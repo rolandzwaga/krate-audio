@@ -39,7 +39,7 @@ instruments have: the Presentation API, a metadata sidecar, an authoring pack an
 2. The metadata says whether a plugin is an instrument or an effect, and the catalog says whether it needs an input and which inputs the
    project has.
 3. The conformance probe is green in the tests of both effects. With them, every Krate plugin has the Presentation API, which is the addendum's
-   Phase E deliverable. This needs Vorago, and Vorago needs the user's yes (DS1, open question 1).
+   Phase E deliverable. This needs Vorago, and Vorago needs the user's yes (DS1, "Pending confirmation").
 4. `expand` and `collapse` work on a panel that moves over time, and report `completed` only when it has arrived.
 5. A recorded smoke demo of each effect.
 
@@ -52,13 +52,39 @@ instruments have: the Presentation API, a metadata sidecar, an authoring pack an
 **Not in this phase:**
 - Live audio input from a device (R :1848). The demo host still opens no audio device.
 - A built-in library of sounds. The roadmap says "a file from the project". The user, or a lane script, supplies the file.
-- An input for the sidechain of Innexus and Ruinae (P19 exception E14; DS4).
+- An input for the sidechain of Innexus and Ruinae (P19 exception E14; DS4). It stays a named later item on the roadmap, and the user picks its phase (FR-045).
+- Editor sizes that differ between the segments of one project. A possible later addition (FR-017).
 - Looping, pitch or tempo changes, mixing of two sources, and automation of the input's level. A file is played as it is.
 - An authoring trial with an LLM, a final MP4 and voice files. The roadmap asks for packs and smoke demo files (R :1839).
 - Any new plugin parameter, state byte, preset, `editor.uidesc` change or `process()` change. No DSP changes (R :1846).
-- A Presentation API contract version other than 1.0. One rule of it, PD20, is changed (DS11, FR-045, open question 2).
+- A Presentation API contract version other than 1.0. One rule of it, PD20, is changed (DS11, FR-045).
 - New demo formats (Phase 22), visual emphasis (Phase 23), MIDI controllers (Phase 25).
 - Bugs of the published editors that this work finds. They are written down in `compliance.md`, and the user decides.
+
+## Clarifications
+
+### Session 2026-12-27
+
+The answers are the main loop's recommended answers, taken under the user's blanket approval of 2026-12-25 ("assume I use all your recommended answers"). They are not specific
+rulings of the user, and the user can still overrule each one. Q1 is the exception: the blanket approval does not count for it.
+
+- Q: Is Vorago in or out, and what closes this phase if its presentation interface is not approved? -> A (**planning assumption only**, the user's own explicit yes is still missing, `plugins/vorago/CLAUDE.md`, "Closed at 1.0.0"): Vorago's
+  ON build (never installed or published) gets the interface in Phase 19, so the lint baseline becomes empty here. Nothing in this phase depends on the Vorago code. When the answer is no, SC-016 and the Phase E deliverable are recorded
+  as NOT MET until the user rules on the roadmap's outcome; no outcome is changed without that ruling. [FR-032, FR-051, FR-052, SC-016, SC-029]
+- Q: May a parameter that hosts can see back a tab or a panel, set on the controller without a host edit, when it cannot be automated, is not saved and is not used by the processor? -> A: Yes. PD20 is loosened; Disrumpo's band panels, band tabs
+  and modulation panel become `expand`, `collapse` and `select`, and these parameters leave the catalog (`notOffered`). [FR-013, FR-029, FR-034, FR-035, FR-038, FR-045, SC-013, SC-014, SC-032]
+- Q: What happens to a running `play_input` when a longer voice file adds time to the segment? -> B: Time may be added at a wait or marker during a play, and the play gets longer by the same time when the file has enough audio left; otherwise
+  that point is not offered. [FR-054, FR-007, FR-009, FR-023, SC-034]
+- Q: In which part of the take must sound be found for a `play_input`? -> B: From the start of the play to the end of its tail (the plugin's tail or `releaseAllowanceMs`), cut at the next play or the segment's end. A late echo counts, and a
+  dead input is still found. [FR-024, SC-012]
+- Q: How does the author play a file to its very end, or repeat a short loop? -> B: `durationMs` is optional; without it the play runs to the file's last frame, with no fade out. No repeat: a short loop is imported at the needed length. [FR-005,
+  FR-006, FR-009, FR-019, SC-002, SC-008]
+- Q: What does the application tell the author about the sound inside an input, and does it change its level at import? -> B: The import also measures the peak and the silent stretches. The catalog lists both, the import warns about a file at full
+  scale, and the validator refuses a play that lies wholly in silence. The samples stay as they are. [FR-001, FR-003, FR-006, FR-014, FR-055, SC-006, SC-008, SC-011]
+- Q: May the segments of one project be recorded at different editor sizes? -> A: No. One `videoSize` per project and the same entry state in every segment. Capture stays unchanged in this. Per-segment sizes are recorded as a possible later
+  addition (see "Scope and non-goals"). [FR-017, SC-008, SC-023]
+- Q: Does this phase also feed the sidechain inputs of Innexus and Ruinae (Phase 19's exception E14)? -> C: No, only a main input bus is fed. The roadmap gets a dated line that keeps these sidechain inputs as a named later item for which the user
+  picks the phase. [FR-019, FR-020, FR-045, SC-004, SC-029]
 
 ## Terms
 
@@ -76,8 +102,9 @@ instruments have: the Presentation API, a metadata sidecar, an authoring pack an
 - **DS1. This phase is built after Phase 19.** The roadmap's edge list names 5, 17 and 18, but both editors need what P19's shared slice brings: Iterum's
   ten mode panels and Disrumpo's 26 type panels are rebuilt views. Phases 25, 22 and 23 come before P19 (P19 FR-061). The first task checks what they changed (FR-053).
   - The roadmap's outcome is an empty lint baseline (R :1842). It can only be reached when Vorago has left the baseline, and that needs the user's own yes
-    (P19 FR-059), which is still missing. While the baseline is `["vorago"]`, SC-016 and the Phase E deliverable are NOT MET, and `compliance.md` says so. Only a ruling
-    of the user can close the phase with eight of nine plugins (open question 1).
+    (P19 FR-059). The plan assumes the yes (Vorago's ON build, never installed or published, gets the interface in Phase 19). This is a planning assumption only: the yes is still missing, and the blanket approval does not count as it. Nothing
+    in this phase depends on the Vorago code (FR-052). While the baseline is `["vorago"]`, SC-016 and the Phase E deliverable are NOT MET, and `compliance.md` says so, until the user rules on the roadmap's outcome. No outcome is changed
+    without that ruling.
 - **DS2. The input is an action, `play_input`, not a field of the segment.** The roadmap leaves the choice open. An action can start after a
   sentence of the narration, can be stopped and started again with another part of the file, moves with the actions around it when the narration
   makes a segment longer (`src/engine/apply-holds.ts`), and counts as sound exactly like a note. A segment field could do none of this.
@@ -87,7 +114,7 @@ instruments have: the Presentation API, a metadata sidecar, an authoring pack an
     a new import, by name (`audio_input_unusable`).
 - **DS4. Only the main input bus is fed.** Innexus and Ruinae have a sidechain, which is optional and not active by default (`plugins/innexus/src/processor/processor.cpp:93-98`,
   `plugins/ruinae/src/processor/processor.cpp:109-113`). Neither smoke demo of P19 needs it. E14 stays deferred, with the reason that no demonstration asks
-  for it; the action can get a member for it later without changing old files.
+  for it; the roadmap keeps it as a named later item for which the user picks the phase (FR-045), and the action can get a member for it later without changing old files.
 - **DS5. "Kind" and "needs an input" are two facts.** The kind comes from the buses, as the roadmap asks: `effect` when the plugin has a main audio
   input bus, else `instrument`. The buses cannot say whether notes make a sound: the test fixture (`fixture-plugin/src/fixture_processor.cpp:56-58`) and
   Disrumpo (`plugins/disrumpo/src/processor/processor.cpp:81-86`) both have a stereo input, a stereo output and an event input, but only the fixture sounds
@@ -110,8 +137,7 @@ instruments have: the Presentation API, a metadata sidecar, an authoring pack an
   (`processor_params.cpp:804-809`) and the state does not hold it. P19 allows a page switch to be a tab when it is hidden, not automatable, unsaved and unused by the
   processor. Disrumpo's meet all but "hidden". The reason behind the rule is that the API must not become a second way to change sound, and these
   cannot change sound. So the rule drops "hidden" for switches that meet the other three (FR-045). To have one path only, such a parameter is then not
-  offered for `set_parameter` (FR-013). This changes a rule of the contract and touches the roadmap's "Presentation state is never a parameter" (:2185), so it is the user's decision: open
-  question 2. The spec is written for a yes.
+  offered for `set_parameter` (FR-013). This changes a rule of the contract and touches the roadmap's "Presentation state is never a parameter" (:2185). Decided yes (Clarifications, second question).
 - **DS12. Iterum's Mode stays a control.** It is an audio parameter, and the contract names it as the example of what must never be a tab
   (`specs/krate-demo/contracts/presentation-api.md:565-573`). A demonstration changes it with `set_parameter`, and the ten panels are conditional elements.
 - **DS13. A panel that resizes the editor may only move between segments.** Disrumpo's modulation panel makes the window 230 units higher
@@ -164,7 +190,7 @@ What was read, and what follows. Exact counts and the element tables are made in
 ### A. The project gets an input file
 
 - **FR-001. The command.** `krate-demo import-input <projectDir> <file> --id <input ID> --description <text>` MUST read one sound file, convert it and store it in the project.
-  [R :1830-1833; DS3]
+  It measures and warns as FR-055 says. [R :1830-1833; DS3]
   - The ID has the form of the other catalog IDs and starts with `input.`, for example `input.drum_loop`. The description has 1 to 200 characters and
     is what the author reads in the catalog.
   - The result is `inputs/<name>.wav` (32-bit float, one or two channels, the run configuration's sample rate, 48 kHz when the project has none) and
@@ -175,12 +201,15 @@ What was read, and what follows. Exact counts and the element tables are made in
   an ID in use, a project with a run in progress. The reading and the checks are those of the voice import (`decodeVoice` and `measureVoice`), used from one shared place and not
   copied. The voice import behaves as before. [R :1833 "rules for the file's existence and format"]
 - **FR-003. The record.** `inputs/<name>.json` follows a new schema, version 1: the ID, the description, the source's file name and SHA-256, its container and codec,
-  the stored file's SHA-256, sample rate, channels, frames, length in milliseconds and peak, and the FFmpeg version. It holds no path of the user's machine.
+  the stored file's SHA-256, sample rate, channels, frames, length in milliseconds, peak and silent stretches (FR-055), and the FFmpeg version. It holds no path of the user's machine.
 - **FR-004. The project.** The stored file is an artifact of the project, of the new kind `audio-input`, keyed by the input's name.
   - A recording depends on the inputs that its segment plays, and on no other. A replaced input makes exactly those segments stale, in `status` and in
     `run --resume`.
   - The execution log names each input that was played, with its SHA-256.
   - A project without inputs has the same manifest, status and execution log as today.
+- **FR-055. Silent stretches and full scale.** The import MUST measure the stored file (after conversion) and write to the record its peak and its silent stretches, as ranges of frames. A frame is silent when no channel is louder than -60 dBFS
+  (the limit of FR-002). A silent stretch is a run of silent frames of at least 50 ms, or a run of any length that ends on the file's last frame. The import warns, and still stores the file, when a sample of the stored file is at or above full
+  scale (0 dBFS). No step changes a level: the stored samples are the converted samples, with no normalising, limiting or trimming.
 
 ### B. The demo file and the validator
 
@@ -190,11 +219,12 @@ What was read, and what follows. Exact counts and the element tables are made in
   |---|---|---|
   | `type` | yes | `play_input` |
   | `inputId` | yes | an ID of the catalog's `audioInputs` |
-  | `durationMs` | yes | how long it plays, 100 to 120000 |
+  | `durationMs` | no | how long it plays, 100 to 120000; without it the play runs to the file's last frame, with no fade out |
   | `sourceStartMs` | no, 0 | where in the file it starts |
   | `levelDb` | no, 0 | the level, -60 to 0 dB relative to the file |
 
-  It starts at the segment's cursor and does not move the cursor, like `play_note`. Its timing class is fixed.
+  It starts at the segment's cursor and does not move the cursor, like `play_note`. Its timing class is fixed. There is no member that repeats the file: the closed schema refuses one, and a short loop is imported at the needed
+  length. A play without `durationMs` ends exactly on the file's last frame, also when the file's length is no whole number of milliseconds; its end, for every rule, is its start plus its frames.
 - **FR-006. New rules.** Each is an error with a location, the allowed values and a fix hint, and has an accepting and a refusing fixture under
   `tests/fixtures/demo-files/rules/`: [R :1833; plan §11]
 
@@ -203,28 +233,37 @@ What was read, and what follows. Exact counts and the element tables are made in
   | `plugin_has_no_audio_input` | the plugin's kind is `instrument`, or the snapshot does not state a kind; the hint for the second case says to run `krate-demo metadata` again |
   | `unknown_audio_input` | `inputId` names no input of the project; the nearest IDs are listed |
   | `audio_input_unusable` | the stored file is missing, has changed since the import, or has another sample rate than the run configuration; the hint gives the import command |
-  | `audio_input_past_end` | `sourceStartMs` plus `durationMs` is longer than the file, counted in frames as the engine counts them |
+  | `audio_input_past_end` | `sourceStartMs` plus `durationMs` is longer than the file, counted in frames as the engine counts them; without `durationMs`, `sourceStartMs` is at or after the file's end |
+  | `audio_input_silent` | every frame that the play takes from the file lies in one silent stretch of the input's record (FR-055). `levelDb` is not considered. The finding names the stretch |
   | `audio_input_overlap` | two plays overlap in one segment. The plugin has one input, and nothing is mixed |
 
   A file that passes these rules MUST NOT be refused by the host for its inputs (S4). So the two sides have the same limits: 16 inputs (FR-001, FR-018), the ranges, the levels and
   the conversion from milliseconds to frames.
 - **FR-007. Rules that change.**
   - `segment_not_ended`: the end of a play, plus the plugin's tail or `releaseAllowanceMs`, MUST lie before the segment's end, as for a note.
-  - `duration_out_of_limits` covers `durationMs`; a `levelDb` or `sourceStartMs` out of range is a `schema_violation`.
+  - `duration_out_of_limits` covers a written `durationMs`; a `levelDb` or `sourceStartMs` out of range is a `schema_violation`.
   - `change_not_heard` and `feature_not_demonstrated` (`src/validator/quality.ts:15-19`): a playing input counts as sound. For a plugin that needs an
     input, notes do not count, so a change with only notes around it gets the warning.
-  - Every other rule treats a play as it treats a note, including during a `load_preset`.
+  - Every other rule treats a play as it treats a note, including during a `load_preset`. The one exception is where time may be added while recording (FR-054).
 - **FR-008. Without the new action nothing changes.** For every demo file, catalog and snapshot that exists before this phase the report, the compiled plan and the
   deterministic view of the execution log MUST be what they are today, apart from the changed rule texts.
 - **FR-009. The documents move with the schema,** in the same step: [cross-cutting "the format specification and the schema move together"]
-  - `FORMAT.md`: a section "play_input" with a complete example, the field reference, the timeline chapter (a play is non-blocking and fixed), the rule table, the limits table, and
+  - `FORMAT.md`: a section "play_input" with a complete example, the field reference (`durationMs` optional, no repeat), the timeline chapter (a play is non-blocking and fixed; where time may be added during it, FR-054), the rule table, the limits table, and
     "sound" instead of "note" where FR-007 changes a rule. The section "presentation" explains, with the invented plugin of that text, the selector form of `shownWhile` (set the selector, then
     the parameter that it chooses) and the resize mark (the same entry state in every segment, no action that moves the panel, and a `videoSize` of the project that fits the larger window);
   - `AUTHORING.md`: how to plan a demonstration of an effect. Let the input play before the change, long enough to hear the
-    difference; leave time for the tail; take input IDs from the catalog only. The examples of an effect use an invented input ID, and the text says so. "Reading catalog.json" explains `kind`,
+    difference; leave time for the tail; take input IDs from the catalog only; do not place a play inside a listed silent stretch; leave audio in the file after a play when its narration may be longer than planned. The examples of an effect use an invented input ID, and the text says so. "Reading catalog.json" explains `kind`,
     `needsAudioInput` and `audioInputs`, what it means when one is missing (FR-014) and what to do when the list is empty; "Reading the elements" explains the selector and the resize mark;
-  - `GUIDE.md`: the step for `import-input`, before the pack is exported, and what a good input is.
+  - `GUIDE.md`: the step for `import-input`, before the pack is exported, and what a good input is (a loop is imported at the length it is needed, since nothing is repeated).
   - Every example in them and every committed example still validates.
+
+- **FR-054. Time added during a play.** A wait or a marker inside a running play MUST be a hold point when the other conditions of a hold point are met (no note sounding, no transition running, no must-complete action settling) and the
+  file has audio left for the added time. The play then gets longer by exactly the added time, taking the next frames of the file, and everything after the point moves by the same time.
+  - "Audio left" is the frames of the file after the play's end. The times added at all points inside one play together never exceed it. A point whose added time does not fit is not offered: it gets no time, neither live nor as a frozen
+    picture, and the time is planned on the other points. A play is never shortened, repeated or filled with silence.
+  - A play without `durationMs` ends on the file's last frame, so no point inside it is offered.
+  - The tail after a play is treated as the release of a note: no point in it is offered.
+  - The extended play keeps the fade rules of DS8, judged on its new end. The narration plan, `voice validate`, `compile` and `run` use the same rule, and `validate`'s marker list says `holdable` by it. [DS2]
 
 ### C. Metadata and the catalog
 
@@ -240,8 +279,8 @@ What was read, and what follows. Exact counts and the element tables are made in
     real device, such as MIDI Learn).
   - The generator refuses an entry that is automatable, read-only, hidden, also mapped, or missing in the plugin, and a view switch whose
     element does not exist. The report of `metadata` lists the entries. They are in no catalog, so a demo file that names one gets `unknown_parameter`.
-- **FR-014. The catalog.** It states `kind` and `needsAudioInput` as the snapshot has them. For an effect it lists `audioInputs`: the ID, description, length and channel count of each input of the
-  project. The completeness check compares them with the project's records. No path is in the catalog. [R :1833]
+- **FR-014. The catalog.** It states `kind` and `needsAudioInput` as the snapshot has them. For an effect it lists `audioInputs`: the ID, description, length, channel count, peak in dBFS and silent stretches of each input of the
+  project. The stretches are in milliseconds, rounded inward (start up, end down), so that a play inside a listed stretch is refused. The completeness check compares them with the project's records. No path is in the catalog. [R :1833]
   - The schema's descriptions and `AUTHORING.md` say what a missing member means. No `kind`: the snapshot is older than this phase, and `play_input` is refused until it is made again. No
     `needsAudioInput`: the plugin sounds from notes.
   - When the plugin needs an input and the project has none, `export-pack` writes the pack with an empty `audioInputs` list and prints a warning that names the import command. The author can still
@@ -258,6 +297,8 @@ What was read, and what follows. Exact counts and the element tables are made in
   - an action inside a segment would change the expanded state of such a panel. This is judged on the state that the presentation walk follows (`src/validator/presentation-walk.ts`) and not on the action's name. So it covers `expand`,
     `collapse`, their synonyms `open` and `close`, `reset_presentation_state`, and any later action that moves a panel. An action that leaves the panel as it is, is accepted;
   - the panel is expanded in the entry state of some segments and not of all.
+
+  A project has one `videoSize` and every segment the same entry state for such a panel. Capture's handling of the window size does not change. Sizes per segment are a possible later addition, not part of this phase.
 
   The hint says to give every segment the same entry state, and that the project's `videoSize` has to fit the larger window. The plugin side is not limited: the API can
   move the panel at any time. [DS13]
@@ -283,8 +324,9 @@ What was read, and what follows. Exact counts and the element tables are made in
     blocks as the fade needs. Without a running play a stop is as today.
   - The host has no abort method. The engine aborts with `schedule.clear` and then `transport.panic` (`src/engine/cleanup.ts:76-84`), and this order MUST stay.
 - **FR-023. The engine** compiles `play_input` into such an entry, in the same pieces, with the same holds and the same clock as notes. It passes the host only the inputs that the
-  segment uses. The execution log records for each action the start sample, the range, the level and the input's hash. [plan §10]
-- **FR-024. The sound check of a take.** The part of the take in which an input plays MUST hold at least one 50 ms window above the audio floor, else the take is `audio_invalid`. For a
+  segment uses. A play without `durationMs` gets the frames to the file's end, and a play with added time (FR-054) gets the longer range. The execution log records for each action the start sample, the range as played, the level and the input's hash. [plan §10]
+- **FR-024. The sound check of a take.** For each play, the part of the take from the start of the play to the end of its tail (the plugin's tail, or `releaseAllowanceMs` as for a note), cut at the next play's start or the segment's end,
+  MUST hold at least one 50 ms window above the audio floor, else the take is `audio_invalid`, which names that span. So a late echo counts, and a play that the plugin does not receive or pass on is still found. Only one window is asked for, not every window of the span. For a
   plugin that needs an input, notes ask for no sound (today every note does: `src/engine/pieces.ts`, `audibleIntervals`). For other plugins the check of the notes stays as it is.
 - **FR-025. Before it runs.** `run` MUST check the hash of each input that it will use and refuse with `input_not_current` before a host is started.
 
@@ -322,7 +364,7 @@ What was read, and what follows. Exact counts and the element tables are made in
   host edit) hold for both. [R :1836; R-OPT]
 - **FR-032.** Both call `Krate::TestSupport::checkPresentationConformance` in the registered tests `Iterum_PresentationConformance` (`plugin_tests`) and `Disrumpo_PresentationConformance`
   (`disrumpo_tests`), and leave `tools/lint-plugin-presentation-baseline.json` in the same step. They use the shared test session of P19 FR-009 with temporary preset folders; both have the seam
-  `presetManagerForTest` (`plugins/iterum/src/controller/controller.h:139`, `plugins/disrumpo/src/controller/controller.h:184`). [R :1842]
+  `presetManagerForTest` (`plugins/iterum/src/controller/controller.h:139`, `plugins/disrumpo/src/controller/controller.h:184`). No test, script or source of this phase depends on the code of Vorago. [R :1842]
 - **FR-033. Iterum.** Mode is one `control`. The elements of each of the ten mode panels are conditional on Mode, and the hidden groups inside a panel on their own parameter as well. The preset browser is a popup. There is no
   tab, panel or scroll container. [DS12]
 - **FR-034. Disrumpo, tabs.** `Main` and `Shape` of each band are tabs of a group per band. The elements of a band show only while Band Count reaches that band.
@@ -363,10 +405,11 @@ What was read, and what follows. Exact counts and the element tables are made in
 ### H. Rules, documents and CI
 
 - **FR-045. Documents.** In the step that changes the behaviour:
-  - `presentation-api.md`, PD20 (changed only with the user's yes, open question 2): a switch that a host can see may back a tab or a panel when it is not automatable, not saved and not used by the processor. It is set on the controller without a host edit, and is then not offered as a parameter. A parameter that changes sound, such as
+  - `presentation-api.md`, PD20 (changed, Clarifications, second question): a switch that a host can see may back a tab or a panel when it is not automatable, not saved and not used by the processor. It is set on the controller without a host edit, and is then not offered as a parameter. A parameter that changes sound, such as
     Iterum's Mode, never may. The rows of the checklist that Disrumpo proves name its tests;
   - the guide: the rows "Timed panels" and "A panel that leaves no single rectangle" of §9 go; a section on timed panels, on panels that resize the editor and on partly covered elements comes;
   - the leaf `CLAUDE.md` of both plugins: a short presentation section, as in `plugins/seraphis/CLAUDE.md`;
+  - the roadmap, a dated line that keeps the sidechain inputs of Innexus and Ruinae (P19 exception E14) as a named later item, and says that the user picks its phase;
   - the roadmap, in both places and with the date: the row of the edge table becomes `| 20 | 5, 17, 18, 19 |` (:2044), and in the layer diagram Phase 20 moves from layer 9 to a new layer 10 with `[5, 17, 18, 19]` (:2020), because phases
     of one layer do not depend on each other.
 - **FR-046. Nothing else moved.** For both plugins: no parameter, no state byte and no preset changes; `process()` is untouched; the editor looks the same with no highlight active; the OFF
@@ -380,7 +423,7 @@ What was read, and what follows. Exact counts and the element tables are made in
 - **FR-051. Phase E.** `compliance.md` MUST state, with one line of evidence per plugin, that the Presentation API is consistent across the Krate Audio plugins (addendum §15 Phase E): one contract version, one helper, one probe, one lint with the final
   baseline. It also states that `expand` and `collapse` (§14.2) are proved on a panel that animates in a product plugin, and what E14 leaves open. While Vorago is on the lint baseline the statement MUST say that Phase E stays open, that the
   deliverable is NOT MET, and that it waits for the user's ruling on Vorago. It may say "delivered" for eight of nine only when the user has ruled so, with the date of the ruling. [R :1843-1844]
-- **FR-052.** The plan states the order of the shared work and the two plugin slices. Each plugin slice can be closed alone, and neither depends on the other. Everything shared comes first.
+- **FR-052.** The plan states the order of the shared work and the two plugin slices. Each plugin slice can be closed alone, and neither depends on the other. Everything shared comes first. Nothing in the plan depends on the code of Vorago, so that a "no" on Vorago changes only what FR-051 and SC-016 record.
 - **FR-053. First task.** `evidence/base-check.md` records what Phases 25, 22, 23 and 19 changed in the files and contracts that this spec names, and which Iterum version is the base. Code is found by name and not by the line numbers here. A finding that contradicts an
   FR goes to the user before code is written.
 
@@ -393,12 +436,12 @@ What was read, and what follows. Exact counts and the element tables are made in
 | X1 | both | Silent without an audio input | contract: input source (sections A, B, D) |
 | X2 | Disrumpo | Panels that move over time | contract: helper (FR-026) |
 | X3 | Disrumpo | Panels cover parts of elements and each other | contract: helper (FR-027); data: `coveredElements` (FR-040) |
-| X4 | Disrumpo | View switches and mirrors are visible parameters | contract rule PD20, with the user's yes (FR-045, open question 2); data: `notOffered` (FR-013) |
+| X4 | Disrumpo | View switches and mirrors are visible parameters | contract rule PD20 (FR-045); data: `notOffered` (FR-013) |
 | X5 | Disrumpo | Type controls follow the type of the selected node | contract: selector in `shownWhile` (FR-015) |
 | X6 | Disrumpo | A panel resizes the editor | data: `resizesEditor`, and a rule (FR-017) |
 | X7 | Iterum, Disrumpo | A view edits more than 16 parameters | accepted, as P19 E11 |
 | X8 | Disrumpo | MIDI Learn needs a device | accepted: `notOffered` |
-| X9 | Innexus, Ruinae | The sidechain is not fed (P19 E14) | deferred: no demonstration asks for it (DS4) |
+| X9 | Innexus, Ruinae | The sidechain is not fed (P19 E14) | deferred: no demonstration asks for it (DS4); a named later item on the roadmap, phase picked by the user (FR-045) |
 
 ---
 
@@ -411,7 +454,7 @@ Test names are proposals. Catch2 cases run in the ON tree through `node tools/ru
   - (b) lane M20, for Iterum and for Disrumpo, with the schedule of the smoke demo file, twice, each in a host process of its own;
   - (c) the control in both: the second run with the input one sample later, and one without the input, MUST NOT reach -80 dB.
 - **SC-002 Sample accuracy.** `krate_demo_host_tests`: a double that copies its input to its output. The output nulls to at most -120 dB with the file's samples placed at the scheduled sample, times the gain, for starts and ends at the first, a middle and the last sample of a block; one-channel files; a two-channel file
-  into a one-channel bus; the fades of DS8 and their absence for a whole file. [FR-019, FR-020]
+  into a one-channel bus; the fades of DS8 and their absence for a whole file, also a play without `durationMs` of a file whose length is no whole number of milliseconds, whose last frame arrives unfaded. [FR-005, FR-019, FR-020]
 - **SC-003 Audio thread.** The allocation detector counts 0 on the audio thread over at least 1000 blocks with an input playing. `host-source-rules.test.mjs` passes, with every new file of this path in its list and a planted lock found. [FR-021]
 - **SC-004 Host refusals and stopping.** One case for each refusal of FR-018 and FR-019, with no processing started; 16 inputs are accepted and 17 refused. During a play, a panic, a stop, and `schedule.clear` followed by `transport.panic`: the plugin gets the fade, and
   after 5 ms the input is exactly zero and stays so. The stop is tested at block sizes 32 and 4096 with a tail of 0. A plugin with only a sidechain has no input bus activated, and the setup calls of an instrument are those of the
@@ -420,19 +463,23 @@ Test names are proposals. Catch2 cases run in the ON tree through `node tools/ru
   validates. `host-protocol.lock.json` and the presentation lock file are unchanged. [FR-003, FR-005, FR-010 to FR-019]
 - **SC-006 Import.** [FR-001, FR-002, FR-003]
   - (a) vitest in `npm test`, in the gate and in CI, with a replaced process function and recorded FFmpeg results: one case for each refusal of FR-002, with the project folder byte-identical before and after; `--replace`; the 17th input refused;
-    a record without a path; the arguments given to FFmpeg, with the target rate and the protocol list. The voice import's own tests pass unchanged.
+    a record without a path; the arguments given to FFmpeg, with the target rate and the protocol list; the peak and the silent stretches of made-up samples (runs of 49 and 50 ms, a short run at the file's end, one channel loud);
+    the full-scale warning at 0 dBFS and none just below, with the file stored in both; the stored samples equal the decoded samples, also for a file at -40 dBFS peak and one at full scale. The voice import's own tests pass unchanged. [FR-055]
   - (b) `npm run test:narration`, opt-in, run by an agent, not in the gate or in CI, as P14 SC-006: with real FFmpeg on generated files, a 44.1 kHz one-channel WAV, a 48 kHz two-channel WAV and a FLAC file are stored at the configured rate with the
     right length (within 1 ms), and a cut-off file is refused. Without FFmpeg the cases fail; they do not skip.
 - **SC-007 Staleness.** vitest: with two inputs and two segments, a replaced input makes exactly the segment that plays it stale, in `status` and `run --resume`; an input that no segment plays makes none stale; a file changed by hand is refused before a host starts. [FR-004, FR-025]
 - **SC-008 Rules.** Each new rule has an accepting and a refusing fixture, and the refusing one yields exactly that finding. A table of cases for FR-007: a change with an input, with a note, with neither, for a plugin that needs an input and for one that does not.
+  - `audio_input_silent`: a play inside a stretch is refused, a play that reaches one frame beyond it is accepted, and `levelDb` changes neither. A play without `durationMs` is accepted and ends on the last frame; with `sourceStartMs` at the
+    file's end it is `audio_input_past_end`; an action with a repeat member is a `schema_violation`. [FR-005, FR-006, FR-055]
   - A segment that plays 16 different inputs is valid, and the plan compiled from it is accepted by the host schema of `process.configure`. A play that ends on the last frame of its file is valid, one frame more is refused.
   - `panel_resizes_editor`: refused for `expand`, `collapse`, `open`, `close` and `reset_presentation_state` when each would move the panel; accepted for a reset while the panel is collapsed, and for the same entry state in all segments. [FR-006, FR-007, FR-017, FR-018]
 - **SC-009 Unchanged outputs.** A script on the model of P19's `unchanged-outputs.mjs` runs the phase base and the working tree on the reference files of the seven instruments and the fixture: report, catalog, compiled plan and deterministic view are byte-identical after the listed rule texts are replaced. [FR-008, FR-015]
 - **SC-010 Documents.** vitest: every example in `FORMAT.md` validates, one of them has `play_input`, the field and rule tables equal schema and registry, and `GUIDE.md` names the command. `AUTHORING.md` names each new catalog member (`kind`, `needsAudioInput`, `audioInputs`, the selector and the resize mark), and the "presentation" section of
   `FORMAT.md` names the last two; the test takes the names from the catalog schema. A pack is exported for each of the nine plugins (fixture snapshots, no host). [FR-009, FR-043]
-- **SC-011 Metadata.** vitest: the kind for a main bus, a sidechain only and no input; a reply without a type is refused; each refusal of FR-012, FR-013 and FR-015; the catalog's inputs equal the project's records; `export-pack` without an input, for a plugin that needs one, writes an empty list and warns with the command; the catalog of a snapshot without `kind` has no `kind`. A table of cases for the selector: selector unknown,
+- **SC-011 Metadata.** vitest: the kind for a main bus, a sidechain only and no input; a reply without a type is refused; each refusal of FR-012, FR-013 and FR-015; the catalog's inputs equal the project's records; `export-pack` without an input, for a plugin that needs one, writes an empty list and warns with the command; the catalog's inputs carry the peak and the silent stretches of the records, rounded inward; the catalog of a snapshot without `kind` has no `kind`. A table of cases for the selector: selector unknown,
   chosen parameter unknown, both known and true, both known and false, after a preset with recorded values. [FR-010 to FR-015]
-- **SC-012 Engine.** vitest, scripted host and fake clock: the upload for a play in the first piece, after a must-complete action and after a hold; only the used inputs are configured; the log entry; the sound check with an audible, a silent and a notes-only take. An abort during a play sends `schedule.clear` and then `transport.panic`, and nothing of that play is in the next segment's upload. [FR-022, FR-023, FR-024]
+- **SC-012 Engine.** vitest, scripted host and fake clock: the upload for a play in the first piece, after a must-complete action and after a hold; only the used inputs are configured; the log entry; the sound check with an audible, a silent and a notes-only take, with sound only in the tail after a short play (accepted), with sound only after the next play has started or only outside every span (refused), and with two plays of which
+  the second is silent (refused). An abort during a play sends `schedule.clear` and then `transport.panic`, and nothing of that play is in the next segment's upload. [FR-022, FR-023, FR-024]
 - **SC-013 Timed panels, shared.** `shared_tests`, tag `[presentation][helper]`, made-up panel that takes 250 ms: each bullet of FR-026 has a case. The status is `pending` on every poll before the live rectangle equals the target, and `completed` on the first drain after it. FR-027 and FR-028 have cases, the second at 100 and 200 % zoom.
   - The probe finds planted defects. Each of these gives the finding that belongs to it, and no other: a panel that reports `completed` while its live view is between the ends; one that never reports `completed`; one that never shows a position between the
     ends; one whose reversed operation is not `cancelled` with `superseded`; a declared page switch that can be automated; one whose value changes the state bytes. [FR-026 to FR-029]
@@ -445,7 +492,7 @@ Test names are proposals. Catch2 cases run in the ON tree through `node tools/ru
   - **Hidden band.** The answer is `element_not_shown` and `Band N Expanded` is unchanged. After Band Count is raised to show the band, its panel is still hidden and is reported as collapsed.
   - **Reduced motion.** With the animation switched off by the seam, each move is `completed` at once with its final rectangle.
 - **SC-015 Conformance.** `Iterum_PresentationConformance` and `Disrumpo_PresentationConformance`: 0 findings. The second lists the timed-panel and `scroll.in_view` checks as run, with the animation switched on by its hook. [R :1842; FR-029, FR-031, FR-032]
-- **SC-016 Baseline.** `node tools/lint-plugin-presentation.js` and its `--self-test` exit 0 with the baseline `[]`. With `["vorago"]` this criterion is NOT MET and is recorded so in `compliance.md`, until the user rules on open question 1. [R :1842; FR-032, FR-051]
+- **SC-016 Baseline.** `node tools/lint-plugin-presentation.js` and its `--self-test` exit 0 with the baseline `[]`. With `["vorago"]` this criterion is NOT MET and is recorded so in `compliance.md`, until the user rules on the roadmap's outcome. [R :1842; FR-032, FR-051]
 - **SC-017 Schema and editor.** `<P>_PresentationSchemaMatchesEditor` and `<P>_PresentationTexts`, as P19 SC-003 and SC-010: the schema equals the listing, and every row is bound in at least one state of tabs, conditions and panels. [FR-031, FR-033 to FR-037]
 - **SC-018 Conditions and covers are true and complete.** `<P>_PresentationConditions`, as P19 SC-007, over all ten modes of Iterum and over band count, selected node and all 26 types of Disrumpo: 0 differences.
   - Covers, for each of Disrumpo's four panels N, with Band Count 4. An element counts as touched when its rectangle in the live editor, not cut by any cover, meets the rectangle of panel N. The set is the union over these states: panel N open alone; panel N
@@ -469,7 +516,7 @@ Test names are proposals. Catch2 cases run in the ON tree through `node tools/ru
 - **SC-027 Warnings and lints.** Zero compiler warnings (`tools/check-build-warnings.js`) for the host, its tests, the shared tests and both plugins' tests in both trees, and for the test programs of SC-031 in the ON tree; clang-tidy clean on the changed files; `tsc` and ESLint clean. These exit 0 and no baseline grows: `lint-presentation-api-guard.js`, `lint-plugin-editor-baseline.js`,
   `lint-plugin-state-paths.js`, `lint-audio-thread-allocations.js`, `lint-process-allocation-probe.js`, `lint-block-rate-probe.js`, `lint-option-menu-popup.js`, `lint-odr.js`, `lint-demo-no-ai.js`, `lint-demo-plugin-names.js`, `lint-serial-test-runs.js`. [FR-046, FR-048]
 - **SC-028 No coordinates.** `tests/unit/no-coordinates.test.ts` passes with no new exception. [plan §7.4]
-- **SC-029 Evidence.** `check-phase20.mjs` (`node --test` for its own rules): no exception is open and each deferred one has a reason; each sidecar statement has a source line that exists; the hints name what FR-041 asks for, by catalog ID; the texts of FR-045 are there, with both roadmap places (the edge row and the layer) and the date; `compliance.md` has the Phase E statement with nine rows, and says "NOT MET" for SC-016 and for the Phase E deliverable when the lint
+- **SC-029 Evidence.** `check-phase20.mjs` (`node --test` for its own rules): no exception is open and each deferred one has a reason; each sidecar statement has a source line that exists; the hints name what FR-041 asks for, by catalog ID; the texts of FR-045 are there, with both roadmap places (the edge row and the layer) and the date; the roadmap has the dated line of FR-045 for the sidechain inputs; no file that this phase adds or changes includes or imports code of `plugins/vorago/`; `compliance.md` has the Phase E statement with nine rows, and says "NOT MET" for SC-016 and for the Phase E deliverable when the lint
   baseline is not empty and no dated ruling of the user is named; `base-check.md` has a row for each of Phases 25, 22, 23 and 19; no committed file holds a path of a user folder. The guide's own test finds every hook and file that the guide names. [FR-041, FR-045, FR-049, FR-051, FR-052, FR-053]
 - **SC-030 CI.** On the roadmap's pull request: the two new legs of `native-plugins-windows` and the jobs `native-windows` and `orchestrator-windows` are green, each leg within 60 minutes; `ci.yml` job `build-windows` finds no presentation code in the nine published bundles. Status until then: PENDING-CI. [FR-047, FR-050]
 - **SC-031 The other plugins are unchanged.** In the ON tree, through `tools/run-gate.js`: the `[presentation]` cases of `profundum_tests`, `seraphis_tests`, `gradus_tests`, `innexus_tests`, `membrum_tests`, `ruinae_tests`, `krate_demo_fixture_tests` and, when it has the API,
@@ -480,6 +527,9 @@ Test names are proposals. Catch2 cases run in the ON tree through `node tools/ru
   are equal. [FR-028, FR-035]
 - **SC-033 Older snapshots.** vitest for the comparison function of FR-016: a `kind` that only the new snapshot has is accepted; a different `kind`, a missing `kind` in the new one, and any second difference are refused. `npm run test:host -- tests/host-real/metadata-fixture.test.ts` is green, and
   the committed fixture snapshots are unchanged. The metadata tests of the seven instruments run in CI: PENDING-CI, under SC-030. [FR-011, FR-016]
+
+- **SC-034 Time added during a play.** vitest, no host, with a table of cases: a wait and a marker inside a play are hold points when the file has audio left; with none left, and in a play without `durationMs`, they are not offered; a point in a play's tail is not offered; two points in one play together never get more than the audio left,
+  and a time that does not fit goes to other points; after the hold the play is longer by exactly that time in the compiled upload, starts at the same sample and file frame, later items have moved by the same time, and no overlap or range outside the file arises. A scripted engine run logs the longer range. [FR-054, FR-007, FR-023]
 
 ---
 
@@ -545,9 +595,12 @@ The versions stay because new optional members in closed schemas do not change w
 | `play_input` with a snapshot from before this phase | The same rule; the hint says to run `metadata` again |
 | Demo file names a path, or an ID that was not imported | A path is a `schema_violation`; an unknown ID is `unknown_audio_input` with the nearest names |
 | The stored input was deleted or changed, or the run's sample rate was changed | `audio_input_unusable`; `run` refuses with `input_not_current` |
-| The play is longer than the rest of the file | `audio_input_past_end`. Nothing is looped or filled with silence |
+| The play is longer than the rest of the file | `audio_input_past_end`. Nothing is looped or filled with silence. Without `durationMs` the play ends on the last frame |
 | Two plays touch: one ends on the sample where the next starts | Allowed. They do not overlap |
-| The chosen part of the file is silent | Not known to the validator. The take fails with `audio_invalid`, which names the span |
+| The chosen part of the file lies wholly in a silent stretch | `audio_input_silent` |
+| The chosen part is not wholly silent, and still nothing above the floor comes out up to the end of the tail | The take fails with `audio_invalid`, which names the span (FR-024) |
+| A file at full scale is imported | Stored unchanged, with a warning (FR-055) |
+| A narration is longer than planned while an input plays | Time is added inside the play when the file has audio left, else at other points (FR-054) |
 | The pack of an effect is exported before an input is imported | An empty `audioInputs` list and a warning with the import command (FR-014) |
 | One segment plays more different inputs than the host takes | Cannot happen: a project holds at most 16, and the host takes 16 |
 | `process.stop` during a play, for a plugin without a tail | The host processes the blocks that the fade needs (FR-022) |
@@ -617,69 +670,25 @@ Names are proposals; the plan may change them.
 | `authoring/examples/<p>/`, the facts file of the invented input, `tests/fixtures/demo-files/<p>/`, `tests/host-real/metadata-<p>.test.ts` | Examples, snapshot and its test |
 | `specs/krate-demo-phase20/evidence/` | `base-check.md`, `lanes.md`, the scripts of B20, M20, R20, S20 and A20, `test-profile.mjs`, `unchanged-outputs.mjs`, `check-phase20.mjs` and their tests, `exceptions.md`, `mod-panel-take.json`, the reviews, `projects/<p>/` |
 
-## Open questions
+## Pending confirmation
 
-Two, both for the user.
-
-1. **Is Vorago in or out, and what closes this phase?** The roadmap asks for an empty lint baseline and for the Presentation API across the Krate Audio plugins (R :1842-1843). Vorago's controller is frozen, and P19 needs the user's own yes before it
-   adds the interface to Vorago's ON build, which is never installed or published (P19 Q3, FR-059). That yes is only a planning assumption today.
-   - *Recommended:* yes. The baseline becomes `[]`, and SC-016 and Phase E can be met.
-   - *Alternatives:* no or no answer, and SC-016 and Phase E stay NOT MET; or a ruling that eight of nine closes the phase, which then changes the roadmap's outcome with its date.
-2. **May a parameter that hosts can see back a tab or a panel, set without a host edit, when it cannot be automated, is not saved and is not used by the processor?** Today PD20 forbids it (`presentation-api.md:565-573`), and P19 (its Q4) allows it for hidden parameters only.
-   Disrumpo needs it for `Band N Expanded`, `Band N Tab View` and `Mod Panel Visible` (DS11, FR-013, FR-034, FR-035, FR-045).
-   - *Recommended:* yes. It cannot change sound, and the roadmap asks for exactly this `expand` (R :1845).
-   - *Alternative:* no. Each switch is then a `control`, and a demonstration moves it with `set_parameter` as an instant set (Q15). The panels are then no presentation operations, and the roadmap's outcome on `expand` (R :1845) cannot be met on Disrumpo.
-
-The roadmap leaves one more choice to this spec, "an input action or segment field" (R :1832), and DS2 decides it.
+The user's own explicit yes for adding the presentation interface to Vorago's ON build (`plugins/vorago/CLAUDE.md`, "Closed at 1.0.0"). Until then it is a planning assumption only (Clarifications, first question).
 
 ## Review notes
 
-For the challenge step and the user. Each point is decided above, or is an open question where it says so; these are the places where a decision could be wrong.
+For the challenge step and the user. Each point is decided above; these are the places where a decision could be wrong.
 
 1. **The input must be imported by hand before the pack can list it** (DS3, FR-014). A built-in drum loop would let a new user start at once, but the roadmap asks for a file from the project.
-2. **No looping** (scope). A short loop has to be imported at the needed length, or played by several actions. A loop member could be added later without changing old files.
+2. **No looping** (scope, FR-005). A short loop has to be imported at the needed length. A loop member could be added later without changing old files.
 3. **`needsAudioInput` is written by hand** (DS5). The roadmap wants the kind read from the buses, and it is. The buses cannot tell Disrumpo from the fixture, and lane M20 does not prove that notes are silent; the plan can add that check cheaply.
-4. **DS11 loosens PD20 a second time.** P19 allows hidden switches, this phase visible ones. The line that stays is the one that matters: a parameter that changes sound is never moved by the API. The user decides (open question 2).
+4. **DS11 loosens PD20 a second time.** P19 allows hidden switches, this phase visible ones. The line that stays is the one that matters: a parameter that changes sound is never moved by the API.
 5. **FR-027 takes back an answer that P17 gives on purpose.** It ends a highlight that is still partly visible. The gain is that validator and plugin agree.
 6. **FR-015 adds a second form of condition.** Without it, no file could point at a control of a distortion type with the validator's knowledge, and those 26 types are what Disrumpo is about.
 7. **SC-001 (b) depends on both plugins being repeatable.** Iterum has modes with noise and random grains. If the smoke schedule does not null, the lane stops and the user decides; the bar stays at -80 dB.
 8. **DS13 forbids the modulation panel inside a segment.** A demonstration that wants to show it opening cannot. Recording at the larger size from the start would need the window's size to be independent of the editor, which capture does not offer.
-9. **E14 stays open** (DS4), although P19 pointed to this phase.
+9. **E14 stays open** (DS4), although P19 pointed to this phase. The roadmap keeps it as a named item (FR-045).
 10. **Rejected in part: "the first `expand` after opening is instant".** The review took this from the full size in `editor.uidesc` and from a comment in the screenshot test. The measurement (see "The two plugins") says otherwise: the editor's first deferred update has set the
     height to 0, and the first expand moves like every later one. An instant first expand comes from reduced motion, or from an expand before that update, which the helper prevents. The smoke recording can therefore show the expand. The point behind the
     issue is accepted: SC-014 fails when it sees no position between the ends, and it does not trust the first move.
-
-## Open Clarifications
-
-Written by the clarification scan of 2026-12-27, ranked by impact. Q1 and Q2 are the two "Open questions" above, which still need the user's own answer.
-
-- **Q1. Is Vorago in or out, and what closes this phase if its presentation interface is not approved?**
-  - A: Yes, Vorago's ON build (never installed or published) gets the interface. The lint baseline becomes `[]`, and SC-016 and Phase E can be met.
-  - B: No, and the roadmap's outcome stays as written. This phase is built, but SC-016 and the Phase E deliverable are recorded as NOT MET.
-  - C: No, and eight of nine plugins closes the phase. The roadmap's outcome changes with the date of the ruling, and SC-016 accepts `["vorago"]`.
-- **Q2. May a parameter that hosts can see back a tab or a panel, set on the controller without a host edit, when it cannot be automated, is not saved and is not used by the processor?**
-  - A: Yes. PD20 is loosened; Disrumpo's band panels, band tabs and modulation panel become `expand`, `collapse` and `select`, and these parameters leave the catalog (`notOffered`).
-  - B: No. They stay controls that a demonstration moves with `set_parameter`. DS11, `view_switch`, FR-034, FR-035 and SC-014 fall away or change, and the roadmap's outcome "an `expand` on a Disrumpo panel" is not met.
-- **Q3. What happens to a running `play_input` when a longer voice file adds time (a live hold) to the segment?**
-  - A: As a note. No time can be added while a play or its tail sounds. With an input that plays through the segment, the only hold point left is the segment's end, so the extra time is silent and nothing moves in it. No new code.
-  - B: Time may be added at a wait or marker during a play, and the play gets longer by the same time when the file has enough audio left; otherwise that point is not offered. The effect stays audible under the longer sentence. Changes the hold points, the compile step and the overlap and past-end checks.
-  - C: Time may be added during a play, and the play keeps its length. Later parameter changes can then fall after the input has ended, unheard, although the file validated.
-- **Q4. In which part of the take must sound be found for a `play_input` (FR-024): only while the input plays, or also in the time after it?**
-  - A: Only while the input plays, as written. A valid file with a short play into a fully wet delay longer than the play fails with `audio_invalid`, which is never retried.
-  - B: From the start of the play to the end of its tail (the plugin's tail or `releaseAllowanceMs`), cut at the next play or the segment's end. A late echo counts, and a dead input is still found.
-  - C: One window anywhere in the segment's content. The simplest check, but one working play hides a silent second one.
-- **Q5. How does the author play a file to its very end, or repeat a short loop, when `durationMs` is a required whole number of milliseconds?**
-  - A: As written. A file whose length is no whole number of milliseconds can never be played completely, always gets the 5 ms fade at its end, and repeated plays do not join exactly. The catalog's length must be rounded down, or the author's value is refused.
-  - B: `durationMs` becomes optional; without it the play runs to the file's last frame, with no fade out. No repeat: a short loop is imported at the needed length.
-  - C: As B, plus an optional `loop: true` that repeats the file from `sourceStartMs` without a gap for `durationMs`. A two-bar drum loop can fill a segment; the host, the validator (`audio_input_past_end`) and the fades get a second case.
-- **Q6. What does the application tell the author about the sound inside an input, and does it change its level at import?**
-  - A: As written: ID, description, length and channels. The level is untouched. The author guesses `levelDb`, and a play of a silent part passes validation and fails in the run.
-  - B: The import also measures the peak and the silent stretches. The catalog lists both, the import warns about a file at full scale, and the validator refuses a play that lies wholly in silence. The samples stay as they are.
-  - C: As B, and the import also sets every file to one fixed peak level. `levelDb` then means the same for every input, but a file no longer enters a distortion at the level the user gave it.
-- **Q7. May the segments of one project be recorded at different editor sizes, so that one Disrumpo demonstration can show the modulation panel in some segments only?**
-  - A: No, as written. One `videoSize` per project and the same entry state in every segment. A video that shows the modulation panel shows it from the first to the last segment, or it is a project of its own.
-  - B: Yes, per segment. The panel may differ between the entry states of segments but still not move inside one, and the recording size is chosen per segment from sizes in the run configuration. Changes FR-017, the run configuration and capture; the picture scale changes at the cut.
-- **Q8. Does this phase also feed the sidechain inputs of Innexus and Ruinae, which Phase 19 deferred to it (its exception E14)?**
-  - A: No, as written. Only a main input bus is fed, and E14 stays open without a phase that owns it.
-  - B: Yes, in the shared part: `play_input` gets an optional member for the bus, the host activates and feeds an auxiliary input, and the catalog lists it. No new smoke recording. The rule `plugin_has_no_audio_input` and the refusal for a plugin without a main input change.
-  - C: No, and the roadmap gets a dated line that names the later phase which takes it.
+11. **Details that the answers left open and this spec set.** A silent frame is at most -60 dBFS in every channel; a silent stretch is at least 50 ms, or ends the file (FR-055). Full scale is 0 dBFS. In FR-054 the added times inside one play share the audio left, and the tail of a play takes no added time.
+12. **The silence rule does not catch every quiet play.** The rule looks at the file's peaks and ignores `levelDb`, while the take's check looks at 50 ms windows of the output. A very quiet play, or one at a low `levelDb`, can pass validation and fail the take.
