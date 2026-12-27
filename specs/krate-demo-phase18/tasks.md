@@ -657,6 +657,8 @@ Look, with read-only commands, and report each point as present or missing:
 
 **Gate:** none.
 
+**2026-12-27:** W18, B18 (Seraphis and Profundum, commit `089fc1c0c`) and M18 have passed. `remedy: true`, `stop: false`, `slow: []`: 1 of 42 presets passes the check of today, all 42 and the default sound pass per segment, the latest onset is 2450 ms (`preset.cinematic.approach_vector`). No description changes, so B18 and M18 are not repeated. The first run of M18 failed before any sound: the lane gave the host another TEMP than the one that held the session's profile. Fixed in `lane-m18.mjs`, with a test.
+
 ---
 
 # Half B

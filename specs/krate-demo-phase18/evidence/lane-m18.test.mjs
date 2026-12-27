@@ -234,6 +234,7 @@ function scriptedSession(options, sounds) {
   let sound = sounds.default ?? {};
   return {
     options,
+    openedWithTemp: os.tmpdir(), // where the application makes the session's profile
     calls,
     get noteOn() { return noteOn; },
     async loadPreset(id) {
@@ -281,6 +282,7 @@ const names = ({ calls }) => calls.map(([name]) => name);
 
 test('the lane: snapshot, generation test, then each sound in a session of its own', async (t) => {
   const lane = plantLane(t);
+  const tempBefore = os.tmpdir();
   assert.equal(await lane.run(), 0, lane.lines.join('\n'));
   assert.deepEqual(lane.events, ['init', 'metadata', 'generation test', 'session', 'session', 'session']);
 
@@ -316,6 +318,12 @@ test('the lane: snapshot, generation test, then each sound in a session of its o
   assert.deepEqual(options.presetMap.entries.map((e) => e.presetId), [presetId(1), presetId(2)]);
   assert.equal(new Set(lane.sessions.map((s) => s.options.workDir)).size, 3);
   assert.ok(lane.sessions.every((s) => s.options.workDir.startsWith(`${folder}${path.sep}`)));
+  // The host refuses a profile that does not lie directly under its own TEMP.
+  for (const { options: { env }, openedWithTemp } of lane.sessions) {
+    assert.deepEqual([env.TEMP, env.TMP], [openedWithTemp, openedWithTemp]);
+    assert.ok(openedWithTemp.startsWith(`${folder}${path.sep}`), openedWithTemp);
+  }
+  assert.equal(os.tmpdir(), tempBefore);
 });
 
 test('43 sessions for 42 presets, the seeds in each; onsets.json has one preset per line, the snapshot its README', async (t) => {

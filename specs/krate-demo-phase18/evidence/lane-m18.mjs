@@ -100,6 +100,20 @@ async function processed(session, sample, sleep) {
   throw new Error(`the host is still at sample ${stats.samples}, waited for ${sample}`);
 }
 
+/** Runs `work` with this process's temp folder at `dir`: the application makes a session's profile there, and the host accepts it only there. */
+async function withTemp(dir, work) {
+  const before = ['TEMP', 'TMP'].map((name) => [name, process.env[name]]);
+  Object.assign(process.env, { TEMP: dir, TMP: dir });
+  try {
+    return await work();
+  } finally {
+    for (const [name, value] of before) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+  }
+}
+
 /** Plays and records one sound in a session of its own. -> { row, stats }; throws when there is no row. */
 async function measureSound({ presetId, wavPath, options, configuration }, { openHostSession, sleep }) {
   const { sampleRate } = configuration.process;
@@ -278,14 +292,14 @@ async function lane(argv, seams) {
       const t0 = performance.now();
       let measured;
       try {
-        measured = await measureSound({
+        measured = await withTemp(tmp, () => measureSound({
           presetId, configuration, wavPath: path.join(dir, 'sound.wav'),
           options: {
             hostExe: data.host, modulePath: data.bundle, classId: snapshot.plugin.classId, ...app.adapterMaps(snapshot),
             seeds: configuration.seeds, recordDir: path.join(dir, 'record'), workDir: path.join(dir, 'work'),
-            env: { ...process.env, ...temp },
+            env: { ...process.env },
           },
-        }, seams);
+        }, seams));
       } catch (err) {
         throw new Error(`${name}: ${errText(err)}`);
       }
