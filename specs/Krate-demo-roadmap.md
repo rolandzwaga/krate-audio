@@ -1753,6 +1753,8 @@ Does NOT: implement the contract in further plugins.
 
 ### Phase 18: Second Plugin Onboarding
 
+**Status: ✅ COMPLETE (PENDING-CI: 2 item(s)) (2026-12-27)** — see specs/krate-demo-phase18/compliance.md
+
 **Spec:** `krate-demo-phase18`
 
 The plan's Milestone 6: add another Krate plugin; reuse the same metadata and host interfaces; identify
