@@ -42,7 +42,7 @@ Abbreviations, as in the plan: `KD/` = `apps/krate-demo/`, `EV/` = `specs/krate-
 
 1. `spec.md`, `plan.md` and `tasks.md` of this phase are committed. `specs/INDEX.md` may be modified; an untracked
    `macos.txt` is tolerated and never touched.
-2. Phase 16's lanes are closed. No task list of Phase 17 is being built: both phases change the same fixture files (R11).
+2. Phases 16, 17 and 18 are closed: all three change files that this phase changes (R11; correction 11).
 3. `build/krate-demo-probes/VST3/Release/Profundum.vst3` is the bundle of lane B16. T040 needs it and builds no Profundum target.
 4. No other workflow, build or gate uses this tree while the build stage runs.
 
@@ -172,14 +172,29 @@ Abbreviations, as in the plan: `KD/` = `apps/krate-demo/`, `EV/` = `specs/krate-
 10. **The obsolete rule folder is moved, not deleted.** T050 moves the four files of
     `tests/fixtures/demo-files/rules/midi_type_not_supported/` into `rules/midi_control_unavailable/`, one `mv` per file by its full
     name; T060 gives them their content. `validator-rules.test.ts:125` allows no folder without a registry rule.
+11. **The tree is newer than the plan (main loop, 2026-12-27).** The plan's line numbers are the tree at `9dcc58d6e`. Phases 17 and 18 and
+    the editor fixes came after it: `766d9eddb`, `4ee029324`, `322bdeb9b`, `51870870e`, `69311ba74`, `089fc1c0c`, `2bf77e472`, `7ffd2ef21`,
+    `1dc43ed35`, `099c8ffe3` and `14502f541`. None of the eleven touches `host/src/`. Rules for every task:
+    - **Find code by its name.** When a cited line does not fit, read the old text with `git show 9dcc58d6e:<path>` and find it in today's file.
+    - **Keep what they added:** `coveredElements` / `coveredWhileExpanded` (`src/metadata/{types,sidecar,generate,presentation-check,presentation-refusal,diff}.ts`,
+      `src/validator/{presentation-state,presentation-walk,semantic-host,rules,tables}.ts`, `src/authoring/{catalog,complete}.ts`,
+      `src/engine/{compile,segment,presentation-tracker}.ts` and their schemas), and `soundExpected` with `audibleWindowMs` 0
+      (`src/engine/{segment,pieces}.ts`, `src/capture/`, `contracts/execution/run-configuration.schema.json`).
+    - **`soundExpected` asks for notes only.** A segment with controllers and no note expects no sound, as SC-014 says for the audible interval.
+    - **The fixture plugin has new suites** (`fixture-plugin/tests/fixture_conformance_*`, `fixture_state_test.cpp`, `fixture_schema_test.cpp`). T010's
+      five hidden parameters leave them green; a pinned count or list there is extended by T010 under the last paragraph of correction 9.
+    - **Seraphis is the second product plugin** in the test data: `tests/fixtures/demo-files/seraphis/`, `authoring/examples/seraphis/`,
+      `tests/unit/{authoring-examples,authoring-pack,validator,metadata}-seraphis*.test.ts`, `tests/host-real/metadata-seraphis.test.ts`. It has no MIDI
+      mapping: its `midi` member has two empty lists, the six actions are not supported in its catalog, and it gets no new example file (spec FR-052).
+      T001 stores its snapshot and reports too, T040 generates its snapshot again, T073 adapts its pack test.
 
 ### Expected reds, by gate (for the gate reporter)
 
 | Gate after | Expected red, by file | Green from |
 |---|---|---|
 | G2 to G5 | none | |
-| G6 | `validator-rules.test.ts` (only `SC-001 pedal_not_released`, `SC-001 midi_control_unavailable`, `SC-001 controller_not_returned` and the cases that walk all rule folders), `report-text.test.ts`, `validator-tables.test.ts`, `catalog-complete.test.ts`, `authoring-catalog.test.ts`, `authoring-doc.test.ts`, `authoring-examples.test.ts`, `authoring-examples-profundum.test.ts`, `authoring-fixtures.test.ts`, `authoring-pack.test.ts`, `authoring-pack-profundum.test.ts`, `authoring-presentation.test.ts`, `export-pack-cli.test.ts`, `workflow-chain.test.ts`, `pack-schema.test.ts` | G7 or G8 |
-| G7 | `report-text.test.ts` (the three new rules' texts), `authoring-examples.test.ts`, `authoring-examples-profundum.test.ts`, `authoring-fixtures.test.ts`, `authoring-pack.test.ts`, `authoring-pack-profundum.test.ts`, `authoring-presentation.test.ts`, `export-pack-cli.test.ts`, `workflow-chain.test.ts` | G8 |
+| G6 | `validator-rules.test.ts` (only `SC-001 pedal_not_released`, `SC-001 midi_control_unavailable`, `SC-001 controller_not_returned` and the cases that walk all rule folders), `report-text.test.ts`, `validator-tables.test.ts`, `catalog-complete.test.ts`, `authoring-catalog.test.ts`, `authoring-doc.test.ts`, `authoring-examples.test.ts`, `authoring-examples-profundum.test.ts`, `authoring-fixtures.test.ts`, `authoring-pack.test.ts`, `authoring-pack-profundum.test.ts`, `authoring-presentation.test.ts`, `export-pack-cli.test.ts`, `workflow-chain.test.ts`, `pack-schema.test.ts`, `authoring-examples-seraphis.test.ts`, `authoring-pack-seraphis.test.ts` | G7 or G8 |
+| G7 | `report-text.test.ts` (the three new rules' texts), `authoring-examples.test.ts`, `authoring-examples-profundum.test.ts`, `authoring-fixtures.test.ts`, `authoring-pack.test.ts`, `authoring-pack-profundum.test.ts`, `authoring-presentation.test.ts`, `export-pack-cli.test.ts`, `workflow-chain.test.ts`, `authoring-pack-seraphis.test.ts` | G8 |
 | G8, G9 | none | |
 
 A listed file may be green already. Each listed red must come from a missing rule fixture, a missing catalog kind or a missing example
@@ -235,15 +250,15 @@ The native and the TypeScript track share only the protocol contract of T003, so
 **Files:** new `EV/records/start.md`, `EV/store-reports-before.mjs`, `EV/store-reports-before.test.mjs`,
 `EV/records/reports-before/**`. **Needs:** nothing. **Proves:** first half of SC-008; prepares FR-052.
 
-1. `git status --short`: clean but for precondition 1. `git diff --stat 9dcc58d6e..HEAD -- apps plugins tools .github` prints
-   nothing (the plan's line numbers are that tree). Anything else: STOP.
+1. `git status --short`: clean but for precondition 1. `git log --oneline 9dcc58d6e..HEAD -- apps plugins tools .github` names
+   exactly the eleven commits of correction 11 (the plan's line numbers are the older tree). Another commit: STOP.
 2. Record `## Phase base: <40-hex HEAD>` as a line of its own, `node --version`, and the lines `KRATE_PRESENTATION_API` (ON),
    `VSTWORK_COPY_TO_VST3_FOLDER` (OFF), `VSTWORK_INSTALL_PRESETS` (OFF) of `build/krate-demo-probes/CMakeCache.txt`. An install switch
    that is ON: STOP. A missing tree: configure it with the dispatch command.
 3. Phase 16 is closed: quote the status lines of `specs/krate-demo-phase16/evidence/lanes.md`. One that is open and builds or
    records something: STOP. The item that waits for the CI run of the roadmap pull request is no stop.
-4. Record the SHA-256 of the built `Profundum.vst3` module and compare it with
-   `specs/krate-demo-phase16/evidence/records/lane-b16-profundum/result.json`. A difference: record it, and take the present file as
+4. Record the SHA-256 of the built `Profundum.vst3` and `Seraphis.vst3` modules and compare them with
+   `specs/krate-demo-phase18/evidence/records/lane-b16-profundum/result.json` and `lane-b16-seraphis/result.json` beside it. A difference: record it, and take the present file as
    this phase's reference (T040 and B25 compare with it, R9).
 5. Name check, rule 11, for `MidiMapping`, `ControllerKind`, `ControllerTracker`, `ReleaseReport`, `ReturnedParam`,
    `TestDoubleAssignment`, `TestDoubleUnit`, `TestDoubleMidiCall`; and `ControllerType`, `WireControllerEntry`, `WireMidiEntry`,
@@ -623,7 +638,8 @@ files of correction 2 in `compile_commands.json`. **Gate:** NATIVE.
 ### T040: HOST-REAL metadata, the committed snapshots, the pinned texts
 
 **Files:** `tests/host-real/metadata-fixture.test.ts`; `tests/fixtures/demo-files/fixture-reference/plugin-metadata.json`,
-`tests/fixtures/demo-files/profundum/{plugin-metadata-presentation.json,README.md}`, `tests/fixtures/demo-files/example/plugin-metadata.json`;
+`tests/fixtures/demo-files/profundum/{plugin-metadata-presentation.json,README.md}`, `tests/fixtures/demo-files/seraphis/{plugin-metadata.json,README.md}`,
+`tests/fixtures/demo-files/example/plugin-metadata.json`;
 the pinned report texts; `authoring/FORMAT.md` (the two hash values of correction 8); new
 `EV/records/snapshots.md`. **Needs:** G4. **Proves:** SC-011 on the real fixture; FR-041, FR-052.
 
@@ -631,11 +647,13 @@ the pinned report texts; `authoring/FORMAT.md` (the two hash values of correctio
 report lines as text; no ParamID in the member; the count of 2 at `:183` stays (the new parameters are hidden).
 
 **Work:**
-1. The binaries are those of the last gate; record their SHA-256. The Profundum module has the SHA-256 of T001. A difference: STOP (R9).
+1. The binaries are those of the last gate; record their SHA-256. The Profundum and Seraphis modules have the SHA-256 of T001. A difference: STOP (R9).
 2. Run `metadata-fixture.test.ts` alone by plan §8.4. Red only because the committed member is missing.
-3. Generate the fixture's and Profundum's snapshots with `runWithProfile`, seed unchanged. `profundum/plugin-metadata.json` **does not change**
+3. Generate the fixture's, Profundum's and Seraphis's snapshots with `runWithProfile`, seeds unchanged (Seraphis: the seed, sidecar and options of
+   `tests/host-real/metadata-seraphis.test.ts`, which then passes when it is run alone with `KRATE_DEMO_SERAPHIS_VST3`; the lane script
+   `lane-m18.mjs` is not run). The Seraphis README states the new hash, the commit of the phase base and the command that was used. `profundum/plugin-metadata.json` **does not change**
    (FR-052): its hash is pinned, and it is the snapshot made before this phase.
-4. `node EV/snapshot-diff.mjs <old copy> <new>` for each. **Profundum must exit 0; otherwise STOP and record the paths** (R8), never edit the
+4. `node EV/snapshot-diff.mjs <old copy> <new>` for each. **Profundum and Seraphis must exit 0; otherwise STOP and record the paths** (R8), never edit the
    file by hand. For the fixture each path outside `/midi` and `/build` is explained by plan §3.15.
 5. Write the member of `example/plugin-metadata.json` by hand as plan §4.4 says. The README's SHA-256; the two values in `FORMAT.md`;
    `npm run pin:reports`. The diff of an existing pinned text may show the snapshot's hash and nothing else; check each and say so.
@@ -810,10 +828,12 @@ Read the three texts as a reader who knows only `FORMAT.md`; a text that does no
 ### T073: Profundum examples
 
 **Files:** new `authoring/examples/profundum/action-midi-{pitch_bend,mod_wheel,sustain_pedal,aftertouch,control_change}.json`;
-`tests/unit/{authoring-examples-profundum,authoring-pack-profundum}.test.ts`. **Needs:** T040, G7. **Proves:** SC-013; FR-045.
+`tests/unit/{authoring-examples-profundum,authoring-pack-profundum,authoring-pack-seraphis}.test.ts`. **Needs:** T040, G7. **Proves:** SC-013; FR-045.
 
 **Failing test first:** plan §7.4's rows for the two tests: the third list of five names, validated against the presentation snapshot; the old
 snapshot keeps its 9 supported kinds and 10 files; 26 files in the new pack; a planted `program_change` file is refused.
+In `authoring-pack-seraphis.test.ts` the 23 Seraphis files stay; they are Profundum's 26 without the five MIDI names, plus `expand` and `collapse`,
+and a new case says that the Seraphis catalog supports none of the six actions and lists no controller and no program.
 **Implementation:** each file holds a note, the movement, its return and a segment long enough, 0 errors, 0 warnings, 0 review items (plan
 §3.13). `control_change` uses controller 1. **Gate:** ORCH.
 

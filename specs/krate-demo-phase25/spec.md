@@ -391,6 +391,10 @@ Non-goals:
     The evidence record lists every difference from the old file. Only `midi` and `build` are expected.
   - `profundum/plugin-metadata.json`: **not changed.** Its hash is pinned, and it is now also the "snapshot made before this
     phase" of FR-034 and FR-045.
+  - `seraphis/plugin-metadata.json` (added on 2026-12-27; Phase 18 committed it after this spec was written): generated again
+    from the Seraphis bundle of `build/krate-demo-probes`, with its README. Seraphis has no MIDI mapping, so its `midi` member
+    has two empty lists, none of the six actions is supported in its catalog, and its example folder gets no file. Without the
+    new snapshot the CI step "metadata seraphis" would find a difference. Only `midi` and `build` are expected to differ.
   - The pinned report texts are written again (`npm run pin:reports`), because they print the snapshot's hash. Tests that pin
     the fixture's 2 parameters are updated to the new count with their meaning kept.
 - **FR-053** Every new rule has an accepting and a rejecting fixture under `tests/fixtures/demo-files/rules/<rule>/`. Each
