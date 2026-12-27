@@ -28,7 +28,7 @@ No probe covers export presets, aspect ratios or thumbnails; P15's opt-in FFmpeg
 | Loudness | No official YouTube target was found; secondary sources agree on about -14 LUFS. AES TD1008, as quoted by a secondary source: -18 LUFS for speech and assorted content, -16 LUFS for music | https://productionadvice.co.uk/td1008/ |
 
 **Status:** DRAFT. Specification only, no implementation. Krate Demo is a Windows application (user ruling 2026-12-15).
-**Date:** 2026-12-26, revised 2026-12-27. Verified against `feat/krate-demo` at `92f9248fb`. Paths without a root are under `apps/krate-demo/`.
+**Date:** 2026-12-26, revised and clarified 2026-12-27. Verified against `feat/krate-demo` at `92f9248fb`. Paths without a root are under `apps/krate-demo/`.
 
 ---
 
@@ -77,6 +77,33 @@ The application writes no demonstration, reads no manual and uploads nothing.
 - **Old / new snapshot:** two `plugin-metadata.json` files of the same plugin, the older build first.
 - **Phase base:** the commit on which this phase's code starts, written into `evidence/records/start.md`.
 
+## Clarifications
+
+### Session 2026-12-27
+
+These are the main loop's recommended answers, taken under the user's blanket approval of 2026-12-25 ("assume I use all your recommended
+answers"). They are not specific rulings; the user can still overrule each one. The duration ranges, the values of the publishing
+presets, the loudness and the maximum lengths stay proposals for the user's review.
+
+- Q1: Does the demo file get a way to start an action when the recorded narration has ended? -> A: yes, the optional flag
+  `untilNarrationEnds: true` on `wait`. [FR-010 to FR-018, SC-007 to SC-010, SC-026, SC-029]
+- Q2: After a plugin update, where does an existing demo file that uses a changed entry fail? -> A: only `catalog-diff --demo` fails it
+  (verdict `uses changes`, exit 1). `validate` and `run` still accept a formally valid file with the warning `plugin_version_differs`.
+  [FR-024, FR-027, FR-029, SC-012, SC-034]
+- Q3: May setting `pluginVersion` in the demo file to the new version clear the verdict `uses changes`? -> A: yes. After checking the file
+  the author sets the new version and the file is `valid` against the same old snapshot. It is a fact in the file, not an approval record.
+  [FR-024, FR-025, FR-033, SC-012]
+- Q4: What does "marks the affected segments stale" mean in `krate-demo status`? -> A: every recording is stale after a new build, as
+  today, and only `catalog-diff` names the affected segments. No change to `status`. [FR-035, SC-014, SC-034]
+- Q5: Does the validator hold an in-depth file to the talk-then-listen order? -> B: a warning rule when a `feature_deep_dive` or
+  `sound_design_tutorial` file has no segment with a narration wait followed by a note. The file can still be run. [FR-019, SC-033]
+- Q6: Which old snapshot does `krate-demo metadata` keep? -> B: one previous-snapshot file, replaced only when the plugin version
+  changes. A change between two builds of one version is only printed. [FR-028, SC-014, SC-035]
+- Q7: What can the user do about a thumbnail they do not like? -> A: nothing inside the application. The user keeps their own picture
+  outside `publish/`; the guide says so. No setting. [FR-049, FR-052, FR-064, SC-020, SC-022, SC-036]
+- Q8: Who decides whether subtitles are drawn into the picture of a preset export? -> A: the project, with `drawSubtitles` in
+  `render-configuration.json` for all presets, default on. No new member. [FR-053, SC-036]
+
 ## Decisions this spec makes (DS)
 
 - **DS1. `short_feature_walkthrough` stays valid as an eighth value.** Every existing file, both Profundum walkthroughs included,
@@ -92,7 +119,7 @@ The application writes no demonstration, reads no manual and uploads nothing.
   - The smallest member that solves it is a flag on the existing `wait`. No new action type, no second narration entry in a segment,
     no new timeline model. The wait keeps its `durationMs`, so the planned timeline and the dry run without a voice stay as they are.
   - A wait is only made longer, never shorter. A voice shorter than planned leaves a longer pause before the sound.
-  - It is listed under Open questions, because the roadmap names it as open. The text below is written for the recommended answer.
+  - The roadmap names this as open; it is decided in Clarifications, Q1.
 - **DS4. `schemaVersion` of the demo file stays 1.** The additions are new enum values and one optional member. This is the rule of
   P12, P14 and Phase 18: an old file means what it meant before, and an older build refuses a new one, because the schema is closed.
 - **DS5. "Fails the validation of every existing file that uses it" is the check of `catalog-diff`, not a new error in `validate`.**
@@ -102,13 +129,13 @@ The application writes no demonstration, reads no manual and uploads nothing.
     author to set it "once the actions are checked against that build" (`src/validator/rules.ts:220-223`). Then only the validator
     decides. No record is kept, and `run` still asks only for a valid report (S4).
   - Prose is different. A changed description or tag alone does not fail a file; it is listed for a reader (FR-034).
-  - This is a reading of a measurable outcome, so the user decides it: OQ-2. The text below is written for the recommended answer.
+  - This is a reading of a measurable outcome; it is decided in Clarifications, Q2 and Q3.
 - **DS6. "Marks the affected segments stale" needs no new staleness rule.** Every recording depends on `plugin-build`
   (`src/project/kinds.ts:46`), so a new build already makes all of them stale, the affected ones included. `catalog-diff` says which
-  segments a change affects; `status` says what is stale. A finer rule would trust recordings of an old build. This reading is part of
-  OQ-2.
+  segments a change affects; `status` says what is stale. A finer rule would trust recordings of an old build (Clarifications, Q4).
 - **DS7. `metadata` keeps the snapshot it replaces.** It overwrites the file today (`src/cli/metadata.ts:184-187`), so an old snapshot
-  exists only if the user thought of a copy. One previous snapshot is kept beside it.
+  exists only if the user thought of a copy. One previous snapshot is kept beside it, the last one of another plugin version
+  (Clarifications, Q6).
 - **DS8. A preset only holds what its destination decides:** size, frame rate, codec, audio bit rate, loudness, true peak and maximum
   length. Titles, card lengths, closing lines, subtitles and stem levels keep coming from `render-configuration.json`. For the members
   that both have, the preset wins, and the command prints which ones it replaced.
@@ -249,6 +276,10 @@ The application writes no demonstration, reads no manual and uploads nothing.
 - **FR-017.** A segment without a narration wait MUST be planned, held and laid out as before this phase, value for value. [DS4]
 - **FR-018.** The holds of a narration wait MUST appear in the existing places: the dry run's hold lines, the execution log's
   `narrationTiming` and the assembly's held pieces. The versions of these contracts do not change. [P14, P15]
+- **FR-019.** The validator MUST have the **warning** rule `narration_wait_missing`: the `demoType` is `feature_deep_dive` or
+  `sound_design_tutorial` and no segment has a narration wait after which, in the same segment, a note starts (the test of FR-008). One
+  such segment is enough. The finding is at `/demoType`, and its message and fix hint describe the talk-then-listen order. It is judged
+  only when every segment of the file resolved. It is never an error: the file can still be run. No other type has the rule. [Q5]
 
 ### C. A new version of the plugin
 
@@ -273,7 +304,8 @@ The application writes no demonstration, reads no manual and uploads nothing.
 - **FR-024.** For each demo file the command MUST print one verdict line with the file's path:
   - `invalid`: the validator has errors. The rule IDs and pointers follow.
   - `uses changes`: no error, but the file uses an entry that the change list calls removed, renamed or changed in something other than
-    prose (FR-034), and its `pluginVersion` is not the new version.
+    prose (FR-034), and its `pluginVersion` is not the new version. So a file that the author has checked and set to the new
+    version is `valid` against the same old snapshot. The member is a fact in the file; no approval or check record is kept. [Q3]
   - `valid`: neither.
 
   A file **uses** a parameter, plugin preset, pattern or element when an action or the `entry` of a segment names it. A demo file holds a
@@ -290,8 +322,13 @@ The application writes no demonstration, reads no manual and uploads nothing.
   problem (`readOldSnapshot`, `diff.ts:31`). Two snapshots of different plugins are refused. When the first has the higher version, a
   warning says so and they are compared as given.
 - **FR-028.** `krate-demo metadata` MUST keep the snapshot it replaces as `metadata/plugin-metadata.previous.json`, byte for byte, when the
-  new one differs from it. When they are equal, an existing previous snapshot stays as it is. The file is not an artifact: `status`
-  does not list it and nothing depends on it. The command prints its path when it wrote it. [DS7; roadmap :1874]
+  new one has another plugin version. When both have the same version, an existing previous snapshot stays as it is, also when the
+  bytes differ (another build); that change is only printed, in the change list. There is one such file, not one per version. It is not
+  an artifact: `status` does not list it and nothing depends on it. The command prints its path when it wrote it. [DS7; Q6;
+  roadmap :1874]
+- **FR-029.** `krate-demo validate` and `run` MUST NOT compare snapshots or refuse a file because a plugin entry it uses has changed. A
+  file that is formally valid against the project's snapshot stays accepted, with the existing warning `plugin_version_differs` when its
+  `pluginVersion` differs. No new error rule exists for a changed entry. Only `catalog-diff --demo` fails such a file. [DS5; Q2]
 - **FR-030.** `krate-demo export-pack <projectDir> --out <parentDir> [--changes-from <old snapshot>]` MUST, with the option, add
   `changes.json` to the pack: the change list between the old snapshot and the project's. Without the option the pack has no such file.
   An old snapshot that is refused, or is of another plugin, stops the command before it writes anything. [roadmap :1876]
@@ -306,6 +343,9 @@ The application writes no demonstration, reads no manual and uploads nothing.
 - **FR-034.** **Prose** is: description, manual anchors, relations, page and section of a parameter; tags, description and use cases of a
   plugin preset; the texts of a pattern; the description of an element; and every page, feature, hint and pronunciation line. Prose
   lines are in the change list and never change a verdict. Under a file that refers to such an entry they are listed as `to read`. [DS5]
+- **FR-035.** `krate-demo status` MUST NOT change for a plugin update: after a new build every recording is stale, as today, with no reason
+  that names a changed entry, and `status` does not read the previous snapshot. Only `catalog-diff` names the affected segments.
+  [DS6; Q4]
 
 ### D. Publishing presets
 
@@ -338,6 +378,9 @@ The application writes no demonstration, reads no manual and uploads nothing.
   An unknown ID is a usage error, exit 2, whose message lists the shipped IDs with their destinations. [roadmap :1891-1892]
 - **FR-044.** All other settings MUST come from `render-configuration.json` or its defaults. For each member that the file sets and the
   preset sets too, the command prints one line that names the member and both values. [DS8]
+- **FR-053.** Whether subtitles are drawn into the picture of a preset export MUST be decided by `drawSubtitles` of
+  `render-configuration.json`, default `true`, the same for every preset. A publishing preset has no such member, and no new member is
+  added anywhere. `subtitles.srt` is written either way. [Q8]
 - **FR-045.** The preset export MUST use the same recordings, voice files, narration track, timeline, mix rules, picture quality and
   checks as the default export, with the same refusals and exit codes. It makes no recording. The sound of two presets differs only by
   the final gain, the limiting and the audio bit rate. [roadmap :1891]
@@ -370,7 +413,8 @@ The application writes no demonstration, reads no manual and uploads nothing.
 - **FR-052.** `GUIDE.md` MUST describe publishing: `krate-demo export <projectDir> --preset <id>`; a table of the shipped presets with
   destination, size, shape, frame rate, loudness and longest video; the folder `publish/<id>/` and its four files, the thumbnail included;
   that a preset replaces settings of `render-configuration.json`; and what to do when a video is too long (shorter cards, a shorter
-  file, or another preset). [roadmap :1881-1884]
+  file, or another preset). It also says that a thumbnail cannot be chosen: a user who wants their own picture keeps it outside
+  `publish/`, because the next export of the preset overwrites a replaced `thumbnail.jpg`. [roadmap :1881-1884; Q7]
 
 ### E. Upright video
 
@@ -406,6 +450,9 @@ The application writes no demonstration, reads no manual and uploads nothing.
   picture lies in the other three quarters and is not covered.
 - **FR-063.** FFmpeg MUST make the thumbnail, with the same tool path, font and stop rules as the video. The thumbnail is checked after
   writing: it decodes, and it has the expected size.
+- **FR-064.** Nothing in the application MUST choose another thumbnail: no member, option or project file selects its frame, and a
+  `thumbnail.jpg` replaced by hand is not accepted as the artifact. It is `modified`, and the next export of the preset makes all four
+  files again (FR-048, FR-049). [Q7]
 
 ### G. Rules for all parts
 
@@ -488,7 +535,7 @@ The application writes no demonstration, reads no manual and uploads nothing.
     | an element with another label | `presentation` | `uses changes` | `/segments/<i>/actions/<j>/elementId` |
 - **SC-013 Removed parameter.** With the parameter removed, both files are `invalid` with `unknown_parameter`, by name, exit 1. [FR-024]
 - **SC-014 Stale after the update.** In a project with two recorded segments, of which one uses the parameter, `metadata` with the new
-  build makes the recordings of both stale in `status`; `metadata/plugin-metadata.previous.json` holds the old bytes; `catalog-diff` with
+  build of a higher version makes the recordings of both stale in `status`; `metadata/plugin-metadata.previous.json` holds the old bytes; `catalog-diff` with
   the project's file names only the one segment as affected. A second `metadata` with the same build leaves the previous snapshot.
   [FR-028; DS6; roadmap :1893-1894]
 - **SC-015 It only reads.** The folders of all inputs of `catalog-diff` are listed before and after: nothing is added, changed or removed,
@@ -537,6 +584,21 @@ The application writes no demonstration, reads no manual and uploads nothing.
   for, and every usage line as the code prints it. The request text is lane T22's, character for character. It has a field for the video
   type and names no action type, no page, no control and no parameter change, so it contradicts no template, `preset_showcase` included.
   Each template that FR-005 names for them holds these demands. [FR-005, FR-009, FR-033, FR-052]
+
+- **SC-033 In-depth warning.** For `feature_deep_dive` and `sound_design_tutorial` each: a file with no narration wait, and one whose only
+  narration waits are followed by no note, have exactly one `narration_wait_missing`, a warning at `/demoType`, and are still valid and
+  run. With one narration wait followed by a note there is none. The other six types and a file without `demoType` never have it, and
+  the outlines of SC-006 do not. [FR-019]
+- **SC-034 Only `catalog-diff` judges a change.** In the project of SC-014 before the file's `pluginVersion` is changed, `validate` of the
+  file that `catalog-diff` calls `uses changes` exits 0 with the warning `plugin_version_differs`, and `run` accepts it. `status` gives
+  both segments the same state and reason, names no changed entry, and gives the same output when the previous snapshot is removed.
+  [FR-029, FR-035]
+- **SC-035 Previous snapshot.** `metadata` with a build of the same version and another bundle hash leaves an existing previous snapshot
+  byte for byte, creates none where there was none, and prints the change. A build of another version replaces it with the snapshot
+  that was current. [FR-028]
+- **SC-036 Subtitles and thumbnail have no new setting.** With `drawSubtitles: false` in `render-configuration.json` the assemblies of two
+  presets draw no subtitle and both write `subtitles.srt`; without the member both draw them. A planted preset file with
+  `drawSubtitles` is refused. `render-configuration.schema.json` has the same bytes as at the phase base. [FR-053, FR-064]
 
 ### Scripts and review (build stage, outside the gate and CI)
 
@@ -596,7 +658,7 @@ In decoded frames a pixel counts as drawn when it is more than 8 of 255 code val
 
 ### In CI
 
-- **SC-030.** The `demo-ci.yml` run of the roadmap's one pull request is green: `orchestrator-windows` runs SC-001 to SC-022 with the new
+- **SC-030.** The `demo-ci.yml` run of the roadmap's one pull request is green: `orchestrator-windows` runs SC-001 to SC-022 and SC-033 to SC-036 with the new
   contract cases (its globs already cover `contracts/assembly/` and `contracts/catalog/`), and `native-windows` is green without a change.
   PENDING-CI until then.
 
@@ -643,7 +705,7 @@ restarts the user's part of E22.
 | Contract | Version | Change | Writer | Reader and version check |
 |---|---|---|---|---|
 | `contracts/demo-file/demo-file.schema.json` | 1, stays | seven values of `demoType` (:15); `untilNarrationEnds` on `wait` (:122). `FORMAT.md` changes with it: the `demoType` row (:146), a table of the types, `wait` (:336), "Capture markers and narration" (:1358), the rule table (:1401) | the author | the validator, before the schema |
-| `contracts/validation-report/` | 1, stays | three more rule IDs | the validator | its readers, as today |
+| `contracts/validation-report/` | 1, stays | four more rule IDs | the validator | its readers, as today |
 | `contracts/catalog/catalog.schema.json` | 1, stays | `demoTypes` | `export-pack` | the author; the contract test |
 | `contracts/catalog/change-report.schema.json` | 1, **new** (`urn:krate-demo:change-report:v1`) | the file `changes.json` | `export-pack --changes-from` | the author; the exporter validates it before writing |
 | `contracts/assembly/publishing-preset.schema.json` | 1, **new** (`urn:krate-demo:publishing-preset:v1`) | the files in `publishing/` | this repository | `export` and `status`: the version first, then the schema |
@@ -679,6 +741,7 @@ API do not change.
 | Segments out of order, or a segment that breaks the schema | Their own errors; `demo_type_duration` is not judged until they are gone |
 | An existing `short_feature_walkthrough` of some minutes | Valid, as before (DS1) |
 | Run in range, finished video longer than the range because of cards and holds | Allowed: the range is about the file (DS2) |
+| In-depth file whose only narration waits have no note after them | Valid, with the warning `narration_wait_missing` (FR-019) |
 | Narration wait at the segment's end, nothing after it | Allowed; the voice and its 300 ms end inside the segment |
 | Two narration waits in one segment | The first decides; the second is a normal wait |
 | Voice much shorter than the wait | A longer pause before the sound |
@@ -690,7 +753,8 @@ API do not change.
 | Demo file missing or not JSON | Named with its reason, exit 1; the other files are still judged |
 | Old snapshot without presentation elements, new one with | All elements are `added` |
 | Snapshot of another contract version | Refused with both version numbers; nothing is compared |
-| `metadata` fails half way | The snapshot stays as it was; the previous snapshot is written in the same step as the new one |
+| `metadata` fails half way | The snapshot stays as it was; the previous snapshot, when it is replaced, is written in the same step as the new one |
+| `metadata` with another build of the same version | The previous snapshot stays; the change is only printed (FR-028) |
 | An old demo file is run without `catalog-diff` | `validate` decides, with its existing warning `plugin_version_differs`. `catalog-diff` is no gate (S4) |
 | Plugin crash or hang, editor closed during a run, recorder not running, notes left on after an abort | Unchanged, Phases 10 to 13. This phase adds no host call |
 | Preset file broken or of another version | `export --preset` names the file and the place, exit 1, nothing is written; the default export is not affected; `status` says that the settings were not compared |
@@ -710,7 +774,7 @@ API do not change.
 | `contracts/demo-file/demo-file.schema.json:15`, :122-130 | change: enum, `wait` |
 | `src/validator/semantic-segments.ts:93-114` | change: `demo_type_duration` beside the two rules on the run, judged only when all segments resolved in order |
 | `src/validator/limits.ts:5-15` | reuse; the ranges get a table of their own, because `LIMITS` is a flat list of numbers |
-| `src/validator/rules.ts` | change: three rows |
+| `src/validator/rules.ts` | change: four rows |
 | `src/validator/timeline.ts:81-113` | reuse `quietBefore`; change `liveHoldPoints`: the end of a narration wait keeps its own place |
 | `src/validator/quality.ts:78-95` | change: `narration_wait_too_short` beside `narration_overruns_segment` |
 | `src/narration/holds.ts:16-82` | change: missing time and hold points up to the narration wait |
@@ -752,30 +816,6 @@ API do not change.
 
 The plan stage may merge or rename modules. Contracts, commands, rule IDs and the file names in a project are fixed here.
 
-## Open questions
-
-- **OQ-1 (left to this spec by the roadmap, :1871-1873).** Does the demo file get a way to start an action when the narration has ended?
-  - **A (recommended, written into part B):** yes, the optional flag `untilNarrationEnds` on `wait`. The sound does not start under the
-    voice, whatever the length of the voice file. Cost: one optional member, two rules, a change of the hold arithmetic.
-  - **B:** no. The templates ask for an ordinary wait with a margin. No code, but a voice that is longer than its estimate can talk over
-    the sound, which is what the user wants to avoid.
-  - With B, FR-010 to FR-018, SC-007 to SC-010, SC-026 and SC-029 fall away, FR-006 to FR-008 and SC-027 ask for an ordinary wait.
-- **OQ-2 (reading of a measurable outcome, roadmap :1893-1894).** The roadmap says that a version bump with one changed parameter "fails the
-  validation of every existing file that uses it, by name". Where does a file fail?
-  - **A (recommended, written into part C):** in the verdict and exit code of `catalog-diff --demo`. `validate` stays as it is: a file that
-    names a parameter with another default is formally correct, gets a valid report and can be run, with the existing warning
-    `plugin_version_differs`. Cost: a user who does not run `catalog-diff` sees only that warning.
-  - **B:** `krate-demo validate` refuses the file too, so `run` does. The validator then compares the project's snapshot with the previous one
-    (FR-028). With B: a new error rule; FR-023, FR-024, FR-025 and FR-028 change; SC-012 and SC-014 also ask for the refusal by
-    `validate` and `run`; the edge case "An old demo file is run without `catalog-diff`" changes.
-  - **(a) May a new `pluginVersion` in the file clear the verdict?** Recommended: yes. It is a fact in the file that the existing warning
-    already asks for, and no record of a person's approval (S4). If no: FR-024 loses that condition, FR-025 falls away and FR-033 loses its
-    last half sentence. A file then fails against that old snapshot for as long as it uses the entry, and the user compares with a newer
-    old snapshot once the file has been checked. The two sentences of SC-012 about `pluginVersion` and equal versions change with it.
-  - **(b) What does "marks the affected segments stale" mean?** Recommended (DS6): after a new build every recording is stale, as today, and
-    `catalog-diff` lists the affected segments. The other reading: `status` names the change as the reason at the affected segments only.
-    That changes DS6 and SC-014 and needs the previous snapshot in `status`.
-
 ## Review notes
 
 - **Proposals, not rulings:** the ranges of FR-001, the lengths, audio bit rates and loudness values marked in FR-041, and
@@ -783,7 +823,7 @@ The plan stage may merge or rename modules. Contracts, commands, rule IDs and th
 - **Seven trials are the largest demand on the user in this phase.** The roadmap asks for one per format (:1889), so none is dropped here.
 - **Limits of destinations** were read on 2026-12-26 and can change. Instagram's help page could not be read; its values come from Meta's
   developer documentation.
-- **Reading of the last outcome** (roadmap :1893-1894), DS5 and DS6: now OQ-2.
+- **Reading of the last outcome** (roadmap :1893-1894), DS5 and DS6: decided in Clarifications, Q2 to Q4.
 - **Revision of 2026-12-27.** All review issues were applied. Four were solved differently from the suggestion, or changed more than it asked:
   - `short_feature_walkthrough` got the range of the existing limits (1 s to 600 s). Its old lower end of 5 s would also have made valid files
     invalid.
@@ -793,36 +833,3 @@ The plan stage may merge or rename modules. Contracts, commands, rule IDs and th
   - SC-019's committed texts have the hashes of the generated sound files replaced, because this repository pins no digest over float
     samples.
   - The YouTube presets use 384 kbit/s, because the new member exists and YouTube's page recommends it.
-
-## Open Clarifications
-
-Q1 to Q4 put OQ-1 and OQ-2 of "Open questions" to the user. Q5 to Q8 are new.
-
-- **Q1.** Does the demo file get a way to start an action when the recorded narration has ended (OQ-1)?
-  - A: Yes, the optional flag `untilNarrationEnds: true` on `wait`. The sound never starts under the voice when the added time fits the limits of FR-014. Cost: one schema member, two rules, a change of the hold arithmetic.
-  - B: No. The templates ask for an ordinary `wait` with a margin. No code, but a voice longer than its estimate can talk over the sound. FR-010 to FR-018, SC-007 to SC-010, SC-026 and SC-029 fall away.
-- **Q2.** After a plugin update, where does an existing demo file that uses a changed entry fail (OQ-2)?
-  - A: Only in `catalog-diff --demo` (verdict `uses changes`, exit 1). `validate` and `run` still accept a formally valid file with the warning `plugin_version_differs`; a user who does not run `catalog-diff` sees only that warning.
-  - B: Also in `krate-demo validate`, so `run` refuses the file. The validator compares the project's snapshot with the previous one; this needs a new error rule and makes the previous snapshot an input of the validation.
-- **Q3.** May setting `pluginVersion` in the demo file to the new version clear the verdict `uses changes` (OQ-2a)?
-  - A: Yes. After checking the file, the author sets the new version and the file is `valid` against the same old snapshot. It is a fact in the file, not an approval record, but nothing proves that anybody checked.
-  - B: No. The file stays `uses changes` against that old snapshot for as long as it uses the entry; the user compares with a newer old snapshot from then on. FR-025 falls away.
-- **Q4.** What does "marks the affected segments stale" mean in `krate-demo status` (OQ-2b)?
-  - A: Every recording is stale after a new build, as today, and only `catalog-diff` names the affected segments. No change to `status`.
-  - B: Every recording is stale, and `status` also names the changed entry as a reason at the affected segments. `status` then reads the previous snapshot and runs the comparison.
-  - C: Only the recordings of affected segments become stale. Fewer new recordings after an update, but recordings of an old build are then mixed with new ones, and the input `plugin-build` of the recordings has to change.
-- **Q5.** Does the validator hold a `feature_deep_dive` or `sound_design_tutorial` file to the talk-then-listen order? The spec checks it only in the pack's examples (FR-008) and in the trial script (T22), so a real author's file without any narration wait validates with no finding.
-  - A: No, the template only asks for it. No new rule, but only the trial script, which a normal user does not have, tells the LLM that the order is missing.
-  - B: A warning rule when such a file has no segment with a narration wait followed by a note. The LLM gets it in the normal paste-back; the file can still be run.
-  - C: An error rule with the trial's bar of three such segments. The order is guaranteed, but a short or unusual in-depth file is refused.
-- **Q6.** Which old snapshot does `krate-demo metadata` keep (FR-028)? The snapshot holds the bundle's hash, so another build of the same version with a different bundle also replaces it.
-  - A: The one it just replaced, in one file, whatever its version. Simplest, but two different builds of the new version in a row lose the snapshot of the old version, which `catalog-diff` and `--changes-from` need.
-  - B: One file, replaced only when the plugin version changes. It always holds the last snapshot of another version; a change between two builds of one version is only printed.
-  - C: One file for each plugin version, `metadata/plugin-metadata.<version>.json`. Any two versions can be compared later, but the files add up and need a naming rule.
-- **Q7.** What can the user do about a thumbnail they do not like? The frame is fixed by a rule (middle of the longest segment), and a `thumbnail.jpg` replaced by hand is `modified`, so the next `export --preset` renders the video again and overwrites it (FR-049, FR-061).
-  - A: Nothing inside the application. The user keeps their own picture outside `publish/`; the guide says so. No setting.
-  - B: An optional member of `render-configuration.json` names the segment whose middle frame is used. One setting for all presets, one more contract change, and a changed value makes the published files stale.
-  - C: A thumbnail replaced by hand is accepted: `export` leaves it alone and does not render because of it. The user's picture survives, but it can go out of date without a sign, and it is the one artifact whose edit is not repaired.
-- **Q8.** Who decides whether subtitles are drawn into the picture of a preset export: the project or the destination? A viewer of a destination that is not given the separate `subtitles.srt` sees only the drawn text.
-  - A: The project, with `drawSubtitles` in `render-configuration.json` for all presets, default on. No new member, but switching it off for YouTube also switches it off for Reels.
-  - B: The preset, with a required member `drawSubtitles` in each `publishing/<id>.json`, which replaces the project's value as the other members do. Each destination gets its own value; the five values have to be chosen.
