@@ -12,13 +12,47 @@ the only gate), R-OPT (:26-34, the Presentation API is an optional Windows build
   exceptions list.
 - Through them: Phase 2 (contract 1.0), Phase 5 (demo host), Phase 6 (metadata), Phase 8 (pack), Phase 10 (engine), Phase 12
   (presentation actions), Phases 11 and 13 (the API on Profundum and Seraphis, "P11" and "P13").
+- Phases 25, 22 and 23: planned, and built before this phase (FR-060).
 
 **External tools:** the roadmap names none for this phase. No library is added.
-**Status:** DRAFT. Specification only, no implementation. Four questions are open (last section). Krate Demo is a Windows application
+**Status:** DRAFT. Specification only, no implementation. The open questions are decided (see "Clarifications"); the Vorago slice still
+needs the user's explicit yes (FR-059). Krate Demo is a Windows application
 (user ruling 2026-12-15).
 **Date:** 2026-12-27. Verified against `feat/krate-demo` at `327992412`.
 
 ---
+
+## Clarifications
+
+### Session 2026-12-27
+
+These are the main loop's recommended answers, taken under the user's blanket approval of 2026-12-25 ("assume I use all your recommended
+answers"). They are **not** specific rulings of the user, and the user can overrule each one. The exception is Q3 (Vorago): the blanket
+approval does not count there, and the user's explicit confirmation is still needed.
+
+- Q1: Is this one phase or several? → A: one spec, built and closed in six slices (shared work, then Vorago, Gradus, Innexus, Membrum,
+  Ruinae). Each slice can be closed alone. [FR-060, FR-061, SC-035]
+- Q2: Where does Innexus get its sound from? → A: `startPreset` in the run configuration, a preset saved with a sample loaded. No
+  absolute path of the user's machine is committed. [FR-037, FR-029, SC-029, SC-030, SC-035]
+- Q3: May Vorago's ON build add the presentation interface to its frozen controller? → **Planning assumption only, not confirmed:** A,
+  yes, in the ON build only, which is never installed or published. `plugins/vorago/CLAUDE.md` ("Closed at 1.0.0") demands the user's own
+  ruling. The user's explicit yes is a precondition that the main loop checks before the Vorago slice; the other four plugin slices do not
+  depend on it; when the answer is no, Vorago stays on the lint baseline. [FR-002, FR-059, SC-002, SC-034]
+- Q4: May Ruinae's page switches be tabs? → A: yes, with a clearer text of PD20: a hidden, non-automatable, unsaved switch that the
+  processor does not use may be a tab, set without a host edit. This includes the modulation source dropdown, whose entries can be selected
+  but not highlighted. [FR-014, FR-022, FR-052, SC-005, SC-006, SC-025]
+- Q5: How are Membrum's 2,240 per-pad parameters carried? → A: parameter families. The sidecar describes each of the 70 pad parameters
+  once, with the pads as instances; the catalog lists the family once with the default of each pad; generator and validator expand it.
+  New optional members in the sidecar, snapshot and catalog, and new text in FORMAT.md. [FR-054, FR-055, SC-012, SC-032]
+- Q6: How does a demonstration select another Membrum pad? → A: the sidecar may map a hidden, writable parameter when it says so
+  explicitly. Selected Pad is changed with `set_parameter`, and UI Mode is set again where a control depends on it. The generator rule of
+  Phase 6 FR-024 changes. [FR-056, FR-013, FR-044, SC-031, SC-032]
+- Q7: May a demonstration set the hidden step parameters of Gradus and Ruinae? → C: yes, all step parameters of both, through the opt-in
+  of Q6, carried as families as in Q5 so that the catalogs stay small. [FR-057, FR-044, SC-031, SC-032]
+- Q8: May the validator know, after a preset is loaded, the values that decide which controls show? → B: the snapshot records, for each
+  factory preset, the values of the parameters named in `shownWhile`, read from the running plugin when the metadata is generated. The
+  validator then knows the condition after an entry preset or `load_preset`, and the catalog tells the author. Snapshot and catalog gain
+  an optional member. [FR-058, FR-029, SC-011, SC-033]
 
 ## Overview
 
@@ -36,7 +70,7 @@ code gave six needs that the shared parts cannot serve yet:
 | Elements that show only while a parameter has a certain value | all but Vorago | DS3, section C |
 | More than one browser or overlay in an editor | Ruinae, Membrum, Innexus | DS6, section B |
 | Step markers, displays and buttons that the plugin feeds through output parameters | Gradus, Ruinae, Innexus | DS8, section D |
-| A sound source: without one the plugin is silent | Innexus | DS9, section D, open question 2 |
+| A sound source: without one the plugin is silent | Innexus | DS9, section D, FR-037 |
 
 Each is solved once, in a shared part, and never as a special case for one plugin.
 
@@ -49,7 +83,8 @@ Each is solved once, in a shared part, and never as a special case for one plugi
 ## Scope and non-goals
 
 **In scope:** the four components of roadmap :1799-1808 for the five instruments, and the refinements they need in the helper, the
-probe, the sidecar and catalog, the validator and the demo host.
+probe, the sidecar and catalog, the validator and the demo host. That includes parameter families, the opt-in for hidden parameters and
+the preset values of conditions (section H).
 
 **The application contains no AI:** no model call, no speech service, no MCP server. Nothing here adds one.
 
@@ -83,10 +118,10 @@ probe, the sidecar and catalog, the validator and the demo host.
 
 ## Decisions of this spec
 
-- **DS1. One spec, built in six slices.** Slice 0 is the shared work. Then one slice per plugin, in this order: Vorago (no new need),
+- **DS1. One spec, built in six slices.** Slice 0 is the shared work. Then one slice per plugin, in this order: Vorago (no new need; only with the user's yes, FR-059),
   Gradus (scroll, rebuilt views, output parameters), Innexus (conditional elements, overlay, sound source), Membrum (parameter mode
-  switch, two browsers), Ruinae (everything, and the largest editor: 386 control tags, 4480 lines). A slice is closed when its
-  plugin's rows in the SC table pass. Open question 1 asks whether to split the phase instead.
+  switch, two browsers), Ruinae (everything, and the largest editor: 386 control tags, 4480 lines). Each slice can be closed alone: it is
+  closed when its plugin's rows in the SC table pass (slice 0: the shared rows).
 - **DS2. The contract stays 1.0 and the schema of a plugin stays static.** The wire types, the lock file and the method list do not
   change. An element that is not on screen at the moment stays in the schema. Listing elements dynamically would make the catalog,
   which is written before a demonstration, wrong during it.
@@ -95,7 +130,7 @@ probe, the sidecar and catalog, the validator and the demo host.
   `coveredElements`; the validator uses it; and the plugin itself refuses at run time with the existing reason `element_not_shown`.
   - **An unknown value is refused.** After a preset is loaded the validator cannot know the parameter's value. S4 makes validation the
     only gate, so it reports an error then, and the fix hint says to set the parameter first. One extra action is cheaper than a lost
-    recording. A start preset has the same effect on every segment (FR-029).
+    recording. After a factory preset (an entry preset or `load_preset`) the values recorded in the snapshot are known (DS16). A start preset has the same effect on every segment (FR-029).
 - **DS4. The helper binds again when views are rebuilt.** Today it binds once over the frame and keeps raw view pointers. For a rebuilt
   view that is a use after free. The helper must follow the lifetime of the views it holds, as Ruinae's own `CachedViewRegistry` does
   (`plugins/ruinae/src/controller/cached_view_registry.h:6-20`).
@@ -110,7 +145,8 @@ probe, the sidecar and catalog, the validator and the demo host.
 - **DS7. A switch that is a real plugin parameter is never a `tab`** (contract PD20, `presentation-api.md:565`). That covers Membrum's
   UI Mode and Selected Pad, Gradus's Source Mode and Ruinae's type menus: a demonstration changes them with `set_parameter`, and they
   are `control` elements. Ruinae's four page switches look the same in code but are not audio parameters: they are hidden, cannot be
-  automated and are never saved (`plugins/ruinae/src/controller/controller.cpp:171-202`). Open question 4 asks to say so in PD20.
+  automated and are never saved (`plugins/ruinae/src/controller/controller.cpp:171-202`). PD20 gets a text that says so (FR-052): a hidden,
+    non-automatable, unsaved switch that the processor does not use may be a tab, set without a host edit.
   - One of the four, the modulation source, is a dropdown and no strip (`plugins/ruinae/resources/editor.uidesc:2480-2484`). Its ten entries have no
     place on screen while the menu is closed. They are still tabs, because choosing one is choosing a page, but they offer `select` only. The
     dropdown itself is a `popup` that can be opened and highlighted. The contract allows a tab with fewer actions (`presentation-api.md:201-206`).
@@ -123,8 +159,7 @@ probe, the sidecar and catalog, the validator and the demo host.
   Sample and no analysis loaded the plugin writes silence (`plugins/innexus/src/processor/processor.cpp:838-843`, :1085). Loading a
   state that names a sample file does start the analysis (`plugins/innexus/src/processor/processor_state.cpp:475-478`), and a factory
   preset loaded afterwards leaves that analysis in place (the comment "A state without residual frames leaves the analysis as it is" in the
-  same file). So a project may name a `.vstpreset` that is loaded before the first segment. Open question 2 asks for the ruling; FR-037 is
-  written for this answer.
+  same file). So a project may name a `.vstpreset` that is loaded before the first segment (FR-037).
   - **Waiting alone is not enough.** The analysis runs in the background, and only `process()` puts its result in place
     (`processor.cpp:514-515`, :2318-2359). It then also overwrites four envelope parameters and sets the envelope amount to 1 (:2334-2350). The
     engine applies states, presets and entry parameters while processing is stopped (`apps/krate-demo/src/engine/segment.ts:656-738`), so without a
@@ -139,7 +174,11 @@ probe, the sidecar and catalog, the validator and the demo host.
 - **DS12. CI gets a job of its own for the five plugins.** `native-windows` has a 60-minute limit and builds two plugins; P17 and P18
   both record the limit as a known risk. A new job `native-plugins-windows` builds and tests each of the five in a leg of its own. `native-windows`
   stays as it is.
-- **DS13. This phase starts after Phase 18 is closed.** On 2026-12-27 its lanes H18, T18, V18, A18, P18, U18 and C18 are open, and its
+- **DS14. Membrum's per-pad parameters and the step parameters are families** (FR-054, FR-055), so that sidecar and catalog stay small.
+- **DS15. A hidden, writable parameter can be mapped, when the sidecar says so** (FR-056). Used for Membrum's Selected Pad and for the
+  step parameters of Gradus and Ruinae (FR-057). Never for Ruinae's page switches.
+- **DS16. The snapshot records what each factory preset does to the parameters of the conditions** (FR-058).
+- **DS13. This phase starts after Phase 18 is closed, and after Phases 25, 22 and 23 are built** (FR-061). On 2026-12-27 its lanes H18, T18, V18, A18, P18, U18 and C18 are open, and its
   lane B18 is valid only until something changes under `plugins/`, `dsp/` or the host. This phase changes both.
 
 ## The five plugins
@@ -186,7 +225,7 @@ What was read, and what follows. Parameter counts and the element tables are mad
   "Every Plugin with the Presentation API Uses the Shared Helper"]
 - **FR-002.** All presentation code of a plugin lies under its `src/controller/` or `src/ui/`, inside `#if KRATE_PRESENTATION_API`, in its
   own namespace. The processor, the parameters, the state and the presets have none. With the option OFF nothing new is compiled or
-  linked. [R-OPT]
+  linked. Vorago is under this requirement only with the user's yes (FR-059). [R-OPT]
 - **FR-003.** Every view of the editor that a person can operate, that has a tooltip or that shows the plugin's sound MUST be an element,
   or be named in the plugin's short list with a reason. The probe's frame walker holds this. In each rebuilt template the same rule holds
   for the views that it brings. [add. §16; P17 FR-059]
@@ -215,8 +254,8 @@ What was read, and what follows. Parameter counts and the element tables are mad
 **Elements that are special in one plugin:**
 
 - **FR-010. Vorago.** The seven pages are tabs. The tabs' group is the page strip; selecting one takes the path of a click. Everything
-  else is a control, a menu, a region, a tooltip or the preset browser. The transport interface is added in the ON build only (open
-  question 3).
+  else is a control, a menu, a region, a tooltip or the preset browser. The transport interface is added in the ON build only, and only after the user's
+  explicit yes (FR-059).
 - **FR-011. Gradus.** The nine lanes are tabs of one group: `DetailStrip::selectLane` is what a click calls. The knobs and strips that
   appear with one lane (`controller_verify_view.cpp:1132-1166`) are children of that lane's tab. The strum time knob and the strum direction menu appear
   with two lanes, Chord and Inversion (:1143-1147). An element has one parent, so each of the two views has **two elements**, one under each
@@ -225,11 +264,14 @@ What was read, and what follows. Parameter counts and the element tables are mad
   `scroll_container`; its four octaves, C2 to C5 with 288 units each, are regions inside it.
 - **FR-012. Innexus.** The envelope overlay and the preset browser are popups. The two modulator panels use one template twice, so their
   rows are told apart by the container they are in.
-- **FR-013. Membrum.** UI Mode and Selected Pad are controls and never tabs (DS7). The elements of the two mode templates are conditional on UI Mode.
+- **FR-013. Membrum.** UI Mode and Selected Pad are controls and never tabs (DS7). A demonstration selects a pad with
+  `set_parameter` on Selected Pad (FR-056). A control of the editor that shows the selected pad's value has in its identifier the pad-independent
+  ID of the parameter's family, names no single pad's parameter in `relatedParameters`, and says in its description which family it edits for
+  the selected pad. The elements of the two mode templates are conditional on UI Mode.
   The kit browser, the pad browser and the filter envelope overlay are popups. The 32 pads are regions that are parts of the grid view
   (FR-019), so that a demonstration can point at one pad.
 - **FR-014. Ruinae.** The four main tabs and the entries of the modulation source, filter and distortion view switches are tabs, in four groups
-  (open question 4). Selecting one sets the switch on the controller without an edit message to the host: the VSTGUI listener that sends one is
+  (DS7, PD20 as FR-052 words it). Selecting one sets the switch on the controller without an edit message to the host: the VSTGUI listener that sends one is
   not used. The main tabs, filter and distortion switches are strips with a segment for each entry. The modulation source switch is a dropdown with
   ten entries: they are the dropdown tabs of FR-022, with `select` only, and the dropdown is a `popup` element beside them. The five type menus
   are controls, and the views they bring are conditional elements. Three buttons open one envelope
@@ -301,10 +343,11 @@ What was read, and what follows. Parameter counts and the element tables are mad
   - it is known exactly when the existing known-value model knows it: "Known start values" of `FORMAT.md`, in code `resolveSegment`
     (`apps/krate-demo/src/validator/timeline.ts:147-164`). So ramps and conditions never disagree. In that model a segment starts with the defaults,
     each set, ramp and sweep makes one value known, and three things forget **all** values: an entry preset, a `load_preset`, and an instant set of
-    a parameter that cannot be automated;
+    a parameter that cannot be automated. For conditions only, an entry preset or a `load_preset` then makes known the values that the
+    snapshot records for that preset (FR-058);
   - in addition it is unknown while a ramp or a sweep of that parameter runs;
   - **with a start preset (FR-037) every parameter is unknown at the start of every segment,** exactly as after an entry preset. An untouched condition is then
-    refused, and a ramp on an untouched parameter gets its start at run time instead of the catalog default. `validate` reads this from the project's run
+    refused (until the file sets the value or loads a factory preset with a recorded one), and a ramp on an untouched parameter gets its start at run time instead of the catalog default. `validate` reads this from the project's run
     configuration; the validated demo carries it, and the compiler, the narration plan and the engine take it from there, so that all four
     uses of `resolveSegment` agree. The report says that a start preset is in use;
   - the finding names the parameter and the values that show the element, and says "set it first" when the value is unknown.
@@ -333,7 +376,7 @@ What was read, and what follows. Parameter counts and the element tables are mad
 - **FR-036. Run configurations are data.** Each plugin has `evidence/projects/<p>/run-configuration.json` with 48 kHz, 256 samples,
   stereo, the editor's own size as video size, the update-check seed of that plugin, and `audibleWindowMs` 0 where lane M19 shows that
   the per-note check fails. The files' bytes are kept by a `-text` line in `.gitattributes`.
-- **FR-037. The start preset.** *(Open question 2; written for its recommended answer.)* The run configuration gains the optional member
+- **FR-037. The start preset.** The run configuration gains the optional member
   `startPreset`: `{ "relativePath": <a .vstpreset in the project>, "settleMs": <0 to 60000>, "dependsOn": [<files in the project>] }`. `dependsOn` is optional.
   - **Loading.** After the host has opened a session, the engine loads the preset with `preset.load`, waits `settleMs`, and captures the state with a flush. This state
     is the baseline of the session, both for the engine and for the host adapter's `resetToKnownState` (`apps/krate-demo/src/host/adapter.ts:304-308`). The adapter keeps the
@@ -353,22 +396,27 @@ What was read, and what follows. Parameter counts and the element tables are mad
     stand in the execution log, so a changed file makes a recording stale. The application cannot look into a preset, so it does not notice a file that the author did not list.
   - Nothing names Innexus: the member is for any plugin that needs a state that its factory presets do not have.
   - Its text says that a preset with a sample holds that sample's absolute path, so the project works only in that folder of that machine.
+  - **No absolute path of the user's machine is committed:** not in a run configuration, a project file, an example, a fixture or a record. The
+    preset and its sample are made by the lane in the project folder and are not in the repository.
 
 ### E. Sidecars, packs and smoke demo files
 
 - **FR-038.** Each `plugins/<p>/demo/metadata.json` MUST validate against the sidecar schema and cover: every parameter that is not
-  hidden, every factory preset with a description and at least one use case, every page, and at least one feature per page or, without
+  hidden (Membrum's per-pad ones as families, FR-054), the hidden ones that FR-056 and FR-057 opt in, every factory preset with a description and at least one use case, every page, and at least one feature per page or, without
   pages, per section of the manual that describes controls. Every element that a parameter which is no tab can hide is named by a `shownWhile`
-  entry, itself or through an element around it. When `shownWhile` cannot say the condition, because the parameter is continuous, read-only or hidden, the element
-  is an entry in the exceptions list, and a scenario hint tells the author not to point at it or when it shows. Hidden parameters are refused by the generator (`src/metadata/join.ts:39-49`). [roadmap :1801; P18 FR-004, FR-005]
+  entry, itself or through an element around it. When `shownWhile` cannot say the condition, because the parameter is continuous, read-only, or hidden and not mapped, or because it is
+  the selected pad's member of a family, the element
+  is an entry in the exceptions list, and a scenario hint tells the author not to point at it or when it shows. A hidden parameter without the opt-in of FR-056 is refused by the generator (`src/metadata/join.ts`, `joinParameters`). [roadmap :1801; P18 FR-004, FR-005]
 - **FR-039.** Every statement in a sidecar has a source: the plugin's `MANUAL.md`, its preset generator's definitions, its presentation
   schema, or this phase's onset record. `evidence/records/sidecar-review-<p>.md` has one row per parameter, page, preset, feature and hint, with
   file and line. [P18 FR-005]
 - **FR-040.** The scenario hints state what an author cannot see in the lists. At least:
   - Vorago: notes start slowly and ring long, and which parameters shorten them;
-  - Gradus: switch the audition voice on in every segment; its steps follow the tempo; set Source Mode to Sequencer to see the roll;
+  - Gradus: switch the audition voice on in every segment; its steps follow the tempo; set Source Mode to Sequencer to see the roll; a roll
+    step is a rest until it is set, and the step parameters can be set;
   - Innexus: it needs a sound source, how the project gives it one, and that no parameter value is known at the start of a segment then;
-  - Membrum: which note plays which pad; loading a kit can change the UI Mode;
+  - Membrum: which note plays which pad; loading a kit can change the UI Mode; Selected Pad chooses the pad that the panel shows, and setting it
+    makes all known values unknown, so set UI Mode again;
   - Ruinae: which types show which controls; set a type after loading a preset before pointing at its controls.
 - **FR-041.** Membrum's `presetRoot` is its preset folder with the 20 kits; pad presets are not listed. Presets whose name starts with "Init" are listed and
   described as a starting point. A plugin's preset list is what the generator finds, unedited.
@@ -381,8 +429,10 @@ What was read, and what follows. Parameter counts and the element tables are mad
   `export-pack` writes the pack. Gradus's set has the first `action-presentation-scroll_to.json` of a product plugin. [roadmap :1801]
 - **FR-044.** Each `walkthrough.json` is the plugin's **smoke demo file**. It has one or two segments, 15 to 45 s in total, notes that can be heard, one
   parameter change on a visible control, one preset, one highlight and one page or popup. In addition:
-  - Gradus: the roll is shown, scrolled to an octave that is out of view at the start, and the octave is highlighted;
-  - Membrum: UI Mode is changed with `set_parameter`, and an element of the new mode is highlighted;
+  - Gradus: the roll is shown, scrolled to an octave that is out of view at the start, and the octave is highlighted; pitch and rest step
+    parameters are set with `set_parameter`, so that the roll holds a phrase that is seen and heard;
+  - Membrum: UI Mode is changed with `set_parameter`, and an element of the new mode is highlighted; another pad is selected with `set_parameter`
+    on Selected Pad, and UI Mode is set again before the next element that depends on it;
   - Innexus: a factory preset is loaded after the start preset, and is heard;
   - Ruinae: two main tabs, and one conditional element after its type was set;
   - Vorago: two pages.
@@ -411,9 +461,11 @@ What was read, and what follows. Parameter counts and the element tables are mad
   seeds all seven. The older one stays, because closed records name it.
 - **FR-052. Documents.** In the step that changes the behaviour:
   - the guide: §9's row for scroll containers goes, and sections for scroll containers, rebuilt views, parts of views, several popups, conditional elements, and the kinds of tabs and rows of FR-022 come;
-  - `presentation-api.md`: the "Proved by" rows that `scroll_to` closes, and the clearer text of PD20 when question 4 is answered with it;
+  - `presentation-api.md`: the "Proved by" rows that `scroll_to` closes, and the clearer text of PD20: the rule is about parameters that a
+    host can see; a hidden, non-automatable, unsaved switch that the processor does not use may be a tab, set without a host edit; a dropdown's
+    entries can be such tabs, selected but not highlighted;
   - the five leaf `CLAUDE.md` files: a short presentation section, as in `plugins/seraphis/CLAUDE.md`; for Vorago also one sentence at
-    the frozen interface set;
+    the frozen interface set (only when the user said yes, FR-059);
   - the roadmap's Phase 19 lines about Gradus's two scroll views and about unloading plugins are corrected with the date.
 - **FR-053.** `compliance.md` states:
   - `scroll_to` (add. §14.2) is proved on a product plugin, Gradus;
@@ -422,6 +474,54 @@ What was read, and what follows. Parameter counts and the element tables are mad
     counts by "every element type the two plugins have". On that basis the item is **closed**. The statement also says that no single plugin has all eight;
   - Phase E (add. §15) stays open until Phase 20;
   - which exceptions were deferred.
+
+### H. Parameter families, hidden parameters and preset values
+
+- **FR-054. Parameter families.** The sidecar schema gains an optional member for parameter families. A family describes a parameter once
+  (name, description and the other semantic facts) and lists its instances, each with the VST ID and the semantic ID it gets. Membrum has one
+  family for each of its 70 pad parameters, with the 32 pads as instances. Snapshot and catalog gain an optional member of their own: the
+  catalog lists a family **once**, with the pattern of its instance IDs, the instances and the default of each instance, and lists no instance
+  as a single entry. Without families every file and result is as today.
+- **FR-055. Expansion.** Generator and validator MUST expand a family. A demo file names an instance by its expanded semantic ID, and
+  `demo-file.schema.json` does not change. Every rule then holds for the instance as for a single parameter: an unknown instance is refused with
+  the nearest names, and the compiler, narration plan and engine get the same answer as the validator. The join of Phase 6 FR-023 and FR-025 holds
+  per instance: every dump entry that must be mapped is mapped exactly once, by a single entry or by one instance, and drift is checked per
+  instance. The generator refuses the snapshot, naming the family and instance, when instances differ in type, step count, value names, unit,
+  display format, automatability or read-only flag, or when an expanded ID equals another ID. `FORMAT.md` says what a family is and how an
+  instance is written, with the invented plugin of its texts.
+- **FR-056. Hidden parameters by opt-in.** This changes the generator rule of Phase 6 FR-024. A sidecar parameter or family may map a hidden
+  dump entry when it says so explicitly; it is then in both views and can be addressed like any other parameter. Without that statement a hidden
+  entry is refused as `hidden_parameter_mapped`, and hidden entries that nobody maps stay left out and are listed in the report. The statement
+  is refused on a read-only parameter and on one that is not hidden. Membrum's Selected Pad is mapped this way. It cannot be automated, so it
+  is set at once, never ramped, and the set forgets all known values (FR-029): a file sets UI Mode again before it uses an element that depends
+  on it. Ruinae's four page switches are never mapped.
+- **FR-057. Step parameters.** The sidecars of Gradus and Ruinae MUST map **all** their writable step parameters, the step values of every
+  sequencer lane and the pitches and rests of Gradus's piano roll, through the opt-in of FR-056 where hidden, and carry them as families of
+  FR-054, so that the catalogs stay small. The clarification scan counted 320 in Gradus and at least 256 in Ruinae; the plan takes the numbers
+  from the running plugin. No hidden playhead is mapped. A visible read-only
+  one (Gradus's "MIDI Delay Playhead", 3740) is mapped as a single read-only entry, because Phase 6 FR-025 asks for every visible parameter (the main loop's
+  reading of 2026-12-27; the user can overrule it). A demonstration can set each of the mapped step parameters.
+- **FR-058. What a factory preset shows.** When the metadata is generated, the generator MUST load each factory preset into the running plugin
+  and record, for every parameter named in `shownWhile`, its value name after the load. Snapshot and catalog gain an optional member for this,
+  beside each preset. A value that the preset does not determine (it differs with the state before the load) is not recorded and stays unknown.
+  The validator uses the recorded values after an entry preset or a `load_preset` of that preset, for conditions only; ramp starts are read at
+  run time as today. A later set, or anything that forgets all values, replaces them. The catalog thereby tells the author what each preset
+  shows. Without `shownWhile` nothing is recorded and no preset is loaded for it. `FORMAT.md` says this in "Known start values".
+
+### I. Order of work
+
+- **FR-059. Vorago needs the user's own yes.** Before the Vorago slice starts, the main loop MUST ask the user whether Vorago's ON build may add
+  the presentation interface to its frozen controller, and records the answer with its date in `evidence/vorago-ruling.md`. The blanket
+  approval of 2026-12-25 does not count. No Vorago source changes without a recorded yes. The plan and tasks are written for a yes. When the
+  answer is no or there is none: the Vorago slice (its API, sidecar, snapshot, examples, smoke demo, lanes, CI leg and `CLAUDE.md` section) is
+  left out; Vorago stays on the lint baseline; wherever this spec says five plugins it then means the other four, and counts that include
+  Vorago shrink accordingly (the settings seed of FR-051 stays at seven); and E12 is recorded as deferred.
+- **FR-060. Slices.** The work is one spec in six slices: shared work, Vorago, Gradus, Innexus, Membrum, Ruinae. Each slice can be closed
+  alone. Everything that several plugins share (helper, probe, metadata, validator, host, test session, CI job, profile wrapper) is in slice 0,
+  and no task of the Gradus, Innexus, Membrum or Ruinae slice depends on a task of the Vorago slice.
+- **FR-061. First task.** Phases 25, 22 and 23 are built before this phase. The first task MUST check what they changed in the files and
+  contracts that this spec names, find code by name and not by the line numbers here, and record the findings in `evidence/base-check.md`; a
+  finding that contradicts an FR goes to the user before code is written.
 
 ---
 
@@ -433,19 +533,22 @@ What was read, and what follows. Parameter counts and the element tables are mad
 | E2 | Ruinae, Membrum, Gradus | Views are destroyed and rebuilt while the editor is open | contract: helper (FR-017, FR-018, FR-020) |
 | E3 | all but Vorago | Elements show only for some parameter values | contract: `shownWhile` (section C) |
 | E4 | Ruinae, Membrum, Innexus | Two browsers, overlays, a sliding drawer | contract: helper (FR-021) |
-| E5 | Ruinae | Page switches are hidden parameters | contract text PD20 (open question 4) |
+| E5 | Ruinae | Page switches are hidden parameters | contract text PD20 (FR-052) |
 | E6 | Membrum | UI Mode and Selected Pad are automatable parameters, and a kit carries the mode | data: controls and `shownWhile` (FR-013, FR-029) |
 | E7 | Gradus, Ruinae, Innexus | Step markers, displays and the way back to off of Innexus's Memory Capture and Recall come through output parameters, which the demo host drops | contract: demo host (FR-033) |
-| E8 | Innexus | Silent without an analysis, which runs in the background and lands only in `process()` | contract: start preset with a wait and a flush (FR-037, open question 2) |
+| E8 | Innexus | Silent without an analysis, which runs in the background and lands only in `process()` | contract: start preset with a wait and a flush (FR-037) |
 | E9 | Gradus | Audition voice off by default and never saved | data: hint and examples (FR-040, FR-044) |
 | E10 | Gradus | Its real output is MIDI, which is not recorded | deferred: no roadmap phase records MIDI; the user decides whether one should |
 | E11 | Gradus, Ruinae, Membrum | A view edits more than 16 parameters | accepted: the view names the ones that apply to all of it (FR-006) |
-| E12 | Vorago | Its controller's interface set is frozen since 1.0.0 | user ruling (open question 3) |
+| E12 | Vorago | Its controller's interface set is frozen since 1.0.0 | user ruling, still needed (FR-059); planned as yes, ON build only |
 | E13 | Gradus | The MIDI Delay lane editor scrolls its own drawing sideways and is no `CScrollView` | deferred: the lane is one element, and `scroll_to` is not offered inside it, until a demonstration needs it |
 | E14 | Innexus, Ruinae | A sidechain input that nothing feeds | deferred: Phase 20 adds the audio input source |
 | E15 | Innexus | A sample is loaded with a file dialog or by dropping a file | accepted: neither can be an API action, which opens no native window |
 | E16 | Ruinae | One page switch is a dropdown, whose entries have no place on screen | contract: helper, tabs with `select` only (FR-014, FR-022) |
 | E17 | Gradus | The strum controls show with two lanes, and an element has one parent | contract: helper, two elements for one view (FR-011, FR-022) |
+| E18 | Membrum | 2,240 per-pad parameters (32 pads x 70) | contract: parameter families (FR-054, FR-055) |
+| E19 | Membrum, Gradus, Ruinae | Selected Pad and the step parameters are hidden | contract: opt-in for hidden writable parameters (FR-056, FR-057) |
+| E20 | all with conditions | The values that a preset gives the conditions are not known from data | contract: recorded preset values (FR-058) |
 
 ---
 
@@ -455,7 +558,8 @@ Test names are proposals; `<Plugin>` is each of the five names. Gates run sharde
 
 - **SC-001.** `<Plugin>_PresentationConformance` in `<p>_tests` (Catch2, ON tree): 0 findings, and the report lists `scroll.in_view` as run in
   `gradus_tests`. [FR-001, FR-003, FR-007, FR-008, FR-024]
-- **SC-002.** `node tools/lint-plugin-presentation.js` and its `--self-test` exit 0 with a baseline of exactly `["disrumpo", "iterum"]`. [FR-008]
+- **SC-002.** `node tools/lint-plugin-presentation.js` and its `--self-test` exit 0 with a baseline of exactly `["disrumpo", "iterum"]`; without the user's yes of FR-059, of
+  exactly `["disrumpo", "iterum", "vorago"]`. [FR-008, FR-059]
 - **SC-003.** `<Plugin>_PresentationSchemaMatchesEditor`: the schema equals the committed listing. Every row is bound, in one of three classes that the test takes from the table:
   a row in no rebuilt template when the editor opens; a row in a template that a tab chooses after that tab, and the tabs above it, were selected; a row in a template that a
   parameter chooses when the parameter has a listed value and its tabs are selected. The test walks all tabs and all conditions, and the set of rows that were never bound is
@@ -487,7 +591,7 @@ Test names are proposals; `<Plugin>` is each of the five names. Gates run sharde
 - **SC-010.** `<Plugin>_PresentationTexts` in `<p>_tests`: `checkElementTable` gives 0 problems (identifier form, label of 1 to 64 characters, description of at most 512), and the identifier of each control with one parameter is its area plus that parameter's semantic ID. `check-phase19.mjs` compares the identifiers of
   `evidence/identifier-review-<p>.md` with the committed listing: 0 differences in both directions. [FR-004]
 - **SC-011.** vitest, in `apps/krate-demo`: the refusals of FR-027 one by one; the catalog member; the engine rule of FR-030; and a table of validator cases for FR-029, where each row is asked for a
-  condition **and** for a ramp start: untouched; after `entry.parameters`; after a set; during and after a ramp and a sweep; after an entry preset; after `load_preset`; after an instant set of another
+  condition **and** for a ramp start: untouched; after `entry.parameters`; after a set; during and after a ramp and a sweep; after an entry preset; after `load_preset` (both with and without a recorded value, SC-033); after an instant set of another
   parameter that cannot be automated; and with a start preset, untouched (`element_unavailable`, and a ramp whose start is read at run time) and after a set (accepted). The compiler, the narration
   plan and the engine give the same answer as the validator for the start-preset rows. All green. [FR-026, FR-027, FR-028, FR-029, FR-030]
 - **SC-012.** `node --test` contract tests: sidecar, authoring view, snapshot and catalog accept `shownWhile` and refuse each malformed form; the run configuration does the same for `startPreset`, the execution log and the report for their new
@@ -530,9 +634,9 @@ Test names are proposals; `<Plugin>` is each of the five names. Gates run sharde
   - `exceptions.md`: each entry has a resolution of the four kinds, no entry is open, each deferred one has a reason;
   - the sidecar reviews: each statement has a source line that exists;
   - the scenario hints name what FR-040 asks for, by the catalog's IDs and names. Vorago: the IDs of the parameters that shorten a note. Gradus: the ID of the audition voice, the ID of Source Mode and its value
-    Sequencer, and the word "tempo". Innexus: "start preset", and the ID of Input Source. Membrum: the ID of UI Mode, and a note number for at least one pad of each kind. Ruinae: the IDs of all five type menus;
+    Sequencer, and the word "tempo". Innexus: "start preset", and the ID of Input Source. Membrum: the ID of UI Mode, the ID of Selected Pad, and a note number for at least one pad of each kind. Ruinae: the IDs of all five type menus;
   - `compliance.md`: the four statements of FR-053;
-  - the documents of FR-052 outside the guide: `presentation-api.md` names Gradus's test in the "Proved by" rows of `scroll_to` and has the text of PD20 that was ruled; each of the five `CLAUDE.md` files has the presentation
+  - the documents of FR-052 outside the guide: `presentation-api.md` names Gradus's test in the "Proved by" rows of `scroll_to` and has the text of PD20 of FR-052, with its four conditions (hidden, not automatable, unsaved, not used by the processor) and the dropdown entries; each of the five `CLAUDE.md` files has the presentation
     section; the two Phase 19 lines of the roadmap have their dated correction.
 - **SC-026.** The guide's own test, copied from `specs/krate-demo-phase17/evidence/guide.test.mjs` into this phase, finds every hook, shape and file that the guide names. [FR-052]
 - **SC-027.** CI, on the roadmap's pull request: the five legs of `native-plugins-windows` and the jobs `native-windows` and `orchestrator-windows` are green, each leg within 60 minutes; `ci.yml` job
@@ -553,8 +657,28 @@ Test names are proposals; `<Plugin>` is each of the five names. Gates run sharde
     case: there the first block overwrites it.
 - **SC-031.** vitest, no host, for each of the five plugins: [FR-038, FR-041, FR-043, FR-044]
   - the sidecar has exactly the numbers of parameters, pages and presets that the plan states; 0 presets without a description or a use case; 0 pages, or listed sections of the manual for a plugin without pages, without a feature;
+  - Membrum: 70 families of 32 instances each and no per-pad parameter as a single entry, and Selected Pad is mapped with the opt-in; Gradus and Ruinae:
+    every writable step parameter is in a family, their number is the one that the plan states, and no hidden playhead and no page switch is mapped;
   - the set of example files equals the set of action kinds that the committed catalog supports, plus `walkthrough.json`;
   - the compiled `walkthrough.json` has one or two segments, 15 to 45 s in total, and every item of FR-044, the plugin's own included.
+
+- **SC-032.** vitest and `node --test`, on the invented plugin, for families and the opt-in: a family of several instances is listed once in the
+  catalog with a default per instance and no instance as a single entry; a demo file that sets, ramps and conditions on an instance by its expanded
+  ID validates and compiles as for a single parameter; an unknown instance is refused with the nearest names; one case for each refusal of FR-055
+  and FR-056; a hidden parameter with the opt-in is in both views and can be set; a non-automatable one forgets all known values; without families and
+  opt-in the outputs equal those of SC-012. SC-012's contract tests also accept the new members and refuse each malformed form. [FR-054, FR-055,
+  FR-056, FR-057]
+- **SC-033.** vitest, with a scripted host: the generator loads each preset and records the values of the `shownWhile` parameters; a value that
+  differs with the state before the load is not recorded; without `shownWhile` no preset is loaded for it. The validator accepts an action on a
+  conditional element after an entry preset or `load_preset` whose recorded value shows it, refuses it when the recorded value hides it or none is
+  recorded, and forgets the values as FR-029 says; a ramp start after a preset is still read at run time; the catalog carries the values. The
+  metadata test of lane M19 makes the recorded values again on the real plugin. [FR-029, FR-058]
+- **SC-034.** `check-phase19.mjs`: either `evidence/vorago-ruling.md` holds the user's yes, quoted and dated, or the diff from the phase base is empty
+  under `plugins/vorago/`, the lint baseline holds `vorago`, and E12 is deferred. [FR-059]
+- **SC-035.** `check-phase19.mjs`: `evidence/base-check.md` has a row for each of Phases 25, 22 and 23; `tasks.md` has no dependency of a task of
+  another plugin slice on a Vorago task, and each slice has its own closing task; no file that the phase commits under
+  `specs/krate-demo-phase19/`, `apps/krate-demo/authoring/examples/`, `apps/krate-demo/tests/fixtures/` or a plugin's `demo/` holds an absolute path
+  of a user folder or of a demo project. [FR-037, FR-060, FR-061]
 
 ---
 
@@ -572,7 +696,8 @@ failed check or an open judgement, 2 a failed precondition with nothing started.
 | S19, screenshots | main loop | Nothing. The images go to a scratch folder | A capped build of the five `<p>_tests` in both trees, then `tools/gen-screenshots.js` OFF, ON, OFF and the pixel comparison | `records/lane-s19/` (SC-021) |
 | CI | **user** | Opens the one pull request of the roadmap | `demo-ci.yml`, `ci.yml` | Log lines in `compliance.md` (SC-027) |
 
-- **Order.** Phase 18 closed. Slice 0 in code. Then for each plugin: code, B19, M19, sidecar corrections, R19. At the end A19, S19 and CI. A finding of M19 changes
+- **Order.** Phase 18 closed; Phases 25, 22 and 23 built; the check of FR-061. Slice 0 in code. Then for each plugin (Vorago only after the yes of
+  FR-059): code, B19, M19, sidecar corrections, R19. At the end A19, S19 and CI. A finding of M19 changes
   the sidecar, so M19's snapshot step runs again before R19.
 - **One heavy job at a time:** builds with `-m:2`, gates with `--share 4`, clang-tidy with `-Jobs 4`.
 - **The user need not unload a plugin** (DS10). If a build that installs becomes necessary, the main loop says which plugin, and waits until the user has unloaded it.
@@ -588,12 +713,12 @@ failed check or an open judgement, 2 a failed precondition with nothing started.
 |---|---|---|---|---|---|
 | Presentation API wire (`urn:krate-demo:presentation:v1:*`) | 1.0 | none; the lock file stays equal. Text only (FR-052) | each plugin through the shared codec | demo host, probe | `negotiate_presentation_version` |
 | Five new presentation schemas | `schemaRevision` 1 | new | each plugin through the helper | demo host, snapshot | the request guards; Phase 12's comparison with the live plugin |
-| Sidecar, authoring view, snapshot (`urn:krate-demo:plugin-metadata:v1:*`) | 1 | optional member `shownWhile` | the sidecar by hand, the snapshot by `krate-demo metadata` | generator, validator, engine | `src/metadata/sidecar.ts`, `snapshot.ts` |
-| Catalog | 1 | optional element member `shownWhile` | `export-pack` | the LLM outside; the pack tests | the catalog's schema check |
-| Run configuration (`urn:krate-demo:run-configuration:v1`) | 1 | optional member `startPreset` (open question 2) | by hand | engine, validator | `src/engine/run-configuration.ts` |
+| Sidecar, authoring view, snapshot (`urn:krate-demo:plugin-metadata:v1:*`) | 1 | optional members `shownWhile`, parameter families, the hidden opt-in (sidecar) and recorded preset values (snapshot) | the sidecar by hand, the snapshot by `krate-demo metadata` | generator, validator, engine | `src/metadata/sidecar.ts`, `snapshot.ts` |
+| Catalog | 1 | optional element member `shownWhile`; parameter families; recorded preset values | `export-pack` | the LLM outside; the pack tests | the catalog's schema check |
+| Run configuration (`urn:krate-demo:run-configuration:v1`) | 1 | optional member `startPreset` | by hand | engine, validator | `src/engine/run-configuration.ts` |
 | Validation report | 1 | optional member that says a start preset is in use (FR-029) | validator | engine, the author | as today |
 | Execution log | 1 | optional member with the hashes of the start preset and its `dependsOn` files (FR-037) | engine | `--resume`, status | `src/engine/execution-log.ts` |
-| Demo file | 1 | **none**. `FORMAT.md` changes in text only: when a conditional element can be addressed, and what a start preset does to the entry state and the known values (FR-031) | the LLM outside | validator | unchanged |
+| Demo file | 1 | **none**. `FORMAT.md` changes in text only: when a conditional element can be addressed, what a start preset does to the entry state and the known values (FR-031), families (FR-055) and preset values (FR-058) | the LLM outside | validator | unchanged |
 | Host protocol | 1 | `state.capture` gains the optional parameter `flush` (FR-037). No method and no notification is added, so `host-protocol.lock.json` stays equal. Output parameters stay inside the host (FR-033) | application | host | `host.ready`; an older host refuses the parameter |
 | `tools/lint-plugin-presentation-baseline.json` | none, a list | five names fewer | by hand, only shorter | the lint | the lint refuses unknown shapes and names |
 
@@ -616,7 +741,7 @@ The versions stay 1 because new optional members in closed schemas do not change
 | Case | Behaviour |
 |---|---|
 | Action on an element whose condition does not hold | The validator refuses it with `element_unavailable` and names the parameter and its values. At run time the plugin answers `element_not_shown` (FR-020, FR-029) |
-| The same after a preset was loaded, after an instant set of a parameter that cannot be automated, or in a project with a start preset | Refused as unknown; the hint says to set the parameter first (DS3, FR-029) |
+| The same after a preset was loaded, after an instant set of a parameter that cannot be automated, or in a project with a start preset | Refused as unknown; the hint says to set the parameter first (DS3, FR-029). After a factory preset the recorded values are known (FR-058) |
 | Ramp on an untouched parameter in a project with a start preset | Accepted; its start is read from the plugin at run time (FR-029) |
 | Action on an element whose tab is not selected | `element_unavailable`, as today, also when the view does not exist (FR-020) |
 | `highlight` on an entry of Ruinae's modulation source dropdown | `unsupported_action`; the dropdown itself can be highlighted (FR-022) |
@@ -629,7 +754,7 @@ The versions stay 1 because new optional members in closed schemas do not change
 | Two editor windows of one controller | The one opened last is served, as in P17 |
 | Unknown element, parameter, preset or pattern in a demo file | The validator refuses, with the nearest names (Phase 7) |
 | Ramp on a parameter that cannot be automated | Refused (Q15); an instant set is allowed |
-| `set_parameter` on one of Ruinae's page switches | Impossible: hidden parameters are not in the catalog |
+| `set_parameter` on one of Ruinae's page switches | Impossible: a hidden parameter is in the catalog only by opt-in, and page switches are never mapped (FR-056) |
 | Gradus with the audition voice off | A silent take: `audio_invalid`. The hint and the examples prevent it |
 | Innexus without a start preset | A silent take: `audio_invalid` |
 | The sample is gone | Listed in `dependsOn`: refused by name before the plugin starts. Not listed: a silent take, `audio_invalid` |
@@ -664,6 +789,7 @@ The versions stay 1 because new optional members in closed schemas do not change
 | `plugins/shared/src/ui/preset_overlays.h` | Reuse: browsers by index in a frame |
 | `apps/krate-demo/contracts/plugin-metadata/{sidecar,authoring-view}.schema.json`, `contracts/catalog/catalog.schema.json` | Change: `shownWhile`, beside `coveredElements` (authoring view :41, sidecar :52) and the element member `coveredWhileExpanded` (catalog :82) |
 | `apps/krate-demo/src/metadata/{sidecar,generate,presentation-check,diff}.ts`, `src/authoring/{catalog,complete}.ts` | Change: copy, check and list the member |
+| `apps/krate-demo/src/metadata/{join,drift,types}.ts`, `generate.ts` | Change: families, the hidden opt-in, recorded preset values (section H) |
 | `apps/krate-demo/src/validator/{presentation-state,presentation-walk,rules,tables}.ts` | Change: the condition in `visibleIn`; today the walk knows tabs and panels only (`presentation-state.ts:41`, :140) |
 | `apps/krate-demo/src/validator/{timeline,gate,host-profile}.ts`, `src/cli/validate.ts`, `src/engine/{compile,narration-plan}.ts` | Change: the known values with a start preset (FR-029). `resolveSegment` has four callers: `semantic.ts:38`, `compile.ts:357`, `narration-plan.ts:45`, `segment.ts:405` |
 | `apps/krate-demo/contracts/execution/run-configuration.schema.json`, `src/engine/run-configuration.ts`, `src/engine/{run,segment,cleanup,execution-log}.ts`, `src/host/adapter.ts` | Change: `startPreset`: the baseline (`segment.ts:339-347`, `adapter.ts:254`, :368), the reset (`segment.ts:703-713`, `cleanup.ts:162`, `run.ts:333`), `--resume` (`run.ts:549-553`) |
@@ -714,58 +840,3 @@ For the challenge step. Each point is decided above; these are the places where 
 **Resolved in the challenge round.** All issues of the first challenge round are applied; none was rejected. Two suggestions were met in another way:
 - SC-015 no longer cites FR-038. SC-031 checks the content of the sidecars.
 - "A sample that is gone" becomes a refusal by name only for files listed in `dependsOn`, because the application cannot read a plugin's preset.
-
-## Open questions
-
-The build cannot answer these. Each has a recommendation, and the text above is written for it.
-
-1. **One phase or several?** The roadmap says that a phase which its spec stage finds too large is split there. Seraphis alone took about 1,200 lines of presentation code, 2,800 lines of sidecar and 2,100 lines of examples; Ruinae has more than three
-   times its control tags.
-   - **A (recommended):** one spec, built and closed in slices as in DS1. The shared work is designed once for all five, and a slice can be finished alone.
-   - B: split into 19a (shared work, Vorago, Gradus, Innexus) and 19b (Membrum, Ruinae), and edit the roadmap.
-2. **Where does Innexus get its sound from?** Its factory presets are silent without an analysed sample.
-   - **A (recommended):** `startPreset` in the run configuration (FR-037): a preset that was saved with a sample loaded. It works for any plugin. Three consequences: the project depends on the sample's path on that machine; a changed sample is
-     noticed only when the run configuration lists it under `dependsOn`; and in such a project a file must set a parameter before it points at a control that depends on it. The host protocol gets one optional parameter.
-   - B: wait for Phase 20's audio input and feed the sidechain. Innexus then has no valid recording in this phase, and SC-016 is moved for it.
-   - C: a smoke demo without notes. It would be accepted as a recording, but would show nothing of the instrument.
-3. **May Vorago's ON build add an interface to its controller?** `plugins/vorago/CLAUDE.md:281-284` freezes the interface set since 1.0.0 and asks for the user's ruling on any other interface. The reason given is that hosts remember a released plugin's interfaces.
-   - **A (recommended):** yes, in the ON build only. It is never installed or published, so no host remembers it, and the released set stays as it is.
-   - B: no. Vorago then stays without the API and on the lint baseline.
-4. **May Ruinae's page switches be tabs?** The contract says that a switch whose selection is a plugin parameter is never a `tab`. Ruinae's main tabs are such a parameter by the letter, but a hidden one that cannot be automated, is not saved and does not touch the sound.
-   - **A (recommended):** make the text clearer: the rule is about parameters that a host can see. A hidden, non-automatable, unsaved switch that the processor does not use may be a tab, set without a host edit. This includes the modulation source
-     dropdown, whose entries can be selected but not highlighted.
-   - B: keep the letter. Demonstrations of Ruinae could then not open a page at all, because hidden parameters are not in the catalog either.
-
-## Open Clarifications
-
-From the clarification scan of 2026-12-27, ranked by impact. Q1 to Q4 are the four questions of "Open questions" under the same numbers; Q5 to Q8 are new.
-
-- **Q5.** Membrum has 2,240 visible per-pad parameters (32 pads x 70). How do the sidecar and the catalog carry them?
-  - A: parameter families. The sidecar describes each of the 70 pad parameters once, with the pads as instances; the catalog lists the family once with the default of each pad; generator and validator expand it. About 80 entries, every parameter usable. New optional members in the sidecar, snapshot and catalog, and new text in FORMAT.md.
-  - B: a declared subset. The sidecar gains a list of parameters left out, with a reason; Membrum maps the global ones and those of a few pads. Small change, but the other pads cannot be edited in a demonstration, and Phase 6 FR-025 is relaxed.
-  - C: all 2,240 as single entries, written by a script. No contract change, but about 2 MB of catalog, which does not fit into a chat with the manual, and 2,240 rows in the sidecar review.
-- **Q6.** How does a demonstration select another Membrum pad, when Selected Pad is a hidden parameter that cannot be automated and is therefore refused in the sidecar?
-  - A: the sidecar may map a hidden, writable parameter when it says so explicitly. Selected Pad is then changed with set_parameter, as DS7 describes. It is an instant set that makes all known values unknown, so UI Mode must be set again before pointing at a control that depends on it. Changes the generator rule of Phase 6 FR-024.
-  - B: the 32 pads become tabs, selected in the controller without a host edit, as for Ruinae's pages. The catalog stays closed to hidden parameters, but the processor uses and saves this value, so controller and processor would disagree, and the exception to PD20 goes further than Q4.
-  - C: not at all. The panel always shows the pad that the loaded state selects; other pads can be played and highlighted, but their controls are never on screen. Recorded as a deferred exception.
-- **Q2.** Where does Innexus get its sound from, when its factory presets are silent without an analysed sample?
-  - A: startPreset in the run configuration (FR-037): a preset saved with a sample loaded. Works for any plugin. The project depends on the sample's path on that machine, every parameter is unknown at the start of a segment, and state.capture gains an optional flush.
-  - B: wait for Phase 20's audio input and feed the sidechain. Innexus then has no valid recording in this phase, and its part of SC-016 moves there.
-  - C: a smoke demo without notes. Accepted as a recording, but it shows nothing of the instrument.
-- **Q8.** After a preset is loaded, may the validator know the values that decide which controls show, or must the file always set them again?
-  - A: always set again (DS3 as written). No new data, but setting a type replaces the one the preset uses, so the demonstration changes the preset's sound unless the author happens to name the same type.
-  - B: the snapshot records, for each factory preset, the values of the parameters named in shownWhile, read from the running plugin when the metadata is generated. The validator then knows the condition after an entry preset or load_preset, and the catalog tells the author. The generator must load every preset (168 for Ruinae), and the snapshot and catalog gain an optional member.
-  - C: report a warning instead of an error. No new data, but export-pack still refuses such an example, and a wrong guess fails during the recording, against S4.
-- **Q7.** May a demonstration set the hidden step parameters of the Gradus and Ruinae sequencer lanes (step values, and the pitches and rests of Gradus's piano roll)?
-  - A: no; steps come from presets only, recorded as a deferred exception. Nothing to build, but no factory preset of Gradus appears to use Sequencer mode and every roll step is a rest by default, so the roll in the smoke demo is empty and Sequencer mode is silent.
-  - B: only the 64 pitch and rest parameters of Gradus's roll, mapped through the explicit opt-in of Q6 A. The smoke demo can write a short phrase that is seen and heard; other lanes still depend on presets.
-  - C: all step parameters of both plugins (320 in Gradus, at least 256 in Ruinae) through the same opt-in. Every lane can be programmed on camera, but the two catalogs grow by that many entries unless the families of Q5 A are used.
-- **Q1.** Is this one phase or several?
-  - A: one spec, built and closed in six slices as in DS1. The shared work is designed once for all five plugins, and a slice can be finished alone.
-  - B: split into 19a (shared work, Vorago, Gradus, Innexus) and 19b (Membrum, Ruinae), and edit the roadmap. The first part closes earlier; the helper may need rework when Ruinae's needs arrive.
-- **Q3.** May Vorago's ON build add the presentation interface to its controller, whose interface set is frozen since 1.0.0 unless the user rules otherwise?
-  - A: yes, in the ON build only. That build is never installed or published, so no host remembers it, and the released set stays as it is.
-  - B: no. Vorago then stays without the API and on the lint baseline, and the phase covers four plugins.
-- **Q4.** May Ruinae's page switches be tabs, although the contract (PD20) says that a switch whose selection is a plugin parameter is never a tab?
-  - A: yes, with a clearer text: a hidden, non-automatable, unsaved switch that the processor does not use may be a tab, set without a host edit. This includes the modulation source dropdown, whose entries can be selected but not highlighted.
-  - B: no, keep the letter. Demonstrations of Ruinae can then not open a page at all, because hidden parameters are not in the catalog either.
