@@ -41,6 +41,24 @@ the plugin at the end. Today only the user's review finds that. This phase adds 
 
 The command reads files. It starts no plugin, no host and no recorder, and it changes no recording, no voice file and no video.
 
+## Clarifications
+
+### Session 2026-12-27
+
+These are the main loop's recommended answers, taken under the user's blanket approval of 2026-12-25 ("assume I use all your recommended answers"). They are **not** specific rulings of
+the user, and the user can overrule each one. The bars (1.0 dB and twice the own variation, 5 s of silence, 10 s of still picture, 3 LU, 500 ms) and the severities stay proposals for the
+user's review.
+
+- Q1. Does every required check that could not be done keep a report from being clean? -> Only when the demo file can repair it. A check that the plugin's own data cannot support is listed as `not_done` and is not required. [FR-008, FR-050, SC-011, SC-025]
+- Q2. Which verdict does a change of 1.0 dB or more, but less than twice the own variation, get? -> `not_measured` with the new reason `own_variation_too_large`: the warning `feature_not_measured`, with the numbers. `no_difference` is kept for changes below 1.0 dB in both measures. The outcome follows Q1. [FR-023, FR-028, FR-029, FR-030, FR-050, SC-002, SC-003]
+- Q3. May the third window of a held note reach outside the unchanged stretch, and what if the stretch is too short? -> It lies inside the baseline passage. When the full distance does not fit, the longest distance that fits is used and the variation is scaled up to the full distance; `too_short` only when two separate windows of 500 ms do not fit. [FR-025, FR-027, SC-003]
+- Q4. Do warnings block, and is the comparison of two runs required? -> Neither. Warnings are listed and do not block; repeatability is optional, and `runs_differ` is a warning. [FR-033, FR-039, SC-009, SC-011, SC-025]
+- Q5. Which of the five shipped presets set `requireCleanReport`? -> None. The gate exists and is one line of data per preset. [FR-038, FR-043, SC-011]
+- Q6. When is part E built? -> Phase 22 is built first, then this phase in one build stage with both halves. The roadmap's table of edges gets "26 needs 22". [FR-051, SC-026]
+- Q7. Is a popup or tooltip left open an error? -> Yes, a popup or tooltip still open at the end of a segment is an error; a highlight is a warning. [FR-019, SC-004]
+- Q8. From what does the regression report compute the tone change, and what about an earlier report with other bars? -> The quality report stores for every segment the plugin level and the third-octave levels of its recording, and the regression report computes the tone measure from the two sets. An earlier report with another schema version or other bars is not compared: `not_done`, with the reason. [FR-006, FR-034, FR-035, FR-045, SC-010]
+- Build order, given with the answers: Phases 25, 22, 23, 19 and 20 are planned and are built before this phase. Code is found by name, not by line, and the first task checks what those phases changed. [FR-049, FR-052, SC-026]
+
 ## Scope and non-goals
 
 **In scope:** every component of roadmap :1986-1994.
@@ -72,7 +90,7 @@ The command reads files. It starts no plugin, no host and no recorder, and it ch
 - **Changed passage:** from the end of the group to the start of the next one, or to the end of the content. For a sweep: the sweep itself.
 - **Moves by:** the distance of the new value from the value before, for an immediate change and a ramp; the distance between `from` and `to` for a sweep.
 - **Matched notes:** two notes with the same number and velocity, one in each passage.
-- **Required check:** every check of parts B and C. The comparisons of part D are not required, because they need a second project or an earlier
+- **Required check:** every check of parts B and C, except one that the plugin's own data cannot support (FR-050). The comparisons of part D are not required, because they need a second project or an earlier
   plugin version.
 - **Outcome:** **clean** when every required check is `done` and none gave an error. **Not clean** when there is at least one error. **Incomplete** when there is
   no error, but at least one required check is `not_done`. See DS7.
@@ -124,8 +142,7 @@ the loudest one. **Course** is the mean difference in dB of the 50 ms level wind
 
 ## Decisions this spec makes
 
-- **DS1. Two halves.** The roadmap's table of edges names only Phase 16, but a publishing preset exists only with P22. So parts A to D and F are
-  half A and need P16 alone. Part E is half B and starts when P22's code is in the tree. The phase is complete with both.
+- **DS1. One build after Phase 22.** A publishing preset exists only with P22. So Phase 22 is built first, and then this phase in one build stage with all parts, A to F (FR-051).
 - **DS2. A command, not a step of `export`.** The first export must stay possible without a report, or no report could ever be made.
 - **DS3. Before and after come from the recording that exists.** A second recording without the change would be a cleaner comparison. It would need the
   plugin again, and the roadmap asks for baseline against changed passage "of the recording" (:1988).
@@ -135,10 +152,10 @@ the loudest one. **Course** is the mean difference in dB of the 50 ms level wind
   change. A long still picture alone is a warning.
 - **DS6. A leftover highlight is a warning, a leftover popup or tooltip an error.** The reference project must pass (roadmap :1998), and each of its segments ends
   with a highlight. A popup covers the plugin, and one `close` action repairs it.
-- **DS7. Clean means: everything required was checked, and no error was found.** A check that was not done blocks like an error, with an outcome of its own
-  (`incomplete`), because a gate that lets it pass would say more than was measured. So a feature whose difference could not be measured blocks too. Warnings, review flags
+- **DS7. Clean means: everything required was checked, and no error was found.** A required check that was not done blocks like an error, with an outcome of its own
+  (`incomplete`), because a gate that lets it pass would say more than was measured. So a feature whose difference could not be measured blocks too. A check is required when the demo file can repair it; one that the plugin's own data cannot support is listed and does not block (FR-050). Warnings, review flags
   and unreferenced narration are listed and block nothing: only the author can answer them, and an answer inside the application would be an approval record (S4).
-  Repeatability and the comparison with an earlier version do not block, because they need something that a single project does not have. Open question 1.
+  Repeatability and the comparison with an earlier version do not block, because they need something that a single project does not have.
 - **DS8. Another run that differs is a warning.** The finished video is not wrong because a second run sounds different.
 - **DS9. The report holds its measurements.** So a later version can be compared with it after the old recordings have been replaced: a rerun moves the new
   recording over the old one and deletes the old one (`src/engine/segment.ts:1239-1283`). One earlier report is kept, by P22's rule for the previous snapshot
@@ -161,7 +178,7 @@ the loudest one. **Course** is the mean difference in dB of the 50 ms level wind
 - **FR-002.** It MUST write `quality/quality-report.json` and print the same report as text. Exit codes, as those of `export`
   (`src/cli/assembly-inputs.ts:67`): 0 clean; 1 the outcome is `not_clean` or `incomplete`, or the project is refused; 2 wrong command line or unusable configuration file; 4 a tool or a
   write failed; 5 stopped; 6 another command holds the project. The last line tells the meanings of 1 apart:
-  `clean: ...`, `not clean: <n> errors ...`, `incomplete: <n> checks not done ...` or `not checked: ...`. [roadmap :1987, :1994]
+  `clean: ...`, `not clean: <n> errors ...`, `incomplete: <n> required checks not done ...` or `not checked: ...`. [roadmap :1987, :1994]
 - **FR-003.** It MUST refuse a project that is not finished, naming each reason and the command that repairs it, as `export` does. That covers a missing,
   modified or stale video, recording, log, narration track, caption file or validation report, a log whose outcome is not `completed`, and changed render settings (`staleArtifacts`,
   `src/assembly/configuration.ts:79`). It then writes nothing. [roadmap :1987 "a finished project"]
@@ -172,17 +189,22 @@ the loudest one. **Course** is the mean difference in dB of the 50 ms level wind
   with is named in it by SHA-256 (FR-035). When an input changes, `status` MUST call the report stale. A project without a report MUST print the same `status` text as before this phase.
   `quality/quality-report.previous.json` is not an artifact, like P22's previous snapshot: `status` does not list it. [cross-cutting "Provenance", roadmap :2171]
 - **FR-006.** The report MUST name: its schema version; the application version; the SHA-256 of the demo file; plugin ID, plugin version and `bundleSha256`; the FFmpeg version; the
-  bars used; the outcome `clean`, `not_clean` or `incomplete`; the findings; the review items; the measurements of parts B and C; and each check with `done` or `not_done`, the reason, and whether it is
+  bars used; the outcome `clean`, `not_clean` or `incomplete`; the findings; the review items; the measurements of parts B and C; for every segment the plugin level and the third-octave levels (left, right, their sum and their difference, the bands of FR-026) of its plugin recording; and each check with `done` or `not_done`, the reason, and whether it is
   required. [DS7, DS9, DS11]
 - **FR-007.** A finding MUST have the form of the validator's findings (`src/validator/findings.ts`): rule ID, severity, place, measured value, allowed value, fix, message. The
   place is a JSON pointer into `demo.json` where one exists, with the segment's ID and the time in the finished video. The rule IDs are those of the
   tables below and collide with none of `src/validator/rules.ts`. The text form is close to P7's report, so that it can be pasted to an LLM the same way. [R22]
 - **FR-008.** A check that could not be done MUST appear as `not_done` with its reason, in the file and in the text. It MUST never count as passed in silence: a required one makes the outcome
   `incomplete`, or leaves it `not_clean` when there is an error. A check that has nothing to judge, such as captions without a voice, is `done` with the count 0. The only single items a `done` check
-  may leave out are the three that FR-016 names; the report lists each with its reason. [DS7]
+  may leave out are the three that FR-016 names; the report lists each with its reason. A `not_done` check that is not required (FR-050) is listed in the same way and does not change the outcome. [DS7]
 - **FR-009.** Two checks of the same files MUST give the same findings, and measurements that agree within 0.01 dB and one frame. The report MUST hold no
   absolute path and no user name. [cross-cutting]
 - **FR-010.** The report is written whole or not at all (`writeFileAtomic`). A stop, a failed tool or a failed write leaves the earlier report as it was.
+- **FR-050.** A check that could not be done MUST be required, and so keep the report from being `clean`, only when the demo file can repair it. A check that the plugin's own data cannot support
+  MUST be listed as `not_done` with its reason and as not required.
+  - **Not required:** (a) of FR-016 when the snapshot has no presentation schema. It is an entry of its own in the list of checks, so (b) is judged by itself. The two comparisons of part D are not required either (FR-033, FR-034).
+  - **Required:** the audible difference of a named feature with `not_measured`, for every reason of FR-029 (the author can change the notes or the change, or drop the feature ID); the place of a voice or of a
+    segment's sound (FR-020; the narration and the notes are the demo file's); a feature or element that the snapshot lacks; a shot that replaces the picture (FR-049). [DS7]
 
 ### Part B: sound, picture, voice and captions
 
@@ -264,7 +286,7 @@ A rule with more than one cause names the cause in the finding:
     and one tooltip are on. They end with `close` or `hide_tooltip`, with `reset_presentation_state`, when another popup opens or another tooltip is shown, and when a tab or page change hides them.
 
   The end is the end of the segment's content. A failed action needs no rule: it fails the take (`src/engine/segment.ts:1045`), so no finished project has one. `actions` of the validator do not change: no
-  demo file becomes invalid by this. [roadmap :1989-1990; DS6]
+  demo file becomes invalid by this. A popup or a tooltip that is on at the end is the error `popup_left_open`; a highlight that is on is the warning `highlight_left_on`. [roadmap :1989-1990; DS6]
 - **FR-020.** The place of each voice file and of each segment's plugin sound MUST be measured in the finished sound: the shift, within ±100 ms, at which it matches best. It MUST be at
   most one frame. The measure is the normalised correlation of the mono signals over stretches of 3 s, one starting at each second, each inside one part between two holds. A shorter part is one stretch, if
   it lasts at least 1 s. A stretch gives a **clear place** when its best correlation is at least 0.15 and at least 1.5 times the best one that lies more than one frame away from it. The clear stretch with the
@@ -295,28 +317,33 @@ A rule with more than one cause names the cause in the finding:
 - **FR-023.** For every change group of every segment the report MUST hold the parameters, their values before and after, the times, the two passages, the tone and the course
   difference, the passage's own variation, and the verdict `measurable`, `no_difference` or `not_measured` with its reason. For every entry of every segment's `featureIds` it MUST hold the segment, the
   feature ID, the feature's change groups in that segment, and one verdict: `measurable` when one of them is; else `no_difference` when one was measured; else `not_measured` with the reasons of the
-  groups, or with `no_change` when there is none. A feature with `not_measured` makes the check of the audible difference `not_done`. Another change group with `not_measured` is listed and
+  groups, or with `no_change` when there is none. A feature with `not_measured` makes the check of the audible difference `not_done`, and that check is required (FR-050). Another change group with `not_measured` is listed and
   does not. [roadmap :1988-1989; DS7]
 - **FR-024.** The measurement MUST use the segment's own plugin recording (`media/segments/<id>/plugin-audio.wav`), before mixing, lowering and coding, so that the voice never counts as a
   difference. Times come from the samples in the execution log, held time included. [roadmap :1996-1997]
 - **FR-025.** The passages MUST be compared on matched notes: each note of the changed passage with an unused note of the baseline passage of the same number and velocity, from the start of
   each note for the same length, up to the next note of either. Without matched notes, a note that sounds through the whole change is compared with itself: the last window of the baseline passage with the
-  first window of the changed passage, both of the same length, at most 2 s. That length is the longest for which the note sounds in both windows and in the third window of FR-027. At least 500 ms of compared
-  sound is needed, else the reason is `too_short`. [DS4]
+  first window of the changed passage, both of the same length, at most 2 s. That length is the longest for which the note sounds in both windows and for which the window before the change and the third window of
+  FR-027 fit, without overlap, inside the baseline passage. At least 500 ms of compared sound is needed, and two separate windows of 500 ms inside the baseline passage; else the reason is `too_short`. [DS4]
 - **FR-026.** Tone is the mean absolute difference in dB of third-octave bands from 25 Hz to 16 kHz that lie within 40 dB of the loudest band of either passage, taken for left, right,
   their sum and their difference, the largest of the four. A band below that range in one passage counts as 40 dB under the loudest one, so an empty band gives a finite number. Course is the mean absolute
   difference in dB of 50 ms level windows in step, for matched notes only.
 - **FR-027.** The **own variation** MUST be measured with the same measures where nothing changed:
   - for matched notes: between notes that match inside the baseline passage. Where none do, it is recorded as unknown;
-  - for a held note: between the window before the change and a third window of the same length, as far before it as the changed window lies after it. So both comparisons span the same time, and a steady
-    fade gives the same number twice, whatever its speed. This one is never unknown, because FR-025 chooses the length for it.
-- **FR-028.** A change is `measurable` when tone or course is at least 1.0 dB and at least twice the own variation of that measure. Where the own variation of matched notes is unknown, the 1.0 dB bar stands
+  - for a held note: between the window before the change and a third window of the same length, as far before it as the changed window lies after it (the **full distance**, from start to start). The third
+    window MUST lie inside the baseline passage: it never reaches over an earlier change or the start of the note. When the full distance does not fit, the longest distance that fits is used, and the measured variation is
+    multiplied by the full distance divided by the used one. So both comparisons stand for the same time, and a steady fade gives the same number twice, whatever its speed. The reason is `too_short` when two
+    separate windows of 500 ms do not fit (FR-025), never only because the full distance does not. This variation is never unknown.
+- **FR-028.** A change is `measurable` when tone or course is at least 1.0 dB and at least twice the own variation of that measure. A change that is not `measurable`, but whose tone or course is at least 1.0 dB, is
+  `not_measured` with `own_variation_too_large`; a named feature with that verdict gives the warning `feature_not_measured` with tone, course and both own variations. `no_difference` MUST be given only when
+  tone and course are both below 1.0 dB. Where the own variation of matched notes is unknown, the 1.0 dB bar stands
   alone and the report says so.
-- **FR-029.** Reasons for `not_measured` MUST be a closed list: `no_sound_before`, `no_sound_after`, `other_notes` (no note of the same number and velocity, and no held note), `too_short`, `state_replaced`
+- **FR-029.** Reasons for `not_measured` MUST be a closed list: `no_sound_before`, `no_sound_after`, `other_notes` (no note of the same number and velocity, and no held note), `too_short`, `own_variation_too_large` (FR-028), `state_replaced`
   (a preset was loaded or a value that cannot be automated was set inside the two passages, `clears`, `src/validator/timeline.ts:55`), and `no_change` (for a feature only). `not_a_parameter_change` joins the
   list only with a phase that FR-049 names; nothing in this phase gives it.
 - **FR-030.** The text of a finding MUST name the segment, the parameters, what was measured and what to do: a larger change, or the same notes before and after it. It MUST say "no
-  measurable difference in the recording", never that a listener cannot hear it. [R22]
+  measurable difference in the recording", never that a listener cannot hear it. For `own_variation_too_large` it MUST NOT say that there is no difference: it says that the difference cannot be told from the sound's own
+  movement, with the numbers. [R22]
 
 ### Part D: two runs, two versions
 
@@ -328,7 +355,7 @@ A rule with more than one cause names the cause in the finding:
   measured where the reference is above -60 dBFS (roadmap :996, :1842; `specs/krate-demo-phase10/evidence/null.mjs:55-56`). For the two videos: number of frames and chapters are equal. No
   digest over samples is compared.
 - **FR-033.** A segment that misses the bar, or a log that differs, is the warning `runs_differ`. Without `--against` repeatability is `not_done`, with the sentence how to do it. It is not a required check
-  (DS7). The repeat comparison is a member of the quality report. [roadmap :1992; DS8]
+  (DS7). `runs_differ` stays a warning: by itself it changes neither the outcome nor the exit code. The repeat comparison is a member of the quality report. [roadmap :1992; DS8]
 - **FR-034. Regression.** The result MUST be written to `quality/regression-report.json` and printed. The earlier side is the first of these that exists:
   1. the project named with `--against`: its own current quality report, or a refusal that says to run `check` there;
   2. `quality/quality-report.previous.json`, when its plugin version is not the project's.
@@ -337,15 +364,18 @@ A rule with more than one cause names the cause in the finding:
   version an existing previous report stays as it is (DS9). Example: 1.0 is checked, then a first and a second build of 1.1. Both reports of 1.1 are compared with 1.0. The previous and the new report are
   written in one step, as `metadata` writes its two files (`src/cli/metadata.ts:66`).
 
+  An earlier side whose report has another schema version or other bars than this application writes MUST NOT be compared, whichever of the two it is: the comparison is `not_done` with that reason, not required,
+  no regression report is written, and nothing is refused.
+
   So a project that was checked, replayed on a new version and checked again gets its regression report without an option. When neither side exists, the quality report lists the comparison as `not_done`, not
   required, with the reason and the way to get one: run `check` before the plugin is updated, or name a kept copy of the old project with `--against`. [roadmap :1993; DS9]
 - **FR-035.** The regression report MUST match segments by ID and hold: the SHA-256 of both quality reports; both plugin versions and bundles; segments that exist on one side only, or whose part of the demo
-  file differs; per segment the change in length, in plugin level and in tone; per change both measurements; the findings that are new and those that are gone; and the change in loudness, true peak and
+  file differs; per segment the change in length, in plugin level and in tone (the tone by the measure of FR-026, computed from the two sets of third-octave levels that the two quality reports hold, FR-006, so no earlier recording is needed); per change both measurements; the findings that are new and those that are gone; and the change in loudness, true peak and
   length of the video. Entries that became worse come first: a new error, a new warning, a change that was `measurable` and is not any more.
 - **FR-036.** It has no outcome and changes neither the exit code nor the outcome or the findings of the quality report. `check` ends as FR-002 says for the project itself. [DS10]
 - **FR-037.** What changed in the plugin's catalog stays the job of `krate-demo catalog-diff` (P22). The regression report names that command and repeats nothing of it.
 
-### Part E: the publishing gate (half B)
+### Part E: the publishing gate
 
 - **FR-038.** `publishing-preset.schema.json` MUST get the optional member `requireCleanReport`, a boolean, `false` when it is absent. Its version stays 1, because every existing preset
   stays valid and means the same. [roadmap :1994]
@@ -355,25 +385,27 @@ A rule with more than one cause names the cause in the finding:
 - **FR-040.** The refusal happens under the lock, after the refusals of `export` itself, so a project that is not finished gets the message about that.
 - **FR-041.** There MUST be no option, setting or environment variable that skips the gate. The user can use another preset, or repair the project. [S4]
 - **FR-042.** The default export, `preview` and a preset without the member MUST behave as before, byte for byte in what they write.
-- **FR-043.** The five shipped presets keep the member absent, unless the user decides otherwise (open question 2).
+- **FR-043.** None of the five shipped presets sets `requireCleanReport`: each keeps the member absent. Switching it on is one line of data in that preset's file.
 - **FR-044.** The list of presets that `export` prints for an unknown ID MUST say which ones require a clean report.
 
 ### Part F: contracts, guide and compatibility
 
 - **FR-045.** `contracts/quality/quality-report.schema.json` and `contracts/quality/regression-report.schema.json` MUST exist, closed, version 1, with valid and invalid fixtures in the
-  contract tests. The version is read before anything else, and another version is refused by name.
+  contract tests. The version is read before anything else, and another version is refused by name, except on the earlier side of the regression comparison, where it is `not_done` (FR-034).
 - **FR-046.** The bars of parts B to D MUST be one table in one file. `GUIDE.md` lists rules and bars, and a test compares both.
 - **FR-047.** `GUIDE.md` MUST get a section "Check the finished video": what the command does, how to read the report, what "clean", "not clean" and "incomplete" say and do not say, how to compare two runs
   (copy the project, run the copy), how to compare two versions, and what a publishing preset may ask for. It says in plain words that `check` has to be run **before** the plugin is updated, because the old recordings
   are gone afterwards. "The ten steps" stay ten.
 - **FR-048.** No file under `src/`, `publishing/` or `contracts/` may name a product plugin for this. Everything plugin-specific comes from the project's data. No runtime dependency is added.
-- **FR-049.** If a later phase's code is in the tree when this phase is built, these hold. The plan states for each phase whether it is in the tree, names a test for each rule that then applies, and writes "does not
+- **FR-049.** Phases 25, 23 and 20 are planned to be built before this one. If their code is in the tree when this phase is built, these hold. The plan states for each phase whether it is in the tree, names a test for each rule that then applies, and writes "does not
   apply" with the evidence for the others:
   - Phase 23: frames are compared inside the picture as the assembly places it at that moment. Where a shot replaces the picture, the check is `not_done`.
   - Phase 25 (pedals, wheels, automation) and Phase 20 (audio input): a change this spec does not know is `not_measured` with `not_a_parameter_change`; a segment without notes whose sound comes from an
     input is measured on the repeated input file in place of matched notes, if the log gives its times, otherwise `other_notes`.
 
   A phase built after this one keeps the checks true for what it adds.
+- **FR-051.** The phase MUST be built after Phase 22, in one build stage with parts A to F. Without P22's code in the tree the build does not start. The roadmap's table of edges MUST name Phase 22 among the phases that Phase 26 needs.
+- **FR-052.** The first task of the plan MUST check what Phases 25, 22, 23, 19 and 20 changed in what this spec names, and record the result. Code is found by name; the line numbers in this spec are those of `3d7a4f94e` and are not relied on.
 
 ---
 
@@ -391,16 +423,20 @@ gate; agents may run it.
 - **SC-002 A change without effect is reported.** Generated recordings with 4 matched notes before and after the change: identical sound, sound with the variation of 0.5 dB, a tone 1.5 dB
   louder in all bands, one that only gets wider, one that only gets another course. Verdicts: no difference, no difference, measurable, measurable, measurable. With `featureIds` the first two give
   `feature_not_audible`, without them `change_not_audible`. The report holds each named feature with its change groups and its verdict. A segment that names a feature and changes none of its parameters
-  gives `feature_not_measured` with `no_change` and the outcome `incomplete`. [FR-023 to FR-030; roadmap :1988, :1997]
+  gives `feature_not_measured` with `no_change` and the outcome `incomplete`. Matched notes that differ by 1.5 dB while the notes inside the baseline passage differ by 1.0 dB give `not_measured` with
+  `own_variation_too_large`; with `featureIds` this is `feature_not_measured` with tone, course and both own variations, the outcome `incomplete`, and a text that does not say "no measurable difference". [FR-023 to FR-030; roadmap :1988, :1997]
 - **SC-003 Never a false "heard".** 6 of 6 cases are `not_measured` with the reason named here: other notes, `other_notes`; the same notes with another velocity, `other_notes`; no sound before,
   `no_sound_before`; no sound after, `no_sound_after`; 400 ms of sound, `too_short`; a preset load in between, `state_replaced`.
   A held note that fades by itself, evenly by 6 dB over 4 s, 1.5 dB per second:
 
   | Change on the fading note | Expected |
   |---|---|
-  | at 2.0 s, without effect | windows of 1 s; tone 1.5 dB and own variation 1.5 dB, each within 0.1 dB; `no_difference` |
+  | at 2.0 s, without effect | windows of 1 s; tone 1.5 dB and own variation 1.5 dB, each within 0.1 dB; `not_measured`, `own_variation_too_large` |
   | at 2.0 s, all bands 6 dB louder from then on | tone 4.5 dB and own variation 1.5 dB, each within 0.1 dB; `measurable` |
-  | at 0.8 s, without effect | windows of 400 ms at most: `not_measured`, `too_short` |
+  | at 0.8 s, without effect | two separate windows of 500 ms do not fit before the change: `not_measured`, `too_short` |
+  | a ramp without effect from 2.0 s to 3.0 s | windows of 1 s; the full distance of 2 s does not fit, 1 s is used and the variation is doubled; tone 3.0 dB and own variation 3.0 dB, each within 0.1 dB; `not_measured`, `own_variation_too_large` |
+
+  A held note that does not move by itself, with a change without effect, gives `no_difference`.
 
   [FR-025, FR-027 to FR-029]
 - **SC-004 Leftovers.** 14 action lists, each with exactly this result:
@@ -432,21 +468,24 @@ gate; agents may run it.
   - one log with a changed value: `runs_differ` with the pointer;
   - another demo file on the same bundle: exit 1.
 
-  The other project's folder is unchanged. [FR-031 to FR-033]
+  In the `runs_differ` cases of an otherwise clean project the outcome stays `clean` and `check` ends with 0. The other project's folder is unchanged. [FR-031 to FR-033]
 - **SC-010 Two versions.** A project of version 1.0 is checked, gets recordings of version 1.1 in which one demonstrated change has no effect, and is checked again. The earlier report is kept, the regression report names this change
   first, holds the SHA-256 of both reports, and names the command `catalog-diff`; `check` ends with 1. Then it gets recordings of another build of 1.1 and is checked a third time: the previous report is still that of 1.0, byte for
   byte, and the regression report compares with 1.0. With `--against` a copy of the old project, the content is the same as in the second step. A project of 1.1 that was never checked before gives no regression report, and its quality report lists the
-  comparison as `not_done` with the two ways to get one; its outcome does not change by that. [FR-034 to FR-037]
+  comparison as `not_done` with the two ways to get one; its outcome does not change by that. Each quality report holds for every segment the plugin level and the four sets of third-octave levels, and the tone change of each segment in the regression report equals the measure of
+  FR-026 on those sets, also when the old recordings are gone. An earlier report with a changed bar, and one of another schema version, each give no regression report and the comparison as `not_done`, not required, with that
+  reason, both as the previous report and with `--against`. [FR-006, FR-034 to FR-037, FR-045]
 - **SC-011 The gate.** With a test preset that has `requireCleanReport`, six cases each give exit 1, 0 started tools, an unchanged folder and a message that names the cause: no report; a stale one; one with an error; one that is
-  `incomplete`, with the check named; one of another schema version; one with a changed bar. A clean report with warnings, in which only repeatability and the regression comparison are `not_done`, exports. The same preset
+  `incomplete`, with the check named; one of another schema version; one with a changed bar. A clean report with warnings, in which only repeatability and the regression comparison are `not_done`, exports, and so does one in which (a) of FR-016 is `not_done` for a plugin without a presentation schema. The same preset
   without the member exports in all six cases. An unfinished project gets `export`'s own message and not the gate's. The list for an unknown preset ID marks the test preset, and only it, as asking for a clean report.
-  Parsing knows no option that skips the gate. Half B. [FR-038 to FR-041, FR-043, FR-044]
+  Parsing knows no option that skips the gate. None of the five shipped presets has the member. [FR-038 to FR-041, FR-043, FR-044, FR-050]
 - **SC-012 Unchanged outputs.** The files that the default export and `preview` write for the committed fixture project equal those of the phase base, as P22's SC-019 compares them; P22's five presets are still valid. [FR-042]
 - **SC-013 Contracts and guide.** Both schemas accept their valid and refuse their invalid fixtures. Rules and bars in `GUIDE.md` equal the source. The report holds no absolute path. [FR-006, FR-009, FR-045 to FR-047]
 - **SC-014 No AI, no plugin names.** `npm run check:no-ai` and `npm run check:plugin-names` pass; `package.json` has the same runtime dependencies as before. [FR-048]
-- **SC-025 What was not done is said.** Three projects: one whose snapshot has no presentation schema; one whose plugin sound is a tone that repeats, so that two places match equally well; one with a feature that could not be measured. Each
-  names the check as `not_done` with its reason in the JSON file and in the text, has the outcome `incomplete` and ends with 1. Every report made without `--against` names repeatability as `not_done`, and stays `clean` when nothing else
-  is missing. A clear match shifted by two frames gives `sound_out_of_place`, not `not_done`. [FR-002, FR-006, FR-008, FR-020, FR-023, FR-033]
+- **SC-025 What was not done is said.** Three projects: one whose snapshot has no presentation schema; one whose plugin sound is a tone that repeats, so that two places match equally well; one with a named feature that could not be measured. Each
+  names the check as `not_done` with its reason in the JSON file and in the text. The first lists (a) of FR-016 as not required, stays `clean` when nothing else is missing and ends with 0. The other two list the check as
+  required, have the outcome `incomplete` and end with 1. Every report made without `--against` names repeatability as `not_done`, and stays `clean` when nothing else that is required is missing. A clear match shifted by two
+  frames gives `sound_out_of_place`, not `not_done`. [FR-002, FR-006, FR-008, FR-020, FR-023, FR-033, FR-050]
 
 ### Real FFmpeg
 
@@ -474,7 +513,9 @@ gate; agents may run it.
 
 ### CI
 
-- **SC-024.** The job `orchestrator-windows` of `.github/workflows/demo-ci.yml` runs SC-001 to SC-014 and SC-025 in its steps "vitest", "contract tests", "no-ai check" and "plugin-names check" on the roadmap's one pull
+- **SC-024.** The job `orchestrator-windows` of `.github/workflows/demo-ci.yml` runs SC-001 to SC-014 and SC-025 in its steps "vitest", "contract tests", "no-ai check" and "plugin-names check" on the roadmap's one pull request into `main`.
+- **SC-026 The build order is kept.** `compliance.md` holds: the result of the first task's check of Phases 25, 22, 23, 19 and 20; for each rule of FR-049 the named test or "does not apply" with the evidence; the commit of P22's code that the
+  build started from; and the line of the roadmap's table of edges that names Phase 22 for Phase 26. [FR-049, FR-051, FR-052]
 
 ---
 
@@ -528,15 +569,15 @@ Not changed: the demo file (so no change to `FORMAT.md`), the validation report,
 | Note left on by an aborted run | an aborted take is never promoted, so it is never checked |
 | Editor closed during a run | as above, the take failed |
 | Segment without notes, without voice, or without a change | no finding of part B. A named feature without a change has the verdict `not_measured` with `no_change`: `feature_not_measured`, outcome `incomplete` (FR-023). P7 warned about it already, but the report takes over only its review items |
-| One long note under a slow ramp | compared before the start and after the end of the ramp, and with a third window as far before (FR-027). Too little sound after it: `no_sound_after`. Too little before it for the third window: `too_short` |
-| A held note that fades while a change makes it louder | the two work against each other, and a small change can end as `no_difference`. The finding's fix, the same notes before and after the change, avoids it |
+| One long note under a slow ramp | compared before the start and after the end of the ramp, and with a third window as far before (FR-027). Too little sound after it: `no_sound_after`. Less than the full distance before it: the variation is scaled (FR-027). No room for two separate windows of 500 ms: `too_short` |
+| A held note that fades while a change makes it louder | the two work against each other, and the change can end as `no_difference` (below 1.0 dB) or as `own_variation_too_large`. The finding's fix, the same notes before and after the change, avoids it |
 | Sweep that ends where it started | judged on the frames during the sweep, FR-016 |
 | Popup or highlight hidden by a page change, second popup over a first | closed by the plugin, FR-019: no finding |
-| Plugin without the Presentation API | (a) of FR-016 is `not_done`: the outcome is `incomplete`, and a preset that asks for a clean report refuses |
+| Plugin without the Presentation API | (a) of FR-016 is `not_done` and not required (FR-050): the outcome can be `clean`, and a preset that asks for a clean report accepts it |
 | The same version built again and checked | no new previous report. Without one the regression comparison is `not_done`, FR-034 |
 | Many changes in 500 ms | one group; the finding names all parameters |
 | A value that is set and put back | two groups, both measured |
-| Plugin with free-running modulation | its own variation is larger, and the bar rises with it (FR-028) |
+| Plugin with free-running modulation | its own variation is larger, and the bar rises with it; 1.0 dB or more under that bar is `own_variation_too_large` (FR-028) |
 | Mono recording | left and right are the same; the difference signal is silent and not used |
 | Recordings with different sample rates in a repeat | the run configuration differs: refused, FR-031 |
 | A repeat whose recordings have different lengths | compared over the common content; the difference in length is reported with `runs_differ` |
@@ -589,18 +630,11 @@ Not changed: the demo file (so no change to `FORMAT.md`), the validation report,
 
 The plan stage may merge or rename modules. The command, the rule IDs, the contracts and the file names in a project are fixed here.
 
-## Open questions
+## Proposals for the user's review
 
-The roadmap calls the list of checks "a proposal for that phase's spec stage" (:2348-2349) and leaves open which presets use the gate. The spec is complete with the recommended answers.
-
-1. **What does a preset that asks for a clean report refuse?** Written here: a report with an error, and one in which a required check could not be done. That includes a segment that names a feature whose difference could not be measured, or that
-   changes nothing of it, and a plugin without the Presentation API. Not refused: warnings and review flags, and a report without the comparison of two runs, which would need a second full recording for each video. The stricter choice for
-   warnings would make the reference project fail on its four highlights, against roadmap :1998. Should warnings block? Should the comparison of two runs be required?
-2. **Which of the five shipped presets require a clean report?** Written here: none. The member exists and each preset can be switched on by one line of data. Choosing it for `youtube` would mean `export`, `check`, `export --preset` for
-   every upload.
-3. **Are the list of checks, their severities and their bars right?** The ones that are a choice and not taken from an earlier phase: 1.0 dB and twice the own variation for a measurable difference, 5 s of silence, 10 s of still picture, 3 LU for
-   an error in loudness, and an error for a popup left open. For captions, P15's bar of one frame holds for their start and end against the narration's interval. The 500 ms is a separate choice: it is for the first sound inside a voice file, which may
-   begin with silence.
+The roadmap calls the list of checks "a proposal for that phase's spec stage" (:2348-2349). The answers in "Clarifications" are encoded in this spec. These stay proposals that the user can change: the list of checks and their
+severities, and the bars that are a choice and not taken from an earlier phase: 1.0 dB and twice the own variation for a measurable difference, 5 s of silence, 10 s of still picture, 3 LU for an error in loudness, and 500 ms for the
+first sound inside a voice file, which may begin with silence. For captions, P15's bar of one frame holds for their start and end against the narration's interval.
 
 ## Review notes
 
@@ -608,7 +642,7 @@ The roadmap calls the list of checks "a proposal for that phase's spec stage" (:
   own variation was 0.70 dB. The plan stage repeats the measurement with the final code on the reference recordings and on P10's before any bar is fixed in a test. A bar is not lowered to make a project pass.
 - **All measurements come from one plugin with short, dry bass notes.** Seraphis has slow, long and moving sounds. Its lane may show many `not_measured` or a high own variation. That is a result for the user, not a reason to change a verdict.
 - **The measures do not hear everything.** A faster vibrato or a slightly longer echo can stay under both. The report then says "no measurable difference in the recording", which is true, and the user decides.
-- **The roadmap's table of edges** (:2049) should name Phase 22 for the gate and Phase 18 for the Seraphis row. This spec does not edit the roadmap.
+- **The roadmap's table of edges** (:2049) gets Phase 22 (FR-051). It should also name Phase 18 for the Seraphis row.
 - **A sound that begins to move by itself at the very moment of the change** looks like a change. FR-027 excludes an even movement, not one that starts just then or gets faster. The own variation in the report lets the reader see it.
 - **Review of 2026-12-27.** All issues were accepted, none rejected. No threshold was lowered. Where the solution differs from the proposal, or the review led to more:
   - Checks that were not done: the third outcome `incomplete` was taken. Repeatability and the regression comparison are the two exceptions, because roadmap :1992-1993 describes both as comparisons with something outside the project.
@@ -617,43 +651,3 @@ The roadmap calls the list of checks "a proposal for that phase's spec stage" (:
   - The regression report is a second artifact kind. The previous report is not one, as in P22; its hash is in the regression report.
   - FR-026 got a floor for empty bands, because without one the measurement of `macro.morph_position` depends on the noise of a band that is silent in one passage.
   - D26 needs no voice files from the user, because the copied project holds them.
-
-## Open Clarifications
-
-Scan of 2026-12-27, ranked by impact. Q4, Q5 and Q7 sharpen the spec's own open questions 1 to 3.
-
-- **Q1.** Does a required check that could not be done always keep a report from being clean, or only when the author can repair it in the demo file?
-  - A: Every `not_done` required check blocks (as written). A plugin without the Presentation API can never get a clean report, whatever the author does.
-  - B: It blocks when the demo file can repair it (a named feature that was not measured: add a baseline note, or drop the feature ID). A check that the plugin's own data cannot support (no presentation schema, FR-016 (a)) is listed as `not_done` but not required.
-  - C: Nothing that was not measured blocks; the last line says "clean, <n> not measured". The gate then lets features through that nobody measured.
-- **Q2.** Which verdict does a change get that measures 1.0 dB or more, but less than twice the own variation?
-  - A: `no_difference` (as FR-028 reads now): the error `feature_not_audible`, outcome `not_clean`. Large differences on moving sounds are reported as no difference.
-  - B: `not_measured` with a new reason `own_variation_too_large`: the warning `feature_not_measured`, with the numbers. `no_difference` is kept for changes below 1.0 dB in both measures. The outcome follows Q1.
-  - C: `measurable`, with a note that the sound moves by itself. No false error, but a sound's own movement can count as a demonstrated change.
-- **Q3.** For a held note, may the third window (own variation) reach outside the stretch in which nothing changed, and what happens when that stretch is too short for it?
-  - A: It must lie inside the baseline passage, at the full distance; otherwise `too_short`. A ramp of 2 s then needs at least 3 s of unchanged sound before it.
-  - B: It may reach back over an earlier change or the start of the note, as FR-025 allows by its wording. More groups are measured, but the own variation then contains another change or the attack.
-  - C: It must lie inside the baseline passage. When the full distance does not fit, the longest distance that fits is used and the variation is scaled up to the full distance; `too_short` only when two separate windows of 500 ms do not fit. The third row of SC-003's table changes.
-- **Q4.** Do warnings block a clean report, and is the comparison of two runs required for one?
-  - A: Neither (as written). Warnings are listed; repeatability is optional, and `runs_differ` is a warning, so `check --against` ends with 0 even when the runs differ.
-  - B: Warnings do not block, but a `runs_differ` in the report does: it becomes an error. Without `--against` repeatability stays optional.
-  - C: Warnings do not block, but a clean report needs a passed comparison of two runs. Every published video then needs a second full recording on the desktop.
-  - D: Warnings block too. The reference project fails on its four highlights, against roadmap :1998, unless `highlight_left_on` is removed or its demo file is changed.
-- **Q5.** Which of the five shipped publishing presets set `requireCleanReport`?
-  - A: None (as written). The gate exists and is used only after somebody edits a preset file in the repository.
-  - B: `youtube` only, the main destination. Its export needs `export`, `check`, `export --preset` in that order.
-  - C: All five. No published file without a clean report, and every preset export gets the extra step.
-- **Q6.** When is part E (the gate) built, given that Phase 22's code is not in the tree?
-  - A: Phase 22 is built first, then this phase in one build stage with both halves. The roadmap's edge table gets 26 needs 22.
-  - B: Half A now, half B in a second build stage after Phase 22. The phase stays open in between, and its gate and compliance run twice.
-  - C: Half A is the whole phase; part E moves into Phase 22's plan and tasks. This phase closes without the gate that roadmap :1994 gives it.
-- **Q7.** Is a popup or tooltip that is still open at the end of a segment an error or a warning?
-  - A: Both are errors (as written). A segment that shows a tooltip until its last frame on purpose blocks a clean report until the author adds `hide_tooltip`.
-  - B: A popup is an error, a tooltip a warning like a highlight.
-  - C: Both are warnings, like a highlight. Nothing left on screen ever blocks.
-- **Q8.** From what does the regression report compute a segment's change "in tone", and what does it do with an earlier report made with other bars or another schema version?
-  - A: The quality report stores for every segment the plugin level and the third-octave levels (left, right, sum, difference) of its recording, and the regression report computes the tone measure from the two sets. An earlier report with another schema version or other bars is not compared: `not_done`, with the reason.
-  - B: As A for the stored levels, but a report with other bars is compared: the numbers directly, the verdicts of both sides judged again with today's bars. Only another schema version is `not_done`.
-  - C: No tone per segment, only level, length and the measured changes. The report stays small; a plugin version that sounds different everywhere shows only through its changes.
-
-Text defect seen in the scan: SC-024 breaks off after "on the roadmap's one pull".
