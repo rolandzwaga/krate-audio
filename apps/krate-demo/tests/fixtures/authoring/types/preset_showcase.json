@@ -1,0 +1,68 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "example_synth",
+  "pluginVersion": "1.2.0.0",
+  "title": "Two presets of Example Synth",
+  "targetDurationMs": 16700,
+  "demoType": "preset_showcase",
+  "segments": [
+    {
+      "id": "preset_round",
+      "title": "Round",
+      "purpose": "Name the preset, then play the phrase on it.",
+      "documentationReferences": [{ "catalog": "preset.bass.round" }],
+      "startTimeMs": 0,
+      "entry": { "presetId": "preset.bass.round" },
+      "actions": [
+        { "type": "wait", "durationMs": 3600, "untilNarrationEnds": true },
+        { "type": "midi", "action": "play_events", "events": [
+          { "timeMs": 0, "type": "noteOn", "note": 48, "velocity": 100 },
+          { "timeMs": 400, "type": "noteOff", "note": 48 },
+          { "timeMs": 500, "type": "noteOn", "note": 55, "velocity": 100 },
+          { "timeMs": 900, "type": "noteOff", "note": 55 },
+          { "timeMs": 1000, "type": "noteOn", "note": 60, "velocity": 100 },
+          { "timeMs": 2200, "type": "noteOff", "note": 60 }
+        ] },
+        { "type": "wait", "durationMs": 4500 }
+      ],
+      "narrationSegmentId": "preset_round_voice"
+    },
+    {
+      "id": "preset_wide",
+      "title": "Wide",
+      "purpose": "Name the preset, then play the same phrase on it.",
+      "documentationReferences": [{ "catalog": "preset.pad.wide" }],
+      "startTimeMs": 8600,
+      "entry": { "presetId": "preset.pad.wide" },
+      "actions": [
+        { "type": "wait", "durationMs": 3600, "untilNarrationEnds": true },
+        { "type": "midi", "action": "play_events", "events": [
+          { "timeMs": 0, "type": "noteOn", "note": 48, "velocity": 100 },
+          { "timeMs": 400, "type": "noteOff", "note": 48 },
+          { "timeMs": 500, "type": "noteOn", "note": 55, "velocity": 100 },
+          { "timeMs": 900, "type": "noteOff", "note": 55 },
+          { "timeMs": 1000, "type": "noteOn", "note": 60, "velocity": 100 },
+          { "timeMs": 2200, "type": "noteOff", "note": 60 }
+        ] },
+        { "type": "wait", "durationMs": 4500 }
+      ],
+      "narrationSegmentId": "preset_wide_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "preset_round_voice",
+      "demoSegmentId": "preset_round",
+      "text": "Round, from the Bass category, is round and quiet.",
+      "estimatedDurationMs": 3200,
+      "references": [{ "catalog": "preset.bass.round" }]
+    },
+    {
+      "id": "preset_wide_voice",
+      "demoSegmentId": "preset_wide",
+      "text": "Wide, from the Pad category, is a slow, open pad.",
+      "estimatedDurationMs": 3200,
+      "references": [{ "catalog": "preset.pad.wide" }]
+    }
+  ]
+}

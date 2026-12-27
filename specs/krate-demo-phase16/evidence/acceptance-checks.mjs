@@ -112,7 +112,8 @@ function missingInputs(rule, entry, { PART_SOURCES }) {
 /** One row per artifact the demo file asks for, and one per artifact that is recorded beside those. */
 function artifactRows(demo, entries, status, app) {
   const keys = { 'demo-segment': demo.segments.map((s) => s.id), 'narration-segment': demo.narration.map((n) => n.id) };
-  const wanted = app.KIND_RULES.flatMap(({ kind, keyedBy }) =>
+  // The files of a preset export (Phase 22) are not asked for by the demo file.
+  const wanted = app.KIND_RULES.filter((r) => r.keyedBy !== 'publishing-preset').flatMap(({ kind, keyedBy }) =>
     (keyedBy === null ? [{ kind }] : keys[keyedBy].map((key) => ({ kind, key }))));
   const extra = entries.filter((e) => !wanted.some((w) => nameOf(w) === nameOf(e))).map(({ kind, key }) => ({ kind, key }));
   return [...wanted, ...extra].map((ref) => {

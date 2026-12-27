@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "youtube-shorts",
+  "destination": "YouTube Shorts",
+  "output": { "size": { "width": 1080, "height": 1920 }, "frameRate": 60, "codec": "h264" },
+  "aspectRatio": "9:16",
+  "audioBitRate": 384000,
+  "targetLufs": -14,
+  "truePeakDbtp": -1,
+  "maxDurationMs": 180000,
+  "source": {
+    "urls": [
+      "https://support.google.com/youtube/answer/15424877",
+      "https://support.google.com/youtube/answer/1722171",
+      "https://support.google.com/youtube/answer/72431"
+    ],
+    "readOn": "2026-12-26",
+    "note": "The loudness and the true peak are choices of this application: no official target was found."
+  }
+}

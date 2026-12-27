@@ -166,6 +166,15 @@ describe('the members (FR-020)', () => {
     });
   });
 
+  it('publishing sets the audio bit rate and says that there is no edit list; without it neither changes', () => {
+    const input = fixedAssemblyInput();
+    const { format } = buildAssembly(input);
+    expect(format.audioBitRate).toBe(256_000);
+    expect(format).not.toHaveProperty('editList');
+    expect(buildAssembly({ ...input, publishing: { audioBitRate: 384_000 } }).format)
+      .toEqual({ ...format, audioBitRate: 384_000, editList: false });
+  });
+
   it('files[] is sorted, names each file once with its hash, and no file that nothing reads', () => {
     const input = fixedAssemblyInput();
     const [one, two] = ['segment-1', 'segment-2'].map((id) => input.recordings.get(id));

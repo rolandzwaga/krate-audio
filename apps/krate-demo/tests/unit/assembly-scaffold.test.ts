@@ -1,6 +1,7 @@
 // The assembly scaffold (specs/krate-demo-phase15/tasks.md T003): the constants of plan sections 3.3 to 3.9 and of DS10
 // and DS14 (FR-070), the compositor's form (plan section 3.1), its error type (section 3.12) and the file seam
-// `nodeRenderFs` (tasks.md correction 2).
+// `nodeRenderFs` (tasks.md correction 2). The thumbnail's two operations and the two constants of a published video are
+// specs/krate-demo-phase22/tasks.md T023.
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -8,13 +9,14 @@ import { describe, expect, expectTypeOf, it } from 'vitest';
 
 import { createVideoCompositor } from '../../src/assembly/compositor.ts';
 import {
-  AUDIO_BIT_RATE, AUDIO_RATE, BACKGROUND, CRF, DEFAULT_RENDER_SETTINGS, FONT, JOIN_FADE_MS, MAX_ENCODES,
-  MAX_STEM_GAIN_DB, PREVIEW_FRAME_RATE, PREVIEW_SIZE, RAMP_DOWN_MS, RAMP_UP_MS, SHORT_PAUSE_MS, TEXT_ROLES,
-  TITLE_FADE_MS, WORK_DIR,
+  AAC_PRIMING_SAMPLES, AUDIO_BIT_RATE, AUDIO_RATE, BACKGROUND, CRF, DEFAULT_RENDER_SETTINGS, FONT, JOIN_FADE_MS,
+  MAX_ENCODES, MAX_STEM_GAIN_DB, PREVIEW_FRAME_RATE, PREVIEW_SIZE, PUBLISH_WORK_DIR, RAMP_DOWN_MS, RAMP_UP_MS,
+  SHORT_PAUSE_MS, TITLE_FADE_MS, WORK_DIR,
 } from '../../src/assembly/constants.ts';
 import { nodeRenderFs } from '../../src/assembly/deps.ts';
 import type { RenderFs } from '../../src/assembly/deps.ts';
 import { AssemblyError } from '../../src/assembly/errors.ts';
+import { TEXT_ROLES } from '../../src/assembly/layout.ts';
 import type { FsOps } from '../../src/project/fs-ops.ts';
 import { useTempDir } from '../helpers/temp-dir.ts';
 
@@ -37,6 +39,9 @@ describe('the assembly scaffold', () => {
     expect(MAX_STEM_GAIN_DB).toBe(24);
     expect(MAX_ENCODES).toBe(4);
     expect(WORK_DIR).toBe('render/.work');
+    // Phase 22, plan sections 3.8 and 3.9.
+    expect(AAC_PRIMING_SAMPLES).toBe(1024);
+    expect(PUBLISH_WORK_DIR).toBe('publish/.work');
     // DS14
     expect(TEXT_ROLES).toEqual({
       opening_title: { size: 96, maxCharacters: 24, maxLines: 6 },
@@ -52,11 +57,16 @@ describe('the assembly scaffold', () => {
     });
   });
 
-  it('the compositor has its component name and three operations', () => {
+  it('the compositor has its component name and five operations', () => {
     const compositor = createVideoCompositor();
     expect(compositor.component).toBe('assembly');
-    expect(Object.keys(compositor).sort()).toEqual(['build', 'component', 'render', 'staleArtifacts']);
-    for (const operation of [typeof compositor.build, typeof compositor.render, typeof compositor.staleArtifacts]) {
+    expect(Object.keys(compositor).sort()).toEqual([
+      'build', 'component', 'planThumbnail', 'render', 'renderThumbnail', 'staleArtifacts',
+    ]);
+    for (const operation of [
+      typeof compositor.build, typeof compositor.render, typeof compositor.staleArtifacts,
+      typeof compositor.planThumbnail, typeof compositor.renderThumbnail,
+    ]) {
       expect(operation).toBe('function');
     }
   });

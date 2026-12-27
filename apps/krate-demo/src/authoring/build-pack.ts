@@ -6,6 +6,7 @@ import * as fs from 'node:fs';
 
 import type { Snapshot } from '../metadata/types.ts';
 import { authoringView } from '../metadata/views.ts';
+import type { DemoType } from '../validator/demo-types.ts';
 import { DEFAULT_RUN_CONFIGURATION } from '../validator/host-profile.ts';
 import { tables } from '../validator/tables.ts';
 import { bundleDemoFileSchema } from './bundle-schema.ts';
@@ -15,7 +16,7 @@ import type { AuthoringCatalog } from './catalog.ts';
 import { validateCatalogShape } from './catalog-schema.ts';
 import { checkCatalogComplete } from './complete.ts';
 import { PackError } from './errors.ts';
-import { checkExamples, DEFAULT_EXAMPLES_ROOT, fittingExamples, loadExamples } from './examples.ts';
+import { checkExamples, DEFAULT_EXAMPLES_ROOT, fittingExamples, loadExamples, typesWithoutExample } from './examples.ts';
 
 export interface BuildPackInput {
   readonly snapshot: Snapshot;
@@ -23,6 +24,8 @@ export interface BuildPackInput {
   readonly pluginBuild: { readonly pluginVersion: string; readonly bundleSha256: string };
   readonly krateDemoVersion: string;
   readonly examplesRoot?: string;
+  /** The finished bytes of changes.json (specs/krate-demo-phase22/spec.md FR-030); without them the pack has no such file. */
+  readonly changes?: Uint8Array;
 }
 
 /** One pack file: `path` is `/`-separated and relative to the pack directory. */
@@ -34,6 +37,8 @@ export interface TextSize { readonly bytes: number; readonly characters: number 
 export interface BuiltPack {
   readonly files: readonly PackFile[];
   readonly catalogSize: { readonly withElements: TextSize; readonly withoutElements: TextSize };
+  /** The demo types the pack holds no example of, except the first type (specs/krate-demo-phase22/spec.md FR-008). */
+  readonly typesWithoutExample: readonly DemoType[];
 }
 
 function readAuthoringDoc(name: string): Uint8Array {
@@ -59,7 +64,7 @@ export function textSize(bytes: Uint8Array): TextSize {
   return { bytes: bytes.byteLength, characters };
 }
 
-/** The five parts in PD8's order (ordinal by pack path): the two documents, the catalog, the schema, the examples. */
+/** The parts in PD8's order (ordinal by pack path): the two documents, the catalog, the changes, the schema, the examples. */
 export function buildPack(input: BuildPackInput): readonly PackFile[] {
   return buildPackWithSizes(input).files;
 }
@@ -114,9 +119,11 @@ export function buildPackWithSizes(input: BuildPackInput): BuiltPack {
       { path: 'AUTHORING.md', bytes: readAuthoringDoc('AUTHORING.md') },
       { path: 'FORMAT.md', bytes: readAuthoringDoc('FORMAT.md') },
       { path: 'catalog.json', bytes: catalogBytes },
+      ...(input.changes === undefined ? [] : [{ path: 'changes.json', bytes: input.changes }]),
       { path: 'demo-file.schema.json', bytes: utf8(`${JSON.stringify(bundleDemoFileSchema(), null, 2)}\n`) },
       ...examples.map((e) => ({ path: `examples/${e.name}`, bytes: e.bytes })),
     ],
     catalogSize: { withElements: textSize(catalogBytes), withoutElements: textSize(utf8(serializeCatalog(withoutElements))) },
+    typesWithoutExample: typesWithoutExample(examples),
   };
 }

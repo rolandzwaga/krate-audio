@@ -2,6 +2,7 @@
 // (specs/krate-demo-phase7/plan.md section 3.1; spec DS2, DS8, DS13; tasks.md correction 4).
 
 import type { MidiEvent } from '../host/midi.ts';
+import type { DemoType } from './demo-types.ts';
 
 export type ActionType =
   | 'set_parameter' | 'sweep_parameter' | 'wait' | 'midi' | 'load_preset' | 'select_page' | 'presentation' | 'capture_marker';
@@ -26,7 +27,8 @@ export type DemoFileAction =
   | { readonly type: 'set_parameter'; readonly parameterId: string; readonly value: number; readonly rampDurationMs?: number }
   | { readonly type: 'sweep_parameter'; readonly parameterId: string; readonly from: number; readonly to: number;
       readonly durationMs: number; readonly halfCycles: number }
-  | { readonly type: 'wait'; readonly durationMs: number }
+  // specs/krate-demo-phase22/spec.md FR-010: with untilNarrationEnds, longer when the recorded narration needs it
+  | { readonly type: 'wait'; readonly durationMs: number; readonly untilNarrationEnds?: true }
   | { readonly type: 'midi'; readonly action: 'play_note'; readonly note: number; readonly velocity: number;
       readonly durationMs: number; readonly channel?: number }
   | { readonly type: 'midi'; readonly action: 'play_chord'; readonly notes: readonly number[]; readonly velocity: number;
@@ -59,7 +61,7 @@ export interface NarrationEntry {
 }
 export interface DemoFile {
   readonly schemaVersion: 1; readonly pluginId: string; readonly pluginVersion: string; readonly title: string;
-  readonly targetDurationMs: number; readonly demoType?: 'short_feature_walkthrough';
+  readonly targetDurationMs: number; readonly demoType?: DemoType;
   readonly segments: readonly DemoFileSegment[]; readonly narration: readonly NarrationEntry[];
   readonly shots?: readonly { readonly segmentId: string; readonly description: string }[];
   readonly provenance?: { readonly manualUrl?: string; readonly manualSha256?: string; readonly model?: string;

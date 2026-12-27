@@ -18,8 +18,10 @@
   },
   "$defs": {
     "kind": { "enum": ["demo-file", "plugin-metadata", "plugin-build", "validation-report", "execution-log",
-      "screen-recording", "plugin-audio", "voice-audio", "narration-track", "subtitles", "assembly-config", "final-video"] },
-    "keyedKind": { "enum": ["execution-log", "screen-recording", "plugin-audio", "voice-audio"] },
+      "screen-recording", "plugin-audio", "voice-audio", "narration-track", "subtitles", "assembly-config", "final-video",
+      "published-assembly", "published-subtitles", "published-thumbnail", "published-video"] },
+    "keyedKind": { "enum": ["execution-log", "screen-recording", "plugin-audio", "voice-audio",
+      "published-assembly", "published-subtitles", "published-thumbnail", "published-video"] },
     "replayKind": { "enum": ["execution-log", "screen-recording", "plugin-audio"] },
     "key": {
       "type": "string",

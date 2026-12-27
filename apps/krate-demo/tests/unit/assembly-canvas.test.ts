@@ -4,7 +4,8 @@
 import { describe, expect, it } from 'vitest';
 
 import type { Placement, Size } from '../../src/assembly/index.ts';
-import { layPieces, placePicture, previewPlacement } from '../../src/assembly/timeline.ts';
+import { placePicture } from '../../src/assembly/layout.ts';
+import { contentFramesOf, layPieces, previewPlacement } from '../../src/assembly/timeline.ts';
 import { randomAssemblyInput } from '../helpers/random-fit.ts';
 
 const OUTPUTS: readonly Size[] = [
@@ -104,5 +105,24 @@ describe('SC-010: the settings do not move the picture', () => {
       } as const;
       expect(layPieces(plain, format)).toEqual(layPieces(shown, format));
     }
+  });
+});
+
+describe('contentFramesOf (specs/krate-demo-phase22/plan.md section 3.8)', () => {
+  const recording = {
+    video: { path: 'a.mkv', sha256: '' }, audio: { path: 'a.wav', sha256: '' }, videoSize: { width: 960, height: 600 },
+    frameRate: 60, sampleRate: 48_000, channels: 2, content: { startSample: 96_000, endSample: 144_000 },
+    preRollOffsetMs: -100,
+  };
+
+  it('counts from the start of the content, and shows no frame after its last one', () => {
+    // The content starts 2000 - 100 ms into the recording.
+    const { frameOf, shown } = contentFramesOf(recording, 1000);
+    expect([0, 500, 1000].map(frameOf)).toEqual([114, 144, 174]);
+    expect([0, 500, 1000].map(shown)).toEqual([114, 144, 173]);
+  });
+
+  it('a content shorter than a frame shows its first one', () => {
+    expect(contentFramesOf(recording, 5).shown(5)).toBe(114);
   });
 });

@@ -103,7 +103,7 @@ const REFUSALS: readonly Refusal[] = [
     },
     message: () => 'render-configuration.json at /output/crf: is not a known member\n' },
   { name: 'an extra argument', code: 2, extra: ['more'],
-    message: (_project, command) => `unexpected argument 'more'\nUsage: krate-demo ${command} <projectDir>\n` },
+    message: (_project, command) => `unexpected argument 'more'\nUsage: krate-demo ${command} <projectDir>${command === 'export' ? ' [--preset <id>]' : ''}\n` },
 ];
 
 describe('the refusals (SC-001)', () => {

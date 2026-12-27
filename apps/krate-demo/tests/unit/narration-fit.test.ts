@@ -254,7 +254,7 @@ describe('fit: the invariants of SC-009', () => {
           const bound = (t.freezeMarkers.length + 1) * 3000;
           expect(s.result === 'fits', what).toBe(deficit <= bound);
           if (deficit > bound) {
-            // No random timeline comes near the 120000 and 600000 ms limits, so only the live bound can refuse.
+            // No random timeline comes near the 120000 and 7680000 ms limits, so only the live bound can refuse.
             const live = Math.ceil((t.voiceFrames + pause - t.contentMs * 48 - gap) / 48);
             expect(s.result, what).toBe(live <= t.livePoints * 10_000 ? 'needs_rerecording' : 'does_not_fit');
           }

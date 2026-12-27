@@ -42,5 +42,9 @@
   "replay-map-with-demo-sha.json": [
     "oneOf",
     "/artifacts/0/inputs/1"
+  ],
+  "published-kind-without-key.json": [
+    "required",
+    "/artifacts/0"
   ]
 }

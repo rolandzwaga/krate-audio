@@ -228,10 +228,10 @@ describe('SC-008: voice first', () => {
   });
 
   it('timeline_limit is the same with --segment', async () => {
-    // The file ends at 590000 ms. second and third need 6000 ms each, and only one of them fits below 600000 ms.
+    // The file ends at 7670000 ms. second and third need 6000 ms each, and only one of them fits below 7680000 ms.
     const project = await buildNarrationProject(temp.path, [
       unrecorded('first', null),
-      unrecorded('second', 10_700, { startTimeMs: 580_000 }),
+      unrecorded('second', 10_700, { startTimeMs: 7_660_000 }),
       unrecorded('third', 11_000),
     ]);
     const full = ran(await runOn(rigOn(project)));

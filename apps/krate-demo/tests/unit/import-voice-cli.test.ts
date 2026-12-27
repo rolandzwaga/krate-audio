@@ -367,6 +367,20 @@ describe('the narration track (FR-035)', () => {
     expect(fs.existsSync(lockFile(project))).toBe(false);
   });
 
+  it('a freeze at a narration wait is named there (specs/krate-demo-phase22 FR-018)', async () => {
+    const project = await buildNarrationProject(temp.path, [{ id: 'first', voice: NO_VOICE, actions: [
+      { type: 'wait', durationMs: 3000, untilNarrationEnds: true },
+      { type: 'midi', action: 'play_note', note: 60, velocity: 100, durationMs: 500 },
+      { type: 'wait', durationMs: 4000 },
+    ] }, { id: 'second', voice: { durationMs: 5200 } }]);
+    // 4000 ms of speech and the 300 ms pause in the 3000 ms of the wait; the second voice is 200 ms longer than its segment.
+    const { code, stdout } = await importWith(project, fakeAudioTool(addSources({ 'first_voice.wav': fakeVoice(tone(4000)) })));
+    expect(code).toBe(0);
+    const lines = stdout.split('\n');
+    expect(lines).toContain('segment first: starts at 0 ms; holds 1300 ms at the narration wait; fits');
+    expect(lines).toContain('segment second: starts at 8300 ms; holds 200 ms at the end; fits');
+  });
+
   it('one recording missing: no track', async () => {
     const project = await buildNarrationProject(temp.path, [{ id: 'first', voice: NO_VOICE }, { id: 'second', recording: false }]);
     const { code, stdout } = await importWith(project, fakeAudioTool(addSources({ 'first_voice.wav': fakeVoice(tone(800)) })));

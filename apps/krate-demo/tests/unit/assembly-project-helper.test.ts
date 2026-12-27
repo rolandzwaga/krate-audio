@@ -154,6 +154,21 @@ describe('the options', () => {
     expect(items).toMatchObject([{ segmentId: 'one', contentMs: 2000 }, { segmentId: 'two', contentMs: 1000 }]);
   });
 
+  it('the log\'s `actions[].sample` counts at the recording\'s own rate, its other samples are as before', async () => {
+    const actionsAt = async (sampleRate: number): Promise<ExecutionLog['actions']> => {
+      const project = await buildAssemblyProject(path.join(temp.path, String(sampleRate)), { segments: [{ id: 'one',
+        contentMs: 2000, markers: [{ marker: 'middle', atMs: 1000 }], voice: { durationMs: 1200 }, recording: { sampleRate } }] });
+      expect(await problems(project)).toEqual({});
+      return logOf(project, 'one').actions;
+    };
+    // A wait, the marker at 1000 ms, and a wait that starts there too.
+    const at44100 = await actionsAt(44_100);
+    const at48000 = await actionsAt(48_000);
+    expect(at44100.map((a) => a.sample)).toEqual([0, 44_100, 44_100]);
+    expect(at48000.map((a) => a.sample)).toEqual([0, 48_000, 48_000]);
+    expect(at44100.map((a, i) => ({ ...a, sample: at48000[i]?.sample }))).toEqual(at48000);
+  });
+
   it('the settings file: absent, given at the start, or written later as a value or as text', async () => {
     const plain = await buildAssemblyProject(path.join(temp.path, 'plain'), ONE);
     expect(fs.existsSync(file(plain, 'render-configuration.json'))).toBe(false);

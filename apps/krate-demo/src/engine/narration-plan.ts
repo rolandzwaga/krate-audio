@@ -7,7 +7,7 @@ import type {
 } from '../narration/index.ts';
 import { indexCatalog } from '../validator/catalog.ts';
 import type { ValidatedDemo } from '../validator/gate.ts';
-import { liveHoldPoints, releaseModel, resolveSegment } from '../validator/timeline.ts';
+import { liveHoldPoints, narrationWaitOf, releaseModel, resolveSegment } from '../validator/timeline.ts';
 import type { SegmentHold } from '../validator/timeline.ts';
 import type { DemoFile } from '../validator/types.ts';
 import type { Warning } from './categories.ts';
@@ -43,8 +43,11 @@ export function planNarration(importer: NarrationImporter, validated: ValidatedD
   const release = releaseModel(validated.runConfiguration, validated.pluginFacts);
   const facts = demo.segments.map((segment, i): SegmentFacts => {
     const resolved = resolveSegment(segment, i, catalog, release);
+    const wait = narrationWaitOf(resolved);
     return { id: resolved.id, startTimeMs: resolved.startTimeMs, contentMs: resolved.durationMs,
-      holdPoints: liveHoldPoints(resolved) };
+      holdPoints: liveHoldPoints(resolved),
+      ...(wait === undefined ? {}
+        : { narrationWait: { ...wait, isLastAction: wait.actionIndex === resolved.actions.length - 1 } }) };
   });
 
   const timings = new Map<string, NarrationTiming>();

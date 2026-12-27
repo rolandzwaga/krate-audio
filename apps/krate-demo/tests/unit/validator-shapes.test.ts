@@ -212,11 +212,13 @@ describe('DS3 every alias', () => {
   });
 });
 
-// R9: DS15's largest file. 64 segments, each as long as the run allows (600000 ms / 64); each holds as many actions as
+// R9: DS15's largest file. 64 segments, each as long as the run allows (7680000 ms / 64); each holds as many actions as
 // the 512-per-segment bound and the 1 MiB file bound allow together; segment 0 holds one play_events of 4096 events.
 const SEGMENTS = LIMITS.segmentsMax;
 const SEGMENT_MS = Math.floor(LIMITS.runDurationMsMax / SEGMENTS);
-const HEARD_NOTE_MS = SEGMENT_MS - LIMITS.releaseAllowanceMs;
+/** The wait before the note: a segment is longer than one wait or one note may be. */
+const LEAD_MS = SEGMENT_MS - LIMITS.waitMsMax;
+const HEARD_NOTE_MS = SEGMENT_MS - LEAD_MS - LIMITS.releaseAllowanceMs;
 const CHANGES = 32;
 
 /** 4096 events: 2048 one-millisecond notes of one key, back to back (a note-off and the next note-on share a time). */
@@ -230,17 +232,18 @@ function maximalEvents(): Record<string, unknown>[] {
 }
 
 /**
- * Segment `i` with `count` actions: a sounding note (segment 0: the play_events), CHANGES instant sets of
- * `filter.cutoff` one millisecond apart while it sounds, then one-millisecond waits, and a final wait to the segment's
- * end. The note-off plus DS15's release allowance ends exactly at the segment's end.
+ * Segment `i` with `count` actions: a wait of LEAD_MS, a sounding note (segment 0: the play_events), CHANGES instant
+ * sets of `filter.cutoff` one millisecond apart while it sounds, then one-millisecond waits, and a final wait to the
+ * segment's end. The note-off plus DS15's release allowance ends exactly at the segment's end.
  */
 function maximalActions(i: number, count: number): Record<string, unknown>[] {
   const actions: Record<string, unknown>[] = [
+    wait(LEAD_MS),
     i === 0
       ? { type: 'midi', action: 'play_events', events: maximalEvents() }
       : { type: 'midi', action: 'play_note', note: 48 + (i % 24), velocity: 100, durationMs: HEARD_NOTE_MS },
   ];
-  let cursor = 0;
+  let cursor = LEAD_MS;
   for (let k = 0; k < CHANGES && actions.length < count - 1; k++) {
     actions.push({ type: 'set_parameter', parameterId: 'filter.cutoff', value: (k % 8) / 8 });
     if (actions.length < count - 1) {
@@ -310,7 +313,7 @@ describe('R9 a maximal file validates', () => {
     expect(count).toBeGreaterThan(CHANGES * 2);
     const segments = doc.segments as { actions: Record<string, unknown>[] }[];
     expect(segments).toHaveLength(LIMITS.segmentsMax);
-    expect((segments[0]?.actions[0]?.events as unknown[]).length).toBe(LIMITS.playEventsMax);
+    expect((segments[0]?.actions[1]?.events as unknown[]).length).toBe(LIMITS.playEventsMax);
 
     const result = validateDemo(bytes, exampleContext());
     expect(result.report.findings.filter((f) => f.severity === 'error')).toEqual([]);

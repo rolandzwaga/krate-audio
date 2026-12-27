@@ -1,14 +1,16 @@
 // The artifact kinds and the rules table (plan §3.2.1; FR-020 paths, FR-046 inputs, FR-100). Phase 4's FR-099 is
 // closed by Phase 6 (specs/krate-demo-phase6/spec.md DS9, FR-053; plan PD4): the replay rows read the snapshot's
-// replay-map part.
+// replay-map part. Phase 22 (specs/krate-demo-phase22/spec.md DS10; plan 3.9): the four files of a preset export, keyed
+// by the preset.
 
 export const ARTIFACT_KINDS = [
   'demo-file', 'plugin-metadata', 'plugin-build', 'validation-report', 'execution-log', 'screen-recording',
   'plugin-audio', 'voice-audio', 'narration-track', 'subtitles', 'assembly-config', 'final-video',
+  'published-assembly', 'published-subtitles', 'published-thumbnail', 'published-video',
 ] as const;
 export type ArtifactKind = (typeof ARTIFACT_KINDS)[number];
 
-export type KeyDomain = 'demo-segment' | 'narration-segment';
+export type KeyDomain = 'demo-segment' | 'narration-segment' | 'publishing-preset';
 export type PartName = 'segment-replay' | 'narration-text' | 'narration' | 'titles' | 'timeline' | 'replay-map';
 
 /**
@@ -44,6 +46,18 @@ const part = (name: PartName): RuleInput => ({ type: 'part', part: name });
 // The three replay rows read their segment's actions, the snapshot's replay-map part (the parameter map, the preset
 // map and the pattern events, DS9) and the build; a snapshot change outside that part leaves them current (FR-054).
 const REPLAY_INPUTS: readonly RuleInput[] = [part('segment-replay'), part('replay-map'), whole('plugin-build')];
+
+// The four published files are made in one step from the same inputs, and none is an input of another, so they become
+// stale together (Phase 22 DS10, PD19).
+const PUBLISHED_INPUTS: readonly RuleInput[] = [
+  part('titles'),
+  part('timeline'),
+  part('narration'),
+  set('execution-log'),
+  set('screen-recording'),
+  set('plugin-audio'),
+  whole('narration-track'),
+];
 
 /** One row per kind, in ARTIFACT_KINDS order: FR-020's paths and FR-046's inputs as data. */
 export const KIND_RULES: readonly KindRule[] = [
@@ -137,6 +151,34 @@ export const KIND_RULES: readonly KindRule[] = [
       whole('narration-track'),
       whole('subtitles'),
     ],
+    replay: false,
+  },
+  {
+    kind: 'published-assembly',
+    keyedBy: 'publishing-preset',
+    pathTemplate: 'publish/<key>/assembly.json',
+    inputs: PUBLISHED_INPUTS,
+    replay: false,
+  },
+  {
+    kind: 'published-subtitles',
+    keyedBy: 'publishing-preset',
+    pathTemplate: 'publish/<key>/subtitles.srt',
+    inputs: PUBLISHED_INPUTS,
+    replay: false,
+  },
+  {
+    kind: 'published-thumbnail',
+    keyedBy: 'publishing-preset',
+    pathTemplate: 'publish/<key>/thumbnail.jpg',
+    inputs: PUBLISHED_INPUTS,
+    replay: false,
+  },
+  {
+    kind: 'published-video',
+    keyedBy: 'publishing-preset',
+    pathTemplate: 'publish/<key>/video.mp4',
+    inputs: PUBLISHED_INPUTS,
     replay: false,
   },
 ];

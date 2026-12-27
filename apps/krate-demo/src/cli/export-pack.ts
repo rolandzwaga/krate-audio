@@ -1,7 +1,9 @@
-// `krate-demo export-pack <projectDir> --out <parentDir>`: parse, export the authoring pack, print PD8's listing
+// `krate-demo export-pack <projectDir> --out <parentDir> [--changes-from <old snapshot>]`: parse, export the authoring
+// pack, with changes.json when the option is there (specs/krate-demo-phase22/spec.md FR-030), print PD8's listing
 // (specs/krate-demo-phase8/plan.md section 3.9, PD8 and PD9; FR-001, FR-006), with the catalog's size with and without
-// its elements and a line when there are none (specs/krate-demo-phase12/spec.md FR-033, FR-034). `CliIo` and
-// `ExitCode` are type-only imports (an erased edge), so this module's runtime graph reaches no host module (SC-013).
+// its elements and a line when there are none (specs/krate-demo-phase12/spec.md FR-033, FR-034), and one with
+// the demo types that have no example (specs/krate-demo-phase22/spec.md FR-008). `CliIo` and `ExitCode` are type-only
+// imports (an erased edge), so this module's runtime graph reaches no host module (SC-013).
 
 import * as path from 'node:path';
 
@@ -38,6 +40,7 @@ export async function exportPackCommand(args: readonly string[], io: CliIo, deps
       outDir: path.resolve(io.cwd, parsed.out),
       env: io.env,
       krateDemoVersion: packageVersion(),
+      ...(parsed.changesFrom === undefined ? {} : { changesFrom: path.resolve(io.cwd, parsed.changesFrom) }),
       ...(deps?.examplesRoot === undefined ? {} : { examplesRoot: deps.examplesRoot }),
       ...(deps?.fsOps === undefined ? {} : { fsOps: deps.fsOps }),
       ...(deps?.readFile === undefined ? {} : { readFile: deps.readFile }),
@@ -71,6 +74,7 @@ export async function exportPackCommand(args: readonly string[], io: CliIo, deps
     ...(result.hasPresentationSchema
       ? []
       : ['the snapshot has no presentation schema: the pack lists no element and no presentation example']),
+    ...(result.typesWithoutExample.length === 0 ? [] : [`no example for: ${result.typesWithoutExample.join(', ')}`]),
     `snapshot sha256=${result.snapshotSha256}`,
     `plugin ${result.pluginId} ${result.pluginVersion}`,
   );

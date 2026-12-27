@@ -1,14 +1,20 @@
 // The pack's examples: read from `<examplesRoot>/<pluginId>/`, checked in three stages, copied byte for byte
-// (specs/krate-demo-phase8/plan.md section 3.6 and PD7; FR-030 to FR-032).
+// (specs/krate-demo-phase8/plan.md section 3.6 and PD7; FR-030 to FR-032). The examples of the demo types, which no pack
+// needs: specs/krate-demo-phase22/plan.md section 3.6 and PD24, FR-008.
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { indexCatalog } from '../validator/catalog.ts';
+import { DEMO_TYPES, IN_DEPTH_TYPES } from '../validator/demo-types.ts';
+import type { DemoType } from '../validator/demo-types.ts';
 import { validateDemo } from '../validator/gate.ts';
 import type { ValidationContext } from '../validator/gate.ts';
+import { DEFAULT_RUN_CONFIGURATION } from '../validator/host-profile.ts';
 import { renderReportText } from '../validator/render-text.ts';
 import { PLUGIN_MIDI_ACTIONS } from '../validator/tables.ts';
+import { hasUsedNarrationWait, releaseModel, resolveSegment } from '../validator/timeline.ts';
 import type { DemoFile } from '../validator/types.ts';
 import type { AuthoringCatalog } from './catalog.ts';
 import { PackError } from './errors.ts';
@@ -23,6 +29,11 @@ type CatalogKind = AuthoringCatalog['actions'][number];
 const ACTION_NAME = /^action-(?:midi-|presentation-)?[a-z_]+\.json$/;
 /** `walkthrough*.json`. */
 const WALKTHROUGH_NAME = /^walkthrough[^/]*\.json$/;
+/** `type-<demoType>.json`. */
+const TYPE_NAME = /^type-([a-z_]+)\.json$/;
+
+/** The types that can have an example of their own; the walkthroughs are the examples of the first type. */
+const EXAMPLE_TYPES: readonly DemoType[] = DEMO_TYPES.filter((type) => type !== 'short_feature_walkthrough');
 
 /** Ordinal UTF-16 comparison, never locale-aware. */
 function ordinal(a: string, b: string): number {
@@ -37,6 +48,18 @@ function fileNameOf(kind: CatalogKind): string {
 /** The catalog's kinds by their example file name. */
 function kindsByFileName(catalog: AuthoringCatalog): ReadonlyMap<string, CatalogKind> {
   return new Map(catalog.actions.map((kind) => [fileNameOf(kind), kind]));
+}
+
+/** The type that a `type-*.json` names, undefined when it is none of EXAMPLE_TYPES. */
+function typeOfName(name: string): DemoType | undefined {
+  const named = TYPE_NAME.exec(name)?.[1];
+  return EXAMPLE_TYPES.find((type) => type === named);
+}
+
+/** The types of EXAMPLE_TYPES that no file of `examples` is named for. */
+export function typesWithoutExample(examples: readonly ExampleFile[]): readonly DemoType[] {
+  const named = new Set(examples.map((e) => typeOfName(e.name)));
+  return EXAMPLE_TYPES.filter((type) => !named.has(type));
 }
 
 function labelOf(kind: CatalogKind): string {
@@ -133,8 +156,12 @@ function nameProblems(examples: readonly ExampleFile[], catalog: AuthoringCatalo
       problems.push({ file: name, text: `  ${name}: not a regular file, so not an example name` });
     } else if (WALKTHROUGH_NAME.test(name)) {
       continue;
+    } else if (TYPE_NAME.test(name)) {
+      if (typeOfName(name) === undefined) {
+        problems.push({ file: name, text: `  ${name}: names no demo type with an example of its own (${EXAMPLE_TYPES.join(', ')})` });
+      }
     } else if (!ACTION_NAME.test(name)) {
-      problems.push({ file: name, text: `  ${name}: not an example name (walkthrough*.json, action-<type>.json, action-midi-<action>.json or action-presentation-<action>.json)` });
+      problems.push({ file: name, text: `  ${name}: not an example name (walkthrough*.json, type-<demoType>.json, action-<type>.json, action-midi-<action>.json or action-presentation-<action>.json)` });
     } else {
       const kind = kinds.get(name);
       if (kind === undefined) {
@@ -155,8 +182,29 @@ function nameProblems(examples: readonly ExampleFile[], catalog: AuthoringCatalo
   return problems.sort((a, b) => ordinal(a.file, b.file));
 }
 
+/**
+ * What the valid example of `type` lacks (krate-demo-phase22 FR-008). The validator only warns of a missing narration
+ * wait when `demoType` is an in-depth type; here the name decides, so a wrong `demoType` does not hide it.
+ */
+function typeProblems(name: string, type: DemoType, doc: DemoFile, context: ValidationContext): { file: string; text: string }[] {
+  const problems: { file: string; text: string }[] = [];
+  if (doc.demoType !== type) {
+    problems.push({ file: name, text: `  ${name}: its demoType is ${doc.demoType ?? 'absent'}, not ${type}` });
+  }
+  if (IN_DEPTH_TYPES.has(type)) {
+    const catalog = indexCatalog(context.snapshot);
+    const release = releaseModel(context.runConfiguration ?? DEFAULT_RUN_CONFIGURATION, context.pluginFacts);
+    if (!doc.segments.some((s, i) => hasUsedNarrationWait(resolveSegment(s, i, catalog, release)))) {
+      problems.push({ file: name, text: `  ${name}: no segment has a wait with untilNarrationEnds and a note after it` });
+    }
+  }
+  return problems;
+}
+
 /** Stage 3 (PD7): what the valid documents hold. */
-function contentProblems(examples: readonly ExampleFile[], catalog: AuthoringCatalog): { file: string; text: string }[] {
+function contentProblems(
+  examples: readonly ExampleFile[], catalog: AuthoringCatalog, context: ValidationContext,
+): { file: string; text: string }[] {
   const kinds = kindsByFileName(catalog);
   const problems: { file: string; text: string }[] = [];
   const walkthroughs: string[] = [];
@@ -167,6 +215,11 @@ function contentProblems(examples: readonly ExampleFile[], catalog: AuthoringCat
     if (WALKTHROUGH_NAME.test(name)) {
       walkthroughs.push(name);
       if (doc.demoType === 'short_feature_walkthrough' && doc.segments.length >= 2) fullWalkthrough = true;
+      continue;
+    }
+    const type = typeOfName(name);
+    if (type !== undefined) {
+      problems.push(...typeProblems(name, type, doc, context));
       continue;
     }
     const kind = kinds.get(name);
@@ -200,6 +253,6 @@ export function checkExamples(examples: readonly ExampleFile[], catalog: Authori
     refuse('E_EXAMPLE_INVALID', 'Every example must validate with 0 errors, 0 warnings and 0 review items:', invalid);
   }
 
-  const content = contentProblems(examples, catalog);
+  const content = contentProblems(examples, catalog, context);
   if (content.length > 0) refuse('E_EXAMPLE_COVERAGE', 'The examples do not cover the catalog:', content);
 }

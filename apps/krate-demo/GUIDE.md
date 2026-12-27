@@ -19,6 +19,7 @@ Text in angle brackets is a placeholder. Put your own value in its place, withou
 | `<projectDir>` | The folder of one demonstration. Use a new folder outside the repository |
 | `<pack folder>`, `<script folder>`, `<voice folder>` | Folders of your own, outside `<projectDir>` |
 | `<segment id>`, `<narration id>` | Names from `demo.json`. The report and the narration script show them |
+| `<id>` | The name of a publishing preset, from the table in "Publish for a destination" |
 
 Put a path that has a space in it in double quotes. Do not use `%` in a folder name: Windows can change it before the
 application sees it. Relative paths start at the folder you are in. The commands in this guide expect that you are in the
@@ -150,7 +151,8 @@ plugins, and it refuses a path in one of the system's VST3 folders. Give it the 
 belongs to one plugin; for another plugin make another project.
 
 When you have built the plugin again, run `metadata` and then `validate` again. All recordings are then stale, because they
-show the old build, and have to be made again with `run`.
+show the old build, and have to be made again with `run`. For a new version of the plugin follow "After an update of the
+plugin".
 
 ## Prepare the desktop
 
@@ -222,15 +224,29 @@ whole. Do not shorten the manual.
 
 ### Step 3: Choose a demonstration type and approximate duration
 
-**Who:** you.
+**Who:** you. Choose one of these types:
+
+| Type | What it is for |
+|---|---|
+| `short_feature_walkthrough` | Shows one or a few features of the plugin in a small tour. |
+| `product_overview` | Introduces the plugin to a viewer who does not know it: what it is for and its characteristic sounds. |
+| `full_feature_walkthrough` | Shows the features of the plugin one after the other, for a viewer who wants to see all of it. |
+| `feature_deep_dive` | Explains one feature thoroughly: its important parameters one by one, then together. |
+| `preset_showcase` | Plays presets of the plugin one after the other, so that a viewer can compare them. |
+| `sound_design_tutorial` | Builds one sound from a starting point, one decision at a time. |
+| `promotional_clip` | Makes a viewer curious with the plugin's strongest moments and few words. |
+| `feature_update` | Shows what is new or changed in a new version of the plugin. |
+
+No type has a shortest or a longest length. The subject and the audience decide it. If you have no duration in mind, leave
+it out: the LLM then plans the segments first and adds up their lengths.
 
 **Command:** none
 
-**What you see:** the request from "What to ask for", with your duration and your wishes filled in. The LLM writes them
-into the file as `demoType` and `targetDurationMs`, and you can compare them there.
+**What you see:** the request from "What to ask for", with the type, your duration and your wishes filled in. The LLM writes
+the type and the duration into the file as `demoType` and `targetDurationMs`, and you can compare them there.
 
-**If it is refused:** there is one video type today, `short_feature_walkthrough`, and a demonstration lasts at most ten
-minutes. Ask for something within these limits.
+**If it is refused:** nothing is checked in this step. Step 6 refuses a `demoType` that is not in the table. A file has at
+most 64 segments of at most two minutes each. A destination can take less, see "Publish for a destination".
 
 ### Step 4: Generate a draft plan
 
@@ -358,7 +374,8 @@ krate-demo export <projectDir>
 
 **What you see:** `rendering` lines, then the name of the video, its length and its loudness. The video is
 `render/final-demo.mp4` in the project, with subtitles in the picture and chapters. The subtitles are also in
-`media/subtitles.srt`. If nothing has changed since the last export, the command prints `up to date`.
+`media/subtitles.srt`. If nothing has changed since the last export, the command prints `up to date`. To make the video in the
+size and loudness that a destination asks for, see "Publish for a destination".
 
 **If it is refused:** `export` makes no video while something it needs is missing, changed or stale. Each line names one
 reason and the command that repairs it. Run these commands, then `export` again. "Change only the narration" and "Change
@@ -387,33 +404,34 @@ plugin no longer has.
 
 ## What to ask for
 
-Copy this request into the chat. Fill in the approximate duration, for example `60 seconds`. The other empty fields are
-your wishes and may stay empty. Replace `<manual URL>` and `<manual SHA-256>`, and leave everything else as it is:
+Copy this request into the chat. After `Video type:` write one of the types from step 3, exactly as the table shows it. The
+other fields are your wishes and may stay empty, the approximate duration (for example `60 seconds`) too. Replace
+`<manual URL>` and `<manual SHA-256>`, and leave everything else as it is:
 
 ```text
 # Request
 
 Write one demo file for the plugin of the attached authoring pack, from the pack and the attached manual.
 
-Video type: short_feature_walkthrough
+Video type:
 Approximate duration:
 Audience:
 Tone:
 Depth:
 Musical style:
 
-The file must also have all of this:
+The file must follow the section of AUTHORING.md for this video type. It must also have both of these:
 
-- At least one page or control shown with a presentation or select_page action.
-- At least two different parameters changed with set_parameter or sweep_parameter.
-- For at least two of the parameters that change, one change that a viewer can see: the page with the parameter's control is on screen from at least 0.1 seconds before the change starts until at least 0.6 seconds after it has ended, in the same segment, with no popup open, no other change of the same parameter, no preset load and no set of a parameter that is not automatable in that time.
-- That change leaves the parameter with a clearly visible change from the value it had. After a preset load, a preset in the segment's entry included, or after a set of a parameter that is not automatable, the value of every other parameter is unknown: set the parameter once before you show its change.
-- A MIDI phrase.
 - demoType, with the video type given above.
 - provenance, with manualUrl <manual URL>, manualSha256 <manual SHA-256> and your own model name as model.
 ```
 
-The two long points are about changes that a viewer can see. You can check them in the file by eye:
+`AUTHORING.md` in the pack has a section for each type. It tells the LLM in which order the segments come and what the type
+needs, so the request does not repeat it.
+
+Four types need at least two parameters with a change that a viewer can see: `short_feature_walkthrough`,
+`full_feature_walkthrough`, `feature_deep_dive` and `sound_design_tutorial`. `feature_update` needs them when the new thing
+is a parameter. For the other types this does not matter. You can check such a change in the file by eye:
 
 - The page with the control is shown first, then the parameter changes, and the page stays for a moment afterwards. All of
   this is in one segment.
@@ -550,3 +568,120 @@ Until they are made again `export` refuses and names the `run` command. All othe
 several segments repeat `--segment` with each id in one command.
 
 A changed title or start time needs no new recording. `validate` and `export` are enough.
+
+## After an update of the plugin
+
+A new version of the plugin can have new, renamed or changed parameters, presets and controls. An older `demo.json` may then
+no longer say what you mean. Build the new version first, see "Build once". Then:
+
+1. Read the new version's data. The command prints what has changed:
+
+```
+krate-demo metadata <projectDir> --host <build tree>/bin/Release/krate_demo_host.exe --sidecar plugins/<plugin>/demo/metadata.json
+```
+
+   When the version is another one, the old data stays in the project as `metadata/plugin-metadata.previous.json`. After a
+   new build of the same version it is not kept.
+
+2. Find out which files use something that has changed. Repeat `--demo` for every demo file you have for this plugin, those of
+   other projects too:
+
+```
+krate-demo catalog-diff <projectDir>/metadata/plugin-metadata.previous.json <projectDir>/metadata/plugin-metadata.json --demo <projectDir>/demo.json
+```
+
+   After the list of changes there is one line for each file. `invalid` means that the file no longer fits the plugin,
+   `uses changes` that it uses something that has changed, and `valid` neither. Under the first two you see the segments and
+   the places in the file. Keep this output.
+
+3. Write a new pack that also holds the list of changes, `changes.json`. Use an empty `<pack folder>`:
+
+```
+krate-demo export-pack <projectDir> --out <pack folder> --changes-from <projectDir>/metadata/plugin-metadata.previous.json
+```
+
+4. Give the author, which is the LLM or you, the new pack, the old `demo.json`, the output of `catalog-diff` and the new
+   version's manual, and ask for the whole corrected file. Do this for each file that is not `valid`.
+
+5. Save the corrected file and check it:
+
+```
+krate-demo validate <projectDir>
+```
+
+6. Record the demonstration again:
+
+```
+krate-demo run <projectDir> --host <build tree>/bin/Release/krate_demo_host.exe
+```
+
+   Then go on with step 9 of the ten steps. The voice files stay usable where the text has not changed.
+
+Every recording is stale after a new build, also of the segments that use nothing that has changed. `status` therefore does
+not say which segments an update affects. Only `catalog-diff` does.
+
+A file that `catalog-diff` calls `uses changes` can still be right. If you have checked it and it suits the new version, set
+its `pluginVersion` to the new version. That confirms the file, and `catalog-diff` then calls it `valid`.
+
+## Publish for a destination
+
+`export` makes one video with your own settings. With a publishing preset it makes the video that a destination asks for, from
+the same recordings and voice files. Nothing has to be recorded again:
+
+```
+krate-demo export <projectDir> --preset <id>
+```
+
+| Preset | Destination | Size | Shape | Frames per second | Loudness | Longest video |
+|---|---|---|---|---|---|---|
+| `youtube` | YouTube | 1920 x 1080 | 16:9 | 60 | -14 LUFS | 15 min |
+| `youtube-shorts` | YouTube Shorts | 1080 x 1920 | 9:16 | 60 | -14 LUFS | 3 min |
+| `instagram-reels` | Instagram Reels | 1080 x 1920 | 9:16 | 30 | -14 LUFS | 15 min |
+| `square-post` | Square post | 1080 x 1080 | 1:1 | 30 | -14 LUFS | 1 min |
+| `web` | Web page | 1280 x 720 | 16:9 | 30 | -16 LUFS | 10 min |
+
+The result is the folder `publish/<id>/` in the project, with four files:
+
+- `video.mp4`: the video;
+- `subtitles.srt`: its subtitles;
+- `thumbnail.jpg`: a still picture for the destination, a moment of the longest segment with the title above it;
+- `assembly.json`: the plan the video was made from. You do not need it for publishing.
+
+The application does not upload them. You do that yourself.
+
+A preset replaces these settings of `render-configuration.json`: `output`, `targetLufs` and `truePeakDbtp`. The command prints
+one line for each setting of yours that it replaces. All other settings, such as the cards, the closing lines and
+`drawSubtitles`, stay yours and are the same for every preset.
+
+If the finished video, with its opening and closing cards, is longer than the preset allows, the command says how long both
+are and makes nothing. You have three ways out:
+
+- Make the cards shorter: `openingTitleMs` and `closingCardMs` in `render-configuration.json`.
+- Make the file shorter: remove or shorten segments in `demo.json`, then validate and record what has changed.
+- Use another preset that takes a longer video.
+
+You cannot choose the thumbnail. If you want a picture of your own, keep it outside `publish/` and upload it from there. The
+next export of the preset overwrites a `thumbnail.jpg` that you have replaced.
+
+## All commands
+
+Each command with its options. Square brackets mark what you can leave out, and three dots what you can repeat. `presentation`
+tries out one operation of the plugin's Presentation API; the ten steps do not need it.
+
+```text
+Usage: krate-demo <subcommand> [options]
+Usage: krate-demo init <projectDir> --module <bundle.vst3>
+Usage: krate-demo metadata <projectDir> --host <krate_demo_host.exe> --sidecar <metadata.json>
+Usage: krate-demo export-pack <projectDir> --out <parentDir> [--changes-from <old snapshot>]
+Usage: krate-demo validate <projectDir>
+Usage: krate-demo run <projectDir> --host <krate_demo_host.exe> [--dry-run] [--segment <id>]... [--resume]
+Usage: krate-demo narration-script <projectDir> --out <dir>
+Usage: krate-demo import-voice <projectDir> --from <dir> [--confirm-text <id>]...
+Usage: krate-demo preview <projectDir>
+Usage: krate-demo export <projectDir> [--preset <id>]
+Usage: krate-demo status <projectDir>
+Usage: krate-demo catalog-diff <old snapshot> <new snapshot> [--demo <demo.json>]...
+Usage: krate-demo presentation <operation> <projectDir> --host <krate_demo_host.exe>
+  [--element <id>] [--action <action>] [--style <style>] [--duration-ms <n>] [--timeout-ms <n>] [--hold-ms <n>]
+  [--change <element>:<property>=<true|false>]... [--operation-id <id>] [--before <step>]...
+```

@@ -1,6 +1,7 @@
 // What `preview` and `export` share (specs/krate-demo-phase15/plan.md sections 2.1 and 3.11; spec FR-002, FR-003, FR-007
 // to FR-009, FR-028, FR-063): the refusals, the project lock, the inputs read under it, the progress lines and the exit
-// codes. CliIo and ExitCode are types only.
+// codes. Phase 22 adds the publishing preset (specs/krate-demo-phase22/plan.md sections 2.1 and 3.9; FR-043). CliIo and
+// ExitCode are types only.
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -8,7 +9,7 @@ import * as path from 'node:path';
 import { createVideoCompositor } from '../assembly/compositor.ts';
 import { effectiveSettings, readRenderConfiguration, RENDER_CONFIGURATION_FILE } from '../assembly/configuration.ts';
 import type { RenderConfigurationFile } from '../assembly/configuration.ts';
-import { WORK_DIR } from '../assembly/constants.ts';
+import { PUBLISH_WORK_DIR, WORK_DIR } from '../assembly/constants.ts';
 import { cleanText } from '../assembly/cues.ts';
 import { nodeRenderFs } from '../assembly/deps.ts';
 import type { RenderFs } from '../assembly/deps.ts';
@@ -17,6 +18,8 @@ import type { AssemblyErrorCode } from '../assembly/errors.ts';
 import type {
   AssemblyInput, EffectiveSettings, NamedFile, RenderJob, RenderResult, SegmentRecording, VideoCompositor,
 } from '../assembly/index.ts';
+import { DEFAULT_PUBLISHING_DIR, presetIds, publishedSettings, readPreset } from '../assembly/publishing.ts';
+import type { PublishingPreset } from '../assembly/publishing.ts';
 import { locateTools } from '../capture/ffmpeg-recorder.ts';
 import { readExecutionLog } from '../engine/execution-log.ts';
 import { nodeEngineFs } from '../engine/fs.ts';
@@ -47,12 +50,18 @@ export interface AssemblyCommandDeps {
   readonly locate?: typeof locateTools;
   /** For the commands' own writes: the SRT file and the assembly. */
   readonly fs?: RenderFs;
+  /** The folder of the publishing presets. Default: that of the application. */
+  readonly publishingDir?: string;
 }
 
 export interface ReadyProject {
   /** The second load, under the lock (PD2). */
   readonly inputs: NarrationInputs;
   readonly importer: NarrationImporter; readonly compositor: VideoCompositor;
+  /** What `render-configuration.json` sets. */
+  readonly configuration: RenderConfigurationFile;
+  /** Only for `export --preset`; `settings` has its values already. */
+  readonly preset?: PublishingPreset;
   readonly settings: EffectiveSettings; readonly recordings: ReadonlyMap<string, SegmentRecording>;
   readonly tools: RenderJob['tools']; readonly signal: AbortSignal; readonly fs: RenderFs;
 }
@@ -68,6 +77,12 @@ const EXIT_CODES: Readonly<Record<AssemblyErrorCode, ExitCode>> = {
 
 const inProject = (projectDir: string, relative: string): string => path.join(projectDir, ...relative.split('/'));
 const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));
+
+export const linesText = (lines: readonly string[]): string => lines.map((line) => `${line}\n`).join('');
+
+/** Where a settings file is wrong, and how. */
+const problemText = (file: string, { pointer, message }: { readonly pointer: string; readonly message: string }): string =>
+  `${file}${pointer === '' ? '' : ` at ${pointer}`}: ${message}`;
 
 /** A system error of Node, such as ENOSPC. The codes of this application's own errors have another form. */
 function isSystemError(error: unknown): error is Error {
@@ -113,15 +128,31 @@ async function takeProjectLock(command: AssemblyCommand, projectDir: string, arg
   return { runId };
 }
 
+/** The preset with this ID, or the refusal: exit 2 with the list for an ID that no file has, 1 for a broken file. */
+function choosePreset(id: string, dir: string):
+  { readonly preset: PublishingPreset } | { readonly exitCode: ExitCode; readonly refusal: string } {
+  const ids = presetIds(dir);
+  if (!ids.includes(id)) {
+    const list = ids.map((known) => {
+      const read = readPreset(dir, known);
+      return `${known}: ${read.ok ? read.preset.destination : problemText(read.file, read)}`;
+    });
+    return { exitCode: 2, refusal: [`unknown preset '${id}', the presets are:`, ...list].join('\n') };
+  }
+  const read = readPreset(dir, id);
+  return read.ok ? { preset: read.preset } : { exitCode: 1, refusal: problemText(read.file, read) };
+}
+
 interface LockedJob {
   readonly command: AssemblyCommand; readonly args: readonly string[]; readonly io: CliIo; readonly deps: AssemblyCommandDeps;
   readonly projectDir: string; readonly configuration: RenderConfigurationFile; readonly tools: RenderJob['tools'];
+  readonly preset: PublishingPreset | undefined;
   readonly signal: AbortSignal; readonly work: (ready: ReadyProject) => Promise<ExitCode>;
 }
 
 /** Steps 6, 7 and 13 of plan section 2.1. */
 async function underLock(job: LockedJob): Promise<ExitCode> {
-  const { command, io, deps, projectDir, signal } = job;
+  const { command, io, deps, projectDir, configuration, preset, signal } = job;
   const lock = await writing(() => takeProjectLock(command, projectDir, job.args, io));
   if ('refusal' in lock) {
     io.stderr(`${lock.refusal}\n`);
@@ -129,7 +160,8 @@ async function underLock(job: LockedJob): Promise<ExitCode> {
   }
 
   const renderFs = deps.fs ?? nodeRenderFs;
-  const removeWorkFolder = (): Promise<void> => renderFs.rm(inProject(projectDir, WORK_DIR));
+  // An export without a preset leaves `publish/` alone (Phase 22 FR-049).
+  const workFolders = [WORK_DIR, ...(preset === undefined ? [] : [PUBLISH_WORK_DIR])];
   /** What cannot be removed is left for the next command; it does not change how this one ended. */
   const cleanUp = async (what: string, remove: () => Promise<void>): Promise<void> => {
     try {
@@ -141,23 +173,24 @@ async function underLock(job: LockedJob): Promise<ExitCode> {
   try {
     const inputs = await loadNarrationProject(projectDir, io.env);
     const { plugin } = readSnapshot(inProject(projectDir, expectedPath('plugin-metadata', undefined)));
-    await writing(removeWorkFolder);
+    for (const folder of workFolders) await writing(() => renderFs.rm(inProject(projectDir, folder)));
     const { lines, recordings } = recordingProblems(projectDir, inputs.demo, inputs.status);
     if (lines.length > 0) {
       io.stderr(lines.map((line) => `${line}\n`).join(''));
       return 1;
     }
     if (signal.aborted) throw new AssemblyError('stopped', 'stopped before the video was made');
+    const settings = effectiveSettings(configuration, plugin);
     const ready: ReadyProject = {
-      inputs, recordings, signal,
+      inputs, recordings, signal, configuration,
+      ...(preset === undefined ? { settings } : { preset, settings: publishedSettings(settings, preset) }),
       importer: (deps.createNarration ?? createNarrationImporter)(),
       compositor: (deps.createCompositor ?? createVideoCompositor)(),
-      settings: effectiveSettings(job.configuration, plugin),
       tools: job.tools, fs: renderFs,
     };
     return await writing(() => job.work(ready));
   } finally {
-    await cleanUp(WORK_DIR, removeWorkFolder);
+    for (const folder of workFolders) await cleanUp(folder, () => renderFs.rm(inProject(projectDir, folder)));
     await cleanUp('the project\'s lock', () => removeLock(projectDir, lock.runId, nodeEngineFs));
   }
 }
@@ -178,6 +211,17 @@ export async function withAssemblyProject(command: 'preview' | 'export', args: r
   }
 
   try {
+    // Before the lock, so that a wrong ID or a broken preset leaves no trace in the project (Phase 22 PD22).
+    let preset: PublishingPreset | undefined;
+    if (parsed.sub === 'export' && parsed.preset !== undefined) {
+      const chosen = choosePreset(parsed.preset, deps.publishingDir ?? DEFAULT_PUBLISHING_DIR);
+      if ('refusal' in chosen) {
+        io.stderr(`krate-demo ${command}: ${chosen.refusal}\n`);
+        return chosen.exitCode;
+      }
+      ({ preset } = chosen);
+    }
+
     const projectDir = path.resolve(io.cwd, parsed.projectDir);
     const lock = await readLockState(projectDir);
     if (lock.kind === 'live' || lock.kind === 'unreadable') {
@@ -187,8 +231,7 @@ export async function withAssemblyProject(command: 'preview' | 'export', args: r
     await loadNarrationProject(projectDir, io.env); // an early refusal, before a lock is written; loaded again under it
     const read = await readRenderConfiguration(projectDir);
     if (!read.ok) {
-      const at = read.pointer === '' ? '' : ` at ${read.pointer}`;
-      io.stderr(`krate-demo ${command}: ${RENDER_CONFIGURATION_FILE}${at}: ${read.message}\n`);
+      io.stderr(`krate-demo ${command}: ${problemText(RENDER_CONFIGURATION_FILE, read)}\n`);
       return 2;
     }
     const tools = (deps.locate ?? locateTools)(io.env, fs.existsSync);
@@ -205,7 +248,7 @@ export async function withAssemblyProject(command: 'preview' | 'export', args: r
     const signals = io.signals ?? processSignals;
     for (const name of STOP_SIGNALS) signals.on(name, stop);
     try {
-      return await underLock({ command, args, io, deps, projectDir, configuration: read.configuration, tools,
+      return await underLock({ command, args, io, deps, projectDir, configuration: read.configuration, tools, preset,
         signal: controller.signal, work });
     } finally {
       for (const name of STOP_SIGNALS) signals.off(name, stop);
@@ -301,10 +344,33 @@ export function removedSegmentLines(demo: DemoFile, status: StatusReport, projec
       ? [`segment ${key}: removed from demo.json but still recorded; run ${run}`] : []));
 }
 
+/** Prints everything that stands in the way of an export (FR-004). Gives whether there is anything. */
+export async function refuseExport({ inputs, importer }: ReadyProject, io: CliIo): Promise<boolean> {
+  const refusals = [...(await importer.readiness(inputs)).exportRefusals,
+    ...removedSegmentLines(inputs.demo, inputs.status, inputs.projectDir)];
+  if (refusals.length > 0) io.stderr(linesText(refusals));
+  return refusals.length > 0;
+}
+
+/** The narration track, built unless it is current. A new one can make later artifacts stale, so `status` is of after it. */
+export async function bringNarrationTrack({ inputs, importer }: ReadyProject, fit: NarrationFit):
+  Promise<{ readonly track: NamedFile; readonly status: StatusReport }> {
+  const { pm } = inputs;
+  let { status } = inputs;
+  if (status.lines.find((line) => line.kind === 'narration-track')?.state !== 'current') {
+    await importer.buildNarrationTrack(inputs, fit);
+    status = await pm.status();
+  }
+  const track = pm.entries().find((entry) => entry.kind === 'narration-track');
+  if (track === undefined) throw new Error('the narration track is not recorded');
+  return { track: { path: track.path, sha256: track.sha256 }, status };
+}
+
 export function assemblyInputOf(ready: ReadyProject, profile: AssemblyInput['profile'], fit: NarrationFit,
   narrationTrack: NamedFile): AssemblyInput {
-  const { inputs, recordings, settings } = ready;
-  return { profile, demo: inputs.demo, fit, recordings, settings, narrationTrack };
+  const { inputs, recordings, settings, preset } = ready;
+  return { profile, demo: inputs.demo, fit, recordings, settings, narrationTrack,
+    ...(preset === undefined ? {} : { publishing: { audioBitRate: preset.audioBitRate } }) };
 }
 
 /** Renders with the `rendering <n> %` lines (plan section 3.11). */

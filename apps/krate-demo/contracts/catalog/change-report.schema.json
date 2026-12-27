@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:krate-demo:change-report:v1",
+  "title": "Krate Demo change report, schemaVersion 1",
+  "description": "The changes.json of an authoring pack written with --changes-from (specs/krate-demo-phase22/spec.md FR-031; plan section 4.3): what changed between two snapshots of one plugin, in the order the change list is printed. Every object is closed, so no member can hold a path of the machine. The manual, not this file, explains a change.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "pluginId", "from", "to", "changes"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "pluginId": { "$ref": "urn:krate-demo:presentation:v1:common#/$defs/segmentId" },
+    "from": { "$ref": "#/$defs/side" },
+    "to": { "$ref": "#/$defs/side" },
+    "changes": { "type": "array", "items": { "$ref": "#/$defs/line" } }
+  },
+  "$defs": {
+    "side": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["pluginVersion", "snapshotSha256"],
+      "properties": {
+        "pluginVersion": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "snapshotSha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+      }
+    },
+    "line": {
+      "description": "A ChangeLine of src/metadata/diff.ts as it is. from and to are the printed values. id is the changed entry's: the parameter's for a value, the term for a pronunciation, the panel for covered elements. name is a value's name, the old one except for an added value. A midi line has no id; its member is the list that differs.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["entity", "change"],
+      "properties": {
+        "entity": {
+          "enum": ["plugin", "parameter", "value", "preset", "page", "feature", "hint", "pattern", "element",
+            "pronunciation", "covered", "midi"]
+        },
+        "change": { "enum": ["version", "bundle", "added", "removed", "renamed", "changed", "schema"] },
+        "id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string" },
+        "member": { "type": "string", "minLength": 1 },
+        "from": { "type": "string" },
+        "to": { "type": "string" }
+      },
+      "if": { "required": ["entity"], "properties": { "entity": { "const": "midi" } } },
+      "then": { "required": ["member"], "properties": { "id": false, "member": true } }
+    }
+  }
+}

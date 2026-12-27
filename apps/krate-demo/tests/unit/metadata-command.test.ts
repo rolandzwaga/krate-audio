@@ -50,6 +50,9 @@ const CLASS_INFO = {
 
 const SNAPSHOT_FILE = ['metadata', 'plugin-metadata.json'];
 const BUILD_FILE = ['metadata', 'plugin-build.json'];
+const PREVIOUS_FILE = ['metadata', 'plugin-metadata.previous.json'];
+/** Phase 22 FR-028: printed after the change list exactly when the file was written. */
+const PREVIOUS_LINE = 'previous snapshot: metadata/plugin-metadata.previous.json';
 
 interface DumpChange {
   readonly gainTitle?: string;
@@ -392,7 +395,7 @@ describe('metadataCommand (FR-051, FR-055, SC-008, SC-009, SC-015, SC-016)', () 
     expect(gitStatus()).toBe(before);
   });
 
-  it('regeneration prints the plugin-version line and one line per changed member, nothing else (SC-009)', async () => {
+  it('regeneration prints the plugin-version line, one line per changed member and the previous snapshot, nothing else (SC-009)', async () => {
     const s = await setup();
     expect((await run(s)).code).toBe(0);
 
@@ -402,12 +405,11 @@ describe('metadataCommand (FR-051, FR-055, SC-008, SC-009, SC-015, SC-016)', () 
     expect(second.code).toBe(0);
     expect(second.stderr).toBe('');
     const changes = changeLines(second.stdout);
-    expect(changes).toHaveLength(3);
+    expect(changes).toHaveLength(4);
     expect(changes[0]).toBe('plugin version: 1.2.3 -> 1.4.0');
-    const rest = changes.slice(1);
-    expect(rest.every((l) => l.startsWith('parameter changed: output.bypass: '))).toBe(true);
-    expect(rest.some((l) => l.includes(': default 0 -> 1'))).toBe(true);
-    expect(rest.some((l) => l.includes(': value names ') && l.includes('Active'))).toBe(true);
+    const rest = changes.slice(1, 3);
+    expect(rest).toEqual(['parameter changed: output.bypass: default 0 -> 1', 'value renamed: output.bypass: "On" -> "Active"']);
+    expect(changes[3]).toBe(PREVIOUS_LINE);
   });
 
   it("after regeneration the manifest's plugin-metadata and plugin-build entries' sha256 equal the new files' SHA-256", async () => {
@@ -635,6 +637,158 @@ describe('metadataCommand (FR-051, FR-055, SC-008, SC-009, SC-015, SC-016)', () 
     for (const kind of ['plugin-build', 'plugin-metadata']) {
       expect(status.lines.find((l) => l.kind === kind)?.state).toBe('modified');
     }
+  });
+
+  describe('previous snapshot (Phase 22 FR-028, SC-035)', () => {
+    const BUNDLE_CHANGE: unknown = expect.stringMatching(/^bundle: [0-9a-f]{64} -> [0-9a-f]{64}$/);
+    const previousPath = (s: Setup): string => path.join(s.projectDir, ...PREVIOUS_FILE);
+
+    /** Another build of the same version: other module bytes, so another bundle hash. */
+    function rebuildBundle(): void {
+      fs.appendFileSync(path.join(temp.path, 'build', 'Fake.vst3', 'Contents', 'x86_64-win', 'Fake.vst3'), 'rebuilt\n');
+    }
+
+    it('another version keeps the old bytes and prints the line; a third version replaces them', async () => {
+      const s = await setup();
+      expect((await run(s)).code).toBe(0);
+      expect(fs.existsSync(previousPath(s))).toBe(false);
+      const first = fileBytes(s, SNAPSHOT_FILE);
+
+      const second = await run(s, { version: '1.4.0' });
+
+      expect(second.stderr).toBe('');
+      expect(second.code).toBe(0);
+      expect(changeLines(second.stdout)).toEqual(['plugin version: 1.2.3 -> 1.4.0', PREVIOUS_LINE]);
+      expect(fileBytes(s, PREVIOUS_FILE).equals(first)).toBe(true);
+      const secondBytes = fileBytes(s, SNAPSHOT_FILE);
+      expect(secondBytes.equals(first)).toBe(false);
+
+      const third = await run(s, { version: '1.5.0' });
+
+      expect(third.code).toBe(0);
+      expect(changeLines(third.stdout)).toEqual(['plugin version: 1.4.0 -> 1.5.0', PREVIOUS_LINE]);
+      expect(fileBytes(s, PREVIOUS_FILE).equals(secondBytes)).toBe(true);
+      // One such file, and no temporary file beside it.
+      expect(fs.readdirSync(path.join(s.projectDir, 'metadata')).sort()).toEqual([
+        'plugin-build.json', 'plugin-metadata.json', 'plugin-metadata.previous.json',
+      ]);
+    });
+
+    it('the bytes are those of the file, not a new serialization of it', async () => {
+      const s = await setup();
+      expect((await run(s)).code).toBe(0);
+      // The same document in other bytes: a byte order mark, no line breaks, text outside ASCII.
+      const document = JSON.parse(fileBytes(s, SNAPSHOT_FILE).toString('utf8')) as { plugin: { vendor: string } };
+      document.plugin.vendor = 'Kr\u00e4te \u{1f50a}';
+      const bytes = Buffer.from(`\ufeff${JSON.stringify(document)}`, 'utf8');
+      fs.writeFileSync(path.join(s.projectDir, ...SNAPSHOT_FILE), bytes);
+
+      const second = await run(s, { version: '1.4.0' });
+
+      expect(second.code).toBe(0);
+      expect(changeLines(second.stdout).at(-1)).toBe(PREVIOUS_LINE);
+      expect(fileBytes(s, PREVIOUS_FILE).equals(bytes)).toBe(true);
+    });
+
+    it('the same version with another bundle hash makes none and leaves an existing one; the change is printed', async () => {
+      const s = await setup();
+      expect((await run(s)).code).toBe(0);
+
+      rebuildBundle();
+      const second = await run(s);
+
+      expect(second.code).toBe(0);
+      expect(changeLines(second.stdout)).toEqual([BUNDLE_CHANGE]);
+      expect(fs.existsSync(previousPath(s))).toBe(false);
+
+      expect((await run(s, { version: '1.4.0' })).code).toBe(0);
+      const previous = fileBytes(s, PREVIOUS_FILE);
+      const current = fileBytes(s, SNAPSHOT_FILE);
+      rebuildBundle();
+      const fourth = await run(s, { version: '1.4.0' });
+
+      expect(fourth.code).toBe(0);
+      expect(changeLines(fourth.stdout)).toEqual([BUNDLE_CHANGE]);
+      expect(fileBytes(s, SNAPSHOT_FILE).equals(current)).toBe(false);
+      expect(fileBytes(s, PREVIOUS_FILE).equals(previous)).toBe(true);
+    });
+
+    it.each([
+      { what: 'not JSON', bytes: 'not json {' },
+      { what: 'schema-invalid', bytes: '{"schemaVersion":1,"plugin":{"version":"1.0.0"}}\n' },
+    ])('an old snapshot that is $what is not kept, and an existing previous snapshot stays', async ({ bytes }) => {
+      const s = await setup();
+      expect((await run(s)).code).toBe(0);
+      const file = path.join(s.projectDir, ...SNAPSHOT_FILE);
+
+      fs.writeFileSync(file, bytes);
+      const second = await run(s, { version: '1.4.0' });
+
+      expect(second.code).toBe(0);
+      expect(changeLines(second.stdout)).toEqual([expect.stringMatching(/^schema: old snapshot .+; not compared$/)]);
+      expect(fs.existsSync(previousPath(s))).toBe(false);
+
+      expect((await run(s, { version: '1.5.0' })).code).toBe(0);
+      const previous = fileBytes(s, PREVIOUS_FILE);
+      fs.writeFileSync(file, bytes);
+      const fourth = await run(s, { version: '1.6.0' });
+
+      expect(fourth.code).toBe(0);
+      expect(fourth.stdout).not.toContain(PREVIOUS_LINE);
+      expect(fileBytes(s, PREVIOUS_FILE).equals(previous)).toBe(true);
+    });
+
+    it.each([
+      { step: 'writeFile', target: 'plugin-metadata.json.' },
+      { step: 'rename', target: 'plugin-metadata.previous.json' },
+    ] as const)('a $step that fails at $target leaves every file as it was', async ({ step, target }) => {
+      const s = await setup();
+      expect((await run(s)).code).toBe(0);
+      expect((await run(s, { version: '1.4.0' })).code).toBe(0);
+      // Files only: the temporary files that came and went change the directory's own time.
+      const files = (): unknown => listTree(s.projectDir).filter((e) => e.kind !== 'dir');
+      const before = files();
+
+      // EIO: no retry (Phase 4 PD12).
+      const fault = (file: string): void => {
+        if (path.basename(file).startsWith(target)) throw Object.assign(new Error(`EIO: i/o error, ${step}`), { code: 'EIO' });
+      };
+      const writeFile = nodeFsOps.writeFile.bind(nodeFsOps);
+      const rename = nodeFsOps.rename.bind(nodeFsOps);
+      if (step === 'writeFile') {
+        vi.spyOn(nodeFsOps, 'writeFile').mockImplementation(async (file, data) => {
+          fault(file);
+          await writeFile(file, data);
+        });
+      } else {
+        vi.spyOn(nodeFsOps, 'rename').mockImplementation(async (from, to) => {
+          fault(to);
+          await rename(from, to);
+        });
+      }
+      const third = await run(s, { version: '1.5.0' });
+      vi.restoreAllMocks();
+
+      expect(third.code).toBe(1);
+      expect(third.stdout).toBe('');
+      expect(third.stderr.startsWith('krate-demo metadata: E_WRITE_FAILED: ')).toBe(true);
+      expect(files()).toEqual(before);
+    });
+
+    it('status does not list the file or depend on it, and the manifest has no entry for it', async () => {
+      const s = await setup();
+      expect((await run(s)).code).toBe(0);
+      expect((await run(s, { version: '1.4.0' })).code).toBe(0);
+      const statusOf = async (): Promise<unknown> => (await openProject(s.projectDir, { env: s.env })).status();
+
+      expect(fs.existsSync(previousPath(s))).toBe(true);
+      const withFile = await statusOf();
+      expect(JSON.stringify(withFile)).not.toContain('previous');
+      expect(entriesOf(s).map((e) => e.path).sort()).toEqual(['metadata/plugin-build.json', 'metadata/plugin-metadata.json']);
+
+      fs.rmSync(previousPath(s));
+      expect(await statusOf()).toEqual(withFile);
+    });
   });
 
   it('a second run without --sidecar is a usage error', async () => {

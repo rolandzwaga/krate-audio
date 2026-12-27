@@ -1,6 +1,7 @@
 // export-pack's work: open the project, check its inputs, build and write the pack, report each file's facts
 // (specs/krate-demo-phase8/plan.md section 3.8 and PD8; FR-002, FR-008). Every refusal comes before any write: the
-// project and its two inputs, the snapshot read twice through `readFile`, the plugin build, the pack directory absent,
+// project and its two inputs, the snapshot read twice through `readFile`, the plugin build, the old snapshot of
+// `changesFrom` with its change report (specs/krate-demo-phase22/plan.md section 3.6, FR-030), the pack directory absent,
 // then the pack built in memory; only then is anything written.
 
 import * as fs from 'node:fs';
@@ -13,6 +14,7 @@ import { openProject, ProjectError } from '../project/index.ts';
 import { expectedPath } from '../project/kinds.ts';
 import { buildPackWithSizes, textSize } from './build-pack.ts';
 import type { BuiltPack } from './build-pack.ts';
+import { changeReportBytes } from './change-report.ts';
 import { PackError } from './errors.ts';
 import { writePack } from './write-pack.ts';
 import type { PackFsOps } from './write-pack.ts';
@@ -22,6 +24,7 @@ export interface ExportPackOptions {
   readonly outDir: string; // absolute parent directory
   readonly env: NodeJS.ProcessEnv;
   readonly krateDemoVersion: string;
+  readonly changesFrom?: string; // absolute; the old snapshot that changes.json starts from
   readonly examplesRoot?: string;
   readonly fsOps?: PackFsOps;
   readonly readFile?: (file: string) => Uint8Array; // default fs.readFileSync
@@ -42,6 +45,7 @@ export interface ExportPackResult {
   readonly pluginId: string;
   readonly pluginVersion: string;
   readonly catalogSize: BuiltPack['catalogSize'];
+  readonly typesWithoutExample: BuiltPack['typesWithoutExample'];
   /** False: the pack lists no element and has no presentation example (specs/krate-demo-phase12/spec.md FR-033). */
   readonly hasPresentationSchema: boolean;
 }
@@ -58,6 +62,16 @@ function pathExists(p: string): boolean {
   } catch (error) {
     if (error instanceof Error && 'code' in error && error.code === 'ENOENT') return false;
     throw error;
+  }
+}
+
+/** The old snapshot's bytes; a file that cannot be read is refused like one that is no snapshot. */
+function readOldFile(file: string, readFile: (file: string) => Uint8Array): Uint8Array {
+  try {
+    return readFile(file);
+  } catch (error) {
+    if (!(error instanceof Error && 'code' in error)) throw error;
+    throw new PackError('E_CHANGES_FROM', `${file}: cannot be read (${String(error.code)})`, file);
   }
 }
 
@@ -80,6 +94,10 @@ export async function exportPack(options: ExportPackOptions): Promise<ExportPack
     );
   }
   const pluginBuild = readPluginBuild(pm.projectDir);
+  const { changesFrom } = options;
+  const changes = changesFrom === undefined
+    ? undefined
+    : changeReportBytes({ file: changesFrom, bytes: readOldFile(changesFrom, readFile), snapshot, snapshotSha256 });
 
   const pluginId = snapshot.plugin.id;
   const packDirName = `${pluginId}-authoring-pack`;
@@ -88,12 +106,13 @@ export async function exportPack(options: ExportPackOptions): Promise<ExportPack
     throw new PackError('E_PACK_EXISTS', `${packDirName} already exists in ${options.outDir}`, packDir);
   }
 
-  const { files, catalogSize } = buildPackWithSizes({
+  const { files, catalogSize, typesWithoutExample } = buildPackWithSizes({
     snapshot,
     snapshotSha256,
     pluginBuild,
     krateDemoVersion: options.krateDemoVersion,
     ...(options.examplesRoot === undefined ? {} : { examplesRoot: options.examplesRoot }),
+    ...(changes === undefined ? {} : { changes }),
   });
   await writePack(options.outDir, pluginId, files, options.fsOps);
 
@@ -108,6 +127,7 @@ export async function exportPack(options: ExportPackOptions): Promise<ExportPack
     pluginId,
     pluginVersion: snapshot.plugin.version,
     catalogSize,
+    typesWithoutExample,
     hasPresentationSchema: snapshot.presentation !== undefined,
   };
 }

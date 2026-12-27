@@ -187,6 +187,50 @@ test('Phase 25 FR-016, FR-018 the six controller and program actions; the event 
   assert.deepEqual(schema.$defs.midiEvent.properties.type.enum, ['noteOn', 'noteOff', 'controlChange', 'pitchBend']);
 });
 
+// specs/krate-demo-phase22/spec.md FR-001, by hand.
+const DEMO_TYPES = [
+  'short_feature_walkthrough', 'product_overview', 'full_feature_walkthrough', 'feature_deep_dive', 'preset_showcase',
+  'sound_design_tutorial', 'promotional_clip', 'feature_update',
+];
+
+test('Phase 22 FR-001 demoType: exactly the eight types, each accepted, and none required', () => {
+  assert.deepEqual(readJson(SCHEMA_FILE).properties.demoType, { enum: DEMO_TYPES });
+  for (const demoType of DEMO_TYPES) assert.deepEqual(errorPairs({ ...baseDoc(), demoType }), [], demoType);
+  const { demoType, ...without } = baseDoc();
+  assert.ok(DEMO_TYPES.includes(demoType));
+  assert.deepEqual(errorPairs(without), []);
+  const unknown = readJson(path.join(INVALID_DIR, 'demo-type-unknown.json')).demoType;
+  assert.equal(DEMO_TYPES.includes(unknown), false, unknown);
+});
+
+test('Phase 22 FR-010 untilNarrationEnds: optional, only true, and refused on every action but wait', () => {
+  const plain = readJson(path.join(VALID_DIR, 'wait.json'));
+  const index = plain.segments[0].actions.findIndex((a) => a.type === 'wait');
+  const withValue = (value) => {
+    const doc = JSON.parse(JSON.stringify(plain));
+    doc.segments[0].actions[index].untilNarrationEnds = value;
+    return errorPairs(doc);
+  };
+  assert.deepEqual(errorPairs(plain), []);
+  assert.deepEqual(withValue(true), []);
+  for (const value of [false, 'true', 1, null]) {
+    assert.deepEqual(withValue(value), [['const', `/segments/0/actions/${index}/untilNarrationEnds`]], JSON.stringify(value));
+  }
+  const refusedOn = new Set();
+  for (const file of VALID_FILES) {
+    const doc = readJson(path.join(VALID_DIR, file));
+    for (const [i, action] of doc.segments[0].actions.entries()) {
+      if (action.type === 'wait') continue;
+      const copy = JSON.parse(JSON.stringify(doc));
+      copy.segments[0].actions[i].untilNarrationEnds = true;
+      assert.deepEqual(errorPairs(copy), [['additionalProperties', `/segments/0/actions/${i}`]], `${file} ${action.type}`);
+      refusedOn.add(action.type);
+    }
+  }
+  assert.deepEqual([...refusedOn].sort(),
+    ['capture_marker', 'load_preset', 'midi', 'presentation', 'select_page', 'set_parameter', 'sweep_parameter']);
+});
+
 test('SC-026 / Q6 entry is optional: absent and present both pass, and no required array names it', () => {
   const withEntry = readJson(path.join(VALID_DIR, 'with-entry.json'));
   const withoutEntry = readJson(path.join(VALID_DIR, 'without-entry.json'));

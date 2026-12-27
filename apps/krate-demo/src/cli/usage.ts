@@ -3,7 +3,9 @@
 // section 3.18 adds `validate` and `run`, FR-060, FR-061; Phase 8 specs/krate-demo-phase8/plan.md section 3.9 adds
 // `export-pack`, FR-001; Phase 14 specs/krate-demo-phase14/plan.md section 3.13 adds `narration-script` and
 // `import-voice`, DS1; Phase 12 specs/krate-demo-phase12/plan.md section 3.14 adds `presentation`, whose arguments
-// presentation-args.ts parses; Phase 15 specs/krate-demo-phase15/plan.md section 3.11 adds `preview` and `export`).
+// presentation-args.ts parses; Phase 15 specs/krate-demo-phase15/plan.md section 3.11 adds `preview` and `export`;
+// Phase 22 specs/krate-demo-phase22/plan.md sections 3.6 and 3.9 adds `catalog-diff`, `export --preset` and
+// `export-pack --changes-from`).
 // util.parseArgs with strict: true (https://nodejs.org/docs/latest-v24.x/api/util.html, util.parseArgs([config])):
 // an unknown option throws ERR_PARSE_ARGS_UNKNOWN_OPTION, an option without its value
 // ERR_PARSE_ARGS_INVALID_OPTION_VALUE (both measured on Node v24.23.0).
@@ -21,12 +23,15 @@ export const METADATA_USAGE =
 export const VALIDATE_USAGE = 'Usage: krate-demo validate <projectDir>';
 export const RUN_USAGE =
   'Usage: krate-demo run <projectDir> --host <krate_demo_host.exe> [--dry-run] [--segment <id>]... [--resume]';
-export const EXPORT_PACK_USAGE = 'Usage: krate-demo export-pack <projectDir> --out <parentDir>';
+export const EXPORT_PACK_USAGE =
+  'Usage: krate-demo export-pack <projectDir> --out <parentDir> [--changes-from <old snapshot>]';
 export const NARRATION_SCRIPT_USAGE = 'Usage: krate-demo narration-script <projectDir> --out <dir>';
 export const IMPORT_VOICE_USAGE =
   'Usage: krate-demo import-voice <projectDir> --from <dir> [--confirm-text <id>]...';
 export const PREVIEW_USAGE = 'Usage: krate-demo preview <projectDir>';
-export const EXPORT_USAGE = 'Usage: krate-demo export <projectDir>';
+export const EXPORT_USAGE = 'Usage: krate-demo export <projectDir> [--preset <id>]';
+export const CATALOG_DIFF_USAGE =
+  'Usage: krate-demo catalog-diff <old snapshot> <new snapshot> [--demo <demo.json>]...';
 export const PRESENTATION_USAGE = `Usage: krate-demo presentation <operation> <projectDir> --host <krate_demo_host.exe>
   [--element <id>] [--action <action>] [--style <style>] [--duration-ms <n>] [--timeout-ms <n>] [--hold-ms <n>]
   [--change <element>:<property>=<true|false>]... [--operation-id <id>] [--before <step>]...`;
@@ -44,7 +49,7 @@ export class UsageError extends Error {
 
 export type CommandName =
   | 'init' | 'status' | 'metadata' | 'validate' | 'run' | 'export-pack' | 'narration-script' | 'import-voice'
-  | 'preview' | 'export' | 'presentation';
+  | 'preview' | 'export' | 'presentation' | 'catalog-diff';
 
 export type ParsedCommand =
   | { readonly sub: 'init'; readonly projectDir: string; readonly module: string }
@@ -53,12 +58,14 @@ export type ParsedCommand =
   | { readonly sub: 'validate'; readonly projectDir: string }
   | { readonly sub: 'run'; readonly projectDir: string; readonly host: string; readonly dryRun: boolean;
       readonly segments: readonly string[]; readonly resume: boolean }
-  | { readonly sub: 'export-pack'; readonly projectDir: string; readonly out: string }
+  | { readonly sub: 'export-pack'; readonly projectDir: string; readonly out: string; readonly changesFrom?: string }
   | { readonly sub: 'narration-script'; readonly projectDir: string; readonly out: string }
   | { readonly sub: 'import-voice'; readonly projectDir: string; readonly from: string;
       readonly confirmText: readonly string[] }
   | { readonly sub: 'preview'; readonly projectDir: string }
-  | { readonly sub: 'export'; readonly projectDir: string }
+  | { readonly sub: 'export'; readonly projectDir: string; readonly preset?: string }
+  | { readonly sub: 'catalog-diff'; readonly oldSnapshot: string; readonly newSnapshot: string;
+      readonly demos: readonly string[] }
   | ParsedPresentationCommand;
 
 const USAGE: Readonly<Record<CommandName, string>> = {
@@ -73,6 +80,7 @@ const USAGE: Readonly<Record<CommandName, string>> = {
   preview: PREVIEW_USAGE,
   export: EXPORT_USAGE,
   presentation: PRESENTATION_USAGE,
+  'catalog-diff': CATALOG_DIFF_USAGE,
 };
 
 function errorCode(error: unknown): unknown {
@@ -109,12 +117,45 @@ export function parseCommand(sub: CommandName, args: readonly string[]): ParsedC
     if (extra !== undefined) throw new UsageError(`unexpected argument '${extra}'`, usage);
     return projectDir;
   };
+  // parseArgs takes the last value of a repeated option in silence, so such an option is read with `multiple`.
+  const atMostOnce = (option: string, given: readonly string[] | undefined): string | undefined => {
+    if (given !== undefined && given.length > 1) throw new UsageError(`option '--${option}' is given more than once`, usage);
+    return given?.[0];
+  };
 
-  if (sub === 'status' || sub === 'validate' || sub === 'preview' || sub === 'export') {
+  if (sub === 'status' || sub === 'validate' || sub === 'preview') {
     const { positionals } = strictParse(() =>
       parseArgs({ args: [...args], options: {}, strict: true, allowPositionals: true }),
     );
     return { sub, projectDir: onePositional(positionals) };
+  }
+  if (sub === 'export') {
+    const { values, positionals } = strictParse(() =>
+      parseArgs({
+        args: [...args],
+        options: { preset: { type: 'string', multiple: true } },
+        strict: true,
+        allowPositionals: true,
+      }),
+    );
+    const projectDir = onePositional(positionals);
+    const preset = atMostOnce('preset', values.preset);
+    return { sub, projectDir, ...(preset === undefined ? {} : { preset }) };
+  }
+  if (sub === 'catalog-diff') {
+    const { values, positionals } = strictParse(() =>
+      parseArgs({
+        args: [...args],
+        options: { demo: { type: 'string', multiple: true } },
+        strict: true,
+        allowPositionals: true,
+      }),
+    );
+    const [oldSnapshot, newSnapshot, extra] = positionals;
+    if (oldSnapshot === undefined) throw new UsageError('missing <old snapshot>', usage);
+    if (newSnapshot === undefined) throw new UsageError('missing <new snapshot>', usage);
+    if (extra !== undefined) throw new UsageError(`unexpected argument '${extra}'`, usage);
+    return { sub, oldSnapshot, newSnapshot, demos: values.demo ?? [] };
   }
   if (sub === 'run') {
     // Phase 10 FR-061, FR-077: one mode per run; --resume takes no --segment and no --dry-run.
@@ -157,11 +198,17 @@ export function parseCommand(sub: CommandName, args: readonly string[]): ParsedC
   }
   if (sub === 'export-pack') {
     const { values, positionals } = strictParse(() =>
-      parseArgs({ args: [...args], options: { out: { type: 'string' } }, strict: true, allowPositionals: true }),
+      parseArgs({
+        args: [...args],
+        options: { out: { type: 'string' }, 'changes-from': { type: 'string', multiple: true } },
+        strict: true,
+        allowPositionals: true,
+      }),
     );
     const projectDir = onePositional(positionals);
     if (values.out === undefined) throw new UsageError('missing --out <parentDir>', usage);
-    return { sub, projectDir, out: values.out };
+    const changesFrom = atMostOnce('changes-from', values['changes-from']);
+    return { sub, projectDir, out: values.out, ...(changesFrom === undefined ? {} : { changesFrom }) };
   }
   if (sub === 'narration-script') {
     const { values, positionals } = strictParse(() =>

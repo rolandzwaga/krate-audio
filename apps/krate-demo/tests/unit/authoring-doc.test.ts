@@ -13,6 +13,7 @@ import { describe, expect, it } from "vitest";
 
 import { RULES } from "../../src/validator/rules.ts";
 import type { RuleDef } from "../../src/validator/rules.ts";
+import { DEMO_TYPES } from "../../src/validator/demo-types.ts";
 import { ACTION_KINDS, TIMING_CLASS } from "../../src/validator/types.ts";
 
 const AUTHORING_FILE = fileURLToPath(new URL("../../authoring/AUTHORING.md", import.meta.url));
@@ -22,6 +23,8 @@ const AUTHORING_VIEW_SCHEMA = fileURLToPath(
   new URL("../../contracts/plugin-metadata/authoring-view.schema.json", import.meta.url),
 );
 const PLUGINS_DIR = fileURLToPath(new URL("../../../../plugins/", import.meta.url));
+/** One demo file per type of Phase 22: the outlines its sections give (`authoring-type-templates.test.ts` compares them). */
+const OUTLINES_DIR = fileURLToPath(new URL("../fixtures/authoring/types/", import.meta.url));
 
 type Json = Readonly<Record<string, unknown>>;
 
@@ -111,17 +114,8 @@ const KINDS = [
   "Claims that are not supported by either source.",
 ];
 
-/** FR-046: the one template (Q8) and the six other plan §9.4 types, in the plan's order. */
+/** FR-046: the first template (Q8). Phase 22 FR-005 gives every other type its own. */
 const TEMPLATE_HEADING = "Short feature walkthrough";
-const NOT_TEMPLATED_HEADING = "Not yet templated";
-const NOT_TEMPLATED = [
-  "Product overview / introduction",
-  "Individual feature deep dive",
-  "Preset showcase",
-  "Sound-design tutorial",
-  "Short promotional clip",
-  "New-version feature update",
-];
 const DEMO_TYPE_SPAN = /`demoType: "([^"`]*)"`/g;
 
 /** FR-047: the catalog chapter's table. */
@@ -166,11 +160,13 @@ const PLUGIN_MIDI_PATHS = [
   "midiPrograms[].parameterId",
 ];
 
-/** Phase 25 SC-023: the backticked snake-case names that are no rule ID, action, type or timing class. */
+/** Phase 25 SC-023: the backticked snake-case names that are no rule ID, action, type, timing class, demo type or outline segment. */
 const OTHER_NAMES = ["example_synth", "scroll_container"];
 
 /** Phase 12 FR-027: the part of the catalog chapter that explains the elements. */
 const ELEMENTS_HEADING = "Reading the elements";
+/** Phase 22 FR-031: the part of the catalog chapter that explains the change list of a pack. */
+const CHANGES_HEADING = "Reading changes.json";
 
 /** Phase 14 plan section 4.5: the introduction's sentence on the pauses the program may add, verbatim. */
 const ADDED_PAUSES_SENTENCE =
@@ -396,6 +392,19 @@ const LITERALS: readonly RequiredLiteral[] = [
     heading: "Reading catalog.json",
     place: { kind: "prose" },
     text: "Put a `wait` between a controller movement and a note whose order matters",
+  },
+  // Phase 22 FR-031: how to read changes.json; the manual explains a change; a `midi` line (tasks.md correction 9).
+  {
+    name: "the manual-explains-a-change point",
+    heading: "Reading catalog.json",
+    place: { kind: "prose", sub: CHANGES_HEADING },
+    text: "The manual, not this file, explains a change",
+  },
+  {
+    name: "the midi-line point",
+    heading: "Reading catalog.json",
+    place: { kind: "prose", sub: CHANGES_HEADING },
+    text: "compare the entry of the controller you use",
   },
 ];
 
@@ -626,10 +635,23 @@ function expectedMark(rules: readonly RuleDef[], n: number): MarkKind {
   throw new Error(`constraint ${String(n)} mixes severities in the registry`);
 }
 
-/** The backticked snake-case names outside fenced blocks that are no rule ID, action, type or timing class, sorted. */
+/** The segment IDs of the committed outlines, which the sections of the demo types name. */
+function outlineSegmentIds(): string[] {
+  if (!fs.existsSync(OUTLINES_DIR)) return [];
+  return fs.readdirSync(OUTLINES_DIR).flatMap((name) => {
+    const demo = JSON.parse(fs.readFileSync(`${OUTLINES_DIR}${name}`, "utf8")) as { segments: { id: string }[] };
+    return demo.segments.map((segment) => segment.id);
+  });
+}
+
+/**
+ * The backticked snake-case names outside fenced blocks that are no rule ID, action, type, timing class, demo type or
+ * segment of an outline, sorted.
+ */
 function otherNames(markdown: string): string[] {
   const known = new Set<string | null | undefined>([
     ...RULES.map((r) => r.id), ...ACTION_KINDS.flatMap((kind) => [kind.type, kind.action, TIMING_CLASS(kind)]),
+    ...DEMO_TYPES, ...outlineSegmentIds(),
   ]);
   const names = new Set<string>();
   let inFence = false;
@@ -736,11 +758,9 @@ function demoTypeProblems(lines: readonly string[], demoFileSchema: Json): strin
   const demoType = isRecord(properties) ? properties.demoType : undefined;
   const enumValues = isRecord(demoType) && Array.isArray(demoType.enum) ? (demoType.enum as unknown[]) : [];
   const titles = subsectionTitles(lines);
-  for (const title of [TEMPLATE_HEADING, NOT_TEMPLATED_HEADING]) {
-    if (!titles.includes(title)) problems.push(`## Demo types has no "### ${title}"`);
-  }
+  if (!titles.includes(TEMPLATE_HEADING)) problems.push(`## Demo types has no "### ${TEMPLATE_HEADING}"`);
   const templated: string[] = [];
-  for (const title of titles.filter((t) => t !== NOT_TEMPLATED_HEADING)) {
+  for (const title of titles) {
     const body = prose(sectionOf(lines, title, 3) ?? []);
     const types = [...body.matchAll(DEMO_TYPE_SPAN)].map((m) => m[1] ?? "");
     const [type] = types;
@@ -757,11 +777,6 @@ function demoTypeProblems(lines: readonly string[], demoFileSchema: Json): strin
     if (typeof value === "string" && !templated.includes(value)) {
       problems.push(`the demo-file schema's demoType "${value}" has no template`);
     }
-  }
-  const notTemplated = firstList(sectionOf(lines, NOT_TEMPLATED_HEADING, 3) ?? [], false)?.items ?? [];
-  const names = notTemplated.map((item) => item.replace(/\.$/, ""));
-  if (!sameList(names, NOT_TEMPLATED)) {
-    problems.push(`### ${NOT_TEMPLATED_HEADING} lists ${JSON.stringify(names)}, expected the six types ${JSON.stringify(NOT_TEMPLATED)}`);
   }
   return problems;
 }
@@ -1066,8 +1081,8 @@ const PLANTS: readonly Plant[] = [
     defect: "a template demoType not in the enum",
     plant: onText((md) =>
       editSection(md, "Demo types", (body) => {
-        const at = body.indexOf(`### ${NOT_TEMPLATED_HEADING}`);
-        if (at < 0) throw new Error("the plant found no Not yet templated heading");
+        const at = body.indexOf(`### ${TEMPLATE_HEADING}`);
+        if (at < 0) throw new Error("the plant found no first template");
         const template = ["### Preset tour", "", 'Declare it with `demoType: "preset_tour"`.', ""];
         return [...body.slice(0, at), ...template, ...body.slice(at)];
       }),
@@ -1078,15 +1093,19 @@ const PLANTS: readonly Plant[] = [
     defect: "an enum value added to a copy of the demo-file schema with no template",
     plant: (input) => {
       const copy = structuredClone(input.demoFileSchema) as { properties: { demoType: { enum: string[] } } };
-      copy.properties.demoType.enum.push("preset_showcase");
+      copy.properties.demoType.enum.push("long_tour");
       return { ...input, demoFileSchema: copy };
     },
-    needle: () => 'the demo-file schema\'s demoType "preset_showcase" has no template',
+    needle: () => 'the demo-file schema\'s demoType "long_tour" has no template',
   },
   {
-    defect: "one of the six not-yet-templated types removed",
-    plant: onText((md) => editItem(md, NOT_TEMPLATED_HEADING, "- Preset showcase", () => "", 3)),
-    needle: () => `### ${NOT_TEMPLATED_HEADING} lists`,
+    defect: "the template of a Phase 22 type removed",
+    plant: onText((md) => editSection(md, "Demo types", (body) => {
+      const range = sectionRange(body, "Preset showcase", 3);
+      if (range === null) throw new Error("the plant found no Preset showcase");
+      return [...body.slice(0, range[0] - 1), ...body.slice(range[1])];
+    })),
+    needle: () => 'the demo-file schema\'s demoType "preset_showcase" has no template',
   },
   ...LITERALS.map(
     (literal): Plant => ({
@@ -1119,7 +1138,7 @@ describe("AUTHORING.md sync (FR-049)", () => {
     expect(problems[0]).toContain(p.needle(input));
   });
 
-  it("Phase 25 SC-023 every backticked snake-case name is a rule ID, an action, type or timing class, or in the short list", () => {
+  it("Phase 25 SC-023 every backticked snake-case name is a rule ID, an action, type, timing class, demo type or outline segment, or in the short list", () => {
     expect(otherNames(committedText())).toEqual(OTHER_NAMES);
     const planted = appendParagraph(committedText(), "Refused (`midi_type_not_supported`).");
     expect(otherNames(planted)).toEqual([...OTHER_NAMES, "midi_type_not_supported"].sort());
@@ -1176,9 +1195,9 @@ describe("AUTHORING.md content (SC-012)", () => {
     expect(template).toContain("This is the short form of a full feature walkthrough.");
   });
 
-  it("SC-012 exactly the six FR-046 types, in order, under ### Not yet templated", () => {
-    const items = firstList(under(NOT_TEMPLATED_HEADING, 3), false)?.items ?? [];
-    expect(items.map((item) => item.replace(/\.$/, ""))).toEqual(NOT_TEMPLATED);
+  it("Phase 22 SC-006 every type has a section, and none is listed as not yet templated", () => {
+    expect(subsectionTitles(under("Demo types"))).toHaveLength(DEMO_TYPES.length);
+    expect(committedText().toLowerCase()).not.toContain("not yet templated");
   });
 
   it("SC-012 every PD10 literal under its heading", () => {
@@ -1222,7 +1241,7 @@ describe("AUTHORING.md content (SC-012)", () => {
   });
 
   it("Phase 12 FR-027 the elements are explained under one heading of the catalog chapter, not as a constraint", () => {
-    expect(subsectionTitles(under("Reading catalog.json"))).toEqual([ELEMENTS_HEADING]);
+    expect(subsectionTitles(under("Reading catalog.json"))).toEqual([ELEMENTS_HEADING, CHANGES_HEADING]);
     expect(firstList(under(C), true)?.items).toHaveLength(11);
   });
 

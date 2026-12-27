@@ -2,7 +2,8 @@
 // FR-051, FR-055, FR-057): generate or regenerate the plugin metadata snapshot. The write order is PD9's: everything
 // that can refuse happens in memory first (generation, the schema and stamp checks, reading the old snapshot), then
 // both `.tmp` files are written, then renamed (plugin-build.json first), then both kinds are recorded, plugin-build
-// first. A refused or failed generation therefore writes nothing in the project (SC-016).
+// first. A refused or failed generation therefore writes nothing in the project (SC-016). When the plugin version
+// changed, the replaced snapshot is kept as the first file of the same write (Phase 22 FR-028).
 
 import { randomBytes } from 'node:crypto';
 import * as fs from 'node:fs';
@@ -36,6 +37,8 @@ export interface MetadataDeps {
 
 const BUILD_PATH = expectedPath('plugin-build', undefined);
 const SNAPSHOT_PATH = expectedPath('plugin-metadata', undefined);
+/** Phase 22 FR-028: the snapshot that was current before the last change of the plugin version. Not an artifact kind. */
+const PREVIOUS_SNAPSHOT_PATH = 'metadata/plugin-metadata.previous.json';
 const STAMP_MEMBERS = ['module', 'pluginVersion', 'bundleSha256'] as const;
 /** specs/krate-demo-phase12/spec.md FR-018. */
 const NO_PRESENTATION_LINE = 'the plugin has no Presentation API: the snapshot has no presentation schema\n';
@@ -63,14 +66,18 @@ async function renameWithRetry(from: string, to: string): Promise<void> {
  * PD9 steps 2 and 3: writes every `<target>.<pid>.<8 hex>.tmp` (manifest.ts's temp name), then renames each over its
  * target in order. On any failure every temporary file is removed and E_WRITE_FAILED names the file and the cause.
  */
-async function writeFilesAtomic(files: readonly { readonly target: string; readonly text: string }[]): Promise<void> {
+async function writeFilesAtomic(
+  files: readonly { readonly target: string; readonly data: string | Uint8Array }[],
+): Promise<void> {
   const tmp = (target: string): string => `${target}.${String(process.pid)}.${randomBytes(4).toString('hex')}.tmp`;
   const staged = files.map((f) => ({ ...f, tmp: tmp(f.target) }));
   let current = staged[0]?.target ?? '';
   try {
     for (const f of staged) {
       current = f.target;
-      await nodeFsOps.writeFile(f.tmp, f.text);
+      // nodeFsOps writes text only.
+      if (typeof f.data === 'string') await nodeFsOps.writeFile(f.tmp, f.data);
+      else await fs.promises.writeFile(f.tmp, f.data);
     }
     for (const f of staged) {
       current = f.target;
@@ -177,13 +184,19 @@ export async function metadataCommand(args: readonly string[], io: CliIo, deps?:
     const buildFile = path.join(dir, ...BUILD_PATH.split('/'));
     const snapshotFile = path.join(dir, ...SNAPSHOT_PATH.split('/'));
     const oldBytes = readIfExists(snapshotFile);
-    const changes = oldBytes === undefined ? '' : formatChanges(diffSnapshots(readOldSnapshot(oldBytes), snapshot));
+    const old = oldBytes === undefined ? undefined : readOldSnapshot(oldBytes);
+    const changes = old === undefined ? '' : formatChanges(diffSnapshots(old, snapshot));
+    // Phase 22 FR-028: kept only when the version changes; an unreadable old snapshot has no known version.
+    const previous = old?.ok === true && old.snapshot.plugin.version !== snapshot.plugin.version ? oldBytes : undefined;
 
     // PD9 steps 2 and 3.
     fs.mkdirSync(path.dirname(buildFile), { recursive: true });
     await writeFilesAtomic([
-      { target: buildFile, text: `${JSON.stringify(buildDocument, null, 2)}\n` },
-      { target: snapshotFile, text: serializeSnapshot(snapshot) },
+      ...(previous === undefined
+        ? []
+        : [{ target: path.join(dir, ...PREVIOUS_SNAPSHOT_PATH.split('/')), data: previous }]),
+      { target: buildFile, data: `${JSON.stringify(buildDocument, null, 2)}\n` },
+      { target: snapshotFile, data: serializeSnapshot(snapshot) },
     ]);
 
     // PD9 step 4: plugin-build first, the plugin-metadata row takes it as input (FR-051).
@@ -191,7 +204,8 @@ export async function metadataCommand(args: readonly string[], io: CliIo, deps?:
     await pm.record({ kind: 'plugin-metadata', path: SNAPSHOT_PATH });
 
     const noPresentation = snapshot.presentation === undefined ? NO_PRESENTATION_LINE : '';
-    io.stdout(`${result.report}${noPresentation}${changes}work directory: ${workDir}\n`);
+    const kept = previous === undefined ? '' : `previous snapshot: ${PREVIOUS_SNAPSHOT_PATH}\n`;
+    io.stdout(`${result.report}${noPresentation}${changes}${kept}work directory: ${workDir}\n`);
     return 0;
   } catch (error) {
     const name = errorName(error);

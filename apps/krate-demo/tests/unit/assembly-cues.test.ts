@@ -8,6 +8,8 @@ import type { CueText } from '../../src/assembly/index.ts';
 import { seededRandom } from '../helpers/capture-frames.ts';
 
 const LINE = 42;
+/** A subtitle on a wide canvas. */
+const LIMITS = { size: 40, maxCharacters: LINE, maxLines: 2 };
 const START_MS = 3217;
 
 /** The cleaned input, computed here and not with `cleanText`: SC-011 compares the cues with it. */
@@ -83,7 +85,8 @@ function randomText(random: () => number): string {
   return text;
 }
 
-const linesOf = (text: string): readonly (readonly string[])[] => makeCues(text, 0, 1000).map((cue) => cue.lines);
+const linesOf = (text: string): readonly (readonly string[])[] =>
+  makeCues(text, 0, 1000, LIMITS).map((cue) => cue.lines);
 
 describe('cleanText (FR-036)', () => {
   it.each([
@@ -108,7 +111,7 @@ describe('makeCues (FR-036 to FR-038, SC-011)', () => {
     for (let i = 0; i < 200; i += 1) {
       const raw = randomText(random);
       const endMs = START_MS + 60 * Array.from(raw).length + Math.floor(random() * 1000);
-      walk(raw, makeCues(raw, START_MS, endMs), START_MS, endMs);
+      walk(raw, makeCues(raw, START_MS, endMs, LIMITS), START_MS, endMs);
     }
   });
 
@@ -117,7 +120,7 @@ describe('makeCues (FR-036 to FR-038, SC-011)', () => {
     ['a word of 300 characters', `Before it ${'w'.repeat(300)} and after it.`],
     ['a text without spaces', 'n'.repeat(500)],
   ])('%s', (_name, raw) => {
-    walk(raw, makeCues(raw, START_MS, START_MS + 100_003), START_MS, START_MS + 100_003);
+    walk(raw, makeCues(raw, START_MS, START_MS + 100_003, LIMITS), START_MS, START_MS + 100_003);
   });
 
   it('a cue takes the longest run of words that fits two lines', () => {
@@ -145,13 +148,20 @@ describe('makeCues (FR-036 to FR-038, SC-011)', () => {
   });
 
   it('time is shared by the characters', () => {
-    const cues = makeCues('n'.repeat(210), 1000, 2000);
+    const cues = makeCues('n'.repeat(210), 1000, 2000, LIMITS);
     expect(cues.map((cue) => [cue.startMs, cue.endMs])).toEqual([[1000, 1400], [1400, 1800], [1800, 2000]]);
   });
 
+  it('other limits give other lines over the same interval', () => {
+    expect(makeCues('n'.repeat(100), 1000, 2000, { size: 48, maxCharacters: 27, maxLines: 3 })).toEqual([
+      { startMs: 1000, endMs: 1810, lines: ['n'.repeat(27), 'n'.repeat(27), 'n'.repeat(27)] },
+      { startMs: 1810, endMs: 2000, lines: ['n'.repeat(19)] },
+    ]);
+  });
+
   it('an empty text gives no cue', () => {
-    expect(makeCues('', 0, 1000)).toEqual([]);
-    expect(makeCues(' \u0000\n\u2028 ', 0, 1000)).toEqual([]);
+    expect(makeCues('', 0, 1000, LIMITS)).toEqual([]);
+    expect(makeCues(' \u0000\n\u2028 ', 0, 1000, LIMITS)).toEqual([]);
   });
 
   it('no surrogate pair is cut', () => {

@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "youtube",
+  "destination": "YouTube",
+  "output": { "size": { "width": 1920, "height": 1080 }, "frameRate": 60, "codec": "h264" },
+  "aspectRatio": "16:9",
+  "audioBitRate": 384000,
+  "targetLufs": -14,
+  "truePeakDbtp": -1,
+  "maxDurationMs": 900000,
+  "source": {
+    "urls": [
+      "https://support.google.com/youtube/answer/1722171",
+      "https://support.google.com/youtube/answer/71673",
+      "https://support.google.com/youtube/answer/72431"
+    ],
+    "readOn": "2026-12-26",
+    "note": "15 minutes is the limit of an account that is not verified. The loudness and the true peak are choices of this application: no official target was found."
+  }
+}

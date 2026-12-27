@@ -170,12 +170,12 @@ describe('the narration_does_not_fit warning (FR-022)', () => {
     const validated = validatedOf([
       { id: 'one', startTimeMs: 0, actions: [set(0.4), wait(5000)] },
       { id: 'two', startTimeMs: 5000, actions: [set(0.5), wait(5000)] },
-      { id: 'three', startTimeMs: 590_000, actions: [set(0.6), wait(5000)] },
+      { id: 'three', startTimeMs: 7_670_000, actions: [set(0.6), wait(5000)] },
     ]);
     const n = plan(validated, voicesOf({ one: 10_700, two: 'missing', three: 'missing' }));
     expect(n.timings.get('one')?.reason).toBe('timeline_limit');
     expect(messages(n)).toEqual([
-      'the narration needs 11000 ms, the segment has 5000 ms and the whole timeline can last at most 600000 ms: '
+      'the narration needs 11000 ms, the segment has 5000 ms and the whole timeline can last at most 7680000 ms: '
         + "recorded with the file's timing",
     ]);
   });

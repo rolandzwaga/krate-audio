@@ -21,6 +21,7 @@ import type { LoggedFinding } from '../../src/engine/execution-log.ts';
 import type { DryRunOutline } from '../../src/engine/index.ts';
 import { lockHeldLine, parseRunEvent, readLockState, readRunRecord } from '../../src/engine/jobs.ts';
 import type { RunEvent, RunRecord } from '../../src/engine/jobs.ts';
+import { planLiveHolds } from '../../src/narration/holds.ts';
 import { DEMO_FILES_DIR } from '../helpers/demo-files.ts';
 import { buildEngineProject } from '../helpers/engine-project.ts';
 import type { EngineProject } from '../helpers/engine-project.ts';
@@ -403,6 +404,19 @@ const PINNED_OUTLINE_TEXT = [
 describe('the dry-run text (FR-014, krate-demo-phase14 FR-024)', () => {
   it('dry-run text pinned', () => {
     expect(renderDryRunOutline(OUTLINE)).toBe(PINNED_OUTLINE_TEXT);
+  });
+
+  it('the hold of a narration wait is at the end of a wait (specs/krate-demo-phase22 FR-018)', () => {
+    const [planned] = planLiveHolds([{ id: 'detail', startTimeMs: 0, contentMs: 8000,
+      holdPoints: [{ actionIndex: 1, marker: null }, { actionIndex: 4, marker: 'heard' }, { actionIndex: null, marker: null }],
+      narrationWait: { actionIndex: 1, endMs: 5000, isLastAction: false } }],
+    new Map([['detail', { narrationSegmentId: 'detail_voice', demoSegmentId: 'detail', state: 'current', sha256: SHA_CFG,
+      durationMs: 9000 }]]));
+    const detail = OUTLINE.segments[1];
+    if (planned === undefined || detail === undefined) throw new Error('unreachable: both are written out above');
+    const text = renderDryRunOutline({ ...OUTLINE, segments: [{ ...detail, narration: planned.timing }] });
+    expect(text.split('\n').filter((line) => line.startsWith('  hold ')))
+      .toEqual(['  hold 4300 ms at the end of a wait  /segments/1/actions/1']);
   });
 });
 

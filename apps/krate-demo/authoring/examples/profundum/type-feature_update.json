@@ -1,0 +1,419 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "profundum",
+  "pluginVersion": "1.1.3.1",
+  "title": "Profundum: portamento keeps its displayed time",
+  "targetDurationMs": 48500,
+  "demoType": "feature_update",
+  "segments": [
+    {
+      "id": "news",
+      "title": "What is new",
+      "purpose": "Say what version 1.1.2 changed about portamento over a slow line that glides on the default sound.",
+      "documentationReferences": [
+        {
+          "catalog": "note.portamento"
+        },
+        {
+          "catalog": "note.glide_mode"
+        },
+        {
+          "manual": "pitch-envelopes"
+        }
+      ],
+      "startTimeMs": 0,
+      "entry": {
+        "parameters": [
+          {
+            "parameterId": "note.portamento",
+            "value": 0.7
+          }
+        ]
+      },
+      "actions": [
+        {
+          "type": "midi",
+          "action": "play_events",
+          "events": [
+            {
+              "timeMs": 0,
+              "type": "noteOn",
+              "note": 48,
+              "velocity": 100
+            },
+            {
+              "timeMs": 2000,
+              "type": "noteOff",
+              "note": 48
+            },
+            {
+              "timeMs": 2000,
+              "type": "noteOn",
+              "note": 60,
+              "velocity": 100
+            },
+            {
+              "timeMs": 4000,
+              "type": "noteOff",
+              "note": 60
+            },
+            {
+              "timeMs": 4000,
+              "type": "noteOn",
+              "note": 55,
+              "velocity": 100
+            },
+            {
+              "timeMs": 6000,
+              "type": "noteOff",
+              "note": 55
+            },
+            {
+              "timeMs": 6000,
+              "type": "noteOn",
+              "note": 48,
+              "velocity": 100
+            },
+            {
+              "timeMs": 9000,
+              "type": "noteOff",
+              "note": 48
+            }
+          ]
+        },
+        {
+          "type": "wait",
+          "durationMs": 13000
+        }
+      ],
+      "narrationSegmentId": "news_voice"
+    },
+    {
+      "id": "change_portamento",
+      "title": "Portamento in Constant Time",
+      "purpose": "Play three notes without a glide, set Glide Mode to Constant Time and GLIDE to 1.58 s, then play the same notes again without the voice.",
+      "documentationReferences": [
+        {
+          "catalog": "note.portamento"
+        },
+        {
+          "catalog": "note.glide_mode"
+        },
+        {
+          "manual": "header-controls"
+        },
+        {
+          "manual": "pitch-envelopes"
+        }
+      ],
+      "startTimeMs": 13000,
+      "featureIds": [
+        "feature.pitch_envelopes",
+        "feature.header_controls"
+      ],
+      "entry": {
+        "pageId": "page.sections",
+        "parameters": [
+          {
+            "parameterId": "note.glide_mode",
+            "value": 0.5
+          }
+        ]
+      },
+      "actions": [
+        {
+          "type": "presentation",
+          "action": "highlight",
+          "elementId": "header.note_portamento"
+        },
+        {
+          "type": "wait",
+          "durationMs": 500
+        },
+        {
+          "type": "midi",
+          "action": "play_events",
+          "events": [
+            {
+              "timeMs": 0,
+              "type": "noteOn",
+              "note": 48,
+              "velocity": 100
+            },
+            {
+              "timeMs": 1000,
+              "type": "noteOff",
+              "note": 48
+            },
+            {
+              "timeMs": 1000,
+              "type": "noteOn",
+              "note": 60,
+              "velocity": 100
+            },
+            {
+              "timeMs": 2500,
+              "type": "noteOff",
+              "note": 60
+            },
+            {
+              "timeMs": 2500,
+              "type": "noteOn",
+              "note": 48,
+              "velocity": 100
+            },
+            {
+              "timeMs": 4500,
+              "type": "noteOff",
+              "note": 48
+            }
+          ]
+        },
+        {
+          "type": "wait",
+          "durationMs": 2300
+        },
+        {
+          "type": "presentation",
+          "action": "clear_highlight",
+          "elementId": "header.note_portamento"
+        },
+        {
+          "type": "presentation",
+          "action": "highlight",
+          "elementId": "pitch_envelopes.note_glide_mode"
+        },
+        {
+          "type": "wait",
+          "durationMs": 1200
+        },
+        {
+          "type": "set_parameter",
+          "parameterId": "note.glide_mode",
+          "value": 0
+        },
+        {
+          "type": "wait",
+          "durationMs": 3000
+        },
+        {
+          "type": "presentation",
+          "action": "clear_highlight",
+          "elementId": "pitch_envelopes.note_glide_mode"
+        },
+        {
+          "type": "presentation",
+          "action": "highlight",
+          "elementId": "header.note_portamento"
+        },
+        {
+          "type": "presentation",
+          "action": "highlight",
+          "elementId": "header.note_portamento_readout"
+        },
+        {
+          "type": "wait",
+          "durationMs": 300
+        },
+        {
+          "type": "set_parameter",
+          "parameterId": "note.portamento",
+          "value": 0.8,
+          "rampDurationMs": 1500
+        },
+        {
+          "type": "wait",
+          "durationMs": 7700,
+          "untilNarrationEnds": true
+        },
+        {
+          "type": "midi",
+          "action": "play_events",
+          "events": [
+            {
+              "timeMs": 0,
+              "type": "noteOn",
+              "note": 48,
+              "velocity": 100
+            },
+            {
+              "timeMs": 1000,
+              "type": "noteOff",
+              "note": 48
+            },
+            {
+              "timeMs": 1000,
+              "type": "noteOn",
+              "note": 60,
+              "velocity": 100
+            },
+            {
+              "timeMs": 3500,
+              "type": "noteOff",
+              "note": 60
+            },
+            {
+              "timeMs": 3500,
+              "type": "noteOn",
+              "note": 48,
+              "velocity": 100
+            },
+            {
+              "timeMs": 6500,
+              "type": "noteOff",
+              "note": 48
+            }
+          ]
+        },
+        {
+          "type": "wait",
+          "durationMs": 9000
+        }
+      ],
+      "narrationSegmentId": "change_portamento_voice"
+    },
+    {
+      "id": "closing",
+      "title": "What to remember",
+      "purpose": "Name the change once more over the line of the opening, with the GLIDE readout highlighted.",
+      "documentationReferences": [
+        {
+          "catalog": "note.portamento"
+        },
+        {
+          "catalog": "note.glide_mode"
+        },
+        {
+          "manual": "header-controls"
+        }
+      ],
+      "startTimeMs": 37000,
+      "entry": {
+        "parameters": [
+          {
+            "parameterId": "note.portamento",
+            "value": 0.7
+          }
+        ]
+      },
+      "actions": [
+        {
+          "type": "presentation",
+          "action": "highlight",
+          "elementId": "header.note_portamento_readout"
+        },
+        {
+          "type": "midi",
+          "action": "play_events",
+          "events": [
+            {
+              "timeMs": 0,
+              "type": "noteOn",
+              "note": 48,
+              "velocity": 100
+            },
+            {
+              "timeMs": 2000,
+              "type": "noteOff",
+              "note": 48
+            },
+            {
+              "timeMs": 2000,
+              "type": "noteOn",
+              "note": 60,
+              "velocity": 100
+            },
+            {
+              "timeMs": 4000,
+              "type": "noteOff",
+              "note": 60
+            },
+            {
+              "timeMs": 4000,
+              "type": "noteOn",
+              "note": 55,
+              "velocity": 100
+            },
+            {
+              "timeMs": 6000,
+              "type": "noteOff",
+              "note": 55
+            },
+            {
+              "timeMs": 6000,
+              "type": "noteOn",
+              "note": 48,
+              "velocity": 100
+            },
+            {
+              "timeMs": 9000,
+              "type": "noteOff",
+              "note": 48
+            }
+          ]
+        },
+        {
+          "type": "wait",
+          "durationMs": 11500
+        }
+      ],
+      "narrationSegmentId": "closing_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "news_voice",
+      "demoSegmentId": "news",
+      "text": "Since version 1.1.2, Profundum's portamento in constant-time mode takes its displayed time at every sample rate. Long glides at 44.1 kilohertz change by up to 7 percent.",
+      "estimatedDurationMs": 12000,
+      "references": [
+        {
+          "catalog": "note.portamento"
+        },
+        {
+          "catalog": "note.glide_mode"
+        },
+        {
+          "manual": "pitch-envelopes"
+        }
+      ]
+    },
+    {
+      "id": "change_portamento_voice",
+      "demoSegmentId": "change_portamento",
+      "text": "First, three notes with GLIDE at zero. Glide Mode, which sets how a glide is timed, goes to Constant Time. Now GLIDE goes up to 1.58 seconds, and the glide from one note to the next takes that long.",
+      "estimatedDurationMs": 14500,
+      "references": [
+        {
+          "catalog": "note.portamento"
+        },
+        {
+          "catalog": "note.glide_mode"
+        },
+        {
+          "manual": "header-controls"
+        },
+        {
+          "manual": "pitch-envelopes"
+        }
+      ]
+    },
+    {
+      "id": "closing_voice",
+      "demoSegmentId": "closing",
+      "text": "In Constant Time mode, a glide takes the time that the GLIDE readout shows, at every sample rate.",
+      "estimatedDurationMs": 6500,
+      "references": [
+        {
+          "catalog": "note.portamento"
+        },
+        {
+          "catalog": "note.glide_mode"
+        },
+        {
+          "manual": "header-controls"
+        }
+      ]
+    }
+  ]
+}

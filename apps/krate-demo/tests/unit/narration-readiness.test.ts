@@ -146,12 +146,12 @@ describe('readiness', () => {
   });
 
   it('an unrecorded earlier segment still uses up the timeline', async () => {
-    // The file ends at 595000 ms, 5000 ms before the limit, and `late` needs 4000 ms.
+    // The file ends at 7675000 ms, 5000 ms before the limit, and `late` needs 4000 ms.
     const results = async (folder: string, earlyVoiceMs: number): Promise<readonly string[]> => {
       const project = await buildNarrationProject(path.join(temp.path, folder), [
         { id: 'early', voice: { durationMs: earlyVoiceMs }, recording: false },
         { id: 'middle' },
-        { id: 'late', startTimeMs: 590_000, voice: { durationMs: 9000 } },
+        { id: 'late', startTimeMs: 7_670_000, voice: { durationMs: 9000 } },
       ]);
       return resultsOf(await readinessOf(project));
     };

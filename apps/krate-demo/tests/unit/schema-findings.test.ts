@@ -1,9 +1,11 @@
 // Ajv errors to findings (specs/krate-demo-phase7/plan.md PD3, PD4, section 3.9; spec DS3, FR-042; tasks.md T030).
 // Every expectation is written by hand: the alias table of DS3, the canonical spellings, the property names and the
 // bounds are copied from the spec and contracts/demo-file/demo-file.schema.json, never read from the code under test.
+// The demo types are the one list in the code (specs/krate-demo-phase22/spec.md FR-002).
 
 import { describe, expect, it } from 'vitest';
 
+import { DEMO_TYPES } from '../../src/validator/demo-types.ts';
 import type { Finding } from '../../src/validator/findings.ts';
 import { schemaFindings } from '../../src/validator/schema-findings.ts';
 import { oneSegmentFile } from '../helpers/demo-files.ts';
@@ -143,7 +145,7 @@ describe('schemaFindings: other keywords (PD3 rules 2 to 4, PD4)', () => {
     const { findings } = schemaFindings(oneSegmentFile([{ type: 'wait', durationMs: 1000, extra: 7 }]));
     expect(findings).toHaveLength(1);
     expect(findings[0]).toMatchObject({ ruleId: 'schema_violation', path: `${A0}/extra`, value: 7 });
-    expect(findings[0]?.allowed).toEqual({ values: ['type', 'durationMs'] });
+    expect(findings[0]?.allowed).toEqual({ values: ['type', 'durationMs', 'untilNarrationEnds'] });
   });
 
   it('a missing member is schema_violation at the member with no value (PD4) and a fix hint naming it', () => {
@@ -161,7 +163,7 @@ describe('schemaFindings: other keywords (PD3 rules 2 to 4, PD4)', () => {
     const { findings } = schemaFindings(oneSegmentFile([WAIT], { top: { demoType: 'long_tour' } }));
     expect(findings).toHaveLength(1);
     expect(findings[0]).toMatchObject({ ruleId: 'schema_violation', path: '/demoType', value: 'long_tour' });
-    expect(findings[0]?.allowed).toEqual({ values: ['short_feature_walkthrough'] });
+    expect(findings[0]?.allowed).toEqual({ values: DEMO_TYPES });
   });
 
   it('const gives allowed.values of the one value', () => {

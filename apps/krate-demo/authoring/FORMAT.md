@@ -144,8 +144,8 @@ The catalog's `elements` and `highlightStyles` are those of the plugin's present
 | `pluginId` | string | yes | the plugin's ID: lowercase letters, digits and single underscores, at most 48 characters | `catalog.json` `plugin.id` |
 | `pluginVersion` | string | yes | dotted integers, 1 to 4 components (`1.2.0.0`); same first component as the plugin build and not newer than it | `catalog.json` `plugin.version` |
 | `title` | string | yes | 1 to 128 characters | - |
-| `targetDurationMs` | integer | yes | 1000 to 600000; the run should stay within 25 % of it | - |
-| `demoType` | string | no | `short_feature_walkthrough` | - |
+| `targetDurationMs` | integer | yes | 1000 to 7680000; the run should stay within 25 % of it | - |
+| `demoType` | string | no | one of the types listed under Demo types | - |
 | `segments` | array of segment objects | yes | 1 to 64 items, listed in start order | - |
 | `segments[].id` | string | yes | a demo ID, unique among the segments ignoring case | the demo ID grammar |
 | `segments[].title` | string | yes | 1 to 128 characters | - |
@@ -177,6 +177,7 @@ The catalog's `elements` and `highlightStyles` are those of the plugin's present
 | `segments[].actions[sweep_parameter].halfCycles` | integer | yes | 1 to 64; odd ends at `to`, even ends at `from` | - |
 | `segments[].actions[wait].type` | string | yes | `wait` | - |
 | `segments[].actions[wait].durationMs` | integer | yes | 1 to 60000; the only action that moves the cursor | - |
+| `segments[].actions[wait].untilNarrationEnds` | boolean | no | `true`; absent means a wait of exactly `durationMs` | - |
 | `segments[].actions[midi:play_note].type` | string | yes | `midi` | - |
 | `segments[].actions[midi:play_note].action` | string | yes | `play_note` | - |
 | `segments[].actions[midi:play_note].note` | integer | yes | 0 to 127 | - |
@@ -267,6 +268,25 @@ The catalog's `elements` and `highlightStyles` are those of the plugin's present
 | `provenance.manualSha256` | string | no | 64 lowercase hexadecimal digits | - |
 | `provenance.model` | string | no | any string | - |
 | `provenance.request` | string | no | any string | - |
+
+### Demo types
+
+`demoType` says what kind of demonstration the file is. It may be left out.
+
+| Type | What it is for |
+|---|---|
+| `short_feature_walkthrough` | Shows one or a few features of the plugin in a small tour. |
+| `product_overview` | Introduces the plugin to a viewer who does not know it: what it is for and its characteristic sounds. |
+| `full_feature_walkthrough` | Shows the features of the plugin one after the other, for a viewer who wants to see all of it. |
+| `feature_deep_dive` | Explains one feature thoroughly: its important parameters one by one, then together. |
+| `preset_showcase` | Plays presets of the plugin one after the other, so that a viewer can compare them. |
+| `sound_design_tutorial` | Builds one sound from a starting point, one decision at a time. |
+| `promotional_clip` | Makes a viewer curious with the plugin's strongest moments and few words. |
+| `feature_update` | Shows what is new or changed in a new version of the plugin. |
+
+No type has a shortest or a longest length: the subject and the audience decide it. In a `feature_deep_dive` and a
+`sound_design_tutorial` the voice explains first and the viewer then listens (`untilNarrationEnds` under wait); the
+checker warns when no segment does that (`narration_wait_missing`).
 
 ## Actions
 
@@ -401,6 +421,52 @@ segment ends with a `wait` long enough for its ramps, its notes and their releas
       "text": "Each note rings out before the next one.",
       "estimatedDurationMs": 3000,
       "references": [{ "manual": "playing-notes" }]
+    }
+  ]
+}
+```
+
+With `"untilNarrationEnds": true` this wait lasts `durationMs`, and longer when that is needed to end 300 ms after the
+recorded narration of its segment. Use it to talk first and listen then: the voice explains, and the notes after the wait
+play alone. `true` is the only value; leave the member out of every other wait.
+
+The checker does not know the recorded narration and uses `durationMs`. So let the first such wait of a segment end no
+earlier than the narration's `estimatedDurationMs` after the segment's start (`narration_wait_too_short`), and let
+everything that began before such a wait end before it does (`narration_wait_not_quiet`). Capture markers and narration,
+under Timeline, says where the time is added.
+
+<!-- example -->
+```json
+{
+  "schemaVersion": 1,
+  "pluginId": "example_synth",
+  "pluginVersion": "1.2.0.0",
+  "title": "Talk, then listen",
+  "targetDurationMs": 10000,
+  "segments": [
+    {
+      "id": "cutoff",
+      "title": "The cutoff",
+      "purpose": "Explain the cutoff, then let its opening be heard alone.",
+      "documentationReferences": [{ "catalog": "filter.cutoff" }],
+      "startTimeMs": 0,
+      "entry": { "parameters": [{ "parameterId": "filter.cutoff", "value": 0.2 }] },
+      "actions": [
+        { "type": "wait", "durationMs": 4500, "untilNarrationEnds": true },
+        { "type": "midi", "action": "play_note", "note": 48, "velocity": 100, "durationMs": 3000 },
+        { "type": "set_parameter", "parameterId": "filter.cutoff", "value": 0.8, "rampDurationMs": 2500 },
+        { "type": "wait", "durationMs": 5500 }
+      ],
+      "narrationSegmentId": "cutoff_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "cutoff_voice",
+      "demoSegmentId": "cutoff",
+      "text": "The cutoff decides how bright the sound is. Listen to it open.",
+      "estimatedDurationMs": 4000,
+      "references": [{ "catalog": "filter.cutoff" }]
     }
   ]
 }
@@ -1719,9 +1785,16 @@ rests away from its default does not matter.
 The program may add time to a segment whose recorded narration is longer than its room. It adds the time at the end of
 a `wait` where no earlier note sounds, no earlier ramp or sweep runs and no earlier must-complete action or
 `program_change` is settling, at a holdable marker, and at the segment's end. It keeps a pause of 300 ms after each narration. While recording it
-adds at most 10000 ms at each of these points; afterwards it can only freeze the picture, at a holdable marker or the
-segment's end, for at most 3000 ms each. Quiet waits and holdable markers inside a segment with a long narration
-spread the added time; without them it all falls at the segment's end. Holdability is computed, never declared.
+adds at most 10000 ms at each of these points; afterwards it can only freeze the picture, at a holdable marker, at the
+end of a segment's first `wait` with `"untilNarrationEnds": true`, or at the segment's end, for at most 3000 ms each.
+Quiet waits and holdable markers inside a segment with a long narration spread the added time; without them it all falls
+at the segment's end. Holdability is computed, never declared.
+
+In a segment that has a `wait` with `"untilNarrationEnds": true`, the first such wait decides. The program adds the time
+that this wait still needs to end that same pause after the recorded narration, also in the last segment. The time is
+added at that wait's end or at a point before it, never after it, so what follows the wait comes after the voice. A later
+such wait adds no time, but at the end of each such wait nothing earlier may still sound, run or settle
+(`narration_wait_not_quiet`). Without a recorded narration it is a wait like any other.
 
 Everything after such a point moves later by the added time, including the later events of a `play_events` or
 `play_pattern` that began before it. A timed highlight that is showing at that point lasts longer by the same time.
@@ -1731,7 +1804,8 @@ do not change.
 Every segment has exactly one narration entry: the segment's `narrationSegmentId` names the entry and the entry's
 `demoSegmentId` names the segment (`unknown_narration_segment`, `unknown_demo_segment`, `narration_link_mismatch`).
 The narration is spoken from its segment's start; markers do not move it. Its `estimatedDurationMs` should fit before
-the next segment's start, or, for the last segment, within its duration (`narration_overruns_segment`). Give every
+the next segment's start, or, for the last segment, within its duration (`narration_overruns_segment`), and before
+the end of the segment's first `wait` with `"untilNarrationEnds": true` (`narration_wait_too_short`). Give every
 entry at least one reference that supports its sentence (`unreferenced_narration`), and mark a sentence you are not
 sure of with `needsReview` and the reason (`needs_review`); both are review items for a person, never errors. A
 `{ "catalog": ... }` reference must name an entry of the catalog (`unknown_reference`); a `{ "manual": ... }` anchor
@@ -1793,6 +1867,7 @@ demo is recorded.
 | `settle_too_short` | error | After a must-complete action or a `program_change`, the next fixed-time or must-complete action of the segment comes less than `settleMs` later; or a parameter change or a movement of a controller comes less than `settleMs` before or after a `program_change`. | Put a `wait` of at least `settleMs` after the must-complete action. |
 | `duplicate_marker` | error | Two `capture_marker` actions of one segment have the same `marker`. | Give each marker of a segment its own ID. |
 | `segment_not_ended` | error | A note's release (its note-off plus the plugin's tail, or `releaseAllowanceMs` when the tail is not known) ends after the segment's final cursor. | End the segment with a `wait` long enough for the release to finish. |
+| `narration_wait_not_quiet` | error | At the end of a `wait` with `"untilNarrationEnds": true`, something that began before the wait goes on: a note still sounds (also one that the sustain pedal holds), a ramp or sweep still runs, a controller still moves, or a must-complete action or a `program_change` still settles. | Let it end before the wait ends: start what the message names earlier, make it shorter, or make the wait longer. |
 | `duration_out_of_limits` | error | A duration is outside its limit: a wait, ramp, sweep, note, segment or the whole run. | Bring the duration into the range `allowed` states. |
 | `run_configuration_unsupported` | error | The run's sample rate is not one of the host's sample rates, or its block size is outside the host's range. | Run at a sample rate and block size the host supports; `allowed` states them. |
 | `plugin_has_no_event_input` | error | The file plays notes, but the plugin has no event input. | Remove the notes and patterns: this plugin cannot receive them. |
@@ -1811,6 +1886,8 @@ demo is recorded.
 | `feature_not_demonstrated` | warning | A segment names a feature in `featureIds`, but none of its actions changes one of the feature's related parameters while a note sounds within `audibleWindowMs`. | Change one of the feature's related parameters while a note sounds, or drop the feature from `featureIds`. |
 | `change_not_heard` | warning | A parameter change (an instant set, or a ramp's span) has no note sounding within `audibleWindowMs` before or after it. | Play a note around the change so it can be heard. |
 | `narration_overruns_segment` | warning | A narration entry's `estimatedDurationMs` exceeds the time from its segment's start to the next segment's start (for the last segment, its duration). | Shorten the narration text, or lengthen the segment. |
+| `narration_wait_too_short` | warning | A narration entry's `estimatedDurationMs` exceeds the time from its segment's start to the end of the segment's first `wait` with `"untilNarrationEnds": true`. | Make that wait longer, or shorten the narration text. |
+| `narration_wait_missing` | warning | The `demoType` is `feature_deep_dive` or `sound_design_tutorial`, whose segments talk first and then let the viewer listen, but no segment has a `wait` with `"untilNarrationEnds": true` after which a note starts. | Order a segment as talk, then listen: the voice explains, a `wait` with `"untilNarrationEnds": true` lasts until it has ended, then the notes play alone, and their release ends before the next segment starts. |
 | `controller_not_returned` | warning | After its last movement in the segment a controller is not at its default, the `default` that `midiControllers` of the catalog gives. A pedal that is down is `pedal_not_released` instead. | Move the controller back to its default before the segment ends; `allowed` states the value. |
 | `needs_review` | review | A narration entry carries `needsReview`. | Check the sentence against the manual; remove `needsReview` once it is confirmed. |
 | `unreferenced_narration` | review | A narration entry has no `references`. | Add a `{ "catalog": ... }` or `{ "manual": ... }` reference that supports the sentence. |
@@ -1827,10 +1904,10 @@ the schema (`schema_violation`), duration limits are `duration_out_of_limits`, a
 | `segmentsMax` | 64 | The most segments in a file, and so the most narration entries. |
 | `actionsPerSegmentMax` | 512 | The most actions in one segment. |
 | `targetDurationMsMin` | 1000 | The smallest `targetDurationMs`. |
-| `targetDurationMsMax` | 600000 | The largest `targetDurationMs`. |
+| `targetDurationMsMax` | 7680000 | The largest `targetDurationMs`. |
 | `segmentDurationMsMin` | 1000 | The shortest segment, from its start to the cursor after its last action, in milliseconds. |
 | `segmentDurationMsMax` | 120000 | The longest segment, in milliseconds. |
-| `runDurationMsMax` | 600000 | The longest run: the last segment's `startTimeMs` plus its duration, in milliseconds. |
+| `runDurationMsMax` | 7680000 | The longest run: the last segment's `startTimeMs` plus its duration, in milliseconds. |
 | `waitMsMin` | 1 | The shortest `wait`, in milliseconds. |
 | `waitMsMax` | 60000 | The longest `wait`, in milliseconds. |
 | `rampDurationMsMin` | 10 | The shortest ramp (`rampDurationMs`); leave the member out for an instant set, 0 is refused. |
@@ -1961,7 +2038,7 @@ The report of the `unknown_parameter` illustration (see Report illustrations), f
     "releaseAllowanceMs": 2000,
     "reportFindingsMax": 200,
     "runDiffersFromTargetPercent": 25,
-    "runDurationMsMax": 600000,
+    "runDurationMsMax": 7680000,
     "segmentDurationMsMax": 120000,
     "segmentDurationMsMin": 1000,
     "segmentsMax": 64,
@@ -1973,7 +2050,7 @@ The report of the `unknown_parameter` illustration (see Report illustrations), f
     "sweepDurationMsMin": 100,
     "sweepHalfCyclesMax": 64,
     "sweepHalfCyclesMin": 1,
-    "targetDurationMsMax": 600000,
+    "targetDurationMsMax": 7680000,
     "targetDurationMsMin": 1000,
     "titleMax": 128,
     "waitMsMax": 60000,

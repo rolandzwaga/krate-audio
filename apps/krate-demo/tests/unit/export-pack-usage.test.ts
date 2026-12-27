@@ -5,13 +5,19 @@ import { describe, expect, it } from 'vitest';
 
 import { EXPORT_PACK_USAGE, parseCommand, UsageError } from '../../src/cli/usage.ts';
 
-// The test's own copy of the usage line (plan section 3.9).
-const USAGE = 'Usage: krate-demo export-pack <projectDir> --out <parentDir>';
+// The test's own copy of the usage line (plan section 3.9; krate-demo-phase22 FR-030).
+const USAGE = 'Usage: krate-demo export-pack <projectDir> --out <parentDir> [--changes-from <old snapshot>]';
 
 describe('FR-001 export-pack usage', () => {
   it('parses <projectDir> --out <parentDir>', () => {
     expect(parseCommand('export-pack', ['p', '--out', 'o'])).toEqual({ sub: 'export-pack', projectDir: 'p', out: 'o' });
     expect(parseCommand('export-pack', ['p', '--out=o'])).toEqual({ sub: 'export-pack', projectDir: 'p', out: 'o' });
+  });
+
+  it('--changes-from is a member only when it is given (krate-demo-phase22 FR-030)', () => {
+    expect(parseCommand('export-pack', ['p', '--out', 'd', '--changes-from', 'f'])).toStrictEqual(
+      { sub: 'export-pack', projectDir: 'p', out: 'd', changesFrom: 'f' });
+    expect(parseCommand('export-pack', ['p', '--out', 'd'])).toStrictEqual({ sub: 'export-pack', projectDir: 'p', out: 'd' });
   });
 
   const REFUSALS: readonly (readonly [readonly string[], string])[] = [
@@ -20,6 +26,8 @@ describe('FR-001 export-pack usage', () => {
     [['p', 'q', '--out', 'o'], "unexpected argument 'q'"],
     [['p', '--out', 'o', '--zip'], "unknown option '--zip'"],
     [['p', '--out'], "option '--out' needs a value"],
+    [['p', '--out', 'o', '--changes-from'], "option '--changes-from' needs a value"],
+    [['p', '--out', 'o', '--changes-from', 'f', '--changes-from', 'g'], "option '--changes-from' is given more than once"],
   ];
 
   it.each(REFUSALS)('refuses %j: %s', (args, message) => {

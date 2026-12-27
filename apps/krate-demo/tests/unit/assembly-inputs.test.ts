@@ -10,6 +10,7 @@ import { DEFAULT_RENDER_SETTINGS } from '../../src/assembly/constants.ts';
 import { nodeRenderFs } from '../../src/assembly/deps.ts';
 import { AssemblyError } from '../../src/assembly/errors.ts';
 import type { RenderJob, RenderResult } from '../../src/assembly/index.ts';
+import type { PublishingPreset } from '../../src/assembly/publishing.ts';
 import { locateTools } from '../../src/capture/ffmpeg-recorder.ts';
 import {
   assemblyInputOf, recordingProblems, removedSegmentLines, renderWithProgress, resultLines, withAssemblyProject,
@@ -255,6 +256,86 @@ describe('what the work is given', () => {
     expect(input.recordings).toBe(ready.recordings);
     expect(input.settings).toBe(ready.settings);
     expect(input.narrationTrack).toBe(narrationTrack);
+  });
+});
+
+describe('with a preset (specs/krate-demo-phase22/plan.md sections 2.1 and 3.9)', () => {
+  const PRESET: PublishingPreset = {
+    schemaVersion: 1, id: 'example-site', destination: 'Example site',
+    output: { size: { width: 1080, height: 1080 }, frameRate: 30, codec: 'h264' }, aspectRatio: '1:1', audioBitRate: 128_000,
+    targetLufs: -16, truePeakDbtp: -2, maxDurationMs: 90_000, source: { urls: ['https://example.com/limits'], readOn: '2026-12-26' },
+  };
+  const publishWork = (project: AssemblyTestProject): string => file(project, 'publish/.work');
+
+  /** The seam with a folder that holds this one preset. */
+  function withPreset(content: object = PRESET): AssemblyCommandDeps {
+    const publishingDir = path.join(temp.path, 'publishing');
+    fs.mkdirSync(publishingDir, { recursive: true });
+    fs.writeFileSync(path.join(publishingDir, 'example-site.json'), JSON.stringify(content));
+    return { publishingDir };
+  }
+
+  it('the work gets the preset, its settings over those of the project, and the bit rate for the assembly', async () => {
+    const configuration = { schemaVersion: 1, openingTitleMs: 0, targetLufs: -20 } as const;
+    const project = await buildAssemblyProject(temp.path, { ...ONE, settings: configuration });
+    const seen: ReadyProject[] = [];
+    const outcome = await run(project, { extra: ['--preset', 'example-site'], deps: withPreset(), work: (r) => {
+      seen.push(r);
+      return Promise.resolve(0);
+    } });
+    const [ready] = seen;
+    if (ready === undefined) throw new Error(`refused: ${outcome.err}`);
+    expect(ready.preset).toEqual(PRESET);
+    expect(ready.configuration).toEqual(configuration);
+    const { name, vendor } = project.snapshot.plugin;
+    expect(ready.settings).toEqual({ ...DEFAULT_RENDER_SETTINGS, openingTitleMs: 0, closingLines: [name, vendor],
+      output: PRESET.output, targetLufs: -16, truePeakDbtp: -2 });
+
+    const track = { path: 'media/narration.wav', sha256: '0'.repeat(64) };
+    const fit = await ready.importer.fit(ready.inputs);
+    expect(assemblyInputOf(ready, 'export', fit, track).publishing).toEqual({ audioBitRate: 128_000 });
+    const plain = await readyOf(project);
+    expect(plain.preset).toBeUndefined();
+    expect(plain.configuration).toEqual(configuration);
+    expect(plain.settings.targetLufs).toBe(-20);
+    expect(assemblyInputOf(plain, 'export', fit, track)).not.toHaveProperty('publishing');
+  });
+
+  it('an unknown or a broken preset wins over the lock, and the arguments win over both', async () => {
+    const project = await buildAssemblyProject(temp.path, ONE);
+    writeLock(project, process.pid);
+    const before = project.snapshotOfFiles('full');
+    const deps = withPreset({ ...PRESET, id: 'another' });
+    const problem = 'publishing/example-site.json at /id: must be "example-site", the name of the file';
+    expect(await run(project, { extra: ['--preset', 'nothing'], deps })).toEqual({ code: 2, out: '', worked: 0,
+      err: `krate-demo export: unknown preset 'nothing', the presets are:\nexample-site: ${problem}\n` });
+    expect(await run(project, { extra: ['--preset', 'example-site'], deps })).toEqual({ code: 1, out: '', worked: 0,
+      err: `krate-demo export: ${problem}\n` });
+    const usage = await run(project, { extra: ['more', '--preset', 'nothing'], deps });
+    expect(usage).toMatchObject({ code: 2, worked: 0 });
+    expect(usage.err).toContain('unexpected argument \'more\'');
+    expect(project.snapshotOfFiles('full')).toEqual(before);
+  });
+
+  it('publish/.work is there only while the work runs; without a preset it is left alone', async () => {
+    const project = await buildAssemblyProject(temp.path, ONE);
+    const plant = (): void => {
+      fs.mkdirSync(publishWork(project), { recursive: true });
+      fs.writeFileSync(path.join(publishWork(project), 'video.mp4'), 'left behind');
+    };
+    plant();
+    expect(await run(project)).toMatchObject({ code: 0, worked: 1 });
+    expect(fs.readdirSync(publishWork(project))).toEqual(['video.mp4']);
+
+    let leftBehind: boolean | undefined;
+    const outcome = await run(project, { extra: ['--preset', 'example-site'], deps: withPreset(), work: () => {
+      leftBehind = fs.existsSync(publishWork(project));
+      plant();
+      return Promise.reject(new Error('a defect'));
+    } });
+    expect(outcome).toMatchObject({ code: 1, worked: 1 });
+    expect(leftBehind).toBe(false);
+    expect(fs.existsSync(publishWork(project))).toBe(false);
   });
 });
 

@@ -28,6 +28,8 @@ export type VoiceTimings = ReadonlyMap<string, VoiceTiming>;         // key: dem
 export interface SegmentFacts {
   readonly id: string; readonly startTimeMs: number; readonly contentMs: number;
   readonly holdPoints: readonly HoldPointRef[];                      // time order; one entry per moment
+  /** The segment's first narration wait and its end in the file's timing; absent without one. */
+  readonly narrationWait?: { readonly actionIndex: number; readonly endMs: number; readonly isLastAction: boolean };
 }
 
 /** The execution log's `narrationTiming` member (FR-023). */
@@ -45,7 +47,11 @@ export interface PlannedSegment {
     readonly limit: 'live_bound' | 'segment_limit' | 'timeline_limit' };
 }
 
-export interface FreezeHold { readonly marker: string | null; readonly atContentMs: number; readonly holdMs: number }
+export interface FreezeHold {
+  readonly marker: string | null; readonly atContentMs: number; readonly holdMs: number;
+  /** Only for a freeze at a narration wait that has actions after it. */
+  readonly place?: 'narration_wait';
+}
 export interface FitSegment {
   readonly kind: 'segment'; readonly segmentId: string; readonly startMs: number; readonly contentMs: number;
   readonly holds: readonly FreezeHold[];

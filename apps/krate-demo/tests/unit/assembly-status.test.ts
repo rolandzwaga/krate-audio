@@ -137,6 +137,16 @@ describe('changed settings', () => {
     expect(await statusLines(project)).toContain('missing final-video render/final-demo.mp4');
   });
 
+  it.each<ArtifactKind>(['subtitles', 'assembly-config', 'final-video'])('%s: also a modified one becomes stale (PD20)', async (kind) => {
+    const project = await assembled();
+    fs.appendFileSync(fileOf(project, kind), '\n');
+    const stateOf = (lines: readonly string[]): string | undefined => lines.find((l) => l.split(' ')[1] === kind);
+    expect(stateOf(await statusLines(project))).toBe(`modified ${kind} ${expectedPath(kind, undefined)}`);
+    project.writeSettings({ schemaVersion: 1, openingTitleMs: 0 });
+    expect(stateOf(await statusLines(project)))
+      .toBe(`stale ${kind} ${expectedPath(kind, undefined)} (setting changed: openingTitleMs)`);
+  });
+
   it('a missing assembly has no settings to compare', async () => {
     const project = await assembled();
     fs.rmSync(fileOf(project, 'assembly-config'));

@@ -54,7 +54,7 @@ describe('tables(exampleSnapshot()).limits and .rules', () => {
     expect(t.rules).toEqual(
       RULES.map((r) => ({ id: r.id, severity: r.severity, trigger: r.trigger, fixHint: r.fixHint })),
     );
-    expect(t.rules).toHaveLength(60);
+    expect(t.rules).toHaveLength(RULES.length);
   });
 });
 

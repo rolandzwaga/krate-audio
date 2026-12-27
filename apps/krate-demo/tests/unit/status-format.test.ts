@@ -3,9 +3,12 @@
 // `not implemented yet (T023 ...)` while the fixture creates the project.
 // The two pinned texts are written by hand from FR-020's kind order (plugin-metadata before plugin-build), FR-046's
 // input order in the rules table and FR-049's first-problem rule, never computed by the code under test.
+// The lines about settings that were not checked: specs/krate-demo-phase15/spec.md FR-062 and
+// specs/krate-demo-phase22/spec.md FR-048.
 
 import { describe, expect, it } from 'vitest';
 
+import { formatStatus } from '../../src/cli/format-status.ts';
 import { runCli } from '../../src/cli/run.ts';
 import { standInAssembly } from '../helpers/assembly-project.ts';
 import { buildFixtureProject } from '../helpers/fixture-project.ts';
@@ -107,5 +110,29 @@ describe('SC-021 status text', () => {
     doc.segments.push({ id: 's3', title: 'Third', startTimeMs: 24000, actions: [{ atMs: 0, set: 'p.level', value: 0.5 }] });
     f.writeDemo(doc);
     expect(await statusText(f)).toBe(AFTER_CASE_11);
+  });
+});
+
+describe('settings that were not checked', () => {
+  const report = { lines: [], counts: { current: 0, modified: 0, missing: 0, stale: 0, 'not-recorded': 0 } };
+  const SUMMARY = 'summary: current 0, modified 0, missing 0, stale 0, not-recorded 0';
+
+  it('one line for each preset, after that of the assembly and before the summary', () => {
+    const text = formatStatus('<project>', report, { segments: [] }, 'a reason', [
+      { id: 'one', problem: 'publishing/one.json at /id: a problem\nof two lines' },
+      { id: 'two', problem: 'publishing/two.json: does not exist' },
+    ]);
+    expect(text.split('\n')).toEqual([
+      'project <project>',
+      'assembly settings not checked: a reason',
+      'the settings of publish/one/ were not checked: publishing/one.json at /id: a problem of two lines',
+      'the settings of publish/two/ were not checked: publishing/two.json: does not exist',
+      SUMMARY,
+      '',
+    ]);
+  });
+
+  it('none when every preset could be read', () => {
+    expect(formatStatus('<project>', report, { segments: [] })).toBe(`project <project>\n${SUMMARY}\n`);
   });
 });

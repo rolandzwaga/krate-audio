@@ -16,7 +16,7 @@ import { readSnapshot } from '../../../apps/krate-demo/src/metadata/snapshot.ts'
 import { createNarrationImporter } from '../../../apps/krate-demo/src/narration/importer.ts';
 import { sha256Hex } from '../../../apps/krate-demo/src/project/hash.ts';
 import { openProject } from '../../../apps/krate-demo/src/project/index.ts';
-import { ARTIFACT_KINDS } from '../../../apps/krate-demo/src/project/kinds.ts';
+import { KIND_RULES } from '../../../apps/krate-demo/src/project/kinds.ts';
 import { indexCatalog } from '../../../apps/krate-demo/src/validator/catalog.ts';
 import { indexSchema, visibleIn } from '../../../apps/krate-demo/src/validator/presentation-state.ts';
 import { followView } from '../../../apps/krate-demo/src/validator/presentation-walk.ts';
@@ -65,7 +65,10 @@ test('the planted project is real: the application reads it and finds nothing to
   assert.equal(record.state, 'completed');
 
   const lines = await linesOf(planted);
-  assert.deepEqual([...new Set(lines.map((l) => l.kind))].sort(), [...ARTIFACT_KINDS].sort());
+  // Every kind but the files of a preset export (Phase 22): nothing was exported with a preset here.
+  const kinds = KIND_RULES.filter((r) => r.keyedBy !== 'publishing-preset').map((r) => r.kind);
+  assert.equal(kinds.length, 12);
+  assert.deepEqual([...new Set(lines.map((l) => l.kind))].sort(), kinds.sort());
   assert.deepEqual(lines.filter((l) => l.state !== 'current'), []);
 
   const readiness = await readinessOf(planted);

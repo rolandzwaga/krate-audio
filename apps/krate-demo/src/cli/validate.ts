@@ -10,26 +10,11 @@
 import * as path from 'node:path';
 
 import { lockHeldLine, readLockState } from '../engine/jobs.ts';
-import { readRunConfiguration } from '../engine/run-configuration.ts';
-import { ProjectError } from '../project/index.ts';
 import { validateDemo } from '../validator/gate.ts';
-import type { RunConfiguration } from '../validator/host-profile.ts';
 import { renderReportText } from '../validator/render-text.ts';
 import type { CliIo, ExitCode } from './run.ts';
 import { parseCommand, UsageError } from './usage.ts';
-import { failureLine, loadValidationInputs, recordValidation } from './validation-inputs.ts';
-
-/**
- * run-configuration.json's `process` (FR-010), undefined when the file is absent (DS3's fallback); an unreadable or
- * invalid file throws `E_RUN_CONFIGURATION` naming the file and, for an invalid one, the JSON Pointer (FR-009).
- */
-async function runConfigurationOf(projectDir: string): Promise<RunConfiguration | undefined> {
-  const read = await readRunConfiguration(projectDir);
-  if (read.ok) return read.configuration.process;
-  if (read.reason === 'missing') return undefined;
-  const at = read.pointer === undefined ? '' : `${read.pointer === '' ? '/' : read.pointer}: `;
-  throw new ProjectError('E_RUN_CONFIGURATION', `${read.path}: ${at}${read.message}`, read.path);
-}
+import { failureLine, loadValidationInputs, recordValidation, runConfigurationOf } from './validation-inputs.ts';
 
 export async function validateCommand(args: readonly string[], io: CliIo): Promise<ExitCode> {
   // (1)

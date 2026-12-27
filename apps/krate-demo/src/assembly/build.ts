@@ -5,6 +5,7 @@ import {
 } from './constants.ts';
 import { cleanText, makeCues } from './cues.ts';
 import type { Assembly, AssemblyAudio, AssemblyInput, Cue, Format, NamedFile, Piece } from './index.ts';
+import { layoutOf } from './layout.ts';
 import { gainCurve, layPluginParts, voiceIntervals } from './mix.ts';
 import { assemblyText, readAssembly } from './schemas.ts';
 import { layTexts } from './text.ts';
@@ -24,21 +25,25 @@ function withCleanTexts(input: AssemblyInput): AssemblyInput {
   };
 }
 
-function formatOf({ profile, settings: { output } }: AssemblyInput): Format {
-  const fixed = { crf: CRF, audioCodec: 'aac', audioRate: AUDIO_RATE, audioBitRate: AUDIO_BIT_RATE } as const;
+function formatOf({ profile, publishing, settings: { output } }: AssemblyInput): Format {
+  const fixed = {
+    crf: CRF, audioCodec: 'aac', audioRate: AUDIO_RATE, audioBitRate: AUDIO_BIT_RATE,
+    ...(publishing === undefined ? {} : { audioBitRate: publishing.audioBitRate, editList: false as const }),
+  } as const;
   return profile === 'export'
     ? { ...output.size, frameRate: output.frameRate, videoCodec: output.codec, videoPreset: 'medium', ...fixed }
     : { ...PREVIEW_SIZE, frameRate: PREVIEW_FRAME_RATE, videoCodec: 'h264', videoPreset: 'veryfast', ...fixed };
 }
 
 /** For every narration, also one without a voice, and whether or not the subtitles are drawn (FR-015, FR-039). */
-function layCues({ demo, fit, settings: { openingTitleMs } }: AssemblyInput): readonly Cue[] {
+function layCues({ demo, fit, settings: { openingTitleMs } }: AssemblyInput, format: Format): readonly Cue[] {
+  const limits = layoutOf(format).roles.subtitle;
   return fit.items.flatMap((item) => {
     if (item.kind === 'gap') return [];
     const { narrationSegmentId, startMs, endMs } = item.narration;
     const entry = demo.narration.find((n) => n.id === narrationSegmentId);
     if (entry === undefined) throw new Error(`no narration ${narrationSegmentId}`);
-    return makeCues(entry.text, Math.round(openingTitleMs + startMs), Math.round(openingTitleMs + endMs))
+    return makeCues(entry.text, Math.round(openingTitleMs + startMs), Math.round(openingTitleMs + endMs), limits)
       .map((cue) => ({ narrationSegmentId, ...cue }));
   });
 }
@@ -74,7 +79,7 @@ export function buildAssembly(input: AssemblyInput): Assembly {
   const clean = withCleanTexts(input);
   const format = formatOf(clean);
   const { pieces, totalFrames } = layPieces(clean, format);
-  const cues = layCues(clean);
+  const cues = layCues(clean, format);
   const audio = layAudio(clean);
   const assembly: Assembly = {
     schemaVersion: 1, format, totalFrames, background: BACKGROUND, files: namedFiles(clean, pieces, audio), pieces,

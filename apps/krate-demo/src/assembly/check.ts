@@ -1,10 +1,13 @@
 // The check of a finished video against its assembly (specs/krate-demo-phase15/plan.md section 3.7 `checkVideo`; FR-053).
 
+import * as path from 'node:path';
+
 import type { RenderContext } from './deps.ts';
 import { AssemblyError } from './errors.ts';
 import { requireEnded, requireSuccess } from './ffmpeg.ts';
 import type { ToolEnd } from './ffmpeg.ts';
 import type { Assembly } from './index.ts';
+import { readMp4Facts } from './mp4-boxes.ts';
 
 const LOCAL_MP4 = ['-protocol_whitelist', 'file', '-f', 'mov'];
 /** Sorted. The chapters are also a text track, which ffprobe calls `data`. */
@@ -98,6 +101,13 @@ function checkChapters(chapters: Probe['chapters'], expected: Assembly['chapters
   }
 }
 
+/** FR-051 of phase 22. `file` is absolute. */
+async function checkBoxes(file: string, findings: Findings): Promise<void> {
+  const { editLists, indexBeforeMedia } = await readMp4Facts(file);
+  findings.equal('the number of edit lists', editLists, 0);
+  findings.equal('the index', `${indexBeforeMedia ? 'before' : 'after'} the media data`, 'before the media data');
+}
+
 /**
  * `file` is as seen from the work folder. Rejects with AssemblyError `check_failed`, which names the measured and the
  * expected value of every wrong fact. A file whose streams or chapters are wrong is not decoded.
@@ -111,6 +121,7 @@ export async function checkVideo(file: string, assembly: Assembly, ctx: RenderCo
     ['-v', 'error', ...LOCAL_MP4, '-show_streams', '-show_format', '-show_chapters', '-of', 'json', file]));
   checkStreams(streams, assembly, findings);
   checkChapters(chapters, assembly.chapters, findings);
+  if (assembly.format.editList === false) await checkBoxes(path.join(ctx.work, file), findings);
   findings.throwIfAny();
 
   const decode = await start(ctx.tools.ffmpeg, ['-hide_banner', '-nostdin', '-v', 'error', '-xerror',

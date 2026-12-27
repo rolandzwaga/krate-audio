@@ -49,6 +49,23 @@ describe('renderArguments', () => {
       '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', '-pix_fmt', 'yuv420p', '-fps_mode', 'cfr', '-r', '30', ...OUTPUT]);
   });
 
+  // specs/krate-demo-phase22/plan.md section 3.8, PD13: 216768 samples of sound, of which the first 1024 are not encoded.
+  it('is the literal call for a file without an edit list', () => {
+    expect(argumentsOf(withFormat({ editList: false }))).toEqual([...INPUTS,
+      '-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-pix_fmt', 'yuv420p', '-fps_mode', 'cfr', '-r', '60',
+      '-c:a', 'copy', '-bsf:a', 'setts=duration=min(DURATION\\,215744-PTS)', '-use_editlist', '0',
+      '-movflags', '+faststart+negative_cts_offsets', 'video.mp4']);
+    expect(filterGraph(withFormat({ editList: false }))).toBe(filterGraph(handMade()));
+  });
+
+  it('the end of the sound without an edit list is the assembly\'s', () => {
+    const args = argumentsOf(handMade((assembly) => {
+      assembly.format.editList = false;
+      assembly.audio.totalSamples = 96_768;
+    }));
+    expect(args[args.indexOf('-bsf:a') + 1]).toBe('setts=duration=min(DURATION\\,95744-PTS)');
+  });
+
   it('gives every -i its own whitelist and format before it', () => {
     const args = argumentsOf(handMade());
     const inputs = args.flatMap((arg, i) => (arg === '-i' ? [i] : []));

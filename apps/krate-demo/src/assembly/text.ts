@@ -1,16 +1,12 @@
 // Line breaking, the drawn texts, and the two text files FFmpeg reads (specs/krate-demo-phase15/plan.md section 3.5;
 // FR-031 to FR-035, FR-039, FR-065). Every text that arrives here is already cleaned (`cleanText`).
 
-import { TEXT_ROLES, TITLE_FADE_MS } from './constants.ts';
+import { TITLE_FADE_MS } from './constants.ts';
 import type { Assembly, AssemblyInput, Chapter, Cue, DrawnText, Format, TextRole } from './index.ts';
-import { frameAt } from './timeline.ts';
+import { canvasPixels, layoutOf } from './layout.ts';
+import { frameAt, recordingOf } from './timeline.ts';
 
-/** The canvas height that DS14's sizes and the places below are for. */
-const DESIGN_HEIGHT = 1080;
-const MIDDLE_Y = 540;
-const SECTION_TITLE_Y = 45;
-const SUBTITLE_Y = 1035;
-/** Between two closing lines. */
+/** Between two closing lines, in design pixels. */
 const CLOSING_GAP = 28;
 
 /** FR-034: breaks at words, and fills every line to its limit only if that needs too many lines. */
@@ -39,44 +35,55 @@ export function breakLines(text: string, maxCharacters: number, maxLines: number
 export function layTexts(input: AssemblyInput, format: Format, cues: readonly Cue[]): readonly DrawnText[] {
   const { demo, fit: { items, durationMs }, settings } = input;
   const { openingTitleMs, sectionTitleMs, closingCardMs } = settings;
+  const layout = layoutOf(format);
+  const { roles, scale } = layout;
+  const pixels = (design: number): number => canvasPixels(design, format);
+  const middleY = format.height / 2;
+  const placesOf = (segmentId: string) => layout.places(recordingOf(input, segmentId).videoSize);
   const texts: DrawnText[] = [];
-  /** `y` is for a canvas `DESIGN_HEIGHT` high, the times are the video's. */
+  /** `y` is in canvas pixels, the times are the video's. */
   const add = (role: TextRole, lines: readonly string[], y: number, fromMs: number, toMs: number): void => {
     if (lines.length === 0) return; // the text was empty after cleaning
     texts.push({
-      role, lines, x: format.width / 2,
-      size: (TEXT_ROLES[role].size * format.height) / DESIGN_HEIGHT, y: (y * format.height) / DESIGN_HEIGHT,
+      role, lines, x: format.width / 2, size: pixels(roles[role].size), y,
       fromFrame: frameAt(fromMs, format.frameRate), toFrame: frameAt(toMs, format.frameRate),
       fadeMs: role === 'section_title' ? TITLE_FADE_MS : 0,
     });
   };
   const broken = (role: TextRole, text: string): readonly string[] =>
-    breakLines(text, TEXT_ROLES[role].maxCharacters, TEXT_ROLES[role].maxLines);
+    breakLines(text, roles[role].maxCharacters, roles[role].maxLines);
 
-  if (openingTitleMs > 0) add('opening_title', broken('opening_title', demo.title), MIDDLE_Y, 0, openingTitleMs);
+  if (openingTitleMs > 0) add('opening_title', broken('opening_title', demo.title), middleY, 0, openingTitleMs);
 
   if (sectionTitleMs > 0) {
     for (const [i, item] of items.entries()) {
       if (item.kind === 'gap') continue;
       const title = demo.segments.find((s) => s.id === item.segmentId)?.title ?? '';
       const endMs = Math.min(item.startMs + sectionTitleMs, items[i + 1]?.startMs ?? durationMs);
-      add('section_title', broken('section_title', title), SECTION_TITLE_Y, openingTitleMs + item.startMs, openingTitleMs + endMs);
+      add('section_title', broken('section_title', title), placesOf(item.segmentId).sectionTitleY,
+        openingTitleMs + item.startMs, openingTitleMs + endMs);
     }
   }
 
   if (settings.drawSubtitles) {
-    for (const { lines, startMs, endMs } of cues) add('subtitle', lines, SUBTITLE_Y, startMs, endMs);
+    const subtitleYs = new Map(items.flatMap((item) => (item.kind === 'gap'
+      ? [] : [[item.narration.narrationSegmentId, placesOf(item.segmentId).subtitleY] as const])));
+    for (const { narrationSegmentId, lines, startMs, endMs } of cues) {
+      const y = subtitleYs.get(narrationSegmentId);
+      if (y === undefined) throw new Error(`no segment of narration ${narrationSegmentId}`);
+      add('subtitle', lines, y, startMs, endMs);
+    }
   }
 
   if (closingCardMs > 0) {
     const blocks = settings.closingLines
       .map((line) => broken('closing_line', line))
-      .map((lines) => ({ lines, height: lines.length * TEXT_ROLES.closing_line.size }));
+      .map((lines) => ({ lines, height: lines.length * roles.closing_line.size }));
     const height = blocks.reduce((sum, block) => sum + block.height + CLOSING_GAP, -CLOSING_GAP);
     const startMs = openingTitleMs + durationMs;
-    let top = MIDDLE_Y - height / 2;
+    let top = middleY / scale - height / 2; // design pixels
     for (const block of blocks) {
-      add('closing_line', block.lines, top + block.height / 2, startMs, startMs + closingCardMs);
+      add('closing_line', block.lines, pixels(top + block.height / 2), startMs, startMs + closingCardMs);
       top += block.height + CLOSING_GAP;
     }
   }
@@ -95,7 +102,9 @@ function assTime(frame: number, frameRate: number): string {
 }
 
 /** The ASS file. */
-export function assText({ format, font, texts }: Assembly): string {
+export function assText({ format, font, texts }: Pick<Assembly, 'font' | 'texts'> & {
+  readonly format: Pick<Format, 'width' | 'height' | 'frameRate'>;
+}): string {
   // White, regular, without outline, shadow or margins. Alignment 5 is the middle.
   const styles = new Map(texts.map(({ role, size }) => [role,
     `Style: ${role},${font},${String(size)},&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0,0,5,0,0,0,1`]));

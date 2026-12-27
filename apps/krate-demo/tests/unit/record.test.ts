@@ -43,6 +43,10 @@ const TEST_PATHS: Readonly<Record<ArtifactKind, string>> = {
   subtitles: 'media/subtitles.srt',
   'assembly-config': 'render/assembly.json',
   'final-video': 'render/final-demo.mp4',
+  'published-assembly': 'publish/<key>/assembly.json',
+  'published-subtitles': 'publish/<key>/subtitles.srt',
+  'published-thumbnail': 'publish/<key>/thumbnail.jpg',
+  'published-video': 'publish/<key>/video.mp4',
 };
 
 const KINDS = Object.keys(TEST_PATHS) as ArtifactKind[];
@@ -56,10 +60,11 @@ function testPath(kind: ArtifactKind, key?: string): string {
   return template.replace('<key>', key);
 }
 
-/** The keys SC-003 records per kind: s1 and s2 for the replay kinds, n1 for voice, none for the unkeyed kinds. */
+/** The keys SC-003 records per kind: s1 and s2 for the replay kinds, n1 for voice, a preset for the published kinds, none for the unkeyed. */
 function keysOf(kind: ArtifactKind): readonly (string | undefined)[] {
   if (REPLAY_KINDS.includes(kind)) return DEMO_SEGMENTS;
   if (kind === 'voice-audio') return ['n1'];
+  if (kind.startsWith('published-')) return ['web'];
   return [undefined];
 }
 
@@ -76,7 +81,7 @@ function sha256Of(file: string): string {
   return createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 }
 
-/** A kind name outside the twelve, typed as a kind so the call compiles (the refusal is the runtime check). */
+/** A kind name outside the table, typed as a kind so the call compiles (the refusal is the runtime check). */
 function foreignKind(name: string): ArtifactKind {
   return name as ArtifactKind;
 }
@@ -218,8 +223,8 @@ describe('SC-003 twelve kinds', () => {
         expect(entry.gatedBy).toBeUndefined();
       }
     }
-    // Re-recording replaced the entries: still one per (kind, key) of the fixture.
-    expect(f.pm.entries()).toHaveLength(16);
+    // Re-recording replaced the entries: still one per (kind, key) of the fixture, which has no published file.
+    expect(f.pm.entries()).toHaveLength(kind.startsWith('published-') ? 17 : 16);
   });
 
   it('refuses parsed-documentation and approved-plan', async () => {

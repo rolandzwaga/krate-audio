@@ -10,8 +10,9 @@ manual and its catalog.
 The authoring pack holds this guide; `FORMAT.md`, the file format (every member, every action, how time works, every
 rule the checker applies, the limits and the report); `demo-file.schema.json`, the same format as a JSON Schema;
 `catalog.json`, every name a file for this plugin may use; and `examples/`, complete files the checker accepts for this
-plugin. The manual comes separately, from the person who asked you for the file. Where this guide illustrates
-something, it uses the fictional plugin of `FORMAT.md`, `example_synth`.
+plugin. After an update of the plugin it can also hold `changes.json`, what changed since an earlier version. The manual
+comes separately, from the person who asked you for the file. Where this guide illustrates something, it uses the
+fictional plugin of `FORMAT.md`, `example_synth`.
 
 ## What you are given
 
@@ -130,13 +131,37 @@ The rules:
 
 ## Demo types
 
-A demo file declares its type in `demoType`. One type has a template so far.
+A demo file declares its type in `demoType`. Each type has a section below that says whom it is for, which segments it has
+and in which order. The next paragraphs hold for all of them.
+
+**How long.** The length of a demonstration is the time its subject needs for its audience. Leave out every sentence and
+every sound that does not help the subject. There is no length to fill and none to stay under. A length in the request is
+a wish. When the request gives none, plan the segments first and write their sum into `targetDurationMs`. The only maximums
+are the technical ones in the catalog's `limits`.
+
+**Talk, then listen.** In this order the voice first says what the thing does. A `wait` with `"untilNarrationEnds": true`
+lasts until the voice has ended. Then the plugin plays alone, and its release ends. Only then does the next segment start,
+and the next voice with it. The wait ends no earlier than 300 ms after the recorded narration of its segment, because the
+program makes it longer when the recording needs it (see Capture markers and narration in `FORMAT.md`). Let it end no
+earlier than the narration's `estimatedDurationMs` after the segment's start, and let nothing that began before it still
+sound or move when it ends. An individual feature deep dive and a sound-design tutorial are built this way. The other
+types may use it but need not.
+
+**A change that a viewer can see.** Some types need such changes, each of another parameter. During the change, the page
+with the parameter's control is on screen from at least 0.1 seconds before the change starts until at least 0.6 seconds
+after it has ended, all in one segment. In that time nothing covers the control (no open popup, no expanded panel that lies
+over it), the same parameter has no other change, no preset loads, and no parameter that is not automatable is set. The
+change leaves the parameter clearly different from the value it had: a continuous one by at least 0.10, where 0 to 1 is the
+whole range, a stepped one by at least one step. After a preset load, a preset in the segment's `entry` included, or after a
+set of a parameter that is not automatable, the value of every other parameter is unknown: set the parameter once before
+you show its change. To show a page or a control, use a `select_page` or a `presentation` action. When the catalog's
+`elements` is empty, neither is possible: then only change the parameters.
 
 ### Short feature walkthrough
 
 Declare it with `demoType: "short_feature_walkthrough"`. This is the short form of a full feature walkthrough. It
-shows a few of the plugin's features, one after the other, each demonstrated, not explained. Its length comes from the
-request: set `targetDurationMs` to the approximate duration asked for, and plan the segments to fill it.
+shows a few of the plugin's features, one after the other, each demonstrated, not explained. This type needs a page or
+control shown, at least two different parameters changed, and at least two changes that a viewer can see.
 
 1. An opening segment that sets the scene: the sound the walkthrough starts from (the default, or a preset), played
    once, with no change. Its narration says what the video shows.
@@ -144,22 +169,144 @@ request: set `targetDurationMs` to the approximate duration asked for, and plan 
    segment's `featureIds`.
 3. A closing segment: the opening sound again, or a short phrase that sums up, under a narration entry that closes.
 
-For `example_synth`, a walkthrough of 22 seconds: an opening chord on the default sound (`pattern.chord_stab`); a
-filter segment (`feature.filter`) that holds a low note with `filter.cutoff` low and then opens it; an oscillator
-segment (`feature.oscillator`) that plays one note on the sine wave and the same note on the saw wave (`osc.wave`);
-and a closing segment that plays the opening chord again. The pack's `examples/` hold a complete walkthrough for the
-plugin you are writing for.
+For `example_synth`: an opening chord on the default sound (`pattern.chord_stab`); a filter segment (`feature.filter`) that
+shows the Filter page, holds a low note with `filter.cutoff` low and then opens it; an oscillator segment
+(`feature.oscillator`) that shows the Main page and plays one note on the sine wave and the same note on the saw wave
+(`osc.wave`); and a closing segment that plays the opening chord again. The pack's `examples/` hold a complete walkthrough
+for the plugin you are writing for.
 
-### Not yet templated
+### Product overview
 
-These types have no template and no `demoType` value yet:
+Declare it with `demoType: "product_overview"`. It introduces the plugin to a viewer who does not know it yet and wants to
+find out whether it is something for them. Begin each segment's ID with the name of its step, as in `highlight_bass`.
 
-- Product overview / introduction.
-- Individual feature deep dive.
-- Preset showcase.
-- Sound-design tutorial.
-- Short promotional clip.
-- New-version feature update.
+1. `opening`: what the plugin is for, said over its default sound.
+2. `highlight`: three to five characteristic sounds or features, one segment each. Say what the viewer hears, without
+   parameter detail.
+3. `closing`: what the plugin is for once more, in one sentence, over a sound the viewer knows by now.
+
+An outline for `example_synth`:
+
+- `opening`: the default sound with `pattern.chord_stab`, while the voice says what the plugin is for.
+- `highlight_bass`: the preset `preset.bass.round` with `pattern.low_pulse`.
+- `highlight_pad`: one held chord on the preset `preset.pad.wide`.
+- `highlight_filter`: one held chord that goes from dark to bright. The voice names the filter, not the cutoff.
+- `closing`: the opening chord again.
+
+### Full feature walkthrough
+
+Declare it with `demoType: "full_feature_walkthrough"`. It is for a viewer who wants to see all of the plugin, feature by
+feature. This type needs a page or control shown, at least two different parameters changed, and at least two changes that a
+viewer can see. Begin each segment's ID with the name of its step, as in `feature_filter`.
+
+1. `opening`: the opening sound, played once, with no change.
+2. `feature`: one segment for each of the catalog's `features` that the request does not exclude, in the order of the
+   plugin's pages. Each is a baseline and a change, and names its feature in `featureIds`.
+3. `closing`: the opening sound again. The voice names the features left out, or says that there are none.
+
+An outline for `example_synth`:
+
+- `opening`: the default sound with `pattern.chord_stab`.
+- `feature_oscillator`: the Main page, where the editor opens. One note on the sine wave, then the same note on the saw wave
+  (`osc.wave`).
+- `feature_filter`: the Filter page. A held low note while `filter.cutoff` opens.
+- `closing`: the opening chord again. Both features were shown, so the voice says that none is left out.
+
+### Individual feature deep dive
+
+Declare it with `demoType: "feature_deep_dive"`. It is for a user of the plugin who wants to understand one feature
+thoroughly. This type needs a page or control shown, at least two different parameters changed, and at least two changes
+that a viewer can see. Begin each segment's ID with the name of its step, as in `parameter_cutoff`.
+
+Order every segment that explains something as talk, then listen: the voice describes the function, a `wait` with
+`"untilNarrationEnds": true` follows, the plugin plays alone, its release ends, and only then does the next segment start.
+Nothing carries over from one segment to the next, so give each its starting values in its `entry`.
+
+1. `start`: the feature alone, at its starting value.
+2. `parameter`: one segment for each of its important parameters. The voice says what the parameter does; then it changes
+   while a note sounds.
+3. `together`: two or three of the parameters together, in a musical phrase.
+4. `comparison`: the sound of the start, then the sound the changes lead to, on the same notes.
+
+An outline for `example_synth`, on the filter, with the Filter page on screen throughout:
+
+- `start`: a low note at the filter's default setting.
+- `parameter_cutoff`: the same note while `filter.cutoff` opens.
+- `parameter_resonance`: the same note while `filter.resonance` rises.
+- `together`: `pattern.low_pulse`, repeated, while both parameters move.
+- `comparison`: the note at the default setting, then the same note with both changes.
+
+### Preset showcase
+
+Declare it with `demoType: "preset_showcase"`. It is for a viewer who wants to know how the plugin's presets sound and to
+choose among them. No parameter change is needed. Begin each segment's ID with the name of its step, as in `preset_wide`.
+
+1. `preset`: one segment per preset of the plugin, loaded in the segment's `entry`. The voice says its name and its
+   character in one sentence; then a phrase that suits it plays. The same phrase may be used for several presets, so that
+   they can be compared.
+
+An outline for `example_synth`:
+
+- `preset_round`: `preset.bass.round`, one sentence, then a phrase of three notes.
+- `preset_wide`: `preset.pad.wide`, one sentence, then the same phrase.
+
+### Sound-design tutorial
+
+Declare it with `demoType: "sound_design_tutorial"`. It is for a user of the plugin who wants to build a sound and to know
+why each step is taken. This type needs a page or control shown, at least two different parameters changed, and at least two
+changes that a viewer can see. Begin each segment's ID with the name of its step, as in `build_cutoff`.
+
+Order every `build` segment as talk, then listen: the voice describes the decision, a `wait` with
+`"untilNarrationEnds": true` follows, the plugin plays alone, its release ends, and only then does the next segment start.
+Nothing carries over from one segment to the next, so repeat the decisions made so far in each segment's `entry`.
+
+1. `result`: the finished sound, first of all, so that the viewer knows where the tutorial goes.
+2. `build`: the way there from a starting point that the voice names (the default sound, or a preset), one decision per
+   segment.
+3. `final`: the finished sound again.
+
+An outline for `example_synth`, a ringing bass that starts from the default sound:
+
+- `result`: the finished bass with `pattern.low_pulse`.
+- `build_wave`: on the Main page, a low note on the sine wave of the default sound, then on the saw wave (`osc.wave`).
+- `build_cutoff`: on the Filter page, a held low note while `filter.cutoff` goes down.
+- `build_resonance`: the same note while `filter.resonance` rises.
+- `final`: the finished bass again.
+
+### Short promotional clip
+
+Declare it with `demoType: "promotional_clip"`. It is for a viewer who has never heard of the plugin and should become
+curious. The sound does the work: the voice says at most one short sentence per segment, and promises nothing that the
+manual or the catalog does not say. Begin each segment's ID with the name of its step, as in `moment_bass`.
+
+1. `hook`: sound within the first second.
+2. `moment`: the strongest two to four moments, one segment each.
+3. `name`: the plugin's name, at the end.
+
+An outline for `example_synth`:
+
+- `hook`: a chord on `preset.pad.wide`, at once.
+- `moment_bass`: `pattern.low_pulse` on `preset.bass.round`.
+- `moment_filter`: a chord that opens from dark to bright.
+- `name`: the default sound with `pattern.chord_stab`, while the voice says "Example Synth".
+
+### New-version feature update
+
+Declare it with `demoType: "feature_update"`. It is for a user of an earlier version who wants to know what is new. Take what
+is new from `changes.json` when the pack has it, and from the manual (see Reading changes.json). When the new thing is a
+parameter, this type needs a page or control shown, at least two different parameters changed, and at least two changes that
+a viewer can see. Begin each segment's ID with the name of its step, as in `change_resonance`.
+
+1. `news`: what is new, in one or two sentences.
+2. `change`: one segment for each new or changed thing. Show it as you would show a feature: a baseline, then the new thing.
+3. `closing`: the new things named once more.
+
+An outline for `example_synth`, for a version whose manual describes the resonance and the triangle wave as new:
+
+- `news`: the default sound with `pattern.chord_stab`, while the voice names both.
+- `change_resonance`: the Filter page. A held low note while `filter.resonance` rises.
+- `change_wave`: the Main page. One note on the sine wave, then the same note on the triangle wave (`osc.wave`).
+- `closing`: the opening chord again.
 
 ## Reading catalog.json
 
@@ -327,6 +474,28 @@ elements to show the viewer where the thing you talk about is.
 
 For `example_synth`, the element `filter.cutoff_control` has the `parent` `main.filter_tab`: it can be highlighted only
 while that tab is selected, and the time to highlight it is while `filter.cutoff`, its related parameter, changes.
+
+### Reading changes.json
+
+A pack written after an update of the plugin can hold `changes.json`: what differs between an earlier version of the plugin
+and the one in `catalog.json`. Use it to see what is new, and what an older demo file can no longer rely on. The manual, not
+this file, explains a change: say in the narration only what the manual or the catalog says about it.
+
+- `from` and `to` are the two versions, each with its `pluginVersion` and the `snapshotSha256` of its catalog. The
+  `snapshotSha256` in `to` equals the `sha256` of your catalog's `snapshot`.
+- `changes` is the list, one line per change. `entity` says what kind of entry it is, `id` which one, and `change` what
+  happened: an `added` entry is new, a `removed` one no longer exists, a `renamed` one has another name, a `changed` one
+  differs in its `member`, where the line has one. A line's own `from` and `to` are the old and the new content.
+- A `value` line is about one step of a stepped parameter: its `id` is the parameter's, and its `name` is the
+  step's (the old name, except for an added step).
+- A `midi` line has no `id`. Its `member` says which list differs, `controllers` (`midiControllers` in your catalog) or
+  `programs` (`midiPrograms`), and its `from` and `to` are the whole lists. Do not read it as a change of everything in
+  them: compare the entry of the controller you use, or of the programs on your channel. The number `target` may differ
+  without any change to the controller.
+- A change of a description or of another text changes no sound.
+
+To bring an older demo file up to date, look up in `changes` every name the file uses, and check each one you find against
+the manual and your catalog. When the file suits the new version, set its `pluginVersion` to that version.
 
 ## The validation round trip
 

@@ -108,12 +108,26 @@
 10. **Timeouts under load** (as Phase 25, correction 12): a case whose only failure is a timeout is run again alone, its whole file, once. When it passes, it is reported as load
     and counted green. No limit is raised, and the user's own processes are never stopped.
 
+11. **Four test files the plan missed (main loop, 2026-12-27; the stop of T024 and T025).** They hold a full table over the commands or the artifact kinds, so they
+    follow T024 and T025. The main loop edited them: `tests/helpers/workflow-chain.ts` (`catalog-diff` belongs to no step), `tests/helpers/fixture-project.ts` and
+    `tests/unit/record.test.ts` (the paths of the four published kinds; a recorded one is the 17th entry beside the fixture's 16), `tests/unit/assembly-cli.test.ts` (the
+    usage line of `export` with ` [--preset <id>]`). No assertion is loosened. T100 lists them in `EV/test-edits.md`. T024 and T025 are done.
+    **The same rule for later tasks:** a test file or test helper outside a task's list that must follow only because a table over all commands, kinds, rules, entities or
+    schemas got a new row, or because it pins a text this phase changes on purpose, may be edited by the task or by the gate's fixer. The assertion stays as strict as it was, and the
+    edit gets its row for `EV/test-edits.md`. Two parallel tasks that need the same file leave it to the gate's fixer.
+12. **T031 also writes the three pinned texts** `tests/fixtures/demo-files/rules/<rule>/reject.txt` with `npm run pin:reports` (`report-text.test.ts`), and only those three may change.
+13. **Three evidence scripts of Phases 16 and 18 follow the four published kinds (main loop, 2026-12-27; after the build).**
+    `planted-project.test.mjs` and `acceptance-checks.mjs` of Phase 16 and `lane-h18.mjs` of Phase 18 walked over every artifact kind, so they
+    asked for the files of a preset export in a project that has none. Four test files were red. The scripts now leave out the kinds that are keyed by a
+    publishing preset; the twelve other kinds are asked for as before, and `lane-h18.mjs` still judges the state of a published file that exists. Phase 26
+    uses these scripts again. The tests' assertions are unchanged, and the twelve is now stated. All 41 test files of Phases 16, 17, 18, 22 and 25 pass.
+
 ### Expected reds, by gate
 
 | After | Red and expected | Anything else red |
 |---|---|---|
 | G1, G2 | none | a defect |
-| G3 | `validator-rules.test.ts`: the cases that need the fixture folders of `narration_wait_not_quiet`, `narration_wait_too_short`, `narration_wait_missing` (T031). `authoring-doc.test.ts`: the cases that find a `demoType` value without a template (T032). By an assertion, never as a load error | a defect |
+| G3 | `validator-rules.test.ts`: the cases that need the fixture folders of `narration_wait_not_quiet`, `narration_wait_too_short`, `narration_wait_missing` (T031). `authoring-doc.test.ts`: the cases that find a `demoType` value without a template (T032). By an assertion, never as a load error. `report-text.test.ts`: four cases ("SC-006 pinned renderings", "SC-006 every rule pin shows its rule...", "SC-011 every report validates against the report schema", "FR-045 determinism"), because they walk the same missing fixture folders (T031); two of them fail with ENOENT, and that is accepted | a defect |
 | G4 | none | a defect |
 | G5 | `authoring-examples-types.test.ts`, `authoring-examples-profundum.test.ts`, `authoring-pack-profundum.test.ts`: the seven `type-*.json` are missing (T072 to T075). By an assertion | a defect |
 | G6 to G9 | none | a defect |

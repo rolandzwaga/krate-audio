@@ -1,8 +1,9 @@
 // The rule registry (specs/krate-demo-phase7/plan.md section 3.3, PD17; spec FR-033; specs/krate-demo-phase12/plan.md
-// section 3.8; specs/krate-demo-phase25/plan.md section 3.12). The 60 rule IDs: 51 errors, 7 warnings, 2 review items. `action_failed` is not in the registry (DS9): it is a run-time finding.
+// section 3.8; specs/krate-demo-phase25/plan.md section 3.12; specs/krate-demo-phase22/plan.md section 3.1). For the
+// rules and their number see `RULES`. `action_failed` is not in the registry (DS9): it is a run-time finding.
 
 export type RuleId =
-  // Errors (51).
+  // Errors.
   | 'file_too_large' | 'not_json' | 'schema_version_unsupported' | 'schema_violation' | 'noncanonical_name'
   | 'plugin_mismatch' | 'plugin_version_incompatible'
   | 'unknown_parameter' | 'parameter_read_only' | 'ramp_not_automatable' | 'value_out_of_range' | 'not_a_step_value'
@@ -14,14 +15,15 @@ export type RuleId =
   | 'missing_note_off' | 'note_past_segment_end' | 'pedal_not_released'
   | 'segments_out_of_order' | 'segments_overlap' | 'contradictory_parameter' | 'transition_past_segment_end'
   | 'transition_crosses_state_change' | 'settle_too_short' | 'duplicate_marker' | 'segment_not_ended'
-  | 'duration_out_of_limits'
+  | 'duration_out_of_limits' | 'narration_wait_not_quiet'
   | 'run_configuration_unsupported' | 'plugin_has_no_event_input' | 'plugin_has_no_audio_output'
   | 'unknown_narration_segment' | 'unknown_demo_segment' | 'narration_link_mismatch' | 'duplicate_id' | 'unsafe_key'
   | 'unknown_reference' | 'unknown_feature' | 'provenance_out_of_bounds'
-  // Warnings (7).
+  // Warnings.
   | 'plugin_version_differs' | 'run_differs_from_target' | 'too_many_simultaneous_changes' | 'feature_not_demonstrated'
-  | 'change_not_heard' | 'narration_overruns_segment' | 'controller_not_returned'
-  // Review (2).
+  | 'change_not_heard' | 'narration_overruns_segment' | 'narration_wait_too_short' | 'narration_wait_missing'
+  | 'controller_not_returned'
+  // Review.
   | 'needs_review' | 'unreferenced_narration';
 export type Severity = 'error' | 'warning' | 'review';
 export type RulePhase = 'bytes' | 'version' | 'schema' | 'semantic' | 'quality';
@@ -34,7 +36,7 @@ export interface RuleDef {
   readonly fixHint: string;            // the default fix hint; a finding may name the canonical form or value
 }
 
-/** One row; `needsContext` last because only eleven rules set it. */
+/** One row; `needsContext` last because few rules set it. */
 function rule(
   id: RuleId, severity: Severity, phase: RulePhase, planCheck: number | null, constraint: number | null,
   trigger: string, fixHint: string, needsContext = false,
@@ -176,6 +178,9 @@ export const RULES: readonly RuleDef[] = Object.freeze([
   rule('segment_not_ended', 'error', 'semantic', 12, null,
     'A note\'s release (its note-off plus the plugin\'s tail, or `releaseAllowanceMs` when the tail is not known) ends after the segment\'s final cursor.',
     'End the segment with a `wait` long enough for the release to finish.'),
+  rule('narration_wait_not_quiet', 'error', 'semantic', null, null,
+    'At the end of a `wait` with `"untilNarrationEnds": true`, something that began before the wait goes on: a note still sounds (also one that the sustain pedal holds), a ramp or sweep still runs, a controller still moves, or a must-complete action or a `program_change` still settles.',
+    'Let it end before the wait ends: start what the message names earlier, make it shorter, or make the wait longer.'),
   // Check 13: durations.
   rule('duration_out_of_limits', 'error', 'semantic', 13, 5,
     'A duration is outside its limit: a wait, ramp, sweep, note, segment or the whole run.',
@@ -239,6 +244,12 @@ export const RULES: readonly RuleDef[] = Object.freeze([
   rule('narration_overruns_segment', 'warning', 'quality', null, null,
     'A narration entry\'s `estimatedDurationMs` exceeds the time from its segment\'s start to the next segment\'s start (for the last segment, its duration).',
     'Shorten the narration text, or lengthen the segment.'),
+  rule('narration_wait_too_short', 'warning', 'quality', null, null,
+    'A narration entry\'s `estimatedDurationMs` exceeds the time from its segment\'s start to the end of the segment\'s first `wait` with `"untilNarrationEnds": true`.',
+    'Make that wait longer, or shorten the narration text.'),
+  rule('narration_wait_missing', 'warning', 'quality', null, null,
+    'The `demoType` is `feature_deep_dive` or `sound_design_tutorial`, whose segments talk first and then let the viewer listen, but no segment has a `wait` with `"untilNarrationEnds": true` after which a note starts.',
+    'Order a segment as talk, then listen: the voice explains, a `wait` with `"untilNarrationEnds": true` lasts until it has ended, then the notes play alone, and their release ends before the next segment starts.'),
   rule('controller_not_returned', 'warning', 'semantic', null, null,
     'After its last movement in the segment a controller is not at its default, the `default` that `midiControllers` of the catalog gives. A pedal that is down is `pedal_not_released` instead.',
     'Move the controller back to its default before the segment ends; `allowed` states the value.'),

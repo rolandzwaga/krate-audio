@@ -11,6 +11,8 @@ export interface Placement extends Size { readonly x: number; readonly y: number
 export interface Format extends Size {
   readonly frameRate: number; readonly videoCodec: 'h264' | 'hevc'; readonly videoPreset: 'medium' | 'veryfast';
   readonly crf: number; readonly audioCodec: 'aac'; readonly audioRate: number; readonly audioBitRate: number;
+  /** Only in an export with a preset: the file has no edit list. */
+  readonly editList?: false;
 }
 /** Every setting of `render-configuration.json` with the value in effect. */
 export interface EffectiveSettings {
@@ -71,6 +73,8 @@ export interface AssemblyInput {
   readonly recordings: ReadonlyMap<string, SegmentRecording>;
   readonly settings: EffectiveSettings;
   readonly narrationTrack: NamedFile;
+  /** Only for an export with a preset. */
+  readonly publishing?: { readonly audioBitRate: number };
 }
 /** `path` is relative to the project folder, with `/`. */
 export interface NamedFile { readonly path: string; readonly sha256: string }
@@ -103,13 +107,25 @@ export interface RenderResult {
   readonly ffmpegVersion: string; readonly warnings: readonly string[];
 }
 
+/** The thumbnail of a published video: one source frame and the title on the video's canvas. */
+export interface ThumbnailPlan {
+  readonly source: NamedFile; readonly sourceFrameRate: number; readonly sourceFrame: number; readonly canvas: Size;
+  readonly placement: Placement; readonly title: DrawnText | null; readonly background: string; readonly font: string;
+}
+export interface ThumbnailJob extends Omit<RenderJob, 'assemblyPath' | 'onProgress'> { readonly plan: ThumbnailPlan }
+
 export type RecordedAssembly =
   | { readonly kind: 'none' }
   | { readonly kind: 'readable'; readonly assembly: Assembly }
   | { readonly kind: 'other_version'; readonly found: string }
   | { readonly kind: 'unreadable'; readonly message: string };
 export interface StaleArtifact {
-  readonly kind: 'subtitles' | 'assembly-config' | 'final-video'; readonly reason: string;
+  readonly kind:
+    | 'subtitles' | 'assembly-config' | 'final-video'
+    | 'published-assembly' | 'published-subtitles' | 'published-thumbnail' | 'published-video';
+  /** The preset ID of a published file. */
+  readonly key?: string;
+  readonly reason: string;
 }
 
 /**
@@ -125,4 +141,8 @@ export interface VideoCompositor {
   render(job: RenderJob): Promise<RenderResult>;
   /** What `status` reports as stale (FR-062, FR-071). Phase 16's stale check uses it too. */
   staleArtifacts(recorded: RecordedAssembly, now: EffectiveSettings): readonly StaleArtifact[];
+  /** Pure: the frame, the title and their places. */
+  planThumbnail(input: AssemblyInput): ThumbnailPlan;
+  /** Reads the recording that the plan names, nothing else. Rejects with AssemblyError. */
+  renderThumbnail(job: ThumbnailJob): Promise<void>;
 }

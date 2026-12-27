@@ -4,6 +4,7 @@
 // counts and the covering relation, and no file names a machine, a user or a drive path.
 // Seraphis listens to no controller and has no program (specs/krate-demo-phase25/tasks.md T073), so its pack has none of
 // Profundum's five controller examples.
+// The examples of the seven demo types are Profundum's alone (specs/krate-demo-phase22/spec.md FR-007).
 // The exporter refuses a plugin without examples; `packOf` turns that refusal into a failed assertion of each case.
 
 import * as fs from 'node:fs';
@@ -21,6 +22,7 @@ import { PackError } from '../../src/authoring/errors.ts';
 import { writePack } from '../../src/authoring/write-pack.ts';
 import { readSnapshot } from '../../src/metadata/snapshot.ts';
 import { sha256Hex } from '../../src/project/hash.ts';
+import { DEMO_TYPES } from '../../src/validator/demo-types.ts';
 import { tables } from '../../src/validator/tables.ts';
 import { DEMO_FILES_DIR } from '../helpers/demo-files.ts';
 import { listTree } from '../helpers/listing.ts';
@@ -44,6 +46,8 @@ const MIDI_EXAMPLES = [
   'action-midi-pitch_bend.json',
   'action-midi-sustain_pedal.json',
 ];
+/** The examples of the demo types, one per type but `short_feature_walkthrough` (Phase 22 FR-007). */
+const TYPE_EXAMPLES = DEMO_TYPES.filter((type) => type !== 'short_feature_walkthrough').map((type) => `type-${type}.json`);
 /** The `midi` actions that need a controller or a program of the plugin. */
 const PLUGIN_MIDI_ACTIONS = ['aftertouch', 'control_change', 'mod_wheel', 'pitch_bend', 'program_change', 'sustain_pedal'];
 /** FR-012: what the open drawer covers, written out by hand. */
@@ -150,9 +154,11 @@ describe('export-pack (the Seraphis pack beside the Profundum pack, T081)', () =
     expect(outside(packOf('seraphis'))).toEqual(expected);
   });
 
-  it("SC-011 the pack has the 23 examples: Profundum's 26 without the five controller files, expand and collapse, byte for byte", () => {
+  it("SC-011 the pack has the 23 examples: Profundum's 26 without the five controller files, expand and collapse, no type example, byte for byte", () => {
     const seraphis = packOf('seraphis');
-    const profundum = exampleNames(packOf('profundum'));
+    const all = exampleNames(packOf('profundum'));
+    expect(all.filter((name) => name.startsWith('type-'))).toEqual([...TYPE_EXAMPLES].sort(ordinal));
+    const profundum = all.filter((name) => !TYPE_EXAMPLES.includes(name));
     expect(profundum).toHaveLength(26);
     const shared = profundum.filter((name) => !MIDI_EXAMPLES.includes(name));
     expect(shared).toHaveLength(21);

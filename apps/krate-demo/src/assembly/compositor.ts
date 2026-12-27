@@ -11,6 +11,7 @@ import { runTool } from './ffmpeg.ts';
 import type { RunTool } from './ffmpeg.ts';
 import type { VideoCompositor } from './index.ts';
 import { renderAssembly } from './render.ts';
+import { planThumbnail, renderThumbnail } from './thumbnail.ts';
 
 /** `deps` is for tests: no command, project file or environment variable can reach it. */
 export function createVideoCompositor(
@@ -24,5 +25,7 @@ export function createVideoCompositor(
     build: (input) => buildAssembly(input),
     render: (job) => renderAssembly(job, { run, clock, fs }),
     staleArtifacts: (recorded, now) => staleArtifacts(recorded, now),
+    planThumbnail: (input) => planThumbnail(input),
+    renderThumbnail: (job) => renderThumbnail(job, { run, clock, fs }),
   };
 }

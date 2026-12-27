@@ -1,5 +1,5 @@
 // The assembly's reader and writer (specs/krate-demo-phase15/tasks.md T020; plan section 3.6): `readAssembly`,
-// `requireAssembly` and `assemblyText` (FR-021, FR-071).
+// `requireAssembly` and `assemblyText` (FR-021, FR-071). The problem of a publishing preset: Phase 22, T022 (FR-042).
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 
 import { AssemblyError } from '../../src/assembly/errors.ts';
 import type { Assembly } from '../../src/assembly/index.ts';
-import { assemblyText, readAssembly, requireAssembly } from '../../src/assembly/schemas.ts';
+import { assemblyText, publishingPresetProblem, readAssembly, requireAssembly } from '../../src/assembly/schemas.ts';
 import { ASSEMBLY_PATH, writeAssemblyFolder } from '../helpers/assembly-files.ts';
 import { useTempDir } from '../helpers/temp-dir.ts';
 
@@ -118,5 +118,43 @@ describe('assemblyText', () => {
   it.each(fixtures('valid'))('%s comes back equal', (name) => {
     const assembly = requireAssembly(fixture('valid', name));
     expect(readAssembly(assemblyText(assembly))).toEqual({ kind: 'readable', assembly });
+  });
+});
+
+describe('publishingPresetProblem', () => {
+  const PUBLISHING = path.join(import.meta.dirname, '..', '..', 'publishing');
+  const preset = (): Record<string, unknown> =>
+    JSON.parse(fs.readFileSync(path.join(PUBLISHING, 'youtube.json'), 'utf8')) as Record<string, unknown>;
+  const output = (width: number, height: number) => ({ size: { width, height }, frameRate: 60, codec: 'h264' });
+
+  it.each(fs.readdirSync(PUBLISHING))('%s has none', (name) => {
+    expect(publishingPresetProblem(JSON.parse(fs.readFileSync(path.join(PUBLISHING, name), 'utf8')))).toBeNull();
+  });
+
+  it.each([
+    ['16:9', 1080, 1920, '1280 x 720, 1920 x 1080, 2560 x 1440'],
+    ['9:16', 1920, 1080, '1080 x 1920'],
+    ['1:1', 1080, 1350, '1080 x 1080'],
+  ])('shape %s with %i x %i: the message names the shape and its sizes', (aspectRatio, width, height, sizes) => {
+    expect(publishingPresetProblem({ ...preset(), aspectRatio, output: output(width, height) }))
+      .toEqual({ pointer: '/output/size', message: `must be one of ${sizes} for the shape ${aspectRatio}` });
+  });
+
+  it.each<[string, Record<string, unknown>, string, string]>([
+    ['an unknown shape', { aspectRatio: '4:5' }, '/aspectRatio', 'must be "16:9" or must be "9:16" or must be "1:1"'],
+    ['no shape', { aspectRatio: undefined }, '', "must have required property 'aspectRatio'"],
+    ['an output that is no object', { output: '1080p' }, '/output', 'must be object'],
+    ['an output without a size', { output: { frameRate: 60, codec: 'h264' } }, '/output', "must have required property 'size'"],
+    ['a member that only the project has', { drawSubtitles: true }, '/drawSubtitles', 'is not a known member'],
+    ['another audio bit rate', { audioBitRate: 192_000 }, '/audioBitRate', 'must be one of [128000,256000,384000]'],
+  ])('%s', (_name, members, pointer, message) => {
+    const value: unknown = JSON.parse(JSON.stringify({ ...preset(), ...members }));
+    expect(publishingPresetProblem(value)).toEqual({ pointer, message });
+  });
+
+  it('the version is read before any other member', () => {
+    expect(publishingPresetProblem({ schemaVersion: 2, shape: 'unknown' }))
+      .toEqual({ pointer: '/schemaVersion', message: 'schemaVersion 2, this build reads 1' });
+    expect(publishingPresetProblem([])).toEqual({ pointer: '', message: 'not a JSON object' });
   });
 });

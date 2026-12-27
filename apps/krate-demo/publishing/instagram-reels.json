@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "instagram-reels",
+  "destination": "Instagram Reels",
+  "output": { "size": { "width": 1080, "height": 1920 }, "frameRate": 30, "codec": "h264" },
+  "aspectRatio": "9:16",
+  "audioBitRate": 128000,
+  "targetLufs": -14,
+  "truePeakDbtp": -1,
+  "maxDurationMs": 900000,
+  "source": {
+    "urls": ["https://developers.facebook.com/docs/instagram-platform/instagram-graph-api/reference/ig-user/media"],
+    "readOn": "2026-12-26",
+    "note": "The loudness and the true peak are choices of this application: no official target was found."
+  }
+}

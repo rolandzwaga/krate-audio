@@ -12,9 +12,11 @@ function componentsOf(version: string): readonly number[] {
 }
 
 /** Compares two dotted versions component by component, missing components 0: negative, 0 or positive. */
-function compareVersions(a: readonly number[], b: readonly number[]): number {
-  for (let i = 0; i < Math.max(a.length, b.length); i++) {
-    const d = (a[i] ?? 0) - (b[i] ?? 0);
+export function compareVersions(a: string, b: string): number {
+  const left = componentsOf(a);
+  const right = componentsOf(b);
+  for (let i = 0; i < Math.max(left.length, right.length); i++) {
+    const d = (left[i] ?? 0) - (right[i] ?? 0);
     if (d !== 0) return d;
   }
   return 0;
@@ -45,7 +47,7 @@ export function identityFindings(input: FamilyInput): readonly Finding[] {
   if (!input.valid(versionPath) || typeof fileVersion !== 'string') return findings;
   const file = componentsOf(fileVersion);
   const built = componentsOf(build);
-  const order = compareVersions(file, built);
+  const order = compareVersions(fileVersion, build);
   if (order === 0) return findings;
   const parts = { value: fileVersion, allowed: { values: [build] }, fixHint: `Set \`pluginVersion\` to "${build}" and check the actions against that build's catalog.` };
   if ((file[0] ?? 0) !== (built[0] ?? 0) || order > 0) {

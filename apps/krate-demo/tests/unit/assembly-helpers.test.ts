@@ -5,18 +5,24 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-import { WORK_DIR } from '../../src/assembly/constants.ts';
+import { PUBLISH_WORK_DIR, WORK_DIR } from '../../src/assembly/constants.ts';
 import type { ToolEnd, ToolJob } from '../../src/assembly/ffmpeg.ts';
 import { readWav } from '../../src/capture/wav.ts';
 import { systemClock } from '../../src/host/clock.ts';
 import { sha256Hex } from '../../src/project/hash.ts';
+import { DEMO_TYPES } from '../../src/validator/demo-types.ts';
+import { validateDemo } from '../../src/validator/gate.ts';
+import type { DemoFileAction } from '../../src/validator/types.ts';
 import { ASSEMBLY_PATH, writeAssemblyFolder } from '../helpers/assembly-files.ts';
 import type { AssemblyFolder } from '../helpers/assembly-files.ts';
+import { demoBytes, exampleContext } from '../helpers/demo-files.ts';
 import { fakeFfmpeg } from '../helpers/fake-ffmpeg.ts';
 import type { FakeFfmpeg, FfmpegCallKind, ProbeAnswer } from '../helpers/fake-ffmpeg.ts';
 import { runtimeImportGraph, runtimeSpecifiers } from '../helpers/import-graph.ts';
 import { listTree } from '../helpers/listing.ts';
 import { useTempDir } from '../helpers/temp-dir.ts';
+import { typeDemo } from '../helpers/type-demos.ts';
+import type { NarrationWaits } from '../helpers/type-demos.ts';
 
 const START = ['-hide_banner', '-nostdin', '-y', '-v', 'error', '-progress', 'pipe:1'];
 const RAW = ['-f', 'f32le', '-ar', '48000', '-ac', '2'];
@@ -58,6 +64,35 @@ function argsOf(kind: FfmpegCallKind): readonly string[] {
   const call = CALLS.find((c) => c.kind === kind);
   if (call === undefined) throw new Error(`no call of kind ${kind}`);
   return call.args;
+}
+
+/** The calls of specs/krate-demo-phase22/plan.md section 3.8, "Thumbnail". */
+const THUMBNAIL = [...START, ...ONLY_FILES, '-f', 'matroska', '-i', '../../media/segments/cutoff/screen-recording.mkv',
+  '-/filter_complex', 'graph.txt', '-map', '[v]', '-frames:v', '1', '-c:v', 'mjpeg', '-q:v', '2', '-f', 'image2', '-update', '1',
+  'thumbnail.jpg'];
+const THUMBNAIL_PROBE = ['-v', 'error', ...ONLY_FILES, '-f', 'image2', '-show_streams', '-of', 'json', 'thumbnail.jpg'];
+const THUMBNAIL_DECODE = [...START, '-xerror', ...ONLY_FILES, '-f', 'image2', '-i', 'thumbnail.jpg', ...NO_OUTPUT];
+const THUMBNAIL_GRAPH = '[0:v]trim=start_frame=3:end_frame=4,pad=1080:1920:0:480:color=0x141414,ass=filename=text.ass[v]';
+
+/** What a render without an edit list has beside the arguments of today (plan section 3.8, "No edit list"). */
+const SETTS = ['-bsf:a', 'setts=duration=min(DURATION\\,215744-PTS)'];
+const NO_EDIT_LIST = ['-use_editlist', '0'];
+const OFFSETS = ['-movflags', '+faststart+negative_cts_offsets'];
+const renderWith = (...more: readonly (readonly string[])[]): readonly string[] =>
+  [...argsOf('render').slice(0, -1), ...more.flat(), 'video.mp4'];
+
+/** The path of every box in the file, a child after its parent. */
+function boxesIn(data: Buffer, parent = ''): readonly string[] {
+  const boxes: string[] = [];
+  for (let at = 0; at < data.length;) {
+    const size = data.readUInt32BE(at);
+    if (size < 8 || at + size > data.length) throw new Error(`a box of ${String(size)} bytes at ${String(at)}`);
+    const name = `${parent}${data.toString('latin1', at + 4, at + 8)}`;
+    boxes.push(name);
+    if (/(^|\/)(moov|trak|edts)$/.test(name)) boxes.push(...boxesIn(data.subarray(at + 8, at + size), `${name}/`));
+    at += size;
+  }
+  return boxes;
 }
 
 describe('the assembly helpers', () => {
@@ -169,6 +204,90 @@ describe('the assembly helpers', () => {
     expect(await render('three', (work) => {
       fs.writeFileSync(path.join(work, 'text.ass'), 'other text');
     })).not.toBe(first);
+  });
+
+  it('it names the calls of a thumbnail, writes its file and answers ffprobe with the canvas size', async () => {
+    const { work, projectDir } = folderWithWork();
+    fs.rmSync(path.join(projectDir, ASSEMBLY_PATH)); // a thumbnail is made without one
+    fs.writeFileSync(path.join(work, 'graph.txt'), THUMBNAIL_GRAPH);
+    const edited: string[] = [];
+    const fake = fakeFfmpeg({ editProbe: (_answer, kind) => {
+      edited.push(kind);
+    } });
+    expect(await start(fake, work, THUMBNAIL_PROBE)).toMatchObject({ exitCode: 1 }); // no file yet
+
+    const before = fs.readdirSync(work);
+    expect(await start(fake, work, THUMBNAIL)).toMatchObject({ ended: 'exit', exitCode: 0, stderrTail: '' });
+    expect(fs.readdirSync(work).filter((name) => !before.includes(name))).toEqual(['thumbnail.jpg']);
+    const end = await start(fake, work, THUMBNAIL_PROBE);
+    expect((JSON.parse(end.stdout) as ProbeAnswer).streams).toMatchObject([
+      { codec_type: 'video', codec_name: 'mjpeg', width: 1080, height: 1920, pix_fmt: 'yuvj420p' }]);
+    expect(await start(fake, work, THUMBNAIL_DECODE)).toMatchObject({ ended: 'exit', exitCode: 0, stderrTail: '' });
+    expect(fake.calls.map((call) => call.kind))
+      .toEqual(['thumbnail probe', 'thumbnail', 'thumbnail probe', 'thumbnail decode']);
+    expect(edited).toEqual(['thumbnail probe']);
+
+    fs.rmSync(path.join(work, 'text.ass'));
+    expect((await start(fake, work, THUMBNAIL)).stderrTail).toContain('text.ass');
+  });
+
+  it('a render for `editList: false` is an MP4 without an edit list, refused without one of its three arguments', async () => {
+    const { work, projectDir, assembly } = folderWithWork();
+    fs.writeFileSync(path.join(work, 'audio.m4a'), 'a');
+    fs.writeFileSync(path.join(projectDir, ASSEMBLY_PATH),
+      JSON.stringify({ ...assembly, format: { ...assembly.format, editList: false } }));
+    const video = path.join(work, 'video.mp4');
+    const fake = fakeFfmpeg();
+    for (const [missing, args] of [
+      ['setts', renderWith(NO_EDIT_LIST, OFFSETS)],
+      ['-use_editlist 0', renderWith(SETTS, OFFSETS)],
+      ['-use_editlist 0', renderWith(SETTS, ['-use_editlist', '1'], OFFSETS)],
+      ['negative_cts_offsets', renderWith(SETTS, NO_EDIT_LIST, ['-movflags', '+faststart'])],
+    ] as const) {
+      await expect(start(fake, work, args)).rejects.toThrow(missing);
+      expect(fs.existsSync(video)).toBe(false);
+    }
+
+    expect(await start(fake, work, renderWith(SETTS, NO_EDIT_LIST, OFFSETS))).toMatchObject({ exitCode: 0, lastFrame: 271 });
+    const first = fs.readFileSync(video);
+    const boxes = boxesIn(first);
+    expect(boxes.filter((name) => !name.includes('/'))).toEqual(['ftyp', 'moov', 'mdat']);
+    expect(boxes.filter((name) => name === 'moov/trak')).toHaveLength(2);
+    expect(boxes.filter((name) => name.includes('elst'))).toEqual([]);
+    // This one stands for its inputs too.
+    fs.writeFileSync(path.join(work, 'text.ass'), 'other text');
+    await start(fake, work, renderWith(SETTS, NO_EDIT_LIST, OFFSETS));
+    expect(fs.readFileSync(video).equals(first)).toBe(false);
+  });
+
+  it('the default render\'s file is as before: one text with the hash of its arguments and inputs', async () => {
+    const { work } = folderWithWork();
+    fs.writeFileSync(path.join(work, 'audio.m4a'), 'a');
+    const args = argsOf('render');
+    await start(fakeFfmpeg(), work, args);
+    const hashes = ['../../media/segments/cutoff/screen-recording.mkv', 'audio.m4a', 'chapters.txt', 'graph.txt', 'text.ass']
+      .map((file) => sha256Hex(fs.readFileSync(path.resolve(work, file))));
+    expect(readText(work, 'video.mp4')).toBe(`fake video ${sha256Hex(JSON.stringify([args, hashes]))}`);
+  });
+
+  it('it finds the assembly of an export with a preset, also beside that of the default export', async () => {
+    const { work, projectDir, assembly } = folderWithWork();
+    const publish = path.join(projectDir, PUBLISH_WORK_DIR);
+    fs.mkdirSync(publish, { recursive: true });
+    fs.writeFileSync(path.join(publish, 'assembly.json'),
+      JSON.stringify({ ...assembly, format: { ...assembly.format, width: 1080, height: 1920 } }));
+    fs.writeFileSync(path.join(work, 'video.mp4'), 'v');
+    const fake = fakeFfmpeg();
+    const width = async (): Promise<unknown> =>
+      (JSON.parse((await start(fake, work, argsOf('probe'))).stdout) as ProbeAnswer).streams[0]?.['width'];
+
+    await start(fake, work, argsOf('voice measurement')); // both assemblies have this voice
+    expect(await width()).toBe(1080);
+    fs.rmSync(path.join(projectDir, ASSEMBLY_PATH));
+    expect(await width()).toBe(1080);
+    fs.writeFileSync(path.join(projectDir, ASSEMBLY_PATH), JSON.stringify(assembly));
+    fs.rmSync(publish, { recursive: true });
+    expect(await width()).toBe(1920);
   });
 
   it('it answers ffprobe from the assembly', async () => {
@@ -368,5 +487,53 @@ describe('the assembly helpers', () => {
     expect(reached).toContain(`tests/helpers/${name}.ts`);
     expect(reached.filter((file) =>
       runtimeSpecifiers(fs.readFileSync(path.join(packageDir, file), 'utf8')).includes('vitest'))).toEqual([]);
+  });
+});
+
+describe('typeDemo', () => {
+  const flagged = (a: DemoFileAction): boolean => a.type === 'wait' && a.untilNarrationEnds === true;
+  const isNote = (a: DemoFileAction): boolean => a.type === 'midi';
+  const lengthOf = (actions: readonly DemoFileAction[]): number =>
+    actions.reduce((ms, a) => (a.type === 'wait' ? ms + a.durationMs : ms), 0);
+
+  it.each<NarrationWaits>(['used', 'unused', 'none'])('a file with the narration waits "%s" has 0 errors', (waits) => {
+    const { report } = validateDemo(demoBytes(typeDemo('short_feature_walkthrough', 121_000, waits)), exampleContext());
+    expect(report.findings.filter((f) => f.severity === 'error')).toEqual([]);
+    expect(report.valid).toBe(true);
+  });
+
+  it('every type, and no type', () => {
+    expect(DEMO_TYPES.map((type) => typeDemo(type, 5000, 'none').demoType)).toEqual(DEMO_TYPES);
+    expect(typeDemo(undefined, 5000, 'none')).not.toHaveProperty('demoType');
+  });
+
+  it.each([[1000, 1], [120_000, 1], [120_001, 2], [601_000, 6], [7_680_000, 64], [7_680_001, 64]])(
+    'a run of %i ms has %i segments of 1000 to 120 000 ms', (runMs, count) => {
+      const { segments, targetDurationMs } = typeDemo(undefined, runMs, 'none');
+      expect([segments.length, targetDurationMs]).toEqual([count, runMs]);
+      let endMs = 0;
+      for (const { startTimeMs, actions } of segments) {
+        const length = lengthOf(actions);
+        expect(length).toBeGreaterThanOrEqual(1000);
+        expect(length).toBeLessThanOrEqual(120_000);
+        expect(startTimeMs).toBeGreaterThanOrEqual(endMs);
+        endMs = startTimeMs + length;
+      }
+      expect(endMs).toBe(runMs);
+    });
+
+  it('a used wait has a note after it, an unused one has nothing after it, and "none" has no such wait', () => {
+    for (const { actions } of typeDemo('feature_deep_dive', 121_000, 'used').segments) {
+      expect(actions.filter(flagged)).toHaveLength(1);
+      expect(actions.slice(actions.findIndex(flagged)).some(isNote)).toBe(true);
+    }
+    for (const { actions } of typeDemo('feature_deep_dive', 121_000, 'unused').segments) {
+      expect(actions.findIndex(flagged)).toBe(actions.length - 1);
+      expect(actions.some(isNote)).toBe(true);
+    }
+    const none = typeDemo('feature_deep_dive', 121_000, 'none').segments.flatMap((s) => s.actions);
+    expect(none.some(isNote)).toBe(true);
+    expect(none.filter(flagged)).toEqual([]);
+    expect(() => typeDemo('feature_deep_dive', 1000, 'used')).toThrow('too short');
   });
 });

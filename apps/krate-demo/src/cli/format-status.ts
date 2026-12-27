@@ -1,6 +1,7 @@
 // The status text (plan §3.8; FR-050): one line per entry or implied key in manifest order, then the narration's lines
 // (specs/krate-demo-phase14/spec.md FR-037), then why the assembly's settings were not checked
-// (specs/krate-demo-phase15/spec.md FR-062), then the summary.
+// (specs/krate-demo-phase15/spec.md FR-062), then the presets whose settings were not checked
+// (specs/krate-demo-phase22/spec.md FR-048), then the summary.
 
 import type { Readiness } from '../narration/index.ts';
 import type { StatusReport } from '../project/index.ts';
@@ -8,6 +9,9 @@ import { expectedPath } from '../project/kinds.ts';
 
 /** The judged segments of demo.json, or why they could not be judged. */
 export type NarrationStatus = Pick<Readiness, 'segments'> | { readonly notChecked: string };
+
+/** A publishing preset that cannot be read: the file, the place in it and what is wrong there. */
+export interface PresetNotChecked { readonly id: string; readonly problem: string }
 
 /** One line, whatever the message holds. */
 const notCheckedLine = (what: string, message: string): string => `${what} not checked: ${message.replace(/\s+/g, ' ')}`;
@@ -29,9 +33,12 @@ function narrationLines(projectDir: string, narration: NarrationStatus): readonl
   });
 }
 
-/** `settingsNotChecked`: why the recorded assembly could not be compared with the settings of now. */
+/**
+ * `settingsNotChecked`: why the recorded assemblies could not be compared with the settings of now. `presetsNotChecked`:
+ * the presets for which only the published one could not be.
+ */
 export function formatStatus(projectDir: string, report: StatusReport, narration: NarrationStatus,
-  settingsNotChecked?: string): string {
+  settingsNotChecked?: string, presetsNotChecked: readonly PresetNotChecked[] = []): string {
   const lines = [`project ${projectDir}`];
   for (const line of report.lines) {
     const id = line.key === undefined ? line.kind : `${line.kind}:${line.key}`;
@@ -44,6 +51,8 @@ export function formatStatus(projectDir: string, report: StatusReport, narration
   }
   lines.push(...narrationLines(projectDir, narration));
   if (settingsNotChecked !== undefined) lines.push(notCheckedLine('assembly settings', settingsNotChecked));
+  lines.push(...presetsNotChecked.map(({ id, problem }) =>
+    notCheckedLine(`the settings of publish/${id}/ were`, problem)));
   const c = report.counts;
   lines.push(
     `summary: current ${String(c.current)}, modified ${String(c.modified)}, missing ${String(c.missing)}, ` +

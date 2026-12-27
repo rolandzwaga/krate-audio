@@ -425,7 +425,7 @@ describe('krate-demo metadata: the presentation schema (FR-018 to FR-020, SC-009
     expect(stderr).toMatch(/^krate-demo metadata: unsupported: .*demo host \S+ has no presentation\.getCapabilities/);
   });
 
-  it('the change report names the added, the removed and the changed element by ID (FR-020)', async () => {
+  it('the change report names the added, the removed and the relabelled element by ID (FR-020)', async () => {
     const s = await setup();
     await runOk(s, { schema: schemaOf() });
     const added: PresentationElement = { id: 'second.new_region', type: 'region', label: 'New', parent: SECOND_TAB, actions: [] };
@@ -434,7 +434,7 @@ describe('krate-demo metadata: the presentation schema (FR-018 to FR-020, SC-009
 
     expect(stdout.split('\n').filter((l) => l.startsWith('element '))).toEqual([
       `element removed: ${CONTROL}`,
-      `element changed: ${PANEL}`,
+      `element renamed: ${PANEL}: label "Level" -> "Output level"`,
       'element added: second.new_region',
     ]);
   });

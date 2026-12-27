@@ -16,11 +16,12 @@ import type { ExecutionEngine } from '../../src/engine/index.ts';
 import type { HostAdapter } from '../../src/host/index.ts';
 import type { ControllerType } from '../../src/host/midi.ts';
 import type { PluginMidi } from '../../src/host/types.ts';
+import type { ChangeEntity, ChangeLine } from '../../src/metadata/diff.ts';
 import type { MetadataProvider, Snapshot, SnapshotMidi, SnapshotPresentation } from '../../src/metadata/index.ts';
 import type { MetadataErrorName } from '../../src/metadata/errors.ts';
 import type { snapshotMidi } from '../../src/metadata/midi.ts';
 import type { AuthoringView, CoveredElements, Sidecar } from '../../src/metadata/types.ts';
-import type { NarrationImporter } from '../../src/narration/index.ts';
+import type { FreezeHold, NarrationImporter, SegmentFacts } from '../../src/narration/index.ts';
 import type { PresentationAdapter } from '../../src/presentation/index.ts';
 import type { ProjectManager } from '../../src/project/index.ts';
 import type { AcceptedPresentationSchema, DemoFileValidator, HighlightModel, PresentationIndex, ViewModel, ViewStep,
@@ -30,9 +31,13 @@ import type { ControllerClear, controllerFacts, ControllerFact, ControllerMoveme
   resolveControllers, soundsUntil } from '../../src/validator/controllers.ts';
 import type { ValidatedDemo, ValidationContext } from '../../src/validator/gate.ts';
 import type { WalkInput } from '../../src/validator/presentation-walk.ts';
-import type { ResolvedController, ResolvedSegment } from '../../src/validator/timeline.ts';
-import type { EntryState } from '../../src/validator/types.ts';
-import type { VideoCompositor } from '../../src/assembly/index.ts';
+import type { Control, ControllerAction, controlOf, ResolvedController, ResolvedSegment } from '../../src/validator/timeline.ts';
+import type { DemoFileAction, EntryState } from '../../src/validator/types.ts';
+import type { RenderDeps } from '../../src/assembly/deps.ts';
+import type { AssemblyInput, DrawnText, Format, NamedFile, Placement, RenderJob, Size, StaleArtifact, ThumbnailJob,
+  ThumbnailPlan, VideoCompositor } from '../../src/assembly/index.ts';
+import type { planThumbnail, renderThumbnail } from '../../src/assembly/thumbnail.ts';
+import type { PackErrorCode } from '../../src/authoring/errors.ts';
 
 const SRC_DIR = fileURLToPath(new URL('../../src', import.meta.url));
 
@@ -114,7 +119,9 @@ describe('SC-013 interfaces', () => {
       | 'buildNarrationTrack' | 'writeTrackTo' | 'readiness'
     >();
     expectTypeOf<NarrationImporter['component']>().toEqualTypeOf<'narration'>();
-    expectTypeOf<keyof VideoCompositor>().toEqualTypeOf<'component' | 'build' | 'render' | 'staleArtifacts'>();
+    expectTypeOf<keyof VideoCompositor>().toEqualTypeOf<
+      'component' | 'build' | 'render' | 'staleArtifacts' | 'planThumbnail' | 'renderThumbnail'
+    >();
     expectTypeOf<VideoCompositor['component']>().toEqualTypeOf<'assembly'>();
     expectTypeOf<keyof AuthoringPackExporter>().toEqualTypeOf<'component' | 'buildPack' | 'exportPack'>();
     expectTypeOf<AuthoringPackExporter['component']>().toEqualTypeOf<'authoring'>();
@@ -272,5 +279,53 @@ describe('krate-demo-phase25: the frozen controller signatures', () => {
       (controllers: readonly ResolvedController[], pedals: readonly PedalTarget[], clears: readonly ControllerClear[],
         segmentEndMs: number) => readonly ControllerFact[]
     >();
+  });
+});
+
+// The types later tasks of Phase 22 are written against (specs/krate-demo-phase22/plan.md sections 3.3, 3.4, 3.7 to 3.9;
+// tasks.md T023 and correction 9). `Pick` also compares that a member is optional and readonly.
+describe('krate-demo-phase22: the frozen entry types', () => {
+  it('the narration wait (section 3.3)', () => {
+    expectTypeOf<Pick<SegmentFacts, 'narrationWait'>>().toEqualTypeOf<{
+      readonly narrationWait?: { readonly actionIndex: number; readonly endMs: number; readonly isLastAction: boolean };
+    }>();
+    expectTypeOf<Pick<FreezeHold, 'place'>>().toEqualTypeOf<{ readonly place?: 'narration_wait' }>();
+  });
+
+  it('the change list and the pack error (section 3.4, tasks.md T023)', () => {
+    expectTypeOf<'value'>().toExtend<ChangeEntity>();
+    expectTypeOf<Pick<ChangeLine, 'name'>>().toEqualTypeOf<{ readonly name?: string }>();
+    expectTypeOf<'E_CHANGES_FROM'>().toExtend<PackErrorCode>();
+  });
+
+  it('the published format and its stale artifacts (sections 3.7, 3.9)', () => {
+    expectTypeOf<Pick<Format, 'editList'>>().toEqualTypeOf<{ readonly editList?: false }>();
+    expectTypeOf<Pick<AssemblyInput, 'publishing'>>().toEqualTypeOf<{
+      readonly publishing?: { readonly audioBitRate: number };
+    }>();
+    expectTypeOf<Pick<StaleArtifact, 'key'>>().toEqualTypeOf<{ readonly key?: string }>();
+    expectTypeOf<StaleArtifact['kind']>().toEqualTypeOf<
+      'subtitles' | 'assembly-config' | 'final-video'
+      | 'published-assembly' | 'published-subtitles' | 'published-thumbnail' | 'published-video'
+    >();
+  });
+
+  it('the thumbnail (section 3.8)', () => {
+    expectTypeOf<ThumbnailPlan>().toEqualTypeOf<{
+      readonly source: NamedFile; readonly sourceFrameRate: number; readonly sourceFrame: number; readonly canvas: Size;
+      readonly placement: Placement; readonly title: DrawnText | null; readonly background: string; readonly font: string;
+    }>();
+    expectTypeOf<keyof ThumbnailJob>().toEqualTypeOf<Exclude<keyof RenderJob, 'assemblyPath' | 'onProgress'> | 'plan'>();
+    expectTypeOf<ThumbnailJob['plan']>().toEqualTypeOf<ThumbnailPlan>();
+    expectTypeOf<typeof planThumbnail>().toEqualTypeOf<(input: AssemblyInput) => ThumbnailPlan>();
+    expectTypeOf<typeof renderThumbnail>().toEqualTypeOf<(job: ThumbnailJob, deps: RenderDeps) => Promise<void>>();
+    expectTypeOf<VideoCompositor['planThumbnail']>().toEqualTypeOf<(input: AssemblyInput) => ThumbnailPlan>();
+    expectTypeOf<VideoCompositor['renderThumbnail']>().toEqualTypeOf<(job: ThumbnailJob) => Promise<void>>();
+  });
+
+  it('the mapping of an action to a controller (tasks.md correction 9)', () => {
+    expectTypeOf<ControllerAction>().toExtend<DemoFileAction>();
+    expectTypeOf<keyof Control>().toEqualTypeOf<'type' | 'controller' | 'to'>();
+    expectTypeOf<typeof controlOf>().toEqualTypeOf<(a: ControllerAction) => Control>();
   });
 });

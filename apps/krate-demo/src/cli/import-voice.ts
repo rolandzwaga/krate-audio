@@ -10,7 +10,9 @@ import { nodeEngineFs } from '../engine/fs.ts';
 import { lockHeldLine, newRunId, readLockState, recoverStale, removeLock, takeLock } from '../engine/jobs.ts';
 import { systemClock } from '../host/clock.ts';
 import { createNarrationImporter } from '../narration/importer.ts';
-import type { FitSegment, ImportVoiceResult, NarrationImporter, NarrationProject } from '../narration/index.ts';
+import type {
+  FitSegment, FreezeHold, ImportVoiceResult, NarrationImporter, NarrationProject,
+} from '../narration/index.ts';
 import { sha256Hex } from '../project/hash.ts';
 import { openProject } from '../project/index.ts';
 import type { ArtifactEntry, ProjectManager } from '../project/index.ts';
@@ -84,10 +86,13 @@ function importLines(result: Extract<ImportVoiceResult, { readonly kind: 'import
   ];
 }
 
+const placeOf = ({ marker, place }: FreezeHold): string =>
+  marker ?? (place === 'narration_wait' ? 'the narration wait' : 'the end');
+
 function segmentLine({ segmentId, startMs, holds, result, missingMs }: FitSegment): string {
   const held = holds.length === 0
     ? 'no holds'
-    : `holds ${holds.map((h) => `${msOf(h.holdMs)} at ${h.marker ?? 'the end'}`).join(', ')}`;
+    : `holds ${holds.map((h) => `${msOf(h.holdMs)} at ${placeOf(h)}`).join(', ')}`;
   let fix = '';
   if (result === 'needs_rerecording') fix = `, ${msOf(missingMs)} missing: run ${RUN_COMMAND} --segment ${segmentId}`;
   if (result === 'does_not_fit') fix = `, ${msOf(missingMs)} missing: shorten the text or lengthen the demonstration`;

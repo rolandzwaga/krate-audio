@@ -6,6 +6,7 @@ import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
+import { CATALOG_DIFF_USAGE, EXPORT_USAGE as CODE_EXPORT_USAGE, parseCommand } from '../../src/cli/usage.ts';
 import { runCliChild, withEnv } from '../helpers/cli.ts';
 import { listTree } from '../helpers/listing.ts';
 import { useTempDir } from '../helpers/temp-dir.ts';
@@ -26,6 +27,7 @@ const STEPS: readonly (readonly [string, readonly number[]])[] = [
   ['preview', [9]],
   ['export', [10]],
   ['presentation', []],
+  ['catalog-diff', []],
   ['status', []],
 ];
 
@@ -34,7 +36,10 @@ const INIT_USAGE = 'Usage: krate-demo init <projectDir> --module <bundle.vst3>';
 const STATUS_USAGE = 'Usage: krate-demo status <projectDir>';
 // krate-demo-phase15 FR-001.
 const PREVIEW_USAGE = 'Usage: krate-demo preview <projectDir>';
-const EXPORT_USAGE = 'Usage: krate-demo export <projectDir>';
+// With krate-demo-phase22 plan section 3.9.
+const EXPORT_USAGE = 'Usage: krate-demo export <projectDir> [--preset <id>]';
+// krate-demo-phase22 FR-020.
+const DIFF_USAGE = 'Usage: krate-demo catalog-diff <old snapshot> <new snapshot> [--demo <demo.json>]...';
 // krate-demo-phase12 plan section 3.14.
 const PRESENTATION_USAGE = `Usage: krate-demo presentation <operation> <projectDir> --host <krate_demo_host.exe>
   [--element <id>] [--action <action>] [--style <style>] [--duration-ms <n>] [--timeout-ms <n>] [--hold-ms <n>]
@@ -110,7 +115,11 @@ describe('SC-011 CLI', () => {
       expect(presentation).not.toContain('not implemented');
       // Phase 15 (krate-demo-phase15 plan section 3.11): the two render commands.
       expect(lines).toContain('  preview <projectDir>  render a small preview, also while voice files are missing (step 9)');
-      expect(lines).toContain('  export <projectDir>  render the final video with subtitles and chapters (step 10)');
+      expect(lines).toContain('  export <projectDir> [--preset <id>]  render the final video with subtitles and chapters, '
+        + 'or with --preset the video for one destination (step 10)');
+      // Phase 22 (krate-demo-phase22 FR-020, FR-030): the comparison of two snapshots, and the pack that lists the changes.
+      expect(lines.find((l) => l.startsWith('  catalog-diff '))).toContain('<old snapshot> <new snapshot> [--demo <demo.json>]...');
+      expect(exportPack).toContain('[--changes-from <old snapshot>]');
       // Phase 16 (krate-demo-phase16 FR-006): the step of each subcommand, the guide and the launcher.
       for (const [name, steps] of STEPS) {
         const own = lines.filter((l) => l.startsWith(`  ${name} `));
@@ -155,7 +164,8 @@ describe('SC-011 CLI', () => {
     expect(listTree(cwd)).toEqual(before);
   });
 
-  const USAGE = { init: INIT_USAGE, status: STATUS_USAGE, preview: PREVIEW_USAGE, export: EXPORT_USAGE } as const;
+  const USAGE = { init: INIT_USAGE, status: STATUS_USAGE, preview: PREVIEW_USAGE, export: EXPORT_USAGE,
+    'catalog-diff': DIFF_USAGE } as const;
 
   // [args, subcommand, what the first line must name]
   const USAGE_CASES: readonly (readonly [readonly string[], keyof typeof USAGE, string])[] = [
@@ -171,6 +181,13 @@ describe('SC-011 CLI', () => {
     [['export'], 'export', 'missing <projectDir>'],
     [['export', 'a', 'b'], 'export', "unexpected argument 'b'"],
     [['export', 'a', '--bogus'], 'export', "unknown option '--bogus'"],
+    [['export', 'a', '--preset'], 'export', "option '--preset' needs a value"],
+    [['export', 'a', '--preset', 'web', '--preset', 'web'], 'export', "option '--preset' is given more than once"],
+    [['catalog-diff'], 'catalog-diff', 'missing <old snapshot>'],
+    [['catalog-diff', 'a'], 'catalog-diff', 'missing <new snapshot>'],
+    [['catalog-diff', 'a', 'b', 'c'], 'catalog-diff', "unexpected argument 'c'"],
+    [['catalog-diff', 'a', 'b', '--bogus'], 'catalog-diff', "unknown option '--bogus'"],
+    [['catalog-diff', 'a', 'b', '--demo'], 'catalog-diff', "option '--demo' needs a value"],
   ];
 
   it.each(USAGE_CASES)('usage error exits 2: %j', (args, sub, named) => {
@@ -189,5 +206,23 @@ describe('SC-011 CLI', () => {
     expect(lines[1]).toBe(USAGE[sub]);
     expect(lines[2]).toBe('');
     expect(listTree(cwd)).toEqual(before);
+  });
+});
+
+describe('krate-demo-phase22: the new arguments', () => {
+  it('catalog-diff takes two files, and --demo in order', () => {
+    expect(parseCommand('catalog-diff', ['a', 'b'])).toStrictEqual(
+      { sub: 'catalog-diff', oldSnapshot: 'a', newSnapshot: 'b', demos: [] });
+    expect(parseCommand('catalog-diff', ['a', 'b', '--demo', 'y', '--demo', 'x']).demos).toEqual(['y', 'x']);
+  });
+
+  it('export has a preset only when it is given', () => {
+    expect(parseCommand('export', ['p'])).toStrictEqual({ sub: 'export', projectDir: 'p' });
+    expect(parseCommand('export', ['p', '--preset', 'web'])).toStrictEqual({ sub: 'export', projectDir: 'p', preset: 'web' });
+  });
+
+  it('the usage lines are exported', () => {
+    expect(CATALOG_DIFF_USAGE).toBe(DIFF_USAGE);
+    expect(CODE_EXPORT_USAGE).toBe(EXPORT_USAGE);
   });
 });

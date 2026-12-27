@@ -9,6 +9,7 @@ import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
+import { DEMO_TYPES } from "../../src/validator/demo-types.ts";
 import { validateDemo } from "../../src/validator/gate.ts";
 import { LIMITS } from "../../src/validator/limits.ts";
 import { renderReportText } from "../../src/validator/render-text.ts";
@@ -85,11 +86,11 @@ const CONTROLLER_STATEMENTS: readonly (readonly [place: string, phrase: string])
   // FR-039.
   ["Capture markers and narration", "no must-complete action or `program_change` is settling"],
 ];
-/** The backticked snake-case names of the prose that are no rule ID, action, type or timing class. */
+/** The backticked snake-case names of the prose that are no rule ID, action, type or timing class; every demo type is one. */
 const OTHER_NAMES = [
   "action_execution_failed", "action_failed", "completed_late", "demo_focus", "entry_state_failed", "example_synth",
-  "issued_late", "release_tail", "short_feature_walkthrough", "state_disagrees", "transport_failed",
-];
+  "issued_late", "release_tail", "state_disagrees", "transport_failed", ...DEMO_TYPES,
+].sort();
 
 type Json = Readonly<Record<string, unknown>>;
 
@@ -468,7 +469,7 @@ describe("FORMAT.md rules and limits", () => {
 
   it("rules table equals the registry", () => {
     const table = tableUnder(formatText(), "Rules");
-    expect(table.rows).toHaveLength(60);
+    expect(table.rows).toHaveLength(RULES.length);
     for (const row of table.rows) expect(row.length, row.join(" | ")).toBe(RULES_HEADER.length);
     const documented = table.rows.map((row) => [cellPath(row[0] ?? ""), row[1] ?? ""]);
     const ids = documented.map(([id]) => id);
@@ -562,6 +563,28 @@ describe("FORMAT.md timeline", () => {
       ? paragraphOf(introLines(sectionLines(md, "Timeline")), place)
       : prose(sectionLines(sectionLines(md, "Timeline").join("\n"), place, 3));
     expect(text).toContain(phrase);
+  });
+
+  it("Phase 22 FR-010 the wait section gives the meaning of untilNarrationEnds and an example with 0 findings", () => {
+    const lines = sectionLines(formatText(), "wait", 3);
+    const text = prose(lines);
+    expect(text).toContain(
+      "this wait lasts `durationMs`, and longer when that is needed to end 300 ms after the recorded narration of its segment.",
+    );
+    const examples = markedBlocks(lines.join("\n")).filter((b) => b.json.join("\n").includes('"untilNarrationEnds": true'));
+    expect(examples.map((b) => b.kind)).toEqual(["example"]);
+    const { report } = validateDemo(blockBytes(examples[0]?.json ?? []), exampleContext());
+    expect([...report.findings, ...report.reviewItems].map((f) => `${f.ruleId} ${f.path}`)).toEqual([]);
+  });
+
+  it.each([
+    'In a segment that has a `wait` with `"untilNarrationEnds": true`, the first such wait decides',
+    "is added at that wait's end or at a point before it, never after it",
+    "A later such wait adds no time",
+    "at the end of each such wait nothing earlier may still sound, run or settle (`narration_wait_not_quiet`)",
+    `at a holdable marker, at the end of a segment's first \`wait\` with \`"untilNarrationEnds": true\`, or at the segment's end, for at most 3000 ms each`,
+  ])("Phase 22 FR-013, FR-015 the hold rule of a narration wait: %s", (phrase) => {
+    expect(prose(sectionLines(formatText(), "Capture markers and narration", 3))).toContain(phrase);
   });
 
   it("SC-023 no sentence promises file order among all MIDI actions", () => {

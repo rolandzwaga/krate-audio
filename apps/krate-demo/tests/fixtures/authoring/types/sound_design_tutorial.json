@@ -1,0 +1,130 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "example_synth",
+  "pluginVersion": "1.2.0.0",
+  "title": "A ringing bass from the default sound",
+  "targetDurationMs": 47700,
+  "demoType": "sound_design_tutorial",
+  "segments": [
+    {
+      "id": "result",
+      "title": "The finished bass",
+      "purpose": "Let the finished sound be heard first.",
+      "documentationReferences": [{ "catalog": "osc.wave" }, { "catalog": "feature.filter" }],
+      "startTimeMs": 0,
+      "entry": { "parameters": [{ "parameterId": "osc.wave", "value": 0.6666666666666666 }, { "parameterId": "filter.cutoff", "value": 0.3 }, { "parameterId": "filter.resonance", "value": 0.6 }] },
+      "actions": [
+        { "type": "midi", "action": "play_pattern", "patternId": "pattern.low_pulse" },
+        { "type": "wait", "durationMs": 1000 },
+        { "type": "midi", "action": "play_pattern", "patternId": "pattern.low_pulse" },
+        { "type": "wait", "durationMs": 4000 }
+      ],
+      "narrationSegmentId": "result_voice"
+    },
+    {
+      "id": "build_wave",
+      "title": "The wave",
+      "purpose": "First decision: the saw wave instead of the sine of the default sound.",
+      "documentationReferences": [{ "catalog": "osc.wave" }, { "manual": "osc-wave" }],
+      "startTimeMs": 5500,
+      "featureIds": ["feature.oscillator"],
+      "actions": [
+        { "type": "wait", "durationMs": 6400, "untilNarrationEnds": true },
+        { "type": "midi", "action": "play_note", "note": 36, "velocity": 100, "durationMs": 1500 },
+        { "type": "wait", "durationMs": 2000 },
+        { "type": "set_parameter", "parameterId": "osc.wave", "value": 0.6666666666666666 },
+        { "type": "wait", "durationMs": 500 },
+        { "type": "midi", "action": "play_note", "note": 36, "velocity": 100, "durationMs": 1500 },
+        { "type": "wait", "durationMs": 4000 }
+      ],
+      "narrationSegmentId": "build_wave_voice"
+    },
+    {
+      "id": "build_cutoff",
+      "title": "The cutoff",
+      "purpose": "Second decision: a lower cutoff, on the saw wave.",
+      "documentationReferences": [{ "catalog": "filter.cutoff" }, { "manual": "filter-cutoff" }],
+      "startTimeMs": 18900,
+      "featureIds": ["feature.filter"],
+      "entry": { "parameters": [{ "parameterId": "osc.wave", "value": 0.6666666666666666 }], "pageId": "page.filter" },
+      "actions": [
+        { "type": "presentation", "action": "highlight", "elementId": "filter.cutoff_control" },
+        { "type": "wait", "durationMs": 5400, "untilNarrationEnds": true },
+        { "type": "midi", "action": "play_note", "note": 36, "velocity": 100, "durationMs": 4000 },
+        { "type": "wait", "durationMs": 1000 },
+        { "type": "set_parameter", "parameterId": "filter.cutoff", "value": 0.3, "rampDurationMs": 2000 },
+        { "type": "wait", "durationMs": 5200 }
+      ],
+      "narrationSegmentId": "build_cutoff_voice"
+    },
+    {
+      "id": "build_resonance",
+      "title": "The resonance",
+      "purpose": "Third decision: more resonance, on the wave and the cutoff chosen before.",
+      "documentationReferences": [{ "catalog": "filter.resonance" }, { "manual": "filter-resonance" }],
+      "startTimeMs": 31000,
+      "featureIds": ["feature.filter"],
+      "entry": { "parameters": [{ "parameterId": "osc.wave", "value": 0.6666666666666666 }, { "parameterId": "filter.cutoff", "value": 0.3 }], "pageId": "page.filter" },
+      "actions": [
+        { "type": "wait", "durationMs": 5000, "untilNarrationEnds": true },
+        { "type": "midi", "action": "play_note", "note": 36, "velocity": 100, "durationMs": 4000 },
+        { "type": "wait", "durationMs": 1000 },
+        { "type": "set_parameter", "parameterId": "filter.resonance", "value": 0.6, "rampDurationMs": 2000 },
+        { "type": "wait", "durationMs": 5200 }
+      ],
+      "narrationSegmentId": "build_resonance_voice"
+    },
+    {
+      "id": "final",
+      "title": "The finished bass again",
+      "purpose": "Play the finished sound once more.",
+      "documentationReferences": [{ "catalog": "osc.wave" }, { "catalog": "feature.filter" }],
+      "startTimeMs": 42700,
+      "entry": { "parameters": [{ "parameterId": "osc.wave", "value": 0.6666666666666666 }, { "parameterId": "filter.cutoff", "value": 0.3 }, { "parameterId": "filter.resonance", "value": 0.6 }] },
+      "actions": [
+        { "type": "midi", "action": "play_pattern", "patternId": "pattern.low_pulse" },
+        { "type": "wait", "durationMs": 1000 },
+        { "type": "midi", "action": "play_pattern", "patternId": "pattern.low_pulse" },
+        { "type": "wait", "durationMs": 4000 }
+      ],
+      "narrationSegmentId": "final_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "result_voice",
+      "demoSegmentId": "result",
+      "text": "This is the bass we build now, starting from the default sound.",
+      "estimatedDurationMs": 4000,
+      "references": [{ "catalog": "osc.wave" }, { "catalog": "feature.filter" }]
+    },
+    {
+      "id": "build_wave_voice",
+      "demoSegmentId": "build_wave",
+      "text": "The default sound is a sine. Our first decision is the saw wave. Listen to one note on each.",
+      "estimatedDurationMs": 6000,
+      "references": [{ "catalog": "osc.wave" }, { "manual": "osc-wave" }]
+    },
+    {
+      "id": "build_cutoff_voice",
+      "demoSegmentId": "build_cutoff",
+      "text": "The second decision is a lower cutoff. It takes the highs away and makes the bass darker.",
+      "estimatedDurationMs": 5000,
+      "references": [{ "catalog": "filter.cutoff" }, { "manual": "filter-cutoff" }]
+    },
+    {
+      "id": "build_resonance_voice",
+      "demoSegmentId": "build_resonance",
+      "text": "The third decision is more resonance, so that the filter rings at its cutoff.",
+      "estimatedDurationMs": 4600,
+      "references": [{ "catalog": "filter.resonance" }, { "manual": "filter-resonance" }]
+    },
+    {
+      "id": "final_voice",
+      "demoSegmentId": "final",
+      "text": "The finished bass again: three decisions from the default sound.",
+      "estimatedDurationMs": 4000,
+      "references": [{ "catalog": "osc.wave" }, { "catalog": "feature.filter" }]
+    }
+  ]
+}

@@ -13,8 +13,8 @@
   },
   "limits": {
     "fileBytesMax": 1048576, "segmentsMin": 1, "segmentsMax": 64, "actionsPerSegmentMax": 512,
-    "targetDurationMsMin": 1000, "targetDurationMsMax": 600000, "segmentDurationMsMin": 1000,
-    "segmentDurationMsMax": 120000, "runDurationMsMax": 600000, "waitMsMin": 1, "waitMsMax": 60000,
+    "targetDurationMsMin": 1000, "targetDurationMsMax": 7680000, "segmentDurationMsMin": 1000,
+    "segmentDurationMsMax": 120000, "runDurationMsMax": 7680000, "waitMsMin": 1, "waitMsMax": 60000,
     "rampDurationMsMin": 10, "rampDurationMsMax": 60000, "sweepDurationMsMin": 100, "sweepDurationMsMax": 60000,
     "sweepHalfCyclesMin": 1, "sweepHalfCyclesMax": 64, "noteDurationMsMin": 10, "noteDurationMsMax": 60000,
     "chordNotesMin": 1, "chordNotesMax": 16, "playEventsMax": 4096, "settleMs": 300, "simultaneousParametersMax": 4,

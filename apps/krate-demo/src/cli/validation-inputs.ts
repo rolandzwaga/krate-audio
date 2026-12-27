@@ -9,8 +9,10 @@ import * as path from 'node:path';
 
 import { PackError } from '../authoring/errors.ts';
 import { nodeEngineFs, writeFileAtomic } from '../engine/fs.ts';
+import { readRunConfiguration } from '../engine/run-configuration.ts';
 import { MetadataError } from '../metadata/errors.ts';
 import { readSnapshot } from '../metadata/snapshot.ts';
+import type { Snapshot } from '../metadata/types.ts';
 import { sha256Hex } from '../project/hash.ts';
 import { openProject, ProjectError } from '../project/index.ts';
 import type { ProjectManager } from '../project/index.ts';
@@ -83,6 +85,41 @@ export function readPluginBuild(projectDir: string): PluginBuildFacts {
 }
 
 /**
+ * run-configuration.json's `process` (FR-010), undefined when the file is absent (DS3's fallback); an unreadable or
+ * invalid file throws `E_RUN_CONFIGURATION` naming the file and, for an invalid one, the JSON Pointer (FR-009).
+ */
+export async function runConfigurationOf(projectDir: string): Promise<RunConfiguration | undefined> {
+  const read = await readRunConfiguration(projectDir);
+  if (read.ok) return read.configuration.process;
+  if (read.reason === 'missing') return undefined;
+  const at = read.pointer === undefined ? '' : `${read.pointer === '' ? '/' : read.pointer}: `;
+  throw new ProjectError('E_RUN_CONFIGURATION', `${read.path}: ${at}${read.message}`, read.path);
+}
+
+/**
+ * What a demo file is judged with, from a snapshot and its file's SHA-256: the plugin build is the snapshot's own, no
+ * run configuration is DEFAULT_RUN_CONFIGURATION. `validate`, `run` and `catalog-diff` build it here
+ * (specs/krate-demo-phase22/plan.md PD11).
+ */
+export function contextOf(
+  snapshot: Snapshot,
+  snapshotSha256: string,
+  runConfiguration: RunConfiguration | undefined,
+): ValidationContext {
+  const { pluginVersion, bundleSha256 } = snapshot.build;
+  return {
+    snapshot,
+    snapshotSha256,
+    pluginBuild: { pluginVersion, bundleSha256 },
+    runConfiguration: runConfiguration ?? DEFAULT_RUN_CONFIGURATION,
+    ...(snapshot.presentation === undefined ? {} : {
+      presentationSchema: snapshot.presentation.schema,
+      presentationCapabilities: snapshot.presentation.capabilities,
+    }),
+  };
+}
+
+/**
  * Opens the project and reads what `validate` and `run` judge with; every refusal comes before any write. The run
  * configuration is the project's `run-configuration.json` `process` when the caller read one (Phase 10 FR-010), else
  * DEFAULT_RUN_CONFIGURATION. With `deferCurrency` (`run`, Phase 10 FR-003) an input that is not current is left to the
@@ -137,16 +174,8 @@ function readInputs(pm: ProjectManager, runConfiguration: RunConfiguration | und
   return {
     pm,
     demoBytes,
-    context: {
-      snapshot,
-      snapshotSha256,
-      pluginBuild,
-      runConfiguration: runConfiguration ?? DEFAULT_RUN_CONFIGURATION,
-      ...(snapshot.presentation === undefined ? {} : {
-        presentationSchema: snapshot.presentation.schema,
-        presentationCapabilities: snapshot.presentation.capabilities,
-      }),
-    },
+    // plugin-build.json's own values: with `deferCurrency` they can differ from the snapshot's.
+    context: { ...contextOf(snapshot, snapshotSha256, runConfiguration), pluginBuild },
   };
 }
 

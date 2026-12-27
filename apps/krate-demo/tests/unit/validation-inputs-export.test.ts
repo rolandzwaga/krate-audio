@@ -1,15 +1,24 @@
 // The input seams `export-pack` shares with `validate` (specs/krate-demo-phase8/plan.md PD3; tasks.md T012; amended
 // FR-002): `requireCurrentInputs` is exported and refuses with validate's codes and wording, and `failureLine` names a
 // PackError's code under 'export-pack' while keeping the ProjectError and MetadataError forms.
+// The seams `catalog-diff` shares with it (specs/krate-demo-phase22/plan.md section 3.6, PD11; tasks.md T039):
+// `contextOf` and `runConfigurationOf`.
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { PackError } from '../../src/authoring/errors.ts';
-import { failureLine, requireCurrentInputs } from '../../src/cli/validation-inputs.ts';
+import {
+  contextOf, failureLine, loadValidationInputs, requireCurrentInputs, runConfigurationOf,
+} from '../../src/cli/validation-inputs.ts';
 import { MetadataError } from '../../src/metadata/errors.ts';
+import type { Snapshot } from '../../src/metadata/types.ts';
+import { sha256Hex } from '../../src/project/hash.ts';
 import { ProjectError } from '../../src/project/index.ts';
+import { DEFAULT_RUN_CONFIGURATION } from '../../src/validator/host-profile.ts';
+import type { RunConfiguration } from '../../src/validator/host-profile.ts';
+import { presentationContext } from '../helpers/demo-files.ts';
 import { buildFixtureProject } from '../helpers/fixture-project.ts';
 import { useTempDir } from '../helpers/temp-dir.ts';
 
@@ -46,6 +55,71 @@ describe('requireCurrentInputs (PD3)', () => {
 
     const current = await buildFixtureProject(path.join(temp.path, 'current'));
     await expect(requireCurrentInputs(current.pm)).resolves.toBeUndefined();
+  });
+});
+
+describe('contextOf (Phase 22 PD11)', () => {
+  const RUN_44100: RunConfiguration = { ...DEFAULT_RUN_CONFIGURATION, sampleRate: 44100 };
+  const documents = presentationContext();
+  const PRESENTATION = {
+    schema: documents.presentationSchema,
+    capabilities: documents.presentationCapabilities,
+  } as NonNullable<Snapshot['presentation']>;
+
+  it.each([
+    ['without the Presentation API, no run configuration', undefined, undefined],
+    ['without the Presentation API, 44100 Hz', undefined, RUN_44100],
+    ['with the Presentation API, 44100 Hz', PRESENTATION, RUN_44100],
+  ])('is the context loadValidationInputs builds, member for member: %s', async (_name, presentation, runConfiguration) => {
+    const fix = await buildFixtureProject(temp.path, {
+      snapshot: (s) => (presentation === undefined ? s : { ...s, presentation }),
+    });
+    const io = { cwd: temp.path, env: fix.env, stdout: () => undefined, stderr: () => undefined };
+    const { context } = await loadValidationInputs(
+      fix.dir, io, runConfiguration === undefined ? undefined : { runConfiguration },
+    );
+    const snapshotSha256 = sha256Hex(fs.readFileSync(fix.absPathOf('plugin-metadata')));
+
+    const built = contextOf(fix.snapshot(), snapshotSha256, runConfiguration);
+    expect(built).toStrictEqual(context);
+    // The test's own reading of the members, so that both sides cannot be wrong alike.
+    expect(built).toStrictEqual({
+      snapshot: fix.snapshot(),
+      snapshotSha256,
+      pluginBuild: { pluginVersion: '1.0.0', bundleSha256: '1'.repeat(64) },
+      runConfiguration: runConfiguration ?? DEFAULT_RUN_CONFIGURATION,
+      ...(presentation === undefined ? {} : {
+        presentationSchema: presentation.schema,
+        presentationCapabilities: presentation.capabilities,
+      }),
+    });
+  });
+});
+
+describe('runConfigurationOf (Phase 22 PD11; Phase 10 FR-009, FR-010)', () => {
+  const write = (value: unknown): string => {
+    const file = path.join(temp.path, 'run-configuration.json');
+    fs.writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`);
+    return file;
+  };
+  const capture = { videoSize: { width: 1280, height: 720 } };
+
+  it('no file: undefined', async () => {
+    await expect(runConfigurationOf(temp.path)).resolves.toBeUndefined();
+  });
+
+  it('a valid file: its `process`', async () => {
+    const processMember = { sampleRate: 44100, blockSize: 512, channels: 'stereo' };
+    write({ schemaVersion: 1, process: processMember, capture });
+    await expect(runConfigurationOf(temp.path)).resolves.toEqual(processMember);
+  });
+
+  it('an invalid file: E_RUN_CONFIGURATION with the file and the pointer', async () => {
+    const file = write({ schemaVersion: 1, process: DEFAULT_RUN_CONFIGURATION, capture, audibleWindowMs: -1 });
+    const error = await rejection(runConfigurationOf(temp.path));
+    expect(error.code).toBe('E_RUN_CONFIGURATION');
+    expect(error.subject).toBe(file);
+    expect(error.message.startsWith(`${file}: /audibleWindowMs: `)).toBe(true);
   });
 });
 

@@ -50,7 +50,7 @@ const app = await loadApp({
   'src/narration/constants.ts': ['INPUT_FORMATS'],
   'src/project/hash.ts': ['hashFile'],
   'src/project/index.ts': ['openProject'],
-  'src/project/kinds.ts': ['ARTIFACT_KINDS', 'expectedPath'],
+  'src/project/kinds.ts': ['expectedPath', 'KIND_RULES'],
   'src/project/paths.ts': ['isInside'],
   'src/validator/catalog.ts': ['indexCatalog'],
   'src/validator/presentation-state.ts': ['indexSchema', 'visibleIn'],
@@ -360,9 +360,10 @@ function attemptProblems(project) {
 
 async function artifactProblems(project) {
   const { lines } = await (await app.openProject(project)).status();
-  return app.ARTIFACT_KINDS.flatMap((kind) => {
+  return app.KIND_RULES.flatMap(({ kind, keyedBy }) => {
     const own = lines.filter((l) => l.kind === kind);
-    if (own.length === 0) return [`${kind}: none`];
+    // The files of a preset export (Phase 22) exist only after one.
+    if (own.length === 0) return keyedBy === 'publishing-preset' ? [] : [`${kind}: none`];
     return own.filter((l) => l.state !== 'current')
       .map(({ key, state, reason }) => `${kind}${key === undefined ? '' : `:${key}`}: ${state}${reason === undefined ? '' : ` (${reason})`}`);
   });

@@ -1,7 +1,7 @@
-// The compositor's fixed values and the default settings (specs/krate-demo-phase15/spec.md DS10, DS14, FR-070; plan
+// The compositor's fixed values and the default settings (specs/krate-demo-phase15/spec.md DS10, FR-070; plan
 // sections 3.3 to 3.9). Every one that shapes the video is written into the assembly; the renderer reads it there.
 
-import type { EffectiveSettings, Size, TextRole } from './index.ts';
+import type { EffectiveSettings, Size } from './index.ts';
 
 /** A neutral grey: the same code values in BT.601 and BT.709 (PD9). */
 export const BACKGROUND = '#141414';
@@ -10,6 +10,8 @@ export const CRF = 18;
 export const AUDIO_RATE = 48_000;
 /** Bits per second. */
 export const AUDIO_BIT_RATE = 256_000;
+/** What the AAC encoder puts before the first sample; a file without an edit list leaves it out. */
+export const AAC_PRIMING_SAMPLES = 1024;
 
 export const PREVIEW_SIZE: Size = { width: 960, height: 540 };
 export const PREVIEW_FRAME_RATE = 30;
@@ -29,15 +31,8 @@ export const MAX_ENCODES = 4;
 
 /** The work folder of a render, relative to the project folder (PD10). */
 export const WORK_DIR = 'render/.work';
-
-/** DS14: `size` is for a canvas 1080 px high; `maxCharacters` is the longest line. */
-export const TEXT_ROLES: Readonly<Record<TextRole,
-  { readonly size: number; readonly maxCharacters: number; readonly maxLines: number }>> = {
-  opening_title: { size: 96, maxCharacters: 24, maxLines: 6 },
-  section_title: { size: 38, maxCharacters: 64, maxLines: 2 },
-  closing_line: { size: 56, maxCharacters: 40, maxLines: 2 },
-  subtitle: { size: 40, maxCharacters: 42, maxLines: 2 },
-};
+/** Where an export with a preset makes its files before they go to `publish/<id>/`, relative to the project folder. */
+export const PUBLISH_WORK_DIR = 'publish/.work';
 
 /** DS10. The default closing lines are the plugin's name and vendor, which only the metadata snapshot knows. */
 export const DEFAULT_RENDER_SETTINGS: Omit<EffectiveSettings, 'closingLines'> = {

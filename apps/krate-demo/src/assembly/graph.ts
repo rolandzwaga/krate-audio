@@ -1,6 +1,7 @@
 // The filter graph and the arguments of the render call (specs/krate-demo-phase15/plan.md section 3.7; FR-030, FR-051,
 // FR-052, FR-070). Numbers, fixed words and paths only: no text of the video reaches either.
 
+import { AAC_PRIMING_SAMPLES } from './constants.ts';
 import type { Assembly, Format, Piece } from './index.ts';
 
 type Picture = Exclude<Piece, { readonly kind: 'card' }>;
@@ -73,8 +74,17 @@ const ENCODERS: Readonly<Record<Format['videoCodec'], readonly string[]>> = {
   hevc: ['-c:v', 'libx265', '-tag:v', 'hvc1', '-x265-params', 'log-level=error'],
 };
 
+/**
+ * No edit list takes all of this and the cut in `prepareAudio` (specs/krate-demo-phase22/plan.md PD13): the times that
+ * the list would correct are written right, and the last audio packet ends with the assembly's last sample.
+ */
+function withoutEditList({ totalSamples }: Assembly['audio']): readonly string[] {
+  return ['-bsf:a', `setts=duration=min(DURATION\\,${String(totalSamples - AAC_PRIMING_SAMPLES)}-PTS)`, '-use_editlist', '0',
+    '-movflags', '+faststart+negative_cts_offsets'];
+}
+
 /** `inputs` are the paths of `recordingFiles`, as seen from the work folder. */
-export function renderArguments({ format }: Assembly, inputs: readonly string[]): readonly string[] {
+export function renderArguments({ format, audio }: Assembly, inputs: readonly string[]): readonly string[] {
   const input = (kind: string, file: string, ...options: readonly string[]): readonly string[] =>
     ['-protocol_whitelist', 'file', '-f', kind, ...options, '-i', file];
   return [
@@ -85,6 +95,7 @@ export function renderArguments({ format }: Assembly, inputs: readonly string[])
     // Without `:g` the chapters would lose their titles.
     '-map_metadata:g', '-1', '-map_chapters', String(inputs.length + 1),
     ...ENCODERS[format.videoCodec], '-preset', format.videoPreset, '-crf', String(format.crf), '-pix_fmt', 'yuv420p',
-    '-fps_mode', 'cfr', '-r', String(format.frameRate), '-c:a', 'copy', '-movflags', '+faststart', 'video.mp4',
+    '-fps_mode', 'cfr', '-r', String(format.frameRate), '-c:a', 'copy',
+    ...(format.editList === false ? withoutEditList(audio) : ['-movflags', '+faststart']), 'video.mp4',
   ];
 }

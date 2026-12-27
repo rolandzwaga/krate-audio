@@ -18,6 +18,8 @@ import { mixBlock, pluginBlock } from '../../src/assembly/mix.ts';
 import { readWav } from '../../src/capture/wav.ts';
 import type { WavData } from '../../src/capture/wav.ts';
 import { systemClock } from '../../src/host/clock.ts';
+import { floatWavHeader } from '../../src/narration/wav-writer.ts';
+import { LIMITS } from '../../src/validator/limits.ts';
 import { writeAssemblyFolder } from '../helpers/assembly-files.ts';
 import type { AssemblyFolder, Draft } from '../helpers/assembly-files.ts';
 import { writeFloatWav } from '../helpers/capture-wav.ts';
@@ -256,6 +258,25 @@ describe('prepareAudio', () => {
     expect(mix.subarray(at * 2 + track.length).every((sample) => sample === 0)).toBe(true);
   });
 
+  it('the track of the longest run, a file over 2 GiB, is mixed', async () => {
+    const folder = project('project', (assembly) => {
+      assembly.audio.plugin = [];
+    });
+    const { voice, totalSamples } = folder.assembly.audio;
+    const track = path.join(folder.projectDir, voice.file);
+    const frames = LIMITS.runDurationMsMax * 48;
+    const header = floatWavHeader(2, 48_000, frames);
+    fs.writeFileSync(track, header);
+    fs.appendFileSync(track, new Uint8Array(Float32Array.of(0.25, -0.5).buffer));
+    fs.truncateSync(track, header.length + frames * 8); // the rest is silence; the test writes none of it
+    expect(fs.statSync(track).size).toBeGreaterThan(2 ** 31);
+
+    await prepareAudio(folder.assembly, contextOf(fakeFfmpeg({ levels: { 'voice measurement': [{ lufs: -14 }] } }), folder));
+    const mix = samplesOf(folder.work, 'mix.f32');
+    expect(mix).toHaveLength(totalSamples * 2);
+    expect([...mix.subarray(voice.atSample * 2, voice.atSample * 2 + 3)]).toEqual([0.25, -0.5, 0]);
+  });
+
   it('the plugin stem handed to the measurement is the same with a lowering of 0 and of 40 dB', async () => {
     const run = async (loweringDb: number): Promise<{ readonly measured: Float32Array; readonly mix: Float32Array }> => {
       const folder = project(`lowered-${String(loweringDb)}`, ({ audio, settings }) => {
@@ -362,6 +383,26 @@ describe('prepareAudio', () => {
     for (const { args } of fake.callsOf('encode')) {
       expect(args.slice(args.indexOf('-i'))).toEqual(['-i', 'limited.f32', '-c:a', 'aac', '-b:a', '256000', 'audio.m4a']);
     }
+  });
+
+  // specs/krate-demo-phase22/plan.md section 3.8, PD13. Without `editList` the call is that of 'the arguments' above.
+  it('without an edit list the encode, and nothing else, leaves out the samples the encoder adds', async () => {
+    const levels = { verify: [{ peakDb: 0 }, {}] };
+    const { fake } = await prepare({ levels }, ({ format }) => {
+      Object.assign(format, { editList: false, audioBitRate: 128_000 });
+    });
+    const encodes = fake.callsOf('encode');
+    expect(encodes).toHaveLength(2);
+    for (const { args } of encodes) {
+      expect(args.slice(args.indexOf('-i'))).toEqual(['-i', 'limited.f32', '-af', 'atrim=start_sample=1024,asetpts=N/SR/TB',
+        '-c:a', 'aac', '-b:a', '128000', 'audio.m4a']);
+    }
+
+    const folder = project('default');
+    const byDefault = fakeFfmpeg({ levels });
+    await prepareAudio(folder.assembly, contextOf(byDefault, folder));
+    const others = ({ calls }: FakeFfmpeg): unknown => calls.filter(({ kind }) => kind !== 'encode').map(({ args }) => args);
+    expect(others(fake)).toEqual(others(byDefault));
   });
 
   it('only the last measurement\'s peak is read', async () => {

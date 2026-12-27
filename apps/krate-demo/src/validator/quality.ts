@@ -1,12 +1,15 @@
 // The quality phase (specs/krate-demo-phase7/plan.md section 3.11, PD7; spec FR-031, FR-032, DS19): warnings only,
 // none blocks. It reads only the segments that resolved (PD8); a finding's `value` is the member at its path (FR-042).
+// The two rules of the narration wait: specs/krate-demo-phase22/plan.md section 3.2.
 
 import type { CatalogIndex } from './catalog.ts';
+import { IN_DEPTH_TYPES } from './demo-types.ts';
 import { finding } from './findings.ts';
 import type { Finding } from './findings.ts';
 import { LIMITS } from './limits.ts';
 import { comparePointers, pointer, resolvePointer } from './pointer.ts';
 import type { RuleId } from './rules.ts';
+import { hasUsedNarrationWait, narrationWaitOf } from './timeline.ts';
 import type { ResolvedSegment, ResolvedTransition } from './timeline.ts';
 import type { DemoFile, NarrationEntry } from './types.ts';
 
@@ -89,6 +92,16 @@ export function qualityFindings(doc: DemoFile, segments: readonly ResolvedSegmen
     });
   }
 
+  // narration_wait_missing (krate-demo-phase22 FR-019): only when every segment resolved.
+  if (doc.demoType !== undefined && IN_DEPTH_TYPES.has(doc.demoType) && segments.length > 0
+    && segments.length === doc.segments.length && !segments.some(hasUsedNarrationWait)) {
+    emit('narration_wait_missing', '/demoType',
+      'at least one segment with a `wait` that has `"untilNarrationEnds": true` and a note after it',
+      `a ${doc.demoType} talks first and then lets the viewer listen, but in no segment does a note start after a `
+        + '`wait` with `"untilNarrationEnds": true`');
+  }
+
+  // narration_wait_too_short (krate-demo-phase22 FR-012): the time to the end of the segment's first narration wait.
   // narration_overruns_segment (DS19): the time to the next resolved segment's start; the last one's own duration.
   // An entry is read only when it names a resolved segment and its estimate is a number; a `narration` that is not an
   // array is the schema's finding (PD8).
@@ -97,6 +110,14 @@ export function qualityFindings(doc: DemoFile, segments: readonly ResolvedSegmen
     const k = segments.findIndex((s) => s.id === entry.demoSegmentId);
     const segment = segments[k];
     if (segment === undefined || !Number.isFinite(entry.estimatedDurationMs)) return;
+    const wait = narrationWaitOf(segment);
+    if (wait !== undefined && entry.estimatedDurationMs > wait.endMs) {
+      const waitPath = pointer('segments', segment.index, 'actions', wait.actionIndex);
+      emit('narration_wait_too_short', pointer('narration', j, 'estimatedDurationMs'),
+        `at most ${ms(wait.endMs)}, from segment ${segment.id}'s start to the end of the wait at ${waitPath}`,
+        `the narration ${entry.id} is estimated at ${ms(entry.estimatedDurationMs)}, but the wait at ${waitPath}, which lasts `
+          + `until the voice has ended, is over at ${ms(wait.endMs)}`);
+    }
     const next = segments[k + 1];
     const available = next === undefined ? segment.durationMs : next.startTimeMs - segment.startTimeMs;
     if (entry.estimatedDurationMs <= available) return;

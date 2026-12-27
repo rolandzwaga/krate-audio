@@ -178,8 +178,9 @@ export async function buildAssemblyProject(root: string, options: AssemblyProjec
   };
 
   /**
-   * Turns the stand-in recording of `buildNarrationProject` into the one asked for. The log's `actions`, and the slates
-   * and checks of its capture record, stay as they are: no assembly code reads them.
+   * Turns the stand-in recording of `buildNarrationProject` into the one asked for. Of the log's `actions` only `sample`
+   * is converted to the new rate, because the fit reads it. Their other members, and the slates and checks of the capture
+   * record, stay as they are: no narration or assembly code reads them.
    */
   const makeRecording = async (id: string, recording: AssemblyRecordingOptions): Promise<void> => {
     const { videoSize = { width: 960, height: 600 }, frameRate = 60, sampleRate = 48_000, channels = 2,
@@ -203,6 +204,7 @@ export async function buildAssemblyProject(root: string, options: AssemblyProjec
       return namingFiles({
         ...log,
         take: { ...log.take, contentStartSample: startSample, sampleRate },
+        actions: log.actions.map((a) => ({ ...a, sample: Math.round((a.sample * sampleRate) / LOG_RATE) })),
         capture: {
           ...capture,
           configuration: { ...configuration, videoSize, frameRate },

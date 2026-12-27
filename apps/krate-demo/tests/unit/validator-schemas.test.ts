@@ -86,6 +86,12 @@ describe('validateReportShape', () => {
     expect(validateReportShape(contractJson('validation-report/fixtures/valid/report.json'))).toEqual([]);
   });
 
+  it.each(['valid/report', 'valid/presentation-schema', 'invalid/presentation-schema-fourth-member',
+    'invalid/review-severity-in-findings'])('the report fixture %s states the longest run and target', (name) => {
+    const { limits } = contractJson(`validation-report/fixtures/${name}.json`) as { limits: Record<string, unknown> };
+    expect(limits).toMatchObject({ targetDurationMsMax: 7_680_000, runDurationMsMax: 7_680_000 });
+  });
+
   it('{} has issues, each with keyword, instance path and message', () => {
     const issues = validateReportShape({});
     expect(issues.length).toBeGreaterThan(0);

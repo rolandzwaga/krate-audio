@@ -64,3 +64,7 @@ apps/krate-demo/krate-demo.cmd text eol=crlf
 specs/krate-demo-phase16/evidence/projects/** -text
 # The Seraphis project's manual and run configuration are hashed byte for byte too (Krate Demo Phase 18, plan 8.4).
 specs/krate-demo-phase18/evidence/projects/** -text
+# The assembly texts of the phase base and the render configuration schema are compared byte for byte (Krate Demo
+# Phase 22, plan section 8.1).
+apps/krate-demo/tests/fixtures/assembly/default-export/** text eol=lf
+apps/krate-demo/contracts/assembly/render-configuration.schema.json text eol=lf

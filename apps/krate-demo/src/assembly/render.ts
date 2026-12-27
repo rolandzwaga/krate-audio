@@ -1,38 +1,23 @@
 // One render, from the assembly file to the renamed video (specs/krate-demo-phase15/plan.md section 3.7; FR-012, FR-013,
 // FR-019, FR-054). It reads the assembly and the files it names, nothing else.
 
-import * as fs from 'node:fs';
 import * as fsp from 'node:fs/promises';
 import * as path from 'node:path';
 
-import { hashFile } from '../project/hash.ts';
 import { renameWithRetry } from '../project/manifest.ts';
-import { isInside } from '../project/paths.ts';
 import { prepareAudio } from './audio.ts';
 import { checkVideo } from './check.ts';
 import { WORK_DIR } from './constants.ts';
 import type { RenderContext, RenderDeps } from './deps.ts';
 import { AssemblyError } from './errors.ts';
-import { requireSuccess } from './ffmpeg.ts';
-import type { ToolJob } from './ffmpeg.ts';
 import { filterGraph, recordingFiles, renderArguments } from './graph.ts';
-import type { Assembly, NamedFile, RenderJob, RenderResult } from './index.ts';
+import type { Assembly, RenderJob, RenderResult } from './index.ts';
 import { requireAssembly } from './schemas.ts';
 import { assText, chaptersText } from './text.ts';
+import { changeFiles, ffmpeg, fromWorkFolder, messageOf, requireInputs } from './work-folder.ts';
 
 /** The last argument of `renderArguments`. */
 const VIDEO = 'video.mp4';
-
-const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));
-
-/** `failed` says what could not be done, and to which file. */
-async function changeFiles(failed: string, change: Promise<void>): Promise<void> {
-  try {
-    await change;
-  } catch (error) {
-    throw new AssemblyError('write_failed', `${failed}: ${messageOf(error)}`, { cause: error });
-  }
-}
 
 async function loadAssembly(projectDir: string, assemblyPath: string): Promise<Assembly> {
   let text: string;
@@ -52,30 +37,6 @@ async function loadAssembly(projectDir: string, assemblyPath: string): Promise<A
   return assembly;
 }
 
-/** Each file is in the project, also after links are resolved, and has the bytes the assembly was made for. */
-async function requireInputs(projectDir: string, files: readonly NamedFile[]): Promise<void> {
-  const projectReal = fs.realpathSync.native(projectDir);
-  for (const { path: file, sha256 } of files) {
-    let real: string;
-    let found: string;
-    try {
-      real = fs.realpathSync.native(path.join(projectDir, file));
-      if (!isInside(projectReal, real)) throw new Error('it leads outside the project folder');
-      found = (await hashFile(real)).sha256;
-    } catch (error) {
-      throw new AssemblyError('input_changed', `${file} cannot be used: ${messageOf(error)}`, { cause: error });
-    }
-    if (found !== sha256) throw new AssemblyError('input_changed', `${file} is not the file the assembly was made for`);
-  }
-}
-
-/** The end of an FFmpeg call that succeeded. */
-async function ffmpeg(what: string, job: Pick<ToolJob, 'args' | 'onFrame'>, ctx: RenderContext): Promise<string> {
-  const end = await ctx.run({ ...job, exe: ctx.tools.ffmpeg, cwd: ctx.work, env: ctx.env, signal: ctx.signal }, ctx.clock);
-  requireSuccess(end, what);
-  return end.stdout;
-}
-
 async function renderPicture(assembly: Assembly, ctx: RenderContext): Promise<void> {
   const texts = { 'graph.txt': filterGraph(assembly), 'text.ass': assText(assembly), 'chapters.txt': chaptersText(assembly.chapters) };
   for (const [name, text] of Object.entries(texts)) {
@@ -90,9 +51,7 @@ async function renderPicture(assembly: Assembly, ctx: RenderContext): Promise<vo
     done = next;
     ctx.onProgress(done, totalFrames);
   };
-  // Relative, so that no argument can start with a protocol.
-  const inputs = recordingFiles(assembly)
-    .map((file) => path.relative(ctx.work, path.join(ctx.projectDir, file)).replaceAll('\\', '/'));
+  const inputs = recordingFiles(assembly).map((file) => fromWorkFolder(ctx, file));
   await ffmpeg('the render', { args: renderArguments(assembly, inputs), onFrame: progress }, ctx);
   progress(totalFrames);
 }

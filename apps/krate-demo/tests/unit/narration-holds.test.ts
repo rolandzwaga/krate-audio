@@ -3,7 +3,9 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { assumedHoldPoints, deficitMs, freezePoints, planLiveHolds, splitHold } from '../../src/narration/holds.ts';
+import {
+  assumedHoldPoints, deficitMs, fileNarrationWait, freezePoints, planLiveHolds, pointsUpTo, splitHold, waitDeficitMs,
+} from '../../src/narration/holds.ts';
 import type { PlannedSegment, SegmentFacts, VoiceTiming, VoiceTimings } from '../../src/narration/index.ts';
 import type { HoldPointRef } from '../../src/validator/timeline.ts';
 import type { DemoFile, DemoFileSegment } from '../../src/validator/types.ts';
@@ -65,6 +67,31 @@ describe('deficitMs (DS6, PD4)', () => {
     const three = (0.1 + 0.2) * 10;
     expect(three).toBeGreaterThan(3);
     expect(deficitMs(three, true, 1, 0)).toBe(2);
+  });
+});
+
+describe('the narration wait (specs/krate-demo-phase22 FR-013)', () => {
+  it('waitDeficitMs: up to 300 ms after the voice, rounded up as deficitMs is', () => {
+    expect([4000, 4700, 4700.2, 4701, 9000].map((voiceMs) => waitDeficitMs(voiceMs, 5000))).toEqual([0, 0, 1, 1, 4300]);
+    // 1e-9 ms over a whole number is a rounding error, not a part of a millisecond.
+    expect(waitDeficitMs(4700 + 1e-9, 5000)).toBe(0);
+  });
+
+  it('pointsUpTo: every point without a wait or up to a last one, else those at or before it', () => {
+    const points = [waitPoint(0), markerPoint(2, 'mid'), waitPoint(3), markerPoint(5, 'late'), END];
+    expect(pointsUpTo(undefined, points)).toEqual(points);
+    expect(pointsUpTo({ actionIndex: 3, endMs: 4000, isLastAction: false }, points))
+      .toEqual([waitPoint(0), markerPoint(2, 'mid'), waitPoint(3)]);
+    expect(pointsUpTo({ actionIndex: 6, endMs: 9000, isLastAction: true }, points)).toEqual(points);
+  });
+
+  it('voice first off: the freeze bound counts the markers up to the wait, and the wait', () => {
+    const segment = { ...facts('a', 0, 9000, [markerPoint(1, 'mid'), waitPoint(2), markerPoint(4, 'late'), END]),
+      narrationWait: { actionIndex: 2, endMs: 5000, isLastAction: false } };
+    const plan = (voiceMs: number): PlannedSegment =>
+      only(planLiveHolds([segment], voicesOf({ a: voiceMs }), { voiceFirst: false }));
+    expect(decision(plan(10_700))).toBe('voice_first_off');
+    expect(plan(10_701).timing.holds).toEqual([{ actionIndex: 1, holdMs: 3000 }, { actionIndex: 2, holdMs: 3001 }]);
   });
 });
 
@@ -175,10 +202,10 @@ describe('planLiveHolds (plan section 3.7, DS8)', () => {
   });
 
   it('timeline_limit in file order: an accepted segment uses up the room, a refused one does not', () => {
-    // The file ends at 590000 ms, so 10000 ms can be added in all.
+    // The file ends at 7670000 ms, so 10000 ms can be added in all.
     const segments = [
       facts('a', 0, 5000), facts('b', 5000, 5000), facts('c', 10_000, 5000), facts('d', 15_000, 5000),
-      facts('e', 585_000, 5000),
+      facts('e', 7_665_000, 5000),
     ];
     const planned = planLiveHolds(segments, voicesOf({
       a: 10_700, // 6000 ms: accepted, 4000 ms left
@@ -190,18 +217,26 @@ describe('planLiveHolds (plan section 3.7, DS8)', () => {
     expect(planned.map((p) => p.segmentId)).toEqual(['a', 'b', 'c', 'd', 'e']);
     expect(planned.map(decision)).toEqual(['voice', 'timeline_limit', 'live_bound', 'no_current_voice', 'voice']);
     expect(planned.map(holdsOf)).toEqual([[6000], [], [], [], [4000]]);
-    expect(planned[1]?.misfit).toEqual({ neededMs: 10_001, roomMs: 5000, limitMs: 600_000, limit: 'timeline_limit' });
+    expect(planned[1]?.misfit).toEqual({ neededMs: 10_001, roomMs: 5000, limitMs: 7_680_000, limit: 'timeline_limit' });
 
     const oneMore = planLiveHolds(segments, voicesOf({ a: 10_700, b: 'missing', c: 'missing', d: 'missing', e: 9001 }));
     expect(oneMore.map(decision)).toEqual(
       ['voice', 'no_current_voice', 'no_current_voice', 'no_current_voice', 'timeline_limit']);
   });
 
+  it('a voice that lengthens a run from below 600000 ms to above it gets its time', () => {
+    const segments = [facts('a', 0, 5000), facts('b', 590_000, 5000)];
+    // The file ends at 595000 ms; the holds end it at 605000 ms.
+    const planned = planLiveHolds(segments, voicesOf({ a: 'missing', b: 15_000 }));
+    expect(planned.map(decision)).toEqual(['no_current_voice', 'voice']);
+    expect(planned.map(holdsOf)).toEqual([[], [10_000]]);
+  });
+
   it('a segment that breaks two limits gets the first', () => {
-    const segments = [facts('a', 480_000, 119_000)];
-    // 10001 ms at one point: over the live bound, over 120000 ms and over 600000 ms.
+    const segments = [facts('a', 7_560_000, 119_000)];
+    // 10001 ms at one point: over the live bound, over 120000 ms and over 7680000 ms.
     expect(decision(only(planLiveHolds(segments, voicesOf({ a: 129_001 }))))).toBe('live_bound');
-    // 5000 ms: over 120000 ms and over 600000 ms.
+    // 5000 ms: over 120000 ms and over 7680000 ms.
     expect(decision(only(planLiveHolds(segments, voicesOf({ a: 124_000 }))))).toBe('segment_limit');
   });
 
@@ -269,5 +304,21 @@ describe('assumedHoldPoints (FR-032, PD15)', () => {
     const actions = [marker('start'), marker('again'), wait(1000), marker('one'), marker('two'), wait(500), marker('last')];
     expect(assumedHoldPoints(segmentOf(actions))).toEqual([markerPoint(0, 'start'), markerPoint(3, 'one'), END]);
     expect(assumedHoldPoints(segmentOf([wait(1000)]))).toEqual([END]);
+  });
+
+  it('the first narration wait keeps its point against a marker and beside the end (specs/krate-demo-phase22 PD5)', () => {
+    const until = (durationMs: number): unknown => ({ type: 'wait', durationMs, untilNarrationEnds: true });
+    const atWait = segmentOf([wait(500), until(1000), marker('ready'), wait(500), until(500), marker('later'), wait(500)]);
+    expect(assumedHoldPoints(atWait)).toEqual([waitPoint(0), waitPoint(1), waitPoint(3), markerPoint(5, 'later'), END]);
+    expect(fileNarrationWait(atWait)).toEqual({ actionIndex: 1, endMs: 1500, isLastAction: false });
+
+    const lastMoment = segmentOf([until(1000), marker('done')]);
+    expect(assumedHoldPoints(lastMoment)).toEqual([waitPoint(0), END]);
+    expect(fileNarrationWait(lastMoment)).toEqual({ actionIndex: 0, endMs: 1000, isLastAction: false });
+
+    const lastAction = segmentOf([wait(500), until(1000)]);
+    expect(assumedHoldPoints(lastAction)).toEqual([waitPoint(0), END]);
+    expect(fileNarrationWait(lastAction)).toEqual({ actionIndex: 1, endMs: 1500, isLastAction: true });
+    expect(fileNarrationWait(segmentOf([wait(1000)]))).toBeUndefined();
   });
 });

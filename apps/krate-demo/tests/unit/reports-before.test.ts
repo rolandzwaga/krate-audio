@@ -2,7 +2,8 @@
 // tasks.md T041; plan section 7.3; SC-008). The reports, the snapshots they were made with and index.json were stored
 // before the first code change by specs/krate-demo-phase25/evidence/store-reports-before.mjs, whose head comment describes
 // index.json. Only the files of index.json are compared, so a file added later is not. A difference is a defect of the code
-// that caused it; the stored files are never written again.
+// that caused it; the stored files are never written again. Phase 22 raised two limits on purpose (its spec, FR-003), and every
+// report prints the limits: exactly those two numbers are replaced in the stored text before it is compared.
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -54,6 +55,21 @@ function contextOf(stored: StoredContext, snapshot: Snapshot, snapshotSha256: st
   };
 }
 
+/** The two maximums that Phase 22 raised (FR-003): as a stored report prints them, and as a report prints them now. */
+const RAISED_LIMITS = [
+  ['"runDurationMsMax":600000,', '"runDurationMsMax":7680000,'],
+  ['"targetDurationMsMax":600000,', '"targetDurationMsMax":7680000,'],
+] as const;
+
+/** A stored report with the two raised maximums; every other byte is as it was stored. */
+function withRaisedLimits(stored: string): string {
+  return RAISED_LIMITS.reduce((text, [before, now]) => {
+    const parts = text.split(before);
+    if (parts.length !== 2) throw new Error(`a stored report does not have ${before} exactly once`);
+    return parts.join(now);
+  }, stored);
+}
+
 /** The report with the two hashes that name the snapshot file and the plugin bundle blanked; nothing else is left out. */
 function withoutHashes(serialized: string): string {
   const report = JSON.parse(serialized) as ValidationReport;
@@ -77,7 +93,7 @@ function differences(beforeDir: string, against: 'stored' | 'committed'): string
     const bytes = new Uint8Array(fs.readFileSync(path.join(APP_DIR, file.path)));
     if (sha256Hex(bytes) !== file.sha256) return [`${file.path}: the demo file was changed`];
     const { report } = validateDemo(bytes, contextOf(file.context, used.snapshot, used.sha256));
-    const before = fs.readFileSync(path.join(beforeDir, file.report), 'utf8');
+    const before = withRaisedLimits(fs.readFileSync(path.join(beforeDir, file.report), 'utf8'));
     return compared(serializeReport(report)) === compared(before) ? [] : [`${file.path}: the report differs`];
   });
 }
@@ -85,7 +101,7 @@ function differences(beforeDir: string, against: 'stored' | 'committed'): string
 describe('SC-008 the reports are the same as before', () => {
   const temp = useTempDir('krate-demo-p25-');
 
-  it('SC-008 against the stored snapshots every report is byte-equal to the stored one', () => {
+  it('SC-008 against the stored snapshots every report is byte-equal to the stored one with the two raised limits', () => {
     expect(indexOf(BEFORE_DIR).files).toHaveLength(164); // what the script stored (evidence/records/start.md section 6)
     expect(differences(BEFORE_DIR, 'stored')).toEqual([]);
   });

@@ -12,7 +12,12 @@
     "pluginVersion": { "type": "string", "pattern": "^[0-9]{1,9}(?:\\.[0-9]{1,9}){0,3}$" },
     "title": { "type": "string", "minLength": 1, "maxLength": 128 },
     "targetDurationMs": { "type": "integer" },
-    "demoType": { "enum": ["short_feature_walkthrough"] },
+    "demoType": {
+      "enum": [
+        "short_feature_walkthrough", "product_overview", "full_feature_walkthrough", "feature_deep_dive",
+        "preset_showcase", "sound_design_tutorial", "promotional_clip", "feature_update"
+      ]
+    },
     "segments": { "type": "array", "minItems": 1, "maxItems": 64, "items": { "$ref": "#/$defs/segment" } },
     "narration": { "type": "array", "minItems": 1, "maxItems": 64, "items": { "$ref": "#/$defs/narration" } },
     "shots": { "type": "array", "items": { "$ref": "#/$defs/shot" } },
@@ -125,7 +130,8 @@
       "required": ["type", "durationMs"],
       "properties": {
         "type": { "const": "wait" },
-        "durationMs": { "type": "integer" }
+        "durationMs": { "type": "integer" },
+        "untilNarrationEnds": { "const": true }
       }
     },
     "midi": {

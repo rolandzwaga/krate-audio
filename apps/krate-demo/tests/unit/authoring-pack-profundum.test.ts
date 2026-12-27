@@ -6,6 +6,8 @@
 // FR-033, FR-067, SC-012): every element in the plugin's order and every example; the pack above has neither.
 // And the controller examples (specs/krate-demo-phase25/tasks.md T073; spec FR-045, SC-013): the pack of the snapshot with
 // `midi` has the five, the older one is written without them, and a `program_change` example is refused.
+// And the examples of the demo types (specs/krate-demo-phase22/tasks.md T056; spec FR-007, SC-004): the pack of the snapshot
+// with a schema has all seven, the older one those that need neither a schema nor `midi`.
 
 import * as fs from 'node:fs';
 import * as os from 'node:os';
@@ -23,9 +25,11 @@ import { PackError } from '../../src/authoring/errors.ts';
 import { readSnapshot } from '../../src/metadata/snapshot.ts';
 import type { Snapshot } from '../../src/metadata/types.ts';
 import { sha256Hex } from '../../src/project/hash.ts';
+import { DEMO_TYPES } from '../../src/validator/demo-types.ts';
 import { validateDemo } from '../../src/validator/gate.ts';
 import { renderReportText } from '../../src/validator/render-text.ts';
 import { tables } from '../../src/validator/tables.ts';
+import type { DemoFile } from '../../src/validator/types.ts';
 import { examplePackInput } from '../helpers/authoring-fixtures.ts';
 import { DEMO_FILES_DIR } from '../helpers/demo-files.ts';
 import { useTempDir } from '../helpers/temp-dir.ts';
@@ -54,6 +58,22 @@ if (schemaSnapshot.presentation === undefined) throw new Error('the snapshot has
 const { schema, capabilities } = schemaSnapshot.presentation;
 
 const ordinal = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+
+/** The examples of the demo types, one per type but `short_feature_walkthrough` (Phase 22 FR-007). */
+const TYPE_EXAMPLES = DEMO_TYPES.filter((type) => type !== 'short_feature_walkthrough')
+  .map((type) => `type-${type}.json`).sort(ordinal);
+const isTypeExample = (name: string): boolean => name.startsWith('type-');
+
+/** The MIDI actions that move a controller or select a program. */
+const CONTROLLER_ACTIONS = ['aftertouch', 'control_change', 'mod_wheel', 'pitch_bend', 'program_change', 'sustain_pedal'];
+
+/** Whether a type example shows no page and no element and moves no controller. Its name does not say it. */
+function needsNoSchemaAndNoMidi(name: string): boolean {
+  const demo = JSON.parse(fs.readFileSync(path.join(EXAMPLES_DIR, name), 'utf8')) as DemoFile;
+  return demo.segments.every(({ entry, actions }) => entry?.pageId === undefined && entry?.panels === undefined
+    && actions.every((a) => a.type !== 'select_page' && a.type !== 'presentation'
+      && !(a.type === 'midi' && CONTROLLER_ACTIONS.includes(a.action))));
+}
 
 let pack: readonly PackFile[] = [];
 let schemaPack: readonly PackFile[] = [];
@@ -118,10 +138,11 @@ describe('buildPack (the Profundum pack, T041)', () => {
 
   it('SC-002 buildPack returns all five parts and catalog.json validates', () => {
     // This snapshot has no presentation schema and no `midi`, so the examples that need one of them are left out
-    // (Phase 12 FR-033, Phase 25 FR-045).
+    // (Phase 12 FR-033, Phase 25 FR-045, Phase 22 FR-007).
     const examples = fs.readdirSync(EXAMPLES_DIR).sort(ordinal)
-      .filter((name) => !name.includes('presentation') && name !== 'action-select_page.json' && !MIDI_EXAMPLES.includes(name));
-    expect(examples).toHaveLength(10);
+      .filter((name) => (isTypeExample(name) ? needsNoSchemaAndNoMidi(name)
+        : !name.includes('presentation') && name !== 'action-select_page.json' && !MIDI_EXAMPLES.includes(name)));
+    expect(examples.filter((name) => !isTypeExample(name))).toHaveLength(10);
     expect(pack.map((f) => f.path)).toEqual([
       'AUTHORING.md',
       'FORMAT.md',
@@ -177,9 +198,10 @@ describe('buildPack (the Profundum pack, T041)', () => {
 });
 
 describe('buildPack (the Profundum pack with a presentation schema, T081)', () => {
-  it('SC-012 the pack holds the five parts with all 26 examples, byte for byte', () => {
+  it('SC-012 the pack holds the five parts with all 26 examples and those of the seven demo types, byte for byte', () => {
     const examples = fs.readdirSync(EXAMPLES_DIR).sort(ordinal);
-    expect(examples).toHaveLength(26);
+    expect(examples.filter((name) => !isTypeExample(name))).toHaveLength(26);
+    expect(examples.filter(isTypeExample)).toEqual(TYPE_EXAMPLES);
     expect(examples).toEqual(expect.arrayContaining(MIDI_EXAMPLES));
     expect(schemaPack.map((f) => f.path)).toEqual([
       'AUTHORING.md',
@@ -220,7 +242,7 @@ describe('buildPack (the Profundum pack with a presentation schema, T081)', () =
 
   it('SC-012 every exported example validates with 0 errors, 0 warnings and 0 review items', () => {
     const exported = schemaPack.filter((f) => f.path.startsWith('examples/'));
-    expect(exported).toHaveLength(26);
+    expect(exported).toHaveLength(26 + TYPE_EXAMPLES.length);
     for (const { path: name, bytes } of exported) {
       const { report } = validateDemo(bytes, {
         snapshot: schemaSnapshot,

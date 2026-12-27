@@ -34,16 +34,25 @@ const chapter = (index: number, members: Members): EditProbe => (answer) => {
   Object.assign(answer.chapters[index] ?? {}, members);
 };
 
+/** An MP4 box: its size, its name, its content. */
+function box(name: string, ...content: readonly Uint8Array[]): Uint8Array {
+  const body = Buffer.concat(content);
+  const size = Buffer.alloc(4);
+  size.writeUInt32BE(8 + body.length);
+  return Buffer.concat([size, Buffer.from(name, 'latin1'), body]);
+}
+
 describe('the check of a finished video (FR-053)', () => {
   const temp = useTempDir('krate-demo-p15-check-');
 
   interface Checked { readonly fake: FakeFfmpeg; readonly ctx: RenderContext; readonly result: Promise<void> }
 
-  function check(options: FakeFfmpegOptions = {}, change?: (assembly: Draft<Assembly>) => void): Checked {
+  function check(options: FakeFfmpegOptions = {}, change?: (assembly: Draft<Assembly>) => void,
+    video: string | Uint8Array = 'v'): Checked {
     const { projectDir, assembly } = writeAssemblyFolder(path.join(temp.path, 'project'), change);
     const work = path.join(projectDir, ...WORK_DIR.split('/'));
     fs.mkdirSync(work);
-    fs.writeFileSync(path.join(work, VIDEO), 'v');
+    fs.writeFileSync(path.join(work, VIDEO), video);
     const fake = fakeFfmpeg(options);
     const ctx: RenderContext = {
       run: fake.run, clock: systemClock, fs: nodeRenderFs, projectDir, work, env: { MARK: 'passed on' },
@@ -147,6 +156,51 @@ describe('the check of a finished video (FR-053)', () => {
       a.chapters = [{ title: 'The only one', startMs: 0, endMs: 2016 }];
     }).result;
     expect(durations).toEqual(['2.000000', '2.016000']);
+  });
+
+  // specs/krate-demo-phase22/plan.md section 3.8; FR-051.
+  describe('the boxes of the file', () => {
+    const media = box('mdat', Buffer.from('media'));
+    const plain = box('trak', box('mdia'));
+    const edited = box('trak', box('edts', box('elst')), box('mdia'));
+    const withoutEditList = (a: Draft<Assembly>): void => {
+      a.format.editList = false;
+    };
+
+    it('without an edit list and with the index first, the file passes `editList: false`', async () => {
+      const { fake, result } = check({}, withoutEditList, Buffer.concat([box('moov', plain, plain), media]));
+      await expect(result).resolves.toBeUndefined();
+      expect(fake.callsOf('full decode')).toHaveLength(1);
+    });
+
+    it.each<[string, readonly Uint8Array[], string]>([
+      ['one edit list', [box('moov', plain, edited), media], 'the number of edit lists is 1, expected 0'],
+      ['a late index', [media, box('moov', plain, plain)],
+        'the index is after the media data, expected before the media data'],
+    ])('%s fails `editList: false`, and nothing is decoded', async (_name, parts, line) => {
+      const { fake, result } = check({}, withoutEditList, Buffer.concat(parts));
+      const [headline, ...wrong] = (await failure(result, 'check_failed')).split('\n');
+      expect(headline).toContain(VIDEO);
+      expect(wrong).toEqual([line]);
+      expect(fake.callsOf('full decode')).toEqual([]);
+    });
+
+    it('they are in the message together with the other wrong facts', async () => {
+      const message = await failure(check({ editProbe: stream(0, { width: 1918 }) }, withoutEditList,
+        Buffer.concat([media, box('moov', edited, edited)])).result, 'check_failed');
+      expect(message.split('\n').slice(1)).toEqual(['the width is 1918, expected 1920',
+        'the number of edit lists is 2, expected 0', 'the index is after the media data, expected before the media data']);
+    });
+
+    it('a file whose boxes cannot be read fails `editList: false`', async () => {
+      expect(await failure(check({}, withoutEditList).result, 'check_failed')).toContain(VIDEO);
+    });
+
+    it.each<[string, string | Uint8Array]>([
+      ['judged', Buffer.concat([media, box('moov', edited, edited)])], ['read', 'no boxes at all'],
+    ])('they are not %s by default', async (_name, video) => {
+      await expect(check({}, undefined, video).result).resolves.toBeUndefined();
+    });
   });
 
   it.each<[string, Partial<ToolEnd>, string]>([

@@ -1,5 +1,5 @@
 // The hold arithmetic, pure (specs/krate-demo-phase14/plan.md section 3.7; spec DS6, DS8, FR-032, FR-047). Signatures
-// frozen by tasks.md T002.
+// frozen by tasks.md T002. The narration wait: specs/krate-demo-phase22/plan.md section 3.3; spec FR-013.
 
 import { LIMITS } from '../validator/limits.ts';
 import type { HoldPointRef, SegmentHold } from '../validator/timeline.ts';
@@ -17,6 +17,20 @@ export function deficitMs(voiceMs: number, isLast: boolean, contentMs: number, g
   return Math.max(0, Math.ceil(neededTime(voiceMs, isLast) - roomTime(isLast, contentMs, gapMs) - 1e-6));
 }
 
+/**
+ * The time missing before the end of a narration wait. The room is the time up to that end, so no gap counts, and the
+ * pause counts for the last segment too.
+ */
+export function waitDeficitMs(voiceMs: number, waitEndMs: number): number {
+  return deficitMs(voiceMs, false, waitEndMs, 0);
+}
+
+/** The points at which that time may be added: all when the wait is the last action, else those at or before its end. */
+export function pointsUpTo(wait: SegmentFacts['narrationWait'], points: readonly HoldPointRef[]): readonly HoldPointRef[] {
+  if (wait === undefined || wait.isLastAction) return points;
+  return points.filter((p) => p.actionIndex !== null && p.actionIndex <= wait.actionIndex);
+}
+
 /** In time order, the remainder from the end back. */
 export function splitHold(deficitMs: number, points: number): readonly number[] {
   const each = Math.floor(deficitMs / points);
@@ -26,7 +40,9 @@ export function splitHold(deficitMs: number, points: number): readonly number[] 
 
 /**
  * The live rule of DS8 over every segment of the file, in file order. `misfit.limitMs` is the bound that was passed: for
- * `live_bound` what the segment's hold points can add together, else the longest segment or timeline.
+ * `live_bound` what the segment's hold points can add together, else the longest segment or timeline. In a segment with a
+ * narration wait the time is missing before that wait's end, and only the points up to it can add it;
+ * `timing.holdPoints` lists all of them, because the fit reads the markers from it.
  */
 export function planLiveHolds(segments: readonly SegmentFacts[], voices: VoiceTimings,
   options?: { readonly voiceFirst?: boolean }): readonly PlannedSegment[] {
@@ -36,7 +52,7 @@ export function planLiveHolds(segments: readonly SegmentFacts[], voices: VoiceTi
   let acceptedMs = 0;
 
   return segments.map((segment, i): PlannedSegment => {
-    const { id: segmentId, startTimeMs, contentMs } = segment;
+    const { id: segmentId, startTimeMs, contentMs, narrationWait } = segment;
     const voice = voices.get(segmentId);
     if (voice === undefined) throw new Error(`planLiveHolds: no voice timing for segment ${segmentId}`);
     const holdPoints = segment.holdPoints.map((p): HoldPointRef => ({ actionIndex: p.actionIndex, marker: p.marker }));
@@ -55,16 +71,18 @@ export function planLiveHolds(segments: readonly SegmentFacts[], voices: VoiceTi
     const next = segments[i + 1];
     const isLast = next === undefined;
     const gapMs = isLast ? 0 : next.startTimeMs - (startTimeMs + contentMs);
-    const deficit = deficitMs(durationMs, isLast, contentMs, gapMs);
-    if (!voiceFirst && deficit <= freezePoints(holdPoints).length * FREEZE_HOLD_MAX_MS) {
+    const neededMs = neededTime(durationMs, narrationWait === undefined && isLast);
+    const roomMs = narrationWait === undefined ? roomTime(isLast, contentMs, gapMs) : narrationWait.endMs;
+    const deficit = narrationWait === undefined ? deficitMs(durationMs, isLast, contentMs, gapMs)
+      : waitDeficitMs(durationMs, narrationWait.endMs);
+    const points = pointsUpTo(narrationWait, holdPoints);
+    if (!voiceFirst && deficit <= freezePoints(points).length * FREEZE_HOLD_MAX_MS) {
       return fileTiming('voice_first_off');
     }
 
-    const misfit = (limit: 'live_bound' | 'segment_limit' | 'timeline_limit', limitMs: number): PlannedSegment => ({
-      ...fileTiming(limit),
-      misfit: { neededMs: neededTime(durationMs, isLast), roomMs: roomTime(isLast, contentMs, gapMs), limitMs, limit },
-    });
-    const liveBoundMs = holdPoints.length * LIVE_HOLD_MAX_MS;
+    const misfit = (limit: 'live_bound' | 'segment_limit' | 'timeline_limit', limitMs: number): PlannedSegment =>
+      ({ ...fileTiming(limit), misfit: { neededMs, roomMs, limitMs, limit } });
+    const liveBoundMs = points.length * LIVE_HOLD_MAX_MS;
     if (deficit > liveBoundMs) return misfit('live_bound', liveBoundMs);
     if (contentMs + deficit > LIMITS.segmentDurationMsMax) return misfit('segment_limit', LIMITS.segmentDurationMsMax);
     if (fileEndMs + acceptedMs + deficit > LIMITS.runDurationMsMax) {
@@ -72,32 +90,53 @@ export function planLiveHolds(segments: readonly SegmentFacts[], voices: VoiceTi
     }
 
     acceptedMs += deficit;
-    const split = splitHold(deficit, holdPoints.length);
+    const split = splitHold(deficit, points.length);
     // `compile` takes positive holds only (FR-021); a deficit below the number of points leaves some without time.
-    const holds = holdPoints
+    const holds = points
       .map((p, k): SegmentHold => ({ actionIndex: p.actionIndex, holdMs: split[k] ?? 0 }))
       .filter((h) => h.holdMs > 0);
     return { segmentId, timing: { ...current, source: 'voice', holds } };
   });
 }
 
-/** The markers, then the end. */
+/** The markers, then the end; for the points up to a narration wait the last one stands for that wait. */
 export function freezePoints(holdPoints: readonly HoldPointRef[]): readonly { readonly marker: string | null }[] {
   return [...holdPoints.filter((p) => p.marker !== null).map((p) => ({ marker: p.marker })), { marker: null }];
 }
 
-/** FR-032's fallback: every wait's end, every marker and the segment's end; points at one moment count once. */
+/** `SegmentFacts.narrationWait` from the file alone: `narrationWaitOf` (src/validator/timeline.ts) without a catalog. */
+export function fileNarrationWait(segment: DemoFileSegment): SegmentFacts['narrationWait'] {
+  let cursorMs = 0;
+  for (const [actionIndex, action] of segment.actions.entries()) {
+    if (action.type !== 'wait') continue;
+    cursorMs += action.durationMs;
+    if (action.untilNarrationEnds === true) {
+      return { actionIndex, endMs: cursorMs, isLastAction: actionIndex === segment.actions.length - 1 };
+    }
+  }
+  return undefined;
+}
+
+/**
+ * FR-032's fallback: every wait's end, every marker and the segment's end; points at one moment count once. The first
+ * narration wait keeps its own point, as in `liveHoldPoints` (src/validator/timeline.ts).
+ */
 export function assumedHoldPoints(segment: DemoFileSegment): readonly HoldPointRef[] {
+  const own = fileNarrationWait(segment);
   const byMoment = new Map<number, HoldPointRef>(); // filled in time order
   let cursorMs = 0;
   segment.actions.forEach((action, actionIndex) => {
     if (action.type === 'wait') {
       cursorMs += action.durationMs;
       byMoment.set(cursorMs, { actionIndex, marker: null });
-    } else if (action.type === 'capture_marker' && (byMoment.get(cursorMs)?.marker ?? null) === null) {
-      byMoment.set(cursorMs, { actionIndex, marker: action.marker });
+    } else if (action.type === 'capture_marker') {
+      const there = byMoment.get(cursorMs);
+      if (there === undefined || (there.marker === null && there.actionIndex !== own?.actionIndex)) {
+        byMoment.set(cursorMs, { actionIndex, marker: action.marker });
+      }
     }
   });
-  byMoment.delete(cursorMs); // the segment's end stands for every point at its moment
+  // The segment's end stands for every point at its moment, but not for a narration wait with actions after it.
+  if (own === undefined || own.isLastAction || own.endMs !== cursorMs) byMoment.delete(cursorMs);
   return [...byMoment.values(), { actionIndex: null, marker: null }];
 }

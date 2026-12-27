@@ -1,0 +1,20 @@
+krate-demo validation report: INVALID (1 errors, 0 warnings, 0 review items)
+demo.json sha256 7fdce8788daa25cdd5909f23b5f5d860626065dc6fca6fbb006fee7f6041be99 (1215 bytes)
+snapshot sha256 f88356cc48cdb6f7c76993ad64d9129afa50114809ef97b9c58876da8e4bc46c: plugin example_synth 1.2.0.0; plugin build 1.2.0.0, bundle sha256 5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e
+run configuration 48000 Hz, block 256, stereo
+
+ERROR narration_wait_not_quiet at /segments/0/actions/1
+  value: {"durationMs":2999,"type":"wait","untilNarrationEnds":true}
+  allowed: a wait at whose end, 2999 ms, nothing earlier still sounds, moves or settles
+  fix: Let it end before the wait ends: start what the message names earlier, make it shorter, or make the wait longer.
+  the wait until the narration ends is over at 2999 ms, but /segments/0/actions/0 still sounds, moves or settles then
+
+Not checked: plugin_has_no_audio_output, plugin_has_no_event_input, release_tail
+
+Outline
+segment intro "Intro": starts 0 ms, lasts 5999 ms
+  purpose: Show the filter.
+  0 ms to 1000 ms  midi play_note  /segments/0/actions/0
+  0 ms  wait  /segments/0/actions/1
+  2999 ms to 3999 ms  midi play_note  /segments/0/actions/2
+  2999 ms  wait  /segments/0/actions/3

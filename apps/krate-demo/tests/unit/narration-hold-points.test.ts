@@ -1,5 +1,6 @@
 // The live hold points of a resolved segment (specs/krate-demo-phase14/tasks.md T015, plan section 3.2; spec DS6 and
-// SC-007's directed cases). `null` in `actionIndex` is the segment's end.
+// SC-007's directed cases). `null` in `actionIndex` is the segment's end. The narration wait's own point:
+// specs/krate-demo-phase22/plan.md section 3.2 and PD5, spec FR-013.
 
 import { describe, expect, it } from 'vitest';
 
@@ -15,6 +16,7 @@ import { exampleSnapshot, oneSegmentFile } from '../helpers/demo-files.ts';
 const catalog = indexCatalog(exampleSnapshot());
 
 const wait = (durationMs: number): unknown => ({ type: 'wait', durationMs });
+const narrationWait = (durationMs: number): unknown => ({ type: 'wait', durationMs, untilNarrationEnds: true });
 const note = (durationMs: number): unknown =>
   ({ type: 'midi', action: 'play_note', note: 60, velocity: 100, durationMs });
 const events = (list: readonly unknown[]): unknown => ({ type: 'midi', action: 'play_events', events: list });
@@ -152,5 +154,35 @@ describe('liveHoldPoints (DS6)', () => {
     // At 48 kHz a tail of 48000 samples (1000 ms) ends at the marker; one of 48048 (1001 ms) does not.
     expect(points(actions, facts('48000'))).toEqual([markerPoint(2, 'middle', 1500), endPoint(4500)]);
     expect(points(actions, facts('48048'))).toEqual([endPoint(4500)]);
+  });
+});
+
+describe('the hold point of a narration wait (krate-demo-phase22 FR-013)', () => {
+  it('a marker at its end does not take its place', () => {
+    expect(points([narrationWait(500), marker('a'), wait(500)])).toEqual([waitPoint(0, 500), endPoint(1000)]);
+    // The same segment without the flag has the marker, as before.
+    expect(points([wait(500), marker('a'), wait(500)])).toEqual([markerPoint(1, 'a', 500), endPoint(1000)]);
+  });
+
+  it('a marker elsewhere stays a point', () => {
+    expect(points([marker('a'), narrationWait(500), wait(500), marker('b'), wait(500)]))
+      .toEqual([markerPoint(0, 'a', 0), waitPoint(1, 500), markerPoint(3, 'b', 1000), endPoint(1500)]);
+  });
+
+  it('with an action after it at the last moment it stays beside the end', () => {
+    for (const last of [highlight(), marker('last')]) {
+      expect(points([wait(500), narrationWait(500), last])).toEqual([waitPoint(0, 500), waitPoint(1, 1000), endPoint(1000)]);
+      expect(points([wait(500), wait(500), last])).toEqual([waitPoint(0, 500), endPoint(1000)]);
+    }
+  });
+
+  it('as the last action it gives the end only', () => {
+    expect(points([wait(500), narrationWait(500)])).toEqual([waitPoint(0, 500), endPoint(1000)]);
+  });
+
+  it('only the first one is protected', () => {
+    expect(points([narrationWait(500), highlight(), narrationWait(500), marker('a'), wait(500)]))
+      .toEqual([waitPoint(0, 500), markerPoint(3, 'a', 1000), endPoint(1500)]);
+    expect(points([narrationWait(500), highlight(), narrationWait(500), highlight()])).toEqual([waitPoint(0, 500), endPoint(1000)]);
   });
 });

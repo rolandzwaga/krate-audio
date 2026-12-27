@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:krate-demo:assembly:v1",
   "title": "Krate Demo assembly, schemaVersion 1",
-  "description": "render/assembly.json and render/preview-assembly.json, the complete description of one video (specs/krate-demo-phase15/spec.md DS2, FR-019 to FR-023; plan section 4.2). The application writes it, and the renderer reads nothing but it and the files it names. It holds no date, absolute path, tool version or measured value. A placement is always the place of the whole recorded picture. Every member is required.",
+  "description": "render/assembly.json and render/preview-assembly.json, the complete description of one video (specs/krate-demo-phase15/spec.md DS2, FR-019 to FR-023; plan section 4.2). The application writes it, and the renderer reads nothing but it and the files it names. It holds no date, absolute path, tool version or measured value. A placement is always the place of the whole recorded picture. Every member but format.editList is required.",
   "type": "object",
   "additionalProperties": false,
   "required": ["schemaVersion", "format", "totalFrames", "background", "files", "pieces", "font", "texts", "cues",
@@ -59,7 +59,8 @@
         "crf": { "type": "integer", "minimum": 0, "maximum": 51 },
         "audioCodec": { "const": "aac" },
         "audioRate": { "const": 48000 },
-        "audioBitRate": { "description": "Bits per second.", "const": 256000 }
+        "audioBitRate": { "description": "Bits per second.", "enum": [128000, 256000, 384000] },
+        "editList": { "description": "false: the MP4 file has no edit list. Absent: as the muxer writes it.", "const": false }
       }
     },
     "namedFile": {
@@ -203,7 +204,7 @@
       }
     },
     "settings": {
-      "description": "Every member of the render configuration with the value in effect; its limits are read from that schema.",
+      "description": "Every member of the render configuration with the value in effect; its limits are read from that schema, but for the sizes.",
       "type": "object",
       "additionalProperties": false,
       "required": ["openingTitleMs", "closingCardMs", "sectionTitleMs", "closingLines", "drawSubtitles", "voiceLevelDb",
@@ -229,7 +230,11 @@
           "additionalProperties": false,
           "required": ["size", "frameRate", "codec"],
           "properties": {
-            "size": { "$ref": "urn:krate-demo:render-configuration:v1#/properties/output/properties/size" },
+            "size": {
+              "description": "The sizes of the render configuration, and the two upright ones of the publishing presets.",
+              "enum": [{ "width": 1280, "height": 720 }, { "width": 1920, "height": 1080 },
+                { "width": 2560, "height": 1440 }, { "width": 1080, "height": 1920 }, { "width": 1080, "height": 1080 }]
+            },
             "frameRate": { "$ref": "urn:krate-demo:render-configuration:v1#/properties/output/properties/frameRate" },
             "codec": { "$ref": "urn:krate-demo:render-configuration:v1#/properties/output/properties/codec" }
           }

@@ -249,6 +249,7 @@ function makeChain(root: string, installation: Installation, options: ChainOptio
       case 'export': return exportCommand([dir, ...args], io, assemblyDeps());
       case 'validate':
       case 'status': return runCli([name, dir, ...args], io);
+      case 'catalog-diff': throw new Error('workflow chain: catalog-diff belongs to no step');
       case 'presentation': throw new Error('workflow chain: presentation belongs to no step, and it would start the host');
     }
   };

@@ -2,6 +2,7 @@
 // starts no process: it keeps every call, writes the files the call names and answers ffprobe from the assembly. It
 // proves nothing about the stall timer or the kill; `assembly-ffmpeg.test.ts` does. The exit codes, the error texts and
 // the form of the answers are those of FFmpeg 9.1 on Windows, tried with the same kinds of call.
+// The thumbnail and the render without an edit list: specs/krate-demo-phase22/plan.md section 3.8, tasks.md T026.
 // Nothing here may import `vitest`: a plain Node process uses this file too (tasks.md T063).
 
 import * as fs from 'node:fs';
@@ -18,7 +19,7 @@ import { sha256Hex } from '../../src/project/hash.ts';
  */
 export type FfmpegCallKind =
   | 'version' | 'resample' | 'plugin measurement' | 'voice measurement' | 'mix measurement' | 'limit' | 'encode' | 'verify'
-  | 'render' | 'probe' | 'full decode';
+  | 'render' | 'probe' | 'full decode' | 'thumbnail' | 'thumbnail probe' | 'thumbnail decode';
 export type MeasurementKind = Extract<FfmpegCallKind, `${string} measurement` | 'verify'>;
 
 export interface FfmpegCall extends ToolJob { readonly kind: FfmpegCallKind }
@@ -45,7 +46,7 @@ export interface FakeFfmpegOptions {
    */
   readonly levels?: Readonly<Partial<Record<MeasurementKind, readonly MeasuredLevel[]>>>;
   /** Edits the right answer. For a text that is no JSON, let `on.probe` return the `stdout`. */
-  readonly editProbe?: (answer: ProbeAnswer) => void;
+  readonly editProbe?: (answer: ProbeAnswer, kind: 'probe' | 'thumbnail probe') => void;
 }
 
 export interface FakeFfmpeg {
@@ -71,12 +72,13 @@ function filtersOf(args: readonly string[]): readonly string[] {
   return ['-af', '-filter:a', '-filter_complex'].flatMap((option) => valuesOf(args, option)).flatMap((chain) => chain.split(','));
 }
 
-/** Throws for a call that plan sections 3.7 and 3.8 do not have. */
+/** Throws for a call that plan sections 3.7 and 3.8, and section 3.8 of phase 22, do not have. */
 function kindOf(job: ToolJob): FfmpegCallKind {
   const { args } = job;
-  if (/^ffprobe(\.exe)?$/i.test(path.basename(job.exe))) return 'probe';
+  const isImage = args.some((arg) => arg.endsWith('.jpg'));
+  if (/^ffprobe(\.exe)?$/i.test(path.basename(job.exe))) return isImage ? 'thumbnail probe' : 'probe';
   if (args.includes('-version')) return 'version';
-  if (args.includes('-/filter_complex')) return 'render';
+  if (args.includes('-/filter_complex')) return isImage ? 'thumbnail' : 'render';
   const filters = filtersOf(args);
   if (filters.some((filter) => filter.includes('stats_file='))) {
     if (filters.includes('aresample=192000')) return 'verify';
@@ -87,7 +89,7 @@ function kindOf(job: ToolJob): FfmpegCallKind {
   if (filters.some((filter) => filter.startsWith('alimiter='))) return 'limit';
   if (valuesOf(args, '-c:a').includes('aac')) return 'encode';
   if (filters.includes('aresample=48000')) return 'resample';
-  if (valuesOf(args, '-f').at(-1) === 'null') return 'full decode';
+  if (valuesOf(args, '-f').at(-1) === 'null') return isImage ? 'thumbnail decode' : 'full decode';
   throw new Error(`fakeFfmpeg: not a call of the renderer: ${args.join(' ')}`);
 }
 
@@ -138,6 +140,50 @@ function probeAnswer({ format, totalFrames, audio, chapters }: Assembly): ProbeA
   };
 }
 
+/** The file holds its size, so that no assembly is needed. */
+function thumbnailText(graph: string, hash: string): string {
+  const [, width, height] = /\bpad=(\d+):(\d+):/.exec(graph) ?? [];
+  if (width === undefined || height === undefined) throw new Error('fakeFfmpeg: the graph of the thumbnail has no pad filter');
+  return `fake thumbnail ${width}x${height} ${hash}`;
+}
+
+function thumbnailAnswer(text: string): ProbeAnswer {
+  const [, width, height] = /^fake thumbnail (\d+)x(\d+) /.exec(text) ?? [];
+  if (width === undefined || height === undefined) throw new Error('fakeFfmpeg: not a thumbnail that this fake wrote');
+  return {
+    streams: [{
+      index: 0, codec_name: 'mjpeg', codec_type: 'video', codec_tag_string: '[0][0][0][0]', width: Number(width),
+      height: Number(height), pix_fmt: 'yuvj420p', color_range: 'pc', color_space: 'bt470bg', r_frame_rate: '25/1',
+      avg_frame_rate: '25/1', start_time: '0.000000', duration: '0.040000',
+    }],
+    chapters: [],
+    format: { filename: 'thumbnail.jpg', nb_streams: 1, format_name: 'image2', start_time: '0.000000', duration: '0.040000' },
+  };
+}
+
+/** FFmpeg would take such a render, but its file would have an edit list, or sound that is early or too long. */
+function requireNoEditListArguments(args: readonly string[]): void {
+  const has: readonly (readonly [string, boolean])[] = [
+    ['-bsf:a setts', valuesOf(args, '-bsf:a').some((filter) => filter.startsWith('setts='))],
+    ['-use_editlist 0', valuesOf(args, '-use_editlist').at(-1) === '0'],
+    ['-movflags negative_cts_offsets', valuesOf(args, '-movflags').some((flags) => flags.includes('+negative_cts_offsets'))],
+  ];
+  const missing = has.filter(([, given]) => !given).map(([name]) => name);
+  if (missing.length > 0) throw new Error(`fakeFfmpeg: a render without an edit list needs ${missing.join(', ')}`);
+}
+
+/** An MP4 box: its size, its name, its content. */
+function box(name: string, ...content: readonly (string | Uint8Array)[]): Uint8Array {
+  const body = Buffer.concat(content.map((part) => Buffer.from(part)));
+  const size = Buffer.alloc(4);
+  size.writeUInt32BE(8 + body.length);
+  return Buffer.concat([size, Buffer.from(name, 'latin1'), body]);
+}
+
+/** A picture and a sound track without `edts`, and the index before the media data. */
+const mp4WithoutEditList = (media: string): Uint8Array => Buffer.concat([
+  box('ftyp', 'isom'), box('moov', box('trak', box('mdia')), box('trak', box('mdia'))), box('mdat', media)]);
+
 /** The `stats_file` as `loudnorm` writes it: numbers as text, lines that end with CR LF. */
 function statsText(lufs: number | null, peakDb: number | null): string {
   const text = (value: number | null): string => (value === null ? '-inf' : value.toFixed(2));
@@ -174,7 +220,8 @@ export function fakeFfmpeg(options: FakeFfmpegOptions = {}): FakeFfmpeg {
 
   const assemblyOf = (cwd: string): Assembly => {
     const render = path.resolve(cwd, '..');
-    const files = [rendering.get(render) ?? [], 'assembly.json', 'preview-assembly.json'].flat();
+    // The first one exists only while an export with a preset runs, which has the voice of the default export.
+    const files = ['../publish/.work/assembly.json', rendering.get(render) ?? [], 'assembly.json', 'preview-assembly.json'].flat();
     for (const file of files) {
       const assembly = assemblyAt(path.join(render, file));
       if (assembly !== null) return assembly;
@@ -204,10 +251,10 @@ export function fakeFfmpeg(options: FakeFfmpegOptions = {}): FakeFfmpeg {
     const at = (file: string): string => path.resolve(cwd, file);
     const last = args.at(-1) ?? '';
     if (kind === 'version') return { stdout: 'ffmpeg version 9.1-fake Copyright (c) 2000-2026 the FFmpeg developers\r\n' };
-    if (kind === 'probe') {
+    if (kind === 'probe' || kind === 'thumbnail probe') {
       if (!fs.existsSync(at(last))) return { exitCode: 1, stdout: '{\r\n\r\n}\r\n', stderrTail: `${last}: No such file or directory\r\n` };
-      const answer = probeAnswer(assemblyOf(cwd));
-      options.editProbe?.(answer);
+      const answer = kind === 'probe' ? probeAnswer(assemblyOf(cwd)) : thumbnailAnswer(fs.readFileSync(at(last), 'utf8'));
+      options.editProbe?.(answer, kind);
       return { stdout: JSON.stringify(answer, null, 4) };
     }
 
@@ -234,13 +281,25 @@ export function fakeFfmpeg(options: FakeFfmpegOptions = {}): FakeFfmpeg {
       fs.writeFileSync(at(/stats_file=([^:]+)/.exec(filter)?.[1] ?? ''), nextLevel(kind, cwd));
       return {};
     }
+    /** Stands for the arguments, the texts and the inputs. */
+    const contentHash = (): string =>
+      sha256Hex(JSON.stringify([args, inputs.map((file) => sha256Hex(fs.readFileSync(at(file))))]));
+    if (kind === 'thumbnail' || kind === 'thumbnail decode') {
+      onFrame?.(1);
+      if (kind === 'thumbnail') {
+        fs.writeFileSync(at(last), thumbnailText(fs.readFileSync(at(graphs[0] ?? ''), 'utf8'), contentHash()));
+      }
+      return { lastFrame: 1 };
+    }
     if (kind === 'render' || kind === 'full decode') {
-      const { totalFrames } = assemblyOf(cwd);
+      const { totalFrames, format } = assemblyOf(cwd);
+      const noEditList = kind === 'render' && format.editList === false;
+      if (noEditList) requireNoEditListArguments(args);
       onFrame?.(Math.floor(totalFrames / 2));
       onFrame?.(totalFrames);
       if (kind === 'render') {
-        const hashes = inputs.map((file) => sha256Hex(fs.readFileSync(at(file))));
-        fs.writeFileSync(at(last), `fake video ${sha256Hex(JSON.stringify([args, hashes]))}`);
+        const video = `fake video ${contentHash()}`;
+        fs.writeFileSync(at(last), noEditList ? mp4WithoutEditList(video) : video);
       }
       return { lastFrame: totalFrames };
     }

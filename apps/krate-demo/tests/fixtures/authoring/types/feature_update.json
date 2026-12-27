@@ -1,0 +1,99 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "example_synth",
+  "pluginVersion": "1.2.0.0",
+  "title": "What is new in version 1.2",
+  "targetDurationMs": 24700,
+  "demoType": "feature_update",
+  "segments": [
+    {
+      "id": "news",
+      "title": "What is new",
+      "purpose": "Say what is new, over the default sound.",
+      "documentationReferences": [{ "manual": "whats-new" }, { "catalog": "page.main" }],
+      "startTimeMs": 0,
+      "actions": [
+        { "type": "midi", "action": "play_pattern", "patternId": "pattern.chord_stab" },
+        { "type": "wait", "durationMs": 5000 }
+      ],
+      "narrationSegmentId": "news_voice"
+    },
+    {
+      "id": "change_resonance",
+      "title": "The resonance",
+      "purpose": "Show the new parameter: raise it under a held low note.",
+      "documentationReferences": [{ "catalog": "filter.resonance" }, { "manual": "filter-resonance" }],
+      "startTimeMs": 5500,
+      "featureIds": ["feature.filter"],
+      "entry": { "parameters": [{ "parameterId": "filter.cutoff", "value": 0.4 }] },
+      "actions": [
+        { "type": "select_page", "pageId": "page.filter" },
+        { "type": "wait", "durationMs": 500 },
+        { "type": "midi", "action": "play_note", "note": 48, "velocity": 100, "durationMs": 4000 },
+        { "type": "wait", "durationMs": 1000 },
+        { "type": "set_parameter", "parameterId": "filter.resonance", "value": 0.8, "rampDurationMs": 2000 },
+        { "type": "wait", "durationMs": 5200 }
+      ],
+      "narrationSegmentId": "change_resonance_voice"
+    },
+    {
+      "id": "change_wave",
+      "title": "The triangle wave",
+      "purpose": "Show the new value: a note on the sine, then the same note on the triangle.",
+      "documentationReferences": [{ "catalog": "osc.wave" }, { "manual": "osc-wave" }],
+      "startTimeMs": 12700,
+      "featureIds": ["feature.oscillator"],
+      "actions": [
+        { "type": "midi", "action": "play_note", "note": 48, "velocity": 100, "durationMs": 1500 },
+        { "type": "wait", "durationMs": 2000 },
+        { "type": "set_parameter", "parameterId": "osc.wave", "value": 0.3333333333333333 },
+        { "type": "wait", "durationMs": 500 },
+        { "type": "midi", "action": "play_note", "note": 48, "velocity": 100, "durationMs": 1500 },
+        { "type": "wait", "durationMs": 4000 }
+      ],
+      "narrationSegmentId": "change_wave_voice"
+    },
+    {
+      "id": "closing",
+      "title": "Version 1.2",
+      "purpose": "Sum up the news over the opening chord.",
+      "documentationReferences": [{ "catalog": "pattern.chord_stab" }],
+      "startTimeMs": 19700,
+      "actions": [
+        { "type": "midi", "action": "play_pattern", "patternId": "pattern.chord_stab" },
+        { "type": "wait", "durationMs": 5000 }
+      ],
+      "narrationSegmentId": "closing_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "news_voice",
+      "demoSegmentId": "news",
+      "text": "New in version 1.2: the resonance of the filter and the triangle wave.",
+      "estimatedDurationMs": 4500,
+      "references": [{ "manual": "whats-new" }, { "catalog": "page.main" }]
+    },
+    {
+      "id": "change_resonance_voice",
+      "demoSegmentId": "change_resonance",
+      "text": "The new resonance makes the filter ring at its cutoff.",
+      "estimatedDurationMs": 3500,
+      "references": [{ "catalog": "filter.resonance" }, { "manual": "filter-resonance" }]
+    },
+    {
+      "id": "change_wave_voice",
+      "demoSegmentId": "change_wave",
+      "text": "The oscillator now has a triangle wave. Here is the sine, then the triangle.",
+      "estimatedDurationMs": 5000,
+      "references": [{ "catalog": "osc.wave" }, { "manual": "osc-wave" }]
+    },
+    {
+      "id": "closing_voice",
+      "demoSegmentId": "closing",
+      "text": "The resonance and the triangle wave: that is new in version 1.2.",
+      "estimatedDurationMs": 4500,
+      "references": [{ "manual": "whats-new" }]
+    }
+  ]
+}

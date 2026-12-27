@@ -21,6 +21,7 @@ import { runCli } from '../../src/cli/run.ts';
 import type { CliIo, ExitCode } from '../../src/cli/run.ts';
 import { readSnapshot } from '../../src/metadata/snapshot.ts';
 import type { Snapshot } from '../../src/metadata/types.ts';
+import type { DemoType } from '../../src/validator/demo-types.ts';
 import { validateDemo } from '../../src/validator/gate.ts';
 import { DEFAULT_RUN_CONFIGURATION } from '../../src/validator/host-profile.ts';
 import { AUTHORING_EXAMPLES_DIR, writeExampleTree } from '../helpers/authoring-fixtures.ts';
@@ -30,9 +31,10 @@ import type { FixtureProject } from '../helpers/fixture-project.ts';
 import { runtimeImportGraph, runtimeSpecifiers } from '../helpers/import-graph.ts';
 import { listTree } from '../helpers/listing.ts';
 import { useTempDir } from '../helpers/temp-dir.ts';
+import { typeDemo } from '../helpers/type-demos.ts';
 
-// The test's own copy of the usage line (plan section 3.9).
-const USAGE = 'Usage: krate-demo export-pack <projectDir> --out <parentDir>';
+// The test's own copy of the usage line (plan section 3.9; krate-demo-phase22 FR-030).
+const USAGE = 'Usage: krate-demo export-pack <projectDir> --out <parentDir> [--changes-from <old snapshot>]';
 /** The fixture build's plugin version (tests/helpers/fixture-project.ts `fixtureBuild`). */
 const FIXTURE_VERSION = '1.0.0';
 const PLUGIN_ID = 'example_synth';
@@ -43,6 +45,10 @@ const PROFUNDUM_SNAPSHOT_FILE = path.join(DEMO_FILES_DIR, 'profundum', 'plugin-m
 
 const FIXTURE_SNAPSHOT_FILE = path.join(DEMO_FILES_DIR, 'fixture-reference', 'plugin-metadata.json');
 const NO_SCHEMA_LINE = 'the snapshot has no presentation schema: the pack lists no element and no presentation example';
+/** The seven types that can have an example of their own (krate-demo-phase22 FR-008), written out by hand. */
+const NEW_TYPES = ['product_overview', 'full_feature_walkthrough', 'feature_deep_dive', 'preset_showcase',
+  'sound_design_tutorial', 'promotional_clip', 'feature_update'] as const;
+const NO_TYPE_LINE = `no example for: ${NEW_TYPES.join(', ')}`;
 
 const temp = useTempDir('krate-demo-p8-export-pack-');
 
@@ -352,6 +358,7 @@ describe('SC-010 and PD8 what export-pack prints (FR-006)', () => {
       `total files=${String(files.length)} bytes=${String(totalBytes)} characters=${String(totalCharacters)}`,
       catalogLine(catalogBytes),
       NO_SCHEMA_LINE,
+      NO_TYPE_LINE,
       snapshotLine,
       pluginLine,
     ];
@@ -501,6 +508,47 @@ describe('SC-005 the examples refuse the pack (FR-030 to FR-032)', () => {
     };
     const report = validateDemo(new TextEncoder().encode(oneSegmentWalkthrough()), context).report;
     expect([report.findings.length, report.omittedFindings, report.reviewItems.length]).toEqual([0, 0, 0]);
+  });
+});
+
+describe('krate-demo-phase22 SC-005 the types without an example (FR-008)', () => {
+  /** A valid example of each of `types`, with the fixture build's version. */
+  const typeExamples = (types: readonly DemoType[]): Record<string, string> => Object.fromEntries(types.map((type) =>
+    [`type-${type}.json`, text({ ...typeDemo(type, 20_000, 'used'), pluginVersion: FIXTURE_VERSION })]));
+  const typeLines = (stdout: string): string[] => stdout.split('\n').filter((line) => line.startsWith('no example for'));
+
+  it('a plugin without type examples gets its pack and exactly one line with the seven types', async () => {
+    const result = await exportPackRun(await project(), { examplesRoot: examples() });
+    expect([result.code, result.stderr]).toEqual([0, '']);
+    expect(fs.existsSync(path.join(temp.path, 'out', PACK_NAME, 'catalog.json'))).toBe(true);
+    expect(typeLines(result.stdout)).toEqual([NO_TYPE_LINE]);
+  });
+
+  it('the line names only the types that the pack has no example for', async () => {
+    const add = typeExamples(['preset_showcase', 'feature_deep_dive']);
+    const result = await exportPackRun(await project(), { examplesRoot: examples({ add }) });
+    expect([result.code, result.stderr]).toEqual([0, '']);
+    expect(typeLines(result.stdout)).toEqual([
+      'no example for: product_overview, full_feature_walkthrough, sound_design_tutorial, promotional_clip, feature_update',
+    ]);
+  });
+
+  it('an example that the plugin cannot have is not in the pack, so its type is in the line', async () => {
+    const [file = ''] = Object.values(typeExamples(['product_overview']));
+    const doc = JSON.parse(file) as { segments: Record<string, unknown>[] };
+    doc.segments = doc.segments.map((segment) => ({ ...segment, entry: { pageId: 'page.filter' } }));
+    const add = { ...typeExamples(NEW_TYPES), 'type-product_overview.json': text(doc) };
+    const result = await exportPackRun(await project(), { examplesRoot: examples({ add }) });
+    expect([result.code, result.stderr]).toEqual([0, '']);
+    expect(result.stdout).not.toContain('type-product_overview.json');
+    expect(typeLines(result.stdout)).toEqual(['no example for: product_overview']);
+  });
+
+  it('with all seven there is no line', async () => {
+    const result = await exportPackRun(await project(), { examplesRoot: examples({ add: typeExamples(NEW_TYPES) }) });
+    expect([result.code, result.stderr]).toEqual([0, '']);
+    for (const type of NEW_TYPES) expect(result.stdout).toContain(`file examples/type-${type}.json `);
+    expect(typeLines(result.stdout)).toEqual([]);
   });
 });
 

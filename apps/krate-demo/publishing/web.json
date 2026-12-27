@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "web",
+  "destination": "Web page",
+  "output": { "size": { "width": 1280, "height": 720 }, "frameRate": 30, "codec": "h264" },
+  "aspectRatio": "16:9",
+  "audioBitRate": 256000,
+  "targetLufs": -16,
+  "truePeakDbtp": -1,
+  "maxDurationMs": 600000,
+  "source": {
+    "urls": ["https://productionadvice.co.uk/td1008/"],
+    "readOn": "2026-12-26",
+    "note": "The page is a secondary source for the loudness. The longest video, the audio bit rate (that of the default export), the loudness and the true peak are choices of this application."
+  }
+}

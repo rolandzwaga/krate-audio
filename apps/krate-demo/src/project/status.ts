@@ -7,7 +7,7 @@ import { hashFile } from './hash.ts';
 import type { HashOptions } from './hash.ts';
 import type { StatusLine, StatusReport, StatusState } from './index.ts';
 import { ARTIFACT_KINDS, expectedPath, KIND_RULES } from './kinds.ts';
-import type { ArtifactKind } from './kinds.ts';
+import type { ArtifactKind, KeyDomain } from './kinds.ts';
 import type { Manifest } from './manifest.ts';
 import { impliedKeys, readDemoDocument } from './parts.ts';
 import type { DemoDocument } from './parts.ts';
@@ -88,6 +88,18 @@ function compareLines(a: StatusLine, b: StatusLine): number {
   return a.key > b.key ? 1 : 0;
 }
 
+/** The keys of a domain that the demo.json implies. No demo file asks for an export, so no preset is implied (FR-048). */
+function keysOf(domain: KeyDomain, implied: ReturnType<typeof impliedKeys>): readonly string[] {
+  switch (domain) {
+    case 'demo-segment':
+      return implied.demoSegments;
+    case 'narration-segment':
+      return implied.narrationSegments;
+    case 'publishing-preset':
+      return [];
+  }
+}
+
 /** Every entry's state, and a not-recorded line for each key the demo.json on disk now implies without an entry. */
 export async function status(projectDir: string, manifest: Manifest, hash: HashOptions | undefined): Promise<StatusReport> {
   const ctx = await evaluationContext(projectDir, manifest, hash);
@@ -110,8 +122,7 @@ export async function status(projectDir: string, manifest: Manifest, hash: HashO
     manifest.artifacts.some((e) => e.kind === kind && e.key === key);
   for (const rule of KIND_RULES) {
     if (rule.keyedBy === null) continue;
-    const keys = rule.keyedBy === 'demo-segment' ? implied.demoSegments : implied.narrationSegments;
-    for (const key of keys) {
+    for (const key of keysOf(rule.keyedBy, implied)) {
       if (!hasEntry(rule.kind, key)) lines.push({ kind: rule.kind, key, state: 'not-recorded' });
     }
   }

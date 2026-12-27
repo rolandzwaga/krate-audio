@@ -1,7 +1,7 @@
 // Text cleaning, subtitle cues and the SRT form (specs/krate-demo-phase15/plan.md section 3.4; FR-036 to FR-039).
 
-import { TEXT_ROLES } from './constants.ts';
 import type { CueText } from './index.ts';
+import type { RoleLimits } from './layout.ts';
 
 /** FR-036, for every text of the video: no control character, no line break, single spaces, trimmed. */
 export function cleanText(text: string): string {
@@ -12,8 +12,8 @@ export function cleanText(text: string): string {
 }
 
 /** Where the line that starts at `from` ends: at the last word that fits, or inside a word longer than a line. */
-function lineEnd(chars: readonly string[], from: number): number {
-  const limit = from + TEXT_ROLES.subtitle.maxCharacters;
+function lineEnd(chars: readonly string[], from: number, maxCharacters: number): number {
+  const limit = from + maxCharacters;
   if (limit >= chars.length) return chars.length;
   const space = chars.lastIndexOf(' ', limit);
   return space > from ? space : limit;
@@ -27,8 +27,8 @@ function sentenceCut(chars: readonly string[], from: number, to: number): number
   return to;
 }
 
-/** Cues that touch and together cover the interval; an empty text gives none. */
-export function makeCues(text: string, startMs: number, endMs: number): readonly CueText[] {
+/** Cues that touch and together cover the interval; an empty text gives none. `limits` are those of the canvas. */
+export function makeCues(text: string, startMs: number, endMs: number, limits: RoleLimits): readonly CueText[] {
   const chars = Array.from(cleanText(text)); // code points, so no surrogate pair is cut
   const afterSpace = (at: number): number => (chars[at] === ' ' ? at + 1 : at);
   const cues: CueText[] = [];
@@ -37,9 +37,9 @@ export function makeCues(text: string, startMs: number, endMs: number): readonly
   while (from < chars.length) {
     const run: { readonly from: number; readonly to: number }[] = [];
     let runEnd = from;
-    while (run.length < TEXT_ROLES.subtitle.maxLines && runEnd < chars.length) {
+    while (run.length < limits.maxLines && runEnd < chars.length) {
       const lineFrom = afterSpace(runEnd);
-      runEnd = lineEnd(chars, lineFrom);
+      runEnd = lineEnd(chars, lineFrom, limits.maxCharacters);
       run.push({ from: lineFrom, to: runEnd });
     }
     const cut = sentenceCut(chars, from, runEnd);

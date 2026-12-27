@@ -4,19 +4,21 @@
 // same order (UTF-8 and JSON, then `schemaVersion`, then the schema), run here through `schemas.ts` (tasks.md
 // correction 2).
 
+import type { PresentationElement } from '../host/presentation-types.ts';
 import { canonicalJson } from '../project/canonical.ts';
 import { validateSnapshotShape } from './schemas.ts';
-import type { DemoParameter, DemoPreset, PronunciationEntry, Snapshot } from './types.ts';
+import type { DemoParameter, DemoPattern, DemoPreset, ParameterValue, PronunciationEntry, Snapshot } from './types.ts';
 
 export type ChangeEntity =
   | 'plugin' | 'parameter' | 'preset' | 'page' | 'feature' | 'hint' | 'pattern' | 'element' | 'pronunciation'
-  | 'covered' | 'midi';
+  | 'covered' | 'midi' | 'value';
 
 /**
  * One line of the report. `from` and `to` are the printed values; a `schema` line carries the reason in `from`. A
- * `changed` line of a page, feature, hint, pattern, element or covering relation has no member (the entry is compared on
- * its canonical JSON). The `id` of a `pronunciation` line is its term, that of a `covered` line its panel;
- * a `midi` line has none, its member is the list.
+ * `changed` line of a page, feature, hint or covering relation has no member (the entry is compared on its canonical
+ * JSON); that of a pattern names the part and has no values. A `value` line holds both numbers, or both names (not
+ * quoted) when it is `renamed`; an added or removed value has its one number. The `id` of a `pronunciation` line is its
+ * term, that of a `covered` line its panel; a `midi` line has none, its member is the list.
  */
 export interface ChangeLine {
   readonly entity: ChangeEntity;
@@ -25,6 +27,8 @@ export interface ChangeLine {
   readonly member?: string;
   readonly from?: string;
   readonly to?: string;
+  /** Of a `value` line: the value's name, the old one except for an added value. `id` is the parameter's. */
+  readonly name?: string;
 }
 
 export type OldSnapshot = { readonly ok: true; readonly snapshot: Snapshot } | { readonly ok: false; readonly reason: string };
@@ -76,7 +80,6 @@ const PARAMETER_MEMBERS: readonly (readonly [string, (p: DemoParameter | undefin
   ['default', (p) => (p === undefined ? 'none' : String(p.defaultNormalizedValue))],
   ['flags', flags],
   ['unit', (p) => text(p?.displayUnit)],
-  ['value names', (p) => (p?.values === undefined ? 'none' : canonicalJson(p.values.map((v) => v.name)))],
   ['display table', (p) => (p === undefined ? 'none' : canonicalJson(p.displayFormat))],
   ['page', (p) => text(p?.page)],
   ['section', (p) => text(p?.section)],
@@ -93,6 +96,21 @@ const PRESET_MEMBERS: readonly (readonly [string, (p: PresetSide) => string])[] 
   ['tags', (p) => list(p.preset?.tags)],
   ['description', (p) => text(p.preset?.description)],
   ['use cases', (p) => list(p.preset?.useCases)],
+];
+
+/** An element's members besides its ID and its label. The type refuses this file when an element gets another one. */
+const ELEMENT_MEMBER_NAMES: Readonly<Record<Exclude<keyof PresentationElement, 'id' | 'label'>, true>> = {
+  type: true, description: true, parent: true, actions: true, relatedParameters: true, tags: true, default: true,
+};
+const ELEMENT_MEMBERS = (Object.keys(ELEMENT_MEMBER_NAMES) as (keyof typeof ELEMENT_MEMBER_NAMES)[]).map(
+  (name) => [name, (e: PresentationElement): string => (e[name] === undefined ? 'none' : canonicalJson(e[name]))] as const,
+);
+const ELEMENT_LABEL: readonly (readonly [string, (e: PresentationElement) => string])[] = [['label', (e) => text(e.label)]];
+
+/** The parts of a pattern (Phase 22 FR-022): what is played, and what is only read. */
+const PATTERN_PARTS: readonly (readonly [string, (p: DemoPattern) => string])[] = [
+  ['events', (p) => canonicalJson([p.durationMs, p.events])],
+  ['texts', (p) => canonicalJson([p.name, p.description])],
 ];
 
 /** A pronunciation entry's one member besides its term (Phase 14 FR-039). */
@@ -115,6 +133,38 @@ function memberLines<T>(
     const to = show(b);
     if (from !== to) lines.push({ entity, change, id, member, from, to });
   }
+  return lines;
+}
+
+/**
+ * The values of a list parameter (Phase 22 FR-022), in the old list's order, then the added ones. A name that stands
+ * once on both sides is matched by it. Of the rest, a value with the same name and number is unchanged; in lists of the
+ * same length the one at the same position is the other's successor; what is left was removed or added.
+ */
+function valueLines(id: string, old: readonly ParameterValue[], next: readonly ParameterValue[]): ChangeLine[] {
+  const once = (values: readonly ParameterValue[], name: string): boolean => values.filter((v) => v.name === name).length === 1;
+  const byName = (name: string): boolean => once(old, name) && once(next, name);
+  const partners = new Map<ParameterValue, ParameterValue>();
+  const free = new Set(next);
+  const pair = (a: ParameterValue, b: ParameterValue | undefined): void => {
+    if (b === undefined || partners.has(a) || !free.delete(b)) return;
+    partners.set(a, b);
+  };
+  for (const a of old) {
+    pair(a, next.find((b) => b.name === a.name && (byName(a.name) || b.normalizedValue === a.normalizedValue)));
+  }
+  if (old.length === next.length) old.forEach((a, i) => { pair(a, next[i]); });
+
+  const lines: ChangeLine[] = [];
+  for (const a of old) {
+    const line = { entity: 'value', id, name: a.name } as const;
+    const from = String(a.normalizedValue);
+    const b = partners.get(a);
+    if (b === undefined) lines.push({ ...line, change: 'removed', from });
+    else if (a.name !== b.name) lines.push({ ...line, change: 'renamed', from: a.name, to: b.name });
+    else if (a.normalizedValue !== b.normalizedValue) lines.push({ ...line, change: 'changed', from, to: String(b.normalizedValue) });
+  }
+  for (const b of free) lines.push({ entity: 'value', change: 'added', id, name: b.name, to: String(b.normalizedValue) });
   return lines;
 }
 
@@ -150,6 +200,7 @@ function parameterLines(old: Snapshot, next: Snapshot): ChangeLine[] {
       }
     }
     lines.push(...memberLines('parameter', 'changed', b.semanticId, PARAMETER_MEMBERS, pa, pb));
+    lines.push(...valueLines(b.semanticId, pa?.values ?? [], pb?.values ?? []));
   }
   return lines;
 }
@@ -182,7 +233,31 @@ function byIdLines<T>(
   return lines;
 }
 
-/** Pages, features, hints, patterns, elements and covering relations: one bare `changed` line when the canonical JSON differs. */
+/**
+ * The plugin presets by ID. A removed and an added one with the same file are one `renamed` line at the place of the new
+ * ID, when no other removed or added one has that file hash (Phase 22 FR-022).
+ */
+function presetLines(old: ReadonlyMap<string, PresetSide>, next: ReadonlyMap<string, PresetSide>): ChangeLine[] {
+  const only = (side: ReadonlyMap<string, PresetSide>, other: ReadonlyMap<string, PresetSide>, sha256: string): string[] =>
+    [...side].filter(([id, p]) => !other.has(id) && p.sha256 === sha256).map(([id]) => id);
+  const oldIds = new Map<string, string>();
+  for (const [id, { sha256 }] of next) {
+    if (old.has(id) || sha256 === undefined) continue;
+    const [from, ...others] = only(old, next, sha256);
+    if (from !== undefined && others.length === 0 && only(next, old, sha256).length === 1) oldIds.set(id, from);
+  }
+  const renamed = new Set(oldIds.values());
+  const lines = byIdLines('preset', new Map([...old].filter(([id]) => !renamed.has(id))), next, (id, a, b) =>
+    memberLines('preset', 'changed', id, PRESET_MEMBERS, a, b),
+  );
+  return lines.map((line) => {
+    const { id } = line;
+    const from = id === undefined ? undefined : oldIds.get(id);
+    return id === undefined || from === undefined ? line : { entity: 'preset', change: 'renamed', id, member: 'ID', from, to: id };
+  });
+}
+
+/** Pages, features, hints and covering relations: one bare `changed` line when the canonical JSON differs. */
 function wholeEntryLines(
   entity: ChangeEntity,
   old: readonly { readonly id: string }[],
@@ -194,8 +269,12 @@ function wholeEntryLines(
 }
 
 /** The elements of the plugin's presentation schema; a snapshot without the schema has none. */
-function elementsOf(s: Snapshot): readonly { readonly id: string }[] {
-  return s.presentation?.schema.elements ?? [];
+function elementsOf(s: Snapshot): Map<string, PresentationElement> {
+  return new Map((s.presentation?.schema.elements ?? []).map((e) => [e.id, e]));
+}
+
+function patternsOf(s: Snapshot): Map<string, DemoPattern> {
+  return new Map(s.patterns.map((p) => [p.id, p]));
 }
 
 /** The covering relations, each with its panel as the ID; a snapshot without the list has none. */
@@ -220,8 +299,8 @@ function midiLines(old: Snapshot['midi'], next: Snapshot['midi']): ChangeLine[] 
 }
 
 /**
- * FR-038's change list, in this order: plugin version, bundle hash, parameters (by VST ID), presets, pages,
- * features, hints, patterns, presentation elements (Phase 12 FR-020; each by ID, ordinal), then the pronunciation list
+ * FR-038's change list, in this order: plugin version, bundle hash, parameters (by VST ID, each with its values),
+ * presets, pages, features, hints, patterns, presentation elements (Phase 12 FR-020; each by ID, ordinal), then the pronunciation list
  * (by term, Phase 14 FR-039), the covered elements (by panel, Phase 18) and what the plugin listens to (Phase 25). A failed
  * old read gives its one `schema` line and nothing else.
  */
@@ -236,16 +315,21 @@ export function diffSnapshots(old: OldSnapshot, next: Snapshot): readonly Change
     lines.push({ entity: 'plugin', change: 'bundle', from: prev.build.bundleSha256, to: next.build.bundleSha256 });
   }
   lines.push(...parameterLines(prev, next));
-  lines.push(
-    ...byIdLines('preset', presetSides(prev), presetSides(next), (id, a, b) =>
-      memberLines('preset', 'changed', id, PRESET_MEMBERS, a, b),
-    ),
-  );
+  lines.push(...presetLines(presetSides(prev), presetSides(next)));
   lines.push(...wholeEntryLines('page', prev.authoring.pages, next.authoring.pages));
   lines.push(...wholeEntryLines('feature', prev.authoring.features, next.authoring.features));
   lines.push(...wholeEntryLines('hint', prev.authoring.scenarioHints, next.authoring.scenarioHints));
-  lines.push(...wholeEntryLines('pattern', prev.patterns, next.patterns));
-  lines.push(...wholeEntryLines('element', elementsOf(prev), elementsOf(next)));
+  lines.push(
+    ...byIdLines('pattern', patternsOf(prev), patternsOf(next), (id, a, b) =>
+      PATTERN_PARTS.filter(([, show]) => show(a) !== show(b)).map(([member]) => ({ entity: 'pattern', change: 'changed', id, member })),
+    ),
+  );
+  lines.push(
+    ...byIdLines('element', elementsOf(prev), elementsOf(next), (id, a, b) => [
+      ...memberLines('element', 'renamed', id, ELEMENT_LABEL, a, b),
+      ...memberLines('element', 'changed', id, ELEMENT_MEMBERS, a, b),
+    ]),
+  );
   lines.push(
     ...byIdLines('pronunciation', byTerm(prev), byTerm(next), (term, a, b) =>
       memberLines('pronunciation', 'changed', term, PRONUNCIATION_MEMBERS, a, b),
@@ -256,7 +340,15 @@ export function diffSnapshots(old: OldSnapshot, next: Snapshot): readonly Change
   return lines;
 }
 
+/** A value's name and numbers, or both names of a renamed one. A name is free text, so it is JSON-quoted. */
+function formatValueLine(line: ChangeLine): string {
+  const what = `value ${line.change}: ${line.id ?? ''}:`;
+  if (line.change === 'renamed') return `${what} ${text(line.from)} -> ${text(line.to)}`;
+  return `${what} ${text(line.name)} ${[line.from, line.to].filter((n) => n !== undefined).join(' -> ')}`;
+}
+
 function formatLine(line: ChangeLine): string {
+  if (line.entity === 'value') return formatValueLine(line);
   switch (line.change) {
     case 'schema':
       return `schema: old snapshot ${line.from ?? ''}; not compared`;
@@ -270,7 +362,8 @@ function formatLine(line: ChangeLine): string {
       if (line.entity === 'midi') return `${what} ${values}`;
       // A term is free text, so it is JSON-quoted as every other free text here; that keeps each change on one line.
       const id = line.entity === 'pronunciation' ? text(line.id) : (line.id ?? '');
-      return line.member === undefined ? `${what} ${id}` : `${what} ${id}: ${values}`;
+      if (line.member === undefined) return `${what} ${id}`;
+      return line.entity === 'pattern' ? `${what} ${id}: ${line.member}` : `${what} ${id}: ${values}`;
     }
   }
 }

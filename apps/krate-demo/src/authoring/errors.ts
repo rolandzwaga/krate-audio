@@ -3,7 +3,8 @@
 
 export type PackErrorCode =
   | 'E_PACK_EXISTS' | 'E_CATALOG_INVALID' | 'E_CATALOG_INCOMPLETE' | 'E_SCHEMA_BUNDLE'
-  | 'E_NO_EXAMPLES' | 'E_EXAMPLE_COVERAGE' | 'E_EXAMPLE_INVALID' | 'E_WRITE_FAILED';
+  | 'E_NO_EXAMPLES' | 'E_EXAMPLE_COVERAGE' | 'E_EXAMPLE_INVALID' | 'E_WRITE_FAILED'
+  | 'E_CHANGES_FROM';
 
 export class PackError extends Error {
   override name = 'PackError';

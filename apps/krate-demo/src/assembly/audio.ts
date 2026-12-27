@@ -5,8 +5,9 @@
 import * as fsp from 'node:fs/promises';
 import * as path from 'node:path';
 
-import { readWav } from '../capture/wav.ts';
-import { AUDIO_RATE, MAX_ENCODES, WORK_DIR } from './constants.ts';
+import { openWav, readWav } from '../capture/wav.ts';
+import type { WavData } from '../capture/wav.ts';
+import { AAC_PRIMING_SAMPLES, AUDIO_RATE, MAX_ENCODES, WORK_DIR } from './constants.ts';
 import type { RenderContext } from './deps.ts';
 import { AssemblyError } from './errors.ts';
 import { requireSuccess } from './ffmpeg.ts';
@@ -102,16 +103,18 @@ async function writeSamples(file: string, blocks: AsyncIterable<Float32Array>, c
   for await (const block of blocks) await finish(ctx.fs.append(target, new Uint8Array(block.buffer)));
 }
 
-/** A WAV of the project, which has the form the assembly states. */
+/** A WAV of the project must have the form the assembly states. */
+function requireForm(file: string, wav: Pick<WavData, 'sampleRate' | 'channels'>, sampleRate: number, channels: number): void {
+  if (wav.sampleRate === sampleRate && wav.channels === channels) return;
+  throw new AssemblyError('input_changed', `${file} has ${String(wav.channels)} channels at ${String(wav.sampleRate)} Hz; `
+    + `the assembly states ${String(channels)} at ${String(sampleRate)} Hz`);
+}
+
 async function readSamples(file: string, sampleRate: number, channels: number, ctx: RenderContext): Promise<Samples> {
   const read = await readWav(path.join(ctx.projectDir, file));
   if (!read.ok) throw new AssemblyError('input_changed', `${file} cannot be read: ${read.reason}`);
-  const { wav } = read;
-  if (wav.sampleRate !== sampleRate || wav.channels !== channels) {
-    throw new AssemblyError('input_changed', `${file} has ${String(wav.channels)} channels at ${String(wav.sampleRate)} Hz; `
-      + `the assembly states ${String(channels)} at ${String(sampleRate)} Hz`);
-  }
-  return wav;
+  requireForm(file, read.wav, sampleRate, channels);
+  return read.wav;
 }
 
 /** A recording at 48 kHz, with its own channels. */
@@ -150,19 +153,41 @@ async function* pluginStem({ plugin, totalSamples }: AssemblyAudio, ctx: RenderC
   for (const { frames } of blocksOf(from, totalSamples)) yield new Float32Array(frames * CHANNELS);
 }
 
-async function* mixedStems({ voice, gainCurve, totalSamples }: AssemblyAudio, gains: StemGains,
-  ctx: RenderContext): AsyncGenerator<Float32Array> {
-  const track = await readSamples(voice.file, AUDIO_RATE, CHANNELS, ctx);
+/** The voice in blocks: the track of the longest run is a file of almost 3 GB. */
+async function* voiceBlocks({ voice, totalSamples }: AssemblyAudio, ctx: RenderContext): AsyncGenerator<Float32Array> {
+  const { atSample, file } = voice;
+  const unread = (reason: string): AssemblyError => new AssemblyError('input_changed', `${file} cannot be read: ${reason}`);
+  const opened = await openWav(path.join(ctx.projectDir, file));
+  if (!opened.ok) throw unread(opened.reason);
+  const track = opened.wav;
+  try {
+    requireForm(file, track, AUDIO_RATE, CHANNELS);
+    for (const { from, frames } of blocksOf(0, totalSamples)) {
+      const samples = new Float32Array(frames * CHANNELS);
+      const start = Math.max(0, from - atSample);
+      const end = Math.min(track.frames, from + frames - atSample);
+      if (end > start) {
+        const spoken = await track.read(start, end - start).catch((error: unknown) => {
+          throw unread(error instanceof Error ? error.message : String(error));
+        });
+        samples.set(spoken, Math.max(0, atSample - from) * CHANNELS);
+      }
+      yield samples;
+    }
+  } finally {
+    await track.close();
+  }
+}
+
+async function* mixedStems(audio: AssemblyAudio, gains: StemGains, ctx: RenderContext): AsyncGenerator<Float32Array> {
   const plugin = await fsp.open(path.join(ctx.work, 'plugin.f32'));
   try {
-    for (const { from, frames } of blocksOf(0, totalSamples)) {
-      const pluginSamples = new Float32Array(frames * CHANNELS);
+    let from = 0;
+    for await (const voiceSamples of voiceBlocks(audio, ctx)) {
+      const pluginSamples = new Float32Array(voiceSamples.length);
       await plugin.read(new Uint8Array(pluginSamples.buffer));
-      const voiceSamples = new Float32Array(frames * CHANNELS);
-      const inTrack = (sample: number): number => Math.max(0, sample - voice.atSample) * CHANNELS;
-      const spoken = track.samples.subarray(inTrack(from), inTrack(from + frames));
-      if (spoken.length > 0) voiceSamples.set(spoken, Math.max(0, voice.atSample - from) * CHANNELS);
-      yield mixBlock(voiceSamples, pluginSamples, gains, gainCurve, from);
+      yield mixBlock(voiceSamples, pluginSamples, gains, audio.gainCurve, from);
+      from += voiceSamples.length / CHANNELS;
     }
   } finally {
     await plugin.close();
@@ -214,8 +239,11 @@ export async function prepareAudio(assembly: Assembly, ctx: RenderContext): Prom
   }
 
   const file = 'audio.m4a';
+  // Without an edit list the encoder's priming is heard. It takes the place of as many samples, so the sound stays in time.
+  const withoutPriming = format.editList === false
+    ? ['-af', `atrim=start_sample=${String(AAC_PRIMING_SAMPLES)},asetpts=N/SR/TB`] : [];
   for (let encodes = 1; ; encodes += 1) {
-    await ffmpeg('the audio encoder', [...rawInput('limited.f32'), '-c:a', format.audioCodec,
+    await ffmpeg('the audio encoder', [...rawInput('limited.f32'), ...withoutPriming, '-c:a', format.audioCodec,
       '-b:a', String(format.audioBitRate), file], ctx);
     const { lufs, peakDb } = await measure('encoded', 'the encoded audio', inputOf(['-f', 'mov'], file), ctx,
       FOR_TRUE_PEAK);

@@ -6,7 +6,7 @@ import * as path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import type { ResolvedConfiguration } from '../../src/capture/configuration.ts';
-import { SILENCE_DBFS, analyseWav, readWav } from '../../src/capture/wav.ts';
+import { SILENCE_DBFS, analyseWav, openWav, readWav } from '../../src/capture/wav.ts';
 import type { WavData } from '../../src/capture/wav.ts';
 import {
   piecewise,
@@ -101,6 +101,36 @@ describe('T015 readWav', () => {
     const result = await readWav(file);
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.reason).toMatch(/RIFF\/WAVE/);
+  });
+});
+
+describe('openWav', () => {
+  it('reads any part of the file, and refuses a part it no longer holds', async () => {
+    const file = wavPath('parts.wav');
+    writeFloatWav(file, { sampleRate: SR, frames: 4800, channels: [sine(-20), sine(-40)] });
+    const { samples } = await readOk(file);
+    const opened = await openWav(file);
+    if (!opened.ok) throw new Error(opened.reason);
+    const { wav } = opened;
+    try {
+      expect([wav.frames, wav.sampleRate, wav.channels]).toEqual([4800, SR, 2]);
+      expect(await wav.read(4000, 800)).toEqual(samples.subarray(8000));
+      expect(await wav.read(7, 3)).toEqual(samples.subarray(14, 20));
+      fs.truncateSync(file, fs.statSync(file).size - 8);
+      await expect(wav.read(4000, 800)).rejects.toThrow('shorter');
+    } finally {
+      await wav.close();
+    }
+  });
+
+  it('a chunk of odd size before the data is skipped', async () => {
+    const file = wavPath('odd.wav');
+    writeFloatWav(file, { sampleRate: SR, frames: 480, channels: [sine(-20)] });
+    const { samples } = await readOk(file);
+    const bytes = fs.readFileSync(file);
+    const list = Buffer.from('LIST\x03\0\0\0abc\0', 'latin1');
+    fs.writeFileSync(file, Buffer.concat([bytes.subarray(0, 12), list, bytes.subarray(12)]));
+    expect((await readOk(file)).samples).toEqual(samples);
   });
 });
 

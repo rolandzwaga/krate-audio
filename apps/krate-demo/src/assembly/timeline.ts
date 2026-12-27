@@ -3,7 +3,8 @@
 
 import type { FitSegment } from '../narration/index.ts';
 import { PREVIEW_SIZE } from './constants.ts';
-import type { AssemblyInput, Chapter, Format, Piece, Placement, Size } from './index.ts';
+import type { AssemblyInput, Chapter, Format, Piece, Placement, SegmentRecording } from './index.ts';
+import { layoutOf, nearestEven } from './layout.ts';
 
 /** The rows of the preview's canvas between its bands: 4:2:0 video needs an even first row and an even height (R1). */
 const PREVIEW_TOP = 46;
@@ -12,30 +13,6 @@ const PREVIEW_ROWS = 448;
 /** `Math.round(ms * frameRate / 1000)`. */
 export function frameAt(ms: number, frameRate: number): number {
   return Math.round((ms * frameRate) / 1000);
-}
-
-const evenAtOrBelow = (value: number): number => 2 * Math.floor(value / 2);
-/** A value exactly between two even numbers goes to the lower one. */
-const nearestEven = (value: number): number => 2 * Math.ceil(value / 2 - 0.5);
-
-/**
- * The picture's place in the export's canvas (DS7). The sizes go to the nearest even number: rounded down, a reduced
- * recording's width could be more than the one pixel of SC-010 away from the height's factor. They still fit, since the
- * picture area's own sizes are even.
- */
-export function placePicture(video: Size, canvas: Size): Placement {
-  // The smaller of the two fitting factors as a fraction, multiplied before it is divided, so an exact size stays exact.
-  const widthLimits = canvas.width * 12 * video.height <= canvas.height * 10 * video.width;
-  let num = widthLimits ? canvas.width : canvas.height * 10;
-  let den = widthLimits ? video.width : video.height * 12;
-  if (num >= den) {
-    num = Math.floor((2 * num) / den);
-    den = 2;
-  }
-  const width = nearestEven((video.width * num) / den);
-  const height = nearestEven((video.height * num) / den);
-  // The two bands are equally high, so the middle of the picture area is the middle of the canvas.
-  return { x: evenAtOrBelow((canvas.width - width) / 2), y: evenAtOrBelow((canvas.height - height) / 2), width, height };
 }
 
 /** The export's placement in the preview's canvas, clear of both bands (PD17). */
@@ -55,24 +32,36 @@ type PieceOf = (span: { readonly fromFrame: number; readonly frames: number }) =
 
 const card: PieceOf = (span) => ({ kind: 'card', ...span });
 
-/** The pieces of one segment's recording, by places in its content in ms. */
-function pictureOf({ profile, recordings, settings }: AssemblyInput, { segmentId, contentMs }: FitSegment): {
-  readonly held: (atMs: number) => PieceOf; readonly run: (fromMs: number, toMs: number) => PieceOf;
-} {
+export function recordingOf({ recordings }: AssemblyInput, segmentId: string): SegmentRecording {
   const recording = recordings.get(segmentId);
   if (recording === undefined) throw new Error(`no recording of segment ${segmentId}`);
-  const { video, videoSize, frameRate, sampleRate, content, preRollOffsetMs } = recording;
-  const exported = placePicture(videoSize, settings.output.size);
-  const source = {
-    file: video.path, sourceFrameRate: frameRate,
-    placement: profile === 'export' ? exported : previewPlacement(exported, settings.output.size.height),
-  };
+  return recording;
+}
 
+/** The frames of a recording for places in its content in ms; `shown` stays inside the content. */
+export function contentFramesOf({ content, sampleRate, preRollOffsetMs, frameRate }: SegmentRecording, contentMs: number): {
+  readonly frameOf: (ms: number) => number; readonly shown: (ms: number) => number;
+} {
   const startMs = (content.startSample * 1000) / sampleRate + preRollOffsetMs;
   const frameOf = (ms: number): number => frameAt(startMs + ms, frameRate);
   /** The content's last frame; its end is not included (FR-026). */
   const last = Math.max(frameOf(contentMs) - 1, frameOf(0));
-  const shown = (ms: number): number => Math.min(frameOf(ms), last);
+  return { frameOf, shown: (ms) => Math.min(frameOf(ms), last) };
+}
+
+/** The pieces of one segment's recording, by places in its content in ms. */
+function pictureOf(input: AssemblyInput, { segmentId, contentMs }: FitSegment): {
+  readonly held: (atMs: number) => PieceOf; readonly run: (fromMs: number, toMs: number) => PieceOf;
+} {
+  const { profile, settings: { output } } = input;
+  const recording = recordingOf(input, segmentId);
+  const { video, videoSize, frameRate } = recording;
+  const exported = layoutOf(output.size).places(videoSize).picture;
+  const source = {
+    file: video.path, sourceFrameRate: frameRate,
+    placement: profile === 'export' ? exported : previewPlacement(exported, output.size.height),
+  };
+  const { frameOf, shown } = contentFramesOf(recording, contentMs);
   return {
     held: (atMs) => (span) => ({ kind: 'held', ...span, ...source, sourceFrame: shown(atMs) }),
     run: (fromMs, toMs) => (span) => {

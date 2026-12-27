@@ -9,13 +9,17 @@ import { describe, expect, it } from 'vitest';
 
 import type { AuthoringCatalog } from '../../src/authoring/catalog.ts';
 import { PackError } from '../../src/authoring/errors.ts';
-import { checkExamples, fittingExamples, loadExamples } from '../../src/authoring/examples.ts';
+import { checkExamples, fittingExamples, loadExamples, typesWithoutExample } from '../../src/authoring/examples.ts';
 import type { ExampleFile } from '../../src/authoring/examples.ts';
+import { DEMO_TYPES, IN_DEPTH_TYPES } from '../../src/validator/demo-types.ts';
+import type { DemoType } from '../../src/validator/demo-types.ts';
 import { validateDemo } from '../../src/validator/gate.ts';
 import { renderReportText } from '../../src/validator/render-text.ts';
 import { AUTHORING_EXAMPLES_DIR, writeExampleTree } from '../helpers/authoring-fixtures.ts';
 import { exampleContext } from '../helpers/demo-files.ts';
 import { useTempDir } from '../helpers/temp-dir.ts';
+import { typeDemo } from '../helpers/type-demos.ts';
+import type { NarrationWaits } from '../helpers/type-demos.ts';
 
 const VALID_CATALOG_FILE = fileURLToPath(
   new URL('../../contracts/catalog/fixtures/valid/example-catalog.json', import.meta.url),
@@ -390,6 +394,79 @@ describe('checkExamples stage 3 content', () => {
     const lines = problemLines(error);
     expect(lines).toHaveLength(1);
     expect(lines[0]?.startsWith('  walkthrough.json:')).toBe(true);
+  });
+});
+
+// specs/krate-demo-phase22/tasks.md T052; spec FR-008, SC-005.
+describe('type names', () => {
+  const NEW_TYPES = DEMO_TYPES.filter((type) => type !== 'short_feature_walkthrough');
+  /** A demo file of `type`, 20 s long: valid, with a warning only for an in-depth type without a used narration wait. */
+  const typed = (type: DemoType | undefined, waits: NarrationWaits): string => text(typeDemo(type, 20_000, waits));
+
+  it('a good one of every new type is taken', () => {
+    const added = Object.fromEntries(NEW_TYPES.map((type) => [`type-${type}.json`, typed(type, 'used')]));
+    writeExampleTree(tmp.path, { add: added });
+    const examples = loadExamples(tmp.path, PLUGIN_ID);
+    expect(examples).toHaveLength(NAMES.length + NEW_TYPES.length);
+    expect(() => { checkExamples(examples, catalog, context); }).not.toThrow();
+    expect(typesWithoutExample(examples)).toEqual([]);
+  });
+
+  it.each(['type-unknown.json', 'type-short_feature_walkthrough.json'])('%s names no type that has an example of its own', (name) => {
+    const error = refusalOf({ add: { [name]: typed('short_feature_walkthrough', 'used') } });
+    expect(error.code).toBe('E_EXAMPLE_COVERAGE');
+    const lines = problemLines(error);
+    expect(lines).toHaveLength(1);
+    expect(lines[0]?.startsWith(`  ${name}: `)).toBe(true);
+    for (const type of NEW_TYPES) expect(lines[0]).toContain(type);
+    expect(error.message).not.toContain(REPORT_HEADING);
+  });
+
+  it.each(['type-.json', 'type-Product_Overview.json', 'type-product_overview.txt'])('%s is not an example name', (name) => {
+    const error = refusalOf({ add: { [name]: typed('product_overview', 'used') } });
+    expect(error.code).toBe('E_EXAMPLE_COVERAGE');
+    expect(problemLines(error).map((line) => line.startsWith(`  ${name}: not an example name`))).toEqual([true]);
+  });
+
+  it.each(['product_overview', undefined] as const)('a file whose demoType is %s is refused below another name', (type) => {
+    const error = refusalOf({ add: { 'type-preset_showcase.json': typed(type, 'used') } });
+    expect(error.code).toBe('E_EXAMPLE_COVERAGE');
+    expect(problemLines(error)).toEqual([
+      `  type-preset_showcase.json: its demoType is ${type ?? 'absent'}, not preset_showcase`,
+    ]);
+  });
+
+  it.each([...IN_DEPTH_TYPES].flatMap((type) => (['none', 'unused'] as const).map((waits) => [type, waits] as const)))(
+    'an in-depth %s with narration waits: %s is refused', (type, waits) => {
+      const name = `type-${type}.json`;
+      // Its own type: the validator's warning refuses it already.
+      const own = refusalOf({ add: { [name]: typed(type, waits) } });
+      expect(own.code).toBe('E_EXAMPLE_INVALID');
+      expect(own.message).toContain(name);
+      expect(own.message).toContain('narration_wait_missing');
+      // Another type, for which the validator has no such rule: the name asks for the wait all the same.
+      const other = refusalOf({ add: { [name]: typed('product_overview', waits) } });
+      expect(other.code).toBe('E_EXAMPLE_COVERAGE');
+      const lines = problemLines(other);
+      expect(lines).toHaveLength(2);
+      for (const line of lines) expect(line.startsWith(`  ${name}: `)).toBe(true);
+      expect(lines[1]).toContain('untilNarrationEnds');
+    });
+
+  it('every problem of several files is listed, each with its file', () => {
+    const error = refusalOf({ add: {
+      'type-preset_showcase.json': typed('product_overview', 'none'),
+      'type-promotional_clip.json': typed('feature_update', 'none'),
+    } });
+    expect(problemLines(error).map((line) => line.trim().split(':')[0]))
+      .toEqual(['type-preset_showcase.json', 'type-promotional_clip.json']);
+  });
+
+  it('typesWithoutExample lists the new types without a file, in the order of the types', () => {
+    const file = (name: string): ExampleFile => ({ name, bytes: new Uint8Array() });
+    expect(typesWithoutExample([])).toEqual(NEW_TYPES);
+    expect(typesWithoutExample([file('walkthrough.json'), file('type-promotional_clip.json'), file('type-product_overview.json')]))
+      .toEqual(NEW_TYPES.filter((type) => type !== 'promotional_clip' && type !== 'product_overview'));
   });
 });
 

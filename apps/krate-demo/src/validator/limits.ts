@@ -4,8 +4,8 @@
 
 export const LIMITS = {
   fileBytesMax: 1_048_576, segmentsMin: 1, segmentsMax: 64, actionsPerSegmentMax: 512,
-  targetDurationMsMin: 1000, targetDurationMsMax: 600_000, segmentDurationMsMin: 1000, segmentDurationMsMax: 120_000,
-  runDurationMsMax: 600_000, waitMsMin: 1, waitMsMax: 60_000, rampDurationMsMin: 10, rampDurationMsMax: 60_000,
+  targetDurationMsMin: 1000, targetDurationMsMax: 7_680_000, segmentDurationMsMin: 1000, segmentDurationMsMax: 120_000,
+  runDurationMsMax: 7_680_000, waitMsMin: 1, waitMsMax: 60_000, rampDurationMsMin: 10, rampDurationMsMax: 60_000,
   sweepDurationMsMin: 100, sweepDurationMsMax: 60_000, sweepHalfCyclesMin: 1, sweepHalfCyclesMax: 64,
   noteDurationMsMin: 10, noteDurationMsMax: 60_000, chordNotesMin: 1, chordNotesMax: 16, playEventsMax: 4096,
   settleMs: 300, simultaneousParametersMax: 4, simultaneousWindowMs: 500, audibleWindowMs: 1000,

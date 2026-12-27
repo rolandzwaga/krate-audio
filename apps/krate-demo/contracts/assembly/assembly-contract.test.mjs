@@ -1,8 +1,9 @@
 // The assembly contracts (Krate Demo Phase 15, T010): specs/krate-demo-phase15/spec.md SC-008, FR-020, FR-021, FR-023,
 // FR-035 (the schema's barrier) and FR-058 to FR-060; plan specs/krate-demo-phase15/plan.md sections 4.1 and 4.2.
-// Two schemas: render-configuration (fixtures named configuration-*) and assembly (fixtures named assembly-*). Every
-// fixtures/valid/*.json passes its schema. Every fixtures/invalid/*.json fails with exactly the [keyword, instancePath]
-// pairs fixtures/invalid/index.json names for it.
+// Three schemas: render-configuration (fixtures named configuration-*), assembly (fixtures named assembly-*) and, since
+// Phase 22 (T022; spec FR-040 to FR-042, SC-017), publishing-preset (fixtures named preset-*; its valid documents are
+// the shipped publishing/*.json). Every fixtures/valid/*.json passes its schema. Every fixtures/invalid/*.json fails
+// with exactly the [keyword, instancePath] pairs fixtures/invalid/index.json names for it.
 // Run, no network: npm run test:contracts (from apps/krate-demo).
 // Built-ins only (node:test, node:assert/strict, node:fs, node:path, node:module) and the package's own Ajv.
 
@@ -21,6 +22,7 @@ const INVALID_DIR = path.join(CONTRACT_DIR, 'fixtures', 'invalid');
 const SCHEMAS = {
   configuration: { file: 'render-configuration.schema.json', id: 'urn:krate-demo:render-configuration:v1' },
   assembly: { file: 'assembly.schema.json', id: 'urn:krate-demo:assembly:v1' },
+  preset: { file: 'publishing-preset.schema.json', id: 'urn:krate-demo:publishing-preset:v1' },
 };
 
 const VALID_FILES = [
@@ -32,7 +34,18 @@ const VALID_FILES = [
   'configuration-full.json',
   'configuration-size-1280x720.json', 'configuration-size-1920x1080.json', 'configuration-size-2560x1440.json',
 ];
-const INVALID_COUNT = 78;
+const INVALID_COUNT = 89;
+
+/** The application's presets, one file per destination (Phase 22 FR-041). */
+const PUBLISHING_DIR = path.join(CONTRACTS_DIR, '..', 'publishing');
+const PRESET_FILES = ['instagram-reels.json', 'square-post.json', 'web.json', 'youtube-shorts.json', 'youtube.json'];
+/** The sizes of a published video, by shape (Phase 22 FR-042). */
+const SHAPES = {
+  '16:9': [[1280, 720], [1920, 1080], [2560, 1440]],
+  '9:16': [[1080, 1920]],
+  '1:1': [[1080, 1080]],
+};
+const AUDIO_BIT_RATES = [128000, 256000, 384000];
 
 // Ajv from the orchestrator package, as contracts/catalog/catalog-contract.test.mjs does.
 const requireFromPackage = createRequire(new URL('../../package.json', import.meta.url));
@@ -60,12 +73,13 @@ function sortPairs(pairs) {
 }
 
 let ajv;
-/** A schema's validator. The assembly's `settings` refer to the render configuration, so both are in one instance. */
+/** A schema's validator. The other two refer to the render configuration, so all are in one instance. */
 function validator(name) {
   if (ajv === undefined) {
     ajv = new Ajv2020({ strict: true, allErrors: true });
     ajv.addSchema(readSchema('configuration'));
     ajv.addSchema(readSchema('assembly'));
+    ajv.addSchema(readSchema('preset'));
   }
   return ajv.getSchema(SCHEMAS[name].id);
 }
@@ -100,7 +114,8 @@ for (const [name, { file, id }] of Object.entries(SCHEMAS)) {
   });
 
   test(`${file}: closed at every level`, () => {
-    const objects = objectSchemas(readSchema(name));
+    // A branch of the preset's root `oneOf` only narrows members that the closed `properties` beside it declare.
+    const objects = objectSchemas(readSchema(name)).filter(([at]) => !at.startsWith('#/oneOf/'));
     assert.equal(objects[0]?.[0], '#');
     for (const [at, schema] of objects) assert.equal(schema.additionalProperties, false, at);
   });
@@ -112,9 +127,19 @@ test('render-configuration.schema.json: only schemaVersion is required', () => {
     [['#', ['schemaVersion']], ['#/properties/output', []]]);
 });
 
-test('assembly.schema.json: every member is required', () => {
+test('assembly.schema.json: every member but format.editList is required', () => {
   for (const [at, schema] of objectSchemas(readSchema('assembly'))) {
-    assert.deepEqual([...schema.required].sort(), Object.keys(schema.properties).sort(), at);
+    const optional = at === '#/$defs/format' ? ['editList'] : [];
+    assert.deepEqual([...schema.required, ...optional].sort(), Object.keys(schema.properties).sort(), at);
+  }
+});
+
+test('publishing-preset.schema.json: every member but source.note is required', () => {
+  const objects = objectSchemas(readSchema('preset')).filter(([at]) => !at.startsWith('#/oneOf/'));
+  assert.deepEqual(objects.map(([at]) => at), ['#', '#/properties/output', '#/properties/source']);
+  for (const [at, schema] of objects) {
+    const optional = at === '#/properties/source' ? ['note'] : [];
+    assert.deepEqual([...schema.required, ...optional].sort(), Object.keys(schema.properties).sort(), at);
   }
 });
 
@@ -172,6 +197,50 @@ test('every output value passes; 1280 x 1024, 50 fps and av1 fail', () => {
   assert.deepEqual(errors({ size: { width: 1280, height: 1024 } }), sortPairs([['enum', '/output/size']]));
   assert.deepEqual(errors({ frameRate: 50 }), sortPairs([['enum', '/output/frameRate']]));
   assert.deepEqual(errors({ codec: 'av1' }), sortPairs([['enum', '/output/codec']]));
+});
+
+/** assembly-minimal.json with other members in its format and its output settings. */
+function assemblyWith(format, output) {
+  const assembly = readValid('assembly-minimal.json');
+  Object.assign(assembly.format, format);
+  Object.assign(assembly.settings.output, output);
+  return assembly;
+}
+
+test('an assembly has one of the five sizes and one of the three audio bit rates, and may have no edit list', () => {
+  for (const [width, height] of Object.values(SHAPES).flat()) {
+    assert.deepEqual(errorsOf('assembly', assemblyWith({ width, height }, { size: { width, height } })), []);
+  }
+  for (const audioBitRate of AUDIO_BIT_RATES) {
+    assert.deepEqual(errorsOf('assembly', assemblyWith({ audioBitRate }, {})), []);
+  }
+  assert.deepEqual(errorsOf('assembly', assemblyWith({ editList: false }, {})), []);
+});
+
+test('the shipped presets are exactly the named files', () => {
+  assert.deepEqual(fs.readdirSync(PUBLISHING_DIR).sort(), PRESET_FILES);
+});
+
+for (const file of PRESET_FILES) {
+  test(`preset: ${file} is valid and is named after its id`, () => {
+    const preset = readJson(path.join(PUBLISHING_DIR, file));
+    assert.deepEqual(errorsOf('preset', preset), []);
+    assert.equal(`${preset.id}.json`, file);
+  });
+}
+
+test('a preset has only a size that belongs to its shape, and one of the three audio bit rates', () => {
+  const preset = readJson(path.join(PUBLISHING_DIR, 'web.json'));
+  const errors = (members) => errorsOf('preset', { ...preset, ...members });
+  for (const aspectRatio of Object.keys(SHAPES)) {
+    for (const [shape, sizes] of Object.entries(SHAPES)) {
+      for (const [width, height] of sizes) {
+        const found = errors({ aspectRatio, output: { ...preset.output, size: { width, height } } });
+        assert.equal(found.length === 0, shape === aspectRatio, `${width} x ${height} as ${aspectRatio}`);
+      }
+    }
+  }
+  for (const audioBitRate of AUDIO_BIT_RATES) assert.deepEqual(errors({ audioBitRate }), []);
 });
 
 // Other tests read these files as real assemblies, so their numbers have to agree with each other.

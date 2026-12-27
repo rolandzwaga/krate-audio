@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_RENDER_SETTINGS } from '../../src/assembly/constants.ts';
 import { cleanText, makeCues, srtText } from '../../src/assembly/cues.ts';
 import type { Assembly, AssemblyInput, Cue, DrawnText, Format, TextRole } from '../../src/assembly/index.ts';
+import { TEXT_ROLES } from '../../src/assembly/layout.ts';
 import { assText, breakLines, chaptersText, escapeAss, layTexts } from '../../src/assembly/text.ts';
 import { frameAt, layChapters } from '../../src/assembly/timeline.ts';
 import type { FitSegment } from '../../src/narration/index.ts';
@@ -25,7 +26,7 @@ function cuesOf(input: AssemblyInput): readonly Cue[] {
   const { demo, settings: { openingTitleMs } } = input;
   return segmentsOf(input).flatMap(({ narration: { narrationSegmentId, startMs, endMs } }) => {
     const text = demo.narration.find((n) => n.id === narrationSegmentId)?.text ?? '';
-    return makeCues(text, Math.round(openingTitleMs + startMs), Math.round(openingTitleMs + endMs))
+    return makeCues(text, Math.round(openingTitleMs + startMs), Math.round(openingTitleMs + endMs), TEXT_ROLES.subtitle)
       .map((cue) => ({ narrationSegmentId, ...cue }));
   });
 }

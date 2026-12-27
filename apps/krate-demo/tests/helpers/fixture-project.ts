@@ -33,6 +33,10 @@ const FIXTURE_PATHS: Readonly<Record<ArtifactKind, string>> = {
   subtitles: 'media/subtitles.srt',
   'assembly-config': 'render/assembly.json',
   'final-video': 'render/final-demo.mp4',
+  'published-assembly': 'publish/<key>/assembly.json',
+  'published-subtitles': 'publish/<key>/subtitles.srt',
+  'published-thumbnail': 'publish/<key>/thumbnail.jpg',
+  'published-video': 'publish/<key>/video.mp4',
 };
 
 /** Every entry of the fixture, in dependency order (16 entries). */

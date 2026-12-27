@@ -7,6 +7,8 @@
 // the one without, and the supported kinds of the snapshot with a schema are exactly the kinds that have a file.
 // And the five controller examples (specs/krate-demo-phase25/tasks.md T073; spec FR-045, SC-013): they validate against
 // the snapshot that says what the plugin listens to; against the older one each asks for a new snapshot.
+// And the examples of the demo types (specs/krate-demo-phase22/tasks.md T056; spec FR-007, SC-004): the folder holds one per
+// new type, valid against the snapshot with a schema; `authoring-examples-types.test.ts` judges what is in them.
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -17,6 +19,7 @@ import { readSnapshot } from '../../src/metadata/snapshot.ts';
 import type { Snapshot } from '../../src/metadata/types.ts';
 import { sha256Hex } from '../../src/project/hash.ts';
 import { indexCatalog } from '../../src/validator/catalog.ts';
+import { DEMO_TYPES } from '../../src/validator/demo-types.ts';
 import { validateDemo } from '../../src/validator/gate.ts';
 import type { ValidationContext, ValidationResult } from '../../src/validator/gate.ts';
 import { DEFAULT_RUN_CONFIGURATION } from '../../src/validator/host-profile.ts';
@@ -69,6 +72,8 @@ const MIDI_NAMES = [
   'action-midi-sustain_pedal.json',
 ];
 const EXPECTED_NAMES = [...PLAIN_NAMES, ...PRESENTATION_NAMES, ...MIDI_NAMES].sort(ordinal);
+/** The examples of the demo types; the walkthroughs are those of `short_feature_walkthrough` (Phase 22 FR-007). */
+const TYPE_NAMES = DEMO_TYPES.filter((type) => type !== 'short_feature_walkthrough').map((type) => `type-${type}.json`);
 
 const snapshot = readSnapshot(SNAPSHOT_FILE);
 const schemaSnapshot = readSnapshot(SCHEMA_SNAPSHOT_FILE);
@@ -152,7 +157,7 @@ describe('the Profundum examples (T016)', () => {
     expectClean(name, context);
   });
 
-  it.each(EXPECTED_NAMES)('SC-012 every Profundum example validates 0 / 0 / 0 against the snapshot with a schema: %s', (name) => {
+  it.each([...EXPECTED_NAMES, ...TYPE_NAMES])('SC-012 every Profundum example validates 0 / 0 / 0 against the snapshot with a schema: %s', (name) => {
     const report = expectClean(name, schemaContext);
     expect(report.presentationSchema?.pluginId, 'the presentation schema was accepted').toBe('profundum');
   });
@@ -182,9 +187,9 @@ describe('the Profundum examples (T016)', () => {
     if (name === 'action-midi-control_change.json') expect(movements.map((a) => a.controller)).toEqual(movements.map(() => 1));
   });
 
-  it('SC-005 SC-012 SC-013 coverage: one file per supported kind of each snapshot and a walkthrough with at least 2 segments', () => {
+  it('SC-005 SC-012 SC-013 coverage: one file per supported kind of each snapshot, one per new demo type and a walkthrough with at least 2 segments', () => {
     const names = exampleNames();
-    expect(names).toEqual(EXPECTED_NAMES);
+    expect(names).toEqual([...EXPECTED_NAMES, ...TYPE_NAMES].sort(ordinal));
     for (const name of names) {
       expect(fs.statSync(path.join(EXAMPLES_DIR, name)).isFile(), `${name} is a regular file`).toBe(true);
     }

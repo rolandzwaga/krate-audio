@@ -137,30 +137,30 @@ describe('DS15 segment duration (FR-027): the cursor\'s final value, at /segment
 });
 
 describe('DS15 targetDurationMs and run duration (FR-027)', () => {
-  it('targetDurationMs 1000 and 600000 accepted, 999 and 600001 refused at /targetDurationMs', () => {
-    for (const target of [1000, 600_000]) {
+  it('targetDurationMs 1000 and 7680000 accepted, 999 and 7680001 refused at /targetDurationMs', () => {
+    for (const target of [1000, 7_680_000]) {
       expect(pathsOf(reportOf(oneSegmentFile([wait(1000)], { targetDurationMs: target })), 'duration_out_of_limits')).toEqual([]);
     }
-    for (const target of [999, 600_001]) {
+    for (const target of [999, 7_680_001]) {
       const found = of(reportOf(oneSegmentFile([wait(1000)], { targetDurationMs: target })), 'duration_out_of_limits');
       expect(found.map((f) => f.path)).toEqual(['/targetDurationMs']);
       expect(found[0]?.value).toBe(target);
-      expect(found[0]?.allowed).toEqual({ min: 1000, max: 600_000 });
+      expect(found[0]?.allowed).toEqual({ min: 1000, max: 7_680_000 });
     }
   });
-  it('a run of 600000 ms accepted; 600001 refused at the last segment\'s /startTimeMs', () => {
-    const accepted = oneSegmentFile([wait(60_000), wait(60_000)], { segment: { startTimeMs: 480_000 }, targetDurationMs: 600_000 });
+  it('a run of 7680000 ms accepted; 7680001 refused at the last segment\'s /startTimeMs', () => {
+    const accepted = oneSegmentFile([wait(60_000), wait(60_000)], { segment: { startTimeMs: 7_560_000 }, targetDurationMs: 7_680_000 });
     expect(pathsOf(reportOf(accepted), 'duration_out_of_limits')).toEqual([]);
 
-    const refused = reportOf(oneSegmentFile([wait(60_000), wait(60_000)], { segment: { startTimeMs: 480_001 }, targetDurationMs: 600_000 }));
+    const refused = reportOf(oneSegmentFile([wait(60_000), wait(60_000)], { segment: { startTimeMs: 7_560_001 }, targetDurationMs: 7_680_000 }));
     const found = of(refused, 'duration_out_of_limits');
     expect(found.map((f) => f.path)).toEqual(['/segments/0/startTimeMs']);
-    expect(found[0]?.value).toBe(480_001);
-    expect(found[0]?.allowed).toEqual({ min: 0, max: 600_000 });
-    expect(found[0]?.message).toContain('600001');
+    expect(found[0]?.value).toBe(7_560_001);
+    expect(found[0]?.allowed).toEqual({ min: 0, max: 7_680_000 });
+    expect(found[0]?.message).toContain('7680001');
   });
   it('the run is the last segment\'s start plus its duration (DS11)', () => {
-    const doc = twoSegments({ startTimeMs: 0, waitMs: 60_000 }, { startTimeMs: 540_001, waitMs: 60_000 }, 600_000);
+    const doc = twoSegments({ startTimeMs: 0, waitMs: 60_000 }, { startTimeMs: 7_620_001, waitMs: 60_000 }, 7_680_000);
     expect(pathsOf(reportOf(doc), 'duration_out_of_limits')).toEqual(['/segments/1/startTimeMs']);
   });
 });

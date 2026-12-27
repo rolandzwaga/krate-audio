@@ -1,5 +1,6 @@
-// The validators of the two contracts in contracts/assembly/ (specs/krate-demo-phase15/plan.md section 3.6; FR-021,
-// FR-058, FR-071): one strict Ajv2020 instance, as src/engine/schemas.ts. The version is read before the schema runs.
+// The validators of the three contracts in contracts/assembly/ (specs/krate-demo-phase15/plan.md section 3.6; FR-021,
+// FR-058, FR-071; specs/krate-demo-phase22/plan.md section 4.1): one strict Ajv2020 instance, as src/engine/schemas.ts.
+// The version is read before the schema runs.
 
 import * as fs from 'node:fs';
 
@@ -9,15 +10,17 @@ import type { ErrorObject } from 'ajv/dist/2020.js';
 import { canonicalJson } from '../project/canonical.ts';
 import { cleanText } from './cues.ts';
 import { AssemblyError } from './errors.ts';
-import type { Assembly, RecordedAssembly } from './index.ts';
+import type { Assembly, RecordedAssembly, Size } from './index.ts';
 
-type AssemblySchemaId = 'urn:krate-demo:render-configuration:v1' | 'urn:krate-demo:assembly:v1';
+type AssemblySchemaId = 'urn:krate-demo:render-configuration:v1' | 'urn:krate-demo:assembly:v1'
+  | 'urn:krate-demo:publishing-preset:v1';
 interface Problem { readonly pointer: string; readonly message: string }
 
-/** Of both contracts. */
+/** Of all three contracts. */
 const SUPPORTED_VERSION = 1;
-/** The assembly's `settings` refer to the render configuration. */
-const SCHEMA_FILES: readonly string[] = ['render-configuration.schema.json', 'assembly.schema.json'];
+/** The other two refer to the render configuration. */
+const SCHEMA_FILES: readonly string[] = ['render-configuration.schema.json', 'assembly.schema.json',
+  'publishing-preset.schema.json'];
 const CONTRACTS_URL = new URL('../../contracts/assembly/', import.meta.url);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -48,12 +51,17 @@ function messageOf(error: ErrorObject): string {
   return error.message ?? 'is invalid';
 }
 
-/** An unknown member is named by its own pointer, and an `anyOf` gives one problem with the rule of every branch. */
-function schemaProblem(id: AssemblySchemaId, value: unknown): Problem | null {
+/** Ajv's errors, or null for a valid value. */
+function schemaErrors(id: AssemblySchemaId, value: unknown): readonly ErrorObject[] | null {
   const validate = assemblyAjv().getSchema(id);
   if (validate === undefined) throw new Error(`${id} is not among the assembly contracts`);
-  if (validate(value) === true) return null;
-  const errors = validate.errors ?? [];
+  return validate(value) === true ? null : validate.errors ?? [];
+}
+
+/** An unknown member is named by its own pointer, and an `anyOf` gives one problem with the rule of every branch. */
+function schemaProblem(id: AssemblySchemaId, value: unknown): Problem | null {
+  const errors = schemaErrors(id, value);
+  if (errors === null) return null;
   const error = errors.at(-1);
   if (error === undefined) return { pointer: '', message: `does not match ${id}` };
   if (error.keyword === 'additionalProperties') {
@@ -86,6 +94,30 @@ export function renderConfigurationProblem(
   const found = otherVersion(value);
   if (found !== null) return { pointer: '/schemaVersion', message: versionMismatch(found) };
   return schemaProblem('urn:krate-demo:render-configuration:v1', value);
+}
+
+/** The problem of the preset's `oneOf`, with one branch per shape: the branch of the preset's own shape says what is wrong. */
+function shapeProblem(value: Readonly<Record<string, unknown>>, errors: readonly ErrorObject[]): Problem {
+  const branches = errors.slice(0, -1);
+  const own = branches.find((error) => error.instancePath !== '/aspectRatio');
+  if (own === undefined) return { pointer: '/aspectRatio', message: branches.map(messageOf).join(' or ') };
+  if (own.keyword !== 'enum') return { pointer: own.instancePath, message: messageOf(own) };
+  const params: Record<string, unknown> = own.params;
+  const sizes = (params['allowedValues'] as readonly Size[]) // the enum of the schema's own sizes
+    .map(({ width, height }) => `${String(width)} x ${String(height)}`).join(', ');
+  return { pointer: own.instancePath, message: `must be one of ${sizes} for the shape ${String(value['aspectRatio'])}` };
+}
+
+/** The first problem of a publishing preset, or null for a valid one. */
+export function publishingPresetProblem(
+  value: unknown,
+): { readonly pointer: string; readonly message: string } | null {
+  if (!isRecord(value)) return { pointer: '', message: 'not a JSON object' };
+  const found = otherVersion(value);
+  if (found !== null) return { pointer: '/schemaVersion', message: versionMismatch(found) };
+  const id = 'urn:krate-demo:publishing-preset:v1';
+  const errors = schemaErrors(id, value);
+  return errors?.at(-1)?.keyword === 'oneOf' ? shapeProblem(value, errors) : schemaProblem(id, value);
 }
 
 function parseAssembly(text: string): Exclude<RecordedAssembly, { readonly kind: 'none' }> {

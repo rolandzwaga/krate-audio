@@ -1,0 +1,1806 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "profundum",
+  "pluginVersion": "1.1.3.1",
+  "title": "Profundum: Shape and Character in depth",
+  "targetDurationMs": 143000,
+  "demoType": "feature_deep_dive",
+  "segments": [
+    {
+      "id": "start",
+      "title": "Where it starts",
+      "purpose": "Show the Shape & Character section and play a two-bar bass line with every control at its default.",
+      "documentationReferences": [
+        {
+          "catalog": "feature.shape_character"
+        },
+        {
+          "manual": "shape-character"
+        }
+      ],
+      "startTimeMs": 0,
+      "entry": {
+        "parameters": [
+          {
+            "parameterId": "character.type",
+            "value": 0
+          },
+          {
+            "parameterId": "character.amount",
+            "value": 0
+          },
+          {
+            "parameterId": "character.tone",
+            "value": 0.5
+          },
+          {
+            "parameterId": "fold.shape",
+            "value": 0
+          }
+        ],
+        "pageId": "page.sections"
+      },
+      "actions": [
+        {
+          "type": "presentation",
+          "action": "highlight",
+          "elementId": "section.shape_character",
+          "arguments": {
+            "style": "demo_focus"
+          }
+        },
+        {
+          "type": "wait",
+          "durationMs": 12300,
+          "untilNarrationEnds": true
+        },
+        {
+          "type": "midi",
+          "action": "play_events",
+          "events": [
+            {
+              "timeMs": 0,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 112
+            },
+            {
+              "timeMs": 400,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 500,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 92
+            },
+            {
+              "timeMs": 700,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 750,
+              "type": "noteOn",
+              "note": 39,
+              "velocity": 96
+            },
+            {
+              "timeMs": 950,
+              "type": "noteOff",
+              "note": 39
+            },
+            {
+              "timeMs": 1000,
+              "type": "noteOn",
+              "note": 41,
+              "velocity": 106
+            },
+            {
+              "timeMs": 1400,
+              "type": "noteOff",
+              "note": 41
+            },
+            {
+              "timeMs": 1500,
+              "type": "noteOn",
+              "note": 39,
+              "velocity": 94
+            },
+            {
+              "timeMs": 1700,
+              "type": "noteOff",
+              "note": 39
+            },
+            {
+              "timeMs": 1750,
+              "type": "noteOn",
+              "note": 34,
+              "velocity": 92
+            },
+            {
+              "timeMs": 1950,
+              "type": "noteOff",
+              "note": 34
+            },
+            {
+              "timeMs": 2000,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 112
+            },
+            {
+              "timeMs": 2400,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 2500,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 92
+            },
+            {
+              "timeMs": 2700,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 2750,
+              "type": "noteOn",
+              "note": 43,
+              "velocity": 98
+            },
+            {
+              "timeMs": 2950,
+              "type": "noteOff",
+              "note": 43
+            },
+            {
+              "timeMs": 3000,
+              "type": "noteOn",
+              "note": 41,
+              "velocity": 106
+            },
+            {
+              "timeMs": 3400,
+              "type": "noteOff",
+              "note": 41
+            },
+            {
+              "timeMs": 3500,
+              "type": "noteOn",
+              "note": 31,
+              "velocity": 104
+            },
+            {
+              "timeMs": 3900,
+              "type": "noteOff",
+              "note": 31
+            }
+          ]
+        },
+        {
+          "type": "wait",
+          "durationMs": 6000
+        },
+        {
+          "type": "presentation",
+          "action": "clear_highlight",
+          "elementId": "section.shape_character"
+        }
+      ],
+      "narrationSegmentId": "start_voice"
+    },
+    {
+      "id": "parameter_amount",
+      "title": "Character Amount",
+      "purpose": "Explain Character Amount, then raise it from 0 to 100 % with the Tube type under one held low C.",
+      "documentationReferences": [
+        {
+          "catalog": "character.amount"
+        },
+        {
+          "manual": "shape-character"
+        }
+      ],
+      "startTimeMs": 18300,
+      "featureIds": [
+        "feature.shape_character"
+      ],
+      "entry": {
+        "parameters": [
+          {
+            "parameterId": "character.type",
+            "value": 0
+          },
+          {
+            "parameterId": "character.amount",
+            "value": 0
+          },
+          {
+            "parameterId": "character.tone",
+            "value": 0.5
+          },
+          {
+            "parameterId": "fold.shape",
+            "value": 0
+          }
+        ],
+        "pageId": "page.sections"
+      },
+      "actions": [
+        {
+          "type": "presentation",
+          "action": "highlight",
+          "elementId": "shape_character.character_amount",
+          "arguments": {
+            "style": "demo_focus"
+          }
+        },
+        {
+          "type": "wait",
+          "durationMs": 11800,
+          "untilNarrationEnds": true
+        },
+        {
+          "type": "midi",
+          "action": "play_note",
+          "note": 36,
+          "velocity": 100,
+          "durationMs": 5000
+        },
+        {
+          "type": "wait",
+          "durationMs": 1000
+        },
+        {
+          "type": "set_parameter",
+          "parameterId": "character.amount",
+          "value": 1,
+          "rampDurationMs": 2500
+        },
+        {
+          "type": "wait",
+          "durationMs": 6100
+        },
+        {
+          "type": "presentation",
+          "action": "clear_highlight",
+          "elementId": "shape_character.character_amount"
+        }
+      ],
+      "narrationSegmentId": "parameter_amount_voice"
+    },
+    {
+      "id": "parameter_type",
+      "title": "The six types",
+      "purpose": "Explain the Character menu, then play the same bar on each of its six types.",
+      "documentationReferences": [
+        {
+          "catalog": "character.type"
+        },
+        {
+          "manual": "shape-character"
+        }
+      ],
+      "startTimeMs": 37200,
+      "featureIds": [
+        "feature.shape_character"
+      ],
+      "entry": {
+        "parameters": [
+          {
+            "parameterId": "character.type",
+            "value": 0
+          },
+          {
+            "parameterId": "character.amount",
+            "value": 0.8
+          },
+          {
+            "parameterId": "character.tone",
+            "value": 0.5
+          },
+          {
+            "parameterId": "fold.shape",
+            "value": 0
+          }
+        ],
+        "pageId": "page.sections"
+      },
+      "actions": [
+        {
+          "type": "presentation",
+          "action": "highlight",
+          "elementId": "shape_character.character_type",
+          "arguments": {
+            "style": "demo_focus"
+          }
+        },
+        {
+          "type": "wait",
+          "durationMs": 12800,
+          "untilNarrationEnds": true
+        },
+        {
+          "type": "midi",
+          "action": "play_events",
+          "events": [
+            {
+              "timeMs": 0,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 112
+            },
+            {
+              "timeMs": 400,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 500,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 92
+            },
+            {
+              "timeMs": 700,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 750,
+              "type": "noteOn",
+              "note": 39,
+              "velocity": 96
+            },
+            {
+              "timeMs": 950,
+              "type": "noteOff",
+              "note": 39
+            },
+            {
+              "timeMs": 1000,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 106
+            },
+            {
+              "timeMs": 1500,
+              "type": "noteOff",
+              "note": 36
+            }
+          ]
+        },
+        {
+          "type": "wait",
+          "durationMs": 1700
+        },
+        {
+          "type": "set_parameter",
+          "parameterId": "character.type",
+          "value": 0.2
+        },
+        {
+          "type": "wait",
+          "durationMs": 300
+        },
+        {
+          "type": "midi",
+          "action": "play_events",
+          "events": [
+            {
+              "timeMs": 0,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 112
+            },
+            {
+              "timeMs": 400,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 500,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 92
+            },
+            {
+              "timeMs": 700,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 750,
+              "type": "noteOn",
+              "note": 39,
+              "velocity": 96
+            },
+            {
+              "timeMs": 950,
+              "type": "noteOff",
+              "note": 39
+            },
+            {
+              "timeMs": 1000,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 106
+            },
+            {
+              "timeMs": 1500,
+              "type": "noteOff",
+              "note": 36
+            }
+          ]
+        },
+        {
+          "type": "wait",
+          "durationMs": 1700
+        },
+        {
+          "type": "set_parameter",
+          "parameterId": "character.type",
+          "value": 0.4
+        },
+        {
+          "type": "wait",
+          "durationMs": 300
+        },
+        {
+          "type": "midi",
+          "action": "play_events",
+          "events": [
+            {
+              "timeMs": 0,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 112
+            },
+            {
+              "timeMs": 400,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 500,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 92
+            },
+            {
+              "timeMs": 700,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 750,
+              "type": "noteOn",
+              "note": 39,
+              "velocity": 96
+            },
+            {
+              "timeMs": 950,
+              "type": "noteOff",
+              "note": 39
+            },
+            {
+              "timeMs": 1000,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 106
+            },
+            {
+              "timeMs": 1500,
+              "type": "noteOff",
+              "note": 36
+            }
+          ]
+        },
+        {
+          "type": "wait",
+          "durationMs": 1700
+        },
+        {
+          "type": "set_parameter",
+          "parameterId": "character.type",
+          "value": 0.6
+        },
+        {
+          "type": "wait",
+          "durationMs": 300
+        },
+        {
+          "type": "midi",
+          "action": "play_events",
+          "events": [
+            {
+              "timeMs": 0,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 112
+            },
+            {
+              "timeMs": 400,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 500,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 92
+            },
+            {
+              "timeMs": 700,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 750,
+              "type": "noteOn",
+              "note": 39,
+              "velocity": 96
+            },
+            {
+              "timeMs": 950,
+              "type": "noteOff",
+              "note": 39
+            },
+            {
+              "timeMs": 1000,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 106
+            },
+            {
+              "timeMs": 1500,
+              "type": "noteOff",
+              "note": 36
+            }
+          ]
+        },
+        {
+          "type": "wait",
+          "durationMs": 1700
+        },
+        {
+          "type": "set_parameter",
+          "parameterId": "character.type",
+          "value": 0.8
+        },
+        {
+          "type": "wait",
+          "durationMs": 300
+        },
+        {
+          "type": "midi",
+          "action": "play_events",
+          "events": [
+            {
+              "timeMs": 0,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 112
+            },
+            {
+              "timeMs": 400,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 500,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 92
+            },
+            {
+              "timeMs": 700,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 750,
+              "type": "noteOn",
+              "note": 39,
+              "velocity": 96
+            },
+            {
+              "timeMs": 950,
+              "type": "noteOff",
+              "note": 39
+            },
+            {
+              "timeMs": 1000,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 106
+            },
+            {
+              "timeMs": 1500,
+              "type": "noteOff",
+              "note": 36
+            }
+          ]
+        },
+        {
+          "type": "wait",
+          "durationMs": 1700
+        },
+        {
+          "type": "set_parameter",
+          "parameterId": "character.type",
+          "value": 1
+        },
+        {
+          "type": "wait",
+          "durationMs": 300
+        },
+        {
+          "type": "midi",
+          "action": "play_events",
+          "events": [
+            {
+              "timeMs": 0,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 112
+            },
+            {
+              "timeMs": 400,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 500,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 92
+            },
+            {
+              "timeMs": 700,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 750,
+              "type": "noteOn",
+              "note": 39,
+              "velocity": 96
+            },
+            {
+              "timeMs": 950,
+              "type": "noteOff",
+              "note": 39
+            },
+            {
+              "timeMs": 1000,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 106
+            },
+            {
+              "timeMs": 1500,
+              "type": "noteOff",
+              "note": 36
+            }
+          ]
+        },
+        {
+          "type": "wait",
+          "durationMs": 3600
+        },
+        {
+          "type": "presentation",
+          "action": "clear_highlight",
+          "elementId": "shape_character.character_type"
+        }
+      ],
+      "narrationSegmentId": "parameter_type_voice"
+    },
+    {
+      "id": "parameter_tone",
+      "title": "Character Tone",
+      "purpose": "Explain Character Tone, then raise it from 0 to 100 % with the Bite type under one held low C.",
+      "documentationReferences": [
+        {
+          "catalog": "character.tone"
+        },
+        {
+          "manual": "shape-character"
+        }
+      ],
+      "startTimeMs": 63600,
+      "featureIds": [
+        "feature.shape_character"
+      ],
+      "entry": {
+        "parameters": [
+          {
+            "parameterId": "character.type",
+            "value": 0.6
+          },
+          {
+            "parameterId": "character.amount",
+            "value": 0.8
+          },
+          {
+            "parameterId": "character.tone",
+            "value": 0
+          },
+          {
+            "parameterId": "fold.shape",
+            "value": 0
+          }
+        ],
+        "pageId": "page.sections"
+      },
+      "actions": [
+        {
+          "type": "presentation",
+          "action": "highlight",
+          "elementId": "shape_character.character_tone",
+          "arguments": {
+            "style": "demo_focus"
+          }
+        },
+        {
+          "type": "wait",
+          "durationMs": 9300,
+          "untilNarrationEnds": true
+        },
+        {
+          "type": "midi",
+          "action": "play_note",
+          "note": 36,
+          "velocity": 100,
+          "durationMs": 5500
+        },
+        {
+          "type": "wait",
+          "durationMs": 1000
+        },
+        {
+          "type": "set_parameter",
+          "parameterId": "character.tone",
+          "value": 1,
+          "rampDurationMs": 3000
+        },
+        {
+          "type": "wait",
+          "durationMs": 6600
+        },
+        {
+          "type": "presentation",
+          "action": "clear_highlight",
+          "elementId": "shape_character.character_tone"
+        }
+      ],
+      "narrationSegmentId": "parameter_tone_voice"
+    },
+    {
+      "id": "parameter_shape",
+      "title": "Shape",
+      "purpose": "Explain Shape, then raise it from 0 to 100 % under one held low C, with Character Amount at 0.",
+      "documentationReferences": [
+        {
+          "catalog": "fold.shape"
+        },
+        {
+          "manual": "shape-character"
+        }
+      ],
+      "startTimeMs": 80500,
+      "featureIds": [
+        "feature.shape_character"
+      ],
+      "entry": {
+        "parameters": [
+          {
+            "parameterId": "character.type",
+            "value": 0
+          },
+          {
+            "parameterId": "character.amount",
+            "value": 0
+          },
+          {
+            "parameterId": "character.tone",
+            "value": 0.5
+          },
+          {
+            "parameterId": "fold.shape",
+            "value": 0
+          }
+        ],
+        "pageId": "page.sections"
+      },
+      "actions": [
+        {
+          "type": "presentation",
+          "action": "highlight",
+          "elementId": "shape_character.fold_shape",
+          "arguments": {
+            "style": "demo_focus"
+          }
+        },
+        {
+          "type": "wait",
+          "durationMs": 11800,
+          "untilNarrationEnds": true
+        },
+        {
+          "type": "midi",
+          "action": "play_note",
+          "note": 36,
+          "velocity": 100,
+          "durationMs": 5500
+        },
+        {
+          "type": "wait",
+          "durationMs": 1000
+        },
+        {
+          "type": "set_parameter",
+          "parameterId": "fold.shape",
+          "value": 1,
+          "rampDurationMs": 3000
+        },
+        {
+          "type": "wait",
+          "durationMs": 6600
+        },
+        {
+          "type": "presentation",
+          "action": "clear_highlight",
+          "elementId": "shape_character.fold_shape"
+        }
+      ],
+      "narrationSegmentId": "parameter_shape_voice"
+    },
+    {
+      "id": "together",
+      "title": "All three in a bass line",
+      "purpose": "Raise Character Amount, then Shape, then Character Tone, one after the other, during a six-bar bass line.",
+      "documentationReferences": [
+        {
+          "catalog": "feature.shape_character"
+        },
+        {
+          "manual": "shape-character"
+        }
+      ],
+      "startTimeMs": 99900,
+      "featureIds": [
+        "feature.shape_character"
+      ],
+      "entry": {
+        "parameters": [
+          {
+            "parameterId": "character.type",
+            "value": 0.6
+          },
+          {
+            "parameterId": "character.amount",
+            "value": 0
+          },
+          {
+            "parameterId": "character.tone",
+            "value": 0.3
+          },
+          {
+            "parameterId": "fold.shape",
+            "value": 0
+          }
+        ],
+        "pageId": "page.sections"
+      },
+      "actions": [
+        {
+          "type": "presentation",
+          "action": "highlight",
+          "elementId": "section.shape_character",
+          "arguments": {
+            "style": "demo_focus"
+          }
+        },
+        {
+          "type": "wait",
+          "durationMs": 8300,
+          "untilNarrationEnds": true
+        },
+        {
+          "type": "midi",
+          "action": "play_events",
+          "events": [
+            {
+              "timeMs": 0,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 112
+            },
+            {
+              "timeMs": 400,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 500,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 92
+            },
+            {
+              "timeMs": 700,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 750,
+              "type": "noteOn",
+              "note": 39,
+              "velocity": 96
+            },
+            {
+              "timeMs": 950,
+              "type": "noteOff",
+              "note": 39
+            },
+            {
+              "timeMs": 1000,
+              "type": "noteOn",
+              "note": 41,
+              "velocity": 106
+            },
+            {
+              "timeMs": 1400,
+              "type": "noteOff",
+              "note": 41
+            },
+            {
+              "timeMs": 1500,
+              "type": "noteOn",
+              "note": 39,
+              "velocity": 94
+            },
+            {
+              "timeMs": 1700,
+              "type": "noteOff",
+              "note": 39
+            },
+            {
+              "timeMs": 1750,
+              "type": "noteOn",
+              "note": 34,
+              "velocity": 92
+            },
+            {
+              "timeMs": 1950,
+              "type": "noteOff",
+              "note": 34
+            },
+            {
+              "timeMs": 2000,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 112
+            },
+            {
+              "timeMs": 2400,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 2500,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 92
+            },
+            {
+              "timeMs": 2700,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 2750,
+              "type": "noteOn",
+              "note": 43,
+              "velocity": 98
+            },
+            {
+              "timeMs": 2950,
+              "type": "noteOff",
+              "note": 43
+            },
+            {
+              "timeMs": 3000,
+              "type": "noteOn",
+              "note": 41,
+              "velocity": 106
+            },
+            {
+              "timeMs": 3400,
+              "type": "noteOff",
+              "note": 41
+            },
+            {
+              "timeMs": 3500,
+              "type": "noteOn",
+              "note": 31,
+              "velocity": 104
+            },
+            {
+              "timeMs": 3900,
+              "type": "noteOff",
+              "note": 31
+            },
+            {
+              "timeMs": 4000,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 112
+            },
+            {
+              "timeMs": 4400,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 4500,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 92
+            },
+            {
+              "timeMs": 4700,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 4750,
+              "type": "noteOn",
+              "note": 39,
+              "velocity": 96
+            },
+            {
+              "timeMs": 4950,
+              "type": "noteOff",
+              "note": 39
+            },
+            {
+              "timeMs": 5000,
+              "type": "noteOn",
+              "note": 41,
+              "velocity": 106
+            },
+            {
+              "timeMs": 5400,
+              "type": "noteOff",
+              "note": 41
+            },
+            {
+              "timeMs": 5500,
+              "type": "noteOn",
+              "note": 39,
+              "velocity": 94
+            },
+            {
+              "timeMs": 5700,
+              "type": "noteOff",
+              "note": 39
+            },
+            {
+              "timeMs": 5750,
+              "type": "noteOn",
+              "note": 34,
+              "velocity": 92
+            },
+            {
+              "timeMs": 5950,
+              "type": "noteOff",
+              "note": 34
+            },
+            {
+              "timeMs": 6000,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 112
+            },
+            {
+              "timeMs": 6400,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 6500,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 92
+            },
+            {
+              "timeMs": 6700,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 6750,
+              "type": "noteOn",
+              "note": 43,
+              "velocity": 98
+            },
+            {
+              "timeMs": 6950,
+              "type": "noteOff",
+              "note": 43
+            },
+            {
+              "timeMs": 7000,
+              "type": "noteOn",
+              "note": 41,
+              "velocity": 106
+            },
+            {
+              "timeMs": 7400,
+              "type": "noteOff",
+              "note": 41
+            },
+            {
+              "timeMs": 7500,
+              "type": "noteOn",
+              "note": 31,
+              "velocity": 104
+            },
+            {
+              "timeMs": 7900,
+              "type": "noteOff",
+              "note": 31
+            },
+            {
+              "timeMs": 8000,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 112
+            },
+            {
+              "timeMs": 8400,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 8500,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 92
+            },
+            {
+              "timeMs": 8700,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 8750,
+              "type": "noteOn",
+              "note": 39,
+              "velocity": 96
+            },
+            {
+              "timeMs": 8950,
+              "type": "noteOff",
+              "note": 39
+            },
+            {
+              "timeMs": 9000,
+              "type": "noteOn",
+              "note": 41,
+              "velocity": 106
+            },
+            {
+              "timeMs": 9400,
+              "type": "noteOff",
+              "note": 41
+            },
+            {
+              "timeMs": 9500,
+              "type": "noteOn",
+              "note": 39,
+              "velocity": 94
+            },
+            {
+              "timeMs": 9700,
+              "type": "noteOff",
+              "note": 39
+            },
+            {
+              "timeMs": 9750,
+              "type": "noteOn",
+              "note": 34,
+              "velocity": 92
+            },
+            {
+              "timeMs": 9950,
+              "type": "noteOff",
+              "note": 34
+            },
+            {
+              "timeMs": 10000,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 112
+            },
+            {
+              "timeMs": 10400,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 10500,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 92
+            },
+            {
+              "timeMs": 10700,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 10750,
+              "type": "noteOn",
+              "note": 43,
+              "velocity": 98
+            },
+            {
+              "timeMs": 10950,
+              "type": "noteOff",
+              "note": 43
+            },
+            {
+              "timeMs": 11000,
+              "type": "noteOn",
+              "note": 41,
+              "velocity": 106
+            },
+            {
+              "timeMs": 11400,
+              "type": "noteOff",
+              "note": 41
+            },
+            {
+              "timeMs": 11500,
+              "type": "noteOn",
+              "note": 31,
+              "velocity": 104
+            },
+            {
+              "timeMs": 11900,
+              "type": "noteOff",
+              "note": 31
+            }
+          ]
+        },
+        {
+          "type": "wait",
+          "durationMs": 2000
+        },
+        {
+          "type": "set_parameter",
+          "parameterId": "character.amount",
+          "value": 0.8,
+          "rampDurationMs": 2000
+        },
+        {
+          "type": "wait",
+          "durationMs": 3000
+        },
+        {
+          "type": "set_parameter",
+          "parameterId": "fold.shape",
+          "value": 0.7,
+          "rampDurationMs": 2000
+        },
+        {
+          "type": "wait",
+          "durationMs": 3000
+        },
+        {
+          "type": "set_parameter",
+          "parameterId": "character.tone",
+          "value": 0.8,
+          "rampDurationMs": 2000
+        },
+        {
+          "type": "wait",
+          "durationMs": 6000
+        },
+        {
+          "type": "presentation",
+          "action": "clear_highlight",
+          "elementId": "section.shape_character"
+        }
+      ],
+      "narrationSegmentId": "together_voice"
+    },
+    {
+      "id": "comparison",
+      "title": "Before and after",
+      "purpose": "Play the two-bar bass line with Shape and Character Amount at 0, then the same notes with the settings of the segment before.",
+      "documentationReferences": [
+        {
+          "catalog": "feature.shape_character"
+        },
+        {
+          "manual": "shape-character"
+        }
+      ],
+      "startTimeMs": 122200,
+      "featureIds": [
+        "feature.shape_character"
+      ],
+      "entry": {
+        "parameters": [
+          {
+            "parameterId": "character.type",
+            "value": 0.6
+          },
+          {
+            "parameterId": "character.amount",
+            "value": 0
+          },
+          {
+            "parameterId": "character.tone",
+            "value": 0.5
+          },
+          {
+            "parameterId": "fold.shape",
+            "value": 0
+          }
+        ],
+        "pageId": "page.sections"
+      },
+      "actions": [
+        {
+          "type": "wait",
+          "durationMs": 8800,
+          "untilNarrationEnds": true
+        },
+        {
+          "type": "midi",
+          "action": "play_events",
+          "events": [
+            {
+              "timeMs": 0,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 112
+            },
+            {
+              "timeMs": 400,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 500,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 92
+            },
+            {
+              "timeMs": 700,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 750,
+              "type": "noteOn",
+              "note": 39,
+              "velocity": 96
+            },
+            {
+              "timeMs": 950,
+              "type": "noteOff",
+              "note": 39
+            },
+            {
+              "timeMs": 1000,
+              "type": "noteOn",
+              "note": 41,
+              "velocity": 106
+            },
+            {
+              "timeMs": 1400,
+              "type": "noteOff",
+              "note": 41
+            },
+            {
+              "timeMs": 1500,
+              "type": "noteOn",
+              "note": 39,
+              "velocity": 94
+            },
+            {
+              "timeMs": 1700,
+              "type": "noteOff",
+              "note": 39
+            },
+            {
+              "timeMs": 1750,
+              "type": "noteOn",
+              "note": 34,
+              "velocity": 92
+            },
+            {
+              "timeMs": 1950,
+              "type": "noteOff",
+              "note": 34
+            },
+            {
+              "timeMs": 2000,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 112
+            },
+            {
+              "timeMs": 2400,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 2500,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 92
+            },
+            {
+              "timeMs": 2700,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 2750,
+              "type": "noteOn",
+              "note": 43,
+              "velocity": 98
+            },
+            {
+              "timeMs": 2950,
+              "type": "noteOff",
+              "note": 43
+            },
+            {
+              "timeMs": 3000,
+              "type": "noteOn",
+              "note": 41,
+              "velocity": 106
+            },
+            {
+              "timeMs": 3400,
+              "type": "noteOff",
+              "note": 41
+            },
+            {
+              "timeMs": 3500,
+              "type": "noteOn",
+              "note": 31,
+              "velocity": 104
+            },
+            {
+              "timeMs": 3900,
+              "type": "noteOff",
+              "note": 31
+            }
+          ]
+        },
+        {
+          "type": "wait",
+          "durationMs": 4600
+        },
+        {
+          "type": "presentation",
+          "action": "highlight",
+          "elementId": "section.shape_character",
+          "arguments": {
+            "style": "demo_focus"
+          }
+        },
+        {
+          "type": "set_parameter",
+          "parameterId": "character.amount",
+          "value": 0.8
+        },
+        {
+          "type": "set_parameter",
+          "parameterId": "fold.shape",
+          "value": 0.7
+        },
+        {
+          "type": "set_parameter",
+          "parameterId": "character.tone",
+          "value": 0.8
+        },
+        {
+          "type": "wait",
+          "durationMs": 1400
+        },
+        {
+          "type": "midi",
+          "action": "play_events",
+          "events": [
+            {
+              "timeMs": 0,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 112
+            },
+            {
+              "timeMs": 400,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 500,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 92
+            },
+            {
+              "timeMs": 700,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 750,
+              "type": "noteOn",
+              "note": 39,
+              "velocity": 96
+            },
+            {
+              "timeMs": 950,
+              "type": "noteOff",
+              "note": 39
+            },
+            {
+              "timeMs": 1000,
+              "type": "noteOn",
+              "note": 41,
+              "velocity": 106
+            },
+            {
+              "timeMs": 1400,
+              "type": "noteOff",
+              "note": 41
+            },
+            {
+              "timeMs": 1500,
+              "type": "noteOn",
+              "note": 39,
+              "velocity": 94
+            },
+            {
+              "timeMs": 1700,
+              "type": "noteOff",
+              "note": 39
+            },
+            {
+              "timeMs": 1750,
+              "type": "noteOn",
+              "note": 34,
+              "velocity": 92
+            },
+            {
+              "timeMs": 1950,
+              "type": "noteOff",
+              "note": 34
+            },
+            {
+              "timeMs": 2000,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 112
+            },
+            {
+              "timeMs": 2400,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 2500,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 92
+            },
+            {
+              "timeMs": 2700,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 2750,
+              "type": "noteOn",
+              "note": 43,
+              "velocity": 98
+            },
+            {
+              "timeMs": 2950,
+              "type": "noteOff",
+              "note": 43
+            },
+            {
+              "timeMs": 3000,
+              "type": "noteOn",
+              "note": 41,
+              "velocity": 106
+            },
+            {
+              "timeMs": 3400,
+              "type": "noteOff",
+              "note": 41
+            },
+            {
+              "timeMs": 3500,
+              "type": "noteOn",
+              "note": 31,
+              "velocity": 104
+            },
+            {
+              "timeMs": 3900,
+              "type": "noteOff",
+              "note": 31
+            }
+          ]
+        },
+        {
+          "type": "wait",
+          "durationMs": 6000
+        },
+        {
+          "type": "presentation",
+          "action": "clear_highlight",
+          "elementId": "section.shape_character"
+        }
+      ],
+      "narrationSegmentId": "comparison_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "start_voice",
+      "demoSegmentId": "start",
+      "text": "This is Shape and Character, the section that shapes and colours the Mass. By default, Shape and Character Amount are both at zero. Here is a bass line like that.",
+      "estimatedDurationMs": 12000,
+      "pronunciationHints": {
+        "Bass": "base"
+      },
+      "references": [
+        {
+          "catalog": "feature.shape_character"
+        },
+        {
+          "catalog": "fold.shape"
+        },
+        {
+          "catalog": "character.amount"
+        },
+        {
+          "manual": "shape-character"
+        },
+        {
+          "manual": "signal-flow"
+        }
+      ]
+    },
+    {
+      "id": "parameter_amount_voice",
+      "demoSegmentId": "parameter_amount",
+      "text": "Character Amount sets how much of the Character stage you hear. The type is Tube. Listen to one low C while the amount goes from zero to one hundred percent.",
+      "estimatedDurationMs": 11500,
+      "references": [
+        {
+          "catalog": "character.amount"
+        },
+        {
+          "catalog": "character.type"
+        },
+        {
+          "manual": "shape-character"
+        }
+      ]
+    },
+    {
+      "id": "parameter_type_voice",
+      "demoSegmentId": "parameter_type",
+      "text": "The Character menu picks the type of colouring. There are six. Here they are in the order of the menu, one bar each: Tube, Wavefold, Rectify, Bite, Crush, and Fracture.",
+      "estimatedDurationMs": 12500,
+      "references": [
+        {
+          "catalog": "character.type"
+        },
+        {
+          "manual": "shape-character"
+        }
+      ]
+    },
+    {
+      "id": "parameter_tone_voice",
+      "demoSegmentId": "parameter_tone",
+      "text": "Character Tone darkens or brightens the Character stage. This is Bite, and the tone goes all the way from dark to bright.",
+      "estimatedDurationMs": 9000,
+      "references": [
+        {
+          "catalog": "character.tone"
+        },
+        {
+          "catalog": "character.type"
+        },
+        {
+          "manual": "shape-character"
+        }
+      ]
+    },
+    {
+      "id": "parameter_shape_voice",
+      "demoSegmentId": "parameter_shape",
+      "text": "Shape comes before Character in the signal path. It morphs the curve of the shaping stage. Character Amount is back at zero, so the change you hear is Shape.",
+      "estimatedDurationMs": 11500,
+      "references": [
+        {
+          "catalog": "fold.shape"
+        },
+        {
+          "catalog": "character.amount"
+        },
+        {
+          "manual": "shape-character"
+        },
+        {
+          "manual": "signal-flow"
+        }
+      ]
+    },
+    {
+      "id": "together_voice",
+      "demoSegmentId": "together",
+      "text": "Now together, with Bite, in a bass line. First Character Amount rises, then Shape, and then Character Tone.",
+      "estimatedDurationMs": 8000,
+      "pronunciationHints": {
+        "Bass": "base"
+      },
+      "references": [
+        {
+          "catalog": "character.amount"
+        },
+        {
+          "catalog": "fold.shape"
+        },
+        {
+          "catalog": "character.tone"
+        },
+        {
+          "manual": "shape-character"
+        }
+      ]
+    },
+    {
+      "id": "comparison_voice",
+      "demoSegmentId": "comparison",
+      "text": "And the comparison, on the same notes. First with Shape and Character Amount at zero, then with all three turned up.",
+      "estimatedDurationMs": 8500,
+      "references": [
+        {
+          "catalog": "fold.shape"
+        },
+        {
+          "catalog": "character.amount"
+        },
+        {
+          "catalog": "character.tone"
+        },
+        {
+          "manual": "shape-character"
+        }
+      ]
+    }
+  ]
+}

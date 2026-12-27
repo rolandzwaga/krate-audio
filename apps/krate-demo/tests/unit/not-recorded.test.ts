@@ -3,8 +3,11 @@
 // `not implemented yet (T023 ...)` while the fixture creates the project.
 // Every expected line is written by hand from FR-050's manifest order (kind in FR-020 order, then key) and plan
 // section 3.8's status text, never computed by the code under test.
+// Phase 22 (specs/krate-demo-phase22/spec.md FR-048 last point, DS10; tasks.md T025): a preset that was never exported
+// has no line.
 
 import * as fs from 'node:fs';
+import * as path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { runCli } from '../../src/cli/run.ts';
@@ -35,6 +38,14 @@ const EIGHT_NOT_RECORDED: readonly string[] = [
 /** The unkeyed kinds a 'roots' project has no entry for: never reported (FR-101). */
 const ABSENT_UNKEYED = ['validation-report', 'narration-track', 'subtitles', 'assembly-config', 'final-video'];
 
+/** The published files of the preset `web`, in manifest order (Phase 22 plan 3.9). */
+const WEB_FILES = [
+  { kind: 'published-assembly', path: 'publish/web/assembly.json' },
+  { kind: 'published-subtitles', path: 'publish/web/subtitles.srt' },
+  { kind: 'published-thumbnail', path: 'publish/web/thumbnail.jpg' },
+  { kind: 'published-video', path: 'publish/web/video.mp4' },
+] as const;
+
 interface StatusRun {
   readonly code: number;
   readonly stdout: string;
@@ -59,6 +70,11 @@ async function status(f: FixtureProject): Promise<StatusRun> {
   const lines = stdout.split('\n');
   if (lines.at(-1) === '') lines.pop();
   return { code, stdout, stderr: err.join(''), lines };
+}
+
+/** The `kind:key` of every line about a published file, whatever its state. */
+function publishedIds(run: StatusRun): string[] {
+  return run.lines.map((line) => line.split(' ')[1] ?? '').filter((id) => id.startsWith('published-'));
 }
 
 function notRecordedLines(run: StatusRun): string[] {
@@ -87,6 +103,22 @@ describe('SC-029 not-recorded', () => {
         `no line for ${kind}`,
       ).toEqual([]);
     }
+    expect(publishedIds(run), 'no line for a published kind').toEqual([]);
+  });
+
+  it('with the four files of web recorded, status lists exactly these and no other preset', async () => {
+    const f = await buildFixtureProject(tmp.path);
+    for (const { kind, path: relative } of WEB_FILES) {
+      const file = path.join(f.dir, ...relative.split('/'));
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, `${kind}\n`);
+      await f.pm.record({ kind, key: 'web', path: relative });
+    }
+    const run = await status(f);
+    expect(run.stderr).toBe('');
+    expect(run.code).toBe(0);
+    expect(publishedIds(run)).toEqual(WEB_FILES.map(({ kind }) => `${kind}:web`));
+    expect(notRecordedLines(run)).toEqual([]);
   });
 
   const nothingImplied: readonly (readonly [string, (f: FixtureProject) => void])[] = [

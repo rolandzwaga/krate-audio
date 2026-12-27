@@ -1,6 +1,7 @@
 // The command dispatcher: runCli maps a command line to an exit code (plan §3.8; FR-057 to FR-064).
 
 import { ProjectError } from '../project/errors.ts';
+import { catalogDiffCommand } from './catalog-diff.ts';
 import { exportPackCommand } from './export-pack.ts';
 import { exportCommand } from './export.ts';
 import { HELP_TEXT, packageVersion } from './help.ts';
@@ -31,7 +32,7 @@ export interface CliIo {
 
 /** The commands with a module of their own that parses, prints and exits. */
 type OwnCommand = 'metadata' | 'validate' | 'run' | 'export-pack' | 'narration-script' | 'import-voice' | 'presentation'
-  | 'preview' | 'export';
+  | 'preview' | 'export' | 'catalog-diff';
 
 async function runCommand(sub: Exclude<CommandName, OwnCommand>, args: readonly string[], io: CliIo): Promise<ExitCode> {
   let parsed;
@@ -74,6 +75,7 @@ export async function runCli(argv: readonly string[], io: CliIo): Promise<ExitCo
   if (first === 'import-voice') return importVoiceCommand(rest, io);
   if (first === 'preview') return previewCommand(rest, io);
   if (first === 'export') return exportCommand(rest, io);
+  if (first === 'catalog-diff') return catalogDiffCommand(rest, io);
   if (first === 'validate') return validateCommand(rest, io);
   if (first === 'run') return runRunCommand(rest, io);
   if (first === 'presentation') {

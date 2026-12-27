@@ -1,7 +1,8 @@
 // The one timeline resolver (specs/krate-demo-phase7/plan.md section 3.8, PD5, PD6, PD7, PD8; spec DS4 to DS11): a
 // structurally valid segment resolved once (cursor, transitions, notes, markers, clears), read by the semantic and
 // quality phases, the report's outline and the compiler, so none of them can disagree about a time. Controllers and the
-// pedal: specs/krate-demo-phase25/plan.md sections 3.11 and 3.12, calculated in controllers.ts.
+// pedal: specs/krate-demo-phase25/plan.md sections 3.11 and 3.12, calculated in controllers.ts. The narration wait, a
+// `wait` with `untilNarrationEnds`: specs/krate-demo-phase22/plan.md section 3.2.
 
 import type { ControllerType, MidiEvent } from '../host/midi.ts';
 import type { CatalogIndex } from './catalog.ts';
@@ -52,6 +53,7 @@ export interface ResolvedNote {
 export interface ResolvedAction {
   readonly path: string; readonly index: number; readonly type: ActionType; readonly action?: string;
   readonly atMs: number; readonly endMs?: number; readonly timingClass: TimingClass | null;
+  readonly untilNarrationEnds?: true;                  // a narration wait; written only when the file has it
 }
 export interface ResolvedMarker { readonly path: string; readonly marker: string; readonly atMs: number; readonly holdable: boolean }
 export interface ResolvedSegment {
@@ -80,6 +82,20 @@ export function waitEndMs(resolved: ResolvedSegment, actionIndex: number): numbe
   return resolved.actions[actionIndex + 1]?.atMs ?? resolved.durationMs;
 }
 
+/** The first narration wait of the segment, with its planned end; it alone decides (krate-demo-phase22 FR-013). */
+export function narrationWaitOf(
+  resolved: ResolvedSegment,
+): { readonly actionIndex: number; readonly endMs: number } | undefined {
+  const first = resolved.actions.find((a) => a.untilNarrationEnds === true);
+  return first === undefined ? undefined : { actionIndex: first.index, endMs: waitEndMs(resolved, first.index) };
+}
+
+/** Whether a note of a later action follows any narration wait of the segment (krate-demo-phase22 FR-008, FR-019). */
+export function hasUsedNarrationWait(resolved: ResolvedSegment): boolean {
+  const first = narrationWaitOf(resolved);
+  return first !== undefined && resolved.notes.some((n) => actionIndexOf(n.path) > first.actionIndex);
+}
+
 /** The index of the action a path lies in: `/segments/<i>/actions/<j>`, or a member below it (a note's event). */
 function actionIndexOf(path: string): number {
   return Number(path.split('/')[4]);
@@ -89,25 +105,32 @@ function actionIndexOf(path: string): number {
 const settles = (a: ResolvedAction): boolean => a.timingClass === 'must_complete' || a.action === 'program_change';
 
 /**
- * Whether nothing of an action before `actionIndex` runs at `t`: `holdable`'s intervals (`resolveSegment`),
- * without the actions that start right after the wait, because a hold moves those (DS6).
+ * The path of the first note, transition, controller movement or settling action in file order that belongs to an action
+ * before `actionIndex` and runs at `t`: `holdable`'s intervals (`resolveSegment`), without the actions that start right
+ * after the wait, because a hold moves those (DS6).
  */
-function quietBefore(resolved: ResolvedSegment, actionIndex: number, t: number): boolean {
-  const earlier = (x: { readonly path: string }): boolean => actionIndexOf(x.path) < actionIndex;
-  return !resolved.notes.some((n) => earlier(n) && n.onMs <= t && t < n.soundsUntilMs) &&
-    !resolved.transitions.some((x) => earlier(x) && x.startMs <= t && t < x.endMs) &&
-    !resolved.controllers.some((x) => earlier(x) && x.startMs <= t && t < x.endMs) &&
-    !resolved.actions.some((x) => settles(x) && x.index < actionIndex &&
-      x.atMs <= t && t < x.atMs + LIMITS.settleMs);
+function firstRunningBefore(resolved: ResolvedSegment, actionIndex: number, t: number): string | undefined {
+  return [
+    ...resolved.notes.filter((n) => n.onMs <= t && t < n.soundsUntilMs),
+    ...resolved.transitions.filter((x) => x.startMs <= t && t < x.endMs),
+    ...resolved.controllers.filter((x) => x.startMs <= t && t < x.endMs),
+    ...resolved.actions.filter((x) => settles(x) && x.atMs <= t && t < x.atMs + LIMITS.settleMs),
+  ].map((x) => x.path).filter((path) => actionIndexOf(path) < actionIndex).sort(comparePointers)[0];
 }
+
+const quietBefore = (resolved: ResolvedSegment, actionIndex: number, t: number): boolean =>
+  firstRunningBefore(resolved, actionIndex, t) === undefined;
 
 /**
  * Where time may be added while recording, in time order, one entry per moment (specs/krate-demo-phase14/plan.md
  * section 3.2; spec DS6): the end of each quiet wait, each holdable marker and the segment's end. Points at one moment
- * count once, as the end, else the first marker, else the wait.
+ * count once, as the end, else the first marker, else the wait. The first narration wait keeps its own point: no marker
+ * takes its place, and when actions follow it at the segment's last moment, the end is a second point there, because a
+ * hold at the end would not move them (specs/krate-demo-phase22/plan.md PD5).
  */
 export function liveHoldPoints(resolved: ResolvedSegment): readonly HoldPoint[] {
   const markers = new Map(resolved.markers.map((m) => [m.path, m]));
+  const own = narrationWaitOf(resolved)?.actionIndex;
   // In file order the moments never go back, so the insertion order is the time order.
   const points = new Map<number, HoldPoint>();
   for (const a of resolved.actions) {
@@ -119,11 +142,16 @@ export function liveHoldPoints(resolved: ResolvedSegment): readonly HoldPoint[] 
       continue;
     }
     const m = markers.get(a.path);
-    if (m?.holdable === true && (points.get(m.atMs)?.marker ?? null) === null) {
+    if (m?.holdable !== true) continue;
+    const there = points.get(m.atMs);
+    if (there === undefined || (there.marker === null && there.actionIndex !== own)) {
       points.set(m.atMs, { actionIndex: a.index, marker: m.marker, atMs: m.atMs });
     }
   }
-  points.set(resolved.durationMs, { actionIndex: null, marker: null, atMs: resolved.durationMs });
+  const end: HoldPoint = { actionIndex: null, marker: null, atMs: resolved.durationMs };
+  const last = points.get(end.atMs)?.actionIndex;
+  if (last !== undefined && last === own && last < resolved.actions.length - 1) return [...points.values(), end];
+  points.set(end.atMs, end);
   return [...points.values()];
 }
 
@@ -148,13 +176,13 @@ function pairNotes(
   });
 }
 
-type ControllerAction = Extract<DemoFileAction, {
+export type ControllerAction = Extract<DemoFileAction, {
   readonly action: 'pitch_bend' | 'mod_wheel' | 'aftertouch' | 'control_change' | 'sustain_pedal' }>;
 /** A controller and the number it goes to. */
-interface Control { readonly type: ControllerType; readonly controller?: number | undefined; readonly to: number }
+export interface Control { readonly type: ControllerType; readonly controller?: number | undefined; readonly to: number }
 
 /** Phase 25 FR-017: the wheel is controller 1, the pedal controller 64 with 127 for down and 0 for up. */
-function controlOf(a: ControllerAction): Control {
+export function controlOf(a: ControllerAction): Control {
   switch (a.action) {
     case 'pitch_bend': return { type: 'pitchBend', to: a.value };
     case 'mod_wheel': return { type: 'controlChange', controller: 1, to: a.value };
@@ -325,6 +353,7 @@ export function resolveSegment(
     actions.push({
       path, index: j, type: a.type, ...(action === undefined ? {} : { action }), atMs,
       ...(endMs === undefined ? {} : { endMs }), timingClass: TIMING_CLASS(a),
+      ...(a.type === 'wait' && a.untilNarrationEnds === true ? { untilNarrationEnds: true } : {}),
     });
   });
 
@@ -535,6 +564,17 @@ export function timelineFindings(segment: ResolvedSegment, source: DemoFileSegme
 
   controllerRules(segment, sounding.pedals, emit);
   programSettling(segment, emit);
+
+  // narration_wait_not_quiet: every narration wait, not only the first (krate-demo-phase22 PD4).
+  for (const a of segment.actions) {
+    if (a.untilNarrationEnds !== true) continue;
+    const waitEnd = waitEndMs(segment, a.index);
+    const running = firstRunningBefore(segment, a.index, waitEnd);
+    if (running === undefined) continue;
+    emit('narration_wait_not_quiet', a.path,
+      { description: `a wait at whose end, ${ms(waitEnd)}, nothing earlier still sounds, moves or settles` },
+      `the wait until the narration ends is over at ${ms(waitEnd)}, but ${running} still sounds, moves or settles then`);
+  }
 
   // duplicate_marker and PD8's marker count.
   const firstOf = new Map<string, string>();

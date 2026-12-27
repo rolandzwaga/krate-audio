@@ -8,6 +8,7 @@
 // and file hashes come from node:crypto over the bytes on disk.
 // Phase 6 (specs/krate-demo-phase6/plan.md PD7, section 7.2; tasks.md T026): the replay rows' second input is the
 // snapshot's replay-map part, `{kind, part, fingerprint, snapshotSha256}`.
+// Phase 22 (specs/krate-demo-phase22/plan.md 3.9; tasks.md T025): the four published kinds, keyed by the preset.
 
 import { createHash } from 'node:crypto';
 import * as fs from 'node:fs';
@@ -46,9 +47,16 @@ const TEST_PATHS: Readonly<Record<ArtifactKind, string>> = {
   subtitles: 'media/subtitles.srt',
   'assembly-config': 'render/assembly.json',
   'final-video': 'render/final-demo.mp4',
+  'published-assembly': 'publish/<key>/assembly.json',
+  'published-subtitles': 'publish/<key>/subtitles.srt',
+  'published-thumbnail': 'publish/<key>/thumbnail.jpg',
+  'published-video': 'publish/<key>/video.mp4',
 };
 
-/** The sixteen entries of the fixture in the writer's order (kind index, key code-unit order), written by hand. */
+/**
+ * The sixteen entries of the fixture and the published files of two presets in the writer's order (kind index, key
+ * code-unit order), written by hand.
+ */
 const SORTED_IDS: readonly string[] = [
   'demo-file',
   'plugin-metadata',
@@ -66,6 +74,14 @@ const SORTED_IDS: readonly string[] = [
   'subtitles',
   'assembly-config',
   'final-video',
+  'published-assembly:web',
+  'published-assembly:youtube',
+  'published-subtitles:web',
+  'published-subtitles:youtube',
+  'published-thumbnail:web',
+  'published-thumbnail:youtube',
+  'published-video:web',
+  'published-video:youtube',
 ];
 
 function testPath(kind: ArtifactKind, key?: string): string {
@@ -264,6 +280,8 @@ const REPORT_PATH = TEST_PATHS['validation-report'];
 // ---- the round-trip manifest, written by hand ----
 
 const hex = (digit: string): string => digit.repeat(64);
+/** Two repeated digits, for more distinct hashes than there are hex digits. */
+const halves = (first: string, second: string): string => first.repeat(32) + second.repeat(32);
 const STAMP = '2026-12-17T00:00:00.000Z';
 const TOOL: ToolId = { name: 'krate-demo', version: '0.1.0' };
 
@@ -285,6 +303,14 @@ const ENTRY_HASH: Readonly<Record<string, string>> = {
   subtitles: hex('e'),
   'assembly-config': hex('f'),
   'final-video': hex('0'),
+  'published-assembly:web': halves('1', 'a'),
+  'published-assembly:youtube': halves('1', 'b'),
+  'published-subtitles:web': halves('2', 'a'),
+  'published-subtitles:youtube': halves('2', 'b'),
+  'published-thumbnail:web': halves('3', 'a'),
+  'published-thumbnail:youtube': halves('3', 'b'),
+  'published-video:web': halves('4', 'a'),
+  'published-video:youtube': halves('4', 'b'),
 };
 
 function entryHash(id: string): string {
@@ -372,6 +398,19 @@ function sortedInputs(kind: ArtifactKind, key: string | undefined): InputRecord[
         whole('subtitles'),
         whole('assembly-config'),
       ];
+    case 'published-assembly':
+    case 'published-subtitles':
+    case 'published-thumbnail':
+    case 'published-video':
+      return [
+        part('narration'),
+        part('timeline'),
+        part('titles'),
+        setOf('execution-log'),
+        setOf('screen-recording'),
+        setOf('plugin-audio'),
+        whole('narration-track'),
+      ];
     case 'demo-file':
     case 'plugin-build':
       return [];
@@ -379,6 +418,10 @@ function sortedInputs(kind: ArtifactKind, key: string | undefined): InputRecord[
 }
 
 const REPLAY: readonly ArtifactKind[] = ['execution-log', 'screen-recording', 'plugin-audio'];
+/** Phase 22: not in the writer's order, so that the recording order is not the sorted one. */
+const PUBLISHED: readonly ArtifactKind[] = [
+  'published-video', 'published-thumbnail', 'published-subtitles', 'published-assembly',
+];
 
 function handEntry(kind: ArtifactKind, key?: string): ArtifactEntry {
   const id = key === undefined ? kind : `${kind}:${key}`;
@@ -396,7 +439,7 @@ function handEntry(kind: ArtifactKind, key?: string): ArtifactEntry {
   };
 }
 
-/** All twelve kinds, two keys per keyed kind, in the writer's order, with a provenance block (depth 3, 5 members). */
+/** Every kind, two keys per keyed kind, in the writer's order, with a provenance block (depth 3, 5 members). */
 function handManifest(): Manifest {
   return {
     schemaVersion: 1,
@@ -427,6 +470,14 @@ function handManifest(): Manifest {
       handEntry('subtitles'),
       handEntry('assembly-config'),
       handEntry('final-video'),
+      handEntry('published-assembly', 'web'),
+      handEntry('published-assembly', 'youtube'),
+      handEntry('published-subtitles', 'web'),
+      handEntry('published-subtitles', 'youtube'),
+      handEntry('published-thumbnail', 'web'),
+      handEntry('published-thumbnail', 'youtube'),
+      handEntry('published-video', 'web'),
+      handEntry('published-video', 'youtube'),
     ],
   };
 }
@@ -472,7 +523,7 @@ describe('SC-002 round trip', () => {
 
   it('write, read, write gives the same bytes', async () => {
     const manifest = handManifest();
-    expect(manifest.artifacts).toHaveLength(16);
+    expect(manifest.artifacts).toHaveLength(SORTED_IDS.length);
     expect(new Set(manifest.artifacts.map((e) => e.kind))).toEqual(new Set(ARTIFACT_KINDS));
 
     const first = serializeManifest(manifest);
@@ -531,6 +582,14 @@ describe('SC-002 round trip', () => {
     await f.record('subtitles');
     await f.record('assembly-config');
     await f.record('final-video');
+    for (const key of ['youtube', 'web']) {
+      for (const kind of PUBLISHED) {
+        const file = path.join(f.dir, ...testPath(kind, key).split('/'));
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        fs.writeFileSync(file, `${kind} ${key}\n`);
+        await f.pm.record({ kind, key, path: testPath(kind, key) });
+      }
+    }
 
     const artifacts = objectArray(readJson(manifestFile(f)), 'artifacts');
     expect(artifacts.map(idOf)).toEqual(SORTED_IDS);
@@ -562,6 +621,17 @@ describe('SC-002 round trip', () => {
       'whole narration-track',
       'whole subtitles',
     ]);
+    for (const kind of PUBLISHED) {
+      expect(inputsOf(`${kind}:web`), kind).toEqual([
+        'part demo-file narration',
+        'part demo-file timeline',
+        'part demo-file titles',
+        'set execution-log',
+        'set screen-recording',
+        'set plugin-audio',
+        'whole narration-track',
+      ]);
+    }
     expect(inputsOf('execution-log:s1')).toEqual([
       'part demo-file segment-replay:s1',
       'part plugin-metadata replay-map',

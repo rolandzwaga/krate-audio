@@ -12,7 +12,8 @@ import { ACTION_KINDS, TIMING_CLASS } from '../../src/validator/types.ts';
 import type { TimingClass } from '../../src/validator/types.ts';
 
 // Plan 3.3: the errors, 6 warnings and 2 review rules; then two errors of specs/krate-demo-phase12 (FR-026, FR-068),
-// and two errors and a warning of specs/krate-demo-phase25 (FR-033 to FR-035).
+// and two errors and a warning of specs/krate-demo-phase25 (FR-033 to FR-035), and an error and two warnings of
+// specs/krate-demo-phase22 (FR-012, FR-019).
 const ERRORS = [
   'file_too_large', 'not_json', 'schema_version_unsupported', 'schema_violation', 'noncanonical_name',
   'plugin_mismatch', 'plugin_version_incompatible', 'unknown_parameter', 'parameter_read_only', 'ramp_not_automatable',
@@ -27,11 +28,13 @@ const ERRORS = [
   'duplicate_id', 'unsafe_key', 'unknown_reference', 'unknown_feature', 'provenance_out_of_bounds',
   'element_unavailable', 'too_many_highlights',
   'midi_control_unavailable', 'pedal_not_released',
+  'narration_wait_not_quiet',
 ] as const;
 const WARNINGS = [
   'plugin_version_differs', 'run_differs_from_target', 'too_many_simultaneous_changes', 'feature_not_demonstrated',
   'change_not_heard', 'narration_overruns_segment',
   'controller_not_returned',
+  'narration_wait_too_short', 'narration_wait_missing',
 ] as const;
 const REVIEWS = ['needs_review', 'unreferenced_narration'] as const;
 const ALL_IDS: readonly string[] = [...ERRORS, ...WARNINGS, ...REVIEWS];
@@ -87,13 +90,11 @@ function pluginNames(): readonly string[] {
 }
 
 describe('the rule registry (FR-033, plan 3.3)', () => {
-  it('exactly the 60 rule IDs: 51 errors, 7 warnings, 2 review rules', () => {
-    expect([ERRORS.length, WARNINGS.length, REVIEWS.length]).toEqual([51, 7, 2]);
-    expect(ALL_IDS).toHaveLength(60);
-    expect(new Set(ALL_IDS).size).toBe(60);
+  it('exactly the rule IDs of the three lists, each once', () => {
+    expect(new Set(ALL_IDS).size).toBe(ALL_IDS.length);
     const ids = RULES.map((r) => r.id);
-    expect(ids).toHaveLength(60);
-    expect(new Set(ids).size).toBe(60);
+    expect(ids).toHaveLength(ALL_IDS.length);
+    expect(new Set(ids).size).toBe(ids.length);
     expect(sorted(ids)).toEqual(sorted(ALL_IDS));
   });
 
@@ -110,6 +111,7 @@ describe('the rule registry (FR-033, plan 3.3)', () => {
       ['schema_violation', 'schema'], ['noncanonical_name', 'schema'],
       ['too_many_simultaneous_changes', 'quality'], ['feature_not_demonstrated', 'quality'],
       ['change_not_heard', 'quality'], ['narration_overruns_segment', 'quality'],
+      ['narration_wait_too_short', 'quality'], ['narration_wait_missing', 'quality'],
     ]);
     for (const r of RULES) expect([r.id, r.phase]).toEqual([r.id, expected.get(r.id) ?? 'semantic']);
   });
@@ -133,6 +135,17 @@ describe('the rule registry (FR-033, plan 3.3)', () => {
 
   it('needsContext is true exactly for FR-070\'s eight rules and Phase 12\'s three', () => {
     expect(sorted(RULES.filter((r) => r.needsContext).map((r) => r.id))).toEqual(sorted(NEEDS_CONTEXT));
+  });
+
+  it.each([
+    ['narration_wait_not_quiet', 'error', 'semantic'],
+    ['narration_wait_too_short', 'warning', 'quality'],
+    ['narration_wait_missing', 'warning', 'quality'],
+  ] as const)('Phase 22 %s: %s, %s, of no plan check, and its texts name the member and no number', (id, severity, phase) => {
+    const row = ruleOf(id);
+    expect(row).toMatchObject({ severity, phase, planCheck: null, constraint: null, needsContext: false });
+    expect(row.trigger).toContain('`"untilNarrationEnds": true`');
+    expect(`${row.trigger} ${row.fixHint}`).not.toMatch(/\d/);
   });
 
   it('every trigger and fixHint is non-empty, names no plugin and cites no plan section', () => {

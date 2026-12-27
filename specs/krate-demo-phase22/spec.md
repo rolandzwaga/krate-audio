@@ -24,7 +24,7 @@ No probe covers export presets, aspect ratios or thumbnails; P15's opt-in FFmpeg
 | YouTube Shorts | square or vertical, at most three minutes | https://support.google.com/youtube/answer/15424877 |
 | YouTube thumbnail | JPG or PNG; 16:9, at least 640 px wide (Shorts: 9:16, at least 640 px high); 3840 × 2160 is recommended | https://support.google.com/youtube/answer/72431 |
 | Instagram Reels | MP4, "no edit lists, moov atom at the front of the file", H.264 or HEVC, closed GOP, 4:2:0, at most 25 Mbit/s, AAC at up to 48 kHz and 128 kbit/s, 23 to 60 fps, at most 1920 columns, 9:16 recommended, 3 s to 15 minutes, at most 300 MB | https://developers.facebook.com/docs/instagram-platform/instagram-graph-api/reference/ig-user/media |
-| Edit lists in FFmpeg's MP4 files | With the arguments of today's export (`src/assembly/graph.ts:76-90`) the file has two `elst` boxes. `-use_editlist 0` alone removes them, but the sound is then 12 ms early at 60 fps and 45 ms early at 30 fps. With `negative_cts_offsets` as well, and the first 1024 samples cut from the sound before it is encoded (the encoder's own lead-in takes their place), there is no `elst` box and the offset is 0.00 ms at both rates | Measured 2026-12-27 with FFmpeg 9.1 on a generated flash and click; options: `ffmpeg -h muxer=mp4` |
+| Edit lists in FFmpeg's MP4 files | With the arguments of today's export (`src/assembly/graph.ts:76-90`) the file has three `elst` boxes when the file has chapters, else two. `-use_editlist 0` alone removes them, but the sound is then 12 ms early at 60 fps and 45 ms early at 30 fps. With `negative_cts_offsets` as well, and the first 1024 samples cut from the sound before it is encoded (the encoder's own lead-in takes their place), there is no `elst` box and the offset is 0.00 ms at both rates | Measured 2026-12-27 with FFmpeg 9.1 on a generated flash and click; options: `ffmpeg -h muxer=mp4` |
 | Loudness | No official YouTube target was found; secondary sources agree on about -14 LUFS. AES TD1008, as quoted by a secondary source: -18 LUFS for speech and assorted content, -16 LUFS for music | https://productionadvice.co.uk/td1008/ |
 
 **Status:** DRAFT. Specification only, no implementation. Krate Demo is a Windows application (user ruling 2026-12-15).
@@ -262,11 +262,14 @@ are specific rulings of the user, of 2026-12-27:
   - `narration_wait_too_short`, a **warning**: the narration entry's `estimatedDurationMs` is longer than the time from the segment's
     start to the wait's end. It has the severity of `narration_overruns_segment`, which judges the same estimate
     (`src/validator/rules.ts:236`). [DS3]
+
+  The error is judged for every narration wait, the warning for the first of a segment only.
 - **FR-013.** When a segment with a narration wait is recorded with a current voice file, the missing time MUST be added before that wait
   ends. Missing is the voice's length plus 300 ms (`NARRATION_GAP_MS`) minus the wait's planned end, never less than 0. It is split as
   P14 splits it (`splitHold`), but only over the hold points at or before the wait's end. The wait's own end is always one of them; a
   marker at the same moment does not take its place. The 300 ms count for the last segment too. The first narration wait of a segment
-  decides; a later one adds nothing. [DS3; P14 DS8]
+  decides; a later one adds nothing. When other actions follow the wait at the segment's last moment, the wait's end keeps its own hold
+  point beside the segment's end, so that these actions move too. [DS3; P14 DS8]
 - **FR-014.** The limits of P14 MUST stay: 10 000 ms per hold point while recording, the longest segment, the longest timeline. When one
   would be passed, the file's timing is used and the existing misfit line names the numbers. [P14 DS8]
 - **FR-015.** After the recording, the picture may freeze at the end of a narration wait as at a holdable marker, for at most 3000 ms
@@ -283,7 +286,8 @@ are specific rulings of the user, of 2026-12-27:
 - **FR-016.** Without a current voice file, the file's own timing MUST apply, as today. [P14]
 - **FR-017.** A segment without a narration wait MUST be planned, held and laid out as before this phase, value for value. [DS4]
 - **FR-018.** The holds of a narration wait MUST appear in the existing places: the dry run's hold lines, the execution log's
-  `narrationTiming` and the assembly's held pieces. The versions of these contracts do not change. [P14, P15]
+  `narrationTiming` and the assembly's held pieces. `import-voice` names a freeze there `at the narration wait`. The versions of these
+  contracts do not change. [P14, P15]
 - **FR-019.** The validator MUST have the **warning** rule `narration_wait_missing`: the `demoType` is `feature_deep_dive` or
   `sound_design_tutorial` and no segment has a narration wait after which, in the same segment, a note starts (the test of FR-008). One
   such segment is enough. The finding is at `/demoType`, and its message and fix hint describe the talk-then-listen order. It is judged
@@ -338,8 +342,8 @@ are specific rulings of the user, of 2026-12-27:
 - **FR-028.** `krate-demo metadata` MUST keep the snapshot it replaces as `metadata/plugin-metadata.previous.json`, byte for byte, when the
   new one has another plugin version. When both have the same version, an existing previous snapshot stays as it is, also when the
   bytes differ (another build); that change is only printed, in the change list. There is one such file, not one per version. It is not
-  an artifact: `status` does not list it and nothing depends on it. The command prints its path when it wrote it. [DS7; Q6;
-  roadmap :1874]
+  an artifact: `status` does not list it and nothing depends on it. The command prints its path when it wrote it. An old snapshot that
+  cannot be read has no known version. It is not kept, and an existing previous snapshot stays. [DS7; Q6; roadmap :1874]
 - **FR-029.** `krate-demo validate` and `run` MUST NOT compare snapshots or refuse a file because a plugin entry it uses has changed. A
   file that is formally valid against the project's snapshot stays accepted, with the existing warning `plugin_version_differs` when its
   `pluginVersion` differs. No new error rule exists for a changed entry. Only `catalog-diff --demo` fails such a file. [DS5; Q2]
@@ -355,7 +359,8 @@ are specific rulings of the user, of 2026-12-27:
   It says that every recording is stale after a new build, and that a file which still suits the new version is confirmed by setting
   its `pluginVersion`. [roadmap :1878-1880; plan §1]
 - **FR-034.** **Prose** is: description, manual anchors, relations, page and section of a parameter; tags, description and use cases of a
-  plugin preset; the texts of a pattern; the description of an element; and every page, feature, hint and pronunciation line. Prose
+  plugin preset; the texts of a pattern; the description of an element; and every page, feature, hint and pronunciation line, and every
+  line of the relation of covered elements. Prose
   lines are in the change list and never change a verdict. Under a file that refers to such an entry they are listed as `to read`. [DS5]
 - **FR-035.** `krate-demo status` MUST NOT change for a plugin update: after a new build every recording is stale, as today, with no reason
   that names a changed entry, and `status` does not read the previous snapshot. Only `catalog-diff` names the affected segments.
@@ -421,7 +426,8 @@ are specific rulings of the user, of 2026-12-27:
 - **FR-050.** `preview` MUST stay as it is: one 16:9 preview, without presets.
 - **FR-051.** The MP4 of a preset export MUST have no edit list (`elst` box) and its index (`moov`) before the media data. Picture and sound
   MUST stay together as in the default export: a sound is within 16.7 ms of its planned time (P15 SC-017), at 30 and at 60 fps. At most the
-  first 1024 samples of the finished sound, 21.4 ms, may be given up for it. The assembly says that there is no edit list, in an optional
+  first 1024 samples of the finished sound, 21.4 ms, may be given up for it. The sound's track ends with the assembly's last sample, not
+  with the encoder's last whole packet. The assembly says that there is no edit list, in an optional
   member of `format` that the default export does not write, because the renderer reads nothing but the assembly. The check after the
   render reads both facts from the file. [DS14]
 - **FR-052.** `GUIDE.md` MUST describe publishing: `krate-demo export <projectDir> --preset <id>`; a table of the shipped presets with
@@ -461,7 +467,9 @@ are specific rulings of the user, of 2026-12-27:
   It comes from the recording, not from the finished video, so no subtitle or section title is in it.
 - **FR-062.** The title MUST stand in the top quarter, in the larger of two sizes at which the whole title fits. On a wide canvas 1080 px
   high: 96 px with 24 characters to a line, or 64 px with 36. On an upright canvas 1080 px wide: 72 px with 18, or 48 px with 27. The
-  picture lies in the other three quarters and is not covered.
+  picture lies in the other three quarters and is not covered. A title fits when it needs no more lines than the quarter holds with its
+  lines broken at words. When it fits at neither size, the smaller one is used and lines are filled to their limit, as P15 does. A line is
+  as high as its font size.
 - **FR-063.** FFmpeg MUST make the thumbnail, with the same tool path, font and stop rules as the video. The thumbnail is checked after
   writing: it decodes, and it has the expected size.
 - **FR-064.** Nothing in the application MUST choose another thumbnail: no member, option or project file selects its frame, and a
@@ -495,7 +503,8 @@ are specific rulings of the user, of 2026-12-27:
   - every demo file in `authoring/examples/` and `tests/fixtures/`, each with the snapshot and context that its own test uses;
   - `rounds/1/demo.json` of `specs/krate-demo/trials/2026-12-18-profundum-phase8-1` and `2026-12-25-profundum-phase16-1`, each against the
     `plugin-metadata.json` of its own record. No test under `apps/krate-demo/` reads these two LLM-written files today.
-- **SC-004 Examples.** The seven Profundum examples validate with 0 / 0 / 0 against the committed Profundum snapshot.
+- **SC-004 Examples.** The seven Profundum examples validate with 0 / 0 / 0 against the committed Profundum snapshot
+  `tests/fixtures/demo-files/profundum/plugin-metadata-presentation.json`.
   The pack built from that snapshot has all seven. The test also checks: [FR-007; roadmap :1887]
   - `full_feature_walkthrough`: the features named in `featureIds` and those named in the closing narration are together the catalog's list,
     and none is in both;
@@ -551,6 +560,7 @@ are specific rulings of the user, of 2026-12-27:
     | a controller with another default | `pitch_bend` | `uses changes` | `/segments/<i>/actions/<j>` |
     | the same | an event of `play_events` | `uses changes` | `/segments/<i>/actions/<j>/events/<k>` |
     | another controller's default, and every `target` number | `pitch_bend` | `valid` | none |
+    | a covered relation changed | any | `valid` | none |
 - **SC-013 Removed parameter.** With the parameter removed, both files are `invalid` with `unknown_parameter`, by name, exit 1. [FR-024]
 - **SC-014 Stale after the update.** In a project with two recorded segments, of which one uses the parameter, `metadata` with the new
   build of a higher version makes the recordings of both stale in `status`; `metadata/plugin-metadata.previous.json` holds the old bytes; `catalog-diff` with
@@ -776,7 +786,7 @@ API do not change.
 | Plugin crash or hang, editor closed during a run, recorder not running, notes left on after an abort | Unchanged, Phases 10 to 13. This phase adds no host call |
 | Preset file broken or of another version | `export --preset` names the file and the place, exit 1, nothing is written; the default export is not affected; `status` says that the settings were not compared |
 | A published file edited, replaced or deleted by hand | `modified` or `missing` in `status`; the next `export --preset` makes all four again |
-| The process ends between two of the four moves into place | The hashes no longer match, so `status` shows it and the next export makes all four again |
+| The process ends between two of the four moves into place | The hashes no longer match, or a file is missing, so `status` shows it and the next export makes all four again |
 | `assembly.json` of a preset unreadable or of another version | `status` calls it `modified` and the other three stale with this reason; `export` renders again |
 | Export stopped during a render | Exit code and cleanup of P15; the earlier four files stay |
 | Another command holds the project | The existing lock line, exit 6 |

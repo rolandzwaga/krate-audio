@@ -1,7 +1,8 @@
 // SC-032's table half and the rules table as data (specs/krate-demo-phase4/spec.md FR-020, FR-046, FR-099; plan
 // §3.2.1; tasks.md T009 and correction 3: "a DAG" is read as acyclic, not as index-ordered). Phase 6 closes FR-099
 // (specs/krate-demo-phase6/spec.md DS9, FR-053, SC-014; plan PD4, 3.19; tasks.md T026): the replay rows read the
-// snapshot's replay-map part and no row carries a narrowedBy member.
+// snapshot's replay-map part and no row carries a narrowedBy member. Phase 22 adds the four published kinds, keyed by
+// the publishing preset (specs/krate-demo-phase22/spec.md DS10, FR-048; plan 3.9, PD19; tasks.md T025).
 
 import { describe, expect, it } from 'vitest';
 
@@ -21,6 +22,16 @@ const P = (part: PartName): RuleInput => ({ type: 'part', part });
 
 // Written by hand from plan §3.2.1 (spec FR-020 paths, FR-046 inputs) and Phase 6 DS9, never from the code under test.
 const replayInputs = [P('segment-replay'), P('replay-map'), W('plugin-build')];
+/** Phase 22 plan 3.9: the one input list of the four published kinds. */
+const publishedInputs = [
+  P('titles'),
+  P('timeline'),
+  P('narration'),
+  S('execution-log'),
+  S('screen-recording'),
+  S('plugin-audio'),
+  W('narration-track'),
+];
 const HAND_TABLE: readonly KindRule[] = [
   { kind: 'demo-file', keyedBy: null, pathTemplate: 'demo.json', inputs: [], replay: false },
   {
@@ -102,6 +113,34 @@ const HAND_TABLE: readonly KindRule[] = [
     inputs: [W('assembly-config'), S('screen-recording'), S('plugin-audio'), W('narration-track'), W('subtitles')],
     replay: false,
   },
+  {
+    kind: 'published-assembly',
+    keyedBy: 'publishing-preset',
+    pathTemplate: 'publish/<key>/assembly.json',
+    inputs: publishedInputs,
+    replay: false,
+  },
+  {
+    kind: 'published-subtitles',
+    keyedBy: 'publishing-preset',
+    pathTemplate: 'publish/<key>/subtitles.srt',
+    inputs: publishedInputs,
+    replay: false,
+  },
+  {
+    kind: 'published-thumbnail',
+    keyedBy: 'publishing-preset',
+    pathTemplate: 'publish/<key>/thumbnail.jpg',
+    inputs: publishedInputs,
+    replay: false,
+  },
+  {
+    kind: 'published-video',
+    keyedBy: 'publishing-preset',
+    pathTemplate: 'publish/<key>/video.mp4',
+    inputs: publishedInputs,
+    replay: false,
+  },
 ];
 
 const HAND_PATHS: Readonly<Record<ArtifactKind, string>> = {
@@ -117,9 +156,16 @@ const HAND_PATHS: Readonly<Record<ArtifactKind, string>> = {
   subtitles: 'media/subtitles.srt',
   'assembly-config': 'render/assembly.json',
   'final-video': 'render/final-demo.mp4',
+  'published-assembly': 'publish/s1/assembly.json',
+  'published-subtitles': 'publish/s1/subtitles.srt',
+  'published-thumbnail': 'publish/s1/thumbnail.jpg',
+  'published-video': 'publish/s1/video.mp4',
 };
 
 const REPLAY_KINDS = ['execution-log', 'screen-recording', 'plugin-audio'];
+const PUBLISHED_KINDS: readonly string[] = [
+  'published-assembly', 'published-subtitles', 'published-thumbnail', 'published-video',
+];
 /** Each part and the kind whose file backs it (Phase 6 PD4), written by hand. */
 const PART_SOURCE: Readonly<Record<string, ArtifactKind>> = {
   'segment-replay': 'demo-file',
@@ -151,9 +197,18 @@ describe('SC-032 narrowed metadata input (Phase 6 SC-014)', () => {
     });
   });
 
-  it('the twelve rows equal the hand-written table, in ARTIFACT_KINDS order', () => {
+  it('the rows equal the hand-written table, in ARTIFACT_KINDS order', () => {
     expect(KIND_RULES.map((r) => r.kind)).toEqual([...ARTIFACT_KINDS]);
     expect(KIND_RULES).toStrictEqual(HAND_TABLE);
+  });
+
+  it('no published kind is an input of any row, so the four become stale together (Phase 22 PD19)', () => {
+    expect(KIND_RULES.filter((r) => r.keyedBy === 'publishing-preset').map((r) => r.kind)).toEqual(PUBLISHED_KINDS);
+    for (const row of KIND_RULES) {
+      for (const input of row.inputs) {
+        if (input.type !== 'part') expect(PUBLISHED_KINDS, `${row.kind} names ${input.kind}`).not.toContain(input.kind);
+      }
+    }
   });
 
   it('the table is acyclic and every input is well formed', () => {
@@ -200,16 +255,17 @@ describe('SC-032 narrowed metadata input (Phase 6 SC-014)', () => {
 describe('kinds', () => {
   it('expectedPath gives the FR-020 path with the key substituted', () => {
     for (const kind of ARTIFACT_KINDS) {
-      const keyed = ['execution-log', 'screen-recording', 'plugin-audio', 'voice-audio'].includes(kind);
+      const keyed = [...REPLAY_KINDS, 'voice-audio', ...PUBLISHED_KINDS].includes(kind);
       expect(expectedPath(kind, keyed ? 's1' : undefined)).toBe(HAND_PATHS[kind]);
     }
   });
 
   it('expectedPath throws for a keyed kind without a key', () => {
     expect(() => expectedPath('screen-recording', undefined)).toThrow(Error);
+    expect(() => expectedPath('published-video', undefined)).toThrow(Error);
   });
 
-  it('isArtifactKind knows the twelve and nothing else', () => {
+  it('isArtifactKind knows the kinds and nothing else', () => {
     for (const kind of ARTIFACT_KINDS) expect(isArtifactKind(kind)).toBe(true);
     expect(isArtifactKind('parsed-documentation')).toBe(false);
     expect(isArtifactKind('approved-plan')).toBe(false);

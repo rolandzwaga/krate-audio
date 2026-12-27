@@ -11,7 +11,9 @@
   "assembly-file-extra-member.json": [["additionalProperties","/files/0"]],
   "assembly-file-hash-63-digits.json": [["pattern","/files/0/sha256"]],
   "assembly-file-hash-upper-case.json": [["pattern","/files/0/sha256"]],
+  "assembly-format-audio-bit-rate-192000.json": [["enum","/format/audioBitRate"]],
   "assembly-format-codec-av1.json": [["enum","/format/videoCodec"]],
+  "assembly-format-edit-list-true.json": [["const","/format/editList"]],
   "assembly-format-extra-member.json": [["additionalProperties","/format"]],
   "assembly-format-frame-rate-50.json": [["enum","/format/frameRate"]],
   "assembly-gain-curve-extra-member.json": [["additionalProperties","/audio/gainCurve/0"]],
@@ -37,6 +39,7 @@
   "assembly-settings-lowering-above.json": [["maximum","/settings/loweringDb"]],
   "assembly-settings-output-extra-member.json": [["additionalProperties","/settings/output"]],
   "assembly-settings-output-missing-codec.json": [["required","/settings/output"]],
+  "assembly-settings-output-size-1080x1350.json": [["enum","/settings/output/size"]],
   "assembly-text-extra-member.json": [["additionalProperties","/texts/0"]],
   "assembly-text-line-break.json": [["pattern","/texts/0/lines/0"]],
   "assembly-text-line-separator.json": [["pattern","/texts/0/lines/1"]],
@@ -76,5 +79,13 @@
   "configuration-true-peak-above.json": [["maximum","/truePeakDbtp"]],
   "configuration-true-peak-below.json": [["minimum","/truePeakDbtp"]],
   "configuration-voice-level-above.json": [["maximum","/voiceLevelDb"]],
-  "configuration-voice-level-below.json": [["minimum","/voiceLevelDb"]]
+  "configuration-voice-level-below.json": [["minimum","/voiceLevelDb"]],
+  "preset-audio-bit-rate-192000.json": [["enum","/audioBitRate"]],
+  "preset-draw-subtitles.json": [["additionalProperties",""]],
+  "preset-extra-member.json": [["additionalProperties",""]],
+  "preset-id-capital-letter.json": [["pattern","/id"]],
+  "preset-read-on-no-date.json": [["pattern","/source/readOn"]],
+  "preset-schema-version-2.json": [["const","/schemaVersion"]],
+  "preset-size-1080x1350.json": [["oneOf",""],["const","/aspectRatio"],["const","/aspectRatio"],["enum","/output/size"],["enum","/output/size"],["enum","/output/size"]],
+  "preset-size-of-another-shape.json": [["oneOf",""],["const","/aspectRatio"],["const","/aspectRatio"],["enum","/output/size"],["enum","/output/size"]]
 }

@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 
 import { validateDemo } from '../../src/validator/gate.ts';
 import type { ValidationResult } from '../../src/validator/gate.ts';
+import { compareVersions } from '../../src/validator/semantic-identity.ts';
 import { demoBytes, exampleContext, examplePluginBuild, oneSegmentFile } from '../helpers/demo-files.ts';
 
 /** A file valid under the full validator (validator-intake.test.ts VALID) with the given top-level members. */
@@ -73,6 +74,20 @@ describe('DS14 plugin version', () => {
 
   it('an older file version with another first component is incompatible', () => {
     expect(identityOf(versionRun('0.9.0.0', '1.2.0.0')).map((f) => f.ruleId)).toEqual(['plugin_version_incompatible']);
+  });
+});
+
+describe('compareVersions (specs/krate-demo-phase22/plan.md section 3.6 step 2)', () => {
+  it('compares two version texts by component as integers', () => {
+    expect(compareVersions('1.1.3.1', '1.10.0.0')).toBeLessThan(0);
+    expect(compareVersions('1.10.0.0', '1.1.3.1')).toBeGreaterThan(0);
+    expect(compareVersions('1.1.3.1', '1.1.3.1')).toBe(0);
+  });
+
+  it('a version with fewer parts: the missing ones are 0', () => {
+    expect(compareVersions('1.2', '1.2.0.0')).toBe(0);
+    expect(compareVersions('1.2', '1.2.0.1')).toBeLessThan(0);
+    expect(compareVersions('1.2.0.1', '1.2')).toBeGreaterThan(0);
   });
 });
 

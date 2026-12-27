@@ -86,6 +86,15 @@ describe('buildPack (the example pack)', () => {
     expect([...paths].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))).toEqual(paths);
   });
 
+  it('krate-demo-phase22 FR-030 finished changes are changes.json after catalog.json, and nothing else differs', () => {
+    const changes = new TextEncoder().encode('{}\n');
+    const withChanges = buildPack({ ...input, changes });
+    const paths = pack.map((f) => f.path);
+    expect(withChanges.map((f) => f.path)).toEqual([...paths.slice(0, 3), 'changes.json', ...paths.slice(3)]);
+    expect(fileOf(withChanges, 'changes.json').bytes).toBe(changes);
+    expect(withChanges.filter((f) => f.path !== 'changes.json')).toEqual(pack);
+  });
+
   it('SC-007 FORMAT.md and AUTHORING.md are byte copies', () => {
     for (const name of ['FORMAT.md', 'AUTHORING.md']) {
       const source = fs.readFileSync(path.join(AUTHORING_DIR, name));

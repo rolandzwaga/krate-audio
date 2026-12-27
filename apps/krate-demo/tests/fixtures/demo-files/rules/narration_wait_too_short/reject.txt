@@ -1,0 +1,19 @@
+krate-demo validation report: VALID (0 errors, 1 warnings, 0 review items)
+demo.json sha256 22fc28a3c6acdee486498aec50392dea8f94a36b9387bab01d45162e81c1b22d (1057 bytes)
+snapshot sha256 f88356cc48cdb6f7c76993ad64d9129afa50114809ef97b9c58876da8e4bc46c: plugin example_synth 1.2.0.0; plugin build 1.2.0.0, bundle sha256 5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e
+run configuration 48000 Hz, block 256, stereo
+
+WARNING narration_wait_too_short at /narration/0/estimatedDurationMs
+  value: 3001
+  allowed: at most 3000 ms, from segment intro's start to the end of the wait at /segments/0/actions/0
+  fix: Make that wait longer, or shorten the narration text.
+  the narration intro_voice is estimated at 3001 ms, but the wait at /segments/0/actions/0, which lasts until the voice has ended, is over at 3000 ms
+
+Not checked: plugin_has_no_audio_output, plugin_has_no_event_input, release_tail
+
+Outline
+segment intro "Intro": starts 0 ms, lasts 6000 ms
+  purpose: Show the filter.
+  0 ms  wait  /segments/0/actions/0
+  3000 ms to 4000 ms  midi play_note  /segments/0/actions/1
+  3000 ms  wait  /segments/0/actions/2
