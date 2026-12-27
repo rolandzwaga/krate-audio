@@ -3,6 +3,6 @@
 `plugin-metadata.json` holds the bytes that `krate-demo metadata` wrote for the plugin through the real host. Never edit it:
 run the command again.
 
-- Snapshot SHA-256: `16e9b7cca2cfee051ed73d728684c206e8b413ca57da8fcbb8ba1cc10d241b18`
-- Commit: `089fc1c0c4237fb1e7ab71de90201cf3cb2dbdf6`
-- Command: `node specs/krate-demo-phase18/evidence/lane-m18.mjs specs/krate-demo-phase18/evidence/acceptance-seraphis.json`
+- Snapshot SHA-256: `2b5e82e4b3efba669a9a8ff1d5fc98f5371d7e63491d304f7ea8cb79506ec897`
+- Commit: `099c8ffe3fefd79f262bca4df8bed6cc66f3d904`
+- Command: `node specs/krate-demo-phase18/evidence/lane-m18.mjs specs/krate-demo-phase18/evidence/acceptance-seraphis.json --snapshot`

@@ -96,7 +96,7 @@ It is made once. Each trial keeps its own copy of the page.
 | Pass | Both exit 0 with the last line `lane-b16: PASS 5/5 checks`. Both records name one commit and one SHA-256 of the host |
 | If it is red | `usable` with "changed since the build": a file that is built from is not committed. Commit it and run both again. Anything else is a build defect |
 | Valid until | Something changes under `plugins/`, `dsp/`, `cmake/`, `extern/`, `apps/krate-demo/host/` or in `CMakeLists.txt`, or another build replaces a binary. A corrected Seraphis sidecar is such a change. Examples, fixtures and TypeScript are not. When it is no longer valid, both run again |
-| Status | passed on 2026-12-27 at `089fc1c0c`; again for both plugins at `1dc43ed35`, which changed only Disrumpo and Gradus. The binary of Seraphis and the host are the same files as before |
+| Status | passed on 2026-12-27 at `089fc1c0c`; again for both plugins at `1dc43ed35`, which changed only Disrumpo and Gradus. The binary of Seraphis and the host are the same files as before; again for both plugins at `099c8ffe3` (manuals and Seraphis sidecar corrected) |
 
 ## Lane M18: the metadata snapshot and the onsets
 
@@ -111,7 +111,7 @@ It is made once. Each trial keeps its own copy of the page.
 | Record | `records/lane-m18/result.json`, `records/onsets.json`, and the snapshot with its README in `apps/krate-demo/tests/fixtures/demo-files/seraphis/`. The WAV files and logs stay in `F:/tmp/krate-demo-phase18/seraphis/lane-m18/` |
 | Pass | Exit 0 with the last line `lane-m18: PASS 5/5 checks`, with `--snapshot` `PASS 3/3 checks`. The lines above it say whether the remedy R2 is needed and name each slow preset with the sentence for its description |
 | If it is red | `decision`: fewer than 38 presets or the default sound pass even the check per segment. **Ask the user**; no bar is lowered (FR-024). `generation`: the mapping, the drift check or the comparison failed; the log is named. `onsets`: the sound that could not be measured is named, and nothing after it was measured. `cleanup`: a host process is left; it is named, and only one that the lane started may be ended |
-| Status | passed on 2026-12-27, 5/5 checks. Still valid after the second B18: the binary of Seraphis was not rebuilt |
+| Status | passed on 2026-12-27, 5/5 checks. Still valid after the second B18: the binary of Seraphis was not rebuilt. Again with `--snapshot` at `099c8ffe3` after the corrected sidecar, 3/3 checks |
 
 ## Lane H18: the hand-written video
 
