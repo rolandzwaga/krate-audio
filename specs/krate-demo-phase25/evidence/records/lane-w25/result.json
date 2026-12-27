@@ -1,0 +1,193 @@
+{
+  "script": "specs/krate-demo-phase25/evidence/lane-w25.mjs",
+  "startedAt": "2026-12-27T16:07:54.667Z",
+  "head": "8242bfc5f6da0f6a5256c37dead0f33d34e6d0ec",
+  "workFolder": "F:/tmp/krate-demo-phase25/w25-d9IVFl",
+  "binaries": {
+    "krateDemoHost": {
+      "path": "build/krate-demo-probes/bin/Release/krate_demo_host.exe",
+      "sha256": "1b12f18b7935f1836c7924daf534c7eef6e39ad7ea89fa24a90cf723cd0668d3"
+    },
+    "fixture": {
+      "path": "build/krate-demo-probes/VST3/Release/KrateDemoFixture.vst3/Contents/x86_64-win/KrateDemoFixture.vst3",
+      "sha256": "0dc747f3fb43ea53df9ae0e262785c2bcd9a9de2cf9f05a8c1fc8667a2d0b0d3"
+    },
+    "profundum": {
+      "path": "build/krate-demo-probes/VST3/Release/Profundum.vst3/Contents/x86_64-win/Profundum.vst3",
+      "sha256": "d8cedae486ba81adf2bbd72231e01eb5e7ac7012a76b961fd7e1f5aa15183a3f"
+    }
+  },
+  "abortSignal": "/segments/0/actions/5",
+  "windowCases": [
+    {
+      "id": "window.presentation",
+      "exitCode": 0,
+      "timedOut": false,
+      "numPassedTests": 1,
+      "numFailedTests": 0
+    },
+    {
+      "id": "window.b13",
+      "exitCode": 0,
+      "timedOut": false,
+      "numPassedTests": 1,
+      "numFailedTests": 0
+    }
+  ],
+  "runs": [
+    {
+      "label": "five-actions",
+      "exitCode": 0,
+      "state": "completed",
+      "returnControllerLines": 0,
+      "cleanup": [
+        {
+          "scheduleCleared": {
+            "result": "not_applicable",
+            "at": null
+          },
+          "notesReleased": {
+            "result": "not_applicable",
+            "at": null
+          },
+          "captureStopped": {
+            "result": "not_applicable",
+            "at": null
+          },
+          "processStopped": {
+            "result": "not_applicable",
+            "at": null
+          },
+          "editorClosed": {
+            "result": "not_applicable",
+            "at": null
+          },
+          "stateReset": {
+            "result": "not_applicable",
+            "at": null
+          },
+          "presentationReset": {
+            "result": "ok",
+            "at": "2026-12-27T16:08:38.610Z"
+          }
+        }
+      ]
+    },
+    {
+      "label": "abort",
+      "exitCode": 5,
+      "state": "aborted",
+      "returnControllerLines": 2,
+      "cleanup": [
+        {
+          "scheduleCleared": {
+            "result": "ok",
+            "at": "2026-12-27T16:08:54.613Z",
+            "detail": "dropped 2 entries (3 ms)"
+          },
+          "notesReleased": {
+            "result": "ok",
+            "at": "2026-12-27T16:08:54.617Z",
+            "detail": "released 0 notes and 2 controllers (7 ms)"
+          },
+          "captureStopped": {
+            "result": "ok",
+            "at": "2026-12-27T16:08:54.617Z",
+            "detail": "no take in progress (failed) (0 ms)"
+          },
+          "processStopped": {
+            "result": "ok",
+            "at": "2026-12-27T16:08:55.984Z",
+            "detail": "stopped the loop (1367 ms)"
+          },
+          "editorClosed": {
+            "result": "ok",
+            "at": "2026-12-27T16:08:56.136Z",
+            "detail": "closed the editor (29 ms)"
+          },
+          "stateReset": {
+            "result": "ok",
+            "at": "2026-12-27T16:08:56.295Z",
+            "detail": "reset verified against the baseline (159 ms)"
+          },
+          "presentationReset": {
+            "result": "ok",
+            "at": "2026-12-27T16:08:56.106Z"
+          }
+        }
+      ]
+    }
+  ],
+  "stopped": null,
+  "checks": [
+    {
+      "id": "window.presentation",
+      "title": "presentation-fixture.test.ts passed",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "id": "window.b13",
+      "title": "the case \"spec B-13\" of host-real.test.ts passed",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "id": "run1.completed",
+      "title": "the run of the five actions completed",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "id": "run1.actions",
+      "title": "no action failed",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "id": "run1.kinds",
+      "title": "the execution log has the entries of all five actions",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "id": "run1.noReturn",
+      "title": "the host returned no controller, the file did",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "id": "run2.aborted",
+      "title": "the second run was aborted",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "id": "run2.cleanup",
+      "title": "every cleanup step is ok",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "id": "run2.detail",
+      "title": "the cleanup released 0 notes and 2 controllers",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "id": "run2.returns",
+      "title": "the host log has 2 return_controller lines",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "id": "noHostLeft",
+      "title": "no host process is left",
+      "pass": true,
+      "detail": []
+    }
+  ],
+  "passed": true,
+  "lastLine": "lane-w25: PASS 11/11 checks",
+  "finishedAt": "2026-12-27T16:08:57.476Z"
+}

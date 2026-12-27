@@ -10,8 +10,8 @@
 
 | Lane | SC | Who | First | Status |
 |---|---|---|---|---|
-| B25, build, Profundum, timing | 017, 019 (build part), 020 | main loop | the phase is committed; nothing else running | open |
-| W25, two recorded runs | 018 | main loop on the user's desktop | B25 passed; **the user** leaves the desktop alone | open |
+| B25, build, Profundum, timing | 017, 019 (build part), 020 | main loop | the phase is committed; nothing else running | passed 2026-12-27, 10/10 |
+| W25, two recorded runs | 018 | main loop on the user's desktop | B25 passed; **the user** leaves the desktop alone | passed 2026-12-27, 11/11 |
 | CI | 021 | **the user** | opens the one roadmap pull request | open |
 
 **Shared rules:**
@@ -37,7 +37,7 @@
 | Pass | Exit 0 and the last line `lane-b25-build: PASS 10/10 checks`. |
 | If it is red | `build*`: a build defect or a warning; `build.log` and `warnings.log` name it. `build.compiled`: a changed `.cpp` is in none of the four targets.<br>`profundum`: a defect of SC-017, in the mapping, the delivery or the return; `profundum.log` has the assertion.<br>`listing`, `bundle`, `installs`: something wrote to a system folder, or replaced the bundle or a switch, during the lane. Find out what did before another run.<br>`pacing.*`: on an otherwise idle machine it is a defect of this phase. **It is never answered by a wider bar.** |
 | Valid until | `apps/krate-demo/host/`, `apps/krate-demo/fixture-plugin/` or the Profundum bundle changes. For W25 the rule is stricter: the record must name the current HEAD. |
-| Status | open |
+| Status | passed 2026-12-27, HEAD `8242bfc5f`, 10/10 checks |
 
 ## Lane W25: two recorded runs
 
@@ -51,7 +51,7 @@
 | Record | `specs/krate-demo-phase25/evidence/records/lane-w25/`: `result.json`, and in `runs/five-actions/` and `runs/abort/` the run record, the events and the execution log. The projects, videos and command logs stay in a new folder `F:/tmp/krate-demo-phase25/w25-*`, which `result.json` names; no video enters the repository. |
 | Pass | Exit 0 and the last line `lane-w25: PASS 11/11 checks`. |
 | If it is red | `window.*`: the adapter change broke a case that needs an editor; its log is in the folder above.<br>`run1.completed`, `run1.actions`: look first whether the desktop was used or covered during the run; then repeat the lane. Otherwise a defect.<br>`run1.kinds`: an action did not reach the log. `run1.noReturn`: the host had to return a controller that the file had already returned.<br>`run2.*`: the abort left something behind, or reported it wrongly. The required detail is `released 0 notes and 2 controllers`, with two `return_controller` lines.<br>`noHostLeft`: a host process outlived its run. |
-| Status | open |
+| Status | passed 2026-12-27, HEAD `8242bfc5f`, 11/11 checks |
 
 ## Lane CI: Windows CI on the roadmap pull request
 
