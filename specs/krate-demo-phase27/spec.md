@@ -9,7 +9,7 @@ for the plugins as they were built (FR-061). Phases 19 and 20 ("P19", "P20") com
 **External tools:** none. Facts about the VST3 SDK and VSTGUI cite the vendored source.
 **Platforms:** Windows, macOS and Linux (R, "This phase changes the published plugins"). The ruling "Windows only" does not reach this phase. Agents build and
 test on Windows only. The other two systems are PENDING-CI on the one roadmap pull request.
-**Status:** DRAFT. Specification only, no implementation.
+**Status:** DRAFT, clarified. Specification only, no implementation.
 **Date:** 2026-12-27. Verified against `feat/krate-demo` at `bc8af0d2f`. Line numbers are of that commit; the build finds code by name (FR-062).
 
 ---
@@ -29,13 +29,14 @@ This phase fixes the whole class, once, for every plugin:
 3. **Nine plugins on it**: seven move, Seraphis and Profundum are brought to the final form.
 4. **A shared probe** in every plugin's tests: two windows, either one closed first, and two instances.
 5. **Lint rules** that find the class in source text, in CI and in the commit gate, with an empty baseline at the end.
+6. **A check with two real windows** of each plugin, run once as a lane of the main loop (FR-068).
 
 A user with one window open sees no difference.
 
 ## Scope and non-goals
 
-**In scope:** the controllers, sub-controllers and views of the nine plugins, `plugins/shared/`, their tests, one new lint, one new rule of an existing lint, and the
-documents that describe the rule.
+**In scope:** the controllers, sub-controllers and views of the nine plugins, `plugins/shared/`, their tests, one new lint, one new rule of an existing lint, the
+documents that describe the rule, the two-window check program (FR-068), and editor bugs of another class that are found here (FR-067).
 
 **Not in this phase:**
 - A new feature, or a change in the look of an editor (R, "Does NOT").
@@ -45,11 +46,22 @@ documents that describe the rule.
 - Per-window code of P19 and P20. They build on the result.
 - The two window rules of the presentation helper: the editor opened last is served, and opening a second one closes the menus of the first
   (`plugins/seraphis/CLAUDE.md`, "Presentation API"; `specs/krate-demo-phase19/spec.md:754`).
-- Bugs of the editors that are not of this class. They are written down in `compliance.md`, and the user decides.
+- A fix of an editor bug of another class that needs a change this phase forbids. It is written down in `compliance.md`, and the user decides (FR-067).
 
 ## Clarifications
 
-None yet. The questions are under "Open questions".
+### Session 2026-12-27
+
+The answers below are the main loop's recommended answers, taken under the user's blanket approval of 2026-12-25 ("assume I use all your recommended answers"). They are
+not specific rulings; the user can still overrule each one. The phase itself is a specific user ruling of 2026-12-27: all seven plugins, a generic solution shared
+across plugins and instances, and lint rules that detect this type of bug where possible.
+
+- Q1: Which page, tab or slot does a second window start on? -> A: a second or reopened window starts on the page, tab or slot chosen last in any window. With one window nothing changes. [FR-013, FR-026, FR-030, SC-005]
+- Q2: Does copy and paste of lane steps work between two windows of one instance? -> A: yes, one lane clipboard per plugin instance. Ruinae empties it when its last window closes, Gradus keeps it, both as today with one window. [FR-022, FR-024, SC-005]
+- Q3: When a tab that is a hidden parameter changes in one window, does the other change too? -> A: both windows follow it, as today. No parameter code changes. [FR-014, FR-060, SC-008, SC-018]
+- Q4: Does each Seraphis window keep its own morph slot? -> A: yes, and an edit goes to the slot its window shows. The present test that expects the same slot in both windows is changed. [FR-030, FR-049, SC-005]
+- Q5: What happens to an editor bug found here that has nothing to do with two windows? -> A: it is fixed in this phase, failing test first, with an `Unreleased` changelog entry. A fix that needs a change this phase forbids (parameters, state, `process()`, `editor.uidesc`, the look) is written down and the user decides. [FR-067, FR-057, SC-019]
+- Q6: Is there also a check with two real windows? -> B: an automatic check. A small test program opens two real windows of one instance of each plugin from the build folder, closes them in both orders, and checks that nothing crashes and that the remaining window still redraws. Nothing is installed. It is a lane of the main loop with its own success criterion; it needs the user's screen for a few minutes, so the main loop asks before it starts. What exists is looked at first and reused (the SDK's hosting classes, `krate_demo_host`, the editor test helpers); the program is a development tool for Windows and is never published. This differs from the scan's recommendation (a manual checklist for the user), because the user wants autonomous work and it is not known whether their host can open two windows of one instance. [FR-068, FR-069, SC-020]
 
 ## Terms
 
@@ -75,13 +87,13 @@ This section is binding for every FR below. It is what R :2023-2025 asks to be d
 | The message "an editor is open" to the processor | once per controller | shared solution, counted | sent at first open and at last close |
 | The preset manager, the update checker, MIDI learn, stateless bridges (Disrumpo's `crossoverDragBridge_`) | once per controller | controller | initialize to terminate |
 | Parameter logic that is no display (Disrumpo's `NodeSelectionController`) | once per controller | shared solution | first open to last close |
-| The copy/paste clipboard of the lanes | once per controller (DS4, Q2) | controller | as today for one window |
+| The copy/paste clipboard of the lanes | once per controller (DS4) | controller | as today for one window |
 | The tick that refreshes the windows | one timer per controller, serving every window | shared solution | first open to last close |
 | View pointers | once per window | shared solution | until the view is deleted or the window closes, whichever is first |
 | Overlays, popups, browsers, dialogs | once per window | the window's frame | the window |
 | Listeners and parameter watchers that act on views | once per window | shared solution | the window |
 | Timers that move one window's views (the drawer animation of Ruinae) | once per window | the window's set | the window |
-| Selection and other session state of the interface: page, tab, selected lane, selected slot, drawer, the envelope shown in an overlay | once per window (R :2024) | the window's set | the window; its start value is DS3 and Q1 |
+| Selection and other session state of the interface: page, tab, selected lane, selected slot, drawer, the envelope shown in an overlay | once per window (R :2024) | the window's set | the window; its start value is DS3 (FR-013) |
 | Anything mutable that two instances could both reach | **never** (`static` or global) | none | none, except the exceptions of FR-046 |
 
 ### S2. The rules that follow
@@ -111,12 +123,12 @@ creator objects, and the registered exceptions of FR-046, each with its reason i
 - **DS3. Selection is per window (R :2024). A window starts with the selection last chosen in any window of that controller.** That is what one window does today: Vorago's `activePage_`,
   Profundum's `activePage_` and `activeTab_`, and Seraphis' `selectedSlot_` live in the controller and outlast the window
   (`plugins/vorago/src/controller/controller.h:169`, `plugins/profundum/src/controller/controller.h:458-459`, `plugins/seraphis/src/controller/controller.h:500`). Selections
-  that start anew today (Gradus' lane, both drawers) still start anew. So the controller keeps one "last chosen" value for each remembered selection, which only a new window reads. Q1 asks the user.
+  that start anew today (Gradus' lane, both drawers) still start anew. So the controller keeps one "last chosen" value for each remembered selection, which only a new window reads (FR-013).
   An ON build of Profundum still starts every editor on MAIN / SECTIONS.
 - **DS4. The clipboard stays once per controller.** Copy in one window and paste in the other works, and both windows show the paste entry as available. Ruinae clears it at close today
-  (`controller.cpp:766`); it clears at last close. Gradus keeps it. Q2 asks the user.
-- **DS5. What is a parameter is common.** Disrumpo's modulation panel, expanded bands and selected node, Membrum's selected pad and UI mode, and Ruinae's page switches are
-  parameters. Both windows follow them, also when a panel makes both windows change size.
+  (`controller.cpp:766`); it clears at last close. Gradus keeps it.
+- **DS5. What is a parameter is common.** Disrumpo's band tabs, modulation panel, expanded bands and selected node, Membrum's selected pad and UI mode (Simple / Advanced), and Ruinae's main tabs and view switches are
+  parameters. Both windows follow them, also when a panel makes both windows change size (FR-014).
 - **DS6. One tick timer per controller**, as Profundum has it (`editorSyncTimer_`, `controller.h:454`). Each plugin keeps its present interval. A view that owns a timer of its own (`CloudView`, `EcosystemView`,
   `PadGridView`, `UpdateBannerView`) keeps it: view and timer are per window already.
 - **DS7. The probe compares with a single window.** The expected picture is not written down by hand. It is what one window shows after the same events. That also proves
@@ -160,6 +172,10 @@ All in `plugins/shared/src/ui/`, C++20 and VSTGUI only, UI thread only, no platf
 - **FR-011. Newest window.** `newest()` and `newestEditor()` keep their meaning, because the presentation code of Profundum and Seraphis uses them. They are for presentation code and test seams only; lint rule W6 holds that. [R "Does NOT"]
 - **FR-012. Its own tests** in `shared_tests`, tag `[editor-windows]`: each FR above, both close orders, three windows, a view that is deleted and rebuilt while the window stays open, an outgoing view that is deleted after its successor was assigned (the order of an animated template switch), a window closed from inside a tick, and open/close 200 times with no dependent left
   (`UpdateHandler::countDependencies`, `extern/vst3sdk/base/source/updatehandler.h:115`). [R :2026]
+- **FR-013. Start value of a remembered selection.** A second or reopened window starts on the page, tab or slot chosen last in any window of that controller. A pick in one window moves no other window. With one window nothing
+  changes: what is remembered today over close and reopen still is, and what starts anew today (Gradus' lane, both drawers) still does (DS3). [R :2024; Q1]
+- **FR-014. A tab that is a parameter is common.** Where a page, tab or view switch is a registered parameter, hidden or not (DS5), both windows follow a change made in either, as today. No parameter code changes: registration,
+  parameter ids and the binding of these controls stay. FR-013 and the per-window selection of S1 do not apply to them. [Q3]
 
 ### B. The seven plugins
 
@@ -222,11 +238,11 @@ probe of section D is green. The lists are not the limit: the rules of S2 hold f
   - `ecosystemView_`, `gravityKnob_` and `gravityLabel_` (`controller.h:161-166`) become per window; `registerGravityViews` gets the window from the sub-controller, which already has its editor (`plugins/vorago/src/ui/panel_sub_controller.h`).
   - **VO-1** [probe]: a second window overwrites these pointers, so Gravity in the first one no longer follows the anchor mode.
   - **VO-2** [probe]: any close removes the dependent on the anchor mode (:355), and Gravity no longer follows it in the staying window. The mode is watched while any window is open.
-  - The page is per window (DS3). The controller's interface set stays as it is.
+  - The page is per window (DS3); a new window starts on the page chosen last (FR-013). The controller's interface set stays as it is.
 
 ### C. Seraphis, Profundum and the shared views
 
-- **FR-030. Seraphis and Profundum** take the final form where theirs differs: slots instead of raw pointers in `EditorViews`, no `stopPolling`, no `forget`, no count of their own (`editorOpenCount_`; `stopEditorSyncTimer`). The page, tab and selected slot become per window (DS3).
+- **FR-030. Seraphis and Profundum** take the final form where theirs differs: slots instead of raw pointers in `EditorViews`, no `stopPolling`, no `forget`, no count of their own (`editorOpenCount_`; `stopEditorSyncTimer`). The page, tab and selected slot become per window (DS3); a new window starts on the ones chosen last (FR-013).
   The Seraphis gate message still goes out only at first open and last close. A gesture in one window survives the close of the other. [R :2029-2030]
   - **The slot of Seraphis changes on purpose.** Today a slot picked in one window shows in both (`setSelectedSlot`, `plugins/seraphis/src/controller/controller.cpp:595-608`), and a test asserts it. R :2024 puts selection once per window, so that rule is superseded: the other window keeps its slot. The test edit is in FR-049.
   - Each edit message carries the slot of the window of its control (today `owner_->selectedSlot()`, `plugins/seraphis/src/ui/edit_sub_controller.cpp:160`, :173, :190). The slot message (kind 6) still goes out once per pick. The processor does not change: it only ends a blend with that message and keeps the number for a test (`processor.cpp:4123-4126`).
@@ -259,7 +275,7 @@ probe of section D is green. The lists are not the limit: the rules of S2 hold f
   - Every instance of a custom view class, every control with a tag, and every view that FR-020 to FR-026 and FR-030 name (untagged labels too: the hooks give their paths) must change at least once in the **reference** run, at a comparison where a value is moved. One that does not is the finding `view_never_moved`.
   - The only way out is the exclusion list. An entry has the form `<path>: shows only <what>`, and it is allowed only for a view that shows no parameter, state, processor data or session state: a logo, the version label, a button with a fixed face. **A live view is never excluded**; when no event moves one, the plugin's hooks get an event that does.
   - Every custom view class has a description. The test prints the checked and the excluded instances.
-- **FR-044. Window-local actions.** For each action that a plugin lists (expand, drawer, page, lane, reset, paste, picker), performed in window 1 with window 2 open and the other way round: the effect is in the window of the control, and in the other window only what a parameter or common data changes. Sending the edits to the host happens once.
+- **FR-044. Window-local actions.** For each action that a plugin lists (expand, drawer, page that is no parameter (FR-014), lane, reset, paste, picker), performed in window 1 with window 2 open and the other way round: the effect is in the window of the control, and in the other window only what a parameter or common data changes. Sending the edits to the host happens once.
 - **FR-045. Case 2, two instances.** Two controllers with one window each. Every event on instance 1 leaves the snapshot of instance 2 unchanged. A popup open in one stays open when one opens in the other. Closing the window or terminating instance 1 leaves instance 2 following its own events. [R :2032-2033]
 - **FR-047. Red first.** Before a plugin of the seven is changed, its probe case and its named cases run against its unfixed code. **Every defect id of that plugin is red there**, by the probe or by the named case that its brackets give, and the probe itself has at least one finding in every plugin. Only test files and a tick seam
   (`...ForTest`, one line that calls the present tick) may have been added. The output is kept. An id that a headless test cannot show red is named with its reason in `compliance.md`; today that is IN-4 only. A plugin whose probe is green on unfixed code has a probe that is too weak, and is not changed until it is red. [R :2041]
@@ -318,7 +334,7 @@ probe of section D is green. The lists are not the limit: the rules of S2 hold f
 - **FR-056. Root `CLAUDE.md`**, the bullet "And per-window views" (:155): the strategy in short, the shared solution by name, the probe and the lint. **The `vst-guide` skill:** `THREAD-SAFETY.md` ("Integration in Controller", "willClose() Order of Operations") and Pitfall 11 of `PITFALLS.md` teach today what
   this phase removes: `activeEditor_`, single watcher members and three-point clearing. They are replaced by the final form with one worked example. The leaf `CLAUDE.md` files are corrected where a sentence becomes untrue (Seraphis "Teardown discipline", Profundum "Sync timer"). [R :2038]
 - **FR-057. Changelogs.** Every fix of this phase is listed under `[Unreleased]` in the `CHANGELOG.md` of its plugin, in words for the user: what froze or acted in the wrong window, and that it is fixed. A leak or a risk of a crash counts as a fix. A fix in `plugins/shared` is listed in every plugin that it reaches.
-  A plugin gets no entry only when nothing was fixed in it, and `compliance.md` says so. No `version.json` changes. [R :2046]
+  A plugin gets no entry only when nothing was fixed in it, and `compliance.md` says so. The fixes of FR-067 are listed the same way. No `version.json` changes. [R :2046]
 - **FR-058. For Phases 19 and 20.** `evidence/moved-names.md` lists every member and function that this phase removed or renamed and that the specs, plans or tasks of P19 and P20 name (for example `specs/krate-demo-phase20/plan.md:585`), with its replacement. Their own base checks read it.
 
 ### G. Nothing else moved
@@ -331,12 +347,28 @@ probe of section D is green. The lists are not the limit: the rules of S2 hold f
 - **FR-061. Order.** No code of this phase is written, and no build is started for it, before Phase 18 is recorded as closed. The probe, the lint and their tests are code too. Phase 18's builds are valid only until "something changes under `plugins/`, `dsp/`, `cmake/`, `extern/`, `apps/krate-demo/host/` or in `CMakeLists.txt`,
   or another build replaces a binary" (`specs/krate-demo-phase18/evidence/lanes.md:98`). The phase base is taken after that. [R :2050]
 - **FR-062. First task.** It checks the names and facts of this spec against the phase base, and records the differences in `evidence/base-check.md`. One that contradicts an FR goes to the user before code is written.
-- **FR-063. Build order.** The state fingerprint cases (FR-065); shared solution with its tests; probe with its planted defects; the seven red runs (FR-047) and the lint with its first baseline; then one plugin at a time or in file-disjoint lanes; then Seraphis and Profundum; then documents; then the lanes. Each plugin is a commit of its own that leaves everything green.
+- **FR-063. Build order.** The state fingerprint cases (FR-065); shared solution with its tests; probe with its planted defects; the seven red runs (FR-047) and the lint with its first baseline; then one plugin at a time or in file-disjoint lanes; then Seraphis and Profundum; then documents and the two-window check program (FR-068); then the lanes. Each plugin is a commit of its own that leaves everything green.
 - **FR-064. Every run has a profile of its own.** Every start of a plugin's code in this phase goes through `specs/krate-demo-phase27/evidence/test-profile.mjs`: each gate, each red run, each single case, `tools/gen-screenshots.js`, and pluginval. Opening an editor starts the update check (`checkForUpdate(false)`; it runs when the last check is older than 24 h,
   `plugins/shared/src/update/update_checker.cpp:36-45`), and most older editor cases do not redirect the settings folder. The script is Phase 17's wrapper (`specs/krate-demo-phase17/evidence/test-profile.mjs`), which seeds Profundum and Seraphis only, with **all nine** plugins seeded and its root in `F:/tmp/krate-demo-phase27`.
   It redirects `APPDATA`, `LOCALAPPDATA` and `USERPROFILE`, and it is red when a seeded file changed, because then an update check ran.
 - **FR-065. State fingerprint.** A hidden case `<Plugin>_StateFingerprint` in each of the nine test programs writes to a file: every registered parameter in order (id, title, units, step count, flags, default), and the bytes of `Controller::getState` and of `Processor::getState`, for the default state and for one factory preset. These cases are the first
   commit of the phase and touch test files only. That commit is the **comparison base**: the lane script checks that `plugins/*/src`, `plugins/shared/src` and `dsp/` are the same there as at the phase base. Lane S27 compares the files of both ends byte for byte. [R :2044]
+
+### H. Editor bugs of another class
+
+- **FR-067. Fixed here, red first.** An editor bug found in this phase that has nothing to do with two windows is fixed in this phase. A test that fails on the unfixed code is written and run first, its red line is kept
+  (`evidence/red/`), the same test is green after the fix, and the fix is listed under `[Unreleased]` in the changelog of each plugin that it reaches (FR-057). A fix that needs a change this phase forbids (a parameter, a state byte,
+  `process()`, `editor.uidesc`, the look, or any other path of FR-060) is **not made**: the bug is written down in `compliance.md` with what the fix would need, and the user decides. No rule of FR-060 is relaxed for such a fix. [Q5]
+
+### I. The check with two real windows
+
+- **FR-068. The program.** A small test program opens two **real** (shown, native) editor windows of one instance of a plugin, loaded by path from the published bundle in the build folder. It runs each of the nine plugins in both close orders
+  (first window closes first, second window closes first): open both; change something both editors show and see both redraw; close one; change it again and see that **the remaining window still redraws** (its picture after the change differs
+  from its picture before it); close the other; end the process normally. It is red for a crash, a hang (a time limit), a window that does not open, a bundle that does not load, a window that does not redraw, or a run that was left out:
+  a pass is 18 of 18 runs, never a skip. It simulates no mouse or keyboard. It installs nothing and writes nothing to a system plug-in folder, `ProgramData` or the user's settings; it runs inside the profile of FR-064. [Q6]
+- **FR-069. A development tool.** The program is for Windows only and is never published: it is in no plugin bundle, installer, release or site, and is not built by default for macOS or Linux. Before it is written, what exists is looked at
+  and reused where it fits: the SDK's hosting classes (`extern/vst3sdk/public.sdk/source/vst/hosting/`, the `editorhost` sample), `krate_demo_host` (`apps/krate-demo/host/`) and the editor test helpers (`tests/test_helpers/`). The plan records
+  what was looked at, what is reused and why the rest is not. FR-060 and FR-061 apply to it. [Q6]
 
 ---
 
@@ -389,10 +421,16 @@ Test names are proposals. Catch2 cases run through `node tools/run-gate.js` in `
 - **SC-013. Warnings and lints.** 0 compiler warnings (`tools/check-build-warnings.js`), clang-tidy clean on the changed files. These exit 0 and no baseline grows: `lint-odr.js`, `lint-option-menu-popup.js`, `lint-plugin-state-paths.js`, `lint-presentation-api-guard.js`, `lint-plugin-presentation.js`, `lint-audio-thread-allocations.js`,
   `lint-allocation-probes.js`, `lint-apple-globals.js`, `wrap-test-unity.js --check`, `lint-serial-test-runs.js`, `lint-test-scope.js`.
 - **SC-014. macOS and Linux.** On the roadmap's pull request, `ci.yml`: `build-macos`, `test-macos`, `build-linux` and `test-linux` green with SC-001, SC-003 and SC-004 in their logs, and the Windows jobs too. After the merge, the first nightly runs of `sanitizers-nightly.yml` and `valgrind-nightly.yml` are green. PENDING-CI. [R :2019-2020]
-- **SC-015. Documents.** `node --test` over `evidence/check-phase27.mjs`: `CLAUDE.md` and the `vst-guide` files name the shared solution, the probe and the lint, and hold no example with `activeEditor_`; the blind spots of FR-055 are in the lint header and in the skill; each changelog has an entry under `[Unreleased]` for every defect id of its plugin that was fixed, or a line in `compliance.md` that nothing was fixed in it; no `version.json` differs from the base; each name in
-  `moved-names.md` exists in P19 or P20 and its replacement exists in the source. [R :2038, :2046; FR-056 to FR-058]
+- **SC-015. Documents.** `node --test` over `evidence/check-phase27.mjs`: `CLAUDE.md` and the `vst-guide` files name the shared solution, the probe and the lint, and hold no example with `activeEditor_`; the blind spots of FR-055 are in the lint header and in the skill; each changelog has an entry under `[Unreleased]` for every defect id of its plugin that was fixed, or a line in `compliance.md` that nothing was fixed in it, and one for every fix of FR-067 that reaches it; no `version.json` differs from the base; each name in
+  `moved-names.md` exists in P19 or P20 and its replacement exists in the source. [R :2038, :2046; FR-056 to FR-058, FR-067]
 - **SC-016. Run time.** Lane S27 runs each `<Plugin>_EditorWindows` and `<Plugin>_TwoInstances` case alone, in Release, on the idle machine, and records its time: at most 5 s each. A longer one is split by close order until each part is under it; no event, page or view is dropped for it. This is a recorded reading, not an assertion in a test. [FR-049; SC-014]
 - **SC-017. No run touched the user's settings.** Every gate, red run and lane of this phase was started through the wrapper of FR-064: its command is in the record, and no record ends with `GATE RED settings`. [FR-064]
+- **SC-018. A parameter tab is common.** With two windows, a change of the tab in one shows the same tab in the other: Ruinae's main tabs and view switches, Disrumpo's band tabs and modulation panel, and Membrum's Simple / Advanced.
+  The cases `Ruinae_`, `Disrumpo_` and `Membrum_ParameterTabsInBothWindows` are green, in both directions. [FR-014]
+- **SC-019. Other editor bugs.** `compliance.md` lists every editor bug of another class that was found, or says that none was. Each has either its red line, the green of the same test and its changelog entry, or the forbidden change its fix
+  would need, marked as waiting for the user. [FR-067]
+- **SC-020. Two real windows.** Lane W27: the program of FR-068 exits 0 with 18 of 18 runs passed (nine plugins, two close orders), on the nine published bundles of the OFF tree. The record names each run, its bundle path and its result. The run is a lane of the main loop: the main loop asks the user before it starts, and the script does not start without a yes (exit 2 otherwise).
+  The listings of the system VST3 folders and of `ProgramData\Krate Audio` are the same before and after, and no file of the program is in a bundle. [FR-068, FR-069]
 
 ---
 
@@ -402,18 +440,20 @@ No agent runs one of these, and none is in a gate. The main loop runs the script
 
 | Lane | Who | What the user does first | What is run | Record |
 |---|---|---|---|---|
-| A27, AddressSanitizer | main loop | Nothing | The script configures `build-asan` with `ENABLE_ASAN` ON and the three switches OFF, and reads all four back. (`KRATE_PRESENTATION_API` is ON there today; Phase 17's lane A17 sets it again by itself.) Then a capped build of the ten test programs (`RelWithDebInfo`) and the cases of SC-009 through the profile and `run-gate.js` | `records/lane-a27/` (SC-009) |
+| A27, AddressSanitizer | main loop | Nothing | The script configures `build-asan` with `ENABLE_ASAN` ON and the three switches OFF, and reads all four back. (`KRATE_PRESENTATION_API` is ON there today; Phase 17's lane A17 sets it again by itself.) Then a capped build of the ten test programs (configuration `Release`, which carries `/Zi` under `ENABLE_ASAN`, root `CMakeLists.txt:176-180`; a Visual Studio tree of this repo has no `RelWithDebInfo`) and the cases of SC-009 through the profile and `run-gate.js` | `records/lane-a27/` (SC-009) |
 | P27, bundles and pluginval | main loop | Nothing: nothing is installed, so no plugin need be unloaded | The script configures the **OFF tree** `F:/tmp/krate-demo-phase27/off`, as Phase 17's lane B17 did, and reads the three switches back. The listings, a capped build of the nine published bundles, `check-presentation-absent.js`, pluginval on each by path through the profile, the listings again | `records/lane-p27/` (SC-010) |
+| W27, two real windows | main loop, after asking the user | Says yes to the run and leaves the screen free for a few minutes | The script builds the program of FR-068 and runs it on the nine published bundles of P27's OFF tree, by path, through the profile, with the listings before and after | `records/lane-w27/` (SC-020) |
 | S27, comparison with the base | main loop | Nothing. The images go to a scratch folder | The script clones the comparison base (FR-065), without the network, into `F:/tmp/krate-demo-phase27/base`, which must not exist, with a build folder inside it that has the three switches OFF. A capped build of the nine test programs there and in the OFF tree. Then, through the profile: the state fingerprints and `tools/gen-screenshots.js`, each base, end, base; and the run times of SC-016. It deletes both folders after a pass | `records/lane-s27/` (SC-008, SC-011, SC-016) |
 | CI | **user** | Opens the one pull request of the roadmap | `ci.yml`; after the merge the nightly runs | log lines in `compliance.md` (SC-007, SC-014) |
 
 - **The three switches** are `KRATE_PRESENTATION_API`, `VSTWORK_COPY_TO_VST3_FOLDER` and `VSTWORK_INSTALL_PRESETS`. No present tree has all three OFF: `build/windows-x64-release` installs, and `build/krate-demo-probes`, `build/windows-ninja` and `build-asan` have the presentation code in (their `CMakeCache.txt`). So P27 and S27 name their own.
 - **S27 calls `gen-screenshots.js` always with `--no-build`, `--build-dir` and `--out`.** Without them it builds in `build/windows-x64-release` and overwrites `plugins/<p>/images/`.
-- **Order:** all plugins committed, A27, P27, S27, CI. A red A27 sends the plugin back, and the lane runs again for that plugin only.
+- **Order:** all plugins committed, A27, P27, W27, S27, CI. A red A27 sends the plugin back, and the lane runs again for that plugin only. W27 runs before S27, which deletes the OFF tree.
+- **W27 asks first.** It shows windows on the user's screen, so the main loop asks before it starts and does not start without a yes (exit 2 otherwise).
 - **If a build that installs is ever needed,** the main loop names the plugin, asks the user to unload it in the host, and waits.
 - **One heavy job at a time:** builds with `-m:2`, gates with `--share 4`, clang-tidy with `-Jobs 4`.
 - **Not needed, with the reason:** the CPU lane (`process()` does not change); the metadata, recording and trial lanes of Krate Demo (no application file, schema or element changes); voice files.
-- **What stays open without a real host.** The tests open headless editors: native drag and drop, native timers and focus are not exercised with two real windows. A template container that switches by itself through its control, and the animated switch, are not exercised either: the probe steps the containers (FR-059), and FR-012 tests the order of deletion
+- **What stays open without a real host.** The tests open headless editors. Lane W27 adds two real windows, for crashes, both close orders and redraw only: native drag and drop, focus, mouse and keyboard input with two windows, and two windows inside a host, are not exercised. In the headless tests a template container that switches by itself through its control, and the animated switch, are not exercised either: the probe steps the containers (FR-059), and FR-012 tests the order of deletion
   that an animated switch has. Both are code of the SDK that this phase does not change. The shared solution uses the same VSTGUI calls as today for them. No SC claims more.
 
 ## Contracts
@@ -429,11 +469,11 @@ No versioned schema is added or changed. The demo file, `FORMAT.md`, sidecar, sn
 
 ## Safety
 
-- **No plugin is loaded from a system folder.** Tests build controllers in process. Lane P27 loads bundles from the build tree by absolute path.
+- **No plugin is loaded from a system folder.** Tests build controllers in process. Lanes P27 and W27 load bundles from the build tree by absolute path.
 - **Nothing is installed.** Lanes A27, P27 and S27 configure their own trees, read both install switches back as OFF before they build, and refuse otherwise. The switches are ON by default (`cmake/KratePlugin.cmake:371`, :409), so an agent never builds a bundle target.
 - **Settings.** The probe redirects the settings folder with `tests/test_helpers/scoped_settings_dir.h`, because opening an editor reads the remembered zoom, and gives preset managers the temporary folders of `temp_preset_dirs.h`. The older editor cases do not, so every run of this phase also has the profile of FR-064. No run reads or writes the user's zoom, presets or `ProgramData`.
 - **No network.** Opening an editor starts the update check. The probe seeds `update_state.json` in its redirected folder, and the wrapper of FR-064 seeds it for all nine plugins, so that the 24 h cooldown is running and no request leaves the machine. The wrapper is red when a check ran.
-- **No shown window, no simulated mouse or keyboard, no native dialog** in any test. Actions call the control's own functions.
+- **No shown window, no simulated mouse or keyboard, no native dialog** in any test. Actions call the control's own functions. The one exception to "no shown window" is lane W27 (FR-068), which is no test of a gate and runs only after the user agreed.
 - **Threads.** Everything here runs on the UI thread. The two places where another thread can enter, Disrumpo's data callback and Membrum's refresh queue, keep their atomics, and no lock is added on the audio thread.
 - **Files.** Evidence goes to `specs/krate-demo-phase27/evidence/`, scratch to one folder `F:/tmp/krate-demo-phase27/`, which is the only one the scripts delete. No record names a folder of the user.
 
@@ -492,6 +532,7 @@ No versioned schema is added or changed. The demo file, `FORMAT.md`, sidecar, sn
 | `tools/lint-plugin-editor-baseline.js` (rules :21-46) | Extend: rule 9 |
 | `tools/hooks/guard-ci-gates.js` (:58-61), `.github/workflows/ci.yml` (job `generated-artifacts` :174, step :233) | Extend: FR-054 |
 | `tools/gen-screenshots.js`, `tools/check-build-warnings.js`, `tools/run-gate.js` | Reuse, unchanged |
+| `extern/vst3sdk/public.sdk/source/vst/hosting/`, `extern/vst3sdk/public.sdk/samples/vst-hosting/editorhost`, `apps/krate-demo/host/src/editor_window.{h,cpp}` | Look at first and reuse for FR-068 (FR-069) |
 | `CLAUDE.md` (:155), `.claude/skills/vst-guide/THREAD-SAFETY.md`, `PITFALLS.md` (Pitfall 11) | Change: FR-056 |
 
 ## New components
@@ -501,23 +542,10 @@ No versioned schema is added or changed. The demo file, `FORMAT.md`, sidecar, sn
 | The shared solution: slots, counted open and close, tick, watchers, guard, window of a control | `plugins/shared/src/ui/` (proposed `editor_windows.h`, `view_slot.h`, `window_watcher.h`) |
 | Its tests | `plugins/shared/tests/` |
 | The probe, and the case with planted defects | `tests/test_helpers/editor_windows_probe.h`, `plugins/shared/tests/` |
-| `<Plugin>_EditorWindows`, `<Plugin>_EditorWindowsShort`, `<Plugin>_TwoInstances`, `<Plugin>_StateFingerprint`, and the named cases of SC-005 | `plugins/<p>/tests/unit/controller/editor_windows_test.cpp`, and the matching folder in Iterum (`unit/vst/`) and Gradus (`unit/ui/`) |
+| `<Plugin>_EditorWindows`, `<Plugin>_EditorWindowsShort`, `<Plugin>_TwoInstances`, `<Plugin>_StateFingerprint`, and the named cases of SC-005 and SC-018 | `plugins/<p>/tests/unit/controller/editor_windows_test.cpp`, and the matching folder in Iterum (`unit/vst/`) and Gradus (`unit/ui/`) |
 | The lint and its baseline | `tools/lint-plugin-editor-windows.js`, `tools/lint-plugin-editor-windows-baseline.json` |
+| The two-window check program (FR-068) | a development tool outside `plugins/`; the plan names the place |
 | Evidence | `specs/krate-demo-phase27/evidence/`: `base-check.md`, `red/`, `test-edits.md`, `moved-names.md`, `lanes.md`, `records/`, `check-phase27.mjs`, `test-profile.mjs`, the lane scripts |
-
----
-
-## Open questions
-
-Both are parts of the strategy that the roadmap leaves to this spec (R :2023-2025). The spec is written for the recommended answers.
-
-- **Q1. Which page does a second window start on?** Each window has its own page, tab, lane and slot; that is ruled (R :2024). For the slot of Seraphis it is a change: today a slot picked in one window also shows in the other (FR-030). Open is only the start value.
-  - **A (recommended): the page last chosen in any window.** With one window nothing changes: Vorago, Profundum and Seraphis remember it today when the editor is closed and opened again.
-  - B: always the first page. Simpler, but a user with one window loses today's memory.
-  - C: the page of the other open window, and the first page when none is open. The memory is lost too.
-- **Q2. Does copy and paste of lane steps (Gradus, Ruinae) work between two windows of one instance?**
-  - **A (recommended): yes.** One clipboard per plugin instance, as today. Ruinae empties it when its last window closes, Gradus keeps it.
-  - B: no. Each window has its own clipboard, and it is empty when the window opens.
 
 ---
 
@@ -530,30 +558,3 @@ All review issues are applied. These points differ from what an issue proposed:
 - **Red for every defect.** IN-4 (Innexus) has no red line, because a headless editor cannot reach the faulty code. SC-002 names it instead of claiming it.
 - **`preset_manager.cpp`.** One issue wants an empty diff of `plugins/shared/src/preset`, another a marker on the static in it. FR-060 allows that one comment.
 - **Presentation code under AddressSanitizer.** SC-009 runs the published (OFF) code only, with the reason. The ON code is tested without AddressSanitizer in SC-012.
-
----
-
-## Open Clarifications
-
-In order of impact. Q1 and Q2 are the two questions of "Open questions" above, under the same ids.
-
-- **Q3. Some plugins keep their tabs as hidden parameters: Ruinae's main tabs and view switches, Disrumpo's band tabs and modulation panel, Membrum's Simple / Advanced. When you change such a tab in one window, should the other window change too?**
-  - A: Yes, both windows follow, as today while both are live. No parameter code changes. Vorago, Profundum, Seraphis and Gradus differ: there each window has its own page, tab or lane.
-  - B: No, each window has its own tab in every plugin. The hidden parameters stay registered but no longer decide what a window shows, so Ruinae, Disrumpo and Membrum need extra code that separates these controls from their parameters, and DS5, FR-021, FR-044 and FR-059 change. Membrum's selected pad stays common, because the sound engine uses it.
-- **Q4. Seraphis: you pick morph slot B in one window. Should the other window stay on its own slot?**
-  - A: Yes, each window keeps its own slot, and an edit goes to the slot its window shows. The present test that expects the same slot in both windows is changed (FR-049).
-  - B: No, both windows always show the same slot, as today. The slot becomes a written exception to "selection is per window", the test stays, and the edit messages do not change.
-- **Q1. Which page, tab or slot does a second window start on?**
-  - A: The one chosen last in any window. With one window nothing changes: Vorago, Profundum and Seraphis remember it today when you close and reopen the editor.
-  - B: Always the first one. Simpler, but with one window those three plugins lose the memory they have today.
-  - C: The one the other open window shows, and the first one when no window is open. The memory is lost here too.
-- **Q2. Should copy and paste of arpeggiator lane steps (Gradus, Ruinae) work from one window to the other window of the same plugin instance?**
-  - A: Yes, one clipboard per instance. Ruinae empties it when its last window closes, Gradus keeps it, both as today with one window.
-  - B: No, each window has its own clipboard, empty when the window opens. Gradus then loses a copy when its only window closes, which it keeps today.
-- **Q5. What happens when this phase finds an editor bug that has nothing to do with two windows?**
-  - A: It is fixed in this phase with a failing test first, and listed in the changelog. The exception is a fix that needs a change this phase forbids (parameters, state, `process()`, `editor.uidesc`, the look): that one is written down and you decide.
-  - B: It is only written down in `compliance.md`, and you decide about each one afterwards. The phase stays smaller, and known bugs stay in the plugins for longer.
-- **Q6. The automatic tests open editors without a real window on the screen. Should there also be a check with two real windows in a host?**
-  - A: Yes, a short check by you at the end: a checklist for the nine plugins, in a host that can open two windows of one instance. It needs the new builds installed, so you unload the plugins first. It becomes a lane with its own success criterion.
-  - B: Yes, but automatic: a small test program opens two real windows of each plugin from the build folder, closes them in both orders, and checks that nothing crashes and the remaining window still redraws. It is extra code to write, and it needs your screen for a few minutes.
-  - C: No. The headless tests, AddressSanitizer and pluginval are enough. Native drag and drop, timers and focus with two real windows stay untested, as the spec says now.

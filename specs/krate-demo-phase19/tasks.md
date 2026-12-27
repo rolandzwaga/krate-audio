@@ -26,7 +26,7 @@
 
 ### Preconditions the main loop meets before the build stage
 
-1. Phase 18 is closed, and Phases 25, 22 and 23 are built (FR-061, DS13). T001 checks it.
+1. Phase 18 is closed, and Phases 25, 22, 23 and 27 are built (FR-061, DS13). T001 checks it. Phase 27 was planned after this list: it changed the editors of all plugins, so T001 also reads `specs/krate-demo-phase27/evidence/moved-names.md` and lists each renamed member that this phase names.
 2. `node tools/clean-test-output.js --apply` does not run before the last lanes of Phase 18 **and** of this phase have passed (plan 0.1). It would delete `F:/tmp` and `build/krate-demo-probes`.
 3. Spec, plan and this file are committed. `apps/krate-demo/node_modules` exists.
 4. **The user has been asked about Vorago** (FR-059), and the answer stands, quoted and dated, in `EV/vorago-ruling.md`. Without the file the phase runs, and the Vorago tasks change nothing.

@@ -26,8 +26,8 @@
 
 ### Preconditions the main loop meets before the build stage
 
-1. Phases 25, 22, 23 and 19 are built, and Phase 19 is closed, with or without Vorago (plan 0.1). T001 checks it.
-2. **The user has answered questions 2 to 4 of plan 13, and `spec.md` holds the amendments A1 to A3** (plan 0.3, word for word where it gives the words). Best before the stage starts: T090 stops the stage when one is missing. **No agent of this phase writes an answer into `spec.md`.**
+1. Phases 25, 22, 23, 27 and 19 are built (Phase 27 was planned after this list; T001 also reads `specs/krate-demo-phase27/evidence/moved-names.md`), and Phase 19 is closed, with or without Vorago (plan 0.1). T001 checks it.
+2. **Met on 2026-12-27.** **The user has answered questions 2 to 4 of plan 13, and `spec.md` holds the amendments A1 to A3** (plan 0.3, word for word where it gives the words). Best before the stage starts: T090 stops the stage when one is missing. **No agent of this phase writes an answer into `spec.md`.**
 3. `node tools/clean-test-output.js --apply` does not run before the last lane of this phase has passed. It would delete `F:/tmp` and the build trees.
 4. Spec, plan and this file are committed. `git status --porcelain -- apps/krate-demo plugins dsp tests tools` is empty. `apps/krate-demo/node_modules` exists.
 5. No two phase workflows run in this working tree at the same time.
