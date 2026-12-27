@@ -127,7 +127,7 @@ It is made once. Each trial keeps its own copy of the page.
 | Record | `records/lane-h18/`: `prepare.json`, `result.json`, `ffprobe.json`, `execution-log.json`, `judgement.md`, `frames/`, `logs/`. Project and video stay in `F:/tmp/krate-demo-phase18/seraphis/lane-h18/` |
 | Pass | `prepare` exits 0 with `lane-h18: PASS 5/5 checks`. `run` ends with `lane-h18: pending judgement: 17/17 checks passed; ...` and **exit 1**, which is right: the judgement is open. `judge` prints the video's path and SHA-256 and exits 0 with `lane-h18: PASS 3/3 checks`, with `--keep` `4/4` |
 | If it is red | A cause on the desktop (another window in a frame, a notification): `prepare` and `run` again. `r1.seen` or `r1.missed`: look at the frames for the reason; the expected number is not adjusted. `attempts` or late sound on every take: the plugin may be too heavy for real time with that many voices, so the file gets fewer voices. Anything else is a defect: fix it, then the lane again |
-| Status | not run |
+| Status | passed on 2026-12-27 at `239cb3cb0`: run 17/17, judge 3/3 |
 
 **No commit between `prepare` and `run`:** `run` refuses another HEAD, and also a changed demonstration or run configuration. It also refuses a
 project that already has a recording, so a repeat of `run` always starts with `prepare`.

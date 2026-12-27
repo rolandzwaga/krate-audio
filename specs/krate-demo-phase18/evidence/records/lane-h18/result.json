@@ -1,0 +1,285 @@
+{
+  "schemaVersion": 1,
+  "lane": "h18",
+  "plugin": "seraphis",
+  "head": "239cb3cb0eb0fbee0dd3a92655d6a26781843e34",
+  "demoSha256": "90c14293d8606d62caba31b3f1cf84a44a97e3494d07c3342effa2efdf1240ac",
+  "verdict": "passed",
+  "pass": true,
+  "checks": [
+    {
+      "id": "cmd.init",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "id": "cmd.metadata",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "id": "cmd.validate",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "id": "cmd.narration-script",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "id": "cmd.import-voice",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "id": "cmd.run",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "id": "cmd.preview",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "id": "cmd.export",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "id": "cmd.status",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "id": "attempts",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "id": "artifacts",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "id": "video",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "id": "r1.missed",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "id": "r1.seen",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "id": "audio",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "id": "cleanup",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "id": "frames",
+      "pass": true,
+      "detail": null
+    }
+  ],
+  "video": {
+    "file": "F:\\tmp\\krate-demo-phase18\\seraphis\\lane-h18\\project\\render\\final-demo.mp4",
+    "sha256": "c0b9f4d8c9afdef7ba7c0e41496554b1bbbad65a61cab85d7b4f4bc75819bebe",
+    "bytes": 2289182
+  },
+  "frames": [
+    {
+      "id": "parameter-1",
+      "segmentId": "macros",
+      "what": "macros.macro_bloom shows macro.bloom at 0, then at 0.8",
+      "first": {
+        "file": "frames/parameter-1-first.png",
+        "sha256": "9f4b81b44d5754ec999a46a868a3031a0d03c27eeb3f6ac7f49d9a251bc4f3c7",
+        "index": 381,
+        "ms": 6350
+      },
+      "second": {
+        "file": "frames/parameter-1-second.png",
+        "sha256": "0c6dc6a9e203180aabcfec1fd39cbdc6a008ca47bf14111121e62dfc0cd1e653",
+        "index": 533,
+        "ms": 8883
+      }
+    },
+    {
+      "id": "parameter-2",
+      "segmentId": "drawer_page",
+      "what": "life_env.life_voice_width shows life.voice_width at 0, then at 1",
+      "first": {
+        "file": "frames/parameter-2-first.png",
+        "sha256": "c6f7bcbe3878c3f59bc68ec38db526dc9c02ae7effe6b702f941c23729ca46c3",
+        "index": 412,
+        "ms": 6867
+      },
+      "second": {
+        "file": "frames/parameter-2-second.png",
+        "sha256": "59f5de034d4c53475dc7e54674e04a45feceabb368d78b28badd88306a152b89",
+        "index": 564,
+        "ms": 9400
+      }
+    },
+    {
+      "id": "covered-1",
+      "segmentId": "overview",
+      "what": "macros.macro_dissolve is highlighted, then drawer is open over it",
+      "first": {
+        "file": "frames/covered-1-first.png",
+        "sha256": "ab2825fd9e79c91372e6030455b780e2058b2c2a10955ee0cbbacda3852fc3a0",
+        "index": 203,
+        "ms": 3383
+      },
+      "second": {
+        "file": "frames/covered-1-second.png",
+        "sha256": "4d9bc1cd6a2eaa710c46ea38aeb927df186dfaa3115e689916c78b8edfdd74d4",
+        "index": 563,
+        "ms": 9383
+      }
+    },
+    {
+      "id": "covered-2",
+      "segmentId": "overview",
+      "what": "just before and just after the clear: drawer is open and nothing on it changes",
+      "first": {
+        "file": "frames/covered-2-first.png",
+        "sha256": "4d9bc1cd6a2eaa710c46ea38aeb927df186dfaa3115e689916c78b8edfdd74d4",
+        "index": 711,
+        "ms": 11850
+      },
+      "second": {
+        "file": "frames/covered-2-second.png",
+        "sha256": "4d9bc1cd6a2eaa710c46ea38aeb927df186dfaa3115e689916c78b8edfdd74d4",
+        "index": 743,
+        "ms": 12383
+      }
+    }
+  ],
+  "commands": [
+    {
+      "command": "init",
+      "args": [
+        "init",
+        "F:\\tmp\\krate-demo-phase18\\seraphis\\lane-h18\\project",
+        "--module",
+        "F:\\projects\\iterum\\build\\krate-demo-probes\\VST3\\Release\\Seraphis.vst3"
+      ],
+      "exitCode": 0,
+      "timedOut": false,
+      "wallMs": 289,
+      "log": "logs/01-init.log"
+    },
+    {
+      "command": "metadata",
+      "args": [
+        "metadata",
+        "F:\\tmp\\krate-demo-phase18\\seraphis\\lane-h18\\project",
+        "--host",
+        "F:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host.exe",
+        "--sidecar",
+        "F:\\projects\\iterum\\plugins\\seraphis\\demo\\metadata.json"
+      ],
+      "exitCode": 0,
+      "timedOut": false,
+      "wallMs": 4203,
+      "log": "logs/02-metadata.log"
+    },
+    {
+      "command": "validate",
+      "args": [
+        "validate",
+        "F:\\tmp\\krate-demo-phase18\\seraphis\\lane-h18\\project"
+      ],
+      "exitCode": 0,
+      "timedOut": false,
+      "wallMs": 581,
+      "log": "logs/03-validate.log"
+    },
+    {
+      "command": "narration-script",
+      "args": [
+        "narration-script",
+        "F:\\tmp\\krate-demo-phase18\\seraphis\\lane-h18\\project",
+        "--out",
+        "F:\\tmp\\krate-demo-phase18\\seraphis\\lane-h18\\script"
+      ],
+      "exitCode": 0,
+      "timedOut": false,
+      "wallMs": 484,
+      "log": "logs/04-narration-script.log"
+    },
+    {
+      "command": "import-voice",
+      "args": [
+        "import-voice",
+        "F:\\tmp\\krate-demo-phase18\\seraphis\\lane-h18\\project",
+        "--from",
+        "."
+      ],
+      "exitCode": 0,
+      "timedOut": false,
+      "wallMs": 886,
+      "log": "logs/05-import-voice.log"
+    },
+    {
+      "command": "run",
+      "args": [
+        "run",
+        "F:\\tmp\\krate-demo-phase18\\seraphis\\lane-h18\\project",
+        "--host",
+        "F:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host.exe"
+      ],
+      "exitCode": 0,
+      "timedOut": false,
+      "wallMs": 149447,
+      "log": "logs/06-run.log"
+    },
+    {
+      "command": "preview",
+      "args": [
+        "preview",
+        "F:\\tmp\\krate-demo-phase18\\seraphis\\lane-h18\\project"
+      ],
+      "exitCode": 0,
+      "timedOut": false,
+      "wallMs": 6405,
+      "log": "logs/07-preview.log"
+    },
+    {
+      "command": "export",
+      "args": [
+        "export",
+        "F:\\tmp\\krate-demo-phase18\\seraphis\\lane-h18\\project"
+      ],
+      "exitCode": 0,
+      "timedOut": false,
+      "wallMs": 12756,
+      "log": "logs/08-export.log"
+    },
+    {
+      "command": "status",
+      "args": [
+        "status",
+        "F:\\tmp\\krate-demo-phase18\\seraphis\\lane-h18\\project"
+      ],
+      "exitCode": 0,
+      "timedOut": false,
+      "wallMs": 724,
+      "log": "logs/09-status.log"
+    }
+  ],
+  "keptCopy": null
+}

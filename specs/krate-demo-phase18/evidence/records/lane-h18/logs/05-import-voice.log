@@ -1,0 +1,5 @@
+imported overview_voice from overview_voice.wav: 16240 ms, estimated 15000 ms
+imported macros_voice from macros_voice.wav: 8640 ms, estimated 9000 ms
+imported drawer_page_voice from drawer_page_voice.wav: 11120 ms, estimated 9500 ms
+no narration track yet:
+  no current recording: overview, macros, drawer_page; run krate-demo run <projectDir> --host <exe> --segment overview --segment macros --segment drawer_page, then import the same folder again
