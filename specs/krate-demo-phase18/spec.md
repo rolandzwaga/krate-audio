@@ -85,6 +85,7 @@ tool.
   Presentation API contract, which stays 1.0.
 - The bugs of the published Seraphis editor that P13 FR-060 lists (DEEP chevron, Presets button, two editors). They are the
   user's decision.
+  Decided on 2026-12-27: the user asked for these fixes on this branch, outside this phase; commits `089fc1c0c` and `1dc43ed35`.
 - A change to a demo-file member, a host method, a subcommand or an artifact kind.
 - A new MIDI pattern. The three in `apps/krate-demo/patterns/` are shared by every plugin's catalog, and a file can use
   `play_note`, `play_chord` and `play_events` for everything else.
