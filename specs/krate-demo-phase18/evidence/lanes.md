@@ -221,7 +221,7 @@ Status: done on 2026-12-27.
 | Record | `specs/krate-demo-phase16/evidence/records/lane-v16-seraphis/record.json`: names, lengths and hashes, never the folder. Only a `check` that passes writes it |
 | Pass | `check` exits 0 with `lane-v16: PASS <n>/<n> checks`; `<n>` is 2 plus one for each narration entry |
 | If it is red | The failed line names the entry and the file: missing, more than one, a wrong name, or unreadable. The folder is corrected and `check` runs again |
-| Status | not run |
+| Status | passed on 2026-12-27, 7/7 checks |
 
 A repeat asks only for the entries whose ID or text changed. For a new file with an unchanged text, that `record.json` is deleted first.
 
@@ -239,7 +239,7 @@ A repeat asks only for the entries whose ID or text changed. For a new file with
 | Record | `specs/krate-demo-phase16/evidence/records/lane-a16-seraphis/`. Project and video stay in `F:/tmp/krate-demo-phase16/seraphis/lane-a16/`, where U18 needs them |
 | Pass | The run ends with `lane-a16: pending-judgement: 25/25 checks passed; ...` and **exit 1**, which is right. `--judge` then exits 0 with `lane-a16: PASS 25/25 checks` |
 | If it is red | The last line names the checks; `result.json` and `logs/` hold the reasons. The desktop: the lane again. `fit`: a shorter voice file (V18) or feedback that asks for less text (T18). A regeneration check that says the change is too long: a smaller edit in the data file. `system`: stop and tell the user which paths changed. Anything else is a defect. No check and no bar is loosened |
-| Status | not run |
+| Status | passed on 2026-12-27 at `bbeb06b0e`: run and judge 25/25 |
 
 ## Lane P18: Profundum again on the same build
 
@@ -254,7 +254,7 @@ A repeat asks only for the entries whose ID or text changed. For a new file with
 | Record | `specs/krate-demo-phase16/evidence/records/lane-a16-profundum/`. It replaces Phase 16's until C18 |
 | Pass | As A18: `25/25`, exit 1, then `--judge` with exit 0. The two B18 records name one commit and one SHA-256 of the host, and the four voice files are those of the `lane-v16-profundum` record. C18 checks both |
 | If it is red | As A18. A voice file that is missing or changed: "If the Profundum voice files are gone or changed" below |
-| Status | not run |
+| Status | passed on 2026-12-27 at `bbeb06b0e`: run and judge 25/25, same host as A18 |
 
 The two judgements can wait until both runs have ended, so that the user gets the desktop back sooner. U16 is not repeated for Profundum: Phase
 16's review stays as it is.
@@ -274,7 +274,7 @@ The two judgements can wait until both runs have ended, so that the user gets th
 | Record | `specs/krate-demo-phase16/evidence/records/lane-u16-seraphis/record.json`. The main loop writes `answers` (six times `"yes"` or `"no"`, in this order) and `pass` (true only with six times yes), from the user's own answers only |
 | Pass | All six answers are "yes", for the video with the SHA-256 that A18 recorded. `lane-u16: PASS 1/1 checks` says only that the video is the right one; a copy passes with `PASS 2/2 checks` |
 | If an answer is no | It is a question to the user: is it the file, the voice or the application? See "After a red lane" |
-| Status | not run |
+| Status | passed on 2026-12-27: the user answered yes six times. No copy was asked for |
 
 ## Lane C18: the records
 
@@ -288,7 +288,7 @@ The two judgements can wait until both runs have ended, so that the user gets th
 | Record | `exceptions.md`, `pipeline-diff.md`, `onboarding.md` and `acceptance.md` in this folder, and the seven copied folders in `records/`. The last lines of all commands are quoted in `specs/krate-demo-phase18/compliance.md` |
 | Pass | Every command exits 0, and the last one ends with `check-phase18: PASS 13 of 13 checks` |
 | If it is red | One line per problem, with the file, row or commit. A missing or failed record: that lane again. A row of a result file: correct it from the evidence, never from memory. Commits are not amended; if a commit itself breaks a rule of SC-024, stop and tell the user |
-| Status | not run |
+| Status | passed on 2026-12-27 |
 
 1. `node --test "specs/krate-demo-phase18/evidence/*.test.mjs"`: 0 failed **and 0 skipped**. The case about the manual's anchors is skipped only
    while W18 has not run.

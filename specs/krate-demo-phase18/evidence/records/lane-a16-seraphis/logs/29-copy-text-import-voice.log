@@ -1,0 +1,11 @@
+imported closing_voice from closing_voice.wav: 6640 ms, estimated 6500 ms
+unchanged opening_voice (opening_voice.wav)
+unchanged bloom_voice (bloom_voice.wav)
+unchanged aether_voice (aether_voice.wav)
+unchanged shimmer_voice (shimmer_voice.wav)
+segment opening: starts at 0 ms; no holds; fits
+segment bloom: starts at 11500 ms; no holds; fits
+segment aether: starts at 24500 ms; no holds; fits
+segment shimmer: starts at 39000 ms; no holds; fits
+segment closing: starts at 52000 ms; no holds; fits
+narration track media/narration.wav: 63000 ms

@@ -1,0 +1,9 @@
+imported closing_voice from closing_voice.wav: 9520 ms, estimated 7900 ms
+unchanged opening_voice (opening_voice.wav)
+unchanged the_anchor_voice (the_anchor_voice.wav)
+unchanged bass_morph_voice (bass_morph_voice.wav)
+segment opening: starts at 0 ms; no holds; fits
+segment the_anchor: starts at 8168 ms; no holds; fits
+segment bass_morph: starts at 23096 ms; no holds; fits
+segment closing: starts at 38324 ms; no holds; fits
+narration track media/narration.wav: 47844 ms

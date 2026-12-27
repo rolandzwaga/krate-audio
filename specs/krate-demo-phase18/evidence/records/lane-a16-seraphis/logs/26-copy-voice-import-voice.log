@@ -1,0 +1,8 @@
+imported opening_voice from opening_voice.wav: 8760 ms, estimated 7800 ms
+warning opening_voice: voice_ends_with_silence: the file ends with 1146 ms of silence, which counts as speech time
+segment opening: starts at 0 ms; no holds; fits
+segment bloom: starts at 11500 ms; no holds; fits
+segment aether: starts at 24500 ms; no holds; fits
+segment shimmer: starts at 39000 ms; no holds; fits
+segment closing: starts at 52000 ms; no holds; fits
+narration track media/narration.wav: 63000 ms

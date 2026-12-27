@@ -1,0 +1,30 @@
+project F:\tmp\krate-demo-phase16\seraphis\lane-a16\project
+current demo-file demo.json
+current plugin-metadata metadata/plugin-metadata.json
+current plugin-build metadata/plugin-build.json
+current validation-report validation/validation-report.json
+current execution-log:aether execution/segments/aether/execution-log.json
+current execution-log:bloom execution/segments/bloom/execution-log.json
+current execution-log:closing execution/segments/closing/execution-log.json
+current execution-log:opening execution/segments/opening/execution-log.json
+current execution-log:shimmer execution/segments/shimmer/execution-log.json
+current screen-recording:aether media/segments/aether/screen-recording.mkv
+current screen-recording:bloom media/segments/bloom/screen-recording.mkv
+current screen-recording:closing media/segments/closing/screen-recording.mkv
+current screen-recording:opening media/segments/opening/screen-recording.mkv
+current screen-recording:shimmer media/segments/shimmer/screen-recording.mkv
+current plugin-audio:aether media/segments/aether/plugin-audio.wav
+current plugin-audio:bloom media/segments/bloom/plugin-audio.wav
+current plugin-audio:closing media/segments/closing/plugin-audio.wav
+current plugin-audio:opening media/segments/opening/plugin-audio.wav
+current plugin-audio:shimmer media/segments/shimmer/plugin-audio.wav
+current voice-audio:aether_voice voice/aether_voice.wav
+current voice-audio:bloom_voice voice/bloom_voice.wav
+current voice-audio:closing_voice voice/closing_voice.wav
+current voice-audio:opening_voice voice/opening_voice.wav
+current voice-audio:shimmer_voice voice/shimmer_voice.wav
+current narration-track media/narration.wav
+current subtitles media/subtitles.srt
+current assembly-config render/assembly.json
+current final-video render/final-demo.mp4
+summary: current 28, modified 0, missing 0, stale 0, not-recorded 0

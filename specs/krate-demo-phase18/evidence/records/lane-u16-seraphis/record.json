@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "lane": "u16",
+  "plugin": "seraphis",
+  "head": "bbeb06b0e01d726012aaa593e3fd3365003a2157",
+  "videoSha256": "e55e91de4a0dffe749e8897600d8b51a2f9e8802e5a117b67b53bb0bbec12e67",
+  "questions": [
+    "Would someone who does not know the plugin understand what is shown?",
+    "Is everything that is said about the plugin correct?",
+    "Do picture and sound show what the voice is talking about at that moment?",
+    "Is the plugin's own interface clearly visible, and its sound clearly audible?",
+    "Are the voice and the subtitles easy to follow?",
+    "Do you accept this as the first prototype's demonstration?"
+  ],
+  "answers": [
+    "yes",
+    "yes",
+    "yes",
+    "yes",
+    "yes",
+    "yes"
+  ],
+  "pass": true,
+  "keptCopy": null
+}
