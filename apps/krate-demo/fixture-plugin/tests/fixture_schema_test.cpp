@@ -222,9 +222,10 @@ TEST_CASE("KrateDemoFixture_SchemaStableWithAndWithoutEditor", "[krate-demo][fix
     guard.requireClean();
 }
 
-// FR-005: the Presentation_* helpers accept the schema and the capabilities; schemaRevision 3 (phase 17 FR-056); the
-// capability set and each element's actions list, in add. §4.3 order, are the expected ones. The helpers check
-// only a subset (isActionAllowedForType), so the equality is what catches a dropped action.
+// FR-005: the Presentation_* helpers accept the schema and the capabilities; schemaRevision 4 and the three styles
+// (specs/krate-demo-phase23 FR-008, FR-010), the default first; the capability set and each element's actions list, in
+// add. §4.3 order, are the expected ones. The helpers check only a subset (isActionAllowedForType), so the equality is
+// what catches a dropped action.
 TEST_CASE("KrateDemoFixture_SchemaValidatesAgainstHelpers", "[krate-demo][fixture][schema]") {
     FixtureDs7DeltaGuard guard(Ds7Mode::ViolationsOnly);   // reads the schema and the capabilities only
     FixtureSession session;
@@ -246,7 +247,10 @@ TEST_CASE("KrateDemoFixture_SchemaValidatesAgainstHelpers", "[krate-demo][fixtur
         REQUIRE_FALSE(failure.has_value());
     }
 
-    CHECK(schema.schemaRevision == 3);   // phase 17 FR-056
+    CHECK(schema.schemaRevision == 4);   // phase 23 FR-010
+    const std::vector<std::string> expectedStyles{"demo_focus", "measure_dark", "measure_light"};
+    CHECK(schema.highlightStyles == expectedStyles);
+    CHECK(capabilities.highlightStyles == expectedStyles);
     CHECK(schema.capabilities == expectedCapabilities());
     CHECK(capabilities.capabilities == expectedCapabilities());
 

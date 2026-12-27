@@ -207,10 +207,16 @@ inline constexpr std::array<OracleElement, 14> kOracleSections{{
 [[nodiscard]] std::optional<VSTGUI::CRect> expectedRectIfShown(PresentationSession& session,
                                                                std::string_view elementId);
 
-/// The rectangles of the highlight views in the frame, in design coordinates and child order.
+/// The element's rectangle of each highlight view in the frame, in design coordinates and child order. A look can draw
+/// more than its element.
 [[nodiscard]] std::vector<VSTGUI::CRect> overlayRects(VSTGUI::CFrame* frame);
-/// Highlight views and tooltip views together: 0 = nothing of the Presentation API is left in the frame.
+/// Highlight views and tooltip views together: 0 = nothing of the Presentation API is left in the frame. The darkness
+/// around highlights counts only when it is left without a highlight.
 [[nodiscard]] std::size_t overlayCount(VSTGUI::CFrame* frame);
+/// The views that draw a highlight or the darkness around it, in child order.
+[[nodiscard]] std::vector<VSTGUI::CView*> highlightAndShadeViews(VSTGUI::CFrame* frame);
+/// How often the open editor's overlays have asked for a redraw (PresentationEditor::overlayRedraws).
+[[nodiscard]] std::uint64_t overlayRedraws(PresentationSession& session);
 /// The API tooltip that shows, or nullptr. REQUIREs at most one.
 [[nodiscard]] Presentation::PresentationTooltipView* tooltipView(VSTGUI::CFrame* frame);
 
@@ -247,7 +253,10 @@ struct RenderedFrame {
 };
 
 /// Draws the whole frame with its overlays into memory, in design coordinates times `scale`. Independent of the window.
-[[nodiscard]] RenderedFrame renderFrame(VSTGUI::CFrame* frame, double scale = 1.0);
+/// With `partAgain` (design coordinates) it then draws onto the same bitmap once more, with every child's clip bounded by
+/// that rectangle, as a container does for an update region.
+[[nodiscard]] RenderedFrame renderFrame(VSTGUI::CFrame* frame, double scale = 1.0,
+                                        const std::optional<VSTGUI::CRect>& partAgain = std::nullopt);
 /// REQUIREs that the pixel exists.
 [[nodiscard]] VSTGUI::CColor pixelAt(const RenderedFrame& rendered, int x, int y);
 

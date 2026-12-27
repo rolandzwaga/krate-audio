@@ -5,6 +5,7 @@
 
 #include "presentation_oracle.h"
 
+#include "presentation/helper/presentation_highlight_styles.h"
 #include "ui/cloud_view.h"
 #include "ui/drawer_container.h"
 #include "ui/icon_segment_button.h"
@@ -30,7 +31,7 @@
 #include <deque>
 #include <iterator>
 #include <map>
-#include <set>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -224,12 +225,24 @@ template <class T>
            std::abs(a.right - b.right) <= kRectTolerance && std::abs(a.bottom - b.bottom) <= kRectTolerance;
 }
 
-/// Which elements carry a drawn highlight: the one whose shown part it covers. Controls of different pages can lie at
-/// the same place, so one on the selected page goes first.
-[[nodiscard]] std::set<const LiveElement*> highlightedElements(VSTGUI::CFrame* frame,
-                                                               const std::vector<LiveElement>& elements) {
-    std::set<const LiveElement*> owners;
-    for (const VSTGUI::CRect& rect : overlayRects(frame)) {
+/// The style's name for what a highlight view draws. The one thing here that the plugin's own table answers.
+[[nodiscard]] std::string styleOf(const Presentation::PresentationHighlightView& highlight) {
+    const auto styles = Presentation::highlightStyles();
+    const auto style = std::ranges::find(styles, highlight.look(), &Presentation::HighlightStyle::look);
+    REQUIRE(style != styles.end());
+    return std::string(style->name);
+}
+
+/// Which elements carry a drawn highlight, and its style: the one whose shown part it covers. Controls of different
+/// pages can lie at the same place, so one on the selected page goes first.
+[[nodiscard]] std::map<const LiveElement*, std::string> highlightedElements(const VSTGUI::CFrame* frame,
+                                                                            const std::vector<LiveElement>& elements) {
+    std::map<const LiveElement*, std::string> owners;
+    for (const auto* highlight : childrenOfFrame<Presentation::PresentationHighlightView>(frame)) {
+        if (!highlight->isVisible()) {
+            continue;
+        }
+        const VSTGUI::CRect& rect = highlight->elementRect();
         const LiveElement* owner = nullptr;
         for (const LiveElement& element : elements) {
             if (sameRect(element.shownPart, rect) && !owners.contains(&element) &&
@@ -241,7 +254,7 @@ template <class T>
                                << " covers the shown part of no element");
         CHECK(owner != nullptr);
         if (owner != nullptr) {
-            owners.insert(owner);
+            owners.emplace(owner, styleOf(*highlight));
         }
     }
     return owners;
@@ -426,8 +439,8 @@ void appendOverlayEntries(const VSTGUI::CFrame& frame, std::vector<FrameListEntr
     for (std::uint32_t i = 1; i < count; ++i) {  // 0 is the root of the template
         const VSTGUI::CView* const child = frame.getView(i);
         std::string_view reason;
-        if (dynamic_cast<const Presentation::PresentationHighlightView*>(child) != nullptr) {
-            reason = "a highlight of the Presentation API";
+        if (child != nullptr && isHighlightOverlay(*child)) {
+            reason = "a highlight of the Presentation API, or its darkness";
         } else if (dynamic_cast<const Presentation::PresentationTooltipView*>(child) != nullptr) {
             reason = "a tooltip of the Presentation API";
         } else if (dynamic_cast<const Krate::Plugins::PresetBrowserView*>(child) != nullptr) {
@@ -487,15 +500,25 @@ std::vector<VSTGUI::CRect> overlayRects(VSTGUI::CFrame* frame) {
     std::vector<VSTGUI::CRect> rects;
     for (const auto* highlight : childrenOfFrame<Presentation::PresentationHighlightView>(frame)) {
         if (highlight->isVisible()) {
-            rects.push_back(highlight->getViewSize());
+            rects.push_back(highlight->elementRect());
         }
     }
     return rects;
 }
 
+bool isHighlightOverlay(const VSTGUI::CView& view) {
+    return dynamic_cast<const Presentation::PresentationHighlightView*>(&view) != nullptr ||
+           dynamic_cast<const Presentation::PresentationShadeView*>(&view) != nullptr;
+}
+
+std::size_t highlightOverlayCount(VSTGUI::CFrame* frame) {
+    const std::vector<VSTGUI::CView*> children = childrenOfFrame<VSTGUI::CView>(frame);
+    return static_cast<std::size_t>(
+        std::ranges::count_if(children, [](const VSTGUI::CView* child) { return isHighlightOverlay(*child); }));
+}
+
 std::size_t overlayCount(VSTGUI::CFrame* frame) {
-    return childrenOfFrame<Presentation::PresentationHighlightView>(frame).size() +
-           childrenOfFrame<Presentation::PresentationTooltipView>(frame).size();
+    return highlightOverlayCount(frame) + childrenOfFrame<Presentation::PresentationTooltipView>(frame).size();
 }
 
 Presentation::PresentationTooltipView* tooltipView(VSTGUI::CFrame* frame) {
@@ -516,7 +539,7 @@ Presentation::PresentationState readViews(PresentationSession& session, WhichEdi
     for (const OracleElement& element : kOracleElements) {
         elements.push_back(locate(tree, element));
     }
-    const std::set<const LiveElement*> highlighted = highlightedElements(frame, elements);
+    const std::map<const LiveElement*, std::string> highlighted = highlightedElements(frame, elements);
     const LiveElement* const withTooltip = tooltipOwner(frame, elements, tree.area);
 
     Presentation::PresentationState state;  // without a selectedTab: every tab has a parent (DS2)
@@ -534,8 +557,8 @@ Presentation::PresentationState readViews(PresentationSession& session, WhichEdi
         } else if (element.type == ElementType::Popup) {
             entry.state.open = isPopupOpen(frame, live);
         }
-        if (highlighted.contains(&live)) {
-            entry.state.highlighted = Presentation::HighlightState{.style = "demo_focus", .persistent = true};
+        if (const auto highlight = highlighted.find(&live); highlight != highlighted.end()) {
+            entry.state.highlighted = Presentation::HighlightState{.style = highlight->second, .persistent = true};
         }
         if (element.hasTooltip) {
             Presentation::ElementStateEntry tooltip;
@@ -640,23 +663,42 @@ void userPressPresets(PresentationSession& session, WhichEditor which) {
 
 namespace {
 
-[[nodiscard]] RenderedFrame renderOnce(VSTGUI::CFrame* frame, double scale) {
-    const VSTGUI::CPoint size = templateRoot(frame).getViewSize().getSize();
-    // The frame's children, not the frame: they are in design coordinates, the frame's own transform is the zoom.
-    const auto bitmap = VSTGUI::renderBitmapOffscreen(size, scale, [frame](VSTGUI::CDrawContext& context) {
-        const std::uint32_t count = frame->getNbViews();
-        for (std::uint32_t i = 0; i < count; ++i) {
-            VSTGUI::CView* const child = frame->getView(i);
-            if (child == nullptr || !child->isVisible()) {
+/// The frame's children, not the frame: they are in design coordinates, the frame's own transform is the zoom.
+void drawChildren(VSTGUI::CFrame* frame, VSTGUI::CDrawContext& context, const std::optional<VSTGUI::CRect>& part) {
+    const std::uint32_t count = frame->getNbViews();
+    for (std::uint32_t i = 0; i < count; ++i) {
+        VSTGUI::CView* const child = frame->getView(i);
+        if (child == nullptr || !child->isVisible()) {
+            continue;
+        }
+        VSTGUI::CRect rect = child->getViewSize();
+        if (part.has_value()) {
+            rect.bound(*part);
+            if (rect.isEmpty()) {
                 continue;
             }
-            const VSTGUI::CRect rect = child->getViewSize();
-            const float alpha = context.getGlobalAlpha();
-            context.setClipRect(rect);
-            context.setGlobalAlpha(alpha * child->getAlphaValue());
-            child->drawRect(&context, rect);
-            context.setGlobalAlpha(alpha);
-            context.resetClipRect();
+        }
+        const float alpha = context.getGlobalAlpha();
+        context.setClipRect(rect);
+        context.setGlobalAlpha(alpha * child->getAlphaValue());
+        child->drawRect(&context, rect);
+        context.setGlobalAlpha(alpha);
+        context.resetClipRect();
+    }
+}
+
+[[nodiscard]] VSTGUI::CRect onWholePixels(const VSTGUI::CRect& rect, double scale) {
+    const auto snapped = [scale](double edge) { return std::round(edge * scale) / scale; };
+    return {snapped(rect.left), snapped(rect.top), snapped(rect.right), snapped(rect.bottom)};
+}
+
+[[nodiscard]] RenderedFrame renderOnce(VSTGUI::CFrame* frame, double scale,
+                                       const std::optional<VSTGUI::CRect>& partAgain) {
+    const VSTGUI::CPoint size = templateRoot(frame).getViewSize().getSize();
+    const auto bitmap = VSTGUI::renderBitmapOffscreen(size, scale, [&](VSTGUI::CDrawContext& context) {
+        drawChildren(frame, context, std::nullopt);
+        if (partAgain.has_value()) {
+            drawChildren(frame, context, onWholePixels(*partAgain, scale));
         }
     });
     REQUIRE(bitmap.get() != nullptr);
@@ -686,13 +728,13 @@ namespace {
 // The GPU rasteriser is not exactly repeatable: of 12 renders of an editor that nothing touched, one had two
 // antialiased edge pixels 3 levels off, and the next was as before (zoom 200 %). So a picture counts only when two
 // renders in a row are equal in every pixel. What the editor really shows is in every render and is never dropped.
-RenderedFrame renderFrame(VSTGUI::CFrame* frame, double scale) {
+RenderedFrame renderFrame(VSTGUI::CFrame* frame, double scale, const std::optional<VSTGUI::CRect>& partAgain) {
     constexpr int kAttempts = 6;
-    RenderedFrame previous = renderOnce(frame, scale);
+    RenderedFrame previous = renderOnce(frame, scale, partAgain);
     for (int attempt = 1;; ++attempt) {
         INFO("no two equal renders in a row yet");
         REQUIRE(attempt < kAttempts);
-        RenderedFrame next = renderOnce(frame, scale);
+        RenderedFrame next = renderOnce(frame, scale, partAgain);
         if (next.pixels == previous.pixels) {
             return next;
         }

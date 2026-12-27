@@ -55,6 +55,7 @@ inline double programGain(Steinberg::Vst::ParamValue normalizedProgram) {
 
 // The schema revision the fixture publishes (FR-005, DS11). 2: specs/krate-demo-phase12 FR-058 and FR-060 (the plugin
 // id, the related parameter, the panel and the scroll container). 3: specs/krate-demo-phase17 FR-056 (the section).
-inline constexpr std::int64_t kFixtureSchemaRevision = 3;
+// 4: specs/krate-demo-phase23 FR-010 (the measuring styles).
+inline constexpr std::int64_t kFixtureSchemaRevision = 4;
 
 } // namespace Krate::DemoFixture

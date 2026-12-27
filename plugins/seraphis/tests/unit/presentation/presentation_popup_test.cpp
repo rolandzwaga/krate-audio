@@ -571,7 +571,7 @@ void checkOverlaysBelowBrowser(PresentationSession& session, std::size_t expecte
         if (child == browser) {
             break;  // later children are drawn above it
         }
-        if (dynamic_cast<const Presentation::PresentationHighlightView*>(child) != nullptr ||
+        if (isHighlightOverlay(*child) ||
             dynamic_cast<const Presentation::PresentationTooltipView*>(child) != nullptr) {
             ++below;
         }

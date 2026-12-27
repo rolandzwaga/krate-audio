@@ -1309,12 +1309,12 @@ TEST_CASE("Seraphis_PresentationSetState", "[seraphis][presentation]") {
 
         SECTION("a wrong schema revision") {
             const Presentation::StateChangeResponse response =
-                session.setState({.changes = changes, .schemaRevision = 2});
+                session.setState({.changes = changes, .schemaRevision = 3});
             REQUIRE(response.status == OperationStatus::Failed);
             const Presentation::PresentationError error = must(response.error);
             CHECK(error.code == ErrorCode::SchemaRevisionMismatch);
-            CHECK(must(error.expectedSchemaRevision) == 2);
-            CHECK(must(error.actualSchemaRevision) == 1);
+            CHECK(must(error.expectedSchemaRevision) == 3);
+            CHECK(must(error.actualSchemaRevision) == 2);
             checkResults(response.results, changes,
                          {ChangeOutcome::NotApplied, ChangeOutcome::NotApplied, ChangeOutcome::NotApplied});
             session.drain();
@@ -1574,7 +1574,7 @@ TEST_CASE("Seraphis_PresentationSchemaChanged", "[seraphis][presentation]") {
     INFO(documents.front());
     const nlohmann::json expected = {{"type", "schema_changed"},
                                      {"sequence", earlier.back().sequence + 1},
-                                     {"schemaRevision", 1},
+                                     {"schemaRevision", 2},
                                      {"schemaGeneration", 2}};
     const bool equal = nlohmann::json::parse(documents.front()) == expected;
     CHECK(equal);
@@ -1582,10 +1582,10 @@ TEST_CASE("Seraphis_PresentationSchemaChanged", "[seraphis][presentation]") {
     CHECK(session.takeEvents().empty());
 
     const Presentation::PresentationSchema schema = must(session.schema().result);
-    CHECK(schema.schemaRevision == 1);
+    CHECK(schema.schemaRevision == 2);
     CHECK(schema.schemaGeneration == 2);
     const Presentation::StateReport report = must(session.state().result);
-    CHECK(report.schemaRevision == 1);
+    CHECK(report.schemaRevision == 2);
     CHECK(report.schemaGeneration == 2);
 
     // A request guarded with the old number is refused, with both values.
@@ -1608,7 +1608,7 @@ TEST_CASE("Seraphis_PresentationSchemaChanged", "[seraphis][presentation]") {
     // One guarded with the current numbers is not.
     const Presentation::ActionRequest guardedWithNew{.elementId = std::string(kGain),
                                                      .action = ActionType::ClearHighlight,
-                                                     .schemaRevision = 1,
+                                                     .schemaRevision = 2,
                                                      .schemaGeneration = 2};
     const OperationId after = accepted(session.perform(guardedWithNew));
     session.drain();

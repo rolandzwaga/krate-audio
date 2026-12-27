@@ -26,6 +26,7 @@
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <cmath>
 #include <cstdio>
@@ -104,6 +105,9 @@ constexpr std::string_view kTabId = "main_tab";
 constexpr std::string_view kPopupId = "main_tab.mode_popup";
 constexpr std::string_view kControlId = "main_tab.level";
 
+// The default and the two measuring styles (specs/krate-demo-phase23 FR-008).
+constexpr std::array<std::string_view, 3> kStyles{"demo_focus", "measure_dark", "measure_light"};
+
 // What the double remembers of one controller. A new controller starts with a new one.
 struct PresentationInstance {
     const void* owner = nullptr; // the controller; nullptr: none is initialized
@@ -178,7 +182,7 @@ template <typename T>
     Pres::PresentationCapabilities capabilities;
     capabilities.pluginId = "test_double";
     capabilities.capabilities = defaultCapabilities();
-    capabilities.highlightStyles = {"demo_focus"};
+    capabilities.highlightStyles.assign(kStyles.begin(), kStyles.end());
     capabilities.maxHighlights = 4;
     capabilities.editorIndependentOperations = {
         Operation::NegotiatePresentationVersion, Operation::GetPresentationCapabilities,
@@ -220,7 +224,7 @@ template <typename T>
     schema.actionTypes = {ActionType::Select, ActionType::Open, ActionType::Close, ActionType::Highlight,
                           ActionType::ClearHighlight};
     schema.capabilities = defaultCapabilities();
-    schema.highlightStyles = {"demo_focus"};
+    schema.highlightStyles.assign(kStyles.begin(), kStyles.end());
     Pres::SchemaResponse response;
     response.result = std::move(schema);
     return response;

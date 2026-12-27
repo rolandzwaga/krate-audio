@@ -175,11 +175,11 @@ void checkTooMany(const Presentation::OperationRecord& record) {
 }
 
 /// The highlight views in child order, so entry i belongs to entry i of overlayRects().
-[[nodiscard]] std::vector<VSTGUI::CView*> highlightViews(VSTGUI::CFrame& frame) {
-    std::vector<VSTGUI::CView*> views;
+[[nodiscard]] std::vector<const Presentation::PresentationHighlightView*> highlightViews(VSTGUI::CFrame& frame) {
+    std::vector<const Presentation::PresentationHighlightView*> views;
     frame.forEachChild([&views](VSTGUI::CView* child) {
-        if (dynamic_cast<Presentation::PresentationHighlightView*>(child) != nullptr) {
-            views.push_back(child);
+        if (const auto* const view = dynamic_cast<const Presentation::PresentationHighlightView*>(child)) {
+            views.push_back(view);
         }
     });
     return views;
@@ -429,7 +429,7 @@ TEST_CASE("Profundum_PresentationHighlightRects", "[profundum][presentation]") {
                     INFO("zoom " << percent << " %, content scale " << contentScale);
                     const double factor = percent / 100.0 * static_cast<double>(contentScale);
                     const std::vector<VSTGUI::CRect> overlays = overlayRects(&frame);
-                    const std::vector<VSTGUI::CView*> views = highlightViews(frame);
+                    const std::vector<const Presentation::PresentationHighlightView*> views = highlightViews(frame);
                     REQUIRE(overlays.size() == count);
                     REQUIRE(views.size() == count);
                     for (std::size_t i = 0; i < count; ++i) {
@@ -443,8 +443,8 @@ TEST_CASE("Profundum_PresentationHighlightRects", "[profundum][presentation]") {
                                                           });
                         CHECK(overlay != overlays.end());
                         if (overlay != overlays.end()) {
-                            const VSTGUI::CView* view = views[static_cast<std::size_t>(overlay - overlays.begin())];
-                            const VSTGUI::CRect window = view->translateToGlobal(view->getViewSize());
+                            const auto* const view = views[static_cast<std::size_t>(overlay - overlays.begin())];
+                            const VSTGUI::CRect window = view->translateToGlobal(view->elementRect());
                             const VSTGUI::CRect expectedWindow(expected.left * factor, expected.top * factor,
                                                                expected.right * factor, expected.bottom * factor);
                             INFO("in window pixels " << textOf(window) << ", expected " << textOf(expectedWindow));

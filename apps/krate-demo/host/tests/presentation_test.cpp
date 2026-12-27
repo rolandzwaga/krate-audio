@@ -512,6 +512,19 @@ TEST_CASE("KrateDemoHost_PresentationSchemaCache", "[krate-demo][host][presentat
     CHECK(reloaded.selfCheck());
 }
 
+// specs/krate-demo-phase23 FR-008: the double's own answers name the default style and the two measuring styles.
+TEST_CASE("KrateDemoHost_PresentationDoubleStyles", "[krate-demo][host][presentation]")
+{
+    HostSessionFixture fx("PresentationDoubleStyles");
+    (void)loadScriptedDouble(fx);
+
+    const json expected = json::array({"demo_focus", "measure_dark", "measure_light"});
+    CHECK(responseOf(fx, kGetSchema, json::object()).at("highlightStyles") == expected);
+    const json capabilities = fx.call(kGetCapabilities, validParams(kGetCapabilities));
+    REQUIRE(capabilities.contains("response"));
+    CHECK(capabilities.at("response").at("highlightStyles") == expected);
+}
+
 // ==============================================================================
 // SC-002: the eight operations (FR-009, FR-010, FR-013)
 // ==============================================================================

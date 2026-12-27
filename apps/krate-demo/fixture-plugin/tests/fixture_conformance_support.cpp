@@ -63,7 +63,8 @@ constexpr std::string_view kTonePanel = "controls.tone_panel";
 constexpr std::string_view kScrollArea = "about.scroll_area";
 constexpr std::string_view kNotesRegion = "about.notes_region";
 
-// Written by hand: the fixture's one tooltip text and its one highlight style.
+// Written by hand: the fixture's one tooltip text and its default highlight style. The probe compares what readViews says
+// with the state only while no other style is asked for.
 constexpr std::string_view kGainTooltipText = "Gain: the output level";
 constexpr std::string_view kHighlightStyle = "demo_focus";
 
@@ -960,6 +961,11 @@ void runNegatives(std::span<const Negative> negatives) {
             INFO("expected " << negative.expectedCheck << " [" << negative.expectedElement << "], found:\n"
                              << findingsText(report));
             CHECK(found);
+            if (negative.nothingElse)
+                CHECK(std::all_of(report.findings.begin(), report.findings.end(),
+                                  [&negative](const TestSupport::ConformanceFinding& finding) {
+                                      return finding.check == negative.expectedCheck;
+                                  }));
         }
     }
 }

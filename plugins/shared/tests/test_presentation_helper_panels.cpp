@@ -10,6 +10,7 @@
 
 #include "presentation_helper_editor.h"
 
+#include "presentation/helper/presentation_highlight_styles.h"
 #include "presentation/helper/presentation_overlays.h"
 #include "presentation/helper/presentation_test_seams.h"
 #include "presentation/presentation_contract.h"
@@ -123,28 +124,32 @@ void checkRect(const CRect& actual, const CRect& expected) {
     CHECK(same);
 }
 
-/// The rectangles of the overlays of one class that are drawn; a hidden one is not.
+/// The overlays of one class that are drawn; a hidden one is not.
 template <typename Overlay>
-[[nodiscard]] std::vector<CRect> drawnOverlays(const VSTGUI::CFrame& frame) {
-    std::vector<CRect> rects;
-    frame.forEachChild([&rects](VSTGUI::CView* child) {
+[[nodiscard]] std::vector<const Overlay*> drawnOverlays(const VSTGUI::CFrame& frame) {
+    std::vector<const Overlay*> drawn;
+    frame.forEachChild([&drawn](VSTGUI::CView* child) {
         const auto* const overlay = dynamic_cast<const Overlay*>(child);
         if (overlay != nullptr && overlay->isVisible()) {
-            rects.push_back(overlay->getViewSize());
+            drawn.push_back(overlay);
         }
     });
-    return rects;
+    return drawn;
 }
 
-/// Exactly one highlight is drawn, at `expected`; none when that is empty.
+/// Exactly one highlight is drawn, on the element's shown part `expected`; none when that is empty. The view itself is
+/// larger by what its look draws outside the element.
 void checkHighlightDrawn(const VSTGUI::CFrame& frame, const CRect& expected) {
-    const std::vector<CRect> drawn = drawnOverlays<PresentationHighlightView>(frame);
+    const std::vector<const PresentationHighlightView*> drawn = drawnOverlays<PresentationHighlightView>(frame);
     if (expected.isEmpty()) {
         CHECK(drawn.empty());
         return;
     }
     REQUIRE(drawn.size() == 1);
-    checkRect(drawn.front(), expected);
+    const PresentationHighlightView& highlight = *drawn.front();
+    checkRect(highlight.elementRect(), expected);
+    const double reach = highlightReach(highlight.look());
+    checkRect(highlight.getViewSize(), CRect(expected).extend(reach, reach));
 }
 
 // ==============================================================================

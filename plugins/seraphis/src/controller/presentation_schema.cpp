@@ -363,7 +363,7 @@ bool isUpdateCheckButton(const VSTGUI::CView& view) { return isA<Krate::Plugins:
 
 const Presentation::ElementTable& presentationTable() noexcept {
     static constexpr Presentation::ElementTable kTable{.pluginId = "seraphis",
-                                                       .schemaRevision = 1,
+                                                       .schemaRevision = 2,
                                                        .capabilities = presentationCapabilitySet(),
                                                        .maxHighlights = 8,
                                                        .look = {},  // editor.uidesc has the default names

@@ -6,7 +6,12 @@
 
 #include "presentation_oracle.h"
 
+#include "presentation_test_access.h"
 #include "ui_tree_helpers.h"
+
+#include "presentation/helper/presentation_editor.h"
+#include "presentation/helper/presentation_highlight_styles.h"
+#include "presentation/helper/presentation_service.h"
 
 #include "ui/adsr_display.h"
 #include "ui/editor_zoom.h"
@@ -40,8 +45,10 @@
 #include <fstream>
 #include <iterator>
 #include <map>
+#include <memory>
 #include <optional>
 #include <set>
+#include <span>
 #include <string>
 #include <string_view>
 #include <typeinfo>
@@ -403,15 +410,24 @@ template <class T>
            std::abs(a.right - b.right) <= kRectTolerance && std::abs(a.bottom - b.bottom) <= kRectTolerance;
 }
 
-/// Which elements carry a visible highlight view: the one with its rectangle, a shown one before a hidden one.
-[[nodiscard]] std::set<const LiveElement*> highlightedElements(const VSTGUI::CFrame* frame,
-                                                               const std::vector<LiveElement>& elements) {
-    std::set<const LiveElement*> owners;
+/// The name of the look that the view draws.
+[[nodiscard]] std::string styleOf(const Presentation::PresentationHighlightView& highlight) {
+    const std::span<const Presentation::HighlightStyle> styles = Presentation::highlightStyles();
+    const auto style = std::ranges::find(styles, highlight.look(), &Presentation::HighlightStyle::look);
+    REQUIRE(style != styles.end());
+    return std::string(style->name);
+}
+
+/// Which elements carry a visible highlight view, and its style: the element with its rectangle, a shown one before a
+/// hidden one.
+[[nodiscard]] std::map<const LiveElement*, std::string> highlightedElements(const VSTGUI::CFrame* frame,
+                                                                            const std::vector<LiveElement>& elements) {
+    std::map<const LiveElement*, std::string> owners;
     for (const auto* highlight : childrenOfFrame<Presentation::PresentationHighlightView>(frame)) {
         if (!highlight->isVisible()) {
             continue;
         }
-        const VSTGUI::CRect& rect = highlight->getViewSize();
+        const VSTGUI::CRect& rect = highlight->elementRect();
         const LiveElement* owner = nullptr;
         for (const LiveElement& element : elements) {
             if (sameRect(element.rect, rect) && !owners.contains(&element) &&
@@ -423,11 +439,23 @@ template <class T>
                                     << " is the rectangle of no element");
         CHECK(owner != nullptr);
         if (owner != nullptr) {
-            owners.insert(owner);
+            owners.emplace(owner, styleOf(*highlight));
         }
     }
     return owners;
 }
+
+/// PresentationTestAccess has no row for the served editor, and only that object counts the redraws. An explicit
+/// instantiation may name a private member: this one reaches PresentationService::editor_ and nothing else.
+struct ServedEditorTag {
+    using Member = std::unique_ptr<Presentation::PresentationEditor> Presentation::PresentationService::*;
+    friend Member memberOf(ServedEditorTag);
+};
+template <class Tag, typename Tag::Member Value>
+struct PrivateMember {
+    friend typename Tag::Member memberOf(Tag) { return Value; }
+};
+template struct PrivateMember<ServedEditorTag, &Presentation::PresentationService::editor_>;
 
 void appendWithoutSpaces(std::string& out, const std::string& text) {
     for (const char c : text) {
@@ -592,6 +620,8 @@ void appendOverlayEntries(const VSTGUI::CFrame& frame, std::vector<FrameListEntr
         std::string_view reason;
         if (dynamic_cast<const Presentation::PresentationHighlightView*>(child) != nullptr) {
             reason = "a highlight of the Presentation API";
+        } else if (dynamic_cast<const Presentation::PresentationShadeView*>(child) != nullptr) {
+            reason = "the darkness around the highlights of the Presentation API";
         } else if (dynamic_cast<const Presentation::PresentationTooltipView*>(child) != nullptr) {
             reason = "a tooltip of the Presentation API";
         } else if (dynamic_cast<const Krate::Plugins::PresetBrowserView*>(child) != nullptr) {
@@ -648,14 +678,32 @@ std::optional<VSTGUI::CRect> expectedRectIfShown(PresentationSession& session, s
 std::vector<VSTGUI::CRect> overlayRects(VSTGUI::CFrame* frame) {
     std::vector<VSTGUI::CRect> rects;
     for (const auto* highlight : childrenOfFrame<Presentation::PresentationHighlightView>(frame)) {
-        rects.push_back(highlight->getViewSize());
+        rects.push_back(highlight->elementRect());
     }
     return rects;
 }
 
 std::size_t overlayCount(VSTGUI::CFrame* frame) {
-    return childrenOfFrame<Presentation::PresentationHighlightView>(frame).size() +
-           childrenOfFrame<Presentation::PresentationTooltipView>(frame).size();
+    const std::size_t highlights = childrenOfFrame<Presentation::PresentationHighlightView>(frame).size();
+    const std::size_t shades = childrenOfFrame<Presentation::PresentationShadeView>(frame).size();
+    return highlights + childrenOfFrame<Presentation::PresentationTooltipView>(frame).size() +
+           (highlights == 0 ? shades : 0);
+}
+
+std::vector<VSTGUI::CView*> highlightAndShadeViews(VSTGUI::CFrame* frame) {
+    std::vector<VSTGUI::CView*> views = childrenOfFrame<VSTGUI::CView>(frame);
+    std::erase_if(views, [](const VSTGUI::CView* view) {
+        return dynamic_cast<const Presentation::PresentationHighlightView*>(view) == nullptr &&
+               dynamic_cast<const Presentation::PresentationShadeView*>(view) == nullptr;
+    });
+    return views;
+}
+
+std::uint64_t overlayRedraws(PresentationSession& session) {
+    Presentation::PresentationService& service = Presentation::PresentationTestAccess::service(session.controller());
+    const Presentation::PresentationEditor* const editor = (service.*memberOf(ServedEditorTag{})).get();
+    REQUIRE(editor != nullptr);  // an editor is open
+    return editor->overlayRedraws();
 }
 
 Presentation::PresentationTooltipView* tooltipView(VSTGUI::CFrame* frame) {
@@ -668,7 +716,7 @@ Presentation::PresentationState readViews(PresentationSession& session) {
     VSTGUI::CFrame* frame = session.frame();
     const std::vector<LiveView> views = liveViews(frame);
     const std::vector<LiveElement> elements = liveElements(views);
-    const std::set<const LiveElement*> highlighted = highlightedElements(frame, elements);
+    const std::map<const LiveElement*, std::string> highlighted = highlightedElements(frame, elements);
     const LiveElement* const withTooltip = tooltipOwner(frame, elements);
 
     Presentation::PresentationState state;
@@ -678,8 +726,8 @@ Presentation::PresentationState readViews(PresentationSession& session) {
         entry.elementId = element.id;
         entry.state.visible = element.shown;
         entry.state.available = element.shown;
-        if (highlighted.contains(&element)) {
-            entry.state.highlighted = Presentation::HighlightState{.style = "demo_focus", .persistent = true};
+        if (const auto highlight = highlighted.find(&element); highlight != highlighted.end()) {
+            entry.state.highlighted = Presentation::HighlightState{.style = highlight->second, .persistent = true};
         }
         if (element.type == ElementType::Tab) {
             const auto tab = std::ranges::find_if(kTabs, [&element](const OracleTab& t) { return t.id == element.id; });
@@ -812,25 +860,45 @@ void userDismissMenu(PresentationSession& session) {
 // Offscreen rendering
 // ==============================================================================
 
-RenderedFrame renderFrame(VSTGUI::CFrame* frame, double scale) {
-    const VSTGUI::CPoint size = templateRoot(frame).getViewSize().getSize();
-    // The frame's children, not the frame: they are in design coordinates, the frame's own transform is the zoom.
-    const auto bitmap = VSTGUI::renderBitmapOffscreen(size, scale, [frame](VSTGUI::CDrawContext& context) {
-        const std::uint32_t count = frame->getNbViews();
-        for (std::uint32_t i = 0; i < count; ++i) {
-            VSTGUI::CView* child = frame->getView(i);
-            if (child == nullptr || !child->isVisible()) {
+namespace {
+
+/// The frame's children, not the frame: they are in design coordinates, the frame's own transform is the zoom. Each one
+/// gets a clip of its own, bounded by `part` when there is one, as CViewContainer::drawRect does it.
+void drawChildren(const VSTGUI::CFrame& frame, VSTGUI::CDrawContext& context,
+                  const std::optional<VSTGUI::CRect>& part) {
+    const std::uint32_t count = frame.getNbViews();
+    for (std::uint32_t i = 0; i < count; ++i) {
+        VSTGUI::CView* child = frame.getView(i);
+        if (child == nullptr || !child->isVisible()) {
+            continue;
+        }
+        VSTGUI::CRect clip = child->getViewSize();
+        if (part.has_value()) {
+            clip.bound(*part);
+            if (clip.isEmpty()) {
                 continue;
             }
-            const VSTGUI::CRect rect = child->getViewSize();
-            const float alpha = context.getGlobalAlpha();
-            context.setClipRect(rect);
-            context.setGlobalAlpha(alpha * child->getAlphaValue());
-            child->drawRect(&context, rect);
-            context.setGlobalAlpha(alpha);
-            context.resetClipRect();
         }
-    });
+        const float alpha = context.getGlobalAlpha();
+        context.setClipRect(clip);
+        context.setGlobalAlpha(alpha * child->getAlphaValue());
+        child->drawRect(&context, clip);
+        context.setGlobalAlpha(alpha);
+        context.resetClipRect();
+    }
+}
+
+}  // namespace
+
+RenderedFrame renderFrame(VSTGUI::CFrame* frame, double scale, const std::optional<VSTGUI::CRect>& partAgain) {
+    const VSTGUI::CPoint size = templateRoot(frame).getViewSize().getSize();
+    const auto bitmap =
+        VSTGUI::renderBitmapOffscreen(size, scale, [frame, &partAgain](VSTGUI::CDrawContext& context) {
+            drawChildren(*frame, context, std::nullopt);
+            if (partAgain.has_value()) {
+                drawChildren(*frame, context, partAgain);
+            }
+        });
     REQUIRE(bitmap.get() != nullptr);
     const auto access = VSTGUI::owned(VSTGUI::CBitmapPixelAccess::create(bitmap, false));
     REQUIRE(access.get() != nullptr);

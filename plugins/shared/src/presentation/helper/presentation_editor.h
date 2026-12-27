@@ -75,11 +75,16 @@ private:
     friend struct PresentationTestAccess;
     struct Internals;  // the private helpers, defined in the .cpp
 
-    // The frame owns the views of both.
+    // The frame owns the views of all three.
     struct Highlight {
-        std::size_t row;
+        std::size_t row = 0;
         HighlightEntry entry;
-        PresentationHighlightView* view;
+        PresentationHighlightView* view = nullptr;
+    };
+    struct Shade {
+        VSTGUI::CRect area;                // the design area it covers
+        std::vector<VSTGUI::CRect> clear;  // what shows of the elements it leaves out
+        PresentationShadeView* view;
     };
     struct Tooltip {
         std::size_t row;
@@ -100,7 +105,8 @@ private:
     std::vector<std::string> tooltipTexts_;  // by row, read once in the constructor
     PresentationBindings bindings_;
     PresentationMenus menus_;
-    std::vector<Highlight> highlights_;
+    std::vector<Highlight> highlights_;  // the lowest in the frame first
+    std::optional<Shade> shade_;         // while an element in the look Spotlight shows
     std::optional<Tooltip> tooltip_;
     std::uint64_t overlayRedraws_ = 0;
 };

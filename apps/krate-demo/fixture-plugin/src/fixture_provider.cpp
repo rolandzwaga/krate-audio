@@ -62,6 +62,8 @@ constexpr std::string_view kPluginId = "fixture_probe";
 constexpr std::string_view kPluginId = "fixture";
 #endif
 constexpr std::string_view kDefaultStyle = "demo_focus";
+// The default first, then the two that fill the element (specs/krate-demo-phase23 FR-008; FixtureHighlightOverlay).
+constexpr std::array<std::string_view, 3> kHighlightStyles{kDefaultStyle, "measure_dark", "measure_light"};
 constexpr std::int64_t kSchemaGeneration = 1;
 // Fewer than the elements that allow highlight (eight, ten in the probe build), so the limit can be reached.
 constexpr std::int64_t kMaxHighlights = 4;
@@ -308,7 +310,7 @@ void closePopupIn(FixtureViewHost& host, std::size_t index) {
             schema.actionTypes.push_back(static_cast<ActionType>(a));   // the union, in enum order
     }
     schema.capabilities = fixtureCapabilities();
-    schema.highlightStyles.emplace_back(kDefaultStyle);
+    schema.highlightStyles.assign(kHighlightStyles.begin(), kHighlightStyles.end());
     return schema;
 }
 
@@ -554,7 +556,7 @@ Presentation::CapabilitiesResponse FixtureProvider::getPresentationCapabilities(
         Presentation::PresentationCapabilities capabilities;
         capabilities.pluginId = std::string(kPluginId);
         capabilities.capabilities = fixtureCapabilities();
-        capabilities.highlightStyles.emplace_back(kDefaultStyle);
+        capabilities.highlightStyles.assign(kHighlightStyles.begin(), kHighlightStyles.end());
         capabilities.maxHighlights = kMaxHighlights;
         capabilities.editorIndependentOperations = {
             PresentationOperation::NegotiatePresentationVersion, PresentationOperation::GetPresentationCapabilities,
@@ -693,7 +695,7 @@ FixtureProvider::performPresentationAction(const Presentation::ActionRequest& re
                                      request.elementId, request.action));
         // 6: argument values (a declared style).
         if (request.arguments.has_value() && request.arguments->style.has_value() &&
-            *request.arguments->style != kDefaultStyle) {
+            std::ranges::find(kHighlightStyles, *request.arguments->style) == kHighlightStyles.end()) {
             Presentation::PresentationError error = elementError(
                 ErrorCode::InvalidActionArguments, "the highlight style is not declared", request.elementId,
                 request.action);

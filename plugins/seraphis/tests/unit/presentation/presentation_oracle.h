@@ -321,11 +321,14 @@ static_assert(std::ranges::count(kOracleElements, true, &OracleElement::hasToolt
 [[nodiscard]] std::optional<VSTGUI::CRect> expectedPartIfShown(PresentationSession& session,
                                                                std::string_view elementId);
 
-/// The rectangles of the highlight views that are drawn, in design coordinates and child order. One that is in the
-/// frame but hidden is left out.
+/// The element's rectangle of each highlight view that is drawn, in design coordinates and child order; the look can
+/// draw more than that. A view that is in the frame but hidden is left out.
 [[nodiscard]] std::vector<VSTGUI::CRect> overlayRects(VSTGUI::CFrame* frame);
-/// Highlight views and tooltip views together, hidden ones included: 0 = nothing of the Presentation API is left in the
-/// frame.
+/// True for a view that draws a highlight or its darkness.
+[[nodiscard]] bool isHighlightOverlay(const VSTGUI::CView& view);
+/// Those of the frame, hidden ones included.
+[[nodiscard]] std::size_t highlightOverlayCount(VSTGUI::CFrame* frame);
+/// The same and the tooltip views together: 0 = nothing of the Presentation API is left in the frame.
 [[nodiscard]] std::size_t overlayCount(VSTGUI::CFrame* frame);
 /// The API tooltip that shows, or nullptr. REQUIREs at most one.
 [[nodiscard]] Presentation::PresentationTooltipView* tooltipView(VSTGUI::CFrame* frame);
@@ -333,9 +336,9 @@ static_assert(std::ranges::count(kOracleElements, true, &OracleElement::hasToolt
 [[nodiscard]] std::size_t browserCount(VSTGUI::CFrame* frame);
 
 /// The state of all 245 elements, in schema order, read from the visible page container, the drawer's rectangle, the
-/// modal view, the preset browser and the overlay views. A view cannot show that a highlight is timed: `persistent` is
-/// always true. A highlight that is not drawn has no rectangle to find its element by, so its element is without one
-/// here.
+/// modal view, the preset browser and the overlay views. The style of a highlight is the name of the look that its view
+/// draws. A view cannot show that a highlight is timed: `persistent` is always true. A highlight that is not drawn has no
+/// rectangle to find its element by, so its element is without one here.
 [[nodiscard]] Presentation::PresentationState readViews(PresentationSession& session,
                                                         WhichEditor which = WhichEditor::First);
 
@@ -370,7 +373,11 @@ struct RenderedFrame {
 };
 
 /// Draws the whole frame with its overlays into memory, in design coordinates times `scale`. Independent of the window.
-[[nodiscard]] RenderedFrame renderFrame(VSTGUI::CFrame* frame, double scale = 1.0);
+/// With `partAgain`, in design coordinates, the frame is drawn whole and then, onto the same bitmap, once more with every
+/// child's clip bounded by that rectangle, as CViewContainer does for an update region. An update region is whole pixels,
+/// so the edges go to the nearest ones.
+[[nodiscard]] RenderedFrame renderFrame(VSTGUI::CFrame* frame, double scale = 1.0,
+                                        const std::optional<VSTGUI::CRect>& partAgain = std::nullopt);
 /// REQUIREs that the pixel exists.
 [[nodiscard]] VSTGUI::CColor pixelAt(const RenderedFrame& rendered, int x, int y);
 

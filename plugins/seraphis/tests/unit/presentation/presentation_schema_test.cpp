@@ -608,7 +608,8 @@ private:
     // The classes that editor.uidesc does not name, because the controller or another view creates them.
     std::set<std::string> classNames_{"ZoomOptionMenu",    "OutlineBrowserButton",    "PresetBrowserView",
                                       "UpdateBannerView",  "GenericOptionMenu",       "SeraphisEditSubController",
-                                      "PresentationTooltipView", "PresentationHighlightView"};
+                                      "PresentationTooltipView", "PresentationHighlightView",
+                                      "PresentationShadeView"};
     std::set<std::string> controlTags_;
     std::set<std::string> plainWordTags_;
 };
@@ -727,7 +728,8 @@ TEST_CASE("Seraphis_PresentationDiscovery", "[seraphis][presentation]") {
         CHECK(report.capabilities.hasCapability(capability));
     }
     CHECK_FALSE(report.capabilities.hasCapability(Capability::ScrollToElement));
-    CHECK(report.highlightStyles == Lines{"demo_focus"});
+    CHECK(report.highlightStyles ==
+          Lines{"demo_focus", "spotlight", "glow", "snap", "tint", "measure_dark", "measure_light"});
     CHECK(report.maxHighlights == 8);
     std::vector<PresentationOperation> operations = report.editorIndependentOperations;
     std::ranges::sort(operations);

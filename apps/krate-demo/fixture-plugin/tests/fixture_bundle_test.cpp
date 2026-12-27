@@ -304,7 +304,7 @@ TEST_CASE("KrateDemoFixture_ProfundumThroughBundle", "[.][krate-demo-profundum]"
         REQUIRE_FALSE(requireValue(read.response).error.has_value());
         schema = requireValue(requireValue(read.response).result);
         REQUIRE(schema.pluginId == "profundum");
-        REQUIRE(schema.schemaRevision == 1);
+        REQUIRE(schema.schemaRevision == 2);
         REQUIRE(schema.elements.size() == 275);
     }   // the adapter releases what it holds here
 

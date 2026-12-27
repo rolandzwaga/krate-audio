@@ -130,9 +130,9 @@ constexpr auto kOtherViewClasses = std::to_array<std::string_view>({
     "CControl", "CDataBrowser", "CFrame", "CKnob", "CLayeredViewContainer", "CScrollView", "CScrollbar",
     "CSegmentButton", "CSplashScreen", "CTextButton", "GenericOptionMenu", "UIViewSwitchContainer", "VST3Editor",
     // Seraphis and the shared UI it uses
-    "SeraphisEditSubController", "PresentationHighlightView", "PresentationTooltipView", "CategoryTabBar",
-    "OutlineBrowserButton", "PresetBrowserView", "SavePresetDialogView", "UpdateBannerView", "ZoomOptionMenu",
-    "ZoomSegmentButton"});
+    "SeraphisEditSubController", "PresentationHighlightView", "PresentationShadeView", "PresentationTooltipView",
+    "CategoryTabBar", "OutlineBrowserButton", "PresetBrowserView", "SavePresetDialogView", "UpdateBannerView",
+    "ZoomOptionMenu", "ZoomSegmentButton"});
 
 /// Control-tag names that are also a parameter's title, and so a label of the schema.
 constexpr auto kTagNamesInLabels = std::to_array<std::string_view>({"Polyphony", "Seed"});
@@ -245,13 +245,14 @@ public:
                                                               part->right * factor, part->bottom * factor)};
     }
 
-    /// The window rectangle is where the frame really draws the view.
+    /// The element's rectangle of each highlight; the window rectangle is where the frame really draws it.
     [[nodiscard]] std::vector<TestSupport::ShownRect> drawnHighlights() const {
         std::vector<TestSupport::ShownRect> drawn;
         openFrame().forEachChild([&drawn](VSTGUI::CView* child) {
-            if (dynamic_cast<Presentation::PresentationHighlightView*>(child) != nullptr && child->isVisible()) {
-                const VSTGUI::CRect design = child->getViewSize();
-                drawn.push_back({.design = design, .window = child->translateToGlobal(design)});
+            const auto* const highlight = dynamic_cast<const Presentation::PresentationHighlightView*>(child);
+            if (highlight != nullptr && highlight->isVisible()) {
+                const VSTGUI::CRect& design = highlight->elementRect();
+                drawn.push_back({.design = design, .window = highlight->translateToGlobal(design)});
             }
         });
         return drawn;

@@ -325,7 +325,7 @@ void checkPrecedence(PresentationSession& session, std::int64_t wrongRevision) {
 // ==============================================================================
 
 /// VSTGUI and Profundum view classes that editor.uidesc does not name itself.
-constexpr std::array<std::string_view, 30> kViewClasses{
+constexpr std::array<std::string_view, 31> kViewClasses{
     // VSTGUI
     "CControl", "CDataBrowser", "CFrame", "CKnob", "CLayeredViewContainer", "CScrollView", "CScrollbar", "CSlider",
     "CSplashScreen", "CTextButton", "GenericOptionMenu", "UIViewSwitchContainer", "VST3Editor",
@@ -333,7 +333,7 @@ constexpr std::array<std::string_view, 30> kViewClasses{
     "HarmonicBarView", "SpreadCurveView", "MorphIndicatorSlider", "OffsetRingKnob", "ProfundumPanelSubController",
     "PresentationHighlightView", "PresentationTooltipView", "ADSRExpandedOverlayView", "KrateVST3Editor",
     "OutlineBrowserButton", "PresetBrowserView", "SavePresetDialogView", "UpdateBannerView", "ZoomOptionMenu",
-    "ZoomSegmentButton", "CheckForUpdatesButton", "VersionLabel"};
+    "ZoomSegmentButton", "CheckForUpdatesButton", "VersionLabel", "PresentationShadeView"};
 
 /// Control-tag names that are also words of the plugin's own language: each is a parameter's title in the sidecar, and
 /// FR-016 makes it that element's label word for word. A schema document rightly holds them, so only the other

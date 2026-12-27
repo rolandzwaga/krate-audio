@@ -18,6 +18,7 @@
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <utility>
 
 namespace Krate::DemoFixture {
@@ -36,6 +37,7 @@ std::atomic<int>& popupCloses() noexcept {
 
 constexpr VSTGUI::CCoord kTextInset = 6.0;
 constexpr VSTGUI::CCoord kHighlightLineWidth = 2.0;
+constexpr VSTGUI::CCoord kFillOverlap = 2.0;   // how far a fill reaches past its clip
 
 constexpr VSTGUI::CColor kPopupBackground{40, 40, 46, 255};
 constexpr VSTGUI::CColor kPopupBorder{150, 150, 160, 255};
@@ -55,6 +57,15 @@ VSTGUI::CColor highlightColour(const std::string& style) noexcept {
         hash *= 16777619u;
     }
     return kHighlightPalette[hash % kHighlightPalette.size()];
+}
+
+// The two measuring styles fill the view; every other style is a frame.
+std::optional<VSTGUI::CColor> measuringFill(const std::string& style) noexcept {
+    if (style == "measure_dark")
+        return VSTGUI::CColor{0, 0, 0, 255};
+    if (style == "measure_light")
+        return VSTGUI::CColor{255, 255, 255, 255};
+    return std::nullopt;
 }
 
 } // namespace
@@ -135,8 +146,8 @@ bool FixtureOverlayPopup::removed(VSTGUI::CView* parent) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// FixtureHighlightOverlay: a frame over the highlighted view, transparent to the mouse (the container's dispatch skips
-// a view whose mouse is disabled) and to drawing (the views beneath it are drawn first).
+// FixtureHighlightOverlay: a frame or a fill over the highlighted view, transparent to the mouse (the container's
+// dispatch skips a view whose mouse is disabled) and to drawing (the views beneath it are drawn first).
 
 FixtureHighlightOverlay::FixtureHighlightOverlay(const VSTGUI::CRect& size, std::string style)
     : CView(size), style_(std::move(style)) {
@@ -147,6 +158,16 @@ FixtureHighlightOverlay::FixtureHighlightOverlay(const VSTGUI::CRect& size, std:
 void FixtureHighlightOverlay::draw(VSTGUI::CDrawContext* context) {
     VSTGUI::CRect frameRect = getViewSize();
     if (frameRect.isEmpty()) {   // the highlighted view is scrolled out of view
+        setDirty(false);
+        return;
+    }
+    if (const std::optional<VSTGUI::CColor> fill = measuringFill(style_); fill.has_value()) {
+        // The edge comes from the clip, which Direct2D does not smooth, so a pixel is filled or untouched. ConcatClip only
+        // narrows the clip that draw() was given: that clip says which part is being repainted.
+        const VSTGUI::ConcatClip clip(*context, frameRect);
+        frameRect.extend(kFillOverlap, kFillOverlap);
+        context->setFillColor(*fill);
+        context->drawRect(frameRect, VSTGUI::kDrawFilled);
         setDirty(false);
         return;
     }

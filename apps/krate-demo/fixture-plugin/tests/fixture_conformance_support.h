@@ -73,6 +73,8 @@ public:
     // the new one first.
     [[nodiscard]] TestSupport::PresentationConformanceHooks& hooks() { return hooks_; }
     [[nodiscard]] FixtureSession& session() { return session_; }
+    // Of the editor that hooks().openEditor has opened.
+    [[nodiscard]] VSTGUI::CFrame& openFrame() const { return frame_(); }
 
     // A later change sees the answers and events of the earlier ones.
     void changeCalls(CallChange change);
@@ -170,6 +172,7 @@ struct Negative {
     std::string_view expectedCheck, expectedElement;   // no element: any will do
     // Runs once per negative, on a fixture of its own. What the fault remembers belongs in the functions it installs.
     std::function<void(BrokenFixture&)> breakIt;
+    bool nothingElse = false;   // no other check may have a finding
 };
 
 // One group of the probe, by its name. Asserts nothing.
@@ -177,7 +180,8 @@ struct Negative {
                                                                  const TestSupport::PresentationConformanceHooks& hooks);
 
 // Call it once in a TEST_CASE, as its last statement. Each group of the table runs unbroken once and must give no
-// finding; then each negative runs in a section of its own, and the expected finding must be among those it gives.
+// finding; then each negative runs in a section of its own, and the expected finding must be among those it gives, or
+// the only kind of finding for a row with nothingElse.
 void runNegatives(std::span<const Negative> negatives);
 
 // One table per file fixture_conformance_negatives_<group>_test.cpp (T101 to T106).

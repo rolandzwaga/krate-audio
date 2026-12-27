@@ -44,6 +44,11 @@ constexpr std::string_view kModePopup = "controls.mode_popup";
 constexpr std::string_view kGainControl = "controls.gain_control";
 constexpr std::string_view kTonePanel = "controls.tone_panel";
 
+constexpr std::string_view kDefaultStyle = "demo_focus";
+// The style that these breaks change. Not measure_dark: the probe also uses the first style behind the default to
+// replace a highlight, and a fault there is a finding of highlight.replaced too.
+constexpr std::string_view kSecondStyle = "measure_light";
+
 // The operations that an ActionResponse answers.
 constexpr std::array kActionOperations{PresentationOperation::PerformPresentationAction,
                                        PresentationOperation::ClearAllHighlights,
@@ -278,6 +283,34 @@ void reportAnotherStyleThanTheOneAskedFor(BrokenFixture& broken) {
         if (*styleNamed && state.highlighted.has_value())
             state.highlighted->style = "demo_outline";
     });
+}
+
+void reportTheSecondStyleAsTheDefault(BrokenFixture& broken) {
+    changeReportedAndShownStates(broken, [](const std::string& /*elementId*/, ElementState& state) {
+        if (state.highlighted.has_value() && state.highlighted->style == kSecondStyle)
+            state.highlighted->style = std::string(kDefaultStyle);
+    });
+}
+
+void drawTheSecondStyleOnTheNeighbour(BrokenFixture& broken) {
+    const auto highlighted = std::make_shared<std::string>();   // the element with the second style, or empty
+    changeActions(broken, [highlighted](Presentation::ActionRequest& request) {
+        if (request.action != ActionType::Highlight)
+            return;
+        const bool isSecond = request.arguments.has_value() && request.arguments->style == kSecondStyle;
+        *highlighted = isSecond ? request.elementId : std::string{};
+    });
+    auto& hooks = broken.hooks();
+    hooks.drawnHighlights = [highlighted, rectOf = hooks.shownRect, drawn = std::move(hooks.drawnHighlights)] {
+        std::vector<ShownRect> highlights = drawn();
+        if (highlights.empty() || highlighted->empty())
+            return highlights;
+        // A tab, because both tabs always show.
+        const std::string_view neighbour = *highlighted == kControlsTab ? kAboutTab : kControlsTab;
+        if (const std::optional<ShownRect> place = rectOf(std::string(neighbour)); place.has_value())
+            highlights.assign(highlights.size(), *place);
+        return highlights;
+    };
 }
 
 void ignoreTheSecondHighlight(BrokenFixture& broken) {
@@ -648,6 +681,12 @@ std::vector<Negative> behaviourNegatives() {
                         .expectedElement = expectedElement,
                         .breakIt = std::move(breakIt)};
     };
+    const auto onlyRow = [&row](std::string_view name, std::string_view expectedCheck,
+                                std::function<void(BrokenFixture&)> breakIt) {
+        Negative negative = row(name, expectedCheck, std::move(breakIt));
+        negative.nothingElse = true;
+        return negative;
+    };
     return {
         // plan §7.2, tabs.selected
         row("select completes and the old tab still shows", "tabs.selected", keepTheOldTab),
@@ -677,6 +716,10 @@ std::vector<Negative> behaviourNegatives() {
         row("another default style", "highlight.default_style", useAnotherDefaultStyle),
         // krate-demo-phase23 FR-009
         row("a named style is reported as another one", "highlight.style", reportAnotherStyleThanTheOneAskedFor),
+        // krate-demo-phase23 SC-019
+        onlyRow("a second style is reported as the first", "highlight.style", reportTheSecondStyleAsTheDefault),
+        // krate-demo-phase23 SC-019
+        onlyRow("a second style is drawn on the neighbour", "highlight.rect", drawTheSecondStyleOnTheNeighbour),
         // FR-046, contract row FR-035
         row("the old duration stays after a second highlight", "highlight.replaced", ignoreTheSecondHighlight),
         // FR-046, contract row FR-035

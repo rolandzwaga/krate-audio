@@ -507,7 +507,8 @@ private:
     // The classes that editor.uidesc does not name, because the controller or another view creates them.
     std::set<std::string> classNames_{"SpreadCurveView",      "OutlineBrowserButton",      "ZoomSegmentButton",
                                       "PresetBrowserView",    "UpdateBannerView",          "GenericOptionMenu",
-                                      "PresentationTooltipView", "PresentationHighlightView"};
+                                      "PresentationTooltipView", "PresentationHighlightView",
+                                      "PresentationShadeView"};
     std::set<std::string> controlTags_;
     std::set<std::string> plainWordTags_;
     std::set<std::string> uidescLabels_;  // hyphenated ones, in lower case
@@ -551,7 +552,8 @@ TEST_CASE("Profundum_PresentationDiscovery", "[profundum][presentation]") {
     }
     CHECK_FALSE(report.capabilities.hasCapability(Capability::PanelExpansion));
     CHECK_FALSE(report.capabilities.hasCapability(Capability::ScrollToElement));
-    CHECK(report.highlightStyles == Lines{"demo_focus"});
+    CHECK(report.highlightStyles ==
+          Lines{"demo_focus", "spotlight", "glow", "snap", "tint", "measure_dark", "measure_light"});
     CHECK(report.maxHighlights == 8);
     std::vector<PresentationOperation> operations = report.editorIndependentOperations;
     std::ranges::sort(operations);
@@ -858,6 +860,7 @@ TEST_CASE("Profundum_PresentationSchemaRevision", "[profundum][presentation]") {
     session.drain();
     const PresentationSchema schema = schemaOf(session);
     CHECK(schema.schemaRevision == ::Profundum::presentationTable().schemaRevision);
+    CHECK(schema.schemaRevision == 2);  // since Krate Demo Phase 23
     CHECK(schema.schemaGeneration == 1);
 
     const auto schemaDocument = [&session] {

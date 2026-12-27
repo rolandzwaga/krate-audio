@@ -218,11 +218,12 @@ Outcome moveDrawer(PresentationSession& session, bool open) {
 }
 
 /// The highlight views that are drawn, in child order, so entry i belongs to entry i of overlayRects().
-[[nodiscard]] std::vector<VSTGUI::CView*> drawnHighlights(VSTGUI::CFrame& frame) {
-    std::vector<VSTGUI::CView*> views;
+[[nodiscard]] std::vector<Presentation::PresentationHighlightView*> drawnHighlights(VSTGUI::CFrame& frame) {
+    std::vector<Presentation::PresentationHighlightView*> views;
     frame.forEachChild([&views](VSTGUI::CView* child) {
-        if (dynamic_cast<Presentation::PresentationHighlightView*>(child) != nullptr && child->isVisible()) {
-            views.push_back(child);
+        if (auto* const highlight = dynamic_cast<Presentation::PresentationHighlightView*>(child);
+            highlight != nullptr && highlight->isVisible()) {
+            views.push_back(highlight);
         }
     });
     return views;
@@ -324,7 +325,7 @@ void checkGroup(PresentationSession& session, const Elements& group,
                 const std::map<std::string_view, VSTGUI::CView*>& hits, double factor) {
     VSTGUI::CFrame& frame = *session.frame();
     const std::vector<VSTGUI::CRect> overlays = overlayRects(&frame);
-    const std::vector<VSTGUI::CView*> views = drawnHighlights(frame);
+    const std::vector<Presentation::PresentationHighlightView*> views = drawnHighlights(frame);
     REQUIRE(views.size() == overlays.size());
     std::size_t shownCount = 0;
     for (const OracleElement* element : group) {
@@ -341,8 +342,8 @@ void checkGroup(PresentationSession& session, const Elements& group,
         });
         CHECK(overlay != overlays.end());
         if (overlay != overlays.end()) {
-            const VSTGUI::CView* view = views[static_cast<std::size_t>(overlay - overlays.begin())];
-            const VSTGUI::CRect window = view->translateToGlobal(view->getViewSize());
+            const auto* const view = views[static_cast<std::size_t>(overlay - overlays.begin())];
+            const VSTGUI::CRect window = view->translateToGlobal(view->elementRect());
             const VSTGUI::CRect expectedWindow(expected.left * factor, expected.top * factor, expected.right * factor,
                                                expected.bottom * factor);
             INFO("in window pixels " << textOf(window) << ", expected " << textOf(expectedWindow));

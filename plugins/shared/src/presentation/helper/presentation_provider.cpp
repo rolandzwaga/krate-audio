@@ -5,6 +5,7 @@
 #include "presentation/helper/presentation_provider.h"
 
 #include "presentation/helper/presentation_editor.h"
+#include "presentation/helper/presentation_highlight_styles.h"
 
 #include "base/source/updatehandler.h"
 
@@ -220,6 +221,28 @@ template <typename Response, typename Body>
     return ActionType::Select;  // not reached: step 1 has refused a value outside the enum
 }
 
+/// What `highlight` asks for; the other actions do not read it. Without a style it is demo_focus, index 0.
+struct HighlightOrder {
+    std::uint8_t style = 0;  // an index into highlightStyles()
+    std::optional<std::int64_t> durationMs;
+
+    [[nodiscard]] HighlightEntry entry() const noexcept {
+        return {.mark = durationMs.has_value() ? HighlightMark::Timed : HighlightMark::Persistent, .style = style};
+    }
+};
+
+/// The request has passed the checks, so its style is declared.
+[[nodiscard]] HighlightOrder highlightOrderOf(const ActionRequest& request) noexcept {
+    HighlightOrder order;
+    if (request.arguments.has_value()) {
+        order.durationMs = request.arguments->durationMs;
+        if (request.arguments->style.has_value()) {
+            order.style = highlightStyleNamed(*request.arguments->style).value_or(std::uint8_t{0});
+        }
+    }
+    return order;
+}
+
 /// A row that is highlighted already needs no more room. One that is not drawn at the moment counts too.
 [[nodiscard]] bool hasRoomForHighlight(std::size_t row, const PresentationViewState& view,
                                        std::int64_t maxHighlights) noexcept {
@@ -230,7 +253,7 @@ template <typename Response, typename Body>
 
 /// The contract's no-op rule. False for `expand` and `collapse`: the adapter moves a panel also when it is already
 /// there, because its handle can be wrong (Phase 13 plan, PD5).
-[[nodiscard]] bool holdsAlready(std::size_t row, ActionType action, std::optional<std::int64_t> durationMs,
+[[nodiscard]] bool holdsAlready(std::size_t row, ActionType action, const HighlightOrder& highlight,
                                 const PresentationViewState& view) noexcept {
     switch (action) {
     case ActionType::Select:
@@ -240,8 +263,7 @@ template <typename Response, typename Body>
     case ActionType::Close:
         return !std::cmp_equal(view.openPopup, row);
     case ActionType::Highlight:
-        return view.highlights[row].mark ==
-               (durationMs.has_value() ? HighlightMark::Timed : HighlightMark::Persistent);
+        return view.highlights[row] == highlight.entry();
     case ActionType::ClearHighlight:
         return view.highlights[row].mark == HighlightMark::None;
     case ActionType::ShowTooltip:
@@ -343,12 +365,12 @@ struct PresentationProvider::Internals {
     [[nodiscard]] static std::optional<PresentationError> applyAction(PresentationProvider& self, EventList& events,
                                                                       OperationId operationId,
                                                                       const std::string& elementId, ActionType action,
-                                                                      std::optional<std::int64_t> durationMs);
+                                                                      const HighlightOrder& highlight);
 
     // Changes of the views, which the caller describes afterwards.
     [[nodiscard]] static std::optional<PresentationError> changeViews(PresentationProvider& self, std::size_t row,
                                                                       ActionType action,
-                                                                      std::optional<std::int64_t> durationMs);
+                                                                      const HighlightOrder& highlight);
     [[nodiscard]] static std::optional<PresentationError> resetViews(PresentationProvider& self);
     static void clearHighlights(PresentationProvider& self);
     /// False when a panel would leave no single rectangle of a highlighted element, the tooltip's or the open menu's.
@@ -987,9 +1009,7 @@ void PresentationProvider::Internals::applyOperation(PresentationProvider& self,
     std::optional<PresentationError> error;
     std::vector<ChangeResult> results = notAppliedResults(operation.request);
     if (const auto* const action = std::get_if<ActionRequest>(&operation.request)) {
-        const std::optional<std::int64_t> durationMs =
-            action->arguments.has_value() ? action->arguments->durationMs : std::nullopt;
-        error = applyAction(self, events, operation.id, action->elementId, action->action, durationMs);
+        error = applyAction(self, events, operation.id, action->elementId, action->action, highlightOrderOf(*action));
         if (error.has_value()) {
             error->action = action->action;
         }
@@ -1052,7 +1072,7 @@ std::optional<PresentationError> PresentationProvider::Internals::applyChanges(P
     for (std::size_t i = 0; i < request.changes.size(); ++i) {
         const StateChange& change = request.changes[i];
         std::optional<PresentationError> error = applyAction(self, events, operationId, change.elementId,
-                                                             actionOf(change.property, change.value), std::nullopt);
+                                                             actionOf(change.property, change.value), HighlightOrder{});
         if (error.has_value()) {
             error->property = change.property;
             results[i].outcome = ChangeOutcome::Failed;
@@ -1067,7 +1087,7 @@ std::optional<PresentationError> PresentationProvider::Internals::applyChanges(P
 /// Checks 1 and 2 of one change, availability and binding; changeViews makes the others.
 std::optional<PresentationError> PresentationProvider::Internals::applyAction(
     PresentationProvider& self, EventList& events, OperationId operationId, const std::string& elementId,
-    ActionType action, std::optional<std::int64_t> durationMs) {
+    ActionType action, const HighlightOrder& highlight) {
     const std::optional<std::size_t> element = self.model_->elementNamed(elementId);
     if (!element.has_value()) {
         return unknownElementError(elementId);  // not reached: step 4 has refused it
@@ -1081,7 +1101,7 @@ std::optional<PresentationError> PresentationProvider::Internals::applyAction(
         error = makeError(ErrorCode::ActionExecutionFailed, "The editor has no view for the element.",
                           "view_not_bound");
     } else {
-        error = changeViews(self, row, action, durationMs);
+        error = changeViews(self, row, action, highlight);
         // Also after a failure: a part may have changed.
         describeChange(self, events, self.editor_->readViewState(), operationId);
     }
@@ -1094,13 +1114,13 @@ std::optional<PresentationError> PresentationProvider::Internals::applyAction(
 /// Checks 3 to 5, no-op, capacity and shown part, then the change.
 std::optional<PresentationError> PresentationProvider::Internals::changeViews(PresentationProvider& self,
                                                                               std::size_t row, ActionType action,
-                                                                              std::optional<std::int64_t> durationMs) {
-    const auto restartHighlightTime = [&self, row, durationMs] {
+                                                                              const HighlightOrder& highlight) {
+    const auto restartHighlightTime = [&self, row, durationMs = highlight.durationMs] {
         if (durationMs.has_value()) {  // only `highlight` has one
             self.highlightEnds_[row] = currentTime(self) + std::chrono::milliseconds(*durationMs);
         }
     };
-    if (holdsAlready(row, action, durationMs, self.described_)) {
+    if (holdsAlready(row, action, highlight, self.described_)) {
         restartHighlightTime();  // a timed highlight's time starts again
         return std::nullopt;
     }
@@ -1128,8 +1148,7 @@ std::optional<PresentationError> PresentationProvider::Internals::changeViews(Pr
         return self.movePanelTo(row, false);
     case ActionType::Highlight:
         restartHighlightTime();
-        self.editor_->setHighlight(
-            row, {.mark = durationMs.has_value() ? HighlightMark::Timed : HighlightMark::Persistent, .style = 0});
+        self.editor_->setHighlight(row, highlight.entry());
         return std::nullopt;
     case ActionType::ClearHighlight:
         self.editor_->setHighlight(row, HighlightEntry{});

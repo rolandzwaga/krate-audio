@@ -103,6 +103,8 @@ export interface TakeFacts {
   /** Set when the run configuration's audibleWindowMs is 0 and the segment has a note: it must be heard once (Phase 18 FR-024). */
   readonly soundExpected?: true;
   readonly visibleChanges: TakeContent['visibleChanges'];
+  /** The time after the content in which elements were measured (specs/krate-demo-phase23/spec.md FR-025). */
+  readonly measuring?: SampleRange;
   /** The host's reports; null for a slate never uploaded. */
   readonly slates: { readonly preRoll: SlateReport | null; readonly postRoll: SlateReport | null };
   /** Pass 1, one per frame the `FrameSource` yielded (its count is the pipe count, FR-037). */
@@ -155,6 +157,8 @@ export interface CheckResult { readonly name: CheckName; readonly pass: boolean;
 const TIME_EPSILON_MS = 1e-6;
 /** FFmpeg's default `-stats_period`, the most a first-frame report can lag the first frame (FR-041 (b)). */
 const STATS_PERIOD_MS = 500;
+/** The screen may show the measuring's last picture this much after its end (specs/krate-demo-phase23/spec.md FR-025). */
+const MEASURING_SCREEN_MS = 100;
 /** FR-046: every sample's magnitude below full scale. */
 const FULL_SCALE = 1;
 
@@ -424,11 +428,20 @@ export function verifyStarted(f: TakeFacts): CheckResult {
   return result('started', null, { startDelayMs: delay }, bar, `first frame after ${fmt(delay)} ms`);
 }
 
+/** Whether a frame shows the measuring, whose fill may cover the whole editor (specs/krate-demo-phase23/spec.md SC-007). */
+function showsMeasuring(f: TakeFacts, index: number, preOffset: number | null): boolean {
+  if (f.measuring === undefined || preOffset === null) return false;
+  const ms = timeOf(f, index);
+  return ms >= videoMsOf(f, f.measuring.startSample, preOffset) - TIME_EPSILON_MS &&
+    ms <= videoMsOf(f, f.measuring.endSample, preOffset) + MEASURING_SCREEN_MS + TIME_EPSILON_MS;
+}
+
 /**
  * FR-041: (a) each slate shows the take's token in at least ⌊holdMs × frameRate ÷ 1000⌋ − 2 consecutive frames
  * (`slate_not_found`); (b) the pre-roll slate's first frame lies within slateLeadMs + 500 + slateMarginMs of the file's
  * frame 0 (`slate_late`); (c) no frame between the pre-roll slate's last frame and the post-roll slate's first frame
- * is uniform (`content_uniform`). The capability and visibility clauses are start's (steps 3 and 6).
+ * is uniform (`content_uniform`), the measuring's frames left out. The capability and visibility clauses are start's
+ * (steps 3 and 6).
  */
 export function verifySource(f: TakeFacts): CheckResult {
   const c = f.configuration;
@@ -443,7 +456,10 @@ export function verifySource(f: TakeFacts): CheckResult {
   let uniformFrames: number | null = null;
   if (preRoll !== null && postRoll !== null) {
     uniformFrames = 0;
-    for (let i = preRoll.lastFrame + 1; i < postRoll.firstFrame; i += 1) if (f.frames[i]?.uniform === true) uniformFrames += 1;
+    const preOffset = offsetMs(f, preRoll, f.slates.preRoll);
+    for (let i = preRoll.lastFrame + 1; i < postRoll.firstFrame; i += 1) {
+      if (f.frames[i]?.uniform === true && !showsMeasuring(f, i, preOffset)) uniformFrames += 1;
+    }
   }
   const measured = { preConsecutive, postConsecutive, preFirstMs, uniformFrames };
 

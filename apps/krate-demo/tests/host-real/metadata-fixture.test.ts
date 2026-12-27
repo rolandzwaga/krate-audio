@@ -2,7 +2,8 @@
 // SC-008, SC-013 and SC-017; plan.md section 7.3 row `metadata-fixture.test.ts` and "Planted copies keep a valid preset
 // root"; tasks.md T032), and the presentation schema it stores (specs/krate-demo-phase12/spec.md FR-018, FR-058 to
 // FR-060, SC-009; tasks.md T040), and what the plugin listens to (specs/krate-demo-phase25/spec.md FR-041, FR-042,
-// SC-011; tasks.md T040).
+// SC-011; tasks.md T040), and the styles that measure an element (specs/krate-demo-phase23/spec.md FR-008, FR-010,
+// SC-020; tasks.md T049).
 //
 // OPT-IN: collected only by vitest.host.config.ts (`npm run test:host -- tests/host-real/metadata-fixture.test.ts`),
 // never by the gate (vitest.config.ts includes tests/unit/ only). Run by T052's opt-in step (plan section 8.4) and CI
@@ -61,6 +62,9 @@ const FIXTURE_CAPABILITIES = [
   'tab_selection', 'popup_control', 'panel_expansion', 'highlighting', 'tooltip_control', 'scroll_to_element',
   'state_inspection', 'state_restoration', 'async_completion', 'event_notifications',
 ];
+
+/** The fixture's own frame first, then the two fills that measure an element (specs/krate-demo-phase23/spec.md FR-008). */
+const FIXTURE_HIGHLIGHT_STYLES = ['demo_focus', 'measure_dark', 'measure_light'];
 
 /** The channels fixture_controller.cpp `getMidiControllerAssignment` and `getUnitByBus` answer for: 0 to 14, not 15. */
 const FIXTURE_CHANNELS = Array.from({ length: 15 }, (_, channel) => channel);
@@ -263,11 +267,12 @@ describe('metadata generator on the real fixture (FR-071)', () => {
     const { capabilities, schema } = presentation;
 
     expect(schema.pluginId).toBe('fixture');
-    expect(schema.schemaRevision).toBe(3);
+    expect(schema.schemaRevision).toBe(4); // specs/krate-demo-phase23 FR-010: the two measuring styles
     expect(schema.elements).toHaveLength(9);
     expect(schema.elements.map((e) => e.id)).toEqual(FIXTURE_ELEMENT_IDS);
     expect(schema.elements.find((e) => e.id === 'controls.gain_control')?.relatedParameters).toEqual(['output.gain']);
     expect(schema.capabilities).toEqual(FIXTURE_CAPABILITIES);
+    expect(schema.highlightStyles).toEqual(FIXTURE_HIGHLIGHT_STYLES);
 
     expect(capabilities.pluginId).toBe('fixture');
     expect(capabilities.capabilities).toEqual(FIXTURE_CAPABILITIES);

@@ -93,27 +93,74 @@ struct PresentationEditor::Internals {
         return [seams = editor.seams_] { return seams->clock ? seams->clock() : std::chrono::steady_clock::now(); };
     }
 
-    static void hideOverlay(VSTGUI::CView& overlay) {
+    /// Stands at every change of an overlay in the frame that asks for a redraw.
+    static void noteRedraw(PresentationEditor& editor) {
+        PresentationUiThreadCheck::note();
+        ++editor.overlayRedraws_;
+    }
+
+    static void hideOverlay(PresentationEditor& editor, VSTGUI::CView& overlay) {
         if (overlay.isVisible()) {
-            PresentationUiThreadCheck::note();
+            noteRedraw(editor);
             overlay.setVisible(false);
         }
     }
 
-    static void refreshHighlight(const PresentationEditor& editor, const Highlight& highlight) {
+    static void refreshHighlight(PresentationEditor& editor, const Highlight& highlight) {
         PresentationHighlightView* const view = highlight.view;
         const VSTGUI::CRect shown = overlayRect(editor, highlight.row);
         if (shown.isEmpty()) {
-            hideOverlay(*view);
+            hideOverlay(editor, *view);
             return;
         }
         if (view->isVisible() && view->elementRect() == shown) {
+            if (view->refreshMovement()) {
+                noteRedraw(editor);
+            }
             return;
         }
-        PresentationUiThreadCheck::note();
+        noteRedraw(editor);
         view->setElementRect(shown);
         view->setVisible(true);
         view->invalid();
+    }
+
+    /// One shade while at least one element in the look Spotlight shows. Follows every change of the highlights.
+    static void refreshShade(PresentationEditor& editor) {
+        std::vector<VSTGUI::CRect> clear;
+        for (const Highlight& highlight : editor.highlights_) {
+            if (highlight.view->look() == HighlightLook::Spotlight && highlight.view->isVisible()) {
+                clear.push_back(highlight.view->elementRect());
+            }
+        }
+        if (clear.empty()) {
+            removeShade(editor);
+            return;
+        }
+        const VSTGUI::CRect area = Krate::Plugins::frameDesignRect(*editor.frame_);
+        if (!editor.shade_.has_value()) {
+            auto* const view = new PresentationShadeView(area, overlayClock(editor));
+            addOverlay(editor, view, editor.highlights_.front().view);  // below every highlight
+            editor.shade_ = Shade{.area = area, .clear = {}, .view = view};
+        }
+        Shade& shade = *editor.shade_;
+        if (shade.area == area && shade.clear == clear) {
+            if (shade.view->refreshMovement()) {
+                noteRedraw(editor);
+            }
+            return;
+        }
+        noteRedraw(editor);
+        shade.view->setClearRects(area, clear);
+        shade.area = area;
+        shade.clear = std::move(clear);
+    }
+
+    static void removeShade(PresentationEditor& editor) {
+        if (editor.shade_.has_value()) {
+            removeOverlay(editor, editor.shade_->view);
+            editor.shade_.reset();
+        }
     }
 
     static void refreshTooltip(PresentationEditor& editor) {
@@ -123,26 +170,26 @@ struct PresentationEditor::Internals {
         Tooltip& tooltip = *editor.tooltip_;
         const VSTGUI::CRect shown = overlayRect(editor, tooltip.row);
         if (shown.isEmpty()) {
-            hideOverlay(*tooltip.view);
+            hideOverlay(editor, *tooltip.view);
             return;
         }
         const VSTGUI::CRect area = Krate::Plugins::frameDesignRect(*editor.frame_);
         if (shown != tooltip.element || area != tooltip.area) {
-            PresentationUiThreadCheck::note();
+            noteRedraw(editor);
             tooltip.element = shown;
             tooltip.area = area;
             tooltip.view->setLayout(layoutTooltip(editor.tooltipTexts_[tooltip.row], shown, area, editor.look_));
         }
         if (!tooltip.view->isVisible()) {
-            PresentationUiThreadCheck::note();
+            noteRedraw(editor);
             tooltip.view->setVisible(true);
         }
     }
 
     /// What a new tooltip goes below: the browser, else a menu's modal view, else nullptr. A highlight goes below the
-    /// tooltip when there is one. So the drawing order is: the editor, highlights, the tooltip, the preset browser, an
-    /// open menu's modal view. Looked up at every insert, because the browser can come into the frame at its first
-    /// opening.
+    /// tooltip when there is one, and the shade below the lowest highlight. So the drawing order is: the editor, the
+    /// shade, highlights, the tooltip, the preset browser, an open menu's modal view. Looked up at every insert,
+    /// because the browser can come into the frame at its first opening.
     [[nodiscard]] static VSTGUI::CView* viewAboveTooltip(const PresentationEditor& editor) {
         if (VSTGUI::CView* const browser = editor.adapter_->presetBrowserView(); browser != nullptr) {
             return browser;
@@ -192,6 +239,7 @@ PresentationEditor::PresentationEditor(const ElementModel& model, VSTGUI::CFrame
 
 PresentationEditor::~PresentationEditor() {
     removeTooltip();
+    Internals::removeShade(*this);
     for (const Highlight& highlight : highlights_) {
         Internals::removeOverlay(*this, highlight.view);
     }
@@ -318,12 +366,13 @@ bool PresentationEditor::openMenuFullyDrawn() const { return menus_.fullyDrawn()
 // Overlays
 // ==============================================================================
 
-std::uint64_t PresentationEditor::overlayRedraws() const noexcept { return overlayRedraws_; }  // counted from T062 on
+std::uint64_t PresentationEditor::overlayRedraws() const noexcept { return overlayRedraws_; }
 
 void PresentationEditor::refreshOverlays() {
     for (const Highlight& highlight : highlights_) {
         Internals::refreshHighlight(*this, highlight);
     }
+    Internals::refreshShade(*this);
     Internals::refreshTooltip(*this);
 }
 
@@ -333,21 +382,27 @@ void PresentationEditor::setHighlight(std::size_t row, HighlightEntry entry) {
         if (existing != highlights_.end()) {
             Internals::removeOverlay(*this, existing->view);
             highlights_.erase(existing);
+            Internals::refreshShade(*this);
         }
         return;
     }
-    if (existing != highlights_.end()) {
-        existing->entry = entry;  // there is one style until T062, so the overlay stays as it is
+    if (existing != highlights_.end() && existing->entry.style == entry.style) {
+        existing->entry = entry;  // the view stays, and with it the movement
         return;
     }
     if (!isBound(row)) {
         return;
+    }
+    if (existing != highlights_.end()) {
+        Internals::removeOverlay(*this, existing->view);
+        highlights_.erase(existing);
     }
     auto* const view = new PresentationHighlightView(
         Internals::overlayRect(*this, row), highlightStyles()[entry.style].look, Internals::overlayClock(*this));
     Internals::addOverlay(*this, view, tooltip_.has_value() ? tooltip_->view : Internals::viewAboveTooltip(*this));
     highlights_.push_back({.row = row, .entry = entry, .view = view});
     Internals::refreshHighlight(*this, highlights_.back());  // hides it when its element does not show
+    Internals::refreshShade(*this);
 }
 
 void PresentationEditor::presentTooltip(std::size_t row) {

@@ -43,7 +43,9 @@ public:
     FixtureHighlightOverlay(const VSTGUI::CRect& size, std::string style);
 
 private:
-    void draw(VSTGUI::CDrawContext* context) override;   // T086: the frame in the style's colour
+    // T086: the frame in the style's colour; measure_dark and measure_light fill the view black and white
+    // (specs/krate-demo-phase23 FR-008).
+    void draw(VSTGUI::CDrawContext* context) override;
 
     std::string style_;
     FixtureLiveToken<FixtureLiveKind::HighlightOverlay> live_;

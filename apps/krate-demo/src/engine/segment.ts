@@ -6,10 +6,13 @@
 import { createHash } from 'node:crypto';
 import * as path from 'node:path';
 
+import type { ElementAreas } from '../assembly/areas.ts';
+import { elementAreasProblem } from '../assembly/schemas.ts';
+import { resolveConfiguration } from '../capture/configuration.ts';
 import { CaptureRefusal, CaptureTakeFailed } from '../capture/errors.ts';
 import type { CaptureController } from '../capture/index.ts';
 import { readCaptureRecord } from '../capture/record.ts';
-import type { CaptureRecord, TakeContent, TakeRequest, TakeStarted } from '../capture/types.ts';
+import type { CaptureRecord, SampleRange, TakeContent, TakeRequest, TakeStarted } from '../capture/types.ts';
 import { waitUntil } from '../host/clock.ts';
 import { HostAdapterError } from '../host/errors.ts';
 import type { HostAdapter } from '../host/index.ts';
@@ -30,6 +33,8 @@ import type { PluginBuildFacts } from '../cli/validation-inputs.ts';
 import { indexCatalog } from '../validator/catalog.ts';
 import { LIMITS } from '../validator/limits.ts';
 import { indexSchema } from '../validator/presentation-state.ts';
+import { isLayoutAction } from '../validator/semantic-shots.ts';
+import type { SegmentArea } from '../validator/semantic-shots.ts';
 import { releaseModel, resolveSegment } from '../validator/timeline.ts';
 import type { ResolvedAction } from '../validator/timeline.ts';
 import type { DemoFile } from '../validator/types.ts';
@@ -50,6 +55,8 @@ import { writeFileAtomic } from './fs.ts';
 import type { EngineDeps, RunRequest } from './index.ts';
 import { attemptIdOf } from './jobs.ts';
 import type { RunJournal, RunRecordDraft } from './jobs.ts';
+import { areaFailure, measureElements, readAreas } from './measure.ts';
+import type { MeasuredArea, MeasuringLog } from './measure.ts';
 import { audibleIntervals, blockingActions, cutPieces } from './pieces.ts';
 import type { Piece } from './pieces.ts';
 import { issueAction, PresentationTracker, queryState, runInitialSteps } from './presentation.ts';
@@ -123,8 +130,13 @@ const CUT_OFF_MS = 300;
 /** FR-025, PD4: the time from one question of the take poll to the next. */
 const POLL_MS = 5;
 
+/** How many elements one segment may have measured (specs/krate-demo-phase23/plan.md section 3.6). */
+const MAX_AREAS = 16;
+
 const REPLAY_KINDS = ['screen-recording', 'plugin-audio', 'execution-log'] as const;
-type ReplayKind = (typeof REPLAY_KINDS)[number];
+/** What a promotion replaces: a take without areas leaves no element-areas (specs/krate-demo-phase23/spec.md FR-029). */
+const PROMOTED_KINDS = [...REPLAY_KINDS, 'element-areas'] as const;
+type PromotedKind = (typeof PROMOTED_KINDS)[number];
 
 const sessionEvents = new WeakMap<SessionHandle, SeenEvent[]>();
 const wallClocks = new WeakMap<object, () => string>();
@@ -274,6 +286,12 @@ Pick<LoggedFinding, 'fixHint' | 'message' | 'presentation'> | null {
   if (contractError === undefined || presentation === undefined) return null;
   const { code: errorCode, ...reason } = contractError;
   return { fixHint: FIX_HINT[errorCode], message, presentation: { ...presentation, errorCode, ...reason } };
+}
+
+/** Whether `f` is the failure of a needed area (`areaFailure`); every other `action_failed` has the path of an action. */
+function isAreaFailure(f: SegmentFailure): boolean {
+  return f.category === 'capture_failed' ? f.reason === 'element_not_measured'
+    : f.category === 'action_failed' && !f.path.includes('/actions/');
 }
 
 /** The statuses of an operation that has ended. */
@@ -505,6 +523,7 @@ class Attempt {
   readonly #rate: number;
   readonly #dir: string;
   readonly #paths: TakeRequest['paths'];
+  readonly #areasPath: string;
   readonly #liveIndices: readonly number[];
   /** Those of the live actions at which `cutPieces` cuts the schedule. */
   readonly #blockingIndices: readonly number[];
@@ -544,6 +563,10 @@ class Attempt {
   #takeFinishedAt: string | null = null;
   #takeCompleted = false;
   #record: CaptureRecord | null = null;
+  /** What was measured after the content; null in a take without a needed area. */
+  #measured: { readonly areas: readonly MeasuredArea[]; readonly log: MeasuringLog } | null = null;
+  /** The hash of the attempt's element-areas.json; null when there is none. */
+  #areasSha256: string | null = null;
   #lastLoop = -1;
   /** The clock's time when the answer with `#lastLoop` came. */
   #lastLookMs = 0;
@@ -589,6 +612,7 @@ class Attempt {
     this.#dir = path.join(ctx.projectDir, 'execution', 'segments', seg.id, 'attempts', attemptId);
     this.#paths = { video: path.join(this.#dir, 'screen-recording.mkv'), wav: path.join(this.#dir, 'plugin-audio.wav'),
       record: path.join(this.#dir, 'capture-record.json'), log: path.join(this.#dir, 'capture-log.jsonl') };
+    this.#areasPath = path.join(this.#dir, 'element-areas.json');
     this.#liveIndices = seg.liveActions.map((l) => actionIndexOf(l.path));
     this.#blockingIndices = blockingActions(seg).map((l) => actionIndexOf(l.path));
     // The run's list holds this one already: the run adds it once, before the first take (FR-022 of phase 14).
@@ -619,6 +643,9 @@ class Attempt {
       await this.#resetPresentation();
       await this.#closeEditor();
       await this.#checkFiles();
+    }
+    if (this.#failure === null && this.#measured !== null && !this.#stopRequested()) {
+      await this.#writeAreas(this.#measured.areas);
     }
     if (this.#failure === null) {
       if (this.#stopRequested()) this.#stop();
@@ -774,7 +801,7 @@ class Attempt {
       contentStartSample: started.contentStartSample, sampleRate: started.sampleRate, blockSize: started.blockSize });
     this.#checkStop();
 
-    try {
+    await this.#whileRecording(async () => {
       await this.#upload(0);
       const poll = new TakePoll(host, ctx.deps.clock);
       try {
@@ -782,14 +809,21 @@ class Attempt {
       } finally {
         poll.stop();
       }
+    });
+    await this.#finishTake();
+  }
+
+  /** FR-045: when the capture ended the take, its record names the failure, whatever `work` ran into after it. */
+  async #whileRecording<T>(work: () => Promise<T>): Promise<T> {
+    const { capture } = this.#ctx;
+    try {
+      return await work();
     } catch (error) {
-      // FR-045: when the capture ended the take, its record names the failure, whatever the engine ran into after it.
-      if (!(error instanceof StopRequested) && !isHostEnd(error) && ctx.capture.status().state === 'failed') {
-        throw new CaptureTakeFailed(await ctx.capture.abort('the capture ended the take'));
+      if (!(error instanceof StopRequested) && !isHostEnd(error) && capture.status().state === 'failed') {
+        throw new CaptureTakeFailed(await capture.abort('the capture ended the take'));
       }
       throw error;
     }
-    await this.#finishTake();
   }
 
   /** Steps 2 to 8 of the initial presentation state (specs/krate-demo-phase12/spec.md FR-036 to FR-039). */
@@ -1096,7 +1130,10 @@ class Attempt {
     }
   }
 
-  /** Steps 11 and 12: the markers' effective samples (PD5), `capture.finish`, the hook disarmed, `take_finished`. */
+  /**
+   * Steps 11 and 12: the markers' effective samples (PD5), the measuring when an element needs it, `capture.finish`, the
+   * hook disarmed, `take_finished`.
+   */
   async #finishTake(): Promise<void> {
     const ctx = this.#ctx;
     const take = this.#take;
@@ -1121,13 +1158,76 @@ class Attempt {
       audibleIntervals: audibleIntervals(this.#seg, cs, this.#rate, ctx.cfg.audibleWindowMs),
       ...(soundExpected ? { soundExpected } : {}),
       visibleChanges: this.#visibleChanges(contentEndSample) };
-    const record = await ctx.capture.finish(content);
+    const areas = this.#neededAreas();
+    const measuring = areas.length === 0 ? null : await this.#whileRecording(() => this.#measure(areas, content));
+    const record = await ctx.capture.finish(measuring === null ? content : { ...content, measuring });
     this.#finished = true;
-    this.#endTracking();
+    this.#endTracking(); // with a measuring it has ended before that
     delete ctx.control.onAbortOrPause;
     this.#takeRecord(record);
     if (record.outcome !== 'completed') throw new CaptureTakeFailed(record);
     this.#takeCompleted = true;
+  }
+
+  /** What the seam wants measured. An entry that does not fit this segment is a defect of the engine (PD19 of phase 23). */
+  #neededAreas(): readonly SegmentArea[] {
+    const { index } = this.#io;
+    const areas = this.#ctx.deps.neededAreas(this.#seg);
+    const refusal = (why: string): EngineError =>
+      new EngineError('invariant', `the needed areas of the segment ${this.#seg.id}: ${why}`);
+    if (areas.length > MAX_AREAS) throw refusal(`${String(areas.length)} are more than ${String(MAX_AREAS)}`);
+    const layoutActions = this.#seg.liveActions.filter((a) => isLayoutAction({ type: a.type, ...a.presentation }, index))
+      .map((a) => actionIndexOf(a.path));
+    for (const { elementId, afterAction } of areas) {
+      const element = index?.byId.get(elementId);
+      if (element === undefined) throw refusal(`the plugin declares no element ${elementId}`);
+      if (element.type === 'popup' || element.type === 'tooltip' || !element.actions.includes('highlight')) {
+        throw refusal(`${elementId} (${element.type}) cannot be measured`);
+      }
+      if (afterAction !== null && !layoutActions.includes(afterAction)) {
+        throw refusal(`${elementId} is needed after the action ${String(afterAction)}, which is no layout action of it`);
+      }
+    }
+    return areas;
+  }
+
+  /**
+   * Measures `areas` once the last visible change of `content` has had its time to show, and gives the range of the
+   * measuring (specs/krate-demo-phase23/plan.md section 2.2). The tracking ends first: no change by it is unexpected.
+   */
+  async #measure(areas: readonly SegmentArea[], content: TakeContent): Promise<SampleRange> {
+    const { frameRate, uiResponseMs } = resolveConfiguration(this.#ctx.cfg.capture);
+    const response = msToSamples(uiResponseMs, this.#rate);
+    const afterSample = Math.max(content.contentEndSample, ...content.visibleChanges.map((c) => c.sample + response));
+    await this.#waitUntilSample(afterSample);
+    this.#endTracking();
+    const outcome = await measureElements({ presentation: this.#io, sampleRate: this.#rate, frameRate,
+      waitUntilSample: (sample) => this.#waitUntilSample(sample),
+      checkStop: () => {
+        this.#checkRecording();
+      } }, this.#seg, areas, afterSample);
+    if (!outcome.ok) throw new AttemptFailed(outcome.failure);
+    this.#measured = { areas: outcome.areas, log: outcome.log };
+    return outcome.range;
+  }
+
+  /** Waits until the loop has processed `sample`, with the content's poll. */
+  async #waitUntilSample(sample: number): Promise<void> {
+    const poll = new TakePoll(this.#session.host, this.#ctx.deps.clock);
+    try {
+      for (;;) {
+        this.#checkRecording();
+        if ((await poll.next()).loop >= sample) return;
+      }
+    } finally {
+      poll.stop();
+    }
+  }
+
+  /** Throws when a stop was requested or the capture has ended the take. */
+  #checkRecording(): void {
+    this.#checkStop();
+    if (this.#ctx.capture.status().state === 'failed') throw new CaptureEnded();
   }
 
   /**
@@ -1213,7 +1313,57 @@ class Attempt {
     ];
   }
 
-  /** Step 16 (FR-036, FR-059, PD21): the log written, then the triple promoted and recorded, all or nothing. */
+  /**
+   * After step 15: the places of the measured elements, read from the finished recording into the attempt's
+   * element-areas.json (specs/krate-demo-phase23/spec.md FR-027 to FR-029).
+   */
+  async #writeAreas(measured: readonly MeasuredArea[]): Promise<void> {
+    const { deps } = this.#ctx;
+    const record = this.#record;
+    const [first] = measured;
+    if (record === null || first === undefined) throw new EngineError('invariant', 'areas follow a completed measuring');
+    const { videoSize } = record.configuration;
+    let read: Awaited<ReturnType<typeof readAreas>>;
+    try {
+      read = await readAreas(deps.frameSource(), this.#paths.video, videoSize, measured, this.#frameOf(record));
+    } catch (error) {
+      read = { failed: first, why: `the recording could not be read: ${messageOf(error)}` };
+    }
+    if (this.#stopRequested()) return;
+    if ('failed' in read) {
+      this.#failure = areaFailure(this.#seg, read.failed, { unusable: read.why });
+      return;
+    }
+    const document: ElementAreas = { schemaVersion: 1, segmentId: this.#seg.id,
+      recording: { sha256: record.files.video?.sha256 ?? '', ...videoSize }, areas: read };
+    const text = `${JSON.stringify(document, null, 2)}\n`;
+    try {
+      const problem = elementAreasProblem(document);
+      if (problem !== null) throw new Error(`they fail their schema: ${problem.pointer} ${problem.message}`);
+      await writeFileAtomic(deps.fs, this.#areasPath, text);
+    } catch (error) {
+      this.#failure = { category: 'artifact_write_failed', path: this.#segPath,
+        message: `the element areas could not be written: ${messageOf(error)}` };
+      return;
+    }
+    this.#areasSha256 = sha256Hex(Buffer.from(text));
+  }
+
+  /** The frame that shows a sample, counted from the pre-roll slate, whose frame and time the record has. */
+  #frameOf({ configuration: { frameRate }, latency, slates: { preRoll } }: CaptureRecord): (sample: number) => number {
+    const firstFrame = preRoll?.firstFrame ?? null;
+    const firstFrameMs = preRoll?.firstFrameMs ?? null;
+    if (latency === null || firstFrame === null || firstFrameMs === null) throw new Error('its record has no pre-roll slate');
+    return (sample) => {
+      const videoMs = (sample * 1000) / this.#rate + latency.preRollOffsetMs;
+      return firstFrame + Math.floor(((videoMs - firstFrameMs) * frameRate) / 1000);
+    };
+  }
+
+  /**
+   * Step 16 (FR-036, FR-059, PD21): the log written, then the triple and the areas promoted and recorded, all or nothing.
+   * Without areas an earlier element-areas.json and its entry go (specs/krate-demo-phase23/spec.md FR-029).
+   */
   async #promote(): Promise<void> {
     const ctx = this.#ctx;
     const { fs } = ctx.deps;
@@ -1233,26 +1383,31 @@ class Attempt {
         message: `the execution log could not be written: ${messageOf(error)}` };
       return;
     }
-    const target = (kind: ReplayKind): string => inProject(ctx, expectedPath(kind, this.#seg.id));
-    const earlier = new Map<ReplayKind, ArtifactEntry | undefined>(REPLAY_KINDS.map((k) =>
+    const areasSha256 = this.#areasSha256;
+    const target = (kind: PromotedKind): string => inProject(ctx, expectedPath(kind, this.#seg.id));
+    const earlier = new Map<PromotedKind, ArtifactEntry | undefined>(PROMOTED_KINDS.map((k) =>
       [k, ctx.pm.entries().find((e) => e.kind === k && e.key === this.#seg.id)]));
     const done = { backups: [] as { target: string; backup: string }[], moved: [] as { from: string; to: string }[],
-      logWritten: false, recorded: [] as ReplayKind[] };
+      logWritten: false, recorded: [] as PromotedKind[] };
+    const moves: readonly (readonly [string, PromotedKind])[] = [[this.#paths.video, 'screen-recording'],
+      [this.#paths.wav, 'plugin-audio'], ...(areasSha256 === null ? [] : [[this.#areasPath, 'element-areas'] as const])];
+    const hashed = [...this.#artifacts, ...(areasSha256 === null ? []
+      : [{ path: expectedPath('element-areas', this.#seg.id), sha256: areasSha256 }])];
     try {
-      for (const kind of REPLAY_KINDS) {
+      for (const kind of PROMOTED_KINDS) {
         this.#checkStop();
         if ((await fs.stat(target(kind))) === null) continue;
         const backup = `${target(kind)}.prev-${this.#attemptId}`;
         await fs.rename(target(kind), backup);
         done.backups.push({ target: target(kind), backup });
       }
-      for (const [from, kind] of [[this.#paths.video, 'screen-recording'], [this.#paths.wav, 'plugin-audio']] as const) {
+      for (const [from, kind] of moves) {
         this.#checkStop();
         await fs.mkdir(path.dirname(target(kind)));
         await fs.rename(from, target(kind));
         done.moved.push({ from, to: target(kind) });
       }
-      for (const a of this.#artifacts) {
+      for (const a of hashed) {
         this.#checkStop();
         const actual = sha256Hex(await fs.readFile(inProject(ctx, a.path)));
         if (actual !== a.sha256) throw new Error(`the promoted ${a.path} hashes ${actual}, the record says ${a.sha256}`);
@@ -1261,10 +1416,15 @@ class Attempt {
       await fs.mkdir(path.dirname(target('execution-log')));
       done.logWritten = true;
       await writeFileAtomic(fs, target('execution-log'), `${JSON.stringify(log, null, 2)}\n`);
-      for (const kind of REPLAY_KINDS) {
+      for (const kind of areasSha256 === null ? REPLAY_KINDS : PROMOTED_KINDS) {
         this.#checkStop();
         await ctx.pm.record({ kind, key: this.#seg.id, path: expectedPath(kind, this.#seg.id) });
         done.recorded.push(kind);
+      }
+      if (areasSha256 === null && earlier.get('element-areas') !== undefined) {
+        this.#checkStop();
+        // Last, so that no rollback has to put the entry back: recording it again would give it another time.
+        await ctx.pm.forget({ kind: 'element-areas', key: this.#seg.id });
       }
     } catch (error) {
       await this.#rollback(done, earlier);
@@ -1284,8 +1444,8 @@ class Attempt {
 
   /** PD21's rollback, in reverse; a step that fails is the warning `promotion_rollback_failed` (its file stays). */
   async #rollback(done: { backups: readonly { target: string; backup: string }[];
-    moved: readonly { from: string; to: string }[]; logWritten: boolean; recorded: readonly ReplayKind[] },
-  earlier: ReadonlyMap<ReplayKind, ArtifactEntry | undefined>): Promise<void> {
+    moved: readonly { from: string; to: string }[]; logWritten: boolean; recorded: readonly PromotedKind[] },
+  earlier: ReadonlyMap<PromotedKind, ArtifactEntry | undefined>): Promise<void> {
     const ctx = this.#ctx;
     const { fs } = ctx.deps;
     const blocked = new Set<string>();
@@ -1511,6 +1671,12 @@ class Attempt {
   #findings(): LoggedFinding[] {
     const f = this.#failure;
     const ofPresentation = f === null ? null : presentationFinding(f);
+    if (f !== null && isAreaFailure(f)) {
+      return [{ ruleId: 'action_failed', severity: 'error', path: f.path,
+        allowed: { description: 'the place of every element that a shot shows can be measured in the recording' },
+        fixHint: 'Run the segment again. When it fails at the same element again, let the shot show another element.',
+        message: f.message, ...ofPresentation }];
+    }
     if (f?.category === 'action_failed') {
       return failureOutcome(this.#ctx.compiled, [f.path]).findings.map((finding) => ({ ...finding, ...ofPresentation }));
     }
@@ -1694,6 +1860,7 @@ class Attempt {
       cleanup: this.#cleanup,
       ...(narrationTiming === undefined ? {} : { narrationTiming }),
       presentation: this.#presentationLog(),
+      ...(this.#measured === null ? {} : { measuring: this.#measured.log }),
     };
   }
 

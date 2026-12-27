@@ -207,7 +207,8 @@ function refuseOutside(what: string, sample: number, start: number, end: number,
     `[${String(start)}, ${String(end)}]`, data);
 }
 
-/** FR-004, FR-050: every audible interval, visible change and marker lies inside [content start, content end]. */
+/** FR-004, FR-050: every audible interval, visible change and marker lies inside [content start, content end]; the
+ *  measuring starts at or after the content end (specs/krate-demo-phase23/spec.md FR-025). */
 function checkContent(content: TakeContent, start: number): void {
   const end = content.contentEndSample;
   if (!Number.isSafeInteger(end) || end < start) {
@@ -234,6 +235,14 @@ function checkContent(content: TakeContent, start: number): void {
       throw refuseOutside(`marker ${m.marker} at ${m.path}`, m.sample, start, end,
         { path: m.path, marker: m.marker, sample: m.sample });
     }
+  }
+  const measuring = content.measuring;
+  if (measuring === undefined) return;
+  const { startSample, endSample } = measuring;
+  if (!Number.isSafeInteger(startSample) || !Number.isSafeInteger(endSample) || startSample < end ||
+    endSample < startSample) {
+    throw new CaptureRefusal('outside_content', `the measuring [${String(startSample)}, ${String(endSample)}] is not a ` +
+      `range of samples at or after the content end ${String(end)}`, { measuring });
   }
 }
 
@@ -316,9 +325,11 @@ class Controller implements CaptureController {
     try {
       const c = t.config;
       const rate = this.#sampleRate(t);
-      // Step 1: the post-roll slate at FR-021's place, or later when finish comes late (A-11).
-      const post = await this.#placeSlate(t, 2, (loop) => Math.max(content.contentEndSample +
-        msToSamples(c.settleMs, rate), loop + msToSamples(c.slateLeadMs, rate)), 'recording');
+      // Step 1: the post-roll slate at FR-021's place, or later when finish comes late (A-11). With a measuring, which
+      // ends at or after the content, the settle time counts from its end (specs/krate-demo-phase23/spec.md FR-025).
+      const lastSample = content.measuring?.endSample ?? content.contentEndSample;
+      const post = await this.#placeSlate(t, 2, (loop) => Math.max(lastSample + msToSamples(c.settleMs, rate),
+        loop + msToSamples(c.slateLeadMs, rate)), 'recording');
       const waitMs = ((post.at - post.loop) * 1000) / rate + c.holdMs + c.slateMarginMs + SLATE_WAIT_EXTRA_MS;
       await this.#awaitSlate(t, 2, post.at, waitMs, 'recording');
       // Step 2: recorder, clear and panic, stop, the finish snapshot and measurement 2 of 2.
@@ -861,6 +872,7 @@ class Controller implements CaptureController {
       audibleIntervals: measured?.content.audibleIntervals ?? [],
       ...(measured?.content.soundExpected === true ? { soundExpected: true } : {}),
       visibleChanges: measured?.content.visibleChanges ?? [],
+      ...(measured?.content.measuring === undefined ? {} : { measuring: measured.content.measuring }),
       slates: { preRoll: t.slates.preRoll, postRoll: t.slates.postRoll },
       frames: measured?.frames ?? [],
       frameTimesMs: measured?.times ?? [],

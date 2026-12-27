@@ -99,7 +99,7 @@ using ParameterValues = std::vector<std::pair<std::uint32_t, double>>;
 constexpr std::array<std::string_view, 3> kTagNamesInTitles{"Character", "Mass", "Polyphony"};
 
 /// View classes that editor.uidesc does not name itself.
-constexpr std::array<std::string_view, 30> kOtherViewClasses{
+constexpr std::array<std::string_view, 31> kOtherViewClasses{
     // VSTGUI
     "CControl", "CDataBrowser", "CFrame", "CKnob", "CLayeredViewContainer", "CScrollView", "CScrollbar", "CSlider",
     "CSplashScreen", "CTextButton", "GenericOptionMenu", "UIViewSwitchContainer", "VST3Editor",
@@ -107,7 +107,7 @@ constexpr std::array<std::string_view, 30> kOtherViewClasses{
     "HarmonicBarView", "SpreadCurveView", "MorphIndicatorSlider", "OffsetRingKnob", "ProfundumPanelSubController",
     "PresentationHighlightView", "PresentationTooltipView", "ADSRExpandedOverlayView", "KrateVST3Editor",
     "OutlineBrowserButton", "PresetBrowserView", "SavePresetDialogView", "UpdateBannerView", "ZoomOptionMenu",
-    "ZoomSegmentButton", "CheckForUpdatesButton", "VersionLabel"};
+    "ZoomSegmentButton", "CheckForUpdatesButton", "VersionLabel", "PresentationShadeView"};
 
 /// Every value that follows `opening` in the text, up to the next quote.
 [[nodiscard]] std::set<std::string> valuesAfter(const std::string& text, std::string_view opening) {
@@ -218,13 +218,14 @@ public:
                                                               design->right * factor, design->bottom * factor)};
     }
 
-    /// The window rectangle is where the frame really draws the view.
+    /// The element's rectangle, also of a look that draws more. The window rectangle is where the frame draws it.
     [[nodiscard]] std::vector<TestSupport::ShownRect> drawnHighlights() const {
         const VSTGUI::CFrame& frame = openFrame();
         std::vector<TestSupport::ShownRect> drawn;
         frame.forEachChild([&drawn, &frame](VSTGUI::CView* child) {
-            if (dynamic_cast<Presentation::PresentationHighlightView*>(child) != nullptr && child->isVisible()) {
-                TestSupport::ShownRect rect{.design = child->getViewSize(), .window = child->getViewSize()};
+            const auto* const highlight = dynamic_cast<const Presentation::PresentationHighlightView*>(child);
+            if (highlight != nullptr && highlight->isVisible()) {
+                TestSupport::ShownRect rect{.design = highlight->elementRect(), .window = highlight->elementRect()};
                 frame.getTransform().transform(rect.window);
                 drawn.push_back(rect);
             }

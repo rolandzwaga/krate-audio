@@ -47,6 +47,7 @@ private:
     HighlightLook look_;
     Clock clock_;
     std::chrono::steady_clock::time_point start_;
+    bool moving_;  // at the last refreshMovement
 };
 
 /// The darkening of the look Spotlight. One per frame, below every highlight view, above the editor. UI thread.
@@ -64,6 +65,7 @@ private:
 
     PresentationHighlightView::Clock clock_;
     std::chrono::steady_clock::time_point start_;
+    bool moving_;  // at the last refreshMovement
     std::vector<VSTGUI::CRect> clear_;
 };
 

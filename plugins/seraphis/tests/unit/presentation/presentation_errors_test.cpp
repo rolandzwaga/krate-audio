@@ -468,14 +468,14 @@ void checkPrecedence(Refusals& refusals, std::int64_t wrongRevision) {
 // ==============================================================================
 
 /// View classes that editor.uidesc does not name itself.
-constexpr std::array<std::string_view, 23> kViewClasses{
+constexpr std::array<std::string_view, 24> kViewClasses{
     // VSTGUI
     "CControl", "CDataBrowser", "CFrame", "CKnob", "CLayeredViewContainer", "CScrollView", "CScrollbar",
     "CSegmentButton", "CSplashScreen", "CTextButton", "GenericOptionMenu", "UIViewSwitchContainer", "VST3Editor",
     // Seraphis and the shared UI it uses
-    "SeraphisEditSubController", "PresentationHighlightView", "PresentationTooltipView", "CategoryTabBar",
-    "OutlineBrowserButton", "PresetBrowserView", "SavePresetDialogView", "UpdateBannerView", "ZoomOptionMenu",
-    "ZoomSegmentButton"};
+    "SeraphisEditSubController", "PresentationHighlightView", "PresentationShadeView", "PresentationTooltipView",
+    "CategoryTabBar", "OutlineBrowserButton", "PresetBrowserView", "SavePresetDialogView", "UpdateBannerView",
+    "ZoomOptionMenu", "ZoomSegmentButton"};
 
 /// Control-tag names that are also words of the plugin's own language: each is a parameter's title, and FR-017 makes it
 /// that element's label word for word. A schema document rightly holds them, so only the other documents are searched
