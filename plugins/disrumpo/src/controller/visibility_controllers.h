@@ -553,7 +553,6 @@ public:
 
     void onCrossoverChanged(int dividerIndex, float frequencyHz) override;
     void onBandSelected(int bandIndex) override;
-    void deactivate();
 
     OBJ_METHODS(CrossoverDragBridge, FObject)
 

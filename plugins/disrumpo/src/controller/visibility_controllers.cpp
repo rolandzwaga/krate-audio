@@ -724,8 +724,4 @@ void CrossoverDragBridge::onBandSelected(int /*bandIndex*/) {
     // No-op: band selection is handled elsewhere
 }
 
-void CrossoverDragBridge::deactivate() {
-    controller_ = nullptr;
-}
-
 } // namespace Disrumpo

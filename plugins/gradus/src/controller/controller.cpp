@@ -148,11 +148,14 @@ void Controller::applySpeedCurves(const ArpeggiatorParams& state)
     // sent: the processor's setState applies the curves and depths of every load.
     for (size_t ringIdx = 0; ringIdx < kSpeedCurveRingToEngineLane.size(); ++ringIdx) {
         const SpeedCurveData& curve = state.speedCurves[kSpeedCurveRingToEngineLane[ringIdx]];
-        pendingSpeedCurves_[ringIdx] = curve;
-        if (speedCurveEditors_[ringIdx])
-            speedCurveEditors_[ringIdx]->setCurveData(curve);
+        speedCurveData_[ringIdx] = curve;
+        speedCurves_.forEach([&curve, ringIdx](SpeedCurveViews& views) {
+            if (views.editors[ringIdx])
+                views.editors[ringIdx]->setCurveData(curve);
+        });
     }
-    hasPendingSpeedCurves_ = true;
+    hasSpeedCurveData_ = true;
+    speedCurves_.forEach([](SpeedCurveViews& views) { refreshSpeedCurveBar(views); });
 }
 
 // ==============================================================================
@@ -433,44 +436,30 @@ void Controller::willClose([[maybe_unused]] VSTGUI::VST3Editor* editor)
     // by the frame.
     pianoRollView_ = nullptr;
     // Unregister listeners from the speed-curve controls BEFORE removing the
-    // container. speedCurveContainer_ owns the toggle/label/knobs/preset as
-    // child views, so frame->removeView(container) destroys them. Touching
-    // speedCurveToggle_/PresetMenu_/DepthKnobs_ after that — even a
-    // dynamic_cast — is a use-after-free that crashes inside __dynamic_cast
-    // when the host closes the editor window (EXC_BAD_ACCESS / pointer-auth
-    // failure). Unregister while the controls are still alive. (W9)
-    if (auto* ctrl = dynamic_cast<VSTGUI::CControl*>(speedCurveToggle_))
-        ctrl->unregisterControlListener(speedCurveToggleListener_.get());
-    if (auto* ctrl = dynamic_cast<VSTGUI::CControl*>(speedCurvePresetMenu_))
-        ctrl->unregisterControlListener(speedCurvePresetListener_.get());
-    for (auto* knob : speedCurveDepthKnobs_) {
-        if (auto* ctrl = dynamic_cast<VSTGUI::CControl*>(knob))
-            ctrl->unregisterControlListener(speedCurveDepthListener_.get());
-    }
-
-    // Speed curve views are owned by the frame — remove after unregistering.
-    if (auto* frame = editor->getFrame()) {
-        for (auto*& sce : speedCurveEditors_) {
-            if (sce) { frame->removeView(sce); sce = nullptr; }
+    // container. It owns the toggle/label/knobs/preset as child views, so
+    // frame->removeView(container) destroys them. Touching them after that —
+    // even a dynamic_cast — is a use-after-free that crashes inside
+    // __dynamic_cast when the host closes the editor window (EXC_BAD_ACCESS /
+    // pointer-auth failure). Unregister while the controls are still alive. (W9)
+    // Only this window's: another open editor keeps its own.
+    if (SpeedCurveViews* views = speedCurves_.find(editor)) {
+        if (auto* ctrl = dynamic_cast<VSTGUI::CControl*>(views->toggle))
+            ctrl->unregisterControlListener(views->toggleListener.get());
+        if (auto* ctrl = dynamic_cast<VSTGUI::CControl*>(views->presetMenu))
+            ctrl->unregisterControlListener(views->presetListener.get());
+        for (auto* knob : views->depthKnobs) {
+            if (auto* ctrl = dynamic_cast<VSTGUI::CControl*>(knob))
+                ctrl->unregisterControlListener(views->depthListener.get());
         }
-        // Container owns toggle/label/knobs/preset as children; removing it
-        // destroys those child controls.
-        if (speedCurveContainer_) {
-            frame->removeView(speedCurveContainer_);
-            speedCurveContainer_ = nullptr;
+        // The frame owns these views — remove after unregistering.
+        if (auto* frame = editor->getFrame()) {
+            for (auto* curveEditor : views->editors) {
+                if (curveEditor) frame->removeView(curveEditor);
+            }
+            if (views->container) frame->removeView(views->container);
         }
-    } else {
-        speedCurveEditors_.fill(nullptr);
-        speedCurveContainer_ = nullptr;
+        speedCurves_.forget(editor);
     }
-    // Drop the now-dangling cache pointers and listeners.
-    speedCurveToggle_ = nullptr;
-    speedCurveDepthLabel_ = nullptr;
-    speedCurvePresetMenu_ = nullptr;
-    speedCurveDepthKnobs_.fill(nullptr);
-    speedCurveToggleListener_.reset();
-    speedCurvePresetListener_.reset();
-    speedCurveDepthListener_.reset();
     activeEditor_ = nullptr;
 }
 
@@ -499,12 +488,57 @@ void Controller::sendSpeedCurveTable(size_t laneIndex, const SpeedCurveData& dat
     sendMessage(msg);
 }
 
-void Controller::showSpeedCurveForLane(int laneIndex)
+void Controller::commitSpeedCurve(size_t ringLane, const SpeedCurveData& data)
 {
+    speedCurveData_[ringLane] = data;
+    hasSpeedCurveData_ = true;
+    // The copy, not `data`: that can be the curve an editor holds and is about to be given again.
+    const SpeedCurveData& kept = speedCurveData_[ringLane];
+    speedCurves_.forEach([&kept, ringLane](SpeedCurveViews& views) {
+        if (views.editors[ringLane])
+            views.editors[ringLane]->setCurveData(kept);
+        refreshSpeedCurveBar(views);
+    });
+    sendSpeedCurveTable(kSpeedCurveRingToEngineLane[ringLane], kept);
+}
+
+void Controller::refreshSpeedCurveBar(SpeedCurveViews& views)
+{
+    const int lane = views.selectedLane;
+    // The MIDI Delay lane (index 8) has no speed curve — hide everything.
+    const bool hasSpeedCurve = (lane >= 0 && lane < 8);
+    const SpeedCurveEditor* selected = hasSpeedCurve ? views.editors[static_cast<size_t>(lane)] : nullptr;
+    const bool curveEnabled = selected != nullptr && selected->curveData().enabled;
     for (int i = 0; i < 8; ++i) {
-        if (speedCurveEditors_[i]) {
-            speedCurveEditors_[i]->setVisible(i == laneIndex &&
-                speedCurveEditors_[i]->curveData().enabled);
+        const bool shown = i == lane && curveEnabled;
+        if (views.editors[static_cast<size_t>(i)])
+            views.editors[static_cast<size_t>(i)]->setVisible(shown);
+        if (views.depthKnobs[static_cast<size_t>(i)])
+            views.depthKnobs[static_cast<size_t>(i)]->setVisible(shown);
+    }
+    if (auto* toggle = dynamic_cast<VSTGUI::CControl*>(views.toggle)) {
+        toggle->setValueNormalized(curveEnabled ? 1.0f : 0.0f);
+        toggle->invalid();
+    }
+    if (views.depthLabel)
+        views.depthLabel->setVisible(curveEnabled);
+    if (views.presetMenu)
+        views.presetMenu->setVisible(curveEnabled);
+    if (curveEnabled) {
+        const int presetIdx = selected->curveData().presetIndex;
+        if (auto* menu = dynamic_cast<VSTGUI::COptionMenu*>(views.presetMenu);
+            menu && presetIdx >= 0 && presetIdx < kSpeedCurvePresetCount)
+            menu->setCurrent(presetIdx);
+    }
+    // Hide the entire bar on the MIDI Delay lane, otherwise resize it to match the enabled/collapsed state
+    if (views.container) {
+        views.container->setVisible(hasSpeedCurve);
+        if (hasSpeedCurve) {
+            auto r = views.container->getViewSize();
+            r.right = r.left + (curveEnabled ? 208.0f : 74.0f);
+            views.container->setViewSize(r);
+            views.container->setMouseableArea(r);
+            views.container->invalid();
         }
     }
 }

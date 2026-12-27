@@ -9,6 +9,7 @@
 #include "ui/speed_curve_data.h"
 #include "preset/preset_manager.h"
 #include "update/update_checker.h"
+#include "ui/per_editor_views.h"
 
 #include "public.sdk/source/vst/vsteditcontroller.h"
 #include "vstgui/plugin-bindings/vst3editor.h"
@@ -227,21 +228,25 @@ private:
     // v1.6: Inline 32-cell pin toggle row (Pitch lane contextual)
     PinFlagStrip* pinFlagStrip_ = nullptr;
 
-    // Per-lane speed curve editors (overlay on lane editor)
-    std::array<SpeedCurveEditor*, 8> speedCurveEditors_{};
-    std::array<VSTGUI::CView*, 8> speedCurveDepthKnobs_{};
-    VSTGUI::CView* speedCurveContainer_ = nullptr;  // CViewContainer with bg
-    VSTGUI::CView* speedCurveToggle_ = nullptr;     // inside container
-    VSTGUI::CView* speedCurveDepthLabel_ = nullptr;  // inside container
-    VSTGUI::CView* speedCurvePresetMenu_ = nullptr;  // inside container
-    std::shared_ptr<VSTGUI::IControlListener> speedCurveToggleListener_;
-    std::shared_ptr<VSTGUI::IControlListener> speedCurvePresetListener_;
-    std::shared_ptr<VSTGUI::IControlListener> speedCurveDepthListener_;
-    int selectedLaneIndex_ = 0;
-    // Pending speed curve data from setComponentState (applied when editors are
-    // created), in ring/UI lane order like speedCurveEditors_
-    std::array<SpeedCurveData, 8> pendingSpeedCurves_{};
-    bool hasPendingSpeedCurves_ = false;
+    /// The Speed Curve bar and the per-lane curve editors (overlays on the lane editor) of one editor window. The
+    /// listeners go with the controls they are registered on: another window neither replaces nor frees them.
+    struct SpeedCurveViews {
+        std::array<SpeedCurveEditor*, 8> editors{};
+        std::array<VSTGUI::CView*, 8> depthKnobs{};
+        VSTGUI::CView* container = nullptr;  // CViewContainer with bg; holds the knobs and the three below
+        VSTGUI::CView* toggle = nullptr;
+        VSTGUI::CView* depthLabel = nullptr;
+        VSTGUI::CView* presetMenu = nullptr;
+        std::shared_ptr<VSTGUI::IControlListener> toggleListener;
+        std::shared_ptr<VSTGUI::IControlListener> presetListener;
+        std::shared_ptr<VSTGUI::IControlListener> depthListener;
+        int selectedLane = 0;
+    };
+    Krate::Plugins::PerEditorViews<SpeedCurveViews> speedCurves_;
+    // The curves of the last load, or as edited since: what an editor window shows when it opens. In ring/UI lane
+    // order, like SpeedCurveViews::editors.
+    std::array<SpeedCurveData, 8> speedCurveData_{};
+    bool hasSpeedCurveData_ = false;
 
     // Spec 142: Piano-roll view for the Sequencer Note lane (VSTGUI-owned,
     // nulled in willClose). The view is hosted inside a UIViewSwitchContainer
@@ -260,7 +265,10 @@ private:
 
     // Speed curve IMessage helper (laneIndex: engine lane)
     void sendSpeedCurveTable(size_t laneIndex, const SpeedCurveData& data);
-    void showSpeedCurveForLane(int laneIndex);
+    /// Shows the selected lane's curve and controls in one window, as its data says.
+    static void refreshSpeedCurveBar(SpeedCurveViews& views);
+    /// An edit of `ringLane`'s curve: keeps it, shows it in every window and sends it to the processor.
+    void commitSpeedCurve(size_t ringLane, const SpeedCurveData& data);
 
 
     // Clipboard for copy/paste

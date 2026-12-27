@@ -867,6 +867,7 @@ void Controller::constructArpLanes()
     // ========================================================================
     // Per-lane Speed Curve Editors (overlay on lane editor area)
     // ========================================================================
+    SpeedCurveViews& curves = speedCurves_.of(activeEditor_);  // stays valid until this window closes
     {
         // Position the overlay to match the lane editor's bar area (where
         // step rectangles are drawn), excluding the header, phase-offset
@@ -887,22 +888,17 @@ void Controller::constructArpLanes()
             editor->setVisible(false);
             // Committed callback: sends IMessage on mouse-up / preset change
             editor->setCurveCommittedCallback(
-                [this, i](const SpeedCurveData& data) {
-                    sendSpeedCurveTable(
-                        kSpeedCurveRingToEngineLane[static_cast<size_t>(i)], data);
-                });
-            speedCurveEditors_[i] = editor;
+                [this, i](const SpeedCurveData& data) { commitSpeedCurve(static_cast<size_t>(i), data); });
+            curves.editors[static_cast<size_t>(i)] = editor;
             // Add to the DetailStrip's parent (the frame) so it overlays
             if (auto* frame = activeEditor_->getFrame())
                 frame->addView(editor);
         }
 
-        // Apply pending speed curve data from setComponentState
-        if (hasPendingSpeedCurves_) {
-            for (int i = 0; i < 8; ++i) {
-                if (speedCurveEditors_[i])
-                    speedCurveEditors_[i]->setCurveData(pendingSpeedCurves_[static_cast<size_t>(i)]);
-            }
+        // The curves of the last load, with the edits since
+        if (hasSpeedCurveData_) {
+            for (size_t i = 0; i < curves.editors.size(); ++i)
+                curves.editors[i]->setCurveData(speedCurveData_[i]);
         }
 
         // Create speed curve control bar in a container with background
@@ -917,7 +913,7 @@ void Controller::constructArpLanes()
                 stripSize.left + kCollapsedW, stripSize.top + kContainerY + kContainerH);
             auto* container = new VSTGUI::CViewContainer(containerRect);
             container->setBackgroundColor(VSTGUI::CColor(26, 26, 46, 255)); // matches bg
-            speedCurveContainer_ = container;
+            curves.container = container;
             frame->addView(container);
 
             // All child coordinates are local to the container (0,0 = top-left)
@@ -931,7 +927,7 @@ void Controller::constructArpLanes()
             toggle->setIconStyle(Krate::Plugins::IconStyle::kPower);
             toggle->setValueNormalized(0.0);
             toggle->setTooltipText("Enable speed curve for this lane");
-            speedCurveToggle_ = toggle;
+            curves.toggle = toggle;
             container->addView(toggle);
 
             // "Speed Curve" label (always visible)
@@ -955,7 +951,7 @@ void Controller::constructArpLanes()
             depthLabel->setText("Depth");
             depthLabel->setHoriAlign(VSTGUI::kRightText);
             depthLabel->setVisible(false);
-            speedCurveDepthLabel_ = depthLabel;
+            curves.depthLabel = depthLabel;
             container->addView(depthLabel);
 
             // 8 depth knobs (ArcKnob) stacked at same position, toggled per lane
@@ -983,15 +979,14 @@ void Controller::constructArpLanes()
             };
             // Depth knob sub-listener: sends updated depth via IMessage alongside
             // the current curve table, so the processor always has both values.
-            speedCurveDepthListener_ = std::make_shared<LambdaListener>(
-                [this]([[maybe_unused]] VSTGUI::CControl* ctrl,
-                       [[maybe_unused]] float value) {
-                    int lane = selectedLaneIndex_;
+            curves.depthListener = std::make_shared<LambdaListener>(
+                [this, &curves]([[maybe_unused]] VSTGUI::CControl* ctrl,
+                                [[maybe_unused]] float value) {
+                    int lane = curves.selectedLane;
                     if (lane < 0 || lane >= 8) return;
                     auto laneIdx = static_cast<size_t>(lane);
-                    if (speedCurveEditors_[laneIdx])
-                        sendSpeedCurveTable(kSpeedCurveRingToEngineLane[laneIdx],
-                            speedCurveEditors_[laneIdx]->curveData());
+                    sendSpeedCurveTable(kSpeedCurveRingToEngineLane[laneIdx],
+                        curves.editors[laneIdx]->curveData());
                 });
 
             VSTGUI::CRect knobRect(112, -2, 130, 16);
@@ -1009,8 +1004,8 @@ void Controller::constructArpLanes()
                 knob->setTooltipText("How much the speed curve affects step timing");
                 knob->setVisible(false);
                 // Sub-listener: sends depth via IMessage to processor
-                knob->registerControlListener(speedCurveDepthListener_.get());
-                speedCurveDepthKnobs_[i] = knob;
+                knob->registerControlListener(curves.depthListener.get());
+                curves.depthKnobs[static_cast<size_t>(i)] = knob;
                 container->addView(knob);
             }
 
@@ -1026,56 +1021,34 @@ void Controller::constructArpLanes()
                     speedCurvePresetName(static_cast<SpeedCurvePreset>(p)));
             }
             presetMenu->setVisible(false);
-            speedCurvePresetMenu_ = presetMenu;
+            curves.presetMenu = presetMenu;
             container->addView(presetMenu);
 
             // Wire toggle listener
-            constexpr float kExpandedW = 208.0f;  // toggle + "Speed Curve" + depth label + knob + preset + padding
-            speedCurveToggleListener_ = std::make_shared<LambdaListener>(
-                [this]
+            curves.toggleListener = std::make_shared<LambdaListener>(
+                [this, &curves]
                 ([[maybe_unused]] VSTGUI::CControl* ctrl, float value) {
-                    bool enabled = value > 0.5f;
-                    int lane = selectedLaneIndex_;
+                    int lane = curves.selectedLane;
                     if (lane < 0 || lane >= 8) return;
                     auto laneIdx = static_cast<size_t>(lane);
-                    if (speedCurveEditors_[laneIdx]) {
-                        auto data = speedCurveEditors_[laneIdx]->curveData();
-                        data.enabled = enabled;
-                        speedCurveEditors_[laneIdx]->setCurveData(data);
-                        sendSpeedCurveTable(kSpeedCurveRingToEngineLane[laneIdx], data);
-                    }
-                    showSpeedCurveForLane(lane);
-                    // Show/hide depth knob + label + preset
-                    if (speedCurveDepthLabel_) speedCurveDepthLabel_->setVisible(enabled);
-                    if (speedCurvePresetMenu_) speedCurvePresetMenu_->setVisible(enabled);
-                    for (int i = 0; i < 8; ++i) {
-                        if (speedCurveDepthKnobs_[i])
-                            speedCurveDepthKnobs_[i]->setVisible(i == lane && enabled);
-                    }
-                    // Resize container
-                    if (speedCurveContainer_) {
-                        auto r = speedCurveContainer_->getViewSize();
-                        r.right = r.left + (enabled ? kExpandedW : kCollapsedW);
-                        speedCurveContainer_->setViewSize(r);
-                        speedCurveContainer_->setMouseableArea(r);
-                        speedCurveContainer_->invalid();
-                    }
+                    auto data = curves.editors[laneIdx]->curveData();
+                    data.enabled = value > 0.5f;
+                    commitSpeedCurve(laneIdx, data);
                 });
-            toggle->registerControlListener(speedCurveToggleListener_.get());
+            toggle->registerControlListener(curves.toggleListener.get());
 
             // Wire preset menu listener
-            speedCurvePresetListener_ = std::make_shared<LambdaListener>(
-                [this](VSTGUI::CControl* ctrl, [[maybe_unused]] float value) {
+            curves.presetListener = std::make_shared<LambdaListener>(
+                [&curves](VSTGUI::CControl* ctrl, [[maybe_unused]] float value) {
                     auto* menu = dynamic_cast<VSTGUI::COptionMenu*>(ctrl);
                     if (!menu) return;
                     int presetIdx = static_cast<int>(menu->getCurrentIndex());
-                    int lane = selectedLaneIndex_;
+                    int lane = curves.selectedLane;
                     if (lane < 0 || lane >= 8) return;
-                    if (speedCurveEditors_[static_cast<size_t>(lane)])
-                        speedCurveEditors_[static_cast<size_t>(lane)]->applyPreset(
-                            static_cast<SpeedCurvePreset>(presetIdx));
+                    curves.editors[static_cast<size_t>(lane)]->applyPreset(
+                        static_cast<SpeedCurvePreset>(presetIdx));
                 });
-            presetMenu->registerControlListener(speedCurvePresetListener_.get());
+            presetMenu->registerControlListener(curves.presetListener.get());
         }
     }
 
@@ -1150,7 +1123,7 @@ void Controller::constructArpLanes()
         // lambda so we can call it once at startup (DetailStrip::selectLane()
         // early-returns when selectedLane_ already matches, so the initial
         // default lane's contextual controls would otherwise stay hidden).
-        auto updateContextualVisibility = [this, renderer](int laneIndex) {
+        auto updateContextualVisibility = [this, renderer, &curves](int laneIndex) {
             renderer->setSelectedLane(laneIndex);
             renderer->invalid();
             // Toggle swing + jitter knob visibility (per-lane, stacked)
@@ -1191,57 +1164,9 @@ void Controller::constructArpLanes()
             if (rangeHighLabel_) rangeHighLabel_->setVisible(showPitchContext);
             if (rangeModeMenu_)  rangeModeMenu_->setVisible(showPitchContext);
             if (pinFlagStrip_)   pinFlagStrip_->setVisible(showPitchContext);
-            // Show speed curve editor for selected lane (if enabled).
-            // The MIDI Delay lane (index 8) has no speed curve — hide everything.
-            selectedLaneIndex_ = laneIndex;
-            const bool hasSpeedCurve = (laneIndex >= 0 && laneIndex < 8);
-            if (hasSpeedCurve) {
-                showSpeedCurveForLane(laneIndex);
-            } else {
-                // Hide all speed curve editors when on the delay lane
-                for (int i = 0; i < 8; ++i) {
-                    if (speedCurveEditors_[i])
-                        speedCurveEditors_[i]->setVisible(false);
-                }
-            }
-            // Sync toggle, depth knob, label, and preset menu for selected lane
-            bool curveEnabled = false;
-            if (hasSpeedCurve && speedCurveEditors_[laneIndex]) {
-                curveEnabled = speedCurveEditors_[laneIndex]->curveData().enabled;
-            }
-            if (auto* toggle = dynamic_cast<VSTGUI::CControl*>(speedCurveToggle_))
-                toggle->setValueNormalized(curveEnabled ? 1.0 : 0.0);
-            if (speedCurveDepthLabel_)
-                speedCurveDepthLabel_->setVisible(curveEnabled);
-            if (speedCurvePresetMenu_)
-                speedCurvePresetMenu_->setVisible(curveEnabled);
-            for (int i = 0; i < 8; ++i) {
-                if (speedCurveDepthKnobs_[i])
-                    speedCurveDepthKnobs_[i]->setVisible(i == laneIndex && curveEnabled);
-            }
-            // Sync preset menu selection
-            if (curveEnabled && speedCurvePresetMenu_ && hasSpeedCurve) {
-                auto* menu = dynamic_cast<VSTGUI::COptionMenu*>(speedCurvePresetMenu_);
-                if (menu && speedCurveEditors_[laneIndex]) {
-                    int presetIdx = speedCurveEditors_[laneIndex]->curveData().presetIndex;
-                    if (presetIdx >= 0 && presetIdx < kSpeedCurvePresetCount)
-                        menu->setCurrent(presetIdx);
-                }
-            }
-            // Hide entire speed curve container on MIDI Delay lane,
-            // otherwise resize to match enabled/collapsed state
-            if (speedCurveContainer_) {
-                if (!hasSpeedCurve) {
-                    speedCurveContainer_->setVisible(false);
-                } else {
-                    speedCurveContainer_->setVisible(true);
-                    auto r = speedCurveContainer_->getViewSize();
-                    r.right = r.left + (curveEnabled ? 208.0f : 74.0f);
-                    speedCurveContainer_->setViewSize(r);
-                    speedCurveContainer_->setMouseableArea(r);
-                    speedCurveContainer_->invalid();
-                }
-            }
+            // Show the speed curve editor and bar for the selected lane.
+            curves.selectedLane = laneIndex;
+            refreshSpeedCurveBar(curves);
         };
 
         // Wire bidirectional selection: detail strip ↔ ring renderer

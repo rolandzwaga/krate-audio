@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Dragging a crossover in the spectrum with two editor windows open no longer crashes** — The first window used something the second one had already freed, and closing either window did the same to the other.
 - **Pressing a key with two editor windows open no longer crashes** — The first window used the keyboard handler that the second one had already freed. Closing one window also no longer switches off the keyboard shortcuts of the other.
 - **With two editor windows open, the preset browser and the save dialog open in the window you clicked** *(shared editor)* — They always opened in the window that was opened last, and once either window was closed they no longer worked in the other one.
 

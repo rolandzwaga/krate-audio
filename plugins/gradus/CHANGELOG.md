@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A speed curve you drew is still there when you close and reopen the editor** — The editor showed the curve of the last loaded preset or project again, and the next change you made to it replaced the one you had drawn.
+- **The Speed Curve controls no longer crash with two editor windows open** — The first window's switch, depth knobs and preset menu used something the second one had already freed. Both windows now show the same curve.
 - **With two editor windows open, the preset browser and the save dialog open in the window you clicked** *(shared editor)* — They always opened in the window that was opened last, and once either window was closed they no longer worked in the other one.
 
 ## [1.12.1] - 2026-12-19

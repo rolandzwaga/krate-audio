@@ -978,6 +978,54 @@ TEST_CASE("Disrumpo_KeysWorkInEveryEditorWindow", "[disrumpo][controller][ui][ke
     controller.terminate();
 }
 
+// Two editor windows on one instance: a crossover line can be dragged in both, and in the one that stays when the other
+// closes. Opening the second window used to free the object the first window's spectrum reports a drag to.
+TEST_CASE("Disrumpo_CrossoversDragInEveryEditorWindow", "[disrumpo][controller][ui][lifecycle]")
+{
+    using namespace Disrumpo;
+    using Krate::TestSupport::PresetBrowserProbeDetail::ProbeEditor;
+    Krate::TestSupport::ensureVstguiInitialized();
+    Controller controller;
+    REQUIRE(controller.initialize(nullptr) == Steinberg::kResultOk);
+    controller.setParamNormalized(kBandCountId, 1.0);  // 4 bands, 3 lines
+    const std::string uidesc = std::string(DISRUMPO_RESOURCES_DIR) + "/editor.uidesc";
+    const auto line = makeCrossoverParamId(1);
+
+    /// Drags the middle line by `octaves` in `window`: the parameter moves with it.
+    const auto checkDrag = [&](const ProbeEditor& window, float octaves) {
+        std::vector<SpectrumDisplay*> found;
+        window.frame().getChildViewsOfType<SpectrumDisplay>(found, true);
+        REQUIRE(found.size() == 1);
+        SpectrumDisplay& spectrum = *found.front();
+        const float from = spectrum.getCrossoverFrequency(1);
+        const double left = spectrum.getViewSize().left;
+        VSTGUI::CPoint where(left + spectrum.freqToX(from), spectrum.getViewSize().getCenter().y);
+        const VSTGUI::CButtonState button(VSTGUI::kLButton);
+        const double before = controller.getParamNormalized(line);
+        CHECK(spectrum.onMouseDown(where, button) == VSTGUI::kMouseEventHandled);
+        where.x = left + spectrum.freqToX(from * std::pow(2.0F, octaves));
+        CHECK(spectrum.onMouseMoved(where, button) == VSTGUI::kMouseEventHandled);
+        CHECK(spectrum.onMouseUp(where, button) == VSTGUI::kMouseEventHandled);
+        const double after = controller.getParamNormalized(line);
+        CHECK((octaves > 0.0F ? after > before : after < before));
+    };
+
+    for (const bool firstClosesFirst : {false, true}) {
+        INFO((firstClosesFirst ? "the first window closes first" : "the second window closes first"));
+        ProbeEditor first(controller, "editor", uidesc);
+        ProbeEditor second(controller, "editor", uidesc);
+        checkDrag(first, 0.25F);
+        checkDrag(second, 0.5F);
+
+        ProbeEditor& closing = firstClosesFirst ? first : second;
+        ProbeEditor& staying = firstClosesFirst ? second : first;
+        closing.close();
+        checkDrag(staying, -0.75F);
+        staying.close();
+    }
+    controller.terminate();
+}
+
 // Two editor windows on one instance: each window's Presets and Save buttons open their overlay in that window, after one
 // press, and keeps working when the other window closes. tools/lint-plugin-editor-baseline.js requires this call.
 TEST_CASE("Disrumpo_PresetBrowserPerEditor", "[disrumpo][controller][ui][preset-browser]")

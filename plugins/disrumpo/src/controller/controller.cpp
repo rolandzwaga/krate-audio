@@ -840,9 +840,11 @@ VSTGUI::CView* Controller::createCustomView(
                 spectrumDisplay_->startAnalysis(cachedSpectrumSampleRate_);
         }
 
-        auto* bridge = new CrossoverDragBridge(this);
-        crossoverDragBridge_ = Steinberg::owned(bridge);
-        spectrumDisplay->setListener(bridge);
+        // Stateless and shared by every editor window: a spectrum keeps the raw pointer until its window closes, so the
+        // bridge stays until the controller goes.
+        if (!crossoverDragBridge_)
+            crossoverDragBridge_ = Steinberg::owned(new CrossoverDragBridge(this));
+        spectrumDisplay->setListener(dynamic_cast<CrossoverDragBridge*>(crossoverDragBridge_.get()));
 
         return spectrumDisplay;
     }
@@ -1446,10 +1448,6 @@ void Controller::willClose(VSTGUI::VST3Editor* editor) {
     if (modPanelVisController_) {
         if (auto* mtc = dynamic_cast<ModPanelToggleController*>(modPanelVisController_.get())) mtc->deactivate();
         modPanelVisController_ = nullptr;
-    }
-    if (crossoverDragBridge_) {
-        if (auto* bridge = dynamic_cast<CrossoverDragBridge*>(crossoverDragBridge_.get())) bridge->deactivate();
-        crossoverDragBridge_ = nullptr;
     }
     sweepIndicator_ = nullptr;
     spectrumDisplay_ = nullptr;

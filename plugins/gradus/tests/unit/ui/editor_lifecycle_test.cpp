@@ -20,16 +20,21 @@
 #include "controller/controller.h"
 #include "plugin_ids.h"
 #include "ui/preset_overlays.h"
+#include "ui/speed_curve_editor.h"
+#include "ui/toggle_button.h"
 
 #include "vstgui/lib/controls/ccontrol.h"
+#include "vstgui/lib/controls/coptionmenu.h"
 #include "vstgui/lib/controls/ctextlabel.h"
 #include "vstgui/lib/cviewcontainer.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <filesystem>
 #include <string>
 #include <system_error>
+#include <vector>
 
 #ifdef _WIN32
 #include <process.h>  // _getpid: the temp preset directory names
@@ -264,6 +269,87 @@ TEST_CASE("Gradus footer captions sit clear of their audition controls", "[gradu
         view->removed();
         view->release();
     }
+    controller.terminate();
+}
+
+// Two editor windows on one instance: the Speed Curve switch of either shows and hides the curve in both, also after the
+// other window has closed. Opening the second window used to free the listener of the first one's switch.
+TEST_CASE("Gradus_SpeedCurveInEveryEditorWindow", "[gradus][controller][ui][lifecycle]")
+{
+    using Krate::TestSupport::PresetBrowserProbeDetail::ProbeEditor;
+    Krate::TestSupport::ensureVstguiInitialized();
+    ::Gradus::Controller controller;
+    REQUIRE(controller.initialize(nullptr) == Steinberg::kResultOk);
+    const std::string uidesc = std::string(GRADUS_RESOURCES_DIR) + "/editor.uidesc";
+
+    /// How many of the window's 8 curve editors show.
+    const auto curvesShown = [](const ProbeEditor& window) {
+        std::vector<::Gradus::SpeedCurveEditor*> curves;
+        window.frame().getChildViewsOfType<::Gradus::SpeedCurveEditor>(curves, true);
+        REQUIRE(curves.size() == 8);
+        return std::ranges::count_if(curves, [](const auto* curve) { return curve->isVisible(); });
+    };
+    /// The switch of the window's Speed Curve bar: the bar lies directly in the frame.
+    const auto turn = [](const ProbeEditor& window, bool on) {
+        std::vector<Krate::Plugins::ToggleButton*> switches;
+        window.frame().forEachChild([&switches](VSTGUI::CView* child) {
+            std::vector<VSTGUI::COptionMenu*> presets;
+            if (auto* bar = child->asViewContainer(); bar != nullptr && bar->getChildViewsOfType<VSTGUI::COptionMenu>(presets) == 1)
+                bar->getChildViewsOfType<Krate::Plugins::ToggleButton>(switches);
+        });
+        REQUIRE(switches.size() == 1);
+        switches.front()->setValueNormalized(on ? 1.0F : 0.0F);
+        switches.front()->valueChanged();
+    };
+
+    for (const bool firstClosesFirst : {false, true}) {
+        INFO((firstClosesFirst ? "the first window closes first" : "the second window closes first"));
+        ProbeEditor first(controller, "editor", uidesc);
+        ProbeEditor second(controller, "editor", uidesc);
+        turn(first, true);
+        CHECK(curvesShown(first) == 1);
+        CHECK(curvesShown(second) == 1);
+        turn(second, false);
+        CHECK(curvesShown(first) == 0);
+        CHECK(curvesShown(second) == 0);
+
+        ProbeEditor& closing = firstClosesFirst ? first : second;
+        ProbeEditor& staying = firstClosesFirst ? second : first;
+        closing.close();
+        turn(staying, true);
+        CHECK(curvesShown(staying) == 1);
+        turn(staying, false);
+        CHECK(curvesShown(staying) == 0);
+        staying.close();
+    }
+    controller.terminate();
+}
+
+// A curve drawn in the editor is still there when the editor is closed and opened again. The new window used to show the
+// curve of the last load, and its next edit sent that one to the processor.
+TEST_CASE("Gradus_EditedSpeedCurveSurvivesReopening", "[gradus][controller][ui][lifecycle]")
+{
+    using Krate::TestSupport::PresetBrowserProbeDetail::ProbeEditor;
+    Krate::TestSupport::ensureVstguiInitialized();
+    ::Gradus::Controller controller;
+    REQUIRE(controller.initialize(nullptr) == Steinberg::kResultOk);
+    const std::string uidesc = std::string(GRADUS_RESOURCES_DIR) + "/editor.uidesc";
+    const auto curvesOf = [](const ProbeEditor& window) {
+        std::vector<::Gradus::SpeedCurveEditor*> curves;
+        window.frame().getChildViewsOfType<::Gradus::SpeedCurveEditor>(curves, true);
+        REQUIRE(curves.size() == 8);
+        return curves;
+    };
+    constexpr auto kPreset = ::Gradus::SpeedCurvePreset::Triangle;
+    {
+        ProbeEditor window(controller, "editor", uidesc);
+        REQUIRE(curvesOf(window)[4]->curveData().presetIndex != static_cast<int>(kPreset));
+        curvesOf(window)[4]->applyPreset(kPreset);
+    }
+    ProbeEditor window(controller, "editor", uidesc);
+    CHECK(curvesOf(window)[4]->curveData().presetIndex == static_cast<int>(kPreset));
+    CHECK(curvesOf(window)[3]->curveData().presetIndex != static_cast<int>(kPreset));
+    window.close();
     controller.terminate();
 }
 
