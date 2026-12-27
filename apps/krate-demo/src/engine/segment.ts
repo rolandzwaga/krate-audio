@@ -1115,8 +1115,11 @@ class Attempt {
     });
     // A marker that waited for an action at the final cursor lies after it; the recorder refuses one outside the content.
     const contentEndSample = Math.max(cs + this.#seg.durationSamples, ...markers.map((m) => m.sample));
+    // Phase 18 FR-024: with window 0, a segment that has an interval under any other window must be heard once.
+    const soundExpected = ctx.cfg.audibleWindowMs === 0 && audibleIntervals(this.#seg, cs, this.#rate, 1).length > 0;
     const content: TakeContent = { contentEndSample, markers,
       audibleIntervals: audibleIntervals(this.#seg, cs, this.#rate, ctx.cfg.audibleWindowMs),
+      ...(soundExpected ? { soundExpected } : {}),
       visibleChanges: this.#visibleChanges(contentEndSample) };
     const record = await ctx.capture.finish(content);
     this.#finished = true;

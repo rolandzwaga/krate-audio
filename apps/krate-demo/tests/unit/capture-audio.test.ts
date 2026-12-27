@@ -127,6 +127,50 @@ describe('SC-002 audible intervals (FR-042)', () => {
   });
 });
 
+describe('Phase 18 SC-012a one audible window per segment (soundExpected, no intervals)', () => {
+  /** `from` .. `from + frames` at -20 dBFS, zeros elsewhere. */
+  const burst = (from: number, frames: number): ChannelGenerator => piecewise([
+    { until: from, gen: silence },
+    { until: from + frames, gen: sine(-20) },
+    { until: FRAMES, gen: silence },
+  ]);
+
+  it('a WAV of zeros fails with audio_invalid', async () => {
+    const f = await factsFor(wavOf('expected-zeros.wav', silence), []);
+    const check = verifyAudio({ ...f, soundExpected: true });
+    expect(check).toMatchObject({ pass: false, category: 'audio_invalid', measured: { quietWindows: 0 } });
+    expect(check.message).toMatch(/no 50 ms window inside the content above -60 dBFS/);
+  });
+
+  it('exactly one 50 ms window above the floor late in the content passes', async () => {
+    const f = await factsFor(wavOf('expected-late.wav', burst(base.content.startSample + 17 * WINDOW, WINDOW)), []);
+    if (!f.audio.wav.ok) throw new Error(f.audio.wav.reason);
+    expect(f.audio.wav.analysis.contentWindows.filter((w) => w.aboveFloor)).toHaveLength(1);
+    const check = verifyAudio({ ...f, soundExpected: true });
+    expect(check).toMatchObject({ pass: true, category: null, measured: { quietWindows: 0 } });
+    expect(check.message).toMatch(/audible where expected$/);
+  });
+
+  it('sound outside the content only fails with audio_invalid', async () => {
+    const f = await factsFor(wavOf('expected-outside.wav', burst(0, base.content.startSample)), []);
+    expect(verifyAudio({ ...f, soundExpected: true })).toMatchObject({ pass: false, category: 'audio_invalid' });
+  });
+
+  it('one of two notes silent passes (the accepted cost)', async () => {
+    // Notes of 500 ms at 0 and at 500 ms of the content; only the second one sounds.
+    const f = await factsFor(wavOf('expected-second.wav', burst(base.content.startSample + 24000, 24000)), []);
+    const check = verifyAudio({ ...f, soundExpected: true });
+    expect(check).toMatchObject({ pass: true, category: null });
+    expect(check.message).toMatch(/audible where expected$/);
+  });
+
+  it('with an interval of 250 ms a note that is silent there still fails', async () => {
+    const note = { startSample: base.content.startSample, endSample: base.content.startSample + 12000 };
+    const f = await factsFor(wavOf('interval-slow-note.wav', burst(note.endSample, 24000)), [note]);
+    expect(verifyAudio(f)).toMatchObject({ pass: false, category: 'audio_invalid', measured: { quietWindows: 5 } });
+  });
+});
+
 describe('SC-002 an empty audibleIntervals: structure only (ruling 2026-12-18)', () => {
   it('a WAV silent throughout (-120 dBFS) passes and the record holds its measured peak and RMS', async () => {
     const f = await factsFor(wavOf('silent.wav', sine(-120)), []);

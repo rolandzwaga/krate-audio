@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "seraphis",
+  "pluginVersion": "1.1.3.1",
+  "title": "One held note",
+  "targetDurationMs": 5000,
+  "segments": [
+    {
+      "id": "held_note",
+      "title": "One held note",
+      "purpose": "Hold middle C for three seconds on the default sound.",
+      "documentationReferences": [
+        {
+          "catalog": "feature.harmonic_cloud"
+        },
+        {
+          "manual": "introduction"
+        }
+      ],
+      "startTimeMs": 0,
+      "actions": [
+        {
+          "type": "midi",
+          "action": "play_note",
+          "note": 60,
+          "velocity": 100,
+          "durationMs": 3000
+        },
+        {
+          "type": "wait",
+          "durationMs": 5000
+        }
+      ],
+      "narrationSegmentId": "held_note_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "held_note_voice",
+      "demoSegmentId": "held_note",
+      "text": "One middle C: a cloud of 64 harmonic partials.",
+      "estimatedDurationMs": 3500,
+      "references": [
+        {
+          "catalog": "feature.harmonic_cloud"
+        },
+        {
+          "manual": "introduction"
+        }
+      ]
+    }
+  ]
+}

@@ -133,6 +133,43 @@ describe('verification 3: the host WAV (FR-042)', () => {
     expectFailed(record, 'audio_invalid', 'audio');
     expect(check(record, 'audio').measured).toMatchObject({ quietWindows: 1 });
   });
+
+  // Phase 18 SC-012a: `soundExpected` reaches the check through the controller's own facts.
+  const silence: ChannelGenerator = () => 0;
+  const silentWav = (file: string, frames: number): void => {
+    writeFloatWav(file, { sampleRate: RATE, frames, channels: [silence, silence] });
+  };
+
+  it('sound expected and a silent WAV fails audio_invalid', async () => {
+    const r = await rig(temp.path, { wav: silentWav });
+    const record = await fullTake(r, undefined, { audibleIntervals: [], soundExpected: true });
+    expectFailed(record, 'audio_invalid', 'audio');
+    expect(check(record, 'audio').message).toContain('no 50 ms window inside the content');
+  });
+
+  it('sound expected and one loud 50 ms window passes', async () => {
+    let start = 0;
+    const r = await rig(temp.path, {
+      wav: (file, frames) => {
+        const from = start + 5 * RATE;
+        const one = piecewise([{ until: from, gen: silence }, { until: from + 2400, gen: sine(-20) },
+          { until: Infinity, gen: silence }]);
+        writeFloatWav(file, { sampleRate: RATE, frames, channels: [one, one] });
+      },
+    });
+    const started = await startTake(r);
+    start = started.contentStartSample;
+    const record = await finishTake(r, contentOf(started, { audibleIntervals: [], soundExpected: true }));
+    expectCompleted(record);
+    expect(check(record, 'audio').message).toMatch(/audible where expected$/);
+  });
+
+  it('a silent WAV completes when no sound is expected', async () => {
+    const r = await rig(temp.path, { wav: silentWav });
+    const record = await fullTake(r);
+    expectCompleted(record);
+    expect(check(record, 'audio').message).toMatch(/every sample finite$/);
+  });
 });
 
 describe('verification 4: the recorder completed (FR-043)', () => {

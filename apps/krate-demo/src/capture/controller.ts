@@ -859,6 +859,7 @@ class Controller implements CaptureController {
       sampleRate: this.#sampleRate(t),
       content: measured?.range ?? { startSample: 0, endSample: 0 },
       audibleIntervals: measured?.content.audibleIntervals ?? [],
+      ...(measured?.content.soundExpected === true ? { soundExpected: true } : {}),
       visibleChanges: measured?.content.visibleChanges ?? [],
       slates: { preRoll: t.slates.preRoll, postRoll: t.slates.postRoll },
       frames: measured?.frames ?? [],

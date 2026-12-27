@@ -357,6 +357,19 @@ describe('T013 audible intervals (DS9, FR-074, SC-026 pure half)', () => {
     expect(audibleIntervals(seg, s, 48000, 0)).toEqual([]);
   });
 
+  it('audible intervals 1: a segment has one exactly when it has one under 250 (Phase 18 FR-024)', () => {
+    const note = (atMs: number, durationMs: number): CompiledMidi =>
+      ({ kind: 'note', atMs, note: 40, velocity: 100, durationMs, path: '/segments/0/actions/0' });
+    const cases: [CompiledMidi[], boolean][] = [
+      [notes, true], [[note(900, 500)], true], [[], false], [[note(100, 0)], false], [[note(1000, 100)], false],
+    ];
+    for (const [midi, some] of cases) {
+      const one = handSegment({ midi, durationMs: midi === notes ? 3000 : 1000 });
+      expect(audibleIntervals(one, s, 48000, 1).length > 0).toBe(some);
+      expect(audibleIntervals(one, s, 48000, 250).length > 0).toBe(some);
+    }
+  });
+
   it('audible intervals clipped to the content; zero-length intervals dropped', () => {
     const edge = handSegment({ durationMs: 1000, midi: [
       { kind: 'note', atMs: 100, note: 40, velocity: 100, durationMs: 0, path: '/segments/0/actions/0' },    // on == off

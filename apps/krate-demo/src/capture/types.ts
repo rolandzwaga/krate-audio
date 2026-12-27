@@ -50,6 +50,8 @@ export interface TakeContent {
   readonly contentEndSample: number;
   readonly markers: readonly { readonly path: string; readonly marker: string; readonly sample: number }[];
   readonly audibleIntervals: readonly { readonly startSample: number; readonly endSample: number }[];
+  /** Set when the run configuration's audibleWindowMs is 0 and the segment has a note: it must be heard once (Phase 18 FR-024). */
+  readonly soundExpected?: true;
   readonly visibleChanges: readonly { readonly sample: number; readonly label?: string }[];
 }
 export interface CaptureStatus {

@@ -100,6 +100,8 @@ export interface TakeFacts {
   /** The content's start and end samples (FR-003, FR-004). */
   readonly content: SampleRange;
   readonly audibleIntervals: TakeContent['audibleIntervals'];
+  /** Set when the run configuration's audibleWindowMs is 0 and the segment has a note: it must be heard once (Phase 18 FR-024). */
+  readonly soundExpected?: true;
   readonly visibleChanges: TakeContent['visibleChanges'];
   /** The host's reports; null for a slate never uploaded. */
   readonly slates: { readonly preRoll: SlateReport | null; readonly postRoll: SlateReport | null };
@@ -468,7 +470,8 @@ export function verifySource(f: TakeFacts): CheckResult {
  * FR-042: the WAV was read; its frame count is the blocks processed times the block size; its rate and channel count
  * are the process configuration's; every sample is finite. With a non-empty `audibleIntervals`: at least one 50 ms
  * window inside the content above `audioFloorDbfs`, and every window wholly inside each interval above it. With an
- * empty one the structure is the whole check (ruling 2026-12-18). Any miss: `audio_invalid`.
+ * empty one and `soundExpected`: the one content window only (specs/krate-demo-phase18/spec.md FR-024). With neither the
+ * structure is the whole check (ruling 2026-12-18). Any miss: `audio_invalid`.
  */
 export function verifyAudio(f: TakeFacts): CheckResult {
   const bar = { floorDbfs: f.configuration.audioFloorDbfs };
@@ -478,7 +481,7 @@ export function verifyAudio(f: TakeFacts): CheckResult {
       finite: null, quietWindows: 0 }, bar, `the WAV is not readable: ${f.audio.wav.reason}`);
   }
   const a = f.audio.wav.analysis;
-  const audible = f.audibleIntervals.length > 0;
+  const audible = f.audibleIntervals.length > 0 || f.soundExpected === true;
   const quietWindows = audible ? a.intervalWindows.reduce((n, ws) => n + ws.filter((w) => !w.aboveFloor).length, 0) : 0;
   const measured = { frames: a.frames, expectedFrames, sampleRate: a.sampleRate, channels: a.channels,
     finite: a.finite, quietWindows };

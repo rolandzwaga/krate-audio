@@ -20,8 +20,8 @@
 // segment with the covered highlight, or the first one), judgement.md and frames/. Project and media stay in
 // F:/tmp/krate-demo-phase18/<plugin>/lane-h18/.
 //
-// Exit codes: 0 passed; 1 a check failed or the judgement is open; 2 usage or a failed precondition, nothing started. The
-// last line names the check.
+// Exit codes: 0 passed; 1 a check failed or the judgement is open; 2 usage or a failed precondition, nothing started, or a
+// snapshot without factory presets, which prepare sees after init and metadata. The last line names the check.
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -311,11 +311,16 @@ async function prepare(dataFile, seams) {
   try {
     await makeProject(project, { module: at(data.bundle), host: at(data.host), sidecar: at(data.sidecar),
       configuration: fs.readFileSync(at(data.runConfiguration)) }, (label, args) => command(args));
+    const snapshot = snapshotOf(project);
+    if (snapshot.adapter.presets.length === 0) {
+      print(`${LANE}: refused: the snapshot has no factory preset`);
+      return 2;
+    }
     fs.writeFileSync(path.join(project, 'demo.json'), demoBytes);
     await required(['validate', project]);
     await required(['narration-script', project, '--out', script]);
     try {
-      shownMoments(demo, snapshotOf(project), laneData);
+      shownMoments(demo, snapshot, laneData);
     } catch (err) {
       framesProblem = errText(err);
     }

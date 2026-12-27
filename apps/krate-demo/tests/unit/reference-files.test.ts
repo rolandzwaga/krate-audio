@@ -3,6 +3,8 @@
 // tests/fixtures/demo-files/. Each validates with 0 errors against its committed snapshot, its run configuration reads
 // ok, and the Profundum file places its one live preset load inside the silence its README's table shows.
 // And the committed snapshots with a presentation schema (specs/krate-demo-phase12/spec.md FR-059, FR-067; tasks.md T040).
+// And the committed Seraphis snapshot against its README and the sidecar it was made from
+// (specs/krate-demo-phase18/spec.md FR-008, SC-003; tasks.md T083).
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -12,6 +14,8 @@ import { describe, expect, it } from 'vitest';
 import { readRunConfiguration } from '../../src/engine/run-configuration.ts';
 import type { RunConfigurationFile } from '../../src/engine/run-configuration.ts';
 import { presentationProblems } from '../../src/metadata/presentation-check.ts';
+import { byKey, readSidecar } from '../../src/metadata/sidecar.ts';
+import type { LoadedSidecar } from '../../src/metadata/sidecar.ts';
 import { readSnapshot } from '../../src/metadata/snapshot.ts';
 import type { Snapshot } from '../../src/metadata/types.ts';
 import { sha256Hex } from '../../src/project/hash.ts';
@@ -306,5 +310,71 @@ describe('Phase 12 FR-059, FR-067 the snapshots with a presentation schema', () 
 
   it('the first Profundum snapshot stays the one without a schema', () => {
     expect(snapshotOf(PROFUNDUM).presentation).toBeUndefined();
+  });
+});
+
+describe('Phase 18 FR-008, SC-003 the committed Seraphis snapshot', () => {
+  const dir = path.join(DEMO_FILES_DIR, 'seraphis');
+  const snapshotFile = path.join(dir, 'plugin-metadata.json');
+  const sidecarFile = path.join(REPO_ROOT, 'plugins', 'seraphis', 'demo', 'metadata.json');
+
+  /** What the authoring view takes from the sidecar; the names, categories and displays come from the plugin. */
+  const authoredIn = ({ authoring }: Snapshot) => ({
+    parameters: authoring.parameters.map(({ id, description, page, section, relatedParameterIds, documentationSectionIds }) =>
+      ({ id, description, page, section, relatedParameterIds, documentationSectionIds })),
+    pages: authoring.pages,
+    features: authoring.features,
+    presets: authoring.presets.map(({ id, description, tags, useCases }) => ({ id, description, tags, useCases })),
+    scenarioHints: authoring.scenarioHints,
+    pronunciation: authoring.pronunciation,
+    coveredElements: authoring.coveredElements,
+  });
+
+  /** The same members from the sidecar, in the order the generator writes them (snapshot.ts, generate.ts). */
+  const authoredBy = ({ sidecar }: LoadedSidecar): ReturnType<typeof authoredIn> => ({
+    parameters: sidecar.parameters.toSorted(byKey((p) => p.vstId))
+      .map(({ id, description, page, section, relatedParameterIds, documentationSectionIds }) =>
+        ({ id, description, page, section, relatedParameterIds, documentationSectionIds })),
+    pages: sidecar.pages.toSorted(byKey((p) => p.id)),
+    features: sidecar.features.toSorted(byKey((f) => f.id)),
+    presets: sidecar.presets.toSorted(byKey((p) => p.id))
+      .map(({ id, description, tags, useCases }) => ({ id, description, tags, useCases })),
+    scenarioHints: sidecar.scenarioHints.toSorted(byKey((h) => h.id)),
+    pronunciation: sidecar.pronunciation?.toSorted(byKey((e) => e.term)),
+    coveredElements: sidecar.coveredElements?.toSorted(byKey((c) => c.panelId)),
+  });
+
+  it('hashes as its README states', () => {
+    const stated = readmeSha256(fs.readFileSync(path.join(dir, 'README.md'), 'utf8'));
+    expect(sha256Hex(fs.readFileSync(snapshotFile))).toBe(stated);
+  });
+
+  it('reads as version 1 with 107 parameters, 42 presets and 245 elements, and its schema has no problem', () => {
+    const snapshot = readSnapshot(snapshotFile);
+    expect(snapshot.schemaVersion).toBe(1);
+    expect(snapshot.authoring.parameters).toHaveLength(107);
+    expect(snapshot.adapter.parameters).toHaveLength(107);
+    expect(snapshot.authoring.presets).toHaveLength(42);
+    expect(snapshot.adapter.presets).toHaveLength(42);
+    const { presentation } = snapshot;
+    if (presentation === undefined) throw new Error('the Seraphis snapshot has no presentation schema');
+    expect(presentationProblems(presentation, snapshot)).toEqual([]);
+    expect(presentation.schema.elements).toHaveLength(245);
+  });
+
+  it('was made from the committed sidecar: the same content hash and the same authored members', () => {
+    const snapshot = readSnapshot(snapshotFile);
+    const loaded = readSidecar(sidecarFile);
+    expect(snapshot.sources.sidecarSha256).toBe(loaded.sha256);
+    expect(snapshot.authoring.pronunciation).toBeDefined();
+    expect(snapshot.authoring.coveredElements).toBeDefined();
+    expect(authoredIn(snapshot)).toEqual(authoredBy(loaded));
+  });
+
+  it('one changed description is seen', () => {
+    const snapshot = readSnapshot(snapshotFile);
+    const presets = snapshot.authoring.presets.map((p, i) => (i === 0 ? { ...p, description: 'changed' } : p));
+    const planted: Snapshot = { ...snapshot, authoring: { ...snapshot.authoring, presets } };
+    expect(authoredIn(planted)).not.toEqual(authoredBy(readSidecar(sidecarFile)));
   });
 });

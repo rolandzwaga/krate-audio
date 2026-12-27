@@ -93,7 +93,9 @@ async function plantFinished(root) {
   snapshot = structuredClone(app.readSnapshot(path.join(APP_DIR, 'tests/fixtures/demo-files/fixture-reference/plugin-metadata.json')));
   snapshot.presentation.schema.elements.push({ actions: ['highlight', 'clear_highlight'], id: 'controls.bypass_control',
     label: 'Bypass', parent: 'main.controls_tab', relatedParameters: ['output.bypass'], type: 'control' });
-  const project = await app.buildAssemblyProject(root, { snapshot, segments: [['passage', PASSAGE], ['sound', SOUND]]
+  // The fixture has no factory preset. A plugin ships some, and the lane refuses a snapshot without one.
+  snapshot.adapter.presets.push({ path: 'C:\\planted\\One.vstpreset', presetId: 'preset.planted.one', sha256: sha256('one') });
+  const project = await app.buildAssemblyProject(root, { snapshot,segments: [['passage', PASSAGE], ['sound', SOUND]]
     .map(([id, actions]) => ({ id, actions, voice: { durationMs: 2500 }, recording: false })) });
 
   // Before the recordings, whose logs hold the hash of the file.
@@ -306,6 +308,18 @@ test('prepare: a command that fails gives exit 1 with its name, and run is refus
     assert.equal(await p.run(), 2);
     assert.match(p.lines.at(-1), /run prepare first/);
   }
+});
+
+test('a snapshot without factory presets: prepare ends with exit 2 after metadata, and run is refused after it', async () => {
+  const p = plant();
+  const withoutPresets = (dir) => editJson(path.join(dir, 'metadata', 'plugin-metadata.json'), (s) => { s.adapter.presets = []; });
+  assert.equal(await p.prepare({ then: { metadata: withoutPresets } }), 2, p.lines.join('\n'));
+  assert.match(p.lines.at(-1), /^lane-h18: refused: .*no factory preset/);
+  assert.deepEqual(callsOf(p), ['init', 'metadata']);
+  assert.ok(!fs.existsSync(path.join(p.project, 'demo.json')) && !fs.existsSync(path.join(p.records, 'prepare.json')));
+  assert.equal(await p.run(), 2);
+  assert.match(p.lines.at(-1), /run prepare first/);
+  assert.deepEqual(p.children, []);
 });
 
 test('run: all checks pass, exit 1 with "pending judgement", and the record', async () => {

@@ -168,7 +168,8 @@ export function gridMs(sampleRate: number): number {
 /**
  * DS9, FR-074: per note-on of `seg.midi` (expanded with `expandMidi`, content-relative samples), `[on, min(off, on +
  * round(W·sr/1000)))`, where `off` is the next note-off of the same channel and note; clipped to `[0, the content's
- * length)`, zero-length intervals dropped, shifted by `contentStartSample`. Empty when `audibleWindowMs` is 0.
+ * length)`, zero-length intervals dropped, shifted by `contentStartSample`. Empty when `audibleWindowMs` is 0: the take
+ * is then asked for one audible window per segment with a note instead (`TakeContent.soundExpected`, Phase 18 FR-024).
  */
 export function audibleIntervals(seg: CompiledSegment, contentStartSample: number, sampleRate: number,
   audibleWindowMs: number): readonly { startSample: number; endSample: number }[] {

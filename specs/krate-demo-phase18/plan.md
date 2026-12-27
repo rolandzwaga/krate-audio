@@ -539,8 +539,8 @@ names the decision, the slow presets with the sentence to append, and the next s
 - Project: `F:/tmp/krate-demo-phase18/<plugin>/lane-h18/project`.
 - **Both `prepare` and `run`** first ask `requireReady` (exit 2, nothing started). `prepare` needs it too, because `makeProject` starts host sessions,
   and a sidecar change after M18 makes B18's record invalid.
-- **prepare**: `makeProject`; the demonstration's bytes become `demo.json`; `validate`; `narration-script`. It prints the script's path
-  and the file name each voice needs.
+- **prepare**: `makeProject`; a snapshot without factory presets: exit 2 (FR-037); the demonstration's bytes become `demo.json`;
+  `validate`; `narration-script`. It prints the script's path and the file name each voice needs.
 - **run**: also the other preconditions of P16's `acceptance.mjs`: desktop unlocked, notifications off, FFmpeg found, voice folder outside
   the repository and `F:/tmp`. Then `import-voice` started **in** the voice folder with `--from .`, so that
   the project's lock file does not get its path; `run`, `preview`, `export`, `status`. It then checks:
@@ -842,7 +842,7 @@ used: git cases make a small repository in the folder.
   and both variables; the session order through a scripted `openHostSession`, also when `loadPreset` throws (then `abort` was
   called and the next preset is not measured); `--snapshot` starts no onset session; no preset gives exit 2.
 - `lane-h18.test.mjs`: the five failures of SC-014, one planted fact each, and as a sixth a segment with notes whose `audio` message lacks its
-  ending; the passing run with `--keep`; a scan of all records for the voice folder in three spellings.
+  ending; the passing run with `--keep`; a scan of all records for the voice folder in three spellings; no preset gives exit 2 in `prepare`.
 - **`requireReady`**, in both of these files and for `prepare` and `run` each: a configuration without a session-start seed, a missing B18 record, a changed
   binary, changed build inputs, a record with other paths than the data file, and an install switch that is ON each give exit 2, and the seams that
   start a command or a host were never called.

@@ -556,6 +556,40 @@ describe('take content', () => {
     expect(content.contentEndSample).toBe(cs + seg.durationSamples);
     expect(content.visibleChanges).toEqual([]);
   });
+
+  // Phase 18 SC-012a: window 0 asks for one audible window in a segment with a note.
+  it('sound expected: a note and window 0', async () => {
+    const rc = await context({ cfg: { audibleWindowMs: 0 } });
+    expect((await runSegment(rc, BASS_MORPH)).outcome).toBe('completed');
+    const content = at(finishCalls(rc), 0);
+    expect(content.audibleIntervals).toEqual([]);
+    expect(content.soundExpected).toBe(true);
+  });
+
+  it('sound expected: never with a note and window 250', async () => {
+    const rc = await context();
+    expect((await runSegment(rc, BASS_MORPH)).outcome).toBe('completed');
+    expect(Object.hasOwn(at(finishCalls(rc), 0), 'soundExpected')).toBe(false);
+  });
+
+  it('sound expected: never without a note, window 0', async () => {
+    const demo = profundumDemo();
+    const mass = at(segmentsOf(demo), THE_MASS);
+    mass.actions = (mass.actions as Json[]).filter((a) => a.type !== 'midi');
+    const rc = await context({ demo, cfg: { audibleWindowMs: 0 } });
+    expect(at(rc.ctx.compiled.segments, THE_MASS).midi).toHaveLength(0);
+    expect((await runSegment(rc, THE_MASS)).outcome).toBe('completed');
+    const content = at(finishCalls(rc), 0);
+    expect(content.audibleIntervals).toEqual([]);
+    expect(Object.hasOwn(content, 'soundExpected')).toBe(false);
+  });
+
+  it('sound expected: the run configuration has no new member', () => {
+    const schema = JSON.parse(fs.readFileSync(new URL('../../contracts/execution/run-configuration.schema.json',
+      import.meta.url), 'utf8')) as { properties: Json };
+    expect(Object.keys(schema.properties)).toEqual(['schemaVersion', 'process', 'capture', 'seeds', 'zoomSeed', 'retries',
+      'audibleWindowMs']);
+  });
 });
 
 // ---- FR-006: the rehash ------------------------------------------------------------------------------------------

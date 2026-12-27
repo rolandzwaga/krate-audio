@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:krate-demo:run-configuration:v1",
-  "$comment": "The project root's run-configuration.json (specs/krate-demo-phase10/spec.md DS3, FR-009 to FR-011, FR-069, FR-074; plan.md section 4.1). capture is left open to its other members here: resolveConfiguration (src/capture/configuration.ts) refuses unknown members and out-of-range values by name, so the capture rules keep one owner. audibleWindowMs is the take's audible window, not the validator limit of the same name (Q5).",
+  "$comment": "The project root's run-configuration.json (specs/krate-demo-phase10/spec.md DS3, FR-009 to FR-011, FR-069, FR-074; plan.md section 4.1). capture is left open to its other members here: resolveConfiguration (src/capture/configuration.ts) refuses unknown members and out-of-range values by name, so the capture rules keep one owner. audibleWindowMs is the take's audible window, not the validator limit of the same name (Q5). 0 asks for one audible 50 ms window inside the content of each segment with a note (specs/krate-demo-phase18/spec.md FR-024). A take recorded with 0 before that change was not checked for sound: --resume keeps it; record it again.",
   "type": "object",
   "additionalProperties": false,
   "required": ["schemaVersion", "process", "capture"],

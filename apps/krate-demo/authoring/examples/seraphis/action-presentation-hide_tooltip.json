@@ -1,0 +1,66 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "seraphis",
+  "pluginVersion": "1.1.3.1",
+  "title": "Show and hide the help text of Atmos Blur",
+  "targetDurationMs": 5000,
+  "segments": [
+    {
+      "id": "blur_help",
+      "title": "The help text of Atmos Blur",
+      "purpose": "With the drawer open on the Atmos page, show the help text of Atmos Blur for four seconds, then hide it.",
+      "documentationReferences": [
+        {
+          "catalog": "atmos.blur"
+        }
+      ],
+      "startTimeMs": 0,
+      "entry": {
+        "pageId": "page.atmos",
+        "panels": [
+          {
+            "elementId": "drawer",
+            "expanded": true
+          }
+        ]
+      },
+      "actions": [
+        {
+          "type": "presentation",
+          "action": "show_tooltip",
+          "elementId": "atmos.atmos_blur.tooltip"
+        },
+        {
+          "type": "wait",
+          "durationMs": 4000
+        },
+        {
+          "type": "presentation",
+          "action": "hide_tooltip",
+          "elementId": "atmos.atmos_blur.tooltip"
+        },
+        {
+          "type": "wait",
+          "durationMs": 1000
+        }
+      ],
+      "narrationSegmentId": "blur_help_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "blur_help_voice",
+      "demoSegmentId": "blur_help",
+      "text": "Blur smears the grains into fog, from material toward mist.",
+      "estimatedDurationMs": 4000,
+      "references": [
+        {
+          "catalog": "atmos.blur"
+        },
+        {
+          "manual": "the-drawer-atmos-tab"
+        }
+      ]
+    }
+  ]
+}

@@ -718,6 +718,7 @@ Non-goals:
   content, and passes an empty `audibleIntervals` when it is 0. The demo-file schema, FORMAT.md and the validator do not
   change. The member is part of the run configuration's hash (`runConfigurationSha256`), so resume (FR-055) re-runs a
   segment recorded under another window. Source: user ruling 2026-12-19; DS9; SC-026.
+  - **Amended 2026-12-26** (user ruling, Phase 18 Clarifications Q1, `specs/krate-demo-phase18/spec.md`): 0 still gives an empty `audibleIntervals`, but it now asks for one audible 50 ms window inside the content of each segment with a note, instead of no sound check. A take recorded with 0 before this change was not checked for sound. `--resume` keeps it; record it again.
 - **FR-075.** **Pause and continue.** `pause()` during a take ends that take at once as `aborted`: the FR-042 cleanup
   runs, nothing is promoted or recorded for the attempt, and the run waits with its state `paused` and a `paused` event.
   `continue()` re-runs that same segment from its entry state in a new attempt (new attempt id and directory), which
@@ -1195,6 +1196,7 @@ gate and never by an agent.
   - the demo file, its schema and `authoring/FORMAT.md` are byte-identical before and after (no schema change);
   - `runConfigurationSha256` differs between a 250 and a 0 configuration, and `--resume` re-runs the segment recorded
     under the other value (FR-055).
+  - **Amended 2026-12-26** (user ruling, Phase 18 Clarifications Q1, `specs/krate-demo-phase18/spec.md`): with `audibleWindowMs: 0` the list stays empty, and 0 now asks for one audible 50 ms window inside the content of each segment with a note (Phase 18 SC-012a tests it).
 - **SC-027 (deterministic view). vitest.** On a fixture execution log pair:
   - the view of a log is the log without exactly the members of FR-038's list, and `deterministicViewExclusions()`
     returns that list, which the test pins;

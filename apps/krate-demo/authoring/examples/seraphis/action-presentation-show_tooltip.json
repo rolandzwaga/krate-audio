@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "seraphis",
+  "pluginVersion": "1.1.3.1",
+  "title": "Show the help text of Gravity",
+  "targetDurationMs": 5000,
+  "segments": [
+    {
+      "id": "gravity_help",
+      "title": "The help text of Gravity",
+      "purpose": "With the drawer collapsed, because it covers Gravity while it is open, show the help text of the Gravity ring.",
+      "documentationReferences": [
+        {
+          "catalog": "macro.gravity"
+        }
+      ],
+      "startTimeMs": 0,
+      "actions": [
+        {
+          "type": "presentation",
+          "action": "show_tooltip",
+          "elementId": "macros.macro_gravity.tooltip"
+        },
+        {
+          "type": "wait",
+          "durationMs": 5000
+        }
+      ],
+      "narrationSegmentId": "gravity_help_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "gravity_help_voice",
+      "demoSegmentId": "gravity_help",
+      "text": "Gravity is neutral at its centre. Down moves toward air, up toward stone.",
+      "estimatedDurationMs": 4500,
+      "references": [
+        {
+          "catalog": "macro.gravity"
+        },
+        {
+          "manual": "macros"
+        }
+      ]
+    }
+  ]
+}
