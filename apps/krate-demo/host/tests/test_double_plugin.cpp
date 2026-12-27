@@ -658,7 +658,8 @@ bool TestDoublePresentation::selfCheck() const
 
 struct TestDoubleHandle::State {
     explicit State(const TestDoubleOptions& o)
-        : options(o), blocks(kMaxBlocks), points(kMaxPoints), events(kMaxEvents), latency(o.latencySamples)
+        : options(o), blocks(kMaxBlocks), points(kMaxPoints), events(kMaxEvents), latency(o.latencySamples),
+          midiMapping(o.midiMapping.value_or(std::vector<TestDoubleAssignment>{})), params(o.params)
     {
     }
 
@@ -687,6 +688,14 @@ struct TestDoubleHandle::State {
     std::atomic<std::int32_t> componentValue{0};          // options.componentState: the processor's state
     std::atomic<bool> failSetComponentState{false};       // failNextSetComponentState, taken by the next call
 
+    // The handle's lock (specs/krate-demo-phase25 plan §3.16): the four members below, and the controller's parameters.
+    // Never taken by process().
+    std::mutex tablesMutex;
+    std::vector<TestDoubleAssignment> midiMapping; // answered only with options.midiMapping
+    std::vector<TestDoubleParam> params;
+    std::uint64_t paramsRevision = 0; // raised by setParams; each controller then takes the new list at its next call
+    std::vector<TestDoubleMidiCall> midiCalls;
+
     TestDoublePresentation presentation;
 };
 
@@ -694,7 +703,10 @@ struct TestDoubleHandle::State {
 // TestDoubleController
 // ------------------------------------------------------------------------------
 
-class TestDoubleController final : public Steinberg::Vst::EditController, public Pres::IPresentationTransport {
+class TestDoubleController final : public Steinberg::Vst::EditController,
+                                   public Pres::IPresentationTransport,
+                                   public Steinberg::Vst::IMidiMapping,
+                                   public Steinberg::Vst::IUnitInfo {
 public:
     explicit TestDoubleController(std::shared_ptr<TestDoubleHandle> handle) : handle_(std::move(handle)) {}
 
@@ -708,9 +720,10 @@ public:
         const tresult result = EditController::initialize(context);
         if (result != Steinberg::kResultOk)
             return result;
-        for (const TestDoubleParam& param : handle_->state_->options.params)
-            parameters.addParameter(param.title.c_str(), nullptr, param.stepCount, param.defaultValue, param.flags,
-                                    static_cast<int32>(param.id));
+        {
+            const std::scoped_lock lock(handle_->state_->tablesMutex);
+            fillParametersLocked();
+        }
         presentation().beginInstance(this, handle_->state_->options.presentation);
         handle_->state_->controller.store(this, std::memory_order_release);
         return Steinberg::kResultOk;
@@ -724,28 +737,57 @@ public:
         return EditController::terminate();
     }
 
+    int32 PLUGIN_API getParameterCount() override
+    {
+        const std::scoped_lock lock(handle_->state_->tablesMutex);
+        refreshParametersLocked();
+        return EditController::getParameterCount();
+    }
+
+    ParamValue PLUGIN_API getParamNormalized(ParamID tag) override
+    {
+        const std::scoped_lock lock(handle_->state_->tablesMutex);
+        refreshParametersLocked();
+        return EditController::getParamNormalized(tag);
+    }
+
+    tresult PLUGIN_API setParamNormalized(ParamID tag, ParamValue value) override
+    {
+        const std::scoped_lock lock(handle_->state_->tablesMutex);
+        refreshParametersLocked();
+        return EditController::setParamNormalized(tag, value);
+    }
+
     // The SDK's info, with the title renameParameter set (kParamTitlesChanged, SC-037).
     tresult PLUGIN_API getParameterInfo(int32 paramIndex, Steinberg::Vst::ParameterInfo& info) override
     {
-        const tresult result = EditController::getParameterInfo(paramIndex, info);
-        if (result != Steinberg::kResultOk)
-            return result;
         TestDoubleHandle::State& state = *handle_->state_;
+        {
+            const std::scoped_lock lock(state.tablesMutex);
+            refreshParametersLocked();
+            const tresult result = EditController::getParameterInfo(paramIndex, info);
+            if (result != Steinberg::kResultOk)
+                return result;
+        }
         const std::scoped_lock lock(state.titlesMutex);
         if (const auto renamed = state.titles.find(info.id); renamed != state.titles.end()) {
             const std::size_t length = std::min<std::size_t>(renamed->second.size(), 127);
             std::copy_n(renamed->second.data(), length, info.title);
             info.title[length] = 0;
         }
-        return result;
+        return Steinberg::kResultOk;
     }
 
     // "<id>:<value>" (DS15), so a value change always changes the string.
     tresult PLUGIN_API getParamStringByValue(ParamID tag, ParamValue valueNormalized,
                                              Steinberg::Vst::String128 string) override
     {
-        if (parameters.getParameter(tag) == nullptr)
-            return Steinberg::kResultFalse;
+        {
+            const std::scoped_lock lock(handle_->state_->tablesMutex);
+            refreshParametersLocked();
+            if (parameters.getParameter(tag) == nullptr)
+                return Steinberg::kResultFalse;
+        }
         char text[64] = {};
         std::snprintf(text, sizeof(text), "%u:%.6f", static_cast<unsigned>(tag), valueNormalized);
         std::size_t i = 0;
@@ -763,13 +805,27 @@ public:
         return EditController::setComponentState(state);
     }
 
-    // IPresentationTransport is there only when the options ask for it, so Absent is a plugin without the API.
+    // IPresentationTransport is there only when the options ask for it, so Absent is a plugin without the API; the same
+    // holds for IMidiMapping (options.midiMapping) and IUnitInfo (options.unitByBus).
     tresult PLUGIN_API queryInterface(const Steinberg::TUID interfaceId, void** obj) override
     {
-        if (obj != nullptr && handle_->state_->options.presentation != TestDoublePresentationMode::Absent &&
+        const TestDoubleOptions& options = handle_->state_->options;
+        if (obj != nullptr && options.presentation != TestDoublePresentationMode::Absent &&
             Steinberg::FUnknownPrivate::iidEqual(interfaceId, Pres::IPresentationTransport::iid)) {
             addRef();
             *obj = static_cast<Pres::IPresentationTransport*>(this);
+            return Steinberg::kResultOk;
+        }
+        if (obj != nullptr && options.midiMapping.has_value() &&
+            Steinberg::FUnknownPrivate::iidEqual(interfaceId, Steinberg::Vst::IMidiMapping::iid)) {
+            addRef();
+            *obj = static_cast<Steinberg::Vst::IMidiMapping*>(this);
+            return Steinberg::kResultOk;
+        }
+        if (obj != nullptr && options.unitByBus.has_value() &&
+            Steinberg::FUnknownPrivate::iidEqual(interfaceId, Steinberg::Vst::IUnitInfo::iid)) {
+            addRef();
+            *obj = static_cast<Steinberg::Vst::IUnitInfo*>(this);
             return Steinberg::kResultOk;
         }
         return EditController::queryInterface(interfaceId, obj);
@@ -788,6 +844,98 @@ public:
         return presentation().setReceiver(this, receiver);
     }
 
+    // IMidiMapping: the scripted table, event input bus 0 only.
+    tresult PLUGIN_API getMidiControllerAssignment(int32 busIndex, Steinberg::int16 channel,
+                                                   Steinberg::Vst::CtrlNumber midiControllerNumber,
+                                                   ParamID& id) override
+    {
+        TestDoubleHandle::State& state = *handle_->state_;
+        const std::scoped_lock lock(state.tablesMutex);
+        recordMidiCallLocked("getMidiControllerAssignment");
+        const auto found = std::ranges::find_if(state.midiMapping, [&](const TestDoubleAssignment& entry) {
+            return busIndex == 0 && entry.channel == channel && entry.controller == midiControllerNumber;
+        });
+        if (found == state.midiMapping.end())
+            return Steinberg::kResultFalse;
+        id = found->id;
+        return Steinberg::kResultTrue;
+    }
+
+    // IUnitInfo: getUnitByBus answers the scripted table; the rest answers for a plugin without units or program lists.
+    tresult PLUGIN_API getUnitByBus(Steinberg::Vst::MediaType type, Steinberg::Vst::BusDirection dir, int32 busIndex,
+                                    int32 channel, Steinberg::Vst::UnitID& unitId) override
+    {
+        recordMidiCall("getUnitByBus");
+        const std::optional<std::vector<TestDoubleUnit>>& units = handle_->state_->options.unitByBus;
+        if (!units.has_value() || type != Steinberg::Vst::kEvent || dir != Steinberg::Vst::kInput || busIndex != 0)
+            return Steinberg::kResultFalse;
+        const auto found = std::ranges::find(*units, channel, &TestDoubleUnit::channel);
+        if (found == units->end())
+            return Steinberg::kResultFalse;
+        unitId = found->unit;
+        return Steinberg::kResultTrue;
+    }
+    int32 PLUGIN_API getUnitCount() override
+    {
+        recordMidiCall("getUnitCount");
+        return 0;
+    }
+    tresult PLUGIN_API getUnitInfo(int32 /*unitIndex*/, Steinberg::Vst::UnitInfo& /*info*/) override
+    {
+        recordMidiCall("getUnitInfo");
+        return Steinberg::kResultFalse;
+    }
+    int32 PLUGIN_API getProgramListCount() override
+    {
+        recordMidiCall("getProgramListCount");
+        return 0;
+    }
+    tresult PLUGIN_API getProgramListInfo(int32 /*listIndex*/, Steinberg::Vst::ProgramListInfo& /*info*/) override
+    {
+        recordMidiCall("getProgramListInfo");
+        return Steinberg::kResultFalse;
+    }
+    tresult PLUGIN_API getProgramName(Steinberg::Vst::ProgramListID /*listId*/, int32 /*programIndex*/,
+                                      Steinberg::Vst::String128 /*name*/) override
+    {
+        recordMidiCall("getProgramName");
+        return Steinberg::kResultFalse;
+    }
+    tresult PLUGIN_API getProgramInfo(Steinberg::Vst::ProgramListID /*listId*/, int32 /*programIndex*/,
+                                      Steinberg::Vst::CString /*attributeId*/,
+                                      Steinberg::Vst::String128 /*attributeValue*/) override
+    {
+        recordMidiCall("getProgramInfo");
+        return Steinberg::kResultFalse;
+    }
+    tresult PLUGIN_API hasProgramPitchNames(Steinberg::Vst::ProgramListID /*listId*/, int32 /*programIndex*/) override
+    {
+        recordMidiCall("hasProgramPitchNames");
+        return Steinberg::kResultFalse;
+    }
+    tresult PLUGIN_API getProgramPitchName(Steinberg::Vst::ProgramListID /*listId*/, int32 /*programIndex*/,
+                                           Steinberg::int16 /*midiPitch*/, Steinberg::Vst::String128 /*name*/) override
+    {
+        recordMidiCall("getProgramPitchName");
+        return Steinberg::kResultFalse;
+    }
+    Steinberg::Vst::UnitID PLUGIN_API getSelectedUnit() override
+    {
+        recordMidiCall("getSelectedUnit");
+        return Steinberg::Vst::kRootUnitId;
+    }
+    tresult PLUGIN_API selectUnit(Steinberg::Vst::UnitID /*unitId*/) override
+    {
+        recordMidiCall("selectUnit");
+        return Steinberg::kResultFalse;
+    }
+    tresult PLUGIN_API setUnitProgramData(int32 /*listOrUnitId*/, int32 /*programIndex*/,
+                                          Steinberg::IBStream* /*data*/) override
+    {
+        recordMidiCall("setUnitProgramData");
+        return Steinberg::kResultFalse;
+    }
+
     void restartFromTest(int32 flags)
     {
         if (componentHandler)
@@ -797,7 +945,45 @@ public:
 private:
     [[nodiscard]] TestDoublePresentation::Impl& presentation() const { return *handle_->state_->presentation.impl_; }
 
+    void recordMidiCallLocked(const char* name) // under tablesMutex
+    {
+        handle_->state_->midiCalls.push_back({.name = name, .role = sync::thisThreadRole()});
+    }
+    void recordMidiCall(const char* name)
+    {
+        const std::scoped_lock lock(handle_->state_->tablesMutex);
+        recordMidiCallLocked(name);
+    }
+
+    // Under tablesMutex: `parameters` from the handle's list. An ID that was there before keeps its value.
+    void fillParametersLocked()
+    {
+        const TestDoubleHandle::State& state = *handle_->state_;
+        std::map<ParamID, ParamValue> values;
+        for (int32 i = 0; i < parameters.getParameterCount(); ++i) {
+            const Steinberg::Vst::Parameter* parameter = parameters.getParameterByIndex(i);
+            values[parameter->getInfo().id] = parameter->getNormalized();
+        }
+        parameters.removeAll();
+        for (const TestDoubleParam& param : state.params) {
+            Steinberg::Vst::Parameter* added =
+                parameters.addParameter(param.title.c_str(), nullptr, param.stepCount, param.defaultValue, param.flags,
+                                        static_cast<int32>(param.id), param.unitId);
+            if (const auto kept = values.find(param.id); kept != values.end())
+                added->setNormalized(kept->second);
+        }
+        paramsRevision_ = state.paramsRevision;
+    }
+
+    // Under tablesMutex: setParams' new list, taken by the first call that reads the parameters after it.
+    void refreshParametersLocked()
+    {
+        if (paramsRevision_ != handle_->state_->paramsRevision)
+            fillParametersLocked();
+    }
+
     std::shared_ptr<TestDoubleHandle> handle_;
+    std::uint64_t paramsRevision_ = 0; // under tablesMutex: the list `parameters` holds
 };
 
 // ------------------------------------------------------------------------------
@@ -1040,6 +1226,25 @@ void TestDoubleHandle::setComponentValue(std::int32_t value)
 void TestDoubleHandle::failNextSetComponentState()
 {
     state_->failSetComponentState.store(true, std::memory_order_release);
+}
+
+void TestDoubleHandle::setMidiMapping(std::vector<TestDoubleAssignment> table)
+{
+    const std::scoped_lock lock(state_->tablesMutex);
+    state_->midiMapping = std::move(table);
+}
+
+void TestDoubleHandle::setParams(std::vector<TestDoubleParam> params)
+{
+    const std::scoped_lock lock(state_->tablesMutex);
+    state_->params = std::move(params);
+    ++state_->paramsRevision;
+}
+
+std::vector<TestDoubleMidiCall> TestDoubleHandle::midiCalls() const
+{
+    const std::scoped_lock lock(state_->tablesMutex);
+    return state_->midiCalls;
 }
 
 TestDoublePresentation& TestDoubleHandle::presentation() noexcept

@@ -3,7 +3,8 @@
 // thread and timer"; FR-003, FR-004). It implements the one transport P3-01 chose, the shipped IPresentationTransport
 // (candidate (a), FR-013, FR-106); T100 removed the evaluation's candidate interface and responder.
 // It owns the provider and implements FixtureViewHost over its views. Frozen; T091 added private members only, T100
-// the arrival-thread record, specs/krate-demo-phase12 T033 the panel and the scroll container (private members only).
+// the arrival-thread record, specs/krate-demo-phase12 T033 the panel and the scroll container (private members only),
+// specs/krate-demo-phase25 T010 the MIDI mapping, the program's unit and its gain.
 
 #include "fixture_live_objects.h"
 #include "fixture_provider.h"
@@ -13,6 +14,7 @@
 #include "presentation/vst3/presentation_controller_adapter.h"
 #include "presentation/vst3/presentation_transport.h"
 
+#include "pluginterfaces/vst/ivsteditcontroller.h"
 #include "public.sdk/source/vst/vsteditcontroller.h"
 #include "vstgui/lib/crect.h"
 #include "vstgui/plugin-bindings/vst3editor.h"
@@ -45,6 +47,7 @@ struct FixtureAdapterHolder {
 };
 
 class FixtureController : public Steinberg::Vst::EditControllerEx1,
+                          public Steinberg::Vst::IMidiMapping,
                           public Krate::Plugins::Presentation::IPresentationTransport,
                           public VSTGUI::VST3EditorDelegate,
                           private FixtureViewHost {
@@ -55,7 +58,20 @@ public:
     Steinberg::tresult PLUGIN_API initialize(Steinberg::FUnknown* context) override;
     Steinberg::tresult PLUGIN_API terminate() override;
     Steinberg::tresult PLUGIN_API setComponentState(Steinberg::IBStream* state) override;
+    // A program sets Gain beside itself, as the processor does (specs/krate-demo-phase25 FR-051).
+    Steinberg::tresult PLUGIN_API setParamNormalized(Steinberg::Vst::ParamID tag,
+                                                     Steinberg::Vst::ParamValue value) override;
     Steinberg::IPlugView* PLUGIN_API createView(Steinberg::FIDString name) override;
+
+    // IMidiMapping (specs/krate-demo-phase25 FR-051)
+    Steinberg::tresult PLUGIN_API getMidiControllerAssignment(Steinberg::int32 busIndex, Steinberg::int16 channel,
+                                                              Steinberg::Vst::CtrlNumber midiControllerNumber,
+                                                              Steinberg::Vst::ParamID& id) override;
+
+    // IUnitInfo: the unit of the program parameter, on the mapped channels (specs/krate-demo-phase25 FR-051)
+    Steinberg::tresult PLUGIN_API getUnitByBus(Steinberg::Vst::MediaType type, Steinberg::Vst::BusDirection dir,
+                                               Steinberg::int32 busIndex, Steinberg::int32 channel,
+                                               Steinberg::Vst::UnitID& unitId) override;
 
     // VST3EditorDelegate
     VSTGUI::CView* createCustomView(VSTGUI::UTF8StringPtr name, const VSTGUI::UIAttributes& attributes,
@@ -76,6 +92,7 @@ public:
 
     DEFINE_INTERFACES
         DEF_INTERFACE(Krate::Plugins::Presentation::IPresentationTransport)
+        DEF_INTERFACE(Steinberg::Vst::IMidiMapping)
     END_DEFINE_INTERFACES(EditControllerEx1)
 
     DELEGATE_REFCOUNT(EditControllerEx1)

@@ -3,19 +3,21 @@
 // fixture (tests/fixtures/demo-files/profundum/) is compiled as tests/unit/compile.test.ts:295-310 does. The host is a
 // stub implementing only setParameter, loadPreset, captureState and getParameterDisplay: it keeps one value per
 // parameter, `loadPreset` replaces them with the preset's values, `setParameter` overwrites one, and a read answers
-// from a function of the whole state, so the order in which values were applied is visible in what is read.
+// from a function of the whole state, so the order in which values were applied is visible in what is read. The program
+// cases (specs/krate-demo-phase25/tasks.md T064; its plan section 3.14) also run the real adapter on the fake client.
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { compile } from '../../src/engine/compile.ts';
-import type { CompiledDemo, CompiledSegment } from '../../src/engine/compile.ts';
+import type { CompiledDemo, CompiledMidi, CompiledSegment, CompiledTransition } from '../../src/engine/compile.ts';
 import { resolveStartValues, restingValue } from '../../src/engine/start-values.ts';
 import type { EntryApplier } from '../../src/engine/start-values.ts';
 import type { HostAdapter, ParameterDisplay, StateBlob } from '../../src/host/index.ts';
 import { readSnapshot } from '../../src/metadata/snapshot.ts';
 import type { Snapshot } from '../../src/metadata/types.ts';
+import { adapterMaps } from '../../src/metadata/views.ts';
 import { sha256Hex } from '../../src/project/hash.ts';
 import { indexCatalog } from '../../src/validator/catalog.ts';
 import { validateDemo } from '../../src/validator/gate.ts';
@@ -23,7 +25,9 @@ import type { RunConfiguration } from '../../src/validator/host-profile.ts';
 import { releaseModel, resolveSegment } from '../../src/validator/timeline.ts';
 import type { DemoFile } from '../../src/validator/types.ts';
 import { DEMO_FILES_DIR, demoBytes } from '../helpers/demo-files.ts';
+import { fakeEngineHost } from '../helpers/fake-engine-host.ts';
 import { useTempDir } from '../helpers/temp-dir.ts';
+import { stubVst3Roots } from '../helpers/vst3-stubs.ts';
 
 const tmp = useTempDir('krate-demo-p10-start-values-');
 
@@ -68,7 +72,8 @@ type Display = (parameter: string, state: ReadonlyMap<string, number>) => number
 interface StubHost {
   readonly host: HostAdapter;
   readonly state: Map<string, number>;
-  /** Every call in order: `set <id> <v>`, `load <presetId>`, `capture`, `read <id>`, and `entry` from the applier. */
+  /** Every call in order: `set <id> <v>`, `load <presetId>`, `program <channel> <n>`, `capture`, `read <id>`, and `entry`
+   *  from the applier. */
   readonly ops: string[];
   readonly calls: { set: number; load: number; capture: number; read: number; entry: number };
   /** The applier the engine's closure stands for: back to `entryValues`, counted. */
@@ -80,8 +85,10 @@ const BLOB: StateBlob = {
   controller: { base64: '', sha256: '0'.repeat(64), bytes: 0 },
 };
 
-/** The stub: the state starts at `entryValues` (as after the attempt's entry, DS4 step 4). */
-function stubHost(entryValues: Values, presets: Readonly<Record<string, Values>>, display?: Display): StubHost {
+/** The stub: the state starts at `entryValues` (as after the attempt's entry, DS4 step 4). Program n sets `programs[n]`. */
+function stubHost(
+  entryValues: Values, presets: Readonly<Record<string, Values>>, display?: Display, programs: Readonly<Record<number, Values>> = {},
+): StubHost {
   const state = new Map(Object.entries(entryValues));
   const ops: string[] = [];
   const calls = { set: 0, load: 0, capture: 0, read: 0, entry: 0 };
@@ -102,6 +109,13 @@ function stubHost(entryValues: Values, presets: Readonly<Record<string, Values>>
       const values = presets[presetId];
       if (values === undefined) return Promise.reject(new Error(`no preset ${presetId}`));
       replace(values);
+      return Promise.resolve();
+    },
+    setProgram(channel: number, program: number): Promise<void> {
+      ops.push(`program ${String(channel)} ${String(program)}`);
+      const values = programs[program];
+      if (values === undefined) return Promise.reject(new Error(`no program ${String(program)}`));
+      for (const [id, v] of Object.entries(values)) state.set(id, v);
       return Promise.resolve();
     },
     captureState(): Promise<StateBlob> {
@@ -332,6 +346,116 @@ describe('resolveStartValues', () => {
     const error = new Error('entry_state_failed: the entry hash differs');
     const rejecting: EntryApplier = () => Promise.reject(error);
     await expect(resolveStartValues(stub.host, segmentNamed('the_mass'), rejecting)).rejects.toBe(error);
+  });
+});
+
+describe('a program_change in the start-value pass (phase 25 FR-047, SC-014)', () => {
+  const GAIN = 'global.output_gain';
+  const MODE = 'morph.edit_target'; // not automatable: its set clears and opens a span
+  const at = (j: number): string => `/segments/0/actions/${String(j)}`;
+  const set = (j: number, parameter: string, value: number): CompiledTransition =>
+    ({ kind: 'immediate', parameter, value, atMs: j * 300, path: at(j) });
+  const program = (j: number, n: number, channel?: number): CompiledMidi =>
+    ({ kind: 'program', atMs: j * 300, program: n, ...(channel === undefined ? {} : { channel }), path: at(j) });
+
+  /** A compiled segment with the given lists and nothing else that the pass reads. */
+  function segmentOf(lists: Pick<CompiledSegment, 'transitions' | 'spans' | 'clears' | 'midi'> & Partial<CompiledSegment>): CompiledSegment {
+    return { ...segmentNamed('bass_morph'), liveActions: [], ...lists };
+  }
+
+  it('[set Gain, program_change, set Gain] is replayed in file order', async () => {
+    const stub = stubHost({ [GAIN]: 1 }, {}, undefined, { 3: { [GAIN]: 0.625 } });
+    const seg = segmentOf({
+      transitions: [set(0, GAIN, 0.2), set(2, GAIN, 0.4)], spans: [0, 1], clears: [at(1)], midi: [program(1, 3, 2)],
+    });
+    const result = await resolveStartValues(stub.host, seg, stub.entry);
+    expect(stub.ops).toEqual([
+      `read ${GAIN}`, `set ${GAIN} 0.2`, 'capture',
+      'entry', `set ${GAIN} 0.2`, 'program 2 3', 'capture', `read ${GAIN}`, `set ${GAIN} 0.4`, 'capture',
+      'entry',
+    ]);
+    // The second set's before value is what the program left, not the first set's value.
+    expect(result.before.get(1)).toEqual({ value: 0.625, valueString: 'v=0.625', source: 'read_stopped' });
+  });
+
+  it('a program keeps its place among presets and sets', async () => {
+    const PRESET = 'preset.resonant.glide_path';
+    const load = segmentNamed('glide_line').liveActions.find((a) => a.type === 'load_preset');
+    if (load === undefined) throw new Error('the fixture lost its live load_preset');
+    const stub = stubHost({ [GAIN]: 1, [MODE]: 0 }, { [PRESET]: { [GAIN]: 0.9, [MODE]: 0 } }, undefined,
+      { 1: { [GAIN]: 0.875 }, 7: { [GAIN]: 0.125 } });
+    const seg = segmentOf({
+      transitions: [set(2, GAIN, 0.2), set(4, MODE, 1)], spans: [0, 1], clears: [at(0), at(1), at(3), at(4)],
+      midi: [program(0, 1), program(3, 7)], liveActions: [{ ...load, presetId: PRESET, path: at(1) }],
+    });
+    await resolveStartValues(stub.host, seg, stub.entry);
+    const walk = stub.ops.slice(stub.ops.indexOf('entry') + 1, stub.ops.indexOf(`read ${MODE}`));
+    expect(walk).toEqual(['program 0 1', `load ${PRESET}`, `set ${GAIN} 0.2`, 'program 0 7', 'capture']); // no channel: 0
+  });
+
+  it('a program after the opening transition of a span is no step of that span', async () => {
+    const stub = stubHost({ [GAIN]: 1 }, {}); // the stub refuses every program
+    const seg = segmentOf({ transitions: [set(0, GAIN, 0.2)], spans: [0], clears: [at(1)], midi: [program(1, 3)] });
+    await resolveStartValues(stub.host, seg, stub.entry);
+    expect(stub.ops).toEqual([`read ${GAIN}`, `set ${GAIN} 0.2`, 'capture', 'entry']);
+  });
+
+  it('a ramp after a program reads its start value', async () => {
+    const stub = stubHost({ [GAIN]: 1 }, {}, undefined, { 4: { [GAIN]: 0.5 } });
+    const ramp: CompiledTransition =
+      { kind: 'ramp', parameter: GAIN, to: 0.9, durationMs: 500, atMs: 300, fromAtRunTime: true, path: at(1) };
+    const seg = segmentOf({ transitions: [ramp], spans: [0], clears: [at(0)], midi: [program(0, 4)] });
+    const result = await resolveStartValues(stub.host, seg, stub.entry);
+    expect(result.starts).toEqual([{ transitionIndex: 0, parameter: GAIN, clearedBy: at(0), value: 0.5, valueString: 'v=0.5' }]);
+    expect(stub.ops).toEqual(['program 0 4', 'capture', `read ${GAIN}`, 'entry']);
+  });
+
+  /**
+   * The requests of one walk through the real adapter on the fake client: [set Gain, `midi`, set Gain], then the set of a
+   * non-automatable parameter, which opens the span that is read. The list ends before that span's first read.
+   */
+  async function walkRequests(midi: readonly CompiledMidi[]): Promise<{ method: string; params: unknown }[]> {
+    const { parameterMap, presetMap } = adapterMaps(snapshot);
+    const [recordDir, workDir, modulePath] = [path.join(tmp.path, 'record'), path.join(tmp.path, 'work'), path.join(tmp.path, 'Plugin.vst3')];
+    for (const dir of [recordDir, workDir, modulePath]) fs.mkdirSync(dir, { recursive: true });
+    const hostExe = path.join(tmp.path, 'krate_demo_host.exe');
+    fs.writeFileSync(hostExe, 'not a real host: the fake launcher never starts it');
+    const fake = fakeEngineHost({ midi: { controllers: [], programs: [{ channel: 0, id: 900002, count: 8 }] } });
+    try {
+      const adapter = await fake.openHost({
+        hostExe, modulePath, parameterMap, presetMap, recordDir, workDir,
+        env: { ...process.env, ...stubVst3Roots(tmp.path).overrides },
+      });
+      const received = fake.sessions[0]?.received ?? [];
+      let walkStart: number | undefined;
+      const entry: EntryApplier = async () => {
+        await adapter.resetToKnownState();
+        walkStart ??= received.length; // the first call is before span 1, the second after the last span
+      };
+      const seg = segmentOf({
+        transitions: [set(0, GAIN, 0.2), set(2, GAIN, 0.4), set(3, MODE, 1)], spans: [0, 2], clears: [at(3)], midi,
+      });
+      await resolveStartValues(adapter, seg, entry);
+      const requests = received.slice(walkStart).map(({ method, params }) => ({ method, params }));
+      return requests.slice(0, requests.findIndex((r) => r.method === 'param.get'));
+    } finally {
+      for (const session of fake.sessions) if (!session.exited) session.process.exitWith(1, null);
+    }
+  }
+
+  it('through the real adapter every value is delivered in its place', async () => {
+    const gain = adapterMaps(snapshot).parameterMap.entries.find((e) => e.semanticId === GAIN)?.vstId;
+    const requests = await walkRequests([program(1, 3)]);
+    expect(requests.map((r) => r.method)).toEqual([
+      'param.set', 'state.capture', 'param.set', 'state.capture', 'param.set', 'state.capture',
+    ]);
+    expect(requests.filter((r) => r.method === 'param.set').map((r) => r.params)).toEqual([
+      { id: gain, value: 0.2 }, { id: 900002, value: 3 / 7 }, { id: gain, value: 0.4 },
+    ]);
+  });
+
+  it('a file without a program sends the requests of today', async () => {
+    expect((await walkRequests([])).map((r) => r.method)).toEqual(['param.set', 'param.set', 'state.capture']);
   });
 });
 

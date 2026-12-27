@@ -137,7 +137,13 @@
         { "$ref": "#/$defs/playNote" },
         { "$ref": "#/$defs/playChord" },
         { "$ref": "#/$defs/playEvents" },
-        { "$ref": "#/$defs/playPattern" }
+        { "$ref": "#/$defs/playPattern" },
+        { "$ref": "#/$defs/pitchBend" },
+        { "$ref": "#/$defs/modWheel" },
+        { "$ref": "#/$defs/sustainPedal" },
+        { "$ref": "#/$defs/aftertouch" },
+        { "$ref": "#/$defs/controlChange" },
+        { "$ref": "#/$defs/programChange" }
       ]
     },
     "playNote": {
@@ -184,6 +190,77 @@
         "type": { "const": "midi" },
         "action": { "const": "play_pattern" },
         "patternId": { "$ref": "#/$defs/catalogId" }
+      }
+    },
+    "pitchBend": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "action", "value"],
+      "properties": {
+        "type": { "const": "midi" },
+        "action": { "const": "pitch_bend" },
+        "value": { "type": "integer" },
+        "rampDurationMs": { "type": "integer" },
+        "channel": { "type": "integer" }
+      }
+    },
+    "modWheel": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "action", "value"],
+      "properties": {
+        "type": { "const": "midi" },
+        "action": { "const": "mod_wheel" },
+        "value": { "type": "integer" },
+        "rampDurationMs": { "type": "integer" },
+        "channel": { "type": "integer" }
+      }
+    },
+    "sustainPedal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "action", "down"],
+      "properties": {
+        "type": { "const": "midi" },
+        "action": { "const": "sustain_pedal" },
+        "down": { "type": "boolean" },
+        "channel": { "type": "integer" }
+      }
+    },
+    "aftertouch": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "action", "value"],
+      "properties": {
+        "type": { "const": "midi" },
+        "action": { "const": "aftertouch" },
+        "value": { "type": "integer" },
+        "rampDurationMs": { "type": "integer" },
+        "channel": { "type": "integer" }
+      }
+    },
+    "controlChange": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "action", "controller", "value"],
+      "properties": {
+        "type": { "const": "midi" },
+        "action": { "const": "control_change" },
+        "controller": { "type": "integer" },
+        "value": { "type": "integer" },
+        "rampDurationMs": { "type": "integer" },
+        "channel": { "type": "integer" }
+      }
+    },
+    "programChange": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "action", "program"],
+      "properties": {
+        "type": { "const": "midi" },
+        "action": { "const": "program_change" },
+        "program": { "type": "integer" },
+        "channel": { "type": "integer" }
       }
     },
     "midiEvent": {

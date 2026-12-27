@@ -17,6 +17,7 @@ import type { ActionEnd, InitialState, PresentationIo, ResetResult, RunningActio
 import * as tracker from '../../src/engine/presentation-tracker.ts';
 import type { RunContext, SessionHandle } from '../../src/engine/segment.ts';
 import type { ContractErrorCode, PresentationStateDocument, StateChangeRequest } from '../../src/host/presentation-types.ts';
+import type { WireControllerEntry, WireNoteEntry, WireParamEntry } from '../../src/host/protocol.ts';
 import type { ValidatedDemo } from '../../src/validator/gate.ts';
 import type { PresentationIndex } from '../../src/validator/presentation-state.ts';
 
@@ -163,5 +164,14 @@ describe('krate-demo-phase12: the frozen engine signatures', () => {
     expectTypeOf<RetryVerdict>().toEqualTypeOf<'retry' | 'retry_once_per_code' | 'revalidate_then_retry' | 'never'>();
     expectTypeOf<typeof retryVerdictOf>().toEqualTypeOf<(f: SegmentFailure) => RetryVerdict>();
     expectTypeOf<NonNullable<RunContext['revalidate']>>().parameters.toEqualTypeOf<[session: SessionHandle]>();
+  });
+});
+
+describe('krate-demo-phase25: the frozen engine signatures', () => {
+  it('the dry expansion holds the controller entries beside the notes (plan section 3.14)', () => {
+    expectTypeOf<CompiledSegment['dry']>().toEqualTypeOf<{
+      readonly params: readonly WireParamEntry[]; readonly notes: readonly WireNoteEntry[];
+      readonly controllers: readonly WireControllerEntry[];
+    }>();
   });
 });

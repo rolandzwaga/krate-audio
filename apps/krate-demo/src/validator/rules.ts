@@ -1,26 +1,26 @@
 // The rule registry (specs/krate-demo-phase7/plan.md section 3.3, PD17; spec FR-033; specs/krate-demo-phase12/plan.md
-// section 3.8). The 58 rule IDs: 50 errors, 6 warnings, 2 review items. `action_failed` is not in the registry (DS9): it is a run-time finding.
+// section 3.8; specs/krate-demo-phase25/plan.md section 3.12). The 60 rule IDs: 51 errors, 7 warnings, 2 review items. `action_failed` is not in the registry (DS9): it is a run-time finding.
 
 export type RuleId =
-  // Errors (50).
+  // Errors (51).
   | 'file_too_large' | 'not_json' | 'schema_version_unsupported' | 'schema_violation' | 'noncanonical_name'
   | 'plugin_mismatch' | 'plugin_version_incompatible'
   | 'unknown_parameter' | 'parameter_read_only' | 'ramp_not_automatable' | 'value_out_of_range' | 'not_a_step_value'
   | 'ramp_on_stepped_parameter'
   | 'unknown_preset' | 'unknown_page'
-  | 'action_not_supported' | 'midi_type_not_supported' | 'presentation_unavailable' | 'unknown_element'
+  | 'action_not_supported' | 'midi_control_unavailable' | 'presentation_unavailable' | 'unknown_element'
   | 'unsupported_action' | 'invalid_action_arguments' | 'element_unavailable' | 'too_many_highlights'
   | 'midi_value_out_of_range' | 'midi_events_out_of_order' | 'unmatched_note_off' | 'note_retriggered' | 'unknown_pattern'
-  | 'missing_note_off' | 'note_past_segment_end'
+  | 'missing_note_off' | 'note_past_segment_end' | 'pedal_not_released'
   | 'segments_out_of_order' | 'segments_overlap' | 'contradictory_parameter' | 'transition_past_segment_end'
   | 'transition_crosses_state_change' | 'settle_too_short' | 'duplicate_marker' | 'segment_not_ended'
   | 'duration_out_of_limits'
   | 'run_configuration_unsupported' | 'plugin_has_no_event_input' | 'plugin_has_no_audio_output'
   | 'unknown_narration_segment' | 'unknown_demo_segment' | 'narration_link_mismatch' | 'duplicate_id' | 'unsafe_key'
   | 'unknown_reference' | 'unknown_feature' | 'provenance_out_of_bounds'
-  // Warnings (6).
+  // Warnings (7).
   | 'plugin_version_differs' | 'run_differs_from_target' | 'too_many_simultaneous_changes' | 'feature_not_demonstrated'
-  | 'change_not_heard' | 'narration_overruns_segment'
+  | 'change_not_heard' | 'narration_overruns_segment' | 'controller_not_returned'
   // Review (2).
   | 'needs_review' | 'unreferenced_narration';
 export type Severity = 'error' | 'warning' | 'review';
@@ -100,9 +100,9 @@ export const RULES: readonly RuleDef[] = Object.freeze([
     'A `pageId` (in a segment\'s `entry` or a `select_page` action) names a page that no tab of the plugin\'s presentation schema shows.',
     'Use a page `allowed` lists, or remove the `pageId` or the action: this page cannot be selected.',
     true),
-  rule('midi_type_not_supported', 'error', 'semantic', 9, null,
-    'An event of `play_events` or of a pattern is a `controlChange` or `pitchBend`; the host sends `noteOn` and `noteOff` only.',
-    'Use only `noteOn` and `noteOff` events; make the change with a parameter action instead.'),
+  rule('midi_control_unavailable', 'error', 'semantic', 9, null,
+    'The plugin does not listen to this controller on this channel, or has no programs there; the controller moves a parameter of the catalog; or the catalog does not say what the plugin listens to, because it has no `midiControllers`.',
+    'Use a controller and a channel that `midiControllers` of the catalog lists without a `parameterId`, or for a `program_change` a channel of `midiPrograms`. Change a parameter of the catalog with `set_parameter`. When the catalog has neither list, run `krate-demo metadata` again.'),
   rule('presentation_unavailable', 'error', 'semantic', 9, null,
     'A `presentation` or `select_page` action, or a segment\'s `entry.pageId` or `entry.panels`, is used, but no presentation schema of API version 1 for this plugin is available to check it against: the catalog lists no `elements`.',
     'The snapshot has no presentation schema: it was made before Krate Demo stored one, or the plugin build has no Presentation API. Run `krate-demo metadata` again with a build that has it, or remove the presentation actions.'),
@@ -128,7 +128,7 @@ export const RULES: readonly RuleDef[] = Object.freeze([
     true),
   // Checks 10 and 11: MIDI.
   rule('midi_value_out_of_range', 'error', 'semantic', 10, null,
-    'A MIDI number is outside its range: note 0 to 127, velocity 1 to 127 (0 to 127 on a note-off), channel 0 to 15.',
+    'A MIDI number is missing or outside its range: note 0 to 127, velocity 1 to 127 (0 to 127 on a note-off), channel 0 to 15, controller 0 to 127, the value of a controller 0 to 127, of a pitch bend 0 to 16383, program 0 to the plugin\'s number of programs minus 1.',
     'Bring the number into the range `allowed` states.'),
   rule('midi_events_out_of_order', 'error', 'semantic', 10, null,
     'The `timeMs` values of one `play_events` list, or of a pattern, decrease.',
@@ -148,6 +148,9 @@ export const RULES: readonly RuleDef[] = Object.freeze([
   rule('note_past_segment_end', 'error', 'semantic', 11, 7,
     'A note-off falls after the segment\'s end, the cursor after its last action.',
     'End the note earlier, or lengthen the segment with a `wait` after it.'),
+  rule('pedal_not_released', 'error', 'semantic', null, 7,
+    'The sustain pedal is still down (controller 64 at 64 or more) after its last movement in the segment.',
+    'Lift the pedal before the segment ends: a `sustain_pedal` with `"down": false`.'),
   // Check 12: the timeline.
   rule('segments_out_of_order', 'error', 'semantic', 12, null,
     'The segments are not listed in increasing `startTimeMs`.',
@@ -156,16 +159,16 @@ export const RULES: readonly RuleDef[] = Object.freeze([
     'A segment starts before the previous segment ends (its `startTimeMs` plus its duration).',
     'Move the later `startTimeMs` to or after the end of the previous segment, or shorten the previous segment.'),
   rule('contradictory_parameter', 'error', 'semantic', 12, 4,
-    'Two ramps or sweeps of one parameter overlap, or the parameter is set while its ramp or sweep runs.',
+    'Two ramps or sweeps of one parameter overlap, or the parameter is set while its ramp or sweep runs. The same holds for the ramps and values of one controller.',
     'Let the running transition end first (add a `wait`), or drop one of the two instructions.'),
   rule('transition_past_segment_end', 'error', 'semantic', 12, null,
-    'A ramp or sweep ends after the segment\'s end.',
+    'A ramp or sweep of a parameter, or a movement of a controller, ends after the segment\'s end.',
     'Shorten the transition, or add a `wait` so the segment lasts until it ends.'),
   rule('transition_crosses_state_change', 'error', 'semantic', 12, null,
-    'A ramp or sweep of any parameter is still running at a `load_preset` or at an instant set of a non-automatable parameter.',
+    'A ramp or sweep of any parameter, or a ramp of a controller, is still running at a `load_preset`, a `program_change` or an instant set of a non-automatable parameter; or a controller is not at its default, or the pedal is down, at a `load_preset` or a `program_change`.',
     'Add a `wait` so the transition ends before the preset load or the set.'),
   rule('settle_too_short', 'error', 'semantic', 12, null,
-    'After a must-complete action, the next fixed-time or must-complete action of the segment comes less than `settleMs` later.',
+    'After a must-complete action or a `program_change`, the next fixed-time or must-complete action of the segment comes less than `settleMs` later; or a parameter change or a movement of a controller comes less than `settleMs` before or after a `program_change`.',
     'Put a `wait` of at least `settleMs` after the must-complete action.'),
   rule('duplicate_marker', 'error', 'semantic', 12, null,
     'Two `capture_marker` actions of one segment have the same `marker`.',
@@ -225,7 +228,7 @@ export const RULES: readonly RuleDef[] = Object.freeze([
     'The run\'s duration differs from `targetDurationMs` by more than `runDiffersFromTargetPercent` percent.',
     'Change the waits or `targetDurationMs` so the two agree.'),
   rule('too_many_simultaneous_changes', 'warning', 'quality', null, 8,
-    'More than `simultaneousParametersMax` distinct parameters change (an instant set, or a ramp or sweep running) within one `simultaneousWindowMs` window.',
+    'More than `simultaneousParametersMax` distinct parameters and controllers change (an instant set, or a ramp or sweep running) within one `simultaneousWindowMs` window.',
     'Spread the changes out with `wait` actions so a listener can follow each one.'),
   rule('feature_not_demonstrated', 'warning', 'quality', null, null,
     'A segment names a feature in `featureIds`, but none of its actions changes one of the feature\'s related parameters while a note sounds within `audibleWindowMs`.',
@@ -236,6 +239,9 @@ export const RULES: readonly RuleDef[] = Object.freeze([
   rule('narration_overruns_segment', 'warning', 'quality', null, null,
     'A narration entry\'s `estimatedDurationMs` exceeds the time from its segment\'s start to the next segment\'s start (for the last segment, its duration).',
     'Shorten the narration text, or lengthen the segment.'),
+  rule('controller_not_returned', 'warning', 'semantic', null, null,
+    'After its last movement in the segment a controller is not at its default, the `default` that `midiControllers` of the catalog gives. A pedal that is down is `pedal_not_released` instead.',
+    'Move the controller back to its default before the segment ends; `allowed` states the value.'),
   // Review items.
   rule('needs_review', 'review', 'semantic', 16, null,
     'A narration entry carries `needsReview`.',

@@ -8,6 +8,7 @@
 #pragma once
 
 #include "errors.h"
+#include "midi_mapping.h"
 #include "parameter_dump.h"
 #include "plugin_ui_calls.h"
 
@@ -39,6 +40,12 @@ struct DumpSnapshot {
     std::unordered_map<Steinberg::Vst::ParamID, std::int32_t> indexOf; // ParamID -> dump index
     std::vector<std::int32_t> flags;                                   // ParameterInfo::flags per dump index
     bool hasEventBus = false;
+    // specs/krate-demo-phase25 plan §3.2: one entry per dump index each, and the plugin's MIDI mapping onto them.
+    std::vector<Steinberg::Vst::ParamID> ids;
+    std::vector<double> defaults; // defaultNormalizedValue
+    std::vector<std::int32_t> stepCounts;
+    std::vector<Steinberg::Vst::UnitID> units;
+    MidiMapping midi;
 };
 
 struct LoadedClass {
@@ -75,6 +82,10 @@ public:
     [[nodiscard]] Steinberg::Vst::IAudioProcessor* processor() const;
     PluginUiCalls& ui();       // one object for the session's life (rebound on load / unload / recreate)
     ParameterDump& dump();     // one object for the session's life
+    // UI thread: the parameters and the MIDI mapping read again from the plugin, and a new snapshot published.
+    void rebuildDump();
+    // UI thread: keeps the dump, reads the MIDI mapping again and publishes; no-op while the snapshot is null.
+    void rereadMidiMapping();
 
     // The birth and the death of every controller (specs/krate-demo-phase12 plan §3.1 "Attach", PD1): load, recreate,
     // unload and shutdown all pass here. Set once by HostApp; both run on the UI thread. onInstanceReady: the end of

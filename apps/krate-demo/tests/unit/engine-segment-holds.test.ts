@@ -14,6 +14,7 @@ import { readRunRecord } from '../../src/engine/jobs.ts';
 import type { RunEvent } from '../../src/engine/jobs.ts';
 import { runSegmentWithRetries } from '../../src/engine/segment.ts';
 import type { RunContext, SegmentRunResult } from '../../src/engine/segment.ts';
+import { readSnapshot } from '../../src/metadata/snapshot.ts';
 import type { NarrationTiming } from '../../src/narration/index.ts';
 import type { SegmentHold } from '../../src/validator/timeline.ts';
 import { DEMO_FILES_DIR } from '../helpers/demo-files.ts';
@@ -73,9 +74,9 @@ const VOICE: NarrationTiming = {
   holds: HOLDS,
 };
 
-function demoWithActions(): Json {
+function demoWithActions(actions: readonly Json[] = ACTIONS): Json {
   const demo = JSON.parse(fs.readFileSync(path.join(DEMO_FILES_DIR, 'profundum', 'demo.json'), 'utf8')) as Json;
-  at(demo.segments as Json[], GLIDE_LINE).actions = ACTIONS;
+  at(demo.segments as Json[], GLIDE_LINE).actions = actions;
   demo.targetDurationMs = 10500 + 7600;
   return demo;
 }
@@ -180,6 +181,53 @@ describe('a completed attempt with holds', () => {
     const content = at(finishCalls(rc), 0);
     expect(content.contentEndSample).toBe(cs + at48k(7600 + 2001));
     expect(content.markers.map((m) => m.sample)).toEqual([cs + at48k(3000), cs + at48k(8600)]);
+  });
+});
+
+describe('krate-demo-phase25 SC-014: controllers and one hold (T070)', () => {
+  it('the later movements and their ramps are sent and logged 1000 ms later, the earlier ones at their own time', async () => {
+    const midi = (action: string, members: Json): Json => ({ type: 'midi', action, ...members });
+    const bend = (timeMs: number, value: number): Json => ({ timeMs, type: 'pitchBend', channel: 0, value });
+    const actions = [
+      midi('play_events', { events: [on(0, 36), bend(100, 9000), bend(300, 8192), off(400, 36), bend(4000, 7000), bend(4300, 8192)] }),
+      midi('mod_wheel', { value: 100, rampDurationMs: 500 }),
+      wait(3000),
+      { type: 'capture_marker', marker: 'middle' },
+      wait(200),
+      midi('mod_wheel', { value: 0, rampDurationMs: 400 }),
+      midi('sustain_pedal', { down: true }),
+      wait(600),
+      midi('sustain_pedal', { down: false }),
+      wait(3800),
+    ];
+    const read = (name: string): ReturnType<typeof readSnapshot> => readSnapshot(path.join(DEMO_FILES_DIR, 'profundum', name));
+    const { midi: mapping } = read('plugin-metadata-presentation.json');
+    if (mapping === undefined) throw new Error('the snapshot has no midi member');
+    const rc = await context({ holds: [{ actionIndex: 3, holdMs: 1000 }],
+      run: { demo: demoWithActions(actions), snapshot: { ...read('plugin-metadata.json'), midi: mapping } } });
+    const seg = at(rc.ctx.compiled.segments, GLIDE_LINE);
+    expect(seg.midi.map((m) => ('atMs' in m ? m.atMs : 'none'))).toEqual([0, 0, 4200, 4200, 4800]);
+    expect(seg.midi[2]).toMatchObject({ kind: 'control', value: 0, ramp: { from: 100, durationMs: 400 } });
+
+    const samplesOf = (kind: string, controller?: number): number[] => seg.dry.controllers
+      .filter((e) => e.kind === kind && (e.kind !== 'controlChange' || e.controller === controller)).map((e) => Number(e.sample));
+    expect(samplesOf('pitchBend')).toEqual([100, 300, 5000, 5300].map(at48k));
+    expect(samplesOf('controlChange', 64)).toEqual([4200, 4800].map(at48k));
+    const wheel = samplesOf('controlChange', 1);
+    const before = wheel.filter((s) => s <= at48k(3000));
+    expect([wheel[0], before.at(-1), wheel[before.length], wheel.at(-1)]).toEqual([0, 500, 4200, 4600].map(at48k));
+
+    const result = await runSegment(rc, GLIDE_LINE);
+    expect(result.outcome).toBe('completed');
+    const log = logOf(result);
+    const cs = log.take?.contentStartSample ?? Number.NaN;
+    const sent = at(rc.host.sessions, 0).uploads.flatMap((u) => u.entries
+      .filter((e) => ['controlChange', 'pitchBend', 'channelPressure', 'programChange'].includes(String(e.kind)))
+      .map((e) => ({ ...e, sample: Number(u.baseSample) + Number(e.sample) - cs })));
+    expect(sent).toEqual(seg.dry.controllers);
+    expect(log.actions.map((a) => a.cursorMs)).toEqual([0, 0, 0, 3000, 4000, 4200, 4200, 4200, 4800, 4800]);
+    const logged = at(log.actions, 5).midi ?? [];
+    expect([logged[0]?.sample, logged.at(-1)?.sample]).toEqual([4200, 4600].map(at48k));
   });
 });
 

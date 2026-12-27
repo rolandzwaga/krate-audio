@@ -112,6 +112,9 @@ tresult PLUGIN_API FixtureProcessor::process(ProcessData& data) {
                 case kBypassId:
                     bypass_ = value >= 0.5;
                     break;
+                case kProgramId:   // the state holds the gain it set, never the program (specs/krate-demo-phase25 FR-051)
+                    gain_ = static_cast<float>(programGain(value));
+                    break;
                 default:
                     break;
             }

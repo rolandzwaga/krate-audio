@@ -1,6 +1,7 @@
 // Completeness: the catalog against the validator's tables, both directions per list (specs/krate-demo-phase8/plan.md
 // section 3.4 and PD6; FR-021 to FR-023). Implemented by tasks.md T021. The elements, their actions, the highlight styles
-// and the highlight limit: specs/krate-demo-phase12/plan.md section 3.9, FR-032.
+// and the highlight limit: specs/krate-demo-phase12/plan.md section 3.9, FR-032. The controllers and programs:
+// specs/krate-demo-phase25/plan.md section 3.13, FR-044.
 
 import { canonicalJson } from '../project/canonical.ts';
 import { stepsOf } from '../validator/catalog.ts';
@@ -8,16 +9,18 @@ import type { Steps } from '../validator/catalog.ts';
 import { HOST_PROFILE } from '../validator/host-profile.ts';
 import type { HostProfile } from '../validator/host-profile.ts';
 import type { AuthoringTables } from '../validator/tables.ts';
+import { playEventTypes } from './catalog.ts';
 import type { AuthoringCatalog } from './catalog.ts';
 
 export interface CatalogDifference {
   readonly list: 'parameters' | 'presets' | 'pages' | 'features' | 'patterns' | 'scenarioHints' | 'actions'
-    | 'midiEventTypes' | 'limits' | 'elements' | 'elementActions' | 'highlightStyles' | 'maxHighlights';
-  // the entry's ID, `<type>` or `<type>/<action>`, a MIDI type, a limit key, `<element>/<action>`, a style or `maxHighlights`
+    | 'midiEventTypes' | 'midiControllers' | 'midiPrograms' | 'limits' | 'elements' | 'elementActions' | 'highlightStyles' | 'maxHighlights';
+  // the entry's ID, `<type>` or `<type>/<action>`, a MIDI type, a limit key, `<element>/<action>`, a style or `maxHighlights`;
+  // `<type>[ <controller>], channels <list>` or `channels <list>`, or the list's name when only one side has the list
   readonly id: string;
   readonly kind: 'missing' | 'extra' | 'differs';
   // for `differs`: type | isAutomatable | isReadOnly | steps | timingClass | supported | value | parent | relatedParameters | default
-  // | coveredWhileExpanded
+  // | coveredWhileExpanded | name | target | count | parameterId (`default` is also a controller's)
   readonly member?: string;
   readonly message: string; // one line, for E_CATALOG_INCOMPLETE
 }
@@ -106,7 +109,7 @@ function midiLists(midi: { readonly supported: readonly string[]; readonly unsup
 
 function midiDifferences(catalog: AuthoringCatalog, hostProfile: HostProfile): CatalogDifference[] {
   const inCatalog = midiLists(catalog.midiEventTypes);
-  const inHost = midiLists(hostProfile.midi);
+  const inHost = midiLists(playEventTypes(hostProfile));
   // A type in the other list is one `differs`, not a `missing` plus an `extra` (PD6).
   const out = membership('midiEventTypes', [...inCatalog.keys()], [...inHost.keys()]);
   for (const [type, hostList] of inHost) {
@@ -116,6 +119,43 @@ function midiDifferences(catalog: AuthoringCatalog, hostProfile: HostProfile): C
     }
   }
   return out;
+}
+
+/**
+ * One list that either side may lack, its entries by `keyOf`. A list only one side has is one difference with the list's
+ * name as its ID: an absent list says the snapshot is too old, an empty one that the plugin listens to nothing.
+ */
+function optionalListDifferences<E extends object>(
+  list: List, catalogList: readonly E[] | undefined, tableList: readonly E[] | undefined,
+  keyOf: (entry: E) => string, members: readonly (keyof E)[],
+): CatalogDifference[] {
+  if (catalogList === undefined || tableList === undefined) {
+    return membership(list, catalogList === undefined ? [] : [list], tableList === undefined ? [] : [list]);
+  }
+  const out = membership(list, catalogList.map(keyOf), tableList.map(keyOf));
+  const entries = new Map(catalogList.map((e) => [keyOf(e), e] as const));
+  for (const table of tableList) {
+    const id = keyOf(table);
+    const entry = entries.get(id);
+    if (entry === undefined) continue; // reported by membership
+    for (const member of members) {
+      if (entry[member] !== table[member]) {
+        out.push(differs(list, id, String(member), { catalog: entry[member] ?? null, tables: table[member] ?? null }));
+      }
+    }
+  }
+  return out;
+}
+
+/** One controller on one channel moves one parameter, so no two entries share a key (specs/krate-demo-phase25/plan.md section 3.13). */
+function pluginMidiDifferences(catalog: AuthoringCatalog, tables: AuthoringTables): CatalogDifference[] {
+  const channelsOf = (entry: { readonly channels: readonly number[] }): string => `channels ${entry.channels.join(',')}`;
+  return [
+    ...optionalListDifferences('midiControllers', catalog.midiControllers, tables.midi?.controllers,
+      (c) => `${c.type}${c.controller === undefined ? '' : ` ${String(c.controller)}`}, ${channelsOf(c)}`,
+      ['name', 'default', 'target']),
+    ...optionalListDifferences('midiPrograms', catalog.midiPrograms, tables.midi?.programs, channelsOf, ['count', 'parameterId']),
+  ];
 }
 
 function limitDifferences(catalog: AuthoringCatalog, tables: AuthoringTables): CatalogDifference[] {
@@ -173,6 +213,7 @@ export function checkCatalogComplete(
     ...idLists.flatMap((list) => membership(list, catalog[list].map((e) => e.id), tables.catalog[list])),
     ...actionDifferences(catalog, tables),
     ...midiDifferences(catalog, hostProfile),
+    ...pluginMidiDifferences(catalog, tables),
     ...limitDifferences(catalog, tables),
     ...elementDifferences(catalog, tables),
     ...highlightDifferences(catalog, tables),

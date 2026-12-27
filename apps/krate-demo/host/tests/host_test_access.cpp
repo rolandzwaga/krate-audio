@@ -149,4 +149,14 @@ std::uint32_t HostTestAccess::slateLogOverflow(HostApp& app)
     return app.loop_ != nullptr ? app.loop_->slateLogOverflow() : 0;
 }
 
+std::size_t HostTestAccess::livePointsWaiting(HostApp& app)
+{
+    return app.loop_ != nullptr ? app.loop_->livePointsWaiting() : 0;
+}
+
+bool HostTestAccess::stopRequested(HostApp& app)
+{
+    return app.loop_ != nullptr && app.loop_->stopRequested();
+}
+
 } // namespace Krate::DemoHost

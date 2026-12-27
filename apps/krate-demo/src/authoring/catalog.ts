@@ -1,6 +1,8 @@
 // catalog.json: the valid names and capabilities a demo file may use, from one snapshot (specs/krate-demo-phase8/plan.md
 // section 3.3 and PD5; FR-010, FR-011, FR-013, FR-015). Implemented by tasks.md T020.
 
+import * as fs from 'node:fs';
+
 import type { AuthoringView } from '../metadata/types.ts';
 import { canonicalJson } from '../project/canonical.ts';
 import { HOST_PROFILE } from '../validator/host-profile.ts';
@@ -42,14 +44,39 @@ export interface AuthoringCatalog {
   readonly highlightStyles?: readonly string[];
   readonly maxHighlights?: number;
   readonly actions: AuthoringTables['actions'];
-  readonly midiEventTypes: HostProfile['midi'];
+  readonly midiEventTypes: ReturnType<typeof playEventTypes>;
+  /** The controllers without a `parameterId`, and the programs; both absent when the snapshot has no `midi` member
+   *  (specs/krate-demo-phase25/spec.md FR-044). */
+  readonly midiControllers?: NonNullable<AuthoringTables['midi']>['controllers'];
+  readonly midiPrograms?: NonNullable<AuthoringTables['midi']>['programs'];
   readonly limits: Limits;
+}
+
+/** The `type` values of the demo-file contract's `midiEvent`. */
+function midiEventEnum(): ReadonlySet<unknown> {
+  const schema: unknown = JSON.parse(
+    fs.readFileSync(new URL('../../contracts/demo-file/demo-file.schema.json', import.meta.url), 'utf8'),
+  );
+  const types = (schema as { $defs?: { midiEvent?: { properties?: { type?: { enum?: unknown } } } } })
+    .$defs?.midiEvent?.properties?.type?.enum;
+  if (!Array.isArray(types)) throw new Error('contracts/demo-file/demo-file.schema.json has no midiEvent type enum');
+  return new Set<unknown>(types);
+}
+
+/** The kinds of the host profile that are also types of the demo file's `midiEvent` schema (specs/krate-demo-phase25/spec.md FR-044). */
+export function playEventTypes(profile: HostProfile): { readonly supported: readonly string[]; readonly unsupported: readonly string[] } {
+  const types = midiEventEnum();
+  return {
+    supported: profile.midi.supported.filter((kind) => types.has(kind)),
+    unsupported: profile.midi.unsupported.filter((kind) => types.has(kind)),
+  };
 }
 
 /**
  * PD5's members: the authoring view's lists and `tables.actions` as they are, the snapshot identity the validator writes,
- * the plugin build, a copy of the host profile's MIDI types (`HOST_PROFILE` by default) and of the limits. The elements,
- * the highlight styles and the highlight limit are the tables' too (specs/krate-demo-phase12/plan.md section 3.9).
+ * the plugin build, `playEventTypes` of the host profile (`HOST_PROFILE` by default) and a copy of the limits. The elements,
+ * the highlight styles and the highlight limit are the tables' too (specs/krate-demo-phase12/plan.md section 3.9), and so
+ * are the controllers and the programs.
  */
 export function buildCatalog(input: {
   readonly view: AuthoringView;
@@ -61,6 +88,7 @@ export function buildCatalog(input: {
   readonly hostProfile?: HostProfile;
 }): AuthoringCatalog {
   const { view, tables } = input;
+  const { midi } = tables;
   const { elements, highlightStyles, maxHighlights } = tables.presentation;
   const hostProfile = input.hostProfile ?? HOST_PROFILE;
   return {
@@ -81,7 +109,8 @@ export function buildCatalog(input: {
     // The tables have no limit exactly when the snapshot has no presentation schema.
     ...(maxHighlights === null ? {} : { highlightStyles, maxHighlights }),
     actions: tables.actions,
-    midiEventTypes: { ...hostProfile.midi },
+    midiEventTypes: playEventTypes(hostProfile),
+    ...(midi === undefined ? {} : { midiControllers: midi.controllers, midiPrograms: midi.programs }),
     limits: { ...tables.limits },
   };
 }

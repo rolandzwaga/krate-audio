@@ -13,6 +13,7 @@ import { describe, expect, it } from "vitest";
 
 import { RULES } from "../../src/validator/rules.ts";
 import type { RuleDef } from "../../src/validator/rules.ts";
+import { ACTION_KINDS, TIMING_CLASS } from "../../src/validator/types.ts";
 
 const AUTHORING_FILE = fileURLToPath(new URL("../../authoring/AUTHORING.md", import.meta.url));
 const DEMO_FILE_SCHEMA = fileURLToPath(new URL("../../contracts/demo-file/demo-file.schema.json", import.meta.url));
@@ -149,6 +150,24 @@ const ELEMENT_PATHS = [
   "highlightStyles",
   "maxHighlights",
 ];
+
+/** Phase 25 FR-044: the catalog paths of the optional controllers and programs. */
+const PLUGIN_MIDI_PATHS = [
+  "midiControllers",
+  "midiControllers[].type",
+  "midiControllers[].controller",
+  "midiControllers[].name",
+  "midiControllers[].channels",
+  "midiControllers[].default",
+  "midiControllers[].target",
+  "midiPrograms",
+  "midiPrograms[].channels",
+  "midiPrograms[].count",
+  "midiPrograms[].parameterId",
+];
+
+/** Phase 25 SC-023: the backticked snake-case names that are no rule ID, action, type or timing class. */
+const OTHER_NAMES = ["example_synth", "scroll_container"];
 
 /** Phase 12 FR-027: the part of the catalog chapter that explains the elements. */
 const ELEMENTS_HEADING = "Reading the elements";
@@ -340,6 +359,43 @@ const LITERALS: readonly RequiredLiteral[] = [
     heading: "Reading catalog.json",
     place: { kind: "prose", sub: ELEMENTS_HEADING },
     text: "`maxHighlights` is how many highlights may show at the same time",
+  },
+  // Phase 25 FR-046: how to read the controllers and the programs, and to return every controller.
+  {
+    name: "the listed-controllers point",
+    heading: "Reading catalog.json",
+    place: { kind: "prose" },
+    text: "Move a controller only when `midiControllers` has an entry for it",
+  },
+  {
+    name: "the listed-programs point",
+    heading: "Reading catalog.json",
+    place: { kind: "prose" },
+    text: "Use `program_change` only when `midiPrograms` has an entry",
+  },
+  {
+    name: "the same-target point",
+    heading: "Reading catalog.json",
+    place: { kind: "prose" },
+    text: "Entries with the same `target` move the same thing, so returning one of them returns it",
+  },
+  {
+    name: "the return-every-controller point",
+    heading: "Reading catalog.json",
+    place: { kind: "prose" },
+    text: "Return every controller you move to its `default`, and lift the sustain pedal, before the segment ends",
+  },
+  {
+    name: "the at-rest point",
+    heading: "Reading catalog.json",
+    place: { kind: "prose" },
+    text: "Do the same before a `load_preset` or a `program_change`",
+  },
+  {
+    name: "the controller-and-note wait point",
+    heading: "Reading catalog.json",
+    place: { kind: "prose" },
+    text: "Put a `wait` between a controller movement and a note whose order matters",
   },
 ];
 
@@ -568,6 +624,20 @@ function expectedMark(rules: readonly RuleDef[], n: number): MarkKind {
   if (listed.every((r) => r.severity === "error")) return "enforced";
   if (listed.every((r) => r.severity === "warning")) return "warned";
   throw new Error(`constraint ${String(n)} mixes severities in the registry`);
+}
+
+/** The backticked snake-case names outside fenced blocks that are no rule ID, action, type or timing class, sorted. */
+function otherNames(markdown: string): string[] {
+  const known = new Set<string | null | undefined>([
+    ...RULES.map((r) => r.id), ...ACTION_KINDS.flatMap((kind) => [kind.type, kind.action, TIMING_CLASS(kind)]),
+  ]);
+  const names = new Set<string>();
+  let inFence = false;
+  for (const line of linesOf(markdown)) {
+    if (isFence(line)) inFence = !inFence;
+    else if (!inFence) for (const m of line.matchAll(RULE_LIKE)) names.add(m[1] ?? "");
+  }
+  return [...names].filter((name) => !known.has(name)).sort();
 }
 
 function sameList(a: readonly string[], b: readonly string[]): boolean {
@@ -1049,6 +1119,12 @@ describe("AUTHORING.md sync (FR-049)", () => {
     expect(problems[0]).toContain(p.needle(input));
   });
 
+  it("Phase 25 SC-023 every backticked snake-case name is a rule ID, an action, type or timing class, or in the short list", () => {
+    expect(otherNames(committedText())).toEqual(OTHER_NAMES);
+    const planted = appendParagraph(committedText(), "Refused (`midi_type_not_supported`).");
+    expect(otherNames(planted)).toEqual([...OTHER_NAMES, "midi_type_not_supported"].sort());
+  });
+
   it("the file is LF only and is the eight chapters in order", () => {
     const text = committedText();
     expect(text.includes("\r")).toBe(false);
@@ -1135,6 +1211,14 @@ describe("AUTHORING.md content (SC-012)", () => {
     const documented = (firstTable(under("Reading catalog.json"))?.rows ?? []).map((row) => cellPath(row[0] ?? ""));
     const start = documented.indexOf("pronunciation[].sayAs") + 1;
     expect(documented.slice(start, start + ELEMENT_PATHS.length)).toEqual(ELEMENT_PATHS);
+  });
+
+  it("Phase 25 FR-044 the table covers the controllers and the programs, after the event types", () => {
+    const paths = catalogPaths(readJson(CATALOG_SCHEMA), readJson(AUTHORING_VIEW_SCHEMA));
+    expect(paths.filter((path) => /^midi(?:Controllers|Programs)/.test(path))).toEqual(PLUGIN_MIDI_PATHS);
+    const documented = (firstTable(under("Reading catalog.json"))?.rows ?? []).map((row) => cellPath(row[0] ?? ""));
+    const start = documented.indexOf("midiEventTypes.unsupported") + 1;
+    expect(documented.slice(start, start + PLUGIN_MIDI_PATHS.length)).toEqual(PLUGIN_MIDI_PATHS);
   });
 
   it("Phase 12 FR-027 the elements are explained under one heading of the catalog chapter, not as a constraint", () => {

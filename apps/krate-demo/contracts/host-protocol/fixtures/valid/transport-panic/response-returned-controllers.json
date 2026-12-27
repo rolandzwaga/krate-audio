@@ -1,0 +1,10 @@
+{
+  "$target": "response",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "id": 8,
+  "result": {
+    "released": [{ "channel": 0, "note": 60 }],
+    "returnedControllers": [{ "id": 2, "value": 0.5 }, { "id": 4, "value": 0 }]
+  }
+}

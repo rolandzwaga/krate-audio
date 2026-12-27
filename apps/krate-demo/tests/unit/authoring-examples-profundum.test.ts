@@ -5,6 +5,8 @@
 // And the presentation examples (specs/krate-demo-phase12/tasks.md T061; spec FR-033, FR-067, SC-012; plan PD16): every
 // file validates 0 / 0 / 0 against the snapshot with a presentation schema, the files without presentation also against
 // the one without, and the supported kinds of the snapshot with a schema are exactly the kinds that have a file.
+// And the five controller examples (specs/krate-demo-phase25/tasks.md T073; spec FR-045, SC-013): they validate against
+// the snapshot that says what the plugin listens to; against the older one each asks for a new snapshot.
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -58,7 +60,15 @@ const PRESENTATION_NAMES = [
   'action-select_page.json',
   'walkthrough-presentation.json',
 ];
-const EXPECTED_NAMES = [...PLAIN_NAMES, ...PRESENTATION_NAMES].sort(ordinal);
+/** The files that move a controller: they need a snapshot with `midi`. */
+const MIDI_NAMES = [
+  'action-midi-aftertouch.json',
+  'action-midi-control_change.json',
+  'action-midi-mod_wheel.json',
+  'action-midi-pitch_bend.json',
+  'action-midi-sustain_pedal.json',
+];
+const EXPECTED_NAMES = [...PLAIN_NAMES, ...PRESENTATION_NAMES, ...MIDI_NAMES].sort(ordinal);
 
 const snapshot = readSnapshot(SNAPSHOT_FILE);
 const schemaSnapshot = readSnapshot(SCHEMA_SNAPSHOT_FILE);
@@ -90,7 +100,10 @@ function bytesOf(name: string): Uint8Array {
   return new Uint8Array(fs.readFileSync(path.join(EXAMPLES_DIR, name)));
 }
 
-interface Action { readonly type?: unknown; readonly action?: unknown; readonly elementId?: unknown }
+interface Action {
+  readonly type?: unknown; readonly action?: unknown; readonly elementId?: unknown;
+  readonly value?: unknown; readonly down?: unknown; readonly controller?: unknown;
+}
 interface Reference { readonly catalog?: unknown; readonly manual?: unknown }
 interface Doc {
   readonly demoType?: unknown;
@@ -144,7 +157,32 @@ describe('the Profundum examples (T016)', () => {
     expect(report.presentationSchema?.pluginId, 'the presentation schema was accepted').toBe('profundum');
   });
 
-  it('SC-005 SC-012 coverage: one file per supported kind of each snapshot and a walkthrough with at least 2 segments', () => {
+  it.each(MIDI_NAMES)('SC-013 against the snapshot without midi every movement asks for a new snapshot: %s', (name) => {
+    expect(snapshot.midi).toBeUndefined();
+    const kind = kindOfName(name);
+    const movements = (docOf(name).segments ?? []).flatMap((s) => s.actions ?? []).filter((a) => a.action === kind.action);
+    const { report } = validateDemo(bytesOf(name), context);
+    expect(report.findings.map((f) => f.ruleId), renderReportText(report)).toEqual(movements.map(() => 'midi_control_unavailable'));
+    for (const finding of report.findings) expect(finding.message).toContain('run `krate-demo metadata` again');
+  });
+
+  it.each([
+    ['action-midi-aftertouch.json', 'value', 0],
+    ['action-midi-control_change.json', 'value', 0],
+    ['action-midi-mod_wheel.json', 'value', 0],
+    ['action-midi-pitch_bend.json', 'value', 8192],
+    ['action-midi-sustain_pedal.json', 'down', false],
+  ] as const)('FR-045 %s holds a note, the movement and its return', (name, member, rest) => {
+    const actions = (docOf(name).segments ?? []).flatMap((s) => s.actions ?? []);
+    expect(actions.some((a) => a.type === 'midi' && (a.action === 'play_note' || a.action === 'play_chord'))).toBe(true);
+    const movements = actions.filter((a) => a.action === kindOfName(name).action);
+    expect(movements.length).toBeGreaterThanOrEqual(2);
+    expect(movements[0]?.[member]).not.toBe(rest);
+    expect(movements.at(-1)?.[member]).toBe(rest);
+    if (name === 'action-midi-control_change.json') expect(movements.map((a) => a.controller)).toEqual(movements.map(() => 1));
+  });
+
+  it('SC-005 SC-012 SC-013 coverage: one file per supported kind of each snapshot and a walkthrough with at least 2 segments', () => {
     const names = exampleNames();
     expect(names).toEqual(EXPECTED_NAMES);
     for (const name of names) {

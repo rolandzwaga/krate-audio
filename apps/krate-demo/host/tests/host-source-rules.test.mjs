@@ -23,7 +23,7 @@ const SYNC_WRAPPER_FILES = new Set(['host_sync.h', 'host_sync.cpp']);
 const UI_CALL_WRAPPER_FILE = 'plugin_ui_calls.cpp';
 const AUDIO_LOOP_FILES = [
   'process_loop.cpp', 'schedule.cpp', 'mirror.cpp', 'fixed_param_changes.h', 'audio_ring.h', 'spsc_ring.h',
-  'note_tracker.h', 'host_log.cpp', 'host_sync.cpp',
+  'note_tracker.h', 'host_log.cpp', 'host_sync.cpp', 'controller_tracker.h',
 ];
 // PD2: the core never names IPlatform; app_main.cpp (the exe's TU) receives the quit function from it.
 const PLATFORM_FILE = 'app_main.cpp';
@@ -52,7 +52,7 @@ const UI_CALL_NAMES = [
   'setParamNormalized', 'getParamNormalized', 'getParameterInfo', 'getParamStringByValue', 'getParameterCount',
   'setComponentState', 'setComponentHandler', 'setState', 'getState', 'createView', 'isPlatformTypeSupported',
   'attached', 'removed', 'onSize', 'getSize', 'onFocus', 'canResize', 'checkSizeConstraint', 'setFrame',
-  'setContentScaleFactor',
+  'setContentScaleFactor', 'getMidiControllerAssignment', 'getUnitByBus',
 ];
 const uiCallRe = (n) => new RegExp(`(?:\\b([A-Za-z_]\\w*)\\s*(?:\\(\\s*\\))?\\s*)?(?:->|\\.)\\s*${n}\\s*\\(`);
 
@@ -287,7 +287,8 @@ const UI_PLANT_ARGS = {
   getParameterCount: '', setComponentState: 'stream', setComponentHandler: 'handler', setState: 'stream', getState: 'stream',
   createView: '"editor"', isPlatformTypeSupported: 'Steinberg::kPlatformTypeHWND', attached: 'hwnd, Steinberg::kPlatformTypeHWND',
   removed: '', onSize: '&rect', getSize: '&rect', onFocus: 'true', canResize: '', checkSizeConstraint: '&rect',
-  setFrame: 'frame', setContentScaleFactor: '2.0f',
+  setFrame: 'frame', setContentScaleFactor: '2.0f', getMidiControllerAssignment: '0, 0, 64, id',
+  getUnitByBus: 'Steinberg::Vst::kEvent, Steinberg::Vst::kInput, 0, 0, unit',
 };
 const UI_PLANT_FILES = ['plugin_session.cpp', 'parameter_dump.cpp', 'editor_window.cpp', 'state_blob.cpp', 'host_methods.cpp'];
 
@@ -340,8 +341,12 @@ const MALLOC_PLANTS = [
 
 test('6: self-test, the malloc family in each audio-loop TU of PD10 (SC-017: a planted malloc is a hit)', () => {
   assert.deepEqual(MALLOC_PLANTS.map(([name]) => name), MALLOC_NAMES, 'one plant per malloc-family name');
-  assert.equal(MALLOC_PLANTS.length, AUDIO_LOOP_FILES.length, 'each audio-loop TU receives one plant');
-  MALLOC_PLANTS.forEach(([name, line], i) => assertOneHit(AUDIO_LOOP_FILES[i], line, MALLOC_RULE, name));
+  // Each audio-loop TU receives one plant; there are at least as many TUs as names, so every name is planted too.
+  assert.ok(AUDIO_LOOP_FILES.length >= MALLOC_PLANTS.length, 'every malloc-family name is planted');
+  AUDIO_LOOP_FILES.forEach((file, i) => {
+    const [name, line] = MALLOC_PLANTS[i % MALLOC_PLANTS.length];
+    assertOneHit(file, line, MALLOC_RULE, name);
+  });
   // Outside the audio loop the rule does not apply.
   assertNoHit('rpc_server.cpp', 'static void* seeded() { return std::malloc(16); }');
   assertNoHit('process_loop.cpp', '// static void* seeded() { return std::malloc(16); }');

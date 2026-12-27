@@ -211,9 +211,11 @@ describe('FR-033 the examples of a plugin with a presentation schema', () => {
   it('SC-012 there is one per supported kind, and the pack holds every one of them', () => {
     const pack = packOf(withPreset);
     const names = supportedNames(catalogOf(pack));
-    expect(names).toHaveLength(22);
+    expect(names).toHaveLength(28);
     expect(NAMES.filter((n) => n.startsWith('action-'))).toEqual(names);
     expect(examplesOf(pack)).toEqual(NAMES);
+    // No product plugin has a program: this is the only pack of a real plugin with such an example.
+    expect(pack.map((f) => f.path)).toContain('examples/action-midi-program_change.json');
   });
 });
 
@@ -229,7 +231,7 @@ describe('FR-030, FR-033 the pack of the same plugin without a presentation sche
   it('SC-012 no presentation example is exported; the others are, byte for byte', () => {
     const pack = packOf(withoutSchema(withPreset));
     expect(examplesOf(pack)).toEqual([...supportedNames(catalogOf(pack)), 'walkthrough.json']);
-    expect(examplesOf(pack)).toHaveLength(10);
+    expect(examplesOf(pack)).toHaveLength(16);
     for (const name of examplesOf(pack)) {
       const bytes = Buffer.from(pack.find((f) => f.path === `examples/${name}`)?.bytes ?? []);
       expect(bytes.equals(fs.readFileSync(path.join(TREE, name))), name).toBe(true);

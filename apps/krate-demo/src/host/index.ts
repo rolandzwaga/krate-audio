@@ -4,13 +4,14 @@ import type {
   HostEvent,
   HostOutcome,
   HostPresentationPort,
-  NoteRef,
   ParameterDisplay,
   ParameterDumpEntry,
   PluginControl,
   PluginInfo,
+  PluginMidi,
   ProcessConfiguration,
   ProcessStats,
+  ReleaseSummary,
   ScheduleItem,
   StateBlob,
   StopSummary,
@@ -19,9 +20,9 @@ import type {
 
 export type { PluginControl, HostSessionOptions, HostTimeouts, ParameterIdMap, PresetPathMap, SeedFile,
   ZoomSeedDescriptor, ScheduleItem, ProcessConfiguration, ProcessStats, StateBlob, ParameterDumpEntry, HostOutcome,
-  PluginInfo, ParameterDisplay }
+  PluginInfo, ParameterDisplay, PluginMidi, ReleaseSummary, ReturnedController }
   from './types.ts';
-export type { MidiEvent } from './midi.ts';
+export type { ControllerType, MidiEvent } from './midi.ts';
 export type { CapabilitiesAnswer, HostPresentationApi, PluginAnswer, WaitAnswer } from './presentation-api.ts';
 export { openHostSession } from './adapter.ts';
 export { HostAdapterError } from './errors.ts';
@@ -39,11 +40,15 @@ export interface HostAdapter extends PluginControl {
   stats(): Promise<ProcessStats>;
   uploadSchedule(items: readonly ScheduleItem[], options: { readonly atSample: number }): Promise<UploadSummary>;
   clearSchedule(): Promise<number>;
-  panic(): Promise<readonly NoteRef[]>;
+  panic(): Promise<ReleaseSummary>;
   captureState(): Promise<StateBlob>;
   applyState(state: StateBlob): Promise<void>;
   registerBaseline(state: StateBlob): void;
   listParameters(): Promise<readonly ParameterDumpEntry[]>;
+  /** What the plugin listens to, from `plugin.listParameters`; undefined: the host did not say (an older host). */
+  pluginMidi(): Promise<PluginMidi | undefined>;
+  /** Sets a program while stopped, in its place among the values set before and after it (phase 25 plan section 3.8). */
+  setProgram(channel: number, program: number): Promise<void>;
   /** The loaded plugin's `plugin.load` facts (specs/krate-demo-phase6/plan.md section 3.18). */
   pluginInfo(): PluginInfo;
   /** `param.get` of a mapped parameter: its value and the plugin's display string (plan section 3.18). */

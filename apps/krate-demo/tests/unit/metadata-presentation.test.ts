@@ -219,7 +219,7 @@ describe('krate-demo metadata: the presentation schema (FR-018 to FR-020, SC-009
   });
 
   it.each(['no_interface', 'unsupported_api_version'] as const)(
-    'without the API (%s) the snapshot is what it was before Phase 12, byte for byte, and one line says so',
+    'without the API (%s) the snapshot has every other member, byte for byte, and one line says so',
     async (unsupported) => {
       const s = await setup();
       const { stdout, sessions } = await runOk(s, { schema: schemaOf(), unsupported });
@@ -227,9 +227,9 @@ describe('krate-demo metadata: the presentation schema (FR-018 to FR-020, SC-009
 
       expect(stdout.split('\n').filter((l) => l === NO_SCHEMA_LINE)).toHaveLength(1);
       expect(sessions.map(presentationCalls)).toEqual([['presentation.getCapabilities'], []]);
-      // The members a snapshot had before Phase 12, and below: the API changes nothing in them.
+      // The members a snapshot had before Phase 12 and Phase 25's `midi`, and below: the API changes nothing in them.
       expect(Object.keys(snapshotOf(s))).toEqual(
-        ['adapter', 'authoring', 'build', 'generatedBy', 'patterns', 'plugin', 'schemaVersion', 'sources'],
+        ['adapter', 'authoring', 'build', 'generatedBy', 'midi', 'patterns', 'plugin', 'schemaVersion', 'sources'],
       );
       await runOk(s, { schema: schemaOf() });
       const { presentation, ...rest } = snapshotOf(s);

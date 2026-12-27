@@ -19,7 +19,9 @@ and `1` (Square); the discrete `osc.octave` with 301 steps `k / 300`; the enumer
 `page.main` and `page.filter`; the features `feature.filter` (related parameters `filter.cutoff` and
 `filter.resonance`) and `feature.oscillator` (`osc.wave` and `osc.octave`); the scenario hint `hint.filter_sweep`;
 and the patterns `pattern.chord_stab` (a three-note chord from 0 to 800 ms) and `pattern.low_pulse` (two notes, the
-last released at 900 ms).
+last released at 900 ms). On every channel it listens to pitch bend (default 8192) and, with the default 0, to the
+modulation wheel (controller 1), the sustain pedal (controller 64) and channel pressure. Controller 74 moves
+`filter.cutoff`. Every channel has 8 programs.
 
 Its editor has the elements below. `page.main` and `main.filter_tab` are selected and `env.envelope_panel` is collapsed
 when a segment starts. The one highlight style is `demo_focus`, and at most 2 highlights may show at once.
@@ -191,15 +193,44 @@ The catalog's `elements` and `highlightStyles` are those of the plugin's present
 | `segments[].actions[midi:play_events].action` | string | yes | `play_events` | - |
 | `segments[].actions[midi:play_events].events` | array of event objects | yes | 1 to 4096 events in time order; every `noteOn` has a later `noteOff` of the same channel and note | - |
 | `segments[].actions[midi:play_events].events[].timeMs` | integer | yes | 0 or more, milliseconds after the action's cursor time; never decreasing | - |
-| `segments[].actions[midi:play_events].events[].type` | string | yes | `noteOn` or `noteOff` (`controlChange` and `pitchBend` are refused: the host does not support them) | - |
+| `segments[].actions[midi:play_events].events[].type` | string | yes | `noteOn`, `noteOff`, `controlChange` or `pitchBend` | - |
 | `segments[].actions[midi:play_events].events[].channel` | integer | no | 0 to 15; absent means 0 | - |
 | `segments[].actions[midi:play_events].events[].note` | integer | no | 0 to 127; needed by `noteOn` and `noteOff` | - |
 | `segments[].actions[midi:play_events].events[].velocity` | integer | no | 1 to 127 on `noteOn`, 0 to 127 on `noteOff` | - |
-| `segments[].actions[midi:play_events].events[].controller` | integer | no | `controlChange` only, which the host refuses | - |
-| `segments[].actions[midi:play_events].events[].value` | integer | no | `controlChange` and `pitchBend` only, which the host refuses | - |
+| `segments[].actions[midi:play_events].events[].controller` | integer | no | 0 to 127; needed by `controlChange`; as in `control_change` | `catalog.json` `midiControllers` |
+| `segments[].actions[midi:play_events].events[].value` | integer | no | needed by `controlChange` (0 to 127) and `pitchBend` (0 to 16383; 8192 is the centre) | - |
 | `segments[].actions[midi:play_pattern].type` | string | yes | `midi` | - |
 | `segments[].actions[midi:play_pattern].action` | string | yes | `play_pattern` | - |
 | `segments[].actions[midi:play_pattern].patternId` | string | yes | a pattern of the catalog | `catalog.json` `patterns` |
+| `segments[].actions[midi:pitch_bend].type` | string | yes | `midi` | - |
+| `segments[].actions[midi:pitch_bend].action` | string | yes | `pitch_bend` | `catalog.json` `midiControllers` |
+| `segments[].actions[midi:pitch_bend].value` | integer | yes | 0 to 16383; 8192 is the centre | - |
+| `segments[].actions[midi:pitch_bend].rampDurationMs` | integer | no | 10 to 60000; absent means set at once | - |
+| `segments[].actions[midi:pitch_bend].channel` | integer | no | 0 to 15; absent means 0; the plugin must listen to the controller there | - |
+| `segments[].actions[midi:mod_wheel].type` | string | yes | `midi` | - |
+| `segments[].actions[midi:mod_wheel].action` | string | yes | `mod_wheel` | `catalog.json` `midiControllers` |
+| `segments[].actions[midi:mod_wheel].value` | integer | yes | 0 to 127 | - |
+| `segments[].actions[midi:mod_wheel].rampDurationMs` | integer | no | 10 to 60000; absent means set at once | - |
+| `segments[].actions[midi:mod_wheel].channel` | integer | no | 0 to 15; absent means 0; the plugin must listen to the controller there | - |
+| `segments[].actions[midi:sustain_pedal].type` | string | yes | `midi` | - |
+| `segments[].actions[midi:sustain_pedal].action` | string | yes | `sustain_pedal` | `catalog.json` `midiControllers` |
+| `segments[].actions[midi:sustain_pedal].down` | boolean | yes | `true` presses the pedal, `false` lifts it | - |
+| `segments[].actions[midi:sustain_pedal].channel` | integer | no | 0 to 15; absent means 0; the plugin must listen to the controller there | - |
+| `segments[].actions[midi:aftertouch].type` | string | yes | `midi` | - |
+| `segments[].actions[midi:aftertouch].action` | string | yes | `aftertouch` | `catalog.json` `midiControllers` |
+| `segments[].actions[midi:aftertouch].value` | integer | yes | 0 to 127, the pressure on the whole channel | - |
+| `segments[].actions[midi:aftertouch].rampDurationMs` | integer | no | 10 to 60000; absent means set at once | - |
+| `segments[].actions[midi:aftertouch].channel` | integer | no | 0 to 15; absent means 0; the plugin must listen to the controller there | - |
+| `segments[].actions[midi:control_change].type` | string | yes | `midi` | - |
+| `segments[].actions[midi:control_change].action` | string | yes | `control_change` | `catalog.json` `midiControllers` |
+| `segments[].actions[midi:control_change].controller` | integer | yes | 0 to 127; not one that moves a parameter of the catalog | `catalog.json` `midiControllers` |
+| `segments[].actions[midi:control_change].value` | integer | yes | 0 to 127 | - |
+| `segments[].actions[midi:control_change].rampDurationMs` | integer | no | 10 to 60000; absent means set at once | - |
+| `segments[].actions[midi:control_change].channel` | integer | no | 0 to 15; absent means 0; the plugin must listen to the controller there | - |
+| `segments[].actions[midi:program_change].type` | string | yes | `midi` | - |
+| `segments[].actions[midi:program_change].action` | string | yes | `program_change` | `catalog.json` `midiPrograms` |
+| `segments[].actions[midi:program_change].program` | integer | yes | 0 to the number of programs of the channel minus 1 | `catalog.json` `midiPrograms` |
+| `segments[].actions[midi:program_change].channel` | integer | no | 0 to 15; absent means 0; the plugin must have programs there | - |
 | `segments[].actions[load_preset].type` | string | yes | `load_preset` | - |
 | `segments[].actions[load_preset].presetId` | string | yes | a preset of the catalog | `catalog.json` `presets` |
 | `segments[].actions[select_page].type` | string | yes | `select_page` | - |
@@ -454,9 +485,10 @@ later.
 
 ### midi play_events
 
-Plays a list of note events, each at `timeMs` after the cursor. The times never decrease, every `noteOn` has a later
-`noteOff` of the same channel and note in the same list, and a note is not started again while it is held. Only
-`noteOn` and `noteOff` are sent.
+Plays a list of events, each at `timeMs` after the cursor. The times never decrease, every `noteOn` has a later
+`noteOff` of the same channel and note in the same list, and a note is not started again while it is held. A
+`controlChange` (with `controller` and `value`) or a `pitchBend` (with `value`) between the notes sets that controller at
+once, by the same rules as `control_change` and `pitch_bend`.
 
 <!-- example -->
 ```json
@@ -542,11 +574,277 @@ length and events, so the segment can be planned around them.
 }
 ```
 
+### midi pitch_bend
+
+Moves the pitch bend of `channel` (0 when absent) to `value`: at once when `rampDurationMs` is absent, or evenly over
+`rampDurationMs` from the value it has at that moment. 8192 is the centre, 0 the lowest and 16383 the highest bend; how
+far that bends the pitch is the plugin's own setting. Bring the bend back to the centre before the segment ends.
+
+<!-- example -->
+```json
+{
+  "schemaVersion": 1,
+  "pluginId": "example_synth",
+  "pluginVersion": "1.2.0.0",
+  "title": "A pitch bend",
+  "targetDurationMs": 4500,
+  "segments": [
+    {
+      "id": "bend",
+      "title": "Bend up and back",
+      "purpose": "Bend a held note up and back to the centre.",
+      "documentationReferences": [{ "manual": "pitch-bend" }],
+      "startTimeMs": 0,
+      "actions": [
+        { "type": "midi", "action": "play_note", "note": 57, "velocity": 100, "durationMs": 2500 },
+        { "type": "wait", "durationMs": 500 },
+        { "type": "midi", "action": "pitch_bend", "value": 12288, "rampDurationMs": 500 },
+        { "type": "wait", "durationMs": 1000 },
+        { "type": "midi", "action": "pitch_bend", "value": 8192, "rampDurationMs": 500 },
+        { "type": "wait", "durationMs": 3000 }
+      ],
+      "narrationSegmentId": "bend_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "bend_voice",
+      "demoSegmentId": "bend",
+      "text": "The pitch bend lifts the note and lets it fall back.",
+      "estimatedDurationMs": 3000,
+      "references": [{ "manual": "pitch-bend" }]
+    }
+  ]
+}
+```
+
+### midi mod_wheel
+
+Moves the modulation wheel, controller 1, to `value`, at once or over `rampDurationMs`. Bring it back to the `default`
+that the catalog gives for it, 0 on most plugins.
+
+<!-- example -->
+```json
+{
+  "schemaVersion": 1,
+  "pluginId": "example_synth",
+  "pluginVersion": "1.2.0.0",
+  "title": "The modulation wheel",
+  "targetDurationMs": 5000,
+  "segments": [
+    {
+      "id": "wheel",
+      "title": "Wheel up and back",
+      "purpose": "Push the modulation wheel up under a held note.",
+      "documentationReferences": [{ "manual": "modulation-wheel" }],
+      "startTimeMs": 0,
+      "actions": [
+        { "type": "midi", "action": "play_note", "note": 57, "velocity": 100, "durationMs": 3000 },
+        { "type": "wait", "durationMs": 500 },
+        { "type": "midi", "action": "mod_wheel", "value": 90, "rampDurationMs": 1000 },
+        { "type": "wait", "durationMs": 2000 },
+        { "type": "midi", "action": "mod_wheel", "value": 0, "rampDurationMs": 500 },
+        { "type": "wait", "durationMs": 2500 }
+      ],
+      "narrationSegmentId": "wheel_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "wheel_voice",
+      "demoSegmentId": "wheel",
+      "text": "Push the modulation wheel up and the note starts to move.",
+      "estimatedDurationMs": 3500,
+      "references": [{ "manual": "modulation-wheel" }]
+    }
+  ]
+}
+```
+
+### midi sustain_pedal
+
+Presses the sustain pedal (`"down": true`) or lifts it (`"down": false`). It is controller 64 with the value 127 or 0. A
+note whose note-off comes while the pedal is down sounds until the pedal is lifted, and then for its release. The pedal
+must be lifted before the segment ends (`pedal_not_released`).
+
+<!-- example -->
+```json
+{
+  "schemaVersion": 1,
+  "pluginId": "example_synth",
+  "pluginVersion": "1.2.0.0",
+  "title": "The sustain pedal",
+  "targetDurationMs": 4700,
+  "segments": [
+    {
+      "id": "pedal",
+      "title": "Hold a chord with the pedal",
+      "purpose": "Let a short chord ring until the pedal is lifted.",
+      "documentationReferences": [{ "manual": "sustain-pedal" }],
+      "startTimeMs": 0,
+      "actions": [
+        { "type": "midi", "action": "sustain_pedal", "down": true },
+        { "type": "wait", "durationMs": 200 },
+        { "type": "midi", "action": "play_chord", "notes": [57, 60, 64], "velocity": 100, "durationMs": 400 },
+        { "type": "wait", "durationMs": 2000 },
+        { "type": "midi", "action": "sustain_pedal", "down": false },
+        { "type": "wait", "durationMs": 2500 }
+      ],
+      "narrationSegmentId": "pedal_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "pedal_voice",
+      "demoSegmentId": "pedal",
+      "text": "The keys are up, but the pedal lets the chord ring on.",
+      "estimatedDurationMs": 3500,
+      "references": [{ "manual": "sustain-pedal" }]
+    }
+  ]
+}
+```
+
+### midi aftertouch
+
+Moves the channel pressure, the pressure on the whole channel, to `value`, at once or over `rampDurationMs`. There is no
+pressure of a single key. Bring it back to its default before the segment ends.
+
+<!-- example -->
+```json
+{
+  "schemaVersion": 1,
+  "pluginId": "example_synth",
+  "pluginVersion": "1.2.0.0",
+  "title": "Aftertouch",
+  "targetDurationMs": 5000,
+  "segments": [
+    {
+      "id": "pressure",
+      "title": "Press and let go",
+      "purpose": "Press into a held note and let go again.",
+      "documentationReferences": [{ "manual": "aftertouch" }],
+      "startTimeMs": 0,
+      "actions": [
+        { "type": "midi", "action": "play_note", "note": 57, "velocity": 100, "durationMs": 3000 },
+        { "type": "wait", "durationMs": 1000 },
+        { "type": "midi", "action": "aftertouch", "value": 100, "rampDurationMs": 500 },
+        { "type": "wait", "durationMs": 1000 },
+        { "type": "midi", "action": "aftertouch", "value": 0, "rampDurationMs": 500 },
+        { "type": "wait", "durationMs": 3000 }
+      ],
+      "narrationSegmentId": "pressure_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "pressure_voice",
+      "demoSegmentId": "pressure",
+      "text": "Press harder on the held key and the sound opens up.",
+      "estimatedDurationMs": 3500,
+      "references": [{ "manual": "aftertouch" }]
+    }
+  ]
+}
+```
+
+### midi control_change
+
+Moves any other controller by its number, at once or over `rampDurationMs`. The catalog lists what the plugin listens to
+in `midiControllers`. A controller that moves a parameter of the catalog is not listed there and is refused
+(`midi_control_unavailable`): change that parameter with `set_parameter` or `sweep_parameter`. A `control_change` of 1 or
+64 is the same as `mod_wheel` or `sustain_pedal`. This example moves controller 1 in two steps, without a ramp.
+
+<!-- example -->
+```json
+{
+  "schemaVersion": 1,
+  "pluginId": "example_synth",
+  "pluginVersion": "1.2.0.0",
+  "title": "A controller in steps",
+  "targetDurationMs": 4000,
+  "segments": [
+    {
+      "id": "steps",
+      "title": "Controller 1 in steps",
+      "purpose": "Step controller 1 up under a held note and put it back.",
+      "documentationReferences": [{ "manual": "midi-controllers" }],
+      "startTimeMs": 0,
+      "actions": [
+        { "type": "midi", "action": "play_note", "note": 57, "velocity": 100, "durationMs": 2000 },
+        { "type": "wait", "durationMs": 500 },
+        { "type": "midi", "action": "control_change", "controller": 1, "value": 64 },
+        { "type": "wait", "durationMs": 500 },
+        { "type": "midi", "action": "control_change", "controller": 1, "value": 127 },
+        { "type": "wait", "durationMs": 500 },
+        { "type": "midi", "action": "control_change", "controller": 1, "value": 0 },
+        { "type": "wait", "durationMs": 2500 }
+      ],
+      "narrationSegmentId": "steps_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "steps_voice",
+      "demoSegmentId": "steps",
+      "text": "A controller can also move in steps.",
+      "estimatedDurationMs": 2500,
+      "references": [{ "manual": "midi-controllers" }]
+    }
+  ]
+}
+```
+
+### midi program_change
+
+Selects a program of the plugin on `channel`; the first one is 0. It works only when the catalog lists `midiPrograms` for
+that channel. A program can change every value, as a preset can: keep at least `settleMs` between it and every change
+before and after it, and have every controller at its default. It is not returned at the segment's end; the next
+segment starts from the plugin's default state.
+
+<!-- example -->
+```json
+{
+  "schemaVersion": 1,
+  "pluginId": "example_synth",
+  "pluginVersion": "1.2.0.0",
+  "title": "Another program",
+  "targetDurationMs": 4600,
+  "segments": [
+    {
+      "id": "program",
+      "title": "Change the program",
+      "purpose": "Play the same note before and after a program change.",
+      "documentationReferences": [{ "manual": "programs" }],
+      "startTimeMs": 0,
+      "actions": [
+        { "type": "midi", "action": "play_note", "note": 57, "velocity": 100, "durationMs": 800 },
+        { "type": "wait", "durationMs": 1500 },
+        { "type": "midi", "action": "program_change", "program": 3 },
+        { "type": "wait", "durationMs": 300 },
+        { "type": "midi", "action": "play_note", "note": 57, "velocity": 100, "durationMs": 800 },
+        { "type": "wait", "durationMs": 2800 }
+      ],
+      "narrationSegmentId": "program_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "program_voice",
+      "demoSegmentId": "program",
+      "text": "The same note with another program sounds quite different.",
+      "estimatedDurationMs": 3500,
+      "references": [{ "manual": "programs" }]
+    }
+  ]
+}
+```
+
 ### load_preset
 
 Loads a preset of the catalog. It must complete before the next fixed-time or must-complete action: put a `wait` of
-at least `settleMs` after it. A preset load forgets every known start value (see Known start values under Timeline),
-and no ramp or sweep may still run when it happens.
+at least `settleMs` after it. A preset load forgets every known start value (see Known start values under Timeline).
+When it happens, no ramp or sweep may still run and every controller must be at its default (see Controllers).
 
 <!-- example -->
 ```json
@@ -1200,7 +1498,7 @@ segment, actions carry no time of their own: an action happens at the segment's 
 
 | Class | Actions |
 |---|---|
-| fixed | `set_parameter`, `sweep_parameter`, `midi:play_note`, `midi:play_chord`, `midi:play_events`, `midi:play_pattern` |
+| fixed | `set_parameter`, `sweep_parameter`, `midi:play_note`, `midi:play_chord`, `midi:play_events`, `midi:play_pattern`, `midi:pitch_bend`, `midi:mod_wheel`, `midi:sustain_pedal`, `midi:aftertouch`, `midi:control_change`, `midi:program_change` |
 | must_complete | `load_preset`, `select_page`, `presentation:select`, `presentation:open`, `presentation:close`, `presentation:expand`, `presentation:collapse`, `presentation:show_tooltip`, `presentation:hide_tooltip`, `presentation:scroll_to`, `presentation:reset_presentation_state` |
 | concurrent | `presentation:highlight`, `presentation:clear_highlight`, `presentation:clear_all_highlights` |
 | delayable | `capture_marker` |
@@ -1235,25 +1533,38 @@ A concurrent action has completed when the plugin says so. A highlight that a la
 
 **Same time.** Actions with no `wait` between them share one cursor time, and the parameter and MIDI actions among
 them start on the same sample. Among the parameter actions (`set_parameter`, `sweep_parameter` and an entry's parameters) file order holds on that sample, and
-among the MIDI actions file order holds too. A parameter change and a note at the same cursor time are simultaneous:
-the plugin receives both in one block, and no order between them is promised. When a note must sound with the new
-value, put a `wait` between the change and the note.
+among the note events of the MIDI actions file order holds too. A parameter change and a note at the same cursor time
+are simultaneous: the plugin receives both in one block, and no order between them is promised. When a note must sound
+with the new value, put a `wait` between the change and the note. A controller movement and a note event on the same
+millisecond are simultaneous too: no order between them is promised, whatever their order in the file. When the order
+matters, put a `wait` between the movement and the note, or give the events of a `play_events` different times. The
+checker accepts the same millisecond and judges the pedal by the worst case: a note-off at the moment the pedal goes
+down counts as held, and a pedal lifted and pressed at one time counts as never lifted, in either file order.
 
 **Sounding.** A note sounds from its note-on until its note-off plus its release. The release is the plugin's tail
 when the checker knows it, else `releaseAllowanceMs`, and the report then lists `release_tail` under
 `conditionsNotChecked`. This one definition decides whether a change is heard (`change_not_heard`,
 `feature_not_demonstrated`), whether a marker is safe to hold, and whether a segment has ended: every release must end
 at or before the segment's final cursor (`segment_not_ended`), whatever gap follows before the next segment.
+A note whose note-off comes while the sustain pedal is down sounds until the pedal goes up, plus the release. The pedal
+holds the notes of every channel on which the plugin listens to it, whichever channel moved it; when several pedals
+hold a note, the last one to go up counts. With a pedal that never goes up, the note sounds until the segment's end,
+and only `pedal_not_released` is reported. When the pedal's last movements share one time and the last of them in the file lifts
+it, the pedal is up after it, so `pedal_not_released` is not reported. It still counts as never lifted (see Same time),
+so the note sounds until the later of two times: the segment's end, or the release after the lift (after the note-off,
+when that comes later). `segment_not_ended` is reported when that is after the segment's end. The rules
+`note_past_segment_end` and `note_retriggered` still use the note-off itself.
 
 **Known start values.** A ramp starts from the value its parameter has at that moment. The checker knows that value
 when the segment's entry or an earlier action of the segment gave it: after an instant set the parameter rests at its
 `value`, after a ramp at its target, after a sweep at `to` for an odd `halfCycles` and at `from` for an even one, and a
-parameter nothing has touched rests at its catalog default. Three things forget every known start value: an entry
-`presetId`, a `load_preset` action, and an instant set of a parameter the catalog marks not automatable (such a
-parameter may change what the other parameters show and write). A ramp after one of them, of a parameter not set
-since, is accepted, and its start is read from the plugin at run time: it starts from whatever value the preset or
-the plugin left. When a ramp needs a defined start, set the parameter instantly first, then ramp it. A ramp or sweep of
-any parameter still running when one of the three happens is refused (`transition_crosses_state_change`).
+parameter nothing has touched rests at its catalog default. Four things forget every known start value: an entry
+`presetId`, a `load_preset` action, a `program_change`, and an instant set of a parameter the catalog marks not
+automatable (such a parameter may change what the other parameters show and write). A ramp after one of them, of a
+parameter not set since, is accepted, and its start is read from the plugin at run time: it starts from whatever value
+the preset, the program or the plugin left. When a ramp needs a defined start, set the parameter instantly first, then
+ramp it. A ramp or sweep of any parameter still running when one of the four happens is refused
+(`transition_crosses_state_change`). The start of a controller's ramp is always known (see Controllers).
 
 **Entry state.** Every segment starts from the plugin's default state, recreated before the segment: nothing carries
 over from the segment before it. A segment's optional `entry` is applied after that reset, off camera and before the
@@ -1294,18 +1605,49 @@ Two ramps or sweeps of one parameter must not overlap, and a parameter must not 
 runs (`contradictory_parameter`). A transition may start on the millisecond the previous one of the same parameter
 ends. Transitions of different parameters may overlap, but when more than `simultaneousParametersMax` distinct
 parameters change (an instant set, or a ramp or sweep running) within one `simultaneousWindowMs` window, the listener
-cannot follow them and the checker warns (`too_many_simultaneous_changes`). No ramp or sweep may still run at a
-`load_preset` or at an instant set of a parameter that is not automatable (`transition_crosses_state_change`).
+cannot follow them and the checker warns (`too_many_simultaneous_changes`).
+
+Two ramps of one controller must not overlap either, and a controller must not be moved while its own ramp runs
+(`contradictory_parameter`). Each controller that moves within the window counts like a parameter towards
+`simultaneousParametersMax`. "One controller" means one target here (see Controllers).
+
+No ramp or sweep, of a parameter or of a controller, may still run at a `load_preset`, at a `program_change` or at an
+instant set of a parameter that is not automatable (`transition_crosses_state_change`).
 
 ### MIDI scheduling
 
 Notes are placed on exact samples: a note-on at the cursor (plus its `timeMs` in `play_events` and in a pattern), its
-note-off `durationMs` later or at its own `noteOff` event. The channel is 0 when absent. Only `noteOn` and `noteOff` are
-sent; `controlChange` and `pitchBend` are refused (`midi_type_not_supported`). In one `play_events` list the times
-never decrease (`midi_events_out_of_order`), every `noteOn` needs a later `noteOff` of the same channel and note
+note-off `durationMs` later or at its own `noteOff` event. The channel is 0 when absent. In one `play_events` list the
+times never decrease (`midi_events_out_of_order`), every `noteOn` needs a later `noteOff` of the same channel and note
 (`missing_note_off`), every `noteOff` needs an earlier held `noteOn` (`unmatched_note_off`), and a note is not started
-again while it is held (`note_retriggered`); a new note during an earlier note's release is allowed. MIDI actions at
+again while it is held (`note_retriggered`); a new note during an earlier note's release is allowed. Note events at
 one cursor time keep their file order on that sample.
+
+The controller actions, the `controlChange` and `pitchBend` events and `program_change` are placed on exact samples
+too. A controller takes its value at once, or with `rampDurationMs` moves there in whole MIDI numbers, as a real wheel
+does. `mod_wheel` is controller 1, and `sustain_pedal` is controller 64 with 127 for down and 0 for up. Every rule
+judges the controller, not the name of the action, so a `control_change` or a `controlChange` event of 64 is a pedal
+movement as well, and the pedal is down from 64 upward. The plugin must listen to the controller on that channel, or
+have programs there (`midi_control_unavailable`). At the segment's end the pedal must be up (`pedal_not_released`), and
+every other controller should be back at its default (`controller_not_returned`).
+
+### Controllers
+
+A target is what a controller moves in the plugin. Several channels can move the same target, and so can two
+controllers: entries of the catalog's `midiControllers` with the same `target` number do. The rules work per target. When
+one entry lists the channels 0 and 1, a wheel pushed on channel 0 and returned on channel 1 is returned.
+
+Every segment starts with all controllers at their defaults, the `default` that `midiControllers` gives, and with the
+pedal up; nothing carries over from the segment before it. A movement starts from the last value the segment gave its
+target, or from the default when there is none.
+
+A preset may reset the controllers, and so may a program. Therefore every controller must be at its default and the
+pedal up at a `load_preset` and at a `program_change` (`transition_crosses_state_change`). A return at the same time as a
+`load_preset` is in time when it comes before it in the file. An instant set of a parameter that is not automatable does
+not ask for this.
+
+At the end of a run the host returns every controller to its default, also when the run stops early. That is a safety
+net for the plugin, not a part of the demonstration: return the controllers in the file.
 
 ### Waits and settling
 
@@ -1320,6 +1662,12 @@ it (it only moves the cursor), and a `capture_marker` or a concurrent action is 
 by a `highlight` is accepted. The checker also accepts a `reset_presentation_state` right after a `highlight`, but the
 reset then waits for the highlight to finish, so put a `wait` between the two.
 
+A `program_change` needs `settleMs` on both sides (`settle_too_short`). After it, the next fixed-time or must-complete
+action and the next controller movement come at least `settleMs` later. Before it, the last instant set, the last end of a
+ramp or sweep and the last controller movement came at least `settleMs` earlier. The time of the movement counts, not that
+of its action, so an event of a `play_events` that began earlier is judged too. A note before it needs no such distance
+and may still sound across it.
+
 ### Failed actions
 
 The checker checks everything it can before the run, but an action can still fail when the demo is replayed: a preset
@@ -1327,7 +1675,7 @@ has not finished loading within `settleMs`, or a `presentation` or `select_page`
 completes too late, or completes without the editor showing its result. Then:
 
 - the segment stops at the failed action, and its later actions do not run;
-- every note is released and the editor's presentation state is reset;
+- every note is released, every controller returns to its default and the editor's presentation state is reset;
 - the segment's recordings are not used;
 - the later segments still run, because each starts from its own entry state;
 - the run ends as failed, and its result names each failed action by its JSON Pointer path with the rule
@@ -1364,12 +1712,13 @@ After the last two, replay the file once more; when it fails again at the same p
 
 A `capture_marker` names a point in its segment for the video edit. Its `marker` follows the demo ID grammar and is
 unique within the segment (`duplicate_marker`), at most `markersPerSegmentMax` per segment. A marker is delayable and
-changes no sound. The report marks each marker `holdable` when, at its time, no note sounds (note-off plus release), no
-ramp or sweep runs and no must-complete action is settling.
+changes no sound. The report marks each marker `holdable` when, at its time, no note sounds (see Sounding), no ramp or
+sweep of a parameter or a controller runs and no must-complete action or `program_change` is settling. A controller that
+rests away from its default does not matter.
 
 The program may add time to a segment whose recorded narration is longer than its room. It adds the time at the end of
-a `wait` where no earlier note sounds, no earlier ramp or sweep runs and no earlier must-complete action is settling,
-at a holdable marker, and at the segment's end. It keeps a pause of 300 ms after each narration. While recording it
+a `wait` where no earlier note sounds, no earlier ramp or sweep runs and no earlier must-complete action or
+`program_change` is settling, at a holdable marker, and at the segment's end. It keeps a pause of 300 ms after each narration. While recording it
 adds at most 10000 ms at each of these points; afterwards it can only freeze the picture, at a holdable marker or the
 segment's end, for at most 3000 ms each. Quiet waits and holdable markers inside a segment with a long narration
 spread the added time; without them it all falls at the segment's end. Holdability is computed, never declared.
@@ -1421,26 +1770,27 @@ demo is recorded.
 | `unknown_preset` | error | A `presetId` (in a segment's `entry` or a `load_preset` action) names no preset of the catalog. | Use a preset ID from the catalog; `allowed` lists the nearest ones. |
 | `unknown_page` | error | A `pageId` (in a segment's `entry` or a `select_page` action) names no page of the catalog. | Use a page ID from the catalog; `allowed` lists the nearest ones. |
 | `action_not_supported` | error | A `pageId` (in a segment's `entry` or a `select_page` action) names a page that no tab of the plugin's presentation schema shows. | Use a page `allowed` lists, or remove the `pageId` or the action: this page cannot be selected. |
-| `midi_type_not_supported` | error | An event of `play_events` or of a pattern is a `controlChange` or `pitchBend`; the host sends `noteOn` and `noteOff` only. | Use only `noteOn` and `noteOff` events; make the change with a parameter action instead. |
+| `midi_control_unavailable` | error | The plugin does not listen to this controller on this channel, or has no programs there; the controller moves a parameter of the catalog; or the catalog does not say what the plugin listens to, because it has no `midiControllers`. | Use a controller and a channel that `midiControllers` of the catalog lists without a `parameterId`, or for a `program_change` a channel of `midiPrograms`. Change a parameter of the catalog with `set_parameter`. When the catalog has neither list, run `krate-demo metadata` again. |
 | `presentation_unavailable` | error | A `presentation` or `select_page` action, or a segment's `entry.pageId` or `entry.panels`, is used, but no presentation schema of API version 1 for this plugin is available to check it against: the catalog lists no `elements`. | The snapshot has no presentation schema: it was made before Krate Demo stored one, or the plugin build has no Presentation API. Run `krate-demo metadata` again with a build that has it, or remove the presentation actions. |
 | `unknown_element` | error | An `elementId` (in a presentation action or a member of a segment's `entry.panels`) names no element of the plugin's presentation schema. | Use an element ID from the presentation schema; `allowed` lists the nearest ones. |
 | `unsupported_action` | error | The presentation action is not one of the actions its element allows; a member of `entry.panels` needs an element that allows `expand` or `collapse`; or `clear_all_highlights` is used with a plugin that shows no highlights. | Use an action the element allows (`allowed` lists them), or target another element. |
 | `invalid_action_arguments` | error | A presentation action carries `arguments` it does not take: only `highlight` takes them, a `style` from the schema's highlight styles and a `durationMs` from 1 to 600000. | Remove `arguments`, or give `highlight` a `style` from the schema's highlight styles and a `durationMs` in range. |
 | `element_unavailable` | error | The element does not show at that point of the segment: a tab above it is not selected, a panel around it is collapsed, or an open panel covers it (`coveredWhileExpanded` of the catalog). | Select the tab, expand the panel or collapse the covering panel that `allowed` names in an earlier action, or start the segment that way (`entry.pageId`, `entry.panels`). |
 | `too_many_highlights` | error | A `highlight` starts while as many other elements are highlighted as the plugin allows (`maxHighlights` of the catalog). A highlight with a `durationMs` counts until `settleMs` after its end. | Remove a highlight that `allowed` names first (`clear_highlight`, `clear_all_highlights`), or give it a `durationMs` that ends earlier. |
-| `midi_value_out_of_range` | error | A MIDI number is outside its range: note 0 to 127, velocity 1 to 127 (0 to 127 on a note-off), channel 0 to 15. | Bring the number into the range `allowed` states. |
+| `midi_value_out_of_range` | error | A MIDI number is missing or outside its range: note 0 to 127, velocity 1 to 127 (0 to 127 on a note-off), channel 0 to 15, controller 0 to 127, the value of a controller 0 to 127, of a pitch bend 0 to 16383, program 0 to the plugin's number of programs minus 1. | Bring the number into the range `allowed` states. |
 | `midi_events_out_of_order` | error | The `timeMs` values of one `play_events` list, or of a pattern, decrease. | Order the events by `timeMs`, never decreasing. |
 | `unmatched_note_off` | error | A `noteOff` has no earlier held `noteOn` of the same channel and note in the same action. | Remove the note-off, or add the matching note-on before it in the same action. |
 | `note_retriggered` | error | A `noteOn` comes for a channel and note that is still held (between its note-on and its note-off). | Send the note-off before the next note-on of the same note, or play another note. |
 | `unknown_pattern` | error | A `play_pattern` action's `patternId` names no pattern of the catalog. | Use a pattern ID from the catalog; `allowed` lists the nearest ones. |
 | `missing_note_off` | error | A `noteOn` of `play_events` or of a pattern has no later `noteOff` of the same channel and note in the same action. | Add the matching `noteOff` to the same action. |
 | `note_past_segment_end` | error | A note-off falls after the segment's end, the cursor after its last action. | End the note earlier, or lengthen the segment with a `wait` after it. |
+| `pedal_not_released` | error | The sustain pedal is still down (controller 64 at 64 or more) after its last movement in the segment. | Lift the pedal before the segment ends: a `sustain_pedal` with `"down": false`. |
 | `segments_out_of_order` | error | The segments are not listed in increasing `startTimeMs`. | List the segments in the order of their `startTimeMs`. |
 | `segments_overlap` | error | A segment starts before the previous segment ends (its `startTimeMs` plus its duration). | Move the later `startTimeMs` to or after the end of the previous segment, or shorten the previous segment. |
-| `contradictory_parameter` | error | Two ramps or sweeps of one parameter overlap, or the parameter is set while its ramp or sweep runs. | Let the running transition end first (add a `wait`), or drop one of the two instructions. |
-| `transition_past_segment_end` | error | A ramp or sweep ends after the segment's end. | Shorten the transition, or add a `wait` so the segment lasts until it ends. |
-| `transition_crosses_state_change` | error | A ramp or sweep of any parameter is still running at a `load_preset` or at an instant set of a non-automatable parameter. | Add a `wait` so the transition ends before the preset load or the set. |
-| `settle_too_short` | error | After a must-complete action, the next fixed-time or must-complete action of the segment comes less than `settleMs` later. | Put a `wait` of at least `settleMs` after the must-complete action. |
+| `contradictory_parameter` | error | Two ramps or sweeps of one parameter overlap, or the parameter is set while its ramp or sweep runs. The same holds for the ramps and values of one controller. | Let the running transition end first (add a `wait`), or drop one of the two instructions. |
+| `transition_past_segment_end` | error | A ramp or sweep of a parameter, or a movement of a controller, ends after the segment's end. | Shorten the transition, or add a `wait` so the segment lasts until it ends. |
+| `transition_crosses_state_change` | error | A ramp or sweep of any parameter, or a ramp of a controller, is still running at a `load_preset`, a `program_change` or an instant set of a non-automatable parameter; or a controller is not at its default, or the pedal is down, at a `load_preset` or a `program_change`. | Add a `wait` so the transition ends before the preset load or the set. |
+| `settle_too_short` | error | After a must-complete action or a `program_change`, the next fixed-time or must-complete action of the segment comes less than `settleMs` later; or a parameter change or a movement of a controller comes less than `settleMs` before or after a `program_change`. | Put a `wait` of at least `settleMs` after the must-complete action. |
 | `duplicate_marker` | error | Two `capture_marker` actions of one segment have the same `marker`. | Give each marker of a segment its own ID. |
 | `segment_not_ended` | error | A note's release (its note-off plus the plugin's tail, or `releaseAllowanceMs` when the tail is not known) ends after the segment's final cursor. | End the segment with a `wait` long enough for the release to finish. |
 | `duration_out_of_limits` | error | A duration is outside its limit: a wait, ramp, sweep, note, segment or the whole run. | Bring the duration into the range `allowed` states. |
@@ -1457,10 +1807,11 @@ demo is recorded.
 | `provenance_out_of_bounds` | error | The `provenance` object is too large: too many members in one object, nested too deep, or too many bytes. | Shorten `provenance`: it records where the file came from and holds a few short strings. |
 | `plugin_version_differs` | warning | `pluginVersion` differs from the plugin build's version, with the same first component and not newer. | Set `pluginVersion` to the build's version once the actions are checked against that build. |
 | `run_differs_from_target` | warning | The run's duration differs from `targetDurationMs` by more than `runDiffersFromTargetPercent` percent. | Change the waits or `targetDurationMs` so the two agree. |
-| `too_many_simultaneous_changes` | warning | More than `simultaneousParametersMax` distinct parameters change (an instant set, or a ramp or sweep running) within one `simultaneousWindowMs` window. | Spread the changes out with `wait` actions so a listener can follow each one. |
+| `too_many_simultaneous_changes` | warning | More than `simultaneousParametersMax` distinct parameters and controllers change (an instant set, or a ramp or sweep running) within one `simultaneousWindowMs` window. | Spread the changes out with `wait` actions so a listener can follow each one. |
 | `feature_not_demonstrated` | warning | A segment names a feature in `featureIds`, but none of its actions changes one of the feature's related parameters while a note sounds within `audibleWindowMs`. | Change one of the feature's related parameters while a note sounds, or drop the feature from `featureIds`. |
 | `change_not_heard` | warning | A parameter change (an instant set, or a ramp's span) has no note sounding within `audibleWindowMs` before or after it. | Play a note around the change so it can be heard. |
 | `narration_overruns_segment` | warning | A narration entry's `estimatedDurationMs` exceeds the time from its segment's start to the next segment's start (for the last segment, its duration). | Shorten the narration text, or lengthen the segment. |
+| `controller_not_returned` | warning | After its last movement in the segment a controller is not at its default, the `default` that `midiControllers` of the catalog gives. A pedal that is down is `pedal_not_released` instead. | Move the controller back to its default before the segment ends; `allowed` states the value. |
 | `needs_review` | review | A narration entry carries `needsReview`. | Check the sentence against the manual; remove `needsReview` once it is confirmed. |
 | `unreferenced_narration` | review | A narration entry has no `references`. | Add a `{ "catalog": ... }` or `{ "manual": ... }` reference that supports the sentence. |
 
@@ -1493,8 +1844,8 @@ the schema (`schema_violation`), duration limits are `duration_out_of_limits`, a
 | `chordNotesMin` | 1 | The fewest notes in a chord. |
 | `chordNotesMax` | 16 | The most notes in a chord. |
 | `playEventsMax` | 4096 | The most events in one `play_events` list. |
-| `settleMs` | 300 | The least time, in milliseconds, from a must-complete action to the next fixed-time or must-complete action. |
-| `simultaneousParametersMax` | 4 | The most distinct parameters that may change within one `simultaneousWindowMs` window before the checker warns. |
+| `settleMs` | 300 | The least time, in milliseconds, from a must-complete action to the next fixed-time or must-complete action, and between a `program_change` and the changes before and after it. |
+| `simultaneousParametersMax` | 4 | The most distinct parameters and controllers that may change within one `simultaneousWindowMs` window before the checker warns. |
 | `simultaneousWindowMs` | 500 | The window, in milliseconds, in which simultaneous changes are counted. |
 | `audibleWindowMs` | 1000 | How close, in milliseconds before or after, a sounding note must be for a change to count as heard. |
 | `releaseAllowanceMs` | 2000 | The release, in milliseconds, assumed after every note-off when the plugin's tail is not known. |
@@ -1673,7 +2024,7 @@ The report of the `unknown_parameter` illustration (see Report illustrations), f
   "snapshot": {
     "pluginId": "example_synth",
     "pluginVersion": "1.2.0.0",
-    "sha256": "66437772bd8ca62ae9e523f651f52770c2f6b907d50d1d28e677892a871825a4"
+    "sha256": "f88356cc48cdb6f7c76993ad64d9129afa50114809ef97b9c58876da8e4bc46c"
   },
   "valid": false
 }
@@ -1682,7 +2033,7 @@ The report of the `unknown_parameter` illustration (see Report illustrations), f
 ```text
 krate-demo validation report: INVALID (1 errors, 0 warnings, 0 review items)
 demo.json sha256 bf80008e4553a1ed11de4745f8a9d74098b78bcdafd0af5da6936f3856b1f695 (890 bytes)
-snapshot sha256 66437772bd8ca62ae9e523f651f52770c2f6b907d50d1d28e677892a871825a4: plugin example_synth 1.2.0.0; plugin build 1.2.0.0, bundle sha256 5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e
+snapshot sha256 f88356cc48cdb6f7c76993ad64d9129afa50114809ef97b9c58876da8e4bc46c: plugin example_synth 1.2.0.0; plugin build 1.2.0.0, bundle sha256 5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e
 run configuration 48000 Hz, block 256, stereo
 
 ERROR unknown_parameter at /segments/0/actions/1/parameterId

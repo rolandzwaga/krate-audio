@@ -13,7 +13,7 @@ import type { CompiledDemo, CompiledMidi, CompiledSegment, CompiledTransition } 
 import { audibleIntervals, blockingActions, cutPieces, gridMs } from '../../src/engine/pieces.ts';
 import type { Piece } from '../../src/engine/pieces.ts';
 import type { StartValue } from '../../src/engine/start-values.ts';
-import { expandMidi } from '../../src/host/midi.ts';
+import { expandMidi, isNoteEntry } from '../../src/host/midi.ts';
 import type { MidiForm } from '../../src/host/midi.ts';
 import type { WireNoteEntry, WireParamEntry } from '../../src/host/protocol.ts';
 import { expandTransitions } from '../../src/host/transitions.ts';
@@ -68,7 +68,8 @@ function startsOf(seg: CompiledSegment): StartValue[] {
 const actionIndex = (p: string): number => Number(/\/actions\/(\d+)$/.exec(p)?.[1]);
 
 const isMidi = (item: ScheduleItem): item is MidiForm =>
-  item.kind === 'note' || item.kind === 'chord' || item.kind === 'sequence' || item.kind === 'wait';
+  item.kind === 'note' || item.kind === 'chord' || item.kind === 'sequence' || item.kind === 'wait' ||
+  item.kind === 'control' || item.kind === 'program';
 const isTransition = (item: ScheduleItem): item is TransitionForm => !isMidi(item) && item.kind !== 'slate';
 
 /** The adapter's expansion context with every parameter automatable; `current()` must never be needed. */
@@ -177,8 +178,8 @@ describe('T013 cutPieces on the Profundum fixture (FR-024, DS4 step 5)', () => {
         seg.midi.forEach((m, k) => {
           const got = midi[k];
           if (got === undefined) throw new Error('missing MIDI item');
-          expect(absNotes(expandMidi([got.item], { sampleRate: sr }), got.base), `${m.path} at ${String(sr)} Hz`)
-            .toEqual(absNotes(expandMidi([m], { sampleRate: sr }), CONTENT_START));
+          expect(absNotes(expandMidi([got.item], { sampleRate: sr }).filter(isNoteEntry), got.base), `${m.path} at ${String(sr)} Hz`)
+            .toEqual(absNotes(expandMidi([m], { sampleRate: sr }).filter(isNoteEntry), CONTENT_START));
         });
       }
     }
@@ -285,9 +286,79 @@ function handSegment(over: { transitions?: CompiledTransition[]; midi?: Compiled
   return {
     id: 'hand', index: 0, startTimeMs: 0, actionCount: 10, durationMs, durationSamples: Math.round(durationMs * 48),
     entry: { parameters: [] }, transitions: over.transitions ?? [], spans: (over.transitions ?? []).length > 0 ? [0] : [],
-    clears: [], midi: over.midi ?? [], liveActions: [], markers: [], dry: { params: [], notes: [] },
+    clears: [], midi: over.midi ?? [], liveActions: [], markers: [], dry: { params: [], notes: [], controllers: [] },
   };
 }
+
+describe('krate-demo-phase25: controller and program forms (T005)', () => {
+  it('a control and a program form move by the base of their piece and keep every other member', () => {
+    const seg: CompiledSegment = {
+      ...handSegment({ midi: [
+        { kind: 'control', atMs: 200, type: 'pitchBend', value: 16383, path: '/segments/0/actions/0' },
+        { kind: 'control', atMs: 1500, type: 'controlChange', controller: 1, value: 127, channel: 2,
+          ramp: { from: 0, durationMs: 400 }, path: '/segments/0/actions/2' },
+        { kind: 'program', atMs: 1600, program: 3, channel: 2, path: '/segments/0/actions/3' },
+        { kind: 'program', atMs: 1700, program: 0, path: '/segments/0/actions/4' },
+      ] }),
+      liveActions: [{ path: '/segments/0/actions/1', type: 'load_preset', atMs: 1000, sample: 48000,
+        timingClass: 'must_complete', presetId: 'p' }],
+    };
+    const [before, after] = cutPieces(seg, [], 48000);
+    expect(before?.items).toEqual([{ kind: 'control', atMs: 200, type: 'pitchBend', value: 16383 }]);
+    expect(after?.baseMs).toBe(1500);
+    expect(after?.items).toEqual([
+      { kind: 'control', atMs: 0, type: 'controlChange', controller: 1, value: 127, channel: 2, ramp: { from: 0, durationMs: 400 } },
+      { kind: 'program', atMs: 100, program: 3, channel: 2 },
+      { kind: 'program', atMs: 200, program: 0 },
+    ]);
+  });
+});
+
+describe('krate-demo-phase25 SC-014: controllers in the pieces and the audible intervals (T070)', () => {
+  const wait = (durationMs: number): unknown => ({ type: 'wait', durationMs });
+  const midi = (action: string, members: Record<string, unknown>): unknown => ({ type: 'midi', action, ...members });
+  const note = midi('play_note', { note: 60, velocity: 100, durationMs: 500 });
+  const ACTIONS = [
+    midi('mod_wheel', { value: 100, rampDurationMs: 300 }), wait(407), midi('mod_wheel', { value: 0 }), wait(300),
+    { type: 'load_preset', presetId: 'preset.bass.round' }, wait(301),
+    midi('pitch_bend', { value: 16383, rampDurationMs: 203 }), note, wait(500), midi('pitch_bend', { value: 8192 }), wait(3000),
+  ];
+
+  it('a controller before and one after a live action lie in two pieces, each entry at its sample of one whole upload', async () => {
+    const seg = await presentedSegment(oneSegmentFile(ACTIONS));
+    const at = (j: number): string => `/segments/0/actions/${String(j)}`;
+    for (const sampleRate of RATES) {
+      const pieces = cutPieces(seg, [], sampleRate);
+      expect(pieces.map((p) => [p.afterLiveAction, p.actionPaths])).toEqual([
+        [null, [at(0), at(2)]], [at(4), [at(6), at(7), at(9)]],
+      ]);
+      const options = { sampleRate, blockSize: BLOCK };
+      const pieced = pieces.flatMap((p) => expandMidi(p.items.filter(isMidi), options)
+        .map((e) => ({ ...e, sample: Number(e.sample) + p.baseSamples })));
+      expect(pieced, `${String(sampleRate)} Hz`).toEqual(expandMidi(seg.midi, options));
+      expect(pieced.filter((e) => e.kind === 'pitchBend').length).toBeGreaterThan(100);
+    }
+  });
+
+  it('a segment with controllers only has no audible interval; with a note it has the one of the note', async () => {
+    const controllersOnly = await presentedSegment(oneSegmentFile(ACTIONS.filter((a) => a !== note)));
+    expect(controllersOnly.midi).toHaveLength(4);
+    const withNote = await presentedSegment(oneSegmentFile(ACTIONS));
+    const start = CONTENT_START + 1008 * 48; // the note's own time
+    for (const windowMs of [1, 250]) {
+      expect(audibleIntervals(controllersOnly, CONTENT_START, 48000, windowMs)).toEqual([]);
+      expect(audibleIntervals(withNote, CONTENT_START, 48000, windowMs))
+        .toEqual([{ startSample: start, endSample: start + windowMs * 48 }]);
+    }
+    // The controller events of a play_events give none either.
+    const mixed = handSegment({ midi: [{ kind: 'sequence', atMs: 0, path: '/segments/0/actions/0', steps: [
+      { kind: 'event', event: { timeMs: 0, type: 'pitchBend', value: 9000 } },
+      { kind: 'event', event: { timeMs: 100, type: 'noteOn', note: 40, velocity: 100 } },
+      { kind: 'event', event: { timeMs: 200, type: 'noteOff', note: 40 } },
+    ] }] });
+    expect(audibleIntervals(mixed, 0, 48000, 250)).toEqual([{ startSample: 4800, endSample: 9600 }]);
+  });
+});
 
 describe('T013 transition mapping (PD2)', () => {
   it('transitionPaths counts one per immediate, ramp, sweep and together member', async () => {

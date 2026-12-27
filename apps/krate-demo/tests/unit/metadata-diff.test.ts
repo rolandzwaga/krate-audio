@@ -454,6 +454,53 @@ describe('Phase 18: the covered elements, matched by panel', () => {
   });
 });
 
+// Phase 25, the ruling on the change report (specs/krate-demo-phase25/tasks.md correction 12, T040).
+describe('Phase 25: what the plugin listens to, one line per list', () => {
+  type Midi = NonNullable<Snapshot['midi']>;
+  const withMidi = (midi: Midi) => (s: Snapshot): Snapshot => ({ ...s, midi });
+  const bend: Midi['controllers'][number] = { type: 'pitchBend', name: 'Bend', channels: [0, 1], default: 8192, target: 1 };
+  const programs: Midi['programs'] = [{ channels: [0], count: 8 }];
+  const bendJson = '{"channels":[0,1],"default":8192,"name":"Bend","target":1,"type":"pitchBend"}';
+
+  it('an old snapshot without the member: both lists added, an empty one too', () => {
+    const change = withMidi({ controllers: [bend], programs: [] });
+    expect(report(change)).toBe(`midi added: controllers none -> [${bendJson}]\nmidi added: programs none -> []\n`);
+    const { old, next } = snapshotPair(change);
+    expect(diffSnapshots(ok(old), next)).toEqual([
+      { entity: 'midi', change: 'added', member: 'controllers', from: 'none', to: `[${bendJson}]` },
+      { entity: 'midi', change: 'added', member: 'programs', from: 'none', to: '[]' },
+    ]);
+  });
+
+  it('a new mapping, on a plugin that is otherwise the same: one changed line', () => {
+    expect(reportFrom(withMidi({ controllers: [], programs }), withMidi({ controllers: [bend], programs }))).toBe(
+      `midi changed: controllers [] -> [${bendJson}]\n`,
+    );
+  });
+
+  it('another count of programs: one changed line', () => {
+    const next = withMidi({ controllers: [bend], programs: [{ channels: [0], count: 16 }] });
+    expect(reportFrom(withMidi({ controllers: [bend], programs }), next)).toBe(
+      'midi changed: programs [{"channels":[0],"count":8}] -> [{"channels":[0],"count":16}]\n',
+    );
+  });
+
+  it('the same lists with their keys in another order, and two snapshots without the member: no change', () => {
+    const swapped = { target: 1, default: 8192, channels: [0, 1], name: 'Bend', type: 'pitchBend' } as const;
+    expect(reportFrom(withMidi({ controllers: [bend], programs }), withMidi({ programs, controllers: [swapped] }))).toBe('no change\n');
+    expect(report((s) => s)).toBe('no change\n');
+  });
+
+  it('printed after the covered elements', () => {
+    const change = (s: Snapshot): Snapshot => withMidi({ controllers: [], programs: [] })({
+      ...s, authoring: { ...s.authoring, coveredElements: [{ panelId: 'env.drawer_panel', elementIds: ['osc.wave_popup'] }] },
+    });
+    expect(report(change)).toBe(
+      'covered added: env.drawer_panel\nmidi added: controllers none -> []\nmidi added: programs none -> []\n',
+    );
+  });
+});
+
 describe('FR-038: an old snapshot that fails its read is reported and not compared', () => {
   it('old snapshot of version 2 is reported, not compared: exactly one schema line', () => {
     const old = readOldSnapshot(bytesOf(JSON.stringify({ schemaVersion: 2, somethingElse: true })));

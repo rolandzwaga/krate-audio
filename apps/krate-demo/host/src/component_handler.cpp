@@ -52,7 +52,7 @@ constexpr std::array<RestartFlagName, 12> kRestartFlagNames{{
 // The bits restartComponent acts on (FR-061); every other set bit is reported in `unhandled`.
 constexpr std::uint32_t kHandledRestartBits =
     static_cast<std::uint32_t>(Steinberg::Vst::kParamValuesChanged | Steinberg::Vst::kParamTitlesChanged |
-                               Steinberg::Vst::kLatencyChanged);
+                               Steinberg::Vst::kLatencyChanged | Steinberg::Vst::kMidiCCAssignmentChanged);
 
 } // namespace
 
@@ -213,6 +213,9 @@ void HostComponentHandler::restartOnUi(Steinberg::int32 flags)
             if (Steinberg::Vst::IAudioProcessor* processor = session_->processor())
                 loop_->setLatencySamples(processor->getLatencySamples());
         }
+        // FR-004 of specs/krate-demo-phase25: at once, so the next upload is resolved by the new mapping.
+        if ((flags & Steinberg::Vst::kMidiCCAssignmentChanged) != 0)
+            session_->rereadMidiMapping();
     }
 
     nlohmann::json unhandled = nlohmann::json::array();

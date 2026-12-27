@@ -1,10 +1,15 @@
-// Krate Demo host tests: the two timing cases of SC-019 (specs/krate-demo-phase5 tasks.md T031; plan §7.1 "Hidden and
+// Krate Demo host tests: the timing cases of SC-019 (specs/krate-demo-phase5 tasks.md T031; plan §7.1 "Hidden and
 // timing cases"; spec DS7, SC-019, FR-022, FR-120). A 60 s `realtime` run at 48 kHz / 256 (11250 blocks) asserts DS7's
 // bars, ruled 2026-12-17, from the host's own `block` log records (plan §3.10: tNs = the block's start after pacing,
 // a = its scheduled start, so lateness = tNs - a): median block-start lateness <= 1 ms, p99 <= 20 ms, maximum <= 50 ms,
 // the last block <= 50 ms (no cumulative drift), 0 blocks skipped, 11250 blocks.
 //
-// Both cases carry [performance], so no gate runs them (every gate filter ends ~[performance]); lane T5 runs them alone
+// KrateDemoHost_RealtimePacingWithControllers (specs/krate-demo-phase25 SC-020; plan §7.1, PD14) is the fixture's run
+// again with one pitch-bend entry in every block, so the work of delivering a controller and of keeping the set of
+// moved parameters is inside the same bars. Lane B25 runs it, after the unchanged fixture case
+// (specs/krate-demo-phase25/evidence/lane-b25-build.mjs).
+//
+// All cases carry [performance], so no gate runs them (every gate filter ends ~[performance]); lane T5 runs them alone
 // on the idle machine (specs/krate-demo-phase5/evidence/lane-t5-cpu.mjs), which parses the one line each prints,
 // `P5-01-RESULT {json}` with every figure, its `case` and `pass` (printed before the assertions, so a failing run is
 // recorded too). The Profundum case is also hidden ([.][krate-demo-host-profundum]): it loads the build-tree bundle
@@ -32,6 +37,7 @@
 #include <string>
 #include <string_view>
 #include <thread>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -52,6 +58,11 @@ constexpr std::int64_t kMedianBarNs = 1'000'000;    // 1 ms
 constexpr std::int64_t kP99BarNs = 20'000'000;      // 20 ms
 constexpr std::int64_t kMaxBarNs = 50'000'000;      // 50 ms
 constexpr std::int64_t kLastBlockBarNs = 50'000'000; // 50 ms
+
+// The pitch bends of KrateDemoHost_RealtimePacingWithControllers: two values away from the centre (8192), so no entry
+// returns the wheel and each block sees a new value.
+constexpr int kPacingBendUp = 12288;
+constexpr int kPacingBendDown = 4096;
 
 constexpr std::string_view kPacingPluginName = "Profundum"; // test data: the settings folder (plan §6 rule 1)
 
@@ -179,14 +190,32 @@ struct PacingFigures {
     return static_cast<double>(ns) / 1e6;
 }
 
-// One 60 s realtime run on whatever `load` puts in the session; prints P5-01-RESULT and asserts DS7's bars.
-void pacingRun(HostSessionFixture& host, std::string_view caseName, const std::function<json()>& load)
+// The final schedule.applied of an upload; null when it does not come within 5 s.
+[[nodiscard]] json pacingFinalApplied(const HostSessionFixture& host, std::int64_t uploadId)
+{
+    const auto deadline = std::chrono::steady_clock::now() + 5s;
+    for (;;) {
+        for (const json& params : host.notifications("schedule.applied")) {
+            if (params.value("uploadId", std::int64_t{-1}) == uploadId && params.value("final", false))
+                return params;
+        }
+        if (std::chrono::steady_clock::now() > deadline)
+            return nullptr;
+        std::this_thread::sleep_for(20ms);
+    }
+}
+
+// One 60 s realtime run on whatever `load` puts in the session; prints P5-01-RESULT and asserts DS7's bars. The
+// optional `uploadSchedule` runs before the start and gives schedule.upload's reply; every entry must then be applied.
+void pacingRun(HostSessionFixture& host, std::string_view caseName, const std::function<json()>& load,
+               const std::function<json()>& uploadSchedule = {})
 {
     (void)load();
     (void)host.call("process.configure", {{"sampleRate", kPacingSampleRate},
                                           {"blockSize", kPacingBlockSize},
                                           {"pacing", "realtime"},
                                           {"tailBlocks", 0}});
+    const json upload = uploadSchedule ? uploadSchedule() : json(nullptr);
     const json start = host.call("process.start", {{"wavPath", host.path("pacing.wav").string()}});
     const auto run = start.at("run").get<std::uint32_t>();
 
@@ -216,11 +245,24 @@ void pacingRun(HostSessionFixture& host, std::string_view caseName, const std::f
 
     const PacingFigures f = pacingFigures(records, run);
     const auto droppedLogRecords = stats.value("droppedLogRecords", std::int64_t{-1});
-    const bool pass = reached && f.blocks == kPacingBlocks && f.skippedBlocks == 0 && f.transportMismatches == 0 &&
-                      droppedLogRecords == 0 && f.medianLatenessNs <= kMedianBarNs && f.p99LatenessNs <= kP99BarNs &&
-                      f.maxLatenessNs <= kMaxBarNs && f.lastBlockLatenessNs <= kLastBlockBarNs;
 
-    const json result = {
+    // Without a schedule all three stay 0.
+    std::int64_t accepted = 0;
+    std::int64_t applied = 0;
+    std::int64_t dropped = 0;
+    if (!upload.is_null()) {
+        accepted = upload.at("accepted").get<std::int64_t>();
+        const json summary = pacingFinalApplied(host, upload.at("uploadId").get<std::int64_t>());
+        applied = summary.is_null() ? -1 : summary.at("applied").get<std::int64_t>();
+        dropped = summary.is_null() ? -1 : summary.at("dropped").get<std::int64_t>();
+    }
+    const bool delivered = applied == accepted && dropped == 0;
+    const bool pass = delivered && reached && f.blocks == kPacingBlocks && f.skippedBlocks == 0 &&
+                      f.transportMismatches == 0 && droppedLogRecords == 0 && f.medianLatenessNs <= kMedianBarNs &&
+                      f.p99LatenessNs <= kP99BarNs && f.maxLatenessNs <= kMaxBarNs &&
+                      f.lastBlockLatenessNs <= kLastBlockBarNs;
+
+    json result = {
         {"case", std::string(caseName)},
         {"pass", pass},
         {"sampleRate", kPacingSampleRate},
@@ -249,6 +291,8 @@ void pacingRun(HostSessionFixture& host, std::string_view caseName, const std::f
           {"skippedBlocks", 0},
           {"blocks", kPacingBlocks}}},
     };
+    if (!upload.is_null())
+        result["schedule"] = {{"accepted", accepted}, {"applied", applied}, {"dropped", dropped}};
     std::cout << "P5-01-RESULT " << result.dump() << '\n';
     std::cout.flush();
 
@@ -262,6 +306,8 @@ void pacingRun(HostSessionFixture& host, std::string_view caseName, const std::f
     CHECK(f.p99LatenessNs <= kP99BarNs);
     CHECK(f.maxLatenessNs <= kMaxBarNs);
     CHECK(f.lastBlockLatenessNs <= kLastBlockBarNs);
+    CHECK(applied == accepted);
+    CHECK(dropped == 0);
 }
 
 } // namespace
@@ -270,6 +316,25 @@ TEST_CASE("KrateDemoHost_RealtimePacingBound", "[krate-demo][host][performance]"
 {
     HostSessionFixture host("KrateDemoHost_RealtimePacingBound");
     pacingRun(host, "KrateDemoHost_RealtimePacingBound", [&host] { return host.loadFixture(); });
+}
+
+TEST_CASE("KrateDemoHost_RealtimePacingWithControllers", "[krate-demo][host][performance]")
+{
+    HostSessionFixture host("KrateDemoHost_RealtimePacingWithControllers");
+    pacingRun(
+        host, "KrateDemoHost_RealtimePacingWithControllers", [&host] { return host.loadFixture(); },
+        [&host] {
+            json entries = json::array();
+            for (std::int64_t block = 0; block < kPacingBlocks; ++block) {
+                entries.push_back(json{{"sample", block * kPacingBlockSize},
+                                       {"kind", "pitchBend"},
+                                       {"channel", 0},
+                                       {"value", block % 2 == 0 ? kPacingBendUp : kPacingBendDown}});
+            }
+            json reply = host.call("schedule.upload", {{"baseSample", 0}, {"entries", std::move(entries)}});
+            REQUIRE(reply.at("accepted").get<std::int64_t>() == kPacingBlocks);
+            return reply;
+        });
 }
 
 TEST_CASE("KrateDemoHostProfundum_RealtimePacingBound", "[.][krate-demo-host-profundum][performance]")

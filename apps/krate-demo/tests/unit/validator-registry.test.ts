@@ -11,13 +11,13 @@ import type { RuleId } from '../../src/validator/rules.ts';
 import { ACTION_KINDS, TIMING_CLASS } from '../../src/validator/types.ts';
 import type { TimingClass } from '../../src/validator/types.ts';
 
-// Plan 3.3: the 48 errors, 6 warnings and 2 review rules; the last two errors are specs/krate-demo-phase12 FR-026 and
-// FR-068.
+// Plan 3.3: the errors, 6 warnings and 2 review rules; then two errors of specs/krate-demo-phase12 (FR-026, FR-068),
+// and two errors and a warning of specs/krate-demo-phase25 (FR-033 to FR-035).
 const ERRORS = [
   'file_too_large', 'not_json', 'schema_version_unsupported', 'schema_violation', 'noncanonical_name',
   'plugin_mismatch', 'plugin_version_incompatible', 'unknown_parameter', 'parameter_read_only', 'ramp_not_automatable',
   'value_out_of_range', 'not_a_step_value', 'ramp_on_stepped_parameter', 'unknown_preset', 'unknown_page',
-  'action_not_supported', 'midi_type_not_supported', 'presentation_unavailable', 'unknown_element',
+  'action_not_supported', 'presentation_unavailable', 'unknown_element',
   'unsupported_action', 'invalid_action_arguments', 'midi_value_out_of_range', 'midi_events_out_of_order',
   'unmatched_note_off', 'note_retriggered', 'unknown_pattern', 'missing_note_off', 'note_past_segment_end',
   'segments_out_of_order', 'segments_overlap', 'contradictory_parameter', 'transition_past_segment_end',
@@ -26,10 +26,12 @@ const ERRORS = [
   'plugin_has_no_audio_output', 'unknown_narration_segment', 'unknown_demo_segment', 'narration_link_mismatch',
   'duplicate_id', 'unsafe_key', 'unknown_reference', 'unknown_feature', 'provenance_out_of_bounds',
   'element_unavailable', 'too_many_highlights',
+  'midi_control_unavailable', 'pedal_not_released',
 ] as const;
 const WARNINGS = [
   'plugin_version_differs', 'run_differs_from_target', 'too_many_simultaneous_changes', 'feature_not_demonstrated',
   'change_not_heard', 'narration_overruns_segment',
+  'controller_not_returned',
 ] as const;
 const REVIEWS = ['needs_review', 'unreferenced_narration'] as const;
 const ALL_IDS: readonly string[] = [...ERRORS, ...WARNINGS, ...REVIEWS];
@@ -44,7 +46,7 @@ const CHECKS: Readonly<Record<number, readonly string[]>> = {
   6: ['not_a_step_value', 'ramp_on_stepped_parameter'],
   7: ['unknown_preset'],
   8: ['unknown_page'],
-  9: ['action_not_supported', 'midi_type_not_supported', 'presentation_unavailable', 'unknown_element',
+  9: ['action_not_supported', 'midi_control_unavailable', 'presentation_unavailable', 'unknown_element',
     'unsupported_action', 'invalid_action_arguments', 'element_unavailable', 'too_many_highlights'],
   10: ['midi_value_out_of_range', 'midi_events_out_of_order', 'unmatched_note_off', 'note_retriggered',
     'unknown_pattern'],
@@ -63,7 +65,7 @@ const CONSTRAINTS: Readonly<Record<number, readonly string[]>> = {
   4: ['contradictory_parameter'],
   5: ['duration_out_of_limits'],
   6: ['missing_note_off'],
-  7: ['note_past_segment_end'],
+  7: ['note_past_segment_end', 'pedal_not_released'],
   8: ['too_many_simultaneous_changes'],
 };
 
@@ -85,12 +87,13 @@ function pluginNames(): readonly string[] {
 }
 
 describe('the rule registry (FR-033, plan 3.3)', () => {
-  it('exactly the 58 rule IDs', () => {
-    expect(ALL_IDS).toHaveLength(58);
-    expect(new Set(ALL_IDS).size).toBe(58);
+  it('exactly the 60 rule IDs: 51 errors, 7 warnings, 2 review rules', () => {
+    expect([ERRORS.length, WARNINGS.length, REVIEWS.length]).toEqual([51, 7, 2]);
+    expect(ALL_IDS).toHaveLength(60);
+    expect(new Set(ALL_IDS).size).toBe(60);
     const ids = RULES.map((r) => r.id);
-    expect(ids).toHaveLength(58);
-    expect(new Set(ids).size).toBe(58);
+    expect(ids).toHaveLength(60);
+    expect(new Set(ids).size).toBe(60);
     expect(sorted(ids)).toEqual(sorted(ALL_IDS));
   });
 
@@ -166,6 +169,8 @@ describe('DS8 TIMING_CLASS', () => {
   const EXPECTED: Readonly<Record<string, TimingClass | null>> = {
     set_parameter: 'fixed', sweep_parameter: 'fixed', wait: null,
     'midi:play_note': 'fixed', 'midi:play_chord': 'fixed', 'midi:play_events': 'fixed', 'midi:play_pattern': 'fixed',
+    'midi:pitch_bend': 'fixed', 'midi:mod_wheel': 'fixed', 'midi:sustain_pedal': 'fixed', 'midi:aftertouch': 'fixed',
+    'midi:control_change': 'fixed', 'midi:program_change': 'fixed',
     load_preset: 'must_complete', select_page: 'must_complete',
     'presentation:select': 'must_complete', 'presentation:open': 'must_complete', 'presentation:close': 'must_complete',
     'presentation:expand': 'must_complete', 'presentation:collapse': 'must_complete',
@@ -176,7 +181,8 @@ describe('DS8 TIMING_CLASS', () => {
     capture_marker: 'delayable',
   };
 
-  it('covers the 22 action kinds', () => {
+  it('covers the 28 action kinds', () => {
+    expect(ACTION_KINDS).toHaveLength(28);
     expect(sorted(ACTION_KINDS.map(key))).toEqual(sorted(Object.keys(EXPECTED)));
   });
 

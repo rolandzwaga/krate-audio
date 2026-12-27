@@ -43,19 +43,24 @@ const pattern = (patternId: string): unknown => ({ type: 'midi', action: 'play_p
 const loadPreset = (): unknown => ({ type: 'load_preset', presetId: 'preset.bass.round' });
 const highlight = (): unknown => ({ type: 'presentation', action: 'highlight', elementId: 'filter.cutoff' });
 const marker = (m: string): unknown => ({ type: 'capture_marker', marker: m });
+const pedal = (down: boolean, channel?: number): unknown =>
+  ({ type: 'midi', action: 'sustain_pedal', down, ...(channel === undefined ? {} : { channel }) });
+const mod = (value: number, rampDurationMs?: number): unknown =>
+  ({ type: 'midi', action: 'mod_wheel', value, ...(rampDurationMs === undefined ? {} : { rampDurationMs }) });
+const program = (n: number): unknown => ({ type: 'midi', action: 'program_change', program: n });
 
 interface Case { readonly file: DemoFile; readonly source: DemoFileSegment; readonly resolved: ResolvedSegment }
 
-function resolve(actions: readonly unknown[], segment?: Record<string, unknown>): Case {
+function resolve(actions: readonly unknown[], segment?: Record<string, unknown>, index = catalog): Case {
   const file = oneSegmentFile(actions, segment === undefined ? {} : { segment }) as unknown as DemoFile;
   const source = file.segments[0];
   if (source === undefined) throw new Error('oneSegmentFile gave no segment');
-  return { file, source, resolved: resolveSegment(source, 0, catalog, release) };
+  return { file, source, resolved: resolveSegment(source, 0, index, release) };
 }
 
 /** The timeline findings of one segment; every finding's `value` is the member at its path (FR-042). */
-function findingsOf(actions: readonly unknown[], segment?: Record<string, unknown>): readonly Finding[] {
-  const { file, source, resolved } = resolve(actions, segment);
+function findingsOf(actions: readonly unknown[], segment?: Record<string, unknown>, index = catalog): readonly Finding[] {
+  const { file, source, resolved } = resolve(actions, segment, index);
   const found = timelineFindings(resolved, source);
   for (const f of found) {
     const at = resolvePointer(file, f.path);
@@ -365,6 +370,161 @@ describe('note_retriggered (PD7)', () => {
     expect(findingsOf([events([on(0, 60), off(500, 60), on(500, 60), off(900, 60)]), wait(2900)])).toEqual([]);
     const found = findingsOf([events([on(0, 60), on(100, 60), off(500, 60)]), wait(2500)]);
     expect(at(found, 'note_retriggered')).toEqual(['/segments/0/actions/0/events/1']);
+  });
+});
+
+// Phase 25 (specs/krate-demo-phase25/plan.md sections 3.11 and 3.12): all times with the release of 2000 ms.
+describe('controllers and the pedal in the resolver', () => {
+  const ALL_CHANNELS = Array.from({ length: 16 }, (_, c) => c);
+  const cc = (timeMs: number, controller: number, value: number, channel = 0): unknown =>
+    ({ timeMs, type: 'controlChange', channel, controller, value });
+  const bendEvent = (timeMs: number, value: number): unknown => ({ timeMs, type: 'pitchBend', channel: 0, value });
+  const pedalEntry = (target: number, channels: readonly number[]) =>
+    ({ type: 'controlChange' as const, controller: 64, name: `Pedal ${String(target)}`, channels: [...channels], default: 0, target });
+  /** Two pedals that share nothing: one listens on channel 0, the other on channel 1. */
+  const twoPedals = indexCatalog({
+    ...exampleSnapshot(), midi: { controllers: [pedalEntry(1, [0]), pedalEntry(2, [1])], programs: [] },
+  });
+
+  /** When the only note of the segment is silent. */
+  const soundsUntil = (actions: readonly unknown[], index = catalog): number | undefined => {
+    const { notes } = resolve(actions, undefined, index).resolved;
+    expect(notes).toHaveLength(1);
+    return notes[0]?.soundsUntilMs;
+  };
+
+  it('SC-010 a note-off at 1000 under a pedal released at 3000 sounds until 5000; the end at 4999 is refused, 5000 not', () => {
+    const held = (restMs: number): readonly unknown[] => [pedal(true), note(60, 1000), wait(3000), pedal(false), wait(restMs)];
+    expect(soundsUntil(held(2000))).toBe(5000);
+    expect(findingsOf(held(2000))).toEqual([]);
+    const found = findingsOf(held(1999));
+    expect(rules(found)).toEqual(['segment_not_ended']);
+    expect(at(found, 'segment_not_ended')).toEqual(['/segments/0/actions/1']);
+    expect(found[0]?.message).toContain('held by the pedal until 3000 ms and sounds until 5000 ms');
+    expect(found[0]?.fixHint).toContain('Lift the pedal earlier');
+  });
+
+  it('SC-010 the pedal on channel 1 holds a note of channel 0 when both have one target, and not with two targets', () => {
+    const actions = [pedal(true, 1), note(60, 1000), wait(3000), pedal(false, 1), wait(2000)];
+    expect(soundsUntil(actions)).toBe(5000);
+    expect(soundsUntil(actions, twoPedals)).toBe(3000);
+    expect(findingsOf(actions, undefined, twoPedals)).toEqual([]);
+    // Its own pedal does hold it there.
+    expect(soundsUntil([pedal(true, 0), note(60, 1000), wait(3000), pedal(false, 0), wait(2000)], twoPedals)).toBe(5000);
+  });
+
+  it('SC-010 a note-off at the moment the pedal goes down is held; one millisecond earlier it is not', () => {
+    const pressedAt = (ms: number): readonly unknown[] =>
+      [note(60, 1000), wait(ms), pedal(true), wait(3000 - ms), pedal(false), wait(2000)];
+    expect(soundsUntil(pressedAt(1000))).toBe(5000);
+    expect(soundsUntil(pressedAt(1001))).toBe(3000);
+  });
+
+  it('SC-010 a pedal lifted and pressed again at 3000, in either file order, holds until the next lift plus the release', () => {
+    for (const group of [[pedal(false), pedal(true)], [pedal(true), pedal(false)]]) {
+      const actions = [pedal(true), note(60, 1000), wait(3000), ...group, wait(1000), pedal(false), wait(2000)];
+      expect(soundsUntil(actions)).toBe(6000);
+      expect(findingsOf(actions)).toEqual([]);
+    }
+  });
+
+  it('SC-010 pressed and then lifted at 3000 as the last movements: the later of the segment\'s end and 5000', () => {
+    const actions = (restMs: number): readonly unknown[] =>
+      [pedal(true), note(60, 1000), wait(3000), pedal(true), pedal(false), wait(restMs)];
+    expect(soundsUntil(actions(3000))).toBe(6000);
+    expect(findingsOf(actions(3000))).toEqual([]);
+    expect(soundsUntil(actions(1000))).toBe(5000);
+    expect(rules(findingsOf(actions(1000)))).toEqual(['segment_not_ended']);
+    // No marker after the note-on is holdable: the note sounds to the end.
+    const marked = [pedal(true), note(60, 1000), marker('a'), wait(3000), pedal(true), pedal(false), marker('b'), wait(2999),
+      marker('c'), wait(1)];
+    expect(resolve(marked).resolved.markers.map((m) => [m.atMs, m.holdable])).toEqual([[0, false], [3000, false], [5999, false]]);
+  });
+
+  it('SC-010 lifted and then pressed at 3000 as the last movements: only pedal_not_released, at the press', () => {
+    for (const restMs of [3000, 1000]) {
+      const actions = [pedal(true), note(60, 1000), wait(3000), pedal(false), pedal(true), wait(restMs)];
+      expect(soundsUntil(actions)).toBe(3000 + restMs);
+      const found = findingsOf(actions);
+      expect(rules(found)).toEqual(['pedal_not_released']);
+      expect(at(found, 'pedal_not_released')).toEqual(['/segments/0/actions/4']);
+    }
+  });
+
+  it('SC-010 a pedal that never goes up holds to the segment\'s end and gives no segment_not_ended', () => {
+    const actions = [pedal(true), note(60, 1000), wait(1500)];
+    expect(soundsUntil(actions)).toBe(1500);
+    expect(rules(findingsOf(actions))).toEqual(['pedal_not_released']);
+  });
+
+  it('SC-010 no marker is holdable before the held note is silent, in a controller ramp, or in settleMs after a program', () => {
+    const holdable = (actions: readonly unknown[]): boolean | undefined => resolve(actions).resolved.markers[0]?.holdable;
+    const held = (gapMs: number): readonly unknown[] =>
+      [pedal(true), note(60, 1000), wait(3000), pedal(false), wait(gapMs), marker('m'), wait(100)];
+    expect([held(0), held(1999), held(2000)].map(holdable)).toEqual([false, false, true]);
+    const ramped = (ms: number): readonly unknown[] => [mod(90, 1000), wait(ms), marker('m'), wait(1000)];
+    // At 1000 the wheel rests at 90, away from its default: that blocks nothing (FR-039).
+    expect([ramped(0), ramped(999), ramped(1000)].map(holdable)).toEqual([false, false, true]);
+    const programmed = (ms: number): readonly unknown[] => [program(3), wait(ms), marker('m'), wait(1000)];
+    expect([programmed(0), programmed(299), programmed(300)].map(holdable)).toEqual([false, false, true]);
+  });
+
+  it('FR-031 collects the six spellings in time order, each with the value it starts from', () => {
+    const { resolved } = resolve([
+      events([bendEvent(0, 9000), cc(700, 1, 20, 3), cc(1500, 64, 0)]),
+      wait(500), mod(90, 100), wait(500),
+      { type: 'midi', action: 'pitch_bend', value: 8192, rampDurationMs: 200, channel: 2 },
+      { type: 'midi', action: 'aftertouch', value: 5 },
+      { type: 'midi', action: 'control_change', controller: 1, value: 0 },
+      pedal(true), wait(1000),
+    ]);
+    expect(resolved.controllers.map((c) => [c.path.slice('/segments/0/actions/'.length), c.type, c.controller, c.channel,
+      c.startMs, c.endMs, c.from, c.to])).toEqual([
+      ['0/events/0', 'pitchBend', undefined, 0, 0, 0, 8192, 9000],
+      ['2', 'controlChange', 1, 0, 500, 600, 0, 90],
+      ['0/events/1', 'controlChange', 1, 3, 700, 700, 90, 20],
+      ['4', 'pitchBend', undefined, 2, 1000, 1200, 9000, 8192],
+      ['5', 'channelPressure', undefined, 0, 1000, 1000, 0, 5],
+      ['6', 'controlChange', 1, 0, 1000, 1000, 20, 0],
+      ['7', 'controlChange', 64, 0, 1000, 1000, 0, 127],
+      ['0/events/2', 'controlChange', 64, 0, 1500, 1500, 127, 0],
+    ]);
+    expect(resolved.actions.map((a) => a.endMs)).toEqual([1500, undefined, 600, undefined, 1200, undefined, undefined, undefined, undefined]);
+  });
+
+  it('FR-031 a load_preset and a program_change put the start values back; a non-automatable set does not', () => {
+    const fromAfter = (clear: unknown): number | undefined =>
+      resolve([mod(90), wait(300), clear, wait(300), mod(0, 100), wait(100)]).resolved.controllers[1]?.from;
+    expect([loadPreset(), program(1), set('voice.mode', 1)].map(fromAfter)).toEqual([0, 0, 90]);
+  });
+
+  it('leaves out a controller the plugin does not listen to and one that moves a catalog parameter', () => {
+    const control = (controller: number): unknown => ({ type: 'midi', action: 'control_change', controller, value: 9 });
+    expect(resolve([control(3), control(74), events([cc(0, 3, 9), cc(0, 74, 9)]), wait(1000)]).resolved.controllers).toEqual([]);
+    const old = exampleSnapshot();
+    delete (old as { midi?: unknown }).midi;
+    expect(resolve([pedal(true), mod(9), program(1), wait(1000)], undefined, indexCatalog(old)).resolved.controllers).toEqual([]);
+  });
+
+  it('FR-037 a program_change opens a span and clears the known values, like a load_preset', () => {
+    const { resolved } = resolve([
+      set('filter.cutoff', 0.2), wait(300), program(5), wait(300), ramp('filter.cutoff', 0.9, 100), wait(100),
+    ]);
+    expect(resolved.clears).toEqual([{ path: '/segments/0/actions/2', atMs: 300, kind: 'program_change' }]);
+    expect(resolved.transitions.map((t) => [t.span, t.fromAtRunTime])).toEqual([[0, false], [1, true]]);
+  });
+
+  it('FR-037 a program parameter in the catalog is known after a program_change', () => {
+    const index = indexCatalog({
+      ...exampleSnapshot(),
+      midi: { controllers: [], programs: [{ channels: ALL_CHANNELS, count: 8, parameterId: 'filter.cutoff' }] },
+    });
+    const { resolved } = resolve([
+      program(5), wait(300), ramp('filter.cutoff', 0.9, 100), ramp('filter.resonance', 0.5, 100), wait(100),
+    ], undefined, index);
+    expect(resolved.transitions[0]).toMatchObject({ parameterId: 'filter.cutoff', from: 5 / 7, fromAtRunTime: false });
+    expect(resolved.transitions[1]).toMatchObject({ parameterId: 'filter.resonance', fromAtRunTime: true });
+    expect(resolved.transitions[1]).not.toHaveProperty('from');
   });
 });
 

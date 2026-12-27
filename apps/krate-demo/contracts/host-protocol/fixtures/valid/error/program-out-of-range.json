@@ -1,0 +1,11 @@
+{
+  "$target": "error",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "id": 1,
+  "error": {
+    "code": -32008,
+    "message": "value_out_of_range test",
+    "data": { "name": "value_out_of_range", "path": "/params/entries/0/program", "min": 0, "max": 7 }
+  }
+}

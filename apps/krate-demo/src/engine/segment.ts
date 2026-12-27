@@ -13,7 +13,7 @@ import type { CaptureRecord, TakeContent, TakeRequest, TakeStarted } from '../ca
 import { waitUntil } from '../host/clock.ts';
 import { HostAdapterError } from '../host/errors.ts';
 import type { HostAdapter } from '../host/index.ts';
-import { expandMidi } from '../host/midi.ts';
+import { expandMidi, isNoteEntry } from '../host/midi.ts';
 import type {
   ContractErrorCode, PresentationOperationStatus, PresentationStateDocument,
 } from '../host/presentation-types.ts';
@@ -1616,8 +1616,15 @@ class Attempt {
     }
     const midi = this.#seg.midi.find((m) => m.path === a.path);
     if (midi !== undefined) {
-      out.midi = expandMidi([midi], { sampleRate: this.#rate }).map((e) => ({ type: e.kind, note: e.note,
-        velocity: e.velocity ?? 0, channel: e.channel, sample: Number(e.sample), absoluteSample: absolute(Number(e.sample)) }));
+      const { blockSize } = this.#ctx.cfg.process; // a ramp's points are the ones the adapter sent
+      const entries = expandMidi([midi], { sampleRate: this.#rate, blockSize }).map((e) => {
+        const at = { sample: Number(e.sample), absoluteSample: absolute(Number(e.sample)) };
+        if (isNoteEntry(e)) return { type: e.kind, note: e.note, velocity: e.velocity ?? 0, channel: e.channel, ...at };
+        const { kind, ...moved } = e;
+        return { type: kind, ...moved, ...at };
+      });
+      // The cast: `ActionRecord` types the note entries only; the schema has every shape (phase 25 plan section 4.5).
+      out.midi = entries as NonNullable<ActionRecord['midi']>;
     }
     if (live !== undefined && Object.keys(live.record).length > 0) out.live = { ...live.record };
     const marker = this.#markers.get(a.path);

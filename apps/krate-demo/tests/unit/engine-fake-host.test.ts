@@ -17,6 +17,7 @@ import { readSnapshot } from '../../src/metadata/snapshot.ts';
 import { adapterMaps } from '../../src/metadata/views.ts';
 import { fakeEngineHost, PROFUNDUM_SNAPSHOT_FILE } from '../helpers/fake-engine-host.ts';
 import type { FakeEngineHost, FakeEngineHostOptions } from '../helpers/fake-engine-host.ts';
+import { FakeHostCore } from '../helpers/fake-host-core.ts';
 import { useTempDir } from '../helpers/temp-dir.ts';
 import { stubVst3Roots } from '../helpers/vst3-stubs.ts';
 
@@ -212,7 +213,7 @@ describe('notes', () => {
     expect(session.soundingNotes().map((n) => n.note)).toEqual([40]);
 
     const released = await run(adapter.panic());
-    expect(released.map((n) => n.note)).toEqual([40]);
+    expect(released).toEqual({ notes: [{ channel: 0, note: 40 }], controllers: [] });
     expect(session.soundingNotes()).toHaveLength(0);
     // The panic dropped note 40's noteOff and nothing sounds again.
     await advance(3000);
@@ -227,6 +228,59 @@ describe('notes', () => {
     await run(adapter.clearSchedule());
     await advance(3000);
     expect(host.sessions[0]?.soundingNotes()).toEqual([]);
+  });
+});
+
+// ---- Controllers and programs (specs/krate-demo-phase25/tasks.md T005) ------------------------------------------------
+
+describe('controllers and programs', () => {
+  const MIDI = {
+    controllers: [{ kind: 'controlChange', controller: 64, channel: 0, id: 900001, default: 0 }],
+    programs: [{ channel: 2, id: 900002, count: 8 }],
+  } as const;
+  const RETURNED = [{ id: 900001, value: 0 }];
+
+  /** The `result` the host core gives to one request. */
+  function resultOf(core: FakeHostCore, method: string): unknown {
+    const lines: string[] = [];
+    core.attach((line) => {
+      lines.push(line);
+    });
+    core.handleLine(JSON.stringify({ jsonrpc: '2.0', protocol: 1, id: 7, method, params: {} }));
+    const reply = lines.map((l) => JSON.parse(l) as { id?: number; result?: unknown }).find((m) => m.id === 7);
+    return reply?.result;
+  }
+
+  it('the host core answers the six kinds, the scripted mapping and what it returned', () => {
+    const core = (): FakeHostCore => new FakeHostCore({ heartbeatMs: null, midi: MIDI, returnedControllers: RETURNED });
+    expect(resultOf(core(), 'host.capabilities')).toMatchObject({ midi: {
+      supported: ['noteOn', 'noteOff', 'controlChange', 'pitchBend', 'channelPressure', 'programChange'], unsupported: [] } });
+    expect(resultOf(core(), 'plugin.listParameters')).toEqual({ parameters: [], midi: MIDI });
+    expect(resultOf(core(), 'transport.panic')).toEqual({ released: [], returnedControllers: RETURNED });
+    expect(resultOf(core(), 'process.stop')).toMatchObject({ returnedControllers: RETURNED });
+  });
+
+  it('by default the plugin maps nothing and nothing is returned', () => {
+    const core = (): FakeHostCore => new FakeHostCore({ heartbeatMs: null });
+    expect(resultOf(core(), 'plugin.listParameters')).toEqual({ parameters: [], midi: { controllers: [], programs: [] } });
+    expect(resultOf(core(), 'transport.panic')).toEqual({ released: [], returnedControllers: [] });
+  });
+
+  it('an older host has the two note kinds, no mapping and no list of returned controllers', () => {
+    const core = (): FakeHostCore => new FakeHostCore({ heartbeatMs: null, olderHost: true });
+    expect(resultOf(core(), 'host.capabilities')).toMatchObject({ midi: {
+      supported: ['noteOn', 'noteOff'], unsupported: ['controlChange', 'pitchBend'] } });
+    expect(resultOf(core(), 'plugin.listParameters')).toEqual({ parameters: [] });
+    expect(resultOf(core(), 'transport.panic')).toEqual({ released: [] });
+    expect(resultOf(core(), 'process.stop')).not.toHaveProperty('returnedControllers');
+  });
+
+  it('a session records every setProgram call, whatever the adapter answers', async () => {
+    const host = makeHost({ midi: MIDI });
+    const { adapter } = await open(host);
+    await settle(adapter.setProgram(2, 5));
+    await settle(adapter.setProgram(2, 0));
+    expect(host.sessions[0]?.programs).toEqual([{ channel: 2, program: 5 }, { channel: 2, program: 0 }]);
   });
 });
 

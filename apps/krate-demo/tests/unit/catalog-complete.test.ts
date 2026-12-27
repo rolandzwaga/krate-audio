@@ -2,7 +2,8 @@
 // FR-021, FR-023, SC-004's planted half): the example catalog agrees with the validator's tables, and each planted
 // difference, in either direction, comes back as exactly one difference naming its list, ID, kind and member. The
 // presentation cases (specs/krate-demo-phase12/tasks.md T060; FR-032, SC-012) start from the fixture plugin's committed
-// snapshot, which has a presentation schema.
+// snapshot, which has a presentation schema. The controllers and programs: specs/krate-demo-phase25/plan.md section 3.13
+// (FR-044, SC-011).
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -11,11 +12,13 @@ import { describe, expect, it } from 'vitest';
 
 import { buildCatalog } from '../../src/authoring/catalog.ts';
 import type { AuthoringCatalog } from '../../src/authoring/catalog.ts';
+import { validateCatalogShape } from '../../src/authoring/catalog-schema.ts';
 import { checkCatalogComplete } from '../../src/authoring/complete.ts';
 import type { CatalogDifference } from '../../src/authoring/complete.ts';
 import { readSnapshot } from '../../src/metadata/snapshot.ts';
+import type { Snapshot } from '../../src/metadata/types.ts';
 import { authoringView } from '../../src/metadata/views.ts';
-import { tables } from '../../src/validator/tables.ts';
+import { PLUGIN_MIDI_ACTIONS, tables } from '../../src/validator/tables.ts';
 import type { AuthoringTables } from '../../src/validator/tables.ts';
 import { DEMO_FILES_DIR, exampleSnapshot } from '../helpers/demo-files.ts';
 
@@ -26,14 +29,18 @@ const t = tables(exampleSnapshot());
 
 const fixtureSnapshot = readSnapshot(path.join(DEMO_FILES_DIR, 'fixture-reference', 'plugin-metadata.json'));
 const fixtureTables = tables(fixtureSnapshot);
-const fixtureCatalog = buildCatalog({
-  view: authoringView(fixtureSnapshot),
-  tables: fixtureTables,
-  snapshotSha256: 'ab'.repeat(32),
-  pluginBuild: { pluginVersion: fixtureSnapshot.build.pluginVersion, bundleSha256: fixtureSnapshot.build.bundleSha256 },
-  krateDemoVersion: '0.1.0',
-  formatVersion: 1,
-});
+const fixtureCatalog = catalogOf(fixtureSnapshot);
+
+function catalogOf(snapshot: Snapshot): AuthoringCatalog {
+  return buildCatalog({
+    view: authoringView(snapshot),
+    tables: tables(snapshot),
+    snapshotSha256: 'ab'.repeat(32),
+    pluginBuild: { pluginVersion: snapshot.build.pluginVersion, bundleSha256: snapshot.build.bundleSha256 },
+    krateDemoVersion: '0.1.0',
+    formatVersion: 1,
+  });
+}
 
 type DeepMutable<T> = T extends object ? { -readonly [K in keyof T]: DeepMutable<T[K]> } : T;
 type DraftCatalog = DeepMutable<AuthoringCatalog>;
@@ -58,6 +65,26 @@ function actionOf<A extends { readonly type: string; readonly action?: string }>
 /** A mutable view of the catalog's MIDI lists, so a planted case can put a type in the other list. */
 function midiLists(c: DraftCatalog): { supported: string[]; unsupported: string[] } {
   return c.midiEventTypes;
+}
+
+/** The catalog's controllers; throws when it has no list (a broken fixture, not a planted case). */
+function controllersOf(c: DraftCatalog): NonNullable<DraftCatalog['midiControllers']> {
+  if (c.midiControllers === undefined) throw new Error('the catalog has no midiControllers');
+  return c.midiControllers;
+}
+
+/** The catalog's entry of this type and controller number. */
+function controllerOf(c: DraftCatalog, type: string, controller?: number): NonNullable<DraftCatalog['midiControllers']>[number] {
+  const found = controllersOf(c).find((e) => e.type === type && e.controller === controller);
+  if (found === undefined) throw new Error(`no controller ${type}/${String(controller)}`);
+  return found;
+}
+
+/** The first program entry of a catalog or of its tables. */
+function firstProgram(programs: DraftCatalog['midiPrograms']): NonNullable<DraftCatalog['midiPrograms']>[number] {
+  const [program] = programs ?? [];
+  if (program === undefined) throw new Error('no program entry');
+  return program;
 }
 
 interface PlantedCase {
@@ -143,9 +170,57 @@ const PLANTED: readonly PlantedCase[] = [
   { name: 'MIDI event type removed from both lists',
     plantCatalog: (c) => {
       const lists = midiLists(c);
+      lists.supported = lists.supported.filter((m) => m !== 'pitchBend');
       lists.unsupported = lists.unsupported.filter((m) => m !== 'pitchBend');
     },
     expected: { list: 'midiEventTypes', id: 'pitchBend', kind: 'missing' } },
+];
+
+const ALL_CHANNELS = 'channels 0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15';
+
+/** The controllers, the programs and the six actions that need them (krate-demo-phase25 FR-044), over the example's catalog. */
+const MIDI_PLANTED: readonly PlantedCase[] = [
+  { name: 'controller action kind removed',
+    plantCatalog: (c) => { c.actions = c.actions.filter((a) => a.action !== 'pitch_bend'); },
+    expected: { list: 'actions', id: 'midi/pitch_bend', kind: 'missing' } },
+  { name: 'program_change supported flipped',
+    plantCatalog: (c) => { actionOf(c.actions, 'midi', 'program_change').supported = false; },
+    expected: { list: 'actions', id: 'midi/program_change', kind: 'differs', member: 'supported' } },
+  { name: 'an event type play_events does not have', plantCatalog: (c) => { midiLists(c).supported.push('channelPressure'); },
+    expected: { list: 'midiEventTypes', id: 'channelPressure', kind: 'extra' } },
+  { name: 'controller removed',
+    plantCatalog: (c) => { c.midiControllers = controllersOf(c).filter((e) => e.controller !== 64); },
+    expected: { list: 'midiControllers', id: `controlChange 64, ${ALL_CHANNELS}`, kind: 'missing' } },
+  { name: 'controller added',
+    plantCatalog: (c) => { controllersOf(c).push({ ...controllerOf(c, 'controlChange', 64), controller: 11 }); },
+    expected: { list: 'midiControllers', id: `controlChange 11, ${ALL_CHANNELS}`, kind: 'extra' } },
+  { name: 'the controller that moves a catalog parameter listed',
+    plantCatalog: (c) => {
+      const entry = exampleSnapshot().midi?.controllers.find((e) => e.parameterId !== undefined);
+      if (entry === undefined) throw new Error('the example snapshot has no controller with a parameterId');
+      controllersOf(c).push({ ...entry, channels: [...entry.channels] });
+    },
+    expected: { list: 'midiControllers', id: `controlChange 74, ${ALL_CHANNELS}`, kind: 'extra' } },
+  { name: 'controller name changed', plantCatalog: (c) => { controllerOf(c, 'controlChange', 1).name = 'Wheel'; },
+    expected: { list: 'midiControllers', id: `controlChange 1, ${ALL_CHANNELS}`, kind: 'differs', member: 'name' } },
+  { name: 'controller default changed', plantCatalog: (c) => { controllerOf(c, 'pitchBend').default = 8191; },
+    expected: { list: 'midiControllers', id: `pitchBend, ${ALL_CHANNELS}`, kind: 'differs', member: 'default' } },
+  { name: 'controller target changed', plantCatalog: (c) => { controllerOf(c, 'channelPressure').target = 1; },
+    expected: { list: 'midiControllers', id: `channelPressure, ${ALL_CHANNELS}`, kind: 'differs', member: 'target' } },
+  { name: 'program entry removed', plantCatalog: (c) => { c.midiPrograms = []; },
+    expected: { list: 'midiPrograms', id: ALL_CHANNELS, kind: 'missing' } },
+  { name: 'program entry added', plantTables: (tb) => { if (tb.midi !== undefined) tb.midi.programs = []; },
+    expected: { list: 'midiPrograms', id: ALL_CHANNELS, kind: 'extra' } },
+  { name: 'program count changed', plantCatalog: (c) => { firstProgram(c.midiPrograms).count = 16; },
+    expected: { list: 'midiPrograms', id: ALL_CHANNELS, kind: 'differs', member: 'count' } },
+  { name: 'program parameterId invented', plantCatalog: (c) => { firstProgram(c.midiPrograms).parameterId = 'voice.mode'; },
+    expected: { list: 'midiPrograms', id: ALL_CHANNELS, kind: 'differs', member: 'parameterId' } },
+  { name: 'program parameterId lost', plantTables: (tb) => { firstProgram(tb.midi?.programs).parameterId = 'voice.mode'; },
+    expected: { list: 'midiPrograms', id: ALL_CHANNELS, kind: 'differs', member: 'parameterId' } },
+  { name: 'controller list lost', plantCatalog: (c) => { delete c.midiControllers; },
+    expected: { list: 'midiControllers', id: 'midiControllers', kind: 'missing' } },
+  { name: 'program list lost', plantCatalog: (c) => { delete c.midiPrograms; },
+    expected: { list: 'midiPrograms', id: 'midiPrograms', kind: 'missing' } },
 ];
 
 /** The catalog's elements; throws when it has none (a broken fixture, not a planted case). */
@@ -266,6 +341,50 @@ describe('checkCatalogComplete over a presentation schema (krate-demo-phase12 FR
       [...(elements ?? []).map((e) => e.id), ...(highlightStyles ?? []), 'maxHighlights'].sort());
     expect(maxHighlights).toBe(4);
   });
+});
+
+describe('checkCatalogComplete over controllers and programs (krate-demo-phase25 FR-044, SC-011)', () => {
+  it.each(MIDI_PLANTED)('planted: $name', (c) => {
+    const differences = differencesOf(c);
+    expect(differences.map((d) => ({ list: d.list, id: d.id, kind: d.kind, member: d.member }))).toEqual([
+      { list: c.expected.list, id: c.expected.id, kind: c.expected.kind, member: c.expected.member },
+    ]);
+    expect(differences[0]?.message).not.toMatch(/[\r\n]/);
+    expect(differences[0]?.message).toContain(c.expected.list);
+    expect(differences[0]?.message).toContain(c.expected.id);
+  });
+
+  it('lists that only the catalog has, empty ones too, are one difference each', () => {
+    const { midi, ...older } = t;
+    expect(midi).toBeDefined();
+    for (const lists of [{}, { midiControllers: [], midiPrograms: [] }]) {
+      expect(checkCatalogComplete({ ...catalog, ...lists }, older).map((d) => [d.list, d.id, d.kind])).toEqual([
+        ['midiControllers', 'midiControllers', 'extra'],
+        ['midiPrograms', 'midiPrograms', 'extra'],
+      ]);
+    }
+  });
+
+  const snapshotOf = (file: string): Snapshot => readSnapshot(path.join(DEMO_FILES_DIR, file));
+  const FIVE = ['pitch_bend', 'mod_wheel', 'sustain_pedal', 'aftertouch', 'control_change'];
+  it.each([
+    ['example/plugin-metadata.json', [...FIVE, 'program_change'], 4, 1],
+    ['fixture-reference/plugin-metadata.json', [...FIVE, 'program_change'], 4, 1],
+    ['profundum/plugin-metadata-presentation.json', FIVE, 4, 0],
+    ['profundum/plugin-metadata.json', [], undefined, undefined],
+    ['seraphis/plugin-metadata.json', [], 0, 0],
+  ] satisfies [string, string[], number | undefined, number | undefined][])(
+    'the catalog of %s is valid and complete, with the actions the plugin offers and no ParamID', (file, offered, controllers, programs) => {
+      const snapshot = snapshotOf(file);
+      const built = catalogOf(snapshot);
+      expect(validateCatalogShape(built)).toEqual([]);
+      expect(checkCatalogComplete(built, tables(snapshot))).toEqual([]);
+      expect(built.midiEventTypes).toEqual({ supported: ['noteOn', 'noteOff', 'controlChange', 'pitchBend'], unsupported: [] });
+      expect(built.actions.filter((a) => a.supported && PLUGIN_MIDI_ACTIONS.has(a.action ?? '')).map((a) => a.action)).toEqual(offered);
+      expect(built.midiControllers?.length).toBe(controllers);
+      expect(built.midiPrograms?.length).toBe(programs);
+      expect(JSON.stringify(built)).not.toMatch(/vstId|paramId/i);
+    });
 });
 
 describe('checkCatalogComplete', () => {

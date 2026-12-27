@@ -157,10 +157,6 @@ const MUTATIONS: readonly Mutation[] = [
     mutate: (d) => { insertAt(d, '/segments/2/actions/-', { type: 'select_page', pageId: 'page.main' }); } },
   { name: 'select_page of a page without a tab', planCheck: 9, rule: 'action_not_supported', presentationSchema: schemaWithoutSettingsTab,
     mutate: (d) => { insertAt(d, '/segments/2/actions/-', { type: 'select_page', pageId: 'page.settings' }); } },
-  { name: 'controlChange in play_events', planCheck: 9, rule: 'midi_type_not_supported',
-    mutate: (d) => {
-      insertAt(d, '/segments/1/actions/4/events/1', { timeMs: 500, type: 'controlChange', channel: 0, controller: 1, value: 64 });
-    } },
   { name: 'presentation action without a presentation schema', planCheck: 9, rule: 'presentation_unavailable',
     mutate: (d) => { insertAt(d, '/segments/2/actions/-', { type: 'presentation', action: 'clear_all_highlights' }); } },
   // Check 10.
@@ -287,6 +283,15 @@ describe('SC-003 mutations', () => {
     expect(result.report.findings.filter((f) => f.severity === 'error').map((f) => f.ruleId)).toContain(row.rule);
   });
 
+  it('Phase 25 FR-018: a controlChange and a pitchBend event are not refused for their type', () => {
+    const doc = fixtureDoc();
+    insertAt(doc, '/segments/1/actions/4/events/1', { timeMs: 500, type: 'pitchBend', channel: 0, value: 8192 });
+    insertAt(doc, '/segments/1/actions/4/events/1', { timeMs: 500, type: 'controlChange', channel: 0, controller: 1, value: 0 });
+    const { findings } = validateDemo(demoBytes(doc), profundumContext()).report;
+    const atType = /^\/segments\/1\/actions\/4\/events\/[12]\/type$/;
+    expect(findings.filter((f) => f.ruleId === 'schema_violation' || atType.test(f.path))).toEqual([]);
+  });
+
   it('SC-003 mutation coverage: the rows\' planCheck set equals {1..13, 15, 16}', () => {
     const covered = [...new Set(MUTATIONS.map((row) => row.planCheck))].sort((a, b) => a - b);
     expect(covered).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 15, 16]);
@@ -304,8 +309,8 @@ describe('SC-003 mutations', () => {
       expect(errors).toEqual(['unknown_page']);
     }
 
-    // Check 9's three rows.
-    for (const rule of ['action_not_supported', 'midi_type_not_supported', 'presentation_unavailable'] as const) {
+    // Check 9's two rows.
+    for (const rule of ['action_not_supported', 'presentation_unavailable'] as const) {
       expect(rowsOf(9, rule).length, `check 9 ${rule}`).toBeGreaterThanOrEqual(1);
     }
     const knownPage = rowsOf(9, 'action_not_supported');

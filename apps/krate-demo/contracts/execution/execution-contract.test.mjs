@@ -88,8 +88,8 @@ const VALID = {
   'run-event': Object.keys(EVENT_EXTRA).map((t) => `${t}.json`),
   'run-record': ['completed.json', 'precondition-demo-file-changed.json', 'presentation.json', 'running.json',
     'warning-narration-does-not-fit.json'],
-  'execution-log': ['completed.json', 'entry-state-failed.json', 'narration-file.json', 'narration-voice.json',
-    'presentation.json'],
+  'execution-log': ['completed.json', 'entry-state-failed.json', 'midi-controllers.json', 'narration-file.json',
+    'narration-voice.json', 'presentation.json'],
 };
 
 // Every invalid fixture and the error Ajv must report for it: the instance path, plus the member a `required` or an
@@ -145,6 +145,10 @@ const INVALID = {
     'narration-empty-hold-points.json': { instancePath: '/narrationTiming/holdPoints' },
     'narration-hold-point-at-ms.json': { instancePath: '/narrationTiming/holdPoints/0', additionalProperty: 'atMs' },
     'narration-hold-ms-zero.json': { instancePath: '/narrationTiming/holds/0/holdMs' },
+    // specs/krate-demo-phase25/plan.md section 4.5 (FR-048).
+    'midi-pitch-bend-with-controller.json': { instancePath: '/actions/0/midi/1', additionalProperty: 'controller' },
+    'midi-program-change-without-program.json': { instancePath: '/actions/0/midi/4', missingProperty: 'program' },
+    'midi-param-id.json': { instancePath: '/actions/0/midi/2', additionalProperty: 'id' },
   },
 };
 for (const [name, members] of Object.entries(REQUIRED)) {
@@ -459,6 +463,34 @@ test('a log and a run record carry the warning narration_does_not_fit (krate-dem
     other.warnings[0].name = 'narration_too_long';
     assert.equal(v(other), false, `${name}: the warning name narration_too_long was accepted`);
     assert.ok(hasExpectedError(v.errors, { instancePath: '/warnings/0/name' }), describeErrors(v.errors));
+  }
+});
+
+test('a logged MIDI entry has the members and the range of its own type (krate-demo-phase25 FR-048)', () => {
+  const v = validator('execution-log');
+  const base = fixture('valid', 'execution-log', 'midi-controllers.json');
+  assert.deepEqual(base.actions[0].midi.map((e) => e.type),
+    ['noteOn', 'pitchBend', 'controlChange', 'channelPressure', 'programChange', 'noteOff']);
+  const accepts = (i, members) => {
+    const log = clone(base);
+    Object.assign(log.actions[0].midi[i], members);
+    return v(clone(log)); // the round trip drops a member set to undefined
+  };
+  // Each row: the entry, members it still passes with, and members it is refused with, one at a time.
+  for (const [i, passes, refused] of [
+    [0, [{ note: 127 }], [{ value: 1 }, { controller: 64 }, { program: 5 }, { type: 'pitchBend' }]],
+    [1, [{ value: 0 }, { value: 16383 }],
+      [{ value: 16384 }, { value: -1 }, { value: 0.5 }, { value: undefined }, { controller: 64 }, { note: 60 }]],
+    [2, [{ value: 0 }, { controller: 0 }, { controller: 127 }],
+      [{ value: 128 }, { controller: 128 }, { controller: undefined }, { value: undefined }, { program: 5 }]],
+    [3, [{ value: 127 }], [{ value: 128 }, { value: undefined }, { controller: 64 }, { note: 60 }]],
+    [4, [{ program: 0 }, { program: 127 }], [{ program: 128 }, { program: undefined }, { value: 5 }, { controller: 64 }]],
+  ]) {
+    for (const members of passes) assert.ok(accepts(i, members), `entry ${String(i)}: ${describeErrors(v.errors)}`);
+    for (const members of [...refused, { channel: 16 }, { channel: undefined }, { sample: undefined },
+      { absoluteSample: undefined }, { type: 'sysex' }]) {
+      assert.equal(accepts(i, members), false, `entry ${String(i)} was accepted with ${Object.keys(members).join()} changed`);
+    }
   }
 });
 

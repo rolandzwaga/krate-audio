@@ -1,0 +1,70 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "profundum",
+  "pluginVersion": "1.1.3.1",
+  "title": "The mod wheel adds Mass",
+  "targetDurationMs": 5500,
+  "segments": [
+    {
+      "id": "wheel_up",
+      "title": "The mod wheel adds Mass",
+      "purpose": "Push the mod wheel up under a held low C, so that it adds to Mass, and bring it back.",
+      "documentationReferences": [
+        {
+          "manual": "performance-notes"
+        }
+      ],
+      "startTimeMs": 0,
+      "actions": [
+        {
+          "type": "midi",
+          "action": "play_note",
+          "note": 36,
+          "velocity": 100,
+          "durationMs": 3500
+        },
+        {
+          "type": "wait",
+          "durationMs": 500
+        },
+        {
+          "type": "midi",
+          "action": "mod_wheel",
+          "value": 100,
+          "rampDurationMs": 1000
+        },
+        {
+          "type": "wait",
+          "durationMs": 2000
+        },
+        {
+          "type": "midi",
+          "action": "mod_wheel",
+          "value": 0,
+          "rampDurationMs": 500
+        },
+        {
+          "type": "wait",
+          "durationMs": 3000
+        }
+      ],
+      "narrationSegmentId": "wheel_up_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "wheel_up_voice",
+      "demoSegmentId": "wheel_up",
+      "text": "Push the mod wheel up and it adds to the Mass of the note.",
+      "estimatedDurationMs": 3500,
+      "references": [
+        {
+          "catalog": "macro.mass"
+        },
+        {
+          "manual": "performance-notes"
+        }
+      ]
+    }
+  ]
+}

@@ -3,24 +3,27 @@
 // and the committed valid contract fixture equal to the example catalog byte for byte. The pronunciation list
 // (specs/krate-demo-phase14/spec.md FR-040, SC-014): copied from the snapshot when it has one, absent otherwise. The
 // example snapshot has no presentation schema, so elements is [] and the two highlight members are absent
-// (specs/krate-demo-phase12/spec.md FR-030; authoring-presentation.test.ts has the plugin with a schema).
+// (specs/krate-demo-phase12/spec.md FR-030; authoring-presentation.test.ts has the plugin with a schema). The controllers,
+// the programs and the event types of `play_events`: specs/krate-demo-phase25/spec.md FR-044, SC-011.
 
 import * as fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
-import { buildCatalog, serializeCatalog } from '../../src/authoring/catalog.ts';
+import { buildCatalog, playEventTypes, serializeCatalog } from '../../src/authoring/catalog.ts';
+import type { AuthoringCatalog } from '../../src/authoring/catalog.ts';
 import { validateCatalogShape } from '../../src/authoring/catalog-schema.ts';
-import type { PronunciationEntry } from '../../src/metadata/types.ts';
+import type { PronunciationEntry, Snapshot } from '../../src/metadata/types.ts';
 import { authoringView } from '../../src/metadata/views.ts';
 import { HOST_PROFILE } from '../../src/validator/host-profile.ts';
 import { LIMITS } from '../../src/validator/limits.ts';
-import { tables } from '../../src/validator/tables.ts';
+import { PLUGIN_MIDI_ACTIONS, tables } from '../../src/validator/tables.ts';
 import { ACTION_KINDS } from '../../src/validator/types.ts';
 import { examplePackInput } from '../helpers/authoring-fixtures.ts';
 
 const CATALOG_SCHEMA_FILE = fileURLToPath(new URL('../../contracts/catalog/catalog.schema.json', import.meta.url));
+const DEMO_FILE_SCHEMA_FILE = fileURLToPath(new URL('../../contracts/demo-file/demo-file.schema.json', import.meta.url));
 const VALID_FIXTURE_FILE = fileURLToPath(
   new URL('../../contracts/catalog/fixtures/valid/example-catalog.json', import.meta.url),
 );
@@ -54,6 +57,18 @@ const catalogWithList = buildCatalog({
   krateDemoVersion: '0.1.0',
   formatVersion: 1,
 });
+
+/** The catalog of `snapshot` with the example's identity. */
+function catalogOf(snapshot: Snapshot): AuthoringCatalog {
+  return buildCatalog({
+    view: authoringView(snapshot),
+    tables: tables(snapshot),
+    snapshotSha256: input.snapshotSha256,
+    pluginBuild: input.pluginBuild,
+    krateDemoVersion: '0.1.0',
+    formatVersion: 1,
+  });
+}
 
 function record(value: unknown): Record<string, unknown> {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) throw new Error('not an object');
@@ -117,18 +132,54 @@ describe('buildCatalog and validateCatalogShape', () => {
     expect(catalog.schemaVersion).toBe(1);
     expect(catalog.formatVersion).toBe(1);
     expect(catalog.limits).toEqual(LIMITS);
-    expect(catalog.midiEventTypes).toEqual(HOST_PROFILE.midi);
+    expect(catalog.midiEventTypes).toEqual({ supported: ['noteOn', 'noteOff', 'controlChange', 'pitchBend'], unsupported: [] });
+    expect(catalog.midiEventTypes).toEqual(playEventTypes(HOST_PROFILE));
   });
 
-  it('FR-015 no presentation element; select_page and the 12 presentation kinds unsupported, 9 supported', () => {
+  it('FR-015 no presentation element; select_page and the 12 presentation kinds unsupported, 15 supported', () => {
     const { actions, ...rest } = catalog;
     expect(memberNames(rest).filter((name) => name.toLowerCase().includes('presentation'))).toEqual([]);
-    expect(actions).toHaveLength(22);
+    expect(actions).toHaveLength(28);
     const unsupported = actions.filter((a) => !a.supported);
     expect(unsupported).toHaveLength(13);
     expect(unsupported.every((a) => a.type === 'select_page' || a.type === 'presentation')).toBe(true);
     expect(unsupported.filter((a) => a.type === 'presentation')).toHaveLength(12);
-    expect(actions.filter((a) => a.supported)).toHaveLength(9);
+    expect(actions.filter((a) => a.supported)).toHaveLength(15);
+  });
+
+  it("krate-demo-phase25 FR-044 playEventTypes keeps the profile's kinds that the midiEvent schema has, list by list", () => {
+    const defs = record(record(JSON.parse(fs.readFileSync(DEMO_FILE_SCHEMA_FILE, 'utf8'))).$defs);
+    const eventTypes = record(record(record(defs.midiEvent).properties).type).enum;
+    if (!Array.isArray(eventTypes)) throw new Error('the midiEvent type has no enum');
+    const { supported, unsupported } = playEventTypes(HOST_PROFILE);
+    expect(new Set(supported)).toEqual(new Set(eventTypes));
+    expect(unsupported).toEqual([]);
+    const otherHost = { ...HOST_PROFILE, midi: { supported: ['programChange', 'noteOff', 'noteOn'], unsupported: ['pitchBend'] } } as const;
+    expect(playEventTypes(otherHost)).toEqual({ supported: ['noteOff', 'noteOn'], unsupported: ['pitchBend'] });
+  });
+
+  it('krate-demo-phase25 FR-044 the controllers without a parameterId and the programs; a program keeps its parameterId', () => {
+    const midi = input.snapshot.midi;
+    expect(midi?.controllers.some((c) => c.parameterId !== undefined)).toBe(true);
+    expect(catalog.midiControllers).toEqual(midi?.controllers.filter((c) => c.parameterId === undefined));
+    expect(catalog.midiControllers).toHaveLength(4);
+    expect(catalog.midiPrograms).toEqual(midi?.programs);
+    expect(catalog.midiPrograms).toHaveLength(1);
+    const withParameter = catalogOf({
+      ...input.snapshot, midi: { controllers: [], programs: [{ channels: [0], count: 8, parameterId: 'voice.mode' }] },
+    });
+    expect(withParameter.midiPrograms).toEqual([{ channels: [0], count: 8, parameterId: 'voice.mode' }]);
+    expect(withParameter.midiControllers).toEqual([]);
+    expect(validateCatalogShape(withParameter)).toEqual([]);
+  });
+
+  it('krate-demo-phase25 FR-044 both lists are absent when the snapshot has no midi member', () => {
+    const { midi, ...older } = input.snapshot;
+    expect(midi).toBeDefined();
+    const olderCatalog = catalogOf(older);
+    expect('midiControllers' in olderCatalog).toBe(false);
+    expect('midiPrograms' in olderCatalog).toBe(false);
+    expect(validateCatalogShape(olderCatalog)).toEqual([]);
   });
 
   it('krate-demo-phase12 FR-030 without a presentation schema elements is [], highlightStyles and maxHighlights are absent', () => {
@@ -168,9 +219,17 @@ describe('serializeCatalog', () => {
 
   it('SC-014 the committed fixture with a list equals the example catalog with that list', () => {
     // The fixture was written before Krate Demo Phase 12 and stays as it is, to show that such a catalog is still valid:
-    // it has no `elements`, which the catalog now always has.
-    const { elements, ...beforeElements } = catalogWithList;
+    // it has no `elements`, which the catalog now always has, and nothing that Phase 25 added.
+    const { elements, midiControllers, midiPrograms, ...rest } = catalogWithList;
     expect(elements).toEqual([]);
+    expect(midiControllers).toHaveLength(4);
+    expect(midiPrograms).toHaveLength(1);
+    const beforeElements = {
+      ...rest,
+      actions: rest.actions.filter((a) => !PLUGIN_MIDI_ACTIONS.has(a.action ?? '')),
+      midiEventTypes: { supported: ['noteOn', 'noteOff'], unsupported: ['controlChange', 'pitchBend'] },
+    };
+    expect(validateCatalogShape(beforeElements)).toEqual([]);
     const bytes = new Uint8Array(fs.readFileSync(PRONUNCIATION_FIXTURE_FILE));
     expect(new TextEncoder().encode(serializeCatalog(beforeElements))).toEqual(bytes);
   });

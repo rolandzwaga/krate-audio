@@ -2,15 +2,21 @@
 // FR-036, FR-038, FR-051, FR-052, FR-143).
 //
 // Validation order and names (validateUpload, IPC thread, the whole upload or nothing): a `param` entry without
-// `transition` -> InvalidParams (-32602) at /params/entries/<i>/transition; kind controlChange / pitchBend ->
-// unsupported_event_type; an unknown kind -> InvalidParams; an ID absent from the dump -> unknown_parameter; a value
+// `transition` -> InvalidParams (-32602) at /params/entries/<i>/transition; an unknown kind -> InvalidParams; an ID
+// absent from the dump -> unknown_parameter; a value
 // outside [0, 1] or NaN -> value_out_of_range; isReadOnly -> parameter_read_only; more than one entry of one
 // non-automatable parameter inside one transition -> ramp_not_automatable; a note with no event bus -> no_event_bus;
-// channel / note / velocity outside DS10's ranges (velocity 0 refused for noteOn) -> value_out_of_range; a `slate`
+// channel / note / velocity outside DS10's ranges (velocity 0 refused for noteOn) -> value_out_of_range; a controlChange,
+// pitchBend, channelPressure or programChange (specs/krate-demo-phase25 plan §3.3), in this order: no event bus ->
+// no_event_bus at /params/entries/<i>/kind, channel 0..15 / controller 0..127 / value 0..127 or 0..16383 / program >= 0
+// -> value_out_of_range at the member, a controller or program the plugin's mapping does not have on the channel, or
+// whose parameter is new since the run started -> controller_not_mapped at /params/entries/<i>/kind, program not below
+// the count -> value_out_of_range at /params/entries/<i>/program; a `slate`
 // entry while no editor is open -> editor_unavailable at /params/entries/<i>/kind; a slateId or token that is not an
 // integer in 0..2^32-1 -> InvalidParams at its path; holdMs not an integer -> InvalidParams, outside 100..5000 ->
 // value_out_of_range at /params/entries/<i>/holdMs; while processing, baseSample < loopSample + blockSize ->
-// schedule_in_past; capacity -> block_capacity_exceeded (slates are neither points nor events); a slateId used earlier
+// schedule_in_past; capacity -> block_capacity_exceeded (every isPoint entry is a point of its parameter; slates are
+// neither points nor events); a slateId used earlier
 // in the upload or committed for the run / start queue -> InvalidParams at /params/entries/<i>/slateId; a slate hold
 // (holdMs * sampleRate / 1000 samples from its sample) overlapping another's, in the upload or committed ->
 // InvalidParams at /params/entries/<i>/sample (specs/krate-demo-phase9 PD3; FR-030).
@@ -37,21 +43,39 @@ struct DumpSnapshot;  // plugin_session.h
 
 struct ScheduleEntry {
     std::int64_t sample = 0; // absolute transport sample (FR-142): baseSample + the entry's sample
-    enum class Kind : std::uint8_t { Param, NoteOn, NoteOff, Slate };
+    enum class Kind : std::uint8_t { Param, NoteOn, NoteOff, Slate, ControlChange, PitchBend, ChannelPressure, ProgramChange };
     Kind kind = Kind::Param;
     std::uint32_t uploadOrder = 0; // index in the upload (ties keep it)
-    std::int32_t dumpIndex = -1;   // Param only
-    Steinberg::Vst::ParamID id = 0;
-    double value = 0.0;
+    std::int32_t dumpIndex = -1;   // isPoint kinds: UploadContext::runDump's index when there is one; -1 = by ID only
+    Steinberg::Vst::ParamID id = 0; // isPoint kinds
+    double value = 0.0;             // isPoint kinds: normalized
     std::uint32_t transition = 0;
     bool lastOfTransition = false;
-    std::int16_t channel = 0; // notes: 0..15
+    std::int16_t channel = 0; // notes, controllers and programs: 0..15
     std::int16_t pitch = 0;   // notes: 0..127
     float velocity = 0.0f;    // notes: 0..1
     std::uint32_t slateId = 0; // Slate only: unique within the run (PD3)
     std::uint32_t token = 0;   // Slate only: the pattern's 32-bit token (PD2)
     std::uint32_t holdMs = 0;  // Slate only: 100..5000
+    std::int16_t controller = -1; // ControlChange only: 0..127
+    std::int32_t number = 0;      // controllers and programs: the MIDI number or the program, for the log
+    double restValue = 0.0;       // controllers: the parameter's default, for the ControllerTracker
 };
+
+// An entry that becomes a parameter point: Param, the three controllers and ProgramChange.
+[[nodiscard]] constexpr bool isPoint(ScheduleEntry::Kind kind) noexcept
+{
+    using Kind = ScheduleEntry::Kind;
+    return kind == Kind::Param || kind == Kind::ControlChange || kind == Kind::PitchBend ||
+           kind == Kind::ChannelPressure || kind == Kind::ProgramChange;
+}
+
+// A controller, whose parameter goes back to its default on panic and stop. A program is none.
+[[nodiscard]] constexpr bool isController(ScheduleEntry::Kind kind) noexcept
+{
+    using Kind = ScheduleEntry::Kind;
+    return kind == Kind::ControlChange || kind == Kind::PitchBend || kind == Kind::ChannelPressure;
+}
 
 struct ScheduleBatch {                                  // built on ipc, read on audio, retired on ipc after stop
     std::uint32_t uploadId = 0;                         // 1-based
@@ -72,6 +96,9 @@ struct UploadContext {
     std::uint32_t maxEventsPerBlock = 512;
     bool editorOpen = false;          // a SlateTarget accepts slates (PD6); else a slate entry is editor_unavailable
     std::uint32_t sampleRate = 48000; // the configured rate: a slate's hold in samples (PD3)
+    // The dump the processing run started with (FR-020 of specs/krate-demo-phase25): every point entry's dumpIndex comes
+    // from it, every check from `dump`. Null when no run accepts uploads.
+    std::shared_ptr<const DumpSnapshot> runDump;
 };
 
 // IPC thread; the whole upload or nothing. On success the entries are committed to `ledger`.

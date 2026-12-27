@@ -187,6 +187,16 @@ Non-goals:
   - Each returned value then goes to the edit controller on the UI thread, like an applied entry.
   - The replies of `transport.panic` and `process.stop` list what was returned. They are sent after the edit controller has
     the values.
+- **FR-020** A run keeps the table of parameter indices it started with, also when the plugin reports another parameter
+  list meanwhile. Every entry, live value and returned default of the run reaches the parameter whose ParamID it was
+  resolved to. A controller or program whose parameter is new since the start is refused with `controller_not_mapped`,
+  and the message advises to stop the run and start it again. After the next start it is accepted. [FR-004, FR-009,
+  FR-010]
+- **FR-021** While processing is stopped, each value that `param.set` holds for the plugin is delivered by the first
+  `state.capture` after it was set and by no later one. So a capture between two sets gives them an order in the plugin.
+  Every held value still goes into the first block of the next start. This narrows one clause of Phase 5 FR-144 ("the
+  values `param.set` queued since the last run") to the values that no earlier capture has delivered; the rest of that
+  FR stands. [FR-014, FR-047, DS12]
 
 ### B. Host protocol and adapter
 
@@ -280,7 +290,11 @@ Non-goals:
   `segment_not_ended`, the "heard" test, `holdable` markers and the points where narration time may be added all use this
   time. `note_past_segment_end` and `note_retriggered` still use the note-off itself.
   - The pedal is judged by the worst case when times are equal (DS14): a note-off at the moment the pedal goes down counts as
-    held, and a pedal lifted and pressed at one time counts as never lifted, in either file order.
+    held, and a pedal lifted and pressed at one time counts as never lifted, in either file order. One case has a second
+    time to respect: the pedal's last movements of the segment share one time, and the last of them in the file is a
+    lift. The pedal is up after it, so `pedal_not_released` is not reported. The note sounds until the later of two
+    times: the segment's end, or the release after the lift (after the note-off, when that comes later).
+    `segment_not_ended` is reported when that is after the segment's end.
   - In a valid file no pedal is down at a `load_preset` or a `program_change` (FR-036), so no hold of a pedal crosses one. A
     note whose key is down may still sound across it. [Phase 7 DS10; Phase 14 DS6; DS13, DS14]
 - **FR-039** While a controller ramp runs, and for `settleMs` after a `program_change`, a marker is not `holdable` and no
@@ -302,14 +316,15 @@ Non-goals:
   - `controllers`, one entry per group of channels with one target: `type`, `controller` for a control change, `name` (the
     title of the parameter it moves), `channels`, `default` as a MIDI number, `target` (a number from 1), and `parameterId`
     only when the target is a catalog parameter;
-  - `programs`: `channels` and `count`.
+  - `programs`: `channels` and `count`, and `parameterId` only when the program parameter is a catalog parameter.
 - **FR-042** The report of `krate-demo metadata` has one line with the controllers and one with the programs, or "none".
   [FR-041]
 - **FR-043** `tables()` (`src/validator/tables.ts`) marks each of the six actions as supported only when the snapshot offers
   it: `pitch_bend` a pitch-bend entry, `mod_wheel` controller 1, `sustain_pedal` controller 64, `aftertouch` a
-  channel-pressure entry, `control_change` any control-change entry, `program_change` a program. Entries with a
-  `parameterId` do not count (DS4). No product plugin has a program parameter, so the catalog of every product says that
-  `program_change` is not supported (DS7). [roadmap outcome 1 "the catalog lists it among the action types"]
+  channel-pressure entry, `control_change` any control-change entry, `program_change` a program.
+  Controller entries with a `parameterId` do not count (DS4). A program entry counts with or without one: the program
+  parameter is the exception of DS4 (DS7). No product plugin has a program parameter, so the catalog of every product
+  says that `program_change` is not supported (DS7). [roadmap outcome 1 "the catalog lists it among the action types"]
 - **FR-044** `catalog.json` lists the six action kinds with their class and `supported`, and two optional members:
   `midiControllers` (FR-041 without the entries that have a `parameterId`) and `midiPrograms`. Both are absent when the
   snapshot has no `midi` member. The completeness check (`src/authoring/complete.ts`) compares all of them, and
@@ -333,7 +348,8 @@ Non-goals:
   - The field table: the new members, and the `play_events` rows that say "refused" today (:194-199).
   - One section with a worked example for each of the six actions, for the invented plugin of that document.
   - The timing table (:1196), "Ramp overlap" (:1286, with the count of controllers) and "MIDI scheduling" (:1295).
-  - "Sounding" (:1237) and "Known start values" (:1243), with the pedal and the program change.
+  - "Sounding" (:1237) and "Known start values" (:1243), with the pedal and the program change. It also says what holds
+    when the pedal's last movements share one time and end with a lift (FR-038).
   - "Same time" (:1231) and "Waits and settling" (:1305): the `settleMs` on both sides of a `program_change`.
   - "Same time" also says that no order is promised between a controller movement and a note event on the same millisecond,
     how the pedal is then judged (FR-038), and advises a `wait`. The sentence that promises file order among MIDI actions no
@@ -415,7 +431,7 @@ Non-goals:
   only, and a controller may be ramped whatever its target's flags are. The line says that this is a reading of Q15, taken
   under the user's blanket approval of 2026-12-25 and not a specific ruling, and that the user can still overrule it. [DS3]
 
-FR-020 to FR-029 are not used.
+FR-022 to FR-029 are not used.
 
 ---
 
@@ -499,6 +515,9 @@ runs them again (SC-021). Every criterion is for Windows.
   the `settleMs` after a `program_change`. With the same release of 2000 ms: a note-off at 1000 ms with the pedal going down
   at 1000 ms is held until the pedal goes up plus the release; a pedal pressed at 0, lifted and pressed again at 3000 ms,
   in either file order, does not end the hold at 3000 ms, and a note held by it sounds until the next lift plus the release.
+  Pedal down at 0, note-off at 1000 ms, pressed and then lifted at 3000 ms in this file order, and no movement after it:
+  no `pedal_not_released`; the note sounds until 6000 ms in a segment of 6000 ms, and until 5000 ms in one of 4000 ms,
+  which gives `segment_not_ended`. In the other file order: `pedal_not_released` at the press, no `segment_not_ended`.
   [FR-031, FR-038, FR-039, FR-059]
 - **SC-011 Snapshot and catalog.** [FR-041 to FR-044, FR-052]
   - HOST-REAL, `metadata-fixture.test.ts`: `krate-demo metadata` on the fixture writes the committed `midi` member, and the
@@ -563,6 +582,9 @@ runs them again (SC-021). Every criterion is for Windows.
     | the same run | 144000 + `tailSamples` | at most -100 dBFS |
 - **SC-018 A recorded run.** Lane W25, with two demo files for Profundum that the build stage has written and checked with 0
   errors and 0 warnings against `plugin-metadata-presentation.json`. [FR-048, FR-049; roadmap outcomes 1 and 2]
+  - Before the runs, the two real-host cases that open an editor window pass: `presentation-fixture.test.ts` and the
+    case 'spec B-13' of `host-real.test.ts`. The build stage leaves them out, and this phase changes the adapter they
+    run through.
   - `evidence/w25-five-actions.json` uses all five supported actions. The run completes with 0 failed actions, its log lists
     the entries of all five. The host log has no return line of FR-010, because the file returned every controller itself.
   - `evidence/w25-abort.json` presses the pedal and pushes the wheel at 1000 ms, and returns both at 6000 ms. A note ends at
@@ -589,6 +611,12 @@ runs them again (SC-021). Every criterion is for Windows.
 - **SC-023 Format text.** Vitest, `format-doc.test.ts`: `FORMAT.md` says that no order is promised between a controller
   movement and a note event on the same millisecond and advises a `wait`, and says that every controller is at its default
   and the pedal up at a `load_preset` and a `program_change`. [FR-046, FR-059]
+- **SC-024 Indices and order.** Host gate. `KrateDemoHost_RunKeepsItsParameterIndices`: after the double has reported a
+  longer parameter list in another order in the middle of a run, every point still has the ParamID and the value that
+  were sent, the panic returns each moved controller once with its own default, and a controller of a new parameter is
+  refused until the next start. `KrateDemoHost_StoppedProgramKeepsOrder`: with a capture after each step, a Gain, a
+  program and a Gain set while stopped reach the fixture in that order, and the last capture holds the last Gain.
+  [FR-020, FR-021]
 
 ---
 
@@ -601,7 +629,7 @@ record exists, a compliance row says `pending-lane`.
 | Lane | Who | First | What is run | Record |
 |---|---|---|---|---|
 | B25 | main loop | Code committed; nothing else heavy running. The script checks that both install switches of `build/krate-demo-probes` are OFF. The user does nothing: nothing is installed | Listing of the system folders; clean, capped build of the four targets of SC-019; the warning check; the hidden Profundum case of SC-017 on the existing bundle of that tree, by path; the listing again; after an idle pause and alone, the two timing cases of SC-020 | `evidence/records/lane-b25/` (SC-017, SC-019, SC-020) |
-| W25 | main loop, on the user's desktop, unattended | B25 passed for the current HEAD. **The user** unlocks the desktop, turns notifications off and leaves mouse and keyboard alone until it ends | The two runs of SC-018, of `evidence/w25-five-actions.json` and `evidence/w25-abort.json`, with a real window and FFmpeg `ddagrab`; a check that no host process is left | `evidence/records/lane-w25/`: run records, execution logs, `result.json` (SC-018) |
+| W25 | main loop, on the user's desktop, unattended | B25 passed for the current HEAD. **The user** unlocks the desktop, turns notifications off and leaves mouse and keyboard alone until it ends | Before the runs, the two real-host cases that open an editor window pass: `presentation-fixture.test.ts` and the case 'spec B-13' of `host-real.test.ts`. The build stage leaves them out, and this phase changes the adapter they run through. The two runs of SC-018, of `evidence/w25-five-actions.json` and `evidence/w25-abort.json`, with a real window and FFmpeg `ddagrab`; a check that no host process is left | `evidence/records/lane-w25/`: run records, execution logs, `result.json` (SC-018) |
 | CI | **user** | The user opens the one roadmap pull request into `main` | the jobs of SC-021 | job log lines in `specs/krate-demo-phase25/compliance.md` |
 
 Order: this phase's build stage, B25, W25, CI.

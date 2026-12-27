@@ -11,7 +11,10 @@
 // parameters[0] and in presets[0] (21), schema-version-2.json, pronunciation-without-sayAs.json, four over the
 // elements catalog: planted-x-element.json, element-label-for-name.json (the presentation schema's own member name),
 // element-default-unknown-member.json and max-highlights-zero.json, and two over the covered catalog:
-// covered-empty.json and covered-duplicate.json.
+// covered-empty.json and covered-duplicate.json, and four over the example catalog's controllers and programs
+// (specs/krate-demo-phase25/spec.md FR-044): planted-vstId-controller.json, controller-with-parameterId.json,
+// controller-channel-16.json and program-count-one.json. The pronunciation, elements and covered catalogs are from before
+// that phase: they have none of its members and stay valid.
 // Run, no network: npm run test:contracts (from apps/krate-demo).
 // Built-ins only (node:test, node:assert/strict, node:fs, node:path, node:module) and the package's own Ajv.
 
@@ -38,10 +41,10 @@ const REFERENCED_SCHEMAS = [
 
 const VALID_FILES = ['example-catalog-covered.json', 'example-catalog-elements.json', 'example-catalog-pronunciation.json',
   'example-catalog.json'];
-const INVALID_COUNT = 44;
+const INVALID_COUNT = 48;
 
 /** The members a catalog may leave out: every other one is required. */
-const OPTIONAL_MEMBERS = ['pronunciation', 'elements', 'highlightStyles', 'maxHighlights'];
+const OPTIONAL_MEMBERS = ['pronunciation', 'elements', 'highlightStyles', 'maxHighlights', 'midiControllers', 'midiPrograms'];
 
 // Ajv from the orchestrator package, as contracts/demo-file/demo-file-contract.test.mjs does.
 const requireFromPackage = createRequire(new URL('../../package.json', import.meta.url));
@@ -125,6 +128,21 @@ test('a plugin without a presentation schema: elements [] with neither highlight
   delete catalog.highlightStyles;
   delete catalog.maxHighlights;
   assert.deepEqual(errorPairs({ ...catalog, elements: [] }), []);
+});
+
+test('the controllers and programs: absent, empty, and a program with a parameterId are valid', () => {
+  const catalog = readJson(path.join(VALID_DIR, 'example-catalog.json'));
+  assert.deepEqual(catalog.midiControllers.map((c) => [c.type, c.controller]),
+    [['pitchBend', undefined], ['controlChange', 1], ['controlChange', 64], ['channelPressure', undefined]]);
+  assert.equal(catalog.midiPrograms.length, 1);
+  const { midiControllers, midiPrograms, ...older } = catalog;
+  assert.deepEqual(errorPairs(older), []);
+  assert.deepEqual(errorPairs({ ...older, midiControllers: [], midiPrograms: [] }), []);
+  assert.deepEqual(errorPairs({ ...older, midiControllers, midiPrograms: [{ ...midiPrograms[0], parameterId: 'voice.mode' }] }), []);
+  for (const file of VALID_FILES.filter((name) => name !== 'example-catalog.json')) {
+    const before = readJson(path.join(VALID_DIR, file));
+    assert.ok(!('midiControllers' in before) && !('midiPrograms' in before), file);
+  }
 });
 
 test('every invalid file is listed', () => {

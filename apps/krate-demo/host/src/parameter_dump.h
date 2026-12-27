@@ -17,6 +17,7 @@ namespace Krate::DemoHost {
 
 class PluginUiCalls;
 struct DumpSnapshot; // plugin_session.h
+struct MidiMapping;  // midi_mapping.h
 
 class ParameterDump {
 public:
@@ -31,7 +32,9 @@ public:
     [[nodiscard]] bool stale() const noexcept;
     [[nodiscard]] nlohmann::json toJson() const;  // UI thread: plugin.listParameters' `parameters` array (DS13)
     void setHasEventBus(bool hasEventBus) noexcept; // UI thread, at load: copied into the next published snapshot
-    void publish();                               // UI thread: a new immutable snapshot of the current dump
+    // UI thread: the snapshot of the current dump without a MIDI mapping, not published; readMidiMapping reads it.
+    [[nodiscard]] DumpSnapshot draft() const;
+    void publish(const MidiMapping& mapping);     // UI thread: a new immutable snapshot, draft() with this mapping
     [[nodiscard]] std::shared_ptr<const DumpSnapshot> snapshot() const; // any thread except audio; null = none
     void publishNull();                           // UI thread: before unload / recreate tears the plugin down
 

@@ -21,10 +21,12 @@ const VALID_DIR = path.join(CONTRACT_DIR, 'fixtures', 'valid');
 const INVALID_DIR = path.join(CONTRACT_DIR, 'fixtures', 'invalid');
 const DEMO_FILE_ID = 'urn:krate-demo:demo-file:v1';
 
-// One valid file per action variant of DS2 and DS13, plus the two entry files of SC-026 and Phase 12's.
+// One valid file per action variant of DS2 and DS13 and of specs/krate-demo-phase25/spec.md FR-016, plus the two entry files of SC-026 and Phase 12's.
 const VALID_FILES = [
   'set-parameter-instant.json', 'set-parameter-ramp.json', 'sweep-parameter.json', 'wait.json',
   'midi-play-note.json', 'midi-play-chord.json', 'midi-play-events.json', 'midi-play-pattern.json',
+  'midi-pitch-bend.json', 'midi-mod-wheel.json', 'midi-sustain-pedal.json', 'midi-aftertouch.json',
+  'midi-control-change.json', 'midi-program-change.json',
   'load-preset.json', 'select-page.json', 'presentation-element.json', 'presentation-elementless.json',
   'capture-marker.json', 'with-entry.json', 'without-entry.json', 'entry-page-and-panels.json',
 ];
@@ -175,6 +177,15 @@ for (const [file, pairs] of Object.entries(INVALID_INDEX)) {
     assert.deepEqual(errorPairs(readJson(path.join(INVALID_DIR, file))), sortPairs(pairs));
   });
 }
+
+test('Phase 25 FR-016, FR-018 the six controller and program actions; the event types stay as they were', () => {
+  const schema = readJson(SCHEMA_FILE);
+  assert.deepEqual(schema.$defs.midi.oneOf.map((ref) => resolveLocal(schema, ref).properties.action.const), [
+    'play_note', 'play_chord', 'play_events', 'play_pattern', 'pitch_bend', 'mod_wheel', 'sustain_pedal', 'aftertouch',
+    'control_change', 'program_change',
+  ]);
+  assert.deepEqual(schema.$defs.midiEvent.properties.type.enum, ['noteOn', 'noteOff', 'controlChange', 'pitchBend']);
+});
 
 test('SC-026 / Q6 entry is optional: absent and present both pass, and no required array names it', () => {
   const withEntry = readJson(path.join(VALID_DIR, 'with-entry.json'));

@@ -3,6 +3,8 @@
 // SC-013, SC-014). Tags [.][krate-demo-host-profundum]: no gate runs them (every gate filter ends ~[.]); lane P5 runs
 // them (specs/krate-demo-phase5/evidence/lane-p5-profundum.mjs) with KRATE_DEMO_PROFUNDUM_VST3 naming the build-tree
 // bundle; HostSessionFixture::loadProfundum loads that explicit path only, never a system VST3 folder.
+// KrateDemoHostProfundum_Controllers is SC-017 of specs/krate-demo-phase25; lane B25 runs it in the same way
+// (specs/krate-demo-phase25/evidence/lane-b25-build.mjs).
 //
 // Every case holds plan §6 rule 1 for its whole life through ProfundumSettingsScope, declared before every
 // HostSessionFixture of the case: APPDATA (ScopedSettingsDirRedirect) and USERPROFILE (ScopedUserProfile) both name one
@@ -28,6 +30,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
+#include <array>
 #include <charconv>
 #include <chrono>
 #include <cmath>
@@ -86,6 +89,37 @@ constexpr std::int64_t kSilenceWindowFrames = 4800; // 100 ms at 48 kHz (spec SC
 constexpr std::uint64_t kTwoSecondBlocks = 375;     // ceil(2 s · 48000 / 256)
 constexpr std::uint64_t kThreeSecondBlocks = 563;   // ceil(3 s · 48000 / 256)
 constexpr std::uint64_t kHalfSecondBlocks = 94;     // ceil(0.5 s · 48000 / 256)
+
+// The four controllers Profundum maps, each to one parameter on every channel (plugins/profundum/src/controller/
+// controller.cpp, getMidiControllerAssignment; plugin_ids.h:137-140; defaults: performance_params.h,
+// registerPerformanceParams), with the one entry of each that specs/krate-demo-phase25 SC-017 sends.
+struct ProfundumController {
+    std::string_view kind;
+    Krate::DemoHost::ControllerLogKind logKind;
+    std::int16_t controller; // -1: the kind has no controller number
+    std::uint32_t id;
+    std::int32_t defaultNumber;
+    double defaultValue;
+    std::int64_t sample; // of the entry; not on a block start
+    std::int16_t channel;
+    std::int32_t number; // away from the default
+};
+constexpr std::array<ProfundumController, 4> kProfundumControllers{{
+    {.kind = "pitchBend", .logKind = Krate::DemoHost::ControllerLogKind::PitchBend, .controller = -1, .id = 4,
+     .defaultNumber = 8192, .defaultValue = 0.5, .sample = 4801, .channel = 0, .number = 12288},
+    {.kind = "controlChange", .logKind = Krate::DemoHost::ControllerLogKind::ControlChange, .controller = 1, .id = 6,
+     .defaultNumber = 0, .defaultValue = 0.0, .sample = 9599, .channel = 3, .number = 100},
+    {.kind = "controlChange", .logKind = Krate::DemoHost::ControllerLogKind::ControlChange, .controller = 64, .id = 5,
+     .defaultNumber = 0, .defaultValue = 0.0, .sample = 14455, .channel = 9, .number = 127},
+    {.kind = "channelPressure", .logKind = Krate::DemoHost::ControllerLogKind::ChannelPressure, .controller = -1,
+     .id = 7, .defaultNumber = 0, .defaultValue = 0.0, .sample = 19300, .channel = 15, .number = 90},
+}};
+constexpr std::int16_t kProfundumMidiChannels = 16;
+
+// The note and the pedal of SC-017's second half.
+constexpr std::int64_t kPedalNoteOn = 4800;
+constexpr std::int64_t kPedalNoteOff = 52800;
+constexpr std::int64_t kPedalUp = 144000;
 
 // ------------------------------------------------------------------------------
 // Plan §6 rule 1: the settings redirect, the seed, and the teardown check of the seed
@@ -424,6 +458,71 @@ struct ProfundumRender {
     (void)host.call("process.stop");
     out.wav = Krate::DemoHost::Test::readWav(wavPath);
     out.deliveries = profundumDeliveries(profundumSettledRecords(host));
+    return out;
+}
+
+// A controller by its MIDI name, as plugin.listParameters and schedule.upload both write it.
+[[nodiscard]] json profundumControllerJson(const ProfundumController& c, std::int16_t channel)
+{
+    json out = {{"kind", std::string(c.kind)}, {"channel", channel}};
+    if (c.controller >= 0)
+        out["controller"] = c.controller;
+    return out;
+}
+
+[[nodiscard]] json profundumSorted(json::array_t entries)
+{
+    std::ranges::sort(entries, [](const json& a, const json& b) { return a.dump() < b.dump(); });
+    json sorted(std::move(entries)); // parentheses: braces would wrap the array in another array
+    return sorted;
+}
+
+// The final schedule.applied of the session's only upload: the UI thread has mirrored every entry (FR-147).
+[[nodiscard]] bool profundumWaitForFinal(const HostSessionFixture& host)
+{
+    const auto deadline = std::chrono::steady_clock::now() + 10s;
+    while (std::chrono::steady_clock::now() < deadline) {
+        for (const json& n : host.notifications("schedule.applied"))
+            if (profundumParamsOf(n).value("final", false))
+                return true;
+        std::this_thread::sleep_for(10ms);
+    }
+    return false;
+}
+
+struct ProfundumPedalRun {
+    WavInfo wav;
+    std::int64_t tailSamples = 0;
+};
+
+// Note 36 alone in a fresh session with the plugin's default state, with or without the pedal, rendered to the end of
+// the last window SC-017 measures in it.
+[[nodiscard]] ProfundumPedalRun profundumPedalRun(const char* caseName, bool pedal)
+{
+    HostSessionFixture host(caseName);
+    ProfundumPedalRun out;
+    const json load = host.loadProfundum();
+    out.tailSamples = profundumInt(load.at("tailSamples"));
+    REQUIRE(out.tailSamples >= 0);
+    // The window that proves the held note ends before the pedal goes up.
+    REQUIRE(kPedalNoteOff + out.tailSamples + kSilenceWindowFrames <= kPedalUp);
+
+    const auto sustain = [](std::int64_t sample, int value) {
+        return json{{"sample", sample}, {"kind", "controlChange"}, {"channel", 0}, {"controller", 64}, {"value", value}};
+    };
+    json entries = json::array();
+    if (pedal)
+        entries.push_back(sustain(0, 127));
+    entries.push_back(profundumNote(kPedalNoteOn, "noteOn", 36, 100));
+    entries.push_back(profundumNote(kPedalNoteOff, "noteOff", 36, 0));
+    if (pedal)
+        entries.push_back(sustain(kPedalUp, 0));
+
+    const std::int64_t needFrames = (pedal ? kPedalUp : kPedalNoteOff) + out.tailSamples + kSilenceWindowFrames;
+    const auto blocks = static_cast<std::uint64_t>((needFrames + kBlockSize - 1) / kBlockSize) + 2;
+    out.wav = profundumRender(host, "pedal.wav", blocks, entries).wav;
+    REQUIRE(out.wav.channels == 2);
+    REQUIRE(std::cmp_greater_equal(out.wav.frames, needFrames));
     return out;
 }
 
@@ -944,4 +1043,95 @@ TEST_CASE("KrateDemoHostProfundum_ApplyRestoresState", "[.][krate-demo-host-prof
     const double depth = Krate::DemoHost::Test::nullDepthDb(first, second);
     INFO("null depth " << depth << " dB");
     CHECK(depth <= kNullBarDb);
+}
+
+// ==============================================================================
+// SC-017 of specs/krate-demo-phase25: Profundum's controller mapping, the delivery and the return of its four targets,
+// and the sustain pedal as it is heard
+// ==============================================================================
+
+TEST_CASE("KrateDemoHostProfundum_Controllers", "[.][krate-demo-host-profundum]")
+{
+    ProfundumSettingsScope settings;
+
+    SECTION("the mapping, the delivery and the return")
+    {
+        HostSessionFixture host("KrateDemoHostProfundum_Controllers-delivery");
+        (void)host.loadProfundum();
+
+        // 16 channels, four targets, and no program.
+        json::array_t expected;
+        for (std::int16_t channel = 0; channel < kProfundumMidiChannels; ++channel) {
+            for (const ProfundumController& c : kProfundumControllers) {
+                json entry = profundumControllerJson(c, channel);
+                entry["id"] = c.id;
+                entry["default"] = c.defaultNumber;
+                expected.push_back(std::move(entry));
+            }
+        }
+        const json listed = host.call("plugin.listParameters");
+        const json& midi = listed.at("midi");
+        CHECK(profundumSorted(midi.at("controllers").get<json::array_t>()) == profundumSorted(std::move(expected)));
+        CHECK(midi.at("programs").empty());
+
+        json entries = json::array();
+        for (const ProfundumController& c : kProfundumControllers) {
+            json entry = profundumControllerJson(c, c.channel);
+            entry["sample"] = c.sample;
+            entry["value"] = c.number;
+            entries.push_back(std::move(entry));
+        }
+        profundumConfigure(host);
+        const json upload = host.call("schedule.upload", {{"baseSample", 0}, {"entries", entries}});
+        CHECK(upload.at("accepted").get<std::size_t>() == kProfundumControllers.size());
+        (void)host.call("process.start", {{"wavPath", host.path("controllers.wav").string()}});
+        REQUIRE(profundumWaitForFinal(host));
+
+        // Moved away first, so that the values after the stop say something.
+        std::map<std::uint32_t, double> moved;
+        for (const ProfundumController& c : kProfundumControllers) {
+            moved[c.id] = profundumGet(host, c.id);
+            INFO("ParamID " << c.id << " moved to " << moved[c.id]);
+            CHECK(std::abs(moved[c.id] - c.defaultValue) > 0.1);
+        }
+        const json stop = host.call("process.stop");
+        const std::vector<AudioLogRecord> records = profundumSettledRecords(host);
+
+        CHECK(stop.at("returnedControllers").size() == kProfundumControllers.size());
+        for (const ProfundumController& c : kProfundumControllers) {
+            INFO("ParamID " << c.id << " " << c.kind << " controller " << c.controller);
+            // One entry, one point, at its sample.
+            const auto isEntry = [&c](const AudioLogRecord& r) {
+                return r.kind == Krate::DemoHost::kAudioLogApplyController && r.id == c.id;
+            };
+            REQUIRE(std::ranges::count_if(records, isEntry) == 1);
+            const AudioLogRecord& record = *std::ranges::find_if(records, isEntry);
+            CHECK(record.a == c.sample);
+            CHECK(record.b == c.sample);
+            CHECK(std::abs(record.v - moved[c.id]) <= kReadbackTolerance);
+            const Krate::DemoHost::ControllerLogFields fields = Krate::DemoHost::unpackControllerLog(record.transition);
+            CHECK(fields.kind == c.logKind);
+            CHECK(fields.controller == c.controller);
+            CHECK(fields.channel == c.channel);
+            CHECK(fields.number == c.number);
+
+            // The stop returned it: the exact default, not one within a tolerance.
+            CHECK(profundumGet(host, c.id) == c.defaultValue);
+        }
+    }
+
+    SECTION("the sustain pedal, heard")
+    {
+        const ProfundumPedalRun plain = profundumPedalRun("KrateDemoHostProfundum_Controllers-no-pedal", false);
+        const ProfundumPedalRun held = profundumPedalRun("KrateDemoHostProfundum_Controllers-pedal", true);
+        INFO("tail " << plain.tailSamples << " and " << held.tailSamples << " samples");
+        for (std::size_t c = 0; c < 2; ++c) {
+            INFO("channel " << c);
+            // The note sounded, so the silence after it is not that of a silent patch.
+            CHECK(profundumRms(plain.wav, c, kPedalNoteOff - 9600, 9600) > kAudibleRms);
+            CHECK(profundumRms(plain.wav, c, kPedalNoteOff + plain.tailSamples, kSilenceWindowFrames) <= kSilenceRms);
+            CHECK(profundumRms(held.wav, c, kPedalNoteOff + held.tailSamples, kSilenceWindowFrames) > kAudibleRms);
+            CHECK(profundumRms(held.wav, c, kPedalUp + held.tailSamples, kSilenceWindowFrames) <= kSilenceRms);
+        }
+    }
 }

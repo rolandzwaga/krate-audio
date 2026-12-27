@@ -129,7 +129,10 @@ describe('discriminatorValues', () => {
       'presentation',
       'capture_marker',
     ]);
-    expect(values.get('#/$defs/midi/discriminator')).toEqual(['play_note', 'play_chord', 'play_events', 'play_pattern']);
+    expect(values.get('#/$defs/midi/discriminator')).toEqual([
+      'play_note', 'play_chord', 'play_events', 'play_pattern',
+      'pitch_bend', 'mod_wheel', 'sustain_pedal', 'aftertouch', 'control_change', 'program_change',
+    ]);
     expect(values.get('#/$defs/presentation/discriminator')).toEqual([
       'select',
       'open',

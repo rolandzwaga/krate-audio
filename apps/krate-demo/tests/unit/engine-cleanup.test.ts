@@ -14,13 +14,15 @@ import { cleanupAttempt, fireClearAndPanic, resetPresentation } from '../../src/
 import type {
   CleanupRecord, CleanupStepName, CleanupStepResult, TakeHandle, TakePresentation,
 } from '../../src/engine/cleanup.ts';
-import type { SessionHandle } from '../../src/engine/segment.ts';
+import type { CompiledMidi } from '../../src/engine/compile.ts';
+import { runSegmentWithRetries } from '../../src/engine/segment.ts';
+import type { RunContext, SessionHandle } from '../../src/engine/segment.ts';
 import { systemClock } from '../../src/host/clock.ts';
 import type { PresentationSchemaDocument, PresentationStateDocument } from '../../src/host/presentation-types.ts';
 import { indexSchema } from '../../src/validator/presentation-state.ts';
 import { readFixtureJson } from '../helpers/demo-files.ts';
-import { makeRunContext, openTestSession } from '../helpers/engine-run-context.ts';
-import type { TestRunContext } from '../helpers/engine-run-context.ts';
+import { driveEngine, makeRunContext, openTestSession, prepareTestRun } from '../helpers/engine-run-context.ts';
+import type { RunContextOverrides, TestRunContext } from '../helpers/engine-run-context.ts';
 import { FAKE_CRASH_EXIT_CODE } from '../helpers/fake-engine-host.ts';
 import type { FakeEngineHostOptions, FakeEngineSession } from '../helpers/fake-engine-host.ts';
 import type { FakePresentationOptions } from '../helpers/fake-presentation.ts';
@@ -340,6 +342,94 @@ describe('cleanupAttempt', () => {
     expect(result.sessionEnded).toBe(true);
     expect(session.ended).toBe(true);
     expectInvariant(result, session, fake);
+  });
+});
+
+// ---- The controllers at the end of an attempt (specs/krate-demo-phase25/spec.md FR-049, SC-014) ----------------------
+
+describe('notesReleased with a note held and the bend and the pedal away from their defaults', () => {
+  const BEND = 9001;
+  const PEDAL = 9002;
+  const HELD: readonly CompiledMidi[] = [
+    { kind: 'control', type: 'pitchBend', atMs: 0, value: 12288, path: '/segments/0/actions/0' },
+    { kind: 'control', type: 'controlChange', controller: 64, atMs: 0, value: 127, path: '/segments/0/actions/1' },
+    { kind: 'note', note: 36, velocity: 100, atMs: 0, durationMs: 60_000, path: '/segments/0/actions/3' },
+  ];
+  const NOT_APPLICABLE: CleanupStepResult = { result: 'not_applicable', at: null };
+  const released = (notes: number, controllers: number): CleanupStepResult => ({ result: 'ok',
+    at: expect.stringMatching(WALL_TIME) as string,
+    detail: expect.stringMatching(new RegExp(`^released ${String(notes)} notes and ${String(controllers)} controllers \\(`)) as string });
+
+  interface Row {
+    readonly name: string;
+    readonly overrides: RunContextOverrides;
+    /** Ends the attempt while the note sounds. */
+    readonly midTake?: (rc: TestRunContext) => void;
+    readonly outcome: string;
+    /** The requests that release, in order, with the counts their reply lists (null: the reply has no such list). */
+    readonly requests: readonly (readonly [string, number | null, number | null])[];
+    readonly step: CleanupStepResult;
+  }
+
+  it.each<Row>([
+    { name: 'aborted: the step\'s own panic returns them', overrides: {}, outcome: 'aborted',
+      midTake: (rc) => {
+        rc.ctx.control.requestAbort('user');
+      },
+      requests: [['schedule.clear', null, null], ['transport.panic', 1, 2]], step: released(1, 2) },
+    { name: 'the capture ended the take: its panic returned them',
+      overrides: { capture: { attempts: [{ fail: { at: 'recording', category: 'recorder_exited', afterMs: 2000 } }] } },
+      outcome: 'failed', requests: [['schedule.clear', null, null], ['transport.panic', 1, 2]], step: released(0, 0) },
+    { name: 'completed: the panic of capture.finish returns them, and cleanup does not run', overrides: {},
+      outcome: 'completed', requests: [['schedule.clear', null, null], ['transport.panic', 1, 2]], step: NOT_APPLICABLE },
+    { name: 'the host has died: nothing is sent', overrides: { capturePerTake: true, host: { crashAtSample: 48000 * 3 } },
+      outcome: 'failed', requests: [], step: NOT_APPLICABLE },
+  ])('$name', async ({ overrides, midTake, outcome, requests, step }) => {
+    // What the plugin has away from its default. The first reply that can list it empties it, as the host's tracker does.
+    const away = [{ id: BEND, value: 0.5 }, { id: PEDAL, value: 0 }];
+    const rc = await makeRunContext(temp.path, { cfg: { retries: 0 }, ...overrides, host: { ...overrides.host,
+      midi: { controllers: [{ kind: 'pitchBend', channel: 0, id: BEND, default: 8192 },
+        { kind: 'controlChange', controller: 64, channel: 0, id: PEDAL, default: 0 }], programs: [] },
+      returnedControllers: away } });
+    live = rc;
+    await prepareTestRun(rc);
+    const ctx: RunContext = { ...rc.ctx, compiled: { ...rc.ctx.compiled,
+      segments: rc.ctx.compiled.segments.map((s) => (s.index === 0 ? { ...s, midi: HELD } : s)) } };
+
+    const seen: (readonly [string, number | null, number | null])[] = [];
+    let watched = false;
+    let held = false;
+    const result = await driveEngine(runSegmentWithRetries(ctx, 0), () => {
+      const fake = rc.host.sessions[0];
+      if (fake === undefined) return;
+      if (!watched) {
+        watched = true;
+        const reply = fake.core.reply.bind(fake.core);
+        vi.spyOn(fake.core, 'reply').mockImplementation((id, answer) => {
+          reply(id, answer);
+          const method = fake.received.find((m) => m.id === id)?.method ?? '';
+          if (!['schedule.clear', 'transport.panic', 'process.stop'].includes(method)) return;
+          const lists = answer as { released?: unknown[]; returnedControllers?: unknown[] };
+          seen.push([method, lists.released?.length ?? null, lists.returnedControllers?.length ?? null]);
+          if (lists.returnedControllers !== undefined) away.length = 0;
+        });
+      }
+      if (!held && fake.soundingNotes().length === 1) {
+        held = true;
+        midTake?.(rc);
+      }
+    });
+
+    expect(held).toBe(true);
+    expect(result.outcome).toBe(outcome);
+    expect(seen.slice(0, requests.length)).toEqual(requests);
+    // Every later request of the attempt, the stop included, finds nothing left to release.
+    const later = seen.slice(requests.length);
+    for (const [, notes, controllers] of later) expect([notes ?? 0, controllers ?? 0]).toEqual([0, 0]);
+    expect(later.some(([method]) => method === 'process.stop')).toBe(requests.length > 0);
+    const cleanup = result.attempts[0]?.log?.cleanup;
+    expect(cleanup?.notesReleased).toEqual(step);
+    expect(Object.keys(cleanup ?? {})).toEqual([...STEPS, 'presentationReset']);
   });
 });
 

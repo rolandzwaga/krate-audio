@@ -117,9 +117,56 @@
         "capabilities": { "$ref": "urn:krate-demo:presentation:v1:get-presentation-capabilities#/$defs/response" },
         "schema": { "$ref": "urn:krate-demo:presentation:v1:get-presentation-schema#/$defs/response" }
       }
+    },
+    "midi": {
+      "description": "What the plugin listens to: its controllers, one entry per group of channels that move one parameter, and its programs. Two empty lists: the plugin listens to nothing. Absent in a snapshot made before krate-demo stored it. No ParamID: target numbers the parameters from 1, so two entries with one number move the same one; parameterId is there only for a parameter of the catalog.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["controllers", "programs"],
+      "properties": {
+        "controllers": {
+          "type": "array",
+          "maxItems": 2080,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["type", "name", "channels", "default", "target"],
+            "properties": {
+              "type": { "enum": ["controlChange", "pitchBend", "channelPressure"] },
+              "controller": { "type": "integer", "minimum": 0, "maximum": 127 },
+              "name": { "type": "string", "minLength": 1, "maxLength": 128 },
+              "channels": { "$ref": "#/$defs/midiChannels" },
+              "default": { "type": "integer", "minimum": 0, "maximum": 16383 },
+              "target": { "type": "integer", "minimum": 1 },
+              "parameterId": { "$ref": "urn:krate-demo:presentation:v1:common#/$defs/elementId" }
+            }
+          }
+        },
+        "programs": {
+          "type": "array",
+          "maxItems": 16,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["channels", "count"],
+            "properties": {
+              "channels": { "$ref": "#/$defs/midiChannels" },
+              "count": { "type": "integer", "minimum": 2 },
+              "parameterId": { "$ref": "urn:krate-demo:presentation:v1:common#/$defs/elementId" }
+            }
+          }
+        }
+      }
     }
   },
   "$defs": {
+    "midiChannels": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 16,
+      "uniqueItems": true,
+      "items": { "type": "integer", "minimum": 0, "maximum": 15 }
+    },
     "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
     "classId": { "type": "string", "pattern": "^[0-9A-F]{32}$" },
     "absolutePath": {

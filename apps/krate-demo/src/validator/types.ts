@@ -5,7 +5,9 @@ import type { MidiEvent } from '../host/midi.ts';
 
 export type ActionType =
   | 'set_parameter' | 'sweep_parameter' | 'wait' | 'midi' | 'load_preset' | 'select_page' | 'presentation' | 'capture_marker';
-export type MidiAction = 'play_note' | 'play_chord' | 'play_events' | 'play_pattern';
+export type MidiAction =
+  | 'play_note' | 'play_chord' | 'play_events' | 'play_pattern'
+  | 'pitch_bend' | 'mod_wheel' | 'sustain_pedal' | 'aftertouch' | 'control_change' | 'program_change';
 export type ElementAction =
   | 'select' | 'open' | 'close' | 'expand' | 'collapse' | 'highlight' | 'clear_highlight' | 'show_tooltip'
   | 'hide_tooltip' | 'scroll_to';
@@ -31,6 +33,13 @@ export type DemoFileAction =
       readonly durationMs: number; readonly channel?: number }
   | { readonly type: 'midi'; readonly action: 'play_events'; readonly events: readonly MidiEvent[] } // src/host/midi.ts:8-16
   | { readonly type: 'midi'; readonly action: 'play_pattern'; readonly patternId: string }
+  // specs/krate-demo-phase25/spec.md FR-016; without rampDurationMs the value is set at once
+  | { readonly type: 'midi'; readonly action: 'pitch_bend' | 'mod_wheel' | 'aftertouch'; readonly value: number;
+      readonly rampDurationMs?: number; readonly channel?: number }
+  | { readonly type: 'midi'; readonly action: 'sustain_pedal'; readonly down: boolean; readonly channel?: number }
+  | { readonly type: 'midi'; readonly action: 'control_change'; readonly controller: number; readonly value: number;
+      readonly rampDurationMs?: number; readonly channel?: number }
+  | { readonly type: 'midi'; readonly action: 'program_change'; readonly program: number; readonly channel?: number }
   | { readonly type: 'load_preset'; readonly presetId: string }
   | { readonly type: 'select_page'; readonly pageId: string }
   | { readonly type: 'presentation'; readonly action: ElementAction; readonly elementId: string;
@@ -57,7 +66,8 @@ export interface DemoFile {
     readonly request?: string };
 }
 
-/** The 22 action kinds of DS2 and DS13, in DS2's table order (tasks.md correction 4). */
+/** The 28 action kinds: DS2 and DS13 in DS2's table order (tasks.md correction 4), and the six of
+ *  specs/krate-demo-phase25/spec.md FR-016 after the other `midi` actions. */
 export const ACTION_KINDS: readonly { readonly type: ActionType; readonly action?: string }[] = [
   { type: 'set_parameter' },
   { type: 'sweep_parameter' },
@@ -66,6 +76,12 @@ export const ACTION_KINDS: readonly { readonly type: ActionType; readonly action
   { type: 'midi', action: 'play_chord' },
   { type: 'midi', action: 'play_events' },
   { type: 'midi', action: 'play_pattern' },
+  { type: 'midi', action: 'pitch_bend' },
+  { type: 'midi', action: 'mod_wheel' },
+  { type: 'midi', action: 'sustain_pedal' },
+  { type: 'midi', action: 'aftertouch' },
+  { type: 'midi', action: 'control_change' },
+  { type: 'midi', action: 'program_change' },
   { type: 'load_preset' },
   { type: 'select_page' },
   { type: 'presentation', action: 'select' },

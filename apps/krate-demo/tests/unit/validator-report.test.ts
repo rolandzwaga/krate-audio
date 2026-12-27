@@ -180,7 +180,8 @@ describe('outlineOf (DS16, FR-046, correction 6)', () => {
   });
   const resolved = (index: number, id: string, startTimeMs: number, durationMs: number, actions: ResolvedAction[],
     markers: ResolvedSegment['markers'] = []): ResolvedSegment => ({
-    index, id, startTimeMs, durationMs, actions, transitions: [], notes: [], markers, clears: [], entry: { parameters: [] },
+    index, id, startTimeMs, durationMs, actions, transitions: [], notes: [], controllers: [], markers, clears: [],
+    entry: { parameters: [] },
   });
   const segments: ResolvedSegment[] = [
     resolved(0, 'intro', 0, 8000, [

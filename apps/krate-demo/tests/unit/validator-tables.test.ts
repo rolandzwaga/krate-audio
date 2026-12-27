@@ -6,12 +6,12 @@ import * as path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { readSnapshot } from '../../src/metadata/snapshot.ts';
-import type { Snapshot, SnapshotPresentation } from '../../src/metadata/types.ts';
+import type { Snapshot, SnapshotMidi, SnapshotPresentation } from '../../src/metadata/types.ts';
 import { indexCatalog, stepsOf } from '../../src/validator/catalog.ts';
 import { createDemoFileValidator } from '../../src/validator/index.ts';
 import { LIMITS } from '../../src/validator/limits.ts';
 import { RULES } from '../../src/validator/rules.ts';
-import { tables } from '../../src/validator/tables.ts';
+import { PLUGIN_MIDI_ACTIONS, tables } from '../../src/validator/tables.ts';
 import { ACTION_KINDS, TIMING_CLASS } from '../../src/validator/types.ts';
 import { DEMO_FILES_DIR, exampleSnapshot, readFixtureJson } from '../helpers/demo-files.ts';
 
@@ -19,8 +19,8 @@ const snapshot = exampleSnapshot();
 const t = tables(snapshot);
 
 describe('tables(exampleSnapshot()).actions', () => {
-  it('lists the 22 ACTION_KINDS in order with their timing class', () => {
-    expect(t.actions).toHaveLength(22);
+  it('lists the 28 ACTION_KINDS in order with their timing class', () => {
+    expect(t.actions).toHaveLength(28);
     expect(t.actions.map((a) => ({ type: a.type, action: a.action }))).toEqual(
       ACTION_KINDS.map((k) => ({ type: k.type, action: k.action })),
     );
@@ -35,6 +35,7 @@ describe('tables(exampleSnapshot()).actions', () => {
       expect(a.supported, `${a.type}${a.action === undefined ? '' : `/${a.action}`}`).toBe(!unsupported);
     }
     expect(t.actions.filter((a) => !a.supported)).toHaveLength(13);
+    expect(t.actions.filter((a) => a.supported)).toHaveLength(15);
   });
 
   it('carries no action member on a kind without one', () => {
@@ -53,7 +54,7 @@ describe('tables(exampleSnapshot()).limits and .rules', () => {
     expect(t.rules).toEqual(
       RULES.map((r) => ({ id: r.id, severity: r.severity, trigger: r.trigger, fixHint: r.fixHint })),
     );
-    expect(t.rules).toHaveLength(58);
+    expect(t.rules).toHaveLength(60);
   });
 });
 
@@ -192,6 +193,68 @@ describe('tables().presentation and its action support (krate-demo-phase12 FR-03
     const s = withDocuments({ capabilities: { ...documents.capabilities, pluginId: 'other_synth' } });
     expect(tables(s).presentation).toEqual(t.presentation);
     expect(unsupported(s)).toEqual(unsupported(snapshot));
+  });
+});
+
+describe('tables().midi and its action support (krate-demo-phase25 FR-043, FR-044)', () => {
+  const SIX = ['pitch_bend', 'mod_wheel', 'sustain_pedal', 'aftertouch', 'control_change', 'program_change'];
+  type Controller = SnapshotMidi['controllers'][number];
+  const controller = (change: Pick<Controller, 'type'> & Partial<Controller>): Controller =>
+    ({ name: 'Planted', channels: [0], default: 0, target: 1, ...change });
+  const withMidi = (midi: Partial<SnapshotMidi>): Snapshot => ({ ...snapshot, midi: { controllers: [], programs: [], ...midi } });
+  const withoutMidi = (): Snapshot => {
+    const { midi, ...older } = snapshot;
+    expect(midi).toBeDefined();
+    return older;
+  };
+  /** Those of the six actions that are supported, in the order of the action kinds. */
+  const supported = (s: Snapshot): (string | undefined)[] =>
+    tables(s).actions.filter((a) => a.type === 'midi' && SIX.includes(a.action ?? '') && a.supported).map((a) => a.action);
+
+  it('PLUGIN_MIDI_ACTIONS is the six actions that play no notes', () => {
+    expect([...PLUGIN_MIDI_ACTIONS]).toEqual(SIX);
+    expect(ACTION_KINDS.filter((k) => k.type === 'midi' && !PLUGIN_MIDI_ACTIONS.has(k.action ?? '')).map((k) => k.action))
+      .toEqual(['play_note', 'play_chord', 'play_events', 'play_pattern']);
+  });
+
+  it('the example plugin supports all six; the controller with a parameterId is left out of the list', () => {
+    expect(supported(snapshot)).toEqual(SIX);
+    expect(snapshot.midi?.controllers.map((c) => c.controller)).toEqual([undefined, 1, 64, 74, undefined]);
+    expect(t.midi).toStrictEqual({
+      controllers: snapshot.midi?.controllers.filter((c) => c.controller !== 74),
+      programs: snapshot.midi?.programs,
+    });
+  });
+
+  it.each([
+    ['pitch bend', { controllers: [controller({ type: 'pitchBend' })] }, ['pitch_bend']],
+    ['controller 1', { controllers: [controller({ type: 'controlChange', controller: 1 })] }, ['mod_wheel', 'control_change']],
+    ['controller 64', { controllers: [controller({ type: 'controlChange', controller: 64 })] }, ['sustain_pedal', 'control_change']],
+    ['another controller', { controllers: [controller({ type: 'controlChange', controller: 11 })] }, ['control_change']],
+    ['channel pressure', { controllers: [controller({ type: 'channelPressure' })] }, ['aftertouch']],
+    ['a program list', { programs: [{ channels: [0], count: 8 }] }, ['program_change']],
+    ['nothing', {}, []],
+  ] satisfies [string, Partial<SnapshotMidi>, string[]][])('a plugin that listens to %s supports exactly what needs it', (_label, midi, expected) => {
+    expect(supported(withMidi(midi))).toEqual(expected);
+  });
+
+  it('a program entry with a parameterId counts, and keeps it', () => {
+    const s = withMidi({ programs: [{ channels: [0], count: 8, parameterId: 'voice.mode' }] });
+    expect(supported(s)).toEqual(['program_change']);
+    expect(tables(s).midi).toEqual({ controllers: [], programs: [{ channels: [0], count: 8, parameterId: 'voice.mode' }] });
+  });
+
+  it('a controller 64 with a parameterId does not count: neither sustain_pedal nor control_change', () => {
+    const s = withMidi({ controllers: [controller({ type: 'controlChange', controller: 64, parameterId: 'filter.cutoff' })] });
+    expect(supported(s)).toEqual([]);
+    expect(tables(s).midi).toEqual({ controllers: [], programs: [] });
+  });
+
+  it('a snapshot without the member: no list, none of the six, every other kind as before', () => {
+    const older = tables(withoutMidi());
+    expect('midi' in older).toBe(false);
+    expect(supported(withoutMidi())).toEqual([]);
+    expect(older.actions.filter((a) => !SIX.includes(a.action ?? ''))).toEqual(t.actions.filter((a) => !SIX.includes(a.action ?? '')));
   });
 });
 

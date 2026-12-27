@@ -5,9 +5,9 @@
 
 import * as fsp from 'node:fs/promises';
 
-import { expandMidi } from '../host/midi.ts';
-import type { MidiEvent, MidiForm } from '../host/midi.ts';
-import type { WireNoteEntry, WireParamEntry } from '../host/protocol.ts';
+import { expandMidi, isNoteEntry } from '../host/midi.ts';
+import type { ControllerType, MidiEvent, MidiForm } from '../host/midi.ts';
+import type { WireControllerEntry, WireNoteEntry, WireParamEntry } from '../host/protocol.ts';
 import { expandTransitions, msToSamples } from '../host/transitions.ts';
 import type { ExpandContext, TransitionForm } from '../host/transitions.ts';
 import type { VstParamId } from '../host/types.ts';
@@ -51,7 +51,8 @@ export interface CompiledSegment {
   readonly midi: readonly CompiledMidi[];                         // file order; atMs absolute
   readonly liveActions: readonly LiveAction[];
   readonly markers: readonly { readonly path: string; readonly marker: string; readonly atMs: number; readonly sample: number; readonly holdable: boolean }[];
-  readonly dry: { readonly params: readonly WireParamEntry[]; readonly notes: readonly WireNoteEntry[] }; // src/host/protocol.ts
+  readonly dry: { readonly params: readonly WireParamEntry[]; readonly notes: readonly WireNoteEntry[];
+    readonly controllers: readonly WireControllerEntry[] };       // src/host/protocol.ts
   readonly holds?: readonly SegmentHold[];                        // the live holds applied; only when there are any
 }
 export interface CompiledDemo {
@@ -112,11 +113,30 @@ const eventSteps = (events: readonly MidiEvent[], heldWithin: HeldWithin): Extra
     return { kind: 'event' as const, event: heldMs === 0 ? event : { ...event, timeMs: event.timeMs + heldMs } };
   });
 
-/** `play_note` → `note`, `play_chord` → `chord`, `play_events` and `play_pattern` → `sequence` (plan 3.16 "Mapping"). */
+/** Where a controller ramp starts: at the `from` of the resolved movement with the same path. */
+function controllerRamp(
+  rampDurationMs: number | undefined, path: string, controllers: ResolvedSegment['controllers'],
+): { readonly ramp?: { readonly from: number; readonly durationMs: number } } {
+  if (rampDurationMs === undefined) return {};
+  const movement = controllers.find((c) => c.path === path);
+  if (movement === undefined) throw invariant(`the controller ramp at ${path} did not resolve`);
+  return { ramp: { from: movement.from, durationMs: rampDurationMs } };
+}
+
+/**
+ * `play_note` → `note`, `play_chord` → `chord`, `play_events` and `play_pattern` → `sequence` (plan 3.16 "Mapping"); the
+ * controller actions → `control`, `program_change` → `program` (specs/krate-demo-phase25/plan.md section 3.14; its
+ * spec's FR-017 gives the wheel and the pedal their numbers).
+ */
 function midiOf(
   a: DemoFileAction & { readonly type: 'midi' }, atMs: number, path: string, catalog: CatalogIndex, heldWithin: HeldWithin,
+  controllers: ResolvedSegment['controllers'],
 ): CompiledMidi {
   const channel = 'channel' in a ? { channel: a.channel } : {};
+  const control = (type: ControllerType, value: number, rampDurationMs?: number, controller?: number): CompiledMidi => ({
+    kind: 'control', atMs, type, ...(controller === undefined ? {} : { controller }), value, ...channel,
+    ...controllerRamp(rampDurationMs, path, controllers), path,
+  });
   switch (a.action) {
     case 'play_note':
       return { kind: 'note', atMs, note: a.note, velocity: a.velocity, durationMs: a.durationMs, ...channel, path };
@@ -129,6 +149,18 @@ function midiOf(
       if (pattern === undefined) throw invariant(`the pattern ${a.patternId} at ${path} is not in the snapshot`);
       return { kind: 'sequence', atMs, steps: eventSteps(pattern.events, heldWithin), path };
     }
+    case 'pitch_bend':
+      return control('pitchBend', a.value, a.rampDurationMs);
+    case 'mod_wheel':
+      return control('controlChange', a.value, a.rampDurationMs, 1);
+    case 'sustain_pedal':
+      return control('controlChange', a.down ? 127 : 0, undefined, 64);
+    case 'aftertouch':
+      return control('channelPressure', a.value, a.rampDurationMs);
+    case 'control_change':
+      return control('controlChange', a.value, a.rampDurationMs, a.controller);
+    case 'program_change':
+      return { kind: 'program', atMs, program: a.program, ...channel, path };
   }
 }
 
@@ -276,13 +308,15 @@ async function compileSegment(
     const fileMs = inFile.actions[j]?.atMs;
     if (at === undefined || fileMs === undefined) throw invariant(`action ${String(j)} of segment ${source.id} did not resolve`);
     const heldWithin = (timeMs: number): number => shiftAt(moments, j, fileMs + timeMs) - shiftAt(moments, j, fileMs);
-    if (a.type === 'midi') midi.push(midiOf(a, at.atMs, at.path, catalog, heldWithin));
+    if (a.type === 'midi') midi.push(midiOf(a, at.atMs, at.path, catalog, heldWithin, resolved.controllers));
     const live = liveActionOf(lengthened(a, fileMs, moments), at.atMs, samples(at.atMs), at.path, index);
     if (live !== undefined) liveActions.push(live);
   });
 
   const durationSamples = samples(resolved.durationMs);
-  const notes = expandMidi(midi, { sampleRate: run.sampleRate });
+  const midiEntries = expandMidi(midi, { sampleRate: run.sampleRate, blockSize: run.blockSize });
+  const notes = midiEntries.filter(isNoteEntry);
+  const controllers = midiEntries.filter((e) => !isNoteEntry(e));
   checkNotesEnd(notes, durationSamples, source.id);
   return {
     id: resolved.id,
@@ -298,7 +332,7 @@ async function compileSegment(
     midi,
     liveActions,
     markers: resolved.markers.map((m) => ({ path: m.path, marker: m.marker, atMs: m.atMs, sample: samples(m.atMs), holdable: m.holdable })),
-    dry: { params: await dryParams(transitions, spans, catalog, run), notes },
+    dry: { params: await dryParams(transitions, spans, catalog, run), notes, controllers },
     ...(holds.length === 0 ? {} : { holds }),
   };
 }

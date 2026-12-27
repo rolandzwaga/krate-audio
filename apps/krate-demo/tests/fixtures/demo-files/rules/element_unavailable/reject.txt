@@ -1,6 +1,6 @@
 krate-demo validation report: INVALID (1 errors, 0 warnings, 0 review items)
 demo.json sha256 2af206d04006fb8d3096a1bae99146215bfbcc847d062771bb1cd6db6144ef09 (1077 bytes)
-snapshot sha256 66437772bd8ca62ae9e523f651f52770c2f6b907d50d1d28e677892a871825a4: plugin example_synth 1.2.0.0; plugin build 1.2.0.0, bundle sha256 5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e
+snapshot sha256 f88356cc48cdb6f7c76993ad64d9129afa50114809ef97b9c58876da8e4bc46c: plugin example_synth 1.2.0.0; plugin build 1.2.0.0, bundle sha256 5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e
 run configuration 48000 Hz, block 256, stereo
 
 ERROR element_unavailable at /segments/0/actions/0/elementId

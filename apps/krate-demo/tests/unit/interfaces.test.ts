@@ -14,16 +14,23 @@ import type { PresentationOperation } from '../../src/cli/presentation-args.ts';
 import type { CommandName, ParsedCommand } from '../../src/cli/usage.ts';
 import type { ExecutionEngine } from '../../src/engine/index.ts';
 import type { HostAdapter } from '../../src/host/index.ts';
-import type { MetadataProvider, Snapshot, SnapshotPresentation } from '../../src/metadata/index.ts';
+import type { ControllerType } from '../../src/host/midi.ts';
+import type { PluginMidi } from '../../src/host/types.ts';
+import type { MetadataProvider, Snapshot, SnapshotMidi, SnapshotPresentation } from '../../src/metadata/index.ts';
 import type { MetadataErrorName } from '../../src/metadata/errors.ts';
+import type { snapshotMidi } from '../../src/metadata/midi.ts';
 import type { AuthoringView, CoveredElements, Sidecar } from '../../src/metadata/types.ts';
 import type { NarrationImporter } from '../../src/narration/index.ts';
 import type { PresentationAdapter } from '../../src/presentation/index.ts';
 import type { ProjectManager } from '../../src/project/index.ts';
 import type { AcceptedPresentationSchema, DemoFileValidator, HighlightModel, PresentationIndex, ViewModel, ViewStep,
   WalkProblem } from '../../src/validator/index.ts';
+import type { CatalogIndex, MidiEntry, MidiIndex } from '../../src/validator/catalog.ts';
+import type { ControllerClear, controllerFacts, ControllerFact, ControllerMovement, PedalTarget, pedalTargets,
+  resolveControllers, soundsUntil } from '../../src/validator/controllers.ts';
 import type { ValidatedDemo, ValidationContext } from '../../src/validator/gate.ts';
 import type { WalkInput } from '../../src/validator/presentation-walk.ts';
+import type { ResolvedController, ResolvedSegment } from '../../src/validator/timeline.ts';
 import type { EntryState } from '../../src/validator/types.ts';
 import type { VideoCompositor } from '../../src/assembly/index.ts';
 
@@ -189,6 +196,81 @@ describe('krate-demo-phase12: the frozen presentation signatures', () => {
     expectTypeOf<Extract<ParsedCommand, { sub: 'presentation' }>['operation']>().toEqualTypeOf<PresentationOperation>();
     expectTypeOf<keyof PresentationOutput>().toEqualTypeOf<
       'schemaVersion' | 'operation' | 'before' | 'answer' | 'record' | 'timedOut'
+    >();
+  });
+});
+
+// The exports later tasks of Phase 25 are written against (specs/krate-demo-phase25/plan.md sections 3.10 to 3.13;
+// tasks.md rule 7 and T005). The engine's are in engine-api-types.test.ts, the host's in host-api-types.test.ts.
+describe('krate-demo-phase25: the frozen controller signatures', () => {
+  it.each([
+    ['metadata/midi.ts', ['snapshotMidi']],
+    ['validator/controllers.ts', ['controllerFacts', 'pedalTargets', 'resolveControllers', 'soundsUntil']],
+  ] as const)('the value exports of src/%s', async (file, names) => {
+    const module = await import(new URL(`../../src/${file}`, import.meta.url).href) as Record<string, unknown>;
+    expect(Object.keys(module).sort()).toEqual([...names]);
+  });
+
+  it('the snapshot member, without a ParamID (section 4.4)', () => {
+    expectTypeOf<Snapshot['midi']>().toEqualTypeOf<SnapshotMidi | undefined>();
+    expectTypeOf<SnapshotMidi>().toEqualTypeOf<{
+      readonly controllers: readonly {
+        readonly type: ControllerType; readonly controller?: number; readonly name: string;
+        readonly channels: readonly number[]; readonly default: number; readonly target: number;
+        readonly parameterId?: string;
+      }[];
+      readonly programs: readonly {
+        readonly channels: readonly number[]; readonly count: number; readonly parameterId?: string;
+      }[];
+    }>();
+    expectTypeOf<typeof snapshotMidi>().toEqualTypeOf<
+      (midi: PluginMidi, titleOf: ReadonlyMap<number, string>, semanticIdOf: ReadonlyMap<number, string>) => SnapshotMidi
+    >();
+  });
+
+  it('the catalog index (section 3.10)', () => {
+    expectTypeOf<CatalogIndex['midi']>().toEqualTypeOf<MidiIndex>();
+    expectTypeOf<keyof MidiIndex>().toEqualTypeOf<'known' | 'controllers' | 'programs' | 'controllerAt' | 'programsAt'>();
+    expectTypeOf<MidiIndex['controllerAt']>().toEqualTypeOf<
+      (type: ControllerType, controller: number | undefined, channel: number) => MidiEntry | undefined
+    >();
+    expectTypeOf<MidiIndex['programsAt']>().toEqualTypeOf<
+      (channel: number) => MidiIndex['programs'][number] | undefined
+    >();
+    expectTypeOf<keyof MidiEntry>().toEqualTypeOf<
+      'type' | 'controller' | 'name' | 'channels' | 'default' | 'target' | 'parameterId'
+    >();
+  });
+
+  it('the resolved movements and the pedal (sections 3.11, 3.12)', () => {
+    expectTypeOf<ResolvedSegment['controllers']>().toEqualTypeOf<readonly ResolvedController[]>();
+    expectTypeOf<ResolvedSegment['clears'][number]['kind']>().toEqualTypeOf<
+      'load_preset' | 'non_automatable_set' | 'program_change'
+    >();
+    expectTypeOf<keyof ResolvedController>().toEqualTypeOf<
+      'path' | 'target' | 'type' | 'controller' | 'channel' | 'startMs' | 'endMs' | 'from' | 'to' | 'defaultNumber' | 'name'
+    >();
+    expectTypeOf<keyof ControllerMovement>().toEqualTypeOf<
+      'path' | 'actionIndex' | 'eventIndex' | 'channel' | 'startMs' | 'endMs' | 'to' | 'entry'
+    >();
+    expectTypeOf<PedalTarget['end']>().toEqualTypeOf<
+      { readonly state: 'up' | 'down' } | { readonly state: 'lifted_in_group'; readonly atMs: number }
+    >();
+    expectTypeOf<ControllerFact['kind']>().toEqualTypeOf<
+      'pedal_down_at_end' | 'away_at_end' | 'past_end' | 'overlap' | 'ramp_at_clear' | 'away_at_clear'
+    >();
+    expectTypeOf<typeof resolveControllers>().toEqualTypeOf<
+      (movements: readonly ControllerMovement[], clears: readonly ControllerClear[]) => readonly ResolvedController[]
+    >();
+    expectTypeOf<typeof pedalTargets>().toEqualTypeOf<
+      (controllers: readonly ResolvedController[], midi: MidiIndex) => readonly PedalTarget[]
+    >();
+    expectTypeOf<typeof soundsUntil>().toEqualTypeOf<
+      (noteOffMs: number, channel: number, releaseMs: number, segmentEndMs: number, pedals: readonly PedalTarget[]) => number
+    >();
+    expectTypeOf<typeof controllerFacts>().toEqualTypeOf<
+      (controllers: readonly ResolvedController[], pedals: readonly PedalTarget[], clears: readonly ControllerClear[],
+        segmentEndMs: number) => readonly ControllerFact[]
     >();
   });
 });

@@ -40,6 +40,42 @@
       "type": "midi"
     },
     {
+      "action": "pitch_bend",
+      "supported": true,
+      "timingClass": "fixed",
+      "type": "midi"
+    },
+    {
+      "action": "mod_wheel",
+      "supported": true,
+      "timingClass": "fixed",
+      "type": "midi"
+    },
+    {
+      "action": "sustain_pedal",
+      "supported": true,
+      "timingClass": "fixed",
+      "type": "midi"
+    },
+    {
+      "action": "aftertouch",
+      "supported": true,
+      "timingClass": "fixed",
+      "type": "midi"
+    },
+    {
+      "action": "control_change",
+      "supported": true,
+      "timingClass": "fixed",
+      "type": "midi"
+    },
+    {
+      "action": "program_change",
+      "supported": true,
+      "timingClass": "fixed",
+      "type": "midi"
+    },
+    {
       "supported": true,
       "timingClass": "must_complete",
       "type": "load_preset"
@@ -210,16 +246,138 @@
     "waitMsMax": 60000,
     "waitMsMin": 1
   },
+  "midiControllers": [
+    {
+      "channels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ],
+      "default": 8192,
+      "name": "Pitch Bend",
+      "target": 1,
+      "type": "pitchBend"
+    },
+    {
+      "channels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ],
+      "controller": 1,
+      "default": 0,
+      "name": "Mod Wheel",
+      "target": 2,
+      "type": "controlChange"
+    },
+    {
+      "channels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ],
+      "controller": 64,
+      "default": 0,
+      "name": "Sustain Pedal",
+      "target": 3,
+      "type": "controlChange"
+    },
+    {
+      "channels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ],
+      "default": 0,
+      "name": "Channel Pressure",
+      "target": 5,
+      "type": "channelPressure"
+    }
+  ],
   "midiEventTypes": {
     "supported": [
       "noteOn",
-      "noteOff"
-    ],
-    "unsupported": [
+      "noteOff",
       "controlChange",
       "pitchBend"
-    ]
+    ],
+    "unsupported": []
   },
+  "midiPrograms": [
+    {
+      "channels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ],
+      "count": 8
+    }
+  ],
   "pages": [
     {
       "description": "The filter page.",
@@ -843,6 +1001,6 @@
   "snapshot": {
     "pluginId": "example_synth",
     "pluginVersion": "1.2.0.0",
-    "sha256": "66437772bd8ca62ae9e523f651f52770c2f6b907d50d1d28e677892a871825a4"
+    "sha256": "f88356cc48cdb6f7c76993ad64d9129afa50114809ef97b9c58876da8e4bc46c"
   }
 }

@@ -1,7 +1,7 @@
 #pragma once
 // Krate Demo fixture: the audio processor (specs/krate-demo-phase3 plan §3.3 "Sources", FR-003). Two parameters, gain
-// and bypass, applied to the audio only. Includes no presentation header, no transport library and no mutex header
-// (FR-003, checked by fixture-isolation.test.mjs).
+// and bypass, applied to the audio only; a program sets the gain (specs/krate-demo-phase25 FR-051). Includes no
+// presentation header, no transport library and no mutex header (FR-003, checked by fixture-isolation.test.mjs).
 
 #include "fixture_received_record.h"
 

@@ -1,5 +1,5 @@
 // The neutral example tree and the authoring test helper (specs/krate-demo-phase8/tasks.md T015; plan PD7 last bullet,
-// tasks.md correction 7): the ten example files written for the example snapshot, each at the 0 / 0 / 0 bar, and the
+// tasks.md correction 7): the sixteen example files written for the example snapshot, each at the 0 / 0 / 0 bar, and the
 // helper every later exporter case uses to copy the tree and to build the example `BuildPackInput`. The fixture
 // plugin's tree (specs/krate-demo-phase12/tasks.md T060): its names and kinds; authoring-presentation.test.ts
 // validates its files.
@@ -24,6 +24,12 @@ const NAMES = [
   'action-midi-play_chord.json',
   'action-midi-play_events.json',
   'action-midi-play_pattern.json',
+  'action-midi-pitch_bend.json',
+  'action-midi-mod_wheel.json',
+  'action-midi-sustain_pedal.json',
+  'action-midi-aftertouch.json',
+  'action-midi-control_change.json',
+  'action-midi-program_change.json',
   'action-load_preset.json',
   'action-capture_marker.json',
 ] as const;
@@ -54,7 +60,7 @@ function actionsOf(doc: Record<string, unknown>): Record<string, unknown>[] {
 }
 
 describe('the neutral example tree', () => {
-  it('the tree holds exactly the ten names', () => {
+  it('the tree holds exactly the sixteen names', () => {
     const entries = fs.readdirSync(TREE, { withFileTypes: true });
     expect(sorted(entries.map((e) => e.name))).toEqual(sorted(NAMES));
     for (const entry of entries) expect(entry.isFile(), `${entry.name} is a regular file`).toBe(true);
@@ -93,7 +99,7 @@ describe("the fixture plugin's example tree", () => {
   const FIXTURE_TREE = path.join(FIXTURE_ROOT, 'fixture');
   const files = fs.readdirSync(FIXTURE_TREE, { withFileTypes: true });
 
-  it('holds the ten names of the neutral tree, the thirteen presentation kinds and a walkthrough that uses them', () => {
+  it('holds the sixteen names of the neutral tree, the thirteen presentation kinds and a walkthrough that uses them', () => {
     for (const entry of files) expect(entry.isFile(), `${entry.name} is a regular file`).toBe(true);
     expect(sorted(files.map((e) => e.name))).toEqual(sorted([
       ...NAMES,

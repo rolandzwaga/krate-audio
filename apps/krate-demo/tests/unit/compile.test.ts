@@ -10,16 +10,21 @@ import { describe, expect, it } from 'vitest';
 
 import { compile } from '../../src/engine/compile.ts';
 import type { CompiledDemo, CompiledSegment } from '../../src/engine/compile.ts';
-import type { WireParamEntry } from '../../src/host/protocol.ts';
+import type { WireControllerEntry, WireParamEntry } from '../../src/host/protocol.ts';
 import { rampPointStep } from '../../src/host/transitions.ts';
 import { readSnapshot } from '../../src/metadata/snapshot.ts';
 import { sha256Hex } from '../../src/project/hash.ts';
+import { indexCatalog } from '../../src/validator/catalog.ts';
+import { DEFAULT_RUN_CONFIGURATION } from '../../src/validator/host-profile.ts';
 import { LIMITS } from '../../src/validator/limits.ts';
 import type { ValidationReport } from '../../src/validator/report.ts';
 import { validateDemo } from '../../src/validator/gate.ts';
 import type { ValidationContext } from '../../src/validator/gate.ts';
 import { RULES } from '../../src/validator/rules.ts';
-import { DEMO_FILES_DIR, demoBytes, exampleContext, oneSegmentFile, readFixtureJson } from '../helpers/demo-files.ts';
+import { releaseModel, resolveSegment } from '../../src/validator/timeline.ts';
+import type { ResolvedController } from '../../src/validator/timeline.ts';
+import type { DemoFile } from '../../src/validator/types.ts';
+import { DEMO_FILES_DIR, demoBytes, exampleContext, exampleSnapshot, oneSegmentFile, readFixtureJson } from '../helpers/demo-files.ts';
 import { useTempDir } from '../helpers/temp-dir.ts';
 
 const tmp = useTempDir('krate-demo-p7-compile-');
@@ -291,6 +296,85 @@ describe('FR-051 and FR-053 the compiled segment', () => {
       { path: '/segments/0/actions/1', type: 'presentation', atMs: 0, sample: 0, timingClass: 'concurrent',
         presentation: { action: 'highlight', elementId: 'filter.cutoff_control', arguments: { style: 'demo_focus' } } },
     ]);
+  });
+});
+
+/** The entries of one resolved movement at 48 kHz: a ramp is a point every 64 samples, equal whole values left out. */
+function controllerEntries(c: ResolvedController): WireControllerEntry[] {
+  const entry = (sample: number, value: number): WireControllerEntry => {
+    if (c.type !== 'controlChange') return { sample, kind: c.type, channel: c.channel, value };
+    if (c.controller === undefined) throw new Error(`${c.path} has no controller number`);
+    return { sample, kind: c.type, channel: c.channel, controller: c.controller, value };
+  };
+  const start = at48k(c.startMs);
+  const length = at48k(c.endMs) - start;
+  const out: WireControllerEntry[] = [];
+  let last: number | undefined;
+  for (let offset = 0; offset < length; offset += 64) {
+    const value = Math.round(c.from + ((c.to - c.from) * offset) / length);
+    if (value !== last) out.push(entry(start + offset, value));
+    last = value;
+  }
+  return [...out, entry(start + length, c.to)];
+}
+
+describe('krate-demo-phase25 SC-014: the controller actions (T070)', () => {
+  const midi = (action: string, members: Record<string, unknown>): unknown => ({ type: 'midi', action, ...members });
+  const ACTIONS = [
+    note(60, 500),
+    midi('pitch_bend', { value: 16383, rampDurationMs: 400 }),
+    midi('sustain_pedal', { down: true }),
+    wait(400),
+    midi('pitch_bend', { value: 8192, rampDurationMs: 201 }),
+    midi('control_change', { controller: 1, value: 100, channel: 2 }),
+    midi('aftertouch', { value: 90, rampDurationMs: 300 }),
+    wait(333),
+    midi('mod_wheel', { value: 0, rampDurationMs: 100 }),
+    midi('aftertouch', { value: 0 }),
+    midi('sustain_pedal', { down: false }),
+    wait(500),
+    midi('program_change', { program: 5, channel: 3 }),
+    wait(300),
+    events([{ timeMs: 10, type: 'pitchBend', channel: 1, value: 9000 }, on(20, 48),
+      { timeMs: 50, type: 'pitchBend', channel: 1, value: 8192 }, off(200, 48)]),
+    wait(3000),
+  ];
+  const at = (j: number): string => `/segments/0/actions/${String(j)}`;
+
+  it('each action is a control or a program form; a second ramp starts where the first ended', async () => {
+    const { segment: s } = await compiledOf(oneSegmentFile(ACTIONS));
+    expect(s.midi.filter((m) => m.kind === 'control' || m.kind === 'program')).toEqual([
+      { kind: 'control', atMs: 0, type: 'pitchBend', value: 16383, ramp: { from: 8192, durationMs: 400 }, path: at(1) },
+      { kind: 'control', atMs: 0, type: 'controlChange', controller: 64, value: 127, path: at(2) },
+      { kind: 'control', atMs: 400, type: 'pitchBend', value: 8192, ramp: { from: 16383, durationMs: 201 }, path: at(4) },
+      { kind: 'control', atMs: 400, type: 'controlChange', controller: 1, value: 100, channel: 2, path: at(5) },
+      { kind: 'control', atMs: 400, type: 'channelPressure', value: 90, ramp: { from: 0, durationMs: 300 }, path: at(6) },
+      // The wheel is one parameter on every channel: it starts where the control_change on channel 2 left it.
+      { kind: 'control', atMs: 733, type: 'controlChange', controller: 1, value: 0, ramp: { from: 100, durationMs: 100 }, path: at(8) },
+      { kind: 'control', atMs: 733, type: 'channelPressure', value: 0, path: at(9) },
+      { kind: 'control', atMs: 733, type: 'controlChange', controller: 64, value: 0, path: at(10) },
+      { kind: 'program', atMs: 1233, program: 5, channel: 3, path: at(12) },
+    ]);
+    expect(s.midi).toHaveLength(11);
+  });
+
+  it("dry.controllers has every controller entry at the resolver's times, dry.notes the notes only", async () => {
+    const doc = oneSegmentFile(ACTIONS);
+    const { segment: s } = await compiledOf(doc);
+    const source = (doc as unknown as DemoFile).segments[0];
+    if (source === undefined) throw new Error('no segment');
+    const resolved = resolveSegment(source, 0, indexCatalog(exampleSnapshot()), releaseModel(DEFAULT_RUN_CONFIGURATION, undefined));
+    expect(resolved.controllers).toHaveLength(10);
+    const program: WireControllerEntry = { sample: at48k(1233), kind: 'programChange', channel: 3, program: 5 };
+    expect(s.dry.controllers).toEqual(
+      [...resolved.controllers.flatMap(controllerEntries), program].sort((a, b) => Number(a.sample) - Number(b.sample)));
+    expect(s.dry.notes).toEqual([
+      { sample: 0, kind: 'noteOn', channel: 0, note: 60, velocity: 100 },
+      { sample: at48k(500), kind: 'noteOff', channel: 0, note: 60 },
+      { sample: at48k(1553), kind: 'noteOn', channel: 0, note: 48, velocity: 100 },
+      { sample: at48k(1733), kind: 'noteOff', channel: 0, note: 48 },
+    ]);
+    expect(leavesNoNoteOn(s)).toBe(true);
   });
 });
 

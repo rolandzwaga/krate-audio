@@ -1,0 +1,39 @@
+{
+  "$target": "response",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "id": 5,
+  "result": {
+    "parameters": [
+      {
+        "index": 0,
+        "id": 0,
+        "title": "Gain",
+        "shortTitle": "Gain",
+        "units": "dB",
+        "stepCount": 0,
+        "defaultNormalizedValue": 0.5,
+        "unitId": 0,
+        "flags": 1,
+        "canAutomate": true,
+        "isReadOnly": false,
+        "isWrapAround": false,
+        "isList": false,
+        "isHidden": false,
+        "isProgramChange": false,
+        "isBypass": false,
+        "value": 0.5,
+        "valueString": "0.0"
+      }
+    ],
+    "midi": {
+      "controllers": [
+        { "kind": "controlChange", "controller": 1, "channel": 0, "id": 3, "default": 0 },
+        { "kind": "controlChange", "controller": 127, "channel": 15, "id": 4000000000, "default": 127 },
+        { "kind": "pitchBend", "channel": 0, "id": 2, "default": 8192 },
+        { "kind": "channelPressure", "channel": 0, "id": 5, "default": 0 }
+      ],
+      "programs": [{ "channel": 0, "id": 6, "count": 8 }]
+    }
+  }
+}

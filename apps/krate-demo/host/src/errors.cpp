@@ -28,6 +28,7 @@ int codeOf(HostErrorName name) noexcept
     case HostErrorName::InvalidConfiguration: return -32020;
     case HostErrorName::PresentationNotSupported: return -32021;
     case HostErrorName::PresentationTransportFailed: return -32022;
+    case HostErrorName::ControllerNotMapped: return -32023;
     case HostErrorName::InvalidParams: return kRpcInvalidParams;
     }
     return kRpcInternalError; // unreachable for a valid enumerator
@@ -58,6 +59,7 @@ std::string_view nameOf(HostErrorName name) noexcept
     case HostErrorName::InvalidConfiguration: return "invalid_configuration";
     case HostErrorName::PresentationNotSupported: return "presentation_not_supported";
     case HostErrorName::PresentationTransportFailed: return "presentation_transport_failed";
+    case HostErrorName::ControllerNotMapped: return "controller_not_mapped";
     case HostErrorName::InvalidParams: return "invalid_params";
     }
     return {}; // unreachable for a valid enumerator

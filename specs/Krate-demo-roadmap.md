@@ -96,6 +96,9 @@ Q2, Q3, Q5, Q12 or Q15 with a measurement; its decision record says whether each
 - 2026-12-13 **Q15.** *What may a demo file do with a parameter that is writable but not flagged automatable
   (Profundum 1001)?* (repo survey) An instant set at an action boundary, if Phase 1 shows the plugin and its UI
   follow; ramps on such a parameter are refused. [Phases 1, 6, 7]
+- 2026-12-26 **Q15, addition (Phase 25, FR-057).** Q15 covers parameter actions only: a controller may be ramped
+  whatever its target's flags are. This is a reading of Q15, taken under the user's blanket approval of 2026-12-25 and
+  not a specific ruling; the user can still overrule it. [Phase 25]
 - 2026-12-13 **Q16.** *Which LLM provider is implemented first behind the planner adapter?* (repo survey) Does not
   apply under S1: the application calls no model. Which LLM writes the files is the user's choice, outside the
   application. [none]

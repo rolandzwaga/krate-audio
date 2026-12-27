@@ -1,7 +1,8 @@
 // The real metadata generator on the fixture plugin (specs/krate-demo-phase6/spec.md FR-071; the native halves of
 // SC-008, SC-013 and SC-017; plan.md section 7.3 row `metadata-fixture.test.ts` and "Planted copies keep a valid preset
 // root"; tasks.md T032), and the presentation schema it stores (specs/krate-demo-phase12/spec.md FR-018, FR-058 to
-// FR-060, SC-009; tasks.md T040).
+// FR-060, SC-009; tasks.md T040), and what the plugin listens to (specs/krate-demo-phase25/spec.md FR-041, FR-042,
+// SC-011; tasks.md T040).
 //
 // OPT-IN: collected only by vitest.host.config.ts (`npm run test:host -- tests/host-real/metadata-fixture.test.ts`),
 // never by the gate (vitest.config.ts includes tests/unit/ only). Run by T052's opt-in step (plan section 8.4) and CI
@@ -24,7 +25,9 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { openHostSession } from '../../src/host/index.ts';
 import type { HostAdapter, ParameterDumpEntry } from '../../src/host/index.ts';
 import { createMetadataProvider, MetadataError } from '../../src/metadata/index.ts';
-import type { DemoParameter, DriftFinding, GenerateResult, Sidecar, Snapshot } from '../../src/metadata/index.ts';
+import type {
+  DemoParameter, DriftFinding, GenerateResult, Sidecar, Snapshot, SnapshotMidi,
+} from '../../src/metadata/index.ts';
 import { DEFAULT_PATTERN_DIR } from '../../src/metadata/patterns.ts';
 import { serializeSnapshot } from '../../src/metadata/snapshot.ts';
 import { requireRealHostEnv, useRealHostTempDir } from './real-host-env.ts';
@@ -34,6 +37,11 @@ const HOST_EXE = envValue('KRATE_DEMO_HOST_EXE');
 const FIXTURE_VST3 = envValue('KRATE_DEMO_FIXTURE_VST3');
 
 const FIXTURE_SIDECAR = fileURLToPath(new URL('../fixtures/metadata/fixture-sidecar.json', import.meta.url));
+
+/** The committed snapshot of the fixture plugin; a difference means that it is out of date: generate it again. */
+const COMMITTED_SNAPSHOT = fileURLToPath(
+  new URL('../fixtures/demo-files/fixture-reference/plugin-metadata.json', import.meta.url),
+);
 
 /** Another valid 32-hex class ID: Profundum's processor (plugins/profundum/src/plugin_ids.h:107). */
 const OTHER_CLASS_ID = '94C64960F7E844BEB439A0F395AF84C9';
@@ -53,6 +61,24 @@ const FIXTURE_CAPABILITIES = [
   'tab_selection', 'popup_control', 'panel_expansion', 'highlighting', 'tooltip_control', 'scroll_to_element',
   'state_inspection', 'state_restoration', 'async_completion', 'event_notifications',
 ];
+
+/** The channels fixture_controller.cpp `getMidiControllerAssignment` and `getUnitByBus` answer for: 0 to 14, not 15. */
+const FIXTURE_CHANNELS = Array.from({ length: 15 }, (_, channel) => channel);
+
+/** What the fixture listens to (specs/krate-demo-phase25/plan.md section 3.15), as the snapshot says it. */
+const FIXTURE_MIDI: SnapshotMidi = {
+  controllers: [
+    { type: 'pitchBend', name: 'Pitch Bend', channels: FIXTURE_CHANNELS, default: 8192, target: 1 },
+    { type: 'controlChange', controller: 1, name: 'Mod Wheel', channels: FIXTURE_CHANNELS, default: 0, target: 2 },
+    {
+      type: 'controlChange', controller: 7, name: 'Gain', channels: FIXTURE_CHANNELS, default: 127, target: 3,
+      parameterId: 'output.gain',
+    },
+    { type: 'controlChange', controller: 64, name: 'Sustain', channels: FIXTURE_CHANNELS, default: 0, target: 4 },
+    { type: 'channelPressure', name: 'Channel Pressure', channels: FIXTURE_CHANNELS, default: 0, target: 5 },
+  ],
+  programs: [{ channels: FIXTURE_CHANNELS, count: 8 }],
+};
 
 /** SC-017: the read-back tolerance of a continuous parameter. */
 const READBACK_TOLERANCE = 1e-6;
@@ -259,6 +285,27 @@ describe('metadata generator on the real fixture (FR-071)', () => {
       expect(events, session).toContain('load');
       expect(events.filter((e) => typeof e === 'string' && e.startsWith('editor_')), session).toEqual([]);
     }
+  });
+
+  it('stores what the plugin listens to, as the committed snapshot has it, and reports it in two lines (Phase 25 SC-011)', async () => {
+    const { snapshot, report } = await generateFrom(FIXTURE_SIDECAR, 'work');
+    const { midi } = snapshot;
+
+    expect(midi).toStrictEqual(FIXTURE_MIDI);
+    // No ParamID: the table above has no such member, and none under another spelling is hidden in the text.
+    expect(JSON.stringify(midi)).not.toMatch(/vst|param_?id"|"id"/i);
+    const lines = report.split('\n');
+    const at = lines.findIndex((line) => line.startsWith('controllers: '));
+    expect(lines.slice(at, at + 2)).toEqual([
+      'controllers: pitchBend "Pitch Bend" (channels 0-14, rests at 8192), '
+        + 'controlChange 1 "Mod Wheel" (channels 0-14, rests at 0), '
+        + 'controlChange 7 "Gain" (channels 0-14, rests at 127), '
+        + 'controlChange 64 "Sustain" (channels 0-14, rests at 0), '
+        + 'channelPressure "Channel Pressure" (channels 0-14, rests at 0)',
+      'programs: 8 (channels 0-14)',
+    ]);
+    // Last: before the committed snapshot is made again, this is the one assertion that fails.
+    expect(midi).toEqual(provider.readSnapshot(COMMITTED_SNAPSHOT).midi);
   });
 
   it('two generations give byte-identical snapshots (SC-013)', async () => {

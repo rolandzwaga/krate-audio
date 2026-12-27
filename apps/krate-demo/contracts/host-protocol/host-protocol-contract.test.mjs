@@ -4,6 +4,8 @@
 // section 3.5 (payloads) and section 4 (contract layout, "No open object anywhere"). Phase 12 adds the eight
 // `presentation.*` methods and `presentation.events` (specs/krate-demo-phase12/plan.md sections 3.4, 4.2; SC-007,
 // FR-009, FR-012, FR-063); their documents are `$ref`s into contracts/presentation/, so those schemas are loaded too.
+// Phase 25 adds the controller and program entries, their returns, the `midi` member of the parameter list and
+// `controller_not_mapped` (specs/krate-demo-phase25/plan.md sections 4.2, 4.3; SC-016), and no method or notification.
 //
 // Layout: one `<stem>.schema.json` per method and notification (stem = the name with `.` -> `-`), `$id`
 // `urn:krate-demo:host-protocol:v1:<stem>`, `$defs.request` / `$defs.response` (methods) or `$defs.notification`;
@@ -14,10 +16,11 @@
 // instance path at which Ajv must report an error, so it cannot pass by failing for an unrelated reason. Both keys are
 // removed before validating.
 // Run, no network: npm run test:contracts (from apps/krate-demo).
-// Built-ins only (node:test, node:assert/strict, node:fs, node:path, node:module) and the package's own Ajv.
+// Built-ins only (node:test, node:assert/strict, node:crypto, node:fs, node:path, node:module) and the package's own Ajv.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -58,12 +61,17 @@ const PD3_NOTIFICATIONS = [
 
 // Plan section 4: "No schema defines x, y, left, top, right, bottom, rect or position" (FR-088, DS12).
 const POSITIONAL = new Set(['x', 'y', 'left', 'top', 'right', 'bottom', 'rect', 'position']);
+// Phase 25 FR-008: what a host with controllers and programs declares, in this order.
+const MIDI_KINDS = ['noteOn', 'noteOff', 'controlChange', 'pitchBend', 'channelPressure', 'programChange'];
 const TARGETS = new Set(['request', 'response', 'notification', 'error']);
-// The invalid fixtures tasks.md T010 names (directory/file), then those of Phase 12's T002.
+// The invalid fixtures tasks.md T010 names (directory/file), then those of Phase 12's T002 and Phase 25's T003.
 const REQUIRED_INVALID = [
   'common/unknown-method.json',
   'common/missing-protocol.json',
-  'schedule-upload/control-change.json',
+  'schedule-upload/control-change-controller-128.json',
+  'schedule-upload/control-change-without-controller.json',
+  'schedule-upload/pitch-bend-16384.json',
+  'schedule-upload/unknown-kind.json',
   'schedule-upload/value-1.5.json',
   'schedule-upload/param-without-transition.json',
   'process-start/negative-start.json',
@@ -80,6 +88,13 @@ const REQUIRED_INVALID = [
   'presentation-events/events-513.json',
   'presentation-events/dropped-0.json',
   'presentation-events/empty-without-dropped.json',
+  'schedule-upload/pitch-bend-with-controller.json',
+  'plugin-listParameters/midi-control-change-without-controller.json',
+  'plugin-listParameters/midi-pitch-bend-with-controller.json',
+  'transport-panic/returned-controller-extra-member.json',
+  'process-stop/returned-controller-extra-member.json',
+  'host-capabilities/control-change-supported.json',
+  'error/controller-not-mapped-without-channel.json',
 ];
 
 function stemOf(name) {
@@ -230,6 +245,13 @@ test('the lock file lists exactly the 34 methods and 11 notifications', () => {
     PD3_METHODS.map((m) => `${ID_PREFIX}${stemOf(m)}#/$defs/request`));
 });
 
+test('Phase 25 leaves the lock file as it was', () => {
+  // The SHA-256 of the committed file (LF; a Windows checkout may hold CRLF): no method and no notification is new.
+  const text = fs.readFileSync(LOCK_FILE, 'utf8').replaceAll('\r\n', '\n');
+  assert.equal(createHash('sha256').update(text, 'utf8').digest('hex'),
+    'c02d4254a45c6a089a7c0a7d7b430582a20eb2c47eb086d881e7b27af1676b0e');
+});
+
 test('every method and notification has its valid fixtures, and the named invalid ones exist', () => {
   const valid = listFixtures('valid');
   const invalid = listFixtures('invalid');
@@ -298,6 +320,122 @@ test('an old host (26 methods, rung 1) and a new one (34, rung 2) are both valid
     assert.deepEqual([...shapes].sort(), ['26 methods, rung 1', '34 methods, rung 2'], dir);
     assert.deepEqual(seen.find((c) => c.methods.length === 34).methods, PD3_METHODS, dir);
   }
+});
+
+/** The message of one valid fixture. */
+function validMessage(dir, file) {
+  const found = listFixtures('valid').find((f) => f.dir === dir && f.file === file);
+  assert.ok(found, `valid fixture ${dir}/${file} is missing`);
+  return splitFixture(found).message;
+}
+
+/** A copy of `object` that lacks the member `name`. */
+function omit(object, name) {
+  return Object.fromEntries(Object.entries(object).filter(([key]) => key !== name));
+}
+
+test('schedule.upload: one upload carries the four controller and program kinds, each number within its range', () => {
+  const message = validMessage('schedule-upload', 'controllers.json');
+  assert.deepEqual(message.params.entries.map((e) => e.kind).sort(),
+    ['channelPressure', 'controlChange', 'pitchBend', 'programChange']);
+  const validate = validatorFor('schedule-upload', 'request');
+  const accepts = (entry) => validate({ ...message, params: { baseSample: 0, entries: [entry] } });
+  const RANGES = {
+    controlChange: { controller: [0, 127], value: [0, 127], channel: [0, 15] },
+    pitchBend: { value: [0, 16383], channel: [0, 15] },
+    channelPressure: { value: [0, 127], channel: [0, 15] },
+    programChange: { program: [0, null], channel: [0, 15] }, // the count is the plugin's: the host checks it
+  };
+  for (const [kind, members] of Object.entries(RANGES)) {
+    const entry = { sample: 0, kind, ...Object.fromEntries(Object.keys(members).map((name) => [name, 0])) };
+    for (const [name, [min, max]] of Object.entries(members)) {
+      for (const value of [min, max ?? 1000]) {
+        assert.ok(accepts({ ...entry, [name]: value }), `${kind} ${name} ${value}: ${describeErrors(validate.errors)}`);
+      }
+      for (const value of [min - 1, ...(max === null ? [] : [max + 1]), 0.5]) {
+        assert.equal(accepts({ ...entry, [name]: value }), false, `${kind} ${name} ${value} was accepted`);
+        assert.ok(validate.errors.some((e) => e.instancePath === `/params/entries/0/${name}`),
+          `${kind} ${name} ${value}: ${describeErrors(validate.errors)}`);
+      }
+      // Only the channel may be left out: the host reads 0.
+      assert.equal(accepts(omit(entry, name)), name === 'channel', `${kind} without ${name}`);
+    }
+    assert.equal(accepts({ ...entry, note: 60 }), false, `${kind} with a foreign member was accepted`);
+  }
+});
+
+test('transport.panic and process.stop: returnedControllers is optional and lists closed {id, value} pairs', () => {
+  for (const [dir, bare] of [['transport-panic', 'response.json'], ['process-stop', 'response.json']]) {
+    assert.equal(validMessage(dir, bare).result.returnedControllers, undefined, `${dir}: the reply of an older host`);
+    const message = validMessage(dir, 'response-returned-controllers.json');
+    const validate = validatorFor(dir, 'response');
+    const accepts = (returnedControllers) => validate({ ...message, result: { ...message.result, returnedControllers } });
+    assert.ok(message.result.returnedControllers.length > 1, dir);
+    assert.ok(accepts([]), dir);
+    for (const bad of [{ id: 2 }, { value: 0.5 }, { id: -1, value: 0.5 }, { id: 2, value: 1.5 }]) {
+      assert.equal(accepts([bad]), false, `${dir}: ${JSON.stringify(bad)} was accepted`);
+    }
+  }
+});
+
+test('plugin.listParameters: midi is full, empty or absent; controller belongs to controlChange alone', () => {
+  assert.equal(validMessage('plugin-listParameters', 'response.json').result.midi, undefined);
+  assert.deepEqual(validMessage('plugin-listParameters', 'response-midi-empty.json').result.midi,
+    { controllers: [], programs: [] });
+  const message = validMessage('plugin-listParameters', 'response-midi.json');
+  const { midi } = message.result;
+  assert.deepEqual([...new Set(midi.controllers.map((c) => c.kind))].sort(), ['channelPressure', 'controlChange', 'pitchBend']);
+  assert.ok(midi.programs.length > 0);
+  const validate = validatorFor('plugin-listParameters', 'response');
+  const accepts = (changed) => validate({ ...message, result: { ...message.result, midi: changed } });
+  for (const controller of midi.controllers) {
+    for (const name of Object.keys(controller)) {
+      assert.equal(accepts({ ...midi, controllers: [omit(controller, name)] }), false,
+        `${controller.kind} without ${name} was accepted`);
+    }
+    const highest = controller.kind === 'pitchBend' ? 16383 : 127;
+    assert.ok(accepts({ ...midi, controllers: [{ ...controller, default: highest }] }), describeErrors(validate.errors));
+    assert.equal(accepts({ ...midi, controllers: [{ ...controller, default: highest + 1 }] }), false, controller.kind);
+    assert.equal(accepts({ ...midi, controllers: [{ ...controller, target: 1 }] }), false, controller.kind);
+  }
+  assert.equal(accepts({ controllers: [] }), false, 'midi without programs was accepted');
+  assert.equal(accepts({ programs: [] }), false, 'midi without controllers was accepted');
+  const [program] = midi.programs;
+  assert.equal(accepts({ ...midi, programs: [{ ...program, count: 1 }] }), false, 'a count of 1 was accepted');
+  assert.equal(accepts({ ...midi, programs: [{ ...program, name: 'x' }] }), false, 'a foreign program member was accepted');
+});
+
+test('midi of host.capabilities is the document of an older host or the six kinds, never a mix', () => {
+  const older = { supported: ['noteOn', 'noteOff'], unsupported: ['controlChange', 'pitchBend'] };
+  const newer = { supported: MIDI_KINDS, unsupported: [] };
+  assert.deepEqual(validMessage('host-capabilities', 'response.json').result.midi, older);
+  assert.deepEqual(validMessage('host-ready', 'ready.json').params.capabilities.midi, older);
+  assert.deepEqual(validMessage('host-ready', 'with-controllers.json').params.capabilities.midi, newer);
+  const message = validMessage('host-capabilities', 'with-controllers.json');
+  assert.deepEqual(message.result.midi, newer);
+  const validate = validatorFor('host-capabilities', 'response');
+  const accepts = (midi) => validate({ ...message, result: { ...message.result, midi } });
+  for (const whole of [older, newer]) assert.ok(accepts(whole), describeErrors(validate.errors));
+  for (const mixed of [
+    { ...newer, unsupported: older.unsupported },
+    { ...older, unsupported: [] },
+    { ...newer, supported: [...MIDI_KINDS].reverse() },
+    { ...newer, supported: MIDI_KINDS.slice(0, 5) },
+  ]) {
+    assert.equal(accepts(mixed), false, `${JSON.stringify(mixed)} was accepted`);
+  }
+});
+
+test('error -32023 is controller_not_mapped and names the kind and the channel', () => {
+  const message = validMessage('error', 'controller-not-mapped.json');
+  assert.equal(message.error.code, -32023);
+  const validate = validatorFor('common', 'error');
+  const accepts = (error) => validate({ ...message, error: { ...message.error, ...error } });
+  const { data } = message.error;
+  for (const kind of MIDI_KINDS.slice(2)) assert.ok(accepts({ data: { ...data, kind } }), kind);
+  assert.equal(accepts({ data: { ...data, kind: 'noteOn' } }), false, 'a note was accepted');
+  assert.equal(accepts({ data: { ...data, extra: 1 } }), false, 'a foreign member was accepted');
+  assert.equal(accepts({ code: -32022 }), false, 'the code of another name was accepted');
 });
 
 test('presentation.events: 512 events pass, 513 do not; empty only with dropped; the order rule is written down', () => {

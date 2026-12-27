@@ -1,6 +1,9 @@
 // What the host supports and the default run configuration (specs/krate-demo-phase7/plan.md section 3.4; spec DS13,
-// DS17). The values mirror contracts/host-protocol/host-capabilities.schema.json:51-52, :55, :61-62 (SC-017's test
-// asserts it). Both constants are deep-frozen at module load, so no caller can change the defaults every validation reads.
+// DS17). The values mirror contracts/host-protocol/host-capabilities.schema.json, its `midi` the second document there
+// (SC-017's test asserts it; specs/krate-demo-phase25/spec.md FR-008, FR-040). Both constants are deep-frozen
+// at module load, so no caller can change the defaults every validation reads.
+
+import type { ControllerType } from '../host/midi.ts';
 
 /** Freezes `value` and every object and array it reaches; returns it. */
 function deepFreeze<T>(value: T): T {
@@ -12,7 +15,8 @@ function deepFreeze<T>(value: T): T {
 }
 
 export interface HostProfile {
-  readonly midi: { readonly supported: readonly ('noteOn' | 'noteOff')[]; readonly unsupported: readonly ('controlChange' | 'pitchBend')[] };
+  readonly midi: { readonly supported: readonly ('noteOn' | 'noteOff' | ControllerType | 'programChange')[];
+    readonly unsupported: readonly ('controlChange' | 'pitchBend')[] };
   readonly sampleRates: readonly number[];
   readonly blockSize: { readonly min: number; readonly max: number };
   readonly presentationRung: 2;
@@ -20,7 +24,7 @@ export interface HostProfile {
 }
 
 export const HOST_PROFILE: HostProfile = deepFreeze({
-  midi: { supported: ['noteOn', 'noteOff'], unsupported: ['controlChange', 'pitchBend'] },
+  midi: { supported: ['noteOn', 'noteOff', 'controlChange', 'pitchBend', 'channelPressure', 'programChange'], unsupported: [] },
   sampleRates: [44100, 48000, 88200, 96000, 176400, 192000],
   blockSize: { min: 32, max: 4096 },
   presentationRung: 2,

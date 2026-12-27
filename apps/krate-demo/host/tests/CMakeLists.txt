@@ -45,6 +45,11 @@ add_executable(krate_demo_host_tests
     presentation_wait_test.cpp
     presentation_audio_test.cpp
     presentation_window_test.cpp
+    midi_mapping_test.cpp
+    midi_upload_test.cpp
+    midi_delivery_test.cpp
+    midi_return_test.cpp
+    run_table_test.cpp
     # PD13: FixtureTestAccess (the fixture's received record across the bundle boundary) and its support code.
     ${CMAKE_SOURCE_DIR}/apps/krate-demo/fixture-plugin/tests/fixture_test_access.cpp
     ${CMAKE_SOURCE_DIR}/apps/krate-demo/fixture-plugin/tests/fixture_test_support.cpp

@@ -16,7 +16,10 @@
 
 #include "base/source/fstreamer.h"
 #include "pluginterfaces/base/fstrdefs.h"
+#include "pluginterfaces/vst/ivstcomponent.h"
 #include "pluginterfaces/vst/ivsteditcontroller.h"
+#include "pluginterfaces/vst/ivstmidicontrollers.h"
+#include "pluginterfaces/vst/ivstunits.h"
 #include "vstgui/lib/cbuttonstate.h"
 #include "vstgui/lib/ccolor.h"
 #include "vstgui/lib/cdrawcontext.h"
@@ -373,6 +376,22 @@ tresult PLUGIN_API FixtureController::initialize(FUnknown* context) {
     parameters.addParameter(STR16("Bypass"), nullptr, 1, 0.0,
                             ParameterInfo::kCanAutomate | ParameterInfo::kIsBypass, static_cast<int32>(kBypassId));
 
+    // specs/krate-demo-phase25 FR-051. Hidden and writable on purpose, as Profundum's four (performance_params.h): the
+    // host reaches them through the MIDI mapping. The wheel and the pressure are not automatable, as there.
+    parameters.addParameter(STR16("Pitch Bend"), nullptr, 0, 0.5,
+                            ParameterInfo::kCanAutomate | ParameterInfo::kIsHidden, static_cast<int32>(kPitchBendId));
+    parameters.addParameter(STR16("Mod Wheel"), nullptr, 0, 0.0, ParameterInfo::kIsHidden,
+                            static_cast<int32>(kModWheelId));
+    parameters.addParameter(STR16("Sustain"), nullptr, 0, 0.0, ParameterInfo::kCanAutomate | ParameterInfo::kIsHidden,
+                            static_cast<int32>(kSustainId));
+    parameters.addParameter(STR16("Channel Pressure"), nullptr, 0, 0.0, ParameterInfo::kIsHidden,
+                            static_cast<int32>(kChannelPressureId));
+    addUnit(new Unit(STR16("Program"), kProgramUnitId));
+    parameters.addParameter(new RangeParameter(STR16("Program"), kProgramId, nullptr, 0.0,
+                                               static_cast<ParamValue>(kProgramStepCount), 0.0, kProgramStepCount,
+                                               ParameterInfo::kIsHidden | ParameterInfo::kIsProgramChange,
+                                               kProgramUnitId));
+
     uiThread_ = std::this_thread::get_id();
     uiCheck_.setUiThread(uiThread_);
     // The private base converts here, inside the class; make_unique could not convert it.
@@ -414,6 +433,46 @@ tresult PLUGIN_API FixtureController::setComponentState(IBStream* state) {
     setParamNormalized(kGainId, std::clamp(static_cast<ParamValue>(gain), 0.0, 1.0));   // plain 0..1 = normalized
     setParamNormalized(kBypassId, bypass != 0 ? 1.0 : 0.0);
     return kResultOk;
+}
+
+tresult PLUGIN_API FixtureController::setParamNormalized(ParamID tag, ParamValue value) {
+    const tresult result = EditControllerEx1::setParamNormalized(tag, value);
+    if (result == kResultTrue && tag == kProgramId)
+        return EditControllerEx1::setParamNormalized(kGainId, programGain(value));   // plain 0..1 = normalized
+    return result;
+}
+
+tresult PLUGIN_API FixtureController::getMidiControllerAssignment(int32 busIndex, int16 channel,
+                                                                  CtrlNumber midiControllerNumber, ParamID& id) {
+    if (busIndex != 0 || channel < 0 || channel >= kMappedChannelCount)
+        return kResultFalse;
+    switch (midiControllerNumber) {
+        case kCtrlModWheel:
+            id = kModWheelId;
+            return kResultTrue;
+        case kCtrlVolume:
+            id = kGainId;
+            return kResultTrue;
+        case kCtrlSustainOnOff:
+            id = kSustainId;
+            return kResultTrue;
+        case kAfterTouch:
+            id = kChannelPressureId;
+            return kResultTrue;
+        case kPitchBend:
+            id = kPitchBendId;
+            return kResultTrue;
+        default:
+            return kResultFalse;
+    }
+}
+
+tresult PLUGIN_API FixtureController::getUnitByBus(MediaType type, BusDirection dir, int32 busIndex, int32 channel,
+                                                   UnitID& unitId) {
+    if (type != kEvent || dir != kInput || busIndex != 0 || channel < 0 || channel >= kMappedChannelCount)
+        return kResultFalse;
+    unitId = kProgramUnitId;
+    return kResultTrue;
 }
 
 IPlugView* PLUGIN_API FixtureController::createView(FIDString name) {

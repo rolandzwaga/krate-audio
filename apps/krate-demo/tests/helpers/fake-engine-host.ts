@@ -39,7 +39,7 @@ import { readSnapshot } from '../../src/metadata/snapshot.ts';
 import type { Snapshot } from '../../src/metadata/types.ts';
 import { adapterMaps } from '../../src/metadata/views.ts';
 import { FakeHostCore } from './fake-host-core.ts';
-import type { FakeUpload } from './fake-host-core.ts';
+import type { FakeHostOptions, FakeUpload } from './fake-host-core.ts';
 import { fakeLauncher } from './fake-host-process.ts';
 import type { createFakeHostProcess } from './fake-host-process.ts';
 import { FakePresentation } from './fake-presentation.ts';
@@ -91,6 +91,10 @@ export interface FakeEngineHostOptions {
   readonly presentation?: FakePresentationOptions | ((session: number) => FakePresentationOptions | undefined);
   /** `presentation.rung` of the capabilities (default 2); 1 is a host built before Phase 12. */
   readonly rung?: 1 | 2;
+  /** What the plugin listens to (default: nothing), what a panic or a stop returns (default: none), a host before Phase 25. */
+  readonly midi?: NonNullable<FakeHostOptions['midi']>;
+  readonly returnedControllers?: NonNullable<FakeHostOptions['returnedControllers']>;
+  readonly olderHost?: boolean;
 }
 
 export interface FakeEngineSession {
@@ -108,6 +112,8 @@ export interface FakeEngineSession {
   readonly hung: boolean;
   /** The session's scripted Presentation API; null without one. */
   readonly presentation: FakePresentation | null;
+  /** Every `setProgram` call on the session's adapter, in order, answered or refused. */
+  readonly programs: readonly { readonly channel: number; readonly program: number }[];
   /** The notes sounding now. */
   soundingNotes(): readonly NoteRef[];
   /** The engine's state hash of the current state: SHA-256 of `<component sha256>\n<controller sha256>` (plan 3.5). */
@@ -253,6 +259,7 @@ class EngineSession implements FakeEngineSession {
   exited = false;
   hung = false;
   readonly presentation: FakePresentation | null;
+  readonly programs: { readonly channel: number; readonly program: number }[] = [];
 
   readonly #plan: Plan;
   readonly #initial: StateModel;
@@ -270,7 +277,7 @@ class EngineSession implements FakeEngineSession {
   constructor(plan: Plan, index: number) {
     this.#plan = plan;
     this.index = index;
-    const { rung, presentation } = plan.options;
+    const { rung, presentation, midi, returnedControllers, olderHost } = plan.options;
     const plugin = typeof presentation === 'function' ? presentation(index) : presentation;
     const scripted = plugin === undefined ? null : new FakePresentation(plugin, {
       clock: plan.clock,
@@ -285,6 +292,8 @@ class EngineSession implements FakeEngineSession {
     this.presentation = scripted;
     this.core = new FakeHostCore({
       dump: plan.dump, clock: plan.clock, ...(rung === undefined ? {} : { rung }),
+      ...(midi === undefined ? {} : { midi }), ...(returnedControllers === undefined ? {} : { returnedControllers }),
+      ...(olderHost === undefined ? {} : { olderHost }),
       ...(scripted === null ? {} : { onPresentation: (method, params) => scripted.handle(method, params) }),
     });
     for (const entry of plan.dump) this.#values.set(entry.id, entry.value);
@@ -371,7 +380,7 @@ class EngineSession implements FakeEngineSession {
       }
       case 'transport.panic':
         this.#sync();
-        this.core.reply(id, { released: this.#releaseAndDrop() });
+        this.core.reply(id, { released: this.#releaseAndDrop(), ...this.core.returned() });
         return 'none';
       case 'param.set': {
         const value = typeof params.value === 'number' ? params.value : 0;
@@ -705,8 +714,26 @@ export function fakeEngineHost(options: FakeEngineHostOptions = {}): FakeEngineH
     session.attach(fake.last());
     return child;
   };
+  const openHost = async (sessionOptions: HostSessionOptions): Promise<HostAdapter> => {
+    let opened: EngineSession | undefined;
+    const adapter = await openHostSession({
+      ...sessionOptions,
+      clock: plan.clock,
+      launcher: (exe, args, env) => {
+        const child = launcher(exe, args, env);
+        opened = sessions.at(-1);
+        return child;
+      },
+    });
+    const setProgram = adapter.setProgram.bind(adapter);
+    adapter.setProgram = async (channel, program) => {
+      opened?.programs.push({ channel, program });
+      await setProgram(channel, program);
+    };
+    return adapter;
+  };
   return {
-    openHost: (sessionOptions) => openHostSession({ ...sessionOptions, launcher, clock: plan.clock }),
+    openHost,
     launcher,
     sessions,
     spawns: fake.spawns,

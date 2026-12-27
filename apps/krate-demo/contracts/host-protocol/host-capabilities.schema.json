@@ -45,13 +45,27 @@
           "uniqueItems": true
         },
         "midi": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["supported", "unsupported"],
-          "properties": {
-            "supported": { "type": "array", "const": ["noteOn", "noteOff"] },
-            "unsupported": { "type": "array", "const": ["controlChange", "pitchBend"] }
-          }
+          "$comment": "First a host built before Phase 25, then this one (specs/krate-demo-phase25/spec.md FR-008; plan.md section 4.3).",
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["supported", "unsupported"],
+              "properties": {
+                "supported": { "type": "array", "const": ["noteOn", "noteOff"] },
+                "unsupported": { "type": "array", "const": ["controlChange", "pitchBend"] }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["supported", "unsupported"],
+              "properties": {
+                "supported": { "type": "array", "const": ["noteOn", "noteOff", "controlChange", "pitchBend", "channelPressure", "programChange"] },
+                "unsupported": { "type": "array", "const": [] }
+              }
+            }
+          ]
         },
         "sampleRates": { "type": "array", "const": [44100, 48000, 88200, 96000, 176400, 192000] },
         "blockSize": {

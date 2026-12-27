@@ -2,6 +2,8 @@
 // are built and written to a temporary folder as `export-pack` does it, and read back from there. The three documents are
 // the same bytes in both, the file lists differ only below `examples/`, the catalog holds the committed snapshot's
 // counts and the covering relation, and no file names a machine, a user or a drive path.
+// Seraphis listens to no controller and has no program (specs/krate-demo-phase25/tasks.md T073), so its pack has none of
+// Profundum's five controller examples.
 // The exporter refuses a plugin without examples; `packOf` turns that refusal into a failed assertion of each case.
 
 import * as fs from 'node:fs';
@@ -34,6 +36,16 @@ const SNAPSHOT_FILES: Readonly<Record<PluginId, string>> = {
 const DOCUMENTS = ['AUTHORING.md', 'FORMAT.md', 'demo-file.schema.json'];
 /** The two kinds that only a plugin with an expandable panel has. */
 const PANEL_EXAMPLES = ['action-presentation-collapse.json', 'action-presentation-expand.json'];
+/** The kinds that only a plugin that listens to controllers has (Phase 25 FR-045). */
+const MIDI_EXAMPLES = [
+  'action-midi-aftertouch.json',
+  'action-midi-control_change.json',
+  'action-midi-mod_wheel.json',
+  'action-midi-pitch_bend.json',
+  'action-midi-sustain_pedal.json',
+];
+/** The `midi` actions that need a controller or a program of the plugin. */
+const PLUGIN_MIDI_ACTIONS = ['aftertouch', 'control_change', 'mod_wheel', 'pitch_bend', 'program_change', 'sustain_pedal'];
 /** FR-012: what the open drawer covers, written out by hand. */
 const COVERED = [
   'cloud_view.blend',
@@ -138,9 +150,11 @@ describe('export-pack (the Seraphis pack beside the Profundum pack, T081)', () =
     expect(outside(packOf('seraphis'))).toEqual(expected);
   });
 
-  it("SC-011 the pack has the 23 examples: Profundum's 21, expand and collapse, byte for byte", () => {
+  it("SC-011 the pack has the 23 examples: Profundum's 26 without the five controller files, expand and collapse, byte for byte", () => {
     const seraphis = packOf('seraphis');
-    const shared = exampleNames(packOf('profundum'));
+    const profundum = exampleNames(packOf('profundum'));
+    expect(profundum).toHaveLength(26);
+    const shared = profundum.filter((name) => !MIDI_EXAMPLES.includes(name));
     expect(shared).toHaveLength(21);
     const names = exampleNames(seraphis);
     expect(names).toHaveLength(23);
@@ -149,6 +163,15 @@ describe('export-pack (the Seraphis pack beside the Profundum pack, T081)', () =
       const source = fs.readFileSync(path.join(EXAMPLES_ROOT, 'seraphis', name));
       expect(bytesOf(seraphis, `examples/${name}`).equals(source), name).toBe(true);
     }
+  });
+
+  it('FR-045 the catalog supports none of the six controller and program actions and lists no controller and no program', () => {
+    const catalog = seraphisCatalog();
+    const six = catalog.actions.filter((kind) => kind.type === 'midi' && PLUGIN_MIDI_ACTIONS.includes(kind.action ?? ''));
+    expect(six.map((kind) => kind.action ?? '').sort(ordinal)).toEqual(PLUGIN_MIDI_ACTIONS);
+    expect(six.filter((kind) => kind.supported)).toEqual([]);
+    expect(catalog.midiControllers).toEqual([]);
+    expect(catalog.midiPrograms).toEqual([]);
   });
 
   it('SC-011 the catalog has 107 parameters, 245 elements, 42 presets and 7 pages', () => {

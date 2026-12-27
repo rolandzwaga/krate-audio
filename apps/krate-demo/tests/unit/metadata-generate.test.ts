@@ -22,6 +22,7 @@ import { validateSnapshotShape } from '../../src/metadata/schemas.ts';
 import { serializeSnapshot } from '../../src/metadata/snapshot.ts';
 import type { Sidecar } from '../../src/metadata/types.ts';
 import { FakeHostCore } from '../helpers/fake-host-core.ts';
+import type { FakeHostMidi } from '../helpers/fake-host-core.ts';
 import { fakeLauncher } from '../helpers/fake-host-process.ts';
 import { listTree } from '../helpers/listing.ts';
 import { dumpEntry, presetBytes, writeJsonFile } from '../helpers/metadata-fixtures.ts';
@@ -67,6 +68,16 @@ function baseDump(overrides?: { gainValue?: number; bypassNames?: readonly strin
     dumpEntry({ id: PITCH_BEND, title: 'Pitch Bend', isHidden: true }),
   ];
 }
+
+/** Channels 0 to 14, listed by channel: controllers 11 and 7 on Gain, pitch bend on the hidden parameter, 2 programs. */
+const LISTENS: FakeHostMidi = {
+  controllers: Array.from({ length: 15 }, (_, channel) => [
+    { kind: 'controlChange' as const, controller: 11, channel, id: GAIN, default: 64 },
+    { kind: 'controlChange' as const, controller: 7, channel, id: GAIN, default: 64 },
+    { kind: 'pitchBend' as const, channel, id: PITCH_BEND, default: 8192 },
+  ]).flat(),
+  programs: Array.from({ length: 15 }, (_, channel) => ({ channel, id: BYPASS, count: 2 })),
+};
 
 function sidecar(): Sidecar {
   return {
@@ -224,6 +235,8 @@ interface SessionScript {
   readonly listed?: (core: FakeHostCore) => readonly ParameterDumpEntry[] | undefined;
   /** The host exits with a crash code instead of answering `param.get`. */
   readonly crashOnParamGet?: boolean;
+  /** What the plugin listens to (default: nothing). */
+  readonly midi?: FakeHostMidi;
   /** The plugin has the Presentation API and gives this schema (Phase 18 FR-011). */
   readonly schema?: PresentationSchemaDocument;
 }
@@ -268,7 +281,9 @@ function fakeHosts(scripts: readonly SessionScript[] = [{}]): FakeHosts {
       });
     });
     core.on('plugin.listParameters', (_params, id) => {
-      core.reply(id, { parameters: script.listed?.(core) ?? dump });
+      core.reply(id, {
+        parameters: script.listed?.(core) ?? dump, midi: script.midi ?? { controllers: [], programs: [] },
+      });
     });
     const { schema } = script;
     if (schema !== undefined) {
@@ -613,6 +628,8 @@ describe('generate(): the two-session generator (FR-020 to FR-039)', () => {
           `plugin: Fake Fixture (Krate Audio Test) class ${CLASS_ID} version 1.2.3`,
           'parameters: 3 (continuous 2, discrete 0, boolean 1, enumerated 0)',
           'hidden, left out: ParamID 3 "Pitch Bend"',
+          'controllers: none',
+          'programs: none',
           'pages 2, features 2, presets 2, hints 2, patterns 2',
           ...(leftOut ? [LEFT_OUT] : []),
           '',
@@ -629,6 +646,75 @@ describe('generate(): the two-session generator (FR-020 to FR-039)', () => {
 
     expect(serializeSnapshot(second.snapshot)).toBe(serializeSnapshot(first.snapshot));
     expect(second.report).toBe(first.report);
+  });
+
+  // Phase 25 FR-041, FR-042, SC-011 (specs/krate-demo-phase25/plan.md section 3.13).
+  describe('what the plugin listens to (Phase 25)', () => {
+    const CHANNELS = Array.from({ length: 15 }, (_, channel) => channel);
+
+    it('the snapshot holds it without a ParamID, and the report has one line each', async () => {
+      const tree = writeTree(temp.path);
+      const { snapshot, report } = await generate(options(tree, fakeHosts([{ midi: LISTENS }])));
+
+      expect(snapshot.midi).toStrictEqual({
+        controllers: [
+          { type: 'pitchBend', name: 'Pitch Bend', channels: CHANNELS, default: 8192, target: 1 },
+          {
+            type: 'controlChange', controller: 7, name: 'Gain', channels: CHANNELS, default: 64, target: 2,
+            parameterId: 'output.gain',
+          },
+          {
+            type: 'controlChange', controller: 11, name: 'Gain', channels: CHANNELS, default: 64, target: 2,
+            parameterId: 'output.gain',
+          },
+        ],
+        programs: [{ channels: CHANNELS, count: 2, parameterId: 'output.bypass' }],
+      });
+      expect(validateSnapshotShape(snapshot)).toEqual([]);
+      expect(report.split('\n').slice(2, 6)).toEqual([
+        'hidden, left out: ParamID 3 "Pitch Bend"',
+        'controllers: pitchBend "Pitch Bend" (channels 0-14, rests at 8192), '
+          + 'controlChange 7 "Gain" (channels 0-14, rests at 64), controlChange 11 "Gain" (channels 0-14, rests at 64)',
+        'programs: 2 (channels 0-14)',
+        'pages 2, features 2, presets 2, hints 2, patterns 2',
+      ]);
+    });
+
+    it('the report names gaps between channels, a single channel and more than one program list', async () => {
+      const tree = writeTree(temp.path);
+      const midi: FakeHostMidi = {
+        controllers: [
+          ...[0, 1, 2, 5, 7, 8].map((channel) => ({ kind: 'controlChange' as const, controller: 1, channel, id: GAIN, default: 0 })),
+          { kind: 'channelPressure', channel: 9, id: PITCH_BEND, default: 0 },
+        ],
+        programs: [{ channel: 0, id: BYPASS, count: 2 }, { channel: 3, id: PITCH_BEND, count: 8 }],
+      };
+      const { report } = await generate(options(tree, fakeHosts([{ midi }])));
+
+      expect(report.split('\n').slice(3, 5)).toEqual([
+        'controllers: controlChange 1 "Gain" (channels 0-2, 5, 7-8, rests at 0), '
+          + 'channelPressure "Pitch Bend" (channel 9, rests at 0)',
+        'programs: 2 (channel 0), 8 (channel 3)',
+      ]);
+    });
+
+    it('a plugin that listens to nothing: two empty lists, and "none" twice', async () => {
+      const tree = writeTree(temp.path);
+      const { snapshot, report } = await generate(options(tree, fakeHosts()));
+
+      expect(snapshot.midi).toStrictEqual({ controllers: [], programs: [] });
+      expect(report.split('\n').slice(3, 5)).toEqual(['controllers: none', 'programs: none']);
+    });
+
+    it("two generations byte-identical, whatever the order of the host's lists", async () => {
+      const tree = writeTree(temp.path);
+      const reversed = { controllers: [...LISTENS.controllers].reverse(), programs: [...LISTENS.programs].reverse() };
+      const first = await generate(options(tree, fakeHosts([{ midi: LISTENS }]), 'work-1'));
+      const second = await generate(options(tree, fakeHosts([{ midi: reversed }]), 'work-2'));
+
+      expect(serializeSnapshot(second.snapshot)).toBe(serializeSnapshot(first.snapshot));
+      expect(second.report).toBe(first.report);
+    });
   });
 
   it('reordered sidecar arrays give the same bytes', async () => {
@@ -735,6 +821,8 @@ describe('generate(): the two-session generator (FR-020 to FR-039)', () => {
         `plugin: Fake Fixture (Krate Audio Test) class ${CLASS_ID} version 1.2.3`,
         'parameters: 3 (continuous 2, discrete 0, boolean 1, enumerated 0)',
         'hidden, left out: ParamID 3 "Pitch Bend"',
+        'controllers: none',
+        'programs: none',
         'pages 2, features 2, presets 2, hints 2, patterns 2',
         'warning: output.bypass: value name "Off" appears 2 times',
         '',

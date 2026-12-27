@@ -38,10 +38,11 @@ const SCHEMAS = [
 const PRESENTATION_SCHEMA_FILES = ['element', 'get-presentation-capabilities', 'get-presentation-schema']
   .map((stem) => path.join(CONTRACT_DIR, '..', 'presentation', `${stem}.schema.json`));
 
-// `snapshot` was written before Phase 12 and has no `presentation`; it must stay valid as it is.
+// `snapshot` was written before Phase 12 and has no `presentation` and no `midi`; it must stay valid as it is.
 const FIXTURES = {
   snapshot: { file: 'snapshot.json', id: SNAPSHOT_ID },
   snapshotWithPresentation: { file: 'snapshot-with-presentation.json', id: SNAPSHOT_ID },
+  snapshotWithMidi: { file: 'snapshot-with-midi.json', id: SNAPSHOT_ID },
   authoring: { file: 'authoring-view.json', id: AUTHORING_ID },
   sidecar: { file: 'sidecar.json', id: SIDECAR_ID },
 };
@@ -275,6 +276,40 @@ const PRESENTATION_ROWS = [
     instancePath: '/presentation' },
 ].map((row) => ({ ...row, name: `snapshot presentation: ${row.name}`, fixture: 'snapshotWithPresentation' }));
 
+// The snapshot's `midi` (Phase 25 FR-041, SC-016), closed at every level: no ParamID has a place in it.
+const MIDI_CONTROLLER = '/midi/controllers/0';
+const MIDI_PROGRAM = '/midi/programs/0';
+const MIDI_ROWS = [
+  { name: 'programs with count 1', pointer: `${MIDI_PROGRAM}/count`, value: 1, keyword: 'minimum',
+    instancePath: `${MIDI_PROGRAM}/count` },
+  { name: 'a controller on channel 16', pointer: `${MIDI_CONTROLLER}/channels/0`, value: 16, keyword: 'maximum',
+    instancePath: `${MIDI_CONTROLLER}/channels/0` },
+  { name: 'programs on channel 16', pointer: `${MIDI_PROGRAM}/channels/0`, value: 16, keyword: 'maximum',
+    instancePath: `${MIDI_PROGRAM}/channels/0` },
+  { name: 'a channel listed twice', pointer: `${MIDI_CONTROLLER}/channels`, value: [3, 3], keyword: 'uniqueItems',
+    instancePath: `${MIDI_CONTROLLER}/channels` },
+  { name: 'no channel', pointer: `${MIDI_CONTROLLER}/channels`, value: [], keyword: 'minItems',
+    instancePath: `${MIDI_CONTROLLER}/channels` },
+  { name: 'target 0', pointer: `${MIDI_CONTROLLER}/target`, value: 0, keyword: 'minimum',
+    instancePath: `${MIDI_CONTROLLER}/target` },
+  { name: 'controller 128', pointer: '/midi/controllers/1/controller', value: 128, keyword: 'maximum',
+    instancePath: '/midi/controllers/1/controller' },
+  { name: 'default 16384', pointer: `${MIDI_CONTROLLER}/default`, value: 16384, keyword: 'maximum',
+    instancePath: `${MIDI_CONTROLLER}/default` },
+  { name: 'an unknown type', pointer: `${MIDI_CONTROLLER}/type`, value: 'polyPressure', keyword: 'enum',
+    instancePath: `${MIDI_CONTROLLER}/type` },
+  { name: 'an empty name', pointer: `${MIDI_CONTROLLER}/name`, value: '', keyword: 'minLength',
+    instancePath: `${MIDI_CONTROLLER}/name` },
+  { name: 'no controller list', pointer: '/midi/controllers', remove: true, keyword: 'required', instancePath: '/midi' },
+  { name: 'no program list', pointer: '/midi/programs', remove: true, keyword: 'required', instancePath: '/midi' },
+  { name: 'a third member', pointer: '/midi/notes', value: [], keyword: 'additionalProperties', instancePath: '/midi' },
+  { name: 'a controller with a ParamID', pointer: `${MIDI_CONTROLLER}/vstId`, value: 3, keyword: 'additionalProperties',
+    instancePath: MIDI_CONTROLLER },
+  { name: 'programs with a ParamID', pointer: `${MIDI_PROGRAM}/id`, value: 6, keyword: 'additionalProperties',
+    instancePath: MIDI_PROGRAM },
+  { name: 'null, no way to say "listens to nothing"', pointer: '/midi', value: null, keyword: 'type', instancePath: '/midi' },
+].map((row) => ({ ...row, name: `snapshot midi: ${row.name}`, fixture: 'snapshotWithMidi' }));
+
 const MUTATIONS = [
   ...plantRows(),
   ...parameterRows('authoring', ''),
@@ -283,6 +318,7 @@ const MUTATIONS = [
   ...pronunciationRows(),
   ...coveredElementsRows(),
   ...PRESENTATION_ROWS,
+  ...MIDI_ROWS,
   { name: 'snapshot: schemaVersion 2', fixture: 'snapshot', pointer: '/schemaVersion', value: 2, keyword: 'const',
     instancePath: '/schemaVersion' },
   { name: 'sidecar: schemaVersion 2', fixture: 'sidecar', pointer: '/schemaVersion', value: 2, keyword: 'const',
@@ -306,6 +342,10 @@ const MUTATIONS = [
 ];
 
 const VALID_VARIANTS = [
+  { name: 'snapshot: midi with two empty lists, a plugin that listens to nothing (Phase 25 FR-041)', fixture: 'snapshot',
+    pointer: '/midi', value: { controllers: [], programs: [] } },
+  { name: 'snapshot: programs with a parameterId (Phase 25 FR-041)', fixture: 'snapshotWithMidi',
+    pointer: `${MIDI_PROGRAM}/parameterId`, value: 'output.bypass' },
   { name: 'snapshot: scenarioHints [] (SC-007)', fixture: 'snapshot', pointer: '/authoring/scenarioHints', value: [] },
   { name: 'sidecar: scenarioHints [] (SC-007)', fixture: 'sidecar', pointer: '/scenarioHints', value: [] },
   { name: 'authoring view: a 64-emoji name (code points, PD12)', fixture: 'authoring', pointer: `${PARAMETER}/name`,
@@ -405,6 +445,14 @@ test('the two snapshot fixtures differ in `presentation` only (Phase 12 FR-018)'
   assert.ok(presentation.schema.elements.length > 0, 'no element');
   const old = fixture('snapshot');
   assert.equal('presentation' in old, false);
+  assert.deepEqual(rest, old);
+});
+
+test('the snapshot fixture with `midi` differs from the old one in that member only (Phase 25 FR-041)', () => {
+  const { midi, ...rest } = fixture('snapshotWithMidi');
+  assert.ok(midi.controllers.length > 0 && midi.programs.length > 0, 'an empty list');
+  const old = fixture('snapshot');
+  assert.equal('midi' in old, false);
   assert.deepEqual(rest, old);
 });
 

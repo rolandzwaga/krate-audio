@@ -2,7 +2,21 @@
 // parameters, presets, pages, features and patterns (src/metadata/types.ts:99-115); `allIds` also holds the scenario
 // hints, for `{ catalog }` references.
 
-import type { DemoFeature, DemoParameter, DemoPattern, Snapshot } from '../metadata/types.ts';
+import type { ControllerType } from '../host/midi.ts';
+import type { DemoFeature, DemoParameter, DemoPattern, Snapshot, SnapshotMidi } from '../metadata/types.ts';
+
+/** One controller the plugin listens to (specs/krate-demo-phase25/plan.md section 3.10). */
+export interface MidiEntry {
+  readonly type: ControllerType; readonly controller?: number; readonly name: string; readonly channels: ReadonlySet<number>;
+  readonly default: number; readonly target: number; readonly parameterId?: string;
+}
+export interface MidiIndex {
+  readonly known: boolean;                                                     // false: the snapshot has no midi member
+  readonly controllers: readonly MidiEntry[];
+  readonly programs: readonly { readonly channels: ReadonlySet<number>; readonly count: number; readonly parameterId?: string }[];
+  controllerAt(type: ControllerType, controller: number | undefined, channel: number): MidiEntry | undefined;
+  programsAt(channel: number): MidiIndex['programs'][number] | undefined;
+}
 
 export interface CatalogIndex {
   readonly pluginId: string; readonly pluginVersion: string;
@@ -10,6 +24,21 @@ export interface CatalogIndex {
   readonly pages: ReadonlySet<string>; readonly features: ReadonlyMap<string, DemoFeature>;
   readonly patterns: ReadonlyMap<string, DemoPattern>; readonly allIds: ReadonlySet<string>; // for { catalog } references
   readonly vstIdOf: ReadonlyMap<string, number>;   // snapshot.adapter.parameters (src/metadata/types.ts:92-95)
+  readonly midi: MidiIndex;
+}
+
+/** The snapshot's `midi` member; without one nothing is known and nothing is found. */
+function indexMidi(midi: SnapshotMidi | undefined): MidiIndex {
+  const controllers: readonly MidiEntry[] = (midi?.controllers ?? []).map((c) => ({ ...c, channels: new Set(c.channels) }));
+  const programs: MidiIndex['programs'] = (midi?.programs ?? []).map((p) => ({ ...p, channels: new Set(p.channels) }));
+  return {
+    known: midi !== undefined,
+    controllers,
+    programs,
+    controllerAt: (type, controller, channel) =>
+      controllers.find((c) => c.type === type && c.controller === controller && c.channels.has(channel)),
+    programsAt: (channel) => programs.find((p) => p.channels.has(channel)),
+  };
 }
 
 export function indexCatalog(snapshot: Snapshot): CatalogIndex {
@@ -38,6 +67,7 @@ export function indexCatalog(snapshot: Snapshot): CatalogIndex {
     patterns,
     allIds,
     vstIdOf,
+    midi: indexMidi(snapshot.midi),
   };
 }
 

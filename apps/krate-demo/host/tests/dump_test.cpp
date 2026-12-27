@@ -1,5 +1,5 @@
 // Krate Demo host tests: the parameter dump (specs/krate-demo-phase5 tasks.md T024; plan §7.1 rows SC-003, DS13,
-// SC-037; spec FR-030, FR-061, DS13). The fixture's two parameters (fixture_controller.cpp:234-237) and the test
+// SC-037; spec FR-030, FR-061, DS13). The fixture's seven parameters (FixtureController::initialize) and the test
 // double's (DS15, defaultTestDoubleParams) as their controllers report them. Red until G6: the scaffold fixture answers
 // no request.
 
@@ -101,7 +101,7 @@ TEST_CASE("KrateDemoHost_DumpsFixtureParameters", "[krate-demo][host][dump]")
     HostSessionFixture fx("DumpsFixtureParameters");
     fx.loadFixture();
     const nlohmann::json parameters = listParameters(fx);
-    REQUIRE(parameters.size() == 2);
+    REQUIRE(parameters.size() == 7);
 
     // fixture_controller.cpp:234-235: RangeParameter "Gain", 0..1, default 1.0, continuous, kCanAutomate.
     const nlohmann::json* gain = findById(parameters, Krate::DemoFixture::kGainId);
@@ -129,6 +129,58 @@ TEST_CASE("KrateDemoHost_DumpsFixtureParameters", "[krate-demo][host][dump]")
     REQUIRE(bypass->contains("valueStrings"));
     CHECK(bypass->at("valueStrings").size() == 2);
     CHECK_FALSE(bypass->contains("valueStringsOmitted"));
+
+    // The five hidden parameters (specs/krate-demo-phase25 FR-051), every field.
+    struct HiddenParameter {
+        std::int64_t id;
+        std::string title;
+        std::int64_t flags;
+        std::int64_t stepCount;
+        std::int64_t unitId;
+        double defaultValue;
+    };
+    constexpr std::int64_t kHidden = ParameterInfo::kIsHidden;
+    constexpr std::int64_t kHiddenAutomatable = ParameterInfo::kIsHidden | ParameterInfo::kCanAutomate;
+    constexpr std::int64_t kHiddenProgram = ParameterInfo::kIsHidden | ParameterInfo::kIsProgramChange;
+    const std::vector<HiddenParameter> hiddenParameters{
+        {.id = Krate::DemoFixture::kPitchBendId, .title = "Pitch Bend", .flags = kHiddenAutomatable, .stepCount = 0,
+         .unitId = 0, .defaultValue = 0.5},
+        {.id = Krate::DemoFixture::kModWheelId, .title = "Mod Wheel", .flags = kHidden, .stepCount = 0, .unitId = 0,
+         .defaultValue = 0.0},
+        {.id = Krate::DemoFixture::kSustainId, .title = "Sustain", .flags = kHiddenAutomatable, .stepCount = 0,
+         .unitId = 0, .defaultValue = 0.0},
+        {.id = Krate::DemoFixture::kChannelPressureId, .title = "Channel Pressure", .flags = kHidden, .stepCount = 0,
+         .unitId = 0, .defaultValue = 0.0},
+        {.id = Krate::DemoFixture::kProgramId, .title = "Program", .flags = kHiddenProgram, .stepCount = 7,
+         .unitId = 1, .defaultValue = 0.0},
+    };
+    for (const HiddenParameter& expected : hiddenParameters) {
+        INFO("parameter " << expected.title);
+        const nlohmann::json* entry = findById(parameters, expected.id);
+        REQUIRE(entry != nullptr);
+        const bool automatable = (expected.flags & ParameterInfo::kCanAutomate) != 0;
+        const bool program = (expected.flags & ParameterInfo::kIsProgramChange) != 0;
+        CHECK(entry->value("title", std::string{}) == expected.title);
+        CHECK(entry->value("shortTitle", std::string{"(none)"}).empty());
+        CHECK(entry->value("units", std::string{"(none)"}).empty());
+        CHECK(entry->value("flags", std::int64_t{-1}) == expected.flags);
+        CHECK(entry->value("canAutomate", !automatable) == automatable);
+        CHECK(entry->value("isHidden", false));
+        CHECK(entry->value("isProgramChange", !program) == program);
+        CHECK_FALSE(entry->value("isReadOnly", true));
+        CHECK_FALSE(entry->value("isWrapAround", true));
+        CHECK_FALSE(entry->value("isList", true));
+        CHECK_FALSE(entry->value("isBypass", true));
+        CHECK(entry->value("stepCount", std::int64_t{-1}) == expected.stepCount);
+        CHECK(entry->value("unitId", std::int64_t{-1}) == expected.unitId);
+        CHECK(closeTo(entry->value("defaultNormalizedValue", -1.0), expected.defaultValue));
+        CHECK(closeTo(entry->value("value", -1.0), expected.defaultValue));
+        CHECK_FALSE(entry->value("valueString", std::string{}).empty());
+        CHECK_FALSE(entry->contains("valueStringsOmitted"));
+        CHECK(entry->contains("valueStrings") == program);
+        if (program)
+            CHECK(entry->at("valueStrings") == nlohmann::json::array({"0", "1", "2", "3", "4", "5", "6", "7"}));
+    }
 
     // index is the position getParameterInfo was asked for.
     for (std::size_t i = 0; i < parameters.size(); ++i)

@@ -1,7 +1,8 @@
 // The generator (specs/krate-demo-phase6/plan.md section 3.16; FR-020 to FR-039, FR-050): sidecar, patterns, presets,
 // the dump session, the join, the sampling session, the snapshot and the report. It writes nothing itself: the two
 // host sessions write their records and host logs in `<workDir>/dump` and `<workDir>/sampling` (FR-020). Phase 12 adds the
-// plugin's presentation schema, asked for in the dump session (specs/krate-demo-phase12/plan.md section 3.7).
+// plugin's presentation schema, asked for in the dump session (specs/krate-demo-phase12/plan.md section 3.7); Phase 25 adds
+// what the plugin listens to (specs/krate-demo-phase25/plan.md section 3.13).
 
 import * as path from 'node:path';
 
@@ -14,7 +15,9 @@ import type {
   ParameterDumpEntry,
   ParameterIdMap,
   PluginInfo,
+  PluginMidi,
 } from '../host/index.ts';
+import { olderHostError } from '../host/errors.ts';
 import type { RefusedAnswer } from '../host/errors.ts';
 import type { HostLauncher } from '../host/launcher.ts';
 import type { SeedFile, VstParamId } from '../host/types.ts';
@@ -25,6 +28,7 @@ import { MetadataError } from './errors.ts';
 import type { DriftFinding } from './errors.ts';
 import { joinParameters } from './join.ts';
 import type { JoinedParameter } from './join.ts';
+import { snapshotMidi } from './midi.ts';
 import { loadPatterns } from './patterns.ts';
 import { presentationProblems } from './presentation-check.ts';
 import { schemaRefusal } from './presentation-refusal.ts';
@@ -44,6 +48,7 @@ import type {
   ParameterType,
   Sidecar,
   Snapshot,
+  SnapshotMidi,
   SnapshotPresentation,
 } from './types.ts';
 
@@ -172,9 +177,20 @@ async function presentationOf(session: HostAdapter, pluginId: string): Promise<S
   return { capabilities: answer.capabilities, schema: schema.value };
 }
 
+/**
+ * What the plugin listens to (Phase 25 FR-041). A host that does not say is too old: two empty lists would claim that the
+ * plugin listens to nothing.
+ */
+async function pluginMidiOf(session: HostAdapter): Promise<PluginMidi> {
+  const midi = await session.pluginMidi();
+  if (midi !== undefined) return midi;
+  throw olderHostError((await session.capabilities()).hostVersion, 'report what the plugin listens to');
+}
+
 interface DumpSession {
   readonly dump: readonly ParameterDumpEntry[];
   readonly info: PluginInfo;
+  readonly pluginMidi: PluginMidi;
   readonly presentation: SnapshotPresentation | undefined;
 }
 
@@ -183,7 +199,8 @@ async function dumpSession(options: GenerateOptions, { id, classId }: Sidecar['p
   try {
     return await inSession(sessionOptions(options, classId, { entries: [] }, 'dump'), async (session) => {
       const dump = await session.listParameters();
-      return { dump, info: session.pluginInfo(), presentation: await presentationOf(session, id) };
+      const pluginMidi = await pluginMidiOf(session);
+      return { dump, info: session.pluginInfo(), pluginMidi, presentation: await presentationOf(session, id) };
     });
   } catch (error: unknown) {
     if (error instanceof HostAdapterError && error.name_ === 'class_not_found') {
@@ -270,12 +287,37 @@ function countByType(parameters: readonly DemoParameter[]): Record<ParameterType
   return counts;
 }
 
+/** `channels 0-14`, `channels 0-3, 9` or `channel 9`; the list is ascending. */
+function channelText(channels: readonly number[]): string {
+  const runs: { readonly from: number; to: number }[] = [];
+  for (const channel of channels) {
+    const last = runs.at(-1);
+    if (last?.to === channel - 1) last.to = channel;
+    else runs.push({ from: channel, to: channel });
+  }
+  const text = runs.map((r) => (r.from === r.to ? String(r.from) : `${String(r.from)}-${String(r.to)}`)).join(', ');
+  return `${channels.length === 1 ? 'channel' : 'channels'} ${text}`;
+}
+
+/** FR-042: the report's line with the controllers and its line with the programs, each `none` for an empty list. */
+function midiReportLines(midi: SnapshotMidi): readonly [string, string] {
+  const controllers = midi.controllers.map((c) =>
+    `${c.type}${c.controller === undefined ? '' : ` ${String(c.controller)}`} "${c.name}" `
+      + `(${channelText(c.channels)}, rests at ${String(c.default)})`);
+  const programs = midi.programs.map((p) => `${String(p.count)} (${channelText(p.channels)})`);
+  return [
+    `controllers: ${controllers.length === 0 ? 'none' : controllers.join(', ')}`,
+    `programs: ${programs.length === 0 ? 'none' : programs.join(', ')}`,
+  ];
+}
+
 /**
- * Step 10, FR-039: identity, counts by type, the hidden parameters left out, the counts, the covered elements left out
- * when they were (Phase 18), one line per warning.
+ * Step 10, FR-039: identity, counts by type, the hidden parameters left out, the controllers and the programs (Phase 25
+ * FR-042), the counts, the covered elements left out when they were (Phase 18), one line per warning.
  */
 function formatReport(
   snapshot: Snapshot,
+  midi: SnapshotMidi,
   hidden: readonly { readonly vstId: number; readonly title: string }[],
   coveredLeftOut: boolean,
   warnings: readonly string[],
@@ -290,6 +332,7 @@ function formatReport(
     `parameters: ${String(authoring.parameters.length)} (continuous ${String(t.continuous)}, discrete ${String(t.discrete)}, `
       + `boolean ${String(t.boolean)}, enumerated ${String(t.enumerated)})`,
     `hidden, left out: ${left}`,
+    ...midiReportLines(midi),
     `pages ${String(authoring.pages.length)}, features ${String(authoring.features.length)}, `
       + `presets ${String(authoring.presets.length)}, hints ${String(authoring.scenarioHints.length)}, `
       + `patterns ${String(authoring.patterns.length)}`,
@@ -308,7 +351,7 @@ export async function generate(options: GenerateOptions): Promise<GenerateResult
   const classId = sidecar.plugin.classId;
 
   // Steps 2 and 3.
-  const { dump, info, presentation } = await dumpSession(options, sidecar.plugin);
+  const { dump, info, pluginMidi, presentation } = await dumpSession(options, sidecar.plugin);
   const { classInfo } = info;
   if (classInfo.classId !== classId) throw classMismatch(`sidecar ${classId}; loaded ${classInfo.classId}`);
 
@@ -380,6 +423,11 @@ export async function generate(options: GenerateOptions): Promise<GenerateResult
   };
 
   // Step 9.
+  const midi = snapshotMidi(
+    pluginMidi,
+    new Map<number, string>(dump.map((e) => [e.id, e.title])),
+    new Map(joined.parameters.map((p) => [p.vstId, p.id])),
+  );
   const withoutPresentation = buildSnapshot({
     plugin: {
       id: sidecar.plugin.id,
@@ -394,6 +442,7 @@ export async function generate(options: GenerateOptions): Promise<GenerateResult
     authoring: authoringWith(tables),
     adapter,
     patterns: patterns.patterns,
+    midi,
   });
   if (presentation !== undefined) {
     const problems = presentationProblems(presentation, withoutPresentation);
@@ -417,6 +466,6 @@ export async function generate(options: GenerateOptions): Promise<GenerateResult
 
   // Step 10.
   const coveredLeftOut = sidecar.coveredElements !== undefined && presentation === undefined;
-  const report = formatReport(snapshot, joined.hidden, coveredLeftOut, joined.warnings);
+  const report = formatReport(snapshot, midi, joined.hidden, coveredLeftOut, joined.warnings);
   return { snapshot, build, report, warnings: joined.warnings };
 }

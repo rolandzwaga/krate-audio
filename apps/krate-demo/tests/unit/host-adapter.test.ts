@@ -9,6 +9,9 @@
 // the long methods, 500 ms for the abort panic), and vitest's fake timers drive both it and the fake host. No case has
 // a wall-clock bar: real time is only a 5 s safety limit while the event loop settles.
 //
+// Phase 25 (specs/krate-demo-phase25/tasks.md T017): the refusal of an older host, a program set while stopped or sent in
+// an upload, and the controllers a panic and a stop return (its spec FR-013 to FR-015, SC-007).
+//
 // The spec's 5 s `state.reset` (SC-023) runs twice: as `state.apply` through `resetToKnownState()` (FR-145 makes it one
 // `state.apply`; the adapter has no operation that sends `state.reset`, `HostAdapter`, src/host/index.ts), and as a
 // `state.reset` request sent by the protocol client itself, with the timeout `requestTimeoutMs` gives it (PD18).
@@ -30,10 +33,11 @@ import type {
   HostSessionOptions,
   HostSessionRecord,
   ParameterIdMap,
+  ScheduleItem,
   StateBlob,
   VstParamId,
 } from '../../src/host/types.ts';
-import { FakeHostCore } from '../helpers/fake-host-core.ts';
+import { FakeHostCore, type FakeHostMidi, type FakeHostOptions } from '../helpers/fake-host-core.ts';
 import { createFakeHostProcess, fakeLauncher } from '../helpers/fake-host-process.ts';
 import { useTempDir } from '../helpers/temp-dir.ts';
 import { stubVst3Roots } from '../helpers/vst3-stubs.ts';
@@ -202,7 +206,10 @@ interface Harness {
 
 let live: Harness | undefined;
 
-function harness(setup: { protocol?: number; parameterMap?: ParameterIdMap } = {}): Harness {
+function harness(
+  setup: { parameterMap?: ParameterIdMap }
+    & Pick<FakeHostOptions, 'protocol' | 'midi' | 'returnedControllers' | 'olderHost'> = {},
+): Harness {
   const root = temp.path;
   const recordDir = path.join(root, 'record');
   const workDir = path.join(root, 'work');
@@ -211,7 +218,8 @@ function harness(setup: { protocol?: number; parameterMap?: ParameterIdMap } = {
   for (const dir of [recordDir, workDir, modulePath]) fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(hostExe, 'not a real host: the fake launcher never starts it');
 
-  const core = new FakeHostCore({ dump: DUMP, ...(setup.protocol === undefined ? {} : { protocol: setup.protocol }) });
+  const { parameterMap, ...hostOptions } = setup;
+  const core = new FakeHostCore({ dump: DUMP, ...hostOptions });
   const fake = fakeLauncher(() => core);
   const env = { ...process.env, ...stubVst3Roots(root).overrides };
 
@@ -226,7 +234,7 @@ function harness(setup: { protocol?: number; parameterMap?: ParameterIdMap } = {
     options: {
       hostExe,
       modulePath,
-      parameterMap: setup.parameterMap ?? FIXTURE_MAP,
+      parameterMap: parameterMap ?? FIXTURE_MAP,
       presetMap: { entries: [] },
       recordDir,
       workDir,
@@ -513,6 +521,176 @@ describe('baseline and resetToKnownState (FR-145, SC-047)', () => {
     });
 
     expectHostError(await failure(adapter.resetToKnownState()), 'processing_active');
+  });
+});
+
+// ---- Later MIDI actions (specs/krate-demo-phase25/plan.md section 3.8) ------------------------------------------------
+
+/** A plugin with a bend, a modulation wheel and channel pressure on channel 0, and eight programs on it. */
+const MIDI: FakeHostMidi = {
+  controllers: [
+    { kind: 'pitchBend', channel: 0, id: 2, default: 8192 },
+    { kind: 'controlChange', controller: 1, channel: 0, id: 3, default: 0 },
+    { kind: 'channelPressure', channel: 0, id: 4, default: 0 },
+  ],
+  programs: [{ channel: 0, id: 5, count: 8 }],
+};
+
+describe('an older host (phase 25 FR-013, SC-007)', () => {
+  const tooOld = (what: string): string =>
+    `the host 0.0.0 does not ${what}: it is older than the application; build or install the host again`;
+
+  it.each<[string, ScheduleItem]>([
+    ['controlChange', { kind: 'control', atMs: 0, type: 'controlChange', controller: 1, value: 64 }],
+    ['pitchBend', { kind: 'control', atMs: 0, type: 'pitchBend', value: 12288, ramp: { from: 8192, durationMs: 100 } }],
+    ['channelPressure', { kind: 'control', atMs: 0, type: 'channelPressure', value: 64 }],
+    ['programChange', { kind: 'program', atMs: 0, program: 1 }],
+    ['pitchBend', {
+      kind: 'sequence', atMs: 0, steps: [{ kind: 'event', event: { timeMs: 0, type: 'pitchBend', value: 12288 } }],
+    }],
+  ])('refuses an upload that needs %s before it sends anything', async (kind, item) => {
+    const h = harness({ olderHost: true });
+    const adapter = await open(h);
+    const before = h.core.received.length;
+
+    // The ramp has no `from`, so an upload that got as far as its transitions would send a param.get.
+    const upload = adapter.uploadSchedule([{ kind: 'ramp', parameter: 'gain', to: 1, durationMs: 100, atMs: 0 }, item], { atSample: 0 });
+    const error = expectHostError(await failure(upload), 'unsupported_event_type');
+    expect(error.message).toBe(tooOld(`send ${kind}`));
+    await flush();
+    expect(sentMethods(h, before)).toEqual([]);
+  });
+
+  it('still takes an upload of notes', async () => {
+    const h = harness({ olderHost: true });
+    const adapter = await open(h);
+    await run(adapter.uploadSchedule([{ kind: 'note', atMs: 0, note: 60, velocity: 100, durationMs: 10 }], { atSample: 0 }));
+    expect(requestsOf(h, 'schedule.upload')).toHaveLength(1);
+  });
+
+  it('pluginMidi() is undefined, setProgram names the older host and sends nothing, panic() returns an empty list', async () => {
+    const h = harness({ olderHost: true });
+    const adapter = await open(h);
+    expect(await run(adapter.pluginMidi())).toBeUndefined();
+
+    const before = h.core.received.length;
+    const error = expectHostError(await failure(adapter.setProgram(0, 1)), 'unsupported_event_type');
+    expect(error.message).toBe(tooOld('send programChange'));
+    expect(sentMethods(h, before)).toEqual([]);
+
+    expect(await run(adapter.panic())).toEqual({ notes: [], controllers: [] });
+    expect((await run(adapter.stop())).returnedControllers).toEqual([]);
+    expect(sentMethods(h, before)).toEqual(['transport.panic', 'transport.panic', 'process.stop']); // no lookup
+  });
+});
+
+describe('programs (phase 25 FR-014, DS7)', () => {
+  it('sets a program while stopped and drops the cached values', async () => {
+    const h = harness({ midi: MIDI });
+    const adapter = await open(h);
+    await run(adapter.setParameter('gain', 0.2));
+
+    const before = h.core.received.length;
+    await run(adapter.setProgram(0, 3));
+    expect(sentMethods(h, before)).toEqual(['state.capture', 'param.set', 'state.capture']);
+    expect(requestsOf(h, 'param.set').at(-1)?.params).toEqual({ id: 5, value: 3 / 7 });
+
+    const ramped = h.core.received.length;
+    await run(adapter.uploadSchedule([{ kind: 'ramp', parameter: 'gain', to: 1, durationMs: 10, atMs: 0 }], { atSample: 0 }));
+    expect(sentMethods(h, ramped).filter((m) => m === 'param.get')).toHaveLength(1); // not the 0.2 set before the program
+  });
+
+  it.each([[0, 0], [7, 1]])('program %i of 8 is exactly %i', async (program, value) => {
+    const h = harness({ midi: MIDI });
+    const adapter = await open(h);
+    await run(adapter.setProgram(0, program));
+    expect(requestsOf(h, 'param.set').map((r) => r.params)).toEqual([{ id: 5, value }]);
+  });
+
+  it('refuses a channel without programs, a program the plugin does not have, and a call during a run', async () => {
+    const h = harness({ midi: MIDI });
+    const adapter = await open(h);
+    let before = h.core.received.length;
+    const unmapped = expectHostError(await failure(adapter.setProgram(1, 0)), 'controller_not_mapped');
+    expect(unmapped.data).toEqual({ kind: 'programChange', channel: 1 });
+    for (const program of [-1, 8, 0.5]) expectHostError(await failure(adapter.setProgram(0, program)), 'value_out_of_range');
+    expect(sentMethods(h, before)).toEqual([]);
+
+    await run(adapter.start(wavPath(h, 'run.wav')));
+    before = h.core.received.length;
+    expect(await failure(adapter.setProgram(0, 1))).toBeInstanceOf(RangeError);
+    expect(sentMethods(h, before)).toEqual([]);
+  });
+
+  it('a program in an upload drops the cached values', async () => {
+    const h = harness({ midi: MIDI });
+    const adapter = await open(h);
+    const rampToOne = { kind: 'ramp', parameter: 'gain', to: 1, durationMs: 10, atMs: 0 } as const;
+    const paramGets = (from: number): number => sentMethods(h, from).filter((m) => m === 'param.get').length;
+
+    await run(adapter.uploadSchedule([{ ...rampToOne, from: 0 }, { kind: 'program', atMs: 5, program: 1 }], { atSample: 0 }));
+    let before = h.core.received.length;
+    await run(adapter.uploadSchedule([rampToOne], { atSample: 0 }));
+    expect(paramGets(before)).toBe(1); // the target of the ramp beside the program is not remembered
+
+    before = h.core.received.length;
+    await run(adapter.uploadSchedule([rampToOne], { atSample: 0 }));
+    expect(paramGets(before)).toBe(0); // the target of an upload without a program is
+  });
+});
+
+describe('what the plugin listens to and what an end returns (phase 25 FR-011, FR-015)', () => {
+  const returnedControllers = [{ id: 2, value: 0.5 }, { id: 3, value: 0 }, { id: 99, value: 0 }];
+  const returned = [
+    { type: 'pitchBend', value: 8192 }, { type: 'controlChange', controller: 1, value: 0 }, { type: 'unmapped' },
+  ];
+
+  it('pluginMidi() answers the mapping read at the open, without a request', async () => {
+    const h = harness({ midi: MIDI });
+    const adapter = await open(h);
+    const before = h.core.received.length;
+    expect(await run(adapter.pluginMidi())).toEqual(MIDI);
+    expect(h.core.received).toHaveLength(before);
+  });
+
+  it('a plugin that listens to nothing answers two empty lists, not undefined', async () => {
+    const adapter = await open(harness());
+    expect(await run(adapter.pluginMidi())).toEqual({ controllers: [], programs: [] });
+  });
+
+  it('panic and stop return the controllers without a ParamID', async () => {
+    const h = harness({ midi: MIDI, returnedControllers });
+    const adapter = await open(h);
+    await run(adapter.start(wavPath(h, 'run.wav')));
+
+    expect(await run(adapter.panic())).toEqual({ notes: [], controllers: returned });
+    expect((await run(adapter.stop())).returnedControllers).toEqual(returned);
+    expect(requestsOf(h, 'plugin.listParameters')).toHaveLength(1);
+  });
+
+  it('a plugin.restart with 1 << 5 drops the stored mapping, another flag does not', async () => {
+    const h = harness({ midi: MIDI, returnedControllers });
+    const adapter = await open(h);
+    const lists = (): number => requestsOf(h, 'plugin.listParameters').length;
+    expect(lists()).toBe(1);
+
+    h.core.notify('plugin.restart', { flags: 1 << 2, named: ['kParamValuesChanged'], unhandled: [] });
+    await flush();
+    await run(adapter.pluginMidi());
+    expect(lists()).toBe(1);
+
+    // The plugin has moved its bend to ParamID 99.
+    h.core.on('plugin.listParameters', (_params, id) => {
+      h.core.reply(id, { parameters: DUMP, midi: { controllers: [{ kind: 'pitchBend', channel: 0, id: 99, default: 8192 }], programs: [] } });
+    });
+    h.core.notify('plugin.restart', { flags: 1 << 5, named: ['kMidiCCAssignmentChanged'], unhandled: [] });
+    await flush();
+    expect((await run(adapter.panic())).controllers).toEqual([
+      { type: 'unmapped' }, { type: 'unmapped' }, { type: 'pitchBend', value: 8192 },
+    ]);
+    expect(lists()).toBe(2);
+    await run(adapter.pluginMidi());
+    expect(lists()).toBe(2);
   });
 });
 

@@ -10,6 +10,9 @@
 //
 // Phase 12 (specs/krate-demo-phase12/tasks.md T002): 34 methods and rung 2, or the answer of an older host (`rung: 1`).
 // The fake's plugin has no Presentation API unless `onPresentation` answers for one.
+//
+// Phase 25 (specs/krate-demo-phase25/tasks.md T005): the six MIDI kinds, the plugin's mapping (`midi`) and the controllers
+// a panic or a stop returns (`returnedControllers`), or the answers of a host built before it (`olderHost`).
 
 import { createHash } from 'node:crypto';
 
@@ -24,6 +27,15 @@ export type FakePresentationAnswer =
 
 /** What the fake does with a slate: draw it (`ok`), report it not drawn (`editor_closed`), or send nothing (`none`). */
 export type FakeSlateOutcome = 'ok' | 'editor_closed' | 'none';
+
+/** What the fake's plugin listens to, as `plugin.listParameters` answers it. */
+export interface FakeHostMidi {
+  readonly controllers: readonly {
+    readonly kind: 'controlChange' | 'pitchBend' | 'channelPressure'; readonly controller?: number; readonly channel: number;
+    readonly id: number; readonly default: number;
+  }[];
+  readonly programs: readonly { readonly channel: number; readonly id: number; readonly count: number }[];
+}
 
 export interface FakeHostOptions {
   protocol?: number;
@@ -49,6 +61,12 @@ export interface FakeHostOptions {
    * resolves, which is how a wait is held open; `notify('presentation.events', …)` sends the events.
    */
   onPresentation?: (method: string, params: unknown) => FakePresentationAnswer | Promise<FakePresentationAnswer>;
+  /** The `midi` member of `plugin.listParameters` (default: two empty lists, a plugin that listens to nothing). */
+  midi?: FakeHostMidi;
+  /** `returnedControllers` of every `transport.panic` and `process.stop` reply (default: none). */
+  returnedControllers?: readonly { readonly id: number; readonly value: number }[];
+  /** A host built before Phase 25: the two note kinds, no `midi` member and no `returnedControllers` (default false). */
+  olderHost?: boolean;
 }
 
 /** One `schedule.upload` the fake answered by default, as the adapter sent it. */
@@ -120,6 +138,9 @@ export class FakeHostCore {
   /** The methods this host knows: all, or those of a host built before Phase 12. */
   private readonly methods: readonly string[];
   private readonly onPresentation: NonNullable<FakeHostOptions['onPresentation']>;
+  private readonly midi: FakeHostMidi;
+  private readonly returnedControllers: NonNullable<FakeHostOptions['returnedControllers']>;
+  private readonly olderHost: boolean;
   private readonly slate: boolean;
   private readonly slateDrawDelaySamples: number;
   private readonly slateOutcome: (slateId: number) => FakeSlateOutcome;
@@ -163,6 +184,9 @@ export class FakeHostCore {
     this.rung = options?.rung ?? 2;
     this.methods = this.rung === 2 ? METHODS : METHODS.filter((m) => !m.startsWith(PRESENTATION_PREFIX));
     this.onPresentation = options?.onPresentation ?? withoutPresentation;
+    this.midi = options?.midi ?? { controllers: [], programs: [] };
+    this.returnedControllers = options?.returnedControllers ?? [];
+    this.olderHost = options?.olderHost ?? false;
     this.slate = options?.slate ?? true;
     this.slateDrawDelaySamples = options?.slateDrawDelaySamples ?? 480;
     this.slateOutcome = options?.slateOutcome ?? ((): FakeSlateOutcome => 'ok');
@@ -284,6 +308,11 @@ export class FakeHostCore {
     };
   }
 
+  /** The member a panic's and a stop's reply gain with Phase 25; the fake engine host's own panic reply uses it too. */
+  returned(): { returnedControllers?: NonNullable<FakeHostOptions['returnedControllers']> } {
+    return this.olderHost ? {} : { returnedControllers: this.returnedControllers };
+  }
+
   private send(message: Json): void {
     if (this.write === undefined) throw new Error('FakeHostCore: attach() before writing');
     this.write(JSON.stringify(message));
@@ -308,7 +337,9 @@ export class FakeHostCore {
     return {
       hostVersion: '0.0.0',
       methods: [...this.methods],
-      midi: { supported: ['noteOn', 'noteOff'], unsupported: ['controlChange', 'pitchBend'] },
+      midi: this.olderHost
+        ? { supported: ['noteOn', 'noteOff'], unsupported: ['controlChange', 'pitchBend'] }
+        : { supported: ['noteOn', 'noteOff', 'controlChange', 'pitchBend', 'channelPressure', 'programChange'], unsupported: [] },
       sampleRates: [44100, 48000, 88200, 96000, 176400, 192000],
       blockSize: { min: 32, max: 4096 },
       pacing: ['realtime', 'unpaced'],
@@ -472,7 +503,7 @@ export class FakeHostCore {
       case 'plugin.unload':
         return { steps: [{ step: 'terminate(component)', thread: 'ui' }] };
       case 'plugin.listParameters':
-        return { parameters: [...this.dump] };
+        return { parameters: [...this.dump], ...(this.olderHost ? {} : { midi: this.midi }) };
       case 'process.configure':
         this.configuration = { ...this.configuration, ...params };
         return this.configuration;
@@ -492,6 +523,7 @@ export class FakeHostCore {
             { step: 'setActive(false)', thread: 'ui' },
           ],
           tailBlocks: 0, blocks: 0, frames: 0, wavFrames: 0, wavRingOverflows: 0, mirrorOverflows: 0, releasedNotes: [],
+          ...this.returned(),
         };
       case 'process.stats': {
         const blockSize = this.configured('blockSize');
@@ -529,7 +561,7 @@ export class FakeHostCore {
       case 'schedule.clear':
         return { dropped: 0 };
       case 'transport.panic':
-        return { released: [] };
+        return { released: [], ...this.returned() };
       case 'preset.load':
         return { loaded: true };
       case 'state.capture':

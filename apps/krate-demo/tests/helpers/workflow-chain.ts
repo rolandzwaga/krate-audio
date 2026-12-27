@@ -39,6 +39,7 @@ import type { FakeVoice } from './fake-audio-tool.ts';
 import { fakeEngineHost } from './fake-engine-host.ts';
 import { fakeFfmpeg } from './fake-ffmpeg.ts';
 import { FakeHostCore } from './fake-host-core.ts';
+import type { FakeHostMidi } from './fake-host-core.ts';
 import { fakeLauncher } from './fake-host-process.ts';
 import { FakePresentation } from './fake-presentation.ts';
 import type { FakePresentationOptions } from './fake-presentation.ts';
@@ -90,12 +91,31 @@ function fixturePresentation(): FakePresentationOptions {
   return { schema: presentation.schema, maxHighlights: presentation.capabilities.maxHighlights };
 }
 
+/**
+ * What the fixture plugin listens to, on its channels 0 to 14 (fixture-plugin/src/fixture_ids.h; specs/krate-demo-phase25
+ * FR-051). The examples of its authoring pack use it.
+ */
+function fixtureMidi(): FakeHostMidi {
+  const channels = Array.from({ length: 15 }, (_, channel) => channel);
+  return {
+    controllers: channels.flatMap((channel) => [
+      { kind: 'pitchBend' as const, channel, id: 2, default: 8192 },
+      { kind: 'controlChange' as const, controller: 1, channel, id: 3, default: 0 },
+      { kind: 'controlChange' as const, controller: 7, channel, id: 0, default: 127 },
+      { kind: 'controlChange' as const, controller: 64, channel, id: 4, default: 0 },
+      { kind: 'channelPressure' as const, channel, id: 5, default: 0 },
+    ]),
+    programs: channels.map((channel) => ({ channel, id: 6, count: 8 })),
+  };
+}
+
 /** The host of `metadata`: the fixture plugin, loaded. */
 function metadataHost(): FakeHostCore {
   const plugin = new FakePresentation(fixturePresentation(),
     { clock: systemClock, sample: () => null, notify: () => undefined });
   const core = new FakeHostCore({
-    dump: fixtureDump(), rung: 2, onPresentation: (method, params) => plugin.handle(method, params),
+    dump: fixtureDump(), rung: 2, midi: fixtureMidi(),
+    onPresentation: (method, params) => plugin.handle(method, params),
   });
   core.on('plugin.load', (_params, id) => {
     core.reply(id, {

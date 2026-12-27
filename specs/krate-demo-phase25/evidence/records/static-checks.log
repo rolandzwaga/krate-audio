@@ -1,0 +1,44 @@
+# Krate Demo Phase 25, T083: static checks (SC-019, static part), 2026-12-27 16:08 to 16:22
+# Tree: HEAD b632cafa23a9ac1c6a50e31379fe8c30faa1e390 (the phase base) with the uncommitted work of groups G1 to G9.
+# RESULT: green, all six checks.
+# clang-tidy and the host source rules were run again at 16:43 to 16:52, after the G9 gate fixed the 8 warnings of the first run.
+# The no-AI and plugin-name checks were repeated then too, with the same last lines. No TypeScript file changed in the fix.
+
+## clang-tidy: green
+# pwsh -NoProfile -File ./tools/run-clang-tidy.ps1 -Target krate-demo -BuildDir build/windows-ninja -Jobs 4   (LLVM 21.1.8)
+[INFO] Skipping (not in compile_commands.json on this platform): apps\krate-demo\fixture-plugin\src\fixture_probe_popups.cpp
+# ^ probe code, unchanged in this phase; the one allowed skip (closing.md, "Settled in the G9 gate", 2)
+[tidy-changed] base HEAD: 43 changed source file(s) under apps/krate-demo/fixture-plugin/src, apps/krate-demo/fixture-plugin/tests, apps/krate-demo/host/src, apps/krate-demo/host/tests -> 30 TU(s)
+[INFO] Clang-Tidy Analysis Complete
+  Files analyzed: 30
+[OK]   Errors: 0
+[OK]   Warnings: 0
+# exit code 0
+
+## typecheck: green
+# npm run typecheck   (tsc prints nothing when it finds nothing)
+npm notice run tsc --noEmit -p tsconfig.json
+# exit code 0
+
+## lint: green
+# npm run lint   (eslint prints nothing when it finds nothing)
+npm notice run eslint . --max-warnings 0
+# exit code 0
+
+## no-AI: green
+# npm run check:no-ai
+lint-demo-no-ai: OK (2203 files)
+# exit code 0
+
+## plugin names: green
+# npm run check:plugin-names
+lint-demo-plugin-names: OK (332 files, 9 plugin names, 528 element identifiers)
+# exit code 0
+
+## host source rules: green
+# node --test --test-reporter=tap apps/krate-demo/host/tests/host-source-rules.test.mjs
+# tests 9
+# pass 9
+# fail 0
+# skipped 0
+# exit code 0

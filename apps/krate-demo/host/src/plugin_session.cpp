@@ -385,8 +385,7 @@ Outcome<void> PluginSession::setupInstance(const StateBlobs* apply, nlohmann::js
 
     // The dump the protocol lists and the snapshot the IPC thread validates against (plan §3.12).
     dump_.setHasEventBus(eventInputs > 0);
-    dump_.rebuild(ui_);
-    dump_.publish();
+    rebuildDump();
     if (onInstanceReady_)
         onInstanceReady_(controller.get());
     return Outcome<void>::success();
@@ -535,6 +534,19 @@ PluginUiCalls& PluginSession::ui()
 ParameterDump& PluginSession::dump()
 {
     return dump_;
+}
+
+void PluginSession::rebuildDump()
+{
+    dump_.rebuild(ui_);
+    dump_.publish(readMidiMapping(ui_, dump_.draft(), log_));
+}
+
+void PluginSession::rereadMidiMapping()
+{
+    if (dump_.snapshot() == nullptr)
+        return;
+    dump_.publish(readMidiMapping(ui_, dump_.draft(), log_));
 }
 
 } // namespace Krate::DemoHost

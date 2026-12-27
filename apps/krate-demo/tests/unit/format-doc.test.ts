@@ -25,12 +25,13 @@ const FIELD_HEADER = ["Path", "Type", "Required", "Allowed", "Names from"];
 const RULES_HEADER = ["Rule", "Severity", "Triggered when", "How to fix"];
 const LIMITS_HEADER = ["Limit", "Value", "Meaning"];
 const CLASS_HEADER = ["Class", "Actions"];
-/** FR-012's seven subsections, in the order the chapter gives them. */
+/** FR-012's seven subsections and Phase 25's "Controllers", in the order the chapter gives them. */
 const TIMELINE_SUBSECTIONS = [
   "Timestamps relative to segment start",
   "Sequential order with non-blocking effects",
   "Ramp overlap",
   "MIDI scheduling",
+  "Controllers",
   "Waits and settling",
   "Failed actions",
   "Capture markers and narration",
@@ -41,6 +42,54 @@ const ENTRY_STATE_FAILED_SENTENCE =
   "A segment whose entry state cannot be reached runs no action and has no recording, and the later segments still run.";
 /** The kinds with a worked example under a heading of their own: `select_page` and the twelve presentation actions. */
 const SCREEN_KINDS = ACTION_KINDS.filter((kind) => kind.type === "select_page" || kind.type === "presentation");
+/** The six controller and program actions (specs/krate-demo-phase25/spec.md FR-016). */
+const CONTROLLER_ACTIONS = ["pitch_bend", "mod_wheel", "sustain_pedal", "aftertouch", "control_change", "program_change"];
+/**
+ * What the Timeline chapter says about controllers and programs (specs/krate-demo-phase25/spec.md FR-046): the place, a
+ * `**Lead.**` paragraph of the introduction or a `### ` subsection, and a phrase it holds.
+ */
+const CONTROLLER_STATEMENTS: readonly (readonly [place: string, phrase: string])[] = [
+  // FR-059, DS14: no order on one millisecond, the wait, and how the pedal is then judged (FR-038).
+  ["**Same time.**", "A controller movement and a note event on the same millisecond are simultaneous too: no order between them is promised"],
+  ["**Same time.**", "put a `wait` between the movement and the note"],
+  ["**Same time.**", "among the note events of the MIDI actions file order holds too"],
+  ["**Same time.**", "a note-off at the moment the pedal goes down counts as held"],
+  ["**Same time.**", "a pedal lifted and pressed at one time counts as never lifted, in either file order"],
+  // FR-038: the pedal holds a note; its last movements at one time that end with a lift.
+  ["**Sounding.**", "A note whose note-off comes while the sustain pedal is down sounds until the pedal goes up, plus the release"],
+  ["**Sounding.**", "With a pedal that never goes up, the note sounds until the segment's end, and only `pedal_not_released` is reported"],
+  ["**Sounding.**", "`note_past_segment_end` and `note_retriggered` still use the note-off itself"],
+  ["**Sounding.**", "When the pedal's last movements share one time and the last of them in the file lifts it, the pedal is up after it, so `pedal_not_released` is not reported"],
+  ["**Sounding.**", "the note sounds until the later of two times: the segment's end, or the release after the lift"],
+  ["**Sounding.**", "`segment_not_ended` is reported when that is after the segment's end"],
+  // FR-037.
+  ["**Known start values.**", "Four things forget every known start value: an entry `presetId`, a `load_preset` action, a `program_change`, and an instant set"],
+  // FR-036.
+  ["Ramp overlap", "Two ramps of one controller must not overlap either, and a controller must not be moved while its own ramp runs"],
+  ["Ramp overlap", "Each controller that moves within the window counts like a parameter"],
+  ["Ramp overlap", "at a `load_preset`, at a `program_change` or at an instant set of a parameter that is not automatable"],
+  ["MIDI scheduling", "the `controlChange` and `pitchBend` events and `program_change` are placed on exact samples"],
+  // FR-032, DS13, FR-049.
+  ["Controllers", "A target is what a controller moves in the plugin"],
+  ["Controllers", "The rules work per target"],
+  ["Controllers", "Every segment starts with all controllers at their defaults"],
+  ["Controllers", "A preset may reset the controllers"],
+  ["Controllers", "every controller must be at its default and the pedal up at a `load_preset` and at a `program_change`"],
+  ["Controllers", "`transition_crosses_state_change`"],
+  ["Controllers", "At the end of a run the host returns every controller to its default"],
+  // DS12, FR-036: both sides of a program change.
+  ["Waits and settling", "A `program_change` needs `settleMs` on both sides"],
+  ["Waits and settling", "After it, the next fixed-time or must-complete action and the next controller movement come at least `settleMs` later"],
+  ["Waits and settling", "Before it, the last instant set, the last end of a ramp or sweep and the last controller movement came at least `settleMs` earlier"],
+  ["Waits and settling", "an event of a `play_events` that began earlier is judged too"],
+  // FR-039.
+  ["Capture markers and narration", "no must-complete action or `program_change` is settling"],
+];
+/** The backticked snake-case names of the prose that are no rule ID, action, type or timing class. */
+const OTHER_NAMES = [
+  "action_execution_failed", "action_failed", "completed_late", "demo_focus", "entry_state_failed", "example_synth",
+  "issued_late", "release_tail", "short_feature_walkthrough", "state_disagrees", "transport_failed",
+];
 
 type Json = Readonly<Record<string, unknown>>;
 
@@ -177,6 +226,33 @@ function fieldTable(): Table {
 
 function formatText(): string {
   return fs.readFileSync(FORMAT_FILE, "utf8");
+}
+
+/** The backticked snake-case names outside fenced blocks, each once, sorted. */
+function snakeCaseNames(markdown: string): string[] {
+  const names = new Set<string>();
+  let inFence = false;
+  for (const line of markdown.split(/\r?\n/)) {
+    if (isFence(line)) inFence = !inFence;
+    else if (!inFence) for (const m of line.matchAll(/`([a-z][a-z0-9]*(?:_[a-z0-9]+)+)`/g)) names.add(m[1] ?? "");
+  }
+  return [...names].sort();
+}
+
+/** The snake-case names of `markdown` that are no rule ID, action, type or timing class. */
+function otherNames(markdown: string): string[] {
+  const known = new Set<string | null | undefined>([
+    ...RULES.map((r) => r.id), ...ACTION_KINDS.flatMap((kind) => [kind.type, kind.action, TIMING_CLASS(kind)]),
+  ]);
+  return snakeCaseNames(markdown).filter((name) => !known.has(name));
+}
+
+/** The paragraph of `lines` that starts with `lead`, up to the next blank line, as prose; "" when there is none. */
+function paragraphOf(lines: readonly string[], lead: string): string {
+  const start = lines.findIndex((line) => line.startsWith(lead));
+  if (start < 0) return "";
+  const end = lines.findIndex((line, i) => i > start && line.trim() === "");
+  return prose(lines.slice(start, end < 0 ? undefined : end));
 }
 
 /** Lines of prose as one string, every run of whitespace (a line wrap included) one space. */
@@ -328,10 +404,13 @@ function actionLabels(doc: unknown): string[] {
   return out;
 }
 
-/** The one worked example under the heading of a screen kind: `### select_page`, or `#### <action>` below `### presentation`. */
+/**
+ * The one worked example under the heading of a kind: `### select_page`, `### midi <action>`, or `#### <action>` below
+ * `### presentation`.
+ */
 function workedExample(kind: { readonly type: string; readonly action?: string }): MarkedBlock {
-  const lines = kind.action === undefined
-    ? sectionLines(formatText(), kind.type, 3)
+  const lines = kind.action === undefined || kind.type === "midi"
+    ? sectionLines(formatText(), kind.action === undefined ? kind.type : `${kind.type} ${kind.action}`, 3)
     : sectionLines(sectionLines(formatText(), kind.type, 3).join("\n"), kind.action, 4);
   const [example, ...more] = markedBlocks(lines.join("\n")).filter((b) => b.kind === "example");
   if (example === undefined || more.length > 0) throw new Error(`${kindLabel(kind)}: ${String(more.length + 1)} examples, not one`);
@@ -389,7 +468,7 @@ describe("FORMAT.md rules and limits", () => {
 
   it("rules table equals the registry", () => {
     const table = tableUnder(formatText(), "Rules");
-    expect(table.rows).toHaveLength(58);
+    expect(table.rows).toHaveLength(60);
     for (const row of table.rows) expect(row.length, row.join(" | ")).toBe(RULES_HEADER.length);
     const documented = table.rows.map((row) => [cellPath(row[0] ?? ""), row[1] ?? ""]);
     const ids = documented.map(([id]) => id);
@@ -424,7 +503,7 @@ describe("FORMAT.md rules and limits", () => {
 });
 
 describe("FORMAT.md timeline", () => {
-  it("the seven timeline subsections and the requested-duration sentence", () => {
+  it("the eight timeline subsections and the requested-duration sentence", () => {
     const md = formatText();
     expect(subsectionTitles(sectionLines(md, "Timeline"))).toEqual(TIMELINE_SUBSECTIONS);
     expect(prose(sectionLines(md, "Waits and settling", 3))).toContain(REQUESTED_DURATION_SENTENCE);
@@ -466,12 +545,7 @@ describe("FORMAT.md timeline", () => {
 
   it("the timeline chapter has the same-time, sounding, known-start and entry-state paragraphs", () => {
     const intro = introLines(sectionLines(formatText(), "Timeline"));
-    const paragraph = (lead: string): string => {
-      const start = intro.findIndex((line) => line.startsWith(lead));
-      if (start < 0) return "";
-      const end = intro.findIndex((line, i) => i > start && line.trim() === "");
-      return prose(intro.slice(start, end < 0 ? undefined : end));
-    };
+    const paragraph = (lead: string): string => paragraphOf(intro, lead);
     for (const lead of ["**Same time.**", "**Sounding.**", "**Known start values.**", "**Entry state.**"]) {
       expect(paragraph(lead), lead).not.toBe("");
     }
@@ -480,6 +554,18 @@ describe("FORMAT.md timeline", () => {
     expect(paragraph("**Known start values.**")).toContain("set the parameter instantly first");
     expect(paragraph("**Known start values.**")).toContain("at run time");
     expect(paragraph("**Entry state.**")).toContain("`entry`");
+  });
+
+  it.each(CONTROLLER_STATEMENTS)("SC-023 %s says: %s", (place, phrase) => {
+    const md = formatText();
+    const text = place.startsWith("**")
+      ? paragraphOf(introLines(sectionLines(md, "Timeline")), place)
+      : prose(sectionLines(sectionLines(md, "Timeline").join("\n"), place, 3));
+    expect(text).toContain(phrase);
+  });
+
+  it("SC-023 no sentence promises file order among all MIDI actions", () => {
+    expect(prose(sectionLines(formatText(), "Timeline"))).not.toContain("among the MIDI actions file order holds");
   });
 });
 
@@ -496,6 +582,16 @@ describe("FORMAT.md neutrality and encoding", () => {
     const md = formatText();
     expect(md.includes("plan §")).toBe(false);
     expect(md.includes("ai_vst_demo")).toBe(false);
+  });
+
+  it("SC-023 every backticked snake-case name is a rule ID, an action, type or timing class, or in the short list", () => {
+    expect(otherNames(formatText())).toEqual(OTHER_NAMES);
+  });
+
+  it("SC-023 planted: a rule ID the registry no longer has is found in the prose, and not in a fenced block", () => {
+    const md = formatText();
+    expect(otherNames(`${md}\nRefused (\`midi_type_not_supported\`).\n`)).toEqual([...OTHER_NAMES, "midi_type_not_supported"].sort());
+    expect(otherNames(`${md}\n\`\`\`text\n\`midi_type_not_supported\`\n\`\`\`\n`)).toEqual(OTHER_NAMES);
   });
 
   it("the encoding section states the BOM and UTF-16 rule, and the validator keeps it", () => {
@@ -538,6 +634,16 @@ describe("FORMAT.md examples, illustrations and the report", () => {
   it("SC-011 select_page and the 12 presentation actions each have a worked example with 0 findings", () => {
     expect(SCREEN_KINDS).toHaveLength(13);
     for (const kind of SCREEN_KINDS) {
+      const example = workedExample(kind);
+      expect(actionLabels(JSON.parse(example.json.join("\n"))), kindLabel(kind)).toContain(kindLabel(kind));
+      const { report } = validateDemo(blockBytes(example.json), presentationContext());
+      expect([...report.findings, ...report.reviewItems].map((f) => `${f.ruleId} ${f.path}`), kindLabel(kind)).toEqual([]);
+    }
+  });
+
+  it("SC-012 the six MIDI actions each have a worked example with 0 findings", () => {
+    for (const action of CONTROLLER_ACTIONS) {
+      const kind = { type: "midi", action };
       const example = workedExample(kind);
       expect(actionLabels(JSON.parse(example.json.join("\n"))), kindLabel(kind)).toContain(kindLabel(kind));
       const { report } = validateDemo(blockBytes(example.json), presentationContext());

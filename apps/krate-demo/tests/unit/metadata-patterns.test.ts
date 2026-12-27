@@ -130,8 +130,14 @@ describe('loadPatterns rules (temp directory)', () => {
     expectRefusal(() => loadPatterns(temp.path), 'pattern_invalid', `${ID}.json`, 'event 1', 'timeMs <= durationMs');
   });
 
-  it('a pitchBend event → pattern_invalid (schema, DS11)', () => {
-    write(pattern([on(0), { timeMs: 100, type: 'pitchBend', channel: 0, value: 8192 }, off(200)]));
+  // Phase 25 gives the demo file controllers; a pattern still holds notes only.
+  it.each([
+    { type: 'pitchBend', value: 8192 },
+    { type: 'controlChange', controller: 1, value: 64 },
+    { type: 'channelPressure', value: 64 },
+    { type: 'programChange', program: 1 },
+  ])('a $type event → pattern_invalid (schema, DS11)', (event) => {
+    write(pattern([on(0), { timeMs: 100, channel: 0, ...event }, off(200)]));
     const error = caught(() => loadPatterns(temp.path));
     expect(error.name_).toBe('pattern_invalid');
     expect(error.message).toContain(`${ID}.json`);

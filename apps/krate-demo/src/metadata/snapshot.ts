@@ -48,6 +48,7 @@ export function buildSnapshot(parts: Omit<Snapshot, 'schemaVersion' | 'generated
       presets: [...adapter.presets].sort((a, b) => ordinal(a.presetId, b.presetId)),
     },
     patterns: byId(parts.patterns),
+    ...(parts.midi === undefined ? {} : { midi: parts.midi }),
   };
 }
 

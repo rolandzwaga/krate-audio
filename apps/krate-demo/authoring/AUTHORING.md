@@ -28,7 +28,7 @@ person who asked you for the file.
 - Page/section metadata: `catalog.json`, its `pages`, and each parameter's `page` and `section`.
 - Available presets: `catalog.json`, its `presets`.
 - Available execution actions and capabilities: `catalog.json`, its `actions`, `elements`, `midiEventTypes`,
-  `patterns` and `limits`.
+  `midiControllers`, `midiPrograms`, `patterns` and `limits`.
 - Target video type and approximate duration: the request.
 - Optional editorial preferences (audience, tone, depth, musical style): the request.
 
@@ -91,7 +91,8 @@ and is never replayed. It warns about one. Three are yours alone: the checker ca
 4. Avoid contradictory parameter instructions. **The validator enforces this:** `contradictory_parameter`.
 5. Provide sensible action durations and waits. **The validator enforces this:** `duration_out_of_limits`.
 6. Ensure MIDI note-offs are sent. **The validator enforces this:** `missing_note_off`.
-7. Avoid leaving sustained notes active. **The validator enforces this:** `note_past_segment_end`.
+7. Avoid leaving sustained notes active. **The validator enforces this:** `note_past_segment_end`,
+   `pedal_not_released`.
 8. Avoid excessive simultaneous changes that make cause and effect unclear. **The validator warns:**
    `too_many_simultaneous_changes`.
 9. Generate narration that matches the actual sequence. **Your responsibility.** The report's `outline` gives every
@@ -266,15 +267,38 @@ of a member that takes several forms by `[<kind>]`):
 | `actions[].action` | The `action` of a `midi` or `presentation` kind; absent for the others. |
 | `actions[].timingClass` | How the action takes time in a segment: `fixed`, `must_complete`, `concurrent`, `delayable`, or null for `wait` (see the Timeline chapter of `FORMAT.md`). |
 | `actions[].supported` | Use only the action kinds with `supported: true`; a file that uses any other is refused. |
-| `midiEventTypes` | The MIDI event types of a `play_events` action and of a pattern. |
+| `midiEventTypes` | The MIDI event types of a `play_events` action. |
 | `midiEventTypes.supported` | The event types the host sends; use only these. |
 | `midiEventTypes.unsupported` | Event types the format has but the host does not send. |
+| `midiControllers` | The controllers of the plugin a `pitch_bend`, `mod_wheel`, `sustain_pedal`, `aftertouch` or `control_change` action, or an event of `play_events`, may move. One that moves a parameter of `parameters` is not listed: use `set_parameter` for it. Empty when the plugin listens to no other controller; absent when the pack does not know: then use none of these actions. |
+| `midiControllers[].type` | `pitchBend`, `controlChange` or `channelPressure` (the `aftertouch` action). |
+| `midiControllers[].controller` | The controller's number, for a `controlChange`: 1 is the mod wheel, 64 the sustain pedal. |
+| `midiControllers[].name` | What the controller moves, as the plugin names it. |
+| `midiControllers[].channels` | The channels, from 0 to 15, on which the plugin listens to it. |
+| `midiControllers[].default` | The value the controller rests at, and has when a segment starts: return it to this value before the segment ends. |
+| `midiControllers[].target` | A number for what the controller moves: two entries with the same `target` move the same thing. |
+| `midiPrograms` | The plugin's programs, for a `program_change` action. Empty when the plugin has none; absent when the pack does not know: in both cases do not use the action. |
+| `midiPrograms[].channels` | The channels, from 0 to 15, on which these programs are chosen. |
+| `midiPrograms[].count` | How many programs there are: a `program` is a number from 0 to `count` less one. |
+| `midiPrograms[].parameterId` | The parameter of `parameters` that also shows the program; absent when there is none. |
 | `limits` | Every limit the checker applies, key for key the Limits table of `FORMAT.md`, with this pack's values: durations, sizes and counts, the settle time, and the window and count of simultaneous changes. |
 
 When the catalog has a `pronunciation` list, look in it for the names each narration entry says. Copy every entry whose
 `term` occurs in the narration entry's `text` into that entry's `pronunciationHints`, with the `term` as the member's
 name and its `sayAs` as the value, both exactly as the catalog has them. The person who reads the narration aloud gets
 these hints with the text.
+
+The lists `midiControllers` and `midiPrograms` say what the plugin takes over MIDI besides notes. Move a controller only
+when `midiControllers` has an entry for it, on one of the entry's `channels`; the entry's `name` says what you will hear
+change. Use `program_change` only when `midiPrograms` has an entry, on one of its `channels` and with a `program` below its
+`count`. Entries with the same `target` move the same thing, so returning one of them returns it.
+
+Return every controller you move to its `default`, and lift the sustain pedal, before the segment ends: a pedal left down
+is an error (`pedal_not_released`), any other controller left away from its default is a warning
+(`controller_not_returned`). Do the same before a `load_preset` or a `program_change` inside a segment, or the file is
+refused. Notes held by the pedal sound until it goes up, and then their release follows: leave time for it. Put a `wait`
+between a controller movement and a note whose order matters: on the same millisecond no order is promised (see the
+Timeline chapter of `FORMAT.md`).
 
 ### Reading the elements
 

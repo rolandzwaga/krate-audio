@@ -127,17 +127,33 @@ void ParameterDump::setHasEventBus(bool hasEventBus) noexcept
     hasEventBus_ = hasEventBus;
 }
 
-void ParameterDump::publish()
+DumpSnapshot ParameterDump::draft() const
 {
-    auto next = std::make_shared<DumpSnapshot>();
-    next->flags.reserve(entries_.size());
+    DumpSnapshot next;
+    next.flags.reserve(entries_.size());
+    next.ids.reserve(entries_.size());
+    next.defaults.reserve(entries_.size());
+    next.stepCounts.reserve(entries_.size());
+    next.units.reserve(entries_.size());
     std::int32_t index = 0;
     for (const nlohmann::json& entry : entries_) {
-        next->indexOf.emplace(entry.at("id").get<Steinberg::Vst::ParamID>(), index);
-        next->flags.push_back(entry.at("flags").get<std::int32_t>());
+        const auto id = entry.at("id").get<Steinberg::Vst::ParamID>();
+        next.indexOf.emplace(id, index);
+        next.flags.push_back(entry.at("flags").get<std::int32_t>());
+        next.ids.push_back(id);
+        next.defaults.push_back(entry.at("defaultNormalizedValue").get<double>());
+        next.stepCounts.push_back(entry.at("stepCount").get<std::int32_t>());
+        next.units.push_back(entry.at("unitId").get<Steinberg::Vst::UnitID>());
         ++index;
     }
-    next->hasEventBus = hasEventBus_;
+    next.hasEventBus = hasEventBus_;
+    return next;
+}
+
+void ParameterDump::publish(const MidiMapping& mapping)
+{
+    auto next = std::make_shared<DumpSnapshot>(draft());
+    next->midi = mapping;
 
     std::shared_ptr<const DumpSnapshot> previous = std::move(next);
     {

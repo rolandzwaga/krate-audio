@@ -1,9 +1,10 @@
-// MIDI forms to note entries in samples (specs/krate-demo-phase5/plan.md section 3.21 `midi.ts`; FR-105, DS10). The
-// cursor advances in milliseconds and each event is rounded once, so waits do not accumulate rounding error (T061).
+// MIDI forms to note, controller and program entries in samples (specs/krate-demo-phase5/plan.md section 3.21 `midi.ts`;
+// FR-105, DS10; specs/krate-demo-phase25/plan.md section 3.7, FR-012). The cursor advances in milliseconds and each event
+// is rounded once, so waits do not accumulate rounding error (T061).
 
 import { HostAdapterError } from './errors.ts';
-import type { WireNoteEntry } from './protocol.ts';
-import { msToSamples } from './transitions.ts';
+import type { WireControllerEntry, WireMidiEntry, WireNoteEntry } from './protocol.ts';
+import { msToSamples, rampPoints } from './transitions.ts';
 
 export interface MidiEvent {
   readonly timeMs: number;
@@ -15,14 +16,25 @@ export interface MidiEvent {
   readonly value?: number;
 }
 
+/** What a controller movement moves (specs/krate-demo-phase25/plan.md section 3.7). */
+export type ControllerType = 'controlChange' | 'pitchBend' | 'channelPressure';
+
 export type MidiForm =
   | { readonly kind: 'note'; readonly atMs: number; readonly note: number; readonly velocity: number; readonly durationMs: number; readonly channel?: number }
   | { readonly kind: 'chord'; readonly atMs: number; readonly notes: readonly number[]; readonly velocity: number; readonly durationMs: number; readonly channel?: number }
   | { readonly kind: 'sequence'; readonly atMs: number; readonly steps: readonly ({ readonly kind: 'event'; readonly event: MidiEvent } | { readonly kind: 'wait'; readonly durationMs: number })[] }
-  | { readonly kind: 'wait'; readonly durationMs: number };
+  | { readonly kind: 'wait'; readonly durationMs: number }
+  | { readonly kind: 'control'; readonly atMs: number; readonly type: ControllerType; readonly controller?: number;
+      readonly value: number; readonly channel?: number;
+      readonly ramp?: { readonly from: number; readonly durationMs: number } }
+  | { readonly kind: 'program'; readonly atMs: number; readonly program: number; readonly channel?: number };
 
-/** FR-051: what `host.capabilities` declares, quoted in the `unsupported_event_type` reason. */
-const CAPABILITY_REASON = 'host.capabilities declares midi.supported [noteOn, noteOff] and lists it as unsupported (FR-051)';
+export function isNoteEntry(e: WireMidiEntry): e is WireNoteEntry {
+  return e.kind === 'noteOn' || e.kind === 'noteOff';
+}
+
+/** The largest value of each controller type; the smallest is 0. */
+const VALUE_MAX: Readonly<Record<ControllerType, number>> = { controlChange: 127, pitchBend: 16383, channelPressure: 127 };
 
 /** Where a value sits, for the error message and data: `form <i>` or `form <i> step <s>`. */
 interface Site {
@@ -50,14 +62,8 @@ function checkRange(site: Site, field: string, value: number | undefined, min: n
   return value;
 }
 
-/** An entry with the millisecond time it lands on; rounded to a sample once, at the end. */
-interface Timed {
-  readonly ms: number;
-  readonly kind: 'noteOn' | 'noteOff';
-  readonly channel: number;
-  readonly note: number;
-  readonly velocity?: number;
-}
+/** Rounds a millisecond time to its sample; called once per event. */
+type ToSample = (ms: number) => number;
 
 function expandNotes(
   site: Site,
@@ -66,23 +72,69 @@ function expandNotes(
   velocity: number,
   durationMs: number,
   channel: number | undefined,
-  out: Timed[],
+  toSample: ToSample,
+  out: WireMidiEntry[],
 ): void {
   const ch = checkRange(site, 'channel', channel ?? 0, 0, 15);
   const vel = checkRange(site, 'velocity', velocity, 1, 127);
   const checked = notes.map((n) => checkRange(site, 'note', n, 0, 127));
-  for (const note of checked) out.push({ ms: startMs, kind: 'noteOn', channel: ch, note, velocity: vel });
-  for (const note of checked) out.push({ ms: startMs + durationMs, kind: 'noteOff', channel: ch, note });
+  for (const note of checked) out.push({ sample: toSample(startMs), kind: 'noteOn', channel: ch, note, velocity: vel });
+  for (const note of checked) out.push({ sample: toSample(startMs + durationMs), kind: 'noteOff', channel: ch, note });
+}
+
+/** One controller movement as an entry; a missing or out-of-range member is refused (FR-012). */
+function controllerEntry(
+  site: Site,
+  move: { readonly type: ControllerType; readonly controller?: number; readonly value?: number; readonly channel?: number },
+  sample: number,
+): Exclude<WireControllerEntry, { kind: 'programChange' }> {
+  const channel = checkRange(site, 'channel', move.channel ?? 0, 0, 15);
+  const value = checkRange(site, 'value', move.value, 0, VALUE_MAX[move.type]);
+  if (move.type !== 'controlChange') return { sample, kind: move.type, channel, value };
+  const controller = checkRange(site, 'controller', move.controller, 0, 127);
+  return { sample, kind: 'controlChange', channel, controller, value };
+}
+
+/**
+ * A set is one entry. A ramp is `rampPoints` with whole values: a point equal to the last kept one is left out, except the
+ * end point (specs/krate-demo-phase25/spec.md DS9). Its end time is rounded once, like a note-off, so a later movement at
+ * that time never lands before it.
+ */
+function expandControl(
+  site: Site,
+  startMs: number,
+  form: Extract<MidiForm, { kind: 'control' }>,
+  blockSize: number | undefined,
+  toSample: ToSample,
+  out: WireMidiEntry[],
+): void {
+  const start = toSample(startMs);
+  const target = controllerEntry(site, form, start);
+  if (form.ramp === undefined) {
+    out.push(target);
+    return;
+  }
+  const from = checkRange(site, 'ramp.from', form.ramp.from, 0, VALUE_MAX[form.type]);
+  if (blockSize === undefined) throw new RangeError(`${where(site)}: a ramp needs the block size`);
+  const end = toSample(startMs + form.ramp.durationMs);
+  let kept: number | undefined;
+  for (const point of rampPoints(start, from, target.value, end - start, blockSize)) {
+    const value = Math.round(point.value);
+    if (value === kept && point.sample !== end) continue;
+    out.push({ ...target, sample: point.sample, value });
+    kept = value;
+  }
 }
 
 function expandSequence(
   formIndex: number,
   startMs: number,
   steps: Extract<MidiForm, { kind: 'sequence' }>['steps'],
-  out: Timed[],
+  toSample: ToSample,
+  out: WireMidiEntry[],
 ): void {
   let cursorMs = startMs;
-  const events: { readonly step: number; readonly entry: Timed }[] = [];
+  const events: { readonly step: number; readonly entry: WireMidiEntry }[] = [];
   steps.forEach((s, step) => {
     if (s.kind === 'wait') {
       cursorMs += s.durationMs;
@@ -90,24 +142,21 @@ function expandSequence(
     }
     const site: Site = { form: formIndex, step };
     const event = s.event;
-    if (event.type !== 'noteOn' && event.type !== 'noteOff') {
-      throw new HostAdapterError(
-        'unsupported_event_type',
-        `${where(site)}: ${event.type} is not supported: ${CAPABILITY_REASON}`,
-        { ...site, type: event.type },
-      );
+    const sample = toSample(cursorMs + event.timeMs);
+    if (event.type === 'controlChange' || event.type === 'pitchBend') {
+      events.push({ step, entry: controllerEntry(site, { ...event, type: event.type }, sample) });
+      return;
     }
     const channel = checkRange(site, 'channel', event.channel ?? 0, 0, 15);
     const note = checkRange(site, 'note', event.note, 0, 127);
-    const ms = cursorMs + event.timeMs;
     if (event.type === 'noteOn') {
       const velocity = checkRange(site, 'velocity', event.velocity, 1, 127);
-      events.push({ step, entry: { ms, kind: 'noteOn', channel, note, velocity } });
+      events.push({ step, entry: { sample, kind: 'noteOn', channel, note, velocity } });
     } else if (event.velocity === undefined) {
-      events.push({ step, entry: { ms, kind: 'noteOff', channel, note } });
+      events.push({ step, entry: { sample, kind: 'noteOff', channel, note } });
     } else {
       const velocity = checkRange(site, 'velocity', event.velocity, 0, 127);
-      events.push({ step, entry: { ms, kind: 'noteOff', channel, note, velocity } });
+      events.push({ step, entry: { sample, kind: 'noteOff', channel, note, velocity } });
     }
   });
 
@@ -130,13 +179,17 @@ function expandSequence(
 }
 
 /**
- * Expands the forms to `noteOn` / `noteOff` entries in ascending sample order (entries of one sample keep their form
- * order). A top-level wait advances the millisecond cursor every later form's `atMs` is relative to; a sequence's
+ * Expands the forms to note, controller and program entries in ascending sample order (entries of one sample keep their
+ * form order). A top-level wait advances the millisecond cursor every later form's `atMs` is relative to; a sequence's
  * waits advance its own cursor. Each event is rounded once, `msToSamples(cursorMs + timeMs)`. Throws a
- * `HostAdapterError` naming the form index (and step) before returning any entry.
+ * `HostAdapterError` naming the form index (and step) before returning any entry. `blockSize` is needed by a ramp only;
+ * a ramp without it is a RangeError (specs/krate-demo-phase25/plan.md section 3.7).
  */
-export function expandMidi(forms: readonly MidiForm[], options: { readonly sampleRate: number }): readonly WireNoteEntry[] {
-  const timed: Timed[] = [];
+export function expandMidi(
+  forms: readonly MidiForm[], options: { readonly sampleRate: number; readonly blockSize?: number },
+): readonly WireMidiEntry[] {
+  const entries: WireMidiEntry[] = [];
+  const toSample: ToSample = (ms) => msToSamples(ms, options.sampleRate);
   let cursorMs = 0;
   forms.forEach((form, index) => {
     switch (form.kind) {
@@ -144,18 +197,28 @@ export function expandMidi(forms: readonly MidiForm[], options: { readonly sampl
         cursorMs += form.durationMs;
         break;
       case 'note':
-        expandNotes({ form: index }, cursorMs + form.atMs, [form.note], form.velocity, form.durationMs, form.channel, timed);
+        expandNotes({ form: index }, cursorMs + form.atMs, [form.note], form.velocity, form.durationMs, form.channel, toSample, entries);
         break;
       case 'chord':
-        expandNotes({ form: index }, cursorMs + form.atMs, form.notes, form.velocity, form.durationMs, form.channel, timed);
+        expandNotes({ form: index }, cursorMs + form.atMs, form.notes, form.velocity, form.durationMs, form.channel, toSample, entries);
         break;
       case 'sequence':
-        expandSequence(index, cursorMs + form.atMs, form.steps, timed);
+        expandSequence(index, cursorMs + form.atMs, form.steps, toSample, entries);
+        break;
+      case 'control':
+        expandControl({ form: index }, cursorMs + form.atMs, form, options.blockSize, toSample, entries);
+        break;
+      case 'program':
+        entries.push({
+          sample: toSample(cursorMs + form.atMs),
+          kind: 'programChange',
+          channel: checkRange({ form: index }, 'channel', form.channel ?? 0, 0, 15),
+          program: checkRange({ form: index }, 'program', form.program, 0, 127),
+        });
         break;
     }
   });
 
-  const entries = timed.map(({ ms, ...rest }): WireNoteEntry => ({ sample: msToSamples(ms, options.sampleRate), ...rest }));
   // Array.prototype.sort is stable (ES2019), so entries of one sample keep their form order.
   return entries.sort((a, b) => Number(a.sample) - Number(b.sample));
 }

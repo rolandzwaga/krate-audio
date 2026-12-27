@@ -7,6 +7,7 @@
 #include "host_clock.h"
 #include "host_log.h"
 #include "host_sync.h"
+#include "midi_mapping.h"
 #include "module_path_guard.h"
 #include "plugin_session.h"
 #include "preset_loader.h"
@@ -258,8 +259,9 @@ nlohmann::json HostMethods::capabilities()
     return json{{"hostVersion", KRATE_DEMO_HOST_VERSION}, // PD20
                 {"methods", std::move(methods)},
                 {"midi",
-                 {{"supported", json::array({"noteOn", "noteOff"})},
-                  {"unsupported", json::array({"controlChange", "pitchBend"})}}},
+                 {{"supported", json::array({"noteOn", "noteOff", "controlChange", "pitchBend", "channelPressure",
+                                             "programChange"})},
+                  {"unsupported", json::array()}}}, // specs/krate-demo-phase25 FR-008
                 {"sampleRates", json::array({44100, 48000, 88200, 96000, 176400, 192000})},
                 {"blockSize", {{"min", 32}, {"max", 4096}}},
                 {"pacing", json::array({"realtime", "unpaced"})},
@@ -401,10 +403,8 @@ Outcome<nlohmann::json> HostMethods::afterLoad(Outcome<nlohmann::json> loaded, c
     if (!loaded.ok())
         return loaded;
     // The IPC thread validates uploads against the published snapshot (plan §3.12); publish one if the load did not.
-    if (session_.dump().snapshot() == nullptr) {
-        session_.dump().rebuild(session_.ui());
-        session_.dump().publish();
-    }
+    if (session_.dump().snapshot() == nullptr)
+        session_.rebuildDump();
     json result = loaded.take();
     std::string classId;
     if (const auto info = result.find("classInfo"); info != result.end() && info->is_object()) {
@@ -447,13 +447,12 @@ Outcome<nlohmann::json> HostMethods::listParameters()
     // FR-061, SC-037: a dump marked stale by restartComponent is re-read once, logged, and published.
     ParameterDump& dump = session_.dump();
     if (dump.stale()) {
-        dump.rebuild(session_.ui());
-        dump.publish();
+        session_.rebuildDump();
         lifecycle("dump_reread", json{{"count", dump.toJson().size()}});
     } else {
         dump.refreshValues(session_.ui()); // FR-030: the current values, not the load-time ones
     }
-    return Outcome<json>::success(json{{"parameters", dump.toJson()}});
+    return Outcome<json>::success(json{{"parameters", dump.toJson()}, {"midi", midiToJson(*dump.snapshot())}});
 }
 
 Outcome<nlohmann::json> HostMethods::processConfigure(const nlohmann::json& params)

@@ -54,6 +54,15 @@ describe('metadata schemas', () => {
     expect(pairs(validateSnapshotShape({ ...snapshot, presentation: { schema } }))).toEqual([['required', '/presentation']]);
   });
 
+  // specs/krate-demo-phase25/plan.md section 4.4.
+  it('a snapshot with the midi member validates, one without it stays valid, and one with half of it does not', () => {
+    const { midi, ...old } = contractFixture('plugin-metadata/fixtures/valid/snapshot-with-midi.json');
+    expect(validateSnapshotShape({ ...old, midi })).toEqual([]);
+    expect(validateSnapshotShape(old)).toEqual([]);
+    const { controllers } = midi as Record<string, unknown>;
+    expect(pairs(validateSnapshotShape({ ...old, midi: { controllers } }))).toEqual([['required', '/midi']]);
+  });
+
   it('each validator refuses what its schema refuses, with keyword, instance path and message', () => {
     const issues = validatePatternShape({ ...contractFixture('midi-pattern/fixtures/valid/low-pulse.json'), schemaVersion: 2 });
     expect(pairs(issues)).toContainEqual(['const', '/schemaVersion']);

@@ -1,6 +1,6 @@
 krate-demo validation report: VALID (0 errors, 1 warnings, 0 review items)
 demo.json sha256 d3a2fff5602084888bd01bde49d3d11b38f4de9f8f84ee89fa02765be65bd603 (942 bytes)
-snapshot sha256 66437772bd8ca62ae9e523f651f52770c2f6b907d50d1d28e677892a871825a4: plugin example_synth 1.2.0.0; plugin build 1.2.3.0, bundle sha256 5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e
+snapshot sha256 f88356cc48cdb6f7c76993ad64d9129afa50114809ef97b9c58876da8e4bc46c: plugin example_synth 1.2.0.0; plugin build 1.2.3.0, bundle sha256 5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e
 run configuration 48000 Hz, block 256, stereo
 
 WARNING plugin_version_differs at /pluginVersion

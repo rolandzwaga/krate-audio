@@ -96,6 +96,13 @@
         "note": { "type": "integer", "minimum": 0, "maximum": 127 }
       }
     },
+    "returnedController": {
+      "$comment": "A parameter that controller entries had moved, and the default value it was returned to (specs/krate-demo-phase25/plan.md section 4.2).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "value"],
+      "properties": { "id": { "$ref": "#/$defs/paramId" }, "value": { "$ref": "#/$defs/normalizedValue" } }
+    },
     "editorSize": {
       "type": "object",
       "additionalProperties": false,
@@ -201,7 +208,8 @@
         { "$ref": "#/$defs/error_unsupported" },
         { "$ref": "#/$defs/error_invalid_configuration" },
         { "$ref": "#/$defs/error_presentation_not_supported" },
-        { "$ref": "#/$defs/error_presentation_transport_failed" }
+        { "$ref": "#/$defs/error_presentation_transport_failed" },
+        { "$ref": "#/$defs/error_controller_not_mapped" }
       ]
     },
     "error_reserved": {
@@ -365,7 +373,12 @@
           "required": ["name", "path"],
           "properties": {
             "name": { "const": "value_out_of_range" },
-            "path": { "$ref": "#/$defs/jsonPointer" }
+            "path": { "$ref": "#/$defs/jsonPointer" },
+            "min": {
+              "$comment": "min and max: the programs the plugin has, for a program at or above its count (specs/krate-demo-phase25/plan.md section 3.3).",
+              "$ref": "#/$defs/count"
+            },
+            "max": { "$ref": "#/$defs/count" }
           }
         }
       }
@@ -624,6 +637,28 @@
           "properties": {
             "name": { "const": "presentation_transport_failed" },
             "path": { "$ref": "#/$defs/jsonPointer" }
+          }
+        }
+      }
+    },
+    "error_controller_not_mapped": {
+      "$comment": "The plugin maps no parameter to this controller or program on this channel (specs/krate-demo-phase25/spec.md FR-005). controller comes with controlChange only.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "message", "data"],
+      "properties": {
+        "code": { "type": "integer", "const": -32023 },
+        "message": { "type": "string" },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "path", "kind", "channel"],
+          "properties": {
+            "name": { "const": "controller_not_mapped" },
+            "path": { "$ref": "#/$defs/jsonPointer" },
+            "kind": { "enum": ["controlChange", "pitchBend", "channelPressure", "programChange"] },
+            "controller": { "type": "integer", "minimum": 0, "maximum": 127 },
+            "channel": { "type": "integer", "minimum": 0, "maximum": 15 }
           }
         }
       }

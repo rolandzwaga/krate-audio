@@ -1,6 +1,7 @@
 // SC-031 (semantic API only), read as plan D-3 rules it (binding): VST IDs carry the branded `VstParamId`; no operation
-// of `PluginControl`, `PresentationAdapter` or `HostAdapter` except `listParameters` takes or returns it; `ParameterIdMap`
-// and `ParameterDumpEntry` are the only exported types with a `VstParamId` member; `protocol.ts` and `transitions.ts` are
+// of `PluginControl`, `PresentationAdapter` or `HostAdapter` except `listParameters` and `pluginMidi`
+// (specs/krate-demo-phase25/plan.md section 3.8) takes or returns it; `ParameterIdMap`, `ParameterDumpEntry` and
+// `PluginMidi` are the only exported types with a `VstParamId` member; `protocol.ts` and `transitions.ts` are
 // internal and not re-exported by index.ts (spec B-1) (specs/krate-demo-phase5/spec.md FR-101, SC-031; plan.md section 7.3 row "SC-031" and section
 // 13 D-3; tasks.md T039). The `expectTypeOf` lines are checked by `npm run typecheck` (tsc reads tests/); the source
 // scan and the unknown-ID case run under vitest.
@@ -14,8 +15,11 @@ import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'v
 import { openHostSession } from '../../src/host/index.ts';
 import type { CapabilitiesAnswer, HostAdapter, HostPresentationApi, ParameterDumpEntry, ParameterIdMap, PluginAnswer,
   PluginControl, WaitAnswer } from '../../src/host/index.ts';
+import { expandMidi, isNoteEntry } from '../../src/host/midi.ts';
+import type { ControllerType, MidiForm } from '../../src/host/midi.ts';
 import type { ContractError, OperationRecord, PresentationCapabilities } from '../../src/host/presentation-types.ts';
-import type { VstParamId } from '../../src/host/types.ts';
+import type { WireControllerEntry, WireMidiEntry, WireNoteEntry } from '../../src/host/protocol.ts';
+import type { NoteRef, PluginMidi, ReleaseSummary, ReturnedController, StopSummary, VstParamId } from '../../src/host/types.ts';
 import type { PresentationAdapter } from '../../src/presentation/index.ts';
 import { FakeHostCore } from '../helpers/fake-host-core.ts';
 import { fakeLauncher } from '../helpers/fake-host-process.ts';
@@ -79,9 +83,9 @@ describe('SC-031 type level', () => {
     expectTypeOf<MemberVerdicts<PresentationAdapter>>().toEqualTypeOf<AllFalse<PresentationAdapter>>();
   });
 
-  it('no HostAdapter member takes or returns a VstParamId except listParameters (D-3)', () => {
+  it('no HostAdapter member takes or returns a VstParamId except listParameters (D-3) and pluginMidi', () => {
     expectTypeOf<MemberVerdicts<HostAdapter>>().toEqualTypeOf<{
-      [K in keyof HostAdapter]-?: K extends 'listParameters' ? true : false;
+      [K in keyof HostAdapter]-?: K extends 'listParameters' | 'pluginMidi' ? true : false;
     }>();
     expectTypeOf<MemberVerdicts<HostPresentationApi>>().toEqualTypeOf<AllFalse<HostPresentationApi>>();
   });
@@ -107,6 +111,42 @@ describe('SC-031 type level', () => {
       | { readonly outcome: 'ended' | 'timed_out'; readonly record: OperationRecord }
       | { readonly outcome: 'refused'; readonly error: ContractError }
     >();
+  });
+
+  it('the controllers, the programs and what a panic returns (krate-demo-phase25 plan sections 3.7, 3.8)', () => {
+    expectTypeOf<HostAdapter['panic']>().toEqualTypeOf<() => Promise<ReleaseSummary>>();
+    expectTypeOf<HostAdapter['pluginMidi']>().toEqualTypeOf<() => Promise<PluginMidi | undefined>>();
+    expectTypeOf<HostAdapter['setProgram']>().toEqualTypeOf<(channel: number, program: number) => Promise<void>>();
+    expectTypeOf<ReleaseSummary>().toEqualTypeOf<{
+      readonly notes: readonly NoteRef[]; readonly controllers: readonly ReturnedController[];
+    }>();
+    expectTypeOf<StopSummary['returnedControllers']>().toEqualTypeOf<readonly ReturnedController[]>();
+    expectTypeOf<ReturnedController>().toEqualTypeOf<
+      | { readonly type: ControllerType; readonly controller?: number; readonly value: number }
+      | { readonly type: 'unmapped' }
+    >();
+    expectTypeOf<ContainsVstParamId<ReleaseSummary>>().toEqualTypeOf<false>();
+    expectTypeOf<ControllerType>().toEqualTypeOf<'controlChange' | 'pitchBend' | 'channelPressure'>();
+    expectTypeOf<MidiForm['kind']>().toEqualTypeOf<'note' | 'chord' | 'sequence' | 'wait' | 'control' | 'program'>();
+    expectTypeOf<WireMidiEntry>().toEqualTypeOf<WireNoteEntry | WireControllerEntry>();
+    expectTypeOf(expandMidi).toEqualTypeOf<
+      (forms: readonly MidiForm[], options: { readonly sampleRate: number; readonly blockSize?: number }) =>
+      readonly WireMidiEntry[]
+    >();
+  });
+});
+
+describe('krate-demo-phase25: isNoteEntry', () => {
+  it('keeps the note-ons and note-offs and no controller or program entry', () => {
+    const entries: readonly WireMidiEntry[] = [
+      { sample: 0, kind: 'noteOn', channel: 0, note: 60, velocity: 100 },
+      { sample: 1, kind: 'controlChange', channel: 0, controller: 64, value: 127 },
+      { sample: 2, kind: 'pitchBend', channel: 0, value: 8192 },
+      { sample: 3, kind: 'channelPressure', channel: 0, value: 1 },
+      { sample: 4, kind: 'programChange', channel: 0, program: 2 },
+      { sample: 5, kind: 'noteOff', channel: 0, note: 60 },
+    ];
+    expect(entries.filter(isNoteEntry).map((e) => e.sample)).toEqual([0, 5]);
   });
 });
 
@@ -189,7 +229,7 @@ describe('SC-031 source scan of the exports of src/host/*.ts and src/presentatio
     }
   });
 
-  it('VstParamId occurs only in ParameterIdMap, ParameterDumpEntry and the internal protocol.ts and transitions.ts', () => {
+  it('VstParamId occurs only in ParameterIdMap, ParameterDumpEntry, PluginMidi and the internal protocol.ts and transitions.ts', () => {
     const hits: string[] = [];
     for (const { rel, sourceFile } of scannedFiles()) {
       if (INTERNAL_MODULES.includes(rel)) continue;
@@ -198,7 +238,7 @@ describe('SC-031 source scan of the exports of src/host/*.ts and src/presentatio
       }
     }
     hits.sort((a, b) => a.localeCompare(b));
-    expect(hits).toEqual(['host/types.ts ParameterDumpEntry', 'host/types.ts ParameterIdMap']);
+    expect(hits).toEqual(['host/types.ts ParameterDumpEntry', 'host/types.ts ParameterIdMap', 'host/types.ts PluginMidi']);
   });
 
   it('the entry modules re-export nothing of the internal protocol.ts and transitions.ts', () => {

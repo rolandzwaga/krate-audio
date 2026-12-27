@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { validateDemo } from '../validator/gate.ts';
 import type { ValidationContext } from '../validator/gate.ts';
 import { renderReportText } from '../validator/render-text.ts';
+import { PLUGIN_MIDI_ACTIONS } from '../validator/tables.ts';
 import type { DemoFile } from '../validator/types.ts';
 import type { AuthoringCatalog } from './catalog.ts';
 import { PackError } from './errors.ts';
@@ -72,35 +73,49 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /**
- * Whether the document uses `select_page`, `presentation`, `entry.pageId` or `entry.panels`. Runs before validation, so
- * nothing about the shape is known; false for bytes that are no JSON, which checkExamples then refuses.
+ * The document's segments. Runs before validation, so nothing about the shape is known; none for bytes that are no
+ * JSON, which checkExamples then refuses.
  */
-function usesPresentation(bytes: Uint8Array): boolean {
+function segmentsOf(bytes: Uint8Array): readonly Record<string, unknown>[] {
   let doc: unknown;
   try {
     doc = JSON.parse(new TextDecoder('utf-8').decode(bytes));
   } catch {
-    return false;
+    return [];
   }
   const segments: unknown = isRecord(doc) ? doc.segments : undefined;
-  if (!Array.isArray(segments)) return false;
-  return segments.some((segment: unknown) => {
-    if (!isRecord(segment)) return false;
-    const { entry, actions } = segment;
+  return Array.isArray(segments) ? segments.filter(isRecord) : [];
+}
+
+function actionsOf(segment: Record<string, unknown>): readonly Record<string, unknown>[] {
+  return Array.isArray(segment.actions) ? segment.actions.filter(isRecord) : [];
+}
+
+/** Whether the document uses `select_page`, `presentation`, `entry.pageId` or `entry.panels`. */
+function usesPresentation(bytes: Uint8Array): boolean {
+  return segmentsOf(bytes).some((segment) => {
+    const { entry } = segment;
     if (isRecord(entry) && ('pageId' in entry || 'panels' in entry)) return true;
-    return Array.isArray(actions)
-      && actions.some((a: unknown) => isRecord(a) && (a.type === 'select_page' || a.type === 'presentation'));
+    return actionsOf(segment).some((a) => a.type === 'select_page' || a.type === 'presentation');
   });
+}
+
+/** Whether the document uses a `midi` action that needs a controller or a program of the plugin. */
+function usesPluginMidi(bytes: Uint8Array): boolean {
+  return segmentsOf(bytes).some((segment) => actionsOf(segment).some((a) =>
+    a.type === 'midi' && typeof a.action === 'string' && PLUGIN_MIDI_ACTIONS.has(a.action)));
 }
 
 /**
  * The examples that a plugin with this catalog can have: without elements (no presentation schema) none that uses
- * `select_page`, `presentation`, `entry.pageId` or `entry.panels`; the others as they are, in their order
- * (specs/krate-demo-phase12/plan.md section 3.9, DS11).
+ * `select_page`, `presentation`, `entry.pageId` or `entry.panels` (specs/krate-demo-phase12/plan.md section 3.9, DS11);
+ * without `midiControllers` (a snapshot that does not say what the plugin listens to) none that uses one of the six
+ * controller and program actions (specs/krate-demo-phase25/plan.md section 3.13). The others as they are, in their order.
  */
 export function fittingExamples(examples: readonly ExampleFile[], catalog: AuthoringCatalog): readonly ExampleFile[] {
-  if ((catalog.elements ?? []).length > 0) return examples;
-  return examples.filter((e) => !usesPresentation(e.bytes));
+  const hasElements = (catalog.elements ?? []).length > 0;
+  const saysMidi = catalog.midiControllers !== undefined;
+  return examples.filter((e) => (hasElements || !usesPresentation(e.bytes)) && (saysMidi || !usesPluginMidi(e.bytes)));
 }
 
 /** One problem per line, each naming its file; `subject` lists the files. */

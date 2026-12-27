@@ -6,9 +6,11 @@
 #pragma once
 
 #include "pluginterfaces/base/ibstream.h"
+#include "pluginterfaces/base/smartpointer.h"
 #include "pluginterfaces/gui/iplugview.h"
 #include "pluginterfaces/vst/ivstcomponent.h"
 #include "pluginterfaces/vst/ivsteditcontroller.h"
+#include "pluginterfaces/vst/ivstunits.h"
 
 #include <atomic>
 #include <cstdint>
@@ -53,6 +55,13 @@ public:
     virtual Steinberg::tresult setComponentHandler(Steinberg::Vst::IComponentHandler* handler);
     virtual Steinberg::IPlugView* createEditorView(); // createView(ViewType::kEditor); the caller owns one reference
 
+    // IMidiMapping and IUnitInfo, optional interfaces of the controller (specs/krate-demo-phase25 plan §3.1). Without
+    // the interface: false, and nothing is asked. bus: the event input bus index.
+    [[nodiscard]] virtual bool hasMidiMapping(); // IMidiMapping, queried in rebind()
+    virtual bool getMidiControllerAssignment(std::int32_t bus, std::int16_t channel, std::int16_t controller,
+                                             Steinberg::Vst::ParamID& id);
+    virtual bool getUnitByBus(std::int32_t bus, std::int32_t channel, Steinberg::Vst::UnitID& unit);
+
     // IPlugView
     virtual Steinberg::tresult isPlatformTypeSupported(Steinberg::IPlugView* view, Steinberg::FIDString type);
     virtual Steinberg::tresult attached(Steinberg::IPlugView* view, void* parent, Steinberg::FIDString type);
@@ -82,6 +91,8 @@ private:
     friend struct HostTestAccess;
 
     Steinberg::Vst::IEditController* controller_;
+    Steinberg::IPtr<Steinberg::Vst::IMidiMapping> midiMapping_; // rebind() sets both; released by rebind(nullptr)
+    Steinberg::IPtr<Steinberg::Vst::IUnitInfo> unitInfo_;
     std::atomic<std::uint64_t> scaleHostRequest_{0};
     std::atomic<std::uint64_t> scaleOther_{0};
     std::function<void()> removedObserver_;

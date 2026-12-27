@@ -40,10 +40,11 @@ function parameterOf(t: CompiledTransition): string {
   return t.parameter;
 }
 
-/** One step of the file-order walk: the resting value of a transition, or a live `load_preset`. */
+/** One step of the file-order walk: the resting value of a transition, a live `load_preset` or a `program_change`. */
 type WalkStep =
   | { readonly j: number; readonly kind: 'rest'; readonly parameter: string; readonly value: number }
-  | { readonly j: number; readonly kind: 'load'; readonly presetId: string };
+  | { readonly j: number; readonly kind: 'load'; readonly presetId: string }
+  | { readonly j: number; readonly kind: 'program'; readonly channel: number; readonly program: number };
 
 /**
  * Where a transition rests (src/validator/timeline.ts:33-40, :153): an immediate's `value`, a ramp's `to`, a sweep's
@@ -65,11 +66,13 @@ export function restingValue(form: CompiledTransition): number {
 
 /**
  * Plan section 3.6, one pass per span (PD17). A span (`seg.spans`, compile.ts:39) starts at the transition where the
- * validator's span number changes (src/validator/timeline.ts:117-196): after a live `load_preset`, or at an instant set
- * of a non-automatable parameter. Each pass:
+ * validator's span number changes (`resolveSegment`, src/validator/timeline.ts): after a live `load_preset` or a
+ * `program_change`, or at an instant set of a non-automatable parameter. Each pass:
  * 1. span ≥ 1: `entry()` (the verified reset and the entry again);
- * 2. the file-order walk over every action before the span's first transition: each earlier transition's resting value
- *    and each earlier live `load_preset`, in the order the take applies them; a `captureState()` flushes it;
+ * 2. the file-order walk over every action before the span's first transition: each earlier transition's resting value,
+ *    each earlier live `load_preset` and each earlier `program_change`, in the order the take applies them; a
+ *    `captureState()` flushes it. `setProgram` captures before and after the program itself, so the values set before
+ *    it never reach the plugin after it (specs/krate-demo-phase25/plan.md section 3.14);
  * 3. when the span's first transition is an instant set (the clearing set, or a set right after a load), its parameter
  *    is read in that state, then the set is applied and flushed;
  * 4. the first change of each parameter in the span is read (`read_stopped`; a `fromAtRunTime` ramp takes its start
@@ -93,6 +96,9 @@ export async function resolveStartValues(host: HostAdapter, seg: CompiledSegment
     loads.push({ j: actionIndex(a.path), path: a.path, presetId: a.presetId });
   }
 
+  const programs = seg.midi.flatMap((m) => (m.kind === 'program'
+    ? [{ j: actionIndex(m.path), kind: 'program' as const, channel: m.channel ?? 0, program: m.program }] : []));
+
   for (const [k, first] of seg.spans.entries()) {
     const end = seg.spans[k + 1] ?? seg.transitions.length;
     const opening = seg.transitions[first];
@@ -105,9 +111,11 @@ export async function resolveStartValues(host: HostAdapter, seg: CompiledSegment
     const steps: WalkStep[] = [
       ...seg.transitions.slice(0, first).map((t) => ({ j: actionIndex(t.path), kind: 'rest' as const, parameter: parameterOf(t), value: restingValue(t) })),
       ...loadsBefore.map((l) => ({ j: l.j, kind: 'load' as const, presetId: l.presetId })),
+      ...programs.filter((p) => p.j < openingJ),
     ].sort((a, b) => a.j - b.j);
     for (const step of steps) {
       if (step.kind === 'load') await host.loadPreset(step.presetId);
+      else if (step.kind === 'program') await host.setProgram(step.channel, step.program);
       else await host.setParameter(step.parameter, step.value);
     }
     if (steps.length > 0) await host.captureState();

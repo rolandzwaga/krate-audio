@@ -126,6 +126,27 @@ describe('applyHolds (DS7)', () => {
     expect(actionTimes(held)).toEqual([0, 0, 1300, 1300]);
   });
 
+  it('a hold moves the controllers after it, a ramp whole, and none before it; where they start and go stays', () => {
+    const midi = (action: string, members: Record<string, unknown>): unknown => ({ type: 'midi', action, ...members });
+    const bend = (timeMs: number, value: number): unknown => ({ timeMs, type: 'pitchBend', channel: 0, value });
+    const resolved = resolve([
+      events([bend(100, 9000), bend(500, 8192)]), midi('mod_wheel', { value: 100, rampDurationMs: 300 }), wait(300), marker('m'),
+      midi('mod_wheel', { value: 0, rampDurationMs: 80 }), midi('sustain_pedal', { down: true }), wait(300),
+      midi('sustain_pedal', { down: false }), wait(100),
+    ]);
+    const held = applyHolds(resolved, [{ actionIndex: 3, holdMs: 1000 }]);
+    // The first wheel ramp ends at 300, the hold's own moment.
+    expect(held.controllers.map((c) => [c.path, c.startMs, c.endMs])).toEqual([
+      ['/segments/0/actions/1', 0, 300],
+      ['/segments/0/actions/0/events/0', 100, 100],
+      ['/segments/0/actions/4', 1300, 1380],
+      ['/segments/0/actions/5', 1300, 1300],
+      ['/segments/0/actions/0/events/1', 1500, 1500],
+      ['/segments/0/actions/7', 1600, 1600],
+    ]);
+    expect(held.controllers.map((c) => [c.from, c.to])).toEqual([[0, 100], [8192, 9000], [100, 0], [0, 127], [9000, 8192], [127, 0]]);
+  });
+
   it('an end hold adds to durationMs only', () => {
     const resolved = resolve([note(40, 100), wait(300), set(0.2), marker('m'), wait(200), marker('end')]);
     expect(applyHolds(resolved, [{ actionIndex: null, holdMs: 1000 }])).toEqual({ ...resolved, durationMs: 1500 });

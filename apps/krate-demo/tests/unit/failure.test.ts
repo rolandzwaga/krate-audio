@@ -11,7 +11,7 @@ function segment(id: string, index: number, actionCount: number): CompiledSegmen
   return {
     id, index, startTimeMs: index * 10000, actionCount, durationMs: 8000, durationSamples: 384000,
     entry: { parameters: [] }, transitions: [], spans: [], clears: [], midi: [], liveActions: [], markers: [],
-    dry: { params: [], notes: [] },
+    dry: { params: [], notes: [], controllers: [] },
   };
 }
 

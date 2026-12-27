@@ -40,6 +40,10 @@ export function applyHolds(resolved: ResolvedSegment, holds: readonly SegmentHol
       const j = actionIndexOf(t.path);
       return { ...t, startMs: moved(j, t.startMs), endMs: moved(j, t.endMs) };
     }),
+    controllers: resolved.controllers.map((c) => {
+      const j = actionIndexOf(c.path);
+      return { ...c, startMs: moved(j, c.startMs), endMs: moved(j, c.endMs) };
+    }),
     notes: resolved.notes.map((n) => {
       const j = actionIndexOf(n.path);
       return { ...n, onMs: moved(j, n.onMs), offMs: moved(j, n.offMs), soundsUntilMs: moved(j, n.soundsUntilMs) };

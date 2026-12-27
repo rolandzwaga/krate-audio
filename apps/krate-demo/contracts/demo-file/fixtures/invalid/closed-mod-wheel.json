@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "example_synth",
+  "pluginVersion": "1.2.0.0",
+  "title": "Example walkthrough",
+  "targetDurationMs": 4000,
+  "segments": [
+    {
+      "id": "intro",
+      "title": "Intro",
+      "purpose": "Show the controllers.",
+      "documentationReferences": [
+        {
+          "manual": "controllers"
+        }
+      ],
+      "startTimeMs": 0,
+      "actions": [
+        {
+          "type": "midi",
+          "action": "mod_wheel",
+          "value": 90,
+          "rampDurationMs": 500,
+          "channel": 0,
+          "note": 60
+        },
+        {
+          "type": "wait",
+          "durationMs": 4000
+        }
+      ],
+      "narrationSegmentId": "intro_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "intro_voice",
+      "demoSegmentId": "intro",
+      "text": "This is a controller.",
+      "estimatedDurationMs": 1000,
+      "references": [
+        {
+          "manual": "controllers"
+        }
+      ]
+    }
+  ]
+}

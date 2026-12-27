@@ -403,5 +403,54 @@
         { "timeMs": 900, "type": "noteOff", "channel": 0, "note": 36 }
       ]
     }
-  ]
+  ],
+  "midi": {
+    "controllers": [
+      {
+        "type": "pitchBend",
+        "name": "Pitch Bend",
+        "channels": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+        "default": 8192,
+        "target": 1
+      },
+      {
+        "type": "controlChange",
+        "controller": 1,
+        "name": "Mod Wheel",
+        "channels": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+        "default": 0,
+        "target": 2
+      },
+      {
+        "type": "controlChange",
+        "controller": 64,
+        "name": "Sustain Pedal",
+        "channels": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+        "default": 0,
+        "target": 3
+      },
+      {
+        "type": "controlChange",
+        "controller": 74,
+        "name": "Cutoff",
+        "channels": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+        "default": 64,
+        "target": 4,
+        "parameterId": "filter.cutoff"
+      },
+      {
+        "type": "channelPressure",
+        "name": "Channel Pressure",
+        "channels": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+        "default": 0,
+        "target": 5
+      }
+    ],
+    "programs": [
+      {
+        "channels": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+        "count": 8
+      }
+    ]
+  }
 }

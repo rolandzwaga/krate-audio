@@ -14,7 +14,7 @@ namespace {
 // The event name of a drained audio record (host_log.h, AudioLogKind).
 const char* kindName(std::uint32_t kind) noexcept
 {
-    switch (kind) {
+    switch (static_cast<AudioLogKind>(kind)) {
     case kAudioLogBlock:
         return "block";
     case kAudioLogApplyParam:
@@ -28,9 +28,14 @@ const char* kindName(std::uint32_t kind) noexcept
         return "note_unmatched";
     case kAudioLogPanic:
         return "panic";
-    default:
-        return "unknown";
+    case kAudioLogApplySlate:
+        return "apply_slate";
+    case kAudioLogApplyController:
+        return "apply_controller";
+    case kAudioLogReturnController:
+        return "return_controller";
     }
+    return "unknown"; // unreachable for a valid enumerator
 }
 
 // One JSONL line ('\n' included). Invalid UTF-8 in a string is replaced, never thrown.
@@ -46,8 +51,45 @@ std::string formatLine(std::int64_t tNs, const char* thread, std::string_view ev
     return text;
 }
 
+const char* controllerKindName(ControllerLogKind kind) noexcept
+{
+    switch (kind) {
+    case ControllerLogKind::ControlChange:
+        return "controlChange";
+    case ControllerLogKind::PitchBend:
+        return "pitchBend";
+    case ControllerLogKind::ChannelPressure:
+        return "channelPressure";
+    case ControllerLogKind::ProgramChange:
+        return "programChange";
+    }
+    return "unknown"; // unreachable: two bits, four kinds
+}
+
+// apply_controller and return_controller name their own members (specs/krate-demo-phase25 plan §3.5, FR-007), beside
+// the run, block and uploadId of every record; the other kinds write the record's members.
 nlohmann::json recordFields(const AudioLogRecord& record)
 {
+    if (record.kind == kAudioLogApplyController) {
+        const ControllerLogFields midi = unpackControllerLog(record.transition);
+        nlohmann::json fields{
+            {"run", record.run},         {"block", record.block},
+            {"uploadId", record.uploadId}, {"kind", controllerKindName(midi.kind)},
+            {"channel", midi.channel},   {"number", midi.number},
+            {"id", record.id},           {"value", record.v},
+            {"scheduled", record.a},     {"applied", record.b},
+            {"offset", record.offset},
+        };
+        if (midi.kind == ControllerLogKind::ControlChange)
+            fields["controller"] = midi.controller;
+        return fields;
+    }
+    if (record.kind == kAudioLogReturnController) {
+        return nlohmann::json{
+            {"run", record.run}, {"block", record.block}, {"uploadId", record.uploadId},
+            {"id", record.id},   {"value", record.v},     {"sample", record.b},
+        };
+    }
     return nlohmann::json{
         {"kind", record.kind},   {"run", record.run},           {"block", record.block},
         {"a", record.a},         {"b", record.b},               {"v", record.v},

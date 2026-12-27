@@ -113,11 +113,16 @@ describe('schemaFindings: DS3 aliases (PD3 rules 1 and 2)', () => {
     expect(f?.allowed).toEqual({ values: EIGHT_TYPES });
   });
 
-  it('a midi action with an unknown action is schema_violation listing the four midi actions', () => {
+  it('a midi action with an unknown action is schema_violation listing the ten midi actions', () => {
     const { findings } = schemaFindings(oneSegmentFile([{ type: 'midi', action: 'play_x' }, WAIT]));
     expect(findings).toHaveLength(1);
     expect(findings[0]).toMatchObject({ ruleId: 'schema_violation', path: `${A0}/action`, value: 'play_x' });
-    expect(findings[0]?.allowed).toEqual({ values: ['play_note', 'play_chord', 'play_events', 'play_pattern'] });
+    expect(findings[0]?.allowed).toEqual({
+      values: [
+        'play_note', 'play_chord', 'play_events', 'play_pattern', 'pitch_bend', 'mod_wheel', 'sustain_pedal', 'aftertouch',
+        'control_change', 'program_change',
+      ],
+    });
   });
 
   it('a presentation action with a non-string action is schema_violation listing the twelve actions', () => {

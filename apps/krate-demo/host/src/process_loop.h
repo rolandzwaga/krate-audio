@@ -42,6 +42,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <functional>
@@ -123,7 +124,8 @@ public:
                                                                            Steinberg::Vst::ParamID id, double value);
     // UI thread, stopped only (spec B-4): the live points held for the next start reach the processor through the
     // SDK's parameter flush (process with numSamples 0 and no audio buses), so a state.capture holds them. The points
-    // stay held for the next start's first block (FR-143). No-op while a run processes or when nothing is held.
+    // stay held for the next start's first block (FR-143). A point is sent by the first flush after it was set and by no
+    // later one (specs/krate-demo-phase25 FR-021). No-op while a run processes or when nothing is left to send.
     void flushStoppedLivePoints();
     // UI thread, stopped only (spec B-4): a state that replaces the plugin's (state.apply, state.reset, preset.load)
     // supersedes the held live points, so neither a later flush nor the next start re-applies them.
@@ -150,6 +152,10 @@ private:
     // HostTestAccess only, after the run stopped (PD5): the last run's slate log and its overflow count.
     [[nodiscard]] std::vector<SlateSignal> slateLog() const;
     [[nodiscard]] std::uint32_t slateLogOverflow() const noexcept;
+    // HostTestAccess only, while a run processes: the next start replaces the run's resources. The live points that the
+    // audio thread has not taken yet, and whether a stop has been requested of the run.
+    [[nodiscard]] std::size_t livePointsWaiting() const noexcept;
+    [[nodiscard]] bool stopRequested() const noexcept;
 
     HostLog& log_;
     UiDispatcher& dispatcher_;

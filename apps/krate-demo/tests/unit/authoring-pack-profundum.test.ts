@@ -4,6 +4,8 @@
 // the validator's tables, carries the same two documents as the example pack, and names no machine, user or path.
 // And the pack of the snapshot with the presentation schema (specs/krate-demo-phase12/tasks.md T081; spec FR-030 to
 // FR-033, FR-067, SC-012): every element in the plugin's order and every example; the pack above has neither.
+// And the controller examples (specs/krate-demo-phase25/tasks.md T073; spec FR-045, SC-013): the pack of the snapshot with
+// `midi` has the five, the older one is written without them, and a `program_change` example is refused.
 
 import * as fs from 'node:fs';
 import * as os from 'node:os';
@@ -17,6 +19,7 @@ import type { PackFile } from '../../src/authoring/build-pack.ts';
 import type { AuthoringCatalog } from '../../src/authoring/catalog.ts';
 import { validateCatalogShape } from '../../src/authoring/catalog-schema.ts';
 import { checkCatalogComplete } from '../../src/authoring/complete.ts';
+import { PackError } from '../../src/authoring/errors.ts';
 import { readSnapshot } from '../../src/metadata/snapshot.ts';
 import type { Snapshot } from '../../src/metadata/types.ts';
 import { sha256Hex } from '../../src/project/hash.ts';
@@ -25,6 +28,7 @@ import { renderReportText } from '../../src/validator/render-text.ts';
 import { tables } from '../../src/validator/tables.ts';
 import { examplePackInput } from '../helpers/authoring-fixtures.ts';
 import { DEMO_FILES_DIR } from '../helpers/demo-files.ts';
+import { useTempDir } from '../helpers/temp-dir.ts';
 
 const AUTHORING_DIR = fileURLToPath(new URL('../../authoring/', import.meta.url));
 const EXAMPLES_DIR = fileURLToPath(new URL('../../authoring/examples/profundum/', import.meta.url));
@@ -32,6 +36,15 @@ const SNAPSHOT_FILE = path.join(DEMO_FILES_DIR, 'profundum', 'plugin-metadata.js
 const SNAPSHOT_SHA256 = 'd76dcdf0e15820902f8a7b1c4989e66d7e1619781df9e1feec14018b2f57d7d8';
 /** The snapshot with the presentation schema (FR-067); `reference-files.test.ts` checks its hash. */
 const SCHEMA_SNAPSHOT_FILE = path.join(DEMO_FILES_DIR, 'profundum', 'plugin-metadata-presentation.json');
+
+/** The examples that move a controller; a pack of a snapshot without `midi` leaves them out (Phase 25 FR-045). */
+const MIDI_EXAMPLES = [
+  'action-midi-aftertouch.json',
+  'action-midi-control_change.json',
+  'action-midi-mod_wheel.json',
+  'action-midi-pitch_bend.json',
+  'action-midi-sustain_pedal.json',
+];
 
 const snapshot = readSnapshot(SNAPSHOT_FILE);
 const snapshotSha256 = sha256Hex(fs.readFileSync(SNAPSHOT_FILE));
@@ -104,9 +117,10 @@ describe('buildPack (the Profundum pack, T041)', () => {
   });
 
   it('SC-002 buildPack returns all five parts and catalog.json validates', () => {
-    // This snapshot has no presentation schema, so the examples that need one are left out (Phase 12 FR-033).
+    // This snapshot has no presentation schema and no `midi`, so the examples that need one of them are left out
+    // (Phase 12 FR-033, Phase 25 FR-045).
     const examples = fs.readdirSync(EXAMPLES_DIR).sort(ordinal)
-      .filter((name) => !name.includes('presentation') && name !== 'action-select_page.json');
+      .filter((name) => !name.includes('presentation') && name !== 'action-select_page.json' && !MIDI_EXAMPLES.includes(name));
     expect(examples).toHaveLength(10);
     expect(pack.map((f) => f.path)).toEqual([
       'AUTHORING.md',
@@ -163,9 +177,10 @@ describe('buildPack (the Profundum pack, T041)', () => {
 });
 
 describe('buildPack (the Profundum pack with a presentation schema, T081)', () => {
-  it('SC-012 the pack holds the five parts with all 21 examples, byte for byte', () => {
+  it('SC-012 the pack holds the five parts with all 26 examples, byte for byte', () => {
     const examples = fs.readdirSync(EXAMPLES_DIR).sort(ordinal);
-    expect(examples).toHaveLength(21);
+    expect(examples).toHaveLength(26);
+    expect(examples).toEqual(expect.arrayContaining(MIDI_EXAMPLES));
     expect(schemaPack.map((f) => f.path)).toEqual([
       'AUTHORING.md',
       'FORMAT.md',
@@ -205,7 +220,7 @@ describe('buildPack (the Profundum pack with a presentation schema, T081)', () =
 
   it('SC-012 every exported example validates with 0 errors, 0 warnings and 0 review items', () => {
     const exported = schemaPack.filter((f) => f.path.startsWith('examples/'));
-    expect(exported).toHaveLength(21);
+    expect(exported).toHaveLength(26);
     for (const { path: name, bytes } of exported) {
       const { report } = validateDemo(bytes, {
         snapshot: schemaSnapshot,
@@ -233,5 +248,35 @@ describe('buildPack (the Profundum pack with a presentation schema, T081)', () =
 
   it('PD14 no pack file contains a CR byte', () => {
     for (const file of schemaPack) expect(file.bytes.includes(0x0d), file.path).toBe(false);
+  });
+});
+
+describe('buildPack (a planted program_change example, Phase 25 T073)', () => {
+  const temp = useTempDir('krate-demo-p25-pack-');
+
+  it('SC-013 the Profundum pack refuses an example of program_change, which its catalog marks unsupported', () => {
+    const planted = 'action-midi-program_change.json';
+    const target = path.join(temp.path, 'profundum');
+    fs.cpSync(EXAMPLES_DIR, target, { recursive: true });
+    const input = {
+      snapshot: schemaSnapshot,
+      snapshotSha256: schemaSnapshotSha256,
+      pluginBuild: { pluginVersion: schemaSnapshot.build.pluginVersion, bundleSha256: schemaSnapshot.build.bundleSha256 },
+      krateDemoVersion: '0.1.0',
+      examplesRoot: temp.path,
+    };
+    expect(buildPack(input)).toHaveLength(schemaPack.length);
+
+    fs.copyFileSync(path.join(target, 'action-midi-play_note.json'), path.join(target, planted));
+    let refusal: unknown;
+    try {
+      buildPack(input);
+    } catch (error) {
+      refusal = error;
+    }
+    if (!(refusal instanceof PackError)) throw new Error('the pack was not refused');
+    expect(refusal.code).toBe('E_EXAMPLE_COVERAGE');
+    expect(refusal.subject).toBe(planted);
+    expect(refusal.message).toContain('names the action kind midi program_change, which the catalog marks unsupported');
   });
 });

@@ -11,7 +11,7 @@ import { DEFAULT_HOST_TIMEOUTS, HostClient, requestTimeoutMs } from './client.ts
 import type { HostClientEnd } from './client.ts';
 import { systemClock } from './clock.ts';
 import type { Clock } from './clock.ts';
-import { HostAdapterError } from './errors.ts';
+import { HostAdapterError, olderHostError } from './errors.ts';
 import type { HostAdapter } from './index.ts';
 import { spawnHost } from './launcher.ts';
 import type { HostProcessLike } from './launcher.ts';
@@ -20,7 +20,7 @@ import type { MidiForm } from './midi.ts';
 import { createPresentationApi } from './presentation-api.ts';
 import type { HostPresentationApi } from './presentation-api.ts';
 import { PROTOCOL_MAJOR } from './protocol.ts';
-import type { HostMethod, WireParams, WireResults, WireSlateEntry } from './protocol.ts';
+import type { HostMethod, WireParams, WireResults, WireReturnedController, WireSlateEntry } from './protocol.ts';
 import { createSessionDir, removeSessionDir, seedHashes } from './session-dir.ts';
 import type { SeedHash, SessionDir } from './session-dir.ts';
 import { writeSessionRecord } from './session-record.ts';
@@ -40,8 +40,11 @@ import type {
   ParameterDumpEntry,
   ParameterIdMap,
   PluginInfo,
+  PluginMidi,
   ProcessConfiguration,
   ProcessStats,
+  ReleaseSummary,
+  ReturnedController,
   SampleCount,
   ScheduleItem,
   SeedFile,
@@ -54,9 +57,13 @@ import type {
 
 const HOST_LOG_NAME = 'host-log.jsonl';
 
-const MIDI_KINDS: ReadonlySet<string> = new Set(['note', 'chord', 'sequence', 'wait']);
+const MIDI_KINDS: ReadonlySet<string> = new Set(['note', 'chord', 'sequence', 'wait', 'control', 'program']);
+
+// VST3 RestartFlags::kMidiCCAssignmentChanged (extern/vst3sdk/pluginterfaces/vst/ivsteditcontroller.h:155).
+const K_MIDI_CC_ASSIGNMENT_CHANGED = 1 << 5;
 
 type FailureName = HostSessionRecord['failures'][number]['name'];
+type MidiKind = HostCapabilities['midi']['supported'][number];
 
 function sha256(bytes: Buffer | string): string {
   return createHash('sha256').update(bytes).digest('hex');
@@ -72,6 +79,22 @@ function isSlateForm(item: ScheduleItem): item is SlateForm {
 
 function isTransitionForm(item: ScheduleItem): item is TransitionForm {
   return !isMidiForm(item) && !isSlateForm(item);
+}
+
+/** The entry kinds the forms need beyond the notes of `note` and `chord` forms, which every host takes. */
+function neededMidiKinds(forms: readonly MidiForm[]): readonly MidiKind[] {
+  return forms.flatMap((form): MidiKind[] => {
+    switch (form.kind) {
+      case 'control':
+        return [form.type];
+      case 'program':
+        return ['programChange'];
+      case 'sequence':
+        return form.steps.flatMap((step) => (step.kind === 'event' ? [step.event.type] : []));
+      default:
+        return [];
+    }
+  });
 }
 
 /** A slate form as its `schedule.upload` entry: at the upload's `baseSample`, offset 0 (Phase 9 plan section 3.13). */
@@ -184,6 +207,8 @@ class HostSession implements HostAdapter {
   #presentationApi: HostPresentationApi | undefined;
   #baseline: StateBlob | undefined;
   #pluginInfo: PluginInfo | undefined;
+  /** The last `midi` answer of `plugin.listParameters`; undefined until it is read, and after the mapping changed. */
+  #midi: { readonly answer: PluginMidi | undefined } | undefined;
   #pluginLoaded = false;
   #config: Required<ProcessConfiguration> | undefined;
   #processing = false;
@@ -331,7 +356,7 @@ class HostSession implements HostAdapter {
     this.#countFailure('wav_ring_overflow', summary.wavRingOverflows);
     this.#countFailure('mirror_overflow', summary.mirrorOverflows);
     this.#runEnded(this.#currentRun, summary.frames);
-    return summary;
+    return { ...summary, returnedControllers: await this.#returned(summary.returnedControllers) };
   }
 
   async stats(): Promise<ProcessStats> {
@@ -349,10 +374,10 @@ class HostSession implements HostAdapter {
     return dropped;
   }
 
-  async panic(): Promise<readonly NoteRef[]> {
-    const { released } = await this.#call('transport.panic', {});
+  async panic(): Promise<ReleaseSummary> {
+    const { released, returnedControllers } = await this.#call('transport.panic', {});
     this.#lastPanicReleased = released;
-    return released;
+    return { notes: released, controllers: await this.#returned(returnedControllers) };
   }
 
   async captureState(): Promise<StateBlob> {
@@ -370,10 +395,44 @@ class HostSession implements HostAdapter {
   }
 
   async listParameters(): Promise<readonly ParameterDumpEntry[]> {
-    const { parameters } = await this.#call('plugin.listParameters', {});
+    const { parameters, midi } = await this.#call('plugin.listParameters', {});
+    this.#midi = { answer: midi };
     this.#dump.clear();
     for (const entry of parameters) this.#dump.set(entry.id, entry);
     return parameters;
+  }
+
+  /** `undefined` when the host did not say: two empty lists would mean that the plugin listens to nothing (PD17). */
+  async pluginMidi(): Promise<PluginMidi | undefined> {
+    if (this.#midi === undefined) await this.listParameters();
+    return this.#midi?.answer;
+  }
+
+  /**
+   * Phase 25 FR-014. The capture before the program delivers every value set before it, the one after it delivers the
+   * program, so a value set next comes after both (its plan section 3.8). For a stopped plugin only.
+   */
+  async setProgram(channel: number, program: number): Promise<void> {
+    this.#refuseOlderHost(['programChange']);
+    if (this.#processing) throw new RangeError('setProgram is for a stopped plugin: a run gets its programs by upload');
+    const programs = (await this.pluginMidi())?.programs.find((p) => p.channel === channel);
+    if (programs === undefined) {
+      throw new HostAdapterError('controller_not_mapped', `the plugin has no programs on channel ${String(channel)}`, {
+        kind: 'programChange', channel,
+      });
+    }
+    const last = programs.count - 1;
+    if (!Number.isInteger(program) || program < 0 || program > last) {
+      throw new HostAdapterError('value_out_of_range', `program ${String(program)} is outside 0..${String(last)}`, {
+        field: 'program', value: program, min: 0, max: last,
+      });
+    }
+    await this.captureState();
+    // The ends are exact by a branch, not by the division.
+    const value = program === 0 ? 0 : program === last ? 1 : program / last;
+    await this.#call('param.set', { id: programs.id, value });
+    this.#cache.dropAll();
+    await this.captureState();
   }
 
   /** The `plugin.load` facts kept by `open()` (phase 6 plan section 3.18, FR-021). */
@@ -450,6 +509,26 @@ class HostSession implements HostAdapter {
     return id;
   }
 
+  /** Phase 25 FR-013: refuses a kind the running host did not declare at `host.ready`, before anything is sent. */
+  #refuseOlderHost(kinds: readonly MidiKind[]): void {
+    const ready = this.#readyCapabilities;
+    if (ready === undefined) throw new Error('the session is not open');
+    const missing = kinds.find((kind) => !ready.midi.supported.includes(kind));
+    if (missing !== undefined) throw olderHostError(ready.hostVersion, `send ${missing}`);
+  }
+
+  /** The controllers a panic or a stop returned, without their ParamIDs (phase 25 FR-015); an older host lists none. */
+  async #returned(list: readonly WireReturnedController[] = []): Promise<readonly ReturnedController[]> {
+    if (list.length === 0) return [];
+    const midi = await this.pluginMidi();
+    return list.map(({ id }) => {
+      const mapped = midi?.controllers.find((c) => c.id === id);
+      if (mapped === undefined) return { type: 'unmapped' };
+      const { kind, controller, default: value } = mapped;
+      return controller === undefined ? { type: kind, value } : { type: kind, controller, value };
+    });
+  }
+
   /** The configuration the host runs with; `process.configure {}` reads it without changing it (refused while processing). */
   async #effectiveConfig(): Promise<Required<ProcessConfiguration>> {
     this.#config ??= await this.#call('process.configure', {});
@@ -488,6 +567,9 @@ class HostSession implements HostAdapter {
 
   /** Expands the items (DS3, DS10) and sends one `schedule.upload` at `baseSample`; entries are relative to it (FR-033). */
   async #upload(items: readonly ScheduleItem[], baseSample: SampleCount, firstTransition: number): Promise<UploadSummary> {
+    const midiForms = items.filter(isMidiForm);
+    const midiKinds = neededMidiKinds(midiForms);
+    this.#refuseOlderHost(midiKinds);
     const { sampleRate, blockSize } = await this.#effectiveConfig();
     const transitionForms = items.filter(isTransitionForm);
     const params = await expandTransitions(transitionForms, {
@@ -500,10 +582,12 @@ class HostSession implements HostAdapter {
       },
       current: async (semanticId) => this.#cache.get(semanticId) ?? (await this.getParameter(semanticId)),
     });
-    const notes = expandMidi(items.filter(isMidiForm), { sampleRate });
+    const midi = expandMidi(midiForms, { sampleRate, blockSize });
     const slates = items.filter(isSlateForm).map(slateEntry);
-    const summary = await this.#call('schedule.upload', { baseSample, entries: [...params, ...notes, ...slates] });
-    this.#rememberTargets(transitionForms);
+    const summary = await this.#call('schedule.upload', { baseSample, entries: [...params, ...midi, ...slates] });
+    // Phase 25 DS7: a program may change any parameter, so no target of this upload is remembered over it either.
+    if (midiKinds.includes('programChange')) this.#cache.dropAll();
+    else this.#rememberTargets(transitionForms);
     return summary;
   }
 
@@ -577,6 +661,9 @@ class HostSession implements HostAdapter {
   #onEvent(event: HostEvent): void {
     this.#cache.onHostEvent(event);
     switch (event.method) {
+      case 'plugin.restart':
+        if ((event.params.flags & K_MIDI_CC_ASSIGNMENT_CHANGED) !== 0) this.#midi = undefined;
+        break;
       case 'schedule.applied': {
         const { uploadId, completedTransitions, final } = event.params;
         for (const ramp of this.#ramps) {

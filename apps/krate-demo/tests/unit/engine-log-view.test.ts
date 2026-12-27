@@ -10,6 +10,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { CaptureRecord } from '../../src/capture/types.ts';
 import type { Warning } from '../../src/engine/categories.ts';
+import type { CompiledMidi } from '../../src/engine/compile.ts';
 import { EngineError } from '../../src/engine/errors.ts';
 import {
   buildExecutionLog,
@@ -25,8 +26,13 @@ import {
 } from '../../src/engine/execution-log.ts';
 import { type EngineFs, nodeEngineFs } from '../../src/engine/fs.ts';
 import { validatorFor } from '../../src/engine/schemas.ts';
+import { runSegmentWithRetries } from '../../src/engine/segment.ts';
+import type { RunContext } from '../../src/engine/segment.ts';
 import type { NarrationTiming } from '../../src/narration/index.ts';
 import { ProjectError } from '../../src/project/index.ts';
+import {
+  driveEngine, makeRunContext, prepareTestRun, TEST_RUN_CONFIGURATION, useEngineHarness,
+} from '../helpers/engine-run-context.ts';
 import { useTempDir } from '../helpers/temp-dir.ts';
 
 const LOG_FIXTURE = new URL('../../contracts/execution/fixtures/valid/execution-log/completed.json', import.meta.url);
@@ -376,6 +382,69 @@ describe('execution log: narrationTiming (specs/krate-demo-phase14/spec.md FR-02
     expect(compareDeterministicViews(voice, longerHold)).toEqual({ equal: false, pointer: '/narrationTiming/holds/0/holdMs' });
     expect(compareDeterministicViews(firstLog(), voice)).toEqual({ equal: false, pointer: '/narrationTiming' });
     expect(compareDeterministicViews(voice, logWith(VOICE_TIMING))).toEqual({ equal: true });
+  });
+});
+
+describe('execution log: MIDI entries (specs/krate-demo-phase25/spec.md FR-048, SC-014)', () => {
+  const temp = useTempDir('krate-demo-p25-log-');
+  const track = useEngineHarness();
+
+  it('lists the notes, controllers and programs of each action, a ramp with every point that was sent', async () => {
+    // The take ends by itself after the upload: the log of a failed attempt lists what was sent too.
+    const rc = track(await makeRunContext(temp.path, { cfg: { retries: 0 },
+      capture: { attempts: [{ fail: { at: 'recording', category: 'recorder_exited', afterMs: 2000 } }] } }));
+    await prepareTestRun(rc);
+    // One form of each kind in place of the demo's own MIDI, on the paths of the segment's first actions.
+    const midi: readonly CompiledMidi[] = [
+      { kind: 'control', type: 'pitchBend', atMs: 0, value: 12288, ramp: { from: 8192, durationMs: 10 },
+        path: '/segments/0/actions/0' },
+      { kind: 'control', type: 'channelPressure', atMs: 20, value: 96, channel: 3, path: '/segments/0/actions/1' },
+      { kind: 'program', atMs: 30, program: 5, path: '/segments/0/actions/2' },
+      { kind: 'sequence', atMs: 40, path: '/segments/0/actions/3', steps: [
+        { kind: 'event', event: { timeMs: 0, type: 'noteOn', note: 36, velocity: 100 } },
+        { kind: 'event', event: { timeMs: 10, type: 'controlChange', controller: 64, value: 127 } },
+        { kind: 'event', event: { timeMs: 20, type: 'noteOff', note: 36 } }] },
+    ];
+    const ctx: RunContext = { ...rc.ctx, compiled: { ...rc.ctx.compiled,
+      segments: rc.ctx.compiled.segments.map((s) => (s.index === 0 ? { ...s, midi } : s)) } };
+    const result = await driveEngine(runSegmentWithRetries(ctx, 0));
+    expect(result.failure?.category).toBe('capture_failed');
+    const log = result.attempts[0]?.log;
+    const cs = log?.take?.contentStartSample ?? Number.NaN;
+    const entry = (type: string, members: object, sample: number, channel = 0): object =>
+      ({ type, ...members, channel, sample, absoluteSample: cs + sample });
+
+    // 10 ms are 480 samples, with a point every 64 at a block size of 256 (rampPointStep).
+    expect(TEST_RUN_CONFIGURATION.process).toMatchObject({ sampleRate: 48000, blockSize: 256 });
+    const ramp = [[0, 8192], [64, 8738], [128, 9284], [192, 9830], [256, 10377], [320, 10923], [384, 11469], [448, 12015],
+      [480, 12288]] as const;
+    expect(log?.actions.map((a) => a.midi)).toEqual([
+      ramp.map(([sample, value]) => entry('pitchBend', { value }, sample)),
+      [entry('channelPressure', { value: 96 }, 960, 3)],
+      [entry('programChange', { program: 5 }, 1440)],
+      [entry('noteOn', { note: 36, velocity: 100 }, 1920), entry('controlChange', { controller: 64, value: 127 }, 2400),
+        entry('noteOff', { note: 36, velocity: 0 }, 2880)],
+      undefined, undefined, undefined,
+    ]);
+
+    // The log holds what the host was sent, entry for entry.
+    const sent = rc.host.sessions[0]?.uploads.flatMap((u) => u.entries.filter((e) => e.kind !== 'param')
+      .map((e) => [e.kind, Number(u.baseSample) + Number(e.sample)]));
+    expect(log?.actions.flatMap((a) => a.midi ?? []).map((e) => [e.type, e.absoluteSample])).toEqual(sent);
+    expect(readExecutionLog(JSON.stringify(log))).toEqual(log);
+  });
+
+  it('SC-014 every committed execution log still validates', () => {
+    for (const [phase, atLeast] of [[10, 24], [12, 6], [14, 8]] as const) {
+      const root = path.join(import.meta.dirname, '..', '..', '..', '..', 'specs', `krate-demo-phase${String(phase)}`,
+        'evidence', 'records');
+      const files = fs.readdirSync(root, { recursive: true, encoding: 'utf8' })
+        .filter((f) => f.endsWith('execution-log.json'));
+      expect(files.length, `phase ${String(phase)}`).toBeGreaterThanOrEqual(atLeast);
+      const types = files.flatMap((f) => readExecutionLog(fs.readFileSync(path.join(root, f), 'utf8')).actions)
+        .flatMap((a) => a.midi ?? []).map((e) => e.type);
+      expect(types, `phase ${String(phase)}`).toContain('noteOn');
+    }
   });
 });
 

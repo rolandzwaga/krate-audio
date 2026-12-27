@@ -20,6 +20,10 @@ const note = (durationMs: number): unknown => ({ type: 'midi', action: 'play_not
 const chord = (durationMs: number): unknown =>
   ({ type: 'midi', action: 'play_chord', notes: [60, 64, 67], velocity: 100, durationMs });
 
+/** specs/krate-demo-phase25/spec.md FR-030: a controller's ramp has the limits of a parameter's. */
+const controllerRamp = (action: string, members: Record<string, unknown>) => (rampDurationMs: number): readonly unknown[] =>
+  [{ type: 'midi', action, ...members, rampDurationMs }, wait(60_000)];
+
 function reportOf(doc: unknown): ValidationReport {
   const report = validateDemo(demoBytes(doc), exampleContext()).report;
   // FR-042 / SC-006: every finding of this family carries the member at its path as `value`.
@@ -63,12 +67,18 @@ describe('DS15 action durations (FR-027): min accepted, min - 1 refused, max acc
     { name: 'sweep durationMs', min: LIMITS.sweepDurationMsMin, max: LIMITS.sweepDurationMsMax, member: 'durationMs', build: (ms) => [sweep(ms), wait(60_000)] },
     { name: 'note durationMs', min: LIMITS.noteDurationMsMin, max: LIMITS.noteDurationMsMax, member: 'durationMs', build: (ms) => [note(ms), wait(60_000), wait(2001)] },
     { name: 'chord durationMs', min: LIMITS.noteDurationMsMin, max: LIMITS.noteDurationMsMax, member: 'durationMs', build: (ms) => [chord(ms), wait(60_000), wait(2001)] },
+    ...([['pitch_bend', { value: 0 }], ['mod_wheel', { value: 127 }], ['aftertouch', { value: 127 }],
+      ['control_change', { controller: 1, value: 127 }]] as const).map(([action, members]) => ({
+      name: `${action} rampDurationMs`, min: LIMITS.rampDurationMsMin, max: LIMITS.rampDurationMsMax, member: 'rampDurationMs',
+      build: controllerRamp(action, members) })),
   ];
 
   it('the limits are DS15\'s', () => {
     expect(cases.map((c) => [c.name, c.min, c.max])).toEqual([
       ['wait', 1, 60_000], ['rampDurationMs', 10, 60_000], ['sweep durationMs', 100, 60_000],
       ['note durationMs', 10, 60_000], ['chord durationMs', 10, 60_000],
+      ['pitch_bend rampDurationMs', 10, 60_000], ['mod_wheel rampDurationMs', 10, 60_000],
+      ['aftertouch rampDurationMs', 10, 60_000], ['control_change rampDurationMs', 10, 60_000],
     ]);
   });
 
@@ -91,6 +101,12 @@ describe('DS15 action durations (FR-027): min accepted, min - 1 refused, max acc
       }
     });
   }
+
+  it('a controller action without a ramp, a pedal and a program change give no duration finding', () => {
+    for (const action of [{ action: 'mod_wheel', value: 0 }, { action: 'sustain_pedal', down: false }, { action: 'program_change', program: 0 }]) {
+      expect(pathsOf(reportOf(oneSegmentFile([{ type: 'midi', ...action }, wait(3000)])), 'duration_out_of_limits')).toEqual([]);
+    }
+  });
 
   it('a play_events action has no durationMs and gives no duration finding', () => {
     const events = { type: 'midi', action: 'play_events', events: [

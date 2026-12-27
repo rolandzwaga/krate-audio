@@ -109,13 +109,15 @@ interface SessionScript {
   readonly hang?: boolean;
   /** The host exits with a crash code instead of answering `param.get`. */
   readonly crashOnParamGet?: boolean;
+  /** A host built before Phase 25: its `plugin.listParameters` reply has no `midi` member. */
+  readonly olderHost?: boolean;
 }
 
 /** Every spawn of one command run plays `script`. */
 function fakeHosts(script: SessionScript = {}): { readonly launcher: HostLauncher; readonly count: () => number } {
   const fake = fakeLauncher(() => {
     const entries = dump(script.dump);
-    const core = new FakeHostCore({ dump: entries });
+    const core = new FakeHostCore({ dump: entries, olderHost: script.olderHost === true });
     core.on('plugin.load', (_params, id) => {
       if (script.classNotFound === true) {
         core.replyError(id, -32004, 'class_not_found', { path: '/params/classId' });
@@ -317,7 +319,9 @@ describe('metadataCommand (FR-051, FR-055, SC-008, SC-009, SC-015, SC-016)', () 
     const lines = result.stdout.split('\n');
     expect(lines[0]).toBe(`plugin: Fake Fixture (Krate Audio Test) class ${CLASS_ID} version 1.2.3`);
     expect(lines[1]).toBe('parameters: 2 (continuous 1, discrete 0, boolean 1, enumerated 0)');
-    expect(lines[3]).toMatch(/^pages 2, features 1, presets 1, hints 0, patterns \d+$/);
+    // The fake's plugin listens to nothing (Phase 25 FR-042, SC-011).
+    expect(lines.slice(3, 5)).toEqual(['controllers: none', 'programs: none']);
+    expect(lines[5]).toMatch(/^pages 2, features 1, presets 1, hints 0, patterns \d+$/);
     // A first generation has no old snapshot: no change list.
     expect(changeLines(result.stdout)).toEqual([]);
     expect(result.stdout.endsWith(`work directory: ${result.workDir ?? '?'}\n`)).toBe(true);
@@ -342,8 +346,11 @@ describe('metadataCommand (FR-051, FR-055, SC-008, SC-009, SC-015, SC-016)', () 
     expect(meta?.formatVersion).toBe(1);
     // FR-036: the snapshot's build is plugin-build.json, member for member.
     const buildFile = JSON.parse(fileBytes(s, BUILD_FILE).toString('utf8')) as Record<string, unknown>;
-    const snapshot = JSON.parse(fileBytes(s, SNAPSHOT_FILE).toString('utf8')) as { build: Record<string, unknown> };
+    const snapshot = JSON.parse(fileBytes(s, SNAPSHOT_FILE).toString('utf8')) as {
+      build: Record<string, unknown>; midi: unknown;
+    };
     expect(buildFile).toEqual({ schemaVersion: 1, ...snapshot.build });
+    expect(snapshot.midi).toEqual({ controllers: [], programs: [] });
     // No temporary file is left beside them.
     expect(fs.readdirSync(path.join(s.projectDir, 'metadata')).sort()).toEqual([
       'plugin-build.json', 'plugin-metadata.json',
@@ -518,6 +525,35 @@ describe('metadataCommand (FR-051, FR-055, SC-008, SC-009, SC-015, SC-016)', () 
     expect(second.stderr.startsWith(`krate-demo metadata: ${row.name}: `)).toBe(true);
     expect(second.stderr).toContain(row.kind);
     expect(second.stderr.endsWith(`work directory: ${second.workDir ?? '?'}\n`)).toBe(true);
+    expect(projectState(s)).toEqual(before);
+  });
+
+  // Phase 25 FR-041, SC-011: a host that was not asked cannot say "this plugin listens to nothing".
+  function expectOlderHostRefusal(result: Run): void {
+    expect(result.code).toBe(1);
+    expect(result.stdout).toBe('');
+    expect(result.stderr.startsWith('krate-demo metadata: unsupported_event_type: the host 0.0.0 does not ')).toBe(true);
+    expect(result.stderr).toContain('report what the plugin listens to');
+    expect(result.stderr).toContain('older than the application');
+  }
+
+  it('a host without the midi member is refused as older than the application, and no snapshot is written', async () => {
+    const s = await setup();
+    const before = projectState(s);
+
+    expectOlderHostRefusal(await run(s, { olderHost: true }));
+
+    expect(fs.existsSync(path.join(s.projectDir, ...SNAPSHOT_FILE))).toBe(false);
+    expect(projectState(s)).toEqual(before);
+  });
+
+  it('a host without the midi member leaves an existing snapshot, build file and manifest byte-identical', async () => {
+    const s = await setup();
+    expect((await run(s)).code).toBe(0);
+    const before = projectState(s);
+
+    expectOlderHostRefusal(await run(s, { olderHost: true }));
+
     expect(projectState(s)).toEqual(before);
   });
 

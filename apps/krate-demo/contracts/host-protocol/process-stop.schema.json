@@ -66,6 +66,11 @@
             "releasedNotes": {
               "type": "array",
               "items": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/noteRef" }
+            },
+            "returnedControllers": {
+              "$comment": "The parameters returned to their default values (specs/krate-demo-phase25/spec.md FR-010). Optional: a host built before Phase 25 omits it.",
+              "type": "array",
+              "items": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/returnedController" }
             }
           }
         }

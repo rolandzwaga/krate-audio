@@ -34,7 +34,11 @@
           "additionalProperties": false,
           "required": ["supported", "unsupported"],
           "properties": {
-            "supported": { "type": "array", "uniqueItems": true, "items": { "enum": ["noteOn", "noteOff"] } },
+            "supported": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": { "enum": ["noteOn", "noteOff", "controlChange", "pitchBend", "channelPressure", "programChange"] }
+            },
             "unsupported": { "type": "array", "uniqueItems": true, "items": { "enum": ["controlChange", "pitchBend"] } }
           }
         },

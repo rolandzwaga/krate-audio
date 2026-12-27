@@ -187,6 +187,20 @@ Abbreviations, as in the plan: `KD/` = `apps/krate-demo/`, `EV/` = `specs/krate-
       `tests/unit/{authoring-examples,authoring-pack,validator,metadata}-seraphis*.test.ts`, `tests/host-real/metadata-seraphis.test.ts`. It has no MIDI
       mapping: its `midi` member has two empty lists, the six actions are not supported in its catalog, and it gets no new example file (spec FR-052).
       T001 stores its snapshot and reports too, T040 generates its snapshot again, T073 adapts its pack test.
+12. **Rulings during the build (main loop, 2026-12-27).**
+    - **T011:** the two readers need private accessors in `ProcessLoop` (`livePointsWaiting`, `stopRequested`), beside `slateLogOverflow`. The main
+      loop added them to `process_loop.{h,cpp}` and filled in `host_test_access.cpp`. `livePointsWaiting` is called only while a run processes.
+    - **`validator-midi.test.ts`:** its helper read a constant that T016 removes. The main loop put the same text there as a literal; the assertion
+      is the same. T050 and T060 go on from that.
+    - **The change report compares the `midi` member** (`src/metadata/diff.ts`, `tests/unit/metadata-diff.test.ts`, task T040). Without it a new
+      mapping prints "no change". Entity `midi`, member `controllers` or `programs`, change `added` when the old snapshot has no `midi` member, else
+      `changed`, compared on the canonical JSON of the list; failing test first. No existing line changes.
+    - **Ramps and `blockSize` (T016's note):** the calls of `expandMidi` in `src/engine/{compile,pieces}.ts` (T070) and `src/engine/segment.ts` (T063) pass no
+      `blockSize` and would throw on a controller ramp. Each passes it, or hands over the note forms only. T070 and T063 test it with a ramp.
+    - **Timeouts under load (the user, 2026-12-27: the machine is busy with other work).** The user's own test suites can run beside a gate. A case whose
+      **only** failure is a timeout (`Test timed out in`) is run again alone, its whole file, once. When the file passes alone, the gate reports the case under
+      "load" with both durations and counts it green. When it fails alone, or fails with anything but a timeout, it is a real red. No time limit is raised,
+      no test is changed for it, and the user's processes are never stopped. Measured at G6: 339 s and 1 timeout, then 188 s and none, on the same code.
 
 ### Expected reds, by gate (for the gate reporter)
 
@@ -199,6 +213,7 @@ Abbreviations, as in the plan: `KD/` = `apps/krate-demo/`, `EV/` = `specs/krate-
 
 A listed file may be green already. Each listed red must come from a missing rule fixture, a missing catalog kind or a missing example
 file. Any other red, a crash, a hang, a type error or a warning is a real red.
+Two files are missing from the rows above; "Defects found" at the end of this file names their four cases and the gate each is green from.
 
 ---
 
@@ -640,7 +655,7 @@ files of correction 2 in `compile_commands.json`. **Gate:** NATIVE.
 **Files:** `tests/host-real/metadata-fixture.test.ts`; `tests/fixtures/demo-files/fixture-reference/plugin-metadata.json`,
 `tests/fixtures/demo-files/profundum/{plugin-metadata-presentation.json,README.md}`, `tests/fixtures/demo-files/seraphis/{plugin-metadata.json,README.md}`,
 `tests/fixtures/demo-files/example/plugin-metadata.json`;
-the pinned report texts; `authoring/FORMAT.md` (the two hash values of correction 8); new
+the pinned report texts; `authoring/FORMAT.md` (the two hash values of correction 8); `src/metadata/diff.ts` and `tests/unit/metadata-diff.test.ts` (correction 12); new
 `EV/records/snapshots.md`. **Needs:** G4. **Proves:** SC-011 on the real fixture; FR-041, FR-052.
 
 **Failing test first:** `metadata-fixture.test.ts`: the generated `midi` member equals the committed one and holds the fixture's table; the two
@@ -941,3 +956,36 @@ command, what it runs, record file, pass line, what a red means, status "open".
 - `KrateDemoHost_RunKeepsItsParameterIndices`, `DeliversControllers` and the files of correction 2 are read as they are after T030.
 - SC-022 is one line in the roadmap: quote it. FR-052 is `EV/records/snapshots.md`, whose lists are the output of `snapshot-diff.mjs`.
 - Two readings can still be overruled by the user (plan §13): the reading of Q15 (FR-057, FR-058), and DS8's error and warning.
+
+---
+
+## Defects found
+
+- **G6 gate, fixed: `schema-findings.test.ts`.** The case pinned the closed list of four `midi` actions. FR-016 makes it ten, so the
+  six names were added after `play_pattern` and the title says "ten" (correction 9, last paragraph). No other assertion changed.
+- **G6 gate, expected red until a later group: `authoring-pack-refusals.test.ts` and `narration-pronunciation.test.ts`.** The table
+  "Expected reds, by gate" leaves both files out, but they build a pack as the listed `authoring-pack.test.ts` does. Only these four
+  cases are meant:
+
+  | Case | Green from |
+  |---|---|
+  | `authoring-pack-refusals`: "FR-022 buildPack refuses E_CATALOG_INCOMPLETE when checkCatalogComplete returns one difference" | G7 (T062) |
+  | `authoring-pack-refusals`: "exportPack leaves no pack directory and no staging directory on either refusal (E_CATALOG_INCOMPLETE)" | G7 (T062) |
+  | `narration-pronunciation`: "same entries, one order, four outputs" | G7 (T062) |
+  | `authoring-pack-refusals`: "with the real modules buildPack calls each exactly once" | G8 (T074) |
+
+  Cause at G6: `HOST_PROFILE.midi` has six kinds since T050 and `buildCatalog` still copies it, so `catalog.schema.json` refuses
+  `channelPressure` and `programChange` (`E_CATALOG_INVALID`). **T062 must not add the two values to that enum:** FR-044 keeps the
+  schema's four values and derives the list with `playEventTypes`. Checked with a temporary patch, since taken out: with the derived
+  list the two refusal cases pass; with a `supported` rule for the six actions in `tables()` as well (plan §3.10), the pronunciation
+  case passes too. The last case then stops at `E_EXAMPLE_COVERAGE`, which names exactly the six `action-midi-*.json` files of T074.
+- **G8 gate, fixed: `workflow-chain.test.ts`.** T074 says it turns green without an edit. It did not: the fake host that
+  `tests/helpers/workflow-chain.ts` gives to `metadata` had no `midi` option, so the chain's snapshot listed no controllers and
+  `export-pack` refused the six new examples of the fixture tree. The helper now reports the fixture plugin's mapping (FR-051). No
+  assertion changed.
+- **G9 gate, fixed: 8 clang-tidy warnings** in `host/src/{midi_mapping,schedule}.cpp` and `host/tests/{profundum,run_table}_test.cpp`. No
+  suppression, no changed assertion. The table is in `EV/records/closing.md`.
+- **G9 gate, wording of T083 step 6 and plan §8.2: one "Skipping" line is allowed.** It names
+  `apps/krate-demo/fixture-plugin/src/fixture_probe_popups.cpp`. Phase 3 (PD15) decided that this probe file is the one allowed skip and that
+  `VSTWORK_BUILD_KRATE_DEMO_PROBES` stays OFF in `build/windows-ninja`; `tidy-vacuity-check.mjs:19` and Phase 9 follow that. The spec asks for the
+  changed files only (FR-054, SC-019), and this file is unchanged. A "Skipping" line for any other file under `apps/krate-demo/` is still red.

@@ -10,9 +10,9 @@ fixture plugin (`apps/krate-demo/fixture-plugin`), the snapshot it is validated 
 
 - `plugin-metadata.json`: a byte copy of the snapshot the real generator (`krate-demo init`, then `krate-demo metadata`
   with `tests/fixtures/metadata/fixture-sidecar.json`) wrote for the fixture plugin built in `build/krate-demo-probes`
-  (record: `specs/krate-demo-phase17/evidence/records/snapshot.md`, Phase 17 T082; it replaces the snapshot of Phase 12).
-  Snapshot SHA-256: `cbecd4b32f8da0723ae0bd926dd682ef9e3932f208771c8b6b0b6350cb052075`
-  (9912 bytes; `build.pluginVersion` `0.1.0`). It holds the plugin's presentation schema (9 elements, revision 3) and
+  (record: `specs/krate-demo-phase25/evidence/records/snapshots.md`, Phase 25 T040; it replaces the snapshot of Phase 17).
+  Snapshot SHA-256: `a1c1466a139b2a137b02bc661b9f23288119ebfb7d0465c32c690ad84935d2ae`
+  (10663 bytes; `build.pluginVersion` `0.1.0`). It holds the plugin's presentation schema (9 elements, revision 3) and
   two pages, `main.controls_tab` and `main.about_tab`. Never edit it: a new snapshot is a new copy and a new hash here
   and in the record.
 - `demo.json`: two segments, validated with 0 errors under that snapshot, its SHA-256, the snapshot's `build` as the

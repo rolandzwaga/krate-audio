@@ -25,14 +25,20 @@ const input = examplePackInput();
 const pluginId = input.snapshot.plugin.id;
 const exampleDir = path.join(AUTHORING_EXAMPLES_DIR, pluginId);
 
-/** The neutral tree's ten names in ordinal order. */
+/** The neutral tree's sixteen names in ordinal order. */
 const EXAMPLE_NAMES = [
   'action-capture_marker.json',
   'action-load_preset.json',
+  'action-midi-aftertouch.json',
+  'action-midi-control_change.json',
+  'action-midi-mod_wheel.json',
+  'action-midi-pitch_bend.json',
   'action-midi-play_chord.json',
   'action-midi-play_events.json',
   'action-midi-play_note.json',
   'action-midi-play_pattern.json',
+  'action-midi-program_change.json',
+  'action-midi-sustain_pedal.json',
   'action-set_parameter.json',
   'action-sweep_parameter.json',
   'action-wait.json',

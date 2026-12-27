@@ -2,8 +2,9 @@
 // kinds with their timing class and host support, the limits, the rules and the snapshot's catalog, which Phase 8's
 // catalog.json reads. Phase 8 DS3 (specs/krate-demo-phase8, FR-020): the catalog also lists the scenario-hint IDs.
 // Phase 12 (specs/krate-demo-phase12, FR-031): the plugin's elements, highlight styles and highlight limit.
+// Phase 25 (specs/krate-demo-phase25, FR-043, FR-044): the controllers and programs, and the actions that need them.
 
-import type { ParameterType, Snapshot } from '../metadata/types.ts';
+import type { ParameterType, Snapshot, SnapshotMidi } from '../metadata/types.ts';
 import { stepsOf } from './catalog.ts';
 import type { Steps } from './catalog.ts';
 import { LIMITS } from './limits.ts';
@@ -14,7 +15,7 @@ import { indexSchema } from './presentation-state.ts';
 import { RULES } from './rules.ts';
 import type { RuleId, Severity } from './rules.ts';
 import { ACTION_KINDS, TIMING_CLASS } from './types.ts';
-import type { ActionType, TimingClass } from './types.ts';
+import type { ActionType, MidiAction, TimingClass } from './types.ts';
 
 export interface AuthoringTables {
   readonly actions: readonly { readonly type: ActionType; readonly action?: string; readonly timingClass: TimingClass | null; readonly supported: boolean }[];
@@ -33,6 +34,34 @@ export interface AuthoringTables {
       readonly coveredWhileExpanded?: readonly string[] }[];
     readonly highlightStyles: readonly string[]; readonly maxHighlights: number | null;
   };
+  /**
+   * What the MIDI actions can move: the controllers without a `parameterId` (`set_parameter` changes those parameters)
+   * and every program entry. Absent when the snapshot does not say what the plugin listens to.
+   */
+  readonly midi?: {
+    readonly controllers: readonly Omit<SnapshotMidi['controllers'][number], 'parameterId'>[];
+    readonly programs: SnapshotMidi['programs'];
+  };
+}
+
+type OfferedMidi = NonNullable<AuthoringTables['midi']>;
+
+/** What the plugin must listen to for each `midi` action that plays no notes (specs/krate-demo-phase25/spec.md FR-043). */
+const MIDI_OFFER: Readonly<Record<Exclude<MidiAction, `play_${string}`>, (midi: OfferedMidi) => boolean>> = {
+  pitch_bend: (midi) => midi.controllers.some((c) => c.type === 'pitchBend'),
+  mod_wheel: (midi) => midi.controllers.some((c) => c.type === 'controlChange' && c.controller === 1),
+  sustain_pedal: (midi) => midi.controllers.some((c) => c.type === 'controlChange' && c.controller === 64),
+  aftertouch: (midi) => midi.controllers.some((c) => c.type === 'channelPressure'),
+  control_change: (midi) => midi.controllers.some((c) => c.type === 'controlChange'),
+  program_change: (midi) => midi.programs.length > 0,
+};
+
+/** The `midi` actions that need a controller or a program of the plugin. */
+export const PLUGIN_MIDI_ACTIONS: ReadonlySet<string> = new Set(Object.keys(MIDI_OFFER));
+
+function offeredMidi(midi: SnapshotMidi | undefined): OfferedMidi | undefined {
+  if (midi === undefined) return undefined;
+  return { controllers: midi.controllers.filter((c) => c.parameterId === undefined), programs: midi.programs };
 }
 
 type Accepted = Extract<PresentationIntake, { status: 'accepted' }>;
@@ -96,13 +125,18 @@ function presentationTable(
 export function tables(snapshot: Snapshot): AuthoringTables {
   const { authoring } = snapshot;
   const presentation = acceptedPresentation(snapshot);
-  const offered = presentation === undefined ? new Set<string>() : offeredBy(presentation, authoring.pages.map((p) => p.id));
+  const midi = offeredMidi(snapshot.midi);
+  const offered = new Set<string>([
+    ...(presentation === undefined ? [] : offeredBy(presentation, authoring.pages.map((p) => p.id))),
+    ...(midi === undefined ? [] : Object.entries(MIDI_OFFER).filter(([, isOffered]) => isOffered(midi)).map(([action]) => action)),
+  ]);
   return {
     actions: ACTION_KINDS.map((kind) => ({
       type: kind.type,
       ...(kind.action === undefined ? {} : { action: kind.action }),
       timingClass: TIMING_CLASS(kind),
-      supported: (kind.type !== 'select_page' && kind.type !== 'presentation') || offered.has(kind.action ?? kind.type),
+      supported: (kind.type !== 'select_page' && kind.type !== 'presentation' && !PLUGIN_MIDI_ACTIONS.has(kind.action ?? ''))
+        || offered.has(kind.action ?? kind.type),
     })),
     limits: { ...LIMITS },
     rules: RULES.map((r) => ({ id: r.id, severity: r.severity, trigger: r.trigger, fixHint: r.fixHint })),
@@ -121,5 +155,6 @@ export function tables(snapshot: Snapshot): AuthoringTables {
       scenarioHints: authoring.scenarioHints.map((h) => h.id),
     },
     presentation: presentationTable(presentation, authoring.coveredElements),
+    ...(midi === undefined ? {} : { midi }),
   };
 }

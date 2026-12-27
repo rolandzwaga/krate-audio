@@ -434,7 +434,7 @@ TEST_CASE("KrateDemoHost_SetsAndReadsFixtureParameters", "[krate-demo][host][par
     HostSessionFixture fx("KrateDemoHost_SetsAndReadsFixtureParameters");
     const json loaded = fx.loadFixture();
     REQUIRE(loaded.contains("parameterCount"));
-    REQUIRE(loaded.at("parameterCount").get<int>() == 2);
+    REQUIRE(loaded.at("parameterCount").get<int>() == 7);
     startRealtimeRun(fx);
 
     struct Step {

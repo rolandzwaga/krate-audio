@@ -66,7 +66,7 @@ TEST_CASE("KrateDemoHost_LoadsFixtureByExplicitPath", "[krate-demo][host][load]"
     const nlohmann::json loaded = fx.loadFixture();
     REQUIRE(loaded.contains("classInfo"));
     CHECK(loadedClassId(loaded) == kFixtureClassId);
-    CHECK(loaded.value("parameterCount", std::int64_t{-1}) == 2);
+    CHECK(loaded.value("parameterCount", std::int64_t{-1}) == 7);
 
     REQUIRE(loaded.contains("setupCalls"));
     const nlohmann::json& calls = loaded.at("setupCalls");
@@ -107,7 +107,7 @@ TEST_CASE("KrateDemoHost_LoadsFixtureByExplicitPath", "[krate-demo][host][load]"
     fx.call("plugin.unload");
     const nlohmann::json reloaded = fx.loadFixture();
     CHECK(loadedClassId(reloaded) == kFixtureClassId);
-    CHECK(reloaded.value("parameterCount", std::int64_t{-1}) == 2);
+    CHECK(reloaded.value("parameterCount", std::int64_t{-1}) == 7);
     CHECK(loggedSetupCalls(1).at("calls") == reloaded.at("setupCalls"));
 }
 

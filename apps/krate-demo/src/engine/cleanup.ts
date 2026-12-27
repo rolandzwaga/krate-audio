@@ -79,7 +79,8 @@ function stateSha256(blob: StateBlob): string {
  */
 export function fireClearAndPanic(host: HostAdapter, clock: Clock): Promise<{ cleared: CleanupStepResult; released: CleanupStepResult }> {
   const cleared = step(clock, () => host.clearSchedule(), (dropped) => `dropped ${String(dropped)} entries`);
-  const released = step(clock, () => host.panic(), (notes) => `released ${String(notes.length)} notes`);
+  const released = step(clock, () => host.panic(), ({ notes, controllers }) =>
+    `released ${String(notes.length)} notes and ${String(controllers.length)} controllers`);
   return Promise.all([cleared, released]).then(([c, r]) => ({ cleared: c, released: r }));
 }
 

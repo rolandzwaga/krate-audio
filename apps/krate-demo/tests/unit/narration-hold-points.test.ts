@@ -27,6 +27,9 @@ const sweep = (durationMs: number): unknown =>
 const loadPreset = (): unknown => ({ type: 'load_preset', presetId: 'preset.bass.round' });
 const highlight = (): unknown => ({ type: 'presentation', action: 'highlight', elementId: 'filter.cutoff' });
 const marker = (m: string): unknown => ({ type: 'capture_marker', marker: m });
+const mod = (value: number, rampDurationMs: number): unknown => ({ type: 'midi', action: 'mod_wheel', value, rampDurationMs });
+const pedal = (down: boolean): unknown => ({ type: 'midi', action: 'sustain_pedal', down });
+const program = (): unknown => ({ type: 'midi', action: 'program_change', program: 3 });
 
 function resolve(actions: readonly unknown[], facts?: PluginFacts, index = 0): ResolvedSegment {
   const source = (oneSegmentFile(actions) as unknown as DemoFile).segments[0];
@@ -74,6 +77,27 @@ describe('liveHoldPoints (DS6)', () => {
     expect(points([loadPreset(), wait(settle - 1), highlight(), wait(500)])).toEqual([endPoint(settle + 499)]);
     expect(points([loadPreset(), wait(settle), highlight(), wait(500)]))
       .toEqual([waitPoint(1, settle), endPoint(settle + 500)]);
+  });
+
+  it('busy wait: a controller ramp still runs; a wheel that rests away from its default is quiet', () => {
+    expect(points([mod(90, 1000), wait(999), highlight(), wait(500)])).toEqual([endPoint(1499)]);
+    expect(points([mod(90, 1000), wait(1000), highlight(), wait(500)])).toEqual([waitPoint(1, 1000), endPoint(1500)]);
+    // A ramp that starts where the wait ends does not count against it.
+    expect(points([wait(1000), mod(90, 500), wait(500)])).toEqual([waitPoint(0, 1000), endPoint(1500)]);
+  });
+
+  it('busy wait: a program change settles', () => {
+    const settle = LIMITS.settleMs;
+    expect(points([program(), wait(settle - 1), highlight(), wait(500)])).toEqual([endPoint(settle + 499)]);
+    expect(points([program(), wait(settle), highlight(), wait(500)])).toEqual([waitPoint(1, settle), endPoint(settle + 500)]);
+    expect(points([wait(1000), program(), wait(settle)])).toEqual([waitPoint(0, 1000), endPoint(1000 + settle)]);
+  });
+
+  it('busy wait: a pedal holds the note until the lift plus the release', () => {
+    const held = (gapMs: number): readonly unknown[] =>
+      [pedal(true), note(500), wait(3000), pedal(false), wait(gapMs), highlight(), wait(1000)];
+    expect(points(held(1999))).toEqual([endPoint(5999)]);
+    expect(points(held(2000))).toEqual([waitPoint(4, 5000), endPoint(6000)]);
   });
 
   it('gap inside play_events: a wait that ends in a silent gap is a point, one that ends in a note is none', () => {

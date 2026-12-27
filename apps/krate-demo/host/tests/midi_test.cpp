@@ -220,22 +220,25 @@ TEST_CASE("KrateDemoHost_DeliversNotes", "[krate-demo][host][midi]")
     fx.loadFixture();
     fx.call("process.configure", configure48k("unpaced"));
 
-    // FR-051: controlChange and pitchBend are refused by name; DS10: a noteOn of velocity 0 is refused.
+    // FR-005 of specs/krate-demo-phase25: a controller number out of range and an unmapped channel are refused by name
+    // (the full table: midi_upload_test.cpp); DS10: a noteOn of velocity 0 is refused.
     {
         const HostReply cc = fx.request(
             "schedule.upload",
             upload(0, json::array({json{{"sample", 100}, {"kind", "controlChange"}, {"channel", 0}, {"controller", 1},
-                                        {"value", 64}}})));
+                                        {"value", 128}}})));
         REQUIRE(cc.error.has_value());
-        CHECK(errorCode(cc) == -32011);
-        CHECK(errorName(cc) == "unsupported_event_type");
+        CHECK(errorCode(cc) == -32008);
+        CHECK(errorName(cc) == "value_out_of_range");
+        CHECK(errorPath(cc) == "/params/entries/0/value");
 
         const HostReply bend = fx.request(
             "schedule.upload",
-            upload(0, json::array({json{{"sample", 100}, {"kind", "pitchBend"}, {"channel", 0}, {"value", 8192}}})));
+            upload(0, json::array({json{{"sample", 100}, {"kind", "pitchBend"}, {"channel", 15}, {"value", 8192}}})));
         REQUIRE(bend.error.has_value());
-        CHECK(errorCode(bend) == -32011);
-        CHECK(errorName(bend) == "unsupported_event_type");
+        CHECK(errorCode(bend) == -32023);
+        CHECK(errorName(bend) == "controller_not_mapped");
+        CHECK(errorPath(bend) == "/params/entries/0/kind");
 
         const HostReply silent =
             fx.request("schedule.upload", upload(0, json::array({noteEntry(100, "noteOn", 0, 60, 0)})));

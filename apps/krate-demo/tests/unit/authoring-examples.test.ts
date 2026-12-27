@@ -26,14 +26,20 @@ const context = exampleContext();
 const PLUGIN_ID = 'example_synth';
 const SOURCE = path.join(AUTHORING_EXAMPLES_DIR, PLUGIN_ID);
 
-/** The neutral tree's ten names in ordinal order. */
+/** The neutral tree's sixteen names in ordinal order. */
 const NAMES = [
   'action-capture_marker.json',
   'action-load_preset.json',
+  'action-midi-aftertouch.json',
+  'action-midi-control_change.json',
+  'action-midi-mod_wheel.json',
+  'action-midi-pitch_bend.json',
   'action-midi-play_chord.json',
   'action-midi-play_events.json',
   'action-midi-play_note.json',
   'action-midi-play_pattern.json',
+  'action-midi-program_change.json',
+  'action-midi-sustain_pedal.json',
   'action-set_parameter.json',
   'action-sweep_parameter.json',
   'action-wait.json',
@@ -249,6 +255,33 @@ describe('fittingExamples', () => {
 
   it('drops nothing when the catalog has elements', () => {
     expect(fittingExamples(mixed, withElements)).toEqual(mixed);
+  });
+
+  it('without midiControllers it drops the six controller and program actions, with and without elements', () => {
+    const sixActions: readonly ExampleFile[] = [
+      { type: 'midi', action: 'pitch_bend', value: 8192 },
+      { type: 'midi', action: 'mod_wheel', value: 64 },
+      { type: 'midi', action: 'sustain_pedal', down: true },
+      { type: 'midi', action: 'aftertouch', value: 64 },
+      { type: 'midi', action: 'control_change', controller: 1, value: 64 },
+      { type: 'midi', action: 'program_change', program: 1 },
+    ].map((action) => example(`action-midi-${action.action}.json`, withAction(action)));
+    // The tree's own files of the six kinds have the same names: this case has its own, the action in the last segment.
+    const others = (list: readonly ExampleFile[]): ExampleFile[] =>
+      list.filter((file) => !sixActions.some((six) => six.name === file.name));
+    const otherMixed = others(mixed);
+    const otherKept = others(KEPT);
+    expect([mixed.length - otherMixed.length, KEPT.length - otherKept.length]).toEqual([6, 6]);
+    const files = [...sixActions.slice(0, 3), ...otherMixed, ...sixActions.slice(3)];
+    const { midiControllers, midiPrograms, ...older } = catalog;
+    expect(midiControllers).toHaveLength(4);
+    expect(midiPrograms).toHaveLength(1);
+
+    expect(fittingExamples(files, { ...older, elements: withElements.elements ?? [] })).toEqual(otherMixed);
+    expect(fittingExamples(files, older)).toEqual(otherKept);
+    // A list, even an empty one, says what the plugin listens to: the coverage check judges the files then.
+    expect(fittingExamples(files, { ...withElements, midiControllers: [], midiPrograms: [] })).toEqual(files);
+    expect(fittingExamples(files, catalog)).toEqual([...sixActions.slice(0, 3), ...otherKept, ...sixActions.slice(3)]);
   });
 
   it('keeps a file it cannot read as a demo file, so that checkExamples refuses it', () => {

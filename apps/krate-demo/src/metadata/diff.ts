@@ -10,12 +10,13 @@ import type { DemoParameter, DemoPreset, PronunciationEntry, Snapshot } from './
 
 export type ChangeEntity =
   | 'plugin' | 'parameter' | 'preset' | 'page' | 'feature' | 'hint' | 'pattern' | 'element' | 'pronunciation'
-  | 'covered';
+  | 'covered' | 'midi';
 
 /**
  * One line of the report. `from` and `to` are the printed values; a `schema` line carries the reason in `from`. A
  * `changed` line of a page, feature, hint, pattern, element or covering relation has no member (the entry is compared on
- * its canonical JSON). The `id` of a `pronunciation` line is its term, that of a `covered` line its panel.
+ * its canonical JSON). The `id` of a `pronunciation` line is its term, that of a `covered` line its panel;
+ * a `midi` line has none, its member is the list.
  */
 export interface ChangeLine {
   readonly entity: ChangeEntity;
@@ -207,11 +208,22 @@ function byTerm(s: Snapshot): Map<string, PronunciationEntry> {
   return new Map((s.authoring.pronunciation ?? []).map((e) => [e.term, e]));
 }
 
+/** One line per list of the `midi` member that differs; `added` when the old snapshot was made before there was one. */
+function midiLines(old: Snapshot['midi'], next: Snapshot['midi']): ChangeLine[] {
+  const lines: ChangeLine[] = [];
+  for (const member of ['controllers', 'programs'] as const) {
+    const from = old === undefined ? 'none' : canonicalJson(old[member]);
+    const to = next === undefined ? 'none' : canonicalJson(next[member]);
+    if (from !== to) lines.push({ entity: 'midi', change: old === undefined ? 'added' : 'changed', member, from, to });
+  }
+  return lines;
+}
+
 /**
  * FR-038's change list, in this order: plugin version, bundle hash, parameters (by VST ID), presets, pages,
  * features, hints, patterns, presentation elements (Phase 12 FR-020; each by ID, ordinal), then the pronunciation list
- * (by term, Phase 14 FR-039) and the covered elements (by panel, Phase 18). A failed old read gives its one `schema` line
- * and nothing else.
+ * (by term, Phase 14 FR-039), the covered elements (by panel, Phase 18) and what the plugin listens to (Phase 25). A failed
+ * old read gives its one `schema` line and nothing else.
  */
 export function diffSnapshots(old: OldSnapshot, next: Snapshot): readonly ChangeLine[] {
   if (!old.ok) return [{ entity: 'plugin', change: 'schema', from: old.reason }];
@@ -240,6 +252,7 @@ export function diffSnapshots(old: OldSnapshot, next: Snapshot): readonly Change
     ),
   );
   lines.push(...wholeEntryLines('covered', coveredOf(prev), coveredOf(next)));
+  lines.push(...midiLines(prev.midi, next.midi));
   return lines;
 }
 
@@ -252,10 +265,12 @@ function formatLine(line: ChangeLine): string {
     case 'bundle':
       return `bundle: ${line.from ?? ''} -> ${line.to ?? ''}`;
     default: {
+      const what = `${line.entity} ${line.change}:`;
+      const values = `${line.member ?? ''} ${line.from ?? ''} -> ${line.to ?? ''}`;
+      if (line.entity === 'midi') return `${what} ${values}`;
       // A term is free text, so it is JSON-quoted as every other free text here; that keeps each change on one line.
       const id = line.entity === 'pronunciation' ? text(line.id) : (line.id ?? '');
-      const head = `${line.entity} ${line.change}: ${id}`;
-      return line.member === undefined ? head : `${head}: ${line.member} ${line.from ?? ''} -> ${line.to ?? ''}`;
+      return line.member === undefined ? `${what} ${id}` : `${what} ${id}: ${values}`;
     }
   }
 }

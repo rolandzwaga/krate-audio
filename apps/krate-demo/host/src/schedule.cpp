@@ -1,10 +1,13 @@
-// Krate Demo host: schedule validation (plan §3.12; specs/krate-demo-phase9 PD3 for the slate entry).
+// Krate Demo host: schedule validation (plan §3.12; specs/krate-demo-phase9 PD3 for the slate entry;
+// specs/krate-demo-phase25 plan §3.3 for the controller and program entries).
 #include "schedule.h"
 
 #include "capacity_ledger.h"
+#include "midi_mapping.h"
 #include "plugin_session.h"
 
 #include "pluginterfaces/vst/ivsteditcontroller.h"
+#include "pluginterfaces/vst/ivstmidicontrollers.h"
 
 #include <algorithm>
 #include <charconv>
@@ -12,6 +15,7 @@
 #include <cstdint>
 #include <limits>
 #include <map>
+#include <optional>
 #include <set>
 #include <string>
 #include <string_view>
@@ -109,6 +113,106 @@ std::string sampleString(std::int64_t sample)
     return std::to_string(sample);
 }
 
+// An integer member in [lo, hi] into `out`; nullopt = read. An absent member keeps `out` when `optional`.
+std::optional<HostError> readMidiNumber(const json& item, const std::string& path, const std::string& member,
+                                        std::int64_t lo, std::int64_t hi, bool optional, std::int64_t& out)
+{
+    std::string at = path;
+    at.append("/").append(member);
+    const auto it = item.find(member);
+    if (it == item.end() && optional)
+        return std::nullopt;
+    if (it == item.end() || !parseInteger(*it, out))
+        return invalidParams(at, member + " must be an integer").error;
+    if (out < lo || out > hi)
+        return refuse(HostErrorName::ValueOutOfRange,
+                      member + (hi == kMaxSample ? " is below " + std::to_string(lo)
+                                                 : " is outside " + std::to_string(lo) + ".." + std::to_string(hi)),
+                      at)
+            .error;
+    return std::nullopt;
+}
+
+ControllerKind controllerKindOf(ScheduleEntry::Kind kind)
+{
+    if (kind == ScheduleEntry::Kind::ControlChange)
+        return ControllerKind::ControlChange;
+    return kind == ScheduleEntry::Kind::PitchBend ? ControllerKind::PitchBend : ControllerKind::ChannelPressure;
+}
+
+// A controller or program entry (specs/krate-demo-phase25 plan §3.3; FR-005): its ranges, then the parameter the
+// plugin's published mapping gives it. `entry.kind` is set. nullopt = the entry is resolved.
+std::optional<HostError> resolveMidiEntry(const json& item, const std::string& path, const UploadContext& context,
+                                          ScheduleEntry& entry)
+{
+    const DumpSnapshot& dump = *context.dump;
+    if (!dump.hasEventBus)
+        return refuse(HostErrorName::NoEventBus, "the plugin has no event input bus", path + "/kind").error;
+
+    const bool program = entry.kind == ScheduleEntry::Kind::ProgramChange;
+    const bool controlChange = entry.kind == ScheduleEntry::Kind::ControlChange;
+    std::int64_t channel = 0;
+    std::int64_t controller = entry.kind == ScheduleEntry::Kind::PitchBend ? std::int64_t{Steinberg::Vst::kPitchBend}
+                                                                           : std::int64_t{Steinberg::Vst::kAfterTouch};
+    std::int64_t number = 0;
+    if (auto error = readMidiNumber(item, path, "channel", 0, 15, true, channel))
+        return error;
+    if (controlChange) {
+        if (auto error = readMidiNumber(item, path, "controller", 0, 127, false, controller))
+            return error;
+    }
+    // A program's upper limit is the plugin's count, checked once its parameter is known.
+    const std::int64_t largest = program ? kMaxSample : std::int64_t{maxNumberOf(controllerKindOf(entry.kind))};
+    if (auto error = readMidiNumber(item, path, program ? "program" : "value", 0, largest, false, number))
+        return error;
+
+    const auto notMapped = [&](const std::string& reason) {
+        const std::string kind = item.at("kind").get<std::string>();
+        json data{{"kind", kind}, {"channel", channel}};
+        if (controlChange)
+            data["controller"] = controller;
+        std::string message = kind;
+        if (controlChange)
+            message.append(" ").append(std::to_string(controller));
+        message.append(" on channel ").append(std::to_string(channel)).append(": ").append(reason);
+        return refuse(HostErrorName::ControllerNotMapped, std::move(message), path + "/kind", std::move(data)).error;
+    };
+    const auto onChannel = static_cast<std::size_t>(channel);
+    const std::int32_t mapped = program
+                                    ? dump.midi.programIndex[onChannel]
+                                    : dump.midi.controllerIndex[onChannel][static_cast<std::size_t>(controller)];
+    if (mapped < 0)
+        return notMapped("the plugin maps no parameter to it");
+    const auto index = static_cast<std::size_t>(mapped);
+    entry.id = dump.ids[index];
+    entry.dumpIndex = mapped;
+    if (context.runDump != nullptr) {
+        // FR-020: the run could deliver a parameter it does not know, but not promise its return.
+        const auto known = context.runDump->indexOf.find(entry.id);
+        if (known == context.runDump->indexOf.end())
+            return notMapped("the parameter is new since this run started; stop the run and start it again");
+        entry.dumpIndex = known->second;
+    }
+
+    if (program) {
+        const std::int32_t last = dump.stepCounts[index]; // stepCount + 1 programs
+        if (number > last)
+            return refuse(HostErrorName::ValueOutOfRange,
+                          "program is outside 0.." + std::to_string(last) + ", the programs the plugin has",
+                          path + "/program", json{{"min", 0}, {"max", last}})
+                .error;
+        entry.value = normalizedProgram(static_cast<std::int32_t>(number), last);
+    } else {
+        entry.restValue = dump.defaults[index];
+        entry.value = normalizedOf(controllerKindOf(entry.kind), static_cast<std::int32_t>(number), entry.restValue);
+    }
+    entry.channel = static_cast<std::int16_t>(channel);
+    entry.number = static_cast<std::int32_t>(number);
+    if (controlChange)
+        entry.controller = static_cast<std::int16_t>(controller);
+    return std::nullopt;
+}
+
 } // namespace
 
 Outcome<std::unique_ptr<ScheduleBatch>> validateUpload(const nlohmann::json& params, const UploadContext& context,
@@ -157,10 +261,14 @@ Outcome<std::unique_ptr<ScheduleBatch>> validateUpload(const nlohmann::json& par
                 return invalidParams(path + "/transition", "a param entry needs a non-negative integer transition");
             entry.kind = ScheduleEntry::Kind::Param;
             entry.transition = static_cast<std::uint32_t>(transition);
-        } else if (kind == "controlChange" || kind == "pitchBend") {
-            return refuse(HostErrorName::UnsupportedEventType,
-                          "event type " + std::string(kind) + " is not supported (noteOn and noteOff only)",
-                          path + "/kind");
+        } else if (kind == "controlChange") {
+            entry.kind = ScheduleEntry::Kind::ControlChange;
+        } else if (kind == "pitchBend") {
+            entry.kind = ScheduleEntry::Kind::PitchBend;
+        } else if (kind == "channelPressure") {
+            entry.kind = ScheduleEntry::Kind::ChannelPressure;
+        } else if (kind == "programChange") {
+            entry.kind = ScheduleEntry::Kind::ProgramChange;
         } else if (kind == "noteOn") {
             entry.kind = ScheduleEntry::Kind::NoteOn;
         } else if (kind == "noteOff") {
@@ -215,6 +323,14 @@ Outcome<std::unique_ptr<ScheduleBatch>> validateUpload(const nlohmann::json& par
                               "parameter " + std::to_string(entry.id) + " is not automatable: transition " +
                                   std::to_string(entry.transition) + " gives it more than one entry",
                               path, json{{"transition", entry.transition}});
+            // FR-020 of specs/krate-demo-phase25: checked against the newest dump, delivered by the run's index.
+            if (context.runDump != nullptr) {
+                const auto known = context.runDump->indexOf.find(entry.id);
+                entry.dumpIndex = known != context.runDump->indexOf.end() ? known->second : -1;
+            }
+        } else if (isPoint(entry.kind)) {
+            if (std::optional<HostError> error = resolveMidiEntry(item, path, context, entry))
+                return Result::failure(std::move(*error));
         } else if (entry.kind == ScheduleEntry::Kind::Slate) {
             // PD3: no dump and no event-bus check; slateId and token are 32-bit unsigned, holdMs 100..5000.
             constexpr std::int64_t kMaxU32 = std::numeric_limits<std::uint32_t>::max();
@@ -291,11 +407,11 @@ Outcome<std::unique_ptr<ScheduleBatch>> validateUpload(const nlohmann::json& par
     const std::uint32_t eventLimit = context.maxEventsPerBlock / 2;
     if (const std::optional<std::size_t> over =
             ledger.firstOverflow(entries, context.blockSize, pointLimit, eventLimit)) {
-        const bool param = entries[*over].kind == ScheduleEntry::Kind::Param;
-        const std::uint32_t limit = param ? pointLimit : eventLimit;
+        const bool point = isPoint(entries[*over].kind);
+        const std::uint32_t limit = point ? pointLimit : eventLimit;
         return refuse(HostErrorName::BlockCapacityExceeded,
                       "more than " + std::to_string(limit) +
-                          (param ? " points of one parameter" : " events") + " inside " +
+                          (point ? " points of one parameter" : " events") + " inside " +
                           std::to_string(context.blockSize) + " consecutive samples",
                       entryPath(*over), json{{"index", *over}, {"limit", limit}});
     }

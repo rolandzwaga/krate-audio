@@ -1,0 +1,2030 @@
+{
+  "schemaVersion": 1,
+  "snapshots": [
+    {
+      "name": "example",
+      "path": "tests/fixtures/demo-files/example/plugin-metadata.json",
+      "sha256": "66437772bd8ca62ae9e523f651f52770c2f6b907d50d1d28e677892a871825a4"
+    },
+    {
+      "name": "fixture-reference",
+      "path": "tests/fixtures/demo-files/fixture-reference/plugin-metadata.json",
+      "sha256": "cbecd4b32f8da0723ae0bd926dd682ef9e3932f208771c8b6b0b6350cb052075"
+    },
+    {
+      "name": "profundum",
+      "path": "tests/fixtures/demo-files/profundum/plugin-metadata.json",
+      "sha256": "d76dcdf0e15820902f8a7b1c4989e66d7e1619781df9e1feec14018b2f57d7d8"
+    },
+    {
+      "name": "profundum-presentation",
+      "path": "tests/fixtures/demo-files/profundum/plugin-metadata-presentation.json",
+      "sha256": "c5899b08eb7af763776023b7d04852a7e6ea2f20962ee2eb98b4fd39fd845fe9"
+    },
+    {
+      "name": "seraphis",
+      "path": "tests/fixtures/demo-files/seraphis/plugin-metadata.json",
+      "sha256": "2b5e82e4b3efba669a9a8ff1d5fc98f5371d7e63491d304f7ea8cb79506ec897"
+    }
+  ],
+  "files": [
+    {
+      "path": "authoring/examples/profundum/action-capture_marker.json",
+      "sha256": "00cb07b8a142629d483895fca0c66ec2803b288b3663a2846a081ce1a8979475",
+      "snapshot": "profundum-presentation",
+      "report": "reports/authoring/examples/profundum/action-capture_marker.json",
+      "context": {
+        "pluginBuild": "snapshot",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot"
+      }
+    },
+    {
+      "path": "authoring/examples/profundum/action-load_preset.json",
+      "sha256": "5ae3e590f2dc0234c18a82e0d854182d3aa63183d84080f623a8669bf03a76eb",
+      "snapshot": "profundum-presentation",
+      "report": "reports/authoring/examples/profundum/action-load_preset.json",
+      "context": {
+        "pluginBuild": "snapshot",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot"
+      }
+    },
+    {
+      "path": "authoring/examples/profundum/action-midi-play_chord.json",
+      "sha256": "94b8e3c1f7a419a9e5443246c5838c313750594e5ccd0ee4889c4976b4163bac",
+      "snapshot": "profundum-presentation",
+      "report": "reports/authoring/examples/profundum/action-midi-play_chord.json",
+      "context": {
+        "pluginBuild": "snapshot",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot"
+      }
+    },
+    {
+      "path": "authoring/examples/profundum/action-midi-play_events.json",
+      "sha256": "bd46098274dfd7f4185a4af7ae19997fafcf636dadfae03743f853f15d30878b",
+      "snapshot": "profundum-presentation",
+      "report": "reports/authoring/examples/profundum/action-midi-play_events.json",
+      "context": {
+        "pluginBuild": "snapshot",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot"
+      }
+    },
+    {
+      "path": "authoring/examples/profundum/action-midi-play_note.json",
+      "sha256": "b91d2e850aa511a2db35efc5f07f571b81b14e72f51db0563e362080e3f6ca2d",
+      "snapshot": "profundum-presentation",
+      "report": "reports/authoring/examples/profundum/action-midi-play_note.json",
+      "context": {
+        "pluginBuild": "snapshot",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot"
+      }
+    },
+    {
+      "path": "authoring/examples/profundum/action-midi-play_pattern.json",
+      "sha256": "21e11baa30d2358cf37f19336933678e2d348e3ad34903baaa5c8af3f4f8c7b2",
+      "snapshot": "profundum-presentation",
+      "report": "reports/authoring/examples/profundum/action-midi-play_pattern.json",
+      "context": {
+        "pluginBuild": "snapshot",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot"
+      }
+    },
+    {
+      "path": "authoring/examples/profundum/action-presentation-clear_all_highlights.json",
+      "sha256": "a18eb45d236217c7679449098595d74383377c13611df43291bb9f7dc0e42ae2",
+      "snapshot": "profundum-presentation",
+      "report": "reports/authoring/examples/profundum/action-presentation-clear_all_highlights.json",
+      "context": {
+        "pluginBuild": "snapshot",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot"
+      }
+    },
+    {
+      "path": "authoring/examples/profundum/action-presentation-clear_highlight.json",
+      "sha256": "39b4175c4e29120d2f2272b5c7b38a90d5730fe228889805c0c161e0760e0f49",
+      "snapshot": "profundum-presentation",
+      "report": "reports/authoring/examples/profundum/action-presentation-clear_highlight.json",
+      "context": {
+        "pluginBuild": "snapshot",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot"
+      }
+    },
+    {
+      "path": "authoring/examples/profundum/action-presentation-close.json",
+      "sha256": "4bd826339e61245aadd6a3d9bd95132bf5e4f29065b5313d60f456aa6c57b974",
+      "snapshot": "profundum-presentation",
+      "report": "reports/authoring/examples/profundum/action-presentation-close.json",
+      "context": {
+        "pluginBuild": "snapshot",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot"
+      }
+    },
+    {
+      "path": "authoring/examples/profundum/action-presentation-hide_tooltip.json",
+      "sha256": "ce42fb6927abcdf24cc70a9a67f4bf62e1d7d3f7a437f5936e7fc26fc240df52",
+      "snapshot": "profundum-presentation",
+      "report": "reports/authoring/examples/profundum/action-presentation-hide_tooltip.json",
+      "context": {
+        "pluginBuild": "snapshot",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot"
+      }
+    },
+    {
+      "path": "authoring/examples/profundum/action-presentation-highlight.json",
+      "sha256": "6206b32cc32bf1e96ef2d515dd52045518c721221b593567e91221ed51d66e65",
+      "snapshot": "profundum-presentation",
+      "report": "reports/authoring/examples/profundum/action-presentation-highlight.json",
+      "context": {
+        "pluginBuild": "snapshot",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot"
+      }
+    },
+    {
+      "path": "authoring/examples/profundum/action-presentation-open.json",
+      "sha256": "1700e8710b8b78db02b3d51bb8a37bf8106aa6128162b5b73b6321041f72c03e",
+      "snapshot": "profundum-presentation",
+      "report": "reports/authoring/examples/profundum/action-presentation-open.json",
+      "context": {
+        "pluginBuild": "snapshot",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot"
+      }
+    },
+    {
+      "path": "authoring/examples/profundum/action-presentation-reset_presentation_state.json",
+      "sha256": "c4a7363590c5bf8f27a4c20e7f205005b9be0621d118bdf7bf98795557b455c5",
+      "snapshot": "profundum-presentation",
+      "report": "reports/authoring/examples/profundum/action-presentation-reset_presentation_state.json",
+      "context": {
+        "pluginBuild": "snapshot",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot"
+      }
+    },
+    {
+      "path": "authoring/examples/profundum/action-presentation-select.json",
+      "sha256": "254489e5d98fa2731295711b87dbcd5504e555a3a7bbf2fc8a2b2fee87dddd48",
+      "snapshot": "profundum-presentation",
+      "report": "reports/authoring/examples/profundum/action-presentation-select.json",
+      "context": {
+        "pluginBuild": "snapshot",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot"
+      }
+    },
+    {
+      "path": "authoring/examples/profundum/action-presentation-show_tooltip.json",
+      "sha256": "075441f9ee0419ccc6700fba24e2ebb41d2a031f3b2526fb0a7d7ad16dcb5e34",
+      "snapshot": "profundum-presentation",
+      "report": "reports/authoring/examples/profundum/action-presentation-show_tooltip.json",
+      "context": {
+        "pluginBuild": "snapshot",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot"
+      }
+    },
+    {
+      "path": "authoring/examples/profundum/action-select_page.json",
+      "sha256": "6f207e8d2db4dff13a02ddec45f215ec29f4275fd63f8a54aeb6ef29aa07438e",
+      "snapshot": "profundum-presentation",
+      "report": "reports/authoring/examples/profundum/action-select_page.json",
+      "context": {
+        "pluginBuild": "snapshot",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot"
+      }
+    },
+    {
+      "path": "authoring/examples/profundum/action-set_parameter.json",
+      "sha256": "06926334286a47cd671eeb6e204eb3d68bed6452b4cf763020592a5b33638ba1",
+      "snapshot": "profundum-presentation",
+      "report": "reports/authoring/examples/profundum/action-set_parameter.json",
+      "context": {
+        "pluginBuild": "snapshot",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot"
+      }
+    },
+    {
+      "path": "authoring/examples/profundum/action-sweep_parameter.json",
+      "sha256": "f9718fc94a19a8bdbec16574dab019b33bb85b598f6fcc48cf2e62b7dfcacf89",
+      "snapshot": "profundum-presentation",
+      "report": "reports/authoring/examples/profundum/action-sweep_parameter.json",
+      "context": {
+        "pluginBuild": "snapshot",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot"
+      }
+    },
+    {
+      "path": "authoring/examples/profundum/action-wait.json",
+      "sha256": "f0733d062f37ae1cb4708203aa342d2676be1cea28c7e488e2d6dbb8126b41eb",
+      "snapshot": "profundum-presentation",
+      "report": "reports/authoring/examples/profundum/action-wait.json",
+      "context": {
+        "pluginBuild": "snapshot",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot"
+      }
+    },
+    {
+      "path": "authoring/examples/profundum/walkthrough-presentation.json",
+      "sha256": "e0fc43704ed909b5e3b22cddbb51151220e35ec04da23447c43ecd564d2117e8",
+      "snapshot": "profundum-presentation",
+      "report": "reports/authoring/examples/profundum/walkthrough-presentation.json",
+      "context": {
+        "pluginBuild": "snapshot",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot"
+      }
+    },
+    {
+      "path": "authoring/examples/profundum/walkthrough.json",
+      "sha256": "4d76d80a54b4dee3eeb9fc6a56237d4174349ac6912759d9e141db9651b7eeb1",
+      "snapshot": "profundum-presentation",
+      "report": "reports/authoring/examples/profundum/walkthrough.json",
+      "context": {
+        "pluginBuild": "snapshot",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot"
+      }
+    },
+    {
+      "path": "authoring/examples/seraphis/action-capture_marker.json",
+      "sha256": "51a4d9a206498cd7780511918c09db7ecf2256dc5d316db38638e772b9831869",
+      "snapshot": "seraphis",
+      "report": "reports/authoring/examples/seraphis/action-capture_marker.json",
+      "context": {
+        "pluginBuild": "snapshot",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot"
+      }
+    },
+    {
+      "path": "authoring/examples/seraphis/action-load_preset.json",
+      "sha256": "ee89d167d036a7db4ccc241431b515721fef2e881635a5e578d90ecccf37de86",
+      "snapshot": "seraphis",
+      "report": "reports/authoring/examples/seraphis/action-load_preset.json",
+      "context": {
+        "pluginBuild": "snapshot",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot"
+      }
+    },
+    {
+      "path": "authoring/examples/seraphis/action-midi-play_chord.json",
+      "sha256": "e77db50d3207688f1c76c3a7008507e6e26a6d8a8cffecd44340c455a23598f4",
+      "snapshot": "seraphis",
+      "report": "reports/authoring/examples/seraphis/action-midi-play_chord.json",
+      "context": {
+        "pluginBuild": "snapshot",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot"
+      }
+    },
+    {
+      "path": "authoring/examples/seraphis/action-midi-play_events.json",
+      "sha256": "3b7f004d486e79bdde62aa149a0e330882e6230c7b78c82548fe564a0251d004",
+      "snapshot": "seraphis",
+      "report": "reports/authoring/examples/seraphis/action-midi-play_events.json",
+      "context": {
+        "pluginBuild": "snapshot",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot"
+      }
+    },
+    {
+      "path": "authoring/examples/seraphis/action-midi-play_note.json",
+      "sha256": "336143f7972f7b6098650316ee4f66e2c032f3124ea30496a695fc2eefd29cdb",
+      "snapshot": "seraphis",
+      "report": "reports/authoring/examples/seraphis/action-midi-play_note.json",
+      "context": {
+        "pluginBuild": "snapshot",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot"
+      }
+    },
+    {
+      "path": "authoring/examples/seraphis/action-midi-play_pattern.json",
+      "sha256": "76eff9953937168d95ac09b535dc458b60049262430f03ceb03ded90c169681e",
+      "snapshot": "seraphis",
+      "report": "reports/authoring/examples/seraphis/action-midi-play_pattern.json",
+      "context": {
+        "pluginBuild": "snapshot",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot"
+      }
+    },
+    {
+      "path": "authoring/examples/seraphis/action-presentation-clear_all_highlights.json",
+      "sha256": "1fd5eac1587c82a623e843afccff93ec1fb35b0302901d6661b3dba65965836e",
+      "snapshot": "seraphis",
+      "report": "reports/authoring/examples/seraphis/action-presentation-clear_all_highlights.json",
+      "context": {
+        "pluginBuild": "snapshot",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot"
+      }
+    },
+    {
+      "path": "authoring/examples/seraphis/action-presentation-clear_highlight.json",
+      "sha256": "7dc5339cb6057818b224c8b4fa382f93e22425d92f6922b9dcde6176cef483ff",
+      "snapshot": "seraphis",
+      "report": "reports/authoring/examples/seraphis/action-presentation-clear_highlight.json",
+      "context": {
+        "pluginBuild": "snapshot",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot"
+      }
+    },
+    {
+      "path": "authoring/examples/seraphis/action-presentation-close.json",
+      "sha256": "a0494fa5f1981ac6b22b810a1a621097f0f81d0d580a15772f15e7743fbb221a",
+      "snapshot": "seraphis",
+      "report": "reports/authoring/examples/seraphis/action-presentation-close.json",
+      "context": {
+        "pluginBuild": "snapshot",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot"
+      }
+    },
+    {
+      "path": "authoring/examples/seraphis/action-presentation-collapse.json",
+      "sha256": "380d81e8c7d2ba11ba75bc26e974db2889202b847f6812d6dee1804777fed35d",
+      "snapshot": "seraphis",
+      "report": "reports/authoring/examples/seraphis/action-presentation-collapse.json",
+      "context": {
+        "pluginBuild": "snapshot",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot"
+      }
+    },
+    {
+      "path": "authoring/examples/seraphis/action-presentation-expand.json",
+      "sha256": "8f3b10b3a3884dd92d40ef49e5baa8d19628e3d9af1a136ddd8cdb8ccb75836e",
+      "snapshot": "seraphis",
+      "report": "reports/authoring/examples/seraphis/action-presentation-expand.json",
+      "context": {
+        "pluginBuild": "snapshot",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot"
+      }
+    },
+    {
+      "path": "authoring/examples/seraphis/action-presentation-hide_tooltip.json",
+      "sha256": "3ec547ae571691cbdfa0c62080ab2b14724847cc3cb41b929d42c3c951991561",
+      "snapshot": "seraphis",
+      "report": "reports/authoring/examples/seraphis/action-presentation-hide_tooltip.json",
+      "context": {
+        "pluginBuild": "snapshot",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot"
+      }
+    },
+    {
+      "path": "authoring/examples/seraphis/action-presentation-highlight.json",
+      "sha256": "1f2d4b2ae739ad96464d4a4b2cb4a1a05375315d6838346d222bbde50c7cf0b7",
+      "snapshot": "seraphis",
+      "report": "reports/authoring/examples/seraphis/action-presentation-highlight.json",
+      "context": {
+        "pluginBuild": "snapshot",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot"
+      }
+    },
+    {
+      "path": "authoring/examples/seraphis/action-presentation-open.json",
+      "sha256": "2c6cf7458294b66c9252a81d99b714afa9745574cdf4bfe66bbc67cc654b365c",
+      "snapshot": "seraphis",
+      "report": "reports/authoring/examples/seraphis/action-presentation-open.json",
+      "context": {
+        "pluginBuild": "snapshot",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot"
+      }
+    },
+    {
+      "path": "authoring/examples/seraphis/action-presentation-reset_presentation_state.json",
+      "sha256": "1eeba574a8153f2636e184e428ce87cf6fe787eb415cbc6a89116af1ab626b6f",
+      "snapshot": "seraphis",
+      "report": "reports/authoring/examples/seraphis/action-presentation-reset_presentation_state.json",
+      "context": {
+        "pluginBuild": "snapshot",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot"
+      }
+    },
+    {
+      "path": "authoring/examples/seraphis/action-presentation-select.json",
+      "sha256": "14bd1ca103421d28a63a4138b145d9014440bd4965e47558424e95eb215b9b92",
+      "snapshot": "seraphis",
+      "report": "reports/authoring/examples/seraphis/action-presentation-select.json",
+      "context": {
+        "pluginBuild": "snapshot",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot"
+      }
+    },
+    {
+      "path": "authoring/examples/seraphis/action-presentation-show_tooltip.json",
+      "sha256": "27f2ed6d8ed7bf33d6a058af70358e786c20d7029111764a0f914167a0171358",
+      "snapshot": "seraphis",
+      "report": "reports/authoring/examples/seraphis/action-presentation-show_tooltip.json",
+      "context": {
+        "pluginBuild": "snapshot",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot"
+      }
+    },
+    {
+      "path": "authoring/examples/seraphis/action-select_page.json",
+      "sha256": "c73a05280cb12971612946be575bbb5ce78951b8262d44280cb4be4875508ced",
+      "snapshot": "seraphis",
+      "report": "reports/authoring/examples/seraphis/action-select_page.json",
+      "context": {
+        "pluginBuild": "snapshot",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot"
+      }
+    },
+    {
+      "path": "authoring/examples/seraphis/action-set_parameter.json",
+      "sha256": "6be726fd8679f94d7cfda55fe28d71318ccbcdafdbe5dbd0e41064c9ab9c00e6",
+      "snapshot": "seraphis",
+      "report": "reports/authoring/examples/seraphis/action-set_parameter.json",
+      "context": {
+        "pluginBuild": "snapshot",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot"
+      }
+    },
+    {
+      "path": "authoring/examples/seraphis/action-sweep_parameter.json",
+      "sha256": "53390441c3262dbb990513ed118ed0195f980c7a7ec698ebcb7c4a7c150ed653",
+      "snapshot": "seraphis",
+      "report": "reports/authoring/examples/seraphis/action-sweep_parameter.json",
+      "context": {
+        "pluginBuild": "snapshot",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot"
+      }
+    },
+    {
+      "path": "authoring/examples/seraphis/action-wait.json",
+      "sha256": "33c2ff5bde45e280aa88ce9083fc84a149b8fe0a633d66d5be9cbb1c48a3f819",
+      "snapshot": "seraphis",
+      "report": "reports/authoring/examples/seraphis/action-wait.json",
+      "context": {
+        "pluginBuild": "snapshot",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot"
+      }
+    },
+    {
+      "path": "authoring/examples/seraphis/walkthrough-presentation.json",
+      "sha256": "90c14293d8606d62caba31b3f1cf84a44a97e3494d07c3342effa2efdf1240ac",
+      "snapshot": "seraphis",
+      "report": "reports/authoring/examples/seraphis/walkthrough-presentation.json",
+      "context": {
+        "pluginBuild": "snapshot",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot"
+      }
+    },
+    {
+      "path": "authoring/examples/seraphis/walkthrough.json",
+      "sha256": "a907a5df15e7d997d75c5bf7618ab82d625d424f80e170195ba17b79fa20cb46",
+      "snapshot": "seraphis",
+      "report": "reports/authoring/examples/seraphis/walkthrough.json",
+      "context": {
+        "pluginBuild": "snapshot",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot"
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/cap/over-200.json",
+      "sha256": "2836d7860819c6b7aba3ccd5b66bca5c724f0774c5671c80527fcd3c31d05edc",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/cap/over-200.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/example/show-filter-cutoff.json",
+      "sha256": "3c74e28872f1acaabc882140591d24001daf5394831c007d0689640b951e41a4",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/example/show-filter-cutoff.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        },
+        "presentationSchema": "tests/fixtures/demo-files/example/presentation-schema.json"
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/example/spanning-actions.json",
+      "sha256": "85201aa60aeb48177248ba53cdcf7db991aabea688a6ee39de07c73a77675188",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/example/spanning-actions.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        },
+        "presentationSchema": "tests/fixtures/demo-files/example/presentation/schema.json",
+        "presentationCapabilities": "tests/fixtures/demo-files/example/presentation/capabilities.json"
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/fixture-reference/demo.json",
+      "sha256": "e244e521ac2a4c6adbfd3f590254073cc53f53aa2aff6adecb953a2f76fd421e",
+      "snapshot": "fixture-reference",
+      "report": "reports/tests/fixtures/demo-files/fixture-reference/demo.json",
+      "context": {
+        "pluginBuild": "snapshot",
+        "runConfiguration": {
+          "sampleRate": 48000,
+          "blockSize": 256,
+          "channels": "stereo"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/profundum-reference/demo.json",
+      "sha256": "d3124c180a48e942ed6eaa61cbf1c9aed37aa6036c813c378c11cd77c75dc052",
+      "snapshot": "profundum",
+      "report": "reports/tests/fixtures/demo-files/profundum-reference/demo.json",
+      "context": {
+        "pluginBuild": "snapshot",
+        "runConfiguration": {
+          "sampleRate": 48000,
+          "blockSize": 256,
+          "channels": "stereo"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/profundum/demo.json",
+      "sha256": "b0fb326d18318e70f8c22f9729179084caa4858995d56d9dfe4193ebbb3652d7",
+      "snapshot": "profundum",
+      "report": "reports/tests/fixtures/demo-files/profundum/demo.json",
+      "context": {
+        "pluginBuild": "snapshot"
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/action_not_supported/accept.json",
+      "sha256": "cfbe50a9d3ba43aed0fdabf1e0b9308dc246acefc8c4f0fe88e9741b3bc0f532",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/action_not_supported/accept.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        },
+        "presentationSchema": "tests/fixtures/demo-files/example/presentation/schema.json",
+        "presentationCapabilities": "tests/fixtures/demo-files/example/presentation/capabilities.json"
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/action_not_supported/reject.json",
+      "sha256": "cfbe50a9d3ba43aed0fdabf1e0b9308dc246acefc8c4f0fe88e9741b3bc0f532",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/action_not_supported/reject.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        },
+        "presentationSchema": "tests/fixtures/demo-files/example/presentation-schema.json"
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/change_not_heard/accept.json",
+      "sha256": "5854dc97c87dc935c3b90f78300ecc64aa85cdc49b480058e40a69ac58e495b9",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/change_not_heard/accept.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/change_not_heard/reject.json",
+      "sha256": "9bff9f8aa1643f8c1d8112ba6ec5f36d8bec7d4fd7e7291057d458c8cd274964",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/change_not_heard/reject.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/contradictory_parameter/accept.json",
+      "sha256": "4b68f01965703c829cea45573deefbe0637657cc973140edf647c233c738e532",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/contradictory_parameter/accept.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/contradictory_parameter/reject.json",
+      "sha256": "c61d27846355b9b423d186fb8d54b37daf416d2b9b83e069163d40f383052c8c",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/contradictory_parameter/reject.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/duplicate_id/accept.json",
+      "sha256": "909c964875d85f7129206a6742bf74f1993a369cef7277e903858c3bca42e71e",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/duplicate_id/accept.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/duplicate_id/reject.json",
+      "sha256": "6e1f8a2deb0ea68b6030e6a4cb7afeef51cb2a405fc2dbe55617ca0d82b9e951",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/duplicate_id/reject.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/duplicate_marker/accept.json",
+      "sha256": "e6dc016d893f21e416afb6b8834ce91e20da24748060cfa9133eba5459d94e60",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/duplicate_marker/accept.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/duplicate_marker/reject.json",
+      "sha256": "0499e4c8b69540b36195de982f3416d27eacd299a530946a2d1876e230532569",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/duplicate_marker/reject.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/duration_out_of_limits/accept.json",
+      "sha256": "d6edabea9c15f0d16e390873d6e25d987db7380514e814311e3e46ed40956291",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/duration_out_of_limits/accept.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/duration_out_of_limits/reject.json",
+      "sha256": "21f78964fab05b8b8b3ee3239ee2a492b231499c7ebf30224ddf62151874ceb2",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/duration_out_of_limits/reject.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/element_unavailable/accept.json",
+      "sha256": "40b43df996633987e7fc19c33da6c5d8d6c8eec4ea9b40c729df2c2f1f7d870c",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/element_unavailable/accept.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        },
+        "presentationSchema": "tests/fixtures/demo-files/example/presentation/schema.json",
+        "presentationCapabilities": "tests/fixtures/demo-files/example/presentation/capabilities.json"
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/element_unavailable/reject.json",
+      "sha256": "2af206d04006fb8d3096a1bae99146215bfbcc847d062771bb1cd6db6144ef09",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/element_unavailable/reject.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        },
+        "presentationSchema": "tests/fixtures/demo-files/example/presentation/schema.json",
+        "presentationCapabilities": "tests/fixtures/demo-files/example/presentation/capabilities.json"
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/feature_not_demonstrated/accept.json",
+      "sha256": "121179a050f7cd81a244cc36dc9f9e88bff2d1c14e17c329f91f7b2b8d456284",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/feature_not_demonstrated/accept.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/feature_not_demonstrated/reject.json",
+      "sha256": "90f071e53f3b8ee427238dfb64cfe5473486b02dbc389afc5cabcaf06e3e3140",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/feature_not_demonstrated/reject.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/file_too_large/accept.json",
+      "sha256": "3583821b04eb919243ba6c568161ffad21aad890f12bd1a419e5e9c6e44d4223",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/file_too_large/accept.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/file_too_large/reject.json",
+      "sha256": "fdfe14ffa8dd251a31ecab845737d8af3126e73913e4f15dfad9dc74dea4fc58",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/file_too_large/reject.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/invalid_action_arguments/accept.json",
+      "sha256": "8d0d34422b6c66b576b4d0fd9f148862a4adcc490d4a00766f458057293149cc",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/invalid_action_arguments/accept.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        },
+        "presentationSchema": "tests/fixtures/demo-files/example/presentation-schema.json"
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/invalid_action_arguments/reject.json",
+      "sha256": "c8e33e13a8463a1ff996ae28d16b18586b01752e433179ea74453a215ac07b66",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/invalid_action_arguments/reject.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        },
+        "presentationSchema": "tests/fixtures/demo-files/example/presentation-schema.json"
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/midi_events_out_of_order/accept.json",
+      "sha256": "276822b65b0ad41f806cf9ed4b4f06321a74ac6806fdae6e2f7e76a4021d001d",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/midi_events_out_of_order/accept.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/midi_events_out_of_order/reject.json",
+      "sha256": "68f640cfd31ed08ac0642173caf54b3dc9bf515adc8738d4ed347e063a9510f2",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/midi_events_out_of_order/reject.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/midi_value_out_of_range/accept.json",
+      "sha256": "7b0e6e7cd5065b24605661bfa4e7db061034d366b1695da570e5b6545b5e5945",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/midi_value_out_of_range/accept.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/midi_value_out_of_range/reject.json",
+      "sha256": "48e49d7495701976829ca1b9c94bced1f0233f9113fe8175a207636bd328a1d1",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/midi_value_out_of_range/reject.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/missing_note_off/accept.json",
+      "sha256": "a1e76bea0b0c16a72af2cb327f2f838bacab64756c19a06812969e6fe8b1a044",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/missing_note_off/accept.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/missing_note_off/reject.json",
+      "sha256": "985a28bb5f1219049c0ad20e2509a929c1bd6880f20a29b9f578ab8be0f27aa6",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/missing_note_off/reject.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/narration_link_mismatch/accept.json",
+      "sha256": "01310074fbbca4b16b8756358f720a94720e50a6b2ac2b092106e0a662141629",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/narration_link_mismatch/accept.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/narration_link_mismatch/reject.json",
+      "sha256": "27d3ee2bcc6b146719e525776acd059128ad4057afb0dbcdc3456bc5908754ef",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/narration_link_mismatch/reject.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/narration_overruns_segment/accept.json",
+      "sha256": "77afb54a50a9fee0452ac6147b975b74669dacf6ecb8fbf44796ffc58a1b1793",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/narration_overruns_segment/accept.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/narration_overruns_segment/reject.json",
+      "sha256": "163dc5659f7b5378abe7d4b88aa046c15cc76f6eb56b9fd46b256ec7ab9237d8",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/narration_overruns_segment/reject.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/needs_review/accept.json",
+      "sha256": "47e198892d3061e966919b971b868c9a3d6f536cb07695b6c196f0d9d94f4b10",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/needs_review/accept.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/needs_review/flagged.json",
+      "sha256": "608badef09f0608e9526812b3c97018dca3e2c91791dae6f4f6b267fdf9c141f",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/needs_review/flagged.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/noncanonical_name/accept.json",
+      "sha256": "cf27f8f33c395a86806f1eb613500e8fa60f7f9de2e4d7a9f76567f082cc476f",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/noncanonical_name/accept.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/noncanonical_name/reject.json",
+      "sha256": "a13b648587f60ae64df9ccb6918b78f211ba336a57524c63b41c7bf012bf31f5",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/noncanonical_name/reject.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/not_a_step_value/accept.json",
+      "sha256": "720e1a85d50581943c055c539f03136fa45ff47e5d0658778f9cb224f2aea7b4",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/not_a_step_value/accept.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/not_a_step_value/reject.json",
+      "sha256": "25bdfbecd4ea6206512ef8a4b580cef31ef135062878571046fc31554b1d13c5",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/not_a_step_value/reject.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/not_json/accept.json",
+      "sha256": "d3a2fff5602084888bd01bde49d3d11b38f4de9f8f84ee89fa02765be65bd603",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/not_json/accept.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/not_json/reject.json",
+      "sha256": "e04787ea8bb4a217f717cec873561c29e91540838084e01189367306f815edc9",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/not_json/reject.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/note_past_segment_end/accept.json",
+      "sha256": "faeb641ad2f148b83396d6096d1d7c5506e77ec64e25bac6cd74177dc470cf75",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/note_past_segment_end/accept.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/note_past_segment_end/reject.json",
+      "sha256": "5ebffc97513492428f2ff1e0255625d2133ddfe75441b69c9a3a47616b91ce71",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/note_past_segment_end/reject.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/note_retriggered/accept.json",
+      "sha256": "c7c715c8eaa9854926ade9241b0a3e6c16d546bc2fd3f6732c5302ddfdd93227",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/note_retriggered/accept.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/note_retriggered/reject.json",
+      "sha256": "cad067a6301e7928fccb2ce0672dd9b653dedd092fabb6c392ecf5a4dc2458ee",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/note_retriggered/reject.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/parameter_read_only/accept.json",
+      "sha256": "ffc35d294c7f6286a1d026592c095afc35aee9640614608d5d49663697d80c17",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/parameter_read_only/accept.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/parameter_read_only/reject.json",
+      "sha256": "670d6eb45e9dfb757e8773b8f2f3814e2393b518a94a07a40663e5dda3439c87",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/parameter_read_only/reject.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/plugin_has_no_audio_output/accept.json",
+      "sha256": "d3a2fff5602084888bd01bde49d3d11b38f4de9f8f84ee89fa02765be65bd603",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/plugin_has_no_audio_output/accept.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        },
+        "pluginFacts": {
+          "buses": {
+            "audioInputs": [],
+            "audioOutputs": [
+              {
+                "name": "Main",
+                "channels": 2
+              }
+            ],
+            "eventInputs": 1
+          }
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/plugin_has_no_audio_output/reject.json",
+      "sha256": "d3a2fff5602084888bd01bde49d3d11b38f4de9f8f84ee89fa02765be65bd603",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/plugin_has_no_audio_output/reject.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        },
+        "pluginFacts": {
+          "buses": {
+            "audioInputs": [],
+            "audioOutputs": [],
+            "eventInputs": 1
+          }
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/plugin_has_no_event_input/accept.json",
+      "sha256": "063f67030dd8b6bd49f7802d1b2ac8a2b7b1f97d55a919b746cc2c648b1614eb",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/plugin_has_no_event_input/accept.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        },
+        "pluginFacts": {
+          "buses": {
+            "audioInputs": [],
+            "audioOutputs": [
+              {
+                "name": "Main",
+                "channels": 2
+              }
+            ],
+            "eventInputs": 0
+          }
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/plugin_has_no_event_input/reject.json",
+      "sha256": "d3a2fff5602084888bd01bde49d3d11b38f4de9f8f84ee89fa02765be65bd603",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/plugin_has_no_event_input/reject.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        },
+        "pluginFacts": {
+          "buses": {
+            "audioInputs": [],
+            "audioOutputs": [
+              {
+                "name": "Main",
+                "channels": 2
+              }
+            ],
+            "eventInputs": 0
+          }
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/plugin_mismatch/accept.json",
+      "sha256": "d3a2fff5602084888bd01bde49d3d11b38f4de9f8f84ee89fa02765be65bd603",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/plugin_mismatch/accept.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/plugin_mismatch/reject.json",
+      "sha256": "f9e8ee99d2004fbeee69694042cd5faccf722670ab895aea8d1ae5c09f15a5b2",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/plugin_mismatch/reject.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/plugin_version_differs/accept.json",
+      "sha256": "7c15f92c5097ac35e5e49214108109425bed09eb625757920739f4bf3e2607b6",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/plugin_version_differs/accept.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.3.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/plugin_version_differs/reject.json",
+      "sha256": "d3a2fff5602084888bd01bde49d3d11b38f4de9f8f84ee89fa02765be65bd603",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/plugin_version_differs/reject.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.3.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/plugin_version_incompatible/accept.json",
+      "sha256": "d3a2fff5602084888bd01bde49d3d11b38f4de9f8f84ee89fa02765be65bd603",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/plugin_version_incompatible/accept.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/plugin_version_incompatible/reject.json",
+      "sha256": "a2d3c3292f0849a4fea34355594bbb4a3665be2a0856d640bbe473b184ce36c9",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/plugin_version_incompatible/reject.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/presentation_unavailable/accept.json",
+      "sha256": "d3a2fff5602084888bd01bde49d3d11b38f4de9f8f84ee89fa02765be65bd603",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/presentation_unavailable/accept.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/presentation_unavailable/reject.json",
+      "sha256": "2af206d04006fb8d3096a1bae99146215bfbcc847d062771bb1cd6db6144ef09",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/presentation_unavailable/reject.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/provenance_out_of_bounds/accept.json",
+      "sha256": "96250feee41c6b54138144d359fc11a778f4cf6695e418175dceff6f75843adc",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/provenance_out_of_bounds/accept.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/provenance_out_of_bounds/reject.json",
+      "sha256": "42b9278c81ba5169411f4599de5b231895d2609e8269ca9adb0951c454c889dd",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/provenance_out_of_bounds/reject.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/ramp_not_automatable/accept.json",
+      "sha256": "25e524bf8de5078ffd1db59dd2a539155b0b03f653a2fde8aa1c3c761b89ffba",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/ramp_not_automatable/accept.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/ramp_not_automatable/reject.json",
+      "sha256": "293faa2c6adff91c856a8a1fa48e40855147b27f014557458f8ec7a6ac94da5d",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/ramp_not_automatable/reject.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/ramp_on_stepped_parameter/accept.json",
+      "sha256": "3d6c166b56b5f17dffeb74e6bccf06474396e0c8fa98f33ca67484a1a2272fff",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/ramp_on_stepped_parameter/accept.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/ramp_on_stepped_parameter/reject.json",
+      "sha256": "358d1ef8be78ea306fbcb5f808822e3a2027ab5de51260ce826df825af40eb59",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/ramp_on_stepped_parameter/reject.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/run_configuration_unsupported/accept.json",
+      "sha256": "d3a2fff5602084888bd01bde49d3d11b38f4de9f8f84ee89fa02765be65bd603",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/run_configuration_unsupported/accept.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        },
+        "runConfiguration": {
+          "sampleRate": 88200,
+          "blockSize": 256,
+          "channels": "stereo"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/run_configuration_unsupported/reject.json",
+      "sha256": "d3a2fff5602084888bd01bde49d3d11b38f4de9f8f84ee89fa02765be65bd603",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/run_configuration_unsupported/reject.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        },
+        "runConfiguration": {
+          "sampleRate": 50000,
+          "blockSize": 256,
+          "channels": "stereo"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/run_differs_from_target/accept.json",
+      "sha256": "87067a58b11f99925e55194d46aafc2ead969ee4a51683536ac1c69c720160b0",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/run_differs_from_target/accept.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/run_differs_from_target/reject.json",
+      "sha256": "3e4ca957eedbf9945c371ce67f83b51da3252aa37559e0fb9d7ddb35b2531cec",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/run_differs_from_target/reject.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/schema_version_unsupported/accept.json",
+      "sha256": "d3a2fff5602084888bd01bde49d3d11b38f4de9f8f84ee89fa02765be65bd603",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/schema_version_unsupported/accept.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/schema_version_unsupported/reject.json",
+      "sha256": "baf87714d371a45c34f8f27435568a7c5e429c696af3d9755339115e69d32f9b",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/schema_version_unsupported/reject.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/schema_violation/accept.json",
+      "sha256": "cf27f8f33c395a86806f1eb613500e8fa60f7f9de2e4d7a9f76567f082cc476f",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/schema_violation/accept.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/schema_violation/reject.json",
+      "sha256": "c15041a3806e9b1c0a23b0507c81faab532cf0bf1b7ea2a79d616da784b10681",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/schema_violation/reject.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/segment_not_ended/accept.json",
+      "sha256": "9f0981d0385c0ef2004ef7a0cb8baa8f99ea4709f056bf8c13f22af5ebaa2e7e",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/segment_not_ended/accept.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/segment_not_ended/reject.json",
+      "sha256": "f2a7e6081034c9163c2092241ffbbb8753bdcdc9b6655f270b67fbd4ff967ef4",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/segment_not_ended/reject.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/segments_out_of_order/accept.json",
+      "sha256": "e4de3a608f16bf3cfdadf9e629908553e8f8ad6ee9737ee894e3c24a960711a5",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/segments_out_of_order/accept.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/segments_out_of_order/reject.json",
+      "sha256": "244466bd3d399b396f2932de019d8064b9f0f393429c35dbe26d9b8d8cc389ae",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/segments_out_of_order/reject.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/segments_overlap/accept.json",
+      "sha256": "4d6fe55e56491ac7c02555a5445dcd8405e230e6b8f622a694255c2d0c1fece4",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/segments_overlap/accept.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/segments_overlap/reject.json",
+      "sha256": "56cbe341f0d665a74a40c577573360e2ada23120fd8ad54ae09b0d0a5613ba0f",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/segments_overlap/reject.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/settle_too_short/accept.json",
+      "sha256": "a1800db73af39c33a6ff0e72f980eb3667c6e564f5d6a5edff0435348b710156",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/settle_too_short/accept.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/settle_too_short/reject.json",
+      "sha256": "384ba70e8c88199bad899bc713f1ded1236f3e7a4ff1ed3cfb23ed42fb8fbe7d",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/settle_too_short/reject.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/too_many_highlights/accept.json",
+      "sha256": "0a83fb381b88fc6a97b90452244cadf0d088431863feac120015edbd4bf4eed5",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/too_many_highlights/accept.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        },
+        "presentationSchema": "tests/fixtures/demo-files/example/presentation/schema.json",
+        "presentationCapabilities": "tests/fixtures/demo-files/example/presentation/capabilities.json"
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/too_many_highlights/reject.json",
+      "sha256": "f4f517f684d7a62ee5cf1f05eb29a1c589b1beaa5a0d018c5785d4e4f43de924",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/too_many_highlights/reject.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        },
+        "presentationSchema": "tests/fixtures/demo-files/example/presentation/schema.json",
+        "presentationCapabilities": "tests/fixtures/demo-files/example/presentation/capabilities.json"
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/too_many_simultaneous_changes/accept.json",
+      "sha256": "796b1c51d09ee807c652e63be2977dc08d7488a13a1c2e26c109446fc1f93180",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/too_many_simultaneous_changes/accept.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/too_many_simultaneous_changes/reject.json",
+      "sha256": "4da7187287fd2a26da330cbf9953f9d9145495458b36c17b272d2cb4f29c05ec",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/too_many_simultaneous_changes/reject.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/transition_crosses_state_change/accept.json",
+      "sha256": "db5374de28e46fe770cac0f557d8703581fe94af457886d1f2f6df44af6e36d4",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/transition_crosses_state_change/accept.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/transition_crosses_state_change/reject.json",
+      "sha256": "4c7baaadd7ceaf2cace8f7b8a2344d0f6cf022403955009c99757f9519177345",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/transition_crosses_state_change/reject.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/transition_past_segment_end/accept.json",
+      "sha256": "43c5f9938062270faabdc6a423d883c3a45aba3fb1c636b5a2fe7042836a40b5",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/transition_past_segment_end/accept.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/transition_past_segment_end/reject.json",
+      "sha256": "c8f037bc192c44d4538c48a6622fe25ac1944de3816eec2c52ef95065ad09137",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/transition_past_segment_end/reject.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/unknown_demo_segment/accept.json",
+      "sha256": "2de3f96a452839d06f1ecc99a1e86615da911c6e019bd1d734acbe2066946a9e",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/unknown_demo_segment/accept.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/unknown_demo_segment/reject.json",
+      "sha256": "a2089be680ab103c8ab7179715f57cfbce273eb1cc3b9c9bac2808c81b6bb40a",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/unknown_demo_segment/reject.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/unknown_element/accept.json",
+      "sha256": "8d0d34422b6c66b576b4d0fd9f148862a4adcc490d4a00766f458057293149cc",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/unknown_element/accept.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        },
+        "presentationSchema": "tests/fixtures/demo-files/example/presentation-schema.json"
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/unknown_element/reject.json",
+      "sha256": "83690fa5745d0f6d368cc9093e4bd7374f903bea21e2b8e9ea6052ea7cde43ee",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/unknown_element/reject.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        },
+        "presentationSchema": "tests/fixtures/demo-files/example/presentation-schema.json"
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/unknown_feature/accept.json",
+      "sha256": "d235f217b07e5cdaeebf571ae998a7003014e65837e992ddf83d05f7adc85324",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/unknown_feature/accept.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/unknown_feature/reject.json",
+      "sha256": "9ab850529808ec5b41c180488b6f60d67d755068ac249041350da552e2977143",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/unknown_feature/reject.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/unknown_narration_segment/accept.json",
+      "sha256": "01310074fbbca4b16b8756358f720a94720e50a6b2ac2b092106e0a662141629",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/unknown_narration_segment/accept.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/unknown_narration_segment/reject.json",
+      "sha256": "f064f95f4f1e03b1743cce542b1e18fbfc7ce40a68269f2522507bb19925bcee",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/unknown_narration_segment/reject.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/unknown_page/accept.json",
+      "sha256": "5f2953edd8988c9f0350fc1ee4cca9b4d02335da6487b3d4505eb6cdb2880abb",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/unknown_page/accept.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/unknown_page/reject.json",
+      "sha256": "33547c6d129d039b56b521dfc7db35639824aed3d6a19b122eda3058061c4239",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/unknown_page/reject.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/unknown_parameter/accept.json",
+      "sha256": "ffc35d294c7f6286a1d026592c095afc35aee9640614608d5d49663697d80c17",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/unknown_parameter/accept.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/unknown_parameter/reject.json",
+      "sha256": "6579bfdc518db117ab610ced64ed12e17c67d099e7559e48dada10f2084b05bc",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/unknown_parameter/reject.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/unknown_pattern/accept.json",
+      "sha256": "0c600b46a9ac80f877d2c21c40dcaccf5f7d655c90959db3a5fa9d3a91dd09d3",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/unknown_pattern/accept.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/unknown_pattern/reject.json",
+      "sha256": "e98d62ba772ed803f819ce5c4ab785b1e5ef19017f81e719f56b407284655fb3",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/unknown_pattern/reject.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/unknown_preset/accept.json",
+      "sha256": "1b94ce6c6209ec806558794cecea7bc9b67d6c431149e130653986c97f4030e9",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/unknown_preset/accept.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/unknown_preset/reject.json",
+      "sha256": "2869c83b7dfbf945bd369a725a64f2c755f4ce305e095bbef762e68122438f1c",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/unknown_preset/reject.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/unknown_reference/accept.json",
+      "sha256": "09e8dafc3b8ae3959ad82e107d01d10ead84fc27550fb3b9ac5be8284e954a39",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/unknown_reference/accept.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/unknown_reference/reject.json",
+      "sha256": "ea2f709084af401b9a5c9cc08da149a273a725844d003bb40cb4aad803b3b052",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/unknown_reference/reject.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/unmatched_note_off/accept.json",
+      "sha256": "539dc37fa3b18aacea52d8b840dae69348862100451fed55ad7c509dd30a11bf",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/unmatched_note_off/accept.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/unmatched_note_off/reject.json",
+      "sha256": "cc6dce705353cde56ca178c8d01583d206ebfc174915344580eab2c669866117",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/unmatched_note_off/reject.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/unreferenced_narration/accept.json",
+      "sha256": "47e198892d3061e966919b971b868c9a3d6f536cb07695b6c196f0d9d94f4b10",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/unreferenced_narration/accept.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/unreferenced_narration/flagged.json",
+      "sha256": "5d285ecc9928f01103751dc566df28cc0879f4d856df62ce3753e0f34e2728e2",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/unreferenced_narration/flagged.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/unsafe_key/accept.json",
+      "sha256": "aa9ffe461b6eece6b7614be5a7667979eff242d8e54938e9a008b3b9ec9ae5bd",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/unsafe_key/accept.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/unsafe_key/reject.json",
+      "sha256": "9adbae8621ba1eae2297859c9efab8ad116d851172a952054136aadea447d358",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/unsafe_key/reject.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/unsupported_action/accept.json",
+      "sha256": "8d0d34422b6c66b576b4d0fd9f148862a4adcc490d4a00766f458057293149cc",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/unsupported_action/accept.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        },
+        "presentationSchema": "tests/fixtures/demo-files/example/presentation-schema.json"
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/unsupported_action/reject.json",
+      "sha256": "496a31e157d67370175f6ec65c146a2cdcef9575ee5f50e7cf879d7a314310ea",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/unsupported_action/reject.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        },
+        "presentationSchema": "tests/fixtures/demo-files/example/presentation-schema.json"
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/value_out_of_range/accept.json",
+      "sha256": "6a9cd5e190e7b0c72f29ef0e03030ce7e64d9b112c778020e1b3ca6a3330c02b",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/value_out_of_range/accept.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    },
+    {
+      "path": "tests/fixtures/demo-files/rules/value_out_of_range/reject.json",
+      "sha256": "ce78025eac188a43a2bbdb8b7eeb842fa1068138a7a1950210da2a53c603b010",
+      "snapshot": "example",
+      "report": "reports/tests/fixtures/demo-files/rules/value_out_of_range/reject.json",
+      "context": {
+        "pluginBuild": {
+          "pluginVersion": "1.2.0.0",
+          "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+        }
+      }
+    }
+  ]
+}

@@ -71,6 +71,10 @@ struct HostTestAccess {
     // signals it did not take. Read after the run stopped.
     static std::vector<SlateSignal> slateLog(HostApp& app);
     static std::uint32_t slateLogOverflow(HostApp& app);
+    // specs/krate-demo-phase25 plan §3.16, for SC-005: atomics only. The live points the audio thread has not taken yet
+    // (the live ring's sizeApprox) and whether a stop has been requested of the run.
+    static std::size_t livePointsWaiting(HostApp& app);
+    static bool stopRequested(HostApp& app);
 };
 
 } // namespace Krate::DemoHost

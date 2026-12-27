@@ -1,4 +1,6 @@
 {
+  "controller-channel-16.json": [["maximum","/midiControllers/0/channels/0"]],
+  "controller-with-parameterId.json": [["additionalProperties","/midiControllers/0"]],
   "covered-duplicate.json": [["uniqueItems","/elements/2/coveredWhileExpanded"]],
   "covered-empty.json": [["minItems","/elements/2/coveredWhileExpanded"]],
   "element-default-unknown-member.json": [["additionalProperties","/elements/0/default"]],
@@ -28,6 +30,7 @@
   "planted-path-parameter.json": [["additionalProperties","/parameters/0"]],
   "planted-path-preset.json": [["additionalProperties","/presets/0"]],
   "planted-path-top.json": [["additionalProperties",""]],
+  "planted-vstId-controller.json": [["additionalProperties","/midiControllers/0"]],
   "planted-vstId-parameter.json": [["additionalProperties","/parameters/0"]],
   "planted-vstId-preset.json": [["additionalProperties","/presets/0"]],
   "planted-vstId-top.json": [["additionalProperties",""]],
@@ -41,6 +44,7 @@
   "planted-y-parameter.json": [["additionalProperties","/parameters/0"]],
   "planted-y-preset.json": [["additionalProperties","/presets/0"]],
   "planted-y-top.json": [["additionalProperties",""]],
+  "program-count-one.json": [["minimum","/midiPrograms/0/count"]],
   "pronunciation-without-sayAs.json": [["required","/pronunciation/0"]],
   "schema-version-2.json": [["const","/schemaVersion"]]
 }

@@ -8,16 +8,20 @@
 // fixed at construction. It records, per process() call, the ProcessContext, the input's silenceFlags and largest
 // absolute sample, and the parameter points and events it received, into fixed arrays without allocation.
 
+#include "host_sync.h"
+
 #include "pluginterfaces/base/ftypes.h"
 #include "pluginterfaces/vst/ivstevents.h"
 #include "pluginterfaces/vst/ivsteditcontroller.h"
 #include "pluginterfaces/vst/ivstprocesscontext.h"
+#include "pluginterfaces/vst/ivstunits.h"
 #include "pluginterfaces/vst/vsttypes.h"
 #include "public.sdk/source/vst/hosting/module.h"
 
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <thread>
@@ -31,6 +35,7 @@ struct TestDoubleParam {
     std::int32_t stepCount = 0;
     double defaultValue = 0.0;
     std::int32_t flags = Steinberg::Vst::ParameterInfo::kCanAutomate;
+    Steinberg::Vst::UnitID unitId = Steinberg::Vst::kRootUnitId;
 };
 
 // IDs 10 (continuous, kCanAutomate), 11 (flags 0: not automatable), 12 (kIsReadOnly), 13 (stepCount 256,
@@ -44,6 +49,23 @@ enum class TestDoublePresentationMode : std::uint8_t {
     Scripted,      // it negotiates major 1 and answers from TestDoublePresentation
 };
 
+// The double's MIDI side (specs/krate-demo-phase25 plan §3.16): what its IMidiMapping and IUnitInfo::getUnitByBus
+// answer for event input bus 0; every other channel or controller is answered kResultFalse.
+struct TestDoubleAssignment {
+    std::int16_t channel;
+    std::int16_t controller;
+    Steinberg::Vst::ParamID id;
+};
+struct TestDoubleUnit {
+    std::int32_t channel;
+    Steinberg::Vst::UnitID unit;
+};
+// One call of either interface, named as the method ("getMidiControllerAssignment", "getUnitByBus").
+struct TestDoubleMidiCall {
+    std::string name;
+    sync::ThreadRole role;
+};
+
 struct TestDoubleOptions {
     bool eventInput = true;
     bool audioInput = false;
@@ -54,6 +76,8 @@ struct TestDoubleOptions {
     // The processor's getState / setState carry one int32 (setComponentValue); false keeps the SDK's kNotImplemented.
     bool componentState = false;
     TestDoublePresentationMode presentation = TestDoublePresentationMode::Absent;
+    std::optional<std::vector<TestDoubleAssignment>> midiMapping; // absent: no IMidiMapping is answered
+    std::optional<std::vector<TestDoubleUnit>> unitByBus;         // absent: no IUnitInfo is answered
 };
 
 // One process() call.
@@ -152,6 +176,9 @@ public:
     void setValue(Steinberg::Vst::ParamID id, double value);                    // the controller's value
     void setComponentValue(std::int32_t value);  // the int32 the processor's state holds (options.componentState)
     void failNextSetComponentState();            // the controller's next setComponentState answers kResultFalse
+    void setMidiMapping(std::vector<TestDoubleAssignment> table); // IMidiMapping's answers from now on
+    void setParams(std::vector<TestDoubleParam> params);          // the list the controller answers from now on
+    [[nodiscard]] std::vector<TestDoubleMidiCall> midiCalls() const; // every call of either interface, in order
 
     [[nodiscard]] TestDoublePresentation& presentation() noexcept; // meaningful with options.presentation != Absent
 

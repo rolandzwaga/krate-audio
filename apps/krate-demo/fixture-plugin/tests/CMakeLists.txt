@@ -22,6 +22,7 @@ add_executable(krate_demo_fixture_tests
     fixture_transport_checks_test.cpp
     fixture_voice_test.cpp
     fixture_panel_scroll_test.cpp
+    fixture_midi_test.cpp
     fixture_conformance_support.cpp
     fixture_conformance_test.cpp
     fixture_conformance_negatives_interface_test.cpp

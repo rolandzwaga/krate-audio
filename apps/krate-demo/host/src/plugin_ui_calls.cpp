@@ -7,6 +7,7 @@
 #include "host_sync.h"
 
 #include "pluginterfaces/base/funknown.h"
+#include "pluginterfaces/base/funknownimpl.h"
 #include "pluginterfaces/gui/iplugviewcontentscalesupport.h"
 
 namespace Krate::DemoHost {
@@ -46,13 +47,19 @@ tresult PluginComponentCalls::setState(Steinberg::IBStream* state)
 // ---------------------------------------------------------------------------------------------------------------------
 // PluginUiCalls: IEditController
 
-PluginUiCalls::PluginUiCalls(Steinberg::Vst::IEditController* controller) : controller_(controller) {}
+PluginUiCalls::PluginUiCalls(Steinberg::Vst::IEditController* controller) : controller_(nullptr)
+{
+    rebind(controller);
+}
 
 PluginUiCalls::~PluginUiCalls() = default;
 
 void PluginUiCalls::rebind(Steinberg::Vst::IEditController* controller) noexcept
 {
     controller_ = controller;
+    // Both optional; null without a controller, so no reference outlives the instance.
+    midiMapping_ = Steinberg::U::cast<Steinberg::Vst::IMidiMapping>(controller);
+    unitInfo_ = Steinberg::U::cast<Steinberg::Vst::IUnitInfo>(controller);
 }
 
 bool PluginUiCalls::bound() const noexcept
@@ -118,6 +125,30 @@ Steinberg::IPlugView* PluginUiCalls::createEditorView()
 {
     requireUi("IEditController::createView");
     return controller_ != nullptr ? controller_->createView(Steinberg::Vst::ViewType::kEditor) : nullptr;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// PluginUiCalls: IMidiMapping, IUnitInfo
+
+bool PluginUiCalls::hasMidiMapping()
+{
+    return midiMapping_.get() != nullptr;
+}
+
+bool PluginUiCalls::getMidiControllerAssignment(std::int32_t bus, std::int16_t channel, std::int16_t controller,
+                                                Steinberg::Vst::ParamID& id)
+{
+    requireUi("IMidiMapping::getMidiControllerAssignment");
+    return midiMapping_.get() != nullptr &&
+           midiMapping_->getMidiControllerAssignment(bus, channel, controller, id) == Steinberg::kResultTrue;
+}
+
+bool PluginUiCalls::getUnitByBus(std::int32_t bus, std::int32_t channel, Steinberg::Vst::UnitID& unit)
+{
+    requireUi("IUnitInfo::getUnitByBus");
+    return unitInfo_.get() != nullptr &&
+           unitInfo_->getUnitByBus(Steinberg::Vst::MediaTypes::kEvent, Steinberg::Vst::BusDirections::kInput, bus,
+                                   channel, unit) == Steinberg::kResultTrue;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

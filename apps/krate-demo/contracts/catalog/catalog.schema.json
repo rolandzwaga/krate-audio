@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:krate-demo:catalog:v1",
   "title": "Krate Demo authoring catalog, schemaVersion 1",
-  "description": "The catalog.json of an authoring pack (specs/krate-demo-phase8/spec.md FR-010 to FR-015; plan PD5). Every object is closed and every top-level member is required but pronunciation (Krate Demo Phase 14, FR-040: absent when the snapshot has no list) and elements, highlightStyles and maxHighlights (Krate Demo Phase 12, FR-030: from the stored presentation schema and capabilities), so no member can hold a VST parameter ID, an index, a screen coordinate, a size or a file path (FR-012). The snapshot, pluginBuild and limits members reuse the validation report's definitions, the authoring lists the authoring view's.",
+  "description": "The catalog.json of an authoring pack (specs/krate-demo-phase8/spec.md FR-010 to FR-015; plan PD5). Every object is closed and every top-level member is required but pronunciation (Krate Demo Phase 14, FR-040: absent when the snapshot has no list) and elements, highlightStyles and maxHighlights (Krate Demo Phase 12, FR-030: from the stored presentation schema and capabilities) and midiControllers and midiPrograms (Krate Demo Phase 25, FR-044: absent when the snapshot does not say what the plugin listens to), so no member can hold a VST parameter ID, an index, a screen coordinate, a size or a file path (FR-012). The snapshot, pluginBuild and limits members reuse the validation report's definitions, the authoring lists the authoring view's.",
   "type": "object",
   "additionalProperties": false,
   "required": ["schemaVersion", "generatedBy", "formatVersion", "snapshot", "pluginBuild", "plugin", "parameters", "pages",
@@ -45,6 +45,39 @@
       "properties": {
         "supported": { "$ref": "#/$defs/midiEventTypeList" },
         "unsupported": { "$ref": "#/$defs/midiEventTypeList" }
+      }
+    },
+    "midiControllers": {
+      "description": "The controllers the MIDI actions can move, one entry per group of channels that move one parameter. A controller that moves a parameter of the catalog is left out: set_parameter changes that parameter. target numbers the parameters, so two entries with one number move the same one.",
+      "type": "array",
+      "maxItems": 2080,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["type", "name", "channels", "default", "target"],
+        "properties": {
+          "type": { "enum": ["controlChange", "pitchBend", "channelPressure"] },
+          "controller": { "type": "integer", "minimum": 0, "maximum": 127 },
+          "name": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "channels": { "$ref": "#/$defs/midiChannels" },
+          "default": { "type": "integer", "minimum": 0, "maximum": 16383 },
+          "target": { "type": "integer", "minimum": 1 }
+        }
+      }
+    },
+    "midiPrograms": {
+      "description": "The plugin's programs, one entry per group of channels. parameterId is there only when the program parameter is a parameter of the catalog.",
+      "type": "array",
+      "maxItems": 16,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["channels", "count"],
+        "properties": {
+          "channels": { "$ref": "#/$defs/midiChannels" },
+          "count": { "type": "integer", "minimum": 2 },
+          "parameterId": { "$ref": "urn:krate-demo:presentation:v1:common#/$defs/elementId" }
+        }
       }
     },
     "limits": { "$ref": "urn:krate-demo:validation-report:v1#/properties/limits" }
@@ -103,6 +136,13 @@
         "timingClass": { "enum": ["fixed", "must_complete", "concurrent", "delayable", null] },
         "supported": { "type": "boolean" }
       }
+    },
+    "midiChannels": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 16,
+      "uniqueItems": true,
+      "items": { "type": "integer", "minimum": 0, "maximum": 15 }
     },
     "midiEventTypeList": {
       "type": "array",

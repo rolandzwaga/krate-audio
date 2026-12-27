@@ -325,6 +325,21 @@ jobs:
             echo "::error title=Run native tests::a demo host, fixture or shared test case failed (see the shard log)"; exit 1
           fi
 
+      # The step before prints no names of green cases. Same executable, same filter, one unsharded unit: a case that
+      # this list holds has run there. A case that was never compiled in is red here.
+      - name: host controller cases
+        shell: bash
+        run: |
+          fail() { echo "::error title=host controller cases::$1"; exit 1; }
+          build/bin/krate_demo_host_tests.exe '~[performance]~[perf]~[benchmark]~[!benchmark]~[long]' --list-tests --verbosity quiet | tr -d '\r' > host-cases.txt || fail "the case list failed"
+          for name in KrateDemoHost_DeliversControllers KrateDemoHost_ReadsMidiMapping KrateDemoHost_MappingChangeRepublished \
+                      KrateDemoHost_RefusesUnmappedControllers KrateDemoHost_ReturnsControllersOnEveryEnd KrateDemoHost_AudioThreadAllocatesNothing \
+                      KrateDemoHost_RunKeepsItsParameterIndices KrateDemoHost_StoppedProgramKeepsOrder; do
+            grep -qx "$name" host-cases.txt || fail "$name is not among the cases of the per-push filter"
+            echo "host gate case: $name"
+          done
+          echo "::notice title=host controller cases::the eight controller cases are in the suite that passed"
+
       # Profundum's editor cases with the option ON (specs/krate-demo-phase11 FR-049, plan section 8.4); the whole suite
       # runs OFF in ci.yml. The exclusions stand in every comma part: Catch2 binds them to their own part only.
       # APPDATA is redirected, and seeded with an update check made now, so no editor starts one (FR-056). The seed must
@@ -400,6 +415,19 @@ jobs:
             echo "::notice title=host real::the real demo host passed its fixture session cases"
           else
             echo "::error title=host real::a real demo host case failed"; exit 1
+          fi
+
+      - name: host midi
+        working-directory: apps/krate-demo
+        shell: bash
+        env:
+          KRATE_DEMO_HOST_EXE: ${{ github.workspace }}/build/bin/krate_demo_host.exe
+          KRATE_DEMO_FIXTURE_VST3: ${{ github.workspace }}/build/VST3/Release/KrateDemoFixture.vst3
+        run: |
+          if npm run test:host -- tests/host-real/host-midi.test.ts; then
+            echo "::notice title=host midi::the controller cases passed on the real host"
+          else
+            echo "::error title=host midi::tests/host-real/host-midi.test.ts failed"; exit 1
           fi
 
       # The metadata catalog generated through the real host on the fixture (specs/krate-demo-phase6 plan section 8.3).

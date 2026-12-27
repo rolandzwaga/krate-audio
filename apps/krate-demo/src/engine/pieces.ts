@@ -3,7 +3,7 @@
 // DS4 step 5, DS9, FR-024, FR-074; plan section 3.7, PD1, PD2; tasks.md correction 14). Pure: every item is a new
 // object, the compiled (frozen) forms are only read. Signatures frozen by tasks.md T002; bodies are T013's.
 
-import { expandMidi } from '../host/midi.ts';
+import { expandMidi, isNoteEntry } from '../host/midi.ts';
 import type { MidiForm } from '../host/midi.ts';
 import { msToSamples } from '../host/transitions.ts';
 import type { TransitionForm } from '../host/transitions.ts';
@@ -87,6 +87,14 @@ function rebasedMidi(m: CompiledMidi, baseMs: number): MidiForm {
         ...(m.channel === undefined ? {} : { channel: m.channel }) };
     case 'sequence':
       return { kind: 'sequence', atMs: m.atMs - baseMs, steps: [...m.steps] };
+    case 'control':
+      return { kind: 'control', atMs: m.atMs - baseMs, type: m.type, value: m.value,
+        ...(m.controller === undefined ? {} : { controller: m.controller }),
+        ...(m.channel === undefined ? {} : { channel: m.channel }),
+        ...(m.ramp === undefined ? {} : { ramp: { ...m.ramp } }) };
+    case 'program':
+      return { kind: 'program', atMs: m.atMs - baseMs, program: m.program,
+        ...(m.channel === undefined ? {} : { channel: m.channel }) };
     case 'wait':
       throw new RangeError(`pieces: the MIDI wait at ${m.path} has no place in a compiled segment`);
   }
@@ -176,7 +184,9 @@ export function audibleIntervals(seg: CompiledSegment, contentStartSample: numbe
   if (audibleWindowMs === 0) return [];
   const window = msToSamples(audibleWindowMs, sampleRate);
   const length = msToSamples(seg.durationMs, sampleRate);
-  const notes = expandMidi(seg.midi, { sampleRate });
+  // Without the controller forms: a ramp needs the block size, and only notes count (krate-demo-phase25 FR-050).
+  const noteForms = seg.midi.filter((m) => m.kind !== 'control' && m.kind !== 'program');
+  const notes = expandMidi(noteForms, { sampleRate }).filter(isNoteEntry);
   const out: { startSample: number; endSample: number }[] = [];
   notes.forEach((e, i) => {
     if (e.kind !== 'noteOn') return;

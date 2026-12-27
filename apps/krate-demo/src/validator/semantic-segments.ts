@@ -21,9 +21,12 @@ function actionDuration(action: unknown): { member: string; min: number; max: nu
     case 'sweep_parameter':
       return { member: 'durationMs', min: LIMITS.sweepDurationMsMin, max: LIMITS.sweepDurationMsMax, what: 'the sweep' };
     case 'midi':
-      return a.action === 'play_note' || a.action === 'play_chord'
-        ? { member: 'durationMs', min: LIMITS.noteDurationMsMin, max: LIMITS.noteDurationMsMax, what: `the ${a.action}` }
-        : undefined;
+      if (a.action === 'play_note' || a.action === 'play_chord') {
+        return { member: 'durationMs', min: LIMITS.noteDurationMsMin, max: LIMITS.noteDurationMsMax, what: `the ${a.action}` };
+      }
+      // A controller's ramp has the limits of a parameter's (specs/krate-demo-phase25/spec.md FR-030).
+      return a.rampDurationMs === undefined ? undefined
+        : { member: 'rampDurationMs', min: LIMITS.rampDurationMsMin, max: LIMITS.rampDurationMsMax, what: 'the ramp' };
     default: return undefined;
   }
 }

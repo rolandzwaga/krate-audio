@@ -3,6 +3,8 @@
 `plugin-metadata.json` holds the bytes that `krate-demo metadata` wrote for the plugin through the real host. Never edit it:
 run the command again.
 
-- Snapshot SHA-256: `2b5e82e4b3efba669a9a8ff1d5fc98f5371d7e63491d304f7ea8cb79506ec897`
-- Commit: `099c8ffe3fefd79f262bca4df8bed6cc66f3d904`
-- Command: `node specs/krate-demo-phase18/evidence/lane-m18.mjs specs/krate-demo-phase18/evidence/acceptance-seraphis.json --snapshot`
+- Snapshot SHA-256: `7977487b9743134d7ae9c78bcd8a9104fa4f8336c369631eec0de3245b5c54c6`
+- Commit (the base of Phase 25, whose uncommitted work made it): `b632cafa23a9ac1c6a50e31379fe8c30faa1e390`
+- Command, in a project whose `run-configuration.json` is `specs/krate-demo-phase18/evidence/projects/seraphis/run-configuration.json`:
+  `node src/cli/main.ts metadata <project> --host F:/projects/iterum/build/krate-demo-probes/bin/Release/krate_demo_host.exe --sidecar F:/projects/iterum/plugins/seraphis/demo/metadata.json`
+- Record: `specs/krate-demo-phase25/evidence/records/snapshots.md`

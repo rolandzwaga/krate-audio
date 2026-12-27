@@ -1,11 +1,12 @@
-// MIDI element rules (spec FR-004, FR-025, FR-028; plan section 3.10): values, order, note-off pairing, unsupported
-// event types, for `play_note`, `play_chord`, `play_events` and a `play_pattern`'s catalog events (FR-024).
+// MIDI element rules (spec FR-004, FR-025; plan section 3.10): values, order and note-off pairing, for `play_note`,
+// `play_chord`, `play_events` and a `play_pattern`'s catalog events (FR-024); the values of the controller and program
+// actions, and what the plugin does not listen to (specs/krate-demo-phase25/plan.md section 3.9, FR-030, FR-034).
 // One of the seven semantic rule families behind semantic.ts (specs/krate-demo-phase7/tasks.md correction 1).
 
-import type { MidiEvent } from '../host/midi.ts';
-import { finding } from './findings.ts';
+import type { ControllerType, MidiEvent } from '../host/midi.ts';
+import type { MidiIndex } from './catalog.ts';
+import { finding, nearestIds } from './findings.ts';
 import type { Allowed, Finding } from './findings.ts';
-import type { HostProfile } from './host-profile.ts';
 import { pointer } from './pointer.ts';
 import type { RuleId } from './rules.ts';
 import type { FamilyInput } from './semantic-input.ts';
@@ -22,11 +23,6 @@ interface Site {
 }
 
 type Out = Finding[];
-
-/** The capability reason, worded as the host words it (src/host/midi.ts:25), from the host profile's list. */
-function capabilityReason(profile: HostProfile): string {
-  return `host.capabilities declares midi.supported [${profile.midi.supported.join(', ')}] and lists it as unsupported (FR-051)`;
-}
 
 function push(out: Out, rule: RuleId, path: string, value: unknown, allowed: Allowed, message: string): void {
   out.push(finding(rule, path, { ...(value === undefined ? {} : { value }), allowed, message }));
@@ -49,14 +45,78 @@ function range(
     `${what} ${String(value)} is outside ${String(min)} to ${String(max)}.`);
 }
 
+const inRange = (n: number, max: number): boolean => Number.isInteger(n) && n >= 0 && n <= max;
+
+/** `channels 0 to 3, 5`: runs of neighbours joined. */
+function channelText(channels: ReadonlySet<number>): string {
+  const runs: { first: number; last: number }[] = [];
+  for (const c of [...channels].sort((a, b) => a - b)) {
+    const run = runs.at(-1);
+    if (run !== undefined && c === run.last + 1) run.last = c;
+    else runs.push({ first: c, last: c });
+  }
+  const text = runs.map((r) => (r.first === r.last ? String(r.first) : `${String(r.first)} to ${String(r.last)}`)).join(', ');
+  return `${channels.size === 1 ? 'channel' : 'channels'} ${text}`;
+}
+
+/** What an action or event moves: a controller, or the program. */
+interface Moved { readonly type: ControllerType | 'programChange'; readonly controller?: number | undefined; readonly channel: number }
+
+/**
+ * FR-034: why the plugin cannot follow the movement, its four causes in the order of the plan's table; undefined when it
+ * can. A channel or controller outside its range is `midi_value_out_of_range` alone, because no entry can exist for it.
+ */
+function unavailable(midi: MidiIndex, moved: Moved): { readonly allowed: Allowed; readonly message: string } | undefined {
+  const { type, controller, channel } = moved;
+  if (!midi.known) {
+    return {
+      allowed: { description: 'a snapshot that says what the plugin listens to' },
+      message: 'the snapshot was made before krate-demo stored what the plugin listens to; run `krate-demo metadata` again.',
+    };
+  }
+  if (type === 'programChange' && midi.programs.length === 0) {
+    return { allowed: { description: 'no program_change: the plugin has no programs' }, message: 'the plugin has no programs.' };
+  }
+  if (!inRange(channel, 15) || (type === 'controlChange' && (controller === undefined || !inRange(controller, 127)))) return undefined;
+
+  const nameOf = (t: string, c: number | undefined): string => (c === undefined ? t : `${t} ${String(c)}`);
+  const what = `${nameOf(type, controller)} on channel ${String(channel)}`;
+  let entries: readonly string[];
+  if (type === 'programChange') {
+    if (midi.programsAt(channel) !== undefined) return undefined;
+    entries = midi.programs.map((p) => `${type} on ${channelText(p.channels)}`);
+  } else {
+    const entry = midi.controllerAt(type, controller, channel);
+    if (entry?.parameterId !== undefined) {
+      return {
+        allowed: { values: [entry.parameterId] },
+        message: `${controller === undefined ? type : `controller ${String(controller)}`} moves the parameter \`${entry.parameterId}\`; `
+          + 'use `set_parameter` on it.',
+      };
+    }
+    if (entry !== undefined) return undefined;
+    entries = midi.controllers.map((e) => `${nameOf(e.type, e.controller)} on ${channelText(e.channels)}`
+      + (e.parameterId === undefined ? '' : ` (moves ${e.parameterId}: use set_parameter)`));
+  }
+  return {
+    allowed: entries.length === 0 ? { description: 'no controller: the plugin listens to none' } : nearestIds(entries, what),
+    message: `the plugin does not listen to ${what}.`,
+  };
+}
+
+/** At most one `midi_control_unavailable` for the action or event `value` at `path`. */
+function checkAvailable(out: Out, midi: MidiIndex, path: string, value: unknown, prefix: string, moved: Moved): void {
+  const cause = unavailable(midi, moved);
+  if (cause !== undefined) push(out, 'midi_control_unavailable', path, value, cause.allowed, prefix + cause.message);
+}
+
 /** The pairing key of a note event: channel (absent means 0) and note. */
 function keyOf(e: MidiEvent): string | undefined {
   return e.note === undefined ? undefined : `${String(e.channel ?? 0)}:${String(e.note)}`;
 }
 
-/** One list of events (a `play_events` action or a pattern), checked like `play_events` (FR-024, FR-025, FR-028). */
-function checkEvents(out: Out, site: Site, events: readonly MidiEvent[], profile: HostProfile): void {
-  const supported: readonly string[] = profile.midi.supported;
+/** One list of events (a `play_events` action or a pattern), checked like `play_events` (FR-024, FR-025). */
+function checkEvents(out: Out, midi: MidiIndex, site: Site, events: readonly MidiEvent[]): void {
   events.forEach((e, k) => {
     const label = site.name(k);
     if (k > 0) {
@@ -66,10 +126,6 @@ function checkEvents(out: Out, site: Site, events: readonly MidiEvent[], profile
           { description: `a timeMs of ${String(previous)} or more (the previous event's)` },
           `${label}: timeMs ${String(e.timeMs)} is before the previous event's ${String(previous)}.`);
       }
-    }
-    if (!supported.includes(e.type)) {
-      push(out, 'midi_type_not_supported', site.at('events', k, 'type'), site.valueAt(e.type), { values: [...supported] },
-        `${label}: ${e.type} is not supported: ${capabilityReason(profile)}`);
     }
     range(out, site, `${label}: channel`, ['events', k, 'channel'], e.channel, 0, 15, false);
     switch (e.type) {
@@ -82,12 +138,16 @@ function checkEvents(out: Out, site: Site, events: readonly MidiEvent[], profile
         range(out, site, `${label}: noteOff velocity`, ['events', k, 'velocity'], e.velocity, 0, 127, false);
         break;
       case 'controlChange':
-        range(out, site, `${label}: controller`, ['events', k, 'controller'], e.controller, 0, 127, false);
-        range(out, site, `${label}: control value`, ['events', k, 'value'], e.value, 0, 127, false);
+        range(out, site, `${label}: controller`, ['events', k, 'controller'], e.controller, 0, 127, true);
+        range(out, site, `${label}: control value`, ['events', k, 'value'], e.value, 0, 127, true);
         break;
       case 'pitchBend':
-        range(out, site, `${label}: pitch-bend value`, ['events', k, 'value'], e.value, 0, 16383, false);
+        range(out, site, `${label}: pitch-bend value`, ['events', k, 'value'], e.value, 0, 16383, true);
         break;
+    }
+    if (e.type === 'controlChange' || e.type === 'pitchBend') {
+      checkAvailable(out, midi, site.at('events', k), site.valueAt(e), `${label}: `,
+        { type: e.type, controller: e.type === 'controlChange' ? e.controller : undefined, channel: e.channel ?? 0 });
     }
   });
 
@@ -117,6 +177,10 @@ function checkEvents(out: Out, site: Site, events: readonly MidiEvent[], profile
 
 /** One structurally valid `midi` action at `path`. */
 function checkAction(out: Out, input: FamilyInput, a: Extract<DemoFileAction, { type: 'midi' }>, path: readonly (string | number)[]): void {
+  const { midi } = input.catalog;
+  const available = (type: Moved['type'], controller?: number): void => {
+    checkAvailable(out, midi, pointer(...path), a, '', { type, controller, channel: 'channel' in a ? a.channel ?? 0 : 0 });
+  };
   const fileSite: Site = { at: (...t) => pointer(...path, ...t), valueAt: (v) => v, name: (k) => `event ${String(k)}` };
   switch (a.action) {
     case 'play_note':
@@ -130,17 +194,46 @@ function checkAction(out: Out, input: FamilyInput, a: Extract<DemoFileAction, { 
       range(out, fileSite, 'channel', ['channel'], a.channel, 0, 15, false);
       break;
     case 'play_events':
-      checkEvents(out, fileSite, a.events, input.context.hostProfile);
+      checkEvents(out, midi, fileSite, a.events);
       break;
     case 'play_pattern': {
       const pattern = input.catalog.patterns.get(a.patternId);
       if (pattern === undefined) break; // unknown_pattern is the references family's
       const at = pointer(...path, 'patternId');
-      checkEvents(out, {
+      checkEvents(out, midi, {
         at: () => at,
         valueAt: () => a.patternId,
         name: (k) => `pattern ${a.patternId} event ${String(k)}`,
-      }, pattern.events, input.context.hostProfile);
+      }, pattern.events);
+      break;
+    }
+    case 'pitch_bend':
+      range(out, fileSite, 'value', ['value'], a.value, 0, 16383, true);
+      range(out, fileSite, 'channel', ['channel'], a.channel, 0, 15, false);
+      available('pitchBend');
+      break;
+    case 'mod_wheel':
+    case 'aftertouch':
+      range(out, fileSite, 'value', ['value'], a.value, 0, 127, true);
+      range(out, fileSite, 'channel', ['channel'], a.channel, 0, 15, false);
+      if (a.action === 'mod_wheel') available('controlChange', 1);
+      else available('channelPressure');
+      break;
+    case 'sustain_pedal':
+      range(out, fileSite, 'channel', ['channel'], a.channel, 0, 15, false);
+      available('controlChange', 64);
+      break;
+    case 'control_change':
+      range(out, fileSite, 'controller', ['controller'], a.controller, 0, 127, true);
+      range(out, fileSite, 'value', ['value'], a.value, 0, 127, true);
+      range(out, fileSite, 'channel', ['channel'], a.channel, 0, 15, false);
+      available('controlChange', a.controller);
+      break;
+    case 'program_change': {
+      range(out, fileSite, 'channel', ['channel'], a.channel, 0, 15, false);
+      available('programChange');
+      const programs = midi.programsAt(a.channel ?? 0); // none: the range is unknown, and the program is unavailable
+      if (programs !== undefined) range(out, fileSite, 'program', ['program'], a.program, 0, programs.count - 1, true);
       break;
     }
   }

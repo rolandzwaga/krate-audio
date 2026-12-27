@@ -9,6 +9,7 @@ import type {
   HostStep,
   NoteRef,
   ParameterDumpEntry,
+  PluginMidi,
   ProcessConfiguration,
   ProcessStats,
   SampleCount,
@@ -69,6 +70,14 @@ export interface WireNoteEntry {
   readonly velocity?: number;
 }
 
+/** The `schedule.upload` controller and program entries (specs/krate-demo-phase25/plan.md section 3.7): MIDI numbers. */
+export type WireControllerEntry =
+  | { readonly sample: SampleCount; readonly kind: 'controlChange'; readonly channel: number; readonly controller: number; readonly value: number }
+  | { readonly sample: SampleCount; readonly kind: 'pitchBend' | 'channelPressure'; readonly channel: number; readonly value: number }
+  | { readonly sample: SampleCount; readonly kind: 'programChange'; readonly channel: number; readonly program: number };
+
+export type WireMidiEntry = WireNoteEntry | WireControllerEntry;
+
 /** A `schedule.upload` slate entry (specs/krate-demo-phase9/plan.md section 4.2 `slateEntry`, FR-030). */
 export interface WireSlateEntry {
   readonly sample: SampleCount;
@@ -77,6 +86,9 @@ export interface WireSlateEntry {
   readonly token: number;
   readonly holdMs: number;
 }
+
+/** A parameter that controller entries had moved and its default, as `transport.panic` and `process.stop` answer it. */
+export interface WireReturnedController { readonly id: VstParamId; readonly value: number }
 
 type NoParams = Readonly<Record<string, never>>;
 
@@ -93,7 +105,7 @@ export interface WireParams {
   readonly 'process.stats': NoParams;
   readonly 'param.set': { readonly id: VstParamId; readonly value: number };
   readonly 'param.get': { readonly id: VstParamId };
-  readonly 'schedule.upload': { readonly baseSample: SampleCount; readonly entries: readonly (WireParamEntry | WireNoteEntry | WireSlateEntry)[] };
+  readonly 'schedule.upload': { readonly baseSample: SampleCount; readonly entries: readonly (WireParamEntry | WireMidiEntry | WireSlateEntry)[] };
   readonly 'schedule.clear': NoParams;
   readonly 'transport.panic': NoParams;
   readonly 'preset.load': { readonly path: string };
@@ -140,22 +152,29 @@ export interface WirePluginLoadResult {
   readonly setupCalls: readonly { readonly call: string; readonly result: number; readonly resultName: string; readonly thread: string }[];
 }
 
-/** Each method's `result` (plan section 3.5). `window.setTheme` always answers the error `unsupported`. */
+/**
+ * Each method's `result` (plan section 3.5). `window.setTheme` always answers the error `unsupported`. A host built
+ * before Phase 25 omits `midi` and `returnedControllers` (specs/krate-demo-phase25/plan.md section 4.2).
+ */
 export interface WireResults {
   readonly 'host.capabilities': HostCapabilities;
   readonly 'host.ping': { readonly nowNs: string; readonly audioBlock: string; readonly uiPumpNs: string };
   readonly 'plugin.load': WirePluginLoadResult;
   readonly 'plugin.unload': { readonly steps: readonly HostStep[] };
-  readonly 'plugin.listParameters': { readonly parameters: readonly ParameterDumpEntry[] };
+  readonly 'plugin.listParameters': { readonly parameters: readonly ParameterDumpEntry[]; readonly midi?: PluginMidi };
   readonly 'process.configure': Required<ProcessConfiguration>;
   readonly 'process.start': { readonly run: number; readonly startSample: SampleCount; readonly queuedEntries: number };
-  readonly 'process.stop': StopSummary;
+  readonly 'process.stop': Omit<StopSummary, 'returnedControllers'>
+    & { readonly returnedControllers?: readonly WireReturnedController[] };
   readonly 'process.stats': ProcessStats;
   readonly 'param.set': { readonly id: VstParamId; readonly value: number; readonly block: number | null; readonly sample: string | null };
   readonly 'param.get': { readonly id: VstParamId; readonly value: number; readonly valueString: string };
   readonly 'schedule.upload': UploadSummary;
   readonly 'schedule.clear': { readonly dropped: number };
-  readonly 'transport.panic': { readonly released: readonly NoteRef[] };
+  readonly 'transport.panic': {
+    readonly released: readonly NoteRef[];
+    readonly returnedControllers?: readonly WireReturnedController[];
+  };
   readonly 'preset.load': { readonly loaded: true };
   readonly 'state.capture': StateBlob & {
     readonly lastBlock: { readonly run: number; readonly index: number; readonly projectTimeSamples: SampleCount } | null;

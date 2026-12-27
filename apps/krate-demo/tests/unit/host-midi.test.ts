@@ -1,15 +1,17 @@
 // SC-008 (TS half) and FR-105: MIDI forms to note entries in samples (specs/krate-demo-phase5/spec.md DS10, FR-105,
 // SC-008; plan.md section 3.21 `midi.ts` and section 7.3 row "SC-008 TS, FR-105"; tasks.md T035). Every expected sample
 // is a literal computed by hand as llround(ms * sampleRate / 1000). Expected red until T061 (midi.ts) and T062
-// (errors.ts).
+// (errors.ts). The controller and program entries are Phase 25's: SC-007, FR-006 and FR-012 of
+// specs/krate-demo-phase25/spec.md (its plan.md section 3.7; tasks.md T016).
 
 import * as fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 import { HostAdapterError, type HostErrorName } from '../../src/host/errors.ts';
-import { expandMidi, type MidiEvent, type MidiForm } from '../../src/host/midi.ts';
-import type { WireNoteEntry } from '../../src/host/protocol.ts';
+import { expandMidi, isNoteEntry, type MidiEvent, type MidiForm } from '../../src/host/midi.ts';
+import type { WireMidiEntry, WireNoteEntry } from '../../src/host/protocol.ts';
+import { rampPoints } from '../../src/host/transitions.ts';
 
 /** The checked-in oracle T028 writes and the Catch2 `KrateDemoHost_DeliversNotes` uploads; read only, never written. */
 const MIDI_EXPECTED = fileURLToPath(new URL('../../host/tests/data/midi-expected.json', import.meta.url));
@@ -23,8 +25,12 @@ interface MidiExpectedFile {
 
 type Row = readonly [kind: 'noteOn' | 'noteOff', note: number, sample: number];
 
-function rows(entries: readonly WireNoteEntry[]): Row[] {
-  return entries.map((e) => [e.kind, e.note, Number(e.sample)] as const);
+/** Every entry must be a note: a controller or program entry fails the case. */
+function rows(entries: readonly WireMidiEntry[]): Row[] {
+  return entries.map((e) => {
+    if (!isNoteEntry(e)) throw new Error(`a ${e.kind} entry among the notes`);
+    return [e.kind, e.note, Number(e.sample)] as const;
+  });
 }
 
 function on(timeMs: number, note: number, velocity = 100): { readonly kind: 'event'; readonly event: MidiEvent } {
@@ -109,7 +115,7 @@ describe('SC-008 note placement: noteOn at llround(T * sr / 1000), noteOff at ll
     ]);
     expect(offs.map(([, note]) => note).sort((a, b) => a - b)).toEqual([60, 64, 67]);
     for (const [, , sample] of offs) expect(sample).toBe(25710);
-    for (const e of entries.filter((x) => x.kind === 'noteOn')) expect(e.velocity).toBe(127);
+    for (const e of entries.filter(isNoteEntry).filter((x) => x.kind === 'noteOn')) expect(e.velocity).toBe(127);
   });
 });
 
@@ -191,21 +197,54 @@ describe('FR-105 rejections: each throws before any entry is produced, naming th
     };
   }
 
-  it('refuses controlChange with unsupported_event_type', () => {
-    expectRejection(
-      () => expandMidi([valid, filler, sequenceWithBadStep({ timeMs: 0, type: 'controlChange', channel: 0, controller: 1, value: 64 })], options),
-      'unsupported_event_type',
-      [/\b2\b/, /\b3\b/],
-    );
-  });
+  // [what is wrong, the event, the field the message names]
+  const badControllers: readonly (readonly [string, MidiEvent, RegExp])[] = [
+    ['a controlChange without controller', { timeMs: 0, type: 'controlChange', value: 64 }, /controller undefined/],
+    ['a controlChange without value', { timeMs: 0, type: 'controlChange', controller: 1 }, /value undefined/],
+    ['controller -1', { timeMs: 0, type: 'controlChange', controller: -1, value: 64 }, /controller -1 /],
+    ['controller 128', { timeMs: 0, type: 'controlChange', controller: 128, value: 64 }, /controller 128 /],
+    ['a controlChange value of -1', { timeMs: 0, type: 'controlChange', controller: 1, value: -1 }, /value -1 /],
+    ['a controlChange value of 128', { timeMs: 0, type: 'controlChange', controller: 1, value: 128 }, /value 128 /],
+    ['a controlChange value of 1.5', { timeMs: 0, type: 'controlChange', controller: 1, value: 1.5 }, /value 1\.5 /],
+    ['a controlChange on channel 16', { timeMs: 0, type: 'controlChange', channel: 16, controller: 1, value: 64 }, /channel 16 /],
+    ['a pitchBend without value', { timeMs: 0, type: 'pitchBend' }, /value undefined/],
+    ['a pitchBend value of -1', { timeMs: 0, type: 'pitchBend', value: -1 }, /value -1 /],
+    ['a pitchBend value of 16384', { timeMs: 0, type: 'pitchBend', value: 16384 }, /value 16384 /],
+    ['a pitchBend on channel -1', { timeMs: 0, type: 'pitchBend', channel: -1, value: 8192 }, /channel -1 /],
+  ];
+  for (const [what, event, field] of badControllers) {
+    it(`refuses ${what} in play_events with value_out_of_range`, () => {
+      expectRejection(
+        () => expandMidi([valid, filler, sequenceWithBadStep(event)], options),
+        'value_out_of_range',
+        [/\b2\b/, /\b3\b/, field],
+      );
+    });
+  }
 
-  it('refuses pitchBend with unsupported_event_type', () => {
-    expectRejection(
-      () => expandMidi([valid, filler, sequenceWithBadStep({ timeMs: 0, type: 'pitchBend', channel: 0, value: 8192 })], options),
-      'unsupported_event_type',
-      [/\b2\b/, /\b3\b/],
-    );
-  });
+  // [what is wrong, the form, the field the message names]
+  const badForms: readonly (readonly [string, MidiForm, RegExp])[] = [
+    ['a controlChange without controller', { kind: 'control', atMs: 0, type: 'controlChange', value: 64 }, /controller undefined/],
+    ['controller 128', { kind: 'control', atMs: 0, type: 'controlChange', controller: 128, value: 64 }, /controller 128 /],
+    ['a controlChange value of 128', { kind: 'control', atMs: 0, type: 'controlChange', controller: 1, value: 128 }, /value 128 /],
+    ['a pitchBend value of 16384', { kind: 'control', atMs: 0, type: 'pitchBend', value: 16384 }, /value 16384 /],
+    ['a channelPressure value of 128', { kind: 'control', atMs: 0, type: 'channelPressure', value: 128 }, /value 128 /],
+    ['a control on channel 16', { kind: 'control', atMs: 0, type: 'channelPressure', value: 1, channel: 16 }, /channel 16 /],
+    ['a ramp from 128',
+      { kind: 'control', atMs: 0, type: 'controlChange', controller: 1, value: 0, ramp: { from: 128, durationMs: 100 } },
+      /ramp\.from 128 /],
+    ['a ramp from 0.5',
+      { kind: 'control', atMs: 0, type: 'pitchBend', value: 0, ramp: { from: 0.5, durationMs: 100 } }, /ramp\.from 0\.5 /],
+    ['program -1', { kind: 'program', atMs: 0, program: -1 }, /program -1 /],
+    ['program 128', { kind: 'program', atMs: 0, program: 128 }, /program 128 /],
+    ['a program on channel 16', { kind: 'program', atMs: 0, program: 0, channel: 16 }, /channel 16 /],
+  ];
+  for (const [what, form, field] of badForms) {
+    it(`refuses a form with ${what} with value_out_of_range`, () => {
+      expectRejection(
+        () => expandMidi([valid, filler, form], { ...options, blockSize: 256 }), 'value_out_of_range', [/\b2\b/, field]);
+    });
+  }
 
   it('refuses a noteOn with velocity 0 with value_out_of_range', () => {
     expectRejection(
@@ -264,5 +303,122 @@ describe('FR-105 rejections: each throws before any entry is produced, naming th
     };
 
     expectRejection(() => expandMidi([valid, filler, unmatched], options), 'missing_note_off', [/\b2\b/, /\b1\b/]);
+  });
+});
+
+describe('SC-007 controller ramps: whole MIDI numbers on the points of rampPoints (FR-012, DS9)', () => {
+  const blockSizes = [32, 256, 480, 4096] as const; // those of SC-001
+  // [atMs, durationMs, start sample at 44.1 kHz, end sample at 44.1 kHz]: each time rounded once, like a note's.
+  const times: readonly (readonly [number, number, number, number])[] = [
+    [0, 10, 0, 441],
+    [0, 333, 0, 14685],
+    [0, 60000, 0, 2646000],
+    [333, 10, 14685, 15126],
+    [333, 333, 14685, 29371], // 666 ms = 29370.6 -> 29371
+    [333, 60000, 14685, 2660685],
+  ];
+  const targets = [
+    { name: 'a bend up', type: 'pitchBend', number: {}, from: 8192, value: 16383, max: 16383 },
+    { name: 'a wheel down', type: 'controlChange', number: { controller: 1 }, from: 127, value: 0, max: 127 },
+    { name: 'a pressure of one step', type: 'channelPressure', number: {}, from: 0, value: 1, max: 127 },
+    { name: 'a bend that stays', type: 'pitchBend', number: {}, from: 8192, value: 8192, max: 16383 },
+  ] as const;
+
+  for (const { name, type, number, from, value, max } of targets) {
+    for (const [atMs, durationMs, start, end] of times) {
+      it(`${name}, at ${String(atMs)} ms for ${String(durationMs)} ms`, () => {
+        for (const blockSize of blockSizes) {
+          const entries = expandMidi(
+            [{ kind: 'control', atMs, channel: 3, type, ...number, value, ramp: { from, durationMs } }],
+            { sampleRate: 44100, blockSize },
+          );
+
+          const all = rampPoints(start, from, value, end - start, blockSize)
+            .map((p) => ({ sample: p.sample, value: Math.round(p.value) }));
+          const kept = all.filter((p, i) => i === 0 || i === all.length - 1 || p.value !== all[i - 1]?.value);
+          expect(entries, `block size ${String(blockSize)}`).toEqual(
+            kept.map((p) => ({ ...p, kind: type, channel: 3, ...number })));
+
+          const values = entries.map((e) => ('value' in e ? e.value : -1));
+          expect(values.every((v) => Number.isInteger(v) && v >= 0 && v <= max)).toBe(true);
+          expect(entries[0]).toMatchObject({ sample: start, value: from });
+          expect(entries.at(-1)).toMatchObject({ sample: end, value });
+          expect(values.slice(0, -1).some((v, i) => i > 0 && v === values[i - 1])).toBe(false);
+        }
+      });
+    }
+  }
+
+  it('leaves out an equal neighbour and always keeps the end point', () => {
+    // 10 ms at 48 kHz is 480 samples, step 64: 0, 0.13, 0.27, 0.4, 0.53 (at 256), 0.67, 0.8, 0.93, then 1 at 480.
+    expect(expandMidi([{ kind: 'control', atMs: 0, type: 'channelPressure', value: 1, ramp: { from: 0, durationMs: 10 } }],
+      { sampleRate: 48000, blockSize: 256 })).toEqual([
+      { sample: 0, kind: 'channelPressure', channel: 0, value: 0 },
+      { sample: 256, kind: 'channelPressure', channel: 0, value: 1 },
+      { sample: 480, kind: 'channelPressure', channel: 0, value: 1 },
+    ]);
+  });
+
+  it('a ramp without blockSize is a RangeError; a set without blockSize is not', () => {
+    const set = { kind: 'control', atMs: 0, type: 'pitchBend', value: 0 } as const;
+    expect(() => expandMidi([{ ...set, ramp: { from: 8192, durationMs: 100 } }], { sampleRate: 48000 })).toThrow(RangeError);
+    expect(expandMidi([set], { sampleRate: 48000 })).toEqual([{ sample: 0, kind: 'pitchBend', channel: 0, value: 0 }]);
+  });
+
+  it('a movement at the time a ramp ends comes after the ramp, wherever the ramp starts', () => {
+    for (let atMs = 0; atMs < 50; atMs++) {
+      const entries = expandMidi([
+        { kind: 'control', atMs, type: 'pitchBend', value: 16383, ramp: { from: 8192, durationMs: 333 } },
+        { kind: 'control', atMs: atMs + 333, type: 'pitchBend', value: 8192 },
+      ], { sampleRate: 44100, blockSize: 256 });
+      expect(entries.at(-1), `at ${String(atMs)} ms`).toMatchObject({ value: 8192 });
+    }
+  });
+});
+
+describe('FR-012 sets, programs and the two event types', () => {
+  it('a control form of each type and a program: one entry each, channel 0 when absent, moved by a wait', () => {
+    expect(expandMidi([
+      { kind: 'control', atMs: 5, type: 'controlChange', controller: 127, value: 127 },
+      { kind: 'wait', durationMs: 333 },
+      { kind: 'control', atMs: 0, type: 'pitchBend', value: 16383, channel: 15 },
+      { kind: 'control', atMs: 1, type: 'channelPressure', value: 0 },
+      { kind: 'program', atMs: 2, program: 127, channel: 9 },
+      { kind: 'program', atMs: 3, program: 0 },
+    ], { sampleRate: 44100 })).toEqual([
+      { sample: 221, kind: 'controlChange', channel: 0, controller: 127, value: 127 }, // 220.5
+      { sample: 14685, kind: 'pitchBend', channel: 15, value: 16383 }, // 14685.3
+      { sample: 14729, kind: 'channelPressure', channel: 0, value: 0 }, // 14729.4
+      { sample: 14774, kind: 'programChange', channel: 9, program: 127 }, // 14773.5
+      { sample: 14818, kind: 'programChange', channel: 0, program: 0 }, // 14817.6
+    ]);
+  });
+
+  it('play_events takes controlChange and pitchBend, and pairs the note-ons with note-offs only', () => {
+    const steps = [
+      on(0, 60),
+      { kind: 'event', event: { timeMs: 5, type: 'controlChange', controller: 60, value: 0 } },
+      { kind: 'wait', durationMs: 10 },
+      { kind: 'event', event: { timeMs: 5, type: 'pitchBend', channel: 2, value: 0 } },
+    ] as const;
+    expect(expandMidi([{ kind: 'sequence', atMs: 0, steps: [...steps, off(10, 60)] }], { sampleRate: 48000 })).toEqual([
+      { sample: 0, kind: 'noteOn', channel: 0, note: 60, velocity: 100 },
+      { sample: 240, kind: 'controlChange', channel: 0, controller: 60, value: 0 },
+      { sample: 720, kind: 'pitchBend', channel: 2, value: 0 },
+      { sample: 960, kind: 'noteOff', channel: 0, note: 60 },
+    ]);
+    expectRejection(
+      () => expandMidi([{ kind: 'sequence', atMs: 0, steps }], { sampleRate: 48000 }), 'missing_note_off', [/form 0 step 0/]);
+  });
+});
+
+describe('FR-006 order: entries of one sample keep their form order', () => {
+  it('two controller forms of one target at one time stay in form order, whichever value comes first', () => {
+    const set = (value: number): MidiForm => ({ kind: 'control', atMs: 100, type: 'controlChange', controller: 64, value });
+    const earlier: MidiForm = { kind: 'program', atMs: 0, program: 1 };
+    for (const [first, second] of [[127, 0], [0, 127]] as const) {
+      const entries = expandMidi([set(first), set(second), earlier], { sampleRate: 48000 });
+      expect(entries.map((e) => ('value' in e ? e.value : e.kind))).toEqual(['programChange', first, second]);
+    }
   });
 });

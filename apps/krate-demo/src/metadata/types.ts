@@ -2,7 +2,7 @@
 // authoring type has a VST ID, a parameter index, a path or a coordinate member (FR-002); the adapter view holds the
 // VST IDs and preset paths the host needs.
 
-import type { MidiEvent } from '../host/index.ts';
+import type { ControllerType, MidiEvent } from '../host/index.ts';
 import type { PresentationCapabilities, PresentationSchemaDocument } from '../host/presentation-types.ts';
 
 export type ParameterType = 'continuous' | 'discrete' | 'boolean' | 'enumerated';
@@ -115,6 +115,27 @@ export interface SnapshotPresentation {
   readonly schema: PresentationSchemaDocument;
 }
 
+/**
+ * What the plugin listens to (specs/krate-demo-phase25/plan.md section 4.4; FR-041). `target` numbers the parameters
+ * from 1, so two entries with one number move the same one; no ParamID. `parameterId` is a catalog parameter's.
+ */
+export interface SnapshotMidi {
+  readonly controllers: readonly {
+    readonly type: ControllerType;
+    readonly controller?: number;
+    readonly name: string;
+    readonly channels: readonly number[];
+    readonly default: number;
+    readonly target: number;
+    readonly parameterId?: string;
+  }[];
+  readonly programs: readonly {
+    readonly channels: readonly number[];
+    readonly count: number;
+    readonly parameterId?: string;
+  }[];
+}
+
 export interface Snapshot {
   readonly schemaVersion: 1;
   readonly generatedBy: { readonly name: 'krate-demo'; readonly version: string };
@@ -133,6 +154,8 @@ export interface Snapshot {
   readonly patterns: readonly DemoPattern[];
   /** Absent when the plugin build has no Presentation API, and in a snapshot made before krate-demo stored one. */
   readonly presentation?: SnapshotPresentation;
+  /** Absent in a snapshot made before krate-demo stored one; two empty lists: the plugin listens to nothing. */
+  readonly midi?: SnapshotMidi;
 }
 
 /** One sidecar parameter (plan section 3.3): the semantic facts only, no dump fact (FR-023). */

@@ -11,12 +11,13 @@ spec FR-071 and SC-003, tasks.md T060). `tests/unit/validator-profundum.test.ts`
   `d76dcdf0e15820902f8a7b1c4989e66d7e1619781df9e1feec14018b2f57d7d8` (Profundum 1.1.3.1: 91 parameters, of which only
   `morph.edit_target` is not automatable and none is read-only; 5 pages, 15 features, 73 presets, 3 patterns). It was
   copied with `cp` and its hash checked; the test checks it again. Never edit it: a new snapshot is a new copy, a new
-  hash here and in the test. It has no presentation schema: it is the "snapshot without a schema" of the tests.
-- `plugin-metadata-presentation.json`: the second snapshot, with the presentation schema (Phase 12 FR-067, T040), SHA-256
-  `c5899b08eb7af763776023b7d04852a7e6ea2f20962ee2eb98b4fd39fd845fe9` (241555 bytes; Profundum 1.1.3.1: 275 elements,
-  schema revision 1). Written by `krate-demo metadata` from the bundle that lane B11 of Phase 11 built with the API on,
-  as fixed after the first look at lane W11, module SHA-256 `385c35dd68affac6ff7f88bd89ad3abc19674acee85b148a4c9a3306dfdf500d` (record:
-  `specs/krate-demo-phase12/evidence/records/snapshots.md`). Its parameters, pages, features, presets, hints and patterns
+  hash here and in the test. It has no presentation schema and no `midi` member: it is the "snapshot without a schema" of the tests.
+- `plugin-metadata-presentation.json`: the second snapshot, with the presentation schema (Phase 12 FR-067, T040) and what the plugin
+  listens to (Phase 25 FR-041, T040), SHA-256
+  `cea6f127185430eea07ab1d26315eb962d38fdd0fbcd8f22015e9033f4e96857` (242110 bytes; Profundum 1.1.3.1: 275 elements,
+  schema revision 1; 4 controllers, no programs). Written by `krate-demo metadata` from the bundle that lane B16 built with the
+  API on, module SHA-256 `d8cedae486ba81adf2bbd72231e01eb5e7ac7012a76b961fd7e1f5aa15183a3f` (record:
+  `specs/krate-demo-phase25/evidence/records/snapshots.md`). Its parameters, pages, features, presets, hints and patterns
   equal those of the first; it also has the sidecar's pronunciation list, which is newer than the first. Never edit it: a
   new snapshot is a new copy and a new hash here. `tests/unit/reference-files.test.ts` checks the hash and the schema.
 - `demo.json`: three segments, written against that snapshot.

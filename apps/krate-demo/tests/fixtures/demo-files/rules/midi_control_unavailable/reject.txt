@@ -1,0 +1,18 @@
+krate-demo validation report: INVALID (1 errors, 0 warnings, 0 review items)
+demo.json sha256 829e8c019b2ca6f7c40d624e0795add62231c840b4eae907a12354d7b4c05066 (1315 bytes)
+snapshot sha256 f88356cc48cdb6f7c76993ad64d9129afa50114809ef97b9c58876da8e4bc46c: plugin example_synth 1.2.0.0; plugin build 1.2.0.0, bundle sha256 5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e
+run configuration 48000 Hz, block 256, stereo
+
+ERROR midi_control_unavailable at /segments/0/actions/0/events/1
+  value: {"controller":7,"timeMs":100,"type":"controlChange","value":100}
+  allowed: controlChange 1 on channels 0 to 15, controlChange 64 on channels 0 to 15, pitchBend on channels 0 to 15, channelPressure on channels 0 to 15, controlChange 74 on channels 0 to 15 (moves filter.cutoff: use set_parameter)
+  fix: Use a controller and a channel that `midiControllers` of the catalog lists without a `parameterId`, or for a `program_change` a channel of `midiPrograms`. Change a parameter of the catalog with `set_parameter`. When the catalog has neither list, run `krate-demo metadata` again.
+  event 1: the plugin does not listen to controlChange 7 on channel 0.
+
+Not checked: plugin_has_no_audio_output, plugin_has_no_event_input, release_tail
+
+Outline
+segment intro "Intro": starts 0 ms, lasts 3000 ms
+  purpose: Show the filter.
+  0 ms to 500 ms  midi play_events  /segments/0/actions/0
+  0 ms  wait  /segments/0/actions/1

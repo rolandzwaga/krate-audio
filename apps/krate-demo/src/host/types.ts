@@ -5,7 +5,7 @@
 
 import type { Clock } from './clock.ts';
 import type { HostLauncher } from './launcher.ts';
-import type { MidiForm } from './midi.ts';
+import type { ControllerType, MidiForm } from './midi.ts';
 import type { PresentationEvent } from './presentation-types.ts';
 import type { TransitionForm } from './transitions.ts';
 
@@ -122,10 +122,27 @@ export interface ProcessStats {
 
 export interface NoteRef { readonly channel: number; readonly note: number }
 
+/** A controller the host returned to its default (specs/krate-demo-phase25/plan.md section 3.8). */
+export type ReturnedController =
+  | { readonly type: ControllerType; readonly controller?: number; readonly value: number } // value: the default as a MIDI number
+  | { readonly type: 'unmapped' };                                                         // the plugin changed its mapping meanwhile
+
+/** What a panic released and returned. */
+export interface ReleaseSummary { readonly notes: readonly NoteRef[]; readonly controllers: readonly ReturnedController[] }
+
+/** What the running plugin listens to, with ParamIDs. Only the adapter, the metadata command and tests read it. */
+export interface PluginMidi {
+  readonly controllers: readonly {
+    readonly kind: ControllerType; readonly controller?: number; readonly channel: number; readonly id: VstParamId;
+    readonly default: number;
+  }[];
+  readonly programs: readonly { readonly channel: number; readonly id: VstParamId; readonly count: number }[];
+}
+
 /** One step of a host sequence (`process.stop`, `plugin.unload`) and the thread it ran on. */
 export interface HostStep { readonly step: string; readonly thread: string }
 
-/** The `process.stop` result. */
+/** The `process.stop` result, its returned controllers without their ParamIDs. */
 export interface StopSummary {
   readonly steps: readonly (HostStep & {
     readonly step: 'note_offs' | 'tail_blocks' | 'wav_closed' | 'setProcessing(false)' | 'setActive(false)';
@@ -137,6 +154,7 @@ export interface StopSummary {
   readonly wavRingOverflows: number;
   readonly mirrorOverflows: number;
   readonly releasedNotes: readonly NoteRef[];
+  readonly returnedControllers: readonly ReturnedController[];
 }
 
 /** The `schedule.upload` result. */
@@ -207,7 +225,7 @@ export interface HostCapabilities {
   readonly hostVersion: string;
   readonly methods: readonly string[];
   readonly midi: {
-    readonly supported: readonly ('noteOn' | 'noteOff')[];
+    readonly supported: readonly ('noteOn' | 'noteOff' | ControllerType | 'programChange')[];
     readonly unsupported: readonly ('controlChange' | 'pitchBend')[];
   };
   readonly sampleRates: readonly number[];

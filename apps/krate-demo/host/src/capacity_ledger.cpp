@@ -75,7 +75,7 @@ std::optional<std::size_t> CapacityLedger::firstOverflow(const std::vector<Sched
         const ScheduleEntry& entry = entries[i];
         if (entry.kind == ScheduleEntry::Kind::Slate)
             continue; // neither a point nor an event (PD3)
-        if (entry.kind == ScheduleEntry::Kind::Param) {
+        if (isPoint(entry.kind)) {
             Samples& added = addedPoints[entry.id];
             added.insert(entry.sample);
             const auto committed = points_.find(entry.id);
@@ -135,6 +135,10 @@ void CapacityLedger::commit(const std::vector<ScheduleEntry>& entries)
     for (const ScheduleEntry& entry : entries) {
         switch (entry.kind) {
         case ScheduleEntry::Kind::Param:
+        case ScheduleEntry::Kind::ControlChange:
+        case ScheduleEntry::Kind::PitchBend:
+        case ScheduleEntry::Kind::ChannelPressure:
+        case ScheduleEntry::Kind::ProgramChange:
             points_[entry.id].insert(entry.sample);
             break;
         case ScheduleEntry::Kind::NoteOn:

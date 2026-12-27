@@ -440,16 +440,66 @@
         "midi": {
           "type": "array",
           "items": {
-            "type": "object", "additionalProperties": false,
-            "required": ["type", "note", "velocity", "channel", "sample", "absoluteSample"],
-            "properties": {
-              "type": { "enum": ["noteOn", "noteOff"] },
-              "note": { "type": "integer", "minimum": 0, "maximum": 127 },
-              "velocity": { "type": "number", "minimum": 0, "maximum": 127 },
-              "channel": { "type": "integer", "minimum": 0, "maximum": 15 },
-              "sample": { "$ref": "#/$defs/sample" },
-              "absoluteSample": { "$ref": "#/$defs/nullableSample" }
-            }
+            "description": "One shape per kind of entry; no two share a type (specs/krate-demo-phase25/plan.md section 4.5).",
+            "anyOf": [
+              {
+                "type": "object", "additionalProperties": false,
+                "required": ["type", "note", "velocity", "channel", "sample", "absoluteSample"],
+                "properties": {
+                  "type": { "enum": ["noteOn", "noteOff"] },
+                  "note": { "type": "integer", "minimum": 0, "maximum": 127 },
+                  "velocity": { "type": "number", "minimum": 0, "maximum": 127 },
+                  "channel": { "type": "integer", "minimum": 0, "maximum": 15 },
+                  "sample": { "$ref": "#/$defs/sample" },
+                  "absoluteSample": { "$ref": "#/$defs/nullableSample" }
+                }
+              },
+              {
+                "type": "object", "additionalProperties": false,
+                "required": ["type", "controller", "value", "channel", "sample", "absoluteSample"],
+                "properties": {
+                  "type": { "const": "controlChange" },
+                  "controller": { "type": "integer", "minimum": 0, "maximum": 127 },
+                  "value": { "type": "integer", "minimum": 0, "maximum": 127 },
+                  "channel": { "type": "integer", "minimum": 0, "maximum": 15 },
+                  "sample": { "$ref": "#/$defs/sample" },
+                  "absoluteSample": { "$ref": "#/$defs/nullableSample" }
+                }
+              },
+              {
+                "type": "object", "additionalProperties": false,
+                "required": ["type", "value", "channel", "sample", "absoluteSample"],
+                "properties": {
+                  "type": { "const": "pitchBend" },
+                  "value": { "type": "integer", "minimum": 0, "maximum": 16383 },
+                  "channel": { "type": "integer", "minimum": 0, "maximum": 15 },
+                  "sample": { "$ref": "#/$defs/sample" },
+                  "absoluteSample": { "$ref": "#/$defs/nullableSample" }
+                }
+              },
+              {
+                "type": "object", "additionalProperties": false,
+                "required": ["type", "value", "channel", "sample", "absoluteSample"],
+                "properties": {
+                  "type": { "const": "channelPressure" },
+                  "value": { "type": "integer", "minimum": 0, "maximum": 127 },
+                  "channel": { "type": "integer", "minimum": 0, "maximum": 15 },
+                  "sample": { "$ref": "#/$defs/sample" },
+                  "absoluteSample": { "$ref": "#/$defs/nullableSample" }
+                }
+              },
+              {
+                "type": "object", "additionalProperties": false,
+                "required": ["type", "program", "channel", "sample", "absoluteSample"],
+                "properties": {
+                  "type": { "const": "programChange" },
+                  "program": { "type": "integer", "minimum": 0, "maximum": 127 },
+                  "channel": { "type": "integer", "minimum": 0, "maximum": 15 },
+                  "sample": { "$ref": "#/$defs/sample" },
+                  "absoluteSample": { "$ref": "#/$defs/nullableSample" }
+                }
+              }
+            ]
           }
         },
         "live": {

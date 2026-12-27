@@ -2,9 +2,9 @@
 // FR-020 to FR-029, FR-034, FR-035, FR-039, FR-054, FR-141 to FR-144, DS6).
 //
 // Threads and what each one owns:
-//   ui     the run state, configure, the start continuation, the stop's last step, the mirror drains and
-//          schedule.applied, the live-point producer side (PD6) and the resources of a run (allocated at start).
-//   ipc    schedule.upload / schedule.clear (under scheduleMutex_), the stop and panic requests, the panic replies.
+//   ui     the run state, configure, the start continuation, the stop's last step, the panic replies, the mirror drains
+//          and schedule.applied, the live-point producer side (PD6) and the resources of a run (allocated at start).
+//   ipc    schedule.upload / schedule.clear (under scheduleMutex_), the stop and panic requests, the panic reports.
 //   audio  the block loop: no lock, no allocation, no post, no signal, no stdout (FR-029, PD8).
 //   writer the AudioRing into the WAV, the WAV's finalisation (step wav_closed) and the drain posts (PD8).
 //
@@ -16,10 +16,17 @@
 // below its limit and sets pending; the audio thread, at its next block start, drops everything it holds up to that
 // limit, so the count is exactly what is dropped (FR-038). An upload is validated against the same sample (FR-033), so
 // its entries always lie at or after the block that adopts it.
+//
+// One index table per run (specs/krate-demo-phase25 FR-020): the audio side's tables (the block's parameter queues, the
+// live points' fold, the mirror's slots) are addressed by dump index and sized at the start, but the plugin may report
+// another parameter list during the run. So the run keeps the dump it started with (RunResources::dump on ui, runDump_
+// on ipc: one immutable object), and each door into the run (scheduleUpload, enqueueLive, enqueueHostLiveForReply)
+// takes its index from that dump, by ParamID; -1 is a parameter the run does not know, addressed by its ID alone.
 #include "process_loop.h"
 
 #include "audio_ring.h"
 #include "capacity_ledger.h"
+#include "controller_tracker.h"
 #include "fixed_param_changes.h"
 #include "host_clock.h"
 #include "host_log.h"
@@ -34,6 +41,7 @@
 
 #include "pluginterfaces/vst/ivstaudioprocessor.h"
 #include "pluginterfaces/vst/ivstcomponent.h"
+#include "pluginterfaces/vst/ivsteditcontroller.h"
 #include "pluginterfaces/vst/ivstevents.h"
 #include "pluginterfaces/vst/ivstprocesscontext.h"
 #include "pluginterfaces/vst/vstspeaker.h"
@@ -68,6 +76,7 @@ constexpr std::uint32_t kUnknownTailBlocks = 2;      // FR-027: kInfiniteTail, o
 constexpr std::int64_t kBackoffStepNs = 200'000;     // unpaced, WAV ring full: one step of the audio thread's own timer
 constexpr std::int64_t kBackoffLimitNs = 50'000'000; // unpaced: the longest one block waits for ring space
 constexpr std::size_t kMaxReleasedNotes = std::size_t{16} * 128; // every channel x every note
+constexpr std::size_t kReleaseRingCapacity = kMaxReleasedNotes + ControllerTracker::kMaxMembers + 1; // ... and the End
 constexpr std::uint8_t kOriginHost = 0;              // host_log.h kAudioLogLivePoint origins
 constexpr std::uint8_t kOriginPlugin = 1;
 constexpr int kLastBlockReadTries = 1000;
@@ -124,6 +133,22 @@ Vst::Event noteEvent(bool on, std::int16_t channel, std::int16_t pitch, float ve
         event.noteOff.tuning = 0.0f;
     }
     return event;
+}
+
+// host_log.h's name of a controller or program entry; the other kinds never ask.
+constexpr ControllerLogKind controllerLogKindOf(ScheduleEntry::Kind kind) noexcept
+{
+    switch (kind) {
+    case ScheduleEntry::Kind::ControlChange: return ControllerLogKind::ControlChange;
+    case ScheduleEntry::Kind::PitchBend: return ControllerLogKind::PitchBend;
+    case ScheduleEntry::Kind::ChannelPressure: return ControllerLogKind::ChannelPressure;
+    case ScheduleEntry::Kind::ProgramChange:
+    case ScheduleEntry::Kind::Param:
+    case ScheduleEntry::Kind::NoteOn:
+    case ScheduleEntry::Kind::NoteOff:
+    case ScheduleEntry::Kind::Slate: break;
+    }
+    return ControllerLogKind::ProgramChange;
 }
 
 // A transport sample as schedule.upload carries it: a non-negative integer or a decimal string of one.
@@ -195,6 +220,7 @@ struct ProcessLoop::Impl {
         double value = 0.0;
         std::uint8_t origin = kOriginHost;
         std::uint64_t ack = 0; // FR-031: param.set's token, answered with the block that takes the point (0: none)
+        bool flushed = false;  // held while stopped: a state.capture has sent it (specs/krate-demo-phase25 FR-021)
     };
 
     // What schedule.applied reports beyond ScheduleBatch's own counters, per run slot. The audio thread writes the
@@ -214,17 +240,35 @@ struct ProcessLoop::Impl {
         }
     };
 
-    // FR-035: one applied param entry of the block, held until the block's process() has returned.
+    // FR-035: one applied point entry (isPoint) of the block, held until the block's process() has returned.
     struct AppliedParam {
         MirrorEntry entry{};
         ScheduleBatch* batch = nullptr;
-        std::int32_t completes = -1; // the position of the transition whose last entry this is, or -1
+        std::int32_t completes = -1; // param entries: the position of the transition whose last entry this is, or -1
+    };
+
+    // One item of a panic's report, audio -> ipc: the notes, then the controllers, then the End. The End is pushed after
+    // the block's process() and mirror hand-off, so whoever sees it finds every returned value in the mirror.
+    struct ReleaseReport {
+        enum class Kind : std::uint8_t { Note, Controller, End };
+        Kind kind = Kind::End;
+        std::int16_t channel = 0; // Note
+        std::int16_t pitch = 0;   // Note
+        Vst::ParamID id = 0;      // Controller
+        double value = 0.0;       // Controller: the default it went back to
+    };
+
+    // One entry of the stop's list of returned controllers.
+    struct ReturnedParam {
+        Vst::ParamID id = 0;
+        double value = 0.0;
     };
 
     // Everything one run uses, allocated on the UI thread at start (FR-029), read-only for the audio and writer threads
     // except the fields each of them owns, freed at the next start.
     struct RunResources {
         ProcessConfig config;
+        std::shared_ptr<const DumpSnapshot> dump; // the dump the run started with (the file comment); ui
         std::int64_t startSample = 0;
         std::uint32_t tailBlocks = 0;
         std::uint32_t run = 0;
@@ -256,10 +300,15 @@ struct ProcessLoop::Impl {
         std::vector<std::uint8_t> foldOrigin;
         std::vector<std::int32_t> foldOrder;
         std::uint64_t foldStamp = 0;
-        // FR-035: the block's applied param entries, handed to the mirror after its process() (audio). Sized to every
+        // FR-035: the block's applied point entries, handed to the mirror after its process() (audio). Sized to every
         // point the block's parameter queues can take, so an applied entry always has a place.
         std::vector<AppliedParam> appliedParams;
         std::size_t appliedParamCount = 0;
+        ControllerTracker controllers; // the parameters controller entries left away from their defaults (audio)
+        // What the stop returned: written by index by the audio thread, read by ui after the join. Room for every member
+        // of `controllers`.
+        std::vector<ReturnedParam> stopReturned;
+        std::size_t stopReturnedCount = 0;
         // PD5: slate signals to the UI thread; the bounded slate log (tests read it after the run) and the slateIds whose
         // signal the full ring did not take (tasks correction 6). The audio thread writes a slot, then its count
         // (release), and only while the count is below the array's size: never wrapped. Readers take the count first.
@@ -277,7 +326,7 @@ struct ProcessLoop::Impl {
 
     explicit Impl(ProcessLoop& loop)
         : owner(loop),
-          releasedRing(std::make_unique<SpscRing<NoteTracker::Released>>(NoteTracker::kReleasedRingCapacity)),
+          releaseRing(std::make_unique<SpscRing<ReleaseReport>>(kReleaseRingCapacity)),
           scratchReleased(std::make_unique<SpscRing<NoteTracker::Released>>(NoteTracker::kReleasedRingCapacity))
     {
     }
@@ -291,6 +340,7 @@ struct ProcessLoop::Impl {
     std::vector<std::unique_ptr<ScheduleBatch>> queue_; // the start queue (FR-143), upload order
     std::uint32_t nextUploadId_ = 1;
     bool acceptingRun_ = false;       // uploads go to the run slots (a run processes and no stop was requested)
+    std::shared_ptr<const DumpSnapshot> runDump_; // ... and the dump that run started with; null while none accepts
     bool starting_ = false;           // a start continuation is between its queue check and its hand-over
     std::int64_t startingSample_ = 0; // ... and its startSample
     std::uint32_t clearedBelow_ = 0;  // run slots below this were cleared whole by schedule.clear
@@ -308,7 +358,8 @@ struct ProcessLoop::Impl {
     std::vector<PendingReply> stopPendings; // under pendingMutex
     std::atomic<bool> processing{false};    // written under pendingMutex (start, the stop's last step)
     std::vector<PendingReply> panicPendings; // ipc only
-    json panicCollected = json::array();     // ipc only
+    json panicNotes = json::array();         // ipc only: what arrived of the panic being reported
+    json panicControllers = json::array();   // ipc only
 
     // ---- ui only
     std::atomic<RunState> runState{RunState::Stopped};
@@ -328,7 +379,7 @@ struct ProcessLoop::Impl {
     std::atomic<bool> panicRequested{false};
     std::atomic<bool> abortRun{false};
     std::atomic<bool> audioDone{true};
-    std::unique_ptr<SpscRing<NoteTracker::Released>> releasedRing;    // audio -> ipc (panic replies)
+    std::unique_ptr<SpscRing<ReleaseReport>> releaseRing;             // audio -> ipc (panic replies)
     std::unique_ptr<SpscRing<NoteTracker::Released>> scratchReleased; // audio only
     std::array<NoteTracker::Released, kMaxReleasedNotes> stopReleased{}; // audio, read by ui after the join
     std::size_t stopReleasedCount = 0;
@@ -434,6 +485,7 @@ struct ProcessLoop::Impl {
         {
             sync::Lock lock(scheduleMutex_);
             acceptingRun_ = false; // later uploads queue for the next start
+            runDump_.reset();
         }
         stopRequested.store(true, std::memory_order_release);
     }
@@ -498,11 +550,11 @@ struct ProcessLoop::Impl {
             if (const std::optional<std::size_t> over =
                     trial.firstOverflow(inUploadOrder, next.blockSize, pointLimit, eventLimit)) {
                 const ScheduleEntry& entry = inUploadOrder[*over];
-                const bool param = entry.kind == ScheduleEntry::Kind::Param;
-                const std::uint32_t limit = param ? pointLimit : eventLimit;
+                const bool point = isPoint(entry.kind);
+                const std::uint32_t limit = point ? pointLimit : eventLimit;
                 return hostError(HostErrorName::BlockCapacityExceeded,
                                  "upload " + std::to_string(batch->uploadId) + " no longer fits: more than " +
-                                     std::to_string(limit) + (param ? " points of one parameter" : " events") +
+                                     std::to_string(limit) + (point ? " points of one parameter" : " events") +
                                      " inside " + std::to_string(next.blockSize) + " consecutive samples",
                                  "/params",
                                  json{{"uploadId", batch->uploadId}, {"index", entry.uploadOrder}, {"limit", limit}});
@@ -560,7 +612,9 @@ struct ProcessLoop::Impl {
     // process.start (UI continuation)
     // ==============================================================================================================
 
-    // Every queued entry against startSample and the current dump (FR-143); on success the dump indices are remapped.
+    // Every queued entry against startSample and the current dump (FR-143); on success the dump indices are remapped. A
+    // controller or a program counts by the parameter its upload resolved it to, which must still be there and writable;
+    // the plugin's mapping is not read again (specs/krate-demo-phase25 FR-004).
     [[nodiscard]] std::optional<HostError> checkQueueLocked(const DumpSnapshot& dump, std::int64_t startSample)
     {
         for (const std::unique_ptr<ScheduleBatch>& batch : queue_) {
@@ -576,16 +630,25 @@ struct ProcessLoop::Impl {
                                       {"loopSample", std::to_string(startSample)}});
             }
             for (const ScheduleEntry& entry : batch->entries) {
-                if (entry.kind == ScheduleEntry::Kind::Param && !dump.indexOf.contains(entry.id))
+                if (!isPoint(entry.kind))
+                    continue;
+                const auto found = dump.indexOf.find(entry.id);
+                if (found == dump.indexOf.end())
                     return hostError(HostErrorName::UnknownParameter,
                                      "upload " + std::to_string(batch->uploadId) + " names parameter " +
                                          std::to_string(entry.id) + ", which the current dump does not list",
                                      "/params/startSample", json{{"id", entry.id}});
+                if (entry.kind != ScheduleEntry::Kind::Param &&
+                    (dump.flags[static_cast<std::size_t>(found->second)] & Vst::ParameterInfo::kIsReadOnly) != 0)
+                    return hostError(HostErrorName::ParameterReadOnly,
+                                     "upload " + std::to_string(batch->uploadId) + " moves parameter " +
+                                         std::to_string(entry.id) + " by MIDI, which is read-only now",
+                                     "/params/startSample");
             }
         }
         for (const std::unique_ptr<ScheduleBatch>& batch : queue_) {
             for (ScheduleEntry& entry : batch->entries) {
-                if (entry.kind == ScheduleEntry::Kind::Param)
+                if (isPoint(entry.kind))
                     entry.dumpIndex = dump.indexOf.at(entry.id);
             }
         }
@@ -696,6 +759,8 @@ struct ProcessLoop::Impl {
         std::unique_ptr<RunResources> next;
         try {
             next = allocate(*component, *processor, config, dumpCount);
+            next->controllers.prepare(dump->ids);
+            next->stopReturned.resize(std::min(dump->ids.size(), ControllerTracker::kMaxMembers));
         } catch (const std::exception& error) {
             failStart(hostError(HostErrorName::InvalidConfiguration,
                                 std::string("the run's buffers cannot be allocated: ") + error.what(), "/params"));
@@ -708,6 +773,7 @@ struct ProcessLoop::Impl {
             return;
         }
         next->wavOpen = true;
+        next->dump = dump;
 
         logCall(owner.log_, "setActive(true)", component->setActive(1u));
         logCall(owner.log_, "setProcessing(true)", processor->setProcessing(1u));
@@ -761,6 +827,7 @@ struct ProcessLoop::Impl {
             clearedBelow_ = 0;
             runCount.store(handed);
             acceptingRun_ = true;
+            runDump_ = dump;
             starting_ = false;
         }
         for (watchedUpTo = 0; watchedUpTo < handed; ++watchedUpTo)
@@ -797,6 +864,13 @@ struct ProcessLoop::Impl {
     // ==============================================================================================================
     // Live points (UI thread, PD6)
     // ==============================================================================================================
+
+    // The index of `id` in the dump the run started with; -1 when the run does not know it (the file comment).
+    static std::int32_t runIndexOf(const RunResources& r, Vst::ParamID id)
+    {
+        const auto found = r.dump->indexOf.find(id);
+        return found != r.dump->indexOf.end() ? found->second : -1;
+    }
 
     static void upsert(std::vector<LivePoint>& points, const LivePoint& point)
     {
@@ -836,9 +910,15 @@ struct ProcessLoop::Impl {
     // Spec B-4: the SDK's parameter flush of the held live points (ivstaudioprocessor.h AudioBusBuffers: "numChannels
     // ... could be set to value '0' when the host wants to flush the parameters (when the plug-in is not processed)").
     // The plugin is set up already (load or the last start); it is left inactive, as a stop leaves it.
+    // Each held point is sent once, by the first flush after it was set (specs/krate-demo-phase25 FR-021), so a capture
+    // between two sets gives them an order in the plugin, which one process() call cannot. All stay held for the start.
     void flushStoppedLive()
     {
-        if (runState.load() != RunState::Stopped || stoppedLive.empty())
+        if (runState.load() != RunState::Stopped)
+            return;
+        const auto unsent = std::count_if(stoppedLive.begin(), stoppedLive.end(),
+                                          [](const LivePoint& point) { return !point.flushed; });
+        if (unsent == 0)
             return;
         PluginSession& session = owner.session_;
         Vst::IComponent* component = session.loaded() ? session.component() : nullptr;
@@ -846,8 +926,10 @@ struct ProcessLoop::Impl {
         if (component == nullptr || processor == nullptr)
             return;
         FixedParameterChanges changes;
-        changes.configure(static_cast<std::int32_t>(stoppedLive.size()), 1);
-        for (const LivePoint& point : stoppedLive) {
+        changes.configure(static_cast<std::int32_t>(unsent), 1);
+        for (LivePoint& point : stoppedLive) {
+            if (std::exchange(point.flushed, true))
+                continue;
             Steinberg::int32 queueIndex = 0;
             Steinberg::int32 pointIndex = 0;
             if (Vst::IParamValueQueue* queue = changes.addParameterData(point.id, queueIndex); queue != nullptr)
@@ -865,7 +947,7 @@ struct ProcessLoop::Impl {
         logCall(owner.log_, "setProcessing(true)", processor->setProcessing(1u));
         logCall(owner.log_, "process(parameter flush)", processor->process(data));
         deactivate(*component, *processor);
-        owner.log_.line("parameter_flush", json{{"points", stoppedLive.size()}});
+        owner.log_.line("parameter_flush", json{{"points", unsent}});
     }
 
     void dropStoppedLive(const char* reason)
@@ -878,13 +960,14 @@ struct ProcessLoop::Impl {
 
     void enqueueLive(std::int32_t dumpIndex, Vst::ParamID id, double value, Origin origin)
     {
-        const LivePoint point{.dumpIndex = dumpIndex, .id = id, .value = value,
-                              .origin = origin == Origin::Plugin ? kOriginPlugin : kOriginHost};
+        LivePoint point{.dumpIndex = dumpIndex, .id = id, .value = value,
+                        .origin = origin == Origin::Plugin ? kOriginPlugin : kOriginHost};
         // Stopped, or a stop requested (its blocks are the run's last): the first block of the next start (FR-143).
         if (runState.load() != RunState::Running || stopRequested.load(std::memory_order_acquire) || res == nullptr) {
             upsert(stoppedLive, point);
             return;
         }
+        point.dumpIndex = runIndexOf(*res, id);
         pushLive(point);
     }
 
@@ -900,6 +983,7 @@ struct ProcessLoop::Impl {
             return std::nullopt;
         }
         RunResources& r = *res;
+        point.dumpIndex = runIndexOf(r, id);
         point.ack = ++liveAckNext;
         const auto slot = static_cast<std::size_t>(point.ack) & r.liveAckMask;
         for (;;) {
@@ -1088,6 +1172,9 @@ struct ProcessLoop::Impl {
         json released = json::array();
         for (std::size_t i = 0; i < stopReleasedCount; ++i)
             released.push_back(json{{"channel", stopReleased[i].channel}, {"note", stopReleased[i].pitch}});
+        json returned = json::array();
+        for (std::size_t i = 0; i < r.stopReturnedCount; ++i)
+            returned.push_back(json{{"id", r.stopReturned[i].id}, {"value", r.stopReturned[i].value}});
         const json result{
             {"steps", json::array({json{{"step", "note_offs"}, {"thread", sync::roleName(noteOffRole.load())}},
                                    json{{"step", "tail_blocks"}, {"thread", sync::roleName(tailRole.load())}},
@@ -1100,7 +1187,8 @@ struct ProcessLoop::Impl {
             {"wavFrames", wavFrames.load(std::memory_order_acquire)},
             {"wavRingOverflows", r.ring->overflows()},
             {"mirrorOverflows", mirror.overflows()},
-            {"releasedNotes", std::move(released)}};
+            {"releasedNotes", std::move(released)},
+            {"returnedControllers", std::move(returned)}};
 
         // The run's batches retire: every entry was applied or dropped (FR-143).
         mirror.unwatchAll();
@@ -1113,6 +1201,7 @@ struct ProcessLoop::Impl {
                 runSlots[slot].reset();
             clearedBelow_ = 0;
             acceptingRun_ = false;
+            runDump_.reset();
             rebuildLedgerLocked(); // the start queue's uploads made while stopping
         }
 
@@ -1195,6 +1284,7 @@ struct ProcessLoop::Impl {
         context.sampleRate = config_.sampleRate;
         if (acceptingRun_) {
             context.loopSample = loopSampleLocked();
+            context.runDump = runDump_;
         } else if (starting_ && params.is_object()) {
             // A start is between its queue check and its hand-over: what it would refuse is refused here.
             const auto base = params.find("baseSample");
@@ -1307,32 +1397,45 @@ struct ProcessLoop::Impl {
         markStopRequested();
     }
 
-    void completePanics(const json& released)
+    // Answers every waiting panic from the UI thread, after a mirror drain: the edit controller then has the returned
+    // values (specs/krate-demo-phase25 FR-010). When the run has ended meanwhile, its final drain has done that.
+    void completePanics(json released, json returned)
     {
+        {
+            sync::Lock lock(scheduleMutex_);
+            rebuildLedgerLocked(); // the panic dropped every slot below panicAdoptedUpTo
+        }
         if (panicPendings.empty())
-            return;
-        for (const PendingReply& pending : panicPendings)
-            complete(pending, Outcome<json>::success(json{{"released", released}}));
-        panicPendings.clear();
-        sync::Lock lock(scheduleMutex_);
-        rebuildLedgerLocked(); // the panic dropped every slot below panicAdoptedUpTo
+            return; // a repeated panic's own lists, nobody waits for them
+        const json result{{"released", std::move(released)}, {"returnedControllers", std::move(returned)}};
+        owner.dispatcher_.post([this, result, pendings = std::exchange(panicPendings, {})] {
+            drainOnUi(false);
+            for (const PendingReply& pending : pendings)
+                complete(pending, Outcome<json>::success(result));
+        });
     }
 
     void pollOnIpc()
     {
-        NoteTracker::Released note{};
-        while (releasedRing->tryPop(note)) {
-            if (!note.endMarker) {
-                panicCollected.push_back(json{{"channel", note.channel}, {"note", note.pitch}});
-                continue;
+        ReleaseReport report{};
+        while (releaseRing->tryPop(report)) {
+            switch (report.kind) {
+            case ReleaseReport::Kind::Note:
+                panicNotes.push_back(json{{"channel", report.channel}, {"note", report.pitch}});
+                break;
+            case ReleaseReport::Kind::Controller:
+                panicControllers.push_back(json{{"id", report.id}, {"value", report.value}});
+                break;
+            case ReleaseReport::Kind::End:
+                completePanics(std::exchange(panicNotes, json::array()), std::exchange(panicControllers, json::array()));
+                break;
             }
-            const json released = std::exchange(panicCollected, json::array());
-            completePanics(released); // no pending: a repeated panic's own list, nobody waits for it
         }
-        // The audio thread returned without taking the request (the stop's last block had passed): nothing sounds.
+        // The audio thread returned without taking the request (the stop's last block had passed): nothing sounds, and
+        // the stop has returned the controllers.
         if (!panicPendings.empty() && audioDone.load(std::memory_order_acquire) &&
             panicRequested.exchange(false, std::memory_order_acq_rel))
-            completePanics(json::array());
+            completePanics(json::array(), json::array());
     }
 
     // ==============================================================================================================
@@ -1456,16 +1559,28 @@ struct ProcessLoop::Impl {
     }
 
     // FR-035: the mirror push, then the transition's completion flag (release, after the push), then the applied count
-    // (release: drainOnUi reads the counts before it drains, so every counted entry is in the mirror).
+    // (release: drainOnUi reads the counts before it drains, so every counted entry is in the mirror). A returned
+    // controller belongs to no batch.
     void handToMirror(const AppliedParam& held) noexcept
     {
         mirror.pushFromAudio(held.entry);
+        if (held.batch == nullptr)
+            return;
         if (held.completes >= 0)
             held.batch->transitionApplied[static_cast<std::size_t>(held.completes)].store(1, std::memory_order_release);
         held.batch->appliedCount.fetch_add(1, std::memory_order_release);
     }
 
-    // FR-035: after the block's process() has returned, its applied param entries in the order they were applied.
+    // FR-035: keeps an applied point until the block's process() has returned.
+    void holdForProcess(RunResources& r, const AppliedParam& held) noexcept
+    {
+        if (r.appliedParamCount < r.appliedParams.size())
+            r.appliedParams[r.appliedParamCount++] = held;
+        else
+            handToMirror(held); // unreachable: sized to every point the block's queues can take
+    }
+
+    // FR-035: after the block's process() has returned, its applied point entries in the order they were applied.
     void handHeldParamsToMirror(RunResources& r) noexcept
     {
         for (std::size_t i = 0; i < r.appliedParamCount; ++i)
@@ -1486,7 +1601,7 @@ struct ProcessLoop::Impl {
         record.offset = offset;
         record.uploadId = batch.uploadId;
         bool ok = false;
-        // FR-035: an applied param entry's mirror push, completion flag and applied count wait for the block's process().
+        // FR-035: an applied point entry's mirror push, completion flag and applied count wait for the block's process().
         AppliedParam held{};
         bool heldForProcess = false;
 
@@ -1587,6 +1702,36 @@ struct ProcessLoop::Impl {
             ok = true;
             break;
         }
+        case ScheduleEntry::Kind::ControlChange:
+        case ScheduleEntry::Kind::PitchBend:
+        case ScheduleEntry::Kind::ChannelPressure:
+        case ScheduleEntry::Kind::ProgramChange: {
+            // A parameter point like Param's (specs/krate-demo-phase25 FR-005, FR-007); it belongs to no transition.
+            // A controller is delivered only when a panic or a stop can return it (FR-009); a program is never returned.
+            const bool controller = isController(entry.kind);
+            if (controller && !r.controllers.canTrack(entry.dumpIndex, entry.id))
+                break;
+            FixedParamValueQueue* queue = r.params.queueFor(entry.id, entry.dumpIndex);
+            Steinberg::int32 index = 0;
+            ok = queue != nullptr && queue->addPoint(offset, entry.value, index) == Steinberg::kResultTrue;
+            if (!ok)
+                break;
+            if (controller)
+                r.controllers.applied(entry.dumpIndex, entry.value, entry.restValue);
+            record.kind = kAudioLogApplyController;
+            record.id = entry.id;
+            record.v = entry.value;
+            record.transition = packControllerLog({.kind = controllerLogKindOf(entry.kind),
+                                                   .controller = entry.controller,
+                                                   .channel = entry.channel,
+                                                   .number = entry.number});
+            pushRecord(record);
+            held.entry = MirrorEntry{.sample = applied, .block = block, .dumpIndex = entry.dumpIndex, .id = entry.id,
+                                     .value = entry.value, .uploadId = batch.uploadId, .transition = entry.transition};
+            held.batch = &batch;
+            heldForProcess = true;
+            break;
+        }
         }
 
         SlotState* extra = slotStateOf(r, batch);
@@ -1596,14 +1741,13 @@ struct ProcessLoop::Impl {
                     extra->firstApplied.store(applied, std::memory_order_relaxed);
                 extra->lastApplied.store(applied, std::memory_order_relaxed);
             }
-            if (!heldForProcess)
-                batch.appliedCount.fetch_add(1, std::memory_order_release);
-            else if (r.appliedParamCount < r.appliedParams.size())
-                r.appliedParams[r.appliedParamCount++] = held;
+            if (heldForProcess)
+                holdForProcess(r, held);
             else
-                handToMirror(held); // unreachable: sized to every point the block's queues can take
+                batch.appliedCount.fetch_add(1, std::memory_order_release);
         } else {
-            // The queue or the event list refused it (capacity): reported as a mismatch, counted as dropped.
+            // The queue or the event list refused it (capacity), or the tracker a controller it could not return:
+            // reported as a mismatch, counted as dropped.
             if (extra != nullptr)
                 extra->mismatches.fetch_add(1, std::memory_order_relaxed);
             batch.droppedCount.fetch_add(1, std::memory_order_release);
@@ -1616,7 +1760,7 @@ struct ProcessLoop::Impl {
         FixedParamValueQueue* queue = r.params.queueFor(id, dumpIndex);
         Steinberg::int32 index = 0;
         if (queue == nullptr || queue->addPoint(0, value, index) != Steinberg::kResultTrue)
-            return; // impossible: PD5 keeps one point of every parameter's queue for it
+            return; // PD5 keeps one point of every queue for it; only a parameter the run does not know can find none
         AudioLogRecord record{};
         record.tNs = startNs;
         record.kind = kAudioLogLivePoint;
@@ -1666,7 +1810,7 @@ struct ProcessLoop::Impl {
     }
 
     // A panic or the stop's note-offs: a noteOff per sounding note at offset 0 (FR-054), one panic record each; the
-    // released notes go to the panic reply (ring, then the end marker) or to the stop reply.
+    // released notes go to the panic reply (the ring) or to the stop reply.
     void releaseNotes(RunResources& r, ReleaseTo to, std::int64_t blockStart, std::int64_t block,
                       std::int64_t startNs) noexcept
     {
@@ -1687,13 +1831,46 @@ struct ProcessLoop::Impl {
             record.transition = static_cast<std::uint32_t>(note.channel);
             pushRecord(record);
             if (to == ReleaseTo::Panic)
-                static_cast<void>(releasedRing->tryPush(note)); // capacity: every note plus the marker
+                static_cast<void>(releaseRing->tryPush(ReleaseReport{
+                    .kind = ReleaseReport::Kind::Note, .channel = note.channel, .pitch = note.pitch}));
             else if (stopReleasedCount < stopReleased.size())
                 stopReleased[stopReleasedCount++] = note;
         }
-        if (to == ReleaseTo::Panic)
-            static_cast<void>(releasedRing->tryPush(NoteTracker::Released{.channel = 0, .pitch = 0,
-                                                                          .endMarker = true}));
+    }
+
+    // Beside releaseNotes, in the same block (specs/krate-demo-phase25 FR-010): every parameter a controller entry left
+    // away from its default gets the exact default at offset 0, after a live point of this block when there is one. It
+    // goes to the mirror like an applied entry, and to the panic reply (the ring) or the stop reply. The schedule was
+    // dropped first, so at most one point is in the queue and a queue holds at least 6 (process_config.cpp kMinPoints).
+    void returnControllers(RunResources& r, ReleaseTo to, std::int64_t blockStart, std::int64_t block,
+                           std::int64_t startNs) noexcept
+    {
+        r.controllers.releaseAll([&](std::int32_t runIndex, Vst::ParamID id, double rest) noexcept {
+            FixedParamValueQueue* queue = r.params.queueFor(id, runIndex);
+            Steinberg::int32 index = 0;
+            if (queue == nullptr || queue->addPoint(0, rest, index) != Steinberg::kResultTrue)
+                return; // not delivered, so not reported as returned
+            AudioLogRecord record{};
+            record.tNs = startNs;
+            record.kind = kAudioLogReturnController;
+            record.run = r.run;
+            record.block = block;
+            record.a = blockStart;
+            record.b = blockStart;
+            record.offset = 0;
+            record.id = id;
+            record.v = rest;
+            pushRecord(record);
+            AppliedParam held{};
+            held.entry = MirrorEntry{.sample = blockStart, .block = block, .dumpIndex = runIndex, .id = id,
+                                     .value = rest, .uploadId = 0, .transition = 0};
+            holdForProcess(r, held);
+            if (to == ReleaseTo::Panic)
+                static_cast<void>(releaseRing->tryPush(
+                    ReleaseReport{.kind = ReleaseReport::Kind::Controller, .id = id, .value = rest}));
+            else if (r.stopReturnedCount < r.stopReturned.size())
+                r.stopReturned[r.stopReturnedCount++] = ReturnedParam{.id = id, .value = rest};
+        });
     }
 
     static void runProcess(RunResources& r, std::int64_t blockStart) noexcept
@@ -1820,15 +1997,18 @@ struct ProcessLoop::Impl {
             if (void (*afterFold)() = testSeams().onAfterLiveFold.load(std::memory_order_acquire); afterFold != nullptr)
                 afterFold();
             bool progressed = false;
-            if (panicRequested.exchange(false, std::memory_order_acq_rel)) {
+            const bool panicking = panicRequested.exchange(false, std::memory_order_acq_rel);
+            if (panicking) {
                 progressed = r.cursor.dropAll() > 0 || progressed; // FR-054: every unapplied entry
                 panicAdoptedUpTo.store(r.adopted, std::memory_order_release);
                 releaseNotes(r, ReleaseTo::Panic, blockStart, k, startNs);
+                returnControllers(r, ReleaseTo::Panic, blockStart, k, startNs);
             }
             if (stopping) {
                 progressed = r.cursor.dropAll() > 0 || progressed; // the run ends: nothing more is applied
                 if (noteOffBlock) {
                     releaseNotes(r, ReleaseTo::Stop, blockStart, k, startNs);
+                    returnControllers(r, ReleaseTo::Stop, blockStart, k, startNs);
                     noteOffRole.store(role, std::memory_order_relaxed);
                 }
             } else {
@@ -1841,6 +2021,8 @@ struct ProcessLoop::Impl {
 
             runProcess(r, blockStart);
             handHeldParamsToMirror(r); // FR-035: after the block that carried them has been processed
+            if (panicking)
+                static_cast<void>(releaseRing->tryPush(ReleaseReport{.kind = ReleaseReport::Kind::End}));
             // After the hand-off, so a drain that read the counts before it posts another one (PD8).
             if (progressed)
                 progress.fetch_add(1, std::memory_order_release);
@@ -2056,6 +2238,16 @@ std::vector<SlateSignal> ProcessLoop::slateLog() const
 std::uint32_t ProcessLoop::slateLogOverflow() const noexcept
 {
     return impl_->res != nullptr ? impl_->res->slateLogOverflow.load(std::memory_order_relaxed) : 0;
+}
+
+std::size_t ProcessLoop::livePointsWaiting() const noexcept
+{
+    return impl_->res != nullptr && impl_->res->live != nullptr ? impl_->res->live->sizeApprox() : 0;
+}
+
+bool ProcessLoop::stopRequested() const noexcept
+{
+    return impl_->stopRequested.load(std::memory_order_acquire);
 }
 
 void ProcessLoop::audioMain()
