@@ -37,7 +37,7 @@ The plan calls itself an initial architecture proposal, written to give a coding
 detailed software roadmap, investigate implementation options and plan an initial prototype. This file is that
 roadmap; the investigations are Phases 1 and 3 and the plan stage of every phase.
 
-Six parts, 25 phases (numbered 1 to 26; number 21 is not used). Part A proves the risky assumptions (the plan's
+Six parts, 26 phases (numbered 1 to 27; number 21 is not used). Part A proves the risky assumptions (the plan's
 Milestone 1 and the addendum's mandatory proof of concept). Parts B to D build the first prototype for one plugin,
 with the input format first. Part E generalises to the other plugins. Part F is production quality. Each phase is sized to become one spec
 (`specs/krate-demo-phase<N>/`) with its own tests and evaluation criteria, and each is buildable and testable on
@@ -602,7 +602,7 @@ Against the plan's illustrative layout: `source/manual.html` and `documentation/
 This roadmap is the input of the phase workflow `.claude/workflows/krate-demo-phase.js`, cloned from
 `.claude/workflows/krate-manager-phase.js`.
 
-- `ROADMAP` = `specs/Krate-demo-roadmap.md`; spec slug = `krate-demo-phase<N>`, N an integer from 1 to 26 other
+- `ROADMAP` = `specs/Krate-demo-roadmap.md`; spec slug = `krate-demo-phase<N>`, N an integer from 1 to 27 other
   than 21; artifacts in `specs/krate-demo-phase<N>/`; `APP_DIR` = `apps/krate-demo` (Q10).
 - The `roadmap` and `roadmap-encode` stages are done: this file exists and carries the rulings, and "Open Questions"
   is empty. Per phase: `specify` → user grill → `plan` → user review → `build` → the lanes no agent runs → `verify`.
@@ -1864,9 +1864,12 @@ example and the check.
 Components:
 - 🆕 The seven formats: product overview / introduction; full feature walkthrough; individual feature deep dive;
   preset showcase; sound-design tutorial; short promotional clip; new-version feature update. Each gets a
-  `demoType` value in the schema, a structure template and a duration range in `AUTHORING.md` (the plan's "planner
-  guidance", addressed to the author), an example file in the pack, and a validator rule that holds a file to the
-  duration range of the type it declares.
+  `demoType` value in the schema, a structure template in `AUTHORING.md` (the plan's "planner guidance", addressed to
+  the author) and an example file in the pack. **No type has a length limit (user ruling, 2026-12-27):** "I don't think we
+  need fixed limits to the length. The only thing that dictates the length is the time needed to communicate the tutorial
+  subject to the audience. Of course the aim is to be efficient, but we don't need hard limits." The author is told to be as
+  brief as the subject allows; no rule judges the length, and the general maximum of 10 minutes for a file goes too. A
+  publishing preset keeps the maximum length of its destination.
 - 🆕 **Talk, then listen (user, 2026-12-26, after watching the Phase 16 video).** The pace of that video suits a quick
   overview. In the in-depth formats (feature deep dive, sound-design tutorial) the voice describes a function and then
   pauses, the synth plays alone, and only then the voice goes on, so that the resulting sound gets the emphasis. The
@@ -1886,8 +1889,8 @@ Components:
   social distribution.
 
 Measurable outcomes (for SCs):
-- Each of the seven formats has its template and an example file that validates for Profundum and meets the
-  format's duration range; a file that declares a type and misses its range is rejected with the rule ID.
+- Each of the seven formats has its template and an example file that validates for Profundum; a file of any type and any
+  length that its segments can hold is accepted (user ruling, 2026-12-27).
 - For each format an LLM, given the pack and the manual, produces a file that validates within five paste-back
   rounds (authoring trials, recorded under `specs/krate-demo/trials/`).
 - One recording set exports under two publishing presets with the right resolution, frame rate, aspect ratio and
@@ -1999,6 +2002,53 @@ Measurable outcomes (for SCs):
 
 Does NOT: replace the user's review of the video. The application never publishes (Q9, S4).
 
+### Phase 27: Every Editor Window on Its Own
+
+**Spec:** `krate-demo-phase27`
+
+*A roadmap addition, ruled in by the user on 2026-12-27.* The user's words: "Yes, all seven, make this a separate phase 27, try to
+find a generic solution to these kinds of bugs that can be shared across plugins and instances. This sounds like something that
+calls for a well thought out generic strategy. Also, try to create linting rules that detect this type of bug, if possible."
+
+The bug class: a host may open two editor windows of one plugin instance, and both share one controller. A controller that keeps
+one pointer to "the" view, one listener or one timer drives the window that opened last, freezes the other one, or frees what the
+other one still uses. Found on this branch in all nine plugins: the preset browser, and crashes in Disrumpo and Gradus (commits
+`089fc1c0c`, `1dc43ed35`). Still open: frozen displays in Iterum, Disrumpo, Ruinae, Innexus, Gradus, Membrum and Vorago after one
+of two windows closes.
+
+**This phase changes the published plugins.** It is no part of the Krate Demo application, so the ruling "Windows only" does not
+reach it: its code and its tests are plain portable C++ / VSTGUI for Windows, macOS and Linux, as every plugin change in this repo.
+
+Components:
+- 🆕 The strategy, decided in the spec before any plugin changes: what may live once per controller (parameters, state, data that
+  arrives from the processor), what must live once per window (views, listeners, timers, popups, selection), and what may never be
+  shared between plugin instances (a mutable static or global). It names one owner and one lifetime for each kind.
+- 🔶 One shared solution in `plugins/shared/`, built on what is there: `PerEditorViews` (`plugins/shared/src/ui/per_editor_views.h`),
+  which Seraphis and Profundum use throughout and Gradus and Disrumpo in part. A plugin declares its views; it writes no
+  bookkeeping of its own.
+- 🔶 The seven plugins move to it: Iterum, Disrumpo, Ruinae (about 60 cached views), Innexus, Gradus, Membrum and Vorago. Seraphis
+  and Profundum are brought to the final form where it differs from theirs.
+- 🆕 A shared test probe, called by every plugin's editor tests, that opens two windows on one controller, closes either one first,
+  and checks that every live view of the remaining window still follows parameters, state and processor data. A second case covers
+  two instances of one plugin.
+- 🆕 Lint rules that find the bug class in source text, for all plugins and for a new plugin from its first push: for example a raw view
+  pointer as a controller member outside the shared solution, a listener or timer that is replaced when a second window opens, a
+  pointer cleared in `willClose` without a look at which editor closes, a mutable static in UI code. Each rule has a self-test
+  with a planted defect. The spec says which parts of the class no lint can see, and the probe covers those.
+- 🔶 The rules of the root `CLAUDE.md` ("per-window views") and of the `vst-guide` skill describe the final form.
+
+Measurable outcomes (for SCs):
+- The probe is green in all nine plugins, and red on the unfixed code of each of the seven.
+- The lints run in CI and in the commit gate; their baseline is empty at the end of the phase.
+- No crash, no use of freed memory (AddressSanitizer run over the editor tests) in any order of opening and closing two windows.
+- The "nothing else moved" set holds for each plugin: no parameter, no state byte, no `process()`, no `editor.uidesc` change
+  that the spec does not name, screenshots unchanged, pluginval at strictness 5.
+- Each fix is listed under `[Unreleased]` in its plugin's changelog; no version changes.
+
+Does NOT: add a feature, change the look of an editor, or change the Presentation API.
+
+Order: after Phase 18 is closed (it changes `plugins/`), and before Phases 19 and 20, which add per-window code to the same plugins.
+
 ## Dependency Graph
 
 Each phase with what it needs, in layers. A phase can start when everything in its brackets is done; phases in one
@@ -2017,7 +2067,8 @@ layer do not depend on each other.
            23  Visual emphasis [12, 15, 16]               24  Graphical editor [16]
            26  Quality checks [16]
  Layer 8   18  Second plugin onboarding [16, 17]
- Layer 9   19  Remaining instruments [17, 18]             20  Effects, audio input [5, 17, 18]
+           27  Every editor window on its own [17, 18]
+ Layer 9   19  Remaining instruments [17, 18, 27]         20  Effects, audio input [5, 17, 18, 27]
 ```
 
 Edges (the authoritative form):
@@ -2040,13 +2091,14 @@ Edges (the authoritative form):
 | 16 | 8, 10, 12, 14, 15 |
 | 17 | 11, 13 |
 | 18 | 16, 17 |
-| 19 | 17, 18 |
-| 20 | 5, 17, 18 |
+| 19 | 17, 18, 27 |
+| 20 | 5, 17, 18, 27 |
 | 22 | 8, 16 |
 | 23 | 12, 15, 16 |
 | 24 | 16 |
 | 25 | 5, 7 |
 | 26 | 16 |
+| 27 | 17, 18 |
 
 **Parallelism.** Three tracks run side by side until Phase 12: the host track (1 → 5 → 9 → 10), the contract track
 (2 → 3 → 11) and the format track (4 → 6 → 7 → 8). They touch at the points the table names: Phase 6 needs the

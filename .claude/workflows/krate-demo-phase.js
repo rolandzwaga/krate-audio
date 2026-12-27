@@ -37,7 +37,7 @@
 export const meta = {
   name: 'krate-demo-phase',
   description: 'Speckit-style pipeline for one Krate Demo roadmap phase (the application that replays an LLM-written demonstration file on a real plugin and produces a video): specify (spec→challenge→clarify-scan), plan (encode grill answers→plan→challenge→tasks), build (implement→gate→comply), verify (comply again after the lanes that need the user). Adversarial agents check every artifact; the user is grilled between specify and plan. Nothing commits.',
-  whenToUse: 'When building a phase of Krate Demo from specs/Krate-demo-roadmap.md (phases 1 to 26 except 21, which was removed; Windows only: apps/krate-demo, the demo host, the plugin-side Presentation API). Flow per phase N: (1) run args {phase: N, stage: "specify"} — returns clarification questions; (2) the MAIN LOOP grills the user (grill-me skill) until every question is resolved; (3) run {phase: N, stage: "plan", clarifications: {...answers...}}; (4) the user reviews spec/plan/tasks; (5) run {phase: N, stage: "build"}; (6) if it returns AWAITING_MAIN_LOOP_LANES, the main loop runs the lanes in specs/krate-demo-phase<N>/evidence/lanes.md (asking the user first where a lane says so), then runs {phase: N, stage: "verify"}. Artifacts land in specs/krate-demo-phase<N>/. Nothing commits, nothing pushes.',
+  whenToUse: 'When building a phase of Krate Demo from specs/Krate-demo-roadmap.md (phases 1 to 27 except 21, which was removed; Windows only: apps/krate-demo, the demo host, the plugin-side Presentation API; phase 27 changes the published plugins on all three OSes). Flow per phase N: (1) run args {phase: N, stage: "specify"} — returns clarification questions; (2) the MAIN LOOP grills the user (grill-me skill) until every question is resolved; (3) run {phase: N, stage: "plan", clarifications: {...answers...}}; (4) the user reviews spec/plan/tasks; (5) run {phase: N, stage: "build"}; (6) if it returns AWAITING_MAIN_LOOP_LANES, the main loop runs the lanes in specs/krate-demo-phase<N>/evidence/lanes.md (asking the user first where a lane says so), then runs {phase: N, stage: "verify"}. Artifacts land in specs/krate-demo-phase<N>/. Nothing commits, nothing pushes.',
   phases: [
     { title: 'Specify', detail: 'spec.md with FR/SC from the roadmap phase and the source-plan sections it carries', model: 'opus' },
     { title: 'Challenge Spec', detail: 'parallel skeptics + bounded revision loop', model: 'opus' },
@@ -68,8 +68,8 @@ const STAGES = ['specify', 'plan', 'build', 'verify']
 const stage = A.stage
 if (!STAGES.includes(stage)) throw new Error(`args.stage must be one of ${STAGES.join(', ')}, got: ${JSON.stringify(stage)}. Usage: {phase: 1, stage: "specify"|"plan"|"build"|"verify", clarifications?: {...}}`)
 const phaseNum = A.phase
-if (!(Number.isInteger(phaseNum) && phaseNum >= 1 && phaseNum <= 26 && phaseNum !== 21)) {
-  throw new Error(`args.phase must be an integer roadmap phase number from 1 to 26 other than 21 (removed: Krate Demo is Windows-only), got: ${JSON.stringify(phaseNum)}. Usage: {phase: 1, stage: "specify"|"plan"|"build"|"verify", clarifications?: {...}}`)
+if (!(Number.isInteger(phaseNum) && phaseNum >= 1 && phaseNum <= 27 && phaseNum !== 21)) {
+  throw new Error(`args.phase must be an integer roadmap phase number from 1 to 27 other than 21 (removed: Krate Demo is Windows-only), got: ${JSON.stringify(phaseNum)}. Usage: {phase: 1, stage: "specify"|"plan"|"build"|"verify", clarifications?: {...}}`)
 }
 // args.unblock: task ids whose cached status "blocked" has been RULED ON by the user (the decision is recorded in
 // spec/plan/tasks). On a resume those results are treated as done so the stage continues past the stop.
@@ -187,6 +187,10 @@ the full list and binds as a whole):
 - Platform: Krate Demo is a Windows application (user ruling 2026-12-15). Nothing is planned, built, tested, hosted or
   captured on macOS, Linux or in WSL for it. Code compiled into the product plugins (plugins/shared, plugins/<p>) stays
   plain portable C++ because those plugins ship on three OSes and their own CI builds them; that is never a Krate Demo SC.
+  EXCEPTION: Phase 27 changes the published plugins and is no part of the application. Its code, tests and lints are
+  portable for Windows, macOS and Linux; agents still build and test on Windows only, and what the other two show is
+  pending-ci on the roadmap pull request. Any reviewer lens below that flags a macOS or Linux requirement does not apply
+  to Phase 27.
 - CI runs only on the single roadmap-wide pull request into main, which the user opens. The main loop commits.
 - One heavy job at a time on this machine, capped.
 
