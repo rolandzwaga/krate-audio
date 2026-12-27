@@ -430,6 +430,21 @@ jobs:
             echo "::error title=metadata profundum::a Profundum metadata catalog case failed"; exit 1
           fi
 
+      # The Seraphis catalog against its committed snapshot, built installs-OFF above (specs/krate-demo-phase18 plan
+      # section 8.3).
+      - name: metadata seraphis
+        working-directory: apps/krate-demo
+        shell: bash
+        env:
+          KRATE_DEMO_HOST_EXE: ${{ github.workspace }}/build/bin/krate_demo_host.exe
+          KRATE_DEMO_SERAPHIS_VST3: ${{ github.workspace }}/build/VST3/Release/Seraphis.vst3
+        run: |
+          if npm run test:host -- tests/host-real/metadata-seraphis.test.ts; then
+            echo "::notice title=metadata seraphis::the Seraphis metadata catalog cases passed on the real demo host"
+          else
+            echo "::error title=metadata seraphis::a Seraphis metadata catalog case failed"; exit 1
+          fi
+
       - name: Upload shard log
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

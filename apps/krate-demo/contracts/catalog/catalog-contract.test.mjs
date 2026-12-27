@@ -2,13 +2,16 @@
 // half and SC-003; plan specs/krate-demo-phase8/plan.md PD5 and section 4 ("Catalog contract fixtures").
 // fixtures/valid/example-catalog.json passes, and so does example-catalog-pronunciation.json, the same catalog with the
 // optional pronunciation list (specs/krate-demo-phase14/spec.md FR-040), and example-catalog-elements.json, the same
-// catalog with the optional elements, highlightStyles and maxHighlights (specs/krate-demo-phase12/spec.md FR-030).
+// catalog with the optional elements, highlightStyles and maxHighlights (specs/krate-demo-phase12/spec.md FR-030), and
+// example-catalog-covered.json, the elements catalog with an element an expanded panel covers
+// (specs/krate-demo-phase18/spec.md FR-015).
 // Every fixtures/invalid/*.json fails with
 // exactly the [keyword, instancePath] pairs fixtures/invalid/index.json names for it: one file per required member
 // removed (15), one per forbidden member (vstId, index, x, y, width, height, path) planted at the top level, in
-// parameters[0] and in presets[0] (21), schema-version-2.json, pronunciation-without-sayAs.json, and four over the
+// parameters[0] and in presets[0] (21), schema-version-2.json, pronunciation-without-sayAs.json, four over the
 // elements catalog: planted-x-element.json, element-label-for-name.json (the presentation schema's own member name),
-// element-default-unknown-member.json and max-highlights-zero.json.
+// element-default-unknown-member.json and max-highlights-zero.json, and two over the covered catalog:
+// covered-empty.json and covered-duplicate.json.
 // Run, no network: npm run test:contracts (from apps/krate-demo).
 // Built-ins only (node:test, node:assert/strict, node:fs, node:path, node:module) and the package's own Ajv.
 
@@ -33,8 +36,9 @@ const REFERENCED_SCHEMAS = [
   'validation-report/validation-report.schema.json',
 ];
 
-const VALID_FILES = ['example-catalog-elements.json', 'example-catalog-pronunciation.json', 'example-catalog.json'];
-const INVALID_COUNT = 42;
+const VALID_FILES = ['example-catalog-covered.json', 'example-catalog-elements.json', 'example-catalog-pronunciation.json',
+  'example-catalog.json'];
+const INVALID_COUNT = 44;
 
 /** The members a catalog may leave out: every other one is required. */
 const OPTIONAL_MEMBERS = ['pronunciation', 'elements', 'highlightStyles', 'maxHighlights'];
@@ -106,6 +110,14 @@ test('example-catalog-elements.json has a selected tab, an expanded panel and a 
   assert.ok(elements.some((e) => e.parent !== undefined && ids.has(e.parent)));
   assert.ok(highlightStyles.length > 0);
   assert.ok(maxHighlights >= 1);
+});
+
+test('example-catalog-covered.json has an element that an expandable panel outside it covers', () => {
+  const { elements } = readJson(path.join(VALID_DIR, 'example-catalog-covered.json'));
+  const covered = elements.filter((e) => e.coveredWhileExpanded !== undefined);
+  assert.deepEqual(covered.map((e) => e.coveredWhileExpanded), [['env.envelope_panel']]);
+  assert.ok(elements.some((e) => e.id === 'env.envelope_panel' && e.actions.includes('expand')));
+  assert.notEqual(covered[0].parent, 'env.envelope_panel');
 });
 
 test('a plugin without a presentation schema: elements [] with neither highlight member is valid', () => {

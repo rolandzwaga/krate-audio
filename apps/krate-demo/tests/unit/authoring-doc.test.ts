@@ -145,6 +145,7 @@ const ELEMENT_PATHS = [
   "elements[].default",
   "elements[].default.selected",
   "elements[].default.expanded",
+  "elements[].coveredWhileExpanded",
   "highlightStyles",
   "maxHighlights",
 ];
@@ -314,6 +315,19 @@ const LITERALS: readonly RequiredLiteral[] = [
     heading: "Reading catalog.json",
     place: { kind: "prose", sub: ELEMENTS_HEADING },
     text: "An element on a tab that is not selected, or in a collapsed panel, cannot be used before that is changed",
+  },
+  // Phase 18 FR-016: an open panel that covers an element.
+  {
+    name: "the covered-element point",
+    heading: "Reading catalog.json",
+    place: { kind: "prose", sub: ELEMENTS_HEADING },
+    text: "An element with `coveredWhileExpanded` cannot be used while one of the panels it lists is expanded",
+  },
+  {
+    name: "the collapse-first point",
+    heading: "Reading catalog.json",
+    place: { kind: "prose", sub: ELEMENTS_HEADING },
+    text: "Collapse that panel first",
   },
   {
     name: "the highlightStyles point",

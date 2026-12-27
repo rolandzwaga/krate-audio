@@ -203,6 +203,53 @@ describe('readSidecar: the pronunciation list (Phase 14 FR-038, SC-014)', () => 
   });
 });
 
+// Phase 18 FR-010, SC-004 (specs/krate-demo-phase18/tasks.md T020).
+describe('readSidecar: the covered elements (Phase 18 FR-010, SC-004)', () => {
+  const tmp = useTempDir('krate-demo-p18-sidecar-');
+
+  type Covered = NonNullable<Sidecar['coveredElements']>;
+  const FIRST = { panelId: 'env.drawer_panel', elementIds: ['osc.wave_popup', 'osc.level_control'] };
+  const SECOND = { panelId: 'mod.matrix_panel', elementIds: ['lfo.rate_control'] };
+
+  function read(name: string, sidecar: Sidecar): ReturnType<typeof readSidecar> {
+    const file = path.join(tmp.path, name, 'demo', 'metadata.json');
+    writeJsonFile(file, sidecar);
+    return readSidecar(file);
+  }
+  const readCovered = (name: string, coveredElements: Covered): ReturnType<typeof readSidecar> =>
+    read(name, { ...fixtureSidecar(), coveredElements });
+
+  it('a sidecar without the member keeps its hash', () => {
+    // Measured with the reader as it was before Phase 18 changed it (commit 7e4f1fcc4).
+    expect(read('a', fullSidecar()).sha256).toBe('8a4dd3e130e3d62ac330a2e301087c42b725387627249d140f2afc2dc9004515');
+  });
+
+  it('another order of the entries leaves the hash unchanged', () => {
+    const inOrder = readCovered('a', [FIRST, SECOND]);
+    const reordered = readCovered('b', [SECOND, FIRST]);
+    expect(reordered.sha256).toBe(inOrder.sha256);
+    // Only the hash is sorted: the sidecar is returned as written.
+    expect(reordered.sidecar.coveredElements).toEqual([SECOND, FIRST]);
+    expect(inOrder.sha256).not.toBe(read('c', fixtureSidecar()).sha256);
+  });
+
+  it('another order inside elementIds, another element and a removed entry change the hash', () => {
+    const original = readCovered('a', [FIRST, SECOND]).sha256;
+    const swapped = { ...FIRST, elementIds: [...FIRST.elementIds].reverse() };
+    expect(readCovered('b', [swapped, SECOND]).sha256).not.toBe(original);
+    expect(readCovered('c', [FIRST, { ...SECOND, elementIds: ['lfo.depth_control'] }]).sha256).not.toBe(original);
+    expect(readCovered('d', [FIRST]).sha256).not.toBe(original);
+  });
+
+  it('an entry that breaks the shape is refused with its place', () => {
+    const error = caught(() => readCovered('a', [FIRST, { ...SECOND, elementIds: [] }]));
+    expect(error.name_).toBe('sidecar_invalid');
+    expect((error.data as { issues: unknown }).issues).toEqual([
+      expect.objectContaining({ keyword: 'minItems', instancePath: '/coveredElements/1/elementIds' }),
+    ]);
+  });
+});
+
 describe('readSidecar: the preset root stays inside the plugin directory (plan section 6, DS7)', () => {
   const tmp = useTempDir('krate-demo-p6-sidecar-');
 

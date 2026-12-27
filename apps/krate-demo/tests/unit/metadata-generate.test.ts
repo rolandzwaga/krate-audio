@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HostAdapterError } from '../../src/host/index.ts';
 import type { ParameterDumpEntry } from '../../src/host/index.ts';
 import type { HostLauncher } from '../../src/host/launcher.ts';
+import type { PresentationSchemaDocument } from '../../src/host/presentation-types.ts';
 import { TABLE_POINTS } from '../../src/metadata/display.ts';
 import { MetadataError } from '../../src/metadata/errors.ts';
 import type { DriftFinding } from '../../src/metadata/errors.ts';
@@ -223,6 +224,8 @@ interface SessionScript {
   readonly listed?: (core: FakeHostCore) => readonly ParameterDumpEntry[] | undefined;
   /** The host exits with a crash code instead of answering `param.get`. */
   readonly crashOnParamGet?: boolean;
+  /** The plugin has the Presentation API and gives this schema (Phase 18 FR-011). */
+  readonly schema?: PresentationSchemaDocument;
 }
 
 interface FakeHosts {
@@ -267,6 +270,19 @@ function fakeHosts(scripts: readonly SessionScript[] = [{}]): FakeHosts {
     core.on('plugin.listParameters', (_params, id) => {
       core.reply(id, { parameters: script.listed?.(core) ?? dump });
     });
+    const { schema } = script;
+    if (schema !== undefined) {
+      const { apiVersion, pluginId, capabilities, highlightStyles } = schema;
+      core.on('presentation.getCapabilities', (_params, id) => {
+        core.reply(id, {
+          supported: true,
+          response: { apiVersion, pluginId, capabilities, highlightStyles, maxHighlights: 1, editorIndependentOperations: [] },
+        });
+      });
+      core.on('presentation.getSchema', (_params, id) => {
+        core.reply(id, { response: schema });
+      });
+    }
     if (script.crashOnParamGet === true) {
       core.on('param.get', () => {
         setImmediate(() => {
@@ -548,6 +564,62 @@ describe('generate(): the two-session generator (FR-020 to FR-039)', () => {
     const result = await generate(options(tree, fakeHosts()));
 
     expect(Object.keys(result.snapshot.authoring)).not.toContain('pronunciation');
+  });
+
+  // Phase 18 FR-010, FR-011, SC-004 (specs/krate-demo-phase18/tasks.md T020).
+  describe("the sidecar's covered elements (Phase 18)", () => {
+    const LEFT_OUT = 'coveredElements left out: the plugin has no presentation schema';
+    const SCHEMA: PresentationSchemaDocument = {
+      apiVersion: { major: 1, minor: 0 }, pluginId: 'fixture', schemaRevision: 1, schemaGeneration: 1,
+      elements: [
+        { id: 'env.drawer_panel', type: 'panel', label: 'Drawer', actions: ['expand', 'collapse'] },
+        { id: 'mod.matrix_panel', type: 'panel', label: 'Matrix', actions: ['expand', 'collapse'] },
+        { id: 'osc.wave_control', type: 'control', label: 'Wave', actions: ['highlight'] },
+        { id: 'osc.level_control', type: 'control', label: 'Level', actions: ['highlight'] },
+      ],
+      actionTypes: ['expand', 'collapse', 'highlight'], capabilities: ['panel_expansion', 'highlighting'],
+      highlightStyles: ['demo_focus'],
+    };
+    const DRAWER = { panelId: 'env.drawer_panel', elementIds: ['osc.wave_control', 'osc.level_control'] };
+    const MATRIX = { panelId: 'mod.matrix_panel', elementIds: ['osc.level_control'] };
+
+    it('two orders of the entries give the same snapshot bytes, sorted by panelId', async () => {
+      const tree = writeTree(temp.path, { ...sidecar(), coveredElements: [MATRIX, DRAWER] });
+      const first = await generate(options(tree, fakeHosts([{ schema: SCHEMA }]), 'work-1'));
+
+      // The order inside `elementIds` is the sidecar's.
+      expect(first.snapshot.authoring.coveredElements).toEqual([DRAWER, MATRIX]);
+      expect(validateSnapshotShape(first.snapshot)).toEqual([]);
+
+      writeJsonFile(tree.sidecarPath, { ...sidecar(), coveredElements: [DRAWER, MATRIX] });
+      const second = await generate(options(tree, fakeHosts([{ schema: SCHEMA }]), 'work-2'));
+      expect(serializeSnapshot(second.snapshot)).toBe(serializeSnapshot(first.snapshot));
+    });
+
+    it.each([
+      { member: 'with', schema: 'with', stored: true, leftOut: false },
+      { member: 'with', schema: 'without', stored: false, leftOut: true },
+      { member: 'without', schema: 'with', stored: false, leftOut: false },
+      { member: 'without', schema: 'without', stored: false, leftOut: false },
+    ])('a sidecar $member the member, a plugin $schema a schema', async ({ member, schema, stored, leftOut }) => {
+      const tree = writeTree(temp.path, member === 'with' ? { ...sidecar(), coveredElements: [DRAWER] } : sidecar());
+      const result = await generate(options(tree, fakeHosts([schema === 'with' ? { schema: SCHEMA } : {}])));
+
+      expect(result.snapshot.presentation !== undefined).toBe(schema === 'with');
+      expect('coveredElements' in result.snapshot.authoring).toBe(stored);
+      // The whole report: the line is there once or not at all, and it is no warning.
+      expect(result.report).toBe(
+        [
+          `plugin: Fake Fixture (Krate Audio Test) class ${CLASS_ID} version 1.2.3`,
+          'parameters: 3 (continuous 2, discrete 0, boolean 1, enumerated 0)',
+          'hidden, left out: ParamID 3 "Pitch Bend"',
+          'pages 2, features 2, presets 2, hints 2, patterns 2',
+          ...(leftOut ? [LEFT_OUT] : []),
+          '',
+        ].join('\n'),
+      );
+      expect(result.warnings).toEqual([]);
+    });
   });
 
   it('two generations byte-identical', async () => {

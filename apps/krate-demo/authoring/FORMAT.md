@@ -642,13 +642,18 @@ illustrations), so leave them out.
 **The element must show.** The checker follows the editor from the segment's start through its actions, and refuses an
 action on an element that does not show at that point (`element_unavailable`): one on a tab that is not selected, or
 one in a collapsed panel or section. Select the tab or expand the panel first, or start the segment that way with its
-`entry`. A tab itself can be selected as soon as the element that holds it shows.
+`entry`. A tab itself can be selected as soon as the element that holds it shows and no open panel covers the tab.
+
+An open panel can cover other elements. An element with `coveredWhileExpanded` in the catalog cannot be used while one
+of the panels it lists is open, and neither can anything inside that element. Collapse the panel first. A panel that is
+expanded on a tab that is not selected covers nothing.
 
 **Counting highlights.** At most `maxHighlights` of the catalog may show at once (`too_many_highlights`). A highlight
 counts from its start until a `clear_highlight` of its element, a `clear_all_highlights`, a
 `reset_presentation_state` or a change of tab that hides it. One with a `durationMs` counts until `settleMs` after
 its end, because it is drawn a little after its cursor time. A second highlight of the same element replaces the first.
-Collapsing a panel ends no highlight.
+Expanding or collapsing a panel ends no highlight: one that an open panel covers still counts. `clear_highlight` is
+refused for it until the panel is collapsed, but `clear_all_highlights` ends it at any time.
 
 `highlight`, `clear_highlight` and `clear_all_highlights` run alongside the next actions; every other presentation
 action must complete, with a `wait` of at least `settleMs` after it.
@@ -1421,7 +1426,7 @@ demo is recorded.
 | `unknown_element` | error | An `elementId` (in a presentation action or a member of a segment's `entry.panels`) names no element of the plugin's presentation schema. | Use an element ID from the presentation schema; `allowed` lists the nearest ones. |
 | `unsupported_action` | error | The presentation action is not one of the actions its element allows; a member of `entry.panels` needs an element that allows `expand` or `collapse`; or `clear_all_highlights` is used with a plugin that shows no highlights. | Use an action the element allows (`allowed` lists them), or target another element. |
 | `invalid_action_arguments` | error | A presentation action carries `arguments` it does not take: only `highlight` takes them, a `style` from the schema's highlight styles and a `durationMs` from 1 to 600000. | Remove `arguments`, or give `highlight` a `style` from the schema's highlight styles and a `durationMs` in range. |
-| `element_unavailable` | error | The element does not show at that point of the segment: a tab above it is not selected, or a panel around it is collapsed. | Select the tab or expand the panel `allowed` names in an earlier action, or start the segment with it (`entry.pageId`, `entry.panels`). |
+| `element_unavailable` | error | The element does not show at that point of the segment: a tab above it is not selected, a panel around it is collapsed, or an open panel covers it (`coveredWhileExpanded` of the catalog). | Select the tab, expand the panel or collapse the covering panel that `allowed` names in an earlier action, or start the segment that way (`entry.pageId`, `entry.panels`). |
 | `too_many_highlights` | error | A `highlight` starts while as many other elements are highlighted as the plugin allows (`maxHighlights` of the catalog). A highlight with a `durationMs` counts until `settleMs` after its end. | Remove a highlight that `allowed` names first (`clear_highlight`, `clear_all_highlights`), or give it a `durationMs` that ends earlier. |
 | `midi_value_out_of_range` | error | A MIDI number is outside its range: note 0 to 127, velocity 1 to 127 (0 to 127 on a note-off), channel 0 to 15. | Bring the number into the range `allowed` states. |
 | `midi_events_out_of_order` | error | The `timeMs` values of one `play_events` list, or of a pattern, decrease. | Order the events by `timeMs`, never decreasing. |
@@ -1959,4 +1964,52 @@ A parameter is not set while its own ramp runs:
     }
   ]
 }
+```
+
+An open panel can cover an element beside it, and only the catalog says so. Suppose the catalog's element
+`osc.wave_popup` has `coveredWhileExpanded` with `env.envelope_panel`. Then this file is refused, because the panel is
+still open when the highlight starts. The finding, as the checker prints it, follows the file:
+
+<!-- context-illustration: element_unavailable -->
+```json
+{
+  "schemaVersion": 1,
+  "pluginId": "example_synth",
+  "pluginVersion": "1.2.0.0",
+  "title": "A highlight under an open panel",
+  "targetDurationMs": 3000,
+  "segments": [
+    {
+      "id": "waveform",
+      "title": "Waveform",
+      "purpose": "Open the envelope panel, then point at the waveform list.",
+      "documentationReferences": [{ "catalog": "osc.wave" }],
+      "startTimeMs": 0,
+      "actions": [
+        { "type": "presentation", "action": "expand", "elementId": "env.envelope_panel" },
+        { "type": "wait", "durationMs": 500 },
+        { "type": "presentation", "action": "highlight", "elementId": "osc.wave_popup" },
+        { "type": "wait", "durationMs": 2500 }
+      ],
+      "narrationSegmentId": "waveform_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "waveform_voice",
+      "demoSegmentId": "waveform",
+      "text": "This is the waveform list.",
+      "estimatedDurationMs": 2000,
+      "references": [{ "catalog": "osc.wave" }]
+    }
+  ]
+}
+```
+
+```text
+ERROR element_unavailable at /segments/0/actions/2/elementId
+  value: "osc.wave_popup"
+  allowed: env.envelope_panel
+  fix: Select the tab, expand the panel or collapse the covering panel that `allowed` names in an earlier action, or start the segment that way (`entry.pageId`, `entry.panels`).
+  osc.wave_popup does not show at this point: the open panel env.envelope_panel covers it
 ```

@@ -201,6 +201,18 @@ test("point 3, not missing: a not automatable parameter's own set", () => {
   assert.deepEqual(missing(demo), []);
 });
 
+test('point 3: a control under an open panel that covers it does not show', () => {
+  const PANEL = 'controls.tone_panel';
+  const covered = snapshotWithControls();
+  covered.authoring.coveredElements = [{ panelId: PANEL, elementIds: ['controls.bypass_control'] }];
+  const change = (expanded, ...before) => demoOf([segment('case', [...before, wait(1000), set(BYPASS, 1), wait(1000)],
+    { panels: [{ elementId: PANEL, expanded }] })]);
+  assert.deepEqual(seen(change(false), covered), [BYPASS], 'collapsed');
+  assert.deepEqual(seen(change(true), covered), [], 'expanded');
+  assert.deepEqual(seen(change(true, present('collapse', PANEL)), covered), [BYPASS], 'collapsed before the change');
+  assert.deepEqual(seen(change(true)), [BYPASS], 'expanded, in a snapshot without the relation');
+});
+
 test('point 3: two visible changes of one parameter are one parameter', () => {
   const demo = demoOf([segment('case',
     [note, page(CONTROLS), wait(1000), LOW, wait(1000), set(GAIN, 0.8), wait(1000), set(BYPASS, 1), wait(100)])]);

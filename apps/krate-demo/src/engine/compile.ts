@@ -345,7 +345,8 @@ export async function compile(validated: ValidatedDemo, options: CompileOptions)
 
   const catalog = indexCatalog(validated.snapshot);
   const release: ReleaseModel = releaseModel(run, validated.pluginFacts);
-  const index = validated.presentation === undefined ? undefined : indexSchema(validated.presentation.schema);
+  const index = validated.presentation === undefined ? undefined
+    : indexSchema(validated.presentation.schema, validated.snapshot.authoring.coveredElements);
   for (const segmentId of options.holds?.keys() ?? []) {
     if (!doc.segments.some((s) => s.id === segmentId)) {
       throw new EngineError('invalid_request', `holds: the file has no segment ${segmentId}`, { segmentId });

@@ -16,7 +16,7 @@ import { serializeReport } from "../../src/validator/report.ts";
 import { RULES, ruleOf } from "../../src/validator/rules.ts";
 import type { RuleId } from "../../src/validator/rules.ts";
 import { ACTION_KINDS, TIMING_CLASS } from "../../src/validator/types.ts";
-import { exampleContext, presentationContext } from "../helpers/demo-files.ts";
+import { coveredPresentationContext, exampleContext, presentationContext } from "../helpers/demo-files.ts";
 
 const FORMAT_FILE = fileURLToPath(new URL("../../authoring/FORMAT.md", import.meta.url));
 const SCHEMA_FILE = fileURLToPath(new URL("../../contracts/demo-file/demo-file.schema.json", import.meta.url));
@@ -239,21 +239,21 @@ function fenceAt(lines: readonly string[], i: number, lang: string): { body: str
 }
 
 interface MarkedBlock {
-  readonly kind: "example" | "illustration" | "report-example";
+  readonly kind: "example" | "illustration" | "report-example" | "context-illustration";
   readonly ruleId: string | undefined;
   /** The `## ` heading the block sits under. */
   readonly section: string;
   readonly json: readonly string[];
-  /** The fenced `text` block after a report example's `json` block. */
+  /** The fenced `text` block after the `json` block of a report example or a context illustration. */
   readonly text: readonly string[] | undefined;
 }
 
-const MARKER = /^<!-- (?:(example)|(illustration): ([a-z_]+)|(report-example): ([a-z_]+)) -->$/;
+const MARKER = /^<!-- (?:(example)|(illustration): ([a-z_]+)|(report-example|context-illustration): ([a-z_]+)) -->$/;
 
 /**
  * PD16's marked blocks: `<!-- example -->` or `<!-- illustration: <ruleId> -->` directly above a fenced `json` block;
- * `<!-- report-example: <ruleId> -->` directly above a fenced `json` block, then (after blank lines) a fenced `text`
- * block. A line that starts like a marker but is not one is an error, never skipped.
+ * `<!-- report-example: <ruleId> -->` or `<!-- context-illustration: <ruleId> -->` (Phase 18 PD5: a rule that only a
+ * context can show) directly above a fenced `json` block, then (after blank lines) a fenced `text` block. A line that starts like a marker but is not one is an error, never skipped.
  */
 function markedBlocks(markdown: string): MarkedBlock[] {
   const lines = markdown.split(/\r?\n/);
@@ -273,15 +273,16 @@ function markedBlocks(markdown: string): MarkedBlock[] {
     }
     const match = MARKER.exec(line.trim());
     if (match === null) {
-      if (/<!--\s*(?:example|illustration|report-example)/.test(line)) throw new Error(`line ${String(i + 1)}: a malformed marker ${JSON.stringify(line)}`);
+      if (/<!--\s*(?:example|illustration|report-example|context)/.test(line)) throw new Error(`line ${String(i + 1)}: a malformed marker ${JSON.stringify(line)}`);
       continue;
     }
     const json = fenceAt(lines, i + 1, "json");
-    if (match[4] !== undefined) {
+    const withText = match[4];
+    if (withText === "report-example" || withText === "context-illustration") {
       let k = json.next;
       while ((lines[k] ?? "").trim() === "" && k < lines.length) k++;
       const text = fenceAt(lines, k, "text");
-      out.push({ kind: "report-example", ruleId: match[5], section, json: json.body, text: text.body });
+      out.push({ kind: withText, ruleId: match[5], section, json: json.body, text: text.body });
       i = text.next - 1;
     } else {
       out.push({
@@ -573,6 +574,23 @@ describe("FORMAT.md examples, illustrations and the report", () => {
     expect(wrong).toEqual([]);
   });
 
+  it("Phase 18 SC-009 the one context illustration is refused for its rule only when the catalog has the covering panel", () => {
+    const blocks = markedBlocks(formatText()).filter((b) => b.kind === "context-illustration");
+    expect(blocks.map((b) => [b.ruleId, b.section])).toEqual([["element_unavailable", "Report illustrations"]]);
+    const bytes = blockBytes(blocks[0]?.json ?? []);
+    const { report } = validateDemo(bytes, coveredPresentationContext());
+    expect(report.findings.map((f) => [f.severity, f.ruleId])).toEqual([["error", "element_unavailable"]]);
+    expect(ruleIdsOf(bytes, "error", presentationContext())).toEqual([]);
+    // The rendering's sections are separated by a blank line; the findings follow the header.
+    expect(blocks[0]?.text?.join("\n")).toBe(renderReportText(report).split("\n\n")[1]);
+  });
+
+  it("Phase 18 FR-016 the presentation section says what an open covering panel does to elements and highlights", () => {
+    const text = prose(sectionLines(formatText(), "presentation", 3));
+    expect(text).toContain("An element with `coveredWhileExpanded` in the catalog cannot be used while one of the panels it lists is open");
+    expect(text).toContain("Expanding or collapsing a panel ends no highlight");
+  });
+
   it("the report section equals the renderer", () => {
     const blocks = markedBlocks(formatText());
     const reportExamples = blocks.filter((b) => b.kind === "report-example");
@@ -622,11 +640,22 @@ describe("the section and block readers", () => {
     expect(new TextDecoder().decode(blockBytes(["{", "  \"a\": 1", "}"]))).toBe("{\n  \"a\": 1\n}\n");
   });
 
+  it("reads a context illustration with its text block", () => {
+    const md = "## R\n<!-- context-illustration: some_rule -->\n```json\n{}\n```\n\n```text\nline one\n```\n";
+    expect(markedBlocks(md)).toEqual([
+      { kind: "context-illustration", ruleId: "some_rule", section: "R", json: ["{}"], text: ["line one"] },
+    ]);
+  });
+
   it("refuses a marker that is malformed or not directly above its fence", () => {
     expect(() => markedBlocks("<!-- example -->\n\n```json\n{}\n```\n")).toThrow(/expected a fenced json block/);
     expect(() => markedBlocks("<!-- illustration -->\n```json\n{}\n```\n")).toThrow(/malformed marker/);
     expect(() => markedBlocks("<!-- report-example: x -->\n```json\n{}\n```\n")).toThrow(/expected a fenced text block/);
     expect(() => markedBlocks("<!-- example -->\n```json\n{}\n")).toThrow(/not closed/);
+    for (const marker of ["context-illustration", "context-ilustration: x", "context_illustration: x", "context-illustration: X"]) {
+      expect(() => markedBlocks(`<!-- ${marker} -->\n`), marker).toThrow(/malformed marker/);
+    }
+    expect(() => markedBlocks("<!-- context-illustration: x -->\n```json\n{}\n```\n")).toThrow(/expected a fenced text block/);
   });
 
   it("does not read a marker inside a fenced block", () => {

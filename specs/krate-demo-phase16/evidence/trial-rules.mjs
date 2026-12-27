@@ -166,7 +166,7 @@ export function visibleChanges(demo, snapshot, app) {
   const { presentation } = snapshot;
   if (presentation === undefined) return [];
   const catalog = app.indexCatalog(snapshot);
-  const index = app.indexSchema(presentation.schema);
+  const index = app.indexSchema(presentation.schema, snapshot.authoring.coveredElements);
   const release = app.releaseModel({}, undefined);   // the default: it moves notes only, and no note is read here
   const pages = [...catalog.pages];
 

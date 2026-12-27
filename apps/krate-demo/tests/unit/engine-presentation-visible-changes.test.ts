@@ -2,7 +2,7 @@
 // plan.md section 3.12 "Finish"; tasks.md T072). Every case drives `runSegmentWithRetries` on the fake engine host with the
 // scripted plugin (tests/helpers/fake-presentation.ts), the scripted capture and vitest's fake timers. A block is 10 ms, the
 // step of the clock, so the loop's sample and the clock agree at every look. A hidden highlight that goes: SC-041
-// (specs/krate-demo-phase13/spec.md FR-063).
+// (specs/krate-demo-phase13/spec.md FR-063); a covered one: SC-007 (specs/krate-demo-phase18/spec.md FR-014).
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -20,7 +20,7 @@ import type { Snapshot } from '../../src/metadata/types.ts';
 import { frameStream, LAYOUT, TAKE, takeFacts, takeSequence } from '../helpers/capture-frames.ts';
 import { exampleSnapshot, oneSegmentFile, readFixtureJson } from '../helpers/demo-files.ts';
 import { driveEngine, makeRunContext, prepareTestRun, TEST_RUN_CONFIGURATION, useEngineHarness } from '../helpers/engine-run-context.ts';
-import type { RunContextOverrides } from '../helpers/engine-run-context.ts';
+import type { RunContextOverrides, TestRunContext } from '../helpers/engine-run-context.ts';
 import type { FakePresentationScript } from '../helpers/fake-presentation.ts';
 import type { AttemptScript } from '../helpers/scripted-capture.ts';
 import { useTempDir } from '../helpers/temp-dir.ts';
@@ -65,14 +65,21 @@ interface Ran {
   readonly content: TakeContent;
 }
 
+/** The context of a file with the one segment of `actions`. */
+async function contextFor(actions: readonly Json[], more: RunContextOverrides): Promise<TestRunContext> {
+  return track(await makeRunContext(fs.mkdtempSync(path.join(temp.path, 'run-')), { demo: oneSegmentFile(actions),
+    snapshot: snapshotWithNestedPage(), cfg: CFG,
+    live: { presentationSchema: SCHEMA, presentationCapabilities: CAPABILITIES }, ...more }));
+}
+
 /** Runs the one segment of `actions`; `scripts` is what the plugin does with each action, by the action's name. */
 async function run(actions: readonly Json[], scripts: Readonly<Record<string, FakePresentationScript>> = {},
   more: RunContextOverrides = {}): Promise<Ran> {
-  const rc = track(await makeRunContext(fs.mkdtempSync(path.join(temp.path, 'run-')), { demo: oneSegmentFile(actions),
-    snapshot: snapshotWithNestedPage(), cfg: CFG,
-    live: { presentationSchema: SCHEMA, presentationCapabilities: CAPABILITIES },
-    host: { presentation: { schema: SCHEMA, script: (call) =>
-      (call.method === 'presentation.performAction' ? scripts[call.params.request.action] : undefined) } }, ...more }));
+  return runIn(await contextFor(actions, { host: { presentation: { schema: SCHEMA, script: (call) =>
+    (call.method === 'presentation.performAction' ? scripts[call.params.request.action] : undefined) } }, ...more }));
+}
+
+async function runIn(rc: TestRunContext): Promise<Ran> {
   await prepareTestRun(rc);
   const result = await driveEngine(runSegmentWithRetries(rc.ctx, 0));
   const log = result.attempts[0]?.log;
@@ -176,6 +183,57 @@ describe('an action that removes a highlight in a panel', () => {
     const ran = await run([...LIT, act('collapse', PANEL), wait(400), act('open', POPUP), wait(400), RESET, wait(400)]);
     expectCompleted(ran);
     expect(ran.content.visibleChanges).toEqual(at(ran.log, 0, 2, 4, 6, 8));
+  });
+});
+
+describe('an action that removes a covered highlight', () => {
+  const COVERED = 'main.voice_scroll';
+  const CLEAR = act('clear_all_highlights');
+  /** PANEL covers the scroll container and with it the region inside. */
+  const snapshot = (): Snapshot => {
+    const nested = snapshotWithNestedPage();
+    return { ...nested, authoring: { ...nested.authoring, coveredElements: [{ panelId: PANEL, elementIds: [COVERED] }] } };
+  };
+  /** The element is highlighted while it shows; then the panel opens over it. */
+  const litThenCovered = (elementId: string): readonly Json[] =>
+    [act('highlight', elementId), wait(400), act('expand', PANEL), wait(400)];
+
+  it.each([['the covered element', COVERED], ['an element inside it', 'main.voice_region']])(
+    'clear_all_highlights with only the highlight of %s: no entry', async (_, elementId) => {
+      const ran = await run([...litThenCovered(elementId), CLEAR, wait(400)], {}, { snapshot: snapshot() });
+      expectCompleted(ran);
+      expect(ran.log.actions[4]?.live?.presentation?.status).toBe('completed');
+      expect(ran.content.visibleChanges).toEqual(at(ran.log, 0, 2));
+    });
+
+  it('the same after lost events, by a resync: no entry', async () => {
+    const box: { rc?: TestRunContext } = {};
+    const rc = await contextFor([...litThenCovered(COVERED), CLEAR, wait(400)], { snapshot: snapshot(),
+      host: { presentation: { schema: SCHEMA, script: (call) => {
+        // Not the clear of the segment's preparation: nothing is processed then.
+        if (call.method !== 'presentation.clearAllHighlights' || call.sample === null) return undefined;
+        box.rc?.host.sessions[0]?.presentation?.loseEvents(1);
+        return { delayMs: 100 };
+      } } } });
+    box.rc = rc;
+    const ran = await runIn(rc);
+    expectCompleted(ran);
+    expect(ran.log.warnings.map((w) => w.name)).toEqual(['presentation_events_dropped']);
+    expect(ran.log.actions[4]?.live?.presentation?.status).toBe('completed');
+    expect(ran.content.visibleChanges).toEqual(at(ran.log, 0, 2));
+  });
+
+  it('clear_all_highlights with a covered highlight and one that shows: one entry', async () => {
+    const ran = await run([act('highlight', POPUP), wait(400), ...litThenCovered(COVERED), CLEAR, wait(400)], {},
+      { snapshot: snapshot() });
+    expectCompleted(ran);
+    expect(ran.content.visibleChanges).toEqual(at(ran.log, 0, 2, 4, 6));
+  });
+
+  it('a reset, which also collapses the panel: one entry', async () => {
+    const ran = await run([...litThenCovered(COVERED), RESET, wait(400)], {}, { snapshot: snapshot() });
+    expectCompleted(ran);
+    expect(ran.content.visibleChanges).toEqual(at(ran.log, 0, 2, 4));
   });
 });
 

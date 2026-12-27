@@ -1,10 +1,12 @@
 // FR-022, FR-023, FR-025, FR-026, FR-068: what each presentation action finds on the screen the actions before it left
 // (specs/krate-demo-phase12/plan.md section 3.8 "The walk" and "Highlight count"; tasks.md T038; SC-010, SC-035).
+// The covering relation: SC-005 of Phase 18 (specs/krate-demo-phase18/plan.md section 3.4).
 
 import * as fs from 'node:fs';
 
 import { describe, expect, it } from 'vitest';
 
+import type { CoveredElements } from '../../src/metadata/types.ts';
 import type { AcceptedPresentationSchema } from '../../src/validator/presentation-intake.ts';
 import { defaultView, indexSchema, visibleIn } from '../../src/validator/presentation-state.ts';
 import { followView, walkPresentation } from '../../src/validator/presentation-walk.ts';
@@ -73,6 +75,8 @@ const needsTab = (place: WalkProblem['at'], elementId: string, wanted: string): 
   ({ kind: 'element_unavailable', at: place, need: 'select_tab', elementId, wanted });
 const needsPanel = (place: WalkProblem['at'], elementId: string, wanted: string): WalkProblem =>
   ({ kind: 'element_unavailable', at: place, need: 'expand_panel', elementId, wanted });
+const needsCollapse = (place: WalkProblem['at'], elementId: string, wanted: string): WalkProblem =>
+  ({ kind: 'element_unavailable', at: place, need: 'collapse_panel', elementId, wanted });
 const tooMany = (place: number, showing: readonly string[], max = 2): WalkProblem =>
   ({ kind: 'too_many_highlights', at: place, showing, max });
 
@@ -272,6 +276,92 @@ describe('the highlight count (SC-035)', () => {
 
   it('is not judged without a limit', () => {
     expect(walk([...two, at(200, highlight(REGION)), at(200, highlight('page.main'))], { maxHighlights: null })).toEqual([]);
+  });
+});
+
+describe('an open panel that covers other elements (Phase 18 SC-005)', () => {
+  const METER = 'dock.meter';
+  const CLOCK = 'dock.clock';
+  const NESTED_TAB = 'page.voices';
+  const TOP_TAB = 'page.about';
+  const RELATION: readonly CoveredElements[] = [{ panelId: PANEL, elementIds: [POPUP, SCROLL, METER, NESTED_TAB, TOP_TAB] }];
+  // Beside the elements above: two controls outside every tab, and a covered tab with and one without a parent.
+  const index = indexSchema({ ...EXAMPLE, elements: [
+    ...ELEMENTS,
+    { id: METER, type: 'control', label: 'Meter', actions: ['highlight', 'clear_highlight'] },
+    { id: CLOCK, type: 'control', label: 'Clock', actions: ['highlight', 'clear_highlight'] },
+    tab(NESTED_TAB, 'page.main'),
+    tab(TOP_TAB),
+  ] }, RELATION);
+  const covered = (steps: readonly Step[], more: Partial<WalkInput> = {}): readonly WalkProblem[] =>
+    walk(steps, { index, tables: { catalog: { pages: [...PAGES, NESTED_TAB, TOP_TAB] } }, ...more });
+
+  const expand = act('expand', PANEL);
+  const collapse = act('collapse', PANEL);
+  const open: WalkEntry = { panels: panels([PANEL, true]) };
+  const closed: WalkEntry = { panels: [] };
+
+  const states: readonly { state: string; steps: readonly Action[]; entry: WalkEntry; covers: boolean; leftPage: boolean }[] = [
+    { state: 'collapsed', steps: [], entry: closed, covers: false, leftPage: false },
+    { state: 'expanded by an action', steps: [expand], entry: closed, covers: true, leftPage: false },
+    { state: 'collapsed again', steps: [expand, collapse], entry: closed, covers: false, leftPage: false },
+    { state: 'expanded through entry.panels', steps: [], entry: open, covers: true, leftPage: false },
+    { state: 'expanded on a tab that is not selected', steps: [expand, page('page.filter')], entry: closed, covers: false, leftPage: true },
+  ];
+  const elements = [
+    { what: 'a covered element', id: POPUP, isCovered: true, onPage: true },
+    { what: 'an element inside a covered one', id: REGION, isCovered: true, onPage: true },
+    { what: 'an element that is not covered', id: 'main.drawer', isCovered: false, onPage: true },
+    { what: 'a covered element outside every tab', id: METER, isCovered: true, onPage: false },
+    { what: 'an element outside every tab that is not covered', id: CLOCK, isCovered: false, onPage: false },
+  ];
+
+  it.each(states.flatMap((s) => elements.map((e) => ({ ...s, ...e }))))('$what, the panel $state',
+    ({ steps, entry, covers, leftPage, id, isCovered, onPage }) => {
+      const k = steps.length;
+      for (const action of ['highlight', 'clear_highlight'] as const) {
+        const expected = leftPage && onPage ? [needsTab(k, 'page.main', id)]
+          : covers && isCovered ? [needsCollapse(k, PANEL, id)] : [];
+        expect(covered([...steps, act(action, id)], { entry }), action).toEqual(expected);
+      }
+    });
+
+  it.each([['with a parent', NESTED_TAB], ['without a parent', TOP_TAB]])(
+    'refuses a covered tab %s, by select and by select_page, until the panel is collapsed', (_, id) => {
+      for (const step of [act('select', id), page(id)]) {
+        expect(covered([step], { entry: open }), step.type).toEqual([needsCollapse(0, PANEL, id)]);
+        expect(covered([expand, step, collapse, step]), step.type).toEqual([needsCollapse(1, PANEL, id)]);
+        expect(covered([step]), step.type).toEqual([]);
+      }
+    });
+
+  it('still selects a tab that is only not selected, also below a tab that is not selected', () => {
+    expect(covered([expand, act('select', 'main.filter_tab'), act('select', 'page.filter')])).toEqual([]);
+    expect(covered([expand, page('page.expert_b'), highlight('expert_b.depth')])).toEqual([]);
+  });
+
+  it('selects the tabs of a page one after the other: the first can hide the panel that covers the second', () => {
+    const coversNested = indexSchema({ ...EXAMPLE, elements: ELEMENTS }, [{ panelId: PANEL, elementIds: ['page.expert_b'] }]);
+    expect(covered([page('page.expert_b')], { index: coversNested, entry: open })).toEqual([]);
+  });
+
+  it('names the collapsed panel around a covered tab first', () => {
+    const inDrawer = indexSchema({ ...EXAMPLE, elements: ELEMENTS }, [{ panelId: PANEL, elementIds: ['page.drawer_b'] }]);
+    for (const step of [act('select', 'page.drawer_b'), page('page.drawer_b')]) {
+      expect(covered([step, act('expand', 'main.drawer'), step], { index: inDrawer, entry: open }), step.type)
+        .toEqual([needsPanel(0, 'main.drawer', 'page.drawer_b'), needsCollapse(2, PANEL, 'page.drawer_b')]);
+    }
+  });
+
+  it('a covered highlight still counts', () => {
+    expect(covered([highlight(POPUP), highlight(SCROLL), expand, highlight(CLOCK)])).toEqual([tooMany(3, [POPUP, SCROLL])]);
+  });
+
+  it('accepts clear_all_highlights and a reset, which removes the covered highlights and collapses the panel', () => {
+    const two = [highlight(POPUP), highlight(SCROLL), expand];
+    expect(covered([...two, all('clear_all_highlights'), highlight(CLOCK), highlight('page.main'), highlight(POPUP)]))
+      .toEqual([needsCollapse(6, PANEL, POPUP)]);
+    expect(covered([...two, all('reset_presentation_state'), highlight(POPUP), highlight(METER)])).toEqual([]);
   });
 });
 

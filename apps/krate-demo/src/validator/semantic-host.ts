@@ -169,6 +169,15 @@ function unavailableFindings(
   return out;
 }
 
+/** Why the element does not show, in the message of `element_unavailable`. */
+function hiddenWhy({ need, elementId }: Extract<WalkProblem, { kind: 'element_unavailable' }>): string {
+  switch (need) {
+    case 'select_tab': return `the tab ${elementId} is not selected`;
+    case 'expand_panel': return `the panel ${elementId} is collapsed`;
+    case 'collapse_panel': return `the open panel ${elementId} covers it`;
+  }
+}
+
 /** The finding of one problem of the walk. */
 function walkFinding(input: FamilyInput, segment: SegmentParts, problem: WalkProblem): Finding {
   const { at } = problem;
@@ -183,8 +192,7 @@ function walkFinding(input: FamilyInput, segment: SegmentParts, problem: WalkPro
       return finding('element_unavailable', named, {
         value: problem.wanted,
         allowed: { values: [problem.elementId] },
-        message: `${problem.wanted} does not show at this point: ${problem.need === 'select_tab'
-          ? `the tab ${problem.elementId} is not selected` : `the panel ${problem.elementId} is collapsed`}`,
+        message: `${problem.wanted} does not show at this point: ${hiddenWhy(problem)}`,
       });
     case 'too_many_highlights': {
       const showing = problem.showing.join(', ');
@@ -260,7 +268,7 @@ function presentationFindings(input: FamilyInput, segments: readonly SegmentPart
   const { presentation } = input.context;
   let check: (segment: SegmentParts) => Finding[];
   if (presentation.status === 'accepted') {
-    const index = indexSchema(presentation.schema);
+    const index = indexSchema(presentation.schema, input.context.snapshot.authoring.coveredElements);
     check = (segment) => acceptedFindings(input, segment, presentation, index);
   } else {
     check = (segment) => unavailableFindings(input, segment, presentation);

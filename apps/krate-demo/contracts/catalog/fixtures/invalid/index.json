@@ -1,4 +1,6 @@
 {
+  "covered-duplicate.json": [["uniqueItems","/elements/2/coveredWhileExpanded"]],
+  "covered-empty.json": [["minItems","/elements/2/coveredWhileExpanded"]],
   "element-default-unknown-member.json": [["additionalProperties","/elements/0/default"]],
   "element-label-for-name.json": [["additionalProperties","/elements/0"],["required","/elements/0"]],
   "max-highlights-zero.json": [["minimum","/maxHighlights"]],

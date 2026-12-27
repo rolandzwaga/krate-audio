@@ -600,7 +600,7 @@ class Attempt {
     const seams = { api: host.presentationApi, clock: ctx.deps.clock,
       sampleNow: async () => Number((await host.stats()).samples) };
     this.#io = validated === undefined || identity === undefined ? { ...seams, index: null, identity: null }
-      : { ...seams, index: indexSchema(validated.schema), identity };
+      : { ...seams, index: indexSchema(validated.schema, ctx.snapshot.authoring.coveredElements), identity };
     const supported = this.#io.index !== null;
     this.#presentation = supported ? { io: this.#io, captured: null, reset: null, restored: null } : null;
     this.#steps = STEPS_IN_THE_EDITOR.map((name) => ({ name, at: null, result: supported ? 'not_reached' : 'not_supported' }));

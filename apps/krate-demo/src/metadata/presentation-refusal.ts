@@ -5,7 +5,12 @@
 import { presentationIntake } from '../validator/presentation-intake.ts';
 import { validatePresentationSchemaShape } from '../validator/schemas.ts';
 
-export interface Problem { readonly elementId?: string; readonly text: string }
+export interface Problem {
+  readonly elementId?: string;
+  readonly text: string;
+  /** Absent: the plugin's schema is wrong. */
+  readonly from?: 'sidecar';
+}
 
 /** The ID of the element that holds the first shape issue, which is the one `presentationIntake` gives as its reason. */
 function malformedElementId(schema: unknown): string | undefined {

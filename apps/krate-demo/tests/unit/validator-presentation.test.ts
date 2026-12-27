@@ -1,5 +1,6 @@
 // Presentation actions, `select_page` and the two entry members on whole files (specs/krate-demo-phase12/spec.md SC-010,
 // FR-021 to FR-026, FR-059; plan section 3.8, PD19; tasks.md T050). The walk alone is presentation-walk.test.ts's.
+// An open panel that covers other elements: SC-005 of Phase 18 (specs/krate-demo-phase18/plan.md section 3.4).
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -143,6 +144,39 @@ describe('SC-010 element_unavailable: panels', () => {
       allowed: { values: ['page.filter'] },
     });
     expect(findingsOf([ATTACK], { pageId: 'page.filter', panels }, context)).toEqual([]);
+  });
+});
+
+describe('Phase 18 SC-005 element_unavailable: an open panel that covers other elements', () => {
+  const PANEL = 'env.envelope_panel';
+  const POPUP = 'osc.wave_popup';
+  /** The example's snapshot with a relation: the open envelope panel covers the wave popup. */
+  const covering = (): ValidationContext => {
+    const base = presentationContext();
+    const { authoring } = base.snapshot;
+    const coveredElements = [{ panelId: PANEL, elementIds: [POPUP] }];
+    return { ...base, snapshot: { ...base.snapshot, authoring: { ...authoring, coveredElements } } };
+  };
+
+  it('an action on a covered element is refused, naming the panel to collapse', () => {
+    const f = only(findingsOf([act('expand', PANEL), WAIT, act('highlight', POPUP)], undefined, covering()));
+    expect(f).toMatchObject({
+      ruleId: 'element_unavailable', path: action(2, 'elementId'), value: POPUP, allowed: { values: [PANEL] },
+      message: 'osc.wave_popup does not show at this point: the open panel env.envelope_panel covers it',
+    });
+  });
+
+  it('it is accepted with the panel collapsed, and by a snapshot without the relation', () => {
+    const steps = [act('expand', PANEL), WAIT, act('collapse', PANEL), WAIT, act('highlight', POPUP)];
+    expect(findingsOf(steps, undefined, covering())).toEqual([]);
+    expect(findingsOf([act('expand', PANEL), WAIT, act('highlight', POPUP)])).toEqual([]);
+  });
+
+  it('the messages for a hidden tab and a collapsed panel stay as they were', () => {
+    expect(only(findingsOf([act('highlight', 'filter.cutoff_control')], undefined, covering())).message)
+      .toBe('filter.cutoff_control does not show at this point: the tab page.filter is not selected');
+    expect(only(findingsOf([act('highlight', 'env.attack_control')], undefined, covering())).message)
+      .toBe('env.attack_control does not show at this point: the panel env.envelope_panel is collapsed');
   });
 });
 

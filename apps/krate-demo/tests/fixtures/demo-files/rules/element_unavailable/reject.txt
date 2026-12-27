@@ -6,7 +6,7 @@ run configuration 48000 Hz, block 256, stereo
 ERROR element_unavailable at /segments/0/actions/0/elementId
   value: "filter.cutoff_control"
   allowed: page.filter
-  fix: Select the tab or expand the panel `allowed` names in an earlier action, or start the segment with it (`entry.pageId`, `entry.panels`).
+  fix: Select the tab, expand the panel or collapse the covering panel that `allowed` names in an earlier action, or start the segment that way (`entry.pageId`, `entry.panels`).
   filter.cutoff_control does not show at this point: the tab page.filter is not selected
 
 Not checked: plugin_has_no_audio_output, plugin_has_no_event_input, release_tail

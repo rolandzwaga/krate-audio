@@ -32,9 +32,10 @@ export function byKey<T>(key: (entry: T) => string | number): (a: T, b: T) => nu
 }
 
 /**
- * SHA-256 of the canonical JSON of the sidecar with `parameters` ordered by `vstId`, `pronunciation` by `term` and the
- * other top-level arrays by `id`; lists inside an entry keep their order, so reordering a top-level array leaves it
- * unchanged (SC-013). An absent `pronunciation` stays absent, so such a sidecar keeps its hash (Phase 14 FR-038).
+ * SHA-256 of the canonical JSON of the sidecar with `parameters` ordered by `vstId`, `pronunciation` by `term`,
+ * `coveredElements` by `panelId` and the other top-level arrays by `id`; lists inside an entry keep their order, so
+ * reordering a top-level array leaves it unchanged (SC-013). An absent `pronunciation` or `coveredElements` stays absent,
+ * so such a sidecar keeps its hash (Phase 14 FR-038, Phase 18 FR-010).
  */
 function contentHash(sidecar: Sidecar): string {
   const sorted: Sidecar = {
@@ -47,6 +48,9 @@ function contentHash(sidecar: Sidecar): string {
     ...(sidecar.pronunciation === undefined
       ? {}
       : { pronunciation: [...sidecar.pronunciation].sort(byKey((e) => e.term)) }),
+    ...(sidecar.coveredElements === undefined
+      ? {}
+      : { coveredElements: [...sidecar.coveredElements].sort(byKey((c) => c.panelId)) }),
   };
   return sha256Hex(canonicalJson(sorted));
 }

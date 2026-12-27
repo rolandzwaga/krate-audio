@@ -37,6 +37,20 @@
           "sayAs": { "type": "string", "minLength": 1, "maxLength": 128 }
         }
       }
+    },
+    "coveredElements": {
+      "description": "Elements that an expanded panel hides although they are not inside it (Krate Demo Phase 18, FR-010). Identifiers only. Optional: absent when the sidecar has no list.",
+      "type": "array",
+      "maxItems": 64,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["panelId", "elementIds"],
+        "properties": {
+          "panelId": { "$ref": "#/$defs/id" },
+          "elementIds": { "type": "array", "minItems": 1, "maxItems": 64, "items": { "$ref": "#/$defs/id" } }
+        }
+      }
     }
   },
   "$defs": {

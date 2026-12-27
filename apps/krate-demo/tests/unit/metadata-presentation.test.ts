@@ -291,6 +291,86 @@ describe('krate-demo metadata: the presentation schema (FR-018 to FR-020, SC-009
     expect(about('first.lost_control')).not.toEqual(about('first.other_control'));
   });
 
+  // Phase 18 FR-011, SC-004 (specs/krate-demo-phase18/tasks.md T020).
+  describe("the sidecar's covered elements (Phase 18 FR-011, SC-004)", () => {
+    type Covered = NonNullable<ReturnType<typeof fixtureSidecar>['coveredElements']>;
+
+    const OTHER_PANEL = 'second.other_panel';
+    const KNOB = 'second.depth_control';
+    const COVER_ELEMENTS: readonly PresentationElement[] = [
+      ...ELEMENTS,
+      { id: OTHER_PANEL, type: 'panel', label: 'Other', parent: SECOND_TAB, actions: ['expand', 'collapse'] },
+      { id: KNOB, type: 'control', label: 'Depth', parent: SECOND_TAB, actions: ['highlight'] },
+    ];
+
+    /** Rewrites the sidecar with `coveredElements`; gives its path. */
+    function cover(s: Setup, coveredElements: Covered): string {
+      const file = s.args.at(-1);
+      if (file === undefined) throw new Error('setup() gives the sidecar last');
+      writeJsonFile(file, { ...fixtureSidecar(), coveredElements });
+      return file;
+    }
+
+    it('a relation that fits the schema is stored in the authoring view, sorted by panel', async () => {
+      const s = await setup();
+      cover(s, [{ panelId: OTHER_PANEL, elementIds: [CONTROL] }, { panelId: PANEL, elementIds: [KNOB] }]);
+      const { stdout } = await runOk(s, { schema: schemaOf(COVER_ELEMENTS) });
+
+      expect(snapshotOf(s).authoring).toMatchObject({
+        coveredElements: [{ panelId: PANEL, elementIds: [KNOB] }, { panelId: OTHER_PANEL, elementIds: [CONTROL] }],
+      });
+      expect(stdout).not.toContain('coveredElements');
+    });
+
+    it.each<{ readonly defect: string; readonly covered: Covered; readonly names: string }>([
+      {
+        defect: 'an identifier that is not in the schema', covered: [{ panelId: PANEL, elementIds: ['second.gone'] }],
+        names: 'second.gone',
+      },
+      { defect: 'an element twice for one panel', covered: [{ panelId: PANEL, elementIds: [KNOB, KNOB] }], names: KNOB },
+      {
+        defect: 'two entries for one panel',
+        covered: [{ panelId: PANEL, elementIds: [KNOB] }, { panelId: PANEL, elementIds: [SECOND_TAB] }], names: PANEL,
+      },
+      { defect: 'a panel that cannot be expanded', covered: [{ panelId: SECOND_TAB, elementIds: [CONTROL] }], names: SECOND_TAB },
+      { defect: 'the panel itself', covered: [{ panelId: PANEL, elementIds: [PANEL] }], names: PANEL },
+      { defect: 'an element inside the panel', covered: [{ panelId: PANEL, elementIds: [CONTROL] }], names: CONTROL },
+      {
+        defect: 'another covering panel',
+        covered: [{ panelId: PANEL, elementIds: [OTHER_PANEL] }, { panelId: OTHER_PANEL, elementIds: [FIRST_TAB] }],
+        names: OTHER_PANEL,
+      },
+    ])('refuses $defect, naming the sidecar and the identifier, and writes no snapshot', async ({ covered, names }) => {
+      const s = await setup();
+      const file = cover(s, covered);
+      const stderr = await refusal(s, { schema: schemaOf(COVER_ELEMENTS) });
+
+      expect(stderr.startsWith('krate-demo metadata: sidecar_invalid: ')).toBe(true);
+      expect(stderr).toContain(`${file}: coveredElements does not fit the plugin's presentation schema:\n`);
+      expect(stderr).toContain(`"${names}"`);
+      expect(fs.existsSync(path.join(s.projectDir, ...SNAPSHOT_FILE))).toBe(false);
+    });
+
+    it("a wrong plugin schema is refused first, without a word about the sidecar's relation", async () => {
+      const s = await setup();
+      cover(s, [{ panelId: PANEL, elementIds: ['second.gone'] }]);
+      const stderr = await refusal(s, { schema: withElement(CONTROL, { parent: 'first.gone' }) });
+
+      expect(stderr.startsWith('krate-demo metadata: presentation_schema_invalid: ')).toBe(true);
+      expect(stderr).toContain('first.gone');
+      expect(stderr).not.toContain('second.gone');
+    });
+
+    it('a plugin without a schema: the snapshot is written without the member, whatever the relation names', async () => {
+      const s = await setup();
+      cover(s, [{ panelId: PANEL, elementIds: ['second.gone'] }]);
+      const { stdout } = await runOk(s, { schema: schemaOf(), unsupported: 'no_interface' });
+
+      expect(snapshotOf(s).authoring).not.toHaveProperty('coveredElements');
+      expect(stdout.split('\n')).toContain('coveredElements left out: the plugin has no presentation schema');
+    });
+  });
+
   // The host connection checks every message against the same contract schema, so it is the first to refuse these.
   it.each([
     { defect: 'an empty label', edit: { label: '' }, at: '/elements/3/label' },

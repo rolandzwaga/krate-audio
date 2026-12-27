@@ -1,7 +1,7 @@
 // The walk over one segment's presentation actions in cursor order (specs/krate-demo-phase12/plan.md section 3.8 "The
 // walk"; FR-022, FR-023, FR-025, FR-026, FR-068): what each action finds on the screen the actions before it left. Pure.
 
-import { applyToView, defaultView, highlightsAt, visibleIn } from './presentation-state.ts';
+import { applyToView, coveredBy, defaultView, highlightsAt, visibleIn } from './presentation-state.ts';
 import type { HighlightModel, PresentationIndex, ViewModel, ViewStep } from './presentation-state.ts';
 import type { AuthoringTables } from './tables.ts';
 import type { DemoFileAction } from './types.ts';
@@ -35,9 +35,9 @@ export interface WalkInput {
 export type WalkPlace = number | { readonly entry: 'pageId' } | { readonly entryPanel: number };
 
 export type WalkProblem =
-  /** `elementId` is the tab to select or the panel to expand; `wanted` is the element that does not show. */
-  | { readonly kind: 'element_unavailable'; readonly at: WalkPlace; readonly need: 'select_tab' | 'expand_panel';
-      readonly elementId: string; readonly wanted: string }
+  /** `elementId` is the tab to select or the panel to expand or collapse; `wanted` is the element that does not show. */
+  | { readonly kind: 'element_unavailable'; readonly at: WalkPlace;
+      readonly need: 'select_tab' | 'expand_panel' | 'collapse_panel'; readonly elementId: string; readonly wanted: string }
   | { readonly kind: 'too_many_highlights'; readonly at: WalkPlace; readonly showing: readonly string[]; readonly max: number }
   | { readonly kind: 'page_without_tab'; readonly at: WalkPlace; readonly pageId: string; readonly pagesWithTab: readonly string[] }
   | { readonly kind: 'highlighting_not_offered'; readonly at: WalkPlace };
@@ -60,13 +60,32 @@ function visibleByTabs(index: PresentationIndex, view: ViewModel, id: string): V
 
 /**
  * A tab can be selected when its group's parent shows, also when that parent is a tab that is not selected
- * (specs/krate-demo/contracts/presentation-api.md "Visibility and availability"), and is not collapsed (FR-026).
+ * (specs/krate-demo/contracts/presentation-api.md "Visibility and availability"), and is not collapsed (FR-026), and no
+ * open panel covers the tab itself (specs/krate-demo-phase18/spec.md FR-013).
  */
 function selectable(index: PresentationIndex, view: ViewModel, tab: string): Visibility {
   const parent = index.byId.get(tab)?.parent;
-  if (parent === undefined) return { ok: true };
-  const shown = visibleIn(index, view, parent);
-  return shown.ok && view.expanded.get(parent) === false ? { ok: false, need: 'expand_panel', elementId: parent } : shown;
+  if (parent !== undefined) {
+    const shown = visibleIn(index, view, parent);
+    if (!shown.ok) return shown;
+    if (view.expanded.get(parent) === false) return { ok: false, need: 'expand_panel', elementId: parent };
+  }
+  const panel = coveredBy(index, view, tab);
+  return panel === undefined ? { ok: true } : { ok: false, need: 'collapse_panel', elementId: panel };
+}
+
+/**
+ * A page can be selected when each of its tabs can, one after the other, outermost first, as the engine sends them. The
+ * view after all of them would not do: a page that replaces the covering panel's own page has then hidden that panel.
+ */
+function pageSelectable(index: PresentationIndex, view: ViewModel, pageId: string): Visibility {
+  let current = view;
+  for (const tab of index.pageTabs(pageId) ?? []) {
+    const found = selectable(index, current, tab);
+    if (!found.ok) return found;
+    current = applyToView(index, current, { kind: 'select', tab });
+  }
+  return { ok: true };
 }
 
 /** What an element action does to the view; undefined when it changes no tab and no panel. */
@@ -122,10 +141,7 @@ function walk(input: WalkInput): { readonly problems: readonly WalkProblem[]; re
     views.push(view);
     if (action.type === 'select_page') {
       const step = pageStep(at, action.pageId);
-      // With the page's tabs selected, only a collapsed panel around one of them can still hide it.
-      if (step !== undefined && usable(at, action.pageId, visibleIn(index, applyToView(index, view, step), action.pageId))) {
-        apply(step);
-      }
+      if (step !== undefined && usable(at, action.pageId, pageSelectable(index, view, action.pageId))) apply(step);
     } else if (!('elementId' in action)) {
       if (action.action === 'reset_presentation_state') {
         highlights.clear();

@@ -48,6 +48,10 @@
     "pronunciation": {
       "description": "How to say names a reader can mispronounce (Krate Demo Phase 14, FR-038). Optional. No two terms may be equal ignoring case (checked by the reader).",
       "$ref": "urn:krate-demo:plugin-metadata:v1:authoring-view#/properties/pronunciation"
+    },
+    "coveredElements": {
+      "description": "Elements that an expanded panel hides although they are not inside it (Krate Demo Phase 18, FR-010). Optional. Whether the identifiers fit the plugin's presentation schema is checked by the generator.",
+      "$ref": "urn:krate-demo:plugin-metadata:v1:authoring-view#/properties/coveredElements"
     }
   },
   "$defs": {

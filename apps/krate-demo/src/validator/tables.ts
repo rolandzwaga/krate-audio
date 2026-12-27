@@ -29,7 +29,8 @@ export interface AuthoringTables {
   readonly presentation: {
     readonly elements: readonly { readonly id: string; readonly type: string; readonly name: string;
       readonly description?: string; readonly parent?: string; readonly actions: readonly string[];
-      readonly relatedParameters: readonly string[]; readonly default?: { readonly selected?: boolean; readonly expanded?: boolean } }[];
+      readonly relatedParameters: readonly string[]; readonly default?: { readonly selected?: boolean; readonly expanded?: boolean };
+      readonly coveredWhileExpanded?: readonly string[] }[];
     readonly highlightStyles: readonly string[]; readonly maxHighlights: number | null;
   };
 }
@@ -54,20 +55,39 @@ function offeredBy(presentation: Accepted, pageIds: readonly string[]): Readonly
   return offered;
 }
 
-function presentationTable(presentation: Accepted | undefined): AuthoringTables['presentation'] {
+/**
+ * The panels that cover each element the relation names, in ordinal order (specs/krate-demo-phase18/spec.md FR-015). What
+ * is inside a named element is covered with it but has no entry: an author sees its `parent` (PD4).
+ */
+function panelsByCovered(relation: Snapshot['authoring']['coveredElements'] = []): ReadonlyMap<string, readonly string[]> {
+  const panels = new Map<string, string[]>();
+  for (const { panelId, elementIds } of relation) {
+    for (const id of elementIds) panels.set(id, [...(panels.get(id) ?? []), panelId].sort());
+  }
+  return panels;
+}
+
+function presentationTable(
+  presentation: Accepted | undefined, coveredElements: Snapshot['authoring']['coveredElements'],
+): AuthoringTables['presentation'] {
   if (presentation === undefined) return { elements: [], highlightStyles: [], maxHighlights: null };
   const { schema, maxHighlights } = presentation;
+  const covering = panelsByCovered(coveredElements);
   return {
-    elements: schema.elements.map((e) => ({
-      id: e.id,
-      type: e.type,
-      name: e.label,
-      ...(e.description === undefined ? {} : { description: e.description }),
-      ...(e.parent === undefined ? {} : { parent: e.parent }),
-      actions: [...e.actions],
-      relatedParameters: [...(e.relatedParameters ?? [])],
-      ...(e.default === undefined ? {} : { default: { ...e.default } }),
-    })),
+    elements: schema.elements.map((e) => {
+      const coveredWhileExpanded = covering.get(e.id);
+      return {
+        id: e.id,
+        type: e.type,
+        name: e.label,
+        ...(e.description === undefined ? {} : { description: e.description }),
+        ...(e.parent === undefined ? {} : { parent: e.parent }),
+        actions: [...e.actions],
+        relatedParameters: [...(e.relatedParameters ?? [])],
+        ...(e.default === undefined ? {} : { default: { ...e.default } }),
+        ...(coveredWhileExpanded === undefined ? {} : { coveredWhileExpanded }),
+      };
+    }),
     highlightStyles: [...schema.highlightStyles],
     maxHighlights,
   };
@@ -100,6 +120,6 @@ export function tables(snapshot: Snapshot): AuthoringTables {
       patterns: authoring.patterns.map((p) => p.id),
       scenarioHints: authoring.scenarioHints.map((h) => h.id),
     },
-    presentation: presentationTable(presentation),
+    presentation: presentationTable(presentation, authoring.coveredElements),
   };
 }

@@ -1,12 +1,17 @@
 // What a presentation schema says about its elements, and a model of what the editor shows after each step
-// (specs/krate-demo-phase12/plan.md section 3.8; FR-024, FR-025, FR-068). Pure; the rules, the compiler, the tables, the
-// pack and the engine read it. It imports types only.
+// (specs/krate-demo-phase12/plan.md section 3.8; FR-024, FR-025, FR-068; the covering relation:
+// specs/krate-demo-phase18/plan.md section 3.4). Pure; the rules, the compiler, the tables, the pack and the engine read
+// it. It imports types only.
 
+import type { ValidationContext } from './gate.ts';
 import type { Limits } from './limits.ts';
 import type { AcceptedPresentationSchema } from './presentation-intake.ts';
 
 /** An element of an accepted schema. src/host/presentation-types.ts exports the wire's type of the same name. */
 type PresentationElement = AcceptedPresentationSchema['elements'][number];
+
+/** An entry of the snapshot's covering relation: `CoveredElements` of src/metadata/types.ts. */
+type CoveredElements = NonNullable<ValidationContext['snapshot']['authoring']['coveredElements']>[number];
 
 /** `LIMITS.settleMs`; its literal type stops the build when the two differ. */
 const SETTLE_MS: Limits['settleMs'] = 300;
@@ -28,6 +33,8 @@ export interface PresentationIndex {
   readonly defaultExpanded: ReadonlyMap<string, boolean>;
   /** The page's tab with its ancestor tabs, outermost first; undefined when no tab shows the page (DS7). */
   pageTabs(pageId: string): readonly string[] | undefined;
+  /** The panels that cover `id` or an element it is in, whatever the view; [] for an unknown identifier. */
+  coveringPanels(id: string): readonly string[];
 }
 
 /** The selected tabs, and whether each panel and section that can collapse is expanded. */
@@ -42,7 +49,7 @@ export type ViewStep =
 /** The highlights by element; `durationMs` null: until it is removed. */
 export type HighlightModel = ReadonlyMap<string, { readonly startMs: number; readonly durationMs: number | null }>;
 
-export function indexSchema(schema: AcceptedPresentationSchema): PresentationIndex {
+export function indexSchema(schema: AcceptedPresentationSchema, coveredElements: readonly CoveredElements[] = []): PresentationIndex {
   const byId = new Map(schema.elements.map((e) => [e.id, e]));
   const tabs = schema.elements.filter((e) => e.type === 'tab');
 
@@ -74,6 +81,13 @@ export function indexSchema(schema: AcceptedPresentationSchema): PresentationInd
       if (page?.type !== 'tab' || !page.actions.includes('select')) return undefined;
       return [pageId, ...ancestors(pageId).filter((id) => byId.get(id)?.type === 'tab')].reverse();
     },
+    coveringPanels: (id) => {
+      if (!byId.has(id)) return [];
+      const chain = [id, ...ancestors(id)];
+      return coveredElements
+        .filter((entry) => byId.has(entry.panelId) && entry.elementIds.some((covered) => chain.includes(covered)))
+        .map((entry) => entry.panelId);
+    },
   };
 }
 
@@ -100,17 +114,36 @@ function withSelected(index: PresentationIndex, selected: ReadonlySet<string>, t
   return next;
 }
 
-/** Whether the element shows; when not, `elementId` is the tab to select or the panel to expand first, the outermost. */
+/** The outermost ancestor that hides the element: a tab to select or a panel to expand; undefined when none does. */
+function hiddenBy(index: PresentationIndex, view: ViewModel, id: string):
+  { readonly need: 'select_tab' | 'expand_panel'; readonly elementId: string } | undefined {
+  for (const elementId of index.ancestors(id).toReversed()) {
+    if (index.byId.get(elementId)?.type === 'tab' && !view.selected.has(elementId)) return { need: 'select_tab', elementId };
+    if (view.expanded.get(elementId) === false) return { need: 'expand_panel', elementId };
+  }
+  return undefined;
+}
+
+/**
+ * The panel that is expanded, shows, and covers the element or something it is in; undefined when none does. Whether the
+ * panel shows is a matter of its ancestors only, so panels that cover each other cannot make this recurse.
+ */
+export function coveredBy(index: PresentationIndex, view: ViewModel, id: string): string | undefined {
+  return index.coveringPanels(id)
+    .find((panel) => view.expanded.get(panel) === true && hiddenBy(index, view, panel) === undefined);
+}
+
+/**
+ * Whether the element shows; when not, `elementId` is the tab to select or the panel to expand first, the outermost, and
+ * when no ancestor hides it, the open panel that covers it and has to be collapsed.
+ */
 export function visibleIn(index: PresentationIndex, view: ViewModel, id: string):
   | { readonly ok: true }
-  | { readonly ok: false; readonly need: 'select_tab' | 'expand_panel'; readonly elementId: string } {
-  for (const elementId of index.ancestors(id).toReversed()) {
-    if (index.byId.get(elementId)?.type === 'tab' && !view.selected.has(elementId)) {
-      return { ok: false, need: 'select_tab', elementId };
-    }
-    if (view.expanded.get(elementId) === false) return { ok: false, need: 'expand_panel', elementId };
-  }
-  return { ok: true };
+  | { readonly ok: false; readonly need: 'select_tab' | 'expand_panel' | 'collapse_panel'; readonly elementId: string } {
+  const hidden = hiddenBy(index, view, id);
+  if (hidden !== undefined) return { ok: false, ...hidden };
+  const panel = coveredBy(index, view, id);
+  return panel === undefined ? { ok: true } : { ok: false, need: 'collapse_panel', elementId: panel };
 }
 
 /**

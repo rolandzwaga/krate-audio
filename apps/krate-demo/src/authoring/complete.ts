@@ -17,6 +17,7 @@ export interface CatalogDifference {
   readonly id: string;
   readonly kind: 'missing' | 'extra' | 'differs';
   // for `differs`: type | isAutomatable | isReadOnly | steps | timingClass | supported | value | parent | relatedParameters | default
+  // | coveredWhileExpanded
   readonly member?: string;
   readonly message: string; // one line, for E_CATALOG_INCOMPLETE
 }
@@ -136,7 +137,7 @@ function elementDifferences(catalog: AuthoringCatalog, tables: AuthoringTables):
   for (const table of inTables) {
     const entry = entries.get(table.id);
     if (entry === undefined) continue; // reported by membership
-    for (const member of ['type', 'parent', 'relatedParameters', 'default'] as const) {
+    for (const member of ['type', 'parent', 'relatedParameters', 'default', 'coveredWhileExpanded'] as const) {
       const values = { catalog: entry[member] ?? null, tables: table[member] ?? null };
       if (canonicalJson(values.catalog) !== canonicalJson(values.tables)) out.push(differs('elements', table.id, member, values));
     }

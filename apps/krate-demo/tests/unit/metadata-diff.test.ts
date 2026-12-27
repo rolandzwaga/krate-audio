@@ -409,6 +409,51 @@ describe('Phase 14 FR-039: the pronunciation list, matched by term', () => {
   });
 });
 
+// Phase 18, plan section 3.3 (specs/krate-demo-phase18/tasks.md T020).
+describe('Phase 18: the covered elements, matched by panel', () => {
+  type Covered = NonNullable<Snapshot['authoring']['coveredElements']>;
+  const withCovered = (coveredElements: Covered) => (s: Snapshot): Snapshot => ({
+    ...s,
+    authoring: { ...s.authoring, coveredElements },
+  });
+  const drawer = { panelId: 'env.drawer_panel', elementIds: ['osc.wave_popup', 'osc.level_control'] };
+  const matrix = { panelId: 'mod.matrix_panel', elementIds: ['lfo.rate_control'] };
+  const mixer = { panelId: 'mix.level_panel', elementIds: ['lfo.rate_control'] };
+
+  it('one added, one removed and one changed relation: one line each, by panelId', () => {
+    const next = withCovered([{ ...matrix, elementIds: ['lfo.depth_control'] }, drawer]);
+    expect(formatChanges(diffSnapshots(ok(withCovered([matrix, mixer])(minimalSnapshot())), next(minimalSnapshot())))).toBe(
+      'covered added: env.drawer_panel\n' + 'covered removed: mix.level_panel\n' + 'covered changed: mod.matrix_panel\n',
+    );
+    expect(diffSnapshots(ok(withCovered([matrix, mixer])(minimalSnapshot())), next(minimalSnapshot()))).toEqual([
+      { entity: 'covered', change: 'added', id: 'env.drawer_panel' },
+      { entity: 'covered', change: 'removed', id: 'mix.level_panel' },
+      { entity: 'covered', change: 'changed', id: 'mod.matrix_panel' },
+    ]);
+  });
+
+  it('a list on one side only: every relation added, or every relation removed', () => {
+    expect(report(withCovered([matrix, drawer]))).toBe('covered added: env.drawer_panel\ncovered added: mod.matrix_panel\n');
+    expect(formatChanges(diffSnapshots(ok(withCovered([drawer])(minimalSnapshot())), minimalSnapshot()))).toBe(
+      'covered removed: env.drawer_panel\n',
+    );
+  });
+
+  it('the same relations in another order: no change', () => {
+    expect(reportFrom(withCovered([drawer, matrix]), withCovered([matrix, drawer]))).toBe('no change\n');
+  });
+
+  it('two snapshots without a list: no line', () => {
+    expect(diffSnapshots(ok(minimalSnapshot()), minimalSnapshot())).toEqual([]);
+  });
+
+  it('printed after the pronunciation list', () => {
+    const change = (s: Snapshot): Snapshot =>
+      withCovered([drawer])({ ...s, authoring: { ...s.authoring, pronunciation: [{ term: 'Mass', sayAs: 'mass' }] } });
+    expect(report(change)).toBe('pronunciation added: "Mass"\ncovered added: env.drawer_panel\n');
+  });
+});
+
 describe('FR-038: an old snapshot that fails its read is reported and not compared', () => {
   it('old snapshot of version 2 is reported, not compared: exactly one schema line', () => {
     const old = readOldSnapshot(bytesOf(JSON.stringify({ schemaVersion: 2, somethingElse: true })));

@@ -68,6 +68,16 @@ export function presentationContext(overrides?: Partial<ValidationContext>): Val
   });
 }
 
+/**
+ * `presentationContext()` with a snapshot that says the open envelope panel covers the wave popup
+ * (specs/krate-demo-phase18/plan.md section 3.6): the catalog of FORMAT.md's context illustration.
+ */
+export function coveredPresentationContext(): ValidationContext {
+  const snapshot = exampleSnapshot();
+  const coveredElements = [{ panelId: 'env.envelope_panel', elementIds: ['osc.wave_popup'] }];
+  return presentationContext({ snapshot: { ...snapshot, authoring: { ...snapshot.authoring, coveredElements } } });
+}
+
 /** A JSON file below `tests/fixtures/demo-files/`, parsed. */
 export function readFixtureJson(relative: string): unknown {
   return JSON.parse(fs.readFileSync(path.join(DEMO_FILES_DIR, relative), 'utf8'));

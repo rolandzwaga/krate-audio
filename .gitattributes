@@ -62,3 +62,5 @@ apps/krate-demo/contracts/assembly/fixtures/** text eol=lf
 apps/krate-demo/krate-demo.cmd text eol=crlf
 # The manual and the run configuration are hashed byte for byte (Krate Demo Phase 16, plan section 8.1).
 specs/krate-demo-phase16/evidence/projects/** -text
+# The Seraphis project's manual and run configuration are hashed byte for byte too (Krate Demo Phase 18, plan 8.4).
+specs/krate-demo-phase18/evidence/projects/** -text

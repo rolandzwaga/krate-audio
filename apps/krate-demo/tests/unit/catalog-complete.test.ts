@@ -156,6 +156,26 @@ function elementsOf(c: DraftCatalog): NonNullable<DraftCatalog['elements']> {
 
 const SCROLL_AREA = 'about.scroll_area';
 
+/** The fixture plugin's tables with a covering relation (krate-demo-phase18 FR-015): its panel covers the gain control. */
+const coveredTables = tables({
+  ...fixtureSnapshot,
+  authoring: {
+    ...fixtureSnapshot.authoring,
+    coveredElements: [{ panelId: 'controls.tone_panel', elementIds: ['controls.gain_control'] }],
+  },
+});
+
+/** Puts the elements of `coveredTables` into a planted case's tables. */
+function coverTables(tb: DraftTables): void {
+  tb.presentation = structuredClone(coveredTables.presentation) as DraftTables['presentation'];
+}
+
+/** Puts the same elements into its catalog, as `buildCatalog` passes them on, and returns them. */
+function coverCatalog(c: DraftCatalog): NonNullable<DraftCatalog['elements']> {
+  c.elements = structuredClone(coveredTables.presentation.elements) as NonNullable<DraftCatalog['elements']>;
+  return c.elements;
+}
+
 /** One or more cases per kind of difference, in both directions, over the fixture plugin's catalog and tables. */
 const PRESENTATION_PLANTED: readonly PlantedCase[] = [
   // A region at the end of the tree, so nothing else names it.
@@ -198,6 +218,15 @@ const PRESENTATION_PLANTED: readonly PlantedCase[] = [
   { name: 'related parameter added',
     plantCatalog: (c) => { byId(elementsOf(c), 'controls.mode_popup').relatedParameters.push('output.gain'); },
     expected: { list: 'elements', id: 'controls.mode_popup', kind: 'differs', member: 'relatedParameters' } },
+  { name: 'covering panels removed', plantTables: coverTables,
+    plantCatalog: (c) => { delete byId(coverCatalog(c), 'controls.gain_control').coveredWhileExpanded; },
+    expected: { list: 'elements', id: 'controls.gain_control', kind: 'differs', member: 'coveredWhileExpanded' } },
+  { name: 'covering panels changed', plantTables: coverTables,
+    plantCatalog: (c) => { byId(coverCatalog(c), 'controls.gain_control').coveredWhileExpanded = ['main.header_section']; },
+    expected: { list: 'elements', id: 'controls.gain_control', kind: 'differs', member: 'coveredWhileExpanded' } },
+  { name: 'covering panels invented', plantTables: coverTables,
+    plantCatalog: (c) => { byId(coverCatalog(c), 'controls.mode_popup').coveredWhileExpanded = ['controls.tone_panel']; },
+    expected: { list: 'elements', id: 'controls.mode_popup', kind: 'differs', member: 'coveredWhileExpanded' } },
   { name: 'highlight limit changed', plantCatalog: (c) => { c.maxHighlights = 5; },
     expected: { list: 'maxHighlights', id: 'maxHighlights', kind: 'differs', member: 'value' } },
   { name: 'highlight limit removed', plantCatalog: (c) => { delete c.maxHighlights; },
@@ -220,6 +249,13 @@ describe('checkCatalogComplete over a presentation schema (krate-demo-phase12 FR
     expect(differences[0]?.message).not.toMatch(/[\r\n]/);
     expect(differences[0]?.message).toContain(c.expected.list);
     expect(differences[0]?.message).toContain(c.expected.id);
+  });
+
+  it('no difference for the same plugin with a covering relation (krate-demo-phase18 FR-015)', () => {
+    expect(byId(coveredTables.presentation.elements, 'controls.gain_control').coveredWhileExpanded).toEqual(['controls.tone_panel']);
+    const covered = structuredClone(fixtureCatalog) as DraftCatalog;
+    coverCatalog(covered);
+    expect(checkCatalogComplete(covered, coveredTables)).toEqual([]);
   });
 
   it('a catalog without the three members has every element, style and the limit missing', () => {

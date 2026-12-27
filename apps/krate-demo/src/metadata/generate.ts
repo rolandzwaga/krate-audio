@@ -122,11 +122,16 @@ function classMismatch(detail: string, data?: Record<string, unknown>): Metadata
   return new MetadataError('class_mismatch', formatDrift([finding]).trimEnd(), { findings: [finding], ...data });
 }
 
-/** FR-019 of Phase 12: one line per problem. */
+/** One line per problem. */
+function problemLines(problems: readonly Problem[]): string {
+  return problems.map((p) => `  ${p.text}`).join('\n');
+}
+
+/** FR-019 of Phase 12. */
 function presentationSchemaInvalid(problems: readonly Problem[]): MetadataError {
   return new MetadataError(
     'presentation_schema_invalid',
-    `the plugin's presentation schema cannot be stored:\n${problems.map((p) => `  ${p.text}`).join('\n')}`,
+    `the plugin's presentation schema cannot be stored:\n${problemLines(problems)}`,
     { problems },
   );
 }
@@ -265,10 +270,14 @@ function countByType(parameters: readonly DemoParameter[]): Record<ParameterType
   return counts;
 }
 
-/** Step 10, FR-039: identity, counts by type, the hidden parameters left out, the counts, one line per warning. */
+/**
+ * Step 10, FR-039: identity, counts by type, the hidden parameters left out, the counts, the covered elements left out
+ * when they were (Phase 18), one line per warning.
+ */
 function formatReport(
   snapshot: Snapshot,
   hidden: readonly { readonly vstId: number; readonly title: string }[],
+  coveredLeftOut: boolean,
   warnings: readonly string[],
 ): string {
   const { plugin, authoring } = snapshot;
@@ -284,6 +293,7 @@ function formatReport(
     `pages ${String(authoring.pages.length)}, features ${String(authoring.features.length)}, `
       + `presets ${String(authoring.presets.length)}, hints ${String(authoring.scenarioHints.length)}, `
       + `patterns ${String(authoring.patterns.length)}`,
+    ...(coveredLeftOut ? ['coveredElements left out: the plugin has no presentation schema'] : []),
     ...warnings.map((w) => `warning: ${w}`),
   ];
   return `${lines.join('\n')}\n`;
@@ -328,6 +338,10 @@ export async function generate(options: GenerateOptions): Promise<GenerateResult
     ...(sidecar.pronunciation === undefined
       ? {}
       : { pronunciation: [...sidecar.pronunciation].sort(byKey((e) => e.term)) }),
+    // Its identifiers are the presentation schema's, so it says nothing without one (Phase 18 FR-011).
+    ...(sidecar.coveredElements === undefined || presentation === undefined
+      ? {}
+      : { coveredElements: [...sidecar.coveredElements].sort(byKey((c) => c.panelId)) }),
   });
   const adapter: AdapterView = {
     parameters: joined.parameters.map((p) => ({ semanticId: p.id, vstId: p.vstId, title: p.title })),
@@ -383,8 +397,13 @@ export async function generate(options: GenerateOptions): Promise<GenerateResult
   });
   if (presentation !== undefined) {
     const problems = presentationProblems(presentation, withoutPresentation);
+    const own = problems.filter((p) => p.from !== 'sidecar');
+    if (own.length > 0) throw presentationSchemaInvalid(own);
     if (problems.length > 0) {
-      throw presentationSchemaInvalid(problems);
+      throw new MetadataError(
+        'sidecar_invalid',
+        `${loaded.path}: coveredElements does not fit the plugin's presentation schema:\n${problemLines(problems)}`,
+      );
     }
   }
   const snapshot: Snapshot =
@@ -397,5 +416,7 @@ export async function generate(options: GenerateOptions): Promise<GenerateResult
   }
 
   // Step 10.
-  return { snapshot, build, report: formatReport(snapshot, joined.hidden, joined.warnings), warnings: joined.warnings };
+  const coveredLeftOut = sidecar.coveredElements !== undefined && presentation === undefined;
+  const report = formatReport(snapshot, joined.hidden, coveredLeftOut, joined.warnings);
+  return { snapshot, build, report, warnings: joined.warnings };
 }

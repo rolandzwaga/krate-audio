@@ -16,6 +16,7 @@ import type { ExecutionEngine } from '../../src/engine/index.ts';
 import type { HostAdapter } from '../../src/host/index.ts';
 import type { MetadataProvider, Snapshot, SnapshotPresentation } from '../../src/metadata/index.ts';
 import type { MetadataErrorName } from '../../src/metadata/errors.ts';
+import type { AuthoringView, CoveredElements, Sidecar } from '../../src/metadata/types.ts';
 import type { NarrationImporter } from '../../src/narration/index.ts';
 import type { PresentationAdapter } from '../../src/presentation/index.ts';
 import type { ProjectManager } from '../../src/project/index.ts';
@@ -119,7 +120,7 @@ describe('SC-013 interfaces', () => {
 // tasks.md rule 7 and T003). The engine's are in engine-api-types.test.ts, the host's in host-api-types.test.ts.
 describe('krate-demo-phase12: the frozen presentation signatures', () => {
   it.each([
-    ['validator/presentation-state.ts', ['applyToView', 'defaultView', 'highlightsAt', 'indexSchema', 'visibleIn']],
+    ['validator/presentation-state.ts', ['applyToView', 'coveredBy', 'defaultView', 'highlightsAt', 'indexSchema', 'visibleIn']],
     ['validator/presentation-walk.ts', ['followView', 'walkPresentation']],
     ['metadata/presentation-check.ts', ['presentationProblems']],
     ['cli/presentation.ts', ['presentationCommand']],
@@ -131,7 +132,7 @@ describe('krate-demo-phase12: the frozen presentation signatures', () => {
 
   it('the view model, the walk and what the gate binds (section 3.8)', () => {
     expectTypeOf<keyof PresentationIndex>().toEqualTypeOf<
-      'byId' | 'ancestors' | 'tabGroup' | 'defaultTabs' | 'defaultExpanded' | 'pageTabs'
+      'byId' | 'ancestors' | 'tabGroup' | 'defaultTabs' | 'defaultExpanded' | 'pageTabs' | 'coveringPanels'
     >();
     expectTypeOf<ViewModel>().toEqualTypeOf<{
       readonly selected: ReadonlySet<string>; readonly expanded: ReadonlyMap<string, boolean>;
@@ -165,11 +166,17 @@ describe('krate-demo-phase12: the frozen presentation signatures', () => {
     expectTypeOf<AuthoringCatalog['highlightStyles']>().toEqualTypeOf<readonly string[] | undefined>();
     expectTypeOf<AuthoringCatalog['maxHighlights']>().toEqualTypeOf<number | undefined>();
     expectTypeOf<keyof CatalogElement>().toEqualTypeOf<
-      'id' | 'type' | 'name' | 'description' | 'parent' | 'actions' | 'relatedParameters' | 'default'
+      'id' | 'type' | 'name' | 'description' | 'parent' | 'actions' | 'relatedParameters' | 'default' | 'coveredWhileExpanded'
     >();
     expectTypeOf<typeof fittingExamples>().toEqualTypeOf<
       (examples: readonly ExampleFile[], catalog: AuthoringCatalog) => readonly ExampleFile[]
     >();
+  });
+
+  it('the covering relation is optional in the sidecar and the authoring view (krate-demo-phase18 plan section 3.1)', () => {
+    expectTypeOf<AuthoringView['coveredElements']>().toEqualTypeOf<readonly CoveredElements[] | undefined>();
+    expectTypeOf<Sidecar['coveredElements']>().toEqualTypeOf<readonly CoveredElements[] | undefined>();
+    expectTypeOf<CatalogElement['coveredWhileExpanded']>().toEqualTypeOf<readonly string[] | undefined>();
   });
 
   it('the command (section 3.14)', () => {

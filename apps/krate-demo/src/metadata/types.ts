@@ -83,6 +83,13 @@ export interface DemoPattern {
 /** How to say a name a reader can mispronounce (specs/krate-demo-phase14/spec.md FR-038). */
 export interface PronunciationEntry { readonly term: string; readonly sayAs: string }
 
+/** Elements that cannot be seen while the panel is expanded and shows (specs/krate-demo-phase18/spec.md FR-010). */
+export interface CoveredElements {
+  readonly panelId: string;
+  /** Elements outside the panel; what is inside one of them is covered with it. */
+  readonly elementIds: readonly string[];
+}
+
 export interface AuthoringView {
   readonly plugin: { readonly id: string; readonly name: string; readonly vendor: string; readonly version: string };
   readonly parameters: readonly DemoParameter[];
@@ -92,6 +99,7 @@ export interface AuthoringView {
   readonly scenarioHints: readonly DemoScenarioHint[];
   readonly patterns: readonly DemoPattern[];
   readonly pronunciation?: readonly PronunciationEntry[];
+  readonly coveredElements?: readonly CoveredElements[];
 }
 
 export interface AdapterView {
@@ -160,4 +168,5 @@ export interface Sidecar {
   readonly presets: readonly SidecarPreset[];
   readonly scenarioHints: readonly DemoScenarioHint[];
   readonly pronunciation?: readonly PronunciationEntry[];
+  readonly coveredElements?: readonly CoveredElements[];
 }

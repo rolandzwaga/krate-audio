@@ -223,6 +223,40 @@ function pronunciationRows() {
   });
 }
 
+// The covering relation (Phase 18 FR-010): one definition in the authoring view, used by all three schemas. No fixture
+// has the member, so each row plants a whole list.
+const COVERED_SITES = [
+  { fixture: 'sidecar', pointer: '/coveredElements' },
+  { fixture: 'authoring', pointer: '/coveredElements' },
+  { fixture: 'snapshot', pointer: '/authoring/coveredElements' },
+];
+const COVERED_ENTRY = { panelId: 'env.envelope_panel', elementIds: ['osc.wave_popup'] };
+const coveredEntries = (n) => Array.from({ length: n }, (_, i) => ({ ...COVERED_ENTRY, panelId: `env.panel_${i}` }));
+const coveredIds = (n) => Array.from({ length: n }, (_, i) => `osc.control_${i}`);
+
+function coveredElementsRows() {
+  return COVERED_SITES.flatMap(({ fixture: name, pointer }) => {
+    const first = `${pointer}/0`;
+    return [
+      { name: 'an entry without panelId', value: [{ elementIds: COVERED_ENTRY.elementIds }], keyword: 'required',
+        instancePath: first },
+      { name: 'an entry without elementIds', value: [{ panelId: COVERED_ENTRY.panelId }], keyword: 'required',
+        instancePath: first },
+      { name: 'an entry with no element', value: [{ ...COVERED_ENTRY, elementIds: [] }], keyword: 'minItems',
+        instancePath: `${first}/elementIds` },
+      { name: 'a panelId in the wrong form', value: [{ ...COVERED_ENTRY, panelId: 'Env' }], keyword: 'pattern',
+        instancePath: `${first}/panelId` },
+      { name: 'an element in the wrong form', value: [{ ...COVERED_ENTRY, elementIds: ['x12_y40'] }], keyword: 'pattern',
+        instancePath: `${first}/elementIds/0` },
+      { name: 'an entry with a rectangle', value: [{ ...COVERED_ENTRY, rect: { x: 12, y: 40, width: 80, height: 20 } }],
+        keyword: 'additionalProperties', instancePath: first },
+      { name: 'a list of 65 entries', value: coveredEntries(65), keyword: 'maxItems', instancePath: pointer },
+      { name: 'an entry of 65 elements', value: [{ ...COVERED_ENTRY, elementIds: coveredIds(65) }], keyword: 'maxItems',
+        instancePath: `${first}/elementIds` },
+    ].map((row) => ({ ...row, name: `${name} coveredElements: ${row.name}`, fixture: name, pointer }));
+  });
+}
+
 // The snapshot's `presentation` (Phase 12 FR-018, SC-009): both answers, closed at every level.
 const PRESENTATION_ROWS = [
   { name: 'no capabilities', pointer: '/presentation/capabilities', remove: true, keyword: 'required',
@@ -247,6 +281,7 @@ const MUTATIONS = [
   ...parameterRows('snapshot', '/authoring'),
   ...idRows(),
   ...pronunciationRows(),
+  ...coveredElementsRows(),
   ...PRESENTATION_ROWS,
   { name: 'snapshot: schemaVersion 2', fixture: 'snapshot', pointer: '/schemaVersion', value: 2, keyword: 'const',
     instancePath: '/schemaVersion' },
@@ -287,6 +322,14 @@ const VALID_VARIANTS = [
     { name: `${name}: no pronunciation member (Phase 14 FR-038)`, fixture: name, pointer, remove: true },
     { name: `${name}: 256 pronunciation entries, a term of 64 and a sayAs of 128 characters`, fixture: name, pointer,
       value: [{ term: 't'.repeat(64), sayAs: 's'.repeat(128) }, ...pronunciationEntries(255)] },
+  ]),
+  ...COVERED_SITES.flatMap(({ fixture: name, pointer }) => [
+    { name: `${name}: no coveredElements member (Phase 18 FR-010)`, fixture: name, pointer, value: [COVERED_ENTRY],
+      also: [{ pointer, remove: true }] },
+    { name: `${name}: 64 coveredElements entries, one of 64 elements`, fixture: name, pointer,
+      value: [{ ...COVERED_ENTRY, elementIds: coveredIds(64) }, ...coveredEntries(63)] },
+    { name: `${name}: an element listed twice in one coveredElements entry (the generator names it, Phase 18 PD2)`,
+      fixture: name, pointer, value: [{ ...COVERED_ENTRY, elementIds: ['osc.wave_popup', 'osc.wave_popup'] }] },
   ]),
 ];
 

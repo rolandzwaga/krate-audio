@@ -34,8 +34,9 @@ function differs(a: State, b: State, property: Property | 'visible' | 'available
 const shows = (before: State, after: State): boolean => before?.visible === true || after?.visible === true;
 
 /**
- * True when all that changed is that the element's highlight went, while a panel or section above it is collapsed: the
- * highlight was not drawn, so no pixel moves (specs/krate-demo-phase13/spec.md FR-063). `states`: from before the change.
+ * True when all that changed is that the element's highlight went, while a panel or section above it is collapsed or an
+ * open panel that shows covers it: the highlight could not be seen, so no pixel moves (specs/krate-demo-phase13/spec.md
+ * FR-063, specs/krate-demo-phase18/spec.md FR-014). `states`: from before the change.
  */
 function onlyHiddenHighlightRemoved(
   index: PresentationIndex, states: ReadonlyMap<string, PresentationElementState>, elementId: string,
@@ -43,7 +44,11 @@ function onlyHiddenHighlightRemoved(
 ): boolean {
   if (before?.highlighted === undefined || after === undefined || after.highlighted !== undefined) return false;
   if (COMPARED.some((p) => p !== 'highlighted' && differs(before, after, p))) return false;
-  return index.ancestors(elementId).some((id) => states.get(id)?.expanded === false);
+  return index.ancestors(elementId).some((id) => states.get(id)?.expanded === false)
+    || index.coveringPanels(elementId).some((id) => {
+      const panel = states.get(id);
+      return panel?.expanded === true && panel.visible;
+    });
 }
 
 const statesOf = (doc: PresentationStateDocument): Map<string, PresentationElementState> =>
@@ -112,7 +117,8 @@ export class PresentationTracker {
 
   /**
    * True when an event of the operation was about an element visible before or after it (FR-046), other than the removal of
-   * a highlight in a collapsed panel (specs/krate-demo-phase13/spec.md FR-063).
+   * a highlight in a collapsed panel or under an open one (specs/krate-demo-phase13/spec.md FR-063,
+   * specs/krate-demo-phase18/spec.md FR-014).
    */
   changedVisibly(operationId: number): boolean {
     return this.#visibleOperations.has(operationId);

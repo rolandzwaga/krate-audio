@@ -9,12 +9,13 @@ import { validateSnapshotShape } from './schemas.ts';
 import type { DemoParameter, DemoPreset, PronunciationEntry, Snapshot } from './types.ts';
 
 export type ChangeEntity =
-  | 'plugin' | 'parameter' | 'preset' | 'page' | 'feature' | 'hint' | 'pattern' | 'element' | 'pronunciation';
+  | 'plugin' | 'parameter' | 'preset' | 'page' | 'feature' | 'hint' | 'pattern' | 'element' | 'pronunciation'
+  | 'covered';
 
 /**
  * One line of the report. `from` and `to` are the printed values; a `schema` line carries the reason in `from`. A
- * `changed` line of a page, feature, hint, pattern or element has no member (the entry is compared on its canonical JSON).
- * The `id` of a `pronunciation` line is its term.
+ * `changed` line of a page, feature, hint, pattern, element or covering relation has no member (the entry is compared on
+ * its canonical JSON). The `id` of a `pronunciation` line is its term, that of a `covered` line its panel.
  */
 export interface ChangeLine {
   readonly entity: ChangeEntity;
@@ -180,7 +181,7 @@ function byIdLines<T>(
   return lines;
 }
 
-/** Pages, features, hints, patterns and elements: one bare `changed` line when the canonical JSON differs. */
+/** Pages, features, hints, patterns, elements and covering relations: one bare `changed` line when the canonical JSON differs. */
 function wholeEntryLines(
   entity: ChangeEntity,
   old: readonly { readonly id: string }[],
@@ -196,6 +197,11 @@ function elementsOf(s: Snapshot): readonly { readonly id: string }[] {
   return s.presentation?.schema.elements ?? [];
 }
 
+/** The covering relations, each with its panel as the ID; a snapshot without the list has none. */
+function coveredOf(s: Snapshot): readonly { readonly id: string; readonly elementIds: readonly string[] }[] {
+  return (s.authoring.coveredElements ?? []).map(({ panelId, elementIds }) => ({ id: panelId, elementIds }));
+}
+
 /** The pronunciation entries by term; a snapshot without the list has none. */
 function byTerm(s: Snapshot): Map<string, PronunciationEntry> {
   return new Map((s.authoring.pronunciation ?? []).map((e) => [e.term, e]));
@@ -204,7 +210,8 @@ function byTerm(s: Snapshot): Map<string, PronunciationEntry> {
 /**
  * FR-038's change list, in this order: plugin version, bundle hash, parameters (by VST ID), presets, pages,
  * features, hints, patterns, presentation elements (Phase 12 FR-020; each by ID, ordinal), then the pronunciation list
- * (by term, Phase 14 FR-039). A failed old read gives its one `schema` line and nothing else.
+ * (by term, Phase 14 FR-039) and the covered elements (by panel, Phase 18). A failed old read gives its one `schema` line
+ * and nothing else.
  */
 export function diffSnapshots(old: OldSnapshot, next: Snapshot): readonly ChangeLine[] {
   if (!old.ok) return [{ entity: 'plugin', change: 'schema', from: old.reason }];
@@ -232,6 +239,7 @@ export function diffSnapshots(old: OldSnapshot, next: Snapshot): readonly Change
       memberLines('pronunciation', 'changed', term, PRONUNCIATION_MEMBERS, a, b),
     ),
   );
+  lines.push(...wholeEntryLines('covered', coveredOf(prev), coveredOf(next)));
   return lines;
 }
 

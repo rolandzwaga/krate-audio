@@ -1,12 +1,15 @@
 // FR-023, FR-026, FR-068: what a presentation schema says about its elements, and the model of what the editor shows
 // after each step (specs/krate-demo-phase12/plan.md section 3.8; tasks.md T018).
+// The covering relation: SC-005 of Phase 18 (specs/krate-demo-phase18/plan.md section 3.4).
 
 import * as fs from 'node:fs';
 
 import { describe, expect, it } from 'vitest';
 
+import type { CoveredElements } from '../../src/metadata/types.ts';
 import type { AcceptedPresentationSchema } from '../../src/validator/presentation-intake.ts';
 import { applyToView, defaultView, highlightsAt, indexSchema, visibleIn } from '../../src/validator/presentation-state.ts';
+import { coveredBy } from '../../src/validator/presentation-state.ts';
 import type { PresentationIndex, ViewModel, ViewStep } from '../../src/validator/presentation-state.ts';
 
 type Element = AcceptedPresentationSchema['elements'][number];
@@ -198,6 +201,112 @@ describe('visibleIn', () => {
     expect(visibleIn(index, view, 'main.panel')).toEqual({ ok: true });
     expect(visibleIn(index, view, 'main.panel.mix'))
       .toEqual({ ok: false, need: 'expand_panel', elementId: 'main.panel' });
+  });
+});
+
+// The plugin above with a drawer on the main page, and elements beside the tabs that the open drawer covers.
+const withDrawer = (expanded: boolean): AcceptedPresentationSchema => schema([
+  ...ELEMENTS,
+  element('main.drawer', 'panel', 'page.main', { actions: ['expand', 'collapse'], default: { expanded } }),
+  element('dock.meter', 'control'),
+  element('dock.box', 'section'),
+  element('dock.box.mode', 'control', 'dock.box'),
+  element('dock.clock', 'control'),
+]);
+const DRAWER: readonly CoveredElements[] = [{ panelId: 'main.drawer', elementIds: ['dock.meter', 'dock.box'] }];
+const drawer = (value: boolean): ViewStep => ({ kind: 'expanded', elementId: 'main.drawer', value });
+const byDrawer = { ok: false, need: 'collapse_panel', elementId: 'main.drawer' };
+
+describe('visibleIn with a covering relation', () => {
+  const states: readonly { state: string; startsOpen: boolean; steps: readonly ViewStep[]; covers: boolean }[] = [
+    { state: 'collapsed', startsOpen: false, steps: [], covers: false },
+    { state: 'expanded', startsOpen: false, steps: [drawer(true)], covers: true },
+    { state: 'collapsed again', startsOpen: false, steps: [drawer(true), drawer(false)], covers: false },
+    { state: 'expanded from the start', startsOpen: true, steps: [], covers: true },
+    { state: 'expanded on a tab that is not selected', startsOpen: false,
+      steps: [drawer(true), { kind: 'select', tab: 'page.about' }], covers: false },
+  ];
+  const elements = [
+    { id: 'dock.meter', what: 'a covered element', covered: true },
+    { id: 'dock.box', what: 'a covered section', covered: true },
+    { id: 'dock.box.mode', what: 'a child of a covered section', covered: true },
+    { id: 'dock.clock', what: 'an element that is not covered', covered: false },
+    { id: 'main.drawer', what: 'the covering panel itself', covered: false },
+  ];
+  // The drawer itself is on the main page: a page that is not selected hides it, which the relation does not change.
+  const cases = states.flatMap((s) => elements.map((e) => ({ ...s, ...e })))
+    .filter((c) => !(c.id === 'main.drawer' && c.state === 'expanded on a tab that is not selected'));
+
+  it.each(cases)('$what, the panel $state', ({ id, covered, startsOpen, steps, covers }) => {
+    const index = indexSchema(withDrawer(startsOpen), DRAWER);
+    expect(visibleIn(index, after(index, ...steps), id)).toEqual(covered && covers ? byDrawer : { ok: true });
+  });
+
+  it('names a hidden tab or a collapsed panel before the covering panel', () => {
+    const index = indexSchema(withDrawer(true), [{ panelId: 'main.drawer', elementIds: ['lfo.rate', 'main.panel.mix'] }]);
+    const panelClosed = after(index, { kind: 'expanded', elementId: 'main.panel', value: false });
+    expect(visibleIn(index, defaultView(index), 'lfo.rate'))
+      .toEqual({ ok: false, need: 'select_tab', elementId: 'page.advanced' });
+    expect(visibleIn(index, panelClosed, 'main.panel.mix'))
+      .toEqual({ ok: false, need: 'expand_panel', elementId: 'main.panel' });
+    expect(visibleIn(index, defaultView(index), 'main.panel.mix')).toEqual(byDrawer);
+  });
+
+  it('without a relation every element answers as before', () => {
+    const index = indexed();
+    const hidden = ['page.advanced.strip', 'page.env', 'page.lfo', 'page.locked', 'lfo.section', 'lfo.panel', 'lfo.rate'];
+    for (const { id } of ELEMENTS) {
+      expect(visibleIn(index, defaultView(index), id), id).toEqual(
+        hidden.includes(id) ? { ok: false, need: 'select_tab', elementId: 'page.advanced' } : { ok: true });
+      expect(index.coveringPanels(id), id).toEqual([]);
+    }
+  });
+});
+
+describe('coveringPanels', () => {
+  // The parent's entry comes before the child's own, so an order by nearness would differ.
+  const RELATION: readonly CoveredElements[] = [
+    { panelId: 'main.panel', elementIds: ['dock.box'] },
+    { panelId: 'no.such.panel', elementIds: ['dock.box', 'dock.meter'] },
+    { panelId: 'main.drawer', elementIds: ['dock.box.mode', 'dock.meter', 'no.such.element'] },
+  ];
+
+  it.each([
+    ['its own entry and those of its ancestors, in the order of the relation', 'dock.box.mode', ['main.panel', 'main.drawer']],
+    ['no entry of a child', 'dock.box', ['main.panel']],
+    ['no panel that the schema does not have', 'dock.meter', ['main.drawer']],
+    ['nothing for an element that is not covered', 'dock.clock', []],
+    ['nothing for an unknown element, also when the relation lists it', 'no.such.element', []],
+  ])('gives %s', (_, id, panels) => {
+    expect(indexSchema(withDrawer(false), RELATION).coveringPanels(id)).toEqual(panels);
+  });
+});
+
+describe('coveredBy', () => {
+  it('gives the first covering panel that is expanded and shows', () => {
+    const index = indexSchema(withDrawer(false), ['lfo.panel', 'main.panel', 'main.drawer']
+      .map((panelId) => ({ panelId, elementIds: ['dock.meter'] })));
+    const by = (...steps: readonly ViewStep[]): string | undefined =>
+      coveredBy(index, after(index, ...steps), 'dock.meter');
+    const closePanel: ViewStep = { kind: 'expanded', elementId: 'main.panel', value: false };
+    expect(by()).toBe('main.panel');
+    expect(by(drawer(true))).toBe('main.panel');
+    expect(by(closePanel, drawer(true))).toBe('main.drawer');
+    expect(by(closePanel)).toBeUndefined();
+    // On its page the LFO panel shows only when the section around it is expanded too.
+    expect(by(selectLfo, { kind: 'expanded', elementId: 'lfo.panel', value: true })).toBeUndefined();
+    expect(by(selectLfo, ...expandLfo)).toBe('lfo.panel');
+    expect(coveredBy(index, defaultView(index), 'dock.clock')).toBeUndefined();
+  });
+
+  it('ends when two panels cover each other', () => {
+    const index = indexSchema(withDrawer(true), [
+      { panelId: 'main.drawer', elementIds: ['main.panel'] }, { panelId: 'main.panel', elementIds: ['main.drawer'] },
+    ]);
+    const view = defaultView(index);
+    expect(coveredBy(index, view, 'main.panel')).toBe('main.drawer');
+    expect(coveredBy(index, view, 'main.drawer')).toBe('main.panel');
+    expect(visibleIn(index, view, 'main.panel')).toEqual(byDrawer);
   });
 });
 

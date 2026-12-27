@@ -134,6 +134,62 @@ describe('FR-030 the catalog of a plugin with a presentation schema', () => {
   });
 });
 
+describe('krate-demo-phase18 FR-015 the panels that cover an element', () => {
+  const TONE_PANEL = 'controls.tone_panel';
+  const ECHO_PANEL = 'controls.echo_panel';
+  const MEMBER = 'coveredWhileExpanded';
+
+  const presentation = withPreset.presentation;
+  const panel = schema.elements.find((e) => e.id === TONE_PANEL);
+  if (presentation === undefined || panel === undefined) throw new Error(`the committed fixture snapshot has no ${TONE_PANEL}`);
+
+  /** The fixture's snapshot with a second panel, and with `coveredElements` when it is given. */
+  const twoPanels = (coveredElements?: Snapshot['authoring']['coveredElements']): Snapshot => ({
+    ...withPreset,
+    authoring: { ...withPreset.authoring, ...(coveredElements === undefined ? {} : { coveredElements }) },
+    presentation: {
+      ...presentation,
+      schema: { ...schema, elements: [...schema.elements, { ...panel, id: ECHO_PANEL, label: 'Echo' }] },
+    },
+  });
+
+  // Not in ordinal order: the catalog sorts the panels whatever the order of the relation.
+  const covered = twoPanels([
+    { panelId: TONE_PANEL, elementIds: ['controls.mode_popup', 'controls.gain_control'] },
+    { panelId: ECHO_PANEL, elementIds: ['controls.gain_control'] },
+  ]);
+
+  it('each named element has its panels in ordinal order; one inside it and one that is not covered have no member', () => {
+    const elements = catalogOf(packOf(covered)).elements ?? [];
+    expect(elements).toHaveLength(10);
+    // The tooltip lies inside controls.gain_control: covered with it, but the relation does not name it (PD4).
+    expect(elements.find((e) => e.id === 'controls.gain_control.tooltip')?.parent).toBe('controls.gain_control');
+    expect(elements.filter((e) => MEMBER in e).map((e) => [e.id, e.coveredWhileExpanded])).toEqual([
+      ['controls.mode_popup', [TONE_PANEL]],
+      ['controls.gain_control', [ECHO_PANEL, TONE_PANEL]],
+    ]);
+  });
+
+  it('the catalog matches its schema and the tables', () => {
+    const catalog = catalogOf(packOf(covered));
+    expect(validateCatalogShape(catalog)).toEqual([]);
+    expect(checkCatalogComplete(catalog, tables(covered))).toEqual([]);
+  });
+
+  it('without a relation the catalog has the same bytes, less the member', () => {
+    const textOf = (snapshot: Snapshot): string =>
+      new TextDecoder().decode(packOf(snapshot).find((f) => f.path === 'catalog.json')?.bytes);
+    const without = textOf(twoPanels());
+    expect(without).not.toContain(MEMBER);
+    expect(textOf(twoPanels([]))).toBe(without);
+
+    const text = textOf(covered);
+    expect(text).toContain(MEMBER);
+    const stripped: unknown = JSON.parse(text, (key, value: unknown) => (key === MEMBER ? undefined : value));
+    expect(`${JSON.stringify(stripped, null, 2)}\n`).toBe(without);
+  });
+});
+
 describe('FR-033 the examples of a plugin with a presentation schema', () => {
   it.each(NAMES)('SC-012 %s validates with no error, warning or note', (name) => {
     const report = reportOf(name, withPreset);

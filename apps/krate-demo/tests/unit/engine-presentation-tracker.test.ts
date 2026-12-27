@@ -1,6 +1,7 @@
 // SC-015, SC-033, SC-036 (the pure part): what an action must have left (FR-041), which operations changed something that
 // shows (FR-046), and which changes no operation caused (FR-069). specs/krate-demo-phase12/plan.md section 3.12;
-// tasks.md T036. A hidden highlight that goes: specs/krate-demo-phase13/spec.md FR-063, SC-041.
+// tasks.md T036. A hidden highlight that goes: specs/krate-demo-phase13/spec.md FR-063, SC-041; a covered one:
+// specs/krate-demo-phase18/spec.md FR-014, SC-007.
 
 import { describe, expect, it } from 'vitest';
 
@@ -11,6 +12,7 @@ import type {
 } from '../../src/host/presentation-types.ts';
 import type { AcceptedPresentationSchema } from '../../src/validator/presentation-intake.ts';
 import { indexSchema } from '../../src/validator/presentation-state.ts';
+import type { PresentationIndex } from '../../src/validator/presentation-state.ts';
 
 // Two pages; the mod page has two nested tabs and a panel, the main page a panel with a tab and a control below that tab.
 const SCHEMA: AcceptedPresentationSchema = {
@@ -232,25 +234,29 @@ describe('changedVisibly', () => {
   });
 });
 
-// An element in a collapsed panel stays `visible` in the state; only its views are not drawn.
-describe('a highlight that goes in a collapsed panel', () => {
-  const COLLAPSED = { ...SHOWS, expanded: false };
-  const EXPANDED = { ...SHOWS, expanded: true };
-  const TAB = { ...SHOWS, selected: true };
-  const lit = (state: PresentationElementState): PresentationElementState => ({ ...state, highlighted: PERSISTENT });
+const COLLAPSED = { ...SHOWS, expanded: false };
+const EXPANDED = { ...SHOWS, expanded: true };
+const lit = (state: PresentationElementState): PresentationElementState => ({ ...state, highlighted: PERSISTENT });
 
-  /** Whether operation 7 changed something visible: once told by its events, once by a full state after a drop. */
-  const byEvents = (before: States, ...events: readonly (readonly [string, PresentationElementState])[]): boolean => {
-    const t = tracker(stateWith(before));
+/** Whether operation 7 changed something visible: once told by its events, once by a full state after a drop. */
+const judging = (index: PresentationIndex) => ({
+  byEvents: (before: States, ...events: readonly (readonly [string, PresentationElementState])[]): boolean => {
+    const t = new PresentationTracker(index, stateWith(before));
     t.onEvents([...events.map(([id, state]) => changed(id, state, 7)), ended(7)], { ms: 10 });
     return t.changedVisibly(7);
-  };
-  const byResync = (before: States, after: States): boolean => {
-    const t = tracker(stateWith(before));
+  },
+  byResync: (before: States, after: States): boolean => {
+    const t = new PresentationTracker(index, stateWith(before));
     t.onEvents([], { ms: 10 }, 1);
     t.resync(stateWith(after), [7]);
     return t.changedVisibly(7);
-  };
+  },
+});
+
+// An element in a collapsed panel stays `visible` in the state; only its views are not drawn.
+describe('a highlight that goes in a collapsed panel', () => {
+  const TAB = { ...SHOWS, selected: true };
+  const { byEvents, byResync } = judging(INDEX);
 
   it.each<[string, string, PresentationElementState]>([
     ['directly in the panel', 'voice.tab', TAB], ['two levels below the panel', 'voice.time', SHOWS],
@@ -289,6 +295,46 @@ describe('a highlight that goes in a collapsed panel', () => {
   it('still counts when a reset removes it in the expanded panel and then collapses the panel', () => {
     const before = { 'main.panel': EXPANDED, 'voice.time': lit(SHOWS) };
     expect(byEvents(before, ['voice.time', SHOWS], ['main.panel', COLLAPSED])).toBe(true);
+    expect(byResync(before, { 'main.panel': COLLAPSED })).toBe(true);
+  });
+});
+
+// A covered element stays `visible` in the state too: the open panel is drawn over it.
+describe('a highlight that goes on an element that an open panel covers', () => {
+  const { byEvents, byResync } = judging(indexSchema(SCHEMA, [{ panelId: 'main.panel', elementIds: ['main.list'] }]));
+  const HIDDEN_BY_PANEL = [['the covered element', 'main.list'], ['an element inside it', 'main.row']] as const;
+
+  it.each(HIDDEN_BY_PANEL)('is no visible change: %s, by an event', (_, id) => {
+    expect(byEvents({ 'main.panel': EXPANDED, [id]: lit(SHOWS) }, [id, SHOWS])).toBe(false);
+  });
+
+  it.each(HIDDEN_BY_PANEL)('is no visible change: %s, by a resync', (_, id) => {
+    expect(byResync({ 'main.panel': EXPANDED, [id]: lit(SHOWS) }, { 'main.panel': EXPANDED, [id]: SHOWS })).toBe(false);
+  });
+
+  it.each<[string, States, string, PresentationElementState]>([
+    ['the panel is collapsed', { 'main.panel': COLLAPSED, 'main.list': lit(SHOWS) }, 'main.list', SHOWS],
+    ['the expanded panel does not show', { 'main.panel': { ...HIDDEN, expanded: true }, 'main.list': lit(SHOWS) },
+      'main.list', SHOWS],
+    ['the panel does not cover the element', { 'main.panel': EXPANDED, 'main.cutoff': lit(SHOWS) }, 'main.cutoff', SHOWS],
+    ['the highlight is the covering panel\'s own', { 'main.panel': lit(EXPANDED) }, 'main.panel', EXPANDED],
+    ['the highlight is added', { 'main.panel': EXPANDED }, 'main.row', lit(SHOWS)],
+  ])('still counts when %s', (_, before, id, after) => {
+    expect(byEvents(before, [id, after])).toBe(true);
+    expect(byResync(before, { ...before, [id]: after })).toBe(true);
+  });
+
+  it('still counts when the operation also removes a highlight that shows', () => {
+    const before = { 'main.panel': EXPANDED, 'main.row': lit(SHOWS), 'main.cutoff': lit(SHOWS) };
+    expect(byEvents(before, ['main.cutoff', SHOWS], ['main.row', SHOWS])).toBe(true);
+    expect(byEvents(before, ['main.row', SHOWS], ['main.cutoff', SHOWS])).toBe(true);
+    expect(byResync(before, { 'main.panel': EXPANDED })).toBe(true);
+  });
+
+  it('still counts when a reset also collapses the covering panel', () => {
+    const before = { 'main.panel': EXPANDED, 'main.row': lit(SHOWS) };
+    expect(byEvents(before, ['main.row', SHOWS], ['main.panel', COLLAPSED])).toBe(true);
+    expect(byEvents(before, ['main.panel', COLLAPSED], ['main.row', SHOWS])).toBe(true);
     expect(byResync(before, { 'main.panel': COLLAPSED })).toBe(true);
   });
 });

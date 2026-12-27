@@ -18,6 +18,8 @@ export interface CatalogElement {
   readonly actions: readonly string[];
   readonly relatedParameters: readonly string[];
   readonly default?: { readonly selected?: boolean; readonly expanded?: boolean };
+  /** The panels that hide this element while one of them is expanded; absent when none does (specs/krate-demo-phase18/spec.md FR-015). */
+  readonly coveredWhileExpanded?: readonly string[];
 }
 
 export interface AuthoringCatalog {

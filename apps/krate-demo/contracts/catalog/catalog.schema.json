@@ -78,6 +78,14 @@
             "selected": { "type": "boolean" },
             "expanded": { "type": "boolean" }
           }
+        },
+        "coveredWhileExpanded": {
+          "description": "The panels that hide this element, and what is inside it, while one of them is expanded (Krate Demo Phase 18, FR-015). Absent when none does.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "uniqueItems": true,
+          "items": { "$ref": "urn:krate-demo:presentation:v1:common#/$defs/elementId" }
         }
       }
     },

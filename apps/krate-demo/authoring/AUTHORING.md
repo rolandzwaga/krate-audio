@@ -258,6 +258,7 @@ of a member that takes several forms by `[<kind>]`):
 | `elements[].default` | What the element shows when a segment starts; only a tab, a panel or a section has one. |
 | `elements[].default.selected` | `true`: this tab is the selected one among the tabs with the same `parent`. |
 | `elements[].default.expanded` | Whether the panel or section is expanded; without it, it starts collapsed if its `actions` have `expand` or `collapse`. One that has neither cannot collapse, and what is inside it shows. |
+| `elements[].coveredWhileExpanded` | The IDs of the panels that cover this element, and what is inside it, while one of them is expanded: collapse that panel before you use the element. Absent when no panel covers it. |
 | `highlightStyles` | The styles a `highlight` may have. Absent when `elements` is empty. |
 | `maxHighlights` | The most highlights that may show at once. Absent when `elements` is empty. |
 | `actions` | Every action kind of the format, and whether the host can perform it. |
@@ -292,6 +293,10 @@ elements to show the viewer where the thing you talk about is.
   action of the same segment: `select_page` shows a page of `pages` with every tab above it, `select` selects one tab,
   and `expand` expands a panel or section. Put a `wait` of at least `settleMs` after it, as after every must-complete
   action. When the change is not worth showing, make it in the segment's `entry` instead.
+- An element with `coveredWhileExpanded` cannot be used while one of the panels it lists is expanded: that panel lies
+  over it, and the checker refuses the action (`element_unavailable`). The same goes for every element inside it, even
+  one without a `coveredWhileExpanded` of its own, so look at each `parent` too. Collapse that panel first, with a
+  `collapse` action earlier in the segment, or start the segment with the panel collapsed (`entry`).
 - `highlightStyles` lists the only values for the `style` of a `highlight`.
 - `maxHighlights` is how many highlights may show at the same time. End one with `clear_highlight`, or give it a
   `durationMs`, before you add one more than that: the checker refuses a file that goes over (`too_many_highlights`).
