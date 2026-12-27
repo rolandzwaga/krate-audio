@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "seraphis",
+  "pluginVersion": "1.1.3.1",
+  "title": "The single low note pattern",
+  "targetDurationMs": 6500,
+  "segments": [
+    {
+      "id": "single_low_note",
+      "title": "A single low note",
+      "purpose": "Play the catalog's single low note pattern on the default sound; its long note suits the slow envelope.",
+      "documentationReferences": [
+        {
+          "catalog": "pattern.single_low_note"
+        },
+        {
+          "manual": "introduction"
+        }
+      ],
+      "startTimeMs": 0,
+      "actions": [
+        {
+          "type": "midi",
+          "action": "play_pattern",
+          "patternId": "pattern.single_low_note"
+        },
+        {
+          "type": "wait",
+          "durationMs": 6500
+        }
+      ],
+      "narrationSegmentId": "single_low_note_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "single_low_note_voice",
+      "demoSegmentId": "single_low_note",
+      "text": "One low C, held for four seconds: slow life modulators animate it, so it is never static.",
+      "estimatedDurationMs": 5000,
+      "references": [
+        {
+          "catalog": "pattern.single_low_note"
+        },
+        {
+          "catalog": "feature.life_modulators"
+        },
+        {
+          "manual": "introduction"
+        }
+      ]
+    }
+  ]
+}

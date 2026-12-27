@@ -145,7 +145,7 @@ project that already has a recording, so a repeat of `run` always starts with `p
 | Record | `<trial>/`. No older trial folder is changed. The rounds are validated in `F:/tmp/krate-demo-phase16/seraphis/trial/<n>/project`, which V18 reads |
 | Pass | `--check` exits 0 with `lane-t16: PASS 1/1 checks`: the first complete round is round 6 or earlier, which is at most five paste-backs, the last round is complete, and the user confirmed its `demo.json`. C18 also checks the two lines under "Lessons" |
 | If it is red | See "An attempt that missed the bar" below. The LLM's file and the bar are never changed |
-| Status | not run |
+| Status | passed on 2026-12-27: round 1 complete, 0 paste-backs, confirmed. The session ran inside the repository; the user accepted that |
 
 The user's steps:
 
@@ -206,7 +206,7 @@ the file with the trial folder. Phase 16's records stay out of that commit.
 
 It is right when `node --test specs/krate-demo-phase18/evidence/phase18-data.test.mjs` passes with 0 skipped and V18's `prepare` accepts it.
 
-Status: not done.
+Status: done on 2026-12-27.
 
 ## Lane V18: the voice files of the trial
 

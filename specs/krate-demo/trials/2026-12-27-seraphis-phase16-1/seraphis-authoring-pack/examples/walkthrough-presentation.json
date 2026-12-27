@@ -1,0 +1,303 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "seraphis",
+  "pluginVersion": "1.1.3.1",
+  "title": "Seraphis: the macros and the drawer",
+  "targetDurationMs": 48000,
+  "demoType": "short_feature_walkthrough",
+  "segments": [
+    {
+      "id": "overview",
+      "title": "The macros and the drawer",
+      "purpose": "Without a sound: highlight the Dissolve ring, open the drawer over it, clear the highlights, show the Atmos page, then collapse the drawer.",
+      "documentationReferences": [
+        {
+          "catalog": "hint.macros_need_a_closed_drawer"
+        },
+        {
+          "catalog": "hint.open_the_drawer"
+        },
+        {
+          "manual": "interface-overview"
+        }
+      ],
+      "startTimeMs": 0,
+      "actions": [
+        {
+          "type": "presentation",
+          "action": "highlight",
+          "elementId": "macros.macro_dissolve",
+          "arguments": {
+            "style": "demo_focus"
+          }
+        },
+        {
+          "type": "wait",
+          "durationMs": 6000
+        },
+        {
+          "type": "presentation",
+          "action": "expand",
+          "elementId": "drawer"
+        },
+        {
+          "type": "wait",
+          "durationMs": 3000
+        },
+        {
+          "type": "presentation",
+          "action": "clear_all_highlights"
+        },
+        {
+          "type": "wait",
+          "durationMs": 1500
+        },
+        {
+          "type": "select_page",
+          "pageId": "page.atmos"
+        },
+        {
+          "type": "wait",
+          "durationMs": 3500
+        },
+        {
+          "type": "presentation",
+          "action": "collapse",
+          "elementId": "drawer"
+        },
+        {
+          "type": "wait",
+          "durationMs": 4000
+        }
+      ],
+      "narrationSegmentId": "overview_voice"
+    },
+    {
+      "id": "macros",
+      "title": "The Bloom macro",
+      "purpose": "With the drawer collapsed, raise Bloom from 0 to 80 % under one chord of the Blue Hour preset, whose release is shortened off camera.",
+      "documentationReferences": [
+        {
+          "catalog": "feature.macro_bloom"
+        },
+        {
+          "catalog": "preset.pads.blue_hour"
+        },
+        {
+          "catalog": "hint.slow_notes"
+        },
+        {
+          "manual": "bloom-opens-upper-partials-shimmer-and-width-morphs-toward-brightness"
+        }
+      ],
+      "startTimeMs": 18000,
+      "featureIds": [
+        "feature.macro_bloom"
+      ],
+      "entry": {
+        "presetId": "preset.pads.blue_hour",
+        "parameters": [
+          {
+            "parameterId": "macro.bloom",
+            "value": 0
+          },
+          {
+            "parameterId": "env.release",
+            "value": 0.8
+          }
+        ]
+      },
+      "actions": [
+        {
+          "type": "presentation",
+          "action": "highlight",
+          "elementId": "macros.macro_bloom",
+          "arguments": {
+            "style": "demo_focus"
+          }
+        },
+        {
+          "type": "midi",
+          "action": "play_chord",
+          "notes": [
+            48,
+            55,
+            60
+          ],
+          "velocity": 90,
+          "durationMs": 9000
+        },
+        {
+          "type": "wait",
+          "durationMs": 3500
+        },
+        {
+          "type": "set_parameter",
+          "parameterId": "macro.bloom",
+          "value": 0.8,
+          "rampDurationMs": 2000
+        },
+        {
+          "type": "wait",
+          "durationMs": 4000
+        },
+        {
+          "type": "presentation",
+          "action": "clear_highlight",
+          "elementId": "macros.macro_bloom"
+        },
+        {
+          "type": "wait",
+          "durationMs": 7500
+        }
+      ],
+      "narrationSegmentId": "macros_voice"
+    },
+    {
+      "id": "drawer_page",
+      "title": "The Life/Env page",
+      "purpose": "Start with the drawer open on the Life/Env page and raise Voice Width from 50 to 150 % under one held note.",
+      "documentationReferences": [
+        {
+          "catalog": "page.life_env"
+        },
+        {
+          "catalog": "life.voice_width"
+        },
+        {
+          "catalog": "hint.open_the_drawer"
+        },
+        {
+          "manual": "the-drawer-lifeenv-tab"
+        }
+      ],
+      "startTimeMs": 33000,
+      "featureIds": [
+        "feature.life_modulators"
+      ],
+      "entry": {
+        "parameters": [
+          {
+            "parameterId": "life.voice_width",
+            "value": 0
+          },
+          {
+            "parameterId": "env.release",
+            "value": 0.8
+          }
+        ],
+        "pageId": "page.life_env",
+        "panels": [
+          {
+            "elementId": "drawer",
+            "expanded": true
+          }
+        ]
+      },
+      "actions": [
+        {
+          "type": "presentation",
+          "action": "highlight",
+          "elementId": "life_env.life_voice_width",
+          "arguments": {
+            "style": "demo_focus"
+          }
+        },
+        {
+          "type": "midi",
+          "action": "play_note",
+          "note": 48,
+          "velocity": 100,
+          "durationMs": 9500
+        },
+        {
+          "type": "wait",
+          "durationMs": 4000
+        },
+        {
+          "type": "set_parameter",
+          "parameterId": "life.voice_width",
+          "value": 1,
+          "rampDurationMs": 2000
+        },
+        {
+          "type": "wait",
+          "durationMs": 4000
+        },
+        {
+          "type": "presentation",
+          "action": "clear_highlight",
+          "elementId": "life_env.life_voice_width"
+        },
+        {
+          "type": "wait",
+          "durationMs": 7000
+        }
+      ],
+      "narrationSegmentId": "drawer_page_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "overview_voice",
+      "demoSegmentId": "overview",
+      "text": "In Seraphis, five macro rings stand around the live view of the sound. This one is Dissolve. Every deep parameter is in the drawer, which opens over the lower rings. It has seven tabs: here is Atmos, the granular layer. Then the drawer closes again.",
+      "estimatedDurationMs": 15000,
+      "pronunciationHints": {
+        "Seraphis": "SER-uh-fiss",
+        "Atmos": "AT-moss"
+      },
+      "references": [
+        {
+          "catalog": "hint.macros_need_a_closed_drawer"
+        },
+        {
+          "catalog": "page.atmos"
+        },
+        {
+          "manual": "interface-overview"
+        },
+        {
+          "manual": "the-drawer-atmos-tab"
+        }
+      ]
+    },
+    {
+      "id": "macros_voice",
+      "demoSegmentId": "macros",
+      "text": "This is one chord in the Blue Hour preset. Bloom opens the upper partials, the shimmer and the width: here it rises from zero to 80 percent.",
+      "estimatedDurationMs": 9000,
+      "references": [
+        {
+          "catalog": "preset.pads.blue_hour"
+        },
+        {
+          "catalog": "macro.bloom"
+        },
+        {
+          "manual": "bloom-opens-upper-partials-shimmer-and-width-morphs-toward-brightness"
+        }
+      ]
+    },
+    {
+      "id": "drawer_page_voice",
+      "demoSegmentId": "drawer_page",
+      "text": "The drawer is open on its Life/Env tab. Voice Width sets the stereo width of each voice, and here it rises from 50 to 150 percent under one held note.",
+      "estimatedDurationMs": 9500,
+      "pronunciationHints": {
+        "Env": "envelope"
+      },
+      "references": [
+        {
+          "catalog": "page.life_env"
+        },
+        {
+          "catalog": "life.voice_width"
+        },
+        {
+          "manual": "the-drawer-lifeenv-tab"
+        }
+      ]
+    }
+  ]
+}

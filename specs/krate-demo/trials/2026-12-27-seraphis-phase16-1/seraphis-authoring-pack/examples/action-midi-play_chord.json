@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "seraphis",
+  "pluginVersion": "1.1.3.1",
+  "title": "A held chord",
+  "targetDurationMs": 6000,
+  "segments": [
+    {
+      "id": "held_chord",
+      "title": "A held chord",
+      "purpose": "Hold a C major chord of three notes on the default sound.",
+      "documentationReferences": [
+        {
+          "catalog": "global.polyphony"
+        },
+        {
+          "manual": "header-controls"
+        }
+      ],
+      "startTimeMs": 0,
+      "actions": [
+        {
+          "type": "midi",
+          "action": "play_chord",
+          "notes": [
+            60,
+            64,
+            67
+          ],
+          "velocity": 100,
+          "durationMs": 4000
+        },
+        {
+          "type": "wait",
+          "durationMs": 6000
+        }
+      ],
+      "narrationSegmentId": "held_chord_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "held_chord_voice",
+      "demoSegmentId": "held_chord",
+      "text": "A chord of C, E and G: Seraphis plays up to 8 voices by default.",
+      "estimatedDurationMs": 4500,
+      "pronunciationHints": {
+        "Seraphis": "SER-uh-fiss"
+      },
+      "references": [
+        {
+          "catalog": "global.polyphony"
+        },
+        {
+          "manual": "header-controls"
+        }
+      ]
+    }
+  ]
+}

@@ -309,7 +309,7 @@ tool.
   a folder the user names. The user may watch it; **no answer of the user is needed to close the phase.**
 - **FR-026.** The LLM-written demonstration MUST come from an authoring trial by P16's rules with the Seraphis pack and the Seraphis
   manual, recorded under `specs/krate-demo/trials/`. Its bar is the first complete round, within five paste-back rounds. Each rule that
-  the first attempt broke is recorded, unknown identifiers included. [roadmap :1781; plan §19.3; "Removed or Moved", row §19.3]
+  the first attempt broke is recorded, unknown identifiers included. [roadmap :1781; plan §19.3; "Removed or Moved", row §19.3] **User ruling of 2026-12-27:** the trial 2026-12-27-seraphis-phase16-1, whose session ran inside the repository, is accepted ("Accept this one").
 - **FR-027.** If the trial misses the bar, the format text, the catalog or the sidecar is corrected and a new attempt starts. The bar and
   the LLM's file are never changed. A corrected text gets its ID by FR-030 first. [P16 FR-016]
 - **FR-026a.** The trial's request MUST ask, in its free field "Depth", for at least one feature whose controls are not on screen when

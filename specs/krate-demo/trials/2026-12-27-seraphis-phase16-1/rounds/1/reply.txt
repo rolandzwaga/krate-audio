@@ -1,0 +1,418 @@
+I'll read the manual and authoring pack first, then work from request.md.
+
+I wrote the demo file. It runs 63 seconds in five segments, all based on the Blue Hour preset with a shorter release:
+
+1. **Opening:** one wide chord, with no changes.
+2. **Bloom:** the Bloom macro rises from 0 to 80 % under the same chord.
+3. **Aether:** the drawer opens on camera, and Aether Mix rises from 20 to 70 % under a long note.
+4. **Shimmer:** Aether Shimmer Octave rises from 0 to 80 % under another long note.
+5. **Closing:** a slow phrase with moderate settings of all three.
+
+The two Aether changes meet your visible-change rule. The Bloom change is also in view, but the catalog lists no page for that ring, so I didn't count it.
+
+The file passes the pack's JSON schema. My own script found no problems with the IDs and manual anchors in the references, segment timing, settle times or element visibility. I couldn't run the Krate Demo checker or hear the result.
+
+**Release tail:** each segment leaves 4.5 seconds after its last note. The checker only knows the plugin's real tail once the plugin is loaded, so a longer one would show up as `segment_not_ended`.
+
+I also saved this as `demo.json` in the trial folder, next to `request.md`.
+
+```json
+{
+  "schemaVersion": 1,
+  "pluginId": "seraphis",
+  "pluginVersion": "1.1.3.1",
+  "title": "Seraphis: Bloom and the Aether space",
+  "targetDurationMs": 60000,
+  "demoType": "short_feature_walkthrough",
+  "segments": [
+    {
+      "id": "opening",
+      "title": "One wide chord",
+      "purpose": "Set the scene: one slow, wide chord based on the Blue Hour preset, with a shorter release and no change, while the constellation shows its partials.",
+      "documentationReferences": [
+        { "catalog": "preset.pads.blue_hour" },
+        { "catalog": "hint.constellation" },
+        { "catalog": "hint.slow_notes" },
+        { "manual": "introduction" },
+        { "manual": "the-cloud-view" }
+      ],
+      "startTimeMs": 0,
+      "entry": {
+        "presetId": "preset.pads.blue_hour",
+        "parameters": [
+          { "parameterId": "macro.bloom", "value": 0 },
+          { "parameterId": "env.release", "value": 0.8 }
+        ]
+      },
+      "actions": [
+        {
+          "type": "midi",
+          "action": "play_chord",
+          "notes": [38, 45, 53, 60, 64],
+          "velocity": 88,
+          "durationMs": 7000
+        },
+        {
+          "type": "wait",
+          "durationMs": 11500
+        }
+      ],
+      "narrationSegmentId": "opening_voice"
+    },
+    {
+      "id": "bloom",
+      "title": "The Bloom macro",
+      "purpose": "Under the same chord, raise the Bloom ring slowly from 0 to 80 %, then hold it so the change can be heard.",
+      "documentationReferences": [
+        { "catalog": "feature.macro_bloom" },
+        { "catalog": "hint.macros_from_neutral" },
+        { "manual": "bloom-opens-upper-partials-shimmer-and-width-morphs-toward-brightness" }
+      ],
+      "startTimeMs": 11500,
+      "featureIds": [
+        "feature.macro_bloom"
+      ],
+      "entry": {
+        "presetId": "preset.pads.blue_hour",
+        "parameters": [
+          { "parameterId": "macro.bloom", "value": 0 },
+          { "parameterId": "env.release", "value": 0.8 }
+        ]
+      },
+      "actions": [
+        {
+          "type": "presentation",
+          "action": "highlight",
+          "elementId": "macros.macro_bloom",
+          "arguments": { "style": "demo_focus" }
+        },
+        {
+          "type": "midi",
+          "action": "play_chord",
+          "notes": [38, 45, 53, 60, 64],
+          "velocity": 88,
+          "durationMs": 8500
+        },
+        {
+          "type": "wait",
+          "durationMs": 3500
+        },
+        {
+          "type": "set_parameter",
+          "parameterId": "macro.bloom",
+          "value": 0.8,
+          "rampDurationMs": 3000
+        },
+        {
+          "type": "wait",
+          "durationMs": 4500
+        },
+        {
+          "type": "presentation",
+          "action": "clear_highlight",
+          "elementId": "macros.macro_bloom"
+        },
+        {
+          "type": "wait",
+          "durationMs": 5000
+        }
+      ],
+      "narrationSegmentId": "bloom_voice"
+    },
+    {
+      "id": "aether",
+      "title": "The Aether space",
+      "purpose": "Under one long note, open the drawer, go to the Aether page and raise Aether Mix from 20 to 70 %.",
+      "documentationReferences": [
+        { "catalog": "feature.aether" },
+        { "catalog": "page.aether" },
+        { "catalog": "hint.open_the_drawer" },
+        { "manual": "the-drawer-aether-tab" },
+        { "manual": "interface-overview" }
+      ],
+      "startTimeMs": 24500,
+      "featureIds": [
+        "feature.aether"
+      ],
+      "entry": {
+        "presetId": "preset.pads.blue_hour",
+        "parameters": [
+          { "parameterId": "macro.bloom", "value": 0 },
+          { "parameterId": "aether.mix", "value": 0.2 },
+          { "parameterId": "env.release", "value": 0.8 }
+        ]
+      },
+      "actions": [
+        {
+          "type": "midi",
+          "action": "play_note",
+          "note": 50,
+          "velocity": 95,
+          "durationMs": 10000
+        },
+        {
+          "type": "wait",
+          "durationMs": 800
+        },
+        {
+          "type": "presentation",
+          "action": "expand",
+          "elementId": "drawer"
+        },
+        {
+          "type": "wait",
+          "durationMs": 1000
+        },
+        {
+          "type": "select_page",
+          "pageId": "page.aether"
+        },
+        {
+          "type": "wait",
+          "durationMs": 1000
+        },
+        {
+          "type": "presentation",
+          "action": "highlight",
+          "elementId": "aether.aether_mix",
+          "arguments": { "style": "demo_focus" }
+        },
+        {
+          "type": "wait",
+          "durationMs": 2700
+        },
+        {
+          "type": "set_parameter",
+          "parameterId": "aether.mix",
+          "value": 0.7,
+          "rampDurationMs": 2500
+        },
+        {
+          "type": "wait",
+          "durationMs": 4000
+        },
+        {
+          "type": "presentation",
+          "action": "clear_highlight",
+          "elementId": "aether.aether_mix"
+        },
+        {
+          "type": "wait",
+          "durationMs": 5000
+        }
+      ],
+      "narrationSegmentId": "aether_voice"
+    },
+    {
+      "id": "shimmer",
+      "title": "Shimmer in the tail",
+      "purpose": "With the Aether page open and the mix at 70 %, raise Aether Shimmer Octave from 0 to 80 % under one long note.",
+      "documentationReferences": [
+        { "catalog": "feature.aether" },
+        { "catalog": "aether.shimmer_octave" },
+        { "manual": "the-drawer-aether-tab" }
+      ],
+      "startTimeMs": 39000,
+      "featureIds": [
+        "feature.aether"
+      ],
+      "entry": {
+        "presetId": "preset.pads.blue_hour",
+        "parameters": [
+          { "parameterId": "macro.bloom", "value": 0 },
+          { "parameterId": "aether.mix", "value": 0.7 },
+          { "parameterId": "aether.shimmer_octave", "value": 0 },
+          { "parameterId": "env.release", "value": 0.8 }
+        ],
+        "pageId": "page.aether",
+        "panels": [
+          { "elementId": "drawer", "expanded": true }
+        ]
+      },
+      "actions": [
+        {
+          "type": "presentation",
+          "action": "highlight",
+          "elementId": "aether.aether_shimmer_octave",
+          "arguments": { "style": "demo_focus" }
+        },
+        {
+          "type": "midi",
+          "action": "play_note",
+          "note": 57,
+          "velocity": 95,
+          "durationMs": 8500
+        },
+        {
+          "type": "wait",
+          "durationMs": 3500
+        },
+        {
+          "type": "set_parameter",
+          "parameterId": "aether.shimmer_octave",
+          "value": 0.8,
+          "rampDurationMs": 3000
+        },
+        {
+          "type": "wait",
+          "durationMs": 4500
+        },
+        {
+          "type": "presentation",
+          "action": "clear_highlight",
+          "elementId": "aether.aether_shimmer_octave"
+        },
+        {
+          "type": "wait",
+          "durationMs": 5000
+        }
+      ],
+      "narrationSegmentId": "shimmer_voice"
+    },
+    {
+      "id": "closing",
+      "title": "All together",
+      "purpose": "Close with a slow phrase that combines moderate settings of Bloom, Aether Mix and Aether Shimmer Octave, prepared off camera.",
+      "documentationReferences": [
+        { "catalog": "feature.macro_bloom" },
+        { "catalog": "feature.aether" },
+        { "manual": "tips-tricks" }
+      ],
+      "startTimeMs": 52000,
+      "entry": {
+        "presetId": "preset.pads.blue_hour",
+        "parameters": [
+          { "parameterId": "macro.bloom", "value": 0.4 },
+          { "parameterId": "aether.mix", "value": 0.6 },
+          { "parameterId": "aether.shimmer_octave", "value": 0.3 },
+          { "parameterId": "env.release", "value": 0.8 }
+        ]
+      },
+      "actions": [
+        {
+          "type": "midi",
+          "action": "play_events",
+          "events": [
+            { "timeMs": 0, "type": "noteOn", "note": 38, "velocity": 85 },
+            { "timeMs": 0, "type": "noteOn", "note": 45, "velocity": 85 },
+            { "timeMs": 1200, "type": "noteOn", "note": 60, "velocity": 85 },
+            { "timeMs": 2400, "type": "noteOn", "note": 64, "velocity": 85 },
+            { "timeMs": 3600, "type": "noteOn", "note": 69, "velocity": 85 },
+            { "timeMs": 6500, "type": "noteOff", "note": 38 },
+            { "timeMs": 6500, "type": "noteOff", "note": 45 },
+            { "timeMs": 6500, "type": "noteOff", "note": 60 },
+            { "timeMs": 6500, "type": "noteOff", "note": 64 },
+            { "timeMs": 6500, "type": "noteOff", "note": 69 }
+          ]
+        },
+        {
+          "type": "wait",
+          "durationMs": 11000
+        }
+      ],
+      "narrationSegmentId": "closing_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "opening_voice",
+      "demoSegmentId": "opening",
+      "text": "This is Seraphis, a synthesizer for textures, pads and drones. One wide chord, based on the Blue Hour preset.",
+      "estimatedDurationMs": 7800,
+      "pronunciationHints": {
+        "Seraphis": "SER-uh-fiss"
+      },
+      "deliveryNotes": "Calm and unhurried. Finish, then leave the sound alone.",
+      "references": [
+        { "catalog": "preset.pads.blue_hour" },
+        { "manual": "introduction" }
+      ]
+    },
+    {
+      "id": "bloom_voice",
+      "demoSegmentId": "bloom",
+      "text": "Bloom is one ring that opens the upper partials, the shimmer and the width. Here it rises from zero to 80 percent.",
+      "estimatedDurationMs": 8600,
+      "deliveryNotes": "Calm and unhurried. Finish, then leave the sound alone.",
+      "references": [
+        { "catalog": "macro.bloom" },
+        { "catalog": "feature.macro_bloom" },
+        { "manual": "bloom-opens-upper-partials-shimmer-and-width-morphs-toward-brightness" },
+        { "manual": "macros" }
+      ]
+    },
+    {
+      "id": "aether_voice",
+      "demoSegmentId": "aether",
+      "text": "The deep controls are in the drawer. This is Aether, a reverb inside the signal path. Its Mix now rises, from 20 to 70 percent.",
+      "estimatedDurationMs": 10000,
+      "pronunciationHints": {
+        "Aether": "EE-ther"
+      },
+      "deliveryNotes": "Calm and unhurried. Finish, then leave the sound alone.",
+      "references": [
+        { "catalog": "page.aether" },
+        { "catalog": "aether.mix" },
+        { "manual": "the-drawer-aether-tab" },
+        { "manual": "signal-flow" },
+        { "manual": "interface-overview" }
+      ]
+    },
+    {
+      "id": "shimmer_voice",
+      "demoSegmentId": "shimmer",
+      "text": "Shimmer Octave feeds a tap one octave up, inside the reverb tail. It rises from zero to 80 percent.",
+      "estimatedDurationMs": 7800,
+      "deliveryNotes": "Calm and unhurried. Finish, then leave the sound alone.",
+      "references": [
+        { "catalog": "aether.shimmer_octave" },
+        { "manual": "the-drawer-aether-tab" }
+      ]
+    },
+    {
+      "id": "closing_voice",
+      "demoSegmentId": "closing",
+      "text": "Bloom, the Aether mix and a little shimmer, together in one slow phrase. That is Seraphis.",
+      "estimatedDurationMs": 6500,
+      "pronunciationHints": {
+        "Aether": "EE-ther",
+        "Seraphis": "SER-uh-fiss"
+      },
+      "deliveryNotes": "Calm and unhurried. Finish, then leave the sound alone.",
+      "references": [
+        { "catalog": "macro.bloom" },
+        { "catalog": "aether.mix" },
+        { "catalog": "aether.shimmer_octave" }
+      ]
+    }
+  ],
+  "shots": [
+    {
+      "segmentId": "opening",
+      "description": "The whole editor with the drawer closed. The constellation moves in the middle while the chord sounds."
+    },
+    {
+      "segmentId": "bloom",
+      "description": "The Bloom ring, highlighted, turns up while the chord sounds."
+    },
+    {
+      "segmentId": "aether",
+      "description": "The drawer opens and changes to the Aether page. Aether Mix is highlighted and turns up."
+    },
+    {
+      "segmentId": "shimmer",
+      "description": "The Aether page stays in view. Aether Shimmer Octave is highlighted and turns up."
+    },
+    {
+      "segmentId": "closing",
+      "description": "The whole editor again with the drawer closed, and the constellation moving with the phrase."
+    }
+  ],
+  "provenance": {
+    "manualUrl": "https://krateaudio.com/seraphis/manual.html",
+    "manualSha256": "e038786a1195b1a9d65c947fc5f23ef6875963e309399366a2fc5c7fd130c649",
+    "model": "Claude Opus 5.6",
+    "request": "A calm short feature walkthrough of about 60 seconds for ambient and film-music producers who do not know Seraphis yet."
+  }
+}
+```

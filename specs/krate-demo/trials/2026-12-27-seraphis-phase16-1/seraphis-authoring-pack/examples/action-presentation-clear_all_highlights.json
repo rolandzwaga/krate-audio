@@ -1,0 +1,76 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "seraphis",
+  "pluginVersion": "1.1.3.1",
+  "title": "Point at Gravity and Dissolve",
+  "targetDurationMs": 7000,
+  "segments": [
+    {
+      "id": "gravity_and_dissolve",
+      "title": "Gravity and Dissolve",
+      "purpose": "Highlight the Gravity and Dissolve rings, remove both highlights at once, then open the drawer that covers the two rings.",
+      "documentationReferences": [
+        {
+          "catalog": "macro.gravity"
+        },
+        {
+          "catalog": "macro.dissolve"
+        }
+      ],
+      "startTimeMs": 0,
+      "actions": [
+        {
+          "type": "presentation",
+          "action": "highlight",
+          "elementId": "macros.macro_gravity"
+        },
+        {
+          "type": "presentation",
+          "action": "highlight",
+          "elementId": "macros.macro_dissolve"
+        },
+        {
+          "type": "wait",
+          "durationMs": 5000
+        },
+        {
+          "type": "presentation",
+          "action": "clear_all_highlights"
+        },
+        {
+          "type": "wait",
+          "durationMs": 500
+        },
+        {
+          "type": "presentation",
+          "action": "expand",
+          "elementId": "drawer"
+        },
+        {
+          "type": "wait",
+          "durationMs": 1500
+        }
+      ],
+      "narrationSegmentId": "gravity_and_dissolve_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "gravity_and_dissolve_voice",
+      "demoSegmentId": "gravity_and_dissolve",
+      "text": "Gravity is an axis from air to stone. Dissolve melts the tone into granular fog.",
+      "estimatedDurationMs": 5000,
+      "references": [
+        {
+          "catalog": "macro.gravity"
+        },
+        {
+          "catalog": "macro.dissolve"
+        },
+        {
+          "manual": "macros"
+        }
+      ]
+    }
+  ]
+}
