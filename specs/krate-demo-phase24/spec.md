@@ -11,7 +11,8 @@ questions R25 (:484) and R28 (:488). Phase 16's workflow table. Cross-cutting co
 roadmap yet (:1754). Its code is in the tree this spec was checked against (commits `69311ba74` and `7ffd2ef21`); its compliance report says
 INCOMPLETE: 17 items wait for lanes, 2 for CI, and one requirement is partial (`specs/krate-demo-phase18/compliance.md`). This phase needs nothing from Phase 18, but reuses files that
 Phase 18 changed: `src/metadata/generate.ts`, `src/validator/presentation-state.ts`, `src/validator/rules.ts`, `src/engine/compile.ts`. Phases 19, 20, 22, 23, 25 and 26 are
-planned and not built. See DS11.
+planned and not built. **This phase is built last, after Phases 25, 22, 23, 19, 20 and 26.** See DS11 and FR-066. The line numbers in this spec are those
+of the commit named under "Status"; the plan and the build find code by name.
 
 **Probe results read** (`specs/krate-demo/probes/results.md`): P1-15 (:456). FFmpeg's `ddagrab` records a rectangle of the desktop, so a window
 that lies over the plugin would be recorded. DS9 follows from that.
@@ -42,6 +43,23 @@ repeat only the parts that are out of date, and export the video.
 The editor adds no rules. Every step is done by the same command code as today, so a project made in the editor and one made with commands are the
 same. The command line stays.
 
+## Clarifications
+
+### Session 2026-12-27
+
+The answers below are the main loop's recommended answers, taken under the user's blanket approval of 2026-12-25 ("assume I use all your recommended
+answers"). They are not specific rulings; the user can still overrule each one. The 1000 ms bar (SC-007) and the 30 s bar (SC-010) stay proposals.
+
+- Q1: When a segment is moved or removed in the outline form, does only the segment list change, or also what depends on it? → B: the dependent members change in the same edit, as one undo step: removing a segment also removes its narration entry and its shots; moving one sets `startTimeMs` again so that no segment overlaps. FR-024 and SC-008 get an exception for these two edits. [FR-022, FR-024, FR-031, FR-034, SC-005, SC-008, SC-025]
+- Q2: Are catalog IDs typed by hand, or suggested from the snapshot? → B: each ID field suggests matching names from the snapshot while the user types and still accepts any text, with a test for the map from schema member to catalog list. [FR-033, SC-024]
+- Q3: What happens to unsaved changes at closing, switching the project and "Open a demo file"? → A: the editor asks each time: save, discard or cancel. While a command runs, closing asks both questions, and a chosen save is written after the command has ended. [FR-032, FR-043, SC-023]
+- Q4: May "Remove old recordings" record the first segment again although it is current? → A: yes, as FR-052 has it: no command changes; the price is one real desktop recording of an unchanged segment, and the editor says so before it starts. [FR-052, SC-005]
+- Q5: Is the rest of the file's text kept when a form edit changes it? → A: kept: only the characters of the edited member change. [FR-024, FR-034, SC-008, SC-025]
+- Q6: Which of the three additions stay (keyboard use with labels, undo and redo, "Re-record all")? → A: all three, marked as additions that the user can still strike. [FR-006, FR-031, FR-053, SC-005, SC-008, SC-016]
+- Q7: Which actions need saved text? → A: the five of FR-029, and also `narration-script`, `import-voice` and "Re-import voice", in the page and in the receiving code. [FR-029, SC-003]
+- Q8: How many projects can be open, and can two commands run at once? → A: one editor window, one open project, one command in total; starting the editor again reports that it is already open. [FR-008, FR-040, SC-011, SC-022]
+- Note given with the answers: this phase is built last, after Phases 25, 22, 23, 19, 20 and 26; code is found by name, not by line; the first task checks what those phases changed, and new commands and options get their place in the editor. Windows only. [FR-001, FR-012, FR-066, SC-002, SC-026]
+
 ## Scope and non-goals
 
 **In scope**
@@ -64,7 +82,7 @@ same. The command line stays.
 - Reading a manual (S3). Plan steps 2 to 4 stay with the user and their LLM. The editor only says what to do.
 - Approvals (S4) and publishing (Q9).
 - A picture of the plugin inside the editor, a timeline with waveforms, a voice recorder, a video player or a cutting tool.
-- Lists that offer parameters, presets or elements while an action is edited. The findings already name the allowed values.
+- Closed lists for IDs while an action is edited. The editor suggests names and accepts any text (FR-033).
 - An installer, a signed release or an update check. As the CLI, the editor runs from the repository.
 - Undo across a closed window, two people editing one project, macOS and Linux.
 
@@ -117,8 +135,9 @@ editor shows them only as DS11 says.
   take the focus or open dialogs in that time.
 - **DS10. Paths of this computer live in the editor's own settings.** The manifest holds the plugin's module but neither the host program nor the
   sidecar, and the CLI asks for both each time. The editor remembers them in a settings file in the user's profile, never in the project.
-- **DS11. Later phases are found, not assumed.** The first task of the plan checks which of Phases 18, 19, 20, 22, 23, 25 and 26 are in the tree and what
-  their compliance reports say, and finds code by name. The editor covers the commands and options that exist then. FR-012 makes a later addition fail a test
+- **DS11. Later phases are found, not assumed.** This phase is built last, after Phases 25, 22, 23, 19, 20 and 26. The first task of the plan checks which of
+  Phases 18, 19, 20, 22, 23, 25 and 26 are in the tree, what their compliance reports say and what they changed, and finds code by name, not by line (FR-066).
+  The editor covers the commands and options that exist then. FR-012 makes a later addition fail a test
   until somebody decides how the editor shows it.
 - **DS12. The editor is a package of its own**, `editor/`, with its own `package.json` and lockfile. The application's TypeScript settings must not
   contain the browser's types (`tests/unit/package.test.ts:52`), and its dependency list is pinned (:252-254).
@@ -135,7 +154,7 @@ user to accept or strike.
 
 ### A. The window
 
-- **FR-001.** The editor MUST run on Windows 11 from this repository, started by `krate-demo-editor.cmd` next to `krate-demo.cmd`, from any folder.
+- **FR-001.** The editor MUST run on Windows 11 from this repository (it is a Windows application only), started by `krate-demo-editor.cmd` next to `krate-demo.cmd`, from any folder.
   Preparing it is part of the guide's "Build once" section. It installs nothing on the system and writes no registry entry: no uninstall entry, no start-up
   entry, no file type and no key under its own name. [roadmap :1939; P16 FR-031, FR-032]
 - **FR-002.** The editor MUST open no port, load no remote page, script, font or picture, and make no network request of its own, at the first start
@@ -147,9 +166,12 @@ user to accept or strike.
 - **FR-004.** The editor MUST NOT read or write the screen, send input to another window, or know a screen coordinate. [cross-cutting "Semantic, never positional"]
 - **FR-005.** The editor MUST contain no name of a plugin, parameter, preset or element. [cross-cutting "No plugin-specific knowledge"]
 - **FR-006.** Every function MUST be reachable with the keyboard, and every control has a text label. State is never shown by colour alone.
-  [addition of this spec]
+  [addition of this spec; the user can still strike it]
 - **FR-007.** Text from a demo file, a report or a command MUST be shown as text and never be interpreted as markup.
   [follows from FR-003: these texts come from outside the application]
+- **FR-008.** There MUST be at most one editor at a time, with one window and one open project. Starting the editor again MUST report that it is already open;
+  the second start opens no editor window, writes nothing (so the settings file has one writer) and opens no port (FR-002). Opening another project replaces
+  the open one. While a `run` runs, the report of a second start follows FR-045. [Clarification Q8]
 
 ### B. The workflow
 
@@ -200,11 +222,14 @@ user to accept or strike.
   - **narration:** the text and the delivery notes of an entry.
 
   A form shows the members that the demo-file schema has for the chosen action type, so a type added to the schema needs no new form code. A new action
-  starts with the type the user chose and no other value. [roadmap :1942]
+  starts with the type the user chose and no other value. Removing and moving a segment also change what FR-034 names. [roadmap :1942]
 - **FR-023.** The text view MUST show the whole working text and allow any change to it, also one that is no longer JSON. While the text is no JSON or has no
   segment list, the forms say so and are locked; the text view stays open. [DS5]
 - **FR-024.** A form edit MUST change only the member it is about. Every other member keeps its value, its name and its place in the order, members that
-  the editor does not know included. The editor never changes `schemaVersion` or the references. [DS5; DS11: members of later versions]
+  the editor does not know included. The rest of the file's text is kept as it is: only the characters of the edited member change (with the separators
+  that adding or removing it needs), so line breaks, spacing and number spelling elsewhere stay. The editor never changes `schemaVersion` or the
+  references of a member that stays. The only edits that change more than one member are the two of FR-034. [DS5; DS11: members of later versions;
+  Clarifications Q1, Q5]
 - **FR-025.** After every edit the working text MUST be validated with `validateDemo` and the same inputs as the `validate` command: snapshot, plugin
   build, run configuration, presentation schema (`src/cli/validation-inputs.ts:112-151`, `readInputs`). These inputs are loaded, and checked to be current,
   whenever the states are read (FR-051), not on each edit. Nothing is written. A report is shown with the text it belongs to; a report for an older text is
@@ -219,20 +244,37 @@ user to accept or strike.
   project's report belongs to the file on disk; `narration-script`, `import-voice`, `preview` and `export` refuse without such a report
   (`src/cli/narration-inputs.ts:26-47`). "Validate" is also an action of its own, available whenever the working text is saved and no command runs. When
   `validate` refuses, for example because the metadata is missing, its message is shown. [roadmap :1950]
-- **FR-029.** Run, resume, preview, export and the trial without recording MUST be impossible in two cases. [roadmap :1950; cross-cutting "An unvalidated file is
+- **FR-029.** Run, resume, preview, export and the trial without recording MUST be impossible in the two cases below; `narration-script`, `import-voice` and
+  "Re-import voice" also in case (b). [roadmap :1950; cross-cutting "An unvalidated file is
   never replayed"]
   - **(a) The saved file has an error.** The editor's page locks the actions and says why, and the commands refuse by themselves (P16 FR-005, FR-007).
   - **(b) There are unsaved changes.** The page locks the actions, says why and offers to save. A command cannot know this, because it reads
-    `demo.json` from the disk. So the editor's receiving code refuses the operation before it starts a command process.
+    `demo.json` from the disk. So the editor's receiving code refuses the operation before it starts a command process. Case (b) locks these eight: run,
+    resume, the trial, preview, export, `narration-script`, `import-voice` (with and without `--confirm-text`) and "Re-import voice"; the repeat actions of
+    FR-052 and FR-053 that run one of them are locked with them. [Clarification Q7]
 - **FR-030.** When `demo.json` changes outside the editor, for example because the LLM's corrected file was saved over it, the editor MUST notice it
   before the next save and at the latest when its window gets the focus. Without unsaved changes it reads the new file. With unsaved changes it
   asks which of the two to keep. It never overwrites a changed file without that answer. While a command runs, reading and asking wait until it has
   ended. [roadmap :1943: the report goes to the file's author, who sends a new file; DS2]
-- **FR-031.** Undo and redo MUST cover all edits since the file was opened, in both views. [addition of this spec]
+- **FR-031.** Undo and redo MUST cover all edits since the file was opened, in both views. An edit of
+  FR-034 is one undo step. [addition of this spec; the user can still strike it]
+- **FR-032.** When there are unsaved changes and the user closes the window, switches to another project or uses "Open a demo file", the editor MUST ask
+  each time, inside the page: save, discard or cancel. Nothing is saved without that choice. "Save" saves as in FR-028 and then goes on; "discard" goes on
+  without writing the working text; "cancel" changes nothing and keeps the working text. A save that fails or is refused (FR-040) leaves the editor open with
+  the working text. While a command runs, closing asks both this question and that of FR-043; "cancel" or "no" leaves everything as it was, and a chosen save
+  is written after the command has ended, before the editor closes. [Clarification Q3]
+- **FR-033.** Each field of an action form that holds a catalog ID (parameter, preset, page, pattern, element) MUST suggest the matching names that the
+  project's metadata snapshot has, while the user types, and MUST still accept any text. One map in the editor's code says which schema member takes its
+  suggestions from which list of the snapshot; a test holds it against the demo-file schema. Without a current snapshot the fields suggest nothing and
+  accept text. [Clarification Q2]
+- **FR-034.** Removing a segment in the outline form MUST also remove its narration entry and its shots. Moving a segment MUST set `startTimeMs` again, so
+  that the segments start in their new order and none overlaps another (the validator reports neither `segments_out_of_order` nor `segments_overlap`);
+  the durations are those of the validator's outline. Each is one edit and one undo step. These two are the only exceptions to "one member" of FR-024;
+  the rest of the text is kept. No file of the project is deleted. [Clarification Q1]
 
 ### D. Running and stopping
 
-- **FR-040.** The editor MUST run one command at a time for a project. While one runs, saving and the other commands are locked. When another process
+- **FR-040.** The editor MUST run one command at a time, in total (there is one open project, FR-008). While one runs, saving and the other commands are locked. When another process
   holds the project's lock, the command's own refusal is shown (exit 6). No command guards the editor's own writes, so the receiving code guards them: directly before
   it writes one of the three files of DS2 (a save, "Open a demo file", a configuration file) it reads the lock with `readLockState`. When the lock is `live` or
   `unreadable` it writes nothing, keeps the working text, and shows who holds the lock with the facts of `lockHeldLine` (`src/engine/jobs.ts:184`). Otherwise a save would end a run
@@ -243,7 +285,7 @@ user to accept or strike.
   command line, and the exit code is 5 where it is 5 there. A stop works from the moment the command was started (DS4). The editor never ends a command process by
   force while that process still answers. [plan §18 "Human pause/abort"; DS4]
 - **FR-043.** Closing the editor while a command runs MUST ask first, inside the page. After "no" nothing has changed. After "yes" it stops the command (FR-042), or waits
-  for it when it has no stop (`init`, `metadata`, `import-voice`, `export-pack`, `narration-script`, `validate`, `status`), and only then closes. After a stopped run all notes are
+  for it when it has no stop (`init`, `metadata`, `import-voice`, `export-pack`, `narration-script`, `validate`, `status`), and only then closes. With unsaved changes it also asks FR-032's question, and a chosen save is written after the command has ended. After a stopped run all notes are
   released, and no host, recorder or FFmpeg process is left. [plan §18]
 - **FR-044.** When the editor's process disappears without closing, the running command MUST notice that its connection is gone and stop as in FR-042; a command
   without a stop runs to its end. When the command's process disappears, the editor shows it as failed and stays usable; the next command recovers the lock as today
@@ -277,12 +319,13 @@ user to accept or strike.
   | Remove old recordings | there is a recording of a removed segment, and "Re-record" is offered for no segment | `run --segment <first ID of the file>` |
 
   The last action follows the command's own advice: `preview`, `export` and `import-voice` name this repair, because only a `run` forgets such recordings
-  (`src/cli/assembly-inputs.ts:296-302`, `src/engine/run.ts:495-520`). The editor shows that line, and says that the first segment is recorded again by it. When "Re-record" is offered
+  (`src/cli/assembly-inputs.ts:296-302`, `src/engine/run.ts:495-520`). The editor shows that line, and, before the action starts, says that the first segment is recorded again by it, although it
+  may be current: one real recording of the desktop. No command changes for this. When "Re-record" is offered
   for some segment, that action does the same, and the editor says so. No file is deleted.
 
   When nothing is out of date, no action is offered and the editor says that everything is current.
 - **FR-053.** "Re-record all" MUST start one `run` with a `--segment` for each segment for which "Re-record" is offered, and for no other.
-  [addition of this spec]
+  [addition of this spec; the user can still strike it]
 - **FR-054.** "Re-import voice" MUST take one audio file of any name. The editor copies it as `<narration ID>.<extension>` into a new empty folder outside the
   project, runs `import-voice` on this folder, and deletes the folder afterwards. The chosen file is only read. When the command skips the file
   because it was recorded for the earlier text, the editor shows this and offers to accept it (`--confirm-text <ID>`). [R25; `src/narration/import.ts:259`]
@@ -317,6 +360,9 @@ user to accept or strike.
   plugin. [P16 FR-009]
 - **FR-065.** No plugin source, no host source and no demo-file, manifest or report schema MUST change in this phase. `FORMAT.md` stays as it is. The
   application's own runtime dependencies stay as they are. [cross-cutting]
+- **FR-066.** The first task of the plan MUST record, before anything is built: which of Phases 18, 19, 20, 22, 23, 25 and 26 are in the tree and what their
+  compliance reports say; the commands, command options, demo-file members and action types that they added or changed; and for each new command and option
+  its place in the editor or the reason why it has none (FR-012). The plan and the build find code by name, not by line. [DS11]
 
 ## Success Criteria
 
@@ -354,18 +400,19 @@ receiving code.
   - **Invalid:** an unknown parameter ID is entered in a form. Bars: saving succeeds and `demo.json` holds the edit; the editor shows the finding `unknown_parameter`;
     run, resume, trial, preview and export are locked with a reason; when the operations are sent anyway, past the page, the commands refuse with a non-zero exit code; 0 host,
     recorder and FFmpeg starts; every file under `execution/`, `media/`, `voice/` and `render/` is unchanged.
-  - **Unsaved:** one valid edit is made and not saved. Bars: the same five actions are locked with a reason; sent past the page, the receiving code refuses each of them with 0
-    commands started; after saving, and after the `validate` that follows, all five are available.
+  - **Unsaved:** one valid edit is made and not saved. Bars: the eight actions of FR-029 (b), `narration-script`, `import-voice` and "Re-import voice" included, are locked with a reason; sent past the
+    page, the receiving code refuses each of them with 0 commands started; after saving, and after the `validate` that follows, all eight are available.
 - **SC-004 (one segment).** On a project with at least three segments, three cases: an action of one segment changes and "Re-record" runs; the narration text
   of one entry changes and "Re-import voice" runs; "Re-record" runs for a voice that needs a longer recording. After each, the SHA-256 of
   **every** file of the other segments (FR-055, voice files by narration ID) and their manifest entries are the same as before: 0 differences. In the second case there are 0 host starts. After
   "Re-assemble" everything is `current` and the other segments' files are still the same. [FR-052, FR-054, FR-055]
 - **SC-005 (only what is stale).** A table with one row per state of FR-052 (each replay artifact and the voice in each of the states stale, missing,
   modified and not recorded, plus `needs_rerecording`, unusable voice, a removed segment, a changed segment ID and "all current") gives exactly the offered actions. For the
-  removed segment "Re-assemble" is not offered and "Remove old recordings" is; for the changed ID "Re-record" of the new ID is offered and "Remove old recordings" is not.
+  removed segment "Re-assemble" is not offered and "Remove old recordings" is; for the changed ID "Re-record" of the new ID is offered and "Remove old recordings" is not. Before "Remove old recordings" starts its `run`, the
+  editor has shown that the first segment is recorded again, and 0 command processes have started when the sentence appears.
   - **Out of date because of it:** on a finished project with three segments one segment is re-recorded. That segment and no other shows that the video is out of date
     because of it. The same after one voice is imported again. After `export` no segment shows it. After a change of the render settings only, no segment shows it and the project does.
-  - **Way out:** a segment is removed from a finished project, together with its narration entry and what else names it, so that the file is valid. With editor operations only, the project gets to a current final video.
+  - **Way out:** a segment is removed from a finished project in the outline form (FR-034), and the file is valid. With editor operations only, the project gets to a current final video.
   - **All:** "Re-record all" with two of three segments out of date starts one `run` with exactly these two IDs. When the snapshot has a new plugin build, the message of FR-056 is
     shown before a `run` is started, and its number equals the number of segments.
   - A file changed from outside shows its new state after a command, after a save and when the window gets the focus. [FR-050 to FR-053, FR-056]
@@ -379,10 +426,12 @@ receiving code.
   leads to its member, or to the nearest existing one when the member is missing. [FR-021, FR-025 to FR-027]
 - **SC-007 (speed of validation).** What is timed: from the moment the receiving code gets the edit message until it hands the finished report to the page, with the real
   validator and with any waiting time the editor adds itself. The file is the accepted one of `specs/krate-demo/trials/2026-12-25-profundum-phase16-1/` with that trial's
-  snapshot. The bar is 1000 ms for each of 20 edits; the reading on the dev box must be at most 600 ms. Validation alone needs 6 ms today (DS6). Drawing in the
+  snapshot. The bar is 1000 ms (a proposal) for each of 20 edits; the reading on the dev box must be at most 600 ms. Validation alone needs 6 ms today (DS6). Drawing in the
   real window is not measured. Quiet group. [FR-025]
 - **SC-008 (nothing is lost).** For every valid fixture, and for one with members the editor does not know, each form edit changes exactly one place: the parsed
-  file differs from the original in that member only, and the order of all members is the same. An opened and closed file keeps its bytes. All action types
+  file differs from the original in that member only, the order of all members is the same, and every character of the text outside that member (and
+  the separators of an added or removed one) is unchanged; the fixtures include one written compactly and one with unusual spacing and number spelling.
+  Removing and moving a segment are the exception (SC-025). An opened and closed file keeps its bytes. All action types
   of the schema have a form; a type planted in the schema gets one without a code change. A text that is no JSON can be typed, saved and
   repaired. Undo of 50 mixed edits gives the first text. [FR-022 to FR-024, FR-031]
 - **SC-009 (change from outside).** Four cases: `demo.json` replaced or deleted, with and without unsaved changes. The editor reads the new file, or asks; in no case is
@@ -398,11 +447,11 @@ receiving code.
   - **Early stop:** sent directly after the start, before the command has registered a handler, for each of the three commands: exit 5, no video is written, no lock and no process is left.
   - **Closing during a `run`:** the page asks; "no" leaves the run untouched, and it ends with exit 0; "yes" ends as after a stop, and then the editor closes. **Closing during `import-voice`:** after
     "yes" the editor closes only when the command has ended by itself, and the voice is recorded.
-  - **Killed editor:** after the editor's process was killed during a `run`, everything under "Stop" holds within 30 s. The test waits for the events (process gone, lock gone) and
+  - **Killed editor:** after the editor's process was killed during a `run`, everything under "Stop" holds within 30 s (a proposal). The test waits for the events (process gone, lock gone) and
     reports the time. The fakes answer at once, so the engine's own limits (15 s for the recorder, `src/capture/configuration.ts:36`; 30 s for a slow host call,
     `src/host/client.ts:47`) are not part of this time.
   - **Killed command:** after the command's process was killed, the next command recovers the lock and succeeds, with the editor still open.
-- **SC-011 (one at a time).** While a command runs, a second one and a save are refused by the receiving code, not only by the page. With a lock of another live
+- **SC-011 (one at a time).** While a command runs, a second one (of any kind: there is one command in total) and a save are refused by the receiving code, not only by the page. With a lock of another live
   process the six commands that respect the lock (`metadata`, `validate`, `run`, `import-voice`, `preview`, `export`) end with exit 6 and the message is shown. With such a lock, and with one that
   cannot be read, a save, "Open a demo file" and writing each configuration file are refused by the receiving code: the three files keep their bytes, the working text stays, and
   the lock's path, run and process ID are shown as far as they can be read. When the lock is gone, the same save succeeds. For one success and one failure the shown output equals the command's, line by line,
@@ -441,6 +490,26 @@ receiving code.
 - **SC-021 (quality of the editor's package).** Run locally by the build agent. In `editor/` the type check and the lint with `--max-warnings 0` exit 0; every version in its
   `package.json` is an exact pin; native code, if any, builds with 0 warnings. The application's own `typecheck` and `lint` still exit 0. `contracts/editor/*.test.mjs` is in
   `test:contracts`, in the contract step of `demo-ci.yml` and in the commit gate, has at least one test, and is green; `node tools/lint-gate-mirrors-ci.js` exits 0. [FR-062, FR-063]
+
+- **SC-022 (one editor).** With the window interface faked and the settings folder redirected: a second start while an editor runs reports that it is already
+  open, with 0 further editor windows, the settings file's bytes unchanged and no port opened. After the first editor has ended, a start succeeds. Opening a
+  second project leaves one open project. A second start during a `run` makes 0 of the calls that SC-012 "Quiet during a run" counts. [FR-008]
+- **SC-023 (leaving with unsaved changes).** For each of closing the window, switching the project and "Open a demo file", with unsaved changes: the question
+  appears with its three answers and nothing is written before an answer; "save" writes the working text and goes on; "discard" goes on without writing it;
+  "cancel" changes nothing. Without unsaved changes the question does not appear. A save that is refused by a held lock leaves the editor open with the
+  working text. Closing during a command with unsaved changes asks both questions; with "save" and "yes", 0 writes to `demo.json` happen before the command
+  process has ended, one happens after it, and then the editor closes; with "cancel" or "no" the command goes on and nothing is written. [FR-032, FR-043]
+- **SC-024 (ID suggestions).** A test reads the demo-file schema and finds every member of an action that holds a catalog ID: each is in the map of
+  FR-033, the map has no other member, and a planted new ID member makes the test fail. In the page, for each member of the map, typing part of a name of
+  the project's snapshot offers the matching names of the right list and no name of another list; a name that is in no list can be entered and is kept as
+  typed. Without a current snapshot the field accepts text and offers nothing. [FR-033]
+- **SC-025 (moving and removing a segment).** On a file with at least three segments, narration entries, shots and unusual spacing: removing one segment
+  removes it, its narration entry and its shots, and nothing else; moving one (first to last, last to first, one place) gives the new order with 0 findings
+  `segments_out_of_order` or `segments_overlap`, and only the order and `startTimeMs` values differ. The text of every member that was neither removed,
+  moved nor given a new start time is unchanged. One undo gives the bytes from before the edit, and one redo those after it. [FR-024, FR-031, FR-034]
+- **SC-026 (later phases).** The record of FR-066 exists in the phase's evidence before the first code task. It names each of the seven phases with its state
+  and each command and option they added, with its place in the editor or the reason for none. SC-002 is green against the usage table of that tree.
+  [FR-012, FR-066]
 
 ### Lanes and CI
 
@@ -520,7 +589,7 @@ moves folders only and selects no fake (DS13).
 | It was judged with an older snapshot or plugin build | The states show it; the editor names `metadata` or `validate` as the next step |
 | Unknown parameter, preset, pattern or element; ramp on a parameter that cannot be automated | The validator's finding, at the member (FR-026) |
 | Two segments with one ID while editing | The finding of the validator. Until it is repaired, no repeat action is offered for this ID |
-| A segment ID is changed or a segment removed | Its old recordings stay in the manifest and are listed as recordings of a removed segment. While they are there, `export` refuses, so "Re-assemble" is not offered; "Remove old recordings", or "Re-record" of any segment, repairs it (FR-050, FR-052). The new ID is not recorded. The editor deletes no file. A narration entry that still names the old ID gives a finding, which is repaired in the text view |
+| A segment ID is changed or a segment removed | Its old recordings stay in the manifest and are listed as recordings of a removed segment. While they are there, `export` refuses, so "Re-assemble" is not offered; "Remove old recordings", or "Re-record" of any segment, repairs it (FR-050, FR-052). The new ID is not recorded. The editor deletes no file. With a changed ID, a narration entry that still names the old ID gives a finding, which is repaired in the text view; a segment removed in the outline form takes its narration entry and shots with it (FR-034) |
 | The plugin crashes or hangs during a run | The engine handles it; the editor shows the report. The other segments stay as they were |
 | Stop, or closing the window, with a note sounding | FR-042, FR-043: notes off, no process left |
 | Stop directly after the start | It is remembered and delivered (DS4) |
@@ -589,83 +658,15 @@ None. The one decision the roadmap leaves open, the stack, belongs to the plan s
 - **For the plan, stack:** compare the two candidates on five points: who starts the Node.js process that runs the commands; what "Build once" needs (Rust and a compiler run, or a download
   of the browser binary); whether the first start is free of network requests; how much the "no AI inside" check must learn; whether the window can be tested without appearing on
   the desktop.
-- **Beyond the roadmap, for the user to accept or strike:** neither the roadmap (:1931-1954) nor plan §15 asks for these three. FR-006 (every function by keyboard, labels; SC-016),
+- **Beyond the roadmap; kept in this phase (Clarification Q6), the user can still strike each:** neither the roadmap (:1931-1954) nor plan §15 asks for these three. FR-006 (every function by keyboard, labels; SC-016),
   FR-031 (undo and redo; the undo bar of SC-008) and FR-053 ("Re-record all"; its bars in SC-005, and FR-056's message with it, which would then stand at "Re-record"). Each can be struck without a change
   to the others.
-- **A cost that comes with "no command changes":** "Remove old recordings" (FR-052) records the first segment again although it may be current, because only a `run` forgets the recordings of removed
+- **A cost that comes with "no command changes", accepted (Clarification Q4):** "Remove old recordings" (FR-052) records the first segment again although it may be current, because only a `run` forgets the recordings of removed
   segments. The commands give the same advice today.
-- **Not measured:** the way from the key press to the edit message, and drawing the report (SC-007 names what is timed). The 30 s of SC-010 are a choice of this spec; the time is that of the
+- **Not measured:** the way from the key press to the edit message, and drawing the report (SC-007 names what is timed). The 30 s of SC-010 are a proposal of this spec, as is the 1000 ms of SC-007; the time is that of the
   editor's and the engine's own work, because the fakes answer at once.
 - **WebView2** updates itself through Windows. That is the system's traffic, not the editor's. SC-019 therefore lists its connections and does not judge them; a listening port is
   judged in every process of the tree.
 - **Issues resolved in another way than suggested:** (1) which segment made the video out of date is found by the time of recording, not by the recorded inputs, which have one
   fingerprint for all voice files (FR-050). (2) After a pause and a continue SC-010 compares kinds, keys and states, not bytes: two runs on a real clock never write the
   same bytes.
-
-## Open Clarifications
-
-Ranked by impact. Each answer changes what is built.
-
-### Q1 (behaviour-contract)
-
-When the user moves or removes a segment in the outline form, does the editor change only the segment list, or also what depends on it (start times, narration entry, shots)?
-
-- A. Only the segment list (FR-024 as written): a move leaves the start times out of order and a removal leaves a narration entry without a segment, both validator errors; the user repairs them by hand, partly in the text view.
-- B. The dependent members change in the same edit, as one undo step: removing a segment also removes its narration entry and its shots; moving one sets `startTimeMs` again so that no segment overlaps. FR-024 and SC-008 get an exception for these two edits.
-- C. As A, but after the edit the editor offers "Repair start times" and "Remove the narration entry too" as separate actions.
-
-### Q2 (functional-scope)
-
-In the action forms, does the user type parameter, preset, page, pattern and element IDs by hand, or does the editor suggest the names that the project's metadata snapshot has?
-
-- A. Typed by hand (the non-goal as written): the form is a set of plain fields, and a wrong ID shows as a finding that names allowed values.
-- B. Each ID field suggests matching names from the snapshot while the user types and still accepts any text: needs a map from schema member to catalog list, and a test for it.
-- C. Each ID field is a closed list: no wrong ID can be entered in a form, but a file that already has an unknown ID needs a special case.
-
-### Q3 (data-and-state)
-
-What does the editor do about unsaved changes when the user closes the window, switches to another project, or uses "Open a demo file"?
-
-- A. It asks each time: save, discard or cancel. While a command runs (saving is locked), closing asks both questions, and a chosen save is written after the command has ended.
-- B. It saves by itself before it closes or switches: nothing is lost, but an unfinished edit replaces the last good `demo.json`.
-- C. It keeps the unsaved text in the editor's settings folder and restores it at the next start: this also covers a crash, but adds a second stored file with rules of its own, and FR-016 has to allow it.
-
-### Q4 (behaviour-contract)
-
-After a segment was removed, may the editor's "Remove old recordings" record the first segment again although that segment is current?
-
-- A. Yes, as FR-052 has it: no command changes, the same advice as the command line; the price is one real desktop recording and a new take of an unchanged segment.
-- B. No: the application gets a small operation that only forgets such recordings under the project's lock, and the editor calls it. No recording is needed, but it is a new way to change the manifest beside the commands (an exception to DS2 and FR-011).
-- C. No: a new option or command does it for the command line and the editor alike. Cleanest for the user, but the phase then changes the CLI, which the scope section excludes.
-
-### Q5 (behaviour-contract)
-
-When a form edit changes `demo.json`, is the rest of the file's text (line breaks, spacing, number spelling) kept, or is the whole file written again in one standard layout?
-
-- A. Kept: only the characters of the edited member change. A comparison with the LLM's version shows just the edit and the text view does not jump; needs an editor that works on positions in the text.
-- B. Written again with two spaces of indentation at every form edit: simple, but the first form edit can change most lines of a compactly written file (the file of the Phase 8 trial goes from 223 to 434 lines).
-- C. Kept until the user chooses "Format the file"; form edits work as in A. One more action to build.
-
-### Q6 (functional-scope)
-
-Which of the three additions that neither the roadmap nor the plan asks for stay in this phase: full keyboard use with labels (FR-006), undo and redo (FR-031), "Re-record all" (FR-053)?
-
-- A. All three stay, with SC-016, the undo bar of SC-008 and the bars in SC-005.
-- B. Undo and "Re-record all" stay; full keyboard use is struck: SC-016 and the keyboard step and question of lane E24 go.
-- C. All three are struck: the smallest editor. A wrong edit is taken back by hand or by reading the saved file again, and several stale segments are chosen one by one in the Run step.
-
-### Q7 (integration)
-
-Which actions need saved text: only the five of FR-029 (run, resume, trial, preview, export), or also writing the narration script and importing voice?
-
-- A. Also these: `narration-script`, `import-voice` and "Re-import voice" are locked while there are unsaved changes, in the page and in the receiving code; SC-003 gets these cases.
-- B. Only the five of FR-029: the script is written, and a voice is bound, for the text that was last saved. The user can record the old wording and finds the voice stale after saving.
-- C. As B, but the editor warns that the last saved text is used, and goes on when the user agrees.
-
-### Q8 (functional-scope)
-
-How many projects can be open, and can commands of two projects run at the same time?
-
-- A. One editor window, one open project, one command in total; starting the editor again reports that it is already open. No two runs started in the editor can record the same screen, and the settings file has one writer.
-- B. Several editor windows, one project each, no limit between them: one can export while another is edited, but two runs can cover each other's plugin window, and two writers share the settings file.
-- C. Several windows as in B, but at most one `run` on the computer started by the editor: needs a lock outside the projects.
