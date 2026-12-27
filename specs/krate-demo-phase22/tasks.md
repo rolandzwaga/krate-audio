@@ -92,6 +92,22 @@
 7. **`contentFramesOf`** is the name of the "one exported function" of plan 3.8 in `src/assembly/timeline.ts` (T036; used by T054).
 8. **The verdict column of SC-012's table** is asserted in `catalog-diff-cli.test.ts` (T051), its uses and pointers in `changed-uses.test.ts` (T035), because the verdict needs the validator.
 
+9. **Phase 25 is built (main loop, 2026-12-27).** Its rows, documents and examples stand as they are. For this phase that means:
+   - **T031:** `firstRunningBefore` keeps every check that `quietBefore` has at the phase base: notes with `soundsUntilMs` (a pedal makes it later), transitions,
+     `controllers`, and `settles(...)`, which also counts a `program_change`. Test 1 gets the cases of the amended SC-010: a note held by a pedal, a moving
+     controller, a settling `program_change`. The first in file order wins when several still run.
+   - **T023** also puts `export` before `controlOf` and its two types in `src/validator/timeline.ts`, and nothing else there, so that T035 can use it while
+     T031 edits that file.
+   - **T021:** the enum of `entity` holds `covered`, `midi` and `value`. A `midi` line has a `member` and no `id`.
+   - **T034:** `midiLines` and the `midi` branch of `formatLine` stay as they are.
+   - **T035:** `changedUses` finds the uses of a `midi` line as the amended FR-024 says. It reads the two lists from the line's `from` and `to`, which are canonical
+     JSON, and finds an action's entry with the validator's own mapping of an action to a controller (`controlOf` in `src/validator/timeline.ts`). `isProse` is false for `midi`.
+   - **T032:** `### Reading changes.json` says what a `midi` line means: compare the entry of the controller you use.
+   - **T020:** the number of rules at the phase base is Phase 25's, not 58. Correction 4 stands: the tests compare with `RULES`.
+   - **The plan's line numbers** are older than Phase 25. Find code by its name.
+10. **Timeouts under load** (as Phase 25, correction 12): a case whose only failure is a timeout is run again alone, its whole file, once. When it passes, it is reported as load
+    and counted green. No limit is raised, and the user's own processes are never stopped.
+
 ### Expected reds, by gate
 
 | After | Red and expected | Anything else red |

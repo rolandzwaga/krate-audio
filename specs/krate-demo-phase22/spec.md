@@ -254,10 +254,11 @@ are specific rulings of the user, of 2026-12-27:
 - **FR-011.** The validator's timeline and a compiled segment without a voice MUST treat a narration wait like any other wait of the same
   `durationMs`. [DS3]
 - **FR-012.** The validator MUST have two new rules for it:
-  - `narration_wait_not_quiet`, an **error**: at the end of a narration wait an earlier note still sounds, an earlier ramp or sweep still
-    runs, or an earlier must-complete action still settles. It uses the test that decides today whether time may be added at a wait's
-    end (`quietBefore`, `src/validator/timeline.ts:81`). The finding is at the wait, and its message names the path of the note, ramp or
-    action that still runs.
+  - `narration_wait_not_quiet`, an **error**: at the end of a narration wait an earlier note still sounds (also one that a pedal holds), an
+    earlier ramp or sweep still runs, an earlier controller still moves, or an earlier must-complete action or `program_change` still
+    settles. [the last three points: Phase 25 FR-037 to FR-039, added 2026-12-27] It uses the test that decides today whether time may be added at a wait's
+    end (`quietBefore`, `src/validator/timeline.ts:81`). The finding is at the wait, and its message names the path of the note, ramp, controller
+    or action that still runs.
   - `narration_wait_too_short`, a **warning**: the narration entry's `estimatedDurationMs` is longer than the time from the segment's
     start to the wait's end. It has the severity of `narration_overruns_segment`, which judges the same estimate
     (`src/validator/rules.ts:236`). [DS3]
@@ -294,7 +295,7 @@ are specific rulings of the user, of 2026-12-27:
   only reads: it starts no host and no other program, takes no lock and writes no file. [roadmap :1874-1876]
 - **FR-021.** It MUST print the change list on standard output: parameters, parameter values, plugin presets and presentation elements
   added, removed, renamed or changed, and the other lines the list has today (version, bundle, pages, features, hints, patterns,
-  pronunciation). The list has one implementation, `src/metadata/diff.ts`, which `krate-demo metadata` uses too. No difference
+  pronunciation, covered elements, and `midi`: what the plugin listens to, Phase 25). The list has one implementation, `src/metadata/diff.ts`, which `krate-demo metadata` uses too. No difference
   prints `no change`. [roadmap :1874-1875]
 - **FR-022.** The change list MUST be extended:
   - **Values** of a list parameter, compared one by one. The same name with another normalized value is `changed`. The same position with
@@ -320,6 +321,12 @@ are specific rulings of the user, of 2026-12-27:
   within 0.000001 of the value's `normalizedValue` in the **old** snapshot. That is the validator's step tolerance (`not_a_step_value`,
   `src/validator/rules.ts:85`). Under `invalid` and `uses changes` each affected segment follows, with its ID, the pointer of the member that
   names the entry or holds the number, and the change line. [roadmap :1879-1880, :1893-1894; DS5]
+
+  A file **uses a controller** when a `midi` action or an event of a `play_events` moves it, and a **program** when a `program_change` selects
+  one. A `midi` line gives both lists as they were and as they are. Such an action is affected only when the entry for its own controller type,
+  number and channel (for a program: its channel) is gone or has another name, default, `parameterId` or, for a program, count. The number
+  `target` is a running number and is not compared. A line `added` (the old snapshot had no `midi` member) affects nothing. The pointer is the
+  action's, or the event's. [Phase 25 FR-041; added 2026-12-27]
 - **FR-025.** When both snapshots have the same plugin version, a file cannot confirm the new build. `uses changes` then stays until the
   file no longer uses the entry, and the line says so. [DS5]
 - **FR-026.** A changed **default** also changes the sound of segments that never name the parameter, because every segment starts from the
@@ -515,8 +522,9 @@ are specific rulings of the user, of 2026-12-27:
   the held piece there, and the plugin's sound goes on no earlier than 300 ms after the voice. The logs have a content start other than
   sample 0, one has a live hold before the wait's end, and one has a live action after the wait that was issued 40 ms late: the freeze
   is at the planned moment in each. [FR-015, FR-018]
-- **SC-010 Narration wait, rules.** A note, a ramp and a settling action that reach over the wait's end each give
-  `narration_wait_not_quiet` at the wait, and the message holds the path of that note, ramp or action. An
+- **SC-010 Narration wait, rules.** A note, a note held by a pedal, a ramp, a moving controller, a settling action and a settling
+  `program_change` that reach over the wait's end each give `narration_wait_not_quiet` at the wait, and the message holds the path of what
+  still runs. An
   estimate 1 ms over the wait's end gives `narration_wait_too_short`; one equal to it gives nothing.
   [FR-010, FR-012]
 - **SC-011 Change list.** Two snapshots with one planted change of each kind in FR-021 and FR-022 give exactly the expected lines, in order.
@@ -540,6 +548,9 @@ are specific rulings of the user, of 2026-12-27:
     | a pattern with other events | `play_pattern` | `uses changes` | `/segments/<i>/actions/<j>/patternId` |
     | a pattern with other texts only | `play_pattern` | `valid`, listed as `to read` | the same |
     | an element with another label | `presentation` | `uses changes` | `/segments/<i>/actions/<j>/elementId` |
+    | a controller with another default | `pitch_bend` | `uses changes` | `/segments/<i>/actions/<j>` |
+    | the same | an event of `play_events` | `uses changes` | `/segments/<i>/actions/<j>/events/<k>` |
+    | another controller's default, and every `target` number | `pitch_bend` | `valid` | none |
 - **SC-013 Removed parameter.** With the parameter removed, both files are `invalid` with `unknown_parameter`, by name, exit 1. [FR-024]
 - **SC-014 Stale after the update.** In a project with two recorded segments, of which one uses the parameter, `metadata` with the new
   build of a higher version makes the recordings of both stale in `status`; `metadata/plugin-metadata.previous.json` holds the old bytes; `catalog-diff` with
