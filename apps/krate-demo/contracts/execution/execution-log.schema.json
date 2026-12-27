@@ -493,7 +493,7 @@
                 "required": ["type", "program", "channel", "sample", "absoluteSample"],
                 "properties": {
                   "type": { "const": "programChange" },
-                  "program": { "type": "integer", "minimum": 0, "maximum": 127 },
+                  "program": { "type": "integer", "minimum": 0 },
                   "channel": { "type": "integer", "minimum": 0, "maximum": 15 },
                   "sample": { "$ref": "#/$defs/sample" },
                   "absoluteSample": { "$ref": "#/$defs/nullableSample" }

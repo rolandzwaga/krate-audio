@@ -1963,6 +1963,8 @@ Does NOT: replace the CLI, or write a demo file for the user.
 
 ### Phase 25: Later MIDI Actions
 
+**Status: ✅ COMPLETE (PENDING-CI: 1 item(s)) (2026-12-27)** — see specs/krate-demo-phase25/compliance.md
+
 **Spec:** `krate-demo-phase25`
 
 Plan §7.5 ("Possible later actions"). The plan's other later input, more documentation formats (plan §5.1:

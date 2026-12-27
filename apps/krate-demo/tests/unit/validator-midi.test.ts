@@ -301,6 +301,13 @@ describe('midi_control_unavailable (specs/krate-demo-phase25/spec.md FR-034)', (
     expect((allowed as { readonly values: readonly string[] }).values).toHaveLength(8);
   });
 
+  it('the count of the plugin is the only upper limit of a program, also above 128 (FR-005, FR-016)', () => {
+    const context = contextWithMidi({ ...LISTENS, programs: [{ channels: [0], count: 200 }] });
+    expect(controlOf([midi('program_change', { program: 199 })], context)).toEqual([]);
+    expect(controlOf([midi('program_change', { program: 200 })], context).map((f) => [f.ruleId, f.allowed]))
+      .toEqual([['midi_value_out_of_range', { min: 0, max: 199 }]]);
+  });
+
   it('a program whose parameter is in the catalog is accepted (the exception of DS4)', () => {
     const programs = [{ channels: [0], count: 8, parameterId: 'filter.cutoff' }];
     expect(controlOf([midi('program_change', { program: 7 })], contextWithMidi({ ...LISTENS, programs }))).toEqual([]);

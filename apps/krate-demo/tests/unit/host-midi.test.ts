@@ -236,7 +236,7 @@ describe('FR-105 rejections: each throws before any entry is produced, naming th
     ['a ramp from 0.5',
       { kind: 'control', atMs: 0, type: 'pitchBend', value: 0, ramp: { from: 0.5, durationMs: 100 } }, /ramp\.from 0\.5 /],
     ['program -1', { kind: 'program', atMs: 0, program: -1 }, /program -1 /],
-    ['program 128', { kind: 'program', atMs: 0, program: 128 }, /program 128 /],
+    ['program 0.5', { kind: 'program', atMs: 0, program: 0.5 }, /program 0\.5 /],
     ['a program on channel 16', { kind: 'program', atMs: 0, program: 0, channel: 16 }, /channel 16 /],
   ];
   for (const [what, form, field] of badForms) {
@@ -392,6 +392,13 @@ describe('FR-012 sets, programs and the two event types', () => {
       { sample: 14774, kind: 'programChange', channel: 9, program: 127 }, // 14773.5
       { sample: 14818, kind: 'programChange', channel: 0, program: 0 }, // 14817.6
     ]);
+  });
+
+  it('a program has no upper limit here: the count of the plugin is the limit, and may be above 128 (FR-005, FR-016)', () => {
+    for (const program of [128, 150, 16384]) {
+      expect(expandMidi([{ kind: 'program', atMs: 0, program }], { sampleRate: 48000 }))
+        .toEqual([{ sample: 0, kind: 'programChange', channel: 0, program }]);
+    }
   });
 
   it('play_events takes controlChange and pitchBend, and pairs the note-ons with note-offs only', () => {

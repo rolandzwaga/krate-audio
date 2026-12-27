@@ -213,7 +213,8 @@ export function expandMidi(
           sample: toSample(cursorMs + form.atMs),
           kind: 'programChange',
           channel: checkRange({ form: index }, 'channel', form.channel ?? 0, 0, 15),
-          program: checkRange({ form: index }, 'program', form.program, 0, 127),
+          // The upper limit is the count of the plugin: the validator and the host hold it (FR-005, FR-016).
+          program: checkRange({ form: index }, 'program', form.program, 0, Number.MAX_SAFE_INTEGER),
         });
         break;
     }

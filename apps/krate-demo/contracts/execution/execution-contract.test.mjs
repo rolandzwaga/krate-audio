@@ -484,7 +484,9 @@ test('a logged MIDI entry has the members and the range of its own type (krate-d
     [2, [{ value: 0 }, { controller: 0 }, { controller: 127 }],
       [{ value: 128 }, { controller: 128 }, { controller: undefined }, { value: undefined }, { program: 5 }]],
     [3, [{ value: 127 }], [{ value: 128 }, { value: undefined }, { controller: 64 }, { note: 60 }]],
-    [4, [{ program: 0 }, { program: 127 }], [{ program: 128 }, { program: undefined }, { value: 5 }, { controller: 64 }]],
+    // The upper limit of a program is the count of the plugin, which no schema knows (FR-005, FR-016).
+    [4, [{ program: 0 }, { program: 127 }, { program: 128 }, { program: 16384 }],
+      [{ program: -1 }, { program: 0.5 }, { program: undefined }, { value: 5 }, { controller: 64 }]],
   ]) {
     for (const members of passes) assert.ok(accepts(i, members), `entry ${String(i)}: ${describeErrors(v.errors)}`);
     for (const members of [...refused, { channel: 16 }, { channel: undefined }, { sample: undefined },
