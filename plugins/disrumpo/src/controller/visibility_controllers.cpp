@@ -24,10 +24,10 @@ namespace Disrumpo {
 BandCountDisplayController::BandCountDisplayController(
     SpectrumDisplay** displayPtr,
     Steinberg::Vst::Parameter* bandCountParam,
-    std::unique_ptr<KeyboardShortcutHandler>* keyboardHandlerPtr)
+    std::function<void(int)> onBandCount)
 : displayPtr_(displayPtr)
 , bandCountParam_(bandCountParam)
-, keyboardHandlerPtr_(keyboardHandlerPtr)
+, onBandCount_(std::move(onBandCount))
 {
     if (bandCountParam_) {
         bandCountParam_->addRef();
@@ -60,8 +60,8 @@ void PLUGIN_API BandCountDisplayController::update(
         int bandCount = static_cast<int>(std::round(normalized * 3.0f)) + 1;
         if (displayPtr_ && *displayPtr_)
             (*displayPtr_)->setNumBands(bandCount);
-        if (keyboardHandlerPtr_ && *keyboardHandlerPtr_)
-            (*keyboardHandlerPtr_)->setActiveBandCount(bandCount);
+        if (onBandCount_)
+            onBandCount_(bandCount);
     }
 }
 

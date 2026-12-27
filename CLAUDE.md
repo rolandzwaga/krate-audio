@@ -152,6 +152,11 @@ each was found months later by someone looking.
   200 %. Anything sized from the frame uses `frameDesignRect(*frame)` (a resize request: `frameWindowSize`), never
   `frame->getViewSize()`, the zoomed window. The editor test calls `Krate::TestSupport::exerciseEditorZoom`
   (`tests/test_helpers/editor_zoom_probe.h`).
+- **And per-window views.** A host may open two editor windows of one instance: anything a control does acts on its own
+  editor (pass the `VST3Editor*` that `createCustomView` / `createSubController` receive; keep cached view pointers in
+  `Krate::Plugins::PerEditorViews`, `plugins/shared/src/ui/per_editor_views.h`), and `willClose` forgets only the closing
+  editor's. The preset browser and save dialog come from `plugins/shared/src/ui/preset_overlays.h`, never hand-made. The
+  editor test calls `Krate::TestSupport::checkPresetBrowserPerEditor` (`tests/test_helpers/preset_browser_probe.h`).
 - Gated in CI by `tools/lint-plugin-editor-baseline.js`, which walks every `plugins/` directory.
 
 ### Every Plugin Has One State Writer and One Apply Path

@@ -177,6 +177,9 @@ The evidence is quoted verbatim from the reviewers. Assertion counts differ betw
 
 ### Follow-ups outside this phase (FR-060), not fixed here
 
+- **Fixed on 2026-12-27**, in every build, by the editor window fixes that followed Krate Demo phase 17: the three bugs below,
+  and the removed browser of the note beside them. The browser is now hidden, never removed, and each window acts on its own
+  views. The bullets stay as they were written.
 - Bug of the published editor, the chevron: after a click on a tab has opened the drawer, the chevron of the DEEP handle
   still points up.
 - Bug of the published editor, the Presets button: after the preset browser was closed by its own close button, the

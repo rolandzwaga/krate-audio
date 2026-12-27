@@ -39,8 +39,6 @@
 namespace Krate::Plugins {
 // ClipboardLaneType and LaneClipboard are now defined in arp_lane.h
 class ADSRExpandedOverlayView;
-class PresetBrowserView;
-class SavePresetDialogView;
 class StepPatternEditor;
 class ArpLaneEditor;
 class ArpLaneContainer;
@@ -173,23 +171,19 @@ public:
     // Preset Browser (Spec 083)
     // ===========================================================================
 
-    /// Open the preset browser overlay
-    void openPresetBrowser();
+    // Each acts on the overlays of @p editor's window; a window without them is left alone.
 
-    /// Close the preset browser overlay
-    void closePresetBrowser();
+    /// Open the synth preset browser; closes the arp one (one browser at a time)
+    static void openPresetBrowser(VSTGUI::VST3Editor* editor);
 
-    /// Open the ARP preset browser overlay
-    void openArpPresetBrowser();
-
-    /// Close the ARP preset browser overlay
-    void closeArpPresetBrowser();
+    /// Open the ARP preset browser; closes the synth one
+    static void openArpPresetBrowser(VSTGUI::VST3Editor* editor);
 
     /// Open the ARP preset browser with save dialog shown
-    void openArpSavePresetDialog();
+    static void openArpSavePresetDialog(VSTGUI::VST3Editor* editor);
 
     /// Open the save preset dialog overlay
-    void openSavePresetDialog();
+    static void openSavePresetDialog(VSTGUI::VST3Editor* editor);
 
     /// Get the preset manager instance (for custom view buttons)
     Krate::Plugins::PresetManager* getPresetManager() { return presetManager_.get(); }
@@ -600,15 +594,6 @@ private:
     void createPresetManager(std::filesystem::path userDirOverride, std::filesystem::path factoryDirOverride);
 
     std::unique_ptr<Krate::Plugins::PresetManager> presetManager_;
-
-    /// Preset browser overlay view (owned by frame, raw pointer)
-    Krate::Plugins::PresetBrowserView* presetBrowserView_ = nullptr;
-
-    /// ARP preset browser overlay view (owned by frame, raw pointer)
-    Krate::Plugins::PresetBrowserView* arpPresetBrowserView_ = nullptr;
-
-    /// Save preset dialog overlay view (owned by frame, raw pointer)
-    Krate::Plugins::SavePresetDialogView* savePresetDialogView_ = nullptr;
 
     // Update Checker
     std::unique_ptr<Krate::Plugins::UpdateChecker> updateChecker_;

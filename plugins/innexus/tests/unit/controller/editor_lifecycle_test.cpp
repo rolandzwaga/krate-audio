@@ -8,11 +8,13 @@
 
 #include <editor_lifecycle_harness.h>
 #include <editor_zoom_probe.h>
+#include <preset_browser_probe.h>
 #include <shared_editor_views_probe.h>
 #include <terminate_with_editor_open_probe.h>
 
 #include "controller/controller.h"
 #include "plugin_ids.h"
+#include "ui/preset_overlays.h"
 // The modulator panel's Rate knob and Sync toggle are shared controls: their ViewCreators register when the
 // header is included (the plugin does that in entry.cpp, which innexus_tests does not compile).
 #include "ui/arc_knob.h"
@@ -166,8 +168,9 @@ TEST_CASE("Innexus: opening the preset browser after the controller terminates w
     REQUIRE(manager->getFactoryPresetDirectory() == dirs.factory());
 
     Krate::TestSupport::terminateControllerWithEditorOpen(
-        controller, "Editor", std::string(INNEXUS_RESOURCES_DIR) + "/editor.uidesc", {}, [&controller] {
-            controller.openPresetBrowser();  // the Presets button's action
+        controller, "Editor", std::string(INNEXUS_RESOURCES_DIR) + "/editor.uidesc", {},
+        [&controller](VSTGUI::VST3Editor* editor) {
+            Krate::Plugins::openPresetBrowserIn(editor->getFrame());  // the Presets button's action
             CHECK(controller.getPresetManager() != nullptr);
         });
 }
@@ -227,6 +230,23 @@ TEST_CASE("Innexus modulator panels with a Sync sub-controller close without tou
         view->removed();  // the editor frees each panel, then its sub-controller
         view->release();
     }
+    controller.terminate();
+}
+
+// Two editor windows on one instance: each window's Presets and Save buttons open their overlay in that window, after one
+// press, and keeps working when the other window closes. tools/lint-plugin-editor-baseline.js requires this call.
+TEST_CASE("Innexus_PresetBrowserPerEditor", "[innexus][controller][ui][preset-browser]")
+{
+    ::Innexus::Controller controller;
+    REQUIRE(controller.initialize(nullptr) == Steinberg::kResultOk);
+
+    Krate::TestSupport::checkPresetBrowserPerEditor(
+        controller, std::string(INNEXUS_RESOURCES_DIR) + "/editor.uidesc",
+        {.templateName = "Editor", .saveTitle = "Save", .saveButtons = 1,
+         .usePresetDirs = [&controller](const std::filesystem::path& user, const std::filesystem::path& factory) {
+             controller.replacePresetManagerForTest(user, factory);
+         }});
+
     controller.terminate();
 }
 

@@ -60,8 +60,9 @@ std::int32_t sessionTagForName(std::string_view name) noexcept {
 }
 
 SeraphisEditSubController::SeraphisEditSubController(Controller* owner,
-                                                     VSTGUI::IController* parent)
-    : VSTGUI::DelegationController(parent), owner_(owner) {}
+                                                     VSTGUI::IController* parent,
+                                                     VSTGUI::VST3Editor* editor)
+    : VSTGUI::DelegationController(parent), owner_(owner), editor_(editor) {}
 
 // ==============================================================================
 // verifyView - where a tag-less control acquires its session tag and listener
@@ -75,7 +76,7 @@ VSTGUI::CView* SeraphisEditSubController::verifyView(
     // MacroRingKnob ViewCreatorAdapter, not by createCustomView, C-7a), which is
     // the one place the controller can cache them without a second override.
     if (auto* ring = dynamic_cast<MacroRingKnob*>(view); ring != nullptr && owner_ != nullptr) {
-        owner_->registerMacroRing(ring);
+        owner_->registerMacroRing(editor_, ring);
     }
 
     if (auto* control = dynamic_cast<VSTGUI::CControl*>(view); control != nullptr) {
@@ -91,6 +92,11 @@ VSTGUI::CView* SeraphisEditSubController::verifyView(
             if (tag != kInvalidSessionTag) {
                 control->setTag(tag);
                 control->setListener(this);
+                if (owner_ != nullptr && tag == kDrawerHandleTag) {
+                    owner_->registerDrawerHandle(editor_, control);
+                } else if (owner_ != nullptr && tag == kSlotBarTag) {
+                    owner_->registerSlotBar(editor_, control);
+                }
             }
         }
     }
@@ -125,19 +131,19 @@ void SeraphisEditSubController::valueChanged(VSTGUI::CControl* control) {
     const float value = control->getValueNormalized();
 
     if (tag == kPresetButtonTag) {
-        owner_->togglePresetBrowser();
+        owner_->togglePresetBrowser(editor_);
         return;
     }
     if (tag == kModeToggleTag) {
-        owner_->setCloudViewEditMode(value >= 0.5f);
+        owner_->setCloudViewEditMode(editor_, value >= 0.5f);
         return;
     }
     if (tag == kDrawerHandleTag) {
-        owner_->toggleDrawer();
+        owner_->toggleDrawer(editor_);
         return;
     }
     if (tag == kTabBarTag) {
-        owner_->setDrawerTab(segmentIndex(control, kSessionTabCount));
+        owner_->setDrawerTab(editor_, segmentIndex(control, kSessionTabCount));
         return;
     }
     if (tag == kSlotBarTag) {

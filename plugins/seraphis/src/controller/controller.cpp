@@ -31,11 +31,12 @@
 #include "ui/drawer_container.h"
 #include "ui/edit_sub_controller.h"
 #include "ui/outline_button.h"
-#include "ui/preset_browser_view.h"
+#include "ui/preset_overlays.h"
 
 #include "preset/preset_state_transport.h"
 
 #include "vstgui/lib/cframe.h"
+#include "vstgui/lib/controls/ccontrol.h"
 #include "vstgui/lib/cpoint.h"
 #include "vstgui/lib/crect.h"
 #include "vstgui/uidescription/uiattributes.h"
@@ -95,6 +96,15 @@ void applyPartialOverridesToFrame(const PartialOverridesState& partials, CloudFr
     frame.overriddenBits = partials.panOverrideBits | frame.maskBits;
 }
 
+/// Shows `value` (0 to 1) on a session control. That calls no listener, so
+/// nothing else follows.
+void showValue(VSTGUI::CControl* control, float value) {
+    if (control != nullptr && control->getValueNormalized() != value) {
+        control->setValueNormalized(value);
+        control->invalid();
+    }
+}
+
 }  // namespace
 
 #if KRATE_PRESENTATION_API
@@ -115,31 +125,7 @@ tresult PLUGIN_API Controller::setPresentationEventReceiver(FUnknown* receiver) 
     return presentation_->setReceiver(receiver);
 }
 
-Krate::Plugins::PresetBrowserView* Controller::openPresetBrowserIn(VSTGUI::CFrame& frame,
-                                                                   Krate::Plugins::PresetBrowserView* hidden) {
-    if (hidden != nullptr) {
-        hidden->onCategoryTabChanged(-1);  // "All" with nothing selected, like a new browser
-        presetBrowserView_ = hidden;
-        presetBrowserView_->open();
-        return presetBrowserView_;
-    }
-    if (presetManager_ == nullptr) {
-        return nullptr;
-    }
-    // togglePresetBrowser's construction, repeated: factoring it out would change the published build's text.
-    std::vector<std::string> tabLabels = makeSeraphisPresetTabLabels();
-    presetBrowserView_ = new Krate::Plugins::PresetBrowserView(
-        Krate::Plugins::frameDesignRect(frame), presetManager_.get(), std::move(tabLabels));
-    frame.addView(presetBrowserView_);
-    presetBrowserView_->open();
-    return presetBrowserView_;
-}
-
-void Controller::forgetPresetBrowser(const Krate::Plugins::PresetBrowserView* view) noexcept {
-    if (presetBrowserView_ == view) {
-        presetBrowserView_ = nullptr;
-    }
-}
+#endif  // KRATE_PRESENTATION_API
 
 tresult Controller::performEdit(Vst::ParamID tag, Vst::ParamValue valueNormalized) {
     if (tag == paramBeingSet_) {
@@ -147,7 +133,6 @@ tresult Controller::performEdit(Vst::ParamID tag, Vst::ParamValue valueNormalize
     }
     return EditControllerEx1::performEdit(tag, valueNormalized);
 }
-#endif  // KRATE_PRESENTATION_API
 
 tresult PLUGIN_API Controller::initialize(FUnknown* context) {
     const tresult result = EditControllerEx1::initialize(context);
@@ -235,7 +220,6 @@ tresult PLUGIN_API Controller::terminate() {
 // Phase 11 T018 - FR-046 re-seed source 1: the 409-412 slot dropdowns
 // ==============================================================================
 tresult PLUGIN_API Controller::setParamNormalized(Vst::ParamID tag, Vst::ParamValue value) {
-#if KRATE_PRESENTATION_API
     // The echo guard of performEdit. Restored on every return: a set of another ID can be nested.
     struct ParamBeingSet {
         Vst::ParamID* slot;
@@ -243,7 +227,6 @@ tresult PLUGIN_API Controller::setParamNormalized(Vst::ParamID tag, Vst::ParamVa
         ~ParamBeingSet() { *slot = previous; }
     };
     const ParamBeingSet guard{.slot = &paramBeingSet_, .previous = std::exchange(paramBeingSet_, tag)};
-#endif
     const tresult result = EditControllerEx1::setParamNormalized(tag, value);
 
     if (tag >= kMorphState0Id && tag <= kMorphState3Id) {
@@ -401,12 +384,14 @@ VSTGUI::CView* Controller::createCustomView(VSTGUI::UTF8StringPtr name,
     // because it must accept control-tag and the rest of the CControl attribute
     // set, which a createCustomView view never receives.
     if (std::strcmp(name, "CloudView") == 0) {
-        cloudView_ = new UI::CloudView(viewRect, this);
-        return cloudView_;
+        auto* cloudView = new UI::CloudView(viewRect, this);
+        views_.of(editor).cloudView = cloudView;
+        return cloudView;
     }
     if (std::strcmp(name, "DrawerContainer") == 0) {
-        drawer_ = new UI::DrawerContainer(viewRect);
-        return drawer_;
+        auto* drawer = new UI::DrawerContainer(viewRect);
+        views_.of(editor).drawer = drawer;
+        return drawer;
     }
     // The header preset button: the SHARED flat-outline renderer every other
     // plugin's Presets button uses (Krate::Plugins::drawOutlineButton). It is a
@@ -414,7 +399,7 @@ VSTGUI::CView* Controller::createCustomView(VSTGUI::UTF8StringPtr name,
     // listener from the session-tag attribute - one valueChanged per click.
     // The update banner, the manual check button and the version label: the shared views every Krate editor carries.
     if (auto* shared = Krate::Plugins::createSharedEditorView(name, attributes, updateChecker_.get(), VERSION_STR,
-                                                              updateBannerView_)) {
+                                                              views_.of(editor).updateBanner)) {
         return shared;
     }
     // The "ZoomMenu" editor zoom dropdown (plugins/shared/src/ui/zoom_control_view.h). It carries no session-tag,
@@ -442,27 +427,29 @@ VSTGUI::IController* Controller::createSubController(
     // (uidescription.cpp:741-755). `editor` is the IController this one
     // delegates everything it does not claim to; it is null only in a headless
     // test that builds the sub-controller directly.
-    ++subControllerInstances_;
-    return new UI::SeraphisEditSubController(this, editor);
+    ++views_.of(editor).subControllerInstances;
+    return new UI::SeraphisEditSubController(this, editor, editor);
 }
 
 void Controller::didOpen(VSTGUI::VST3Editor* editor) {
-    activeEditor_ = editor;
+    const EditorViews& views = views_.of(editor);
 
     // Start the (24 h cooldown) update check and the banner's result polling.
     if (updateChecker_) {
         updateChecker_->checkForUpdate(false);
     }
-    if (updateBannerView_ != nullptr) {
-        updateBannerView_->startPolling();
+    if (views.updateBanner != nullptr) {
+        views.updateBanner->startPolling();
     }
 
     // The seven drawer pages arrive from the uidesc AFTER DrawerContainer's
     // constructor runs, so "exactly one page visible" is established here, once
     // the tree exists (drawer_container.h:85-89).
-    if (drawer_ != nullptr) {
-        drawer_->setActiveTab(0);
+    if (views.drawer != nullptr) {
+        views.drawer->setActiveTab(0);
     }
+    // The selected slot outlives the window; the new views were built on slot A.
+    showSelectedSlot(views);
 
     // FR-047 / SC-026 (T018). REFCOUNTED, never per-view: with two editors open
     // on one instance, the first one to close must not shut the producer down
@@ -481,39 +468,31 @@ void Controller::didOpen(VSTGUI::VST3Editor* editor) {
 #endif
 }
 
-#if KRATE_PRESENTATION_API
 void Controller::willClose(VSTGUI::VST3Editor* editor) {
+#if KRATE_PRESENTATION_API
     presentation_->editorClosing(editor);  // first: the frame, the menus and the browser are still alive
-#else
-void Controller::willClose(VSTGUI::VST3Editor* /*editor*/) {
 #endif
     // The frame is about to destroy every view below, so the caches are dropped
     // FIRST - a cached raw pointer that outlives its frame is precisely the
     // editor-lifecycle use-after-free the ASan/valgrind lanes exist to catch
     // (C-7c, FR-041). Each view cancels its own timer in removed().
-    if (presetBrowserView_ != nullptr) {
-        // Unregisters the frame's keyboard hook while the frame is still alive.
-        presetBrowserView_->close();
-        presetBrowserView_ = nullptr;  // the frame owns and destroys it
+    // Unregisters the frame's keyboard hook while the frame is still alive.
+    Krate::Plugins::closePresetBrowserIn(Krate::Plugins::frameOf(editor));
+    if (const EditorViews* views = views_.find(editor); views != nullptr && views->updateBanner != nullptr) {
+        views->updateBanner->stopPolling();
     }
-    if (updateBannerView_ != nullptr) {
-        updateBannerView_->stopPolling();
-        updateBannerView_ = nullptr;  // the frame owns and destroys it
-    }
-    cloudView_ = nullptr;
-    drawer_ = nullptr;
-    macroRings_.fill(nullptr);
-    activeEditor_ = nullptr;
-
-    // The documented trap: the sub-controller count is per OPEN EDITOR, so it is
-    // reset here and NOT in terminate().
-    subControllerInstances_ = 0;
+    // This window's set only, its sub-controller count included: another window
+    // keeps working.
+    views_.forget(editor);
 
     // A gesture cannot outlive the views it was being driven from. Abandoned
     // rather than flushed: the control it came from is already gone, so the
-    // flush would be authoring from a dead view.
-    editThrottle_ = EditThrottle{};
-    mirrorBlendSnapshotValid_ = false;
+    // flush would be authoring from a dead view. With another window open the
+    // gesture may be that one's, so it is left to end by itself.
+    if (views_.empty()) {
+        editThrottle_ = EditThrottle{};
+        mirrorBlendSnapshotValid_ = false;
+    }
 
     // FR-047 / SC-026 (T018), the closing half. Only the 1 -> 0 transition
     // closes the gate, and the count is FLOORED at 0: an unpaired willClose()
@@ -536,64 +515,81 @@ void Controller::willClose(VSTGUI::VST3Editor* /*editor*/) {
 // Phase 11 T017 - the session-state surface the sub-controller drives (C-7b)
 // ==============================================================================
 
-void Controller::togglePresetBrowser() {
-    if (activeEditor_ == nullptr || presetManager_ == nullptr) {
-        return;
-    }
-    VSTGUI::CFrame* frame = activeEditor_->getFrame();
+void Controller::togglePresetBrowser(VSTGUI::VST3Editor* editor) {
+    VSTGUI::CFrame* const frame = Krate::Plugins::frameOf(editor);
     if (frame == nullptr) {
         return;
     }
-
-    if (presetBrowserView_ != nullptr) {
-        presetBrowserView_->close();
-        // removeView's default withForget destroys it, so the browser is really
-        // GONE from the frame rather than merely hidden.
-        frame->removeView(presetBrowserView_);
-        presetBrowserView_ = nullptr;
+    if (auto* browser = Krate::Plugins::presetBrowserIn(frame); browser != nullptr && browser->isOpen()) {
+        browser->close();
         return;
     }
-
 #if KRATE_PRESENTATION_API
-    // Closes an open menu; true when it opened the frame's hidden browser again, so no second one is made.
-    if (presentation_->presetBrowserOpening()) {
+    // In the served window (the last one): closes an open menu; true when it opened the hidden browser itself.
+    if (editor == views_.newestEditor() && presentation_->presetBrowserOpening()) {
         return;
     }
 #endif
-
-    // "All" first, then the config's own subcategory list, so the browser's tabs
-    // cannot drift from makeSeraphisPresetConfig()'s single source of truth.
-    // The construction itself lives in seraphis_preset_config.h so that SC-008's
-    // test asserts against THIS vector rather than a re-typed copy of it.
-    std::vector<std::string> tabLabels = makeSeraphisPresetTabLabels();
-
-    presetBrowserView_ = new Krate::Plugins::PresetBrowserView(
-        Krate::Plugins::frameDesignRect(*frame), presetManager_.get(), std::move(tabLabels));
-    frame->addView(presetBrowserView_);
-    presetBrowserView_->open();
+    openPresetBrowserIn(*frame);
 }
 
-void Controller::toggleDrawer() noexcept {
-    if (drawer_ != nullptr) {
-        drawer_->setOpen(!drawer_->isOpen());
+bool Controller::openPresetBrowserIn(VSTGUI::CFrame& frame) {
+    if (presetManager_ == nullptr) {
+        return false;
+    }
+    if (auto* hidden = Krate::Plugins::presetBrowserIn(&frame)) {
+        hidden->onCategoryTabChanged(-1);  // "All" with nothing selected, like a new browser
+    } else {
+        // "All" first, then the config's own subcategory list, so the browser's tabs
+        // cannot drift from makeSeraphisPresetConfig()'s single source of truth.
+        // The construction itself lives in seraphis_preset_config.h so that SC-008's
+        // test asserts against THIS vector rather than a re-typed copy of it.
+        Krate::Plugins::addPresetBrowser(frame, *presetManager_, makeSeraphisPresetTabLabels());
+    }
+    Krate::Plugins::openPresetBrowserIn(&frame);
+    return true;
+}
+
+Krate::Plugins::PresetBrowserView* Controller::presetBrowserForTest() const {
+    return Krate::Plugins::presetBrowserIn(Krate::Plugins::frameOf(views_.newestEditor()));
+}
+
+void Controller::toggleDrawer(VSTGUI::VST3Editor* editor) {
+    if (const EditorViews* views = views_.find(editor); views != nullptr && views->drawer != nullptr) {
+        views->drawer->setOpen(!views->drawer->isOpen());
+        showDrawerState(*views);
     }
 }
 
-void Controller::setDrawerTab(int index) noexcept {
-    if (drawer_ != nullptr) {
-        drawer_->setActiveTab(index);
+void Controller::setDrawerTab(VSTGUI::VST3Editor* editor, int index) {
+    if (const EditorViews* views = views_.find(editor); views != nullptr && views->drawer != nullptr) {
+        views->drawer->setActiveTab(index);
         // A tab click on a COLLAPSED drawer must open it: the pages live below
         // the 30 px strip, so switching visibility alone is invisible to the
         // user (the 2026-08-04 dead-tabs bug). setOpen(true) is idempotent, so
         // the kick-style double-fire is harmless here.
-        drawer_->setOpen(true);
+        views->drawer->setOpen(true);
+        showDrawerState(*views);
     }
 }
 
-void Controller::setCloudViewEditMode(bool edit) noexcept {
-    if (cloudView_ != nullptr) {
-        cloudView_->setMode(edit ? UI::CloudView::Mode::Edit : UI::CloudView::Mode::Observe);
+void Controller::showDrawerState(const EditorViews& views) {
+    if (views.drawer != nullptr) {
+        showValue(views.drawerHandle, views.drawer->isOpen() ? 1.0f : 0.0f);
     }
+}
+
+void Controller::setCloudViewEditMode(VSTGUI::VST3Editor* editor, bool edit) noexcept {
+    if (const EditorViews* views = views_.find(editor); views != nullptr && views->cloudView != nullptr) {
+        views->cloudView->setMode(edit ? UI::CloudView::Mode::Edit : UI::CloudView::Mode::Observe);
+    }
+}
+
+void Controller::showSelectedSlot(const EditorViews& views) const {
+    if (views.cloudView != nullptr) {
+        views.cloudView->setSelectedSlot(selectedSlot_);
+    }
+    showValue(views.slotBar, static_cast<float>(selectedSlot_) / static_cast<float>(UI::kSessionSlotCount - 1));
 }
 
 void Controller::setSelectedSlot(int slot) {
@@ -605,9 +601,7 @@ void Controller::setSelectedSlot(int slot) {
     // as kind 6 does on the processor (processor.cpp's applyEditMessage case 6).
     // Without it the next kind 4 would blend from a snapshot of the OTHER slot.
     mirrorBlendSnapshotValid_ = false;
-    if (cloudView_ != nullptr) {
-        cloudView_->setSelectedSlot(slot);
-    }
+    views_.forEach([this](const EditorViews& views) { showSelectedSlot(views); });
 
     UI::EditMessage message{};
     message.kind = static_cast<std::uint8_t>(6);
@@ -615,11 +609,11 @@ void Controller::setSelectedSlot(int slot) {
     sendEditMessage(message);
 }
 
-void Controller::registerMacroRing(UI::MacroRingKnob* ring) noexcept {
+void Controller::registerMacroRing(VSTGUI::VST3Editor* editor, UI::MacroRingKnob* ring) noexcept {
     if (ring == nullptr) {
         return;
     }
-    for (UI::MacroRingKnob*& cached : macroRings_) {
+    for (UI::MacroRingKnob*& cached : views_.of(editor).macroRings) {
         if (cached == ring) {
             return;
         }
@@ -631,6 +625,14 @@ void Controller::registerMacroRing(UI::MacroRingKnob* ring) noexcept {
     // A sixth ring in the document is a uidesc defect, and SC-004 arm 1 (which
     // counts them by dynamic_cast in the built frame) is its detector. Dropping
     // the overflow here is what keeps this method from writing out of bounds.
+}
+
+void Controller::registerDrawerHandle(VSTGUI::VST3Editor* editor, VSTGUI::CControl* handle) {
+    views_.of(editor).drawerHandle = handle;
+}
+
+void Controller::registerSlotBar(VSTGUI::VST3Editor* editor, VSTGUI::CControl* slotBar) {
+    views_.of(editor).slotBar = slotBar;
 }
 
 // ==============================================================================

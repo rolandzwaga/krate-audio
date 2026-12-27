@@ -29,6 +29,7 @@
 #include "update/update_checker.h"
 #include "processor/cloud_frame.h"
 #include "ui/edit_message.h"
+#include "ui/per_editor_views.h"  // plugins/shared/src
 #if KRATE_PRESENTATION_API
 #include "presentation/vst3/presentation_transport.h"  // plugins/shared/src (Krate Demo Phase 3)
 #endif
@@ -58,6 +59,10 @@ class PresentationService;      // plugins/shared/src/presentation/helper/presen
 struct PresentationTestAccess;  // defined only in plugins/seraphis/tests
 }  // namespace Krate::Plugins::Presentation
 #endif
+
+namespace VSTGUI {
+class CControl;  // NOLINT(cppcoreguidelines-virtual-class-destructor): VSTGUI's class, protected virtual dtor by design
+}  // namespace VSTGUI
 
 namespace Seraphis::UI {
 // Forward-declared on purpose: controller.h names these three only as raw cache
@@ -121,21 +126,10 @@ public:
                                                               Steinberg::IBStream* response) override;
     /// UI thread.
     Steinberg::tresult PLUGIN_API setPresentationEventReceiver(Steinberg::FUnknown* receiver) override;
-    /// Opens the preset browser in `frame` and caches it: `hidden`, a closed browser of that frame, or, when that is
-    /// nullptr, a new one made as togglePresetBrowser does. nullptr = not possible. UI thread.
-    Krate::Plugins::PresetBrowserView* openPresetBrowserIn(VSTGUI::CFrame& frame,
-                                                           Krate::Plugins::PresetBrowserView* hidden);
-    /// Drops the cached pointer when it is `view`. The view stays in its frame, closed and hidden. UI thread.
-    void forgetPresetBrowser(const Krate::Plugins::PresetBrowserView* view) noexcept;
-    /// Drops VSTGUI's echo, so that a user's edit reaches the host once (FR-031, SC-017, SC-027). VST3Editor's
-    /// performEdit calls setParamNormalized first (vst3editor.cpp:226-233). The synchronous update then calls
-    /// valueChanged() on the control that is still editing (:349), which performs the same edit again. UI thread.
-    Steinberg::tresult performEdit(Steinberg::Vst::ParamID tag, Steinberg::Vst::ParamValue valueNormalized) override;
 
 private:
     friend struct Presentation::PresentationTestAccess;
     std::unique_ptr<Presentation::PresentationService> presentation_;  // never null
-    Steinberg::Vst::ParamID paramBeingSet_ = Steinberg::Vst::kNoParamId;  // the tag inside setParamNormalized
 
 public:
 #else
@@ -163,6 +157,11 @@ public:
     /// whose valueChanged the sub-controller deliberately does not claim.
     Steinberg::tresult PLUGIN_API setParamNormalized(
         Steinberg::Vst::ParamID tag, Steinberg::Vst::ParamValue value) override;
+
+    /// Drops VSTGUI's echo, so that a user's edit reaches the host once. VST3Editor's performEdit calls
+    /// setParamNormalized first (vst3editor.cpp:226-233). The synchronous update then calls valueChanged() on the
+    /// control that is still editing (:349), which performs the same edit again. UI thread.
+    Steinberg::tresult performEdit(Steinberg::Vst::ParamID tag, Steinberg::Vst::ParamValue valueNormalized) override;
 
     Steinberg::tresult PLUGIN_API getParamStringByValue(
         Steinberg::Vst::ParamID id,
@@ -204,13 +203,23 @@ public:
     // Session state, every one of them: no ParamID is involved, nothing here is
     // serialized, and nothing here reaches the audio thread except through
     // sendEditMessage(). UI thread only.
+    //
+    // `editor` is the window whose control was used: a host may show two windows
+    // of one instance, and each acts on its own views.
 
-    void togglePresetBrowser();
-    void toggleDrawer() noexcept;
-    void setDrawerTab(int index) noexcept;
-    void setCloudViewEditMode(bool edit) noexcept;
+    /// The Presets button: opens the window's browser, or closes it when it is
+    /// open. A browser that closed itself opens again on the next press.
+    void togglePresetBrowser(VSTGUI::VST3Editor* editor);
+    /// Opens the browser of `frame` on "All" with nothing selected. The first
+    /// call for a frame creates it; from then on it stays there, hidden while
+    /// closed. False when there is no preset manager.
+    bool openPresetBrowserIn(VSTGUI::CFrame& frame);
+    void toggleDrawer(VSTGUI::VST3Editor* editor);
+    void setDrawerTab(VSTGUI::VST3Editor* editor, int index);
+    void setCloudViewEditMode(VSTGUI::VST3Editor* editor, bool edit) noexcept;
 
-    /// Selects a morph slot and tells the processor (EditMessage kind 6).
+    /// Selects a morph slot in every open window and tells the processor
+    /// (EditMessage kind 6).
     void setSelectedSlot(int slot);
 
     [[nodiscard]] int selectedSlot() const noexcept { return selectedSlot_; }
@@ -226,18 +235,29 @@ public:
     /// Called from SeraphisEditSubController::verifyView for each of the five
     /// rings as the tree is built (they arrive through the ViewCreatorAdapter,
     /// so createCustomView never sees them).
-    void registerMacroRing(UI::MacroRingKnob* ring) noexcept;
+    void registerMacroRing(VSTGUI::VST3Editor* editor, UI::MacroRingKnob* ring) noexcept;
+    /// Also from verifyView: the two session controls that show state the
+    /// controller changes, the drawer handle and the slot bar.
+    void registerDrawerHandle(VSTGUI::VST3Editor* editor, VSTGUI::CControl* handle);
+    void registerSlotBar(VSTGUI::VST3Editor* editor, VSTGUI::CControl* slotBar);
 
-    [[nodiscard]] UI::CloudView* cloudView() const noexcept { return cloudView_; }
-    [[nodiscard]] UI::DrawerContainer* drawer() const noexcept { return drawer_; }
+    /// The views of the window that opened last; nullptr when none is open.
+    [[nodiscard]] UI::CloudView* cloudView() const noexcept {
+        return views_.newest() == nullptr ? nullptr : views_.newest()->cloudView;
+    }
+    [[nodiscard]] UI::DrawerContainer* drawer() const noexcept {
+        return views_.newest() == nullptr ? nullptr : views_.newest()->drawer;
+    }
 
     // --- T017 test seams ------------------------------------------------------
+    /// Over all open windows.
     [[nodiscard]] int subControllerInstanceCountForTest() const noexcept {
-        return subControllerInstances_;
+        int count = 0;
+        views_.forEach([&count](const EditorViews& views) { count += views.subControllerInstances; });
+        return count;
     }
-    [[nodiscard]] Krate::Plugins::PresetBrowserView* presetBrowserForTest() const noexcept {
-        return presetBrowserView_;
-    }
+    /// The browser of the window that opened last, open or hidden.
+    [[nodiscard]] Krate::Plugins::PresetBrowserView* presetBrowserForTest() const;
     [[nodiscard]] Krate::Plugins::PresetManager* presetManagerForTest() const noexcept {
         return presetManager_.get();
     }
@@ -247,8 +267,8 @@ public:
     void replacePresetManagerForTest(std::filesystem::path userDir, std::filesystem::path factoryDir) {
         createPresetManager(std::move(userDir), std::move(factoryDir));
     }
-    [[nodiscard]] const std::array<UI::MacroRingKnob*, 5>& macroRingsForTest() const noexcept {
-        return macroRings_;
+    [[nodiscard]] std::array<UI::MacroRingKnob*, 5> macroRingsForTest() const noexcept {
+        return views_.newest() == nullptr ? std::array<UI::MacroRingKnob*, 5>{} : views_.newest()->macroRings;
     }
 
     // ==========================================================================
@@ -452,20 +472,28 @@ private:
     // ==========================================================================
     // Phase 11 T017 - editor session state (C-7c, FR-041). UI thread only.
     // ==========================================================================
-    // EVERY pointer below is a RAW, NON-OWNING cache of a view VSTGUI owns, and
-    // every one of them is zeroed in willClose() - which is the whole point of
-    // the teardown discipline: a cached pointer that outlives its frame is the
-    // editor-lifecycle use-after-free the ASan/valgrind lanes exist to catch.
-    VSTGUI::VST3Editor* activeEditor_ = nullptr;
-    UI::CloudView* cloudView_ = nullptr;
-    UI::DrawerContainer* drawer_ = nullptr;
-    std::array<UI::MacroRingKnob*, 5> macroRings_{};
-    Krate::Plugins::PresetBrowserView* presetBrowserView_ = nullptr;
-    Krate::Plugins::UpdateBannerView* updateBannerView_ = nullptr;
+    // Every pointer in EditorViews is a RAW, NON-OWNING cache of a view VSTGUI
+    // owns, and willClose() forgets the closing window's whole set - which is the
+    // point of the teardown discipline: a cached pointer that outlives its frame
+    // is the editor-lifecycle use-after-free the ASan/valgrind lanes exist to
+    // catch. The preset browser is not here: it is looked up in its frame.
+    struct EditorViews {
+        UI::CloudView* cloudView = nullptr;
+        UI::DrawerContainer* drawer = nullptr;
+        VSTGUI::CControl* drawerHandle = nullptr;
+        VSTGUI::CControl* slotBar = nullptr;
+        std::array<UI::MacroRingKnob*, 5> macroRings{};
+        Krate::Plugins::UpdateBannerView* updateBanner = nullptr;
+        int subControllerInstances = 0;  ///< counted up in createSubController
+    };
+    Krate::Plugins::PerEditorViews<EditorViews> views_;
 
-    /// Counted up in createSubController and RESET TO 0 in willClose() - the
-    /// documented trap: the count is per open editor, not per plugin instance.
-    int subControllerInstances_ = 0;
+    /// The handle's chevron shows where the drawer is, whatever moved it.
+    static void showDrawerState(const EditorViews& views);
+    /// The cloud view and the slot bar show the selected slot.
+    void showSelectedSlot(const EditorViews& views) const;
+
+    Steinberg::Vst::ParamID paramBeingSet_ = Steinberg::Vst::kNoParamId;  ///< the tag inside setParamNormalized
 
     /// The morph slot every authoring gesture writes to. Session state: never a
     /// ParamID, never serialized.

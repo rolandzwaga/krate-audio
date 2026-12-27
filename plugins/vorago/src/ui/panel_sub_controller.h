@@ -38,6 +38,10 @@
 #include <array>
 #include <cstdint>
 
+namespace VSTGUI {
+class VST3Editor;  // NOLINT(cppcoreguidelines-virtual-class-destructor): VSTGUI's class, protected virtual dtor by design
+}  // namespace VSTGUI
+
 namespace Vorago {
 class Controller;
 }  // namespace Vorago
@@ -54,8 +58,10 @@ class VoragoPanelSubController : public VSTGUI::DelegationController {
 public:
     /// `parent` may be null in a headless test that constructs this directly;
     /// every delegation is null-guarded (DelegationController dereferences it
-    /// unconditionally).
-    VoragoPanelSubController(Vorago::Controller* owner, VSTGUI::IController* parent);
+    /// unconditionally). `editor` is the window this panel belongs to: the
+    /// Presets button opens that window's browser.
+    VoragoPanelSubController(Vorago::Controller* owner, VSTGUI::IController* parent,
+                             VSTGUI::VST3Editor* editor);
 
     void valueChanged(VSTGUI::CControl* control) override;
     void controlBeginEdit(VSTGUI::CControl* control) override;
@@ -72,6 +78,7 @@ private:
     void applyPage(int page) noexcept;
 
     Vorago::Controller* owner_ = nullptr;
+    VSTGUI::VST3Editor* editor_ = nullptr;
     std::array<VSTGUI::CViewContainer*, kVoragoPageCount> pages_{};
     VSTGUI::CSegmentButton* pageStrip_ = nullptr;
 };

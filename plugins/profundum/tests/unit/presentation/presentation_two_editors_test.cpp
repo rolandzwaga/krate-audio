@@ -365,6 +365,9 @@ TEST_CASE("Profundum_PresentationTwoEditors", "[profundum][presentation][lifecyc
         CHECK_FALSE(editorExists(session));
         // Time for a timer that still runs to touch what is gone.
         static_cast<void>(pumpUntil([] { return false; }, std::chrono::milliseconds(50)));
+        // The older editor is not served, and its Presets button still works for the user.
+        session.controller().openPresetBrowser(session.editor(kOlder));
+        CHECK(openBrowsers(session.frame(kOlder)) == 1);
         session.closeEditor(kOlder);
         CHECK_FALSE(editorExists(session));
     }

@@ -42,8 +42,7 @@
 #include "vstgui/lib/controls/ctextlabel.h"
 #include <krate/dsp/core/note_value.h>
 #include "ui/category_tab_bar.h"
-#include "ui/preset_browser_view.h"
-#include "ui/save_preset_dialog_view.h"
+#include "ui/preset_overlays.h"
 #include "ui/update_banner_view.h"
 #include "ui/editor_zoom.h"
 #include "ui/krate_vst3_editor.h"
@@ -503,19 +502,11 @@ void Controller::didOpen(VSTGUI::VST3Editor* editor) {
     if (presetManager_) {
         auto* frame = editor->getFrame();
         if (frame) {
-            const auto frameSize = Krate::Plugins::frameDesignRect(*frame);
-            presetBrowserView_ = new Krate::Plugins::PresetBrowserView(
-                frameSize, presetManager_.get(), getRuinaeTabLabels());
-            frame->addView(presetBrowserView_);
-
-            arpPresetBrowserView_ = new Krate::Plugins::PresetBrowserView(
-                frameSize, presetManager_.get(), getRuinaeArpTabLabels());
-            frame->addView(arpPresetBrowserView_);
-
-            savePresetDialogView_ = new Krate::Plugins::SavePresetDialogView(
-                frameSize, presetManager_.get(),
-                {"Pads", "Leads", "Bass", "Textures", "Rhythmic", "Experimental"});
-            frame->addView(savePresetDialogView_);
+            // In the order of kSynthBrowser and kArpBrowser (controller_presets.cpp).
+            Krate::Plugins::addPresetBrowser(*frame, *presetManager_, getRuinaeTabLabels());
+            Krate::Plugins::addPresetBrowser(*frame, *presetManager_, getRuinaeArpTabLabels());
+            Krate::Plugins::addSavePresetDialog(
+                *frame, *presetManager_, {"Pads", "Leads", "Bass", "Textures", "Rhythmic", "Experimental"});
         }
     }
 
@@ -751,9 +742,6 @@ std::vector<std::pair<const char*, VSTGUI::CView*>> Controller::cachedViewPointe
     add("arpRootNoteGroup_", arpRootNoteGroup_);
     add("arpQuantizeInputGroup_", arpQuantizeInputGroup_);
     add("adsrExpandedOverlay_", adsrExpandedOverlay_);
-    add("presetBrowserView_", presetBrowserView_);
-    add("arpPresetBrowserView_", arpPresetBrowserView_);
-    add("savePresetDialogView_", savePresetDialogView_);
     add("updateBannerView_", updateBannerView_);
     return out;
 }
@@ -777,9 +765,6 @@ void Controller::willClose(VSTGUI::VST3Editor* editor) {
 
         clipboard_.clear();
 
-        presetBrowserView_ = nullptr;
-        arpPresetBrowserView_ = nullptr;
-        savePresetDialogView_ = nullptr;
         adsrExpandedOverlay_ = nullptr;
 
         // Stop update banner polling (view is owned by frame)

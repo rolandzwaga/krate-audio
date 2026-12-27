@@ -208,12 +208,13 @@ the wrong offset.
 
 ### Teardown discipline
 
-Every view pointer the controller caches (`activeEditor_`, `cloudView_`, `drawer_`, `macroRings_`,
-`presetBrowserView_`) is **raw and non-owning**, and every one is zeroed in `willClose()`. The
-sub-controller count resets there too — it is per open editor, not per plugin instance. `editorOpenCount_`
-is the exception: it is reset in `terminate()`, never in `willClose()`, because `willClose()` fires once
-per closing view. A cached pointer that outlives its frame is exactly the use-after-free the ASan /
-valgrind lanes exist to catch.
+Every view pointer the controller caches is **raw and non-owning**, and belongs to one editor window: a host may open two
+windows of one instance. They live in `EditorViews`, one per open editor, in `Krate::Plugins::PerEditorViews views_`
+(`plugins/shared/src/ui/per_editor_views.h`); `willClose(editor)` forgets that editor's and leaves the others. A control acts
+on the editor its sub-controller was made for, never on "the" editor. The preset browser is no cached pointer at all: it is
+looked up in its frame (`plugins/shared/src/ui/preset_overlays.h`). `editorOpenCount_` is reset in `terminate()`, never in
+`willClose()`, because `willClose()` fires once per closing view. A cached pointer that outlives its frame is exactly the
+use-after-free the ASan / valgrind lanes exist to catch. Cases: `tests/unit/controller/editor_windows_test.cpp`.
 
 ## Presentation API (Krate Demo, `KRATE_PRESENTATION_API` builds only)
 
@@ -240,8 +241,7 @@ for the shared helper, `specs/krate-demo-phase17/`.
   1. All menus of the whole frame are drawn inside the frame, in Seraphis' colours (`panel`, `text`, `accent`) and
      `label-font`, not as native popups: the option menus, the zoom menu and the SDK's right-click menu.
   2. With two editors open on one controller, opening the second closes the menus and the preset browser of the first.
-  3. A user's edit of a control reaches the host once: `Controller::performEdit` drops VSTGUI's echo. The published build
-     sends the same `performEdit` twice.
+- **An edit reaches the host once, in every build:** `Controller::performEdit` drops VSTGUI's echo of the same edit.
 - **`select` on a drawer page does not open the drawer** (DS7); `expand` does. A user's click on a tab still does both.
 - **A changed editor element needs a table row.** Add, change or remove a control, menu, region, tab or tooltip in
   `editor.uidesc`, and its row in `src/controller/presentation_schema.cpp` changes with it; otherwise

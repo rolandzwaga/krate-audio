@@ -55,6 +55,7 @@
 #include <editor_lifecycle_harness.h>
 #include <shared_editor_views_probe.h>
 #include <editor_zoom_probe.h>
+#include <preset_browser_probe.h>
 #include <registered_defaults_probe.h>
 #include <terminate_with_editor_open_probe.h>
 
@@ -632,13 +633,13 @@ TEST_CASE("Seraphis: loading a preset from an open browser after the controller 
     Krate::Plugins::PresetBrowserView* browser = nullptr;
     Krate::TestSupport::terminateControllerWithEditorOpen(
         controller, "editor", std::string(SERAPHIS_RESOURCES_DIR) + "/editor.uidesc",
-        [&controller, &browser] {
-            controller.togglePresetBrowser();  // the Presets button's action
+        [&controller, &browser](VSTGUI::VST3Editor* editor) {
+            controller.togglePresetBrowser(editor);  // the Presets button's action
             browser = controller.presetBrowserForTest();
             REQUIRE(browser != nullptr);
             REQUIRE(browser->isOpen());
         },
-        [&controller, &browser] {
+        [&controller, &browser](VSTGUI::VST3Editor* /*editor*/) {
             browser->onPresetDoubleClicked(0);
             // The manager reads the file and runs the load provider. After terminate() there is no processor to send
             // the state to, so the single-path load refuses it (the controller never runs ahead of the processor) and
@@ -647,6 +648,23 @@ TEST_CASE("Seraphis: loading a preset from an open browser after the controller 
             REQUIRE(controller.presetManagerForTest() != nullptr);
             CHECK_FALSE(controller.presetManagerForTest()->getLastError().empty());
         });
+}
+
+// Two editor windows on one instance: each window's Presets button opens the overlay in that window, after one
+// press, and keeps working when the other window closes. tools/lint-plugin-editor-baseline.js requires this call.
+TEST_CASE("Seraphis_PresetBrowserPerEditor", "[seraphis][controller][ui][preset-browser]")
+{
+    ::Seraphis::Controller controller;
+    REQUIRE(controller.initialize(nullptr) == Steinberg::kResultOk);
+
+    Krate::TestSupport::checkPresetBrowserPerEditor(
+        controller, std::string(SERAPHIS_RESOURCES_DIR) + "/editor.uidesc",
+        {.presetsTitle = "PRESETS",
+         .usePresetDirs = [&controller](const std::filesystem::path& user, const std::filesystem::path& factory) {
+             controller.replacePresetManagerForTest(user, factory);
+         }});
+
+    controller.terminate();
 }
 
 }} // namespace KRATE_UNITY_ID

@@ -8,6 +8,7 @@
 
 #include <editor_lifecycle_harness.h>
 #include <editor_zoom_probe.h>
+#include <preset_browser_probe.h>
 #include <registered_defaults_probe.h>
 #include <shared_editor_views_probe.h>
 
@@ -929,6 +930,69 @@ TEST_CASE("Note value lists are the shared dropdown with its default", "[disrump
     std::printf("Note value lists vs the shared dropdown: %d mismatches\n", wrong);
     CHECK(wrong == 0);
     c.terminate();
+}
+
+// Two editor windows on one instance: Tab focuses a band and Space toggles its bypass in the window that has the keys.
+// The controller kept one keyboard handler: opening the second window destroyed the first one's while the first window's
+// frame still called it, and closing either window destroyed the handler of the other (fixed 2026-12-27).
+TEST_CASE("Disrumpo_KeysWorkInEveryEditorWindow", "[disrumpo][controller][ui][keyboard][lifecycle]")
+{
+    using namespace Disrumpo;
+    using Krate::TestSupport::PresetBrowserProbeDetail::ProbeEditor;
+    Krate::TestSupport::ensureVstguiInitialized();
+    Controller controller;
+    REQUIRE(controller.initialize(nullptr) == Steinberg::kResultOk);
+    const std::string uidesc = std::string(DISRUMPO_RESOURCES_DIR) + "/editor.uidesc";
+    const auto bypass = makeBandParamId(0, BandParamType::kBandBypass);
+
+    const auto send = [](const ProbeEditor& window, VSTGUI::VirtualKey key) {
+        VSTGUI::KeyboardEvent event;
+        event.virt = key;
+        window.frame().dispatchEvent(event);
+        return static_cast<bool>(event.consumed);
+    };
+    /// The first Tab of a window focuses band 1; Space then toggles that band.
+    const auto checkToggles = [&](const ProbeEditor& window) {
+        const double before = controller.getParamNormalized(bypass);
+        CHECK(send(window, VSTGUI::VirtualKey::Space));
+        CHECK(controller.getParamNormalized(bypass) == 1.0 - before);
+    };
+
+    for (const bool firstClosesFirst : {false, true}) {
+        INFO((firstClosesFirst ? "the first window closes first" : "the second window closes first"));
+        ProbeEditor first(controller, "editor", uidesc);
+        ProbeEditor second(controller, "editor", uidesc);
+        CHECK_FALSE(send(first, VSTGUI::VirtualKey::Space));  // no band has the focus yet
+        CHECK(send(first, VSTGUI::VirtualKey::Tab));
+        CHECK_FALSE(send(second, VSTGUI::VirtualKey::Space));  // the other window's focus is its own
+        CHECK(send(second, VSTGUI::VirtualKey::Tab));
+        checkToggles(first);
+        checkToggles(second);
+
+        ProbeEditor& closing = firstClosesFirst ? first : second;
+        ProbeEditor& staying = firstClosesFirst ? second : first;
+        closing.close();
+        checkToggles(staying);
+        staying.close();
+    }
+    controller.terminate();
+}
+
+// Two editor windows on one instance: each window's Presets and Save buttons open their overlay in that window, after one
+// press, and keeps working when the other window closes. tools/lint-plugin-editor-baseline.js requires this call.
+TEST_CASE("Disrumpo_PresetBrowserPerEditor", "[disrumpo][controller][ui][preset-browser]")
+{
+    ::Disrumpo::Controller controller;
+    REQUIRE(controller.initialize(nullptr) == Steinberg::kResultOk);
+
+    Krate::TestSupport::checkPresetBrowserPerEditor(
+        controller, std::string(DISRUMPO_RESOURCES_DIR) + "/editor.uidesc",
+        {.saveTitle = "Save", .saveButtons = 1,
+         .usePresetDirs = [&controller](const std::filesystem::path& user, const std::filesystem::path& factory) {
+             controller.presetManagerForTest(user, factory);
+         }});
+
+    controller.terminate();
 }
 
 }} // namespace KRATE_UNITY_ID

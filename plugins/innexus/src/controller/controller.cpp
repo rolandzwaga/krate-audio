@@ -21,8 +21,8 @@
 #include "ui/adsr_expanded_overlay.h"
 #include "controller/sample_drop_target.h"
 #include "ui/adsr_display.h"
-#include "ui/preset_browser_view.h"
-#include "ui/save_preset_dialog_view.h"
+#include "ui/outline_button.h"
+#include "ui/preset_overlays.h"
 #include "ui/update_banner_view.h"
 #include "ui/krate_vst3_editor.h"
 #include "ui/editor_zoom.h"
@@ -57,7 +57,7 @@ namespace Innexus {
 // ==============================================================================
 // SampleLoadButton — custom CView button (no CControl / no parameter tag)
 // ==============================================================================
-// Follows the same pattern as Ruinae's PresetBrowserButton: a CView that
+// Follows the same pattern as the shared OutlineButton: a CView that
 // handles onMouseDown directly, avoiding VSTGUI's parameter binding machinery
 // which crashes when a CControl has a tag that doesn't map to a VST3 parameter.
 class SampleLoadButton : public VSTGUI::CView {
@@ -1039,10 +1039,16 @@ VSTGUI::CView* Controller::createCustomView(
     // The "ZoomMenu" editor zoom dropdown (plugins/shared/src/ui/zoom_control_view.h).
     if (auto* zoom = Krate::Plugins::createZoomControlView(name, attributes, editor))
         return zoom;
-    if (viewName == "PresetBrowserButton")
-        return createPresetButton(viewRect, true);
-    if (viewName == "SavePresetButton")
-        return createPresetButton(viewRect, false);
+    if (viewName == "PresetBrowserButton") {
+        return new Krate::Plugins::OutlineActionButton(viewRect, "Presets", [editor] {
+            Krate::Plugins::openPresetBrowserIn(Krate::Plugins::frameOf(editor));
+        });
+    }
+    if (viewName == "SavePresetButton") {
+        return new Krate::Plugins::OutlineActionButton(viewRect, "Save", [editor] {
+            Krate::Plugins::openSavePresetDialogIn(Krate::Plugins::frameOf(editor), "Voice");
+        });
+    }
     if (viewName == "ADSRExpandButton")
         return createAdsrExpandButton(viewRect);
     if (viewName == "ADSRDisplay")
@@ -1116,17 +1122,8 @@ void Controller::didOpen(VSTGUI::VST3Editor* editor)
         auto frameSize = Krate::Plugins::frameDesignRect(*frame);
 
         if (presetManager_) {
-            if (!presetBrowserView_) {
-                presetBrowserView_ = new Krate::Plugins::PresetBrowserView(
-                    frameSize, presetManager_.get(), getInnexusTabLabels());
-                frame->addView(presetBrowserView_);
-            }
-            if (!savePresetDialogView_) {
-                savePresetDialogView_ = new Krate::Plugins::SavePresetDialogView(
-                    frameSize, presetManager_.get(),
-                    makeInnexusPresetConfig().subcategoryNames);
-                frame->addView(savePresetDialogView_);
-            }
+            Krate::Plugins::addPresetBrowser(*frame, *presetManager_, getInnexusTabLabels());
+            Krate::Plugins::addSavePresetDialog(*frame, *presetManager_, makeInnexusPresetConfig().subcategoryNames);
         }
 
         // Create ADSR expanded overlay (initially hidden)
@@ -1181,8 +1178,6 @@ void Controller::willClose(VSTGUI::VST3Editor* /*editor*/)
     }
 
     // Null all custom view pointers (VSTGUI owns the views)
-    presetBrowserView_ = nullptr;
-    savePresetDialogView_ = nullptr;
     harmonicDisplayView_ = nullptr;
     confidenceIndicatorView_ = nullptr;
     memorySlotStatusView_ = nullptr;

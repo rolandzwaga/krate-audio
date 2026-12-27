@@ -13,8 +13,8 @@
 #include "preset/iterum_preset_config.h"
 #include "preset/preset_state_transport.h"
 #include "update/iterum_update_config.h"
-#include "ui/preset_browser_view.h"
-#include "ui/save_preset_dialog_view.h"
+#include "ui/outline_button.h"
+#include "ui/preset_overlays.h"
 #include "ui/tap_pattern_editor.h"
 #include "ui/update_banner_view.h"
 #include "ui/krate_vst3_editor.h"
@@ -703,7 +703,7 @@ VSTGUI::CView* Controller::createCustomView(
         attributes.getPointAttribute("origin", origin);
         attributes.getPointAttribute("size", size);
         VSTGUI::CRect rect(origin.x, origin.y, origin.x + size.x, origin.y + size.y);
-        return new PresetBrowserButton(rect, this);
+        return new Krate::Plugins::OutlineActionButton(rect, "Presets", [this, editor] { openPresetBrowser(editor); });
     }
 
     // Save Preset Button (Spec 042) - Quick save shortcut
@@ -713,7 +713,8 @@ VSTGUI::CView* Controller::createCustomView(
         attributes.getPointAttribute("origin", origin);
         attributes.getPointAttribute("size", size);
         VSTGUI::CRect rect(origin.x, origin.y, origin.x + size.x, origin.y + size.y);
-        return new SavePresetButton(rect, this);
+        return new Krate::Plugins::OutlineActionButton(rect, "Save Preset",
+                                                       [this, editor] { openSavePresetDialog(editor); });
     }
 
     // Copy Pattern Button (Spec 046 - User Story 4)
@@ -973,18 +974,12 @@ void Controller::didOpen(VSTGUI::VST3Editor* editor) {
             // =====================================================================
             // Preset Browser View (Spec 042)
             // =====================================================================
-            // Create the preset browser view as an overlay covering the full frame.
-            // The view is initially hidden and shown via openPresetBrowser().
+            // The preset browser and the save dialog of this window: hidden overlays over
+            // the whole editor area, opened by openPresetBrowser() / openSavePresetDialog().
             // =====================================================================
             if (presetManager_) {
-                // The editor area in unzoomed coordinates (the frame's own size is the zoomed window).
-                auto frameSize = Krate::Plugins::frameDesignRect(*frame);
-                presetBrowserView_ = new Krate::Plugins::PresetBrowserView(frameSize, presetManager_.get(), getIterumTabLabels());
-                frame->addView(presetBrowserView_);
-
-                // Save Preset Dialog - standalone dialog for quick save from main UI
-                savePresetDialogView_ = new Krate::Plugins::SavePresetDialogView(frameSize, presetManager_.get());
-                frame->addView(savePresetDialogView_);
+                Krate::Plugins::addPresetBrowser(*frame, *presetManager_, getIterumTabLabels());
+                Krate::Plugins::addSavePresetDialog(*frame, *presetManager_);
             }
         }
     }
@@ -1087,9 +1082,6 @@ void Controller::willClose(VSTGUI::VST3Editor* editor) {
     freezeGranularContainerController_ = nullptr;
     freezeDronesContainerController_ = nullptr;
     freezeNoiseBurstsContainerController_ = nullptr;
-    // Preset browser view is owned by the frame and will be cleaned up automatically
-    presetBrowserView_ = nullptr;
-    savePresetDialogView_ = nullptr;
 
     // Stop update banner polling (view is owned by frame)
     if (updateBannerView_) {
@@ -1102,36 +1094,21 @@ void Controller::willClose(VSTGUI::VST3Editor* editor) {
 // Preset Browser (Spec 042)
 // ==============================================================================
 
-void Controller::openPresetBrowser() {
-    if (presetBrowserView_ && !presetBrowserView_->isOpen()) {
-        // Get current mode as subcategory string
-        std::string subcategory;
-        if (auto* modeParam = getParameterObject(kModeId)) {
-            int modeIndex = static_cast<int>(modeParam->toPlain(modeParam->getNormalized()));
-            subcategory = delayModeToSubcategory(static_cast<DelayMode>(modeIndex));
-        }
-
-        presetBrowserView_->open(subcategory);
+std::string Controller::currentModeSubcategory() {
+    auto* modeParam = getParameterObject(kModeId);
+    if (modeParam == nullptr) {
+        return {};
     }
+    const int modeIndex = static_cast<int>(modeParam->toPlain(modeParam->getNormalized()));
+    return delayModeToSubcategory(static_cast<DelayMode>(modeIndex));
 }
 
-void Controller::openSavePresetDialog() {
-    if (savePresetDialogView_ && !savePresetDialogView_->isOpen()) {
-        // Get current mode as subcategory string
-        std::string subcategory;
-        if (auto* modeParam = getParameterObject(kModeId)) {
-            int modeIndex = static_cast<int>(modeParam->toPlain(modeParam->getNormalized()));
-            subcategory = delayModeToSubcategory(static_cast<DelayMode>(modeIndex));
-        }
-
-        savePresetDialogView_->open(subcategory);
-    }
+void Controller::openPresetBrowser(VSTGUI::VST3Editor* editor) {
+    Krate::Plugins::openPresetBrowserAt(Krate::Plugins::frameOf(editor), currentModeSubcategory());
 }
 
-void Controller::closePresetBrowser() {
-    if (presetBrowserView_ && presetBrowserView_->isOpen()) {
-        presetBrowserView_->close();
-    }
+void Controller::openSavePresetDialog(VSTGUI::VST3Editor* editor) {
+    Krate::Plugins::openSavePresetDialogIn(Krate::Plugins::frameOf(editor), currentModeSubcategory());
 }
 
 // ==============================================================================

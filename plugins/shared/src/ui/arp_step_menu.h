@@ -29,7 +29,7 @@ inline constexpr const char* kArpStepMenuSetAllHint = "Shift+click a value: set 
 class ArpStepMenuShiftWatch : public VSTGUI::IMouseObserver {
 public:
     ArpStepMenuShiftWatch() = default;
-    ~ArpStepMenuShiftWatch() noexcept { stop(); }
+    ~ArpStepMenuShiftWatch() noexcept override { stop(); }
     // A copied lane (CLASS_METHODS' newCopy) has no menu open: its watch starts idle, never sharing the registration.
     ArpStepMenuShiftWatch(const ArpStepMenuShiftWatch& /*other*/) : IMouseObserver() {}
     ArpStepMenuShiftWatch& operator=(const ArpStepMenuShiftWatch& other) {

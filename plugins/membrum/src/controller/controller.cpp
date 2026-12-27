@@ -25,8 +25,7 @@
 #include "preset/preset_manager.h"
 #include "preset/preset_info.h"
 #include "preset/preset_state_transport.h"
-#include "ui/preset_browser_view.h"
-#include "ui/save_preset_dialog_view.h"
+#include "ui/preset_overlays.h"
 #include "ui/update_banner_view.h"
 #include "ui/editor_zoom.h"
 #include "ui/krate_vst3_editor.h"
@@ -83,6 +82,10 @@ Controller::~Controller() = default;
 // maps each global parameter ID to its corresponding PadParamOffset.
 // ==============================================================================
 namespace {
+
+// The browsers of an editor window, in the order didOpen adds them.
+constexpr std::size_t kKitBrowser = 0;
+constexpr std::size_t kPadBrowser = 1;
 
 /// Row of `tag` in kProxyMappings, or -1 when it is not a proxy.
 int proxyRowIndex(ParamID tag) noexcept
@@ -928,9 +931,8 @@ VSTGUI::CView* Controller::createCustomView(
         auto* view = new UI::InlinePresetBrowserView(
             viewRect,
             kitPresetManager_.get(),
-            [this]() {
-                if (kitPresetBrowserView_ && !kitPresetBrowserView_->isOpen())
-                    kitPresetBrowserView_->open();
+            [editor]() {
+                Krate::Plugins::openPresetBrowserIn(Krate::Plugins::frameOf(editor), kKitBrowser);
             });
         view->setCurrentPreset(lastKitPresetName_, lastKitPresetPath_);
         kitInlineBrowser_ = view;
@@ -941,9 +943,8 @@ VSTGUI::CView* Controller::createCustomView(
         auto* view = new UI::InlinePresetBrowserView(
             viewRect,
             padPresetManager_.get(),
-            [this]() {
-                if (padPresetBrowserView_ && !padPresetBrowserView_->isOpen())
-                    padPresetBrowserView_->open();
+            [editor]() {
+                Krate::Plugins::openPresetBrowserIn(Krate::Plugins::frameOf(editor), kPadBrowser);
             });
         const auto pad = static_cast<std::size_t>(std::clamp(selectedPadIndex_, 0, kNumPads - 1));
         view->setCurrentPreset(padPresetNames_[pad], padPresetPaths_[pad]);
@@ -1226,49 +1227,28 @@ void Controller::didOpen(VSTGUI::VST3Editor* editor)
 
     // Phase 6 (T053..T054): create the two PresetBrowserView instances (kit +
     // per-pad scope) and the two SavePresetDialogView overlays, parented to
-    // the editor's frame. VSTGUI takes ownership; willClose() zeros the raw
-    // pointers before the frame tears the views down.
+    // the editor's frame, which owns them. The browsers are added in the order
+    // of kKitBrowser and kPadBrowser.
     auto* frame = editor->getFrame();
     if (frame == nullptr)
         return;
 
     const auto frameSize = Krate::Plugins::frameDesignRect(*frame);
 
-    if (kitPresetManager_ && kitPresetBrowserView_ == nullptr)
+    if (kitPresetManager_)
     {
         // Shared PresetBrowserView convention: tabLabels_[0] = "All",
         // remaining entries must match PresetManager::subcategoryNames (see
         // plugins/shared/src/ui/preset_browser_view.cpp parsing + filtering).
-        kitPresetBrowserView_ = new Krate::Plugins::PresetBrowserView(
-            frameSize, kitPresetManager_.get(),
-            std::vector<std::string>{
-                "All", "Acoustic", "Electronic",
-                "Percussive", "Unnatural"});
-        frame->addView(kitPresetBrowserView_);
+        Krate::Plugins::addPresetBrowser(
+            *frame, *kitPresetManager_, {"All", "Acoustic", "Electronic", "Percussive", "Unnatural"});
+        Krate::Plugins::addSavePresetDialog(*frame, *kitPresetManager_, kitPresetConfig().subcategoryNames);
     }
-    if (kitPresetManager_ && kitSaveDialogView_ == nullptr)
+    if (padPresetManager_)
     {
-        kitSaveDialogView_ = new Krate::Plugins::SavePresetDialogView(
-            frameSize, kitPresetManager_.get(),
-            kitPresetConfig().subcategoryNames);
-        frame->addView(kitSaveDialogView_);
-    }
-
-    if (padPresetManager_ && padPresetBrowserView_ == nullptr)
-    {
-        padPresetBrowserView_ = new Krate::Plugins::PresetBrowserView(
-            frameSize, padPresetManager_.get(),
-            std::vector<std::string>{
-                "All", "Kick", "Snare", "Tom",
-                "Hat", "Cymbal", "Perc", "Tonal", "FX"});
-        frame->addView(padPresetBrowserView_);
-    }
-    if (padPresetManager_ && padSaveDialogView_ == nullptr)
-    {
-        padSaveDialogView_ = new Krate::Plugins::SavePresetDialogView(
-            frameSize, padPresetManager_.get(),
-            padPresetConfig().subcategoryNames);
-        frame->addView(padSaveDialogView_);
+        Krate::Plugins::addPresetBrowser(
+            *frame, *padPresetManager_, {"All", "Kick", "Snare", "Tom", "Hat", "Cymbal", "Perc", "Tonal", "FX"});
+        Krate::Plugins::addSavePresetDialog(*frame, *padPresetManager_, padPresetConfig().subcategoryNames);
     }
 
     // Expanded filter-envelope overlay. Opened by the FilterEnvExpandButton
@@ -1373,10 +1353,6 @@ void Controller::willClose(VSTGUI::VST3Editor* /*editor*/)
     // T053..T054: VSTGUI owns the views; just drop our raw pointers so the
     // 30 Hz poll timer (already cancelled above) and any future code can not
     // dereference dead memory.
-    kitPresetBrowserView_ = nullptr;
-    padPresetBrowserView_ = nullptr;
-    kitSaveDialogView_    = nullptr;
-    padSaveDialogView_    = nullptr;
     kitInlineBrowser_     = nullptr;
     padInlineBrowser_     = nullptr;
 }

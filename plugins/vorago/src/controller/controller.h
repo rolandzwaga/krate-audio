@@ -116,7 +116,8 @@ public:
     // Session surface the sub-controller drives (C-5; never a ParamID, never persisted)
     [[nodiscard]] int activePage() const noexcept { return activePage_; }
     void setActivePage(int page) noexcept;  // clamps to [0, 6]
-    void openPresetBrowser();
+    /// Opens the preset browser of @p editor's window; no-op when it is open or absent.
+    static void openPresetBrowser(VSTGUI::VST3Editor* editor);
     /// Merges the non-null arguments into the captured Gravity views.
     void registerGravityViews(Krate::Plugins::ArcKnob* knob, VSTGUI::CTextLabel* label) noexcept;
     void refreshGravityDisplay() noexcept;  // FR-080
@@ -143,9 +144,8 @@ public:
         return ecosystemView_;
     }
     [[nodiscard]] bool gravityDisplayInertForTest() const noexcept { return gravityInert_; }
-    [[nodiscard]] const Krate::Plugins::PresetBrowserView* presetBrowserViewForTest() const noexcept {
-        return presetBrowserView_;
-    }
+    /// The preset browser of the editor that opened last; nullptr when it has closed.
+    [[nodiscard]] const Krate::Plugins::PresetBrowserView* presetBrowserViewForTest() const;
 
 private:
     /// Builds presetManager_ with its state/load providers. Empty paths keep the platform preset
@@ -160,7 +160,6 @@ private:
 
     // Frame-owned views; every pointer is zeroed in willClose.
     UI::EcosystemView* ecosystemView_ = nullptr;
-    Krate::Plugins::PresetBrowserView* presetBrowserView_ = nullptr;
     Krate::Plugins::UpdateBannerView* updateBannerView_ = nullptr;
     VSTGUI::VST3Editor* activeEditor_ = nullptr;
     Krate::Plugins::ArcKnob* gravityKnob_ = nullptr;

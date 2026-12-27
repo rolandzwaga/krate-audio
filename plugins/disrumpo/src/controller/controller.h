@@ -29,6 +29,7 @@
 #include "midi/midi_cc_manager.h"
 #include "controller/keyboard_shortcut_handler.h"
 #include "controller/spectrum_block.h"
+#include "ui/per_editor_views.h"
 #include "shared_display.h"
 
 #include "dsp/morph_node.h"
@@ -46,8 +47,6 @@
 #include <vector>
 
 namespace Krate::Plugins {
-class PresetBrowserView;
-class SavePresetDialogView;
 class UpdateBannerView;
 }
 
@@ -176,15 +175,6 @@ public:
     // ===========================================================================
     // Preset Browser (Spec 010)
     // ===========================================================================
-
-    /// Open the preset browser modal
-    void openPresetBrowser();
-
-    /// Close the preset browser modal
-    void closePresetBrowser();
-
-    /// Open standalone save preset dialog (quick save from main UI)
-    void openSavePresetDialog();
 
     /// Get the preset manager instance
     Krate::Plugins::PresetManager* getPresetManager() const { return presetManager_.get(); }
@@ -487,7 +477,8 @@ private:
     // ==========================================================================
     // Keyboard Shortcut Handler (Spec 012 US4)
     // ==========================================================================
-    std::unique_ptr<KeyboardShortcutHandler> keyboardHandler_;
+    /// One per open editor window: the window's frame calls it until willClose.
+    Krate::Plugins::PerEditorViews<std::unique_ptr<KeyboardShortcutHandler>> keyboardHandlers_;
 
     // ==========================================================================
     // MIDI CC Manager (Spec 012 US5)
@@ -512,8 +503,6 @@ private:
     // ==========================================================================
 
     std::unique_ptr<Krate::Plugins::PresetManager> presetManager_;
-    Krate::Plugins::PresetBrowserView* presetBrowserView_ = nullptr;  // Owned by frame
-    Krate::Plugins::SavePresetDialogView* savePresetDialogView_ = nullptr;  // Owned by frame
 
     // Update Checker
     std::unique_ptr<Krate::Plugins::UpdateChecker> updateChecker_;

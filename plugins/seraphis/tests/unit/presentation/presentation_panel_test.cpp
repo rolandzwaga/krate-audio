@@ -481,21 +481,29 @@ void checkHeldDrawer(PresentationSession& session, bool open) {
     checkDrawerAndHandle(session, !open);
 }
 
-/// A tab press opens the collapsed drawer and leaves the handle at 0, as in the published plugin (spec, Review note 8).
+/// Puts the handle where the drawer is not, without telling the plugin: the requests below must put it right.
+void misplaceHandle(PresentationSession& session, bool open) {
+    auto* const handle = dynamic_cast<VSTGUI::CControl*>(viewOf(session, kHandle));
+    REQUIRE(handle != nullptr);
+    REQUIRE(handle->getValue() == (open ? 0.0F : 1.0F));
+    handle->setValue(open ? 1.0F : 0.0F);
+}
+
+/// A tab press opens the collapsed drawer and moves the handle with it; the handle is then misplaced at 0.
 void openByTabPress(PresentationSession& session, int tab) {
     REQUIRE_FALSE(drawerOf(session).isOpen());
     REQUIRE(handleValue(session) == 0.0F);
     userPressTab(session, tab);
     session.drain();
     REQUIRE(drawerOf(session).isOpen());
-    REQUIRE(handleValue(session) == 0.0F);  // wrong now
+    misplaceHandle(session, false);
 }
 
-/// The handle press that then collapses the drawer sets the handle to 1.
+/// The handle press that then collapses the drawer puts the handle at 0; it is then misplaced at 1.
 void collapseAfterTabPress(PresentationSession& session) {
     static_cast<void>(moveDrawer(session, false, MovedBy::User));
     REQUIRE_FALSE(drawerOf(session).isOpen());
-    REQUIRE(handleValue(session) == 1.0F);  // wrong again
+    misplaceHandle(session, true);
 }
 
 // ==============================================================================

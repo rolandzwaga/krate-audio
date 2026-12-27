@@ -623,15 +623,15 @@ TEST_CASE("Seraphis_PresentationPresetBrowser", "[seraphis][presentation]") {
             BrowserOpen openedBy;
             BrowserClose closedBy;
         };
-        // All six pairs. The Presets button comes first and after an API close only: after the browser's own close the
-        // published editor needs two presses (plan PD8), which is not the API's to change.
+        // All six pairs, one press of the Presets button each time. The third and the fifth round press it after the
+        // browser closed itself, which used to take two presses (the published editor's old fault, plan PD8).
         constexpr Round kRounds[] = {
             {.openedBy = BrowserOpen::PresetsButton, .closedBy = BrowserClose::CloseButton},
             {.openedBy = BrowserOpen::Api, .closedBy = BrowserClose::EscapeKey},
-            {.openedBy = BrowserOpen::Api, .closedBy = BrowserClose::Api},
             {.openedBy = BrowserOpen::PresetsButton, .closedBy = BrowserClose::Api},
-            {.openedBy = BrowserOpen::PresetsButton, .closedBy = BrowserClose::EscapeKey},
             {.openedBy = BrowserOpen::Api, .closedBy = BrowserClose::CloseButton},
+            {.openedBy = BrowserOpen::PresetsButton, .closedBy = BrowserClose::EscapeKey},
+            {.openedBy = BrowserOpen::Api, .closedBy = BrowserClose::Api},
             {.openedBy = BrowserOpen::Api, .closedBy = BrowserClose::Api},
         };
         const Krate::Plugins::PresetBrowserView* first = nullptr;
@@ -673,7 +673,7 @@ TEST_CASE("Seraphis_PresentationPresetBrowser", "[seraphis][presentation]") {
 
             userPressPresets(session);
             session.drain();
-            CHECK(browserCount(session.frame()) == 0);  // the published editor removes it here
+            CHECK(browserCount(session.frame()) == 1);  // closed, and hidden in the frame
             checkOpen(session, {});
             checkBrowserEvents(session, false, kNoOperation);
 

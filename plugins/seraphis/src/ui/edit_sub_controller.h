@@ -46,6 +46,10 @@ namespace Seraphis {
 class Controller;
 }  // namespace Seraphis
 
+namespace VSTGUI {
+class VST3Editor;  // NOLINT(cppcoreguidelines-virtual-class-destructor): VSTGUI's class, protected virtual dtor by design
+}  // namespace VSTGUI
+
 namespace Seraphis::UI {
 
 // ==============================================================================
@@ -96,8 +100,9 @@ public:
     /// VST3Editor itself. It MAY be null in a headless test that constructs the
     /// sub-controller directly; every delegation below is null-guarded for
     /// exactly that case, because DelegationController's own forwarders
-    /// dereference it unconditionally.
-    SeraphisEditSubController(Controller* owner, VSTGUI::IController* parent);
+    /// dereference it unconditionally. `editor` is the window the controls belong
+    /// to: the controller acts on that window's views. Null in such a test too.
+    SeraphisEditSubController(Controller* owner, VSTGUI::IController* parent, VSTGUI::VST3Editor* editor);
 
     void valueChanged(VSTGUI::CControl* control) override;
     void controlBeginEdit(VSTGUI::CControl* control) override;
@@ -112,6 +117,7 @@ private:
     }
 
     Seraphis::Controller* owner_ = nullptr;
+    VSTGUI::VST3Editor* editor_ = nullptr;
 };
 
 }  // namespace Seraphis::UI

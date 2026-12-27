@@ -29,8 +29,6 @@
 
 namespace Krate::Plugins {
 class PresetManager;
-class PresetBrowserView;
-class SavePresetDialogView;
 class UpdateChecker;
 class UpdateBannerView;
 } // namespace Krate::Plugins
@@ -554,8 +552,8 @@ private:
     // ==========================================================================
     // Phase 6 (T052..T056): two PresetManager instances (kit + per-pad scope).
     // Created in initialize(); destroyed in terminate(). Two corresponding
-    // PresetBrowserView + SavePresetDialogView instances are added to the
-    // frame in didOpen() and zeroed in willClose() (VSTGUI owns the views).
+    // PresetBrowserView + SavePresetDialogView instances are added to each
+    // editor's frame in didOpen() and never cached (ui/preset_overlays.h).
     // ==========================================================================
     std::unique_ptr<Krate::Plugins::PresetManager> kitPresetManager_;
     std::unique_ptr<Krate::Plugins::PresetManager> padPresetManager_;
@@ -564,10 +562,6 @@ private:
     /// paths: the platform preset folders).
     void createKitPresetManager(std::filesystem::path userDirOverride, std::filesystem::path factoryDirOverride);
     void createPadPresetManager(std::filesystem::path userDirOverride, std::filesystem::path factoryDirOverride);
-    Krate::Plugins::PresetBrowserView*    kitPresetBrowserView_ = nullptr;
-    Krate::Plugins::PresetBrowserView*    padPresetBrowserView_ = nullptr;
-    Krate::Plugins::SavePresetDialogView* kitSaveDialogView_    = nullptr;
-    Krate::Plugins::SavePresetDialogView* padSaveDialogView_    = nullptr;
 
     // Update checker: created in initialize(); the banner view is owned by the
     // frame, created by createCustomView("UpdateBanner") and zeroed in willClose().

@@ -35,7 +35,6 @@ krate_plugin_core(disrumpo_core
     src/controller/visibility_controllers.h
     src/controller/visibility_controllers.cpp
     src/controller/format_helpers.h
-    src/controller/custom_buttons.h
 
     # Custom Views (UI Components)
     src/controller/views/spectrum_display.h

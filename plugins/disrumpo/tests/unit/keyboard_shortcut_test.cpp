@@ -200,7 +200,8 @@ TEST_CASE("Band Count drives the keyboard handler's Tab cycle",
 
     auto handler = std::make_unique<KeyboardShortcutHandler>(nullptr, nullptr, 4);
     SpectrumDisplay* noDisplay = nullptr;
-    auto* observer = new BandCountDisplayController(&noDisplay, bandCountParam, &handler);
+    auto* observer = new BandCountDisplayController(&noDisplay, bandCountParam,
+        [&handler](int bandCount) { handler->setActiveBandCount(bandCount); });
 
     bandCountParam->setNormalized(1.0 / 3.0);  // 2 bands
     int visited[3] = {};

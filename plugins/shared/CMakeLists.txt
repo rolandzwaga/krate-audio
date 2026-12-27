@@ -97,6 +97,8 @@ add_library(KratePluginsShared STATIC
     src/ui/preset_data_source.cpp
     src/ui/preset_browser_view.h
     src/ui/preset_browser_view.cpp
+    src/ui/preset_overlays.h
+    src/ui/per_editor_views.h
     src/ui/save_preset_dialog_view.h
     src/ui/save_preset_dialog_view.cpp
 )

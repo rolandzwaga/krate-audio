@@ -13,6 +13,7 @@ add_executable(seraphis_tests
     unit/class_b_grid_delivery_test.cpp   # block-rate T3.8: class-(b) values on the engine's grid (BR-090, BR-131)
     unit/controller/editor_lifecycle_test.cpp
     unit/controller/editor_screenshot_test.cpp
+    unit/controller/editor_windows_test.cpp   # two editor windows at once
     integration/processor_audio_test.cpp
     integration/param_flow_test.cpp
 

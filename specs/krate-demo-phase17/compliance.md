@@ -240,6 +240,9 @@ The table of `node specs/krate-demo-phase17/evidence/line-count.mjs`, against th
 
 ## Follow-ups outside this phase
 
+- **Fixed on 2026-12-27**, in every build: the first two bullets below, the three bugs of the Seraphis editor and the two-window
+  fault of Profundum. With that fix the two-window lines of PD5 are no longer guarded, and `forgetViewsIn` is gone. The bullets
+  stay as they were written.
 - The three bugs of the published Seraphis editor that Phase 13 wrote down are still there: the chevron of the DEEP handle, the
   two clicks on the Presets button, and the dead controls after one of two editors closes. A fix changes the published plugin,
   so it needs a version and a changelog entry, and that decision is the user's.

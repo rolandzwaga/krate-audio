@@ -1,9 +1,8 @@
 // Two-editor cases, SC-027 (specs/krate-demo-phase13/plan.md section 7.2).
 //
-// The controller keeps one set of view pointers for both editors: the first editor's handle and tabs act on the second
-// one's drawer, and closing either editor closes the preset browser and forgets the pointers (spec DS12). The API must
-// serve the editor that opened last all the same (FR-051). So every section compares the reported state with the live
-// views of the served editor, and looks at the views of the other one.
+// The controller keeps the views of each editor apart: a handle, a tab or the Presets button acts on its own editor, and
+// closing one editor leaves the other as it was. The API serves the editor that opened last (FR-051). So every section
+// compares the reported state with the live views of the served editor, and looks at the views of the other one.
 
 #include "presentation_oracle.h"
 #include "presentation_session.h"
@@ -47,7 +46,6 @@ namespace {
 using Presentation::ActionType;
 using Presentation::ElementState;
 using Presentation::ErrorCode;
-using Presentation::EventType;
 using Presentation::OperationRecord;
 using Presentation::OperationStatus;
 using Presentation::PresentationEvent;
@@ -96,14 +94,6 @@ template <typename T>
     INFO("the state of " << elementId);
     REQUIRE(found != state.elements.end());
     return found->state;
-}
-
-/// `state` with the popup `elementId` closed.
-[[nodiscard]] PresentationState withClosed(PresentationState state, std::string_view elementId) {
-    const auto found = std::ranges::find(state.elements, elementId, &Presentation::ElementStateEntry::elementId);
-    REQUIRE(found != state.elements.end());
-    found->state.open = false;
-    return state;
 }
 
 [[nodiscard]] std::string asText(const Presentation::ElementStateEntry& entry) {
@@ -203,31 +193,20 @@ void fillBodyPage(PresentationSession& session, std::string_view popup) {
     complete(session, popup, ActionType::Open);
 }
 
-// ---- Events ----
-
-[[nodiscard]] std::vector<PresentationEvent> eventsOf(PresentationSession& session) {
-    return decodeEvents(session.takeEvents());
-}
-
-/// Exactly one state event came, for `elementId` and not from an operation. Returns the state it carries.
-[[nodiscard]] ElementState theOneOutsideChange(PresentationSession& session, std::string_view elementId) {
-    const std::vector<PresentationEvent> events = eventsOf(session);
-    REQUIRE(events.size() == 1);
-    const PresentationEvent& event = events.front();
-    CHECK(event.type == EventType::PresentationStateChanged);
-    CHECK(must(event.elementId) == elementId);
-    CHECK_FALSE(event.operationId.has_value());
-    return must(event.state);
-}
-
 // ---- The two editors ----
 
 [[nodiscard]] VSTGUI::CRect drawerRect(PresentationSession& session, WhichEditor which) {
     return viewOf(session, kDrawer, which)->getViewSize();
 }
 
-/// The first editor closes while the second is filled and has `popup` open. Of the second one only a preset browser may
-/// change: it closes, and that is reported once and without an operation.
+[[nodiscard]] int activeTab(PresentationSession& session, WhichEditor which) {
+    const auto* const drawer = dynamic_cast<const DrawerContainer*>(viewOf(session, kDrawer, which));
+    REQUIRE(drawer != nullptr);
+    return drawer->activeTab();
+}
+
+/// The first editor closes while the second is filled and has `popup` open. Nothing of the second one changes, and
+/// nothing is reported.
 void checkFirstCloses(std::string_view popup) {
     PresentationSession session;
     REQUIRE(session.negotiate().result.has_value());
@@ -249,24 +228,19 @@ void checkFirstCloses(std::string_view popup) {
     REQUIRE(session.editor(kFirst) == nullptr);
     session.drain();
 
-    const bool browser = popup == kBrowser;
-    if (browser) {
-        CHECK(theOneOutsideChange(session, kBrowser).open == std::optional<bool>(false));
-    } else {
-        CHECK(session.takeEvents().empty());
-        CHECK(frame->getModalView() != nullptr);
+    CHECK(session.takeEvents().empty());
+    if (popup != kBrowser) {
+        CHECK(frame->getModalView() != nullptr);  // the menu still shows
     }
-    const PresentationState stateExpected = browser ? withClosed(stateBefore, kBrowser) : stateBefore;
-    const PresentationState viewsExpected = browser ? withClosed(viewsBefore, kBrowser) : viewsBefore;
-    CHECK_THAT(differences(stateExpected, reportedState(session)), Catch::Matchers::IsEmpty());
-    CHECK_THAT(differences(viewsExpected, readViews(session, kSecond)), Catch::Matchers::IsEmpty());
+    CHECK_THAT(differences(stateBefore, reportedState(session)), Catch::Matchers::IsEmpty());
+    CHECK_THAT(differences(viewsBefore, readViews(session, kSecond)), Catch::Matchers::IsEmpty());
     CHECK(overlayRects(frame) == highlightsBefore);
     CHECK(tooltipView(frame) == tooltipBefore);
     CHECK(drawerRect(session, kSecond) == DrawerContainer::kOpenRect);
     checkServed(session, kSecond);
 
     session.drain();
-    CHECK(session.takeEvents().empty());  // reported once
+    CHECK(session.takeEvents().empty());
 
     for (const Step& step : kStepsAfterClose) {
         INFO("after " << Presentation::toWireName(step.action) << " on " << step.elementId);
@@ -310,40 +284,39 @@ TEST_CASE("Seraphis_PresentationTwoEditors", "[seraphis][presentation][lifecycle
         CHECK(session.edits().empty());
     }
 
-    SECTION("the first editor's handle and tabs act on the second one's drawer") {
+    SECTION("the first editor's handle, tabs and Presets button act on the first editor only") {
         PresentationSession session;
         REQUIRE(session.negotiate().result.has_value());
         REQUIRE(session.openSecondEditor());
         checkServed(session, kSecond);
-        const PresentationState firstBefore = readViews(session, kFirst);
-        REQUIRE(drawerRect(session, kSecond) == DrawerContainer::kCollapsedRect);
+        const PresentationState secondBefore = readViews(session, kSecond);
+        const auto secondUnchanged = [&session, &secondBefore] {
+            session.drain();
+            CHECK(session.takeEvents().empty());  // nothing to report: the second editor is the served one
+            CHECK_THAT(differences(secondBefore, readViews(session, kSecond)), Catch::Matchers::IsEmpty());
+            CHECK(browserCount(session.frame(kSecond)) == 0);
+            checkServed(session, kSecond);
+        };
+        REQUIRE(drawerRect(session, kFirst) == DrawerContainer::kCollapsedRect);
         static_cast<void>(session.takeEvents());
 
         userPressHandle(session, kFirst);
-        CHECK(drawerRect(session, kSecond) == DrawerContainer::kOpenRect);
-        session.drain();
-        CHECK(theOneOutsideChange(session, kDrawer).expanded == std::optional<bool>(true));
-        checkServed(session, kSecond);
-        CHECK_THAT(differences(firstBefore, readViews(session, kFirst)), Catch::Matchers::IsEmpty());
+        CHECK(drawerRect(session, kFirst) == DrawerContainer::kOpenRect);
+        secondUnchanged();
 
         userPressHandle(session, kFirst);
-        CHECK(drawerRect(session, kSecond) == DrawerContainer::kCollapsedRect);
-        session.drain();
-        CHECK(theOneOutsideChange(session, kDrawer).expanded == std::optional<bool>(false));
-        checkServed(session, kSecond);
+        CHECK(drawerRect(session, kFirst) == DrawerContainer::kCollapsedRect);
+        secondUnchanged();
 
         userPressTab(session, 2, kFirst);
-        session.drain();
-        const std::vector<PresentationEvent> events = eventsOf(session);
-        CHECK_FALSE(events.empty());
-        for (const PresentationEvent& event : events) {
-            CHECK_FALSE(event.operationId.has_value());
-        }
-        const PresentationState state = reportedState(session);
-        CHECK(stateOf(state, "page.body").selected == std::optional<bool>(true));
-        CHECK(stateOf(state, kDrawer).expanded == std::optional<bool>(true));
-        checkServed(session, kSecond);
-        CHECK_THAT(differences(firstBefore, readViews(session, kFirst)), Catch::Matchers::IsEmpty());
+        CHECK(drawerRect(session, kFirst) == DrawerContainer::kOpenRect);
+        CHECK(activeTab(session, kFirst) == 2);
+        secondUnchanged();
+
+        userPressPresets(session, kFirst);
+        CHECK(browserCount(session.frame(kFirst)) == 1);
+        CHECK(stateOf(readViews(session, kFirst), kBrowser).open == std::optional<bool>(true));
+        secondUnchanged();
         CHECK(session.edits().empty());
     }
 
@@ -356,7 +329,6 @@ TEST_CASE("Seraphis_PresentationTwoEditors", "[seraphis][presentation][lifecycle
         REQUIRE(session.negotiate().result.has_value());
         REQUIRE(session.openSecondEditor());
         fillBodyPage(session, kBrowser);
-        const PresentationState firstBefore = readViews(session, kFirst);
 
         session.closeEditor(kSecond);
         CHECK(Presentation::PresentationTestAccess::servedEditor(session.controller()) == nullptr);
@@ -365,14 +337,18 @@ TEST_CASE("Seraphis_PresentationTwoEditors", "[seraphis][presentation][lifecycle
         CHECK(must(session.perform(kDrawer, ActionType::Expand).error).code == ErrorCode::EditorUnavailable);
         static_cast<void>(session.takeEvents());
 
-        // The controller has forgotten its views, so these do nothing any more, as in the published plugin.
+        // The API serves no editor now, and the first editor still works for the user.
         userPressHandle(session, kFirst);
+        CHECK(drawerRect(session, kFirst) == DrawerContainer::kOpenRect);
         userPressTab(session, 3, kFirst);
+        CHECK(activeTab(session, kFirst) == 3);
         userPressPresets(session, kFirst);
+        CHECK(browserCount(session.frame(kFirst)) == 1);
+        CHECK(stateOf(readViews(session, kFirst), kBrowser).open == std::optional<bool>(true));
+        userPressPresets(session, kFirst);
+        CHECK(stateOf(readViews(session, kFirst), kBrowser).open == std::optional<bool>(false));
         // Time for a timer that still runs to touch what is gone.
         static_cast<void>(pumpUntil([] { return false; }, std::chrono::milliseconds(50)));
-        CHECK_THAT(differences(firstBefore, readViews(session, kFirst)), Catch::Matchers::IsEmpty());
-        CHECK(browserCount(session.frame(kFirst)) == 0);
         CHECK(overlayCount(session.frame(kFirst)) == 0);
         CHECK(session.takeEvents().empty());
         CHECK(session.edits().empty());

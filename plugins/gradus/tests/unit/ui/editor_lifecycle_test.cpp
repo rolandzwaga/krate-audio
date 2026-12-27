@@ -12,12 +12,14 @@
 
 #include <editor_lifecycle_harness.h>
 #include <editor_zoom_probe.h>
+#include <preset_browser_probe.h>
 #include <shared_editor_views_probe.h>
 #include <registered_defaults_probe.h>
 #include <terminate_with_editor_open_probe.h>
 
 #include "controller/controller.h"
 #include "plugin_ids.h"
+#include "ui/preset_overlays.h"
 
 #include "vstgui/lib/controls/ccontrol.h"
 #include "vstgui/lib/controls/ctextlabel.h"
@@ -184,8 +186,9 @@ TEST_CASE("Gradus: opening the preset browser after the controller terminates wi
     REQUIRE(manager->getFactoryPresetDirectory() == dirs.factory());
 
     Krate::TestSupport::terminateControllerWithEditorOpen(
-        controller, "editor", std::string(GRADUS_RESOURCES_DIR) + "/editor.uidesc", {}, [&controller] {
-            controller.openPresetBrowser();  // the Presets button's action
+        controller, "editor", std::string(GRADUS_RESOURCES_DIR) + "/editor.uidesc", {},
+        [&controller](VSTGUI::VST3Editor* editor) {
+            Krate::Plugins::openPresetBrowserIn(editor->getFrame());  // the Presets button's action
             CHECK(controller.getPresetManager() != nullptr);
         });
 }
@@ -261,6 +264,23 @@ TEST_CASE("Gradus footer captions sit clear of their audition controls", "[gradu
         view->removed();
         view->release();
     }
+    controller.terminate();
+}
+
+// Two editor windows on one instance: each window's Presets and Save buttons open their overlay in that window, after one
+// press, and keeps working when the other window closes. tools/lint-plugin-editor-baseline.js requires this call.
+TEST_CASE("Gradus_PresetBrowserPerEditor", "[gradus][controller][ui][preset-browser]")
+{
+    ::Gradus::Controller controller;
+    REQUIRE(controller.initialize(nullptr) == Steinberg::kResultOk);
+
+    Krate::TestSupport::checkPresetBrowserPerEditor(
+        controller, std::string(GRADUS_RESOURCES_DIR) + "/editor.uidesc",
+        {.saveTitle = "Save", .saveButtons = 1,
+         .usePresetDirs = [&controller](const std::filesystem::path& user, const std::filesystem::path& factory) {
+             controller.replacePresetManagerForTest(user, factory);
+         }});
+
     controller.terminate();
 }
 

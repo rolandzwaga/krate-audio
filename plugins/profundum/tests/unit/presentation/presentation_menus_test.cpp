@@ -570,7 +570,7 @@ TEST_CASE("Profundum_PresentationOptionMenus_OneAtATime", "[profundum][presentat
         {
             INFO("the user opens the preset browser");
             openByUser(session, menu.id);
-            session.controller().openPresetBrowser();  // what the PRESETS button calls
+            session.controller().openPresetBrowser(session.editor());  // what the PRESETS button calls
             CHECK(session.frame()->getModalView() == nullptr);
             session.drain();
             const Events events = session.takeEvents();

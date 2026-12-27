@@ -5,6 +5,13 @@ All notable changes to Profundum will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- **The Compare buttons highlight the mode that is playing** — After the mode changed they kept the highlight on the button that was lit before.
+- **Two editor windows of one Profundum both stay up to date** — Only the window opened last showed macro rings, envelope, Compare, endpoint names and the morph position as they changed; closing either window froze them in the other, and the preset browser always opened in the window opened last.
+
 ## [1.1.4] - 2026-12-19
 
 ### Fixed

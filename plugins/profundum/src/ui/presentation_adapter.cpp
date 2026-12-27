@@ -57,13 +57,6 @@ void PresentationAdapter::selectSegment(std::string_view group, int segment) {
     const bool isTab = group == kAdvancedTabs;
     controller_->showPageAndTab(isTab ? selectedSegment(kPages) : segment,
                                 isTab ? segment : selectedSegment(kAdvancedTabs));
-    // That sets the strips' values, but a CSegmentButton marks the segment it draws only in its own valueChanged, which
-    // a click reaches and a value set from outside does not. The page and tab reported to the controller are the same.
-    for (VSTGUI::CSegmentButton* const strip : {pageStrip_, tabStrip_}) {
-        if (strip != nullptr) {
-            strip->valueChanged();
-        }
-    }
 }
 
 // ==============================================================================
@@ -74,7 +67,7 @@ VSTGUI::CView* PresentationAdapter::presetBrowserView() const { return browser_;
 
 bool PresentationAdapter::presetBrowserIsOpen() const { return browser_ != nullptr && browser_->isOpen(); }
 
-void PresentationAdapter::openPresetBrowser() { controller_->openPresetBrowser(); }
+void PresentationAdapter::openPresetBrowser() { controller_->openPresetBrowser(controller_->newestEditor()); }
 
 void PresentationAdapter::closePresetBrowser() { controller_->closePresetBrowser(); }
 

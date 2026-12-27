@@ -51,8 +51,9 @@ constexpr const char* kGravityLabelName = "macro-gravity-label";
 }  // namespace
 
 VoragoPanelSubController::VoragoPanelSubController(Vorago::Controller* owner,
-                                                   VSTGUI::IController* parent)
-    : VSTGUI::DelegationController(parent), owner_(owner) {}
+                                                   VSTGUI::IController* parent,
+                                                   VSTGUI::VST3Editor* editor)
+    : VSTGUI::DelegationController(parent), owner_(owner), editor_(editor) {}
 
 // ==============================================================================
 // verifyView - capture pages, session controls and the Gravity views
@@ -143,7 +144,7 @@ void VoragoPanelSubController::valueChanged(VSTGUI::CControl* control) {
         return;
     }
     if (tag == kPresetButtonTag) {
-        owner_->openPresetBrowser();
+        Vorago::Controller::openPresetBrowser(editor_);
         return;
     }
     // Any other session tag: never forwarded (it is not a ParamID).

@@ -14,16 +14,12 @@
 #include "vstgui/lib/cfont.h"
 #include "vstgui/lib/cgradient.h"
 #include "vstgui/lib/controls/cbuttons.h"
-#include "ui/outline_button.h"
 
 #include <string>
 
 namespace Iterum {
 class Controller;
 }
-
-// Iterum uses the shared OutlineButton (CView + virtual onClick()) with the Krate
-// dark-theme defaults (OutlineButtonColors{}).
 
 // The MultiTap Copy / Reset pattern buttons are CTextButtons. CTextButton's own
 // defaults (a 220-to-180 grey gradient, white highlighted text) are unreadable on
@@ -43,34 +39,6 @@ inline void styleIterumPatternButton(VSTGUI::CTextButton& button) {
     button.setGradientHighlighted(VSTGUI::owned(VSTGUI::CGradient::create(0, 1, accentDim, accentDim)));
     button.setRoundRadius(3);
 }
-
-// =============================================================================
-// PresetBrowserButton: Button that opens the preset browser
-// =============================================================================
-class PresetBrowserButton : public Krate::Plugins::OutlineButton {
-public:
-    PresetBrowserButton(const VSTGUI::CRect& size, Iterum::Controller* controller)
-        : OutlineButton(size, "Presets", Krate::Plugins::OutlineButtonColors{})
-        , controller_(controller) {}
-protected:
-    void onClick() override;
-private:
-    Iterum::Controller* controller_ = nullptr;
-};
-
-// =============================================================================
-// SavePresetButton: Button that opens standalone save dialog (Spec 042)
-// =============================================================================
-class SavePresetButton : public Krate::Plugins::OutlineButton {
-public:
-    SavePresetButton(const VSTGUI::CRect& size, Iterum::Controller* controller)
-        : OutlineButton(size, "Save Preset", Krate::Plugins::OutlineButtonColors{})
-        , controller_(controller) {}
-protected:
-    void onClick() override;
-private:
-    Iterum::Controller* controller_ = nullptr;
-};
 
 // =============================================================================
 // CopyPatternButton: Copy current pattern to Custom (Spec 046 - User Story 4)

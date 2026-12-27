@@ -27,12 +27,11 @@
 #include "controller/keyboard_shortcut_handler.h"
 #include "controller/visibility_controllers.h"
 #include "controller/format_helpers.h"
-#include "controller/custom_buttons.h"
 #include "dsp/sweep_morph_link.h"
 #include "dsp/custom_curve.h"
 #include "dsp/morph_node.h"
-#include "ui/preset_browser_view.h"
-#include "ui/save_preset_dialog_view.h"
+#include "ui/outline_button.h"
+#include "ui/preset_overlays.h"
 #include "ui/update_banner_view.h"
 #include "ui/editor_zoom.h"
 #include "ui/krate_vst3_editor.h"
@@ -70,18 +69,6 @@
 #endif
 
 namespace Disrumpo {
-
-// ==============================================================================
-// Custom Button onClick implementations (need Controller definition)
-// ==============================================================================
-
-void PresetBrowserButton::onClick() {
-    if (controller_) controller_->openPresetBrowser();
-}
-
-void SavePresetButton::onClick() {
-    if (controller_) controller_->openSavePresetDialog();
-}
 
 // ==============================================================================
 // Controller Implementation
@@ -1082,7 +1069,9 @@ VSTGUI::CView* Controller::createCustomView(
         attributes.getPointAttribute("origin", origin);
         attributes.getPointAttribute("size", size);
         VSTGUI::CRect rect(origin.x, origin.y, origin.x + size.x, origin.y + size.y);
-        return new PresetBrowserButton(rect, this);
+        return new Krate::Plugins::OutlineActionButton(rect, "Presets", [editor] {
+            Krate::Plugins::openPresetBrowserIn(Krate::Plugins::frameOf(editor));
+        });
     }
 
     if (std::strcmp(name, "SavePresetButton") == 0) {
@@ -1091,7 +1080,9 @@ VSTGUI::CView* Controller::createCustomView(
         attributes.getPointAttribute("origin", origin);
         attributes.getPointAttribute("size", size);
         VSTGUI::CRect rect(origin.x, origin.y, origin.x + size.x, origin.y + size.y);
-        return new SavePresetButton(rect, this);
+        return new Krate::Plugins::OutlineActionButton(rect, "Save", [editor] {
+            Krate::Plugins::openSavePresetDialogIn(Krate::Plugins::frameOf(editor), "");
+        });
     }
 
     // The update banner, the manual check button and the version label: the shared
@@ -1151,7 +1142,11 @@ void Controller::didOpen(VSTGUI::VST3Editor* editor) {
                 &activeEditor_, bandCountParam, containerTag, threshold, false);
         }
         bandCountDisplayController_ = new BandCountDisplayController(
-            &spectrumDisplay_, bandCountParam, &keyboardHandler_);
+            &spectrumDisplay_, bandCountParam, [this](int bandCount) {
+                keyboardHandlers_.forEach([bandCount](auto& handler) {
+                    if (handler) handler->setActiveBandCount(bandCount);
+                });
+            });
     }
 
     {
@@ -1200,10 +1195,11 @@ void Controller::didOpen(VSTGUI::VST3Editor* editor) {
             if (bcParam)
                 bandCount = static_cast<int>(std::round(bcParam->getNormalized() * 3.0)) + 1;
 
-            keyboardHandler_ = std::make_unique<KeyboardShortcutHandler>(this, frame, bandCount);
+            auto& keyboardHandler = keyboardHandlers_.of(editor);
+            keyboardHandler = std::make_unique<KeyboardShortcutHandler>(this, frame, bandCount);
 
             if (midiCCManager_) {
-                keyboardHandler_->setEscapeCallback([this]() {
+                keyboardHandler->setEscapeCallback([this]() {
                     if (midiCCManager_ && midiCCManager_->isLearning()) {
                         midiCCManager_->cancelLearn();
                         setParamNormalized(makeGlobalParamId(GlobalParamType::kGlobalMidiLearnActive), 0.0);
@@ -1212,12 +1208,10 @@ void Controller::didOpen(VSTGUI::VST3Editor* editor) {
             }
 
             // The preset overlays own the keyboard while open (D-068)
-            keyboardHandler_->setOverlayOpenQuery([this]() {
-                return (presetBrowserView_ && presetBrowserView_->isOpen())
-                    || (savePresetDialogView_ && savePresetDialogView_->isOpen());
-            });
+            keyboardHandler->setOverlayOpenQuery(
+                [frame]() { return Krate::Plugins::presetOverlayIsOpenIn(frame); });
 
-            frame->registerKeyboardHook(keyboardHandler_.get());
+            frame->registerKeyboardHook(keyboardHandler.get());
             frame->setFocusDrawingEnabled(true);
             frame->setFocusColor(VSTGUI::CColor(0x3A, 0x96, 0xDD));
             frame->setFocusWidth(2.0);
@@ -1282,13 +1276,8 @@ void Controller::didOpen(VSTGUI::VST3Editor* editor) {
     if (presetManager_) {
         auto* frame = editor->getFrame();
         if (frame) {
-            const auto frameSize = Krate::Plugins::frameDesignRect(*frame);
-            presetBrowserView_ = new Krate::Plugins::PresetBrowserView(
-                frameSize, presetManager_.get(), getDisrumpoTabLabels());
-            frame->addView(presetBrowserView_);
-            savePresetDialogView_ = new Krate::Plugins::SavePresetDialogView(
-                frameSize, presetManager_.get());
-            frame->addView(savePresetDialogView_);
+            Krate::Plugins::addPresetBrowser(*frame, *presetManager_, getDisrumpoTabLabels());
+            Krate::Plugins::addSavePresetDialog(*frame, *presetManager_);
         }
     }
 
@@ -1449,17 +1438,15 @@ void Controller::willClose(VSTGUI::VST3Editor* editor) {
         if (auto* smc = dynamic_cast<SpectrumModeController*>(spectrumModeController_.get())) smc->deactivate();
         spectrumModeController_ = nullptr;
     }
-    if (keyboardHandler_) {
+    if (const auto* keyboardHandler = keyboardHandlers_.find(editor)) {
         auto* frame = editor->getFrame();
-        if (frame) frame->unregisterKeyboardHook(keyboardHandler_.get());
-        keyboardHandler_.reset();
+        if (frame) frame->unregisterKeyboardHook(keyboardHandler->get());
+        keyboardHandlers_.forget(editor);
     }
     if (modPanelVisController_) {
         if (auto* mtc = dynamic_cast<ModPanelToggleController*>(modPanelVisController_.get())) mtc->deactivate();
         modPanelVisController_ = nullptr;
     }
-    presetBrowserView_ = nullptr;
-    savePresetDialogView_ = nullptr;
     if (crossoverDragBridge_) {
         if (auto* bridge = dynamic_cast<CrossoverDragBridge*>(crossoverDragBridge_.get())) bridge->deactivate();
         crossoverDragBridge_ = nullptr;
@@ -1558,22 +1545,6 @@ void Controller::toggleMidiMappingScope(Steinberg::Vst::ParamID paramId) {
         midiCCManager_->addGlobalMapping(cc, paramId, mapping.is14Bit);
     }
     notifyMidiMappingChanged();
-}
-
-// ==============================================================================
-// Preset Browser (Spec 010)
-// ==============================================================================
-
-void Controller::openPresetBrowser() {
-    if (presetBrowserView_ && !presetBrowserView_->isOpen()) presetBrowserView_->open();
-}
-
-void Controller::openSavePresetDialog() {
-    if (savePresetDialogView_ && !savePresetDialogView_->isOpen()) savePresetDialogView_->open("");
-}
-
-void Controller::closePresetBrowser() {
-    if (presetBrowserView_ && presetBrowserView_->isOpen()) presetBrowserView_->close();
 }
 
 std::vector<const VSTGUI::CView*> Controller::cachedNodeSelectorsForTest() const {

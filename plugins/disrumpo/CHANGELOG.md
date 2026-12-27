@@ -5,6 +5,13 @@ All notable changes to Disrumpo will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- **Pressing a key with two editor windows open no longer crashes** — The first window used the keyboard handler that the second one had already freed. Closing one window also no longer switches off the keyboard shortcuts of the other.
+- **With two editor windows open, the preset browser and the save dialog open in the window you clicked** *(shared editor)* — They always opened in the window that was opened last, and once either window was closed they no longer worked in the other one.
+
 ## [1.2.4] - 2026-12-19
 
 ### Fixed

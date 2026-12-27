@@ -154,10 +154,10 @@ TEST_CASE("Seraphis_EditorScreenshots", "[.][screenshots][site]") {
         shoot(root, kHeaderRect, dir / "header.png");
         shoot(root, rectOf(root, cloud), dir / "cloud-view.png");
 
-        controller->setCloudViewEditMode(true);
+        controller->setCloudViewEditMode(editor, true);
         Steinberg::UpdateHandler::instance()->triggerDeferedUpdates();
         shoot(root, root->getViewSize(), dir / "edit-mode.png");
-        controller->setCloudViewEditMode(false);
+        controller->setCloudViewEditMode(editor, false);
 
         // The tab bar itself is driven (as a click does), so the highlighted tab matches the page shown.
         auto* tabs = Shots::findFirst<VSTGUI::CControl>(root, [](VSTGUI::CControl* c) { return c->getTag() == 9100; });

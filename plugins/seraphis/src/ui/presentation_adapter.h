@@ -26,10 +26,6 @@ class CFrame;    // NOLINT(cppcoreguidelines-virtual-class-destructor): VSTGUI's
 class CView;     // NOLINT(cppcoreguidelines-virtual-class-destructor): VSTGUI's class, protected virtual dtor by design
 }  // namespace VSTGUI
 
-namespace Krate::Plugins {
-class PresetBrowserView;  // plugins/shared/src/ui/preset_browser_view.h
-}
-
 namespace Seraphis {
 class Controller;
 }
@@ -57,12 +53,9 @@ public:
     [[nodiscard]] bool reopenHiddenPresetBrowser() override;
 
 private:
-    /// This frame's, open or hidden; nullptr = none. Never the one the controller holds: that can be another editor's.
-    [[nodiscard]] Krate::Plugins::PresetBrowserView* findBrowser() const;
-
     Controller* controller_;
     VSTGUI::CFrame* frame_;
-    // This frame's own, never Controller::drawer(). nullptr = the editor has none.
+    // This frame's own. nullptr = the editor has none.
     DrawerContainer* drawer_ = nullptr;
     VSTGUI::CControl* handle_ = nullptr;
     VSTGUI::CControl* tabStrip_ = nullptr;

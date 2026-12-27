@@ -9,7 +9,7 @@
 #include "controller/controller.h"
 #include "ui/drawer_container.h"
 #include "ui/edit_sub_controller.h"  // the session tags
-#include "ui/preset_browser_view.h"  // plugins/shared/src/ui
+#include "ui/preset_overlays.h"      // plugins/shared/src/ui
 
 #include "vstgui/lib/cframe.h"
 #include "vstgui/lib/controls/ccontrol.h"
@@ -78,8 +78,7 @@ void PresentationAdapter::movePanel(std::string_view panel, bool expanded) {
         return;
     }
     drawer_->setOpen(expanded);
-    // From where the drawer is, not from `expanded`: the chevron is right after a refused move too. Also set when
-    // nothing moved, because a user's tab click opens the drawer and leaves the handle as it was.
+    // From where the drawer is, not from `expanded`: the chevron is right after a refused move too.
     showValue(handle_, panelIsExpanded(panel) ? 1.0F : 0.0F);
 }
 
@@ -96,38 +95,22 @@ VSTGUI::CRect PresentationAdapter::panelArea(std::string_view /*panel*/, bool ex
 // ==============================================================================
 
 // Looked up at each use, because the browser is in the frame only after its first opening.
-Krate::Plugins::PresetBrowserView* PresentationAdapter::findBrowser() const {
-    std::vector<Krate::Plugins::PresetBrowserView*> browsers;
-    frame_->getChildViewsOfType<Krate::Plugins::PresetBrowserView>(browsers);
-    return browsers.empty() ? nullptr : browsers.back();
-}
-
-VSTGUI::CView* PresentationAdapter::presetBrowserView() const { return findBrowser(); }
+VSTGUI::CView* PresentationAdapter::presetBrowserView() const { return Krate::Plugins::presetBrowserIn(frame_); }
 
 bool PresentationAdapter::presetBrowserIsOpen() const {
-    const Krate::Plugins::PresetBrowserView* const browser = findBrowser();
+    const auto* const browser = Krate::Plugins::presetBrowserIn(frame_);
     return browser != nullptr && browser->isOpen();
 }
 
-void PresentationAdapter::openPresetBrowser() { controller_->openPresetBrowserIn(*frame_, findBrowser()); }
+void PresentationAdapter::openPresetBrowser() { controller_->openPresetBrowserIn(*frame_); }
 
 // The browser stays in the frame. Its Import dialog pumps messages, so this can run in a timer tick while the browser's
 // own mouse handler is on the stack: taking the view out here would destroy it under that handler.
-void PresentationAdapter::closePresetBrowser() {
-    Krate::Plugins::PresetBrowserView* const browser = findBrowser();
-    if (browser == nullptr) {
-        return;
-    }
-    browser->close();
-    controller_->forgetPresetBrowser(browser);  // so one press of the Presets button opens it again
-}
+void PresentationAdapter::closePresetBrowser() { Krate::Plugins::closePresetBrowserIn(frame_); }
 
 bool PresentationAdapter::reopenHiddenPresetBrowser() {
-    Krate::Plugins::PresetBrowserView* const hidden = findBrowser();
-    if (hidden == nullptr || hidden->isOpen()) {
-        return false;
-    }
-    return controller_->openPresetBrowserIn(*frame_, hidden) != nullptr;
+    const auto* const hidden = Krate::Plugins::presetBrowserIn(frame_);
+    return hidden != nullptr && !hidden->isOpen() && controller_->openPresetBrowserIn(*frame_);
 }
 
 }  // namespace Seraphis::UI

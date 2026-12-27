@@ -38,10 +38,16 @@
 //   7. a test calls Krate::TestSupport::exerciseEditorZoom
 //      (tests/test_helpers/editor_zoom_probe.h).
 //
+// Preset browser (all nine plugins opened it in the window opened last, and
+// lost it when either window closed, 2026-12-27):
+//   8. a test calls Krate::TestSupport::checkPresetBrowserPerEditor
+//      (tests/test_helpers/preset_browser_probe.h): each editor window's preset
+//      buttons open the overlay in that window.
+//
 // Usage:
 //   node tools/lint-plugin-editor-baseline.js               # report, exit 1 on violations
 //   node tools/lint-plugin-editor-baseline.js --root <dir>  # lint another tree
-//   node tools/lint-plugin-editor-baseline.js --self-test   # check the zoom rules on generated fixtures
+//   node tools/lint-plugin-editor-baseline.js --self-test   # check rules 5-8 on generated fixtures
 //
 // Exit codes: 0 = clean, 1 = violations found, 2 = internal error.
 // =============================================================================
@@ -184,10 +190,15 @@ function lintPlugin(plugin) {
   const uidesc = fs.existsSync(uidescPath) ? read(uidescPath) : null;
   problems.push(...lintZoom(dir, controller, uidesc, tests));
 
+  // 8. The preset browser, per editor window.
+  if (!tests.some((text) => text.includes('checkPresetBrowserPerEditor('))) {
+    problems.push('no test calls Krate::TestSupport::checkPresetBrowserPerEditor (add <Plugin>_PresetBrowserPerEditor to the editor test)');
+  }
+
   return problems;
 }
 
-// --self-test: a generated plugin with the full baseline, then one zoom defect at a time.
+// --self-test: a generated plugin with the full baseline, then one defect of rules 5-8 at a time.
 function selfTest() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'lint-editor-baseline-'));
   const write = (rel, text) => {
@@ -205,13 +216,13 @@ function selfTest() {
   const uidescWith = (zoom) => `<template name="editor">\n${zoom}\n` +
     '<view custom-view-name="CheckForUpdatesButton"/>\n<view custom-view-name="VersionLabel"/>\n' +
     '<view custom-view-name="UpdateBanner"/>\n</template>\n';
-  const make = ({ controller = controllerOk, uidesc = uidescWith(zoomView), test = 'exerciseEditorZoom(' } = {}) => {
+  const make = ({ controller = controllerOk, uidesc = uidescWith(zoomView), test = 'exerciseEditorZoom(', browserTest = 'checkPresetBrowserPerEditor(' } = {}) => {
     fs.rmSync(path.join(root, 'plugins'), { recursive: true, force: true });
     write('plugins/zp/CMakeLists.txt', '');
     write('plugins/zp/src/update/zp_update_config.h', 'versions.json');
     write('plugins/zp/src/controller/controller.cpp', controller);
     write('plugins/zp/resources/editor.uidesc', uidesc);
-    write('plugins/zp/tests/editor_test.cpp', `openEditorAndCountSharedViews(); ${test}`);
+    write('plugins/zp/tests/editor_test.cpp', `openEditorAndCountSharedViews(); ${test} ${browserTest}`);
   };
   const run = () => {
     const saved = PLUGINS_DIR_OVERRIDE.dir;
@@ -229,6 +240,7 @@ function selfTest() {
     ['a plugin without zoom fails every zoom rule', { uidesc: uidescWith(''), controller: 'std::make_unique<Krate::Plugins::UpdateChecker>(); Krate::Plugins::createSharedEditorView( checkForUpdate( startPolling( stopPolling(', test: '' }, 4, 'enableZoom'],
     ['a plugin without a zoom view', { uidesc: uidescWith('') }, 1, 'places no ZoomSegments'],
     ['a plugin without the zoom test', { test: '' }, 1, 'exerciseEditorZoom'],
+    ['a plugin without the preset browser test', { browserTest: '' }, 1, 'checkPresetBrowserPerEditor'],
     ['missing enableZoom', { controller: controllerOk.replace('editor->enableZoom("Zp"); ', '') }, 1, 'enableZoom'],
     ['missing createZoomControlView', { controller: controllerOk.replace('Krate::Plugins::createZoomControlView(name, attributes, editor);', '') }, 1, 'createZoomControlView'],
     ['sizing from the zoomed frame', { controller: `${controllerOk}\nauto s = frame->getViewSize();` }, 1, 'controller.cpp:5'],
@@ -285,11 +297,11 @@ function main() {
   if (failures > 0) {
     console.error(`\nlint-plugin-editor-baseline: ${failures} problem(s). Every plugin editor carries the update banner, ` +
       'the Check for Updates button and the version label (createSharedEditorView), and the editor zoom ' +
-      '(specs/ui-zoom/plan.md section 3.6).');
+      '(specs/ui-zoom/plan.md section 3.6), and tests its preset browser with two editor windows.');
     process.exit(1);
   }
   console.log(`lint-plugin-editor-baseline: OK - ${plugins.length} plugins carry the update check, the version label ` +
-    'and the editor zoom');
+    'and the editor zoom, and test the preset browser per window');
 }
 
 try {

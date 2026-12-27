@@ -37,8 +37,6 @@
 namespace Krate::Plugins {
 class ADSRDisplay;
 class ADSRExpandedOverlayView;
-class PresetBrowserView;
-class SavePresetDialogView;
 class UpdateBannerView;
 }
 
@@ -153,13 +151,6 @@ public:
     void setSampleFilenameDisplay(const std::string& filename,
                                  const std::string& fullPath);
 
-    /// Open the preset browser overlay
-    void openPresetBrowser();
-    /// Close the preset browser overlay
-    void closePresetBrowser();
-    /// Open the save preset dialog overlay
-    void openSavePresetDialog();
-
     /// Open/close the expanded ADSR envelope overlay
     void openAdsrExpandedOverlay();
     void closeAdsrExpandedOverlay();
@@ -192,9 +183,6 @@ public:
 private:
     /// Timer callback for display updates (FR-049)
     void onDisplayTimerFired();
-
-    /// Factory for preset browser / save buttons (called from createCustomView)
-    VSTGUI::CView* createPresetButton(const VSTGUI::CRect& rect, bool isBrowse);
 
     /// Factory for ADSR expand button (called from createCustomView)
     VSTGUI::CView* createAdsrExpandButton(const VSTGUI::CRect& rect);
@@ -261,11 +249,6 @@ private:
     /// directories; replacePresetManagerForTest() passes temp ones.
     void createPresetManager(std::filesystem::path userDirOverride, std::filesystem::path factoryDirOverride);
     std::unique_ptr<Krate::Plugins::PresetManager> presetManager_;
-
-    // Preset browser overlay view (VSTGUI-owned, raw pointer)
-    Krate::Plugins::PresetBrowserView* presetBrowserView_ = nullptr;
-    // Save preset dialog overlay view (VSTGUI-owned, raw pointer)
-    Krate::Plugins::SavePresetDialogView* savePresetDialogView_ = nullptr;
 
     // Update banner view (VSTGUI-owned, nulled in willClose)
     Krate::Plugins::UpdateBannerView* updateBannerView_ = nullptr;

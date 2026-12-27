@@ -12,8 +12,7 @@
 #include "version.h"
 #include "preset/ruinae_preset_config.h"
 #include "preset/preset_state_transport.h"
-#include "ui/preset_browser_view.h"
-#include "ui/save_preset_dialog_view.h"
+#include "ui/preset_overlays.h"
 #include "ui/mod_matrix_grid.h"
 #include "ui/update_banner_view.h"
 #include "ui/zoom_control_view.h"
@@ -123,58 +122,6 @@ public:
 // Shared dark-theme outline button base (CView + virtual onClick()).
 using Krate::Plugins::OutlineButton;
 
-class PresetBrowserButton : public OutlineButton {
-public:
-    PresetBrowserButton(const VSTGUI::CRect& size, Ruinae::Controller* controller)
-        : OutlineButton(size, "Presets", VSTGUI::CColor(64, 64, 72))
-        , controller_(controller) {}
-protected:
-    void onClick() override {
-        if (controller_) controller_->openPresetBrowser();
-    }
-private:
-    Ruinae::Controller* controller_ = nullptr;
-};
-
-class SavePresetButton : public OutlineButton {
-public:
-    SavePresetButton(const VSTGUI::CRect& size, Ruinae::Controller* controller)
-        : OutlineButton(size, "Save", VSTGUI::CColor(64, 64, 72))
-        , controller_(controller) {}
-protected:
-    void onClick() override {
-        if (controller_) controller_->openSavePresetDialog();
-    }
-private:
-    Ruinae::Controller* controller_ = nullptr;
-};
-
-class ArpPresetBrowserButton : public OutlineButton {
-public:
-    ArpPresetBrowserButton(const VSTGUI::CRect& size, Ruinae::Controller* controller)
-        : OutlineButton(size, "Presets", VSTGUI::CColor(200, 120, 80))
-        , controller_(controller) {}
-protected:
-    void onClick() override {
-        if (controller_) controller_->openArpPresetBrowser();
-    }
-private:
-    Ruinae::Controller* controller_ = nullptr;
-};
-
-class ArpSavePresetButton : public OutlineButton {
-public:
-    ArpSavePresetButton(const VSTGUI::CRect& size, Ruinae::Controller* controller)
-        : OutlineButton(size, "Save", VSTGUI::CColor(200, 120, 80))
-        , controller_(controller) {}
-protected:
-    void onClick() override {
-        if (controller_) controller_->openArpSavePresetDialog();
-    }
-private:
-    Ruinae::Controller* controller_ = nullptr;
-};
-
 class ADSRExpandButton : public OutlineButton {
 public:
     ADSRExpandButton(const VSTGUI::CRect& size, Ruinae::Controller* controller,
@@ -192,6 +139,12 @@ private:
     Ruinae::Controller::EnvelopeType envType_;
 };
 
+// The browsers of an editor window, in the order didOpen adds them.
+constexpr std::size_t kSynthBrowser = 0;
+constexpr std::size_t kArpBrowser = 1;
+
+const Krate::Plugins::OutlineButtonColors kArpButtonColors{.frame = VSTGUI::CColor(200, 120, 80)};
+
 } // anonymous namespace
 
 namespace Ruinae {
@@ -200,45 +153,29 @@ namespace Ruinae {
 // Preset Browser Methods (Spec 083)
 // ==============================================================================
 
-void Controller::openPresetBrowser() {
-    if (presetBrowserView_ && !presetBrowserView_->isOpen()) {
-        // Close ARP browser if open (mutual exclusion)
-        closeArpPresetBrowser();
-        presetBrowserView_->open();
+void Controller::openPresetBrowser(VSTGUI::VST3Editor* editor) {
+    auto* const frame = Krate::Plugins::frameOf(editor);
+    Krate::Plugins::closePresetBrowserIn(frame, kArpBrowser);
+    Krate::Plugins::openPresetBrowserIn(frame, kSynthBrowser);
+}
+
+void Controller::openArpPresetBrowser(VSTGUI::VST3Editor* editor) {
+    auto* const frame = Krate::Plugins::frameOf(editor);
+    Krate::Plugins::closePresetBrowserIn(frame, kSynthBrowser);
+    Krate::Plugins::openPresetBrowserIn(frame, kArpBrowser);
+}
+
+void Controller::openArpSavePresetDialog(VSTGUI::VST3Editor* editor) {
+    auto* const frame = Krate::Plugins::frameOf(editor);
+    auto* const arpBrowser = Krate::Plugins::presetBrowserIn(frame, kArpBrowser);
+    if (arpBrowser != nullptr && !arpBrowser->isOpen()) {
+        Krate::Plugins::closePresetBrowserIn(frame, kSynthBrowser);
+        arpBrowser->openWithSaveDialog("Arp User");
     }
 }
 
-void Controller::closePresetBrowser() {
-    if (presetBrowserView_ && presetBrowserView_->isOpen()) {
-        presetBrowserView_->close();
-    }
-}
-
-void Controller::openArpPresetBrowser() {
-    if (arpPresetBrowserView_ && !arpPresetBrowserView_->isOpen()) {
-        // Close synth browser if open (mutual exclusion)
-        closePresetBrowser();
-        arpPresetBrowserView_->open();
-    }
-}
-
-void Controller::closeArpPresetBrowser() {
-    if (arpPresetBrowserView_ && arpPresetBrowserView_->isOpen()) {
-        arpPresetBrowserView_->close();
-    }
-}
-
-void Controller::openArpSavePresetDialog() {
-    if (arpPresetBrowserView_ && !arpPresetBrowserView_->isOpen()) {
-        closePresetBrowser();
-        arpPresetBrowserView_->openWithSaveDialog("Arp User");
-    }
-}
-
-void Controller::openSavePresetDialog() {
-    if (savePresetDialogView_ && !savePresetDialogView_->isOpen()) {
-        savePresetDialogView_->open("Pads");
-    }
+void Controller::openSavePresetDialog(VSTGUI::VST3Editor* editor) {
+    Krate::Plugins::openSavePresetDialogIn(Krate::Plugins::frameOf(editor), "Pads");
 }
 
 // ==============================================================================
@@ -258,7 +195,7 @@ VSTGUI::CView* Controller::createCustomView(
         attributes.getPointAttribute("origin", origin);
         attributes.getPointAttribute("size", size);
         VSTGUI::CRect rect(origin.x, origin.y, origin.x + size.x, origin.y + size.y);
-        return new PresetBrowserButton(rect, this);
+        return new Krate::Plugins::OutlineActionButton(rect, "Presets", [editor] { openPresetBrowser(editor); });
     }
 
     // ARP Preset Browser Button
@@ -268,7 +205,8 @@ VSTGUI::CView* Controller::createCustomView(
         attributes.getPointAttribute("origin", origin);
         attributes.getPointAttribute("size", size);
         VSTGUI::CRect rect(origin.x, origin.y, origin.x + size.x, origin.y + size.y);
-        return new ArpPresetBrowserButton(rect, this);
+        return new Krate::Plugins::OutlineActionButton(rect, "Presets", kArpButtonColors,
+                                                       [editor] { openArpPresetBrowser(editor); });
     }
 
     // ARP Save Preset Button
@@ -278,7 +216,8 @@ VSTGUI::CView* Controller::createCustomView(
         attributes.getPointAttribute("origin", origin);
         attributes.getPointAttribute("size", size);
         VSTGUI::CRect rect(origin.x, origin.y, origin.x + size.x, origin.y + size.y);
-        return new ArpSavePresetButton(rect, this);
+        return new Krate::Plugins::OutlineActionButton(rect, "Save", kArpButtonColors,
+                                                       [editor] { openArpSavePresetDialog(editor); });
     }
 
     // Save Preset Button (Spec 083)
@@ -288,7 +227,7 @@ VSTGUI::CView* Controller::createCustomView(
         attributes.getPointAttribute("origin", origin);
         attributes.getPointAttribute("size", size);
         VSTGUI::CRect rect(origin.x, origin.y, origin.x + size.x, origin.y + size.y);
-        return new SavePresetButton(rect, this);
+        return new Krate::Plugins::OutlineActionButton(rect, "Save", [editor] { openSavePresetDialog(editor); });
     }
 
     // Mod source dropdown: COptionMenu subclass that unescapes && in closed label

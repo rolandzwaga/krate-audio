@@ -38,7 +38,7 @@
 
 #include "ui/arc_knob.h"
 #include "ui/outline_button.h"
-#include "ui/preset_browser_view.h"
+#include "ui/preset_overlays.h"
 
 #include "base/source/fstreamer.h"
 #include "pluginterfaces/vst/ivstmessage.h"
@@ -318,7 +318,7 @@ VSTGUI::IController* Controller::createSubController(VSTGUI::UTF8StringPtr name,
         return nullptr;
     }
     // Owned by the template root view (uidescription.cpp:741-755).
-    return new UI::VoragoPanelSubController(this, editor);
+    return new UI::VoragoPanelSubController(this, editor, editor);
 }
 
 void Controller::didOpen(VSTGUI::VST3Editor* editor) {
@@ -327,10 +327,8 @@ void Controller::didOpen(VSTGUI::VST3Editor* editor) {
     // FR-070 / FR-071: the browser overlay lives in the frame, closed until the
     // header button opens it. R-2: its own save dialog is the save path.
     VSTGUI::CFrame* frame = (editor != nullptr) ? editor->getFrame() : nullptr;
-    if (frame != nullptr && presetManager_ != nullptr && presetBrowserView_ == nullptr) {
-        presetBrowserView_ = new Krate::Plugins::PresetBrowserView(
-            Krate::Plugins::frameDesignRect(*frame), presetManager_.get(), makeVoragoPresetTabLabels());
-        frame->addView(presetBrowserView_);
+    if (frame != nullptr && presetManager_ != nullptr) {
+        Krate::Plugins::addPresetBrowser(*frame, *presetManager_, makeVoragoPresetTabLabels());
     }
 
     // FR-081: observe the anchor mode, and show the value already current now.
@@ -351,21 +349,16 @@ void Controller::didOpen(VSTGUI::VST3Editor* editor) {
     }
 }
 
-void Controller::willClose(VSTGUI::VST3Editor* /*editor*/) {
+void Controller::willClose(VSTGUI::VST3Editor* editor) {
     // The dependent goes first, so no update can reach a view pointer that is
     // about to dangle.
     if (anchorParamObserved_ != nullptr) {
         anchorParamObserved_->removeDependent(this);
         anchorParamObserved_ = nullptr;
     }
-    if (presetBrowserView_ != nullptr) {
-        if (presetBrowserView_->isOpen()) {
-            // Unhooks the frame's keyboard hook while the frame is still alive
-            // (Seraphis controller.cpp:529-533).
-            presetBrowserView_->close();
-        }
-        presetBrowserView_ = nullptr;  // the frame owns and destroys it
-    }
+    // Unhooks the frame's keyboard hook while the frame is still alive; the frame
+    // owns and destroys the view.
+    Krate::Plugins::closePresetBrowserIn(Krate::Plugins::frameOf(editor));
     if (updateBannerView_ != nullptr) {
         updateBannerView_->stopPolling();
         updateBannerView_ = nullptr;  // the frame owns and destroys it
@@ -384,11 +377,12 @@ void Controller::setActivePage(int page) noexcept {
     activePage_ = std::clamp(page, 0, UI::kVoragoPageCount - 1);
 }
 
-void Controller::openPresetBrowser() {
-    if (presetBrowserView_ == nullptr || presetBrowserView_->isOpen()) {
-        return;
-    }
-    presetBrowserView_->open();
+void Controller::openPresetBrowser(VSTGUI::VST3Editor* editor) {
+    Krate::Plugins::openPresetBrowserIn(Krate::Plugins::frameOf(editor));
+}
+
+const Krate::Plugins::PresetBrowserView* Controller::presetBrowserViewForTest() const {
+    return Krate::Plugins::presetBrowserIn(Krate::Plugins::frameOf(activeEditor_));
 }
 
 void Controller::registerGravityViews(Krate::Plugins::ArcKnob* knob,

@@ -562,7 +562,7 @@ TEST_CASE("Seraphis_EditSliders_MoveTheDisplayedSlot", "[cloud_view][phase11]") 
     REQUIRE(controller.selectedSlot() == 0);
     REQUIRE(controller.blendSourceSlot() == 1);
 
-    Seraphis::UI::SeraphisEditSubController sub(&controller, nullptr);
+    Seraphis::UI::SeraphisEditSubController sub(&controller, nullptr, nullptr);
     const auto drive = [&sub](VSTGUI::CControl* control, float value) {
         sub.controlBeginEdit(control);
         control->setValueNormalized(value);
@@ -1154,11 +1154,9 @@ TEST_CASE("Seraphis_PresetButton_OpensTheBrowser",
     REQUIRE(view->attached(nullptr, Krate::TestSupport::nativePlatformType()) ==
             Steinberg::kResultTrue);
     REQUIRE(editor->getFrame() != nullptr);
-    // attached() -> open() -> didOpen(), which is what gave the controller the
-    // frame togglePresetBrowser() needs.
-
+    // The button acts on the window its sub-controller was made for.
     VSTGUI::IController* raw =
-        controller.createSubController("SeraphisEdit", nullptr, nullptr);
+        controller.createSubController("SeraphisEdit", nullptr, editor);
     REQUIRE(raw != nullptr);
     const std::unique_ptr<VSTGUI::IController> ownedSubController(raw);
     auto* sub = dynamic_cast<SeraphisEditSubController*>(raw);
@@ -1182,12 +1180,25 @@ TEST_CASE("Seraphis_PresetButton_OpensTheBrowser",
     CHECK(controller.presetBrowserForTest()->isOpen());
     CHECK(countPresetBrowsers(editor->getFrame()) == 1);
 
-    // --- second activation: it is GONE, not merely hidden --------------------
+    // --- second activation: it closes, and stays in the frame hidden ---------
     button->setValue(0.0f);
     button->getListener()->valueChanged(button.get());
 
-    CHECK(controller.presetBrowserForTest() == nullptr);
-    CHECK(countPresetBrowsers(editor->getFrame()) == 0);
+    REQUIRE(controller.presetBrowserForTest() != nullptr);
+    CHECK_FALSE(controller.presetBrowserForTest()->isOpen());
+    CHECK(countPresetBrowsers(editor->getFrame()) == 1);
+
+    // --- after the browser closed itself, ONE activation opens it again ------
+    // The controller used to remove the hidden browser first, so the user had to press twice.
+    button->setValue(1.0f);
+    button->getListener()->valueChanged(button.get());
+    REQUIRE(controller.presetBrowserForTest()->isOpen());
+    controller.presetBrowserForTest()->close();  // its own Close button and Escape end here
+    REQUIRE_FALSE(controller.presetBrowserForTest()->isOpen());
+    button->setValue(0.0f);
+    button->getListener()->valueChanged(button.get());
+    CHECK(controller.presetBrowserForTest()->isOpen());
+    CHECK(countPresetBrowsers(editor->getFrame()) == 1);
 
     view->removed();  // -> willClose()
     view->release();

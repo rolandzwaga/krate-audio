@@ -17,8 +17,8 @@
 #include "ui/arp_condition_lane.h"
 #include "ui/arp_chord_lane.h"
 #include "ui/arp_inversion_lane.h"
-#include "ui/preset_browser_view.h"
-#include "ui/save_preset_dialog_view.h"
+#include "ui/outline_button.h"
+#include "ui/preset_overlays.h"
 #include "ui/update_banner_view.h"
 #include "ui/krate_vst3_editor.h"
 #include "ui/editor_zoom.h"
@@ -303,10 +303,16 @@ VSTGUI::CView* Controller::createCustomView(
     attributes.getPointAttribute("size", size);
     VSTGUI::CRect viewRect(origin.x, origin.y, origin.x + size.x, origin.y + size.y);
 
-    if (viewName == "PresetBrowserButton")
-        return createPresetButton(viewRect, true);
-    if (viewName == "SavePresetButton")
-        return createPresetButton(viewRect, false);
+    if (viewName == "PresetBrowserButton") {
+        return new Krate::Plugins::OutlineActionButton(viewRect, "Presets", [editor] {
+            Krate::Plugins::openPresetBrowserIn(Krate::Plugins::frameOf(editor));
+        });
+    }
+    if (viewName == "SavePresetButton") {
+        return new Krate::Plugins::OutlineActionButton(viewRect, "Save", [editor] {
+            Krate::Plugins::openSavePresetDialogIn(Krate::Plugins::frameOf(editor), "Classic");
+        });
+    }
 
     // The update banner, the manual check button and the version label: the shared
     // views every Krate editor carries.
@@ -361,17 +367,8 @@ void Controller::didOpen(VSTGUI::VST3Editor* editor)
         auto frameSize = Krate::Plugins::frameDesignRect(*frame);
 
         if (presetManager_) {
-            if (!presetBrowserView_) {
-                presetBrowserView_ = new Krate::Plugins::PresetBrowserView(
-                    frameSize, presetManager_.get(), getGradusTabLabels());
-                frame->addView(presetBrowserView_);
-            }
-            if (!savePresetDialogView_) {
-                savePresetDialogView_ = new Krate::Plugins::SavePresetDialogView(
-                    frameSize, presetManager_.get(),
-                    makeGradusPresetConfig().subcategoryNames);
-                frame->addView(savePresetDialogView_);
-            }
+            Krate::Plugins::addPresetBrowser(*frame, *presetManager_, getGradusTabLabels());
+            Krate::Plugins::addSavePresetDialog(*frame, *presetManager_, makeGradusPresetConfig().subcategoryNames);
         }
     }
 
@@ -474,8 +471,6 @@ void Controller::willClose([[maybe_unused]] VSTGUI::VST3Editor* editor)
     speedCurveToggleListener_.reset();
     speedCurvePresetListener_.reset();
     speedCurveDepthListener_.reset();
-    presetBrowserView_ = nullptr;
-    savePresetDialogView_ = nullptr;
     activeEditor_ = nullptr;
 }
 

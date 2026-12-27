@@ -24,8 +24,6 @@
 #include <memory>
 
 namespace Krate::Plugins {
-class PresetBrowserView;
-class SavePresetDialogView;
 class UpdateBannerView;
 }
 
@@ -127,14 +125,11 @@ public:
     // Preset Browser (Spec 042)
     // ===========================================================================
 
-    /// Open the preset browser modal
-    void openPresetBrowser();
+    /// Open the preset browser of @p editor's window
+    void openPresetBrowser(VSTGUI::VST3Editor* editor);
 
-    /// Close the preset browser modal
-    void closePresetBrowser();
-
-    /// Open standalone save preset dialog (quick save from main UI)
-    void openSavePresetDialog();
+    /// Open the standalone save dialog of @p editor's window (quick save from main UI)
+    void openSavePresetDialog(VSTGUI::VST3Editor* editor);
 
     /// Get the preset manager instance
     Krate::Plugins::PresetManager* getPresetManager() const { return presetManager_.get(); }
@@ -246,8 +241,8 @@ private:
     // ==========================================================================
 
     std::unique_ptr<Krate::Plugins::PresetManager> presetManager_;
-    Krate::Plugins::PresetBrowserView* presetBrowserView_ = nullptr;  // Owned by frame
-    Krate::Plugins::SavePresetDialogView* savePresetDialogView_ = nullptr;  // Owned by frame
+    /// The preset subcategory of the current delay mode.
+    std::string currentModeSubcategory();
 
     // ==========================================================================
     // Update Checker

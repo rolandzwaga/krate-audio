@@ -26,8 +26,6 @@ class IBStreamer;
 }
 
 namespace Krate::Plugins {
-class PresetBrowserView;
-class SavePresetDialogView;
 class UpdateBannerView;
 } // namespace Krate::Plugins
 
@@ -110,9 +108,6 @@ public:
     [[nodiscard]] static uint32_t getSequencerNoteLaneLengthParamId() noexcept;
 
     // Preset management
-    void openPresetBrowser();
-    void closePresetBrowser();
-    void openSavePresetDialog();
     Krate::Plugins::PresetManager* getPresetManager() { return presetManager_.get(); }
     /// Rebuilds presetManager_ exactly as initialize() does, but over the given user and factory preset
     /// directories, so a test that opens the browser never touches the machine's real preset trees.
@@ -174,9 +169,6 @@ public:
     }
 
 private:
-    // Preset button factory (called from createCustomView)
-    VSTGUI::CView* createPresetButton(const VSTGUI::CRect& rect, bool isBrowse);
-
     std::atomic<uint32_t> viewDirtyFlags_{0};
     VSTGUI::SharedPointer<VSTGUI::CVSTGUITimer> viewSyncTimer_;
     void syncViewsFromParams();  // Runs on UI thread via timer
@@ -279,8 +271,6 @@ private:
     /// directories; replacePresetManagerForTest() passes temp ones.
     void createPresetManager(std::filesystem::path userDirOverride, std::filesystem::path factoryDirOverride);
     std::unique_ptr<Krate::Plugins::PresetManager> presetManager_;
-    Krate::Plugins::PresetBrowserView* presetBrowserView_ = nullptr;
-    Krate::Plugins::SavePresetDialogView* savePresetDialogView_ = nullptr;
 
     // Update checker
     std::unique_ptr<Krate::Plugins::UpdateChecker> updateChecker_;

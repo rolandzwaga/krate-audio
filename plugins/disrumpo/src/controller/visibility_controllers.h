@@ -19,7 +19,6 @@
 #include "vstgui/lib/cframe.h"
 #include "vstgui/lib/controls/ccontrol.h"
 
-#include "controller/keyboard_shortcut_handler.h"
 #include "controller/views/spectrum_display.h"
 #include "ui/editor_zoom.h"
 
@@ -27,7 +26,6 @@
 #include <atomic>
 #include <functional>
 #include <initializer_list>
-#include <memory>
 #include <utility>
 #include <vector>
 
@@ -385,12 +383,12 @@ private:
 
 class BandCountDisplayController : public Steinberg::FObject {
 public:
-    /// @param keyboardHandlerPtr optional owner slot of the keyboard handler, which
-    ///        cycles Tab focus over the active bands (D-068)
+    /// @param onBandCount optional, called with the new count: Tab focus cycles over
+    ///        the active bands (D-068)
     BandCountDisplayController(
         SpectrumDisplay** displayPtr,
         Steinberg::Vst::Parameter* bandCountParam,
-        std::unique_ptr<KeyboardShortcutHandler>* keyboardHandlerPtr = nullptr);
+        std::function<void(int)> onBandCount = {});
 
     ~BandCountDisplayController() override;
     void deactivate();
@@ -401,7 +399,7 @@ public:
 private:
     SpectrumDisplay** displayPtr_;
     Steinberg::Vst::Parameter* bandCountParam_;
-    std::unique_ptr<KeyboardShortcutHandler>* keyboardHandlerPtr_;
+    std::function<void(int)> onBandCount_;
     std::atomic<bool> isActive_{true};
 };
 
