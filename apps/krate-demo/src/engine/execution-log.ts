@@ -59,6 +59,17 @@ export interface ExecutionLog {
   readonly narrationTiming?: NarrationTiming;
   /** Absent in a log written before specs/krate-demo-phase12 (its FR-037). */
   readonly presentation?: PresentationLog;
+  /** Absent: no element was measured. */
+  readonly measuring?: MeasuringLog;
+}
+
+/**
+ * The times of the measuring (specs/krate-demo-phase23/spec.md FR-030), never a place: `fixedMs` for the reset, the
+ * entry and the layout actions; `ms` from the request for `measure_dark` to the end of the clearing.
+ */
+export interface MeasuringLog {
+  readonly fixedMs: number;
+  readonly areas: readonly { readonly elementId: string; readonly afterAction: number | null; readonly ms: number }[];
 }
 
 /** A state as the log holds it: the selected tabs (the builder sorts them) and the expansion of every panel and section. */
@@ -163,6 +174,10 @@ function orderedPresentation(p: PresentationLog): PresentationLog {
   }, ['schema', 'steps', 'capturedState', 'verifiedState', 'restoredState']);
 }
 
+function orderedMeasuring(m: MeasuringLog): MeasuringLog {
+  return inOrder({ ...m, areas: m.areas.map((a) => inOrder(a, ['elementId', 'afterAction', 'ms'])) }, ['fixedMs', 'areas']);
+}
+
 function orderedAction(a: ActionRecord): ActionRecord {
   if (a.live?.presentation === undefined) return a;
   const { presentation, ...live } = a.live;
@@ -210,6 +225,7 @@ export function buildExecutionLog(parts: ExecutionLogParts): ExecutionLog {
     cleanup: p.cleanup,
     ...(p.narrationTiming === undefined ? {} : { narrationTiming: p.narrationTiming }),
     ...(p.presentation === undefined ? {} : { presentation: orderedPresentation(p.presentation) }),
+    ...(p.measuring === undefined ? {} : { measuring: orderedMeasuring(p.measuring) }),
   };
   requireValid(log, 'the execution log');
   return log;

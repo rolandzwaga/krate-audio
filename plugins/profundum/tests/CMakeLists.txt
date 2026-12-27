@@ -191,6 +191,8 @@ if(KRATE_PRESENTATION_API)
         unit/presentation/presentation_threads_test.cpp
         unit/presentation/presentation_two_editors_test.cpp
         unit/presentation/presentation_conformance_test.cpp
+        unit/presentation/presentation_highlight_look_test.cpp    # Krate Demo Phase 23
+        unit/presentation/presentation_reference_rects_test.cpp   # Krate Demo Phase 23
     )
     target_link_libraries(profundum_tests PRIVATE nlohmann_json::nlohmann_json)
     target_compile_definitions(profundum_tests PRIVATE

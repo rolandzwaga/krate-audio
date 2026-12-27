@@ -1,0 +1,36 @@
+krate-demo validation report: VALID (0 errors, 0 warnings, 0 review items)
+demo.json sha256 3260d6759dd21ebbd7d47b7c7a59dcc400c34ebcdf78cff20e2ecb8c6041e60c (10176 bytes)
+snapshot sha256 hash-of-the-snapshot: plugin profundum 1.1.3.1; plugin build 1.1.3.1, bundle sha256 hash-of-the-bundle
+run configuration 48000 Hz, block 256, stereo
+
+Not checked: plugin_has_no_audio_output, plugin_has_no_event_input, release_tail
+
+Outline
+segment news "What is new": starts 0 ms, lasts 13000 ms
+  purpose: Say what version 1.1.2 changed about portamento over a slow line that glides on the default sound.
+  0 ms to 9000 ms  midi play_events  /segments/0/actions/0
+  0 ms  wait  /segments/0/actions/1
+segment change_portamento "Portamento in Constant Time": starts 13000 ms, lasts 24000 ms
+  purpose: Play three notes without a glide, set Glide Mode to Constant Time and GLIDE to 1.58 s, then play the same notes again without the voice.
+  0 ms  presentation highlight  /segments/1/actions/0
+  0 ms  wait  /segments/1/actions/1
+  500 ms to 5000 ms  midi play_events  /segments/1/actions/2
+  500 ms  wait  /segments/1/actions/3
+  2800 ms  presentation clear_highlight  /segments/1/actions/4
+  2800 ms  presentation highlight  /segments/1/actions/5
+  2800 ms  wait  /segments/1/actions/6
+  4000 ms  set_parameter  /segments/1/actions/7
+  4000 ms  wait  /segments/1/actions/8
+  7000 ms  presentation clear_highlight  /segments/1/actions/9
+  7000 ms  presentation highlight  /segments/1/actions/10
+  7000 ms  presentation highlight  /segments/1/actions/11
+  7000 ms  wait  /segments/1/actions/12
+  7300 ms to 8800 ms  set_parameter  /segments/1/actions/13
+  7300 ms  wait  /segments/1/actions/14
+  15000 ms to 21500 ms  midi play_events  /segments/1/actions/15
+  15000 ms  wait  /segments/1/actions/16
+segment closing "What to remember": starts 37000 ms, lasts 11500 ms
+  purpose: Name the change once more over the line of the opening, with the GLIDE readout highlighted.
+  0 ms  presentation highlight  /segments/2/actions/0
+  0 ms to 9000 ms  midi play_events  /segments/2/actions/1
+  0 ms  wait  /segments/2/actions/2

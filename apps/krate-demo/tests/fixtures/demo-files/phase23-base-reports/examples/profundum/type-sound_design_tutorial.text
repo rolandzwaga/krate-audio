@@ -1,0 +1,60 @@
+krate-demo validation report: VALID (0 errors, 0 warnings, 0 review items)
+demo.json sha256 a7533b908c1f0a12ee5d859d33fcaf95b8108b33a33e384eef7ecdc895a21d3b (23428 bytes)
+snapshot sha256 hash-of-the-snapshot: plugin profundum 1.1.3.1; plugin build 1.1.3.1, bundle sha256 hash-of-the-bundle
+run configuration 48000 Hz, block 256, stereo
+
+Not checked: plugin_has_no_audio_output, plugin_has_no_event_input, release_tail
+
+Outline
+segment result "Where we are going": starts 0 ms, lasts 11800 ms
+  purpose: Play the finished bass first, so that the viewer knows where the tutorial goes.
+  0 ms  presentation highlight  /segments/0/actions/0
+  0 ms  wait  /segments/0/actions/1
+  5800 ms to 9700 ms  midi play_events  /segments/0/actions/2
+  5800 ms  wait  /segments/0/actions/3
+  11800 ms  presentation clear_highlight  /segments/0/actions/4
+segment build_depth "Rich harmonics": starts 11800 ms, lasts 22900 ms
+  purpose: Start from the default sound and lower Depth from 50 to 20 % under one held low C.
+  0 ms  presentation highlight  /segments/1/actions/0
+  0 ms  wait  /segments/1/actions/1
+  15800 ms to 20800 ms  midi play_note  /segments/1/actions/2
+  15800 ms  wait  /segments/1/actions/3
+  17300 ms to 19300 ms  set_parameter  /segments/1/actions/4
+  17300 ms  wait  /segments/1/actions/5
+  22900 ms  presentation clear_highlight  /segments/1/actions/6
+segment build_fold "New harmonics from the fold": starts 34700 ms, lasts 22900 ms
+  purpose: Keep the lower Depth and raise Harmonic Fold from 0 to 60 under one held low C, with Anchor Fold Feed at 0.
+  0 ms  presentation highlight  /segments/2/actions/0
+  0 ms  wait  /segments/2/actions/1
+  15300 ms to 20800 ms  midi play_note  /segments/2/actions/2
+  15300 ms  wait  /segments/2/actions/3
+  16800 ms to 19300 ms  set_parameter  /segments/2/actions/4
+  16800 ms  wait  /segments/2/actions/5
+  22900 ms  presentation clear_highlight  /segments/2/actions/6
+segment build_drop "A drop into each note": starts 57600 ms, lasts 19400 ms
+  purpose: Keep Depth and the fold, and raise Drop Amount from 0 to 24 semitones under repeated low notes.
+  0 ms  presentation highlight  /segments/3/actions/0
+  0 ms  wait  /segments/3/actions/1
+  13300 ms to 17300 ms  midi play_pattern  /segments/3/actions/2
+  13300 ms  wait  /segments/3/actions/3
+  14200 ms to 15700 ms  set_parameter  /segments/3/actions/4
+  14200 ms  wait  /segments/3/actions/5
+  19400 ms  presentation clear_highlight  /segments/3/actions/6
+segment build_mass "More weight": starts 77000 ms, lasts 24800 ms
+  purpose: Keep the three settings so far, play the riff at Mass 50, then raise Mass and play the same notes at 70.
+  0 ms  presentation highlight  /segments/4/actions/0
+  0 ms  wait  /segments/4/actions/1
+  13800 ms to 17700 ms  midi play_events  /segments/4/actions/2
+  13800 ms  wait  /segments/4/actions/3
+  17900 ms to 18400 ms  set_parameter  /segments/4/actions/4
+  17900 ms  wait  /segments/4/actions/5
+  18800 ms to 22700 ms  midi play_events  /segments/4/actions/6
+  18800 ms  wait  /segments/4/actions/7
+  24800 ms  presentation clear_highlight  /segments/4/actions/8
+segment final "The finished bass": starts 101800 ms, lasts 14800 ms
+  purpose: Play the finished bass again.
+  0 ms  presentation highlight  /segments/5/actions/0
+  0 ms  wait  /segments/5/actions/1
+  8800 ms to 12700 ms  midi play_events  /segments/5/actions/2
+  8800 ms  wait  /segments/5/actions/3
+  14800 ms  presentation clear_highlight  /segments/5/actions/4

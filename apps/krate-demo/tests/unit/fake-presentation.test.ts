@@ -24,7 +24,9 @@ import { loadProtocolValidators } from '../../src/host/schemas.ts';
 import type { HostEvent } from '../../src/host/types.ts';
 import { fakeEngineHost } from '../helpers/fake-engine-host.ts';
 import type { FakeEngineHost, FakeEngineHostOptions, FakeEngineSession } from '../helpers/fake-engine-host.ts';
-import type { FakePresentation, FakePresentationOptions, FakePresentationScript } from '../helpers/fake-presentation.ts';
+import type {
+  FakeMeasuringFault, FakePresentation, FakePresentationOptions, FakePresentationScript,
+} from '../helpers/fake-presentation.ts';
 import { useTempDir } from '../helpers/temp-dir.ts';
 
 const temp = useTempDir('krate-demo-p12-fake-presentation-');
@@ -587,6 +589,185 @@ describe('events', () => {
 });
 
 // ---- Instances, editors, sessions ----------------------------------------------------------------------------------
+
+// ---- The recorded picture (specs/krate-demo-phase23/plan.md section 7.1) ----------------------------------------------
+
+describe('the recorded picture', () => {
+  const MEASURING: PresentationSchemaDocument = {
+    ...SCHEMA, highlightStyles: [...SCHEMA.highlightStyles, 'measure_dark', 'measure_light'],
+  };
+  const PICTURE = { width: 64, height: 48 };
+  const CUTOFF_AREA = { x: 10, y: 6, width: 20, height: 10 };
+  const DRIVE_AREA = { x: 40, y: 30, width: 12, height: 9 };
+  const VIDEO = 'C:/takes/one/screen-recording.mkv';
+
+  /** A host whose loop runs, writing to the folder of `VIDEO`, with an open editor. */
+  async function filmed(measuringFault?: (elementId: string) => FakeMeasuringFault | undefined): Promise<{
+    readonly r: Rig; readonly host: FakeEngineHost; readonly film: (video?: string) => Promise<Uint8Array[]>;
+  }> {
+    const host = makeHost({ presentation: {
+      schema: MEASURING, areas: { [CUTOFF]: CUTOFF_AREA, [DRIVE]: DRIVE_AREA },
+      ...(measuringFault === undefined ? {} : { measuringFault }),
+    } });
+    const r = await connect(host);
+    await r.call('editor.open', { title: 'Scripted' });
+    await r.call('process.configure', { pacing: 'realtime', sampleRate: 48000, blockSize: 256 });
+    await r.call('process.start', { wavPath: 'C:/takes/one/plugin-audio.wav' });
+    return {
+      r, host,
+      film: async (video = VIDEO) => {
+        const frames: Uint8Array[] = [];
+        for await (const frame of host.frameSource({ frameRate: 60 }).frames(video, PICTURE)) frames.push(frame);
+        return frames;
+      },
+    };
+  }
+
+  const highlight = (r: Rig, elementId: string, style: string): Promise<StartedOperation> =>
+    r.act({ elementId, action: 'highlight', arguments: { style } });
+  const clear = (r: Rig, elementId: string): Promise<StartedOperation> => r.act({ elementId, action: 'clear_highlight' });
+
+  /** The frame at `ms` of the video. */
+  function at(frames: readonly Uint8Array[], ms: number): Uint8Array {
+    const frame = frames[Math.floor((ms * 60) / 1000)];
+    if (frame === undefined) throw new Error(`no frame at ${String(ms)} ms`);
+    return frame;
+  }
+
+  /** The box around the pixels that count as black or as white (FR-027), and their number; null without one. */
+  function marked(frame: Uint8Array, shade: 'dark' | 'light'): { readonly box: object; readonly pixels: number } | null {
+    const hits = [...frame.keys()].filter((i) => (shade === 'dark' ? (frame[i] ?? 0) <= 40 : (frame[i] ?? 0) >= 215));
+    if (hits.length === 0) return null;
+    const xs = hits.map((i) => i % PICTURE.width);
+    const ys = hits.map((i) => Math.floor(i / PICTURE.width));
+    const [x, y] = [Math.min(...xs), Math.min(...ys)];
+    return { box: { x, y, width: Math.max(...xs) - x + 1, height: Math.max(...ys) - y + 1 }, pixels: hits.length };
+  }
+  const plain = (frame: Uint8Array): boolean => marked(frame, 'dark') === null && marked(frame, 'light') === null;
+
+  /** Dark at 100 ms, light at 300 ms, cleared at 500 ms; then 100 ms more. */
+  async function measure(r: Rig, elementId: string): Promise<StartedOperation[]> {
+    const ends: StartedOperation[] = [];
+    await advance(100);
+    ends.push(await highlight(r, elementId, 'measure_dark'));
+    await advance(200);
+    ends.push(await highlight(r, elementId, 'measure_light'));
+    await advance(200);
+    ends.push(await clear(r, elementId));
+    await advance(100);
+    return ends;
+  }
+
+  it('an element is filled while a measuring highlight is on, and not otherwise', async () => {
+    const { r, film } = await filmed();
+    expect((await measure(r, CUTOFF)).map((o) => o.status)).toEqual(['completed', 'completed', 'completed']);
+    await highlight(r, DRIVE, 'demo_focus');
+    await advance(100);
+    const frames = await film();
+    expect(frames.length).toBeGreaterThanOrEqual(42); // 0 to 700 ms, to the last whole block
+    expect(frames.length).toBeLessThanOrEqual(43);
+    for (const frame of frames) expect(frame).toHaveLength(PICTURE.width * PICTURE.height);
+    for (const ms of [0, 50, 550, 650]) expect(plain(at(frames, ms)), String(ms)).toBe(true);
+    expect(marked(at(frames, 200), 'dark')).toEqual({ box: CUTOFF_AREA, pixels: 200 });
+    expect(marked(at(frames, 200), 'light')).toBeNull();
+    expect(marked(at(frames, 400), 'light')).toEqual({ box: CUTOFF_AREA, pixels: 200 });
+    expect(marked(at(frames, 400), 'dark')).toBeNull();
+  });
+
+  it('a new plugin instance shows no highlight of the old one', async () => {
+    const { r, film } = await filmed();
+    await highlight(r, CUTOFF, 'measure_dark');
+    await advance(100);
+    await r.call('state.reset', {});
+    await advance(100);
+    const frames = await film();
+    expect(marked(at(frames, 50), 'dark')).toEqual({ box: CUTOFF_AREA, pixels: 200 });
+    expect(plain(at(frames, 150))).toBe(true);
+  });
+
+  it('fault refuse: both measuring highlights are refused and nothing is filled; another style is not', async () => {
+    const asked: string[] = [];
+    const { r, film } = await filmed((id) => {
+      asked.push(id);
+      return id === CUTOFF ? 'refuse' : undefined;
+    });
+    const [dark, light] = await measure(r, CUTOFF);
+    for (const refused of [dark, light]) {
+      expect(refused).toMatchObject({ status: 'failed', error: { code: 'action_execution_failed', elementId: CUTOFF } });
+    }
+    expect((await film()).every(plain)).toBe(true);
+    expect(await highlight(r, CUTOFF, 'demo_focus')).toMatchObject({ status: 'completed' });
+    expect(await highlight(r, DRIVE, 'measure_dark')).toMatchObject({ status: 'completed' });
+    expect(asked).toEqual([CUTOFF, CUTOFF, DRIVE]); // once for each measuring highlight
+  });
+
+  it('fault smeared_edge: the box is that of the element, with more than 2 % of it unmarked', async () => {
+    const { r, film } = await filmed(() => 'smeared_edge');
+    await measure(r, CUTOFF);
+    const frames = await film();
+    for (const [ms, shade] of [[200, 'dark'], [400, 'light']] as const) {
+      const found = marked(at(frames, ms), shade);
+      expect(found?.box).toEqual(CUTOFF_AREA);
+      expect(found?.pixels).toBeGreaterThan(0.5 * 200);
+      expect(found?.pixels).toBeLessThan(0.98 * 200);
+    }
+  });
+
+  it.each([[CUTOFF, CUTOFF_AREA], [DRIVE, DRIVE_AREA]])(
+    'fault second_spot: %s is filled whole, and so is a spot away from it', async (elementId, area) => {
+      const { r, film } = await filmed(() => 'second_spot');
+      await measure(r, elementId);
+      const frames = await film();
+      for (const [ms, shade] of [[200, 'dark'], [400, 'light']] as const) {
+        const found = marked(at(frames, ms), shade);
+        expect(found?.box).not.toEqual(area);
+        expect(found?.pixels).toBe(area.width * area.height + 16);
+      }
+    });
+
+  it('fault one_picture: both highlights complete, and only the dark one is seen', async () => {
+    const { r, film } = await filmed(() => 'one_picture');
+    expect((await measure(r, CUTOFF)).map((o) => o.status)).toEqual(['completed', 'completed', 'completed']);
+    const frames = await film();
+    expect(marked(at(frames, 200), 'dark')).toEqual({ box: CUTOFF_AREA, pixels: 200 });
+    expect(plain(at(frames, 400))).toBe(true);
+  });
+
+  it('a video is that of the loop which wrote its WAV beside it, and it ends when that loop stops', async () => {
+    const { r, film } = await filmed();
+    await measure(r, CUTOFF);
+    await r.call('process.stop', {});
+    await advance(1000);
+    await r.call('process.start', { wavPath: 'C:/takes/two/plugin-audio.wav' });
+    await highlight(r, DRIVE, 'measure_dark');
+    await advance(100);
+    const [one, two] = [await film(), await film('C:/takes/two/screen-recording.mkv')];
+    expect(one.length).toBeGreaterThanOrEqual(36); // 0 to 600 ms, to the last whole block
+    expect(one.length).toBeLessThanOrEqual(37);
+    expect(marked(at(one, 200), 'dark')?.box).toEqual(CUTOFF_AREA);
+    expect(marked(at(two, 50), 'dark')?.box).toEqual(DRIVE_AREA);
+    await expect(film('C:/takes/three/screen-recording.mkv')).rejects.toThrow(/no loop wrote/u);
+  });
+
+  it("a video's own offset moves its frames", async () => {
+    const { r, host } = await filmed();
+    await measure(r, CUTOFF);
+    const frames: Uint8Array[] = [];
+    const source = host.frameSource({ frameRate: 60, offsetMs: -100 });
+    for await (const frame of source.frames(VIDEO, PICTURE)) frames.push(frame);
+    expect(marked(at(frames, 100), 'dark')?.box).toEqual(CUTOFF_AREA);
+    expect(marked(at(frames, 300), 'light')?.box).toEqual(CUTOFF_AREA);
+    expect(plain(at(frames, 450))).toBe(true);
+  });
+
+  it('a filled element without a rectangle is a mistake of the test, and it is named', async () => {
+    const { r, film } = await filmed();
+    await r.act({ elementId: MOD_TAB, action: 'select' });
+    await highlight(r, RATE, 'measure_dark');
+    await advance(50);
+    await expect(film()).rejects.toThrow(RATE);
+  });
+});
 
 describe('instances and sessions', () => {
   it('state.reset starts a new instance: identifiers and schemaGeneration start at 1 again, in the default state', async () => {

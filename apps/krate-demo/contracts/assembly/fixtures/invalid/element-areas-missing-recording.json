@@ -1,0 +1,7 @@
+{
+  "schemaVersion": 1,
+  "segmentId": "first_sound",
+  "areas": [
+    { "elementId": "main.weight_control", "afterAction": null, "x": 120, "y": 80, "width": 96, "height": 110 }
+  ]
+}

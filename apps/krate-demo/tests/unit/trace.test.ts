@@ -216,6 +216,20 @@ describe('SC-010 trace', () => {
     expect(manifestJson(f).provenance).toStrictEqual(PROVENANCE);
   });
 
+  it('element areas have the three inputs and the gate of a recording (Phase 23 T032)', async () => {
+    const f = await buildFixtureProject(tmp.path);
+    f.writeArtifact('element-areas', 's1', 'areas of s1\n');
+    await f.record('element-areas', 's1');
+    const { root } = f.pm.trace({ kind: 'element-areas', key: 's1' });
+    expect(root.gatedBy).toBe(fileSha(f, 'validation-report'));
+    expect(root.sha256).toBe(fileSha(f, 'element-areas', 's1'));
+    expect(root.inputs.map((p) => `${p.kind} ${p.part ?? 'whole'}`)).toEqual([
+      'demo-file segment-replay:s1',
+      'plugin-metadata replay-map',
+      'plugin-build whole',
+    ]);
+  });
+
   it('case 2: after the narration edit every recording and execution-log part still names H0', async () => {
     const f = await buildFixtureProject(tmp.path, { provenance: PROVENANCE });
     const { h0, h1 } = await changeNarrationText(f);

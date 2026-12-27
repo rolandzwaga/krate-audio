@@ -1,0 +1,17 @@
+krate-demo validation report: VALID (0 errors, 0 warnings, 0 review items)
+demo.json sha256 1fd5eac1587c82a623e843afccff93ec1fb35b0302901d6661b3dba65965836e (1834 bytes)
+snapshot sha256 hash-of-the-snapshot: plugin seraphis 1.1.3.1; plugin build 1.1.3.1, bundle sha256 hash-of-the-bundle
+run configuration 48000 Hz, block 256, stereo
+
+Not checked: plugin_has_no_audio_output, plugin_has_no_event_input, release_tail
+
+Outline
+segment gravity_and_dissolve "Gravity and Dissolve": starts 0 ms, lasts 7000 ms
+  purpose: Highlight the Gravity and Dissolve rings, remove both highlights at once, then open the drawer that covers the two rings.
+  0 ms  presentation highlight  /segments/0/actions/0
+  0 ms  presentation highlight  /segments/0/actions/1
+  0 ms  wait  /segments/0/actions/2
+  5000 ms  presentation clear_all_highlights  /segments/0/actions/3
+  5000 ms  wait  /segments/0/actions/4
+  5500 ms  presentation expand  /segments/0/actions/5
+  5500 ms  wait  /segments/0/actions/6

@@ -4,6 +4,8 @@
 
 #include "presentation/helper/presentation_element_table.h"
 
+#include "presentation/helper/presentation_highlight_styles.h"
+
 #include <algorithm>
 #include <set>
 
@@ -13,9 +15,17 @@ namespace {
 
 namespace Limits = PresentationLimits;
 
-constexpr std::string_view kHighlightStyle = "demo_focus";
 constexpr std::string_view kTooltipSuffix = ".tooltip";
 constexpr std::string_view kTooltipLabelSuffix = " tooltip";
+
+/// Every style, for the schema and the capabilities alike.
+[[nodiscard]] std::vector<std::string> declaredStyles() {
+    std::vector<std::string> names;
+    for (const HighlightStyle& style : highlightStyles()) {
+        names.emplace_back(style.name);
+    }
+    return names;
+}
 
 [[nodiscard]] std::string tooltipNameOf(const ElementRow& row) {
     return std::string(row.id) + std::string(kTooltipSuffix);
@@ -440,7 +450,7 @@ PresentationSchema ElementModel::schemaDocument(std::int64_t generation) const {
         }
     }
     schema.capabilities = table_.capabilities;
-    schema.highlightStyles.emplace_back(kHighlightStyle);
+    schema.highlightStyles = declaredStyles();
     return schema;
 }
 
@@ -448,7 +458,7 @@ PresentationCapabilities ElementModel::capabilityDocument() const {
     PresentationCapabilities report;
     report.pluginId = table_.pluginId;
     report.capabilities = table_.capabilities;
-    report.highlightStyles.emplace_back(kHighlightStyle);
+    report.highlightStyles = declaredStyles();
     report.maxHighlights = table_.maxHighlights;
     report.editorIndependentOperations = {
         PresentationOperation::NegotiatePresentationVersion, PresentationOperation::GetPresentationCapabilities,

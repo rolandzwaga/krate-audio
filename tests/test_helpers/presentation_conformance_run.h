@@ -109,6 +109,8 @@ struct PresentationConformanceHooks {
     std::function<Presentation::PresentationState()> readViews;
     std::function<FrameWalk()> walkEditor;
     std::function<std::optional<ShownRect>(const std::string& elementId)> shownRect;
+    /// The element's rectangle of each highlight that shows, also when its look draws more: a frame that is still outside
+    /// the element, a halo, or the darkness around it.
     std::function<std::vector<ShownRect>()> drawnHighlights;
     std::function<std::vector<DrawnTooltip>()> drawnTooltips;
     std::function<std::string(const std::string& elementId)> tooltipTextOf;
@@ -249,6 +251,9 @@ inline constexpr std::array kConformanceChecks{
                      .group = kBehaviourGroup,
                      .isDue = detail::dueWithAction<Presentation::ActionType::Highlight>},
     ConformanceCheck{.name = "highlight.default_style",
+                     .group = kBehaviourGroup,
+                     .isDue = detail::dueWithAction<Presentation::ActionType::Highlight>},
+    ConformanceCheck{.name = "highlight.style",
                      .group = kBehaviourGroup,
                      .isDue = detail::dueWithAction<Presentation::ActionType::Highlight>},
     ConformanceCheck{.name = "highlight.replaced",

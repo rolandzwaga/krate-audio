@@ -1,0 +1,15 @@
+krate-demo validation report: VALID (0 errors, 0 warnings, 0 review items)
+demo.json sha256 7dc5339cb6057818b224c8b4fa382f93e22425d92f6922b9dcde6176cef483ff (1898 bytes)
+snapshot sha256 hash-of-the-snapshot: plugin seraphis 1.1.3.1; plugin build 1.1.3.1, bundle sha256 hash-of-the-bundle
+run configuration 48000 Hz, block 256, stereo
+
+Not checked: plugin_has_no_audio_output, plugin_has_no_event_input, release_tail
+
+Outline
+segment resonance_then_damping "Resonance and Damping": starts 0 ms, lasts 7000 ms
+  purpose: Start with the drawer open on the Body page, highlight Body Resonance, clear that highlight and highlight Body Damping instead.
+  0 ms  presentation highlight  /segments/0/actions/0
+  0 ms  wait  /segments/0/actions/1
+  3500 ms  presentation clear_highlight  /segments/0/actions/2
+  3500 ms  presentation highlight  /segments/0/actions/3
+  3500 ms  wait  /segments/0/actions/4

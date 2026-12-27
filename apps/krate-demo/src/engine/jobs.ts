@@ -306,7 +306,7 @@ type RunExitCode = 0 | 1 | 4 | 5 | 6;
 type SegmentRecordOutcome = 'pending' | 'running' | 'completed' | 'failed' | 'not_run' | 'kept' | 'aborted'
   | 'interrupted';
 type AttemptRecordOutcome = 'running' | 'completed' | 'failed' | 'aborted' | 'paused' | 'interrupted';
-type ForgottenKind = 'execution-log' | 'screen-recording' | 'plugin-audio';
+type ForgottenKind = 'execution-log' | 'screen-recording' | 'plugin-audio' | 'element-areas';
 
 interface AttemptRecord {
   readonly attemptId: string; readonly attempt: number; readonly dir: string; readonly outcome: AttemptRecordOutcome;

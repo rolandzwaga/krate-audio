@@ -1,0 +1,16 @@
+krate-demo validation report: VALID (0 errors, 0 warnings, 0 review items)
+demo.json sha256 1eeba574a8153f2636e184e428ce87cf6fe787eb415cbc6a89116af1ab626b6f (1544 bytes)
+snapshot sha256 hash-of-the-snapshot: plugin seraphis 1.1.3.1; plugin build 1.1.3.1, bundle sha256 hash-of-the-bundle
+run configuration 48000 Hz, block 256, stereo
+
+Not checked: plugin_has_no_audio_output, plugin_has_no_event_input, release_tail
+
+Outline
+segment back_to_the_start "Back to the start": starts 0 ms, lasts 6500 ms
+  purpose: Open the drawer on the FX page, then bring the editor back to the view it starts with, where the drawer is collapsed.
+  0 ms  presentation expand  /segments/0/actions/0
+  0 ms  wait  /segments/0/actions/1
+  1000 ms  select_page  /segments/0/actions/2
+  1000 ms  wait  /segments/0/actions/3
+  4500 ms  presentation reset_presentation_state  /segments/0/actions/4
+  4500 ms  wait  /segments/0/actions/5

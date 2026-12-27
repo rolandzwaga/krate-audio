@@ -65,8 +65,9 @@ test('the planted project is real: the application reads it and finds nothing to
   assert.equal(record.state, 'completed');
 
   const lines = await linesOf(planted);
-  // Every kind but the files of a preset export (Phase 22): nothing was exported with a preset here.
-  const kinds = KIND_RULES.filter((r) => r.keyedBy !== 'publishing-preset').map((r) => r.kind);
+  // Every kind but the files of a preset export (Phase 22) and the optional ones (Phase 23): nothing was exported with a
+  // preset here, and no shot needs element areas.
+  const kinds = KIND_RULES.filter((r) => r.keyedBy !== 'publishing-preset' && r.optional !== true).map((r) => r.kind);
   assert.equal(kinds.length, 12);
   assert.deepEqual([...new Set(lines.map((l) => l.kind))].sort(), kinds.sort());
   assert.deepEqual(lines.filter((l) => l.state !== 'current'), []);

@@ -9,6 +9,7 @@
 // Phase 6 (specs/krate-demo-phase6/plan.md PD7, section 7.2; tasks.md T026): the replay rows' second input is the
 // snapshot's replay-map part, `{kind, part, fingerprint, snapshotSha256}`.
 // Phase 22 (specs/krate-demo-phase22/plan.md 3.9; tasks.md T025): the four published kinds, keyed by the preset.
+// Phase 23 (specs/krate-demo-phase23/plan.md 3.7; tasks.md T032): element-areas, keyed by the demo segment.
 
 import { createHash } from 'node:crypto';
 import * as fs from 'node:fs';
@@ -42,6 +43,7 @@ const TEST_PATHS: Readonly<Record<ArtifactKind, string>> = {
   'execution-log': 'execution/segments/<key>/execution-log.json',
   'screen-recording': 'media/segments/<key>/screen-recording.mkv',
   'plugin-audio': 'media/segments/<key>/plugin-audio.wav',
+  'element-areas': 'execution/segments/<key>/element-areas.json',
   'voice-audio': 'voice/<key>.wav',
   'narration-track': 'media/narration.wav',
   subtitles: 'media/subtitles.srt',
@@ -54,8 +56,8 @@ const TEST_PATHS: Readonly<Record<ArtifactKind, string>> = {
 };
 
 /**
- * The sixteen entries of the fixture and the published files of two presets in the writer's order (kind index, key
- * code-unit order), written by hand.
+ * The sixteen entries of the fixture, the element areas of its two segments and the published files of two presets in the
+ * writer's order (kind index, key code-unit order), written by hand.
  */
 const SORTED_IDS: readonly string[] = [
   'demo-file',
@@ -68,6 +70,8 @@ const SORTED_IDS: readonly string[] = [
   'screen-recording:s2',
   'plugin-audio:s1',
   'plugin-audio:s2',
+  'element-areas:s1',
+  'element-areas:s2',
   'voice-audio:n1',
   'voice-audio:n2',
   'narration-track',
@@ -297,6 +301,8 @@ const ENTRY_HASH: Readonly<Record<string, string>> = {
   'screen-recording:s2': hex('8'),
   'plugin-audio:s1': hex('9'),
   'plugin-audio:s2': hex('a'),
+  'element-areas:s1': halves('5', 'a'),
+  'element-areas:s2': halves('5', 'b'),
   'voice-audio:n1': hex('b'),
   'voice-audio:n2': hex('c'),
   'narration-track': hex('d'),
@@ -373,6 +379,7 @@ function sortedInputs(kind: ArtifactKind, key: string | undefined): InputRecord[
     case 'execution-log':
     case 'screen-recording':
     case 'plugin-audio':
+    case 'element-areas':
       return [part(`segment-replay:${String(key)}`), replayMapPart(), whole('plugin-build')];
     case 'voice-audio':
       return [part(`narration-text:${String(key)}`)];
@@ -417,7 +424,7 @@ function sortedInputs(kind: ArtifactKind, key: string | undefined): InputRecord[
   }
 }
 
-const REPLAY: readonly ArtifactKind[] = ['execution-log', 'screen-recording', 'plugin-audio'];
+const REPLAY: readonly ArtifactKind[] = ['execution-log', 'screen-recording', 'plugin-audio', 'element-areas'];
 /** Phase 22: not in the writer's order, so that the recording order is not the sorted one. */
 const PUBLISHED: readonly ArtifactKind[] = [
   'published-video', 'published-thumbnail', 'published-subtitles', 'published-assembly',
@@ -464,6 +471,8 @@ function handManifest(): Manifest {
       handEntry('screen-recording', 's2'),
       handEntry('plugin-audio', 's1'),
       handEntry('plugin-audio', 's2'),
+      handEntry('element-areas', 's1'),
+      handEntry('element-areas', 's2'),
       handEntry('voice-audio', 'n1'),
       handEntry('voice-audio', 'n2'),
       handEntry('narration-track'),
@@ -574,6 +583,7 @@ describe('SC-002 round trip', () => {
     await f.record('plugin-metadata');
     await f.record('validation-report');
     for (const key of ['s2', 's1']) {
+      f.writeArtifact('element-areas', key, `areas of ${key}\n`); // the fixture has no such file
       for (const kind of REPLAY) await f.record(kind, key);
     }
     await f.record('voice-audio', 'n2');

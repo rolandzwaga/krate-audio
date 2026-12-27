@@ -1,0 +1,7 @@
+[0:v]fps=60:start_time=0:round=near,trim=start_frame=48:end_frame=174,setpts=N/(60*TB),split=1[s0];
+[1:v]fps=60:start_time=0:round=near,trim=start_frame=48:end_frame=162,setpts=N/(60*TB),split=1[s1];
+color=c=0x141414:s=960x540:r=30,format=yuv420p,trim=end_frame=90,setpts=N/(30*TB)[p0];
+[s0]trim=start_frame=0:end_frame=126,setpts=N/(60*TB),fps=30:start_time=0:round=near,scale=716:448:flags=lanczos:in_color_matrix=bt601:in_range=tv:out_color_matrix=bt709:out_range=tv,format=yuv420p,pad=960:540:122:46:color=0x141414,setsar=1,tpad=stop_mode=clone:stop=63,trim=end_frame=63,setpts=N/(30*TB)[p1];
+[s1]trim=start_frame=0:end_frame=114,setpts=N/(60*TB),fps=30:start_time=0:round=near,scale=716:448:flags=lanczos:in_color_matrix=bt601:in_range=tv:out_color_matrix=bt709:out_range=tv,format=yuv420p,pad=960:540:122:46:color=0x141414,setsar=1,tpad=stop_mode=clone:stop=57,trim=end_frame=57,setpts=N/(30*TB)[p2];
+color=c=0x141414:s=960x540:r=30,format=yuv420p,trim=end_frame=120,setpts=N/(30*TB)[p3];
+[p0][p1][p2][p3]concat=n=4:v=1:a=0,setpts=N/(30*TB),ass=filename=text.ass,setparams=range=tv:color_primaries=bt709:color_trc=bt709:colorspace=bt709[v]

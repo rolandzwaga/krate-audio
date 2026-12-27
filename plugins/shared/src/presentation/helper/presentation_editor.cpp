@@ -4,6 +4,7 @@
 
 #include "presentation/helper/presentation_editor.h"
 
+#include "presentation/helper/presentation_highlight_styles.h"
 #include "ui/editor_zoom.h"  // plugins/shared/src/ui: frameDesignRect
 
 #include "vstgui/lib/cframe.h"
@@ -11,6 +12,7 @@
 #include "vstgui/lib/cview.h"
 
 #include <algorithm>
+#include <chrono>
 #include <string_view>
 #include <utility>
 
@@ -86,6 +88,11 @@ struct PresentationEditor::Internals {
         return editor.adapter_->presetBrowserIsOpen() ? MenuCloseResult::NotClosed : MenuCloseResult::Closed;
     }
 
+    /// The clock of the provider's durations, the test seam in front.
+    [[nodiscard]] static PresentationHighlightView::Clock overlayClock(const PresentationEditor& editor) {
+        return [seams = editor.seams_] { return seams->clock ? seams->clock() : std::chrono::steady_clock::now(); };
+    }
+
     static void hideOverlay(VSTGUI::CView& overlay) {
         if (overlay.isVisible()) {
             PresentationUiThreadCheck::note();
@@ -100,12 +107,11 @@ struct PresentationEditor::Internals {
             hideOverlay(*view);
             return;
         }
-        if (view->isVisible() && view->getViewSize() == shown) {
+        if (view->isVisible() && view->elementRect() == shown) {
             return;
         }
         PresentationUiThreadCheck::note();
-        view->invalid();  // where it was
-        view->setViewSize(shown);
+        view->setElementRect(shown);
         view->setVisible(true);
         view->invalid();
     }
@@ -214,9 +220,9 @@ PresentationViewState PresentationEditor::readViewState() const {
     if (tooltip_.has_value()) {
         state.tooltip = static_cast<int>(tooltip_->row);
     }
-    state.highlights.resize(rows.size(), HighlightMark::None);
+    state.highlights.resize(rows.size());
     for (const Highlight& highlight : highlights_) {
-        state.highlights[highlight.row] = highlight.mark;
+        state.highlights[highlight.row] = highlight.entry;
     }
     return state;
 }
@@ -312,6 +318,8 @@ bool PresentationEditor::openMenuFullyDrawn() const { return menus_.fullyDrawn()
 // Overlays
 // ==============================================================================
 
+std::uint64_t PresentationEditor::overlayRedraws() const noexcept { return overlayRedraws_; }  // counted from T062 on
+
 void PresentationEditor::refreshOverlays() {
     for (const Highlight& highlight : highlights_) {
         Internals::refreshHighlight(*this, highlight);
@@ -319,9 +327,9 @@ void PresentationEditor::refreshOverlays() {
     Internals::refreshTooltip(*this);
 }
 
-void PresentationEditor::setHighlight(std::size_t row, HighlightMark mark) {
+void PresentationEditor::setHighlight(std::size_t row, HighlightEntry entry) {
     const auto existing = std::ranges::find(highlights_, row, &Highlight::row);
-    if (mark == HighlightMark::None) {
+    if (entry.mark == HighlightMark::None) {
         if (existing != highlights_.end()) {
             Internals::removeOverlay(*this, existing->view);
             highlights_.erase(existing);
@@ -329,15 +337,16 @@ void PresentationEditor::setHighlight(std::size_t row, HighlightMark mark) {
         return;
     }
     if (existing != highlights_.end()) {
-        existing->mark = mark;  // there is one style, so the overlay stays as it is
+        existing->entry = entry;  // there is one style until T062, so the overlay stays as it is
         return;
     }
     if (!isBound(row)) {
         return;
     }
-    auto* const view = new PresentationHighlightView(Internals::overlayRect(*this, row));
+    auto* const view = new PresentationHighlightView(
+        Internals::overlayRect(*this, row), highlightStyles()[entry.style].look, Internals::overlayClock(*this));
     Internals::addOverlay(*this, view, tooltip_.has_value() ? tooltip_->view : Internals::viewAboveTooltip(*this));
-    highlights_.push_back({.row = row, .mark = mark, .view = view});
+    highlights_.push_back({.row = row, .entry = entry, .view = view});
     Internals::refreshHighlight(*this, highlights_.back());  // hides it when its element does not show
 }
 

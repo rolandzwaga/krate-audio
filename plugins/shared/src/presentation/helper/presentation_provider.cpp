@@ -223,9 +223,9 @@ template <typename Response, typename Body>
 /// A row that is highlighted already needs no more room. One that is not drawn at the moment counts too.
 [[nodiscard]] bool hasRoomForHighlight(std::size_t row, const PresentationViewState& view,
                                        std::int64_t maxHighlights) noexcept {
-    const auto held =
-        std::ranges::count_if(view.highlights, [](HighlightMark mark) { return mark != HighlightMark::None; });
-    return view.highlights[row] != HighlightMark::None || held < maxHighlights;
+    const auto held = std::ranges::count_if(
+        view.highlights, [](const HighlightEntry& entry) { return entry.mark != HighlightMark::None; });
+    return view.highlights[row].mark != HighlightMark::None || held < maxHighlights;
 }
 
 /// The contract's no-op rule. False for `expand` and `collapse`: the adapter moves a panel also when it is already
@@ -240,9 +240,10 @@ template <typename Response, typename Body>
     case ActionType::Close:
         return !std::cmp_equal(view.openPopup, row);
     case ActionType::Highlight:
-        return view.highlights[row] == (durationMs.has_value() ? HighlightMark::Timed : HighlightMark::Persistent);
+        return view.highlights[row].mark ==
+               (durationMs.has_value() ? HighlightMark::Timed : HighlightMark::Persistent);
     case ActionType::ClearHighlight:
-        return view.highlights[row] == HighlightMark::None;
+        return view.highlights[row].mark == HighlightMark::None;
     case ActionType::ShowTooltip:
         return std::cmp_equal(view.tooltip, row);
     case ActionType::HideTooltip:
@@ -878,8 +879,8 @@ void PresentationProvider::Internals::runTick(PresentationProvider& self) {
 void PresentationProvider::Internals::expireHighlights(PresentationProvider& self) {
     const Clock::time_point time = currentTime(self);
     for (std::size_t row = 0; row < self.described_.highlights.size(); ++row) {
-        if (self.described_.highlights[row] == HighlightMark::Timed && self.highlightEnds_[row] <= time) {
-            self.editor_->setHighlight(row, HighlightMark::None);
+        if (self.described_.highlights[row].mark == HighlightMark::Timed && self.highlightEnds_[row] <= time) {
+            self.editor_->setHighlight(row, HighlightEntry{});
         }
     }
 }
@@ -1127,10 +1128,11 @@ std::optional<PresentationError> PresentationProvider::Internals::changeViews(Pr
         return self.movePanelTo(row, false);
     case ActionType::Highlight:
         restartHighlightTime();
-        self.editor_->setHighlight(row, durationMs.has_value() ? HighlightMark::Timed : HighlightMark::Persistent);
+        self.editor_->setHighlight(
+            row, {.mark = durationMs.has_value() ? HighlightMark::Timed : HighlightMark::Persistent, .style = 0});
         return std::nullopt;
     case ActionType::ClearHighlight:
-        self.editor_->setHighlight(row, HighlightMark::None);
+        self.editor_->setHighlight(row, HighlightEntry{});
         return std::nullopt;
     case ActionType::ShowTooltip:
         self.editor_->presentTooltip(row);
@@ -1210,7 +1212,7 @@ bool PresentationProvider::Internals::shapesAreServed(const PresentationProvider
         return self.editor_->shownWith(row, view.expanded) != ShownResult::ShapeNotServed;
     };
     for (std::size_t row = 0; row < view.highlights.size(); ++row) {
-        if (view.highlights[row] != HighlightMark::None && !isServed(row)) {
+        if (view.highlights[row].mark != HighlightMark::None && !isServed(row)) {
             return false;
         }
     }
@@ -1257,8 +1259,8 @@ void PresentationProvider::Internals::removeOverlaysHiddenIn(PresentationProvide
         }
     }
     for (std::size_t row = 0; row < view.highlights.size(); ++row) {
-        if (view.highlights[row] != HighlightMark::None && !elementVisible(*self.model_, row, view)) {
-            self.editor_->setHighlight(row, HighlightMark::None);
+        if (view.highlights[row].mark != HighlightMark::None && !elementVisible(*self.model_, row, view)) {
+            self.editor_->setHighlight(row, HighlightEntry{});
         }
     }
 }
@@ -1290,7 +1292,7 @@ std::optional<PresentationError> PresentationProvider::Internals::resetViews(Pre
 
 void PresentationProvider::Internals::clearHighlights(PresentationProvider& self) {
     for (std::size_t row = 0; row < self.model_->rows().size(); ++row) {
-        self.editor_->setHighlight(row, HighlightMark::None);
+        self.editor_->setHighlight(row, HighlightEntry{});
     }
 }
 

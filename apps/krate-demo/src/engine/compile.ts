@@ -19,6 +19,7 @@ import type { PresentationSchemaIdentity, ValidatedDemo } from '../validator/gat
 import type { RunConfiguration } from '../validator/host-profile.ts';
 import { indexSchema } from '../validator/presentation-state.ts';
 import type { PresentationIndex } from '../validator/presentation-state.ts';
+import type { SegmentArea } from '../validator/semantic-shots.ts';
 import { liveHoldPoints, releaseModel, resolveSegment } from '../validator/timeline.ts';
 import type { ReleaseModel, ResolvedSegment, ResolvedTransition, SegmentHold } from '../validator/timeline.ts';
 import { TIMING_CLASS } from '../validator/types.ts';
@@ -54,6 +55,7 @@ export interface CompiledSegment {
   readonly dry: { readonly params: readonly WireParamEntry[]; readonly notes: readonly WireNoteEntry[];
     readonly controllers: readonly WireControllerEntry[] };       // src/host/protocol.ts
   readonly holds?: readonly SegmentHold[];                        // the live holds applied; only when there are any
+  readonly neededAreas?: readonly SegmentArea[];                  // what the shots need measured; only when there are any
 }
 export interface CompiledDemo {
   readonly demoSha256: string; readonly snapshotSha256: string; readonly runConfiguration: RunConfiguration;

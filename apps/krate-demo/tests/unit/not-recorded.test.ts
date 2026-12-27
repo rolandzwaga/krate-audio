@@ -5,6 +5,7 @@
 // section 3.8's status text, never computed by the code under test.
 // Phase 22 (specs/krate-demo-phase22/spec.md FR-048 last point, DS10; tasks.md T025): a preset that was never exported
 // has no line.
+// Phase 23 (specs/krate-demo-phase23/plan.md 3.7, PD6; tasks.md T032): a segment without element areas has no line for them.
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -104,6 +105,22 @@ describe('SC-029 not-recorded', () => {
       ).toEqual([]);
     }
     expect(publishedIds(run), 'no line for a published kind').toEqual([]);
+    expect(run.stdout, 'no line for element-areas').not.toContain('element-areas');
+  });
+
+  it('areas recorded for s1 only: a line for s1 after plugin-audio, none for s2, the other three still reported', async () => {
+    const f = await buildFixtureProject(tmp.path, { record: 'roots' });
+    await f.record('validation-report');
+    f.writeArtifact('element-areas', 's1', 'areas of s1\n');
+    await f.record('element-areas', 's1');
+    const run = await status(f);
+    expect(run.stderr).toBe('');
+    expect(run.code).toBe(0);
+    expect(notRecordedLines(run)).toEqual(EIGHT_NOT_RECORDED);
+    const at = run.lines.indexOf('current element-areas:s1 execution/segments/s1/element-areas.json');
+    expect(run.lines[at - 1]).toBe('not-recorded plugin-audio:s2');
+    expect(run.lines[at + 1]).toBe('not-recorded voice-audio:n1');
+    expect(run.lines.filter((line) => line.includes('element-areas'))).toHaveLength(1);
   });
 
   it('with the four files of web recorded, status lists exactly these and no other preset', async () => {

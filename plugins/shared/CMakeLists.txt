@@ -210,6 +210,7 @@ if(KRATE_PRESENTATION_API)
         src/presentation/helper/presentation_service.cpp
         src/presentation/helper/presentation_bindings.cpp
         src/presentation/helper/presentation_menus.cpp
+        src/presentation/helper/presentation_highlight_styles.cpp
         src/presentation/helper/presentation_overlays.cpp
         src/presentation/helper/presentation_editor.cpp
         src/presentation/helper/presentation_test_seams.cpp)

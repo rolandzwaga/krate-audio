@@ -53,6 +53,8 @@ export interface TakeContent {
   /** Set when the run configuration's audibleWindowMs is 0 and the segment has a note: it must be heard once (Phase 18 FR-024). */
   readonly soundExpected?: true;
   readonly visibleChanges: readonly { readonly sample: number; readonly label?: string }[];
+  /** The time after the content in which elements were measured; no member of the record (krate-demo-phase23 FR-025). */
+  readonly measuring?: SampleRange;
 }
 export interface CaptureStatus {
   readonly state: TakeState; readonly frames: number; readonly dropFrames: number; readonly dupFrames: number;

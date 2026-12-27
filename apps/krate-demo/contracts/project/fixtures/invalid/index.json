@@ -46,5 +46,13 @@
   "published-kind-without-key.json": [
     "required",
     "/artifacts/0"
+  ],
+  "element-areas-without-key.json": [
+    "required",
+    "/artifacts/0"
+  ],
+  "element-areas-without-gated-by.json": [
+    "required",
+    "/artifacts/0"
   ]
 }

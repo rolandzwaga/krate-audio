@@ -65,10 +65,11 @@ public:
     /// Shows this frame's hidden preset browser again. false = the frame has none, or it did not open.
     [[nodiscard]] bool reopenHiddenBrowser();
     [[nodiscard]] bool openMenuFullyDrawn() const;
-    void setHighlight(std::size_t row, HighlightMark mark);  // None removes the overlay; an unbound row gets none
-    void presentTooltip(std::size_t row);                    // replaces the one that shows
+    void setHighlight(std::size_t row, HighlightEntry entry);  // None removes the overlay; an unbound row gets none
+    void presentTooltip(std::size_t row);                      // replaces the one that shows
     void removeTooltip();
     [[nodiscard]] std::vector<std::size_t> unboundRows() const;
+    [[nodiscard]] std::uint64_t overlayRedraws() const noexcept;  // test access only: how often a redraw was asked for
 
 private:
     friend struct PresentationTestAccess;
@@ -77,7 +78,7 @@ private:
     // The frame owns the views of both.
     struct Highlight {
         std::size_t row;
-        HighlightMark mark;
+        HighlightEntry entry;
         PresentationHighlightView* view;
     };
     struct Tooltip {
@@ -101,6 +102,7 @@ private:
     PresentationMenus menus_;
     std::vector<Highlight> highlights_;
     std::optional<Tooltip> tooltip_;
+    std::uint64_t overlayRedraws_ = 0;
 };
 
 }  // namespace Krate::Plugins::Presentation

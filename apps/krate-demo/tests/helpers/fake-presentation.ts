@@ -10,7 +10,12 @@
 // A test steers it with `script` (per request: delay, refusal, failed end, a state that disagrees, no end, a failed
 // transport) and with `change`, `scroll`, `loseEvents`, `changeSchema`, `editorClosed` and `unsupported`. `calls` lists
 // what arrived. Every document it sends passes the contract schemas as long as those a test gives it do.
+//
+// It also draws (specs/krate-demo-phase23/plan.md section 7.1): with `areas` it knows a rectangle for each element, and a
+// film taken between `startFilm` and `stopFilm` has the rectangle filled while a highlight in the style `measure_dark` or
+// `measure_light` is on. `measuringFault` plans what goes wrong. No rectangle is in any message.
 
+import type { Area } from '../../src/capture/area.ts';
 import type { Clock } from '../../src/host/clock.ts';
 import type {
   ActionRequest,
@@ -76,7 +81,21 @@ export interface FakePresentationOptions {
   readonly script?: (call: FakePresentationCall) => FakePresentationScript | undefined;
   /** The host finds no API, or none of major 1 (default: it finds it). */
   readonly unsupported?: FakePresentationUnsupported;
+  /** Where each element is in the recorded picture, in its pixels: what a measuring highlight fills. */
+  readonly areas?: Readonly<Record<string, Area>>;
+  /** Asked once for every request of a measuring highlight, by element: what goes wrong with it. */
+  readonly measuringFault?: (elementId: string) => FakeMeasuringFault | undefined;
 }
+
+/**
+ * `refuse`: the plugin refuses the highlight. The others complete, and the picture is wrong: `smeared_edge`: the right
+ * fifth of the rectangle is filled in every other row only; `second_spot`: a spot of 4 x 4 pixels in a corner of the
+ * picture is filled too; `one_picture`: `measure_light` fills nothing.
+ */
+export type FakeMeasuringFault = 'refuse' | 'smeared_edge' | 'second_spot' | 'one_picture';
+
+/** The frames of a video beside the samples of its loop: a sample is shown `offsetMs` (default 0) after its own time. */
+export interface FakeVideo { readonly frameRate: number; readonly offsetMs?: number }
 
 /** What the plugin needs of the fake host it sits in. */
 export interface FakePresentationLink {
@@ -147,6 +166,89 @@ function defaultOf(element: PresentationElement): Shown {
   };
 }
 
+/** One element filled by a measuring highlight. */
+interface Fill { readonly elementId: string; readonly luma: number; readonly fault: FakeMeasuringFault | undefined }
+
+type Size = { readonly width: number; readonly height: number };
+
+/** The luma of each measuring style: black and white in the recorder's limited range. */
+const MEASURE_LUMA: ReadonlyMap<string, number> = new Map([['measure_dark', 16], ['measure_light', 235]]);
+/** Everything else in the picture: neither dark nor light. */
+const BACKGROUND_LUMA = 126;
+const SPOT_SIZE = 4;
+
+function fillRect(frame: Uint8Array, size: Size, { x, y, width, height }: Area, luma: number): void {
+  for (let row = y; row < y + height; row += 1) frame.fill(luma, row * size.width + x, row * size.width + x + width);
+}
+
+function drawFill(frame: Uint8Array, size: Size, area: Area, { luma, fault }: Fill): void {
+  if (fault === 'one_picture' && luma === MEASURE_LUMA.get('measure_light')) return;
+  fillRect(frame, size, area, luma);
+  if (fault === 'smeared_edge') {
+    const width = Math.ceil(area.width / 5);
+    for (let y = area.y + 1; y < area.y + area.height; y += 2) {
+      fillRect(frame, size, { x: area.x + area.width - width, y, width, height: 1 }, BACKGROUND_LUMA);
+    }
+  } else if (fault === 'second_spot') { // in the corner that is farthest from the rectangle
+    const x = area.x > size.width - area.x - area.width ? 0 : size.width - SPOT_SIZE;
+    const y = area.y > size.height - area.y - area.height ? 0 : size.height - SPOT_SIZE;
+    fillRect(frame, size, { x, y, width: SPOT_SIZE, height: SPOT_SIZE }, luma);
+  }
+}
+
+/** What the plugin showed during one run of the loop, as the luma pictures of a video. */
+export class FakeFilm {
+  readonly #sampleRate: number;
+  readonly #areas: Readonly<Record<string, Area>>;
+  /** The sample of the film's end; until its stop, the loop's sample now. */
+  #end: () => number | null;
+  readonly #steps: { readonly sample: number; readonly fills: readonly Fill[] }[];
+
+  constructor(sampleRate: number, areas: Readonly<Record<string, Area>>, now: () => number | null, fills: readonly Fill[]) {
+    this.#sampleRate = sampleRate;
+    this.#areas = areas;
+    this.#end = now;
+    this.#steps = [{ sample: Number.NEGATIVE_INFINITY, fills }];
+  }
+
+  show(sample: number, fills: readonly Fill[]): void {
+    this.#steps.push({ sample, fills });
+  }
+
+  stop(sample: number): void {
+    this.#end = () => sample;
+  }
+
+  /** Every frame to the film's end. Frames with the same picture share one buffer. */
+  async *frames({ frameRate, offsetMs = 0 }: FakeVideo, size: Size): AsyncGenerator<Uint8Array> {
+    await Promise.resolve();
+    const end = this.#end();
+    if (end === null) throw new Error('FakeFilm: the loop ended without a stop, so the film has no end');
+    let shown: readonly Fill[] | undefined;
+    let picture = new Uint8Array();
+    for (let i = 0; ; i += 1) {
+      const sample = (((i * 1000) / frameRate - offsetMs) * this.#sampleRate) / 1000;
+      if (sample > end) return;
+      const fills = this.#steps.findLast((s) => s.sample <= sample)?.fills ?? [];
+      if (fills !== shown) {
+        shown = fills;
+        picture = this.#draw(fills, size);
+      }
+      yield picture;
+    }
+  }
+
+  #draw(fills: readonly Fill[], size: Size): Uint8Array<ArrayBuffer> {
+    const frame = new Uint8Array(size.width * size.height).fill(BACKGROUND_LUMA);
+    for (const fill of fills) {
+      const area = this.#areas[fill.elementId];
+      if (area === undefined) throw new Error(`FakeFilm: the test gives no rectangle for ${fill.elementId}`);
+      drawFill(frame, size, area, fill);
+    }
+    return frame;
+  }
+}
+
 export class FakePresentation {
   /** Every request, in order, over all instances. */
   readonly calls: FakePresentationCall[] = [];
@@ -172,6 +274,9 @@ export class FakePresentation {
   readonly #queue: PresentationEvent[] = [];
   #toLose = 0;
   #dropped = 0;
+  #film: FakeFilm | null = null;
+  /** The planned fault of each element's last measuring highlight. */
+  readonly #faults = new Map<string, FakeMeasuringFault | undefined>();
 
   constructor(options: FakePresentationOptions, link: FakePresentationLink) {
     this.#options = options;
@@ -196,7 +301,7 @@ export class FakePresentation {
         ? { result: { supported: false, reason: this.unsupported } }
         : { error: 'presentation_not_supported' };
     }
-    const script = this.script?.(call) ?? {};
+    const script = { ...this.#planned(call), ...this.script?.(call) };
     if (script.transportFails === true) return { error: 'presentation_transport_failed' };
     const refused = script.refuse === undefined ? undefined : errorDocument(script.refuse);
     switch (call.method) {
@@ -220,6 +325,7 @@ export class FakePresentation {
     this.#editorOpen = true;
     this.#clearExpiries();
     this.#shown = new Map(this.#schema.elements.map((e) => [e.id, defaultOf(e)]));
+    this.#expose();
   }
 
   /**
@@ -231,6 +337,7 @@ export class FakePresentation {
     this.#clearExpiries();
     const error = contractError('operation_cancelled', 'The editor closed.', { reason: 'editor_closed' });
     for (const id of [...this.#running.keys()]) this.#end(id, 'cancelled', { error });
+    this.#expose();
     this.#report();
   }
 
@@ -259,6 +366,19 @@ export class FakePresentation {
     this.#waits.clear();
   }
 
+  /** `process.start`: what the editor shows from now on is in the film, until `stopFilm` or the next film. */
+  startFilm(sampleRate: number): FakeFilm {
+    this.#film = new FakeFilm(sampleRate, this.#options.areas ?? {}, () => this.#link.sample(), this.#fills());
+    return this.#film;
+  }
+
+  /** `process.stop`, while the loop still has its sample. */
+  stopFilm(): void {
+    const sample = this.#link.sample();
+    if (sample !== null) this.#film?.stop(sample);
+    this.#film = null;
+  }
+
   // ---- The test's side ------------------------------------------------------------------------------------------------
 
   /** A change in the open editor that no operation asked for, such as the user's own. */
@@ -284,6 +404,33 @@ export class FakePresentation {
     const { schemaRevision, schemaGeneration } = this.#schema;
     this.#emit({ type: 'schema_changed', schemaRevision, schemaGeneration });
     this.#report();
+  }
+
+  // ---- The picture ----------------------------------------------------------------------------------------------------
+
+  /** What `measuringFault` plans for a request; its answer is kept for the picture. */
+  #planned(call: FakePresentationCall): FakePresentationScript {
+    if (call.method !== 'presentation.performAction') return {};
+    const { elementId, action, arguments: args } = call.params.request;
+    if (action !== 'highlight' || !MEASURE_LUMA.has(args?.style ?? DEFAULT_STYLE)) return {};
+    const fault = this.#options.measuringFault?.(elementId);
+    this.#faults.set(elementId, fault);
+    if (fault !== 'refuse') return {};
+    return { refuse: contractError('action_execution_failed', 'The highlight cannot be shown.', { elementId, action }) };
+  }
+
+  #fills(): readonly Fill[] {
+    if (!this.#editorOpen) return [];
+    return [...this.#shown].flatMap(([elementId, { highlight }]) => {
+      const luma = highlight === null ? undefined : MEASURE_LUMA.get(highlight.style);
+      return luma === undefined ? [] : [{ elementId, luma, fault: this.#faults.get(elementId) }];
+    });
+  }
+
+  /** The film sees what the editor shows now. */
+  #expose(): void {
+    const sample = this.#link.sample();
+    if (sample !== null) this.#film?.show(sample, this.#fills());
   }
 
   // ---- Documents ------------------------------------------------------------------------------------------------------
@@ -705,6 +852,7 @@ export class FakePresentation {
   #mutate(id: number | undefined, change: () => void): void {
     const before = new Map(this.#schema.elements.map((e) => [e.id, this.#stateOf(e)]));
     change();
+    this.#expose();
     for (const element of this.#schema.elements) {
       const was = before.get(element.id);
       const state = this.#stateOf(element);

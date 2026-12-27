@@ -40,7 +40,7 @@
       "items": {
         "type": "object", "additionalProperties": false, "required": ["kind", "key"],
         "properties": {
-          "kind": { "enum": ["execution-log", "screen-recording", "plugin-audio"] },
+          "kind": { "enum": ["execution-log", "screen-recording", "plugin-audio", "element-areas"] },
           "key": { "type": "string" }
         }
       }
@@ -105,7 +105,7 @@
               "enum": ["window_not_visible", "recorder_start_timeout", "recorder_exited", "recorder_stalled",
                 "recorder_killed", "frames_dropped", "slate_not_found", "slate_late", "content_uniform", "audio_invalid",
                 "audio_clipped", "output_unreadable", "duration_implausible", "latency_drift", "window_closed",
-                "window_resized", "window_moved", "ui_not_updating"]
+                "window_resized", "window_moved", "ui_not_updating", "element_not_measured"]
             }
           }
         },

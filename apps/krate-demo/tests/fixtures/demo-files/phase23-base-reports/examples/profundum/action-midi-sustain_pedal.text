@@ -1,0 +1,16 @@
+krate-demo validation report: VALID (0 errors, 0 warnings, 0 review items)
+demo.json sha256 62c7a8e30a150c54b15987ec3d023f2d7dd2d708c93f7779e81ea15869326244 (1503 bytes)
+snapshot sha256 hash-of-the-snapshot: plugin profundum 1.1.3.1; plugin build 1.1.3.1, bundle sha256 hash-of-the-bundle
+run configuration 48000 Hz, block 256, stereo
+
+Not checked: plugin_has_no_audio_output, plugin_has_no_event_input, release_tail
+
+Outline
+segment pedal_hold "Hold a note with the pedal": starts 0 ms, lasts 5000 ms
+  purpose: Let a short low C sound on until the sustain pedal is lifted.
+  0 ms  midi sustain_pedal  /segments/0/actions/0
+  0 ms  wait  /segments/0/actions/1
+  200 ms to 600 ms  midi play_note  /segments/0/actions/2
+  200 ms  wait  /segments/0/actions/3
+  2500 ms  midi sustain_pedal  /segments/0/actions/4
+  2500 ms  wait  /segments/0/actions/5

@@ -363,6 +363,30 @@ describe('krate-demo-phase12: one way to the Presentation API in the engine', ()
   });
 });
 
+// ---- Phase 23, PD19: the list of needed areas is no command's ---------------------------------------------------------
+
+/** Whether a module's text names the engine's seam `neededAreas` (specs/krate-demo-phase23/plan.md section 3.6). */
+const namesNeededAreas = (text: string): boolean => /\bneededAreas\b/.test(stripComments(text));
+
+describe('krate-demo-phase23: no command gives the needed areas (PD19)', () => {
+  it('no file under src/cli/ names the seam neededAreas', () => {
+    const files = listFiles(path.join(SRC_DIR, 'cli'), (name) => name.endsWith('.ts'));
+    expect(files.map(srcRelative)).toContain('cli/run-command.ts');
+    expect(files.filter((file) => namesNeededAreas(fs.readFileSync(file, 'utf8'))).map(relative)).toEqual([]);
+    expect(namesNeededAreas(fs.readFileSync(path.join(SRC_DIR, 'engine', 'index.ts'), 'utf8'))).toBe(true);
+  });
+
+  it('a planted line is found', () => {
+    const command = fs.readFileSync(path.join(SRC_DIR, 'cli', 'run-command.ts'), 'utf8');
+    for (const line of [
+      'const engine = createExecutionEngine({ neededAreas: () => [] });', "deps['neededAreas'] = list;", 'const { neededAreas } = deps;',
+    ]) {
+      expect(namesNeededAreas(`${command}\n${line}\n`), line).toBe(true);
+    }
+    expect(namesNeededAreas(`${command}\n// neededAreas: () => []\n`)).toBe(false);
+  });
+});
+
 // ---- DS17 only gate.ts issues a ValidatedDemo (specs/krate-demo-phase7 FR-050, plan 3.14) ---------------------------
 
 const VALUE_EXPORT = /\bexport\s+(?:declare\s+)?(?:default\s+)?(?:async\s+)?(?:function\*?|const|let|var|class|enum)\s+([A-Za-z_$][\w$]*)/g;

@@ -2,6 +2,7 @@
 // FR-034, FR-039 (schema half); the schema halves of SC-003 (an unknown kind) and SC-016 (a `password` member);
 // plan specs/krate-demo-phase4/plan.md section 4 and section 7, row "SC-003, SC-016 schema halves; FR-034".
 // The four published kinds, keyed by the preset: specs/krate-demo-phase22/plan.md 3.9, tasks.md T025.
+// element-areas, keyed by the demo segment and gated like a recording: specs/krate-demo-phase23/plan.md 3.7, tasks.md T032.
 // Every valid fixture passes; every invalid fixture fails with the keyword and instance path its index.json names.
 // Run, no network: npm run test:contracts (from apps/krate-demo).
 // Built-ins only (node:test, node:assert/strict, node:fs, node:path, node:module) and the package's own Ajv.
@@ -38,6 +39,8 @@ const CONTRACTS = [
       'password-entry-member.json': ['additionalProperties', '/artifacts/0'],
       'keyed-kind-without-key.json': ['required', '/artifacts/0'],
       'published-kind-without-key.json': ['required', '/artifacts/0'],
+      'element-areas-without-key.json': ['required', '/artifacts/0'],
+      'element-areas-without-gated-by.json': ['required', '/artifacts/0'],
       'unkeyed-kind-with-key.json': ['false schema', '/artifacts/0/key'],
       'key-with-separator.json': ['pattern', '/artifacts/0/key'],
       'schema-version-2.json': ['const', '/schemaVersion'],
@@ -65,10 +68,10 @@ const CONTRACTS = [
 
 const ALL_KINDS = [
   'demo-file', 'plugin-metadata', 'plugin-build', 'validation-report', 'execution-log', 'screen-recording',
-  'plugin-audio', 'voice-audio', 'narration-track', 'subtitles', 'assembly-config', 'final-video',
+  'plugin-audio', 'element-areas', 'voice-audio', 'narration-track', 'subtitles', 'assembly-config', 'final-video',
   'published-assembly', 'published-subtitles', 'published-thumbnail', 'published-video',
 ];
-const REPLAY_KINDS = ['execution-log', 'screen-recording', 'plugin-audio'];
+const REPLAY_KINDS = ['execution-log', 'screen-recording', 'plugin-audio', 'element-areas'];
 const PUBLISHED_KINDS = ALL_KINDS.filter((kind) => kind.startsWith('published-'));
 
 function readJson(file) {
@@ -185,6 +188,17 @@ test('project: the four published entries of web are valid, and each is refused 
     assert.equal(validate({ ...doc, artifacts: [keyless] }), false, `${entry.kind} without a key is accepted`);
     assert.ok((validate.errors ?? []).some((e) => e.keyword === 'required' && e.instancePath === '/artifacts/0' &&
       e.params.missingProperty === 'key'), `${entry.kind}: got ${describeErrors(validate.errors)}`);
+  }
+});
+
+test('project: an element-areas entry without its key or without gatedBy is refused for exactly that member', () => {
+  const validate = validators.get('project');
+  for (const [name, missing] of [['without-key', 'key'], ['without-gated-by', 'gatedBy']]) {
+    const doc = readJson(path.join(FIXTURES_DIR, 'invalid', `element-areas-${name}.json`));
+    assert.equal(doc.artifacts[0].kind, 'element-areas');
+    assert.equal(validate(doc), false, `${name} is accepted`);
+    const required = (validate.errors ?? []).filter((e) => e.keyword === 'required');
+    assert.deepEqual(required.map((e) => e.params.missingProperty), [missing]);
   }
 });
 

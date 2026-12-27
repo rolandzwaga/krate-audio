@@ -277,8 +277,21 @@ describe('SC-026 one-segment regeneration', () => {
     expectEveryReplayEntryKeyed(f);
   });
 
-  it.each(REPLAY_KINDS)('recording %s with no key is refused E_KEY_REQUIRED', async (kind) => {
+  it('the element areas of s1 become stale with its recordings, those of s2 do not (Phase 23 T032)', async () => {
     const f = await buildFixtureProject(temp.path);
+    for (const key of ['s1', 's2']) {
+      f.writeArtifact('element-areas', key, `areas of ${key}\n`);
+      await f.record('element-areas', key);
+    }
+    applyCase3(f);
+    await f.record('demo-file');
+    expect(statusMap(await f.pm.status())).toEqual({ ...expectedMap(AFTER_DEMO_FILE),
+      'element-areas:s1': 'stale: part segment-replay:s1 changed', 'element-areas:s2': 'current' });
+  });
+
+  it.each<ArtifactKind>([...REPLAY_KINDS, 'element-areas'])('recording %s with no key is refused E_KEY_REQUIRED', async (kind) => {
+    const f = await buildFixtureProject(temp.path);
+    if (kind === 'element-areas') f.writeArtifact(kind, 's1', 'areas of s1\n'); // the fixture has no such file
     const at = f.pathOf(kind, 's1');
     expect(fs.existsSync(f.absPathOf(kind, 's1'))).toBe(true);
     await refusedUnchanged(f, () => f.pm.record({ kind, path: at }), 'E_KEY_REQUIRED');

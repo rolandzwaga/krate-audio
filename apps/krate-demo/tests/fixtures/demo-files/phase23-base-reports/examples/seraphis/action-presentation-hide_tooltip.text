@@ -1,0 +1,14 @@
+krate-demo validation report: VALID (0 errors, 0 warnings, 0 review items)
+demo.json sha256 3ec547ae571691cbdfa0c62080ab2b14724847cc3cb41b929d42c3c951991561 (1560 bytes)
+snapshot sha256 hash-of-the-snapshot: plugin seraphis 1.1.3.1; plugin build 1.1.3.1, bundle sha256 hash-of-the-bundle
+run configuration 48000 Hz, block 256, stereo
+
+Not checked: plugin_has_no_audio_output, plugin_has_no_event_input, release_tail
+
+Outline
+segment blur_help "The help text of Atmos Blur": starts 0 ms, lasts 5000 ms
+  purpose: With the drawer open on the Atmos page, show the help text of Atmos Blur for four seconds, then hide it.
+  0 ms  presentation show_tooltip  /segments/0/actions/0
+  0 ms  wait  /segments/0/actions/1
+  4000 ms  presentation hide_tooltip  /segments/0/actions/2
+  4000 ms  wait  /segments/0/actions/3

@@ -2,7 +2,8 @@
 // §3.2.1; tasks.md T009 and correction 3: "a DAG" is read as acyclic, not as index-ordered). Phase 6 closes FR-099
 // (specs/krate-demo-phase6/spec.md DS9, FR-053, SC-014; plan PD4, 3.19; tasks.md T026): the replay rows read the
 // snapshot's replay-map part and no row carries a narrowedBy member. Phase 22 adds the four published kinds, keyed by
-// the publishing preset (specs/krate-demo-phase22/spec.md DS10, FR-048; plan 3.9, PD19; tasks.md T025).
+// the publishing preset (specs/krate-demo-phase22/spec.md DS10, FR-048; plan 3.9, PD19; tasks.md T025). Phase 23 adds
+// element-areas, a replay kind that a segment may do without (specs/krate-demo-phase23/plan.md 3.7, PD6; tasks.md T032).
 
 import { describe, expect, it } from 'vitest';
 
@@ -69,6 +70,14 @@ const HAND_TABLE: readonly KindRule[] = [
     pathTemplate: 'media/segments/<key>/plugin-audio.wav',
     inputs: replayInputs,
     replay: true,
+  },
+  {
+    kind: 'element-areas',
+    keyedBy: 'demo-segment',
+    pathTemplate: 'execution/segments/<key>/element-areas.json',
+    inputs: replayInputs,
+    replay: true,
+    optional: true,
   },
   {
     kind: 'voice-audio',
@@ -151,6 +160,7 @@ const HAND_PATHS: Readonly<Record<ArtifactKind, string>> = {
   'execution-log': 'execution/segments/s1/execution-log.json',
   'screen-recording': 'media/segments/s1/screen-recording.mkv',
   'plugin-audio': 'media/segments/s1/plugin-audio.wav',
+  'element-areas': 'execution/segments/s1/element-areas.json',
   'voice-audio': 'voice/s1.wav',
   'narration-track': 'media/narration.wav',
   subtitles: 'media/subtitles.srt',
@@ -162,7 +172,7 @@ const HAND_PATHS: Readonly<Record<ArtifactKind, string>> = {
   'published-video': 'publish/s1/video.mp4',
 };
 
-const REPLAY_KINDS = ['execution-log', 'screen-recording', 'plugin-audio'];
+const REPLAY_KINDS = ['execution-log', 'screen-recording', 'plugin-audio', 'element-areas'];
 const PUBLISHED_KINDS: readonly string[] = [
   'published-assembly', 'published-subtitles', 'published-thumbnail', 'published-video',
 ];
@@ -200,6 +210,11 @@ describe('SC-032 narrowed metadata input (Phase 6 SC-014)', () => {
   it('the rows equal the hand-written table, in ARTIFACT_KINDS order', () => {
     expect(KIND_RULES.map((r) => r.kind)).toEqual([...ARTIFACT_KINDS]);
     expect(KIND_RULES).toStrictEqual(HAND_TABLE);
+  });
+
+  it('element-areas is the one optional kind, right after plugin-audio (Phase 23 PD6)', () => {
+    expect(KIND_RULES.filter((r) => r.optional === true).map((r) => r.kind)).toEqual(['element-areas']);
+    expect(ARTIFACT_KINDS.indexOf('element-areas')).toBe(ARTIFACT_KINDS.indexOf('plugin-audio') + 1);
   });
 
   it('no published kind is an input of any row, so the four become stale together (Phase 22 PD19)', () => {

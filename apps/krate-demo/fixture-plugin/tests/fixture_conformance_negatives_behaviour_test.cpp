@@ -267,6 +267,19 @@ void useAnotherDefaultStyle(BrokenFixture& broken) {
     });
 }
 
+// Only after a highlight that names its style, so the default style stays right.
+void reportAnotherStyleThanTheOneAskedFor(BrokenFixture& broken) {
+    const auto styleNamed = std::make_shared<bool>(false);
+    changeActions(broken, [styleNamed](Presentation::ActionRequest& request) {
+        if (request.action == ActionType::Highlight)
+            *styleNamed = request.arguments.has_value() && request.arguments->style.has_value();
+    });
+    changeReportedAndShownStates(broken, [styleNamed](const std::string& /*elementId*/, ElementState& state) {
+        if (*styleNamed && state.highlighted.has_value())
+            state.highlighted->style = "demo_outline";
+    });
+}
+
 void ignoreTheSecondHighlight(BrokenFixture& broken) {
     changeActions(broken, [&session = broken.session()](Presentation::ActionRequest& request) {
         const FixtureViewState views = viewsOf(session);
@@ -662,6 +675,8 @@ std::vector<Negative> behaviourNegatives() {
             kGainControl),
         // FR-046, contract row FR-014
         row("another default style", "highlight.default_style", useAnotherDefaultStyle),
+        // krate-demo-phase23 FR-009
+        row("a named style is reported as another one", "highlight.style", reportAnotherStyleThanTheOneAskedFor),
         // FR-046, contract row FR-035
         row("the old duration stays after a second highlight", "highlight.replaced", ignoreTheSecondHighlight),
         // FR-046, contract row FR-035

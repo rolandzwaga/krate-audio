@@ -17,7 +17,7 @@ type CoveredElements = NonNullable<ValidationContext['snapshot']['authoring']['c
 const SETTLE_MS: Limits['settleMs'] = 300;
 
 /** The actions that change an expansion; on a panel `open` and `close` are synonyms (presentation-api.md). */
-const EXPANSION_ACTIONS: ReadonlySet<string> = new Set(['expand', 'collapse', 'open', 'close']);
+export const EXPANSION_ACTIONS: ReadonlySet<string> = new Set(['expand', 'collapse', 'open', 'close']);
 
 export interface PresentationIndex {
   readonly byId: ReadonlyMap<string, PresentationElement>;

@@ -68,3 +68,9 @@ specs/krate-demo-phase18/evidence/projects/** -text
 # Phase 22, plan section 8.1).
 apps/krate-demo/tests/fixtures/assembly/default-export/** text eol=lf
 apps/krate-demo/contracts/assembly/render-configuration.schema.json text eol=lf
+# The texts and messages of the phase base are compared byte for byte, and a card template is hashed (Krate Demo
+# Phase 23, plan section 7.1).
+apps/krate-demo/tests/fixtures/assembly/phase23-base/** text eol=lf
+apps/krate-demo/tests/fixtures/engine/** text eol=lf
+apps/krate-demo/branding/** text eol=lf
+apps/krate-demo/branding/**/*.png binary

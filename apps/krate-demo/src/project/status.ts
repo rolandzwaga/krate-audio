@@ -100,7 +100,10 @@ function keysOf(domain: KeyDomain, implied: ReturnType<typeof impliedKeys>): rea
   }
 }
 
-/** Every entry's state, and a not-recorded line for each key the demo.json on disk now implies without an entry. */
+/**
+ * Every entry's state, and a not-recorded line for each key the demo.json on disk now implies without an entry; none for
+ * an optional kind, whose absence is normal.
+ */
 export async function status(projectDir: string, manifest: Manifest, hash: HashOptions | undefined): Promise<StatusReport> {
   const ctx = await evaluationContext(projectDir, manifest, hash);
   const verdictOf = verdictLookup(evaluate(ctx));
@@ -121,7 +124,7 @@ export async function status(projectDir: string, manifest: Manifest, hash: HashO
   const hasEntry = (kind: ArtifactKind, key: string): boolean =>
     manifest.artifacts.some((e) => e.kind === kind && e.key === key);
   for (const rule of KIND_RULES) {
-    if (rule.keyedBy === null) continue;
+    if (rule.keyedBy === null || rule.optional === true) continue;
     for (const key of keysOf(rule.keyedBy, implied)) {
       if (!hasEntry(rule.kind, key)) lines.push({ kind: rule.kind, key, state: 'not-recorded' });
     }

@@ -12,6 +12,9 @@ export type ConfigurationCategory = 'recorder_unavailable' | 'host_not_realtime'
 export type PreconditionReason = 'input_not_current' | 'plugin_build_changed' | 'bundle_missing' | 'host_start_failed'
   | 'lock_held' | 'demo_file_changed' | ConfigurationCategory;
 export type HostFailedReason = 'crashed' | 'hung' | 'killed';
+/** The place of an element could not be read from the recording (specs/krate-demo-phase23/spec.md FR-028). The engine's
+ * own reason of `capture_failed`: the capture record does not know it. */
+type MeasureFailedReason = 'element_not_measured';
 /** DS6's names; `engine_defect` by the Q1 ruling of 2026-12-19. */
 export type RunCategory = 'validation_failed' | 'precondition_failed' | 'entry_state_failed' | 'action_failed'
   | 'capture_failed' | 'host_failed' | 'editor_unavailable' | 'artifact_write_failed' | 'engine_defect' | 'aborted'
@@ -36,7 +39,8 @@ interface FailureAt {
 export type SegmentFailure =
   | ({ readonly category: 'precondition_failed'; readonly reason: PreconditionReason } & FailureAt)
   | ({ readonly category: 'capture_failed';
-      readonly reason: Exclude<FailureCategory, ConfigurationCategory | 'host_failed' | 'aborted'> } & FailureAt)
+      readonly reason: Exclude<FailureCategory, ConfigurationCategory | 'host_failed' | 'aborted'>
+        | MeasureFailedReason } & FailureAt)
   | ({ readonly category: 'host_failed'; readonly reason: HostFailedReason } & FailureAt)
   | ({ readonly category: 'editor_unavailable'; readonly reason: 'open' | 'close' } & FailureAt)
   | ({ readonly category: 'entry_state_failed' | 'action_failed' | 'artifact_write_failed' | 'engine_defect' | 'aborted' }
@@ -120,13 +124,14 @@ export function classifyHostOutcome(o: HostSessionOutcome): HostFailedReason {
 }
 
 /**
- * `host_failed` is `retried`; `capture_failed` takes its capture class; `aborted` is the one `mapped` category; every
- * other category is `never_retried` (`engine_defect` by Q1; `precondition_failed` ends the run before a retry is asked).
+ * `host_failed` is `retried`; `capture_failed` takes its capture class, `element_not_measured` is `retried`; `aborted`
+ * is the one `mapped` category; every other category is `never_retried` (`engine_defect` by Q1; `precondition_failed` ends
+ * the run before a retry is asked).
  */
 export function retryClassOf(f: SegmentFailure): RetryClass {
   switch (f.category) {
     case 'host_failed': return 'retried';
-    case 'capture_failed': return CAPTURE_CATEGORY_CLASS[f.reason];
+    case 'capture_failed': return f.reason === 'element_not_measured' ? 'retried' : CAPTURE_CATEGORY_CLASS[f.reason];
     case 'aborted': return CAPTURE_CATEGORY_CLASS.aborted;
     default: return 'never_retried';
   }

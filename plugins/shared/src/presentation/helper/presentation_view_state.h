@@ -25,12 +25,19 @@ namespace Krate::Plugins::Presentation {
 enum class HighlightMark : std::uint8_t { None, Persistent, Timed };
 
 /// Plain data; any thread.
+struct HighlightEntry {
+    HighlightMark mark = HighlightMark::None;
+    std::uint8_t style = 0;  // an index into highlightStyles(); 0 with None
+    friend bool operator==(const HighlightEntry&, const HighlightEntry&) = default;
+};
+
+/// Plain data; any thread.
 struct PresentationViewState {
-    std::vector<std::size_t> selectedTabs;  // by tab group: a row
-    std::vector<bool> expanded;             // by panel, in the order of ElementModel::panels
-    int openPopup = -1;                     // a row, the preset browser included; at most one
-    int tooltip = -1;                       // the row that has it; at most one
-    std::vector<HighlightMark> highlights;  // by row
+    std::vector<std::size_t> selectedTabs;   // by tab group: a row
+    std::vector<bool> expanded;              // by panel, in the order of ElementModel::panels
+    int openPopup = -1;                      // a row, the preset browser included; at most one
+    int tooltip = -1;                        // the row that has it; at most one
+    std::vector<HighlightEntry> highlights;  // by row
     friend bool operator==(const PresentationViewState&, const PresentationViewState&) = default;
 };
 

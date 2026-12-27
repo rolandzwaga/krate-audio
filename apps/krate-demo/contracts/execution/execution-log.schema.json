@@ -221,6 +221,24 @@
         "verifiedState": { "$ref": "#/$defs/presentationView" },
         "restoredState": { "$ref": "#/$defs/presentationView" }
       }
+    },
+    "measuring": {
+      "description": "The times of the measuring of elements after the content (specs/krate-demo-phase23/spec.md FR-030). Optional: a take without a needed area has none. fixedMs: reset, entry and layout actions. ms: from the request for measure_dark to the end of the clearing. afterAction as in contracts/assembly/element-areas.schema.json. The places are in that file only.",
+      "type": "object", "additionalProperties": false, "required": ["fixedMs", "areas"],
+      "properties": {
+        "fixedMs": { "type": "number", "minimum": 0 },
+        "areas": {
+          "type": "array", "minItems": 1, "maxItems": 16,
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["elementId", "afterAction", "ms"],
+            "properties": {
+              "elementId": { "$ref": "#/$defs/elementId" },
+              "afterAction": { "type": ["integer", "null"], "minimum": 0 },
+              "ms": { "type": "number", "minimum": 0 }
+            }
+          }
+        }
+      }
     }
   },
   "allOf": [{ "$ref": "#/$defs/categoryReason" }],
@@ -258,7 +276,7 @@
               "enum": ["window_not_visible", "recorder_start_timeout", "recorder_exited", "recorder_stalled",
                 "recorder_killed", "frames_dropped", "slate_not_found", "slate_late", "content_uniform", "audio_invalid",
                 "audio_clipped", "output_unreadable", "duration_implausible", "latency_drift", "window_closed",
-                "window_resized", "window_moved", "ui_not_updating"]
+                "window_resized", "window_moved", "ui_not_updating", "element_not_measured"]
             }
           }
         },

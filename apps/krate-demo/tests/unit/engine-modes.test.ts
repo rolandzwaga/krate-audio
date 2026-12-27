@@ -282,12 +282,22 @@ describe('FR-014', () => {
 // ---- SC-024 -----------------------------------------------------------------------------------------------------------
 
 const REPLAY_KINDS = ['execution-log', 'plugin-audio', 'screen-recording'];
+/** What a segment with element areas leaves (specs/krate-demo-phase23/plan.md 3.6, PD6), in the order they are forgotten. */
+const KINDS_WITH_AREAS = ['element-areas', ...REPLAY_KINDS];
 const S2 = 'bass_morph';
 
-/** A project recorded by a complete fake run of three segments, then `s2` removed from demo.json. */
-async function projectWithOrphan(): Promise<EngineProject> {
+/** Records element areas for a segment of a project whose validation report is current. */
+async function recordAreas(project: EngineProject, key: string): Promise<void> {
+  const relative = `execution/segments/${key}/element-areas.json`;
+  fs.writeFileSync(path.join(project.dir, ...relative.split('/')), `areas of ${key}\n`);
+  await (await openProject(project.dir, { env: project.env })).record({ kind: 'element-areas', key, path: relative });
+}
+
+/** A project recorded by a complete fake run of three segments, then `s2` (with element areas or without) removed from demo.json. */
+async function projectWithOrphan(o: { readonly areas?: boolean } = {}): Promise<EngineProject> {
   const project = await buildProject();
   expect(ran(await runOn(rigOn(project))).exitCode).toBe(0);
+  if (o.areas === true) await recordAreas(project, S2);
   fs.writeFileSync(project.paths.demo, `${JSON.stringify(demoWith(['the_mass', 'glide_line']), null, 2)}\n`);
   pmSeam.forgets.length = 0;
   return project;
@@ -298,9 +308,10 @@ function s2Files(project: EngineProject): string[] {
     'execution/segments/bass_morph/execution-log.json'].map((p) => path.join(project.dir, ...p.split('/')));
 }
 
-async function expectOrphansForgotten(project: EngineProject, result: Extract<RunResult, { kind: 'ran' }>): Promise<void> {
-  expect(pmSeam.forgets).toEqual(REPLAY_KINDS.map((kind) => ({ kind, key: S2 })));
-  expect(result.record.forgotten).toEqual(REPLAY_KINDS.map((kind) => ({ kind, key: S2 })));
+async function expectOrphansForgotten(project: EngineProject, result: Extract<RunResult, { kind: 'ran' }>,
+  kinds: readonly string[] = REPLAY_KINDS): Promise<void> {
+  expect(pmSeam.forgets).toEqual(kinds.map((kind) => ({ kind, key: S2 })));
+  expect(result.record.forgotten).toEqual(kinds.map((kind) => ({ kind, key: S2 })));
   const status = await (await openProject(project.dir, { env: project.env })).status();
   expect(status.lines.filter((l) => l.key === S2)).toEqual([]);
   expect(status.lines.filter((l) => (l.reason ?? '').includes(S2))).toEqual([]);
@@ -320,6 +331,28 @@ describe('SC-024: orphan replay entries', () => {
     const result = ran(await runOn(rigOn(project), { mode: 'resume' }));
     expect(result.exitCode).toBe(0);
     await expectOrphansForgotten(project, result);
+  });
+
+  it.each(['full', 'resume'] as const)('a %s run forgets the element areas too; record and event list the four', async (mode) => {
+    const project = await projectWithOrphan({ areas: true });
+    const rig = rigOn(project);
+    const result = ran(await runOn(rig, { mode }));
+    expect(result.exitCode).toBe(0);
+    await expectOrphansForgotten(project, result, KINDS_WITH_AREAS);
+    expect(rig.events.flatMap((e) => (e.type === 'gate_passed' ? [e.forgotten] : [])))
+      .toEqual([KINDS_WITH_AREAS.map((kind) => ({ kind, key: S2 }))]);
+  });
+
+  it('resume keeps a segment whose three replay kinds are current, with element areas or without', async () => {
+    const project = await buildProject(demoWith(['the_mass', S2]));
+    expect(ran(await runOn(rigOn(project))).exitCode).toBe(0);
+    await recordAreas(project, S2);
+    pmSeam.forgets.length = 0;
+    const resumed = rigOn(project);
+    const result = ran(await runOn(resumed, { mode: 'resume' }));
+    expect(result.record.segments.map((s) => s.outcome)).toEqual(['kept', 'kept']);
+    expect(startedIds(resumed.events)).toEqual([]);
+    expect(pmSeam.forgets).toEqual([]);
   });
 
   it('dry run forgets nothing', async () => {

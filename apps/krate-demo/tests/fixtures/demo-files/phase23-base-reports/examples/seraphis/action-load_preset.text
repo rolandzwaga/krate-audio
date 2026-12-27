@@ -1,0 +1,14 @@
+krate-demo validation report: VALID (0 errors, 0 warnings, 0 review items)
+demo.json sha256 ee89d167d036a7db4ccc241431b515721fef2e881635a5e578d90ecccf37de86 (1358 bytes)
+snapshot sha256 hash-of-the-snapshot: plugin seraphis 1.1.3.1; plugin build 1.1.3.1, bundle sha256 hash-of-the-bundle
+run configuration 48000 Hz, block 256, stereo
+
+Not checked: plugin_has_no_audio_output, plugin_has_no_event_input, release_tail
+
+Outline
+segment struck_ice "Struck Ice": starts 0 ms, lasts 5000 ms
+  purpose: Load the Struck Ice preset, let it settle, then play middle C.
+  0 ms  load_preset  /segments/0/actions/0
+  0 ms  wait  /segments/0/actions/1
+  300 ms to 2800 ms  midi play_note  /segments/0/actions/2
+  300 ms  wait  /segments/0/actions/3

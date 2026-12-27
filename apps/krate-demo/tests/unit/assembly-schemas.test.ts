@@ -1,5 +1,6 @@
 // The assembly's reader and writer (specs/krate-demo-phase15/tasks.md T020; plan section 3.6): `readAssembly`,
-// `requireAssembly` and `assemblyText` (FR-021, FR-071). The problem of a publishing preset: Phase 22, T022 (FR-042).
+// `requireAssembly` and `assemblyText` (FR-021, FR-071). The problem of a publishing preset: Phase 22, T022 (FR-042); of
+// the measured areas: Phase 23, T030 (plan section 4.2).
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -7,7 +8,8 @@ import { describe, expect, it } from 'vitest';
 
 import { AssemblyError } from '../../src/assembly/errors.ts';
 import type { Assembly } from '../../src/assembly/index.ts';
-import { assemblyText, publishingPresetProblem, readAssembly, requireAssembly } from '../../src/assembly/schemas.ts';
+import { assemblyText, elementAreasProblem, publishingPresetProblem, readAssembly, requireAssembly }
+  from '../../src/assembly/schemas.ts';
 import { ASSEMBLY_PATH, writeAssemblyFolder } from '../helpers/assembly-files.ts';
 import { useTempDir } from '../helpers/temp-dir.ts';
 
@@ -156,5 +158,34 @@ describe('publishingPresetProblem', () => {
     expect(publishingPresetProblem({ schemaVersion: 2, shape: 'unknown' }))
       .toEqual({ pointer: '/schemaVersion', message: 'schemaVersion 2, this build reads 1' });
     expect(publishingPresetProblem([])).toEqual({ pointer: '', message: 'not a JSON object' });
+  });
+});
+
+describe('elementAreasProblem', () => {
+  const read = (kind: 'valid' | 'invalid', name: string): unknown => JSON.parse(fixture(kind, `element-areas-${name}.json`));
+
+  it.each(['one', 'sixteen'])('%s: none', (name) => {
+    expect(elementAreasProblem(read('valid', name))).toBeNull();
+  });
+
+  it.each([
+    ['no-areas', '/areas', 'must NOT have fewer than 1 items'],
+    ['17-areas', '/areas', 'must NOT have more than 16 items'],
+    ['width-7', '/areas/0/width', 'must be >= 8'],
+    ['height-7', '/areas/0/height', 'must be >= 8'],
+    ['after-action-negative', '/areas/0/afterAction', 'must be >= 0'],
+    ['area-missing-after-action', '/areas/0', "must have required property 'afterAction'"],
+    ['missing-recording', '', "must have required property 'recording'"],
+    ['extra-member', '/measuredAt', 'is not a known member'],
+    ['recording-extra-member', '/recording/path', 'is not a known member'],
+    ['area-extra-member', '/areas/0/shotIndex', 'is not a known member'],
+  ])('%s: %s %s', (name, pointer, message) => {
+    expect(elementAreasProblem(read('invalid', name))).toEqual({ pointer, message });
+  });
+
+  it('the version is read before any other member', () => {
+    expect(elementAreasProblem({ schemaVersion: 2, shape: 'unknown' }))
+      .toEqual({ pointer: '/schemaVersion', message: 'schemaVersion 2, this build reads 1' });
+    expect(elementAreasProblem(null)).toEqual({ pointer: '', message: 'not a JSON object' });
   });
 });

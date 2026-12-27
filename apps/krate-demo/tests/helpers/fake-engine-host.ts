@@ -18,15 +18,19 @@
 //   `editorCloseError`, and per-session baselines (`baselineBySession`);
 // - with the option `presentation`, a scripted plugin with the Presentation API per session (fake-presentation.ts,
 //   specs/krate-demo-phase12/tasks.md T023): it sees the editor open and close, and `state.reset` and `state.apply` make
-//   a new instance of it. Without the option a session's plugin has no such API (the core's default).
+//   a new instance of it. Without the option a session's plugin has no such API (the core's default);
+// - `frameSource` gives the frames of a take's video: what that plugin's measuring highlights filled while the loop ran
+//   whose WAV lies in the video's folder (specs/krate-demo-phase23/plan.md section 7.1).
 //
 // The parameter dump comes from a snapshot's adapter maps (`adapterMaps`, src/metadata/views.ts:24) and its authoring
 // facts, so the adapter's map check (src/host/adapter.ts:235-247) passes. No real process starts and nothing is written
 // outside the caller's directories. Everything here speaks semantic IDs (parameter and preset IDs); no position.
 
 import { createHash } from 'node:crypto';
+import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import type { FrameSource } from '../../src/capture/seams.ts';
 import { openHostSession } from '../../src/host/adapter.ts';
 import { systemClock } from '../../src/host/clock.ts';
 import type { Clock } from '../../src/host/clock.ts';
@@ -43,7 +47,7 @@ import type { FakeHostOptions, FakeUpload } from './fake-host-core.ts';
 import { fakeLauncher } from './fake-host-process.ts';
 import type { createFakeHostProcess } from './fake-host-process.ts';
 import { FakePresentation } from './fake-presentation.ts';
-import type { FakePresentationOptions } from './fake-presentation.ts';
+import type { FakeFilm, FakePresentationOptions, FakeVideo } from './fake-presentation.ts';
 
 /** The Profundum snapshot copy (tests/fixtures/demo-files/profundum/), the default snapshot. */
 export const PROFUNDUM_SNAPSHOT_FILE = fileURLToPath(
@@ -131,6 +135,8 @@ export interface FakeEngineHost {
   readonly sessions: readonly FakeEngineSession[];
   /** The launcher's spawn records. */
   readonly spawns: readonly { readonly exe: string; readonly args: readonly string[]; readonly env: NodeJS.ProcessEnv }[];
+  /** The frames of the takes' videos. A video in whose folder no loop of a scripted plugin wrote its WAV has none: an error. */
+  readonly frameSource: (video: FakeVideo) => FrameSource;
 }
 
 type Json = Record<string, unknown>;
@@ -273,6 +279,9 @@ class EngineSession implements FakeEngineSession {
   readonly #runTimers = new Set<unknown>();
   #run = 0;
   #accepted = 0;
+  #sampleRate = 48000;
+  /** One film per run of the loop, under the folder of its WAV. */
+  readonly #films: { readonly folder: string; readonly film: FakeFilm }[] = [];
 
   constructor(plan: Plan, index: number) {
     this.#plan = plan;
@@ -340,6 +349,12 @@ class EngineSession implements FakeEngineSession {
     return this.#values.get(id) ?? 0;
   }
 
+  /** The film of the last loop that wrote its WAV into the folder of `video`. */
+  filmOf(video: string): FakeFilm | undefined {
+    const folder = path.dirname(path.resolve(video));
+    return this.#films.findLast((f) => f.folder === folder)?.film;
+  }
+
   // ---- Dispatch -------------------------------------------------------------------------------------------------------
 
   #handle(method: string, params: Json, id: unknown): 'auto' | 'none' {
@@ -348,8 +363,15 @@ class EngineSession implements FakeEngineSession {
       case 'plugin.load':
         this.core.reply(id, this.#loadResult());
         return 'none';
+      case 'process.configure':
+        if (typeof params.sampleRate === 'number') this.#sampleRate = params.sampleRate;
+        return 'auto';
       case 'process.start': {
         this.#run += 1;
+        if (this.presentation !== null) {
+          this.#films.push({ folder: path.dirname(path.resolve(String(params.wavPath))),
+            film: this.presentation.startFilm(this.#sampleRate) });
+        }
         const startSample = typeof params.startSample === 'number' ? params.startSample : 0;
         this.core.notify('host.log', {
           event: 'start', thread: 'ui', fields: { run: this.#run, startSample, wavPath: params.wavPath },
@@ -363,6 +385,7 @@ class EngineSession implements FakeEngineSession {
         this.#sync();
         this.#releaseAndDrop();
         this.#clearRunTimers();
+        this.presentation?.stopFilm();
         return 'auto';
       case 'schedule.upload': {
         const at = this.core.uploads.length; // the core's default answer records this upload at that index
@@ -737,5 +760,12 @@ export function fakeEngineHost(options: FakeEngineHostOptions = {}): FakeEngineH
     launcher,
     sessions,
     spawns: fake.spawns,
+    frameSource: (rates) => ({
+      async *frames(video, size) {
+        const film = sessions.map((s) => s.filmOf(video)).findLast((f) => f !== undefined);
+        if (film === undefined) throw new Error(`fakeEngineHost: no loop wrote a WAV beside ${video}`);
+        yield* film.frames(rates, size);
+      },
+    }),
   };
 }

@@ -1,4 +1,7 @@
+import * as nodeFs from 'node:fs';
+
 import type { CaptureController } from '../capture/index.ts';
+import type { FrameSource } from '../capture/seams.ts';
 import { systemClock } from '../host/clock.ts';
 import type { Clock } from '../host/clock.ts';
 import type { HostAdapter, HostSessionOptions } from '../host/index.ts';
@@ -6,9 +9,10 @@ import type { NarrationImporter, NarrationTiming } from '../narration/index.ts';
 import { validateDemo } from '../validator/gate.ts';
 import type { ValidatedDemo } from '../validator/gate.ts';
 import type { ValidationReport } from '../validator/report.ts';
+import type { SegmentArea } from '../validator/semantic-shots.ts';
 import type { Warning } from './categories.ts';
 import { compile } from './compile.ts';
-import type { CompiledDemo, CompileOptions, LiveAction } from './compile.ts';
+import type { CompiledDemo, CompiledSegment, CompileOptions, LiveAction } from './compile.ts';
 import { RunControl } from './control.ts';
 import * as defaults from './defaults.ts';
 import { EngineError } from './errors.ts';
@@ -66,6 +70,29 @@ export interface EngineDeps {
   readonly createNarration: () => NarrationImporter | Promise<NarrationImporter>;
   /** Told of a warning at once, for the CLI to print (specs/krate-demo-phase14/plan.md PD3). */
   readonly onWarning?: (warning: Warning) => void;
+  /** Reads a finished recording's frames; by default the capture module's own decode (specs/krate-demo-phase23/plan.md 3.6). */
+  readonly frameSource: () => FrameSource;
+  /**
+   * What is measured after the content of a segment, by default `seg.neededAreas ?? []`. Only lane M23 gives another
+   * list; it names elements and moments and cannot change what is replayed (specs/krate-demo-phase23/plan.md PD19).
+   */
+  readonly neededAreas: (seg: CompiledSegment) => readonly SegmentArea[];
+}
+
+/**
+ * The production `frameSource`: the decode of src/capture/seams.ts, with the FFmpeg that the recorder of a run in `env`
+ * uses. Both modules are loaded at the first frame, as the seams of defaults.ts are.
+ */
+function recordedFrames(env: NodeJS.ProcessEnv): FrameSource {
+  return {
+    async *frames(video, size) {
+      const { locateTools } = await import('../capture/ffmpeg-recorder.ts');
+      const { productionSeams } = await import('../capture/seams.ts');
+      const tools = locateTools(env, nodeFs.existsSync);
+      if ('missing' in tools) throw new Error(tools.missing);
+      yield* productionSeams.frameSource(tools.ffmpeg).frames(video, size);
+    },
+  };
 }
 
 /**
@@ -94,7 +121,7 @@ export interface ExecutionEngine {
  * the active run's control and are no-ops when no run is active.
  */
 export function createExecutionEngine(deps?: Partial<EngineDeps>): ExecutionEngine {
-  const merged: EngineDeps = {
+  const merged: Omit<EngineDeps, 'frameSource'> = {
     openHost: deps?.openHost ?? defaults.openHost,
     createCapture: deps?.createCapture ?? defaults.createCapture,
     validate: deps?.validate ?? validateDemo,
@@ -102,6 +129,7 @@ export function createExecutionEngine(deps?: Partial<EngineDeps>): ExecutionEngi
     clock: deps?.clock ?? systemClock,
     fs: deps?.fs ?? nodeEngineFs,
     createNarration: deps?.createNarration ?? defaults.createNarration,
+    neededAreas: deps?.neededAreas ?? ((seg) => seg.neededAreas ?? []),
     ...(deps?.onWarning === undefined ? {} : { onWarning: deps.onWarning }),
   };
   const listenerSet = new Set<(event: RunEvent) => void>();
@@ -117,7 +145,8 @@ export function createExecutionEngine(deps?: Partial<EngineDeps>): ExecutionEngi
       try {
         // onError: runEngine wraps it to record each listener's throw as a `listener_failed` warning of the run.
         const listeners: Listeners = { listeners: listenerSet, onError: () => undefined };
-        return await runEngine(request, merged, control, listeners);
+        const frameSource = deps?.frameSource ?? (() => recordedFrames(request.env));
+        return await runEngine(request, { ...merged, frameSource }, control, listeners);
       } finally {
         active = null;
       }

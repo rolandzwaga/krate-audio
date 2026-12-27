@@ -1,7 +1,7 @@
 #pragma once
 
 // ==============================================================================
-// Presentation conformance probe: highlights (Krate Demo Phase 17, FR-027)
+// Presentation conformance probe: highlights (Krate Demo Phase 17, FR-027; Phase 23, FR-009)
 // ==============================================================================
 // The drawn highlight against the rectangle that the element shows, at every zoom step and content scale, and the rules
 // of a highlight's life. An element whose `highlight` fails is one `highlight.failed` finding with the reason, and
@@ -236,6 +236,20 @@ inline void checkDefaultStyle(ProbeRun& run, const std::string& target) {
                           });
 }
 
+/// Phase 23, FR-009: each declared style is reported by its name and lies on the element at every scale. The styles
+/// follow each other without a clearing between them.
+inline void checkEveryStyle(ProbeRun& run, const std::string& target) {
+    for (const std::string& style : run.capabilities().highlightStyles) {
+        run.client().complete(highlightRequest(target, {.style = style, .durationMs = std::nullopt}));
+        const std::optional<Presentation::HighlightState> reported = reportedHighlight(run, target);
+        run.recorder().expect("highlight.style", target, reported.has_value() && reported->style == style, [&] {
+            return std::format("a highlight with the style {} is reported with {}", style,
+                               reported.has_value() ? reported->style : "no highlight");
+        });
+        expectDrawnAtEveryScale(run, {target}, "the style " + style);
+    }
+}
+
 inline void checkReplacement(ProbeRun& run, const std::string& target) {
     constexpr std::string_view kCheck = "highlight.replaced";
     highlightPersistently(run, target);
@@ -357,9 +371,9 @@ inline void highlightsAtPlace(ProbeRun& run, std::span<const std::string> elemen
     }
 }
 
-/// Default style, replacement, expiry, clearing and the maximum, on elements of ProbeRun::workingHighlights(). Runs
-/// after a sweep, in a new editor, which it leaves open. Without enough such elements a rule makes no comparison, and
-/// the group reports it as `checks.not_run` when it is due.
+/// Default style, every declared style, replacement, expiry, clearing and the maximum, on elements of
+/// ProbeRun::workingHighlights(). Runs after a sweep, in a new editor, which it leaves open. Without enough such
+/// elements a rule makes no comparison, and the group reports it as `checks.not_run` when it is due.
 inline void highlightRules(ProbeRun& run) {
     std::vector<std::string> targets;
     run.recorder().runCheck("highlight.default_style",
@@ -382,6 +396,7 @@ inline void highlightRules(ProbeRun& run) {
         std::span<const std::string>(targets).first(std::min(most, targets.size()));
 
     checkRule("highlight.default_style", [&] { HighlightPart::checkDefaultStyle(run, target); });
+    checkRule("highlight.style", [&] { HighlightPart::checkEveryStyle(run, target); });
     checkRule("highlight.replaced", [&] { HighlightPart::checkReplacement(run, target); });
     checkRule("highlight.expired", [&] { HighlightPart::checkExpiry(run, target); });
     checkRule("highlight.cleared", [&] { HighlightPart::checkClearing(run, together); });

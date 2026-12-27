@@ -1,7 +1,7 @@
 // The error model, the retry classes and the exit code (specs/krate-demo-phase10/spec.md DS6, DS7, FR-039, FR-062,
 // FR-072; plan section 3.9 and its class table; tasks.md T012; Q1 and Q2 as ruled 2026-12-19). SC-012: every
 // FailureCategory is classified exactly once. The retry verdicts: specs/krate-demo-phase12/plan.md section 3.13 (its
-// SC-018, FR-050; tasks.md T037).
+// SC-018, FR-050; tasks.md T037). `element_not_measured`: specs/krate-demo-phase23/spec.md FR-028.
 
 import { describe, expect, it, vi } from 'vitest';
 
@@ -140,6 +140,13 @@ describe('retryClassOf (DS7, Q1)', () => {
       const f = classifyCaptureCategory(c, () => 'killed');
       expect(retryClassOf(f), c).toBe(CAPTURE_CATEGORY_CLASS[c]);
     }
+  });
+
+  it('element_not_measured is a reason of the engine, not a capture category, and is retried', () => {
+    const f: SegmentFailure = { category: 'capture_failed', reason: 'element_not_measured', ...at };
+    expect(Object.keys(CAPTURE_CATEGORY_CLASS)).not.toContain(f.reason);
+    expect(retryClassOf(f)).toBe('retried');
+    expect(retryVerdictOf(f)).toBe('retry');
   });
 
   it('an engine_defect segment counts toward exit 4 like action_failed', () => {

@@ -4,6 +4,8 @@
 
 #include "presentation/helper/presentation_view_state.h"
 
+#include "presentation/helper/presentation_highlight_styles.h"
+
 #include <algorithm>
 #include <optional>
 #include <span>
@@ -52,7 +54,7 @@ PresentationViewState defaultViewState(const ElementModel& model) {
     for (const std::size_t panel : model.panels()) {
         view.expanded.push_back(model.rows()[panel].expandedByDefault);
     }
-    view.highlights.assign(model.rows().size(), HighlightMark::None);
+    view.highlights.assign(model.rows().size(), HighlightEntry{});
     return view;
 }
 
@@ -98,8 +100,9 @@ ElementState elementStateOf(const ElementModel& model, std::size_t element, cons
     } else if (type == ElementType::Popup) {
         state.open = std::cmp_equal(view.openPopup, element);
     }
-    if (const HighlightMark mark = view.highlights[element]; mark != HighlightMark::None) {
-        state.highlighted = HighlightState{.style = "demo_focus", .persistent = mark == HighlightMark::Persistent};
+    if (const HighlightEntry entry = view.highlights[element]; entry.mark != HighlightMark::None) {
+        state.highlighted = HighlightState{.style = std::string(highlightStyles()[entry.style].name),
+                                           .persistent = entry.mark == HighlightMark::Persistent};
     }
     return state;
 }

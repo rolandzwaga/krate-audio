@@ -1632,7 +1632,8 @@ Measurable outcomes (for SCs), the render half of plan §19.4:
 - The same project gives the same assembly configuration, and two renders are structurally equal.
 
 Does NOT: add control highlights drawn by the compositor, zooms, callouts, branded templates, overlays, side-by-side
-comparisons, thumbnails or other aspect ratios (Phases 22, 23).
+comparisons, thumbnails or other aspect ratios (Phases 22, 23). Changed by Phase 23 FR-069: the plugin alone draws a
+highlight, and the compositor never does.
 
 Needs from the user: FFmpeg installed.
 
@@ -2139,7 +2140,7 @@ and the files are disjoint; heavy jobs (builds, gates, recordings) still run one
 |---|---|---|
 | Pitch bend, modulation wheel, sustain pedal, aftertouch, program change, MIDI CC mappings (plan §7.5) | 25 | "Possible later actions" |
 | The six other demo formats (plan §9.4) | 22 | "The first prototype should produce one short feature walkthrough, not all formats" |
-| Animated control highlights by the compositor, cropping / zooming, callout labels, branded intro / outro templates, waveform or spectrum overlays, side-by-side comparisons (plan §14) | 23 | "Later enhancements"; not a prerequisite for the first version |
+| Animated control highlights by the compositor, cropping / zooming, callout labels, branded intro / outro templates, waveform or spectrum overlays, side-by-side comparisons (plan §14) | 23 | "Later enhancements"; not a prerequisite for the first version. Changed by Phase 23 FR-069: the plugin alone draws a highlight, and the compositor never does |
 | Automatically generated thumbnails, multiple aspect ratios (plan §14) | 22 | "Later enhancements" |
 | A graphical project editor (plan §15) | 24 | A CLI is sufficient for the first prototype |
 | A second plugin and the rest of the portfolio (plan §21) | 18, 19, 20 | The first version proves the workflow with one instrument |

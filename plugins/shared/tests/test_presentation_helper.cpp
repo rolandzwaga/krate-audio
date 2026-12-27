@@ -428,7 +428,7 @@ struct BaseClause {
         }
     }
     std::sort(views.begin(), views.end());
-    if (views != Strings{"PresentationHighlightView", "PresentationTooltipView"}) {
+    if (views != Strings{"PresentationHighlightView", "PresentationShadeView", "PresentationTooltipView"}) {
         std::string text = "the view classes are:";
         for (const std::string& view : views) {
             text += " " + view;
@@ -712,6 +712,7 @@ TEST_CASE("Shared_PresentationTableShapes", "[presentation][helper]") {
 
 TEST_CASE("Shared_PresentationHelperViewRoster", "[presentation][helper]") {
     const std::string highlight = "class PresentationHighlightView final : public VSTGUI::CView {};\n";
+    const std::string shade = "class PresentationShadeView final : public VSTGUI::CView {};\n";
     const std::string tooltip = "class PresentationTooltipView final : public VSTGUI::CView {};\n";
     const std::string others =
         "class Menus final : public VSTGUI::OptionMenuListenerAdapter {};\n"
@@ -724,25 +725,32 @@ TEST_CASE("Shared_PresentationHelperViewRoster", "[presentation][helper]") {
         "const char* const kText = \"class Prose : public VSTGUI::CView {\";\n";
 
     // The control: a problem below comes from the seed and not from the text around it.
-    REQUIRE(rosterProblems({highlight, tooltip, others}) == none());
+    REQUIRE(rosterProblems({highlight, shade, tooltip, others}) == none());
 
-    SECTION("a third view class is reported") {
-        const Strings expected{"the view classes are: PresentationHighlightView PresentationTooltipView Third"};
-        CHECK(rosterProblems({highlight, tooltip, others, "class Third : public VSTGUI::CView {};\n"}) == expected);
+    SECTION("a fourth view class is reported") {
+        const Strings expected{
+            "the view classes are: PresentationHighlightView PresentationShadeView PresentationTooltipView Third"};
+        CHECK(rosterProblems({highlight, shade, tooltip, others, "class Third : public VSTGUI::CView {};\n"}) ==
+              expected);
         const std::string secondBase =
             "struct Third\n    : public VSTGUI::OptionMenuListenerAdapter,\n      VSTGUI::CView\n{};\n";
-        CHECK(rosterProblems({highlight, tooltip, others, secondBase}) == expected);
+        CHECK(rosterProblems({highlight, shade, tooltip, others, secondBase}) == expected);
     }
 
     SECTION("a missing view class is reported") {
-        CHECK(rosterProblems({highlight, others}) == Strings{"the view classes are: PresentationHighlightView"});
-        CHECK(rosterProblems({tooltip, others}) == Strings{"the view classes are: PresentationTooltipView"});
+        CHECK(rosterProblems({highlight, shade, others}) ==
+              Strings{"the view classes are: PresentationHighlightView PresentationShadeView"});
+        CHECK(rosterProblems({highlight, tooltip, others}) ==
+              Strings{"the view classes are: PresentationHighlightView PresentationTooltipView"});
+        CHECK(rosterProblems({shade, tooltip, others}) ==
+              Strings{"the view classes are: PresentationShadeView PresentationTooltipView"});
     }
 
     SECTION("another base is reported") {
-        CHECK(rosterProblems({highlight, tooltip, others, "class Box : public VSTGUI::CViewContainer {};\n"}) ==
+        CHECK(rosterProblems({highlight, shade, tooltip, others, "class Box : public VSTGUI::CViewContainer {};\n"}) ==
               Strings{"Box has the base VSTGUI::CViewContainer"});
-        CHECK(rosterProblems({highlight, tooltip, others, "class Glow : public PresentationHighlightView {};\n"}) ==
+        const std::string derived = "class Glow : public PresentationHighlightView {};\n";
+        CHECK(rosterProblems({highlight, shade, tooltip, others, derived}) ==
               Strings{"Glow has the base PresentationHighlightView"});
     }
 

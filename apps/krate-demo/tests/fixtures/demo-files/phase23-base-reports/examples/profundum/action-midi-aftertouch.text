@@ -1,0 +1,16 @@
+krate-demo validation report: VALID (0 errors, 0 warnings, 0 review items)
+demo.json sha256 6e56e8e48ff36df343c114f637a0878fec55956e9f9469813a90e2ea410a76eb (1551 bytes)
+snapshot sha256 hash-of-the-snapshot: plugin profundum 1.1.3.1; plugin build 1.1.3.1, bundle sha256 hash-of-the-bundle
+run configuration 48000 Hz, block 256, stereo
+
+Not checked: plugin_has_no_audio_output, plugin_has_no_event_input, release_tail
+
+Outline
+segment press_in "Pressure adds Mass": starts 0 ms, lasts 5500 ms
+  purpose: Press into a held low C, so that the channel pressure adds to Mass, and let go again.
+  0 ms to 3500 ms  midi play_note  /segments/0/actions/0
+  0 ms  wait  /segments/0/actions/1
+  1000 ms to 1500 ms  midi aftertouch  /segments/0/actions/2
+  1000 ms  wait  /segments/0/actions/3
+  2500 ms to 3000 ms  midi aftertouch  /segments/0/actions/4
+  2500 ms  wait  /segments/0/actions/5

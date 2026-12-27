@@ -1,0 +1,15 @@
+krate-demo validation report: VALID (0 errors, 0 warnings, 0 review items)
+demo.json sha256 8f3b10b3a3884dd92d40ef49e5baa8d19628e3d9af1a136ddd8cdb8ccb75836e (1691 bytes)
+snapshot sha256 hash-of-the-snapshot: plugin seraphis 1.1.3.1; plugin build 1.1.3.1, bundle sha256 hash-of-the-bundle
+run configuration 48000 Hz, block 256, stereo
+
+Not checked: plugin_has_no_audio_output, plugin_has_no_event_input, release_tail
+
+Outline
+segment atmos_in_the_drawer "The Atmos page in the drawer": starts 0 ms, lasts 6500 ms
+  purpose: Start on the Atmos page with the drawer collapsed, expand the drawer, because a page shows only while it is open, and point at Atmos Level.
+  0 ms  wait  /segments/0/actions/0
+  1000 ms  presentation expand  /segments/0/actions/1
+  1000 ms  wait  /segments/0/actions/2
+  2000 ms  presentation highlight  /segments/0/actions/3
+  2000 ms  wait  /segments/0/actions/4

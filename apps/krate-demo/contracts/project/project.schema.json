@@ -18,11 +18,11 @@
   },
   "$defs": {
     "kind": { "enum": ["demo-file", "plugin-metadata", "plugin-build", "validation-report", "execution-log",
-      "screen-recording", "plugin-audio", "voice-audio", "narration-track", "subtitles", "assembly-config", "final-video",
+      "screen-recording", "plugin-audio", "element-areas", "voice-audio", "narration-track", "subtitles", "assembly-config",
+      "final-video", "published-assembly", "published-subtitles", "published-thumbnail", "published-video"] },
+    "keyedKind": { "enum": ["execution-log", "screen-recording", "plugin-audio", "element-areas", "voice-audio",
       "published-assembly", "published-subtitles", "published-thumbnail", "published-video"] },
-    "keyedKind": { "enum": ["execution-log", "screen-recording", "plugin-audio", "voice-audio",
-      "published-assembly", "published-subtitles", "published-thumbnail", "published-video"] },
-    "replayKind": { "enum": ["execution-log", "screen-recording", "plugin-audio"] },
+    "replayKind": { "enum": ["execution-log", "screen-recording", "plugin-audio", "element-areas"] },
     "key": {
       "type": "string",
       "pattern": "^(?!(?:[Cc][Oo][Nn]|[Pp][Rr][Nn]|[Aa][Uu][Xx]|[Nn][Uu][Ll]|[Cc][Oo][Mm][1-9]|[Ll][Pp][Tt][1-9])(?:\\.|$))[A-Za-z0-9][A-Za-z0-9._-]{0,63}(?<!\\.)$"

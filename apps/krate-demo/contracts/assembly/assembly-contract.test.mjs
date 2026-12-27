@@ -1,8 +1,8 @@
 // The assembly contracts (Krate Demo Phase 15, T010): specs/krate-demo-phase15/spec.md SC-008, FR-020, FR-021, FR-023,
 // FR-035 (the schema's barrier) and FR-058 to FR-060; plan specs/krate-demo-phase15/plan.md sections 4.1 and 4.2.
-// Three schemas: render-configuration (fixtures named configuration-*), assembly (fixtures named assembly-*) and, since
-// Phase 22 (T022; spec FR-040 to FR-042, SC-017), publishing-preset (fixtures named preset-*; its valid documents are
-// the shipped publishing/*.json). Every fixtures/valid/*.json passes its schema. Every fixtures/invalid/*.json fails
+// Four schemas: render-configuration (fixtures named configuration-*), assembly (fixtures named assembly-*), since
+// Phase 22 (T022; spec FR-040 to FR-042, SC-017) publishing-preset (fixtures named preset-*; its valid documents are
+// the shipped publishing/*.json) and, since Phase 23 (T030; plan section 4.2), element-areas (named element-areas-*). Every fixtures/valid/*.json passes its schema. Every fixtures/invalid/*.json fails
 // with exactly the [keyword, instancePath] pairs fixtures/invalid/index.json names for it.
 // Run, no network: npm run test:contracts (from apps/krate-demo).
 // Built-ins only (node:test, node:assert/strict, node:fs, node:path, node:module) and the package's own Ajv.
@@ -23,6 +23,7 @@ const SCHEMAS = {
   configuration: { file: 'render-configuration.schema.json', id: 'urn:krate-demo:render-configuration:v1' },
   assembly: { file: 'assembly.schema.json', id: 'urn:krate-demo:assembly:v1' },
   preset: { file: 'publishing-preset.schema.json', id: 'urn:krate-demo:publishing-preset:v1' },
+  element: { file: 'element-areas.schema.json', id: 'urn:krate-demo:element-areas:v1' },
 };
 
 const VALID_FILES = [
@@ -33,8 +34,9 @@ const VALID_FILES = [
   'configuration-frame-rate-30.json', 'configuration-frame-rate-60.json',
   'configuration-full.json',
   'configuration-size-1280x720.json', 'configuration-size-1920x1080.json', 'configuration-size-2560x1440.json',
+  'element-areas-one.json', 'element-areas-sixteen.json',
 ];
-const INVALID_COUNT = 89;
+const INVALID_COUNT = 101;
 
 /** The application's presets, one file per destination (Phase 22 FR-041). */
 const PUBLISHING_DIR = path.join(CONTRACTS_DIR, '..', 'publishing');
@@ -73,13 +75,14 @@ function sortPairs(pairs) {
 }
 
 let ajv;
-/** A schema's validator. The other two refer to the render configuration, so all are in one instance. */
+/** A schema's validator. The schemas refer to each other, so all are in one instance. */
 function validator(name) {
   if (ajv === undefined) {
     ajv = new Ajv2020({ strict: true, allErrors: true });
     ajv.addSchema(readSchema('configuration'));
     ajv.addSchema(readSchema('assembly'));
     ajv.addSchema(readSchema('preset'));
+    ajv.addSchema(readSchema('element'));
   }
   return ajv.getSchema(SCHEMAS[name].id);
 }
@@ -141,6 +144,25 @@ test('publishing-preset.schema.json: every member but source.note is required', 
     const optional = at === '#/properties/source' ? ['note'] : [];
     assert.deepEqual([...schema.required, ...optional].sort(), Object.keys(schema.properties).sort(), at);
   }
+});
+
+test('element-areas.schema.json: every member is required', () => {
+  const objects = objectSchemas(readSchema('element'));
+  assert.deepEqual(objects.map(([at]) => at), ['#', '#/properties/recording', '#/properties/areas/items']);
+  for (const [at, schema] of objects) assert.deepEqual([...schema.required].sort(), Object.keys(schema.properties).sort(), at);
+});
+
+test('an area\'s elementId is the Presentation API\'s', () => {
+  const common = readJson(path.join(CONTRACTS_DIR, 'presentation', 'common.schema.json'));
+  assert.deepEqual(readSchema('element').$defs.elementId, common.$defs.elementId);
+});
+
+test('element-areas-one.json has 1 area, element-areas-sixteen.json 16; afterAction null and 0, sides of 8', () => {
+  const [one, sixteen] = ['one', 'sixteen'].map((name) => readValid(`element-areas-${name}.json`).areas);
+  assert.deepEqual(one.map((area) => area.afterAction), [null]);
+  assert.equal(sixteen.length, 16);
+  for (const afterAction of [null, 0]) assert.ok(sixteen.some((area) => area.afterAction === afterAction));
+  assert.ok(sixteen.some((area) => area.width === 8 && area.height === 8));
 });
 
 test('the assembly\'s settings are every member of the render configuration', () => {

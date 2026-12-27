@@ -1,0 +1,7 @@
+1
+00:00:02,800 --> 00:00:05,400
+This is the text of dark.
+
+2
+00:00:05,900 --> 00:00:07,000
+This is the text of bright.

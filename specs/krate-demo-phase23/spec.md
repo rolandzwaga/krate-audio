@@ -169,7 +169,8 @@ the screen. The existing `shots` member of the demo file, which was only a note 
 - **FR-004.** Frame, halo and darkening MUST follow the element at every step of the editor zoom and every content scale, without a new request,
   as the frame does today (`presentation_editor.cpp:96`). [R :1925]
 - **FR-005.** With several highlights of look A at once, the area outside is darkened once, and each highlighted element stays clear. An open
-  menu, the tooltip and the preset browser stay above every highlight, as today (`presentation_editor.cpp:136`).
+  menu, the tooltip and the preset browser stay above every highlight, as today (`presentation_editor.cpp:136`). The darkening is there only while at
+  least one highlighted element of look A shows.
 - **FR-006.** A highlight MUST take no mouse event and change no parameter and no state byte. After it is cleared and after a reset, also in the
   middle of its movement, no highlight view is left and the tick redraws nothing for it. The helper's tick itself goes on while the editor is open. After
   the editor closes there is no view and no tick.
@@ -273,7 +274,8 @@ the screen. The existing `shots` member of the demo file, which was only a note 
   the shot's start (or the entry state). Two shots with the same pair need one area. No area shot: no measuring, and the take runs exactly as today.
 - **FR-025.** Measuring MUST take place after the end of the content and before the settle time and the closing slate. `finish` already allows a
   later slate (`src/capture/controller.ts:319`, step 1 of `finish`, A-11), so the two window measurements and both slates still enclose
-  every frame that is read. No note may sound because of it, and no parameter is written.
+  every frame that is read. The closing slate comes at least the settle time after the last clearing. No note may sound because of it, and no
+  parameter is written.
   - The take's check for frames of one single colour (`content_uniform`, `src/capture/verify.ts:443-446`) MUST leave out the frames of the
     measuring, because a filled element as large as the editor gives such frames. The engine passes the measuring's range of samples to
     `finish`. Every other frame between the slates is checked as today, and the capture record's schema does not change.
@@ -330,7 +332,8 @@ the screen. The existing `shots` member of the demo file, which was only a note 
   jitter: the view never moves against its direction. (`zoompan` with its whole-pixel positions does not meet this; `perspective` does.) The computed
   place follows from the area, and a wrong pixel in the area is multiplied by the enlargement. So the area itself MUST be exact for
   edges that lie on whole recorded pixels (SC-006, SC-037). It can be: the recording is lossless with full colour resolution
-  (`src/capture/ffmpeg-recorder.ts:144`).
+  (`src/capture/ffmpeg-recorder.ts:144`). The assembly states the view in effect, whose edges may lie up to half a video pixel from the one of
+  FR-034; the 2 px are measured against FR-034.
 - **FR-037.** A held frame inside a zoom (time added for the voice) MUST show the same view as the frames around it, and a movement goes on over it.
 - **FR-038.** When the computed view covers more than 90 % of the recording, the shot has no useful effect. The command MUST print a warning that
   names it, and show the whole picture.
@@ -342,24 +345,31 @@ the screen. The existing `shots` member of the demo file, which was only a note 
 
 ### E. Callouts
 
-- **FR-039.** A `callout` MUST draw the text in a box with a line of 3 design pixels from the box to the edge of the element, for the length of the shot, with a
-  fade of 150 ms at both ends. The font is P15's; the size is 34 design pixels, white on a dark box.
+- **FR-039.** A `callout` MUST draw the text in a box with a line of 3 design pixels from the box to the edge of the element, for the length of the shot,
+  except as FR-043 says, with a fade of 150 ms at both ends. The font is P15's; the size is 34 design pixels, white on a dark box.
 - **FR-040.** The text has 1 to 60 characters. It is cleaned as P15 cleans titles, broken into at most two lines, and refused by
-  the validator (`schema_violation` for the length) or by the existing text error when a line cannot fit.
+  the validator (`schema_violation` for the length). A text of 60 characters always fits: two lines of at most 32 characters, and a longer word is cut.
 - **FR-041.** Box and line MUST lie inside the canvas, outside the title band and the subtitle band. A callout MUST NOT cover the element it names, in any case. The
   box is placed right, left, above or below the element, the first that fits, 24 design pixels away. It MAY cover other parts of the plugin's
   picture. That holds for the time of the shot. This changes P15 FR-066 and P22 FR-058, for callouts only (Q1, FR-068). A title or a subtitle still covers nothing.
+  On an upright canvas box and line lie in that same area, between the two bands. [FR-048]
 - **FR-042.** When no side fits, the box lies at the lower edge of the picture without a line, if it covers no part of the element there.
   Otherwise no box is drawn. In both cases the command prints a warning that names the shot.
-- **FR-043.** During a zoom the callout MUST point to the element's place in the zoomed picture. While the view moves, no callout is drawn.
+- **FR-043.** During a zoom the callout MUST point to the element's place in the zoomed picture. While the view moves, or the picture
+  changes size for a strip (FR-044), no callout is drawn.
 
 ### F. Waveform and spectrum
 
 - **FR-044.** During a `waveform` or `spectrum` shot a strip of 140 design pixels MUST lie below the picture, 20 design pixels away, as wide as the
   picture. The picture is made smaller, whole and in its own proportions, so that both fit where the picture was; the half steps of P15 DS7 do not
-  apply. It changes size in 400 ms at both ends. On an upright canvas with free space the picture keeps its size.
+  apply. It changes size in 400 ms at both ends. The strip lies at its final place for the whole shot. While the picture changes size, it shows only
+  its rows that are at least 20 design pixels below the picture's lower edge: none in the first frames, then more, and all 140 when the picture has
+  its reduced size. The same backwards at the end. On an upright canvas with at least 160 design pixels free below the subtitle band, the strip lies
+  20 design pixels below that band, the picture keeps its size, and all rows show for the whole shot. On every other canvas, the square one included,
+  the picture gets smaller inside the place that it has without the strip.
 - **FR-045.** The strip MUST show the plugin's own sound of this segment, not the voice, and without the lowering under the voice. It is scaled
-  once for the segment, so that its loudest moment uses 90 % of the height. A silent plugin sound shows an empty strip and is no error.
+  once for the segment, so that its loudest moment uses 90 % of the height. For `waveform` the loudest moment is the largest absolute sample, for
+  `spectrum` the highest column. A silent plugin sound shows an empty strip and is no error.
 - **FR-046.** Strip and sound MUST match within 70 ms. A stretch of held picture shows what is heard at that time.
 - **FR-070.** At each frame the strip MUST show the sound of that instant only, like an oscilloscope: the waveform of about the last 50 ms
   (proposal). It MUST NOT show a moving history, the whole shot's waveform or a sound that has not been heard yet. It is empty as soon as
@@ -369,7 +379,8 @@ the screen. The existing `shots` member of the demo file, which was only a note 
 ### G. Before and after
 
 - **FR-048.** A `comparison` MUST show two pictures of equal size: "before", the held frame of `beforeMarker`, and "after", the running
-  recording. On a wide canvas before is left and after is right; on an upright canvas before is above. Both lie in the picture's area, 32 design pixels apart.
+  recording. Before is left and after is right on every canvas. Both lie in the picture's area, 32 design pixels apart. On an upright canvas that area
+  is as wide as the canvas and as high as the picture is without the shot.
 - **FR-049.** With `elementId` both pictures show the element as FR-034 defines the view, each from its own area. Without it both
   show the whole recording.
 - **FR-050.** Above each picture stands its label: `beforeLabel` and `afterLabel`, else "Before" and "After", 1 to 24 characters. A label
@@ -387,7 +398,7 @@ the screen. The existing `shots` member of the demo file, which was only a note 
   the list of the shipped ones.
 - **FR-054.** A template is data with a versioned schema. No source file under `src/` may name a plugin or a shipped template. The logo is a named, hashed input of
   the video, so a changed logo makes the video stale.
-- **FR-055.** On an upright canvas the card uses the same parts, sized by the canvas's width.
+- **FR-055.** On an upright canvas the card uses the same parts, sized by the canvas's width. The thumbnail of P22 FR-061 shows no shot and no template.
 
 ### I. Rules for all parts
 
@@ -675,10 +686,13 @@ No agent of the build stage runs any of them, and none is in a gate. Each is a s
 | `contracts/assembly/render-configuration.schema.json` | 1, stays | optional `template` | the user | `readRenderConfiguration` |
 | `contracts/assembly/card-template.schema.json` | 1, **new** (`urn:krate-demo:card-template:v1`) | the files in `branding/` | this repository | `preview`, `export`, `status` |
 | `contracts/project/project.schema.json` | 1, stays | the kind `element-areas` and the demo-file part `shots` (:20, :47) | the project manager | as today; an older build refuses a manifest that has them |
+| `contracts/execution/execution-log.schema.json` | 1, stays | the optional member `measuring` (FR-030) and the reason `element_not_measured` (FR-028) | the engine | `readExecutionLog`, as today |
+| `contracts/execution/run-record.schema.json` | 1, stays | the reason `element_not_measured`; `element-areas` among the kinds that a run can forget | the engine | `readRunRecord`, as today |
+| `contracts/execution/run-event.schema.json` | 1, stays | `element-areas` among the kinds that a run can forget | the engine | `parseRunEvent`, as today |
 | `specs/krate-demo/contracts/presentation-api.md` | stays | the paragraph and the sentence of FR-062 | the plugins | the conformance probe |
 
-The host protocol, the capture record and the run configuration do not change. The execution log changes only if the plan needs a new reason for FR-028;
-it gets no place.
+The host protocol, the capture record and the run configuration do not change. The execution log gets the optional member
+`measuring` (FR-030) and the reason `element_not_measured` (FR-028); it gets no place.
 
 ## Safety
 

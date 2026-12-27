@@ -1,11 +1,11 @@
 // The artifact kinds and the rules table (plan §3.2.1; FR-020 paths, FR-046 inputs, FR-100). Phase 4's FR-099 is
 // closed by Phase 6 (specs/krate-demo-phase6/spec.md DS9, FR-053; plan PD4): the replay rows read the snapshot's
 // replay-map part. Phase 22 (specs/krate-demo-phase22/spec.md DS10; plan 3.9): the four files of a preset export, keyed
-// by the preset.
+// by the preset. Phase 23 (specs/krate-demo-phase23/plan.md 3.7, PD6): element-areas, which a segment may do without.
 
 export const ARTIFACT_KINDS = [
   'demo-file', 'plugin-metadata', 'plugin-build', 'validation-report', 'execution-log', 'screen-recording',
-  'plugin-audio', 'voice-audio', 'narration-track', 'subtitles', 'assembly-config', 'final-video',
+  'plugin-audio', 'element-areas', 'voice-audio', 'narration-track', 'subtitles', 'assembly-config', 'final-video',
   'published-assembly', 'published-subtitles', 'published-thumbnail', 'published-video',
 ] as const;
 export type ArtifactKind = (typeof ARTIFACT_KINDS)[number];
@@ -37,13 +37,14 @@ export interface KindRule {
   readonly pathTemplate: string; // '<key>' is replaced by the entry's key
   readonly inputs: readonly RuleInput[]; // FR-046 order: the order of first-problem search (FR-049)
   readonly replay: boolean; // gated by a current validation report (FR-100)
+  readonly optional?: true; // a key may have no entry: `status` prints no not-recorded line for it
 }
 
 const whole = (kind: ArtifactKind): RuleInput => ({ type: 'whole', kind });
 const set = (kind: ArtifactKind): RuleInput => ({ type: 'set', kind });
 const part = (name: PartName): RuleInput => ({ type: 'part', part: name });
 
-// The three replay rows read their segment's actions, the snapshot's replay-map part (the parameter map, the preset
+// The four replay rows read their segment's actions, the snapshot's replay-map part (the parameter map, the preset
 // map and the pattern events, DS9) and the build; a snapshot change outside that part leaves them current (FR-054).
 const REPLAY_INPUTS: readonly RuleInput[] = [part('segment-replay'), part('replay-map'), whole('plugin-build')];
 
@@ -103,6 +104,14 @@ export const KIND_RULES: readonly KindRule[] = [
     pathTemplate: 'media/segments/<key>/plugin-audio.wav',
     inputs: REPLAY_INPUTS,
     replay: true,
+  },
+  {
+    kind: 'element-areas',
+    keyedBy: 'demo-segment',
+    pathTemplate: 'execution/segments/<key>/element-areas.json',
+    inputs: REPLAY_INPUTS,
+    replay: true,
+    optional: true,
   },
   {
     kind: 'voice-audio',

@@ -360,10 +360,10 @@ function attemptProblems(project) {
 
 async function artifactProblems(project) {
   const { lines } = await (await app.openProject(project)).status();
-  return app.KIND_RULES.flatMap(({ kind, keyedBy }) => {
+  return app.KIND_RULES.flatMap(({ kind, keyedBy, optional }) => {
     const own = lines.filter((l) => l.kind === kind);
-    // The files of a preset export (Phase 22) exist only after one.
-    if (own.length === 0) return keyedBy === 'publishing-preset' ? [] : [`${kind}: none`];
+    // The files of a preset export (Phase 22) exist only after one, those of an optional kind (Phase 23) only when needed.
+    if (own.length === 0) return keyedBy === 'publishing-preset' || optional === true ? [] : [`${kind}: none`];
     return own.filter((l) => l.state !== 'current')
       .map(({ key, state, reason }) => `${kind}${key === undefined ? '' : `:${key}`}: ${state}${reason === undefined ? '' : ` (${reason})`}`);
   });

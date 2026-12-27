@@ -7,6 +7,7 @@
 // `take.paths.record` through `writeCaptureRecord`, so each one passes the capture-record schema. Records are built on
 // the Phase 9 valid fixtures (contracts/capture/fixtures/valid/) with the take's id, outcome, category, failures,
 // checks, files, content, markers and the preflight warnings set. No recorder, no tool and no window is involved.
+// A content's `measuring` (specs/krate-demo-phase23/plan.md section 3.6) is in `calls` only, as no record holds it.
 
 import { createHash } from 'node:crypto';
 import * as fs from 'node:fs';
@@ -17,6 +18,7 @@ import { writeCaptureRecord } from '../../src/capture/record.ts';
 import type { CaptureEvent, CaptureRecord, CaptureStatus, CheckName, FailureCategory, PreflightResult, RecordCheck,
   RecordFile, TakeContent, TakeRequest, TakeStarted, TakeState } from '../../src/capture/types.ts';
 import type { Clock } from '../../src/host/clock.ts';
+import type { FakeVideo } from './fake-presentation.ts';
 
 /** How one take (one `start` call) goes. */
 export interface AttemptScript {
@@ -71,6 +73,11 @@ function template(name: string): CaptureRecord {
 
 const COMPLETED = template('completed');
 const NOT_STARTED = template('failed-before-start');
+
+/** What every record of the fake says of its video: the rate of its frames and their offset from the samples. */
+export const SCRIPTED_VIDEO: FakeVideo = {
+  frameRate: COMPLETED.configuration.frameRate, offsetMs: COMPLETED.latency?.preRollOffsetMs ?? 0,
+};
 
 /** Content starts this long after the loop: the default pre-roll lead, hold and settle (500 ms each, FR-021). */
 const CONTENT_LEAD_MS = 1500;

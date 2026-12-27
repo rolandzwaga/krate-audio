@@ -110,7 +110,7 @@ function fillRecord(draft: RunRecordDraft): void {
 const SEGMENT_EVENTS: readonly RunEventInput[] = [
   { type: 'run_started', mode: 'full', segmentIds: ['intro'], dryRun: false, pid: 4242 },
   { type: 'gate_passed', demoSha256: SHA_A, runConfigurationSha256: SHA_B,
-    forgotten: [{ kind: 'execution-log', key: 'old' }] },
+    forgotten: [{ kind: 'element-areas', key: 'old' }, { kind: 'execution-log', key: 'old' }] },
   { type: 'host_started', hostSessionNumber: 1, recordDir: `execution/runs/${RUN_ID}/host-1` },
   { type: 'segment_started', segmentId: 'intro', segmentIndex: 0, attemptId: `${RUN_ID}-0-1`, attempt: 1 },
   { type: 'entry_applied', segmentId: 'intro', attemptId: `${RUN_ID}-0-1`, entryStateSha256: SHA_A,

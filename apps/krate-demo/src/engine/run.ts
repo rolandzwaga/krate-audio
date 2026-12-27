@@ -39,8 +39,11 @@ import { openSession, runSegmentWithRetries } from './segment.ts';
 import type { RunContext, SegmentRunResult, SessionHandle } from './segment.ts';
 import { clearingActionOf } from './start-values.ts';
 
-/** The replay kinds a segment's triple is recorded as (DS13), in the order FR-070 forgets them. */
+/** The replay kinds a segment's triple is recorded as (DS13). All three must be current for a segment to be kept. */
 const REPLAY_KINDS: readonly ArtifactKind[] = ['execution-log', 'plugin-audio', 'screen-recording'];
+
+/** What FR-070 forgets of a removed segment: the triple, and its element areas when it has any (Phase 23 PD6). */
+const FORGOTTEN_KINDS = ['element-areas', 'execution-log', 'plugin-audio', 'screen-recording'] as const;
 
 /** What the loaded plugin says of its presentation. */
 interface LivePresentation {
@@ -492,11 +495,13 @@ function ids(compiled: CompiledDemo): ReadonlySet<string> {
   return new Set(compiled.segments.map((s) => s.id));
 }
 
-/** Step 12 (FR-070): every replay entry whose key is no segment id, forgotten in kind-then-key order. */
+/** Step 12 (FR-070): every entry of FORGOTTEN_KINDS whose key is no segment id, forgotten in kind-then-key order. */
 async function forgetOrphans(run: LockedRun, pm: ProjectManager, segmentIds: ReadonlySet<string>): Promise<RunStop | null> {
   const orphans = pm.entries()
-    .flatMap((e) => (REPLAY_KINDS.includes(e.kind) && e.key !== undefined && !segmentIds.has(e.key)
-      ? [{ kind: e.kind as 'execution-log' | 'plugin-audio' | 'screen-recording', key: e.key }] : []))
+    .flatMap(({ kind: recorded, key }) => {
+      const kind = FORGOTTEN_KINDS.find((k) => k === recorded);
+      return kind !== undefined && key !== undefined && !segmentIds.has(key) ? [{ kind, key }] : [];
+    })
     .sort((a, b) => (a.kind === b.kind ? a.key.localeCompare(b.key) : a.kind.localeCompare(b.kind)));
   const forgotten: typeof orphans = [];
   let stop: RunStop | null = null;

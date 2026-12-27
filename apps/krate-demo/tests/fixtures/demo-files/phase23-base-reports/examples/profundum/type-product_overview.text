@@ -1,0 +1,39 @@
+krate-demo validation report: VALID (0 errors, 0 warnings, 0 review items)
+demo.json sha256 b96acdccc7faf73b193f8639538802273b8736d16b206caf46a2ade75e882b2c (9363 bytes)
+snapshot sha256 hash-of-the-snapshot: plugin profundum 1.1.3.1; plugin build 1.1.3.1, bundle sha256 hash-of-the-bundle
+run configuration 48000 Hz, block 256, stereo
+
+Not checked: plugin_has_no_audio_output, plugin_has_no_event_input, release_tail
+
+Outline
+segment opening "A mass bass instrument": starts 0 ms, lasts 8500 ms
+  purpose: Say what Profundum is for over its default sound, a short line in the low octave.
+  0 ms to 2000 ms  midi play_pattern  /segments/0/actions/0
+  0 ms  wait  /segments/0/actions/1
+  2000 ms to 4000 ms  midi play_pattern  /segments/0/actions/2
+  2000 ms  wait  /segments/0/actions/3
+segment highlight_sub "A soft, weighty sub": starts 8500 ms, lasts 7000 ms
+  purpose: Let one low C of the Rounded Weight preset show the sub.
+  0 ms to 5000 ms  midi play_pattern  /segments/1/actions/0
+  0 ms  wait  /segments/1/actions/1
+segment highlight_morph "From sub to growl": starts 15500 ms, lasts 8500 ms
+  purpose: Carry one held low C from the clean sub to the driven growl of the Morph Span preset.
+  0 ms  presentation highlight  /segments/2/actions/0
+  0 ms to 6500 ms  midi play_note  /segments/2/actions/1
+  0 ms  wait  /segments/2/actions/2
+  1000 ms to 5000 ms  sweep_parameter  /segments/2/actions/3
+  1000 ms  wait  /segments/2/actions/4
+segment highlight_motion "A note that moves": starts 24000 ms, lasts 10000 ms
+  purpose: Hold one low C of the Mass Tide preset while its weight comes and goes.
+  0 ms to 8000 ms  midi play_note  /segments/3/actions/0
+  0 ms  wait  /segments/3/actions/1
+segment highlight_kick "A deep kick": starts 34000 ms, lasts 6000 ms
+  purpose: Play four hits of the Deep 808 preset, to show that the instrument also makes kicks.
+  0 ms to 3900 ms  midi play_events  /segments/4/actions/0
+  0 ms  wait  /segments/4/actions/1
+segment closing "One bass voice": starts 40000 ms, lasts 7000 ms
+  purpose: Return to the default sound and the line of the opening, and say once more what Profundum is for.
+  0 ms to 2000 ms  midi play_pattern  /segments/5/actions/0
+  0 ms  wait  /segments/5/actions/1
+  2000 ms to 4000 ms  midi play_pattern  /segments/5/actions/2
+  2000 ms  wait  /segments/5/actions/3

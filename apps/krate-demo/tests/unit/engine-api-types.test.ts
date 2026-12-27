@@ -1,25 +1,38 @@
 // SC-023's type-level half and FR-012's seams (specs/krate-demo-phase10/spec.md FR-001, FR-012, FR-013, SC-023; plan
 // section 3.1; tasks.md T002): no engine operation but `compile` takes a ValidatedDemo or a CompiledDemo, a RunRequest
-// carries neither, and the dependency set is exactly the eight seams (`createNarration` and `onWarning` since
-// specs/krate-demo-phase14/plan.md section 3.6). The `expectTypeOf` lines are checked by
+// carries neither, and the dependency set is exactly the ten seams (`createNarration` and `onWarning` since
+// specs/krate-demo-phase14/plan.md section 3.6, `frameSource` and `neededAreas` since specs/krate-demo-phase23/plan.md
+// section 3.6). The `expectTypeOf` lines are checked by
 // `npm run typecheck` (tsc reads tests/); vitest runs the file so the case is listed.
 
-import { describe, expect, expectTypeOf, it } from 'vitest';
+import * as path from 'node:path';
+import { describe, expect, expectTypeOf, it, vi } from 'vitest';
 
+import type { ElementAreas } from '../../src/assembly/areas.ts';
+import type { FrameSource } from '../../src/capture/seams.ts';
+import type { SampleRange, TakeContent } from '../../src/capture/types.ts';
 import type { ExitCode } from '../../src/cli/run.ts';
 import type { RetryVerdict, retryVerdictOf, SegmentFailure } from '../../src/engine/categories.ts';
 import type { CompiledDemo, CompiledSegment, CompileOptions, LiveAction } from '../../src/engine/compile.ts';
+import type { MeasuringLog } from '../../src/engine/execution-log.ts';
+import { createExecutionEngine } from '../../src/engine/index.ts';
 import type { DryRunOutline, EngineDeps, ExecutionEngine, RunMode, RunRequest, RunResult } from '../../src/engine/index.ts';
+import type * as measure from '../../src/engine/measure.ts';
 import type { blockingActions } from '../../src/engine/pieces.ts';
 import * as presentation from '../../src/engine/presentation.ts';
 import type { ActionEnd, InitialState, PresentationIo, ResetResult, RunningAction, StepName, StepResult }
   from '../../src/engine/presentation.ts';
 import * as tracker from '../../src/engine/presentation-tracker.ts';
+import { runEngine } from '../../src/engine/run.ts';
 import type { RunContext, SessionHandle } from '../../src/engine/segment.ts';
-import type { ContractErrorCode, PresentationStateDocument, StateChangeRequest } from '../../src/host/presentation-types.ts';
+import type { ContractError, ContractErrorCode, PresentationStateDocument, StateChangeRequest } from '../../src/host/presentation-types.ts';
 import type { WireControllerEntry, WireNoteEntry, WireParamEntry } from '../../src/host/protocol.ts';
 import type { ValidatedDemo } from '../../src/validator/gate.ts';
 import type { PresentationIndex } from '../../src/validator/presentation-state.ts';
+import type { SegmentArea } from '../../src/validator/semantic-shots.ts';
+
+/** `run` hands its merged seams to `runEngine`; no case of this file replays anything. */
+vi.mock('../../src/engine/run.ts', () => ({ runEngine: vi.fn() }));
 
 /** Depth countdown, so a recursive type ends the walk. */
 type Prev = [never, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
@@ -84,9 +97,10 @@ describe('SC-023 and FR-012: the engine API types', () => {
     expectTypeOf<ExecutionEngine['compile']>().parameters.toEqualTypeOf<[ValidatedDemo, CompileOptions]>();
   });
 
-  it('EngineDeps is exactly the eight seams (FR-012; Phase 14 FR-026, PD3)', () => {
+  it('EngineDeps is exactly the ten seams (FR-012; Phase 14 FR-026, PD3; Phase 23 plan section 3.6)', () => {
     expectTypeOf<keyof EngineDeps>().toEqualTypeOf<
       'openHost' | 'createCapture' | 'validate' | 'compile' | 'clock' | 'fs' | 'createNarration' | 'onWarning'
+      | 'frameSource' | 'neededAreas'
     >();
   });
 
@@ -173,5 +187,71 @@ describe('krate-demo-phase25: the frozen engine signatures', () => {
       readonly params: readonly WireParamEntry[]; readonly notes: readonly WireNoteEntry[];
       readonly controllers: readonly WireControllerEntry[];
     }>();
+  });
+});
+
+describe('krate-demo-phase23: the seams and the frozen signatures of the measuring (plan section 3.6)', () => {
+  const REQUEST: RunRequest = { projectDir: 'C:/p', hostExe: 'C:/h.exe', mode: 'full', dryRun: false,
+    env: { KRATE_DEMO_FFMPEG: path.resolve('no-such-folder') }, commandLine: ['run'] };
+
+  /** The seams that a run over `deps` works with. */
+  async function seamsOf(deps: Partial<EngineDeps>): Promise<EngineDeps> {
+    const run = vi.mocked(runEngine);
+    run.mockClear();
+    await createExecutionEngine(deps).run(REQUEST);
+    const [call] = run.mock.calls;
+    if (call === undefined) throw new Error('the engine started no run');
+    return call[1];
+  }
+
+  it('by default the needed areas are those of the segment, and none when it names none', async () => {
+    const { neededAreas } = await seamsOf({});
+    const areas: readonly SegmentArea[] = [{ elementId: 'main.weight_control', afterAction: null, shotIndexes: [0] }];
+    expect(neededAreas({ neededAreas: areas } as CompiledSegment)).toBe(areas);
+    expect(neededAreas({} as CompiledSegment)).toEqual([]);
+  });
+
+  it("by default the frames come from the capture module's decode, with the FFmpeg that the run's environment names", async () => {
+    const { frameSource } = await seamsOf({});
+    const frames = frameSource().frames('C:/p/take.mkv', { width: 4, height: 2 })[Symbol.asyncIterator]();
+    await expect(frames.next()).rejects.toThrow(/ffmpeg not found: KRATE_DEMO_FFMPEG = .*no-such-folder/u);
+  });
+
+  it('a given seam replaces its default', async () => {
+    const given = { frameSource: () => ({ frames: () => { throw new Error('unused'); } }), neededAreas: () => [] };
+    const deps = await seamsOf(given);
+    expect(deps.frameSource).toBe(given.frameSource);
+    expect(deps.neededAreas).toBe(given.neededAreas);
+  });
+
+  it('the types of the two seams, of a segment and of the content', () => {
+    expectTypeOf<EngineDeps['frameSource']>().toEqualTypeOf<() => FrameSource>();
+    expectTypeOf<EngineDeps['neededAreas']>().toEqualTypeOf<(seg: CompiledSegment) => readonly SegmentArea[]>();
+    expectTypeOf<CompiledSegment['neededAreas']>().toEqualTypeOf<readonly SegmentArea[] | undefined>();
+    expectTypeOf<TakeContent['measuring']>().toEqualTypeOf<SampleRange | undefined>();
+  });
+
+  it('measure.ts', () => {
+    expectTypeOf<keyof measure.MeasureIo>().toEqualTypeOf<
+      'presentation' | 'waitUntilSample' | 'checkStop' | 'sampleRate' | 'frameRate'
+    >();
+    expectTypeOf<measure.MeasureIo['presentation']>().toEqualTypeOf<PresentationIo>();
+    expectTypeOf<keyof measure.MeasuredArea>().toEqualTypeOf<keyof SegmentArea | 'darkSample' | 'lightSample'>();
+    expectTypeOf<measure.MeasuringLog>().toEqualTypeOf<MeasuringLog>();
+    expectTypeOf<measure.MeasureOutcome>().toEqualTypeOf<
+      | { readonly ok: true; readonly range: SampleRange; readonly areas: readonly measure.MeasuredArea[]; readonly log: MeasuringLog }
+      | { readonly ok: false; readonly failure: SegmentFailure }
+    >();
+    expectTypeOf<typeof measure.measureElements>().toEqualTypeOf<
+      (io: measure.MeasureIo, seg: CompiledSegment, areas: readonly SegmentArea[], afterSample: number) => Promise<measure.MeasureOutcome>
+    >();
+    expectTypeOf<typeof measure.areaFailure>().toEqualTypeOf<
+      (seg: CompiledSegment, area: SegmentArea, what: { readonly refused: ContractError } | { readonly unusable: string }) => SegmentFailure
+    >();
+    expectTypeOf<typeof measure.readAreas>().toEqualTypeOf<
+      (source: FrameSource, video: string, size: { readonly width: number; readonly height: number },
+        measured: readonly measure.MeasuredArea[], frameOf: (sample: number) => number)
+      => Promise<ElementAreas['areas'] | { readonly failed: measure.MeasuredArea; readonly why: string }>
+    >();
   });
 });

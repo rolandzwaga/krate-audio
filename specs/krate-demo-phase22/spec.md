@@ -456,8 +456,10 @@ are specific rulings of the user, of 2026-12-27:
   most 972 px wide. The longest title (128 characters) and the longest closing line (80) fit into their lines. [DS11]
 - **FR-057.** Subtitle cues MUST be cut for the canvas they are drawn on. So `publish/<id>/subtitles.srt` may have other cues than
   `media/subtitles.srt`; the text and its first and last moment are the same.
-- **FR-058.** No drawn text may cover any pixel of the plugin's picture, on any shipped size. [P15]
-- **FR-059.** A wide canvas MUST keep P15's layout, value for value. [DS9]
+- **FR-058.** No drawn text may cover any pixel of the plugin's picture, on any shipped size. [P15] Changed by Phase 23 FR-041:
+  a callout, and no other text, may cover a part of the picture for the time of its shot.
+- **FR-059.** A wide canvas MUST keep P15's layout, value for value. [DS9] Changed by Phase 23 FR-034, FR-044 and FR-048: during a
+  zoom the same place shows a part of the recording, and a strip and a comparison have their own places.
 
 ### F. Thumbnail
 
@@ -474,7 +476,8 @@ are specific rulings of the user, of 2026-12-27:
   writing: it decodes, and it has the expected size.
 - **FR-064.** Nothing in the application MUST choose another thumbnail: no member, option or project file selects its frame, and a
   `thumbnail.jpg` replaced by hand is not accepted as the artifact. It is `modified`, and the next export of the preset makes all four
-  files again (FR-048, FR-049). [Q7]
+  files again (FR-048, FR-049). [Q7] Changed by Phase 23 FR-053 and FR-055: `render-configuration.json` gets the optional
+  member `template`, which selects no thumbnail, and the thumbnail shows no template.
 
 ### G. Rules for all parts
 
@@ -627,6 +630,8 @@ are specific rulings of the user, of 2026-12-27:
 - **SC-036 Subtitles and thumbnail have no new setting.** With `drawSubtitles: false` in `render-configuration.json` the assemblies of two
   presets draw no subtitle and both write `subtitles.srt`; without the member both draw them. A planted preset file with
   `drawSubtitles` is refused. `render-configuration.schema.json` has the same bytes as at the phase base. [FR-053, FR-064]
+  Changed by Phase 23 FR-053: the schema gets the optional member `template`, and without that member it has the stored bytes
+  when both are written with `JSON.stringify`.
 
 ### Scripts and review (build stage, outside the gate and CI)
 

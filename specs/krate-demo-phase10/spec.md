@@ -870,7 +870,8 @@ Non-goals:
   - the recorded execution log names a different `runConfigurationSha256` (DS3);
   - the recorded execution log names a different `demoSha256`.
 
-  Every other segment is reported as `kept`. Source: roadmap :1305; R28.
+  Every other segment is reported as `kept`. Source: roadmap :1305; R28. Changed by Phase 23 FR-067: the hash of the
+  whole demo file is no longer compared, and a missing needed area also runs the segment again.
 - **FR-056.** **Crash recovery.** A stale lock (DS10) is recovered as DS10 states before the new run takes the lock. A
   live lock is refused with the lock file's path, the pid and the runId. Source: R28.
 - **FR-057.** **Progress events** are delivered to every `onEvent` listener in the same order as the file lines. A

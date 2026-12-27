@@ -85,11 +85,11 @@ const EVENT_EXTRA = {
 const VALID = {
   'run-configuration': ['full.json', 'minimal.json'],
   'run-lock': ['lock.json'],
-  'run-event': Object.keys(EVENT_EXTRA).map((t) => `${t}.json`),
-  'run-record': ['completed.json', 'precondition-demo-file-changed.json', 'presentation.json', 'running.json',
-    'warning-narration-does-not-fit.json'],
-  'execution-log': ['completed.json', 'entry-state-failed.json', 'midi-controllers.json', 'narration-file.json',
-    'narration-voice.json', 'presentation.json'],
+  'run-event': [...Object.keys(EVENT_EXTRA).map((t) => `${t}.json`), 'gate_passed-element-areas.json'],
+  'run-record': ['completed.json', 'element-not-measured.json', 'precondition-demo-file-changed.json',
+    'presentation.json', 'running.json', 'warning-narration-does-not-fit.json'],
+  'execution-log': ['completed.json', 'element-not-measured.json', 'entry-state-failed.json', 'measuring.json',
+    'midi-controllers.json', 'narration-file.json', 'narration-voice.json', 'presentation.json'],
 };
 
 // Every invalid fixture and the error Ajv must report for it: the instance path, plus the member a `required` or an
@@ -113,6 +113,8 @@ const INVALID = {
     'unknown-type.json': { instancePath: '/type' },
     'run-started-dry-run.json': { instancePath: '/dryRun' },
     'extra-member.json': { instancePath: '', additionalProperty: 'x' },
+    // specs/krate-demo-phase23/plan.md section 4.
+    'forgotten-unknown-kind.json': { instancePath: '/forgotten/0/kind' },
   },
   'run-record': {
     'schema-version-2.json': { instancePath: '/schemaVersion' },
@@ -120,6 +122,9 @@ const INVALID = {
     'host-session-record-invalid.json': { instancePath: '/hostSessions/0/record/outcome' },
     'segment-reason-without-category.json': { instancePath: '/segments/0/reason' },
     'unknown-state.json': { instancePath: '/state' },
+    // specs/krate-demo-phase23/plan.md section 4.
+    'element-not-measured-other-category.json': { instancePath: '/reason' },
+    'forgotten-unknown-kind.json': { instancePath: '/forgotten/0/kind' },
   },
   'execution-log': {
     'schema-version-2.json': { instancePath: '/schemaVersion' },
@@ -149,6 +154,10 @@ const INVALID = {
     'midi-pitch-bend-with-controller.json': { instancePath: '/actions/0/midi/1', additionalProperty: 'controller' },
     'midi-program-change-without-program.json': { instancePath: '/actions/0/midi/4', missingProperty: 'program' },
     'midi-param-id.json': { instancePath: '/actions/0/midi/2', additionalProperty: 'id' },
+    // specs/krate-demo-phase23/spec.md FR-028, FR-030.
+    'element-not-measured-other-category.json': { instancePath: '/reason' },
+    'measuring-area-place.json': { instancePath: '/measuring/areas/0', additionalProperty: 'x' },
+    'measuring-extra-member.json': { instancePath: '/measuring', additionalProperty: 'note' },
   },
 };
 for (const [name, members] of Object.entries(REQUIRED)) {
@@ -621,6 +630,67 @@ test('the copies of the presentation contract\'s definitions are equal to it', (
   assert.deepEqual(log.$defs.actionPresentation.properties.status, contract.$defs.operationStatus);
 });
 
+// ---- Phase 23: the measuring of elements (specs/krate-demo-phase23/spec.md FR-028 to FR-030; plan.md section 4) -----
+
+test('measuring is optional and holds times only: a place or any other member inside it fails (FR-030)', () => {
+  const v = validator('execution-log');
+  const base = fixture('valid', 'execution-log', 'measuring.json');
+  assert.equal(fixture('valid', 'execution-log', 'completed.json').measuring, undefined);
+  assert.deepEqual(base.measuring.areas.map((a) => a.afterAction), [null, 2]);
+  assert.ok(v(base), describeErrors(v.errors));
+  const refused = (what, expected, change) => {
+    const log = clone(base);
+    change(log.measuring);
+    assert.equal(v(log), false, `${what} was accepted`);
+    assert.ok(hasExpectedError(v.errors, expected), `${what}: ${describeErrors(v.errors)}`);
+  };
+  for (const member of ['x', 'y', 'width', 'height', 'note']) {
+    refused(`measuring.${member}`, { instancePath: '/measuring', additionalProperty: member },
+      (m) => { m[member] = 12; });
+    refused(`an area's ${member}`, { instancePath: '/measuring/areas/1', additionalProperty: member },
+      (m) => { m.areas[1][member] = 12; });
+  }
+  for (const member of ['fixedMs', 'areas']) {
+    refused(`measuring without ${member}`, { instancePath: '/measuring', missingProperty: member },
+      (m) => { Reflect.deleteProperty(m, member); });
+  }
+  for (const member of ['elementId', 'afterAction', 'ms']) {
+    refused(`an area without ${member}`, { instancePath: '/measuring/areas/0', missingProperty: member },
+      (m) => { Reflect.deleteProperty(m.areas[0], member); });
+  }
+  refused('a negative fixedMs', { instancePath: '/measuring/fixedMs' }, (m) => { m.fixedMs = -1; });
+  refused('a negative ms', { instancePath: '/measuring/areas/0/ms' }, (m) => { m.areas[0].ms = -1; });
+  refused('an afterAction of -1', { instancePath: '/measuring/areas/0/afterAction' }, (m) => { m.areas[0].afterAction = -1; });
+  refused('no element ID', { instancePath: '/measuring/areas/0/elementId' }, (m) => { m.areas[0].elementId = 'Page 1'; });
+  // As many as contracts/assembly/element-areas.schema.json holds: a take without a needed area is not measured.
+  refused('no areas', { instancePath: '/measuring/areas' }, (m) => { m.areas = []; });
+  refused('17 areas', { instancePath: '/measuring/areas' },
+    (m) => { m.areas = Array.from({ length: 17 }, () => m.areas[0]); });
+});
+
+test('element_not_measured is a reason of capture_failed only, in the log and the run record (FR-028)', () => {
+  for (const name of ['execution-log', 'run-record']) {
+    const v = validator(name);
+    const value = fixture('valid', name, 'element-not-measured.json');
+    assert.deepEqual([value.category, value.reason], ['capture_failed', 'element_not_measured'], name);
+    assert.ok(v(value), `${name}: ${describeErrors(v.errors)}`);
+    for (const category of ['precondition_failed', 'host_failed', 'editor_unavailable', 'action_failed', null]) {
+      assert.equal(v({ ...value, category }), false, `${name}: ${String(category)} with element_not_measured was accepted`);
+      assert.ok(hasExpectedError(v.errors, { instancePath: '/reason' }), describeErrors(v.errors));
+    }
+  }
+});
+
+test('the run record and the run event list the same four forgotten kinds', () => {
+  setup();
+  const kinds = ['execution-log', 'screen-recording', 'plugin-audio', 'element-areas'];
+  assert.deepEqual(schemas.get('run-record').properties.forgotten.items.properties.kind.enum, kinds);
+  assert.deepEqual(schemas.get('run-event').$defs.forgotten.properties.kind.enum, kinds);
+  for (const [name, file] of [['run-record', 'element-not-measured.json'], ['run-event', 'gate_passed-element-areas.json']]) {
+    assert.deepEqual(fixture('valid', name, file).forgotten.map((f) => f.kind), kinds, `${name}/${file}`);
+  }
+});
+
 test('the execution log has no hostSession member and requires hostSessionNumber', () => {
   const v = validator('execution-log');
   const log = fixture('valid', 'execution-log', 'completed.json');
@@ -670,7 +740,7 @@ test('a run record with precondition_failed / demo_file_changed passes; one with
     'capture_failed with a configuration reason was accepted');
 });
 
-test('the capture_failed reasons are FailureCategory minus the six configuration names, host_failed and aborted', () => {
+test('the capture_failed reasons are FailureCategory minus the six configuration names, host_failed and aborted, plus element_not_measured', () => {
   setup();
   const source = fs.readFileSync(path.join(PACKAGE_DIR, 'src', 'capture', 'types.ts'), 'utf8');
   const declaration = /export type FailureCategory =([^;]+);/.exec(source);
@@ -679,6 +749,9 @@ test('the capture_failed reasons are FailureCategory minus the six configuration
   assert.equal(all.length, 26, 'FailureCategory has 26 names');
   const expected = all.filter((c) => !CONFIGURATION_CATEGORIES.includes(c) && c !== 'host_failed' && c !== 'aborted');
   assert.equal(expected.length, 18);
+  // The engine's own reason (specs/krate-demo-phase23/spec.md FR-028): the capture record does not know it.
+  assert.ok(!all.includes('element_not_measured'));
+  expected.push('element_not_measured');
   for (const name of ['run-record', 'execution-log']) {
     const branch = schemas.get(name).$defs.categoryReason.oneOf
       .find((b) => b.properties.category.const === 'capture_failed');

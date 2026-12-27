@@ -313,7 +313,8 @@ Out of scope:
 - **FR-022** The same project and configuration MUST give byte-equal assembly files, with no value from DS2's exclusion list.
   [:1615]
 - **FR-023** Placement in the assembly covers the whole recorded picture only. No member MAY name a control, a parameter or a
-  position inside the plugin's editor. [semantic, never positional]
+  position inside the plugin's editor. [semantic, never positional] Changed by Phase 23 FR-033 and FR-068: during an
+  active shot the assembly may hold computed places inside the picture.
 
 ### Timeline and picture
 
@@ -335,7 +336,8 @@ Out of scope:
   Without this step `readiness` fails first, with a schema error that names no segment
   (`apps/krate-demo/src/engine/execution-log.ts:97-100`). [Phase 9]
 - **FR-029** The picture MUST be placed by DS7's rule, centred, with one factor for both axes and even pixel sizes. The rule
-  MUST depend only on the recording's size and the export's size. [:1603-1604]
+  MUST depend only on the recording's size and the export's size. [:1603-1604] Changed by Phase 23 FR-034, FR-044 and
+  FR-048: during a zoom the same place shows a part of the recording, and a strip and a comparison have their own places.
 - **FR-030** The output MUST be converted to BT.709, limited range, and tagged so. [Q7; the colour check above]
 
 ### Titles, section titles and closing card
@@ -439,7 +441,8 @@ Out of scope:
 - **FR-066** The title band and the subtitle band of DS7 MUST be kept free in every video and preview, also when a section
   title has length 0 or the subtitles are not drawn. No text MAY cover any part of the recorded picture: a section title is
   drawn only in the title band and a subtitle only in the subtitle band. This replaces Phase 14's Q5 wording "over the
-  picture or inside gaps". [Clarifications Q1]
+  picture or inside gaps". [Clarifications Q1] Changed by Phase 23 FR-041: a callout, and no other text, may cover a part
+  of the picture for the time of its shot.
 - **FR-067** The doc comment of `NarrationImporter` (`apps/krate-demo/src/narration/index.ts:128-130`) MUST say that Phase 15
   draws section titles in a title band of their own, and no longer "over the picture or inside gaps". The sentence pinned by
   `apps/krate-demo/tests/unit/engine-narration-seam.test.ts:279` MUST change with it. [Clarifications Q1]

@@ -1,0 +1,351 @@
+{
+  "schemaVersion": 1,
+  "tool": {
+    "name": "krate-demo",
+    "version": "0.1.0"
+  },
+  "createdAt": "time-of-the-run",
+  "plugin": {
+    "module": "folder-of-the-run"
+  },
+  "artifacts": [
+    {
+      "kind": "demo-file",
+      "path": "demo.json",
+      "sha256": "a6fc7c28fb3b346b1ea9083ef3097782a8820d4e1131fbc29fe8221bd5e75edc",
+      "bytes": 685,
+      "recordedAt": "time-of-the-run",
+      "recordedBy": {
+        "name": "krate-demo",
+        "version": "0.1.0"
+      },
+      "formatVersion": null,
+      "inputs": []
+    },
+    {
+      "kind": "plugin-metadata",
+      "path": "metadata/plugin-metadata.json",
+      "sha256": "hash-of-a-generated-file",
+      "bytes": "size-of-a-file-that-varies",
+      "recordedAt": "time-of-the-run",
+      "recordedBy": {
+        "name": "krate-demo",
+        "version": "0.1.0"
+      },
+      "formatVersion": 1,
+      "inputs": [
+        {
+          "kind": "plugin-build",
+          "sha256": "hash-of-a-generated-file"
+        }
+      ]
+    },
+    {
+      "kind": "plugin-build",
+      "path": "metadata/plugin-build.json",
+      "sha256": "hash-of-a-generated-file",
+      "bytes": "size-of-a-file-that-varies",
+      "recordedAt": "time-of-the-run",
+      "recordedBy": {
+        "name": "krate-demo",
+        "version": "0.1.0"
+      },
+      "formatVersion": 1,
+      "inputs": []
+    },
+    {
+      "kind": "validation-report",
+      "path": "validation/validation-report.json",
+      "sha256": "hash-of-a-generated-file",
+      "bytes": "size-of-a-file-that-varies",
+      "recordedAt": "time-of-the-run",
+      "recordedBy": {
+        "name": "krate-demo",
+        "version": "0.1.0"
+      },
+      "formatVersion": null,
+      "inputs": [
+        {
+          "kind": "demo-file",
+          "sha256": "a6fc7c28fb3b346b1ea9083ef3097782a8820d4e1131fbc29fe8221bd5e75edc"
+        },
+        {
+          "kind": "plugin-metadata",
+          "sha256": "hash-of-a-generated-file"
+        },
+        {
+          "kind": "plugin-build",
+          "sha256": "hash-of-a-generated-file"
+        }
+      ]
+    },
+    {
+      "kind": "execution-log",
+      "key": "only",
+      "path": "execution/segments/only/execution-log.json",
+      "sha256": "hash-of-a-generated-file",
+      "bytes": "size-of-a-file-that-varies",
+      "recordedAt": "time-of-the-run",
+      "recordedBy": {
+        "name": "krate-demo",
+        "version": "0.1.0"
+      },
+      "formatVersion": null,
+      "inputs": [
+        {
+          "kind": "demo-file",
+          "part": "segment-replay:only",
+          "fingerprint": "4b93ec84414371923ce055a75dc54df3c4a9ebea4aa6e4790d1826533b7b4190",
+          "demoFileSha256": "a6fc7c28fb3b346b1ea9083ef3097782a8820d4e1131fbc29fe8221bd5e75edc"
+        },
+        {
+          "kind": "plugin-metadata",
+          "part": "replay-map",
+          "fingerprint": "c20fa7f90ec99cf69e726c63ed41d93e5a54cd4fd8589e09171c33d8d6022d6c",
+          "snapshotSha256": "hash-of-a-generated-file"
+        },
+        {
+          "kind": "plugin-build",
+          "sha256": "hash-of-a-generated-file"
+        }
+      ],
+      "gatedBy": "hash-of-a-generated-file"
+    },
+    {
+      "kind": "screen-recording",
+      "key": "only",
+      "path": "media/segments/only/screen-recording.mkv",
+      "sha256": "f0c352df3e93643db38c259f94ce87e41805e1ac7986cef892b03d8fe888cc02",
+      "bytes": 19,
+      "recordedAt": "time-of-the-run",
+      "recordedBy": {
+        "name": "krate-demo",
+        "version": "0.1.0"
+      },
+      "formatVersion": null,
+      "inputs": [
+        {
+          "kind": "demo-file",
+          "part": "segment-replay:only",
+          "fingerprint": "4b93ec84414371923ce055a75dc54df3c4a9ebea4aa6e4790d1826533b7b4190",
+          "demoFileSha256": "a6fc7c28fb3b346b1ea9083ef3097782a8820d4e1131fbc29fe8221bd5e75edc"
+        },
+        {
+          "kind": "plugin-metadata",
+          "part": "replay-map",
+          "fingerprint": "c20fa7f90ec99cf69e726c63ed41d93e5a54cd4fd8589e09171c33d8d6022d6c",
+          "snapshotSha256": "hash-of-a-generated-file"
+        },
+        {
+          "kind": "plugin-build",
+          "sha256": "hash-of-a-generated-file"
+        }
+      ],
+      "gatedBy": "hash-of-a-generated-file"
+    },
+    {
+      "kind": "plugin-audio",
+      "key": "only",
+      "path": "media/segments/only/plugin-audio.wav",
+      "sha256": "hash-of-a-generated-file",
+      "bytes": 1344058,
+      "recordedAt": "time-of-the-run",
+      "recordedBy": {
+        "name": "krate-demo",
+        "version": "0.1.0"
+      },
+      "formatVersion": null,
+      "inputs": [
+        {
+          "kind": "demo-file",
+          "part": "segment-replay:only",
+          "fingerprint": "4b93ec84414371923ce055a75dc54df3c4a9ebea4aa6e4790d1826533b7b4190",
+          "demoFileSha256": "a6fc7c28fb3b346b1ea9083ef3097782a8820d4e1131fbc29fe8221bd5e75edc"
+        },
+        {
+          "kind": "plugin-metadata",
+          "part": "replay-map",
+          "fingerprint": "c20fa7f90ec99cf69e726c63ed41d93e5a54cd4fd8589e09171c33d8d6022d6c",
+          "snapshotSha256": "hash-of-a-generated-file"
+        },
+        {
+          "kind": "plugin-build",
+          "sha256": "hash-of-a-generated-file"
+        }
+      ],
+      "gatedBy": "hash-of-a-generated-file"
+    },
+    {
+      "kind": "voice-audio",
+      "key": "only_voice",
+      "path": "voice/only_voice.wav",
+      "sha256": "hash-of-a-generated-file",
+      "bytes": 345658,
+      "recordedAt": "time-of-the-run",
+      "recordedBy": {
+        "name": "krate-demo",
+        "version": "0.1.0"
+      },
+      "formatVersion": null,
+      "inputs": [
+        {
+          "kind": "demo-file",
+          "part": "narration-text:only_voice",
+          "fingerprint": "b56c92b9a2d79572c9ce5543abe999ccbeeb63ed514ff9f360e1d08ba6662516",
+          "demoFileSha256": "a6fc7c28fb3b346b1ea9083ef3097782a8820d4e1131fbc29fe8221bd5e75edc"
+        }
+      ]
+    },
+    {
+      "kind": "narration-track",
+      "path": "media/narration.wav",
+      "sha256": "hash-of-a-generated-file",
+      "bytes": 921658,
+      "recordedAt": "time-of-the-run",
+      "recordedBy": {
+        "name": "krate-demo",
+        "version": "0.1.0"
+      },
+      "formatVersion": null,
+      "inputs": [
+        {
+          "kind": "demo-file",
+          "part": "narration",
+          "fingerprint": "30f7e1cc8caadb4a12b02219fafe679874ac70ab9972c0df47ef930d734172a3",
+          "demoFileSha256": "a6fc7c28fb3b346b1ea9083ef3097782a8820d4e1131fbc29fe8221bd5e75edc"
+        },
+        {
+          "kind": "demo-file",
+          "part": "timeline",
+          "fingerprint": "e69bfa8437d40c15680d684b70bf726f943f4e19fb545baad968134e8563ac68",
+          "demoFileSha256": "a6fc7c28fb3b346b1ea9083ef3097782a8820d4e1131fbc29fe8221bd5e75edc"
+        },
+        {
+          "kind": "execution-log",
+          "set": true,
+          "fingerprint": "hash-of-a-generated-file"
+        },
+        {
+          "kind": "voice-audio",
+          "set": true,
+          "fingerprint": "hash-of-a-generated-file"
+        }
+      ]
+    },
+    {
+      "kind": "subtitles",
+      "path": "media/subtitles.srt",
+      "sha256": "0f980147b6331412f033e096c7feb478e804fbec312166fb3ef7129a8844e9f1",
+      "bytes": 58,
+      "recordedAt": "time-of-the-run",
+      "recordedBy": {
+        "name": "krate-demo",
+        "version": "0.1.0"
+      },
+      "formatVersion": null,
+      "inputs": [
+        {
+          "kind": "demo-file",
+          "part": "narration",
+          "fingerprint": "30f7e1cc8caadb4a12b02219fafe679874ac70ab9972c0df47ef930d734172a3",
+          "demoFileSha256": "a6fc7c28fb3b346b1ea9083ef3097782a8820d4e1131fbc29fe8221bd5e75edc"
+        },
+        {
+          "kind": "demo-file",
+          "part": "timeline",
+          "fingerprint": "e69bfa8437d40c15680d684b70bf726f943f4e19fb545baad968134e8563ac68",
+          "demoFileSha256": "a6fc7c28fb3b346b1ea9083ef3097782a8820d4e1131fbc29fe8221bd5e75edc"
+        },
+        {
+          "kind": "narration-track",
+          "sha256": "hash-of-a-generated-file"
+        }
+      ]
+    },
+    {
+      "kind": "assembly-config",
+      "path": "render/assembly.json",
+      "sha256": "hash-of-a-generated-file",
+      "bytes": 2510,
+      "recordedAt": "time-of-the-run",
+      "recordedBy": {
+        "name": "krate-demo",
+        "version": "0.1.0"
+      },
+      "formatVersion": null,
+      "inputs": [
+        {
+          "kind": "demo-file",
+          "part": "timeline",
+          "fingerprint": "e69bfa8437d40c15680d684b70bf726f943f4e19fb545baad968134e8563ac68",
+          "demoFileSha256": "a6fc7c28fb3b346b1ea9083ef3097782a8820d4e1131fbc29fe8221bd5e75edc"
+        },
+        {
+          "kind": "demo-file",
+          "part": "titles",
+          "fingerprint": "e8f0fe4501ee491aed8d701ea3e1297840757e0214f306248ce04f0530c09e80",
+          "demoFileSha256": "a6fc7c28fb3b346b1ea9083ef3097782a8820d4e1131fbc29fe8221bd5e75edc"
+        },
+        {
+          "kind": "execution-log",
+          "set": true,
+          "fingerprint": "hash-of-a-generated-file"
+        },
+        {
+          "kind": "screen-recording",
+          "set": true,
+          "fingerprint": "f2231c7a3d761ab7fcb4683e5cba84f41f20aa5e6c6e1c06bec655b5815055e9"
+        },
+        {
+          "kind": "plugin-audio",
+          "set": true,
+          "fingerprint": "hash-of-a-generated-file"
+        },
+        {
+          "kind": "narration-track",
+          "sha256": "hash-of-a-generated-file"
+        },
+        {
+          "kind": "subtitles",
+          "sha256": "0f980147b6331412f033e096c7feb478e804fbec312166fb3ef7129a8844e9f1"
+        }
+      ]
+    },
+    {
+      "kind": "final-video",
+      "path": "render/final-demo.mp4",
+      "sha256": "hash-of-a-generated-file",
+      "bytes": 75,
+      "recordedAt": "time-of-the-run",
+      "recordedBy": {
+        "name": "krate-demo",
+        "version": "0.1.0"
+      },
+      "formatVersion": null,
+      "inputs": [
+        {
+          "kind": "screen-recording",
+          "set": true,
+          "fingerprint": "f2231c7a3d761ab7fcb4683e5cba84f41f20aa5e6c6e1c06bec655b5815055e9"
+        },
+        {
+          "kind": "plugin-audio",
+          "set": true,
+          "fingerprint": "hash-of-a-generated-file"
+        },
+        {
+          "kind": "narration-track",
+          "sha256": "hash-of-a-generated-file"
+        },
+        {
+          "kind": "subtitles",
+          "sha256": "0f980147b6331412f033e096c7feb478e804fbec312166fb3ef7129a8844e9f1"
+        },
+        {
+          "kind": "assembly-config",
+          "sha256": "hash-of-a-generated-file"
+        }
+      ]
+    }
+  ]
+}

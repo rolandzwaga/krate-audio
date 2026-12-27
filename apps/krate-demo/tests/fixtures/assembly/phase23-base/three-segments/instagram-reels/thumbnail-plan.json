@@ -1,0 +1,32 @@
+{
+  "source": {
+    "path": "media/segments/first/screen-recording.mkv",
+    "sha256": "hash-of-a-generated-file"
+  },
+  "sourceFrameRate": 60,
+  "sourceFrame": 109,
+  "canvas": {
+    "width": 1080,
+    "height": 1920
+  },
+  "placement": {
+    "x": 60,
+    "y": 900,
+    "width": 960,
+    "height": 600
+  },
+  "title": {
+    "role": "opening_title",
+    "size": 72,
+    "x": 540,
+    "y": 240,
+    "lines": [
+      "Narration test"
+    ],
+    "fromFrame": 0,
+    "toFrame": 1,
+    "fadeMs": 0
+  },
+  "background": "#141414",
+  "font": "Segoe UI"
+}

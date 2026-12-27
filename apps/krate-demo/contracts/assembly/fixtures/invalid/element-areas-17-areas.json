@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "segmentId": "first_sound",
+  "recording": { "sha256": "3f7a9c0e5b1d2468ace013579bdf2468ace013579bdf02468ace13579bdf0246", "width": 960, "height": 600 },
+  "areas": [
+    { "elementId": "main.control_1", "afterAction": null, "x": 0, "y": 0, "width": 8, "height": 8 },
+    { "elementId": "main.control_2", "afterAction": null, "x": 60, "y": 0, "width": 8, "height": 8 },
+    { "elementId": "main.control_3", "afterAction": null, "x": 120, "y": 0, "width": 8, "height": 8 },
+    { "elementId": "main.control_4", "afterAction": null, "x": 180, "y": 0, "width": 8, "height": 8 },
+    { "elementId": "main.control_5", "afterAction": null, "x": 240, "y": 0, "width": 8, "height": 8 },
+    { "elementId": "main.control_6", "afterAction": null, "x": 300, "y": 0, "width": 8, "height": 8 },
+    { "elementId": "main.control_7", "afterAction": null, "x": 360, "y": 0, "width": 8, "height": 8 },
+    { "elementId": "main.control_8", "afterAction": null, "x": 420, "y": 0, "width": 8, "height": 8 },
+    { "elementId": "main.control_1", "afterAction": 0, "x": 0, "y": 300, "width": 48, "height": 60 },
+    { "elementId": "main.control_2", "afterAction": 1, "x": 60, "y": 300, "width": 48, "height": 60 },
+    { "elementId": "main.control_3", "afterAction": 2, "x": 120, "y": 300, "width": 48, "height": 60 },
+    { "elementId": "main.control_4", "afterAction": 3, "x": 180, "y": 300, "width": 48, "height": 60 },
+    { "elementId": "main.control_5", "afterAction": 4, "x": 240, "y": 300, "width": 48, "height": 60 },
+    { "elementId": "main.control_6", "afterAction": 5, "x": 300, "y": 300, "width": 48, "height": 60 },
+    { "elementId": "main.control_7", "afterAction": 6, "x": 360, "y": 300, "width": 48, "height": 60 },
+    { "elementId": "main.control_8", "afterAction": 7, "x": 420, "y": 300, "width": 48, "height": 60 },
+    { "elementId": "main.control_9", "afterAction": 8, "x": 480, "y": 300, "width": 48, "height": 60 }
+  ]
+}

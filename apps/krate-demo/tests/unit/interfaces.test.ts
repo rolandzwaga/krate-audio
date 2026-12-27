@@ -134,7 +134,7 @@ describe('SC-013 interfaces', () => {
 // tasks.md rule 7 and T003). The engine's are in engine-api-types.test.ts, the host's in host-api-types.test.ts.
 describe('krate-demo-phase12: the frozen presentation signatures', () => {
   it.each([
-    ['validator/presentation-state.ts', ['applyToView', 'coveredBy', 'defaultView', 'highlightsAt', 'indexSchema', 'visibleIn']],
+    ['validator/presentation-state.ts', ['EXPANSION_ACTIONS', 'applyToView', 'coveredBy', 'defaultView', 'highlightsAt', 'indexSchema', 'visibleIn']],
     ['validator/presentation-walk.ts', ['followView', 'walkPresentation']],
     ['metadata/presentation-check.ts', ['presentationProblems']],
     ['cli/presentation.ts', ['presentationCommand']],

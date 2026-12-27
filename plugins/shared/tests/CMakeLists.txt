@@ -143,7 +143,8 @@ if(KRATE_PRESENTATION_API)
         presentation_helper_editor.cpp
         test_presentation_helper.cpp
         test_presentation_helper_bindings.cpp
-        test_presentation_helper_panels.cpp)
+        test_presentation_helper_panels.cpp
+        test_presentation_helper_styles.cpp)   # Krate Demo Phase 23
     target_link_libraries(shared_tests PRIVATE krate_presentation_vst3 krate_presentation_helper)
     target_compile_definitions(shared_tests PRIVATE
         KRATE_PRESENTATION_WIRE_DIR="${CMAKE_SOURCE_DIR}/apps/krate-demo/contracts/presentation"

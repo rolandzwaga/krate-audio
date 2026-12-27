@@ -31,6 +31,8 @@ add_executable(krate_demo_fixture_tests
     fixture_conformance_negatives_lifecycle_test.cpp
     fixture_conformance_negatives_threading_test.cpp
     fixture_conformance_negatives_hooks_test.cpp
+    fixture_render_support.cpp
+    fixture_measure_styles_test.cpp
     # VST3::Hosting::Module for the bundle cases (FR-007), as apps/krate-demo/probes/host-spike does.
     ${vst3sdk_SOURCE_DIR}/public.sdk/source/vst/hosting/module_win32.cpp
     # Steinberg::MemoryStream for the processor-state round trips (fixture_threads_test.cpp), as plugins/*/tests do.

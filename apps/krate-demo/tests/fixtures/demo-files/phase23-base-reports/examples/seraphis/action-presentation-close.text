@@ -1,0 +1,18 @@
+krate-demo validation report: VALID (0 errors, 0 warnings, 0 review items)
+demo.json sha256 a0494fa5f1981ac6b22b810a1a621097f0f81d0d580a15772f15e7743fbb221a (2190 bytes)
+snapshot sha256 hash-of-the-snapshot: plugin seraphis 1.1.3.1; plugin build 1.1.3.1, bundle sha256 hash-of-the-bundle
+run configuration 48000 Hz, block 256, stereo
+
+Not checked: plugin_has_no_audio_output, plugin_has_no_event_input, release_tail
+
+Outline
+segment strings_body "The Strings body": starts 0 ms, lasts 8000 ms
+  purpose: Open the Body Material menu in the open drawer, close it, set the material to Strings and play one note through it.
+  0 ms  presentation open  /segments/0/actions/0
+  0 ms  wait  /segments/0/actions/1
+  1500 ms  presentation close  /segments/0/actions/2
+  1500 ms  wait  /segments/0/actions/3
+  2000 ms  set_parameter  /segments/0/actions/4
+  2000 ms  wait  /segments/0/actions/5
+  2500 ms to 5000 ms  midi play_note  /segments/0/actions/6
+  2500 ms  wait  /segments/0/actions/7

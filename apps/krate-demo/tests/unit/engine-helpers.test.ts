@@ -17,11 +17,13 @@ import { requireCurrentInputs } from '../../src/cli/validation-inputs.ts';
 import { openHostSession } from '../../src/host/adapter.ts';
 import type { Clock } from '../../src/host/clock.ts';
 import type { HostAdapter } from '../../src/host/index.ts';
+import type { PresentationSchemaDocument } from '../../src/host/presentation-types.ts';
 import type { ParameterIdMap, VstParamId } from '../../src/host/types.ts';
 import { bundleSha256 } from '../../src/metadata/bundle-hash.ts';
 import { readSnapshot } from '../../src/metadata/snapshot.ts';
 import { sine, writeFloatWav } from '../helpers/capture-wav.ts';
 import { buildEngineProject } from '../helpers/engine-project.ts';
+import { makeRunContext, openTestSession } from '../helpers/engine-run-context.ts';
 import { FakeHostCore } from '../helpers/fake-host-core.ts';
 import { fakeLauncher } from '../helpers/fake-host-process.ts';
 import { scriptedCapture } from '../helpers/scripted-capture.ts';
@@ -385,6 +387,25 @@ describe('scriptedCapture', () => {
     expect(second.record.files.wav).toEqual({ path: stub.paths.wav, bytes: 36, sha256: sha256(stub.paths.wav) });
   });
 
+  it('the range of a measuring is in the call list, and nothing of it is in the record, the log or a file', async () => {
+    const r = await hostRig();
+    const capture = scriptedCapture({}, { clock: fakeClock });
+    const take = r.request('seg01.take01');
+    const started = await value(capture.start(take));
+    const contentEndSample = started.contentStartSample + 48000;
+    const measuring = { startSample: contentEndSample + 7919, endSample: contentEndSample + 104729 };
+    const record = await value(capture.finish({ contentEndSample, markers: [], audibleIntervals: [], visibleChanges: [],
+      measuring }));
+    expect(capture.calls.at(-1)).toMatchObject({ method: 'finish', content: { measuring } });
+    expectOnDisk(take, record);
+    const written = Object.values(take.paths).map((file) => fs.readFileSync(file, 'utf8')).join('\n');
+    const planted = `${written}${JSON.stringify({ measuring })}`;
+    for (const word of ['measuring', String(measuring.startSample), String(measuring.endSample)]) {
+      expect(written, word).not.toContain(word);
+      expect(planted, word).toContain(word);
+    }
+  });
+
   it('calls lists the call order and preflight returns the scripted result', async () => {
     const r = await hostRig();
     const plain = scriptedCapture({}, { clock: fakeClock });
@@ -410,6 +431,64 @@ describe('scriptedCapture', () => {
       { clock: fakeClock });
     expect(await value(refused.preflight({}))).toEqual({ ok: false, category: 'recorder_unavailable',
       message: 'no ffmpeg' });
+  });
+});
+
+// specs/krate-demo-phase23/tasks.md T033.
+describe('makeRunContext: the seams of the measuring', () => {
+  const ELEMENT = 'main.knob_control';
+  const AREA = { x: 100, y: 60, width: 40, height: 24 };
+  const SCHEMA: PresentationSchemaDocument = {
+    apiVersion: { major: 1, minor: 0 }, pluginId: 'scripted_synth', schemaRevision: 1, schemaGeneration: 1,
+    elements: [{ id: ELEMENT, type: 'control', label: 'Knob', actions: ['highlight', 'clear_highlight'] }],
+    actionTypes: ['highlight', 'clear_highlight'], capabilities: ['highlighting'],
+    highlightStyles: ['demo_focus', 'measure_dark', 'measure_light'],
+  };
+
+  it('the needed areas are those of the segment, or the list that a test gives', async () => {
+    const plain = await value(makeRunContext(path.join(temp.path, 'plain')));
+    const [seg] = plain.ctx.compiled.segments;
+    if (seg === undefined) throw new Error('the demo has no segment');
+    const areas = [{ elementId: ELEMENT, afterAction: null, shotIndexes: [] }];
+    expect(plain.ctx.deps.neededAreas(seg)).toEqual([]);
+    expect(plain.ctx.deps.neededAreas({ ...seg, neededAreas: areas })).toBe(areas);
+    const given = await value(makeRunContext(path.join(temp.path, 'given'), { deps: { neededAreas: () => areas } }));
+    expect(given.ctx.deps.neededAreas(seg)).toBe(areas);
+  });
+
+  it("the frames of a take's video show what the plugin showed, at the time that the take's record gives", async () => {
+    const rc = await value(makeRunContext(temp.path, { host: { presentation: { schema: SCHEMA, areas: { [ELEMENT]: AREA } } } }));
+    const { host } = await value(openTestSession(rc));
+    open = host;
+    await value(host.presentation.openEditor('Krate Demo helper take'));
+    const dir = path.join(temp.path, 'take');
+    fs.mkdirSync(dir);
+    const started = await value(rc.capture.start({ takeId: 'seg01.take01', host, editorTitle: 'Krate Demo helper take',
+      process: rc.ctx.cfg.process, env: {}, configuration: rc.ctx.cfg.capture, paths: {
+        video: path.join(dir, 'screen-recording.mkv'), wav: path.join(dir, 'plugin-audio.wav'),
+        record: path.join(dir, 'capture-record.json'), log: path.join(dir, 'capture-log.jsonl') } }));
+    await vi.advanceTimersByTimeAsync(2000);
+    await value(host.presentationApi.performAction({ elementId: ELEMENT, action: 'highlight', arguments: { style: 'measure_dark' } }));
+    const { lastBlock } = await value(host.stats());
+    const darkSample = Number(lastBlock?.projectTimeSamples) + started.sampleRate / 10; // 100 ms later
+    await vi.advanceTimersByTimeAsync(200);
+    const record = await value(rc.capture.finish({ contentEndSample: started.contentStartSample + 4800, markers: [],
+      audibleIntervals: [], visibleChanges: [] }));
+
+    const { files, latency, configuration } = record;
+    if (files.video === null || latency === null) throw new Error('the take has no video');
+    const size = configuration.videoSize;
+    const videoMs = (darkSample * 1000) / started.sampleRate + latency.preRollOffsetMs;
+    const wanted = Math.floor((videoMs * configuration.frameRate) / 1000);
+    const dark: number[] = [];
+    let index = 0;
+    for await (const frame of rc.ctx.deps.frameSource().frames(files.video.path, size)) {
+      if (frame[AREA.y * size.width + AREA.x] === 16) dark.push(index);
+      index += 1;
+    }
+    expect(dark).toContain(wanted);
+    expect(wanted - (dark[0] ?? 0)).toBeGreaterThanOrEqual(5); // 100 ms are six frames; two calls of the host lie between
+    expect(wanted - (dark[0] ?? 0)).toBeLessThanOrEqual(10);
   });
 });
 

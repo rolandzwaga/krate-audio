@@ -1,0 +1,52 @@
+krate-demo validation report: VALID (0 errors, 0 warnings, 0 review items)
+demo.json sha256 06a32cba4b5c8bd4a987b450e1d7e0c75e3ed37bd9541f57140793160e1bb752 (9681 bytes)
+snapshot sha256 a79a2a9614b53db17c88e416587a9df99b5964702892c2cd48b6b00b6c71fc06: plugin profundum 1.1.3.1; plugin build 1.1.3.1, bundle sha256 acbc662b40387adaf562fd5b976d80000ed5e2f962a211897b405a43eb72f3d7
+run configuration 48000 Hz, block 256, stereo
+
+Not checked: plugin_has_no_audio_output, plugin_has_no_event_input, release_tail
+
+Outline
+segment opening "A rolling low C": starts 0 ms, lasts 9000 ms
+  purpose: Set the scene: the default sound on a rolling line of short low Cs, with no change.
+  0 ms to 4000 ms  midi play_pattern  /segments/0/actions/0
+  0 ms  wait  /segments/0/actions/1
+  shot: The Main page with the live harmonic display, the Anchor in its own lane at the left.
+segment fold "Fold the Mass, keep the floor": starts 9000 ms, lasts 11000 ms
+  purpose: Raise Harmonic Fold from 0 to 70 while the rolling low Cs play, with Anchor Fold Feed at its default 0, then play the folded line again.
+  0 ms to 4000 ms  midi play_pattern  /segments/1/actions/0
+  0 ms  wait  /segments/1/actions/1
+  1500 ms to 3500 ms  set_parameter  /segments/1/actions/2
+  1500 ms  wait  /segments/1/actions/3
+  4000 ms to 8000 ms  midi play_pattern  /segments/1/actions/4
+  4000 ms  wait  /segments/1/actions/5
+  shot: The FOLD knob on the Main page turning up, and the harmonic display filling with new harmonics.
+segment mass "The Mass knob": starts 20000 ms, lasts 12000 ms
+  purpose: Turn Mass from 20 to 80 under one held low C, then play the heavy note alone.
+  0 ms to 5000 ms  midi play_pattern  /segments/2/actions/0
+  0 ms  wait  /segments/2/actions/1
+  1000 ms to 3500 ms  set_parameter  /segments/2/actions/2
+  1000 ms  wait  /segments/2/actions/3
+  5500 ms to 10500 ms  midi play_pattern  /segments/2/actions/4
+  5500 ms  wait  /segments/2/actions/5
+  shot: The MASS knob on the Main page turning from 20 to 80.
+segment drop "Drop into each note": starts 32000 ms, lasts 10000 ms
+  purpose: Play the rolling low Cs plain, then set Drop Amount to 24 semitones between two notes so the rest of the line falls into each note; the Anchor stays in its default Lock mode.
+  0 ms to 4000 ms  midi play_pattern  /segments/3/actions/0
+  0 ms  wait  /segments/3/actions/1
+  1300 ms  set_parameter  /segments/3/actions/2
+  1300 ms  wait  /segments/3/actions/3
+  shot: The DROP knob on the Main page at 24 semitones.
+segment morph "Bass Morph": starts 42000 ms, lasts 13000 ms
+  purpose: On the Bedrock preset, sweep Morph Position from endpoint A to endpoint B under one held low C, then play endpoint B alone.
+  0 ms to 5000 ms  midi play_pattern  /segments/4/actions/0
+  0 ms  wait  /segments/4/actions/1
+  1000 ms to 4000 ms  sweep_parameter  /segments/4/actions/2
+  1000 ms  wait  /segments/4/actions/3
+  6000 ms to 11000 ms  midi play_pattern  /segments/4/actions/4
+  6000 ms  wait  /segments/4/actions/5
+  shot: The Morph Position slider in the Bass Morph band moving from A to B.
+segment closing "The line on endpoint B": starts 55000 ms, lasts 9000 ms
+  purpose: Close with the rolling low Cs on Bedrock's endpoint B, with no change.
+  0 ms to 4000 ms  midi play_pattern  /segments/5/actions/0
+  0 ms  wait  /segments/5/actions/1
+  shot: The Main page with Morph Position at B.

@@ -1,0 +1,12 @@
+krate-demo validation report: VALID (0 errors, 0 warnings, 0 review items)
+demo.json sha256 76eff9953937168d95ac09b535dc458b60049262430f03ceb03ded90c169681e (1329 bytes)
+snapshot sha256 hash-of-the-snapshot: plugin seraphis 1.1.3.1; plugin build 1.1.3.1, bundle sha256 hash-of-the-bundle
+run configuration 48000 Hz, block 256, stereo
+
+Not checked: plugin_has_no_audio_output, plugin_has_no_event_input, release_tail
+
+Outline
+segment single_low_note "A single low note": starts 0 ms, lasts 6500 ms
+  purpose: Play the catalog's single low note pattern on the default sound; its long note suits the slow envelope.
+  0 ms to 5000 ms  midi play_pattern  /segments/0/actions/0
+  0 ms  wait  /segments/0/actions/1

@@ -1,0 +1,14 @@
+krate-demo validation report: VALID (0 errors, 0 warnings, 0 review items)
+demo.json sha256 33c2ff5bde45e280aa88ce9083fc84a149b8fe0a633d66d5be9cbb1c48a3f819 (1805 bytes)
+snapshot sha256 hash-of-the-snapshot: plugin seraphis 1.1.3.1; plugin build 1.1.3.1, bundle sha256 hash-of-the-bundle
+run configuration 48000 Hz, block 256, stereo
+
+Not checked: plugin_has_no_audio_output, plugin_has_no_event_input, release_tail
+
+Outline
+segment two_notes "Two notes": starts 0 ms, lasts 6000 ms
+  purpose: Play middle C, wait, then play the G above it; the last wait lets the release finish. The envelope is shortened off camera.
+  0 ms to 1500 ms  midi play_note  /segments/0/actions/0
+  0 ms  wait  /segments/0/actions/1
+  2500 ms to 4000 ms  midi play_note  /segments/0/actions/2
+  2500 ms  wait  /segments/0/actions/3

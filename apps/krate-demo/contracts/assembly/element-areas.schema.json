@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:krate-demo:element-areas:v1",
+  "title": "Krate Demo element areas, schemaVersion 1",
+  "description": "execution/segments/<segment>/element-areas.json, where elements of the plugin are in the recording of one segment (specs/krate-demo-phase23/spec.md FR-027, FR-029, FR-033; plan section 4.2). The engine measures them in the recorded picture and writes the file; preview, export and status read it. Every member is required.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "segmentId", "recording", "areas"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "segmentId": { "$ref": "urn:krate-demo:assembly:v1#/$defs/demoId" },
+    "recording": {
+      "description": "The recording that the areas were read from; its size in pixels.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sha256", "width", "height"],
+      "properties": {
+        "sha256": { "$ref": "urn:krate-demo:assembly:v1#/$defs/sha256" },
+        "width": { "$ref": "urn:krate-demo:assembly:v1#/$defs/positive" },
+        "height": { "$ref": "urn:krate-demo:assembly:v1#/$defs/positive" }
+      }
+    },
+    "areas": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 16,
+      "items": {
+        "description": "x, y, width and height are pixels of the recorded picture.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["elementId", "afterAction", "x", "y", "width", "height"],
+        "properties": {
+          "elementId": { "$ref": "#/$defs/elementId" },
+          "afterAction": {
+            "description": "The index in the segment's actions of the last layout action before the moment. null: the entry state.",
+            "type": ["integer", "null"],
+            "minimum": 0
+          },
+          "x": { "type": "integer", "minimum": 0 },
+          "y": { "type": "integer", "minimum": 0 },
+          "width": { "type": "integer", "minimum": 8 },
+          "height": { "type": "integer", "minimum": 8 }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "elementId": {
+      "type": "string",
+      "maxLength": 128,
+      "pattern": "^(?!(?:[^.]*\\.){8})(?!.*[^.]{49})(?!.*[0-9]{3})(?!(?:.*[._])?[xywh][0-9]+(?:[._]|$))(?!.*_[0-9]+_[0-9]+(?:[._]|$))(?!(?:.*\\.)?x?(?=[0-9a-f]*[0-9])[0-9a-f]{6,}(?:\\.|$))[a-z](?:[a-z0-9]|_(?=[a-z0-9]))*(?:\\.[a-z](?:[a-z0-9]|_(?=[a-z0-9]))*)*$"
+    }
+  }
+}

@@ -42,7 +42,7 @@
     "forgotten": {
       "type": "object", "additionalProperties": false, "required": ["kind", "key"],
       "properties": {
-        "kind": { "enum": ["execution-log", "screen-recording", "plugin-audio"] },
+        "kind": { "enum": ["execution-log", "screen-recording", "plugin-audio", "element-areas"] },
         "key": { "type": "string" }
       }
     },

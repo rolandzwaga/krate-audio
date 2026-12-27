@@ -1,6 +1,6 @@
-// The validators of the three contracts in contracts/assembly/ (specs/krate-demo-phase15/plan.md section 3.6; FR-021,
-// FR-058, FR-071; specs/krate-demo-phase22/plan.md section 4.1): one strict Ajv2020 instance, as src/engine/schemas.ts.
-// The version is read before the schema runs.
+// The validators of the four contracts in contracts/assembly/ (specs/krate-demo-phase15/plan.md section 3.6; FR-021,
+// FR-058, FR-071; specs/krate-demo-phase22/plan.md section 4.1; specs/krate-demo-phase23/plan.md section 4.2): one strict
+// Ajv2020 instance, as src/engine/schemas.ts. The version is read before the schema runs.
 
 import * as fs from 'node:fs';
 
@@ -13,14 +13,14 @@ import { AssemblyError } from './errors.ts';
 import type { Assembly, RecordedAssembly, Size } from './index.ts';
 
 type AssemblySchemaId = 'urn:krate-demo:render-configuration:v1' | 'urn:krate-demo:assembly:v1'
-  | 'urn:krate-demo:publishing-preset:v1';
+  | 'urn:krate-demo:publishing-preset:v1' | 'urn:krate-demo:element-areas:v1';
 interface Problem { readonly pointer: string; readonly message: string }
 
-/** Of all three contracts. */
+/** Of all four contracts. */
 const SUPPORTED_VERSION = 1;
-/** The other two refer to the render configuration. */
+/** The later ones refer to the earlier ones. */
 const SCHEMA_FILES: readonly string[] = ['render-configuration.schema.json', 'assembly.schema.json',
-  'publishing-preset.schema.json'];
+  'publishing-preset.schema.json', 'element-areas.schema.json'];
 const CONTRACTS_URL = new URL('../../contracts/assembly/', import.meta.url);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -94,6 +94,16 @@ export function renderConfigurationProblem(
   const found = otherVersion(value);
   if (found !== null) return { pointer: '/schemaVersion', message: versionMismatch(found) };
   return schemaProblem('urn:krate-demo:render-configuration:v1', value);
+}
+
+/** The first problem of an `ElementAreas` document (src/assembly/areas.ts), or null for a valid one. */
+export function elementAreasProblem(
+  value: unknown,
+): { readonly pointer: string; readonly message: string } | null {
+  if (!isRecord(value)) return { pointer: '', message: 'not a JSON object' };
+  const found = otherVersion(value);
+  if (found !== null) return { pointer: '/schemaVersion', message: versionMismatch(found) };
+  return schemaProblem('urn:krate-demo:element-areas:v1', value);
 }
 
 /** The problem of the preset's `oneOf`, with one branch per shape: the branch of the preset's own shape says what is wrong. */

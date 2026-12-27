@@ -40,7 +40,7 @@ import type { EngineProject } from './engine-project.ts';
 import { fakeEngineHost } from './fake-engine-host.ts';
 import type { FakeEngineHost, FakeEngineHostOptions } from './fake-engine-host.ts';
 import { fixtureImporter } from './fixture-importer.ts';
-import { scriptedCapture } from './scripted-capture.ts';
+import { SCRIPTED_VIDEO, scriptedCapture } from './scripted-capture.ts';
 import type { CaptureScript, ScriptedCapture } from './scripted-capture.ts';
 
 /** A run id of the PD6 form `<yyyymmddThhmmssZ>-<4 hex>`. */
@@ -145,6 +145,8 @@ export async function makeRunContext(root: string, overrides: RunContextOverride
     clock,
     fs: nodeEngineFs,
     createNarration: () => fixtureImporter(),
+    frameSource: () => host.frameSource(SCRIPTED_VIDEO),
+    neededAreas: (seg) => seg.neededAreas ?? [],
     ...overrides.deps,
   };
   const request: RunRequest = {

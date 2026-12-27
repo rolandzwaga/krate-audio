@@ -38,6 +38,7 @@ const TEST_PATHS: Readonly<Record<ArtifactKind, string>> = {
   'execution-log': 'execution/segments/<key>/execution-log.json',
   'screen-recording': 'media/segments/<key>/screen-recording.mkv',
   'plugin-audio': 'media/segments/<key>/plugin-audio.wav',
+  'element-areas': 'execution/segments/<key>/element-areas.json',
   'voice-audio': 'voice/<key>.wav',
   'narration-track': 'media/narration.wav',
   subtitles: 'media/subtitles.srt',
@@ -51,6 +52,8 @@ const TEST_PATHS: Readonly<Record<ArtifactKind, string>> = {
 
 const KINDS = Object.keys(TEST_PATHS) as ArtifactKind[];
 const REPLAY_KINDS: readonly ArtifactKind[] = ['execution-log', 'screen-recording', 'plugin-audio'];
+/** What a validation report gates: the three, and the element areas (Phase 23 T032), of which the fixture has no file. */
+const GATED_KINDS: readonly ArtifactKind[] = [...REPLAY_KINDS, 'element-areas'];
 const DEMO_SEGMENTS = ['s1', 's2'] as const;
 
 function testPath(kind: ArtifactKind, key?: string): string {
@@ -60,9 +63,9 @@ function testPath(kind: ArtifactKind, key?: string): string {
   return template.replace('<key>', key);
 }
 
-/** The keys SC-003 records per kind: s1 and s2 for the replay kinds, n1 for voice, a preset for the published kinds, none for the unkeyed. */
+/** The keys SC-003 records per kind: s1 and s2 for the gated kinds, n1 for voice, a preset for the published kinds, none for the unkeyed. */
 function keysOf(kind: ArtifactKind): readonly (string | undefined)[] {
-  if (REPLAY_KINDS.includes(kind)) return DEMO_SEGMENTS;
+  if (GATED_KINDS.includes(kind)) return DEMO_SEGMENTS;
   if (kind === 'voice-audio') return ['n1'];
   if (kind.startsWith('published-')) return ['web'];
   return [undefined];
@@ -215,7 +218,7 @@ describe('SC-003 twelve kinds', () => {
       expect(entry.recordedBy).toEqual({ name: 'krate-demo', version });
       // Phase 6 FR-052: a plugin-metadata entry's formatVersion is the snapshot's schemaVersion.
       expect(entry.formatVersion).toBe(kind === 'plugin-build' || kind === 'plugin-metadata' ? 1 : null);
-      if (REPLAY_KINDS.includes(kind)) {
+      if (GATED_KINDS.includes(kind)) {
         const report = entryOf(f.pm, 'validation-report');
         expect(report.sha256).toBe(sha256Of(f.absPathOf('validation-report')));
         expect(entry.gatedBy).toBe(report.sha256);
@@ -223,8 +226,9 @@ describe('SC-003 twelve kinds', () => {
         expect(entry.gatedBy).toBeUndefined();
       }
     }
-    // Re-recording replaced the entries: still one per (kind, key) of the fixture, which has no published file.
-    expect(f.pm.entries()).toHaveLength(kind.startsWith('published-') ? 17 : 16);
+    // Re-recording replaced the entries: still one per (kind, key) of the fixture, which has no published file and no areas.
+    const added = kind.startsWith('published-') ? 1 : kind === 'element-areas' ? 2 : 0;
+    expect(f.pm.entries()).toHaveLength(16 + added);
   });
 
   it('refuses parsed-documentation and approved-plan', async () => {
@@ -345,17 +349,19 @@ async function arrangeReport(f: FixtureProject, situation: ReportSituation): Pro
 describe('SC-028 replay gate', () => {
   const temp = useTempDir();
 
-  const refusedCases = REPLAY_KINDS.flatMap((kind) => REPORT_SITUATIONS.map((situation) => [kind, situation] as const));
+  const refusedCases = GATED_KINDS.flatMap((kind) => REPORT_SITUATIONS.map((situation) => [kind, situation] as const));
 
   it.each(refusedCases)('%s:s1 is refused with %s', async (kind, situation) => {
     const f = await buildFixtureProject(temp.path, { record: 'roots' });
     await arrangeReport(f, situation);
+    newBytes(f, kind, 's1');
     const error = await refusedUnchanged(f, () => f.record(kind, 's1'), 'E_NOT_GATED');
     expect(error.message).toContain('validation-report');
   });
 
-  it.each(REPLAY_KINDS)('%s records with a current report and is gated by it', async (kind) => {
+  it.each(GATED_KINDS)('%s records with a current report and is gated by it', async (kind) => {
     const f = await buildFixtureProject(temp.path, { record: 'roots' });
+    newBytes(f, kind, 's1');
     const report = await f.record('validation-report');
     expect(report.sha256).toBe(sha256Of(f.absPathOf('validation-report')));
     const entry = await f.record(kind, 's1');
@@ -373,8 +379,9 @@ describe('SC-028 replay gate', () => {
     expect('fingerprint' in replayMap ? replayMap.fingerprint : '').toMatch(/^[0-9a-f]{64}$/);
   });
 
-  it.each(REPLAY_KINDS)('%s with a changed demo.json and no report names demo-file first', async (kind) => {
+  it.each(GATED_KINDS)('%s with a changed demo.json and no report names demo-file first', async (kind) => {
     const f = await buildFixtureProject(temp.path, { record: 'roots' });
+    newBytes(f, kind, 's1');
     f.writeDemo({ ...f.demo(), title: 'Changed on disk' });
     const error = await refusedUnchanged(f, () => f.record(kind, 's1'), 'E_INPUT_NOT_CURRENT');
     expect(error.message).toContain('demo-file modified');

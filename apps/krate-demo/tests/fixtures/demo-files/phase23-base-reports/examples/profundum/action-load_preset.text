@@ -1,0 +1,14 @@
+krate-demo validation report: VALID (0 errors, 0 warnings, 0 review items)
+demo.json sha256 5ae3e590f2dc0234c18a82e0d854182d3aa63183d84080f623a8669bf03a76eb (1294 bytes)
+snapshot sha256 hash-of-the-snapshot: plugin profundum 1.1.3.1; plugin build 1.1.3.1, bundle sha256 hash-of-the-bundle
+run configuration 48000 Hz, block 256, stereo
+
+Not checked: plugin_has_no_audio_output, plugin_has_no_event_input, release_tail
+
+Outline
+segment heavy_mass "Heavy Mass": starts 0 ms, lasts 4300 ms
+  purpose: Load the Heavy Mass preset, let it settle, then play a low C.
+  0 ms  load_preset  /segments/0/actions/0
+  0 ms  wait  /segments/0/actions/1
+  300 ms to 2300 ms  midi play_note  /segments/0/actions/2
+  300 ms  wait  /segments/0/actions/3

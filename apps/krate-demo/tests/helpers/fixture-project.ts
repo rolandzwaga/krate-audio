@@ -28,6 +28,7 @@ const FIXTURE_PATHS: Readonly<Record<ArtifactKind, string>> = {
   'execution-log': 'execution/segments/<key>/execution-log.json',
   'screen-recording': 'media/segments/<key>/screen-recording.mkv',
   'plugin-audio': 'media/segments/<key>/plugin-audio.wav',
+  'element-areas': 'execution/segments/<key>/element-areas.json',
   'voice-audio': 'voice/<key>.wav',
   'narration-track': 'media/narration.wav',
   subtitles: 'media/subtitles.srt',
@@ -39,7 +40,7 @@ const FIXTURE_PATHS: Readonly<Record<ArtifactKind, string>> = {
   'published-video': 'publish/<key>/video.mp4',
 };
 
-/** Every entry of the fixture, in dependency order (16 entries). */
+/** Every entry of the fixture, in dependency order (16 entries). No element-areas: a take without shots has none. */
 export const RECORD_ORDER: readonly ArtifactRef[] = [
   { kind: 'demo-file' },
   { kind: 'plugin-build' },
