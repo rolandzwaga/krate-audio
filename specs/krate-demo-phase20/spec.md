@@ -39,7 +39,7 @@ instruments have: the Presentation API, a metadata sidecar, an authoring pack an
 2. The metadata says whether a plugin is an instrument or an effect, and the catalog says whether it needs an input and which inputs the
    project has.
 3. The conformance probe is green in the tests of both effects. With them, every Krate plugin has the Presentation API, which is the addendum's
-   Phase E deliverable. This needs Vorago, and Vorago needs the user's yes (DS1, "Pending confirmation").
+   Phase E deliverable. This needs Vorago, and Vorago needed the user's yes, given on 2026-12-27 (DS1).
 4. `expand` and `collapse` work on a panel that moves over time, and report `completed` only when it has arrived.
 5. A recorded smoke demo of each effect.
 
@@ -66,9 +66,14 @@ instruments have: the Presentation API, a metadata sidecar, an authoring pack an
 ### Session 2026-12-27
 
 The answers are the main loop's recommended answers, taken under the user's blanket approval of 2026-12-25 ("assume I use all your recommended answers"). They are not specific
-rulings of the user, and the user can still overrule each one. Q1 is the exception: the blanket approval does not count for it.
+rulings of the user, and the user can still overrule each one. The exceptions are the user's own rulings of 2026-12-27: Q1 (Vorago), the last-but-one question (one editor size
+per project), and the three points below.
 
-- Q: Is Vorago in or out, and what closes this phase if its presentation interface is not approved? -> A (**planning assumption only**, the user's own explicit yes is still missing, `plugins/vorago/CLAUDE.md`, "Closed at 1.0.0"): Vorago's
+- **Settle time.** Disrumpo's four band panels get up to 800 ms to open or close; a panel may have its own time, everything else keeps 300 ms ("Yes, 800 ms for those four"). [FR-056]
+- **A highlight on a partly covered control** is hidden and comes back when the panel closes ("Hide it, then bring it back"). [DS10, FR-027]
+- **The cover check** may skip exactly twelve named elements ("Yes, skip those twelve"). [FR-040, SC-018]
+
+- Q: Is Vorago in or out, and what closes this phase if its presentation interface is not approved? -> A (**user ruling of 2026-12-27**, `specs/krate-demo-phase19/evidence/vorago-ruling.md`): Vorago's
   ON build (never installed or published) gets the interface in Phase 19, so the lint baseline becomes empty here. Nothing in this phase depends on the Vorago code. When the answer is no, SC-016 and the Phase E deliverable are recorded
   as NOT MET until the user rules on the roadmap's outcome; no outcome is changed without that ruling. [FR-032, FR-051, FR-052, SC-016, SC-029]
 - Q: May a parameter that hosts can see back a tab or a panel, set on the controller without a host edit, when it cannot be automated, is not saved and is not used by the processor? -> A: Yes. PD20 is loosened; Disrumpo's band panels, band tabs
@@ -81,7 +86,7 @@ rulings of the user, and the user can still overrule each one. Q1 is the excepti
   FR-006, FR-009, FR-019, SC-002, SC-008]
 - Q: What does the application tell the author about the sound inside an input, and does it change its level at import? -> B: The import also measures the peak and the silent stretches. The catalog lists both, the import warns about a file at full
   scale, and the validator refuses a play that lies wholly in silence. The samples stay as they are. [FR-001, FR-003, FR-006, FR-014, FR-055, SC-006, SC-008, SC-011]
-- Q: May the segments of one project be recorded at different editor sizes? -> A: No. One `videoSize` per project and the same entry state in every segment. Capture stays unchanged in this. Per-segment sizes are recorded as a possible later
+- Q: May the segments of one project be recorded at different editor sizes? -> A (**user ruling of 2026-12-27**, "Yes, for now"): No. One `videoSize` per project and the same entry state in every segment. Capture stays unchanged in this. Per-segment sizes are recorded as a possible later
   addition (see "Scope and non-goals"). [FR-017, SC-008, SC-023]
 - Q: Does this phase also feed the sidechain inputs of Innexus and Ruinae (Phase 19's exception E14)? -> C: No, only a main input bus is fed. The roadmap gets a dated line that keeps these sidechain inputs as a named later item for which the user
   picks the phase. [FR-019, FR-020, FR-045, SC-004, SC-029]
@@ -102,7 +107,7 @@ rulings of the user, and the user can still overrule each one. Q1 is the excepti
 - **DS1. This phase is built after Phase 19.** The roadmap's edge list names 5, 17 and 18, but both editors need what P19's shared slice brings: Iterum's
   ten mode panels and Disrumpo's 26 type panels are rebuilt views. Phases 25, 22 and 23 come before P19 (P19 FR-061). The first task checks what they changed (FR-053).
   - The roadmap's outcome is an empty lint baseline (R :1842). It can only be reached when Vorago has left the baseline, and that needs the user's own yes
-    (P19 FR-059). The plan assumes the yes (Vorago's ON build, never installed or published, gets the interface in Phase 19). This is a planning assumption only: the yes is still missing, and the blanket approval does not count as it. Nothing
+    (P19 FR-059). The user said yes on 2026-12-27: Vorago's ON build, never installed or published, gets the interface in Phase 19. Nothing
     in this phase depends on the Vorago code (FR-052). While the baseline is `["vorago"]`, SC-016 and the Phase E deliverable are NOT MET, and `compliance.md` says so, until the user rules on the roadmap's outcome. No outcome is changed
     without that ruling.
 - **DS2. The input is an action, `play_input`, not a field of the segment.** The roadmap leaves the choice open. An action can start after a
@@ -131,7 +136,7 @@ rulings of the user, and the user can still overrule each one. Q1 is the excepti
 - **DS10. A panel that covers part of an element counts as covering it.** Disrumpo's detail panels lie over the band strips and over each other and cut
   many elements in ways that leave no single rectangle. P17 refuses that with `panel_shape_not_served` and leaves the case to this phase (guide
   §9). The validator cannot know shapes, so a valid file could fail at run time. From now on such an element counts as covered: it
-  is not shown, a highlight on it ends, and the panel may move. Validator and plugin then follow one rule.
+  is not shown, a highlight on it stays set and is not drawn until the panel has closed, and the panel may move. Validator and plugin then follow one rule.
 - **DS11. Disrumpo's view switches become tabs and panels, and are not parameters of the catalog.** Whether a band's detail panel is open is a parameter that hosts can see
   but not automate (`plugins/disrumpo/src/controller/parameter_registration.cpp:771-773`). The processor takes no action on it
   (`processor_params.cpp:804-809`) and the state does not hold it. P19 allows a page switch to be a tab when it is hidden, not automatable, unsaved and unused by the
@@ -247,6 +252,11 @@ What was read, and what follows. Exact counts and the element tables are made in
   - Every other rule treats a play as it treats a note, including during a `load_preset`. The one exception is where time may be added while recording (FR-054).
 - **FR-008. Without the new action nothing changes.** For every demo file, catalog and snapshot that exists before this phase the report, the compiled plan and the
   deterministic view of the execution log MUST be what they are today, apart from the changed rule texts.
+- **FR-056. A panel may have its own settle time.** The sidecar MAY give a panel a settle time of 301 to 5000 ms (member `panelSettleTimes`), and the catalog shows it on the panel's element as `settleMs`. [user ruling of 2026-12-27]
+  - It counts for an action that moves the panel: `expand`, `collapse`, `open`, `close` and `reset_presentation_state`, there with the longest time of the panels it moves. The rule `settle_too_short`, the hold points, the
+    engine's limit and the timeout given to the plugin use it.
+  - Without the member every result is as today (300 ms). Disrumpo's four band panels get 800 ms. No other panel gets one in this phase.
+  - `FORMAT.md` and `AUTHORING.md` explain it.
 - **FR-009. The documents move with the schema,** in the same step: [cross-cutting "the format specification and the schema move together"]
   - `FORMAT.md`: a section "play_input" with a complete example, the field reference (`durationMs` optional, no repeat), the timeline chapter (a play is non-blocking and fixed; where time may be added during it, FR-054), the rule table, the limits table, and
     "sound" instead of "note" where FR-007 changes a rule. The section "presentation" explains, with the invented plugin of that text, the selector form of `shownWhile` (set the selector, then
@@ -347,7 +357,8 @@ What was read, and what follows. Exact counts and the element tables are made in
   - A move that cannot be shown, as on a band of Disrumpo that is not shown, gives `action_execution_failed` with the reason `element_not_shown`. A refused move changes nothing: the adapter is asked first, before it sets anything. Otherwise
     the parameter would stay on, and the panel would open by itself when the band shows later.
 - **FR-027. Partly covered elements.** An element of which an open panel covers a part, so that no single rectangle is left, counts as covered: it is not shown, and `highlight`, `show_tooltip` and `open` answer
-  `element_not_shown`. The panel's move is not refused for it. The reason `panel_shape_not_served` is no longer given. The cases of P17 that
+  `element_not_shown`. A highlight that is on it when the panel opens stays set and is not drawn; it is drawn again when the panel has closed, as for a wholly covered element today. A tooltip on it goes, and a menu closes.
+  `FORMAT.md` tells the author to clear a highlight before a panel covers its element. The panel's move is not refused for it. The reason `panel_shape_not_served` is no longer given. The cases of P17 that
   expect it are changed to the new answer; this is the one place where existing assertions change. [DS10]
 - **FR-028. Resizing.** A panel may change the size of the editor. After the move the helper's overlays and the rectangles of all elements MUST fit the new size, at every editor zoom.
 - **FR-029. The probe.** `checkPresentationConformance` MUST check a timed panel: `pending` while the live view is not at its end position, `completed` only after it, and a cancel, a timeout, a reversal and a closed editor during a
@@ -385,6 +396,8 @@ What was read, and what follows. Exact counts and the element tables are made in
   section of `MANUAL.md` that describes controls. Disrumpo's node parameters and per-band parameters are families (P19 FR-054), with nodes and bands as instances. Every condition, every covered element and every
   source follow P19 FR-038 and FR-039, with `evidence/records/sidecar-review-<p>.md`. [R :1839]
 - **FR-040. Covered elements.** For each of Disrumpo's four detail panels `coveredElements` MUST name every element that the open panel touches: in the band strips and in the detail panels below it. A panel of a lower band covers nothing of a higher one.
+  Left out are exactly **twelve** elements, by name: the four detail panels themselves, which P18 FR-010 refuses in this list, and the four strip regions and four header regions, which offer none of
+  `highlight`, `show_tooltip` and `open`, so that no file can point at them. A listed region would wrongly cover controls inside it that stay free. [user ruling of 2026-12-27]
 - **FR-041. The scenario hints** state what an author cannot see in the lists. At least:
   - both: the plugin is silent without an input; let the input play before and during a change; how long the tail needs;
   - Iterum: set Mode first; the ten modes show different controls; high feedback rings long after the input has ended;
@@ -460,7 +473,7 @@ Test names are proposals. Catch2 cases run in the ON tree through `node tools/ru
   after 5 ms the input is exactly zero and stays so. The stop is tested at block sizes 32 and 4096 with a tail of 0. A plugin with only a sidechain has no input bus activated, and the setup calls of an instrument are those of the
   phase base. [FR-018, FR-019, FR-020, FR-022]
 - **SC-005 Contracts.** `npm run test:contracts`, whose list of folders gains `contracts/audio-input/`; the output shows the cases of that folder. The input record, the action, the sidecar, authoring view, snapshot, catalog, `plugin.load`, `process.configure` and `schedule.upload` accept the new members and refuse each malformed form. Every file committed before this phase still
-  validates. `host-protocol.lock.json` and the presentation lock file are unchanged. [FR-003, FR-005, FR-010 to FR-019]
+  validates. `host-protocol.lock.json` and the presentation lock file are unchanged. `panelSettleTimes` of 300 and 5001 is refused, of 301 and 5000 accepted. [FR-003, FR-005, FR-010 to FR-019, FR-056]
 - **SC-006 Import.** [FR-001, FR-002, FR-003]
   - (a) vitest in `npm test`, in the gate and in CI, with a replaced process function and recorded FFmpeg results: one case for each refusal of FR-002, with the project folder byte-identical before and after; `--replace`; the 17th input refused;
     a record without a path; the arguments given to FFmpeg, with the target rate and the protocol list; the peak and the silent stretches of made-up samples (runs of 49 and 50 ms, a short run at the file's end, one channel loud);
@@ -473,13 +486,14 @@ Test names are proposals. Catch2 cases run in the ON tree through `node tools/ru
     file's end it is `audio_input_past_end`; an action with a repeat member is a `schema_violation`. [FR-005, FR-006, FR-055]
   - A segment that plays 16 different inputs is valid, and the plan compiled from it is accepted by the host schema of `process.configure`. A play that ends on the last frame of its file is valid, one frame more is refused.
   - `panel_resizes_editor`: refused for `expand`, `collapse`, `open`, `close` and `reset_presentation_state` when each would move the panel; accepted for a reset while the panel is collapsed, and for the same entry state in all segments. [FR-006, FR-007, FR-017, FR-018]
+  - `settle_too_short`: with a panel of 800 ms, a wait of 799 ms after `expand` is refused and one of 800 ms accepted. [FR-056]
 - **SC-009 Unchanged outputs.** A script on the model of P19's `unchanged-outputs.mjs` runs the phase base and the working tree on the reference files of the seven instruments and the fixture: report, catalog, compiled plan and deterministic view are byte-identical after the listed rule texts are replaced. [FR-008, FR-015]
-- **SC-010 Documents.** vitest: every example in `FORMAT.md` validates, one of them has `play_input`, the field and rule tables equal schema and registry, and `GUIDE.md` names the command. `AUTHORING.md` names each new catalog member (`kind`, `needsAudioInput`, `audioInputs`, the selector and the resize mark), and the "presentation" section of
-  `FORMAT.md` names the last two; the test takes the names from the catalog schema. A pack is exported for each of the nine plugins (fixture snapshots, no host). [FR-009, FR-043]
+- **SC-010 Documents.** vitest: every example in `FORMAT.md` validates, one of them has `play_input`, the field and rule tables equal schema and registry, and `GUIDE.md` names the command. `AUTHORING.md` names each new catalog member (`kind`, `needsAudioInput`, `audioInputs`, `settleMs`, the selector and the resize mark), and the "presentation" section of
+  `FORMAT.md` names the last three; the test takes the names from the catalog schema. A pack is exported for each of the nine plugins (fixture snapshots, no host). [FR-009, FR-043, FR-056]
 - **SC-011 Metadata.** vitest: the kind for a main bus, a sidechain only and no input; a reply without a type is refused; each refusal of FR-012, FR-013 and FR-015; the catalog's inputs equal the project's records; `export-pack` without an input, for a plugin that needs one, writes an empty list and warns with the command; the catalog's inputs carry the peak and the silent stretches of the records, rounded inward; the catalog of a snapshot without `kind` has no `kind`. A table of cases for the selector: selector unknown,
-  chosen parameter unknown, both known and true, both known and false, after a preset with recorded values. [FR-010 to FR-015]
+  chosen parameter unknown, both known and true, both known and false, after a preset with recorded values. A settle time on an element that is no panel is refused, and the catalog carries `settleMs` for a panel that has one. [FR-010 to FR-015, FR-056]
 - **SC-012 Engine.** vitest, scripted host and fake clock: the upload for a play in the first piece, after a must-complete action and after a hold; only the used inputs are configured; the log entry; the sound check with an audible, a silent and a notes-only take, with sound only in the tail after a short play (accepted), with sound only after the next play has started or only outside every span (refused), and with two plays of which
-  the second is silent (refused). An abort during a play sends `schedule.clear` and then `transport.panic`, and nothing of that play is in the next segment's upload. [FR-022, FR-023, FR-024]
+  the second is silent (refused). An abort during a play sends `schedule.clear` and then `transport.panic`, and nothing of that play is in the next segment's upload. With a panel of 800 ms, completion at 600 ms is accepted and at 801 ms is `completed_late`. [FR-022, FR-023, FR-024, FR-056]
 - **SC-013 Timed panels, shared.** `shared_tests`, tag `[presentation][helper]`, made-up panel that takes 250 ms: each bullet of FR-026 has a case. The status is `pending` on every poll before the live rectangle equals the target, and `completed` on the first drain after it. FR-027 and FR-028 have cases, the second at 100 and 200 % zoom.
   - The probe finds planted defects. Each of these gives the finding that belongs to it, and no other: a panel that reports `completed` while its live view is between the ends; one that never reports `completed`; one that never shows a position between the
     ends; one whose reversed operation is not `cancelled` with `superseded`; a declared page switch that can be automated; one whose value changes the state bytes. [FR-026 to FR-029]
@@ -496,7 +510,8 @@ Test names are proposals. Catch2 cases run in the ON tree through `node tools/ru
 - **SC-017 Schema and editor.** `<P>_PresentationSchemaMatchesEditor` and `<P>_PresentationTexts`, as P19 SC-003 and SC-010: the schema equals the listing, and every row is bound in at least one state of tabs, conditions and panels. [FR-031, FR-033 to FR-037]
 - **SC-018 Conditions and covers are true and complete.** `<P>_PresentationConditions`, as P19 SC-007, over all ten modes of Iterum and over band count, selected node and all 26 types of Disrumpo: 0 differences.
   - Covers, for each of Disrumpo's four panels N, with Band Count 4. An element counts as touched when its rectangle in the live editor, not cut by any cover, meets the rectangle of panel N. The set is the union over these states: panel N open alone; panel N
-    open together with each panel of a lower band M, with each of the 26 types on M's selected node; each of them with both tabs of the band strips. The union equals the list of `coveredElements`, in both directions.
+    open together with each panel of a lower band M, with each of the 26 types on M's selected node; each of them with both tabs of the band strips. The union equals the list of `coveredElements`, in both directions, without the twelve elements of FR-040. The test derives the set it leaves out, prints it,
+    and requires exactly these twelve names; a thirteenth is a failure.
   - For M higher than N the test finds no element of panel M that panel N covers. [FR-015, FR-037 to FR-040]
 - **SC-019 Scrolling.** `Disrumpo_PresentationScrollTo`: with the modulation panel open, each of the first, a middle and the last route is in view after `completed`. [FR-036]
 - **SC-020 Sidecars.** vitest, no host: the numbers of parameters, families, pages, presets and `notOffered` entries that the plan states; no preset without a description or use case; the example set equals the supported action kinds plus the walkthrough; every item of FR-044 is in the compiled walkthrough. [FR-038, FR-039, FR-042, FR-043, FR-044]
@@ -611,7 +626,7 @@ The versions stay because new optional members in closed schemas do not change w
 | `expand` on a panel that is moving, or already open | FR-026: superseded, or `completed` at once |
 | `expand` on the detail panel of a band that is not shown | The validator refuses it through the band's condition; the plugin answers `element_not_shown` and changes nothing (FR-026) |
 | A preset with fewer bands is loaded while a detail panel is open | The panel disappears at once with its band; a highlight in it ends with an event. When the band comes back, so does its open panel, as the plugin does today (D-170) |
-| A highlighted control is partly covered by an opening panel | The highlight ends; the validator knows it from `coveredElements` (FR-027, FR-040) |
+| A highlighted control is partly covered by an opening panel | The highlight stays set and is not drawn; it is drawn again when the panel has closed. The validator knows the cover from `coveredElements` (FR-027, FR-040) |
 | The editor closes during a panel's move | `editor_closed`; no pointer to a view is left |
 | The modulation panel is moved inside a segment, by an action on it or by a reset | `panel_resizes_editor`. When `videoSize` does not fit the entry state, capture refuses with `size_mismatch` as today |
 | `set_parameter` on `Band 1 Expanded` or a `Displayed` parameter | `unknown_parameter`: it is not in the catalog |
@@ -672,7 +687,7 @@ Names are proposals; the plan may change them.
 
 ## Pending confirmation
 
-The user's own explicit yes for adding the presentation interface to Vorago's ON build (`plugins/vorago/CLAUDE.md`, "Closed at 1.0.0"). Until then it is a planning assumption only (Clarifications, first question).
+None. The user's yes for Vorago's ON build was given on 2026-12-27 (`specs/krate-demo-phase19/evidence/vorago-ruling.md`).
 
 ## Review notes
 
@@ -682,7 +697,7 @@ For the challenge step and the user. Each point is decided above; these are the 
 2. **No looping** (scope, FR-005). A short loop has to be imported at the needed length. A loop member could be added later without changing old files.
 3. **`needsAudioInput` is written by hand** (DS5). The roadmap wants the kind read from the buses, and it is. The buses cannot tell Disrumpo from the fixture, and lane M20 does not prove that notes are silent; the plan can add that check cheaply.
 4. **DS11 loosens PD20 a second time.** P19 allows hidden switches, this phase visible ones. The line that stays is the one that matters: a parameter that changes sound is never moved by the API.
-5. **FR-027 takes back an answer that P17 gives on purpose.** It ends a highlight that is still partly visible. The gain is that validator and plugin agree.
+5. **FR-027 takes back an answer that P17 gives on purpose.** It hides a highlight that is still partly visible, until the panel has closed. The gain is that validator and plugin agree.
 6. **FR-015 adds a second form of condition.** Without it, no file could point at a control of a distortion type with the validator's knowledge, and those 26 types are what Disrumpo is about.
 7. **SC-001 (b) depends on both plugins being repeatable.** Iterum has modes with noise and random grains. If the smoke schedule does not null, the lane stops and the user decides; the bar stays at -80 dB.
 8. **DS13 forbids the modulation panel inside a segment.** A demonstration that wants to show it opening cannot. Recording at the larger size from the start would need the window's size to be independent of the editor, which capture does not offer.

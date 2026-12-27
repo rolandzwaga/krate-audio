@@ -844,7 +844,7 @@ All scripts in `EV/`. Each prints its checks and ends with 0 (passed), 1 (a chec
 | A plugin's meter or animation moves all the time | The same: `picture_frozen` cannot be found there. Its absence is no proof |
 | The earlier phases change what is reused here | Step 0; code by name; the pure modules take plain data of `facts.ts`, the only file that knows the log, the resolver and the assembly |
 | `checkVideo` or `runTool` behaves otherwise after step 1 | Their existing tests are not edited in that step; P22's byte comparison of the default export (SC-012) |
-| Memory with a long video: ten minutes of sound are about 230 MB as samples | Read once. Recordings are read one at a time and dropped. The longest run is limited (`runDurationMsMax`, `src/validator/limits.ts:8`) |
+| Memory with a long video: ten minutes of sound are about 230 MB as samples | Read once. Recordings are read one at a time and dropped. Phase 22 raises the longest run to 128 minutes (its FR-003), about 2.9 GB as samples, so the sound of the finished video MUST be read in parts and never held whole. The first task checks where this plan holds it whole |
 | Many large frames through a pipe | Handled in the data event, which holds the pipe back. Nothing is kept but open reference frames |
 | A stop during arithmetic | `pause()` lets the event loop turn before the signal is looked at, between segments, between stretches and before the reports are written. SC-007 has a case without a running tool |
 | The own variation grows with three pairings, so more changes are `own_variation_too_large` | It can only make the check more careful, never give a false "heard". On the reference project all six changes stay `measurable` (section 1.1). The numbers are in the report |

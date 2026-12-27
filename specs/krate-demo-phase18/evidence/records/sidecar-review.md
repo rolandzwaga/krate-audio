@@ -23,7 +23,7 @@ Six statements failed on the first reading and were corrected from the source. T
 
 ## Where the sources disagree
 
-The sidecar was not changed for these. The manual is outside this phase's scope.
+The manual was corrected for all four on 2026-12-27, by the user's ruling ("Now, before the LLM trial"), and for Cloud Gravity. The sidecar's texts of `cloud.gravity` and `morph.travel_rate` were corrected with it. The points are kept as they were found:
 
 - **The constellation in silence.** The manual says that the view is never empty (`MANUAL.md` :83-84). The presentation schema says that
   it needs a sounding note and can be empty in silence (:185). FR-006 asks for the second, and `plugins/seraphis/src/ui/cloud_view.cpp`

@@ -66,6 +66,8 @@ C1 to C4 change what an FR, an SC or a decision of the spec says. They are open 
 
 ### 0.3 What `spec.md` has to say before the build
 
+**Answered.** On 2026-12-27 the user agreed to A1, A2 and A3, and said yes for Vorago. The texts are in `spec.md` (FR-056, DS10, FR-027, FR-040, SC-018 and the SCs of A1). No group waits any more. The rest of this section is kept as the record.
+
 This plan step does not edit `spec.md`. The main loop asks the user the questions of section 13, best before `tasks.md` is written, and writes the answers into the rows below. A group that waits reads the named passages first and returns `blocked` with the missing amendment.
 So no behaviour is built that `compliance.md` could not find in an FR or an SC.
 
@@ -1063,7 +1065,7 @@ One heavy job at a time: `-m:2`, `--share 4`, `-Jobs 4`. Tasks inside one row to
 | PD15 | Settle times are one task of their own (S6b) | A missing ruling holds back one task, and a "no" removes one task |
 | PD16 | A page switch is judged by two renders of the real processor | "Not used by the processor" is measured and not only cited |
 
-**Open questions for the user.** Questions 2 to 4 belong to A1 to A3 of 0.3.
+**Questions for the user, all answered on 2026-12-27 as the plan assumes: yes to each.** Questions 2 to 4 belong to A1 to A3 of 0.3.
 
 1. **Vorago:** the user's own yes for its presentation interface is still missing. Without it SC-016 and the Phase E deliverable are NOT MET (spec, "Pending confirmation"). Nothing in this plan waits for it.
 2. **C1 (A1):** may the sidecar and the catalog get the extra member for a panel's settle time? The spec does not name it. The plan assumes yes, and builds it only when FR-056 is in the spec. The other way is a higher limit for every plugin, which changes existing results.

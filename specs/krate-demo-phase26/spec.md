@@ -49,6 +49,9 @@ These are the main loop's recommended answers, taken under the user's blanket ap
 the user, and the user can overrule each one. The bars (1.0 dB and twice the own variation, 5 s of silence, 10 s of still picture, 3 LU, 500 ms) and the severities stay proposals for the
 user's review.
 
+**User ruling of 2026-12-27 ("Keep it strict"):** a demonstration of only long, steady notes, whose sound has no place that can be measured, never gets a clean report. FR-050 stays as it is. The fix is a note
+with a clear start.
+
 - Q1. Does every required check that could not be done keep a report from being clean? -> Only when the demo file can repair it. A check that the plugin's own data cannot support is listed as `not_done` and is not required. [FR-008, FR-050, SC-011, SC-025]
 - Q2. Which verdict does a change of 1.0 dB or more, but less than twice the own variation, get? -> `not_measured` with the new reason `own_variation_too_large`: the warning `feature_not_measured`, with the numbers. `no_difference` is kept for changes below 1.0 dB in both measures. The outcome follows Q1. [FR-023, FR-028, FR-029, FR-030, FR-050, SC-002, SC-003]
 - Q3. May the third window of a held note reach outside the unchanged stretch, and what if the stretch is too short? -> It lies inside the baseline passage. When the full distance does not fit, the longest distance that fits is used and the variation is scaled up to the full distance; `too_short` only when two separate windows of 500 ms do not fit. [FR-025, FR-027, SC-003]

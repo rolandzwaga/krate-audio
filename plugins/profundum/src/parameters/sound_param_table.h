@@ -5,12 +5,12 @@
 // Phase 11 T013 (FR-001, FR-002, FR-010, FR-012, FR-054; plan 4.3)
 // ==============================================================================
 // kSoundRows is the concatenation of the nine section packs' E rows in band
-// order (104, 200, 300, 400, 500, 600, 700, 800, 900): 60 rows over the 62
+// order (104, 200, 300, 400, 500, 600, 700, 800, 900): 62 rows over the 64
 // MorphState leaves (the two Sync Rate rows carry two leaves each).
 //
 // kParamRoutes maps every ID in [0, kNumRoutedIds) to the block that owns it.
-// 93 IDs are routed: 8 from Phase 10 (0-3 Global, 100-103 Macro), the 4
-// performance IDs (4-7), the 60 sound rows, the 4 morph-control IDs (105,
+// 95 IDs are routed: 8 from Phase 10 (0-3 Global, 100-103 Macro), the 4
+// performance IDs (4-7), the 62 sound rows, the 4 morph-control IDs (105,
 // 1000-1002), the 8 note-behaviour IDs (410-417) and (Phase 14) the 9
 // morph-modulation IDs (1003-1011).
 //
@@ -131,7 +131,7 @@ namespace sound_table_detail {
     return true;
 }
 
-/// The union of leaf / leaf2 over the 60 rows is {0..61}, each exactly once.
+/// The union of leaf / leaf2 over the 62 rows is {0..63}, each exactly once.
 [[nodiscard]] constexpr bool leavesCoveredOnce() noexcept {
     std::array<int, kNumLeaves> hits{};
     for (const auto& r : kSoundRows) {
@@ -214,7 +214,7 @@ inline bool handleSoundParamChange(EndpointParams& target, Steinberg::Vst::Param
     }
 }
 
-/// FR-001: registers the 60 sound rows, the nine packs in band order (the note pack's E rows only; 410-417
+/// FR-001: registers the 62 sound rows, the nine packs in band order (the note pack's E rows only; 410-417
 /// register through registerNoteParams).
 inline void registerSoundParams(Steinberg::Vst::ParameterContainer& parameters) {
     registerMorphParams(parameters);

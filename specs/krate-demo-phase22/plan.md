@@ -56,7 +56,7 @@ Nothing here relaxes a requirement.
 
 New for the user:
 
-1. Seven new values of `demoType`, each with a range, a template and a Profundum example.
+1. Seven new values of `demoType`, each with a template and a Profundum example, none with a fixed length.
 2. `"untilNarrationEnds": true` on a `wait`.
 3. `krate-demo catalog-diff <old snapshot> <new snapshot> [--demo <demo.json>]...`, `export-pack ... [--changes-from <old snapshot>]`, and
    `metadata/plugin-metadata.previous.json`.
@@ -116,7 +116,7 @@ the file, as the spec asks.
 
 ```
  demo.json --> validator --------------------------------> report, outline
-               demo-types.ts   (ranges)                        |
+               demo-types.ts   (the list)                      |
                timeline.ts     (narration wait) --+            v
                                                   |      engine/narration-plan.ts --> narration/holds.ts   while recording
  execution log (actions, markers) ----------------+----> narration/fit.ts --------> narration/holds.ts   after it
@@ -168,32 +168,26 @@ A stop is seen before step 10 for the last time. The moves are at most eight ren
 ```ts
 export type DemoType = 'short_feature_walkthrough' | 'product_overview' | 'full_feature_walkthrough' | 'feature_deep_dive'
   | 'preset_showcase' | 'sound_design_tutorial' | 'promotional_clip' | 'feature_update';
-export interface DemoTypeRange { readonly id: DemoType; readonly minDurationMs: number; readonly maxDurationMs: number }
-/** In the order of FR-001. The one place of the 16 numbers. */
-export const DEMO_TYPES: readonly DemoTypeRange[];
+/** In the order of FR-001. The one list in the code. */
+export const DEMO_TYPES: readonly DemoType[];
 /** The types whose template asks for talk, then listen. */
 export const IN_DEPTH_TYPES: ReadonlySet<DemoType>;
-export function demoTypeRange(id: string): DemoTypeRange | undefined;
 ```
 
 - `src/validator/types.ts:53`: `demoType?: DemoType`, and `wait` (:27) gets `readonly untilNarrationEnds?: true`.
-- `src/validator/semantic-segments.ts`, `segmentFindings`: after the run is computed (:97-99), `demo_type_duration` at `/demoType` when
-  - `valid('/demoType')` and `demoTypeRange(doc.demoType)` is found,
-  - `doc.segments` is an array as long as `segments`, so every segment resolved,
-  - this call emitted no `segments_out_of_order`, and
-  - the run is outside the range. `allowed` is `{ min, max }`; `emit`'s rule union (:42) grows by the ID.
-- `src/validator/tables.ts`: `AuthoringTables` gets `readonly demoTypes: readonly DemoTypeRange[]`.
+- `src/validator/limits.ts`: `targetDurationMsMax` and `runDurationMsMax` become 7 680 000, `segmentsMax` x `segmentDurationMsMax` (FR-003). `LIMITS`
+  stays a flat list of literals; a test holds the product. `segmentFindings` and `narration/holds.ts:70` read the numbers and need no change.
+- No rule about a type's length, and no member for the types in `catalog.json`: with no ranges there is nothing in them that `FORMAT.md` lacks.
 
-Four rows in `src/validator/rules.ts`. Texts are written for authors and name no number:
+Three rows in `src/validator/rules.ts`. Texts are written for authors and name no number:
 
 | ID | Severity, phase | Where |
 |---|---|---|
-| `demo_type_duration` | error, semantic | `/demoType` |
 | `narration_wait_not_quiet` | error, semantic | the wait, `/segments/<i>/actions/<j>` |
 | `narration_wait_too_short` | warning, quality | `/narration/<j>/estimatedDurationMs` |
 | `narration_wait_missing` | warning, quality | `/demoType` |
 
-The comment that counts the rules becomes "see `RULES`", because Phase 25 changes the count too (FR-073). `planCheck` is null for all four.
+The comment that counts the rules becomes "see `RULES`", because Phase 25 changes the count too (FR-073). `planCheck` is null for all three.
 No file of `contracts/validation-report/` lists the rules, so nothing changes there.
 
 ### 3.2 The narration wait in the validator: `src/validator/timeline.ts` (change)
@@ -549,22 +543,22 @@ others, so that they become stale together (DS10).
 
 ### 3.10 Documents
 
-- **`authoring/FORMAT.md`**: the `demoType` row (:146) and a new table of types and ranges below the field reference; `### wait` (:336) with the
+- **`authoring/FORMAT.md`**: the `demoType` row (:146) and a new table of the types, one sentence each, below the field reference; the two numbers of FR-003 in the limits table and wherever they stand; `### wait` (:336) with the
   member, its meaning word for word as in FR-010 and a short example; "Capture markers and narration" (:1363) with the hold rule of the wait; the rule
-  table (:1406), four rows from the registry.
+  table (:1406), three rows from the registry.
 - **`authoring/AUTHORING.md`**, `## Demo types` (:130):
   - The general part is plain paragraphs before the first `###`, because `demoTypeProblems` of `authoring-doc.test.ts` reads every `###` of this
-    chapter as a template. It gets "Talk, then listen" and the one explanation of "a change that a viewer can see": the text of the two long
+    chapter as a template. It gets "How long" (FR-004), "Talk, then listen" and the one explanation of "a change that a viewer can see": the text of the two long
     points of today's request (`GUIDE.md`, "What to ask for").
-  - One section per new type replaces "Not yet templated" (:152). Each has the type value, the range, the audience, numbered steps whose names are
+  - One section per new type replaces "Not yet templated" (:152). Each has the type value, the audience, numbered steps whose names are
     in code form at the start of the step, and an outline for `example_synth` as a list of segment IDs.
   - **The demands that leave the request** (FR-005) become one fixed sentence: "This type needs a page or control shown, at least two different
     parameters changed, and at least two changes that a viewer can see." It stands in the sections of `short_feature_walkthrough`,
     `full_feature_walkthrough`, `feature_deep_dive` and `sound_design_tutorial`. In `feature_update` it starts with "When the new thing is a
     parameter, this type needs". The sections of `product_overview`, `preset_showcase` and `promotional_clip` do not have it.
-  - So the existing section "Short feature walkthrough" (:135-153) is edited too. It has none of these demands today. It gets the sentence and its
-    range, and its worked outline says which page is shown before `filter.cutoff` and `osc.wave` change.
-- **`authoring/AUTHORING.md`**, `## Reading catalog.json`: the rows for `demoTypes` and its members. A new `### Reading changes.json` says that the
+  - So the existing section "Short feature walkthrough" (:135-153) is edited too. It has none of these demands today. It gets the sentence,
+    and its worked outline says which page is shown before `filter.cutoff` and `osc.wave` change.
+- **`authoring/AUTHORING.md`**, `## Reading catalog.json`: a new `### Reading changes.json` says that the
   manual explains a change, not this file.
 - **`GUIDE.md`**: step 3 (:223) with the table of eight types; the request (:394) with an empty field `Video type:`; the text on visible changes says
   for which types it matters; two new sections, "After an update of the plugin" (the six steps of FR-033 and its two statements) and "Publish for a
@@ -615,8 +609,8 @@ All schemas are JSON Schema 2020-12, checked with the strict Ajv instance of eac
 | Contract | Version | Change | Read by |
 |---|---|---|---|
 | `contracts/demo-file/demo-file.schema.json` | 1 | :15 the eight values; `wait` gets `"untilNarrationEnds": { "const": true }`, optional | the validator |
-| `contracts/validation-report/` | 1 | four more rule IDs in reports; no schema edit, no file there lists the rules one by one | as today |
-| `contracts/catalog/catalog.schema.json` | 1 | optional `demoTypes`, always written; `complete.ts` compares it with the tables | the pack's contract check |
+| `contracts/validation-report/` | 1 | three more rule IDs in reports; no schema edit, no file there lists the rules one by one | as today |
+| `contracts/catalog/catalog.schema.json` | 1 | no schema edit; `example-catalog.json` and the fixtures get the two numbers of FR-003 | the pack's contract check |
 | `contracts/catalog/change-report.schema.json` | 1, new | section 4.3 | the exporter before it writes; `EV/trial.mjs` with `readVersioned(file, { version: 1, what: 'change report' })` |
 | `contracts/assembly/publishing-preset.schema.json` | 1, new | section 4.1 | `readPreset`: `export`, `status`, and lane E22 through `loadApp` |
 | `contracts/assembly/assembly.schema.json` | 1 | section 4.2 | `readAssembly`, `requireAssembly` |
@@ -721,10 +715,10 @@ Lane "orchestrator" is the gate: `npx vitest run` and `npm run test:contracts`. 
 - `tests/helpers/fake-ffmpeg.ts`: the call kinds `thumbnail`, `thumbnail probe` and `thumbnail decode`. For `editList: false` the rendered file is a
   small real box structure (`ftyp`, `moov`, `mdat`), and the fake refuses a render that lacks one of the three arguments of section 3.8.
 - `tests/helpers/old-hold-plan.ts`: a copy of `planLiveHolds` and `judgeSegments` as they are at the phase base (SC-008).
-- `tests/helpers/type-demos.ts`: a valid file of a chosen type and run duration for `example_synth`.
-- **Rule fixtures.** `validator-rules.test.ts` asks for a folder `tests/fixtures/demo-files/rules/<ruleId>/` for every row of `RULES`. The four new rules
+- `tests/helpers/type-demos.ts`: a valid file of a chosen type and run duration, up to 64 segments of 120 s, for `example_synth`.
+- **Rule fixtures.** `validator-rules.test.ts` asks for a folder `tests/fixtures/demo-files/rules/<ruleId>/` for every row of `RULES`. The three new rules
   get theirs with their rows: `accept.json`, `reject.json` and `expect.json` with the path of section 3.1. None needs a context, so there is no
-  `context.json` and `needsContext` is false. Each `accept.json` declares the type or has the narration wait that its rule judges, so it is not
+  `context.json` and `needsContext` is false. Each `accept.json` has the narration wait that its rule judges, so it is not
   accepted for want of one. The finding's `value` is the member at its path, as SC-006 of P7 asks.
 - **Written by phase-base code before the first change** and never again:
 
@@ -745,10 +739,10 @@ Unit tests are under `tests/unit/`, contract cases under `contracts/`, opt-in ca
 
 | SC | File: case | How it asserts |
 |---|---|---|
-| 001 | `demo-types.test.ts`: "one table, six places" | Parses the enum, `buildCatalog`, the three documents' tables; compares with `DEMO_TYPES`. Each parser is also run on a planted wrong text and must fail. The case for `GUIDE.md` is added in step 12 |
-| 002 | `demo-types.test.ts`: "shortest, longest, 1 ms outside" | `it.each` over the types, `validateDemo`, exact finding; the five extra files of the row |
+| 001 | `demo-types.test.ts`: "one list, five places" | Parses the enum and the three documents; compares with `DEMO_TYPES`. Each parser is also run on a planted wrong text and must fail; a planted length in a type's row fails. The case for `GUIDE.md` is in `guide-doc.test.ts` |
+| 002 | `demo-types.test.ts`: "no length limit" | `it.each` over the types and no type at 1 s, 601 s and 7 680 000 ms, `validateDemo`, no finding about the length; 7 680 001 ms: `duration_out_of_limits`. `LIMITS`: the product. `narration-holds.test.ts`: a run past 600 000 ms gets its time |
 | 003 | `existing-findings.test.ts` | Goes over the rows of the fixture, not over the disk. Each file must still exist and give the same (rule, path, severity) list. A file without a row is ignored. The fixture has rows for all of the row's sources, among them the two trial files |
-| 004 | `authoring-examples-types.test.ts` | 0 / 0 / 0, range, the content rules per type, the changelog sentence found under its version heading |
+| 004 | `authoring-examples-types.test.ts` | 0 / 0 / 0, the content rules per type, the changelog sentence found under its version heading |
 | 005 | `authoring-examples.test.ts`: "type names" | Planted trees; the refusal names the file; the printed line |
 | 006 | `authoring-type-templates.test.ts` | Step names from the numbered steps; the outline files in `tests/fixtures/authoring/types/`; the outlines' IDs equal the section's list. Validated with `presentationContext()` (`tests/helpers/demo-files.ts`), because five types show a page |
 | 007 | `narration-wait-plan.test.ts`: "five voices" | Table of voice and added time; every later action compared with the unheld compile |
@@ -798,8 +792,8 @@ arguments and the two new facts).
 
 | FR | Proven by |
 |---|---|
-| 001, 002, 004 | SC-001, SC-002 |
-| 003 | SC-002 |
+| 001, 002 | SC-001 |
+| 003, 004 | SC-002 |
 | 005, 006 | SC-006, SC-022, SC-027 |
 | 007 | SC-004, SC-032 |
 | 008 | SC-005 |
@@ -848,14 +842,14 @@ Their purpose stays; what they state about "one type" or "twelve kinds" changes.
 | Test | Change |
 |---|---|
 | `authoring-doc.test.ts` :114-124, :663-695, :997-1030, :1097-1106 | Every type has a section; "Not yet templated" and its case go; the planted missing section is one of the new ones |
-| `validator-rules.test.ts` | Its text stays. It needs the four new fixture folders of section 7.1, in the step that adds the rows |
+| `validator-rules.test.ts` | Its text stays. It needs the three new fixture folders of section 7.1, in the step that adds the rows |
 | `authoring-examples-profundum.test.ts` :61, :149 | A third list, `TYPE_NAMES`, the seven `type-*.json`. The folder must hold `EXPECTED_NAMES` and `TYPE_NAMES`. The type files are validated against the snapshot with a schema only |
 | `authoring-pack-profundum.test.ts` :105-117, :166-180 | The pack with a schema has seven more examples. The pack without one has those type examples that use no presentation action, which the test finds by content, because their names do not say it |
 | `schema-findings.test.ts:156-160` | `allowed.values` is `DEMO_TYPES` |
 | `contracts/demo-file/fixtures/invalid/demo-type-unknown.json` | A name that is still unknown |
 | `rules-table.test.ts:154`, `manifest.test.ts:476`, `capture-paths.test.ts:333`, `not-recorded.test.ts` | The four kinds; no `not-recorded` line for them |
 | `guide-doc.test.ts` | Request and paste sentence from `EV/trial-rules.mjs`, `seedProblem` still from Phase 16; its ten steps stay, and `catalog-diff` joins the allowed commands; `ROWS` gets the empty type field and the two new sections (SC-022) |
-| `validator-registry.test.ts`, `catalog-complete.test.ts`, `authoring-catalog.test.ts` | Rows and `demoTypes`; `example-catalog.json` is written again by the builder |
+| `validator-registry.test.ts`, `catalog-complete.test.ts`, `authoring-catalog.test.ts` | Rows and the two limits; `example-catalog.json` is written again by the builder |
 | `metadata-diff.test.ts`, `metadata-cli.test.ts` | The new form of value, element, preset and pattern lines |
 | `cli.test.ts`, `assembly-status.test.ts`, `assembly-cues.test.ts`, `assembly-text.test.ts`, `narration-holds.test.ts`, `narration-fit.test.ts` | New arguments; wide values unchanged |
 
@@ -900,10 +894,10 @@ Every step starts with its failing test. The main loop commits.
 0. The texts of section 0.1 into `spec.md`; `EV/records/start.md` with the phase base.
 1. Phase-base fixtures (section 7.1), written by the unchanged code, the two lines of `.gitattributes`, and the two tests, green.
 2. The helper changes: `actions[].sample`, the fake's new call kinds.
-3. **One commit:** demo-file schema, `demo-types.ts`, rule rows with their four fixture folders, `tables.ts`, `catalog.ts`, `complete.ts`, `FORMAT.md`,
-   catalog schema and fixture; the rules of sections 3.1 and 3.2. With it, everything of `AUTHORING.md` that `authoring-doc.test.ts` ties to the
-   two schemas: the general part, the seven templates with their outlines (SC-006), the demands (section 3.10), the end of "Not yet templated", the
-   `demoTypes` rows, and the changes to that test. SC-001 covers five of its six places here; `GUIDE.md` joins in step 12.
+3. **One commit:** demo-file schema, `demo-types.ts`, `limits.ts`, rule rows with their three fixture folders, `FORMAT.md`,
+   the catalog fixtures; the rules of sections 3.1 and 3.2. With it, everything of `AUTHORING.md` that `authoring-doc.test.ts` ties to the
+   two schemas: the general part, the seven templates with their outlines (SC-006), the demands (section 3.10), the end of "Not yet templated",
+   and the changes to that test. SC-001 covers four of its five places here; `GUIDE.md` joins in step 12.
 4. `holds.ts`, `fit.ts`, `narration-plan.ts`, `import-voice.ts`.
 5. `diff.ts`, `changed-uses.ts`.
 6. `catalog-diff`, the previous snapshot, `changes.json`.
@@ -1038,8 +1032,9 @@ workflow, before E22 has passed. If the folder is gone, L22 runs first and E22 t
 
 ## 12. Plan decisions
 
-- **PD1.** `demo_type_duration` is judged in `segmentFindings`, where the run is computed, and only when every segment resolved in order.
-- **PD2.** `demoTypes` is optional in the catalog's schema and always written, like `pronunciation` and `elements`, so an older catalog stays valid.
+- **PD1.** The general maximum is raised to the product of the two limits that stay, not removed: the catalog contract asks for the key, and a
+  bound keeps a mistyped start time from becoming a run of days.
+- **PD2.** Withdrawn with the ranges (user ruling of 2026-12-27). The catalog gets no member for the types.
 - **PD3.** One function finds what still runs at a moment. The hold points and `narration_wait_not_quiet` both use it.
 - **PD4.** `narration_wait_not_quiet` judges every narration wait, `narration_wait_too_short` only the first, which decides.
 - **PD5.** The first narration wait keeps its own hold point against a marker and, when actions follow, beside the segment's end. The log's list of hold
@@ -1072,8 +1067,8 @@ workflow, before E22 has passed. If the folder is gone, L22 runs first and E22 t
 - **PD27.** `AUTHORING.md`'s templates change in the same commit as the schemas, because `authoring-doc.test.ts` compares them. The guide's request
   comes later, with the file it is compared with.
 
-No new decision is left to the user. The spec's own proposals stay open for the user's review: the ranges of FR-001, the lengths, audio bit rates and
-loudness values that FR-041 marks as choices of the spec, and the bar of five paste-back rounds. All but the last are data.
+No new decision is left to the user. On 2026-12-27 the user ruled against fixed lengths (FR-001 to FR-004) and confirmed the values of FR-041. The bar
+of five paste-back rounds stays a proposal.
 
 ---
 
@@ -1084,5 +1079,5 @@ going further:
 
 - **Failed moves (FR-047).** The earlier files are moved aside and restored, not only the video moved first (PD25).
 - **`lane-common.mjs`.** `runApp` was named as independent of a phase. Its `runChild` puts `TEMP` into Phase 16's scratch folder, so both are wrapped.
-- **Rule fixtures.** None of the four new rules needs a `context.json`.
+- **Rule fixtures.** None of the three new rules needs a `context.json`.
 - **A third Profundum test** counts the examples too (`authoring-pack-profundum.test.ts`: 10 and 21). It was in no issue and is now in section 7.4.

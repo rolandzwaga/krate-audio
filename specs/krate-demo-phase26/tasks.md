@@ -22,6 +22,8 @@
 - **Canonical order: failing test → implement → zero warnings → tests pass.** This phase has no probe task, so there is no exemption.
 - Paths without a prefix are below `apps/krate-demo/`. `EV/` = `specs/krate-demo-phase26/evidence/`, `P16/` = `specs/krate-demo-phase16/evidence/`.
 - **Find code by its name, not by a line number.** The plan's line numbers are of `5d38ff79a`, before Phases 25, 22, 23, 19 and 20. `EV/records/start.md` (T001) says what they changed; read it before every task.
+- **Phase 22 raises the longest run from 10 to 128 minutes** (its FR-003, user ruling of 2026-12-27). So the sound of the finished video is read in parts from the file in the work folder: `decodeSound` and `findPlace` MUST NOT hold it whole.
+  T001 records the changed signatures before G2 freezes them.
 
 ### Preconditions the main loop meets before the build stage
 

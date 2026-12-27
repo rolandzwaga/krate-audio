@@ -347,7 +347,7 @@ tool.
   A second list in the same file holds the general changes, `G1` and so on: a corrected text of `FORMAT.md` or `AUTHORING.md` (FR-027), or
   the fix of a general defect that a lane found. Each entry says what was wrong, why the change concerns every plugin, and the files.
   **An entry of either list is written before the change it names.** A G entry that touches `apps/krate-demo/host/src/` or
-  `plugins/shared/src/presentation/` also needs the user's agreement, noted in the entry.
+  `plugins/shared/src/presentation/` also needs the user's agreement, noted in the entry. **User ruling of 2026-12-27:** the entries E9 and E10, written after their changes, are accepted ("Accept it"); the rule stays for every other entry.
 - **FR-031.** `evidence/pipeline-diff.md` MUST list every pipeline file and every acceptance script that differs between the end of Phase 16
   and the end of this phase, in three tables:
   1. pipeline source and acceptance scripts changed since the phase base, each with its class: `contract` (R1 or R2) or `exception` (an

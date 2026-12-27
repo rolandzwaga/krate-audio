@@ -50,12 +50,14 @@ same. The command line stays.
 The answers below are the main loop's recommended answers, taken under the user's blanket approval of 2026-12-25 ("assume I use all your recommended
 answers"). They are not specific rulings; the user can still overrule each one. The 1000 ms bar (SC-007) and the 30 s bar (SC-010) stay proposals.
 
+**Confirmed by the user on 2026-12-27, so a specific ruling:** Q6. Undo and redo, full keyboard use and "Re-record all" stay.
+
 - Q1: When a segment is moved or removed in the outline form, does only the segment list change, or also what depends on it? → B: the dependent members change in the same edit, as one undo step: removing a segment also removes its narration entry and its shots; moving one sets `startTimeMs` again so that no segment overlaps. FR-024 and SC-008 get an exception for these two edits. [FR-022, FR-024, FR-031, FR-034, SC-005, SC-008, SC-025]
 - Q2: Are catalog IDs typed by hand, or suggested from the snapshot? → B: each ID field suggests matching names from the snapshot while the user types and still accepts any text, with a test for the map from schema member to catalog list. [FR-033, SC-024]
 - Q3: What happens to unsaved changes at closing, switching the project and "Open a demo file"? → A: the editor asks each time: save, discard or cancel. While a command runs, closing asks both questions, and a chosen save is written after the command has ended. [FR-032, FR-043, SC-023]
 - Q4: May "Remove old recordings" record the first segment again although it is current? → A: yes, as FR-052 has it: no command changes; the price is one real desktop recording of an unchanged segment, and the editor says so before it starts. [FR-052, SC-005]
 - Q5: Is the rest of the file's text kept when a form edit changes it? → A: kept: only the characters of the edited member change. [FR-024, FR-034, SC-008, SC-025]
-- Q6: Which of the three additions stay (keyboard use with labels, undo and redo, "Re-record all")? → A: all three, marked as additions that the user can still strike. [FR-006, FR-031, FR-053, SC-005, SC-008, SC-016]
+- Q6: Which of the three additions stay (keyboard use with labels, undo and redo, "Re-record all")? → A: all three. [user ruling of 2026-12-27; FR-006, FR-031, FR-053, SC-005, SC-008, SC-016]
 - Q7: Which actions need saved text? → A: the five of FR-029, and also `narration-script`, `import-voice` and "Re-import voice", in the page and in the receiving code. [FR-029, SC-003]
 - Q8: How many projects can be open, and can two commands run at once? → A: one editor window, one open project, one command in total; starting the editor again reports that it is already open. [FR-008, FR-040, SC-011, SC-022]
 - Note given with the answers: this phase is built last, after Phases 25, 22, 23, 19, 20 and 26; code is found by name, not by line; the first task checks what those phases changed, and new commands and options get their place in the editor. Windows only. [FR-001, FR-012, FR-066, SC-002, SC-026]
@@ -166,7 +168,7 @@ user to accept or strike.
 - **FR-004.** The editor MUST NOT read or write the screen, send input to another window, or know a screen coordinate. [cross-cutting "Semantic, never positional"]
 - **FR-005.** The editor MUST contain no name of a plugin, parameter, preset or element. [cross-cutting "No plugin-specific knowledge"]
 - **FR-006.** Every function MUST be reachable with the keyboard, and every control has a text label. State is never shown by colour alone.
-  [addition of this spec; the user can still strike it]
+  [addition of this spec, confirmed by the user on 2026-12-27]
 - **FR-007.** Text from a demo file, a report or a command MUST be shown as text and never be interpreted as markup.
   [follows from FR-003: these texts come from outside the application]
 - **FR-008.** There MUST be at most one editor at a time, with one window and one open project. Starting the editor again MUST report that it is already open;
@@ -257,7 +259,7 @@ user to accept or strike.
   asks which of the two to keep. It never overwrites a changed file without that answer. While a command runs, reading and asking wait until it has
   ended. [roadmap :1943: the report goes to the file's author, who sends a new file; DS2]
 - **FR-031.** Undo and redo MUST cover all edits since the file was opened, in both views. An edit of
-  FR-034 is one undo step. [addition of this spec; the user can still strike it]
+  FR-034 is one undo step. [addition of this spec, confirmed by the user on 2026-12-27]
 - **FR-032.** When there are unsaved changes and the user closes the window, switches to another project or uses "Open a demo file", the editor MUST ask
   each time, inside the page: save, discard or cancel. Nothing is saved without that choice. "Save" saves as in FR-028 and then goes on; "discard" goes on
   without writing the working text; "cancel" changes nothing and keeps the working text. A save that fails or is refused (FR-040) leaves the editor open with
@@ -325,7 +327,7 @@ user to accept or strike.
 
   When nothing is out of date, no action is offered and the editor says that everything is current.
 - **FR-053.** "Re-record all" MUST start one `run` with a `--segment` for each segment for which "Re-record" is offered, and for no other.
-  [addition of this spec; the user can still strike it]
+  [addition of this spec, confirmed by the user on 2026-12-27]
 - **FR-054.** "Re-import voice" MUST take one audio file of any name. The editor copies it as `<narration ID>.<extension>` into a new empty folder outside the
   project, runs `import-voice` on this folder, and deletes the folder afterwards. The chosen file is only read. When the command skips the file
   because it was recorded for the earlier text, the editor shows this and offers to accept it (`--confirm-text <ID>`). [R25; `src/narration/import.ts:259`]
@@ -658,7 +660,7 @@ None. The one decision the roadmap leaves open, the stack, belongs to the plan s
 - **For the plan, stack:** compare the two candidates on five points: who starts the Node.js process that runs the commands; what "Build once" needs (Rust and a compiler run, or a download
   of the browser binary); whether the first start is free of network requests; how much the "no AI inside" check must learn; whether the window can be tested without appearing on
   the desktop.
-- **Beyond the roadmap; kept in this phase (Clarification Q6), the user can still strike each:** neither the roadmap (:1931-1954) nor plan §15 asks for these three. FR-006 (every function by keyboard, labels; SC-016),
+- **Beyond the roadmap; confirmed by the user on 2026-12-27 (Clarification Q6):** neither the roadmap (:1931-1954) nor plan §15 asks for these three. FR-006 (every function by keyboard, labels; SC-016),
   FR-031 (undo and redo; the undo bar of SC-008) and FR-053 ("Re-record all"; its bars in SC-005, and FR-056's message with it, which would then stand at "Re-record"). Each can be struck without a change
   to the others.
 - **A cost that comes with "no command changes", accepted (Clarification Q4):** "Remove old recordings" (FR-052) records the first segment again although it may be current, because only a `run` forgets the recordings of removed

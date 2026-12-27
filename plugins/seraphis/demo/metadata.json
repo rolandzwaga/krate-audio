@@ -217,7 +217,7 @@
       "id": "cloud.gravity",
       "vstId": 204,
       "title": "Cloud Gravity",
-      "description": "Pulls the partial ratios toward the pure harmonic grid or pushes them away from it, -1 to +1, +0.2 by default; neutral at the centre. Not the Gravity macro.",
+      "description": "Bends the spacing of the partials: above 0 they are spread apart, below 0 pulled together. -1 to +1, +0.2 by default; neutral at the centre. Not the Gravity macro.",
       "page": "page.cloud",
       "relatedParameterIds": [
         "cloud.inharmonicity",
@@ -375,7 +375,7 @@
       "id": "morph.travel_rate",
       "vstId": 404,
       "title": "Morph Travel Rate",
-      "description": "The speed of the autonomous travel between the slots, 0.0017 to 1 journeys per second, 0.0017 by default. Labelled Rate.",
+      "description": "The speed of travel from the first slot to the last, 0.0017 to 1 journeys per second, 0.0017 by default. In External mode it also limits how fast the sound follows Morph Position: at the default a full sweep takes ten minutes. Labelled Rate.",
       "page": "page.morph",
       "relatedParameterIds": [
         "morph.travel_mode",

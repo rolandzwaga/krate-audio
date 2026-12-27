@@ -55,7 +55,7 @@ The editor is a fixed 1000 × 700 window, shown at 100 to 200 % (the **Zoom** me
 *organism-first*: the entire window is a live view of the sound, and the controls orbit it.
 
 - **The constellation** — the whole central area is the **cloud view**: one point per partial of the
-  loudest sounding voice, drawn live at 30 Hz. Horizontal position is the partial's stereo
+  voice that started last among those still sounding, drawn live at 30 Hz. Horizontal position is the partial's stereo
   placement, vertical position is its frequency on a fixed 20 Hz – 20 kHz log axis, and point size
   is its amplitude. You watch drift, mutation, morphing and masking actually happen.
 - **Five macro rings** — large ring knobs anchored in the corners and bottom-centre:
@@ -78,10 +78,10 @@ Every control in the editor carries a tooltip — hover over anything to get a o
 
 ### Observe mode
 
-The default. The constellation shows the loudest currently-sounding voice: partials rise and fall
+The default. The constellation shows the voice that started last among those still sounding: partials rise and fall
 with their envelopes, drift sideways as the stereo field moves, brighten and dim with mutation, and
-travel vertically as morphing retunes them. With no note held, the view shows the selected morph
-slot's spectrum at a reference pitch, so the display is never empty.
+travel vertically as morphing retunes them. The view needs a sounding note: once every note has faded,
+it can be empty.
 
 ### Edit mode — editing partials
 
@@ -210,7 +210,7 @@ The harmonic cloud is the additive core — 64 partials per voice.
 | **Inharm** | 0 – 0.1 | 0.03 | Stretches partials off the harmonic grid, piano toward bell |
 | **Tilt** | −12 – +12 dB/oct | 0 | Spectral slope: dark below zero, bright above |
 | **Mutation** | 0 – 100 % | 25 % | Rate of slow random re-weighting of partial amplitudes |
-| **Gravity** | −1 – +1 | +0.2 | Pulls partial ratios toward (or pushes away from) the pure harmonic grid |
+| **Gravity** | −1 – +1 | +0.2 | Bends the spacing of the partials: above 0 they are spread apart, below 0 pulled together; 0 leaves them alone |
 | **Drift** | 0 – 50 ct | 0 | Depth of the per-partial pitch drift, in cents |
 | **Drift Smth** | 0 – 100 % | 50 % | How slow and smooth the per-partial drift is |
 | **Spread** | 0 – 100 % | 35 % | Spreads the individual partials across the stereo field |
@@ -234,7 +234,7 @@ into slots A–D, or your own states authored in Edit mode.
 | **Bloom** | 0 – 0.6 | 0 | Delays high partials behind low ones so a morph blooms upward |
 | **Position** | 0 – 3 | 0 | Where the sound sits between the spectral slots (0 = A, 3 = D) |
 | **Travel** | External / Spline | External | External follows the Position knob; Spline travels its own trajectory |
-| **Rate** | 0.0017 – 1 j/s (log) | 0.0017 | Speed of autonomous travel, in journeys per second |
+| **Rate** | 0.0017 – 1 j/s (log) | 0.0017 | Speed of travel, in journeys per second from the first slot to the last. In External mode it also limits how fast the sound follows Position: at the default a full sweep takes ten minutes, so raise Rate for a quick morph |
 | **Sync** | Free / Synced | Free | Lock the morph travel rate to host tempo |
 | **Sync Note** | 1/16 … 8 Bars | 1 Bar | Length of one journey when Sync is on |
 | **Waypoint** | 0.5 – 30 s (log) | 2 s | Seconds between spline trajectory waypoints |
@@ -421,7 +421,7 @@ during the build — each is proven to make sound, stay bounded, and be measurab
 | Long Exhale | Standard envelope stretched to the ceiling: 8 s attack, 9 s release |
 | Cathedral Moss | Chamber body inside a large, soft Aether space |
 | Warm Static | Resonator bypassed — saturation and decorrelated grain only |
-| Distant Choir | Choral second state, pre-delayed and set well back |
+| Distant Choir | Choral state, pre-delayed and set well back |
 | Blue Hour | Dim, slowly orbiting pad with a wide grain bed |
 
 #### Drones
@@ -447,7 +447,7 @@ during the build — each is proven to make sound, stay bounded, and be measurab
 #### Choirs
 | Preset | Character |
 |---|---|
-| Vowel Field | The choir state held open, tilted down and blurred |
+| Vowel Field | The choir state held open and tilted down |
 | Breath Chorus | Breath into choir — the airiest pair in the library |
 | Ghost Choir | Atmosphere frozen: the grain bed stops moving and hangs |
 | Aeolian Voices | Wind-detuned voices, wide and never quite still |

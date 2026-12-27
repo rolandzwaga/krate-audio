@@ -40,7 +40,7 @@ ended, a report of what changed between two versions of a plugin, and export pre
 The application writes no demonstration, reads no manual and uploads nothing.
 
 **What exists afterwards**
-1. Seven new values of `demoType`. Each has a duration range that the validator enforces, a template in `AUTHORING.md`, and a valid
+1. Seven new values of `demoType`. None has a fixed length. Each has a template in `AUTHORING.md`, and a valid
    Profundum example in the pack.
 2. A demo file can say "wait here until the narration has ended".
 3. `krate-demo catalog-diff` compares two snapshots, names every existing demo file that uses something that changed, and names the
@@ -59,7 +59,7 @@ The application writes no demonstration, reads no manual and uploads nothing.
 - Zoom and pan, callouts, branded intro and outro, overlays, side-by-side comparison, an executable `shots` member (Phase 23).
 - A graphical editor (Phase 24). New MIDI kinds (Phase 25).
 - Quality checks of a finished video, a regression report over recordings, and a preset that requires a clean report (Phase 26).
-- Example files of the new types for any plugin but Profundum. The type names, ranges and templates hold for every plugin.
+- Example files of the new types for any plugin but Profundum. The type names and templates hold for every plugin.
 - Presets defined by a project. The shipped list is the only one.
 - Shortening a wait to the length of the voice. A recording may add time, never remove it (P14).
 - An approval step (S4).
@@ -82,8 +82,14 @@ The application writes no demonstration, reads no manual and uploads nothing.
 ### Session 2026-12-27
 
 These are the main loop's recommended answers, taken under the user's blanket approval of 2026-12-25 ("assume I use all your recommended
-answers"). They are not specific rulings; the user can still overrule each one. The duration ranges, the values of the publishing
-presets, the loudness and the maximum lengths stay proposals for the user's review.
+answers"). They are not specific rulings; the user can still overrule each one. Two points
+are specific rulings of the user, of 2026-12-27:
+
+- **No fixed lengths.** "I don't think we need fixed limits to the length. The only thing that dictates the length is the time needed to
+  communicate the tutorial subject to the audience. Of course the aim is to be efficient, but we don't need hard limits." The duration
+  ranges of the types and their rule `demo_type_duration` are gone. [FR-001 to FR-005, SC-001, SC-002]
+- **The publishing presets** are confirmed with their sizes, bit rates, loudness and maximum lengths. These lengths are what a
+  destination takes, not a limit on a demonstration. [FR-041]
 
 - Q1: Does the demo file get a way to start an action when the recorded narration has ended? -> A: yes, the optional flag
   `untilNarrationEnds: true` on `wait`. [FR-010 to FR-018, SC-007 to SC-010, SC-026, SC-029]
@@ -107,11 +113,11 @@ presets, the loudness and the maximum lengths stay proposals for the user's revi
 ## Decisions this spec makes (DS)
 
 - **DS1. `short_feature_walkthrough` stays valid as an eighth value.** Every existing file, both Profundum walkthroughs included,
-  declares it. The seven names of the roadmap are added to it. It gets a range too, so that the rule has no exception: the one that
-  the limits already give every file, 1 s to 600 s (`src/validator/limits.ts:5-8`). So no file that is valid today becomes invalid.
-- **DS2. The duration range is judged on the run duration, as an error.** The validator knows the file, not the voice files or the
-  cards. "A file that declares a type and misses its range is rejected with the rule ID" (:1888) asks for an error, not a warning.
-  The ranges are wide, because they separate types; the request gives the exact length.
+  declares it. The seven names of the roadmap are added to it. So no file that is valid today becomes invalid.
+- **DS2. A type says what a demonstration is for, not how long it is.** User ruling of 2026-12-27 (Clarifications). The length follows
+  from the time the subject needs. What stays is technical: the longest segment, the number of segments, and the length a publishing
+  destination takes. The general maximum of 10 minutes was such a hard limit too, so it is raised to what 64 segments can hold.
+  `run_differs_from_target` stays: it compares a file with the length its own author wrote down.
 - **DS3. "Talk, then listen" needs a member in the file.** The roadmap leaves this decision to this spec (:1871-1873). Today the
   time after the voice is written from an estimate. When the recorded voice is longer than the estimate, P14 spreads the missing
   time over all hold points of the segment (`src/narration/holds.ts:21`), also over those after the note has started, so the voice
@@ -163,33 +169,34 @@ presets, the loudness and the maximum lengths stay proposals for the user's revi
 
 ### A. The formats
 
-- **FR-001.** `demoType` MUST accept exactly these eight values, with these ranges of the run duration, both ends included:
+- **FR-001.** `demoType` MUST accept exactly these eight values:
 
-  | `demoType` | Roadmap name | Shortest | Longest |
-  |---|---|---|---|
-  | `short_feature_walkthrough` | (exists) | 1 s | 600 s |
-  | `product_overview` | product overview / introduction | 45 s | 150 s |
-  | `full_feature_walkthrough` | full feature walkthrough | 180 s | 600 s |
-  | `feature_deep_dive` | individual feature deep dive | 90 s | 360 s |
-  | `preset_showcase` | preset showcase | 60 s | 300 s |
-  | `sound_design_tutorial` | sound-design tutorial | 120 s | 600 s |
-  | `promotional_clip` | short promotional clip | 10 s | 60 s |
-  | `feature_update` | new-version feature update | 45 s | 300 s |
+  | `demoType` | Roadmap name |
+  |---|---|
+  | `short_feature_walkthrough` | (exists) |
+  | `product_overview` | product overview / introduction |
+  | `full_feature_walkthrough` | full feature walkthrough |
+  | `feature_deep_dive` | individual feature deep dive |
+  | `preset_showcase` | preset showcase |
+  | `sound_design_tutorial` | sound-design tutorial |
+  | `promotional_clip` | short promotional clip |
+  | `feature_update` | new-version feature update |
 
-  No range passes `runDurationMsMax`, 600 000 ms (`src/validator/limits.ts:8`). The first row is what the limits allow every file (DS1).
-  `demoType` stays optional; a file without it has no range. [roadmap :1863-1867]
-- **FR-002.** The ranges MUST be written once, as a table in `src/validator/`. The validator and `catalog.json` read it, and tests compare
-  the schema enum, `AUTHORING.md`, `FORMAT.md` and `GUIDE.md` with it. [roadmap :1865]
-- **FR-003.** A new error rule `demo_type_duration` MUST reject a file whose run duration is outside the range of its type. The finding is
-  at `/demoType`, its `allowed` gives the range as `min` and `max`, and its message names the type, the run duration and the range.
-  The fix hint says to change the segments or to declare another type. The rule is judged only when every segment of the file resolved
-  and there is no `segments_out_of_order` finding: today the run is computed from the last segment that resolved
-  (`semantic-segments.ts:97-99`), so one broken last segment would make a good file look too short. It does not replace
-  `duration_out_of_limits` or `run_differs_from_target`. [roadmap :1866-1867, :1888]
-- **FR-004.** `catalog.json` MUST get the member `demoTypes`: the eight types with `minDurationMs` and `maxDurationMs`, so an author has
-  the ranges as data. [roadmap :1865]
+  `demoType` stays optional. No type has a shortest or a longest length. [user ruling of 2026-12-27; roadmap, Phase 22]
+- **FR-002.** The eight values MUST be written once in the code, as a list in `src/validator/`. Tests compare the schema enum,
+  `AUTHORING.md`, `FORMAT.md` and `GUIDE.md` with it.
+- **FR-003. No length rule.** No rule judges the run duration by the type. The general maximum MUST no longer limit a demonstration:
+  `targetDurationMsMax` and `runDurationMsMax` (`src/validator/limits.ts:7-8`) go from 600 000 to 7 680 000 ms, which is
+  `segmentsMax` x `segmentDurationMsMax` (64 x 120 s, 128 minutes), so segments that follow each other without a gap never reach it.
+  Everything that states or uses the two numbers follows: `FORMAT.md`, the limits in `catalog.json`, the fixtures, and the longest
+  timeline while recording (`src/narration/holds.ts:70`). The longest segment stays 120 s, the number of segments 64. The rules
+  `duration_out_of_limits` and `run_differs_from_target` stay. [user ruling of 2026-12-27]
+- **FR-004. The author decides the length.** The general part of `AUTHORING.md` MUST say: the length is the time the subject needs for
+  its audience, every sentence and every sound that does not help the subject is left out, and there is no length to fill or to stay
+  under. A length in the request is a wish. When the request gives none, the author plans the segments first and writes their sum into
+  `targetDurationMs`. [user ruling of 2026-12-27]
 - **FR-005.** `AUTHORING.md` MUST have one template section for each new type, in place of "Not yet templated"
-  (`authoring/AUTHORING.md:152`). Each section states the `demoType` value, the range, who it is for, the numbered order of its
+  (`authoring/AUTHORING.md:152`). Each section states the `demoType` value, who it is for, the numbered order of its
   segments, and a worked outline for `example_synth`. No section names a real plugin.
   Each numbered step has a fixed step name, written in code form. The IDs of the outline's segments start with the name of their step
   (`parameter_cutoff`), and the section tells the author to do the same. The orders, with the step names, are:
@@ -216,7 +223,7 @@ presets, the loudness and the maximum lengths stay proposals for the user's revi
   narration wait, the synth plays alone, its release ends, and only then the next segment's voice starts. The general part of
   `AUTHORING.md` MUST explain the order and say that the other types may use it but need not. [roadmap :1868-1871]
 - **FR-007.** `authoring/examples/profundum/` MUST hold one example for each new type, named `type-<demoType>.json`. Each validates with
-  0 errors, 0 warnings and 0 review items and is inside its range.
+  0 errors, 0 warnings and 0 review items.
   - `full_feature_walkthrough`: every feature of the Profundum catalog (15 today) has its own segment, or its name is in the narration of
     the closing segment as left out. `preset_showcase`: at least four plugin presets.
   - `feature_deep_dive` and `sound_design_tutorial`: at least three segments with a narration wait after which a note starts.
@@ -228,9 +235,9 @@ presets, the loudness and the maximum lengths stay proposals for the user's revi
   knows (:22, :24). It refuses a file whose `demoType` differs from its name, a name that holds no new type, and an in-depth example
   without a narration wait that is followed by a note. A plugin without some of these examples still gets a pack: the command prints
   one line that lists the types without an example. [roadmap :1866]
-- **FR-009.** `GUIDE.md` MUST describe the eight types with their ranges and one sentence each. Its step 3 no longer says that there is one
+- **FR-009.** `GUIDE.md` MUST describe the eight types with one sentence each. Its step 3 no longer says that there is one
   type (:232). Its request text (from :394) MUST hold only what is true for every type:
-  - fields to fill in: video type (fixed today, :398), approximate duration, audience, tone, depth, musical style;
+  - fields to fill in: video type (fixed today, :398), approximate duration (may stay empty, FR-004), audience, tone, depth, musical style;
   - `demoType` with the video type, and `provenance` as today;
   - one sentence that the file must follow the section of `AUTHORING.md` for this type.
 
@@ -468,21 +475,21 @@ presets, the loudness and the maximum lengths stay proposals for the user's revi
 
 ### In the gate (vitest under `tests/unit/`, contract cases with `node --test`)
 
-- **SC-001 Types and ranges.** The schema enum, the table in the code, `catalog.json`, `FORMAT.md`, `AUTHORING.md` and `GUIDE.md` hold the
-  same eight types, and all but the enum the same 16 numbers. A planted difference in each of them fails. [FR-001, FR-002, FR-004,
-  FR-005, FR-009]
-- **SC-002 Range rule.** For each type four files: exactly the shortest, exactly the longest, 1 ms under, 1 ms over. The first two have no
-  `demo_type_duration`; the last two are invalid with this rule at `/demoType` and the range in `allowed`. (999 ms and 600 001 ms have
-  `duration_out_of_limits` too.) A file without `demoType` has no such finding at any length. A `short_feature_walkthrough` of 121 s is
-  valid. A `full_feature_walkthrough` of 200 s whose last segment breaks the schema, and one with segments out of order, have their own
-  errors and no `demo_type_duration`. [FR-001, FR-003; DS1; roadmap :1888]
+- **SC-001 Types.** The schema enum, the list in the code, `FORMAT.md`, `AUTHORING.md` and `GUIDE.md` hold the same eight types. A planted
+  difference in each of them fails. The three documents name no shortest or longest length for a type. [FR-001, FR-002, FR-005, FR-009]
+- **SC-002 No length limit.** For each of the eight types and for no type, a run of 1 s, of 601 s and of 7 680 000 ms (64 segments of
+  120 s) has no finding about its length when `targetDurationMs` is the run. A run and a target of 7 680 001 ms have
+  `duration_out_of_limits`. `LIMITS` holds `runDurationMsMax` = `targetDurationMsMax` = `segmentsMax` x `segmentDurationMsMax`, and
+  `catalog.json` and the limits table of `FORMAT.md` hold the same numbers. A recorded voice that lengthens a run beyond 600 000 ms
+  gets its time (`timeline_limit` no longer at 600 000 ms). `AUTHORING.md` says what FR-004 asks. [FR-003, FR-004]
 - **SC-003 Existing files.** Before the first code change, a script of the phase base writes the list of findings (rule ID, path, severity)
-  of each of these files to a committed fixture; the test compares today's findings with it: [DS1, DS4]
+  of each of these files to a committed fixture; the test compares today's findings with it. The one allowed difference is a file that
+  passed the old maximum of 600 000 ms: it is named in the test, and FR-003 is the reason. [DS1, DS4]
   - every demo file in `authoring/examples/` and `tests/fixtures/`, each with the snapshot and context that its own test uses;
   - `rounds/1/demo.json` of `specs/krate-demo/trials/2026-12-18-profundum-phase8-1` and `2026-12-25-profundum-phase16-1`, each against the
     `plugin-metadata.json` of its own record. No test under `apps/krate-demo/` reads these two LLM-written files today.
-- **SC-004 Examples.** The seven Profundum examples validate with 0 / 0 / 0 against the committed Profundum snapshot and are inside their
-  range. The pack built from that snapshot has all seven. The test also checks: [FR-007; roadmap :1887]
+- **SC-004 Examples.** The seven Profundum examples validate with 0 / 0 / 0 against the committed Profundum snapshot.
+  The pack built from that snapshot has all seven. The test also checks: [FR-007; roadmap :1887]
   - `full_feature_walkthrough`: the features named in `featureIds` and those named in the closing narration are together the catalog's list,
     and none is in both;
   - `preset_showcase`: at least four different plugin presets; the in-depth types: at least three narration waits followed by a note;
@@ -705,8 +712,8 @@ restarts the user's part of E22.
 | Contract | Version | Change | Writer | Reader and version check |
 |---|---|---|---|---|
 | `contracts/demo-file/demo-file.schema.json` | 1, stays | seven values of `demoType` (:15); `untilNarrationEnds` on `wait` (:122). `FORMAT.md` changes with it: the `demoType` row (:146), a table of the types, `wait` (:336), "Capture markers and narration" (:1358), the rule table (:1401) | the author | the validator, before the schema |
-| `contracts/validation-report/` | 1, stays | four more rule IDs | the validator | its readers, as today |
-| `contracts/catalog/catalog.schema.json` | 1, stays | `demoTypes` | `export-pack` | the author; the contract test |
+| `contracts/validation-report/` | 1, stays | three more rule IDs | the validator | its readers, as today |
+| `contracts/catalog/catalog.schema.json` | 1, stays | no new member; two numbers in `limits` (FR-003) | `export-pack` | the author; the contract test |
 | `contracts/catalog/change-report.schema.json` | 1, **new** (`urn:krate-demo:change-report:v1`) | the file `changes.json` | `export-pack --changes-from` | the author; the exporter validates it before writing |
 | `contracts/assembly/publishing-preset.schema.json` | 1, **new** (`urn:krate-demo:publishing-preset:v1`) | the files in `publishing/` | this repository | `export` and `status`: the version first, then the schema |
 | `contracts/assembly/assembly.schema.json` | 1, stays | the two upright sizes in `settings.output.size`, which refers to the render configuration's list today (:232); three values of `format.audioBitRate`, one today (:62); an optional member of `format` for a file without an edit list | `export` | `readAssembly`, as today |
@@ -738,9 +745,8 @@ API do not change.
 | Case | What happens |
 |---|---|
 | A type the application does not know | The existing schema finding lists the allowed values |
-| Segments out of order, or a segment that breaks the schema | Their own errors; `demo_type_duration` is not judged until they are gone |
-| An existing `short_feature_walkthrough` of some minutes | Valid, as before (DS1) |
-| Run in range, finished video longer than the range because of cards and holds | Allowed: the range is about the file (DS2) |
+| Segments out of order, or a segment that breaks the schema | Their own errors, as today |
+| A promotional clip of ten minutes, or a tutorial of an hour | Valid; its length is the author's decision (DS2) |
 | In-depth file whose only narration waits have no note after them | Valid, with the warning `narration_wait_missing` (FR-019) |
 | Narration wait at the segment's end, nothing after it | Allowed; the voice and its 300 ms end inside the segment |
 | Two narration waits in one segment | The first decides; the second is a normal wait |
@@ -772,9 +778,9 @@ API do not change.
 | File | Use |
 |---|---|
 | `contracts/demo-file/demo-file.schema.json:15`, :122-130 | change: enum, `wait` |
-| `src/validator/semantic-segments.ts:93-114` | change: `demo_type_duration` beside the two rules on the run, judged only when all segments resolved in order |
-| `src/validator/limits.ts:5-15` | reuse; the ranges get a table of their own, because `LIMITS` is a flat list of numbers |
-| `src/validator/rules.ts` | change: four rows |
+| `src/validator/semantic-segments.ts:93-114` | reuse: the two rules on the run, with the new maximum |
+| `src/validator/limits.ts:5-15` | change: two numbers (FR-003) |
+| `src/validator/rules.ts` | change: three rows |
 | `src/validator/timeline.ts:81-113` | reuse `quietBefore`; change `liveHoldPoints`: the end of a narration wait keeps its own place |
 | `src/validator/quality.ts:78-95` | change: `narration_wait_too_short` beside `narration_overruns_segment` |
 | `src/narration/holds.ts:16-82` | change: missing time and hold points up to the narration wait |
@@ -784,7 +790,7 @@ API do not change.
 | `src/cli/metadata.ts:177-187` | change: keep the previous snapshot |
 | `src/cli/usage.ts:16-64`, `run.ts:60-91`, `help.ts:5-30` | change: one command, two options |
 | `src/cli/validate.ts:20-33`, `validation-inputs.ts:112-150` | reuse the reading of the run configuration and the validation context |
-| `src/authoring/build-pack.ts:67-122`, `catalog.ts:23-52`, `examples.ts:22-190` | change: `changes.json`, `demoTypes`, the name class |
+| `src/authoring/build-pack.ts:67-122`, `catalog.ts:23-52`, `examples.ts:22-190` | change: `changes.json`, the name class |
 | `src/assembly/constants.ts:34-40`, `text.ts:39-90`, `timeline.ts:26-39`, `cues.ts:16`, :40 | change: roles and places come from the layout of the canvas, not from one constant |
 | `src/assembly/configuration.ts:54-79` | change: settings with a preset laid over them; reuse `changedSettings` |
 | `src/assembly/build.ts:27`, `graph.ts:76-90`, `audio.ts:218-219`, `check.ts:105` | change: audio bit rate and "no edit list" in the format, their arguments, and the check of the boxes; the size and the frame rate come from the settings already |
@@ -802,7 +808,7 @@ API do not change.
 
 | File | Purpose |
 |---|---|
-| `src/validator/demo-types.ts` | the eight types and their ranges |
+| `src/validator/demo-types.ts` | the eight types |
 | `src/cli/catalog-diff.ts` | the command |
 | `src/metadata/changed-uses.ts` | which segments of a demo file use which changed entries; pure |
 | `src/assembly/layout.ts` | places and text roles for a wide and an upright canvas; pure |
@@ -818,15 +824,13 @@ The plan stage may merge or rename modules. Contracts, commands, rule IDs and th
 
 ## Review notes
 
-- **Proposals, not rulings:** the ranges of FR-001, the lengths, audio bit rates and loudness values marked in FR-041, and
-  the bar of five paste-back rounds (roadmap "The bar of five paste-back rounds"). The first two are data and can change without a change of code.
+- **Proposal, not a ruling:** the bar of five paste-back rounds (roadmap "The bar of five paste-back rounds"). The values of FR-041 were
+  confirmed by the user on 2026-12-27; they are data and can change without a change of code.
 - **Seven trials are the largest demand on the user in this phase.** The roadmap asks for one per format (:1889), so none is dropped here.
 - **Limits of destinations** were read on 2026-12-26 and can change. Instagram's help page could not be read; its values come from Meta's
   developer documentation.
 - **Reading of the last outcome** (roadmap :1893-1894), DS5 and DS6: decided in Clarifications, Q2 to Q4.
-- **Revision of 2026-12-27.** All review issues were applied. Four were solved differently from the suggestion, or changed more than it asked:
-  - `short_feature_walkthrough` got the range of the existing limits (1 s to 600 s). Its old lower end of 5 s would also have made valid files
-    invalid.
+- **Revision of 2026-12-27.** All review issues were applied. Three were solved differently from the suggestion, or changed more than it asked:
   - `instagram-reels` allows 15 min, the destination's own limit, instead of the 90 s this spec had chosen. A preset holds what its
     destination decides (DS8), and with 90 s and the default cards no
     `feature_deep_dive` could be exported for Reels, so lane E22 could not use L22's project.

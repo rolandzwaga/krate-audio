@@ -4,8 +4,8 @@
 their form is fixed: one row per entry, each ID once, no `|` inside a cell.
 
 **The rule was not kept for E9 and E10.** Commit `69311ba74` holds both changes, the CI step and the text of `hint.sweep_the_morph`,
-and its copy of this file ends at E8 and R1. Both entries were written afterwards. This cannot be repaired; whether it is accepted is
-the user's decision, and none is recorded yet.
+and its copy of this file ends at E8 and R1. Both entries were written afterwards. This cannot be repaired. **The user accepted it on
+2026-12-27** ("Accept it"); the ruling is in the row FR-030 of `spec.md`.
 
 - **Resolution:** `data` (the sidecar, an example or a configuration file says it), `contract` (a shared contract is refined for every
   plugin) or `accepted` (nothing is built).

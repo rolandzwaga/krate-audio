@@ -8,7 +8,7 @@ Count over 80 items: 60 pass, 1 partial, 0 fail, 17 pending-lane, 2 pending-ci.
 
 ## Gap list
 
-1. **FR-030 is partial.** The content is complete, but the rule "An entry of either list is written before the change it names" (`spec.md:348`) was not kept for E9 and E10. R2's order cannot be shown from git. This cannot be repaired. Only the user can accept it, and no decision is recorded. The ruling belongs in the FR-030 row or in `exceptions.md`.
+1. **FR-030 is partial.** The content is complete, but the rule "An entry of either list is written before the change it names" (`spec.md:348`) was not kept for E9 and E10. R2's order cannot be shown from git. This cannot be repaired. The user accepted it on 2026-12-27, after this check; the ruling is in the FR-030 row of `spec.md` and in `exceptions.md`. The verify stage judges the row again.
 2. **17 items wait for lanes** (H18, T18, V18, A18, P18, U18, C18). None of these lanes has run.
 3. **2 items wait for CI** (FR-009, SC-025).
 

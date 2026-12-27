@@ -282,6 +282,9 @@ Seraphis documented, and `kControllerUID` is still never regenerated over it.
 is exactly the set shipped at 1.0.0. Any further interface would carry the host-cache
 cost above; do not add one without the user ruling on it.
 
+**User ruling of 2026-12-27:** the presentation interface (Krate Demo) may be added in the `KRATE_PRESENTATION_API` build only, which is
+never installed or published (`specs/krate-demo-phase19/evidence/vorago-ruling.md`). The published build keeps the set of 1.0.0.
+
 ### 2. Preset categories only grow — `Drones` is permanent; Phase 14 fixed the seven
 
 **Phase 14 (1.0.0):** the shipped list is **Drones, Abyss, Caverns, Organisms, Machines, Textures, Ghosts**

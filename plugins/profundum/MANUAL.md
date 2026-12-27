@@ -202,7 +202,7 @@ and **Mass** both reach the Anchor Level, so the balance between the two parts m
 Under each name a three-word caption describes how that endpoint sounds (its shape, colour and force). The caption
 is computed from the endpoint's settings and is never stored.
 
-**Morph.** Sixty sound parameters hold an A value and a B value: everything in Core Spectrum, Excitation & Fold,
+**Morph.** Sixty-two sound parameters hold an A value and a B value: everything in Core Spectrum, Excitation & Fold,
 Shape & Character, Mass, Sub Anchor (except Anchor Morph Mode), the Stereo field, Drop, the amp envelope and Motion,
 plus the **Mass** knob itself. **Morph Position** blends between them. Continuous values move smoothly; stepped values
 (such as **Character** or **Image Mode**) change over once, near the middle of the travel, with a little hysteresis so

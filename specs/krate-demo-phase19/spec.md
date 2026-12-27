@@ -28,14 +28,14 @@ needs the user's explicit yes (FR-059). Krate Demo is a Windows application
 
 These are the main loop's recommended answers, taken under the user's blanket approval of 2026-12-25 ("assume I use all your recommended
 answers"). They are **not** specific rulings of the user, and the user can overrule each one. The exception is Q3 (Vorago): the blanket
-approval does not count there, and the user's explicit confirmation is still needed.
+approval does not count there; the user confirmed it on 2026-12-27.
 
 - Q1: Is this one phase or several? → A: one spec, built and closed in six slices (shared work, then Vorago, Gradus, Innexus, Membrum,
   Ruinae). Each slice can be closed alone. [FR-060, FR-061, SC-035]
 - Q2: Where does Innexus get its sound from? → A: `startPreset` in the run configuration, a preset saved with a sample loaded. No
   absolute path of the user's machine is committed. [FR-037, FR-029, SC-029, SC-030, SC-035]
-- Q3: May Vorago's ON build add the presentation interface to its frozen controller? → **Planning assumption only, not confirmed:** A,
-  yes, in the ON build only, which is never installed or published. `plugins/vorago/CLAUDE.md` ("Closed at 1.0.0") demands the user's own
+- Q3: May Vorago's ON build add the presentation interface to its frozen controller? → **User ruling of 2026-12-27:** A,
+  yes ("Yes, special build only"), in the ON build only, which is never installed or published. `plugins/vorago/CLAUDE.md` ("Closed at 1.0.0") demands the user's own
   ruling. The user's explicit yes is a precondition that the main loop checks before the Vorago slice; the other four plugin slices do not
   depend on it; when the answer is no, Vorago stays on the lint baseline. [FR-002, FR-059, SC-002, SC-034]
 - Q4: May Ruinae's page switches be tabs? → A: yes, with a clearer text of PD20: a hidden, non-automatable, unsaved switch that the
@@ -512,7 +512,7 @@ What was read, and what follows. Parameter counts and the element tables are mad
 
 - **FR-059. Vorago needs the user's own yes.** Before the Vorago slice starts, the main loop MUST ask the user whether Vorago's ON build may add
   the presentation interface to its frozen controller, and records the answer with its date in `evidence/vorago-ruling.md`. The blanket
-  approval of 2026-12-25 does not count. No Vorago source changes without a recorded yes. The plan and tasks are written for a yes. When the
+  approval of 2026-12-25 does not count. **The user said yes on 2026-12-27;** the record is there. No Vorago source changes without a recorded yes. The plan and tasks are written for a yes. When the
   answer is no or there is none: the Vorago slice (its API, sidecar, snapshot, examples, smoke demo, lanes, CI leg and `CLAUDE.md` section) is
   left out; Vorago stays on the lint baseline; wherever this spec says five plugins it then means the other four, and counts that include
   Vorago shrink accordingly (the settings seed of FR-051 stays at seven); and E12 is recorded as deferred.
@@ -540,7 +540,7 @@ What was read, and what follows. Parameter counts and the element tables are mad
 | E9 | Gradus | Audition voice off by default and never saved | data: hint and examples (FR-040, FR-044) |
 | E10 | Gradus | Its real output is MIDI, which is not recorded | deferred: no roadmap phase records MIDI; the user decides whether one should |
 | E11 | Gradus, Ruinae, Membrum | A view edits more than 16 parameters | accepted: the view names the ones that apply to all of it (FR-006) |
-| E12 | Vorago | Its controller's interface set is frozen since 1.0.0 | user ruling, still needed (FR-059); planned as yes, ON build only |
+| E12 | Vorago | Its controller's interface set is frozen since 1.0.0 | user ruling of 2026-12-27: yes, ON build only (FR-059) |
 | E13 | Gradus | The MIDI Delay lane editor scrolls its own drawing sideways and is no `CScrollView` | deferred: the lane is one element, and `scroll_to` is not offered inside it, until a demonstration needs it |
 | E14 | Innexus, Ruinae | A sidechain input that nothing feeds | deferred: Phase 20 adds the audio input source |
 | E15 | Innexus | A sample is loaded with a file dialog or by dropping a file | accepted: neither can be an API action, which opens no native window |

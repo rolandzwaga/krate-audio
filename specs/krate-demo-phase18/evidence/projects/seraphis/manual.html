@@ -470,11 +470,11 @@ Output ──────────── master gain → true-peak limiter (a
         <ul>
         <li><strong>The constellation</strong> — the whole central area
         is the <strong>cloud view</strong>: one point per partial of the
-        loudest sounding voice, drawn live at 30 Hz. Horizontal position
-        is the partial’s stereo placement, vertical position is its
-        frequency on a fixed 20 Hz – 20 kHz log axis, and point size is
-        its amplitude. You watch drift, mutation, morphing and masking
-        actually happen.</li>
+        voice that started last among those still sounding, drawn live
+        at 30 Hz. Horizontal position is the partial’s stereo placement,
+        vertical position is its frequency on a fixed 20 Hz – 20 kHz log
+        axis, and point size is its amplitude. You watch drift,
+        mutation, morphing and masking actually happen.</li>
         <li><strong>Five macro rings</strong> — large ring knobs
         anchored in the corners and bottom-centre: Dream (top-left),
         Bloom (top-right), Gravity (bottom-left), Dissolve
@@ -504,13 +504,12 @@ Output ──────────── master gain → true-peak limiter (a
         mode</figcaption>
         </figure>
         <h3 id="observe-mode">Observe mode</h3>
-        <p>The default. The constellation shows the loudest
-        currently-sounding voice: partials rise and fall with their
-        envelopes, drift sideways as the stereo field moves, brighten
-        and dim with mutation, and travel vertically as morphing retunes
-        them. With no note held, the view shows the selected morph
-        slot’s spectrum at a reference pitch, so the display is never
-        empty.</p>
+        <p>The default. The constellation shows the voice that started
+        last among those still sounding: partials rise and fall with
+        their envelopes, drift sideways as the stereo field moves,
+        brighten and dim with mutation, and travel vertically as
+        morphing retunes them. The view needs a sounding note: once
+        every note has faded, it can be empty.</p>
         <h3 id="edit-mode-editing-partials">Edit mode — editing
         partials</h3>
         <figure>
@@ -906,8 +905,8 @@ Output ──────────── master gain → true-peak limiter (a
         <td><strong>Gravity</strong></td>
         <td>−1 – +1</td>
         <td>+0.2</td>
-        <td>Pulls partial ratios toward (or pushes away from) the pure
-        harmonic grid</td>
+        <td>Bends the spacing of the partials: above 0 they are spread
+        apart, below 0 pulled together; 0 leaves them alone</td>
         </tr>
         <tr>
         <td><strong>Drift</strong></td>
@@ -1012,7 +1011,10 @@ Output ──────────── master gain → true-peak limiter (a
         <td><strong>Rate</strong></td>
         <td>0.0017 – 1 j/s (log)</td>
         <td>0.0017</td>
-        <td>Speed of autonomous travel, in journeys per second</td>
+        <td>Speed of travel, in journeys per second from the first slot
+        to the last. In External mode it also limits how fast the sound
+        follows Position: at the default a full sweep takes ten minutes,
+        so raise Rate for a quick morph</td>
         </tr>
         <tr>
         <td><strong>Sync</strong></td>
@@ -1756,7 +1758,7 @@ Output ──────────── master gain → true-peak limiter (a
         </tr>
         <tr>
         <td>Distant Choir</td>
-        <td>Choral second state, pre-delayed and set well back</td>
+        <td>Choral state, pre-delayed and set well back</td>
         </tr>
         <tr>
         <td>Blue Hour</td>
@@ -1856,7 +1858,7 @@ Output ──────────── master gain → true-peak limiter (a
         <tbody>
         <tr>
         <td>Vowel Field</td>
-        <td>The choir state held open, tilted down and blurred</td>
+        <td>The choir state held open and tilted down</td>
         </tr>
         <tr>
         <td>Breath Chorus</td>

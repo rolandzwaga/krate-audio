@@ -40,6 +40,8 @@ These are the main loop's recommended answers, taken under the user's blanket ap
 answers"). They are recorded as that, not as specific rulings, and the user can still overrule each one. Sizes, colours, times and limits
 stay proposals for the user's review. The highlight look itself is chosen by the user in lane S23.
 
+**Confirmed by the user on 2026-12-27, so specific rulings:** Q1 ("Yes, on the picture"), Q4 ("The sound of that instant") and Q5 ("Allow it, with a warning").
+
 - Q1 (OQ-3): May a callout label lie on top of the plugin's picture in the finished video? -> A: Yes, for callouts only. A label never covers the element it names, but may cover other controls during the shot; P15 FR-066 and P22 FR-058 are amended. [FR-041, FR-042, FR-068, SC-012, SC-024]
 - Q2 (OQ-2): Does the chosen highlight look replace the present `demo_focus` frame, or is it a new style that a demo file must ask for? -> A: It replaces `demo_focus`. Every existing demo file gets the stronger look when it is recorded again; a second look the user likes can stay under its own name. [FR-002, SC-001, SC-018, SC-029]
 - Q3 (OQ-4): Is the plugin's own highlight enough? -> A: Yes. The two roadmap lines that name a highlight drawn by the compositor are amended; changing a highlight needs a new recording. [FR-068, FR-069, SC-002, SC-009]
