@@ -27,10 +27,28 @@ https://ffmpeg.org/ffmpeg-filters.html, section numbers as on that date)
 | `showfreqs` (20.24), `showwaves` (20.29) | Both give 60 fps video from a sound. With 1 s of tone after 1 s of silence, `showfreqs` (window 4096) drew from frame 58 to 121 and `showwaves` from 62 to 123; exact would be 60 to 119 |
 | `ass` (11.5) | A drawn box and a drawn line (`\p1`) land on the requested pixels exactly |
 
-**Status:** DRAFT, with open questions. Specification only, no implementation. Krate Demo is a Windows application (user ruling 2026-12-15).
+**Status:** DRAFT, clarified (see "Clarifications"). Specification only, no implementation. Krate Demo is a Windows application (user ruling 2026-12-15).
 **Date:** 2026-12-27. Verified against `feat/krate-demo` at `db78c0ae6`. Paths without a root are under `apps/krate-demo/`.
 
 ---
+
+## Clarifications
+
+### Session 2026-12-27
+
+These are the main loop's recommended answers, taken under the user's blanket approval of 2026-12-25 ("assume I use all your recommended
+answers"). They are recorded as that, not as specific rulings, and the user can still overrule each one. Sizes, colours, times and limits
+stay proposals for the user's review. The highlight look itself is chosen by the user in lane S23.
+
+- Q1 (OQ-3): May a callout label lie on top of the plugin's picture in the finished video? -> A: Yes, for callouts only. A label never covers the element it names, but may cover other controls during the shot; P15 FR-066 and P22 FR-058 are amended. [FR-041, FR-042, FR-068, SC-012, SC-024]
+- Q2 (OQ-2): Does the chosen highlight look replace the present `demo_focus` frame, or is it a new style that a demo file must ask for? -> A: It replaces `demo_focus`. Every existing demo file gets the stronger look when it is recorded again; a second look the user likes can stay under its own name. [FR-002, SC-001, SC-018, SC-029]
+- Q3 (OQ-4): Is the plugin's own highlight enough? -> A: Yes. The two roadmap lines that name a highlight drawn by the compositor are amended; changing a highlight needs a new recording. [FR-068, FR-069, SC-002, SC-009]
+- Q4: What does the strip show at each moment? -> A: The instant, like an oscilloscope (about the last 50 ms). The strip is empty as soon as the sound stops. [FR-046, FR-070, SC-013, SC-024]
+- Q5: How far may a zoom enlarge the recorded pixels? -> C: The view may be as narrow as 40 percent of the recording, with a warning above 2.5 times enlargement that advises recording at a larger editor zoom, and a section in `GUIDE.md` on how to set that. [FR-034, FR-061, FR-071, SC-011, SC-016]
+- Q6: Does a shot without `toMarker` cover the frozen picture after the segment's content? -> A: Yes, all of it, up to the first frame of the next segment or the end of the last segment. The view does not change while the voice still speaks over the frozen picture. [FR-072, SC-026, SC-035]
+- Q7: What does `preview` do when an area shot names an element that has not been measured? -> B: The preview is made without that effect and prints the line that `export` would refuse with, as it does today for a missing voice file. Only `export` refuses. [FR-031, FR-060, SC-009]
+- Q8 (OQ-5): Must one outside LLM write a valid version 2 file before the phase counts as done? -> A: Yes, one trial (SC-033, lane T23), with at most five paste-backs. [FR-012, FR-021, SC-033]
+- OQ-1: How does the application learn where an element is in the recorded picture? -> A: The application measures the element in the recording (dark and light fill after the content of the take). No coordinate leaves the plugin. [FR-008, FR-025, FR-026, FR-027, FR-033, SC-005, SC-006, SC-037]
 
 ## Overview
 
@@ -59,9 +77,9 @@ the screen. The existing `shots` member of the demo file, which was only a note 
 - Thumbnails, canvas shapes and publishing presets (Phase 22). A graphical editor for shots (Phase 24). A check that a highlight was left
   on the screen at the end of a segment (Phase 26).
 - The Presentation API in further plugins. The highlight reaches every plugin that uses the shared helper; today Profundum and Seraphis.
-- Highlights drawn by the application over the recording (DS2, OQ-4). Two roadmap lines name them for this phase: "animated control
+- Highlights drawn by the application over the recording (DS2, FR-069). Two roadmap lines name them for this phase: "animated control
   highlights by the compositor" (R :2083) and P15's list of what it leaves out (:1631). This spec reads both as replaced by R :1914-1917, which
-  makes the plugin's own highlight the first route. The user confirms that in OQ-4, and the plan then amends the two lines.
+  makes the plugin's own highlight the only route (Q3). The plan amends the two lines.
 - Comparing two different segments, two presets in two windows, or two videos.
 - Moving objects followed inside a shot, freehand drawings, arrows without an element, effects with a place given by the author.
 - Templates that a project defines itself. The shipped one is the only one, as with P22's presets.
@@ -98,9 +116,9 @@ the screen. The existing `shots` member of the demo file, which was only a note 
 - **DS2. The plugin draws highlights; the application draws labels.** The contract says that "the host draws nothing over the captured screen"
   (`presentation-api.md:533`), with good reasons: scale, popups above the highlight, the plugin's own look. A layer of the application is
   used for what the plugin cannot know: zoom, labels, sound pictures, comparisons and cards. This is the result of the investigation that R
-  :1916-1917 asks for. It has two parts for the user: labels on the plugin's picture (OQ-3), and no highlight drawn by the application
-  (OQ-4), although R :2083 and :1631 name one.
-- **DS3. The chosen look replaces the drawing of `demo_focus` (OQ-2).** `demo_focus` is the style of a highlight without a `style`, and all
+  :1916-1917 asks for. It has two parts: labels on the plugin's picture (Q1), and no highlight drawn by the application
+  (Q3), although R :2083 and :1631 name one.
+- **DS3. The chosen look replaces the drawing of `demo_focus` (Q2).** `demo_focus` is the style of a highlight without a `style`, and all
   existing examples use it. The contract names styles and does not say how they look, so a new look is no contract change.
 - **DS4. A highlight moves for at most 600 ms and then stands still.** A steady pulse would draw attention away from the control and would make every
   frame of a recording different.
@@ -138,7 +156,8 @@ the screen. The existing `shots` member of the demo file, which was only a note 
 
 - **FR-002.** The user MUST be shown all four on real recordings and choose, before the final look is built in (lane S23). `demo_focus` then
   draws the chosen look. A look that the user wants to keep beside it stays as a style with the name above. A look that nobody chose
-  MUST be removed from the code. [R :1913]
+  MUST be removed from the code. A demo file that exists today is not edited: its highlights without a `style` get the chosen look when it
+  is recorded again. [R :1913]
 - **FR-003.** A highlight MUST reach its final state no later than 600 ms after it starts and then not change any more, until it is cleared, expires
   or its element moves. How far the movement has come MUST be computed from the helper's clock (`PresentationTestSeams::clock`,
   `presentation_test_seams.h:30`) each time the highlight is drawn. The helper's present 10 ms tick on the UI thread
@@ -269,9 +288,11 @@ the screen. The existing `shots` member of the demo file, which was only a note 
 - **FR-030.** Measuring MUST cause no `presentation_changed_unexpectedly` warning, no expected visible change and no marker, and MUST be listed in the
   take's log with its times: one for the fixed part (reset, entry, layout actions) and one for each area (from the request for `measure_dark` to the end
   of the clearing).
-- **FR-031.** `preview`, `export` and, with P22, `export --preset` MUST refuse before any encoding when an area shot has no matching area for
+- **FR-031.** `export` and, with P22, `export --preset` MUST refuse before any encoding when an area shot has no matching area for
   the current recording. The message names the segment and the element and gives the command
-  `krate-demo run <projectDir> --host <krate_demo_host.exe> --segment <id>` (`src/cli/usage.ts:22-23`). `status` MUST
+  `krate-demo run <projectDir> --host <krate_demo_host.exe> --segment <id>` (`src/cli/usage.ts:22-23`). Only the export refuses:
+  `preview` MUST NOT refuse for this reason. It MUST be made without the effect of each such shot, with all other effects, and print the same
+  line that `export` would refuse with, as it does today for a missing voice file. `status` MUST
   show the same. `run --resume` MUST record such a segment again, and only such a segment (FR-067). [DS9]
 - **FR-032.** Changing `text`, a label, `transition`, a marker name in a shot, or adding a shot whose area is already there MUST leave all recordings
   current and make only the assembly and the video stale.
@@ -290,10 +311,14 @@ the screen. The existing `shots` member of the demo file, which was only a note 
   places inside the recorded picture that the application computed; it still names no control and no parameter. The evidence of a lane may hold
   places too; it is no part of the application.
 
+- **FR-069.** Highlights MUST be drawn by the plugin only. No `show` kind, template or command draws a highlight into the finished video. A
+  changed highlight (element, style or time) is a change of the segment's actions, so it takes effect only with a new recording. The plan
+  MUST amend the two roadmap lines that name a highlight drawn by the compositor (R :2083, :1631). [Q3]
+
 ### D. Zoom and crop
 
 - **FR-034.** A `zoom` MUST show the element with a margin of 15 % of its longer side all around, widened to the proportions of the
-  picture, moved so that it lies inside the recording, and never narrower than 40 % of the recording's width. The picture keeps its place and size
+  picture, moved so that it lies inside the recording, and never narrower than 40 % of the recording's width, also when that enlarges by more than 2.5 times (FR-071). The picture keeps its place and size
   in the canvas.
 - **FR-035.** With `move` the view goes to the element in 400 ms from the start of the shot, and back in the 400 ms before its end. The movement is smooth at
   both ends. With `cut` it changes from one frame to the next; this is the "crop" of R :1909. Between two zooms that touch, the view moves (or cuts)
@@ -307,17 +332,22 @@ the screen. The existing `shots` member of the demo file, which was only a note 
 - **FR-038.** When the computed view covers more than 90 % of the recording, the shot has no useful effect. The command MUST print a warning that
   names it, and show the whole picture.
 
+- **FR-071.** When a view of an area shot (a `zoom`, or a `comparison` with an `elementId`) has an enlargement above 2.5 (proposal), the command
+  MUST print a warning that names the shot and the enlargement and advises recording at a larger editor zoom (`zoomSeed` of the run
+  configuration; `GUIDE.md`, FR-061). The view stays as FR-034 defines it: it is neither widened nor refused. The enlargement is that of
+  the export's size, also when `preview` prints the warning. [Q5]
+
 ### E. Callouts
 
 - **FR-039.** A `callout` MUST draw the text in a box with a line of 3 design pixels from the box to the edge of the element, for the length of the shot, with a
   fade of 150 ms at both ends. The font is P15's; the size is 34 design pixels, white on a dark box.
 - **FR-040.** The text has 1 to 60 characters. It is cleaned as P15 cleans titles, broken into at most two lines, and refused by
   the validator (`schema_violation` for the length) or by the existing text error when a line cannot fit.
-- **FR-041.** Box and line MUST lie inside the canvas, outside the title band and the subtitle band, and MUST NOT cover the element. The
+- **FR-041.** Box and line MUST lie inside the canvas, outside the title band and the subtitle band. A callout MUST NOT cover the element it names, in any case. The
   box is placed right, left, above or below the element, the first that fits, 24 design pixels away. It MAY cover other parts of the plugin's
-  picture. This changes P15 FR-066 and P22 FR-058, for callouts only (OQ-3, FR-068). A title or a subtitle still covers nothing.
-- **FR-042.** When no side fits, the box lies at the lower edge of the picture without a line, and the command prints a warning
-  that names the shot.
+  picture. That holds for the time of the shot. This changes P15 FR-066 and P22 FR-058, for callouts only (Q1, FR-068). A title or a subtitle still covers nothing.
+- **FR-042.** When no side fits, the box lies at the lower edge of the picture without a line, if it covers no part of the element there.
+  Otherwise no box is drawn. In both cases the command prints a warning that names the shot.
 - **FR-043.** During a zoom the callout MUST point to the element's place in the zoomed picture. While the view moves, no callout is drawn.
 
 ### F. Waveform and spectrum
@@ -328,6 +358,9 @@ the screen. The existing `shots` member of the demo file, which was only a note 
 - **FR-045.** The strip MUST show the plugin's own sound of this segment, not the voice, and without the lowering under the voice. It is scaled
   once for the segment, so that its loudest moment uses 90 % of the height. A silent plugin sound shows an empty strip and is no error.
 - **FR-046.** Strip and sound MUST match within 70 ms. A stretch of held picture shows what is heard at that time.
+- **FR-070.** At each frame the strip MUST show the sound of that instant only, like an oscilloscope: the waveform of about the last 50 ms
+  (proposal). It MUST NOT show a moving history, the whole shot's waveform or a sound that has not been heard yet. It is empty as soon as
+  the sound stops, within the 70 ms of FR-046; this holds for `spectrum` too. [Q4]
 - **FR-047.** `spectrum` has a logarithmic frequency axis from 20 Hz to 20 kHz. No axis labels.
 
 ### G. Before and after
@@ -361,9 +394,15 @@ the screen. The existing `shots` member of the demo file, which was only a note 
 - **FR-058.** Without an active shot and without a template, the assembly, the subtitles and the manifest MUST be equal byte for byte to those of the
   code before this phase, for the default export, the preview and, with P22, every preset. The new inputs are recorded only when they are used. [DS12]
 - **FR-059.** A shot at the very start or end of a segment MUST stay inside its segment. Section titles, subtitles and chapter marks stay where they are.
-- **FR-060.** The preview shows the same effects at its own size.
+- **FR-072.** A shot without `toMarker` MUST cover all frozen picture that is added after the segment's content, the voice hold at the segment's
+  end and the gap before the next segment: it ends at the first frame of the next segment, or at the end of the last segment. On that
+  frozen picture the view MUST NOT change while the voice still speaks. So a closing movement (FR-035, FR-044) that would fall there
+  starts no earlier than the end of the voice, takes the frames that remain up to 400 ms, and is a cut at the shot's end when none
+  remain. [Q6]
+- **FR-060.** The preview shows the same effects at its own size, except those of an area shot without a matching area (FR-031).
 - **FR-061.** `GUIDE.md` MUST explain the shots, the template member, when a new recording is needed, and that Profundum or Seraphis must be
-  rebuilt for the new highlight and the measuring styles.
+  rebuilt for the new highlight and the measuring styles. It MUST have a section on how to record at a larger editor zoom (`zoomSeed` of
+  the run configuration) for a sharp zoom, and name the 2.5 times of FR-071.
 - **FR-062.** The section "Highlighting" of the presentation contract gets two changes. The contract version stays, because the rules for style
   names and unknown styles stay.
   - A new paragraph: a plugin that wants area shots declares `measure_dark` and `measure_light`, what they draw, and that they are for the recorder.
@@ -378,7 +417,7 @@ the screen. The existing `shots` member of the demo file, which was only a note 
   highlights are views of the frame, not of the description.
 - **FR-066.** If the code of P22 is not in the tree when this phase is built, everything holds for the 16:9 canvas, and the upright parts of FR-044,
   FR-048 and FR-055 with their criteria move to P22. The plan states which case applies.
-- **FR-068.** These earlier rules change. The plan amends each row where it stands, once the open questions are answered. For P15 and P22 the change holds
+- **FR-068.** These earlier rules change. The plan amends each row where it stands. For P15 and P22 the change holds
   only for the time of an active shot of the named kind; at all other times, and in every video without one, the old rule holds value for value.
 
   | Rule | Says today | From now on |
@@ -389,7 +428,7 @@ the screen. The existing `shots` member of the demo file, which was only a note 
   | P15 FR-066 (DS7), P22 FR-058 | no text covers the recorded picture | a callout may (FR-041) |
   | P22 FR-059 | a wide canvas keeps P15's layout | as for P15 FR-029 |
   | `presentation-api.md:532-533` | the host draws nothing over the captured screen | FR-062 |
-  | R :2083, :1631 | highlights by the compositor | drawn by the plugin (OQ-4) |
+  | R :2083, :1631 | highlights by the compositor | drawn by the plugin (Q3, FR-069) |
 
 ## Success criteria
 
@@ -406,7 +445,7 @@ Each criterion names its evidence. "Gate" is one of these. No criterion compares
   The same file with `schemaVersion` 2 is valid. Version 1 with a new member, and version 3, are refused by the rule of FR-013. `status` reads a project
   with a version 2 file and does not say "this build reads 1"; for version 3 it names both versions. [FR-013, FR-022]
 - **SC-002 Schema of a shot.** `contracts/demo-file`: one valid fixture for each kind and one invalid fixture for each missing, extra or
-  misplaced member; every one is judged as expected. [FR-014, FR-015, FR-040, FR-050]
+  misplaced member, a `kind` that draws a highlight among the refused ones; every one is judged as expected. [FR-014, FR-015, FR-040, FR-050, FR-069]
 - **SC-003 Rules.** Each new rule and each reused rule of FR-017 has an accepting and a refusing fixture under `tests/fixtures/demo-files/rules/`. The refusing one yields exactly
   that rule at the path of the shot. All pairs of kinds are tested for overlap; the allowed ones are exactly those of FR-018. For
   `shot_layout_changes` each layout action has a refusing fixture, among them `close` and `open` on a panel inside a zoom; `open` on a popup inside a
@@ -431,33 +470,39 @@ Each criterion names its evidence. "Gate" is one of these. No criterion compares
 - **SC-009 Staleness and resume.** For each change of FR-032 `status` shows the recordings current and the video stale, and `run --resume` records 0
   segments although the file's hash is new. A shot with a new element makes `export` exit with
   1 and the message of FR-031 before FFmpeg is started, `status` names the same segment and element, and `run --resume` records exactly that segment. The command
-  in the message is accepted by the command line's own parser when its placeholders are filled in. A changed action, a changed run configuration,
-  another plugin build and a log that cannot be read still make `--resume` record the segment. [FR-031, FR-032, FR-067]
+  in the message is accepted by the command line's own parser when its placeholders are filled in. With the same unmeasured shot `preview`
+  succeeds: it prints that same line, its assembly holds no effect for that shot and every effect of the others. A changed action (among them
+  a changed highlight style), a changed run configuration,
+  another plugin build and a log that cannot be read still make `--resume` record the segment. [FR-031, FR-032, FR-060, FR-067, FR-069]
 - **SC-010 Unchanged output.** Before the first code change, the assemblies, subtitles and manifests of a named set of projects without
   shots are kept as text, with the hashes of generated sound files replaced. After the phase they are equal byte for byte. P22's own set is reused when it exists.
   [FR-058]
 - **SC-011 View arithmetic.** For five editor sizes and elements in the middle, at each edge and as large as the editor: the view lies inside the
   recording, has the picture's proportions within 1 px, contains the element, and is at least 40 % wide. Two recordings of the same editor at zoom 100 % and 150 % (areas 1.5 times as
   large) give views that differ by at most 1 px after division by the zoom. For a view that covers 91 % of the recording the command prints the warning
-  with the shot's name and the assembly shows the whole picture; at 89 % it zooms and prints nothing. [FR-034, FR-038; R :1925]
+  with the shot's name and the assembly shows the whole picture; at 89 % it zooms and prints nothing. A view with an enlargement of 2.6
+  prints the warning of FR-071 with the shot's name, the enlargement and the advice, and the view is that of FR-034; at 2.4 nothing is
+  printed. A view of 40 % of a 960 × 600 recording at 1080p (3.75 times) is not widened. [FR-034, FR-038, FR-071; R :1925]
 - **SC-012 Callout places.** For the five sizes, both canvas shapes and 200 generated element places: the box is in the canvas, outside the
-  bands, and covers 0 pixels of its element, or FR-042 applies with its warning. [FR-039 to FR-043]
+  bands, and or FR-042 applies with its warning. In every case, FR-042 included, box and line cover 0 pixels of the element, also for an
+  element as large as the picture. [FR-039 to FR-043]
 - **SC-013 Strips and panels.** For the same sizes and canvas shapes, picture and strip, or both pictures and labels, do not overlap each other or a band, and each
   picture keeps its proportions within 1 px. The strip's sound in the assembly is the segment's plugin sound alone: no voice file and no gain curve is
-  among its inputs. [FR-044, FR-045, FR-048, FR-050]
+  among its inputs. The assembly's waveform strip has a window of 50 ms and no history. [FR-044, FR-045, FR-048, FR-050, FR-070]
 - **SC-014 Same input, same assembly.** Two builds of a project with all six enhancements are byte-equal, and total frames, cues, chapters
   and sound plan equal those of the same project without shots. [FR-056, FR-057]
 - **SC-015 Template.** The shipped template validates; an unknown name, another schema version and a missing logo are refused, naming the
   file. A changed logo makes `final-video` stale. `check:plugin-names` finds 0 names. That check knows no templates, so a test of its own reads the folder names
   under `branding/` and finds 0 of them as a string literal under `src/`, and exactly the one that it plants. [FR-052 to FR-054]
 - **SC-016 Documents.** The existing document tests cover `FORMAT.md`, `AUTHORING.md` and `GUIDE.md`: every member, rule and limit of
-  this phase is named, and every example in them validates. The exported catalog has `formatVersion` 2, equal to the highest version that the demo-file schema
+  this phase is named, and every example in them validates. `GUIDE.md` has the section of FR-061, with `zoomSeed` and the 2.5 times. The exported catalog has `formatVersion` 2, equal to the highest version that the demo-file schema
   accepts; the catalog's contract test accepts 1 and 2 and refuses 3. The presentation contract's section "Highlighting" names both measuring styles
   and says who draws highlights, and the implementer's guide names both and no longer says that a second style is not served. [FR-012, FR-021, FR-061, FR-062]
 - **SC-017 Checks.** `npm run typecheck`, `lint` and `check:no-ai` report 0 findings; `package.json` has no new dependency. Each lane script
   accepts a planted good record and refuses one planted bad record for each of its bars. [FR-063, FR-064]
 - **SC-035 Shots at the edge of a segment.** For each kind one shot from the first frame of a segment and one to its last, with a neighbour segment on each side: in
-  the assembly every effect starts and ends inside its segment, and section titles, cues and chapters are those of the project without shots. [FR-059]
+  the assembly every effect starts and ends inside its segment, and section titles, cues and chapters are those of the project without shots. A shot without `toMarker` ends at the first frame of the next
+  segment, or at the end of the last. [FR-059, FR-072]
 
 ### In the gate: plugins (Catch2)
 
@@ -515,17 +560,20 @@ gate and not in CI, as in P15.
   | Highlight | SC-018 and SC-019 (the plugin draws it) | SC-018 |
   | Zoom, crop | each edge of the rectangle within 2 px, in every frame of both movements and 10 frames at rest | first and last changed frame within 1 frame of the plan |
   | Callout | box and line end within 2 px; 0 changed pixels on the element | within 1 frame, fades included |
-  | Waveform, spectrum | strip and picture within 2 px. A 1 kHz tone gives its highest column at 1 kHz ± 5 % of the width. The loudest moment fills 90 % ± 2 % of the strip's height. A voice over the tone, which also lowers the plugin's sound, leaves the strip unchanged within 8 code values. A silent plugin sound draws 0 columns and the command exits with 0 | a tone burst appears and ends within 70 ms |
+  | Waveform, spectrum | strip and picture within 2 px. A 1 kHz tone gives its highest column at 1 kHz ± 5 % of the width. The loudest moment fills 90 % ± 2 % of the strip's height. A voice over the tone, which also lowers the plugin's sound, leaves the strip unchanged within 8 code values. A silent plugin sound draws 0 columns and the command exits with 0 | a tone burst appears and ends within 70 ms; every frame more than 70 ms after it ends has 0 columns, in both kinds |
   | Comparison | both pictures and labels within 2 px; the left picture shows the frame number of the marker in every frame | within 1 frame |
   | Cards | logo and texts within 2 px | the line is complete after 400 ms ± 1 frame |
 
-  [FR-034 to FR-052]
+  [FR-034 to FR-052, FR-070]
 - **SC-025 No jitter.** During a `move` the measured left and right edges never go back by more than 0.5 px. [FR-036]
 - **SC-026 With added time.** A 2000 ms hold inside a zoom at rest, inside a zoom's movement, at the start of a callout and inside a comparison. On the last
   frame before the hold, on every held frame and on the first frame after it, each edge of the rectangle is within 2 px of the place computed for that
   frame of the video; a movement that runs over the hold keeps its planned place in each frame. The callout and the comparison appear and
   end within 1 frame of the moment that FR-016 gives. A second render has a zoom from the first and one to the last frame of a segment: no frame of the
-  neighbour segments differs from the video without shots by more than 8 code values. [FR-016, FR-037, FR-059]
+  neighbour segments differs from the video without shots by more than 8 code values. A third render has a `zoom` with `move` and a
+  `waveform`, both without `toMarker`, on a segment with a voice hold at its end and a gap: the effect stays up to the first frame of the
+  next segment, and no frame of the frozen picture on which the voice speaks changes the view. With a voice that ends less than 400 ms
+  before the boundary the closing movement is shortened, and with one that ends at it the change is a cut. [FR-016, FR-037, FR-059, FR-072]
 - **SC-027 Sound and length.** The video with all effects has the same number of frames as the one without, and its decoded sound differs by less than -80 dBFS. [FR-057]
 - **SC-028 Preview and shapes.** The table of SC-024 also holds for the preview, scaled, and for one upright and one square canvas (FR-066). [FR-055, FR-060]
 
@@ -572,7 +620,7 @@ gate and not in CI, as in P15.
     `node tools/compare-block-rate-fingerprints.js <off.csv> <on.csv>` exits 0 for each plugin.
 - **SC-038 No memory error** (lane A23). The `[presentation][lifecycle]` cases and the cases of SC-018 to SC-022 pass in `build-asan` for `profundum_tests`, `seraphis_tests` and
   `krate_demo_fixture_tests`, with 0 reports. [FR-006]
-- **SC-033 An author can use it** (lane T23; an addition beyond the roadmap, OQ-5). An outside LLM that has only the pack and the manual writes a valid version 2 file with a
+- **SC-033 An author can use it** (lane T23; an addition beyond the roadmap, Q8). The phase does not count as done without it. An outside LLM that has only the pack and the manual writes a valid version 2 file with a
   zoom, a callout and one of the other kinds, after at most five paste-backs. `trial.mjs --check` judges it: the file is version 2 and
   valid, it holds the three kinds, and the rounds are counted. It contains no coordinate: the schema has none. [FR-012, FR-021]
 
@@ -595,7 +643,7 @@ No agent of the build stage runs any of them, and none is in a gate. Each is a s
 | B23 final, build and proofs | main loop | As for B23 first | `lane-b23.mjs final`: the ON bundles again; in the OFF tree `F:/tmp/krate-demo-phase23/off-tree` both plugin bundles and the three test programs; then SC-023, SC-032, `metadata` and `export-pack`. The OFF tree is deleted at the end. Pattern: `lane-b17-build.mjs` and `off-tree.mjs` of Phase 17 | `<records>/lane-b23/` |
 | R23, real recording | main loop on the user's desktop, then **user** | As in S23, and supplies one AI-generated voice file for each narration entry, in a folder outside the repository. Watches the video afterwards | `lane-r23.mjs run --voices <folder>`, then `judge` | `<records>/lane-r23/` (measurements, times, answers) |
 | P23, speed | main loop | Leaves the machine alone | `lane-p23-speed.mjs`: a generated project, no recording | `<records>/lane-p23/result.json` |
-| T23, one trial (OQ-5) | **user** | Opens a new chat of an LLM of their choice and gives it only the pack, `manual.html` and the request that the script prints. Saves each whole reply to a file | `node specs/krate-demo-phase23/evidence/trial.mjs start`; for each reply `… trial.mjs round <record> <reply file>`; at the end `… trial.mjs --check <record>` | `specs/krate-demo/trials/<date>-profundum-phase23-<n>/` |
+| T23, one trial (Q8) | **user** | Opens a new chat of an LLM of their choice and gives it only the pack, `manual.html` and the request that the script prints. Saves each whole reply to a file | `node specs/krate-demo-phase23/evidence/trial.mjs start`; for each reply `… trial.mjs round <record> <reply file>`; at the end `… trial.mjs --check <record>` | `specs/krate-demo/trials/<date>-profundum-phase23-<n>/` |
 | CI | **user** | Opens the roadmap's one pull request | `demo-ci.yml` | a line in `<records>/ci.md` |
 
 - **Install switches.** `VSTWORK_COPY_TO_VST3_FOLDER` and `VSTWORK_INSTALL_PRESETS` MUST be OFF in every tree in which a lane builds: `build/krate-demo-probes`, the
@@ -663,7 +711,9 @@ it gets no place.
 | Plugin crash or hang, or the editor closed, while measuring | As in the content: the attempt fails, nothing is promoted, the host is stopped |
 | Recorder ended before the measuring | The take fails as today (`recorder_exited`) |
 | Abort with a highlight on the screen | Presentation reset, as today |
-| A recording replaced by hand | Its hash differs from the one in `element-areas.json`: the export refuses |
+| A recording replaced by hand | Its hash differs from the one in `element-areas.json`: the export refuses; the preview leaves those effects out and prints the line |
+| Preview with an area shot that was never measured | Made without that effect, with the line that `export` would refuse with (FR-031) |
+| No place for a callout that leaves its element free | No box, and the warning of FR-042 |
 | Voice file missing or of the wrong length | As today; a hold inside a shot follows FR-016 and FR-037 |
 | Shot over the whole segment | Allowed; the movements lie inside it |
 | Highlight cleared or expired during its movement | It disappears at once |
@@ -715,45 +765,14 @@ it gets no place.
 | `fixture-plugin/tests/` (a helper) | Renders the fixture's editor off screen for SC-020; its tests compare no pixels today |
 | `specs/krate-demo-phase23/evidence/` | `lane-b23.mjs`, `lane-s23.mjs`, `lane-m23.mjs`, `lane-a23-asan.mjs`, `lane-r23.mjs`, `lane-p23-speed.mjs`, `trial.mjs`, their tests, the source checks, `lanes.md`, records |
 
-## Open questions
-
-- **OQ-1 (left to this spec by R :1918-1920).** How does the application learn where an element is in the recorded picture?
-  - **A (recommended, written into part C):** it measures it. After the content of a take the plugin fills the element black and then white,
-    and the application reads the rectangle from the recording. No coordinate leaves the plugin. Cost: about 0.3 s of recording for each element, two
-    styles in the helper, and a plugin rebuild.
-  - **B:** the plugin tells the application the rectangle. Less code and no extra recording time, but it breaks the contract's rule and the roadmap's
-    "no protocol message carries a coordinate", so both would have to change.
-  - **C:** no zoom and no callouts on elements. Then parts C, D and E fall away, and with them two of the six enhancements.
-- **OQ-2 (left to the user by R :1911-1913).** Which highlight looks do you want to see in the choice, and what happens to the chosen one?
-  - **A (recommended, written into part A):** you see the four looks of FR-001 on real recordings. The chosen one becomes the normal highlight
-    `demo_focus`, so existing demos get it when they are recorded again. A second look can stay under its own name.
-  - **B:** `demo_focus` keeps the thin frame, and the chosen look is a new style that a demo file must ask for. Existing files then stay as weak as
-    today until they are edited.
-- **OQ-3 (left to this spec by R :1916-1917: a separate annotation layer beside the plugin's highlight).** May a label lie on the plugin's picture?
-  - **A (recommended, written into part E):** yes, for callouts only. A label never covers the element it names, but it may cover other
-    controls for the time of the shot. This changes the rule "no text covers the plugin's picture" of Phases 15 and 22, and it makes a sentence of the presentation
-    contract more exact: "the host draws nothing over the captured screen" stays true for the recording, but no longer for the finished video.
-  - **B:** no. Labels stand only beside the picture. At 1080p there are 240 px on each side of a 960 × 600 editor, enough for one or two short words, and none on an
-    upright canvas. The picture would have to shrink for each label.
-- **OQ-4 (R :2083 and :1631 against R :1914-1917).** Two lines of the roadmap promise highlights drawn by the application into the video. Its rule for this
-  phase says that the plugin's own highlight comes first. Is the plugin's highlight enough?
-  - **A (recommended, written into DS2):** yes. Only the plugin draws highlights, with the stronger look that you choose. It fits every zoom and lies below open
-    menus. The two roadmap lines are amended.
-  - **B:** no. The application can also draw a highlight into the finished video, on the measured area. A highlight could then be changed without a new recording, but
-    it would lie over open menus and tooltips, and there would be two ways to ask for the same thing.
-- **OQ-5 (an addition that the roadmap does not ask for).** Should one outside LLM write a file with the new shots before the phase counts as done?
-  - **A (recommended, written as SC-033 and lane T23):** yes, one trial. The format gets a new version, and only a trial shows that the pack explains it well enough. It
-    costs you one chat with at most five paste-backs.
-  - **B:** no. SC-033 and lane T23 fall away. The documents and their examples are still tested in the gate.
-
 ## Review notes
 
 - **Proposals, not rulings:** all sizes, colours, times and limits of FR-001, FR-017, FR-034, FR-039, FR-044 and FR-052, and the look of the cards. They are
-  data or constants and can change without a change of design.
+  data or constants and can change without a change of design. So are the 50 ms of FR-070 and the 2.5 times of FR-071.
 - **The branded cards are off by default** (FR-053), because P22 keeps the default export unchanged. A project turns them on with one line.
-- **Beyond the roadmap:** the trial of SC-033 (OQ-5), and the new resume rule of FR-067. Without the second, every new label would make `run --resume` record the whole
+- **Beyond the roadmap:** the trial of SC-033 (Q8), and the new resume rule of FR-067. Without the second, every new label would make `run --resume` record the whole
   demonstration again. P14's review notes describe that behaviour and left it as it was. The time bars of SC-037 are proposals as well.
-- **Earlier rules that change** are listed in FR-068. The plan amends those rows when the open questions are answered.
+- **Earlier rules that change** are listed in FR-068. The plan amends those rows.
 - **SC-030 no longer has a bar of 3 px.** FR-036 asks for 2 px, and 3 px had no reason. The bar is 2 px where the element's edges lie on whole recorded pixels. The addition at
   150 % is the half pixel that no recording can show, enlarged by the zoom.
 - **Numbers are not in order everywhere** (FR-067, SC-023, SC-035 to SC-038): a number stays with its row when the row moves, and new rows got the next free one.
@@ -761,37 +780,3 @@ it gets no place.
   was not isolated. If SC-031 fails, the plan may use a plain crop while the view rests, provided SC-024 and SC-025 still hold.
 - **The measuring is the main unknown,** because no probe has done it with a real plugin and recorder. The plan should try it with the fixture plugin
   first, and lane M23 tries it with Profundum before anything is built on it.
-
-## Open Clarifications
-
-Q1, Q2, Q3 and Q8 carry OQ-3, OQ-2, OQ-4 and OQ-5 of "Open questions". OQ-1 is not asked again: R :1918-1921 and the presentation contract rule out
-its option B, and its option C drops enhancements that R :1908-1910 lists, so its option A (DS1) stands unless the user says otherwise.
-
-- **Q1 (safety of an earlier rule; OQ-3).** May a callout label lie on top of the plugin's picture in the finished video?
-  - A: Yes, for callouts only. A label never covers the element it names, but may cover other controls during the shot; P15 FR-066 and P22 FR-058 are amended.
-  - B: No, labels stand only beside the picture. At 1080p that leaves 240 px on each side, enough for one or two short words, and nothing on an upright canvas.
-  - C: No, and the picture is made smaller during a callout to make room, as for the waveform strip. No control is covered, but the plugin is shown smaller just when it is explained.
-- **Q2 (behaviour of existing files; OQ-2).** Does the highlight look that you choose in lane S23 replace the present `demo_focus` frame, or does it become a new style that a demo file must ask for?
-  - A: It replaces `demo_focus`. Every existing demo file gets the stronger look when it is recorded again; a second look you like can stay under its own name.
-  - B: It is a new named style and `demo_focus` keeps the thin frame. Existing files stay as weak as today until they are edited.
-- **Q3 (who draws highlights; OQ-4).** Is the plugin's own highlight enough, or must the application also be able to draw a highlight into the finished video?
-  - A: The plugin's highlight is enough. Roadmap lines :2083 and :1631 are amended; changing a highlight needs a new recording.
-  - B: Both. A sixth `show.kind` draws a highlight on the measured area. It can change without a new recording, but lies over open menus and tooltips, and authors have two ways to ask for one thing.
-- **Q4 (what the strip shows).** What does the waveform strip show at each moment: only the sound of that instant, or a stretch of time?
-  - A: The instant, like an oscilloscope (about the last 50 ms). The strip is empty as soon as the sound stops, which is what SC-024's 70 ms bar assumes; the shape of a note over time is not visible.
-  - B: A moving history of about the last 2 s, newest at the right. Attack and release are visible; a sound leaves the strip 2 s after it ends, so FR-046 and SC-024 need another bar for the end.
-  - C: The whole shot's waveform drawn at once, with a line that moves through it. The shape of the entire sound is visible, but the viewer sees sounds before they are heard.
-- **Q5 (sharpness of a zoom).** How far may a zoom enlarge the recorded pixels?
-  - A: As written: the view may be as narrow as 40 % of the recording. A 960 × 600 recording is then enlarged 3.75 times (1.5 times without zoom) and looks soft.
-  - B: At most 2.5 times. The view of a 960 × 600 recording is never narrower than 576 px (60 %), so small controls stay smaller in the picture; a 1440 × 900 recording still reaches 40 %.
-  - C: As A, with a warning above 2.5 times that advises recording at a larger editor zoom, and a section in `GUIDE.md` on how to set that. The author's framing is kept and sharpness is the user's choice.
-- **Q6 (where a shot without `toMarker` ends).** Does it also cover the frozen picture that is added after the segment's content (the voice hold at the segment's end, and the gap before the next segment)?
-  - A: Yes, all of it, up to the first frame of the next segment or the end of the last segment. The view does not change while the voice still speaks over the frozen picture.
-  - B: The hold at the segment's end, but not the gap. The effect ends in the middle of a frozen picture when a gap follows.
-  - C: Neither. The effect ends with the recorded content, and the frozen picture shows the whole plugin.
-- **Q7 (preview without a measured area).** What does `preview` do when an area shot names an element that has not been measured in the current recording?
-  - A: As written: it refuses, like `export`, until the segment is recorded again.
-  - B: It makes the preview without that effect and prints the line that `export` would refuse with, as it does today for a missing voice file. Only `export` refuses.
-- **Q8 (acceptance; OQ-5).** Must one outside LLM write a valid version 2 file with the new shots before the phase counts as done?
-  - A: Yes, one trial (SC-033, lane T23). It costs you one chat with at most five paste-backs and shows that the pack explains the new format.
-  - B: No. SC-033 and lane T23 fall away; the documents and their examples are still tested in the gate.
