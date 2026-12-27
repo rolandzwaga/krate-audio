@@ -10,7 +10,7 @@
 
 | Lane | SC | Who | First | Status |
 |---|---|---|---|---|
-| B22, build and pack | none of its own; T22 and L22 need its build | main loop | the phase is committed; **the user** has closed every host that has Profundum loaded | open |
+| B22, build and pack | none of its own; T22 and L22 need its build | main loop | the phase is committed; **the user** has closed every host that has Profundum loaded | passed 2026-12-27, 9/9 |
 | T22, seven trials | 027 | **the user** | B22 passed | open, 0 of 7 |
 | E22, three presets | 028 | main loop, then **the user** | a kept Profundum project with current recordings, or L22's | open |
 | L22, talk, then listen | 029 | main loop on the user's desktop, then **the user** | B22 passed; **the user** supplies the voice files | open |
@@ -50,7 +50,7 @@
 | Pass | Exit 0 and `lane-b22: PASS 9/9 checks` |
 | If it is red | `build`, `build.warnings`: the two logs name it. `pack.lines`: `changes.json` has other lines than version, bundle, one parameter added, one preset added. `catalogDiff`: `catalog-diff.log` names the example. Each is a defect of the code or of an example, fixed there |
 | What restarts it | A change below `apps/krate-demo/host/`, `plugins/profundum/`, `plugins/shared/`, `dsp/` or `cmake/`, or a phase tree that is gone |
-| Status | open |
+| Status | passed 2026-12-27 at `678dbb17a`: `lane-b22: PASS 9/9 checks` |
 
 **When the phase tree is gone** (after every `node tools/clean-test-output.js --apply`), it is made again once, from the repository root, with
 both install switches OFF:

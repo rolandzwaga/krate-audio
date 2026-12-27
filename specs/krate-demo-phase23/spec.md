@@ -11,7 +11,8 @@ are drawn inside the plugin frame), D7.
 - Phase 15 (`specs/krate-demo-phase15/spec.md`, "P15"): assembly, preview and export.
 - Phase 16 (`specs/krate-demo-phase16/spec.md`, "P16"): the acceptance chain and the video that the user watched.
 - Written for a tree that also has the code of Phase 22 (`specs/krate-demo-phase22/spec.md`, "P22": other canvas shapes, publishing
-  presets). P22 is specified and planned but not built. This phase does not need it: see FR-066.
+  presets). P22 was built on 2026-12-27 (`678dbb17a`), after this text was written: the first case of FR-066 does not apply, and the upright and square
+  parts belong to this phase.
 
 **Probe results read** (`specs/krate-demo/probes/results.md`): P1-15 (ddagrab, :456), P1-17 (sound and picture, :566), P3-09 (:950: a
 popup, an in-frame tooltip and the highlight drawn by the plugin are in the recording). No probe covers finding an element in a

@@ -16,11 +16,9 @@ Paths are relative to `apps/krate-demo/` unless they start with `specs/`, `tools
 `EV/` is `specs/krate-demo-phase23/evidence/`. `HELPER/` is `plugins/shared/src/presentation/helper/`. Every `file:line` was read for this plan
 in the working tree at `45789ff08`. Phases 22 and 25 change several of the same files, so a task must find code **by its name, not by the line**.
 
-**Which case of FR-066 applies:** the code of P22 is not in the tree (`src/assembly/layout.ts` and `publishing/` do not exist). So this phase
-builds the 16:9 canvas. The upright parts of FR-044, FR-048 and FR-055, and the upright and square parts of SC-012, SC-013 and SC-028, move to P22.
-P22's documents say today that all of this is out of its scope (`specs/krate-demo-phase22/spec.md:59`, `:155`), so step 0 gives them an owner there
-(section 0.2). The geometry functions take the canvas, its bands and the picture's area as input (section 3.9), so P22 adds a second input and no second
-function. Step 0 checks again; if `layout.ts` exists by then, it supplies that input, the moved parts come back into this phase and section 0.2 is not written.
+**Which case of FR-066 applies (amended 2026-12-27, after Phase 22 was built at `678dbb17a`):** the code of P22 is in the tree. `layout.ts` gives the
+canvas, so the upright and square parts of FR-044, FR-048 and FR-055 and of SC-012, SC-013 and SC-028 are **part of this phase**. Section 0.2 says where
+everything lies on such a canvas; R9 to R12 of section 0.1 put it into the spec. The geometry functions still take one input, `CanvasShape` (section 3.9).
 
 | # | Spec says | What the code or the tool shows | Effect |
 |---|---|---|---|
@@ -61,19 +59,35 @@ R1 to R5 and R7 only make a sentence exact. **R6 and R8 are real changes** of wh
 - **R8, FR-039 and FR-043 (change).** FR-043's last sentence becomes: "While the view moves, or the picture changes size for a strip (FR-044), no callout is drawn."
   FR-039's "for the length of the shot" gets "except as FR-043 says".
 
-### 0.2 Text that step 0 puts into P22's documents
+- **R9, FR-044 (change).** The last sentence becomes: "On an upright canvas with at least 160 design pixels free below the subtitle band, the strip lies
+  20 design pixels below that band, the picture keeps its size, and all rows show for the whole shot. On every other canvas, the square one included, the
+  picture gets smaller inside the place that it has without the strip."
+- **R10, FR-048 (change).** The last two sentences become: "Before is left and after is right on every canvas. Both lie in the picture's area, 32 design
+  pixels apart. On an upright canvas that area is as wide as the canvas and as high as the picture is without the shot." Reason: the title and the
+  subtitle band lie directly above and below the picture and do not move (FR-059). One above the other, each picture of a 1440 × 900 recording would be
+  277 pixels high; side by side it is 328.
+- **R11, FR-041.** Gets: "On an upright canvas box and line lie in that same area, between the two bands."
+- **R12, FR-055.** Gets: "The thumbnail of P22 FR-061 shows no shot and no template."
 
-Only while P22 is not built (above). The rows are P22's from then on; this phase does not count them as done.
+### 0.2 Places on an upright and a square canvas
 
-- **`specs/krate-demo-phase22/spec.md`, new FR-074:** "When Phase 23 is built, its effects MUST also work on every upright and square canvas of this phase: the strip below the
-  picture, which keeps its size where the canvas has free space (P23 FR-044); the comparison with 'before' above 'after' (P23 FR-048); the branded cards sized by the
-  canvas's width (P23 FR-055). `layout.ts` gives P23's `CanvasShape` the values of the canvas; P23's geometry functions do not change."
-- **The same file, new SC-037:** "P23 SC-012 (callout places) and P23 SC-013 (strips and panels) hold for an upright and a square canvas, in the gate. P23 SC-028: the
-  table of P23 SC-024 holds for one upright and one square canvas, with real FFmpeg. [FR-074]"
-- **The same file, amended:** :59 "Zoom and pan, callouts, … (Phase 23)" gets "except their upright and square shapes, FR-074". :155 "Branding belongs to Phase 23" gets
-  "its size on upright and square canvases is FR-074". :661 (SC-030) names SC-037 among the rows that CI runs.
-- **`specs/krate-demo-phase22/tasks.md`:** T061 in G5, after T036: the `CanvasShape` of each canvas, `tests/unit/shots-canvas-shapes.test.ts`, gate ORCH. T084 in G7:
-  `tests/assembly-real/shots-shapes.test.ts`, run by T090. One row SC-037 in "SC → task map" and FR-074 in "FR → task".
+
+`canvasShapeOf(canvas, video, profile)` in `shot-geometry.ts` makes the `CanvasShape` from `layoutOf(canvas).places(video)` (for the preview from
+`previewPlacement`). On a wide canvas `pictureArea` is what lies between the two bands of a twelfth. On an upright or square canvas (`layoutOf(...).upright`) it is
+`{ x: 0, y: picture.y, width: canvas.width, height: picture.height }`, because the bands touch the picture. `freeStrip` is the place of a strip that needs no room
+from the picture (R9), else `null`. `unit` is `layoutOf(canvas).scale`.
+
+| Canvas, recording | Picture without a shot | Strip | Comparison: each picture |
+|---|---|---|---|
+| 1080 × 1920, 1440 × 900 | 1080 × 674 at (0, 662) | free: 1080 × 140 at (0, 1516); picture unchanged | 524 × 328 |
+| 1080 × 1920, 960 × 600 | 960 × 600 at (60, 700) | free: 960 × 140 at (60, 1480) | 464 × 290 |
+| 1080 × 1080, 1440 × 900 | 1080 × 674 at (0, 242) | picture 822 × 514 at the top of its place, 20 free, strip 822 × 140 | 524 × 328 |
+| 1080 × 1080, 960 × 600 | 960 × 600 at (60, 280) | picture 704 × 440, 20 free, strip 704 × 140 | 464 × 290 |
+
+A comparison's two pictures and the 32 between them are as wide as the picture without the shot, on every canvas. A free strip has empty `opening` and `closing` lists and
+no `resize`. Texts of the effects keep their design sizes on every canvas: callout 34, label 32 (`comparison_label` has the same row in `TEXT_ROLES` and
+`UPRIGHT_ROLES`). The cards use the same parts with `unit`, which is the canvas's width divided by 1080 on an upright canvas (FR-055). Warnings are computed for the canvas that is
+exported: the preset's with `export --preset`, the default export's with `export` and `preview`.
 
 ---
 
@@ -541,12 +555,13 @@ export function missingAreaLine(projectDir: string, segmentId: string, elementId
 ### 3.9 From shots to places: `src/assembly/shots.ts` (new), pure
 
 ```ts
-/** Everything the arithmetic needs of a canvas. P22 gives other values, never another function. */
+/** Everything the arithmetic needs of a canvas (section 0.2). Another canvas gives other values, never another function. */
 export interface CanvasShape {
   readonly canvas: Size; readonly unit: number;               // design pixels to canvas pixels
   readonly picture: Placement;                                // placePicture | previewPlacement
-  readonly pictureArea: Placement;                            // between the bands
-  readonly arrange: 'side_by_side' | 'stacked';
+  readonly pictureArea: Placement;                            // between the bands (section 0.2)
+  /** A strip's place where the picture keeps its size (R9), else null. */
+  readonly freeStrip: Placement | null;
 }
 export interface LaidShots {
   readonly parts: readonly PicturePart[];                     // absolute frames, only where something differs from today
@@ -918,7 +933,7 @@ test files are in `tests/unit/` unless a folder is given.
 | 025 | `shots-zoom.test.ts`: "an edge never goes back" | ≤ 0.5 px over all frames of both movements | F |
 | 026 | `tests/assembly-real/shots-holds.test.ts` | The four holds, the neighbour segments, the end of the voice | F |
 | 027 | `tests/assembly-real/shots-sound.test.ts` | Equal number of frames; difference of the decoded sound below -80 dBFS | F |
-| 028 | the files of SC-024 with `profile: 'preview'` | The same bars, scaled. Upright and square: with P22 (section 0) | F |
+| 028 | the files of SC-024 with `profile: 'preview'` | The same bars, scaled. Then the same files exported with the presets `instagram-reels` (1080 × 1920) and `square-post` (1080 × 1080): the bars of SC-024 at the places of section 0.2 | F |
 | 029 to 033, 037, 038, 023 | section 10 | | U |
 | 034 | `demo-ci.yml` | below | CI |
 
@@ -970,14 +985,14 @@ test files are in `tests/unit/` unless a folder is given.
 | 044 to 047, 070 | SC-013, SC-024; `strip.test.ts`: peak column of a tone, height of the loudest moment, silence |
 | 048 to 050 | SC-013, SC-024 |
 | 052 to 054 | SC-015, SC-024 |
-| 055 | wide canvas here; upright with P22's FR-074 and SC-037 (section 0.2) |
+| 055 | the card cases over a wide, an upright and a square canvas (`assembly-build.test.ts`, `cards.test.ts`) |
 | 056, 057 | SC-014, SC-027 |
 | 058 | SC-010; a manifest of a project without shots, compared byte for byte |
 | 059, 072 | SC-035, SC-026 |
 | 063, 064 | SC-017 |
 | 066 | step 0's record in `EV/records/start.md` |
 | 068, 069 | `EV/amended-rows.test.mjs`: each row of the spec's table names this phase in its document; SC-002 for the refused `kind` |
-| 066, moved parts | the same file: P22's spec has FR-074 and SC-037 and its tasks T061 and T084, or `EV/records/start.md` says that `layout.ts` was there |
+| 066 | the same file: `EV/records/start.md` says that `layout.ts` was there |
 
 ### 7.4 Existing tests that change
 

@@ -1,0 +1,189 @@
+{
+  "schemaVersion": 1,
+  "lane": "b22",
+  "script": "specs/krate-demo-phase22/evidence/lane-b22.mjs",
+  "startedAt": "2026-12-27T19:34:50.490Z",
+  "head": "678dbb17a9456ca232e17a833b577ef457be27de",
+  "phaseBase": "fd80da752b9dcdaea664595a4652da3d19719210",
+  "passed": true,
+  "build": {
+    "command": "\"C:/Program Files/CMake/bin/cmake.exe\" --build build/krate-demo-probes --config Release --target krate_demo_host Profundum -- -m:2 /nr:false",
+    "exitCode": 0,
+    "error": null,
+    "log": "specs/krate-demo-phase22/evidence/records/lane-b22/build.log"
+  },
+  "warnings": {
+    "command": "\"C:\\Program Files\\nodejs\\node.exe\" tools/check-build-warnings.js specs/krate-demo-phase22/evidence/records/lane-b22/build.log",
+    "exitCode": 0,
+    "error": null,
+    "log": "specs/krate-demo-phase22/evidence/records/lane-b22/warnings.log"
+  },
+  "binaries": {
+    "host": {
+      "path": "build/krate-demo-probes/bin/Release/krate_demo_host.exe",
+      "sha256": "1b12f18b7935f1836c7924daf534c7eef6e39ad7ea89fa24a90cf723cd0668d3"
+    },
+    "plugin": {
+      "path": "build/krate-demo-probes/VST3/Release/Profundum.vst3/Contents/x86_64-win/Profundum.vst3",
+      "sha256": "d8cedae486ba81adf2bbd72231e01eb5e7ac7012a76b961fd7e1f5aa15183a3f"
+    }
+  },
+  "commands": [
+    {
+      "log": "init.log",
+      "exitCode": 0,
+      "timedOut": false,
+      "wallMs": 546
+    },
+    {
+      "log": "metadata.log",
+      "exitCode": 0,
+      "timedOut": false,
+      "wallMs": 5687
+    },
+    {
+      "log": "metadata-again.log",
+      "exitCode": 0,
+      "timedOut": false,
+      "wallMs": 5825
+    },
+    {
+      "log": "export-pack.log",
+      "exitCode": 0,
+      "timedOut": false,
+      "wallMs": 1137
+    },
+    {
+      "log": "export-pack-changes.log",
+      "exitCode": 0,
+      "timedOut": false,
+      "wallMs": 1598
+    },
+    {
+      "log": "catalog-diff.log",
+      "exitCode": 0,
+      "timedOut": false,
+      "wallMs": 813
+    }
+  ],
+  "oldSnapshot": {
+    "origin": "changed copy",
+    "sha256": "f0af183443dfaa7d7eb00c61288b9611c7230b4d07d8e724660056d7ca1d7c85"
+  },
+  "changes": [
+    {
+      "entity": "plugin",
+      "change": "version",
+      "from": "1.1.3.0",
+      "to": "1.1.3.1"
+    },
+    {
+      "entity": "plugin",
+      "change": "bundle",
+      "from": "0c7034653556746f5ee14e112708796fa1d0793cd1e7ff1e16f7b8e13e23ab21",
+      "to": "cc7034653556746f5ee14e112708796fa1d0793cd1e7ff1e16f7b8e13e23ab21"
+    },
+    {
+      "entity": "parameter",
+      "change": "added",
+      "id": "macro.morph_position"
+    },
+    {
+      "entity": "preset",
+      "change": "added",
+      "id": "preset.animated.body_wave"
+    }
+  ],
+  "checks": [
+    {
+      "id": "build",
+      "title": "the host and Profundum built in the phase tree",
+      "pass": true,
+      "detail": {
+        "command": "\"C:/Program Files/CMake/bin/cmake.exe\" --build build/krate-demo-probes --config Release --target krate_demo_host Profundum -- -m:2 /nr:false",
+        "exitCode": 0,
+        "error": null,
+        "log": "specs/krate-demo-phase22/evidence/records/lane-b22/build.log"
+      }
+    },
+    {
+      "id": "build.warnings",
+      "title": "no compiler warning in the build log",
+      "pass": true,
+      "detail": {
+        "command": "\"C:\\Program Files\\nodejs\\node.exe\" tools/check-build-warnings.js specs/krate-demo-phase22/evidence/records/lane-b22/build.log",
+        "exitCode": 0,
+        "error": null,
+        "log": "specs/krate-demo-phase22/evidence/records/lane-b22/warnings.log"
+      }
+    },
+    {
+      "id": "build.binaries",
+      "title": "both binaries present",
+      "pass": true,
+      "detail": {
+        "missing": []
+      }
+    },
+    {
+      "id": "project",
+      "title": "a project with the run configuration and the metadata of the built plugin",
+      "pass": true
+    },
+    {
+      "id": "metadata.again",
+      "title": "a second metadata finds no change",
+      "pass": true,
+      "detail": {
+        "exitCode": 0,
+        "timedOut": false,
+        "stderr": "",
+        "stdout": "plugin: Profundum (Krate Audio) class 94C64960F7E844BEB439A0F395AF84C9 version 1.1.3.1\nparameters: 91 (continuous 62, discrete 1, boolean 0, enumerated 28)\nhidden, left out: ParamID 4 \"Pitch Bend\", ParamID 5 \"Sustain Pedal\", ParamID 6 \"Mod Wheel\", ParamID 7 \"Channel Pressure\"\ncontrollers: pitchBend \"Pitch Bend\" (channels 0-15, rests at 8192), controlChange 1 \"Mod Wheel\" (channels 0-15, rests at 0), controlChange 64 \"Sustain Pedal\" (channels 0-15, rests at 0), channelPressure \"Channel Pressure\" (channels 0-15, rests at 0)\nprograms: none\npages 5, features 15, presets 73, hints 10, patterns 3\nno change\nwork directory: F:\\tmp\\krate-demo-phase22\\tmp\\krate-demo-metadata-iuxGZE\n"
+      }
+    },
+    {
+      "id": "pack",
+      "title": "export-pack makes a pack without changes.json",
+      "pass": true,
+      "detail": {
+        "exitCode": 0,
+        "timedOut": false,
+        "stderr": ""
+      }
+    },
+    {
+      "id": "pack.changes",
+      "title": "export-pack --changes-from makes a pack with changes.json",
+      "pass": true,
+      "detail": {
+        "exitCode": 0,
+        "timedOut": false,
+        "stderr": ""
+      }
+    },
+    {
+      "id": "pack.lines",
+      "title": "changes.json has exactly the lines plugin version, plugin bundle, parameter added, preset added",
+      "pass": true,
+      "detail": [
+        "plugin version",
+        "plugin bundle",
+        "parameter added",
+        "preset added"
+      ]
+    },
+    {
+      "id": "catalogDiff",
+      "title": "catalog-diff finds all seven type examples valid",
+      "pass": true,
+      "detail": {
+        "exitCode": 0,
+        "timedOut": false,
+        "stderr": "",
+        "stdout": "plugin version: 1.1.3.0 -> 1.1.3.1\nbundle: 0c7034653556746f5ee14e112708796fa1d0793cd1e7ff1e16f7b8e13e23ab21 -> cc7034653556746f5ee14e112708796fa1d0793cd1e7ff1e16f7b8e13e23ab21\nparameter added: macro.morph_position\npreset added: preset.animated.body_wave\nF:\\projects\\iterum\\apps\\krate-demo\\authoring\\examples\\profundum\\type-product_overview.json: valid\nF:\\projects\\iterum\\apps\\krate-demo\\authoring\\examples\\profundum\\type-full_feature_walkthrough.json: valid\nF:\\projects\\iterum\\apps\\krate-demo\\authoring\\examples\\profundum\\type-feature_deep_dive.json: valid\nF:\\projects\\iterum\\apps\\krate-demo\\authoring\\examples\\profundum\\type-preset_showcase.json: valid\nF:\\projects\\iterum\\apps\\krate-demo\\authoring\\examples\\profundum\\type-sound_design_tutorial.json: valid\nF:\\projects\\iterum\\apps\\krate-demo\\authoring\\examples\\profundum\\type-promotional_clip.json: valid\nF:\\projects\\iterum\\apps\\krate-demo\\authoring\\examples\\profundum\\type-feature_update.json: valid\n"
+      }
+    }
+  ],
+  "lastLine": "lane-b22: PASS 9/9 checks",
+  "finishedAt": "2026-12-27T19:35:11.296Z"
+}

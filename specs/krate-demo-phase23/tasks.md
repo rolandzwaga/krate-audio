@@ -2,9 +2,9 @@
 
 **Spec:** `specs/krate-demo-phase23/spec.md` (DS1 to DS12, FR-001 to FR-072, SC-001 to SC-038).
 **Plan:** `specs/krate-demo-phase23/plan.md` (0 corrections C1 to C15, 0.1 texts R1 to R8, 0.2 texts for Phase 22, 2.2 order of a take, 3 modules, 4 contracts, 6 safety, 7 tests,
-8 build, 10 lanes, 12 PD1 to PD20).
+8 build, 10 lanes, 12 PD1 to PD20). Section 0.2 now holds the places on upright and square canvases.
 **Roadmap:** `specs/Krate-demo-roadmap.md`, Phase 23.
-**Date:** 2026-12-27. **Branch:** `feat/krate-demo`. HEAD at writing: `45789ff08`.
+**Date:** 2026-12-27. **Branch:** `feat/krate-demo`. HEAD at writing: `45789ff08`; amended for the code of Phases 18, 25 and 22 at `678dbb17a` (corrections 11 to 23).
 **Status:** DRAFT task list. Nothing is implemented, built or run. **Platform:** Windows only.
 
 **THE APPLICATION CONTAINS NO AI:** no model call, no speech service, no MCP server, no network call. A task that would add one is defective.
@@ -32,7 +32,8 @@
 1. `spec.md`, `plan.md` and this file are committed, and the user has seen R6 and R8 (plan 0.1).
 2. `git status --porcelain -- apps/krate-demo plugins dsp tests` is empty. Other uncommitted files (at writing: records of Phase 16's lane B16) are listed in `start.md` and stay untouched.
 3. `apps/krate-demo/node_modules` exists. `build/krate-demo-probes` exists, or is configured by the command below. FFmpeg 9.1 or newer is installed (G15 and the lanes need it).
-4. No two phase workflows run in this working tree at the same time, and Phases 22 and 25 are not being built (they edit files of G4 and G10 too).
+4. No two phase workflows run in this working tree at the same time. Phases 22 and 25 are built. Lanes T22 and L22 of Phase 22 use the Profundum bundle of its lane B22: they are done before lane B23 first builds that
+   bundle again, or their open trials start anew.
 
 ### Dispatch instructions (read before converting this file into groups)
 
@@ -110,6 +111,30 @@
 9. **The one line in `plugins/profundum/CLAUDE.md`** about the hidden case (plan 9) is written by the main loop at the close. T171 holds its text. No task edits a `CLAUDE.md`.
 10. **One commit for FR-021:** T100 and T101 change schema, `FORMAT.md` and both `walkthrough-emphasis.json` together; the main loop commits G10 and G11 as one, because the rules' checks and fixtures come in T110.
 
+**Corrections 11 to 23 (main loop, 2026-12-27), after a comparison of this list with the code of Phases 18, 25 and 22.** Each also stands in the `Files` line of its task.
+
+11. **Upright and square canvases belong to this phase** (plan 0 and 0.2, R9 to R12). T001 no longer stops when `layout.ts` exists. Every case over "canvas shapes" runs over 1920 × 1080, 1080 × 1920 and 1080 × 1080, with
+    1440 × 900, 960 × 600 and 900 × 900 recordings among the sizes.
+12. **A changed table reaches full-table tests.** A test file or test helper outside a task's list that must follow only because a table over all commands, kinds, rules, limits, seams or schemas got a new row, or
+    because it pins a text that this phase changes on purpose, may be edited by the task or by the gate's fixer. The assertion stays as strict as before, and the edit gets its row for `EV/test-edits.md`. Two parallel tasks that
+    need the same file leave it to the gate's fixer.
+13. **Stored reports hold the limits.** Every report prints all `LIMITS`, so five new ones change every stored report. `reports-before.test.ts` (Phase 25) and `demo-versions.test.ts` (T011) put exactly the five new members into the
+    stored text and then compare for equality, as `RAISED_LIMITS` in the first file does for two numbers. The stored files do not change. Wherever this list says that the reports of the base stay "unchanged", it means: but for these five members.
+14. **`reports-before.test.ts` leaves out one file by its name:** `rules/schema_version_unsupported/reject.json`, because T100 has to change that demo file from version 2 to 3.
+15. **`render-configuration.schema.json` gets one member.** `assembly-default-unchanged.test.ts` (Phase 22, SC-036) compares it byte for byte. The case becomes: today's schema without `template` has the stored bytes when both are
+    written with `JSON.stringify`. T001 adds one sentence to P22 FR-064 and SC-036. The six stored projects of that fixture stay equal byte for byte.
+16. **`TEXT_ROLES` is in `src/assembly/layout.ts`,** beside `UPRIGHT_ROLES`; both get `comparison_label` with size 32, 24 characters and 1 line.
+17. **`requireInputs` and `ffmpeg` are in `src/assembly/work-folder.ts`,** shared with the thumbnail. `requireInputs` refuses a file outside the project; the logo lies in the application's `branding/`, so it is checked by a function of its own.
+18. **A published video depends on the shots too.** The four `published-*` kinds have their own inputs, `PUBLISHED_INPUTS`; they get the same two conditional inputs as `assembly-config`. `publishing.ts` compares settings with
+    `changedSettings` as well, so a changed template makes a published video stale.
+19. **`export --preset` is a path of its own** (`src/cli/export-preset.ts`); both ways refuse through `refuseExport` in `assembly-inputs.ts`. The missing-area line goes there. The thumbnail shows no shot and no template (R12).
+20. **Evidence scripts of Phases 16 and 18 walk over all kinds:** `specs/krate-demo-phase16/evidence/{acceptance-checks.mjs,planted-project.test.mjs}`, `specs/krate-demo-phase18/evidence/lane-h18.mjs`. They are named exceptions to rule 1: T032 lets
+    them skip a kind with `optional` that has no entry, T103 lets `missingInputs` skip an input with `when`. Their other checks stay. The tests `acceptance-checks`, `acceptance`, `planted-project` (Phase 16) and `lane-h18` (Phase 18) are run by both tasks.
+21. **The fixture plugin's revision** is `kFixtureSchemaRevision` in `FX/src/fixture_ids.h`, today 3; it becomes 4. The committed snapshot `tests/fixtures/demo-files/fixture-reference/plugin-metadata.json` follows in T091 (revision and styles).
+22. **Numbers of today** (`678dbb17a`): 63 rules (68 after this phase), 16 artifact kinds (17), 40 limits (45), 5 compositor operations (6: `warnings`), 8 engine seams (10). `placePicture` and `TEXT_ROLES` are in `layout.ts`. Compare with
+    the table where rule 6 asks for it.
+23. **Timeouts under load:** a case whose only failure is a timeout is run again alone, its whole file, once. When it passes, it is reported as load and counted green. No limit is raised, and the user's own processes are never stopped.
+
 ### Expected reds, by gate
 
 | After | Red and expected | Anything else red |
@@ -117,7 +142,7 @@
 | G1 to G4 | none | a defect |
 | G5 | `Shared_PresentationHighlightStyles`, `Shared_PresentationHighlightViews`, `Shared_PresentationHighlightState` (T046); `<Plugin>_HighlightLook`, `_HighlightMeasureStyles`, `_HighlightLookSeveral`, `_HighlightLookPartialRedraw`, `_HighlightLookCleanEnd`, and the present cases whose declared list is now seven names (T044, T045); `engine-measure`, `measuring-no-place`, `engine-measure-failures`, `engine-needed-areas.test.ts` (T047, T048) | a defect |
 | G6 to G9 | none | a defect |
-| G10 | `validator-rules.test.ts`: the five new rules have no fixture folder yet (T110). `authoring-doc.test.ts`: only cases that ask for a member or rule that T112 writes | a defect |
+| G10 | `validator-rules.test.ts` and `report-text.test.ts`: the five new rules have no fixture folder and no pinned text yet (T110). `authoring-doc.test.ts`: only cases that ask for a member or rule that T112 writes | a defect |
 | G11 to G16 | none | a defect |
 
 A case is red **by an assertion**, never as a crash, a hang, a build error or a load error.
@@ -177,7 +202,7 @@ G16     T170 test-edit audit, lints → T171 lanes.md, PENDING-CI → T172 closi
 | SC-024 | T153 to T155 | T134 to T136, T140 | FFMPEG (T161) |
 | SC-025 | T153 | T114, T135 | FFMPEG |
 | SC-026, SC-027 | T156 | T130, T135 | FFMPEG |
-| SC-028 | T153 to T155, preview; upright and square: P22 | the same | FFMPEG |
+| SC-028 | T153 to T155: preview, upright, square | the same, T114, T130 | FFMPEG |
 | SC-029 | T051, T119 (rules) | T060 to T062 | lanes S23, R23 |
 | SC-030 | T119 (rules) | all | lane R23 |
 | SC-031 | T120 (rules) | T135, T136 | lanes P23, R23 |
@@ -189,7 +214,7 @@ G16     T170 test-edit audit, lints → T171 lanes.md, PENDING-CI → T172 closi
 
 **FR → task.** FR-001, FR-003 to FR-006: T060 to T062. FR-002: T051, T090. FR-007: T062. FR-008: T061. FR-009: T021. FR-010: T043 to T045. FR-011, FR-065: T070, T162, T050. FR-012: T112. FR-013 to FR-015, FR-021, FR-022: T100, T101. FR-016: T130.
 FR-017, FR-018, FR-051: T110. FR-019: T111. FR-020: T131. FR-023: T113. FR-024: T110, T132. FR-025: T042, T063. FR-026 to FR-030: T040, T041, T063. FR-031, FR-060: T133, T150. FR-032: T118, T160. FR-033: T047, T123. FR-034 to FR-038, FR-071: T114, T130, T135.
-FR-039 to FR-043: T114, T130, T134. FR-044 to FR-047, FR-070: T115, T130, T136. FR-048 to FR-050: T130, T134, T135. FR-052 to FR-054: T117, T140. FR-055: T001 (moved to P22), T117. FR-056, FR-057: T140. FR-058: T010, T118. FR-059, FR-072: T130, T140. FR-061: T122.
+FR-039 to FR-043: T114, T130, T134. FR-044 to FR-047, FR-070: T115, T130, T136. FR-048 to FR-050: T130, T134, T135. FR-052 to FR-054: T117, T140. FR-055: T117, T140, T155. FR-056, FR-057: T140. FR-058: T010, T118. FR-059, FR-072: T130, T140. FR-061: T122.
 FR-062: T123. FR-063: every script's task. FR-064: rule 1, T172. FR-066, FR-068, FR-069: T001. FR-067: T152.
 
 ---
@@ -204,9 +229,9 @@ FR-062: T123. FR-063: every script's task. FR-064: rule 1, T172. FR-066, FR-068,
 `EV/records/start.md`. **Proves:** FR-066, FR-068, FR-069. **Text:** plan 0.1, 0.2, 7.1 (`.gitattributes`), 8.5 step 0.
 
 **Test first.** `amended-rows.test.mjs`, red on today's documents:
-- "each amended row names Phase 23": the roadmap's two lines about highlights by the compositor, P10 FR-055, P15 FR-023, FR-029 and FR-066, P22 FR-058 and FR-059 (found by their FR number or their words, not by line);
-- "the spec has R1 to R8": the new sentence of each of the eight texts stands in the row it names;
-- "the moved parts have an owner": P22's spec has FR-074 and SC-037 and P22's tasks T061 and T084 with their rows in both maps, **or** `start.md` says that `src/assembly/layout.ts` was there;
+- "each amended row names Phase 23": the roadmap's two lines about highlights by the compositor, P10 FR-055, P15 FR-023, FR-029 and FR-066, P22 FR-058, FR-059, FR-064 and SC-036 (found by their number or their words, not by line);
+- "the spec has R1 to R12": the new sentence of each of the twelve texts stands in the row it names;
+- "the case of FR-066": `start.md` says that `src/assembly/layout.ts` and `publishing/` were there;
 - "a planted row without the name is reported", on a text in memory.
 
 `presentation-api.md` is not checked here; T123 changes it.
@@ -215,9 +240,9 @@ FR-062: T123. FR-063: every script's task. FR-064: rule 1, T172. FR-066, FR-068,
 1. `git status --porcelain -- apps/krate-demo plugins dsp tests` is empty, else `blocked` with the names.
 2. `start.md`: exactly one line `## Phase base: <40 hex>` with `git rev-parse HEAD`; whether `src/assembly/layout.ts` and `publishing/` exist (FR-066); the values of `KRATE_PRESENTATION_API`, `VSTWORK_COPY_TO_VST3_FOLDER` and `VSTWORK_INSTALL_PRESETS` in the `CMakeCache.txt` of `build/krate-demo-probes`,
    `build-asan` and `build/windows-ninja` (or "absent"); the changed and untracked files by name, which are not this phase's work.
-3. R1 to R8 go into the rows of `spec.md` in the plan's words. No bar and no limit changes.
+3. R1 to R12 go into the rows of `spec.md` in the plan's words. No bar and no limit changes.
 4. Each amended row of the other documents gets **one** sentence that names this phase and the FR (for example "Changed by Phase 23 FR-067: …"). No row is rewritten.
-5. The texts of plan 0.2 go into P22's two files, word for word, only when `layout.ts` does not exist. When it does: stop, `blocked`: this list builds the 16:9 canvas only.
+5. `layout.ts` exists, so nothing moves to P22 (correction 11). P22's `tasks.md` is not edited; its `spec.md` gets only the sentences of point 4.
 6. `.gitattributes`, with a comment that names this phase: `apps/krate-demo/tests/fixtures/assembly/phase23-base/** text eol=lf`, `apps/krate-demo/tests/fixtures/engine/** text eol=lf`, `apps/krate-demo/branding/** text eol=lf`, `apps/krate-demo/branding/**/*.png binary`.
 
 **Verify:** `git check-attr eol text -- <one path of each line>`; EVID. **Gate:** none.
@@ -233,7 +258,7 @@ All three run **unchanged** application code. Each writer reads the phase base f
 **Files:** new `EV/write-base-assemblies.mjs`, `tests/fixtures/assembly/phase23-base/**`, `tests/unit/assembly-unchanged.test.ts`. **Proves:** SC-010, FR-058.
 
 **Test first.** `assembly-unchanged.test.ts`, red while the folder is missing. For each of the four projects of `tests/helpers/assembly-project.ts` (one segment; three segments with voices and holds; a file with shots as notes; all settings changed), for export and preview, byte for byte: the assembly, the SRT, the manifest,
-the filter graph, the ASS and the chapter text. "A planted difference": one changed byte in a copy in memory is reported with file and line.
+the filter graph, the ASS and the chapter text. For the second project also `export --preset` with `instagram-reels` and with `square-post`: the same texts and the thumbnail's plan (pattern: `tests/fixtures/assembly/default-export/projects.ts`). "A planted difference": one changed byte in a copy in memory is reported with file and line.
 
 **Implement.** The script builds the four projects in a temporary folder and writes the texts. Hashes of generated sound files are replaced by one word; the same replacement is a function that the test uses. The project definitions live in one new module below the fixture's folder or in the script and are imported by both, so they cannot differ.
 
@@ -244,7 +269,7 @@ the filter graph, the ASS and the chapter text. "A planted difference": one chan
 **Files:** new `EV/write-base-reports.mjs`, `tests/fixtures/demo-files/phase23-base-reports/**`, `tests/unit/demo-versions.test.ts`. **Proves:** SC-001 (first case), FR-022.
 
 **Test first.** `demo-versions.test.ts`, red while the folder is missing: "every example and trial has the report of the phase base": report JSON and report text of every demo file under `authoring/examples/` and of `rounds/1/demo.json` of the accepted trials
-`specs/krate-demo/trials/2026-12-18-profundum-phase8-1` and `2026-12-25-profundum-phase16-1`, each validated with the snapshot that its present test or its own record uses. "Every source has rows", with the list of files taken from the disk at the phase base (`git ls-tree`). "A planted difference" is reported.
+`specs/krate-demo/trials/2026-12-18-profundum-phase8-1`, `2026-12-25-profundum-phase16-1` and `2026-12-27-seraphis-phase16-1`, each validated with the snapshot that its present test or its own record uses. "Every source has rows", with the list of files taken from the disk at the phase base (`git ls-tree`). "A planted difference" is reported.
 
 **Implement.** The script writes one file pair per demo file and prints how many. Members of a report that differ from run to run are replaced by one word each. T100 adds the further cases of SC-001 to this test file.
 
@@ -329,7 +354,7 @@ the new reason under another category, an unknown forgotten kind.
 ### T032 — The kind `element-areas`
 
 **Files:** `src/project/kinds.ts`, `src/project/status.ts` (or the module that prints `not-recorded`), `contracts/project/project.schema.json` with fixtures and test, `src/engine/run.ts` (`FORGOTTEN_KINDS`, `forgetOrphans` only); `tests/unit/{rules-table,manifest,not-recorded,engine-modes,engine-jobs,trace,regenerate,record,workflow-chain}.test.ts` where they
-name the kinds. **Text:** plan 3.7 first bullet, 3.6 (`run.ts`), PD6.
+name the kinds; `tests/helpers/fixture-project.ts` (its table of paths has one entry per kind); the evidence scripts of correction 20. **Text:** plan 3.7 first bullet, 3.6 (`run.ts`), PD6.
 
 **Test first.**
 - `rules-table.test.ts`: the new row: keyed by demo segment, path `execution/segments/<key>/element-areas.json`, `REPLAY_INPUTS`, `replay: true`, `optional: true`, after `plugin-audio`.
@@ -407,7 +432,7 @@ Fourteen tasks without a common file. C++ is written here and built by the gate.
 
 ### T043 — [P] The fixture plugin, its negatives and the host's test double
 
-**Files:** `FX/src/fixture_overlays.{h,cpp}`, `FX/src/fixture_provider.cpp`; `FX/tests/{fixture_render_support.h,fixture_render_support.cpp,fixture_measure_styles_test.cpp,fixture_schema_test.cpp,fixture_conformance_support.h,fixture_conformance_support.cpp,fixture_conformance_negatives_behaviour_test.cpp}`;
+**Files:** `FX/src/fixture_overlays.{h,cpp}`, `FX/src/fixture_provider.cpp`, `FX/src/fixture_ids.h` (one number); `FX/tests/{fixture_render_support.h,fixture_render_support.cpp,fixture_measure_styles_test.cpp,fixture_schema_test.cpp,fixture_conformance_support.h,fixture_conformance_support.cpp,fixture_conformance_negatives_behaviour_test.cpp}`;
 `apps/krate-demo/host/tests/test_double_plugin.cpp` and the files of `host/tests/` that pin its style list. **Proves:** SC-019 (negatives), SC-020 (fixture). **Text:** plan 3.3.
 
 **Test first.** `KrateDemoFixture_MeasureStyles`, tags `[krate-demo][fixture][highlight-look]`: at the fixture's one scale at least 98 % of the element's pixels cross both limits of FR-027 and 0 outside. Two rows more in `KrateDemoFixture_ConformanceNegatives_Behaviour`: a second style reported as the first (exactly `highlight.style`), a second style drawn on the
@@ -419,7 +444,7 @@ neighbour (exactly `highlight.rect`). `fixture_schema_test.cpp`: three styles, `
 
 ### T044 — [P] Profundum: revision, oracle and the look cases
 
-**Files:** `PR/src/controller/presentation_schema.cpp` (one number); new `PR/tests/data/presentation-schema.r2.txt`; `PR/tests/unit/presentation/{presentation_oracle.h,presentation_oracle.cpp,presentation_highlight_look_test.cpp,presentation_reference_rects_test.cpp,presentation_highlight_test.cpp,presentation_errors_test.cpp,presentation_schema_test.cpp,presentation_state_test.cpp,presentation_conformance_test.cpp,presentation_tooltip_test.cpp}`.
+**Files:** `PR/src/controller/presentation_schema.cpp` (one number); `FX/tests/fixture_bundle_test.cpp` (its hidden Profundum case asks for revision 1, now 2); new `PR/tests/data/presentation-schema.r2.txt`; `PR/tests/unit/presentation/{presentation_oracle.h,presentation_oracle.cpp,presentation_highlight_look_test.cpp,presentation_reference_rects_test.cpp,presentation_highlight_test.cpp,presentation_errors_test.cpp,presentation_schema_test.cpp,presentation_state_test.cpp,presentation_conformance_test.cpp,presentation_tooltip_test.cpp}`.
 **Proves:** SC-018, SC-020 to SC-022, the redraw of a part. **Text:** plan 3.3, 7.2 rows 018 to 022 and "Tags", 7.4; spec SC-018 to SC-022.
 
 **Test first.** `presentation_highlight_look_test.cpp`, tags `[profundum][presentation][highlight-look]`, each over the shared body of T021 with three elements and all four looks by name:
@@ -626,7 +651,7 @@ Pixels of `presentation_highlight_test.cpp` are those of the chosen look.
 
 ### T091 — Metadata fixtures, the names of the looks, the authors' texts about them
 
-**Files:** the metadata fixtures of Profundum and Seraphis below `tests/fixtures/demo-files/` (and `tests/fixtures/authoring/` where one is a copy) that hold a presentation schema; `authoring/{FORMAT,AUTHORING}.md` (only the styles and when to highlight); the tests that name `highlightStyles` or the revision of these fixtures; new `EV/highlight-styles.test.mjs`.
+**Files:** the metadata fixtures of Profundum and Seraphis below `tests/fixtures/demo-files/` (and `tests/fixtures/authoring/` where one is a copy) that hold a presentation schema, and the fixture plugin's own snapshot (correction 21); `authoring/{FORMAT,AUTHORING}.md` (only the styles and when to highlight); the tests that name `highlightStyles` or the revision of these fixtures; new `EV/highlight-styles.test.mjs`.
 **Proves:** SC-018 names, FR-012 (first part). **Text:** plan 8.5 steps 7 and 8, 7.2 row "018, names", 3.14.
 
 **Test first.** `highlight-styles.test.mjs`: the names in the table of `presentation_highlight_styles.cpp` equal the choice of `<records>/lane-s23/result.json`; 0 string literals or enumerators of another look below `plugins/shared/src/presentation/`; `highlightStyles` in schema and capabilities of each changed fixture equal the same list. One planted name is found.
@@ -646,11 +671,11 @@ The main loop commits G10 and G11 together (FR-021).
 
 **Files:** `contracts/demo-file/demo-file.schema.json`, `contracts/demo-file/fixtures/**` (new `shot-*.json`; `invalid/schema-version-2.json` becomes `schema-version-3.json`), `contracts/demo-file/demo-file-contract.test.mjs`; `contracts/catalog/catalog.schema.json` with fixtures and test; `src/validator/{schemas,types,gate,schema-findings}.ts`, the version texts in `rules.ts`;
 `src/cli/status.ts` (its constant goes away); `src/authoring/build-pack.ts`; `authoring/FORMAT.md`; new `authoring/examples/{profundum,seraphis}/walkthrough-emphasis.json`; `src/authoring/examples.ts` only if its name rule refuses them; `tests/fixtures/demo-files/rules/schema_version_unsupported/**`;
-`tests/unit/{demo-versions,gate,status-cli,schema-findings,format-doc,catalog-complete,authoring-catalog,authoring-examples-profundum,authoring-examples-seraphis,authoring-pack-profundum,authoring-pack-seraphis,validator-schemas}.test.ts`. **Proves:** SC-001, SC-002, SC-016 (format), FR-013 to FR-015, FR-021, FR-022. **Text:** plan 3.4 (`schemas.ts`, `types.ts`, `schema-findings.ts`), 3.14, 4.1, C7.
+`tests/unit/{demo-versions,reports-before,gate,status-cli,schema-findings,format-doc,catalog-complete,authoring-catalog,authoring-examples-profundum,authoring-examples-seraphis,authoring-pack-profundum,authoring-pack-seraphis,validator-schemas}.test.ts`. **Proves:** SC-001, SC-002, SC-016 (format), FR-013 to FR-015, FR-021, FR-022. **Text:** plan 3.4 (`schemas.ts`, `types.ts`, `schema-findings.ts`), 3.14, 4.1, C7.
 
 **Test first.**
 - Contract: one valid fixture per kind in version 2; one invalid for each missing, extra or misplaced member of FR-014 and FR-015; `fromMarker` without `show`; `kind: "highlight"`; every new member in version 1; version 3.
-- `demo-versions.test.ts`: "version 2 is accepted", "version 1 refuses each new member" (rule and path), "version 3 names both versions", "status reads version 2". The first case, the reports of the base, stays green unchanged.
+- `demo-versions.test.ts`: "version 2 is accepted", "version 1 refuses each new member" (rule and path), "version 3 names both versions", "status reads version 2". The first case, the reports of the base, stays green unchanged. `reports-before.test.ts`: correction 14.
 - `schema-findings.test.ts`: no finding for the keyword `if`; an unknown `kind` gives one finding with the five names; `` `fromMarker` is only allowed together with `show` ``.
 - `format-doc.test.ts`: every member of a shot and each kind is named, and one runnable example per kind, validated as version 2. `formatVersion` is 2 and equals the highest version. The two new examples are valid, use all five kinds and carry no coordinate.
 
@@ -661,24 +686,25 @@ declare; no moment of a shot depends on a rule that is only checked from T110 on
 
 ### T101 — Rules, limits and the places where they are listed
 
-**Files:** `src/validator/{rules,limits,semantic,semantic-shots}.ts`; `contracts/validation-report/validation-report.schema.json` with fixtures and test; `authoring/FORMAT.md` (rule and limit rows); `tests/unit/{validator-registry,validator-tables,limits-schema,validation-report-limits,validator-shapes,format-doc,catalog-complete,authoring-catalog,authoring-doc}.test.ts` and
+**Files:** `src/validator/{rules,limits,semantic,semantic-shots}.ts`; `contracts/validation-report/validation-report.schema.json` with fixtures and test; `authoring/FORMAT.md` (rule and limit rows); `tests/unit/{reports-before,demo-versions,validator-registry,validator-tables,limits-schema,validation-report-limits,validator-shapes,format-doc,catalog-complete,authoring-catalog,authoring-doc}.test.ts` and
 `tests/fixtures/authoring/**` where they hold the limits. **Proves:** SC-016 (rules, limits). **Text:** plan 3.4 (LIMITS, `rules.ts`), 4.
 
-**Test first.** The registry has `unknown_shot_marker`, `shot_time_invalid`, `shot_conflict`, `shot_layout_changes`, `shot_not_measurable`, each in the report's closed list, in `FORMAT.md` and with a severity; the pinned 58 becomes a comparison with the table (rule 6). `LIMITS` has `shotMsMin` 1000, `shotMoveMsMin` 2000, `areasPerSegmentMax` 16, `calloutCharactersMax` 60,
+**Test first.** The registry has `unknown_shot_marker`, `shot_time_invalid`, `shot_conflict`, `shot_layout_changes`, `shot_not_measurable`, each in the report's closed list, in `FORMAT.md` and with a severity; no total is pinned (rule 6). `reports-before` and `demo-versions`: correction 13. `LIMITS` has `shotMsMin` 1000, `shotMoveMsMin` 2000, `areasPerSegmentMax` 16, `calloutCharactersMax` 60,
 `comparisonLabelCharactersMax` 24, equal to the schema's bounds and named in `FORMAT.md` and the catalog.
 
 **Implement.** All lines, and in `semantic-shots.ts` the final signatures `activeShots`, `neededAreas`, `areasOfShot`, `checkShots` with the types of plan 3.4. `semantic.ts` calls `checkShots` after the segment, marker and presentation checks; as a placeholder it returns no finding. The other three throw `not implemented yet (T110)`. **Gate:** ORCH (red: the table).
 
 ### T102 — The assembly's contracts, types and module signatures
 
-**Files:** `contracts/assembly/{assembly,render-configuration}.schema.json`, new `contracts/assembly/card-template.schema.json`, their fixtures, `contracts/assembly/assembly-contract.test.mjs`; `src/assembly/{index,schemas,constants,compositor,ffmpeg,deps,configuration}.ts`; new placeholders `src/assembly/{shots,shot-geometry,strip,segoe-widths,template}.ts`; in `src/assembly/{graph,text,render}.ts` only
-the signatures below; `tests/unit/{assembly-schemas,assembly-scaffold,interfaces,assembly-configuration}.test.ts`. **Proves:** SC-015 (contract), SC-016. **Text:** plan 3.8 last bullets, 3.9 to 3.12, 4; correction 2.
+**Files:** `contracts/assembly/{assembly,render-configuration}.schema.json`, new `contracts/assembly/card-template.schema.json`, their fixtures, `contracts/assembly/assembly-contract.test.mjs`; `src/assembly/{index,schemas,constants,layout,compositor,ffmpeg,deps,configuration}.ts`; new placeholders `src/assembly/{shots,shot-geometry,strip,segoe-widths,template}.ts`; in `src/assembly/{graph,text,render}.ts` only
+the signatures below; `tests/unit/{assembly-schemas,assembly-scaffold,assembly-layout,assembly-default-unchanged,interfaces,assembly-configuration}.test.ts`. **Proves:** SC-015 (contract), SC-016. **Text:** plan 3.8 last bullets, 3.9 to 3.12, 4; correction 2.
 
-**Test first.** Every new member of `Assembly` is accepted and refused when misspelled or outside its bounds; the assemblies of the phase base stay valid; `template` accepts `krate-audio` and refuses `../x`, an upper-case name and a number; `card-template`: valid, missing member, wrong colour, version 2. `TEXT_ROLES` has `comparison_label` (32 design pixels); the compositor has `warnings`.
+**Test first.** Every new member of `Assembly` is accepted and refused when misspelled or outside its bounds; the assemblies of the phase base stay valid; `template` accepts `krate-audio` and refuses `../x`, an upper-case name and a number; `card-template`: valid, missing member, wrong colour, version 2. `TEXT_ROLES` and `UPRIGHT_ROLES` have `comparison_label` (correction 16); the compositor has its five operations and `warnings`. `assembly-default-unchanged.test.ts`: correction 15.
 
 **Implement.**
 - All optional members of plan 3.11 and 3.12 (`parts`, `callouts`, `strips`, `cards`, `settings.template`), absent when unused; `AssemblyInput.shots?`, `.areas?`, `SegmentRecording.markers?`; `EffectiveSettings.template?`; `ToolJob.input?`. `index.ts` stays types only.
-- `VideoCompositor.warnings(input)`, which returns `[]` for now. New modules with the signatures of plan 3.9, 3.10 and 3.12 that throw with the task's number.
+- `VideoCompositor.warnings(input)`, which returns `[]` for now. New modules with the signatures of plan 3.9, 3.10 and 3.12 that throw with the task's number, `canvasShapeOf(canvas, video, profile)` of plan 0.2 among them (T114).
+  `layout.ts` exports the heights of its two bands.
 - **Frozen between T135 and T136:** `filterGraph(assembly)` numbers the inputs itself: recordings, audio and chapters as today, then the strips in the order of `strips`, then the logo once per card that shows it. A new pure function `extraInputs(assembly)` in `graph.ts` returns that list as `{ strip: k } | { logo: 'opening' | 'closing' }`, here `[]`; `render.ts` turns
   each entry into a path. Nobody else counts inputs. Without parts, strips and cards every text and argument is today's.
 
@@ -686,9 +712,9 @@ the signatures below; `tests/unit/{assembly-schemas,assembly-scaffold,interfaces
 
 ### T103 — The demo-file part `shots` and conditional inputs: rows and types
 
-**Files:** `src/project/{kinds,parts,record,staleness}.ts`, `contracts/project/project.schema.json` with fixtures and test, `tests/unit/{rules-table,manifest,parts}.test.ts`. **Text:** plan 3.7, C9.
+**Files:** `src/project/{kinds,parts,record,staleness}.ts`, `contracts/project/project.schema.json` with fixtures and test, `tests/unit/{rules-table,manifest,parts}.test.ts`; `specs/krate-demo-phase16/evidence/acceptance-checks.mjs` (`missingInputs`, correction 20). **Text:** plan 3.7, C9.
 
-**Test first.** `rules-table.test.ts`: `assembly-config` ends with `{ part: 'shots', when: 'shots' }` and `{ set: 'element-areas', when: 'shots' }`; `partName` has `shots`; `PART_SOURCES` names its member. The manifests of the phase base keep their bytes.
+**Test first.** `rules-table.test.ts`: `assembly-config` and each of the four `published-*` kinds end with `{ part: 'shots', when: 'shots' }` and `{ set: 'element-areas', when: 'shots' }` (correction 18); `partName` has `shots`; `PART_SOURCES` names its member. The manifests of the phase base keep their bytes.
 
 **Implement.** The rows and `when?: 'shots'`; one function `conditionHolds(document, manifest, input)` that `record.ts` and `staleness.ts` ask, here always false for a conditional input, so nothing is written or compared: today's behaviour. T118 fills it. **Gate:** ORCH.
 
@@ -707,7 +733,7 @@ coloured rectangle at a given place and the frame number in each frame; `edgesOf
 
 ### T110 — [P] The shots' rules and the needed areas
 
-**Files:** `src/validator/semantic-shots.ts`; new `tests/unit/validator-shots.test.ts`, `tests/fixtures/demo-files/rules/{unknown_shot_marker,shot_time_invalid,shot_conflict,shot_layout_changes,shot_not_measurable}/**`; new pairs in the folders of the reused rules `unknown_demo_segment`, `unknown_element`, `unsupported_action`, `presentation_unavailable`, `element_unavailable`.
+**Files:** `src/validator/semantic-shots.ts`; new `tests/unit/validator-shots.test.ts`, `tests/fixtures/demo-files/rules/{unknown_shot_marker,shot_time_invalid,shot_conflict,shot_layout_changes,shot_not_measurable}/**`; new pairs in the folders of the reused rules `unknown_demo_segment`, `unknown_element`, `unsupported_action`, `presentation_unavailable`, `element_unavailable`; the pinned `reject.txt` of the new pairs, written with `npm run pin:reports` (only those may change).
 **Proves:** SC-003, FR-016 to FR-018, FR-024, FR-051. **Text:** plan 3.4 with its bullets, 7.2 "The triggers of SC-003".
 
 **Test first.** Every row of the trigger table: one refused and one just accepted file, each trigger on its own, with the exact rule and path; the 25 ordered pairs of kinds in one table, the allowed ones exactly those of FR-018, `callout` with `zoom` only for the zoom's element or one inside it; shots that touch are accepted; one refusing file for each layout action, panel `open` and `close`
@@ -737,12 +763,13 @@ Red first: the two schemas are added before the exceptions. **Gate:** ORCH.
 
 ### T114 — [P] The geometry
 
-**Files:** `src/assembly/{shot-geometry,segoe-widths}.ts`; new `EV/segoe-widths.mjs`, `EV/segoe-widths.test.mjs`, `tests/unit/{shots-view,shots-callout}.test.ts`. **Proves:** SC-011, SC-012. **Text:** plan 3.9 (Movement, View, Callout, Change of size), 3.11 `SourceRect`, `RestingView`; PD12 to PD14; spec SC-011, SC-012.
+**Files:** `src/assembly/{shot-geometry,segoe-widths}.ts`; new `EV/segoe-widths.mjs`, `EV/segoe-widths.test.mjs`, `tests/unit/{shots-view,shots-callout}.test.ts`. **Proves:** SC-011, SC-012. **Text:** plan 3.9 (Movement, View, Callout, Change of size), 3.11 `SourceRect`, `RestingView`; PD12 to PD14; spec SC-011, SC-012; plan 0.2.
 
 **Test first.**
+- `canvasShapeOf` over the three canvases and three recording sizes of correction 11: the rows of plan 0.2's table and of plan 3.9's exactly; `freeStrip` is null on a wide and on a square canvas; the picture's area touches no band.
 - `shots-view.test.ts`: `viewOf` over 5 recording sizes × 9 places: margin 15 %, proportions, at least 40 % of the width, inside the recording, the element inside the view; 100 % against 150 % recordings; `restingView`: the view in effect at most half a video pixel from the wanted one, crop and cut on whole pixels; `progress`: 0 before, exactly 1 on the last frame, never falling; `pictureDuring`: the two
   ends exact, edges only in one direction.
-- `shots-callout.test.ts`: 5 sizes × 200 places from a seeded generator: box inside the canvas and outside both bands, 0 pixels in common with the element, the order right, left, above, below; no side fits: at the lower edge of the picture without a line, or the warning of FR-042; the pointer ends on the element's edge and is 3 design pixels wide; the widest text of 60 characters fits in two lines.
+- `shots-callout.test.ts`: 3 canvases × 5 sizes × 200 places from a seeded generator: box inside the canvas and outside both bands, 0 pixels in common with the element, the order right, left, above, below; no side fits: at the lower edge of the picture without a line, or the warning of FR-042; the pointer ends on the element's edge and is 3 design pixels wide; the widest text of 60 characters fits in two lines.
 - `segoe-widths.test.mjs`: the script reads `hmtx`, `cmap` and `head` of a small font that the test builds; its output for a file is stable.
 
 **Implement.** Everything takes a `CanvasShape`; no function names 16:9. `EV/segoe-widths.mjs <font file>` writes the table once from the installed Segoe UI file (read only); the committed module names that font's version. Printable ASCII, every other character as wide as the widest. **Gate:** ORCH; EVID.
@@ -767,7 +794,7 @@ resolves with that code, no unhandled error, no further frame taken from the ite
 
 ### T117 — [P] The template
 
-**Files:** `src/assembly/{template,configuration}.ts`; new `branding/krate-audio/{template.json,logo.png}` (the logo is a copy of `docs/assets/logo-512.png`), `tests/unit/{card-template,branding-names}.test.ts`. **Proves:** SC-015, FR-052 to FR-054. **Text:** plan 3.12, C8, PD17; spec FR-052.
+**Files:** `src/assembly/{template,configuration}.ts`; new `branding/krate-audio/{template.json,logo.png}` (the logo is a copy of `docs/assets/logo-512.png`), `tests/unit/{card-template,branding-names}.test.ts`; `tests/unit/publishing-status.test.ts` (one case: a changed template makes a published video stale). **Proves:** SC-015, FR-052 to FR-054. **Text:** plan 3.12, C8, PD17; spec FR-052.
 
 **Test first.** The shipped file is valid and its logo is byte-equal to `docs/assets/logo-512.png`; refusals with the file's name: unknown ID (with the list), `schemaVersion` 2, missing logo; an ID is compared with the list before it is part of a path (`..` never reaches `fs`); changed colour, changed logo and the **removed** member each make the settings differ (`changedSettings` over both
 documents), today's cases unchanged. `branding-names.test.ts`: no file under `src/` holds a shipped template's name; one planted name is found.
@@ -778,7 +805,7 @@ documents), today's cases unchanged. `branding-names.test.ts`: no file under `sr
 
 **Files:** `src/project/{parts,record,staleness}.ts`; new `tests/unit/shots-inputs.test.ts`; `tests/unit/{parts,staleness,record}.test.ts`. **Proves:** SC-009 (rules), SC-010, FR-032, FR-058. **Text:** plan 3.7, C9.
 
-**Test first.** `shots-inputs.test.ts`: without an active shot the manifest has the bytes of the base; with one, both inputs are recorded; used now and not recorded: `part shots changed`; recorded and not used now: the same; `set element-areas changed` after another area; a changed `description` changes nothing; a changed `text`, label, `transition` or marker name changes the part.
+**Test first.** `shots-inputs.test.ts`: without an active shot the manifest has the bytes of the base; with one, both inputs are recorded; used now and not recorded: `part shots changed`; recorded and not used now: the same; `set element-areas changed` after another area; a changed `description` changes nothing; a changed `text`, label, `transition` or marker name changes the part. The same for a recorded published video.
 `parts.test.ts`: `shots` as a number, null entries, `show` in a version 1 file, an unknown marker: no throw, and none of them is active.
 
 **Implement.** Raw bytes only, never `activeShots`. The set needs a recorded `element-areas` entry as well. **Gate:** ORCH.
@@ -831,7 +858,7 @@ names no member of the format. **Gate:** EVID. Deferred to the user.
   than 2 frames left is a cut.
 - `shots-layout.test.ts`: "two zooms that touch": move/move, move/cut, cut/move, cut/cut: one transition from the first view to the second, no part between the rests with the whole recording; one frame apart: back to the whole picture. The parts cover each piece without a gap. A callout over a zoom, on the zoom's element and on one inside it: the pointer ends on the place computed in the test from FR-034; no callout in a frame
   with a moving view or a changing size, each stretch with its own fades. Warnings: 91 % yes, 89 % no; 2.6 yes, 2.4 no; computed for the export's shape in both commands.
-- `shots-strip-panels.test.ts`: every clause of row 013, R6 included; the comparison's two panels and labels; the numbers of plan 3.9's table at 1920 × 1080 exactly.
+- `shots-strip-panels.test.ts`: every clause of row 013, R6 and R9 included; the comparison's two panels and labels; the numbers of plan 3.9's table at 1920 × 1080 and of plan 0.2's table exactly; on 1080 × 1920 a strip leaves the picture as it is.
 
 **Implement** on `shot-geometry.ts`; the names of correction 2 are exported again. **Gate:** ORCH.
 
@@ -869,10 +896,10 @@ names no member of the format. **Gate:** EVID. Deferred to the user.
 
 ### T136 — [P] Rendering strips and the logo
 
-**Files:** `src/assembly/render.ts`, `tests/unit/assembly-render.test.ts`. **Proves:** FR-044, FR-056. **Text:** plan 3.10 "Encoding", 3.11 (`render.ts`), 3.12, 3.15.
+**Files:** `src/assembly/{render,work-folder}.ts`, `tests/unit/{assembly-render,assembly-thumbnail}.test.ts` (the second only when its helper changes). **Proves:** FR-044, FR-056. **Text:** plan 3.10 "Encoding", 3.11 (`render.ts`), 3.12, 3.15.
 
 **Test first,** with the fake FFmpeg and a handmade assembly: strips come after the audio and before the picture, one after the other, with the exact arguments of plan 3.10 and the right number and size of frames; their files lie in the work folder and are gone at the end, after a failure too; a failing strip gives `tool_failed`, a stall `stalled`, a stop `stopped`, and the old video stays;
-`requireInputs` refuses a missing or changed logo before anything starts; without strips and cards the list of calls is today's. **Gate:** ORCH.
+a missing or changed logo is refused before anything starts, by a check of its own (correction 17); `ffmpeg` of `work-folder.ts` passes `input` on; without strips and cards the list of calls is today's. **Gate:** ORCH.
 
 ---
 
@@ -885,7 +912,7 @@ names no member of the format. **Gate:** EVID. Deferred to the user.
 **Test first.**
 - `assembly-shots-same.test.ts`: a project with a template and all five kinds: two builds byte-equal, the second in a child process; total frames, cues, chapters and audio plan equal those without shots.
 - `shots-edges.test.ts`: each kind once from the first frame of a segment and once to its last, between two neighbours: the first and last frames belong to the segment, the neighbours' pieces are unchanged; titles, cues and chapters equal; without `toMarker` the voice hold and the pause at the end are covered.
-- `assembly-build.test.ts`: `Assembly.cards`: logo place, colours, line with its time; title and closing lines lower by half of the logo block, and a smaller logo when a line would leave the canvas; no absolute path; without a template the cards of today. `warnings` is pure and equals `layShots`' for the export's shape.
+- `assembly-build.test.ts`: `Assembly.cards`: logo place, colours, line with its time; title and closing lines lower by half of the logo block, and a smaller logo when a line would leave the canvas, on the three canvases of correction 11; no absolute path; without a template the cards of today. `warnings` is pure and equals `layShots`' for the exported canvas. `planThumbnail` is the same with and without shots and template.
 
 **Implement.** `build` keeps its signature. No placeholder of rule 18 is left in `src/`. **Gate:** ORCH; `assembly-unchanged.test.ts` stays green.
 
@@ -897,16 +924,16 @@ T153 to T156 are opt-in, off by default and in no gate. They are written with ty
 
 ### T150 — [P] `export` and `preview`
 
-**Files:** `src/cli/{assembly-inputs,export,preview}.ts`; new `tests/unit/shots-commands.test.ts`; `tests/unit/{assembly-inputs,assembly-export,assembly-preview}.test.ts`. **Proves:** SC-009, SC-015, FR-031, FR-038, FR-060, FR-071. **Text:** plan 3.8, 3.13, 3.15.
+**Files:** `src/cli/{assembly-inputs,export,export-preset,preview}.ts`; new `tests/unit/shots-commands.test.ts`; `tests/unit/{assembly-inputs,assembly-export,assembly-preview,publishing-export}.test.ts`. **Proves:** SC-009, SC-015, FR-031, FR-038, FR-060, FR-071. **Text:** plan 3.8, 3.13, 3.15.
 
-**Test first.** A missing area: `export` exits 1 with exactly `missingAreaLine`, 0 starts of FFmpeg; `preview` exits 0, prints the line at its end and leaves out that effect as a whole and only that (a comparison with one of two areas too); warnings are printed as `warning: <text>` by both; an unknown template is exit 2 with the file's name; the markers of the capture record reach the input; without
+**Test first.** A missing area: `export` and `export --preset` exit 1 with exactly `missingAreaLine`, 0 starts of FFmpeg; `preview` exits 0, prints the line at its end and leaves out that effect as a whole and only that (a comparison with one of two areas too); warnings are printed as `warning: <text>` by all three, with `--preset` for the preset's canvas; an unknown template is exit 2 with the file's name; the markers of the capture record reach the input; without
 shots and template the printed text is today's. **Implement.** Areas and template are read under the lock. **Gate:** ORCH.
 
 ### T151 — [P] `status`
 
 **Files:** `src/cli/{status,format-status}.ts`; new `tests/unit/status-shots.test.ts`; `tests/unit/{status-format,assembly-status}.test.ts`. **Proves:** SC-001, SC-009. **Text:** plan 3.13 row `status`, 3.15.
 
-**Test first.** One line per missing area under its segment, equal to `export`'s; exit 0; a file that is not validated, was changed since, or has an unknown marker in a shot: one line `element areas not checked: <that check's message>` and exit 0, only when the raw file has an active shot; a template problem reads like a settings problem; without shots today's text. **Implement** with the checks of
+**Test first.** One line per missing area under its segment, equal to `export`'s; exit 0; a file that is not validated, was changed since, or has an unknown marker in a shot: one line `element areas not checked: <that check's message>` and exit 0, only when the raw file has an active shot; a template problem reads like a settings problem, for a published video too; without shots today's text. **Implement** with the checks of
 `loadNarrationProject`. **Gate:** ORCH.
 
 ### T152 — [P] `run --resume` and the summary
@@ -920,19 +947,19 @@ times and no place. **Implement.** `logNamesThisRun` drops `demoSha256` only; `s
 
 **Files:** new `tests/assembly-real/shots-zoom.test.ts`. **Proves:** SC-024, SC-025, SC-028. **Text:** spec SC-024 (row zoom), SC-025; plan 7.2 rows 024, 025, 028; R4.
 
-Export and preview: edges of the coloured rectangle at rest and in every frame of a movement within 2 px of FR-034's place, computed in the test; the frame number right in each frame, so a view never moves a frame; "an edge never goes back" by more than 0.5 px over both movements; `cut` changes in one frame; two touching zooms; no jump where movement and rest meet. **Gate:** ORCH (typecheck, lint).
+Export, preview, and one export each with `instagram-reels` and `square-post`: edges of the coloured rectangle at rest and in every frame of a movement within 2 px of FR-034's place, computed in the test; the frame number right in each frame, so a view never moves a frame; "an edge never goes back" by more than 0.5 px over both movements; `cut` changes in one frame; two touching zooms; no jump where movement and rest meet. **Gate:** ORCH (typecheck, lint).
 
 ### T154 — [P] Callout and comparison, rendered
 
 **Files:** new `tests/assembly-real/{shots-callout,shots-comparison}.test.ts`. **Proves:** SC-024, SC-028. **Text:** spec SC-024 (rows callout, comparison); plan 1.1 (drawing scale), 7.2 row 024.
 
-Callout: box and pointer pixels at their places (this fails when the drawing scale is wrong), first and last visible frame, 0 pixels of the element covered, and one inside a zoom. Comparison: the left picture is the frame of `beforeMarker` in every frame, the right one runs; equal size and height; both labels present; the change is a cut; with and without `elementId`. **Gate:** ORCH (typecheck, lint).
+Both on 1920 × 1080, 1080 × 1920 and 1080 × 1080 (plan 0.2). Callout: box and pointer pixels at their places (this fails when the drawing scale is wrong), first and last visible frame, 0 pixels of the element covered, and one inside a zoom. Comparison: the left picture is the frame of `beforeMarker` in every frame, the right one runs; equal size and height; both labels present; the change is a cut; with and without `elementId`. **Gate:** ORCH (typecheck, lint).
 
 ### T155 — [P] Strips and cards, rendered
 
 **Files:** new `tests/assembly-real/{shots-strip,cards}.test.ts`. **Proves:** SC-024, SC-028. **Text:** spec SC-024 (rows strip, cards); plan 1.1, 3.10, 3.12, 7.2 row 024.
 
-Strip: its background has the canvas's luma and its drawing 235; the rows above the first one that shows are the canvas's; picture and strip at the places of plan 3.9's table; the peak column of a tone; a tone's start within 70 ms; empty in a freeze. Cards: a coloured test logo and a half-transparent one have their BT.709 colour over the card; the line grows for `entranceMs`; title and closing line inside
+Both on 1920 × 1080, 1080 × 1920 and 1080 × 1080 (plan 0.2). Strip: its background has the canvas's luma and its drawing 235; the rows above the first one that shows are the canvas's; picture and strip at the places of plan 3.9's table; the peak column of a tone; a tone's start within 70 ms; empty in a freeze. Cards: a coloured test logo and a half-transparent one have their BT.709 colour over the card; the line grows for `entranceMs`; title and closing line inside
 the canvas; a template of the test's own in a temporary branding folder. **Gate:** ORCH (typecheck, lint).
 
 ### T156 — [P] Added time and sound, rendered
@@ -949,14 +976,14 @@ Holds of 2000 ms inside a zoom at rest, inside its movement, at the start of a c
 
 **Files:** new `tests/unit/shots-staleness.test.ts`; fixes only in the files of G11 to G14. **Proves:** SC-009, FR-032, FR-067. **Text:** plan 7.2 row 009.
 
-One project through `validate`, `run`, `export`, `status` and `preview` with fakes: for each change of FR-032 (`text`, a label, `transition`, a marker name, a shot whose area is there): `status` shows the recordings current and the video stale, `run --resume` records 0 segments, `export` renders. A new element: `export` 1 with the line and 0 starts of FFmpeg, `status` the same line, `preview` 0 with the line,
+One project through `validate`, `run`, `export`, `status` and `preview` with fakes: for each change of FR-032 (`text`, a label, `transition`, a marker name, a shot whose area is there): `status` shows the recordings current, and the video and a published video stale, `run --resume` records 0 segments, `export` renders. A new element: `export` 1 with the line and 0 starts of FFmpeg, `status` the same line, `preview` 0 with the line,
 `run --resume` records that one segment, then `export` 0. A removed segment with areas: `export` exits 0, no entry of it is left, the run record lists four forgotten kinds. A changed description changes nothing.
 
 Red first: with a planted `conditionHolds` that is always false the first case fails; quote it, revert. **Gate:** ORCH.
 
 ### T161 — `npm run test:assembly`, red to green
 
-**Files:** new `EV/records/test-assembly.md`; fixes only in `src/assembly/**`, `tests/helpers/fake-ffmpeg.ts`, `tests/assembly-real/**` (defects of a test or helper only) and the unit test that pins a corrected argument. **Proves:** SC-024 to SC-028 (16:9). **Lane:** FFMPEG.
+**Files:** new `EV/records/test-assembly.md`; fixes only in `src/assembly/**`, `tests/helpers/fake-ffmpeg.ts`, `tests/assembly-real/**` (defects of a test or helper only) and the unit test that pins a corrected argument. **Proves:** SC-024 to SC-028. **Lane:** FFMPEG.
 
 1. Nothing heavy runs beside it. One file at a time, detached, output in a log of the task's scratch folder: `npx vitest run --config vitest.assembly.config.ts tests/assembly-real/<file>.test.ts`. No tool call longer than 270 s.
 2. Show that each new file can fail: one planted wrong value per file, among them the drawing scale × 8, a strip in `gray`, an untagged logo and no half-pixel correction; reverted afterwards.
@@ -1002,7 +1029,6 @@ One entry per lane, in the order B23 first, S23, M23 (done; their records), A23,
 - **Not needed:** `tools/gen-screenshots.js` (a published editor does not change), the CPU lane (no `process()` change, no timing case is reached), a changelog entry.
 - **For the main loop to write:** the line of plan 9 for `plugins/profundum/CLAUDE.md`: "`Profundum_ReferenceRects` (hidden, `[reference-rects]`) writes the elements' rectangles for Krate Demo's lanes; it needs `KRATE_DEMO_REFERENCE_RECTS_DIR`."
 - **PENDING-CI:** SC-034. `demo-ci.yml` on the roadmap's one pull request, opened by the user: job `orchestrator-windows` for SC-001 to SC-017 and SC-035 without the cases below `EV/`; job `native-windows` for SC-018 to SC-022, its warning check and its presentation bundle check. The run's address goes into `<records>/ci.md`.
-- **Moved to Phase 22** (FR-074, SC-037, T061, T084 there): the upright and square parts of SC-012, SC-013 and SC-028. They are not counted as done here.
 
 **Verify:** `node tools/lint-serial-test-runs.js` and `node tools/lint-test-scope.js` stay green. **Gate:** none of its own.
 
@@ -1027,7 +1053,7 @@ Run and quote the last line of each:
 
 - Until the lanes have run, SC-023, SC-029 to SC-033 and SC-038 are `pending-lane` and SC-034 is `pending-ci`. SC-037 and the choice of SC-029 have their records since T080. SC-017 proves the scripts' rules, not a lane's claim.
 - SC-024 to SC-028 are read from `EV/records/test-assembly.md`. They run again only when `src/assembly/` changed after T161.
-- SC-012, SC-013 and SC-028 are met for the 16:9 canvas; their upright and square parts belong to Phase 22 (FR-066).
+- SC-012, SC-013 and SC-028 are met only when the wide, the upright and the square canvas are (correction 11).
 - SC-018 has two readings: all four looks before the choice (`first-half.md`), the chosen and kept ones after it (T090).
 - **Phases 22 and 25** edit the rule table, the catalog schema, `FORMAT.md`, `AUTHORING.md`, `kinds.ts` and the examples too. Whichever phase is built second takes the other's rows as they are.
 - The user's own decisions in this phase: the look in S23, the six answers in R23, the trial in T23. R6 and R8 change what shows during the 400 ms in which the picture changes size; the user sees them in the review of the plan.

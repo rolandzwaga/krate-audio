@@ -30,7 +30,8 @@ function parseCsvLine(line) {
 // The first busy process as "<image> (pid N)[: <detail>]", or null. Throws when the process list or the node command
 // lines cannot be read: an unreadable list never counts as an idle machine.
 export function busyMachine() {
-  const list = run(['tasklist', '/fo', 'csv', '/v', '/nh'], 180000);   // /v (window titles) measured 32 s here
+  // Without /v: the window titles took up to 160 s, and the command lines below hold the same script name.
+  const list = run(['tasklist', '/fo', 'csv', '/nh'], 180000);
   if (list.error || list.status !== 0) throw new Error('tasklist missing');
   const nodePids = [];
   for (const line of list.stdout.split(/\r?\n/)) {
@@ -40,11 +41,7 @@ export function busyMachine() {
     const pid = Number(f[1]);
     const lower = image.toLowerCase();
     if (BUSY_IMAGES.includes(lower) || /_tests\.exe$/.test(lower)) return `${image} (pid ${pid})`;
-    if (lower === 'node.exe' && pid !== process.pid) {
-      const windowTitle = f[f.length - 1] ?? '';
-      if (windowTitle.includes(GATE_SCRIPT)) return `${image} (pid ${pid}): window "${windowTitle}"`;
-      nodePids.push(pid);
-    }
+    if (lower === 'node.exe' && pid !== process.pid) nodePids.push(pid);
   }
   if (nodePids.length === 0) return null;
   // Command lines: wmic is not assumed (plan §3.13); Get-CimInstance through pwsh.
