@@ -213,6 +213,7 @@ The rows of T130 to T136 in `EV/base-check.md` 3.3 to 3.8 bind the task that the
     (b) Stale text that T241 had found outside its files: `.claude/skills/code-review/SKILL.md` and the lane wiring in `specs/_architecture_/plugin-ui-patterns.md` now show `EditorWindows`. Left, because it is older and has nothing to do with windows:
     the FX chevron section of `plugin-architecture.md` (it names `toggleFxDetail`), `CouplingMatrixView` in `membrum-plugin.md`, and what the documents say about the thread of `setParamNormalized`. (c) S27 will report Disrumpo's `band-expanded.png`
     (the white ring on node A, repair X-DI-3): the main loop shows the user both images, and the image is made anew only after the lane.
+    (d) `tools/check-portability.js` skips `tools/two_window_check.cpp`, which is built on Windows only (user, 2026-12-28).
 
 ### Expected reds, by gate
 

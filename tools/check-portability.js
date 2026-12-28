@@ -290,6 +290,8 @@ function isCheckable(f) {
     if (f.startsWith('build')) return false;
     // Krate Demo is Windows-only (host, fixture plugin, Presentation API build): no GCC / Linux / macOS leg exists.
     if (f.startsWith('apps/krate-demo/')) return false;
+    // Its two-window check program too: CMake builds it on Windows only (user, 2026-12-28).
+    if (f === 'tools/two_window_check.cpp') return false;
     return fs.existsSync(path.join(ROOT, f));
 }
 

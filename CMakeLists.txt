@@ -1283,6 +1283,12 @@ if(VSTWORK_BUILD_KRATE_DEMO_PROBES AND WIN32)
     add_subdirectory(apps/krate-demo/probes/host-spike)
 endif()
 
+# Two real editor windows of one plugin instance (specs/krate-demo-phase27 FR-068): a development tool, OFF by default.
+option(VSTWORK_BUILD_TWO_WINDOW_CHECK "Build the two-window check (Windows only, never published)" OFF)
+if(VSTWORK_BUILD_TWO_WINDOW_CHECK AND WIN32)
+    include(${CMAKE_SOURCE_DIR}/tools/two_window_check.cmake)
+endif()
+
 # ==============================================================================
 # MSVC + Ninja: drop the flag copies a later one overrides
 # ==============================================================================
