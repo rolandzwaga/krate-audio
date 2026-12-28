@@ -680,7 +680,9 @@ External facts used (each read 2026-12-17):
   `defaults.run.shell: bash` and NO job-level `working-directory` (unlike `manager-ci.yml:40-43`), so every step runs
   at the repository root unless it names its own (FR-085). Source: roadmap :920-921; `lint-workflow-triggers.js:7-12`;
   DS10.
-- **FR-084.** Its path filters (for `push` and `pull_request` alike) are `apps/krate-demo/**`,
+- **FR-084.** *(Changed by the user on 2026-12-28: the workflow starts only for what its jobs read, build or run, so not for a plugin without the
+  Presentation API; the v0-remnant scan and the plugin-name check over every plugin also run in `ci.yml`, job `generated-artifacts`, and in the
+  commit gate. The rest of this item is the state before.)* Its path filters (for `push` and `pull_request` alike) are `apps/krate-demo/**`,
   `.github/workflows/demo-ci.yml`, `plugins/**`, `tests/**`, `tools/**`, `specs/krate-demo/contracts/**` and
   `specs/ai_vst_demo_production_system_plan.md`. They cover every file a step reads: the orchestrator package; the
   two lints and the mirror lint (`tools/`); the plugin-name check's plugin list (`plugins/`, FR-066); and the

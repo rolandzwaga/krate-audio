@@ -3,41 +3,59 @@ name: Demo CI
 # Krate Demo orchestrator lane: specs/krate-demo-phase4/spec.md FR-083 to FR-088; plan section 3.15.
 # Krate Demo native lane (native-windows): specs/krate-demo-phase5/spec.md FR-138, FR-139; plan section 8, PD19.
 # Every run step prints exactly one ::notice (pass) or ::error (fail) titled for the step; compliance reads annotations.
-# The path filters cover everything a step reads, including the v0-remnant scan's trees (FR-084) and what the native
-# job builds (the fixture links KratePluginsShared and KrateDSP; phase 5 tasks.md correction 2).
-# native-windows, up to an hour, starts only when a file changed that it builds or runs (job native-changes): a change of
-# a plugin without the Presentation API starts orchestrator-windows alone (user, 2026-12-28).
+# The path filters name what the two jobs read, build and run, and nothing else (user, 2026-12-28): a change of a plugin
+# without the Presentation API starts nothing here. Job `changes` then starts each job only for its own files. The two
+# checks that read every plugin, the v0-remnant scan and the plugin-name check, also run in ci.yml's generated-artifacts.
+# A plugin that gets the Presentation API joins `paths` (twice), both lists of `changes` and native-windows' targets.
 on:
   # push runs on main only: a branch commit is already tested by its pull_request run (tools/lint-workflow-triggers.js).
   push:
     branches: [main]
     paths:
       - 'apps/krate-demo/**'
+      - 'specs/krate-demo/contracts/**'
       - '.github/workflows/demo-ci.yml'
-      - 'plugins/**'
-      - 'tests/**'
-      - 'tools/**'
+      - 'specs/ai_vst_demo_production_system_plan.md'
+      - 'plugins/shared/**'
+      - 'plugins/profundum/**'
+      - 'plugins/seraphis/**'
       - 'dsp/**'
+      - 'tests/**'
+      - 'extern/**'
       - 'cmake/**'
       - 'CMakeLists.txt'
       - 'CMakePresets.json'
-      - 'extern/**'
-      - 'specs/krate-demo/contracts/**'
-      - 'specs/ai_vst_demo_production_system_plan.md'
+      - 'tools/lint-demo-no-ai.js'
+      - 'tools/lint-demo-plugin-names.js'
+      - 'tools/run-gate.js'
+      - 'tools/ci-test-shard.js'
+      - 'tools/affected-tests.js'
+      - 'tools/test-crash-dumps.js'
+      - 'tools/check-build-warnings.js'
+      - 'tools/check-presentation-absent.js'
   pull_request:
     paths:
       - 'apps/krate-demo/**'
+      - 'specs/krate-demo/contracts/**'
       - '.github/workflows/demo-ci.yml'
-      - 'plugins/**'
-      - 'tests/**'
-      - 'tools/**'
+      - 'specs/ai_vst_demo_production_system_plan.md'
+      - 'plugins/shared/**'
+      - 'plugins/profundum/**'
+      - 'plugins/seraphis/**'
       - 'dsp/**'
+      - 'tests/**'
+      - 'extern/**'
       - 'cmake/**'
       - 'CMakeLists.txt'
       - 'CMakePresets.json'
-      - 'extern/**'
-      - 'specs/krate-demo/contracts/**'
-      - 'specs/ai_vst_demo_production_system_plan.md'
+      - 'tools/lint-demo-no-ai.js'
+      - 'tools/lint-demo-plugin-names.js'
+      - 'tools/run-gate.js'
+      - 'tools/ci-test-shard.js'
+      - 'tools/affected-tests.js'
+      - 'tools/test-crash-dumps.js'
+      - 'tools/check-build-warnings.js'
+      - 'tools/check-presentation-absent.js'
   workflow_dispatch:
 
 permissions:
@@ -48,16 +66,16 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Whether native-windows has anything to test. The list names what that job builds, links and runs. A plugin that gets
-  # the Presentation API joins it together with the build targets of native-windows. Not a reason to run it: a file that
-  # lies directly in a plugin's folder (CHANGELOG.md, version.json, CLAUDE.md), apart from its CMakeLists.txt.
-  native-changes:
-    name: native-changes
-    runs-on: ubuntu-latest
+  # Which of the two jobs has anything to test. A file that lies directly in a plugin's folder (CHANGELOG.md, version.json,
+  # MANUAL.md), apart from its CMakeLists.txt, is no reason for the native job; the app's tests read some of them.
+  changes:
+    name: changes
+    runs-on: ubuntu-latest  # runner-pin-ok: reads the list of changed files, builds and tests nothing
     permissions:
       contents: read
       pull-requests: read  # paths-filter reads a pull request's file list
     outputs:
+      app: ${{ steps.filter.outputs.app }}
       native: ${{ steps.filter.outputs.native }}
     steps:
       - name: Checkout
@@ -70,6 +88,18 @@ jobs:
         id: filter
         with:
           filters: |
+            app:
+              - 'apps/krate-demo/**'
+              - 'specs/krate-demo/contracts/**'
+              - '.github/workflows/demo-ci.yml'
+              - 'specs/ai_vst_demo_production_system_plan.md'
+              - 'plugins/shared/src/presentation/**'
+              - 'plugins/profundum/**'
+              - 'plugins/seraphis/**'
+              - 'CMakeLists.txt'
+              - 'tools/lint-demo-no-ai.js'
+              - 'tools/lint-demo-plugin-names.js'
+              - 'tools/run-gate.js'
             native:
               - 'apps/krate-demo/**'
               - 'specs/krate-demo/contracts/**'
@@ -86,6 +116,8 @@ jobs:
 
   orchestrator-windows:
     name: orchestrator-windows
+    needs: changes
+    if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.app == 'true'
     runs-on: windows-2022
     defaults:
       run:
@@ -249,8 +281,8 @@ jobs:
   # ci.yml's build-windows stays OFF and checks that no product bundle holds the interface.
   native-windows:
     name: native-windows
-    needs: native-changes
-    if: github.event_name == 'workflow_dispatch' || needs.native-changes.outputs.native == 'true'
+    needs: changes
+    if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.native == 'true'
     runs-on: windows-2022  # the pin of ci.yml build-windows (MSVC v143)
     timeout-minutes: 60
     env:

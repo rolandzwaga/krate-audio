@@ -79,6 +79,7 @@ const LINTS = [
     { script: 'lint-demo-no-ai.js', what: 'Krate Demo model, speech or MCP dependency, or a network call in the application' },
     { script: 'lint-demo-plugin-names.js', args: ['--self-test'], what: 'Krate Demo plugin-name check self-test (demo-ci.yml)' },
     { script: 'lint-demo-plugin-names.js', what: 'a plugin name in a general Krate Demo orchestrator file' },
+    { script: '../apps/krate-demo/contracts/presentation/lib/v0-remnants.mjs', what: 'a v0 identifier of the Presentation API in a live tree (ci.yml)' },
     { script: 'lint-actions-cache-budget.js', args: ['--self-test'], what: 'actions cache budget lint self-test' },
     { script: 'lint-actions-cache-budget.js', what: 'Actions cache step without a cache-budget note, or Rust target dirs cached (one shared 10 GB pool)' },
     { script: 'check-au-plist.js', what: 'AUv2 plist template missing or its version not version.json (a bump needs a CMake configure to regenerate it)' },

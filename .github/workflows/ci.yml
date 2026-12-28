@@ -344,6 +344,13 @@ jobs:
         run: |
           node tools/lint-plugin-presentation.js --self-test
           node tools/lint-plugin-presentation.js
+      # The two Krate Demo checks that read every plugin: a general file of the app names no plugin, and no v0 identifier of
+      # the Presentation API came back. demo-ci.yml runs them too, but it does not start for most plugins.
+      - name: Krate Demo checks over every plugin (plugin names, v0 remnants)
+        run: |
+          node tools/lint-demo-plugin-names.js --self-test
+          node tools/lint-demo-plugin-names.js
+          node apps/krate-demo/contracts/presentation/lib/v0-remnants.mjs
       # Recursive per-sample state (smoothers, phases, envelopes, filter state) is double: its per-sample step
       # shrinks ~4x from 44.1 to 192 kHz and drops below float's resolution (dsp/CLAUDE.md; user ruling 2026-12-08).
       # Its ratchet baseline only shrinks.
