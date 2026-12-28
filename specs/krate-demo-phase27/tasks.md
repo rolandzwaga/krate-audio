@@ -135,6 +135,21 @@ for each of them. `args.unblock` is not used for a stop: it would accept the old
 12. **`window_watcher.h` and `editor_windows.h` are included by no `.cpp` of the library `KratePluginsShared`.** The test counter of plan 3.2 exists only in `shared_tests`; the same class compiled without it in the library
     would be two definitions of one name.
 
+### Corrections after the base check (binding; main loop, 2026-12-28, under the user's blanket approval of 2026-12-25; the user may overrule)
+
+`EV/base-check.md` binds every task that it names: parts 3 and 4 as if copied into the task, part 1 and Q1 to Q6 as follows.
+
+13. **Innexus, last close (T180):** `sharedDisplay_`, `dataExchangeActive_` and `fallbackTickCounter_` are reset in `lastClose`. `lastProcessedFrameCounter_` and `staleTickCount_` are advanced once in `tick` and never reset.
+14. **Preset browser (Q1; T150, T220, T230):** in Vorago, Seraphis and Profundum the controller's `willClose` calls `closePresetBrowserIn` for its editor and then `windows_.willClose(editor)`. `closing` does not close the browser.
+    Close step 1 allows this second line. The assertion at `plugins/seraphis/tests/unit/controller/editor_lifecycle_test.cpp:647` stays.
+15. **Seraphis (Q2; T220):** `Seraphis_MultiEditor_RefcountGatesCorrectly` gets two real headless editors in its fixture; every assertion stays.
+16. **Test seams (Q3; T230, T150):** `Profundum_UiLayout` turns the page through the strips of the window or a setter that names the editor; the Profundum and the Vorago case look up the browser with `presetBrowserIn(frameOf(editor))`.
+    Assertions stay. `T/profundum/{editor_layout_test,editor_lifecycle_test}.cpp` join the files of T230 and `T/vorago/editor_lifecycle_test.cpp` those of T150; each edit has its row in `EV/test-edits.md`.
+17. **Disrumpo (Q4; T201):** `editorClosing_` is a flag of its own: set in `lastClose` and `terminate()`, cleared in `firstOpen`. It does not become `!windows_.anyOpen()`.
+18. **Getters (Q5; T102, T110):** the scope fence of rule 1 takes in the headers of `base-check.md` 4.2, for read-only `...ForTest` lines only. Step 5a of T110 has `plugins/shared/src/ui/` in its paths too.
+19. **Gradus' piano roll (Q6; T102, T122):** three getters, and the hook attaches this one view by hand, in the window and in the reference alike. T122 checks that it closes cleanly inside a tree that is not attached.
+20. **One more document (shared E10; T241):** `.claude/skills/code-review/VST-REVIEW.md` joins the scope fence and the files of T241, for the lines that teach the old form.
+
 ### Expected reds, by gate
 
 | After | Red and expected | Anything else red |
@@ -288,6 +303,8 @@ Each file has these seven parts, in this order. Everything names a member or a f
 4. `compliance-statements.md` with these headings: "IN-4" (the reason of FR-023, filled in now); "Option menus and FR-045" (plan 3.6's last paragraph but one, filled in now); "Markers beyond FR-046" (the row of plan 3.2 now); "Exclusions, by plugin";
    "Other editor bugs" (the five ids of plan 4.11, outcome open); "Plugins without a fix".
 5. The other two files with their headings and column names only: `| file | case | old | new | why |` and `| old name | plugin | named in (P19 or P20 file) | replacement |`.
+
+2026-12-28: the contradiction (innexus F8) is ruled on and Q1 to Q6 are answered, see corrections 13 to 20. Step 1 is done; steps 3 to 5 are open.
 
 **Gate:** none.
 
@@ -567,7 +584,7 @@ PC8 needs a getter; `EV/test-edits.md`. **Proves:** the frame of FR-047.
 |---|---|---|
 | 4 | `TH/editor_windows_*.h`, `plugins/shared/tests/`, the scripts of T087 to T093 with their tests, `EV/defects.json` | yes |
 | 6 | `tools/`, `.github/workflows/ci.yml` | no |
-| 5a | `plugins/<p>/` of T102, `EV/test-edits.md`, `specs/_architecture_/` | no: covered by 4's gate |
+| 5a | `plugins/<p>/` and `plugins/shared/src/ui/` of T102, `EV/test-edits.md`, `specs/_architecture_/` | no: covered by 4's gate |
 
 Next step: `5`.
 
@@ -729,7 +746,7 @@ Plan 4.3, all rows but those of the data. Every watcher is made in `opened` with
 
 **Files:** the controller files of T200, `C/disrumpo/parameter_registration.cpp` and `C/disrumpo/views/` (`const` on tables only), `T/disrumpo/editor_windows_test.cpp`, `plugins/disrumpo/CHANGELOG.md`, the files of the close steps. **Proves:** FR-021 (DI-1, DI-3), SC-018 for Disrumpo.
 
-The rows of the data in plan 4.3. `editorClosing_` becomes `!windows_.anyOpen()`. The callback stores the block; `tick` takes `pendingMeters_` once; `tickWindow` gives the same values to each window and starts the analysis of a display that is not analysing yet. A running analysis is never restarted, a second open resets nothing, Tier 3 ends in `lastClose`. X-DI-1 only when it was red.
+The rows of the data in plan 4.3. `editorClosing_` becomes a flag of its own (correction 17). The callback stores the block; `tick` takes `pendingMeters_` once; `tickWindow` gives the same values to each window and starts the analysis of a display that is not analysing yet. A running analysis is never restarted, a second open resets nothing, Tier 3 ends in `lastClose`. X-DI-1 only when it was red.
 The registered parameters are the same: when an SDK call needs a non-const pointer, the table becomes a `constexpr std::array`. `editor_lifecycle_test.cpp:160-180`, `display_delivery_test.cpp` and `data_exchange_spectrum_test.cpp` stay as they are. **Close steps.**
 
 ## G26 — Commit stop (sequential)
