@@ -102,6 +102,7 @@ add_executable(disrumpo_tests
     # A browser preset load runs Processor::setState (fix plan T1.38, R-204)
     unit/controller/preset_browser_load_test.cpp
     unit/controller/preset_state_paths_test.cpp   # specs/state-path-audit: the shared one-writer / one-apply probe
+    unit/controller/state_fingerprint_test.cpp   # hidden: parameters and state bytes to a file (Krate Demo Phase 27)
     unit/process_allocation_test.cpp   # audio-thread allocation guard (process_allocation_probe.h)
     unit/block_rate_test.cpp           # block size and sample rate (B1..B4, block_rate_probe.h, block_rate_baseline.txt)
     unit/processor_reactivate_fresh_test.cpp   # a re-activated instance renders what a fresh one renders (block-rate T9.14)
