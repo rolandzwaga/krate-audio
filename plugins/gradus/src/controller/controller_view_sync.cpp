@@ -3,8 +3,8 @@
 // ==============================================================================
 // setParamNormalized() can be called from ANY thread (automation, state
 // loading, host-internal scheduling). All VSTGUI view manipulation is
-// deferred to syncViewsFromParams(), which runs on the UI thread via a
-// CVSTGUITimer started in didOpen().
+// deferred to syncWindow(), which runs on the UI thread in the tick of the
+// editor windows (configureWindows()), for every open window.
 // ==============================================================================
 
 #include "controller.h"
@@ -116,7 +116,8 @@ tresult PLUGIN_API Controller::setParamNormalized(
         viewDirtyFlags_.fetch_or(kDirtyScaleType, std::memory_order_relaxed);
 
     // Per-lane speed multipliers
-    else if (tag >= kArpVelocityLaneSpeedId && tag <= kArpInversionLaneSpeedId)
+    else if ((tag >= kArpVelocityLaneSpeedId && tag <= kArpInversionLaneSpeedId) ||
+             tag == kArpMidiDelayLaneSpeedId)
         viewDirtyFlags_.fetch_or(kDirtyLaneSpeeds, std::memory_order_relaxed);
 
     // Euclidean parameters
@@ -190,15 +191,15 @@ void Controller::onMarkovEditorEdit(ParamID paramId, double normalized)
 }
 
 // ==============================================================================
-// syncViewsFromParams — UI thread timer callback
+// syncWindow — UI thread, at the open of a window and in every tick
 // ==============================================================================
 // Reads parameter values from the EditController model and pushes them
-// to VSTGUI views. Only runs when the editor is open.
+// to the VSTGUI views of one window.
 
-void Controller::syncViewsFromParams()
+void Controller::syncWindow(EditorWindows::Window& window, uint32_t flags)
 {
-    uint32_t flags = viewDirtyFlags_.exchange(0, std::memory_order_relaxed);
     if (flags == 0) return;
+    EditorViews& views = window.views;
 
     // Helper to read a normalized parameter and convert to int steps
     auto paramToSteps = [this](ParamID id) -> int {
@@ -226,19 +227,19 @@ void Controller::syncViewsFromParams()
             lane->setDirty(true);
         }
     };
-    syncFloatLane(kDirtyVelocityLane, velocityLane_,
+    syncFloatLane(kDirtyVelocityLane, views.velocityLane,
         kArpVelocityLaneStep0Id, kArpVelocityLaneLengthId);
-    syncFloatLane(kDirtyGateLane, gateLane_,
+    syncFloatLane(kDirtyGateLane, views.gateLane,
         kArpGateLaneStep0Id, kArpGateLaneLengthId);
-    syncFloatLane(kDirtyPitchLane, pitchLane_,
+    syncFloatLane(kDirtyPitchLane, views.pitchLane,
         kArpPitchLaneStep0Id, kArpPitchLaneLengthId);
-    syncFloatLane(kDirtyRatchetLane, ratchetLane_,
+    syncFloatLane(kDirtyRatchetLane, views.ratchetLane,
         kArpRatchetLaneStep0Id, kArpRatchetLaneLengthId);
 
     // --- Modifier lane (uint8_t flags) ---
-    if ((flags & kDirtyModifierLane) && modifierLane_) {
+    if ((flags & kDirtyModifierLane) && views.modifierLane) {
         if (auto* lane = dynamic_cast<Krate::Plugins::ArpModifierLane*>(
-                static_cast<Krate::Plugins::IArpLane*>(modifierLane_))) {
+                static_cast<Krate::Plugins::IArpLane*>(views.modifierLane))) {
             for (int i = 0; i < 32; ++i) {
                 double v = paramNorm(static_cast<ParamID>(kArpModifierLaneStep0Id + i));
                 auto f = static_cast<uint8_t>(
@@ -251,9 +252,9 @@ void Controller::syncViewsFromParams()
     }
 
     // --- Condition lane (uint8_t indices) ---
-    if ((flags & kDirtyConditionLane) && conditionLane_) {
+    if ((flags & kDirtyConditionLane) && views.conditionLane) {
         if (auto* lane = dynamic_cast<Krate::Plugins::ArpConditionLane*>(
-                static_cast<Krate::Plugins::IArpLane*>(conditionLane_))) {
+                static_cast<Krate::Plugins::IArpLane*>(views.conditionLane))) {
             for (int i = 0; i < 32; ++i) {
                 double v = paramNorm(static_cast<ParamID>(kArpConditionLaneStep0Id + i));
                 auto idx = static_cast<uint8_t>(
@@ -266,9 +267,9 @@ void Controller::syncViewsFromParams()
     }
 
     // --- Chord lane ---
-    if ((flags & kDirtyChordLane) && chordLane_) {
+    if ((flags & kDirtyChordLane) && views.chordLane) {
         if (auto* lane = dynamic_cast<Krate::Plugins::ArpChordLane*>(
-                static_cast<Krate::Plugins::IArpLane*>(chordLane_))) {
+                static_cast<Krate::Plugins::IArpLane*>(views.chordLane))) {
             for (int i = 0; i < 32; ++i) {
                 double v = paramNorm(static_cast<ParamID>(kArpChordLaneStep0Id + i));
                 auto idx = static_cast<uint8_t>(
@@ -281,9 +282,9 @@ void Controller::syncViewsFromParams()
     }
 
     // --- Inversion lane ---
-    if ((flags & kDirtyInversionLane) && inversionLane_) {
+    if ((flags & kDirtyInversionLane) && views.inversionLane) {
         if (auto* lane = dynamic_cast<Krate::Plugins::ArpInversionLane*>(
-                static_cast<Krate::Plugins::IArpLane*>(inversionLane_))) {
+                static_cast<Krate::Plugins::IArpLane*>(views.inversionLane))) {
             for (int i = 0; i < 32; ++i) {
                 double v = paramNorm(static_cast<ParamID>(kArpInversionLaneStep0Id + i));
                 auto idx = static_cast<uint8_t>(
@@ -296,36 +297,36 @@ void Controller::syncViewsFromParams()
     }
 
     // --- Pin flag strip ---
-    if ((flags & kDirtyPinFlags) && pinFlagStrip_) {
+    if ((flags & kDirtyPinFlags) && views.pinFlagStrip) {
         for (int i = 0; i < 32; ++i) {
-            pinFlagStrip_->setStepValue(i, static_cast<float>(
+            views.pinFlagStrip->setStepValue(i, static_cast<float>(
                 paramNorm(static_cast<ParamID>(kArpPinFlagStep0Id + i))));
         }
-        pinFlagStrip_->setNumSteps(paramToSteps(kArpPitchLaneLengthId));
+        views.pinFlagStrip->setNumSteps(paramToSteps(kArpPitchLaneLengthId));
     }
 
     // --- Arp mode → show/hide Markov editor ---
-    if ((flags & kDirtyArpMode) && markovEditor_) {
+    if ((flags & kDirtyArpMode) && views.markovEditor) {
         const int modeIdx = std::clamp(
             static_cast<int>(std::round(paramNorm(kArpModeId) * 11.0)), 0, 11);
-        markovEditor_->setVisible(modeIdx == 11);
+        views.markovEditor->setVisible(modeIdx == 11);
     }
 
     // --- Markov cells + preset ---
     if (flags & kDirtyMarkov) {
-        if (markovEditor_) {
+        if (views.markovEditor) {
             // Sync all cell values
             std::array<float, Krate::DSP::kMarkovMatrixSize> cells{};
             for (int i = 0; std::cmp_less(i, Krate::DSP::kMarkovMatrixSize); ++i) {
                 auto v = static_cast<float>(paramNorm(
                     static_cast<ParamID>(kArpMarkovCell00Id + i)));
-                markovEditor_->setCellValueFlat(i, v);
+                views.markovEditor->setCellValueFlat(i, v);
                 cells[static_cast<std::size_t>(i)] = v;
             }
             // Sync preset dropdown: Custom when the cells no longer match the selected preset (display only)
             const int presetIdx = std::clamp(
                 static_cast<int>(std::round(paramNorm(kArpMarkovPresetId) * 5.0)), 0, 5);
-            markovEditor_->setPresetValue(MarkovMatrixEditorLogic::shownPresetIndex(presetIdx, cells));
+            views.markovEditor->setPresetValue(MarkovMatrixEditorLogic::shownPresetIndex(presetIdx, cells));
         }
     }
 
@@ -337,15 +338,15 @@ void Controller::syncViewsFromParams()
             int laneIndex;
         };
         const PlayheadEntry entries[] = {
-            {.id = kArpVelocityPlayheadId,  .lane = velocityLane_,  .laneIndex = 0},
-            {.id = kArpGatePlayheadId,      .lane = gateLane_,      .laneIndex = 1},
-            {.id = kArpPitchPlayheadId,     .lane = pitchLane_,     .laneIndex = 2},
-            {.id = kArpModifierPlayheadId,  .lane = modifierLane_,  .laneIndex = 3},
-            {.id = kArpConditionPlayheadId, .lane = conditionLane_, .laneIndex = 4},
-            {.id = kArpRatchetPlayheadId,   .lane = ratchetLane_,   .laneIndex = 5},
-            {.id = kArpChordPlayheadId,     .lane = chordLane_,     .laneIndex = 6},
-            {.id = kArpInversionPlayheadId, .lane = inversionLane_, .laneIndex = 7},
-            {.id = kArpMidiDelayPlayheadId, .lane = midiDelayLane_, .laneIndex = 8},
+            {.id = kArpVelocityPlayheadId,  .lane = views.velocityLane,  .laneIndex = 0},
+            {.id = kArpGatePlayheadId,      .lane = views.gateLane,      .laneIndex = 1},
+            {.id = kArpPitchPlayheadId,     .lane = views.pitchLane,     .laneIndex = 2},
+            {.id = kArpModifierPlayheadId,  .lane = views.modifierLane,  .laneIndex = 3},
+            {.id = kArpConditionPlayheadId, .lane = views.conditionLane, .laneIndex = 4},
+            {.id = kArpRatchetPlayheadId,   .lane = views.ratchetLane,   .laneIndex = 5},
+            {.id = kArpChordPlayheadId,     .lane = views.chordLane,     .laneIndex = 6},
+            {.id = kArpInversionPlayheadId, .lane = views.inversionLane, .laneIndex = 7},
+            {.id = kArpMidiDelayPlayheadId, .lane = views.midiDelayLane, .laneIndex = 8},
         };
         for (const auto& e : entries) {
             double val = paramNorm(e.id);
@@ -356,14 +357,14 @@ void Controller::syncViewsFromParams()
                 if (view && view->isVisible())
                     view->invalidRect(view->getViewSize());
             }
-            ringDataBridge_.setPlayheadStep(e.laneIndex, step);
+            views.ringDataBridge.setPlayheadStep(e.laneIndex, step);
         }
     }
 
     // --- Scale type → pitch lane ---
     if (flags & kDirtyScaleType) {
         if (auto* lane = dynamic_cast<Krate::Plugins::ArpLaneEditor*>(
-                static_cast<Krate::Plugins::IArpLane*>(pitchLane_))) {
+                static_cast<Krate::Plugins::IArpLane*>(views.pitchLane))) {
             double v = paramNorm(kArpScaleTypeId);
             int uiIndex = std::clamp(
                 static_cast<int>(std::round(v * (kArpScaleTypeCount - 1))),
@@ -376,14 +377,15 @@ void Controller::syncViewsFromParams()
     // --- Per-lane speed multipliers ---
     if (flags & kDirtyLaneSpeeds) {
         const std::pair<ParamID, Krate::Plugins::IArpLane*> speedEntries[] = {
-            {kArpVelocityLaneSpeedId,  velocityLane_},
-            {kArpGateLaneSpeedId,      gateLane_},
-            {kArpPitchLaneSpeedId,     pitchLane_},
-            {kArpModifierLaneSpeedId,  modifierLane_},
-            {kArpRatchetLaneSpeedId,   ratchetLane_},
-            {kArpConditionLaneSpeedId, conditionLane_},
-            {kArpChordLaneSpeedId,     chordLane_},
-            {kArpInversionLaneSpeedId, inversionLane_},
+            {kArpVelocityLaneSpeedId,  views.velocityLane},
+            {kArpGateLaneSpeedId,      views.gateLane},
+            {kArpPitchLaneSpeedId,     views.pitchLane},
+            {kArpModifierLaneSpeedId,  views.modifierLane},
+            {kArpRatchetLaneSpeedId,   views.ratchetLane},
+            {kArpConditionLaneSpeedId, views.conditionLane},
+            {kArpChordLaneSpeedId,     views.chordLane},
+            {kArpInversionLaneSpeedId, views.inversionLane},
+            {kArpMidiDelayLaneSpeedId, views.midiDelayLane},
         };
         for (const auto& [id, lane] : speedEntries) {
             if (!lane) continue;
@@ -404,7 +406,7 @@ void Controller::syncViewsFromParams()
             return p ? offset + static_cast<int>(std::round(p->getNormalized() * scale))
                      : 0;
         };
-        ringDataBridge_.setEuclideanState(
+        views.ringDataBridge.setEuclideanState(
             getParamInt(kArpEuclideanEnabledId, 1.0) > 0,
             getParamInt(kArpEuclideanHitsId, 32.0),
             std::clamp(getParamInt(kArpEuclideanStepsId, 30.0, 2), 2, 32),
@@ -421,9 +423,9 @@ void Controller::syncViewsFromParams()
             {kArpMidiDelayLaneLengthId, 8},
         };
         for (const auto& [id, laneIndex] : lengthEntries) {
-            if (ringDisplay_) {
+            if (views.ringDisplay) {
                 int steps = paramToSteps(id);
-                ringDisplay_->getRenderer()->geometry().setLaneStepCount(
+                views.ringDisplay->getRenderer()->geometry().setLaneStepCount(
                     laneIndex, steps);
             }
         }
@@ -432,14 +434,14 @@ void Controller::syncViewsFromParams()
     // --- MIDI Delay lane ---
     if (flags & kDirtyMidiDelayLane) {
         // Length
-        if (midiDelayLane_) {
+        if (views.midiDelayLane) {
             int steps = paramToSteps(kArpMidiDelayLaneLengthId);
-            midiDelayLane_->setLength(steps);
+            views.midiDelayLane->setLength(steps);
         }
 
         // Step values
         if (auto* delayEditor = dynamic_cast<MidiDelayLaneEditor*>(
-                static_cast<Krate::Plugins::IArpLane*>(midiDelayLane_))) {
+                static_cast<Krate::Plugins::IArpLane*>(views.midiDelayLane))) {
             struct DelayRow {
                 ParamID baseId;
                 MidiDelayLaneEditor::KnobRow row;
@@ -463,68 +465,79 @@ void Controller::syncViewsFromParams()
     }
 
     // --- Spec 142 FR-036: Source = Sequencer disables FR-022 controls ---
-    if ((flags & kDirtyArpSourceMode) && activeEditor_) {
-        auto* frame = activeEditor_->getFrame();
-        if (frame) {
-            const bool sequencerActive =
-                paramNorm(kArpSourceModeId) >= 0.5;
-            const float alpha = sequencerActive ? 0.4f : 1.0f;
-            const bool  enabled = !sequencerActive;
-
-            // Walk every CControl in the frame; toggle enable + alpha when
-            // the control's tag is in the disable list. We walk the tree
-            // (containers contain controls inside lane editors etc.).
-            std::function<void(VSTGUI::CViewContainer*)> walk =
-                [&](VSTGUI::CViewContainer* container) {
-                    if (!container) return;
-                    container->forEachChild([&](VSTGUI::CView* child) {
-                        if (auto* sub = dynamic_cast<VSTGUI::CViewContainer*>(child)) {
-                            walk(sub);
-                        }
-                        if (auto* ctrl = dynamic_cast<VSTGUI::CControl*>(child)) {
-                            const auto tag = ctrl->getTag();
-                            if (tag >= 0 &&
-                                isSourceSequencerDisabledParam(
-                                    static_cast<uint32_t>(tag))) {
-                                ctrl->setMouseEnabled(enabled);
-                                ctrl->setAlphaValue(alpha);
-                                ctrl->invalid();
-                            }
-                        }
-                    });
-                };
-            walk(frame);
-
-            // Markov editor: hide entirely when Source = Sequencer (its 49
-            // cell params are inert per FR-022 / FR-036; the editor itself
-            // also uses ArpMode visibility, but explicit disable here is
-            // belt-and-braces so an ArpMode=Markov + Source=Sequencer
-            // combination doesn't leave the matrix interactive).
-            if (markovEditor_) {
-                if (sequencerActive) {
-                    markovEditor_->setMouseEnabled(false);
-                    markovEditor_->setAlphaValue(0.4f);
-                } else {
-                    markovEditor_->setMouseEnabled(true);
-                    markovEditor_->setAlphaValue(1.0f);
-                }
-                markovEditor_->invalid();
-            }
-
-            // Pin flag strip: same treatment (its 32 cell params are in the
-            // disable list, but the strip itself is a single CView container).
-            if (pinFlagStrip_) {
-                pinFlagStrip_->setMouseEnabled(enabled);
-                pinFlagStrip_->setAlphaValue(alpha);
-                pinFlagStrip_->invalid();
-            }
-        }
-    }
+    if (flags & kDirtyArpSourceMode)
+        dimForSource(window);
 
     // --- Invalidate ring display for any arp parameter change ---
-    if ((flags & kDirtyRing) && ringDisplay_) {
-        auto* renderer = ringDisplay_->getRenderer();
+    if ((flags & kDirtyRing) && views.ringDisplay) {
+        auto* renderer = views.ringDisplay->getRenderer();
         if (renderer) renderer->invalid();
+    }
+}
+
+// ==============================================================================
+// dimForSource — Source = Sequencer dims what it makes inert
+// ==============================================================================
+// The tick calls it when Source changes. The window also watches the dimmed
+// parameters (configureWindows()), because VSTGUI enables the mouse of a control
+// again with every value that it delivers to it, the start value included.
+
+void Controller::dimForSource(EditorWindows::Window& window)
+{
+    EditorViews& views = window.views;
+    auto* frame = window.frame();
+    if (!frame) return;
+
+    const bool sequencerActive = getParamNormalized(kArpSourceModeId) >= 0.5;
+    const float alpha = sequencerActive ? 0.4f : 1.0f;
+    const bool  enabled = !sequencerActive;
+
+    // Walk every CControl in the frame; toggle enable + alpha when
+    // the control's tag is in the disable list. We walk the tree
+    // (containers contain controls inside lane editors etc.).
+    std::function<void(VSTGUI::CViewContainer*)> walk =
+        [&](VSTGUI::CViewContainer* container) {
+            if (!container) return;
+            container->forEachChild([&](VSTGUI::CView* child) {
+                if (auto* sub = dynamic_cast<VSTGUI::CViewContainer*>(child)) {
+                    walk(sub);
+                }
+                if (auto* ctrl = dynamic_cast<VSTGUI::CControl*>(child)) {
+                    const auto tag = ctrl->getTag();
+                    if (tag >= 0 &&
+                        isSourceSequencerDisabledParam(
+                            static_cast<uint32_t>(tag))) {
+                        ctrl->setMouseEnabled(enabled);
+                        ctrl->setAlphaValue(alpha);
+                        ctrl->invalid();
+                    }
+                }
+            });
+        };
+    walk(frame);
+
+    // Markov editor: hide entirely when Source = Sequencer (its 49
+    // cell params are inert per FR-022 / FR-036; the editor itself
+    // also uses ArpMode visibility, but explicit disable here is
+    // belt-and-braces so an ArpMode=Markov + Source=Sequencer
+    // combination doesn't leave the matrix interactive).
+    if (views.markovEditor) {
+        if (sequencerActive) {
+            views.markovEditor->setMouseEnabled(false);
+            views.markovEditor->setAlphaValue(0.4f);
+        } else {
+            views.markovEditor->setMouseEnabled(true);
+            views.markovEditor->setAlphaValue(1.0f);
+        }
+        views.markovEditor->invalid();
+    }
+
+    // Pin flag strip: same treatment (its 32 cell params are in the
+    // disable list, but the strip itself is a single CView container).
+    if (views.pinFlagStrip) {
+        views.pinFlagStrip->setMouseEnabled(enabled);
+        views.pinFlagStrip->setAlphaValue(alpha);
+        views.pinFlagStrip->invalid();
     }
 }
 

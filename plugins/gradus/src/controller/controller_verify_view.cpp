@@ -1,9 +1,9 @@
 // ==============================================================================
 // Controller: View Wiring (verifyView + constructArpLanes)
 // ==============================================================================
-// verifyView() captures pointers to RingDisplay and DetailStrip as they are
-// created from the uidesc. Lane construction happens in constructArpLanes(),
-// called from didOpen() after ALL views exist.
+// verifyView() captures the contextual controls of a window as they are created
+// from the uidesc. Lane construction happens in constructArpLanes(), called when
+// the window opens, after ALL its views exist.
 // ==============================================================================
 
 #include "controller.h"
@@ -34,22 +34,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstddef>
-#include <functional>
 #include <random>
-
-namespace {
-// Lightweight IControlListener that forwards to a std::function
-class LambdaListener : public VSTGUI::IControlListener {
-public:
-    using Callback = std::function<void(VSTGUI::CControl*, float)>;
-    explicit LambdaListener(Callback cb) : cb_(std::move(cb)) {}
-    void valueChanged(VSTGUI::CControl* control) override {
-        if (cb_) cb_(control, control->getValueNormalized());
-    }
-private:
-    Callback cb_;
-};
-} // anonymous namespace
 
 namespace Gradus {
 
@@ -61,22 +46,8 @@ VSTGUI::CView* Controller::verifyView(
     VSTGUI::CView* view,
     const VSTGUI::UIAttributes& attributes,
     const VSTGUI::IUIDescription* /*description*/,
-    VSTGUI::VST3Editor* /*editor*/) {
-
-    // Capture RingDisplay pointer (created by createCustomView)
-    if (auto* ringDisp = dynamic_cast<RingDisplay*>(view))
-        ringDisplay_ = ringDisp;
-
-    // Capture DetailStrip pointer (created by createCustomView)
-    if (auto* strip = dynamic_cast<DetailStrip*>(view))
-        detailStrip_ = strip;
-
-    // Spec 142: capture PianoRollView (also created by createCustomView).
-    // verifyView fires for every view in the tree; updating the cache here
-    // covers UIViewSwitchContainer-driven reconstructions when the user
-    // toggles Source = Sequencer ↔ Live.
-    if (auto* prv = dynamic_cast<PianoRollView*>(view))
-        pianoRollView_ = prv;
+    VSTGUI::VST3Editor* editor) {
+    EditorViews& views = windows_.of(editor).views;
 
     // Spec 142: populate the Sequencer Note lane Steps dropdown (1..32). The
     // underlying parameter stays a RangeParameter (changing the type to
@@ -99,34 +70,34 @@ VSTGUI::CView* Controller::verifyView(
     if (const auto* nameAttr = attributes.getAttributeValue("custom-view-name")) {
         const std::string& name = *nameAttr;
         if (name == "RatchetDecayLabel") {
-            ratchetDecayLabel_ = view;
+            views.ratchetDecayLabel = view;
             view->setVisible(false);
         } else if (name == "RatchetSubSwingLabel") {
-            ratchetSubSwingLabel_ = view;
+            views.ratchetSubSwingLabel = view;
             view->setVisible(false);
         } else if (name == "StrumTimeLabel") {
-            strumTimeLabel_ = view;
+            views.strumTimeLabel = view;
             view->setVisible(false);
         } else if (name == "StrumDirectionLabel") {
-            strumDirectionLabel_ = view;
+            views.strumDirectionLabel = view;
             view->setVisible(false);
         } else if (name == "VelCurveLabel") {
-            velCurveLabel_ = view;
+            views.velCurveLabel = view;
             view->setVisible(false);
         } else if (name == "VelCurveTypeLabel") {
-            velCurveTypeLabel_ = view;
+            views.velCurveTypeLabel = view;
             view->setVisible(false);
         } else if (name == "TransposeLabel") {
-            transposeLabel_ = view;
+            views.transposeLabel = view;
             view->setVisible(false);
         } else if (name == "PinNoteLabel") {
-            pinNoteLabel_ = view;
+            views.pinNoteLabel = view;
             view->setVisible(false);
         } else if (name == "RangeLoLabel") {
-            rangeLowLabel_ = view;
+            views.rangeLowLabel = view;
             view->setVisible(false);
         } else if (name == "RangeHiLabel") {
-            rangeHighLabel_ = view;
+            views.rangeHighLabel = view;
             view->setVisible(false);
         }
     }
@@ -143,7 +114,7 @@ VSTGUI::CView* Controller::verifyView(
             int laneIdx = static_cast<int>(tag - kArpVelocityLaneSwingId);
             int uiLane = kParamToLane[laneIdx];
             if (uiLane >= 0 && uiLane < 8) {
-                laneSwingKnobs_[uiLane] = view;
+                views.laneSwingKnobs[uiLane] = view;
                 view->setVisible(uiLane == 0);
             }
         }
@@ -153,57 +124,57 @@ VSTGUI::CView* Controller::verifyView(
             int laneIdx = static_cast<int>(tag - kArpVelocityLaneJitterId);
             int uiLane = kParamToLane[laneIdx];
             if (uiLane >= 0 && uiLane < 8) {
-                laneJitterKnobs_[uiLane] = view;
+                views.laneJitterKnobs[uiLane] = view;
                 view->setVisible(uiLane == 0);
             }
         }
         // v1.5: Ratchet Decay knob — only visible when Ratchet lane (5) selected
         if (tag == kArpRatchetDecayId) {
-            ratchetDecayKnob_ = view;
+            views.ratchetDecayKnob = view;
             view->setVisible(false); // hidden until Ratchet tab selected
         }
         // Ratchet sub-step shuffle — also Ratchet lane only
         if (tag == kArpRatchetSwingId) {
-            ratchetSubSwingKnob_ = view;
+            views.ratchetSubSwingKnob = view;
             view->setVisible(false);
         }
         // v1.5: Strum controls — only visible when Chord (6) or Inversion (7) selected
         if (tag == kArpStrumTimeId) {
-            strumTimeKnob_ = view;
+            views.strumTimeKnob = view;
             view->setVisible(false);
         }
         if (tag == kArpStrumDirectionId) {
-            strumDirectionMenu_ = view;
+            views.strumDirectionMenu = view;
             view->setVisible(false);
         }
         // v1.5 Part 2: Velocity Curve controls — only visible when Velocity (0) selected
         if (tag == kArpVelocityCurveAmountId) {
-            velCurveKnob_ = view;
+            views.velCurveKnob = view;
             view->setVisible(false);
         }
         if (tag == kArpVelocityCurveTypeId) {
-            velCurveTypeMenu_ = view;
+            views.velCurveTypeMenu = view;
             view->setVisible(false);
         }
         // v1.5 Part 3: Pitch-lane contextual controls — only visible when Pitch (2) selected
         if (tag == kArpTransposeId) {
-            transposeKnob_ = view;
+            views.transposeKnob = view;
             view->setVisible(false);
         }
         if (tag == kArpPinNoteId) {
-            pinNoteKnob_ = view;
+            views.pinNoteKnob = view;
             view->setVisible(false);
         }
         if (tag == kArpRangeLowId) {
-            rangeLowKnob_ = view;
+            views.rangeLowKnob = view;
             view->setVisible(false);
         }
         if (tag == kArpRangeHighId) {
-            rangeHighKnob_ = view;
+            views.rangeHighKnob = view;
             view->setVisible(false);
         }
         if (tag == kArpRangeModeId) {
-            rangeModeMenu_ = view;
+            views.rangeModeMenu = view;
             view->setVisible(false);
         }
         // (Speed curve depth knobs are created programmatically in constructArpLanes)
@@ -213,12 +184,13 @@ VSTGUI::CView* Controller::verifyView(
 }
 
 // ==============================================================================
-// constructArpLanes — Called from didOpen() after all views exist
+// constructArpLanes — Called when the window opens, after all its views exist
 // ==============================================================================
 
-void Controller::constructArpLanes()
+void Controller::constructArpLanes(EditorWindows::Window& window)
 {
-    if (!ringDisplay_ || !detailStrip_) return;
+    EditorViews& views = window.views;
+    if (!views.ringDisplay || !views.detailStrip) return;
 
     // Helper: wire speed param for any lane type
     auto wireSpeedParam = [this](Krate::Plugins::IArpLane* lane, uint32_t speedParamId) {
@@ -296,8 +268,8 @@ void Controller::constructArpLanes()
     wireLaneCallbacks(velLane);
     syncBarLane(velLane, kArpVelocityLaneStep0Id, kArpVelocityLaneLengthId);
     wireSpeedParam(velLane, kArpVelocityLaneSpeedId);
-    velocityLane_ = velLane;
-    detailStrip_->setLane(0, velLane);
+    views.velocityLane.set(velLane, velLane);
+    views.detailStrip->setLane(0, velLane);
 
     // ========================================================================
     // Construct gate lane
@@ -314,8 +286,8 @@ void Controller::constructArpLanes()
     wireLaneCallbacks(gLane);
     syncBarLane(gLane, kArpGateLaneStep0Id, kArpGateLaneLengthId);
     wireSpeedParam(gLane, kArpGateLaneSpeedId);
-    gateLane_ = gLane;
-    detailStrip_->setLane(1, gLane);
+    views.gateLane.set(gLane, gLane);
+    views.detailStrip->setLane(1, gLane);
 
     // ========================================================================
     // Construct pitch lane
@@ -343,8 +315,8 @@ void Controller::constructArpLanes()
         }
     }
     wireSpeedParam(pLane, kArpPitchLaneSpeedId);
-    pitchLane_ = pLane;
-    detailStrip_->setLane(2, pLane);
+    views.pitchLane.set(pLane, pLane);
+    views.detailStrip->setLane(2, pLane);
 
     // ========================================================================
     // Construct chord lane
@@ -393,8 +365,8 @@ void Controller::constructArpLanes()
         }
     }
     wireSpeedParam(chdLane, kArpChordLaneSpeedId);
-    chordLane_ = chdLane;
-    detailStrip_->setLane(6, chdLane);
+    views.chordLane.set(chdLane, chdLane);
+    views.detailStrip->setLane(6, chdLane);
 
     // ========================================================================
     // Construct inversion lane
@@ -443,8 +415,8 @@ void Controller::constructArpLanes()
         }
     }
     wireSpeedParam(invLane, kArpInversionLaneSpeedId);
-    inversionLane_ = invLane;
-    detailStrip_->setLane(7, invLane);
+    views.inversionLane.set(invLane, invLane);
+    views.detailStrip->setLane(7, invLane);
 
     // ========================================================================
     // Construct MIDI delay lane (multi-knob grid editor)
@@ -488,8 +460,8 @@ void Controller::constructArpLanes()
         syncRow(MidiDelayLaneEditor::KnobRow::kGateScale,  kArpMidiDelayGateScaleStep0Id);
     }
     wireSpeedParam(delayLane, kArpMidiDelayLaneSpeedId);
-    midiDelayLane_ = delayLane;
-    detailStrip_->setLane(8, delayLane);
+    views.midiDelayLane.set(delayLane, delayLane);
+    views.detailStrip->setLane(8, delayLane);
 
     // Sync lane length AFTER setLane so the view has its final size
     // (rebuildControls needs the actual dimensions to position knobs)
@@ -520,8 +492,8 @@ void Controller::constructArpLanes()
     wireLaneCallbacks(ratLane);
     syncBarLane(ratLane, kArpRatchetLaneStep0Id, kArpRatchetLaneLengthId);
     wireSpeedParam(ratLane, kArpRatchetLaneSpeedId);
-    ratchetLane_ = ratLane;
-    detailStrip_->setLane(5, ratLane);
+    views.ratchetLane.set(ratLane, ratLane);
+    views.detailStrip->setLane(5, ratLane);
 
     // ========================================================================
     // Construct modifier lane
@@ -568,8 +540,8 @@ void Controller::constructArpLanes()
         modLane->setNumSteps(steps);
     }
     wireSpeedParam(modLane, kArpModifierLaneSpeedId);
-    modifierLane_ = modLane;
-    detailStrip_->setLane(3, modLane);
+    views.modifierLane.set(modLane, modLane);
+    views.detailStrip->setLane(3, modLane);
 
     // ========================================================================
     // Construct condition lane
@@ -616,8 +588,8 @@ void Controller::constructArpLanes()
         condLane->setNumSteps(steps);
     }
     wireSpeedParam(condLane, kArpConditionLaneSpeedId);
-    conditionLane_ = condLane;
-    detailStrip_->setLane(4, condLane);
+    views.conditionLane.set(condLane, condLane);
+    views.detailStrip->setLane(4, condLane);
 
     // ========================================================================
     // v1.6: Construct Pin Flag Strip (Pitch lane contextual)
@@ -631,7 +603,7 @@ void Controller::constructArpLanes()
     // (40px) so each pin cell lines up column-by-column with the pitch bar
     // underneath. Only visible when Pitch lane is active.
     {
-        const auto stripSize = detailStrip_->getViewSize();
+        const auto stripSize = views.detailStrip->getViewSize();
         const VSTGUI::CCoord stripWidth = stripSize.getWidth();
         const VSTGUI::CCoord pinTop    = DetailStrip::pinRowTop();
         const VSTGUI::CCoord pinBottom = pinTop + DetailStrip::pinRowHeight();
@@ -672,8 +644,8 @@ void Controller::constructArpLanes()
 
         // Hidden until Pitch lane selected; visibility managed below.
         pinStrip->setVisible(false);
-        detailStrip_->addView(pinStrip);
-        pinFlagStrip_ = pinStrip;
+        views.detailStrip->addView(pinStrip);
+        views.pinFlagStrip = pinStrip;
     }
 
     // ========================================================================
@@ -690,53 +662,51 @@ void Controller::constructArpLanes()
     // via the "-" button in the editor's top-right corner. While Markov mode
     // is active but the editor is collapsed, the trigger button remains in
     // the top-left corner of the ring display.
-    if (activeEditor_) {
-        if (auto* frame = activeEditor_->getFrame()) {
-            VSTGUI::CRect anchor(12.0, 120.0, 12.0, 120.0);  // top-left point
-            auto* editor = new MarkovMatrixEditor(anchor);
+    if (auto* frame = window.frame()) {
+        VSTGUI::CRect anchor(12.0, 120.0, 12.0, 120.0);  // top-left point
+        auto* editor = new MarkovMatrixEditor(anchor);
 
-            editor->setParameterCallback(
-                [this](Steinberg::Vst::ParamID paramId, float normalizedValue) {
-                    onMarkovEditorEdit(paramId, static_cast<double>(normalizedValue));
-                });
-            editor->setBeginEditCallback(
-                [this](Steinberg::Vst::ParamID paramId) { beginEdit(paramId); });
-            editor->setEndEditCallback(
-                [this](Steinberg::Vst::ParamID paramId) { endEdit(paramId); });
+        editor->setParameterCallback(
+            [this](Steinberg::Vst::ParamID paramId, float normalizedValue) {
+                onMarkovEditorEdit(paramId, static_cast<double>(normalizedValue));
+            });
+        editor->setBeginEditCallback(
+            [this](Steinberg::Vst::ParamID paramId) { beginEdit(paramId); });
+        editor->setEndEditCallback(
+            [this](Steinberg::Vst::ParamID paramId) { endEdit(paramId); });
 
-            // Initialize cells from current parameter state
-            std::array<float, Krate::DSP::kMarkovMatrixSize> cells{};
-            for (int i = 0; i < 49; ++i) {
-                const auto paramId = static_cast<Steinberg::Vst::ParamID>(
-                    kArpMarkovCell00Id + i);
-                auto* paramObj = getParameterObject(paramId);
-                if (paramObj) {
-                    cells[static_cast<std::size_t>(i)] = static_cast<float>(paramObj->getNormalized());
-                    editor->setCellValueFlat(i, cells[static_cast<std::size_t>(i)]);
-                }
+        // Initialize cells from current parameter state
+        std::array<float, Krate::DSP::kMarkovMatrixSize> cells{};
+        for (int i = 0; i < 49; ++i) {
+            const auto paramId = static_cast<Steinberg::Vst::ParamID>(
+                kArpMarkovCell00Id + i);
+            auto* paramObj = getParameterObject(paramId);
+            if (paramObj) {
+                cells[static_cast<std::size_t>(i)] = static_cast<float>(paramObj->getNormalized());
+                editor->setCellValueFlat(i, cells[static_cast<std::size_t>(i)]);
             }
-
-            // Initialize preset dropdown from current parameter state (Custom when the cells no longer match it)
-            if (auto* presetParam = getParameterObject(kArpMarkovPresetId)) {
-                const int idx = std::clamp(
-                    static_cast<int>(presetParam->getNormalized() * 5.0 + 0.5),
-                    0, 5);
-                editor->setPresetValue(MarkovMatrixEditorLogic::shownPresetIndex(idx, cells));
-            }
-
-            // Reflect current arp mode: visible only when mode == Markov
-            bool showMarkov = false;
-            if (auto* modeParam = getParameterObject(kArpModeId)) {
-                const int modeIdx = std::clamp(
-                    static_cast<int>(modeParam->getNormalized() * 11.0 + 0.5),
-                    0, 11);
-                showMarkov = (modeIdx == 11);
-            }
-            editor->setVisible(showMarkov);
-
-            frame->addView(editor);
-            markovEditor_ = editor;
         }
+
+        // Initialize preset dropdown from current parameter state (Custom when the cells no longer match it)
+        if (auto* presetParam = getParameterObject(kArpMarkovPresetId)) {
+            const int idx = std::clamp(
+                static_cast<int>(presetParam->getNormalized() * 5.0 + 0.5),
+                0, 5);
+            editor->setPresetValue(MarkovMatrixEditorLogic::shownPresetIndex(idx, cells));
+        }
+
+        // Reflect current arp mode: visible only when mode == Markov
+        bool showMarkov = false;
+        if (auto* modeParam = getParameterObject(kArpModeId)) {
+            const int modeIdx = std::clamp(
+                static_cast<int>(modeParam->getNormalized() * 11.0 + 0.5),
+                0, 11);
+            showMarkov = (modeIdx == 11);
+        }
+        editor->setVisible(showMarkov);
+
+        frame->addView(editor);
+        views.markovEditor = editor;
     }
 
     // ========================================================================
@@ -862,17 +832,17 @@ void Controller::constructArpLanes()
             });
     }
 
-    wireCopyPasteCallbacks();
+    wireCopyPasteCallbacks(window);
 
     // ========================================================================
     // Per-lane Speed Curve Editors (overlay on lane editor area)
     // ========================================================================
-    SpeedCurveViews& curves = speedCurves_.of(activeEditor_);  // stays valid until this window closes
+    SpeedCurveViews& curves = views.speedCurves;  // not for a callback: it goes when this window closes
     {
         // Position the overlay to match the lane editor's bar area (where
         // step rectangles are drawn), excluding the header, phase-offset
         // strip, step labels, and playback indicator.
-        auto stripSize = detailStrip_->getViewSize();
+        auto stripSize = views.detailStrip->getViewSize();
         constexpr float kLaneEditorTop = 70.0f;  // tab(24) + per-lane(32) + pin(14)
         constexpr float kBarAreaTopInset = 28.0f; // header(16) + phaseOffset(12)
         constexpr float kBarAreaBottomInset = 20.0f; // stepLabels(12) + playbackIndicator(8)
@@ -891,7 +861,7 @@ void Controller::constructArpLanes()
                 [this, i](const SpeedCurveData& data) { commitSpeedCurve(static_cast<size_t>(i), data); });
             curves.editors[static_cast<size_t>(i)] = editor;
             // Add to the DetailStrip's parent (the frame) so it overlays
-            if (auto* frame = activeEditor_->getFrame())
+            if (auto* frame = window.frame())
                 frame->addView(editor);
         }
 
@@ -903,7 +873,7 @@ void Controller::constructArpLanes()
 
         // Create speed curve control bar in a container with background
         // that cleanly overlaps the pin row area.
-        if (auto* frame = activeEditor_->getFrame()) {
+        if (auto* frame = window.frame()) {
             // Container starts narrow (just the toggle) and grows when enabled
             constexpr float kContainerY = 56.0f;  // pin row y within strip
             constexpr float kContainerH = 14.0f;
@@ -977,23 +947,12 @@ void Controller::constructArpLanes()
                 kArpChordLaneSpeedCurveDepthId,
                 kArpInversionLaneSpeedCurveDepthId,
             };
-            // Depth knob sub-listener: sends updated depth via IMessage alongside
-            // the current curve table, so the processor always has both values.
-            curves.depthListener = std::make_shared<LambdaListener>(
-                [this, &curves]([[maybe_unused]] VSTGUI::CControl* ctrl,
-                                [[maybe_unused]] float value) {
-                    int lane = curves.selectedLane;
-                    if (lane < 0 || lane >= 8) return;
-                    auto laneIdx = static_cast<size_t>(lane);
-                    sendSpeedCurveTable(kSpeedCurveRingToEngineLane[laneIdx],
-                        curves.editors[laneIdx]->curveData());
-                });
-
             VSTGUI::CRect knobRect(112, -2, 130, 16);
             for (int i = 0; i < 8; ++i) {
-                // Primary listener: VST3Editor for host parameter wiring
-                auto* knob = new Krate::Plugins::ArcKnob(knobRect, activeEditor_,
-                    static_cast<int32_t>(kDepthParamIds[i]));
+                // Primary listener: VST3Editor for host parameter wiring. It binds a control
+                // that is no view of the uidesc only when its tag changes, hence setTag.
+                auto* knob = new Krate::Plugins::ArcKnob(knobRect, window.editor(), -1);
+                knob->setTag(static_cast<int32_t>(kDepthParamIds[i]));
                 knob->setArcColor(kLaneColors[i]);
                 knob->setGuideColor(VSTGUI::CColor(64, 64, 80, 255));
                 knob->setMin(0.0f);
@@ -1003,8 +962,15 @@ void Controller::constructArpLanes()
                     getParamNormalized(kDepthParamIds[i])));
                 knob->setTooltipText("How much the speed curve affects step timing");
                 knob->setVisible(false);
-                // Sub-listener: sends depth via IMessage to processor
-                knob->registerControlListener(curves.depthListener.get());
+                // Sends the updated depth via IMessage alongside the current curve table,
+                // so the processor always has both values. Only for the user's edits: the
+                // knob also reports the values that the host gives it.
+                window.listen(knob, [this, lane = static_cast<size_t>(i)](
+                                        EditorWindows::Window& from, const VSTGUI::CControl& control) {
+                    if (!control.isEditing()) return;
+                    if (const auto* editor = from->speedCurves.editors[lane].get())
+                        sendSpeedCurveTable(kSpeedCurveRingToEngineLane[lane], editor->curveData());
+                });
                 curves.depthKnobs[static_cast<size_t>(i)] = knob;
                 container->addView(knob);
             }
@@ -1024,51 +990,44 @@ void Controller::constructArpLanes()
             curves.presetMenu = presetMenu;
             container->addView(presetMenu);
 
-            // Wire toggle listener
-            curves.toggleListener = std::make_shared<LambdaListener>(
-                [this, &curves]
-                ([[maybe_unused]] VSTGUI::CControl* ctrl, float value) {
-                    int lane = curves.selectedLane;
-                    if (lane < 0 || lane >= 8) return;
-                    auto laneIdx = static_cast<size_t>(lane);
-                    auto data = curves.editors[laneIdx]->curveData();
-                    data.enabled = value > 0.5f;
-                    commitSpeedCurve(laneIdx, data);
-                });
-            toggle->registerControlListener(curves.toggleListener.get());
-
-            // Wire preset menu listener
-            curves.presetListener = std::make_shared<LambdaListener>(
-                [&curves](VSTGUI::CControl* ctrl, [[maybe_unused]] float value) {
-                    auto* menu = dynamic_cast<VSTGUI::COptionMenu*>(ctrl);
-                    if (!menu) return;
-                    int presetIdx = static_cast<int>(menu->getCurrentIndex());
-                    int lane = curves.selectedLane;
-                    if (lane < 0 || lane >= 8) return;
-                    curves.editors[static_cast<size_t>(lane)]->applyPreset(
-                        static_cast<SpeedCurvePreset>(presetIdx));
-                });
-            presetMenu->registerControlListener(curves.presetListener.get());
+            // The switch and the preset menu act on the lane that their window shows
+            window.listen(toggle, [this](EditorWindows::Window& from, const VSTGUI::CControl& control) {
+                const int lane = from->speedCurves.selectedLane;
+                if (lane < 0 || lane >= 8) return;
+                const auto laneIdx = static_cast<size_t>(lane);
+                const auto* editor = from->speedCurves.editors[laneIdx].get();
+                if (!editor) return;
+                auto data = editor->curveData();
+                data.enabled = control.getValueNormalized() > 0.5f;
+                commitSpeedCurve(laneIdx, data);
+            });
+            window.listen(presetMenu, [](EditorWindows::Window& from, VSTGUI::CControl&) {
+                const int lane = from->speedCurves.selectedLane;
+                if (!from->speedCurves.presetMenu || lane < 0 || lane >= 8) return;
+                if (auto* editor = from->speedCurves.editors[static_cast<size_t>(lane)].get()) {
+                    editor->applyPreset(static_cast<SpeedCurvePreset>(
+                        from->speedCurves.presetMenu->getCurrentIndex()));
+                }
+            });
         }
     }
 
     // ========================================================================
     // Wire ring data bridge
     // ========================================================================
-    ringDataBridge_.clearLanes();
-    ringDataBridge_.setLane(0, velocityLane_);
-    ringDataBridge_.setLane(1, gateLane_);
-    ringDataBridge_.setLane(2, pitchLane_);
-    ringDataBridge_.setLane(3, modifierLane_);
-    ringDataBridge_.setLane(4, conditionLane_);
-    ringDataBridge_.setLane(5, ratchetLane_);
-    ringDataBridge_.setLane(6, chordLane_);
-    ringDataBridge_.setLane(7, inversionLane_);
+    views.ringDataBridge.setLane(0, views.velocityLane);
+    views.ringDataBridge.setLane(1, views.gateLane);
+    views.ringDataBridge.setLane(2, views.pitchLane);
+    views.ringDataBridge.setLane(3, views.modifierLane);
+    views.ringDataBridge.setLane(4, views.conditionLane);
+    views.ringDataBridge.setLane(5, views.ratchetLane);
+    views.ringDataBridge.setLane(6, views.chordLane);
+    views.ringDataBridge.setLane(7, views.inversionLane);
 
     // Connect ring renderer to data bridge
-    auto* renderer = ringDisplay_->getRenderer();
+    auto* renderer = views.ringDisplay->getRenderer();
     if (renderer) {
-        renderer->setDataSource(&ringDataBridge_);
+        renderer->setDataSource(&views.ringDataBridge);
 
         // Sync step counts to geometry. RingGeometry::hitTest reads
         // laneStepCounts_ in RING order, so seed it from the ring data bridge
@@ -1078,7 +1037,7 @@ void Controller::constructArpLanes()
         // the init path agreeing with it.
         auto& geo = renderer->geometry();
         for (int i = 0; i < 8; ++i) {
-            auto* lane = ringDataBridge_.laneAt(i);
+            auto* lane = views.ringDataBridge.laneAt(i);
             if (lane)
                 geo.setLaneStepCount(i, lane->getActiveLength());
         }
@@ -1089,7 +1048,7 @@ void Controller::constructArpLanes()
         auto* eucStepsParam = getParameterObject(kArpEuclideanStepsId);
         auto* eucRotParam = getParameterObject(kArpEuclideanRotationId);
         if (eucEnabledParam && eucHitsParam && eucStepsParam && eucRotParam) {
-            ringDataBridge_.setEuclideanState(
+            views.ringDataBridge.setEuclideanState(
                 eucEnabledParam->getNormalized() > 0.5,
                 static_cast<int>(std::round(eucHitsParam->getNormalized() * 32.0)),
                 std::clamp(2 + static_cast<int>(std::round(eucStepsParam->getNormalized() * 30.0)), 2, 32),
@@ -1119,72 +1078,80 @@ void Controller::constructArpLanes()
                 performEdit(paramId, static_cast<double>(value));
             });
 
-        // Visibility logic for per-lane contextual controls. Extracted into a
-        // lambda so we can call it once at startup (DetailStrip::selectLane()
-        // early-returns when selectedLane_ already matches, so the initial
-        // default lane's contextual controls would otherwise stay hidden).
-        auto updateContextualVisibility = [this, renderer, &curves](int laneIndex) {
-            renderer->setSelectedLane(laneIndex);
-            renderer->invalid();
-            // Toggle swing + jitter knob visibility (per-lane, stacked)
-            for (int i = 0; i < 8; ++i) {
-                if (laneSwingKnobs_[i])
-                    laneSwingKnobs_[i]->setVisible(i == laneIndex);
-                if (laneJitterKnobs_[i])
-                    laneJitterKnobs_[i]->setVisible(i == laneIndex);
-            }
-            // Toggle Ratchet-specific controls (UI lane 5 = Ratchet)
-            const bool showDecay = (laneIndex == 5);
-            if (ratchetDecayKnob_)      ratchetDecayKnob_->setVisible(showDecay);
-            if (ratchetDecayLabel_)     ratchetDecayLabel_->setVisible(showDecay);
-            if (ratchetSubSwingKnob_)   ratchetSubSwingKnob_->setVisible(showDecay);
-            if (ratchetSubSwingLabel_)  ratchetSubSwingLabel_->setVisible(showDecay);
-            // Toggle Strum (UI lanes 6 = Chord, 7 = Inversion)
-            const bool showStrum = (laneIndex == 6 || laneIndex == 7);
-            if (strumTimeKnob_)       strumTimeKnob_->setVisible(showStrum);
-            if (strumTimeLabel_)      strumTimeLabel_->setVisible(showStrum);
-            if (strumDirectionMenu_)  strumDirectionMenu_->setVisible(showStrum);
-            if (strumDirectionLabel_) strumDirectionLabel_->setVisible(showStrum);
-            // v1.5 Part 2: Toggle Velocity Curve (UI lane 0 = Velocity)
-            const bool showVelCurve = (laneIndex == 0);
-            if (velCurveKnob_)      velCurveKnob_->setVisible(showVelCurve);
-            if (velCurveLabel_)     velCurveLabel_->setVisible(showVelCurve);
-            if (velCurveTypeMenu_)  velCurveTypeMenu_->setVisible(showVelCurve);
-            if (velCurveTypeLabel_) velCurveTypeLabel_->setVisible(showVelCurve);
-            // v1.5 Part 3: Toggle Pitch-lane contextual controls
-            // (Transpose + Pin Note + Range Mapping, UI lane 2 = Pitch)
-            const bool showPitchContext = (laneIndex == 2);
-            if (transposeKnob_)  transposeKnob_->setVisible(showPitchContext);
-            if (transposeLabel_) transposeLabel_->setVisible(showPitchContext);
-            if (pinNoteKnob_)    pinNoteKnob_->setVisible(showPitchContext);
-            if (pinNoteLabel_)   pinNoteLabel_->setVisible(showPitchContext);
-            if (rangeLowKnob_)   rangeLowKnob_->setVisible(showPitchContext);
-            if (rangeLowLabel_)  rangeLowLabel_->setVisible(showPitchContext);
-            if (rangeHighKnob_)  rangeHighKnob_->setVisible(showPitchContext);
-            if (rangeHighLabel_) rangeHighLabel_->setVisible(showPitchContext);
-            if (rangeModeMenu_)  rangeModeMenu_->setVisible(showPitchContext);
-            if (pinFlagStrip_)   pinFlagStrip_->setVisible(showPitchContext);
-            // Show the speed curve editor and bar for the selected lane.
-            curves.selectedLane = laneIndex;
-            refreshSpeedCurveBar(curves);
-        };
-
         // Wire bidirectional selection: detail strip ↔ ring renderer
-        detailStrip_->setLaneSelectedCallback(updateContextualVisibility);
+        views.detailStrip->setLaneSelectedCallback(
+            [ref = window.ref()](int laneIndex) {
+                if (auto* w = ref.get()) showLaneControls(*w, laneIndex);
+            });
         renderer->setLaneSelectedCallback(
-            [this](int laneIndex) {
-                if (detailStrip_)
-                    detailStrip_->selectLane(laneIndex);
+            [ref = window.ref()](int laneIndex) {
+                auto* w = ref.get();
+                if (w && w->views.detailStrip)
+                    w->views.detailStrip->selectLane(laneIndex);
             });
 
         // Initialize contextual visibility for the default-selected lane.
         // DetailStrip::selectLane(selectedLane_) is a no-op because the
         // selected lane is already selectedLane_, so we invoke the logic
         // directly with the current selected lane index.
-        updateContextualVisibility(detailStrip_->selectedLane());
+        showLaneControls(window, views.detailStrip->selectedLane());
 
         renderer->invalid();
     }
+}
+
+// ==============================================================================
+// showLaneControls — the contextual controls of the chosen lane
+// ==============================================================================
+
+void Controller::showLaneControls(EditorWindows::Window& window, int laneIndex)
+{
+    EditorViews& views = window.views;
+    if (views.ringDisplay) {
+        views.ringDisplay->getRenderer()->setSelectedLane(laneIndex);
+        views.ringDisplay->getRenderer()->invalid();
+    }
+    const auto show = [](const EditorViews::Slot& slot, bool visible) {
+        if (slot) slot->setVisible(visible);
+    };
+    // Swing + jitter knobs (per-lane, stacked)
+    for (int i = 0; i < 8; ++i) {
+        show(views.laneSwingKnobs[static_cast<size_t>(i)], i == laneIndex);
+        show(views.laneJitterKnobs[static_cast<size_t>(i)], i == laneIndex);
+    }
+    // UI lane 5 = Ratchet
+    const bool showDecay = (laneIndex == 5);
+    show(views.ratchetDecayKnob, showDecay);
+    show(views.ratchetDecayLabel, showDecay);
+    show(views.ratchetSubSwingKnob, showDecay);
+    show(views.ratchetSubSwingLabel, showDecay);
+    // UI lanes 6 = Chord, 7 = Inversion
+    const bool showStrum = (laneIndex == 6 || laneIndex == 7);
+    show(views.strumTimeKnob, showStrum);
+    show(views.strumTimeLabel, showStrum);
+    show(views.strumDirectionMenu, showStrum);
+    show(views.strumDirectionLabel, showStrum);
+    // UI lane 0 = Velocity
+    const bool showVelCurve = (laneIndex == 0);
+    show(views.velCurveKnob, showVelCurve);
+    show(views.velCurveLabel, showVelCurve);
+    show(views.velCurveTypeMenu, showVelCurve);
+    show(views.velCurveTypeLabel, showVelCurve);
+    // UI lane 2 = Pitch
+    const bool showPitchContext = (laneIndex == 2);
+    show(views.transposeKnob, showPitchContext);
+    show(views.transposeLabel, showPitchContext);
+    show(views.pinNoteKnob, showPitchContext);
+    show(views.pinNoteLabel, showPitchContext);
+    show(views.rangeLowKnob, showPitchContext);
+    show(views.rangeLowLabel, showPitchContext);
+    show(views.rangeHighKnob, showPitchContext);
+    show(views.rangeHighLabel, showPitchContext);
+    show(views.rangeModeMenu, showPitchContext);
+    if (views.pinFlagStrip) views.pinFlagStrip->setVisible(showPitchContext);
+    // The speed curve editor and bar of the lane
+    views.speedCurves.selectedLane = laneIndex;
+    refreshSpeedCurveBar(views.speedCurves);
 }
 
 } // namespace Gradus

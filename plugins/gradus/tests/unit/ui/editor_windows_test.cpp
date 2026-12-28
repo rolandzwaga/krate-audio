@@ -1,8 +1,8 @@
 // ==============================================================================
 // Gradus - every editor window on its own (specs/krate-demo-phase27)
 // ==============================================================================
-// Hidden until the plugin has its fix. The reports go to std::cout and not into INFO: red-run.mjs reads them line by
-// line, and Catch2 wraps the lines of an INFO.
+// The reports go to std::cout and not into INFO: red-run.mjs reads them line by line, and Catch2 wraps the lines of an
+// INFO.
 // ==============================================================================
 
 #include "controller/controller.h"
@@ -148,26 +148,26 @@ void checkPaste(Probe::ProbeInstance& instance, const Probe::ProbeWindow& window
 // ------------------------------------------------------------------------------
 
 // The three orders take 8 s together, so each has a case (SC-016). This one, in which no window closes, has the actions.
-TEST_CASE("Gradus_EditorWindows", "[.][gradus][controller][ui][editor-windows]") {
+TEST_CASE("Gradus_EditorWindows", "[gradus][controller][ui][editor-windows]") {
     requireNoFindings(Krate::TestSupport::checkEditorWindows(editorWindowsHooks(),
                                                              Krate::TestSupport::EditorWindowsOrder::None));
 }
 
-TEST_CASE("Gradus_EditorWindows_FirstCloses", "[.][gradus][controller][ui][editor-windows]") {
+TEST_CASE("Gradus_EditorWindows_FirstCloses", "[gradus][controller][ui][editor-windows]") {
     requireNoFindings(Krate::TestSupport::checkEditorWindows(editorWindowsHooks(),
                                                              Krate::TestSupport::EditorWindowsOrder::FirstCloses));
 }
 
-TEST_CASE("Gradus_EditorWindows_SecondCloses", "[.][gradus][controller][ui][editor-windows]") {
+TEST_CASE("Gradus_EditorWindows_SecondCloses", "[gradus][controller][ui][editor-windows]") {
     requireNoFindings(Krate::TestSupport::checkEditorWindows(editorWindowsHooks(),
                                                              Krate::TestSupport::EditorWindowsOrder::SecondCloses));
 }
 
-TEST_CASE("Gradus_EditorWindowsShort", "[.][gradus][controller][ui][editor-windows][lifecycle]") {
+TEST_CASE("Gradus_EditorWindowsShort", "[gradus][controller][ui][editor-windows][lifecycle]") {
     requireNoFindings(Krate::TestSupport::checkEditorWindowsShort(editorWindowsHooks()));
 }
 
-TEST_CASE("Gradus_TwoInstances", "[.][gradus][controller][ui][editor-windows]") {
+TEST_CASE("Gradus_TwoInstances", "[gradus][controller][ui][editor-windows]") {
     requireNoFindings(Krate::TestSupport::checkTwoInstances(editorWindowsHooks()));
 }
 
@@ -177,7 +177,7 @@ TEST_CASE("Gradus_TwoInstances", "[.][gradus][controller][ui][editor-windows]") 
 
 // SC-005. The clipboard belongs to the instance: a copy in one window can be pasted in another one, also after the
 // window of the copy has closed, and after every window has.
-TEST_CASE("Gradus_ClipboardAcrossWindows", "[.][gradus][controller][ui][editor-windows]") {
+TEST_CASE("Gradus_ClipboardAcrossWindows", "[gradus][controller][ui][editor-windows]") {
     const Krate::TestSupport::EditorWindowsHooks hooks = editorWindowsHooks();
     const Probe::ProbeSession session(hooks);
     Probe::ProbeInstance instance(session);
@@ -223,7 +223,7 @@ TEST_CASE("Gradus_ClipboardAcrossWindows", "[.][gradus][controller][ui][editor-w
 }
 
 // SC-005. The chosen lane belongs to the window: no other window follows it, and a new one starts on the first lane.
-TEST_CASE("Gradus_NewWindowStartsAnew", "[.][gradus][controller][ui][editor-windows]") {
+TEST_CASE("Gradus_NewWindowStartsAnew", "[gradus][controller][ui][editor-windows]") {
     constexpr int kPitch = 2;
     const Krate::TestSupport::EditorWindowsHooks hooks = editorWindowsHooks();
     const Probe::ProbeSession session(hooks);
@@ -261,7 +261,7 @@ TEST_CASE("Gradus_NewWindowStartsAnew", "[.][gradus][controller][ui][editor-wind
 
 // X-GR-1. Source = Sequencer dims what it makes inert. A window that opened after the change did not: the tick acts on
 // a change only, and the one of Source was used up by then.
-TEST_CASE("Gradus_SourceDimmingAtOpen", "[.][gradus][controller][ui][editor-windows]") {
+TEST_CASE("Gradus_SourceDimmingAtOpen", "[gradus][controller][ui][editor-windows]") {
     const Krate::TestSupport::EditorWindowsHooks hooks = editorWindowsHooks();
     const Probe::ProbeSession session(hooks);
     Probe::ProbeInstance instance(session);
@@ -284,10 +284,18 @@ TEST_CASE("Gradus_SourceDimmingAtOpen", "[.][gradus][controller][ui][editor-wind
         CHECK_FALSE(view->getMouseEnabled());
         CHECK(view->getAlphaValue() == Approx(0.4F).margin(1e-4));
     }
+
+    // VSTGUI enables the mouse of a control with every value that it delivers to it.
+    const VSTGUI::CControl& hits = controlIn(late, ::Gradus::kArpEuclideanHitsId);
+    const float before = hits.getValueNormalized();
+    instance.setParameter(::Gradus::kArpEuclideanHitsId, before > 0.5F ? 0.0 : 1.0);
+    instance.settle();
+    REQUIRE(hits.getValueNormalized() != Approx(before).margin(0.1));
+    CHECK_FALSE(hits.getMouseEnabled());
 }
 
 // X-GR-2. The depth knobs of the speed curves are made in code, so no description binds them to their parameters.
-TEST_CASE("Gradus_SpeedCurveDepthKnobs", "[.][gradus][controller][ui][editor-windows]") {
+TEST_CASE("Gradus_SpeedCurveDepthKnobs", "[gradus][controller][ui][editor-windows]") {
     const Krate::TestSupport::EditorWindowsHooks hooks = editorWindowsHooks();
     const Probe::ProbeSession session(hooks);
     Probe::GestureCountingHandler host;  // outlives the instance
@@ -296,6 +304,22 @@ TEST_CASE("Gradus_SpeedCurveDepthKnobs", "[.][gradus][controller][ui][editor-win
     instance.loadState(0);  // the curves are on
     const Probe::ProbeWindow& window = instance.open();
     instance.settle();
+
+    const auto turn = [&](VSTGUI::CControl& knob, float value) {
+        host.gestures = 0;
+        host.edits = 0;
+        knob.beginEdit();
+        knob.setValueNormalized(value);
+        knob.valueChanged();
+        knob.endEdit();
+        instance.settle();
+    };
+    // A knob that the description binds: begin, end and two performs, because VSTGUI has the control report the value
+    // that it gets back, and performs that report too.
+    turn(controlIn(window, ::Gradus::kArpHumanizeId), 0.4F);
+    const int editsOfABoundKnob = host.edits;
+    REQUIRE(host.gestures == 1);
+    REQUIRE(editsOfABoundKnob >= 3);
 
     for (ParamID id = ::Gradus::kArpVelocityLaneSpeedCurveDepthId;
          id <= ::Gradus::kArpInversionLaneSpeedCurveDepthId; ++id) {
@@ -310,22 +334,16 @@ TEST_CASE("Gradus_SpeedCurveDepthKnobs", "[.][gradus][controller][ui][editor-win
         CHECK(knob.getValueNormalized() == Approx(kFromHost).margin(1e-4));
 
         constexpr float kFromUser = 0.4F;
-        host.gestures = 0;
-        host.edits = 0;
-        knob.beginEdit();
-        knob.setValueNormalized(kFromUser);
-        knob.valueChanged();
-        knob.endEdit();
-        instance.settle();
+        turn(knob, kFromUser);
         CHECK(instance.controller().getParamNormalized(id) == Approx(kFromUser).margin(1e-4));
         CHECK(knob.getValueNormalized() == Approx(kFromUser).margin(1e-4));
         CHECK(host.gestures == 1);
-        CHECK(host.edits == 3);  // begin, perform and end
+        CHECK(host.edits == editsOfABoundKnob);
     }
 }
 
 // X-GR-3. The header of the Delay lane showed the speed that the lane had when the window opened.
-TEST_CASE("Gradus_DelayLaneSpeedInHeader", "[.][gradus][controller][ui][editor-windows]") {
+TEST_CASE("Gradus_DelayLaneSpeedInHeader", "[gradus][controller][ui][editor-windows]") {
     const Krate::TestSupport::EditorWindowsHooks hooks = editorWindowsHooks();
     const Probe::ProbeSession session(hooks);
     Probe::ProbeInstance instance(session);
@@ -341,7 +359,7 @@ TEST_CASE("Gradus_DelayLaneSpeedInHeader", "[.][gradus][controller][ui][editor-w
 
 // X-GR-4. A right click on the header of a lane opened no menu, so nothing could be copied or pasted: the lanes kept the
 // callbacks to themselves, and a header without them opens none (ArpLaneHeader::handleRightClick).
-TEST_CASE("Gradus_LaneHeadersOfferCopyAndPaste", "[.][gradus][controller][ui][editor-windows]") {
+TEST_CASE("Gradus_LaneHeadersOfferCopyAndPaste", "[gradus][controller][ui][editor-windows]") {
     const Krate::TestSupport::EditorWindowsHooks hooks = editorWindowsHooks();
     const Probe::ProbeSession session(hooks);
     Probe::ProbeInstance instance(session);
@@ -355,17 +373,23 @@ TEST_CASE("Gradus_LaneHeadersOfferCopyAndPaste", "[.][gradus][controller][ui][ed
         CHECK(static_cast<bool>(header.copyCallbackForTest()));
         CHECK(static_cast<bool>(header.pasteCallbackForTest()));
     }
+    // Delay has no clipboard type, so headerIn does not find it
+    const Krate::Plugins::ArpLaneHeader& delay =
+        Hooks::only<::Gradus::MidiDelayLaneEditor>(window.frame()).headerForTest();
+    CHECK(static_cast<bool>(delay.copyCallbackForTest()));
+    CHECK(static_cast<bool>(delay.pasteCallbackForTest()));
 
     const Krate::Plugins::ArpLaneHeader& velocity = Hooks::headerIn(window.frame(), ClipboardLaneType::kVelocity);
     REQUIRE(static_cast<bool>(velocity.copyCallbackForTest()));
     velocity.copyCallbackForTest()();
     instance.settle();
     CHECK(lanesWithPasteEnabled(window) == 8);
+    CHECK(delay.isPasteEnabled());
 }
 
 // Each piano roll follows the parameters by itself and stops when its page or its window goes, whichever window closes
 // first. No defect: the fix must keep it so.
-TEST_CASE("Gradus_PianoRollClosesCleanly", "[.][gradus][controller][ui][editor-windows]") {
+TEST_CASE("Gradus_PianoRollClosesCleanly", "[gradus][controller][ui][editor-windows]") {
     constexpr ParamID kFirstPitch = ::Gradus::kArpSequencerNoteLaneStep0Id;
     const Krate::TestSupport::EditorWindowsHooks hooks = editorWindowsHooks();
     const Probe::ProbeSession session(hooks);

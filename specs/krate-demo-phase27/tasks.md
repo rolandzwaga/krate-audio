@@ -175,6 +175,9 @@ The rows of T130 to T136 in `EV/base-check.md` 3.3 to 3.8 bind the task that the
     code. Above 5 s: it finds with a profile where the time goes, and makes the probe or the hooks faster without dropping an event, page, view, check or finding (rule 8 allows this one change; a row in `EV/test-edits.md`; the cases of
     `shared_tests` with the planted defects stay as they are and green). Still above 5 s: it says so with the profile, and the main loop decides.
 30. **Clang-tidy of test files:** `run-clang-tidy.ps1` looks at `src/` only for six of the plugins. The TIDY step of a plugin group also runs clang-tidy by name on each changed test `.cpp`, with the database of `build/windows-ninja`.
+31. **Small rest for T240** (files join its list): `RingDataBridge::clearLanes` in `plugins/gradus/src/ui/ring_data_bridge.h` has no caller since T170 and goes; the comments that name what is gone: `C/gradus/source_mode_disable_list.h:7`
+    (`syncViewsFromParams`) and `T/gradus/editor_windows_hooks.h:110` (Delay has Copy and Paste now; the list of the evidence diff names the line); five `static is redundant` warnings in `plugins/shared/tests/`
+    `{test_arp_condition_lane,test_arp_modifier_lane,test_arp_lane_editor}.cpp`. A later plugin task adds to this list in its notes what it leaves behind.
 
 ### Expected reds, by gate
 
