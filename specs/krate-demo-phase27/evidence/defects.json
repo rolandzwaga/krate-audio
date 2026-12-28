@@ -4,6 +4,7 @@
   { "id": "IT-3", "plugin": "iterum", "needs": [ { "kind": "action_wrong_window", "phase": "action", "window": "first", "event": "action reset pattern" } ] },
   { "id": "IT-4", "plugin": "iterum", "needs": [ { "case": "Iterum_ClosedWindowsLeaveNoWatcher" } ] },
   { "id": "X-IT-1", "plugin": "iterum", "needs": [ { "case": "Iterum_RebuiltPageKeepsVisibility" } ], "outcome": "not a bug" },
+  { "id": "X-IT-2", "plugin": "iterum", "needs": [ { "case": "Iterum_SyncPressIsOneEdit" } ], "outcome": "red" },
   { "id": "DI-1", "plugin": "disrumpo", "needs": [ { "kind": "differs", "order": "first-closes", "phase": "after-close", "window": "second", "path": "LevelMeterView" } ] },
   { "id": "DI-2", "plugin": "disrumpo", "needs": [ { "kind": "differs", "phase": "both-open", "window": "first", "path": "SpectrumDisplay" } ] },
   { "id": "DI-3", "plugin": "disrumpo", "needs": [ { "case": "Disrumpo_SecondWindowKeepsTheData" } ] },

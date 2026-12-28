@@ -9,3 +9,5 @@
 | 6 | 57f58ad32d0d1e973314caf270408d3bcaefed2c | ci(tools): phase 27 step 6, the plugin editor windows lint and its first baseline |
 | 5a | f458478c21f697c17d024b4d4b4824c6c23c99e0 | test(plugins): phase 27 step 5a, the frame of the red runs, tick seams and getters |
 | 5 | d330a647fe1bb537473074e8b844a7cb5b648f96 | test(plugins): phase 27 step 5, the red runs of the seven plugins |
+| 7 (shared part) | 5858fcbc49e690227b3269b5ead7992cf6dbb0c0 | refactor(shared): phase 27, EditorWindows listeners say that they are never copied |
+| 7 | a8838bd5502eeb82ba7fffc81d91911f50c8e9ba | fix(vorago): phase 27 step 7, Vorago on the shared editor windows |

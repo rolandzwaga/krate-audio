@@ -15,6 +15,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <iostream>
@@ -163,15 +164,15 @@ struct VisibilityRule {
 // The probe
 // ------------------------------------------------------------------------------
 
-TEST_CASE("Iterum_EditorWindows", "[.][iterum][controller][ui][editor-windows]") {
+TEST_CASE("Iterum_EditorWindows", "[iterum][controller][ui][editor-windows]") {
     requireNoFindings(Krate::TestSupport::checkEditorWindows(editorWindowsHooks()));
 }
 
-TEST_CASE("Iterum_EditorWindowsShort", "[.][iterum][controller][ui][editor-windows][lifecycle]") {
+TEST_CASE("Iterum_EditorWindowsShort", "[iterum][controller][ui][editor-windows][lifecycle]") {
     requireNoFindings(Krate::TestSupport::checkEditorWindowsShort(editorWindowsHooks()));
 }
 
-TEST_CASE("Iterum_TwoInstances", "[.][iterum][controller][ui][editor-windows]") {
+TEST_CASE("Iterum_TwoInstances", "[iterum][controller][ui][editor-windows]") {
     requireNoFindings(Krate::TestSupport::checkTwoInstances(editorWindowsHooks()));
 }
 
@@ -180,7 +181,7 @@ TEST_CASE("Iterum_TwoInstances", "[.][iterum][controller][ui][editor-windows]") 
 // ------------------------------------------------------------------------------
 
 // IT-4: the watchers of the first window stayed dependents of their parameters when a second one opened.
-TEST_CASE("Iterum_ClosedWindowsLeaveNoWatcher", "[.][iterum][controller][ui][editor-windows]") {
+TEST_CASE("Iterum_ClosedWindowsLeaveNoWatcher", "[iterum][controller][ui][editor-windows]") {
     const Krate::TestSupport::EditorWindowsHooks hooks = editorWindowsHooks();
     const Probe::ProbeSession session(hooks);
     Probe::ProbeInstance instance(session);
@@ -211,7 +212,7 @@ TEST_CASE("Iterum_ClosedWindowsLeaveNoWatcher", "[.][iterum][controller][ui][edi
 }
 
 // The second half of IT-3: once any window had closed, Reset did nothing in the one that stayed.
-TEST_CASE("Iterum_ResetAfterAnotherWindowClosed", "[.][iterum][controller][ui][editor-windows]") {
+TEST_CASE("Iterum_ResetAfterAnotherWindowClosed", "[iterum][controller][ui][editor-windows]") {
     const Krate::TestSupport::EditorWindowsHooks hooks = editorWindowsHooks();
     const Probe::ProbeSession session(hooks);
 
@@ -243,7 +244,7 @@ TEST_CASE("Iterum_ResetAfterAnotherWindowClosed", "[.][iterum][controller][ui][e
 // X-IT-1: a page that is built again, while its window stays open, shows what the present value asks for. One window:
 // with two, the first would fail for IT-2. settle() delivers the updates that building the page has queued, as the idle
 // timer of a host does; before that, no host shows the page either.
-TEST_CASE("Iterum_RebuiltPageKeepsVisibility", "[.][iterum][controller][ui][editor-windows]") {
+TEST_CASE("Iterum_RebuiltPageKeepsVisibility", "[iterum][controller][ui][editor-windows]") {
     const Krate::TestSupport::EditorWindowsHooks hooks = editorWindowsHooks();
     const Probe::ProbeSession session(hooks);
     Probe::ProbeInstance instance(session, Probe::ProbeTree::Attached);
@@ -268,6 +269,48 @@ TEST_CASE("Iterum_RebuiltPageKeepsVisibility", "[.][iterum][controller][ui][edit
         checkLook(rule, "absent");  // the page is gone, so the next one is new
         showMode(instance, window, rule.mode);
         checkLook(rule, "hidden");
+    }
+}
+
+// X-IT-2: the sub-controller of a time panel listens to the Sync button beside the editor. It handed every call on to
+// the editor, which then heard of one press twice.
+TEST_CASE("Iterum_SyncPressIsOneEdit", "[iterum][controller][ui][editor-windows]") {
+    struct SyncButton {
+        DelayMode mode;
+        ParamID parameter;
+    };
+    constexpr std::array<SyncButton, 8> kButtons = {
+        {{.mode = DelayMode::Granular, .parameter = ::Iterum::kGranularTimeModeId},
+         {.mode = DelayMode::Spectral, .parameter = ::Iterum::kSpectralTimeModeId},
+         {.mode = DelayMode::Shimmer, .parameter = ::Iterum::kShimmerTimeModeId},
+         {.mode = DelayMode::Tape, .parameter = ::Iterum::kTapeTimeModeId},
+         {.mode = DelayMode::BBD, .parameter = ::Iterum::kBBDTimeModeId},
+         {.mode = DelayMode::Digital, .parameter = ::Iterum::kDigitalTimeModeId},
+         {.mode = DelayMode::PingPong, .parameter = ::Iterum::kPingPongTimeModeId},
+         {.mode = DelayMode::Reverse, .parameter = ::Iterum::kReverseTimeModeId}}};
+    const Krate::TestSupport::EditorWindowsHooks hooks = editorWindowsHooks();
+    const Probe::ProbeSession session(hooks);
+    Probe::GestureCountingHandler host;  // outlives the instance
+    Probe::ProbeInstance instance(session, Probe::ProbeTree::Attached);
+    instance.controller().setComponentHandler(&host);
+    const VSTGUI::CFrame& window = instance.open().frame();
+
+    for (const SyncButton& button : kButtons) {
+        instance.setParameter(button.parameter, 0.0);
+        showMode(instance, window, button.mode);
+        const std::vector<VSTGUI::CControl*> sync =
+            controlsWithTag(window, static_cast<std::int32_t>(button.parameter));
+        REQUIRE(sync.size() == 1);
+        for (const double expected : {1.0, 0.0}) {
+            INFO("Sync " << button.parameter << " goes to " << expected);
+            host.gestures = 0;
+            host.edits = 0;
+            Hooks::press(*sync.front());
+            instance.settle();
+            REQUIRE(instance.controller().getParamNormalized(button.parameter) == expected);
+            CHECK(host.gestures == 1);
+            CHECK(host.edits == 3);  // beginEdit, performEdit, endEdit
+        }
     }
 }
 

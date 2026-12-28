@@ -10,6 +10,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **With two editor windows open, the preset browser and the save dialog open in the window you clicked** *(shared editor)* — They always opened in the window that was opened last, and once either window was closed they no longer worked in the other one.
+- **With two editor windows open, the controls that belong to a setting show and hide in both** — Digital's Age, the MultiTap pattern controls and Freeze's pattern groups followed their setting only in the window that was opened last, and the MultiTap tap editor of the other window kept its old taps.
+- **Closing one of two editor windows no longer freezes the other** — Whichever window was closed, the one that stayed open no longer showed and hid those controls, and its tap editor no longer followed the pattern.
+- **MultiTap's Reset works in the window you click** — With two editor windows open it worked through the tap editor of the window that was opened last, and once either window was closed it did nothing in the other one.
+- **Opening two editor windows again and again no longer slows the plugin down** — Each closed pair left listeners behind that every later change of the Digital era, the MultiTap pattern and the Freeze pattern type still had to go through.
+- **One click on Sync is one step for the host** — In the eight modes with a Sync button, one click was sent to the host as two edits, so a host could list it twice in its undo history.
 
 ## [1.2.4] - 2026-12-19
 

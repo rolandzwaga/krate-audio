@@ -21,7 +21,7 @@ VSTGUI::CMouseEventResult ResetPatternButton::onMouseDown(
     const VSTGUI::CButtonState& buttons)
 {
     if (buttons.isLeftButton() && controller_) {
-        controller_->resetPatternToDefault();
+        controller_->resetPatternToDefault(this);
         return VSTGUI::kMouseEventHandled;
     }
     return CTextButton::onMouseDown(where, buttons);

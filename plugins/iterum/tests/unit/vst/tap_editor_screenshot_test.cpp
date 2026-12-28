@@ -226,7 +226,7 @@ TEST_CASE("Iterum_TapEditorScreenshots", "[.][screenshots][tap-editor]") {
         // the playable 5 s
         setLength(5);
         setTempo(60.0);
-        controller->resetPatternToDefault();
+        controller->resetPatternToDefaultForTest();
         Steinberg::UpdateHandler::instance()->triggerDeferedUpdates();
         shot("custom-8taps-2bars-60bpm.png");
 

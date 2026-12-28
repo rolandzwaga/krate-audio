@@ -96,8 +96,6 @@ void DelayTimeSyncController::valueChanged(VSTGUI::CControl* control)
             syncTimeControlValues();
         }
     }
-
-    DelegationController::valueChanged(control);
 }
 
 } // namespace Iterum
