@@ -131,6 +131,11 @@ public:
                 : window_(window), onValue_(std::move(onValue)) {
                 control_.emplace(this).watch(&control);
             }
+            ~Listener() override = default;
+            Listener(const Listener&) = delete;
+            Listener& operator=(const Listener&) = delete;
+            Listener(Listener&&) = delete;
+            Listener& operator=(Listener&&) = delete;
             [[nodiscard]] bool isDone() const { return !control_ || control_->get() == nullptr; }
             void disconnect() { control_.reset(); }
 
