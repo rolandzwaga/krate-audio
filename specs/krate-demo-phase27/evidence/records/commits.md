@@ -21,3 +21,5 @@
 | 13 | dd0b9995e8e0c207b6abee77cea5d7b2ed739029 | fix(ruinae): phase 27 step 13, Ruinae on the shared editor windows |
 | 14 | 72673e40a4eb5b3475d23e4093fcc63f96248c26 | fix(seraphis): phase 27 step 14, Seraphis on the shared editor windows |
 | 15 | 55b18dfd64b2a25fc5d17609cf05918d4da698db | fix(profundum): phase 27 step 15, Profundum on the shared editor windows |
+| 16 | cfa8b2d98478f1bb2ad7e2cadf1271f57268f66e | fix(plugins): phase 27 step 16, a closing window ends its edits; the window lint has no exceptions left |
+| 17 | 79dab450691315bd3c5b0000b10303f2d42471da | docs: phase 27 step 17, how a plugin handles more than one editor window |

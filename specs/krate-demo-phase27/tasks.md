@@ -209,6 +209,10 @@ The rows of T130 to T136 in `EV/base-check.md` 3.3 to 3.8 bind the task that the
     onto `main`; the new commit ids are in `specs/krate-demo/commit-ids-after-rebase.md`, and `records/start.md` and `records/commits.md` name the new ones. The `head` in older lines of `records/gates/` keeps the old id.
 40. **Version bump (user, 2026-12-28).** All nine plugins got a patch version, and `[Unreleased]` became that version in each changelog. These versions are not released yet, so a later fix of this phase adds its line there: no new `[Unreleased]`, no second bump.
     `check-phase27.mjs` and `nothing-moved.mjs` allow the version line and nothing else in `version.json`; lane S27 gives the clone of the base the same versions, because the editors show them.
+41. **After T240 to T245 (main loop, 2026-12-28).** (a) SC-014: `tools/ci-test-shard.js` and `valgrind-nightly.yml` now pass `--durations yes` in every lane, so a green log names its cases; this settles section 3.1 of `pending-ci.md`.
+    (b) Stale text that T241 had found outside its files: `.claude/skills/code-review/SKILL.md` and the lane wiring in `specs/_architecture_/plugin-ui-patterns.md` now show `EditorWindows`. Left, because it is older and has nothing to do with windows:
+    the FX chevron section of `plugin-architecture.md` (it names `toggleFxDetail`), `CouplingMatrixView` in `membrum-plugin.md`, and what the documents say about the thread of `setParamNormalized`. (c) S27 will report Disrumpo's `band-expanded.png`
+    (the white ring on node A, repair X-DI-3): the main loop shows the user both images, and the image is made anew only after the lane.
 
 ### Expected reds, by gate
 
