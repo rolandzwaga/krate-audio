@@ -1,7 +1,7 @@
 // ==============================================================================
 // Vorago - every editor window on its own (specs/krate-demo-phase27)
 // ==============================================================================
-// Hidden until the plugin has its fix. The reports go to std::cout and not into INFO: red-run.mjs reads them line by
+// The reports go to std::cout and not into INFO: red-run.mjs reads them line by
 // line, and Catch2 wraps the lines of an INFO.
 // ==============================================================================
 
@@ -31,20 +31,20 @@ void checkPageShown(const Krate::TestSupport::EditorWindowsProbeDetail::ProbeWin
     CHECK(std::cmp_equal(Detail::pageStrip(window.frame()).getSelectedSegment(), page));
 }
 
-TEST_CASE("Vorago_EditorWindows", "[.][vorago][controller][ui][editor-windows]") {
+TEST_CASE("Vorago_EditorWindows", "[vorago][controller][ui][editor-windows]") {
     requireNoFindings(Krate::TestSupport::checkEditorWindows(editorWindowsHooks()));
 }
 
-TEST_CASE("Vorago_EditorWindowsShort", "[.][vorago][controller][ui][editor-windows][lifecycle]") {
+TEST_CASE("Vorago_EditorWindowsShort", "[vorago][controller][ui][editor-windows][lifecycle]") {
     requireNoFindings(Krate::TestSupport::checkEditorWindowsShort(editorWindowsHooks()));
 }
 
-TEST_CASE("Vorago_TwoInstances", "[.][vorago][controller][ui][editor-windows]") {
+TEST_CASE("Vorago_TwoInstances", "[vorago][controller][ui][editor-windows]") {
     requireNoFindings(Krate::TestSupport::checkTwoInstances(editorWindowsHooks()));
 }
 
 // A pick of a page changes the window in which it was made. A window that opens later starts with the last pick.
-TEST_CASE("Vorago_LastChosenSelection", "[.][vorago][controller][ui][editor-windows]") {
+TEST_CASE("Vorago_LastChosenSelection", "[vorago][controller][ui][editor-windows]") {
     using namespace Krate::TestSupport::EditorWindowsProbeDetail;
     using VoragoTest::EditorWindowsHooksDetail::pickPage;
 

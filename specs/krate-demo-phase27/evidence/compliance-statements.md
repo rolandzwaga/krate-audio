@@ -31,7 +31,7 @@ The view instances that the probe excludes (FR-043), each with its reason. The t
 
 | Plugin | Excluded instances and reasons |
 |---|---|
-| Vorago | open (T150) |
+| Vorago | `0:CViewContainer/0:CViewContainer/1:OutlineBrowserButton#9000`: the fixed face of the Presets button<br>`0:CViewContainer/0:CViewContainer/12:CheckForUpdatesButton`: the fixed face of a button<br>`0:CViewContainer/0:CViewContainer/13:VersionLabel`: the version<br>`0:CViewContainer/4:UpdateBannerView`: the notice of a newer version, for which no test sends a request<br>`1:PresetBrowserView/4:OutlineBrowserButton#1`: the fixed face of the Save button<br>`1:PresetBrowserView/5:OutlineBrowserButton#3`: the fixed face of the Import button<br>`1:PresetBrowserView/7:OutlineBrowserButton#5`: the fixed face of the Close button<br>`1:PresetBrowserView/8:CViewContainer/2:OutlineBrowserButton#10`: the fixed face of Save in the save dialog<br>`1:PresetBrowserView/8:CViewContainer/3:OutlineBrowserButton#11`: the fixed face of Cancel in the save dialog<br>`1:PresetBrowserView/9:CViewContainer/2:OutlineBrowserButton#20`: the fixed face of Delete in the delete dialog<br>`1:PresetBrowserView/9:CViewContainer/3:OutlineBrowserButton#21`: the fixed face of Cancel in the delete dialog<br>`1:PresetBrowserView/10:CViewContainer/2:OutlineBrowserButton#30`: the fixed face of Overwrite in the overwrite dialog<br>`1:PresetBrowserView/10:CViewContainer/3:OutlineBrowserButton#31`: the fixed face of Cancel in the overwrite dialog |
 | Iterum | open (T160) |
 | Gradus | open (T170) |
 | Innexus | open (T180) |

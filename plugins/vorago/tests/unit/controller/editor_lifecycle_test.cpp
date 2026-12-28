@@ -50,6 +50,7 @@
 #include "vorago_test_fixture.h"  // VoragoTest::kNumEcosystemRosterParams
 
 #include "ui/preset_browser_view.h"
+#include "ui/preset_overlays.h"
 
 #include "pluginterfaces/base/smartpointer.h"
 #include "pluginterfaces/gui/iplugview.h"
@@ -417,7 +418,8 @@ TEST_CASE("Vorago: opening the preset browser after the controller terminates wi
     Krate::TestSupport::terminateControllerWithEditorOpen(
         controller, "editor", std::string(VORAGO_RESOURCES_DIR) + "/editor.uidesc", {},
         [&controller](VSTGUI::VST3Editor* editor) {
-            const Krate::Plugins::PresetBrowserView* browser = controller.presetBrowserViewForTest();
+            const Krate::Plugins::PresetBrowserView* browser =
+                Krate::Plugins::presetBrowserIn(Krate::Plugins::frameOf(editor));
             REQUIRE(browser != nullptr);
             ::Vorago::Controller::openPresetBrowser(editor);  // the Presets button's action
             CHECK(browser->isOpen());

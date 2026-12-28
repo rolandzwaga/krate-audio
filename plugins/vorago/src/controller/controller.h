@@ -20,14 +20,18 @@
 //   - createSubController("VoragoPanel") returns VoragoPanelSubController, which
 //     routes the session-tag controls (page strip, preset button) and captures
 //     the Gravity macro views (FR-043).
-//   - The PresetBrowserView overlay is built in didOpen and dropped in willClose;
+//   - Each open editor window has its own set of views and its own page
+//     (EditorWindows, controller/editor_views.h).
+//   - The PresetBrowserView overlay is built when a window opens and closed with it;
 //     a preset save asks the processor for its getState bytes and a load runs
 //     the processor's setState (FR-070 - FR-072, R-205, state-path-audit).
 //   - IDependent observer of kResonanceAnchorModeId: the Gravity macro's label
 //     and tooltip show "inert" outside Hybrid (FR-080, FR-081). Display only.
 // ==============================================================================
 
+#include "controller/editor_views.h"
 #include "preset/preset_manager.h"
+#include "ui/editor_windows.h"
 #include "update/update_checker.h"
 #include "processor/ecosystem_frame.h"  // POD only (FR-020)
 
@@ -43,17 +47,7 @@
 
 namespace Krate::Plugins {
 class PresetBrowserView;
-class ArcKnob;
-class UpdateBannerView;
 }  // namespace Krate::Plugins
-
-namespace VSTGUI {
-class CTextLabel;  // NOLINT(cppcoreguidelines-virtual-class-destructor): VSTGUI's class, protected virtual dtor by design
-}  // namespace VSTGUI
-
-namespace Vorago::UI {
-class EcosystemView;
-}  // namespace Vorago::UI
 
 namespace Vorago {
 
@@ -114,13 +108,16 @@ public:
     DELEGATE_REFCOUNT(EditControllerEx1)
 
     // Session surface the sub-controller drives (C-5; never a ParamID, never persisted)
+    /// The page chosen last, in whichever window: a window that opens starts with it.
     [[nodiscard]] int activePage() const noexcept { return activePage_; }
-    void setActivePage(int page) noexcept;  // clamps to [0, 6]
+    /// The page that the window of @p editor shows.
+    [[nodiscard]] int pageOf(VSTGUI::VST3Editor* editor);
+    /// A pick in the window of @p editor: its page, and the page chosen last. Clamps to [0, 6].
+    void setActivePage(VSTGUI::VST3Editor* editor, int page);
     /// Opens the preset browser of @p editor's window; no-op when it is open or absent.
     static void openPresetBrowser(VSTGUI::VST3Editor* editor);
-    /// Merges the non-null arguments into the captured Gravity views.
-    void registerGravityViews(Krate::Plugins::ArcKnob* knob, VSTGUI::CTextLabel* label) noexcept;
-    void refreshGravityDisplay() noexcept;  // FR-080
+    /// Merges the non-null arguments into the captured Gravity views of the window of @p editor.
+    void registerGravityViews(VSTGUI::VST3Editor* editor, Krate::Plugins::ArcKnob* knob, VSTGUI::CTextLabel* label);
 
     // Preset load provider (FR-072, R-205, state-path-audit T5) - public for SC-023
     /// The preset-browser load: the shared single path. The stream goes to the
@@ -140,14 +137,23 @@ public:
         createPresetManager(std::move(userDir), std::move(factoryDir));
     }
     [[nodiscard]] const EcosystemFrame& cachedEcosystemFrame() const noexcept { return cachedFrame_; }
+    /// The ecosystem view of the editor that opened last; nullptr when it has closed.
     [[nodiscard]] const UI::EcosystemView* ecosystemViewForTest() const noexcept {
-        return ecosystemView_;
+        const EditorViews* const views = windows_.newest();
+        return views == nullptr ? nullptr : views->ecosystem.get();
     }
     [[nodiscard]] bool gravityDisplayInertForTest() const noexcept { return gravityInert_; }
     /// The preset browser of the editor that opened last; nullptr when it has closed.
     [[nodiscard]] const Krate::Plugins::PresetBrowserView* presetBrowserViewForTest() const;
 
 private:
+    using EditorWindows = Krate::Plugins::EditorWindows<EditorViews>;
+
+    void configureWindows();
+    /// Reads the anchor mode into gravityInert_ (FR-080).
+    void updateGravityInert();
+    void refreshGravityDisplay(EditorWindows::Window& window) const;  // FR-080
+
     /// Builds presetManager_ with its state/load providers. Empty paths keep the platform preset
     /// directories; replacePresetManagerForTest() passes temp ones.
     void createPresetManager(std::filesystem::path userDirOverride, std::filesystem::path factoryDirOverride);
@@ -158,16 +164,11 @@ private:
     EcosystemFrame cachedFrame_{};  // UI thread only (queueOpened asks for UI dispatch)
     Steinberg::Vst::DataExchangeReceiverHandler dataExchangeReceiver_{this};
 
-    // Frame-owned views; every pointer is zeroed in willClose.
-    UI::EcosystemView* ecosystemView_ = nullptr;
-    Krate::Plugins::UpdateBannerView* updateBannerView_ = nullptr;
-    VSTGUI::VST3Editor* activeEditor_ = nullptr;
-    Krate::Plugins::ArcKnob* gravityKnob_ = nullptr;
-    VSTGUI::CTextLabel* gravityLabel_ = nullptr;
-
     Steinberg::Vst::Parameter* anchorParamObserved_ = nullptr;  // non-null only while a dependent
     int activePage_ = 0;
     bool gravityInert_ = false;
+
+    EditorWindows windows_;
 };
 
 }  // namespace Vorago

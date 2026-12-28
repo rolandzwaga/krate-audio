@@ -15,7 +15,7 @@
 // It reads the RAW UIAttributes, so it also sees views made by createCustomView
 // (which the view factory never decorates):
 //   - uidesc-label="page-N" (N 0..6) on a CViewContainer -> one of the 7 pages;
-//     visible iff N == owner->activePage().
+//     visible iff N is the page of its window, owner->pageOf(editor).
 //   - session-tag="pages" on the CSegmentButton -> the page strip.
 //   - custom-view-name="PresetBrowserButton" -> the header preset button.
 //   - control tag kMacroGravityId on an ArcKnob, and uidesc-label=
@@ -25,7 +25,7 @@
 // SESSION TAGS (>= kSessionTagBase) are never ParamIDs and never reach the host:
 // valueChanged / controlBeginEdit / controlEndEdit swallow them, so a page
 // switch or a preset-button click produces zero begin/perform/end edits (SC-018).
-// The active page is controller session state only (never persisted, C-5).
+// The active page is session state of the window (never persisted, C-5).
 //
 // Page switching only toggles visibility: no resize, no view removal (FR-056).
 //
@@ -58,8 +58,8 @@ class VoragoPanelSubController : public VSTGUI::DelegationController {
 public:
     /// `parent` may be null in a headless test that constructs this directly;
     /// every delegation is null-guarded (DelegationController dereferences it
-    /// unconditionally). `editor` is the window this panel belongs to: the
-    /// Presets button opens that window's browser.
+    /// unconditionally). `editor` is the window this panel belongs to: its page,
+    /// its Gravity views, and the browser that the Presets button opens.
     VoragoPanelSubController(Vorago::Controller* owner, VSTGUI::IController* parent,
                              VSTGUI::VST3Editor* editor);
 

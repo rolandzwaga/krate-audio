@@ -10,6 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **With two editor windows open, the preset browser opens in the window you clicked** *(shared editor)* — It always opened in the window that was opened last, and once either window was closed it no longer opened in the other one.
+- **With two editor windows open, the Gravity macro shows "inert" in both** — When Resonance Anchor changed, only the window that was opened last updated the knob's tooltip and its label. The other one kept the old text.
+- **Closing one of two editor windows no longer freezes the Gravity display of the other** — Whichever window was closed, the one that stayed open no longer followed Resonance Anchor.
 
 ## [1.1.4] - 2026-12-19
 

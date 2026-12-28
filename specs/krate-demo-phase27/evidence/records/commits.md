@@ -8,3 +8,4 @@
 | 4 | 9ff56a654108ad7c52aacfb89149e4f1be67bf38 | test(shared): phase 27 step 4, the editor windows probe and the evidence scripts |
 | 6 | 57f58ad32d0d1e973314caf270408d3bcaefed2c | ci(tools): phase 27 step 6, the plugin editor windows lint and its first baseline |
 | 5a | f458478c21f697c17d024b4d4b4824c6c23c99e0 | test(plugins): phase 27 step 5a, the frame of the red runs, tick seams and getters |
+| 5 | d330a647fe1bb537473074e8b844a7cb5b648f96 | test(plugins): phase 27 step 5, the red runs of the seven plugins |

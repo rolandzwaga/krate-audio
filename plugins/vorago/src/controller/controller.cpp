@@ -112,6 +112,7 @@ tresult PLUGIN_API Controller::initialize(FUnknown* context) {
     createPresetManager({}, {});
 
     updateChecker_ = std::make_unique<Krate::Plugins::UpdateChecker>(makeVoragoUpdateConfig());
+    configureWindows();
     return kResultOk;
 }
 
@@ -134,11 +135,9 @@ void Controller::createPresetManager(std::filesystem::path userDirOverride,
 
 tresult PLUGIN_API Controller::terminate() {
     // A host that tears down without willClose must not leave this controller
-    // registered as a dependent of a parameter it is about to destroy.
-    if (anchorParamObserved_ != nullptr) {
-        anchorParamObserved_->removeDependent(this);
-        anchorParamObserved_ = nullptr;
-    }
+    // registered as a dependent of a parameter it is about to destroy: this runs
+    // lastClose.
+    windows_.terminate();
     // updateChecker_ and presetManager_ stay until the destructor: an editor a host has not
     // closed yet still polls the checker (update banner, Check for Updates button) and its
     // preset browser holds the manager, and that editor holds a reference to this
@@ -290,13 +289,14 @@ VSTGUI::CView* Controller::createCustomView(VSTGUI::UTF8StringPtr name,
     const VSTGUI::CRect viewRect(origin.x, origin.y, origin.x + size.x, origin.y + size.y);
 
     if (std::strcmp(name, "EcosystemView") == 0) {
-        ecosystemView_ = new UI::EcosystemView(viewRect, &cachedFrame_);
-        return ecosystemView_;
+        auto* ecosystem = new UI::EcosystemView(viewRect, &cachedFrame_);
+        windows_.of(editor)->ecosystem = ecosystem;
+        return ecosystem;
     }
     // The update banner, the manual check button and the version label: the shared
     // views every Krate editor carries.
     if (auto* shared = Krate::Plugins::createSharedEditorView(name, attributes, updateChecker_.get(),
-                                                              VERSION_STR, updateBannerView_)) {
+                                                              VERSION_STR, windows_.banner(editor))) {
         return shared;
     }
     // The "ZoomMenu" editor zoom dropdown (plugins/shared/src/ui/zoom_control_view.h).
@@ -321,60 +321,58 @@ VSTGUI::IController* Controller::createSubController(VSTGUI::UTF8StringPtr name,
     return new UI::VoragoPanelSubController(this, editor, editor);
 }
 
-void Controller::didOpen(VSTGUI::VST3Editor* editor) {
-    activeEditor_ = editor;
-
-    // FR-070 / FR-071: the browser overlay lives in the frame, closed until the
-    // header button opens it. R-2: its own save dialog is the save path.
-    VSTGUI::CFrame* frame = (editor != nullptr) ? editor->getFrame() : nullptr;
-    if (frame != nullptr && presetManager_ != nullptr) {
-        Krate::Plugins::addPresetBrowser(*frame, *presetManager_, makeVoragoPresetTabLabels());
-    }
-
-    // FR-081: observe the anchor mode, and show the value already current now.
-    if (anchorParamObserved_ == nullptr) {
+void Controller::configureWindows() {
+    // Field by field: GCC may report the hooks that a braced list leaves out.
+    EditorWindows::Hooks hooks;
+    hooks.created = [this](EditorWindows::Window& window) { window->page = activePage_; };
+    // FR-081: the anchor mode is observed while any window is open.
+    hooks.firstOpen = [this] {
         anchorParamObserved_ = parameters.getParameter(kResonanceAnchorModeId);
         if (anchorParamObserved_ != nullptr) {
             anchorParamObserved_->addDependent(this);
         }
-    }
-    refreshGravityDisplay();
-
-    // Start the (24 h cooldown) update check and the banner's result polling.
-    if (updateChecker_) {
-        updateChecker_->checkForUpdate(false);
-    }
-    if (updateBannerView_ != nullptr) {
-        updateBannerView_->startPolling();
-    }
+        updateGravityInert();
+    };
+    hooks.opened = [this](EditorWindows::Window& window) {
+        // FR-070 / FR-071: the browser overlay lives in the frame, closed until the
+        // header button opens it. R-2: its own save dialog is the save path.
+        if (window.frame() != nullptr && presetManager_ != nullptr) {
+            Krate::Plugins::addPresetBrowser(*window.frame(), *presetManager_, makeVoragoPresetTabLabels());
+        }
+        refreshGravityDisplay(window);
+        // The update check has a cooldown of 24 h.
+        if (updateChecker_) {
+            updateChecker_->checkForUpdate(false);
+        }
+    };
+    hooks.lastClose = [this] {
+        if (anchorParamObserved_ != nullptr) {
+            anchorParamObserved_->removeDependent(this);
+            anchorParamObserved_ = nullptr;
+        }
+    };
+    windows_.configure(std::move(hooks));
 }
 
+void Controller::didOpen(VSTGUI::VST3Editor* editor) { windows_.didOpen(editor); }
+
 void Controller::willClose(VSTGUI::VST3Editor* editor) {
-    // The dependent goes first, so no update can reach a view pointer that is
-    // about to dangle.
-    if (anchorParamObserved_ != nullptr) {
-        anchorParamObserved_->removeDependent(this);
-        anchorParamObserved_ = nullptr;
-    }
     // Unhooks the frame's keyboard hook while the frame is still alive; the frame
-    // owns and destroys the view.
+    // owns and destroys the view. Not in `closing`: the browser of a window that
+    // outlives terminate() stays usable until the window closes.
     Krate::Plugins::closePresetBrowserIn(Krate::Plugins::frameOf(editor));
-    if (updateBannerView_ != nullptr) {
-        updateBannerView_->stopPolling();
-        updateBannerView_ = nullptr;  // the frame owns and destroys it
-    }
-    ecosystemView_ = nullptr;
-    gravityKnob_ = nullptr;
-    gravityLabel_ = nullptr;
-    activeEditor_ = nullptr;
+    windows_.willClose(editor);
 }
 
 // ==============================================================================
 // Phase 13 - session surface the sub-controller drives (C-5)
 // ==============================================================================
 
-void Controller::setActivePage(int page) noexcept {
+int Controller::pageOf(VSTGUI::VST3Editor* editor) { return windows_.of(editor)->page; }
+
+void Controller::setActivePage(VSTGUI::VST3Editor* editor, int page) {
     activePage_ = std::clamp(page, 0, UI::kVoragoPageCount - 1);
+    windows_.of(editor)->page = activePage_;
 }
 
 void Controller::openPresetBrowser(VSTGUI::VST3Editor* editor) {
@@ -382,16 +380,17 @@ void Controller::openPresetBrowser(VSTGUI::VST3Editor* editor) {
 }
 
 const Krate::Plugins::PresetBrowserView* Controller::presetBrowserViewForTest() const {
-    return Krate::Plugins::presetBrowserIn(Krate::Plugins::frameOf(activeEditor_));
+    return Krate::Plugins::presetBrowserIn(Krate::Plugins::frameOf(windows_.newestEditor()));
 }
 
-void Controller::registerGravityViews(Krate::Plugins::ArcKnob* knob,
-                                      VSTGUI::CTextLabel* label) noexcept {
+void Controller::registerGravityViews(VSTGUI::VST3Editor* editor, Krate::Plugins::ArcKnob* knob,
+                                      VSTGUI::CTextLabel* label) {
+    EditorWindows::Window& window = windows_.of(editor);
     if (knob != nullptr) {
-        gravityKnob_ = knob;
+        window->gravityKnob = knob;
     }
     if (label != nullptr) {
-        gravityLabel_ = label;
+        window->gravityLabel = label;
     }
 }
 
@@ -403,22 +402,25 @@ void PLUGIN_API Controller::update(FUnknown* changedUnknown, int32 message) {
     EditControllerEx1::update(changedUnknown, message);
     if (anchorParamObserved_ != nullptr && message == IDependent::kChanged &&
         FCast<Parameter>(changedUnknown) == anchorParamObserved_) {
-        refreshGravityDisplay();
+        updateGravityInert();
+        windows_.forEach([this](EditorWindows::Window& window) { refreshGravityDisplay(window); });
     }
 }
 
-void Controller::refreshGravityDisplay() noexcept {
-    // Display only: no alpha, no mouse-enable change, no parameter write (FR-080).
+void Controller::updateGravityInert() {
     const int mode =
         indexFromNormalized(getParamNormalized(kResonanceAnchorModeId), kNumResonanceAnchorModes);
     gravityInert_ = (mode != kResonanceAnchorModeDefault);  // the default IS Hybrid
+}
 
-    if (gravityKnob_ != nullptr) {
-        gravityKnob_->setTooltipText(gravityInert_ ? kGravityInertTip : kGravityTip);
+void Controller::refreshGravityDisplay(EditorWindows::Window& window) const {
+    // Display only: no alpha, no mouse-enable change, no parameter write (FR-080).
+    if (auto* knob = window->gravityKnob.get()) {
+        knob->setTooltipText(gravityInert_ ? kGravityInertTip : kGravityTip);
     }
-    if (gravityLabel_ != nullptr) {
-        gravityLabel_->setText(gravityInert_ ? kGravityInertLabel : kGravityLabel);
-        gravityLabel_->invalid();
+    if (auto* label = window->gravityLabel.get()) {
+        label->setText(gravityInert_ ? kGravityInertLabel : kGravityLabel);
+        label->invalid();
     }
 }
 
