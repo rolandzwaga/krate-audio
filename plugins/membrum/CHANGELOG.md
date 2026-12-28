@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A host that changes parameters from a background thread no longer touches the editor from there** — After you closed one of two editor windows, or while the editor was opening, such a change was drawn at once, outside the editor's own thread. It now waits for the next refresh of the editor.
 - **An editor window that you open shows the readouts at once** — The line that says a preset could not be loaded was missing in a window that opened while it was shown.
 - **Closing the editor in the middle of a drag ends the edit** *(shared editor)* — The host was never told that the change was over.
+- **Loading two kits in quick succession no longer clicks** — When the second kit arrived within about 6 ms of the first and had a different master volume, that volume was applied in one jump to the last of the old kit's fade-out.
 
 ## [1.1.4] - 2026-12-19
 

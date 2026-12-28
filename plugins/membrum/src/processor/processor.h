@@ -516,6 +516,10 @@ private:
     /// T4.26: samples until that reset may run, once the fade's tail has left
     /// the limiter's look-ahead delay (-1 = no reset pending).
     int   limiterResetRemaining_ = -1;
+    /// Samples until the last fade that had something to fade has left the
+    /// bus limiter's look-ahead. While it runs a kit load does not snap the
+    /// master gain, although no voice sounds any more.
+    int   kitTailRemaining_ = 0;
     /// Master gain applied to the last rendered sample. T2.10 (MB-059): a new
     /// target starts a geometric ramp of kMasterGainRampSeconds (equal dB per
     /// sample) from this value, carried across block boundaries, so the gain
