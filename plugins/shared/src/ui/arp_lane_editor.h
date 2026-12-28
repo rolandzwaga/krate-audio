@@ -342,12 +342,11 @@ public:
     }
 
     void setCopyPasteCallbacks(CopyCallback copy, PasteCallback paste) override {
-        copyCallback_ = std::move(copy);
-        pasteCallback_ = std::move(paste);
+        header_.setCopyPasteCallbacks(std::move(copy), std::move(paste));
     }
 
     void setPasteEnabled(bool enabled) override {
-        pasteEnabled_ = enabled;
+        header_.setPasteEnabled(enabled);
     }
 
     void setEuclideanOverlay(int hits, int steps, int rotation,
@@ -1418,9 +1417,6 @@ private:
 
     // Phase 11c callbacks and state
     TransformCallback transformCallback_;
-    CopyCallback copyCallback_;
-    PasteCallback pasteCallback_;
-    bool pasteEnabled_ = false;
     PlayheadTrailState trailState_;
     float trailAlphas_[PlayheadTrailState::kTrailLength] = {160.0f, 100.0f, 55.0f, 25.0f};
 
