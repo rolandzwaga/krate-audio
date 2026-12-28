@@ -208,13 +208,17 @@ the wrong offset.
 
 ### Teardown discipline
 
-Every view pointer the controller caches is **raw and non-owning**, and belongs to one editor window: a host may open two
-windows of one instance. They live in `EditorViews`, one per open editor, in `Krate::Plugins::PerEditorViews views_`
-(`plugins/shared/src/ui/per_editor_views.h`); `willClose(editor)` forgets that editor's and leaves the others. A control acts
-on the editor its sub-controller was made for, never on "the" editor. The preset browser is no cached pointer at all: it is
-looked up in its frame (`plugins/shared/src/ui/preset_overlays.h`). `editorOpenCount_` is reset in `terminate()`, never in
-`willClose()`, because `willClose()` fires once per closing view. A cached pointer that outlives its frame is exactly the
-use-after-free the ASan / valgrind lanes exist to catch. Cases: `tests/unit/controller/editor_windows_test.cpp`.
+Everything the controller keeps of one editor window is an `EditorViews` (`src/controller/editor_views.h`) in
+`EditorWindows windows_` (`plugins/shared/src/ui/editor_windows.h`): a host may open two windows of one instance. Its view
+pointers are non-owning `ViewSlot`s, null from the moment VSTGUI deletes the view, and the morph slot a window shows is in
+it too. `willClose(editor)` drops that editor's set and leaves the others. A control acts on the editor its sub-controller
+was made for, never on "the" editor. The preset browser is no cached pointer at all: it is looked up in its frame
+(`plugins/shared/src/ui/preset_overlays.h`), and the controller's `willClose` closes it before it calls
+`windows_.willClose(editor)`. The processor's frame producer is told once when the first window opens and once when the
+last one closes (hooks `firstOpen` and `lastClose`), never at every close; `terminate()` calls `windows_.terminate()`
+before the base class, so that this message still goes out when a host never closed the window. A view that a lambda
+captures and that outlives its frame is a use-after-free that no lint sees: capture `window.ref()`; the ASan / valgrind
+lanes exist to catch the rest. Cases: `tests/unit/controller/editor_windows_test.cpp`.
 
 ## Presentation API (Krate Demo, `KRATE_PRESENTATION_API` builds only)
 

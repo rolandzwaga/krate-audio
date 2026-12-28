@@ -484,51 +484,36 @@ Registered as `"ArpLaneEditor"` via VSTGUI ViewCreator.
 ### Controller Wiring Pattern
 
 ```cpp
-// In controller.h:
-ArpLaneEditor* velocityLane_ = nullptr;
-ArpLaneEditor* gateLane_ = nullptr;
-ArpLaneEditor* pitchLane_ = nullptr;
-ArpLaneEditor* ratchetLane_ = nullptr;
-ArpModifierLane* modifierLane_ = nullptr;
-ArpConditionLane* conditionLane_ = nullptr;
-ArpLaneContainer* arpLaneContainer_ = nullptr;
+// In editor_views.h: one slot per view and window, null once VSTGUI deleted the view
+ViewSlot<ArpLaneEditor> velocityLane;
+ViewSlot<ArpLaneEditor> pitchLane;
+ViewSlot<ArpLaneContainer> arpLaneContainer;
 
-// In verifyView(): construct lanes with configuration
-velocityLane_ = new ArpLaneEditor(CRect(0, 0, 500, 86), nullptr, -1);
-velocityLane_->setLaneName("VEL");
-velocityLane_->setLaneType(ArpLaneType::kVelocity);
-velocityLane_->setAccentColor(CColor{208, 132, 92, 255});
-velocityLane_->setDisplayRange(0.0f, 1.0f, "1.0", "0.0");
-velocityLane_->setStepLevelBaseParamId(kArpVelocityLaneStep0Id);
-velocityLane_->setLengthParamId(kArpVelocityLaneLengthId);
-velocityLane_->setPlayheadParamId(kArpVelocityPlayheadId);
+// Where the window's views are built (`window` is the EditorWindows::Window of this editor)
+auto* velocityLane = new ArpLaneEditor(CRect(0, 0, 500, 86), nullptr, -1);
+velocityLane->setLaneName("VEL");
+velocityLane->setLaneType(ArpLaneType::kVelocity);
+velocityLane->setAccentColor(CColor{208, 132, 92, 255});
+velocityLane->setDisplayRange(0.0f, 1.0f, "1.0", "0.0");
+velocityLane->setStepLevelBaseParamId(kArpVelocityLaneStep0Id);
+velocityLane->setLengthParamId(kArpVelocityLaneLengthId);
+velocityLane->setPlayheadParamId(kArpVelocityPlayheadId);
+window->velocityLane = velocityLane;
 
-pitchLane_ = new ArpLaneEditor(CRect(0, 0, 500, 86), nullptr, -1);
-pitchLane_->setLaneName("PITCH");
-pitchLane_->setLaneType(ArpLaneType::kPitch);
-pitchLane_->setAccentColor(CColor{108, 168, 160, 255});  // Sage
-pitchLane_->setDisplayRange(-24.0f, 24.0f, "+24", "-24");
+// Add lanes to the window's container (accepts IArpLane*)
+window->arpLaneContainer->addLane(velocityLane);
 
-// Add lanes to container (accepts IArpLane*)
-arpLaneContainer_->addLane(velocityLane_);
-arpLaneContainer_->addLane(pitchLane_);
-arpLaneContainer_->addLane(modifierLane_);
-arpLaneContainer_->addLane(conditionLane_);
-
-// In setParamNormalized(): route step values
+// In setParamNormalized(): route step values to every window
 if (paramId >= kArpVelocityLaneStep0Id && paramId <= kArpVelocityLaneStep31Id) {
-    velocityLane_->setStepLevel(paramId - kArpVelocityLaneStep0Id, value);
-    velocityLane_->setDirty(true);
+    windows_.forEach([&](EditorWindows::Window& shown) {
+        if (auto* lane = shown->velocityLane.get()) {
+            lane->setStepLevel(paramId - kArpVelocityLaneStep0Id, value);
+            lane->setDirty(true);
+        }
+    });
 }
 
-// In willClose(): null all pointers
-arpLaneContainer_ = nullptr;
-velocityLane_ = nullptr;
-gateLane_ = nullptr;
-pitchLane_ = nullptr;
-ratchetLane_ = nullptr;
-modifierLane_ = nullptr;
-conditionLane_ = nullptr;
+// Nothing to null when a window closes: the slots go with the window.
 ```
 
 **Consumers:** Ruinae Arpeggiator velocity, gate, pitch, and ratchet lanes (Specs 079 + 080).

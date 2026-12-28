@@ -43,80 +43,27 @@ Steinberg::tresult PLUGIN_API Controller::setParamNormalized(
 
 ---
 
-## The CORRECT Pattern (IDependent + Deferred Updates)
+## The CORRECT Pattern (a Watcher per Editor Window)
 
-Use the `IDependent` mechanism with `UpdateHandler` for automatic thread-safe UI updates:
+UI code that follows a parameter is an `IDependent` of it. Don't write that class, and don't keep one in the controller: `Krate::Plugins::EditorWindows` makes one for each editor window and stops it when that window closes. In the `opened` hook (see "Integration in Controller"):
 
 ```cpp
-class VisibilityController : public Steinberg::FObject {
-public:
-    VisibilityController(
-        Steinberg::Vst::EditController* editController,
-        Steinberg::Vst::Parameter* timeModeParam,
-        VSTGUI::CControl* delayTimeControl)
-    : editController_(editController)
-    , timeModeParam_(timeModeParam)
-    , delayTimeControl_(delayTimeControl)
-    {
-        if (timeModeParam_) {
-            timeModeParam_->addRef();
-            timeModeParam_->addDependent(this);  // Register for notifications
-            timeModeParam_->deferUpdate();       // Trigger initial update on UI thread
-        }
-        if (delayTimeControl_) {
-            delayTimeControl_->remember();
-        }
+window.watch({getParameterObject(kTimeModeId)}, [this](EditorWindows::Window& shown, ParamID id) {
+    if (auto* control = shown->delayTimeControl.get()) {  // a ViewSlot: null once VSTGUI deleted the view
+        control->setVisible(getParamNormalized(id) < 0.5);
+        control->invalid();
     }
-
-    ~VisibilityController() override {
-        deactivate();
-        if (watchedParam_) {
-            watchedParam_->release();
-            watchedParam_ = nullptr;
-        }
-    }
-
-    // CRITICAL: Must be called BEFORE destruction
-    void deactivate() {
-        if (isActive_.exchange(false, std::memory_order_acq_rel)) {
-            if (watchedParam_) {
-                watchedParam_->removeDependent(this);
-            }
-        }
-    }
-
-    // IDependent::update - AUTOMATICALLY called on UI thread!
-    void PLUGIN_API update(Steinberg::FUnknown* changedUnknown, Steinberg::int32 message) override {
-        if (!isActive_.load(std::memory_order_acquire)) return;
-
-        if (message == IDependent::kChanged && timeModeParam_ && delayTimeControl_) {
-            float normalizedValue = timeModeParam_->getNormalized();
-            bool shouldBeVisible = (normalizedValue < 0.5f);
-
-            // SAFE: This is called on UI thread via UpdateHandler
-            delayTimeControl_->setVisible(shouldBeVisible);
-
-            if (delayTimeControl_->getFrame()) {
-                delayTimeControl_->invalid();
-            }
-        }
-    }
-
-    OBJ_METHODS(VisibilityController, FObject)
-
-private:
-    std::atomic<bool> isActive_{true};
-    Steinberg::Vst::EditController* editController_;
-    Steinberg::Vst::Parameter* timeModeParam_;
-    VSTGUI::CControl* delayTimeControl_;
-};
+});
 ```
+
+`watch` calls the function at once, so that the window shows the start value, and then at every change until the window closes. In real code: `Controller::windowOpened` of Iterum, `Controller::watchParameters` of Disrumpo.
 
 ---
 
 ## How It Works
 
-1. **Parameter Registration**: `timeModeParam_->addDependent(this)` registers for change notifications
+1. **Parameter Registration**: `window.watch` makes a `WindowWatcher` (`plugins/shared/src/ui/window_watcher.h`), which
+   calls `addDependent(this)` on each parameter that it watches
 
 2. **Synchronous delivery**: `Parameter::setNormalized` calls `FObject::changed()` on a changed value
    (`vstparameters.cpp:73-77`), which calls `UpdateHandler::triggerUpdates` (`fobject.cpp:196-202`): every
@@ -127,67 +74,145 @@ private:
    Copy button, `editParamWithNotify`) runs on the UI thread too, so `update()` runs on the UI thread.
 
 4. **Deferred delivery is explicit**: only `deferUpdate()` queues to the UpdateHandler's deferred list, delivered on a
-   later `triggerDeferedUpdates`; `VisibilityController`'s constructor uses it for its first update
-   (`visibility_controller.h:56`). Since `update()` runs on the UI thread either way, `setVisible()` is safe.
+   later `triggerDeferedUpdates`. `watch` does not use it for the start value: it would notify every other dependent
+   too, so also the other windows.
 
 ---
 
 ## Integration in Controller
 
+A host may open two editor windows of one plugin instance, and both share the controller. So the controller never knows "the" editor. It has one window member, `Krate::Plugins::EditorWindows` (`plugins/shared/src/ui/editor_windows.h`), which holds one set of `EditorViews` per window.
+
+| Lives | What |
+|-------|------|
+| Once per controller, a plain member | Parameters, state mirrors, processor data, the clipboard, "the value chosen last" |
+| Once per window, in `EditorViews` or held by `EditorWindows` | View pointers (`ViewSlot`), the selection and the page, overlays, the update banner, watchers, listeners |
+| Never shared between two instances | Anything that can change: no mutable `static` or global |
+
+The worked example is Vorago (`plugins/vorago/src/controller/`), shortened:
+
 ```cpp
-// In controller.h
-class Controller : public Steinberg::Vst::EditControllerEx1,
-                   public VSTGUI::VST3EditorDelegate {
-private:
-    Steinberg::IPtr<Steinberg::FObject> digitalVisibilityController_;
-    Steinberg::IPtr<Steinberg::FObject> pingPongVisibilityController_;
+// editor_views.h - what the controller keeps of one editor window
+struct EditorViews {
+    Krate::Plugins::ViewSlot<UI::EcosystemView> ecosystem;  // null from the moment VSTGUI deletes the view
+    Krate::Plugins::ViewSlot<Krate::Plugins::ArcKnob> gravityKnob;
+    Krate::Plugins::ViewSlot<VSTGUI::CTextLabel> gravityLabel;
+
+    int page = 0;  // the page that this window shows
 };
 
-// In controller.cpp - didOpen()
-void Controller::didOpen(VSTGUI::VST3Editor* editor) {
-    activeEditor_ = editor;
+// controller.h, private members
+using EditorWindows = Krate::Plugins::EditorWindows<EditorViews>;
 
-    if (editor) {
-        if (auto* frame = editor->getFrame()) {
-            auto findControl = [frame](int32_t tag) -> VSTGUI::CControl* {
-                // ... traversal code ...
-            };
+EcosystemFrame cachedFrame_{};                              // processor data: once, shown by every window
+Steinberg::Vst::Parameter* anchorParamObserved_ = nullptr;  // non-null only while a dependent
+int activePage_ = 0;                                        // the page chosen last: a new window starts with it
+bool gravityInert_ = false;
 
-            // Create visibility controllers
-            if (auto* digitalDelayTime = findControl(kDigitalDelayTimeId)) {
-                if (auto* digitalTimeMode = getParameterObject(kDigitalTimeModeId)) {
-                    digitalVisibilityController_ = new VisibilityController(
-                        this, digitalTimeMode, digitalDelayTime);
-                }
-            }
+EditorWindows windows_;
+```
+
+```cpp
+// controller.cpp - the hooks are the only place with window logic; initialize() calls this
+void Controller::configureWindows() {
+    EditorWindows::Hooks hooks;
+    hooks.created = [this](EditorWindows::Window& window) { window->page = activePage_; };
+    hooks.firstOpen = [this] {  // 0 -> 1 windows
+        anchorParamObserved_ = parameters.getParameter(kResonanceAnchorModeId);
+        if (anchorParamObserved_ != nullptr) {
+            anchorParamObserved_->addDependent(this);
         }
+        updateGravityInert();
+    };
+    hooks.opened = [this](EditorWindows::Window& window) {  // every window: its overlays and the present state
+        if (window.frame() != nullptr && presetManager_ != nullptr) {
+            Krate::Plugins::addPresetBrowser(*window.frame(), *presetManager_, makeVoragoPresetTabLabels());
+        }
+        refreshGravityDisplay(window);
+        if (updateChecker_) {
+            updateChecker_->checkForUpdate(false);
+        }
+    };
+    hooks.lastClose = [this] {  // 1 -> 0 windows, never at every close
+        if (anchorParamObserved_ != nullptr) {
+            anchorParamObserved_->removeDependent(this);
+            anchorParamObserved_ = nullptr;
+        }
+    };
+    windows_.configure(std::move(hooks));
+}
+
+void Controller::didOpen(VSTGUI::VST3Editor* editor) { windows_.didOpen(editor); }
+
+void Controller::willClose(VSTGUI::VST3Editor* editor) {
+    Krate::Plugins::closePresetBrowserIn(Krate::Plugins::frameOf(editor));  // looked up in the frame, never cached
+    windows_.willClose(editor);
+}
+
+tresult PLUGIN_API Controller::terminate() {
+    windows_.terminate();  // a host may never have called willClose
+    return EditControllerEx1::terminate();
+}
+
+// Views are made for one editor, so they go into the set of that editor
+VSTGUI::CView* Controller::createCustomView(VSTGUI::UTF8StringPtr name, const VSTGUI::UIAttributes& attributes,
+                                            const VSTGUI::IUIDescription*, VSTGUI::VST3Editor* editor) {
+    // ... viewRect from the attributes ...
+    if (std::strcmp(name, "EcosystemView") == 0) {
+        auto* ecosystem = new UI::EcosystemView(viewRect, &cachedFrame_);
+        windows_.of(editor)->ecosystem = ecosystem;
+        return ecosystem;
+    }
+    return Krate::Plugins::createSharedEditorView(name, attributes, updateChecker_.get(), VERSION_STR,
+                                                  windows_.banner(editor));
+}
+
+// A click acts on one window. The sub-controller got its editor in createSubController and names it here
+void Controller::setActivePage(VSTGUI::VST3Editor* editor, int page) {
+    activePage_ = std::clamp(page, 0, UI::kVoragoPageCount - 1);
+    windows_.of(editor)->page = activePage_;
+}
+
+// A parameter reaches every window
+void PLUGIN_API Controller::update(FUnknown* changedUnknown, int32 message) {
+    EditControllerEx1::update(changedUnknown, message);
+    if (anchorParamObserved_ != nullptr && message == IDependent::kChanged &&
+        FCast<Parameter>(changedUnknown) == anchorParamObserved_) {
+        updateGravityInert();
+        windows_.forEach([this](EditorWindows::Window& window) { refreshGravityDisplay(window); });
     }
 }
 
-// In controller.cpp - willClose()
-void Controller::willClose(VSTGUI::VST3Editor* editor) {
-    (void)editor;
-
-    // PHASE 1: Deactivate ALL controllers FIRST
-    deactivateController(digitalVisibilityController_);
-    deactivateController(pingPongVisibilityController_);
-
-    // PHASE 2: Clear the editor pointer
-    activeEditor_ = nullptr;
-
-    // PHASE 3: Destroy controllers
-    digitalVisibilityController_ = nullptr;
-    pingPongVisibilityController_ = nullptr;
-}
-
-static void deactivateController(Steinberg::IPtr<Steinberg::FObject>& controller) {
-    if (controller) {
-        if (auto* vc = dynamic_cast<VisibilityController*>(controller.get())) {
-            vc->deactivate();
-        }
+void Controller::refreshGravityDisplay(EditorWindows::Window& window) const {
+    if (auto* label = window->gravityLabel.get()) {
+        label->setText(gravityInert_ ? kGravityInertLabel : kGravityLabel);
+        label->invalid();
     }
 }
 ```
+
+Vorago derives one value from the parameter (`gravityInert_`), so the controller itself is the dependent, once for all windows. When only views follow the parameter, `window.watch` in `opened` is shorter.
+
+**Which window:**
+
+| Cause | Reaches | How |
+|-------|---------|-----|
+| A click | The window of its control | `windows_.of(editor)` with the editor that the view was made for, or `windows_.windowOf(control)` |
+| A parameter | Every window | `window.watch`, or `windows_.forEach` in `update()` |
+| A state load | Every window | `const auto hidden = windows_.hideFrames();` around the load, then `forEach` |
+| Processor data | Every window | `hooks.tick` takes it once, `hooks.tickWindow` shows it in each window; `hooks.tickIntervalMs` sets the one timer |
+
+`newest()` and `newestEditor()` are for presentation code and `...ForTest` functions only.
+
+**The closure rule.** A function that a view or a timer keeps must not capture a `Window` or a view: VSTGUI can still call it after `willClose`. It captures `window.ref()`, whose `get()` is null then (Disrumpo's Presets button):
+
+```cpp
+return new Krate::Plugins::OutlineActionButton(rect, "Presets", [ref = windows_.of(editor).ref()] {
+    if (const auto* window = ref.get()) Krate::Plugins::openPresetBrowserIn(window->frame());
+});
+```
+
+The functions of `watch` and `listen` need no `ref`: they get their window as an argument, and are stopped when it closes.
 
 ---
 
@@ -198,34 +223,38 @@ static void deactivateController(Steinberg::IPtr<Steinberg::FObject>& controller
 The `deferUpdate()` mechanism queues updates to be delivered later. If the editor closes before the update fires, the callback invokes on a **destroyed object**.
 
 **The Dangerous Sequence:**
-1. `VisibilityController` constructor calls `deferUpdate()` → update is queued
+1. Something calls `deferUpdate()` on a watched parameter → update is queued
 2. User closes editor quickly (before update fires)
-3. `willClose()` destroys the VisibilityController
-4. Destructor calls `removeDependent(this)` → **TOO LATE**
-5. The queued update fires → calls `update()` on destroyed object → **CRASH**
+3. The watcher is destroyed, and only its destructor calls `removeDependent(this)` → **TOO LATE**
+4. The queued update fires → calls `update()` on destroyed object → **CRASH**
 
 ### The Solution
 
-Call `removeDependent()` in `deactivate()`, not the destructor:
+Call `removeDependent()` in `deactivate()`, before anything is released, and deliver nothing after it. `WindowWatcher` does both, and `EditorWindows` calls it at the close:
 
 ```cpp
-void deactivate() {
-    // Use exchange to ensure we only do this once (idempotent)
-    if (isActive_.exchange(false, std::memory_order_acq_rel)) {
-        if (watchedParam_) {
-            watchedParam_->removeDependent(this);  // Stop updates BEFORE destruction
-        }
-    }
+void deactivate() noexcept override {
+    if (!active_)
+        return;
+    active_ = false;  // update() tests it first
+    for (const auto& parameter : watched_)
+        parameter->removeDependent(this);
 }
 ```
 
+Parameter logic of your own that must run once for all windows derives from `Krate::Plugins::ParameterLogic`, follows the same rule, and is handed over in the `firstOpen` hook: `windows_.keepWhileOpen(Steinberg::owned(new NodeSelectionController(...)))` (Disrumpo). Use `Steinberg::owned`: an `IPtr` that is assigned a raw `new` adds a second reference that nobody releases.
+
 ### willClose() Order of Operations
 
-| Phase | Action | Effect |
-|-------|--------|--------|
-| 1 | `deactivate()` | Removes dependent, stops receiving updates |
-| 2 | `activeEditor_ = nullptr` | Any in-flight update safely returns early |
-| 3 | Destroy controllers | Object destroyed, no race condition |
+`EditorWindows::willClose(editor)` does this for the set of that editor only, while the frame and its views still live (`VST3Editor::close` calls the delegate first). A controller does no part of it by hand.
+
+| Step | Action | Effect |
+|------|--------|--------|
+| 1 | Every control of the window that is being edited ends its edit | The host hears the end of a drag that the close cut off |
+| 2 | Hook `closing(window)` | The plugin's own work on the views, for example the end of a gesture |
+| 3 | The banner stops polling; the watchers are deactivated, then released; the listeners let go of their controls | Nothing calls for this window any more |
+| 4 | The set goes, with its slots and its selection | Every `WindowRef` to it is null |
+| 5 | Only at the last window: the timer stops, the kept `ParameterLogic` is deactivated and released, hook `lastClose` | The window that stays open keeps its timer and its data |
 
 ---
 
@@ -267,13 +296,15 @@ class MyContainer : public CViewContainer {
 | Unregister keyboard hook from frame | Yes | Frame outlives us |
 | Delete objects we own directly | Yes | We created them, we destroy them |
 | Stop timers we own | Yes | Timer is not a child view |
-| Set `activeEditor_ = nullptr` | Yes | Raw pointer, no method calls |
+| Null a raw pointer of our own | Yes | No method calls |
 
 ---
 
 ## Testing Thread Safety
 
-To verify your implementation is safe:
+Every plugin calls the editor windows probe (`tests/test_helpers/editor_windows_probe.h`) from three cases: `checkEditorWindows`, `checkEditorWindowsShort` (tag `[lifecycle]`, for the slow runs) and `checkTwoInstances`. It opens two windows of one instance, or two instances, and compares each window with a controller that got the same events and only ever had one. Run them with `node tools/run-gate.js --filter '[editor-windows]' <plugin>_tests`. `tools/lint-plugin-editor-windows.js` checks the source.
+
+Beyond that, to verify your implementation is safe:
 
 1. **Rapid Open/Close Test**: Open editor, immediately close (< 100ms), repeat 50+ times
 2. **Close During Mode Switch**: Change a visibility-controlling parameter, immediately close editor
@@ -286,13 +317,14 @@ To verify your implementation is safe:
 
 ---
 
-## Summary: IDependent Lifecycle Rules
+## Summary: Editor Window Rules
 
-1. **Constructor**: Call `addDependent()` and optionally `deferUpdate()` for initial sync
-2. **deactivate()**: Call `removeDependent()` here, not in destructor
-3. **willClose()**: Call `deactivate()` on ALL controllers BEFORE destroying them
-4. **Destructor**: Only release references, deactivation already done
-5. **update()**: Check `isActive_` first, then check for valid editor
+1. **One window member**: `EditorWindows<EditorViews> windows_`; `didOpen()`, `willClose()` and `terminate()` forward to it
+2. **View pointers**: a `ViewSlot` in `EditorViews`, tested before use; never a raw pointer in the controller
+3. **Parameters**: `window.watch(...)` in the `opened` hook; logic for all windows goes to `keepWhileOpen(...)`
+4. **Own `ParameterLogic`**: `removeDependent()` in `deactivate()`, not in the destructor
+5. **Functions kept by a view or a timer**: capture `window.ref()`
+6. **Start and stop**: `firstOpen` and `lastClose`, never at every open or close
 
 ---
 

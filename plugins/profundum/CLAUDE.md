@@ -112,9 +112,10 @@ Auto-loads when working under `plugins/profundum/`. Root `CLAUDE.md` still appli
     (`IDataExchangeReceiver`) caches the newest frame on the UI thread with or without an open editor. **The spectrum
     is empty in a host with neither DataExchange nor a run loop** (for example a bare test harness); this is documented,
     not worked around.
-  - **Sync timer:** while an editor is open, a VSTGUI `CVSTGUITimer` with period `kEditorSyncIntervalMs = 100` refreshes
-    the views; it skips a tick while a gesture is open and is stopped in `willClose` / `terminate`. It is separate from
-    the processor's 50 ms SDK timer.
+  - **Sync timer:** the tick of `windows_` (`Krate::Plugins::EditorWindows`, `plugins/shared/src/ui/editor_windows.h`),
+    period `kEditorSyncIntervalMs = 100`, one timer from the first editor window to the last close. Its `tick` hook sends
+    one `kMsgRequestSync`, whatever the number of windows, and the processor's replies refresh the views of every window.
+    A tick is skipped while a gesture is open. It is separate from the processor's 50 ms SDK timer.
   - **Zoom** (`specs/ui-zoom/`, rulings R6-R9): the shared editor zoom, five steps 100-200 %, remembered per computer
     (never a parameter, never in the state). Two shared, untagged `ZoomSegments` (header, ending at x 894, and SETTINGS)
     and the SDK right-click "UI Zoom" menu: `Controller::configureEditorZoom` (called by `createView` and by the tests'

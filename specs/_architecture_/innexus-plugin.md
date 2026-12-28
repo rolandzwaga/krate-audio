@@ -598,7 +598,7 @@ The Innexus display data pipeline uses `IMessage` for processor-to-controller co
 
 1. **Processor** populates a `DisplayData` struct at the end of each `process()` call and sends it via `allocateMessage()`/`sendMessage()` with message ID `"InnexusDisplayData"`.
 2. **Controller** receives the message in `notify()`, deserializes the binary payload via `memcpy` into `cachedDisplayData_`.
-3. **Timer** (`CVSTGUITimer`, 30ms interval, started in `didOpen()`, stopped in `willClose()`) fires `onDisplayTimerFired()`, which distributes the cached data to all custom views via their `updateData()` methods and triggers `setDirty(true)` for VSTGUI redraw.
+3. **Tick** (30ms, `hooks.tickIntervalMs` of `windows_`, a `Krate::Plugins::EditorWindows`: one timer from the first editor window to the last close). `onDisplayTimerFired()` only takes the newest data, once for all windows, and raises `displayRevision_`. `showDisplayData(window)` then shows it in each window that has an older revision, via the `updateData()` methods of its custom views.
 4. **Frame counter** (`DisplayData::frameCounter`) prevents redundant view updates when no new analysis frames have arrived.
 
 ### DisplayData
@@ -629,7 +629,7 @@ struct DisplayData
 ```
 
 **When to use:**
-- Any new custom view that needs real-time data from the processor should add fields to this struct and consume them in `onDisplayTimerFired()`.
+- Any new custom view that needs real-time data from the processor should add fields to this struct and a `ViewSlot` to `EditorViews`, and consume the fields in `showDisplayData(window)`.
 - The struct is `memcpy`-safe (POD). No pointers, no strings, no virtual functions.
 
 ---
@@ -836,17 +836,17 @@ The Controller extends `EditControllerEx1` and `VST3EditorDelegate` to provide:
 - `createView()`: Returns `VST3Editor` with `editor.uidesc`
 - `createCustomView()`: Instantiates the 5 custom views by `custom-view-name` attribute
 - `createSubController()`: Instantiates `ModulatorSubController` for `"ModulatorController"` sub-controller name
-- `didOpen()`: Starts 30ms `CVSTGUITimer` for display data polling
-- `willClose()`: Stops timer, nulls all custom view observation pointers
+- `didOpen()`, `willClose()`: Forward to `windows_` (`Krate::Plugins::EditorWindows<EditorViews>`), which owns the views of each window and the 30ms tick; `configureWindows()` gives it the hooks
 - `notify()`: Receives `"InnexusDisplayData"` messages from Processor, deserializes into `cachedDisplayData_`
-- `onDisplayTimerFired()`: Distributes cached display data to all custom views
+- `onDisplayTimerFired()`: Takes the newest display data, once per tick
+- `showDisplayData(window)`: Gives the cached display data to the custom views of one window
 
-**Observation pointer pattern:** The controller holds raw pointers to custom views (VSTGUI owns the view lifetime). These are set in `createCustomView()` and nulled in `willClose()` to prevent dangling pointer access.
+**Observation pointer pattern:** VSTGUI owns the views. The controller keeps a `Krate::Plugins::ViewSlot` to each, in the `EditorViews` (`editor_views.h`) of the window it belongs to. The slots are set in `createCustomView()` and `verifyView()`, and each is null from the moment VSTGUI deletes its view.
 
 ### Key Design Patterns
 
 - **IMessage + 30ms timer**: Canonical real-time display data update strategy for Innexus. Processor sends binary `DisplayData` via IMessage; controller caches it and distributes to views at ~33fps via timer callback. This avoids any audio thread blocking.
-- **Frame counter deduplication**: `DisplayData::frameCounter` is checked in `onDisplayTimerFired()` to skip redundant view updates when no new analysis frames have arrived since the last timer tick.
+- **Frame counter deduplication**: `DisplayData::frameCounter` is checked in `onDisplayTimerFired()`: without a new analysis frame since the last tick `displayRevision_` stays as it is, and no window updates its views.
 - **Template + sub-controller reuse**: Single modulator template in `editor.uidesc` instantiated twice with `ModulatorSubController` handling parameter tag remapping. Eliminates UI layout duplication.
 - **Vector-drawn shared components**: All standard controls use `Krate::Plugins::ArcKnob`, `ToggleButton`, `ActionButton`, `BipolarSlider`, and `FieldsetContainer` from `plugins/shared/src/ui/`. No bitmap assets required.
 - **Fixed 800x600 layout**: Innexus editor size is fixed at 800x600 pixels, defined in `editor.uidesc`.

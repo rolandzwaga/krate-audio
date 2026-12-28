@@ -361,13 +361,13 @@ IController* Controller::createSubController(
 {
     if (UTF8StringView(name) == "BandController")
     {
-        return new BandSubController(bandInstanceCounter_++, this);
+        return new BandSubController(windows_.of(editor)->bandInstances++, this);
     }
     return nullptr;
 }
 ```
 
-**IMPORTANT:** `createSubController()` is called once per template instantiation, in document order. The counter-based approach works because VSTGUI creates views top-to-bottom as they appear in the XML. Reset the counter in `willClose()` if the editor can be reopened.
+**IMPORTANT:** `createSubController()` is called once per template instantiation, in document order. The counter-based approach works because VSTGUI creates views top-to-bottom as they appear in the XML. Keep the counter in the set of the window (`int bandInstances = 0;` in `EditorViews`, see [THREAD-SAFETY.md](THREAD-SAFETY.md)), as Innexus does with `modInstanceCounter`: every window then starts at 0, also when it opens beside another one or after a close. A counter in the controller goes on counting in the second window and gives it bands that do not exist.
 
 ### How Tag Remapping Works
 
