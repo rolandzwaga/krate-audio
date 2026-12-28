@@ -38,6 +38,7 @@ krate_plugin_core(profundum_core
     # Controller (UI Thread)
     src/controller/controller.h
     src/controller/controller.cpp
+    src/controller/editor_views.h
 
     # UI (Phase 12)
     src/ui/harmonic_bar_view.h

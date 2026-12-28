@@ -154,13 +154,13 @@ void ProfundumPanelSubController::collectContainer(VSTGUI::CView* view, const VS
             for (std::size_t i = 0; i < kPageLabels.size(); ++i) {
                 if (*label == kPageLabels[i]) {
                     pages_[i] = container;
-                    container->setVisible(static_cast<int>(i) == owner_->activePage());
+                    container->setVisible(static_cast<int>(i) == owner_->pageOf(editor_));
                 }
             }
             for (std::size_t i = 0; i < kTabLabels.size(); ++i) {
                 if (*label == kTabLabels[i]) {
                     tabs_[i] = container;
-                    container->setVisible(static_cast<int>(i) == owner_->activeTab());
+                    container->setVisible(static_cast<int>(i) == owner_->tabOf(editor_));
                 }
             }
         }
@@ -181,11 +181,11 @@ void ProfundumPanelSubController::collectSessionControl(VSTGUI::CControl* contro
     switch (tag) {
         case kPageStripTag:
             pageStrips_.push_back(control);
-            showIndex(control, owner_->activePage());
+            showIndex(control, owner_->pageOf(editor_));
             break;
         case kTabStripTag:
             tabStrips_.push_back(control);
-            showIndex(control, owner_->activeTab());
+            showIndex(control, owner_->tabOf(editor_));
             break;
         case kCompareMainTag:
         case kCompareAdvancedTag:
@@ -302,11 +302,11 @@ void ProfundumPanelSubController::valueChanged(VSTGUI::CControl* control) {
     }
     switch (tag) {
         case kPageStripTag:
-            owner_->setActivePage(selectedIndexOf(control));
+            owner_->setActivePage(editor_, selectedIndexOf(control));
             showSessionState();
             break;
         case kTabStripTag:
-            owner_->setActiveTab(selectedIndexOf(control));
+            owner_->setActiveTab(editor_, selectedIndexOf(control));
             showSessionState();
             break;
         case kCompareMainTag:
@@ -517,13 +517,13 @@ void ProfundumPanelSubController::applyVisibility() {
     VSTGUI::CView* area = nullptr;
     for (std::size_t i = 0; i < pages_.size(); ++i) {
         if (pages_[i] != nullptr) {
-            pages_[i]->setVisible(static_cast<int>(i) == owner_->activePage());
+            pages_[i]->setVisible(static_cast<int>(i) == owner_->pageOf(editor_));
             area = pages_[i]->getParentView();
         }
     }
     for (std::size_t i = 0; i < tabs_.size(); ++i) {
         if (tabs_[i] != nullptr) {
-            tabs_[i]->setVisible(static_cast<int>(i) == owner_->activeTab());
+            tabs_[i]->setVisible(static_cast<int>(i) == owner_->tabOf(editor_));
         }
     }
     if (area != nullptr) {
@@ -537,10 +537,10 @@ void ProfundumPanelSubController::showSessionState() {
     }
     applyVisibility();
     for (VSTGUI::CControl* control : pageStrips_) {
-        showIndex(control, owner_->activePage());
+        showIndex(control, owner_->pageOf(editor_));
     }
     for (VSTGUI::CControl* control : tabStrips_) {
-        showIndex(control, owner_->activeTab());
+        showIndex(control, owner_->tabOf(editor_));
     }
 }
 

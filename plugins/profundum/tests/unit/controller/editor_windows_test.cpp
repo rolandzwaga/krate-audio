@@ -8,6 +8,9 @@
 //
 // Every case works on the real controls of the built tree. The preset browser's cases are the shared probe's
 // (editor_lifecycle_test.cpp, Profundum_PresetBrowserPerEditor).
+//
+// The editor windows probe (specs/krate-demo-phase27) compares whole windows. Its reports go to std::cout and not into
+// INFO, because Catch2 wraps the lines of an INFO.
 // ==============================================================================
 
 #include "profundum_test_fixture.h"
@@ -34,9 +37,14 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <iostream>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
+
+// LAST on purpose: it pulls <windows.h> in on Windows.
+#include "editor_windows_hooks.h"
 
 // Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
 #ifndef KRATE_UNITY_ID
@@ -198,6 +206,131 @@ TEST_CASE("Profundum_StripsDrawTheSegmentTheyShow", "[profundum][controller][ui]
         reportCompareMode(controller, mode);
         checkCompareShown(window, mode);
     }
+}
+
+// ------------------------------------------------------------------------------
+// Every editor window on its own (specs/krate-demo-phase27)
+// ------------------------------------------------------------------------------
+
+namespace {
+
+namespace Hooks = ProfundumPluginTest::EditorWindowsHooksDetail;
+namespace Probe = Krate::TestSupport::EditorWindowsProbeDetail;
+
+constexpr int kMain = 0;
+constexpr int kAdvanced = 1;
+constexpr int kSections = 0;
+constexpr int kModulation = 1;
+constexpr int kSettings = 2;
+
+void requireNoFindings(const Krate::TestSupport::EditorWindowsReport& report) {
+    std::cout << report.text() << std::flush;
+    REQUIRE(report.findings.empty());
+}
+
+void pickPage(const Probe::ProbeWindow& window, int page) {
+    Hooks::pick(window.frame(), P::UI::kPageStripTag, static_cast<std::uint32_t>(page));
+}
+
+void pickTab(const Probe::ProbeWindow& window, int tab) {
+    Hooks::pick(window.frame(), P::UI::kTabStripTag, static_cast<std::uint32_t>(tab));
+}
+
+/// The strip has this segment as its value, and draws it as the only selected one.
+void checkSegment(const Probe::ProbeWindow& window, std::int32_t stripTag, int segment) {
+    CAPTURE(stripTag);
+    const auto& button = Hooks::sessionControl<VSTGUI::CSegmentButton>(window.frame(), stripTag);
+    CHECK(std::cmp_equal(button.getSelectedSegment(), segment));
+    CHECK(drawnSelected(button) == std::vector<std::size_t>{static_cast<std::size_t>(segment)});
+}
+
+/// The window shows this page and this tab of ADVANCED and no other, and both strips say so.
+void checkShown(const Probe::ProbeWindow& window, int page, int tab) {
+    CAPTURE(page, tab);
+    const VSTGUI::CViewContainer& root = Hooks::containerAt(window.frame(), 0);
+    CHECK(Hooks::containerAt(root, Hooks::kMainPageIndex).isVisible() == (page == kMain));
+    const VSTGUI::CViewContainer& advanced = Hooks::containerAt(root, Hooks::kAdvancedPageIndex);
+    CHECK(advanced.isVisible() == (page == kAdvanced));
+    for (std::uint32_t i = 0; i < Hooks::kNumTabs; ++i) {
+        CAPTURE(i);
+        CHECK(Hooks::containerAt(advanced, Hooks::kFirstTabIndex + i).isVisible() == std::cmp_equal(i, tab));
+    }
+    checkSegment(window, P::UI::kPageStripTag, page);
+    checkSegment(window, P::UI::kTabStripTag, tab);
+}
+
+/// A window that has just opened shows the page and the tab picked last, in whichever window. In a presentation build
+/// every window starts on MAIN / SECTIONS, and that is then the last choice.
+void checkNewWindow(const P::Controller& controller, const Probe::ProbeWindow& window, [[maybe_unused]] int page,
+                    [[maybe_unused]] int tab) {
+#if KRATE_PRESENTATION_API
+    checkShown(window, kMain, kSections);
+    CHECK(controller.activePage() == kMain);
+    CHECK(controller.activeTab() == kSections);
+#else
+    checkShown(window, page, tab);
+    CHECK(controller.activePage() == page);
+    CHECK(controller.activeTab() == tab);
+#endif
+}
+
+}  // namespace
+
+TEST_CASE("Profundum_EditorWindows", "[profundum][controller][ui][editor-windows]") {
+    requireNoFindings(Krate::TestSupport::checkEditorWindows(editorWindowsHooks()));
+}
+
+TEST_CASE("Profundum_EditorWindowsShort", "[profundum][controller][ui][editor-windows][lifecycle]") {
+    requireNoFindings(Krate::TestSupport::checkEditorWindowsShort(editorWindowsHooks()));
+}
+
+TEST_CASE("Profundum_TwoInstances", "[profundum][controller][ui][editor-windows]") {
+    requireNoFindings(Krate::TestSupport::checkTwoInstances(editorWindowsHooks()));
+}
+
+// A pick of a page or a tab changes the window in which it was made. A window that opens later starts on the last pick.
+TEST_CASE("Profundum_LastChosenSelection", "[profundum][controller][ui][editor-windows]") {
+    const Krate::TestSupport::EditorWindowsHooks hooks = editorWindowsHooks();
+    const Probe::ProbeSession session(hooks);
+    Probe::ProbeInstance instance(session);
+    const P::Controller& controller = Hooks::asProfundum(instance.controller());
+    const Probe::ProbeWindow& first = instance.open();
+    const Probe::ProbeWindow& second = instance.open();
+    instance.settle();
+    checkShown(first, kMain, kSections);
+    checkShown(second, kMain, kSections);
+
+    pickPage(first, kAdvanced);
+    pickTab(first, kModulation);
+    CHECK(controller.activePage() == kAdvanced);
+    CHECK(controller.activeTab() == kModulation);
+    checkShown(first, kAdvanced, kModulation);
+    checkShown(second, kMain, kSections);
+
+    const Probe::ProbeWindow& third = instance.open();
+    checkNewWindow(controller, third, kAdvanced, kModulation);
+    checkShown(first, kAdvanced, kModulation);
+    checkShown(second, kMain, kSections);
+
+    {
+        INFO("a tab pick keeps the page of its window, whatever page another window picked last");
+        pickPage(second, kAdvanced);
+        pickPage(first, kMain);
+        pickTab(second, kSettings);
+        checkShown(second, kAdvanced, kSettings);
+        checkShown(first, kMain, kModulation);
+    }
+    {
+        INFO("the pick made last counts, not the window that opened last");
+        checkNewWindow(controller, instance.open(), kMain, kSettings);
+        checkShown(second, kAdvanced, kSettings);
+        checkShown(first, kMain, kModulation);
+    }
+
+    pickPage(second, kAdvanced);
+    while (!instance.windows().empty())
+        instance.close(*instance.windows().back());
+    checkNewWindow(controller, instance.open(), kAdvanced, kSettings);
 }
 
 }}  // namespace KRATE_UNITY_ID

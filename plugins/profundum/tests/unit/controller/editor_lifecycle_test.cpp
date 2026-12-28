@@ -57,6 +57,7 @@
 #include "ui/harmonic_bar_view.h"
 #include "ui/morph_indicator_slider.h"  // Phase 14 T018
 #include "ui/preset_browser_view.h"  // plugins/shared/src/ui (Phase 13 T013 walker stop)
+#include "ui/preset_overlays.h"      // plugins/shared/src/ui
 #include "ui/spread_curve_view.h"
 #include "update/profundum_update_config.h"
 
@@ -556,7 +557,8 @@ TEST_CASE("Profundum: opening the preset browser after the controller terminates
     Krate::TestSupport::terminateControllerWithEditorOpen(
         controller, "editor", std::string(PROFUNDUM_RESOURCES_DIR) + "/editor.uidesc", {},
         [&controller](VSTGUI::VST3Editor* editor) {
-            const Krate::Plugins::PresetBrowserView* browser = controller.presetBrowserViewForTest();
+            const Krate::Plugins::PresetBrowserView* browser =
+                Krate::Plugins::presetBrowserIn(Krate::Plugins::frameOf(editor));
             REQUIRE(browser != nullptr);
             controller.openPresetBrowser(editor);  // the Presets button's action
             CHECK(browser->isOpen());

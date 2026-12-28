@@ -1060,8 +1060,8 @@ TEST_CASE("Profundum_UiLayout", "[profundum][ui]") {
         const double frameH = kDesignedHeight * zoom;
 
         for (const ShowState& state : kStates) {
-            ctl.setActivePage(state.page);
-            ctl.setActiveTab(state.tab);
+            ctl.setActivePage(ed.editor(), state.page);
+            ctl.setActiveTab(ed.editor(), state.tab);
             panel->showSessionState();
             const std::vector<BuiltView> tree = builtTree(ed.frame());
             const std::string where =

@@ -1,12 +1,3 @@
 { "entries": [
-  {"rule":"W1","file":"plugins/profundum/src/controller/controller.h","symbol":"Controller::EditorViews::adsrDisplay"},
-  {"rule":"W1","file":"plugins/profundum/src/controller/controller.h","symbol":"Controller::EditorViews::barViews"},
-  {"rule":"W1","file":"plugins/profundum/src/controller/controller.h","symbol":"Controller::EditorViews::morphIndicator"},
-  {"rule":"W1","file":"plugins/profundum/src/controller/controller.h","symbol":"Controller::EditorViews::ringKnobs"},
-  {"rule":"W1","file":"plugins/profundum/src/controller/controller.h","symbol":"Controller::EditorViews::spreadView"},
-  {"rule":"W1","file":"plugins/profundum/src/controller/controller.h","symbol":"Controller::EditorViews::updateBanner"},
-  {"rule":"W2","file":"plugins/profundum/src/controller/controller.h","symbol":"Controller::editorSyncTimer_"},
-  {"rule":"W3","file":"plugins/shared/src/ui/update_banner_view.h","symbol":"createSharedEditorView(bannerView)"},
-  {"rule":"W4","file":"plugins/profundum/src/controller/controller.cpp","symbol":"Controller::didOpen(editorSyncTimer_)"},
-  {"rule":"W6","file":"plugins/profundum/src/controller/controller.h","symbol":"Controller::newestEditor(newestEditor)"}
+  {"rule":"W3","file":"plugins/shared/src/ui/update_banner_view.h","symbol":"createSharedEditorView(bannerView)"}
 ] }

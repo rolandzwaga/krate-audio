@@ -148,7 +148,7 @@ public:
     void onCompareModeChanged(CompareMode m);
     /// FR-040 / FR-047: both captions and both name fields from the controller.
     void refreshCaptions();
-    /// The page and tab containers and every page and tab control from the controller's session state.
+    /// The page and tab containers and every page and tab control show the page and the tab of this window.
     void showSessionState();
 
     // ---- Test reads (SC-009, SC-018, FR-044) ----

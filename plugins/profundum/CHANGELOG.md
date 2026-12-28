@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **The Compare buttons highlight the mode that is playing** — After the mode changed they kept the highlight on the button that was lit before.
 - **Two editor windows of one Profundum both stay up to date** — Only the window opened last showed macro rings, envelope, Compare, endpoint names and the morph position as they changed; closing either window froze them in the other, and the preset browser always opened in the window opened last.
+- **Each editor window keeps its own page and tab** — With two windows of one Profundum open, picking a page or a tab in one of them could also throw it to the tab or page picked last in the other. A window that opens later still starts on the page and tab picked last.
 
 ## [1.1.4] - 2026-12-19
 

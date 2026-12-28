@@ -194,6 +194,16 @@ The rows of T130 to T136 in `EV/base-check.md` 3.3 to 3.8 bind the task that the
 37. **Rest of T220.** (a) `beginEditGesture` takes the dragged view and not the editor of plan 4.9, because `CloudView` does not know its editor; the window is found with `windowOf`. (b) `willClose` is two lines (correction 14), so with the
     Presentation API the preset browser closes before `editorClosing`. (c) `terminate()` with a window still open now sends the gate message with 0, through `lastClose`. (d) For T241: `plugins/seraphis/CLAUDE.md`, "Teardown discipline",
     names `per_editor_views.h` and `editorOpenCount_`. (e) The main loop rebuilt `seraphis_tests` with the API on and ran the group's ON command again, because the test file was edited after its first ON run.
+38. **Rest of T230, and one more repair in T240.** (a) For T241: `plugins/profundum/CLAUDE.md:115-117` ("Sync timer") describes the old timer; it is the tick of `windows_`. (b) **A window that closes in the middle of a drag leaves the edit open, in every
+    plugin** (id `X-ALL-1`). VSTGUI sends no `endEdit` from `CFrame::close` or `~CControl`, so the host never hears that the edit is over. In Profundum `openGestures_` then stays above 0, and the 100 ms sync request stops for the life of the
+    controller. T240 repairs it in `EditorWindows::willClose` (`plugins/shared/src/ui/editor_windows.h`), after the state is `Closing` and before the hook `closing`, while the views live: every `CControl` of the window's frame that `isEditing()` gets as
+    many `endEdit()` calls as it needs; its value stays. A control of another window is not touched. **Red first:** a case in `plugins/shared/tests/test_editor_windows.cpp`; `Profundum_WindowClosesDuringADrag` in Profundum's `editor_windows_test.cpp`: a press on a
+    real knob, the close, then exactly one end for the one begin at the host, and with a second window open the tick sends its request again. Look also at the shared views that keep a gesture of their own and are no editing `CControl` (`ADSRDisplay`,
+    `StepPatternEditor`, `XYMorphPad`, the arp lanes, `TapPatternEditor`, the views in `plugins/*/src` that take begin and end callbacks): write one case per kind in `shared_tests` or the plugin's tests, and where it is red, end the gesture on the same way, by
+    a `MouseCancelEvent` to the view that holds the mouse or by the view's own function; say in the notes which kinds were red. Ruinae's grid (`endGridGesture`) and Seraphis' gesture (`abandonEditGesture`) already end; their cases stay as they are.
+    **Files that join T240:** the header, its test, the views that need it with their tests, the `editor_windows_test.cpp` files, `defects.json`, `compliance-statements.md`, `test-edits.md`, and one line under `[Unreleased]` / Fixed in the changelog of every plugin
+    in which the case or the reading shows the bug. **Gate:** the header is in all nine plugins, so the group's gate runs `shared_tests` and the nine plugin suites, and `[presentation]` and `[editor-windows]` in the ON tree for Seraphis and Profundum, the two with the
+    API. T240 is commit 16; its subject names both parts.
 
 ### Expected reds, by gate
 

@@ -19,3 +19,4 @@
 | 12 (shared part) | 9c66e44d7ac743a28cf7c250389c020169376c17 | test(shared): phase 27 step 12, the editor windows probe remembers failed casts |
 | 12 | ef085d485b9fb1d894c81a941ad7a3c05d74f374 | fix(disrumpo): phase 27 step 12, Disrumpo on the shared editor windows |
 | 13 | e6bd72f42f91295746eee69fb3eb4a47cca3a349 | fix(ruinae): phase 27 step 13, Ruinae on the shared editor windows |
+| 14 | 0fc8f261586c14c83f18051ca18888e460c82c6e | fix(seraphis): phase 27 step 14, Seraphis on the shared editor windows |

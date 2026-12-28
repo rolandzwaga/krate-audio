@@ -55,7 +55,7 @@ int PresentationAdapter::selectedSegment(std::string_view group) const {
 
 void PresentationAdapter::selectSegment(std::string_view group, int segment) {
     const bool isTab = group == kAdvancedTabs;
-    controller_->showPageAndTab(isTab ? selectedSegment(kPages) : segment,
+    controller_->showPageAndTab(controller_->newestEditor(), isTab ? selectedSegment(kPages) : segment,
                                 isTab ? segment : selectedSegment(kAdvancedTabs));
 }
 
