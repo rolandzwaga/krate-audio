@@ -363,11 +363,11 @@ void addRoutes(DescriptionText& text, std::string_view name, int slots, RouteAt 
 [[nodiscard]] inline std::optional<std::string> describeSharedControl(const VSTGUI::CView& view) {
     namespace Shared = Krate::Plugins;
 
-    if (const auto* knob = dynamic_cast<const Shared::SyncableArcKnob*>(&view))
+    if (const auto* knob = viewAs<Shared::SyncableArcKnob>(view))
         return describeKnob("SyncableArcKnob", *knob).add("sync-parameter", knob->getSyncParamId()).take();
-    if (const auto* knob = dynamic_cast<const Shared::ArcKnob*>(&view))
+    if (const auto* knob = viewAs<Shared::ArcKnob>(view))
         return describeKnob("ArcKnob", *knob).take();
-    if (const auto* lane = dynamic_cast<const Shared::ArpLaneEditor*>(&view)) {
+    if (const auto* lane = viewAs<Shared::ArpLaneEditor>(view)) {
         DescriptionText text = describeSteps("ArpLaneEditor", *lane);
         addLane(text, *lane);
         return text.add("name", lane->getLaneName())
@@ -383,27 +383,27 @@ void addRoutes(DescriptionText& text, std::string_view name, int slots, RouteAt 
             .add("euclidean-rotation", lane->getEuclideanRotation())
             .take();
     }
-    if (const auto* steps = dynamic_cast<const Shared::StepPatternEditor*>(&view))
+    if (const auto* steps = viewAs<Shared::StepPatternEditor>(view))
         return describeSteps("StepPatternEditor", *steps).take();
-    if (const auto* lane = dynamic_cast<const Shared::ArpModifierLane*>(&view))
+    if (const auto* lane = viewAs<Shared::ArpModifierLane>(view))
         return describeLane("ArpModifierLane", *lane);
-    if (const auto* lane = dynamic_cast<const Shared::ArpConditionLane*>(&view))
+    if (const auto* lane = viewAs<Shared::ArpConditionLane>(view))
         return describeLane("ArpConditionLane", *lane);
-    if (const auto* lane = dynamic_cast<const Shared::ArpChordLane*>(&view))
+    if (const auto* lane = viewAs<Shared::ArpChordLane>(view))
         return describeLane("ArpChordLane", *lane);
-    if (const auto* lane = dynamic_cast<const Shared::ArpInversionLane*>(&view))
+    if (const auto* lane = viewAs<Shared::ArpInversionLane>(view))
         return describeLane("ArpInversionLane", *lane);
-    if (const auto* envelope = dynamic_cast<const Shared::ADSRDisplay*>(&view))
+    if (const auto* envelope = viewAs<Shared::ADSRDisplay>(view))
         return describeEnvelope(*envelope);
-    if (const auto* envelope = dynamic_cast<const Shared::PitchEnvelopeDisplay*>(&view))
+    if (const auto* envelope = viewAs<Shared::PitchEnvelopeDisplay>(view))
         return describePitchEnvelope(*envelope);
-    if (const auto* pad = dynamic_cast<const Shared::XYMorphPad*>(&view))
+    if (const auto* pad = viewAs<Shared::XYMorphPad>(view))
         return describeMorphPad(*pad);
-    if (const auto* toggle = dynamic_cast<const Shared::ToggleButton*>(&view))
+    if (const auto* toggle = viewAs<Shared::ToggleButton>(view))
         return describeToggle(*toggle);
-    if (const auto* segments = dynamic_cast<const Shared::IconSegmentButton*>(&view))
+    if (const auto* segments = viewAs<Shared::IconSegmentButton>(view))
         return describeIconSegments(*segments);
-    if (const auto* button = dynamic_cast<const Shared::ActionButton*>(&view)) {
+    if (const auto* button = viewAs<Shared::ActionButton>(view)) {
         return DescriptionText("ActionButton")
             .add("icon", button->getIconStyle())
             .add("color", button->getColor())
@@ -412,9 +412,9 @@ void addRoutes(DescriptionText& text, std::string_view name, int slots, RouteAt 
             .add("stroke-width", button->getStrokeWidth())
             .take();
     }
-    if (const auto* button = dynamic_cast<const Shared::OutlineBrowserButton*>(&view))
+    if (const auto* button = viewAs<Shared::OutlineBrowserButton>(view))
         return DescriptionText("OutlineBrowserButton").add("title", button->title()).take();
-    if (const auto* slider = dynamic_cast<const Shared::BipolarSlider*>(&view)) {
+    if (const auto* slider = viewAs<Shared::BipolarSlider>(view)) {
         return DescriptionText("BipolarSlider")
             .add("bipolar", slider->getBipolarValue())
             .add("fill", slider->getFillColor())
@@ -422,7 +422,7 @@ void addRoutes(DescriptionText& text, std::string_view name, int slots, RouteAt 
             .add("center", slider->getCenterTickColor())
             .take();
     }
-    if (const auto* selector = dynamic_cast<const Shared::OscillatorTypeSelector*>(&view)) {
+    if (const auto* selector = viewAs<Shared::OscillatorTypeSelector>(view)) {
         return DescriptionText("OscillatorTypeSelector")
             .add("type", selector->getCurrentIndex())
             .add("open", selector->isPopupOpen())
@@ -430,16 +430,16 @@ void addRoutes(DescriptionText& text, std::string_view name, int slots, RouteAt 
             .add("color", selector->getIdentityColor())
             .take();
     }
-    if (const auto* selector = dynamic_cast<const Shared::LfoShapeSelector*>(&view)) {
+    if (const auto* selector = viewAs<Shared::LfoShapeSelector>(view)) {
         return DescriptionText("LfoShapeSelector")
             .add("shape", selector->getCurrentIndex())
             .add("open", selector->isPopupOpen())
             .add("color", selector->getHighlightColor())
             .take();
     }
-    if (const auto* zoom = dynamic_cast<const Shared::ZoomSegmentButton*>(&view))
+    if (const auto* zoom = viewAs<Shared::ZoomSegmentButton>(view))
         return DescriptionText("ZoomSegmentButton").add("step", zoom->getSelectedSegment()).take();
-    if (const auto* zoom = dynamic_cast<const Shared::ZoomOptionMenu*>(&view))
+    if (const auto* zoom = viewAs<Shared::ZoomOptionMenu>(view))
         return DescriptionText("ZoomOptionMenu").add("step", zoom->getCurrentIndex()).take();
     return std::nullopt;
 }
@@ -448,7 +448,7 @@ void addRoutes(DescriptionText& text, std::string_view name, int slots, RouteAt 
 [[nodiscard]] inline std::optional<std::string> describeSharedDisplay(const VSTGUI::CView& view) {
     namespace Shared = Krate::Plugins;
 
-    if (const auto* fieldset = dynamic_cast<const Shared::FieldsetContainer*>(&view)) {
+    if (const auto* fieldset = viewAs<Shared::FieldsetContainer>(view)) {
         return DescriptionText("FieldsetContainer")
             .add("title", fieldset->getTitle())
             .add("color", fieldset->getColor())
@@ -458,22 +458,22 @@ void addRoutes(DescriptionText& text, std::string_view name, int slots, RouteAt 
             .add("font-size", fieldset->getTitleFontSize())
             .take();
     }
-    if (const auto* button = dynamic_cast<const Shared::OutlineButton*>(&view))  // OutlineActionButton too
+    if (const auto* button = viewAs<Shared::OutlineButton>(view))  // OutlineActionButton too
         return DescriptionText("OutlineButton").add("title", button->title()).take();
-    if (const auto* overlay = dynamic_cast<const Shared::ADSRExpandedOverlayView*>(&view))
+    if (const auto* overlay = viewAs<Shared::ADSRExpandedOverlayView>(view))
         return DescriptionText("ADSRExpandedOverlayView").add("open", overlay->isOpen()).take();
-    if (const auto* browser = dynamic_cast<const Shared::PresetBrowserView*>(&view)) {
+    if (const auto* browser = viewAs<Shared::PresetBrowserView>(view)) {
         return DescriptionText("PresetBrowserView")
             .add("open", browser->isOpen())
             .add("description", browser->descriptionTextForTest())
             .add("load-error", browser->loadErrorShownForTest())
             .take();
     }
-    if (const auto* dialog = dynamic_cast<const Shared::SavePresetDialogView*>(&view))
+    if (const auto* dialog = viewAs<Shared::SavePresetDialogView>(view))
         return DescriptionText("SavePresetDialogView").add("open", dialog->isOpen()).take();
-    if (const auto* tabs = dynamic_cast<const Shared::CategoryTabBar*>(&view))
+    if (const auto* tabs = viewAs<Shared::CategoryTabBar>(view))
         return DescriptionText("CategoryTabBar").add("selected", tabs->getSelectedTab()).take();
-    if (const auto* lanes = dynamic_cast<const Shared::ArpLaneContainer*>(&view)) {
+    if (const auto* lanes = viewAs<Shared::ArpLaneContainer>(view)) {
         return DescriptionText("ArpLaneContainer")
             .add("lanes", lanes->getLaneCount())
             .add("scroll", lanes->getScrollOffset())
@@ -481,13 +481,13 @@ void addRoutes(DescriptionText& text, std::string_view name, int slots, RouteAt 
             .add("viewport", lanes->getViewportHeight())
             .take();
     }
-    if (const auto* grid = dynamic_cast<const Shared::ModMatrixGrid*>(&view))
+    if (const auto* grid = viewAs<Shared::ModMatrixGrid>(view))
         return describeGrid(*grid);
-    if (const auto* heatmap = dynamic_cast<const Shared::ModHeatmap*>(&view))
+    if (const auto* heatmap = viewAs<Shared::ModHeatmap>(view))
         return describeHeatmap(*heatmap);
-    if (const auto* ring = dynamic_cast<const Shared::ModRingIndicator*>(&view))
+    if (const auto* ring = viewAs<Shared::ModRingIndicator>(view))
         return describeModRing(*ring);
-    if (const auto* dots = dynamic_cast<const Shared::EuclideanDotDisplay*>(&view)) {
+    if (const auto* dots = viewAs<Shared::EuclideanDotDisplay>(view)) {
         return DescriptionText("EuclideanDotDisplay")
             .add("hits", dots->getHits())
             .add("steps", dots->getSteps())
@@ -496,25 +496,25 @@ void addRoutes(DescriptionText& text, std::string_view name, int slots, RouteAt 
             .add("accent", dots->getAccentColor())
             .take();
     }
-    if (const auto* chaos = dynamic_cast<const Shared::ChaosModDisplay*>(&view)) {
+    if (const auto* chaos = viewAs<Shared::ChaosModDisplay>(view)) {
         return DescriptionText("ChaosModDisplay")
             .add("speed", chaos->getSpeed())
             .add("color", chaos->getColor())
             .take();
     }
-    if (const auto* lfo = dynamic_cast<const Shared::LfoWaveformDisplay*>(&view))
+    if (const auto* lfo = viewAs<Shared::LfoWaveformDisplay>(view))
         return DescriptionText("LfoWaveformDisplay").add("color", lfo->getColor()).take();
-    if (const auto* rungler = dynamic_cast<const Shared::RunglerDisplay*>(&view))
+    if (const auto* rungler = viewAs<Shared::RunglerDisplay>(view))
         return DescriptionText("RunglerDisplay").add("color", rungler->getColor()).take();
-    if (const auto* sampleHold = dynamic_cast<const Shared::SampleHoldDisplay*>(&view))
+    if (const auto* sampleHold = viewAs<Shared::SampleHoldDisplay>(view))
         return DescriptionText("SampleHoldDisplay").add("color", sampleHold->getColor()).take();
-    if (const auto* randomMod = dynamic_cast<const Shared::RandomModDisplay*>(&view))
+    if (const auto* randomMod = viewAs<Shared::RandomModDisplay>(view))
         return DescriptionText("RandomModDisplay").add("color", randomMod->getColor()).take();
-    if (const auto* banner = dynamic_cast<const Shared::UpdateBannerView*>(&view))
+    if (const auto* banner = viewAs<Shared::UpdateBannerView>(view))
         return DescriptionText("UpdateBannerView").add("shown", banner->isVisible()).take();
-    if (dynamic_cast<const Shared::CheckForUpdatesButton*>(&view) != nullptr)
+    if (viewAs<Shared::CheckForUpdatesButton>(view) != nullptr)
         return DescriptionText("CheckForUpdatesButton").take();
-    if (dynamic_cast<const Shared::VersionLabel*>(&view) != nullptr)
+    if (viewAs<Shared::VersionLabel>(view) != nullptr)
         return DescriptionText("VersionLabel").take();
     return std::nullopt;
 }

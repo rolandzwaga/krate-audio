@@ -64,7 +64,7 @@ void forEachPageContainer(ContainerChain& above, const Visit& visit) {
         VSTGUI::CViewContainer* below = (*it)->asViewContainer();
         if (below == nullptr)
             continue;
-        auto* container = dynamic_cast<VSTGUI::UIViewSwitchContainer*>(below);
+        auto* container = viewAs<VSTGUI::UIViewSwitchContainer>(*below);
         if (container != nullptr && !visit(*container))
             continue;
         above.push_back(below);
@@ -77,7 +77,7 @@ void forEachPageContainer(ContainerChain& above, const Visit& visit) {
 [[nodiscard]] inline VSTGUI::CControl* findPageControl(const VSTGUI::CViewContainer& parent, std::int32_t tag,
                                                        bool deep) {
     for (VSTGUI::ViewIterator it(&parent); *it != nullptr; ++it) {
-        if (auto* control = dynamic_cast<VSTGUI::CControl*>(*it)) {
+        if (auto* control = viewAs<VSTGUI::CControl>(**it)) {
             if (control->getTag() == tag)
                 return control;
         } else if (const VSTGUI::CViewContainer* below = (*it)->asViewContainer(); deep && below != nullptr) {

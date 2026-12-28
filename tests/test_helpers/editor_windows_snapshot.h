@@ -163,14 +163,14 @@ struct ViewClass {
 /// -1 for a view that is no control, and for a scrollbar: its tag is the number that CScrollView knows it by
 /// (cscrollview.h:148-149), not a parameter.
 [[nodiscard]] inline std::int32_t tagOf(const VSTGUI::CView& view) {
-    const auto* const control = dynamic_cast<const VSTGUI::CControl*>(&view);
-    if (control == nullptr || dynamic_cast<const VSTGUI::CScrollbar*>(control) != nullptr)
+    const auto* const control = viewAs<VSTGUI::CControl>(view);
+    if (control == nullptr || viewAs<VSTGUI::CScrollbar>(view) != nullptr)
         return -1;
     return control->getTag();
 }
 
 [[nodiscard]] inline std::int32_t pageOf(const VSTGUI::CView& view) {
-    const auto* const container = dynamic_cast<const VSTGUI::UIViewSwitchContainer*>(&view);
+    const auto* const container = viewAs<VSTGUI::UIViewSwitchContainer>(view);
     return container != nullptr ? container->getCurrentViewIndex() : -1;
 }
 
@@ -249,20 +249,20 @@ struct ParamDisplayText : VSTGUI::CParamDisplay {
 
 /// The text that a VSTGUI control draws; empty for any other control.
 [[nodiscard]] inline std::string textOf(VSTGUI::CControl& control) {
-    if (const auto* const menu = dynamic_cast<const VSTGUI::COptionMenu*>(&control)) {
+    if (const auto* const menu = viewAs<VSTGUI::COptionMenu>(control)) {
         const VSTGUI::CMenuItem* const entry = menu->getEntry(menu->getCurrentIndex(true));
         return entry != nullptr ? entry->getTitle().getString() : std::string();
     }
-    if (const auto* const label = dynamic_cast<const VSTGUI::CTextLabel*>(&control))
+    if (const auto* const label = viewAs<VSTGUI::CTextLabel>(control))
         return label->getText().getString();
-    if (auto* const display = dynamic_cast<VSTGUI::CParamDisplay*>(&control))
+    if (auto* const display = viewAs<VSTGUI::CParamDisplay>(control))
         return ParamDisplayText::of(*display);
-    if (const auto* const button = dynamic_cast<const VSTGUI::CTextButton*>(&control))
+    if (const auto* const button = viewAs<VSTGUI::CTextButton>(control))
         return button->getTitle().getString();
-    if (const auto* const box = dynamic_cast<const VSTGUI::CCheckBox*>(&control))
+    if (const auto* const box = viewAs<VSTGUI::CCheckBox>(control))
         return box->getTitle().getString();
     std::string names;
-    if (const auto* const segments = dynamic_cast<const VSTGUI::CSegmentButton*>(&control)) {
+    if (const auto* const segments = viewAs<VSTGUI::CSegmentButton>(control)) {
         for (const VSTGUI::CSegmentButton::Segment& segment : segments->getSegments())
             names += (names.empty() ? "" : " | ") + segment.name.getString();
     }
@@ -341,14 +341,14 @@ private:
         record.alpha = view.getAlphaValue();
         record.mouseEnabled = view.getMouseEnabled();
 
-        auto* const control = dynamic_cast<VSTGUI::CControl*>(&view);
+        auto* const control = viewAs<VSTGUI::CControl>(view);
         record.isControl = control != nullptr;
         record.value = control != nullptr ? control->getValue() : 0.0;
         record.minimum = control != nullptr ? control->getMin() : 0.0;
         record.maximum = control != nullptr ? control->getMax() : 0.0;
         record.text = control != nullptr ? textOf(*control) : std::string();
         record.menu.clear();
-        if (const auto* const menu = dynamic_cast<const VSTGUI::COptionMenu*>(control))
+        if (const auto* const menu = viewAs<VSTGUI::COptionMenu>(view))
             addMenuEntries(*menu, {}, record.menu);
         record.tooltip = tooltipOf(view);
 

@@ -61,6 +61,8 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <typeinfo>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -157,6 +159,24 @@ struct EditorWindowsReport {
 [[nodiscard]] EditorWindowsReport checkTwoInstances(const EditorWindowsHooks& hooks);
 
 namespace EditorWindowsProbeDetail {
+
+/// dynamic_cast, which remembers the classes that are no View. A snapshot asks every view for some forty classes, and
+/// each cast that fails compares the names of all bases: that was half of the time of a run. UI thread only.
+template <typename View>
+[[nodiscard]] const View* viewAs(const VSTGUI::CView& view) {
+    static std::unordered_set<const std::type_info*> others;
+    const std::type_info* const type = &typeid(view);
+    if (others.contains(type))
+        return nullptr;
+    const auto* const result = dynamic_cast<const View*>(&view);
+    if (result == nullptr)
+        others.insert(type);
+    return result;
+}
+template <typename View>
+[[nodiscard]] View* viewAs(VSTGUI::CView& view) {
+    return const_cast<View*>(viewAs<View>(std::as_const(view)));
+}
 
 /// Where and when a comparison was made: what compareSnapshots() cannot know of its findings.
 struct FindingPlace {
@@ -417,6 +437,7 @@ private:
     void learnTree(const WindowSnapshot& now) {
         tree_.clear();
         watchedOf_.assign(now.views.size(), kNoRecord);
+        std::vector<std::string> above(now.views.size());  // what the keys of the views below each one start with
         for (std::size_t i = 0; i < now.views.size(); ++i) {
             const ViewRecord& record = now.views[i];
             tree_.push_back({.parent = record.parent,
@@ -424,14 +445,15 @@ private:
                              .page = record.page,
                              .mustMove = record.mustMove,
                              .className = record.className});
-            const std::string path = viewPath(now, i);
-            const std::string key = viewKey(path);
+            const std::string start = record.parent != kNoRecord ? above[record.parent] : std::string();
+            const std::string key = start + SnapshotDetail::pathSegment(record.index, record.className, -1, -1);
+            above[i] = start + SnapshotDetail::pathSegment(record.index, record.className, record.page, -1) + '/';
             const EditorWindowsExclusion* const exclusion = exclusionOf(key);
             if (!record.mustMove && exclusion == nullptr)
                 continue;
             const auto [known, isNew] = indexOf_.try_emplace(key, watched_.size());
             if (isNew)
-                watched_.push_back({.path = path, .exclusion = exclusion, .before = record});
+                watched_.push_back({.path = viewPath(now, i), .exclusion = exclusion, .before = record});
             watchedOf_[i] = known->second;
         }
     }
