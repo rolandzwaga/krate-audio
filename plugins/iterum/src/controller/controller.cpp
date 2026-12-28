@@ -5,7 +5,7 @@
 #include "controller.h"
 #include "custom_views.h"
 #include "delay_time_sync_controller.h"
-#include "visibility_controller.h"
+#include "visibility_rules.h"
 #include "plugin_ids.h"
 #include "version.h"
 
@@ -13,8 +13,8 @@
 #include "preset/iterum_preset_config.h"
 #include "preset/preset_state_transport.h"
 #include "update/iterum_update_config.h"
-#include "ui/preset_browser_view.h"
-#include "ui/save_preset_dialog_view.h"
+#include "ui/outline_button.h"
+#include "ui/preset_overlays.h"
 #include "ui/tap_pattern_editor.h"
 #include "ui/update_banner_view.h"
 #include "ui/krate_vst3_editor.h"
@@ -31,6 +31,7 @@
 #include "vstgui/uidescription/uiviewswitchcontainer.h"
 #include "vstgui/uidescription/uiattributes.h"
 
+#include <algorithm>
 #include <vector>
 #include <atomic>
 
@@ -104,6 +105,57 @@ static void logViewHierarchy(VSTGUI::CView* view, std::ofstream& log, int depth 
             ++it;
         }
     }
+}
+
+// Debug helper to log the editor that has just opened
+static void logOpenedEditor(VSTGUI::VST3Editor* editor) {
+    char tempPath[MAX_PATH];
+    GetTempPathA(MAX_PATH, tempPath);
+    std::string logPath = std::string(tempPath) + "iterum_debug.log";
+    std::ofstream log(logPath, std::ios::app);
+
+    log << "\n========================================\n";
+    log << "=== didOpen called ===\n";
+    log << "========================================\n";
+
+    if (editor) {
+        log << "Editor pointer: OK\n";
+
+        if (auto* frame = editor->getFrame()) {
+            log << "Frame exists\n";
+            auto size = Krate::Plugins::frameDesignRect(*frame);
+            log << "Frame size (unzoomed): " << size.getWidth() << "x" << size.getHeight() << "\n";
+            log << "Frame has " << frame->getNbViews() << " child views\n";
+
+            // Log full view hierarchy
+            log << "\n--- VIEW HIERARCHY ---\n";
+            logViewHierarchy(frame, log, 0);
+
+            // Find and log Mode control (tag 2)
+            log << "\n--- MODE CONTROL SEARCH ---\n";
+            auto* modeControl = findControlByTag(frame, Iterum::kModeId);
+            if (modeControl) {
+                log << "Found Mode control at tag " << Iterum::kModeId << "\n";
+                log << "  Value: " << modeControl->getValue() << "\n";
+                log << "  ValueNormalized: " << modeControl->getValueNormalized() << "\n";
+                if (auto* optMenu = dynamic_cast<VSTGUI::COptionMenu*>(modeControl)) {
+                    log << "  Type: COptionMenu\n";
+                    log << "  Current index: " << optMenu->getCurrentIndex() << "\n";
+                    log << "  Nb entries: " << optMenu->getNbEntries() << "\n";
+                }
+            } else {
+                log << "ERROR: Mode control (tag " << Iterum::kModeId << ") NOT FOUND!\n";
+            }
+
+            log << "\n--- END OF DIDOPEN LOG ---\n";
+        } else {
+            log << "ERROR: Frame is NULL!\n";
+        }
+    } else {
+        log << "ERROR: Editor pointer is NULL!\n";
+    }
+
+    log.flush();
 }
 
 #endif
@@ -227,6 +279,10 @@ Steinberg::tresult PLUGIN_API Controller::initialize(FUnknown* context) {
     // Update checker
     updateChecker_ = std::make_unique<Krate::Plugins::UpdateChecker>(makeIterumUpdateConfig());
 
+    EditorWindows::Hooks hooks;
+    hooks.opened = [this](EditorWindows::Window& window) { windowOpened(window); };
+    windows_.configure(std::move(hooks));
+
     return Steinberg::kResultTrue;
 }
 
@@ -254,6 +310,8 @@ Steinberg::tresult PLUGIN_API Controller::notify(Steinberg::Vst::IMessage* messa
 }
 
 Steinberg::tresult PLUGIN_API Controller::terminate() {
+    // The watchers of a window that the host has not closed yet let go of their parameters first
+    windows_.terminate();
     // updateChecker_ stays until the destructor: an editor a host has not closed yet still
     // polls it (update banner, Check for Updates button), and that editor holds a reference
     // to this controller, so the destructor runs only after its views are gone
@@ -284,7 +342,8 @@ Steinberg::tresult PLUGIN_API Controller::setComponentState(
     }
 
     bulkParamLoad_ = true;  // Suppress per-param view updates during bulk load
-    FrameInvalidationGuard frameGuard(activeEditor_);  // Suppress VSTGUI invalidRect
+    // A hidden frame drops every invalidRect() of the load; the end of the guard repaints each window once
+    const auto frameGuard = windows_.hideFrames();
 
     componentStateToController(loaded, [this](Steinberg::Vst::ParamID id, double normalized) {
         setParamNormalized(id, normalized);
@@ -538,9 +597,9 @@ Steinberg::tresult PLUGIN_API Controller::setParamNormalized(
             log << "  ERROR: getParameterObject(kModeId) returned nullptr!\n";
         }
 
-        // Log the current state of the UI if editor is open
-        if (activeEditor_) {
-            if (auto* frame = activeEditor_->getFrame()) {
+        // Log the current state of the UI of each window
+        windows_.forEach([&log](EditorWindows::Window& window) {
+            if (auto* frame = window.frame()) {
                 // Find the Mode COptionMenu
                 auto* modeControl = findControlByTag(frame, kModeId);
                 if (modeControl) {
@@ -576,7 +635,7 @@ Steinberg::tresult PLUGIN_API Controller::setParamNormalized(
                     ++it;
                 }
             }
-        }
+        });
 
         log << "  Calling EditControllerEx1::setParamNormalized...\n";
         log.flush();
@@ -589,7 +648,7 @@ Steinberg::tresult PLUGIN_API Controller::setParamNormalized(
     }
 
     // Call base class - this is the ONLY thing that actually happens
-    // (the tap editor's bridge receives the change synchronously inside it, design 3.6)
+    // (each tap editor's watcher receives the change synchronously inside it, design 3.6)
     auto result = EditControllerEx1::setParamNormalized(id, value);
 
     // The Hits and Rotation readouts are counted against the current Steps (formatFreezeParam), but VST3Editor
@@ -602,8 +661,8 @@ Steinberg::tresult PLUGIN_API Controller::setParamNormalized(
         }
     }
 
-    // NOTE: Conditional visibility is handled by VisibilityController instances, and the tap pattern editor by
-    // its TapEditorParamBridge, via the IDependent mechanism (see didOpen). No view pointer is cached here.
+    // NOTE: Conditional visibility and the tap pattern editor follow through the watchers of each window (see
+    // windowOpened). No view pointer is cached here.
 
 #if defined(_DEBUG) && defined(_WIN32)
     if (id == kModeId) {
@@ -615,8 +674,8 @@ Steinberg::tresult PLUGIN_API Controller::setParamNormalized(
         log << "  Base class returned: " << (result == Steinberg::kResultTrue ? "kResultTrue" : "other") << "\n";
 
         // Log state AFTER the base class update
-        if (activeEditor_) {
-            if (auto* frame = activeEditor_->getFrame()) {
+        windows_.forEach([&log](EditorWindows::Window& window) {
+            if (auto* frame = window.frame()) {
                 auto* modeControl = findControlByTag(frame, kModeId);
                 if (modeControl) {
                     log << "  COptionMenu state AFTER update:\n";
@@ -649,7 +708,7 @@ Steinberg::tresult PLUGIN_API Controller::setParamNormalized(
                     ++it;
                 }
             }
-        }
+        });
 
         log << "=== END setParamNormalized ===\n\n";
         log.flush();
@@ -670,7 +729,8 @@ Steinberg::tresult Controller::performEdit(Steinberg::Vst::ParamID tag,
         getParamNormalized(kMultiTapTimingPatternId) >= 0.99) {
         const int newCount = static_cast<int>(2.0 + valueNormalized * 14.0 + 0.5);
         if (newCount > tapCountBeforeSet_) {
-            if (auto* view = tapEditor()) {
+            // One view only: it writes the parameters, and every window follows them
+            if (auto* view = tapEditorOfEdit(tag)) {
                 view->placeRevealedTaps(static_cast<size_t>(tapCountBeforeSet_), static_cast<size_t>(newCount));
             }
         }
@@ -703,7 +763,11 @@ VSTGUI::CView* Controller::createCustomView(
         attributes.getPointAttribute("origin", origin);
         attributes.getPointAttribute("size", size);
         VSTGUI::CRect rect(origin.x, origin.y, origin.x + size.x, origin.y + size.y);
-        return new PresetBrowserButton(rect, this);
+        return new Krate::Plugins::OutlineActionButton(rect, "Presets", [this, ref = windows_.of(editor).ref()] {
+            if (const auto* window = ref.get()) {
+                openPresetBrowser(*window);
+            }
+        });
     }
 
     // Save Preset Button (Spec 042) - Quick save shortcut
@@ -713,7 +777,11 @@ VSTGUI::CView* Controller::createCustomView(
         attributes.getPointAttribute("origin", origin);
         attributes.getPointAttribute("size", size);
         VSTGUI::CRect rect(origin.x, origin.y, origin.x + size.x, origin.y + size.y);
-        return new SavePresetButton(rect, this);
+        return new Krate::Plugins::OutlineActionButton(rect, "Save Preset", [this, ref = windows_.of(editor).ref()] {
+            if (const auto* window = ref.get()) {
+                openSavePresetDialog(*window);
+            }
+        });
     }
 
     // Copy Pattern Button (Spec 046 - User Story 4)
@@ -776,7 +844,7 @@ VSTGUI::CView* Controller::createCustomView(
         }
 
         // Every write of the view: begin / perform / end on the tap's own parameter (design 3.5). perform sets the
-        // parameter first, so the bridge reflects it at once, then tells the host.
+        // parameter first, so the watchers reflect it at once, then tells the host.
         TapEditSink sink;
         sink.begin = [this](Steinberg::Vst::ParamID paramId) { beginEdit(paramId); };
         sink.end = [this](Steinberg::Vst::ParamID paramId) { endEdit(paramId); };
@@ -798,7 +866,7 @@ VSTGUI::CView* Controller::createCustomView(
     // The update banner, the manual check button and the version label: the shared
     // views every Krate editor carries.
     if (auto* shared = Krate::Plugins::createSharedEditorView(
-            name, attributes, updateChecker_.get(), VERSION_STR, updateBannerView_)) {
+            name, attributes, updateChecker_.get(), VERSION_STR, windows_.banner(editor))) {
         return shared;
     }
 
@@ -845,10 +913,11 @@ VSTGUI::IController* Controller::createSubController(
     return nullptr;
 }
 
-void Controller::didOpen(VSTGUI::VST3Editor* editor) {
-    // Store editor reference for manual UI control
-    activeEditor_ = editor;
+void Controller::didOpen(VSTGUI::VST3Editor* editor) { windows_.didOpen(editor); }
 
+void Controller::willClose(VSTGUI::VST3Editor* editor) { windows_.willClose(editor); }
+
+void Controller::windowOpened(EditorWindows::Window& window) {
     // =========================================================================
     // Option Menu Configuration
     //
@@ -863,238 +932,58 @@ void Controller::didOpen(VSTGUI::VST3Editor* editor) {
     // Currently: Using native Windows popup for standard click behavior
     // If selection doesn't work in your host, enable the generic menu below
     // =========================================================================
-    if (editor) {
-        if (auto* frame = editor->getFrame()) {
-            if (auto* platformFrame = frame->getPlatformFrame()) {
-                // Use generic VSTGUI menu for reliable cross-host behavior
-                platformFrame->setupGenericOptionMenu(true);
-            }
-            // UIViewSwitchContainer is automatically controlled via
-            // template-switch-control="Mode" in editor.uidesc
+    if (auto* frame = window.frame()) {
+        if (auto* platformFrame = frame->getPlatformFrame()) {
+            // Use generic VSTGUI menu for reliable cross-host behavior
+            platformFrame->setupGenericOptionMenu(true);
+        }
+        // UIViewSwitchContainer is automatically controlled via
+        // template-switch-control="Mode" in editor.uidesc
 
-            // =====================================================================
-            // Conditional Visibility Controllers
-            // =====================================================================
-            // NOTE: Delay time / note value visibility is now handled by
-            // DelayTimeSyncController sub-controllers (tag swapping pattern).
-            // Only non-time-mode visibility controllers remain here.
-            // =====================================================================
+        // Each rule shows and hides its controls in this window, now and at every change
+        for (VisibilityRule& rule : visibilityRules()) {
+            auto* const watchedParam = getParameterObject(rule.parameter);
+            window.watch({watchedParam},
+                         [this, rule = std::move(rule)](const EditorWindows::Window& shown, Steinberg::Vst::ParamID id) {
+                             if (auto* itsFrame = shown.frame()) {
+                                 applyRule(*itsFrame, rule, getParamNormalized(id));
+                             }
+                         });
+        }
 
-            // Hide Age label + control when Era is "Pristine" (< 0.25)
-            // Era values: 0 = Pristine (0.0), 1 = 80s (0.5), 2 = LoFi (1.0)
-            // Show Age when Era >= 0.25 (80s or LoFi)
-            if (auto* digitalEra = getParameterObject(kDigitalEraId)) {
-                digitalAgeVisibilityController_ = new VisibilityController(
-                    &activeEditor_, digitalEra, {9902, kDigitalAgeId}, 0.25f, false);
-            }
+        // Every parameter the tap editor shows reaches it synchronously (specs/iterum-tap-editor/design.md 3.6),
+        // whoever set it (automation, host echo, preset load after its bulk phase, the view's own sink). Not now:
+        // the view got every value when it was built.
+        std::vector<Steinberg::Vst::Parameter*> watched;
+        for (Steinberg::Vst::ParamID id :
+             {kMultiTapTimingPatternId, kMultiTapSpatialPatternId, kMultiTapTapCountId, kMultiTapNoteValueId,
+              kMultiTapNoteModifierId, kMultiTapSnapDivisionId, kMultiTapCustomLengthId, kMultiTapTempoId}) {
+            watched.push_back(getParameterObject(id));
+        }
+        for (Steinberg::Vst::ParamID i = 0; i < kCustomPatternMaxTaps; ++i) {
+            watched.push_back(getParameterObject(kMultiTapCustomTime0Id + i));
+            watched.push_back(getParameterObject(kMultiTapCustomLevel0Id + i));
+        }
+        window.watch(
+            watched,
+            [this](const EditorWindows::Window& shown, Steinberg::Vst::ParamID id) { onTapEditorParamChanged(shown, id); },
+            false);
 
-            // MultiTap Note Value: Show when Pattern is Mathematical (14-18), NOT Custom (19)
-            // Patterns 14-18 need Note Value for baseTimeMs calculation.
-            // Pattern 19 (Custom) has its own editor and doesn't use Note Value.
-            // Uses range mode: show when 14/19 <= value < 19/19
-            if (auto* multitapPattern = getParameterObject(kMultiTapTimingPatternId)) {
-                multitapNoteValueVisibilityController_ = new ContainerVisibilityController(
-                    &activeEditor_, multitapPattern,
-                    kMultiTapNoteValueId,  // Find container by child control's tag (Note Value dropdown)
-                    14.0f / 19.0f, 19.0f / 19.0f);  // NOLINT(misc-redundant-expression) Range mode: patterns 14-18 only
-
-                // TAP PATTERN fieldset (design section 6): the fieldset and the editor (920) are always visible
-                // (the editor shows every pattern, read-only unless Custom); Snap (913), Length (914), their
-                // labels (922) and Reset (923) show only when pattern == Custom (index 19, normalized 1.0;
-                // pattern 18 is at 18/19 = 0.947, so the threshold 0.99 selects only 19)
-                customPatternControlsVisibilityController_ = new VisibilityController(
-                    &activeEditor_, multitapPattern,
-                    {kMultiTapSnapDivisionId, kMultiTapCustomLengthId, kMultiTapPatternEditorLabelTagId,
-                     kMultiTapResetPatternButtonTagId},
-                    0.99f, false);  // Show when pattern >= 0.99 (Custom pattern only)
-
-                // Copy Pattern button: visible when NOT Custom pattern (patterns 0-18)
-                // Button allows copying current pattern to Custom before editing
-                copyPatternButtonVisibilityController_ = new VisibilityController(
-                    &activeEditor_, multitapPattern,
-                    {kMultiTapCopyPatternButtonTagId},  // Button tag
-                    0.99f, true);  // Show when pattern < 0.99 (NOT Custom)
-            }
-
-            // =====================================================================
-            // Freeze Mode Pattern Container Visibility (Spec 069)
-            // =====================================================================
-            // Show pattern-specific containers based on FreezePatternType selection.
-            // 4 patterns: Euclidean(0), GranularScatter(1), HarmonicDrones(2), NoiseBursts(3)
-            // Normalized values: 0.0, 0.333, 0.667, 1.0
-            // Range thresholds at midpoints: 0.166, 0.5, 0.833
-            // =====================================================================
-            if (auto* patternType = getParameterObject(kFreezePatternTypeId)) {
-                // Euclidean container: visible when pattern type == 0 (value < 0.166)
-                freezeEuclideanContainerController_ = new ContainerVisibilityController(
-                    &activeEditor_, patternType,
-                    kFreezeEuclideanStepsId,  // Child control tag to find container
-                    -0.01f, 0.166f);  // Range: show when value < 0.166
-
-                // Granular Scatter container: visible when pattern type == 1 (0.166 <= value < 0.5)
-                freezeGranularContainerController_ = new ContainerVisibilityController(
-                    &activeEditor_, patternType,
-                    kFreezeGranularDensityId,  // Child control tag
-                    0.166f, 0.5f);  // Range: show when 0.166 <= value < 0.5
-
-                // Harmonic Drones container: visible when pattern type == 2 (0.5 <= value < 0.833)
-                freezeDronesContainerController_ = new ContainerVisibilityController(
-                    &activeEditor_, patternType,
-                    kFreezeDroneVoiceCountId,  // Child control tag
-                    0.5f, 0.833f);  // Range: show when 0.5 <= value < 0.833
-
-                // Noise Bursts container: visible when pattern type == 3 (value >= 0.833)
-                freezeNoiseBurstsContainerController_ = new ContainerVisibilityController(
-                    &activeEditor_, patternType,
-                    kFreezeNoiseColorId,  // Child control tag
-                    0.833f, 1.01f);  // Range: show when value >= 0.833
-            }
-
-            // =====================================================================
-            // Tap pattern editor bridge (specs/iterum-tap-editor/design.md 3.6)
-            // =====================================================================
-            // Every parameter the editor shows reaches it synchronously, whoever set it (automation, host echo,
-            // preset load after its bulk phase, the view's own sink). The view is looked up by tag each time.
-            {
-                std::vector<Steinberg::Vst::Parameter*> watched;
-                for (Steinberg::Vst::ParamID id :
-                     {kMultiTapTimingPatternId, kMultiTapSpatialPatternId, kMultiTapTapCountId, kMultiTapNoteValueId,
-                      kMultiTapNoteModifierId, kMultiTapSnapDivisionId, kMultiTapCustomLengthId, kMultiTapTempoId}) {
-                    watched.push_back(getParameterObject(id));
-                }
-                for (Steinberg::Vst::ParamID i = 0; i < kCustomPatternMaxTaps; ++i) {
-                    watched.push_back(getParameterObject(kMultiTapCustomTime0Id + i));
-                    watched.push_back(getParameterObject(kMultiTapCustomLevel0Id + i));
-                }
-                tapEditorBridge_ = Steinberg::owned(new TapEditorParamBridge(
-                    std::move(watched), [this](Steinberg::Vst::ParamID id) { onTapEditorParamChanged(id); }));
-            }
-
-            // =====================================================================
-            // Preset Browser View (Spec 042)
-            // =====================================================================
-            // Create the preset browser view as an overlay covering the full frame.
-            // The view is initially hidden and shown via openPresetBrowser().
-            // =====================================================================
-            if (presetManager_) {
-                // The editor area in unzoomed coordinates (the frame's own size is the zoomed window).
-                auto frameSize = Krate::Plugins::frameDesignRect(*frame);
-                presetBrowserView_ = new Krate::Plugins::PresetBrowserView(frameSize, presetManager_.get(), getIterumTabLabels());
-                frame->addView(presetBrowserView_);
-
-                // Save Preset Dialog - standalone dialog for quick save from main UI
-                savePresetDialogView_ = new Krate::Plugins::SavePresetDialogView(frameSize, presetManager_.get());
-                frame->addView(savePresetDialogView_);
-            }
+        // The preset browser and the save dialog of this window (Spec 042): hidden overlays over the whole editor
+        // area, opened by openPresetBrowser() / openSavePresetDialog()
+        if (presetManager_) {
+            Krate::Plugins::addPresetBrowser(*frame, *presetManager_, getIterumTabLabels());
+            Krate::Plugins::addSavePresetDialog(*frame, *presetManager_);
         }
     }
 
 #if defined(_DEBUG) && defined(_WIN32)
-    {
-        char tempPath[MAX_PATH];
-        GetTempPathA(MAX_PATH, tempPath);
-        std::string logPath = std::string(tempPath) + "iterum_debug.log";
-        std::ofstream log(logPath, std::ios::app);
-
-        log << "\n========================================\n";
-        log << "=== didOpen called ===\n";
-        log << "========================================\n";
-
-        if (editor) {
-            log << "Editor pointer: OK\n";
-
-            if (auto* frame = editor->getFrame()) {
-                log << "Frame exists\n";
-                auto size = Krate::Plugins::frameDesignRect(*frame);
-                log << "Frame size (unzoomed): " << size.getWidth() << "x" << size.getHeight() << "\n";
-                log << "Frame has " << frame->getNbViews() << " child views\n";
-
-                // Log full view hierarchy
-                log << "\n--- VIEW HIERARCHY ---\n";
-                logViewHierarchy(frame, log, 0);
-
-                // Find and log Mode control (tag 2)
-                log << "\n--- MODE CONTROL SEARCH ---\n";
-                auto* modeControl = findControlByTag(frame, kModeId);
-                if (modeControl) {
-                    log << "Found Mode control at tag " << kModeId << "\n";
-                    log << "  Value: " << modeControl->getValue() << "\n";
-                    log << "  ValueNormalized: " << modeControl->getValueNormalized() << "\n";
-                    if (auto* optMenu = dynamic_cast<VSTGUI::COptionMenu*>(modeControl)) {
-                        log << "  Type: COptionMenu\n";
-                        log << "  Current index: " << optMenu->getCurrentIndex() << "\n";
-                        log << "  Nb entries: " << optMenu->getNbEntries() << "\n";
-                    }
-                } else {
-                    log << "ERROR: Mode control (tag " << kModeId << ") NOT FOUND!\n";
-                }
-
-                log << "\n--- END OF DIDOPEN LOG ---\n";
-            } else {
-                log << "ERROR: Frame is NULL!\n";
-            }
-        } else {
-            log << "ERROR: Editor pointer is NULL!\n";
-        }
-
-        log.flush();
-    }
+    logOpenedEditor(window.editor());
 #endif
 
-    // Start update check and banner polling
+    // The update check has a cooldown of 24 h
     if (updateChecker_) {
         updateChecker_->checkForUpdate(false);
-    }
-    if (updateBannerView_) {
-        updateBannerView_->startPolling();
-    }
-}
-
-void Controller::willClose(VSTGUI::VST3Editor* editor) {
-    // Called before editor closes
-    (void)editor;
-
-    // PHASE 1: Deactivate ALL visibility controllers FIRST
-    // This ensures any in-flight or pending deferred updates will be safely ignored.
-    // The atomic isActive_ flag is checked at the very start of update().
-    // NOTE: Delay time / note value visibility controllers removed — now handled
-    // by DelayTimeSyncController sub-controllers (tag swapping pattern).
-    deactivateVisibilityController(digitalAgeVisibilityController_);
-    deactivateVisibilityController(multitapNoteValueVisibilityController_);
-    deactivateVisibilityController(customPatternControlsVisibilityController_);  // Spec 046
-    deactivateVisibilityController(copyPatternButtonVisibilityController_);  // Spec 046
-    if (tapEditorBridge_) {
-        tapEditorBridge_->deactivate();  // the tap pattern editor's parameter bridge (design 3.6)
-    }
-    // Freeze mode pattern container visibility (Spec 069)
-    deactivateVisibilityController(freezeEuclideanContainerController_);
-    deactivateVisibilityController(freezeGranularContainerController_);
-    deactivateVisibilityController(freezeDronesContainerController_);
-    deactivateVisibilityController(freezeNoiseBurstsContainerController_);
-    // PHASE 2: Clear activeEditor_ so any update() that passes the isActive check
-    // will still return early when it checks for a valid editor.
-    activeEditor_ = nullptr;
-
-    // PHASE 3: Destroy visibility controllers (removes dependents and releases refs)
-    // Now safe because: (1) isActive_ is false, (2) activeEditor_ is nullptr
-    digitalAgeVisibilityController_ = nullptr;
-    multitapNoteValueVisibilityController_ = nullptr;
-    customPatternControlsVisibilityController_ = nullptr;  // Spec 046
-    copyPatternButtonVisibilityController_ = nullptr;  // Spec 046
-    tapEditorBridge_ = nullptr;
-    // Freeze mode pattern container visibility (Spec 069)
-    freezeEuclideanContainerController_ = nullptr;
-    freezeGranularContainerController_ = nullptr;
-    freezeDronesContainerController_ = nullptr;
-    freezeNoiseBurstsContainerController_ = nullptr;
-    // Preset browser view is owned by the frame and will be cleaned up automatically
-    presetBrowserView_ = nullptr;
-    savePresetDialogView_ = nullptr;
-
-    // Stop update banner polling (view is owned by frame)
-    if (updateBannerView_) {
-        updateBannerView_->stopPolling();
-        updateBannerView_ = nullptr;
     }
 }
 
@@ -1102,36 +991,21 @@ void Controller::willClose(VSTGUI::VST3Editor* editor) {
 // Preset Browser (Spec 042)
 // ==============================================================================
 
-void Controller::openPresetBrowser() {
-    if (presetBrowserView_ && !presetBrowserView_->isOpen()) {
-        // Get current mode as subcategory string
-        std::string subcategory;
-        if (auto* modeParam = getParameterObject(kModeId)) {
-            int modeIndex = static_cast<int>(modeParam->toPlain(modeParam->getNormalized()));
-            subcategory = delayModeToSubcategory(static_cast<DelayMode>(modeIndex));
-        }
-
-        presetBrowserView_->open(subcategory);
+std::string Controller::currentModeSubcategory() {
+    auto* modeParam = getParameterObject(kModeId);
+    if (modeParam == nullptr) {
+        return {};
     }
+    const int modeIndex = static_cast<int>(modeParam->toPlain(modeParam->getNormalized()));
+    return delayModeToSubcategory(static_cast<DelayMode>(modeIndex));
 }
 
-void Controller::openSavePresetDialog() {
-    if (savePresetDialogView_ && !savePresetDialogView_->isOpen()) {
-        // Get current mode as subcategory string
-        std::string subcategory;
-        if (auto* modeParam = getParameterObject(kModeId)) {
-            int modeIndex = static_cast<int>(modeParam->toPlain(modeParam->getNormalized()));
-            subcategory = delayModeToSubcategory(static_cast<DelayMode>(modeIndex));
-        }
-
-        savePresetDialogView_->open(subcategory);
-    }
+void Controller::openPresetBrowser(const EditorWindows::Window& window) {
+    Krate::Plugins::openPresetBrowserAt(window.frame(), currentModeSubcategory());
 }
 
-void Controller::closePresetBrowser() {
-    if (presetBrowserView_ && presetBrowserView_->isOpen()) {
-        presetBrowserView_->close();
-    }
+void Controller::openSavePresetDialog(const EditorWindows::Window& window) {
+    Krate::Plugins::openSavePresetDialogIn(window.frame(), currentModeSubcategory());
 }
 
 // ==============================================================================
@@ -1172,8 +1046,8 @@ void Controller::copyCurrentPatternToCustom() {
         multiTapTempoFromNormalized(getParamNormalized(kMultiTapTempoId)));
 
     // Step 5: the n active times, the n active levels, Length, then Timing Pattern = Custom, each bracketed for
-    // the host and set on the controller. Hidden taps keep their stored values. The view follows through the
-    // bridge.
+    // the host and set on the controller. Hidden taps keep their stored values. The tap editor of each window
+    // follows through its watcher.
     for (size_t i = 0; i < copy.count; ++i) {
         editParamWithNotify(kMultiTapCustomTime0Id + static_cast<Steinberg::Vst::ParamID>(i),
                             static_cast<double>(copy.ratios[i]));
@@ -1187,34 +1061,54 @@ void Controller::copyCurrentPatternToCustom() {
     editParamWithNotify(kMultiTapTimingPatternId, 1.0);  // Custom: 19 / 19
 }
 
-void Controller::resetPatternToDefault() const {
-    // The view writes every active tap bracketed through its sink (design 3.4)
-    if (auto* view = tapEditor()) {
-        view->resetToDefault();
+void Controller::resetPatternToDefault(const VSTGUI::CView* view) {
+    // The tap editor writes every active tap bracketed through its sink (design 3.4)
+    const auto* window = windows_.windowOf(view);
+    if (auto* taps = window != nullptr ? tapEditor(*window) : nullptr) {
+        taps->resetToDefault();
     }
+}
+
+void Controller::resetPatternToDefaultForTest() {
+    resetPatternToDefault(Krate::Plugins::frameOf(windows_.newestEditor()));
 }
 
 // ==============================================================================
 // Tap pattern editor: lookup and pushes (specs/iterum-tap-editor/design.md 3.6, 5.9)
 // ==============================================================================
 
-TapPatternEditor* Controller::tapEditor() const {
-    if (!activeEditor_) {
-        return nullptr;
-    }
-    auto* frame = activeEditor_->getFrame();
-    if (!frame) {
-        return nullptr;
-    }
-    return dynamic_cast<TapPatternEditor*>(findControlByTag(frame, kMultiTapPatternEditorTagId));
+TapPatternEditor* Controller::tapEditor(const EditorWindows::Window& window) {
+    return dynamic_cast<TapPatternEditor*>(findControlByTag(window.frame(), kMultiTapPatternEditorTagId));
 }
 
-void Controller::onTapEditorParamChanged(Steinberg::Vst::ParamID id) {
+TapPatternEditor* Controller::tapEditorOfEdit(Steinberg::Vst::ParamID id) {
+    TapPatternEditor* first = nullptr;
+    TapPatternEditor* ofEdit = nullptr;
+    windows_.forEach([&](const EditorWindows::Window& window) {
+        auto* const view = tapEditor(window);
+        if (view == nullptr) {
+            return;
+        }
+        if (first == nullptr) {
+            first = view;
+        }
+        std::vector<VSTGUI::CControl*> controls;
+        window.frame()->getChildViewsOfType<VSTGUI::CControl>(controls, true);
+        if (std::any_of(controls.begin(), controls.end(), [id](const VSTGUI::CControl* control) {
+                return control->getTag() == static_cast<int32_t>(id) && control->isEditing();
+            })) {
+            ofEdit = view;
+        }
+    });
+    return ofEdit != nullptr ? ofEdit : first;
+}
+
+void Controller::onTapEditorParamChanged(const EditorWindows::Window& window, Steinberg::Vst::ParamID id) {
     // A bulk load pushes once, after the load (syncAllViews)
     if (bulkParamLoad_) {
         return;
     }
-    if (auto* view = tapEditor()) {
+    if (auto* view = tapEditor(window)) {
         pushToTapEditor(id, *view);
     }
 }
@@ -1320,9 +1214,11 @@ void Controller::editParamWithNotify(Steinberg::Vst::ParamID id, Steinberg::Vst:
 
 void Controller::syncAllViews() {
     // The tap pattern editor skipped every per-id push during the load: one full push now (design 3.6)
-    if (auto* view = tapEditor()) {
-        pushAllToTapEditor(*view);
-    }
+    windows_.forEach([this](const EditorWindows::Window& window) {
+        if (auto* view = tapEditor(window)) {
+            pushAllToTapEditor(*view);
+        }
+    });
 }
 
 } // namespace Iterum

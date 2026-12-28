@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "seraphis",
+  "pluginVersion": "1.1.3.1",
+  "title": "Load the Struck Ice preset",
+  "targetDurationMs": 5000,
+  "segments": [
+    {
+      "id": "struck_ice",
+      "title": "Struck Ice",
+      "purpose": "Load the Struck Ice preset, let it settle, then play middle C.",
+      "documentationReferences": [
+        {
+          "catalog": "preset.bells.struck_ice"
+        },
+        {
+          "manual": "bells"
+        }
+      ],
+      "startTimeMs": 0,
+      "actions": [
+        {
+          "type": "load_preset",
+          "presetId": "preset.bells.struck_ice"
+        },
+        {
+          "type": "wait",
+          "durationMs": 300
+        },
+        {
+          "type": "midi",
+          "action": "play_note",
+          "note": 60,
+          "velocity": 100,
+          "durationMs": 2500
+        },
+        {
+          "type": "wait",
+          "durationMs": 4700
+        }
+      ],
+      "narrationSegmentId": "struck_ice_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "struck_ice_voice",
+      "demoSegmentId": "struck_ice",
+      "text": "Struck Ice: an Ice body with high resonance and almost no damping.",
+      "estimatedDurationMs": 4000,
+      "references": [
+        {
+          "catalog": "preset.bells.struck_ice"
+        },
+        {
+          "manual": "bells"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "round": 1,
+  "replySha256": "1ceed2c4d58c97b65b53a8defcd9095407433ae47107a6c3119c8d8000d47266",
+  "demoSha256": "cd3de6a28528a1f64c209155077eaff564ecf796e3485c5b81eb8970715aab47",
+  "errors": 0,
+  "warnings": 0,
+  "reviewItems": 0,
+  "omittedFindings": 0,
+  "countsAreLowerBounds": false,
+  "errorRuleIds": [],
+  "warningRuleIds": [],
+  "inventedIds": 0,
+  "inventedActionTypes": 0,
+  "unsupportedBehaviour": 0,
+  "polish": false,
+  "withSentence": null,
+  "missing": [],
+  "feedback": false
+}

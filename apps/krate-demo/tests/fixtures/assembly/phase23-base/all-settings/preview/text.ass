@@ -1,0 +1,20 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 960
+PlayResY: 540
+WrapStyle: 2
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: opening_title,Segoe UI,48,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0,0,5,0,0,0,1
+Style: section_title,Segoe UI,19,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0,0,5,0,0,0,1
+Style: closing_line,Segoe UI,28,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0,0,5,0,0,0,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.00,0:00:02.48,opening_title,,0,0,0,,{\an5\pos(480,270)}Narration test
+Dialogue: 0,0:00:02.78,0:00:04.28,section_title,,0,0,0,,{\an5\pos(480,22.5)\fad(200,200)}Segment dark
+Dialogue: 0,0:00:05.88,0:00:07.38,section_title,,0,0,0,,{\an5\pos(480,22.5)\fad(200,200)}Segment bright
+Dialogue: 0,0:00:07.58,0:00:11.08,closing_line,,0,0,0,,{\an5\pos(480,228)}First closing line
+Dialogue: 0,0:00:07.58,0:00:11.08,closing_line,,0,0,0,,{\an5\pos(480,270)}Second closing line
+Dialogue: 0,0:00:07.58,0:00:11.08,closing_line,,0,0,0,,{\an5\pos(480,312)}Third closing line

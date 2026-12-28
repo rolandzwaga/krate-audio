@@ -1,0 +1,7 @@
+Filters: "KrateDemoFixture_ProfundumNotSupported"
+Randomness seeded to: 2901412393
+FIXTURE-BUNDLE F:\projects\iterum\build\krate-demo-probes\VST3\Release\Profundum.vst3
+P3-15-ROW {"adapterSupported":false,"bundle":"F:\\projects\\iterum\\build\\krate-demo-probes\\VST3\\Release\\Profundum.vst3","callThread":"test main thread (the UI thread of this process)","case":"KrateDemoFixture_ProfundumNotSupported","controllerRefCountAfterRelease":1,"controllerRefCountBeforeQuery":1,"entry":"P3-15","queryInterface":"0x80004002"}
+===============================================================================
+All tests passed (15 assertions in 1 test case)
+

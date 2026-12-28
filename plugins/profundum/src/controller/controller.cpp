@@ -30,6 +30,12 @@
 // ==============================================================================
 
 #include "controller/controller.h"
+#if KRATE_PRESENTATION_API
+// Krate Demo, Windows presentation builds only
+#include "controller/presentation_schema.h"
+#include "presentation/helper/presentation_service.h"  // plugins/shared/src
+#include "ui/presentation_adapter.h"
+#endif
 #include "parameters/component_state.h"
 
 #include "parameters/endpoint_names.h"
@@ -53,7 +59,7 @@
 #include "ui/harmonic_bar_view.h"
 #include "ui/outline_button.h"       // plugins/shared/src/ui: OutlineBrowserButton (Phase 13 FR-059)
 #include "ui/panel_sub_controller.h"
-#include "ui/preset_browser_view.h"  // plugins/shared/src/ui (Phase 13 FR-030)
+#include "ui/preset_overlays.h"  // plugins/shared/src/ui (Phase 13 FR-030)
 #include "ui/spread_curve_view.h"
 #include "ui/update_banner_view.h"  // plugins/shared/src/ui: VersionLabel, UpdateBannerView, CheckForUpdatesButton
 #include "ui/editor_zoom.h"
@@ -95,6 +101,42 @@ namespace Profundum {
 using namespace Steinberg;
 using namespace Steinberg::Vst;
 
+#if KRATE_PRESENTATION_API
+Controller::Controller()
+    : presentation_(std::make_unique<Presentation::PresentationService>(
+          presentationTable(), [this](VSTGUI::VST3Editor& editor) {
+              return std::make_unique<UI::PresentationAdapter>(*this, *editor.getFrame());
+          })) {}
+
+Controller::~Controller() = default;
+
+tresult PLUGIN_API Controller::invokePresentationOperation(const char8* operationName, const char8* request,
+                                                           int32 requestBytes, IBStream* response) {
+    return presentation_->invokeTransport(operationName, request, requestBytes, response);
+}
+
+tresult PLUGIN_API Controller::setPresentationEventReceiver(FUnknown* receiver) {
+    return presentation_->setReceiver(receiver);
+}
+
+void Controller::showPageAndTab(VSTGUI::VST3Editor* editor, int page, int tab) {
+    setActivePage(editor, page);
+    setActiveTab(editor, tab);
+    if (auto* const panel = windows_.of(editor)->panel; panel != nullptr) {
+        panel->showSessionState();
+    }
+}
+
+bool Controller::presetBrowserIsOpen() const {
+    const auto* const browser = presetBrowserViewForTest();
+    return browser != nullptr && browser->isOpen();
+}
+
+void Controller::closePresetBrowser() const {
+    Krate::Plugins::closePresetBrowserIn(Krate::Plugins::frameOf(newestEditor()));
+}
+#endif  // KRATE_PRESENTATION_API
+
 tresult PLUGIN_API Controller::initialize(FUnknown* context) {
     const tresult result = EditControllerEx1::initialize(context);
     if (result != kResultOk) {
@@ -111,6 +153,8 @@ tresult PLUGIN_API Controller::initialize(FUnknown* context) {
     registerMorphControlParams(parameters);
     registerMorphModParams(parameters);
 
+    configureWindows();
+
     // FR-050.
     createPresetManager({}, {});
     presetTabLabels_ = makeProfundumPresetTabLabels();
@@ -120,6 +164,9 @@ tresult PLUGIN_API Controller::initialize(FUnknown* context) {
     // registered defaults.
     field_ = std::make_unique<Krate::DSP::BassStereoField>();
     refreshSpreadModel();
+#if KRATE_PRESENTATION_API
+    presentation_->startService();
+#endif
     return kResultOk;
 }
 
@@ -136,7 +183,11 @@ void Controller::createPresetManager(std::filesystem::path userDirOverride,
 }
 
 tresult PLUGIN_API Controller::terminate() {
-    stopEditorSyncTimer();  // a host that tears down without willClose must not leave the timer firing
+#if KRATE_PRESENTATION_API
+    // First, while the base class still holds the component handler: a menu pick that is still fading reaches the host.
+    presentation_->stopService();
+#endif
+    windows_.terminate();  // a host that tears down without willClose must not leave the timer firing
     // updateChecker_ and presetManager_ stay until the destructor: an editor a host has not
     // closed yet still polls the checker (update banner, Check for Updates button) and its
     // preset browser holds the manager, and that editor holds a reference to this
@@ -245,21 +296,26 @@ tresult PLUGIN_API Controller::setParamNormalized(ParamID tag, ParamValue value)
         if (isAdsrParam(tag)) {
             syncAdsrDisplay(tag);
         }
-        // Phase 12 plan 4.6.4 (T026): the panel hooks, only while an editor (and so the panel) exists.
-        if (panel_ != nullptr) {
-            if (tag == kNoteGlideModeId) {
-                panel_->refreshPortamentoReadout();  // FR-035: the 412 readout re-formats with the new suffix
-            } else if (tag == kMorphAnchorModeId) {
-                panel_->refreshAnchorDimming();  // FR-044
+        // Phase 12 plan 4.6.4 (T026): the panel hooks, only while an editor (and so a panel) exists.
+        windows_.forEach([tag](EditorWindows::Window& window) {
+            if (window->panel == nullptr) {
+                return;
             }
-        }
+            if (tag == kNoteGlideModeId) {
+                window->panel->refreshPortamentoReadout();  // FR-035: the 412 readout re-formats with the new suffix
+            } else if (tag == kMorphAnchorModeId) {
+                window->panel->refreshAnchorDimming();  // FR-044
+            }
+        });
         return result;
     }
     const int before = editTargetIndex();
     const tresult result = EditControllerEx1::setParamNormalized(tag, value);
-    if (panel_ != nullptr) {
-        panel_->refreshAnchorDimming();  // FR-044: 1001 is the other half of the Hold-and-B condition
-    }
+    windows_.forEach([](EditorWindows::Window& window) {
+        if (window->panel != nullptr) {
+            window->panel->refreshAnchorDimming();  // FR-044: 1001 is the other half of the Hold-and-B condition
+        }
+    });
     if (result != kResultTrue || inStateLoad_ || editTargetIndex() == before) {
         return result;
     }
@@ -421,9 +477,11 @@ tresult PLUGIN_API Controller::notify(IMessage* message) {
         }
         compare_ = static_cast<CompareMode>(mode);
         ++compareChanges_;  // Phase 12 FR-046: one change notification per accepted message (SC-007 (b))
-        if (panel_ != nullptr) {
-            panel_->onCompareModeChanged(compare_);  // plan 4.6.3: the compare segments show the reply
-        }
+        windows_.forEach([this](EditorWindows::Window& window) {
+            if (window->panel != nullptr) {
+                window->panel->onCompareModeChanged(compare_);  // plan 4.6.3: the compare segments show the reply
+            }
+        });
         pullAwaitingReply_ = false;  // the sender reports the compare mode last: a pull reply is complete
         pullRedisplayed_ = false;
         return kResultOk;
@@ -508,16 +566,18 @@ float Controller::macroRingRange(ParamID id) noexcept {
 }
 
 void Controller::refreshMacroRings() noexcept {
-    for (std::size_t t = 0; t < ringKnobs_.size(); ++t) {
-        for (OffsetRingKnob* knob : ringKnobs_[t]) {
-            if (knob != nullptr) {
-                knob->setOffset(macroRingRange(UI::kMacroTargetParamIds[t]));
+    windows_.forEach([this](EditorWindows::Window& window) {
+        for (std::size_t t = 0; t < window->ringKnobs.size(); ++t) {
+            for (const auto& knob : window->ringKnobs[t]) {
+                if (knob != nullptr) {
+                    knob->setOffset(macroRingRange(UI::kMacroTargetParamIds[t]));
+                }
             }
         }
-    }
+    });
 }
 
-void Controller::registerRingKnob(ParamID id, OffsetRingKnob* knob) noexcept {
+void Controller::registerRingKnob(ParamID id, OffsetRingKnob* knob, VSTGUI::VST3Editor* editor) {
     const std::size_t t = macroTargetIndexOf(id);
     if (t == kNoMacroTarget) {
         return;
@@ -525,7 +585,7 @@ void Controller::registerRingKnob(ParamID id, OffsetRingKnob* knob) noexcept {
     if (knob == nullptr) {
         return;
     }
-    auto& slots = ringKnobs_[t];
+    auto& slots = windows_.of(editor)->ringKnobs[t];
     if (std::find(slots.begin(), slots.end(), knob) == slots.end()) {
         const auto slot = std::find(slots.begin(), slots.end(), nullptr);
         if (slot == slots.end()) {
@@ -537,15 +597,15 @@ void Controller::registerRingKnob(ParamID id, OffsetRingKnob* knob) noexcept {
 }
 
 // Phase 14 FR-035 (plan 4.9): the indicator shows the newest frame of the open queue, or the slider value before one.
-void Controller::registerMorphIndicator(MorphIndicatorSlider* slider) noexcept {
-    morphIndicator_ = slider;
-    if (morphIndicator_ == nullptr) {
+void Controller::registerMorphIndicator(MorphIndicatorSlider* slider, VSTGUI::VST3Editor* editor) {
+    windows_.of(editor)->morphIndicator = slider;
+    if (slider == nullptr) {
         return;
     }
     if (frameSinceOpen_) {
-        morphIndicator_->setIndicator(cachedFrame_.morphPosition);
+        slider->setIndicator(cachedFrame_.morphPosition);
     } else {
-        morphIndicator_->clearIndicator();
+        slider->clearIndicator();
     }
 }
 
@@ -612,9 +672,11 @@ void Controller::refreshSpreadModel() noexcept {
     spreadModel_.upperKneeHz = a.crossoverHz * std::exp2(Field::kUpperKneeOctaves);
     spreadModel_.wide = a.mode == Field::ImageMode::Wide;
     spreadModel_.solid = solid;
-    if (spreadView_ != nullptr) {
-        spreadView_->invalid();  // plan 4.9: the view has no timer
-    }
+    windows_.forEach([](EditorWindows::Window& window) {
+        if (window->spreadView != nullptr) {
+            window->spreadView->invalid();  // plan 4.9: the view has no timer
+        }
+    });
 }
 
 // ==============================================================================
@@ -651,8 +713,8 @@ double Controller::adsrToRegistered(ParamID id, float n) noexcept {
     return normalizedFromPlain(lawOf(row->leaf), ms);
 }
 
-void Controller::wireAdsrDisplay(Krate::Plugins::ADSRDisplay* display) {
-    adsrDisplay_ = display;
+void Controller::wireAdsrDisplay(Krate::Plugins::ADSRDisplay* display, VSTGUI::VST3Editor* editor) {
+    windows_.of(editor)->adsrDisplay = display;
     if (display == nullptr) {
         return;
     }
@@ -686,24 +748,27 @@ void Controller::wireAdsrDisplay(Krate::Plugins::ADSRDisplay* display) {
 // The display ignores a setter while it drags (adsr_display.h:200-226), so the adapter's own setParamNormalized
 // never fights the gesture.
 void Controller::syncAdsrDisplay(ParamID tag) {
-    if (adsrDisplay_ == nullptr) {
-        return;
-    }
     const SoundParamRow* row = soundRowOf(tag);
     if (row == nullptr) {
         return;
     }
     const float plain = static_cast<float>(plainFromNormalized(lawOf(row->leaf), getParamNormalized(tag)));
-    switch (tag) {
-        case kAmpAttackId: adsrDisplay_->setAttackMs(plain); break;
-        case kAmpDecayId: adsrDisplay_->setDecayMs(plain); break;
-        case kAmpSustainId: adsrDisplay_->setSustainLevel(plain); break;
-        case kAmpReleaseId: adsrDisplay_->setReleaseMs(plain); break;
-        case kAmpAttackCurveId: adsrDisplay_->setAttackCurve(plain); break;
-        case kAmpDecayCurveId: adsrDisplay_->setDecayCurve(plain); break;
-        case kAmpReleaseCurveId: adsrDisplay_->setReleaseCurve(plain); break;
-        default: break;
-    }
+    windows_.forEach([tag, plain](EditorWindows::Window& window) {
+        Krate::Plugins::ADSRDisplay* const display = window->adsrDisplay;
+        if (display == nullptr) {
+            return;
+        }
+        switch (tag) {
+            case kAmpAttackId: display->setAttackMs(plain); break;
+            case kAmpDecayId: display->setDecayMs(plain); break;
+            case kAmpSustainId: display->setSustainLevel(plain); break;
+            case kAmpReleaseId: display->setReleaseMs(plain); break;
+            case kAmpAttackCurveId: display->setAttackCurve(plain); break;
+            case kAmpDecayCurveId: display->setDecayCurve(plain); break;
+            case kAmpReleaseCurveId: display->setReleaseCurve(plain); break;
+            default: break;
+        }
+    });
 }
 
 void Controller::refreshAdsrDisplay() {
@@ -729,9 +794,11 @@ void PLUGIN_API Controller::queueOpened(DataExchangeUserContextID userContextID,
     lastBlockSize_ = blockSize;
     // Phase 14 FR-035: until this queue's first frame the morph marker sits on the slider value.
     frameSinceOpen_ = false;
-    if (morphIndicator_ != nullptr) {
-        morphIndicator_->clearIndicator();
-    }
+    windows_.forEach([](EditorWindows::Window& window) {
+        if (window->morphIndicator != nullptr) {
+            window->morphIndicator->clearIndicator();
+        }
+    });
 }
 
 void PLUGIN_API Controller::queueClosed(DataExchangeUserContextID userContextID) {
@@ -759,9 +826,11 @@ void PLUGIN_API Controller::onDataExchangeBlocksReceived(DataExchangeUserContext
     // Position parameter is never written.
     if (accepted) {
         frameSinceOpen_ = true;
-        if (morphIndicator_ != nullptr) {
-            morphIndicator_->setIndicator(cachedFrame_.morphPosition);
-        }
+        windows_.forEach([this](EditorWindows::Window& window) {
+            if (window->morphIndicator != nullptr) {
+                window->morphIndicator->setIndicator(cachedFrame_.morphPosition);
+            }
+        });
     }
 }
 
@@ -815,8 +884,12 @@ void Controller::configureEditorZoom(Krate::Plugins::KrateVST3Editor& editor) {
 // Plan 4.6.4: the open-gesture count gates the sync tick (R-6); a macro gesture keeps its highlight on (SC-009).
 tresult Controller::beginEdit(ParamID tag) {
     ++openGestures_;
-    if (panel_ != nullptr && tag >= kMacroWeightId && tag <= kMacroCleanViolentId) {
-        panel_->onMacroEdit(tag, true);
+    if (tag >= kMacroWeightId && tag <= kMacroCleanViolentId) {
+        windows_.forEach([tag](EditorWindows::Window& window) {
+            if (window->panel != nullptr) {
+                window->panel->onMacroEdit(tag, true);
+            }
+        });
     }
     return EditControllerEx1::beginEdit(tag);
 }
@@ -832,8 +905,12 @@ tresult Controller::endEdit(ParamID tag) {
     if (openGestures_ > 0) {
         --openGestures_;
     }
-    if (panel_ != nullptr && tag >= kMacroWeightId && tag <= kMacroCleanViolentId) {
-        panel_->onMacroEdit(tag, false);
+    if (tag >= kMacroWeightId && tag <= kMacroCleanViolentId) {
+        windows_.forEach([tag](EditorWindows::Window& window) {
+            if (window->panel != nullptr) {
+                window->panel->onMacroEdit(tag, false);
+            }
+        });
     }
     return EditControllerEx1::endEdit(tag);
 }
@@ -856,18 +933,12 @@ VSTGUI::CView* Controller::createCustomView(VSTGUI::UTF8StringPtr name, const VS
         const std::string* variantName = attributes.getAttributeValue("bar-variant");
         const auto variant = (variantName != nullptr && *variantName == "core") ? UI::HarmonicBarView::Variant::Core
                                                                                  : UI::HarmonicBarView::Variant::Main;
-        auto* view = new UI::HarmonicBarView(viewRect, &cachedFrame_, variant);
-        for (UI::HarmonicBarView*& slot : barViews_) {
-            if (slot == nullptr) {
-                slot = view;
-                break;
-            }
-        }
-        return view;
+        return new UI::HarmonicBarView(viewRect, &cachedFrame_, variant);
     }
     if (std::strcmp(name, "SpreadCurveView") == 0) {
-        spreadView_ = new UI::SpreadCurveView(viewRect, &spreadModel_);
-        return spreadView_;
+        auto* view = new UI::SpreadCurveView(viewRect, &spreadModel_);
+        windows_.of(editor)->spreadView = view;
+        return view;
     }
     if (std::strcmp(name, "PresetBrowserButton") == 0) {
         // Phase 13 FR-059: the shared outline button; the panel sub-controller gives it its session tag and
@@ -877,7 +948,7 @@ VSTGUI::CView* Controller::createCustomView(VSTGUI::UTF8StringPtr name, const VS
     // The update banner, the manual check button and the version label (FR-059 amendment, VERSION_STR from
     // version.json): the shared views every Krate editor carries.
     if (auto* shared = Krate::Plugins::createSharedEditorView(name, attributes, updateChecker_.get(), VERSION_STR,
-                                                              updateBannerView_)) {
+                                                              windows_.banner(editor))) {
         return shared;
     }
     // The two editor zoom controls (header and SETTINGS; specs/ui-zoom R6-R9).
@@ -894,62 +965,70 @@ VSTGUI::IController* Controller::createSubController(VSTGUI::UTF8StringPtr name,
         return nullptr;
     }
     // Owned by the template root view (uidescription.cpp:741-755); it registers itself from its verifyView.
-    return new UI::ProfundumPanelSubController(this, editor);
+    return new UI::ProfundumPanelSubController(this, editor, editor);
 }
 
-void Controller::didOpen(VSTGUI::VST3Editor* editor) {
-    activeEditor_ = editor;
-    // Phase 13 FR-030 (Vorago controller.cpp:383-392): the browser overlay lives in the frame, closed until the
-    // header button opens it; its own save dialog is the save path.
-    VSTGUI::CFrame* frame = (editor != nullptr) ? editor->getFrame() : nullptr;
-    if (frame != nullptr && presetManager_ != nullptr && presetBrowserView_ == nullptr) {
-        presetBrowserView_ = new Krate::Plugins::PresetBrowserView(Krate::Plugins::frameDesignRect(*frame),
-                                                                   presetManager_.get(), presetTabLabels_);
-        frame->addView(presetBrowserView_);
-    }
+void Controller::configureWindows() {
+    // Field by field: GCC may report the hooks that a braced list leaves out.
+    EditorWindows::Hooks hooks;
+    hooks.created = [this](EditorWindows::Window& window) {
+        window->page = activePage_;
+        window->tab = activeTab_;
+    };
     // The zoom is the shared editor zoom (createView, configureEditorZoom): the editor opened at the remembered step.
-    // Plan 4.6.7 (D-10): the editor-side sync timer, open editor only (FR-090).
-    stopEditorSyncTimer();
-    editorSyncTimer_ = VSTGUI::owned(new VSTGUI::CVSTGUITimer(
-        [this](VSTGUI::CVSTGUITimer* /*timer*/) { onEditorSyncTick(); }, kEditorSyncIntervalMs, true));
-    // Plan 4.6.2 step 4.
-    refreshMacroRings();
-    refreshSpreadModel();
-    refreshEndpointCaptions();
-    if (panel_ != nullptr) {
-        panel_->refreshAnchorDimming();
-    }
-    // Start the (24 h cooldown) update check and the banner's result polling.
-    if (updateChecker_) {
-        updateChecker_->checkForUpdate(false);
-    }
-    if (updateBannerView_ != nullptr) {
-        updateBannerView_->startPolling();
-    }
+    hooks.opened = [this](EditorWindows::Window& window) {
+        // Phase 13 FR-030: the browser overlay lives in the frame, closed until the header button opens it; its own
+        // save dialog is the save path.
+        if (window.frame() != nullptr && presetManager_ != nullptr) {
+            Krate::Plugins::addPresetBrowser(*window.frame(), *presetManager_, presetTabLabels_);
+        }
+        // Plan 4.6.2 step 4.
+        refreshMacroRings();
+        refreshSpreadModel();
+        refreshEndpointCaptions();
+        if (window->panel != nullptr) {
+            window->panel->refreshAnchorDimming();
+        }
+        // The update check has a cooldown of 24 h.
+        if (updateChecker_) {
+            updateChecker_->checkForUpdate(false);
+        }
+#if KRATE_PRESENTATION_API
+        if (window.frame() != nullptr) {
+            // DS7: every editor starts on MAIN / SECTIONS, also beside another one that shows a different page.
+            showPageAndTab(window.editor(), 0, 0);
+            presentation_->editorOpened(window.editor());  // last: the page and the tree are complete
+        }
+#endif
+    };
+#if KRATE_PRESENTATION_API
+    hooks.closing = [this](EditorWindows::Window& window) {
+        presentation_->editorClosing(window.editor());  // first: the frame and the menus are still alive
+        if (window.editor() == windows_.newestEditor()) {
+            // DS7: the next editor starts on MAIN / SECTIONS, also when the service is already stopped.
+            activePage_ = 0;
+            activeTab_ = 0;
+        }
+    };
+#endif
+    // Plan 4.6.7 (D-10): one pull per tick, while a window is open (FR-090). R-6: a tick during a gesture would
+    // re-display a mirror that may lag the newest performEdit by a block, so it is skipped.
+    hooks.tick = [this] {
+        if (openGestures_ == 0) {
+            static_cast<void>(sendMessageID(kMsgRequestSync));
+        }
+    };
+    hooks.tickIntervalMs = kEditorSyncIntervalMs;
+    windows_.configure(std::move(hooks));
 }
 
-void Controller::willClose(VSTGUI::VST3Editor* /*editor*/) {
-    // Phase 13 FR-030 (Vorago controller.cpp:411-418): close() unhooks the frame's keyboard hook while the frame is
-    // still alive; the frame owns and destroys the view.
-    if (presetBrowserView_ != nullptr) {
-        if (presetBrowserView_->isOpen()) {
-            presetBrowserView_->close();
-        }
-        presetBrowserView_ = nullptr;
-    }
-    if (updateBannerView_ != nullptr) {
-        updateBannerView_->stopPolling();
-        updateBannerView_ = nullptr;  // the frame owns and destroys it
-    }
-    stopEditorSyncTimer();
-    // FR-091: every raw view pointer goes before the tree is destroyed.
-    clearRingKnobs();
-    wireAdsrDisplay(nullptr);
-    barViews_.fill(nullptr);
-    spreadView_ = nullptr;
-    panel_ = nullptr;
-    morphIndicator_ = nullptr;
-    activeEditor_ = nullptr;
+void Controller::didOpen(VSTGUI::VST3Editor* editor) { windows_.didOpen(editor); }
+
+void Controller::willClose(VSTGUI::VST3Editor* editor) {
+    // Unhooks the frame's keyboard hook while the frame is still alive; the frame owns and destroys the view. Not in
+    // `closing`: the browser of a window that outlives terminate() stays usable until the window closes.
+    Krate::Plugins::closePresetBrowserIn(Krate::Plugins::frameOf(editor));
+    windows_.willClose(editor);
 }
 
 // R8 (specs/ui-zoom/plan.md section 7.9): the editor's own zoom menu offers the shared steps (vst3editor.cpp:867-883);
@@ -961,55 +1040,41 @@ void Controller::onZoomChanged(VSTGUI::VST3Editor* editor, double newZoom) {
     }
 }
 
-void Controller::setActivePage(int page) noexcept {
+void Controller::setActivePage(VSTGUI::VST3Editor* editor, int page) {
     activePage_ = std::clamp(page, 0, kNumPages - 1);
+    windows_.of(editor)->page = activePage_;
 }
 
-void Controller::setActiveTab(int tab) noexcept {
+void Controller::setActiveTab(VSTGUI::VST3Editor* editor, int tab) {
     activeTab_ = std::clamp(tab, 0, kNumTabs - 1);
+    windows_.of(editor)->tab = activeTab_;
 }
 
 // Phase 13 FR-030 / FR-059: the header button's action.
-void Controller::openPresetBrowser() {
-    if (presetBrowserView_ == nullptr || presetBrowserView_->isOpen()) {
+void Controller::openPresetBrowser(VSTGUI::VST3Editor* editor) {
+    VSTGUI::CFrame* const frame = Krate::Plugins::frameOf(editor);
+    if (const auto* browser = Krate::Plugins::presetBrowserIn(frame); browser == nullptr || browser->isOpen()) {
         return;
     }
-    presetBrowserView_->open();
+#if KRATE_PRESENTATION_API
+    if (editor == newestEditor()) {
+        // Closes an open menu (FR-027). Always false here: the adapter reopens no browser, the call below shows it.
+        static_cast<void>(presentation_->presetBrowserOpening());
+    }
+#endif
+    Krate::Plugins::openPresetBrowserIn(frame);
+}
+
+const Krate::Plugins::PresetBrowserView* Controller::presetBrowserViewForTest() const {
+    return Krate::Plugins::presetBrowserIn(Krate::Plugins::frameOf(windows_.newestEditor()));
 }
 
 void Controller::refreshEndpointCaptions() {
-    if (panel_ != nullptr) {
-        panel_->refreshCaptions();
-    }
-}
-
-// Plan 4.6.7: one pull per tick. R-6: a tick during a gesture would re-display a mirror that may lag the newest
-// performEdit by a block, so it is skipped. No editor -> no timer -> nothing is sent (FR-090).
-void Controller::onEditorSyncTick() {
-    if (editorSyncTimer_ == nullptr || openGestures_ > 0) {
-        return;
-    }
-    static_cast<void>(sendMessageID(kMsgRequestSync));
-}
-
-void Controller::stopEditorSyncTimer() noexcept {
-    if (editorSyncTimer_ != nullptr) {
-        editorSyncTimer_->stop();
-        editorSyncTimer_ = nullptr;
-    }
-}
-
-bool Controller::viewPointersNullForTest() const noexcept {
-    for (const auto& slots : ringKnobs_) {
-        for (const OffsetRingKnob* knob : slots) {
-            if (knob != nullptr) {
-                return false;
-            }
+    windows_.forEach([](EditorWindows::Window& window) {
+        if (window->panel != nullptr) {
+            window->panel->refreshCaptions();
         }
-    }
-    return activeEditor_ == nullptr && barViews_[0] == nullptr && barViews_[1] == nullptr &&
-           spreadView_ == nullptr && panel_ == nullptr && adsrDisplay_ == nullptr && presetBrowserView_ == nullptr &&
-           updateBannerView_ == nullptr && morphIndicator_ == nullptr;
+    });
 }
 
 }  // namespace Profundum

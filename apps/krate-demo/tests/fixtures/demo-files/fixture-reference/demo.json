@@ -1,0 +1,149 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "fixture",
+  "pluginVersion": "0.1.0",
+  "title": "Fixture reference: a gain ramp and a gain sweep",
+  "targetDurationMs": 7500,
+  "demoType": "short_feature_walkthrough",
+  "segments": [
+    {
+      "id": "gain_ramp",
+      "title": "A gain ramp",
+      "purpose": "Raise the Gain while a note holds, then set it lower for a second note.",
+      "documentationReferences": [
+        {
+          "catalog": "feature.output"
+        }
+      ],
+      "startTimeMs": 0,
+      "featureIds": [
+        "feature.output"
+      ],
+      "entry": {
+        "parameters": [
+          {
+            "parameterId": "output.gain",
+            "value": 0.5
+          }
+        ]
+      },
+      "actions": [
+        {
+          "type": "midi",
+          "action": "play_note",
+          "note": 60,
+          "velocity": 100,
+          "durationMs": 1500
+        },
+        {
+          "type": "set_parameter",
+          "parameterId": "output.gain",
+          "value": 1,
+          "rampDurationMs": 1000
+        },
+        {
+          "type": "wait",
+          "durationMs": 1500
+        },
+        {
+          "type": "set_parameter",
+          "parameterId": "output.gain",
+          "value": 0.25
+        },
+        {
+          "type": "midi",
+          "action": "play_note",
+          "note": 64,
+          "velocity": 100,
+          "durationMs": 500
+        },
+        {
+          "type": "wait",
+          "durationMs": 2500
+        }
+      ],
+      "narrationSegmentId": "gain_ramp_voice"
+    },
+    {
+      "id": "gain_sweep",
+      "title": "A gain sweep",
+      "purpose": "Sweep the Gain up and down while a chord holds.",
+      "documentationReferences": [
+        {
+          "catalog": "feature.output"
+        }
+      ],
+      "startTimeMs": 4000,
+      "featureIds": [
+        "feature.output"
+      ],
+      "entry": {
+        "parameters": [
+          {
+            "parameterId": "output.gain",
+            "value": 0.5
+          }
+        ]
+      },
+      "actions": [
+        {
+          "type": "midi",
+          "action": "play_chord",
+          "notes": [
+            60,
+            67
+          ],
+          "velocity": 100,
+          "durationMs": 1500
+        },
+        {
+          "type": "sweep_parameter",
+          "parameterId": "output.gain",
+          "from": 0.2,
+          "to": 0.8,
+          "durationMs": 1200,
+          "halfCycles": 3
+        },
+        {
+          "type": "wait",
+          "durationMs": 3500
+        },
+        {
+          "type": "capture_marker",
+          "marker": "sweep_done"
+        }
+      ],
+      "narrationSegmentId": "gain_sweep_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "gain_ramp_voice",
+      "demoSegmentId": "gain_ramp",
+      "text": "Gain sets the output level. It rises while one note holds, then drops for a second note.",
+      "estimatedDurationMs": 3500,
+      "references": [
+        {
+          "catalog": "output.gain"
+        },
+        {
+          "manual": "output-gain"
+        }
+      ]
+    },
+    {
+      "id": "gain_sweep_voice",
+      "demoSegmentId": "gain_sweep",
+      "text": "Here the Gain sweeps up and down while a chord holds.",
+      "estimatedDurationMs": 3000,
+      "references": [
+        {
+          "catalog": "output.gain"
+        },
+        {
+          "manual": "output-gain"
+        }
+      ]
+    }
+  ]
+}

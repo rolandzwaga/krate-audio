@@ -38,6 +38,7 @@ krate_plugin_core(profundum_core
     # Controller (UI Thread)
     src/controller/controller.h
     src/controller/controller.cpp
+    src/controller/editor_views.h
 
     # UI (Phase 12)
     src/ui/harmonic_bar_view.h
@@ -79,6 +80,18 @@ krate_plugin_core(profundum_core
     src/preset/profundum_preset_config.h
     src/update/profundum_update_config.h
 )
+
+# Krate Demo (user ruling R-OPT): the Presentation API, Windows presentation builds only.
+if(KRATE_PRESENTATION_API)
+    target_sources(profundum_core PRIVATE
+        src/controller/presentation_schema.h
+        src/controller/presentation_schema.cpp
+        src/controller/presentation_parameter_texts.h
+        src/ui/presentation_adapter.h
+        src/ui/presentation_adapter.cpp
+    )
+    target_link_libraries(profundum_core PUBLIC krate_presentation_helper)   # PUBLIC: controller.h's layout depends on it
+endif()
 
 smtg_add_vst3plugin(${PLUGIN_NAME}
     # Plugin Entry (defines the VST3 factory); every other TU comes from profundum_core.

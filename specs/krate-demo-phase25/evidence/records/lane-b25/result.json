@@ -1,0 +1,341 @@
+{
+  "schemaVersion": 1,
+  "lane": "b25",
+  "script": "specs/krate-demo-phase25/evidence/lane-b25-build.mjs",
+  "startedAt": "2026-12-27T16:01:13.744Z",
+  "head": "8242bfc5f6da0f6a5256c37dead0f33d34e6d0ec",
+  "phaseBase": "b632cafa23a9ac1c6a50e31379fe8c30faa1e390",
+  "passed": true,
+  "changedSources": [
+    "apps/krate-demo/fixture-plugin/src/fixture_controller.cpp",
+    "apps/krate-demo/fixture-plugin/src/fixture_processor.cpp",
+    "apps/krate-demo/fixture-plugin/tests/fixture_midi_test.cpp",
+    "apps/krate-demo/host/src/capacity_ledger.cpp",
+    "apps/krate-demo/host/src/component_handler.cpp",
+    "apps/krate-demo/host/src/errors.cpp",
+    "apps/krate-demo/host/src/host_log.cpp",
+    "apps/krate-demo/host/src/host_methods.cpp",
+    "apps/krate-demo/host/src/midi_mapping.cpp",
+    "apps/krate-demo/host/src/parameter_dump.cpp",
+    "apps/krate-demo/host/src/plugin_session.cpp",
+    "apps/krate-demo/host/src/plugin_ui_calls.cpp",
+    "apps/krate-demo/host/src/process_loop.cpp",
+    "apps/krate-demo/host/src/schedule.cpp",
+    "apps/krate-demo/host/tests/alloc_test.cpp",
+    "apps/krate-demo/host/tests/dump_test.cpp",
+    "apps/krate-demo/host/tests/host_test_access.cpp",
+    "apps/krate-demo/host/tests/load_test.cpp",
+    "apps/krate-demo/host/tests/midi_delivery_test.cpp",
+    "apps/krate-demo/host/tests/midi_mapping_test.cpp",
+    "apps/krate-demo/host/tests/midi_return_test.cpp",
+    "apps/krate-demo/host/tests/midi_test.cpp",
+    "apps/krate-demo/host/tests/midi_upload_test.cpp",
+    "apps/krate-demo/host/tests/pacing_test.cpp",
+    "apps/krate-demo/host/tests/param_test.cpp",
+    "apps/krate-demo/host/tests/profundum_test.cpp",
+    "apps/krate-demo/host/tests/run_table_test.cpp",
+    "apps/krate-demo/host/tests/slate_drawn_test.cpp",
+    "apps/krate-demo/host/tests/test_double_plugin.cpp"
+  ],
+  "binaries": {
+    "krateDemoHost": {
+      "path": "build/krate-demo-probes/bin/Release/krate_demo_host.exe",
+      "sha256": "1b12f18b7935f1836c7924daf534c7eef6e39ad7ea89fa24a90cf723cd0668d3"
+    },
+    "krateDemoHostTests": {
+      "path": "build/krate-demo-probes/bin/Release/krate_demo_host_tests.exe",
+      "sha256": "1feeaf8ed2d3a693b61c4fe43fb8b7a4eb8ac4bbeebdb78d9198de94974ca957"
+    },
+    "fixture": {
+      "path": "build/krate-demo-probes/VST3/Release/KrateDemoFixture.vst3/Contents/x86_64-win/KrateDemoFixture.vst3",
+      "sha256": "0dc747f3fb43ea53df9ae0e262785c2bcd9a9de2cf9f05a8c1fc8667a2d0b0d3"
+    },
+    "krateDemoFixtureTests": {
+      "path": "build/krate-demo-probes/bin/Release/krate_demo_fixture_tests.exe",
+      "sha256": "45e303490533ee835918a9b2d861449cb64a2f98e2b9ed3cb6f5b62f96bdd2b4"
+    },
+    "profundum": {
+      "path": "build/krate-demo-probes/VST3/Release/Profundum.vst3/Contents/x86_64-win/Profundum.vst3",
+      "sha256": "d8cedae486ba81adf2bbd72231e01eb5e7ac7012a76b961fd7e1f5aa15183a3f"
+    }
+  },
+  "build": {
+    "command": "\"C:/Program Files/CMake/bin/cmake.exe\" --build build/krate-demo-probes --config Release --target krate_demo_host krate_demo_host_tests KrateDemoFixture krate_demo_fixture_tests -- -m:2 /nr:false",
+    "exitCode": 0,
+    "error": null,
+    "log": "specs/krate-demo-phase25/evidence/records/lane-b25/build.log"
+  },
+  "warnings": {
+    "command": "\"C:\\Program Files\\nodejs\\node.exe\" tools/check-build-warnings.js specs/krate-demo-phase25/evidence/records/lane-b25/build.log",
+    "exitCode": 0,
+    "error": null,
+    "log": "specs/krate-demo-phase25/evidence/records/lane-b25/warnings.log"
+  },
+  "profundum": {
+    "case": "KrateDemoHostProfundum_Controllers",
+    "command": "\"F:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host_tests.exe\" KrateDemoHostProfundum_Controllers",
+    "exitCode": 0,
+    "error": null,
+    "log": "specs/krate-demo-phase25/evidence/records/lane-b25/profundum.log",
+    "cases": 1
+  },
+  "listings": {
+    "identical": true,
+    "lines": [
+      "identical"
+    ]
+  },
+  "pacing": [
+    {
+      "case": "KrateDemoHost_RealtimePacingBound",
+      "command": "\"F:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host_tests.exe\" KrateDemoHost_RealtimePacingBound",
+      "exitCode": 0,
+      "error": null,
+      "log": "specs/krate-demo-phase25/evidence/records/lane-b25/pacing.log",
+      "cases": 1,
+      "result": {
+        "bars": {
+          "blocks": 11250,
+          "lastBlockLatenessMs": 50,
+          "maxLatenessMs": 50,
+          "medianLatenessMs": 1,
+          "p99LatenessMs": 20,
+          "skippedBlocks": 0
+        },
+        "blockSize": 256,
+        "blocks": 11250,
+        "case": "KrateDemoHost_RealtimePacingBound",
+        "droppedLogRecords": 0,
+        "lastBlockLatenessMs": 2.310734,
+        "lastBlockLatenessNs": 2310734,
+        "lateBlocks": 149,
+        "maxLatenessMs": 19.7989,
+        "maxLatenessNs": 19798900,
+        "medianLatenessMs": 0.347217,
+        "medianLatenessNs": 347217,
+        "p99LatenessMs": 6.7408339999999995,
+        "p99LatenessNs": 6740834,
+        "pacing": "realtime",
+        "pass": true,
+        "reached": true,
+        "sampleRate": 48000,
+        "seconds": 60,
+        "skippedBlocks": 0,
+        "transportMismatches": 0
+      }
+    },
+    {
+      "case": "KrateDemoHost_RealtimePacingWithControllers",
+      "command": "\"F:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host_tests.exe\" KrateDemoHost_RealtimePacingWithControllers",
+      "exitCode": 0,
+      "error": null,
+      "log": "specs/krate-demo-phase25/evidence/records/lane-b25/pacing.log",
+      "cases": 1,
+      "result": {
+        "bars": {
+          "blocks": 11250,
+          "lastBlockLatenessMs": 50,
+          "maxLatenessMs": 50,
+          "medianLatenessMs": 1,
+          "p99LatenessMs": 20,
+          "skippedBlocks": 0
+        },
+        "blockSize": 256,
+        "blocks": 11250,
+        "case": "KrateDemoHost_RealtimePacingWithControllers",
+        "droppedLogRecords": 0,
+        "lastBlockLatenessMs": 0.508234,
+        "lastBlockLatenessNs": 508234,
+        "lateBlocks": 133,
+        "maxLatenessMs": 20.095233999999998,
+        "maxLatenessNs": 20095234,
+        "medianLatenessMs": 0.357817,
+        "medianLatenessNs": 357817,
+        "p99LatenessMs": 6.142799999999999,
+        "p99LatenessNs": 6142800,
+        "pacing": "realtime",
+        "pass": true,
+        "reached": true,
+        "sampleRate": 48000,
+        "schedule": {
+          "accepted": 11250,
+          "applied": 11250,
+          "dropped": 0
+        },
+        "seconds": 60,
+        "skippedBlocks": 0,
+        "transportMismatches": 0
+      }
+    }
+  ],
+  "checks": [
+    {
+      "id": "build",
+      "title": "the four targets built from no object files",
+      "pass": true,
+      "detail": {
+        "command": "\"C:/Program Files/CMake/bin/cmake.exe\" --build build/krate-demo-probes --config Release --target krate_demo_host krate_demo_host_tests KrateDemoFixture krate_demo_fixture_tests -- -m:2 /nr:false",
+        "exitCode": 0,
+        "error": null,
+        "log": "specs/krate-demo-phase25/evidence/records/lane-b25/build.log"
+      }
+    },
+    {
+      "id": "build.warnings",
+      "title": "no compiler warning in the build log",
+      "pass": true,
+      "detail": {
+        "command": "\"C:\\Program Files\\nodejs\\node.exe\" tools/check-build-warnings.js specs/krate-demo-phase25/evidence/records/lane-b25/build.log",
+        "exitCode": 0,
+        "error": null,
+        "log": "specs/krate-demo-phase25/evidence/records/lane-b25/warnings.log"
+      }
+    },
+    {
+      "id": "build.compiled",
+      "title": "a compile line for every C++ file the phase changed",
+      "pass": true,
+      "detail": {
+        "changed": 29,
+        "withoutCompileLine": []
+      }
+    },
+    {
+      "id": "build.binaries",
+      "title": "the four built binaries and the Profundum bundle present",
+      "pass": true,
+      "detail": {
+        "missing": []
+      }
+    },
+    {
+      "id": "profundum",
+      "title": "KrateDemoHostProfundum_Controllers ran once and passed",
+      "pass": true,
+      "detail": {
+        "case": "KrateDemoHostProfundum_Controllers",
+        "command": "\"F:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host_tests.exe\" KrateDemoHostProfundum_Controllers",
+        "exitCode": 0,
+        "error": null,
+        "log": "specs/krate-demo-phase25/evidence/records/lane-b25/profundum.log",
+        "cases": 1
+      }
+    },
+    {
+      "id": "listing",
+      "title": "the system folders unchanged",
+      "pass": true,
+      "detail": [
+        "identical"
+      ]
+    },
+    {
+      "id": "bundle",
+      "title": "the Profundum bundle unchanged",
+      "pass": true,
+      "detail": {
+        "before": "d8cedae486ba81adf2bbd72231e01eb5e7ac7012a76b961fd7e1f5aa15183a3f",
+        "after": "d8cedae486ba81adf2bbd72231e01eb5e7ac7012a76b961fd7e1f5aa15183a3f"
+      }
+    },
+    {
+      "id": "installs",
+      "title": "both install switches still OFF",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "id": "pacing.KrateDemoHost_RealtimePacingBound",
+      "title": "KrateDemoHost_RealtimePacingBound ran once and kept its bars",
+      "pass": true,
+      "detail": {
+        "case": "KrateDemoHost_RealtimePacingBound",
+        "command": "\"F:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host_tests.exe\" KrateDemoHost_RealtimePacingBound",
+        "exitCode": 0,
+        "error": null,
+        "log": "specs/krate-demo-phase25/evidence/records/lane-b25/pacing.log",
+        "cases": 1,
+        "result": {
+          "bars": {
+            "blocks": 11250,
+            "lastBlockLatenessMs": 50,
+            "maxLatenessMs": 50,
+            "medianLatenessMs": 1,
+            "p99LatenessMs": 20,
+            "skippedBlocks": 0
+          },
+          "blockSize": 256,
+          "blocks": 11250,
+          "case": "KrateDemoHost_RealtimePacingBound",
+          "droppedLogRecords": 0,
+          "lastBlockLatenessMs": 2.310734,
+          "lastBlockLatenessNs": 2310734,
+          "lateBlocks": 149,
+          "maxLatenessMs": 19.7989,
+          "maxLatenessNs": 19798900,
+          "medianLatenessMs": 0.347217,
+          "medianLatenessNs": 347217,
+          "p99LatenessMs": 6.7408339999999995,
+          "p99LatenessNs": 6740834,
+          "pacing": "realtime",
+          "pass": true,
+          "reached": true,
+          "sampleRate": 48000,
+          "seconds": 60,
+          "skippedBlocks": 0,
+          "transportMismatches": 0
+        }
+      }
+    },
+    {
+      "id": "pacing.KrateDemoHost_RealtimePacingWithControllers",
+      "title": "KrateDemoHost_RealtimePacingWithControllers ran once and kept its bars",
+      "pass": true,
+      "detail": {
+        "case": "KrateDemoHost_RealtimePacingWithControllers",
+        "command": "\"F:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host_tests.exe\" KrateDemoHost_RealtimePacingWithControllers",
+        "exitCode": 0,
+        "error": null,
+        "log": "specs/krate-demo-phase25/evidence/records/lane-b25/pacing.log",
+        "cases": 1,
+        "result": {
+          "bars": {
+            "blocks": 11250,
+            "lastBlockLatenessMs": 50,
+            "maxLatenessMs": 50,
+            "medianLatenessMs": 1,
+            "p99LatenessMs": 20,
+            "skippedBlocks": 0
+          },
+          "blockSize": 256,
+          "blocks": 11250,
+          "case": "KrateDemoHost_RealtimePacingWithControllers",
+          "droppedLogRecords": 0,
+          "lastBlockLatenessMs": 0.508234,
+          "lastBlockLatenessNs": 508234,
+          "lateBlocks": 133,
+          "maxLatenessMs": 20.095233999999998,
+          "maxLatenessNs": 20095234,
+          "medianLatenessMs": 0.357817,
+          "medianLatenessNs": 357817,
+          "p99LatenessMs": 6.142799999999999,
+          "p99LatenessNs": 6142800,
+          "pacing": "realtime",
+          "pass": true,
+          "reached": true,
+          "sampleRate": 48000,
+          "schedule": {
+            "accepted": 11250,
+            "applied": 11250,
+            "dropped": 0
+          },
+          "seconds": 60,
+          "skippedBlocks": 0,
+          "transportMismatches": 0
+        }
+      }
+    }
+  ],
+  "lastLine": "lane-b25-build: PASS 10/10 checks",
+  "finishedAt": "2026-12-27T16:05:47.842Z"
+}

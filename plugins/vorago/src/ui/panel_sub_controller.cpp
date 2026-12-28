@@ -51,8 +51,9 @@ constexpr const char* kGravityLabelName = "macro-gravity-label";
 }  // namespace
 
 VoragoPanelSubController::VoragoPanelSubController(Vorago::Controller* owner,
-                                                   VSTGUI::IController* parent)
-    : VSTGUI::DelegationController(parent), owner_(owner) {}
+                                                   VSTGUI::IController* parent,
+                                                   VSTGUI::VST3Editor* editor)
+    : VSTGUI::DelegationController(parent), owner_(owner), editor_(editor) {}
 
 // ==============================================================================
 // verifyView - capture pages, session controls and the Gravity views
@@ -69,7 +70,7 @@ VSTGUI::CView* VoragoPanelSubController::verifyView(VSTGUI::CView* view,
                 const int page = pageIndexFromLabel(*label);
                 if (page >= 0) {
                     pages_[static_cast<std::size_t>(page)] = container;
-                    container->setVisible(page == owner_->activePage());
+                    container->setVisible(page == owner_->pageOf(editor_));
                 }
             }
         }
@@ -83,7 +84,7 @@ VSTGUI::CView* VoragoPanelSubController::verifyView(VSTGUI::CView* view,
                 segment->setListener(this);
                 // Fires valueChanged -> setActivePage(same page) + applyPage; the
                 // begin/end edits it brackets are swallowed as session tags.
-                segment->setSelectedSegment(static_cast<std::uint32_t>(owner_->activePage()));
+                segment->setSelectedSegment(static_cast<std::uint32_t>(owner_->pageOf(editor_)));
             }
         }
 
@@ -98,7 +99,7 @@ VSTGUI::CView* VoragoPanelSubController::verifyView(VSTGUI::CView* view,
             // --- The Gravity macro knob (FR-080) ---
             if (control->getTag() == static_cast<std::int32_t>(kMacroGravityId)) {
                 if (auto* knob = dynamic_cast<Krate::Plugins::ArcKnob*>(control)) {
-                    owner_->registerGravityViews(knob, nullptr);
+                    owner_->registerGravityViews(editor_, knob, nullptr);
                 }
             }
         }
@@ -106,7 +107,7 @@ VSTGUI::CView* VoragoPanelSubController::verifyView(VSTGUI::CView* view,
         // --- The Gravity macro label (FR-080) ---
         if (label != nullptr && *label == kGravityLabelName) {
             if (auto* textLabel = dynamic_cast<VSTGUI::CTextLabel*>(view)) {
-                owner_->registerGravityViews(nullptr, textLabel);
+                owner_->registerGravityViews(editor_, nullptr, textLabel);
             }
         }
     }
@@ -138,12 +139,12 @@ void VoragoPanelSubController::valueChanged(VSTGUI::CControl* control) {
     }
 
     if (tag == kPageStripTag && control == pageStrip_) {
-        owner_->setActivePage(static_cast<int>(pageStrip_->getSelectedSegment()));
-        applyPage(owner_->activePage());
+        owner_->setActivePage(editor_, static_cast<int>(pageStrip_->getSelectedSegment()));
+        applyPage(owner_->pageOf(editor_));
         return;
     }
     if (tag == kPresetButtonTag) {
-        owner_->openPresetBrowser();
+        Vorago::Controller::openPresetBrowser(editor_);
         return;
     }
     // Any other session tag: never forwarded (it is not a ParamID).

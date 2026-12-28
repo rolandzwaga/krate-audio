@@ -139,8 +139,9 @@ each was found months later by someone looking.
 
 - `src/update/<plugin>_update_config.h` (copy Vorago's); the controller owns `std::unique_ptr<Krate::Plugins::UpdateChecker>`.
 - `createCustomView` calls `Krate::Plugins::createSharedEditorView(name, attributes, updateChecker_.get(), VERSION_STR,
-  updateBannerView_)` first (`plugins/shared/src/ui/update_banner_view.h`); `didOpen` calls `checkForUpdate(false)` and
-  `startPolling()`, `willClose` calls `stopPolling()`.
+  windows_.banner(editor))` first (`plugins/shared/src/ui/update_banner_view.h`); the `opened` hook calls
+  `checkForUpdate(false)`. `EditorWindows` polls the banner of each window from `didOpen` to `willClose`; the controller
+  never does.
 - `editor.uidesc` places exactly one `UpdateBanner` (its template's last view), one `CheckForUpdatesButton` and one
   `VersionLabel`; never a hand-filled tag-9999 text label.
 - The editor lifecycle test calls `Krate::TestSupport::openEditorAndCountSharedViews`
@@ -152,6 +153,28 @@ each was found months later by someone looking.
   200 %. Anything sized from the frame uses `frameDesignRect(*frame)` (a resize request: `frameWindowSize`), never
   `frame->getViewSize()`, the zoomed window. The editor test calls `Krate::TestSupport::exerciseEditorZoom`
   (`tests/test_helpers/editor_zoom_probe.h`).
+- **And per-window views.** A host may open two editor windows of one instance, and one process may hold two instances.
+  Parameters, state, processor data, the clipboard and "the value chosen last" live once per controller; views,
+  selection, page, overlays, banner, watchers and listeners live once per window; nothing that can change is shared
+  between instances (no mutable `static`).
+  - The controller's only window member is `Krate::Plugins::EditorWindows<EditorViews> windows_`
+    (`plugins/shared/src/ui/editor_windows.h`): `didOpen`, `willClose` and `terminate` forward to it, the rest is its
+    hooks. `EditorViews` (`src/controller/editor_views.h`) holds a `ViewSlot` (`view_slot.h`, null once VSTGUI deletes
+    the view) per cached view, never a raw view pointer.
+  - A click acts on the window of its control (`windows_.of(editor)`, `windowOf(control)`); a parameter, a state load
+    and processor data reach every window (`window.watch`, `forEach`, `tick` / `tickWindow`).
+  - A function that a view keeps captures `window.ref()` (a `WindowRef`, null after the close), never a `Window` or a
+    view pointer.
+  - The preset browser and save dialog come from `plugins/shared/src/ui/preset_overlays.h`, never hand-made. The editor
+    test calls `Krate::TestSupport::checkPresetBrowserPerEditor` (`tests/test_helpers/preset_browser_probe.h`).
+  - The probe `tests/test_helpers/editor_windows_probe.h` compares every window with a controller that only ever had
+    one. Three cases per plugin: `checkEditorWindows`, `checkEditorWindowsShort` (for the slow runs) and
+    `checkTwoInstances`; rule 9 of the editor baseline lint requires the first.
+  - `tools/lint-plugin-editor-windows.js` (with `--self-test`, in CI and the commit gate) has six rules: raw view
+    pointers (W1), timers, listeners and watchers in the controller (W2), pointers to view pointers (W3), work on
+    members in `didOpen` / `willClose` (W4), mutable statics (W5), `newest()` outside presentation code and
+    `...ForTest` (W6). Its baseline is empty and stays empty; a line that is right carries `editor-window-ok: <reason>`.
+  - Worked example and what the lint cannot see: `vst-guide` skill, `THREAD-SAFETY.md` and Pitfall 11 of `PITFALLS.md`.
 - Gated in CI by `tools/lint-plugin-editor-baseline.js`, which walks every `plugins/` directory.
 
 ### Every Plugin Has One State Writer and One Apply Path
@@ -224,6 +247,16 @@ from 44.1 to 192 kHz** (user rulings B1 to B4, 2026-12-02; `specs/block-rate-aud
   `plugins/` directory, so a new plugin is checked from its first push; a new plugin starts with an empty baseline.
   `tools/lint-block-rate-probe-baseline.json` is a ratchet that only shrinks over the host-block reads
   (`getPoint`, `getEvent`, `getEventCount`, `processContext`) still in each plugin's `src/`.
+
+### Every Plugin with the Presentation API Uses the Shared Helper and the Conformance Probe
+
+- The API (Krate Demo; `KRATE_PRESENTATION_API` builds only, never published) is served by `plugins/shared/src/presentation/helper/`
+  (`krate_presentation_helper`). A plugin writes its element table, texts and editor adapter, never machinery of its own.
+- Its tests call `Krate::TestSupport::checkPresentationConformance` (`tests/test_helpers/presentation_conformance_probe.h`).
+- Gated in CI and the commit gate by `tools/lint-plugin-presentation.js` (with `--self-test`), which walks every `plugins/`
+  directory; `tools/lint-plugin-presentation-baseline.json` lists the plugins without the API and only shrinks, so a new
+  plugin has the API from its first push.
+- How to: `specs/krate-demo/contracts/presentation-implementers-guide.md`.
 
 ### krateaudio.com Is Generated and Linted, Never Hand-Assembled
 

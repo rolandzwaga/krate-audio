@@ -1,0 +1,24 @@
+{
+  "$target": "response",
+  "$rejectedAt": "/result/returnedControllers/0",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "id": 1,
+  "result": {
+    "steps": [
+      { "step": "note_offs", "thread": "audio" },
+      { "step": "tail_blocks", "thread": "audio" },
+      { "step": "wav_closed", "thread": "writer" },
+      { "step": "setProcessing(false)", "thread": "ui" },
+      { "step": "setActive(false)", "thread": "ui" }
+    ],
+    "tailBlocks": 2,
+    "blocks": 1002,
+    "frames": 256512,
+    "wavFrames": 256512,
+    "wavRingOverflows": 0,
+    "mirrorOverflows": 0,
+    "releasedNotes": [{ "channel": 0, "note": 60 }],
+    "returnedControllers": [{ "id": 2, "value": 0.5, "sample": 4800 }]
+  }
+}

@@ -1,0 +1,15 @@
+# Krate Demo Phase 25, T080: the opt-in host files (plan 8.4), 2026-12-27 16:51, run again after the clang-tidy fix of the G9 gate
+# sha256 cbdd5947a84333c87e0adc4b957ee0d9177627bc94826ad2b5b42d37609a59e1  build/krate-demo-probes/bin/Release/krate_demo_host.exe
+# sha256 2bcf91ce83bb816437ebbc6085ab8a7fe18e7a12b4c1840e4d81b808df0ebcef  build/krate-demo-probes/VST3/Release/KrateDemoFixture.vst3/Contents/x86_64-win/KrateDemoFixture.vst3
+# KRATE_DEMO_HOST_MESSAGE_DIR=C:/Users/scab/AppData/Local/Temp/kd-p25-g9fix-0jmTj1 (138 files, written by the NATIVE gate just before)
+# vitest run --config vitest.host.config.ts host-midi.test.ts metadata-fixture.test.ts host-real.test.ts host-gate-messages.test.ts -t '^(?!.*spec B-13)'
+
+ RUN  v5.1.2 F:/projects/iterum/apps/krate-demo
+
+
+ Test Files  4 passed (4)
+      Tests  23 passed | 1 skipped (24)
+   Start at  16:51:30
+   Duration  20.35s (tests 96%, transform 2%, import 1%)
+
+# exit code 0

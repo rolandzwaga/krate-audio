@@ -25,13 +25,13 @@ using namespace VSTGUI;
 using Catch::Approx;
 
 // Helper: create a default 140x90 ADSRDisplay (matching editor.uidesc dimensions)
-static ADSRDisplay makeDisplay() {
+ADSRDisplay makeDisplay() {
     return {CRect(0, 0, 140, 90), nullptr, -1};
 }
 
 // Helper: create display with specific ADSR values
-static ADSRDisplay makeDisplayWithValues(float attackMs, float decayMs,
-                                          float sustainLevel, float releaseMs) {
+ADSRDisplay makeDisplayWithValues(float attackMs, float decayMs,
+                                   float sustainLevel, float releaseMs) {
     ADSRDisplay display(CRect(0, 0, 140, 90), nullptr, -1);
     display.setAttackMs(attackMs);
     display.setDecayMs(decayMs);

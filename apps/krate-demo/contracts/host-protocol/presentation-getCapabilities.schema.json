@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:krate-demo:host-protocol:v1:presentation-getCapabilities",
+  "$comment": "presentation.getCapabilities: never an error for a plugin without the API, it answers supported false with the reason (FR-010). Plan specs/krate-demo-phase12/plan.md section 3.4.",
+  "$defs": {
+    "request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["jsonrpc", "protocol", "id", "method", "params"],
+      "properties": {
+        "jsonrpc": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/jsonrpc" },
+        "protocol": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/protocol" },
+        "id": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/requestId" },
+        "method": { "const": "presentation.getCapabilities" },
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["request"],
+          "properties": { "request": { "$ref": "urn:krate-demo:presentation:v1:get-presentation-capabilities#/$defs/request" } }
+        }
+      }
+    },
+    "response": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["jsonrpc", "protocol", "id", "result"],
+      "properties": {
+        "jsonrpc": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/jsonrpc" },
+        "protocol": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/protocol" },
+        "id": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/requestId" },
+        "result": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["supported", "response"],
+              "properties": {
+                "supported": { "const": true },
+                "response": { "$ref": "urn:krate-demo:presentation:v1:get-presentation-capabilities#/$defs/response" }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["supported", "reason"],
+              "properties": {
+                "supported": { "const": false },
+                "reason": { "enum": ["no_interface", "unsupported_api_version"] }
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

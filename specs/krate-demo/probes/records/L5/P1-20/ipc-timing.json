@@ -1,0 +1,702 @@
+{
+  "probe": "ipc-probe",
+  "mode": "timing",
+  "window": false,
+  "command": "node F:\\projects\\iterum\\apps\\krate-demo\\probes\\ipc\\ipc-probe.mjs --mode timing --record specs/krate-demo/probes/records/L5/P1-20",
+  "exe": "F:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host_spike.exe",
+  "startedAt": "2026-12-13T22:06:25.626Z",
+  "roundTrips": 10000,
+  "payloadBytes": 200,
+  "conditions": {
+    "none": "spike started, no module loaded",
+    "loaded": "Profundum loaded at 48000 / 256, process loop running"
+  },
+  "series": [
+    {
+      "name": "stdio/none/echo",
+      "transport": "stdio",
+      "condition": "none",
+      "method": "echo",
+      "sent": 10000,
+      "answered": 10000,
+      "lost": 0,
+      "late": 0,
+      "duplicated": 0,
+      "malformed": {
+        "total": 0,
+        "strayLines": 0,
+        "versionRejected": 0,
+        "payloadMismatch": 0
+      },
+      "rpcErrors": 0,
+      "replyThreads": {
+        "ipc": 10000
+      },
+      "idRange": [
+        1,
+        10001
+      ],
+      "times": {
+        "samples": 10000,
+        "medianNs": 32600,
+        "p99Ns": 143100,
+        "maxNs": 494600,
+        "jitterNs": 110500
+      },
+      "logThread": "ipc"
+    },
+    {
+      "name": "stdio/none/echo_ui",
+      "transport": "stdio",
+      "condition": "none",
+      "method": "echo_ui",
+      "sent": 10000,
+      "answered": 10000,
+      "lost": 0,
+      "late": 0,
+      "duplicated": 0,
+      "malformed": {
+        "total": 0,
+        "strayLines": 0,
+        "versionRejected": 0,
+        "payloadMismatch": 0
+      },
+      "rpcErrors": 0,
+      "replyThreads": {
+        "ui": 10000
+      },
+      "idRange": [
+        10001,
+        20001
+      ],
+      "times": {
+        "samples": 10000,
+        "medianNs": 61000,
+        "p99Ns": 171200,
+        "maxNs": 398000,
+        "jitterNs": 110200
+      },
+      "logThread": "ui"
+    },
+    {
+      "name": "stdio/loaded/echo",
+      "transport": "stdio",
+      "condition": "loaded",
+      "method": "echo",
+      "sent": 10000,
+      "answered": 10000,
+      "lost": 0,
+      "late": 0,
+      "duplicated": 0,
+      "malformed": {
+        "total": 0,
+        "strayLines": 0,
+        "versionRejected": 0,
+        "payloadMismatch": 0
+      },
+      "rpcErrors": 0,
+      "replyThreads": {
+        "ipc": 10000
+      },
+      "idRange": [
+        3,
+        10003
+      ],
+      "times": {
+        "samples": 10000,
+        "medianNs": 36800,
+        "p99Ns": 138500,
+        "maxNs": 264900,
+        "jitterNs": 101700
+      },
+      "logThread": "ipc"
+    },
+    {
+      "name": "stdio/loaded/echo_ui",
+      "transport": "stdio",
+      "condition": "loaded",
+      "method": "echo_ui",
+      "sent": 10000,
+      "answered": 10000,
+      "lost": 0,
+      "late": 0,
+      "duplicated": 0,
+      "malformed": {
+        "total": 0,
+        "strayLines": 0,
+        "versionRejected": 0,
+        "payloadMismatch": 0
+      },
+      "rpcErrors": 0,
+      "replyThreads": {
+        "ui": 10000
+      },
+      "idRange": [
+        10003,
+        20003
+      ],
+      "times": {
+        "samples": 10000,
+        "medianNs": 59200,
+        "p99Ns": 167300,
+        "maxNs": 352100,
+        "jitterNs": 108100
+      },
+      "logThread": "ui"
+    },
+    {
+      "name": "socket/none/echo",
+      "transport": "socket",
+      "condition": "none",
+      "method": "echo",
+      "sent": 10000,
+      "answered": 10000,
+      "lost": 0,
+      "late": 0,
+      "duplicated": 0,
+      "malformed": {
+        "total": 0,
+        "strayLines": 0,
+        "versionRejected": 0,
+        "payloadMismatch": 0
+      },
+      "rpcErrors": 0,
+      "replyThreads": {
+        "ipc": 10000
+      },
+      "idRange": [
+        1,
+        10001
+      ],
+      "times": {
+        "samples": 10000,
+        "medianNs": 63800,
+        "p99Ns": 224100,
+        "maxNs": 1409200,
+        "jitterNs": 160300
+      },
+      "logThread": "ipc"
+    },
+    {
+      "name": "socket/none/echo_ui",
+      "transport": "socket",
+      "condition": "none",
+      "method": "echo_ui",
+      "sent": 10000,
+      "answered": 10000,
+      "lost": 0,
+      "late": 0,
+      "duplicated": 0,
+      "malformed": {
+        "total": 0,
+        "strayLines": 0,
+        "versionRejected": 0,
+        "payloadMismatch": 0
+      },
+      "rpcErrors": 0,
+      "replyThreads": {
+        "ui": 10000
+      },
+      "idRange": [
+        10001,
+        20001
+      ],
+      "times": {
+        "samples": 10000,
+        "medianNs": 74800,
+        "p99Ns": 208900,
+        "maxNs": 396300,
+        "jitterNs": 134100
+      },
+      "logThread": "ui"
+    },
+    {
+      "name": "socket/loaded/echo",
+      "transport": "socket",
+      "condition": "loaded",
+      "method": "echo",
+      "sent": 10000,
+      "answered": 10000,
+      "lost": 0,
+      "late": 0,
+      "duplicated": 0,
+      "malformed": {
+        "total": 0,
+        "strayLines": 0,
+        "versionRejected": 0,
+        "payloadMismatch": 0
+      },
+      "rpcErrors": 0,
+      "replyThreads": {
+        "ipc": 10000
+      },
+      "idRange": [
+        3,
+        10003
+      ],
+      "times": {
+        "samples": 10000,
+        "medianNs": 63800,
+        "p99Ns": 213200,
+        "maxNs": 384900,
+        "jitterNs": 149400
+      },
+      "logThread": "ipc"
+    },
+    {
+      "name": "socket/loaded/echo_ui",
+      "transport": "socket",
+      "condition": "loaded",
+      "method": "echo_ui",
+      "sent": 10000,
+      "answered": 10000,
+      "lost": 0,
+      "late": 0,
+      "duplicated": 0,
+      "malformed": {
+        "total": 0,
+        "strayLines": 0,
+        "versionRejected": 0,
+        "payloadMismatch": 0
+      },
+      "rpcErrors": 0,
+      "replyThreads": {
+        "ui": 10000
+      },
+      "idRange": [
+        10003,
+        20003
+      ],
+      "times": {
+        "samples": 10000,
+        "medianNs": 84400,
+        "p99Ns": 213000,
+        "maxNs": 369100,
+        "jitterNs": 128600
+      },
+      "logThread": "ui"
+    }
+  ],
+  "uiHop": [
+    {
+      "transport": "stdio",
+      "condition": "none",
+      "echoMedianNs": 32600,
+      "echoUiMedianNs": 61000,
+      "hopMedianNs": 28400
+    },
+    {
+      "transport": "stdio",
+      "condition": "loaded",
+      "echoMedianNs": 36800,
+      "echoUiMedianNs": 59200,
+      "hopMedianNs": 22400
+    },
+    {
+      "transport": "socket",
+      "condition": "none",
+      "echoMedianNs": 63800,
+      "echoUiMedianNs": 74800,
+      "hopMedianNs": 11000
+    },
+    {
+      "transport": "socket",
+      "condition": "loaded",
+      "echoMedianNs": 63800,
+      "echoUiMedianNs": 84400,
+      "hopMedianNs": 20600
+    }
+  ],
+  "sessions": [
+    {
+      "name": "stdio-none",
+      "transport": "stdio",
+      "stdoutGuard": true,
+      "dir": "specs\\krate-demo\\probes\\records\\L5\\P1-20\\stdio-none",
+      "strayBytes": 0,
+      "strayLines": 0,
+      "straySample": "",
+      "ready": {
+        "log": "F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\L5\\P1-20\\stdio-none\\spike-log.jsonl",
+        "mode": "headless",
+        "pid": 73336,
+        "port": null,
+        "threads": {
+          "ipc": 28340,
+          "ui": 72568
+        },
+        "transport": "stdio"
+      },
+      "args": [
+        "--module",
+        "F:\\projects\\iterum\\build\\windows-x64-release\\VST3\\Release\\Profundum.vst3",
+        "--uid",
+        "94C64960F7E844BEB439A0F395AF84C9",
+        "--mode",
+        "headless",
+        "--transport",
+        "stdio",
+        "--log",
+        "F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\L5\\P1-20\\stdio-none\\spike-log.jsonl",
+        "--stdout-guard",
+        "on",
+        "--probe-version",
+        "1"
+      ],
+      "result": {
+        "stopSteps": [
+          {
+            "name": "note_offs",
+            "ns": "323430457703100",
+            "skipped": "nothing loaded",
+            "step": 1,
+            "thread": "ui"
+          },
+          {
+            "name": "two_blocks",
+            "ns": "323430457728400",
+            "skipped": "nothing loaded",
+            "step": 2,
+            "thread": "ui"
+          },
+          {
+            "name": "wav_closed",
+            "ns": "323430457738100",
+            "skipped": "nothing loaded",
+            "step": 3,
+            "thread": "ui"
+          },
+          {
+            "name": "processing_off_inactive",
+            "ns": "323430457768900",
+            "skipped": "nothing loaded",
+            "step": 4,
+            "thread": "ui"
+          },
+          {
+            "name": "editor_closed",
+            "ns": "323430457782700",
+            "skipped": "editor not open",
+            "step": 5,
+            "thread": "ui"
+          },
+          {
+            "name": "plug_provider_released",
+            "ns": "323430457799800",
+            "skipped": "nothing loaded",
+            "step": 6,
+            "thread": "ui"
+          }
+        ],
+        "appDataListing": []
+      },
+      "exitCode": 0,
+      "exitSignal": null,
+      "kills": [],
+      "wavMayBeTruncated": false,
+      "probeRootRemovedBySpike": true
+    },
+    {
+      "name": "stdio-loaded",
+      "transport": "stdio",
+      "stdoutGuard": true,
+      "dir": "specs\\krate-demo\\probes\\records\\L5\\P1-20\\stdio-loaded",
+      "strayBytes": 0,
+      "strayLines": 0,
+      "straySample": "",
+      "ready": {
+        "log": "F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\L5\\P1-20\\stdio-loaded\\spike-log.jsonl",
+        "mode": "headless",
+        "pid": 66748,
+        "port": null,
+        "threads": {
+          "ipc": 44968,
+          "ui": 10632
+        },
+        "transport": "stdio"
+      },
+      "args": [
+        "--module",
+        "F:\\projects\\iterum\\build\\windows-x64-release\\VST3\\Release\\Profundum.vst3",
+        "--uid",
+        "94C64960F7E844BEB439A0F395AF84C9",
+        "--mode",
+        "headless",
+        "--transport",
+        "stdio",
+        "--log",
+        "F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\L5\\P1-20\\stdio-loaded\\spike-log.jsonl",
+        "--stdout-guard",
+        "on",
+        "--probe-version",
+        "1"
+      ],
+      "result": {
+        "stopSteps": [
+          {
+            "detail": "ns is when the call returned; the loop logs each step with its own thread",
+            "name": "note_offs",
+            "ns": "323431783099500",
+            "requestedNs": "323431765738300",
+            "step": 1,
+            "thread": "ui",
+            "via": "ProcessLoop::requestNoteOffsAndStop"
+          },
+          {
+            "detail": "ns is when the call returned; the loop logs each step with its own thread",
+            "name": "two_blocks",
+            "ns": "323431783115500",
+            "requestedNs": "323431765738300",
+            "step": 2,
+            "thread": "ui",
+            "via": "ProcessLoop::requestNoteOffsAndStop"
+          },
+          {
+            "detail": "ns is when the call returned; the loop logs each step with its own thread",
+            "name": "wav_closed",
+            "ns": "323431783132800",
+            "requestedNs": "323431765738300",
+            "step": 3,
+            "thread": "ui",
+            "via": "ProcessLoop::requestNoteOffsAndStop",
+            "wavPath": "F:\\tmp\\krate-demo-probes\\P1-20\\timing-stdio-loaded.wav"
+          },
+          {
+            "detail": "ns is when the call returned; the loop logs each step with its own thread",
+            "name": "processing_off_inactive",
+            "ns": "323431783143800",
+            "requestedNs": "323431765738300",
+            "step": 4,
+            "thread": "ui",
+            "via": "ProcessLoop::requestNoteOffsAndStop"
+          },
+          {
+            "name": "editor_closed",
+            "ns": "323431783157800",
+            "skipped": "editor not open",
+            "step": 5,
+            "thread": "ui"
+          },
+          {
+            "name": "plug_provider_released",
+            "ns": "323431845692800",
+            "step": 6,
+            "thread": "ui"
+          }
+        ],
+        "appDataListing": []
+      },
+      "exitCode": 0,
+      "exitSignal": null,
+      "kills": [],
+      "wavMayBeTruncated": false,
+      "probeRootRemovedBySpike": true
+    },
+    {
+      "name": "socket-none",
+      "transport": "socket",
+      "stdoutGuard": true,
+      "dir": "specs\\krate-demo\\probes\\records\\L5\\P1-20\\socket-none",
+      "strayBytes": 0,
+      "strayLines": 0,
+      "straySample": "",
+      "ready": {
+        "log": "F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\L5\\P1-20\\socket-none\\spike-log.jsonl",
+        "mode": "headless",
+        "pid": 69352,
+        "port": 64490,
+        "threads": {
+          "ipc": 42072,
+          "ui": 12676
+        },
+        "transport": "socket"
+      },
+      "args": [
+        "--module",
+        "F:\\projects\\iterum\\build\\windows-x64-release\\VST3\\Release\\Profundum.vst3",
+        "--uid",
+        "94C64960F7E844BEB439A0F395AF84C9",
+        "--mode",
+        "headless",
+        "--transport",
+        "socket",
+        "--log",
+        "F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\L5\\P1-20\\socket-none\\spike-log.jsonl",
+        "--stdout-guard",
+        "on",
+        "--probe-version",
+        "1"
+      ],
+      "streamErrors": [
+        {
+          "where": "socket",
+          "name": "Error",
+          "message": "read ECONNRESET",
+          "code": "ECONNRESET"
+        }
+      ],
+      "result": {
+        "stopSteps": [
+          {
+            "name": "note_offs",
+            "ns": "323433569777400",
+            "skipped": "nothing loaded",
+            "step": 1,
+            "thread": "ui"
+          },
+          {
+            "name": "two_blocks",
+            "ns": "323433569806500",
+            "skipped": "nothing loaded",
+            "step": 2,
+            "thread": "ui"
+          },
+          {
+            "name": "wav_closed",
+            "ns": "323433569844500",
+            "skipped": "nothing loaded",
+            "step": 3,
+            "thread": "ui"
+          },
+          {
+            "name": "processing_off_inactive",
+            "ns": "323433569856300",
+            "skipped": "nothing loaded",
+            "step": 4,
+            "thread": "ui"
+          },
+          {
+            "name": "editor_closed",
+            "ns": "323433569876100",
+            "skipped": "editor not open",
+            "step": 5,
+            "thread": "ui"
+          },
+          {
+            "name": "plug_provider_released",
+            "ns": "323433569886000",
+            "skipped": "nothing loaded",
+            "step": 6,
+            "thread": "ui"
+          }
+        ],
+        "appDataListing": []
+      },
+      "exitCode": 0,
+      "exitSignal": null,
+      "kills": [],
+      "wavMayBeTruncated": false,
+      "probeRootRemovedBySpike": true
+    },
+    {
+      "name": "socket-loaded",
+      "transport": "socket",
+      "stdoutGuard": true,
+      "dir": "specs\\krate-demo\\probes\\records\\L5\\P1-20\\socket-loaded",
+      "strayBytes": 0,
+      "strayLines": 0,
+      "straySample": "",
+      "ready": {
+        "log": "F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\L5\\P1-20\\socket-loaded\\spike-log.jsonl",
+        "mode": "headless",
+        "pid": 34068,
+        "port": 64492,
+        "threads": {
+          "ipc": 13424,
+          "ui": 36364
+        },
+        "transport": "socket"
+      },
+      "args": [
+        "--module",
+        "F:\\projects\\iterum\\build\\windows-x64-release\\VST3\\Release\\Profundum.vst3",
+        "--uid",
+        "94C64960F7E844BEB439A0F395AF84C9",
+        "--mode",
+        "headless",
+        "--transport",
+        "socket",
+        "--log",
+        "F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\L5\\P1-20\\socket-loaded\\spike-log.jsonl",
+        "--stdout-guard",
+        "on",
+        "--probe-version",
+        "1"
+      ],
+      "streamErrors": [
+        {
+          "where": "socket",
+          "name": "Error",
+          "message": "read ECONNRESET",
+          "code": "ECONNRESET"
+        }
+      ],
+      "result": {
+        "stopSteps": [
+          {
+            "detail": "ns is when the call returned; the loop logs each step with its own thread",
+            "name": "note_offs",
+            "ns": "323435554413100",
+            "requestedNs": "323435537227500",
+            "step": 1,
+            "thread": "ui",
+            "via": "ProcessLoop::requestNoteOffsAndStop"
+          },
+          {
+            "detail": "ns is when the call returned; the loop logs each step with its own thread",
+            "name": "two_blocks",
+            "ns": "323435554437100",
+            "requestedNs": "323435537227500",
+            "step": 2,
+            "thread": "ui",
+            "via": "ProcessLoop::requestNoteOffsAndStop"
+          },
+          {
+            "detail": "ns is when the call returned; the loop logs each step with its own thread",
+            "name": "wav_closed",
+            "ns": "323435554459200",
+            "requestedNs": "323435537227500",
+            "step": 3,
+            "thread": "ui",
+            "via": "ProcessLoop::requestNoteOffsAndStop",
+            "wavPath": "F:\\tmp\\krate-demo-probes\\P1-20\\timing-socket-loaded.wav"
+          },
+          {
+            "detail": "ns is when the call returned; the loop logs each step with its own thread",
+            "name": "processing_off_inactive",
+            "ns": "323435554473300",
+            "requestedNs": "323435537227500",
+            "step": 4,
+            "thread": "ui",
+            "via": "ProcessLoop::requestNoteOffsAndStop"
+          },
+          {
+            "name": "editor_closed",
+            "ns": "323435554491900",
+            "skipped": "editor not open",
+            "step": 5,
+            "thread": "ui"
+          },
+          {
+            "name": "plug_provider_released",
+            "ns": "323435623409400",
+            "step": 6,
+            "thread": "ui"
+          }
+        ],
+        "appDataListing": []
+      },
+      "exitCode": 0,
+      "exitSignal": null,
+      "kills": [],
+      "wavMayBeTruncated": false,
+      "probeRootRemovedBySpike": true
+    }
+  ],
+  "failures": [],
+  "leftoverProbeRoots": [],
+  "privateTempRemoved": true,
+  "movedLogs": [],
+  "finishedAt": "2026-12-13T22:06:31.888Z",
+  "pass": true
+}

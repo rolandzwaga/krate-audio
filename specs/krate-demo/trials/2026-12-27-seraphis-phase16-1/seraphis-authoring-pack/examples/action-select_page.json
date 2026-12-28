@@ -1,0 +1,74 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "seraphis",
+  "pluginVersion": "1.1.3.1",
+  "title": "Go to the Aether page",
+  "targetDurationMs": 6000,
+  "segments": [
+    {
+      "id": "aether_page",
+      "title": "The Aether page",
+      "purpose": "Open the drawer, because a page shows only while it is open, go to the Aether page and point at the Mix knob.",
+      "documentationReferences": [
+        {
+          "catalog": "page.aether"
+        },
+        {
+          "catalog": "hint.open_the_drawer"
+        }
+      ],
+      "startTimeMs": 0,
+      "actions": [
+        {
+          "type": "presentation",
+          "action": "expand",
+          "elementId": "drawer"
+        },
+        {
+          "type": "wait",
+          "durationMs": 1000
+        },
+        {
+          "type": "select_page",
+          "pageId": "page.aether"
+        },
+        {
+          "type": "wait",
+          "durationMs": 500
+        },
+        {
+          "type": "presentation",
+          "action": "highlight",
+          "elementId": "aether.aether_mix"
+        },
+        {
+          "type": "wait",
+          "durationMs": 4500
+        }
+      ],
+      "narrationSegmentId": "aether_page_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "aether_page_voice",
+      "demoSegmentId": "aether_page",
+      "text": "In the drawer, the Aether tab holds the space engine; Mix sets the amount of reverb in the output.",
+      "estimatedDurationMs": 5500,
+      "pronunciationHints": {
+        "Aether": "EE-ther"
+      },
+      "references": [
+        {
+          "catalog": "page.aether"
+        },
+        {
+          "catalog": "aether.mix"
+        },
+        {
+          "manual": "the-drawer-aether-tab"
+        }
+      ]
+    }
+  ]
+}

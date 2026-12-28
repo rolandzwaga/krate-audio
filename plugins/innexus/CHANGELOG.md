@@ -5,6 +5,20 @@ All notable changes to Innexus will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.6] - 2026-12-28
+
+### Fixed
+
+- **With two editor windows open, the preset browser and the save dialog open in the window you clicked** *(shared editor)* — They always opened in the window that was opened last, and once either window was closed they no longer worked in the other one.
+- **With two editor windows open, both follow the sound** — The partials, the pitch and confidence, the memory slots, the evolution position, the modulator lights, the envelope and the sample name moved in one of the windows only, and once either window was closed they stood still in the other one too.
+- **With two editor windows open, both show the controls that fit the settings** — The Impact and Bow knobs, the Modal and Waveguide knobs, Latency Mode and the Feedback section followed Exciter Type, Resonance Type and Input Source in one of the windows only.
+- **Expand opens the large envelope in the window you click** — With two editor windows open it always opened in the window that was opened first, and once either window was closed it no longer worked in the other one.
+- **You can still drop a sample on the editor after you closed another window of it** — Closing one of two editor windows took the file drop away from the window that was opened last.
+- **The large envelope shows where the note is** — The dot that runs along the curve was drawn in the small envelope only.
+- **One click on a modulator's Sync is one step for the host** — One click was sent to the host as two edits, so a host could list it twice in its undo history.
+- **The displays stay empty when the host stops** — In hosts that do not pass the display data on, the last picture came back and went away again, several times a second, for as long as the host stood still.
+- **Closing the editor in the middle of a drag ends the edit** *(shared editor)* — The host was never told that the change was over.
+
 ## [1.1.5] - 2026-12-19
 
 ### Fixed

@@ -1,0 +1,8 @@
+{
+  "$target": "request",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "id": 7,
+  "method": "process.start",
+  "params": { "wavPath": "C:\\Temp\\krate-demo-run\\run-1.wav" }
+}

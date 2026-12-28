@@ -1,0 +1,1 @@
+node apps/krate-demo/probes/driver/probe-driver.mjs --steps apps/krate-demo/probes/host-spike/steps/p1-04-render-pair-voice.json --record P1-04 --variant without --out F:\tmp\krate-demo-probes\P1-04\p1-04-render-voice-without --exe F:\projects\iterum\build\krate-demo-probes\bin\Release\krate_demo_host_spike.exe

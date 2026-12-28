@@ -139,11 +139,11 @@ These apply to ALL changed files regardless of category:
 
 ### In `controller.cpp`:
 - NO direct UI manipulation from `setParamNormalized()`
-- `IDependent` pattern with `deactivate()` before destruction
-- Correct `willClose()` order: deactivate, null editor, destroy
+- Visibility and other reactions to a parameter: `window.watch`, never a controller-owned listener
+- `didOpen()` / `willClose()` only forward to `windows_`; the work is in its hooks (`plugins/shared/src/ui/editor_windows.h`)
 - `StringListParameter` for all dropdown/menu parameters
 - No duplicate `registerControlListener()` calls
-- Cached view pointers nulled via removal callbacks if inside UIViewSwitchContainer
+- Cached views are `ViewSlot`s in the window's `EditorViews`, never raw pointers in the controller
 
 ### In `plugin_ids.h`:
 - IDs follow `k{Mode}{Parameter}Id` pattern

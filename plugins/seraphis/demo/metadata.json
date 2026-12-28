@@ -1,0 +1,2821 @@
+{
+  "schemaVersion": 1,
+  "plugin": {
+    "id": "seraphis",
+    "classId": "D13457BF55DC4576A26AF99B8873244D"
+  },
+  "presetRoot": "../resources/presets",
+  "parameters": [
+    {
+      "id": "global.master_gain",
+      "vstId": 0,
+      "title": "Master Gain",
+      "description": "The overall output level of the whole instrument, 0 to 200 % (-80 dB to +6 dB), with unity gain at the centre. Labelled Gain in the header.",
+      "section": "Header",
+      "relatedParameterIds": [
+        "global.soft_limit"
+      ],
+      "documentationSectionIds": [
+        "header-controls"
+      ]
+    },
+    {
+      "id": "global.polyphony",
+      "vstId": 1,
+      "title": "Polyphony",
+      "description": "The maximum number of voices that sound at the same time, 1 to 16, 8 by default. It is the main lever for the CPU load, because long releases hold voices for a long time. Labelled Voices in the header.",
+      "section": "Header",
+      "relatedParameterIds": [
+        "env.release"
+      ],
+      "documentationSectionIds": [
+        "header-controls",
+        "performance-notes"
+      ]
+    },
+    {
+      "id": "global.soft_limit",
+      "vstId": 2,
+      "title": "Soft Limit",
+      "description": "Switches the tape-style output saturation on or off; on by default. It adds or removes only the tape colour: the true-peak limiter behind it always stays on. Labelled Limit in the header.",
+      "section": "Header",
+      "relatedParameterIds": [
+        "fx.saturation"
+      ],
+      "documentationSectionIds": [
+        "header-controls",
+        "performance-notes"
+      ]
+    },
+    {
+      "id": "global.seed",
+      "vstId": 3,
+      "title": "Seed",
+      "description": "The random seed for the drift, the grains and the reverb modulation, Seed 1 to Seed 16. Another seed re-rolls the texture, a different take on the same patch, without changing any other parameter.",
+      "section": "Header",
+      "documentationSectionIds": [
+        "header-controls",
+        "tips-tricks"
+      ]
+    },
+    {
+      "id": "macro.dream",
+      "vstId": 100,
+      "title": "Dream",
+      "description": "Purifies the harmonics, deepens the reverb and calms entropy, 0 to full; at 0 it adds nothing. At full it takes Cloud Inharmonicity, Cloud Gravity, Cloud Mutation and Morph Entropy to 0, the orbit depth to its maximum, Aether Mix from 0.35 to 0.70, and Aether Size Breath and Aether Tide Depth to 0.80. It travels from what the drawer parameters set.",
+      "section": "Macros",
+      "relatedParameterIds": [
+        "cloud.inharmonicity",
+        "cloud.gravity",
+        "cloud.mutation",
+        "morph.entropy",
+        "life.spatial_depth",
+        "aether.mix",
+        "aether.size_breath",
+        "aether.tide_depth"
+      ],
+      "documentationSectionIds": [
+        "macros",
+        "dream-purifies-the-harmonics-deepens-the-reverb-and-calms-entropy"
+      ]
+    },
+    {
+      "id": "macro.bloom",
+      "vstId": 101,
+      "title": "Bloom",
+      "description": "Opens the upper partials, shimmer and width and morphs toward brightness, 0 to full; at 0 it adds nothing. At full: Cloud Tilt +9 dB/oct, Cloud Richness to 1.0, Cloud Stereo Spread to 0.95, Voice Width +30 %, Morph Position to slot B, Aether Shimmer Octave to 0.60 and Fifth to 0.40, Aether Bloom Send to 0.60, Aether Width to its maximum. It travels from what the drawer parameters set.",
+      "section": "Macros",
+      "relatedParameterIds": [
+        "cloud.tilt",
+        "cloud.richness",
+        "cloud.stereo_spread",
+        "life.voice_width",
+        "morph.position",
+        "aether.shimmer_octave",
+        "aether.shimmer_fifth",
+        "aether.bloom_send",
+        "aether.width"
+      ],
+      "documentationSectionIds": [
+        "macros",
+        "bloom-opens-upper-partials-shimmer-and-width-morphs-toward-brightness"
+      ]
+    },
+    {
+      "id": "macro.dissolve",
+      "vstId": 102,
+      "title": "Dissolve",
+      "description": "Melts the tone into granular fog, blur and slower envelopes, 0 to full; at 0 it adds nothing. At full: Atmos Level to its maximum, Atmos Blur to 0.40, Cloud Attack from 0.05 s to 2 s, the envelope stages from 2 s to 6 s and from 4 s to 9 s, Env Release from 8 s to 10 s, and Delay Mix to 0.20. It travels from what the drawer parameters set.",
+      "section": "Macros",
+      "relatedParameterIds": [
+        "atmos.level",
+        "atmos.blur",
+        "cloud.attack",
+        "env.stage_one",
+        "env.stage_two",
+        "env.release",
+        "fx.delay_mix"
+      ],
+      "documentationSectionIds": [
+        "macros",
+        "dissolve-melts-the-tone-into-granular-fog-blur-and-slower-envelopes"
+      ]
+    },
+    {
+      "id": "macro.gravity",
+      "vstId": 103,
+      "title": "Gravity",
+      "description": "The one bipolar macro, an axis from air to stone, neutral at the centre. Full down, air: Cloud Richness 0.95, Body Damping 0, Cloud Tilt +8 dB/oct, Aether Size 0.05. Full up, stone: Cloud Richness 0.25, Body Damping 0.50, Cloud Tilt -8 dB/oct, Aether Size 0.95. It travels from what the drawer parameters set.",
+      "section": "Macros",
+      "relatedParameterIds": [
+        "cloud.richness",
+        "body.damping",
+        "cloud.tilt",
+        "aether.size"
+      ],
+      "documentationSectionIds": [
+        "macros",
+        "gravity-air-to-stone-axis-bipolar",
+        "tips-tricks"
+      ]
+    },
+    {
+      "id": "macro.entropy",
+      "vstId": 104,
+      "title": "Entropy",
+      "description": "Decays order into jitter, detune and the partial death and rebirth of harmonics, 0 to full; at 0 it adds nothing. At full: Morph Entropy from 0.20 to 0.50, Cloud Drift Depth to 50 cents, Atmos Drift Depth to its maximum and Wander Depth to 0.50. It travels from what the drawer parameters set.",
+      "section": "Macros",
+      "relatedParameterIds": [
+        "morph.entropy",
+        "cloud.drift_depth",
+        "atmos.drift_depth",
+        "fx.wander_depth"
+      ],
+      "documentationSectionIds": [
+        "macros",
+        "entropy-decays-order-into-jitter-detune-and-partial-death-and-rebirth"
+      ]
+    },
+    {
+      "id": "cloud.richness",
+      "vstId": 200,
+      "title": "Cloud Richness",
+      "description": "How many of the 64 partials are active and how fast they roll off, 0 to 100 %, 60 % by default.",
+      "page": "page.cloud",
+      "relatedParameterIds": [
+        "cloud.tilt",
+        "macro.bloom",
+        "macro.gravity"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-cloud-tab"
+      ]
+    },
+    {
+      "id": "cloud.inharmonicity",
+      "vstId": 201,
+      "title": "Cloud Inharmonicity",
+      "description": "Stretches the partials off the harmonic grid, from piano toward bell, 0 to 0.1, 0.03 by default. Labelled Inharm.",
+      "page": "page.cloud",
+      "relatedParameterIds": [
+        "cloud.gravity",
+        "macro.dream"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-cloud-tab"
+      ]
+    },
+    {
+      "id": "cloud.tilt",
+      "vstId": 202,
+      "title": "Cloud Tilt",
+      "description": "The slope of the spectrum, -12 to +12 dB per octave, 0 by default: dark below zero, bright above.",
+      "page": "page.cloud",
+      "relatedParameterIds": [
+        "cloud.richness",
+        "macro.bloom",
+        "macro.gravity"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-cloud-tab"
+      ]
+    },
+    {
+      "id": "cloud.mutation",
+      "vstId": 203,
+      "title": "Cloud Mutation",
+      "description": "How fast the levels of the partials are slowly and randomly re-weighted, 0 to 100 %, 25 % by default.",
+      "page": "page.cloud",
+      "relatedParameterIds": [
+        "macro.dream"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-cloud-tab"
+      ]
+    },
+    {
+      "id": "cloud.gravity",
+      "vstId": 204,
+      "title": "Cloud Gravity",
+      "description": "Bends the spacing of the partials: above 0 they are spread apart, below 0 pulled together. -1 to +1, +0.2 by default; neutral at the centre. Not the Gravity macro.",
+      "page": "page.cloud",
+      "relatedParameterIds": [
+        "cloud.inharmonicity",
+        "macro.dream"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-cloud-tab",
+        "tips-tricks"
+      ]
+    },
+    {
+      "id": "cloud.drift_depth",
+      "vstId": 205,
+      "title": "Cloud Drift Depth",
+      "description": "How far each partial drifts in pitch, 0 to 50 cents, 0 by default.",
+      "page": "page.cloud",
+      "relatedParameterIds": [
+        "cloud.drift_smoothness",
+        "macro.entropy"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-cloud-tab"
+      ]
+    },
+    {
+      "id": "cloud.drift_smoothness",
+      "vstId": 206,
+      "title": "Cloud Drift Smoothness",
+      "description": "How slow and smooth the pitch drift of the partials is, 0 to 100 %, 50 % by default. Labelled Drift Smth.",
+      "page": "page.cloud",
+      "relatedParameterIds": [
+        "cloud.drift_depth"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-cloud-tab"
+      ]
+    },
+    {
+      "id": "cloud.stereo_spread",
+      "vstId": 207,
+      "title": "Cloud Stereo Spread",
+      "description": "Spreads the individual partials across the stereo field, 0 to 100 %, 35 % by default. Labelled Spread.",
+      "page": "page.cloud",
+      "relatedParameterIds": [
+        "life.voice_width",
+        "macro.bloom"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-cloud-tab"
+      ]
+    },
+    {
+      "id": "cloud.attack",
+      "vstId": 208,
+      "title": "Cloud Attack",
+      "description": "The attack of each partial's own envelope, 0.05 to 30 s, 0.05 s by default.",
+      "page": "page.cloud",
+      "relatedParameterIds": [
+        "cloud.env_offset_spread",
+        "cloud.decay",
+        "macro.dissolve"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-cloud-tab"
+      ]
+    },
+    {
+      "id": "cloud.decay",
+      "vstId": 209,
+      "title": "Cloud Decay",
+      "description": "The decay of each partial's own envelope, 0.05 to 60 s, 0.5 s by default.",
+      "page": "page.cloud",
+      "relatedParameterIds": [
+        "cloud.attack"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-cloud-tab"
+      ]
+    },
+    {
+      "id": "cloud.env_offset_spread",
+      "vstId": 210,
+      "title": "Cloud Env Offset Spread",
+      "description": "Staggers the attack times of the partials, 0 to 100 %, 0 % by default. With a slow Cloud Attack and full spread the partials enter one after another and the note builds itself up. Labelled Env Spread.",
+      "page": "page.cloud",
+      "relatedParameterIds": [
+        "cloud.attack"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-cloud-tab"
+      ]
+    },
+    {
+      "id": "morph.entropy",
+      "vstId": 400,
+      "title": "Morph Entropy",
+      "description": "Decays the order of the spectrum: first amplitude jitter, then phase smear, then the death of partials. 0 to 100 %, 20 % by default. Not the Entropy macro, which moves it.",
+      "page": "page.morph",
+      "relatedParameterIds": [
+        "macro.entropy",
+        "macro.dream"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-morph-tab",
+        "entropy-decays-order-into-jitter-detune-and-partial-death-and-rebirth"
+      ]
+    },
+    {
+      "id": "morph.bloom",
+      "vstId": 401,
+      "title": "Morph Bloom",
+      "description": "Delays the high partials behind the low ones, so that a morph blooms upward, 0 to 0.6, 0 by default. Not the Bloom macro.",
+      "page": "page.morph",
+      "relatedParameterIds": [
+        "morph.position"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-morph-tab"
+      ]
+    },
+    {
+      "id": "morph.position",
+      "vstId": 402,
+      "title": "Morph Position",
+      "description": "Where the sound sits between the spectral slots, 0 to 3: 0 is slot A and 3 is slot D. The range is always 0 to 3, whatever Morph State Count says. The sound follows this knob while Morph Travel Mode is External.",
+      "page": "page.morph",
+      "relatedParameterIds": [
+        "morph.travel_mode",
+        "morph.state_count",
+        "morph.state_a",
+        "morph.state_b",
+        "macro.bloom"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-morph-tab",
+        "tips-tricks"
+      ]
+    },
+    {
+      "id": "morph.travel_mode",
+      "vstId": 403,
+      "title": "Morph Travel Mode",
+      "description": "What moves the morph: External follows Morph Position, Spline travels a trajectory of its own. External by default. Labelled Travel.",
+      "page": "page.morph",
+      "relatedParameterIds": [
+        "morph.position",
+        "morph.travel_rate",
+        "morph.waypoint_interval"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-morph-tab"
+      ]
+    },
+    {
+      "id": "morph.travel_rate",
+      "vstId": 404,
+      "title": "Morph Travel Rate",
+      "description": "The speed of travel from the first slot to the last, 0.0017 to 1 journeys per second, 0.0017 by default. In External mode it also limits how fast the sound follows Morph Position: at the default a full sweep takes ten minutes. Labelled Rate.",
+      "page": "page.morph",
+      "relatedParameterIds": [
+        "morph.travel_mode",
+        "morph.sync"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-morph-tab"
+      ]
+    },
+    {
+      "id": "morph.sync",
+      "vstId": 405,
+      "title": "Morph Sync",
+      "description": "Locks the travel rate of the morph to the host tempo; Morph Sync Note then sets the length of a journey. Free by default.",
+      "page": "page.morph",
+      "relatedParameterIds": [
+        "morph.sync_note",
+        "morph.travel_rate"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-morph-tab"
+      ]
+    },
+    {
+      "id": "morph.sync_note",
+      "vstId": 406,
+      "title": "Morph Sync Note",
+      "description": "The length of one journey while Morph Sync is on, 1/16 to 8 bars, 1 bar by default.",
+      "page": "page.morph",
+      "relatedParameterIds": [
+        "morph.sync"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-morph-tab"
+      ]
+    },
+    {
+      "id": "morph.waypoint_interval",
+      "vstId": 407,
+      "title": "Morph Waypoint Interval",
+      "description": "The time between the waypoints of the Spline trajectory, 0.5 to 30 s, 2 s by default. Labelled Waypoint.",
+      "page": "page.morph",
+      "relatedParameterIds": [
+        "morph.travel_mode"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-morph-tab"
+      ]
+    },
+    {
+      "id": "morph.state_count",
+      "vstId": 408,
+      "title": "Morph State Count",
+      "description": "How many slots the morph travels between: 2, 3 or 4; 2 by default. Labelled States.",
+      "page": "page.morph",
+      "relatedParameterIds": [
+        "morph.position",
+        "morph.state_c",
+        "morph.state_d"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-morph-tab"
+      ]
+    },
+    {
+      "id": "morph.state_a",
+      "vstId": 409,
+      "title": "Morph State 1",
+      "description": "The factory spectrum in slot A: Sine Stack, Bell, Choir, Glass, Breath, Hollow, Metal, Organ, Vowel or Shimmer. Sine Stack by default. Labelled Slot A.",
+      "page": "page.morph",
+      "relatedParameterIds": [
+        "morph.position",
+        "morph.state_b"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-morph-tab"
+      ]
+    },
+    {
+      "id": "morph.state_b",
+      "vstId": 410,
+      "title": "Morph State 2",
+      "description": "The factory spectrum in slot B, one of the same ten as in slot A. Glass by default. Labelled Slot B.",
+      "page": "page.morph",
+      "relatedParameterIds": [
+        "morph.position",
+        "morph.state_a",
+        "macro.bloom"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-morph-tab"
+      ]
+    },
+    {
+      "id": "morph.state_c",
+      "vstId": 411,
+      "title": "Morph State 3",
+      "description": "The factory spectrum in slot C, one of the same ten as in slot A. Labelled Slot C.",
+      "page": "page.morph",
+      "relatedParameterIds": [
+        "morph.position",
+        "morph.state_count"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-morph-tab"
+      ]
+    },
+    {
+      "id": "morph.state_d",
+      "vstId": 412,
+      "title": "Morph State 4",
+      "description": "The factory spectrum in slot D, one of the same ten as in slot A. Labelled Slot D.",
+      "page": "page.morph",
+      "relatedParameterIds": [
+        "morph.position",
+        "morph.state_count"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-morph-tab"
+      ]
+    },
+    {
+      "id": "life.spatial_depth",
+      "vstId": 600,
+      "title": "Spatial Depth",
+      "description": "How far each voice wanders across the stereo field on its own orbit, 0 to 100 %, 35 % by default. Labelled Orbit Depth.",
+      "page": "page.life_env",
+      "section": "Life modulators",
+      "relatedParameterIds": [
+        "life.spatial_rate",
+        "macro.dream"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-lifeenv-tab"
+      ]
+    },
+    {
+      "id": "life.spatial_rate",
+      "vstId": 601,
+      "title": "Spatial Rate",
+      "description": "The speed of the orbit of each voice, 0.01 to 0.5 Hz, that is 100 s to 2 s for one round; 0.1 Hz by default. Labelled Orbit Rate.",
+      "page": "page.life_env",
+      "section": "Life modulators",
+      "relatedParameterIds": [
+        "life.spatial_depth"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-lifeenv-tab"
+      ]
+    },
+    {
+      "id": "life.spatial_coupling",
+      "vstId": 602,
+      "title": "Spatial Coupling",
+      "description": "How tightly the two axes of the orbit lock together, 0 to 100 %, 0 % by default. Labelled Coupling.",
+      "page": "page.life_env",
+      "section": "Life modulators",
+      "relatedParameterIds": [
+        "life.spatial_depth"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-lifeenv-tab"
+      ]
+    },
+    {
+      "id": "life.spatial_growth",
+      "vstId": 603,
+      "title": "Spatial Growth",
+      "description": "Whether the radius of the orbit shrinks (below zero) or expands (above zero), -1 to +1; neutral at the centre. Labelled Growth; not the Growth mode of the envelope.",
+      "page": "page.life_env",
+      "section": "Life modulators",
+      "relatedParameterIds": [
+        "life.spatial_depth"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-lifeenv-tab",
+        "tips-tricks"
+      ]
+    },
+    {
+      "id": "life.voice_width",
+      "vstId": 604,
+      "title": "Voice Width",
+      "description": "The stereo width of each individual voice, 50 to 150 %, 100 % by default.",
+      "page": "page.life_env",
+      "section": "Life modulators",
+      "relatedParameterIds": [
+        "cloud.stereo_spread",
+        "macro.bloom"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-lifeenv-tab"
+      ]
+    },
+    {
+      "id": "env.mode",
+      "vstId": 700,
+      "title": "Envelope Mode",
+      "description": "How a note begins: Standard uses the standard attack, Growth replaces it with a slow logistic swell, so that the note arrives rather than starting. Standard by default.",
+      "page": "page.life_env",
+      "section": "Voice envelope",
+      "relatedParameterIds": [
+        "env.growth_duration",
+        "env.stage_one"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-lifeenv-tab"
+      ]
+    },
+    {
+      "id": "env.growth_duration",
+      "vstId": 701,
+      "title": "Growth Duration",
+      "description": "The length of the swell in Growth mode, 1 to 60 s, 10 s by default. Labelled Growth Dur.",
+      "page": "page.life_env",
+      "section": "Voice envelope",
+      "relatedParameterIds": [
+        "env.mode"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-lifeenv-tab"
+      ]
+    },
+    {
+      "id": "env.stage_one",
+      "vstId": 702,
+      "title": "Env Stage 0",
+      "description": "The time of the first envelope stage, 1 to 10000 ms, 2000 ms by default. Labelled Stage 0.",
+      "page": "page.life_env",
+      "section": "Voice envelope",
+      "relatedParameterIds": [
+        "env.stage_two",
+        "env.mode",
+        "macro.dissolve"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-lifeenv-tab"
+      ]
+    },
+    {
+      "id": "env.stage_two",
+      "vstId": 703,
+      "title": "Env Stage 1",
+      "description": "The time of the second envelope stage, 1 to 10000 ms, 4000 ms by default. Labelled Stage 1.",
+      "page": "page.life_env",
+      "section": "Voice envelope",
+      "relatedParameterIds": [
+        "env.stage_one",
+        "macro.dissolve"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-lifeenv-tab"
+      ]
+    },
+    {
+      "id": "env.release",
+      "vstId": 704,
+      "title": "Env Release",
+      "description": "The release time after the note ends, 1 to 10000 ms, 8000 ms by default. Labelled Release.",
+      "page": "page.life_env",
+      "section": "Voice envelope",
+      "relatedParameterIds": [
+        "global.polyphony",
+        "macro.dissolve"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-lifeenv-tab"
+      ]
+    },
+    {
+      "id": "body.material",
+      "vstId": 800,
+      "title": "Body Material",
+      "description": "The resonant body that the cloud speaks through: Glass, Strings, Metal Plate, Chamber or Ice; Glass by default.",
+      "page": "page.body",
+      "relatedParameterIds": [
+        "body.mix",
+        "body.resonance"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-body-tab",
+        "tips-tricks"
+      ]
+    },
+    {
+      "id": "body.resonance",
+      "vstId": 801,
+      "title": "Body Resonance",
+      "description": "How long and how strongly the body rings, 0 to 100 %, 70 % by default.",
+      "page": "page.body",
+      "relatedParameterIds": [
+        "body.damping",
+        "body.material"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-body-tab"
+      ]
+    },
+    {
+      "id": "body.damping",
+      "vstId": 802,
+      "title": "Body Damping",
+      "description": "Damps the high modes of the body, which makes it darker and shorter, 0 to 100 %, 25 % by default.",
+      "page": "page.body",
+      "relatedParameterIds": [
+        "body.resonance",
+        "macro.gravity"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-body-tab"
+      ]
+    },
+    {
+      "id": "body.key_tracking",
+      "vstId": 803,
+      "title": "Body Key Tracking",
+      "description": "How far the body retunes with the played note, 0 to 100 %, 100 % by default. Labelled Key Track.",
+      "page": "page.body",
+      "relatedParameterIds": [
+        "body.material"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-body-tab"
+      ]
+    },
+    {
+      "id": "body.drive",
+      "vstId": 804,
+      "title": "Body Drive",
+      "description": "The excitation level driven into the resonator, 0 to 4, 1.0 by default. With Body Input AGC off it can overload the resonator.",
+      "page": "page.body",
+      "relatedParameterIds": [
+        "body.input_agc"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-body-tab"
+      ]
+    },
+    {
+      "id": "body.mix",
+      "vstId": 805,
+      "title": "Body Mix",
+      "description": "The blend between the dry cloud and the resonated body, 0 to 100 %. At its default of 100 % the instrument is heard through the body; turn it down for the raw additive cloud.",
+      "page": "page.body",
+      "relatedParameterIds": [
+        "body.material",
+        "body.cloud_mix"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-body-tab"
+      ]
+    },
+    {
+      "id": "body.cloud_mix",
+      "vstId": 806,
+      "title": "Body Cloud Mix",
+      "description": "The amount of the slow decay-cloud wash after the resonator, 0 to 100 %, 25 % by default.",
+      "page": "page.body",
+      "relatedParameterIds": [
+        "body.cloud_decay",
+        "body.cloud_size",
+        "body.cloud_damping",
+        "body.resonator_bypass"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-body-tab"
+      ]
+    },
+    {
+      "id": "body.cloud_decay",
+      "vstId": 807,
+      "title": "Body Cloud Decay",
+      "description": "The decay time of the wash behind the body, 0.1 to 30 s, 4 s by default. Not Cloud Decay on the Cloud page.",
+      "page": "page.body",
+      "relatedParameterIds": [
+        "body.cloud_mix"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-body-tab"
+      ]
+    },
+    {
+      "id": "body.cloud_size",
+      "vstId": 808,
+      "title": "Body Cloud Size",
+      "description": "The size of the diffusion network behind the wash, 0 to 100 %, 100 % by default.",
+      "page": "page.body",
+      "relatedParameterIds": [
+        "body.cloud_mix"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-body-tab"
+      ]
+    },
+    {
+      "id": "body.cloud_damping",
+      "vstId": 809,
+      "title": "Body Cloud Damping",
+      "description": "Darkens the wash behind the body as it decays, 0 to 100 %, 30 % by default. Labelled Cloud Damp.",
+      "page": "page.body",
+      "relatedParameterIds": [
+        "body.cloud_mix"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-body-tab"
+      ]
+    },
+    {
+      "id": "body.width",
+      "vstId": 810,
+      "title": "Body Width",
+      "description": "The stereo width of the body output, 0 to 100 %, 100 % by default.",
+      "page": "page.body",
+      "documentationSectionIds": [
+        "the-drawer-body-tab"
+      ]
+    },
+    {
+      "id": "body.input_agc",
+      "vstId": 811,
+      "title": "Body Input AGC",
+      "description": "Normalizes the level that feeds the resonator; on by default. Switched off, Body Drive can genuinely overload the resonator.",
+      "page": "page.body",
+      "relatedParameterIds": [
+        "body.drive"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-body-tab"
+      ]
+    },
+    {
+      "id": "body.resonator_bypass",
+      "vstId": 812,
+      "title": "Body Resonator Bypass",
+      "description": "Bypasses the modal resonator and keeps only the wash; off by default. With some Body Cloud Mix it gives a diffuse wash without a body. Labelled Res Bypass.",
+      "page": "page.body",
+      "relatedParameterIds": [
+        "body.cloud_mix"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-body-tab"
+      ]
+    },
+    {
+      "id": "atmos.level",
+      "vstId": 1000,
+      "title": "Atmos Level",
+      "description": "The level of the granular atmosphere, a layer of grains captured from the sound itself, 0 to 2, 0.5 by default.",
+      "page": "page.atmos",
+      "relatedParameterIds": [
+        "macro.dissolve"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-atmos-tab"
+      ]
+    },
+    {
+      "id": "atmos.blur",
+      "vstId": 1001,
+      "title": "Atmos Blur",
+      "description": "Smears the phase of the grains into fog, from material toward mist, 0 to 100 %, 0 % by default.",
+      "page": "page.atmos",
+      "relatedParameterIds": [
+        "macro.dissolve"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-atmos-tab"
+      ]
+    },
+    {
+      "id": "atmos.density",
+      "vstId": 1002,
+      "title": "Atmos Density",
+      "description": "Grains per second, 0.1 to 20, 4 by default. Higher values overlap into a solid wash.",
+      "page": "page.atmos",
+      "relatedParameterIds": [
+        "atmos.grain_size"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-atmos-tab"
+      ]
+    },
+    {
+      "id": "atmos.grain_size",
+      "vstId": 1003,
+      "title": "Atmos Grain Size",
+      "description": "The length of each grain, 0.05 to 30 s, 4 s by default. Labelled Grain Sec.",
+      "page": "page.atmos",
+      "relatedParameterIds": [
+        "atmos.density",
+        "atmos.grain_envelope"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-atmos-tab"
+      ]
+    },
+    {
+      "id": "atmos.drift_depth",
+      "vstId": 1004,
+      "title": "Atmos Drift Depth",
+      "description": "The depth of the pitch drift of each grain, 0 to 100 %, 30 % by default. Atmos Drift Range sets the most it can drift.",
+      "page": "page.atmos",
+      "relatedParameterIds": [
+        "atmos.drift_range",
+        "atmos.drift_smoothness",
+        "macro.entropy"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-atmos-tab"
+      ]
+    },
+    {
+      "id": "atmos.pan_spread",
+      "vstId": 1005,
+      "title": "Atmos Pan Spread",
+      "description": "Spreads the grains across the stereo field, 0 to 100 %, 70 % by default.",
+      "page": "page.atmos",
+      "relatedParameterIds": [
+        "atmos.decorrelation"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-atmos-tab"
+      ]
+    },
+    {
+      "id": "atmos.decorrelation",
+      "vstId": 1006,
+      "title": "Atmos Decorrelation",
+      "description": "Decorrelates the channels for a wider, more diffuse image, 0 to 100 %, 50 % by default. Labelled Decorr.",
+      "page": "page.atmos",
+      "relatedParameterIds": [
+        "atmos.pan_spread"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-atmos-tab"
+      ]
+    },
+    {
+      "id": "atmos.freeze_mix",
+      "vstId": 1007,
+      "title": "Atmos Freeze Mix",
+      "description": "Blends the frozen spectrum into the stream of grains instead of replacing it, 0 to 100 %, 0 % by default.",
+      "page": "page.atmos",
+      "relatedParameterIds": [
+        "atmos.freeze",
+        "fx.spectral_freeze"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-atmos-tab",
+        "tips-tricks"
+      ]
+    },
+    {
+      "id": "atmos.freeze",
+      "vstId": 1008,
+      "title": "Atmos Freeze",
+      "description": "Suspends the atmosphere on its current material; off by default. The same switch is in the header, labelled Atmos Frz.",
+      "page": "page.atmos",
+      "relatedParameterIds": [
+        "atmos.freeze_mix"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-atmos-tab",
+        "header-controls"
+      ]
+    },
+    {
+      "id": "atmos.drift_smoothness",
+      "vstId": 1009,
+      "title": "Atmos Drift Smoothness",
+      "description": "How slow and smooth the pitch drift of the grains is, 0 to 100 %, 70 % by default. Labelled Drift Smth.",
+      "page": "page.atmos",
+      "relatedParameterIds": [
+        "atmos.drift_depth"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-atmos-tab"
+      ]
+    },
+    {
+      "id": "atmos.drift_range",
+      "vstId": 1010,
+      "title": "Atmos Drift Range",
+      "description": "The maximum pitch drift of a grain, 0 to 12 semitones, 2 semitones by default.",
+      "page": "page.atmos",
+      "relatedParameterIds": [
+        "atmos.drift_depth"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-atmos-tab"
+      ]
+    },
+    {
+      "id": "atmos.jitter",
+      "vstId": 1011,
+      "title": "Atmos Jitter",
+      "description": "Randomizes when the grains start, looser and less rhythmic, 0 to 100 %, 50 % by default.",
+      "page": "page.atmos",
+      "relatedParameterIds": [
+        "atmos.density"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-atmos-tab"
+      ]
+    },
+    {
+      "id": "atmos.position",
+      "vstId": 1012,
+      "title": "Atmos Position",
+      "description": "How far back in the capture buffer the grains are read, 0 to 30 s, 1 s by default. At 0 the atmosphere shadows the voice almost live.",
+      "page": "page.atmos",
+      "relatedParameterIds": [
+        "atmos.position_spread"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-atmos-tab"
+      ]
+    },
+    {
+      "id": "atmos.position_spread",
+      "vstId": 1013,
+      "title": "Atmos Position Spread",
+      "description": "Scatters the read positions of the grains around Atmos Position, 0 to 100 %, 30 % by default. Wide, with a long position, it turns the buffer into a memory that the instrument keeps digging through. Labelled Pos Spread.",
+      "page": "page.atmos",
+      "relatedParameterIds": [
+        "atmos.position"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-atmos-tab"
+      ]
+    },
+    {
+      "id": "atmos.pitch",
+      "vstId": 1014,
+      "title": "Atmos Pitch",
+      "description": "Transposes the grains, -24 to +24 semitones, 0 by default.",
+      "page": "page.atmos",
+      "relatedParameterIds": [
+        "atmos.pitch_spread"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-atmos-tab"
+      ]
+    },
+    {
+      "id": "atmos.pitch_spread",
+      "vstId": 1015,
+      "title": "Atmos Pitch Spread",
+      "description": "The random pitch scatter between individual grains, 0 to 100 %, 15 % by default.",
+      "page": "page.atmos",
+      "relatedParameterIds": [
+        "atmos.pitch"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-atmos-tab"
+      ]
+    },
+    {
+      "id": "atmos.grain_envelope",
+      "vstId": 1016,
+      "title": "Atmos Grain Envelope",
+      "description": "The window shape of each grain, from soft to abrupt: Hann, Trapezoid, Sine, Blackman, Linear or Exponential; Hann by default. Labelled Grain Env.",
+      "page": "page.atmos",
+      "relatedParameterIds": [
+        "atmos.grain_size"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-atmos-tab"
+      ]
+    },
+    {
+      "id": "aether.mix",
+      "vstId": 1200,
+      "title": "Aether Mix",
+      "description": "The amount of Aether reverb in the output, 0 to 100 %, 35 % by default.",
+      "page": "page.aether",
+      "relatedParameterIds": [
+        "macro.dream"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-aether-tab"
+      ]
+    },
+    {
+      "id": "aether.size",
+      "vstId": 1201,
+      "title": "Aether Size",
+      "description": "The size of the space, from a small chamber to an impossible one, 0 to 100 %, 50 % by default.",
+      "page": "page.aether",
+      "relatedParameterIds": [
+        "aether.size_breath",
+        "macro.gravity"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-aether-tab"
+      ]
+    },
+    {
+      "id": "aether.density",
+      "vstId": 1202,
+      "title": "Aether Density",
+      "description": "The diffusion density of the reverb; higher values smooth the tail. 0 to 100 %, 70 % by default.",
+      "page": "page.aether",
+      "documentationSectionIds": [
+        "the-drawer-aether-tab"
+      ]
+    },
+    {
+      "id": "aether.decay",
+      "vstId": 1203,
+      "title": "Aether Decay",
+      "description": "The decay time of the reverb, 0.5 to 60 s, 4 s by default.",
+      "page": "page.aether",
+      "relatedParameterIds": [
+        "aether.freeze",
+        "aether.damping"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-aether-tab"
+      ]
+    },
+    {
+      "id": "aether.freeze",
+      "vstId": 1204,
+      "title": "Aether Freeze",
+      "description": "Holds the reverb tail forever, conserving its energy, so that a chord can stand while something new is played over it; off by default. The same switch is in the header, labelled Aether Frz.",
+      "page": "page.aether",
+      "relatedParameterIds": [
+        "aether.mix",
+        "aether.decay"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-aether-tab",
+        "header-controls",
+        "tips-tricks"
+      ]
+    },
+    {
+      "id": "aether.dimensionality",
+      "vstId": 1205,
+      "title": "Aether Dimensionality",
+      "description": "The character of the space, from a flat plate to an N-dimensional hall, 0 to 100 %, 35 % by default. Labelled Dimension.",
+      "page": "page.aether",
+      "relatedParameterIds": [
+        "aether.size"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-aether-tab"
+      ]
+    },
+    {
+      "id": "aether.damping",
+      "vstId": 1206,
+      "title": "Aether Damping",
+      "description": "Darkens the reverb tail as it decays, 0 to 100 %, 40 % by default.",
+      "page": "page.aether",
+      "relatedParameterIds": [
+        "aether.decay"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-aether-tab"
+      ]
+    },
+    {
+      "id": "aether.pre_delay",
+      "vstId": 1207,
+      "title": "Aether Pre-Delay",
+      "description": "The delay before the reverb starts, 0 to 200 ms, 0 by default.",
+      "page": "page.aether",
+      "relatedParameterIds": [
+        "aether.mix"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-aether-tab"
+      ]
+    },
+    {
+      "id": "aether.mod_depth",
+      "vstId": 1208,
+      "title": "Aether Mod Depth",
+      "description": "The depth of the modulation inside the delay lines of the reverb, 0 to 100 %, 25 % by default.",
+      "page": "page.aether",
+      "relatedParameterIds": [
+        "aether.mod_smoothness"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-aether-tab"
+      ]
+    },
+    {
+      "id": "aether.mod_smoothness",
+      "vstId": 1209,
+      "title": "Aether Mod Smoothness",
+      "description": "How slow and smooth the modulation inside the reverb is, 0 to 100 %, 60 % by default. Labelled Mod Smth.",
+      "page": "page.aether",
+      "relatedParameterIds": [
+        "aether.mod_depth"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-aether-tab"
+      ]
+    },
+    {
+      "id": "aether.shimmer_octave",
+      "vstId": 1210,
+      "title": "Aether Shimmer Octave",
+      "description": "The send into the shimmer tap an octave up, inside the tail, 0 to 100 %, 0 % by default. Labelled Shim Oct.",
+      "page": "page.aether",
+      "relatedParameterIds": [
+        "aether.shimmer_fifth",
+        "macro.bloom"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-aether-tab"
+      ]
+    },
+    {
+      "id": "aether.shimmer_fifth",
+      "vstId": 1211,
+      "title": "Aether Shimmer Fifth",
+      "description": "The send into the shimmer tap a fifth up, inside the tail, 0 to 100 %, 0 % by default. Labelled Shim 5th.",
+      "page": "page.aether",
+      "relatedParameterIds": [
+        "aether.shimmer_octave",
+        "macro.bloom"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-aether-tab"
+      ]
+    },
+    {
+      "id": "aether.bloom_send",
+      "vstId": 1212,
+      "title": "Aether Bloom Send",
+      "description": "The send into the bloom stage, which reinforces the held partials, 0 to 100 %, 0 % by default. Not the Bloom macro, which raises it.",
+      "page": "page.aether",
+      "relatedParameterIds": [
+        "aether.bloom_decay",
+        "macro.bloom"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-aether-tab",
+        "bloom-opens-upper-partials-shimmer-and-width-morphs-toward-brightness"
+      ]
+    },
+    {
+      "id": "aether.bloom_decay",
+      "vstId": 1213,
+      "title": "Aether Bloom Decay",
+      "description": "How long the sympathetic resonance of the bloom stage sustains, 0 to 100 %, 50 % by default.",
+      "page": "page.aether",
+      "relatedParameterIds": [
+        "aether.bloom_send"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-aether-tab"
+      ]
+    },
+    {
+      "id": "aether.spectral_diffusion",
+      "vstId": 1214,
+      "title": "Aether Spectral Diffusion",
+      "description": "Smears the tail spectrally for an underwater character, 0 to 100 %, 0 % by default. Labelled Spec Diff.",
+      "page": "page.aether",
+      "relatedParameterIds": [
+        "aether.mix"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-aether-tab"
+      ]
+    },
+    {
+      "id": "aether.size_breath",
+      "vstId": 1215,
+      "title": "Aether Size Breath",
+      "description": "The depth of the slow breathing of the size of the space, 0 to 100 %, 20 % by default. Labelled Breath.",
+      "page": "page.aether",
+      "relatedParameterIds": [
+        "aether.size",
+        "macro.dream"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-aether-tab"
+      ]
+    },
+    {
+      "id": "aether.tide_depth",
+      "vstId": 1216,
+      "title": "Aether Tide Depth",
+      "description": "The depth of the very slow tidal drift through the space, 0 to 100 %, 20 % by default. Labelled Tide.",
+      "page": "page.aether",
+      "relatedParameterIds": [
+        "macro.dream"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-aether-tab"
+      ]
+    },
+    {
+      "id": "aether.width",
+      "vstId": 1217,
+      "title": "Aether Width",
+      "description": "The stereo width of the reverb tail, 0 to 100 %, 100 % by default.",
+      "page": "page.aether",
+      "relatedParameterIds": [
+        "macro.bloom"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-aether-tab"
+      ]
+    },
+    {
+      "id": "fx.saturation",
+      "vstId": 1400,
+      "title": "FX Saturation",
+      "description": "Tape-style saturation on the output, a gentle ceiling, 0 to 100 %, 15 % by default. Soft Limit in the header switches the tape saturation on or off.",
+      "page": "page.fx",
+      "section": "Saturation",
+      "relatedParameterIds": [
+        "global.soft_limit"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-fx-tab",
+        "header-controls",
+        "performance-notes"
+      ]
+    },
+    {
+      "id": "fx.delay_mix",
+      "vstId": 1410,
+      "title": "Delay Mix",
+      "description": "The amount of the spectral delay in the output, 0 to 100 %, 0 % by default.",
+      "page": "page.fx",
+      "section": "Spectral delay",
+      "relatedParameterIds": [
+        "fx.delay_time",
+        "fx.delay_feedback",
+        "macro.dissolve"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-fx-tab"
+      ]
+    },
+    {
+      "id": "fx.delay_time",
+      "vstId": 1411,
+      "title": "Delay Time",
+      "description": "The delay time while Delay Sync is off, 0 to 2000 ms, 250 ms by default.",
+      "page": "page.fx",
+      "section": "Spectral delay",
+      "relatedParameterIds": [
+        "fx.delay_sync",
+        "fx.delay_mix"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-fx-tab"
+      ]
+    },
+    {
+      "id": "fx.delay_spread",
+      "vstId": 1412,
+      "title": "Delay Spread",
+      "description": "Spreads the delay time across the frequency bins, 0 to 2000 ms, 0 by default, so that lows and highs repeat at different times. Labelled Spread.",
+      "page": "page.fx",
+      "section": "Spectral delay",
+      "relatedParameterIds": [
+        "fx.delay_spread_direction",
+        "fx.delay_mix"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-fx-tab"
+      ]
+    },
+    {
+      "id": "fx.delay_spread_direction",
+      "vstId": 1413,
+      "title": "Delay Spread Dir",
+      "description": "The direction in which Delay Spread runs across the spectrum: low to high, high to low, or from the centre out; low to high by default. Labelled Spread Dir.",
+      "page": "page.fx",
+      "section": "Spectral delay",
+      "relatedParameterIds": [
+        "fx.delay_spread"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-fx-tab"
+      ]
+    },
+    {
+      "id": "fx.delay_feedback",
+      "vstId": 1414,
+      "title": "Delay Feedback",
+      "description": "The regeneration of the delay, 0 to 95 %, 35 % by default, compensated internally so that it stays stable at any Delay Tilt.",
+      "page": "page.fx",
+      "section": "Spectral delay",
+      "relatedParameterIds": [
+        "fx.delay_tilt",
+        "fx.delay_mix"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-fx-tab"
+      ]
+    },
+    {
+      "id": "fx.delay_tilt",
+      "vstId": 1415,
+      "title": "Delay Tilt",
+      "description": "Biases the delay feedback toward the low or the high bins, -1 to +1; neutral at the centre.",
+      "page": "page.fx",
+      "section": "Spectral delay",
+      "relatedParameterIds": [
+        "fx.delay_feedback"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-fx-tab",
+        "tips-tricks"
+      ]
+    },
+    {
+      "id": "fx.delay_diffusion",
+      "vstId": 1416,
+      "title": "Delay Diffusion",
+      "description": "Smears the delay repeats into a wash, 0 to 100 %, 30 % by default. Labelled Diffusion.",
+      "page": "page.fx",
+      "section": "Spectral delay",
+      "relatedParameterIds": [
+        "fx.delay_mix"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-fx-tab"
+      ]
+    },
+    {
+      "id": "fx.delay_width",
+      "vstId": 1417,
+      "title": "Delay Width",
+      "description": "The stereo width of the delay repeats, 0 to 100 %, 50 % by default.",
+      "page": "page.fx",
+      "section": "Spectral delay",
+      "relatedParameterIds": [
+        "fx.delay_mix"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-fx-tab"
+      ]
+    },
+    {
+      "id": "fx.delay_sync",
+      "vstId": 1418,
+      "title": "Delay Sync",
+      "description": "Locks the delay time to the host tempo; Delay Sync Note then sets it. Off by default.",
+      "page": "page.fx",
+      "section": "Spectral delay",
+      "relatedParameterIds": [
+        "fx.delay_sync_note",
+        "fx.delay_time"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-fx-tab"
+      ]
+    },
+    {
+      "id": "fx.delay_sync_note",
+      "vstId": 1419,
+      "title": "Delay Sync Note",
+      "description": "The delay time as a note division while Delay Sync is on, 1/64T to 1/8T, 1/16 by default. Labelled Sync Note.",
+      "page": "page.fx",
+      "section": "Spectral delay",
+      "relatedParameterIds": [
+        "fx.delay_sync"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-fx-tab"
+      ]
+    },
+    {
+      "id": "fx.spectral_freeze",
+      "vstId": 1430,
+      "title": "Spectral Freeze",
+      "description": "Captures the current spectrum and holds it indefinitely; off by default. The same switch is in the header, labelled Spec Frz.",
+      "page": "page.fx",
+      "section": "Spectral freeze",
+      "relatedParameterIds": [
+        "atmos.freeze_mix"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-fx-tab",
+        "header-controls",
+        "tips-tricks"
+      ]
+    },
+    {
+      "id": "fx.stereo_width",
+      "vstId": 1440,
+      "title": "Stereo Width",
+      "description": "The master stereo width, 0 to 200 %: mono at 0 %, 100 % by default, super-wide at 200 %.",
+      "page": "page.fx",
+      "section": "Stereo stage",
+      "relatedParameterIds": [
+        "fx.wander_depth"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-fx-tab"
+      ]
+    },
+    {
+      "id": "fx.wander_depth",
+      "vstId": 1441,
+      "title": "Wander Depth",
+      "description": "The depth of the slow random wander of the stereo width, 0 to 100 %, 0 % by default. Labelled Wander.",
+      "page": "page.fx",
+      "section": "Stereo stage",
+      "relatedParameterIds": [
+        "fx.wander_rate",
+        "fx.stereo_width",
+        "macro.entropy"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-fx-tab"
+      ]
+    },
+    {
+      "id": "fx.wander_rate",
+      "vstId": 1442,
+      "title": "Wander Rate",
+      "description": "The smoothness of the wander, 0 to 100 %, 50 % by default: a higher value drifts more slowly, not faster.",
+      "page": "page.fx",
+      "section": "Stereo stage",
+      "relatedParameterIds": [
+        "fx.wander_depth"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-fx-tab"
+      ]
+    },
+    {
+      "id": "fx.azimuth_depth",
+      "vstId": 1443,
+      "title": "Azimuth Depth",
+      "description": "The depth of the slow random wander of the stereo position, 0 to 100 %, 0 % by default. Labelled Azimuth.",
+      "page": "page.fx",
+      "section": "Stereo stage",
+      "relatedParameterIds": [
+        "fx.wander_depth"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-fx-tab"
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "id": "page.cloud",
+      "name": "Cloud",
+      "parameterIds": [
+        "cloud.richness",
+        "cloud.inharmonicity",
+        "cloud.tilt",
+        "cloud.mutation",
+        "cloud.gravity",
+        "cloud.drift_depth",
+        "cloud.drift_smoothness",
+        "cloud.stereo_spread",
+        "cloud.attack",
+        "cloud.decay",
+        "cloud.env_offset_spread"
+      ],
+      "description": "The Cloud page, inside the drawer: the harmonic cloud, the additive core of 64 partials per voice, with its richness, tilt, mutation, drift, stereo spread and partial envelopes.",
+      "documentationSectionIds": [
+        "the-drawer-cloud-tab",
+        "interface-overview"
+      ]
+    },
+    {
+      "id": "page.morph",
+      "name": "Morph",
+      "parameterIds": [
+        "morph.entropy",
+        "morph.bloom",
+        "morph.position",
+        "morph.travel_mode",
+        "morph.travel_rate",
+        "morph.sync",
+        "morph.sync_note",
+        "morph.waypoint_interval",
+        "morph.state_count",
+        "morph.state_a",
+        "morph.state_b",
+        "morph.state_c",
+        "morph.state_d"
+      ],
+      "description": "The Morph page, inside the drawer: the morph engine that travels the cloud between up to four spectral states, how it travels, and the factory spectrum in each of the slots A to D.",
+      "documentationSectionIds": [
+        "the-drawer-morph-tab",
+        "interface-overview"
+      ]
+    },
+    {
+      "id": "page.body",
+      "name": "Body",
+      "parameterIds": [
+        "body.material",
+        "body.resonance",
+        "body.damping",
+        "body.key_tracking",
+        "body.drive",
+        "body.mix",
+        "body.cloud_mix",
+        "body.cloud_decay",
+        "body.cloud_size",
+        "body.cloud_damping",
+        "body.width",
+        "body.input_agc",
+        "body.resonator_bypass"
+      ],
+      "description": "The Body page, inside the drawer: the modal body that the cloud speaks through, in five materials, and the slow wash behind it.",
+      "documentationSectionIds": [
+        "the-drawer-body-tab",
+        "interface-overview"
+      ]
+    },
+    {
+      "id": "page.atmos",
+      "name": "Atmos",
+      "parameterIds": [
+        "atmos.level",
+        "atmos.blur",
+        "atmos.density",
+        "atmos.grain_size",
+        "atmos.drift_depth",
+        "atmos.pan_spread",
+        "atmos.decorrelation",
+        "atmos.freeze_mix",
+        "atmos.freeze",
+        "atmos.drift_smoothness",
+        "atmos.drift_range",
+        "atmos.jitter",
+        "atmos.position",
+        "atmos.position_spread",
+        "atmos.pitch",
+        "atmos.pitch_spread",
+        "atmos.grain_envelope"
+      ],
+      "description": "The Atmos page, inside the drawer: a granular layer in parallel with the voice, whose grains are captured from the sound itself and scattered again.",
+      "documentationSectionIds": [
+        "the-drawer-atmos-tab",
+        "interface-overview"
+      ]
+    },
+    {
+      "id": "page.aether",
+      "name": "Aether",
+      "parameterIds": [
+        "aether.mix",
+        "aether.size",
+        "aether.density",
+        "aether.decay",
+        "aether.freeze",
+        "aether.dimensionality",
+        "aether.damping",
+        "aether.pre_delay",
+        "aether.mod_depth",
+        "aether.mod_smoothness",
+        "aether.shimmer_octave",
+        "aether.shimmer_fifth",
+        "aether.bloom_send",
+        "aether.bloom_decay",
+        "aether.spectral_diffusion",
+        "aether.size_breath",
+        "aether.tide_depth",
+        "aether.width"
+      ],
+      "description": "The Aether page, inside the drawer: the space engine, a reverb inside the signal path with shimmer, bloom, spectral diffusion, breath and tide.",
+      "documentationSectionIds": [
+        "the-drawer-aether-tab",
+        "interface-overview",
+        "signal-flow"
+      ]
+    },
+    {
+      "id": "page.fx",
+      "name": "FX",
+      "parameterIds": [
+        "fx.saturation",
+        "fx.delay_mix",
+        "fx.delay_time",
+        "fx.delay_spread",
+        "fx.delay_spread_direction",
+        "fx.delay_feedback",
+        "fx.delay_tilt",
+        "fx.delay_diffusion",
+        "fx.delay_width",
+        "fx.delay_sync",
+        "fx.delay_sync_note",
+        "fx.spectral_freeze",
+        "fx.stereo_width",
+        "fx.wander_depth",
+        "fx.wander_rate",
+        "fx.azimuth_depth"
+      ],
+      "description": "The FX page, inside the drawer: the final stage with saturation, a spectral delay, the spectral freeze and the stereo stage.",
+      "documentationSectionIds": [
+        "the-drawer-fx-tab",
+        "interface-overview"
+      ]
+    },
+    {
+      "id": "page.life_env",
+      "name": "Life/Env",
+      "parameterIds": [
+        "life.spatial_depth",
+        "life.spatial_rate",
+        "life.spatial_coupling",
+        "life.spatial_growth",
+        "life.voice_width",
+        "env.mode",
+        "env.growth_duration",
+        "env.stage_one",
+        "env.stage_two",
+        "env.release"
+      ],
+      "description": "The Life/Env page, inside the drawer: the life modulators of each voice, a slow orbit across the stereo field, and the voice envelope.",
+      "documentationSectionIds": [
+        "the-drawer-lifeenv-tab",
+        "interface-overview"
+      ]
+    }
+  ],
+  "features": [
+    {
+      "id": "feature.macro_dream",
+      "name": "Dream macro",
+      "description": "Removes disorder from the spectrum while it deepens the space and its slow breathing. At full Dream the cloud is a pure, weightless harmonic stack inside a living reverb.",
+      "relatedParameterIds": [
+        "macro.dream",
+        "cloud.inharmonicity",
+        "cloud.mutation",
+        "morph.entropy",
+        "aether.mix",
+        "aether.size_breath",
+        "aether.tide_depth"
+      ],
+      "documentationSectionIds": [
+        "dream-purifies-the-harmonics-deepens-the-reverb-and-calms-entropy",
+        "macros"
+      ]
+    },
+    {
+      "id": "feature.macro_bloom",
+      "name": "Bloom macro",
+      "description": "Opens the upper partials, the shimmer and the width, and morphs toward slot B: one ring for brighter, richer and wider.",
+      "relatedParameterIds": [
+        "macro.bloom",
+        "cloud.tilt",
+        "cloud.richness",
+        "cloud.stereo_spread",
+        "morph.position",
+        "aether.shimmer_octave",
+        "aether.shimmer_fifth",
+        "aether.bloom_send"
+      ],
+      "documentationSectionIds": [
+        "bloom-opens-upper-partials-shimmer-and-width-morphs-toward-brightness",
+        "macros"
+      ]
+    },
+    {
+      "id": "feature.macro_dissolve",
+      "name": "Dissolve macro",
+      "description": "Melts the tone into granular fog: a louder, blurred atmosphere, slower envelopes and a little spectral delay.",
+      "relatedParameterIds": [
+        "macro.dissolve",
+        "atmos.level",
+        "atmos.blur",
+        "cloud.attack",
+        "env.stage_one",
+        "env.stage_two",
+        "env.release",
+        "fx.delay_mix"
+      ],
+      "documentationSectionIds": [
+        "dissolve-melts-the-tone-into-granular-fog-blur-and-slower-envelopes",
+        "macros"
+      ],
+      "demonstrationHints": [
+        "It also lengthens the envelopes, so notes played while it is up come in more slowly and ring longer."
+      ]
+    },
+    {
+      "id": "feature.macro_gravity",
+      "name": "Gravity macro",
+      "description": "The one macro with two directions, neutral at the centre. Turned down it moves toward air: rich, undamped, bright and in a small space. Turned up it moves toward stone: sparse, damped, dark and in a large space.",
+      "relatedParameterIds": [
+        "macro.gravity",
+        "cloud.richness",
+        "body.damping",
+        "cloud.tilt",
+        "aether.size"
+      ],
+      "documentationSectionIds": [
+        "gravity-air-to-stone-axis-bipolar",
+        "macros"
+      ],
+      "demonstrationHints": [
+        "Start at the centre and show both directions."
+      ]
+    },
+    {
+      "id": "feature.macro_entropy",
+      "name": "Entropy macro",
+      "description": "Decays order into jitter, detune and the partial death and rebirth of harmonics: more morph entropy, more pitch drift in the cloud and the grains, and a stereo image that wanders.",
+      "relatedParameterIds": [
+        "macro.entropy",
+        "morph.entropy",
+        "cloud.drift_depth",
+        "atmos.drift_depth",
+        "fx.wander_depth"
+      ],
+      "documentationSectionIds": [
+        "entropy-decays-order-into-jitter-detune-and-partial-death-and-rebirth",
+        "macros"
+      ]
+    },
+    {
+      "id": "feature.harmonic_cloud",
+      "name": "Harmonic Cloud",
+      "description": "The additive core: 64 partials per voice with richness, inharmonicity, tilt, slow random mutation, pitch drift and an envelope for each partial. The constellation in the middle of the editor draws the partials live.",
+      "relatedParameterIds": [
+        "cloud.richness",
+        "cloud.inharmonicity",
+        "cloud.tilt",
+        "cloud.mutation",
+        "cloud.drift_depth",
+        "cloud.stereo_spread",
+        "cloud.attack",
+        "cloud.decay",
+        "cloud.env_offset_spread"
+      ],
+      "relatedPageIds": [
+        "page.cloud"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-cloud-tab",
+        "signal-flow",
+        "interface-overview"
+      ],
+      "demonstrationHints": [
+        "With a slow Cloud Attack and a high Cloud Env Offset Spread the partials enter one after another and a chord assembles itself."
+      ]
+    },
+    {
+      "id": "feature.spectral_morph",
+      "name": "Spectral Morph",
+      "description": "Travels the cloud between up to four spectral states in the slots A to D, with ten factory spectra to choose from. In External mode the sound follows Morph Position; in Spline mode it travels a trajectory of its own.",
+      "relatedParameterIds": [
+        "morph.position",
+        "morph.travel_mode",
+        "morph.travel_rate",
+        "morph.waypoint_interval",
+        "morph.state_count",
+        "morph.state_a",
+        "morph.state_b",
+        "morph.state_c",
+        "morph.state_d"
+      ],
+      "relatedPageIds": [
+        "page.morph"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-morph-tab",
+        "signal-flow"
+      ]
+    },
+    {
+      "id": "feature.continuous_body",
+      "name": "Continuous Body",
+      "description": "A physical resonator that the cloud speaks through, in five materials: Glass, Strings, Metal Plate, Chamber and Ice. A slow diffuse wash follows it. By default the instrument is heard through the Glass body.",
+      "relatedParameterIds": [
+        "body.material",
+        "body.resonance",
+        "body.damping",
+        "body.drive",
+        "body.mix",
+        "body.cloud_mix",
+        "body.input_agc",
+        "body.resonator_bypass"
+      ],
+      "relatedPageIds": [
+        "page.body"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-body-tab",
+        "signal-flow",
+        "tips-tricks"
+      ]
+    },
+    {
+      "id": "feature.granular_atmosphere",
+      "name": "Granular Atmosphere",
+      "description": "A layer in parallel with the voice: grains are captured from the sound itself and scattered again, with density, length, drift, pitch, blur and a freeze.",
+      "relatedParameterIds": [
+        "atmos.level",
+        "atmos.blur",
+        "atmos.density",
+        "atmos.grain_size",
+        "atmos.position",
+        "atmos.position_spread",
+        "atmos.pitch",
+        "atmos.grain_envelope",
+        "atmos.freeze"
+      ],
+      "relatedPageIds": [
+        "page.atmos"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-atmos-tab",
+        "signal-flow"
+      ]
+    },
+    {
+      "id": "feature.aether",
+      "name": "Aether",
+      "description": "The space engine, a reverb that sits inside the signal path as a part of the instrument: size, decay and dimension, shimmer an octave and a fifth up, a bloom stage, spectral diffusion, and a slow breath and tide.",
+      "relatedParameterIds": [
+        "aether.mix",
+        "aether.size",
+        "aether.decay",
+        "aether.dimensionality",
+        "aether.shimmer_octave",
+        "aether.shimmer_fifth",
+        "aether.bloom_send",
+        "aether.spectral_diffusion",
+        "aether.size_breath",
+        "aether.tide_depth",
+        "aether.freeze"
+      ],
+      "relatedPageIds": [
+        "page.aether"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-aether-tab",
+        "introduction",
+        "signal-flow"
+      ]
+    },
+    {
+      "id": "feature.effects",
+      "name": "Effects",
+      "description": "The final stage: tape-style saturation, then the spectral delay, the spectral freeze and the stereo stage with width, wander and azimuth.",
+      "relatedParameterIds": [
+        "fx.saturation",
+        "fx.delay_mix",
+        "fx.spectral_freeze",
+        "fx.stereo_width",
+        "fx.wander_depth",
+        "fx.azimuth_depth"
+      ],
+      "relatedPageIds": [
+        "page.fx"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-fx-tab",
+        "signal-flow"
+      ]
+    },
+    {
+      "id": "feature.spectral_delay",
+      "name": "Spectral Delay",
+      "description": "A delay that treats each frequency bin on its own: Delay Spread lets lows and highs repeat at different times, Delay Tilt feeds back one end of the spectrum harder, and the loop stays bounded at every setting. It can lock to the host tempo.",
+      "relatedParameterIds": [
+        "fx.delay_mix",
+        "fx.delay_time",
+        "fx.delay_spread",
+        "fx.delay_spread_direction",
+        "fx.delay_feedback",
+        "fx.delay_tilt",
+        "fx.delay_diffusion",
+        "fx.delay_sync",
+        "fx.delay_sync_note"
+      ],
+      "relatedPageIds": [
+        "page.fx"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-fx-tab"
+      ],
+      "demonstrationHints": [
+        "Delay Mix is 0 % by default, so raise it before you change another delay parameter."
+      ]
+    },
+    {
+      "id": "feature.life_modulators",
+      "name": "Life Modulators",
+      "description": "Each voice wanders across the stereo field on a slow orbit of its own, with depth, rate, coupling of the two axes and growth of the radius, so that a held note is never static.",
+      "relatedParameterIds": [
+        "life.spatial_depth",
+        "life.spatial_rate",
+        "life.spatial_coupling",
+        "life.spatial_growth",
+        "life.voice_width"
+      ],
+      "relatedPageIds": [
+        "page.life_env"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-lifeenv-tab",
+        "introduction"
+      ]
+    },
+    {
+      "id": "feature.voice_envelope",
+      "name": "Voice Envelope",
+      "description": "The envelope of each voice: two stages and a release, or Growth mode, which replaces the standard attack with a slow logistic swell, so that the note arrives rather than starting.",
+      "relatedParameterIds": [
+        "env.mode",
+        "env.growth_duration",
+        "env.stage_one",
+        "env.stage_two",
+        "env.release"
+      ],
+      "relatedPageIds": [
+        "page.life_env"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-lifeenv-tab"
+      ],
+      "demonstrationHints": [
+        "The default times are long: 2 s, 4 s and a release of 8 s."
+      ]
+    },
+    {
+      "id": "feature.freeze_switches",
+      "name": "Freeze Switches",
+      "description": "Three switches hold a part of the sound: Atmos Freeze suspends the atmosphere on its current material, Aether Freeze holds the reverb tail forever, and Spectral Freeze captures the current spectrum. All three are in the header and again on their pages.",
+      "relatedParameterIds": [
+        "atmos.freeze",
+        "aether.freeze",
+        "fx.spectral_freeze",
+        "atmos.freeze_mix"
+      ],
+      "relatedPageIds": [
+        "page.atmos",
+        "page.aether",
+        "page.fx"
+      ],
+      "documentationSectionIds": [
+        "header-controls",
+        "tips-tricks"
+      ]
+    },
+    {
+      "id": "feature.seed",
+      "name": "Seed",
+      "description": "One of 16 random seeds for drift, grains and reverb modulation. The same patch with another seed is a different take on the same texture, without moving any other parameter.",
+      "relatedParameterIds": [
+        "global.seed"
+      ],
+      "documentationSectionIds": [
+        "header-controls",
+        "tips-tricks"
+      ]
+    }
+  ],
+  "presets": [
+    {
+      "id": "preset.textures.vellum",
+      "file": "Textures/Vellum.vstpreset",
+      "description": "A thin, papery two-state morph from Sine Stack to Breath with a soft upper tilt (+1.2 dB/oct). The even harmonics are masked, the Glass body is only 25 % of the mix, and the Dream macro stands at 30 %.",
+      "tags": [
+        "textures",
+        "morph",
+        "thin"
+      ],
+      "useCases": [
+        "A thin, papery texture",
+        "Morph Position between two states, Sine Stack and Breath"
+      ]
+    },
+    {
+      "id": "preset.textures.sea_glass",
+      "file": "Textures/Sea Glass.vstpreset",
+      "description": "A bright Glass body, barely damped (resonance 85 %, damping 15 %), over a sparse cloud with Shimmer in slot A and Glass in slot B. The first 16 partials are placed left and right in turn, the lowest ones furthest out.",
+      "tags": [
+        "textures",
+        "body",
+        "bright"
+      ],
+      "useCases": [
+        "The Glass material of the body",
+        "Partials placed one by one across the stereo field"
+      ]
+    },
+    {
+      "id": "preset.textures.slow_snow",
+      "file": "Textures/Slow Snow.vstpreset",
+      "description": "Sparse grains with a Blackman window fall through a quiet cloud: 1.2 grains per second, each 6 s long, blurred by 70 %. Breath and Vowel states through a Strings body at 35 % of the mix.",
+      "tags": [
+        "textures",
+        "atmos",
+        "grains"
+      ],
+      "useCases": [
+        "Sparse, long and blurred grains on the Atmos page"
+      ]
+    },
+    {
+      "id": "preset.textures.paper_sky",
+      "file": "Textures/Paper Sky.vstpreset",
+      "description": "A wide, downward-tilted wash (-6 dB/oct) with a slow partial drift of 12 cents. Organ and Choir states, partials spread by 75 %, a voice width of 130 % and a Chamber body.",
+      "tags": [
+        "textures",
+        "wide",
+        "dark"
+      ],
+      "useCases": [
+        "A wide, dark background",
+        "Cloud drift and stereo spread"
+      ]
+    },
+    {
+      "id": "preset.textures.rust_bloom",
+      "file": "Textures/Rust Bloom.vstpreset",
+      "description": "Saturated (65 %), inharmonic and slowly mutating. Metal and Glass states through an Ice body, with the Entropy macro already at 50 %.",
+      "tags": [
+        "textures",
+        "saturation",
+        "inharmonic"
+      ],
+      "useCases": [
+        "Saturation and inharmonicity together",
+        "An unstable texture with the Entropy macro up"
+      ]
+    },
+    {
+      "id": "preset.textures.quiet_machine",
+      "file": "Textures/Quiet Machine.vstpreset",
+      "description": "Dense, short grains with a Trapezoid window, jittered into a hum: 8 grains per second of 0.35 s, jitter 80 %. Hollow and Metal states, the Chamber body at only 15 % of the mix, and the lowest 12 partials alternate far left and far right.",
+      "tags": [
+        "textures",
+        "atmos",
+        "grains"
+      ],
+      "useCases": [
+        "Dense, short grains on the Atmos page"
+      ]
+    },
+    {
+      "id": "preset.pads.first_light",
+      "file": "Pads/First Light.vstpreset",
+      "description": "A Sine Stack pad that grows in over eight seconds in Growth mode. The Bloom macro stands at 45 %, slot B holds Shimmer, and the Ice body is 45 % of the mix.",
+      "tags": [
+        "pads",
+        "growth",
+        "slow"
+      ],
+      "useCases": [
+        "Growth mode of the voice envelope",
+        "A pad that swells into a scene"
+      ]
+    },
+    {
+      "id": "preset.pads.long_exhale",
+      "file": "Pads/Long Exhale.vstpreset",
+      "description": "The Standard envelope stretched out: stages of 3 s and 5 s and a release of 9 s, with a partial decay of 12 s. Breath and Hollow states through an Ice body.",
+      "tags": [
+        "pads",
+        "envelope",
+        "slow"
+      ],
+      "useCases": [
+        "The long stages and release of the Standard envelope"
+      ]
+    },
+    {
+      "id": "preset.pads.cathedral_moss",
+      "file": "Pads/Cathedral Moss.vstpreset",
+      "description": "A Chamber body inside a large, soft Aether space: size 80 %, decay 8 s, mix 65 %. Organ and Glass states.",
+      "tags": [
+        "pads",
+        "aether",
+        "body"
+      ],
+      "useCases": [
+        "The Chamber material in a large space"
+      ]
+    },
+    {
+      "id": "preset.pads.warm_static",
+      "file": "Pads/Warm Static.vstpreset",
+      "description": "The resonator is bypassed, so no body colours the sound: saturation at 50 % and a decorrelated grain layer (90 %) over a cloud of 70 % richness. Vowel and Metal states.",
+      "tags": [
+        "pads",
+        "atmos",
+        "saturation"
+      ],
+      "useCases": [
+        "Body Resonator Bypass",
+        "A diffuse pad without a body"
+      ]
+    },
+    {
+      "id": "preset.pads.distant_choir",
+      "file": "Pads/Distant Choir.vstpreset",
+      "description": "A choral pad set well back: the Choir state in slot A behind a 60 ms pre-delay, with Aether at 75 % and a decay of 6 s, tilted down by 4 dB/oct. The Dream macro stands at 60 %.",
+      "tags": [
+        "pads",
+        "choir",
+        "aether"
+      ],
+      "useCases": [
+        "Pre-delay and distance in the Aether",
+        "A choir far in the background"
+      ]
+    },
+    {
+      "id": "preset.pads.blue_hour",
+      "file": "Pads/Blue Hour.vstpreset",
+      "description": "A dim pad that slowly orbits (depth 60 %, 0.08 Hz) with a wide grain bed. Glass and Hollow states, tilted down by 3 dB/oct, through a Chamber body.",
+      "tags": [
+        "pads",
+        "orbit",
+        "dark"
+      ],
+      "useCases": [
+        "The slow orbit of the voices",
+        "A dim, slowly orbiting pad"
+      ]
+    },
+    {
+      "id": "preset.drones.deep_well",
+      "file": "Drones/Deep Well.vstpreset",
+      "description": "A low, unlit drone with an Aether tail of twenty seconds. Metal and Organ states through a Metal Plate body, tilted down by 6 dB/oct.",
+      "tags": [
+        "drones",
+        "dark",
+        "aether"
+      ],
+      "useCases": [
+        "A long Aether decay",
+        "A dark, low bed"
+      ]
+    },
+    {
+      "id": "preset.drones.stone_circle",
+      "file": "Drones/Stone Circle.vstpreset",
+      "description": "A very slow onset into a thirty-second room of 90 % size. The partials have a 4 s attack, the Gravity macro leans toward stone, and Hollow and Bell states sound through a Strings body.",
+      "tags": [
+        "drones",
+        "aether",
+        "slow"
+      ],
+      "useCases": [
+        "An Aether decay of thirty seconds",
+        "Gravity turned toward stone"
+      ]
+    },
+    {
+      "id": "preset.drones.tectonic",
+      "file": "Drones/Tectonic.vstpreset",
+      "description": "A heavy low tilt (-10 dB/oct), inharmonic, with saturation at 70 %. Metal and Breath states through an Ice body, and an Aether decay of 15 s.",
+      "tags": [
+        "drones",
+        "dark",
+        "saturation"
+      ],
+      "useCases": [
+        "A heavy, saturated low drone"
+      ]
+    },
+    {
+      "id": "preset.drones.iron_lung",
+      "file": "Drones/Iron Lung.vstpreset",
+      "description": "Body Input AGC is off, so the resonator takes the full drive of 2.5. Metal and Hollow states through a Metal Plate body with 80 % resonance.",
+      "tags": [
+        "drones",
+        "body",
+        "drive"
+      ],
+      "useCases": [
+        "Overloading the body with Body Drive while Body Input AGC is off"
+      ]
+    },
+    {
+      "id": "preset.drones.continuum",
+      "file": "Drones/Continuum.vstpreset",
+      "description": "A Strings body, almost undamped: resonance 90 %, damping 10 %. Organ and Sine Stack states with 65 % richness.",
+      "tags": [
+        "drones",
+        "body",
+        "strings"
+      ],
+      "useCases": [
+        "The Strings material of the body",
+        "A drone that is held for a long time"
+      ]
+    },
+    {
+      "id": "preset.drones.undertow",
+      "file": "Drones/Undertow.vstpreset",
+      "description": "Tidal motion in the Aether (tide 80 %, decay 25 s) under a cloud that drifts by up to 20 cents. Vowel and Breath states through a Chamber body.",
+      "tags": [
+        "drones",
+        "aether",
+        "motion"
+      ],
+      "useCases": [
+        "Aether Tide Depth",
+        "A drone that keeps moving slowly"
+      ]
+    },
+    {
+      "id": "preset.bells.frost_bell",
+      "file": "Bells/Frost Bell.vstpreset",
+      "description": "The Bell state, thin and cold, with a partial decay of six seconds. An Ice body at 85 % of the mix and partials spread by 70 %.",
+      "tags": [
+        "bells",
+        "bell",
+        "ice"
+      ],
+      "useCases": [
+        "The Bell state",
+        "A cold, thin bell"
+      ]
+    },
+    {
+      "id": "preset.bells.temple_rim",
+      "file": "Bells/Temple Rim.vstpreset",
+      "description": "A long rim tone, nearly harmonic, in a twelve-second room. Metal and Bell states with a partial decay of 20 s through a Strings body.",
+      "tags": [
+        "bells",
+        "bell",
+        "aether"
+      ],
+      "useCases": [
+        "A long partial decay on the Cloud page"
+      ]
+    },
+    {
+      "id": "preset.bells.glass_carillon",
+      "file": "Bells/Glass Carillon.vstpreset",
+      "description": "Parked on the Glass state: Morph Position stands at 1, which is slot B. The partials decay over 8 s through a Chamber body.",
+      "tags": [
+        "bells",
+        "bell",
+        "morph"
+      ],
+      "useCases": [
+        "Morph Position parked on slot B"
+      ]
+    },
+    {
+      "id": "preset.bells.struck_ice",
+      "file": "Bells/Struck Ice.vstpreset",
+      "description": "An Ice body with high resonance (95 %) and almost no damping (5 %). Bell and Shimmer states with a partial decay of 4 s.",
+      "tags": [
+        "bells",
+        "bell",
+        "ice"
+      ],
+      "useCases": [
+        "The Ice material of the body",
+        "High Body Resonance with almost no Body Damping"
+      ]
+    },
+    {
+      "id": "preset.bells.bronze_halo",
+      "file": "Bells/Bronze Halo.vstpreset",
+      "description": "A Metal Plate body, driven (1.8), that rings well past the note. Bell and Metal states with strong inharmonicity (0.09).",
+      "tags": [
+        "bells",
+        "bell",
+        "metal"
+      ],
+      "useCases": [
+        "The Metal Plate material of the body",
+        "An inharmonic metal bell"
+      ]
+    },
+    {
+      "id": "preset.bells.bell_garden",
+      "file": "Bells/Bell Garden.vstpreset",
+      "description": "Partials enter at staggered times (Cloud Env Offset Spread 80 %), spread hard across the field. Only every third partial sounds, with a decay of 10 s, through a Metal Plate body.",
+      "tags": [
+        "bells",
+        "bell",
+        "staggered"
+      ],
+      "useCases": [
+        "Cloud Env Offset Spread: a note that builds itself up",
+        "Masked partials in the constellation"
+      ]
+    },
+    {
+      "id": "preset.choirs.vowel_field",
+      "file": "Choirs/Vowel Field.vstpreset",
+      "description": "The Choir state held open and tilted down by 5 dB/oct, with Vowel in slot B. A Chamber body at 35 % of the mix and Aether at 50 %.",
+      "tags": [
+        "choirs",
+        "choir",
+        "vowel"
+      ],
+      "useCases": [
+        "The Choir state",
+        "Morphing from Choir to Vowel"
+      ]
+    },
+    {
+      "id": "preset.choirs.breath_chorus",
+      "file": "Choirs/Breath Chorus.vstpreset",
+      "description": "Breath into Choir, the airiest pair in the library. Cloud Mutation is at 50 %, with a Glass body at 45 % of the mix.",
+      "tags": [
+        "choirs",
+        "choir",
+        "breath"
+      ],
+      "useCases": [
+        "The Breath state",
+        "Morphing from Breath to Choir"
+      ]
+    },
+    {
+      "id": "preset.choirs.ghost_choir",
+      "file": "Choirs/Ghost Choir.vstpreset",
+      "description": "The atmosphere is frozen: the grain bed stops moving and hangs, with Atmos Freeze Mix at 70 %. Choir and Hollow states through a Chamber body.",
+      "tags": [
+        "choirs",
+        "choir",
+        "freeze"
+      ],
+      "useCases": [
+        "Atmos Freeze"
+      ]
+    },
+    {
+      "id": "preset.choirs.aeolian_voices",
+      "file": "Choirs/Aeolian Voices.vstpreset",
+      "description": "Wind-detuned voices, wide and never quite still: a smooth drift of 30 cents, an orbit depth of 70 % and a voice width of 140 %. Vowel and Breath states through a Strings body.",
+      "tags": [
+        "choirs",
+        "choir",
+        "wide"
+      ],
+      "useCases": [
+        "Cloud drift and the orbit of the voices together"
+      ]
+    },
+    {
+      "id": "preset.choirs.whispered_mass",
+      "file": "Choirs/Whispered Mass.vstpreset",
+      "description": "Almost all grain: decorrelated by 80 %, spread in pitch by 50 %, barely pitched. Hollow and Choir states with only 30 % richness through a Strings body.",
+      "tags": [
+        "choirs",
+        "choir",
+        "grains"
+      ],
+      "useCases": [
+        "Atmos Pitch Spread",
+        "A barely pitched choir texture"
+      ]
+    },
+    {
+      "id": "preset.choirs.angelic_drift",
+      "file": "Choirs/Angelic Drift.vstpreset",
+      "description": "Shimmer an octave (60 %) and a fifth (30 %) up, folded back into a ten-second tail with Aether at 70 %. Shimmer and Choir states through a Strings body.",
+      "tags": [
+        "choirs",
+        "choir",
+        "shimmer"
+      ],
+      "useCases": [
+        "The two shimmer taps of the Aether",
+        "A choir with shimmer in a long tail"
+      ]
+    },
+    {
+      "id": "preset.motion.orbit_study",
+      "file": "Motion/Orbit Study.vstpreset",
+      "description": "A fast spatial orbit: depth 80 % at 0.25 Hz, one round in 4 s. The morph is in External mode between Sine Stack and Metal, so Morph Position moves it.",
+      "tags": [
+        "motion",
+        "orbit",
+        "morph"
+      ],
+      "useCases": [
+        "The orbit of the voices",
+        "Morph Position in External mode"
+      ]
+    },
+    {
+      "id": "preset.motion.tide_pool",
+      "file": "Motion/Tide Pool.vstpreset",
+      "description": "Three morph states, Glass, Shimmer and Breath, with Morph Position halfway between the second and the third, while a tide of 60 % moves through the Aether. The body is Ice.",
+      "tags": [
+        "motion",
+        "morph",
+        "aether"
+      ],
+      "useCases": [
+        "Three morph states",
+        "Aether Tide Depth"
+      ]
+    },
+    {
+      "id": "preset.motion.wander_lamp",
+      "file": "Motion/Wander Lamp.vstpreset",
+      "description": "Spline travel between Organ and Vowel with a waypoint every four seconds, and a stereo image that wanders (depth 60 %).",
+      "tags": [
+        "motion",
+        "morph",
+        "wander"
+      ],
+      "useCases": [
+        "Spline travel of the morph",
+        "Wander Depth on the FX page"
+      ]
+    },
+    {
+      "id": "preset.motion.restless",
+      "file": "Motion/Restless.vstpreset",
+      "description": "A tempo-synced spectral delay with 60 % feedback behind a cloud that mutates at 70 %. Hollow and Shimmer states through a Metal Plate body.",
+      "tags": [
+        "motion",
+        "delay",
+        "mutation"
+      ],
+      "useCases": [
+        "Delay Sync and the spectral delay",
+        "Cloud Mutation"
+      ]
+    },
+    {
+      "id": "preset.motion.spiral_arms",
+      "file": "Motion/Spiral Arms.vstpreset",
+      "description": "Coupled orbits (70 %) at 0.35 Hz and an azimuth depth of 60 % sweep the edge of the field. The first 16 partials are placed in a spiral across the stereo field.",
+      "tags": [
+        "motion",
+        "orbit",
+        "wide"
+      ],
+      "useCases": [
+        "Spatial Coupling and Azimuth Depth",
+        "Partials placed one by one across the stereo field"
+      ]
+    },
+    {
+      "id": "preset.motion.slow_weather",
+      "file": "Motion/Slow Weather.vstpreset",
+      "description": "All four morph states are in play: Choir, Metal, Breath and Bell, with a very slow travel rate of 0.02 journeys per second and a cloud drift of 15 cents.",
+      "tags": [
+        "motion",
+        "morph",
+        "slow"
+      ],
+      "useCases": [
+        "Four morph states",
+        "Morph Position across all four slots"
+      ]
+    },
+    {
+      "id": "preset.cinematic.approach_vector",
+      "file": "Cinematic/Approach Vector.vstpreset",
+      "description": "A Growth envelope that closes in over nine seconds. Metal and Shimmer states through a Metal Plate body, with Aether at 60 % and a decay of 10 s.",
+      "tags": [
+        "cinematic",
+        "growth",
+        "slow"
+      ],
+      "useCases": [
+        "Growth mode of the voice envelope",
+        "Something that slowly comes closer"
+      ]
+    },
+    {
+      "id": "preset.cinematic.event_horizon",
+      "file": "Cinematic/Event Horizon.vstpreset",
+      "description": "The Aether is frozen near its maximum size (95 %), so the note never lands. The upper 32 partials are masked, which keeps it dark. Metal and Vowel states through a Glass body.",
+      "tags": [
+        "cinematic",
+        "freeze",
+        "dark"
+      ],
+      "useCases": [
+        "Aether Freeze",
+        "An endless, dark tail"
+      ]
+    },
+    {
+      "id": "preset.cinematic.signal_lost",
+      "file": "Cinematic/Signal Lost.vstpreset",
+      "description": "Spectral Freeze over a saturated (60 %), inharmonic bed, with the spectral delay at 40 %. Shimmer and Hollow states through a Glass body.",
+      "tags": [
+        "cinematic",
+        "freeze",
+        "delay"
+      ],
+      "useCases": [
+        "Spectral Freeze"
+      ]
+    },
+    {
+      "id": "preset.cinematic.rising_dread",
+      "file": "Cinematic/Rising Dread.vstpreset",
+      "description": "A ten-second growth under a heavy downward tilt (-8 dB/oct), with the Gravity macro turned toward stone and an Aether decay of 18 s. Hollow and Bell states.",
+      "tags": [
+        "cinematic",
+        "growth",
+        "dark"
+      ],
+      "useCases": [
+        "Growth mode of the voice envelope",
+        "A slow swell into a dark sound"
+      ]
+    },
+    {
+      "id": "preset.cinematic.vast",
+      "file": "Cinematic/Vast.vstpreset",
+      "description": "A frozen Aether at full width and 90 % mix: scale without motion. Organ and Breath states with 80 % richness through a Chamber body.",
+      "tags": [
+        "cinematic",
+        "freeze",
+        "wide"
+      ],
+      "useCases": [
+        "Aether Freeze",
+        "A wide, still backdrop"
+      ]
+    },
+    {
+      "id": "preset.cinematic.aftermath",
+      "file": "Cinematic/Aftermath.vstpreset",
+      "description": "Exponential grains, read from about 8 s back in the capture buffer: 0.6 grains per second, each 12 s long. Vowel and Glass states through a Strings body, with Aether at 65 %.",
+      "tags": [
+        "cinematic",
+        "atmos",
+        "grains"
+      ],
+      "useCases": [
+        "A long Atmos Position: grains from the past",
+        "The Exponential grain window"
+      ]
+    }
+  ],
+  "scenarioHints": [
+    {
+      "id": "hint.open_the_drawer",
+      "title": "Open the drawer to show a page",
+      "description": "The seven pages are inside the panel drawer, which starts collapsed. Selecting a page, with select or select_page, chooses what the drawer holds but does not open it. To show a control of a page, use the presentation action expand on drawer, or let the segment start with drawer expanded through entry.panels.",
+      "relatedFeatureIds": [
+        "feature.harmonic_cloud",
+        "feature.spectral_morph",
+        "feature.continuous_body",
+        "feature.granular_atmosphere",
+        "feature.aether",
+        "feature.effects",
+        "feature.life_modulators",
+        "feature.voice_envelope"
+      ],
+      "documentationSectionIds": [
+        "interface-overview"
+      ]
+    },
+    {
+      "id": "hint.macros_need_a_closed_drawer",
+      "title": "Collapse the drawer to show these",
+      "description": "While it is open, the panel drawer covers six elements that are not inside it: macros.macro_gravity, macros.macro_dissolve, macros.macro_entropy, cloud_view.edit_mode, cloud_view.blend and cloud_view.tilt. Show or highlight them only with the drawer collapsed, and clear their highlights before the drawer opens. To show a macro, keep the drawer collapsed.",
+      "relatedFeatureIds": [
+        "feature.macro_gravity",
+        "feature.macro_dissolve",
+        "feature.macro_entropy",
+        "feature.macro_dream",
+        "feature.macro_bloom"
+      ],
+      "documentationSectionIds": [
+        "interface-overview",
+        "macros"
+      ]
+    },
+    {
+      "id": "hint.slow_notes",
+      "title": "Shorten the envelope for a short demo",
+      "description": "Notes come in slowly and ring long: the first envelope stage is 2000 ms by default and the release 8000 ms. For a short demonstration set env.stage_one and env.release to lower values before the first note, or end the notes early, so that the release has time to fade before the segment ends.",
+      "relatedFeatureIds": [
+        "feature.voice_envelope"
+      ],
+      "requiredParameterIds": [
+        "env.stage_one",
+        "env.release"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-lifeenv-tab"
+      ]
+    },
+    {
+      "id": "hint.constellation",
+      "title": "Let a note sound for the constellation",
+      "description": "The constellation, the element cloud_view.constellation, is the live picture of the sound: one point for each partial. It needs a sounding note, so play and hold one before you show it or speak about its movement.",
+      "relatedFeatureIds": [
+        "feature.harmonic_cloud"
+      ],
+      "documentationSectionIds": [
+        "the-cloud-view",
+        "observe-mode",
+        "interface-overview"
+      ]
+    },
+    {
+      "id": "hint.macros_from_neutral",
+      "title": "Move the macros from neutral",
+      "description": "Four macros start at 0 and Gravity at its centre; there they add exactly nothing. Hold a sound and move one macro at a time: it travels from what the drawer parameters set.",
+      "relatedFeatureIds": [
+        "feature.macro_dream",
+        "feature.macro_bloom",
+        "feature.macro_dissolve",
+        "feature.macro_gravity",
+        "feature.macro_entropy"
+      ],
+      "requiredParameterIds": [
+        "macro.dream",
+        "macro.bloom",
+        "macro.dissolve",
+        "macro.gravity",
+        "macro.entropy"
+      ],
+      "documentationSectionIds": [
+        "macros",
+        "tips-tricks"
+      ]
+    },
+    {
+      "id": "hint.freeze_a_chord",
+      "title": "Freeze a chord and play over it",
+      "description": "Hold a chord, switch Aether Freeze on and release the chord: the space holds it forever while you play something new over it.",
+      "relatedFeatureIds": [
+        "feature.freeze_switches",
+        "feature.aether"
+      ],
+      "requiredParameterIds": [
+        "aether.freeze"
+      ],
+      "documentationSectionIds": [
+        "tips-tricks",
+        "header-controls"
+      ]
+    },
+    {
+      "id": "hint.compare_materials",
+      "title": "Step through the five body materials",
+      "description": "Play the same notes through each Body Material, from Glass to Ice: the change of timbre is bigger than that of most filter sweeps. Keep Body Mix high, so that the body is heard.",
+      "relatedFeatureIds": [
+        "feature.continuous_body"
+      ],
+      "requiredParameterIds": [
+        "body.material",
+        "body.mix"
+      ],
+      "documentationSectionIds": [
+        "tips-tricks",
+        "the-drawer-body-tab"
+      ]
+    },
+    {
+      "id": "hint.sweep_the_morph",
+      "title": "Sweep from slot A to slot B",
+      "description": "Choose two different spectra for Morph State 1 and Morph State 2 and keep Morph Travel Mode on External. Raise Morph Travel Rate first: it limits how fast the sound follows Morph Position, and at its default, 0.0017 journeys per second, one journey takes ten minutes. Then move Morph Position up from 0 while a chord sounds: the sound travels from slot A toward slot B.",
+      "relatedFeatureIds": [
+        "feature.spectral_morph"
+      ],
+      "requiredParameterIds": [
+        "morph.state_a",
+        "morph.state_b",
+        "morph.position",
+        "morph.travel_mode",
+        "morph.travel_rate"
+      ],
+      "documentationSectionIds": [
+        "the-drawer-morph-tab",
+        "tips-tricks"
+      ]
+    }
+  ],
+  "pronunciation": [
+    {
+      "term": "Aeolian",
+      "sayAs": "ee-OH-lee-un"
+    },
+    {
+      "term": "Aether",
+      "sayAs": "EE-ther"
+    },
+    {
+      "term": "Atmos",
+      "sayAs": "AT-moss"
+    },
+    {
+      "term": "Carillon",
+      "sayAs": "KAIR-uh-lon"
+    },
+    {
+      "term": "Decorr",
+      "sayAs": "decorrelation"
+    },
+    {
+      "term": "Env",
+      "sayAs": "envelope"
+    },
+    {
+      "term": "Frz",
+      "sayAs": "freeze"
+    },
+    {
+      "term": "FX",
+      "sayAs": "effects"
+    },
+    {
+      "term": "Hann",
+      "sayAs": "hahn"
+    },
+    {
+      "term": "Krate Audio",
+      "sayAs": "crate audio"
+    },
+    {
+      "term": "Seraphis",
+      "sayAs": "SER-uh-fiss"
+    },
+    {
+      "term": "Smth",
+      "sayAs": "smoothness"
+    }
+  ],
+  "coveredElements": [
+    {
+      "panelId": "drawer",
+      "elementIds": [
+        "macros.macro_gravity",
+        "macros.macro_dissolve",
+        "macros.macro_entropy",
+        "cloud_view.edit_mode",
+        "cloud_view.blend",
+        "cloud_view.tilt"
+      ]
+    }
+  ]
+}

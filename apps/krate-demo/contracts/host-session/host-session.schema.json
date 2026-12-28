@@ -1,0 +1,118 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:krate-demo:host-session:v1",
+  "title": "Krate Demo host session record (host-session.json), version 1",
+  "description": "One record per host process, written by the HostAdapter when the session ends (FR-090, FR-091; plan section 4, PD15). Every object is closed.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "hostExe", "hostSha256", "modulePath", "protocol", "startedAt", "endedAt", "outcome", "exit",
+    "ok", "failures", "hostLog", "protocolLog", "runs", "lastStats", "lastPanicReleased", "seeds", "wavMayBeTruncated"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "hostExe": { "$ref": "#/$defs/path" },
+    "hostSha256": { "$ref": "#/$defs/sha256" },
+    "modulePath": { "$ref": "#/$defs/path" },
+    "protocol": { "type": "integer", "minimum": 0 },
+    "startedAt": { "$ref": "#/$defs/timestamp" },
+    "endedAt": { "$ref": "#/$defs/timestamp" },
+    "outcome": { "enum": ["stopped", "crashed", "hung", "killed", "refused", "version_mismatch"] },
+    "exit": {
+      "type": "object", "additionalProperties": false, "required": ["code", "signal"],
+      "properties": { "code": { "type": ["integer", "null"] }, "signal": { "type": ["string", "null"] } }
+    },
+    "ok": { "type": "boolean" },
+    "failures": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["name", "count"],
+        "properties": {
+          "name": { "enum": ["wav_ring_overflow", "mirror_overflow"] },
+          "count": { "type": "integer", "minimum": 1 }
+        }
+      }
+    },
+    "hostLog": { "$ref": "#/$defs/path" },
+    "protocolLog": { "$ref": "#/$defs/path" },
+    "runs": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["wavPath", "frames"],
+        "properties": { "wavPath": { "$ref": "#/$defs/path" }, "frames": { "type": "integer", "minimum": 0 } }
+      }
+    },
+    "lastStats": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/processStats" }] },
+    "lastPanicReleased": { "type": "array", "items": { "$ref": "#/$defs/noteRef" } },
+    "seeds": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["relativePath", "sha256Before", "sha256After"],
+        "properties": {
+          "relativePath": { "type": "string", "minLength": 1 },
+          "sha256Before": { "$ref": "#/$defs/sha256" },
+          "sha256After": { "$ref": "#/$defs/sha256" }
+        }
+      }
+    },
+    "wavMayBeTruncated": { "type": "boolean" },
+    "sessionStartEpochSeconds": { "type": "integer", "minimum": 0 },
+    "endReason": { "type": "string", "minLength": 1 }
+  },
+  "allOf": [
+    {
+      "if": { "required": ["ok"], "properties": { "ok": { "const": true } } },
+      "then": { "properties": { "outcome": { "const": "stopped" }, "failures": { "type": "array", "maxItems": 0 } } }
+    },
+    {
+      "if": { "required": ["outcome"], "properties": { "outcome": { "enum": ["version_mismatch", "hung", "killed"] } } },
+      "then": { "required": ["endReason"], "properties": { "endReason": { "type": "string", "minLength": 1 } } }
+    }
+  ],
+  "$defs": {
+    "path": { "type": "string", "minLength": 1 },
+    "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "timestamp": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{3}Z$" },
+    "sampleCount": {
+      "oneOf": [{ "type": "integer", "minimum": 0 }, { "type": "string", "pattern": "^[0-9]{1,19}$" }]
+    },
+    "nanoseconds": { "type": "string", "pattern": "^-?[0-9]{1,19}$" },
+    "noteRef": {
+      "type": "object", "additionalProperties": false, "required": ["channel", "note"],
+      "properties": {
+        "channel": { "type": "integer", "minimum": 0, "maximum": 15 },
+        "note": { "type": "integer", "minimum": 0, "maximum": 127 }
+      }
+    },
+    "processStats": {
+      "description": "The last process.stats result the adapter received (plan section 3.5).",
+      "type": "object", "additionalProperties": false,
+      "required": ["run", "processing", "blocks", "samples", "wavFrames", "lateBlocks", "lastLatenessNs", "maxLatenessNs",
+        "wavRingOverflows", "mirrorOverflows", "droppedLogRecords", "latencySamples", "lastBlock"],
+      "properties": {
+        "run": { "type": "integer", "minimum": 0 },
+        "processing": { "type": "boolean" },
+        "blocks": { "type": "integer", "minimum": 0 },
+        "samples": { "$ref": "#/$defs/sampleCount" },
+        "wavFrames": { "type": "integer", "minimum": 0 },
+        "lateBlocks": { "type": "integer", "minimum": 0 },
+        "lastLatenessNs": { "$ref": "#/$defs/nanoseconds" },
+        "maxLatenessNs": { "$ref": "#/$defs/nanoseconds" },
+        "wavRingOverflows": { "type": "integer", "minimum": 0 },
+        "mirrorOverflows": { "type": "integer", "minimum": 0 },
+        "droppedLogRecords": { "type": "integer", "minimum": 0 },
+        "latencySamples": { "type": "integer", "minimum": 0 },
+        "lastBlock": {
+          "oneOf": [
+            { "type": "null" },
+            {
+              "type": "object", "additionalProperties": false, "required": ["index", "projectTimeSamples"],
+              "properties": {
+                "index": { "type": "integer", "minimum": 0 },
+                "projectTimeSamples": { "$ref": "#/$defs/sampleCount" }
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

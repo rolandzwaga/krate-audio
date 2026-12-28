@@ -93,6 +93,10 @@ public:
         depth_ = std::clamp(depth, 0.0f, 1.0f);
     }
 
+    // With getSpeed(): what the picture is drawn from, for tests; not the simulation, which animates.
+    [[nodiscard]] Model modelForTest() const { return model_; }
+    [[nodiscard]] float depthForTest() const { return depth_; }
+
     // =========================================================================
     // Drawing
     // =========================================================================

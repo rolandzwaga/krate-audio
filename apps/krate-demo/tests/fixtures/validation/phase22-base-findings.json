@@ -1,0 +1,3979 @@
+{
+  "schemaVersion": 1,
+  "phaseBase": "fd80da752b9dcdaea664595a4652da3d19719210",
+  "rows": [
+    {
+      "path": "apps/krate-demo/authoring/examples/profundum/action-capture_marker.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/profundum/plugin-metadata-presentation.json",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot",
+        "runConfiguration": {
+          "sampleRate": 48000,
+          "blockSize": 256,
+          "channels": "stereo"
+        }
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/authoring/examples/profundum/action-load_preset.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/profundum/plugin-metadata-presentation.json",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot",
+        "runConfiguration": {
+          "sampleRate": 48000,
+          "blockSize": 256,
+          "channels": "stereo"
+        }
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/authoring/examples/profundum/action-midi-aftertouch.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/profundum/plugin-metadata-presentation.json",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot",
+        "runConfiguration": {
+          "sampleRate": 48000,
+          "blockSize": 256,
+          "channels": "stereo"
+        }
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/authoring/examples/profundum/action-midi-control_change.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/profundum/plugin-metadata-presentation.json",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot",
+        "runConfiguration": {
+          "sampleRate": 48000,
+          "blockSize": 256,
+          "channels": "stereo"
+        }
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/authoring/examples/profundum/action-midi-mod_wheel.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/profundum/plugin-metadata-presentation.json",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot",
+        "runConfiguration": {
+          "sampleRate": 48000,
+          "blockSize": 256,
+          "channels": "stereo"
+        }
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/authoring/examples/profundum/action-midi-pitch_bend.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/profundum/plugin-metadata-presentation.json",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot",
+        "runConfiguration": {
+          "sampleRate": 48000,
+          "blockSize": 256,
+          "channels": "stereo"
+        }
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/authoring/examples/profundum/action-midi-play_chord.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/profundum/plugin-metadata-presentation.json",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot",
+        "runConfiguration": {
+          "sampleRate": 48000,
+          "blockSize": 256,
+          "channels": "stereo"
+        }
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/authoring/examples/profundum/action-midi-play_events.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/profundum/plugin-metadata-presentation.json",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot",
+        "runConfiguration": {
+          "sampleRate": 48000,
+          "blockSize": 256,
+          "channels": "stereo"
+        }
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/authoring/examples/profundum/action-midi-play_note.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/profundum/plugin-metadata-presentation.json",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot",
+        "runConfiguration": {
+          "sampleRate": 48000,
+          "blockSize": 256,
+          "channels": "stereo"
+        }
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/authoring/examples/profundum/action-midi-play_pattern.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/profundum/plugin-metadata-presentation.json",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot",
+        "runConfiguration": {
+          "sampleRate": 48000,
+          "blockSize": 256,
+          "channels": "stereo"
+        }
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/authoring/examples/profundum/action-midi-sustain_pedal.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/profundum/plugin-metadata-presentation.json",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot",
+        "runConfiguration": {
+          "sampleRate": 48000,
+          "blockSize": 256,
+          "channels": "stereo"
+        }
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/authoring/examples/profundum/action-presentation-clear_all_highlights.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/profundum/plugin-metadata-presentation.json",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot",
+        "runConfiguration": {
+          "sampleRate": 48000,
+          "blockSize": 256,
+          "channels": "stereo"
+        }
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/authoring/examples/profundum/action-presentation-clear_highlight.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/profundum/plugin-metadata-presentation.json",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot",
+        "runConfiguration": {
+          "sampleRate": 48000,
+          "blockSize": 256,
+          "channels": "stereo"
+        }
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/authoring/examples/profundum/action-presentation-close.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/profundum/plugin-metadata-presentation.json",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot",
+        "runConfiguration": {
+          "sampleRate": 48000,
+          "blockSize": 256,
+          "channels": "stereo"
+        }
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/authoring/examples/profundum/action-presentation-hide_tooltip.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/profundum/plugin-metadata-presentation.json",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot",
+        "runConfiguration": {
+          "sampleRate": 48000,
+          "blockSize": 256,
+          "channels": "stereo"
+        }
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/authoring/examples/profundum/action-presentation-highlight.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/profundum/plugin-metadata-presentation.json",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot",
+        "runConfiguration": {
+          "sampleRate": 48000,
+          "blockSize": 256,
+          "channels": "stereo"
+        }
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/authoring/examples/profundum/action-presentation-open.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/profundum/plugin-metadata-presentation.json",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot",
+        "runConfiguration": {
+          "sampleRate": 48000,
+          "blockSize": 256,
+          "channels": "stereo"
+        }
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/authoring/examples/profundum/action-presentation-reset_presentation_state.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/profundum/plugin-metadata-presentation.json",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot",
+        "runConfiguration": {
+          "sampleRate": 48000,
+          "blockSize": 256,
+          "channels": "stereo"
+        }
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/authoring/examples/profundum/action-presentation-select.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/profundum/plugin-metadata-presentation.json",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot",
+        "runConfiguration": {
+          "sampleRate": 48000,
+          "blockSize": 256,
+          "channels": "stereo"
+        }
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/authoring/examples/profundum/action-presentation-show_tooltip.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/profundum/plugin-metadata-presentation.json",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot",
+        "runConfiguration": {
+          "sampleRate": 48000,
+          "blockSize": 256,
+          "channels": "stereo"
+        }
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/authoring/examples/profundum/action-select_page.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/profundum/plugin-metadata-presentation.json",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot",
+        "runConfiguration": {
+          "sampleRate": 48000,
+          "blockSize": 256,
+          "channels": "stereo"
+        }
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/authoring/examples/profundum/action-set_parameter.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/profundum/plugin-metadata-presentation.json",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot",
+        "runConfiguration": {
+          "sampleRate": 48000,
+          "blockSize": 256,
+          "channels": "stereo"
+        }
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/authoring/examples/profundum/action-sweep_parameter.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/profundum/plugin-metadata-presentation.json",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot",
+        "runConfiguration": {
+          "sampleRate": 48000,
+          "blockSize": 256,
+          "channels": "stereo"
+        }
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/authoring/examples/profundum/action-wait.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/profundum/plugin-metadata-presentation.json",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot",
+        "runConfiguration": {
+          "sampleRate": 48000,
+          "blockSize": 256,
+          "channels": "stereo"
+        }
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/authoring/examples/profundum/walkthrough-presentation.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/profundum/plugin-metadata-presentation.json",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot",
+        "runConfiguration": {
+          "sampleRate": 48000,
+          "blockSize": 256,
+          "channels": "stereo"
+        }
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/authoring/examples/profundum/walkthrough.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/profundum/plugin-metadata-presentation.json",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot",
+        "runConfiguration": {
+          "sampleRate": 48000,
+          "blockSize": 256,
+          "channels": "stereo"
+        }
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/authoring/examples/seraphis/action-capture_marker.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/seraphis/plugin-metadata.json",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot",
+        "runConfiguration": {
+          "sampleRate": 48000,
+          "blockSize": 256,
+          "channels": "stereo"
+        }
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/authoring/examples/seraphis/action-load_preset.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/seraphis/plugin-metadata.json",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot",
+        "runConfiguration": {
+          "sampleRate": 48000,
+          "blockSize": 256,
+          "channels": "stereo"
+        }
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/authoring/examples/seraphis/action-midi-play_chord.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/seraphis/plugin-metadata.json",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot",
+        "runConfiguration": {
+          "sampleRate": 48000,
+          "blockSize": 256,
+          "channels": "stereo"
+        }
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/authoring/examples/seraphis/action-midi-play_events.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/seraphis/plugin-metadata.json",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot",
+        "runConfiguration": {
+          "sampleRate": 48000,
+          "blockSize": 256,
+          "channels": "stereo"
+        }
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/authoring/examples/seraphis/action-midi-play_note.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/seraphis/plugin-metadata.json",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot",
+        "runConfiguration": {
+          "sampleRate": 48000,
+          "blockSize": 256,
+          "channels": "stereo"
+        }
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/authoring/examples/seraphis/action-midi-play_pattern.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/seraphis/plugin-metadata.json",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot",
+        "runConfiguration": {
+          "sampleRate": 48000,
+          "blockSize": 256,
+          "channels": "stereo"
+        }
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/authoring/examples/seraphis/action-presentation-clear_all_highlights.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/seraphis/plugin-metadata.json",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot",
+        "runConfiguration": {
+          "sampleRate": 48000,
+          "blockSize": 256,
+          "channels": "stereo"
+        }
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/authoring/examples/seraphis/action-presentation-clear_highlight.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/seraphis/plugin-metadata.json",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot",
+        "runConfiguration": {
+          "sampleRate": 48000,
+          "blockSize": 256,
+          "channels": "stereo"
+        }
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/authoring/examples/seraphis/action-presentation-close.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/seraphis/plugin-metadata.json",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot",
+        "runConfiguration": {
+          "sampleRate": 48000,
+          "blockSize": 256,
+          "channels": "stereo"
+        }
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/authoring/examples/seraphis/action-presentation-collapse.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/seraphis/plugin-metadata.json",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot",
+        "runConfiguration": {
+          "sampleRate": 48000,
+          "blockSize": 256,
+          "channels": "stereo"
+        }
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/authoring/examples/seraphis/action-presentation-expand.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/seraphis/plugin-metadata.json",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot",
+        "runConfiguration": {
+          "sampleRate": 48000,
+          "blockSize": 256,
+          "channels": "stereo"
+        }
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/authoring/examples/seraphis/action-presentation-hide_tooltip.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/seraphis/plugin-metadata.json",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot",
+        "runConfiguration": {
+          "sampleRate": 48000,
+          "blockSize": 256,
+          "channels": "stereo"
+        }
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/authoring/examples/seraphis/action-presentation-highlight.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/seraphis/plugin-metadata.json",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot",
+        "runConfiguration": {
+          "sampleRate": 48000,
+          "blockSize": 256,
+          "channels": "stereo"
+        }
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/authoring/examples/seraphis/action-presentation-open.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/seraphis/plugin-metadata.json",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot",
+        "runConfiguration": {
+          "sampleRate": 48000,
+          "blockSize": 256,
+          "channels": "stereo"
+        }
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/authoring/examples/seraphis/action-presentation-reset_presentation_state.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/seraphis/plugin-metadata.json",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot",
+        "runConfiguration": {
+          "sampleRate": 48000,
+          "blockSize": 256,
+          "channels": "stereo"
+        }
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/authoring/examples/seraphis/action-presentation-select.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/seraphis/plugin-metadata.json",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot",
+        "runConfiguration": {
+          "sampleRate": 48000,
+          "blockSize": 256,
+          "channels": "stereo"
+        }
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/authoring/examples/seraphis/action-presentation-show_tooltip.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/seraphis/plugin-metadata.json",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot",
+        "runConfiguration": {
+          "sampleRate": 48000,
+          "blockSize": 256,
+          "channels": "stereo"
+        }
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/authoring/examples/seraphis/action-select_page.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/seraphis/plugin-metadata.json",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot",
+        "runConfiguration": {
+          "sampleRate": 48000,
+          "blockSize": 256,
+          "channels": "stereo"
+        }
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/authoring/examples/seraphis/action-set_parameter.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/seraphis/plugin-metadata.json",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot",
+        "runConfiguration": {
+          "sampleRate": 48000,
+          "blockSize": 256,
+          "channels": "stereo"
+        }
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/authoring/examples/seraphis/action-sweep_parameter.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/seraphis/plugin-metadata.json",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot",
+        "runConfiguration": {
+          "sampleRate": 48000,
+          "blockSize": 256,
+          "channels": "stereo"
+        }
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/authoring/examples/seraphis/action-wait.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/seraphis/plugin-metadata.json",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot",
+        "runConfiguration": {
+          "sampleRate": 48000,
+          "blockSize": 256,
+          "channels": "stereo"
+        }
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/authoring/examples/seraphis/walkthrough-presentation.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/seraphis/plugin-metadata.json",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot",
+        "runConfiguration": {
+          "sampleRate": 48000,
+          "blockSize": 256,
+          "channels": "stereo"
+        }
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/authoring/examples/seraphis/walkthrough.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/seraphis/plugin-metadata.json",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot",
+        "runConfiguration": {
+          "sampleRate": 48000,
+          "blockSize": 256,
+          "channels": "stereo"
+        }
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/authoring/examples/example_synth/action-capture_marker.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/authoring/examples/example_synth/action-load_preset.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/authoring/examples/example_synth/action-midi-aftertouch.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/authoring/examples/example_synth/action-midi-control_change.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/authoring/examples/example_synth/action-midi-mod_wheel.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/authoring/examples/example_synth/action-midi-pitch_bend.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/authoring/examples/example_synth/action-midi-play_chord.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/authoring/examples/example_synth/action-midi-play_events.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/authoring/examples/example_synth/action-midi-play_note.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/authoring/examples/example_synth/action-midi-play_pattern.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/authoring/examples/example_synth/action-midi-program_change.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/authoring/examples/example_synth/action-midi-sustain_pedal.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/authoring/examples/example_synth/action-set_parameter.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/authoring/examples/example_synth/action-sweep_parameter.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/authoring/examples/example_synth/action-wait.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/authoring/examples/example_synth/walkthrough.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/authoring/examples/fixture/action-capture_marker.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/fixture-reference/plugin-metadata.json",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot",
+        "presets": {
+          "authoring": [
+            {
+              "id": "preset.init",
+              "name": "Init",
+              "category": "Basic"
+            }
+          ],
+          "adapter": [
+            {
+              "presetId": "preset.init",
+              "path": "C:/presets/Init.vstpreset",
+              "sha256": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
+            }
+          ]
+        }
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/authoring/examples/fixture/action-load_preset.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/fixture-reference/plugin-metadata.json",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot",
+        "presets": {
+          "authoring": [
+            {
+              "id": "preset.init",
+              "name": "Init",
+              "category": "Basic"
+            }
+          ],
+          "adapter": [
+            {
+              "presetId": "preset.init",
+              "path": "C:/presets/Init.vstpreset",
+              "sha256": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
+            }
+          ]
+        }
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/authoring/examples/fixture/action-midi-aftertouch.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/fixture-reference/plugin-metadata.json",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot",
+        "presets": {
+          "authoring": [
+            {
+              "id": "preset.init",
+              "name": "Init",
+              "category": "Basic"
+            }
+          ],
+          "adapter": [
+            {
+              "presetId": "preset.init",
+              "path": "C:/presets/Init.vstpreset",
+              "sha256": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
+            }
+          ]
+        }
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/authoring/examples/fixture/action-midi-control_change.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/fixture-reference/plugin-metadata.json",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot",
+        "presets": {
+          "authoring": [
+            {
+              "id": "preset.init",
+              "name": "Init",
+              "category": "Basic"
+            }
+          ],
+          "adapter": [
+            {
+              "presetId": "preset.init",
+              "path": "C:/presets/Init.vstpreset",
+              "sha256": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
+            }
+          ]
+        }
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/authoring/examples/fixture/action-midi-mod_wheel.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/fixture-reference/plugin-metadata.json",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot",
+        "presets": {
+          "authoring": [
+            {
+              "id": "preset.init",
+              "name": "Init",
+              "category": "Basic"
+            }
+          ],
+          "adapter": [
+            {
+              "presetId": "preset.init",
+              "path": "C:/presets/Init.vstpreset",
+              "sha256": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
+            }
+          ]
+        }
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/authoring/examples/fixture/action-midi-pitch_bend.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/fixture-reference/plugin-metadata.json",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot",
+        "presets": {
+          "authoring": [
+            {
+              "id": "preset.init",
+              "name": "Init",
+              "category": "Basic"
+            }
+          ],
+          "adapter": [
+            {
+              "presetId": "preset.init",
+              "path": "C:/presets/Init.vstpreset",
+              "sha256": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
+            }
+          ]
+        }
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/authoring/examples/fixture/action-midi-play_chord.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/fixture-reference/plugin-metadata.json",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot",
+        "presets": {
+          "authoring": [
+            {
+              "id": "preset.init",
+              "name": "Init",
+              "category": "Basic"
+            }
+          ],
+          "adapter": [
+            {
+              "presetId": "preset.init",
+              "path": "C:/presets/Init.vstpreset",
+              "sha256": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
+            }
+          ]
+        }
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/authoring/examples/fixture/action-midi-play_events.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/fixture-reference/plugin-metadata.json",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot",
+        "presets": {
+          "authoring": [
+            {
+              "id": "preset.init",
+              "name": "Init",
+              "category": "Basic"
+            }
+          ],
+          "adapter": [
+            {
+              "presetId": "preset.init",
+              "path": "C:/presets/Init.vstpreset",
+              "sha256": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
+            }
+          ]
+        }
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/authoring/examples/fixture/action-midi-play_note.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/fixture-reference/plugin-metadata.json",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot",
+        "presets": {
+          "authoring": [
+            {
+              "id": "preset.init",
+              "name": "Init",
+              "category": "Basic"
+            }
+          ],
+          "adapter": [
+            {
+              "presetId": "preset.init",
+              "path": "C:/presets/Init.vstpreset",
+              "sha256": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
+            }
+          ]
+        }
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/authoring/examples/fixture/action-midi-play_pattern.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/fixture-reference/plugin-metadata.json",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot",
+        "presets": {
+          "authoring": [
+            {
+              "id": "preset.init",
+              "name": "Init",
+              "category": "Basic"
+            }
+          ],
+          "adapter": [
+            {
+              "presetId": "preset.init",
+              "path": "C:/presets/Init.vstpreset",
+              "sha256": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
+            }
+          ]
+        }
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/authoring/examples/fixture/action-midi-program_change.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/fixture-reference/plugin-metadata.json",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot",
+        "presets": {
+          "authoring": [
+            {
+              "id": "preset.init",
+              "name": "Init",
+              "category": "Basic"
+            }
+          ],
+          "adapter": [
+            {
+              "presetId": "preset.init",
+              "path": "C:/presets/Init.vstpreset",
+              "sha256": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
+            }
+          ]
+        }
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/authoring/examples/fixture/action-midi-sustain_pedal.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/fixture-reference/plugin-metadata.json",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot",
+        "presets": {
+          "authoring": [
+            {
+              "id": "preset.init",
+              "name": "Init",
+              "category": "Basic"
+            }
+          ],
+          "adapter": [
+            {
+              "presetId": "preset.init",
+              "path": "C:/presets/Init.vstpreset",
+              "sha256": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
+            }
+          ]
+        }
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/authoring/examples/fixture/action-presentation-clear_all_highlights.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/fixture-reference/plugin-metadata.json",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot",
+        "presets": {
+          "authoring": [
+            {
+              "id": "preset.init",
+              "name": "Init",
+              "category": "Basic"
+            }
+          ],
+          "adapter": [
+            {
+              "presetId": "preset.init",
+              "path": "C:/presets/Init.vstpreset",
+              "sha256": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
+            }
+          ]
+        }
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/authoring/examples/fixture/action-presentation-clear_highlight.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/fixture-reference/plugin-metadata.json",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot",
+        "presets": {
+          "authoring": [
+            {
+              "id": "preset.init",
+              "name": "Init",
+              "category": "Basic"
+            }
+          ],
+          "adapter": [
+            {
+              "presetId": "preset.init",
+              "path": "C:/presets/Init.vstpreset",
+              "sha256": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
+            }
+          ]
+        }
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/authoring/examples/fixture/action-presentation-close.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/fixture-reference/plugin-metadata.json",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot",
+        "presets": {
+          "authoring": [
+            {
+              "id": "preset.init",
+              "name": "Init",
+              "category": "Basic"
+            }
+          ],
+          "adapter": [
+            {
+              "presetId": "preset.init",
+              "path": "C:/presets/Init.vstpreset",
+              "sha256": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
+            }
+          ]
+        }
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/authoring/examples/fixture/action-presentation-collapse.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/fixture-reference/plugin-metadata.json",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot",
+        "presets": {
+          "authoring": [
+            {
+              "id": "preset.init",
+              "name": "Init",
+              "category": "Basic"
+            }
+          ],
+          "adapter": [
+            {
+              "presetId": "preset.init",
+              "path": "C:/presets/Init.vstpreset",
+              "sha256": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
+            }
+          ]
+        }
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/authoring/examples/fixture/action-presentation-expand.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/fixture-reference/plugin-metadata.json",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot",
+        "presets": {
+          "authoring": [
+            {
+              "id": "preset.init",
+              "name": "Init",
+              "category": "Basic"
+            }
+          ],
+          "adapter": [
+            {
+              "presetId": "preset.init",
+              "path": "C:/presets/Init.vstpreset",
+              "sha256": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
+            }
+          ]
+        }
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/authoring/examples/fixture/action-presentation-hide_tooltip.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/fixture-reference/plugin-metadata.json",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot",
+        "presets": {
+          "authoring": [
+            {
+              "id": "preset.init",
+              "name": "Init",
+              "category": "Basic"
+            }
+          ],
+          "adapter": [
+            {
+              "presetId": "preset.init",
+              "path": "C:/presets/Init.vstpreset",
+              "sha256": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
+            }
+          ]
+        }
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/authoring/examples/fixture/action-presentation-highlight.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/fixture-reference/plugin-metadata.json",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot",
+        "presets": {
+          "authoring": [
+            {
+              "id": "preset.init",
+              "name": "Init",
+              "category": "Basic"
+            }
+          ],
+          "adapter": [
+            {
+              "presetId": "preset.init",
+              "path": "C:/presets/Init.vstpreset",
+              "sha256": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
+            }
+          ]
+        }
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/authoring/examples/fixture/action-presentation-open.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/fixture-reference/plugin-metadata.json",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot",
+        "presets": {
+          "authoring": [
+            {
+              "id": "preset.init",
+              "name": "Init",
+              "category": "Basic"
+            }
+          ],
+          "adapter": [
+            {
+              "presetId": "preset.init",
+              "path": "C:/presets/Init.vstpreset",
+              "sha256": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
+            }
+          ]
+        }
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/authoring/examples/fixture/action-presentation-reset_presentation_state.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/fixture-reference/plugin-metadata.json",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot",
+        "presets": {
+          "authoring": [
+            {
+              "id": "preset.init",
+              "name": "Init",
+              "category": "Basic"
+            }
+          ],
+          "adapter": [
+            {
+              "presetId": "preset.init",
+              "path": "C:/presets/Init.vstpreset",
+              "sha256": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
+            }
+          ]
+        }
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/authoring/examples/fixture/action-presentation-scroll_to.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/fixture-reference/plugin-metadata.json",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot",
+        "presets": {
+          "authoring": [
+            {
+              "id": "preset.init",
+              "name": "Init",
+              "category": "Basic"
+            }
+          ],
+          "adapter": [
+            {
+              "presetId": "preset.init",
+              "path": "C:/presets/Init.vstpreset",
+              "sha256": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
+            }
+          ]
+        }
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/authoring/examples/fixture/action-presentation-select.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/fixture-reference/plugin-metadata.json",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot",
+        "presets": {
+          "authoring": [
+            {
+              "id": "preset.init",
+              "name": "Init",
+              "category": "Basic"
+            }
+          ],
+          "adapter": [
+            {
+              "presetId": "preset.init",
+              "path": "C:/presets/Init.vstpreset",
+              "sha256": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
+            }
+          ]
+        }
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/authoring/examples/fixture/action-presentation-show_tooltip.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/fixture-reference/plugin-metadata.json",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot",
+        "presets": {
+          "authoring": [
+            {
+              "id": "preset.init",
+              "name": "Init",
+              "category": "Basic"
+            }
+          ],
+          "adapter": [
+            {
+              "presetId": "preset.init",
+              "path": "C:/presets/Init.vstpreset",
+              "sha256": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
+            }
+          ]
+        }
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/authoring/examples/fixture/action-select_page.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/fixture-reference/plugin-metadata.json",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot",
+        "presets": {
+          "authoring": [
+            {
+              "id": "preset.init",
+              "name": "Init",
+              "category": "Basic"
+            }
+          ],
+          "adapter": [
+            {
+              "presetId": "preset.init",
+              "path": "C:/presets/Init.vstpreset",
+              "sha256": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
+            }
+          ]
+        }
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/authoring/examples/fixture/action-set_parameter.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/fixture-reference/plugin-metadata.json",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot",
+        "presets": {
+          "authoring": [
+            {
+              "id": "preset.init",
+              "name": "Init",
+              "category": "Basic"
+            }
+          ],
+          "adapter": [
+            {
+              "presetId": "preset.init",
+              "path": "C:/presets/Init.vstpreset",
+              "sha256": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
+            }
+          ]
+        }
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/authoring/examples/fixture/action-sweep_parameter.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/fixture-reference/plugin-metadata.json",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot",
+        "presets": {
+          "authoring": [
+            {
+              "id": "preset.init",
+              "name": "Init",
+              "category": "Basic"
+            }
+          ],
+          "adapter": [
+            {
+              "presetId": "preset.init",
+              "path": "C:/presets/Init.vstpreset",
+              "sha256": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
+            }
+          ]
+        }
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/authoring/examples/fixture/action-wait.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/fixture-reference/plugin-metadata.json",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot",
+        "presets": {
+          "authoring": [
+            {
+              "id": "preset.init",
+              "name": "Init",
+              "category": "Basic"
+            }
+          ],
+          "adapter": [
+            {
+              "presetId": "preset.init",
+              "path": "C:/presets/Init.vstpreset",
+              "sha256": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
+            }
+          ]
+        }
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/authoring/examples/fixture/walkthrough-presentation.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/fixture-reference/plugin-metadata.json",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot",
+        "presets": {
+          "authoring": [
+            {
+              "id": "preset.init",
+              "name": "Init",
+              "category": "Basic"
+            }
+          ],
+          "adapter": [
+            {
+              "presetId": "preset.init",
+              "path": "C:/presets/Init.vstpreset",
+              "sha256": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
+            }
+          ]
+        }
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/authoring/examples/fixture/walkthrough.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/fixture-reference/plugin-metadata.json",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot",
+        "presets": {
+          "authoring": [
+            {
+              "id": "preset.init",
+              "name": "Init",
+              "category": "Basic"
+            }
+          ],
+          "adapter": [
+            {
+              "presetId": "preset.init",
+              "path": "C:/presets/Init.vstpreset",
+              "sha256": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
+            }
+          ]
+        }
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/cap/over-200.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": [
+        {
+          "rule": "schema_violation",
+          "path": "/segments/1/actions/1/value",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/0/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/1/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/2/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/3/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/4/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/5/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/6/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/7/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/8/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/9/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/10/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/11/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/12/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/13/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/14/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/15/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/16/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/17/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/18/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/19/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/20/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/21/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/22/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/23/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/24/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/25/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/26/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/27/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/28/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/29/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/30/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/31/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/32/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/33/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/34/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/35/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/36/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/37/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/38/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/39/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/40/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/41/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/42/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/43/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/44/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/45/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/46/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/47/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/48/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/49/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/50/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/51/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/52/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/53/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/54/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/55/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/56/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/57/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/58/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/59/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/60/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/61/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/62/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/63/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/64/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/65/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/66/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/67/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/68/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/69/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/70/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/71/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/72/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/73/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/74/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/75/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/76/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/77/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/78/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/79/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/80/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/81/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/82/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/83/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/84/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/85/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/86/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/87/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/88/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/89/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/90/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/91/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/92/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/93/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/94/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/95/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/96/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/97/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/98/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/99/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/100/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/101/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/102/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/103/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/104/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/105/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/106/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/107/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/108/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/109/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/110/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/111/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/112/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/113/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/114/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/115/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/116/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/117/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/118/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/119/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/120/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/121/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/122/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/123/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/124/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/125/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/126/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/127/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/128/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/129/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/130/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/131/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/132/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/133/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/134/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/135/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/136/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/137/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/138/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/139/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/140/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/141/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/142/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/143/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/144/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/145/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/146/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/147/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/148/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/149/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/150/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/151/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/152/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/153/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/154/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/155/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/156/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/157/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/158/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/159/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/160/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/161/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/162/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/163/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/164/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/165/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/166/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/167/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/168/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/169/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/170/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/171/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/172/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/173/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/174/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/175/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/176/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/177/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/178/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/179/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/180/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/181/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/182/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/183/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/184/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/185/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/186/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/187/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/188/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/189/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/190/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/191/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/192/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/193/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/194/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/195/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/196/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/197/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/198/parameterId",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/example/show-filter-cutoff.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json",
+        "presentationSchema": "apps/krate-demo/tests/fixtures/demo-files/example/presentation-schema.json"
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/example/spanning-actions.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json",
+        "presentationSchema": "apps/krate-demo/tests/fixtures/demo-files/example/presentation/schema.json",
+        "presentationCapabilities": "apps/krate-demo/tests/fixtures/demo-files/example/presentation/capabilities.json"
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/fixture-reference/demo.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/fixture-reference/plugin-metadata.json",
+        "runConfiguration": {
+          "sampleRate": 48000,
+          "blockSize": 256,
+          "channels": "stereo"
+        }
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/profundum-reference/demo.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/profundum/plugin-metadata.json",
+        "runConfiguration": {
+          "sampleRate": 48000,
+          "blockSize": 256,
+          "channels": "stereo"
+        }
+      },
+      "findings": [
+        {
+          "rule": "needs_review",
+          "path": "/narration/1/needsReview/reason",
+          "severity": "review"
+        }
+      ]
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/profundum/demo.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/profundum/plugin-metadata.json"
+      },
+      "findings": [
+        {
+          "rule": "needs_review",
+          "path": "/narration/1/needsReview/reason",
+          "severity": "review"
+        }
+      ]
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/action_not_supported/accept.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json",
+        "ruleContext": "apps/krate-demo/tests/fixtures/demo-files/rules/action_not_supported/context.json"
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/action_not_supported/reject.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json",
+        "ruleContext": "apps/krate-demo/tests/fixtures/demo-files/rules/action_not_supported/context.json"
+      },
+      "findings": [
+        {
+          "rule": "action_not_supported",
+          "path": "/segments/0/actions/0/pageId",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/change_not_heard/accept.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/change_not_heard/reject.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": [
+        {
+          "rule": "change_not_heard",
+          "path": "/segments/0/actions/0",
+          "severity": "warning"
+        }
+      ]
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/contradictory_parameter/accept.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/contradictory_parameter/reject.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": [
+        {
+          "rule": "contradictory_parameter",
+          "path": "/segments/0/actions/3",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/controller_not_returned/accept.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/controller_not_returned/reject.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": [
+        {
+          "rule": "controller_not_returned",
+          "path": "/segments/0/actions/3",
+          "severity": "warning"
+        }
+      ]
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/duplicate_id/accept.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/duplicate_id/reject.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": [
+        {
+          "rule": "duplicate_id",
+          "path": "/narration/2/id",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/duplicate_marker/accept.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/duplicate_marker/reject.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": [
+        {
+          "rule": "duplicate_marker",
+          "path": "/segments/0/actions/4/marker",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/duration_out_of_limits/accept.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/duration_out_of_limits/reject.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": [
+        {
+          "rule": "duration_out_of_limits",
+          "path": "/segments/0/actions/0/durationMs",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/element_unavailable/accept.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json",
+        "ruleContext": "apps/krate-demo/tests/fixtures/demo-files/rules/element_unavailable/context.json"
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/element_unavailable/reject.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json",
+        "ruleContext": "apps/krate-demo/tests/fixtures/demo-files/rules/element_unavailable/context.json"
+      },
+      "findings": [
+        {
+          "rule": "element_unavailable",
+          "path": "/segments/0/actions/0/elementId",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/feature_not_demonstrated/accept.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/feature_not_demonstrated/reject.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": [
+        {
+          "rule": "feature_not_demonstrated",
+          "path": "/segments/0/featureIds/0",
+          "severity": "warning"
+        }
+      ]
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/file_too_large/accept.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/file_too_large/reject.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": [
+        {
+          "rule": "file_too_large",
+          "path": "",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/invalid_action_arguments/accept.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json",
+        "ruleContext": "apps/krate-demo/tests/fixtures/demo-files/rules/invalid_action_arguments/context.json"
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/invalid_action_arguments/reject.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json",
+        "ruleContext": "apps/krate-demo/tests/fixtures/demo-files/rules/invalid_action_arguments/context.json"
+      },
+      "findings": [
+        {
+          "rule": "invalid_action_arguments",
+          "path": "/segments/0/actions/0/arguments/style",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/midi_control_unavailable/accept.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/midi_control_unavailable/reject.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": [
+        {
+          "rule": "midi_control_unavailable",
+          "path": "/segments/0/actions/0/events/1",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/midi_events_out_of_order/accept.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/midi_events_out_of_order/reject.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": [
+        {
+          "rule": "midi_events_out_of_order",
+          "path": "/segments/0/actions/0/events/1/timeMs",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/midi_value_out_of_range/accept.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/midi_value_out_of_range/reject.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": [
+        {
+          "rule": "midi_value_out_of_range",
+          "path": "/segments/0/actions/0/note",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/missing_note_off/accept.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/missing_note_off/reject.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": [
+        {
+          "rule": "missing_note_off",
+          "path": "/segments/0/actions/0/events/0",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/narration_link_mismatch/accept.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/narration_link_mismatch/reject.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": [
+        {
+          "rule": "narration_link_mismatch",
+          "path": "/narration/1/demoSegmentId",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/narration_overruns_segment/accept.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/narration_overruns_segment/reject.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": [
+        {
+          "rule": "narration_overruns_segment",
+          "path": "/narration/0/estimatedDurationMs",
+          "severity": "warning"
+        }
+      ]
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/needs_review/accept.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/needs_review/flagged.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": [
+        {
+          "rule": "needs_review",
+          "path": "/narration/0/needsReview/reason",
+          "severity": "review"
+        }
+      ]
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/noncanonical_name/accept.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/noncanonical_name/reject.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": [
+        {
+          "rule": "noncanonical_name",
+          "path": "/segments/0/actions/0/type",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/not_a_step_value/accept.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": [
+        {
+          "rule": "change_not_heard",
+          "path": "/segments/0/actions/0",
+          "severity": "warning"
+        }
+      ]
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/not_a_step_value/reject.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": [
+        {
+          "rule": "not_a_step_value",
+          "path": "/segments/0/actions/0/value",
+          "severity": "error"
+        },
+        {
+          "rule": "change_not_heard",
+          "path": "/segments/0/actions/0",
+          "severity": "warning"
+        }
+      ]
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/not_json/accept.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/not_json/reject.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": [
+        {
+          "rule": "not_json",
+          "path": "",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/note_past_segment_end/accept.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/note_past_segment_end/reject.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": [
+        {
+          "rule": "note_past_segment_end",
+          "path": "/segments/0/actions/1/events/0",
+          "severity": "error"
+        },
+        {
+          "rule": "segment_not_ended",
+          "path": "/segments/0/actions/1/events/0",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/note_retriggered/accept.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/note_retriggered/reject.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": [
+        {
+          "rule": "note_retriggered",
+          "path": "/segments/0/actions/2",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/parameter_read_only/accept.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": [
+        {
+          "rule": "change_not_heard",
+          "path": "/segments/0/actions/0",
+          "severity": "warning"
+        }
+      ]
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/parameter_read_only/reject.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": [
+        {
+          "rule": "parameter_read_only",
+          "path": "/segments/0/actions/0/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "change_not_heard",
+          "path": "/segments/0/actions/0",
+          "severity": "warning"
+        }
+      ]
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/pedal_not_released/accept.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/pedal_not_released/reject.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": [
+        {
+          "rule": "pedal_not_released",
+          "path": "/segments/0/actions/0",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/plugin_has_no_audio_output/accept.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json",
+        "ruleContext": "apps/krate-demo/tests/fixtures/demo-files/rules/plugin_has_no_audio_output/context.json"
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/plugin_has_no_audio_output/reject.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json",
+        "ruleContext": "apps/krate-demo/tests/fixtures/demo-files/rules/plugin_has_no_audio_output/context.json"
+      },
+      "findings": [
+        {
+          "rule": "plugin_has_no_audio_output",
+          "path": "/pluginId",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/plugin_has_no_event_input/accept.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json",
+        "ruleContext": "apps/krate-demo/tests/fixtures/demo-files/rules/plugin_has_no_event_input/context.json"
+      },
+      "findings": [
+        {
+          "rule": "change_not_heard",
+          "path": "/segments/0/actions/0",
+          "severity": "warning"
+        }
+      ]
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/plugin_has_no_event_input/reject.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json",
+        "ruleContext": "apps/krate-demo/tests/fixtures/demo-files/rules/plugin_has_no_event_input/context.json"
+      },
+      "findings": [
+        {
+          "rule": "plugin_has_no_event_input",
+          "path": "/segments/0/actions/0",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/plugin_mismatch/accept.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/plugin_mismatch/reject.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": [
+        {
+          "rule": "plugin_mismatch",
+          "path": "/pluginId",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/plugin_version_differs/accept.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json",
+        "ruleContext": "apps/krate-demo/tests/fixtures/demo-files/rules/plugin_version_differs/context.json"
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/plugin_version_differs/reject.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json",
+        "ruleContext": "apps/krate-demo/tests/fixtures/demo-files/rules/plugin_version_differs/context.json"
+      },
+      "findings": [
+        {
+          "rule": "plugin_version_differs",
+          "path": "/pluginVersion",
+          "severity": "warning"
+        }
+      ]
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/plugin_version_incompatible/accept.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json",
+        "ruleContext": "apps/krate-demo/tests/fixtures/demo-files/rules/plugin_version_incompatible/context.json"
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/plugin_version_incompatible/reject.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json",
+        "ruleContext": "apps/krate-demo/tests/fixtures/demo-files/rules/plugin_version_incompatible/context.json"
+      },
+      "findings": [
+        {
+          "rule": "plugin_version_incompatible",
+          "path": "/pluginVersion",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/presentation_unavailable/accept.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/presentation_unavailable/reject.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": [
+        {
+          "rule": "presentation_unavailable",
+          "path": "/segments/0/actions/0/action",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/provenance_out_of_bounds/accept.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/provenance_out_of_bounds/reject.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": [
+        {
+          "rule": "provenance_out_of_bounds",
+          "path": "/provenance",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/ramp_not_automatable/accept.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": [
+        {
+          "rule": "change_not_heard",
+          "path": "/segments/0/actions/0",
+          "severity": "warning"
+        }
+      ]
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/ramp_not_automatable/reject.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": [
+        {
+          "rule": "ramp_not_automatable",
+          "path": "/segments/0/actions/0/rampDurationMs",
+          "severity": "error"
+        },
+        {
+          "rule": "ramp_on_stepped_parameter",
+          "path": "/segments/0/actions/0/rampDurationMs",
+          "severity": "error"
+        },
+        {
+          "rule": "change_not_heard",
+          "path": "/segments/0/actions/0",
+          "severity": "warning"
+        }
+      ]
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/ramp_on_stepped_parameter/accept.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": [
+        {
+          "rule": "change_not_heard",
+          "path": "/segments/0/actions/0",
+          "severity": "warning"
+        }
+      ]
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/ramp_on_stepped_parameter/reject.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": [
+        {
+          "rule": "ramp_on_stepped_parameter",
+          "path": "/segments/0/actions/0/rampDurationMs",
+          "severity": "error"
+        },
+        {
+          "rule": "change_not_heard",
+          "path": "/segments/0/actions/0",
+          "severity": "warning"
+        }
+      ]
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/run_configuration_unsupported/accept.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json",
+        "ruleContext": "apps/krate-demo/tests/fixtures/demo-files/rules/run_configuration_unsupported/context.json"
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/run_configuration_unsupported/reject.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json",
+        "ruleContext": "apps/krate-demo/tests/fixtures/demo-files/rules/run_configuration_unsupported/context.json"
+      },
+      "findings": [
+        {
+          "rule": "run_configuration_unsupported",
+          "path": "/pluginId",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/run_differs_from_target/accept.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/run_differs_from_target/reject.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": [
+        {
+          "rule": "run_differs_from_target",
+          "path": "/targetDurationMs",
+          "severity": "warning"
+        }
+      ]
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/schema_version_unsupported/accept.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/schema_version_unsupported/reject.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": [
+        {
+          "rule": "schema_version_unsupported",
+          "path": "/schemaVersion",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/schema_violation/accept.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/schema_violation/reject.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": [
+        {
+          "rule": "schema_violation",
+          "path": "/segments/0/actions/0/value",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/segment_not_ended/accept.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/segment_not_ended/reject.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": [
+        {
+          "rule": "segment_not_ended",
+          "path": "/segments/0/actions/0",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/segments_out_of_order/accept.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/segments_out_of_order/reject.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": [
+        {
+          "rule": "segments_out_of_order",
+          "path": "/segments/1/startTimeMs",
+          "severity": "error"
+        },
+        {
+          "rule": "run_differs_from_target",
+          "path": "/targetDurationMs",
+          "severity": "warning"
+        },
+        {
+          "rule": "narration_overruns_segment",
+          "path": "/narration/0/estimatedDurationMs",
+          "severity": "warning"
+        }
+      ]
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/segments_overlap/accept.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/segments_overlap/reject.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": [
+        {
+          "rule": "segments_overlap",
+          "path": "/segments/1/startTimeMs",
+          "severity": "error"
+        },
+        {
+          "rule": "narration_overruns_segment",
+          "path": "/narration/0/estimatedDurationMs",
+          "severity": "warning"
+        }
+      ]
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/settle_too_short/accept.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/settle_too_short/reject.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": [
+        {
+          "rule": "settle_too_short",
+          "path": "/segments/0/actions/2",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/too_many_highlights/accept.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json",
+        "ruleContext": "apps/krate-demo/tests/fixtures/demo-files/rules/too_many_highlights/context.json"
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/too_many_highlights/reject.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json",
+        "ruleContext": "apps/krate-demo/tests/fixtures/demo-files/rules/too_many_highlights/context.json"
+      },
+      "findings": [
+        {
+          "rule": "too_many_highlights",
+          "path": "/segments/0/actions/2/elementId",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/too_many_simultaneous_changes/accept.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/too_many_simultaneous_changes/reject.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": [
+        {
+          "rule": "too_many_simultaneous_changes",
+          "path": "/segments/0/actions/9",
+          "severity": "warning"
+        }
+      ]
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/transition_crosses_state_change/accept.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/transition_crosses_state_change/reject.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": [
+        {
+          "rule": "transition_crosses_state_change",
+          "path": "/segments/0/actions/3",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/transition_past_segment_end/accept.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/transition_past_segment_end/reject.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": [
+        {
+          "rule": "transition_past_segment_end",
+          "path": "/segments/0/actions/2",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/unknown_demo_segment/accept.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/unknown_demo_segment/reject.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": [
+        {
+          "rule": "unknown_demo_segment",
+          "path": "/shots/0/segmentId",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/unknown_element/accept.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json",
+        "ruleContext": "apps/krate-demo/tests/fixtures/demo-files/rules/unknown_element/context.json"
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/unknown_element/reject.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json",
+        "ruleContext": "apps/krate-demo/tests/fixtures/demo-files/rules/unknown_element/context.json"
+      },
+      "findings": [
+        {
+          "rule": "unknown_element",
+          "path": "/segments/0/actions/0/elementId",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/unknown_feature/accept.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/unknown_feature/reject.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": [
+        {
+          "rule": "unknown_feature",
+          "path": "/segments/0/featureIds/0",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/unknown_narration_segment/accept.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/unknown_narration_segment/reject.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": [
+        {
+          "rule": "unknown_narration_segment",
+          "path": "/segments/1/narrationSegmentId",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/unknown_page/accept.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/unknown_page/reject.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": [
+        {
+          "rule": "unknown_page",
+          "path": "/segments/0/actions/0/pageId",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/unknown_parameter/accept.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": [
+        {
+          "rule": "change_not_heard",
+          "path": "/segments/0/actions/0",
+          "severity": "warning"
+        }
+      ]
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/unknown_parameter/reject.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": [
+        {
+          "rule": "unknown_parameter",
+          "path": "/segments/0/actions/0/parameterId",
+          "severity": "error"
+        },
+        {
+          "rule": "change_not_heard",
+          "path": "/segments/0/actions/0",
+          "severity": "warning"
+        }
+      ]
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/unknown_pattern/accept.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/unknown_pattern/reject.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": [
+        {
+          "rule": "unknown_pattern",
+          "path": "/segments/0/actions/0/patternId",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/unknown_preset/accept.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/unknown_preset/reject.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": [
+        {
+          "rule": "unknown_preset",
+          "path": "/segments/0/entry/presetId",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/unknown_reference/accept.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/unknown_reference/reject.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": [
+        {
+          "rule": "unknown_reference",
+          "path": "/narration/0/references/0/catalog",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/unmatched_note_off/accept.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/unmatched_note_off/reject.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": [
+        {
+          "rule": "unmatched_note_off",
+          "path": "/segments/0/actions/0/events/2",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/unreferenced_narration/accept.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/unreferenced_narration/flagged.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": [
+        {
+          "rule": "unreferenced_narration",
+          "path": "/narration/0/references",
+          "severity": "review"
+        }
+      ]
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/unsafe_key/accept.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/unsafe_key/reject.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": [
+        {
+          "rule": "unsafe_key",
+          "path": "/segments/0/id",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/unsupported_action/accept.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json",
+        "ruleContext": "apps/krate-demo/tests/fixtures/demo-files/rules/unsupported_action/context.json"
+      },
+      "findings": []
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/unsupported_action/reject.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json",
+        "ruleContext": "apps/krate-demo/tests/fixtures/demo-files/rules/unsupported_action/context.json"
+      },
+      "findings": [
+        {
+          "rule": "unsupported_action",
+          "path": "/segments/0/actions/0/action",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/value_out_of_range/accept.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": [
+        {
+          "rule": "change_not_heard",
+          "path": "/segments/0/actions/0",
+          "severity": "warning"
+        }
+      ]
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/demo-files/rules/value_out_of_range/reject.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/example/plugin-metadata.json"
+      },
+      "findings": [
+        {
+          "rule": "value_out_of_range",
+          "path": "/segments/0/actions/0/value",
+          "severity": "error"
+        },
+        {
+          "rule": "change_not_heard",
+          "path": "/segments/0/actions/0",
+          "severity": "warning"
+        }
+      ]
+    },
+    {
+      "path": "apps/krate-demo/tests/fixtures/narration/hints-demo.json",
+      "context": {
+        "snapshot": "apps/krate-demo/tests/fixtures/demo-files/profundum/plugin-metadata.json",
+        "runConfiguration": {
+          "sampleRate": 48000,
+          "blockSize": 256,
+          "channels": "stereo"
+        }
+      },
+      "findings": []
+    },
+    {
+      "path": "specs/krate-demo/trials/2026-12-18-profundum-phase8-1/rounds/1/demo.json",
+      "context": {
+        "snapshot": "specs/krate-demo/trials/2026-12-18-profundum-phase8-1/plugin-metadata.json",
+        "runConfiguration": {
+          "sampleRate": 48000,
+          "blockSize": 256,
+          "channels": "stereo"
+        }
+      },
+      "findings": []
+    },
+    {
+      "path": "specs/krate-demo/trials/2026-12-25-profundum-phase16-1/rounds/1/demo.json",
+      "context": {
+        "snapshot": "specs/krate-demo/trials/2026-12-25-profundum-phase16-1/plugin-metadata.json",
+        "presentationSchema": "snapshot",
+        "presentationCapabilities": "snapshot",
+        "runConfiguration": {
+          "sampleRate": 48000,
+          "blockSize": 256,
+          "channels": "stereo"
+        }
+      },
+      "findings": []
+    }
+  ]
+}

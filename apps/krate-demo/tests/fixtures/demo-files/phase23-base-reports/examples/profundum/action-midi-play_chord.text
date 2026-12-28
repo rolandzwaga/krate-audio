@@ -1,0 +1,12 @@
+krate-demo validation report: VALID (0 errors, 0 warnings, 0 review items)
+demo.json sha256 94b8e3c1f7a419a9e5443246c5838c313750594e5ccd0ee4889c4976b4163bac (1337 bytes)
+snapshot sha256 hash-of-the-snapshot: plugin profundum 1.1.3.1; plugin build 1.1.3.1, bundle sha256 hash-of-the-bundle
+run configuration 48000 Hz, block 256, stereo
+
+Not checked: plugin_has_no_audio_output, plugin_has_no_event_input, release_tail
+
+Outline
+segment poly_chord "A chord in Poly": starts 0 ms, lasts 5000 ms
+  purpose: Switch Voice Mode to Poly off camera, then play a low C with the G above it.
+  0 ms to 3000 ms  midi play_chord  /segments/0/actions/0
+  0 ms  wait  /segments/0/actions/1

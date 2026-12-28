@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "lane": "v16",
+  "plugin": "seraphis",
+  "head": "bbeb06b0e01d726012aaa593e3fd3365003a2157",
+  "demoSha256": "cd3de6a28528a1f64c209155077eaff564ecf796e3485c5b81eb8970715aab47",
+  "trialRecord": "specs/krate-demo/trials/2026-12-27-seraphis-phase16-1",
+  "pass": true,
+  "files": [
+    {
+      "narrationId": "opening_voice",
+      "text": "This is Seraphis, a synthesizer for textures, pads and drones. One wide chord, based on the Blue Hour preset.",
+      "name": "opening_voice.wav",
+      "bytes": 684476,
+      "sha256": "4f6abee61feb60fcfbc127c23c55a7756e5015345f2e6d367e7e46b4c98cd43f",
+      "durationMs": 7760,
+      "kept": false
+    },
+    {
+      "narrationId": "bloom_voice",
+      "text": "Bloom is one ring that opens the upper partials, the shimmer and the width. Here it rises from zero to 80 percent.",
+      "name": "bloom_voice.wav",
+      "bytes": 677420,
+      "sha256": "e86a6655e91de6ae267d084588d2ddec2413c7c90b8e029e84ee54695f2d5f13",
+      "durationMs": 7680,
+      "kept": false
+    },
+    {
+      "narrationId": "aether_voice",
+      "text": "The deep controls are in the drawer. This is Aether, a reverb inside the signal path. Its Mix now rises, from 20 to 70 percent.",
+      "name": "aether_voice.wav",
+      "bytes": 776204,
+      "sha256": "725fd95be4d3f1f80bcf362072710f2aeb5a94af4660a34f6091d87fe403803a",
+      "durationMs": 8800,
+      "kept": false
+    },
+    {
+      "narrationId": "shimmer_voice",
+      "text": "Shimmer Octave feeds a tap one octave up, inside the reverb tail. It rises from zero to 80 percent.",
+      "name": "shimmer_voice.wav",
+      "bytes": 628028,
+      "sha256": "356a0473d8a5f34b3fb7e9ffc94e426cbce87ac850e87df0886ae218192f5c27",
+      "durationMs": 7120,
+      "kept": false
+    },
+    {
+      "narrationId": "closing_voice",
+      "text": "Bloom, the Aether mix and a little shimmer, together in one slow phrase. That is Seraphis.",
+      "name": "closing_voice.wav",
+      "bytes": 585692,
+      "sha256": "b6233c75468d5c7c0073c98263e6d27f3f673916d03983369da8ba0801dd9634",
+      "durationMs": 6640,
+      "kept": false
+    }
+  ]
+}

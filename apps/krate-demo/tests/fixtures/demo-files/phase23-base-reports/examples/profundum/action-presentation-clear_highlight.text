@@ -1,0 +1,15 @@
+krate-demo validation report: VALID (0 errors, 0 warnings, 0 review items)
+demo.json sha256 39b4175c4e29120d2f2272b5c7b38a90d5730fe228889805c0c161e0760e0f49 (1593 bytes)
+snapshot sha256 hash-of-the-snapshot: plugin profundum 1.1.3.1; plugin build 1.1.3.1, bundle sha256 hash-of-the-bundle
+run configuration 48000 Hz, block 256, stereo
+
+Not checked: plugin_has_no_audio_output, plugin_has_no_event_input, release_tail
+
+Outline
+segment depth_then_body "Depth and Body": starts 0 ms, lasts 6000 ms
+  purpose: Highlight the Depth knob, clear that highlight and highlight the Body knob instead.
+  0 ms  presentation highlight  /segments/0/actions/0
+  0 ms  wait  /segments/0/actions/1
+  3000 ms  presentation clear_highlight  /segments/0/actions/2
+  3000 ms  presentation highlight  /segments/0/actions/3
+  3000 ms  wait  /segments/0/actions/4

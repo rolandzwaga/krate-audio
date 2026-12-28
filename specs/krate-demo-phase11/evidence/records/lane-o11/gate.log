@@ -1,0 +1,6 @@
+scope: profundum_tests: 247 of 247 case(s) affected by 85 changed file(s) since c91dfcbdb168404528c1b2347d46b0f87ce5cbe4
+crash dumps: a crashing shard writes a minidump to f:/tmp/crashdumps
+heartbeat 5:00: 26/36 shards done; running: profundum_tests#22 1:18, profundum_tests#27 0:56
+pass 1 (~[wallclock], 7 workers): 317.9s | pass 2 ([wallclock], 4 workers): 51.6s, 17 case(s)
+profundum_tests: cases=247 assertions=6641565 failed_cases=0 shards=36 slowest_shard=254.7s median_shard=60.2s sharding=pass1 interleaved, pass2 interleaved
+GATE GREEN profundum_tests cases=247 assertions=6641565 wall=369.5s workers=7 logs=F:\tmp\gate\krate-demo-phase11-off

@@ -41,10 +41,46 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
-#include <functional>
 #include <vector>
 
 namespace Innexus {
+
+namespace {
+
+/// The container that holds the control with this tag, at any depth below `parent`; nullptr when there is none.
+VSTGUI::CViewContainer* containerOfControl(VSTGUI::CViewContainer* parent, Steinberg::Vst::ParamID tag)
+{
+    if (!parent)
+        return nullptr;
+    VSTGUI::ViewIterator it(parent);
+    while (*it) {
+        if (const auto* control = dynamic_cast<VSTGUI::CControl*>(*it);
+            control && control->getTag() == static_cast<int32_t>(tag))
+            return parent;
+        if (auto* found = containerOfControl((*it)->asViewContainer(), tag))
+            return found;
+        ++it;
+    }
+    return nullptr;
+}
+
+/// Looks the container up at the first call in its window.
+void findContainer(EditorViews::ContainerSlot& slot, const EditorWindows::Window& window, Steinberg::Vst::ParamID tag)
+{
+    if (!slot)
+        slot = containerOfControl(window.frame(), tag);
+}
+
+void showContainer(VSTGUI::CViewContainer* container, bool visible)
+{
+    if (!container)
+        return;
+    container->setVisible(visible);
+    if (container->getParentView())
+        container->getParentView()->invalid();
+}
+
+} // namespace
 
 // ==============================================================================
 // Controller view sync: sample display + section visibility + display timer
@@ -54,9 +90,9 @@ namespace Innexus {
 // ==============================================================================
 // updateAdsrDisplayFromParams — push current ADSR parameter values to display
 // ==============================================================================
-void Controller::updateAdsrDisplayFromParams()
+void Controller::updateAdsrDisplayFromParams(Krate::Plugins::ADSRDisplay* display)
 {
-    if (!adsrDisplayView_)
+    if (!display)
         return;
 
     // Read normalized values and convert to plain ms using log mapping
@@ -68,20 +104,20 @@ void Controller::updateAdsrDisplayFromParams()
         return kMin * std::pow(kMax / kMin, norm);
     };
 
-    adsrDisplayView_->setAttackMs(normToMs(kAdsrAttackId));
-    adsrDisplayView_->setDecayMs(normToMs(kAdsrDecayId));
-    adsrDisplayView_->setSustainLevel(
+    display->setAttackMs(normToMs(kAdsrAttackId));
+    display->setDecayMs(normToMs(kAdsrDecayId));
+    display->setSustainLevel(
         static_cast<float>(getParamNormalized(kAdsrSustainId)));
-    adsrDisplayView_->setReleaseMs(normToMs(kAdsrReleaseId));
+    display->setReleaseMs(normToMs(kAdsrReleaseId));
 
     // Curve amounts: normalized [0,1] -> plain [-1,+1]
     auto normToCurve = [&](Steinberg::Vst::ParamID id) -> float {
         return static_cast<float>(getParamNormalized(id)) * 2.0f - 1.0f;
     };
 
-    adsrDisplayView_->setAttackCurve(normToCurve(kAdsrAttackCurveId));
-    adsrDisplayView_->setDecayCurve(normToCurve(kAdsrDecayCurveId));
-    adsrDisplayView_->setReleaseCurve(normToCurve(kAdsrReleaseCurveId));
+    display->setAttackCurve(normToCurve(kAdsrAttackCurveId));
+    display->setDecayCurve(normToCurve(kAdsrDecayCurveId));
+    display->setReleaseCurve(normToCurve(kAdsrReleaseCurveId));
 }
 
 // ==============================================================================
@@ -113,64 +149,48 @@ void Controller::onSampleFileSelected(const std::string& filePath)
 void Controller::setSampleFilenameDisplay(const std::string& filename,
                                           const std::string& fullPath)
 {
-    if (sampleFilenameLabel_)
-    {
-        sampleFilenameLabel_->setText(VSTGUI::UTF8String(filename));
-        sampleFilenameLabel_->setTooltipText(VSTGUI::UTF8String(fullPath));
-        sampleFilenameLabel_->invalid();
-    }
+    windows_.forEach([&filename, &fullPath](EditorWindows::Window& window) {
+        if (auto* label = window->sampleFilenameLabel.get())
+        {
+            label->setText(VSTGUI::UTF8String(filename));
+            label->setTooltipText(VSTGUI::UTF8String(fullPath));
+            label->invalid();
+        }
+    });
+}
+
+// ==============================================================================
+// updateSectionVisibility
+// ==============================================================================
+void Controller::updateSectionVisibility(EditorWindows::Window& window)
+{
+    updateSampleLoadVisibility(window);
+    updateImpactKnobVisibility(window);
+    updateBowVisibility(window);
+    updateResonatorVisibility(window);
+    updateFeedbackVisibility(window);
 }
 
 // ==============================================================================
 // updateSampleLoadVisibility
 // ==============================================================================
-void Controller::updateSampleLoadVisibility()
+void Controller::updateSampleLoadVisibility(EditorWindows::Window& window)
 {
-    if (!sampleLoadContainer_)
-        return;
-
     // InputSource: 0 = Sample (show), 1 = Sidechain (hide)
     auto* param = getParameterObject(kInputSourceId);
     if (!param)
         return;
 
     bool isSampleMode = param->getNormalized() < 0.5;
-    sampleLoadContainer_->setVisible(isSampleMode);
-    if (sampleLoadContainer_->getParentView())
-        sampleLoadContainer_->getParentView()->invalid();
+    showContainer(window->sampleLoadContainer, isSampleMode);
 }
 
 // ==============================================================================
 // updateImpactKnobVisibility
 // ==============================================================================
-void Controller::updateImpactKnobVisibility()
+void Controller::updateImpactKnobVisibility(EditorWindows::Window& window)
 {
-    // Lazy-find the impact knob container by locating a child with the
-    // ImpactHardness tag (806) and taking its parent container
-    if (!impactKnobContainer_ && activeEditor_) {
-        if (auto* frame = activeEditor_->getFrame()) {
-            std::function<void(VSTGUI::CViewContainer*)> search;
-            search = [this, &search](VSTGUI::CViewContainer* container) {
-                if (!container || impactKnobContainer_) return;
-                VSTGUI::ViewIterator it(container);
-                while (*it) {
-                    if (auto* control = dynamic_cast<VSTGUI::CControl*>(*it)) {
-                        if (control->getTag() == kImpactHardnessId) {
-                            impactKnobContainer_ = container;
-                            return;
-                        }
-                    }
-                    if (auto* child = (*it)->asViewContainer())
-                        search(child);
-                    ++it;
-                }
-            };
-            search(frame);
-        }
-    }
-
-    if (!impactKnobContainer_)
-        return;
+    findContainer(window->impactKnobContainer, window, kImpactHardnessId);
 
     // ExciterType: StringListParameter with 3 values
     // Normalized: 0.0 = Residual, 0.5 = Impact, 1.0 = Bow
@@ -181,42 +201,15 @@ void Controller::updateImpactKnobVisibility()
 
     float norm = param->getNormalized();
     bool isImpact = (norm >= 0.25f && norm < 0.75f);
-    impactKnobContainer_->setVisible(isImpact);
-    if (impactKnobContainer_->getParentView())
-        impactKnobContainer_->getParentView()->invalid();
+    showContainer(window->impactKnobContainer, isImpact);
 }
 
 // ==============================================================================
 // updateBowVisibility
 // ==============================================================================
-void Controller::updateBowVisibility()
+void Controller::updateBowVisibility(EditorWindows::Window& window)
 {
-    // Lazy-find the bow knob container by locating a child with the
-    // BowPressure tag (820) and taking its parent container
-    if (!bowKnobContainer_ && activeEditor_) {
-        if (auto* frame = activeEditor_->getFrame()) {
-            std::function<void(VSTGUI::CViewContainer*)> search;
-            search = [this, &search](VSTGUI::CViewContainer* container) {
-                if (!container || bowKnobContainer_) return;
-                VSTGUI::ViewIterator it(container);
-                while (*it) {
-                    if (auto* control = dynamic_cast<VSTGUI::CControl*>(*it)) {
-                        if (control->getTag() == kBowPressureId) {
-                            bowKnobContainer_ = container;
-                            return;
-                        }
-                    }
-                    if (auto* child = (*it)->asViewContainer())
-                        search(child);
-                    ++it;
-                }
-            };
-            search(frame);
-        }
-    }
-
-    if (!bowKnobContainer_)
-        return;
+    findContainer(window->bowKnobContainer, window, kBowPressureId);
 
     // ExciterType: StringListParameter with 3 values
     // Normalized: 0.0 = Residual, 0.5 = Impact, 1.0 = Bow
@@ -227,48 +220,16 @@ void Controller::updateBowVisibility()
 
     float norm = param->getNormalized();
     bool isBow = (norm >= 0.75f);
-    bowKnobContainer_->setVisible(isBow);
-    if (bowKnobContainer_->getParentView())
-        bowKnobContainer_->getParentView()->invalid();
+    showContainer(window->bowKnobContainer, isBow);
 }
 
 // ==============================================================================
 // updateResonatorVisibility
 // ==============================================================================
-void Controller::updateResonatorVisibility()
+void Controller::updateResonatorVisibility(EditorWindows::Window& window)
 {
-    // Lazy-find the two resonator knob containers by locating children with
-    // unique tags: ResonanceStretch (803) for modal, WaveguideStiffness (811)
-    // for waveguide. Take their parent containers.
-    if ((!modalKnobContainer_ || !waveguideKnobContainer_) && activeEditor_) {
-        if (auto* frame = activeEditor_->getFrame()) {
-            std::function<void(VSTGUI::CViewContainer*)> search;
-            search = [this, &search](VSTGUI::CViewContainer* container) {
-                if (!container || (modalKnobContainer_ && waveguideKnobContainer_))
-                    return;
-                VSTGUI::ViewIterator it(container);
-                while (*it) {
-                    if (auto* control = dynamic_cast<VSTGUI::CControl*>(*it)) {
-                        if (control->getTag() == kResonanceStretchId
-                            && !modalKnobContainer_) {
-                            modalKnobContainer_ = container;
-                        }
-                        if (control->getTag() == kWaveguideStiffnessId
-                            && !waveguideKnobContainer_) {
-                            waveguideKnobContainer_ = container;
-                        }
-                    }
-                    if (auto* child = (*it)->asViewContainer())
-                        search(child);
-                    ++it;
-                }
-            };
-            search(frame);
-        }
-    }
-
-    if (!modalKnobContainer_ || !waveguideKnobContainer_)
-        return;
+    findContainer(window->modalKnobContainer, window, kResonanceStretchId);
+    findContainer(window->waveguideKnobContainer, window, kWaveguideStiffnessId);
 
     // ResonanceType: StringListParameter with 2 values
     // Normalized: 0.0 = Modal, 1.0 = Waveguide
@@ -280,65 +241,17 @@ void Controller::updateResonatorVisibility()
     bool isModal = (norm < 0.5f);      // Modal = 0.0
     bool isWaveguide = (norm >= 0.5f); // Waveguide = 1.0
 
-    modalKnobContainer_->setVisible(isModal);
-    waveguideKnobContainer_->setVisible(isWaveguide);
-
-    if (modalKnobContainer_->getParentView())
-        modalKnobContainer_->getParentView()->invalid();
+    showContainer(window->modalKnobContainer, isModal);
+    showContainer(window->waveguideKnobContainer, isWaveguide);
 }
 
 // ==============================================================================
 // updateFeedbackVisibility
 // ==============================================================================
-void Controller::updateFeedbackVisibility()
+void Controller::updateFeedbackVisibility(EditorWindows::Window& window)
 {
-    // Lazy-find the feedback container by locating a child with the
-    // FeedbackAmount tag (710) and taking its parent container.
-    if (!feedbackContainer_ && activeEditor_) {
-        if (auto* frame = activeEditor_->getFrame()) {
-            std::function<void(VSTGUI::CViewContainer*)> search;
-            search = [this, &search](VSTGUI::CViewContainer* container) {
-                if (!container || feedbackContainer_) return;
-                VSTGUI::ViewIterator it(container);
-                while (*it) {
-                    if (auto* control = dynamic_cast<VSTGUI::CControl*>(*it)) {
-                        if (control->getTag() == kAnalysisFeedbackId) {
-                            feedbackContainer_ = container;
-                            return;
-                        }
-                    }
-                    if (auto* child = (*it)->asViewContainer())
-                        search(child);
-                    ++it;
-                }
-            };
-            search(frame);
-        }
-    }
-
-    // Lazy-find the latency mode container by locating a child with the
-    // LatencyMode tag (501) and taking its parent container.
-    if (!latencyModeContainer_ && activeEditor_) {
-        if (auto* frame = activeEditor_->getFrame()) {
-            std::function<void(VSTGUI::CViewContainer*)> search;
-            search = [this, &search](VSTGUI::CViewContainer* container) {
-                if (!container || latencyModeContainer_) return;
-                VSTGUI::ViewIterator it(container);
-                while (*it) {
-                    if (auto* control = dynamic_cast<VSTGUI::CControl*>(*it)) {
-                        if (control->getTag() == kLatencyModeId) {
-                            latencyModeContainer_ = container;
-                            return;
-                        }
-                    }
-                    if (auto* child = (*it)->asViewContainer())
-                        search(child);
-                    ++it;
-                }
-            };
-            search(frame);
-        }
-    }
+    findContainer(window->feedbackContainer, window, kAnalysisFeedbackId);
+    findContainer(window->latencyModeContainer, window, kLatencyModeId);
 
     // InputSource: 0 = Sample, 1 = Sidechain
     // Both feedback and latency mode only work in sidechain mode.
@@ -347,18 +260,8 @@ void Controller::updateFeedbackVisibility()
         return;
 
     bool isSidechain = param->getNormalized() >= 0.5;
-
-    if (feedbackContainer_) {
-        feedbackContainer_->setVisible(isSidechain);
-        if (feedbackContainer_->getParentView())
-            feedbackContainer_->getParentView()->invalid();
-    }
-
-    if (latencyModeContainer_) {
-        latencyModeContainer_->setVisible(isSidechain);
-        if (latencyModeContainer_->getParentView())
-            latencyModeContainer_->getParentView()->invalid();
-    }
+    showContainer(window->feedbackContainer, isSidechain);
+    showContainer(window->latencyModeContainer, isSidechain);
 }
 
 // ==============================================================================
@@ -366,21 +269,6 @@ void Controller::updateFeedbackVisibility()
 // ==============================================================================
 void Controller::onDisplayTimerFired()
 {
-    // Update sample load panel visibility (cheap check every 30ms)
-    updateSampleLoadVisibility();
-
-    // Update impact exciter knob visibility based on exciter type
-    updateImpactKnobVisibility();
-
-    // Update bow exciter knob visibility based on exciter type
-    updateBowVisibility();
-
-    // Update resonator knob containers based on resonance type
-    updateResonatorVisibility();
-
-    // Hide feedback section when not in sidechain mode
-    updateFeedbackVisibility();
-
     // Tier 3 fallback: if DataExchange hasn't delivered data after ~330ms,
     // read directly from the processor's shared display buffer
     if (!dataExchangeActive_ && sharedDisplay_) {
@@ -408,21 +296,11 @@ void Controller::onDisplayTimerFired()
             ++staleTickCount_;
             if (staleTickCount_ == kStaleTickThreshold)
             {
-                // Clear cached data and push empty data to all views
-                DisplayData empty{};
-                cachedDisplayData_ = empty;
-                if (harmonicDisplayView_)
-                    harmonicDisplayView_->updateData(empty);
-                if (confidenceIndicatorView_)
-                    confidenceIndicatorView_->updateData(empty);
-                if (memorySlotStatusView_)
-                    memorySlotStatusView_->updateData(empty);
-                if (evolutionPositionView_)
-                    evolutionPositionView_->updateData(empty, false);
-                if (modActivityView0_)
-                    modActivityView0_->updateData(0.0f, false);
-                if (modActivityView1_)
-                    modActivityView1_->updateData(0.0f, false);
+                // The empty data keeps the counter of the last frame, so that
+                // neither it nor that frame counts as a new one at the next tick.
+                cachedDisplayData_ = DisplayData{};
+                cachedDisplayData_.frameCounter = lastProcessedFrameCounter_;
+                ++displayRevision_;
             }
         }
         return;
@@ -430,43 +308,55 @@ void Controller::onDisplayTimerFired()
 
     staleTickCount_ = 0;
     lastProcessedFrameCounter_ = cachedDisplayData_.frameCounter;
+    ++displayRevision_;
+}
 
+// ==============================================================================
+// showDisplayData
+// ==============================================================================
+void Controller::showDisplayData(EditorWindows::Window& window) const
+{
     // Update each custom view with cached display data
-    if (harmonicDisplayView_)
-        harmonicDisplayView_->updateData(cachedDisplayData_);
+    if (window->harmonicDisplay)
+        window->harmonicDisplay->updateData(cachedDisplayData_);
 
-    if (confidenceIndicatorView_)
-        confidenceIndicatorView_->updateData(cachedDisplayData_);
+    if (window->confidenceIndicator)
+        window->confidenceIndicator->updateData(cachedDisplayData_);
 
-    if (memorySlotStatusView_)
-        memorySlotStatusView_->updateData(cachedDisplayData_);
+    if (window->memorySlotStatus)
+        window->memorySlotStatus->updateData(cachedDisplayData_);
 
-    if (evolutionPositionView_)
+    if (window->evolutionPosition)
     {
         // Evolution is active when the enable parameter is on
         // We approximate by checking if the position is non-zero
         // or if the cached data shows it active
         bool evolutionActive = cachedDisplayData_.evolutionPosition > 0.001f ||
                                cachedDisplayData_.manualMorphPosition > 0.001f;
-        evolutionPositionView_->updateData(cachedDisplayData_, evolutionActive);
+        window->evolutionPosition->updateData(cachedDisplayData_, evolutionActive);
     }
 
-    if (modActivityView0_)
-        modActivityView0_->updateData(
+    if (window->modulatorActivity[0])
+        window->modulatorActivity[0]->updateData(
             cachedDisplayData_.mod1Phase,
             cachedDisplayData_.mod1Active);
 
-    if (modActivityView1_)
-        modActivityView1_->updateData(
+    if (window->modulatorActivity[1])
+        window->modulatorActivity[1]->updateData(
             cachedDisplayData_.mod2Phase,
             cachedDisplayData_.mod2Active);
 
     // WI-9: ADSR playback state arrives as copied scalars on the display block,
     // not as pointers into processor-owned atomics.
-    if (adsrDisplayView_)
-        adsrDisplayView_->setPlaybackState(
-            cachedDisplayData_.adsrEnvelopeOutput,
-            static_cast<int>(cachedDisplayData_.adsrStage),
-            cachedDisplayData_.adsrActive != 0);
+    const auto showPlayback = [this](Krate::Plugins::ADSRDisplay* display) {
+        if (display)
+            display->setPlaybackState(
+                cachedDisplayData_.adsrEnvelopeOutput,
+                static_cast<int>(cachedDisplayData_.adsrStage),
+                cachedDisplayData_.adsrActive != 0);
+    };
+    showPlayback(window->adsrDisplay);
+    if (window->adsrExpandedOverlay)
+        showPlayback(window->adsrExpandedOverlay->getDisplay());
 }
 } // namespace Innexus

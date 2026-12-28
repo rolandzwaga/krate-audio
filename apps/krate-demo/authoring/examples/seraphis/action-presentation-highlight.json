@@ -1,0 +1,81 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "seraphis",
+  "pluginVersion": "1.1.3.1",
+  "title": "Highlight Bloom while it turns",
+  "targetDurationMs": 7500,
+  "segments": [
+    {
+      "id": "bloom_ring",
+      "title": "The Bloom macro",
+      "purpose": "With the drawer collapsed, highlight the Bloom ring for four seconds while Bloom rises from 0 to 80 percent under a held note.",
+      "documentationReferences": [
+        {
+          "catalog": "macro.bloom"
+        }
+      ],
+      "startTimeMs": 0,
+      "entry": {
+        "parameters": [
+          {
+            "parameterId": "env.stage_one",
+            "value": 0.5
+          },
+          {
+            "parameterId": "env.release",
+            "value": 0.7
+          }
+        ]
+      },
+      "actions": [
+        {
+          "type": "presentation",
+          "action": "highlight",
+          "elementId": "macros.macro_bloom",
+          "arguments": {
+            "style": "demo_focus",
+            "durationMs": 4000
+          }
+        },
+        {
+          "type": "midi",
+          "action": "play_note",
+          "note": 48,
+          "velocity": 100,
+          "durationMs": 4500
+        },
+        {
+          "type": "wait",
+          "durationMs": 1000
+        },
+        {
+          "type": "set_parameter",
+          "parameterId": "macro.bloom",
+          "value": 0.8,
+          "rampDurationMs": 2000
+        },
+        {
+          "type": "wait",
+          "durationMs": 6500
+        }
+      ],
+      "narrationSegmentId": "bloom_ring_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "bloom_ring_voice",
+      "demoSegmentId": "bloom_ring",
+      "text": "Bloom opens the upper partials and adds shimmer and width.",
+      "estimatedDurationMs": 4000,
+      "references": [
+        {
+          "catalog": "macro.bloom"
+        },
+        {
+          "manual": "macros"
+        }
+      ]
+    }
+  ]
+}

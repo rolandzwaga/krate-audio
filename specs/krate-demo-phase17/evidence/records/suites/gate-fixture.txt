@@ -1,0 +1,5 @@
+scope: krate_demo_fixture_tests: 56 of 56 case(s) affected by 233 changed file(s) since 766d9eddb97e0118595ad98303daa044806a3430
+crash dumps: a crashing shard writes a minidump to f:/tmp/crashdumps
+pass 1 (~[wallclock], 7 workers): 10.7s | pass 2 ([wallclock], 4 workers): 0.0s, 0 case(s)
+krate_demo_fixture_tests: cases=56 assertions=70140 failed_cases=0 shards=28 slowest_shard=8.8s median_shard=0.6s sharding=pass1 interleaved, pass2 interleaved
+GATE GREEN krate_demo_fixture_tests cases=56 assertions=70140 wall=10.7s workers=7 logs=F:\tmp\krate-demo-phase17\close-92f9248fb-fixture

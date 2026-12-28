@@ -1,0 +1,241 @@
+{
+  "schemaVersion": 1,
+  "head": "d339c381d9179ad73daaf805533d52c7bb9170ba",
+  "reference": "apps/krate-demo/tests/fixtures/demo-files/profundum-reference/demo.json",
+  "note": "Lengths in ms. recordingMs, firstFullRecordingMs and laterRecordingMs are the wall clock of the `run` commands, host start included. A live hold is recorded time, a freeze hold is a frozen picture. afterFirstRecording is the fit before any segment was recorded again. The takes' `run` is the command: `run` is the first full recording, `run-<segment id>` a later one.",
+  "shipped": {
+    "voiceFirst": true,
+    "narrationGapMs": 300,
+    "liveHoldMaxMs": 10000,
+    "freezeHoldMaxMs": 3000
+  },
+  "estimates_first": {
+    "segments": [
+      {
+        "segmentId": "the_mass",
+        "narrationSegmentId": "the_mass_voice",
+        "narrationMs": 8992.770833333334,
+        "roomMs": 5500,
+        "contentMs": 9293,
+        "timing": {
+          "source": "voice",
+          "reason": null
+        },
+        "holds": [
+          {
+            "kind": "live",
+            "actionIndex": null,
+            "holdMs": 3793
+          }
+        ],
+        "result": "fits",
+        "missingMs": 0,
+        "freezeMs": 0,
+        "afterFirstRecording": {
+          "result": "needs_rerecording",
+          "missingMs": 3793,
+          "freezeMs": 3793
+        },
+        "takes": 2,
+        "retries": [],
+        "failedTakes": []
+      },
+      {
+        "segmentId": "bass_morph",
+        "narrationSegmentId": "bass_morph_voice",
+        "narrationMs": 6540.1875,
+        "roomMs": 5000,
+        "contentMs": 5000,
+        "timing": {
+          "source": "file",
+          "reason": "no_current_voice"
+        },
+        "holds": [
+          {
+            "kind": "freeze",
+            "marker": null,
+            "atContentMs": 5000,
+            "holdMs": 1841
+          }
+        ],
+        "result": "fits",
+        "missingMs": 1841,
+        "freezeMs": 1841,
+        "afterFirstRecording": {
+          "result": "fits",
+          "missingMs": 1841,
+          "freezeMs": 1841
+        },
+        "takes": 1,
+        "retries": [],
+        "failedTakes": []
+      },
+      {
+        "segmentId": "preset_change",
+        "narrationSegmentId": "preset_change_voice",
+        "narrationMs": 11135.25,
+        "roomMs": 7600,
+        "contentMs": 11136,
+        "timing": {
+          "source": "voice",
+          "reason": null
+        },
+        "holds": [
+          {
+            "kind": "live",
+            "actionIndex": 2,
+            "holdMs": 884
+          },
+          {
+            "kind": "live",
+            "actionIndex": 4,
+            "holdMs": 884
+          },
+          {
+            "kind": "live",
+            "actionIndex": 9,
+            "holdMs": 884
+          },
+          {
+            "kind": "live",
+            "actionIndex": null,
+            "holdMs": 884
+          }
+        ],
+        "result": "fits",
+        "missingMs": 0,
+        "freezeMs": 0,
+        "afterFirstRecording": {
+          "result": "needs_rerecording",
+          "missingMs": 3536,
+          "freezeMs": 3536
+        },
+        "takes": 2,
+        "retries": [],
+        "failedTakes": []
+      }
+    ],
+    "totals": {
+      "finalMs": 27270,
+      "firstFullRecordingMs": 85617,
+      "laterRecordingMs": 81127,
+      "recordingMs": 166744,
+      "failedTakesInFirstFullRecording": 0,
+      "failedTakes": 0
+    }
+  },
+  "voice_first": {
+    "segments": [
+      {
+        "segmentId": "the_mass",
+        "narrationSegmentId": "the_mass_voice",
+        "narrationMs": 8992.770833333334,
+        "roomMs": 5500,
+        "contentMs": 9293,
+        "timing": {
+          "source": "voice",
+          "reason": null
+        },
+        "holds": [
+          {
+            "kind": "live",
+            "actionIndex": null,
+            "holdMs": 3793
+          }
+        ],
+        "result": "fits",
+        "missingMs": 0,
+        "freezeMs": 0,
+        "afterFirstRecording": {
+          "result": "fits",
+          "missingMs": 0,
+          "freezeMs": 0
+        },
+        "takes": 1,
+        "retries": [],
+        "failedTakes": []
+      },
+      {
+        "segmentId": "bass_morph",
+        "narrationSegmentId": "bass_morph_voice",
+        "narrationMs": 6540.1875,
+        "roomMs": 5000,
+        "contentMs": 6841,
+        "timing": {
+          "source": "voice",
+          "reason": null
+        },
+        "holds": [
+          {
+            "kind": "live",
+            "actionIndex": null,
+            "holdMs": 1841
+          }
+        ],
+        "result": "fits",
+        "missingMs": 0,
+        "freezeMs": 0,
+        "afterFirstRecording": {
+          "result": "fits",
+          "missingMs": 0,
+          "freezeMs": 0
+        },
+        "takes": 1,
+        "retries": [],
+        "failedTakes": []
+      },
+      {
+        "segmentId": "preset_change",
+        "narrationSegmentId": "preset_change_voice",
+        "narrationMs": 11135.25,
+        "roomMs": 7600,
+        "contentMs": 11136,
+        "timing": {
+          "source": "voice",
+          "reason": null
+        },
+        "holds": [
+          {
+            "kind": "live",
+            "actionIndex": 2,
+            "holdMs": 884
+          },
+          {
+            "kind": "live",
+            "actionIndex": 4,
+            "holdMs": 884
+          },
+          {
+            "kind": "live",
+            "actionIndex": 9,
+            "holdMs": 884
+          },
+          {
+            "kind": "live",
+            "actionIndex": null,
+            "holdMs": 884
+          }
+        ],
+        "result": "fits",
+        "missingMs": 0,
+        "freezeMs": 0,
+        "afterFirstRecording": {
+          "result": "fits",
+          "missingMs": 0,
+          "freezeMs": 0
+        },
+        "takes": 1,
+        "retries": [],
+        "failedTakes": []
+      }
+    ],
+    "totals": {
+      "finalMs": 27270,
+      "firstFullRecordingMs": 103775,
+      "laterRecordingMs": 0,
+      "recordingMs": 103775,
+      "failedTakesInFirstFullRecording": 0,
+      "failedTakes": 0
+    }
+  }
+}

@@ -1,0 +1,60 @@
+diff --git a/plugins/vorago/tests/unit/controller/editor_lifecycle_test.cpp b/plugins/vorago/tests/unit/controller/editor_lifecycle_test.cpp
+index 5f033917c..b768005e1 100644
+--- a/plugins/vorago/tests/unit/controller/editor_lifecycle_test.cpp
++++ b/plugins/vorago/tests/unit/controller/editor_lifecycle_test.cpp
+@@ -50,6 +50,7 @@
+ #include "vorago_test_fixture.h"  // VoragoTest::kNumEcosystemRosterParams
+ 
+ #include "ui/preset_browser_view.h"
++#include "ui/preset_overlays.h"
+ 
+ #include "pluginterfaces/base/smartpointer.h"
+ #include "pluginterfaces/gui/iplugview.h"
+@@ -417,7 +418,8 @@ TEST_CASE("Vorago: opening the preset browser after the controller terminates wi
+     Krate::TestSupport::terminateControllerWithEditorOpen(
+         controller, "editor", std::string(VORAGO_RESOURCES_DIR) + "/editor.uidesc", {},
+         [&controller](VSTGUI::VST3Editor* editor) {
+-            const Krate::Plugins::PresetBrowserView* browser = controller.presetBrowserViewForTest();
++            const Krate::Plugins::PresetBrowserView* browser =
++                Krate::Plugins::presetBrowserIn(Krate::Plugins::frameOf(editor));
+             REQUIRE(browser != nullptr);
+             ::Vorago::Controller::openPresetBrowser(editor);  // the Presets button's action
+             CHECK(browser->isOpen());
+diff --git a/plugins/vorago/tests/unit/controller/editor_windows_test.cpp b/plugins/vorago/tests/unit/controller/editor_windows_test.cpp
+index 81e95285d..5334be2e9 100644
+--- a/plugins/vorago/tests/unit/controller/editor_windows_test.cpp
++++ b/plugins/vorago/tests/unit/controller/editor_windows_test.cpp
+@@ -1,7 +1,7 @@
+ // ==============================================================================
+ // Vorago - every editor window on its own (specs/krate-demo-phase27)
+ // ==============================================================================
+-// Hidden until the plugin has its fix. The reports go to std::cout and not into INFO: red-run.mjs reads them line by
++// The reports go to std::cout and not into INFO: red-run.mjs reads them line by
+ // line, and Catch2 wraps the lines of an INFO.
+ // ==============================================================================
+ 
+@@ -31,20 +31,20 @@ void checkPageShown(const Krate::TestSupport::EditorWindowsProbeDetail::ProbeWin
+     CHECK(std::cmp_equal(Detail::pageStrip(window.frame()).getSelectedSegment(), page));
+ }
+ 
+-TEST_CASE("Vorago_EditorWindows", "[.][vorago][controller][ui][editor-windows]") {
++TEST_CASE("Vorago_EditorWindows", "[vorago][controller][ui][editor-windows]") {
+     requireNoFindings(Krate::TestSupport::checkEditorWindows(editorWindowsHooks()));
+ }
+ 
+-TEST_CASE("Vorago_EditorWindowsShort", "[.][vorago][controller][ui][editor-windows][lifecycle]") {
++TEST_CASE("Vorago_EditorWindowsShort", "[vorago][controller][ui][editor-windows][lifecycle]") {
+     requireNoFindings(Krate::TestSupport::checkEditorWindowsShort(editorWindowsHooks()));
+ }
+ 
+-TEST_CASE("Vorago_TwoInstances", "[.][vorago][controller][ui][editor-windows]") {
++TEST_CASE("Vorago_TwoInstances", "[vorago][controller][ui][editor-windows]") {
+     requireNoFindings(Krate::TestSupport::checkTwoInstances(editorWindowsHooks()));
+ }
+ 
+ // A pick of a page changes the window in which it was made. A window that opens later starts with the last pick.
+-TEST_CASE("Vorago_LastChosenSelection", "[.][vorago][controller][ui][editor-windows]") {
++TEST_CASE("Vorago_LastChosenSelection", "[vorago][controller][ui][editor-windows]") {
+     using namespace Krate::TestSupport::EditorWindowsProbeDetail;
+     using VoragoTest::EditorWindowsHooksDetail::pickPage;
+ 

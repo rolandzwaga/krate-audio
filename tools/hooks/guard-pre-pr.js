@@ -13,6 +13,7 @@
 //
 // Not gated: dry runs (-n / --dry-run), deletions (--delete / -d / ":branch"). Override (the user only, never the
 // agent): KRATE_ALLOW_UNCHECKED_PUSH=1 in Claude Code's environment. Fails open on any parse/IO/git problem.
+// Also not gated (user, 2026-12-27): the exact command `git push origin feat/krate-demo` (UNCHECKED_BRANCH_PUSH).
 //
 //   node tools/hooks/guard-pre-pr.js --self-test
 // ==============================================================================
@@ -31,6 +32,10 @@ const GATED = {
         sub === 'push' && !rest.some((w) => ['-n', '--dry-run', '-d', '--delete'].includes(w) || /^\+?:/.test(w)),
     gh: (words) => words[0] === 'pr' && ['create', 'new'].includes(words[1]),
 };
+
+/// The one push that needs no check: a plain push of feat/krate-demo, which starts no CI until its single PR is opened.
+/// The whole command must match, with at most a `cd <dir> &&` before it: no flag, refspec, other branch or second command.
+const UNCHECKED_BRANCH_PUSH = /^\s*(?:cd [\w/:.\\-]+ && )?git push origin feat\/krate-demo\s*$/;
 
 /// Paths that can change what the compiler sees. A commit that touches none of them (docs, presets, data, tools,
 /// workflows, editor config) cannot add a compiler warning, so it does not need the check again.
@@ -106,6 +111,27 @@ function selfTest() {
             console.log(`self-test FAIL: ${cmd}\n  want ${want}, got ${got}`);
         }
     }
+    const pushes = [
+        ['git push origin feat/krate-demo', true],
+        ['cd /f/projects/iterum && git push origin feat/krate-demo', true],
+        ['git push', false],
+        ['git push origin main', false],
+        ['git push origin feat/krate-demo-2', false],
+        ['git push origin feat/krate-demo:main', false],
+        ['git push origin feat/krate-demo main', false],
+        ['git push origin +feat/krate-demo', false],
+        ['git push --force origin feat/krate-demo', false],
+        ['git push origin feat/krate-demo --force', false],
+        ['git push origin feat/krate-demo && gh pr create', false],
+        ['git push origin feat/krate-demo\ngh pr create', false],
+        ['gh pr create --head feat/krate-demo', false],
+    ];
+    for (const [cmd, want] of pushes) {
+        if (UNCHECKED_BRANCH_PUSH.test(cmd) !== want) {
+            ++failed;
+            console.log(`self-test FAIL: unchecked push ${JSON.stringify(cmd)}, want ${want}`);
+        }
+    }
     const head = 'a'.repeat(40);
     const records = [
         [null, head, true],
@@ -139,7 +165,7 @@ function selfTest() {
         ++failed;
         console.log(`self-test FAIL: buildInputs\n  want ${JSON.stringify(wantInputs)}\n  got  ${JSON.stringify(inputs)}`);
     }
-    const total = cases.length + records.length + 1;
+    const total = cases.length + pushes.length + records.length + 1;
     console.log(failed ? `guard-pre-pr self-test: ${failed} of ${total} FAILED` : `guard-pre-pr self-test: ${total} cases OK`);
     process.exit(failed ? 1 : 0);
 }
@@ -155,6 +181,7 @@ if (process.argv[2] === '--self-test') selfTest();
     }
     const cmd = (payload && payload.tool_input && payload.tool_input.command) || '';
     if (!cmd || process.env.KRATE_ALLOW_UNCHECKED_PUSH === '1') process.exit(0);
+    if (UNCHECKED_BRANCH_PUSH.test(cmd)) process.exit(0);
 
     const fallback = path.resolve(__dirname, '..', '..');
     const start = payload.cwd && fs.existsSync(payload.cwd) ? payload.cwd : fallback;

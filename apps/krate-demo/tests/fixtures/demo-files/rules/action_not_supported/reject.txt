@@ -1,0 +1,20 @@
+krate-demo validation report: INVALID (1 errors, 0 warnings, 0 review items)
+demo.json sha256 cfbe50a9d3ba43aed0fdabf1e0b9308dc246acefc8c4f0fe88e9741b3bc0f532 (1106 bytes)
+snapshot sha256 f88356cc48cdb6f7c76993ad64d9129afa50114809ef97b9c58876da8e4bc46c: plugin example_synth 1.2.0.0; plugin build 1.2.0.0, bundle sha256 5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e
+run configuration 48000 Hz, block 256, stereo
+
+ERROR action_not_supported at /segments/0/actions/0/pageId
+  value: "page.filter"
+  allowed: no page: the presentation schema has no tab for any page of the catalog
+  fix: Use a page `allowed` lists, or remove the `pageId` or the action: this page cannot be selected.
+  the page page.filter cannot be selected: the presentation schema of example_synth has no tab with its ID that allows select
+
+Not checked: plugin_has_no_audio_output, plugin_has_no_event_input, release_tail
+
+Outline
+segment intro "Intro": starts 0 ms, lasts 4000 ms
+  purpose: Show the filter.
+  0 ms  select_page  /segments/0/actions/0
+  0 ms  wait  /segments/0/actions/1
+  1000 ms to 1500 ms  midi play_note  /segments/0/actions/2
+  1000 ms  wait  /segments/0/actions/3

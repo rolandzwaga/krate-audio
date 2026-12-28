@@ -1,0 +1,12 @@
+{
+  "$target": "request",
+  "$rejectedAt": "/params/entries/0/holdMs",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "id": 1,
+  "method": "schedule.upload",
+  "params": {
+    "baseSample": 0,
+    "entries": [{ "sample": 0, "kind": "slate", "slateId": 1, "token": 42, "holdMs": 0 }]
+  }
+}

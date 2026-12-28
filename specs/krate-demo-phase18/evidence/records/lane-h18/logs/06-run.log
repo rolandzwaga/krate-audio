@@ -1,0 +1,81 @@
+krate-demo validation report: VALID (0 errors, 0 warnings, 0 review items)
+demo.json sha256 90c14293d8606d62caba31b3f1cf84a44a97e3494d07c3342effa2efdf1240ac (7619 bytes)
+snapshot sha256 2b5e82e4b3efba669a9a8ff1d5fc98f5371d7e63491d304f7ea8cb79506ec897: plugin seraphis 1.1.3.1; plugin build 1.1.3.1, bundle sha256 81f3c3fb137e0c7154291eda581623997520daa48d2476afe000fd2a40b1f40d
+run configuration 48000 Hz, block 256, stereo
+
+Not checked: release_tail
+
+Outline
+segment overview "The macros and the drawer": starts 0 ms, lasts 18000 ms
+  purpose: Without a sound: highlight the Dissolve ring, open the drawer over it, clear the highlights, show the Atmos page, then collapse the drawer.
+  0 ms  presentation highlight  /segments/0/actions/0
+  0 ms  wait  /segments/0/actions/1
+  6000 ms  presentation expand  /segments/0/actions/2
+  6000 ms  wait  /segments/0/actions/3
+  9000 ms  presentation clear_all_highlights  /segments/0/actions/4
+  9000 ms  wait  /segments/0/actions/5
+  10500 ms  select_page  /segments/0/actions/6
+  10500 ms  wait  /segments/0/actions/7
+  14000 ms  presentation collapse  /segments/0/actions/8
+  14000 ms  wait  /segments/0/actions/9
+segment macros "The Bloom macro": starts 18000 ms, lasts 15000 ms
+  purpose: With the drawer collapsed, raise Bloom from 0 to 80 % under one chord of the Blue Hour preset, whose release is shortened off camera.
+  0 ms  presentation highlight  /segments/1/actions/0
+  0 ms to 9000 ms  midi play_chord  /segments/1/actions/1
+  0 ms  wait  /segments/1/actions/2
+  3500 ms to 5500 ms  set_parameter  /segments/1/actions/3
+  3500 ms  wait  /segments/1/actions/4
+  7500 ms  presentation clear_highlight  /segments/1/actions/5
+  7500 ms  wait  /segments/1/actions/6
+segment drawer_page "The Life/Env page": starts 33000 ms, lasts 15000 ms
+  purpose: Start with the drawer open on the Life/Env page and raise Voice Width from 50 to 150 % under one held note.
+  0 ms  presentation highlight  /segments/2/actions/0
+  0 ms to 9500 ms  midi play_note  /segments/2/actions/1
+  0 ms  wait  /segments/2/actions/2
+  4000 ms to 6000 ms  set_parameter  /segments/2/actions/3
+  4000 ms  wait  /segments/2/actions/4
+  8000 ms  presentation clear_highlight  /segments/2/actions/5
+  8000 ms  wait  /segments/2/actions/6
+krate-demo run report: run 20261227T103046Z-248c completed, exit 0
+demo.json sha256 90c14293d8606d62caba31b3f1cf84a44a97e3494d07c3342effa2efdf1240ac
+run configuration sha256 f695c60f9f93829de203c45cf84200b69f017e38862b4b76f606351981617091
+
+Segments
+segment overview: completed, 1 attempt
+  attempt 1: completed, execution/segments/overview/attempts/20261227T103046Z-248c-0-1
+  recorded execution/segments/overview/execution-log.json
+  recorded media/segments/overview/screen-recording.mkv
+  recorded media/segments/overview/plugin-audio.wav
+segment macros: completed, 2 attempts
+  attempt 1: failed (capture_failed: latency_drift), execution/segments/macros/attempts/20261227T103046Z-248c-1-1
+  attempt 2: completed, execution/segments/macros/attempts/20261227T103046Z-248c-1-2
+  recorded execution/segments/macros/execution-log.json
+  recorded media/segments/macros/screen-recording.mkv
+  recorded media/segments/macros/plugin-audio.wav
+segment drawer_page: completed, 1 attempt
+  attempt 1: completed, execution/segments/drawer_page/attempts/20261227T103046Z-248c-2-1
+  recorded execution/segments/drawer_page/execution-log.json
+  recorded media/segments/drawer_page/screen-recording.mkv
+  recorded media/segments/drawer_page/plugin-audio.wav
+
+Findings: none
+
+Warnings
+notifications_not_suppressed: notifications are not suppressed (QUNS_ACCEPTS_NOTIFICATIONS): a toast may appear in the recording
+notifications_not_suppressed (segment overview): notifications are not suppressed (QUNS_ACCEPTS_NOTIFICATIONS): a toast may appear in the recording
+notifications_not_suppressed (segment macros): notifications are not suppressed (QUNS_ACCEPTS_NOTIFICATIONS): a toast may appear in the recording
+notifications_not_suppressed (segment macros): notifications are not suppressed (QUNS_ACCEPTS_NOTIFICATIONS): a toast may appear in the recording
+notifications_not_suppressed (segment drawer_page): notifications are not suppressed (QUNS_ACCEPTS_NOTIFICATIONS): a toast may appear in the recording
+krate-demo run: segment overview started, attempt 1
+krate-demo run: segment overview entry applied
+krate-demo run: segment overview completed
+krate-demo run: segment macros started, attempt 1
+krate-demo run: segment macros entry applied
+krate-demo run: segment macros failed (capture_failed: latency_drift)
+krate-demo run: segment macros retries as attempt 2 after capture_failed: latency_drift
+krate-demo run: segment macros started, attempt 2
+krate-demo run: segment macros entry applied
+krate-demo run: segment macros completed
+krate-demo run: segment drawer_page started, attempt 1
+krate-demo run: segment drawer_page entry applied
+krate-demo run: segment drawer_page completed

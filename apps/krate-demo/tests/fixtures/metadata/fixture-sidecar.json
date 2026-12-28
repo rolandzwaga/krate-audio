@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "plugin": {
+    "id": "fixture",
+    "classId": "E6E4FE57C136AA06A827A45704697E0B"
+  },
+  "presetRoot": "fixture-presets",
+  "parameters": [
+    {
+      "id": "output.gain",
+      "vstId": 0,
+      "title": "Gain",
+      "description": "The output level of the fixture.",
+      "page": "main.controls_tab",
+      "documentationSectionIds": [
+        "output-gain"
+      ]
+    },
+    {
+      "id": "output.bypass",
+      "vstId": 1,
+      "title": "Bypass",
+      "description": "Passes the input through unchanged.",
+      "page": "main.controls_tab",
+      "documentationSectionIds": [
+        "output-bypass"
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "id": "main.controls_tab",
+      "name": "Controls",
+      "parameterIds": [
+        "output.gain",
+        "output.bypass"
+      ],
+      "description": "The gain and bypass controls.",
+      "documentationSectionIds": [
+        "controls-page"
+      ]
+    },
+    {
+      "id": "main.about_tab",
+      "name": "About",
+      "parameterIds": [],
+      "description": "Text about the fixture. It has no parameter.",
+      "documentationSectionIds": [
+        "about-page"
+      ]
+    }
+  ],
+  "features": [
+    {
+      "id": "feature.output",
+      "name": "Output",
+      "description": "Sets the output level or bypasses the fixture.",
+      "relatedParameterIds": [
+        "output.gain",
+        "output.bypass"
+      ],
+      "relatedPageIds": [
+        "main.controls_tab"
+      ],
+      "documentationSectionIds": [
+        "output"
+      ]
+    }
+  ],
+  "presets": [],
+  "scenarioHints": []
+}

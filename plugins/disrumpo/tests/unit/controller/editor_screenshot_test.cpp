@@ -188,7 +188,7 @@ TEST_CASE("Disrumpo_EditorScreenshots", "[.][screenshots]") {
             expand->onMouseExited(where, VSTGUI::CButtonState());
         }
 
-        // Band 1's expanded strip: the param drives AnimatedExpandController (shown at once headlessly).
+        // Band 1's expanded strip: the param drives BandExpandAnimator (shown at once headlessly).
         controller->setParamNormalized(band1ExpandedId, 1.0);
         Steinberg::UpdateHandler::instance()->triggerDeferedUpdates();
         shoot(root, editorRect, dir / "editor-band1-expanded.png");

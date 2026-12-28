@@ -38,3 +38,39 @@ tools/feed-contract/keys/** -text
 apps/krate-manager/tests/fixtures/helper/inno-locked/** -text
 # The rsign-format fixture of the Krate Manager Phase 11 refusal harness: its signature covers the raw bytes.
 apps/krate-manager/tests/fixtures/updater-refusals/fixtures/** -text
+
+# Hashed byte-for-byte by specs/krate-demo-phase3/evidence/check-case-list-and-hashes.mjs (SC-022): a CRLF checkout
+# (core.autocrlf=true, a branch switch) changed every hash with no content change (Krate Demo Phase 3, T161).
+specs/krate-demo/probes/records/P3-01/candidates/** text eol=lf
+# The pinned validation-report renderings carry the demo file's and the snapshot's SHA-256 (Krate Demo Phase 7, PD13).
+apps/krate-demo/tests/fixtures/demo-files/** text eol=lf
+# Pack sources and fixtures are hashed byte for byte; trial records keep the LLM's bytes (Krate Demo Phase 8, PD14).
+apps/krate-demo/authoring/** text eol=lf
+apps/krate-demo/contracts/catalog/fixtures/** text eol=lf
+apps/krate-demo/tests/fixtures/authoring/** text eol=lf
+specs/krate-demo/trials/** -text
+# Golden files compared byte for byte by capture-slate.test.ts and metadata-cli.test.ts (Krate Demo Phases 9 and 6).
+apps/krate-demo/host/tests/data/slate-pattern-golden.json text eol=lf
+apps/krate-demo/tests/fixtures/metadata/init-manifest.phase4.json text eol=lf
+# The expected narration scripts are compared byte for byte (Krate Demo Phase 14, plan section 8.1).
+apps/krate-demo/tests/fixtures/narration/** text eol=lf
+# A metadata snapshot records the SHA-256 of each pattern file's bytes (Krate Demo Phase 12, T040).
+apps/krate-demo/patterns/** text eol=lf
+# The assembly fixtures are read byte for byte, line ends included (Krate Demo Phase 15, plan section 8.1).
+apps/krate-demo/contracts/assembly/fixtures/** text eol=lf
+# cmd.exe needs CRLF in a batch file, whatever core.autocrlf says (Krate Demo Phase 16, plan section 8.1).
+apps/krate-demo/krate-demo.cmd text eol=crlf
+# The manual and the run configuration are hashed byte for byte (Krate Demo Phase 16, plan section 8.1).
+specs/krate-demo-phase16/evidence/projects/** -text
+# The Seraphis project's manual and run configuration are hashed byte for byte too (Krate Demo Phase 18, plan 8.4).
+specs/krate-demo-phase18/evidence/projects/** -text
+# The assembly texts of the phase base and the render configuration schema are compared byte for byte (Krate Demo
+# Phase 22, plan section 8.1).
+apps/krate-demo/tests/fixtures/assembly/default-export/** text eol=lf
+apps/krate-demo/contracts/assembly/render-configuration.schema.json text eol=lf
+# The texts and messages of the phase base are compared byte for byte, and a card template is hashed (Krate Demo
+# Phase 23, plan section 7.1).
+apps/krate-demo/tests/fixtures/assembly/phase23-base/** text eol=lf
+apps/krate-demo/tests/fixtures/engine/** text eol=lf
+apps/krate-demo/branding/** text eol=lf
+apps/krate-demo/branding/**/*.png binary

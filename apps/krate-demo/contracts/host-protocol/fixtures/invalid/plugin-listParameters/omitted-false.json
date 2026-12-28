@@ -1,0 +1,32 @@
+{
+  "$target": "response",
+  "$rejectedAt": "/result/parameters/0/valueStringsOmitted",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "id": 1,
+  "result": {
+    "parameters": [
+      {
+        "index": 0,
+        "id": 0,
+        "title": "Gain",
+        "shortTitle": "Gain",
+        "units": "dB",
+        "stepCount": 1000,
+        "defaultNormalizedValue": 0.5,
+        "unitId": 0,
+        "flags": 1,
+        "canAutomate": true,
+        "isReadOnly": false,
+        "isWrapAround": false,
+        "isList": false,
+        "isHidden": false,
+        "isProgramChange": false,
+        "isBypass": false,
+        "value": 0.5,
+        "valueString": "0.0",
+        "valueStringsOmitted": false
+      }
+    ]
+  }
+}

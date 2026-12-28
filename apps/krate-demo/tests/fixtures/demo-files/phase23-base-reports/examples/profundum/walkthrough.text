@@ -1,0 +1,32 @@
+krate-demo validation report: VALID (0 errors, 0 warnings, 0 review items)
+demo.json sha256 4d76d80a54b4dee3eeb9fc6a56237d4174349ac6912759d9e141db9651b7eeb1 (6165 bytes)
+snapshot sha256 hash-of-the-snapshot: plugin profundum 1.1.3.1; plugin build 1.1.3.1, bundle sha256 hash-of-the-bundle
+run configuration 48000 Hz, block 256, stereo
+
+Not checked: plugin_has_no_audio_output, plugin_has_no_event_input, release_tail
+
+Outline
+segment baseline "One low note": starts 0 ms, lasts 8000 ms
+  purpose: Establish the baseline: the default sound on one held low C.
+  0 ms to 5000 ms  midi play_pattern  /segments/0/actions/0
+  0 ms  wait  /segments/0/actions/1
+segment the_mass "The Mass": starts 8000 ms, lasts 12000 ms
+  purpose: Turn Mass from light to heavy under the same low C, then play the heavy note alone.
+  0 ms to 5000 ms  midi play_pattern  /segments/1/actions/0
+  0 ms  wait  /segments/1/actions/1
+  1000 ms to 3500 ms  set_parameter  /segments/1/actions/2
+  1000 ms  wait  /segments/1/actions/3
+  6000 ms to 11000 ms  midi play_pattern  /segments/1/actions/4
+  6000 ms  wait  /segments/1/actions/5
+segment bass_morph "Bass Morph": starts 20000 ms, lasts 12000 ms
+  purpose: Sweep Morph Position from endpoint A to endpoint B under the same low C, then play endpoint B alone.
+  0 ms to 5000 ms  midi play_pattern  /segments/2/actions/0
+  0 ms  wait  /segments/2/actions/1
+  1000 ms to 3500 ms  sweep_parameter  /segments/2/actions/2
+  1000 ms  wait  /segments/2/actions/3
+  6000 ms to 11000 ms  midi play_pattern  /segments/2/actions/4
+  6000 ms  wait  /segments/2/actions/5
+segment closing "Back to the start": starts 32000 ms, lasts 8000 ms
+  purpose: Return to the baseline and play the same low C again, for comparison.
+  0 ms to 5000 ms  midi play_pattern  /segments/3/actions/0
+  0 ms  wait  /segments/3/actions/1

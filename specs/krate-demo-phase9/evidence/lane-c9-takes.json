@@ -1,0 +1,105 @@
+{
+  "schemaVersion": 1,
+  "description": "Lane C9's take data (specs/krate-demo-phase9/tasks.md T050; plan.md section 10 last paragraph, section 6 item 2, section 7.3 row capture-desktop.test.ts; spec.md SC-011, SC-012, SC-016). Read by apps/krate-demo/tests/capture-real/capture-desktop.test.ts, which checks schemaVersion 1 where it reads this file. Plugin facts live here, never in apps/krate-demo/src. Times are milliseconds from the take's content start (the sample start() resolves); every take of a plugin plays the same content.",
+  "process": { "sampleRate": 48000, "blockSize": 256, "channels": "stereo", "pacing": "realtime" },
+  "frameRate": 60,
+  "takesPerPlugin": 5,
+  "avCheck": {
+    "searchLeadMs": 250,
+    "why": "the changed frame is searched from the step's expected video time minus searchLeadMs to plus the take's uiResponseMs; any frame found earlier than one frame period before it fails the bar anyway"
+  },
+  "plugins": [
+    {
+      "key": "fixture",
+      "moduleVariable": "KRATE_DEMO_FIXTURE_VST3",
+      "parameterMap": [
+        { "semanticId": "fixture.gain", "vstId": 0, "source": "apps/krate-demo/fixture-plugin/src/fixture_ids.h:27 kGainId = 0; control tag Gain 0, apps/krate-demo/fixture-plugin/resources/editor.uidesc:21" },
+        { "semanticId": "fixture.bypass", "vstId": 1, "source": "apps/krate-demo/fixture-plugin/src/fixture_ids.h:28 kBypassId = 1" }
+      ],
+      "editorTitlePrefix": "Krate Demo C9 fixture",
+      "contentScale": 1,
+      "videoSize": { "width": 600, "height": 400, "source": "apps/krate-demo/fixture-plugin/resources/editor.uidesc:23 (template editor size 600, 400)" },
+      "seeds": [],
+      "seedsWhy": "the fixture has no UpdateChecker (plan.md section 6 item 2)",
+      "content": {
+        "durationMs": 3000,
+        "midi": [
+          { "kind": "note", "atMs": 200, "note": 69, "velocity": 100, "durationMs": 2400 }
+        ],
+        "transitions": [
+          { "kind": "immediate", "parameter": "fixture.gain", "value": 0.25, "atMs": 0 },
+          { "kind": "immediate", "parameter": "fixture.gain", "value": 1, "atMs": 1200 }
+        ],
+        "audibleIntervals": [
+          { "startMs": 200, "endMs": 1200, "why": "SC-011: the first second after the note-on; gain is 0.25 there (no gain below 0.25, no bypass) and the next change raises the level" }
+        ],
+        "visibleChanges": [
+          { "atMs": 0, "label": "fixture.gain 1.0 -> 0.25", "why": "the Gain slider moves (editor.uidesc:29); the fixture's default gain is 1.0 (apps/krate-demo/fixture-plugin/src/fixture_controller.cpp:234)" },
+          { "atMs": 1200, "label": "fixture.gain 0.25 -> 1.0", "why": "the Gain slider moves (editor.uidesc:29)" }
+        ]
+      },
+      "avStep": {
+        "atMs": 1200,
+        "before": { "fromMs": 300, "toMs": 1100 },
+        "after": { "fromMs": 1300, "toMs": 2500 },
+        "why": "SC-011's independent check: the gain step 0.25 -> 1.0 during the held note (200 to 2600 ms); voice level 0.1 · velocity · gain, fixture_processor.cpp:26, applied per block, :80; both ranges lie inside the held note, 100 ms clear of the step"
+      }
+    },
+    {
+      "key": "profundum",
+      "moduleVariable": "KRATE_DEMO_PROFUNDUM_VST3",
+      "parameterMap": [
+        { "semanticId": "profundum.macroWeight", "vstId": 100, "source": "plugins/profundum/demo/metadata.json:70-74 (macro.weight, vstId 100, page page.main); listed on page.main, metadata.json:1505-1525; ID 100 in apps/krate-demo/host/tests/data/profundum-parameter-ids.json:4; kMacroWeightId = 100, plugins/profundum/src/plugin_ids.h:143; its knob changed on the default view in a fresh session, specs/krate-demo/probes/results.md:112" },
+        { "semanticId": "profundum.morphPosition", "vstId": 105, "source": "plugins/profundum/demo/metadata.json:159-163 (macro.morph_position, vstId 105, page page.main); listed on page.main, metadata.json:1505-1525; ID 105 in apps/krate-demo/host/tests/data/profundum-parameter-ids.json:4; kMorphPositionId = 105, plugins/profundum/src/plugin_ids.h:148; its slider changed on the default view in a fresh session, specs/krate-demo/probes/results.md:113" }
+      ],
+      "editorTitlePrefix": "Krate Demo C9 profundum",
+      "contentScale": 1,
+      "videoSize": { "width": 960, "height": 600, "source": "plugins/profundum/resources/editor.uidesc:133 (template editor size 960, 600); specs/krate-demo/probes/results.md P1-13 / P1-23 960 x 600 at content scale 1" },
+      "seeds": [
+        { "relativePath": "Krate Audio/Profundum/update_state.json", "content": "{\"last_check_epoch\": 0}\n", "sessionStartKeys": ["last_check_epoch"] }
+      ],
+      "seedsWhy": "plan.md section 6 item 2: the Phase 5 seed (apps/krate-demo/tests/host-real/host-profundum.adapter.test.ts:77-81), so the editor's UpdateChecker finds its cooldown running and never fetches",
+      "content": {
+        "durationMs": 3000,
+        "midi": [
+          { "kind": "note", "atMs": 200, "note": 36, "velocity": 100, "durationMs": 2600 }
+        ],
+        "transitions": [
+          { "kind": "immediate", "parameter": "profundum.macroWeight", "value": 0.8, "atMs": 1000 },
+          { "kind": "immediate", "parameter": "profundum.morphPosition", "value": 0.6, "atMs": 1800 }
+        ],
+        "audibleIntervals": [
+          { "startMs": 250, "endMs": 1000, "why": "SC-011: inside the first second after the note-on (from 50 ms after it, past the attack) and before the first scheduled change, so no scheduled change can lower the level in it" }
+        ],
+        "visibleChanges": [
+          { "atMs": 1000, "label": "profundum.macroWeight 0.5 -> 0.8", "why": "the Weight knob on the MAIN page (results.md:112: 104 pixels changed at 0.8); Weight is neutral at 50 %, metadata.json:73" },
+          { "atMs": 1800, "label": "profundum.morphPosition -> 0.6", "why": "the Morph Position slider on the MAIN page (results.md:113: 6324 pixels changed at 0.6)" }
+        ]
+      },
+      "avStep": null
+    }
+  ],
+  "failureTakes": [
+    {
+      "takeId": "c9-host-kill",
+      "kind": "host_kill",
+      "plugin": "fixture",
+      "killAfterContentStartMs": 1000,
+      "why": "SC-012 first take: taskkill /F of the demo host during the content; the record is failed / host_failed, the take log and the host-session record exist, the partial files are kept, and no ffmpeg.exe of the lane remains 5 s after the record"
+    },
+    {
+      "takeId": "c9-driver-kill",
+      "kind": "driver_kill",
+      "plugin": "fixture",
+      "killAfterRecordingMs": 2000,
+      "why": "SC-012 second take (FR-015): a separate Node driver (node tests/capture-real/capture-lane-env.ts --driver) runs a real take with ddagrab; taskkill /F of the driver mid-recording; no ffmpeg.exe with that driver as parent remains 5 s later"
+    }
+  ],
+  "output": {
+    "root": "<KRATE_DEMO_CAPTURE_OUT>/capture-desktop",
+    "perTake": "takes/<takeId>/{video.mkv, audio.wav, record.json, take-log.jsonl, ffprobe.json, host-record/, host-work/} and, for each fixture take, av-check.json; the take log holds the FFmpeg offsets and the slate position (DS9) and is never committed",
+    "sizeChecks": "size-checks.json: per plugin the configured videoSize and the measured window.info and client sizes (rounded down to even), never a position",
+    "sessions": "sessions.json: one entry per host session: takeId, plugin, sessionDir, markerPresent, sessionRecord, outcome, seeds [{relativePath, sha256Before, sha256After}] (SC-016 second clause)",
+    "failures": "failure-takes.json: per SC-012 take the PIDs watched and whether each process was gone within 5 s"
+  }
+}

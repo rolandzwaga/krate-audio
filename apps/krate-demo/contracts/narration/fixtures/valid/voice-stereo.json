@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "narrationSegmentId": "closing-voice",
+  "wav": {
+    "sha256": "4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d",
+    "frames": 300012,
+    "channels": 2,
+    "sampleRate": 48000,
+    "durationMs": 6250.25
+  },
+  "measured": {
+    "leadingSilenceMs": 120.5,
+    "trailingSilenceMs": 640.25,
+    "peakDbfs": -1.25
+  },
+  "source": {
+    "fileName": "closing-voice.m4a",
+    "sha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e",
+    "container": "mov,mp4,m4a,3gp,3g2,mj2",
+    "codec": "aac"
+  },
+  "textSha256": "3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c",
+  "tools": {
+    "ffmpeg": "9.1-full_build-www.gyan.dev",
+    "krateDemo": "0.1.0"
+  }
+}

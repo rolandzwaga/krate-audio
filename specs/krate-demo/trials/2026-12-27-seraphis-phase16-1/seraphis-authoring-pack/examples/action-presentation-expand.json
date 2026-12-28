@@ -1,0 +1,70 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "seraphis",
+  "pluginVersion": "1.1.3.1",
+  "title": "Open the drawer to show a page",
+  "targetDurationMs": 6500,
+  "segments": [
+    {
+      "id": "atmos_in_the_drawer",
+      "title": "The Atmos page in the drawer",
+      "purpose": "Start on the Atmos page with the drawer collapsed, expand the drawer, because a page shows only while it is open, and point at Atmos Level.",
+      "documentationReferences": [
+        {
+          "catalog": "page.atmos"
+        },
+        {
+          "catalog": "atmos.level"
+        }
+      ],
+      "startTimeMs": 0,
+      "entry": {
+        "pageId": "page.atmos"
+      },
+      "actions": [
+        {
+          "type": "wait",
+          "durationMs": 1000
+        },
+        {
+          "type": "presentation",
+          "action": "expand",
+          "elementId": "drawer"
+        },
+        {
+          "type": "wait",
+          "durationMs": 1000
+        },
+        {
+          "type": "presentation",
+          "action": "highlight",
+          "elementId": "atmos.atmos_level"
+        },
+        {
+          "type": "wait",
+          "durationMs": 4500
+        }
+      ],
+      "narrationSegmentId": "atmos_in_the_drawer_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "atmos_in_the_drawer_voice",
+      "demoSegmentId": "atmos_in_the_drawer",
+      "text": "The drawer holds every deep parameter. On its Atmos tab, Level sets the granular atmosphere.",
+      "estimatedDurationMs": 5500,
+      "references": [
+        {
+          "catalog": "page.atmos"
+        },
+        {
+          "catalog": "atmos.level"
+        },
+        {
+          "manual": "interface-overview"
+        }
+      ]
+    }
+  ]
+}

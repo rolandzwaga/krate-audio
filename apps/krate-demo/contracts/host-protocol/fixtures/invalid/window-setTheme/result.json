@@ -1,0 +1,8 @@
+{
+  "$target": "response",
+  "$rejectedAt": "",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "id": 1,
+  "result": { "theme": "dark" }
+}

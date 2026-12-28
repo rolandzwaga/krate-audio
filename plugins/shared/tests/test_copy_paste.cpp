@@ -13,6 +13,8 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/catch_approx.hpp>
 
+#include "ui/arp_chord_lane.h"
+#include "ui/arp_inversion_lane.h"
 #include "ui/arp_lane.h"
 #include "ui/arp_lane_header.h"
 #include "ui/arp_lane_editor.h"
@@ -414,6 +416,40 @@ TEST_CASE("ArpLaneHeader setPasteEnabled toggles paste state", "[clipboard]") {
 
     header.setPasteEnabled(false);
     REQUIRE(header.isPasteEnabled() == false);
+}
+
+/// What the controller gives a lane reaches the header, which opens the menu.
+template <typename Lane>
+void checkHeaderGetsCopyAndPaste() {
+    Lane lane(CRect(0, 0, 300, 100), nullptr, -1);
+    int copies = 0;
+    int pastes = 0;
+    lane.setCopyPasteCallbacks([&copies] { ++copies; }, [&pastes] { ++pastes; });
+    const ArpLaneHeader& header = lane.headerForTest();
+    REQUIRE(static_cast<bool>(header.copyCallbackForTest()));
+    REQUIRE(static_cast<bool>(header.pasteCallbackForTest()));
+    header.copyCallbackForTest()();
+    CHECK(copies == 1);
+    CHECK(pastes == 0);
+    header.pasteCallbackForTest()();
+    CHECK(copies == 1);
+    CHECK(pastes == 1);
+
+    CHECK_FALSE(header.isPasteEnabled());
+    lane.setPasteEnabled(true);
+    CHECK(header.isPasteEnabled());
+    lane.setPasteEnabled(false);
+    CHECK_FALSE(header.isPasteEnabled());
+}
+
+// The lanes kept the callbacks and the paste flag to themselves, and a header without callbacks opens no menu: Copy and
+// Paste of a lane did nothing (specs/krate-demo-phase27: X-GR-4, X-RU-3).
+TEST_CASE("Shared_LaneHeadersGetCopyAndPaste", "[clipboard][arp_lane_header]") {
+    SECTION("a bar lane") { checkHeaderGetsCopyAndPaste<ArpLaneEditor>(); }
+    SECTION("the modifier lane") { checkHeaderGetsCopyAndPaste<ArpModifierLane>(); }
+    SECTION("the condition lane") { checkHeaderGetsCopyAndPaste<ArpConditionLane>(); }
+    SECTION("the chord lane") { checkHeaderGetsCopyAndPaste<ArpChordLane>(); }
+    SECTION("the inversion lane") { checkHeaderGetsCopyAndPaste<ArpInversionLane>(); }
 }
 
 }} // namespace KRATE_UNITY_ID

@@ -59,6 +59,10 @@
 #include <cstdint>
 #include <vector>
 
+namespace VSTGUI {
+class VST3Editor;  // NOLINT(cppcoreguidelines-virtual-class-destructor): VSTGUI's class, protected virtual dtor by design
+}  // namespace VSTGUI
+
 namespace Profundum {
 class Controller;
 }  // namespace Profundum
@@ -110,7 +114,9 @@ class ProfundumPanelSubController : public VSTGUI::DelegationController,
 public:
     /// @p parent may be null in a headless test that constructs this directly; every
     /// delegation is null-guarded (DelegationController dereferences it unconditionally).
-    ProfundumPanelSubController(Profundum::Controller* owner, VSTGUI::IController* parent);
+    /// @p editor is the one this panel belongs to: its views are registered under it, and the preset button opens its
+    /// browser.
+    ProfundumPanelSubController(Profundum::Controller* owner, VSTGUI::IController* parent, VSTGUI::VST3Editor* editor);
     ~ProfundumPanelSubController() override;
 
     ProfundumPanelSubController(const ProfundumPanelSubController&) = delete;
@@ -142,7 +148,7 @@ public:
     void onCompareModeChanged(CompareMode m);
     /// FR-040 / FR-047: both captions and both name fields from the controller.
     void refreshCaptions();
-    /// The page and tab containers and every page and tab control from the controller's session state.
+    /// The page and tab containers and every page and tab control show the page and the tab of this window.
     void showSessionState();
 
     // ---- Test reads (SC-009, SC-018, FR-044) ----
@@ -184,6 +190,7 @@ private:
     void showCompareMode(CompareMode m);
 
     Profundum::Controller* owner_ = nullptr;
+    VSTGUI::VST3Editor* editor_ = nullptr;
     bool registered_ = false;  // owner->registerPanel(this) done
 
     std::array<VSTGUI::CViewContainer*, 2> pages_{};  // page-main, page-advanced

@@ -25,8 +25,7 @@
 #include "preset/preset_manager.h"
 #include "preset/preset_info.h"
 #include "preset/preset_state_transport.h"
-#include "ui/preset_browser_view.h"
-#include "ui/save_preset_dialog_view.h"
+#include "ui/preset_overlays.h"
 #include "ui/update_banner_view.h"
 #include "ui/editor_zoom.h"
 #include "ui/krate_vst3_editor.h"
@@ -83,6 +82,10 @@ Controller::~Controller() = default;
 // maps each global parameter ID to its corresponding PadParamOffset.
 // ==============================================================================
 namespace {
+
+// The browsers of an editor window, in the order windowOpened adds them.
+constexpr std::size_t kKitBrowser = 0;
+constexpr std::size_t kPadBrowser = 1;
 
 /// Row of `tag` in kProxyMappings, or -1 when it is not a proxy.
 int proxyRowIndex(ParamID tag) noexcept
@@ -364,7 +367,20 @@ tresult PLUGIN_API Controller::initialize(FUnknown* context)
     // Update checker
     updateChecker_ = std::make_unique<Krate::Plugins::UpdateChecker>(makeMembrumUpdateConfig());
 
+    configureWindows();
+
     return kResultOk;
+}
+
+tresult PLUGIN_API Controller::terminate()
+{
+    // Before the base class empties the parameter list: the end of the last
+    // window takes the controller off the context-only parameters. The update
+    // checker and the preset managers stay until the destructor: an editor that
+    // the host has not closed yet still uses them, and it holds a reference to
+    // this controller.
+    windows_.terminate();
+    return EditControllerEx1::terminate();
 }
 
 // One state writer (state-path-audit T3): a kit or pad preset save asks the
@@ -523,7 +539,7 @@ tresult PLUGIN_API Controller::setParamNormalized(ParamID tag, ParamValue value)
             // tooltip on the Output Bus selector in case the new selection
             // targets an inactive aux bus.
             if (mapping.globalId == kOutputBusId)
-                updateOutputBusTooltip();
+                requestViewRefresh(kRefreshOutputBusTooltip);
             return result;
         }
     }
@@ -542,7 +558,7 @@ tresult PLUGIN_API Controller::setParamNormalized(ParamID tag, ParamValue value)
             setParamNormalized(mapping->globalId, value);
             suppressProxyForward_ = false;
             if (mapping->globalId == kOutputBusId)
-                updateOutputBusTooltip();
+                requestViewRefresh(kRefreshOutputBusTooltip);
         }
     }
 
@@ -624,7 +640,7 @@ void Controller::applyBusActivationMask(std::uint16_t mask) noexcept
         busActive_[b] = ((mask >> b) & 1u) != 0;
     busActive_[0] = true;  // FR-043: bus 0 is always active
     appliedBusActiveMask_ = mask;
-    updateOutputBusTooltip();
+    requestViewRefresh(kRefreshOutputBusTooltip);
 }
 
 void Controller::notifyBusActivation(int32 busIndex, bool active)
@@ -658,7 +674,7 @@ void Controller::notifyBusActivation(int32 busIndex, bool active)
     // FR-066: bus activation state changed -- refresh the Output Bus
     // selector tooltip so any "Host must activate Aux N bus" warning
     // disappears or appears as appropriate.
-    updateOutputBusTooltip();
+    requestViewRefresh(kRefreshOutputBusTooltip);
 }
 
 // ==============================================================================
@@ -676,22 +692,21 @@ void Controller::syncGlobalProxyFromPad(int padIndex)
         EditControllerEx1::setParamNormalized(mapping.globalId, padValue);
     }
     suppressProxyForward_ = false;
-    // FR-066: after syncing the proxies to a newly selected pad, refresh the
-    // Output Bus tooltip so it reflects that pad's assigned bus.
-    updateOutputBusTooltip();
     // The sync loop above calls the base class setter directly, which bypasses
     // the derived setParamNormalized() override and its per-tag hooks. Reflect
     // the freshly-synced state onto every gated section/display so the visuals
     // track pad selection: Material Morph dim/enable, the filter- and
-    // pitch-envelope displays, the context-only control dimming, and the pad
-    // grid (selection highlight, enable flags, category glyphs and CG / BUS
-    // indicators, which the load paths write through the base setter). Routed
+    // pitch-envelope displays, the context-only control dimming, the Output Bus
+    // tooltip (FR-066: the pad's assigned bus), and the pad grid (selection
+    // highlight, enable flags, category glyphs and CG / BUS indicators, which
+    // the load paths write through the base setter). Routed
     // through requestViewRefresh so a non-compliant host calling
     // setComponentState off the UI thread defers the mutation (finding 12,
     // MB-157).
     requestViewRefresh(kRefreshMorphControls | kRefreshFilterEnvDisplay
                        | kRefreshPitchEnvDisplay | kRefreshContextControls
-                       | kRefreshMorphPad | kRefreshPadGrid | kRefreshSizePitch);
+                       | kRefreshMorphPad | kRefreshPadGrid | kRefreshSizePitch
+                       | kRefreshOutputBusTooltip);
 }
 
 IPlugView* PLUGIN_API Controller::createView(const char* name)
@@ -730,7 +745,7 @@ VSTGUI::CView* Controller::createCustomView(
     // The update banner, the manual check button and the version label: the shared
     // views every Krate editor carries.
     if (auto* shared = Krate::Plugins::createSharedEditorView(
-            name, attributes, updateChecker_.get(), VERSION_STR, updateBannerView_))
+            name, attributes, updateChecker_.get(), VERSION_STR, windows_.banner(editor)))
         return shared;
 
     // The editor zoom segment button (specs/ui-zoom), in the selected-pad panel's top strip.
@@ -847,7 +862,7 @@ VSTGUI::CView* Controller::createCustomView(
         // a re-opened editor (after a project load) shows the correct pad.
         view->setSelectedPadIndex(selectedPadIndex_);
 
-        padGridView_ = view;
+        windows_.of(editor)->padGrid = view;
         return view;
     }
     // Phase 9 (T080, Spec 141 US8): PitchEnvelopeDisplay is now a registered
@@ -859,7 +874,7 @@ VSTGUI::CView* Controller::createCustomView(
         // T046: kit-column peak meter. The size below is a placeholder; the
         // uidesc view frame overrides it.
         auto* view = new UI::KitMetersView(viewRect);
-        kitMetersView_ = view;
+        windows_.of(editor)->kitMeters = view;
         return view;
     }
     if (std::strcmp(name, "PolyphonySlider") == 0)
@@ -905,22 +920,24 @@ VSTGUI::CView* Controller::createCustomView(
         return view;
     }
     // Expand button for the Tone Shaper filter envelope. Clicking opens the
-    // modal ADSRExpandedOverlayView created in didOpen(); the overlay can be
-    // re-opened any number of times. The action is a no-op until didOpen()
-    // has added the overlay to the frame.
+    // modal ADSRExpandedOverlayView of its own window, created in
+    // windowOpened(); the overlay can be re-opened any number of times. The
+    // action is a no-op until windowOpened() has added the overlay to the frame.
     if (std::strcmp(name, "FilterEnvExpandButton") == 0)
     {
         auto* btn = new UI::IconExpandActionButton(viewRect);
-        btn->setAction([this]() {
-            if (filterEnvOverlay_ != nullptr && !filterEnvOverlay_->isOpen())
-                filterEnvOverlay_->open();
+        btn->setAction([ref = windows_.of(editor).ref()]() {
+            auto* window = ref.get();
+            auto* overlay = window != nullptr ? window->views.filterEnvOverlay.get() : nullptr;
+            if (overlay != nullptr && !overlay->isOpen())
+                overlay->open();
         });
         return btn;
     }
     // Inline kit-column browser widgets (Spec 141 US4): composite of a
     // current-preset-name label + Prev / Next / Browse buttons. Browse opens
     // the modal PresetBrowserView overlay that is added to the frame in
-    // didOpen(); prev/next cycle through scanPresets() directly through the
+    // windowOpened(); prev/next cycle through scanPresets() directly through the
     // PresetManager. The load providers push the loaded name back into the
     // label so modal loads and prev/next both stay in sync.
     if (std::strcmp(name, "KitBrowserView") == 0)
@@ -928,12 +945,12 @@ VSTGUI::CView* Controller::createCustomView(
         auto* view = new UI::InlinePresetBrowserView(
             viewRect,
             kitPresetManager_.get(),
-            [this]() {
-                if (kitPresetBrowserView_ && !kitPresetBrowserView_->isOpen())
-                    kitPresetBrowserView_->open();
+            [ref = windows_.of(editor).ref()]() {
+                if (auto* window = ref.get())
+                    Krate::Plugins::openPresetBrowserIn(window->frame(), kKitBrowser);
             });
         view->setCurrentPreset(lastKitPresetName_, lastKitPresetPath_);
-        kitInlineBrowser_ = view;
+        windows_.of(editor)->kitInlineBrowser = view;
         return view;
     }
     if (std::strcmp(name, "PadBrowserView") == 0)
@@ -941,13 +958,13 @@ VSTGUI::CView* Controller::createCustomView(
         auto* view = new UI::InlinePresetBrowserView(
             viewRect,
             padPresetManager_.get(),
-            [this]() {
-                if (padPresetBrowserView_ && !padPresetBrowserView_->isOpen())
-                    padPresetBrowserView_->open();
+            [ref = windows_.of(editor).ref()]() {
+                if (auto* window = ref.get())
+                    Krate::Plugins::openPresetBrowserIn(window->frame(), kPadBrowser);
             });
         const auto pad = static_cast<std::size_t>(std::clamp(selectedPadIndex_, 0, kNumPads - 1));
         view->setCurrentPreset(padPresetNames_[pad], padPresetPaths_[pad]);
-        padInlineBrowser_ = view;
+        windows_.of(editor)->padInlineBrowser = view;
         return view;
     }
     return nullptr;
@@ -960,14 +977,15 @@ VSTGUI::CView* Controller::createCustomView(
 VSTGUI::CView* Controller::verifyView(VSTGUI::CView* view,
                                       const VSTGUI::UIAttributes& /*attributes*/,
                                       const VSTGUI::IUIDescription* /*description*/,
-                                      VSTGUI::VST3Editor* /*editor*/)
+                                      VSTGUI::VST3Editor* editor)
 {
+    EditorWindows::Window& window = windows_.of(editor);
     if (auto* label = dynamic_cast<VSTGUI::CTextLabel*>(view))
     {
         VSTGUI::UTF8StringPtr title = label->getText();
         if (title != nullptr && std::strncmp(title, "CPU", 3) == 0)
         {
-            cpuLabel_ = label;
+            window->cpuLabel = label;
         }
         // T060/T062 (Phase 6 / US5): active-voices readout label. Template
         // authors mark the label with a title prefix of "ActiveVoices" so it
@@ -975,7 +993,7 @@ VSTGUI::CView* Controller::verifyView(VSTGUI::CView* view,
         else if (title != nullptr
                  && std::strncmp(title, "ActiveVoices", 12) == 0)
         {
-            activeVoicesLabel_ = label;
+            window->activeVoicesLabel = label;
         }
         // T056: status label for preset load failures. Template authors mark
         // the label with a title prefix of "PresetStatus" so it is discovered
@@ -983,8 +1001,8 @@ VSTGUI::CView* Controller::verifyView(VSTGUI::CView* view,
         else if (title != nullptr
                  && std::strncmp(title, "PresetStatus", 12) == 0)
         {
-            presetStatusLabel_ = label;
-            presetStatusLabel_->setText("");
+            window->presetStatusLabel = label;
+            label->setText("");
         }
     }
     // Phase 8 (T074 / US7 / FR-066): cache the Output Bus selector control so
@@ -998,9 +1016,8 @@ VSTGUI::CView* Controller::verifyView(VSTGUI::CView* view,
     {
         if (ctrl->getTag() == static_cast<int32>(kOutputBusId))
         {
-            outputBusSelView_ = ctrl;
-            ctrl->registerViewListener(this);
-            updateOutputBusTooltip();
+            window->outputBusSelector = ctrl;
+            updateOutputBusTooltip(window);
         }
     }
 
@@ -1027,12 +1044,11 @@ VSTGUI::CView* Controller::verifyView(VSTGUI::CView* view,
             [this](uint32_t paramId) {
                 endEdit(static_cast<Steinberg::Vst::ParamID>(paramId));
             });
-        pitchEnvelopeDisplay_ = pev;
-        pev->registerViewListener(this);
+        window->pitchEnvelopeDisplay = pev;
         // Push current parameter state into the freshly-built display so a
         // Simple<->Advanced template switch (or any other rebuild) does not
         // strand it at its hard-coded constructor defaults.
-        updatePitchEnvelopeDisplay();
+        updatePitchEnvelopeDisplay(window);
     }
 
     // MB-085: a context-only control starts dimmed or live for the selected
@@ -1049,8 +1065,8 @@ VSTGUI::CView* Controller::verifyView(VSTGUI::CView* view,
     // Track whether any Material Morph view was just cached so we can apply
     // the current MorphEnabled state immediately -- verifyView() fires as the
     // template is (re)built (including lazy rebuilds by UIViewSwitchContainer
-    // after didOpen has already run), so didOpen's one-shot state sync is not
-    // enough on its own.
+    // after didOpen has already run), so the one-shot state sync of
+    // windowOpened() is not enough on its own.
     bool morphViewCached = false;
 
     if (auto* xyPad = dynamic_cast<Krate::Plugins::XYMorphPad*>(view))
@@ -1062,8 +1078,7 @@ VSTGUI::CView* Controller::verifyView(VSTGUI::CView* view,
         const auto endNorm   = getParamNormalized(kMorphEndId);
         xyPad->setMorphPosition(static_cast<float>(startNorm),
                                 static_cast<float>(endNorm));
-        xyMorphPad_ = xyPad;
-        xyPad->registerViewListener(this);
+        window->xyMorphPad = xyPad;
         morphViewCached = true;
     }
 
@@ -1074,14 +1089,12 @@ VSTGUI::CView* Controller::verifyView(VSTGUI::CView* view,
         const auto tag = ctrl->getTag();
         if (tag == static_cast<int32>(kMorphDurationMsId))
         {
-            morphDurationView_ = ctrl;
-            ctrl->registerViewListener(this);
+            window->morphDuration = ctrl;
             morphViewCached = true;
         }
         else if (tag == static_cast<int32>(kMorphCurveId))
         {
-            morphCurveView_ = ctrl;
-            ctrl->registerViewListener(this);
+            window->morphCurve = ctrl;
             morphViewCached = true;
         }
     }
@@ -1094,14 +1107,13 @@ VSTGUI::CView* Controller::verifyView(VSTGUI::CView* view,
         VSTGUI::UTF8StringPtr t = label->getText();
         if (t != nullptr && std::strcmp(t, "Dur") == 0)
         {
-            morphDurLabel_ = label;
-            label->registerViewListener(this);
+            window->morphDurLabel = label;
             morphViewCached = true;
         }
     }
 
     if (morphViewCached)
-        updateMorphControlsEnabled();
+        updateMorphControlsEnabled(window);
 
     // MB-083 (fix plan T5.4): the Size knob and its label, by control tag and
     // by the exact title "Size" (never the "Body Size" macro label), so the
@@ -1110,8 +1122,7 @@ VSTGUI::CView* Controller::verifyView(VSTGUI::CView* view,
     if (auto* ctrl = dynamic_cast<VSTGUI::CControl*>(view);
         ctrl != nullptr && ctrl->getTag() == static_cast<int32>(kSizeId))
     {
-        sizeKnobView_ = ctrl;
-        ctrl->registerViewListener(this);
+        window->sizeKnob = ctrl;
         sizeViewCached = true;
     }
     if (auto* label = dynamic_cast<VSTGUI::CTextLabel*>(view))
@@ -1119,13 +1130,12 @@ VSTGUI::CView* Controller::verifyView(VSTGUI::CView* view,
         VSTGUI::UTF8StringPtr t = label->getText();
         if (t != nullptr && std::strcmp(t, "Size") == 0)
         {
-            sizeLabelView_ = label;
-            label->registerViewListener(this);
+            window->sizeLabel = label;
             sizeViewCached = true;
         }
     }
     if (sizeViewCached)
-        updateSizePitchIndicator();
+        updateSizePitchIndicator(window);
 
     // Tone Shaper Filter ADSR display (Advanced template). Membrum's filter
     // envelope times are decoded cubically with asymmetric maxima: attack
@@ -1154,231 +1164,130 @@ VSTGUI::CView* Controller::verifyView(VSTGUI::CView* view,
             [this](uint32_t paramId) {
                 endEdit(static_cast<Steinberg::Vst::ParamID>(paramId));
             });
-        filterEnvDisplay_ = adsr;
-        adsr->registerViewListener(this);
-        updateFilterEnvDisplay();
+        window->filterEnvDisplay = adsr;
+        updateFilterEnvDisplay(window);
     }
 
     return view;
 }
 
-// ------------------------------------------------------------------------------
-// IViewListener::viewWillDelete
-//
-// Fired by VSTGUI just before destroying a view we registered as a listener
-// on. UIViewSwitchContainer destroys the outgoing template's view tree on
-// every Simple<->Advanced toggle, so without this hook the cached raw
-// pointers in the controller go dangling between destruction and the
-// rebuild's verifyView() reassignment -- and quick toggling crashes when a
-// parameter write hits one of those stale pointers.
-// ------------------------------------------------------------------------------
-void Controller::viewWillDelete(VSTGUI::CView* view)
+// ==============================================================================
+// Editor windows (T028; specs/krate-demo-phase27)
+// ==============================================================================
+void Controller::configureWindows()
 {
-    if (view == nullptr)
-        return;
-
-    if (view == outputBusSelView_)         outputBusSelView_         = nullptr;
-    if (view == pitchEnvelopeDisplay_)     pitchEnvelopeDisplay_     = nullptr;
-    if (view == xyMorphPad_)               xyMorphPad_               = nullptr;
-    if (view == morphDurationView_)        morphDurationView_        = nullptr;
-    if (view == morphCurveView_)           morphCurveView_           = nullptr;
-    if (view == morphDurLabel_)            morphDurLabel_            = nullptr;
-    if (view == filterEnvDisplay_)         filterEnvDisplay_         = nullptr;
-    if (view == sizeKnobView_)             sizeKnobView_             = nullptr;
-    if (view == sizeLabelView_)            sizeLabelView_            = nullptr;
-
-    view->unregisterViewListener(this);
+    // Field by field: GCC may report the hooks that a braced list leaves out.
+    EditorWindows::Hooks hooks;
+    // Audit finding 12: VSTGUI builds the views of a window on the UI thread, so
+    // this is that thread. Recorded here and not in didOpen(): between the two,
+    // requestViewRefresh() must already tell another thread from it.
+    hooks.created = [this](EditorWindows::Window& /*window*/) { uiThreadId_ = std::this_thread::get_id(); };
+    hooks.firstOpen = [this] {
+        drainPendingViewRefresh();
+        setContextParamDependency(true);
+    };
+    hooks.opened = [this](EditorWindows::Window& window) { windowOpened(window); };
+    hooks.lastClose = [this] {
+        setContextParamDependency(false);
+        // A window that opens later shows the present state by itself.
+        pendingViewRefresh_.store(0, std::memory_order_relaxed);
+        uiThreadId_ = std::thread::id{};
+    };
+    // PadGridView drives its own 30 Hz poll against PadGlowPublisher.
+    hooks.tickIntervalMs = 33; // ~30 Hz
+    hooks.tick = [this] {
+        // Audit finding 12: the view refreshes queued off the UI thread, then
+        // (T046 / T2.31) the MetersBlocks folded since the last tick. Each is
+        // taken once and shown in every window.
+        drainPendingViewRefresh();
+        consumeMetersForUiTick();
+    };
+    windows_.configure(std::move(hooks));
 }
 
-void Controller::didOpen(VSTGUI::VST3Editor* editor)
+void Controller::didOpen(VSTGUI::VST3Editor* editor) { windows_.didOpen(editor); }
+
+void Controller::willClose(VSTGUI::VST3Editor* editor) { windows_.willClose(editor); }
+
+void Controller::windowOpened(EditorWindows::Window& window)
 {
-    // Phase 6 (T028): cache the editor pointer and start a 30 Hz poll timer
-    // for PadGlowPublisher / MatrixActivityPublisher snapshots. The actual
-    // view invalidation lives in later phases; the body here is intentionally
-    // minimal but the timer lifecycle is fully correct today so we do not
-    // leak a timer between editor instances.
-    activeEditor_ = editor;
-
-    // Audit finding 12: didOpen() is a guaranteed UI-thread callback. Record
-    // the UI thread id so requestViewRefresh() can tell an off-thread caller
-    // (non-compliant host) from the normal in-thread case.
-    uiThreadId_ = std::this_thread::get_id();
-
     // The Acoustic/Extended view swap is driven entirely by the uidesc:
     // UIViewSwitchContainer's template-switch-control="UiMode" follows a hidden
     // CParamDisplay proxy bound to kUiModeId (see editor.uidesc). No C++
     // sub-controller is needed for it.
-    pollTimer_ = VSTGUI::owned(new VSTGUI::CVSTGUITimer(
-        [this](VSTGUI::CVSTGUITimer* /*timer*/) {
-            // T046 / T2.31: push the MetersBlocks folded since the last tick
-            // into the kit-column meter / CPU views. PadGridView drives its
-            // own 30 Hz poll against PadGlowPublisher.
-            if (activeEditor_ == nullptr)
-                return;
-            // Audit finding 12: drain any view refreshes queued by an
-            // off-UI-thread setParamNormalized()/setComponentState() and apply
-            // them here on the UI thread.
-            drainPendingViewRefresh();
-            consumeMetersForUiTick();
-        },
-        33 /* ~30 Hz */,
-        true /* start immediately */));
 
     // Phase 6 (T053..T054): create the two PresetBrowserView instances (kit +
     // per-pad scope) and the two SavePresetDialogView overlays, parented to
-    // the editor's frame. VSTGUI takes ownership; willClose() zeros the raw
-    // pointers before the frame tears the views down.
-    auto* frame = editor->getFrame();
-    if (frame == nullptr)
-        return;
-
-    const auto frameSize = Krate::Plugins::frameDesignRect(*frame);
-
-    if (kitPresetManager_ && kitPresetBrowserView_ == nullptr)
+    // the editor's frame, which owns them. The browsers are added in the order
+    // of kKitBrowser and kPadBrowser.
+    if (auto* frame = window.frame())
     {
-        // Shared PresetBrowserView convention: tabLabels_[0] = "All",
-        // remaining entries must match PresetManager::subcategoryNames (see
-        // plugins/shared/src/ui/preset_browser_view.cpp parsing + filtering).
-        kitPresetBrowserView_ = new Krate::Plugins::PresetBrowserView(
-            frameSize, kitPresetManager_.get(),
-            std::vector<std::string>{
-                "All", "Acoustic", "Electronic",
-                "Percussive", "Unnatural"});
-        frame->addView(kitPresetBrowserView_);
-    }
-    if (kitPresetManager_ && kitSaveDialogView_ == nullptr)
-    {
-        kitSaveDialogView_ = new Krate::Plugins::SavePresetDialogView(
-            frameSize, kitPresetManager_.get(),
-            kitPresetConfig().subcategoryNames);
-        frame->addView(kitSaveDialogView_);
-    }
-
-    if (padPresetManager_ && padPresetBrowserView_ == nullptr)
-    {
-        padPresetBrowserView_ = new Krate::Plugins::PresetBrowserView(
-            frameSize, padPresetManager_.get(),
-            std::vector<std::string>{
-                "All", "Kick", "Snare", "Tom",
-                "Hat", "Cymbal", "Perc", "Tonal", "FX"});
-        frame->addView(padPresetBrowserView_);
-    }
-    if (padPresetManager_ && padSaveDialogView_ == nullptr)
-    {
-        padSaveDialogView_ = new Krate::Plugins::SavePresetDialogView(
-            frameSize, padPresetManager_.get(),
-            padPresetConfig().subcategoryNames);
-        frame->addView(padSaveDialogView_);
-    }
-
-    // Expanded filter-envelope overlay. Opened by the FilterEnvExpandButton
-    // (see createCustomView). Wire its internal ADSRDisplay with the same
-    // per-segment max times, base param ID, and edit callbacks as the inline
-    // display so edits in either view reach the same parameters and the
-    // shape stays synchronised.
-    if (filterEnvOverlay_ == nullptr)
-    {
-        filterEnvOverlay_ = new Krate::Plugins::ADSRExpandedOverlayView(frameSize, "Filter Envelope");
-        filterEnvOverlayDisplay_ = filterEnvOverlay_->getDisplay();
-        if (filterEnvOverlayDisplay_ != nullptr)
+        if (kitPresetManager_)
         {
-            filterEnvOverlayDisplay_->setAttackMaxMs(500.0f);
-            filterEnvOverlayDisplay_->setDecayMaxMs(2000.0f);
-            filterEnvOverlayDisplay_->setReleaseMaxMs(2000.0f);
-            filterEnvOverlayDisplay_->setAdsrBaseParamId(kToneShaperFilterEnvAttackId);
-            filterEnvOverlayDisplay_->setParameterCallback(
+            // Shared PresetBrowserView convention: tabLabels_[0] = "All",
+            // remaining entries must match PresetManager::subcategoryNames (see
+            // plugins/shared/src/ui/preset_browser_view.cpp parsing + filtering).
+            Krate::Plugins::addPresetBrowser(
+                *frame, *kitPresetManager_, {"All", "Acoustic", "Electronic", "Percussive", "Unnatural"});
+            Krate::Plugins::addSavePresetDialog(*frame, *kitPresetManager_, kitPresetConfig().subcategoryNames);
+        }
+        if (padPresetManager_)
+        {
+            Krate::Plugins::addPresetBrowser(
+                *frame, *padPresetManager_, {"All", "Kick", "Snare", "Tom", "Hat", "Cymbal", "Perc", "Tonal", "FX"});
+            Krate::Plugins::addSavePresetDialog(*frame, *padPresetManager_, padPresetConfig().subcategoryNames);
+        }
+
+        // Expanded filter-envelope overlay. Opened by the FilterEnvExpandButton
+        // of this window (see createCustomView). Wire its internal ADSRDisplay
+        // with the same per-segment max times, base param ID, and edit callbacks
+        // as the inline display so edits in either view reach the same parameters
+        // and the shape stays synchronised.
+        auto* overlay = new Krate::Plugins::ADSRExpandedOverlayView(
+            Krate::Plugins::frameDesignRect(*frame), "Filter Envelope");
+        window->filterEnvOverlay = overlay;
+        if (auto* display = overlay->getDisplay())
+        {
+            display->setAttackMaxMs(500.0f);
+            display->setDecayMaxMs(2000.0f);
+            display->setReleaseMaxMs(2000.0f);
+            display->setAdsrBaseParamId(kToneShaperFilterEnvAttackId);
+            display->setParameterCallback(
                 [this](uint32_t paramId, float normalizedValue) {
                     const auto tag = static_cast<Steinberg::Vst::ParamID>(paramId);
                     const auto v   = static_cast<Steinberg::Vst::ParamValue>(normalizedValue);
                     performEdit(tag, v);
                     setParamNormalized(tag, v);
                 });
-            filterEnvOverlayDisplay_->setBeginEditCallback(
+            display->setBeginEditCallback(
                 [this](uint32_t paramId) {
                     beginEdit(static_cast<Steinberg::Vst::ParamID>(paramId));
                 });
-            filterEnvOverlayDisplay_->setEndEditCallback(
+            display->setEndEditCallback(
                 [this](uint32_t paramId) {
                     endEdit(static_cast<Steinberg::Vst::ParamID>(paramId));
                 });
+            window->filterEnvOverlayDisplay = display;
         }
-        frame->addView(filterEnvOverlay_);
+        frame->addView(overlay);
     }
 
-    // Reflect the current power-toggle state onto the Material Morph controls
-    // now that verifyView() has populated the cached view pointers for the
-    // freshly-built template.
-    updateMorphControlsEnabled();
-    // Push current filter-envelope values into both displays -- the overlay
-    // was just built and needs its initial shape / labels.
-    updateFilterEnvDisplay();
-    // Same for the pitch-envelope display in whichever template was just
-    // built (Simple or Advanced).
-    updatePitchEnvelopeDisplay();
+    // The views got the present state when they were built, except the overlay
+    // and what follows a parameter that changed since.
+    updateMorphControlsEnabled(window);
+    updateFilterEnvDisplay(window);
+    updatePitchEnvelopeDisplay(window);
     // MB-083: Size's dim and label for the selected pad's pitch envelope.
-    updateSizePitchIndicator();
+    updateSizePitchIndicator(window);
     // Dim the context-only controls for the selected pad's exciter, body,
-    // shell and noise settings, and re-dim them whenever VST3Editor's
-    // parameter listener re-enables one (see update()).
-    updateContextControlsEnabled();
-    setContextParamDependency(true);
+    // shell and noise settings. VST3Editor's parameter listener has enabled the
+    // mouse of each; update() re-dims them whenever it does so again.
+    updateContextControlsEnabled(window);
+    updateMeterViews(window);
 
-    // Start update check and banner polling
+    // Start the (24 h cooldown) update check
     if (updateChecker_)
         updateChecker_->checkForUpdate(false);
-    if (updateBannerView_)
-        updateBannerView_->startPolling();
-}
-
-void Controller::willClose(VSTGUI::VST3Editor* /*editor*/)
-{
-    // Phase 6 (T028, SC-014): cancel the poll timer and zero the raw view
-    // pointer BEFORE the editor tears down the view tree, so no background
-    // tick can dereference a dead view.
-    if (pollTimer_)
-    {
-        pollTimer_->stop();
-        pollTimer_ = nullptr;
-    }
-    // Stop update banner polling (view is owned by frame)
-    if (updateBannerView_)
-    {
-        updateBannerView_->stopPolling();
-        updateBannerView_ = nullptr;
-    }
-    activeEditor_      = nullptr;
-    setContextParamDependency(false);
-    // Audit finding 12: drop any queued view refreshes and forget the UI thread
-    // id so a refresh queued against this (now torn-down) editor cannot leak
-    // into a freshly-opened one. didOpen() re-applies all sections directly.
-    pendingViewRefresh_.store(0, std::memory_order_relaxed);
-    uiThreadId_ = std::thread::id{};
-    padGridView_       = nullptr;
-    kitMetersView_     = nullptr;
-    pitchEnvelopeDisplay_ = nullptr;
-    cpuLabel_          = nullptr;
-    activeVoicesLabel_ = nullptr;
-    presetStatusLabel_ = nullptr;
-    outputBusSelView_  = nullptr;
-    xyMorphPad_              = nullptr;
-    morphDurationView_       = nullptr;
-    morphCurveView_          = nullptr;
-    morphDurLabel_           = nullptr;
-    sizeKnobView_            = nullptr;
-    sizeLabelView_           = nullptr;
-    filterEnvDisplay_        = nullptr;
-    filterEnvOverlay_        = nullptr;
-    filterEnvOverlayDisplay_ = nullptr;
-
-    // T053..T054: VSTGUI owns the views; just drop our raw pointers so the
-    // 30 Hz poll timer (already cancelled above) and any future code can not
-    // dereference dead memory.
-    kitPresetBrowserView_ = nullptr;
-    padPresetBrowserView_ = nullptr;
-    kitSaveDialogView_    = nullptr;
-    padSaveDialogView_    = nullptr;
-    kitInlineBrowser_     = nullptr;
-    padInlineBrowser_     = nullptr;
 }
 
 // ==============================================================================
@@ -1453,7 +1362,8 @@ void PLUGIN_API Controller::onDataExchangeBlocksReceived(
 
 void Controller::consumeMetersForUiTick() noexcept
 {
-    updateMeterViews(pendingMeters_);
+    stepPresetStatus();
+    windows_.forEach([this](EditorWindows::Window& window) { updateMeterViews(window); });
     lastPushedMeters_ = pendingMeters_;
     // The next tick shows only what arrives after this one; voice count, CPU
     // load and bus mask keep their last values.

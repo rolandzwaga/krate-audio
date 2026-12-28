@@ -35,6 +35,7 @@
 #include "test_helpers/editor_lifecycle_harness.h"
 #include <shared_editor_views_probe.h>
 #include <editor_zoom_probe.h>
+#include <preset_browser_probe.h>
 #include <registered_defaults_probe.h>
 #include <terminate_with_editor_open_probe.h>
 
@@ -49,6 +50,7 @@
 #include "vorago_test_fixture.h"  // VoragoTest::kNumEcosystemRosterParams
 
 #include "ui/preset_browser_view.h"
+#include "ui/preset_overlays.h"
 
 #include "pluginterfaces/base/smartpointer.h"
 #include "pluginterfaces/gui/iplugview.h"
@@ -237,7 +239,7 @@ TEST_CASE("Vorago_EditorLifecycle", "[vorago][controller][ui][lifecycle]") {
         const bool browserWhileOpen = (controller->presetBrowserViewForTest() != nullptr);
 
         // FR-071: the header button's open path reaches the overlay.
-        controller->openPresetBrowser();
+        ::Vorago::Controller::openPresetBrowser(editor);
         const auto* browser = controller->presetBrowserViewForTest();
         const bool browserOpened = (browser != nullptr) && browser->isOpen();
 
@@ -414,13 +416,32 @@ TEST_CASE("Vorago: opening the preset browser after the controller terminates wi
     REQUIRE(manager->getFactoryPresetDirectory() == dirs.factory());
 
     Krate::TestSupport::terminateControllerWithEditorOpen(
-        controller, "editor", std::string(VORAGO_RESOURCES_DIR) + "/editor.uidesc", {}, [&controller] {
-            const Krate::Plugins::PresetBrowserView* browser = controller.presetBrowserViewForTest();
+        controller, "editor", std::string(VORAGO_RESOURCES_DIR) + "/editor.uidesc", {},
+        [&controller](VSTGUI::VST3Editor* editor) {
+            const Krate::Plugins::PresetBrowserView* browser =
+                Krate::Plugins::presetBrowserIn(Krate::Plugins::frameOf(editor));
             REQUIRE(browser != nullptr);
-            controller.openPresetBrowser();  // the Presets button's action
+            ::Vorago::Controller::openPresetBrowser(editor);  // the Presets button's action
             CHECK(browser->isOpen());
             CHECK(controller.presetManagerForTest() != nullptr);
         });
+}
+
+// Two editor windows on one instance: each window's Presets button opens the overlay in that window, after one
+// press, and keeps working when the other window closes. tools/lint-plugin-editor-baseline.js requires this call.
+TEST_CASE("Vorago_PresetBrowserPerEditor", "[vorago][controller][ui][preset-browser]")
+{
+    ::Vorago::Controller controller;
+    REQUIRE(controller.initialize(nullptr) == Steinberg::kResultOk);
+
+    Krate::TestSupport::checkPresetBrowserPerEditor(
+        controller, std::string(VORAGO_RESOURCES_DIR) + "/editor.uidesc",
+        {.presetsTitle = "PRESETS",
+         .usePresetDirs = [&controller](const std::filesystem::path& user, const std::filesystem::path& factory) {
+             controller.replacePresetManagerForTest(user, factory);
+         }});
+
+    controller.terminate();
 }
 
 }} // namespace KRATE_UNITY_ID

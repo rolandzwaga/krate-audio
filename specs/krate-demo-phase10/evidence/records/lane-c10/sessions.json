@@ -1,0 +1,369 @@
+{
+  "tmpdir": "C:/Users/scab/AppData/Local/Temp",
+  "runs": [
+    {
+      "run": "profundum-full-1",
+      "recordSessions": 1,
+      "observed": 1,
+      "dirs": [
+        {
+          "dir": "C:/Users/scab/AppData/Local/Temp/krate-demo-session-US5dJs",
+          "underTmpdir": true,
+          "markerPresent": true,
+          "existsAfterRun": false
+        }
+      ]
+    },
+    {
+      "run": "profundum-full-2",
+      "recordSessions": 1,
+      "observed": 1,
+      "dirs": [
+        {
+          "dir": "C:/Users/scab/AppData/Local/Temp/krate-demo-session-mQzzyY",
+          "underTmpdir": true,
+          "markerPresent": true,
+          "existsAfterRun": false
+        }
+      ]
+    },
+    {
+      "run": "profundum-full-3",
+      "recordSessions": 1,
+      "observed": 1,
+      "dirs": [
+        {
+          "dir": "C:/Users/scab/AppData/Local/Temp/krate-demo-session-8oZw1V",
+          "underTmpdir": true,
+          "markerPresent": true,
+          "existsAfterRun": false
+        }
+      ]
+    },
+    {
+      "run": "profundum-full-4",
+      "recordSessions": 1,
+      "observed": 1,
+      "dirs": [
+        {
+          "dir": "C:/Users/scab/AppData/Local/Temp/krate-demo-session-eh0S3l",
+          "underTmpdir": true,
+          "markerPresent": true,
+          "existsAfterRun": false
+        }
+      ]
+    },
+    {
+      "run": "profundum-full-5",
+      "recordSessions": 1,
+      "observed": 1,
+      "dirs": [
+        {
+          "dir": "C:/Users/scab/AppData/Local/Temp/krate-demo-session-mlr8NT",
+          "underTmpdir": true,
+          "markerPresent": true,
+          "existsAfterRun": false
+        }
+      ]
+    },
+    {
+      "run": "fixture-full-1",
+      "recordSessions": 1,
+      "observed": 1,
+      "dirs": [
+        {
+          "dir": "C:/Users/scab/AppData/Local/Temp/krate-demo-session-IZxEYz",
+          "underTmpdir": true,
+          "markerPresent": true,
+          "existsAfterRun": false
+        }
+      ]
+    },
+    {
+      "run": "fixture-full-2",
+      "recordSessions": 1,
+      "observed": 1,
+      "dirs": [
+        {
+          "dir": "C:/Users/scab/AppData/Local/Temp/krate-demo-session-P4LCCh",
+          "underTmpdir": true,
+          "markerPresent": true,
+          "existsAfterRun": false
+        }
+      ]
+    },
+    {
+      "run": "fixture-full-3",
+      "recordSessions": 1,
+      "observed": 1,
+      "dirs": [
+        {
+          "dir": "C:/Users/scab/AppData/Local/Temp/krate-demo-session-N9jxK7",
+          "underTmpdir": true,
+          "markerPresent": true,
+          "existsAfterRun": false
+        }
+      ]
+    },
+    {
+      "run": "fixture-segment",
+      "recordSessions": 1,
+      "observed": 1,
+      "dirs": [
+        {
+          "dir": "C:/Users/scab/AppData/Local/Temp/krate-demo-session-uLVKZ8",
+          "underTmpdir": true,
+          "markerPresent": true,
+          "existsAfterRun": false
+        }
+      ]
+    },
+    {
+      "run": "profundum-segment",
+      "recordSessions": 1,
+      "observed": 1,
+      "dirs": [
+        {
+          "dir": "C:/Users/scab/AppData/Local/Temp/krate-demo-session-kRSoaT",
+          "underTmpdir": true,
+          "markerPresent": true,
+          "existsAfterRun": false
+        }
+      ]
+    },
+    {
+      "run": "profundum-pause-abort",
+      "recordSessions": 1,
+      "observed": 1,
+      "dirs": [
+        {
+          "dir": "C:/Users/scab/AppData/Local/Temp/krate-demo-session-xIKrxk",
+          "underTmpdir": true,
+          "markerPresent": true,
+          "existsAfterRun": false
+        }
+      ]
+    },
+    {
+      "run": "profundum-resume",
+      "recordSessions": 1,
+      "observed": 1,
+      "dirs": [
+        {
+          "dir": "C:/Users/scab/AppData/Local/Temp/krate-demo-session-sakD5M",
+          "underTmpdir": true,
+          "markerPresent": true,
+          "existsAfterRun": false
+        }
+      ]
+    },
+    {
+      "run": "profundum-hard-kill",
+      "recordSessions": 1,
+      "observed": 1,
+      "dirs": [
+        {
+          "dir": "C:/Users/scab/AppData/Local/Temp/krate-demo-session-aN5kJO",
+          "underTmpdir": true,
+          "markerPresent": true,
+          "existsAfterRun": true
+        }
+      ]
+    }
+  ],
+  "sessions": [
+    {
+      "run": "profundum-full-1",
+      "project": "profundum",
+      "number": 1,
+      "outcome": "stopped",
+      "seeds": [
+        {
+          "relativePath": "Krate Audio/Profundum/update_state.json",
+          "sha256Before": "708bc68ca436a191a6bb413332d129a2e8c6dc69ed64c6f63af80f2cc0bb989e",
+          "sha256After": "708bc68ca436a191a6bb413332d129a2e8c6dc69ed64c6f63af80f2cc0bb989e"
+        }
+      ]
+    },
+    {
+      "run": "profundum-full-2",
+      "project": "profundum",
+      "number": 1,
+      "outcome": "stopped",
+      "seeds": [
+        {
+          "relativePath": "Krate Audio/Profundum/update_state.json",
+          "sha256Before": "d5e16cde9ce3f7e6bd59bd51c20c9b3331fb0c2dcefdc9d51a79970057456932",
+          "sha256After": "d5e16cde9ce3f7e6bd59bd51c20c9b3331fb0c2dcefdc9d51a79970057456932"
+        }
+      ]
+    },
+    {
+      "run": "profundum-full-3",
+      "project": "profundum",
+      "number": 1,
+      "outcome": "stopped",
+      "seeds": [
+        {
+          "relativePath": "Krate Audio/Profundum/update_state.json",
+          "sha256Before": "0a6e07ab7aa95cf530b7d5bc1221e66628239d0458f9c9af1340696e8c916ca7",
+          "sha256After": "0a6e07ab7aa95cf530b7d5bc1221e66628239d0458f9c9af1340696e8c916ca7"
+        }
+      ]
+    },
+    {
+      "run": "profundum-full-4",
+      "project": "profundum",
+      "number": 1,
+      "outcome": "stopped",
+      "seeds": [
+        {
+          "relativePath": "Krate Audio/Profundum/update_state.json",
+          "sha256Before": "98cedc4dba870253aca21422c01f9e03bdd370ed577aaaf5d0653d084d46b9dd",
+          "sha256After": "98cedc4dba870253aca21422c01f9e03bdd370ed577aaaf5d0653d084d46b9dd"
+        }
+      ]
+    },
+    {
+      "run": "profundum-full-5",
+      "project": "profundum",
+      "number": 1,
+      "outcome": "stopped",
+      "seeds": [
+        {
+          "relativePath": "Krate Audio/Profundum/update_state.json",
+          "sha256Before": "16630116633ba969e58f305105aadd54919d07d5866bd1dac9770446d8a81ee1",
+          "sha256After": "16630116633ba969e58f305105aadd54919d07d5866bd1dac9770446d8a81ee1"
+        }
+      ]
+    },
+    {
+      "run": "fixture-full-1",
+      "project": "fixture",
+      "number": 1,
+      "outcome": "stopped",
+      "seeds": []
+    },
+    {
+      "run": "fixture-full-2",
+      "project": "fixture",
+      "number": 1,
+      "outcome": "stopped",
+      "seeds": []
+    },
+    {
+      "run": "fixture-full-3",
+      "project": "fixture",
+      "number": 1,
+      "outcome": "stopped",
+      "seeds": []
+    },
+    {
+      "run": "fixture-segment",
+      "project": "fixture",
+      "number": 1,
+      "outcome": "stopped",
+      "seeds": []
+    },
+    {
+      "run": "profundum-segment",
+      "project": "profundum",
+      "number": 1,
+      "outcome": "stopped",
+      "seeds": [
+        {
+          "relativePath": "Krate Audio/Profundum/update_state.json",
+          "sha256Before": "3af7423cfd152a7d2cc4d50ff88293bd750e938bbf5313fe0d0918c8c2e3e6b1",
+          "sha256After": "3af7423cfd152a7d2cc4d50ff88293bd750e938bbf5313fe0d0918c8c2e3e6b1"
+        }
+      ]
+    },
+    {
+      "run": "profundum-pause-abort",
+      "project": "profundum",
+      "number": 1,
+      "outcome": "stopped",
+      "seeds": [
+        {
+          "relativePath": "Krate Audio/Profundum/update_state.json",
+          "sha256Before": "09aadfaad89c5b8f3db69480f33a21c25a079f5c8036ee506873f66d0374739a",
+          "sha256After": "09aadfaad89c5b8f3db69480f33a21c25a079f5c8036ee506873f66d0374739a"
+        }
+      ]
+    },
+    {
+      "run": "profundum-resume",
+      "project": "profundum",
+      "number": 1,
+      "outcome": "stopped",
+      "seeds": [
+        {
+          "relativePath": "Krate Audio/Profundum/update_state.json",
+          "sha256Before": "f01b3036c43e85e7662c229c8beab9cb53a898347261af14f9157bba069b5457",
+          "sha256After": "f01b3036c43e85e7662c229c8beab9cb53a898347261af14f9157bba069b5457"
+        }
+      ]
+    },
+    {
+      "run": "profundum-hard-kill",
+      "project": "profundum",
+      "number": 1,
+      "outcome": null,
+      "seeds": null
+    }
+  ],
+  "metadata": [
+    {
+      "project": "profundum",
+      "code": 0,
+      "workDir": "F:/tmp/krate-demo-phase10/metadata-tmp/krate-demo-metadata-HWqSho",
+      "sessions": [
+        {
+          "session": "dump",
+          "schemaVersion": 1,
+          "outcome": "stopped",
+          "seeds": [
+            {
+              "relativePath": "Krate Audio/Profundum/update_state.json",
+              "sha256Before": "b51b1ab99f4fcb152d97f0ec7fb08091e5db486d8b85a5ff9f4bc46ea4ce6d28",
+              "sha256After": "b51b1ab99f4fcb152d97f0ec7fb08091e5db486d8b85a5ff9f4bc46ea4ce6d28"
+            }
+          ]
+        },
+        {
+          "session": "sampling",
+          "schemaVersion": 1,
+          "outcome": "stopped",
+          "seeds": [
+            {
+              "relativePath": "Krate Audio/Profundum/update_state.json",
+              "sha256Before": "b51b1ab99f4fcb152d97f0ec7fb08091e5db486d8b85a5ff9f4bc46ea4ce6d28",
+              "sha256After": "b51b1ab99f4fcb152d97f0ec7fb08091e5db486d8b85a5ff9f4bc46ea4ce6d28"
+            }
+          ]
+        }
+      ],
+      "strayInTmpdir": []
+    },
+    {
+      "project": "fixture",
+      "code": 0,
+      "workDir": "F:/tmp/krate-demo-phase10/metadata-tmp/krate-demo-metadata-AQv10g",
+      "sessions": [
+        {
+          "session": "dump",
+          "schemaVersion": 1,
+          "outcome": "stopped",
+          "seeds": []
+        },
+        {
+          "session": "sampling",
+          "schemaVersion": 1,
+          "outcome": "stopped",
+          "seeds": []
+        }
+      ],
+      "strayInTmpdir": []
+    }
+  ]
+}

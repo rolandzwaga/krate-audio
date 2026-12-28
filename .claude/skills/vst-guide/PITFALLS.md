@@ -302,25 +302,19 @@ if (indicator) {
 
 After switching templates, `ringIndicators_[destIdx]` points to freed memory. Any access (parameter sync, rebuild, etc.) crashes.
 
-**Right:** Wire a removal callback so the pointer is nulled when the view is destroyed:
+**Right:** Keep it in a `Krate::Plugins::ViewSlot` (`plugins/shared/src/ui/view_slot.h`) of the window's `EditorViews`. The slot listens to the view and is null from the moment VSTGUI deletes it:
 
 ```cpp
-// In the custom view class:
-bool removed(CView* parent) override {
-    if (removedCallback_) removedCallback_();
-    return CView::removed(parent);
-}
+// In EditorViews:
+std::array<Krate::Plugins::ViewSlot<ModRingIndicator>, kNumRings> ringIndicators;
 
-// In verifyView() / wireMyView():
-indicator->setRemovedCallback([this, destIdx]() {
-    ringIndicators_[destIdx] = nullptr;
-});
-ringIndicators_[destIdx] = indicator;
+// In verifyView(view, attributes, description, editor):
+windows_.of(editor)->ringIndicators[destIdx] = indicator;
 ```
 
-When `UIViewSwitchContainer` tears down the old template, `CView::removed()` fires, which nulls the pointer. When the template is recreated on switch-back, `verifyView()` re-wires it.
+When `UIViewSwitchContainer` tears down the old template, the slot empties itself. When the template is recreated on switch-back, `verifyView()` fills it again; the late deletion of the outgoing view leaves the new pointer alone.
 
-**General rule:** Any raw pointer cached in the controller to a view that lives inside a `UIViewSwitchContainer` template MUST have a removal callback to null it out. This applies to all custom views (ModRingIndicator, ModMatrixGrid, etc.), not just to views with complex lifecycle. The `verifyView()` → cache pattern is safe ONLY for views that live for the entire editor lifetime.
+**General rule:** Every view pointer the controller caches is a `ViewSlot`, also for a view that seems to live as long as the editor, and is tested before use. A raw one is a violation of `tools/lint-plugin-editor-windows.js` (rule W1). Pitfall 11 says why it is kept per window.
 
 ---
 
@@ -407,37 +401,45 @@ if (tag >= kActionTransformInvertTag && tag <= kActionFxExpandHarmonizerTag &&
 
 ---
 
-### Pitfall 11: Cached View Pointers Not Nulled in onTabChanged() (Three-Point Sync Rule)
+### Pitfall 11: Window State Kept Once in the Controller
 
-**Problem:** When a controller caches raw pointers to custom views inside UIViewSwitchContainer tab templates, there are THREE places that must null those pointers in sync:
+**Problem:** A host may open two editor windows of one plugin instance, and one process may hold two instances. A controller that caches "the" editor, its views, a watcher, a timer or a selection as plain members knows one window only:
 
-1. **`onTabChanged()`** — called during preset loading when a tab parameter changes. UIViewSwitchContainer destroys old tab views; cached pointers must be nulled HERE to prevent `syncAllViews()` from dereferencing freed memory.
-2. **`willClose()`** — called when the editor window closes. All cached pointers must be nulled.
-3. **`verifyView()`** — caches the pointer when the view is created/shown.
+- the second window takes the pointers over, and the first one freezes;
+- any close nulls them all, stops the timer and closes the gate, and the window that stays open freezes too;
+- a click in one window acts in the other.
 
-**The bug:** A new view pointer is added to `verifyView()` and `willClose()` but FORGOTTEN in `onTabChanged()`. During normal operation this is fine — views exist while the tab is open. But during preset switching:
+Seven of nine plugins did this until 2026-12-27.
 
-```
-loadComponentStateWithNotify()
-  → editParamWithNotify(kMainTabTag, newValue)
-    → setParamNormalized() → base class sends IDependent notification
-      → UIViewSwitchContainer destroys old tab, creates new tab
-      → onTabChanged() nulls most pointers... but misses the new one
-  → syncAllViews()
-    → accesses the dangling pointer → ACCESS_VIOLATION (use-after-free)
-```
+It also forced every pointer to be nulled by hand in several places, and one that was forgotten was a use-after-free. **Real incident (2026-03-03):** two cached groups were nulled when the editor closed but not when a tab changed. Loading a preset that switched tabs made the view sync dereference the freed views → ACCESS_VIOLATION, only on some loads.
 
-**This crash is intermittent** — it only happens when the old preset was on a different tab than the new preset, AND when the dangling pointer happens to hit freed memory. It may work 9 times out of 10.
+**Right:** One `Krate::Plugins::EditorWindows<EditorViews> windows_` (`plugins/shared/src/ui/editor_windows.h`) is the controller's only window member. `EditorViews` holds a `ViewSlot` per cached view and the selection of the window. The worked example, the hooks and the closure rule (`WindowRef`) are in [THREAD-SAFETY.md](THREAD-SAFETY.md), "Integration in Controller".
 
-**Prevention checklist:**
-1. When adding a new cached view pointer to a tab template:
-   - Add to `verifyView()` ✓ (obvious, or the feature wouldn't work)
-   - Add to `willClose()` ✓ (usually remembered)
-   - **Add to `onTabChanged()`** ← THIS IS THE ONE THAT GETS FORGOTTEN
-2. Grep for all three locations when adding any new cached `CView*`, `CViewContainer*`, or custom view pointer
-3. Consider using a registry pattern or a single `nullAllTabPointers()` helper called from both `onTabChanged()` and `willClose()` to prevent drift
+**The lint** `tools/lint-plugin-editor-windows.js` (CI and commit gate, with `--self-test`) fails on:
 
-**Real incident (2026-03-03):** `arpRootNoteGroup_` and `arpQuantizeInputGroup_` were cached in `verifyView()` and nulled in `willClose()` but missing from `onTabChanged()`. Loading a preset that switched tabs caused `syncAllViews()` to dereference the freed views → ACCESS_VIOLATION crash at an invalid vtable address.
+| Rule | What |
+|------|------|
+| W1 | A raw pointer to a view, an editor or a frame, single or in a container, as a member of a controller class |
+| W2 | A timer, a control listener or a parameter watcher as a member of a controller class, outside the shared solution |
+| W3 | A pointer (or a reference) to a pointer to an editor or view, as a member or a parameter |
+| W4 | In `didOpen` or `willClose`: an assignment to a member, a clear, stop or reset of a member, or an editor argument that is unnamed or cast to `void` |
+| W5 | A `static` or namespace-scope variable in UI code that is not constant, or that is a constant pointer or handle to an object that can change |
+| W6 | `newest()` or `newestEditor()` outside a `KRATE_PRESENTATION_API` block and outside a `...ForTest` function |
+
+A line that is right carries `editor-window-ok: <reason>` on itself or on the line above. The baseline is empty: fix a hit, never list it.
+
+**What no lint can see.** A clean lint is not enough. The probe (`checkEditorWindows`, `checkEditorWindowsShort`, `checkTwoInstances` in `tests/test_helpers/editor_windows_probe.h`) covers each of these. The FR and SC numbers are those of `specs/krate-demo-phase27/spec.md`; the header of the lint holds the same table, so change both together:
+
+| Blind spot | Covered by |
+|---|---|
+| A view captured by a lambda or a callback | FR-041, and AddressSanitizer (SC-009) |
+| The wrong window chosen at run time, through correct-looking code | FR-044 |
+| An overlay or listener made only when none exists | FR-041 |
+| Data consumed by the first window that asks | FR-041 step 1 |
+| A gate or count that any close resets, outside `willClose` | FR-041 step 2 |
+| State shared through an object that both windows hold | FR-041, FR-045 |
+| A static inside vendored code | FR-045 |
+| A static outside the folders of W5: the audio, state and preset code of a plugin, and `plugins/shared/src/{parameters,processor,presentation}` (in `presentation/`: seven test counters of the ON build, `helper/presentation_test_seams.cpp:17-47`) | FR-045 |
 
 ---
 
@@ -494,8 +496,8 @@ which copies the whole bundle including `Resources/`. Presets are separate — t
 7. **Check parameter units** - Verify normalized values are converted to the units DSP APIs expect
 8. **COptionMenu needs StringListParameter** - A `RangeParameter` with correct `stepCount` is NOT enough; `COptionMenu` requires `StringListParameter` with `kIsList` to populate entries
 9. **Proxy parameters need hidden controls** - UIViewSwitchContainer uses IControlListener on CControls, not IDependent on Parameters
-10. **Null cached view pointers on removal** - Views inside UIViewSwitchContainer templates get destroyed on every switch; wire `removed()` callbacks to null cached pointers
+10. **Cache a view only in a `ViewSlot`** - Views inside UIViewSwitchContainer templates get destroyed on every switch; the slot is null from that moment
 11. **Tag ranges can overlap** - When extending range-based listener registration, verify the new range doesn't include tags already registered explicitly elsewhere; `registerControlListener()` does NOT deduplicate
-12. **Three-point sync for cached tab pointers** - Every cached pointer to a tab-resident view MUST be nulled in `onTabChanged()`, `willClose()`, AND cached in `verifyView()`. Missing any one causes use-after-free during preset switching
+12. **There is no "the" editor** - What belongs to one editor window lives in that window's set of `EditorWindows`; a click acts on its own window, a parameter on all of them, and nothing stops or resets before the last close
 13. **Never change a param's type at the same ParamID** - Swapping `RangeParameter` ↔ `StringListParameter` at a shipped ID breaks editor load in caching DAWs; use a custom `CView` or a new ParamID
 14. **Install via the build target, never hand-copy a single VST3** - A one-file copy omits `Contents/Resources/editor.uidesc` → blank UI + crash on unload; use the `krate_plugin_install_*` targets

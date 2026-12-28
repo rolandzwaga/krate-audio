@@ -1,0 +1,15 @@
+{
+  "$target": "notification",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "method": "host.log",
+  "params": {
+    "event": "load",
+    "thread": "ui",
+    "fields": {
+      "path": "F:/build/VST3/Release/Fixture.vst3",
+      "classId": "0123456789ABCDEF0123456789ABCDEF",
+      "result": 0
+    }
+  }
+}

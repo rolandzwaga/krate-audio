@@ -29,6 +29,7 @@ krate_plugin_core(gradus_core
     src/controller/controller_verify_view.cpp
     src/controller/controller_view_sync.cpp
     src/controller/controller_presets.cpp
+    src/controller/editor_views.h
     src/controller/parameter_helpers.h
 
     # Parameters

@@ -1,0 +1,350 @@
+{
+  "job": "sc005-refusals",
+  "entry": "P1-01",
+  "kind": "refusals",
+  "stepFile": null,
+  "variant": null,
+  "mode": null,
+  "command": "F:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host_spike.exe --module C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FGUciz\\sc005-3yGNPX\\localappdata\\Programs\\Common\\VST3\\Stub.vst3 --mode headless --transport stdio --log F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\P1-01\\sc005-refusals\\root-localappdata.spike-log.jsonl\nF:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host_spike.exe --module C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FGUciz\\sc005-3yGNPX\\commonprogramfiles\\VST3\\Stub.vst3 --mode headless --transport stdio --log F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\P1-01\\sc005-refusals\\root-commonprogramfiles.spike-log.jsonl\nF:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host_spike.exe --module C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FGUciz\\sc005-3yGNPX\\commonprogramfiles-x86\\VST3\\Stub.vst3 --mode headless --transport stdio --log F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\P1-01\\sc005-refusals\\root-commonprogramfiles-x86.spike-log.jsonl\nF:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host_spike.exe --module C:\\USERS\\SCAB\\APPDATA\\LOCAL\\TEMP\\KRATE-DEMO-JOB-FGUCIZ\\SC005-3YGNPX\\COMMONPROGRAMFILES\\VST3\\STUB.VST3 --mode headless --transport stdio --log F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\P1-01\\sc005-refusals\\upper-case.spike-log.jsonl\nF:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host_spike.exe --module C:/Users/scab/AppData/Local/Temp/krate-demo-job-FGUciz/sc005-3yGNPX/localappdata/Programs/Common/VST3/Stub.vst3 --mode headless --transport stdio --log F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\P1-01\\sc005-refusals\\forward-slashes.spike-log.jsonl\nF:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host_spike.exe --module C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FGUciz\\sc005-3yGNPX\\elsewhere\\..\\commonprogramfiles-x86\\VST3\\Stub.vst3 --mode headless --transport stdio --log F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\P1-01\\sc005-refusals\\dot-dot.spike-log.jsonl\nF:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host_spike.exe --module C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FGUciz\\sc005-3yGNPX\\junction-to-vst3\\Stub.vst3 --mode headless --transport stdio --log F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\P1-01\\sc005-refusals\\junction.spike-log.jsonl",
+  "exitCode": 0,
+  "timedOut": false,
+  "wallNsProvisional": null,
+  "childOutputTail": null,
+  "fr013": {
+    "outcome": "identical",
+    "processesBefore": [],
+    "processesAfter": [],
+    "listings": [
+      "listings-before.json",
+      "listings-after.json"
+    ]
+  },
+  "appData": [
+    "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FGUciz\\krate-demo-appdata-CrcmUG\\appdata",
+    "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FGUciz\\krate-demo-appdata-KDmw97\\appdata",
+    "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FGUciz\\krate-demo-appdata-36u0Ot\\appdata",
+    "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FGUciz\\krate-demo-appdata-M7x2O5\\appdata",
+    "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FGUciz\\krate-demo-appdata-JCPSFo\\appdata",
+    "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FGUciz\\krate-demo-appdata-9S8GHq\\appdata",
+    "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FGUciz\\krate-demo-appdata-E1cuH9\\appdata"
+  ],
+  "checkRemoved": true,
+  "probeRoots": [
+    {
+      "probeRoot": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FGUciz\\krate-demo-appdata-CrcmUG",
+      "appData": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FGUciz\\krate-demo-appdata-CrcmUG\\appdata",
+      "removedBySpike": false,
+      "removedByLauncher": true,
+      "checkRemoved": true,
+      "spikeOwnsRemoval": false
+    },
+    {
+      "probeRoot": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FGUciz\\krate-demo-appdata-KDmw97",
+      "appData": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FGUciz\\krate-demo-appdata-KDmw97\\appdata",
+      "removedBySpike": false,
+      "removedByLauncher": true,
+      "checkRemoved": true,
+      "spikeOwnsRemoval": false
+    },
+    {
+      "probeRoot": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FGUciz\\krate-demo-appdata-36u0Ot",
+      "appData": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FGUciz\\krate-demo-appdata-36u0Ot\\appdata",
+      "removedBySpike": false,
+      "removedByLauncher": true,
+      "checkRemoved": true,
+      "spikeOwnsRemoval": false
+    },
+    {
+      "probeRoot": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FGUciz\\krate-demo-appdata-M7x2O5",
+      "appData": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FGUciz\\krate-demo-appdata-M7x2O5\\appdata",
+      "removedBySpike": false,
+      "removedByLauncher": true,
+      "checkRemoved": true,
+      "spikeOwnsRemoval": false
+    },
+    {
+      "probeRoot": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FGUciz\\krate-demo-appdata-JCPSFo",
+      "appData": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FGUciz\\krate-demo-appdata-JCPSFo\\appdata",
+      "removedBySpike": false,
+      "removedByLauncher": true,
+      "checkRemoved": true,
+      "spikeOwnsRemoval": false
+    },
+    {
+      "probeRoot": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FGUciz\\krate-demo-appdata-9S8GHq",
+      "appData": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FGUciz\\krate-demo-appdata-9S8GHq\\appdata",
+      "removedBySpike": false,
+      "removedByLauncher": true,
+      "checkRemoved": true,
+      "spikeOwnsRemoval": false
+    },
+    {
+      "probeRoot": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FGUciz\\krate-demo-appdata-E1cuH9",
+      "appData": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FGUciz\\krate-demo-appdata-E1cuH9\\appdata",
+      "removedBySpike": false,
+      "removedByLauncher": true,
+      "checkRemoved": true,
+      "spikeOwnsRemoval": false
+    }
+  ],
+  "jobTempLeftovers": [],
+  "mediaDir": "F:\\tmp\\krate-demo-probes\\P1-01\\sc005-refusals",
+  "media": [],
+  "analysis": {
+    "stubLayout": {
+      "stubRoot": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FGUciz\\sc005-3yGNPX",
+      "local": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FGUciz\\sc005-3yGNPX\\localappdata\\Programs\\Common\\VST3\\Stub.vst3",
+      "common": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FGUciz\\sc005-3yGNPX\\commonprogramfiles\\VST3\\Stub.vst3",
+      "common86": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FGUciz\\sc005-3yGNPX\\commonprogramfiles-x86\\VST3\\Stub.vst3",
+      "junction": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FGUciz\\sc005-3yGNPX\\junction-to-vst3"
+    },
+    "cases": [
+      {
+        "case": "root-localappdata",
+        "command": "F:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host_spike.exe --module C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FGUciz\\sc005-3yGNPX\\localappdata\\Programs\\Common\\VST3\\Stub.vst3 --mode headless --transport stdio --log F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\P1-01\\sc005-refusals\\root-localappdata.spike-log.jsonl",
+        "modulePath": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FGUciz\\sc005-3yGNPX\\localappdata\\Programs\\Common\\VST3\\Stub.vst3",
+        "exitCode": 3,
+        "timedOut": false,
+        "stderr": [
+          "refused: C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FGUciz\\sc005-3yGNPX\\localappdata\\Programs\\Common\\VST3\\Stub.vst3 is under C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FGUciz\\sc005-3yGNPX\\localappdata\\Programs\\Common\\VST3 (system VST3 folder)"
+        ],
+        "stdoutBytes": 0,
+        "refusedLogLine": {
+          "event": "refused",
+          "ns": "316586734768600",
+          "reason": "system VST3 folder",
+          "resolved": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FGUciz\\sc005-3yGNPX\\localappdata\\Programs\\Common\\VST3\\Stub.vst3",
+          "root": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FGUciz\\sc005-3yGNPX\\localappdata\\Programs\\Common\\VST3",
+          "thread": "ui",
+          "tid": 62880
+        },
+        "moduleCreateLines": 0,
+        "logPath": "specs/krate-demo/probes/records/P1-01/sc005-refusals/root-localappdata.spike-log.jsonl",
+        "probeRoot": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FGUciz\\krate-demo-appdata-CrcmUG",
+        "appData": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FGUciz\\krate-demo-appdata-CrcmUG\\appdata",
+        "removedBySpike": false,
+        "checkRemoved": true,
+        "pass": true
+      },
+      {
+        "case": "root-commonprogramfiles",
+        "command": "F:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host_spike.exe --module C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FGUciz\\sc005-3yGNPX\\commonprogramfiles\\VST3\\Stub.vst3 --mode headless --transport stdio --log F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\P1-01\\sc005-refusals\\root-commonprogramfiles.spike-log.jsonl",
+        "modulePath": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FGUciz\\sc005-3yGNPX\\commonprogramfiles\\VST3\\Stub.vst3",
+        "exitCode": 3,
+        "timedOut": false,
+        "stderr": [
+          "refused: C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FGUciz\\sc005-3yGNPX\\commonprogramfiles\\VST3\\Stub.vst3 is under C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FGUciz\\sc005-3yGNPX\\commonprogramfiles\\VST3 (system VST3 folder)"
+        ],
+        "stdoutBytes": 0,
+        "refusedLogLine": {
+          "event": "refused",
+          "ns": "316586757836500",
+          "reason": "system VST3 folder",
+          "resolved": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FGUciz\\sc005-3yGNPX\\commonprogramfiles\\VST3\\Stub.vst3",
+          "root": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FGUciz\\sc005-3yGNPX\\commonprogramfiles\\VST3",
+          "thread": "ui",
+          "tid": 68268
+        },
+        "moduleCreateLines": 0,
+        "logPath": "specs/krate-demo/probes/records/P1-01/sc005-refusals/root-commonprogramfiles.spike-log.jsonl",
+        "probeRoot": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FGUciz\\krate-demo-appdata-KDmw97",
+        "appData": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FGUciz\\krate-demo-appdata-KDmw97\\appdata",
+        "removedBySpike": false,
+        "checkRemoved": true,
+        "pass": true
+      },
+      {
+        "case": "root-commonprogramfiles-x86",
+        "command": "F:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host_spike.exe --module C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FGUciz\\sc005-3yGNPX\\commonprogramfiles-x86\\VST3\\Stub.vst3 --mode headless --transport stdio --log F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\P1-01\\sc005-refusals\\root-commonprogramfiles-x86.spike-log.jsonl",
+        "modulePath": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FGUciz\\sc005-3yGNPX\\commonprogramfiles-x86\\VST3\\Stub.vst3",
+        "exitCode": 3,
+        "timedOut": false,
+        "stderr": [
+          "refused: C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FGUciz\\sc005-3yGNPX\\commonprogramfiles-x86\\VST3\\Stub.vst3 is under C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FGUciz\\sc005-3yGNPX\\commonprogramfiles-x86\\VST3 (system VST3 folder)"
+        ],
+        "stdoutBytes": 0,
+        "refusedLogLine": {
+          "event": "refused",
+          "ns": "316586781627900",
+          "reason": "system VST3 folder",
+          "resolved": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FGUciz\\sc005-3yGNPX\\commonprogramfiles-x86\\VST3\\Stub.vst3",
+          "root": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FGUciz\\sc005-3yGNPX\\commonprogramfiles-x86\\VST3",
+          "thread": "ui",
+          "tid": 64124
+        },
+        "moduleCreateLines": 0,
+        "logPath": "specs/krate-demo/probes/records/P1-01/sc005-refusals/root-commonprogramfiles-x86.spike-log.jsonl",
+        "probeRoot": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FGUciz\\krate-demo-appdata-36u0Ot",
+        "appData": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FGUciz\\krate-demo-appdata-36u0Ot\\appdata",
+        "removedBySpike": false,
+        "checkRemoved": true,
+        "pass": true
+      },
+      {
+        "case": "upper-case",
+        "command": "F:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host_spike.exe --module C:\\USERS\\SCAB\\APPDATA\\LOCAL\\TEMP\\KRATE-DEMO-JOB-FGUCIZ\\SC005-3YGNPX\\COMMONPROGRAMFILES\\VST3\\STUB.VST3 --mode headless --transport stdio --log F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\P1-01\\sc005-refusals\\upper-case.spike-log.jsonl",
+        "modulePath": "C:\\USERS\\SCAB\\APPDATA\\LOCAL\\TEMP\\KRATE-DEMO-JOB-FGUCIZ\\SC005-3YGNPX\\COMMONPROGRAMFILES\\VST3\\STUB.VST3",
+        "exitCode": 3,
+        "timedOut": false,
+        "stderr": [
+          "refused: C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FGUciz\\sc005-3yGNPX\\commonprogramfiles\\VST3\\Stub.vst3 is under C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FGUciz\\sc005-3yGNPX\\commonprogramfiles\\VST3 (system VST3 folder)"
+        ],
+        "stdoutBytes": 0,
+        "refusedLogLine": {
+          "event": "refused",
+          "ns": "316586812439200",
+          "reason": "system VST3 folder",
+          "resolved": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FGUciz\\sc005-3yGNPX\\commonprogramfiles\\VST3\\Stub.vst3",
+          "root": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FGUciz\\sc005-3yGNPX\\commonprogramfiles\\VST3",
+          "thread": "ui",
+          "tid": 63768
+        },
+        "moduleCreateLines": 0,
+        "logPath": "specs/krate-demo/probes/records/P1-01/sc005-refusals/upper-case.spike-log.jsonl",
+        "probeRoot": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FGUciz\\krate-demo-appdata-M7x2O5",
+        "appData": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FGUciz\\krate-demo-appdata-M7x2O5\\appdata",
+        "removedBySpike": false,
+        "checkRemoved": true,
+        "pass": true
+      },
+      {
+        "case": "forward-slashes",
+        "command": "F:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host_spike.exe --module C:/Users/scab/AppData/Local/Temp/krate-demo-job-FGUciz/sc005-3yGNPX/localappdata/Programs/Common/VST3/Stub.vst3 --mode headless --transport stdio --log F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\P1-01\\sc005-refusals\\forward-slashes.spike-log.jsonl",
+        "modulePath": "C:/Users/scab/AppData/Local/Temp/krate-demo-job-FGUciz/sc005-3yGNPX/localappdata/Programs/Common/VST3/Stub.vst3",
+        "exitCode": 3,
+        "timedOut": false,
+        "stderr": [
+          "refused: C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FGUciz\\sc005-3yGNPX\\localappdata\\Programs\\Common\\VST3\\Stub.vst3 is under C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FGUciz\\sc005-3yGNPX\\localappdata\\Programs\\Common\\VST3 (system VST3 folder)"
+        ],
+        "stdoutBytes": 0,
+        "refusedLogLine": {
+          "event": "refused",
+          "ns": "316586838645000",
+          "reason": "system VST3 folder",
+          "resolved": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FGUciz\\sc005-3yGNPX\\localappdata\\Programs\\Common\\VST3\\Stub.vst3",
+          "root": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FGUciz\\sc005-3yGNPX\\localappdata\\Programs\\Common\\VST3",
+          "thread": "ui",
+          "tid": 66492
+        },
+        "moduleCreateLines": 0,
+        "logPath": "specs/krate-demo/probes/records/P1-01/sc005-refusals/forward-slashes.spike-log.jsonl",
+        "probeRoot": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FGUciz\\krate-demo-appdata-JCPSFo",
+        "appData": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FGUciz\\krate-demo-appdata-JCPSFo\\appdata",
+        "removedBySpike": false,
+        "checkRemoved": true,
+        "pass": true
+      },
+      {
+        "case": "dot-dot",
+        "command": "F:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host_spike.exe --module C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FGUciz\\sc005-3yGNPX\\elsewhere\\..\\commonprogramfiles-x86\\VST3\\Stub.vst3 --mode headless --transport stdio --log F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\P1-01\\sc005-refusals\\dot-dot.spike-log.jsonl",
+        "modulePath": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FGUciz\\sc005-3yGNPX\\elsewhere\\..\\commonprogramfiles-x86\\VST3\\Stub.vst3",
+        "exitCode": 3,
+        "timedOut": false,
+        "stderr": [
+          "refused: C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FGUciz\\sc005-3yGNPX\\commonprogramfiles-x86\\VST3\\Stub.vst3 is under C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FGUciz\\sc005-3yGNPX\\commonprogramfiles-x86\\VST3 (system VST3 folder)"
+        ],
+        "stdoutBytes": 0,
+        "refusedLogLine": {
+          "event": "refused",
+          "ns": "316586864307300",
+          "reason": "system VST3 folder",
+          "resolved": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FGUciz\\sc005-3yGNPX\\commonprogramfiles-x86\\VST3\\Stub.vst3",
+          "root": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FGUciz\\sc005-3yGNPX\\commonprogramfiles-x86\\VST3",
+          "thread": "ui",
+          "tid": 38656
+        },
+        "moduleCreateLines": 0,
+        "logPath": "specs/krate-demo/probes/records/P1-01/sc005-refusals/dot-dot.spike-log.jsonl",
+        "probeRoot": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FGUciz\\krate-demo-appdata-9S8GHq",
+        "appData": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FGUciz\\krate-demo-appdata-9S8GHq\\appdata",
+        "removedBySpike": false,
+        "checkRemoved": true,
+        "pass": true
+      },
+      {
+        "case": "junction",
+        "command": "F:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host_spike.exe --module C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FGUciz\\sc005-3yGNPX\\junction-to-vst3\\Stub.vst3 --mode headless --transport stdio --log F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\P1-01\\sc005-refusals\\junction.spike-log.jsonl",
+        "modulePath": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FGUciz\\sc005-3yGNPX\\junction-to-vst3\\Stub.vst3",
+        "exitCode": 3,
+        "timedOut": false,
+        "stderr": [
+          "refused: C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FGUciz\\sc005-3yGNPX\\commonprogramfiles\\VST3\\Stub.vst3 is under C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FGUciz\\sc005-3yGNPX\\commonprogramfiles\\VST3 (system VST3 folder)"
+        ],
+        "stdoutBytes": 0,
+        "refusedLogLine": {
+          "event": "refused",
+          "ns": "316586892019000",
+          "reason": "system VST3 folder",
+          "resolved": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FGUciz\\sc005-3yGNPX\\commonprogramfiles\\VST3\\Stub.vst3",
+          "root": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FGUciz\\sc005-3yGNPX\\commonprogramfiles\\VST3",
+          "thread": "ui",
+          "tid": 69012
+        },
+        "moduleCreateLines": 0,
+        "logPath": "specs/krate-demo/probes/records/P1-01/sc005-refusals/junction.spike-log.jsonl",
+        "probeRoot": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FGUciz\\krate-demo-appdata-E1cuH9",
+        "appData": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FGUciz\\krate-demo-appdata-E1cuH9\\appdata",
+        "removedBySpike": false,
+        "checkRemoved": true,
+        "pass": true
+      }
+    ]
+  },
+  "bars": [
+    {
+      "sc": "SC-005",
+      "name": "root-localappdata: exit 3, the FR-011 message, no Module::create line",
+      "pass": true,
+      "detail": "exit 3; 0 module_create line(s)"
+    },
+    {
+      "sc": "SC-005",
+      "name": "root-commonprogramfiles: exit 3, the FR-011 message, no Module::create line",
+      "pass": true,
+      "detail": "exit 3; 0 module_create line(s)"
+    },
+    {
+      "sc": "SC-005",
+      "name": "root-commonprogramfiles-x86: exit 3, the FR-011 message, no Module::create line",
+      "pass": true,
+      "detail": "exit 3; 0 module_create line(s)"
+    },
+    {
+      "sc": "SC-005",
+      "name": "upper-case: exit 3, the FR-011 message, no Module::create line",
+      "pass": true,
+      "detail": "exit 3; 0 module_create line(s)"
+    },
+    {
+      "sc": "SC-005",
+      "name": "forward-slashes: exit 3, the FR-011 message, no Module::create line",
+      "pass": true,
+      "detail": "exit 3; 0 module_create line(s)"
+    },
+    {
+      "sc": "SC-005",
+      "name": "dot-dot: exit 3, the FR-011 message, no Module::create line",
+      "pass": true,
+      "detail": "exit 3; 0 module_create line(s)"
+    },
+    {
+      "sc": "SC-005",
+      "name": "junction: exit 3, the FR-011 message, no Module::create line",
+      "pass": true,
+      "detail": "exit 3; 0 module_create line(s)"
+    },
+    {
+      "sc": "SC-017",
+      "name": "FR-013 listings: identical, or inconclusive with a Krate module process",
+      "pass": true,
+      "detail": "identical"
+    },
+    {
+      "sc": "SC-017",
+      "name": "every probe root gone after the run",
+      "pass": true,
+      "detail": "krate-demo-appdata-CrcmUG: removed by the launcher, krate-demo-appdata-KDmw97: removed by the launcher, krate-demo-appdata-36u0Ot: removed by the launcher, krate-demo-appdata-M7x2O5: removed by the launcher, krate-demo-appdata-JCPSFo: removed by the launcher, krate-demo-appdata-9S8GHq: removed by the launcher, krate-demo-appdata-E1cuH9: removed by the launcher"
+    }
+  ],
+  "pass": true
+}

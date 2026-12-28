@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:krate-demo:host-protocol:v1:state-capture",
+  "$comment": "state.capture (FR-063, FR-144): allowed at any time; lastBlock is null before the session's first block. Plan specs/krate-demo-phase5/plan.md section 3.5.",
+  "$defs": {
+    "request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["jsonrpc", "protocol", "id", "method", "params"],
+      "properties": {
+        "jsonrpc": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/jsonrpc" },
+        "protocol": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/protocol" },
+        "id": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/requestId" },
+        "method": { "const": "state.capture" },
+        "params": { "type": "object", "additionalProperties": false }
+      }
+    },
+    "response": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["jsonrpc", "protocol", "id", "result"],
+      "properties": {
+        "jsonrpc": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/jsonrpc" },
+        "protocol": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/protocol" },
+        "id": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/requestId" },
+        "result": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["component", "controller", "lastBlock"],
+          "properties": {
+            "component": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/stateBytes" },
+            "controller": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/stateBytes" },
+            "lastBlock": {
+              "type": ["object", "null"],
+              "additionalProperties": false,
+              "required": ["run", "index", "projectTimeSamples"],
+              "properties": {
+                "run": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/count" },
+                "index": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/count" },
+                "projectTimeSamples": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/sampleCount" }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,7 @@
+1
+00:00:03,000 --> 00:00:04,800
+This is the text of low.
+
+2
+00:00:06,100 --> 00:00:07,600
+This is the text of high.

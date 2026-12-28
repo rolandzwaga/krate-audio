@@ -90,6 +90,11 @@ void showIndex(VSTGUI::CControl* control, int index) {
         const std::size_t count = segment->getSegments().size();
         if (count > 1u) {
             segment->setValueNormalized(static_cast<float>(index) / static_cast<float>(count - 1u));
+            // A CSegmentButton marks the segment it draws only in its own valueChanged, not when the value is set.
+            VSTGUI::IControlListener* const listener = segment->getListener();
+            segment->setListener(nullptr);
+            segment->valueChanged();
+            segment->setListener(listener);
         }
     } else {
         control->setValue(static_cast<float>(index));  // COptionMenu: the value is the entry index
@@ -99,8 +104,9 @@ void showIndex(VSTGUI::CControl* control, int index) {
 
 }  // namespace
 
-ProfundumPanelSubController::ProfundumPanelSubController(Profundum::Controller* owner, VSTGUI::IController* parent)
-    : VSTGUI::DelegationController(parent), owner_(owner), highlightColor_(kFallbackHighlight) {
+ProfundumPanelSubController::ProfundumPanelSubController(Profundum::Controller* owner, VSTGUI::IController* parent,
+                                                         VSTGUI::VST3Editor* editor)
+    : VSTGUI::DelegationController(parent), owner_(owner), editor_(editor), highlightColor_(kFallbackHighlight) {
     for (int m = 0; m < kNumMacros; ++m) {
         masks_[static_cast<std::size_t>(m)] = highlightMask(static_cast<Krate::DSP::ProfundumMacro>(m));
     }
@@ -148,13 +154,13 @@ void ProfundumPanelSubController::collectContainer(VSTGUI::CView* view, const VS
             for (std::size_t i = 0; i < kPageLabels.size(); ++i) {
                 if (*label == kPageLabels[i]) {
                     pages_[i] = container;
-                    container->setVisible(static_cast<int>(i) == owner_->activePage());
+                    container->setVisible(static_cast<int>(i) == owner_->pageOf(editor_));
                 }
             }
             for (std::size_t i = 0; i < kTabLabels.size(); ++i) {
                 if (*label == kTabLabels[i]) {
                     tabs_[i] = container;
-                    container->setVisible(static_cast<int>(i) == owner_->activeTab());
+                    container->setVisible(static_cast<int>(i) == owner_->tabOf(editor_));
                 }
             }
         }
@@ -175,11 +181,11 @@ void ProfundumPanelSubController::collectSessionControl(VSTGUI::CControl* contro
     switch (tag) {
         case kPageStripTag:
             pageStrips_.push_back(control);
-            showIndex(control, owner_->activePage());
+            showIndex(control, owner_->pageOf(editor_));
             break;
         case kTabStripTag:
             tabStrips_.push_back(control);
-            showIndex(control, owner_->activeTab());
+            showIndex(control, owner_->tabOf(editor_));
             break;
         case kCompareMainTag:
         case kCompareAdvancedTag:
@@ -202,7 +208,7 @@ void ProfundumPanelSubController::collectSessionControl(VSTGUI::CControl* contro
 void ProfundumPanelSubController::collectBoundControl(VSTGUI::CControl* control) {
     // The ADSRDisplay stands for 420 - 426 whatever its tag (plan 4.6.10): wire it, highlight it as one entry.
     if (auto* display = dynamic_cast<Krate::Plugins::ADSRDisplay*>(control)) {
-        owner_->wireAdsrDisplay(display);
+        owner_->wireAdsrDisplay(display, editor_);
         highlightEntries_.push_back({.control = control,
                                      .kind = HighlightKind::Adsr,
                                      .id = kAmpAttackId,
@@ -229,11 +235,11 @@ void ProfundumPanelSubController::collectBoundControl(VSTGUI::CControl* control)
         }
     }
     if (auto* ring = dynamic_cast<OffsetRingKnob*>(control)) {
-        owner_->registerRingKnob(id, ring);  // ignores an ID outside kMacroTargetParamIds
+        owner_->registerRingKnob(id, ring, editor_);  // ignores an ID outside kMacroTargetParamIds
     }
     if (id == kMorphPositionId) {
         if (auto* slider = dynamic_cast<MorphIndicatorSlider*>(control)) {
-            owner_->registerMorphIndicator(slider);  // Phase 14 FR-035 (plan 4.9)
+            owner_->registerMorphIndicator(slider, editor_);  // Phase 14 FR-035 (plan 4.9)
         }
     }
     bool inHighlightSet = false;
@@ -256,7 +262,7 @@ VSTGUI::CView* ProfundumPanelSubController::verifyView(VSTGUI::CView* view, cons
     if (view != nullptr && owner_ != nullptr) {
         if (!registered_) {
             registered_ = true;
-            owner_->registerPanel(this);
+            owner_->registerPanel(this, editor_);
             VSTGUI::CColor token;
             if (description != nullptr && description->getColor("highlight", token)) {
                 highlightColor_ = token;  // the D7 colour token; the fallback otherwise
@@ -296,11 +302,11 @@ void ProfundumPanelSubController::valueChanged(VSTGUI::CControl* control) {
     }
     switch (tag) {
         case kPageStripTag:
-            owner_->setActivePage(selectedIndexOf(control));
+            owner_->setActivePage(editor_, selectedIndexOf(control));
             showSessionState();
             break;
         case kTabStripTag:
-            owner_->setActiveTab(selectedIndexOf(control));
+            owner_->setActiveTab(editor_, selectedIndexOf(control));
             showSessionState();
             break;
         case kCompareMainTag:
@@ -326,7 +332,7 @@ void ProfundumPanelSubController::valueChanged(VSTGUI::CControl* control) {
             }
             break;
         case kPresetBrowserTag:  // Phase 13 FR-030 / FR-059 (Vorago :145-148): one valueChanged per press
-            owner_->openPresetBrowser();
+            owner_->openPresetBrowser(editor_);
             break;
         default:  // the captions are display only; never forwarded (not a ParamID)
             break;
@@ -511,13 +517,13 @@ void ProfundumPanelSubController::applyVisibility() {
     VSTGUI::CView* area = nullptr;
     for (std::size_t i = 0; i < pages_.size(); ++i) {
         if (pages_[i] != nullptr) {
-            pages_[i]->setVisible(static_cast<int>(i) == owner_->activePage());
+            pages_[i]->setVisible(static_cast<int>(i) == owner_->pageOf(editor_));
             area = pages_[i]->getParentView();
         }
     }
     for (std::size_t i = 0; i < tabs_.size(); ++i) {
         if (tabs_[i] != nullptr) {
-            tabs_[i]->setVisible(static_cast<int>(i) == owner_->activeTab());
+            tabs_[i]->setVisible(static_cast<int>(i) == owner_->tabOf(editor_));
         }
     }
     if (area != nullptr) {
@@ -531,10 +537,10 @@ void ProfundumPanelSubController::showSessionState() {
     }
     applyVisibility();
     for (VSTGUI::CControl* control : pageStrips_) {
-        showIndex(control, owner_->activePage());
+        showIndex(control, owner_->pageOf(editor_));
     }
     for (VSTGUI::CControl* control : tabStrips_) {
-        showIndex(control, owner_->activeTab());
+        showIndex(control, owner_->tabOf(editor_));
     }
 }
 

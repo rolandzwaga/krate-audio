@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "lane": "b16",
+  "plugin": "profundum",
+  "head": "099c8ffe3fefd79f262bca4df8bed6cc66f3d904",
+  "phaseBase": "cc9928aecb8e39975a4de492b97ac345517fcc42",
+  "pass": true,
+  "binaries": {
+    "host": {
+      "path": "build/krate-demo-probes/bin/Release/krate_demo_host.exe",
+      "bytes": 1182720,
+      "sha256": "07270b8070ef6a00f5424f77d886df98579621ce513afcec73872245eb219e97"
+    },
+    "plugin": {
+      "path": "build/krate-demo-probes/VST3/Release/Profundum.vst3/Contents/x86_64-win/Profundum.vst3",
+      "bytes": 6173184,
+      "sha256": "d8cedae486ba81adf2bbd72231e01eb5e7ac7012a76b961fd7e1f5aa15183a3f"
+    }
+  },
+  "build": {
+    "command": "\"C:/Program Files/CMake/bin/cmake.exe\" --build build/krate-demo-probes --config Release --target Profundum krate_demo_host -- -m:2 /nr:false",
+    "exitCode": 0,
+    "error": null,
+    "log": "specs/krate-demo-phase16/evidence/records/lane-b16-profundum/build.log"
+  },
+  "warnings": {
+    "command": "\"C:\\Program Files\\nodejs\\node.exe\" tools/check-build-warnings.js specs/krate-demo-phase16/evidence/records/lane-b16-profundum/build.log",
+    "exitCode": 0,
+    "error": null,
+    "log": "specs/krate-demo-phase16/evidence/records/lane-b16-profundum/warnings.log"
+  }
+}

@@ -52,8 +52,8 @@ inline void dispatchThreadMessagesFor(int ms)
 inline void terminateControllerWithEditorOpen(Steinberg::Vst::EditController& controller,
                                               const char* templateName,
                                               const std::string& uidescAbsolutePath,
-                                              const std::function<void()>& beforeTerminate = {},
-                                              const std::function<void()>& afterTerminate = {})
+                                              const std::function<void(VSTGUI::VST3Editor*)>& beforeTerminate = {},
+                                              const std::function<void(VSTGUI::VST3Editor*)>& afterTerminate = {})
 {
     ensureVstguiInitialized();
     auto* editor = new VSTGUI::VST3Editor(&controller, templateName, uidescAbsolutePath.c_str());
@@ -65,10 +65,10 @@ inline void terminateControllerWithEditorOpen(Steinberg::Vst::EditController& co
     REQUIRE(count.banners == 1);  // the view whose poll this exercises
 
     if (beforeTerminate)
-        beforeTerminate();
+        beforeTerminate(editor);
     REQUIRE(controller.terminate() == Steinberg::kResultOk);
     if (afterTerminate)
-        afterTerminate();
+        afterTerminate(editor);
     dispatchThreadMessagesFor(700);  // the banner's 500 ms poll fires (Windows)
 
     view->removed();  // -> willClose

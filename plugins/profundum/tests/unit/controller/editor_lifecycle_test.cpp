@@ -44,6 +44,7 @@
 
 #include "test_helpers/editor_lifecycle_harness.h"
 #include <shared_editor_views_probe.h>
+#include <preset_browser_probe.h>
 #include <registered_defaults_probe.h>
 #include <terminate_with_editor_open_probe.h>
 #include "ui_tree_helpers.h"  // HeadlessEditor, collectViewsOfType (Phase 12)
@@ -56,6 +57,7 @@
 #include "ui/harmonic_bar_view.h"
 #include "ui/morph_indicator_slider.h"  // Phase 14 T018
 #include "ui/preset_browser_view.h"  // plugins/shared/src/ui (Phase 13 T013 walker stop)
+#include "ui/preset_overlays.h"      // plugins/shared/src/ui
 #include "ui/spread_curve_view.h"
 #include "update/profundum_update_config.h"
 
@@ -553,13 +555,32 @@ TEST_CASE("Profundum: opening the preset browser after the controller terminates
     REQUIRE(manager->getFactoryPresetDirectory() == dirs.factory());
 
     Krate::TestSupport::terminateControllerWithEditorOpen(
-        controller, "editor", std::string(PROFUNDUM_RESOURCES_DIR) + "/editor.uidesc", {}, [&controller] {
-            const Krate::Plugins::PresetBrowserView* browser = controller.presetBrowserViewForTest();
+        controller, "editor", std::string(PROFUNDUM_RESOURCES_DIR) + "/editor.uidesc", {},
+        [&controller](VSTGUI::VST3Editor* editor) {
+            const Krate::Plugins::PresetBrowserView* browser =
+                Krate::Plugins::presetBrowserIn(Krate::Plugins::frameOf(editor));
             REQUIRE(browser != nullptr);
-            controller.openPresetBrowser();  // the Presets button's action
+            controller.openPresetBrowser(editor);  // the Presets button's action
             CHECK(browser->isOpen());
             CHECK(controller.presetManagerForTest() != nullptr);
         });
+}
+
+// Two editor windows on one instance: each window's Presets button opens the overlay in that window, after one
+// press, and keeps working when the other window closes. tools/lint-plugin-editor-baseline.js requires this call.
+TEST_CASE("Profundum_PresetBrowserPerEditor", "[profundum][controller][ui][preset-browser]")
+{
+    ::Profundum::Controller controller;
+    REQUIRE(controller.initialize(nullptr) == Steinberg::kResultOk);
+
+    Krate::TestSupport::checkPresetBrowserPerEditor(
+        controller, std::string(PROFUNDUM_RESOURCES_DIR) + "/editor.uidesc",
+        {.presetsTitle = "PRESETS",
+         .usePresetDirs = [&controller](const std::filesystem::path& user, const std::filesystem::path& factory) {
+             controller.replacePresetManagerForTest(user, factory);
+         }});
+
+    controller.terminate();
 }
 
 }} // namespace KRATE_UNITY_ID

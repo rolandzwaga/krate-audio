@@ -1,0 +1,13 @@
+krate-demo validation report: VALID (0 errors, 0 warnings, 0 review items)
+demo.json sha256 2c6cf7458294b66c9252a81d99b714afa9745574cdf4bfe66bbc67cc654b365c (1391 bytes)
+snapshot sha256 hash-of-the-snapshot: plugin seraphis 1.1.3.1; plugin build 1.1.3.1, bundle sha256 hash-of-the-bundle
+run configuration 48000 Hz, block 256, stereo
+
+Not checked: plugin_has_no_audio_output, plugin_has_no_event_input, release_tail
+
+Outline
+segment slot_a_menu "The spectra of slot A": starts 0 ms, lasts 5000 ms
+  purpose: With the drawer open on the Morph page, open the menu with the ten factory spectra of slot A.
+  0 ms  wait  /segments/0/actions/0
+  500 ms  presentation open  /segments/0/actions/1
+  500 ms  wait  /segments/0/actions/2

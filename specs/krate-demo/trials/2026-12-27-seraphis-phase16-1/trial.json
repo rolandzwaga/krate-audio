@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "attempt": 1,
+  "date": "2026-12-27",
+  "plugin": "seraphis",
+  "packListingSha256": "685c3ec736bddcdde0012e2071f66ca5b013547d654a6fb3b9f12fabc325e47b",
+  "manualSha256": "e038786a1195b1a9d65c947fc5f23ef6875963e309399366a2fc5c7fd130c649",
+  "rounds": [
+    {
+      "round": 1,
+      "errors": 0,
+      "polish": false
+    }
+  ],
+  "dataFile": "specs/krate-demo-phase18/evidence/acceptance-seraphis.json",
+  "manualUrl": "https://krateaudio.com/seraphis/manual.html",
+  "runConfigurationSha256": "f695c60f9f93829de203c45cf84200b69f017e38862b4b76f606351981617091",
+  "finishedAt": "2026-12-27T10:46:02.134Z",
+  "confirmation": {
+    "demoSha256": "cd3de6a28528a1f64c209155077eaff564ecf796e3485c5b81eb8970715aab47",
+    "at": "2026-12-27T10:47:06.883Z"
+  }
+}

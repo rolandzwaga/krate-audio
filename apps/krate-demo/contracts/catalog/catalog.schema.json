@@ -1,0 +1,153 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:krate-demo:catalog:v1",
+  "title": "Krate Demo authoring catalog, schemaVersion 1",
+  "description": "The catalog.json of an authoring pack (specs/krate-demo-phase8/spec.md FR-010 to FR-015; plan PD5). Every object is closed and every top-level member is required but pronunciation (Krate Demo Phase 14, FR-040: absent when the snapshot has no list) and elements, highlightStyles and maxHighlights (Krate Demo Phase 12, FR-030: from the stored presentation schema and capabilities) and midiControllers and midiPrograms (Krate Demo Phase 25, FR-044: absent when the snapshot does not say what the plugin listens to), so no member can hold a VST parameter ID, an index, a screen coordinate, a size or a file path (FR-012). The snapshot, pluginBuild and limits members reuse the validation report's definitions, the authoring lists the authoring view's.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "generatedBy", "formatVersion", "snapshot", "pluginBuild", "plugin", "parameters", "pages",
+    "features", "presets", "scenarioHints", "patterns", "actions", "midiEventTypes", "limits"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "generatedBy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "version"],
+      "properties": {
+        "name": { "const": "krate-demo" },
+        "version": { "type": "string", "minLength": 1 }
+      }
+    },
+    "formatVersion": { "const": 1 },
+    "snapshot": { "$ref": "urn:krate-demo:validation-report:v1#/properties/snapshot" },
+    "pluginBuild": { "$ref": "urn:krate-demo:validation-report:v1#/properties/pluginBuild" },
+    "plugin": { "$ref": "urn:krate-demo:plugin-metadata:v1:authoring-view#/properties/plugin" },
+    "parameters": { "$ref": "urn:krate-demo:plugin-metadata:v1:authoring-view#/properties/parameters" },
+    "pages": { "$ref": "urn:krate-demo:plugin-metadata:v1:authoring-view#/properties/pages" },
+    "features": { "$ref": "urn:krate-demo:plugin-metadata:v1:authoring-view#/properties/features" },
+    "presets": { "$ref": "urn:krate-demo:plugin-metadata:v1:authoring-view#/properties/presets" },
+    "scenarioHints": { "$ref": "urn:krate-demo:plugin-metadata:v1:authoring-view#/properties/scenarioHints" },
+    "patterns": { "$ref": "urn:krate-demo:plugin-metadata:v1:authoring-view#/properties/patterns" },
+    "pronunciation": { "$ref": "urn:krate-demo:plugin-metadata:v1:authoring-view#/properties/pronunciation" },
+    "elements": { "type": "array", "maxItems": 4096, "items": { "$ref": "#/$defs/element" } },
+    "highlightStyles": {
+      "type": "array",
+      "maxItems": 16,
+      "uniqueItems": true,
+      "items": { "$ref": "urn:krate-demo:presentation:v1:common#/$defs/segmentId" }
+    },
+    "maxHighlights": { "type": "integer", "minimum": 1, "maximum": 32 },
+    "actions": { "type": "array", "minItems": 1, "maxItems": 64, "items": { "$ref": "#/$defs/action" } },
+    "midiEventTypes": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["supported", "unsupported"],
+      "properties": {
+        "supported": { "$ref": "#/$defs/midiEventTypeList" },
+        "unsupported": { "$ref": "#/$defs/midiEventTypeList" }
+      }
+    },
+    "midiControllers": {
+      "description": "The controllers the MIDI actions can move, one entry per group of channels that move one parameter. A controller that moves a parameter of the catalog is left out: set_parameter changes that parameter. target numbers the parameters, so two entries with one number move the same one.",
+      "type": "array",
+      "maxItems": 2080,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["type", "name", "channels", "default", "target"],
+        "properties": {
+          "type": { "enum": ["controlChange", "pitchBend", "channelPressure"] },
+          "controller": { "type": "integer", "minimum": 0, "maximum": 127 },
+          "name": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "channels": { "$ref": "#/$defs/midiChannels" },
+          "default": { "type": "integer", "minimum": 0, "maximum": 16383 },
+          "target": { "type": "integer", "minimum": 1 }
+        }
+      }
+    },
+    "midiPrograms": {
+      "description": "The plugin's programs, one entry per group of channels. parameterId is there only when the program parameter is a parameter of the catalog.",
+      "type": "array",
+      "maxItems": 16,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["channels", "count"],
+        "properties": {
+          "channels": { "$ref": "#/$defs/midiChannels" },
+          "count": { "type": "integer", "minimum": 2 },
+          "parameterId": { "$ref": "urn:krate-demo:presentation:v1:common#/$defs/elementId" }
+        }
+      }
+    },
+    "limits": { "$ref": "urn:krate-demo:validation-report:v1#/properties/limits" }
+  },
+  "$defs": {
+    "element": {
+      "description": "One element of the plugin's presentation schema as an author names it: name is the schema's label, relatedParameters is always written, and the schema's tags are left out.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "type", "name", "actions", "relatedParameters"],
+      "properties": {
+        "id": { "$ref": "urn:krate-demo:presentation:v1:common#/$defs/elementId" },
+        "type": { "$ref": "urn:krate-demo:presentation:v1:common#/$defs/elementType" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "description": { "type": "string", "maxLength": 512 },
+        "parent": { "$ref": "urn:krate-demo:presentation:v1:common#/$defs/elementId" },
+        "actions": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "urn:krate-demo:presentation:v1:common#/$defs/actionType" }
+        },
+        "relatedParameters": {
+          "type": "array",
+          "maxItems": 16,
+          "items": { "$ref": "urn:krate-demo:presentation:v1:common#/$defs/elementId" }
+        },
+        "default": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "selected": { "type": "boolean" },
+            "expanded": { "type": "boolean" }
+          }
+        },
+        "coveredWhileExpanded": {
+          "description": "The panels that hide this element, and what is inside it, while one of them is expanded (Krate Demo Phase 18, FR-015). Absent when none does.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "uniqueItems": true,
+          "items": { "$ref": "urn:krate-demo:presentation:v1:common#/$defs/elementId" }
+        }
+      }
+    },
+    "action": {
+      "description": "One action kind of the demo file: its type, its action where the kind has one, its timing class (null for wait) and whether the host supports it.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "timingClass", "supported"],
+      "properties": {
+        "type": {
+          "enum": ["set_parameter", "sweep_parameter", "wait", "midi", "load_preset", "select_page", "presentation",
+            "capture_marker"]
+        },
+        "action": { "type": "string", "pattern": "^[a-z][a-z_]*$" },
+        "timingClass": { "enum": ["fixed", "must_complete", "concurrent", "delayable", null] },
+        "supported": { "type": "boolean" }
+      }
+    },
+    "midiChannels": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 16,
+      "uniqueItems": true,
+      "items": { "type": "integer", "minimum": 0, "maximum": 15 }
+    },
+    "midiEventTypeList": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "enum": ["noteOn", "noteOff", "controlChange", "pitchBend"] }
+    }
+  }
+}

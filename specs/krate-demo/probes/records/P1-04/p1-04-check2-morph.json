@@ -1,0 +1,35 @@
+{
+  "analysis": "p1-04-check2-morph",
+  "entry": "P1-04",
+  "inputs": [
+    "specs/krate-demo/probes/records/P1-04/p1-04-render-morph-with/result.json",
+    "specs/krate-demo/probes/records/P1-04/p1-04-render-morph-without/result.json"
+  ],
+  "changeOffset": 48000,
+  "with": {
+    "label": "schedule",
+    "wavPath": "F:/tmp/krate-demo-probes/P1-04/render-morph-with.wav",
+    "baseSample": 96000,
+    "entries": 4
+  },
+  "without": {
+    "label": "schedule",
+    "wavPath": "F:/tmp/krate-demo-probes/P1-04/render-morph-without.wav",
+    "baseSample": 96000,
+    "entries": 3
+  },
+  "preNullDb": ">= 300",
+  "postNullDb": 2.4503865847180286,
+  "withBase": 96000,
+  "withoutBase": 96000,
+  "verdict": "pass",
+  "bars": [
+    {
+      "sc": "SC-010",
+      "name": "render pair judged (pre and post null depth, verdict)",
+      "pass": true,
+      "detail": "pre >= 300, post 2.4503865847180286, pass"
+    }
+  ],
+  "pass": true
+}

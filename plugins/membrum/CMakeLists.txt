@@ -165,6 +165,7 @@ add_library(membrum_core STATIC
     src/processor/meters_block.h
     src/controller/controller.h
     src/controller/controller.cpp
+    src/controller/editor_views.h
     # controller split by concern (D2)
     src/controller/controller_state.cpp
     src/controller/controller_view_sync.cpp

@@ -1,0 +1,68 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "profundum",
+  "pluginVersion": "1.1.3.1",
+  "title": "Hold a note with the pedal",
+  "targetDurationMs": 5000,
+  "segments": [
+    {
+      "id": "pedal_hold",
+      "title": "Hold a note with the pedal",
+      "purpose": "Let a short low C sound on until the sustain pedal is lifted.",
+      "documentationReferences": [
+        {
+          "manual": "performance-notes"
+        }
+      ],
+      "startTimeMs": 0,
+      "actions": [
+        {
+          "type": "midi",
+          "action": "sustain_pedal",
+          "down": true
+        },
+        {
+          "type": "wait",
+          "durationMs": 200
+        },
+        {
+          "type": "midi",
+          "action": "play_note",
+          "note": 36,
+          "velocity": 100,
+          "durationMs": 400
+        },
+        {
+          "type": "wait",
+          "durationMs": 2300
+        },
+        {
+          "type": "midi",
+          "action": "sustain_pedal",
+          "down": false
+        },
+        {
+          "type": "wait",
+          "durationMs": 2500
+        }
+      ],
+      "narrationSegmentId": "pedal_hold_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "pedal_hold_voice",
+      "demoSegmentId": "pedal_hold",
+      "text": "The key is up, but the pedal holds the note until it is lifted.",
+      "estimatedDurationMs": 3500,
+      "references": [
+        {
+          "catalog": "amp.release"
+        },
+        {
+          "manual": "performance-notes"
+        }
+      ]
+    }
+  ]
+}

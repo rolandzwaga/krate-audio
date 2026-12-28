@@ -1,0 +1,14 @@
+krate-demo validation report: VALID (0 errors, 0 warnings, 0 review items)
+demo.json sha256 53390441c3262dbb990513ed118ed0195f980c7a7ec698ebcb7c4a7c150ed653 (1944 bytes)
+snapshot sha256 hash-of-the-snapshot: plugin seraphis 1.1.3.1; plugin build 1.1.3.1, bundle sha256 hash-of-the-bundle
+run configuration 48000 Hz, block 256, stereo
+
+Not checked: plugin_has_no_audio_output, plugin_has_no_event_input, release_tail
+
+Outline
+segment sweep_gravity "Sweep Gravity": starts 0 ms, lasts 9500 ms
+  purpose: Move the Gravity macro from air to stone and back while middle C holds; it is set to air, and the envelope shortened, off camera.
+  0 ms to 7500 ms  midi play_note  /segments/0/actions/0
+  0 ms  wait  /segments/0/actions/1
+  1000 ms to 7000 ms  sweep_parameter  /segments/0/actions/2
+  1000 ms  wait  /segments/0/actions/3

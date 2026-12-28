@@ -1,0 +1,149 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:krate-demo:host-protocol:v1:plugin-listParameters",
+  "$comment": "plugin.listParameters (FR-030, DS13): every dump entry; value strings only for 1 <= stepCount <= 256. Plan specs/krate-demo-phase5/plan.md section 3.5.",
+  "$defs": {
+    "request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["jsonrpc", "protocol", "id", "method", "params"],
+      "properties": {
+        "jsonrpc": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/jsonrpc" },
+        "protocol": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/protocol" },
+        "id": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/requestId" },
+        "method": { "const": "plugin.listParameters" },
+        "params": { "type": "object", "additionalProperties": false }
+      }
+    },
+    "response": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["jsonrpc", "protocol", "id", "result"],
+      "properties": {
+        "jsonrpc": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/jsonrpc" },
+        "protocol": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/protocol" },
+        "id": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/requestId" },
+        "result": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["parameters"],
+          "properties": {
+            "parameters": { "type": "array", "items": { "$ref": "#/$defs/parameter" } },
+            "midi": { "$ref": "#/$defs/midi" }
+          }
+        }
+      }
+    },
+    "midi": {
+      "$comment": "The controllers and programs the plugin maps to a parameter (specs/krate-demo-phase25/spec.md FR-011; plan.md section 4.2). Two empty lists: it maps none. Optional: a host built before Phase 25 omits it.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["controllers", "programs"],
+      "properties": {
+        "controllers": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              { "$ref": "#/$defs/mappedControlChange" },
+              { "$ref": "#/$defs/mappedPitchBend" },
+              { "$ref": "#/$defs/mappedChannelPressure" }
+            ]
+          }
+        },
+        "programs": { "type": "array", "items": { "$ref": "#/$defs/mappedProgram" } }
+      }
+    },
+    "mappedControlChange": {
+      "$comment": "default: the parameter's default value as a MIDI number.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "controller", "channel", "id", "default"],
+      "properties": {
+        "kind": { "const": "controlChange" },
+        "controller": { "type": "integer", "minimum": 0, "maximum": 127 },
+        "channel": { "type": "integer", "minimum": 0, "maximum": 15 },
+        "id": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/paramId" },
+        "default": { "type": "integer", "minimum": 0, "maximum": 127 }
+      }
+    },
+    "mappedPitchBend": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "channel", "id", "default"],
+      "properties": {
+        "kind": { "const": "pitchBend" },
+        "channel": { "type": "integer", "minimum": 0, "maximum": 15 },
+        "id": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/paramId" },
+        "default": { "type": "integer", "minimum": 0, "maximum": 16383 }
+      }
+    },
+    "mappedChannelPressure": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "channel", "id", "default"],
+      "properties": {
+        "kind": { "const": "channelPressure" },
+        "channel": { "type": "integer", "minimum": 0, "maximum": 15 },
+        "id": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/paramId" },
+        "default": { "type": "integer", "minimum": 0, "maximum": 127 }
+      }
+    },
+    "mappedProgram": {
+      "$comment": "count: the programs of the parameter, its stepCount + 1.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["channel", "id", "count"],
+      "properties": {
+        "channel": { "type": "integer", "minimum": 0, "maximum": 15 },
+        "id": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/paramId" },
+        "count": { "type": "integer", "minimum": 2 }
+      }
+    },
+    "parameter": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "index",
+        "id",
+        "title",
+        "shortTitle",
+        "units",
+        "stepCount",
+        "defaultNormalizedValue",
+        "unitId",
+        "flags",
+        "canAutomate",
+        "isReadOnly",
+        "isWrapAround",
+        "isList",
+        "isHidden",
+        "isProgramChange",
+        "isBypass",
+        "value",
+        "valueString"
+      ],
+      "properties": {
+        "index": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/count" },
+        "id": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/paramId" },
+        "title": { "type": "string" },
+        "shortTitle": { "type": "string" },
+        "units": { "type": "string" },
+        "stepCount": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/count" },
+        "defaultNormalizedValue": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/normalizedValue" },
+        "unitId": { "type": "integer" },
+        "flags": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/count" },
+        "canAutomate": { "type": "boolean" },
+        "isReadOnly": { "type": "boolean" },
+        "isWrapAround": { "type": "boolean" },
+        "isList": { "type": "boolean" },
+        "isHidden": { "type": "boolean" },
+        "isProgramChange": { "type": "boolean" },
+        "isBypass": { "type": "boolean" },
+        "value": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/normalizedValue" },
+        "valueString": { "type": "string" },
+        "valueStrings": { "type": "array", "items": { "type": "string" }, "minItems": 2, "maxItems": 257 },
+        "valueStringsOmitted": { "type": "boolean", "const": true }
+      }
+    }
+  }
+}

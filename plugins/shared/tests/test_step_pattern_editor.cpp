@@ -18,7 +18,7 @@ using namespace VSTGUI;
 using Catch::Approx;
 
 // Helper: create a default 500x200 editor at position (0,0)
-static StepPatternEditor makeEditor(int numSteps = 16) {
+StepPatternEditor makeEditor(int numSteps = 16) {
     StepPatternEditor editor(CRect(0, 0, 500, 200), nullptr, -1);
     editor.setNumSteps(numSteps);
     return editor;

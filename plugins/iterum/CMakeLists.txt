@@ -33,7 +33,8 @@ krate_plugin_core(iterum_core
     src/controller/custom_views.cpp
     src/controller/delay_time_sync_controller.h
     src/controller/delay_time_sync_controller.cpp
-    src/controller/visibility_controller.h
+    src/controller/editor_views.h
+    src/controller/visibility_rules.h
 
     # Shared
     src/plugin_ids.h

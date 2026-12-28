@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "profundum",
+  "pluginVersion": "1.1.3.1",
+  "title": "Open the Anchor Waveform menu",
+  "targetDurationMs": 4000,
+  "segments": [
+    {
+      "id": "waveform_menu",
+      "title": "The Anchor Waveform menu",
+      "purpose": "Open the menu with the waveforms of the Anchor.",
+      "documentationReferences": [
+        {
+          "catalog": "anchor.waveform"
+        }
+      ],
+      "startTimeMs": 0,
+      "actions": [
+        {
+          "type": "presentation",
+          "action": "open",
+          "elementId": "the_anchor.anchor_waveform"
+        },
+        {
+          "type": "wait",
+          "durationMs": 4000
+        }
+      ],
+      "narrationSegmentId": "waveform_menu_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "waveform_menu_voice",
+      "demoSegmentId": "waveform_menu",
+      "text": "This menu holds the five waveforms of the Anchor.",
+      "estimatedDurationMs": 3000,
+      "references": [
+        {
+          "catalog": "anchor.waveform"
+        },
+        {
+          "manual": "the-anchor"
+        }
+      ]
+    }
+  ]
+}

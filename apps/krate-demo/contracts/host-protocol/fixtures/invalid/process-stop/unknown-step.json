@@ -1,0 +1,17 @@
+{
+  "$target": "response",
+  "$rejectedAt": "/result/steps/0/step",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "id": 1,
+  "result": {
+    "steps": [{ "step": "flush", "thread": "audio" }],
+    "tailBlocks": 0,
+    "blocks": 0,
+    "frames": 0,
+    "wavFrames": 0,
+    "wavRingOverflows": 0,
+    "mirrorOverflows": 0,
+    "releasedNotes": []
+  }
+}

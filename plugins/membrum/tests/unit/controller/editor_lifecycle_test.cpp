@@ -9,6 +9,7 @@
 #include <editor_lifecycle_harness.h>
 #include <shared_editor_views_probe.h>
 #include <editor_zoom_probe.h>
+#include <preset_browser_probe.h>
 
 #include "controller/controller.h"
 #include "plugin_ids.h"
@@ -84,7 +85,7 @@ TEST_CASE("Membrum_EditorZoom", "[membrum][controller][ui][zoom]")
 
 // The selected-pad panel is a UIViewSwitchContainer: every Simple/Advanced toggle (kUiModeId, from the host, from
 // automation or from the template's own mode button) destroys one template and builds the other, and
-// Controller::viewWillDelete must null every cached raw pointer into the destroyed one. Nothing else in the gated
+// every ViewSlot of the window that pointed into the destroyed one must be empty then. Nothing else in the gated
 // suite swaps the template while an editor frame exists (the only other live swap is the hidden screenshot case).
 // The pass condition is that nothing crashes; ASan / valgrind give it teeth.
 TEST_CASE("Membrum editor survives Simple/Advanced toggles while open",
@@ -179,6 +180,24 @@ TEST_CASE("Membrum editor survives Simple/Advanced toggles while open",
     view->removed();
     view->release();
     REQUIRE(controller->terminate() == Steinberg::kResultOk);
+}
+
+// Two editor windows on one instance: each window's Presets button opens the overlay in that window, after one
+// press, and keeps working when the other window closes. tools/lint-plugin-editor-baseline.js requires this call.
+TEST_CASE("Membrum_PresetBrowserPerEditor", "[membrum][controller][ui][preset-browser]")
+{
+    ::Membrum::Controller controller;
+    REQUIRE(controller.initialize(nullptr) == Steinberg::kResultOk);
+
+    Krate::TestSupport::checkPresetBrowserPerEditor(
+        controller, std::string(MEMBRUM_RESOURCES_DIR) + "/editor.uidesc",
+        {.templateName = "EditorDefault", .presetsTitle = "Browse", .presetsButtons = 2,
+         .usePresetDirs = [&controller](const std::filesystem::path& user, const std::filesystem::path& factory) {
+             controller.kitPresetManagerForTest(user, factory);
+             controller.padPresetManagerForTest(user, factory);
+         }});
+
+    controller.terminate();
 }
 
 }} // namespace KRATE_UNITY_ID

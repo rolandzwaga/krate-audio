@@ -1,0 +1,129 @@
+Krate Demo Phase 17, compliance round: the seeded negatives of FR-025 (coordinate, view tag) and FR-032 (kind), before the checks
+
+HEAD: 4ee02932418415f0d0b23b2e522cdafbf4225248
+Date: 2026-12-26
+Uncommitted: the phase's tree; new here are only the six negatives, KrateDemoFixture_FrameWalkerKinds and WalkedView::kind / ::tag.
+Build: build/krate-demo-probes, Release, target krate_demo_fixture_tests, exit 0, no warning.
+Red by assertion: exactly the six new negatives. No crash.
+
+== Interface ==
+
+$ node specs/krate-demo-phase17/evidence/test-profile.mjs build/krate-demo-probes/bin/Release/krate_demo_fixture_tests.exe "KrateDemoFixture_ConformanceNegatives_Interface"
+(exit code 42)
+Filters: "KrateDemoFixture_ConformanceNegatives_Interface"
+Randomness seeded to: 1810343866
+
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+krate_demo_fixture_tests.exe is a Catch2 v3.16.1 host application.
+Run with -? for options
+
+-------------------------------------------------------------------------------
+KrateDemoFixture_ConformanceNegatives_Interface
+  broken: a document holds a coordinate
+-------------------------------------------------------------------------------
+F:\projects\iterum\apps\krate-demo\fixture-plugin\tests\fixture_conformance_support.cpp(948)
+...............................................................................
+
+F:\projects\iterum\apps\krate-demo\fixture-plugin\tests\fixture_conformance_support.cpp(962): FAILED:
+  CHECK( found )
+with expansion:
+  false
+with message:
+  expected bounds.forbidden_text [], found:
+  no finding
+
+-------------------------------------------------------------------------------
+KrateDemoFixture_ConformanceNegatives_Interface
+  broken: a document holds a view tag
+-------------------------------------------------------------------------------
+F:\projects\iterum\apps\krate-demo\fixture-plugin\tests\fixture_conformance_support.cpp(948)
+...............................................................................
+
+F:\projects\iterum\apps\krate-demo\fixture-plugin\tests\fixture_conformance_support.cpp(962): FAILED:
+  CHECK( found )
+with expansion:
+  false
+with message:
+  expected bounds.forbidden_text [], found:
+  no finding
+
+===============================================================================
+test cases:   1 |   0 passed | 1 failed
+assertions: 105 | 103 passed | 2 failed
+
+
+== Schema ==
+
+$ node specs/krate-demo-phase17/evidence/test-profile.mjs build/krate-demo-probes/bin/Release/krate_demo_fixture_tests.exe "KrateDemoFixture_ConformanceNegatives_Schema"
+(exit code 42)
+Filters: "KrateDemoFixture_ConformanceNegatives_Schema"
+Randomness seeded to: 2943494235
+
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+krate_demo_fixture_tests.exe is a Catch2 v3.16.1 host application.
+Run with -? for options
+
+-------------------------------------------------------------------------------
+KrateDemoFixture_ConformanceNegatives_Schema
+  broken: a slider is declared as a section
+-------------------------------------------------------------------------------
+F:\projects\iterum\apps\krate-demo\fixture-plugin\tests\fixture_conformance_support.cpp(948)
+...............................................................................
+
+F:\projects\iterum\apps\krate-demo\fixture-plugin\tests\fixture_conformance_support.cpp(962): FAILED:
+  CHECK( found )
+with expansion:
+  false
+with message:
+  expected schema.element_shown [controls.gain_control], found:
+  no finding
+
+-------------------------------------------------------------------------------
+KrateDemoFixture_ConformanceNegatives_Schema
+  broken: an option menu is declared as a control
+-------------------------------------------------------------------------------
+F:\projects\iterum\apps\krate-demo\fixture-plugin\tests\fixture_conformance_support.cpp(948)
+...............................................................................
+
+F:\projects\iterum\apps\krate-demo\fixture-plugin\tests\fixture_conformance_support.cpp(962): FAILED:
+  CHECK( found )
+with expansion:
+  false
+with message:
+  expected schema.element_shown [controls.gain_control], found:
+  no finding
+
+-------------------------------------------------------------------------------
+KrateDemoFixture_ConformanceNegatives_Schema
+  broken: a plain text is declared as a control
+-------------------------------------------------------------------------------
+F:\projects\iterum\apps\krate-demo\fixture-plugin\tests\fixture_conformance_support.cpp(948)
+...............................................................................
+
+F:\projects\iterum\apps\krate-demo\fixture-plugin\tests\fixture_conformance_support.cpp(962): FAILED:
+  CHECK( found )
+with expansion:
+  false
+with message:
+  expected schema.element_shown [controls.gain_control], found:
+  no finding
+
+-------------------------------------------------------------------------------
+KrateDemoFixture_ConformanceNegatives_Schema
+  broken: a view that does not scroll is declared as a scroll container
+-------------------------------------------------------------------------------
+F:\projects\iterum\apps\krate-demo\fixture-plugin\tests\fixture_conformance_support.cpp(948)
+...............................................................................
+
+F:\projects\iterum\apps\krate-demo\fixture-plugin\tests\fixture_conformance_support.cpp(962): FAILED:
+  CHECK( found )
+with expansion:
+  false
+with message:
+  expected schema.element_shown [about.scroll_area], found:
+  no finding
+
+===============================================================================
+test cases:  1 |  0 passed | 1 failed
+assertions: 84 | 80 passed | 4 failed
+

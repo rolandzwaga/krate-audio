@@ -137,6 +137,10 @@ public:
         pasteCallback_ = std::move(paste);
     }
 
+    /// For tests: what the entries of the right-click menu call. Paste only while isPasteEnabled(), as the menu does.
+    [[nodiscard]] const CopyCallback& copyCallbackForTest() const { return copyCallback_; }
+    [[nodiscard]] const PasteCallback& pasteCallbackForTest() const { return pasteCallback_; }
+
     void setPasteEnabled(bool enabled) { pasteEnabled_ = enabled; }
     [[nodiscard]] bool isPasteEnabled() const { return pasteEnabled_; }
 

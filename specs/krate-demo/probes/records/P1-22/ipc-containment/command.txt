@@ -1,0 +1,1 @@
+node apps/krate-demo/probes/ipc/ipc-probe.mjs --mode containment --record F:\projects\iterum\specs\krate-demo\probes\records\P1-22\ipc-containment\ipc-probe

@@ -1,0 +1,15 @@
+krate-demo validation report: VALID (0 errors, 0 warnings, 0 review items)
+demo.json sha256 14bd1ca103421d28a63a4138b145d9014440bd4965e47558424e95eb215b9b92 (1721 bytes)
+snapshot sha256 hash-of-the-snapshot: plugin seraphis 1.1.3.1; plugin build 1.1.3.1, bundle sha256 hash-of-the-bundle
+run configuration 48000 Hz, block 256, stereo
+
+Not checked: plugin_has_no_audio_output, plugin_has_no_event_input, release_tail
+
+Outline
+segment life_env_page "The Life/Env page": starts 0 ms, lasts 6000 ms
+  purpose: With the drawer open on its Cloud page, select the Life/Env tab and point at Env Release.
+  0 ms  wait  /segments/0/actions/0
+  1000 ms  presentation select  /segments/0/actions/1
+  1000 ms  wait  /segments/0/actions/2
+  1500 ms  presentation highlight  /segments/0/actions/3
+  1500 ms  wait  /segments/0/actions/4

@@ -1,0 +1,11 @@
+{
+  "$target": "error",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "id": 1,
+  "error": {
+    "code": -32602,
+    "message": "entry 1 has no transition",
+    "data": { "path": "/params/entries/1" }
+  }
+}

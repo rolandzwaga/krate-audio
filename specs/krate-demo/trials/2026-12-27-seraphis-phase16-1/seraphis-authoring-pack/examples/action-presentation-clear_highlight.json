@@ -1,0 +1,77 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "seraphis",
+  "pluginVersion": "1.1.3.1",
+  "title": "Point at Resonance, then at Damping",
+  "targetDurationMs": 7000,
+  "segments": [
+    {
+      "id": "resonance_then_damping",
+      "title": "Resonance and Damping",
+      "purpose": "Start with the drawer open on the Body page, highlight Body Resonance, clear that highlight and highlight Body Damping instead.",
+      "documentationReferences": [
+        {
+          "catalog": "body.resonance"
+        },
+        {
+          "catalog": "body.damping"
+        }
+      ],
+      "startTimeMs": 0,
+      "entry": {
+        "pageId": "page.body",
+        "panels": [
+          {
+            "elementId": "drawer",
+            "expanded": true
+          }
+        ]
+      },
+      "actions": [
+        {
+          "type": "presentation",
+          "action": "highlight",
+          "elementId": "body.body_resonance"
+        },
+        {
+          "type": "wait",
+          "durationMs": 3500
+        },
+        {
+          "type": "presentation",
+          "action": "clear_highlight",
+          "elementId": "body.body_resonance"
+        },
+        {
+          "type": "presentation",
+          "action": "highlight",
+          "elementId": "body.body_damping"
+        },
+        {
+          "type": "wait",
+          "durationMs": 3500
+        }
+      ],
+      "narrationSegmentId": "resonance_then_damping_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "resonance_then_damping_voice",
+      "demoSegmentId": "resonance_then_damping",
+      "text": "Resonance sets how long and how strongly the body rings. Damping makes it darker and shorter.",
+      "estimatedDurationMs": 6000,
+      "references": [
+        {
+          "catalog": "body.resonance"
+        },
+        {
+          "catalog": "body.damping"
+        },
+        {
+          "manual": "the-drawer-body-tab"
+        }
+      ]
+    }
+  ]
+}

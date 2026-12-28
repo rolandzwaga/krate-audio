@@ -4,7 +4,7 @@
 // Spec 142 (Gradus Piano-Roll Step Sequencer), Phase 6.
 //
 // Single source of truth for which controls must be visually disabled when
-// Source = Sequencer (FR-036). The controller's syncViewsFromParams reads
+// Source = Sequencer (FR-036). The controller's dimForSource reads
 // this list to apply setMouseEnabled(false) + setAlphaValue(0.4f) to each
 // control's view, and the visibility tests read the same list to assert
 // coverage of every FR-022 audio-thread-inert parameter.

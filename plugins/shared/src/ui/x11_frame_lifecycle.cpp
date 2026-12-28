@@ -20,6 +20,7 @@ struct X11Frames {
 };
 
 X11Frames& x11Frames() {
+    // editor-window-ok: the X11 connection is one per module
     static X11Frames frames;
     return frames;
 }

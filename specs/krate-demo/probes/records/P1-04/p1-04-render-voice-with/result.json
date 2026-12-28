@@ -1,0 +1,258 @@
+{
+  "job": "p1-04-render-voice-with",
+  "entry": "P1-04",
+  "kind": "steps",
+  "stepFile": "p1-04-render-pair-voice.json",
+  "variant": "with",
+  "mode": null,
+  "command": "node apps/krate-demo/probes/driver/probe-driver.mjs --steps apps/krate-demo/probes/host-spike/steps/p1-04-render-pair-voice.json --record P1-04 --variant with --out F:\\tmp\\krate-demo-probes\\P1-04\\p1-04-render-voice-with --exe F:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host_spike.exe",
+  "exitCode": 0,
+  "timedOut": false,
+  "wallNsProvisional": "35503528300",
+  "childOutputTail": [
+    "P1-04: ok (exit 0)"
+  ],
+  "fr013": {
+    "outcome": "identical",
+    "processesBefore": [],
+    "processesAfter": [],
+    "listings": [
+      "listings-before.json",
+      "listings-after.json"
+    ]
+  },
+  "appData": [
+    "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-yMdoS7\\krate-demo-appdata-5SrTxw\\appdata"
+  ],
+  "checkRemoved": true,
+  "probeRoots": [
+    {
+      "probeRoot": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-yMdoS7\\krate-demo-appdata-5SrTxw",
+      "appData": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-yMdoS7\\krate-demo-appdata-5SrTxw\\appdata",
+      "removedBySpike": true,
+      "removedByLauncher": false,
+      "checkRemoved": true,
+      "spikeOwnsRemoval": true
+    }
+  ],
+  "jobTempLeftovers": [],
+  "mediaDir": "F:\\tmp\\krate-demo-probes\\P1-04\\p1-04-render-voice-with",
+  "media": [
+    {
+      "path": "F:\\tmp\\krate-demo-probes\\P1-04\\p1-04-render-voice-with\\child-stderr.txt",
+      "size": 0,
+      "mtime": "2026-12-15T11:52:31.082Z",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "F:\\tmp\\krate-demo-probes\\P1-04\\p1-04-render-voice-with\\child-stdout.txt",
+      "size": 19,
+      "mtime": "2026-12-15T11:52:31.082Z",
+      "sha256": "db7c3790d3818ed502ffb06d2f1165e5276733dccfe8a8d2b0b93a14ce0b462f"
+    },
+    {
+      "path": "F:\\tmp\\krate-demo-probes\\P1-04\\p1-04-render-voice-with\\command.txt",
+      "size": 326,
+      "mtime": "2026-12-15T11:51:55.648Z",
+      "sha256": "a30b61c8e83f6d01e2665d450091b03529d5cdc6a9b2af52739891af8cabbb48"
+    },
+    {
+      "path": "F:\\tmp\\krate-demo-probes\\P1-04\\p1-04-render-voice-with\\driver-log.jsonl",
+      "size": 20349,
+      "mtime": "2026-12-15T11:52:01.069Z",
+      "sha256": "5b0da448f6afb5594d391f05a06ce124172e25aff6f6633e43e8d2769b2a69f1"
+    },
+    {
+      "path": "F:\\tmp\\krate-demo-probes\\P1-04\\p1-04-render-voice-with\\run.json",
+      "size": 8952,
+      "mtime": "2026-12-15T11:52:01.079Z",
+      "sha256": "b8638bcaf34552880fb33fbdf024880df1b1e9937df282073843857586737228"
+    },
+    {
+      "path": "F:\\tmp\\krate-demo-probes\\P1-04\\p1-04-render-voice-with\\spike-log.jsonl",
+      "size": 271122,
+      "mtime": "2026-12-15T11:52:01.068Z",
+      "sha256": "aad0c89ac821806a8e60d9f47c74e8bdc3147e1b2e023bc61b98cdd2f0502ad6"
+    },
+    {
+      "path": "F:\\tmp\\krate-demo-probes\\P1-04\\p1-04-render-voice-with\\spike-stderr.txt",
+      "size": 0,
+      "mtime": "2026-12-15T11:51:55.667Z",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "F:/tmp/krate-demo-probes/P1-04/render-voice-with.wav",
+      "size": 1949754,
+      "mtime": "2026-12-15T11:52:00.995Z",
+      "sha256": "c4c1dc438e35138df460619e4a9479f75cbc54c230284717c6ed175ed9169aef"
+    }
+  ],
+  "analysis": {
+    "driverRun": {
+      "ok": true,
+      "exitCode": 0,
+      "error": null,
+      "strayStdoutBytes": 0,
+      "probeRootRemoved": true,
+      "kills": [],
+      "wavMayBeTruncated": false
+    },
+    "callCount": 52,
+    "renders": [
+      {
+        "label": "schedule",
+        "wavPath": "F:/tmp/krate-demo-probes/P1-04/render-voice-with.wav",
+        "baseSample": 96000,
+        "entries": 8
+      }
+    ],
+    "applied": {
+      "lines": 8,
+      "scheduledNotApplied": 0,
+      "recordsDropped": []
+    },
+    "stopSteps": [
+      {
+        "block": 949,
+        "by": "audio",
+        "event": "stop_step",
+        "name": "note_offs",
+        "noteOffs": 0,
+        "ns": "459365744093000",
+        "step": 1,
+        "thread": "ui",
+        "tid": 50092
+      },
+      {
+        "blocks": 952,
+        "by": "audio",
+        "event": "stop_step",
+        "extraBlocks": 2,
+        "lastBlock": 951,
+        "name": "extra_blocks",
+        "ns": "459365744112700",
+        "step": 2,
+        "thread": "ui",
+        "tid": 50092
+      },
+      {
+        "blocks": 952,
+        "by": "writer",
+        "event": "stop_step",
+        "frames": 243712,
+        "graceful": true,
+        "name": "wav_closed",
+        "ns": "459365745621400",
+        "step": 3,
+        "thread": "writer",
+        "tid": 67340
+      },
+      {
+        "by": "ui",
+        "event": "stop_step",
+        "name": "deactivate",
+        "ns": "459365745800200",
+        "setActive": 0,
+        "setProcessing": -2147467263,
+        "step": 4,
+        "thread": "ui",
+        "tid": 50092
+      },
+      {
+        "detail": "ns is when the call returned; the loop logs each step with its own thread",
+        "event": "stop_step",
+        "name": "note_offs",
+        "ns": "459365746178100",
+        "requestedNs": "459365723884300",
+        "step": 1,
+        "thread": "ui",
+        "tid": 50092,
+        "via": "ProcessLoop::requestNoteOffsAndStop"
+      },
+      {
+        "detail": "ns is when the call returned; the loop logs each step with its own thread",
+        "event": "stop_step",
+        "name": "two_blocks",
+        "ns": "459365746190400",
+        "requestedNs": "459365723884300",
+        "step": 2,
+        "thread": "ui",
+        "tid": 50092,
+        "via": "ProcessLoop::requestNoteOffsAndStop"
+      },
+      {
+        "detail": "ns is when the call returned; the loop logs each step with its own thread",
+        "event": "stop_step",
+        "name": "wav_closed",
+        "ns": "459365746200100",
+        "requestedNs": "459365723884300",
+        "step": 3,
+        "thread": "ui",
+        "tid": 50092,
+        "via": "ProcessLoop::requestNoteOffsAndStop",
+        "wavPath": "F:/tmp/krate-demo-probes/P1-04/render-voice-with.wav"
+      },
+      {
+        "detail": "ns is when the call returned; the loop logs each step with its own thread",
+        "event": "stop_step",
+        "name": "processing_off_inactive",
+        "ns": "459365746208400",
+        "requestedNs": "459365723884300",
+        "step": 4,
+        "thread": "ui",
+        "tid": 50092,
+        "via": "ProcessLoop::requestNoteOffsAndStop"
+      },
+      {
+        "event": "stop_step",
+        "name": "editor_closed",
+        "ns": "459365746217600",
+        "skipped": "editor not open",
+        "step": 5,
+        "thread": "ui",
+        "tid": 50092
+      },
+      {
+        "event": "stop_step",
+        "name": "plug_provider_released",
+        "ns": "459365817970300",
+        "step": 6,
+        "thread": "ui",
+        "tid": 50092
+      }
+    ],
+    "stateTransfers": [
+      {
+        "bytes": 626,
+        "event": "state_transfer",
+        "ns": "459360501154000",
+        "thread": "ui",
+        "tid": 50092,
+        "tresult": 0,
+        "where": "FR-020 step 2 (after initialize)"
+      }
+    ],
+    "runFailedLines": []
+  },
+  "bars": [
+    {
+      "sc": "SC-010",
+      "name": "driver run completed (exit 0, run.json ok)",
+      "pass": true,
+      "detail": "exit 0"
+    },
+    {
+      "sc": "SC-017",
+      "name": "FR-013 listings: identical, or inconclusive with a Krate module process",
+      "pass": true,
+      "detail": "identical"
+    },
+    {
+      "sc": "SC-017",
+      "name": "every probe root gone after the run",
+      "pass": true,
+      "detail": "krate-demo-appdata-5SrTxw: removed by the spike"
+    }
+  ],
+  "pass": true
+}

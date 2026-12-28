@@ -1,0 +1,20 @@
+{
+  "head": "bae5a83d84c898da21e78ec0da6b2ba68df7f113",
+  "binaries": [
+    {
+      "label": "Profundum.vst3 binary",
+      "path": "build/krate-demo-probes/VST3/Release/Profundum.vst3/Contents/x86_64-win/Profundum.vst3",
+      "sha256": "cfd5e5202b0e85310a581bbad8eb7a36388e1e00b76f5641803dbda3e805f156"
+    },
+    {
+      "label": "krate_demo_host.exe",
+      "path": "build/krate-demo-probes/bin/Release/krate_demo_host.exe",
+      "sha256": "cd787de2dfbd74acd1f455869be074909e80d8fc8a45e09e0f76923fd7adebfc"
+    },
+    {
+      "label": "krate_demo_host_tests.exe",
+      "path": "build/krate-demo-probes/bin/Release/krate_demo_host_tests.exe",
+      "sha256": "679cf88dfb7f55c4bfbcf467edf43b57939503a04650e8bfb0bd5247b5ff61bf"
+    }
+  ]
+}

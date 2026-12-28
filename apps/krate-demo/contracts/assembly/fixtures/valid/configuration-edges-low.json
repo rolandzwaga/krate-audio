@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "openingTitleMs": 0,
+  "closingCardMs": 0,
+  "sectionTitleMs": 0,
+  "closingLines": [
+    "x"
+  ],
+  "drawSubtitles": false,
+  "voiceLevelDb": -24,
+  "pluginLevelDb": -24,
+  "loweringDb": 0,
+  "targetLufs": -30,
+  "truePeakDbtp": -9,
+  "output": {
+    "size": {
+      "width": 1280,
+      "height": 720
+    },
+    "frameRate": 30,
+    "codec": "h264"
+  }
+}

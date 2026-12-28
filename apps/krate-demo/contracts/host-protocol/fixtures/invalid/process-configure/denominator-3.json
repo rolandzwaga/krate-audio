@@ -1,0 +1,9 @@
+{
+  "$target": "request",
+  "$rejectedAt": "/params/timeSignature/denominator",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "id": 1,
+  "method": "process.configure",
+  "params": { "timeSignature": { "numerator": 4, "denominator": 3 } }
+}

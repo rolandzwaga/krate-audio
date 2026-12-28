@@ -18,17 +18,18 @@ namespace Gradus {
 //   lane-param order (this function, getArpLaneStepBaseParamId,
 //   getArpLaneLengthParamId):
 //       0 Vel  1 Gate  2 Pitch  3 Ratchet   4 Modifier   5 Condition  6 Chord  7 Inv  8 Delay
-//   ring / UI order (subZoneToLaneIndex, ringDataBridge_.setLane,
+//   ring / UI order (subZoneToLaneIndex, RingDataBridge::setLane,
 //   RingRenderer::isBarTypeLane, kDepthParamIds):
 //       0 Vel  1 Gate  2 Pitch  3 Modifier  4 Condition  5 Ratchet    6 Chord  7 Inv
 //
 // Anything fed a lane index by the ring renderer is in RING order and must go
 // through getRingLaneStepBaseParamId(), never getArpLaneStepBaseParamId().
-Krate::Plugins::IArpLane* Controller::getArpLane(int index) {
+Krate::Plugins::IArpLane* Controller::getArpLane(EditorWindows::Window& window, int index) {
+    const EditorViews& views = window.views;
     Krate::Plugins::IArpLane* lanes[kArpLaneCount] = {
-        velocityLane_, gateLane_, pitchLane_,
-        ratchetLane_, modifierLane_, conditionLane_,
-        chordLane_, inversionLane_, midiDelayLane_
+        views.velocityLane, views.gateLane, views.pitchLane,
+        views.ratchetLane, views.modifierLane, views.conditionLane,
+        views.chordLane, views.inversionLane, views.midiDelayLane
     };
     if (index < 0 || index >= kArpLaneCount) return nullptr;
     return lanes[index];
@@ -85,8 +86,8 @@ uint32_t Controller::getArpLaneLengthParamId(int index) {
     return kLengthIds[index];
 }
 
-void Controller::onLaneCopy(int laneIndex) {
-    auto* lane = getArpLane(laneIndex);
+void Controller::onLaneCopy(EditorWindows::Window& window, int laneIndex) {
+    auto* lane = getArpLane(window, laneIndex);
     if (!lane) return;
 
     int32_t len = lane->getActiveLength();
@@ -98,16 +99,18 @@ void Controller::onLaneCopy(int laneIndex) {
         lane->getLaneTypeId());
     clipboard_.hasData = true;
 
-    for (int i = 0; i < kArpLaneCount; ++i) {
-        auto* l = getArpLane(i);
-        if (l) l->setPasteEnabled(true);
-    }
+    windows_.forEach([](EditorWindows::Window& each) {
+        for (int i = 0; i < kArpLaneCount; ++i) {
+            if (auto* l = getArpLane(each, i))
+                l->setPasteEnabled(true);
+        }
+    });
 }
 
-void Controller::onLanePaste(int targetLaneIndex) {
+void Controller::onLanePaste(EditorWindows::Window& window, int targetLaneIndex) {
     if (!clipboard_.hasData) return;
 
-    auto* lane = getArpLane(targetLaneIndex);
+    auto* lane = getArpLane(window, targetLaneIndex);
     if (!lane) return;
 
     uint32_t stepBaseId = getArpLaneStepBaseParamId(targetLaneIndex);
@@ -142,15 +145,14 @@ void Controller::onLanePaste(int targetLaneIndex) {
     }
 }
 
-void Controller::wireCopyPasteCallbacks() {
+void Controller::wireCopyPasteCallbacks(EditorWindows::Window& window) {
     for (int i = 0; i < kArpLaneCount; ++i) {
-        auto* lane = getArpLane(i);
+        auto* lane = getArpLane(window, i);
         if (!lane) continue;
 
-        int laneIdx = i;
         lane->setCopyPasteCallbacks(
-            [this, laneIdx]() { onLaneCopy(laneIdx); },
-            [this, laneIdx]() { onLanePaste(laneIdx); }
+            [this, ref = window.ref(), i]() { if (auto* w = ref.get()) onLaneCopy(*w, i); },
+            [this, ref = window.ref(), i]() { if (auto* w = ref.get()) onLanePaste(*w, i); }
         );
         lane->setPasteEnabled(clipboard_.hasData);
     }

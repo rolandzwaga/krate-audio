@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "seq": 0,
+  "type": "run_started",
+  "at": "2026-12-19T10:00:00.000Z",
+  "mode": "full",
+  "segmentIds": [
+    "intro",
+    "filter-sweep"
+  ],
+  "dryRun": false,
+  "pid": 4242
+}

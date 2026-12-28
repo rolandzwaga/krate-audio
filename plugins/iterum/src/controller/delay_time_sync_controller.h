@@ -42,7 +42,11 @@ public:
                                const VSTGUI::UIAttributes& attrs,
                                const VSTGUI::IUIDescription* desc) override;
 
+    // Only the watched Sync toggle calls these three (syncToggle_). The VST3Editor is the toggle's main listener and
+    // hears of every press itself, so nothing is handed on to it: the host would get each edit twice.
     void valueChanged(VSTGUI::CControl* control) override;
+    void controlBeginEdit(VSTGUI::CControl* /*control*/) override {}
+    void controlEndEdit(VSTGUI::CControl* /*control*/) override {}
 
 private:
     /// Sync all time controls' displayed values with their current tag's parameter.

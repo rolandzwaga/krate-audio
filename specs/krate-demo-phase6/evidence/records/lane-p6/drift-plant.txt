@@ -1,0 +1,12 @@
+drift: parameter_added: ParamID 0 "Output Gain"
+
+{
+  "findings": [
+    {
+      "kind": "parameter_added",
+      "detail": "ParamID 0 \"Output Gain\"",
+      "vstId": 0,
+      "title": "Output Gain"
+    }
+  ]
+}

@@ -112,9 +112,10 @@ Auto-loads when working under `plugins/profundum/`. Root `CLAUDE.md` still appli
     (`IDataExchangeReceiver`) caches the newest frame on the UI thread with or without an open editor. **The spectrum
     is empty in a host with neither DataExchange nor a run loop** (for example a bare test harness); this is documented,
     not worked around.
-  - **Sync timer:** while an editor is open, a VSTGUI `CVSTGUITimer` with period `kEditorSyncIntervalMs = 100` refreshes
-    the views; it skips a tick while a gesture is open and is stopped in `willClose` / `terminate`. It is separate from
-    the processor's 50 ms SDK timer.
+  - **Sync timer:** the tick of `windows_` (`Krate::Plugins::EditorWindows`, `plugins/shared/src/ui/editor_windows.h`),
+    period `kEditorSyncIntervalMs = 100`, one timer from the first editor window to the last close. Its `tick` hook sends
+    one `kMsgRequestSync`, whatever the number of windows, and the processor's replies refresh the views of every window.
+    A tick is skipped while a gesture is open. It is separate from the processor's 50 ms SDK timer.
   - **Zoom** (`specs/ui-zoom/`, rulings R6-R9): the shared editor zoom, five steps 100-200 %, remembered per computer
     (never a parameter, never in the state). Two shared, untagged `ZoomSegments` (header, ending at x 894, and SETTINGS)
     and the SDK right-click "UI Zoom" menu: `Controller::configureEditorZoom` (called by `createView` and by the tests'
@@ -215,6 +216,46 @@ Auto-loads when working under `plugins/profundum/`. Root `CLAUDE.md` still appli
   parameter point and event and calls this Processor's handler members; no private `getPoint` / `getEvent` loop.
   `maxSlice` = 0 (no cap); `SliceClocks::cell` = `cell_` (slicer advances), `controller` = `engine_->controlClock()` (read only, the engine advances it). `HostBlockSlicer` is instantiated with 4096 pending points and `kMaxEventsPerBlock` events.
 - **pluginval:** `tools/pluginval.exe --strictness-level 5 --validate "build/windows-x64-release/VST3/Release/Profundum.vst3"`
+
+## Presentation API (Krate Demo, `KRATE_PRESENTATION_API` builds only)
+
+With the CMake option `KRATE_PRESENTATION_API` ON, the controller also answers `IPresentationTransport`, so the Krate
+Demo host can select tabs, open popups, highlight controls and show tooltips by element identifier. The option is OFF by
+default and Windows-only, and is **never on in a published build**: every presentation line sits behind
+`#if KRATE_PRESENTATION_API` or the matching CMake `if`. It adds no parameter, no state byte and nothing to the processor.
+Contract: `specs/krate-demo/contracts/presentation-api.md`; specs and plans: `specs/krate-demo-phase11/` and, for the shared
+helper, `specs/krate-demo-phase17/`.
+
+- **The machinery is in `plugins/shared`**, not here: `plugins/shared/src/presentation/helper/` (target
+  `krate_presentation_helper`) holds the provider, the operations, the timer, the view bindings, the menus, and the highlight
+  and tooltip views, for every plugin. Never write a mutex, timer, queue, provider or view class for it in this plugin.
+- **Files here:** `src/controller/presentation_schema.{h,cpp}` (the element table and its class tests),
+  `src/controller/presentation_parameter_texts.h`, `src/ui/presentation_adapter.{h,cpp}` (selects pages and tabs, opens the
+  preset browser), and the guarded blocks in
+  `src/controller/controller.{h,cpp}`. Tests: `tests/unit/presentation/` (the cases) and
+  `tests/data/presentation-schema.r<N>.txt` (the committed listings).
+- **The conformance probe:** `Profundum_PresentationConformance` calls `Krate::TestSupport::checkPresentationConformance`
+  (`tests/test_helpers/presentation_conformance_probe.h`) with this plugin's hooks. `tools/lint-plugin-presentation.js` fails when
+  the call or its CMake line goes. How the parts fit together, and how to read a finding:
+  `specs/krate-demo/contracts/presentation-implementers-guide.md`.
+- **Four editor behaviours differ in an ON build:**
+  1. The option menus are drawn inside the frame (VSTGUI's generic menu in the editor's colours), not as native popups.
+  2. A reopened editor starts on MAIN / SECTIONS; the published build keeps the page and tab of the session.
+  3. The SDK's right-click menu ("UI Zoom") is drawn inside the frame too: the menu theme applies to the whole frame.
+  4. With two editors open on one controller, the one opened last is served. Opening it closes the preset browser of the
+     first and gives it one of its own; closing the first one changes nothing for it.
+- **A changed editor element needs a table row.** Add, change or remove a control, popup, region, section or tab in
+  `editor.uidesc`, and its row in `src/controller/presentation_schema.cpp` changes with it; otherwise
+  `Profundum_PresentationSchemaMatchesEditor` is red. Only an ON build runs that case.
+- **A changed listing needs a new revision.** From the commit that closes Phase 11 on, every commit that changes the
+  listing raises `schemaRevision` (in `presentationTable()`, `presentation_schema.cpp`) by exactly one and adds
+  `presentation-schema.r<N>.txt`. Never edit or remove an older listing, released or not.
+- **Tests** (tag `[presentation]`, in the ON tree `build/krate-demo-probes`). Always start `profundum_tests` there through
+  `test-profile.mjs`, which gives the run a redirected, seeded user profile; add `--base <ref>` for committed work:
+  ```bash
+  node specs/krate-demo-phase17/evidence/test-profile.mjs node tools/run-gate.js --bin build/krate-demo-probes/bin/Release \
+    --share 4 --filter '[presentation]~[performance]~[perf]~[benchmark]~[!benchmark]~[long]~[.]' profundum_tests
+  ```
 
 ## IMMUTABLE identity — the FUIDs
 

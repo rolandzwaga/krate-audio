@@ -1,0 +1,11 @@
+{
+  "$target": "error",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "id": 1,
+  "error": {
+    "code": -32001,
+    "message": "protocol_version_mismatch test",
+    "data": { "name": "protocol_version_mismatch", "path": "/protocol", "expected": 1, "got": null }
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "probe": 1,
+  "module": "build/windows-x64-release/VST3/Release/Profundum.vst3",
+  "uid": "94C64960F7E844BEB439A0F395AF84C9",
+  "plugin": "Profundum",
+  "mode": "headless",
+  "comment": "P1-12 (ruling Q15, FR-040): MorphEditTarget 1001 -> 1.0 then -> 0.0 on both paths, processor_first, each followed by get_parameter and a fresh readback.",
+  "steps": [
+    { "call": "load", "params": { "classId": "94C64960F7E844BEB439A0F395AF84C9", "sampleRate": 48000, "blockSize": 256 } },
+    { "call": "process_start", "params": { "wavPath": "F:/tmp/krate-demo-probes/P1-12/run.wav" } },
+    { "call": "set_parameter", "params": { "id": 1001, "value": 1.0, "path": "both", "order": "processor_first", "sampleOffset": 0 } },
+    { "call": "get_parameter", "params": { "id": 1001 } },
+    { "call": "readback", "params": { "ids": [1001] } },
+    { "call": "set_parameter", "params": { "id": 1001, "value": 0.0, "path": "both", "order": "processor_first", "sampleOffset": 0 } },
+    { "call": "get_parameter", "params": { "id": 1001 } },
+    { "call": "readback", "params": { "ids": [1001] } },
+    { "call": "stop" }
+  ]
+}

@@ -4,7 +4,7 @@
 // D-123 (fix plan T5.03): the band strips (containers holding the controls
 // tagged 9000 + b) show and hide through the controller's real wiring: Band
 // Count, the 4-entry StringListParameter registerAllParameters builds, and the
-// ContainerVisibilityControllers didOpen attaches to it. Band b is visible
+// showBandCount that each window calls when it changes. Band b is visible
 // iff Band Count > b, for every count 1-4.
 // ==============================================================================
 

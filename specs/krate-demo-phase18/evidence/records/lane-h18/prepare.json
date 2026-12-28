@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "lane": "h18",
+  "plugin": "seraphis",
+  "head": "239cb3cb0eb0fbee0dd3a92655d6a26781843e34",
+  "demoSha256": "90c14293d8606d62caba31b3f1cf84a44a97e3494d07c3342effa2efdf1240ac",
+  "runConfigurationSha256": "f695c60f9f93829de203c45cf84200b69f017e38862b4b76f606351981617091",
+  "commands": [
+    {
+      "command": "init",
+      "args": [
+        "init",
+        "F:\\tmp\\krate-demo-phase18\\seraphis\\lane-h18\\project",
+        "--module",
+        "F:\\projects\\iterum\\build\\krate-demo-probes\\VST3\\Release\\Seraphis.vst3"
+      ],
+      "exitCode": 0,
+      "timedOut": false,
+      "wallMs": 289,
+      "log": "logs/01-init.log"
+    },
+    {
+      "command": "metadata",
+      "args": [
+        "metadata",
+        "F:\\tmp\\krate-demo-phase18\\seraphis\\lane-h18\\project",
+        "--host",
+        "F:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host.exe",
+        "--sidecar",
+        "F:\\projects\\iterum\\plugins\\seraphis\\demo\\metadata.json"
+      ],
+      "exitCode": 0,
+      "timedOut": false,
+      "wallMs": 4203,
+      "log": "logs/02-metadata.log"
+    },
+    {
+      "command": "validate",
+      "args": [
+        "validate",
+        "F:\\tmp\\krate-demo-phase18\\seraphis\\lane-h18\\project"
+      ],
+      "exitCode": 0,
+      "timedOut": false,
+      "wallMs": 581,
+      "log": "logs/03-validate.log"
+    },
+    {
+      "command": "narration-script",
+      "args": [
+        "narration-script",
+        "F:\\tmp\\krate-demo-phase18\\seraphis\\lane-h18\\project",
+        "--out",
+        "F:\\tmp\\krate-demo-phase18\\seraphis\\lane-h18\\script"
+      ],
+      "exitCode": 0,
+      "timedOut": false,
+      "wallMs": 484,
+      "log": "logs/04-narration-script.log"
+    }
+  ]
+}

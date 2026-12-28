@@ -307,6 +307,10 @@ public:
         setDirty();
     }
 
+    /// For tests: the header (paste enabled, speed, copy and paste), the trail and the skipped steps.
+    [[nodiscard]] const ArpLaneHeader& headerForTest() const { return header_; }
+    [[nodiscard]] const PlayheadTrailState& trailForTest() const { return trailState_; }
+
     [[nodiscard]] int32_t getActiveLength() const override {
         return static_cast<int32_t>(getNumSteps());
     }
@@ -338,12 +342,11 @@ public:
     }
 
     void setCopyPasteCallbacks(CopyCallback copy, PasteCallback paste) override {
-        copyCallback_ = std::move(copy);
-        pasteCallback_ = std::move(paste);
+        header_.setCopyPasteCallbacks(std::move(copy), std::move(paste));
     }
 
     void setPasteEnabled(bool enabled) override {
-        pasteEnabled_ = enabled;
+        header_.setPasteEnabled(enabled);
     }
 
     void setEuclideanOverlay(int hits, int steps, int rotation,
@@ -622,16 +625,8 @@ public:
                 // This was a click, not a drag
                 handleDiscreteClick(discreteClickStep_);
             }
-            // End edit for dirty steps
-            for (int i = 0; i < kMaxSteps; ++i) {
-                if (dirtySteps_.test(static_cast<size_t>(i))) {
-                    notifyEndEdit(i);
-                }
-            }
             discreteIsDragging_ = false;
-            isDragging_ = false;
-            dirtySteps_.reset();
-            lastDragStep_ = -1;
+            endDrag();
             return VSTGUI::kMouseEventHandled;
         }
 
@@ -647,6 +642,7 @@ public:
 
     bool removed(VSTGUI::CView* parent) override {
         hideValuePopup();
+        discreteIsDragging_ = false;
         return StepPatternEditor::removed(parent);
     }
 
@@ -1414,9 +1410,6 @@ private:
 
     // Phase 11c callbacks and state
     TransformCallback transformCallback_;
-    CopyCallback copyCallback_;
-    PasteCallback pasteCallback_;
-    bool pasteEnabled_ = false;
     PlayheadTrailState trailState_;
     float trailAlphas_[PlayheadTrailState::kTrailLength] = {160.0f, 100.0f, 55.0f, 25.0f};
 

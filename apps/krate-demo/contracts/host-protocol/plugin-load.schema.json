@@ -1,0 +1,127 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:krate-demo:host-protocol:v1:plugin-load",
+  "$comment": "plugin.load (FR-002 to FR-006): an absolute .vst3 bundle path and an optional class ID. Plan specs/krate-demo-phase5/plan.md section 3.5.",
+  "$defs": {
+    "request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["jsonrpc", "protocol", "id", "method", "params"],
+      "properties": {
+        "jsonrpc": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/jsonrpc" },
+        "protocol": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/protocol" },
+        "id": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/requestId" },
+        "method": { "const": "plugin.load" },
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["path"],
+          "properties": {
+            "path": {
+              "allOf": [
+                { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/absolutePath" },
+                { "type": "string", "pattern": "\\.[vV][sS][tT]3$" }
+              ]
+            },
+            "classId": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/classId" }
+          }
+        }
+      }
+    },
+    "response": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["jsonrpc", "protocol", "id", "result"],
+      "properties": {
+        "jsonrpc": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/jsonrpc" },
+        "protocol": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/protocol" },
+        "id": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/requestId" },
+        "result": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "classInfo",
+            "parameterCount",
+            "tailSamples",
+            "latencySamples",
+            "buses",
+            "setupCalls"
+          ],
+          "properties": {
+            "classInfo": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "name",
+                "vendor",
+                "version",
+                "sdkVersion",
+                "category",
+                "classId",
+                "controllerClassId"
+              ],
+              "properties": {
+                "name": { "type": "string" },
+                "vendor": { "type": "string" },
+                "version": { "type": "string" },
+                "sdkVersion": { "type": "string" },
+                "category": { "type": "string" },
+                "classId": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/classId" },
+                "controllerClassId": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/classId" }
+              }
+            },
+            "parameterCount": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/count" },
+            "tailSamples": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/decimalString" },
+            "latencySamples": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/count" },
+            "buses": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["audioInputs", "audioOutputs", "eventInputs"],
+              "properties": {
+                "audioInputs": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["name", "channels"],
+                    "properties": {
+                      "name": { "type": "string" },
+                      "channels": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/count" }
+                    }
+                  }
+                },
+                "audioOutputs": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["name", "channels"],
+                    "properties": {
+                      "name": { "type": "string" },
+                      "channels": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/count" }
+                    }
+                  }
+                },
+                "eventInputs": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/count" }
+              }
+            },
+            "setupCalls": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["call", "result", "resultName", "thread"],
+                "properties": {
+                  "call": { "type": "string", "minLength": 1 },
+                  "result": { "type": "integer" },
+                  "resultName": { "type": "string" },
+                  "thread": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/thread" }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

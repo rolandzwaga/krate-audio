@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "process": {
+    "sampleRate": 48000,
+    "blockSize": 256,
+    "channels": "stereo"
+  },
+  "capture": {
+    "videoSize": {
+      "width": 1280,
+      "height": 720
+    }
+  }
+}

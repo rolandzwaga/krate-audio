@@ -1,0 +1,779 @@
+{
+  "schemaVersion": 1,
+  "lane": "a16",
+  "plugin": "profundum",
+  "head": "9dcc58d6e964915165770ad6bf624ec4a20cc0e5",
+  "demoSha256": "264001f3c8de253dcb1ff27ed82f83061091149d2897314fd5d862bba0fd12be",
+  "verdict": "passed",
+  "pass": true,
+  "checks": [
+    {
+      "id": "gate.no_ai",
+      "pass": true,
+      "detail": {}
+    },
+    {
+      "id": "gate.planted",
+      "pass": true,
+      "detail": {}
+    },
+    {
+      "id": "gate.restored",
+      "pass": true,
+      "detail": {}
+    },
+    {
+      "id": "cmd.all",
+      "pass": true,
+      "detail": {
+        "ran": [
+          "init",
+          "metadata",
+          "validate",
+          "export-pack",
+          "narration-script",
+          "import-voice",
+          "run",
+          "status",
+          "preview",
+          "export",
+          "status"
+        ]
+      }
+    },
+    {
+      "id": "cmd.preview_first",
+      "pass": true,
+      "detail": {
+        "previewBytes": 1913685
+      }
+    },
+    {
+      "id": "s1.manual",
+      "pass": true,
+      "detail": {
+        "manualSha256": "5fef2f69aa45787c5b7c1209551171ab31d0903bd2f548c61217b0e7d98567ff",
+        "model": "Claude Opus 5.6"
+      }
+    },
+    {
+      "id": "s2.build",
+      "pass": true,
+      "detail": {
+        "bundleSha256": "c01d123c078354080784e0708f921c5ff7ce9b69e4b8efc8ef12c574de14203f",
+        "hostSha256": "07270b8070ef6a00f5424f77d886df98579621ce513afcec73872245eb219e97"
+      }
+    },
+    {
+      "id": "s2.seeds",
+      "pass": true,
+      "detail": {
+        "runs": 1,
+        "seeds": 1
+      }
+    },
+    {
+      "id": "s3.parameters",
+      "pass": true,
+      "detail": {
+        "parameters": [
+          "fold.amount",
+          "anchor.level",
+          "macro.morph_position"
+        ]
+      }
+    },
+    {
+      "id": "s4.frames",
+      "pass": true,
+      "detail": {
+        "pairs": 2
+      }
+    },
+    {
+      "id": "s4.input",
+      "pass": true,
+      "detail": {}
+    },
+    {
+      "id": "s5.midi",
+      "pass": true,
+      "detail": {
+        "segments": [
+          "opening",
+          "the_anchor",
+          "bass_morph",
+          "closing"
+        ]
+      }
+    },
+    {
+      "id": "s6.capture",
+      "pass": true,
+      "detail": {
+        "recordings": 4
+      }
+    },
+    {
+      "id": "s7.script",
+      "pass": true,
+      "detail": {
+        "entries": 4
+      }
+    },
+    {
+      "id": "s8.voice",
+      "pass": true,
+      "detail": {
+        "voices": 4
+      }
+    },
+    {
+      "id": "s9.video",
+      "pass": true,
+      "detail": {
+        "durationMs": 54850,
+        "contentMs": 46492
+      }
+    },
+    {
+      "id": "fit",
+      "pass": true,
+      "detail": {
+        "segments": 4
+      }
+    },
+    {
+      "id": "artifacts",
+      "pass": true,
+      "detail": {
+        "kinds": 12,
+        "recorded": 24
+      }
+    },
+    {
+      "id": "trace",
+      "pass": true,
+      "detail": {
+        "finalVideoSha256": "d3d57ebe7d4cdcb651e4b5eb399130f70174a2551a4e858936d874c2260f9e1d"
+      }
+    },
+    {
+      "id": "regen.voice",
+      "pass": true,
+      "detail": {
+        "runs": 1,
+        "sessions": 1,
+        "recordings": 12
+      }
+    },
+    {
+      "id": "regen.text",
+      "pass": true,
+      "detail": {
+        "runs": 1,
+        "sessions": 1,
+        "recordings": 12
+      }
+    },
+    {
+      "id": "regen.segment",
+      "pass": true,
+      "detail": {
+        "changed": [
+          "execution-log:the_anchor",
+          "screen-recording:the_anchor",
+          "plugin-audio:the_anchor"
+        ]
+      }
+    },
+    {
+      "id": "regen.gate",
+      "pass": true,
+      "detail": {}
+    },
+    {
+      "id": "cleanup",
+      "pass": true,
+      "detail": {}
+    },
+    {
+      "id": "system",
+      "pass": true,
+      "detail": {}
+    }
+  ],
+  "video": {
+    "file": "F:\\tmp\\krate-demo-phase16\\profundum\\lane-a16\\project\\render\\final-demo.mp4",
+    "sha256": "d3d57ebe7d4cdcb651e4b5eb399130f70174a2551a4e858936d874c2260f9e1d",
+    "bytes": 2961408
+  },
+  "frames": [
+    {
+      "parameterId": "fold.amount",
+      "segmentId": "the_anchor",
+      "before": {
+        "file": "frames/pair-1-before.png",
+        "sha256": "28dbcfb2be0b4d5d11c53c5f79d7d5308db73e61430e88536c2397a8acc7c204",
+        "index": 339,
+        "ms": 5650,
+        "value": 0
+      },
+      "after": {
+        "file": "frames/pair-1-after.png",
+        "sha256": "1aaf37712a7e4f8bd401552f5d6777996c12c8f775860e8bb27d71e0e3f115ba",
+        "index": 455,
+        "ms": 7583,
+        "value": 0.8
+      }
+    },
+    {
+      "parameterId": "anchor.level",
+      "segmentId": "the_anchor",
+      "before": {
+        "file": "frames/pair-2-before.png",
+        "sha256": "bea151ff30b067678aaf0106984bdb0b3962cd99f0f112b883aae0ea80c2d801",
+        "index": 587,
+        "ms": 9783,
+        "value": 0.8
+      },
+      "after": {
+        "file": "frames/pair-2-after.png",
+        "sha256": "7346015fcc236ca49213c3273f959e486bb9b6cb73e42f339126d5a042fa8979",
+        "index": 619,
+        "ms": 10317,
+        "value": 0
+      }
+    }
+  ],
+  "commands": [
+    {
+      "place": "check",
+      "command": "no-ai self-test",
+      "args": [
+        "tools/lint-demo-no-ai.js",
+        "--self-test"
+      ],
+      "exitCode": 0,
+      "timedOut": false,
+      "startedMs": 1,
+      "endedMs": 109,
+      "log": "logs/01-check-no-ai-self-test.log"
+    },
+    {
+      "place": "check",
+      "command": "no-ai",
+      "args": [
+        "tools/lint-demo-no-ai.js",
+        "--root",
+        "specs/krate-demo-phase16/evidence"
+      ],
+      "exitCode": 0,
+      "timedOut": false,
+      "startedMs": 109,
+      "endedMs": 638,
+      "log": "logs/02-check-no-ai.log"
+    },
+    {
+      "place": "check",
+      "command": "git show",
+      "args": [
+        "show",
+        "cc9928aecb8e39975a4de492b97ac345517fcc42:apps/krate-demo/package.json"
+      ],
+      "exitCode": 0,
+      "timedOut": false,
+      "startedMs": 638,
+      "endedMs": 663,
+      "log": "logs/03-check-git-show.log"
+    },
+    {
+      "place": "project",
+      "command": "init",
+      "args": [
+        "init",
+        "F:\\tmp\\krate-demo-phase16\\profundum\\lane-a16\\project",
+        "--module",
+        "f:\\projects\\iterum\\build\\krate-demo-probes\\VST3\\Release\\Profundum.vst3"
+      ],
+      "exitCode": 0,
+      "timedOut": false,
+      "startedMs": 6666,
+      "endedMs": 7048,
+      "log": "logs/04-project-init.log"
+    },
+    {
+      "place": "project",
+      "command": "metadata",
+      "args": [
+        "metadata",
+        "F:\\tmp\\krate-demo-phase16\\profundum\\lane-a16\\project",
+        "--host",
+        "f:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host.exe",
+        "--sidecar",
+        "f:\\projects\\iterum\\plugins\\profundum\\demo\\metadata.json"
+      ],
+      "exitCode": 0,
+      "timedOut": false,
+      "startedMs": 7049,
+      "endedMs": 11393,
+      "log": "logs/05-project-metadata.log"
+    },
+    {
+      "place": "planted",
+      "command": "validate",
+      "args": [
+        "validate",
+        "F:\\tmp\\krate-demo-phase16\\profundum\\lane-a16\\project"
+      ],
+      "exitCode": 1,
+      "timedOut": false,
+      "startedMs": 11899,
+      "endedMs": 12532,
+      "log": "logs/06-planted-validate.log"
+    },
+    {
+      "place": "planted",
+      "command": "run",
+      "args": [
+        "run",
+        "F:\\tmp\\krate-demo-phase16\\profundum\\lane-a16\\project",
+        "--host",
+        "f:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host.exe"
+      ],
+      "exitCode": 1,
+      "timedOut": false,
+      "startedMs": 12532,
+      "endedMs": 13052,
+      "log": "logs/07-planted-run.log"
+    },
+    {
+      "place": "planted",
+      "command": "export",
+      "args": [
+        "export",
+        "F:\\tmp\\krate-demo-phase16\\profundum\\lane-a16\\project"
+      ],
+      "exitCode": 1,
+      "timedOut": false,
+      "startedMs": 13052,
+      "endedMs": 13478,
+      "log": "logs/08-planted-export.log"
+    },
+    {
+      "place": "project",
+      "command": "validate",
+      "args": [
+        "validate",
+        "F:\\tmp\\krate-demo-phase16\\profundum\\lane-a16\\project"
+      ],
+      "exitCode": 0,
+      "timedOut": false,
+      "startedMs": 14029,
+      "endedMs": 14666,
+      "log": "logs/09-project-validate.log"
+    },
+    {
+      "place": "project",
+      "command": "export-pack",
+      "args": [
+        "export-pack",
+        "F:\\tmp\\krate-demo-phase16\\profundum\\lane-a16\\project",
+        "--out",
+        "F:\\tmp\\krate-demo-phase16\\profundum\\lane-a16\\pack"
+      ],
+      "exitCode": 0,
+      "timedOut": false,
+      "startedMs": 14666,
+      "endedMs": 15446,
+      "log": "logs/10-project-export-pack.log"
+    },
+    {
+      "place": "project",
+      "command": "narration-script",
+      "args": [
+        "narration-script",
+        "F:\\tmp\\krate-demo-phase16\\profundum\\lane-a16\\project",
+        "--out",
+        "F:\\tmp\\krate-demo-phase16\\profundum\\lane-a16\\script"
+      ],
+      "exitCode": 0,
+      "timedOut": false,
+      "startedMs": 15446,
+      "endedMs": 15998,
+      "log": "logs/11-project-narration-script.log"
+    },
+    {
+      "place": "project",
+      "command": "import-voice",
+      "args": [
+        "import-voice",
+        "F:\\tmp\\krate-demo-phase16\\profundum\\lane-a16\\project",
+        "--from",
+        "."
+      ],
+      "exitCode": 0,
+      "timedOut": false,
+      "startedMs": 15998,
+      "endedMs": 17159,
+      "log": "logs/12-project-import-voice.log"
+    },
+    {
+      "place": "project",
+      "command": "run",
+      "args": [
+        "run",
+        "F:\\tmp\\krate-demo-phase16\\profundum\\lane-a16\\project",
+        "--host",
+        "f:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host.exe"
+      ],
+      "exitCode": 0,
+      "timedOut": false,
+      "startedMs": 17159,
+      "endedMs": 134802,
+      "log": "logs/13-project-run.log"
+    },
+    {
+      "place": "project",
+      "command": "status",
+      "args": [
+        "status",
+        "F:\\tmp\\krate-demo-phase16\\profundum\\lane-a16\\project"
+      ],
+      "exitCode": 0,
+      "timedOut": false,
+      "startedMs": 134802,
+      "endedMs": 135408,
+      "log": "logs/14-project-status.log"
+    },
+    {
+      "place": "project",
+      "command": "preview",
+      "args": [
+        "preview",
+        "F:\\tmp\\krate-demo-phase16\\profundum\\lane-a16\\project"
+      ],
+      "exitCode": 0,
+      "timedOut": false,
+      "startedMs": 135680,
+      "endedMs": 142522,
+      "log": "logs/15-project-preview.log"
+    },
+    {
+      "place": "project",
+      "command": "export",
+      "args": [
+        "export",
+        "F:\\tmp\\krate-demo-phase16\\profundum\\lane-a16\\project"
+      ],
+      "exitCode": 0,
+      "timedOut": false,
+      "startedMs": 142523,
+      "endedMs": 156966,
+      "log": "logs/16-project-export.log"
+    },
+    {
+      "place": "project",
+      "command": "status",
+      "args": [
+        "status",
+        "F:\\tmp\\krate-demo-phase16\\profundum\\lane-a16\\project"
+      ],
+      "exitCode": 0,
+      "timedOut": false,
+      "startedMs": 156966,
+      "endedMs": 157737,
+      "log": "logs/17-project-status.log"
+    },
+    {
+      "place": "check",
+      "command": "host source rules",
+      "args": [
+        "--test",
+        "apps/krate-demo/host/tests/host-source-rules.test.mjs"
+      ],
+      "exitCode": 0,
+      "timedOut": false,
+      "startedMs": 158772,
+      "endedMs": 175084,
+      "log": "logs/18-check-host-source-rules.log"
+    },
+    {
+      "place": "check",
+      "command": "frame times",
+      "args": [
+        "-v",
+        "error",
+        "-select_streams",
+        "v:0",
+        "-show_entries",
+        "frame=best_effort_timestamp_time",
+        "-of",
+        "json",
+        "F:\\tmp\\krate-demo-phase16\\profundum\\lane-a16\\project\\media\\segments\\the_anchor\\screen-recording.mkv"
+      ],
+      "exitCode": 0,
+      "timedOut": false,
+      "startedMs": 175204,
+      "endedMs": 175833,
+      "log": null
+    },
+    {
+      "place": "check",
+      "command": "frame",
+      "args": [
+        "-nostdin",
+        "-v",
+        "error",
+        "-i",
+        "F:\\tmp\\krate-demo-phase16\\profundum\\lane-a16\\project\\media\\segments\\the_anchor\\screen-recording.mkv",
+        "-vf",
+        "select=eq(n\\,339)",
+        "-frames:v",
+        "1",
+        "f:\\projects\\iterum\\specs\\krate-demo-phase16\\evidence\\records\\lane-a16-profundum\\frames\\pair-1-before.png"
+      ],
+      "exitCode": 0,
+      "timedOut": false,
+      "startedMs": 175834,
+      "endedMs": 175956,
+      "log": "logs/20-check-frame.log"
+    },
+    {
+      "place": "check",
+      "command": "frame",
+      "args": [
+        "-nostdin",
+        "-v",
+        "error",
+        "-i",
+        "F:\\tmp\\krate-demo-phase16\\profundum\\lane-a16\\project\\media\\segments\\the_anchor\\screen-recording.mkv",
+        "-vf",
+        "select=eq(n\\,455)",
+        "-frames:v",
+        "1",
+        "f:\\projects\\iterum\\specs\\krate-demo-phase16\\evidence\\records\\lane-a16-profundum\\frames\\pair-1-after.png"
+      ],
+      "exitCode": 0,
+      "timedOut": false,
+      "startedMs": 175956,
+      "endedMs": 176098,
+      "log": "logs/21-check-frame.log"
+    },
+    {
+      "place": "check",
+      "command": "frame times",
+      "args": [
+        "-v",
+        "error",
+        "-select_streams",
+        "v:0",
+        "-show_entries",
+        "frame=best_effort_timestamp_time",
+        "-of",
+        "json",
+        "F:\\tmp\\krate-demo-phase16\\profundum\\lane-a16\\project\\media\\segments\\the_anchor\\screen-recording.mkv"
+      ],
+      "exitCode": 0,
+      "timedOut": false,
+      "startedMs": 176098,
+      "endedMs": 176732,
+      "log": null
+    },
+    {
+      "place": "check",
+      "command": "frame",
+      "args": [
+        "-nostdin",
+        "-v",
+        "error",
+        "-i",
+        "F:\\tmp\\krate-demo-phase16\\profundum\\lane-a16\\project\\media\\segments\\the_anchor\\screen-recording.mkv",
+        "-vf",
+        "select=eq(n\\,587)",
+        "-frames:v",
+        "1",
+        "f:\\projects\\iterum\\specs\\krate-demo-phase16\\evidence\\records\\lane-a16-profundum\\frames\\pair-2-before.png"
+      ],
+      "exitCode": 0,
+      "timedOut": false,
+      "startedMs": 176733,
+      "endedMs": 176875,
+      "log": "logs/23-check-frame.log"
+    },
+    {
+      "place": "check",
+      "command": "frame",
+      "args": [
+        "-nostdin",
+        "-v",
+        "error",
+        "-i",
+        "F:\\tmp\\krate-demo-phase16\\profundum\\lane-a16\\project\\media\\segments\\the_anchor\\screen-recording.mkv",
+        "-vf",
+        "select=eq(n\\,619)",
+        "-frames:v",
+        "1",
+        "f:\\projects\\iterum\\specs\\krate-demo-phase16\\evidence\\records\\lane-a16-profundum\\frames\\pair-2-after.png"
+      ],
+      "exitCode": 0,
+      "timedOut": false,
+      "startedMs": 176876,
+      "endedMs": 177017,
+      "log": "logs/24-check-frame.log"
+    },
+    {
+      "place": "check",
+      "command": "replacement voice",
+      "args": [
+        "-nostdin",
+        "-v",
+        "error",
+        "-protocol_whitelist",
+        "file,pipe",
+        "-i",
+        "opening_voice.wav",
+        "-map",
+        "0:a:0",
+        "-af",
+        "apad=pad_dur=1000ms",
+        "-c:a",
+        "pcm_f32le",
+        "F:\\tmp\\krate-demo-phase16\\profundum\\lane-a16\\replacement\\opening_voice.wav"
+      ],
+      "exitCode": 0,
+      "timedOut": false,
+      "startedMs": 177224,
+      "endedMs": 177295,
+      "log": "logs/25-check-replacement-voice.log"
+    },
+    {
+      "place": "copy-voice",
+      "command": "import-voice",
+      "args": [
+        "import-voice",
+        "F:\\tmp\\krate-demo-phase16\\profundum\\lane-a16\\copy-voice",
+        "--from",
+        "."
+      ],
+      "exitCode": 0,
+      "timedOut": false,
+      "startedMs": 177295,
+      "endedMs": 178522,
+      "log": "logs/26-copy-voice-import-voice.log"
+    },
+    {
+      "place": "copy-voice",
+      "command": "export",
+      "args": [
+        "export",
+        "F:\\tmp\\krate-demo-phase16\\profundum\\lane-a16\\copy-voice"
+      ],
+      "exitCode": 0,
+      "timedOut": false,
+      "startedMs": 178618,
+      "endedMs": 193475,
+      "log": "logs/27-copy-voice-export.log"
+    },
+    {
+      "place": "copy-text",
+      "command": "validate",
+      "args": [
+        "validate",
+        "F:\\tmp\\krate-demo-phase16\\profundum\\lane-a16\\copy-text"
+      ],
+      "exitCode": 0,
+      "timedOut": false,
+      "startedMs": 193625,
+      "endedMs": 194385,
+      "log": "logs/28-copy-text-validate.log"
+    },
+    {
+      "place": "copy-text",
+      "command": "import-voice",
+      "args": [
+        "import-voice",
+        "F:\\tmp\\krate-demo-phase16\\profundum\\lane-a16\\copy-text",
+        "--from",
+        ".",
+        "--confirm-text",
+        "closing_voice"
+      ],
+      "exitCode": 0,
+      "timedOut": false,
+      "startedMs": 194385,
+      "endedMs": 195693,
+      "log": "logs/29-copy-text-import-voice.log"
+    },
+    {
+      "place": "copy-text",
+      "command": "export",
+      "args": [
+        "export",
+        "F:\\tmp\\krate-demo-phase16\\profundum\\lane-a16\\copy-text"
+      ],
+      "exitCode": 0,
+      "timedOut": false,
+      "startedMs": 195780,
+      "endedMs": 210529,
+      "log": "logs/30-copy-text-export.log"
+    },
+    {
+      "place": "copy-segment",
+      "command": "run",
+      "args": [
+        "run",
+        "F:\\tmp\\krate-demo-phase16\\profundum\\lane-a16\\copy-segment",
+        "--host",
+        "f:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host.exe",
+        "--segment",
+        "the_anchor"
+      ],
+      "exitCode": 0,
+      "timedOut": false,
+      "startedMs": 210688,
+      "endedMs": 247628,
+      "log": "logs/31-copy-segment-run.log"
+    },
+    {
+      "place": "copy-segment",
+      "command": "export",
+      "args": [
+        "export",
+        "F:\\tmp\\krate-demo-phase16\\profundum\\lane-a16\\copy-segment"
+      ],
+      "exitCode": 0,
+      "timedOut": false,
+      "startedMs": 247700,
+      "endedMs": 262382,
+      "log": "logs/32-copy-segment-export.log"
+    },
+    {
+      "place": "copy-gate",
+      "command": "export",
+      "args": [
+        "export",
+        "F:\\tmp\\krate-demo-phase16\\profundum\\lane-a16\\copy-gate"
+      ],
+      "exitCode": 1,
+      "timedOut": false,
+      "startedMs": 262503,
+      "endedMs": 262958,
+      "log": "logs/33-copy-gate-export.log"
+    },
+    {
+      "place": "copy-gate",
+      "command": "export",
+      "args": [
+        "export",
+        "F:\\tmp\\krate-demo-phase16\\profundum\\lane-a16\\copy-gate"
+      ],
+      "exitCode": 0,
+      "timedOut": false,
+      "startedMs": 262958,
+      "endedMs": 263875,
+      "log": "logs/34-copy-gate-export.log"
+    }
+  ],
+  "trace": "trace.json"
+}

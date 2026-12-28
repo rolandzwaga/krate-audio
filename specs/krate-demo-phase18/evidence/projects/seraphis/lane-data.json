@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "generationTest": "tests/host-real/metadata-seraphis.test.ts",
+  "snapshotFolder": "apps/krate-demo/tests/fixtures/demo-files/seraphis",
+  "demonstration": "apps/krate-demo/authoring/examples/seraphis/walkthrough-presentation.json",
+  "coveredHighlight": {
+    "segmentId": "overview",
+    "clearsWithoutVisibleChange": 1
+  }
+}

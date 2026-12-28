@@ -1,0 +1,40 @@
+krate-demo validation report: VALID (0 errors, 0 warnings, 1 review items)
+demo.json sha256 b0fb326d18318e70f8c22f9729179084caa4858995d56d9dfe4193ebbb3652d7 (6267 bytes)
+snapshot sha256 d76dcdf0e15820902f8a7b1c4989e66d7e1619781df9e1feec14018b2f57d7d8: plugin profundum 1.1.3.1; plugin build 1.1.3.1, bundle sha256 29884fa48d26c59636f1ca942f4c6ea8f6e75857eda5e982e4010e24e97f3dfc
+run configuration 48000 Hz, block 256, stereo
+
+REVIEW needs_review at /narration/1/needsReview/reason (narration bass_morph_voice): Check that the Morph Mod Amount change is worth naming in the sentence.
+
+Not checked: plugin_has_no_audio_output, plugin_has_no_event_input, release_tail
+
+Outline
+segment the_mass "The Mass": starts 0 ms, lasts 5500 ms
+  purpose: Turn a heavy low line lighter with Mass, then move the Edge while a note holds.
+  0 ms to 2000 ms  midi play_pattern  /segments/0/actions/0
+  0 ms to 1500 ms  set_parameter  /segments/0/actions/1
+  0 ms  wait  /segments/0/actions/2
+  2000 ms to 3500 ms  midi play_note  /segments/0/actions/3
+  2000 ms to 3200 ms  sweep_parameter  /segments/0/actions/4
+  2000 ms  wait  /segments/0/actions/5
+  5500 ms  capture_marker  /segments/0/actions/6
+  marker mass_heavy at 5500 ms, holdable
+  shot: The MAIN page, THE MASS display and the Mass knob.
+segment bass_morph "Bass Morph": starts 5500 ms, lasts 5000 ms
+  purpose: Edit endpoint B, travel from A to B with Morph Position, then raise the Morph Mod Amount.
+  0 ms  set_parameter  /segments/1/actions/0
+  0 ms to 2000 ms  set_parameter  /segments/1/actions/1
+  0 ms to 2000 ms  midi play_chord  /segments/1/actions/2
+  0 ms  wait  /segments/1/actions/3
+  2000 ms to 3000 ms  midi play_events  /segments/1/actions/4
+  2000 ms  set_parameter  /segments/1/actions/5
+  2000 ms to 2800 ms  set_parameter  /segments/1/actions/6
+  2000 ms  wait  /segments/1/actions/7
+segment glide_line "A mono glide": starts 10500 ms, lasts 4000 ms
+  purpose: Load a gliding preset, turn the GLIDE knob up and play two overlapping notes.
+  0 ms  load_preset  /segments/2/actions/0
+  0 ms  wait  /segments/2/actions/1
+  300 ms to 800 ms  set_parameter  /segments/2/actions/2
+  300 ms to 1400 ms  midi play_note  /segments/2/actions/3
+  300 ms  wait  /segments/2/actions/4
+  1300 ms to 2000 ms  midi play_note  /segments/2/actions/5
+  1300 ms  wait  /segments/2/actions/6

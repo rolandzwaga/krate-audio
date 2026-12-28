@@ -1,0 +1,53 @@
+{
+  "script": "specs/krate-demo-phase13/evidence/lane-a13-asan.mjs",
+  "startedAt": "2026-12-26T01:47:25.084Z",
+  "head": "a95ec903602c1468cf2d0e02410dcf93c618ec4c",
+  "phaseBase": "7c92c2aeec4136b05fb9b148c6cefb29d1102e47",
+  "trackedChanges": false,
+  "filter": "[presentation][lifecycle]~[performance]~[perf]~[benchmark]~[!benchmark]~[long]~[.]",
+  "configure": {
+    "command": "\"C:/Program Files/CMake/bin/cmake.exe\" -S . -B build-asan -G Visual Studio 17 2022 -A x64 -DENABLE_ASAN=ON -DKRATE_PRESENTATION_API=ON -DVSTWORK_COPY_TO_VST3_FOLDER=OFF -DVSTWORK_INSTALL_PRESETS=OFF -DVSTWORK_BUILD_TESTS=ON",
+    "exitCode": 0,
+    "error": null,
+    "log": "specs/krate-demo-phase13/evidence/records/lane-a13/configure.log",
+    "wallS": 11.017,
+    "lastLine": "-- Build files have been written to: F:/projects/iterum/build-asan"
+  },
+  "build": {
+    "command": "\"C:/Program Files/CMake/bin/cmake.exe\" --build build-asan --config Release --target seraphis_tests -- -m:2 /nr:false",
+    "exitCode": 0,
+    "error": null,
+    "log": "specs/krate-demo-phase13/evidence/records/lane-a13/build.log",
+    "wallS": 34.911,
+    "lastLine": "seraphis_tests.vcxproj -> F:\\projects\\iterum\\build-asan\\bin\\Release\\seraphis_tests.exe"
+  },
+  "binary": {
+    "path": "build-asan/bin/Release/seraphis_tests.exe",
+    "sha256": "9f92e3eb9860fff400eadf802a782b5e6b1734965d88f85a59ca3fae6affac05"
+  },
+  "listed": [
+    "Seraphis_PresentationLifecycle",
+    "Seraphis_PresentationDestroyDuringRequests",
+    "Seraphis_PresentationTwoEditors",
+    "Seraphis_PresentationPresetBrowserNested"
+  ],
+  "gate": {
+    "command": "\"C:\\Program Files\\nodejs\\node.exe\" tools/run-gate.js --share 4 --base 7c92c2aeec4136b05fb9b148c6cefb29d1102e47 --bin build-asan/bin/Release --filter [presentation][lifecycle]~[performance]~[perf]~[benchmark]~[!benchmark]~[long]~[.] --out F:/tmp/gate/krate-demo-phase13-asan seraphis_tests",
+    "exitCode": 0,
+    "error": null,
+    "log": "specs/krate-demo-phase13/evidence/records/lane-a13/gate.log",
+    "wallS": 59.901,
+    "lastLine": "GATE GREEN seraphis_tests cases=4 assertions=39485 wall=59.5s workers=7 logs=F:\\tmp\\gate\\krate-demo-phase13-asan"
+  },
+  "seedUnchanged": true,
+  "shardLogs": {
+    "dir": "F:/tmp/gate/krate-demo-phase13-asan",
+    "count": 4
+  },
+  "cases": 4,
+  "reports": [],
+  "finishedAt": "2026-12-26T01:49:11.094Z",
+  "failures": [],
+  "passed": true,
+  "lastLine": "lane-a13: PASS 4 cases, 0 AddressSanitizer reports in 4 shard logs"
+}

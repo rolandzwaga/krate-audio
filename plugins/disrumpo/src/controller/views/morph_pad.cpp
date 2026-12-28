@@ -116,7 +116,11 @@ MorphPad::~MorphPad() {
         morphModeParam_->release();
         morphModeParam_ = nullptr;
     }
-    for (auto* params : {&nodePosXParams_, &nodePosYParams_, &nodeLineParams_}) {
+    if (selectedNodeParam_) {
+        selectedNodeParam_->release();
+        selectedNodeParam_ = nullptr;
+    }
+    for (auto* params : {&nodePosXParams_, &nodePosYParams_, &nodeLineParams_, &nodeTypeParams_}) {
         for (auto*& param : *params) {
             if (param) {
                 param->release();
@@ -149,6 +153,26 @@ void MorphPad::bindBandParams(Steinberg::Vst::ParamID morphModeId, Steinberg::Vs
         morphModeParam_->addRef();
         morphModeParam_->addDependent(this);
         setMorphMode(morphModeFromParam());
+    }
+
+    selectedNodeParam_ = controller_->getParameterObject(selectedNodeId);
+    if (selectedNodeParam_) {
+        selectedNodeParam_->addRef();
+        selectedNodeParam_->addDependent(this);
+        showSelectedNodeParam();
+    }
+}
+
+void MorphPad::bindNodeTypeParams(const std::array<Steinberg::Vst::ParamID, kMaxMorphNodes>& typeIds) {
+    if (!controller_ || nodeTypeParams_[0]) return;
+
+    for (size_t n = 0; n < kMaxMorphNodes; ++n) {
+        nodeTypeParams_[n] = controller_->getParameterObject(typeIds[n]);
+        if (nodeTypeParams_[n]) {
+            nodeTypeParams_[n]->addRef();
+            nodeTypeParams_[n]->addDependent(this);
+            showNodeTypeParam(n);
+        }
     }
 }
 
@@ -186,6 +210,15 @@ MorphMode MorphPad::morphModeFromParam() const {
     return static_cast<MorphMode>(index);
 }
 
+void MorphPad::showSelectedNodeParam() {
+    setSelectedNode(static_cast<int>(std::lround(selectedNodeParam_->getNormalized() * (kMaxNodes - 1))));
+}
+
+void MorphPad::showNodeTypeParam(size_t n) {
+    const auto type = std::lround(nodeTypeParams_[n]->getNormalized() * (kDistortionTypeCount - 1));
+    setNodeType(static_cast<int>(n), static_cast<DistortionType>(type));
+}
+
 // =============================================================================
 // Lifecycle Management
 // =============================================================================
@@ -202,13 +235,13 @@ void MorphPad::setHighContrastMode(bool enabled,
 void MorphPad::deactivate() {
     // Use exchange to ensure we only do this once (idempotent)
     if (isActive_.exchange(false, std::memory_order_acq_rel)) {
-        for (auto* param : {activeNodesParam_, morphXParam_, morphYParam_, morphModeParam_}) {
+        for (auto* param : {activeNodesParam_, morphXParam_, morphYParam_, morphModeParam_, selectedNodeParam_}) {
             if (param) {
                 param->removeDependent(this);
             }
         }
         for (size_t n = 0; n < kMaxMorphNodes; ++n) {
-            for (auto* param : {nodePosXParams_[n], nodePosYParams_[n], nodeLineParams_[n]}) {
+            for (auto* param : {nodePosXParams_[n], nodePosYParams_[n], nodeLineParams_[n], nodeTypeParams_[n]}) {
                 if (param) {
                     param->removeDependent(this);
                 }
@@ -256,8 +289,17 @@ void PLUGIN_API MorphPad::update(Steinberg::FUnknown* changedUnknown,
         return;
     }
 
+    if (changedParam == selectedNodeParam_) {
+        showSelectedNodeParam();
+        return;
+    }
+
     // A node moved by automation, a preset or a state load (the node being dragged follows the mouse)
     for (size_t n = 0; n < kMaxMorphNodes; ++n) {
+        if (changedParam == nodeTypeParams_[n]) {
+            showNodeTypeParam(n);
+            return;
+        }
         const bool beingDragged = isDraggingNode_ && std::cmp_equal(draggingNodeIndex_, n);
         if (changedParam == nodeLineParams_[n]) {
             if (!beingDragged) {
@@ -995,29 +1037,40 @@ void MorphPad::onMouseMoveEvent(VSTGUI::MouseMoveEvent& event) {
 void MorphPad::onMouseUpEvent(VSTGUI::MouseUpEvent& event) {
     if (morphDisabled_) return;
     if (isDragging_ || isDraggingNode_) {
-        endEdit();
-
-        // End Y parameter editing (paired with beginEdit in onMouseDownEvent)
-        if (isDragging_ && controller_ && morphYParamId_ != 0) {
-            controller_->endEdit(morphYParamId_);
-        }
-        // End the dragged node's position edits (paired with onMouseDownEvent)
-        if (isDraggingNode_ && controller_ && draggingNodeIndex_ >= 0) {
-            const auto n = static_cast<size_t>(draggingNodeIndex_);
-            if (dragNodeOnLine_ && nodeLineParams_[n]) {
-                controller_->endEdit(nodeLineParams_[n]->getInfo().id);
-            } else if (!dragNodeOnLine_ && nodePosXParams_[n] && nodePosYParams_[n]) {
-                controller_->endEdit(nodePosXParams_[n]->getInfo().id);
-                controller_->endEdit(nodePosYParams_[n]->getInfo().id);
-            }
-        }
-
-        isDragging_ = false;
-        isDraggingNode_ = false;
-        draggingNodeIndex_ = -1;
-        isFineAdjustment_ = false;
+        endDrag();
         event.consumed = true;
     }
+}
+
+bool MorphPad::removed(VSTGUI::CView* parent) {
+    if (isDragging_ || isDraggingNode_) {
+        endDrag();
+    }
+    return CControl::removed(parent);
+}
+
+void MorphPad::endDrag() {
+    endEdit();
+
+    // End Y parameter editing (paired with beginEdit in onMouseDownEvent)
+    if (isDragging_ && controller_ && morphYParamId_ != 0) {
+        controller_->endEdit(morphYParamId_);
+    }
+    // End the dragged node's position edits (paired with onMouseDownEvent)
+    if (isDraggingNode_ && controller_ && draggingNodeIndex_ >= 0) {
+        const auto n = static_cast<size_t>(draggingNodeIndex_);
+        if (dragNodeOnLine_ && nodeLineParams_[n]) {
+            controller_->endEdit(nodeLineParams_[n]->getInfo().id);
+        } else if (!dragNodeOnLine_ && nodePosXParams_[n] && nodePosYParams_[n]) {
+            controller_->endEdit(nodePosXParams_[n]->getInfo().id);
+            controller_->endEdit(nodePosYParams_[n]->getInfo().id);
+        }
+    }
+
+    isDragging_ = false;
+    isDraggingNode_ = false;
+    draggingNodeIndex_ = -1;
+    isFineAdjustment_ = false;
 }
 
 void MorphPad::onMouseWheelEvent(VSTGUI::MouseWheelEvent& event) {

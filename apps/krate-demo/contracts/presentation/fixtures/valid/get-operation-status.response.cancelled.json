@@ -1,0 +1,11 @@
+{
+  "apiVersion": { "major": 1, "minor": 0 },
+  "operationId": 5,
+  "operation": "clear_all_highlights",
+  "status": "cancelled",
+  "error": {
+    "code": "operation_cancelled",
+    "message": "The operation was cancelled because the editor closed.",
+    "reason": "editor_closed"
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "fixture",
+  "pluginVersion": "0.1.0",
+  "title": "The mode list, briefly",
+  "targetDurationMs": 2500,
+  "segments": [
+    {
+      "id": "mode_list_brief",
+      "title": "Mode list, briefly",
+      "purpose": "Open the list of modes and close it again.",
+      "documentationReferences": [{ "catalog": "main.controls_tab" }, { "manual": "controls-page" }],
+      "startTimeMs": 0,
+      "actions": [
+        { "type": "presentation", "action": "open", "elementId": "controls.mode_popup" },
+        { "type": "wait", "durationMs": 1500 },
+        { "type": "presentation", "action": "close", "elementId": "controls.mode_popup" },
+        { "type": "wait", "durationMs": 1000 }
+      ],
+      "narrationSegmentId": "mode_list_brief_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "mode_list_brief_voice",
+      "demoSegmentId": "mode_list_brief",
+      "text": "The list of modes opens and closes.",
+      "estimatedDurationMs": 2000,
+      "references": [{ "catalog": "main.controls_tab" }, { "manual": "controls-page" }]
+    }
+  ]
+}

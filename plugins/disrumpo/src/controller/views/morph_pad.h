@@ -172,9 +172,12 @@ public:
     void bindMorphParams(Steinberg::Vst::ParamID morphXId, Steinberg::Vst::ParamID morphYId);
 
     /// @brief Bind the pad to its band's Morph Mode and Selected Node (call once): the pad
-    /// draws and weighs in the mode the engine blends in, and a click on a node selects it
-    /// for the band's type, drive, mix, tone, bias and shape controls.
+    /// draws and weighs in the mode the engine blends in, it marks the selected node, and a click
+    /// on a node selects it for the band's type, drive, mix, tone, bias and shape controls.
     void bindBandParams(Steinberg::Vst::ParamID morphModeId, Steinberg::Vst::ParamID selectedNodeId);
+
+    /// @brief Bind the pad to its nodes' distortion types (call once).
+    void bindNodeTypeParams(const std::array<Steinberg::Vst::ParamID, kMaxMorphNodes>& typeIds);
 
     /// @brief Bind the pad to its nodes' position parameters (call once): dragging a node writes them
     /// (the engine weighs the nodes by where they sit), and the pad follows them when automation or a
@@ -224,6 +227,9 @@ public:
     void onMouseUpEvent(VSTGUI::MouseUpEvent& event) override;
     void onMouseWheelEvent(VSTGUI::MouseWheelEvent& event) override;
 
+    /// The editor may close in the middle of a drag: the host hears that its edits are over.
+    bool removed(VSTGUI::CView* parent) override;
+
     // =========================================================================
     // Lifecycle Management (IDependent)
     // =========================================================================
@@ -271,6 +277,9 @@ private:
     // =========================================================================
     // Internal Helpers
     // =========================================================================
+
+    /// Ends the edits of the drag; the values stay.
+    void endDrag();
 
     /// @brief Draw the background and border.
     void drawBackground(VSTGUI::CDrawContext* context);
@@ -359,9 +368,13 @@ private:
     Steinberg::Vst::Parameter* morphXParam_ = nullptr;
     Steinberg::Vst::Parameter* morphYParam_ = nullptr;
 
-    // Watched Morph Mode and written Selected Node (bindBandParams)
+    // Watched Morph Mode, watched and written Selected Node (bindBandParams)
     Steinberg::Vst::Parameter* morphModeParam_ = nullptr;
+    Steinberg::Vst::Parameter* selectedNodeParam_ = nullptr;
     Steinberg::Vst::ParamID selectedNodeParamId_ = 0;
+
+    // Watched node types (bindNodeTypeParams)
+    std::array<Steinberg::Vst::Parameter*, kMaxMorphNodes> nodeTypeParams_{};
 
     // Watched and written node positions (bindNodePositionParams)
     std::array<Steinberg::Vst::Parameter*, kMaxMorphNodes> nodePosXParams_{};
@@ -377,6 +390,12 @@ private:
 
     /// @brief The mode morphModeParam_ holds (Planar2D without one).
     [[nodiscard]] MorphMode morphModeFromParam() const;
+
+    /// @brief Marks the node that selectedNodeParam_ holds.
+    void showSelectedNodeParam();
+
+    /// @brief Takes the type of node @p n from its parameter.
+    void showNodeTypeParam(size_t n);
 
     /// @brief Get the current active node count from the parameter.
     int getActiveNodeCountFromParam() const;

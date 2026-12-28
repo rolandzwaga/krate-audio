@@ -5,6 +5,24 @@ All notable changes to Ruinae will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.2] - 2026-12-28
+
+### Fixed
+
+- **With two editor windows open, the preset browser and the save dialog open, the arpeggiator's included, in the window you clicked** *(shared editor)* — They always opened in the window that was opened last, and once either window was closed they no longer worked in the other one.
+- **With two editor windows open, both follow the sound and the controls** — The envelopes, the arpeggiator lanes, the modulation grid and the groups that appear with a setting moved only in the window that was opened last. Closing that one left the other standing still.
+- **Expand opens the large envelope in the window you click** — With two editor windows open it always opened in the window that was opened first, and closing that window could crash the plugin.
+- **The settings button opens the drawer of its own window** — With two editor windows open it moved the drawer of the window that was opened last. A new window starts with its drawer closed.
+- **The trance gate's pattern buttons and pattern menu change the pattern through the window you click** — With two editor windows open the buttons acted on the window that was opened last, and the menu of the other window did nothing.
+- **A route you remove or select in the modulation matrix is the one in the window you clicked** — With two editor windows open, removing a route in one of them could be lost, because the routes of the other one were sent. The tabs and the heatmap also switched the grid of the window that was opened last.
+- **Closing the editor in the middle of a drag in the modulation matrix ends the edit** — The host was never told that the change was over.
+- **Closing one of two editor windows no longer switches off the marks for skipped arpeggiator steps in the other.**
+- **Copy and Paste of a lane work now** *(shared lanes)* — A right click on the header of an arpeggiator lane opened no menu, so nothing could be copied from one lane to another. What you copy can be pasted in every editor window, until the last one is closed.
+- **The rows of unused harmonizer voices are greyed out when the FX page opens** — They looked active until you changed the number of voices.
+- **The arpeggiator lanes show the Euclidean pattern when the SEQ page opens** — With Euclidean on, the pattern was missing in the lanes until you changed one of its settings.
+- **Opening the waveform or LFO shape picker in one Ruinae no longer closes the picker of another Ruinae in the project** *(shared editor)*
+- **Closing the editor in the middle of any other drag ends the edit too** *(shared editor)* — With a knob, an envelope, the morph pad, the trance gate or an arpeggiator lane, the host was never told that the change was over either.
+
 ## [1.3.1] - 2026-12-19
 
 ### Fixed

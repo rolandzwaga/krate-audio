@@ -5,6 +5,18 @@ All notable changes to Membrum will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.5] - 2026-12-28
+
+### Fixed
+
+- **With two editor windows open, the kit browser and the pad browser open in the window you clicked** *(shared editor)* — They always opened in the window that was opened last, and once either window was closed they no longer worked in the other one.
+- **With two editor windows open, both follow the sound and the settings** — The pad grid, the meters, the voice and CPU readouts, the preset names, the envelopes, the morph section and the controls that dim with the exciter, the body and the noise layer followed in the window that was opened last only.
+- **Closing one of two editor windows no longer freezes the other one** — The meters, the pad grid, the envelopes and the dimmed controls stood still in the window that stayed open.
+- **Expand opens the large filter envelope in the window you click** — With two editor windows open it always opened in the window that was opened first.
+- **A host that changes parameters from a background thread no longer touches the editor from there** — After you closed one of two editor windows, or while the editor was opening, such a change was drawn at once, outside the editor's own thread. It now waits for the next refresh of the editor.
+- **An editor window that you open shows the readouts at once** — The line that says a preset could not be loaded was missing in a window that opened while it was shown.
+- **Closing the editor in the middle of a drag ends the edit** *(shared editor)* — The host was never told that the change was over.
+
 ## [1.1.4] - 2026-12-19
 
 ### Fixed

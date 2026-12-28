@@ -13,6 +13,7 @@
 #include <editor_lifecycle_harness.h>
 #include <shared_editor_views_probe.h>
 #include <editor_zoom_probe.h>
+#include <preset_browser_probe.h>
 #include <registered_defaults_probe.h>
 #include <terminate_with_editor_open_probe.h>
 
@@ -96,6 +97,23 @@ TEST_CASE("Iterum parameters start at their registered defaults",
     for (const auto& m : mismatches)
         UNSCOPED_INFO(m);
     CHECK(mismatches.empty());
+
+    controller.terminate();
+}
+
+// Two editor windows on one instance: each window's Presets and Save buttons open their overlay in that window, after one
+// press, and keeps working when the other window closes. tools/lint-plugin-editor-baseline.js requires this call.
+TEST_CASE("Iterum_PresetBrowserPerEditor", "[iterum][controller][ui][preset-browser]")
+{
+    ::Iterum::Controller controller;
+    REQUIRE(controller.initialize(nullptr) == Steinberg::kResultOk);
+
+    Krate::TestSupport::checkPresetBrowserPerEditor(
+        controller, std::string(ITERUM_RESOURCES_DIR) + "/editor.uidesc",
+        {.templateName = "Editor", .saveTitle = "Save Preset", .saveButtons = 1,
+         .usePresetDirs = [&controller](const std::filesystem::path& user, const std::filesystem::path& factory) {
+             controller.presetManagerForTest(user, factory);
+         }});
 
     controller.terminate();
 }

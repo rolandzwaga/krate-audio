@@ -4,16 +4,14 @@
 // Gradus Controller — UI Thread Component
 // ==============================================================================
 
+#include "controller/editor_views.h"
 #include "ui/arp_lane.h"
-#include "ui/ring_data_bridge.h"
 #include "ui/speed_curve_data.h"
 #include "preset/preset_manager.h"
 #include "update/update_checker.h"
 
 #include "public.sdk/source/vst/vsteditcontroller.h"
 #include "vstgui/plugin-bindings/vst3editor.h"
-#include "vstgui/lib/controls/icontrollistener.h"
-#include "vstgui/lib/cvstguitimer.h"
 
 #include <array>
 #include <atomic>
@@ -25,20 +23,8 @@ namespace Steinberg {
 class IBStreamer;
 }
 
-namespace Krate::Plugins {
-class PresetBrowserView;
-class SavePresetDialogView;
-class UpdateBannerView;
-} // namespace Krate::Plugins
-
 namespace Gradus {
 struct ArpeggiatorParams;  // parameters/arpeggiator_params.h
-class RingDisplay;
-class DetailStrip;
-class PinFlagStrip;
-class MarkovMatrixEditor;
-class SpeedCurveEditor;
-class PianoRollView;
 } // namespace Gradus
 
 namespace Gradus {
@@ -91,16 +77,11 @@ public:
     void willClose(VSTGUI::VST3Editor* editor) override;
 
     // Arp lane management
-    void constructArpLanes();
-    Krate::Plugins::IArpLane* getArpLane(int index);
     uint32_t getArpLaneStepBaseParamId(int index);
     uint32_t getArpLaneLengthParamId(int index);
     /// Step-base ParamID for a lane addressed in RING (UI) order, which differs
     /// from getArpLane order at indices 3/4/5. See getArpLane() for both tables.
     static uint32_t getRingLaneStepBaseParamId(int ringIndex);
-    void onLaneCopy(int laneIndex);
-    void onLanePaste(int targetLaneIndex);
-    void wireCopyPasteCallbacks();
 
     // Spec 142: Sequencer Note lane (lane index 9 inside ArpeggiatorCore).
     // The Sequencer Note lane is edited via PianoRollView; these accessors
@@ -110,9 +91,6 @@ public:
     [[nodiscard]] static uint32_t getSequencerNoteLaneLengthParamId() noexcept;
 
     // Preset management
-    void openPresetBrowser();
-    void closePresetBrowser();
-    void openSavePresetDialog();
     Krate::Plugins::PresetManager* getPresetManager() { return presetManager_.get(); }
     /// Rebuilds presetManager_ exactly as initialize() does, but over the given user and factory preset
     /// directories, so a test that opens the browser never touches the machine's real preset trees.
@@ -130,7 +108,7 @@ public:
 
     // --- Deferred UI sync (thread-safe setParamNormalized) ---
     // Dirty flags categorize which UI regions need syncing.
-    // setParamNormalized sets flags; a timer flushes on the UI thread.
+    // setParamNormalized sets flags; the tick takes them once on the UI thread, for every window.
     // Unscoped on purpose: the flags are OR-ed together into one uint32_t mask.
     enum DirtyFlags : uint32_t {  // NOLINT(cppcoreguidelines-use-enum-class)
         kDirtyVelocityLane  = 1u << 0,
@@ -155,13 +133,15 @@ public:
         kDirtySequencerNoteLane = 1u << 19,
     };
 
-    /// Consume the pending dirty bits exactly as the UI-thread timer does.
-    /// Test seam: lets a test assert setParamNormalized's classification
-    /// without pumping a VSTGUI run loop.
+    /// Takes the pending dirty bits, once per tick. Public so that a test can assert setParamNormalized's
+    /// classification without pumping a VSTGUI run loop.
     uint32_t takePendingViewDirtyFlags() noexcept
     {
         return viewDirtyFlags_.exchange(0, std::memory_order_relaxed);
     }
+
+    /// Test seam: one tick of the view sync timer (no timer runs in a headless test).
+    void syncViewsForTest() { windows_.tickForTest(); }
 
     static Steinberg::FUnknown* createInstance(void*)
     {
@@ -174,91 +154,27 @@ public:
     }
 
 private:
-    // Preset button factory (called from createCustomView)
-    VSTGUI::CView* createPresetButton(const VSTGUI::CRect& rect, bool isBrowse);
-
     std::atomic<uint32_t> viewDirtyFlags_{0};
-    VSTGUI::SharedPointer<VSTGUI::CVSTGUITimer> viewSyncTimer_;
-    void syncViewsFromParams();  // Runs on UI thread via timer
+    uint32_t tickDirtyFlags_ = 0;  // what the running tick took
 
-    // Arp lane pointers (VSTGUI-owned, nulled in willClose)
-    Krate::Plugins::IArpLane* velocityLane_ = nullptr;
-    Krate::Plugins::IArpLane* gateLane_ = nullptr;
-    Krate::Plugins::IArpLane* pitchLane_ = nullptr;
-    Krate::Plugins::IArpLane* ratchetLane_ = nullptr;
-    Krate::Plugins::IArpLane* modifierLane_ = nullptr;
-    Krate::Plugins::IArpLane* conditionLane_ = nullptr;
-    Krate::Plugins::IArpLane* chordLane_ = nullptr;
-    Krate::Plugins::IArpLane* inversionLane_ = nullptr;
-    Krate::Plugins::IArpLane* midiDelayLane_ = nullptr;
+    void configureWindows();
+    /// Shows in one window what the parameters of the dirty regions say.
+    void syncWindow(EditorWindows::Window& window, uint32_t flags);
+    void dimForSource(EditorWindows::Window& window);
 
-    // Circular ring display (VSTGUI-owned, nulled in willClose)
-    RingDisplay* ringDisplay_ = nullptr;
+    // Arp lanes of one window
+    void constructArpLanes(EditorWindows::Window& window);
+    static Krate::Plugins::IArpLane* getArpLane(EditorWindows::Window& window, int index);
+    void onLaneCopy(EditorWindows::Window& window, int laneIndex);
+    void onLanePaste(EditorWindows::Window& window, int targetLaneIndex);
+    void wireCopyPasteCallbacks(EditorWindows::Window& window);
+    /// Shows the controls of the lane that was chosen in the strip, and hides those of the others.
+    static void showLaneControls(EditorWindows::Window& window, int laneIndex);
 
-    // Detail strip with lane tabs (VSTGUI-owned, nulled in willClose)
-    DetailStrip* detailStrip_ = nullptr;
-
-    // Ring data bridge (owned by controller, reads from IArpLane pointers)
-    RingDataBridge ringDataBridge_;
-
-    // v1.5: Per-lane swing knobs (captured in verifyView, toggled in selectLane)
-    std::array<VSTGUI::CView*, 8> laneSwingKnobs_{};
-    // v1.5 Part 2: Per-lane length jitter knobs
-    std::array<VSTGUI::CView*, 8> laneJitterKnobs_{};
-    // v1.5: Ratchet Decay knob + label (only visible when Ratchet lane selected)
-    VSTGUI::CView* ratchetDecayKnob_ = nullptr;
-    VSTGUI::CView* ratchetDecayLabel_ = nullptr;
-    // Ratchet sub-step shuffle (Ratchet lane only)
-    VSTGUI::CView* ratchetSubSwingKnob_ = nullptr;
-    VSTGUI::CView* ratchetSubSwingLabel_ = nullptr;
-    // v1.5: Strum controls + labels (only visible when Chord or Inversion lane selected)
-    VSTGUI::CView* strumTimeKnob_ = nullptr;
-    VSTGUI::CView* strumTimeLabel_ = nullptr;
-    VSTGUI::CView* strumDirectionMenu_ = nullptr;
-    VSTGUI::CView* strumDirectionLabel_ = nullptr;
-    // v1.5 Part 2: Velocity Curve controls (only visible when Velocity lane selected)
-    VSTGUI::CView* velCurveKnob_ = nullptr;
-    VSTGUI::CView* velCurveLabel_ = nullptr;
-    VSTGUI::CView* velCurveTypeMenu_ = nullptr;
-    VSTGUI::CView* velCurveTypeLabel_ = nullptr;
-    // v1.5 Part 3: Pitch-lane contextual controls
-    // (Transpose + Pin Note + Note Range Mapping)
-    VSTGUI::CView* transposeKnob_ = nullptr;
-    VSTGUI::CView* transposeLabel_ = nullptr;
-    VSTGUI::CView* pinNoteKnob_ = nullptr;
-    VSTGUI::CView* pinNoteLabel_ = nullptr;
-    VSTGUI::CView* rangeLowKnob_ = nullptr;
-    VSTGUI::CView* rangeLowLabel_ = nullptr;
-    VSTGUI::CView* rangeHighKnob_ = nullptr;
-    VSTGUI::CView* rangeHighLabel_ = nullptr;
-    VSTGUI::CView* rangeModeMenu_ = nullptr;
-    // v1.6: Inline 32-cell pin toggle row (Pitch lane contextual)
-    PinFlagStrip* pinFlagStrip_ = nullptr;
-
-    // Per-lane speed curve editors (overlay on lane editor)
-    std::array<SpeedCurveEditor*, 8> speedCurveEditors_{};
-    std::array<VSTGUI::CView*, 8> speedCurveDepthKnobs_{};
-    VSTGUI::CView* speedCurveContainer_ = nullptr;  // CViewContainer with bg
-    VSTGUI::CView* speedCurveToggle_ = nullptr;     // inside container
-    VSTGUI::CView* speedCurveDepthLabel_ = nullptr;  // inside container
-    VSTGUI::CView* speedCurvePresetMenu_ = nullptr;  // inside container
-    std::shared_ptr<VSTGUI::IControlListener> speedCurveToggleListener_;
-    std::shared_ptr<VSTGUI::IControlListener> speedCurvePresetListener_;
-    std::shared_ptr<VSTGUI::IControlListener> speedCurveDepthListener_;
-    int selectedLaneIndex_ = 0;
-    // Pending speed curve data from setComponentState (applied when editors are
-    // created), in ring/UI lane order like speedCurveEditors_
-    std::array<SpeedCurveData, 8> pendingSpeedCurves_{};
-    bool hasPendingSpeedCurves_ = false;
-
-    // Spec 142: Piano-roll view for the Sequencer Note lane (VSTGUI-owned,
-    // nulled in willClose). The view is hosted inside a UIViewSwitchContainer
-    // so the pointer is recaptured each time the editor opens; we do NOT
-    // cache it across UIViewSwitchContainer swaps.
-    PianoRollView* pianoRollView_ = nullptr;
-
-    // Markov Chain mode editor (visible only when Markov arp mode active)
-    MarkovMatrixEditor* markovEditor_ = nullptr;
+    // The curves of the last load, or as edited since: what an editor window shows when it opens. In ring/UI lane
+    // order, like SpeedCurveViews::editors.
+    std::array<SpeedCurveData, 8> speedCurveData_{};
+    bool hasSpeedCurveData_ = false;
 
     // The speed-curve editors and depth knobs sit in ring/UI lane order (Vel,
     // Gate, Pitch, Mod, Cond, Ratchet, Chord, Inv); the engine, the state stream
@@ -268,10 +184,12 @@ private:
 
     // Speed curve IMessage helper (laneIndex: engine lane)
     void sendSpeedCurveTable(size_t laneIndex, const SpeedCurveData& data);
-    void showSpeedCurveForLane(int laneIndex);
+    /// Shows the selected lane's curve and controls in one window, as its data says.
+    static void refreshSpeedCurveBar(SpeedCurveViews& views);
+    /// An edit of `ringLane`'s curve: keeps it, shows it in every window and sends it to the processor.
+    void commitSpeedCurve(size_t ringLane, const SpeedCurveData& data);
 
-
-    // Clipboard for copy/paste
+    // Clipboard for copy/paste: one for all windows, and kept when the last one closes
     Krate::Plugins::LaneClipboard clipboard_{};
 
     // Preset manager
@@ -279,15 +197,11 @@ private:
     /// directories; replacePresetManagerForTest() passes temp ones.
     void createPresetManager(std::filesystem::path userDirOverride, std::filesystem::path factoryDirOverride);
     std::unique_ptr<Krate::Plugins::PresetManager> presetManager_;
-    Krate::Plugins::PresetBrowserView* presetBrowserView_ = nullptr;
-    Krate::Plugins::SavePresetDialogView* savePresetDialogView_ = nullptr;
 
     // Update checker
     std::unique_ptr<Krate::Plugins::UpdateChecker> updateChecker_;
-    Krate::Plugins::UpdateBannerView* updateBannerView_ = nullptr;  // Owned by frame
 
-    // Active editor
-    VSTGUI::VST3Editor* activeEditor_ = nullptr;
+    EditorWindows windows_;
 };
 
 } // namespace Gradus

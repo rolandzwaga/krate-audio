@@ -1,0 +1,21 @@
+{
+  "$target": "response",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "id": 9,
+  "result": {
+    "run": 0,
+    "processing": false,
+    "blocks": 0,
+    "samples": 0,
+    "wavFrames": 0,
+    "lateBlocks": 0,
+    "lastLatenessNs": "0",
+    "maxLatenessNs": "0",
+    "wavRingOverflows": 0,
+    "mirrorOverflows": 0,
+    "droppedLogRecords": 0,
+    "latencySamples": 0,
+    "lastBlock": null
+  }
+}

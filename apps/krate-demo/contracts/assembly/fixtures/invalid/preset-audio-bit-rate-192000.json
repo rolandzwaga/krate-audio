@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "example-site",
+  "destination": "Example site",
+  "output": {
+    "size": {
+      "width": 1920,
+      "height": 1080
+    },
+    "frameRate": 60,
+    "codec": "h264"
+  },
+  "aspectRatio": "16:9",
+  "audioBitRate": 192000,
+  "targetLufs": -14,
+  "truePeakDbtp": -1,
+  "maxDurationMs": 60000,
+  "source": {
+    "urls": [
+      "https://example.com/limits"
+    ],
+    "readOn": "2026-12-26"
+  }
+}

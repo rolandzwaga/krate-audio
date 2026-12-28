@@ -1,0 +1,95 @@
+krate-demo validation report: VALID (0 errors, 0 warnings, 0 review items)
+demo.json sha256 42b6ad708e80c995a4d84b8cc46331907a2c7bbc98b6b38ab0da186a70558320 (43268 bytes)
+snapshot sha256 hash-of-the-snapshot: plugin profundum 1.1.3.1; plugin build 1.1.3.1, bundle sha256 hash-of-the-bundle
+run configuration 48000 Hz, block 256, stereo
+
+Not checked: plugin_has_no_audio_output, plugin_has_no_event_input, release_tail
+
+Outline
+segment start "Where it starts": starts 0 ms, lasts 18300 ms
+  purpose: Show the Shape & Character section and play a two-bar bass line with every control at its default.
+  0 ms  presentation highlight  /segments/0/actions/0
+  0 ms  wait  /segments/0/actions/1
+  12300 ms to 16200 ms  midi play_events  /segments/0/actions/2
+  12300 ms  wait  /segments/0/actions/3
+  18300 ms  presentation clear_highlight  /segments/0/actions/4
+segment parameter_amount "Character Amount": starts 18300 ms, lasts 18900 ms
+  purpose: Explain Character Amount, then raise it from 0 to 100 % with the Tube type under one held low C.
+  0 ms  presentation highlight  /segments/1/actions/0
+  0 ms  wait  /segments/1/actions/1
+  11800 ms to 16800 ms  midi play_note  /segments/1/actions/2
+  11800 ms  wait  /segments/1/actions/3
+  12800 ms to 15300 ms  set_parameter  /segments/1/actions/4
+  12800 ms  wait  /segments/1/actions/5
+  18900 ms  presentation clear_highlight  /segments/1/actions/6
+segment parameter_type "The six types": starts 37200 ms, lasts 26400 ms
+  purpose: Explain the Character menu, then play the same bar on each of its six types.
+  0 ms  presentation highlight  /segments/2/actions/0
+  0 ms  wait  /segments/2/actions/1
+  12800 ms to 14300 ms  midi play_events  /segments/2/actions/2
+  12800 ms  wait  /segments/2/actions/3
+  14500 ms  set_parameter  /segments/2/actions/4
+  14500 ms  wait  /segments/2/actions/5
+  14800 ms to 16300 ms  midi play_events  /segments/2/actions/6
+  14800 ms  wait  /segments/2/actions/7
+  16500 ms  set_parameter  /segments/2/actions/8
+  16500 ms  wait  /segments/2/actions/9
+  16800 ms to 18300 ms  midi play_events  /segments/2/actions/10
+  16800 ms  wait  /segments/2/actions/11
+  18500 ms  set_parameter  /segments/2/actions/12
+  18500 ms  wait  /segments/2/actions/13
+  18800 ms to 20300 ms  midi play_events  /segments/2/actions/14
+  18800 ms  wait  /segments/2/actions/15
+  20500 ms  set_parameter  /segments/2/actions/16
+  20500 ms  wait  /segments/2/actions/17
+  20800 ms to 22300 ms  midi play_events  /segments/2/actions/18
+  20800 ms  wait  /segments/2/actions/19
+  22500 ms  set_parameter  /segments/2/actions/20
+  22500 ms  wait  /segments/2/actions/21
+  22800 ms to 24300 ms  midi play_events  /segments/2/actions/22
+  22800 ms  wait  /segments/2/actions/23
+  26400 ms  presentation clear_highlight  /segments/2/actions/24
+segment parameter_tone "Character Tone": starts 63600 ms, lasts 16900 ms
+  purpose: Explain Character Tone, then raise it from 0 to 100 % with the Bite type under one held low C.
+  0 ms  presentation highlight  /segments/3/actions/0
+  0 ms  wait  /segments/3/actions/1
+  9300 ms to 14800 ms  midi play_note  /segments/3/actions/2
+  9300 ms  wait  /segments/3/actions/3
+  10300 ms to 13300 ms  set_parameter  /segments/3/actions/4
+  10300 ms  wait  /segments/3/actions/5
+  16900 ms  presentation clear_highlight  /segments/3/actions/6
+segment parameter_shape "Shape": starts 80500 ms, lasts 19400 ms
+  purpose: Explain Shape, then raise it from 0 to 100 % under one held low C, with Character Amount at 0.
+  0 ms  presentation highlight  /segments/4/actions/0
+  0 ms  wait  /segments/4/actions/1
+  11800 ms to 17300 ms  midi play_note  /segments/4/actions/2
+  11800 ms  wait  /segments/4/actions/3
+  12800 ms to 15800 ms  set_parameter  /segments/4/actions/4
+  12800 ms  wait  /segments/4/actions/5
+  19400 ms  presentation clear_highlight  /segments/4/actions/6
+segment together "All three in a bass line": starts 99900 ms, lasts 22300 ms
+  purpose: Raise Character Amount, then Shape, then Character Tone, one after the other, during a six-bar bass line.
+  0 ms  presentation highlight  /segments/5/actions/0
+  0 ms  wait  /segments/5/actions/1
+  8300 ms to 20200 ms  midi play_events  /segments/5/actions/2
+  8300 ms  wait  /segments/5/actions/3
+  10300 ms to 12300 ms  set_parameter  /segments/5/actions/4
+  10300 ms  wait  /segments/5/actions/5
+  13300 ms to 15300 ms  set_parameter  /segments/5/actions/6
+  13300 ms  wait  /segments/5/actions/7
+  16300 ms to 18300 ms  set_parameter  /segments/5/actions/8
+  16300 ms  wait  /segments/5/actions/9
+  22300 ms  presentation clear_highlight  /segments/5/actions/10
+segment comparison "Before and after": starts 122200 ms, lasts 20800 ms
+  purpose: Play the two-bar bass line with Shape and Character Amount at 0, then the same notes with the settings of the segment before.
+  0 ms  wait  /segments/6/actions/0
+  8800 ms to 12700 ms  midi play_events  /segments/6/actions/1
+  8800 ms  wait  /segments/6/actions/2
+  13400 ms  presentation highlight  /segments/6/actions/3
+  13400 ms  set_parameter  /segments/6/actions/4
+  13400 ms  set_parameter  /segments/6/actions/5
+  13400 ms  set_parameter  /segments/6/actions/6
+  13400 ms  wait  /segments/6/actions/7
+  14800 ms to 18700 ms  midi play_events  /segments/6/actions/8
+  14800 ms  wait  /segments/6/actions/9
+  20800 ms  presentation clear_highlight  /segments/6/actions/10

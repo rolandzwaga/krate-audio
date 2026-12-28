@@ -69,7 +69,9 @@ Fn symbol(void* handle, const char* name) {
 // Loaded once and never closed: the host may hold libcurl too, and closing it from a plugin could pull it out from
 // under the host.
 const Libcurl& libcurl() {
+    // editor-window-ok: a library is loaded once per process
     static Libcurl lib;
+    // editor-window-ok: a library is loaded once per process
     static std::once_flag once;
     std::call_once(once, [] {
         void* handle = dlopen("libcurl.so.4", RTLD_NOW | RTLD_LOCAL);

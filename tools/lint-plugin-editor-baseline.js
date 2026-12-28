@@ -18,8 +18,9 @@
 // plugin is checked from its first push. For each plugin it requires:
 //   1. src/update/<plugin>_update_config.h pointing at versions.json;
 //   2. a controller that creates the UpdateChecker, calls
-//      createSharedEditorView, starts the check and the banner's polling on
-//      editor open and stops the polling on close;
+//      createSharedEditorView, starts the check on editor open, and keeps its
+//      windows in Krate::Plugins::EditorWindows (plugins/shared/src/ui/editor_windows.h),
+//      to whose .banner() it gives the banner: that class polls it from open to close;
 //   3. an editor.uidesc with exactly one UpdateBanner, CheckForUpdatesButton
 //      and VersionLabel; the banner is its template's last view (it paints
 //      over everything); no legacy tag-9999 version label;
@@ -38,10 +39,24 @@
 //   7. a test calls Krate::TestSupport::exerciseEditorZoom
 //      (tests/test_helpers/editor_zoom_probe.h).
 //
+// Preset browser (all nine plugins opened it in the window opened last, and
+// lost it when either window closed, 2026-12-27):
+//   8. a test calls Krate::TestSupport::checkPresetBrowserPerEditor
+//      (tests/test_helpers/preset_browser_probe.h): each editor window's preset
+//      buttons open the overlay in that window.
+//
+// Editor windows (seven of nine plugins kept the views of one window for all of
+// them, 2026-12-27; specs/krate-demo-phase27):
+//   9. a test case calls Krate::TestSupport::checkEditorWindows
+//      (tests/test_helpers/editor_windows_probe.h) in code, not in a comment. Its
+//      file is listed in a CMakeLists.txt of the plugin, and the case is not
+//      hidden ([.]), so it runs. tools/lint-plugin-editor-windows.js checks the
+//      source for the same defects.
+//
 // Usage:
 //   node tools/lint-plugin-editor-baseline.js               # report, exit 1 on violations
 //   node tools/lint-plugin-editor-baseline.js --root <dir>  # lint another tree
-//   node tools/lint-plugin-editor-baseline.js --self-test   # check the zoom rules on generated fixtures
+//   node tools/lint-plugin-editor-baseline.js --self-test   # check rules 2 and 5-9 on generated fixtures
 //
 // Exit codes: 0 = clean, 1 = violations found, 2 = internal error.
 // =============================================================================
@@ -126,6 +141,40 @@ function lintZoom(dir, controller, uidesc, tests) {
   return problems;
 }
 
+/// Rule 2, the half that the plugins share: EditorWindows polls the banner of every window.
+function lintSharedPolling() {
+  const file = path.join(PLUGINS_DIR_OVERRIDE.dir || PLUGINS_DIR, 'shared', 'src', 'ui', 'editor_windows.h');
+  const text = fs.existsSync(file) ? read(file) : '';
+  return ['startPolling(', 'stopPolling('].filter((call) => !text.includes(call))
+    .map((call) => `src/ui/editor_windows.h does not call ${call}) on the update banner of a window`);
+}
+
+const STRING = /"(?:\\.|[^"\\\n])*"/g;
+
+/// Rule 9 for one plugin.
+function lintWindowsProbe(dir) {
+  // Every test case whose code calls the probe: its file, and whether its tags hide it.
+  const probeCases = [];
+  for (const file of filesUnder(path.join(dir, 'tests'), ['.cpp'])) {
+    const code = read(file).replace(/"(?:\\.|[^"\\\n])*"|\/\/[^\n]*|\/\*[\s\S]*?\*\//g, (m) => (m[0] === '"' ? m : ' '));
+    for (const testCase of code.split(/(?=\bTEST_CASE\w*\s*\()/)) {
+      if (!testCase.startsWith('TEST_CASE') || !/\bcheckEditorWindows\s*\(/.test(testCase.replace(STRING, '""'))) continue;
+      const [head] = /^(?:[\w\s(:,]|"(?:\\.|[^"\\\n])*")*/.exec(testCase);
+      probeCases.push({ file, hidden: (head.match(STRING) || []).some((text) => text.includes('[.')) });
+    }
+  }
+  if (probeCases.length === 0) {
+    return ['no test case calls Krate::TestSupport::checkEditorWindows (add <Plugin>_EditorWindows, tests/test_helpers/editor_windows_probe.h)'];
+  }
+  const lists = [path.join(dir, 'CMakeLists.txt'), ...filesUnder(path.join(dir, 'tests'), ['.txt'])]
+    .filter((file) => path.basename(file) === 'CMakeLists.txt' && fs.existsSync(file));
+  const listed = new Set(lists.flatMap((file) => read(file).replace(/#.*$/gm, '').split(/[\s()"]+/)).map((word) => word.split('/').pop()));
+  const running = probeCases.filter(({ file }) => listed.has(path.basename(file)));
+  if (running.length === 0) return ['no CMakeLists.txt lists the test that calls checkEditorWindows, so it never runs'];
+  if (running.every(({ hidden }) => hidden)) return ['the test case that calls checkEditorWindows is hidden ([.]), so no gate runs it'];
+  return [];
+}
+
 function lintPlugin(plugin) {
   const dir = path.join(PLUGINS_DIR_OVERRIDE.dir || PLUGINS_DIR, plugin);
   const problems = [];
@@ -144,8 +193,8 @@ function lintPlugin(plugin) {
     ['std::make_unique<Krate::Plugins::UpdateChecker>(', 'create the UpdateChecker in initialize()'],
     ['Krate::Plugins::createSharedEditorView(', 'build the shared views with Krate::Plugins::createSharedEditorView in createCustomView'],
     ['checkForUpdate(', 'start the update check in didOpen (updateChecker_->checkForUpdate(false))'],
-    ['startPolling(', 'start the banner polling in didOpen'],
-    ['stopPolling(', 'stop the banner polling in willClose'],
+    ['Krate::Plugins::EditorWindows<', 'keep its windows in Krate::Plugins::EditorWindows (plugins/shared/src/ui/editor_windows.h)'],
+    ['.banner(', 'give createSharedEditorView the banner slot of the window (windows_.banner(editor))'],
   ];
   for (const [needle, what] of controllerNeeds) {
     if (!controller.includes(needle)) problems.push(`controller does not ${what}`);
@@ -184,10 +233,18 @@ function lintPlugin(plugin) {
   const uidesc = fs.existsSync(uidescPath) ? read(uidescPath) : null;
   problems.push(...lintZoom(dir, controller, uidesc, tests));
 
+  // 8. The preset browser, per editor window.
+  if (!tests.some((text) => text.includes('checkPresetBrowserPerEditor('))) {
+    problems.push('no test calls Krate::TestSupport::checkPresetBrowserPerEditor (add <Plugin>_PresetBrowserPerEditor to the editor test)');
+  }
+
+  // 9. The editor windows, each on its own.
+  problems.push(...lintWindowsProbe(dir));
+
   return problems;
 }
 
-// --self-test: a generated plugin with the full baseline, then one zoom defect at a time.
+// --self-test: a generated plugin with the full baseline, then one defect of rules 2 and 5-9 at a time.
 function selfTest() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'lint-editor-baseline-'));
   const write = (rel, text) => {
@@ -197,27 +254,35 @@ function selfTest() {
   };
   const controllerOk = [
     'std::make_unique<Krate::Plugins::UpdateChecker>(); Krate::Plugins::createSharedEditorView(',
-    'checkForUpdate(false); startPolling(); stopPolling();',
+    'checkForUpdate(false); windows_.banner(editor); Krate::Plugins::EditorWindows<EditorViews> windows_;',
     'editor->enableZoom("Zp"); Krate::Plugins::createZoomControlView(name, attributes, editor);',
     'auto r = Krate::Plugins::frameDesignRect(*frame);',
   ].join('\n');
+  const windowsTestOk = 'TEST_CASE("Zp_EditorWindows", "[zp][editor-windows]") {\n' +
+    '    requireNoFindings(checkEditorWindows(hooks()));\n}\n';
+  const cmakeOk = 'add_executable(zp_tests\n    editor_test.cpp\n    unit/editor_windows_test.cpp   # two windows\n)\n';
+  const pollingOk = 'banner->startPolling(); banner->stopPolling();';
   const zoomView = '<view custom-view-name="ZoomMenu" class="COptionMenu" origin="200, 4" size="54, 18"/>';
   const uidescWith = (zoom) => `<template name="editor">\n${zoom}\n` +
     '<view custom-view-name="CheckForUpdatesButton"/>\n<view custom-view-name="VersionLabel"/>\n' +
     '<view custom-view-name="UpdateBanner"/>\n</template>\n';
-  const make = ({ controller = controllerOk, uidesc = uidescWith(zoomView), test = 'exerciseEditorZoom(' } = {}) => {
+  const make = ({ controller = controllerOk, uidesc = uidescWith(zoomView), test = 'exerciseEditorZoom(', browserTest = 'checkPresetBrowserPerEditor(',
+    windowsTest = windowsTestOk, cmake = cmakeOk, polling = pollingOk } = {}) => {
     fs.rmSync(path.join(root, 'plugins'), { recursive: true, force: true });
     write('plugins/zp/CMakeLists.txt', '');
     write('plugins/zp/src/update/zp_update_config.h', 'versions.json');
     write('plugins/zp/src/controller/controller.cpp', controller);
     write('plugins/zp/resources/editor.uidesc', uidesc);
-    write('plugins/zp/tests/editor_test.cpp', `openEditorAndCountSharedViews(); ${test}`);
+    write('plugins/zp/tests/editor_test.cpp', `openEditorAndCountSharedViews(); ${test} ${browserTest}`);
+    write('plugins/zp/tests/unit/editor_windows_test.cpp', windowsTest);
+    write('plugins/zp/tests/CMakeLists.txt', cmake);
+    write('plugins/shared/src/ui/editor_windows.h', polling);
   };
   const run = () => {
     const saved = PLUGINS_DIR_OVERRIDE.dir;
     PLUGINS_DIR_OVERRIDE.dir = path.join(root, 'plugins');
     try {
-      return lintPlugin('zp');
+      return [...lintSharedPolling(), ...lintPlugin('zp')];
     } finally {
       PLUGINS_DIR_OVERRIDE.dir = saved;
     }
@@ -225,10 +290,17 @@ function selfTest() {
 
   const cases = [
     ['fully wired zoom plugin is clean', {}, 0, null],
+    // Rule 2: EditorWindows polls the banner of each window.
+    ['a controller without EditorWindows', { controller: controllerOk.replace('Krate::Plugins::EditorWindows<EditorViews> windows_;', '') }, 1, 'keep its windows'],
+    ['a controller that polls the banner itself', { controller: controllerOk.replace('windows_.banner(editor); Krate::Plugins::EditorWindows<EditorViews> windows_;', 'startPolling(); stopPolling();') }, 2, 'keep its windows'],
+    ['EditorWindows without its banner', { controller: controllerOk.replace('windows_.banner(editor); ', '') }, 1, 'windows_.banner(editor)'],
+    ['EditorWindows that never starts the polling', { polling: 'banner->stopPolling();' }, 1, 'startPolling'],
+    ['EditorWindows that never stops the polling', { polling: 'banner->startPolling();' }, 1, 'stopPolling'],
     // A new plugin with the update baseline but no zoom: every zoom rule fires.
-    ['a plugin without zoom fails every zoom rule', { uidesc: uidescWith(''), controller: 'std::make_unique<Krate::Plugins::UpdateChecker>(); Krate::Plugins::createSharedEditorView( checkForUpdate( startPolling( stopPolling(', test: '' }, 4, 'enableZoom'],
+    ['a plugin without zoom fails every zoom rule', { uidesc: uidescWith(''), controller: 'std::make_unique<Krate::Plugins::UpdateChecker>(); Krate::Plugins::createSharedEditorView( checkForUpdate( windows_.banner( Krate::Plugins::EditorWindows<EditorViews>', test: '' }, 4, 'enableZoom'],
     ['a plugin without a zoom view', { uidesc: uidescWith('') }, 1, 'places no ZoomSegments'],
     ['a plugin without the zoom test', { test: '' }, 1, 'exerciseEditorZoom'],
+    ['a plugin without the preset browser test', { browserTest: '' }, 1, 'checkPresetBrowserPerEditor'],
     ['missing enableZoom', { controller: controllerOk.replace('editor->enableZoom("Zp"); ', '') }, 1, 'enableZoom'],
     ['missing createZoomControlView', { controller: controllerOk.replace('Krate::Plugins::createZoomControlView(name, attributes, editor);', '') }, 1, 'createZoomControlView'],
     ['sizing from the zoomed frame', { controller: `${controllerOk}\nauto s = frame->getViewSize();` }, 1, 'controller.cpp:5'],
@@ -237,6 +309,19 @@ function selfTest() {
     ['a zoom view with segment-names', { uidesc: uidescWith(zoomView.replace('/>', ' segment-names="a,b"/>')) }, 1, 'segment-names'],
     ['a zoom view with a control-tag', { uidesc: uidescWith(zoomView.replace('/>', ' control-tag="Gain"/>')) }, 1, 'control-tag'],
     ['a zoom view with a session-tag', { uidesc: uidescWith(zoomView.replace('/>', ' session-tag="9300"/>')) }, 1, 'session-tag'],
+    // Rule 9: a listed, visible case runs the editor windows probe.
+    ['no call of the editor windows probe', { windowsTest: windowsTestOk.replace('checkEditorWindows(', 'checkEditorWindowsShort(') }, 1, 'no test case calls'],
+    ['a probe call only in a line comment', { windowsTest: windowsTestOk.replace('    requireNoFindings', '    // requireNoFindings') }, 1, 'no test case calls'],
+    ['a probe call only in a block comment', { windowsTest: windowsTestOk.replace('requireNoFindings(checkEditorWindows(hooks()));', '/* requireNoFindings(\ncheckEditorWindows(hooks())); */') }, 1, 'no test case calls'],
+    ['a probe call only in a string', { windowsTest: windowsTestOk.replace('requireNoFindings(checkEditorWindows(hooks()));', 'INFO("checkEditorWindows(hooks())");') }, 1, 'no test case calls'],
+    ['a probe call outside every test case', { windowsTest: 'void helper() { checkEditorWindows(hooks()); }\n' }, 1, 'no test case calls'],
+    ['a probe test that no CMakeLists.txt lists', { cmake: cmakeOk.replace('    unit/editor_windows_test.cpp   # two windows\n', '') }, 1, 'never runs'],
+    ['a probe test listed only in a comment', { cmake: cmakeOk.replace('    unit/', '    # unit/') }, 1, 'never runs'],
+    ['a listed file whose name only ends the same', { cmake: cmakeOk.replace('unit/editor_windows_test', 'unit/my_editor_windows_test') }, 1, 'never runs'],
+    ['a hidden probe case', { windowsTest: windowsTestOk.replace('[zp]', '[.][zp]') }, 1, 'hidden'],
+    ['a probe case hidden with a named tag', { windowsTest: windowsTestOk.replace('[zp]', '[.red][zp]') }, 1, 'hidden'],
+    ['a hidden probe case beside a visible one', { windowsTest: `${windowsTestOk.replace('[zp]', '[.][zp]')}${windowsTestOk}` }, 0, null],
+    ['a hidden probe case beside a visible case without the call', { windowsTest: `${windowsTestOk.replace('[zp]', '[.][zp]')}TEST_CASE("Zp_Other", "[zp]") {}\n` }, 1, 'hidden'],
   ];
 
   let failed = 0;
@@ -274,8 +359,8 @@ function main() {
     .sort();
 
   let failures = 0;
-  for (const plugin of plugins) {
-    const problems = lintPlugin(plugin);
+  for (const plugin of ['shared', ...plugins]) {
+    const problems = plugin === 'shared' ? lintSharedPolling() : lintPlugin(plugin);
     if (problems.length === 0) continue;
     failures += problems.length;
     console.error(`${plugin}:`);
@@ -285,11 +370,11 @@ function main() {
   if (failures > 0) {
     console.error(`\nlint-plugin-editor-baseline: ${failures} problem(s). Every plugin editor carries the update banner, ` +
       'the Check for Updates button and the version label (createSharedEditorView), and the editor zoom ' +
-      '(specs/ui-zoom/plan.md section 3.6).');
+      '(specs/ui-zoom/plan.md section 3.6), and tests its preset browser and all its views with two editor windows.');
     process.exit(1);
   }
   console.log(`lint-plugin-editor-baseline: OK - ${plugins.length} plugins carry the update check, the version label ` +
-    'and the editor zoom');
+    'and the editor zoom, and test the preset browser and every view per window');
 }
 
 try {

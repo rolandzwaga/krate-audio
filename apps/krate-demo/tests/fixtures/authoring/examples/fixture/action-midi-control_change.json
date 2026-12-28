@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "fixture",
+  "pluginVersion": "0.1.0",
+  "title": "A controller in steps",
+  "targetDurationMs": 4000,
+  "segments": [
+    {
+      "id": "steps",
+      "title": "Controller 1 in steps",
+      "purpose": "Step controller 1 up under a held note and put it back.",
+      "documentationReferences": [{ "catalog": "main.controls_tab" }, { "manual": "controls-page" }],
+      "startTimeMs": 0,
+      "actions": [
+        { "type": "midi", "action": "play_note", "note": 57, "velocity": 100, "durationMs": 2000 },
+        { "type": "wait", "durationMs": 500 },
+        { "type": "midi", "action": "control_change", "controller": 1, "value": 64 },
+        { "type": "wait", "durationMs": 500 },
+        { "type": "midi", "action": "control_change", "controller": 1, "value": 127 },
+        { "type": "wait", "durationMs": 500 },
+        { "type": "midi", "action": "control_change", "controller": 1, "value": 0 },
+        { "type": "wait", "durationMs": 2500 }
+      ],
+      "narrationSegmentId": "steps_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "steps_voice",
+      "demoSegmentId": "steps",
+      "text": "A controller can also move in steps.",
+      "estimatedDurationMs": 2500,
+      "references": [{ "catalog": "main.controls_tab" }, { "manual": "controls-page" }]
+    }
+  ]
+}

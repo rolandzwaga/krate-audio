@@ -1,0 +1,5 @@
+{
+  "version": "1.1.2",
+  "sentence": "**Portamento in constant-time mode takes its displayed time at every sample rate** — long glides at 44.1 kHz change by up to 7 %.",
+  "entry": "note.portamento"
+}

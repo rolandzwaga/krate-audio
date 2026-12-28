@@ -1,0 +1,17 @@
+{
+  "$target": "notification",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "method": "host.log",
+  "params": {
+    "event": "restart",
+    "thread": "ui",
+    "fields": {
+      "flags": 12,
+      "named": [
+        "kParamValuesChanged",
+        "kLatencyChanged"
+      ]
+    }
+  }
+}

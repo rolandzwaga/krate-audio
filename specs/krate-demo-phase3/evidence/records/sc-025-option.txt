@@ -1,0 +1,31 @@
+SC-025 / SC-026 (ON half) record, task T002, 2026-12-16
+=========================================================
+
+1. Phase tree (configured once, plan PD1 / tasks.md rule 7 command, verbatim; log F:/tmp/gate/krate-demo-phase3-T002-configure.log, "CONFIGURE EXIT=0")
+   build/krate-demo-probes/CMakeCache.txt:878
+     KRATE_PRESENTATION_API:BOOL=ON
+   (same cache: VSTWORK_COPY_TO_VST3_FOLDER:BOOL=OFF at :1138, VSTWORK_INSTALL_PRESETS:BOOL=OFF at :1141; FR-112)
+
+2. Main tree, read only, never configured
+   grep -n KRATE_PRESENTATION_API build/windows-x64-release/CMakeCache.txt  -> no line (grep exit 1): no entry, so OFF.
+
+3. ON tree: Phase 2 `[presentation]` cases present
+   cmake --build build/krate-demo-probes --config Release --target shared_tests -- -m:2 /nr:false
+     -> "BUILD EXIT=0"; node tools/check-build-warnings.js on the log: "OK (no warnings ...)";
+        the log compiled presentation_contract_isolation.cpp and test_presentation_contract.cpp.
+   build/krate-demo-probes/bin/Release/shared_tests.exe --list-tests "[presentation]"  (a listing, no case runs)
+     -> 13 matching test cases:
+        Presentation_ContractMatchesWireSchema, Presentation_ErrorPrecedence, Presentation_HelpersAllocateNothing,
+        Presentation_SchemaDocumentRules, Presentation_IdentifierGrammar, Presentation_TypeActionTable,
+        Presentation_SizeBounds, Presentation_ErrorDispositions, Presentation_TooltipParent,
+        Presentation_ContractComparisonDetectsMismatch, Presentation_NameTables, Presentation_VersionNegotiation,
+        Presentation_OperationStatusMachine
+
+4. Option test
+   node --test apps/krate-demo/fixture-plugin/tests/presentation-option.test.mjs
+     -> cases 1 to 6 pass; case 7 fails (apps/krate-demo/fixture-plugin/CMakeLists.txt does not exist yet): EXPECTED RED
+        until T003.
+   Measured while making case 1 green: `cmake -P` (CMake 3.31.3) on this Windows host predefines WIN32=1 as a normal
+   variable that hides the -DWIN32=OFF cache entry (a probe script printed "WIN32=[1] cache=[OFF]"). The guard module
+   therefore lets the -D value decide in script mode only (cmake/KratePresentationApi.cmake, the CMAKE_SCRIPT_MODE_FILE
+   block); a real configure is unchanged and the FATAL_ERROR still fires when the option is ON and WIN32 is false.

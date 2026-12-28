@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "segmentId": "first_sound",
+  "recording": { "sha256": "3f7a9c0e5b1d2468ace013579bdf2468ace013579bdf02468ace13579bdf0246", "width": 960, "height": 600 },
+  "areas": [
+    { "elementId": "main.weight_control", "afterAction": null, "x": 120, "y": 80, "width": 96, "height": 110, "shotIndex": 0 }
+  ]
+}

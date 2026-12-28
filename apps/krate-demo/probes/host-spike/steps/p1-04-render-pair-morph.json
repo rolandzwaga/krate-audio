@@ -1,0 +1,29 @@
+{
+  "probe": 1,
+  "module": "build/windows-x64-release/VST3/Release/Profundum.vst3",
+  "uid": "94C64960F7E844BEB439A0F395AF84C9",
+  "plugin": "Profundum",
+  "mode": "headless",
+  "variants": ["with", "without"],
+  "judge": { "changeOffset": 48000 },
+  "comment": "P1-04 check 2 (FR-031, SC-010, SC-011), MorphPosition: 'Morph Span' loaded before process_start (PD14); MorphPosition 0 and note 36 at 0, MorphPosition 1.0 at 48000 in the 'with' run only; note held 2 s. Anchored at 96000 in both runs (PD15). Amp Attack is set after the preset load and after process_start (set_parameter replies only after its block ran). The preset path is relative to the repo root.",
+  "steps": [
+    { "call": "load", "params": { "classId": "94C64960F7E844BEB439A0F395AF84C9", "sampleRate": 48000, "blockSize": 256 } },
+    { "call": "load_preset", "params": { "path": "plugins/profundum/resources/presets/Harmonic/Morph Span.vstpreset" } },
+    { "call": "process_start", "params": { "wavPath": "F:/tmp/krate-demo-probes/P1-04/render-morph-${variant}.wav" } },
+    { "call": "set_parameter", "params": { "id": 420, "value": 0, "path": "both", "order": "processor_first", "sampleOffset": 0 }, "comment": "Amp Attack -> 0" },
+    {
+      "schedule": {
+        "anchorSample": 96000,
+        "entries": [
+          { "offset": 0, "op": "param", "id": 105, "value": 0 },
+          { "offset": 0, "op": "note_on", "channel": 0, "pitch": 36, "velocity": 0.7874015748031497, "comment": "velocity 100/127" },
+          { "offset": 48000, "op": "param", "id": 105, "value": 1.0, "variant": "with" },
+          { "offset": 96000, "op": "note_off", "channel": 0, "pitch": 36, "velocity": 0 }
+        ]
+      }
+    },
+    { "waitSamples": { "ref": "schedule.end", "plus": 48000 } },
+    { "call": "stop" }
+  ]
+}

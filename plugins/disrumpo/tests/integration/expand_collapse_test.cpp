@@ -216,7 +216,7 @@ TEST_CASE("Animation timing function produces smooth easing", "[integration][exp
     }
 
     SECTION("animation duration is configurable") {
-        // AnimatedExpandController accepts duration in constructor
+        // BandExpandAnimator expands in 250 ms
         constexpr uint32_t duration100 = 100;
         constexpr uint32_t duration250 = 250;
         constexpr uint32_t duration300 = 300;
@@ -265,9 +265,8 @@ TEST_CASE("Rapid expand/collapse sequence maintains state consistency", "[integr
         // expanding that band's detail panel should be a no-op because
         // the parent band container is not visible.
         //
-        // AnimatedExpandController::update() checks isParentBandVisible()
-        // before proceeding with expand. If the parent band container
-        // (tag 9000+b) is hidden, the expand is skipped.
+        // BandExpandAnimator::showExpanded() gets the band count and skips
+        // the expand of a band that it does not cover.
 
         bool parentBandVisible = false;  // Band count is 4, but band index is 5
         bool shouldExpand = true;         // Parameter says "expand"

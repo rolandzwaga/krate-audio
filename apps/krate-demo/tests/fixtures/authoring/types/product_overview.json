@@ -1,0 +1,115 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "example_synth",
+  "pluginVersion": "1.2.0.0",
+  "title": "What Example Synth is for",
+  "targetDurationMs": 30000,
+  "demoType": "product_overview",
+  "segments": [
+    {
+      "id": "opening",
+      "title": "The default sound",
+      "purpose": "Say what the plugin is for, over its default sound.",
+      "documentationReferences": [{ "catalog": "page.main" }, { "manual": "introduction" }],
+      "startTimeMs": 0,
+      "actions": [
+        { "type": "midi", "action": "play_pattern", "patternId": "pattern.chord_stab" },
+        { "type": "wait", "durationMs": 5000 }
+      ],
+      "narrationSegmentId": "opening_voice"
+    },
+    {
+      "id": "highlight_bass",
+      "title": "A round bass",
+      "purpose": "Show the first characteristic sound: a quiet bass.",
+      "documentationReferences": [{ "catalog": "preset.bass.round" }],
+      "startTimeMs": 5500,
+      "entry": { "presetId": "preset.bass.round" },
+      "actions": [
+        { "type": "midi", "action": "play_pattern", "patternId": "pattern.low_pulse" },
+        { "type": "wait", "durationMs": 1000 },
+        { "type": "midi", "action": "play_pattern", "patternId": "pattern.low_pulse" },
+        { "type": "wait", "durationMs": 4000 }
+      ],
+      "narrationSegmentId": "highlight_bass_voice"
+    },
+    {
+      "id": "highlight_pad",
+      "title": "An open pad",
+      "purpose": "Show the second characteristic sound: a slow pad.",
+      "documentationReferences": [{ "catalog": "preset.pad.wide" }],
+      "startTimeMs": 11000,
+      "entry": { "presetId": "preset.pad.wide" },
+      "actions": [
+        { "type": "midi", "action": "play_chord", "notes": [48, 55, 60, 64], "velocity": 100, "durationMs": 4000 },
+        { "type": "wait", "durationMs": 6500 }
+      ],
+      "narrationSegmentId": "highlight_pad_voice"
+    },
+    {
+      "id": "highlight_filter",
+      "title": "The filter",
+      "purpose": "Show the filter as a sound, not as a control.",
+      "documentationReferences": [{ "catalog": "feature.filter" }, { "manual": "filter" }],
+      "startTimeMs": 18000,
+      "featureIds": ["feature.filter"],
+      "entry": { "parameters": [{ "parameterId": "filter.cutoff", "value": 0.2 }], "pageId": "page.filter" },
+      "actions": [
+        { "type": "midi", "action": "play_chord", "notes": [60, 64, 67], "velocity": 100, "durationMs": 4000 },
+        { "type": "wait", "durationMs": 500 },
+        { "type": "set_parameter", "parameterId": "filter.cutoff", "value": 0.8, "rampDurationMs": 3000 },
+        { "type": "wait", "durationMs": 6000 }
+      ],
+      "narrationSegmentId": "highlight_filter_voice"
+    },
+    {
+      "id": "closing",
+      "title": "The default sound again",
+      "purpose": "Sum up over the opening chord.",
+      "documentationReferences": [{ "catalog": "pattern.chord_stab" }],
+      "startTimeMs": 25000,
+      "actions": [
+        { "type": "midi", "action": "play_pattern", "patternId": "pattern.chord_stab" },
+        { "type": "wait", "durationMs": 5000 }
+      ],
+      "narrationSegmentId": "closing_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "opening_voice",
+      "demoSegmentId": "opening",
+      "text": "This is Example Synth, a small synthesizer with a filter. You hear its default sound.",
+      "estimatedDurationMs": 4500,
+      "references": [{ "catalog": "page.main" }, { "manual": "introduction" }]
+    },
+    {
+      "id": "highlight_bass_voice",
+      "demoSegmentId": "highlight_bass",
+      "text": "Its Round preset is a quiet, round bass.",
+      "estimatedDurationMs": 3000,
+      "references": [{ "catalog": "preset.bass.round" }]
+    },
+    {
+      "id": "highlight_pad_voice",
+      "demoSegmentId": "highlight_pad",
+      "text": "The Wide preset is a slow, open pad.",
+      "estimatedDurationMs": 3000,
+      "references": [{ "catalog": "preset.pad.wide" }]
+    },
+    {
+      "id": "highlight_filter_voice",
+      "demoSegmentId": "highlight_filter",
+      "text": "And the filter takes one chord from dark to bright.",
+      "estimatedDurationMs": 3500,
+      "references": [{ "catalog": "feature.filter" }, { "manual": "filter" }]
+    },
+    {
+      "id": "closing_voice",
+      "demoSegmentId": "closing",
+      "text": "That is Example Synth: round basses, open pads and a filter to shape them.",
+      "estimatedDurationMs": 4500,
+      "references": [{ "catalog": "pattern.chord_stab" }]
+    }
+  ]
+}

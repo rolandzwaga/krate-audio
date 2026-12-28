@@ -1,0 +1,1 @@
+{"case":"KrateDemoFixture_TimerDrivenCompletionWin32","completedWithinDeadline":true,"completionMs":58,"deadlineMs":10000,"completionStatus":"completed","drainThreadIsUi":true,"timeoutRow":{"status":"failed","reason":"operation_timeout","terminalEventOnUiThread":true}}

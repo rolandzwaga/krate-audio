@@ -1,0 +1,110 @@
+{"args":["--module","F:\\projects\\iterum\\build\\krate-demo-probes\\VST3\\Release\\KrateDemoFixture.vst3","--mode","headless","--transport","stdio","--log","F:\\tmp\\krate-demo-phase3\\spike-headless\\2026-12-16T12-58-17-063Z\\spike-log.jsonl","--stdout-guard","on","--probe-version","1"],"event":"start","mode":"headless","module":"F:\\projects\\iterum\\build\\krate-demo-probes\\VST3\\Release\\KrateDemoFixture.vst3","ns":"8631940142000","pid":13080,"probeVersion":1,"stdoutGuard":true,"thread":"ui","tid":20964,"transport":"stdio"}
+{"event":"vst3_roots","ns":"8631940615000","roots":["C:\\Users\\scab\\AppData\\Local\\Programs\\Common\\VST3","C:\\Program Files\\Common Files\\VST3","C:\\Program Files (x86)\\Common Files\\VST3"],"skippedVars":[],"thread":"ui","tid":20964}
+{"event":"module_path_ok","ns":"8631940849300","resolved":"F:\\projects\\iterum\\build\\krate-demo-probes\\VST3\\Release\\KrateDemoFixture.vst3","thread":"ui","tid":20964}
+{"event":"ready","log":"F:\\tmp\\krate-demo-phase3\\spike-headless\\2026-12-16T12-58-17-063Z\\spike-log.jsonl","mode":"headless","ns":"8631941777400","pid":13080,"port":null,"thread":"ui","threads":{"ipc":14880,"ui":20964},"tid":20964,"transport":"stdio"}
+{"error":"","event":"module_create","ns":"8631998236300","ok":true,"path":"F:\\projects\\iterum\\build\\krate-demo-probes\\VST3\\Release\\KrateDemoFixture.vst3","thread":"ui","tid":20964}
+{"cid":"E6E4FE57C136AA06A827A45704697E0B","event":"class_pick","found":true,"name":"KrateDemoFixture","ns":"8631998348000","thread":"ui","tid":20964}
+{"event":"provider_initialize","ns":"8631998506200","ok":true,"thread":"ui","tid":20964}
+{"event":"provider_disconnect","ns":"8631998580300","ok":true,"thread":"ui","tid":20964}
+{"componentConnect":0,"controllerConnect":0,"event":"provider_connection","ns":"8631998591500","proxies":true,"thread":"ui","tid":20964}
+{"call":"SpikePlugProvider::initializeWithLogging","event":"setup_call","ns":"8631998972800","thread":"ui","tid":20964,"tresult":0}
+{"answered":true,"event":"handler_query","iid":"F040B4B3A36045ECABCDC045B4D5A2CC","ns":"8631998997400","thread":"ui","tid":20964}
+{"call":"IEditController::setComponentHandler","event":"setup_call","ns":"8631999005000","thread":"ui","tid":20964,"tresult":0}
+{"call":"IComponent::getState","event":"setup_call","ns":"8631999033500","thread":"ui","tid":20964,"tresult":0}
+{"bytes":8,"event":"state_transfer","ns":"8631999043600","thread":"ui","tid":20964,"tresult":0,"where":"FR-020 step 2 (after initialize)"}
+{"call":"IEditController::setComponentState","event":"setup_call","ns":"8631999050700","thread":"ui","tid":20964,"tresult":0}
+{"call":"IComponent::activateBus(kEvent, kInput, 0) skipped: no event input bus","event":"setup_call","ns":"8631999057800","thread":"ui","tid":20964,"tresult":0}
+{"call":"IComponent::activateBus(kAudio, kOutput, 0, true)","event":"setup_call","ns":"8631999065500","thread":"ui","tid":20964,"tresult":0}
+{"call":"IAudioProcessor::setupProcessing","event":"setup_call","ns":"8631999071400","thread":"ui","tid":20964,"tresult":0}
+{"call":"IComponent::setActive(true)","event":"setup_call","ns":"8631999077800","thread":"ui","tid":20964,"tresult":0}
+{"call":"IAudioProcessor::setProcessing(true)","event":"setup_call","ns":"8631999083400","thread":"ui","tid":20964,"tresult":-2147467263}
+{"count":2,"event":"parameters","ns":"8631999106400","parameters":[{"defaultNormalizedValue":1.0,"flags":1,"id":0,"index":0,"stepCount":0,"title":"Gain","units":""},{"defaultNormalizedValue":0.0,"flags":65537,"id":1,"index":1,"stepCount":1,"title":"Bypass","units":""}],"thread":"ui","tid":20964}
+{"cid":"DB324AFEF51EC578CDAF77B05D1334DE","event":"controller_class","getControllerClassId":0,"inFactory":true,"ns":"8631999136700","thread":"ui","tid":20964}
+{"cid":"E6E4FE57C136AA06A827A45704697E0B","controllerCid":"DB324AFEF51EC578CDAF77B05D1334DE","event":"load","loadNs":"55938300","moduleInfoPath":"F:/projects/iterum/build/krate-demo-probes/VST3/Release/KrateDemoFixture.vst3/Contents/Resources/moduleinfo.json","ns":"8631999182100","paramCount":2,"setupCalls":[{"call":"SpikePlugProvider::initializeWithLogging","callNs":"8631998969600","thread":"ui","tresult":0},{"call":"IEditController::setComponentHandler","callNs":"8631999003700","thread":"ui","tresult":0},{"call":"IComponent::getState","callNs":"8631999032000","thread":"ui","tresult":0},{"call":"IEditController::setComponentState","callNs":"8631999049500","thread":"ui","tresult":0},{"call":"IComponent::activateBus(kEvent, kInput, 0) skipped: no event input bus","callNs":"8631999056600","thread":"ui","tresult":0},{"call":"IComponent::activateBus(kAudio, kOutput, 0, true)","callNs":"8631999064200","thread":"ui","tresult":0},{"call":"IAudioProcessor::setupProcessing","callNs":"8631999070300","thread":"ui","tresult":0},{"call":"IComponent::setActive(true)","callNs":"8631999076500","thread":"ui","tresult":0},{"call":"IAudioProcessor::setProcessing(true)","callNs":"8631999082300","thread":"ui","tresult":-2147467263}],"thread":"ui","tid":20964}
+{"answered":1,"event":"rpc_answer","method":"load","ns":"8631999280300","thread":"ui","tid":20964}
+{"event":"presentation_adapter_created","ns":"8631999831600","setEventCallback":0,"supported":true,"thread":"ui","tid":20964}
+{"answered":1,"event":"rpc_answer","method":"presentation_supported","ns":"8631999851500","thread":"ui","tid":20964}
+{"entryThread":"ipc","event":"presentation_call_entered","ns":"8632006115000","operation":"negotiate_presentation_version","thread":"ipc","tid":14880}
+{"answered":1,"event":"rpc_answer","method":"presentation_call","ns":"8632006295100","thread":"ipc","tid":14880}
+{"entryThread":"ipc","event":"presentation_call_entered","ns":"8632006315000","operation":"get_presentation_capabilities","thread":"ipc","tid":14880}
+{"entryThread":"ipc","event":"presentation_call_entered","ns":"8632006393800","operation":"get_lifecycle_status","thread":"ipc","tid":14880}
+{"entryThread":"ipc","event":"presentation_call_entered","ns":"8632006426500","operation":"get_presentation_schema","thread":"ipc","tid":14880}
+{"entryThread":"ipc","event":"presentation_call_entered","ns":"8632006542300","operation":"get_operation_status","thread":"ipc","tid":14880}
+{"entryThread":"ipc","event":"presentation_call_entered","ns":"8632006582000","operation":"cancel_operation","thread":"ipc","tid":14880}
+{"answered":1,"event":"rpc_answer","method":"hold_ui","ns":"8635016245100","thread":"ui","tid":20964}
+{"entryThread":"ipc","event":"presentation_call_entered","ns":"8635066683700","operation":"perform_presentation_action","thread":"ipc","tid":14880}
+{"error":{"code":-32602,"data":{},"message":"invalid params: 'afterMs' must be in [1, 60000]"},"event":"rpc_error","id":11,"method":"popup_close_timer","ns":"8635072962300","thread":"ui","tid":20964}
+{"answered":1,"event":"rpc_answer","method":"popup_close_timer","ns":"8635073000400","thread":"ui","tid":20964}
+{"error":{"code":-32602,"data":{},"message":"invalid params: 'afterMs' must be in [1, 60000]"},"event":"rpc_error","id":12,"method":"popup_close_timer","ns":"8635074429500","thread":"ui","tid":20964}
+{"error":{"code":-32602,"data":{},"message":"invalid params: 'close' must be end_menu or close_editor"},"event":"rpc_error","id":13,"method":"popup_close_timer","ns":"8635074587900","thread":"ui","tid":20964}
+{"error":{"code":-32013,"data":{},"message":"needs window mode"},"event":"rpc_error","id":14,"method":"popup_close_timer","ns":"8635074892000","thread":"ui","tid":20964}
+{"error":{"code":-32013,"data":{},"message":"needs window mode"},"event":"rpc_error","id":15,"method":"editor_open","ns":"8635075165500","thread":"ui","tid":20964}
+{"answered":1,"event":"rpc_answer","method":"editor_open","ns":"8635075200200","thread":"ui","tid":20964}
+{"error":{"code":-32013,"data":{},"message":"needs window mode"},"event":"rpc_error","id":16,"method":"editor_open","ns":"8635075495300","thread":"ui","tid":20964}
+{"error":{"code":-32602,"data":{},"message":"invalid params: 'ms' must be in [1, 10000]"},"event":"rpc_error","id":17,"method":"hold_ui","ns":"8635075772700","thread":"ui","tid":20964}
+{"entryThread":"ipc","event":"presentation_call_entered","ns":"8635076089200","operation":"get_presentation_schema","thread":"ipc","tid":14880}
+{"entryThread":"ipc","event":"presentation_call_entered","ns":"8635076250700","operation":"get_presentation_schema","thread":"ipc","tid":14880}
+{"entryThread":"ipc","event":"presentation_call_entered","ns":"8635076343200","operation":"get_presentation_schema","thread":"ipc","tid":14880}
+{"entryThread":"ipc","event":"presentation_call_entered","ns":"8635076421300","operation":"get_presentation_schema","thread":"ipc","tid":14880}
+{"entryThread":"ipc","event":"presentation_call_entered","ns":"8635076493200","operation":"get_presentation_schema","thread":"ipc","tid":14880}
+{"entryThread":"ipc","event":"presentation_call_entered","ns":"8635076563800","operation":"get_presentation_schema","thread":"ipc","tid":14880}
+{"entryThread":"ipc","event":"presentation_call_entered","ns":"8635076632700","operation":"get_presentation_schema","thread":"ipc","tid":14880}
+{"entryThread":"ipc","event":"presentation_call_entered","ns":"8635076701300","operation":"get_presentation_schema","thread":"ipc","tid":14880}
+{"entryThread":"ipc","event":"presentation_call_entered","ns":"8635076770600","operation":"get_presentation_schema","thread":"ipc","tid":14880}
+{"entryThread":"ipc","event":"presentation_call_entered","ns":"8635076839900","operation":"get_presentation_schema","thread":"ipc","tid":14880}
+{"entryThread":"ipc","event":"presentation_call_entered","ns":"8635076908600","operation":"get_presentation_schema","thread":"ipc","tid":14880}
+{"entryThread":"ipc","event":"presentation_call_entered","ns":"8635076977000","operation":"get_presentation_schema","thread":"ipc","tid":14880}
+{"entryThread":"ipc","event":"presentation_call_entered","ns":"8635077044500","operation":"get_presentation_schema","thread":"ipc","tid":14880}
+{"entryThread":"ipc","event":"presentation_call_entered","ns":"8635077112000","operation":"get_presentation_schema","thread":"ipc","tid":14880}
+{"entryThread":"ipc","event":"presentation_call_entered","ns":"8635077179100","operation":"get_presentation_schema","thread":"ipc","tid":14880}
+{"entryThread":"ipc","event":"presentation_call_entered","ns":"8635077246400","operation":"get_presentation_schema","thread":"ipc","tid":14880}
+{"entryThread":"ipc","event":"presentation_call_entered","ns":"8635077314200","operation":"get_presentation_schema","thread":"ipc","tid":14880}
+{"entryThread":"ipc","event":"presentation_call_entered","ns":"8635077490400","operation":"get_presentation_schema","thread":"ipc","tid":14880}
+{"entryThread":"ipc","event":"presentation_call_entered","ns":"8635077611600","operation":"get_presentation_schema","thread":"ipc","tid":14880}
+{"entryThread":"ipc","event":"presentation_call_entered","ns":"8635077689700","operation":"get_presentation_schema","thread":"ipc","tid":14880}
+{"entryThread":"ipc","event":"presentation_call_entered","ns":"8635077761300","operation":"get_presentation_schema","thread":"ipc","tid":14880}
+{"entryThread":"ipc","event":"presentation_call_entered","ns":"8635077834800","operation":"get_presentation_schema","thread":"ipc","tid":14880}
+{"entryThread":"ipc","event":"presentation_call_entered","ns":"8635077902500","operation":"get_presentation_schema","thread":"ipc","tid":14880}
+{"entryThread":"ipc","event":"presentation_call_entered","ns":"8635077969900","operation":"get_presentation_schema","thread":"ipc","tid":14880}
+{"entryThread":"ipc","event":"presentation_call_entered","ns":"8635078035400","operation":"get_presentation_schema","thread":"ipc","tid":14880}
+{"entryThread":"ipc","event":"presentation_call_entered","ns":"8635078099800","operation":"get_presentation_schema","thread":"ipc","tid":14880}
+{"entryThread":"ipc","event":"presentation_call_entered","ns":"8635078168200","operation":"get_presentation_schema","thread":"ipc","tid":14880}
+{"entryThread":"ipc","event":"presentation_call_entered","ns":"8635078234500","operation":"get_presentation_schema","thread":"ipc","tid":14880}
+{"entryThread":"ipc","event":"presentation_call_entered","ns":"8635078298300","operation":"get_presentation_schema","thread":"ipc","tid":14880}
+{"entryThread":"ipc","event":"presentation_call_entered","ns":"8635078364700","operation":"get_presentation_schema","thread":"ipc","tid":14880}
+{"entryThread":"ipc","event":"presentation_call_entered","ns":"8635078435800","operation":"get_presentation_schema","thread":"ipc","tid":14880}
+{"entryThread":"ipc","event":"presentation_call_entered","ns":"8635078503400","operation":"get_presentation_schema","thread":"ipc","tid":14880}
+{"entryThread":"ipc","event":"presentation_call_entered","ns":"8635078566300","operation":"get_presentation_schema","thread":"ipc","tid":14880}
+{"entryThread":"ipc","event":"presentation_call_entered","ns":"8635078632600","operation":"get_presentation_schema","thread":"ipc","tid":14880}
+{"entryThread":"ipc","event":"presentation_call_entered","ns":"8635078700600","operation":"get_presentation_schema","thread":"ipc","tid":14880}
+{"entryThread":"ipc","event":"presentation_call_entered","ns":"8635078765500","operation":"get_presentation_schema","thread":"ipc","tid":14880}
+{"entryThread":"ipc","event":"presentation_call_entered","ns":"8635078829500","operation":"get_presentation_schema","thread":"ipc","tid":14880}
+{"entryThread":"ipc","event":"presentation_call_entered","ns":"8635078892000","operation":"get_presentation_schema","thread":"ipc","tid":14880}
+{"entryThread":"ipc","event":"presentation_call_entered","ns":"8635078957400","operation":"get_presentation_schema","thread":"ipc","tid":14880}
+{"entryThread":"ipc","event":"presentation_call_entered","ns":"8635079024700","operation":"get_presentation_schema","thread":"ipc","tid":14880}
+{"entryThread":"ipc","event":"presentation_call_entered","ns":"8635079092700","operation":"get_presentation_schema","thread":"ipc","tid":14880}
+{"entryThread":"ipc","event":"presentation_call_entered","ns":"8635079160500","operation":"get_presentation_schema","thread":"ipc","tid":14880}
+{"entryThread":"ipc","event":"presentation_call_entered","ns":"8635079237300","operation":"get_presentation_schema","thread":"ipc","tid":14880}
+{"entryThread":"ipc","event":"presentation_call_entered","ns":"8635079304200","operation":"get_presentation_schema","thread":"ipc","tid":14880}
+{"entryThread":"ipc","event":"presentation_call_entered","ns":"8635079372700","operation":"get_presentation_schema","thread":"ipc","tid":14880}
+{"entryThread":"ipc","event":"presentation_call_entered","ns":"8635079438000","operation":"get_presentation_schema","thread":"ipc","tid":14880}
+{"entryThread":"ipc","event":"presentation_call_entered","ns":"8635079504200","operation":"get_presentation_schema","thread":"ipc","tid":14880}
+{"entryThread":"ipc","event":"presentation_call_entered","ns":"8635079572000","operation":"get_presentation_schema","thread":"ipc","tid":14880}
+{"entryThread":"ipc","event":"presentation_call_entered","ns":"8635079639000","operation":"get_presentation_schema","thread":"ipc","tid":14880}
+{"entryThread":"ipc","event":"presentation_call_entered","ns":"8635079707700","operation":"get_presentation_schema","thread":"ipc","tid":14880}
+{"adapter":"destroyed","event":"presentation_stopped","inFlight":0,"ns":"8635079842800","thread":"ui","tid":20964,"timedOut":false}
+{"event":"stop_step","name":"note_offs","ns":"8635079886200","skipped":"no process loop ran: no note sent, no block, no WAV","step":1,"thread":"ui","tid":20964}
+{"event":"stop_step","name":"two_blocks","ns":"8635079898500","skipped":"no process loop ran: no note sent, no block, no WAV","step":2,"thread":"ui","tid":20964}
+{"event":"stop_step","name":"wav_closed","ns":"8635079907500","skipped":"no process loop ran: no note sent, no block, no WAV","step":3,"thread":"ui","tid":20964}
+{"event":"stop_step","name":"processing_off_inactive","ns":"8635079920700","setActive":0,"setProcessing":-2147467263,"step":4,"thread":"ui","tid":20964}
+{"event":"stop_step","name":"editor_closed","ns":"8635079934500","skipped":"editor not open","step":5,"thread":"ui","tid":20964}
+{"call":"IAudioProcessor::setProcessing(false)","event":"deactivate","ns":"8635079942000","thread":"ui","tid":20964,"tresult":-2147467263}
+{"call":"IComponent::setActive(false)","event":"deactivate","ns":"8635079948700","thread":"ui","tid":20964,"tresult":0}
+{"event":"provider_released","ns":"8635079980000","thread":"ui","tid":20964}
+{"event":"terminate","ns":"8635139270800","step":"PlugProvider released, module released","thread":"ui","tid":20964}
+{"event":"stop_step","name":"plug_provider_released","ns":"8635139307900","step":6,"thread":"ui","tid":20964}
+{"appData":"C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-appdata-tUzRGD\\appdata","errors":[],"event":"appdata_listing","files":[],"ns":"8635139481000","thread":"ui","tid":20964}
+{"bytes":0,"event":"stray_stdout","ns":"8635139489200","thread":"ui","tid":20964}
+{"answered":1,"event":"rpc_answer","method":"stop","ns":"8635139528600","thread":"ui","tid":20964}
+{"error":null,"event":"probe_root_deleted","exists":false,"ns":"8635140070500","path":"C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-appdata-tUzRGD","removedEntries":4,"thread":"ui","tid":20964}
+{"code":0,"event":"exit","ns":"8635140084100","thread":"ui","tid":20964}

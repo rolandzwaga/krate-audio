@@ -1,0 +1,64 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "seraphis",
+  "pluginVersion": "1.1.3.1",
+  "title": "Back to the view the editor starts with",
+  "targetDurationMs": 6500,
+  "segments": [
+    {
+      "id": "back_to_the_start",
+      "title": "Back to the start",
+      "purpose": "Open the drawer on the FX page, then bring the editor back to the view it starts with, where the drawer is collapsed.",
+      "documentationReferences": [
+        {
+          "catalog": "page.fx"
+        }
+      ],
+      "startTimeMs": 0,
+      "actions": [
+        {
+          "type": "presentation",
+          "action": "expand",
+          "elementId": "drawer"
+        },
+        {
+          "type": "wait",
+          "durationMs": 1000
+        },
+        {
+          "type": "select_page",
+          "pageId": "page.fx"
+        },
+        {
+          "type": "wait",
+          "durationMs": 3500
+        },
+        {
+          "type": "presentation",
+          "action": "reset_presentation_state"
+        },
+        {
+          "type": "wait",
+          "durationMs": 2000
+        }
+      ],
+      "narrationSegmentId": "back_to_the_start_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "back_to_the_start_voice",
+      "demoSegmentId": "back_to_the_start",
+      "text": "The FX tab is the final stage: saturation, a spectral delay, spectral freeze and the stereo stage.",
+      "estimatedDurationMs": 5500,
+      "references": [
+        {
+          "catalog": "page.fx"
+        },
+        {
+          "manual": "the-drawer-fx-tab"
+        }
+      ]
+    }
+  ]
+}

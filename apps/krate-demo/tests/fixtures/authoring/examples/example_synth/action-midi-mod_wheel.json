@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "example_synth",
+  "pluginVersion": "1.2.0.0",
+  "title": "The modulation wheel",
+  "targetDurationMs": 5000,
+  "segments": [
+    {
+      "id": "wheel",
+      "title": "Wheel up and back",
+      "purpose": "Push the modulation wheel up under a held note and bring it back.",
+      "documentationReferences": [{ "catalog": "page.main" }],
+      "startTimeMs": 0,
+      "actions": [
+        { "type": "midi", "action": "play_note", "note": 57, "velocity": 100, "durationMs": 3000 },
+        { "type": "wait", "durationMs": 500 },
+        { "type": "midi", "action": "mod_wheel", "value": 90, "rampDurationMs": 1000 },
+        { "type": "wait", "durationMs": 2000 },
+        { "type": "midi", "action": "mod_wheel", "value": 0, "rampDurationMs": 500 },
+        { "type": "wait", "durationMs": 2500 }
+      ],
+      "narrationSegmentId": "wheel_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "wheel_voice",
+      "demoSegmentId": "wheel",
+      "text": "The modulation wheel goes up under a held note and comes back down.",
+      "estimatedDurationMs": 3500,
+      "references": [{ "manual": "the-main-page" }]
+    }
+  ]
+}

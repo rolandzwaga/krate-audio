@@ -14,6 +14,7 @@
 #include "ui/arp_chord_lane.h"
 #include "ui/arp_inversion_lane.h"
 
+#include <array>
 #include <cmath>
 
 namespace Ruinae {
@@ -24,20 +25,12 @@ long Controller::readArpSkipCode(int lane) {
     return param ? std::lround(param->getNormalized() * 132.0) : 0;
 }
 
-void Controller::handleArpSkipEvent(int lane, int step) {
+void Controller::handleArpSkipEvent(EditorWindows::Window& window, int lane, int step) {
     // 081-interaction-polish (FR-007, FR-008): route skip event to the lane.
     // UI thread only: pollArpLanePlayheads() reads the skip output parameters (R-069).
-    if (lane < 0 || lane >= kArpLaneCount) return;
     if (step < 0 || step >= 32) return;
 
-    // Map lane index to IArpLane pointer
-    Krate::Plugins::IArpLane* lanes[kArpLaneCount] = {
-        velocityLane_, gateLane_, pitchLane_,
-        ratchetLane_, modifierLane_, conditionLane_,
-        chordLane_, inversionLane_
-    };
-
-    auto* targetLane = lanes[lane];
+    auto* targetLane = getArpLane(window, lane);
     if (!targetLane) return;
 
     targetLane->setSkippedStep(static_cast<int32_t>(step));
@@ -49,14 +42,15 @@ void Controller::handleArpSkipEvent(int lane, int step) {
     }
 }
 
-Krate::Plugins::IArpLane* Controller::getArpLane(int index) {
-    Krate::Plugins::IArpLane* lanes[kArpLaneCount] = {
-        velocityLane_, gateLane_, pitchLane_,
-        ratchetLane_, modifierLane_, conditionLane_,
-        chordLane_, inversionLane_
+Krate::Plugins::IArpLane* Controller::getArpLane(EditorWindows::Window& window, int index) {
+    const ArpViews& arp = window->arp;
+    const std::array<Krate::Plugins::IArpLane*, kArpLaneCount> lanes{
+        arp.velocityLane.get(), arp.gateLane.get(), arp.pitchLane.get(),
+        arp.ratchetLane.get(), arp.modifierLane.get(), arp.conditionLane.get(),
+        arp.chordLane.get(), arp.inversionLane.get()
     };
     if (index < 0 || index >= kArpLaneCount) return nullptr;
-    return lanes[index];
+    return lanes[static_cast<size_t>(index)];
 }
 
 uint32_t Controller::getArpLaneStepBaseParamId(int index) {
@@ -89,8 +83,8 @@ uint32_t Controller::getArpLaneLengthParamId(int index) {
     return kLengthIds[index];
 }
 
-void Controller::onLaneCopy(int laneIndex) {
-    auto* lane = getArpLane(laneIndex);
+void Controller::onLaneCopy(EditorWindows::Window& window, int laneIndex) {
+    auto* lane = getArpLane(window, laneIndex);
     if (!lane) return;
 
     // Read all step values as normalized floats
@@ -103,17 +97,19 @@ void Controller::onLaneCopy(int laneIndex) {
         lane->getLaneTypeId());
     clipboard_.hasData = true;
 
-    // Enable paste on all 6 lanes
-    for (int i = 0; i < kArpLaneCount; ++i) {
-        auto* l = getArpLane(i);
-        if (l) l->setPasteEnabled(true);
-    }
+    // Enable paste on all lanes of every window
+    windows_.forEach([](EditorWindows::Window& each) {
+        for (int i = 0; i < kArpLaneCount; ++i) {
+            auto* l = getArpLane(each, i);
+            if (l) l->setPasteEnabled(true);
+        }
+    });
 }
 
-void Controller::onLanePaste(int targetLaneIndex) {
+void Controller::onLanePaste(EditorWindows::Window& window, int targetLaneIndex) {
     if (!clipboard_.hasData) return;
 
-    auto* lane = getArpLane(targetLaneIndex);
+    auto* lane = getArpLane(window, targetLaneIndex);
     if (!lane) return;
 
     uint32_t stepBaseId = getArpLaneStepBaseParamId(targetLaneIndex);
@@ -152,16 +148,16 @@ void Controller::onLanePaste(int targetLaneIndex) {
     }
 }
 
-void Controller::wireCopyPasteCallbacks() {
+void Controller::wireCopyPasteCallbacks(EditorWindows::Window& window) {
     for (int i = 0; i < kArpLaneCount; ++i) {
-        auto* lane = getArpLane(i);
+        auto* lane = getArpLane(window, i);
         if (!lane) continue;
 
-        int laneIdx = i;
         lane->setCopyPasteCallbacks(
-            [this, laneIdx]() { onLaneCopy(laneIdx); },
-            [this, laneIdx]() { onLanePaste(laneIdx); }
+            [this, ref = window.ref(), i]() { if (auto* own = ref.get()) onLaneCopy(*own, i); },
+            [this, ref = window.ref(), i]() { if (auto* own = ref.get()) onLanePaste(*own, i); }
         );
+        // The page may be built after the copy
         lane->setPasteEnabled(clipboard_.hasData);
     }
 }

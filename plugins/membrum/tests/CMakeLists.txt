@@ -227,6 +227,9 @@ add_executable(membrum_tests
     # the full view tree and running verifyView/willClose via the shared harness.
     unit/controller/editor_lifecycle_test.cpp
     unit/controller/editor_screenshot_test.cpp
+    unit/controller/editor_windows_hooks.h   # what the editor windows probe needs to know of the plugin
+    unit/controller/editor_windows_test.cpp   # two editor windows at once (editor_windows_probe.h)
+    unit/controller/state_fingerprint_test.cpp   # hidden: parameters and state bytes to a file (Krate Demo Phase 27)
 
     # The live update check: banner + manual button views and their uidesc placement
     unit/controller/update_check_test.cpp

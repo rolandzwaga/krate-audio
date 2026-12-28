@@ -1,0 +1,15 @@
+{
+  "$target": "error",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "id": 1,
+  "error": {
+    "code": -32002,
+    "message": "module_path_refused test",
+    "data": {
+      "name": "module_path_refused",
+      "path": "/params/path",
+      "root": "C:\\Program Files\\Common Files\\VST3"
+    }
+  }
+}

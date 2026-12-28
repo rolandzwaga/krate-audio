@@ -198,23 +198,31 @@ TEST_CASE("Band Count drives the keyboard handler's Tab cycle",
     auto* bandCountParam = new Steinberg::Vst::Parameter(info);
     bandCountParam->setNormalized(1.0);  // 4 bands
 
-    auto handler = std::make_unique<KeyboardShortcutHandler>(nullptr, nullptr, 4);
-    SpectrumDisplay* noDisplay = nullptr;
-    auto* observer = new BandCountDisplayController(&noDisplay, bandCountParam, &handler);
+    // One window without views, watched as the controller does it
+    EditorWindows windows;
+    EditorWindows::Hooks hooks;
+    hooks.opened = [bandCountParam](EditorWindows::Window& window) {
+        window->keyboard = std::make_unique<KeyboardShortcutHandler>(nullptr, nullptr, 4);
+        window.watch({bandCountParam}, [bandCountParam](EditorWindows::Window& shown, Steinberg::Vst::ParamID) {
+            showBandCount(shown, bandCountFromNorm(bandCountParam->getNormalized()));
+        });
+    };
+    windows.configure(std::move(hooks));
+    windows.didOpen(nullptr);
+    KeyboardShortcutHandler& handler = *windows.of(nullptr)->keyboard;
 
     bandCountParam->setNormalized(1.0 / 3.0);  // 2 bands
     int visited[3] = {};
     for (int& v : visited) {
-        REQUIRE(sendKey(*handler, nullptr, VSTGUI::VirtualKey::Tab));
-        v = handler->getFocusedBandIndex();
+        REQUIRE(sendKey(handler, nullptr, VSTGUI::VirtualKey::Tab));
+        v = handler.getFocusedBandIndex();
     }
     INFO("Tab cycle at Band Count 2: " << visited[0] << "," << visited[1] << "," << visited[2]);
     CHECK(visited[0] == 0);
     CHECK(visited[1] == 1);
     CHECK(visited[2] == 0);
 
-    observer->deactivate();
-    observer->release();
+    windows.willClose(nullptr);
     bandCountParam->release();
 }
 

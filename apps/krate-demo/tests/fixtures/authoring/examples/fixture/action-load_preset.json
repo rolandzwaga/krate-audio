@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "fixture",
+  "pluginVersion": "0.1.0",
+  "title": "The initial sound",
+  "targetDurationMs": 4300,
+  "segments": [
+    {
+      "id": "preset",
+      "title": "Initial sound",
+      "purpose": "Load the initial preset and play a low note.",
+      "documentationReferences": [{ "catalog": "preset.init" }],
+      "startTimeMs": 0,
+      "actions": [
+        { "type": "load_preset", "presetId": "preset.init" },
+        { "type": "wait", "durationMs": 300 },
+        { "type": "midi", "action": "play_note", "note": 36, "velocity": 100, "durationMs": 1500 },
+        { "type": "wait", "durationMs": 4000 }
+      ],
+      "narrationSegmentId": "preset_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "preset_voice",
+      "demoSegmentId": "preset",
+      "text": "The initial preset is the default sound.",
+      "estimatedDurationMs": 3000,
+      "references": [{ "catalog": "preset.init" }]
+    }
+  ]
+}

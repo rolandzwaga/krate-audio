@@ -1,0 +1,80 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "profundum",
+  "pluginVersion": "1.1.3.1",
+  "title": "Controller 1 in steps",
+  "targetDurationMs": 5000,
+  "segments": [
+    {
+      "id": "wheel_steps",
+      "title": "Controller 1 in steps",
+      "purpose": "Step controller 1, the mod wheel, up under a held low C and put it back.",
+      "documentationReferences": [
+        {
+          "manual": "performance-notes"
+        }
+      ],
+      "startTimeMs": 0,
+      "actions": [
+        {
+          "type": "midi",
+          "action": "play_note",
+          "note": 36,
+          "velocity": 100,
+          "durationMs": 3000
+        },
+        {
+          "type": "wait",
+          "durationMs": 750
+        },
+        {
+          "type": "midi",
+          "action": "control_change",
+          "controller": 1,
+          "value": 64
+        },
+        {
+          "type": "wait",
+          "durationMs": 750
+        },
+        {
+          "type": "midi",
+          "action": "control_change",
+          "controller": 1,
+          "value": 127
+        },
+        {
+          "type": "wait",
+          "durationMs": 750
+        },
+        {
+          "type": "midi",
+          "action": "control_change",
+          "controller": 1,
+          "value": 0
+        },
+        {
+          "type": "wait",
+          "durationMs": 2750
+        }
+      ],
+      "narrationSegmentId": "wheel_steps_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "wheel_steps_voice",
+      "demoSegmentId": "wheel_steps",
+      "text": "Controller one can also add Mass in steps.",
+      "estimatedDurationMs": 2500,
+      "references": [
+        {
+          "catalog": "macro.mass"
+        },
+        {
+          "manual": "performance-notes"
+        }
+      ]
+    }
+  ]
+}

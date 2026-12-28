@@ -1,0 +1,14 @@
+krate-demo validation report: VALID (0 errors, 0 warnings, 0 review items)
+demo.json sha256 ce42fb6927abcdf24cc70a9a67f4bf62e1d7d3f7a437f5936e7fc26fc240df52 (1327 bytes)
+snapshot sha256 hash-of-the-snapshot: plugin profundum 1.1.3.1; plugin build 1.1.3.1, bundle sha256 hash-of-the-bundle
+run configuration 48000 Hz, block 256, stereo
+
+Not checked: plugin_has_no_audio_output, plugin_has_no_event_input, release_tail
+
+Outline
+segment edge_help "The help text of Edge": starts 0 ms, lasts 4000 ms
+  purpose: Show the help text of the Edge knob for three seconds, then hide it.
+  0 ms  presentation show_tooltip  /segments/0/actions/0
+  0 ms  wait  /segments/0/actions/1
+  3000 ms  presentation hide_tooltip  /segments/0/actions/2
+  3000 ms  wait  /segments/0/actions/3

@@ -1,0 +1,43 @@
+krate-demo validation report: VALID (0 errors, 0 warnings, 0 review items)
+demo.json sha256 f8b3caf9806ac5dfdb50948359f2b33ce54586f5c712cd86114c810ecfbe289d (11165 bytes)
+snapshot sha256 hash-of-the-snapshot: plugin profundum 1.1.3.1; plugin build 1.1.3.1, bundle sha256 hash-of-the-bundle
+run configuration 48000 Hz, block 256, stereo
+
+Not checked: plugin_has_no_audio_output, plugin_has_no_event_input, release_tail
+
+Outline
+segment preset_bedrock "Bedrock": starts 0 ms, lasts 10500 ms
+  purpose: Name the Sub preset Bedrock, then play a walk through the low octave.
+  0 ms  wait  /segments/0/actions/0
+  6000 ms to 8000 ms  midi play_pattern  /segments/0/actions/1
+  6000 ms  wait  /segments/0/actions/2
+segment preset_glide_path "Glide Path": starts 10500 ms, lasts 13500 ms
+  purpose: Name the Resonant preset Glide Path, then play a line of overlapping notes, so that each one slides into the next.
+  0 ms  wait  /segments/1/actions/0
+  6500 ms to 11000 ms  midi play_events  /segments/1/actions/1
+  6500 ms  wait  /segments/1/actions/2
+segment preset_biting_reed "Biting Reed": starts 24000 ms, lasts 9500 ms
+  purpose: Name the Harmonic preset Biting Reed, then play the walk of Bedrock again, to compare the two.
+  0 ms  wait  /segments/2/actions/0
+  5000 ms to 7000 ms  midi play_pattern  /segments/2/actions/1
+  5000 ms  wait  /segments/2/actions/2
+segment preset_crushed_basalt "Crushed Basalt": starts 33500 ms, lasts 10500 ms
+  purpose: Name the Driven preset Crushed Basalt, then play the same walk once more.
+  0 ms  wait  /segments/3/actions/0
+  6000 ms to 8000 ms  midi play_pattern  /segments/3/actions/1
+  6000 ms  wait  /segments/3/actions/2
+segment preset_dropping_stone "Dropping Stone": starts 44000 ms, lasts 12500 ms
+  purpose: Name the Plucked preset Dropping Stone, then repeat one low note, so that the drop is heard on every hit.
+  0 ms  wait  /segments/4/actions/0
+  6000 ms to 10000 ms  midi play_pattern  /segments/4/actions/1
+  6000 ms  wait  /segments/4/actions/2
+segment preset_mass_tide "Mass Tide": starts 56500 ms, lasts 16000 ms
+  purpose: Name the Animated preset Mass Tide, then hold one low note long enough to hear the Mass come and go.
+  0 ms  wait  /segments/5/actions/0
+  5500 ms to 13500 ms  midi play_note  /segments/5/actions/1
+  5500 ms  wait  /segments/5/actions/2
+segment preset_eight_oh_boom "Eight Oh Boom": starts 72500 ms, lasts 12400 ms
+  purpose: Name the Kicks preset Eight Oh Boom, then play four hits that are long enough for the boom to ring.
+  0 ms  wait  /segments/6/actions/0
+  6000 ms to 9900 ms  midi play_events  /segments/6/actions/1
+  6000 ms  wait  /segments/6/actions/2

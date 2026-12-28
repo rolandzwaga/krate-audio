@@ -1,0 +1,278 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:krate-demo:host-protocol:v1:host-log",
+  "$comment": "host.log, the lifecycle lines the orchestrator keeps (specs/krate-demo-phase5/spec.md FR-085, FR-088; plan.md section 3.5 host.log row, section 3.10 transition record, section 4 'No open object anywhere'). params is a oneOf keyed on event, one closed branch per event with exactly its fields. No event carries a rectangle or a position (PD11).",
+  "$defs": {
+    "thread": {
+      "$comment": "sync::roleName (plan.md section 3.2).",
+      "enum": ["ui", "audio", "ipc", "writer", "other"]
+    },
+    "size": { "type": "integer", "minimum": 0 },
+    "count": { "type": "integer", "minimum": 0 },
+    "sample": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/sampleCount" },
+    "step": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["step", "thread"],
+      "properties": {
+        "step": { "type": "string", "minLength": 1 },
+        "thread": { "$ref": "#/$defs/thread" }
+      }
+    },
+    "load": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["event", "thread", "fields"],
+      "properties": {
+        "event": { "const": "load" },
+        "thread": { "$ref": "#/$defs/thread" },
+        "fields": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["path", "classId", "result"],
+          "properties": {
+            "path": { "type": "string", "minLength": 1 },
+            "classId": { "type": "string", "pattern": "^[0-9A-Fa-f]{32}$" },
+            "result": { "type": "integer", "minimum": -2147483648, "maximum": 2147483647 }
+          }
+        }
+      }
+    },
+    "unload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["event", "thread", "fields"],
+      "properties": {
+        "event": { "const": "unload" },
+        "thread": { "$ref": "#/$defs/thread" },
+        "fields": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["steps"],
+          "properties": {
+            "steps": { "type": "array", "items": { "$ref": "#/$defs/step" } }
+          }
+        }
+      }
+    },
+    "start": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["event", "thread", "fields"],
+      "properties": {
+        "event": { "const": "start" },
+        "thread": { "$ref": "#/$defs/thread" },
+        "fields": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["run", "startSample", "wavPath"],
+          "properties": {
+            "run": { "$ref": "#/$defs/count" },
+            "startSample": { "$ref": "#/$defs/sample" },
+            "wavPath": { "type": "string", "minLength": 1 }
+          }
+        }
+      }
+    },
+    "stop": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["event", "thread", "fields"],
+      "properties": {
+        "event": { "const": "stop" },
+        "thread": { "$ref": "#/$defs/thread" },
+        "fields": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["run", "blocks", "frames"],
+          "properties": {
+            "run": { "$ref": "#/$defs/count" },
+            "blocks": { "$ref": "#/$defs/count" },
+            "frames": { "$ref": "#/$defs/count" }
+          }
+        }
+      }
+    },
+    "restart": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["event", "thread", "fields"],
+      "properties": {
+        "event": { "const": "restart" },
+        "thread": { "$ref": "#/$defs/thread" },
+        "fields": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["flags", "named"],
+          "properties": {
+            "flags": { "$ref": "urn:krate-demo:host-protocol:v1:plugin-restart#/$defs/flags" },
+            "named": { "$ref": "urn:krate-demo:host-protocol:v1:plugin-restart#/$defs/named" }
+          }
+        }
+      }
+    },
+    "editorOpen": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["event", "thread", "fields"],
+      "properties": {
+        "event": { "const": "editor_open" },
+        "thread": { "$ref": "#/$defs/thread" },
+        "fields": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["width", "height", "contentScale"],
+          "properties": {
+            "width": { "$ref": "#/$defs/size" },
+            "height": { "$ref": "#/$defs/size" },
+            "contentScale": { "type": "number", "exclusiveMinimum": 0 }
+          }
+        }
+      }
+    },
+    "editorClose": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["event", "thread", "fields"],
+      "properties": {
+        "event": { "const": "editor_close" },
+        "thread": { "$ref": "#/$defs/thread" },
+        "fields": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["byUser"],
+          "properties": {
+            "byUser": { "type": "boolean" }
+          }
+        }
+      }
+    },
+    "monitorScaleOffer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["event", "thread", "fields"],
+      "properties": {
+        "event": { "const": "monitor_scale_offer" },
+        "thread": { "$ref": "#/$defs/thread" },
+        "fields": {
+          "$comment": "The DPI and scale only: the suggested WM_DPICHANGED rectangle is never reported (plan.md PD11).",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["offeredDpi", "offeredScale"],
+          "properties": {
+            "offeredDpi": { "type": "integer", "minimum": 1 },
+            "offeredScale": { "type": "number", "exclusiveMinimum": 0 }
+          }
+        }
+      }
+    },
+    "resizeView": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["event", "thread", "fields"],
+      "properties": {
+        "event": { "const": "resize_view" },
+        "thread": { "$ref": "#/$defs/thread" },
+        "fields": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["width", "height", "accepted"],
+          "properties": {
+            "width": { "$ref": "#/$defs/size" },
+            "height": { "$ref": "#/$defs/size" },
+            "accepted": { "type": "boolean" }
+          }
+        }
+      }
+    },
+    "dumpReread": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["event", "thread", "fields"],
+      "properties": {
+        "event": { "const": "dump_reread" },
+        "thread": { "$ref": "#/$defs/thread" },
+        "fields": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["count"],
+          "properties": {
+            "count": { "$ref": "#/$defs/count" }
+          }
+        }
+      }
+    },
+    "shutdown": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["event", "thread", "fields"],
+      "properties": {
+        "event": { "const": "shutdown" },
+        "thread": { "$ref": "#/$defs/thread" },
+        "fields": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["reason"],
+          "properties": {
+            "reason": { "$ref": "urn:krate-demo:host-protocol:v1:host-exiting#/$defs/reason" }
+          }
+        }
+      }
+    },
+    "transition": {
+      "$comment": "The transition record (plan.md section 3.10, FR-037): written by the UI thread when it reports a transition complete. Nothing about the plugin's own smoothing or display.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["event", "thread", "fields"],
+      "properties": {
+        "event": { "const": "transition" },
+        "thread": { "$ref": "#/$defs/thread" },
+        "fields": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "uploadId", "transition", "entries", "requestedSamples", "firstScheduled", "lastScheduled", "firstApplied",
+            "lastApplied", "mirroredUiNs"
+          ],
+          "properties": {
+            "uploadId": { "$ref": "#/$defs/count" },
+            "transition": { "$ref": "#/$defs/count" },
+            "entries": { "type": "integer", "minimum": 1 },
+            "requestedSamples": { "$ref": "#/$defs/sample" },
+            "firstScheduled": { "$ref": "#/$defs/sample" },
+            "lastScheduled": { "$ref": "#/$defs/sample" },
+            "firstApplied": { "$ref": "#/$defs/sample" },
+            "lastApplied": { "$ref": "#/$defs/sample" },
+            "mirroredUiNs": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/decimalString" }
+          }
+        }
+      }
+    },
+    "notification": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["jsonrpc", "protocol", "method", "params"],
+      "properties": {
+        "jsonrpc": { "const": "2.0" },
+        "protocol": { "const": 1 },
+        "method": { "const": "host.log" },
+        "params": {
+          "oneOf": [
+            { "$ref": "#/$defs/load" },
+            { "$ref": "#/$defs/unload" },
+            { "$ref": "#/$defs/start" },
+            { "$ref": "#/$defs/stop" },
+            { "$ref": "#/$defs/restart" },
+            { "$ref": "#/$defs/editorOpen" },
+            { "$ref": "#/$defs/editorClose" },
+            { "$ref": "#/$defs/monitorScaleOffer" },
+            { "$ref": "#/$defs/resizeView" },
+            { "$ref": "#/$defs/dumpReread" },
+            { "$ref": "#/$defs/shutdown" },
+            { "$ref": "#/$defs/transition" }
+          ]
+        }
+      }
+    }
+  }
+}

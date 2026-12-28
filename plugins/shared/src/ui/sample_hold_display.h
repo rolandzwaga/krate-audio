@@ -64,6 +64,10 @@ public:
         slewMs_ = std::clamp(ms, 0.0f, 500.0f);
     }
 
+    // What the picture is drawn from, for tests; not the simulation, which animates.
+    [[nodiscard]] float rateForTest() const { return rate_; }
+    [[nodiscard]] float slewMsForTest() const { return slewMs_; }
+
     // =========================================================================
     // Drawing
     // =========================================================================

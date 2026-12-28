@@ -1,0 +1,68 @@
+{
+  "script": "specs/krate-demo-phase11/evidence/lane-b11-build.mjs",
+  "startedAt": "2026-12-26T23:04:16.846Z",
+  "head": "92f9248fb6f56339d3df4caa7ad59a178883c629",
+  "phaseBase": "c91dfcbdb168404528c1b2347d46b0f87ce5cbe4",
+  "build": {
+    "command": "\"C:/Program Files/CMake/bin/cmake.exe\" --build build/krate-demo-probes --config Release --target Profundum krate_demo_fixture_tests krate_demo_host_spike -- -m:2 /nr:false",
+    "exitCode": 0,
+    "error": null,
+    "log": "specs/krate-demo-phase11/evidence/records/lane-b11/build.log"
+  },
+  "warnings": {
+    "command": "\"C:\\Program Files\\nodejs\\node.exe\" tools/check-build-warnings.js specs/krate-demo-phase11/evidence/records/lane-b11/build.log",
+    "exitCode": 0,
+    "error": null,
+    "log": "specs/krate-demo-phase11/evidence/records/lane-b11/warnings.log"
+  },
+  "binaries": {
+    "profundum": {
+      "path": "build/krate-demo-probes/VST3/Release/Profundum.vst3/Contents/x86_64-win/Profundum.vst3",
+      "sha256": "d4fb9f1923737697919a8e2875bdc7e23b8f7bd0b37cc71a0a00a0c06c7680ec"
+    },
+    "krateDemoFixtureTests": {
+      "path": "build/krate-demo-probes/bin/Release/krate_demo_fixture_tests.exe",
+      "sha256": "c77b78a7a95ee646a7e547654430580f4a8e36dd0937634b6643566498d342dd"
+    },
+    "krateDemoHostSpike": {
+      "path": "build/krate-demo-probes/bin/Release/krate_demo_host_spike.exe",
+      "sha256": "d1dea59ff0e383e9695d6817e73e26317e0338ce739021db4d38e98e8d7eac51"
+    }
+  },
+  "missingBinaries": [],
+  "installs": {
+    "VSTWORK_COPY_TO_VST3_FOLDER": "OFF",
+    "VSTWORK_INSTALL_PRESETS": "OFF"
+  },
+  "bundleCheck": {
+    "command": "\"C:\\Program Files\\nodejs\\node.exe\" tools/check-presentation-absent.js build/krate-demo-probes/VST3/Release/Profundum.vst3",
+    "exitCode": 1,
+    "error": null,
+    "log": "specs/krate-demo-phase11/evidence/records/lane-b11/bundle-check.log"
+  },
+  "bundleCase": {
+    "command": "\"F:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_fixture_tests.exe\" KrateDemoFixture_ProfundumThroughBundle",
+    "exitCode": 0,
+    "error": null,
+    "log": "specs/krate-demo-phase11/evidence/records/lane-b11/bundle-case.log",
+    "seedUnchanged": true,
+    "cases": 1
+  },
+  "pluginval": {
+    "command": "\"F:\\projects\\iterum\\tools\\pluginval.exe\" --strictness-level 5 --validate F:\\projects\\iterum\\build\\krate-demo-probes\\VST3\\Release\\Profundum.vst3",
+    "exitCode": 0,
+    "error": null,
+    "log": "specs/krate-demo-phase11/evidence/records/lane-b11/pluginval.log",
+    "seedUnchanged": true
+  },
+  "listings": {
+    "identical": true,
+    "lines": [
+      "identical"
+    ]
+  },
+  "passed": true,
+  "failures": [],
+  "finishedAt": "2026-12-26T23:04:36.153Z",
+  "lastLine": "lane-b11: PASS bundle check exit 1, KrateDemoFixture_ProfundumThroughBundle passed, pluginval exit 0, system folders identical"
+}

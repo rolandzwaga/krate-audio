@@ -18,16 +18,10 @@
 #include "vstgui/plugin-bindings/vst3editor.h"
 #include "preset/preset_manager.h"
 #include "update/update_checker.h"
-#include "controller/tap_editor_param_bridge.h"
+#include "controller/editor_views.h"
 
 #include <filesystem>
 #include <memory>
-
-namespace Krate::Plugins {
-class PresetBrowserView;
-class SavePresetDialogView;
-class UpdateBannerView;
-}
 
 namespace Iterum {
 
@@ -127,14 +121,11 @@ public:
     // Preset Browser (Spec 042)
     // ===========================================================================
 
-    /// Open the preset browser modal
-    void openPresetBrowser();
+    /// Open the preset browser of @p window
+    void openPresetBrowser(const EditorWindows::Window& window);
 
-    /// Close the preset browser modal
-    void closePresetBrowser();
-
-    /// Open standalone save preset dialog (quick save from main UI)
-    void openSavePresetDialog();
+    /// Open the standalone save dialog of @p window (quick save from main UI)
+    void openSavePresetDialog(const EditorWindows::Window& window);
 
     /// Get the preset manager instance
     Krate::Plugins::PresetManager* getPresetManager() const { return presetManager_.get(); }
@@ -155,15 +146,14 @@ public:
     /// tempo, on a synced Length when no clamp engages, else Free (specs/iterum-tap-editor/design.md 2.6)
     void copyCurrentPatternToCustom();
 
-    /// Reset the active custom taps to the even division of the playable length at 0 dB (design 3.4)
-    void resetPatternToDefault() const;
+    /// Reset the active custom taps to the even division of the playable length at 0 dB (design 3.4), through the tap
+    /// editor of the window that shows @p view, the pressed button
+    void resetPatternToDefault(const VSTGUI::CView* view);
+    /// The same in the window that was made last; nothing without one
+    void resetPatternToDefaultForTest();
 
     /// True while setComponentState loads parameters in bulk
     [[nodiscard]] bool isBulkParamLoad() const { return bulkParamLoad_; }
-
-    /// The tap pattern editor of the open MultiTap panel, looked up by its tag (920) on every call; null when no
-    /// editor is open or the MultiTap panel is not up. UI thread only.
-    [[nodiscard]] TapPatternEditor* tapEditor() const;
 
     /// Test counters of the pushes into the tap editor: full pushes, and per-id pushes outside a full push
     [[nodiscard]] size_t tapEditorFullPushCountForTest() const { return tapEditorFullPushCount_; }
@@ -191,29 +181,21 @@ public:
 
 private:
     // ==========================================================================
-    // UI State
+    // Editor Windows
     // ==========================================================================
 
-    // Active editor instance
-    VSTGUI::VST3Editor* activeEditor_ = nullptr;
+    /// Every open window: the visibility rules, the tap editor's watcher, the preset overlays
+    void windowOpened(EditorWindows::Window& window);
 
-    // Visibility controllers for conditional control visibility (thread-safe)
-    // Uses IDependent mechanism to receive parameter changes on UI thread
-    Steinberg::IPtr<Steinberg::FObject> digitalAgeVisibilityController_;
-    // MultiTap Note Value: Show when Pattern is Mathematical (GoldenRatio+)
-    // Simplified design - no TimeMode dependency, just pattern-based visibility
-    Steinberg::IPtr<Steinberg::FObject> multitapNoteValueVisibilityController_;
     // ==========================================================================
     // Custom Pattern Editor (Spec 046)
     // ==========================================================================
 
-    // Visibility controller: Snap, Length, their labels and Reset show only when pattern == Custom (index 19); the
-    // TAP PATTERN fieldset and the editor are always visible (design section 6)
-    Steinberg::IPtr<Steinberg::FObject> customPatternControlsVisibilityController_;
-    // Visibility controller: show Copy Pattern button only when pattern != Custom
-    Steinberg::IPtr<Steinberg::FObject> copyPatternButtonVisibilityController_;
-    // Pushes every parameter the tap editor shows into it, synchronously (design 3.6); created in didOpen
-    Steinberg::IPtr<TapEditorParamBridge> tapEditorBridge_;
+    /// The tap pattern editor of the MultiTap panel in @p window, looked up by its tag (920) on every call; null when
+    /// the MultiTap panel is not up. UI thread only.
+    [[nodiscard]] static TapPatternEditor* tapEditor(const EditorWindows::Window& window);
+    /// The tap editor of the window whose control edits parameter @p id, else the first one there is; null without one
+    [[nodiscard]] TapPatternEditor* tapEditorOfEdit(Steinberg::Vst::ParamID id);
 
     /// The tap count before the last setParamNormalized(902), for the placement of a user Taps gesture (3.3)
     int tapCountBeforeSet_ = 4;
@@ -221,8 +203,8 @@ private:
     size_t tapEditorFullPushCount_ = 0;
     size_t tapEditorIdPushCount_ = 0;
 
-    /// The bridge's handler: one parameter changed (skipped during bulk loads)
-    void onTapEditorParamChanged(Steinberg::Vst::ParamID id);
+    /// One parameter that the tap editor of @p window shows has changed (skipped during bulk loads)
+    void onTapEditorParamChanged(const EditorWindows::Window& window, Steinberg::Vst::ParamID id);
     /// Pushes parameter @p id into @p view (and, for the read-only triggers, the read-only pattern)
     void pushToTapEditor(Steinberg::Vst::ParamID id, TapPatternEditor& view);
     /// Pushes every parameter the view shows, then the read-only pattern; one full push
@@ -232,28 +214,17 @@ private:
     void pushToTapEditorImpl(Steinberg::Vst::ParamID id, TapPatternEditor& view);
 
     // ==========================================================================
-    // Freeze Mode Pattern Containers (Spec 069)
-    // ==========================================================================
-    // Show pattern-specific containers based on FreezePatternType selection
-
-    Steinberg::IPtr<Steinberg::FObject> freezeEuclideanContainerController_;
-    Steinberg::IPtr<Steinberg::FObject> freezeGranularContainerController_;
-    Steinberg::IPtr<Steinberg::FObject> freezeDronesContainerController_;
-    Steinberg::IPtr<Steinberg::FObject> freezeNoiseBurstsContainerController_;
-
-    // ==========================================================================
     // Preset Browser (Spec 042)
     // ==========================================================================
 
     std::unique_ptr<Krate::Plugins::PresetManager> presetManager_;
-    Krate::Plugins::PresetBrowserView* presetBrowserView_ = nullptr;  // Owned by frame
-    Krate::Plugins::SavePresetDialogView* savePresetDialogView_ = nullptr;  // Owned by frame
+    /// The preset subcategory of the current delay mode.
+    std::string currentModeSubcategory();
 
     // ==========================================================================
     // Update Checker
     // ==========================================================================
     std::unique_ptr<Krate::Plugins::UpdateChecker> updateChecker_;
-    Krate::Plugins::UpdateBannerView* updateBannerView_ = nullptr;  // Owned by frame
 
     // ==========================================================================
     // Bulk Parameter Load Guard
@@ -264,29 +235,7 @@ private:
     /// to avoid thousands of individual invalidRect() calls that crash VSTGUI.
     bool bulkParamLoad_ = false;
 
-    /// RAII guard that suppresses ALL VSTGUI invalidRect() calls during bulk
-    /// parameter loads by hiding the CFrame. CFrame::invalidRect() short-circuits
-    /// when isVisible() is false, preventing the IDependent notification chain
-    /// (Parameter::changed -> ParameterChangeListener::update -> CControl::setValue
-    /// -> invalidRect) from accumulating hundreds of platform invalidation calls.
-    /// On destruction, restores visibility and triggers a single full-frame repaint.
-    struct FrameInvalidationGuard {
-        VSTGUI::CFrame* frame_ = nullptr;
-        explicit FrameInvalidationGuard(VSTGUI::VST3Editor* editor) {
-            if (editor) frame_ = editor->getFrame();
-            if (frame_) frame_->setVisible(false);
-        }
-        ~FrameInvalidationGuard() {
-            if (frame_) {
-                frame_->setVisible(true);
-                frame_->invalid();
-            }
-        }
-        FrameInvalidationGuard(const FrameInvalidationGuard&) = delete;
-        FrameInvalidationGuard& operator=(const FrameInvalidationGuard&) = delete;
-    };
-
-    /// Batch-sync all custom views from current parameter state.
+    /// Batch-sync all custom views of every window from current parameter state.
     /// Called once after bulk parameter loads instead of per-param updates.
     void syncAllViews();
 
@@ -300,6 +249,8 @@ private:
     /// Edit a parameter with full notification (beginEdit + setParamNormalized + performEdit + endEdit)
     /// Used by the tap editor's Copy to notify the host of parameter changes
     void editParamWithNotify(Steinberg::Vst::ParamID id, Steinberg::Vst::ParamValue value);
+
+    EditorWindows windows_;
 };
 
 } // namespace Iterum

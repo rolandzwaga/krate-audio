@@ -15,7 +15,7 @@
 // - Scroll wheel cycling (without opening popup)
 // - Keyboard navigation (arrow keys, Enter/Space, Escape)
 // - Host automation support (valueChanged() updates display)
-// - Multi-instance exclusivity (only one popup open at a time)
+// - Multi-instance exclusivity (only one popup open at a time in an editor window)
 // - NaN/inf defensive value handling
 //
 // Usage in editor.uidesc XML:
@@ -54,6 +54,7 @@
 #include <array>
 #include <cmath>
 #include <string>
+#include <vector>
 
 namespace Krate::Plugins {
 
@@ -327,8 +328,6 @@ public:
     ~LfoShapeSelector() override {
         if (popupOpen_)
             closePopup();
-        if (sOpenInstance_ == this)
-            sOpenInstance_ = nullptr;
     }
 
     CLASS_METHODS(LfoShapeSelector, CControl)
@@ -626,12 +625,14 @@ private:
     void openPopup() {
         if (popupOpen_) return;
 
-        // Close any other open instance
-        if (sOpenInstance_ && sOpenInstance_ != this)
-            sOpenInstance_->closePopup();
-
         auto* frame = getFrame();
         if (!frame) return;
+
+        // Close any other open instance in this frame; another editor window keeps its own
+        std::vector<LfoShapeSelector*> selectors;
+        frame->getChildViewsOfType<LfoShapeSelector>(selectors, true);
+        for (auto* selector : selectors)
+            selector->closePopup();
 
         VSTGUI::CRect popupRect = computePopupRect();
 
@@ -642,7 +643,6 @@ private:
         frame->registerKeyboardHook(this);
 
         popupOpen_ = true;
-        sOpenInstance_ = this;
         focusedCell_ = getCurrentIndex();
 
         invalid();
@@ -662,8 +662,6 @@ private:
         }
 
         popupOpen_ = false;
-        if (sOpenInstance_ == this)
-            sOpenInstance_ = nullptr;
 
         hoveredCell_ = -1;
         focusedCell_ = -1;
@@ -940,8 +938,6 @@ private:
     int hoveredCell_ = -1;
     int focusedCell_ = -1;
     bool isHovered_ = false;
-
-    static inline LfoShapeSelector* sOpenInstance_ = nullptr;
 };
 
 // =============================================================================

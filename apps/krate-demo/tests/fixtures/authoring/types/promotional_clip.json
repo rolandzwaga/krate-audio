@@ -1,0 +1,96 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "example_synth",
+  "pluginVersion": "1.2.0.0",
+  "title": "Example Synth in a few moments",
+  "targetDurationMs": 17300,
+  "demoType": "promotional_clip",
+  "segments": [
+    {
+      "id": "hook",
+      "title": "A first chord",
+      "purpose": "Start with sound at once.",
+      "documentationReferences": [{ "catalog": "preset.pad.wide" }],
+      "startTimeMs": 0,
+      "entry": { "presetId": "preset.pad.wide" },
+      "actions": [
+        { "type": "midi", "action": "play_chord", "notes": [48, 55, 60, 64], "velocity": 100, "durationMs": 1500 },
+        { "type": "wait", "durationMs": 3600 }
+      ],
+      "narrationSegmentId": "hook_voice"
+    },
+    {
+      "id": "moment_bass",
+      "title": "The bass",
+      "purpose": "A strong moment: the round bass.",
+      "documentationReferences": [{ "catalog": "preset.bass.round" }],
+      "startTimeMs": 4100,
+      "entry": { "presetId": "preset.bass.round" },
+      "actions": [
+        { "type": "midi", "action": "play_pattern", "patternId": "pattern.low_pulse" },
+        { "type": "wait", "durationMs": 1000 },
+        { "type": "midi", "action": "play_pattern", "patternId": "pattern.low_pulse" },
+        { "type": "wait", "durationMs": 3000 }
+      ],
+      "narrationSegmentId": "moment_bass_voice"
+    },
+    {
+      "id": "moment_filter",
+      "title": "The filter",
+      "purpose": "A strong moment: one chord opens from dark to bright.",
+      "documentationReferences": [{ "catalog": "feature.filter" }],
+      "startTimeMs": 8600,
+      "featureIds": ["feature.filter"],
+      "entry": { "parameters": [{ "parameterId": "filter.cutoff", "value": 0.2 }] },
+      "actions": [
+        { "type": "midi", "action": "play_chord", "notes": [60, 64, 67], "velocity": 100, "durationMs": 3000 },
+        { "type": "wait", "durationMs": 300 },
+        { "type": "set_parameter", "parameterId": "filter.cutoff", "value": 0.8, "rampDurationMs": 2000 },
+        { "type": "wait", "durationMs": 4900 }
+      ],
+      "narrationSegmentId": "moment_filter_voice"
+    },
+    {
+      "id": "name",
+      "title": "The name",
+      "purpose": "End on the plugin's name.",
+      "documentationReferences": [{ "catalog": "pattern.chord_stab" }],
+      "startTimeMs": 14300,
+      "actions": [
+        { "type": "midi", "action": "play_pattern", "patternId": "pattern.chord_stab" },
+        { "type": "wait", "durationMs": 3000 }
+      ],
+      "narrationSegmentId": "name_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "hook_voice",
+      "demoSegmentId": "hook",
+      "text": "Listen.",
+      "estimatedDurationMs": 800,
+      "references": [{ "catalog": "preset.pad.wide" }]
+    },
+    {
+      "id": "moment_bass_voice",
+      "demoSegmentId": "moment_bass",
+      "text": "Round basses.",
+      "estimatedDurationMs": 1200,
+      "references": [{ "catalog": "preset.bass.round" }]
+    },
+    {
+      "id": "moment_filter_voice",
+      "demoSegmentId": "moment_filter",
+      "text": "From dark to bright.",
+      "estimatedDurationMs": 1500,
+      "references": [{ "catalog": "feature.filter" }]
+    },
+    {
+      "id": "name_voice",
+      "demoSegmentId": "name",
+      "text": "Example Synth.",
+      "estimatedDurationMs": 1200,
+      "references": [{ "catalog": "page.main" }]
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:krate-demo:host-protocol:v1:editor-closed",
+  "$comment": "editor.closed, the editor window closed by the user or by the host (specs/krate-demo-phase5/spec.md FR-085; plan.md section 3.5).",
+  "$defs": {
+    "notification": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["jsonrpc", "protocol", "method", "params"],
+      "properties": {
+        "jsonrpc": { "const": "2.0" },
+        "protocol": { "const": 1 },
+        "method": { "const": "editor.closed" },
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["byUser"],
+          "properties": {
+            "byUser": { "type": "boolean" }
+          }
+        }
+      }
+    }
+  }
+}

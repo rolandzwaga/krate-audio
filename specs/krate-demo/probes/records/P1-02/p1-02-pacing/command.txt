@@ -1,0 +1,1 @@
+node apps/krate-demo/probes/driver/probe-driver.mjs --steps apps/krate-demo/probes/host-spike/steps/p1-02-pacing.json --record P1-02 --out F:\tmp\krate-demo-probes\P1-02\p1-02-pacing --exe F:\projects\iterum\build\krate-demo-probes\bin\Release\krate_demo_host_spike.exe

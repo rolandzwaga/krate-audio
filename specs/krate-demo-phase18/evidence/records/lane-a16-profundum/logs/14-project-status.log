@@ -1,0 +1,22 @@
+project F:\tmp\krate-demo-phase16\profundum\lane-a16\project
+current demo-file demo.json
+current plugin-metadata metadata/plugin-metadata.json
+current plugin-build metadata/plugin-build.json
+current validation-report validation/validation-report.json
+current execution-log:bass_morph execution/segments/bass_morph/execution-log.json
+current execution-log:closing execution/segments/closing/execution-log.json
+current execution-log:opening execution/segments/opening/execution-log.json
+current execution-log:the_anchor execution/segments/the_anchor/execution-log.json
+current screen-recording:bass_morph media/segments/bass_morph/screen-recording.mkv
+current screen-recording:closing media/segments/closing/screen-recording.mkv
+current screen-recording:opening media/segments/opening/screen-recording.mkv
+current screen-recording:the_anchor media/segments/the_anchor/screen-recording.mkv
+current plugin-audio:bass_morph media/segments/bass_morph/plugin-audio.wav
+current plugin-audio:closing media/segments/closing/plugin-audio.wav
+current plugin-audio:opening media/segments/opening/plugin-audio.wav
+current plugin-audio:the_anchor media/segments/the_anchor/plugin-audio.wav
+current voice-audio:bass_morph_voice voice/bass_morph_voice.wav
+current voice-audio:closing_voice voice/closing_voice.wav
+current voice-audio:opening_voice voice/opening_voice.wav
+current voice-audio:the_anchor_voice voice/the_anchor_voice.wav
+summary: current 20, modified 0, missing 0, stale 0, not-recorded 0

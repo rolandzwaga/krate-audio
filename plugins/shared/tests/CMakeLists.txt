@@ -48,6 +48,12 @@ add_executable(shared_tests
     test_preset_state_transport.cpp  # specs/state-path-audit T1 / T5 shared step
     test_preset_state_paths_probe.cpp  # specs/state-path-audit T8 part A: the probe's own self-test
     test_block_rate_probe.cpp  # specs/block-rate-audit T1.1: the block-rate probe's own self-test
+    # specs/krate-demo-phase27: every editor window on its own
+    test_view_slot.cpp
+    test_window_watcher.cpp
+    test_editor_windows.cpp
+    test_picker_instances.cpp
+    test_editor_windows_probe.cpp
 
     # Stubs for GetPluginFactory and moduleHandle (needed by vstgui_support on Linux)
     vstgui_test_stubs.cpp
@@ -96,6 +102,9 @@ target_compile_definitions(shared_tests
         SHARED_FIXTURES_DIR="${CMAKE_SOURCE_DIR}/tools/feed-contract/fixtures"
 )
 
+# specs/krate-demo-phase27: the count of living window watchers exists in this program only (window_watcher.h).
+target_compile_definitions(shared_tests PRIVATE KRATE_EDITOR_WINDOWS_TEST_COUNT=1)
+
 # Compiler warnings
 if(MSVC)
     target_compile_options(shared_tests PRIVATE
@@ -132,6 +141,30 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
         test_lfo_shape_selector.cpp
         PROPERTIES COMPILE_FLAGS "-fno-fast-math -fno-finite-math-only -ffp-contract=off"
     )
+endif()
+
+# Krate Demo (FR-111, user ruling R-OPT): presentation cases exist only in a Windows presentation build.
+if(KRATE_PRESENTATION_API)
+    target_sources(shared_tests PRIVATE
+        test_presentation_contract.cpp   # Krate Demo Phase 2 (FR-060)
+        test_presentation_vst3.cpp       # Phase 3 (7.2)
+        # Phase 17 (7.2): the helper that two plugins share, against a made-up editor
+        presentation_helper_editor.cpp
+        test_presentation_helper.cpp
+        test_presentation_helper_bindings.cpp
+        test_presentation_helper_panels.cpp
+        test_presentation_helper_styles.cpp)   # Krate Demo Phase 23
+    target_link_libraries(shared_tests PRIVATE krate_presentation_vst3 krate_presentation_helper)
+    target_compile_definitions(shared_tests PRIVATE
+        KRATE_PRESENTATION_WIRE_DIR="${CMAKE_SOURCE_DIR}/apps/krate-demo/contracts/presentation"
+        KRATE_PRESENTATION_HELPER_DIR="${CMAKE_SOURCE_DIR}/plugins/shared/src/presentation/helper")
+    foreach(_iso presentation_contract_isolation presentation_wire_codec_isolation)   # SC-011
+        add_library(${_iso} OBJECT ${_iso}.cpp)
+        target_include_directories(${_iso} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src)
+        target_compile_features(${_iso} PRIVATE cxx_std_20)
+        target_compile_options(${_iso} PRIVATE /W4 /permissive- /Zc:__cplusplus /wd4100 /wd4458)   # shared_tests' flags
+        add_dependencies(shared_tests ${_iso})
+    endforeach()
 endif()
 
 # CTest Integration

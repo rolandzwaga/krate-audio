@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:krate-demo:host-protocol:v1:slate-drawn",
+  "$comment": "slate.drawn, one per slate entry, sent by the UI thread after the slate was removed or could not be drawn (specs/krate-demo-phase9/spec.md FR-032, FR-061, amendment A-3; plan.md PD3, section 4.2). ok true: drawn and removed, both samples stamped on the run's nominal clock, reason null. ok false: never drawn, drawnSample null, reason names why. paced is the run's pacing; in an unpaced run drawnSample is the end sample of the last published block.",
+  "$defs": {
+    "slateId": { "type": "integer", "minimum": 1, "maximum": 4294967295 },
+    "drawn": {
+      "$comment": "ok true (PD3): drawnSample and removedSample are samples, reason is null.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["slateId", "run", "scheduledSample", "drawnSample", "removedSample", "paced", "ok", "reason"],
+      "properties": {
+        "slateId": { "$ref": "#/$defs/slateId" },
+        "run": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/count" },
+        "scheduledSample": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/sampleCount" },
+        "drawnSample": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/sampleCount" },
+        "removedSample": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/sampleCount" },
+        "paced": { "type": "boolean" },
+        "ok": { "const": true },
+        "reason": { "type": "null" }
+      }
+    },
+    "notDrawn": {
+      "$comment": "ok false (PD3): drawnSample is null and reason names why the slate was never drawn.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["slateId", "run", "scheduledSample", "drawnSample", "removedSample", "paced", "ok", "reason"],
+      "properties": {
+        "slateId": { "$ref": "#/$defs/slateId" },
+        "run": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/count" },
+        "scheduledSample": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/sampleCount" },
+        "drawnSample": { "type": "null" },
+        "removedSample": {
+          "anyOf": [
+            { "type": "null" },
+            { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/sampleCount" }
+          ]
+        },
+        "paced": { "type": "boolean" },
+        "ok": { "const": false },
+        "reason": { "enum": ["editor_closed", "editor_unavailable", "not_reached", "signal_overflow", "compositor_failed"] }
+      }
+    },
+    "notification": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["jsonrpc", "protocol", "method", "params"],
+      "properties": {
+        "jsonrpc": { "const": "2.0" },
+        "protocol": { "const": 1 },
+        "method": { "const": "slate.drawn" },
+        "params": { "oneOf": [{ "$ref": "#/$defs/drawn" }, { "$ref": "#/$defs/notDrawn" }] }
+      }
+    }
+  }
+}

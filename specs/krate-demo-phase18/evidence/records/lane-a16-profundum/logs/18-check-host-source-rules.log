@@ -1,0 +1,17 @@
+✔ 1: the host sources exist and name the wrapper, audio-loop and bridge files of PD10, PD2 and phase 12 (2.0978ms)
+✔ 2: every rule passes on apps/krate-demo/host/src (230.3897ms)
+✔ 3: self-test, FR-124 synchronisation names (SC-015: a planted std::mutex outside the wrapper is a hit) (3837.2304ms)
+✔ 4: self-test, controller / view / component-state calls only in plugin_ui_calls.cpp (6754.1474ms)
+✔ 5: self-test, onKeyDown / onKeyUp / onWheel called nowhere, plugin_ui_calls.cpp included (FR-088) (971.742ms)
+✔ 6: self-test, the malloc family in each audio-loop TU of PD10 (SC-017: a planted malloc is a hit) (1510.6451ms)
+✔ 7: self-test, no input-injection call or mouse / key message anywhere in host/src (FR-088, SC-029) (1632.043ms)
+✔ 8: self-test, IPlatform only in app_main.cpp (PD2) (549.8014ms)
+✔ 9: self-test, PresentationHostAdapter only in presentation_bridge.{h,cpp} (specs/krate-demo-phase12 plan §3.3) (644.3619ms)
+ℹ tests 9
+ℹ suites 0
+ℹ pass 9
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 16226.0471

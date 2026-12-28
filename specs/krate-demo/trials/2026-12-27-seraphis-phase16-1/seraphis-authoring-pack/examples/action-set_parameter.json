@@ -1,0 +1,74 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "seraphis",
+  "pluginVersion": "1.1.3.1",
+  "title": "Set Bloom while a note holds",
+  "targetDurationMs": 7000,
+  "segments": [
+    {
+      "id": "set_bloom",
+      "title": "Set Bloom",
+      "purpose": "Set the Bloom macro from 0 to 70 % in one step while middle C holds; the envelope is shortened off camera.",
+      "documentationReferences": [
+        {
+          "catalog": "macro.bloom"
+        },
+        {
+          "catalog": "hint.slow_notes"
+        }
+      ],
+      "startTimeMs": 0,
+      "entry": {
+        "parameters": [
+          {
+            "parameterId": "env.stage_one",
+            "value": 0.6
+          },
+          {
+            "parameterId": "env.release",
+            "value": 0.7
+          }
+        ]
+      },
+      "actions": [
+        {
+          "type": "midi",
+          "action": "play_note",
+          "note": 60,
+          "velocity": 100,
+          "durationMs": 5000
+        },
+        {
+          "type": "wait",
+          "durationMs": 2000
+        },
+        {
+          "type": "set_parameter",
+          "parameterId": "macro.bloom",
+          "value": 0.7
+        },
+        {
+          "type": "wait",
+          "durationMs": 5000
+        }
+      ],
+      "narrationSegmentId": "set_bloom_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "set_bloom_voice",
+      "demoSegmentId": "set_bloom",
+      "text": "Bloom jumps from 0 to 70 percent: it opens the upper partials, the shimmer and the width.",
+      "estimatedDurationMs": 5500,
+      "references": [
+        {
+          "catalog": "macro.bloom"
+        },
+        {
+          "manual": "bloom-opens-upper-partials-shimmer-and-width-morphs-toward-brightness"
+        }
+      ]
+    }
+  ]
+}

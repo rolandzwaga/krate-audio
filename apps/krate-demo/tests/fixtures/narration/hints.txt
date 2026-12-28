@@ -1,0 +1,31 @@
+Narration script: Hints and notes
+Plugin: profundum
+Accepted file formats: .wav, .flac, .mp3, .m4a
+
+[1] low_note_voice
+Segment: low_note (One low note)
+File: low_note_voice.wav
+Estimated duration: 4000 ms
+Pronunciation hints:
+Profundum -> pro-FOON-doom
+LFO -> el eff oh
+55 Hz -> fifty-five hertz (not “hurts”)
+Delivery notes:
+Calm and low.
+  Pause after the first sentence.
+
+Let “LFO” fall, never rise.
+Text:
+This is Profundum at 55 Hz.
+One note, no LFO.
+
+[2] closing-voice
+Segment: closing (The end)
+File: closing-voice.wav
+Estimated duration: 2500 ms
+Pronunciation hints:
+Edge -> edge, one syllable
+Delivery notes:
+Quieter than the first sentence.
+Text:
+The Edge stays where it is.

@@ -73,7 +73,7 @@ class TapPatternEditor : public VSTGUI::CControl {
 - Levels: `kMultiTapCustomLevel0Id` - `kMultiTapCustomLevel15Id` (966-981)
 - UI tags: `kMultiTapPatternEditorTagId` (920), `kMultiTapCopyPatternButtonTagId` (921), `kMultiTapResetPatternButtonTagId` (923)
 
-**Visibility:** Controlled by `patternEditorVisibilityController_` using IDependent pattern. Visible only when `kMultiTapTimingPatternId` == 19 (Custom).
+**Visibility:** The editor is always visible. The controls around it (Snap, Length, Reset, Copy) follow `kMultiTapTimingPatternId` through the table in `plugins/iterum/src/controller/visibility_rules.h`, which each editor window watches on its own.
 
 ---
 
@@ -860,8 +860,7 @@ namespace Disrumpo {
 |-----------|------|---------|
 | MorphPad | `plugins/disrumpo/src/controller/views/morph_pad.h` | 2D XY pad for morph position control |
 | SpectrumDisplay | `plugins/disrumpo/src/controller/views/spectrum_display.h` | Crossover frequency visualization |
-| VisibilityController | `plugins/disrumpo/src/controller/controller.cpp` | IDependent-based visibility toggle |
-| ContainerVisibilityController | `plugins/disrumpo/src/controller/controller.cpp` | Show/hide containers by parameter |
+| `Controller::watchParameters` | `plugins/disrumpo/src/controller/controller.cpp` | What one editor window shows and hides by parameter (`window.watch`) |
 
 ### MorphPad (Spec 006)
 **Path:** [morph_pad.h](../../plugins/disrumpo/src/controller/views/morph_pad.h) | **Since:** 0.2.0
@@ -914,29 +913,19 @@ Once per block the processor maps the smoothed sweep centre (base, mod matrix, s
 - Stepped: 4 levels (0, 1/3, 2/3, 1)
 - Custom: user breakpoint curve
 
-### IDependent Pattern for Visibility Controllers
-Thread-safe UI visibility updates using VST3 parameter observation.
+### Views That Follow a Parameter
+Each editor window watches its parameters itself, through `Krate::Plugins::EditorWindows` (`plugins/shared/src/ui/editor_windows.h`). `watch` makes an `IDependent` (`window_watcher.h`), which is stopped and released when its window closes.
 
 ```cpp
-class VisibilityController : public Steinberg::FObject {
-    // In constructor:
-    watchedParam_->addDependent(this);
-    watchedParam_->deferUpdate();
-
-    // In update():
-    if (message == IDependent::kChanged) {
-        // Update UI visibility (on UI thread)
-    }
-
-    // In deactivate() - CRITICAL before editor closes:
-    watchedParam_->removeDependent(this);
-};
+// Controller::watchParameters, called from the `opened` hook
+window.watch({getParameterObject(makeGlobalParamId(GlobalParamType::kGlobalSpectrumMode))},
+             [this](Window& shown, ParamID id) { showSpectrumMode(shown, getParamNormalized(id)); });
 ```
 
 **Usage:**
-1. Create in `Controller::didOpen()`
-2. Call `deactivate()` in `Controller::willClose()` BEFORE releasing
-3. Store in `Steinberg::IPtr<>` for automatic reference counting
+1. Call `window.watch(...)` in the `opened` hook: the function runs at once with the start value, then at every change
+2. Never keep a watcher in the controller, and never stop one by hand
+3. Logic that runs once for all windows derives from `ParameterLogic` and goes to `windows_.keepWhileOpen(...)` (`NodeSelectionController`)
 
 ---
 
@@ -1480,21 +1469,25 @@ The Settings drawer is a `CViewContainer` that slides in from the right edge of 
 - Position interpolation: Linear progress 0-1, mapped through ease curve to x position [925, 705]
 - Interruption: Changing direction mid-animation naturally reverses from current position (timer continues with flipped target, no restart needed)
 
-**Controller Fields:**
+**Fields** (`plugins/ruinae/src/controller/editor_views.h`, once per editor window, in the `OverlayViews` of its `EditorViews`):
 ```cpp
-CViewContainer* settingsDrawer_ = nullptr;
-CView* settingsOverlay_ = nullptr;
-CControl* gearButton_ = nullptr;
-SharedPointer<CVSTGUITimer> settingsAnimTimer_;
-bool settingsDrawerOpen_ = false;
-float settingsDrawerProgress_ = 0.0f;   // 0.0 = closed, 1.0 = open
-bool settingsDrawerTargetOpen_ = false;
+ViewSlot<CView> settingsDrawer;
+ViewSlot<CView> settingsOverlay;
+ViewSlot<CControl> gearButton;
+DrawerState drawer;
+
+struct DrawerState {
+    bool targetOpen = false;
+    bool open = false;
+    float progress = 0.0F;                  // 0.0 = closed, 1.0 = open
+    SharedPointer<CVSTGUITimer> animation;  // only while it moves
+};
 ```
 
 **Lifecycle:**
-- `verifyView()`: Captures `settingsDrawer_`, `settingsOverlay_`, `gearButton_` pointers
-- `valueChanged()`: Handles `kActionSettingsToggleTag` (toggle) and `kActionSettingsOverlayTag` (dismiss)
-- `willClose()`: Nulls all drawer pointers and timer, resets state flags
+- `verifyView()`: Fills the three slots of its window and listens to the gear button and the overlay (`window.listen`)
+- `actionControlChanged()`: Handles `kActionSettingsToggleTag` (toggle) and `kActionSettingsOverlayTag` (dismiss) in the window of the pressed control
+- Close of the window: its set goes, with the slots, the state and the timer; the drawer of another window stays as it is
 
 **Z-Order (critical):** In `editor.uidesc`, the overlay and drawer must be the last children of the root template:
 1. All main content containers

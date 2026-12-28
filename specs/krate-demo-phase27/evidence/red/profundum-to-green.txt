@@ -1,0 +1,539 @@
+diff --git a/plugins/profundum/tests/unit/controller/editor_layout_test.cpp b/plugins/profundum/tests/unit/controller/editor_layout_test.cpp
+index 9844ec84e..df1301ec0 100644
+--- a/plugins/profundum/tests/unit/controller/editor_layout_test.cpp
++++ b/plugins/profundum/tests/unit/controller/editor_layout_test.cpp
+@@ -1060,8 +1060,8 @@ TEST_CASE("Profundum_UiLayout", "[profundum][ui]") {
+         const double frameH = kDesignedHeight * zoom;
+ 
+         for (const ShowState& state : kStates) {
+-            ctl.setActivePage(state.page);
+-            ctl.setActiveTab(state.tab);
++            ctl.setActivePage(ed.editor(), state.page);
++            ctl.setActiveTab(ed.editor(), state.tab);
+             panel->showSessionState();
+             const std::vector<BuiltView> tree = builtTree(ed.frame());
+             const std::string where =
+diff --git a/plugins/profundum/tests/unit/controller/editor_lifecycle_test.cpp b/plugins/profundum/tests/unit/controller/editor_lifecycle_test.cpp
+index fd00f9d32..102817d1a 100644
+--- a/plugins/profundum/tests/unit/controller/editor_lifecycle_test.cpp
++++ b/plugins/profundum/tests/unit/controller/editor_lifecycle_test.cpp
+@@ -57,6 +57,7 @@
+ #include "ui/harmonic_bar_view.h"
+ #include "ui/morph_indicator_slider.h"  // Phase 14 T018
+ #include "ui/preset_browser_view.h"  // plugins/shared/src/ui (Phase 13 T013 walker stop)
++#include "ui/preset_overlays.h"      // plugins/shared/src/ui
+ #include "ui/spread_curve_view.h"
+ #include "update/profundum_update_config.h"
+ 
+@@ -556,7 +557,8 @@ TEST_CASE("Profundum: opening the preset browser after the controller terminates
+     Krate::TestSupport::terminateControllerWithEditorOpen(
+         controller, "editor", std::string(PROFUNDUM_RESOURCES_DIR) + "/editor.uidesc", {},
+         [&controller](VSTGUI::VST3Editor* editor) {
+-            const Krate::Plugins::PresetBrowserView* browser = controller.presetBrowserViewForTest();
++            const Krate::Plugins::PresetBrowserView* browser =
++                Krate::Plugins::presetBrowserIn(Krate::Plugins::frameOf(editor));
+             REQUIRE(browser != nullptr);
+             controller.openPresetBrowser(editor);  // the Presets button's action
+             CHECK(browser->isOpen());
+diff --git a/plugins/profundum/tests/unit/controller/editor_windows_test.cpp b/plugins/profundum/tests/unit/controller/editor_windows_test.cpp
+index ca5976541..5dffb51ca 100644
+--- a/plugins/profundum/tests/unit/controller/editor_windows_test.cpp
++++ b/plugins/profundum/tests/unit/controller/editor_windows_test.cpp
+@@ -8,6 +8,9 @@
+ //
+ // Every case works on the real controls of the built tree. The preset browser's cases are the shared probe's
+ // (editor_lifecycle_test.cpp, Profundum_PresetBrowserPerEditor).
++//
++// The editor windows probe (specs/krate-demo-phase27) compares whole windows. Its reports go to std::cout and not into
++// INFO, because Catch2 wraps the lines of an INFO.
+ // ==============================================================================
+ 
+ #include "profundum_test_fixture.h"
+@@ -34,10 +37,15 @@
+ #include <algorithm>
+ #include <cstddef>
+ #include <cstdint>
++#include <iostream>
+ #include <memory>
+ #include <string>
++#include <utility>
+ #include <vector>
+ 
++// LAST on purpose: it pulls <windows.h> in on Windows.
++#include "editor_windows_hooks.h"
++
+ // Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+ #ifndef KRATE_UNITY_ID
+ #define KRATE_UNITY_ID
+@@ -200,4 +208,129 @@ TEST_CASE("Profundum_StripsDrawTheSegmentTheyShow", "[profundum][controller][ui]
+     }
+ }
+ 
++// ------------------------------------------------------------------------------
++// Every editor window on its own (specs/krate-demo-phase27)
++// ------------------------------------------------------------------------------
++
++namespace {
++
++namespace Hooks = ProfundumPluginTest::EditorWindowsHooksDetail;
++namespace Probe = Krate::TestSupport::EditorWindowsProbeDetail;
++
++constexpr int kMain = 0;
++constexpr int kAdvanced = 1;
++constexpr int kSections = 0;
++constexpr int kModulation = 1;
++constexpr int kSettings = 2;
++
++void requireNoFindings(const Krate::TestSupport::EditorWindowsReport& report) {
++    std::cout << report.text() << std::flush;
++    REQUIRE(report.findings.empty());
++}
++
++void pickPage(const Probe::ProbeWindow& window, int page) {
++    Hooks::pick(window.frame(), P::UI::kPageStripTag, static_cast<std::uint32_t>(page));
++}
++
++void pickTab(const Probe::ProbeWindow& window, int tab) {
++    Hooks::pick(window.frame(), P::UI::kTabStripTag, static_cast<std::uint32_t>(tab));
++}
++
++/// The strip has this segment as its value, and draws it as the only selected one.
++void checkSegment(const Probe::ProbeWindow& window, std::int32_t stripTag, int segment) {
++    CAPTURE(stripTag);
++    const auto& button = Hooks::sessionControl<VSTGUI::CSegmentButton>(window.frame(), stripTag);
++    CHECK(std::cmp_equal(button.getSelectedSegment(), segment));
++    CHECK(drawnSelected(button) == std::vector<std::size_t>{static_cast<std::size_t>(segment)});
++}
++
++/// The window shows this page and this tab of ADVANCED and no other, and both strips say so.
++void checkShown(const Probe::ProbeWindow& window, int page, int tab) {
++    CAPTURE(page, tab);
++    const VSTGUI::CViewContainer& root = Hooks::containerAt(window.frame(), 0);
++    CHECK(Hooks::containerAt(root, Hooks::kMainPageIndex).isVisible() == (page == kMain));
++    const VSTGUI::CViewContainer& advanced = Hooks::containerAt(root, Hooks::kAdvancedPageIndex);
++    CHECK(advanced.isVisible() == (page == kAdvanced));
++    for (std::uint32_t i = 0; i < Hooks::kNumTabs; ++i) {
++        CAPTURE(i);
++        CHECK(Hooks::containerAt(advanced, Hooks::kFirstTabIndex + i).isVisible() == std::cmp_equal(i, tab));
++    }
++    checkSegment(window, P::UI::kPageStripTag, page);
++    checkSegment(window, P::UI::kTabStripTag, tab);
++}
++
++/// A window that has just opened shows the page and the tab picked last, in whichever window. In a presentation build
++/// every window starts on MAIN / SECTIONS, and that is then the last choice.
++void checkNewWindow(const P::Controller& controller, const Probe::ProbeWindow& window, [[maybe_unused]] int page,
++                    [[maybe_unused]] int tab) {
++#if KRATE_PRESENTATION_API
++    checkShown(window, kMain, kSections);
++    CHECK(controller.activePage() == kMain);
++    CHECK(controller.activeTab() == kSections);
++#else
++    checkShown(window, page, tab);
++    CHECK(controller.activePage() == page);
++    CHECK(controller.activeTab() == tab);
++#endif
++}
++
++}  // namespace
++
++TEST_CASE("Profundum_EditorWindows", "[profundum][controller][ui][editor-windows]") {
++    requireNoFindings(Krate::TestSupport::checkEditorWindows(editorWindowsHooks()));
++}
++
++TEST_CASE("Profundum_EditorWindowsShort", "[profundum][controller][ui][editor-windows][lifecycle]") {
++    requireNoFindings(Krate::TestSupport::checkEditorWindowsShort(editorWindowsHooks()));
++}
++
++TEST_CASE("Profundum_TwoInstances", "[profundum][controller][ui][editor-windows]") {
++    requireNoFindings(Krate::TestSupport::checkTwoInstances(editorWindowsHooks()));
++}
++
++// A pick of a page or a tab changes the window in which it was made. A window that opens later starts on the last pick.
++TEST_CASE("Profundum_LastChosenSelection", "[profundum][controller][ui][editor-windows]") {
++    const Krate::TestSupport::EditorWindowsHooks hooks = editorWindowsHooks();
++    const Probe::ProbeSession session(hooks);
++    Probe::ProbeInstance instance(session);
++    const P::Controller& controller = Hooks::asProfundum(instance.controller());
++    const Probe::ProbeWindow& first = instance.open();
++    const Probe::ProbeWindow& second = instance.open();
++    instance.settle();
++    checkShown(first, kMain, kSections);
++    checkShown(second, kMain, kSections);
++
++    pickPage(first, kAdvanced);
++    pickTab(first, kModulation);
++    CHECK(controller.activePage() == kAdvanced);
++    CHECK(controller.activeTab() == kModulation);
++    checkShown(first, kAdvanced, kModulation);
++    checkShown(second, kMain, kSections);
++
++    const Probe::ProbeWindow& third = instance.open();
++    checkNewWindow(controller, third, kAdvanced, kModulation);
++    checkShown(first, kAdvanced, kModulation);
++    checkShown(second, kMain, kSections);
++
++    {
++        INFO("a tab pick keeps the page of its window, whatever page another window picked last");
++        pickPage(second, kAdvanced);
++        pickPage(first, kMain);
++        pickTab(second, kSettings);
++        checkShown(second, kAdvanced, kSettings);
++        checkShown(first, kMain, kModulation);
++    }
++    {
++        INFO("the pick made last counts, not the window that opened last");
++        checkNewWindow(controller, instance.open(), kMain, kSettings);
++        checkShown(second, kAdvanced, kSettings);
++        checkShown(first, kMain, kModulation);
++    }
++
++    pickPage(second, kAdvanced);
++    while (!instance.windows().empty())
++        instance.close(*instance.windows().back());
++    checkNewWindow(controller, instance.open(), kAdvanced, kSettings);
++}
++
+ }}  // namespace KRATE_UNITY_ID
+diff --git a/tests/test_helpers/editor_windows_describe.h b/tests/test_helpers/editor_windows_describe.h
+index b677af3d7..f2197939d 100644
+--- a/tests/test_helpers/editor_windows_describe.h
++++ b/tests/test_helpers/editor_windows_describe.h
+@@ -363,11 +363,11 @@ void addRoutes(DescriptionText& text, std::string_view name, int slots, RouteAt
+ [[nodiscard]] inline std::optional<std::string> describeSharedControl(const VSTGUI::CView& view) {
+     namespace Shared = Krate::Plugins;
+ 
+-    if (const auto* knob = dynamic_cast<const Shared::SyncableArcKnob*>(&view))
++    if (const auto* knob = viewAs<Shared::SyncableArcKnob>(view))
+         return describeKnob("SyncableArcKnob", *knob).add("sync-parameter", knob->getSyncParamId()).take();
+-    if (const auto* knob = dynamic_cast<const Shared::ArcKnob*>(&view))
++    if (const auto* knob = viewAs<Shared::ArcKnob>(view))
+         return describeKnob("ArcKnob", *knob).take();
+-    if (const auto* lane = dynamic_cast<const Shared::ArpLaneEditor*>(&view)) {
++    if (const auto* lane = viewAs<Shared::ArpLaneEditor>(view)) {
+         DescriptionText text = describeSteps("ArpLaneEditor", *lane);
+         addLane(text, *lane);
+         return text.add("name", lane->getLaneName())
+@@ -383,27 +383,27 @@ void addRoutes(DescriptionText& text, std::string_view name, int slots, RouteAt
+             .add("euclidean-rotation", lane->getEuclideanRotation())
+             .take();
+     }
+-    if (const auto* steps = dynamic_cast<const Shared::StepPatternEditor*>(&view))
++    if (const auto* steps = viewAs<Shared::StepPatternEditor>(view))
+         return describeSteps("StepPatternEditor", *steps).take();
+-    if (const auto* lane = dynamic_cast<const Shared::ArpModifierLane*>(&view))
++    if (const auto* lane = viewAs<Shared::ArpModifierLane>(view))
+         return describeLane("ArpModifierLane", *lane);
+-    if (const auto* lane = dynamic_cast<const Shared::ArpConditionLane*>(&view))
++    if (const auto* lane = viewAs<Shared::ArpConditionLane>(view))
+         return describeLane("ArpConditionLane", *lane);
+-    if (const auto* lane = dynamic_cast<const Shared::ArpChordLane*>(&view))
++    if (const auto* lane = viewAs<Shared::ArpChordLane>(view))
+         return describeLane("ArpChordLane", *lane);
+-    if (const auto* lane = dynamic_cast<const Shared::ArpInversionLane*>(&view))
++    if (const auto* lane = viewAs<Shared::ArpInversionLane>(view))
+         return describeLane("ArpInversionLane", *lane);
+-    if (const auto* envelope = dynamic_cast<const Shared::ADSRDisplay*>(&view))
++    if (const auto* envelope = viewAs<Shared::ADSRDisplay>(view))
+         return describeEnvelope(*envelope);
+-    if (const auto* envelope = dynamic_cast<const Shared::PitchEnvelopeDisplay*>(&view))
++    if (const auto* envelope = viewAs<Shared::PitchEnvelopeDisplay>(view))
+         return describePitchEnvelope(*envelope);
+-    if (const auto* pad = dynamic_cast<const Shared::XYMorphPad*>(&view))
++    if (const auto* pad = viewAs<Shared::XYMorphPad>(view))
+         return describeMorphPad(*pad);
+-    if (const auto* toggle = dynamic_cast<const Shared::ToggleButton*>(&view))
++    if (const auto* toggle = viewAs<Shared::ToggleButton>(view))
+         return describeToggle(*toggle);
+-    if (const auto* segments = dynamic_cast<const Shared::IconSegmentButton*>(&view))
++    if (const auto* segments = viewAs<Shared::IconSegmentButton>(view))
+         return describeIconSegments(*segments);
+-    if (const auto* button = dynamic_cast<const Shared::ActionButton*>(&view)) {
++    if (const auto* button = viewAs<Shared::ActionButton>(view)) {
+         return DescriptionText("ActionButton")
+             .add("icon", button->getIconStyle())
+             .add("color", button->getColor())
+@@ -412,9 +412,9 @@ void addRoutes(DescriptionText& text, std::string_view name, int slots, RouteAt
+             .add("stroke-width", button->getStrokeWidth())
+             .take();
+     }
+-    if (const auto* button = dynamic_cast<const Shared::OutlineBrowserButton*>(&view))
++    if (const auto* button = viewAs<Shared::OutlineBrowserButton>(view))
+         return DescriptionText("OutlineBrowserButton").add("title", button->title()).take();
+-    if (const auto* slider = dynamic_cast<const Shared::BipolarSlider*>(&view)) {
++    if (const auto* slider = viewAs<Shared::BipolarSlider>(view)) {
+         return DescriptionText("BipolarSlider")
+             .add("bipolar", slider->getBipolarValue())
+             .add("fill", slider->getFillColor())
+@@ -422,7 +422,7 @@ void addRoutes(DescriptionText& text, std::string_view name, int slots, RouteAt
+             .add("center", slider->getCenterTickColor())
+             .take();
+     }
+-    if (const auto* selector = dynamic_cast<const Shared::OscillatorTypeSelector*>(&view)) {
++    if (const auto* selector = viewAs<Shared::OscillatorTypeSelector>(view)) {
+         return DescriptionText("OscillatorTypeSelector")
+             .add("type", selector->getCurrentIndex())
+             .add("open", selector->isPopupOpen())
+@@ -430,16 +430,16 @@ void addRoutes(DescriptionText& text, std::string_view name, int slots, RouteAt
+             .add("color", selector->getIdentityColor())
+             .take();
+     }
+-    if (const auto* selector = dynamic_cast<const Shared::LfoShapeSelector*>(&view)) {
++    if (const auto* selector = viewAs<Shared::LfoShapeSelector>(view)) {
+         return DescriptionText("LfoShapeSelector")
+             .add("shape", selector->getCurrentIndex())
+             .add("open", selector->isPopupOpen())
+             .add("color", selector->getHighlightColor())
+             .take();
+     }
+-    if (const auto* zoom = dynamic_cast<const Shared::ZoomSegmentButton*>(&view))
++    if (const auto* zoom = viewAs<Shared::ZoomSegmentButton>(view))
+         return DescriptionText("ZoomSegmentButton").add("step", zoom->getSelectedSegment()).take();
+-    if (const auto* zoom = dynamic_cast<const Shared::ZoomOptionMenu*>(&view))
++    if (const auto* zoom = viewAs<Shared::ZoomOptionMenu>(view))
+         return DescriptionText("ZoomOptionMenu").add("step", zoom->getCurrentIndex()).take();
+     return std::nullopt;
+ }
+@@ -448,7 +448,7 @@ void addRoutes(DescriptionText& text, std::string_view name, int slots, RouteAt
+ [[nodiscard]] inline std::optional<std::string> describeSharedDisplay(const VSTGUI::CView& view) {
+     namespace Shared = Krate::Plugins;
+ 
+-    if (const auto* fieldset = dynamic_cast<const Shared::FieldsetContainer*>(&view)) {
++    if (const auto* fieldset = viewAs<Shared::FieldsetContainer>(view)) {
+         return DescriptionText("FieldsetContainer")
+             .add("title", fieldset->getTitle())
+             .add("color", fieldset->getColor())
+@@ -458,22 +458,22 @@ void addRoutes(DescriptionText& text, std::string_view name, int slots, RouteAt
+             .add("font-size", fieldset->getTitleFontSize())
+             .take();
+     }
+-    if (const auto* button = dynamic_cast<const Shared::OutlineButton*>(&view))  // OutlineActionButton too
++    if (const auto* button = viewAs<Shared::OutlineButton>(view))  // OutlineActionButton too
+         return DescriptionText("OutlineButton").add("title", button->title()).take();
+-    if (const auto* overlay = dynamic_cast<const Shared::ADSRExpandedOverlayView*>(&view))
++    if (const auto* overlay = viewAs<Shared::ADSRExpandedOverlayView>(view))
+         return DescriptionText("ADSRExpandedOverlayView").add("open", overlay->isOpen()).take();
+-    if (const auto* browser = dynamic_cast<const Shared::PresetBrowserView*>(&view)) {
++    if (const auto* browser = viewAs<Shared::PresetBrowserView>(view)) {
+         return DescriptionText("PresetBrowserView")
+             .add("open", browser->isOpen())
+             .add("description", browser->descriptionTextForTest())
+             .add("load-error", browser->loadErrorShownForTest())
+             .take();
+     }
+-    if (const auto* dialog = dynamic_cast<const Shared::SavePresetDialogView*>(&view))
++    if (const auto* dialog = viewAs<Shared::SavePresetDialogView>(view))
+         return DescriptionText("SavePresetDialogView").add("open", dialog->isOpen()).take();
+-    if (const auto* tabs = dynamic_cast<const Shared::CategoryTabBar*>(&view))
++    if (const auto* tabs = viewAs<Shared::CategoryTabBar>(view))
+         return DescriptionText("CategoryTabBar").add("selected", tabs->getSelectedTab()).take();
+-    if (const auto* lanes = dynamic_cast<const Shared::ArpLaneContainer*>(&view)) {
++    if (const auto* lanes = viewAs<Shared::ArpLaneContainer>(view)) {
+         return DescriptionText("ArpLaneContainer")
+             .add("lanes", lanes->getLaneCount())
+             .add("scroll", lanes->getScrollOffset())
+@@ -481,13 +481,13 @@ void addRoutes(DescriptionText& text, std::string_view name, int slots, RouteAt
+             .add("viewport", lanes->getViewportHeight())
+             .take();
+     }
+-    if (const auto* grid = dynamic_cast<const Shared::ModMatrixGrid*>(&view))
++    if (const auto* grid = viewAs<Shared::ModMatrixGrid>(view))
+         return describeGrid(*grid);
+-    if (const auto* heatmap = dynamic_cast<const Shared::ModHeatmap*>(&view))
++    if (const auto* heatmap = viewAs<Shared::ModHeatmap>(view))
+         return describeHeatmap(*heatmap);
+-    if (const auto* ring = dynamic_cast<const Shared::ModRingIndicator*>(&view))
++    if (const auto* ring = viewAs<Shared::ModRingIndicator>(view))
+         return describeModRing(*ring);
+-    if (const auto* dots = dynamic_cast<const Shared::EuclideanDotDisplay*>(&view)) {
++    if (const auto* dots = viewAs<Shared::EuclideanDotDisplay>(view)) {
+         return DescriptionText("EuclideanDotDisplay")
+             .add("hits", dots->getHits())
+             .add("steps", dots->getSteps())
+@@ -496,25 +496,25 @@ void addRoutes(DescriptionText& text, std::string_view name, int slots, RouteAt
+             .add("accent", dots->getAccentColor())
+             .take();
+     }
+-    if (const auto* chaos = dynamic_cast<const Shared::ChaosModDisplay*>(&view)) {
++    if (const auto* chaos = viewAs<Shared::ChaosModDisplay>(view)) {
+         return DescriptionText("ChaosModDisplay")
+             .add("speed", chaos->getSpeed())
+             .add("color", chaos->getColor())
+             .take();
+     }
+-    if (const auto* lfo = dynamic_cast<const Shared::LfoWaveformDisplay*>(&view))
++    if (const auto* lfo = viewAs<Shared::LfoWaveformDisplay>(view))
+         return DescriptionText("LfoWaveformDisplay").add("color", lfo->getColor()).take();
+-    if (const auto* rungler = dynamic_cast<const Shared::RunglerDisplay*>(&view))
++    if (const auto* rungler = viewAs<Shared::RunglerDisplay>(view))
+         return DescriptionText("RunglerDisplay").add("color", rungler->getColor()).take();
+-    if (const auto* sampleHold = dynamic_cast<const Shared::SampleHoldDisplay*>(&view))
++    if (const auto* sampleHold = viewAs<Shared::SampleHoldDisplay>(view))
+         return DescriptionText("SampleHoldDisplay").add("color", sampleHold->getColor()).take();
+-    if (const auto* randomMod = dynamic_cast<const Shared::RandomModDisplay*>(&view))
++    if (const auto* randomMod = viewAs<Shared::RandomModDisplay>(view))
+         return DescriptionText("RandomModDisplay").add("color", randomMod->getColor()).take();
+-    if (const auto* banner = dynamic_cast<const Shared::UpdateBannerView*>(&view))
++    if (const auto* banner = viewAs<Shared::UpdateBannerView>(view))
+         return DescriptionText("UpdateBannerView").add("shown", banner->isVisible()).take();
+-    if (dynamic_cast<const Shared::CheckForUpdatesButton*>(&view) != nullptr)
++    if (viewAs<Shared::CheckForUpdatesButton>(view) != nullptr)
+         return DescriptionText("CheckForUpdatesButton").take();
+-    if (dynamic_cast<const Shared::VersionLabel*>(&view) != nullptr)
++    if (viewAs<Shared::VersionLabel>(view) != nullptr)
+         return DescriptionText("VersionLabel").take();
+     return std::nullopt;
+ }
+diff --git a/tests/test_helpers/editor_windows_pages.h b/tests/test_helpers/editor_windows_pages.h
+index f8f819896..8b4f94da8 100644
+--- a/tests/test_helpers/editor_windows_pages.h
++++ b/tests/test_helpers/editor_windows_pages.h
+@@ -64,7 +64,7 @@ void forEachPageContainer(ContainerChain& above, const Visit& visit) {
+         VSTGUI::CViewContainer* below = (*it)->asViewContainer();
+         if (below == nullptr)
+             continue;
+-        auto* container = dynamic_cast<VSTGUI::UIViewSwitchContainer*>(below);
++        auto* container = viewAs<VSTGUI::UIViewSwitchContainer>(*below);
+         if (container != nullptr && !visit(*container))
+             continue;
+         above.push_back(below);
+@@ -77,7 +77,7 @@ void forEachPageContainer(ContainerChain& above, const Visit& visit) {
+ [[nodiscard]] inline VSTGUI::CControl* findPageControl(const VSTGUI::CViewContainer& parent, std::int32_t tag,
+                                                        bool deep) {
+     for (VSTGUI::ViewIterator it(&parent); *it != nullptr; ++it) {
+-        if (auto* control = dynamic_cast<VSTGUI::CControl*>(*it)) {
++        if (auto* control = viewAs<VSTGUI::CControl>(**it)) {
+             if (control->getTag() == tag)
+                 return control;
+         } else if (const VSTGUI::CViewContainer* below = (*it)->asViewContainer(); deep && below != nullptr) {
+diff --git a/tests/test_helpers/editor_windows_probe.h b/tests/test_helpers/editor_windows_probe.h
+index 33bf7debe..96ce72794 100644
+--- a/tests/test_helpers/editor_windows_probe.h
++++ b/tests/test_helpers/editor_windows_probe.h
+@@ -61,6 +61,8 @@
+ #include <span>
+ #include <string>
+ #include <string_view>
++#include <typeinfo>
++#include <unordered_set>
+ #include <utility>
+ #include <vector>
+ 
+@@ -158,6 +160,24 @@ struct EditorWindowsReport {
+ 
+ namespace EditorWindowsProbeDetail {
+ 
++/// dynamic_cast, which remembers the classes that are no View. A snapshot asks every view for some forty classes, and
++/// each cast that fails compares the names of all bases: that was half of the time of a run. UI thread only.
++template <typename View>
++[[nodiscard]] const View* viewAs(const VSTGUI::CView& view) {
++    static std::unordered_set<const std::type_info*> others;
++    const std::type_info* const type = &typeid(view);
++    if (others.contains(type))
++        return nullptr;
++    const auto* const result = dynamic_cast<const View*>(&view);
++    if (result == nullptr)
++        others.insert(type);
++    return result;
++}
++template <typename View>
++[[nodiscard]] View* viewAs(VSTGUI::CView& view) {
++    return const_cast<View*>(viewAs<View>(std::as_const(view)));
++}
++
+ /// Where and when a comparison was made: what compareSnapshots() cannot know of its findings.
+ struct FindingPlace {
+     EditorWindowsOrder order = EditorWindowsOrder::None;
+@@ -417,6 +437,7 @@ private:
+     void learnTree(const WindowSnapshot& now) {
+         tree_.clear();
+         watchedOf_.assign(now.views.size(), kNoRecord);
++        std::vector<std::string> above(now.views.size());  // what the keys of the views below each one start with
+         for (std::size_t i = 0; i < now.views.size(); ++i) {
+             const ViewRecord& record = now.views[i];
+             tree_.push_back({.parent = record.parent,
+@@ -424,14 +445,15 @@ private:
+                              .page = record.page,
+                              .mustMove = record.mustMove,
+                              .className = record.className});
+-            const std::string path = viewPath(now, i);
+-            const std::string key = viewKey(path);
++            const std::string start = record.parent != kNoRecord ? above[record.parent] : std::string();
++            const std::string key = start + SnapshotDetail::pathSegment(record.index, record.className, -1, -1);
++            above[i] = start + SnapshotDetail::pathSegment(record.index, record.className, record.page, -1) + '/';
+             const EditorWindowsExclusion* const exclusion = exclusionOf(key);
+             if (!record.mustMove && exclusion == nullptr)
+                 continue;
+             const auto [known, isNew] = indexOf_.try_emplace(key, watched_.size());
+             if (isNew)
+-                watched_.push_back({.path = path, .exclusion = exclusion, .before = record});
++                watched_.push_back({.path = viewPath(now, i), .exclusion = exclusion, .before = record});
+             watchedOf_[i] = known->second;
+         }
+     }
+diff --git a/tests/test_helpers/editor_windows_snapshot.h b/tests/test_helpers/editor_windows_snapshot.h
+index d71ffbb9f..861f185df 100644
+--- a/tests/test_helpers/editor_windows_snapshot.h
++++ b/tests/test_helpers/editor_windows_snapshot.h
+@@ -163,14 +163,14 @@ struct ViewClass {
+ /// -1 for a view that is no control, and for a scrollbar: its tag is the number that CScrollView knows it by
+ /// (cscrollview.h:148-149), not a parameter.
+ [[nodiscard]] inline std::int32_t tagOf(const VSTGUI::CView& view) {
+-    const auto* const control = dynamic_cast<const VSTGUI::CControl*>(&view);
+-    if (control == nullptr || dynamic_cast<const VSTGUI::CScrollbar*>(control) != nullptr)
++    const auto* const control = viewAs<VSTGUI::CControl>(view);
++    if (control == nullptr || viewAs<VSTGUI::CScrollbar>(view) != nullptr)
+         return -1;
+     return control->getTag();
+ }
+ 
+ [[nodiscard]] inline std::int32_t pageOf(const VSTGUI::CView& view) {
+-    const auto* const container = dynamic_cast<const VSTGUI::UIViewSwitchContainer*>(&view);
++    const auto* const container = viewAs<VSTGUI::UIViewSwitchContainer>(view);
+     return container != nullptr ? container->getCurrentViewIndex() : -1;
+ }
+ 
+@@ -249,20 +249,20 @@ struct ParamDisplayText : VSTGUI::CParamDisplay {
+ 
+ /// The text that a VSTGUI control draws; empty for any other control.
+ [[nodiscard]] inline std::string textOf(VSTGUI::CControl& control) {
+-    if (const auto* const menu = dynamic_cast<const VSTGUI::COptionMenu*>(&control)) {
++    if (const auto* const menu = viewAs<VSTGUI::COptionMenu>(control)) {
+         const VSTGUI::CMenuItem* const entry = menu->getEntry(menu->getCurrentIndex(true));
+         return entry != nullptr ? entry->getTitle().getString() : std::string();
+     }
+-    if (const auto* const label = dynamic_cast<const VSTGUI::CTextLabel*>(&control))
++    if (const auto* const label = viewAs<VSTGUI::CTextLabel>(control))
+         return label->getText().getString();
+-    if (auto* const display = dynamic_cast<VSTGUI::CParamDisplay*>(&control))
++    if (auto* const display = viewAs<VSTGUI::CParamDisplay>(control))
+         return ParamDisplayText::of(*display);
+-    if (const auto* const button = dynamic_cast<const VSTGUI::CTextButton*>(&control))
++    if (const auto* const button = viewAs<VSTGUI::CTextButton>(control))
+         return button->getTitle().getString();
+-    if (const auto* const box = dynamic_cast<const VSTGUI::CCheckBox*>(&control))
++    if (const auto* const box = viewAs<VSTGUI::CCheckBox>(control))
+         return box->getTitle().getString();
+     std::string names;
+-    if (const auto* const segments = dynamic_cast<const VSTGUI::CSegmentButton*>(&control)) {
++    if (const auto* const segments = viewAs<VSTGUI::CSegmentButton>(control)) {
+         for (const VSTGUI::CSegmentButton::Segment& segment : segments->getSegments())
+             names += (names.empty() ? "" : " | ") + segment.name.getString();
+     }
+@@ -341,14 +341,14 @@ private:
+         record.alpha = view.getAlphaValue();
+         record.mouseEnabled = view.getMouseEnabled();
+ 
+-        auto* const control = dynamic_cast<VSTGUI::CControl*>(&view);
++        auto* const control = viewAs<VSTGUI::CControl>(view);
+         record.isControl = control != nullptr;
+         record.value = control != nullptr ? control->getValue() : 0.0;
+         record.minimum = control != nullptr ? control->getMin() : 0.0;
+         record.maximum = control != nullptr ? control->getMax() : 0.0;
+         record.text = control != nullptr ? textOf(*control) : std::string();
+         record.menu.clear();
+-        if (const auto* const menu = dynamic_cast<const VSTGUI::COptionMenu*>(control))
++        if (const auto* const menu = viewAs<VSTGUI::COptionMenu>(view))
+             addMenuEntries(*menu, {}, record.menu);
+         record.tooltip = tooltipOf(view);
+ 

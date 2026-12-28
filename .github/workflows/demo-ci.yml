@@ -1,0 +1,555 @@
+name: Demo CI
+
+# Krate Demo orchestrator lane: specs/krate-demo-phase4/spec.md FR-083 to FR-088; plan section 3.15.
+# Krate Demo native lane (native-windows): specs/krate-demo-phase5/spec.md FR-138, FR-139; plan section 8, PD19.
+# Every run step prints exactly one ::notice (pass) or ::error (fail) titled for the step; compliance reads annotations.
+# The path filters name what the two jobs read, build and run, and nothing else (user, 2026-12-28): a change of a plugin
+# without the Presentation API starts nothing here. Job `changes` then starts each job only for its own files. The two
+# checks that read every plugin, the v0-remnant scan and the plugin-name check, also run in ci.yml's generated-artifacts.
+# A plugin that gets the Presentation API joins `paths` (twice), both lists of `changes` and native-windows' targets.
+on:
+  # push runs on main only: a branch commit is already tested by its pull_request run (tools/lint-workflow-triggers.js).
+  push:
+    branches: [main]
+    paths:
+      - 'apps/krate-demo/**'
+      - 'specs/krate-demo/contracts/**'
+      - '.github/workflows/demo-ci.yml'
+      - 'specs/ai_vst_demo_production_system_plan.md'
+      - 'plugins/shared/**'
+      - 'plugins/profundum/**'
+      - 'plugins/seraphis/**'
+      - 'dsp/**'
+      - 'tests/**'
+      - 'extern/**'
+      - 'cmake/**'
+      - 'CMakeLists.txt'
+      - 'CMakePresets.json'
+      - 'tools/lint-demo-no-ai.js'
+      - 'tools/lint-demo-plugin-names.js'
+      - 'tools/run-gate.js'
+      - 'tools/ci-test-shard.js'
+      - 'tools/affected-tests.js'
+      - 'tools/test-crash-dumps.js'
+      - 'tools/check-build-warnings.js'
+      - 'tools/check-presentation-absent.js'
+  pull_request:
+    paths:
+      - 'apps/krate-demo/**'
+      - 'specs/krate-demo/contracts/**'
+      - '.github/workflows/demo-ci.yml'
+      - 'specs/ai_vst_demo_production_system_plan.md'
+      - 'plugins/shared/**'
+      - 'plugins/profundum/**'
+      - 'plugins/seraphis/**'
+      - 'dsp/**'
+      - 'tests/**'
+      - 'extern/**'
+      - 'cmake/**'
+      - 'CMakeLists.txt'
+      - 'CMakePresets.json'
+      - 'tools/lint-demo-no-ai.js'
+      - 'tools/lint-demo-plugin-names.js'
+      - 'tools/run-gate.js'
+      - 'tools/ci-test-shard.js'
+      - 'tools/affected-tests.js'
+      - 'tools/test-crash-dumps.js'
+      - 'tools/check-build-warnings.js'
+      - 'tools/check-presentation-absent.js'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: demo-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Which of the two jobs has anything to test. A file that lies directly in a plugin's folder (CHANGELOG.md, version.json,
+  # MANUAL.md), apart from its CMakeLists.txt, is no reason for the native job; the app's tests read some of them.
+  changes:
+    name: changes
+    runs-on: ubuntu-latest  # runner-pin-ok: reads the list of changed files, builds and tests nothing
+    permissions:
+      contents: read
+      pull-requests: read  # paths-filter reads a pull request's file list
+    outputs:
+      app: ${{ steps.filter.outputs.app }}
+      native: ${{ steps.filter.outputs.native }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Detect file changes
+        # Not for a run by hand: that one always tests everything.
+        if: github.event_name != 'workflow_dispatch'
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        id: filter
+        with:
+          filters: |
+            app:
+              - 'apps/krate-demo/**'
+              - 'specs/krate-demo/contracts/**'
+              - '.github/workflows/demo-ci.yml'
+              - 'specs/ai_vst_demo_production_system_plan.md'
+              - 'plugins/shared/src/presentation/**'
+              - 'plugins/profundum/**'
+              - 'plugins/seraphis/**'
+              - 'CMakeLists.txt'
+              - 'tools/lint-demo-no-ai.js'
+              - 'tools/lint-demo-plugin-names.js'
+              - 'tools/run-gate.js'
+            native:
+              - 'apps/krate-demo/**'
+              - 'specs/krate-demo/contracts/**'
+              - '.github/workflows/demo-ci.yml'
+              - 'plugins/{shared,profundum,seraphis}/CMakeLists.txt'
+              - 'plugins/{shared,profundum,seraphis}/*/**/*'
+              - 'dsp/**'
+              - 'tests/**'
+              - 'extern/**'
+              - 'cmake/**'
+              - 'CMakeLists.txt'
+              - 'CMakePresets.json'
+              - 'tools/{ci-test-shard,run-gate,affected-tests,test-crash-dumps,check-build-warnings,check-presentation-absent}.js'
+
+  orchestrator-windows:
+    name: orchestrator-windows
+    needs: changes
+    if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.app == 'true'
+    runs-on: windows-2022
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+
+      - name: npm ci (orchestrator)
+        working-directory: apps/krate-demo
+        run: npm ci
+
+      - name: npm ci (contracts)
+        run: npm ci --prefix apps/krate-demo/contracts
+
+      - name: typecheck
+        working-directory: apps/krate-demo
+        run: |
+          set -euo pipefail
+          if npm run typecheck; then
+            echo "::notice title=typecheck::tsc --noEmit passed"
+          else
+            echo "::error title=typecheck::tsc --noEmit failed"; exit 1
+          fi
+
+      - name: lint
+        working-directory: apps/krate-demo
+        run: |
+          set -euo pipefail
+          if npm run lint; then
+            echo "::notice title=lint::eslint with --max-warnings 0 passed"
+          else
+            echo "::error title=lint::eslint failed"; exit 1
+          fi
+
+      - name: vitest
+        working-directory: apps/krate-demo
+        run: |
+          set -euo pipefail
+          if ! npm test -- --reporter=default --reporter=json --outputFile.json="$RUNNER_TEMP/vitest.json"; then
+            echo "::error title=vitest::vitest run failed"; exit 1
+          fi
+          node - "$RUNNER_TEMP/vitest.json" <<'COUNT'
+          const r = JSON.parse(require("fs").readFileSync(process.argv[2], "utf8"));
+          const skipped = r.numPendingTests + r.numTodoTests;
+          const bad = r.numTotalTests === 0 ? "no test ran"
+            : skipped > 0 ? `${skipped} test(s) skipped or todo`
+            : r.numPassedTests !== r.numTotalTests ? `${r.numPassedTests} of ${r.numTotalTests} passed` : "";
+          if (bad) { console.log(`::error title=vitest::${bad}`); process.exit(1); }
+          console.log(`::notice title=vitest::vitest run passed (${r.numPassedTests} tests, none skipped)`);
+          COUNT
+
+      - name: contract tests
+        working-directory: apps/krate-demo
+        run: |
+          set -euo pipefail
+          if ! node --test --test-reporter=tap "contracts/project/*.test.mjs" "contracts/host-protocol/*.test.mjs" "contracts/host-session/*.test.mjs" "contracts/plugin-metadata/*.test.mjs" "contracts/midi-pattern/*.test.mjs" "contracts/demo-file/*.test.mjs" "contracts/validation-report/*.test.mjs" "contracts/catalog/*.test.mjs" "contracts/capture/*.test.mjs" "contracts/execution/*.test.mjs" "contracts/narration/*.test.mjs" "contracts/assembly/*.test.mjs" | tee "$RUNNER_TEMP/contract-tap.txt"; then
+            echo "::error title=contract tests::project, host-protocol, host-session, plugin-metadata, midi-pattern, demo-file, validation-report, catalog, capture, execution, narration and assembly schema fixtures failed"; exit 1
+          fi
+          node - "$RUNNER_TEMP/contract-tap.txt" "contract tests" "project, host-protocol, host-session, plugin-metadata, midi-pattern, demo-file, validation-report, catalog, capture, execution, narration and assembly schema fixtures" <<'COUNT'
+          const [file, title, what] = process.argv.slice(2);
+          const tap = require("fs").readFileSync(file, "utf8");
+          const n = (k) => { const m = new RegExp(`^# ${k} (\\d+)$`, "m").exec(tap); return m ? Number(m[1]) : -1; };
+          const bad = n("tests") <= 0 ? "no test ran" : n("skipped") !== 0 || n("todo") !== 0 ? "a test was skipped or todo"
+            : n("pass") !== n("tests") ? `${n("pass")} of ${n("tests")} passed` : "";
+          if (bad) { console.log(`::error title=${title}::${what}: ${bad}`); process.exit(1); }
+          console.log(`::notice title=${title}::${what} passed (${n("tests")} tests, none skipped)`);
+          COUNT
+
+      - name: presentation wire tests
+        run: |
+          set -euo pipefail
+          if ! node --test --test-reporter=tap "apps/krate-demo/contracts/presentation/*.test.mjs" | tee "$RUNNER_TEMP/wire-tap.txt"; then
+            echo "::error title=presentation wire tests::Presentation API wire tests failed"; exit 1
+          fi
+          node - "$RUNNER_TEMP/wire-tap.txt" "presentation wire tests" "Presentation API wire, fixture, lock and v0 tests" <<'COUNT'
+          const [file, title, what] = process.argv.slice(2);
+          const tap = require("fs").readFileSync(file, "utf8");
+          const n = (k) => { const m = new RegExp(`^# ${k} (\\d+)$`, "m").exec(tap); return m ? Number(m[1]) : -1; };
+          const bad = n("tests") <= 0 ? "no test ran" : n("skipped") !== 0 || n("todo") !== 0 ? "a test was skipped or todo"
+            : n("pass") !== n("tests") ? `${n("pass")} of ${n("tests")} passed` : "";
+          if (bad) { console.log(`::error title=${title}::${what}: ${bad}`); process.exit(1); }
+          console.log(`::notice title=${title}::${what} passed (${n("tests")} tests, none skipped)`);
+          COUNT
+
+      - name: host source rules
+        run: |
+          set -euo pipefail
+          if ! node --test --test-reporter=tap "apps/krate-demo/host/tests/*.test.mjs" | tee "$RUNNER_TEMP/host-rules-tap.txt"; then
+            echo "::error title=host source rules::demo host source rules failed"; exit 1
+          fi
+          node - "$RUNNER_TEMP/host-rules-tap.txt" "host source rules" "demo host source rules" <<'COUNT'
+          const [file, title, what] = process.argv.slice(2);
+          const tap = require("fs").readFileSync(file, "utf8");
+          const n = (k) => { const m = new RegExp(`^# ${k} (\\d+)$`, "m").exec(tap); return m ? Number(m[1]) : -1; };
+          const bad = n("tests") <= 0 ? "no test ran" : n("skipped") !== 0 || n("todo") !== 0 ? "a test was skipped or todo"
+            : n("pass") !== n("tests") ? `${n("pass")} of ${n("tests")} passed` : "";
+          if (bad) { console.log(`::error title=${title}::${what}: ${bad}`); process.exit(1); }
+          console.log(`::notice title=${title}::${what} passed (${n("tests")} tests, none skipped)`);
+          COUNT
+
+      # A one-file glob, so the commit gate can mirror it (tools/lint-gate-mirrors-ci.js reads globs with a `*` only).
+      - name: fixture isolation
+        run: |
+          set -euo pipefail
+          if ! node --test --test-reporter=tap "apps/krate-demo/fixture-plugin/tests/fixture-isolation*.test.mjs" | tee "$RUNNER_TEMP/fixture-isolation-tap.txt"; then
+            echo "::error title=fixture isolation::fixture plugin isolation checks failed"; exit 1
+          fi
+          node - "$RUNNER_TEMP/fixture-isolation-tap.txt" "fixture isolation" "fixture plugin isolation checks" <<'COUNT'
+          const [file, title, what] = process.argv.slice(2);
+          const tap = require("fs").readFileSync(file, "utf8");
+          const n = (k) => { const m = new RegExp(`^# ${k} (\\d+)$`, "m").exec(tap); return m ? Number(m[1]) : -1; };
+          const bad = n("tests") <= 0 ? "no test ran" : n("skipped") !== 0 || n("todo") !== 0 ? "a test was skipped or todo"
+            : n("pass") !== n("tests") ? `${n("pass")} of ${n("tests")} passed` : "";
+          if (bad) { console.log(`::error title=${title}::${what}: ${bad}`); process.exit(1); }
+          console.log(`::notice title=${title}::${what} passed (${n("tests")} tests, none skipped)`);
+          COUNT
+
+      - name: no-ai self-test
+        run: |
+          set -euo pipefail
+          if node tools/lint-demo-no-ai.js --self-test; then
+            echo "::notice title=no-ai self-test::every planted model, speech, MCP and network case caught"
+          else
+            echo "::error title=no-ai self-test::self-test failed"; exit 1
+          fi
+
+      - name: no-ai check
+        run: |
+          set -euo pipefail
+          if node tools/lint-demo-no-ai.js; then
+            echo "::notice title=no-ai check::no model, speech or MCP dependency and no network call"
+          else
+            echo "::error title=no-ai check::the application gained a model, speech or MCP dependency or a network call"; exit 1
+          fi
+
+      - name: plugin-names self-test
+        run: |
+          set -euo pipefail
+          if node tools/lint-demo-plugin-names.js --self-test; then
+            echo "::notice title=plugin-names self-test::every planted plugin name caught"
+          else
+            echo "::error title=plugin-names self-test::self-test failed"; exit 1
+          fi
+
+      - name: plugin-names check
+        run: |
+          set -euo pipefail
+          if node tools/lint-demo-plugin-names.js; then
+            echo "::notice title=plugin-names check::no plugin name in a general orchestrator file"
+          else
+            echo "::error title=plugin-names check::a general orchestrator file names a plugin"; exit 1
+          fi
+
+  # The native lane (PD19): the demo host, the fixture plugin and the shared Presentation API library, built in the
+  # optional Windows-only configuration (KRATE_PRESENTATION_API=ON; never a product build, never on macOS or Linux,
+  # FR-116) on its own runner and tree, nothing installed. Moved from ci.yml's presentation-windows job (FR-138);
+  # ci.yml's build-windows stays OFF and checks that no product bundle holds the interface.
+  native-windows:
+    name: native-windows
+    needs: changes
+    if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.native == 'true'
+    runs-on: windows-2022  # the pin of ci.yml build-windows (MSVC v143)
+    timeout-minutes: 60
+    env:
+      BUILD_TYPE: Release
+      CCACHE_MAXSIZE: 2G
+      CCACHE_BASEDIR: ${{ github.workspace }}
+      CCACHE_SLOPPINESS: pch_defines,time_macros,include_file_mtime,include_file_ctime
+      CCACHE_VERSION: 4.14.3
+      CCACHE_SHA256: c845c3d65be81954c75659145a522a793a27586bf940c5dcfe18af33fa1a67dd
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+
+      # The same path and key as ci.yml build-windows: one entry serves both jobs.
+      # cache-budget: FetchContent _deps, ~0.6 GB (566 MB uncompressed, measured locally), one entry per key.
+      - name: Cache FetchContent
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/_deps
+          key: fetchcontent-${{ github.repository }}-${{ runner.os }}-ninja-${{ hashFiles('CMakeLists.txt', 'dsp/CMakeLists.txt', 'plugins/shared/CMakeLists.txt', 'plugins/iterum/CMakeLists.txt', 'plugins/disrumpo/CMakeLists.txt', 'plugins/ruinae/CMakeLists.txt', 'plugins/innexus/CMakeLists.txt', 'plugins/gradus/CMakeLists.txt', 'plugins/membrum/CMakeLists.txt', 'plugins/seraphis/CMakeLists.txt', 'plugins/vorago/CMakeLists.txt', 'plugins/profundum/CMakeLists.txt', 'tests/CMakeLists.txt') }}
+          restore-keys: |
+            fetchcontent-${{ github.repository }}-${{ runner.os }}-ninja-
+
+      # Ninja needs the MSVC developer environment (without it CMake finds MinGW).
+      - name: Setup MSVC
+        uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
+
+      # ccache from its release zip, pinned and hash-checked, as ci.yml build-windows installs it.
+      - name: Install ccache
+        shell: pwsh
+        run: |
+          $zip = "$env:RUNNER_TEMP\ccache.zip"
+          Invoke-WebRequest "https://github.com/ccache/ccache/releases/download/v$env:CCACHE_VERSION/ccache-$env:CCACHE_VERSION-windows-x86_64.zip" -OutFile $zip
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $env:CCACHE_SHA256) { throw "ccache $env:CCACHE_VERSION zip: SHA-256 mismatch" }
+          Expand-Archive $zip -DestinationPath $env:RUNNER_TEMP
+          $exe = "$env:RUNNER_TEMP\ccache-$env:CCACHE_VERSION-windows-x86_64\ccache.exe" -replace '\\', '/'
+          "CCACHE_EXE=$exe" >> $env:GITHUB_ENV
+          "CCACHE_DIR=$env:RUNNER_TEMP\ccache" >> $env:GITHUB_ENV
+
+      # Restore only: this job never saves a ccache, so the Actions cache budget does not grow.
+      - name: Restore ccache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/ccache
+          key: ccache-windows-msvc-${{ github.run_id }}
+          restore-keys: |
+            ccache-windows-msvc-
+
+      # The ci.yml build-windows configuration plus the option ON, and no copy into a system VST3 folder or preset
+      # install.
+      - name: Configure CMake (KRATE_PRESENTATION_API=ON)
+        shell: pwsh
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=${{ env.BUILD_TYPE }} -DKRATE_TEST_PCH=ON -DKRATE_PRESENTATION_API=ON -DVSTWORK_COPY_TO_VST3_FOLDER=OFF -DVSTWORK_INSTALL_PRESETS=OFF "-DCMAKE_C_COMPILER_LAUNCHER=$env:CCACHE_EXE" "-DCMAKE_CXX_COMPILER_LAUNCHER=$env:CCACHE_EXE"
+
+      - name: Build native targets
+        shell: bash
+        run: |
+          set -o pipefail
+          if cmake --build build --config ${{ env.BUILD_TYPE }} --parallel --target krate_demo_host krate_demo_host_tests KrateDemoFixture krate_demo_fixture_tests krate_presentation_vst3 krate_presentation_helper shared_tests Profundum profundum_tests Seraphis seraphis_tests 2>&1 | tee build-output.log; then
+            echo "::notice title=Build native targets::demo host, fixture, presentation library, Profundum, Seraphis and their tests built"
+          else
+            echo "::error title=Build native targets::the native build failed (see build-output.log)"; exit 1
+          fi
+
+      # Zero compiler warnings (CLAUDE.md "Compiler Warnings"), as ci.yml build-windows checks its log.
+      - name: Compiler warning check
+        shell: bash
+        run: |
+          if node tools/check-build-warnings.js build-output.log; then
+            echo "::notice title=Compiler warning check::no compiler warning in the native build log"
+          else
+            echo "::error title=Compiler warning check::the native build log holds a compiler warning"; exit 1
+          fi
+
+      # Positive control for ci.yml build-windows' bundle check: the ON fixture, Profundum and Seraphis bundles hold the
+      # interface, so the check must find it in each (exit 1). Exit 0 is a blind check; exit 2 is a missing or empty
+      # bundle, never a pass.
+      - name: Presentation bundle check positive control
+        shell: bash
+        run: |
+          for bundle in KrateDemoFixture.vst3 Profundum.vst3 Seraphis.vst3; do
+            rc=0
+            node tools/check-presentation-absent.js "build/VST3/Release/$bundle" || rc=$?
+            if [ "$rc" -ne 1 ]; then echo "::error title=Presentation bundle check positive control::the bundle check cannot see the presentation interface in $bundle (exit $rc, expected 1)"; exit 1; fi
+          done
+          echo "::notice title=Presentation bundle check positive control::the bundle check found the presentation interface in the fixture, in Profundum and in Seraphis (exit 1 each, as expected)"
+
+      # The demo host's gate message logs (SC-026 gate half): host_test_support writes them when the variable is set.
+      - name: Create host message directory
+        shell: bash
+        run: |
+          if mkdir -p "$RUNNER_TEMP/host-messages"; then
+            echo "::notice title=Create host message directory::host message log directory created"
+          else
+            echo "::error title=Create host message directory::cannot create the host message log directory"; exit 1
+          fi
+
+      # The per-push filter of tools/ci-test-shard.js (no [long], no hidden, no timing cases); one shard, three suites.
+      - name: Run native tests
+        shell: bash
+        env:
+          KRATE_DEMO_HOST_MESSAGE_DIR: ${{ runner.temp }}/host-messages
+        run: |
+          printf 'krate_demo_host_tests\nkrate_demo_fixture_tests\nshared_tests\n' > build/test-manifest.txt
+          if node tools/ci-test-shard.js --os windows --bin build/bin --manifest build/test-manifest.txt --shard 0 --count 1 --long false --log-dir build/test-logs; then
+            echo "::notice title=Run native tests::demo host, fixture and shared test suites passed"
+          else
+            echo "::error title=Run native tests::a demo host, fixture or shared test case failed (see the shard log)"; exit 1
+          fi
+
+      # The step before prints no names of green cases. Same executable, same filter, one unsharded unit: a case that
+      # this list holds has run there. A case that was never compiled in is red here.
+      - name: host controller cases
+        shell: bash
+        run: |
+          fail() { echo "::error title=host controller cases::$1"; exit 1; }
+          build/bin/krate_demo_host_tests.exe '~[performance]~[perf]~[benchmark]~[!benchmark]~[long]' --list-tests --verbosity quiet | tr -d '\r' > host-cases.txt || fail "the case list failed"
+          for name in KrateDemoHost_DeliversControllers KrateDemoHost_ReadsMidiMapping KrateDemoHost_MappingChangeRepublished \
+                      KrateDemoHost_RefusesUnmappedControllers KrateDemoHost_ReturnsControllersOnEveryEnd KrateDemoHost_AudioThreadAllocatesNothing \
+                      KrateDemoHost_RunKeepsItsParameterIndices KrateDemoHost_StoppedProgramKeepsOrder; do
+            grep -qx "$name" host-cases.txt || fail "$name is not among the cases of the per-push filter"
+            echo "host gate case: $name"
+          done
+          echo "::notice title=host controller cases::the eight controller cases are in the suite that passed"
+
+      # Profundum's editor cases with the option ON (specs/krate-demo-phase11 FR-049, plan section 8.4); the whole suite
+      # runs OFF in ci.yml. The exclusions stand in every comma part: Catch2 binds them to their own part only.
+      # APPDATA is redirected, and seeded with an update check made now, so no editor starts one (FR-056). The seed must
+      # come out unchanged: a changed file means a case reached the settings folder outside its own redirected one.
+      - name: Run Profundum editor and presentation tests
+        shell: bash
+        env:
+          APPDATA: ${{ runner.temp }}/profundum-profile
+        run: |
+          fail() { echo "::error title=Run Profundum editor and presentation tests::$1"; exit 1; }
+          T='~[.]~[long]~[performance]~[perf]~[benchmark]~[!benchmark]'
+          S="$APPDATA/Krate Audio/Profundum/update_state.json"
+          mkdir -p "$APPDATA/Krate Audio/Profundum" || fail "cannot create the redirected settings folder"
+          printf '{"last_check_epoch":%s}' "$(date +%s)" > "$S" || fail "cannot write the update-check seed"
+          cp "$S" "$RUNNER_TEMP/update-seed.json" || fail "cannot copy the update-check seed"
+          node tools/run-gate.js --bin build/bin --out build/gate-logs --scope all --filter "[presentation]$T,[ui]$T,[lifecycle]$T" profundum_tests || fail "a Profundum presentation, ui or lifecycle case failed (see the GATE RED line)"  # gate-all-ok: CI, three tag groups
+          cmp "$S" "$RUNNER_TEMP/update-seed.json" || fail "a case changed the seeded update_state.json"
+          echo "::notice title=Run Profundum editor and presentation tests::the presentation, ui and lifecycle cases passed with the option ON and the settings seed is unchanged"
+
+      # Seraphis' editor cases with the option ON (specs/krate-demo-phase13 FR-058, plan section 8.4), as Profundum's
+      # above: the exclusions in every comma part, and a profile, seed copy and log folder of its own.
+      - name: Run Seraphis editor and presentation tests
+        shell: bash
+        env:
+          APPDATA: ${{ runner.temp }}/seraphis-profile
+        run: |
+          fail() { echo "::error title=Run Seraphis editor and presentation tests::$1"; exit 1; }
+          T='~[.]~[long]~[performance]~[perf]~[benchmark]~[!benchmark]'
+          S="$APPDATA/Krate Audio/Seraphis/update_state.json"
+          mkdir -p "$APPDATA/Krate Audio/Seraphis" || fail "cannot create the redirected settings folder"
+          printf '{"last_check_epoch":%s}' "$(date +%s)" > "$S" || fail "cannot write the update-check seed"
+          cp "$S" "$RUNNER_TEMP/seraphis-update-seed.json" || fail "cannot copy the update-check seed"
+          node tools/run-gate.js --bin build/bin --out build/gate-logs-seraphis --scope all --filter "[presentation]$T,[ui]$T,[lifecycle]$T,[controller]$T,[cloud_view]$T,[drawer]$T" seraphis_tests || fail "a Seraphis presentation, ui, lifecycle, controller, cloud_view or drawer case failed (see the GATE RED line)"  # gate-all-ok: CI, six tag groups
+          cmp "$S" "$RUNNER_TEMP/seraphis-update-seed.json" || fail "a case changed the seeded update_state.json"
+          echo "::notice title=Run Seraphis editor and presentation tests::the presentation, ui, lifecycle, controller, cloud_view and drawer cases passed with the option ON and the settings seed is unchanged"
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+
+      - name: npm ci (orchestrator)
+        working-directory: apps/krate-demo
+        shell: bash
+        run: |
+          if npm ci; then
+            echo "::notice title=npm ci (orchestrator)::orchestrator dependencies installed"
+          else
+            echo "::error title=npm ci (orchestrator)::npm ci failed"; exit 1
+          fi
+
+      # Every message the gate's host sessions logged validates against the host-protocol schemas (SC-026 gate half).
+      - name: host gate messages
+        working-directory: apps/krate-demo
+        shell: bash
+        env:
+          KRATE_DEMO_HOST_MESSAGE_DIR: ${{ runner.temp }}/host-messages
+        run: |
+          if npm run test:host -- tests/host-real/host-gate-messages.test.ts; then
+            echo "::notice title=host gate messages::every logged host message validated against the protocol schemas"
+          else
+            echo "::error title=host gate messages::a logged host message failed validation, or the logs are missing"; exit 1
+          fi
+
+      # The real host on the fixture over a real pipe. Absolute paths: the step runs in apps/krate-demo.
+      - name: host real
+        working-directory: apps/krate-demo
+        shell: bash
+        env:
+          KRATE_DEMO_HOST_EXE: ${{ github.workspace }}/build/bin/krate_demo_host.exe
+          KRATE_DEMO_FIXTURE_VST3: ${{ github.workspace }}/build/VST3/Release/KrateDemoFixture.vst3
+        run: |
+          if npm run test:host -- tests/host-real/host-real.test.ts; then
+            echo "::notice title=host real::the real demo host passed its fixture session cases"
+          else
+            echo "::error title=host real::a real demo host case failed"; exit 1
+          fi
+
+      - name: host midi
+        working-directory: apps/krate-demo
+        shell: bash
+        env:
+          KRATE_DEMO_HOST_EXE: ${{ github.workspace }}/build/bin/krate_demo_host.exe
+          KRATE_DEMO_FIXTURE_VST3: ${{ github.workspace }}/build/VST3/Release/KrateDemoFixture.vst3
+        run: |
+          if npm run test:host -- tests/host-real/host-midi.test.ts; then
+            echo "::notice title=host midi::the controller cases passed on the real host"
+          else
+            echo "::error title=host midi::tests/host-real/host-midi.test.ts failed"; exit 1
+          fi
+
+      # The metadata catalog generated through the real host on the fixture (specs/krate-demo-phase6 plan section 8.3).
+      - name: metadata fixture
+        working-directory: apps/krate-demo
+        shell: bash
+        env:
+          KRATE_DEMO_HOST_EXE: ${{ github.workspace }}/build/bin/krate_demo_host.exe
+          KRATE_DEMO_FIXTURE_VST3: ${{ github.workspace }}/build/VST3/Release/KrateDemoFixture.vst3
+        run: |
+          if npm run test:host -- tests/host-real/metadata-fixture.test.ts; then
+            echo "::notice title=metadata fixture::the fixture metadata catalog cases passed on the real demo host"
+          else
+            echo "::error title=metadata fixture::a fixture metadata catalog case failed"; exit 1
+          fi
+
+      # The Profundum catalog and its sidecar drift check, built installs-OFF above (plan section 8.3, DS13).
+      - name: metadata profundum
+        working-directory: apps/krate-demo
+        shell: bash
+        env:
+          KRATE_DEMO_HOST_EXE: ${{ github.workspace }}/build/bin/krate_demo_host.exe
+          KRATE_DEMO_PROFUNDUM_VST3: ${{ github.workspace }}/build/VST3/Release/Profundum.vst3
+        run: |
+          if npm run test:host -- tests/host-real/metadata-profundum.test.ts; then
+            echo "::notice title=metadata profundum::the Profundum metadata catalog cases passed on the real demo host"
+          else
+            echo "::error title=metadata profundum::a Profundum metadata catalog case failed"; exit 1
+          fi
+
+      # The Seraphis catalog against its committed snapshot, built installs-OFF above (specs/krate-demo-phase18 plan
+      # section 8.3).
+      - name: metadata seraphis
+        working-directory: apps/krate-demo
+        shell: bash
+        env:
+          KRATE_DEMO_HOST_EXE: ${{ github.workspace }}/build/bin/krate_demo_host.exe
+          KRATE_DEMO_SERAPHIS_VST3: ${{ github.workspace }}/build/VST3/Release/Seraphis.vst3
+        run: |
+          if npm run test:host -- tests/host-real/metadata-seraphis.test.ts; then
+            echo "::notice title=metadata seraphis::the Seraphis metadata catalog cases passed on the real demo host"
+          else
+            echo "::error title=metadata seraphis::a Seraphis metadata catalog case failed"; exit 1
+          fi
+
+      - name: Upload shard log
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-log-windows-native
+          path: build/test-logs/
+          retention-days: 7
+          if-no-files-found: warn

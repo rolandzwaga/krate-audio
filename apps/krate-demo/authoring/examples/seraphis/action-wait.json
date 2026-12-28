@@ -1,0 +1,79 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "seraphis",
+  "pluginVersion": "1.1.3.1",
+  "title": "Two notes a wait apart",
+  "targetDurationMs": 6000,
+  "segments": [
+    {
+      "id": "two_notes",
+      "title": "Two notes",
+      "purpose": "Play middle C, wait, then play the G above it; the last wait lets the release finish. The envelope is shortened off camera.",
+      "documentationReferences": [
+        {
+          "catalog": "hint.slow_notes"
+        },
+        {
+          "manual": "introduction"
+        }
+      ],
+      "startTimeMs": 0,
+      "entry": {
+        "parameters": [
+          {
+            "parameterId": "env.stage_one",
+            "value": 0.6
+          },
+          {
+            "parameterId": "env.release",
+            "value": 0.7
+          }
+        ]
+      },
+      "actions": [
+        {
+          "type": "midi",
+          "action": "play_note",
+          "note": 60,
+          "velocity": 100,
+          "durationMs": 1500
+        },
+        {
+          "type": "wait",
+          "durationMs": 2500
+        },
+        {
+          "type": "midi",
+          "action": "play_note",
+          "note": 67,
+          "velocity": 100,
+          "durationMs": 1500
+        },
+        {
+          "type": "wait",
+          "durationMs": 3500
+        }
+      ],
+      "narrationSegmentId": "two_notes_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "two_notes_voice",
+      "demoSegmentId": "two_notes",
+      "text": "Middle C, a pause, then the G above it: in Seraphis, the space is part of the instrument.",
+      "estimatedDurationMs": 5000,
+      "pronunciationHints": {
+        "Seraphis": "SER-uh-fiss"
+      },
+      "references": [
+        {
+          "catalog": "feature.aether"
+        },
+        {
+          "manual": "introduction"
+        }
+      ]
+    }
+  ]
+}

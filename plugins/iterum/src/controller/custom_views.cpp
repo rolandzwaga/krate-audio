@@ -5,14 +5,6 @@
 #include "custom_views.h"
 #include "controller.h"
 
-void PresetBrowserButton::onClick() {
-    if (controller_) controller_->openPresetBrowser();
-}
-
-void SavePresetButton::onClick() {
-    if (controller_) controller_->openSavePresetDialog();
-}
-
 VSTGUI::CMouseEventResult CopyPatternButton::onMouseDown(
     VSTGUI::CPoint& where,
     const VSTGUI::CButtonState& buttons)
@@ -29,7 +21,7 @@ VSTGUI::CMouseEventResult ResetPatternButton::onMouseDown(
     const VSTGUI::CButtonState& buttons)
 {
     if (buttons.isLeftButton() && controller_) {
-        controller_->resetPatternToDefault();
+        controller_->resetPatternToDefault(this);
         return VSTGUI::kMouseEventHandled;
     }
     return CTextButton::onMouseDown(where, buttons);

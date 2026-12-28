@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:krate-demo:host-protocol:v1:host-exiting",
+  "$comment": "host.exiting, the last line before a graceful exit (specs/krate-demo-phase5/spec.md FR-085, FR-087, FR-054; plan.md sections 3.3, 3.5 and 3.20).",
+  "$defs": {
+    "reason": { "enum": ["shutdown", "stdin_closed", "framing_error"] },
+    "notification": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["jsonrpc", "protocol", "method", "params"],
+      "properties": {
+        "jsonrpc": { "const": "2.0" },
+        "protocol": { "const": 1 },
+        "method": { "const": "host.exiting" },
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["reason"],
+          "properties": {
+            "reason": { "$ref": "#/$defs/reason" }
+          }
+        }
+      }
+    }
+  }
+}

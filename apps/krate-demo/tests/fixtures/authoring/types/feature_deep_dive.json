@@ -1,0 +1,140 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "example_synth",
+  "pluginVersion": "1.2.0.0",
+  "title": "The filter in depth",
+  "targetDurationMs": 58300,
+  "demoType": "feature_deep_dive",
+  "segments": [
+    {
+      "id": "start",
+      "title": "The filter at its default",
+      "purpose": "Let the filter be heard alone, at its starting value.",
+      "documentationReferences": [{ "catalog": "feature.filter" }, { "manual": "filter" }],
+      "startTimeMs": 0,
+      "entry": { "pageId": "page.filter" },
+      "actions": [
+        { "type": "presentation", "action": "highlight", "elementId": "filter.cutoff_control" },
+        { "type": "wait", "durationMs": 5400, "untilNarrationEnds": true },
+        { "type": "midi", "action": "play_note", "note": 48, "velocity": 100, "durationMs": 3000 },
+        { "type": "wait", "durationMs": 5200 }
+      ],
+      "narrationSegmentId": "start_voice"
+    },
+    {
+      "id": "parameter_cutoff",
+      "title": "The cutoff",
+      "purpose": "Explain the cutoff, then open it under a held low note.",
+      "documentationReferences": [{ "catalog": "filter.cutoff" }, { "manual": "filter-cutoff" }],
+      "startTimeMs": 11100,
+      "featureIds": ["feature.filter"],
+      "entry": { "parameters": [{ "parameterId": "filter.cutoff", "value": 0.2 }], "pageId": "page.filter" },
+      "actions": [
+        { "type": "presentation", "action": "highlight", "elementId": "filter.cutoff_control" },
+        { "type": "wait", "durationMs": 5400, "untilNarrationEnds": true },
+        { "type": "midi", "action": "play_note", "note": 48, "velocity": 100, "durationMs": 4000 },
+        { "type": "wait", "durationMs": 1000 },
+        { "type": "set_parameter", "parameterId": "filter.cutoff", "value": 0.8, "rampDurationMs": 2000 },
+        { "type": "wait", "durationMs": 5200 }
+      ],
+      "narrationSegmentId": "parameter_cutoff_voice"
+    },
+    {
+      "id": "parameter_resonance",
+      "title": "The resonance",
+      "purpose": "Explain the resonance, then raise it under the same note.",
+      "documentationReferences": [{ "catalog": "filter.resonance" }, { "manual": "filter-resonance" }],
+      "startTimeMs": 23200,
+      "featureIds": ["feature.filter"],
+      "entry": { "parameters": [{ "parameterId": "filter.cutoff", "value": 0.4 }, { "parameterId": "filter.resonance", "value": 0 }], "pageId": "page.filter" },
+      "actions": [
+        { "type": "wait", "durationMs": 5400, "untilNarrationEnds": true },
+        { "type": "midi", "action": "play_note", "note": 48, "velocity": 100, "durationMs": 4000 },
+        { "type": "wait", "durationMs": 1000 },
+        { "type": "set_parameter", "parameterId": "filter.resonance", "value": 0.7, "rampDurationMs": 2000 },
+        { "type": "wait", "durationMs": 5200 }
+      ],
+      "narrationSegmentId": "parameter_resonance_voice"
+    },
+    {
+      "id": "together",
+      "title": "Both together",
+      "purpose": "Move both parameters under a repeated bass phrase.",
+      "documentationReferences": [{ "catalog": "feature.filter" }, { "catalog": "pattern.low_pulse" }],
+      "startTimeMs": 35300,
+      "featureIds": ["feature.filter"],
+      "entry": { "parameters": [{ "parameterId": "filter.cutoff", "value": 0.2 }], "pageId": "page.filter" },
+      "actions": [
+        { "type": "wait", "durationMs": 5000, "untilNarrationEnds": true },
+        { "type": "midi", "action": "play_pattern", "patternId": "pattern.low_pulse" },
+        { "type": "wait", "durationMs": 1000 },
+        { "type": "set_parameter", "parameterId": "filter.cutoff", "value": 0.8, "rampDurationMs": 2000 },
+        { "type": "set_parameter", "parameterId": "filter.resonance", "value": 0.6, "rampDurationMs": 2000 },
+        { "type": "midi", "action": "play_pattern", "patternId": "pattern.low_pulse" },
+        { "type": "wait", "durationMs": 1000 },
+        { "type": "midi", "action": "play_pattern", "patternId": "pattern.low_pulse" },
+        { "type": "wait", "durationMs": 1000 },
+        { "type": "midi", "action": "play_pattern", "patternId": "pattern.low_pulse" },
+        { "type": "wait", "durationMs": 3000 }
+      ],
+      "narrationSegmentId": "together_voice"
+    },
+    {
+      "id": "comparison",
+      "title": "Before and after",
+      "purpose": "Play the starting note again, then the same note with both changes.",
+      "documentationReferences": [{ "catalog": "filter.cutoff" }, { "catalog": "filter.resonance" }],
+      "startTimeMs": 46800,
+      "featureIds": ["feature.filter"],
+      "entry": { "pageId": "page.filter" },
+      "actions": [
+        { "type": "wait", "durationMs": 5000, "untilNarrationEnds": true },
+        { "type": "midi", "action": "play_note", "note": 48, "velocity": 100, "durationMs": 1500 },
+        { "type": "wait", "durationMs": 2000 },
+        { "type": "set_parameter", "parameterId": "filter.cutoff", "value": 0.8 },
+        { "type": "set_parameter", "parameterId": "filter.resonance", "value": 0.6 },
+        { "type": "wait", "durationMs": 500 },
+        { "type": "midi", "action": "play_note", "note": 48, "velocity": 100, "durationMs": 1500 },
+        { "type": "wait", "durationMs": 4000 }
+      ],
+      "narrationSegmentId": "comparison_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "start_voice",
+      "demoSegmentId": "start",
+      "text": "This is the filter. It removes the highs above its cutoff. First, its default setting.",
+      "estimatedDurationMs": 5000,
+      "references": [{ "catalog": "feature.filter" }, { "manual": "filter" }]
+    },
+    {
+      "id": "parameter_cutoff_voice",
+      "demoSegmentId": "parameter_cutoff",
+      "text": "The cutoff decides where the highs end. Listen to a low note while it opens.",
+      "estimatedDurationMs": 5000,
+      "references": [{ "catalog": "filter.cutoff" }, { "manual": "filter-cutoff" }]
+    },
+    {
+      "id": "parameter_resonance_voice",
+      "demoSegmentId": "parameter_resonance",
+      "text": "The resonance decides how strongly the filter rings at its cutoff. Listen to the ring grow.",
+      "estimatedDurationMs": 5000,
+      "references": [{ "catalog": "filter.resonance" }, { "manual": "filter-resonance" }]
+    },
+    {
+      "id": "together_voice",
+      "demoSegmentId": "together",
+      "text": "Now both together, over a short phrase: the cutoff opens while the resonance rises.",
+      "estimatedDurationMs": 4600,
+      "references": [{ "catalog": "feature.filter" }, { "catalog": "pattern.low_pulse" }]
+    },
+    {
+      "id": "comparison_voice",
+      "demoSegmentId": "comparison",
+      "text": "Compare: first the default setting again, then the same note with both changes.",
+      "estimatedDurationMs": 4600,
+      "references": [{ "catalog": "filter.cutoff" }, { "catalog": "filter.resonance" }]
+    }
+  ]
+}

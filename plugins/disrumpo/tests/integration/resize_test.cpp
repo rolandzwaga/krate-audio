@@ -108,7 +108,7 @@ TEST_CASE("Window size persists across editor close/open", "[integration][resize
     double restoredHeight = restoredWidth * 3.0 / 5.0;
 
     REQUIRE_THAT(restoredWidth, Catch::Matchers::WithinAbs(1200.0, 0.1));
-    REQUIRE_THAT(restoredHeight, Catch::Matchers::WithinAbs(720.0, 0.1));
+    REQUIRE_THAT(restoredHeight, Catch::Matchers::WithinAbs(savedHeight, 0.1));
 }
 
 TEST_CASE("Invalid stored size is corrected on restore", "[integration][resize]") {

@@ -1,0 +1,72 @@
+krate-demo validation report: VALID (0 errors, 0 warnings, 0 review items)
+demo.json sha256 bf417f631a76e27ff1b1ccf08a1d1fa9fc177fc4c7f0fee7113ed9eb74d2e682 (14561 bytes)
+snapshot sha256 2b5e82e4b3efba669a9a8ff1d5fc98f5371d7e63491d304f7ea8cb79506ec897: plugin seraphis 1.1.3.1; plugin build 1.1.3.1, bundle sha256 81f3c3fb137e0c7154291eda581623997520daa48d2476afe000fd2a40b1f40d
+run configuration 48000 Hz, block 256, stereo
+
+Not checked: release_tail
+
+Outline
+segment opening "One wide chord": starts 0 ms, lasts 11500 ms
+  purpose: Set the scene: one slow, wide chord based on the Blue Hour preset, with a shorter release and no change, while the constellation shows its partials.
+  0 ms to 7000 ms  midi play_chord  /segments/0/actions/0
+  0 ms  wait  /segments/0/actions/1
+  shot: The whole editor with the drawer closed. The constellation moves in the middle while the chord sounds.
+segment bloom "The Bloom macro": starts 11500 ms, lasts 13000 ms
+  purpose: Under the same chord, raise the Bloom ring slowly from 0 to 80 %, then hold it so the change can be heard.
+  0 ms  presentation highlight  /segments/1/actions/0
+  0 ms to 8500 ms  midi play_chord  /segments/1/actions/1
+  0 ms  wait  /segments/1/actions/2
+  3500 ms to 6500 ms  set_parameter  /segments/1/actions/3
+  3500 ms  wait  /segments/1/actions/4
+  8000 ms  presentation clear_highlight  /segments/1/actions/5
+  8000 ms  wait  /segments/1/actions/6
+  shot: The Bloom ring, highlighted, turns up while the chord sounds.
+segment aether "The Aether space": starts 24500 ms, lasts 14500 ms
+  purpose: Under one long note, open the drawer, go to the Aether page and raise Aether Mix from 20 to 70 %.
+  0 ms to 10000 ms  midi play_note  /segments/2/actions/0
+  0 ms  wait  /segments/2/actions/1
+  800 ms  presentation expand  /segments/2/actions/2
+  800 ms  wait  /segments/2/actions/3
+  1800 ms  select_page  /segments/2/actions/4
+  1800 ms  wait  /segments/2/actions/5
+  2800 ms  presentation highlight  /segments/2/actions/6
+  2800 ms  wait  /segments/2/actions/7
+  5500 ms to 8000 ms  set_parameter  /segments/2/actions/8
+  5500 ms  wait  /segments/2/actions/9
+  9500 ms  presentation clear_highlight  /segments/2/actions/10
+  9500 ms  wait  /segments/2/actions/11
+  shot: The drawer opens and changes to the Aether page. Aether Mix is highlighted and turns up.
+segment shimmer "Shimmer in the tail": starts 39000 ms, lasts 13000 ms
+  purpose: With the Aether page open and the mix at 70 %, raise Aether Shimmer Octave from 0 to 80 % under one long note.
+  0 ms  presentation highlight  /segments/3/actions/0
+  0 ms to 8500 ms  midi play_note  /segments/3/actions/1
+  0 ms  wait  /segments/3/actions/2
+  3500 ms to 6500 ms  set_parameter  /segments/3/actions/3
+  3500 ms  wait  /segments/3/actions/4
+  8000 ms  presentation clear_highlight  /segments/3/actions/5
+  8000 ms  wait  /segments/3/actions/6
+  shot: The Aether page stays in view. Aether Shimmer Octave is highlighted and turns up.
+segment closing "All together": starts 52000 ms, lasts 11000 ms
+  purpose: Close with a slow phrase that combines moderate settings of Bloom, Aether Mix and Aether Shimmer Octave, prepared off camera.
+  0 ms to 6500 ms  midi play_events  /segments/4/actions/0
+  0 ms  wait  /segments/4/actions/1
+  shot: The whole editor again with the drawer closed, and the constellation moving with the phrase.
+krate-demo run report: run 20261227T110046Z-18d2 completed, exit 0
+demo.json sha256 bf417f631a76e27ff1b1ccf08a1d1fa9fc177fc4c7f0fee7113ed9eb74d2e682
+run configuration sha256 f695c60f9f93829de203c45cf84200b69f017e38862b4b76f606351981617091
+
+Segments
+segment bloom: completed, 1 attempt
+  attempt 1: completed, execution/segments/bloom/attempts/20261227T110046Z-18d2-1-1
+  recorded execution/segments/bloom/execution-log.json
+  recorded media/segments/bloom/screen-recording.mkv
+  recorded media/segments/bloom/plugin-audio.wav
+
+Findings: none
+
+Warnings
+notifications_not_suppressed: notifications are not suppressed (QUNS_ACCEPTS_NOTIFICATIONS): a toast may appear in the recording
+notifications_not_suppressed (segment bloom): notifications are not suppressed (QUNS_ACCEPTS_NOTIFICATIONS): a toast may appear in the recording
+krate-demo run: segment bloom started, attempt 1
+krate-demo run: segment bloom entry applied
+krate-demo run: segment bloom completed

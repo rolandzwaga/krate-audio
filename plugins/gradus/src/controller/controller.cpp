@@ -3,6 +3,7 @@
 // ==============================================================================
 
 #include "controller.h"
+#include "source_mode_disable_list.h"
 #include "../plugin_ids.h"
 #include "../version.h"
 #include "../parameters/arpeggiator_params.h"
@@ -17,8 +18,8 @@
 #include "ui/arp_condition_lane.h"
 #include "ui/arp_chord_lane.h"
 #include "ui/arp_inversion_lane.h"
-#include "ui/preset_browser_view.h"
-#include "ui/save_preset_dialog_view.h"
+#include "ui/outline_button.h"
+#include "ui/preset_overlays.h"
 #include "ui/update_banner_view.h"
 #include "ui/krate_vst3_editor.h"
 #include "ui/editor_zoom.h"
@@ -30,9 +31,12 @@
 #include "../ui/piano_roll_view.h"
 
 #include "vstgui/lib/controls/ccontrol.h"
+#include "vstgui/lib/controls/coptionmenu.h"
 
 #include "public.sdk/source/common/memorystream.h"
 #include "base/source/fstreamer.h"
+
+#include <vector>
 
 using namespace Steinberg;
 using namespace Steinberg::Vst;
@@ -91,6 +95,7 @@ tresult PLUGIN_API Controller::initialize(FUnknown* context)
     // Update checker
     updateChecker_ = std::make_unique<Krate::Plugins::UpdateChecker>(makeGradusUpdateConfig());
 
+    configureWindows();
     return kResultOk;
 }
 
@@ -115,6 +120,7 @@ void Controller::createPresetManager(std::filesystem::path userDirOverride,
 
 tresult PLUGIN_API Controller::terminate()
 {
+    windows_.terminate();
     // updateChecker_ and presetManager_ stay until the destructor: an editor a host has not
     // closed yet still polls the checker (update banner, Check for Updates button) and its
     // preset browser and save dialog hold the manager, and that editor holds a reference
@@ -148,11 +154,14 @@ void Controller::applySpeedCurves(const ArpeggiatorParams& state)
     // sent: the processor's setState applies the curves and depths of every load.
     for (size_t ringIdx = 0; ringIdx < kSpeedCurveRingToEngineLane.size(); ++ringIdx) {
         const SpeedCurveData& curve = state.speedCurves[kSpeedCurveRingToEngineLane[ringIdx]];
-        pendingSpeedCurves_[ringIdx] = curve;
-        if (speedCurveEditors_[ringIdx])
-            speedCurveEditors_[ringIdx]->setCurveData(curve);
+        speedCurveData_[ringIdx] = curve;
+        windows_.forEach([&curve, ringIdx](EditorWindows::Window& window) {
+            if (auto* editor = window->speedCurves.editors[ringIdx].get())
+                editor->setCurveData(curve);
+        });
     }
-    hasPendingSpeedCurves_ = true;
+    hasSpeedCurveData_ = true;
+    windows_.forEach([](EditorWindows::Window& window) { refreshSpeedCurveBar(window->speedCurves); });
 }
 
 // ==============================================================================
@@ -303,15 +312,21 @@ VSTGUI::CView* Controller::createCustomView(
     attributes.getPointAttribute("size", size);
     VSTGUI::CRect viewRect(origin.x, origin.y, origin.x + size.x, origin.y + size.y);
 
-    if (viewName == "PresetBrowserButton")
-        return createPresetButton(viewRect, true);
-    if (viewName == "SavePresetButton")
-        return createPresetButton(viewRect, false);
+    if (viewName == "PresetBrowserButton") {
+        return new Krate::Plugins::OutlineActionButton(viewRect, "Presets", [editor] {
+            Krate::Plugins::openPresetBrowserIn(Krate::Plugins::frameOf(editor));
+        });
+    }
+    if (viewName == "SavePresetButton") {
+        return new Krate::Plugins::OutlineActionButton(viewRect, "Save", [editor] {
+            Krate::Plugins::openSavePresetDialogIn(Krate::Plugins::frameOf(editor), "Classic");
+        });
+    }
 
     // The update banner, the manual check button and the version label: the shared
     // views every Krate editor carries.
     if (auto* shared = Krate::Plugins::createSharedEditorView(
-            name, attributes, updateChecker_.get(), VERSION_STR, updateBannerView_))
+            name, attributes, updateChecker_.get(), VERSION_STR, windows_.banner(editor)))
         return shared;
 
     // The "ZoomMenu" editor zoom dropdown (plugins/shared/src/ui/zoom_control_view.h).
@@ -320,164 +335,65 @@ VSTGUI::CView* Controller::createCustomView(
 
     if (viewName == "RingDisplay") {
         auto* display = new RingDisplay(viewRect);
-        ringDisplay_ = display;
+        windows_.of(editor)->ringDisplay = display;
         return display;
     }
 
     if (viewName == "DetailStrip") {
         auto* strip = new DetailStrip(viewRect);
-        detailStrip_ = strip;
+        windows_.of(editor)->detailStrip = strip;
         return strip;
     }
 
     // Spec 142: Piano-roll custom view for the Sequencer Note lane.
     // Hosted inside a UIViewSwitchContainer (PianoRollContent template);
-    // recreated each time the user switches Source = Sequencer, so the
-    // controller's pianoRollView_ pointer is recaptured per swap.
-    if (viewName == "PianoRollView") {
-        auto* prv = new PianoRollView(viewRect, this);
-        pianoRollView_ = prv;
-        return prv;
-    }
+    // recreated each time the user switches Source = Sequencer. It follows its
+    // parameters by itself, so the controller keeps no pointer to it.
+    if (viewName == "PianoRollView")
+        return new PianoRollView(viewRect, this);
 
     return nullptr;
 }
 
-void Controller::didOpen(VSTGUI::VST3Editor* editor)
+void Controller::configureWindows()
 {
-    activeEditor_ = editor;
+    // Field by field: GCC may report the hooks that a braced list leaves out.
+    EditorWindows::Hooks hooks;
+    hooks.opened = [this](EditorWindows::Window& window) {
+        // After all views are created from uidesc
+        constructArpLanes(window);
+        // Everything that the ticks before this window was open have shown in the others
+        syncWindow(window, ~0u);
 
-    // Construct arp lanes and wire to ring display + detail strip
-    // (must happen here, after all views are created from uidesc)
-    constructArpLanes();
+        std::vector<Steinberg::Vst::Parameter*> dimmed;
+        dimmed.reserve(kSourceSequencerDisabledParamIds.size() + 1);
+        for (const uint32_t id : kSourceSequencerDisabledParamIds)
+            dimmed.push_back(getParameterObject(id));
+        dimmed.push_back(getParameterObject(kSourceSeqDisabledRangeModeId));
+        window.watch(dimmed, [this](EditorWindows::Window& from, ParamID) { dimForSource(from); }, false);
 
-    // Start UI sync timer (~30fps) for thread-safe deferred view updates
-    viewSyncTimer_ = VSTGUI::makeOwned<VSTGUI::CVSTGUITimer>(
-        [this](VSTGUI::CVSTGUITimer*) { syncViewsFromParams(); }, 33);
-
-    // Create preset browser and save dialog overlay views
-    if (auto* frame = editor->getFrame()) {
-        // The editor area in unzoomed coordinates: frame->getViewSize() is the zoomed window.
-        auto frameSize = Krate::Plugins::frameDesignRect(*frame);
-
-        if (presetManager_) {
-            if (!presetBrowserView_) {
-                presetBrowserView_ = new Krate::Plugins::PresetBrowserView(
-                    frameSize, presetManager_.get(), getGradusTabLabels());
-                frame->addView(presetBrowserView_);
-            }
-            if (!savePresetDialogView_) {
-                savePresetDialogView_ = new Krate::Plugins::SavePresetDialogView(
-                    frameSize, presetManager_.get(),
-                    makeGradusPresetConfig().subcategoryNames);
-                frame->addView(savePresetDialogView_);
-            }
+        if (window.frame() != nullptr && presetManager_) {
+            Krate::Plugins::addPresetBrowser(*window.frame(), *presetManager_, getGradusTabLabels());
+            Krate::Plugins::addSavePresetDialog(*window.frame(), *presetManager_, makeGradusPresetConfig().subcategoryNames);
         }
-    }
-
-    // Start update check and banner polling
-    if (updateChecker_)
-        updateChecker_->checkForUpdate(false);
-    if (updateBannerView_)
-        updateBannerView_->startPolling();
+        if (updateChecker_)
+            updateChecker_->checkForUpdate(false);
+    };
+    hooks.closing = [](EditorWindows::Window& window) {
+        // The ring lives until the frame closes, its data only as long as the window's set.
+        if (window->ringDisplay)
+            window->ringDisplay->getRenderer()->setDataSource(nullptr);
+    };
+    // The deferred view updates of setParamNormalized, ~30fps
+    hooks.tickIntervalMs = 33;
+    hooks.tick = [this] { tickDirtyFlags_ = takePendingViewDirtyFlags(); };
+    hooks.tickWindow = [this](EditorWindows::Window& window) { syncWindow(window, tickDirtyFlags_); };
+    windows_.configure(std::move(hooks));
 }
 
-void Controller::willClose([[maybe_unused]] VSTGUI::VST3Editor* editor)
-{
-    // Stop the sync timer before tearing down views
-    viewSyncTimer_ = nullptr;
+void Controller::didOpen(VSTGUI::VST3Editor* editor) { windows_.didOpen(editor); }
 
-    // Stop update banner polling (view is owned by frame)
-    if (updateBannerView_) {
-        updateBannerView_->stopPolling();
-        updateBannerView_ = nullptr;
-    }
-
-    // Null all lane pointers (VSTGUI owns their lifetime)
-    velocityLane_ = nullptr;
-    gateLane_ = nullptr;
-    pitchLane_ = nullptr;
-    ratchetLane_ = nullptr;
-    modifierLane_ = nullptr;
-    conditionLane_ = nullptr;
-    chordLane_ = nullptr;
-    inversionLane_ = nullptr;
-    midiDelayLane_ = nullptr;
-    ringDataBridge_.clearLanes();
-    ringDisplay_ = nullptr;
-    detailStrip_ = nullptr;
-    laneSwingKnobs_.fill(nullptr);
-    laneJitterKnobs_.fill(nullptr);
-    ratchetDecayKnob_ = nullptr;
-    ratchetDecayLabel_ = nullptr;
-    ratchetSubSwingKnob_ = nullptr;
-    ratchetSubSwingLabel_ = nullptr;
-    strumTimeKnob_ = nullptr;
-    strumTimeLabel_ = nullptr;
-    strumDirectionMenu_ = nullptr;
-    strumDirectionLabel_ = nullptr;
-    velCurveKnob_ = nullptr;
-    velCurveLabel_ = nullptr;
-    velCurveTypeMenu_ = nullptr;
-    velCurveTypeLabel_ = nullptr;
-    transposeKnob_ = nullptr;
-    transposeLabel_ = nullptr;
-    pinNoteKnob_ = nullptr;
-    pinNoteLabel_ = nullptr;
-    rangeLowKnob_ = nullptr;
-    rangeLowLabel_ = nullptr;
-    rangeHighKnob_ = nullptr;
-    rangeHighLabel_ = nullptr;
-    rangeModeMenu_ = nullptr;
-    pinFlagStrip_ = nullptr;
-    markovEditor_ = nullptr;
-    // Spec 142: piano-roll view is VSTGUI-owned via the UIViewSwitchContainer
-    // template. We only drop the cache pointer here — the view is torn down
-    // by the frame.
-    pianoRollView_ = nullptr;
-    // Unregister listeners from the speed-curve controls BEFORE removing the
-    // container. speedCurveContainer_ owns the toggle/label/knobs/preset as
-    // child views, so frame->removeView(container) destroys them. Touching
-    // speedCurveToggle_/PresetMenu_/DepthKnobs_ after that — even a
-    // dynamic_cast — is a use-after-free that crashes inside __dynamic_cast
-    // when the host closes the editor window (EXC_BAD_ACCESS / pointer-auth
-    // failure). Unregister while the controls are still alive. (W9)
-    if (auto* ctrl = dynamic_cast<VSTGUI::CControl*>(speedCurveToggle_))
-        ctrl->unregisterControlListener(speedCurveToggleListener_.get());
-    if (auto* ctrl = dynamic_cast<VSTGUI::CControl*>(speedCurvePresetMenu_))
-        ctrl->unregisterControlListener(speedCurvePresetListener_.get());
-    for (auto* knob : speedCurveDepthKnobs_) {
-        if (auto* ctrl = dynamic_cast<VSTGUI::CControl*>(knob))
-            ctrl->unregisterControlListener(speedCurveDepthListener_.get());
-    }
-
-    // Speed curve views are owned by the frame — remove after unregistering.
-    if (auto* frame = editor->getFrame()) {
-        for (auto*& sce : speedCurveEditors_) {
-            if (sce) { frame->removeView(sce); sce = nullptr; }
-        }
-        // Container owns toggle/label/knobs/preset as children; removing it
-        // destroys those child controls.
-        if (speedCurveContainer_) {
-            frame->removeView(speedCurveContainer_);
-            speedCurveContainer_ = nullptr;
-        }
-    } else {
-        speedCurveEditors_.fill(nullptr);
-        speedCurveContainer_ = nullptr;
-    }
-    // Drop the now-dangling cache pointers and listeners.
-    speedCurveToggle_ = nullptr;
-    speedCurveDepthLabel_ = nullptr;
-    speedCurvePresetMenu_ = nullptr;
-    speedCurveDepthKnobs_.fill(nullptr);
-    speedCurveToggleListener_.reset();
-    speedCurvePresetListener_.reset();
-    speedCurveDepthListener_.reset();
-    presetBrowserView_ = nullptr;
-    savePresetDialogView_ = nullptr;
-    activeEditor_ = nullptr;
-}
+void Controller::willClose(VSTGUI::VST3Editor* editor) { windows_.willClose(editor); }
 
 // ==============================================================================
 // Speed Curve IMessage Sending
@@ -504,12 +420,56 @@ void Controller::sendSpeedCurveTable(size_t laneIndex, const SpeedCurveData& dat
     sendMessage(msg);
 }
 
-void Controller::showSpeedCurveForLane(int laneIndex)
+void Controller::commitSpeedCurve(size_t ringLane, const SpeedCurveData& data)
 {
+    speedCurveData_[ringLane] = data;
+    hasSpeedCurveData_ = true;
+    // The copy, not `data`: that can be the curve an editor holds and is about to be given again.
+    const SpeedCurveData& kept = speedCurveData_[ringLane];
+    windows_.forEach([&kept, ringLane](EditorWindows::Window& window) {
+        if (auto* editor = window->speedCurves.editors[ringLane].get())
+            editor->setCurveData(kept);
+        refreshSpeedCurveBar(window->speedCurves);
+    });
+    sendSpeedCurveTable(kSpeedCurveRingToEngineLane[ringLane], kept);
+}
+
+void Controller::refreshSpeedCurveBar(SpeedCurveViews& views)
+{
+    const int lane = views.selectedLane;
+    // The MIDI Delay lane (index 8) has no speed curve — hide everything.
+    const bool hasSpeedCurve = (lane >= 0 && lane < 8);
+    const SpeedCurveEditor* selected = hasSpeedCurve ? views.editors[static_cast<size_t>(lane)].get() : nullptr;
+    const bool curveEnabled = selected != nullptr && selected->curveData().enabled;
     for (int i = 0; i < 8; ++i) {
-        if (speedCurveEditors_[i]) {
-            speedCurveEditors_[i]->setVisible(i == laneIndex &&
-                speedCurveEditors_[i]->curveData().enabled);
+        const bool shown = i == lane && curveEnabled;
+        if (views.editors[static_cast<size_t>(i)])
+            views.editors[static_cast<size_t>(i)]->setVisible(shown);
+        if (views.depthKnobs[static_cast<size_t>(i)])
+            views.depthKnobs[static_cast<size_t>(i)]->setVisible(shown);
+    }
+    if (views.toggle) {
+        views.toggle->setValueNormalized(curveEnabled ? 1.0f : 0.0f);
+        views.toggle->invalid();
+    }
+    if (views.depthLabel)
+        views.depthLabel->setVisible(curveEnabled);
+    if (views.presetMenu)
+        views.presetMenu->setVisible(curveEnabled);
+    if (curveEnabled) {
+        const int presetIdx = selected->curveData().presetIndex;
+        if (views.presetMenu && presetIdx >= 0 && presetIdx < kSpeedCurvePresetCount)
+            views.presetMenu->setCurrent(presetIdx);
+    }
+    // Hide the entire bar on the MIDI Delay lane, otherwise resize it to match the enabled/collapsed state
+    if (views.container) {
+        views.container->setVisible(hasSpeedCurve);
+        if (hasSpeedCurve) {
+            auto r = views.container->getViewSize();
+            r.right = r.left + (curveEnabled ? 208.0f : 74.0f);
+            views.container->setViewSize(r);
+            views.container->setMouseableArea(r);
+            views.container->invalid();
         }
     }
 }

@@ -1,0 +1,14 @@
+{
+  "$target": "request",
+  "$rejectedAt": "/params",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "id": 47,
+  "method": "presentation.resetState",
+  "params": {
+    "request": {
+      "timeoutMs": 5000
+    },
+    "windowHandle": 1
+  }
+}

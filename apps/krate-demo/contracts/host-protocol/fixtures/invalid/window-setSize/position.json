@@ -1,0 +1,9 @@
+{
+  "$target": "request",
+  "$rejectedAt": "/params",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "id": 1,
+  "method": "window.setSize",
+  "params": { "width": 1200, "height": 750, "x": 0, "y": 0 }
+}

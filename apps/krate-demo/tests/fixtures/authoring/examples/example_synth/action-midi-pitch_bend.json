@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "example_synth",
+  "pluginVersion": "1.2.0.0",
+  "title": "A pitch bend",
+  "targetDurationMs": 4500,
+  "segments": [
+    {
+      "id": "bend",
+      "title": "Bend up and back",
+      "purpose": "Bend a held note up and back to the centre.",
+      "documentationReferences": [{ "catalog": "page.main" }],
+      "startTimeMs": 0,
+      "actions": [
+        { "type": "midi", "action": "play_note", "note": 57, "velocity": 100, "durationMs": 2500 },
+        { "type": "wait", "durationMs": 500 },
+        { "type": "midi", "action": "pitch_bend", "value": 12288, "rampDurationMs": 500 },
+        { "type": "wait", "durationMs": 1000 },
+        { "type": "midi", "action": "pitch_bend", "value": 8192, "rampDurationMs": 500 },
+        { "type": "wait", "durationMs": 3000 }
+      ],
+      "narrationSegmentId": "bend_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "bend_voice",
+      "demoSegmentId": "bend",
+      "text": "The pitch bend goes up and returns to its centre.",
+      "estimatedDurationMs": 3000,
+      "references": [{ "manual": "the-main-page" }]
+    }
+  ]
+}

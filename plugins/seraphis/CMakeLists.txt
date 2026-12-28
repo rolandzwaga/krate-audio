@@ -30,6 +30,7 @@ krate_plugin_core(seraphis_core SOURCES
     # Controller (UI Thread)
     src/controller/controller.h
     src/controller/controller.cpp
+    src/controller/editor_views.h
 
     # Custom Views (UI Thread) — Seraphis Phase 11 (specs/seraphis-phase11-ui).
     # This list is ENUMERATED, never globbed.
@@ -58,6 +59,18 @@ krate_plugin_core(seraphis_core SOURCES
     src/preset/seraphis_preset_config.h
     src/update/seraphis_update_config.h
 )
+
+# Krate Demo (user ruling R-OPT): the Presentation API, Windows presentation builds only.
+if(KRATE_PRESENTATION_API)
+    target_sources(seraphis_core PRIVATE
+        src/controller/presentation_schema.h
+        src/controller/presentation_schema.cpp
+        src/controller/presentation_parameter_texts.h
+        src/ui/presentation_adapter.h
+        src/ui/presentation_adapter.cpp
+    )
+    target_link_libraries(seraphis_core PUBLIC krate_presentation_helper)   # PUBLIC: controller.h's layout depends on it
+endif()
 
 smtg_add_vst3plugin(${PLUGIN_NAME}
     # Plugin Entry (defines the VST3 factory); every other TU comes from seraphis_core.

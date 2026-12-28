@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "fixture",
+  "pluginVersion": "0.1.0",
+  "title": "The Tone panel",
+  "targetDurationMs": 2500,
+  "segments": [
+    {
+      "id": "tone_panel",
+      "title": "Tone panel",
+      "purpose": "Expand the Tone panel and point at it.",
+      "documentationReferences": [{ "catalog": "main.controls_tab" }, { "manual": "controls-page" }],
+      "startTimeMs": 0,
+      "actions": [
+        { "type": "presentation", "action": "expand", "elementId": "controls.tone_panel" },
+        { "type": "wait", "durationMs": 300 },
+        { "type": "presentation", "action": "highlight", "elementId": "controls.tone_panel" },
+        { "type": "wait", "durationMs": 2200 }
+      ],
+      "narrationSegmentId": "tone_panel_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "tone_panel_voice",
+      "demoSegmentId": "tone_panel",
+      "text": "The Tone panel starts collapsed.",
+      "estimatedDurationMs": 2000,
+      "references": [{ "catalog": "main.controls_tab" }, { "manual": "controls-page" }]
+    }
+  ]
+}

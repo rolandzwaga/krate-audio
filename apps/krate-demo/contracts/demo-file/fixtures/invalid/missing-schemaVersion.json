@@ -1,0 +1,205 @@
+{
+  "pluginId": "example_synth",
+  "pluginVersion": "1.2.0.0",
+  "title": "Example walkthrough",
+  "targetDurationMs": 10000,
+  "demoType": "short_feature_walkthrough",
+  "segments": [
+    {
+      "id": "intro",
+      "title": "Intro",
+      "purpose": "Show the filter.",
+      "documentationReferences": [
+        {
+          "catalog": "filter.cutoff"
+        },
+        {
+          "manual": "filter-section"
+        }
+      ],
+      "startTimeMs": 0,
+      "featureIds": [
+        "feature.filter"
+      ],
+      "entry": {
+        "presetId": "preset.pad.wide",
+        "parameters": [
+          {
+            "parameterId": "filter.cutoff",
+            "value": 0.25
+          }
+        ]
+      },
+      "actions": [
+        {
+          "type": "set_parameter",
+          "parameterId": "filter.cutoff",
+          "value": 0.5,
+          "rampDurationMs": 1000
+        },
+        {
+          "type": "sweep_parameter",
+          "parameterId": "filter.resonance",
+          "from": 0.2,
+          "to": 0.8,
+          "durationMs": 2000,
+          "halfCycles": 2
+        },
+        {
+          "type": "midi",
+          "action": "play_note",
+          "note": 60,
+          "velocity": 100,
+          "durationMs": 500,
+          "channel": 0
+        },
+        {
+          "type": "midi",
+          "action": "play_chord",
+          "notes": [
+            60,
+            64,
+            67
+          ],
+          "velocity": 90,
+          "durationMs": 500,
+          "channel": 0
+        },
+        {
+          "type": "midi",
+          "action": "play_events",
+          "events": [
+            {
+              "timeMs": 0,
+              "type": "noteOn",
+              "channel": 0,
+              "note": 48,
+              "velocity": 100
+            },
+            {
+              "timeMs": 400,
+              "type": "noteOff",
+              "channel": 0,
+              "note": 48,
+              "velocity": 0
+            }
+          ]
+        },
+        {
+          "type": "midi",
+          "action": "play_pattern",
+          "patternId": "pattern.low_pulse"
+        },
+        {
+          "type": "wait",
+          "durationMs": 3000
+        },
+        {
+          "type": "load_preset",
+          "presetId": "preset.bass.round"
+        },
+        {
+          "type": "select_page",
+          "pageId": "page.filter"
+        },
+        {
+          "type": "presentation",
+          "action": "highlight",
+          "elementId": "filter.cutoff_control",
+          "arguments": {
+            "style": "demo_focus",
+            "durationMs": 1500
+          }
+        },
+        {
+          "type": "presentation",
+          "action": "clear_all_highlights"
+        },
+        {
+          "type": "wait",
+          "durationMs": 2000
+        },
+        {
+          "type": "capture_marker",
+          "marker": "filter_open"
+        },
+        {
+          "type": "wait",
+          "durationMs": 1000
+        }
+      ],
+      "narrationSegmentId": "intro_voice"
+    },
+    {
+      "id": "outro",
+      "title": "Outro",
+      "purpose": "Play the round bass.",
+      "documentationReferences": [],
+      "startTimeMs": 6000,
+      "entry": {
+        "presetId": "preset.bass.round",
+        "parameters": [
+          {
+            "parameterId": "osc.wave",
+            "value": 0
+          }
+        ]
+      },
+      "actions": [
+        {
+          "type": "midi",
+          "action": "play_note",
+          "note": 48,
+          "velocity": 100,
+          "durationMs": 1000
+        },
+        {
+          "type": "wait",
+          "durationMs": 4000
+        }
+      ],
+      "narrationSegmentId": "outro_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "intro_voice",
+      "demoSegmentId": "intro",
+      "text": "This is the filter of Example Synth.",
+      "estimatedDurationMs": 3000,
+      "pronunciationHints": {
+        "Hz": "hertz"
+      },
+      "deliveryNotes": "Calm and even.",
+      "references": [
+        {
+          "catalog": "filter.cutoff"
+        },
+        {
+          "manual": "filter-section"
+        }
+      ],
+      "needsReview": {
+        "reason": "Check the cutoff wording against the manual."
+      }
+    },
+    {
+      "id": "outro_voice",
+      "demoSegmentId": "outro",
+      "text": "And this is the round bass.",
+      "estimatedDurationMs": 2000
+    }
+  ],
+  "shots": [
+    {
+      "segmentId": "intro",
+      "description": "Close on the filter section."
+    }
+  ],
+  "provenance": {
+    "manualUrl": "https://example.com/example-synth/manual.html",
+    "manualSha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+    "model": "example-model",
+    "request": "A short walkthrough of the filter."
+  }
+}

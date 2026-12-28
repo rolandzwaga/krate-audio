@@ -62,7 +62,7 @@ namespace {
 
 // Build the PadGridView through the real controller factory path so the test
 // exercises the exact wiring the editor uses. Returns the grid (owned by the
-// returned smart pointer) with the controller's `padGridView_` pointing at it.
+// returned smart pointer) with the controller's set for the null editor pointing at it.
 VSTGUI::SharedPointer<Membrum::UI::PadGridView>
 makeGrid(Membrum::Controller& controller)
 {

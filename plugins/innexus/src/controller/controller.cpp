@@ -21,8 +21,8 @@
 #include "ui/adsr_expanded_overlay.h"
 #include "controller/sample_drop_target.h"
 #include "ui/adsr_display.h"
-#include "ui/preset_browser_view.h"
-#include "ui/save_preset_dialog_view.h"
+#include "ui/outline_button.h"
+#include "ui/preset_overlays.h"
 #include "ui/update_banner_view.h"
 #include "ui/krate_vst3_editor.h"
 #include "ui/editor_zoom.h"
@@ -57,7 +57,7 @@ namespace Innexus {
 // ==============================================================================
 // SampleLoadButton — custom CView button (no CControl / no parameter tag)
 // ==============================================================================
-// Follows the same pattern as Ruinae's PresetBrowserButton: a CView that
+// Follows the same pattern as the shared OutlineButton: a CView that
 // handles onMouseDown directly, avoiding VSTGUI's parameter binding machinery
 // which crashes when a CControl has a tag that doesn't map to a VST3 parameter.
 class SampleLoadButton : public VSTGUI::CView {
@@ -170,8 +170,8 @@ private:
 // ==============================================================================
 class ADSRExpandButton : public VSTGUI::CView {
 public:
-    ADSRExpandButton(const VSTGUI::CRect& size, Controller* controller)
-        : CView(size), controller_(controller) {}
+    ADSRExpandButton(const VSTGUI::CRect& size, std::function<void()> onPress)
+        : CView(size), onPress_(std::move(onPress)) {}
 
     void draw(VSTGUI::CDrawContext* context) override
     {
@@ -227,15 +227,15 @@ public:
     VSTGUI::CMouseEventResult onMouseDown(
         VSTGUI::CPoint&, const VSTGUI::CButtonState& buttons) override
     {
-        if (buttons.isLeftButton() && controller_) {
-            controller_->openAdsrExpandedOverlay();
+        if (buttons.isLeftButton()) {
+            onPress_();
             return VSTGUI::kMouseDownEventHandledButDontNeedMovedOrUpEvents;
         }
         return VSTGUI::kMouseEventNotHandled;
     }
 
 private:
-    Controller* controller_;
+    std::function<void()> onPress_;
     bool hovered_ = false;
 };
 
@@ -892,6 +892,8 @@ Steinberg::tresult PLUGIN_API Controller::initialize(Steinberg::FUnknown* contex
     // Preset manager
     createPresetManager({}, {});
 
+    configureWindows();
+
     return Steinberg::kResultOk;
 }
 
@@ -919,6 +921,7 @@ void Controller::createPresetManager(std::filesystem::path userDirOverride,
 // ==============================================================================
 Steinberg::tresult PLUGIN_API Controller::terminate()
 {
+    windows_.terminate();
     // updateChecker_ and presetManager_ stay until the destructor: an editor a host has not
     // closed yet still polls the checker (update banner, Check for Updates button) and its
     // preset browser and save dialog hold the manager, and that editor holds a reference
@@ -979,37 +982,38 @@ VSTGUI::CView* Controller::createCustomView(
     if (viewName == "HarmonicDisplay")
     {
         auto* view = new HarmonicDisplayView(viewRect);
-        harmonicDisplayView_ = view;
+        windows_.of(editor)->harmonicDisplay = view;
         return view;
     }
     if (viewName == "ConfidenceIndicator")
     {
         auto* view = new ConfidenceIndicatorView(viewRect);
-        confidenceIndicatorView_ = view;
+        windows_.of(editor)->confidenceIndicator = view;
         return view;
     }
     if (viewName == "MemorySlotStatus")
     {
         auto* view = new MemorySlotStatusView(viewRect);
-        memorySlotStatusView_ = view;
+        windows_.of(editor)->memorySlotStatus = view;
         return view;
     }
     if (viewName == "EvolutionPosition")
     {
         auto* view = new EvolutionPositionView(viewRect);
-        evolutionPositionView_ = view;
+        windows_.of(editor)->evolutionPosition = view;
         return view;
     }
     if (viewName == "ModulatorActivity")
     {
         auto* view = new ModulatorActivityView(viewRect);
-        // Store pointer in the first available slot.
+        // Store pointer in the first available slot of the window.
         // Views are created in XML order: Mod1 first, Mod2 second.
         // The sub-controller's verifyView() will set the modIndex on each.
-        if (!modActivityView0_)
-            modActivityView0_ = view;
-        else if (!modActivityView1_)
-            modActivityView1_ = view;
+        auto& slots = windows_.of(editor)->modulatorActivity;
+        if (!slots[0])
+            slots[0] = view;
+        else if (!slots[1])
+            slots[1] = view;
         return view;
     }
     if (viewName == "SampleLoadButton")
@@ -1020,37 +1024,43 @@ VSTGUI::CView* Controller::createCustomView(
     {
         auto* container = new VSTGUI::CViewContainer(viewRect);
         container->setTransparency(true);
-        sampleLoadContainer_ = container;
+        windows_.of(editor)->sampleLoadContainer = container;
         return container;
     }
     if (viewName == "SampleFilenameLabel")
     {
         auto* label = new VSTGUI::CTextLabel(viewRect);
         label->setTransparency(true);
-        sampleFilenameLabel_ = label;
+        windows_.of(editor)->sampleFilenameLabel = label;
         return label;
     }
     // The update banner, the manual check button and the version label: the shared
     // views every Krate editor carries.
     if (auto* shared = Krate::Plugins::createSharedEditorView(
-            name, attributes, updateChecker_.get(), VERSION_STR, updateBannerView_))
+            name, attributes, updateChecker_.get(), VERSION_STR, windows_.banner(editor)))
         return shared;
 
     // The "ZoomMenu" editor zoom dropdown (plugins/shared/src/ui/zoom_control_view.h).
     if (auto* zoom = Krate::Plugins::createZoomControlView(name, attributes, editor))
         return zoom;
-    if (viewName == "PresetBrowserButton")
-        return createPresetButton(viewRect, true);
-    if (viewName == "SavePresetButton")
-        return createPresetButton(viewRect, false);
+    if (viewName == "PresetBrowserButton") {
+        return new Krate::Plugins::OutlineActionButton(viewRect, "Presets", [editor] {
+            Krate::Plugins::openPresetBrowserIn(Krate::Plugins::frameOf(editor));
+        });
+    }
+    if (viewName == "SavePresetButton") {
+        return new Krate::Plugins::OutlineActionButton(viewRect, "Save", [editor] {
+            Krate::Plugins::openSavePresetDialogIn(Krate::Plugins::frameOf(editor), "Voice");
+        });
+    }
     if (viewName == "ADSRExpandButton")
-        return createAdsrExpandButton(viewRect);
+        return createAdsrExpandButton(viewRect, editor);
     if (viewName == "ADSRDisplay")
     {
         auto* display = new Krate::Plugins::ADSRDisplay(viewRect, nullptr, -1);
         wireAdsrDisplay(display);
-        adsrDisplayView_ = display;
-        updateAdsrDisplayFromParams();
+        windows_.of(editor)->adsrDisplay = display;
+        updateAdsrDisplayFromParams(display);
         return display;
     }
 
@@ -1063,7 +1073,7 @@ VSTGUI::CView* Controller::createCustomView(
 VSTGUI::IController* Controller::createSubController(
     VSTGUI::UTF8StringPtr name,
     const VSTGUI::IUIDescription* /*description*/,
-    [[maybe_unused]] VSTGUI::VST3Editor* editor)
+    VSTGUI::VST3Editor* editor)
 {
     if (!name)
         return nullptr;
@@ -1074,68 +1084,67 @@ VSTGUI::IController* Controller::createSubController(
     // VSTGUI takes ownership of the returned pointer (raw new is mandated)
     // editor (VST3Editor*) is the IController parent for delegation
     if (controllerName == "ModulatorController")
-        return new ModulatorSubController(modInstanceCounter_++, editor);
+        return new ModulatorSubController(windows_.of(editor)->modInstanceCounter++, editor);
 
     return nullptr;
 }
 
 // ==============================================================================
-// didOpen (T013: FR-049)
+// Editor windows (T013, T014: FR-049; specs/krate-demo-phase27)
 // ==============================================================================
-void Controller::didOpen(VSTGUI::VST3Editor* editor)
+void Controller::configureWindows()
 {
-    activeEditor_ = editor;
+    // Field by field: GCC may report the hooks that a braced list leaves out.
+    EditorWindows::Hooks hooks;
+    // The first window waits for the next data, whatever the ticks before it had to show.
+    hooks.firstOpen = [this] { displayRevision_ = 0; };
+    hooks.opened = [this](EditorWindows::Window& window) { windowOpened(window); };
+    hooks.lastClose = [this] {
+        // Reset shared display fallback state
+        sharedDisplay_ = nullptr;
+        dataExchangeActive_ = false;
+        fallbackTickCounter_ = 0;
+    };
+    hooks.tickIntervalMs = 30; // ~33fps, exceeds SC-003 >= 10fps
+    hooks.tick = [this] { onDisplayTimerFired(); };
+    hooks.tickWindow = [this](EditorWindows::Window& window) {
+        updateSectionVisibility(window);
+        if (window->displayRevision != displayRevision_) {
+            window->displayRevision = displayRevision_;
+            showDisplayData(window);
+        }
+    };
+    windows_.configure(std::move(hooks));
+}
 
-    // Primary counter reset: ensures Mod 1 gets index 0, Mod 2 gets index 1
-    modInstanceCounter_ = 0;
+void Controller::didOpen(VSTGUI::VST3Editor* editor) { windows_.didOpen(editor); }
 
-    // Create display update timer (30ms = ~33fps, exceeds SC-003 >= 10fps)
-    displayTimer_ = VSTGUI::makeOwned<VSTGUI::CVSTGUITimer>(
-        [this](VSTGUI::CVSTGUITimer*) { onDisplayTimerFired(); }, 30);
+void Controller::willClose(VSTGUI::VST3Editor* editor) { windows_.willClose(editor); }
 
+void Controller::windowOpened(EditorWindows::Window& window)
+{
     // Restore filename display if a sample was previously loaded
     if (!loadedSampleFilename_.empty())
         setSampleFilenameDisplay(loadedSampleFilename_, loadedSampleFullPath_);
 
-    // Set initial visibility of sample load panel
-    updateSampleLoadVisibility();
+    updateSectionVisibility(window);
 
-    // Set initial visibility of impact exciter knobs
-    updateImpactKnobVisibility();
-
-    // Set initial visibility of bow exciter knobs
-    updateBowVisibility();
-
-    // Set initial visibility of feedback section (sidechain only)
-    updateFeedbackVisibility();
-
-    // Create preset browser and save dialog overlay views
-    if (auto* frame = editor->getFrame())
+    if (auto* frame = window.frame())
     {
         // The editor area in unzoomed coordinates (the frame's own size is the zoomed window).
         auto frameSize = Krate::Plugins::frameDesignRect(*frame);
 
+        // Create preset browser and save dialog overlay views
         if (presetManager_) {
-            if (!presetBrowserView_) {
-                presetBrowserView_ = new Krate::Plugins::PresetBrowserView(
-                    frameSize, presetManager_.get(), getInnexusTabLabels());
-                frame->addView(presetBrowserView_);
-            }
-            if (!savePresetDialogView_) {
-                savePresetDialogView_ = new Krate::Plugins::SavePresetDialogView(
-                    frameSize, presetManager_.get(),
-                    makeInnexusPresetConfig().subcategoryNames);
-                frame->addView(savePresetDialogView_);
-            }
+            Krate::Plugins::addPresetBrowser(*frame, *presetManager_, getInnexusTabLabels());
+            Krate::Plugins::addSavePresetDialog(*frame, *presetManager_, makeInnexusPresetConfig().subcategoryNames);
         }
 
         // Create ADSR expanded overlay (initially hidden)
-        if (!adsrExpandedOverlay_) {
-            adsrExpandedOverlay_ = new Krate::Plugins::ADSRExpandedOverlayView(frameSize);
-            wireAdsrDisplay(adsrExpandedOverlay_->getDisplay());
-            adsrExpandedOverlay_->setCloseCallback([this] { closeAdsrExpandedOverlay(); });
-            frame->addView(adsrExpandedOverlay_);
-        }
+        auto* envelope = new Krate::Plugins::ADSRExpandedOverlayView(frameSize);
+        wireAdsrDisplay(envelope->getDisplay());
+        window->adsrExpandedOverlay = envelope;
+        frame->addView(envelope);
 
         // Add drag-and-drop overlay to the frame (topmost child, transparent)
         auto* overlay = new SampleDropOverlayView(
@@ -1143,72 +1152,11 @@ void Controller::didOpen(VSTGUI::VST3Editor* editor)
         overlay->setTransparency(true);
         overlay->setMouseEnabled(true);
         frame->addView(overlay);
-        sampleDropOverlay_ = overlay;
     }
 
-    // Start the (24 h cooldown) update check and the banner's result polling
+    // Start the (24 h cooldown) update check
     if (updateChecker_)
         updateChecker_->checkForUpdate(false);
-    if (updateBannerView_)
-        updateBannerView_->startPolling();
-}
-
-// ==============================================================================
-// willClose (T014: timer lifecycle)
-// ==============================================================================
-void Controller::willClose(VSTGUI::VST3Editor* /*editor*/)
-{
-    // Stop and release timer
-    if (displayTimer_)
-    {
-        displayTimer_->stop();
-        displayTimer_ = nullptr;
-    }
-
-    // Stop update banner polling
-    if (updateBannerView_)
-    {
-        updateBannerView_->stopPolling();
-        updateBannerView_ = nullptr;
-    }
-
-    // Remove drag-and-drop overlay from frame
-    if (sampleDropOverlay_)
-    {
-        if (auto* frame = sampleDropOverlay_->getFrame())
-            frame->removeView(sampleDropOverlay_);
-        sampleDropOverlay_ = nullptr;
-    }
-
-    // Null all custom view pointers (VSTGUI owns the views)
-    presetBrowserView_ = nullptr;
-    savePresetDialogView_ = nullptr;
-    harmonicDisplayView_ = nullptr;
-    confidenceIndicatorView_ = nullptr;
-    memorySlotStatusView_ = nullptr;
-    evolutionPositionView_ = nullptr;
-    modActivityView0_ = nullptr;
-    modActivityView1_ = nullptr;
-    sampleFilenameLabel_ = nullptr;
-    sampleLoadContainer_ = nullptr;
-    impactKnobContainer_ = nullptr;
-    bowKnobContainer_ = nullptr;
-    feedbackContainer_ = nullptr;
-    latencyModeContainer_ = nullptr;
-    modalKnobContainer_ = nullptr;
-    waveguideKnobContainer_ = nullptr;
-    adsrDisplayView_ = nullptr;
-    adsrExpandedOverlay_ = nullptr;
-
-    activeEditor_ = nullptr;
-
-    // Reset shared display fallback state
-    sharedDisplay_ = nullptr;
-    dataExchangeActive_ = false;
-    fallbackTickCounter_ = 0;
-
-    // Defensive counter reset
-    modInstanceCounter_ = 0;
 }
 
 // ==============================================================================
@@ -1334,7 +1282,7 @@ Steinberg::tresult PLUGIN_API Controller::notify(
         setParamNormalized(kAdsrAmountId, std::clamp(amount, 0.0, 1.0));
 
         // Push detected values to ADSRDisplay visualization
-        updateAdsrDisplayFromParams();
+        windows_.forEach([this](EditorWindows::Window& window) { updateAdsrDisplayFromParams(window->adsrDisplay); });
 
         return Steinberg::kResultOk;
     }
@@ -1390,14 +1338,14 @@ Steinberg::tresult PLUGIN_API Controller::notify(
             std::clamp((releaseCurve + 1.0) / 2.0, 0.0, 1.0));
 
         // Push recalled values to ADSRDisplay visualization
-        updateAdsrDisplayFromParams();
+        windows_.forEach([this](EditorWindows::Window& window) { updateAdsrDisplayFromParams(window->adsrDisplay); });
 
         return Steinberg::kResultOk;
     }
 
     // WI-9: the "ADSRPlaybackState" pointer message is gone. ADSR playback state
     // now arrives as copied scalars on the DisplayData bridge (see
-    // updateViewsFromDisplayData), so nothing dereferences processor-owned
+    // showDisplayData), so nothing dereferences processor-owned
     // atomics from the UI thread.
 
     return EditControllerEx1::notify(message);
@@ -1406,9 +1354,12 @@ Steinberg::tresult PLUGIN_API Controller::notify(
 // ==============================================================================
 // createAdsrExpandButton — factory for the ADSR expand button
 // ==============================================================================
-VSTGUI::CView* Controller::createAdsrExpandButton(const VSTGUI::CRect& rect)
+VSTGUI::CView* Controller::createAdsrExpandButton(const VSTGUI::CRect& rect, VSTGUI::VST3Editor* editor)
 {
-    return new ADSRExpandButton(rect, this);
+    return new ADSRExpandButton(rect, [this, ref = windows_.of(editor).ref()] {
+        if (auto* window = ref.get())
+            openAdsrExpandedOverlay(*window);
+    });
 }
 
 // ==============================================================================

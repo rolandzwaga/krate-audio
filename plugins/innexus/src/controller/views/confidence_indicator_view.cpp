@@ -62,7 +62,7 @@ std::string ConfidenceIndicatorView::freqToNoteName(float freq)
     if (noteNum < 0 || noteNum > 127)
         return "--";
 
-    static const char* noteNames[] = {
+    static const char* const noteNames[] = {
         "C", "C#", "D", "D#", "E", "F",
         "F#", "G", "G#", "A", "A#", "B"
     };

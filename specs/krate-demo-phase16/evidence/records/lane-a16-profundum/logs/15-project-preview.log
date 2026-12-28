@@ -1,0 +1,12 @@
+rendering 18 %
+rendering 35 %
+rendering 54 %
+rendering 73 %
+rendering 92 %
+rendering 100 %
+video: render/preview.mp4
+duration: 54.8 s
+loudness: -14.1 LUFS
+true peak: -1.5 dBTP
+gains: voice -0.9 dB, plugin -5.4 dB, mix +0.1 dB
+FFmpeg: ffmpeg version 9.1-full_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers

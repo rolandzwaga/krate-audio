@@ -34,12 +34,12 @@ using namespace Steinberg::Vst;
 // Phase 8 (T074 / US7 / FR-066): push a warning tooltip onto the Output Bus
 // selector when the currently-selected aux bus is inactive. FR-066 requires
 // the message to read "Host must activate Aux {N} bus". Clears the tooltip
-// when the bus is active or when Main (bus 0) is selected. Tolerant of a
-// missing view -- safe to call before or after the editor opens.
+// when the bus is active or when Main (bus 0) is selected.
 // ------------------------------------------------------------------------------
-void Controller::updateOutputBusTooltip() noexcept
+void Controller::updateOutputBusTooltip(EditorWindows::Window& window) noexcept
 {
-    if (outputBusSelView_ == nullptr)
+    auto* selector = window->outputBusSelector.get();
+    if (selector == nullptr)
         return;
 
     // Resolve the currently-selected bus index from the global proxy value.
@@ -53,22 +53,20 @@ void Controller::updateOutputBusTooltip() noexcept
         char buf[64] = {};
         std::snprintf(buf, sizeof(buf),
                       "Host must activate Aux %d bus", busIndex);
-        outputBusSelView_->setTooltipText(buf);
+        selector->setTooltipText(buf);
     }
     else
     {
         // Clear any stale warning: VSTGUI's CView::setTooltipText with an
         // empty string removes the tooltip.
-        outputBusSelView_->setTooltipText("");
+        selector->setTooltipText("");
     }
 }
 
 // ------------------------------------------------------------------------------
 // Reflect the MorphEnabled (power toggle) state onto the Material Morph
 // section's controls: dim to 0.35 alpha and block mouse input when off,
-// restore to 1.0 and re-enable when on. Tolerant of any null view pointer,
-// so it is safe to call before verifyView caches them or after willClose
-// zeros them.
+// restore to 1.0 and re-enable when on.
 // ------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------
 // Audit finding 12: keep all VSTGUI view mutation on the UI thread. The SDK
@@ -76,34 +74,36 @@ void Controller::updateOutputBusTooltip() noexcept
 // compliant host this applies immediately (zero added latency, identical to the
 // old inline calls). A non-compliant host driving those callbacks from a worker
 // thread instead queues the work for the 30 Hz poll timer, which drains it on
-// the UI thread within ~33 ms. The helpers are all idempotent and null-safe.
+// the UI thread within ~33 ms, or for the next window when none is open. The
+// helpers are all idempotent and null-safe.
+//
+// Another thread never asks whether a window is open and never walks the
+// windows: the UI thread may be building one at that moment. While no thread is
+// recorded there is no window to refresh, so queueing loses nothing.
 // ------------------------------------------------------------------------------
 void Controller::requestViewRefresh(std::uint32_t flags) noexcept
 {
-    if (std::this_thread::get_id() == uiThreadId_)
-    {
+    if (std::this_thread::get_id() == uiThreadId_.load())
         applyViewRefresh(flags);
-        return;
-    }
-    pendingViewRefresh_.fetch_or(flags, std::memory_order_relaxed);
-    // MB-157: with no editor open no poll timer drains the word and no view
-    // is on screen, so apply now as well (a grid built by createCustomView
-    // before the editor opens still follows every change). The queued bits
-    // stay: a later editor's first tick re-applies them, which is idempotent.
-    if (activeEditor_ == nullptr)
-        applyViewRefresh(flags);
+    else
+        pendingViewRefresh_.fetch_or(flags, std::memory_order_relaxed);
 }
 
 void Controller::applyViewRefresh(std::uint32_t flags) noexcept
 {
-    if (flags & kRefreshMorphControls)    updateMorphControlsEnabled();
-    if (flags & kRefreshContextControls)  updateContextControlsEnabled();
-    if (flags & kRefreshPadGrid)          updatePadGrid();
-    if (flags & kRefreshFilterEnvDisplay) updateFilterEnvDisplay();
-    if (flags & kRefreshPitchEnvDisplay)  updatePitchEnvelopeDisplay();
-    if (flags & kRefreshMorphPad)         updateMorphPadPosition();
-    if (flags & kRefreshPresetBrowserNames) updatePresetBrowserNames();
-    if (flags & kRefreshSizePitch)        updateSizePitchIndicator();
+    if (flags & kRefreshPadGrid)
+        refreshGridMeta();
+    windows_.forEach([this, flags](EditorWindows::Window& window) {
+        if (flags & kRefreshMorphControls)    updateMorphControlsEnabled(window);
+        if (flags & kRefreshContextControls)  updateContextControlsEnabled(window);
+        if (flags & kRefreshPadGrid)          updatePadGrid(window);
+        if (flags & kRefreshFilterEnvDisplay) updateFilterEnvDisplay(window);
+        if (flags & kRefreshPitchEnvDisplay)  updatePitchEnvelopeDisplay(window);
+        if (flags & kRefreshMorphPad)         updateMorphPadPosition(window);
+        if (flags & kRefreshPresetBrowserNames) updatePresetBrowserNames(window);
+        if (flags & kRefreshSizePitch)        updateSizePitchIndicator(window);
+        if (flags & kRefreshOutputBusTooltip) updateOutputBusTooltip(window);
+    });
 }
 
 // ------------------------------------------------------------------------------
@@ -120,36 +120,36 @@ bool Controller::isSizePitchOverriddenForTest() noexcept
                static_cast<ParamID>(kToneShaperPitchEnvTimeId))) > 0.0f;
 }
 
-void Controller::updateSizePitchIndicator() noexcept
+void Controller::updateSizePitchIndicator(EditorWindows::Window& window) noexcept
 {
     const bool overridden = isSizePitchOverriddenForTest();
-    if (sizeKnobView_ != nullptr)
+    if (auto* knob = window->sizeKnob.get())
     {
         const float alpha = overridden ? 0.6f : 1.0f;
-        if (sizeKnobView_->getAlphaValue() != alpha)
+        if (knob->getAlphaValue() != alpha)
         {
-            sizeKnobView_->setAlphaValue(alpha);
-            sizeKnobView_->invalid();
+            knob->setAlphaValue(alpha);
+            knob->invalid();
         }
     }
-    if (sizeLabelView_ != nullptr)
+    if (auto* label = window->sizeLabel.get())
     {
-        sizeLabelView_->setText(overridden ? "Size (decay)" : "Size");
-        sizeLabelView_->setTooltipText(
+        label->setText(overridden ? "Size (decay)" : "Size");
+        label->setTooltipText(
             overridden ? "Pitch comes from the Pitch Envelope while its Time is above 0"
                        : "");
-        sizeLabelView_->invalid();
+        label->invalid();
     }
 }
 
-void Controller::updatePresetBrowserNames() noexcept
+void Controller::updatePresetBrowserNames(EditorWindows::Window& window) noexcept
 {
-    if (kitInlineBrowser_)
-        kitInlineBrowser_->setCurrentPreset(lastKitPresetName_, lastKitPresetPath_);
-    if (padInlineBrowser_)
+    if (auto* browser = window->kitInlineBrowser.get())
+        browser->setCurrentPreset(lastKitPresetName_, lastKitPresetPath_);
+    if (auto* browser = window->padInlineBrowser.get())
     {
         const auto pad = static_cast<std::size_t>(std::clamp(selectedPadIndex_, 0, kNumPads - 1));
-        padInlineBrowser_->setCurrentPreset(padPresetNames_[pad], padPresetPaths_[pad]);
+        browser->setCurrentPreset(padPresetNames_[pad], padPresetPaths_[pad]);
     }
 }
 
@@ -194,32 +194,33 @@ void Controller::refreshGridMeta() noexcept
     }
 }
 
-void Controller::updatePadGrid() noexcept
+void Controller::updatePadGrid(EditorWindows::Window& window) noexcept
 {
-    if (padGridView_ == nullptr)
+    auto* grid = window->padGrid.get();
+    if (grid == nullptr)
         return;
-    refreshGridMeta();
-    padGridView_->setSelectedPadIndex(selectedPadIndex_);
+    grid->setSelectedPadIndex(selectedPadIndex_);
     for (int pad = 0; pad < kNumPads; ++pad)
     {
-        padGridView_->setPadEnabled(
+        grid->setPadEnabled(
             pad, getParamNormalized(static_cast<ParamID>(
                      padParamId(pad, kPadEnabled))) >= 0.5);
     }
     // The glyph and the CG / BUS text come from gridMeta_ at draw time.
-    padGridView_->invalid();
+    grid->invalid();
 }
 
-void Controller::updateMorphPadPosition() noexcept
+void Controller::updateMorphPadPosition(EditorWindows::Window& window) noexcept
 {
-    if (xyMorphPad_ == nullptr || xyMorphPad_->isDragging())
+    auto* morphPad = window->xyMorphPad.get();
+    if (morphPad == nullptr || morphPad->isDragging())
         return;
-    xyMorphPad_->setMorphPosition(
+    morphPad->setMorphPosition(
         static_cast<float>(getParamNormalized(static_cast<ParamID>(kMorphStartId))),
         static_cast<float>(getParamNormalized(static_cast<ParamID>(kMorphEndId))));
 }
 
-void Controller::updateMorphControlsEnabled() noexcept
+void Controller::updateMorphControlsEnabled(EditorWindows::Window& window) noexcept
 {
     const bool enabled =
         getParamNormalized(static_cast<ParamID>(kMorphEnabledId)) >= 0.5;
@@ -239,10 +240,10 @@ void Controller::updateMorphControlsEnabled() noexcept
         v->invalid();
     };
 
-    apply(xyMorphPad_);
-    apply(morphDurationView_);
-    apply(morphCurveView_);
-    apply(morphDurLabel_);
+    apply(window->xyMorphPad);
+    apply(window->morphDuration);
+    apply(window->morphCurve);
+    apply(window->morphDurLabel);
 }
 
 // ------------------------------------------------------------------------------
@@ -353,11 +354,9 @@ void Controller::applyContextControlState(VSTGUI::CControl* control) noexcept
     control->invalid();
 }
 
-void Controller::updateContextControlsEnabled() noexcept
+void Controller::updateContextControlsEnabled(EditorWindows::Window& window) noexcept
 {
-    if (activeEditor_ == nullptr)
-        return;
-    auto* frame = activeEditor_->getFrame();
+    auto* frame = window.frame();
     if (frame == nullptr)
         return;
     forEachControl(frame, [this](VSTGUI::CControl* control) {
@@ -396,16 +395,14 @@ void PLUGIN_API Controller::update(FUnknown* changedUnknown, int32 message)
 }
 
 // ------------------------------------------------------------------------------
-// Push the four Tone Shaper filter-envelope normalized values into the cached
-// ADSRDisplay, converting attack/decay/release to their true DSP millisecond
+// Push the four Tone Shaper filter-envelope normalized values into both
+// ADSRDisplays, converting attack/decay/release to their true DSP millisecond
 // ranges (x500 for attack, x2000 for decay and release -- see
-// processor.cpp:72-75). Sustain is a pure [0,1] level. Tolerant of a null
-// display pointer, so this is safe to call before verifyView populates the
-// pointer or after willClose zeros it.
+// processor.cpp:72-75). Sustain is a pure [0,1] level.
 // ------------------------------------------------------------------------------
-void Controller::updateFilterEnvDisplay() noexcept
+void Controller::updateFilterEnvDisplay(EditorWindows::Window& window) noexcept
 {
-    if (filterEnvDisplay_ == nullptr && filterEnvOverlayDisplay_ == nullptr)
+    if (window->filterEnvDisplay == nullptr && window->filterEnvOverlayDisplay == nullptr)
         return;
 
     const auto attackNorm  = getParamNormalized(
@@ -437,22 +434,23 @@ void Controller::updateFilterEnvDisplay() noexcept
         display->setSustainLevel(sustain);
         display->setReleaseMs(releaseMs);
     };
-    pushTo(filterEnvDisplay_);
-    pushTo(filterEnvOverlayDisplay_);
+    pushTo(window->filterEnvDisplay);
+    pushTo(window->filterEnvOverlayDisplay);
 }
 
 // ------------------------------------------------------------------------------
-// Push the four Tone Shaper pitch-envelope normalised values into the cached
+// Push the four Tone Shaper pitch-envelope normalised values into the
 // PitchEnvelopeDisplay. The display owns its four parameter values internally
 // (startN_/endN_/timeN_/curveN_) -- they are not derived from CControl's
 // single-tag value_, so the standard EditController -> CControl propagation
 // path leaves them stale. This pushes them by hand whenever the host,
 // automation, a pad switch, or a UIViewSwitchContainer rebuild changes the
-// underlying state. Tolerant of a null display pointer.
+// underlying state.
 // ------------------------------------------------------------------------------
-void Controller::updatePitchEnvelopeDisplay() noexcept
+void Controller::updatePitchEnvelopeDisplay(EditorWindows::Window& window) noexcept
 {
-    if (pitchEnvelopeDisplay_ == nullptr)
+    auto* display = window->pitchEnvelopeDisplay.get();
+    if (display == nullptr)
         return;
 
     const auto startNorm       = getParamNormalized(
@@ -472,61 +470,65 @@ void Controller::updatePitchEnvelopeDisplay() noexcept
     const auto curve2Norm      = getParamNormalized(
         static_cast<ParamID>(kPitchEnvCurve2Id));
 
-    pitchEnvelopeDisplay_->setStartNormalized       (static_cast<float>(startNorm));
-    pitchEnvelopeDisplay_->setEndNormalized         (static_cast<float>(endNorm));
-    pitchEnvelopeDisplay_->setTimeNormalized        (static_cast<float>(timeNorm));
-    pitchEnvelopeDisplay_->setCurveNormalized       (static_cast<float>(curveNorm));
-    pitchEnvelopeDisplay_->setKneeEnabled           (kneeNorm >= 0.5);
-    pitchEnvelopeDisplay_->setMidPitchNormalized    (static_cast<float>(midPitchNorm));
-    pitchEnvelopeDisplay_->setMidFractionNormalized (static_cast<float>(midFractionNorm));
-    pitchEnvelopeDisplay_->setCurve2Normalized      (static_cast<float>(curve2Norm));
+    display->setStartNormalized       (static_cast<float>(startNorm));
+    display->setEndNormalized         (static_cast<float>(endNorm));
+    display->setTimeNormalized        (static_cast<float>(timeNorm));
+    display->setCurveNormalized       (static_cast<float>(curveNorm));
+    display->setKneeEnabled           (kneeNorm >= 0.5);
+    display->setMidPitchNormalized    (static_cast<float>(midPitchNorm));
+    display->setMidFractionNormalized (static_cast<float>(midFractionNorm));
+    display->setCurve2Normalized      (static_cast<float>(curve2Norm));
 }
 
 // ------------------------------------------------------------------------------
-// updateMeterViews (T046): push MetersBlock values to cached views.
-// Tolerant of missing views -- safe when editor is not open.
+// updateMeterViews (T046): push the MetersBlock values and the status line to
+// the views of one window.
 // ------------------------------------------------------------------------------
-void Controller::updateMeterViews(const MetersBlock& meters) noexcept
+void Controller::updateMeterViews(EditorWindows::Window& window) noexcept
 {
-    if (kitMetersView_ != nullptr)
-    {
-        kitMetersView_->setPeaks(meters.peakL, meters.peakR);
-    }
-    if (cpuLabel_ != nullptr)
+    const MetersBlock& meters = pendingMeters_;
+    if (auto* view = window->kitMeters.get())
+        view->setPeaks(meters.peakL, meters.peakR);
+    if (auto* label = window->cpuLabel.get())
     {
         // cpuPermille is 0..1000 (per-mille). Display as whole percent.
         const auto percent =
             static_cast<unsigned int>((meters.cpuPermille + 5) / 10);
         char buf[32] = {};
         std::snprintf(buf, sizeof(buf), "CPU: %u%%", percent);
-        cpuLabel_->setText(buf);
+        label->setText(buf);
     }
 
     // T060/T062 (Phase 6 / US5): push MetersBlock.activeVoices into the
     // Kit Column readout. The label title prefix marker ("ActiveVoices") is
     // discovered in verifyView() so we never collide with the CPU label.
-    if (activeVoicesLabel_ != nullptr)
+    if (auto* label = window->activeVoicesLabel.get())
     {
         char buf[32] = {};
         std::snprintf(buf, sizeof(buf), "ActiveVoices: %u",
                       static_cast<unsigned int>(meters.activeVoices));
-        activeVoicesLabel_->setText(buf);
+        label->setText(buf);
     }
 
-    // T056: surface preset load failures on the status label. A fresh failure
-    // arms a ~3 second countdown (90 ticks at 30 Hz); when it elapses both
-    // the label and the latched flags are cleared. Tolerant of a missing
-    // label: the flags still clear on timeout so state does not accumulate.
+    if (auto* label = window->presetStatusLabel.get())
+        label->setText(presetStatusText_);
+}
+
+// ------------------------------------------------------------------------------
+// T056: surface preset load failures on the status line. A fresh failure arms a
+// ~3 second countdown (90 ticks at 30 Hz); when it elapses both the text and the
+// latched flags are cleared.
+// ------------------------------------------------------------------------------
+void Controller::stepPresetStatus() noexcept
+{
     constexpr int kPresetStatusDurationTicks = 90; // ~3 s at 30 Hz
     if (kitPresetLoadFailed_ || padPresetLoadFailed_)
     {
         if (presetStatusClearTicks_ == 0)
         {
-            const char* text = kitPresetLoadFailed_
-                                   ? "Kit preset load failed"
-                                   : "Pad preset load failed";
-            if (presetStatusLabel_ != nullptr)
-                presetStatusLabel_->setText(text);
+            presetStatusText_ = kitPresetLoadFailed_
+                                    ? "Kit preset load failed"
+                                    : "Pad preset load failed";
             presetStatusClearTicks_ = kPresetStatusDurationTicks;
         }
     }
@@ -534,8 +536,7 @@ void Controller::updateMeterViews(const MetersBlock& meters) noexcept
     {
         if (--presetStatusClearTicks_ == 0)
         {
-            if (presetStatusLabel_ != nullptr)
-                presetStatusLabel_->setText("");
+            presetStatusText_ = "";
             kitPresetLoadFailed_ = false;
             padPresetLoadFailed_ = false;
         }

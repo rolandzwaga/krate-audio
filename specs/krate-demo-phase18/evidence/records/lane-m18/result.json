@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "lane": "m18",
+  "plugin": "seraphis",
+  "head": "099c8ffe3fefd79f262bca4df8bed6cc66f3d904",
+  "pass": true,
+  "command": "node specs/krate-demo-phase18/evidence/lane-m18.mjs specs/krate-demo-phase18/evidence/acceptance-seraphis.json --snapshot",
+  "wallMs": 96401,
+  "sounds": [],
+  "checks": [
+    {
+      "id": "snapshot",
+      "title": "the application made the snapshot, and it is in the snapshot folder",
+      "pass": true,
+      "detail": {
+        "sha256": "2b5e82e4b3efba669a9a8ff1d5fc98f5371d7e63491d304f7ea8cb79506ec897",
+        "presets": 42,
+        "parameters": 107
+      }
+    },
+    {
+      "id": "generation",
+      "title": "the generation test passes against the snapshot",
+      "pass": true,
+      "detail": {
+        "exitCode": 0
+      }
+    },
+    {
+      "id": "cleanup",
+      "title": "no host process is left",
+      "pass": true
+    }
+  ]
+}

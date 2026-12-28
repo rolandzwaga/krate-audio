@@ -5,6 +5,21 @@ All notable changes to Seraphis will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.5] - 2026-12-28
+
+### Changed
+
+- **Each editor window keeps its own morph slot** — With two windows of one Seraphis open, picking a slot in one of them no longer changes the slot of the other, and Blend, Tilt and drags in the cloud edit the slot that their own window shows. A window that opens later starts on the slot picked last.
+
+### Fixed
+
+- **The Presets button opens the browser on the first click** — After the browser was closed with its own Close button, with Escape or by loading a preset, the next click did nothing and only the second one opened it.
+- **The drawer handle shows whether the drawer is open** — Clicking a tab opened the drawer but left the handle on "closed", so the handle pointed the wrong way from then on.
+- **The editor shows the slot you are editing after you close and reopen it** — The slot buttons and the cloud went back to slot A while your edits still went to the slot selected before.
+- **The host receives each knob or slider move once** — Every mouse move was sent to the host twice, which could write double points into recorded automation.
+- **Two editor windows of one Seraphis work independently** — The drawer handle, the tabs, the Edit switch and the Presets button of the first window acted on the second one, and closing either window made them stop working in the other.
+- **Closing the editor in the middle of a drag ends the edit** *(shared editor)* — The host was never told that the change was over.
+
 ## [1.1.4] - 2026-12-19
 
 ### Fixed

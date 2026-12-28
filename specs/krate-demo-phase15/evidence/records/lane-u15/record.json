@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-26",
+  "videos": {
+    "preview": {
+      "path": "F:/tmp/krate-demo-phase15/lane-a15/project/render/preview.mp4",
+      "sha256": "8e7676cae6868f4b252974463e3669acb11c034e89bb0100bfc1a09283881642"
+    },
+    "final": {
+      "path": "F:/tmp/krate-demo-phase15/lane-a15/project/render/final-demo.mp4",
+      "sha256": "009832d8218454471b40b431857ab8c0c22ca542faaf66e2db2a5e957fc87c78"
+    }
+  },
+  "answers": [
+    {
+      "id": "speech",
+      "question": "Is the speech understandable throughout?",
+      "answer": "yes"
+    },
+    {
+      "id": "plugin",
+      "question": "Is the plugin clearly audible in the pauses?",
+      "answer": "yes"
+    },
+    {
+      "id": "subtitles",
+      "question": "Are the subtitles readable, and do they match the speech?",
+      "answer": "yes"
+    },
+    {
+      "id": "titles",
+      "question": "Are the titles complete?",
+      "answer": "yes"
+    },
+    {
+      "id": "joins",
+      "question": "Is every join free of a click you hear and of a jump you see?",
+      "answer": "yes"
+    },
+    {
+      "id": "colours",
+      "question": "Do the colours match the plugin?",
+      "answer": "yes"
+    }
+  ]
+}

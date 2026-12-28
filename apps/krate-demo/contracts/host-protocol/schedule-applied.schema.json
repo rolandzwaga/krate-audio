@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:krate-demo:host-protocol:v1:schedule-applied",
+  "$comment": "schedule.applied, a batched summary per uploaded schedule, emitted by the UI thread after a mirror drain that completed at least one transition, and once with final true (specs/krate-demo-phase5/spec.md FR-035, FR-085, FR-147; plan.md section 3.5). The first and last applied samples are null while no entry of the upload has been applied (every entry dropped).",
+  "$defs": {
+    "count": { "type": "integer", "minimum": 0 },
+    "appliedSample": {
+      "anyOf": [
+        { "type": "null" },
+        { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/sampleCount" }
+      ]
+    },
+    "notification": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["jsonrpc", "protocol", "method", "params"],
+      "properties": {
+        "jsonrpc": { "const": "2.0" },
+        "protocol": { "const": 1 },
+        "method": { "const": "schedule.applied" },
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "uploadId", "applied", "dropped", "firstAppliedSample", "lastAppliedSample", "mismatches",
+            "completedTransitions", "final"
+          ],
+          "properties": {
+            "uploadId": { "$ref": "#/$defs/count" },
+            "applied": { "$ref": "#/$defs/count" },
+            "dropped": { "$ref": "#/$defs/count" },
+            "firstAppliedSample": { "$ref": "#/$defs/appliedSample" },
+            "lastAppliedSample": { "$ref": "#/$defs/appliedSample" },
+            "mismatches": { "$ref": "#/$defs/count" },
+            "completedTransitions": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/count" } },
+            "final": { "type": "boolean" }
+          }
+        }
+      }
+    }
+  }
+}

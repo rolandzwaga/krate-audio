@@ -1,0 +1,14 @@
+{
+  "$target": "request",
+  "$rejectedAt": "/params/request/elementId",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "id": 44,
+  "method": "presentation.performAction",
+  "params": {
+    "request": {
+      "elementId": "view_120_340",
+      "action": "highlight"
+    }
+  }
+}

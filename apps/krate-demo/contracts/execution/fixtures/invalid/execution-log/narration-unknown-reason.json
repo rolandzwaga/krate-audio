@@ -1,0 +1,764 @@
+{
+  "schemaVersion": 1,
+  "runId": "20261219T100000Z-a1b2",
+  "attemptId": "20261219T100000Z-a1b2-0-2",
+  "attempt": 2,
+  "segment": {
+    "id": "intro",
+    "index": 0,
+    "path": "/segments/0"
+  },
+  "demoSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "snapshotSha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "validationReportSha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+  "pluginBuild": {
+    "pluginVersion": "1.2.0",
+    "bundleSha256": "1111111111111111111111111111111111111111111111111111111111111111"
+  },
+  "host": {
+    "version": "0.1.0",
+    "exeSha256": "2222222222222222222222222222222222222222222222222222222222222222"
+  },
+  "runConfiguration": {
+    "schemaVersion": 1,
+    "process": {
+      "sampleRate": 48000,
+      "blockSize": 256,
+      "channels": "stereo"
+    },
+    "capture": {
+      "videoSize": {
+        "width": 1280,
+        "height": 720
+      },
+      "frameRate": 60,
+      "holdMs": 500
+    },
+    "seeds": [
+      {
+        "relativePath": "settings/editor.json",
+        "content": "{\"lastOpened\":0}",
+        "sessionStartKeys": [
+          "lastOpened"
+        ]
+      }
+    ],
+    "zoomSeed": {
+      "relativePath": "settings/zoom.json",
+      "key": "zoom",
+      "steps": [
+        1,
+        1.25,
+        1.5,
+        2
+      ]
+    },
+    "retries": 1,
+    "audibleWindowMs": 250
+  },
+  "runConfigurationSha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "outcome": "completed",
+  "category": null,
+  "reason": null,
+  "startedAt": "2026-12-19T10:01:00.000Z",
+  "endedAt": "2026-12-19T10:01:30.000Z",
+  "entry": {
+    "resetVerified": true,
+    "baselineSha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    "presetId": "init",
+    "parameters": [
+      {
+        "parameterId": "filter.cutoff",
+        "value": 0.25
+      }
+    ],
+    "state": {
+      "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "component": {
+        "base64": "AAEC",
+        "sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+        "bytes": 3
+      },
+      "controller": {
+        "base64": "AAEC",
+        "sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+        "bytes": 3
+      }
+    }
+  },
+  "runTimeStarts": [
+    {
+      "parameter": "filter.cutoff",
+      "clearedBy": "/segments/0/actions/1",
+      "value": 0.25,
+      "valueString": "800 Hz",
+      "transitionPath": "/segments/0/actions/2"
+    }
+  ],
+  "uploads": [
+    {
+      "index": 0,
+      "actionPaths": [
+        "/segments/0/actions/0",
+        "/segments/0/actions/2"
+      ],
+      "baseMs": 0,
+      "atSample": 96000,
+      "result": {
+        "accepted": 12,
+        "transitionCount": 1,
+        "firstSample": 96000,
+        "lastSample": 192000
+      }
+    },
+    {
+      "index": 1,
+      "actionPaths": [
+        "/segments/0/actions/3"
+      ],
+      "baseMs": 1500,
+      "atSample": 168000,
+      "result": "not_sent"
+    }
+  ],
+  "take": {
+    "takeId": "filter-tour.seg01.take01",
+    "contentStartSample": 96000,
+    "wavStartSample": 0,
+    "sampleRate": 48000,
+    "blockSize": 256,
+    "startedAt": "2026-12-19T10:01:02.000Z"
+  },
+  "actions": [
+    {
+      "path": "/segments/0/actions/0",
+      "type": "midi",
+      "timingClass": "fixed",
+      "cursorMs": 0,
+      "sample": 0,
+      "absoluteSample": 96000,
+      "status": "ok",
+      "started": {
+        "wallTime": "2026-12-19T10:01:03.000Z",
+        "sample": 0,
+        "absoluteSample": 96000
+      },
+      "ended": {
+        "wallTime": "2026-12-19T10:01:04.000Z",
+        "sample": 48000,
+        "absoluteSample": 144000
+      },
+      "midi": [
+        {
+          "type": "noteOn",
+          "note": 60,
+          "velocity": 100,
+          "channel": 0,
+          "sample": 0,
+          "absoluteSample": 96000
+        },
+        {
+          "type": "noteOff",
+          "note": 60,
+          "velocity": 0,
+          "channel": 0,
+          "sample": 48000,
+          "absoluteSample": 144000
+        }
+      ]
+    },
+    {
+      "path": "/segments/0/actions/2",
+      "type": "sweep_parameter",
+      "timingClass": "concurrent",
+      "cursorMs": 0,
+      "sample": 0,
+      "absoluteSample": 96000,
+      "status": "ok",
+      "started": {
+        "wallTime": "2026-12-19T10:01:03.000Z",
+        "sample": 0,
+        "absoluteSample": 96000
+      },
+      "ended": {
+        "wallTime": "2026-12-19T10:01:05.000Z",
+        "sample": 96000,
+        "absoluteSample": 192000
+      },
+      "before": {
+        "value": 0.25,
+        "valueString": "800 Hz",
+        "source": "read_stopped"
+      },
+      "after": {
+        "value": 0.75,
+        "valueString": null,
+        "source": "scheduled",
+        "confirmed": true,
+        "readback": {
+          "value": 0.75,
+          "valueString": "6.4 kHz",
+          "source": "read_after_take"
+        }
+      }
+    },
+    {
+      "path": "/segments/0/actions/3",
+      "type": "load_preset",
+      "timingClass": "must_complete",
+      "cursorMs": 1500,
+      "sample": 72000,
+      "absoluteSample": 168000,
+      "status": "ok",
+      "started": {
+        "wallTime": "2026-12-19T10:01:04.500Z",
+        "sample": 72000,
+        "absoluteSample": 168000
+      },
+      "ended": {
+        "wallTime": "2026-12-19T10:01:04.600Z",
+        "sample": 76800,
+        "absoluteSample": 172800
+      },
+      "live": {
+        "issueSample": 168000,
+        "issuedAt": "2026-12-19T10:01:04.500Z",
+        "completedAt": "2026-12-19T10:01:04.600Z",
+        "completionSample": 172800,
+        "latenessMs": 0,
+        "effectiveSample": 168000,
+        "delayedBy": 0
+      }
+    }
+  ],
+  "hostSessionNumber": 1,
+  "runRecordPath": "execution/runs/20261219T100000Z-a1b2/run-record.json",
+  "hostEvents": [
+    {
+      "method": "host.ready",
+      "wallTime": "2026-12-19T10:00:30.000Z",
+      "params": {
+        "hostVersion": "0.1.0",
+        "pid": 12345,
+        "capabilities": {
+          "hostVersion": "0.1.0",
+          "methods": [
+            "host.capabilities",
+            "host.ping",
+            "plugin.load",
+            "plugin.unload",
+            "plugin.listParameters",
+            "process.configure",
+            "process.start",
+            "process.stop",
+            "process.stats",
+            "param.set",
+            "param.get",
+            "schedule.upload",
+            "schedule.clear",
+            "transport.panic",
+            "preset.load",
+            "state.capture",
+            "state.apply",
+            "state.reset",
+            "editor.open",
+            "editor.close",
+            "window.focus",
+            "window.setContentScale",
+            "window.setSize",
+            "window.info",
+            "window.setTheme",
+            "host.shutdown"
+          ],
+          "midi": {
+            "supported": [
+              "noteOn",
+              "noteOff"
+            ],
+            "unsupported": [
+              "controlChange",
+              "pitchBend"
+            ]
+          },
+          "sampleRates": [
+            44100,
+            48000,
+            88200,
+            96000,
+            176400,
+            192000
+          ],
+          "blockSize": {
+            "min": 32,
+            "max": 4096
+          },
+          "pacing": [
+            "realtime",
+            "unpaced"
+          ],
+          "presentation": {
+            "rung": 1
+          }
+        }
+      }
+    }
+  ],
+  "capture": {
+    "schemaVersion": 1,
+    "takeId": "filter-tour.seg01.take01",
+    "outcome": "completed",
+    "category": null,
+    "failures": [],
+    "warnings": [],
+    "configuration": {
+      "videoSize": {
+        "width": 600,
+        "height": 400
+      },
+      "frameRate": 60,
+      "contentScale": 1,
+      "slateLeadMs": 500,
+      "holdMs": 500,
+      "settleMs": 500,
+      "minSettlePairs": 15,
+      "slateMarginMs": 1000,
+      "uiResponseMs": 500,
+      "startTimeoutMs": 10000,
+      "quitGraceMs": 15000,
+      "stallMs": 3000,
+      "hostPollMs": 500,
+      "audioFloorDbfs": -60,
+      "notificationPolicy": "warn"
+    },
+    "bars": {
+      "maxDropRatio": 0.001,
+      "durationTolerance": 0.005,
+      "residualMs": 16.666666666666668,
+      "rmsWindowMs": 50,
+      "uniformTolerance": 2,
+      "changeTolerance": 2,
+      "purity": 0.98
+    },
+    "tools": {
+      "ffmpeg": {
+        "path": "C:\\Tools\\ffmpeg\\bin\\ffmpeg.exe",
+        "version": "ffmpeg version 8.0.1 Copyright (c) 2000-2025 the FFmpeg developers"
+      },
+      "ffprobe": {
+        "path": "C:\\Tools\\ffmpeg\\bin\\ffprobe.exe",
+        "version": "ffprobe version 8.0.1 Copyright (c) 2007-2025 the FFmpeg developers"
+      }
+    },
+    "recorder": {
+      "args": [
+        {
+          "arg": "-hide_banner"
+        },
+        {
+          "arg": "-f"
+        },
+        {
+          "arg": "lavfi"
+        },
+        {
+          "arg": "-i"
+        },
+        {
+          "source": "ddagrab",
+          "output_idx": 0,
+          "framerate": 60,
+          "draw_mouse": 0,
+          "video_size": {
+            "width": 600,
+            "height": 400
+          }
+        },
+        {
+          "arg": "-vf"
+        },
+        {
+          "arg": "hwdownload,format=bgra"
+        },
+        {
+          "arg": "-c:v"
+        },
+        {
+          "arg": "libx264"
+        },
+        {
+          "arg": "-preset"
+        },
+        {
+          "arg": "ultrafast"
+        },
+        {
+          "arg": "-crf"
+        },
+        {
+          "arg": "0"
+        },
+        {
+          "arg": "-pix_fmt"
+        },
+        {
+          "arg": "yuv444p"
+        },
+        {
+          "arg": "-an"
+        },
+        {
+          "arg": "-progress"
+        },
+        {
+          "arg": "pipe:1"
+        },
+        {
+          "arg": "-y"
+        },
+        {
+          "arg": "D:\\demo-projects\\filter-tour\\takes\\seg01-take01\\screen-recording.mkv"
+        }
+      ],
+      "startDelayMs": 384,
+      "exitCode": 0,
+      "killed": false,
+      "progressEnded": true,
+      "frames": 681,
+      "dropFrames": 0,
+      "dupFrames": 4,
+      "reports": 23
+    },
+    "host": {
+      "pacing": "realtime",
+      "sampleRate": 48000,
+      "blockSize": 256,
+      "channels": "stereo",
+      "hostVersion": "0.2.0",
+      "slateVersion": 1,
+      "sessionRecord": null
+    },
+    "files": {
+      "video": {
+        "path": "D:\\demo-projects\\filter-tour\\takes\\seg01-take01\\screen-recording.mkv",
+        "bytes": 18734512,
+        "sha256": "3f6c2a9d8e41b07c55a1e9f0d2b86c4ae7139d05f82b6e1c4a90d7f3b58e2c16"
+      },
+      "wav": {
+        "path": "D:\\demo-projects\\filter-tour\\takes\\seg01-take01\\audio.wav",
+        "bytes": 4399148,
+        "sha256": "a81d4e7f92c03b6e15d8a4f07c9e2b31d6f05a8c74e19b2d3c6a0f8e51b947d2"
+      },
+      "log": "D:\\demo-projects\\filter-tour\\takes\\seg01-take01\\take-log.jsonl"
+    },
+    "content": {
+      "startSample": 91264,
+      "endSample": 475264
+    },
+    "slates": {
+      "preRoll": {
+        "slateId": 1,
+        "scheduledSample": 43200,
+        "drawnSample": 43264,
+        "removedSample": 67264,
+        "firstFrame": 38,
+        "firstFrameMs": 633.333,
+        "lastFrame": 67,
+        "lastFrameMs": 1116.667,
+        "consecutiveFrames": 30,
+        "offsetMs": -268,
+        "size": {
+          "width": 160,
+          "height": 100
+        },
+        "hostReason": null
+      },
+      "postRoll": {
+        "slateId": 2,
+        "scheduledSample": 499264,
+        "drawnSample": 499456,
+        "removedSample": 523456,
+        "firstFrame": 609,
+        "firstFrameMs": 10150,
+        "lastFrame": 638,
+        "lastFrameMs": 10633.333,
+        "consecutiveFrames": 30,
+        "offsetMs": -255.333,
+        "size": {
+          "width": 160,
+          "height": 100
+        },
+        "hostReason": null
+      }
+    },
+    "latency": {
+      "preRollOffsetMs": -268,
+      "postRollOffsetMs": -255.333,
+      "residualMs": 12.667
+    },
+    "markers": [
+      {
+        "path": "/segments/0/actions/0",
+        "marker": "intro",
+        "sample": 91264,
+        "videoMs": 1633.333,
+        "frameIndex": 98
+      },
+      {
+        "path": "/segments/0/actions/3",
+        "marker": "cutoff_sweep",
+        "sample": 283264,
+        "videoMs": 5633.333,
+        "frameIndex": 338
+      }
+    ],
+    "checks": [
+      {
+        "name": "preflight",
+        "pass": true,
+        "category": null,
+        "message": "ffmpeg and ffprobe found; ddagrab lists every required option",
+        "measured": {},
+        "bar": {}
+      },
+      {
+        "name": "start",
+        "pass": true,
+        "category": null,
+        "message": "editor window 600 x 400 on output 0; slate capability 1",
+        "measured": {},
+        "bar": {}
+      },
+      {
+        "name": "recording",
+        "pass": true,
+        "category": null,
+        "message": "681 frames, 0 dropped, 4 duplicated",
+        "measured": {},
+        "bar": {}
+      },
+      {
+        "name": "started",
+        "pass": true,
+        "category": null,
+        "message": "first frame after 384 ms",
+        "measured": {
+          "startDelayMs": 384
+        },
+        "bar": {
+          "startTimeoutMs": 10000
+        }
+      },
+      {
+        "name": "source",
+        "pass": true,
+        "category": null,
+        "message": "both slates found for 30 frames; no uniform frame between them",
+        "measured": {
+          "preConsecutive": 30,
+          "postConsecutive": 30,
+          "preFirstMs": 633.333,
+          "uniformFrames": 0
+        },
+        "bar": {
+          "minConsecutive": 28,
+          "firstWithinMs": 2000
+        }
+      },
+      {
+        "name": "audio",
+        "pass": true,
+        "category": null,
+        "message": "549888 frames at 48000 Hz, 2 channels, every sample finite",
+        "measured": {
+          "frames": 549888,
+          "expectedFrames": 549888,
+          "sampleRate": 48000,
+          "channels": 2,
+          "finite": true,
+          "quietWindows": 0
+        },
+        "bar": {
+          "floorDbfs": -60
+        }
+      },
+      {
+        "name": "completed",
+        "pass": true,
+        "category": null,
+        "message": "exit code 0 after progress=end",
+        "measured": {
+          "exitCode": 0,
+          "progressEnded": true,
+          "killed": false,
+          "hostOutcome": null
+        },
+        "bar": {}
+      },
+      {
+        "name": "readable",
+        "pass": true,
+        "category": null,
+        "message": "h264 yuv444p 600 x 400 at 60/1, 681 frames",
+        "measured": {
+          "codec": "h264",
+          "pixFmt": "yuv444p",
+          "width": 600,
+          "height": 400,
+          "frameRate": "60/1",
+          "frames": 681,
+          "dropRatio": 0
+        },
+        "bar": {
+          "width": 600,
+          "height": 400,
+          "frameRate": 60,
+          "maxDropRatio": 0.001
+        }
+      },
+      {
+        "name": "duration",
+        "pass": true,
+        "category": null,
+        "message": "681 frames within [677.595, 707.56]",
+        "measured": {
+          "frames": 681,
+          "lo": 677.595,
+          "hi": 707.56
+        },
+        "bar": {
+          "tolerance": 0.005
+        }
+      },
+      {
+        "name": "latency",
+        "pass": true,
+        "category": null,
+        "message": "residual 12.667 ms within one frame period",
+        "measured": {
+          "residualMs": 12.667
+        },
+        "bar": {
+          "maxMs": 16.666666666666668
+        }
+      },
+      {
+        "name": "not_clipped",
+        "pass": true,
+        "category": null,
+        "message": "peak 0.7412 below full scale",
+        "measured": {
+          "peak": 0.7412
+        },
+        "bar": {
+          "below": 1
+        }
+      },
+      {
+        "name": "window_kept",
+        "pass": true,
+        "category": null,
+        "message": "editor open, visible and 600 x 400 at start and finish",
+        "measured": {
+          "sizeStart": {
+            "width": 600,
+            "height": 400
+          },
+          "sizeFinish": {
+            "width": 600,
+            "height": 400
+          },
+          "visibleFinish": true,
+          "movedBetween": false,
+          "slateMoved": false
+        },
+        "bar": {}
+      },
+      {
+        "name": "ui_updates",
+        "pass": true,
+        "category": null,
+        "message": "threshold 3 over 27 settle pairs; 4 of 4 visible changes seen",
+        "measured": {
+          "threshold": 3,
+          "pairs": 27,
+          "seen": 4,
+          "missed": 0
+        },
+        "bar": {
+          "minPairs": 15,
+          "responseMs": 500
+        }
+      }
+    ],
+    "audio": {
+      "peak": [
+        0.7412,
+        0.7389
+      ],
+      "rmsDbfs": -18.42,
+      "frames": 549888,
+      "sampleRate": 48000,
+      "channels": 2
+    },
+    "notificationState": "QUNS_QUIET_TIME",
+    "outputIdx": 0
+  },
+  "captureRecordPath": "execution/runs/20261219T100000Z-a1b2/20261219T100000Z-a1b2-0-2/capture-record.json",
+  "captureLogPath": "execution/runs/20261219T100000Z-a1b2/20261219T100000Z-a1b2-0-2/capture.log",
+  "artifacts": [
+    {
+      "kind": "screen-recording",
+      "path": "media/segments/intro/screen.mp4",
+      "sha256": "5555555555555555555555555555555555555555555555555555555555555555"
+    },
+    {
+      "kind": "plugin-audio",
+      "path": "media/segments/intro/plugin.wav",
+      "sha256": "6666666666666666666666666666666666666666666666666666666666666666"
+    }
+  ],
+  "findings": [],
+  "warnings": [],
+  "cleanup": {
+    "scheduleCleared": {
+      "result": "ok",
+      "at": "2026-12-19T10:01:29.000Z"
+    },
+    "notesReleased": {
+      "result": "ok",
+      "at": "2026-12-19T10:01:29.000Z"
+    },
+    "captureStopped": {
+      "result": "ok",
+      "at": "2026-12-19T10:01:29.100Z"
+    },
+    "processStopped": {
+      "result": "ok",
+      "at": "2026-12-19T10:01:29.200Z"
+    },
+    "editorClosed": {
+      "result": "ok",
+      "at": "2026-12-19T10:01:29.300Z"
+    },
+    "stateReset": {
+      "result": "ok",
+      "at": "2026-12-19T10:01:29.400Z"
+    },
+    "presentationReset": "not_applicable"
+  },
+  "narrationTiming": {
+    "narrationSegmentId": "intro",
+    "voiceState": "current",
+    "voiceSha256": "7777777777777777777777777777777777777777777777777777777777777777",
+    "voiceDurationMs": 64000,
+    "source": "file",
+    "reason": "too_long",
+    "holdPoints": [
+      {
+        "actionIndex": null,
+        "marker": null
+      }
+    ],
+    "holds": []
+  }
+}

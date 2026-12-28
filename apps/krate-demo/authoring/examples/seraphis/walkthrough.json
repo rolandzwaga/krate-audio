@@ -1,0 +1,281 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "seraphis",
+  "pluginVersion": "1.1.3.1",
+  "title": "Seraphis: the Bloom and Gravity macros",
+  "targetDurationMs": 48000,
+  "demoType": "short_feature_walkthrough",
+  "segments": [
+    {
+      "id": "baseline",
+      "title": "One chord",
+      "purpose": "Establish the baseline: one chord on the default sound, with a shorter release and all macros at neutral.",
+      "documentationReferences": [
+        {
+          "catalog": "hint.macros_from_neutral"
+        },
+        {
+          "catalog": "hint.slow_notes"
+        },
+        {
+          "manual": "macros"
+        }
+      ],
+      "startTimeMs": 0,
+      "entry": {
+        "parameters": [
+          {
+            "parameterId": "env.release",
+            "value": 0.8
+          }
+        ]
+      },
+      "actions": [
+        {
+          "type": "midi",
+          "action": "play_chord",
+          "notes": [
+            48,
+            55,
+            60
+          ],
+          "velocity": 90,
+          "durationMs": 5000
+        },
+        {
+          "type": "wait",
+          "durationMs": 9000
+        }
+      ],
+      "narrationSegmentId": "baseline_voice"
+    },
+    {
+      "id": "bloom",
+      "title": "Bloom",
+      "purpose": "Raise Bloom from 0 to 80 % under the same chord.",
+      "documentationReferences": [
+        {
+          "catalog": "feature.macro_bloom"
+        },
+        {
+          "manual": "bloom-opens-upper-partials-shimmer-and-width-morphs-toward-brightness"
+        }
+      ],
+      "startTimeMs": 9000,
+      "featureIds": [
+        "feature.macro_bloom"
+      ],
+      "entry": {
+        "parameters": [
+          {
+            "parameterId": "macro.bloom",
+            "value": 0
+          },
+          {
+            "parameterId": "env.release",
+            "value": 0.8
+          }
+        ]
+      },
+      "actions": [
+        {
+          "type": "midi",
+          "action": "play_chord",
+          "notes": [
+            48,
+            55,
+            60
+          ],
+          "velocity": 90,
+          "durationMs": 9000
+        },
+        {
+          "type": "wait",
+          "durationMs": 3000
+        },
+        {
+          "type": "set_parameter",
+          "parameterId": "macro.bloom",
+          "value": 0.8,
+          "rampDurationMs": 2000
+        },
+        {
+          "type": "wait",
+          "durationMs": 10000
+        }
+      ],
+      "narrationSegmentId": "bloom_voice"
+    },
+    {
+      "id": "gravity",
+      "title": "Gravity",
+      "purpose": "Under the same chord, turn Gravity from its centre down to air, then up to stone.",
+      "documentationReferences": [
+        {
+          "catalog": "feature.macro_gravity"
+        },
+        {
+          "manual": "gravity-air-to-stone-axis-bipolar"
+        }
+      ],
+      "startTimeMs": 22000,
+      "featureIds": [
+        "feature.macro_gravity"
+      ],
+      "entry": {
+        "parameters": [
+          {
+            "parameterId": "macro.gravity",
+            "value": 0.5
+          },
+          {
+            "parameterId": "env.release",
+            "value": 0.8
+          }
+        ]
+      },
+      "actions": [
+        {
+          "type": "midi",
+          "action": "play_chord",
+          "notes": [
+            48,
+            55,
+            60
+          ],
+          "velocity": 90,
+          "durationMs": 13000
+        },
+        {
+          "type": "wait",
+          "durationMs": 2500
+        },
+        {
+          "type": "set_parameter",
+          "parameterId": "macro.gravity",
+          "value": 0,
+          "rampDurationMs": 2000
+        },
+        {
+          "type": "wait",
+          "durationMs": 4500
+        },
+        {
+          "type": "set_parameter",
+          "parameterId": "macro.gravity",
+          "value": 1,
+          "rampDurationMs": 3000
+        },
+        {
+          "type": "wait",
+          "durationMs": 10000
+        }
+      ],
+      "narrationSegmentId": "gravity_voice"
+    },
+    {
+      "id": "closing",
+      "title": "Back to neutral",
+      "purpose": "Play the same chord again with all macros at neutral, for comparison.",
+      "documentationReferences": [
+        {
+          "catalog": "hint.macros_from_neutral"
+        },
+        {
+          "manual": "macros"
+        }
+      ],
+      "startTimeMs": 39000,
+      "entry": {
+        "parameters": [
+          {
+            "parameterId": "env.release",
+            "value": 0.8
+          }
+        ]
+      },
+      "actions": [
+        {
+          "type": "midi",
+          "action": "play_chord",
+          "notes": [
+            48,
+            55,
+            60
+          ],
+          "velocity": 90,
+          "durationMs": 5000
+        },
+        {
+          "type": "wait",
+          "durationMs": 9000
+        }
+      ],
+      "narrationSegmentId": "closing_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "baseline_voice",
+      "demoSegmentId": "baseline",
+      "text": "One chord on the default sound, with a shorter release. All five macros are at neutral, where they add nothing.",
+      "estimatedDurationMs": 7000,
+      "references": [
+        {
+          "catalog": "hint.macros_from_neutral"
+        },
+        {
+          "catalog": "env.release"
+        },
+        {
+          "manual": "macros"
+        }
+      ]
+    },
+    {
+      "id": "bloom_voice",
+      "demoSegmentId": "bloom",
+      "text": "Bloom opens the upper partials, the shimmer and the width. Here it rises from zero to 80 percent under the same chord.",
+      "estimatedDurationMs": 7500,
+      "references": [
+        {
+          "catalog": "macro.bloom"
+        },
+        {
+          "manual": "bloom-opens-upper-partials-shimmer-and-width-morphs-toward-brightness"
+        }
+      ]
+    },
+    {
+      "id": "gravity_voice",
+      "demoSegmentId": "gravity",
+      "text": "Gravity is the one macro with two directions. It first turns down toward air: rich, undamped and bright. Then it turns up toward stone: sparse, damped and dark, in a large space.",
+      "estimatedDurationMs": 11000,
+      "references": [
+        {
+          "catalog": "feature.macro_gravity"
+        },
+        {
+          "catalog": "macro.gravity"
+        },
+        {
+          "manual": "gravity-air-to-stone-axis-bipolar"
+        }
+      ]
+    },
+    {
+      "id": "closing_voice",
+      "demoSegmentId": "closing",
+      "text": "The same chord again, with Bloom and Gravity back at neutral, to compare.",
+      "estimatedDurationMs": 4500,
+      "references": [
+        {
+          "catalog": "hint.macros_from_neutral"
+        },
+        {
+          "manual": "macros"
+        }
+      ]
+    }
+  ]
+}

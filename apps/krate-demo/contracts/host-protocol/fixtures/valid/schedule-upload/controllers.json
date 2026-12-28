@@ -1,0 +1,16 @@
+{
+  "$target": "request",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "id": 7,
+  "method": "schedule.upload",
+  "params": {
+    "baseSample": 0,
+    "entries": [
+      { "sample": 4800, "kind": "pitchBend", "channel": 0, "value": 12288 },
+      { "sample": 9600, "kind": "controlChange", "channel": 0, "controller": 64, "value": 127 },
+      { "sample": "14400", "kind": "channelPressure", "channel": 15, "value": 100 },
+      { "sample": 96000, "kind": "programChange", "channel": 0, "program": 5 }
+    ]
+  }
+}

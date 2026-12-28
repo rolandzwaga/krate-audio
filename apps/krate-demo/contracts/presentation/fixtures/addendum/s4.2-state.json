@@ -1,0 +1,11 @@
+{
+  "selectedTab": "main.oscillator_tab",
+  "elements": {
+    "oscillator.waveform_popup": {
+      "open": false
+    },
+    "oscillator.routing_panel": {
+      "expanded": true
+    }
+  }
+}

@@ -299,6 +299,10 @@ public:
         }
     }
 
+    /// For tests: the header (speed) and the playhead, which the overlay above the knobs shows too.
+    [[nodiscard]] const Krate::Plugins::ArpLaneHeader& headerForTest() const { return header_; }
+    [[nodiscard]] int32_t playheadStepForTest() const { return playheadStep_; }
+
     [[nodiscard]] int32_t getActiveLength() const override { return numSteps_; }
 
     [[nodiscard]] float getNormalizedStepValue(int32_t step) const override {
@@ -320,11 +324,10 @@ public:
     }
 
     void setCopyPasteCallbacks(CopyCallback copy, PasteCallback paste) override {
-        copyCallback_ = std::move(copy);
-        pasteCallback_ = std::move(paste);
+        header_.setCopyPasteCallbacks(std::move(copy), std::move(paste));
     }
 
-    void setPasteEnabled(bool enabled) override { pasteEnabled_ = enabled; }
+    void setPasteEnabled(bool enabled) override { header_.setPasteEnabled(enabled); }
     void setEuclideanOverlay(int, int, int, bool) override {}
 
     // =========================================================================
@@ -776,7 +779,6 @@ private:
     std::array<float, 4> trailAlphas_ = {0, 0, 0, 0};
 
     uint32_t playheadParamId_ = 0;
-    bool pasteEnabled_ = false;
 
     // Child control pointers (indexed by step * kRowCount + row)
     std::vector<VSTGUI::CView*> controlPtrs_;
@@ -794,8 +796,6 @@ private:
     EditCallback endEditCallback_;
     std::function<void()> collapseCallback_;
     TransformCallback transformCallback_;
-    CopyCallback copyCallback_;
-    PasteCallback pasteCallback_;
 };
 
 } // namespace Gradus

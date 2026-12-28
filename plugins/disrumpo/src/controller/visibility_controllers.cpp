@@ -1,5 +1,5 @@
 // ==============================================================================
-// Visibility Controllers Implementation
+// Visibility and Node Selection Implementation
 // ==============================================================================
 
 #include "controller/visibility_controllers.h"
@@ -11,6 +11,7 @@
 #include "dsp/band_state.h"
 #include "dsp/morph_node.h"
 #include "dsp/shape_slot_descriptors.h"
+#include "ui/editor_zoom.h"
 
 #include <cmath>
 #include <algorithm>
@@ -18,156 +19,114 @@
 namespace Disrumpo {
 
 // ==============================================================================
-// BandCountDisplayController
+// Containers that a parameter shows and hides
 // ==============================================================================
 
-BandCountDisplayController::BandCountDisplayController(
-    SpectrumDisplay** displayPtr,
-    Steinberg::Vst::Parameter* bandCountParam,
-    std::unique_ptr<KeyboardShortcutHandler>* keyboardHandlerPtr)
-: displayPtr_(displayPtr)
-, bandCountParam_(bandCountParam)
-, keyboardHandlerPtr_(keyboardHandlerPtr)
-{
-    if (bandCountParam_) {
-        bandCountParam_->addRef();
-        bandCountParam_->addDependent(this);
-    }
-}
+namespace {
 
-BandCountDisplayController::~BandCountDisplayController() {
-    deactivate();
-    if (bandCountParam_) {
-        bandCountParam_->release();
-        bandCountParam_ = nullptr;
-    }
-}
+constexpr std::int32_t kFirstBandContainerTag = 9000;  // Band1Container in editor.uidesc
+constexpr std::int32_t kModPanelContainerTag = 9300;   // ModPanelContainer
 
-void BandCountDisplayController::deactivate() {
-    if (isActive_.exchange(false, std::memory_order_acq_rel)) {
-        if (bandCountParam_) {
-            bandCountParam_->removeDependent(this);
+} // namespace
+
+VSTGUI::CViewContainer* findContainerHolding(VSTGUI::CViewContainer& root, std::int32_t tag) {
+    for (VSTGUI::ViewIterator it(&root); *it; ++it) {
+        if (const auto* control = dynamic_cast<VSTGUI::CControl*>(*it); control != nullptr && control->getTag() == tag)
+            return &root;
+        if (auto* child = (*it)->asViewContainer()) {
+            if (auto* found = findContainerHolding(*child, tag)) return found;
         }
     }
+    return nullptr;
 }
 
-void PLUGIN_API BandCountDisplayController::update(
-    Steinberg::FUnknown* /*changedUnknown*/, Steinberg::int32 message) {
-    if (!isActive_.load(std::memory_order_acquire)) return;
-
-    if (message == IDependent::kChanged && bandCountParam_) {
-        float normalized = static_cast<float>(bandCountParam_->getNormalized());
-        int bandCount = static_cast<int>(std::round(normalized * 3.0f)) + 1;
-        if (displayPtr_ && *displayPtr_)
-            (*displayPtr_)->setNumBands(bandCount);
-        if (keyboardHandlerPtr_ && *keyboardHandlerPtr_)
-            (*keyboardHandlerPtr_)->setActiveBandCount(bandCount);
-    }
+void showContainer(const EditorWindows::Window& window, std::int32_t tag, bool visible) {
+    auto* frame = window.frame();
+    if (!frame) return;
+    if (auto* container = findContainerHolding(*frame, tag)) container->setVisible(visible);
 }
 
-// ==============================================================================
-// CrossoverParamObserver
-// ==============================================================================
-
-CrossoverParamObserver::CrossoverParamObserver(
-    SpectrumDisplay** displayPtr,
-    const std::array<Steinberg::Vst::Parameter*, kNumCrossovers>& crossoverParams)
-: displayPtr_(displayPtr)
-, params_(crossoverParams)
-{
-    for (auto* p : params_) {
-        if (p) {
-            p->addRef();
-            p->addDependent(this);
-        }
-    }
+int bandCountFromNorm(double normalized) {
+    return static_cast<int>(std::round(normalized * 3.0)) + 1;
 }
 
-CrossoverParamObserver::~CrossoverParamObserver() {
-    deactivate();
-    for (auto*& p : params_) {
-        if (p) {
-            p->release();
-            p = nullptr;
-        }
-    }
+void showBandCount(EditorWindows::Window& window, int bandCount) {
+    for (int b = 0; b < kMaxBands; ++b)
+        showContainer(window, kFirstBandContainerTag + b, b < bandCount);
+    if (window->spectrum) window->spectrum->setNumBands(bandCount);
+    if (window->keyboard) window->keyboard->setActiveBandCount(bandCount);
 }
 
-void CrossoverParamObserver::deactivate() {
-    if (isActive_.exchange(false, std::memory_order_acq_rel)) {
-        for (auto* p : params_) {
-            if (p) p->removeDependent(this);
-        }
-    }
-}
+void showModPanel(EditorWindows::Window& window, bool shown) {
+    showContainer(window, kModPanelContainerTag, shown);
 
-void PLUGIN_API CrossoverParamObserver::update(
-    Steinberg::FUnknown* changedUnknown, Steinberg::int32 message) {
-    if (!isActive_.load(std::memory_order_acquire)) return;
-    if (message != IDependent::kChanged || !displayPtr_ || !*displayPtr_) return;
+    auto* editor = window.editor();
+    auto* frame = window.frame();
+    if (shown == window->modPanelShown || !editor || !frame) return;
+    window->modPanelShown = shown;
 
-    // Same Hz mapping the processor applies (state_codec.h, T1.17)
-    auto* changedParam = Steinberg::FCast<Steinberg::Vst::Parameter>(changedUnknown);
-    for (int i = 0; i < kNumCrossovers; ++i) {
-        auto* p = params_[static_cast<size_t>(i)];
-        if (p != nullptr && p == changedParam) {
-            (*displayPtr_)->setCrossoverFrequency(
-                i, crossoverNormToHz(static_cast<float>(p->getNormalized())));
-        }
-    }
+    // In design coordinates: the frame's own size is the zoomed window.
+    const auto currentWidth = Krate::Plugins::frameDesignRect(*frame).getWidth();
+    const VSTGUI::CCoord extraHeight = shown ? ModPanelSize::kModPanelHeight : 0.0;
+    editor->setEditorSizeConstrains(
+        VSTGUI::CPoint(834, 500.0 + extraHeight),
+        VSTGUI::CPoint(1400, 840.0 + extraHeight));
+
+    // requestResize takes window pixels: the design size times the zoom.
+    editor->requestResize(Krate::Plugins::frameWindowSize(
+        *frame, VSTGUI::CPoint(currentWidth, ModPanelSize::kBaseHeight + extraHeight)));
 }
 
 // ==============================================================================
-// SpectrumModeController
+// Spectrum mode and sweep
 // ==============================================================================
 
-SpectrumModeController::SpectrumModeController(
-    SpectrumDisplay** displayPtr,
-    Steinberg::Vst::Parameter* modeParam)
-: displayPtr_(displayPtr)
-, modeParam_(modeParam)
-{
-    if (modeParam_) {
-        modeParam_->addRef();
-        modeParam_->addDependent(this);
-    }
-}
-
-SpectrumModeController::~SpectrumModeController() {
-    deactivate();
-    if (modeParam_) {
-        modeParam_->release();
-        modeParam_ = nullptr;
-    }
-}
-
-void SpectrumModeController::deactivate() {
-    if (isActive_.exchange(false, std::memory_order_acq_rel)) {
-        if (modeParam_) {
-            modeParam_->removeDependent(this);
-        }
-    }
-}
-
-void SpectrumModeController::applyMode() {
-    if (!modeParam_ || !displayPtr_ || !*displayPtr_) return;
-    int index = static_cast<int>(std::round(modeParam_->getNormalized() * 2.0));
+void showSpectrumMode(EditorWindows::Window& window, double normalized) {
+    if (!window->spectrum) return;
+    const int index = static_cast<int>(std::round(normalized * 2.0));
     switch (index) {
-        case 0:  (*displayPtr_)->setViewMode(SpectrumViewMode::kWet);  break;
-        case 1:  (*displayPtr_)->setViewMode(SpectrumViewMode::kDry);  break;
-        case 2:  (*displayPtr_)->setViewMode(SpectrumViewMode::kBoth); break;
-        default: (*displayPtr_)->setViewMode(SpectrumViewMode::kWet);  break;
+        case 1:  window->spectrum->setViewMode(SpectrumViewMode::kDry);  break;
+        case 2:  window->spectrum->setViewMode(SpectrumViewMode::kBoth); break;
+        default: window->spectrum->setViewMode(SpectrumViewMode::kWet);  break;
     }
 }
 
-void PLUGIN_API SpectrumModeController::update(
-    Steinberg::FUnknown* /*changedUnknown*/, Steinberg::int32 message) {
-    if (!isActive_.load(std::memory_order_acquire)) return;
+void showSweep(EditorWindows::Window& window, Steinberg::Vst::EditController& controller) {
+    SweepIndicator* const indicator = window->sweep;
+    if (!indicator) return;
 
-    if (message == IDependent::kChanged && modeParam_
-        && displayPtr_ && *displayPtr_) {
-        applyMode();
+    const auto sweepParam = [&controller](SweepParamType type) {
+        return static_cast<float>(controller.getParamNormalized(makeSweepParamId(type)));
+    };
+    const bool enabled = sweepParam(SweepParamType::kSweepEnable) >= 0.5f;
+    const float centerHz = denormalizeSweepFrequency(
+        static_cast<float>(controller.getParamNormalized(kSweepModulatedFrequencyOutputId)));
+    const float widthOctaves = kSweepWidthOctRange.toPlain(sweepParam(SweepParamType::kSweepWidth));
+    const float intensity = kSweepIntensityRange.toPlain(sweepParam(SweepParamType::kSweepIntensity));
+    const bool smoothFalloff = sweepParam(SweepParamType::kSweepFalloff) >= 0.5f;
+
+    indicator->setEnabled(enabled);
+    indicator->setCenterFrequency(centerHz);
+    indicator->setWidth(widthOctaves);
+    indicator->setIntensity(intensity);
+    indicator->setFalloffMode(smoothFalloff ? SweepFalloff::Smooth : SweepFalloff::Sharp);
+
+    SpectrumDisplay* const display = window->spectrum;
+    if (!display) return;
+    display->setSweepEnabled(enabled);
+    if (!enabled) return;
+
+    const int numBands = display->getNumBands();
+    std::array<float, 4> intensities{};
+    for (int i = 0; i < numBands && i < 4; ++i) {
+        const float lowFreq = (i == 0) ? 20.0f : display->getCrossoverFrequency(i - 1);
+        const float highFreq = (i == numBands - 1) ? 20000.0f : display->getCrossoverFrequency(i);
+        const float bandCenterHz = std::sqrt(lowFreq * highFreq);
+        intensities[static_cast<size_t>(i)] = smoothFalloff
+            ? calculateGaussianIntensity(bandCenterHz, centerHz, widthOctaves, intensity)
+            : calculateLinearFalloff(bandCenterHz, centerHz, widthOctaves, intensity);
     }
+    display->setSweepBandIntensities(intensities, numBands);
 }
 
 // ==============================================================================
@@ -268,7 +227,7 @@ NodeSelectionController::~NodeSelectionController() {
     }
 }
 
-void NodeSelectionController::deactivate() {
+void NodeSelectionController::deactivate() noexcept {
     if (isActive_.exchange(false, std::memory_order_acq_rel)) {
         if (selectedNodeParam_) {
             selectedNodeParam_->removeDependent(this);
@@ -532,174 +491,6 @@ void NodeSelectionController::copyDisplayedTypeToSelectedNode() {
 }
 
 // ==============================================================================
-// SweepVisualizationController
-// ==============================================================================
-
-SweepVisualizationController::SweepVisualizationController(
-    Steinberg::Vst::EditControllerEx1* controller,
-    SweepIndicator** sweepIndicator,
-    SpectrumDisplay** spectrumDisplay)
-: controller_(controller)
-, sweepIndicatorPtr_(sweepIndicator)
-, spectrumDisplayPtr_(spectrumDisplay)
-, modFreqParam_(controller->getParameterObject(kSweepModulatedFrequencyOutputId))
-{
-    if (modFreqParam_) {
-        modFreqParam_->addRef();
-        modFreqParam_->addDependent(this);
-    }
-
-    sweepEnableParam_ = controller_->getParameterObject(
-        makeSweepParamId(SweepParamType::kSweepEnable));
-    if (sweepEnableParam_) {
-        sweepEnableParam_->addRef();
-        sweepEnableParam_->addDependent(this);
-    }
-
-    sweepWidthParam_ = controller_->getParameterObject(
-        makeSweepParamId(SweepParamType::kSweepWidth));
-    if (sweepWidthParam_) {
-        sweepWidthParam_->addRef();
-        sweepWidthParam_->addDependent(this);
-    }
-
-    sweepIntensityParam_ = controller_->getParameterObject(
-        makeSweepParamId(SweepParamType::kSweepIntensity));
-    if (sweepIntensityParam_) {
-        sweepIntensityParam_->addRef();
-        sweepIntensityParam_->addDependent(this);
-    }
-
-    sweepFalloffParam_ = controller_->getParameterObject(
-        makeSweepParamId(SweepParamType::kSweepFalloff));
-    if (sweepFalloffParam_) {
-        sweepFalloffParam_->addRef();
-        sweepFalloffParam_->addDependent(this);
-    }
-}
-
-SweepVisualizationController::~SweepVisualizationController() {
-    deactivate();
-    releaseParam(modFreqParam_);
-    releaseParam(sweepEnableParam_);
-    releaseParam(sweepWidthParam_);
-    releaseParam(sweepIntensityParam_);
-    releaseParam(sweepFalloffParam_);
-}
-
-void SweepVisualizationController::deactivate() {
-    if (isActive_.exchange(false, std::memory_order_acq_rel)) {
-        detachFrom(modFreqParam_);
-        detachFrom(sweepEnableParam_);
-        detachFrom(sweepWidthParam_);
-        detachFrom(sweepIntensityParam_);
-        detachFrom(sweepFalloffParam_);
-    }
-}
-
-void PLUGIN_API SweepVisualizationController::update(
-    Steinberg::FUnknown* /*changedUnknown*/, Steinberg::int32 message) {
-    if (!isActive_.load(std::memory_order_acquire)) {
-        return;
-    }
-    if (message != IDependent::kChanged || !controller_) {
-        return;
-    }
-
-    SweepIndicator* indicator = sweepIndicatorPtr_ ? *sweepIndicatorPtr_ : nullptr;
-    if (!indicator) {
-        return;
-    }
-
-    if (sweepEnableParam_) {
-        indicator->setEnabled(sweepEnableParam_->getNormalized() >= 0.5);
-    }
-
-    if (modFreqParam_) {
-        float normFreq = static_cast<float>(modFreqParam_->getNormalized());
-        float freqHz = denormalizeSweepFrequency(normFreq);
-        indicator->setCenterFrequency(freqHz);
-    }
-
-    if (sweepWidthParam_) {
-        float widthNorm = static_cast<float>(sweepWidthParam_->getNormalized());
-        indicator->setWidth(kSweepWidthOctRange.toPlain(widthNorm));
-    }
-
-    if (sweepIntensityParam_) {
-        float intensityNorm = static_cast<float>(sweepIntensityParam_->getNormalized());
-        indicator->setIntensity(kSweepIntensityRange.toPlain(intensityNorm));
-    }
-
-    if (sweepFalloffParam_) {
-        indicator->setFalloffMode(
-            sweepFalloffParam_->getNormalized() >= 0.5
-                ? SweepFalloff::Smooth
-                : SweepFalloff::Sharp);
-    }
-
-    updateSpectrumBandIntensities();
-}
-
-void SweepVisualizationController::updateSpectrumBandIntensities() {
-    SpectrumDisplay* display = spectrumDisplayPtr_ ? *spectrumDisplayPtr_ : nullptr;
-    if (!display || !modFreqParam_ || !sweepWidthParam_ || !sweepIntensityParam_ || !sweepEnableParam_) {
-        return;
-    }
-
-    bool enabled = sweepEnableParam_->getNormalized() >= 0.5;
-    if (!enabled) {
-        display->setSweepEnabled(false);
-        return;
-    }
-
-    display->setSweepEnabled(true);
-
-    float normFreq = static_cast<float>(modFreqParam_->getNormalized());
-    float sweepCenterHz = denormalizeSweepFrequency(normFreq);
-
-    float widthNorm = static_cast<float>(sweepWidthParam_->getNormalized());
-    float widthOctaves = kSweepWidthOctRange.toPlain(widthNorm);
-
-    float intensityNorm = static_cast<float>(sweepIntensityParam_->getNormalized());
-    float intensity = kSweepIntensityRange.toPlain(intensityNorm);
-
-    bool smoothFalloff = (sweepFalloffParam_ != nullptr) && sweepFalloffParam_->getNormalized() >= 0.5;
-
-    int numBands = display->getNumBands();
-    std::array<float, 4> intensities{};
-
-    for (int i = 0; i < numBands && i < 4; ++i) {
-        float lowFreq = (i == 0) ? 20.0f : display->getCrossoverFrequency(i - 1);
-        float highFreq = (i == numBands - 1) ? 20000.0f : display->getCrossoverFrequency(i);
-        float bandCenterHz = std::sqrt(lowFreq * highFreq);
-
-        if (smoothFalloff) {
-            intensities[static_cast<size_t>(i)] = calculateGaussianIntensity(
-                bandCenterHz, sweepCenterHz, widthOctaves, intensity);
-        } else {
-            intensities[static_cast<size_t>(i)] = calculateLinearFalloff(
-                bandCenterHz, sweepCenterHz, widthOctaves, intensity);
-        }
-    }
-
-    display->setSweepBandIntensities(intensities, numBands);
-}
-
-void SweepVisualizationController::detachFrom(Steinberg::Vst::Parameter* param) {
-    if (param) {
-        param->removeDependent(this);
-    }
-}
-
-void SweepVisualizationController::releaseParam(Steinberg::Vst::Parameter*& param) {
-    if (param) {
-        param->release();
-        param = nullptr;
-    }
-}
-
-// ==============================================================================
 // CrossoverDragBridge
 // ==============================================================================
 
@@ -722,10 +513,6 @@ void CrossoverDragBridge::onCrossoverChanged(int dividerIndex, float frequencyHz
 
 void CrossoverDragBridge::onBandSelected(int /*bandIndex*/) {
     // No-op: band selection is handled elsewhere
-}
-
-void CrossoverDragBridge::deactivate() {
-    controller_ = nullptr;
 }
 
 } // namespace Disrumpo

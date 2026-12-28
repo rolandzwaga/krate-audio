@@ -5,6 +5,15 @@ All notable changes to Vorago will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.5] - 2026-12-28
+
+### Fixed
+
+- **With two editor windows open, the preset browser opens in the window you clicked** *(shared editor)* — It always opened in the window that was opened last, and once either window was closed it no longer opened in the other one.
+- **With two editor windows open, the Gravity macro shows "inert" in both** — When Resonance Anchor changed, only the window that was opened last updated the knob's tooltip and its label. The other one kept the old text.
+- **Closing one of two editor windows no longer freezes the Gravity display of the other** — Whichever window was closed, the one that stayed open no longer followed Resonance Anchor.
+- **Closing the editor in the middle of a drag ends the edit** *(shared editor)* — The host was never told that the change was over.
+
 ## [1.1.4] - 2026-12-19
 
 ### Fixed

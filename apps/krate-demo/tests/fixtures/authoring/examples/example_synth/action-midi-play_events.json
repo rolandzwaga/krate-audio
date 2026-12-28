@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "example_synth",
+  "pluginVersion": "1.2.0.0",
+  "title": "A short phrase",
+  "targetDurationMs": 4000,
+  "segments": [
+    {
+      "id": "phrase",
+      "title": "A phrase",
+      "purpose": "Play three rising notes.",
+      "documentationReferences": [{ "catalog": "page.main" }],
+      "startTimeMs": 0,
+      "actions": [
+        {
+          "type": "midi",
+          "action": "play_events",
+          "events": [
+            { "timeMs": 0, "type": "noteOn", "note": 60, "velocity": 100 },
+            { "timeMs": 400, "type": "noteOff", "note": 60 },
+            { "timeMs": 500, "type": "noteOn", "note": 64, "velocity": 100 },
+            { "timeMs": 900, "type": "noteOff", "note": 64 },
+            { "timeMs": 1000, "type": "noteOn", "note": 67, "velocity": 100 },
+            { "timeMs": 1600, "type": "noteOff", "note": 67, "velocity": 64 }
+          ]
+        },
+        { "type": "wait", "durationMs": 4000 }
+      ],
+      "narrationSegmentId": "phrase_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "phrase_voice",
+      "demoSegmentId": "phrase",
+      "text": "A short rising phrase on the default sound.",
+      "estimatedDurationMs": 2500,
+      "references": [{ "manual": "the-main-page" }]
+    }
+  ]
+}

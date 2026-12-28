@@ -17,7 +17,7 @@
 // no Windows test could see, since a headless test frame has no platform menu
 // at all.
 //
-// Rule: in plugins/*/src, every member call `->popup(` / `.popup(` passes a
+// Rule: in plugins/*/src and apps/krate-demo/fixture-plugin/src, every member call `->popup(` / `.popup(` passes a
 // callback: COptionMenu::popup(frame, where, callback) takes 3 arguments and
 // popup(callback) takes 1, so a call with 0 or 2 arguments is a violation.
 //
@@ -29,10 +29,12 @@
 // =============================================================================
 
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 
 const REPO_ROOT = path.resolve(__dirname, '..');
-const PLUGINS_DIR = path.join(REPO_ROOT, 'plugins');
+// The Krate Demo fixture plugin (specs/krate-demo-phase3, FR-084): VSTGUI editor code outside plugins/.
+const FIXTURE_SRC = path.join('apps', 'krate-demo', 'fixture-plugin', 'src');
 
 function sourcesUnder(dir) {
   const out = [];
@@ -89,11 +91,18 @@ function lintText(text) {
   return problems;
 }
 
-function main() {
-  const files = fs
-    .readdirSync(PLUGINS_DIR, { withFileTypes: true })
+/// The sources the rule covers under a repository root.
+function sourceFiles(root) {
+  const pluginsDir = path.join(root, 'plugins');
+  return fs
+    .readdirSync(pluginsDir, { withFileTypes: true })
     .filter((e) => e.isDirectory())
-    .flatMap((e) => sourcesUnder(path.join(PLUGINS_DIR, e.name, 'src')));
+    .flatMap((e) => sourcesUnder(path.join(pluginsDir, e.name, 'src')))
+    .concat(sourcesUnder(path.join(root, FIXTURE_SRC)));
+}
+
+function main() {
+  const files = sourceFiles(REPO_ROOT);
   let failures = 0;
   for (const file of files) {
     for (const p of lintText(fs.readFileSync(file, 'utf8'))) {
@@ -130,11 +139,27 @@ function selfTest() {
       console.error(`self-test FAILED: ${name}: expected ${expected} violation(s), got ${got}`);
     }
   }
+  // The Krate Demo fixture plugin's sources are scanned too (FR-084): a violation there must fail.
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'lint-option-menu-popup-'));
+  try {
+    fs.mkdirSync(path.join(tmp, 'plugins'));
+    const fixtureSrc = path.join(tmp, FIXTURE_SRC);
+    fs.mkdirSync(fixtureSrc, { recursive: true });
+    fs.writeFileSync(path.join(fixtureSrc, 'fixture_popup.cpp'), 'void f() { menu->popup(frame, where); }\n');
+    const got = sourceFiles(tmp).reduce((n, f) => n + lintText(fs.readFileSync(f, 'utf8')).length, 0);
+    if (got !== 1) {
+      failed++;
+      console.error(`self-test FAILED: a popup without a callback under ${FIXTURE_SRC}: expected 1 violation(s), got ${got}`);
+    }
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+  const total = cases.length + 1;
   if (failed > 0) {
-    console.error(`lint-option-menu-popup --self-test: ${failed} of ${cases.length} case(s) failed`);
+    console.error(`lint-option-menu-popup --self-test: ${failed} of ${total} case(s) failed`);
     process.exit(1);
   }
-  console.log(`lint-option-menu-popup --self-test: OK - ${cases.length} cases`);
+  console.log(`lint-option-menu-popup --self-test: OK - ${total} cases`);
 }
 
 try {

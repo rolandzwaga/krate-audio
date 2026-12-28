@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "plugin": "seraphis",
+  "bundle": "build/krate-demo-probes/VST3/Release/Seraphis.vst3",
+  "host": "build/krate-demo-probes/bin/Release/krate_demo_host.exe",
+  "sidecar": "plugins/seraphis/demo/metadata.json",
+  "runConfiguration": "specs/krate-demo-phase18/evidence/projects/seraphis/run-configuration.json",
+  "manual": { "file": "specs/krate-demo-phase18/evidence/projects/seraphis/manual.html",
+              "url": "https://krateaudio.com/seraphis/manual.html" },
+  "demoFile": "specs/krate-demo/trials/2026-12-27-seraphis-phase16-1/rounds/1/demo.json",
+  "trialRecord": "specs/krate-demo/trials/2026-12-27-seraphis-phase16-1",
+  "segmentEdit": { "segmentId": "bloom", "actionIndex": 3, "member": "value", "value": 0.7 },
+  "narrationEdit": { "narrationId": "closing_voice",
+                     "text": "Bloom, the Aether mix and a little shimmer, together in one calm phrase. That is Seraphis." }
+}

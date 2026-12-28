@@ -1,0 +1,12 @@
+Filters: "KrateDemoHost_RealtimePacingBound"
+Randomness seeded to: 1291153027
+P5-01-RESULT {"bars":{"blocks":11250,"lastBlockLatenessMs":50.0,"maxLatenessMs":50.0,"medianLatenessMs":1.0,"p99LatenessMs":20.0,"skippedBlocks":0},"blockSize":256,"blocks":11250,"case":"KrateDemoHost_RealtimePacingBound","droppedLogRecords":0,"lastBlockLatenessMs":2.310734,"lastBlockLatenessNs":2310734,"lateBlocks":149,"maxLatenessMs":19.7989,"maxLatenessNs":19798900,"medianLatenessMs":0.347217,"medianLatenessNs":347217,"p99LatenessMs":6.7408339999999995,"p99LatenessNs":6740834,"pacing":"realtime","pass":true,"reached":true,"sampleRate":48000,"seconds":60,"skippedBlocks":0,"transportMismatches":0}
+===============================================================================
+All tests passed (22 assertions in 1 test case)
+
+Filters: "KrateDemoHost_RealtimePacingWithControllers"
+Randomness seeded to: 1541348967
+P5-01-RESULT {"bars":{"blocks":11250,"lastBlockLatenessMs":50.0,"maxLatenessMs":50.0,"medianLatenessMs":1.0,"p99LatenessMs":20.0,"skippedBlocks":0},"blockSize":256,"blocks":11250,"case":"KrateDemoHost_RealtimePacingWithControllers","droppedLogRecords":0,"lastBlockLatenessMs":0.508234,"lastBlockLatenessNs":508234,"lateBlocks":133,"maxLatenessMs":20.095233999999998,"maxLatenessNs":20095234,"medianLatenessMs":0.357817,"medianLatenessNs":357817,"p99LatenessMs":6.142799999999999,"p99LatenessNs":6142800,"pacing":"realtime","pass":true,"reached":true,"sampleRate":48000,"schedule":{"accepted":11250,"applied":11250,"dropped":0},"seconds":60,"skippedBlocks":0,"transportMismatches":0}
+===============================================================================
+All tests passed (24 assertions in 1 test case)
+

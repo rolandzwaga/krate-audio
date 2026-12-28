@@ -21,20 +21,16 @@ The single most common source of crashes in VST3 plugins.
 
 ### IDependent Lifecycle
 
-When reviewing `IDependent`-based controllers (VisibilityController, etc.):
+UI code that follows a parameter uses `window.watch(...)` of `Krate::Plugins::EditorWindows` (`plugins/shared/src/ui/editor_windows.h`): it registers, and stops and releases the watcher when its window closes. A hand-made watcher that the controller keeps is a finding (rule W2 of `tools/lint-plugin-editor-windows.js`).
 
-1. **Constructor**: `addDependent(this)` called? `addRef()` on watched parameter?
+For parameter logic that runs once for all windows (`Krate::Plugins::ParameterLogic`, given to `windows_.keepWhileOpen(...)`) or a controller that is itself a dependent:
+
+1. **Registration**: `addDependent(this)` called? A reference held on the watched parameter?
 2. **deactivate()**: Does `removeDependent(this)` happen HERE (not in destructor)?
-3. **update()**: Checks `isActive_` before accessing any views?
-4. **willClose()**: Deactivates ALL controllers BEFORE nulling editor pointer BEFORE destroying them?
-5. **Race condition**: If constructor calls `deferUpdate()`, can editor close before it fires?
+3. **update()**: Nothing delivered after `deactivate()`, also not an update that was queued before with `deferUpdate()`?
+4. **Pairing**: Registered in `firstOpen` and removed in `lastClose`, so that the first of two windows to close does not stop it for the other?
 
-**willClose() Order of Operations (MUST be this order):**
-```
-Phase 1: deactivate() all controllers     → stops receiving updates
-Phase 2: activeEditor_ = nullptr          → in-flight updates return early
-Phase 3: destroy controllers (= nullptr)  → safe destruction
-```
+The order of a close is that of `EditorWindows::willClose` (`vst-guide` skill, `THREAD-SAFETY.md`); a controller that does part of it by hand is a finding.
 
 ### CViewContainer Child Destruction
 
@@ -102,25 +98,32 @@ Missing the `getInfo().defaultNormalizedValue` assignment means "Reset to Defaul
 
 ## 3. Editor Lifecycle
 
-### didOpen() / willClose() Symmetry
+### Every Editor Window on Its Own
 
-Everything created in `didOpen()` must be cleaned up in `willClose()`:
-- Visibility controllers created → deactivated and destroyed
-- View pointers cached → nulled
-- Listeners registered → unregistered (if the view outlives the editor)
+A host may open two editor windows of one instance. `didOpen()`, `willClose()` and `terminate()` of the controller forward to `windows_` (`Krate::Plugins::EditorWindows<EditorViews>`), and what belongs to one window lives in that window's `EditorViews`:
+
+| Pattern | Verdict | Why |
+|---------|---------|-----|
+| A view, frame or editor pointer as a controller member | CRITICAL | The second window takes it over; any close leaves the other window without it, or with a dangling pointer |
+| A timer stopped, a gate closed or a counter reset at every close | WARNING | The window that stays open freezes. Use `tick`, `firstOpen` and `lastClose` |
+| A lambda in a view that captures a `Window` or a view pointer | CRITICAL | VSTGUI may call it after `willClose`. Capture `window.ref()` |
+| `newest()` or `newestEditor()` to decide where a click or a parameter goes | WARNING | The wrong window. A click has its own window (`of(editor)`, `windowOf(control)`); a parameter goes to all of them |
+| Data taken by the first window that asks for it | WARNING | The other window never gets it. Take it in `tick`, show it in `tickWindow` |
+| A mutable `static` in UI code | WARNING | Two instances share it |
+
+`tools/lint-plugin-editor-windows.js` finds the member pointers, the members changed in `willClose`, the statics and `newest()`. The rest needs the reviewer and the probe (`tests/test_helpers/editor_windows_probe.h`): see Pitfall 11 of the `vst-guide` skill.
 
 ### View Pointer Safety Inside UIViewSwitchContainer
 
-Views inside `UIViewSwitchContainer` templates are destroyed and recreated on every template switch. Cached pointers to these views WILL dangle.
+Views inside `UIViewSwitchContainer` templates are destroyed and recreated on every template switch. A raw pointer to such a view WILL dangle.
 
 **Required pattern:**
 ```cpp
-// Wire a removal callback to null the pointer
-indicator->setRemovedCallback([this, idx]() { indicators_[idx] = nullptr; });
-indicators_[idx] = indicator;
+// EditorViews holds: std::array<Krate::Plugins::ViewSlot<ModRingIndicator>, kNumRings> indicators;
+windows_.of(editor)->indicators[idx] = indicator;  // null again when VSTGUI deletes the view
 ```
 
-**Review action:** For every cached view pointer (`someView_` member in controller), determine if the view lives inside a `UIViewSwitchContainer`. If yes, verify there's a removal callback.
+**Review action:** Every cached view pointer is a `ViewSlot` in the window's `EditorViews`, wherever the view lives, and is tested before use.
 
 ---
 

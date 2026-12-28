@@ -167,7 +167,7 @@ void DynamicNodeSelector::drawRect(VSTGUI::CDrawContext* context, const VSTGUI::
         context->drawRect(segRect, VSTGUI::kDrawFilled);
 
         // Draw segment label (A, B, C, D)
-        static const char* nodeLabels[] = {"A", "B", "C", "D"};
+        static const char* const nodeLabels[] = {"A", "B", "C", "D"};
         context->setFontColor(VSTGUI::CColor{0xFF, 0xFF, 0xFF, 0xFF});  // White text
         if (getFont()) {
             context->setFont(getFont());
@@ -252,7 +252,7 @@ void DynamicNodeSelector::rebuildSegments(int activeCount)
     removeAllSegments();
 
     // Add segments for active nodes
-    static const char* nodeNames[] = {"A", "B", "C", "D"};
+    static const char* const nodeNames[] = {"A", "B", "C", "D"};
 
     for (int i = 0; i < activeCount; ++i) {
         Segment segment;

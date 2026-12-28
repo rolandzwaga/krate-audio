@@ -188,6 +188,11 @@ function pluginFlagsFor(file) {
         flags.push('-I tools', '-I tests/test_helpers');
         flags.push('-DKRATE_DSP_TESTS_DIR=\\"/tmp\\"', '-DPROFUNDUM_PRESETS_DIR=\\"/tmp\\"');
     }
+    // Krate Demo Phase 2 (FR-068): shared_tests defines the wire-schema directory for
+    // test_presentation_contract.cpp; same token-only rule as the directory macros above.
+    if (file.startsWith('plugins/shared/tests/')) {
+        flags.push('-DKRATE_PRESENTATION_WIRE_DIR=\\"/tmp\\"');
+    }
     return flags;
 }
 
@@ -283,6 +288,10 @@ function isCheckable(f) {
     if (!/\.(cpp|cc)$/.test(f)) return false;
     if (f.startsWith('extern/')) return false;
     if (f.startsWith('build')) return false;
+    // Krate Demo is Windows-only (host, fixture plugin, Presentation API build): no GCC / Linux / macOS leg exists.
+    if (f.startsWith('apps/krate-demo/')) return false;
+    // Its two-window check program too: CMake builds it on Windows only (user, 2026-12-28).
+    if (f === 'tools/two_window_check.cpp') return false;
     return fs.existsSync(path.join(ROOT, f));
 }
 

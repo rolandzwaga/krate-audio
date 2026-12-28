@@ -1,0 +1,98 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "example_synth",
+  "pluginVersion": "1.2.0.0",
+  "title": "The filter and the oscillator",
+  "targetDurationMs": 22000,
+  "demoType": "short_feature_walkthrough",
+  "segments": [
+    {
+      "id": "opening",
+      "title": "The default sound",
+      "purpose": "Set the scene: a chord on the default sound, the baseline the next segments change.",
+      "documentationReferences": [{ "catalog": "page.main" }, { "manual": "the-main-page" }],
+      "startTimeMs": 0,
+      "actions": [
+        { "type": "midi", "action": "play_pattern", "patternId": "pattern.chord_stab" },
+        { "type": "wait", "durationMs": 3500 }
+      ],
+      "narrationSegmentId": "opening_voice"
+    },
+    {
+      "id": "filter",
+      "title": "The filter",
+      "purpose": "Hold a low note with the cutoff low, then open the cutoff under the same note.",
+      "documentationReferences": [{ "catalog": "feature.filter" }, { "manual": "filter" }],
+      "startTimeMs": 4000,
+      "featureIds": ["feature.filter"],
+      "actions": [
+        { "type": "set_parameter", "parameterId": "filter.cutoff", "value": 0.3 },
+        { "type": "wait", "durationMs": 100 },
+        { "type": "midi", "action": "play_note", "note": 48, "velocity": 100, "durationMs": 4000 },
+        { "type": "wait", "durationMs": 1000 },
+        { "type": "set_parameter", "parameterId": "filter.cutoff", "value": 0.8, "rampDurationMs": 2000 },
+        { "type": "wait", "durationMs": 5400 }
+      ],
+      "narrationSegmentId": "filter_voice"
+    },
+    {
+      "id": "oscillator",
+      "title": "The oscillator",
+      "purpose": "Play a note on the sine wave, then the same note on the saw wave.",
+      "documentationReferences": [{ "catalog": "feature.oscillator" }, { "manual": "oscillator" }],
+      "startTimeMs": 11000,
+      "featureIds": ["feature.oscillator"],
+      "actions": [
+        { "type": "midi", "action": "play_note", "note": 48, "velocity": 100, "durationMs": 1500 },
+        { "type": "wait", "durationMs": 2000 },
+        { "type": "set_parameter", "parameterId": "osc.wave", "value": 0.6666666666666666 },
+        { "type": "wait", "durationMs": 100 },
+        { "type": "midi", "action": "play_note", "note": 48, "velocity": 100, "durationMs": 1500 },
+        { "type": "wait", "durationMs": 4000 }
+      ],
+      "narrationSegmentId": "oscillator_voice"
+    },
+    {
+      "id": "closing",
+      "title": "Back to the start",
+      "purpose": "Return to the default sound and play the opening chord again.",
+      "documentationReferences": [{ "catalog": "pattern.chord_stab" }],
+      "startTimeMs": 18000,
+      "actions": [
+        { "type": "midi", "action": "play_pattern", "patternId": "pattern.chord_stab" },
+        { "type": "wait", "durationMs": 3500 }
+      ],
+      "narrationSegmentId": "closing_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "opening_voice",
+      "demoSegmentId": "opening",
+      "text": "This is the default sound: one short chord.",
+      "estimatedDurationMs": 3000,
+      "references": [{ "catalog": "page.main" }, { "manual": "the-main-page" }]
+    },
+    {
+      "id": "filter_voice",
+      "demoSegmentId": "filter",
+      "text": "With the cutoff low the note sounds dark. As the cutoff opens, the highs come back and the note brightens; its pitch stays the same.",
+      "estimatedDurationMs": 6000,
+      "references": [{ "catalog": "filter.cutoff" }, { "manual": "filter" }]
+    },
+    {
+      "id": "oscillator_voice",
+      "demoSegmentId": "oscillator",
+      "text": "First the sine wave, then the saw wave on the same note: the pitch stays, the tone changes.",
+      "estimatedDurationMs": 5000,
+      "references": [{ "catalog": "osc.wave" }, { "manual": "oscillator" }]
+    },
+    {
+      "id": "closing_voice",
+      "demoSegmentId": "closing",
+      "text": "Back to the default sound: the same chord as at the start.",
+      "estimatedDurationMs": 3000,
+      "references": [{ "catalog": "pattern.chord_stab" }]
+    }
+  ]
+}

@@ -1,0 +1,317 @@
+{
+  "schemaVersion": 1,
+  "tool": {
+    "name": "krate-demo",
+    "version": "0.1.0"
+  },
+  "createdAt": "time-of-the-run",
+  "plugin": {
+    "module": "folder-of-the-run"
+  },
+  "artifacts": [
+    {
+      "kind": "demo-file",
+      "path": "demo.json",
+      "sha256": "d2f81b0453bca537175bd83e6cf59f062f3c04e01344c779c9f00b743ea23935",
+      "bytes": 1209,
+      "recordedAt": "time-of-the-run",
+      "recordedBy": {
+        "name": "krate-demo",
+        "version": "0.1.0"
+      },
+      "formatVersion": null,
+      "inputs": []
+    },
+    {
+      "kind": "plugin-metadata",
+      "path": "metadata/plugin-metadata.json",
+      "sha256": "hash-of-a-generated-file",
+      "bytes": "size-of-a-file-that-varies",
+      "recordedAt": "time-of-the-run",
+      "recordedBy": {
+        "name": "krate-demo",
+        "version": "0.1.0"
+      },
+      "formatVersion": 1,
+      "inputs": [
+        {
+          "kind": "plugin-build",
+          "sha256": "hash-of-a-generated-file"
+        }
+      ]
+    },
+    {
+      "kind": "plugin-build",
+      "path": "metadata/plugin-build.json",
+      "sha256": "hash-of-a-generated-file",
+      "bytes": "size-of-a-file-that-varies",
+      "recordedAt": "time-of-the-run",
+      "recordedBy": {
+        "name": "krate-demo",
+        "version": "0.1.0"
+      },
+      "formatVersion": 1,
+      "inputs": []
+    },
+    {
+      "kind": "validation-report",
+      "path": "validation/validation-report.json",
+      "sha256": "hash-of-a-generated-file",
+      "bytes": "size-of-a-file-that-varies",
+      "recordedAt": "time-of-the-run",
+      "recordedBy": {
+        "name": "krate-demo",
+        "version": "0.1.0"
+      },
+      "formatVersion": null,
+      "inputs": [
+        {
+          "kind": "demo-file",
+          "sha256": "d2f81b0453bca537175bd83e6cf59f062f3c04e01344c779c9f00b743ea23935"
+        },
+        {
+          "kind": "plugin-metadata",
+          "sha256": "hash-of-a-generated-file"
+        },
+        {
+          "kind": "plugin-build",
+          "sha256": "hash-of-a-generated-file"
+        }
+      ]
+    },
+    {
+      "kind": "execution-log",
+      "key": "bright",
+      "path": "execution/segments/bright/execution-log.json",
+      "sha256": "hash-of-a-generated-file",
+      "bytes": "size-of-a-file-that-varies",
+      "recordedAt": "time-of-the-run",
+      "recordedBy": {
+        "name": "krate-demo",
+        "version": "0.1.0"
+      },
+      "formatVersion": null,
+      "inputs": [
+        {
+          "kind": "demo-file",
+          "part": "segment-replay:bright",
+          "fingerprint": "21c96003863b6c116346d77ada9b358f30695632c927c95c08bf489753eb906a",
+          "demoFileSha256": "d2f81b0453bca537175bd83e6cf59f062f3c04e01344c779c9f00b743ea23935"
+        },
+        {
+          "kind": "plugin-metadata",
+          "part": "replay-map",
+          "fingerprint": "c20fa7f90ec99cf69e726c63ed41d93e5a54cd4fd8589e09171c33d8d6022d6c",
+          "snapshotSha256": "hash-of-a-generated-file"
+        },
+        {
+          "kind": "plugin-build",
+          "sha256": "hash-of-a-generated-file"
+        }
+      ],
+      "gatedBy": "hash-of-a-generated-file"
+    },
+    {
+      "kind": "execution-log",
+      "key": "dark",
+      "path": "execution/segments/dark/execution-log.json",
+      "sha256": "hash-of-a-generated-file",
+      "bytes": "size-of-a-file-that-varies",
+      "recordedAt": "time-of-the-run",
+      "recordedBy": {
+        "name": "krate-demo",
+        "version": "0.1.0"
+      },
+      "formatVersion": null,
+      "inputs": [
+        {
+          "kind": "demo-file",
+          "part": "segment-replay:dark",
+          "fingerprint": "509ff93c218db332a75c9b762638e35c62171b715a71dea89f2e1e51c40d10a4",
+          "demoFileSha256": "d2f81b0453bca537175bd83e6cf59f062f3c04e01344c779c9f00b743ea23935"
+        },
+        {
+          "kind": "plugin-metadata",
+          "part": "replay-map",
+          "fingerprint": "c20fa7f90ec99cf69e726c63ed41d93e5a54cd4fd8589e09171c33d8d6022d6c",
+          "snapshotSha256": "hash-of-a-generated-file"
+        },
+        {
+          "kind": "plugin-build",
+          "sha256": "hash-of-a-generated-file"
+        }
+      ],
+      "gatedBy": "hash-of-a-generated-file"
+    },
+    {
+      "kind": "screen-recording",
+      "key": "bright",
+      "path": "media/segments/bright/screen-recording.mkv",
+      "sha256": "87341947ac190f6de1443d2985547e5a9fbc19a339d432efbc686e0107dfe05d",
+      "bytes": 21,
+      "recordedAt": "time-of-the-run",
+      "recordedBy": {
+        "name": "krate-demo",
+        "version": "0.1.0"
+      },
+      "formatVersion": null,
+      "inputs": [
+        {
+          "kind": "demo-file",
+          "part": "segment-replay:bright",
+          "fingerprint": "21c96003863b6c116346d77ada9b358f30695632c927c95c08bf489753eb906a",
+          "demoFileSha256": "d2f81b0453bca537175bd83e6cf59f062f3c04e01344c779c9f00b743ea23935"
+        },
+        {
+          "kind": "plugin-metadata",
+          "part": "replay-map",
+          "fingerprint": "c20fa7f90ec99cf69e726c63ed41d93e5a54cd4fd8589e09171c33d8d6022d6c",
+          "snapshotSha256": "hash-of-a-generated-file"
+        },
+        {
+          "kind": "plugin-build",
+          "sha256": "hash-of-a-generated-file"
+        }
+      ],
+      "gatedBy": "hash-of-a-generated-file"
+    },
+    {
+      "kind": "screen-recording",
+      "key": "dark",
+      "path": "media/segments/dark/screen-recording.mkv",
+      "sha256": "318b81a00149ab58dc1d1ee6882de13878ee980785d46f2ccf86def25e05deb2",
+      "bytes": 19,
+      "recordedAt": "time-of-the-run",
+      "recordedBy": {
+        "name": "krate-demo",
+        "version": "0.1.0"
+      },
+      "formatVersion": null,
+      "inputs": [
+        {
+          "kind": "demo-file",
+          "part": "segment-replay:dark",
+          "fingerprint": "509ff93c218db332a75c9b762638e35c62171b715a71dea89f2e1e51c40d10a4",
+          "demoFileSha256": "d2f81b0453bca537175bd83e6cf59f062f3c04e01344c779c9f00b743ea23935"
+        },
+        {
+          "kind": "plugin-metadata",
+          "part": "replay-map",
+          "fingerprint": "c20fa7f90ec99cf69e726c63ed41d93e5a54cd4fd8589e09171c33d8d6022d6c",
+          "snapshotSha256": "hash-of-a-generated-file"
+        },
+        {
+          "kind": "plugin-build",
+          "sha256": "hash-of-a-generated-file"
+        }
+      ],
+      "gatedBy": "hash-of-a-generated-file"
+    },
+    {
+      "kind": "plugin-audio",
+      "key": "bright",
+      "path": "media/segments/bright/plugin-audio.wav",
+      "sha256": "hash-of-a-generated-file",
+      "bytes": 1075258,
+      "recordedAt": "time-of-the-run",
+      "recordedBy": {
+        "name": "krate-demo",
+        "version": "0.1.0"
+      },
+      "formatVersion": null,
+      "inputs": [
+        {
+          "kind": "demo-file",
+          "part": "segment-replay:bright",
+          "fingerprint": "21c96003863b6c116346d77ada9b358f30695632c927c95c08bf489753eb906a",
+          "demoFileSha256": "d2f81b0453bca537175bd83e6cf59f062f3c04e01344c779c9f00b743ea23935"
+        },
+        {
+          "kind": "plugin-metadata",
+          "part": "replay-map",
+          "fingerprint": "c20fa7f90ec99cf69e726c63ed41d93e5a54cd4fd8589e09171c33d8d6022d6c",
+          "snapshotSha256": "hash-of-a-generated-file"
+        },
+        {
+          "kind": "plugin-build",
+          "sha256": "hash-of-a-generated-file"
+        }
+      ],
+      "gatedBy": "hash-of-a-generated-file"
+    },
+    {
+      "kind": "plugin-audio",
+      "key": "dark",
+      "path": "media/segments/dark/plugin-audio.wav",
+      "sha256": "hash-of-a-generated-file",
+      "bytes": 1305658,
+      "recordedAt": "time-of-the-run",
+      "recordedBy": {
+        "name": "krate-demo",
+        "version": "0.1.0"
+      },
+      "formatVersion": null,
+      "inputs": [
+        {
+          "kind": "demo-file",
+          "part": "segment-replay:dark",
+          "fingerprint": "509ff93c218db332a75c9b762638e35c62171b715a71dea89f2e1e51c40d10a4",
+          "demoFileSha256": "d2f81b0453bca537175bd83e6cf59f062f3c04e01344c779c9f00b743ea23935"
+        },
+        {
+          "kind": "plugin-metadata",
+          "part": "replay-map",
+          "fingerprint": "c20fa7f90ec99cf69e726c63ed41d93e5a54cd4fd8589e09171c33d8d6022d6c",
+          "snapshotSha256": "hash-of-a-generated-file"
+        },
+        {
+          "kind": "plugin-build",
+          "sha256": "hash-of-a-generated-file"
+        }
+      ],
+      "gatedBy": "hash-of-a-generated-file"
+    },
+    {
+      "kind": "voice-audio",
+      "key": "bright_voice",
+      "path": "voice/bright_voice.wav",
+      "sha256": "hash-of-a-generated-file",
+      "bytes": 211258,
+      "recordedAt": "time-of-the-run",
+      "recordedBy": {
+        "name": "krate-demo",
+        "version": "0.1.0"
+      },
+      "formatVersion": null,
+      "inputs": [
+        {
+          "kind": "demo-file",
+          "part": "narration-text:bright_voice",
+          "fingerprint": "926a52154a4b2afaf97a0fada4f5cc4917a5c5a83e78c4ba82ecaf3be95ae2da",
+          "demoFileSha256": "d2f81b0453bca537175bd83e6cf59f062f3c04e01344c779c9f00b743ea23935"
+        }
+      ]
+    },
+    {
+      "kind": "voice-audio",
+      "key": "dark_voice",
+      "path": "voice/dark_voice.wav",
+      "sha256": "hash-of-a-generated-file",
+      "bytes": 499258,
+      "recordedAt": "time-of-the-run",
+      "recordedBy": {
+        "name": "krate-demo",
+        "version": "0.1.0"
+      },
+      "formatVersion": null,
+      "inputs": [
+        {
+          "kind": "demo-file",
+          "part": "narration-text:dark_voice",
+          "fingerprint": "4bf26d6662088fa45ec132c60c55264135fe762a0e3c26c4feac03b4dce6f5c8",
+          "demoFileSha256": "d2f81b0453bca537175bd83e6cf59f062f3c04e01344c779c9f00b743ea23935"
+        }
+      ]
+    }
+  ]
+}

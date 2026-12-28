@@ -1,0 +1,63 @@
+$ git clone --shared --no-checkout F:/projects/iterum F:/tmp/krate-demo-phase13/base
+Cloning into 'F:/tmp/krate-demo-phase13/base'...
+done.
+$ git -C F:/tmp/krate-demo-phase13/base checkout --detach 7c92c2aeec4136b05fb9b148c6cefb29d1102e47
+HEAD is now at 7c92c2aee docs(krate-demo): phase 16 build record and trial started
+$ git -C F:/tmp/krate-demo-phase13/base submodule init
+Submodule 'extern/vst3sdk' (https://github.com/steinbergmedia/vst3sdk.git) registered for path 'extern/vst3sdk'
+$ git -C F:/tmp/krate-demo-phase13/base config submodule.extern/vst3sdk.url file:///F:/projects/iterum/extern/vst3sdk
+$ git -C F:/tmp/krate-demo-phase13/base -c protocol.file.allow=always submodule update
+Submodule path 'extern/vst3sdk': checked out '3cdf9ca5d1f5b1b21e0a86832aa4abe55607bd96'
+Cloning into 'F:/tmp/krate-demo-phase13/base/extern/vst3sdk'...
+$ git -C F:/tmp/krate-demo-phase13/base/extern/vst3sdk submodule init
+Submodule 'base' (file:///F:/projects/iterum/extern/vst3_base) registered for path 'base'
+Submodule 'cmake' (file:///F:/projects/iterum/extern/vst3_cmake) registered for path 'cmake'
+Submodule 'doc' (file:///F:/projects/iterum/extern/vst3_doc) registered for path 'doc'
+Submodule 'pluginterfaces' (file:///F:/projects/iterum/extern/vst3_pluginterfaces) registered for path 'pluginterfaces'
+Submodule 'public.sdk' (file:///F:/projects/iterum/extern/vst3_public_sdk) registered for path 'public.sdk'
+Submodule 'tutorials' (file:///F:/projects/iterum/extern/vst3_tutorials) registered for path 'tutorials'
+Submodule 'vstgui4' (file:///F:/projects/iterum/extern/vstgui) registered for path 'vstgui4'
+$ git -C F:/tmp/krate-demo-phase13/base/extern/vst3sdk config submodule.base.url file:///F:/projects/iterum/extern/vst3sdk/base
+$ git -C F:/tmp/krate-demo-phase13/base/extern/vst3sdk config submodule.cmake.url file:///F:/projects/iterum/extern/vst3sdk/cmake
+$ git -C F:/tmp/krate-demo-phase13/base/extern/vst3sdk config submodule.doc.url file:///F:/projects/iterum/extern/vst3sdk/doc
+$ git -C F:/tmp/krate-demo-phase13/base/extern/vst3sdk config submodule.pluginterfaces.url file:///F:/projects/iterum/extern/vst3sdk/pluginterfaces
+$ git -C F:/tmp/krate-demo-phase13/base/extern/vst3sdk config submodule.public.sdk.url file:///F:/projects/iterum/extern/vst3sdk/public.sdk
+$ git -C F:/tmp/krate-demo-phase13/base/extern/vst3sdk config submodule.tutorials.url file:///F:/projects/iterum/extern/vst3sdk/tutorials
+$ git -C F:/tmp/krate-demo-phase13/base/extern/vst3sdk config submodule.vstgui4.url file:///F:/projects/iterum/extern/vst3sdk/vstgui4
+$ git -C F:/tmp/krate-demo-phase13/base/extern/vst3sdk -c protocol.file.allow=always submodule update
+Submodule path 'base': checked out 'fcf9da0bd27a16f7f03773a3a39822f28f5c8477'
+Submodule path 'cmake': checked out '054c9143cbb8d47fc4694e473f2ee3b4d951a8f5'
+Submodule path 'doc': checked out '8bfca19d3b76a61d093951ba9297047f544caea1'
+Submodule path 'pluginterfaces': checked out '4f547e8e102b47de4a8b8aaf343c73b700786372'
+Submodule path 'public.sdk': checked out '586dc5e6c8012c3e4b01c79389375cbe96bdb1da'
+Submodule path 'tutorials': checked out '33b73dfbb87f3fde3bce8c0a10cae934dc66ad34'
+Submodule path 'vstgui4': checked out '5db272256172557818b6158cf0bb2c4410bddb25'
+Cloning into 'F:/tmp/krate-demo-phase13/base/extern/vst3sdk/base'...
+Cloning into 'F:/tmp/krate-demo-phase13/base/extern/vst3sdk/cmake'...
+Cloning into 'F:/tmp/krate-demo-phase13/base/extern/vst3sdk/doc'...
+Cloning into 'F:/tmp/krate-demo-phase13/base/extern/vst3sdk/pluginterfaces'...
+Cloning into 'F:/tmp/krate-demo-phase13/base/extern/vst3sdk/public.sdk'...
+Cloning into 'F:/tmp/krate-demo-phase13/base/extern/vst3sdk/tutorials'...
+Cloning into 'F:/tmp/krate-demo-phase13/base/extern/vst3sdk/vstgui4'...
+$ git -C F:/tmp/krate-demo-phase13/base/extern/vst3sdk submodule status
+ fcf9da0bd27a16f7f03773a3a39822f28f5c8477 base (v3.7.3_build_20-11-gfcf9da0)
+ 054c9143cbb8d47fc4694e473f2ee3b4d951a8f5 cmake (v3.7.3_build_20-13-g054c914)
+ 8bfca19d3b76a61d093951ba9297047f544caea1 doc (v3.7.3_build_20-14-g8bfca19d3)
+ 4f547e8e102b47de4a8b8aaf343c73b700786372 pluginterfaces (v3.7.3_build_20-13-g4f547e8)
+ 586dc5e6c8012c3e4b01c79389375cbe96bdb1da public.sdk (v3.7.3_build_20-15-g586dc5e)
+ 33b73dfbb87f3fde3bce8c0a10cae934dc66ad34 tutorials (heads/main)
+ 5db272256172557818b6158cf0bb2c4410bddb25 vstgui4 (vstgui4_10-1204-g5db27225)
+$ git -C F:/projects/iterum/extern/vst3sdk/base rev-parse HEAD
+fcf9da0bd27a16f7f03773a3a39822f28f5c8477
+$ git -C F:/projects/iterum/extern/vst3sdk/cmake rev-parse HEAD
+054c9143cbb8d47fc4694e473f2ee3b4d951a8f5
+$ git -C F:/projects/iterum/extern/vst3sdk/doc rev-parse HEAD
+8bfca19d3b76a61d093951ba9297047f544caea1
+$ git -C F:/projects/iterum/extern/vst3sdk/pluginterfaces rev-parse HEAD
+4f547e8e102b47de4a8b8aaf343c73b700786372
+$ git -C F:/projects/iterum/extern/vst3sdk/public.sdk rev-parse HEAD
+586dc5e6c8012c3e4b01c79389375cbe96bdb1da
+$ git -C F:/projects/iterum/extern/vst3sdk/tutorials rev-parse HEAD
+33b73dfbb87f3fde3bce8c0a10cae934dc66ad34
+$ git -C F:/projects/iterum/extern/vst3sdk/vstgui4 rev-parse HEAD
+5db272256172557818b6158cf0bb2c4410bddb25

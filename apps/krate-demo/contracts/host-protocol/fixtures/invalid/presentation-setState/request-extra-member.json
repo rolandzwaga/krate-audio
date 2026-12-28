@@ -1,0 +1,22 @@
+{
+  "$target": "request",
+  "$rejectedAt": "/params",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "id": 45,
+  "method": "presentation.setState",
+  "params": {
+    "request": {
+      "changes": [
+        {
+          "elementId": "main.filter_tab",
+          "property": "selected",
+          "value": true
+        }
+      ],
+      "schemaRevision": 1,
+      "schemaGeneration": 1
+    },
+    "windowHandle": 1
+  }
+}

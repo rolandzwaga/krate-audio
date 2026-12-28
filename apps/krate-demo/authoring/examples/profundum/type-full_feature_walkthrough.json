@@ -1,0 +1,1460 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "profundum",
+  "pluginVersion": "1.1.3.1",
+  "title": "Profundum: every feature, page by page",
+  "targetDurationMs": 172600,
+  "demoType": "full_feature_walkthrough",
+  "segments": [
+    {
+      "id": "opening",
+      "title": "The default sound",
+      "purpose": "Establish the opening sound: a short walk through the low octave on the default sound, with no change.",
+      "documentationReferences": [
+        {
+          "catalog": "pattern.low_octave_walk"
+        },
+        {
+          "manual": "introduction"
+        }
+      ],
+      "startTimeMs": 0,
+      "actions": [
+        {
+          "type": "midi",
+          "action": "play_pattern",
+          "patternId": "pattern.low_octave_walk"
+        },
+        {
+          "type": "wait",
+          "durationMs": 7000
+        }
+      ],
+      "narrationSegmentId": "opening_voice"
+    },
+    {
+      "id": "feature_header_controls",
+      "title": "Header Controls",
+      "purpose": "Play the low walk without glide, turn up the GLIDE knob in the header, then play the same walk with glide.",
+      "documentationReferences": [
+        {
+          "catalog": "hint.mono_glide_line"
+        },
+        {
+          "manual": "header-controls"
+        }
+      ],
+      "startTimeMs": 7000,
+      "featureIds": [
+        "feature.header_controls"
+      ],
+      "actions": [
+        {
+          "type": "presentation",
+          "action": "highlight",
+          "elementId": "header.note_portamento",
+          "arguments": {
+            "style": "demo_focus"
+          }
+        },
+        {
+          "type": "wait",
+          "durationMs": 500
+        },
+        {
+          "type": "midi",
+          "action": "play_pattern",
+          "patternId": "pattern.low_octave_walk"
+        },
+        {
+          "type": "wait",
+          "durationMs": 2300
+        },
+        {
+          "type": "set_parameter",
+          "parameterId": "note.portamento",
+          "value": 0.6,
+          "rampDurationMs": 600
+        },
+        {
+          "type": "wait",
+          "durationMs": 1200
+        },
+        {
+          "type": "midi",
+          "action": "play_pattern",
+          "patternId": "pattern.low_octave_walk"
+        },
+        {
+          "type": "wait",
+          "durationMs": 4500
+        }
+      ],
+      "narrationSegmentId": "feature_header_controls_voice"
+    },
+    {
+      "id": "feature_the_mass",
+      "title": "The Mass",
+      "purpose": "Turn Mass from light to heavy under one held low C.",
+      "documentationReferences": [
+        {
+          "catalog": "hint.mass_light_to_heavy"
+        },
+        {
+          "manual": "the-mass"
+        }
+      ],
+      "startTimeMs": 15500,
+      "featureIds": [
+        "feature.the_mass"
+      ],
+      "entry": {
+        "parameters": [
+          {
+            "parameterId": "macro.mass",
+            "value": 0.2
+          }
+        ]
+      },
+      "actions": [
+        {
+          "type": "presentation",
+          "action": "highlight",
+          "elementId": "the_mass.macro_mass",
+          "arguments": {
+            "style": "demo_focus"
+          }
+        },
+        {
+          "type": "wait",
+          "durationMs": 500
+        },
+        {
+          "type": "midi",
+          "action": "play_note",
+          "note": 36,
+          "velocity": 100,
+          "durationMs": 6000
+        },
+        {
+          "type": "wait",
+          "durationMs": 3000
+        },
+        {
+          "type": "set_parameter",
+          "parameterId": "macro.mass",
+          "value": 0.8,
+          "rampDurationMs": 2000
+        },
+        {
+          "type": "wait",
+          "durationMs": 5000
+        }
+      ],
+      "narrationSegmentId": "feature_the_mass_voice"
+    },
+    {
+      "id": "feature_macros",
+      "title": "Macros",
+      "purpose": "Under one held low C, move Dark/Bright toward Bright, then Clean/Violent toward Violent, both from neutral.",
+      "documentationReferences": [
+        {
+          "catalog": "hint.macros_from_neutral"
+        },
+        {
+          "manual": "macros"
+        }
+      ],
+      "startTimeMs": 24000,
+      "featureIds": [
+        "feature.macros"
+      ],
+      "actions": [
+        {
+          "type": "presentation",
+          "action": "highlight",
+          "elementId": "the_mass.macro_dark_bright",
+          "arguments": {
+            "style": "demo_focus"
+          }
+        },
+        {
+          "type": "wait",
+          "durationMs": 500
+        },
+        {
+          "type": "midi",
+          "action": "play_note",
+          "note": 36,
+          "velocity": 100,
+          "durationMs": 7500
+        },
+        {
+          "type": "wait",
+          "durationMs": 2500
+        },
+        {
+          "type": "set_parameter",
+          "parameterId": "macro.dark_bright",
+          "value": 0.9,
+          "rampDurationMs": 1500
+        },
+        {
+          "type": "wait",
+          "durationMs": 2200
+        },
+        {
+          "type": "presentation",
+          "action": "highlight",
+          "elementId": "the_mass.macro_clean_violent",
+          "arguments": {
+            "style": "demo_focus"
+          }
+        },
+        {
+          "type": "wait",
+          "durationMs": 300
+        },
+        {
+          "type": "set_parameter",
+          "parameterId": "macro.clean_violent",
+          "value": 0.8,
+          "rampDurationMs": 1500
+        },
+        {
+          "type": "wait",
+          "durationMs": 4500
+        }
+      ],
+      "narrationSegmentId": "feature_macros_voice"
+    },
+    {
+      "id": "feature_the_anchor",
+      "title": "The Anchor",
+      "purpose": "Hold one low C with Anchor Level at 0 %, then raise Anchor Level to 80 % under it.",
+      "documentationReferences": [
+        {
+          "catalog": "feature.the_anchor"
+        },
+        {
+          "manual": "the-anchor"
+        }
+      ],
+      "startTimeMs": 34000,
+      "featureIds": [
+        "feature.the_anchor"
+      ],
+      "entry": {
+        "parameters": [
+          {
+            "parameterId": "anchor.level",
+            "value": 0
+          }
+        ]
+      },
+      "actions": [
+        {
+          "type": "presentation",
+          "action": "highlight",
+          "elementId": "the_anchor.anchor_level",
+          "arguments": {
+            "style": "demo_focus"
+          }
+        },
+        {
+          "type": "wait",
+          "durationMs": 500
+        },
+        {
+          "type": "midi",
+          "action": "play_note",
+          "note": 36,
+          "velocity": 100,
+          "durationMs": 8000
+        },
+        {
+          "type": "wait",
+          "durationMs": 5500
+        },
+        {
+          "type": "set_parameter",
+          "parameterId": "anchor.level",
+          "value": 0.8,
+          "rampDurationMs": 1500
+        },
+        {
+          "type": "wait",
+          "durationMs": 4500
+        }
+      ],
+      "narrationSegmentId": "feature_the_anchor_voice"
+    },
+    {
+      "id": "feature_bass_morph",
+      "title": "Bass Morph",
+      "purpose": "On the Morph Span preset, move Morph Position from endpoint A to endpoint B under one held low C.",
+      "documentationReferences": [
+        {
+          "catalog": "hint.sweep_the_morph"
+        },
+        {
+          "manual": "bass-morph"
+        }
+      ],
+      "startTimeMs": 44500,
+      "featureIds": [
+        "feature.bass_morph"
+      ],
+      "entry": {
+        "presetId": "preset.harmonic.morph_span",
+        "parameters": [
+          {
+            "parameterId": "macro.morph_position",
+            "value": 0
+          }
+        ]
+      },
+      "actions": [
+        {
+          "type": "presentation",
+          "action": "highlight",
+          "elementId": "bass_morph.macro_morph_position",
+          "arguments": {
+            "style": "demo_focus"
+          }
+        },
+        {
+          "type": "wait",
+          "durationMs": 500
+        },
+        {
+          "type": "midi",
+          "action": "play_note",
+          "note": 36,
+          "velocity": 100,
+          "durationMs": 8000
+        },
+        {
+          "type": "wait",
+          "durationMs": 4000
+        },
+        {
+          "type": "set_parameter",
+          "parameterId": "macro.morph_position",
+          "value": 1,
+          "rampDurationMs": 3000
+        },
+        {
+          "type": "wait",
+          "durationMs": 6000
+        }
+      ],
+      "narrationSegmentId": "feature_bass_morph_voice"
+    },
+    {
+      "id": "feature_core_spectrum",
+      "title": "Core Spectrum",
+      "purpose": "Go to the SECTIONS tab of the Advanced page and lower Depth from round to rich under one held low C.",
+      "documentationReferences": [
+        {
+          "catalog": "core.depth"
+        },
+        {
+          "manual": "core-spectrum"
+        }
+      ],
+      "startTimeMs": 55000,
+      "featureIds": [
+        "feature.core_spectrum"
+      ],
+      "entry": {
+        "parameters": [
+          {
+            "parameterId": "core.depth",
+            "value": 0.9
+          }
+        ]
+      },
+      "actions": [
+        {
+          "type": "select_page",
+          "pageId": "page.sections"
+        },
+        {
+          "type": "wait",
+          "durationMs": 500
+        },
+        {
+          "type": "presentation",
+          "action": "highlight",
+          "elementId": "core_spectrum.core_depth",
+          "arguments": {
+            "style": "demo_focus"
+          }
+        },
+        {
+          "type": "midi",
+          "action": "play_note",
+          "note": 36,
+          "velocity": 100,
+          "durationMs": 8000
+        },
+        {
+          "type": "wait",
+          "durationMs": 4500
+        },
+        {
+          "type": "set_parameter",
+          "parameterId": "core.depth",
+          "value": 0.2,
+          "rampDurationMs": 2000
+        },
+        {
+          "type": "wait",
+          "durationMs": 5500
+        }
+      ],
+      "narrationSegmentId": "feature_core_spectrum_voice"
+    },
+    {
+      "id": "feature_excitation_fold",
+      "title": "Excitation & Fold",
+      "purpose": "Under one held low C, blend in the driven excitation, then raise Harmonic Fold.",
+      "documentationReferences": [
+        {
+          "catalog": "feature.excitation_fold"
+        },
+        {
+          "manual": "excitation-fold"
+        }
+      ],
+      "startTimeMs": 65500,
+      "featureIds": [
+        "feature.excitation_fold"
+      ],
+      "entry": {
+        "pageId": "page.sections"
+      },
+      "actions": [
+        {
+          "type": "presentation",
+          "action": "highlight",
+          "elementId": "excitation_fold.core_excitation_mix",
+          "arguments": {
+            "style": "demo_focus"
+          }
+        },
+        {
+          "type": "wait",
+          "durationMs": 500
+        },
+        {
+          "type": "midi",
+          "action": "play_note",
+          "note": 36,
+          "velocity": 100,
+          "durationMs": 8000
+        },
+        {
+          "type": "wait",
+          "durationMs": 1500
+        },
+        {
+          "type": "set_parameter",
+          "parameterId": "core.excitation_mix",
+          "value": 0.8,
+          "rampDurationMs": 1500
+        },
+        {
+          "type": "wait",
+          "durationMs": 2300
+        },
+        {
+          "type": "presentation",
+          "action": "highlight",
+          "elementId": "excitation_fold.fold_amount",
+          "arguments": {
+            "style": "demo_focus"
+          }
+        },
+        {
+          "type": "wait",
+          "durationMs": 300
+        },
+        {
+          "type": "set_parameter",
+          "parameterId": "fold.amount",
+          "value": 0.6,
+          "rampDurationMs": 2000
+        },
+        {
+          "type": "wait",
+          "durationMs": 5900
+        }
+      ],
+      "narrationSegmentId": "feature_excitation_fold_voice"
+    },
+    {
+      "id": "feature_shape_character",
+      "title": "Shape & Character",
+      "purpose": "Raise Character Amount with the Tube type under a low C, then choose Crush and play the note again.",
+      "documentationReferences": [
+        {
+          "catalog": "feature.shape_character"
+        },
+        {
+          "manual": "shape-character"
+        }
+      ],
+      "startTimeMs": 76000,
+      "featureIds": [
+        "feature.shape_character"
+      ],
+      "entry": {
+        "pageId": "page.sections"
+      },
+      "actions": [
+        {
+          "type": "presentation",
+          "action": "highlight",
+          "elementId": "shape_character.character_amount",
+          "arguments": {
+            "style": "demo_focus"
+          }
+        },
+        {
+          "type": "wait",
+          "durationMs": 500
+        },
+        {
+          "type": "midi",
+          "action": "play_note",
+          "note": 36,
+          "velocity": 100,
+          "durationMs": 4500
+        },
+        {
+          "type": "wait",
+          "durationMs": 2000
+        },
+        {
+          "type": "set_parameter",
+          "parameterId": "character.amount",
+          "value": 0.9,
+          "rampDurationMs": 1500
+        },
+        {
+          "type": "wait",
+          "durationMs": 2500
+        },
+        {
+          "type": "presentation",
+          "action": "highlight",
+          "elementId": "shape_character.character_type",
+          "arguments": {
+            "style": "demo_focus"
+          }
+        },
+        {
+          "type": "wait",
+          "durationMs": 300
+        },
+        {
+          "type": "set_parameter",
+          "parameterId": "character.type",
+          "value": 0.8
+        },
+        {
+          "type": "wait",
+          "durationMs": 400
+        },
+        {
+          "type": "midi",
+          "action": "play_note",
+          "note": 36,
+          "velocity": 100,
+          "durationMs": 2500
+        },
+        {
+          "type": "wait",
+          "durationMs": 4500
+        }
+      ],
+      "narrationSegmentId": "feature_shape_character_voice"
+    },
+    {
+      "id": "feature_mass_dynamics",
+      "title": "Mass Dynamics",
+      "purpose": "Play repeated low notes with Transient Attack at -12 dB, raise it to +12 dB, then play them again.",
+      "documentationReferences": [
+        {
+          "catalog": "dynamics.transient_attack"
+        },
+        {
+          "manual": "mass"
+        }
+      ],
+      "startTimeMs": 86200,
+      "featureIds": [
+        "feature.mass_dynamics"
+      ],
+      "entry": {
+        "parameters": [
+          {
+            "parameterId": "dynamics.transient_attack",
+            "value": 0
+          }
+        ],
+        "pageId": "page.sections"
+      },
+      "actions": [
+        {
+          "type": "presentation",
+          "action": "highlight",
+          "elementId": "mass.dynamics_transient_attack",
+          "arguments": {
+            "style": "demo_focus"
+          }
+        },
+        {
+          "type": "wait",
+          "durationMs": 500
+        },
+        {
+          "type": "midi",
+          "action": "play_pattern",
+          "patternId": "pattern.repeated_low_notes"
+        },
+        {
+          "type": "wait",
+          "durationMs": 3800
+        },
+        {
+          "type": "set_parameter",
+          "parameterId": "dynamics.transient_attack",
+          "value": 1,
+          "rampDurationMs": 500
+        },
+        {
+          "type": "wait",
+          "durationMs": 700
+        },
+        {
+          "type": "midi",
+          "action": "play_pattern",
+          "patternId": "pattern.repeated_low_notes"
+        },
+        {
+          "type": "wait",
+          "durationMs": 5800
+        }
+      ],
+      "narrationSegmentId": "feature_mass_dynamics_voice"
+    },
+    {
+      "id": "feature_sub_anchor",
+      "title": "Sub Anchor",
+      "purpose": "With a Drop of 24 semitones, play repeated low notes with Anchor Mode on Lock, then on Follow.",
+      "documentationReferences": [
+        {
+          "catalog": "hint.lock_versus_follow"
+        },
+        {
+          "manual": "sub-anchor"
+        }
+      ],
+      "startTimeMs": 97000,
+      "featureIds": [
+        "feature.sub_anchor"
+      ],
+      "entry": {
+        "parameters": [
+          {
+            "parameterId": "drop.amount",
+            "value": 0.5
+          },
+          {
+            "parameterId": "drop.time",
+            "value": 0.6
+          },
+          {
+            "parameterId": "anchor.mode",
+            "value": 0
+          }
+        ],
+        "pageId": "page.sections"
+      },
+      "actions": [
+        {
+          "type": "presentation",
+          "action": "highlight",
+          "elementId": "sub_anchor.anchor_mode",
+          "arguments": {
+            "style": "demo_focus"
+          }
+        },
+        {
+          "type": "wait",
+          "durationMs": 500
+        },
+        {
+          "type": "midi",
+          "action": "play_pattern",
+          "patternId": "pattern.repeated_low_notes"
+        },
+        {
+          "type": "wait",
+          "durationMs": 4900
+        },
+        {
+          "type": "set_parameter",
+          "parameterId": "anchor.mode",
+          "value": 0.3333333333333333
+        },
+        {
+          "type": "wait",
+          "durationMs": 400
+        },
+        {
+          "type": "midi",
+          "action": "play_pattern",
+          "patternId": "pattern.repeated_low_notes"
+        },
+        {
+          "type": "wait",
+          "durationMs": 5800
+        }
+      ],
+      "narrationSegmentId": "feature_sub_anchor_voice"
+    },
+    {
+      "id": "feature_stereo_output",
+      "title": "Stereo & Output",
+      "purpose": "On the Wide Harmonics preset, start in Solid, the mono reference, and switch Image Mode to Spread under one held low C.",
+      "documentationReferences": [
+        {
+          "catalog": "hint.solid_reference"
+        },
+        {
+          "manual": "stereo-output"
+        }
+      ],
+      "startTimeMs": 108600,
+      "featureIds": [
+        "feature.stereo_output"
+      ],
+      "entry": {
+        "presetId": "preset.harmonic.wide_harmonics",
+        "parameters": [
+          {
+            "parameterId": "field.image_mode",
+            "value": 0
+          }
+        ],
+        "pageId": "page.sections"
+      },
+      "actions": [
+        {
+          "type": "presentation",
+          "action": "highlight",
+          "elementId": "stereo_output.field_image_mode",
+          "arguments": {
+            "style": "demo_focus"
+          }
+        },
+        {
+          "type": "wait",
+          "durationMs": 500
+        },
+        {
+          "type": "midi",
+          "action": "play_note",
+          "note": 36,
+          "velocity": 100,
+          "durationMs": 8500
+        },
+        {
+          "type": "wait",
+          "durationMs": 5000
+        },
+        {
+          "type": "set_parameter",
+          "parameterId": "field.image_mode",
+          "value": 0.5
+        },
+        {
+          "type": "wait",
+          "durationMs": 5500
+        }
+      ],
+      "narrationSegmentId": "feature_stereo_output_voice"
+    },
+    {
+      "id": "feature_pitch_envelopes",
+      "title": "Pitch & Envelopes",
+      "purpose": "Play repeated low notes without a Drop, raise Drop Amount to 24 semitones, then play them again.",
+      "documentationReferences": [
+        {
+          "catalog": "hint.drop_into_notes"
+        },
+        {
+          "manual": "pitch-envelopes"
+        }
+      ],
+      "startTimeMs": 119600,
+      "featureIds": [
+        "feature.pitch_envelopes"
+      ],
+      "entry": {
+        "pageId": "page.sections"
+      },
+      "actions": [
+        {
+          "type": "presentation",
+          "action": "highlight",
+          "elementId": "pitch_envelopes.drop_amount",
+          "arguments": {
+            "style": "demo_focus"
+          }
+        },
+        {
+          "type": "wait",
+          "durationMs": 500
+        },
+        {
+          "type": "midi",
+          "action": "play_pattern",
+          "patternId": "pattern.repeated_low_notes"
+        },
+        {
+          "type": "wait",
+          "durationMs": 3800
+        },
+        {
+          "type": "set_parameter",
+          "parameterId": "drop.amount",
+          "value": 0.5,
+          "rampDurationMs": 600
+        },
+        {
+          "type": "wait",
+          "durationMs": 900
+        },
+        {
+          "type": "midi",
+          "action": "play_pattern",
+          "patternId": "pattern.repeated_low_notes"
+        },
+        {
+          "type": "wait",
+          "durationMs": 5800
+        }
+      ],
+      "narrationSegmentId": "feature_pitch_envelopes_voice"
+    },
+    {
+      "id": "feature_morph_behaviour",
+      "title": "Morph Behaviour",
+      "purpose": "Move the Morph Span preset from A to B with a Morph Ramp Time of 5 ms, then again with 2 seconds.",
+      "documentationReferences": [
+        {
+          "catalog": "morph.ramp_time"
+        },
+        {
+          "manual": "morph-behaviour"
+        }
+      ],
+      "startTimeMs": 130600,
+      "featureIds": [
+        "feature.morph_behaviour"
+      ],
+      "entry": {
+        "presetId": "preset.harmonic.morph_span",
+        "parameters": [
+          {
+            "parameterId": "morph.ramp_time",
+            "value": 0
+          },
+          {
+            "parameterId": "macro.morph_position",
+            "value": 0
+          }
+        ],
+        "pageId": "page.sections"
+      },
+      "actions": [
+        {
+          "type": "presentation",
+          "action": "highlight",
+          "elementId": "morph_behaviour.morph_ramp_time",
+          "arguments": {
+            "style": "demo_focus"
+          }
+        },
+        {
+          "type": "wait",
+          "durationMs": 500
+        },
+        {
+          "type": "midi",
+          "action": "play_note",
+          "note": 36,
+          "velocity": 100,
+          "durationMs": 4500
+        },
+        {
+          "type": "wait",
+          "durationMs": 3000
+        },
+        {
+          "type": "set_parameter",
+          "parameterId": "macro.morph_position",
+          "value": 1
+        },
+        {
+          "type": "wait",
+          "durationMs": 1700
+        },
+        {
+          "type": "set_parameter",
+          "parameterId": "macro.morph_position",
+          "value": 0
+        },
+        {
+          "type": "wait",
+          "durationMs": 300
+        },
+        {
+          "type": "set_parameter",
+          "parameterId": "morph.ramp_time",
+          "value": 1,
+          "rampDurationMs": 500
+        },
+        {
+          "type": "wait",
+          "durationMs": 1000
+        },
+        {
+          "type": "midi",
+          "action": "play_note",
+          "note": 36,
+          "velocity": 100,
+          "durationMs": 4000
+        },
+        {
+          "type": "wait",
+          "durationMs": 1000
+        },
+        {
+          "type": "set_parameter",
+          "parameterId": "macro.morph_position",
+          "value": 1
+        },
+        {
+          "type": "wait",
+          "durationMs": 5000
+        }
+      ],
+      "narrationSegmentId": "feature_morph_behaviour_voice"
+    },
+    {
+      "id": "feature_motion",
+      "title": "Motion",
+      "purpose": "Go to the MODULATION tab and raise Motion Amount from 0 % while a Cycle is aimed at Mass, under one held low C.",
+      "documentationReferences": [
+        {
+          "catalog": "hint.motion_needs_amount"
+        },
+        {
+          "manual": "the-modulation-tab"
+        }
+      ],
+      "startTimeMs": 143100,
+      "featureIds": [
+        "feature.motion"
+      ],
+      "entry": {
+        "parameters": [
+          {
+            "parameterId": "motion.source",
+            "value": 0.6666666666666666
+          },
+          {
+            "parameterId": "motion.target",
+            "value": 0
+          }
+        ],
+        "pageId": "page.sections"
+      },
+      "actions": [
+        {
+          "type": "select_page",
+          "pageId": "page.modulation"
+        },
+        {
+          "type": "wait",
+          "durationMs": 500
+        },
+        {
+          "type": "presentation",
+          "action": "highlight",
+          "elementId": "motion.motion_amount",
+          "arguments": {
+            "style": "demo_focus"
+          }
+        },
+        {
+          "type": "midi",
+          "action": "play_note",
+          "note": 36,
+          "velocity": 100,
+          "durationMs": 9000
+        },
+        {
+          "type": "wait",
+          "durationMs": 5500
+        },
+        {
+          "type": "set_parameter",
+          "parameterId": "motion.amount",
+          "value": 0.9,
+          "rampDurationMs": 1000
+        },
+        {
+          "type": "wait",
+          "durationMs": 5500
+        }
+      ],
+      "narrationSegmentId": "feature_motion_voice"
+    },
+    {
+      "id": "feature_morph_modulation",
+      "title": "Morph Modulation",
+      "purpose": "On the Morph Span preset with Envelope as the source, play repeated low notes, raise Morph Mod Amount, then play them again.",
+      "documentationReferences": [
+        {
+          "catalog": "hint.morph_envelope_per_note"
+        },
+        {
+          "manual": "morph-modulation"
+        }
+      ],
+      "startTimeMs": 154600,
+      "featureIds": [
+        "feature.morph_modulation"
+      ],
+      "entry": {
+        "presetId": "preset.harmonic.morph_span",
+        "pageId": "page.modulation",
+        "parameters": [
+          {
+            "parameterId": "macro.morph_position",
+            "value": 0
+          },
+          {
+            "parameterId": "morph.mod_source",
+            "value": 0.25
+          },
+          {
+            "parameterId": "morph.mod_amount",
+            "value": 0.5
+          }
+        ]
+      },
+      "actions": [
+        {
+          "type": "presentation",
+          "action": "highlight",
+          "elementId": "morph_modulation.morph_mod_amount",
+          "arguments": {
+            "style": "demo_focus"
+          }
+        },
+        {
+          "type": "wait",
+          "durationMs": 500
+        },
+        {
+          "type": "midi",
+          "action": "play_pattern",
+          "patternId": "pattern.repeated_low_notes"
+        },
+        {
+          "type": "wait",
+          "durationMs": 3800
+        },
+        {
+          "type": "set_parameter",
+          "parameterId": "morph.mod_amount",
+          "value": 1,
+          "rampDurationMs": 600
+        },
+        {
+          "type": "wait",
+          "durationMs": 900
+        },
+        {
+          "type": "midi",
+          "action": "play_pattern",
+          "patternId": "pattern.repeated_low_notes"
+        },
+        {
+          "type": "wait",
+          "durationMs": 5800
+        }
+      ],
+      "narrationSegmentId": "feature_morph_modulation_voice"
+    },
+    {
+      "id": "closing",
+      "title": "The default sound again",
+      "purpose": "Return to the opening sound and say that no feature was left out.",
+      "documentationReferences": [
+        {
+          "catalog": "pattern.low_octave_walk"
+        },
+        {
+          "manual": "introduction"
+        }
+      ],
+      "startTimeMs": 165600,
+      "actions": [
+        {
+          "type": "midi",
+          "action": "play_pattern",
+          "patternId": "pattern.low_octave_walk"
+        },
+        {
+          "type": "wait",
+          "durationMs": 7000
+        }
+      ],
+      "narrationSegmentId": "closing_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "opening_voice",
+      "demoSegmentId": "opening",
+      "text": "This is Profundum, a mass bass instrument, with its default sound. This walkthrough shows every feature, page by page.",
+      "estimatedDurationMs": 6500,
+      "pronunciationHints": {
+        "Bass": "base",
+        "Profundum": "pro-FUN-dum"
+      },
+      "references": [
+        {
+          "manual": "introduction"
+        },
+        {
+          "manual": "interface-overview"
+        }
+      ]
+    },
+    {
+      "id": "feature_header_controls_voice",
+      "demoSegmentId": "feature_header_controls",
+      "text": "The header, on every page, holds the Voice Mode switch and the Glide knob. With glide, a Mono line slides from note to note.",
+      "estimatedDurationMs": 8000,
+      "references": [
+        {
+          "catalog": "feature.header_controls"
+        },
+        {
+          "catalog": "hint.mono_glide_line"
+        },
+        {
+          "catalog": "note.portamento"
+        },
+        {
+          "manual": "header-controls"
+        }
+      ]
+    },
+    {
+      "id": "feature_the_mass_voice",
+      "demoSegmentId": "feature_the_mass",
+      "text": "The Mass is the harmonic body of each note. Its Mass knob makes the note lighter or heavier: here it turns from 20 to 80.",
+      "estimatedDurationMs": 8000,
+      "references": [
+        {
+          "catalog": "feature.the_mass"
+        },
+        {
+          "catalog": "macro.mass"
+        },
+        {
+          "manual": "the-mass"
+        }
+      ]
+    },
+    {
+      "id": "feature_macros_voice",
+      "demoSegmentId": "feature_macros",
+      "text": "The macros offset the sound and leave the knobs where they are. Dark/Bright moves toward Bright, then Clean/Violent toward Violent.",
+      "estimatedDurationMs": 8000,
+      "references": [
+        {
+          "catalog": "feature.macros"
+        },
+        {
+          "catalog": "macro.dark_bright"
+        },
+        {
+          "catalog": "macro.clean_violent"
+        },
+        {
+          "manual": "macros"
+        }
+      ]
+    },
+    {
+      "id": "feature_the_anchor_voice",
+      "demoSegmentId": "feature_the_anchor",
+      "text": "The Anchor is a separate, stable sub tone under the Mass, the same in both channels. Anchor Level starts at zero, then rises to 80 percent.",
+      "estimatedDurationMs": 9000,
+      "references": [
+        {
+          "catalog": "feature.the_anchor"
+        },
+        {
+          "catalog": "anchor.level"
+        },
+        {
+          "manual": "the-anchor"
+        }
+      ]
+    },
+    {
+      "id": "feature_bass_morph_voice",
+      "demoSegmentId": "feature_bass_morph",
+      "text": "Bass Morph carries the sound from endpoint A to endpoint B. In the Morph Span preset, A is a clean sub and B a driven growl.",
+      "estimatedDurationMs": 9500,
+      "pronunciationHints": {
+        "Bass": "base"
+      },
+      "references": [
+        {
+          "catalog": "feature.bass_morph"
+        },
+        {
+          "catalog": "macro.morph_position"
+        },
+        {
+          "catalog": "preset.harmonic.morph_span"
+        },
+        {
+          "manual": "bass-morph"
+        }
+      ]
+    },
+    {
+      "id": "feature_core_spectrum_voice",
+      "demoSegmentId": "feature_core_spectrum",
+      "text": "On the Advanced page, Core Spectrum is the harmonic recipe of the Mass. A high Depth is round; as it falls, the note grows richer.",
+      "estimatedDurationMs": 9000,
+      "references": [
+        {
+          "catalog": "feature.core_spectrum"
+        },
+        {
+          "catalog": "core.depth"
+        },
+        {
+          "manual": "core-spectrum"
+        }
+      ]
+    },
+    {
+      "id": "feature_excitation_fold_voice",
+      "demoSegmentId": "feature_excitation_fold",
+      "text": "In Excitation and Fold, Excitation Mix blends in a driven stage. Then Harmonic Fold folds the waveform back on itself to add new harmonics.",
+      "estimatedDurationMs": 8500,
+      "references": [
+        {
+          "catalog": "feature.excitation_fold"
+        },
+        {
+          "catalog": "core.excitation_mix"
+        },
+        {
+          "catalog": "fold.amount"
+        },
+        {
+          "manual": "excitation-fold"
+        }
+      ]
+    },
+    {
+      "id": "feature_shape_character_voice",
+      "demoSegmentId": "feature_shape_character",
+      "text": "Shape and Character colours the sound. Character Amount brings in the first type, Tube. Then the Character menu changes to Crush.",
+      "estimatedDurationMs": 8000,
+      "references": [
+        {
+          "catalog": "feature.shape_character"
+        },
+        {
+          "catalog": "character.amount"
+        },
+        {
+          "catalog": "character.type"
+        },
+        {
+          "manual": "shape-character"
+        }
+      ]
+    },
+    {
+      "id": "feature_mass_dynamics_voice",
+      "demoSegmentId": "feature_mass_dynamics",
+      "text": "Mass Dynamics shapes the start of each note and its body. Here Transient Attack goes from minus 12 to plus 12 decibels.",
+      "estimatedDurationMs": 7500,
+      "references": [
+        {
+          "catalog": "feature.mass_dynamics"
+        },
+        {
+          "catalog": "dynamics.transient_attack"
+        },
+        {
+          "manual": "mass"
+        }
+      ]
+    },
+    {
+      "id": "feature_sub_anchor_voice",
+      "demoSegmentId": "feature_sub_anchor",
+      "text": "Sub Anchor sets how the sub tone tracks the note. Here each note drops onto its pitch. Lock holds the sub steady; Follow lets it fall with the Mass.",
+      "estimatedDurationMs": 10000,
+      "references": [
+        {
+          "catalog": "feature.sub_anchor"
+        },
+        {
+          "catalog": "anchor.mode"
+        },
+        {
+          "catalog": "hint.lock_versus_follow"
+        },
+        {
+          "manual": "sub-anchor"
+        }
+      ]
+    },
+    {
+      "id": "feature_stereo_output_voice",
+      "demoSegmentId": "feature_stereo_output",
+      "text": "Stereo and Output sets the width. The Wide Harmonics preset starts here in Solid, which is mono, then opens into Spread. The low end stays centred.",
+      "estimatedDurationMs": 9500,
+      "references": [
+        {
+          "catalog": "feature.stereo_output"
+        },
+        {
+          "catalog": "field.image_mode"
+        },
+        {
+          "catalog": "preset.harmonic.wide_harmonics"
+        },
+        {
+          "manual": "stereo-output"
+        }
+      ]
+    },
+    {
+      "id": "feature_pitch_envelopes_voice",
+      "demoSegmentId": "feature_pitch_envelopes",
+      "text": "In Pitch and Envelopes, Drop Amount goes up to 24 semitones. Now each note starts above its pitch and falls onto it.",
+      "estimatedDurationMs": 8000,
+      "references": [
+        {
+          "catalog": "feature.pitch_envelopes"
+        },
+        {
+          "catalog": "drop.amount"
+        },
+        {
+          "manual": "pitch-envelopes"
+        }
+      ]
+    },
+    {
+      "id": "feature_morph_behaviour_voice",
+      "demoSegmentId": "feature_morph_behaviour",
+      "text": "Morph Behaviour sets how quickly the sound follows the morph. With a short Morph Ramp Time it jumps to B; with 2 seconds it travels there.",
+      "estimatedDurationMs": 9500,
+      "references": [
+        {
+          "catalog": "feature.morph_behaviour"
+        },
+        {
+          "catalog": "morph.ramp_time"
+        },
+        {
+          "manual": "morph-behaviour"
+        }
+      ]
+    },
+    {
+      "id": "feature_motion_voice",
+      "demoSegmentId": "feature_motion",
+      "text": "On the Modulation tab, Motion moves one target over time. Here a Cycle is aimed at Mass, but nothing moves until Motion Amount leaves zero.",
+      "estimatedDurationMs": 9000,
+      "references": [
+        {
+          "catalog": "feature.motion"
+        },
+        {
+          "catalog": "page.modulation"
+        },
+        {
+          "catalog": "motion.amount"
+        },
+        {
+          "manual": "the-modulation-tab"
+        }
+      ]
+    },
+    {
+      "id": "feature_morph_modulation_voice",
+      "demoSegmentId": "feature_morph_modulation",
+      "text": "Morph Modulation moves the Bass Morph by itself. The source is an Envelope: with Morph Mod Amount up, it carries every note toward B.",
+      "estimatedDurationMs": 8500,
+      "pronunciationHints": {
+        "Bass": "base"
+      },
+      "references": [
+        {
+          "catalog": "feature.morph_modulation"
+        },
+        {
+          "catalog": "hint.morph_envelope_per_note"
+        },
+        {
+          "catalog": "morph.mod_amount"
+        },
+        {
+          "manual": "morph-modulation"
+        }
+      ]
+    },
+    {
+      "id": "closing_voice",
+      "demoSegmentId": "closing",
+      "text": "Those are all the features of Profundum; none is left out. Here is the default sound once more.",
+      "estimatedDurationMs": 6500,
+      "pronunciationHints": {
+        "Profundum": "pro-FUN-dum"
+      },
+      "references": [
+        {
+          "catalog": "pattern.low_octave_walk"
+        },
+        {
+          "manual": "introduction"
+        }
+      ]
+    }
+  ]
+}

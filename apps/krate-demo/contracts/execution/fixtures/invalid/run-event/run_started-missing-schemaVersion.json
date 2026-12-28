@@ -1,0 +1,13 @@
+{
+  "seq": 0,
+  "type": "run_started",
+  "at": "2026-12-19T10:00:00.000Z",
+  "runId": "20261219T100000Z-a1b2",
+  "mode": "full",
+  "segmentIds": [
+    "intro",
+    "filter-sweep"
+  ],
+  "dryRun": false,
+  "pid": 4242
+}

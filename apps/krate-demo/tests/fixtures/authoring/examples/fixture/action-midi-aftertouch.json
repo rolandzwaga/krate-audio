@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "fixture",
+  "pluginVersion": "0.1.0",
+  "title": "Aftertouch",
+  "targetDurationMs": 5000,
+  "segments": [
+    {
+      "id": "pressure",
+      "title": "Press and let go",
+      "purpose": "Press into a held note and let go again.",
+      "documentationReferences": [{ "catalog": "main.controls_tab" }, { "manual": "controls-page" }],
+      "startTimeMs": 0,
+      "actions": [
+        { "type": "midi", "action": "play_note", "note": 57, "velocity": 100, "durationMs": 3000 },
+        { "type": "wait", "durationMs": 1000 },
+        { "type": "midi", "action": "aftertouch", "value": 100, "rampDurationMs": 500 },
+        { "type": "wait", "durationMs": 1000 },
+        { "type": "midi", "action": "aftertouch", "value": 0, "rampDurationMs": 500 },
+        { "type": "wait", "durationMs": 3000 }
+      ],
+      "narrationSegmentId": "pressure_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "pressure_voice",
+      "demoSegmentId": "pressure",
+      "text": "Press into the held key, then let go again.",
+      "estimatedDurationMs": 3000,
+      "references": [{ "catalog": "main.controls_tab" }, { "manual": "controls-page" }]
+    }
+  ]
+}

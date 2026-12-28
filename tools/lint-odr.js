@@ -17,7 +17,8 @@
 // conservative to avoid false positives:
 //   - forward declarations, template (partial) specializations are skipped;
 //   - nested types are qualified by their enclosing class, so a private nested
-//     struct reused across classes does NOT collide;
+//     struct reused across classes does NOT collide; an out-of-class definition
+//     (struct Outer::Inner {) counts as Outer::Inner, not as a second Outer;
 //   - types inside an anonymous namespace are skipped (internal linkage — a
 //     same-named file-local helper in two .cpp TUs is not an ODR violation).
 // grep remains the source of truth; this is a cheap net for the obvious cases.
@@ -80,7 +81,7 @@ for (const root of SCAN_ROOTS) {
       }
 
       // class/struct definition (not a forward decl, not a specialization)
-      const cs = line.match(/^\s*(?:template\s*<[^>]*>\s*)?(class|struct)\s+([A-Za-z_]\w*)\b(.*)$/);
+      const cs = line.match(/^\s*(?:template\s*<[^>]*>\s*)?(class|struct)\s+([A-Za-z_]\w*(?:::[A-Za-z_]\w*)*)\b(.*)$/);
       if (cs) {
         const rest = cs[3].trim();
         const isForwardDecl = /^;/.test(rest);

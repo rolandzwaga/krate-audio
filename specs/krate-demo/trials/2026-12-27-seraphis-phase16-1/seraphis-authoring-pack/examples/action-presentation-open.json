@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "seraphis",
+  "pluginVersion": "1.1.3.1",
+  "title": "Open the menu of the first morph slot",
+  "targetDurationMs": 5000,
+  "segments": [
+    {
+      "id": "slot_a_menu",
+      "title": "The spectra of slot A",
+      "purpose": "With the drawer open on the Morph page, open the menu with the ten factory spectra of slot A.",
+      "documentationReferences": [
+        {
+          "catalog": "morph.state_a"
+        }
+      ],
+      "startTimeMs": 0,
+      "entry": {
+        "pageId": "page.morph",
+        "panels": [
+          {
+            "elementId": "drawer",
+            "expanded": true
+          }
+        ]
+      },
+      "actions": [
+        {
+          "type": "wait",
+          "durationMs": 500
+        },
+        {
+          "type": "presentation",
+          "action": "open",
+          "elementId": "morph.morph_state_a"
+        },
+        {
+          "type": "wait",
+          "durationMs": 4500
+        }
+      ],
+      "narrationSegmentId": "slot_a_menu_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "slot_a_menu_voice",
+      "demoSegmentId": "slot_a_menu",
+      "text": "Each morph slot can hold one of ten factory spectra.",
+      "estimatedDurationMs": 3500,
+      "references": [
+        {
+          "catalog": "morph.state_a"
+        },
+        {
+          "manual": "the-drawer-morph-tab"
+        }
+      ]
+    }
+  ]
+}

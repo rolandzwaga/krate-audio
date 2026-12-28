@@ -1,0 +1,14 @@
+krate-demo validation report: VALID (0 errors, 0 warnings, 0 review items)
+demo.json sha256 c4a7363590c5bf8f27a4c20e7f205005b9be0621d118bdf7bf98795557b455c5 (1336 bytes)
+snapshot sha256 hash-of-the-snapshot: plugin profundum 1.1.3.1; plugin build 1.1.3.1, bundle sha256 hash-of-the-bundle
+run configuration 48000 Hz, block 256, stereo
+
+Not checked: plugin_has_no_audio_output, plugin_has_no_event_input, release_tail
+
+Outline
+segment back_to_main "Back to the Main page": starts 0 ms, lasts 4000 ms
+  purpose: Show the Settings tab of the Advanced page, then bring the editor back to the Main page it starts on.
+  0 ms  select_page  /segments/0/actions/0
+  0 ms  wait  /segments/0/actions/1
+  2500 ms  presentation reset_presentation_state  /segments/0/actions/2
+  2500 ms  wait  /segments/0/actions/3

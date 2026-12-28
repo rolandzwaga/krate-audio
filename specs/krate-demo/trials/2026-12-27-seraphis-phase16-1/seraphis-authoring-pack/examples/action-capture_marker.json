@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "seraphis",
+  "pluginVersion": "1.1.3.1",
+  "title": "Mark the moment after a note",
+  "targetDurationMs": 4000,
+  "segments": [
+    {
+      "id": "marked_note",
+      "title": "A marked note",
+      "purpose": "Play middle C with a shortened envelope and mark the moment its release has finished.",
+      "documentationReferences": [
+        {
+          "catalog": "hint.slow_notes"
+        },
+        {
+          "manual": "the-drawer-lifeenv-tab"
+        }
+      ],
+      "startTimeMs": 0,
+      "entry": {
+        "parameters": [
+          {
+            "parameterId": "env.stage_one",
+            "value": 0.6
+          },
+          {
+            "parameterId": "env.release",
+            "value": 0.7
+          }
+        ]
+      },
+      "actions": [
+        {
+          "type": "midi",
+          "action": "play_note",
+          "note": 60,
+          "velocity": 100,
+          "durationMs": 2000
+        },
+        {
+          "type": "wait",
+          "durationMs": 4000
+        },
+        {
+          "type": "capture_marker",
+          "marker": "after_middle_c"
+        }
+      ],
+      "narrationSegmentId": "marked_note_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "marked_note_voice",
+      "demoSegmentId": "marked_note",
+      "text": "One middle C: the Aether space engine sits inside the signal path.",
+      "estimatedDurationMs": 3500,
+      "pronunciationHints": {
+        "Aether": "EE-ther"
+      },
+      "references": [
+        {
+          "catalog": "feature.aether"
+        },
+        {
+          "manual": "introduction"
+        }
+      ]
+    }
+  ]
+}

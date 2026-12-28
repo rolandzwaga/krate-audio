@@ -1,0 +1,122 @@
+diff --git a/plugins/membrum/tests/unit/controller/editor_windows_test.cpp b/plugins/membrum/tests/unit/controller/editor_windows_test.cpp
+index d8a7ba32e..728aa433d 100644
+--- a/plugins/membrum/tests/unit/controller/editor_windows_test.cpp
++++ b/plugins/membrum/tests/unit/controller/editor_windows_test.cpp
+@@ -2,8 +2,9 @@
+ // Membrum - every editor window on its own (specs/krate-demo-phase27)
+ // ==============================================================================
+ // A host may open two editor windows of one instance. The probe cases compare each window with a controller that only
+-// ever had one (editor_windows_probe.h). The two named cases are about what the probe cannot do: a host that sets a
+-// parameter from a worker thread, and pages that follow their control as in a host.
++// ever had one (editor_windows_probe.h). The named cases are about what the probe cannot do: a host that sets a
++// parameter from a worker thread, a window that opens later, a host that ends the instance before the window closes, and
++// pages that follow their control as in a host.
+ // ==============================================================================
+ 
+ #include "editor_windows_hooks.h"
+@@ -48,15 +49,15 @@ void requireNoFindings(const EditorWindowsReport& report) {
+ // The probe
+ // ------------------------------------------------------------------------------
+ 
+-TEST_CASE("Membrum_EditorWindows", "[.][membrum][controller][ui][editor-windows]") {
++TEST_CASE("Membrum_EditorWindows", "[membrum][controller][ui][editor-windows]") {
+     requireNoFindings(Krate::TestSupport::checkEditorWindows(editorWindowsHooks()));
+ }
+ 
+-TEST_CASE("Membrum_EditorWindowsShort", "[.][membrum][controller][ui][editor-windows][lifecycle]") {
++TEST_CASE("Membrum_EditorWindowsShort", "[membrum][controller][ui][editor-windows][lifecycle]") {
+     requireNoFindings(Krate::TestSupport::checkEditorWindowsShort(editorWindowsHooks()));
+ }
+ 
+-TEST_CASE("Membrum_TwoInstances", "[.][membrum][controller][ui][editor-windows]") {
++TEST_CASE("Membrum_TwoInstances", "[membrum][controller][ui][editor-windows]") {
+     requireNoFindings(Krate::TestSupport::checkTwoInstances(editorWindowsHooks()));
+ }
+ 
+@@ -106,7 +107,7 @@ void changeFromAnotherThread(Membrum::Controller& controller) {
+     host.join();
+ }
+ 
+-TEST_CASE("Membrum_RefreshFromAnotherThread", "[.][membrum][controller][ui][editor-windows]") {
++TEST_CASE("Membrum_RefreshFromAnotherThread", "[membrum][controller][ui][editor-windows]") {
+     const EditorWindowsHooks hooks = editorWindowsHooks();
+     const ProbeSession session(hooks);
+     const VSTGUI::UIAttributes noAttributes;
+@@ -192,6 +193,68 @@ TEST_CASE("Membrum_RefreshFromAnotherThread", "[.][membrum][controller][ui][edit
+     }
+ }
+ 
++// ------------------------------------------------------------------------------
++// A window that opens later, and the end of the instance
++// ------------------------------------------------------------------------------
++
++/// The texts of the labels that show processor data, in the order of the window.
++[[nodiscard]] std::vector<std::string> readoutsOf(const ProbeWindow& window) {
++    std::vector<VSTGUI::CTextLabel*> labels;
++    window.frame().getChildViewsOfType<VSTGUI::CTextLabel>(labels, true);
++    std::vector<std::string> texts;
++    for (VSTGUI::CTextLabel* label : labels) {
++        if (MembrumEditorWindows::showsProcessorData(*label))
++            texts.push_back(label->getText().getString());
++    }
++    return texts;
++}
++
++// The line about a refused preset is written on one tick and stays for 90 of them. A window that opens meanwhile shows
++// it too, and two windows do not make the time run faster.
++TEST_CASE("Membrum_LaterWindowShowsTheReadouts", "[membrum][controller][ui][editor-windows]") {
++    constexpr int kTicksShown = 90;  // the tick that writes the line is the first of them
++    const EditorWindowsHooks hooks = editorWindowsHooks();
++    const ProbeSession session(hooks);
++    ProbeInstance instance(session);
++    const std::vector<std::string> refused{"ActiveVoices: 7", "CPU: 37%", "Kit preset load failed"};
++    const std::vector<std::string> cleared{"ActiveVoices: 7", "CPU: 37%", ""};
++
++    const ProbeWindow& first = instance.open();
++    MembrumEditorWindows::sendMeters(instance.controller(), MembrumEditorWindows::loudMeters());
++    MembrumEditorWindows::refusePreset(instance.controller());
++    instance.settle();
++    REQUIRE(readoutsOf(first) == refused);
++
++    const ProbeWindow& second = instance.open();
++    CHECK(readoutsOf(second) == refused);
++    for (int tick = 2; tick < kTicksShown; ++tick)
++        instance.settle();
++    CHECK(readoutsOf(first) == refused);
++    CHECK(readoutsOf(second) == refused);
++    instance.settle();
++    CHECK(readoutsOf(first) == cleared);
++    CHECK(readoutsOf(second) == cleared);
++}
++
++// A host may end the instance before it closes the window. The controller does nothing in the window after that.
++TEST_CASE("Membrum_TerminateEndsTheWindow", "[membrum][controller][ui][editor-windows][lifecycle]") {
++    const EditorWindowsHooks hooks = editorWindowsHooks();
++    const ProbeSession session(hooks);
++    ProbeInstance instance(session);
++    const ProbeWindow& window = instance.open();
++    MembrumEditorWindows::sendMeters(instance.controller(), MembrumEditorWindows::loudMeters());
++    instance.settle();
++    std::vector<Membrum::UI::KitMetersView*> meters;
++    window.frame().getChildViewsOfType<Membrum::UI::KitMetersView>(meters, true);
++    REQUIRE(meters.size() == 1);
++    const float shown = meters.front()->peakLForTest();
++    REQUIRE(shown > 0.0F);
++
++    instance.terminate();
++    hooks.tick(instance.controller());  // it would let the peak fall
++    CHECK(meters.front()->peakLForTest() == shown);
++}
++
+ // ------------------------------------------------------------------------------
+ // The pages of the selected pad
+ // ------------------------------------------------------------------------------
+@@ -207,7 +270,7 @@ TEST_CASE("Membrum_RefreshFromAnotherThread", "[.][membrum][controller][ui][edit
+ }
+ 
+ /// The tree is attached, so VSTGUI switches the pages; the test moves none.
+-TEST_CASE("Membrum_ParameterTabsInBothWindows", "[.][membrum][controller][ui][editor-windows]") {
++TEST_CASE("Membrum_ParameterTabsInBothWindows", "[membrum][controller][ui][editor-windows]") {
+     const EditorWindowsHooks hooks = editorWindowsHooks();
+     const ProbeSession session(hooks);
+     ProbeInstance instance(session, ProbeTree::Attached);

@@ -267,6 +267,10 @@ public:
         setDirty();
     }
 
+    /// For tests: the header (paste enabled, speed, copy and paste), the trail and the skipped steps.
+    [[nodiscard]] const ArpLaneHeader& headerForTest() const { return header_; }
+    [[nodiscard]] const PlayheadTrailState& trailForTest() const { return trailState_; }
+
     [[nodiscard]] int32_t getActiveLength() const override {
         return static_cast<int32_t>(numSteps_);
     }
@@ -300,12 +304,11 @@ public:
     }
 
     void setCopyPasteCallbacks(CopyCallback copy, PasteCallback paste) override {
-        copyCallback_ = std::move(copy);
-        pasteCallback_ = std::move(paste);
+        header_.setCopyPasteCallbacks(std::move(copy), std::move(paste));
     }
 
     void setPasteEnabled(bool enabled) override {
-        pasteEnabled_ = enabled;
+        header_.setPasteEnabled(enabled);
     }
 
     void setEuclideanOverlay(int /*hits*/, int /*steps*/, int /*rotation*/,
@@ -744,9 +747,6 @@ private:
 
     // Phase 11c callbacks and state
     TransformCallback transformCallback_;
-    CopyCallback copyCallback_;
-    PasteCallback pasteCallback_;
-    bool pasteEnabled_ = false;
     PlayheadTrailState trailState_;
     ArpStepMenuShiftWatch shiftWatch_;  // Shift on the pick in an open step menu
     float trailAlphas_[PlayheadTrailState::kTrailLength] = {160.0f, 100.0f, 55.0f, 25.0f};

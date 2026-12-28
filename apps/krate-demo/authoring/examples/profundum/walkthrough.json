@@ -1,0 +1,250 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "profundum",
+  "pluginVersion": "1.1.3.1",
+  "title": "Profundum: the Mass and the Bass Morph",
+  "targetDurationMs": 40000,
+  "demoType": "short_feature_walkthrough",
+  "segments": [
+    {
+      "id": "baseline",
+      "title": "One low note",
+      "purpose": "Establish the baseline: the default sound on one held low C.",
+      "documentationReferences": [
+        {
+          "catalog": "pattern.single_low_note"
+        },
+        {
+          "manual": "introduction"
+        }
+      ],
+      "startTimeMs": 0,
+      "actions": [
+        {
+          "type": "midi",
+          "action": "play_pattern",
+          "patternId": "pattern.single_low_note"
+        },
+        {
+          "type": "wait",
+          "durationMs": 8000
+        }
+      ],
+      "narrationSegmentId": "baseline_voice"
+    },
+    {
+      "id": "the_mass",
+      "title": "The Mass",
+      "purpose": "Turn Mass from light to heavy under the same low C, then play the heavy note alone.",
+      "documentationReferences": [
+        {
+          "catalog": "hint.mass_light_to_heavy"
+        },
+        {
+          "manual": "the-mass"
+        }
+      ],
+      "startTimeMs": 8000,
+      "featureIds": [
+        "feature.the_mass"
+      ],
+      "entry": {
+        "parameters": [
+          {
+            "parameterId": "macro.mass",
+            "value": 0.2
+          }
+        ]
+      },
+      "actions": [
+        {
+          "type": "midi",
+          "action": "play_pattern",
+          "patternId": "pattern.single_low_note"
+        },
+        {
+          "type": "wait",
+          "durationMs": 1000
+        },
+        {
+          "type": "set_parameter",
+          "parameterId": "macro.mass",
+          "value": 0.8,
+          "rampDurationMs": 2500
+        },
+        {
+          "type": "wait",
+          "durationMs": 5000
+        },
+        {
+          "type": "midi",
+          "action": "play_pattern",
+          "patternId": "pattern.single_low_note"
+        },
+        {
+          "type": "wait",
+          "durationMs": 6000
+        }
+      ],
+      "narrationSegmentId": "the_mass_voice"
+    },
+    {
+      "id": "bass_morph",
+      "title": "Bass Morph",
+      "purpose": "Sweep Morph Position from endpoint A to endpoint B under the same low C, then play endpoint B alone.",
+      "documentationReferences": [
+        {
+          "catalog": "hint.sweep_the_morph"
+        },
+        {
+          "manual": "bass-morph"
+        }
+      ],
+      "startTimeMs": 20000,
+      "featureIds": [
+        "feature.bass_morph"
+      ],
+      "entry": {
+        "presetId": "preset.harmonic.morph_span"
+      },
+      "actions": [
+        {
+          "type": "midi",
+          "action": "play_pattern",
+          "patternId": "pattern.single_low_note"
+        },
+        {
+          "type": "wait",
+          "durationMs": 1000
+        },
+        {
+          "type": "sweep_parameter",
+          "parameterId": "macro.morph_position",
+          "from": 0,
+          "to": 1,
+          "durationMs": 2500,
+          "halfCycles": 1
+        },
+        {
+          "type": "wait",
+          "durationMs": 5000
+        },
+        {
+          "type": "midi",
+          "action": "play_pattern",
+          "patternId": "pattern.single_low_note"
+        },
+        {
+          "type": "wait",
+          "durationMs": 6000
+        }
+      ],
+      "narrationSegmentId": "bass_morph_voice"
+    },
+    {
+      "id": "closing",
+      "title": "Back to the start",
+      "purpose": "Return to the baseline and play the same low C again, for comparison.",
+      "documentationReferences": [
+        {
+          "catalog": "pattern.single_low_note"
+        },
+        {
+          "manual": "introduction"
+        }
+      ],
+      "startTimeMs": 32000,
+      "actions": [
+        {
+          "type": "midi",
+          "action": "play_pattern",
+          "patternId": "pattern.single_low_note"
+        },
+        {
+          "type": "wait",
+          "durationMs": 8000
+        }
+      ],
+      "narrationSegmentId": "closing_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "baseline_voice",
+      "demoSegmentId": "baseline",
+      "text": "The default sound on one low C. The Mass is the note's harmonic body; the Anchor is the stable sub tone under it.",
+      "estimatedDurationMs": 7500,
+      "references": [
+        {
+          "catalog": "feature.the_anchor"
+        },
+        {
+          "catalog": "pattern.single_low_note"
+        },
+        {
+          "manual": "introduction"
+        }
+      ]
+    },
+    {
+      "id": "the_mass_voice",
+      "demoSegmentId": "the_mass",
+      "text": "Mass makes one note lighter or heavier: here it turns from 20 to 80 under the same low C. The low end stays centred, and the output trim keeps heavier from meaning only louder.",
+      "estimatedDurationMs": 11000,
+      "references": [
+        {
+          "catalog": "macro.mass"
+        },
+        {
+          "catalog": "hint.mass_light_to_heavy"
+        },
+        {
+          "manual": "the-mass"
+        },
+        {
+          "manual": "introduction"
+        }
+      ]
+    },
+    {
+      "id": "bass_morph_voice",
+      "demoSegmentId": "bass_morph",
+      "text": "In the Morph Span preset, endpoint A is a clean sub and endpoint B a driven growl. Morph Position carries the note from A to B, and B stays within 3 dB of A's level.",
+      "estimatedDurationMs": 11000,
+      "references": [
+        {
+          "catalog": "preset.harmonic.morph_span"
+        },
+        {
+          "catalog": "hint.sweep_the_morph"
+        },
+        {
+          "catalog": "macro.morph_position"
+        },
+        {
+          "manual": "bass-morph"
+        }
+      ]
+    },
+    {
+      "id": "closing_voice",
+      "demoSegmentId": "closing",
+      "text": "Back to the default sound and the same low C, to compare with the heavy Mass and with endpoint B.",
+      "estimatedDurationMs": 7000,
+      "references": [
+        {
+          "catalog": "macro.mass"
+        },
+        {
+          "catalog": "macro.morph_position"
+        },
+        {
+          "manual": "the-mass"
+        },
+        {
+          "manual": "bass-morph"
+        }
+      ]
+    }
+  ]
+}

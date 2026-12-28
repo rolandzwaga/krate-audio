@@ -166,7 +166,7 @@ jobs:
               --errors-for-leak-kinds=none \
               --undef-value-errors=no \
               --num-callers=25 \
-              "$BINDIR/$bin" '[lifecycle]'
+              "$BINDIR/$bin" '[lifecycle]' --durations yes
           done
 
       - name: Show ccache stats

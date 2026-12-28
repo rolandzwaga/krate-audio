@@ -239,6 +239,11 @@ public:
     // --- Configuration ---
     void setAccentColor(const VSTGUI::CColor& color) { accentColor_ = color; invalid(); }
 
+    // --- For tests: what the view shows; read from the parameters once it is attached ---
+    [[nodiscard]] const PianoRollLogic::StepArray& stepsForTest() const { return steps_; }
+    [[nodiscard]] int activeLengthForTest() const { return activeLength_; }
+    [[nodiscard]] int playheadStepForTest() const { return playheadStep_; }
+
     CLASS_METHODS(PianoRollView, VSTGUI::CView)
 
 private:

@@ -672,45 +672,27 @@ TEST_CASE("loadProvider is wired after initialize()",
 }
 
 // =============================================================================
-// T013: openPresetBrowser guard logic
+// T013, T014: the preset actions without an editor window
 // =============================================================================
 
-TEST_CASE("openPresetBrowser is no-op when presetBrowserView_ is null",
+TEST_CASE("openPresetBrowser is a no-op without an editor window",
           "[preset browser][lifecycle]") {
     Ruinae::Controller controller;
     controller.initialize(nullptr);
 
-    // Without didOpen(), presetBrowserView_ is nullptr
-    // openPresetBrowser should be a no-op (no crash)
-    controller.openPresetBrowser();
+    Ruinae::Controller::openPresetBrowser(nullptr);
+    Ruinae::Controller::openArpPresetBrowser(nullptr);
+    Ruinae::Controller::openArpSavePresetDialog(nullptr);
 
     controller.terminate();
 }
 
-// =============================================================================
-// T014: closePresetBrowser guard logic
-// =============================================================================
-
-TEST_CASE("closePresetBrowser is no-op when presetBrowserView_ is null",
+TEST_CASE("openSavePresetDialog is a no-op without an editor window",
           "[preset browser][lifecycle]") {
     Ruinae::Controller controller;
     controller.initialize(nullptr);
 
-    // Without didOpen(), presetBrowserView_ is nullptr
-    // closePresetBrowser should be a no-op (no crash)
-    controller.closePresetBrowser();
-
-    controller.terminate();
-}
-
-TEST_CASE("openSavePresetDialog is no-op when savePresetDialogView_ is null",
-          "[preset browser][lifecycle]") {
-    Ruinae::Controller controller;
-    controller.initialize(nullptr);
-
-    // Without didOpen(), savePresetDialogView_ is nullptr
-    // openSavePresetDialog should be a no-op (no crash)
-    controller.openSavePresetDialog();
+    Ruinae::Controller::openSavePresetDialog(nullptr);
 
     controller.terminate();
 }

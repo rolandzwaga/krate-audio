@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "square-post",
+  "destination": "Square post",
+  "output": { "size": { "width": 1080, "height": 1080 }, "frameRate": 30, "codec": "h264" },
+  "aspectRatio": "1:1",
+  "audioBitRate": 256000,
+  "targetLufs": -14,
+  "truePeakDbtp": -1,
+  "maxDurationMs": 60000,
+  "source": {
+    "urls": [],
+    "readOn": "2026-12-26",
+    "note": "No page of a destination was read for this preset. The longest video, the audio bit rate (that of the default export), the loudness and the true peak are choices of this application."
+  }
+}

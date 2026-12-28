@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "process": {
+    "sampleRate": 48000,
+    "blockSize": 256,
+    "channels": "stereo"
+  },
+  "seeds": [
+    {
+      "relativePath": "settings/editor.json",
+      "content": "{\"lastOpened\":0}",
+      "sessionStartKeys": [
+        "lastOpened"
+      ]
+    }
+  ],
+  "zoomSeed": {
+    "relativePath": "settings/zoom.json",
+    "key": "zoom",
+    "steps": [
+      1,
+      1.25,
+      1.5,
+      2
+    ]
+  },
+  "retries": 1,
+  "audibleWindowMs": 250
+}

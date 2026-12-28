@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "narrationSegmentId": "bass_morph_voice",
+  "wav": {
+    "sha256": "8677dee3ef59cebafb5284c496176621b673a5ec75b211b882d0693362ae32bd",
+    "frames": 313929,
+    "channels": 1,
+    "sampleRate": 48000,
+    "durationMs": 6540.1875
+  },
+  "measured": {
+    "leadingSilenceMs": 12.270833333333334,
+    "trailingSilenceMs": 0,
+    "peakDbfs": -0.4757559506046097
+  },
+  "source": {
+    "fileName": "bass_morph_voice.wav",
+    "sha256": "660334fce77e47261cc90027de6747e5bfb5355c3983134da91229b3c3cb926c",
+    "container": "wav",
+    "codec": "pcm_s16le"
+  },
+  "textSha256": "5ff2b61fdde1adb5de542a664f10ee69b7588d5d8c6d4598bca32d95b607959b",
+  "tools": {
+    "ffmpeg": "ffmpeg version 9.1-full_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers",
+    "krateDemo": "0.1.0"
+  }
+}

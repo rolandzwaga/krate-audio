@@ -35,6 +35,7 @@ krate_plugin_core(vorago_core SOURCES
     # Controller (UI Thread)
     src/controller/controller.h
     src/controller/controller.cpp
+    src/controller/editor_views.h
 
     # UI
     src/ui/ecosystem_view.h

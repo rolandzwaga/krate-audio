@@ -1,0 +1,19 @@
+1
+00:00:03,000 --> 00:00:05,508
+First you hear the plain oscillator
+without any filter.
+
+2
+00:00:05,508 --> 00:00:09,066
+Then the cutoff goes down and the sound
+becomes darker, until only the lowest
+
+3
+00:00:09,066 --> 00:00:12,669
+partials are left. The resonance adds a
+peak at the cutoff, so the movement is
+
+4
+00:00:12,669 --> 00:00:16,500
+easier to follow. At the end the envelope
+takes over and repeats it for every note.

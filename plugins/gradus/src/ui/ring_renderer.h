@@ -83,6 +83,10 @@ public:
     /// Set which lane is selected (highlighted ring emphasis). -1 = none.
     void setSelectedLane(int laneIndex) { selectedLane_ = laneIndex; }
 
+    /// For tests: the highlighted lane, and where the drawn values, playheads and Euclidean state come from.
+    [[nodiscard]] int selectedLaneForTest() const { return selectedLane_; }
+    [[nodiscard]] const IRingDataSource* dataSourceForTest() const { return dataSource_; }
+
     // =========================================================================
     // Selection callback (ring click → detail strip)
     // =========================================================================
@@ -221,13 +225,17 @@ public:
         [[maybe_unused]] const VSTGUI::CButtonState& buttons) override
     {
         if (isDragging_) {
-            if (endEditCallback_) endEditCallback_(dragLane_, dragStep_);
-            isDragging_ = false;
-            dragLane_ = -1;
-            dragStep_ = -1;
+            endDrag();
             invalid();
         }
         return VSTGUI::kMouseEventHandled;
+    }
+
+    /// The editor may close in the middle of a drag: the host hears that the edit is over.
+    bool removed(VSTGUI::CView* parent) override
+    {
+        if (isDragging_) endDrag();
+        return CView::removed(parent);
     }
 
     VSTGUI::CMouseEventResult onMouseExited(
@@ -273,6 +281,14 @@ public:
     }
 
 private:
+    void endDrag()
+    {
+        if (endEditCallback_) endEditCallback_(dragLane_, dragStep_);
+        isDragging_ = false;
+        dragLane_ = -1;
+        dragStep_ = -1;
+    }
+
     // =========================================================================
     // Background
     // =========================================================================

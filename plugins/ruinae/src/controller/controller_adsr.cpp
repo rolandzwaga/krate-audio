@@ -16,32 +16,31 @@
 
 namespace Ruinae {
 
-void Controller::wireAdsrDisplay(Krate::Plugins::ADSRDisplay* display) {
+void Controller::wireAdsrDisplay(EditorWindows::Window& window, Krate::Plugins::ADSRDisplay* display) {
     if (!display) return;
 
     auto tag = display->getTag();
 
     // Identify which envelope this display belongs to based on control-tag
-    Krate::Plugins::ADSRDisplay** displayPtr = nullptr;
     uint32_t adsrBaseId = 0;
     uint32_t curveBaseId = 0;
     uint32_t bezierEnabledId = 0;
     uint32_t bezierBaseId = 0;
 
     if (tag == kAmpEnvAttackId) {
-        displayPtr = &ampEnvDisplay_;
+        window->synth.ampEnvDisplay = display;
         adsrBaseId = kAmpEnvAttackId;
         curveBaseId = kAmpEnvAttackCurveId;
         bezierEnabledId = kAmpEnvBezierEnabledId;
         bezierBaseId = kAmpEnvBezierAttackCp1XId;
     } else if (tag == kFilterEnvAttackId) {
-        displayPtr = &filterEnvDisplay_;
+        window->synth.filterEnvDisplay = display;
         adsrBaseId = kFilterEnvAttackId;
         curveBaseId = kFilterEnvAttackCurveId;
         bezierEnabledId = kFilterEnvBezierEnabledId;
         bezierBaseId = kFilterEnvBezierAttackCp1XId;
     } else if (tag == kModEnvAttackId) {
-        displayPtr = &modEnvDisplay_;
+        window->synth.modEnvDisplay = display;
         adsrBaseId = kModEnvAttackId;
         curveBaseId = kModEnvAttackCurveId;
         bezierEnabledId = kModEnvBezierEnabledId;
@@ -49,8 +48,6 @@ void Controller::wireAdsrDisplay(Krate::Plugins::ADSRDisplay* display) {
     } else {
         return; // Unknown tag - not an envelope display
     }
-
-    cacheView(*displayPtr, display);
 
     // Configure parameter IDs
     display->setAdsrBaseParamId(adsrBaseId);
@@ -78,7 +75,7 @@ void Controller::wireAdsrDisplay(Krate::Plugins::ADSRDisplay* display) {
 
     // Sync current parameter values to the display
     syncAdsrDisplay(display, adsrBaseId, curveBaseId, bezierEnabledId, bezierBaseId);
-    // Playback state comes from the controller's poll timer (pollProcessorDisplays).
+    // Playback state comes from the controller's tick (pollProcessorDisplays).
 }
 
 void Controller::syncAdsrDisplay(Krate::Plugins::ADSRDisplay* display,

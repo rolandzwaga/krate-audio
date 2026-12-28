@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:krate-demo:render-configuration:v1",
+  "title": "Krate Demo render configuration, schemaVersion 1",
+  "description": "render-configuration.json, the optional settings of the finished video at the root of a project (specs/krate-demo-phase15/spec.md DS5, DS10, FR-058, FR-059; plan section 4.1). The user writes it; preview and export read it. Every member but schemaVersion may be left out and then has its default. It has no member for the encoder, the quality or the audio bit rate.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "openingTitleMs": { "type": "integer", "minimum": 0, "maximum": 10000 },
+    "closingCardMs": { "type": "integer", "minimum": 0, "maximum": 10000 },
+    "sectionTitleMs": {
+      "description": "0 draws no section title.",
+      "anyOf": [{ "const": 0 }, { "type": "integer", "minimum": 1000, "maximum": 10000 }]
+    },
+    "closingLines": {
+      "description": "Default: the plugin's name, then its vendor. A line needs one character that is neither white space nor a control character, so none is empty after cleaning.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 4,
+      "items": { "type": "string", "minLength": 1, "maxLength": 80, "pattern": "[^\\s\\u0000-\\u001f\\u007f-\\u009f]" }
+    },
+    "drawSubtitles": { "type": "boolean" },
+    "voiceLevelDb": { "type": "number", "minimum": -24, "maximum": 12 },
+    "pluginLevelDb": { "type": "number", "minimum": -24, "maximum": 12 },
+    "loweringDb": { "description": "How far the plugin goes down under speech.", "type": "number", "minimum": 0, "maximum": 40 },
+    "targetLufs": { "type": "number", "minimum": -30, "maximum": -9 },
+    "truePeakDbtp": { "type": "number", "minimum": -9, "maximum": -0.5 },
+    "output": {
+      "description": "The export's format. The preview's is fixed.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "size": {
+          "enum": [{ "width": 1280, "height": 720 }, { "width": 1920, "height": 1080 }, { "width": 2560, "height": 1440 }]
+        },
+        "frameRate": { "enum": [30, 60] },
+        "codec": { "enum": ["h264", "hevc"] }
+      }
+    }
+  }
+}

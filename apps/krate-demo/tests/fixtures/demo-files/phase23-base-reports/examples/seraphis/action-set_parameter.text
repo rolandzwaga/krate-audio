@@ -1,0 +1,14 @@
+krate-demo validation report: VALID (0 errors, 0 warnings, 0 review items)
+demo.json sha256 6be726fd8679f94d7cfda55fe28d71318ccbcdafdbe5dbd0e41064c9ab9c00e6 (1736 bytes)
+snapshot sha256 hash-of-the-snapshot: plugin seraphis 1.1.3.1; plugin build 1.1.3.1, bundle sha256 hash-of-the-bundle
+run configuration 48000 Hz, block 256, stereo
+
+Not checked: plugin_has_no_audio_output, plugin_has_no_event_input, release_tail
+
+Outline
+segment set_bloom "Set Bloom": starts 0 ms, lasts 7000 ms
+  purpose: Set the Bloom macro from 0 to 70 % in one step while middle C holds; the envelope is shortened off camera.
+  0 ms to 5000 ms  midi play_note  /segments/0/actions/0
+  0 ms  wait  /segments/0/actions/1
+  2000 ms  set_parameter  /segments/0/actions/2
+  2000 ms  wait  /segments/0/actions/3

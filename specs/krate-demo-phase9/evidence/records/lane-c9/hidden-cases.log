@@ -1,0 +1,14 @@
+===== KrateDemoHostWindow_SlateOnComposedScreen (exit 0, 5410 ms) =====
+Filters: "KrateDemoHostWindow_SlateOnComposedScreen"
+Randomness seeded to: 1973860393
+===============================================================================
+All tests passed (82 assertions in 1 test case)
+
+
+===== KrateDemoHostWindow_SlateEditorClosedPending (exit 0, 3516 ms) =====
+Filters: "KrateDemoHostWindow_SlateEditorClosedPending"
+Randomness seeded to: 655630066
+===============================================================================
+All tests passed (22 assertions in 1 test case)
+
+

@@ -1,0 +1,88 @@
+{
+  "job": "ipc-containment",
+  "entry": "P1-22",
+  "kind": "ipc",
+  "stepFile": null,
+  "variant": null,
+  "mode": "containment",
+  "command": "node apps/krate-demo/probes/ipc/ipc-probe.mjs --mode containment --record F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\P1-22\\ipc-containment\\ipc-probe",
+  "exitCode": 0,
+  "timedOut": false,
+  "wallNsProvisional": "2161214400",
+  "childOutputTail": [
+    "ipc-probe containment: ok -> specs\\krate-demo\\probes\\records\\P1-22\\ipc-containment\\ipc-probe\\ipc-containment.json"
+  ],
+  "fr013": {
+    "outcome": "identical",
+    "processesBefore": [],
+    "processesAfter": [],
+    "listings": [
+      "listings-before.json",
+      "listings-after.json"
+    ]
+  },
+  "appData": [
+    "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-G8xvhL\\krate-demo-ipc-mTFk5I\\krate-demo-appdata-b7U43x\\appdata",
+    "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-G8xvhL\\krate-demo-ipc-mTFk5I\\krate-demo-appdata-tGUNb9\\appdata"
+  ],
+  "checkRemoved": true,
+  "probeRoots": [
+    {
+      "probeRoot": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-G8xvhL\\krate-demo-ipc-mTFk5I\\krate-demo-appdata-b7U43x",
+      "appData": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-G8xvhL\\krate-demo-ipc-mTFk5I\\krate-demo-appdata-b7U43x\\appdata",
+      "removedBySpike": false,
+      "removedByLauncher": true,
+      "checkRemoved": true,
+      "spikeOwnsRemoval": false
+    },
+    {
+      "probeRoot": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-G8xvhL\\krate-demo-ipc-mTFk5I\\krate-demo-appdata-tGUNb9",
+      "appData": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-G8xvhL\\krate-demo-ipc-mTFk5I\\krate-demo-appdata-tGUNb9\\appdata",
+      "removedBySpike": false,
+      "removedByLauncher": true,
+      "checkRemoved": true,
+      "spikeOwnsRemoval": false
+    }
+  ],
+  "jobTempLeftovers": [],
+  "mediaDir": "F:\\tmp\\krate-demo-probes\\P1-22\\ipc-containment",
+  "media": [],
+  "analysis": {
+    "mode": "containment",
+    "probeRecord": {
+      "path": "F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\P1-22\\ipc-containment\\ipc-probe\\ipc-containment.json",
+      "size": 12094,
+      "mtime": "2026-12-15T11:43:51.536Z",
+      "sha256": "f99217c7b9d667848035d13d90ff40d02c675a633c73b623ca5fcea90450715a"
+    },
+    "probePass": true,
+    "probeFailures": [],
+    "privateTempRemoved": true,
+    "leftoverProbeRoots": [
+      "krate-demo-appdata-b7U43x",
+      "krate-demo-appdata-tGUNb9"
+    ],
+    "movedLogs": []
+  },
+  "bars": [
+    {
+      "sc": "SC-016",
+      "name": "ipc-probe --mode containment: exit 0 (its functional bars, plan §3.5)",
+      "pass": true,
+      "detail": "exit 0, record pass true"
+    },
+    {
+      "sc": "SC-017",
+      "name": "FR-013 listings: identical, or inconclusive with a Krate module process",
+      "pass": true,
+      "detail": "identical"
+    },
+    {
+      "sc": "SC-017",
+      "name": "every probe root gone after the run",
+      "pass": true,
+      "detail": "krate-demo-appdata-b7U43x: removed by the launcher, krate-demo-appdata-tGUNb9: removed by the launcher"
+    }
+  ],
+  "pass": true
+}

@@ -9,6 +9,7 @@
 #include <editor_lifecycle_harness.h>
 #include <shared_editor_views_probe.h>
 #include <editor_zoom_probe.h>
+#include <preset_browser_probe.h>
 #include <registered_defaults_probe.h>
 #include <terminate_with_editor_open_probe.h>
 
@@ -352,11 +353,39 @@ TEST_CASE("Ruinae: opening the preset browsers after the controller terminates w
     REQUIRE(manager->getFactoryPresetDirectory() == dirs.factory());
 
     Krate::TestSupport::terminateControllerWithEditorOpen(
-        controller, "editor", std::string(RUINAE_RESOURCES_DIR) + "/editor.uidesc", {}, [&controller] {
-            controller.openPresetBrowser();     // the Presets button's action
-            controller.openArpPresetBrowser();  // the arp section's Presets button
+        controller, "editor", std::string(RUINAE_RESOURCES_DIR) + "/editor.uidesc", {},
+        [&controller](VSTGUI::VST3Editor* editor) {
+            ::Ruinae::Controller::openPresetBrowser(editor);     // the Presets button's action
+            ::Ruinae::Controller::openArpPresetBrowser(editor);  // the arp section's Presets button
             CHECK(controller.getPresetManager() != nullptr);
         });
+}
+
+// Two editor windows on one instance: each window's Presets and Save buttons open their overlay in that window, after one
+// press, and keeps working when the other window closes. tools/lint-plugin-editor-baseline.js requires this call.
+TEST_CASE("Ruinae_PresetBrowserPerEditor", "[ruinae][controller][ui][preset-browser]")
+{
+    ::Ruinae::Controller controller;
+    REQUIRE(controller.initialize(nullptr) == Steinberg::kResultOk);
+
+    Krate::TestSupport::checkPresetBrowserPerEditor(
+        controller, std::string(RUINAE_RESOURCES_DIR) + "/editor.uidesc",
+        {.presetsButtons = 2, .saveTitle = "Save", .saveButtons = 2,
+         .usePresetDirs = [&controller](const std::filesystem::path& user, const std::filesystem::path& factory) {
+             controller.replacePresetManagerForTest(user, factory);
+         },
+         // The arpeggiator's own Presets and Save buttons are on the SEQ tab, the synth's in the header of every tab.
+         .showButtons = [](VSTGUI::CFrame& frame) {
+             std::vector<VSTGUI::UIViewSwitchContainer*> switches;
+             frame.getChildViewsOfType<VSTGUI::UIViewSwitchContainer>(switches, true);
+             for (auto* container : switches) {
+                 const auto* tabs = dynamic_cast<VSTGUI::UIDescriptionViewSwitchController*>(container->getController());
+                 if (tabs != nullptr && tabs->getSwitchControlTag() == static_cast<int32_t>(::Ruinae::kMainTabTag))
+                     container->setCurrentViewIndex(3);  // Tab_Sound, Tab_Mod, Tab_Fx, Tab_Seq
+             }
+         }});
+
+    controller.terminate();
 }
 
 }} // namespace KRATE_UNITY_ID

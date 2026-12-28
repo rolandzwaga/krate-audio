@@ -22,11 +22,13 @@ constexpr const char* kZoomPercentKey = "zoom_percent";
 
 // UI thread only, like every caller (editor zoom controls, KrateVST3Editor).
 bool& inMemoryMode() {
+    // editor-window-ok: test mode only; the zoom is per computer
     static bool on = false;
     return on;
 }
 
 std::map<std::string, int>& inMemorySteps() {
+    // editor-window-ok: test mode only; the zoom is per computer
     static std::map<std::string, int> steps;
     return steps;
 }

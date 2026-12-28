@@ -1,0 +1,7 @@
+imported opening_voice from opening_voice.wav: 7760 ms, estimated 7800 ms
+imported bloom_voice from bloom_voice.wav: 7680 ms, estimated 8600 ms
+imported aether_voice from aether_voice.wav: 8800 ms, estimated 10000 ms
+imported shimmer_voice from shimmer_voice.wav: 7120 ms, estimated 7800 ms
+imported closing_voice from closing_voice.wav: 6640 ms, estimated 6500 ms
+no narration track yet:
+  no current recording: opening, bloom, aether, shimmer, closing; run krate-demo run <projectDir> --host <exe> --segment opening --segment bloom --segment aether --segment shimmer --segment closing, then import the same folder again

@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "fixture",
+  "pluginVersion": "0.1.0",
+  "title": "The gain control, briefly",
+  "targetDurationMs": 2500,
+  "segments": [
+    {
+      "id": "gain_control_brief",
+      "title": "Gain control, briefly",
+      "purpose": "Point at the gain control, then remove the highlight.",
+      "documentationReferences": [{ "catalog": "output.gain" }, { "manual": "output-gain" }],
+      "startTimeMs": 0,
+      "actions": [
+        { "type": "presentation", "action": "highlight", "elementId": "controls.gain_control" },
+        { "type": "wait", "durationMs": 1500 },
+        { "type": "presentation", "action": "clear_highlight", "elementId": "controls.gain_control" },
+        { "type": "wait", "durationMs": 1000 }
+      ],
+      "narrationSegmentId": "gain_control_brief_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "gain_control_brief_voice",
+      "demoSegmentId": "gain_control_brief",
+      "text": "This control sets the gain.",
+      "estimatedDurationMs": 2000,
+      "references": [{ "catalog": "output.gain" }, { "manual": "output-gain" }]
+    }
+  ]
+}

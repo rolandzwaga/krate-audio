@@ -1,0 +1,43 @@
+{
+  "$target": "response",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "id": 45,
+  "result": {
+    "response": {
+      "apiVersion": {
+        "major": 1,
+        "minor": 0
+      },
+      "operationId": 2,
+      "status": "failed",
+      "error": {
+        "code": "invalid_action_arguments",
+        "message": "The property open does not apply to a panel, so no change of the request was applied."
+      },
+      "results": [
+        {
+          "elementId": "main.filter_tab",
+          "property": "selected",
+          "outcome": "not_applied"
+        },
+        {
+          "elementId": "oscillator.routing_panel",
+          "property": "open",
+          "outcome": "failed",
+          "error": {
+            "code": "invalid_action_arguments",
+            "message": "The property open does not apply to a panel.",
+            "elementId": "oscillator.routing_panel",
+            "property": "open"
+          }
+        },
+        {
+          "elementId": "filter.basic_tab",
+          "property": "selected",
+          "outcome": "not_applied"
+        }
+      ]
+    }
+  }
+}

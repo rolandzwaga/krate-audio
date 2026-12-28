@@ -1,0 +1,76 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "seraphis",
+  "pluginVersion": "1.1.3.1",
+  "title": "Select the Life/Env page",
+  "targetDurationMs": 6000,
+  "segments": [
+    {
+      "id": "life_env_page",
+      "title": "The Life/Env page",
+      "purpose": "With the drawer open on its Cloud page, select the Life/Env tab and point at Env Release.",
+      "documentationReferences": [
+        {
+          "catalog": "page.life_env"
+        },
+        {
+          "catalog": "env.release"
+        }
+      ],
+      "startTimeMs": 0,
+      "entry": {
+        "pageId": "page.cloud",
+        "panels": [
+          {
+            "elementId": "drawer",
+            "expanded": true
+          }
+        ]
+      },
+      "actions": [
+        {
+          "type": "wait",
+          "durationMs": 1000
+        },
+        {
+          "type": "presentation",
+          "action": "select",
+          "elementId": "page.life_env"
+        },
+        {
+          "type": "wait",
+          "durationMs": 500
+        },
+        {
+          "type": "presentation",
+          "action": "highlight",
+          "elementId": "life_env.env_release"
+        },
+        {
+          "type": "wait",
+          "durationMs": 4500
+        }
+      ],
+      "narrationSegmentId": "life_env_page_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "life_env_page_voice",
+      "demoSegmentId": "life_env_page",
+      "text": "This tab holds the voice envelope. Release sets the time after a note ends.",
+      "estimatedDurationMs": 5000,
+      "references": [
+        {
+          "catalog": "page.life_env"
+        },
+        {
+          "catalog": "env.release"
+        },
+        {
+          "manual": "the-drawer-lifeenv-tab"
+        }
+      ]
+    }
+  ]
+}

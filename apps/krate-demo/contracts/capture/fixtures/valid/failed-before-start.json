@@ -1,0 +1,215 @@
+{
+  "schemaVersion": 1,
+  "takeId": "filter-tour.seg03.take01",
+  "outcome": "failed",
+  "category": "window_off_output",
+  "failures": [
+    {
+      "check": "start",
+      "category": "window_off_output",
+      "message": "the editor window \"Filter Tour Demo\" is not wholly on the primary monitor (output 0)"
+    }
+  ],
+  "warnings": [],
+  "configuration": {
+    "videoSize": {
+      "width": 600,
+      "height": 400
+    },
+    "frameRate": 60,
+    "contentScale": 1,
+    "slateLeadMs": 500,
+    "holdMs": 500,
+    "settleMs": 500,
+    "minSettlePairs": 15,
+    "slateMarginMs": 1000,
+    "uiResponseMs": 500,
+    "startTimeoutMs": 10000,
+    "quitGraceMs": 15000,
+    "stallMs": 3000,
+    "hostPollMs": 500,
+    "audioFloorDbfs": -60,
+    "notificationPolicy": "warn"
+  },
+  "bars": {
+    "maxDropRatio": 0.001,
+    "durationTolerance": 0.005,
+    "residualMs": 16.666666666666668,
+    "rmsWindowMs": 50,
+    "uniformTolerance": 2,
+    "changeTolerance": 2,
+    "purity": 0.98
+  },
+  "tools": {
+    "ffmpeg": {
+      "path": "C:\\Tools\\ffmpeg\\bin\\ffmpeg.exe",
+      "version": "ffmpeg version 8.0.1 Copyright (c) 2000-2025 the FFmpeg developers"
+    },
+    "ffprobe": {
+      "path": "C:\\Tools\\ffmpeg\\bin\\ffprobe.exe",
+      "version": "ffprobe version 8.0.1 Copyright (c) 2007-2025 the FFmpeg developers"
+    }
+  },
+  "recorder": {
+    "args": [],
+    "startDelayMs": 0,
+    "exitCode": null,
+    "killed": false,
+    "progressEnded": false,
+    "frames": 0,
+    "dropFrames": 0,
+    "dupFrames": 0,
+    "reports": 0
+  },
+  "host": {
+    "pacing": "realtime",
+    "sampleRate": 48000,
+    "blockSize": 256,
+    "channels": "stereo",
+    "hostVersion": "0.2.0",
+    "slateVersion": 1,
+    "sessionRecord": null
+  },
+  "files": {
+    "video": null,
+    "wav": null,
+    "log": "D:\\demo-projects\\filter-tour\\takes\\seg03-take01\\take-log.jsonl"
+  },
+  "content": null,
+  "slates": {
+    "preRoll": null,
+    "postRoll": null
+  },
+  "latency": null,
+  "markers": [],
+  "checks": [
+    {
+      "name": "preflight",
+      "pass": true,
+      "category": null,
+      "message": "ffmpeg and ffprobe found; ddagrab lists every required option",
+      "measured": {},
+      "bar": {}
+    },
+    {
+      "name": "start",
+      "pass": false,
+      "category": "window_off_output",
+      "message": "the editor window \"Filter Tour Demo\" is not wholly on the primary monitor (output 0)",
+      "measured": {},
+      "bar": {}
+    },
+    {
+      "name": "recording",
+      "pass": false,
+      "category": null,
+      "message": "not run: window_off_output",
+      "measured": {},
+      "bar": {}
+    },
+    {
+      "name": "started",
+      "pass": false,
+      "category": null,
+      "message": "not run: window_off_output",
+      "measured": {},
+      "bar": {
+        "startTimeoutMs": 10000
+      }
+    },
+    {
+      "name": "source",
+      "pass": false,
+      "category": null,
+      "message": "not run: window_off_output",
+      "measured": {},
+      "bar": {
+        "minConsecutive": 28,
+        "firstWithinMs": 2000
+      }
+    },
+    {
+      "name": "audio",
+      "pass": false,
+      "category": null,
+      "message": "not run: window_off_output",
+      "measured": {},
+      "bar": {
+        "floorDbfs": -60
+      }
+    },
+    {
+      "name": "completed",
+      "pass": false,
+      "category": null,
+      "message": "not run: window_off_output",
+      "measured": {},
+      "bar": {}
+    },
+    {
+      "name": "readable",
+      "pass": false,
+      "category": null,
+      "message": "not run: window_off_output",
+      "measured": {},
+      "bar": {
+        "width": 600,
+        "height": 400,
+        "frameRate": 60,
+        "maxDropRatio": 0.001
+      }
+    },
+    {
+      "name": "duration",
+      "pass": false,
+      "category": null,
+      "message": "not run: window_off_output",
+      "measured": {},
+      "bar": {
+        "tolerance": 0.005
+      }
+    },
+    {
+      "name": "latency",
+      "pass": false,
+      "category": null,
+      "message": "not run: window_off_output",
+      "measured": {},
+      "bar": {
+        "maxMs": 16.666666666666668
+      }
+    },
+    {
+      "name": "not_clipped",
+      "pass": false,
+      "category": null,
+      "message": "not run: window_off_output",
+      "measured": {},
+      "bar": {
+        "below": 1
+      }
+    },
+    {
+      "name": "window_kept",
+      "pass": false,
+      "category": null,
+      "message": "not run: window_off_output",
+      "measured": {},
+      "bar": {}
+    },
+    {
+      "name": "ui_updates",
+      "pass": false,
+      "category": null,
+      "message": "not run: window_off_output",
+      "measured": {},
+      "bar": {
+        "minPairs": 15,
+        "responseMs": 500
+      }
+    }
+  ],
+  "audio": null,
+  "notificationState": "QUNS_QUIET_TIME",
+  "outputIdx": null
+}

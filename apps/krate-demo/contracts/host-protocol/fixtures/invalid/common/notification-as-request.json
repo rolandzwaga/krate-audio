@@ -1,0 +1,8 @@
+{
+  "$target": "request",
+  "$rejectedAt": "",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "method": "host.ping",
+  "params": {}
+}

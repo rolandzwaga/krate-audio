@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "hostExe": "F:/tree/bin/Release/krate_demo_host.exe",
+  "hostSha256": "3f2a9c0d4e5b6a7f8091a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f7",
+  "modulePath": "F:/tree/VST3/Release/KrateDemoFixture.vst3",
+  "protocol": 1,
+  "startedAt": "2026-12-17T10:00:00.000Z",
+  "endedAt": "2026-12-17T10:00:12.345Z",
+  "outcome": "hung",
+  "exit": {
+    "code": 1,
+    "signal": null
+  },
+  "ok": false,
+  "failures": [],
+  "hostLog": "C:/Users/dev/AppData/Local/Temp/krate-demo-work-a1B2c3/host.log",
+  "protocolLog": "C:/Users/dev/AppData/Local/Temp/krate-demo-work-a1B2c3/protocol.jsonl",
+  "runs": [
+    {
+      "wavPath": "C:/Users/dev/AppData/Local/Temp/krate-demo-work-a1B2c3/run-1.wav",
+      "frames": 441000
+    }
+  ],
+  "lastStats": {
+    "run": 1,
+    "processing": false,
+    "blocks": 862,
+    "samples": 441344,
+    "wavFrames": 441000,
+    "lateBlocks": 0,
+    "lastLatenessNs": "-120000",
+    "maxLatenessNs": "350000",
+    "wavRingOverflows": 0,
+    "mirrorOverflows": 0,
+    "droppedLogRecords": 0,
+    "latencySamples": 0,
+    "lastBlock": {
+      "index": 861,
+      "projectTimeSamples": "440832"
+    }
+  },
+  "lastPanicReleased": [],
+  "seeds": [
+    {
+      "relativePath": "Krate Audio/KrateDemoFixture/update_state.json",
+      "sha256Before": "0a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f9",
+      "sha256After": "0a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f9"
+    }
+  ],
+  "wavMayBeTruncated": false,
+  "sessionStartEpochSeconds": 1797501600
+}

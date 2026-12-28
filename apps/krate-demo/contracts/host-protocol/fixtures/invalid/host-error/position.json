@@ -1,0 +1,12 @@
+{
+  "$target": "notification",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "method": "host.error",
+  "params": {
+    "name": "editor_unavailable",
+    "message": "the editor window is off screen",
+    "left": 1920,
+    "top": 0
+  }
+}

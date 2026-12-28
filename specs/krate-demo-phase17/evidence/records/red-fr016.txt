@@ -1,0 +1,102 @@
+Krate Demo Phase 17, T021: the two cases of FR-016 on the unmoved product code (SC-008, the red half)
+
+HEAD: 6e22748b133c4d9ab740d3809a7044239e7958ec
+Date: 2026-12-26
+Uncommitted: the test files of T020 and T021 only; nothing under plugins/profundum/src or plugins/shared/src.
+Build: build/krate-demo-probes, Release, target profundum_tests, exit 0, no warning.
+Both cases are red by an assertion. No crash.
+
+== before ==
+
+$ node specs/krate-demo-phase17/evidence/test-profile.mjs build/krate-demo-probes/bin/Release/profundum_tests.exe "Profundum_PresentationQueuedAfterClose"
+(exit code 42)
+
+Filters: "Profundum_PresentationQueuedAfterClose"
+Randomness seeded to: 3740863298
+
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+profundum_tests.exe is a Catch2 v3.16.1 host application.
+Run with -? for options
+
+-------------------------------------------------------------------------------
+Profundum_PresentationQueuedAfterClose
+-------------------------------------------------------------------------------
+F:/projects/iterum/plugins/profundum/tests/unit/presentation/presentation_two_editors_test.cpp(272)
+...............................................................................
+
+F:/projects/iterum/plugins/profundum/tests/unit/presentation/presentation_two_editors_test.cpp(313): FAILED:
+  REQUIRE( overlayCount(session.frame()) == 0 )
+with expansion:
+  1 == 0
+
+===============================================================================
+test cases:    1 |    0 passed | 1 failed
+assertions: 1292 | 1291 passed | 1 failed
+
+
+$ node specs/krate-demo-phase17/evidence/test-profile.mjs build/krate-demo-probes/bin/Release/profundum_tests.exe "Profundum_PresentationTwoEditors"
+(exit code 42)
+
+Filters: "Profundum_PresentationTwoEditors"
+Randomness seeded to: 2889883720
+
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+profundum_tests.exe is a Catch2 v3.16.1 host application.
+Run with -? for options
+
+-------------------------------------------------------------------------------
+Profundum_PresentationTwoEditors
+  the editor opened last is served, and closing the other changes nothing
+-------------------------------------------------------------------------------
+F:/projects/iterum/plugins/profundum/tests/unit/presentation/presentation_two_editors_test.cpp(327)
+...............................................................................
+
+F:/projects/iterum/plugins/profundum/tests/unit/presentation/presentation_two_editors_test.cpp(145): FAILED:
+  CHECK( state.selectedTab.value_or("") == kMainPage )
+with expansion:
+  "page.advanced" == "page.main"
+
+F:/projects/iterum/plugins/profundum/tests/unit/presentation/presentation_two_editors_test.cpp(146): FAILED:
+  CHECK( stateOf(state, kMainPage).selected == std::optional<bool>(true) )
+with expansion:
+  {?} == {?}
+
+F:/projects/iterum/plugins/profundum/tests/unit/presentation/presentation_two_editors_test.cpp(147): FAILED:
+  CHECK( stateOf(state, kSectionsTab).selected == std::optional<bool>(true) )
+with expansion:
+  {?} == {?}
+
+F:/projects/iterum/plugins/profundum/tests/unit/presentation/presentation_two_editors_test.cpp(340): FAILED:
+  REQUIRE( openBrowsers(session.frame(kNewer)) == 1 )
+with expansion:
+  0 == 1
+
+===============================================================================
+test cases:   1 |   0 passed | 1 failed
+assertions: 937 | 933 passed | 4 failed
+
+
+== after ==
+
+T073, 2026-12-26: the shared helper (T070 to T072) and the two-editor change of Profundum's controller.
+HEAD: 4ee02932418415f0d0b23b2e522cdafbf4225248, with the uncommitted changes of this phase.
+Build: build/krate-demo-probes, Release, target profundum_tests, exit 0, no warning.
+Both cases are green.
+
+$ node specs/krate-demo-phase17/evidence/test-profile.mjs build/krate-demo-probes/bin/Release/profundum_tests.exe "Profundum_PresentationQueuedAfterClose"
+(exit code 0)
+
+Filters: "Profundum_PresentationQueuedAfterClose"
+Randomness seeded to: 1407542725
+===============================================================================
+All tests passed (1707 assertions in 1 test case)
+
+
+$ node specs/krate-demo-phase17/evidence/test-profile.mjs build/krate-demo-probes/bin/Release/profundum_tests.exe "Profundum_PresentationTwoEditors"
+(exit code 0)
+
+Filters: "Profundum_PresentationTwoEditors"
+Randomness seeded to: 2162736406
+===============================================================================
+All tests passed (5210 assertions in 1 test case)
+

@@ -1,0 +1,22 @@
+{
+  "$target": "response",
+  "$rejectedAt": "/result/lastBlock",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "id": 1,
+  "result": {
+    "run": 1,
+    "processing": true,
+    "blocks": 2001,
+    "samples": 512256,
+    "wavFrames": 512256,
+    "lateBlocks": 0,
+    "lastLatenessNs": "0",
+    "maxLatenessNs": "120000",
+    "wavRingOverflows": 0,
+    "mirrorOverflows": 0,
+    "droppedLogRecords": 0,
+    "latencySamples": 0,
+    "lastBlock": { "index": 2000, "projectTimeSamples": 512000, "position": 3 }
+  }
+}

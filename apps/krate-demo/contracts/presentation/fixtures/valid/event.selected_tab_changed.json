@@ -1,0 +1,10 @@
+{
+  "type": "selected_tab_changed",
+  "sequence": 2,
+  "elementId": "main.filter_tab",
+  "state": {
+    "selected": true,
+    "visible": true,
+    "available": true
+  }
+}

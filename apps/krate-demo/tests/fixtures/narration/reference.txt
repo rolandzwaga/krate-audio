@@ -1,0 +1,30 @@
+Narration script: Profundum reference: the Mass, the Bass Morph and a live preset change
+Plugin: profundum
+Accepted file formats: .wav, .flac, .mp3, .m4a
+
+[1] the_mass_voice
+Segment: the_mass (The Mass)
+File: the_mass_voice.wav
+Estimated duration: 5000 ms
+Pronunciation hints: none
+Delivery notes: none
+Text:
+Mass makes one note lighter or heavier. Here it turns from heavy toward light while a low line plays, and then the Edge moves the upper harmonics.
+
+[2] bass_morph_voice
+Segment: bass_morph (Bass Morph)
+File: bass_morph_voice.wav
+Estimated duration: 4500 ms
+Pronunciation hints: none
+Delivery notes: none
+Text:
+Edit Target picks endpoint B without changing the sound. Morph Position then carries the sound from A to B.
+
+[3] preset_change_voice
+Segment: preset_change (A live preset change)
+File: preset_change_voice.wav
+Estimated duration: 6000 ms
+Pronunciation hints: none
+Delivery notes: none
+Text:
+A preset can change while the demo runs. After one note of Glide Path, Legato Line loads in the silence, GLIDE turns up, and two overlapping notes join into one line.

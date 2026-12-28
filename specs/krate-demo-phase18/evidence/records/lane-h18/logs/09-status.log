@@ -1,0 +1,22 @@
+project F:\tmp\krate-demo-phase18\seraphis\lane-h18\project
+current demo-file demo.json
+current plugin-metadata metadata/plugin-metadata.json
+current plugin-build metadata/plugin-build.json
+current validation-report validation/validation-report.json
+current execution-log:drawer_page execution/segments/drawer_page/execution-log.json
+current execution-log:macros execution/segments/macros/execution-log.json
+current execution-log:overview execution/segments/overview/execution-log.json
+current screen-recording:drawer_page media/segments/drawer_page/screen-recording.mkv
+current screen-recording:macros media/segments/macros/screen-recording.mkv
+current screen-recording:overview media/segments/overview/screen-recording.mkv
+current plugin-audio:drawer_page media/segments/drawer_page/plugin-audio.wav
+current plugin-audio:macros media/segments/macros/plugin-audio.wav
+current plugin-audio:overview media/segments/overview/plugin-audio.wav
+current voice-audio:drawer_page_voice voice/drawer_page_voice.wav
+current voice-audio:macros_voice voice/macros_voice.wav
+current voice-audio:overview_voice voice/overview_voice.wav
+current narration-track media/narration.wav
+current subtitles media/subtitles.srt
+current assembly-config render/assembly.json
+current final-video render/final-demo.mp4
+summary: current 20, modified 0, missing 0, stale 0, not-recorded 0

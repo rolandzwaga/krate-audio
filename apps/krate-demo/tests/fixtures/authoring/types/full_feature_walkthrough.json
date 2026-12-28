@@ -1,0 +1,100 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "example_synth",
+  "pluginVersion": "1.2.0.0",
+  "title": "Every feature of Example Synth",
+  "targetDurationMs": 23700,
+  "demoType": "full_feature_walkthrough",
+  "segments": [
+    {
+      "id": "opening",
+      "title": "The default sound",
+      "purpose": "Set the scene: a chord on the default sound.",
+      "documentationReferences": [{ "catalog": "page.main" }, { "manual": "the-main-page" }],
+      "startTimeMs": 0,
+      "actions": [
+        { "type": "midi", "action": "play_pattern", "patternId": "pattern.chord_stab" },
+        { "type": "wait", "durationMs": 4500 }
+      ],
+      "narrationSegmentId": "opening_voice"
+    },
+    {
+      "id": "feature_oscillator",
+      "title": "The oscillator",
+      "purpose": "Play a note on the sine wave, then the same note on the saw wave.",
+      "documentationReferences": [{ "catalog": "feature.oscillator" }, { "manual": "oscillator" }],
+      "startTimeMs": 5000,
+      "featureIds": ["feature.oscillator"],
+      "actions": [
+        { "type": "midi", "action": "play_note", "note": 48, "velocity": 100, "durationMs": 1500 },
+        { "type": "wait", "durationMs": 2000 },
+        { "type": "set_parameter", "parameterId": "osc.wave", "value": 0.6666666666666666 },
+        { "type": "wait", "durationMs": 500 },
+        { "type": "midi", "action": "play_note", "note": 48, "velocity": 100, "durationMs": 1500 },
+        { "type": "wait", "durationMs": 4000 }
+      ],
+      "narrationSegmentId": "feature_oscillator_voice"
+    },
+    {
+      "id": "feature_filter",
+      "title": "The filter",
+      "purpose": "Go to the filter page and open the cutoff under a low note.",
+      "documentationReferences": [{ "catalog": "feature.filter" }, { "manual": "filter" }],
+      "startTimeMs": 12000,
+      "featureIds": ["feature.filter"],
+      "entry": { "parameters": [{ "parameterId": "filter.cutoff", "value": 0.2 }] },
+      "actions": [
+        { "type": "select_page", "pageId": "page.filter" },
+        { "type": "wait", "durationMs": 500 },
+        { "type": "presentation", "action": "highlight", "elementId": "filter.cutoff_control" },
+        { "type": "midi", "action": "play_note", "note": 48, "velocity": 100, "durationMs": 4000 },
+        { "type": "wait", "durationMs": 1000 },
+        { "type": "set_parameter", "parameterId": "filter.cutoff", "value": 0.8, "rampDurationMs": 2000 },
+        { "type": "wait", "durationMs": 5200 }
+      ],
+      "narrationSegmentId": "feature_filter_voice"
+    },
+    {
+      "id": "closing",
+      "title": "The default sound again",
+      "purpose": "Play the opening chord again and say that no feature is left out.",
+      "documentationReferences": [{ "catalog": "pattern.chord_stab" }],
+      "startTimeMs": 19200,
+      "actions": [
+        { "type": "midi", "action": "play_pattern", "patternId": "pattern.chord_stab" },
+        { "type": "wait", "durationMs": 4500 }
+      ],
+      "narrationSegmentId": "closing_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "opening_voice",
+      "demoSegmentId": "opening",
+      "text": "This is the default sound. From here we go through every feature.",
+      "estimatedDurationMs": 4000,
+      "references": [{ "catalog": "page.main" }, { "manual": "the-main-page" }]
+    },
+    {
+      "id": "feature_oscillator_voice",
+      "demoSegmentId": "feature_oscillator",
+      "text": "The oscillator chooses the waveform: first the sine, then the saw on the same note.",
+      "estimatedDurationMs": 5000,
+      "references": [{ "catalog": "feature.oscillator" }, { "manual": "oscillator" }]
+    },
+    {
+      "id": "feature_filter_voice",
+      "demoSegmentId": "feature_filter",
+      "text": "On the Filter page we open the cutoff: the highs come back, and the note brightens.",
+      "estimatedDurationMs": 5000,
+      "references": [{ "catalog": "feature.filter" }, { "manual": "filter" }]
+    },
+    {
+      "id": "closing_voice",
+      "demoSegmentId": "closing",
+      "text": "The oscillator and the filter: that was every feature, none is left out.",
+      "estimatedDurationMs": 4000,
+      "references": [{ "catalog": "feature.oscillator" }, { "catalog": "feature.filter" }]
+    }
+  ]
+}

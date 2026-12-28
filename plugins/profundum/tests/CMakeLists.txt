@@ -13,6 +13,9 @@ add_executable(profundum_tests
     unit/lifecycle_test.cpp
     unit/controller/editor_lifecycle_test.cpp
     unit/controller/editor_screenshot_test.cpp
+    unit/controller/editor_windows_test.cpp   # two editor windows at once
+    unit/controller/editor_windows_hooks.h   # what the editor windows probe needs to know of the plugin
+    unit/controller/state_fingerprint_test.cpp   # hidden: parameters and state bytes to a file (Krate Demo Phase 27)
     integration/processor_audio_test.cpp
     integration/param_flow_test.cpp
     integration/processor_cpu_test.cpp
@@ -166,6 +169,39 @@ endif()
 
 # CTest Integration
 catch_discover_tests(profundum_tests REPORTER console)
+
+# Krate Demo Phase 11: the Presentation API's cases, Windows presentation builds only (before the PCH and unity calls).
+if(KRATE_PRESENTATION_API)
+    target_sources(profundum_tests PRIVATE
+        unit/presentation/presentation_test_window.h
+        unit/presentation/presentation_test_window.cpp   # the only one that includes windows.h; never wrapped
+        unit/presentation/presentation_session.h
+        unit/presentation/presentation_session.cpp
+        unit/presentation/presentation_test_access.h
+        unit/presentation/presentation_test_access.cpp
+        unit/presentation/presentation_oracle.h
+        unit/presentation/presentation_oracle.cpp
+        unit/presentation/presentation_menus_test.cpp
+        unit/presentation/presentation_schema_test.cpp
+        unit/presentation/presentation_errors_test.cpp
+        unit/presentation/presentation_tabs_test.cpp
+        unit/presentation/presentation_highlight_test.cpp
+        unit/presentation/presentation_popup_test.cpp
+        unit/presentation/presentation_tooltip_test.cpp
+        unit/presentation/presentation_state_test.cpp
+        unit/presentation/presentation_lifecycle_test.cpp
+        unit/presentation/presentation_threads_test.cpp
+        unit/presentation/presentation_two_editors_test.cpp
+        unit/presentation/presentation_conformance_test.cpp
+        unit/presentation/presentation_highlight_look_test.cpp    # Krate Demo Phase 23
+        unit/presentation/presentation_reference_rects_test.cpp   # Krate Demo Phase 23
+    )
+    target_link_libraries(profundum_tests PRIVATE nlohmann_json::nlohmann_json)
+    target_compile_definitions(profundum_tests PRIVATE
+        PROFUNDUM_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data"
+        PROFUNDUM_DEMO_METADATA="${CMAKE_CURRENT_SOURCE_DIR}/../demo/metadata.json"
+    )
+endif()
 
 # Precompiled Catch2 + STL when KRATE_TEST_PCH is ON (cmake/KrateTestPch.cmake); after the per-source flag blocks above (P-9).
 krate_test_pch(profundum_tests)

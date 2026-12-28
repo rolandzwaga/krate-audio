@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:krate-demo:voice-asset:v1",
+  "title": "Krate Demo voice asset record, schemaVersion 1",
+  "description": "voice/<narrationSegmentId>.json, the record import-voice writes beside the converted voice/<narrationSegmentId>.wav (specs/krate-demo-phase14/spec.md FR-014; plan section 4.2). It is current only for the WAV and the narration text whose hashes it holds.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "narrationSegmentId", "wav", "measured", "source", "textSha256", "tools"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "narrationSegmentId": { "$ref": "#/$defs/demoId" },
+    "wav": {
+      "description": "The converted file: 32-bit float samples at 48 kHz.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sha256", "frames", "channels", "sampleRate", "durationMs"],
+      "properties": {
+        "sha256": { "$ref": "#/$defs/sha256" },
+        "frames": { "type": "integer", "minimum": 1 },
+        "channels": { "enum": [1, 2] },
+        "sampleRate": { "const": 48000 },
+        "durationMs": { "description": "frames / 48.", "type": "number", "exclusiveMinimum": 0 }
+      }
+    },
+    "measured": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["leadingSilenceMs", "trailingSilenceMs", "peakDbfs"],
+      "properties": {
+        "leadingSilenceMs": { "type": "number", "minimum": 0 },
+        "trailingSilenceMs": { "type": "number", "minimum": 0 },
+        "peakDbfs": { "type": "number" }
+      }
+    },
+    "source": {
+      "description": "The file the user supplied.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["fileName", "sha256", "container", "codec"],
+      "properties": {
+        "fileName": { "description": "Never a folder.", "type": "string", "pattern": "^[^/\\\\:]+$" },
+        "sha256": { "$ref": "#/$defs/sha256" },
+        "container": { "type": "string", "minLength": 1 },
+        "codec": { "type": "string", "minLength": 1 }
+      }
+    },
+    "textSha256": {
+      "description": "The hash of the narration text (UTF-8) this voice was accepted for.",
+      "$ref": "#/$defs/sha256"
+    },
+    "tools": {
+      "description": "The versions that made the WAV.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ffmpeg", "krateDemo"],
+      "properties": {
+        "ffmpeg": { "type": "string", "minLength": 1 },
+        "krateDemo": { "type": "string", "minLength": 1 }
+      }
+    }
+  },
+  "$defs": {
+    "demoId": { "type": "string", "maxLength": 48, "pattern": "^[a-z][a-z0-9]*(?:[_-][a-z0-9]+)*$" },
+    "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+  }
+}

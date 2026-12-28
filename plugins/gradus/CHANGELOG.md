@@ -5,6 +5,22 @@ All notable changes to Gradus will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.12.2] - 2026-12-28
+
+### Fixed
+
+- **A speed curve you drew is still there when you close and reopen the editor** — The editor showed the curve of the last loaded preset or project again, and the next change you made to it replaced the one you had drawn.
+- **The Speed Curve controls no longer crash with two editor windows open** — The first window's switch, depth knobs and preset menu used something the second one had already freed. Both windows now show the same curve.
+- **With two editor windows open, the preset browser and the save dialog open in the window you clicked** *(shared editor)* — They always opened in the window that was opened last, and once either window was closed they no longer worked in the other one.
+- **With two editor windows open, both follow the arpeggiator** — The lanes, the ring, the playheads and the pin row of the first window stood still from the moment the second one opened.
+- **Closing one of two editor windows no longer freezes the other** — Whichever window was closed, the lanes and the ring of the one that stayed open no longer moved.
+- **A lane you pick, copy or paste is the one in the window you clicked** — A click on a lane tab or on the ring switched the controls of the window that was opened last, and Copy and Paste read and drew that window's lanes. What you copied can now be pasted in every window, also in one you open later.
+- **Copy and Paste of a lane work now** *(shared lanes)* — A right click on the header of a lane opened no menu, in any lane, so nothing could be copied from one lane to another. The Delay lane has the menu too.
+- **The editor opens with the right controls greyed out when Source is Sequencer** — The controls that the sequencer does not use looked and worked as if they had an effect until you changed Source, and a greyed out control became usable again when its value changed.
+- **The depth knob of a speed curve is a real control of its parameter** — Turning it had no effect and did not reach the host, so the host could neither record nor undo it, and it did not follow automation or a loaded preset while the editor was open.
+- **The header of the Delay lane shows the lane's speed** — It kept the speed that the lane had when the editor opened.
+- **Closing the editor in the middle of a drag ends the edit** *(shared editor)* — The host was never told that the change was over. This also holds for the lanes, the ring and the Markov matrix.
+
 ## [1.12.1] - 2026-12-19
 
 ### Fixed

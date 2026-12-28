@@ -18,7 +18,7 @@ using namespace VSTGUI;
 using Catch::Approx;
 
 // Helper: create a default 500x60 ArpModifierLane
-static ArpModifierLane* makeModifierLane(int numSteps = 16) {
+ArpModifierLane* makeModifierLane(int numSteps = 16) {
     auto* lane = new ArpModifierLane(CRect(0, 0, 500, 79), nullptr, -1);
     lane->setNumSteps(numSteps);
     return lane;

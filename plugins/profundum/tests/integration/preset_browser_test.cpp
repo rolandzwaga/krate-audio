@@ -513,7 +513,7 @@ TEST_CASE("Profundum_PresetBrowserViewLifecycle", "[profundum][browser]") {
 
     SECTION("added in didOpen, opened on request, dropped in willClose") {
         CHECK(ctl.presetBrowserViewForTest() == nullptr);
-        ctl.openPresetBrowser();  // no editor: a no-op
+        ctl.openPresetBrowser(nullptr);  // no editor: a no-op
         CHECK(ctl.presetBrowserViewForTest() == nullptr);
         for (int cycle = 0; cycle < 2; ++cycle) {
             CAPTURE(cycle);
@@ -553,9 +553,9 @@ TEST_CASE("Profundum_PresetBrowserViewLifecycle", "[profundum][browser]") {
                     CHECK(std::find(frameBound.begin(), frameBound.end(), c) == frameBound.end());
                     CHECK(std::find(frameControls.begin(), frameControls.end(), c) == frameControls.end());
                 }
-                ctl.openPresetBrowser();
+                ctl.openPresetBrowser(ed.editor());
                 CHECK(browser->isOpen());
-                ctl.openPresetBrowser();  // already open: unchanged
+                ctl.openPresetBrowser(ed.editor());  // already open: unchanged
                 CHECK(browser->isOpen());
             }
             CHECK(ctl.presetBrowserViewForTest() == nullptr);

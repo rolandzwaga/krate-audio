@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "source": "plugins/profundum/resources/editor.uidesc",
+  "controls": [
+    {
+      "name": "MacroWeight knob",
+      "parameterId": 100,
+      "changeValue": 0.8,
+      "rect": { "x": 648, "y": 110, "width": 40, "height": 40 },
+      "uidescLines": [
+        { "line": 148, "text": "origin=\"0, 56\" size=\"960, 544\"" },
+        { "line": 149, "text": "origin=\"8, 8\" size=\"944, 316\"" },
+        { "line": 166, "text": "origin=\"640, 46\" size=\"40, 40\"" }
+      ]
+    },
+    {
+      "name": "VoiceMode segment control",
+      "parameterId": 1,
+      "changeValue": 1.0,
+      "rect": { "x": 170, "y": 24, "width": 120, "height": 24 },
+      "uidescLines": [
+        { "line": 135, "text": "origin=\"0, 0\" size=\"960, 56\"" },
+        { "line": 138, "text": "origin=\"170, 24\" size=\"120, 24\"" }
+      ]
+    },
+    {
+      "name": "MorphIndicatorSlider",
+      "parameterId": 105,
+      "changeValue": 0.6,
+      "rect": { "x": 344, "y": 458, "width": 476, "height": 24 },
+      "uidescLines": [
+        { "line": 148, "text": "origin=\"0, 56\" size=\"960, 544\"" },
+        { "line": 174, "text": "origin=\"8, 332\" size=\"944, 204\"" },
+        { "line": 184, "text": "origin=\"308, 0\" size=\"636, 204\"" },
+        { "line": 191, "text": "origin=\"28, 70\" size=\"476, 24\"" }
+      ]
+    },
+    {
+      "name": "MorphPosition read-out",
+      "parameterId": 105,
+      "changeValue": 0.6,
+      "rect": { "x": 848, "y": 460, "width": 96, "height": 20 },
+      "uidescLines": [
+        { "line": 148, "text": "origin=\"0, 56\" size=\"960, 544\"" },
+        { "line": 174, "text": "origin=\"8, 332\" size=\"944, 204\"" },
+        { "line": 184, "text": "origin=\"308, 0\" size=\"636, 204\"" },
+        { "line": 193, "text": "origin=\"532, 72\" size=\"96, 20\"" }
+      ]
+    }
+  ]
+}

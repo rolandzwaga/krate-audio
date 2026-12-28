@@ -1,0 +1,21 @@
+krate-demo validation report: VALID (0 errors, 1 warnings, 0 review items)
+demo.json sha256 7d71111376cc0f69d40b1f13268dbc5afbd184ab45495dbbb8c936768aeb975a (1223 bytes)
+snapshot sha256 f88356cc48cdb6f7c76993ad64d9129afa50114809ef97b9c58876da8e4bc46c: plugin example_synth 1.2.0.0; plugin build 1.2.0.0, bundle sha256 5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e
+run configuration 48000 Hz, block 256, stereo
+
+WARNING controller_not_returned at /segments/0/actions/3
+  value: {"action":"mod_wheel","type":"midi","value":10}
+  allowed: 0
+  fix: Move the controller back to its default before the segment ends; `allowed` states the value.
+  Mod Wheel on channel 0 rests at 10 after its last movement at 1000 ms; its default is 0
+
+Not checked: plugin_has_no_audio_output, plugin_has_no_event_input, release_tail
+
+Outline
+segment intro "Intro": starts 0 ms, lasts 3500 ms
+  purpose: Show the filter.
+  0 ms to 1000 ms  midi play_note  /segments/0/actions/0
+  0 ms  midi mod_wheel  /segments/0/actions/1
+  0 ms  wait  /segments/0/actions/2
+  1000 ms  midi mod_wheel  /segments/0/actions/3
+  1000 ms  wait  /segments/0/actions/4

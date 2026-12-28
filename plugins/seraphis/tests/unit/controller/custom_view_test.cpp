@@ -84,6 +84,7 @@
 // sanctioned form (editor_lifecycle_harness.h:87, enforced by
 // tools/lint-platform-type-literals.js).
 #include <editor_lifecycle_harness.h>
+#include "editor_windows_hooks.h"
 
 // Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
 #ifndef KRATE_UNITY_ID
@@ -560,9 +561,9 @@ TEST_CASE("Seraphis_EditSliders_MoveTheDisplayedSlot", "[cloud_view][phase11]") 
     controller.setSlotMirror(0, Krate::DSP::makeFactoryState(Krate::DSP::SpectralStateId::Bell));
     controller.setSlotMirror(1, Krate::DSP::makeFactoryState(Krate::DSP::SpectralStateId::Organ));
     REQUIRE(controller.selectedSlot() == 0);
-    REQUIRE(controller.blendSourceSlot() == 1);
+    REQUIRE(Seraphis::Controller::blendSourceSlot(controller.selectedSlot()) == 1);
 
-    Seraphis::UI::SeraphisEditSubController sub(&controller, nullptr);
+    Seraphis::UI::SeraphisEditSubController sub(&controller, nullptr, nullptr);
     const auto drive = [&sub](VSTGUI::CControl* control, float value) {
         sub.controlBeginEdit(control);
         control->setValueNormalized(value);
@@ -1020,8 +1021,8 @@ TEST_CASE("Seraphis_Phase11_SubController_OwnsEveryTaglessControl",
         controller.willClose(nullptr);
         CHECK(controller.subControllerInstanceCountForTest() == 0);
         // And every cached view pointer is dropped with it (C-7c).
-        CHECK(controller.cloudView() == nullptr);
-        CHECK(controller.drawer() == nullptr);
+        CHECK(controller.cloudViewForTest() == nullptr);
+        CHECK(controller.drawerForTest() == nullptr);
         for (Seraphis::UI::MacroRingKnob* ring : controller.macroRingsForTest()) {
             CHECK(ring == nullptr);
         }
@@ -1154,11 +1155,9 @@ TEST_CASE("Seraphis_PresetButton_OpensTheBrowser",
     REQUIRE(view->attached(nullptr, Krate::TestSupport::nativePlatformType()) ==
             Steinberg::kResultTrue);
     REQUIRE(editor->getFrame() != nullptr);
-    // attached() -> open() -> didOpen(), which is what gave the controller the
-    // frame togglePresetBrowser() needs.
-
+    // The button acts on the window its sub-controller was made for.
     VSTGUI::IController* raw =
-        controller.createSubController("SeraphisEdit", nullptr, nullptr);
+        controller.createSubController("SeraphisEdit", nullptr, editor);
     REQUIRE(raw != nullptr);
     const std::unique_ptr<VSTGUI::IController> ownedSubController(raw);
     auto* sub = dynamic_cast<SeraphisEditSubController*>(raw);
@@ -1182,12 +1181,25 @@ TEST_CASE("Seraphis_PresetButton_OpensTheBrowser",
     CHECK(controller.presetBrowserForTest()->isOpen());
     CHECK(countPresetBrowsers(editor->getFrame()) == 1);
 
-    // --- second activation: it is GONE, not merely hidden --------------------
+    // --- second activation: it closes, and stays in the frame hidden ---------
     button->setValue(0.0f);
     button->getListener()->valueChanged(button.get());
 
-    CHECK(controller.presetBrowserForTest() == nullptr);
-    CHECK(countPresetBrowsers(editor->getFrame()) == 0);
+    REQUIRE(controller.presetBrowserForTest() != nullptr);
+    CHECK_FALSE(controller.presetBrowserForTest()->isOpen());
+    CHECK(countPresetBrowsers(editor->getFrame()) == 1);
+
+    // --- after the browser closed itself, ONE activation opens it again ------
+    // The controller used to remove the hidden browser first, so the user had to press twice.
+    button->setValue(1.0f);
+    button->getListener()->valueChanged(button.get());
+    REQUIRE(controller.presetBrowserForTest()->isOpen());
+    controller.presetBrowserForTest()->close();  // its own Close button and Escape end here
+    REQUIRE_FALSE(controller.presetBrowserForTest()->isOpen());
+    button->setValue(0.0f);
+    button->getListener()->valueChanged(button.get());
+    CHECK(controller.presetBrowserForTest()->isOpen());
+    CHECK(countPresetBrowsers(editor->getFrame()) == 1);
 
     view->removed();  // -> willClose()
     view->release();
@@ -1227,6 +1239,10 @@ TEST_CASE("Seraphis_MultiEditor_RefcountGatesCorrectly", "[controller][phase11]"
     constexpr double kSampleRate = 48000.0;
     constexpr Steinberg::int32 kBlock = 512;
 
+    // Two windows are two editors, as a host makes them.
+    const Krate::TestSupport::EditorWindowsHooks hooks = editorWindowsHooks();
+    const Krate::TestSupport::EditorWindowsProbeDetail::ProbeSession session(hooks);
+    using Editor = Krate::TestSupport::EditorWindowsProbeDetail::ProbeWindow;
     Seraphis::Controller controller;
     REQUIRE(controller.initialize(nullptr) == Steinberg::kResultOk);
 
@@ -1241,7 +1257,7 @@ TEST_CASE("Seraphis_MultiEditor_RefcountGatesCorrectly", "[controller][phase11]"
     REQUIRE(controller.editorOpenCountForTest() == 0);
 
     // --- 0 -> 1: EXACTLY ONE open message -----------------------------------
-    controller.didOpen(nullptr);
+    auto first = std::make_unique<Editor>(controller, hooks);
     REQUIRE(controller.editorOpenCountForTest() == 1);
     REQUIRE(controller.editMessageSendCountForTest() == base + 1u);
     {
@@ -1256,12 +1272,12 @@ TEST_CASE("Seraphis_MultiEditor_RefcountGatesCorrectly", "[controller][phase11]"
     REQUIRE(afterFirstOpen > 0u);
 
     // --- 1 -> 2: a SECOND editor sends NOTHING ------------------------------
-    controller.didOpen(nullptr);
+    auto second = std::make_unique<Editor>(controller, hooks);
     CHECK(controller.editorOpenCountForTest() == 2);
     CHECK(controller.editMessageSendCountForTest() == base + 1u);
 
     // --- 2 -> 1: the first editor closes, and STILL sends nothing -----------
-    controller.willClose(nullptr);
+    first.reset();
     CHECK(controller.editorOpenCountForTest() == 1);
     CHECK(controller.editMessageSendCountForTest() == base + 1u);
 
@@ -1273,7 +1289,7 @@ TEST_CASE("Seraphis_MultiEditor_RefcountGatesCorrectly", "[controller][phase11]"
     CHECK(fx.proc->cloudFramePublishAttemptCountForTest() == afterFirstOpen + 2u);
 
     // --- 1 -> 0: EXACTLY ONE close message ----------------------------------
-    controller.willClose(nullptr);
+    second.reset();
     CHECK(controller.editorOpenCountForTest() == 0);
     REQUIRE(controller.editMessageSendCountForTest() == base + 2u);
     {
@@ -1301,8 +1317,8 @@ TEST_CASE("Seraphis_MultiEditor_RefcountGatesCorrectly", "[controller][phase11]"
     }
 
     SECTION("terminate() resets the count REGARDLESS of its prior value") {
-        controller.didOpen(nullptr);
-        controller.didOpen(nullptr);
+        const Editor third(controller, hooks);
+        const Editor fourth(controller, hooks);
         REQUIRE(controller.editorOpenCountForTest() == 2);
 
         controller.terminate();
@@ -1515,8 +1531,8 @@ TEST_CASE("Seraphis_Phase11_CustomViews_AreInstantiated",
 
         // ...and the controller cached exactly the same three things, i.e. the
         // createCustomView / verifyView halves agree with the built tree.
-        CloudView* cloud = controller.cloudView();
-        DrawerContainer* drawer = controller.drawer();
+        CloudView* cloud = controller.cloudViewForTest();
+        DrawerContainer* drawer = controller.drawerForTest();
         REQUIRE(cloud != nullptr);
         REQUIRE(drawer != nullptr);
         for (Seraphis::UI::MacroRingKnob* ring : controller.macroRingsForTest()) {
@@ -1625,8 +1641,8 @@ TEST_CASE("Seraphis_Phase11_CustomViews_AreInstantiated",
 
         // C-7c: every cached pointer is dropped with the frame, so the next cycle
         // starts from nullptr rather than from a dangling view.
-        CHECK(controller.cloudView() == nullptr);
-        CHECK(controller.drawer() == nullptr);
+        CHECK(controller.cloudViewForTest() == nullptr);
+        CHECK(controller.drawerForTest() == nullptr);
     }
 
     controller.terminate();
@@ -1667,6 +1683,13 @@ TEST_CASE("Seraphis_Phase11_CustomViews_AreInstantiated",
 // and is_base_of transitive over it), and the scanner's own negative control,
 // which parses a synthetic source containing exactly that rogue declaration and
 // requires the allowlist check to reject it. Both run on every build.
+//
+// AMENDED BY specs/krate-demo-phase17/spec.md FR-017: the product still has exactly
+// those three views, and the plugin's presentation code declares none. The highlight
+// and the tooltip view are the shared helper's; Shared_PresentationHelperViewRoster
+// (shared_tests) counts them. Arms 1 and 2 cover every header of src/ui/ that is not
+// named `presentation_*`; arm 3 covers exactly those that are, in src/ui/ and in
+// src/controller/. Arm 3 reads files, so it also runs where the option is OFF.
 // =============================================================================
 
 // -----------------------------------------------------------------------------
@@ -1863,8 +1886,12 @@ void parseBaseClauses(const std::string& file, const std::string& code,
         skipSpaces(code, i);
         // An export macro (`class VSTGUI_API CView`) sits between the keyword and
         // the name: two identifiers in a row means the first one was the macro.
-        if ((i < code.size()) && isWordChar(code[i])) {
-            derived = readToken(code, i, false);
+        // `final` sits after the name and is never the name.
+        while ((i < code.size()) && isWordChar(code[i])) {
+            const std::string word = readToken(code, i, false);
+            if (word != "final") {
+                derived = word;
+            }
             skipSpaces(code, i);
         }
         if ((i >= code.size()) || (code[i] != ':')) {
@@ -1893,6 +1920,11 @@ void parseBaseClauses(const std::string& file, const std::string& code,
     }
 }
 
+struct UiSource {
+    std::string file;
+    std::string code;  // after strippedUiSource
+};
+
 struct UiHeaderScan {
     std::size_t filesScanned = 0;
     std::size_t filesMissing = 0;
@@ -1904,6 +1936,7 @@ struct UiHeaderScan {
     /// corpus really is src/ui/ and not some readable but wrong directory.
     std::size_t witnesses = 0;
     std::vector<BaseClause> clauses;
+    std::vector<UiSource> sources;
     std::string firstUnreadable;
 };
 
@@ -1926,35 +1959,47 @@ struct UiHeaderScan {
         scan.codeBytes += code.size();
         scan.witnesses += countUiOccurrences(code, witness);
         parseBaseClauses(path, code, scan.clauses);
+        scan.sources.push_back(UiSource{.file = path, .code = code});
     }
     return scan;
 }
 
+/// Arm 2 reads the product's headers of src/ui/, arm 3 those named `presentation_*`
+/// there and in src/controller/. Every header of src/ui/ is in exactly one of the two.
+enum class UiHeaders : std::uint8_t { Product, Presentation };
+
 /// ENUMERATED FROM THE DIRECTORY, never hard-coded: FR-026 is a statement about
 /// the whole of src/ui/, so a hard-coded list would silently stop covering a
-/// header a later task adds. The `>= 5` floor at the call site is what keeps a
+/// header a later task adds. The floor at each call site is what keeps a
 /// wrong or empty directory red rather than vacuously green.
 ///
 /// KNOWN BLIND SPOT, stated rather than papered over: the corpus is `*.h` only,
 /// as the task specifies, so a view class defined ENTIRELY inside one of the
-/// three src/ui/ .cpp files would be invisible to this arm. It is not a hole
+/// product's three src/ui/ .cpp files would be invisible to this arm. It is not a hole
 /// today - none of those three TUs declares a class or struct at all - and arm 1
 /// would still catch such a class the moment anything named it from a header.
 /// Widening the corpus to `.cpp` is the fix if that ever changes; allowlisting is
 /// not.
-[[nodiscard]] std::vector<std::string> uiHeaderPaths() {
+[[nodiscard]] std::vector<std::string> uiHeaderPaths(UiHeaders which) {
     std::vector<std::string> files;
-    std::error_code ec;
-    const std::filesystem::path uiDir =
-        std::filesystem::path(std::string(SERAPHIS_SRC_DIR)) / "ui";
-    for (const std::filesystem::directory_entry& entry :
-         std::filesystem::directory_iterator(uiDir, ec)) {
-        std::error_code fileEc;
-        if (!entry.is_regular_file(fileEc)) {
-            continue;
-        }
-        if (entry.path().extension().string() == ".h") {
-            files.push_back(entry.path().string());
+    std::vector<const char*> dirs{"ui"};
+    if (which == UiHeaders::Presentation) {
+        dirs.push_back("controller");
+    }
+    for (const char* const dir : dirs) {
+        std::error_code ec;
+        for (const std::filesystem::directory_entry& entry : std::filesystem::directory_iterator(
+                 std::filesystem::path(std::string(SERAPHIS_SRC_DIR)) / dir, ec)) {
+            std::error_code fileEc;
+            if (!entry.is_regular_file(fileEc)) {
+                continue;
+            }
+            const bool isPresentation =
+                entry.path().filename().string().starts_with("presentation_");
+            if ((entry.path().extension().string() == ".h") &&
+                (isPresentation == (which == UiHeaders::Presentation))) {
+                files.push_back(entry.path().string());
+            }
         }
     }
     std::sort(files.begin(), files.end());  // stable failure messages
@@ -1991,6 +2036,76 @@ struct UiHeaderScan {
         }
     }
     return {};
+}
+
+// -----------------------------------------------------------------------------
+// ARM 3's rules (krate-demo-phase17 FR-017), as one function over sources, so the
+// seeded corpora and the real headers go through the same code.
+// -----------------------------------------------------------------------------
+
+/// The non-blank lines of `code` with ALL white space removed: `#  if X` and
+/// `#if X` both read `#ifX`.
+[[nodiscard]] std::vector<std::string> compactLines(const std::string& code) {
+    std::vector<std::string> lines;
+    std::string line;
+    for (const char c : code + '\n') {
+        if (!isSpaceChar(c)) {
+            line.push_back(c);
+        } else if ((c == '\n') && !line.empty()) {
+            lines.push_back(line);
+            line.clear();
+        }
+    }
+    return lines;
+}
+
+/// What stands outside `#if KRATE_PRESENTATION_API` besides `#pragma once`, or ""
+/// when the guard encloses the whole file.
+[[nodiscard]] std::string guardProblem(const std::string& code) {
+    const std::vector<std::string> lines = compactLines(code);
+    if (lines.empty() || (lines[0] != "#pragmaonce")) {
+        return "does not start with #pragma once";
+    }
+    if ((lines.size() < 2u) || (lines[1] != "#ifKRATE_PRESENTATION_API")) {
+        return "#pragma once is not followed by #if KRATE_PRESENTATION_API";
+    }
+    std::size_t depth = 1;
+    for (std::size_t n = 2; n < lines.size(); ++n) {
+        const std::string& line = lines[n];
+        if (depth == 0u) {
+            return "code after the guard's #endif";
+        }
+        if (line.starts_with("#if")) {
+            ++depth;
+        } else if (line.starts_with("#endif")) {
+            --depth;
+        } else if ((depth == 1u) && line.starts_with("#el")) {
+            return "the guard has a second branch";  // #else, #elif: compiled when OFF
+        }
+    }
+    return (depth == 0u) ? std::string{} : std::string{"the guard is not closed"};
+}
+
+/// Every breach of FR-017's rules in the plugin's `presentation_*` headers; empty =
+/// none. A view class is one: only the editor adapter's interface may be a base.
+[[nodiscard]] std::vector<std::string> presentationRosterProblems(
+    const std::vector<UiSource>& sources) {
+    std::vector<std::string> problems;
+    for (const UiSource& source : sources) {
+        const std::string guard = guardProblem(source.code);
+        if (!guard.empty()) {
+            problems.push_back(source.file + ": " + guard);
+        }
+        std::vector<BaseClause> clauses;
+        parseBaseClauses(source.file, source.code, clauses);
+        for (const BaseClause& clause : clauses) {
+            if (clause.base != "Krate::Plugins::Presentation::EditorAdapter") {
+                problems.push_back(source.file + ": " + clause.derived + " has the base " +
+                                   clause.base);
+            }
+        }
+    }
+    return problems;
 }
 
 }  // namespace
@@ -2059,8 +2174,8 @@ TEST_CASE("Seraphis_Phase11_ViewSurface_IsExactlyThreePlusSubController", "[ui][
         CHECK(isAllowedBase(clauses[2].base));
     }
 
-    SECTION("arm 2 - every base in src/ui/*.h is on the enumerated allowlist") {
-        const std::vector<std::string> headers = uiHeaderPaths();
+    SECTION("arm 2 - every base in the product's src/ui/*.h is on the enumerated allowlist") {
+        const std::vector<std::string> headers = uiHeaderPaths(UiHeaders::Product);
         INFO("src/ui header count: " << headers.size());
         // cloud_view.h, drawer_container.h, edit_message.h, edit_sub_controller.h,
         // macro_ring_knob.h. A floor, not an equality: a later header is allowed,
@@ -2103,6 +2218,58 @@ TEST_CASE("Seraphis_Phase11_ViewSurface_IsExactlyThreePlusSubController", "[ui][
         // the scan agrees with arm 1's negative assertion.
         CHECK(baseOf(scan, "SeraphisEditSubController") == "VSTGUI::DelegationController");
         CHECK_FALSE(isViewBase(baseOf(scan, "SeraphisEditSubController")));
+    }
+
+    SECTION("arm 3's rules - each one's seeded negative, run FIRST") {
+        using Problems = std::vector<std::string>;
+        const auto problemsOf = [](const std::string& source) {
+            return presentationRosterProblems(
+                {UiSource{.file = "probe", .code = strippedUiSource(source)}});
+        };
+        const auto guarded = [](const std::string& body) {
+            return "#pragma once\n// prose\n#if KRATE_PRESENTATION_API\n" + body +
+                   "#endif  // KRATE_PRESENTATION_API\n";
+        };
+        const std::string adapter =
+            "#include \"presentation/helper/presentation_editor_adapter.h\"\n"
+            "class Adapter final : public Krate::Plugins::Presentation::EditorAdapter {};\n";
+
+        // The positive control: without it a red below could come from the corpus.
+        const Problems controlProblems = problemsOf(guarded(adapter));
+        CAPTURE(controlProblems);
+        REQUIRE(controlProblems.empty());
+
+        // A view class.
+        CHECK(problemsOf(guarded(adapter + "class View final : public VSTGUI::CView {};\n")) ==
+              Problems{"probe: View has the base VSTGUI::CView"});
+        // Another base, one that arm 2 allows.
+        CHECK(problemsOf(guarded(adapter + "class Box : public VSTGUI::CViewContainer {};\n")) ==
+              Problems{"probe: Box has the base VSTGUI::CViewContainer"});
+        // A line outside the guard: after it, before it, and in a second branch.
+        CHECK(problemsOf(guarded(adapter) + "struct Stray;\n") ==
+              Problems{"probe: code after the guard's #endif"});
+        CHECK(problemsOf("#pragma once\nstruct Stray;\n" + guarded(adapter)) ==
+              Problems{"probe: #pragma once is not followed by #if KRATE_PRESENTATION_API"});
+        CHECK(problemsOf(guarded(adapter + "#else\nstruct Stray;\n")) ==
+              Problems{"probe: the guard has a second branch"});
+    }
+
+    SECTION("arm 3 - the plugin's presentation_*.h add no view, all inside the guard") {
+        const std::vector<std::string> headers = uiHeaderPaths(UiHeaders::Presentation);
+        INFO("presentation header count: " << headers.size());
+        // controller/presentation_parameter_texts.h, controller/presentation_schema.h,
+        // ui/presentation_adapter.h. A floor, for arm 2's reason.
+        REQUIRE(headers.size() >= 3u);
+
+        const UiHeaderScan scan = scanUiHeaders(headers, "PresentationAdapter");
+        INFO("first unreadable: " << scan.firstUnreadable);
+        REQUIRE(scan.filesMissing == 0u);
+        REQUIRE(scan.filesScanned == headers.size());
+        REQUIRE(scan.witnesses > 0u);
+
+        const std::vector<std::string> problems = presentationRosterProblems(scan.sources);
+        CAPTURE(problems);
+        CHECK(problems.empty());
     }
 }
 

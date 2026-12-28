@@ -1,0 +1,1850 @@
+{
+  "root": {
+    "kind": "final-video",
+    "path": "render/final-demo.mp4",
+    "sha256": "d3d57ebe7d4cdcb651e4b5eb399130f70174a2551a4e858936d874c2260f9e1d",
+    "superseded": false,
+    "inputs": [
+      {
+        "kind": "screen-recording",
+        "set": true,
+        "fingerprint": "afba6e0ca7f56f121e70b9514b25594476f19ffba69b04aad56b989dc12ceef9",
+        "superseded": false,
+        "inputs": [
+          {
+            "kind": "screen-recording",
+            "key": "bass_morph",
+            "path": "media/segments/bass_morph/screen-recording.mkv",
+            "sha256": "0ad2f5f719f72917b67f9911a6ca3af16b53e1ad50d3d3e267b4fd0d5ca75e05",
+            "gatedBy": "5c125b22406ebe7d4d04e2dc47d8f51c814bc5607d4ce2448c55251cb453faf0",
+            "superseded": false,
+            "inputs": [
+              {
+                "kind": "demo-file",
+                "path": "demo.json",
+                "part": "segment-replay:bass_morph",
+                "fingerprint": "decc06f1dbbe16ea3cb590fe9a5e3a3f2bd7867e3f7b986294f0344be945ea79",
+                "demoFileSha256": "264001f3c8de253dcb1ff27ed82f83061091149d2897314fd5d862bba0fd12be",
+                "superseded": false,
+                "inputs": []
+              },
+              {
+                "kind": "plugin-metadata",
+                "path": "metadata/plugin-metadata.json",
+                "part": "replay-map",
+                "fingerprint": "4a69180c835682e6b034e65e9db581e217b86dcaff33800f1882d57129997ab6",
+                "snapshotSha256": "1528c5d5536d05c8906527b40fcbdb8e8c8a5b233e72b54c48e17f55c03ea18e",
+                "superseded": false,
+                "inputs": []
+              },
+              {
+                "kind": "plugin-build",
+                "path": "metadata/plugin-build.json",
+                "sha256": "63c70a034946993cae24712b1f19815aef84f56b46160b1d7c7bd4e4f93fe8cb",
+                "superseded": false,
+                "inputs": []
+              }
+            ]
+          },
+          {
+            "kind": "screen-recording",
+            "key": "closing",
+            "path": "media/segments/closing/screen-recording.mkv",
+            "sha256": "b0d435996f4cfa32b389d1f64a440c77341afc6d9a6465d42824ec3a28f50fff",
+            "gatedBy": "5c125b22406ebe7d4d04e2dc47d8f51c814bc5607d4ce2448c55251cb453faf0",
+            "superseded": false,
+            "inputs": [
+              {
+                "kind": "demo-file",
+                "path": "demo.json",
+                "part": "segment-replay:closing",
+                "fingerprint": "98916803daa1ffbd55f5094c5b33921a9636675ebb9c55915bd2f41784d690b9",
+                "demoFileSha256": "264001f3c8de253dcb1ff27ed82f83061091149d2897314fd5d862bba0fd12be",
+                "superseded": false,
+                "inputs": []
+              },
+              {
+                "kind": "plugin-metadata",
+                "path": "metadata/plugin-metadata.json",
+                "part": "replay-map",
+                "fingerprint": "4a69180c835682e6b034e65e9db581e217b86dcaff33800f1882d57129997ab6",
+                "snapshotSha256": "1528c5d5536d05c8906527b40fcbdb8e8c8a5b233e72b54c48e17f55c03ea18e",
+                "superseded": false,
+                "inputs": []
+              },
+              {
+                "kind": "plugin-build",
+                "path": "metadata/plugin-build.json",
+                "sha256": "63c70a034946993cae24712b1f19815aef84f56b46160b1d7c7bd4e4f93fe8cb",
+                "superseded": false,
+                "inputs": []
+              }
+            ]
+          },
+          {
+            "kind": "screen-recording",
+            "key": "opening",
+            "path": "media/segments/opening/screen-recording.mkv",
+            "sha256": "d5abfdeee4640c5a5d6885cda751b83dcfe6ffbf8203769ab55487283d8abf99",
+            "gatedBy": "5c125b22406ebe7d4d04e2dc47d8f51c814bc5607d4ce2448c55251cb453faf0",
+            "superseded": false,
+            "inputs": [
+              {
+                "kind": "demo-file",
+                "path": "demo.json",
+                "part": "segment-replay:opening",
+                "fingerprint": "91fdec22b7dec4d68ba784aca39f9e21efb6e9d07bff8b07ece753c735a8f369",
+                "demoFileSha256": "264001f3c8de253dcb1ff27ed82f83061091149d2897314fd5d862bba0fd12be",
+                "superseded": false,
+                "inputs": []
+              },
+              {
+                "kind": "plugin-metadata",
+                "path": "metadata/plugin-metadata.json",
+                "part": "replay-map",
+                "fingerprint": "4a69180c835682e6b034e65e9db581e217b86dcaff33800f1882d57129997ab6",
+                "snapshotSha256": "1528c5d5536d05c8906527b40fcbdb8e8c8a5b233e72b54c48e17f55c03ea18e",
+                "superseded": false,
+                "inputs": []
+              },
+              {
+                "kind": "plugin-build",
+                "path": "metadata/plugin-build.json",
+                "sha256": "63c70a034946993cae24712b1f19815aef84f56b46160b1d7c7bd4e4f93fe8cb",
+                "superseded": false,
+                "inputs": []
+              }
+            ]
+          },
+          {
+            "kind": "screen-recording",
+            "key": "the_anchor",
+            "path": "media/segments/the_anchor/screen-recording.mkv",
+            "sha256": "ad9bda19f507eee3b20d11271db4bbb876ed33ccdd8a6d9865c40476d6e3df04",
+            "gatedBy": "5c125b22406ebe7d4d04e2dc47d8f51c814bc5607d4ce2448c55251cb453faf0",
+            "superseded": false,
+            "inputs": [
+              {
+                "kind": "demo-file",
+                "path": "demo.json",
+                "part": "segment-replay:the_anchor",
+                "fingerprint": "0e5f8c39655257d7a5b9232c74eeb466b66fd6afde28c8d2fea95855862fa5ad",
+                "demoFileSha256": "264001f3c8de253dcb1ff27ed82f83061091149d2897314fd5d862bba0fd12be",
+                "superseded": false,
+                "inputs": []
+              },
+              {
+                "kind": "plugin-metadata",
+                "path": "metadata/plugin-metadata.json",
+                "part": "replay-map",
+                "fingerprint": "4a69180c835682e6b034e65e9db581e217b86dcaff33800f1882d57129997ab6",
+                "snapshotSha256": "1528c5d5536d05c8906527b40fcbdb8e8c8a5b233e72b54c48e17f55c03ea18e",
+                "superseded": false,
+                "inputs": []
+              },
+              {
+                "kind": "plugin-build",
+                "path": "metadata/plugin-build.json",
+                "sha256": "63c70a034946993cae24712b1f19815aef84f56b46160b1d7c7bd4e4f93fe8cb",
+                "superseded": false,
+                "inputs": []
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "plugin-audio",
+        "set": true,
+        "fingerprint": "db6ce93369ee1e15f30c3b2d58732bde8ab99ded739948d62fd4e806f68f4dd4",
+        "superseded": false,
+        "inputs": [
+          {
+            "kind": "plugin-audio",
+            "key": "bass_morph",
+            "path": "media/segments/bass_morph/plugin-audio.wav",
+            "sha256": "bbcab6462f499cdf1d764f64a972090ddc4e39c4c24a7a710738f0c9d0be1f5c",
+            "gatedBy": "5c125b22406ebe7d4d04e2dc47d8f51c814bc5607d4ce2448c55251cb453faf0",
+            "superseded": false,
+            "inputs": [
+              {
+                "kind": "demo-file",
+                "path": "demo.json",
+                "part": "segment-replay:bass_morph",
+                "fingerprint": "decc06f1dbbe16ea3cb590fe9a5e3a3f2bd7867e3f7b986294f0344be945ea79",
+                "demoFileSha256": "264001f3c8de253dcb1ff27ed82f83061091149d2897314fd5d862bba0fd12be",
+                "superseded": false,
+                "inputs": []
+              },
+              {
+                "kind": "plugin-metadata",
+                "path": "metadata/plugin-metadata.json",
+                "part": "replay-map",
+                "fingerprint": "4a69180c835682e6b034e65e9db581e217b86dcaff33800f1882d57129997ab6",
+                "snapshotSha256": "1528c5d5536d05c8906527b40fcbdb8e8c8a5b233e72b54c48e17f55c03ea18e",
+                "superseded": false,
+                "inputs": []
+              },
+              {
+                "kind": "plugin-build",
+                "path": "metadata/plugin-build.json",
+                "sha256": "63c70a034946993cae24712b1f19815aef84f56b46160b1d7c7bd4e4f93fe8cb",
+                "superseded": false,
+                "inputs": []
+              }
+            ]
+          },
+          {
+            "kind": "plugin-audio",
+            "key": "closing",
+            "path": "media/segments/closing/plugin-audio.wav",
+            "sha256": "e89cb4aef8fb3279c6684f0971e6eb251501d4ceefc72f3b3ba67069f7ab1cf1",
+            "gatedBy": "5c125b22406ebe7d4d04e2dc47d8f51c814bc5607d4ce2448c55251cb453faf0",
+            "superseded": false,
+            "inputs": [
+              {
+                "kind": "demo-file",
+                "path": "demo.json",
+                "part": "segment-replay:closing",
+                "fingerprint": "98916803daa1ffbd55f5094c5b33921a9636675ebb9c55915bd2f41784d690b9",
+                "demoFileSha256": "264001f3c8de253dcb1ff27ed82f83061091149d2897314fd5d862bba0fd12be",
+                "superseded": false,
+                "inputs": []
+              },
+              {
+                "kind": "plugin-metadata",
+                "path": "metadata/plugin-metadata.json",
+                "part": "replay-map",
+                "fingerprint": "4a69180c835682e6b034e65e9db581e217b86dcaff33800f1882d57129997ab6",
+                "snapshotSha256": "1528c5d5536d05c8906527b40fcbdb8e8c8a5b233e72b54c48e17f55c03ea18e",
+                "superseded": false,
+                "inputs": []
+              },
+              {
+                "kind": "plugin-build",
+                "path": "metadata/plugin-build.json",
+                "sha256": "63c70a034946993cae24712b1f19815aef84f56b46160b1d7c7bd4e4f93fe8cb",
+                "superseded": false,
+                "inputs": []
+              }
+            ]
+          },
+          {
+            "kind": "plugin-audio",
+            "key": "opening",
+            "path": "media/segments/opening/plugin-audio.wav",
+            "sha256": "854b6d7ff113aa5cc02dbdf7d5ab8d0a1aa101fb95465fbd2b4049fc376c7432",
+            "gatedBy": "5c125b22406ebe7d4d04e2dc47d8f51c814bc5607d4ce2448c55251cb453faf0",
+            "superseded": false,
+            "inputs": [
+              {
+                "kind": "demo-file",
+                "path": "demo.json",
+                "part": "segment-replay:opening",
+                "fingerprint": "91fdec22b7dec4d68ba784aca39f9e21efb6e9d07bff8b07ece753c735a8f369",
+                "demoFileSha256": "264001f3c8de253dcb1ff27ed82f83061091149d2897314fd5d862bba0fd12be",
+                "superseded": false,
+                "inputs": []
+              },
+              {
+                "kind": "plugin-metadata",
+                "path": "metadata/plugin-metadata.json",
+                "part": "replay-map",
+                "fingerprint": "4a69180c835682e6b034e65e9db581e217b86dcaff33800f1882d57129997ab6",
+                "snapshotSha256": "1528c5d5536d05c8906527b40fcbdb8e8c8a5b233e72b54c48e17f55c03ea18e",
+                "superseded": false,
+                "inputs": []
+              },
+              {
+                "kind": "plugin-build",
+                "path": "metadata/plugin-build.json",
+                "sha256": "63c70a034946993cae24712b1f19815aef84f56b46160b1d7c7bd4e4f93fe8cb",
+                "superseded": false,
+                "inputs": []
+              }
+            ]
+          },
+          {
+            "kind": "plugin-audio",
+            "key": "the_anchor",
+            "path": "media/segments/the_anchor/plugin-audio.wav",
+            "sha256": "fb8ddd97c1551decda30e1ef6b667b2282c1be2fab9c6d142e7b5b21561971be",
+            "gatedBy": "5c125b22406ebe7d4d04e2dc47d8f51c814bc5607d4ce2448c55251cb453faf0",
+            "superseded": false,
+            "inputs": [
+              {
+                "kind": "demo-file",
+                "path": "demo.json",
+                "part": "segment-replay:the_anchor",
+                "fingerprint": "0e5f8c39655257d7a5b9232c74eeb466b66fd6afde28c8d2fea95855862fa5ad",
+                "demoFileSha256": "264001f3c8de253dcb1ff27ed82f83061091149d2897314fd5d862bba0fd12be",
+                "superseded": false,
+                "inputs": []
+              },
+              {
+                "kind": "plugin-metadata",
+                "path": "metadata/plugin-metadata.json",
+                "part": "replay-map",
+                "fingerprint": "4a69180c835682e6b034e65e9db581e217b86dcaff33800f1882d57129997ab6",
+                "snapshotSha256": "1528c5d5536d05c8906527b40fcbdb8e8c8a5b233e72b54c48e17f55c03ea18e",
+                "superseded": false,
+                "inputs": []
+              },
+              {
+                "kind": "plugin-build",
+                "path": "metadata/plugin-build.json",
+                "sha256": "63c70a034946993cae24712b1f19815aef84f56b46160b1d7c7bd4e4f93fe8cb",
+                "superseded": false,
+                "inputs": []
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "narration-track",
+        "path": "media/narration.wav",
+        "sha256": "2f6ad5c387d61cb00da7e3bb470422de8bb81f8f90409496b4609771e7de1b6f",
+        "superseded": false,
+        "inputs": [
+          {
+            "kind": "demo-file",
+            "path": "demo.json",
+            "part": "narration",
+            "fingerprint": "56fc3e89662162bd07584031a5b9fb0d9b793454f14643dd1dcd450c833ec33a",
+            "demoFileSha256": "264001f3c8de253dcb1ff27ed82f83061091149d2897314fd5d862bba0fd12be",
+            "superseded": false,
+            "inputs": []
+          },
+          {
+            "kind": "demo-file",
+            "path": "demo.json",
+            "part": "timeline",
+            "fingerprint": "496e8f5e5c13180df427c4bd3d090066d06ce61cec6a8aeabdc9cb6dd5bf021d",
+            "demoFileSha256": "264001f3c8de253dcb1ff27ed82f83061091149d2897314fd5d862bba0fd12be",
+            "superseded": false,
+            "inputs": []
+          },
+          {
+            "kind": "execution-log",
+            "set": true,
+            "fingerprint": "bd8fee3d1472ef40bb2735adf5aed08166b4da4f90e1a3896408a0c243142aa4",
+            "superseded": false,
+            "inputs": [
+              {
+                "kind": "execution-log",
+                "key": "bass_morph",
+                "path": "execution/segments/bass_morph/execution-log.json",
+                "sha256": "29e8c56102c66430f03d344d3878c84c64ecf4773dd1d6cb357faaab0b6140cb",
+                "gatedBy": "5c125b22406ebe7d4d04e2dc47d8f51c814bc5607d4ce2448c55251cb453faf0",
+                "superseded": false,
+                "inputs": [
+                  {
+                    "kind": "demo-file",
+                    "path": "demo.json",
+                    "part": "segment-replay:bass_morph",
+                    "fingerprint": "decc06f1dbbe16ea3cb590fe9a5e3a3f2bd7867e3f7b986294f0344be945ea79",
+                    "demoFileSha256": "264001f3c8de253dcb1ff27ed82f83061091149d2897314fd5d862bba0fd12be",
+                    "superseded": false,
+                    "inputs": []
+                  },
+                  {
+                    "kind": "plugin-metadata",
+                    "path": "metadata/plugin-metadata.json",
+                    "part": "replay-map",
+                    "fingerprint": "4a69180c835682e6b034e65e9db581e217b86dcaff33800f1882d57129997ab6",
+                    "snapshotSha256": "1528c5d5536d05c8906527b40fcbdb8e8c8a5b233e72b54c48e17f55c03ea18e",
+                    "superseded": false,
+                    "inputs": []
+                  },
+                  {
+                    "kind": "plugin-build",
+                    "path": "metadata/plugin-build.json",
+                    "sha256": "63c70a034946993cae24712b1f19815aef84f56b46160b1d7c7bd4e4f93fe8cb",
+                    "superseded": false,
+                    "inputs": []
+                  }
+                ]
+              },
+              {
+                "kind": "execution-log",
+                "key": "closing",
+                "path": "execution/segments/closing/execution-log.json",
+                "sha256": "b6347d08f360ad0c804034d1dbb06b3d5a722a4ec769b6c58493f5428ce40682",
+                "gatedBy": "5c125b22406ebe7d4d04e2dc47d8f51c814bc5607d4ce2448c55251cb453faf0",
+                "superseded": false,
+                "inputs": [
+                  {
+                    "kind": "demo-file",
+                    "path": "demo.json",
+                    "part": "segment-replay:closing",
+                    "fingerprint": "98916803daa1ffbd55f5094c5b33921a9636675ebb9c55915bd2f41784d690b9",
+                    "demoFileSha256": "264001f3c8de253dcb1ff27ed82f83061091149d2897314fd5d862bba0fd12be",
+                    "superseded": false,
+                    "inputs": []
+                  },
+                  {
+                    "kind": "plugin-metadata",
+                    "path": "metadata/plugin-metadata.json",
+                    "part": "replay-map",
+                    "fingerprint": "4a69180c835682e6b034e65e9db581e217b86dcaff33800f1882d57129997ab6",
+                    "snapshotSha256": "1528c5d5536d05c8906527b40fcbdb8e8c8a5b233e72b54c48e17f55c03ea18e",
+                    "superseded": false,
+                    "inputs": []
+                  },
+                  {
+                    "kind": "plugin-build",
+                    "path": "metadata/plugin-build.json",
+                    "sha256": "63c70a034946993cae24712b1f19815aef84f56b46160b1d7c7bd4e4f93fe8cb",
+                    "superseded": false,
+                    "inputs": []
+                  }
+                ]
+              },
+              {
+                "kind": "execution-log",
+                "key": "opening",
+                "path": "execution/segments/opening/execution-log.json",
+                "sha256": "d1b1435506b902479c3d9c36606b3aa52371758752767fd1ab1ac7d2fa58973d",
+                "gatedBy": "5c125b22406ebe7d4d04e2dc47d8f51c814bc5607d4ce2448c55251cb453faf0",
+                "superseded": false,
+                "inputs": [
+                  {
+                    "kind": "demo-file",
+                    "path": "demo.json",
+                    "part": "segment-replay:opening",
+                    "fingerprint": "91fdec22b7dec4d68ba784aca39f9e21efb6e9d07bff8b07ece753c735a8f369",
+                    "demoFileSha256": "264001f3c8de253dcb1ff27ed82f83061091149d2897314fd5d862bba0fd12be",
+                    "superseded": false,
+                    "inputs": []
+                  },
+                  {
+                    "kind": "plugin-metadata",
+                    "path": "metadata/plugin-metadata.json",
+                    "part": "replay-map",
+                    "fingerprint": "4a69180c835682e6b034e65e9db581e217b86dcaff33800f1882d57129997ab6",
+                    "snapshotSha256": "1528c5d5536d05c8906527b40fcbdb8e8c8a5b233e72b54c48e17f55c03ea18e",
+                    "superseded": false,
+                    "inputs": []
+                  },
+                  {
+                    "kind": "plugin-build",
+                    "path": "metadata/plugin-build.json",
+                    "sha256": "63c70a034946993cae24712b1f19815aef84f56b46160b1d7c7bd4e4f93fe8cb",
+                    "superseded": false,
+                    "inputs": []
+                  }
+                ]
+              },
+              {
+                "kind": "execution-log",
+                "key": "the_anchor",
+                "path": "execution/segments/the_anchor/execution-log.json",
+                "sha256": "5eb58c831c7a6fbc8844db956277a5545f5b3c241e44fdfb4b23b639cee4c822",
+                "gatedBy": "5c125b22406ebe7d4d04e2dc47d8f51c814bc5607d4ce2448c55251cb453faf0",
+                "superseded": false,
+                "inputs": [
+                  {
+                    "kind": "demo-file",
+                    "path": "demo.json",
+                    "part": "segment-replay:the_anchor",
+                    "fingerprint": "0e5f8c39655257d7a5b9232c74eeb466b66fd6afde28c8d2fea95855862fa5ad",
+                    "demoFileSha256": "264001f3c8de253dcb1ff27ed82f83061091149d2897314fd5d862bba0fd12be",
+                    "superseded": false,
+                    "inputs": []
+                  },
+                  {
+                    "kind": "plugin-metadata",
+                    "path": "metadata/plugin-metadata.json",
+                    "part": "replay-map",
+                    "fingerprint": "4a69180c835682e6b034e65e9db581e217b86dcaff33800f1882d57129997ab6",
+                    "snapshotSha256": "1528c5d5536d05c8906527b40fcbdb8e8c8a5b233e72b54c48e17f55c03ea18e",
+                    "superseded": false,
+                    "inputs": []
+                  },
+                  {
+                    "kind": "plugin-build",
+                    "path": "metadata/plugin-build.json",
+                    "sha256": "63c70a034946993cae24712b1f19815aef84f56b46160b1d7c7bd4e4f93fe8cb",
+                    "superseded": false,
+                    "inputs": []
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "kind": "voice-audio",
+            "set": true,
+            "fingerprint": "a9efdc94613195cb15a087f7a8f6a8378c4b9f26cdff5933cbf73cd2416f0897",
+            "superseded": false,
+            "inputs": [
+              {
+                "kind": "voice-audio",
+                "key": "bass_morph_voice",
+                "path": "voice/bass_morph_voice.wav",
+                "sha256": "59fc818f0be52c2819d2ebc2c1ba3fad125a28dd0e25f20bac8ce95333352a2d",
+                "superseded": false,
+                "inputs": [
+                  {
+                    "kind": "demo-file",
+                    "path": "demo.json",
+                    "part": "narration-text:bass_morph_voice",
+                    "fingerprint": "421f3fc8bd847ab6f4083ba0f88bc8f758cb654f453a2c9ba8dbfe42f5632472",
+                    "demoFileSha256": "264001f3c8de253dcb1ff27ed82f83061091149d2897314fd5d862bba0fd12be",
+                    "superseded": false,
+                    "inputs": []
+                  }
+                ]
+              },
+              {
+                "kind": "voice-audio",
+                "key": "closing_voice",
+                "path": "voice/closing_voice.wav",
+                "sha256": "ff28009ce10f64f8ea6ba59c20b51f1f8f6d3b66e637c5e16a3f64e5c5f483b8",
+                "superseded": false,
+                "inputs": [
+                  {
+                    "kind": "demo-file",
+                    "path": "demo.json",
+                    "part": "narration-text:closing_voice",
+                    "fingerprint": "40fd5f5c16f99eb0afbadc1f1c01ca2552f8f0410bbdd9e579cfc41db2012e9a",
+                    "demoFileSha256": "264001f3c8de253dcb1ff27ed82f83061091149d2897314fd5d862bba0fd12be",
+                    "superseded": false,
+                    "inputs": []
+                  }
+                ]
+              },
+              {
+                "kind": "voice-audio",
+                "key": "opening_voice",
+                "path": "voice/opening_voice.wav",
+                "sha256": "1ecbc0e9a8b2d773ffe26a0d1ab83b069487c2864c3f29785e755adca6981302",
+                "superseded": false,
+                "inputs": [
+                  {
+                    "kind": "demo-file",
+                    "path": "demo.json",
+                    "part": "narration-text:opening_voice",
+                    "fingerprint": "29962114e1bfa42dde699dacf84f7dbcb1108982b3047acc6d6a98372a1d7f29",
+                    "demoFileSha256": "264001f3c8de253dcb1ff27ed82f83061091149d2897314fd5d862bba0fd12be",
+                    "superseded": false,
+                    "inputs": []
+                  }
+                ]
+              },
+              {
+                "kind": "voice-audio",
+                "key": "the_anchor_voice",
+                "path": "voice/the_anchor_voice.wav",
+                "sha256": "2b99380900990dd0408e139d175dea1b6a69d1b18744428897b6242743d85a2a",
+                "superseded": false,
+                "inputs": [
+                  {
+                    "kind": "demo-file",
+                    "path": "demo.json",
+                    "part": "narration-text:the_anchor_voice",
+                    "fingerprint": "ea870e0e3950085ce62d9b64426fb294055e625e3b72ce0c84420f59f9c0b514",
+                    "demoFileSha256": "264001f3c8de253dcb1ff27ed82f83061091149d2897314fd5d862bba0fd12be",
+                    "superseded": false,
+                    "inputs": []
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "subtitles",
+        "path": "media/subtitles.srt",
+        "sha256": "d32e5055bf8e57fc2f0d579b32310574df35e4535b6aa501043da496e328bd03",
+        "superseded": false,
+        "inputs": [
+          {
+            "kind": "demo-file",
+            "path": "demo.json",
+            "part": "narration",
+            "fingerprint": "56fc3e89662162bd07584031a5b9fb0d9b793454f14643dd1dcd450c833ec33a",
+            "demoFileSha256": "264001f3c8de253dcb1ff27ed82f83061091149d2897314fd5d862bba0fd12be",
+            "superseded": false,
+            "inputs": []
+          },
+          {
+            "kind": "demo-file",
+            "path": "demo.json",
+            "part": "timeline",
+            "fingerprint": "496e8f5e5c13180df427c4bd3d090066d06ce61cec6a8aeabdc9cb6dd5bf021d",
+            "demoFileSha256": "264001f3c8de253dcb1ff27ed82f83061091149d2897314fd5d862bba0fd12be",
+            "superseded": false,
+            "inputs": []
+          },
+          {
+            "kind": "narration-track",
+            "path": "media/narration.wav",
+            "sha256": "2f6ad5c387d61cb00da7e3bb470422de8bb81f8f90409496b4609771e7de1b6f",
+            "superseded": false,
+            "inputs": [
+              {
+                "kind": "demo-file",
+                "path": "demo.json",
+                "part": "narration",
+                "fingerprint": "56fc3e89662162bd07584031a5b9fb0d9b793454f14643dd1dcd450c833ec33a",
+                "demoFileSha256": "264001f3c8de253dcb1ff27ed82f83061091149d2897314fd5d862bba0fd12be",
+                "superseded": false,
+                "inputs": []
+              },
+              {
+                "kind": "demo-file",
+                "path": "demo.json",
+                "part": "timeline",
+                "fingerprint": "496e8f5e5c13180df427c4bd3d090066d06ce61cec6a8aeabdc9cb6dd5bf021d",
+                "demoFileSha256": "264001f3c8de253dcb1ff27ed82f83061091149d2897314fd5d862bba0fd12be",
+                "superseded": false,
+                "inputs": []
+              },
+              {
+                "kind": "execution-log",
+                "set": true,
+                "fingerprint": "bd8fee3d1472ef40bb2735adf5aed08166b4da4f90e1a3896408a0c243142aa4",
+                "superseded": false,
+                "inputs": [
+                  {
+                    "kind": "execution-log",
+                    "key": "bass_morph",
+                    "path": "execution/segments/bass_morph/execution-log.json",
+                    "sha256": "29e8c56102c66430f03d344d3878c84c64ecf4773dd1d6cb357faaab0b6140cb",
+                    "gatedBy": "5c125b22406ebe7d4d04e2dc47d8f51c814bc5607d4ce2448c55251cb453faf0",
+                    "superseded": false,
+                    "inputs": [
+                      {
+                        "kind": "demo-file",
+                        "path": "demo.json",
+                        "part": "segment-replay:bass_morph",
+                        "fingerprint": "decc06f1dbbe16ea3cb590fe9a5e3a3f2bd7867e3f7b986294f0344be945ea79",
+                        "demoFileSha256": "264001f3c8de253dcb1ff27ed82f83061091149d2897314fd5d862bba0fd12be",
+                        "superseded": false,
+                        "inputs": []
+                      },
+                      {
+                        "kind": "plugin-metadata",
+                        "path": "metadata/plugin-metadata.json",
+                        "part": "replay-map",
+                        "fingerprint": "4a69180c835682e6b034e65e9db581e217b86dcaff33800f1882d57129997ab6",
+                        "snapshotSha256": "1528c5d5536d05c8906527b40fcbdb8e8c8a5b233e72b54c48e17f55c03ea18e",
+                        "superseded": false,
+                        "inputs": []
+                      },
+                      {
+                        "kind": "plugin-build",
+                        "path": "metadata/plugin-build.json",
+                        "sha256": "63c70a034946993cae24712b1f19815aef84f56b46160b1d7c7bd4e4f93fe8cb",
+                        "superseded": false,
+                        "inputs": []
+                      }
+                    ]
+                  },
+                  {
+                    "kind": "execution-log",
+                    "key": "closing",
+                    "path": "execution/segments/closing/execution-log.json",
+                    "sha256": "b6347d08f360ad0c804034d1dbb06b3d5a722a4ec769b6c58493f5428ce40682",
+                    "gatedBy": "5c125b22406ebe7d4d04e2dc47d8f51c814bc5607d4ce2448c55251cb453faf0",
+                    "superseded": false,
+                    "inputs": [
+                      {
+                        "kind": "demo-file",
+                        "path": "demo.json",
+                        "part": "segment-replay:closing",
+                        "fingerprint": "98916803daa1ffbd55f5094c5b33921a9636675ebb9c55915bd2f41784d690b9",
+                        "demoFileSha256": "264001f3c8de253dcb1ff27ed82f83061091149d2897314fd5d862bba0fd12be",
+                        "superseded": false,
+                        "inputs": []
+                      },
+                      {
+                        "kind": "plugin-metadata",
+                        "path": "metadata/plugin-metadata.json",
+                        "part": "replay-map",
+                        "fingerprint": "4a69180c835682e6b034e65e9db581e217b86dcaff33800f1882d57129997ab6",
+                        "snapshotSha256": "1528c5d5536d05c8906527b40fcbdb8e8c8a5b233e72b54c48e17f55c03ea18e",
+                        "superseded": false,
+                        "inputs": []
+                      },
+                      {
+                        "kind": "plugin-build",
+                        "path": "metadata/plugin-build.json",
+                        "sha256": "63c70a034946993cae24712b1f19815aef84f56b46160b1d7c7bd4e4f93fe8cb",
+                        "superseded": false,
+                        "inputs": []
+                      }
+                    ]
+                  },
+                  {
+                    "kind": "execution-log",
+                    "key": "opening",
+                    "path": "execution/segments/opening/execution-log.json",
+                    "sha256": "d1b1435506b902479c3d9c36606b3aa52371758752767fd1ab1ac7d2fa58973d",
+                    "gatedBy": "5c125b22406ebe7d4d04e2dc47d8f51c814bc5607d4ce2448c55251cb453faf0",
+                    "superseded": false,
+                    "inputs": [
+                      {
+                        "kind": "demo-file",
+                        "path": "demo.json",
+                        "part": "segment-replay:opening",
+                        "fingerprint": "91fdec22b7dec4d68ba784aca39f9e21efb6e9d07bff8b07ece753c735a8f369",
+                        "demoFileSha256": "264001f3c8de253dcb1ff27ed82f83061091149d2897314fd5d862bba0fd12be",
+                        "superseded": false,
+                        "inputs": []
+                      },
+                      {
+                        "kind": "plugin-metadata",
+                        "path": "metadata/plugin-metadata.json",
+                        "part": "replay-map",
+                        "fingerprint": "4a69180c835682e6b034e65e9db581e217b86dcaff33800f1882d57129997ab6",
+                        "snapshotSha256": "1528c5d5536d05c8906527b40fcbdb8e8c8a5b233e72b54c48e17f55c03ea18e",
+                        "superseded": false,
+                        "inputs": []
+                      },
+                      {
+                        "kind": "plugin-build",
+                        "path": "metadata/plugin-build.json",
+                        "sha256": "63c70a034946993cae24712b1f19815aef84f56b46160b1d7c7bd4e4f93fe8cb",
+                        "superseded": false,
+                        "inputs": []
+                      }
+                    ]
+                  },
+                  {
+                    "kind": "execution-log",
+                    "key": "the_anchor",
+                    "path": "execution/segments/the_anchor/execution-log.json",
+                    "sha256": "5eb58c831c7a6fbc8844db956277a5545f5b3c241e44fdfb4b23b639cee4c822",
+                    "gatedBy": "5c125b22406ebe7d4d04e2dc47d8f51c814bc5607d4ce2448c55251cb453faf0",
+                    "superseded": false,
+                    "inputs": [
+                      {
+                        "kind": "demo-file",
+                        "path": "demo.json",
+                        "part": "segment-replay:the_anchor",
+                        "fingerprint": "0e5f8c39655257d7a5b9232c74eeb466b66fd6afde28c8d2fea95855862fa5ad",
+                        "demoFileSha256": "264001f3c8de253dcb1ff27ed82f83061091149d2897314fd5d862bba0fd12be",
+                        "superseded": false,
+                        "inputs": []
+                      },
+                      {
+                        "kind": "plugin-metadata",
+                        "path": "metadata/plugin-metadata.json",
+                        "part": "replay-map",
+                        "fingerprint": "4a69180c835682e6b034e65e9db581e217b86dcaff33800f1882d57129997ab6",
+                        "snapshotSha256": "1528c5d5536d05c8906527b40fcbdb8e8c8a5b233e72b54c48e17f55c03ea18e",
+                        "superseded": false,
+                        "inputs": []
+                      },
+                      {
+                        "kind": "plugin-build",
+                        "path": "metadata/plugin-build.json",
+                        "sha256": "63c70a034946993cae24712b1f19815aef84f56b46160b1d7c7bd4e4f93fe8cb",
+                        "superseded": false,
+                        "inputs": []
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "kind": "voice-audio",
+                "set": true,
+                "fingerprint": "a9efdc94613195cb15a087f7a8f6a8378c4b9f26cdff5933cbf73cd2416f0897",
+                "superseded": false,
+                "inputs": [
+                  {
+                    "kind": "voice-audio",
+                    "key": "bass_morph_voice",
+                    "path": "voice/bass_morph_voice.wav",
+                    "sha256": "59fc818f0be52c2819d2ebc2c1ba3fad125a28dd0e25f20bac8ce95333352a2d",
+                    "superseded": false,
+                    "inputs": [
+                      {
+                        "kind": "demo-file",
+                        "path": "demo.json",
+                        "part": "narration-text:bass_morph_voice",
+                        "fingerprint": "421f3fc8bd847ab6f4083ba0f88bc8f758cb654f453a2c9ba8dbfe42f5632472",
+                        "demoFileSha256": "264001f3c8de253dcb1ff27ed82f83061091149d2897314fd5d862bba0fd12be",
+                        "superseded": false,
+                        "inputs": []
+                      }
+                    ]
+                  },
+                  {
+                    "kind": "voice-audio",
+                    "key": "closing_voice",
+                    "path": "voice/closing_voice.wav",
+                    "sha256": "ff28009ce10f64f8ea6ba59c20b51f1f8f6d3b66e637c5e16a3f64e5c5f483b8",
+                    "superseded": false,
+                    "inputs": [
+                      {
+                        "kind": "demo-file",
+                        "path": "demo.json",
+                        "part": "narration-text:closing_voice",
+                        "fingerprint": "40fd5f5c16f99eb0afbadc1f1c01ca2552f8f0410bbdd9e579cfc41db2012e9a",
+                        "demoFileSha256": "264001f3c8de253dcb1ff27ed82f83061091149d2897314fd5d862bba0fd12be",
+                        "superseded": false,
+                        "inputs": []
+                      }
+                    ]
+                  },
+                  {
+                    "kind": "voice-audio",
+                    "key": "opening_voice",
+                    "path": "voice/opening_voice.wav",
+                    "sha256": "1ecbc0e9a8b2d773ffe26a0d1ab83b069487c2864c3f29785e755adca6981302",
+                    "superseded": false,
+                    "inputs": [
+                      {
+                        "kind": "demo-file",
+                        "path": "demo.json",
+                        "part": "narration-text:opening_voice",
+                        "fingerprint": "29962114e1bfa42dde699dacf84f7dbcb1108982b3047acc6d6a98372a1d7f29",
+                        "demoFileSha256": "264001f3c8de253dcb1ff27ed82f83061091149d2897314fd5d862bba0fd12be",
+                        "superseded": false,
+                        "inputs": []
+                      }
+                    ]
+                  },
+                  {
+                    "kind": "voice-audio",
+                    "key": "the_anchor_voice",
+                    "path": "voice/the_anchor_voice.wav",
+                    "sha256": "2b99380900990dd0408e139d175dea1b6a69d1b18744428897b6242743d85a2a",
+                    "superseded": false,
+                    "inputs": [
+                      {
+                        "kind": "demo-file",
+                        "path": "demo.json",
+                        "part": "narration-text:the_anchor_voice",
+                        "fingerprint": "ea870e0e3950085ce62d9b64426fb294055e625e3b72ce0c84420f59f9c0b514",
+                        "demoFileSha256": "264001f3c8de253dcb1ff27ed82f83061091149d2897314fd5d862bba0fd12be",
+                        "superseded": false,
+                        "inputs": []
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "assembly-config",
+        "path": "render/assembly.json",
+        "sha256": "3305930d138cc7f3266c948efe34e8e5100fa416f332f024d2943f7abd8f2237",
+        "superseded": false,
+        "inputs": [
+          {
+            "kind": "demo-file",
+            "path": "demo.json",
+            "part": "timeline",
+            "fingerprint": "496e8f5e5c13180df427c4bd3d090066d06ce61cec6a8aeabdc9cb6dd5bf021d",
+            "demoFileSha256": "264001f3c8de253dcb1ff27ed82f83061091149d2897314fd5d862bba0fd12be",
+            "superseded": false,
+            "inputs": []
+          },
+          {
+            "kind": "demo-file",
+            "path": "demo.json",
+            "part": "titles",
+            "fingerprint": "eb731ea66e1c73b92f6aee6efee6b891907155d724744260dea95913c6d9fc80",
+            "demoFileSha256": "264001f3c8de253dcb1ff27ed82f83061091149d2897314fd5d862bba0fd12be",
+            "superseded": false,
+            "inputs": []
+          },
+          {
+            "kind": "execution-log",
+            "set": true,
+            "fingerprint": "bd8fee3d1472ef40bb2735adf5aed08166b4da4f90e1a3896408a0c243142aa4",
+            "superseded": false,
+            "inputs": [
+              {
+                "kind": "execution-log",
+                "key": "bass_morph",
+                "path": "execution/segments/bass_morph/execution-log.json",
+                "sha256": "29e8c56102c66430f03d344d3878c84c64ecf4773dd1d6cb357faaab0b6140cb",
+                "gatedBy": "5c125b22406ebe7d4d04e2dc47d8f51c814bc5607d4ce2448c55251cb453faf0",
+                "superseded": false,
+                "inputs": [
+                  {
+                    "kind": "demo-file",
+                    "path": "demo.json",
+                    "part": "segment-replay:bass_morph",
+                    "fingerprint": "decc06f1dbbe16ea3cb590fe9a5e3a3f2bd7867e3f7b986294f0344be945ea79",
+                    "demoFileSha256": "264001f3c8de253dcb1ff27ed82f83061091149d2897314fd5d862bba0fd12be",
+                    "superseded": false,
+                    "inputs": []
+                  },
+                  {
+                    "kind": "plugin-metadata",
+                    "path": "metadata/plugin-metadata.json",
+                    "part": "replay-map",
+                    "fingerprint": "4a69180c835682e6b034e65e9db581e217b86dcaff33800f1882d57129997ab6",
+                    "snapshotSha256": "1528c5d5536d05c8906527b40fcbdb8e8c8a5b233e72b54c48e17f55c03ea18e",
+                    "superseded": false,
+                    "inputs": []
+                  },
+                  {
+                    "kind": "plugin-build",
+                    "path": "metadata/plugin-build.json",
+                    "sha256": "63c70a034946993cae24712b1f19815aef84f56b46160b1d7c7bd4e4f93fe8cb",
+                    "superseded": false,
+                    "inputs": []
+                  }
+                ]
+              },
+              {
+                "kind": "execution-log",
+                "key": "closing",
+                "path": "execution/segments/closing/execution-log.json",
+                "sha256": "b6347d08f360ad0c804034d1dbb06b3d5a722a4ec769b6c58493f5428ce40682",
+                "gatedBy": "5c125b22406ebe7d4d04e2dc47d8f51c814bc5607d4ce2448c55251cb453faf0",
+                "superseded": false,
+                "inputs": [
+                  {
+                    "kind": "demo-file",
+                    "path": "demo.json",
+                    "part": "segment-replay:closing",
+                    "fingerprint": "98916803daa1ffbd55f5094c5b33921a9636675ebb9c55915bd2f41784d690b9",
+                    "demoFileSha256": "264001f3c8de253dcb1ff27ed82f83061091149d2897314fd5d862bba0fd12be",
+                    "superseded": false,
+                    "inputs": []
+                  },
+                  {
+                    "kind": "plugin-metadata",
+                    "path": "metadata/plugin-metadata.json",
+                    "part": "replay-map",
+                    "fingerprint": "4a69180c835682e6b034e65e9db581e217b86dcaff33800f1882d57129997ab6",
+                    "snapshotSha256": "1528c5d5536d05c8906527b40fcbdb8e8c8a5b233e72b54c48e17f55c03ea18e",
+                    "superseded": false,
+                    "inputs": []
+                  },
+                  {
+                    "kind": "plugin-build",
+                    "path": "metadata/plugin-build.json",
+                    "sha256": "63c70a034946993cae24712b1f19815aef84f56b46160b1d7c7bd4e4f93fe8cb",
+                    "superseded": false,
+                    "inputs": []
+                  }
+                ]
+              },
+              {
+                "kind": "execution-log",
+                "key": "opening",
+                "path": "execution/segments/opening/execution-log.json",
+                "sha256": "d1b1435506b902479c3d9c36606b3aa52371758752767fd1ab1ac7d2fa58973d",
+                "gatedBy": "5c125b22406ebe7d4d04e2dc47d8f51c814bc5607d4ce2448c55251cb453faf0",
+                "superseded": false,
+                "inputs": [
+                  {
+                    "kind": "demo-file",
+                    "path": "demo.json",
+                    "part": "segment-replay:opening",
+                    "fingerprint": "91fdec22b7dec4d68ba784aca39f9e21efb6e9d07bff8b07ece753c735a8f369",
+                    "demoFileSha256": "264001f3c8de253dcb1ff27ed82f83061091149d2897314fd5d862bba0fd12be",
+                    "superseded": false,
+                    "inputs": []
+                  },
+                  {
+                    "kind": "plugin-metadata",
+                    "path": "metadata/plugin-metadata.json",
+                    "part": "replay-map",
+                    "fingerprint": "4a69180c835682e6b034e65e9db581e217b86dcaff33800f1882d57129997ab6",
+                    "snapshotSha256": "1528c5d5536d05c8906527b40fcbdb8e8c8a5b233e72b54c48e17f55c03ea18e",
+                    "superseded": false,
+                    "inputs": []
+                  },
+                  {
+                    "kind": "plugin-build",
+                    "path": "metadata/plugin-build.json",
+                    "sha256": "63c70a034946993cae24712b1f19815aef84f56b46160b1d7c7bd4e4f93fe8cb",
+                    "superseded": false,
+                    "inputs": []
+                  }
+                ]
+              },
+              {
+                "kind": "execution-log",
+                "key": "the_anchor",
+                "path": "execution/segments/the_anchor/execution-log.json",
+                "sha256": "5eb58c831c7a6fbc8844db956277a5545f5b3c241e44fdfb4b23b639cee4c822",
+                "gatedBy": "5c125b22406ebe7d4d04e2dc47d8f51c814bc5607d4ce2448c55251cb453faf0",
+                "superseded": false,
+                "inputs": [
+                  {
+                    "kind": "demo-file",
+                    "path": "demo.json",
+                    "part": "segment-replay:the_anchor",
+                    "fingerprint": "0e5f8c39655257d7a5b9232c74eeb466b66fd6afde28c8d2fea95855862fa5ad",
+                    "demoFileSha256": "264001f3c8de253dcb1ff27ed82f83061091149d2897314fd5d862bba0fd12be",
+                    "superseded": false,
+                    "inputs": []
+                  },
+                  {
+                    "kind": "plugin-metadata",
+                    "path": "metadata/plugin-metadata.json",
+                    "part": "replay-map",
+                    "fingerprint": "4a69180c835682e6b034e65e9db581e217b86dcaff33800f1882d57129997ab6",
+                    "snapshotSha256": "1528c5d5536d05c8906527b40fcbdb8e8c8a5b233e72b54c48e17f55c03ea18e",
+                    "superseded": false,
+                    "inputs": []
+                  },
+                  {
+                    "kind": "plugin-build",
+                    "path": "metadata/plugin-build.json",
+                    "sha256": "63c70a034946993cae24712b1f19815aef84f56b46160b1d7c7bd4e4f93fe8cb",
+                    "superseded": false,
+                    "inputs": []
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "kind": "screen-recording",
+            "set": true,
+            "fingerprint": "afba6e0ca7f56f121e70b9514b25594476f19ffba69b04aad56b989dc12ceef9",
+            "superseded": false,
+            "inputs": [
+              {
+                "kind": "screen-recording",
+                "key": "bass_morph",
+                "path": "media/segments/bass_morph/screen-recording.mkv",
+                "sha256": "0ad2f5f719f72917b67f9911a6ca3af16b53e1ad50d3d3e267b4fd0d5ca75e05",
+                "gatedBy": "5c125b22406ebe7d4d04e2dc47d8f51c814bc5607d4ce2448c55251cb453faf0",
+                "superseded": false,
+                "inputs": [
+                  {
+                    "kind": "demo-file",
+                    "path": "demo.json",
+                    "part": "segment-replay:bass_morph",
+                    "fingerprint": "decc06f1dbbe16ea3cb590fe9a5e3a3f2bd7867e3f7b986294f0344be945ea79",
+                    "demoFileSha256": "264001f3c8de253dcb1ff27ed82f83061091149d2897314fd5d862bba0fd12be",
+                    "superseded": false,
+                    "inputs": []
+                  },
+                  {
+                    "kind": "plugin-metadata",
+                    "path": "metadata/plugin-metadata.json",
+                    "part": "replay-map",
+                    "fingerprint": "4a69180c835682e6b034e65e9db581e217b86dcaff33800f1882d57129997ab6",
+                    "snapshotSha256": "1528c5d5536d05c8906527b40fcbdb8e8c8a5b233e72b54c48e17f55c03ea18e",
+                    "superseded": false,
+                    "inputs": []
+                  },
+                  {
+                    "kind": "plugin-build",
+                    "path": "metadata/plugin-build.json",
+                    "sha256": "63c70a034946993cae24712b1f19815aef84f56b46160b1d7c7bd4e4f93fe8cb",
+                    "superseded": false,
+                    "inputs": []
+                  }
+                ]
+              },
+              {
+                "kind": "screen-recording",
+                "key": "closing",
+                "path": "media/segments/closing/screen-recording.mkv",
+                "sha256": "b0d435996f4cfa32b389d1f64a440c77341afc6d9a6465d42824ec3a28f50fff",
+                "gatedBy": "5c125b22406ebe7d4d04e2dc47d8f51c814bc5607d4ce2448c55251cb453faf0",
+                "superseded": false,
+                "inputs": [
+                  {
+                    "kind": "demo-file",
+                    "path": "demo.json",
+                    "part": "segment-replay:closing",
+                    "fingerprint": "98916803daa1ffbd55f5094c5b33921a9636675ebb9c55915bd2f41784d690b9",
+                    "demoFileSha256": "264001f3c8de253dcb1ff27ed82f83061091149d2897314fd5d862bba0fd12be",
+                    "superseded": false,
+                    "inputs": []
+                  },
+                  {
+                    "kind": "plugin-metadata",
+                    "path": "metadata/plugin-metadata.json",
+                    "part": "replay-map",
+                    "fingerprint": "4a69180c835682e6b034e65e9db581e217b86dcaff33800f1882d57129997ab6",
+                    "snapshotSha256": "1528c5d5536d05c8906527b40fcbdb8e8c8a5b233e72b54c48e17f55c03ea18e",
+                    "superseded": false,
+                    "inputs": []
+                  },
+                  {
+                    "kind": "plugin-build",
+                    "path": "metadata/plugin-build.json",
+                    "sha256": "63c70a034946993cae24712b1f19815aef84f56b46160b1d7c7bd4e4f93fe8cb",
+                    "superseded": false,
+                    "inputs": []
+                  }
+                ]
+              },
+              {
+                "kind": "screen-recording",
+                "key": "opening",
+                "path": "media/segments/opening/screen-recording.mkv",
+                "sha256": "d5abfdeee4640c5a5d6885cda751b83dcfe6ffbf8203769ab55487283d8abf99",
+                "gatedBy": "5c125b22406ebe7d4d04e2dc47d8f51c814bc5607d4ce2448c55251cb453faf0",
+                "superseded": false,
+                "inputs": [
+                  {
+                    "kind": "demo-file",
+                    "path": "demo.json",
+                    "part": "segment-replay:opening",
+                    "fingerprint": "91fdec22b7dec4d68ba784aca39f9e21efb6e9d07bff8b07ece753c735a8f369",
+                    "demoFileSha256": "264001f3c8de253dcb1ff27ed82f83061091149d2897314fd5d862bba0fd12be",
+                    "superseded": false,
+                    "inputs": []
+                  },
+                  {
+                    "kind": "plugin-metadata",
+                    "path": "metadata/plugin-metadata.json",
+                    "part": "replay-map",
+                    "fingerprint": "4a69180c835682e6b034e65e9db581e217b86dcaff33800f1882d57129997ab6",
+                    "snapshotSha256": "1528c5d5536d05c8906527b40fcbdb8e8c8a5b233e72b54c48e17f55c03ea18e",
+                    "superseded": false,
+                    "inputs": []
+                  },
+                  {
+                    "kind": "plugin-build",
+                    "path": "metadata/plugin-build.json",
+                    "sha256": "63c70a034946993cae24712b1f19815aef84f56b46160b1d7c7bd4e4f93fe8cb",
+                    "superseded": false,
+                    "inputs": []
+                  }
+                ]
+              },
+              {
+                "kind": "screen-recording",
+                "key": "the_anchor",
+                "path": "media/segments/the_anchor/screen-recording.mkv",
+                "sha256": "ad9bda19f507eee3b20d11271db4bbb876ed33ccdd8a6d9865c40476d6e3df04",
+                "gatedBy": "5c125b22406ebe7d4d04e2dc47d8f51c814bc5607d4ce2448c55251cb453faf0",
+                "superseded": false,
+                "inputs": [
+                  {
+                    "kind": "demo-file",
+                    "path": "demo.json",
+                    "part": "segment-replay:the_anchor",
+                    "fingerprint": "0e5f8c39655257d7a5b9232c74eeb466b66fd6afde28c8d2fea95855862fa5ad",
+                    "demoFileSha256": "264001f3c8de253dcb1ff27ed82f83061091149d2897314fd5d862bba0fd12be",
+                    "superseded": false,
+                    "inputs": []
+                  },
+                  {
+                    "kind": "plugin-metadata",
+                    "path": "metadata/plugin-metadata.json",
+                    "part": "replay-map",
+                    "fingerprint": "4a69180c835682e6b034e65e9db581e217b86dcaff33800f1882d57129997ab6",
+                    "snapshotSha256": "1528c5d5536d05c8906527b40fcbdb8e8c8a5b233e72b54c48e17f55c03ea18e",
+                    "superseded": false,
+                    "inputs": []
+                  },
+                  {
+                    "kind": "plugin-build",
+                    "path": "metadata/plugin-build.json",
+                    "sha256": "63c70a034946993cae24712b1f19815aef84f56b46160b1d7c7bd4e4f93fe8cb",
+                    "superseded": false,
+                    "inputs": []
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "kind": "plugin-audio",
+            "set": true,
+            "fingerprint": "db6ce93369ee1e15f30c3b2d58732bde8ab99ded739948d62fd4e806f68f4dd4",
+            "superseded": false,
+            "inputs": [
+              {
+                "kind": "plugin-audio",
+                "key": "bass_morph",
+                "path": "media/segments/bass_morph/plugin-audio.wav",
+                "sha256": "bbcab6462f499cdf1d764f64a972090ddc4e39c4c24a7a710738f0c9d0be1f5c",
+                "gatedBy": "5c125b22406ebe7d4d04e2dc47d8f51c814bc5607d4ce2448c55251cb453faf0",
+                "superseded": false,
+                "inputs": [
+                  {
+                    "kind": "demo-file",
+                    "path": "demo.json",
+                    "part": "segment-replay:bass_morph",
+                    "fingerprint": "decc06f1dbbe16ea3cb590fe9a5e3a3f2bd7867e3f7b986294f0344be945ea79",
+                    "demoFileSha256": "264001f3c8de253dcb1ff27ed82f83061091149d2897314fd5d862bba0fd12be",
+                    "superseded": false,
+                    "inputs": []
+                  },
+                  {
+                    "kind": "plugin-metadata",
+                    "path": "metadata/plugin-metadata.json",
+                    "part": "replay-map",
+                    "fingerprint": "4a69180c835682e6b034e65e9db581e217b86dcaff33800f1882d57129997ab6",
+                    "snapshotSha256": "1528c5d5536d05c8906527b40fcbdb8e8c8a5b233e72b54c48e17f55c03ea18e",
+                    "superseded": false,
+                    "inputs": []
+                  },
+                  {
+                    "kind": "plugin-build",
+                    "path": "metadata/plugin-build.json",
+                    "sha256": "63c70a034946993cae24712b1f19815aef84f56b46160b1d7c7bd4e4f93fe8cb",
+                    "superseded": false,
+                    "inputs": []
+                  }
+                ]
+              },
+              {
+                "kind": "plugin-audio",
+                "key": "closing",
+                "path": "media/segments/closing/plugin-audio.wav",
+                "sha256": "e89cb4aef8fb3279c6684f0971e6eb251501d4ceefc72f3b3ba67069f7ab1cf1",
+                "gatedBy": "5c125b22406ebe7d4d04e2dc47d8f51c814bc5607d4ce2448c55251cb453faf0",
+                "superseded": false,
+                "inputs": [
+                  {
+                    "kind": "demo-file",
+                    "path": "demo.json",
+                    "part": "segment-replay:closing",
+                    "fingerprint": "98916803daa1ffbd55f5094c5b33921a9636675ebb9c55915bd2f41784d690b9",
+                    "demoFileSha256": "264001f3c8de253dcb1ff27ed82f83061091149d2897314fd5d862bba0fd12be",
+                    "superseded": false,
+                    "inputs": []
+                  },
+                  {
+                    "kind": "plugin-metadata",
+                    "path": "metadata/plugin-metadata.json",
+                    "part": "replay-map",
+                    "fingerprint": "4a69180c835682e6b034e65e9db581e217b86dcaff33800f1882d57129997ab6",
+                    "snapshotSha256": "1528c5d5536d05c8906527b40fcbdb8e8c8a5b233e72b54c48e17f55c03ea18e",
+                    "superseded": false,
+                    "inputs": []
+                  },
+                  {
+                    "kind": "plugin-build",
+                    "path": "metadata/plugin-build.json",
+                    "sha256": "63c70a034946993cae24712b1f19815aef84f56b46160b1d7c7bd4e4f93fe8cb",
+                    "superseded": false,
+                    "inputs": []
+                  }
+                ]
+              },
+              {
+                "kind": "plugin-audio",
+                "key": "opening",
+                "path": "media/segments/opening/plugin-audio.wav",
+                "sha256": "854b6d7ff113aa5cc02dbdf7d5ab8d0a1aa101fb95465fbd2b4049fc376c7432",
+                "gatedBy": "5c125b22406ebe7d4d04e2dc47d8f51c814bc5607d4ce2448c55251cb453faf0",
+                "superseded": false,
+                "inputs": [
+                  {
+                    "kind": "demo-file",
+                    "path": "demo.json",
+                    "part": "segment-replay:opening",
+                    "fingerprint": "91fdec22b7dec4d68ba784aca39f9e21efb6e9d07bff8b07ece753c735a8f369",
+                    "demoFileSha256": "264001f3c8de253dcb1ff27ed82f83061091149d2897314fd5d862bba0fd12be",
+                    "superseded": false,
+                    "inputs": []
+                  },
+                  {
+                    "kind": "plugin-metadata",
+                    "path": "metadata/plugin-metadata.json",
+                    "part": "replay-map",
+                    "fingerprint": "4a69180c835682e6b034e65e9db581e217b86dcaff33800f1882d57129997ab6",
+                    "snapshotSha256": "1528c5d5536d05c8906527b40fcbdb8e8c8a5b233e72b54c48e17f55c03ea18e",
+                    "superseded": false,
+                    "inputs": []
+                  },
+                  {
+                    "kind": "plugin-build",
+                    "path": "metadata/plugin-build.json",
+                    "sha256": "63c70a034946993cae24712b1f19815aef84f56b46160b1d7c7bd4e4f93fe8cb",
+                    "superseded": false,
+                    "inputs": []
+                  }
+                ]
+              },
+              {
+                "kind": "plugin-audio",
+                "key": "the_anchor",
+                "path": "media/segments/the_anchor/plugin-audio.wav",
+                "sha256": "fb8ddd97c1551decda30e1ef6b667b2282c1be2fab9c6d142e7b5b21561971be",
+                "gatedBy": "5c125b22406ebe7d4d04e2dc47d8f51c814bc5607d4ce2448c55251cb453faf0",
+                "superseded": false,
+                "inputs": [
+                  {
+                    "kind": "demo-file",
+                    "path": "demo.json",
+                    "part": "segment-replay:the_anchor",
+                    "fingerprint": "0e5f8c39655257d7a5b9232c74eeb466b66fd6afde28c8d2fea95855862fa5ad",
+                    "demoFileSha256": "264001f3c8de253dcb1ff27ed82f83061091149d2897314fd5d862bba0fd12be",
+                    "superseded": false,
+                    "inputs": []
+                  },
+                  {
+                    "kind": "plugin-metadata",
+                    "path": "metadata/plugin-metadata.json",
+                    "part": "replay-map",
+                    "fingerprint": "4a69180c835682e6b034e65e9db581e217b86dcaff33800f1882d57129997ab6",
+                    "snapshotSha256": "1528c5d5536d05c8906527b40fcbdb8e8c8a5b233e72b54c48e17f55c03ea18e",
+                    "superseded": false,
+                    "inputs": []
+                  },
+                  {
+                    "kind": "plugin-build",
+                    "path": "metadata/plugin-build.json",
+                    "sha256": "63c70a034946993cae24712b1f19815aef84f56b46160b1d7c7bd4e4f93fe8cb",
+                    "superseded": false,
+                    "inputs": []
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "kind": "narration-track",
+            "path": "media/narration.wav",
+            "sha256": "2f6ad5c387d61cb00da7e3bb470422de8bb81f8f90409496b4609771e7de1b6f",
+            "superseded": false,
+            "inputs": [
+              {
+                "kind": "demo-file",
+                "path": "demo.json",
+                "part": "narration",
+                "fingerprint": "56fc3e89662162bd07584031a5b9fb0d9b793454f14643dd1dcd450c833ec33a",
+                "demoFileSha256": "264001f3c8de253dcb1ff27ed82f83061091149d2897314fd5d862bba0fd12be",
+                "superseded": false,
+                "inputs": []
+              },
+              {
+                "kind": "demo-file",
+                "path": "demo.json",
+                "part": "timeline",
+                "fingerprint": "496e8f5e5c13180df427c4bd3d090066d06ce61cec6a8aeabdc9cb6dd5bf021d",
+                "demoFileSha256": "264001f3c8de253dcb1ff27ed82f83061091149d2897314fd5d862bba0fd12be",
+                "superseded": false,
+                "inputs": []
+              },
+              {
+                "kind": "execution-log",
+                "set": true,
+                "fingerprint": "bd8fee3d1472ef40bb2735adf5aed08166b4da4f90e1a3896408a0c243142aa4",
+                "superseded": false,
+                "inputs": [
+                  {
+                    "kind": "execution-log",
+                    "key": "bass_morph",
+                    "path": "execution/segments/bass_morph/execution-log.json",
+                    "sha256": "29e8c56102c66430f03d344d3878c84c64ecf4773dd1d6cb357faaab0b6140cb",
+                    "gatedBy": "5c125b22406ebe7d4d04e2dc47d8f51c814bc5607d4ce2448c55251cb453faf0",
+                    "superseded": false,
+                    "inputs": [
+                      {
+                        "kind": "demo-file",
+                        "path": "demo.json",
+                        "part": "segment-replay:bass_morph",
+                        "fingerprint": "decc06f1dbbe16ea3cb590fe9a5e3a3f2bd7867e3f7b986294f0344be945ea79",
+                        "demoFileSha256": "264001f3c8de253dcb1ff27ed82f83061091149d2897314fd5d862bba0fd12be",
+                        "superseded": false,
+                        "inputs": []
+                      },
+                      {
+                        "kind": "plugin-metadata",
+                        "path": "metadata/plugin-metadata.json",
+                        "part": "replay-map",
+                        "fingerprint": "4a69180c835682e6b034e65e9db581e217b86dcaff33800f1882d57129997ab6",
+                        "snapshotSha256": "1528c5d5536d05c8906527b40fcbdb8e8c8a5b233e72b54c48e17f55c03ea18e",
+                        "superseded": false,
+                        "inputs": []
+                      },
+                      {
+                        "kind": "plugin-build",
+                        "path": "metadata/plugin-build.json",
+                        "sha256": "63c70a034946993cae24712b1f19815aef84f56b46160b1d7c7bd4e4f93fe8cb",
+                        "superseded": false,
+                        "inputs": []
+                      }
+                    ]
+                  },
+                  {
+                    "kind": "execution-log",
+                    "key": "closing",
+                    "path": "execution/segments/closing/execution-log.json",
+                    "sha256": "b6347d08f360ad0c804034d1dbb06b3d5a722a4ec769b6c58493f5428ce40682",
+                    "gatedBy": "5c125b22406ebe7d4d04e2dc47d8f51c814bc5607d4ce2448c55251cb453faf0",
+                    "superseded": false,
+                    "inputs": [
+                      {
+                        "kind": "demo-file",
+                        "path": "demo.json",
+                        "part": "segment-replay:closing",
+                        "fingerprint": "98916803daa1ffbd55f5094c5b33921a9636675ebb9c55915bd2f41784d690b9",
+                        "demoFileSha256": "264001f3c8de253dcb1ff27ed82f83061091149d2897314fd5d862bba0fd12be",
+                        "superseded": false,
+                        "inputs": []
+                      },
+                      {
+                        "kind": "plugin-metadata",
+                        "path": "metadata/plugin-metadata.json",
+                        "part": "replay-map",
+                        "fingerprint": "4a69180c835682e6b034e65e9db581e217b86dcaff33800f1882d57129997ab6",
+                        "snapshotSha256": "1528c5d5536d05c8906527b40fcbdb8e8c8a5b233e72b54c48e17f55c03ea18e",
+                        "superseded": false,
+                        "inputs": []
+                      },
+                      {
+                        "kind": "plugin-build",
+                        "path": "metadata/plugin-build.json",
+                        "sha256": "63c70a034946993cae24712b1f19815aef84f56b46160b1d7c7bd4e4f93fe8cb",
+                        "superseded": false,
+                        "inputs": []
+                      }
+                    ]
+                  },
+                  {
+                    "kind": "execution-log",
+                    "key": "opening",
+                    "path": "execution/segments/opening/execution-log.json",
+                    "sha256": "d1b1435506b902479c3d9c36606b3aa52371758752767fd1ab1ac7d2fa58973d",
+                    "gatedBy": "5c125b22406ebe7d4d04e2dc47d8f51c814bc5607d4ce2448c55251cb453faf0",
+                    "superseded": false,
+                    "inputs": [
+                      {
+                        "kind": "demo-file",
+                        "path": "demo.json",
+                        "part": "segment-replay:opening",
+                        "fingerprint": "91fdec22b7dec4d68ba784aca39f9e21efb6e9d07bff8b07ece753c735a8f369",
+                        "demoFileSha256": "264001f3c8de253dcb1ff27ed82f83061091149d2897314fd5d862bba0fd12be",
+                        "superseded": false,
+                        "inputs": []
+                      },
+                      {
+                        "kind": "plugin-metadata",
+                        "path": "metadata/plugin-metadata.json",
+                        "part": "replay-map",
+                        "fingerprint": "4a69180c835682e6b034e65e9db581e217b86dcaff33800f1882d57129997ab6",
+                        "snapshotSha256": "1528c5d5536d05c8906527b40fcbdb8e8c8a5b233e72b54c48e17f55c03ea18e",
+                        "superseded": false,
+                        "inputs": []
+                      },
+                      {
+                        "kind": "plugin-build",
+                        "path": "metadata/plugin-build.json",
+                        "sha256": "63c70a034946993cae24712b1f19815aef84f56b46160b1d7c7bd4e4f93fe8cb",
+                        "superseded": false,
+                        "inputs": []
+                      }
+                    ]
+                  },
+                  {
+                    "kind": "execution-log",
+                    "key": "the_anchor",
+                    "path": "execution/segments/the_anchor/execution-log.json",
+                    "sha256": "5eb58c831c7a6fbc8844db956277a5545f5b3c241e44fdfb4b23b639cee4c822",
+                    "gatedBy": "5c125b22406ebe7d4d04e2dc47d8f51c814bc5607d4ce2448c55251cb453faf0",
+                    "superseded": false,
+                    "inputs": [
+                      {
+                        "kind": "demo-file",
+                        "path": "demo.json",
+                        "part": "segment-replay:the_anchor",
+                        "fingerprint": "0e5f8c39655257d7a5b9232c74eeb466b66fd6afde28c8d2fea95855862fa5ad",
+                        "demoFileSha256": "264001f3c8de253dcb1ff27ed82f83061091149d2897314fd5d862bba0fd12be",
+                        "superseded": false,
+                        "inputs": []
+                      },
+                      {
+                        "kind": "plugin-metadata",
+                        "path": "metadata/plugin-metadata.json",
+                        "part": "replay-map",
+                        "fingerprint": "4a69180c835682e6b034e65e9db581e217b86dcaff33800f1882d57129997ab6",
+                        "snapshotSha256": "1528c5d5536d05c8906527b40fcbdb8e8c8a5b233e72b54c48e17f55c03ea18e",
+                        "superseded": false,
+                        "inputs": []
+                      },
+                      {
+                        "kind": "plugin-build",
+                        "path": "metadata/plugin-build.json",
+                        "sha256": "63c70a034946993cae24712b1f19815aef84f56b46160b1d7c7bd4e4f93fe8cb",
+                        "superseded": false,
+                        "inputs": []
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "kind": "voice-audio",
+                "set": true,
+                "fingerprint": "a9efdc94613195cb15a087f7a8f6a8378c4b9f26cdff5933cbf73cd2416f0897",
+                "superseded": false,
+                "inputs": [
+                  {
+                    "kind": "voice-audio",
+                    "key": "bass_morph_voice",
+                    "path": "voice/bass_morph_voice.wav",
+                    "sha256": "59fc818f0be52c2819d2ebc2c1ba3fad125a28dd0e25f20bac8ce95333352a2d",
+                    "superseded": false,
+                    "inputs": [
+                      {
+                        "kind": "demo-file",
+                        "path": "demo.json",
+                        "part": "narration-text:bass_morph_voice",
+                        "fingerprint": "421f3fc8bd847ab6f4083ba0f88bc8f758cb654f453a2c9ba8dbfe42f5632472",
+                        "demoFileSha256": "264001f3c8de253dcb1ff27ed82f83061091149d2897314fd5d862bba0fd12be",
+                        "superseded": false,
+                        "inputs": []
+                      }
+                    ]
+                  },
+                  {
+                    "kind": "voice-audio",
+                    "key": "closing_voice",
+                    "path": "voice/closing_voice.wav",
+                    "sha256": "ff28009ce10f64f8ea6ba59c20b51f1f8f6d3b66e637c5e16a3f64e5c5f483b8",
+                    "superseded": false,
+                    "inputs": [
+                      {
+                        "kind": "demo-file",
+                        "path": "demo.json",
+                        "part": "narration-text:closing_voice",
+                        "fingerprint": "40fd5f5c16f99eb0afbadc1f1c01ca2552f8f0410bbdd9e579cfc41db2012e9a",
+                        "demoFileSha256": "264001f3c8de253dcb1ff27ed82f83061091149d2897314fd5d862bba0fd12be",
+                        "superseded": false,
+                        "inputs": []
+                      }
+                    ]
+                  },
+                  {
+                    "kind": "voice-audio",
+                    "key": "opening_voice",
+                    "path": "voice/opening_voice.wav",
+                    "sha256": "1ecbc0e9a8b2d773ffe26a0d1ab83b069487c2864c3f29785e755adca6981302",
+                    "superseded": false,
+                    "inputs": [
+                      {
+                        "kind": "demo-file",
+                        "path": "demo.json",
+                        "part": "narration-text:opening_voice",
+                        "fingerprint": "29962114e1bfa42dde699dacf84f7dbcb1108982b3047acc6d6a98372a1d7f29",
+                        "demoFileSha256": "264001f3c8de253dcb1ff27ed82f83061091149d2897314fd5d862bba0fd12be",
+                        "superseded": false,
+                        "inputs": []
+                      }
+                    ]
+                  },
+                  {
+                    "kind": "voice-audio",
+                    "key": "the_anchor_voice",
+                    "path": "voice/the_anchor_voice.wav",
+                    "sha256": "2b99380900990dd0408e139d175dea1b6a69d1b18744428897b6242743d85a2a",
+                    "superseded": false,
+                    "inputs": [
+                      {
+                        "kind": "demo-file",
+                        "path": "demo.json",
+                        "part": "narration-text:the_anchor_voice",
+                        "fingerprint": "ea870e0e3950085ce62d9b64426fb294055e625e3b72ce0c84420f59f9c0b514",
+                        "demoFileSha256": "264001f3c8de253dcb1ff27ed82f83061091149d2897314fd5d862bba0fd12be",
+                        "superseded": false,
+                        "inputs": []
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "kind": "subtitles",
+            "path": "media/subtitles.srt",
+            "sha256": "d32e5055bf8e57fc2f0d579b32310574df35e4535b6aa501043da496e328bd03",
+            "superseded": false,
+            "inputs": [
+              {
+                "kind": "demo-file",
+                "path": "demo.json",
+                "part": "narration",
+                "fingerprint": "56fc3e89662162bd07584031a5b9fb0d9b793454f14643dd1dcd450c833ec33a",
+                "demoFileSha256": "264001f3c8de253dcb1ff27ed82f83061091149d2897314fd5d862bba0fd12be",
+                "superseded": false,
+                "inputs": []
+              },
+              {
+                "kind": "demo-file",
+                "path": "demo.json",
+                "part": "timeline",
+                "fingerprint": "496e8f5e5c13180df427c4bd3d090066d06ce61cec6a8aeabdc9cb6dd5bf021d",
+                "demoFileSha256": "264001f3c8de253dcb1ff27ed82f83061091149d2897314fd5d862bba0fd12be",
+                "superseded": false,
+                "inputs": []
+              },
+              {
+                "kind": "narration-track",
+                "path": "media/narration.wav",
+                "sha256": "2f6ad5c387d61cb00da7e3bb470422de8bb81f8f90409496b4609771e7de1b6f",
+                "superseded": false,
+                "inputs": [
+                  {
+                    "kind": "demo-file",
+                    "path": "demo.json",
+                    "part": "narration",
+                    "fingerprint": "56fc3e89662162bd07584031a5b9fb0d9b793454f14643dd1dcd450c833ec33a",
+                    "demoFileSha256": "264001f3c8de253dcb1ff27ed82f83061091149d2897314fd5d862bba0fd12be",
+                    "superseded": false,
+                    "inputs": []
+                  },
+                  {
+                    "kind": "demo-file",
+                    "path": "demo.json",
+                    "part": "timeline",
+                    "fingerprint": "496e8f5e5c13180df427c4bd3d090066d06ce61cec6a8aeabdc9cb6dd5bf021d",
+                    "demoFileSha256": "264001f3c8de253dcb1ff27ed82f83061091149d2897314fd5d862bba0fd12be",
+                    "superseded": false,
+                    "inputs": []
+                  },
+                  {
+                    "kind": "execution-log",
+                    "set": true,
+                    "fingerprint": "bd8fee3d1472ef40bb2735adf5aed08166b4da4f90e1a3896408a0c243142aa4",
+                    "superseded": false,
+                    "inputs": [
+                      {
+                        "kind": "execution-log",
+                        "key": "bass_morph",
+                        "path": "execution/segments/bass_morph/execution-log.json",
+                        "sha256": "29e8c56102c66430f03d344d3878c84c64ecf4773dd1d6cb357faaab0b6140cb",
+                        "gatedBy": "5c125b22406ebe7d4d04e2dc47d8f51c814bc5607d4ce2448c55251cb453faf0",
+                        "superseded": false,
+                        "inputs": [
+                          {
+                            "kind": "demo-file",
+                            "path": "demo.json",
+                            "part": "segment-replay:bass_morph",
+                            "fingerprint": "decc06f1dbbe16ea3cb590fe9a5e3a3f2bd7867e3f7b986294f0344be945ea79",
+                            "demoFileSha256": "264001f3c8de253dcb1ff27ed82f83061091149d2897314fd5d862bba0fd12be",
+                            "superseded": false,
+                            "inputs": []
+                          },
+                          {
+                            "kind": "plugin-metadata",
+                            "path": "metadata/plugin-metadata.json",
+                            "part": "replay-map",
+                            "fingerprint": "4a69180c835682e6b034e65e9db581e217b86dcaff33800f1882d57129997ab6",
+                            "snapshotSha256": "1528c5d5536d05c8906527b40fcbdb8e8c8a5b233e72b54c48e17f55c03ea18e",
+                            "superseded": false,
+                            "inputs": []
+                          },
+                          {
+                            "kind": "plugin-build",
+                            "path": "metadata/plugin-build.json",
+                            "sha256": "63c70a034946993cae24712b1f19815aef84f56b46160b1d7c7bd4e4f93fe8cb",
+                            "superseded": false,
+                            "inputs": []
+                          }
+                        ]
+                      },
+                      {
+                        "kind": "execution-log",
+                        "key": "closing",
+                        "path": "execution/segments/closing/execution-log.json",
+                        "sha256": "b6347d08f360ad0c804034d1dbb06b3d5a722a4ec769b6c58493f5428ce40682",
+                        "gatedBy": "5c125b22406ebe7d4d04e2dc47d8f51c814bc5607d4ce2448c55251cb453faf0",
+                        "superseded": false,
+                        "inputs": [
+                          {
+                            "kind": "demo-file",
+                            "path": "demo.json",
+                            "part": "segment-replay:closing",
+                            "fingerprint": "98916803daa1ffbd55f5094c5b33921a9636675ebb9c55915bd2f41784d690b9",
+                            "demoFileSha256": "264001f3c8de253dcb1ff27ed82f83061091149d2897314fd5d862bba0fd12be",
+                            "superseded": false,
+                            "inputs": []
+                          },
+                          {
+                            "kind": "plugin-metadata",
+                            "path": "metadata/plugin-metadata.json",
+                            "part": "replay-map",
+                            "fingerprint": "4a69180c835682e6b034e65e9db581e217b86dcaff33800f1882d57129997ab6",
+                            "snapshotSha256": "1528c5d5536d05c8906527b40fcbdb8e8c8a5b233e72b54c48e17f55c03ea18e",
+                            "superseded": false,
+                            "inputs": []
+                          },
+                          {
+                            "kind": "plugin-build",
+                            "path": "metadata/plugin-build.json",
+                            "sha256": "63c70a034946993cae24712b1f19815aef84f56b46160b1d7c7bd4e4f93fe8cb",
+                            "superseded": false,
+                            "inputs": []
+                          }
+                        ]
+                      },
+                      {
+                        "kind": "execution-log",
+                        "key": "opening",
+                        "path": "execution/segments/opening/execution-log.json",
+                        "sha256": "d1b1435506b902479c3d9c36606b3aa52371758752767fd1ab1ac7d2fa58973d",
+                        "gatedBy": "5c125b22406ebe7d4d04e2dc47d8f51c814bc5607d4ce2448c55251cb453faf0",
+                        "superseded": false,
+                        "inputs": [
+                          {
+                            "kind": "demo-file",
+                            "path": "demo.json",
+                            "part": "segment-replay:opening",
+                            "fingerprint": "91fdec22b7dec4d68ba784aca39f9e21efb6e9d07bff8b07ece753c735a8f369",
+                            "demoFileSha256": "264001f3c8de253dcb1ff27ed82f83061091149d2897314fd5d862bba0fd12be",
+                            "superseded": false,
+                            "inputs": []
+                          },
+                          {
+                            "kind": "plugin-metadata",
+                            "path": "metadata/plugin-metadata.json",
+                            "part": "replay-map",
+                            "fingerprint": "4a69180c835682e6b034e65e9db581e217b86dcaff33800f1882d57129997ab6",
+                            "snapshotSha256": "1528c5d5536d05c8906527b40fcbdb8e8c8a5b233e72b54c48e17f55c03ea18e",
+                            "superseded": false,
+                            "inputs": []
+                          },
+                          {
+                            "kind": "plugin-build",
+                            "path": "metadata/plugin-build.json",
+                            "sha256": "63c70a034946993cae24712b1f19815aef84f56b46160b1d7c7bd4e4f93fe8cb",
+                            "superseded": false,
+                            "inputs": []
+                          }
+                        ]
+                      },
+                      {
+                        "kind": "execution-log",
+                        "key": "the_anchor",
+                        "path": "execution/segments/the_anchor/execution-log.json",
+                        "sha256": "5eb58c831c7a6fbc8844db956277a5545f5b3c241e44fdfb4b23b639cee4c822",
+                        "gatedBy": "5c125b22406ebe7d4d04e2dc47d8f51c814bc5607d4ce2448c55251cb453faf0",
+                        "superseded": false,
+                        "inputs": [
+                          {
+                            "kind": "demo-file",
+                            "path": "demo.json",
+                            "part": "segment-replay:the_anchor",
+                            "fingerprint": "0e5f8c39655257d7a5b9232c74eeb466b66fd6afde28c8d2fea95855862fa5ad",
+                            "demoFileSha256": "264001f3c8de253dcb1ff27ed82f83061091149d2897314fd5d862bba0fd12be",
+                            "superseded": false,
+                            "inputs": []
+                          },
+                          {
+                            "kind": "plugin-metadata",
+                            "path": "metadata/plugin-metadata.json",
+                            "part": "replay-map",
+                            "fingerprint": "4a69180c835682e6b034e65e9db581e217b86dcaff33800f1882d57129997ab6",
+                            "snapshotSha256": "1528c5d5536d05c8906527b40fcbdb8e8c8a5b233e72b54c48e17f55c03ea18e",
+                            "superseded": false,
+                            "inputs": []
+                          },
+                          {
+                            "kind": "plugin-build",
+                            "path": "metadata/plugin-build.json",
+                            "sha256": "63c70a034946993cae24712b1f19815aef84f56b46160b1d7c7bd4e4f93fe8cb",
+                            "superseded": false,
+                            "inputs": []
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "kind": "voice-audio",
+                    "set": true,
+                    "fingerprint": "a9efdc94613195cb15a087f7a8f6a8378c4b9f26cdff5933cbf73cd2416f0897",
+                    "superseded": false,
+                    "inputs": [
+                      {
+                        "kind": "voice-audio",
+                        "key": "bass_morph_voice",
+                        "path": "voice/bass_morph_voice.wav",
+                        "sha256": "59fc818f0be52c2819d2ebc2c1ba3fad125a28dd0e25f20bac8ce95333352a2d",
+                        "superseded": false,
+                        "inputs": [
+                          {
+                            "kind": "demo-file",
+                            "path": "demo.json",
+                            "part": "narration-text:bass_morph_voice",
+                            "fingerprint": "421f3fc8bd847ab6f4083ba0f88bc8f758cb654f453a2c9ba8dbfe42f5632472",
+                            "demoFileSha256": "264001f3c8de253dcb1ff27ed82f83061091149d2897314fd5d862bba0fd12be",
+                            "superseded": false,
+                            "inputs": []
+                          }
+                        ]
+                      },
+                      {
+                        "kind": "voice-audio",
+                        "key": "closing_voice",
+                        "path": "voice/closing_voice.wav",
+                        "sha256": "ff28009ce10f64f8ea6ba59c20b51f1f8f6d3b66e637c5e16a3f64e5c5f483b8",
+                        "superseded": false,
+                        "inputs": [
+                          {
+                            "kind": "demo-file",
+                            "path": "demo.json",
+                            "part": "narration-text:closing_voice",
+                            "fingerprint": "40fd5f5c16f99eb0afbadc1f1c01ca2552f8f0410bbdd9e579cfc41db2012e9a",
+                            "demoFileSha256": "264001f3c8de253dcb1ff27ed82f83061091149d2897314fd5d862bba0fd12be",
+                            "superseded": false,
+                            "inputs": []
+                          }
+                        ]
+                      },
+                      {
+                        "kind": "voice-audio",
+                        "key": "opening_voice",
+                        "path": "voice/opening_voice.wav",
+                        "sha256": "1ecbc0e9a8b2d773ffe26a0d1ab83b069487c2864c3f29785e755adca6981302",
+                        "superseded": false,
+                        "inputs": [
+                          {
+                            "kind": "demo-file",
+                            "path": "demo.json",
+                            "part": "narration-text:opening_voice",
+                            "fingerprint": "29962114e1bfa42dde699dacf84f7dbcb1108982b3047acc6d6a98372a1d7f29",
+                            "demoFileSha256": "264001f3c8de253dcb1ff27ed82f83061091149d2897314fd5d862bba0fd12be",
+                            "superseded": false,
+                            "inputs": []
+                          }
+                        ]
+                      },
+                      {
+                        "kind": "voice-audio",
+                        "key": "the_anchor_voice",
+                        "path": "voice/the_anchor_voice.wav",
+                        "sha256": "2b99380900990dd0408e139d175dea1b6a69d1b18744428897b6242743d85a2a",
+                        "superseded": false,
+                        "inputs": [
+                          {
+                            "kind": "demo-file",
+                            "path": "demo.json",
+                            "part": "narration-text:the_anchor_voice",
+                            "fingerprint": "ea870e0e3950085ce62d9b64426fb294055e625e3b72ce0c84420f59f9c0b514",
+                            "demoFileSha256": "264001f3c8de253dcb1ff27ed82f83061091149d2897314fd5d862bba0fd12be",
+                            "superseded": false,
+                            "inputs": []
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "provenance": {
+    "manualUrl": "https://krateaudio.com/profundum/manual.html",
+    "manualSha256": "5fef2f69aa45787c5b7c1209551171ab31d0903bd2f548c61217b0e7d98567ff",
+    "model": "Claude Opus 5.6",
+    "request": "A short feature walkthrough of about 45 seconds for producers who already use bass synths: two features, driving drum and bass lines in a minor key."
+  }
+}

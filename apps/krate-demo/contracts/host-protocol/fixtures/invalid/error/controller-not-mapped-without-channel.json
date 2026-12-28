@@ -1,0 +1,12 @@
+{
+  "$target": "error",
+  "$rejectedAt": "/error/data",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "id": 1,
+  "error": {
+    "code": -32023,
+    "message": "controller_not_mapped test",
+    "data": { "name": "controller_not_mapped", "path": "/params/entries/0/kind", "kind": "pitchBend" }
+  }
+}

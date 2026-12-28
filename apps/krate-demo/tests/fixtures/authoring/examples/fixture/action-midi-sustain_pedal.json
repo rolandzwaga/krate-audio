@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "fixture",
+  "pluginVersion": "0.1.0",
+  "title": "The sustain pedal",
+  "targetDurationMs": 4700,
+  "segments": [
+    {
+      "id": "pedal",
+      "title": "A chord on the pedal",
+      "purpose": "Play a short chord with the pedal down, then lift the pedal.",
+      "documentationReferences": [{ "catalog": "main.controls_tab" }, { "manual": "controls-page" }],
+      "startTimeMs": 0,
+      "actions": [
+        { "type": "midi", "action": "sustain_pedal", "down": true },
+        { "type": "wait", "durationMs": 200 },
+        { "type": "midi", "action": "play_chord", "notes": [57, 60, 64], "velocity": 100, "durationMs": 400 },
+        { "type": "wait", "durationMs": 2000 },
+        { "type": "midi", "action": "sustain_pedal", "down": false },
+        { "type": "wait", "durationMs": 2500 }
+      ],
+      "narrationSegmentId": "pedal_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "pedal_voice",
+      "demoSegmentId": "pedal",
+      "text": "The keys go up first, and the pedal follows later.",
+      "estimatedDurationMs": 3000,
+      "references": [{ "catalog": "main.controls_tab" }, { "manual": "controls-page" }]
+    }
+  ]
+}

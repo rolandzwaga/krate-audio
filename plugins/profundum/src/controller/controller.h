@@ -34,12 +34,17 @@
 // The implementation is controller.cpp (plan section 2.6).
 // ==============================================================================
 
+#include "controller/editor_views.h"
 #include "parameters/endpoint_names.h"  // Phase 12 T019 (FR-047)
 #include "parameters/morph_params.h"
 #include "preset/preset_manager.h"
 #include "update/update_checker.h"
 #include "processor/spectrum_frame.h"  // Phase 12 T021: POD only, shared like plugin_ids.h (FR-071)
 #include "ui/spread_curve_view.h"      // Phase 12 T024: UI::SpreadCurveModel (plan 4.6.8)
+#include "ui/editor_windows.h"         // plugins/shared/src
+#if KRATE_PRESENTATION_API
+#include "presentation/vst3/presentation_transport.h"  // plugins/shared/src (Krate Demo Phase 11)
+#endif
 
 #include "pluginterfaces/vst/ivstdataexchange.h"
 #include "pluginterfaces/vst/ivsteditcontroller.h"
@@ -47,7 +52,6 @@
 #include "pluginterfaces/vst/ivstmidicontrollers.h"
 #include "public.sdk/source/vst/utility/dataexchange.h"
 #include "public.sdk/source/vst/vsteditcontroller.h"
-#include "vstgui/lib/cvstguitimer.h"
 #include "vstgui/plugin-bindings/vst3editor.h"
 
 #include <krate/dsp/systems/bass_morph_engine.h>
@@ -69,8 +73,13 @@ namespace Krate::Plugins {
 class ADSRDisplay;  // plugins/shared/src/ui/adsr_display.h; held by pointer only (Phase 12 T025)
 class KrateVST3Editor;    // plugins/shared/src/ui/krate_vst3_editor.h; configureEditorZoom (specs/ui-zoom)
 class PresetBrowserView;  // plugins/shared/src/ui/preset_browser_view.h; held by pointer only (Phase 13 T013)
-class UpdateBannerView;   // plugins/shared/src/ui/update_banner_view.h; held by pointer only
 }  // namespace Krate::Plugins
+#if KRATE_PRESENTATION_API
+namespace Krate::Plugins::Presentation {
+class PresentationService;      // plugins/shared/src/presentation/helper/presentation_service.h; held by pointer only
+struct PresentationTestAccess;  // defined only in plugins/profundum/tests
+}  // namespace Krate::Plugins::Presentation
+#endif
 
 namespace Profundum {
 
@@ -78,9 +87,12 @@ class OffsetRingKnob;  // ui/offset_ring_knob.h (Phase 12 P-5 ruling); held by p
 class MorphIndicatorSlider;  // ui/morph_indicator_slider.h (Phase 14 FR-035); held by pointer only
 
 namespace UI {
-class HarmonicBarView;               // ui/harmonic_bar_view.h; held by pointer only
 class ProfundumPanelSubController;   // ui/panel_sub_controller.h; held by pointer only
 }  // namespace UI
+
+#if KRATE_PRESENTATION_API
+namespace Presentation = Krate::Plugins::Presentation;
+#endif
 
 // Phase 12 T021 (plan 4.6.1; FR-071, FR-076, FR-091): IDataExchangeReceiver consumer of the one-way 'PRFD'
 // ProfundumSpectrumFrame queue (Vorago controller.h:56-59 shape). The frame is cached on the UI thread whether or not
@@ -91,8 +103,39 @@ class ProfundumPanelSubController;   // ui/panel_sub_controller.h; held by point
 class Controller : public Steinberg::Vst::EditControllerEx1,
                    public Steinberg::Vst::IMidiMapping,              // FR-050
                    public Steinberg::Vst::IDataExchangeReceiver,     // FR-076
-                   public VSTGUI::VST3EditorDelegate {               // FR-092
+                   public VSTGUI::VST3EditorDelegate                 // FR-092
+#if KRATE_PRESENTATION_API
+                 , public Krate::Plugins::Presentation::IPresentationTransport
+#endif
+{
 public:
+#if KRATE_PRESENTATION_API
+    // ---- Krate Demo Phase 11 (specs/krate-demo-phase11 plan 3.1): Windows presentation builds only ----
+    Controller();
+    ~Controller() override;  // out of line: PresentationService is incomplete here
+    /// IPresentationTransport, forwarded to the service. Any non-audio thread.
+    Steinberg::tresult PLUGIN_API invokePresentationOperation(const Steinberg::char8* operationName,
+                                                              const Steinberg::char8* request,
+                                                              Steinberg::int32 requestBytes,
+                                                              Steinberg::IBStream* response) override;
+    /// UI thread.
+    Steinberg::tresult PLUGIN_API setPresentationEventReceiver(Steinberg::FUnknown* receiver) override;
+    /// What a click on each strip of that window does: setActivePage / setActiveTab, then the panel's showSessionState.
+    void showPageAndTab(VSTGUI::VST3Editor* editor, int page, int tab);
+    /// The served editor, the one that opened last among the open ones; nullptr when none is.
+    [[nodiscard]] VSTGUI::VST3Editor* newestEditor() const noexcept { return windows_.newestEditor(); }
+    // These two act on the served editor.
+    [[nodiscard]] bool presetBrowserIsOpen() const;
+    /// Closes the overlay when it is open; otherwise a no-op.
+    void closePresetBrowser() const;
+
+private:
+    friend struct Presentation::PresentationTestAccess;
+    // Never null; started in initialize, stopped in terminate.
+    std::unique_ptr<Presentation::PresentationService> presentation_;
+
+public:
+#endif
     /// FR-090 (D-10): the editor sync period, ruled 100 ms (<= 100 ms).
     static constexpr std::uint32_t kEditorSyncIntervalMs = 100;
     static constexpr int kNumPages = 2;  ///< Main, Advanced (session tag 9100)
@@ -158,31 +201,43 @@ public:
     /// "ProfundumPanel" -> a new UI::ProfundumPanelSubController (owned by the view tree); anything else -> nullptr.
     VSTGUI::IController* createSubController(VSTGUI::UTF8StringPtr name, const VSTGUI::IUIDescription* description,
                                              VSTGUI::VST3Editor* editor) override;
-    /// Stores the editor, adds the (closed) PresetBrowserView overlay to the frame once (Phase 13 FR-030), starts the
-    /// sync timer, refreshes the rings, the SPREAD model, the captions and the dimming. The zoom is the shared editor
-    /// zoom, applied before the editor opened (configureEditorZoom).
+    /// Adds the (closed) PresetBrowserView overlay to the editor's frame (Phase 13 FR-030), refreshes the rings, the
+    /// SPREAD model, the captions and the dimming (configureWindows). The zoom is the shared editor zoom, applied before
+    /// the editor opened (configureEditorZoom).
     void didOpen(VSTGUI::VST3Editor* editor) override;
-    /// Closes the overlay if it is open and forgets it (the frame owns it), stops and releases the sync timer;
-    /// forgets every view pointer (FR-091).
+    /// Closes the overlay if it is open (the frame owns it) and drops the set of this window (FR-091); another open
+    /// window keeps its own.
     void willClose(VSTGUI::VST3Editor* editor) override;
     /// R8: a pick in the editor's own zoom menu becomes the shared zoom step (remembered, both controls follow).
     void onZoomChanged(VSTGUI::VST3Editor* editor, double newZoom) override;
 
     // ---- Session UI state (never a parameter, never persisted; FR-009, SC-017) ----
     // The zoom is no longer session state: it is the shared editor zoom, remembered per computer (specs/ui-zoom R6).
+    /// The page and the tab chosen last, in whichever window: a new window starts on them.
     [[nodiscard]] int activePage() const noexcept { return activePage_; }
-    void setActivePage(int page) noexcept;  ///< clamps to [0, kNumPages)
     [[nodiscard]] int activeTab() const noexcept { return activeTab_; }
-    void setActiveTab(int tab) noexcept;    ///< clamps to [0, kNumTabs)
+    /// The page and the tab that window shows.
+    [[nodiscard]] int pageOf(VSTGUI::VST3Editor* editor) { return windows_.of(editor)->page; }
+    [[nodiscard]] int tabOf(VSTGUI::VST3Editor* editor) { return windows_.of(editor)->tab; }
+    /// A pick in that window. The other windows keep theirs.
+    void setActivePage(VSTGUI::VST3Editor* editor, int page);  ///< clamps to [0, kNumPages)
+    void setActiveTab(VSTGUI::VST3Editor* editor, int tab);    ///< clamps to [0, kNumTabs)
 
+    // The register functions and wireAdsrDisplay take the editor whose view it is: a host may show two editors of one
+    // instance, and each has its own set (EditorViews). A view that a test registers alone belongs to no editor.
     /// The panel registers itself from its verifyView; it is forgotten in willClose and by its destructor.
-    void registerPanel(UI::ProfundumPanelSubController* panel) noexcept { panel_ = panel; }
-    void unregisterPanel(const UI::ProfundumPanelSubController* panel) noexcept {
-        if (panel_ == panel) {
-            panel_ = nullptr;
-        }
+    void registerPanel(UI::ProfundumPanelSubController* panel, VSTGUI::VST3Editor* editor) {
+        windows_.of(editor)->panel = panel;
     }
-    /// Plan 4.6.6: the panel re-reads both captions and names (every mirror replacement and name change).
+    /// Searches every window: the panel dies after willClose, when of(editor) would make a new set.
+    void unregisterPanel(const UI::ProfundumPanelSubController* panel) {
+        windows_.forEach([panel](EditorWindows::Window& window) {
+            if (window->panel == panel) {
+                window->panel = nullptr;
+            }
+        });
+    }
+    /// Plan 4.6.6: every panel re-reads both captions and names (every mirror replacement and name change).
     void refreshEndpointCaptions();
 
     // ---- Phase 13 preset browser (plan 4.6; FR-030, FR-031, FR-032, FR-059) ----
@@ -193,30 +248,33 @@ public:
     /// allocated (no host context) or the processor refuses it; otherwise true iff setComponentState returned
     /// kResultOk.
     bool loadPresetStream(Steinberg::IBStream* stream);
-    /// Opens the overlay when it exists (an open editor) and is closed; otherwise a no-op.
-    void openPresetBrowser();
+    /// Opens the overlay of @p editor when it exists and is closed; otherwise a no-op.
+    void openPresetBrowser(VSTGUI::VST3Editor* editor);
 
     // ---- Test seams (SC-015, SC-016) ----
-    [[nodiscard]] bool hasEditorSyncTimerForTest() const noexcept { return editorSyncTimer_ != nullptr; }
-    /// The configured period of the running timer (getFireTime()), 0 while none exists.
+    [[nodiscard]] bool hasEditorSyncTimerForTest() const noexcept { return windows_.hasTimerForTest(); }
+    /// The period the timer was made with, 0 while none exists.
     [[nodiscard]] std::uint32_t editorSyncIntervalForTest() const noexcept {
-        return editorSyncTimer_ != nullptr ? editorSyncTimer_->getFireTime() : 0u;
+        return windows_.hasTimerForTest() ? kEditorSyncIntervalMs : 0u;
     }
-    void editorSyncTickForTest() { onEditorSyncTick(); }
-    /// True when no raw view pointer is held (FR-091): bar views, SPREAD view, panel, editor, ADSRDisplay, ring knobs,
-    /// (Phase 13) the preset browser overlay and (Phase 14) the morph indicator slider.
-    [[nodiscard]] bool viewPointersNullForTest() const noexcept;
-    [[nodiscard]] UI::ProfundumPanelSubController* panelForTest() const noexcept { return panel_; }
-    /// Phase 13 T013: the overlay, non-null only while an editor is open.
-    [[nodiscard]] const Krate::Plugins::PresetBrowserView* presetBrowserViewForTest() const noexcept {
-        return presetBrowserView_;
+    void editorSyncTickForTest() { windows_.tickForTest(); }
+    /// True when no set of views is held (FR-091), of any editor.
+    [[nodiscard]] bool viewPointersNullForTest() const noexcept { return windows_.newest() == nullptr; }
+    // The views of the editor that opened last; nullptr when none is open.
+    [[nodiscard]] UI::ProfundumPanelSubController* panelForTest() const noexcept {
+        return windows_.newest() == nullptr ? nullptr : windows_.newest()->panel;
     }
+    /// Phase 13 T013: the overlay.
+    [[nodiscard]] const Krate::Plugins::PresetBrowserView* presetBrowserViewForTest() const;
     /// Phase 13 T013: the tab labels didOpen passes to the overlay.
     [[nodiscard]] const std::vector<std::string>& presetTabLabelsForTest() const noexcept { return presetTabLabels_; }
 
     DEFINE_INTERFACES
         DEF_INTERFACE(Steinberg::Vst::IMidiMapping)
         DEF_INTERFACE(Steinberg::Vst::IDataExchangeReceiver)
+#if KRATE_PRESENTATION_API
+        DEF_INTERFACE(Krate::Plugins::Presentation::IPresentationTransport)
+#endif
     END_DEFINE_INTERFACES(EditControllerEx1)
     REFCOUNT_METHODS(EditControllerEx1)
 
@@ -261,22 +319,28 @@ public:
     void refreshMacroRings() noexcept;
     /// An editor knob for macro target @p id (registered while the editor is open; the panel's verifyView, T026).
     /// A target may carry several knobs (the uidesc binds 200, 201, 204, 302 twice and 500 three times), so each is
-    /// kept, up to kMaxRingKnobsPerTarget; the same knob twice is kept once. An ID outside kMacroTargetParamIds is
-    /// ignored. Sets the knob's offset at once.
-    void registerRingKnob(Steinberg::Vst::ParamID id, OffsetRingKnob* knob) noexcept;
-    /// Forgets every registered knob (willClose, FR-091).
-    void clearRingKnobs() noexcept {
-        for (auto& slots : ringKnobs_) {
-            slots.fill(nullptr);
-        }
+    /// kept, up to EditorViews::kMaxRingKnobsPerTarget; the same knob twice is kept once. An ID outside
+    /// kMacroTargetParamIds is ignored. Sets the knob's offset at once.
+    void registerRingKnob(Steinberg::Vst::ParamID id, OffsetRingKnob* knob, VSTGUI::VST3Editor* editor = nullptr);
+    /// Forgets every registered knob.
+    void clearRingKnobs() {
+        windows_.forEach([](EditorWindows::Window& window) {
+            for (auto& knobs : window->ringKnobs) {
+                for (auto& knob : knobs) {
+                    knob.clear();
+                }
+            }
+        });
     }
 
     /// Phase 14 FR-035 (plan 4.9): the Main-page Morph Position slider (the panel's verifyView, the registerRingKnob
     /// route). Stores it, then shows the cached frame's resolved position if a frame arrived since the queue opened,
     /// otherwise clears the marker (it falls back to the slider value). nullptr forgets it. UI thread only; never
     /// edits the parameter.
-    void registerMorphIndicator(MorphIndicatorSlider* slider) noexcept;
-    [[nodiscard]] MorphIndicatorSlider* morphIndicatorForTest() const noexcept { return morphIndicator_; }
+    void registerMorphIndicator(MorphIndicatorSlider* slider, VSTGUI::VST3Editor* editor = nullptr);
+    [[nodiscard]] MorphIndicatorSlider* morphIndicatorForTest() const noexcept {
+        return windows_.newest() == nullptr ? nullptr : windows_.newest()->morphIndicator.get();
+    }
 
     /// Phase 12 FR-080 (plan 4.6.8; SC-014): rebuilds the SPREAD model from the displayed 800 - 805 (each through its
     /// row's law) on the never-prepared field_: setControls + reset, then w[i] = widthCurve(hz[i]) * m at the 64 points
@@ -290,7 +354,7 @@ public:
     /// ID outside 420 - 426 and otherwise calls setParamNormalized(id, v) and performEdit(id, v) with
     /// v = adsrToRegistered(id, n); begin / end edit go to beginEdit / endEdit. The display then shows the current
     /// 420 - 426. nullptr forgets the display (editor close); the view tree owns it, the pointer is non-owning.
-    void wireAdsrDisplay(Krate::Plugins::ADSRDisplay* display);
+    void wireAdsrDisplay(Krate::Plugins::ADSRDisplay* display, VSTGUI::VST3Editor* editor = nullptr);
     /// Plan 4.6.10 table: 420 / 421 / 423 -> normalizedFromPlain(law, the display's cubic ms of n); 422 and 424 - 426
     /// -> n (the display already emits the registered Linear law).
     [[nodiscard]] static double adsrToRegistered(Steinberg::Vst::ParamID id, float n) noexcept;
@@ -336,14 +400,12 @@ private:
     [[nodiscard]] static bool isSpreadTrigger(Steinberg::Vst::ParamID tag) noexcept;
     /// Plan 4.6.10: true for the amp envelope 420 - 426 (the ADSRDisplay's IDs).
     [[nodiscard]] static bool isAdsrParam(Steinberg::Vst::ParamID tag) noexcept;
-    /// Plan 4.6.10 reverse path: the wired display's field for @p tag set to plainFromNormalized(law, displayed value).
+    /// Plan 4.6.10 reverse path: every wired display's field for @p tag set to plainFromNormalized(law, displayed value).
     void syncAdsrDisplay(Steinberg::Vst::ParamID tag);
     /// syncAdsrDisplay for every ID in 420 - 426 (on wiring and on an Edit Target re-display).
     void refreshAdsrDisplay();
-    /// Plan 4.6.7: skipped while a gesture is open (R-6) or no editor is open; otherwise one kMsgRequestSync.
-    void onEditorSyncTick();
-    /// Stops and releases the sync timer (willClose, terminate).
-    void stopEditorSyncTimer() noexcept;
+    /// What happens when a window opens and closes, and the editor sync tick (plan 4.6.7).
+    void configureWindows();
     /// Builds presetManager_ with its state/load providers. Empty paths keep the platform preset
     /// directories; replacePresetManagerForTest() passes temp ones.
     void createPresetManager(std::filesystem::path userDirOverride, std::filesystem::path factoryDirOverride);
@@ -375,35 +437,19 @@ private:
     // Phase 14 FR-035 (plan 4.9): a frame arrived since the last queueOpened (the indicator shows it; before one the
     // marker falls back to the slider value). UI thread only.
     bool frameSinceOpen_ = false;
-    // Phase 12 FR-061 (P-5): the OffsetRingKnobs bound to each macro target, by ProfundumMacroTarget index; raw,
-    // non-owning, non-null only while the editor is open (the view tree owns the knobs).
-    static constexpr std::size_t kMaxRingKnobsPerTarget = 4;
-    std::array<std::array<OffsetRingKnob*, kMaxRingKnobsPerTarget>, Krate::DSP::ProfundumMacroMatrix::kNumTargets>
-        ringKnobs_{};
     // Phase 12 FR-080 (plan 4.6.8): created in initialize and never prepared, so reset() never prepares its
     // crossover (bass_stereo_field.h:205-207); heap-held because the class is non-copyable (:168-169).
     std::unique_ptr<Krate::DSP::BassStereoField> field_;
     UI::SpreadCurveModel spreadModel_{};  // read by the SpreadCurveView through a const pointer
-    // Phase 12 FR-034 (plan 4.6.10): the wired ADSRDisplay; raw, non-owning, non-null only while it is wired.
-    Krate::Plugins::ADSRDisplay* adsrDisplay_ = nullptr;
 
-    // Phase 12 T026 (plan 4.6.2; FR-091): raw, non-owning view pointers, non-null only while the editor is open
-    // (the view tree owns the views); all nulled in willClose.
-    VSTGUI::VST3Editor* activeEditor_ = nullptr;
-    std::array<UI::HarmonicBarView*, 2> barViews_{};  // [Main, Core] in creation order
-    UI::SpreadCurveView* spreadView_ = nullptr;
-    UI::ProfundumPanelSubController* panel_ = nullptr;
-    // Phase 14 FR-035: the Main-page Morph Position slider, registered by the panel's verifyView, nulled in willClose.
-    MorphIndicatorSlider* morphIndicator_ = nullptr;
-    // Phase 13 FR-030: frame-owned, created in didOpen, nulled in willClose.
-    Krate::Plugins::PresetBrowserView* presetBrowserView_ = nullptr;
-    // Frame-owned, created by createCustomView("UpdateBanner"), nulled in willClose.
-    Krate::Plugins::UpdateBannerView* updateBannerView_ = nullptr;
-    // Plan 4.6.7 (D-10): created in didOpen, released in willClose.
-    VSTGUI::SharedPointer<VSTGUI::CVSTGUITimer> editorSyncTimer_;
+    // Phase 12 T026 (plan 4.6.2; FR-091): one set per window (editor_views.h), dropped when the window closes, and the
+    // editor sync timer, one for all open windows (plan 4.6.7, D-10). The preset browser is not in a set: it is looked
+    // up in its frame.
+    using EditorWindows = Krate::Plugins::EditorWindows<EditorViews>;
+    EditorWindows windows_;
     int openGestures_ = 0;  // plan 4.6.4: beginEdit minus endEdit
     Steinberg::Vst::ParamID paramBeingSet_ = 0xFFFFFFFFu;  // the tag inside setParamNormalized (echo guard)
-    // Session UI state (never persisted): the page and the Advanced tab.
+    // Session UI state (never persisted): the page and the Advanced tab chosen last.
     int activePage_ = 0;
     int activeTab_ = 0;
 };

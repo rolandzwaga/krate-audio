@@ -1,0 +1,40 @@
+{"args":["--module","F:\\projects\\iterum\\build\\windows-x64-release\\VST3\\Release\\Profundum.vst3","--uid","94C64960F7E844BEB439A0F395AF84C9","--mode","headless","--transport","socket","--log","F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\L5\\P1-20\\socket-none\\spike-log.jsonl","--stdout-guard","on","--probe-version","1"],"event":"start","mode":"headless","module":"F:\\projects\\iterum\\build\\windows-x64-release\\VST3\\Release\\Profundum.vst3","ns":"323431881941800","pid":69352,"probeVersion":1,"stdoutGuard":true,"thread":"ui","tid":12676,"transport":"socket"}
+{"event":"vst3_roots","ns":"323431882398500","roots":["C:\\Users\\scab\\AppData\\Local\\Programs\\Common\\VST3","C:\\Program Files\\Common Files\\VST3","C:\\Program Files (x86)\\Common Files\\VST3"],"skippedVars":[],"thread":"ui","tid":12676}
+{"event":"module_path_ok","ns":"323431882646900","resolved":"F:\\projects\\iterum\\build\\windows-x64-release\\VST3\\Release\\Profundum.vst3","thread":"ui","tid":12676}
+{"event":"ready","log":"F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\L5\\P1-20\\socket-none\\spike-log.jsonl","mode":"headless","ns":"323431886059800","pid":69352,"port":64490,"thread":"ui","threads":{"ipc":42072,"ui":12676},"tid":12676,"transport":"socket"}
+{"event":"socket_accepted","ns":"323431887424100","thread":"ipc","tid":42072}
+{"event":"echo_answered","method":"echo","ns":"323431887777000","thread":"ipc","tid":42072}
+{"answered":1,"event":"rpc_answer","method":"echo","ns":"323431887880700","thread":"ipc","tid":42072}
+{"answered":1000,"event":"rpc_answer","method":"echo","ns":"323431990634800","thread":"ipc","tid":42072}
+{"answered":2000,"event":"rpc_answer","method":"echo","ns":"323432068682400","thread":"ipc","tid":42072}
+{"answered":3000,"event":"rpc_answer","method":"echo","ns":"323432136202900","thread":"ipc","tid":42072}
+{"answered":4000,"event":"rpc_answer","method":"echo","ns":"323432209185400","thread":"ipc","tid":42072}
+{"answered":5000,"event":"rpc_answer","method":"echo","ns":"323432286366300","thread":"ipc","tid":42072}
+{"answered":6000,"event":"rpc_answer","method":"echo","ns":"323432362045100","thread":"ipc","tid":42072}
+{"answered":7000,"event":"rpc_answer","method":"echo","ns":"323432445984800","thread":"ipc","tid":42072}
+{"answered":8000,"event":"rpc_answer","method":"echo","ns":"323432529324300","thread":"ipc","tid":42072}
+{"answered":9000,"event":"rpc_answer","method":"echo","ns":"323432606290500","thread":"ipc","tid":42072}
+{"answered":10000,"event":"rpc_answer","method":"echo","ns":"323432681017600","thread":"ipc","tid":42072}
+{"event":"echo_answered","method":"echo_ui","ns":"323432681998100","thread":"ui","tid":12676}
+{"answered":1,"event":"rpc_answer","method":"echo_ui","ns":"323432682053300","thread":"ui","tid":12676}
+{"answered":1000,"event":"rpc_answer","method":"echo_ui","ns":"323432791976100","thread":"ui","tid":12676}
+{"answered":2000,"event":"rpc_answer","method":"echo_ui","ns":"323432886189200","thread":"ui","tid":12676}
+{"answered":3000,"event":"rpc_answer","method":"echo_ui","ns":"323432968776500","thread":"ui","tid":12676}
+{"answered":4000,"event":"rpc_answer","method":"echo_ui","ns":"323433045533500","thread":"ui","tid":12676}
+{"answered":5000,"event":"rpc_answer","method":"echo_ui","ns":"323433123513600","thread":"ui","tid":12676}
+{"answered":6000,"event":"rpc_answer","method":"echo_ui","ns":"323433207593800","thread":"ui","tid":12676}
+{"answered":7000,"event":"rpc_answer","method":"echo_ui","ns":"323433320333600","thread":"ui","tid":12676}
+{"answered":8000,"event":"rpc_answer","method":"echo_ui","ns":"323433416428200","thread":"ui","tid":12676}
+{"answered":9000,"event":"rpc_answer","method":"echo_ui","ns":"323433493549400","thread":"ui","tid":12676}
+{"answered":10000,"event":"rpc_answer","method":"echo_ui","ns":"323433568870200","thread":"ui","tid":12676}
+{"event":"stop_step","name":"note_offs","ns":"323433569782100","skipped":"nothing loaded","step":1,"thread":"ui","tid":12676}
+{"event":"stop_step","name":"two_blocks","ns":"323433569809000","skipped":"nothing loaded","step":2,"thread":"ui","tid":12676}
+{"event":"stop_step","name":"wav_closed","ns":"323433569847800","skipped":"nothing loaded","step":3,"thread":"ui","tid":12676}
+{"event":"stop_step","name":"processing_off_inactive","ns":"323433569859100","skipped":"nothing loaded","step":4,"thread":"ui","tid":12676}
+{"event":"stop_step","name":"editor_closed","ns":"323433569878700","skipped":"editor not open","step":5,"thread":"ui","tid":12676}
+{"event":"stop_step","name":"plug_provider_released","ns":"323433569888300","skipped":"nothing loaded","step":6,"thread":"ui","tid":12676}
+{"appData":"C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-ipc-3bXUqJ\\krate-demo-appdata-P1FnPy\\appdata","errors":[],"event":"appdata_listing","files":[],"ns":"323433570110100","thread":"ui","tid":12676}
+{"bytes":0,"event":"stray_stdout","ns":"323433570120200","thread":"ui","tid":12676}
+{"answered":1,"event":"rpc_answer","method":"stop","ns":"323433570186900","thread":"ui","tid":12676}
+{"error":null,"event":"probe_root_deleted","exists":false,"ns":"323433570895900","path":"C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-ipc-3bXUqJ\\krate-demo-appdata-P1FnPy","removedEntries":4,"thread":"ui","tid":12676}
+{"code":0,"event":"exit","ns":"323433570914000","thread":"ui","tid":12676}

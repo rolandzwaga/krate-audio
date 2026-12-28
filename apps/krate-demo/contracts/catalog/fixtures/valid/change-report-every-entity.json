@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "example_synth",
+  "from": {"pluginVersion":"1.0.0.0","snapshotSha256":"1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a"},
+  "to": {"pluginVersion":"1.1.0.0","snapshotSha256":"2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b"},
+  "changes": [
+    {"entity":"plugin","change":"version","from":"1.0.0.0","to":"1.1.0.0"},
+    {"entity":"plugin","change":"bundle","from":"3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c","to":"4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d"},
+    {"entity":"parameter","change":"renamed","id":"filter.cutoff","member":"name","from":"\"Cutoff\"","to":"\"Filter Cutoff\""},
+    {"entity":"parameter","change":"removed","id":"filter.legacy_mode"},
+    {"entity":"value","change":"changed","id":"osc.wave","name":"Saw","from":"0.5","to":"0.75"},
+    {"entity":"value","change":"added","id":"osc.wave","name":"Noise","to":"1"},
+    {"entity":"preset","change":"changed","id":"bass.deep","member":"tags","from":"[]","to":"[\"warm\"]"},
+    {"entity":"page","change":"changed","id":"filter"},
+    {"entity":"feature","change":"added","id":"filter_drive"},
+    {"entity":"hint","change":"removed","id":"open_filter"},
+    {"entity":"pattern","change":"changed","id":"held_note","member":"events"},
+    {"entity":"element","change":"renamed","id":"filter.cutoff_knob","member":"label","from":"\"Cutoff\"","to":"\"Filter Cutoff\""},
+    {"entity":"pronunciation","change":"changed","id":"LFO","member":"sayAs","from":"\"L F O\"","to":"\"el ef oh\""},
+    {"entity":"covered","change":"changed","id":"env.envelope_panel"},
+    {"entity":"midi","change":"added","member":"controllers","from":"none","to":"[{\"channels\":[0],\"controller\":1,\"type\":\"controlChange\"}]"},
+    {"entity":"midi","change":"changed","member":"programs","from":"[]","to":"[{\"channels\":[0],\"count\":128}]"}
+  ]
+}

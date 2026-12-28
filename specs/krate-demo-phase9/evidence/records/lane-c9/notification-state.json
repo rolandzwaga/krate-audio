@@ -1,0 +1,7 @@
+{
+  "route": "apps/krate-demo/src/capture/win32-query.ts notificationState over productionSeams.runTool (read-only)",
+  "atStart": "QUNS_ACCEPTS_NOTIFICATIONS",
+  "afterTakes": "QUNS_ACCEPTS_NOTIFICATIONS",
+  "readAt": "2026-12-19T09:37:54.582Z",
+  "note": "Do Not Disturb did not move the state off QUNS_ACCEPTS_NOTIFICATIONS (the records carry the warning, policy warn)"
+}

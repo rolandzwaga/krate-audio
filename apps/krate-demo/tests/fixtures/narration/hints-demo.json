@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "profundum",
+  "pluginVersion": "1.1.3.1",
+  "title": "Hints and notes",
+  "targetDurationMs": 11000,
+  "segments": [
+    {
+      "id": "low_note",
+      "title": "One low note",
+      "purpose": "Play one low note.",
+      "documentationReferences": [{ "catalog": "feature.the_mass" }],
+      "startTimeMs": 0,
+      "actions": [
+        { "type": "midi", "action": "play_note", "note": 33, "velocity": 100, "durationMs": 2000 },
+        { "type": "wait", "durationMs": 5000 }
+      ],
+      "narrationSegmentId": "low_note_voice"
+    },
+    {
+      "id": "closing",
+      "title": "The end",
+      "purpose": "Close on a second note.",
+      "documentationReferences": [{ "catalog": "feature.the_mass" }],
+      "startTimeMs": 6000,
+      "actions": [
+        { "type": "midi", "action": "play_note", "note": 36, "velocity": 90, "durationMs": 1000 },
+        { "type": "wait", "durationMs": 5000 }
+      ],
+      "narrationSegmentId": "closing-voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "closing-voice",
+      "demoSegmentId": "closing",
+      "text": "The Edge stays where it is.",
+      "estimatedDurationMs": 2500,
+      "pronunciationHints": { "Edge": "edge, one syllable" },
+      "deliveryNotes": "Quieter than the first sentence.",
+      "references": [{ "catalog": "feature.the_mass" }]
+    },
+    {
+      "id": "low_note_voice",
+      "demoSegmentId": "low_note",
+      "text": "This is Profundum at 55 Hz.\nOne note, no LFO.",
+      "estimatedDurationMs": 4000,
+      "pronunciationHints": {
+        "Profundum": "pro-FOON-doom",
+        "LFO": "el eff oh",
+        "55 Hz": "fifty-five hertz (not “hurts”)"
+      },
+      "deliveryNotes": "Calm and low.\n  Pause after the first sentence.\n\nLet “LFO” fall, never rise.",
+      "references": [{ "catalog": "feature.the_mass" }]
+    }
+  ]
+}

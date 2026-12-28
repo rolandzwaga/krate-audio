@@ -1,0 +1,8 @@
+{
+  "$target": "request",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "id": 31,
+  "method": "schedule.upload",
+  "params": { "baseSample": "0", "entries": [] }
+}

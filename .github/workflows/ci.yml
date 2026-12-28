@@ -302,6 +302,16 @@ jobs:
         run: |
           node tools/lint-plugin-editor-baseline.js --self-test
           node tools/lint-plugin-editor-baseline.js
+      # What belongs to one editor window (views, watchers, listeners, timers)
+      # lives in that window's set in Krate::Plugins::EditorWindows, and nothing
+      # that can change is shared by two plugin instances. Seven of nine plugins
+      # cached "the" editor in the controller: a second window froze the first,
+      # and any close froze the window that stayed open (2026-12-27). Walks every
+      # plugins/ directory; its baseline only shrinks.
+      - name: Plugin editor windows lint (nothing of one window in the controller)
+        run: |
+          node tools/lint-plugin-editor-windows.js --self-test
+          node tools/lint-plugin-editor-windows.js
       # Every plugin has one state writer (Processor::getState) and one apply
       # path (Processor::setState) for host state, preset save/load and factory
       # presets (specs/state-path-audit). Seven plugins saved presets only when
@@ -324,6 +334,23 @@ jobs:
           node tools/lint-process-allocation-probe.js
           node tools/lint-audio-thread-allocations.js --self-test
           node tools/lint-audio-thread-allocations.js
+      # Every plugin proves its Presentation API (Krate Demo) with the shared
+      # conformance probe (tests/test_helpers/presentation_conformance_probe.h).
+      # The probe runs only in a build with KRATE_PRESENTATION_API=ON
+      # (demo-ci.yml), so a plugin without the call would go unnoticed here: the
+      # lint reads the test sources instead. Walks every plugins/ directory; the
+      # list of plugins that do not have the API yet only shrinks.
+      - name: Plugin presentation lint (conformance probe present)
+        run: |
+          node tools/lint-plugin-presentation.js --self-test
+          node tools/lint-plugin-presentation.js
+      # The two Krate Demo checks that read every plugin: a general file of the app names no plugin, and no v0 identifier of
+      # the Presentation API came back. demo-ci.yml runs them too, but it does not start for most plugins.
+      - name: Krate Demo checks over every plugin (plugin names, v0 remnants)
+        run: |
+          node tools/lint-demo-plugin-names.js --self-test
+          node tools/lint-demo-plugin-names.js
+          node apps/krate-demo/contracts/presentation/lib/v0-remnants.mjs
       # Recursive per-sample state (smoothers, phases, envelopes, filter state) is double: its per-sample step
       # shrinks ~4x from 44.1 to 192 kHz and drops below float's resolution (dsp/CLAUDE.md; user ruling 2026-12-08).
       # Its ratchet baseline only shrinks.
@@ -616,6 +643,16 @@ jobs:
           restore-keys: |
             ccache-windows-msvc-
 
+      # Krate Demo's Presentation API is an optional Windows-only build (KRATE_PRESENTATION_API, OFF here and in every
+      # product build). The lint fails a use of the option outside controller and editor code (FR-113); it runs here,
+      # not in the lint job, so it runs on every push and pull request that builds the product (Krate Demo phase 3,
+      # plan 3.17).
+      - name: Presentation API guard lint (KRATE_PRESENTATION_API never on the audio path)
+        shell: bash
+        run: |
+          node tools/lint-presentation-api-guard.js --self-test
+          node tools/lint-presentation-api-guard.js
+
       # Ninja + ccache (measured by .github/workflows/windows-cache-probe.yml, 2026-11-29: the VS generator built the
       # full target set in 39.8 min; ccache 31.8 cold, 24.0 for #319 on its parent's cache, 2.3 for an identical
       # rebuild). The VS generator cannot use a compiler launcher. /Zi cannot be cached, so a launcher build turns it
@@ -820,9 +857,13 @@ jobs:
               [ -d "$b" ] && BUNDLES+=("$b")
             fi
           done
+          node tools/check-presentation-absent.js --self-test
           if [ ${#BUNDLES[@]} -eq 0 ]; then echo "No bundles built — nothing to check"; exit 0; fi
           # Resource guard: every bundle must ship editor.uidesc + moduleinfo.json.
           node tools/check-bundle.js "${BUNDLES[@]}"
+          # This tree is configured with KRATE_PRESENTATION_API OFF: no product bundle may hold the Presentation API's
+          # transport interface (FR-115; the positive control runs in the native-windows job of demo-ci.yml).
+          node tools/check-presentation-absent.js "${BUNDLES[@]}"
           # SDK hosting validator (module load + instantiate + audio-process) on each.
           VALIDATOR="build/bin/validator.exe"  # build/bin itself under Ninja (see "Write test manifest")
           if [ -f "$VALIDATOR" ]; then

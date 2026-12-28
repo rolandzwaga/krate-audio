@@ -1,0 +1,26 @@
+{
+  "video": {
+    "path": "F:/tmp/krate-demo-phase9/capture-desktop/takes/c9-profundum-1/video.mkv",
+    "exists": true,
+    "bytes": 850149,
+    "sha256": "d3bd2140cb2271ac3aca87493118c5ea1aebcff61c66630860b1cb0df2870ef3"
+  },
+  "wav": {
+    "path": "F:/tmp/krate-demo-phase9/capture-desktop/takes/c9-profundum-1/audio.wav",
+    "exists": true,
+    "bytes": 2947130,
+    "sha256": "369a777a53bef166462094bb06550e94d4e03d485a9c3c8f079ff69a84cd170a"
+  },
+  "recorded": {
+    "video": {
+      "path": "F:\\tmp\\krate-demo-phase9\\capture-desktop\\takes\\c9-profundum-1\\video.mkv",
+      "bytes": 850149,
+      "sha256": "d3bd2140cb2271ac3aca87493118c5ea1aebcff61c66630860b1cb0df2870ef3"
+    },
+    "wav": {
+      "path": "F:\\tmp\\krate-demo-phase9\\capture-desktop\\takes\\c9-profundum-1\\audio.wav",
+      "bytes": 2947130,
+      "sha256": "369a777a53bef166462094bb06550e94d4e03d485a9c3c8f079ff69a84cd170a"
+    }
+  }
+}

@@ -1,0 +1,25 @@
+Krate Demo Phase 27, red run: profundum, X-ALL-1 only (T240, correction 38)
+command: node specs/krate-demo-phase27/evidence/test-profile.mjs build/windows-x64-release/bin/Release/profundum_tests.exe "Profundum_WindowClosesDuringADrag"
+HEAD: e5431334682887a4436785b469265e22fd2fde5e, with the case and before the repair of plugins/shared/src/ui/editor_windows.h
+Not made by red-run.mjs: the source of the plugin already had its other repairs, which that script refuses.
+
+Ids:
+X-ALL-1: red
+  Profundum_WindowClosesDuringADrag
+  -------------------------------------------------------------------------------
+  F:/projects/iterum/plugins/profundum/tests/unit/controller/editor_windows_test.cpp(339)
+  ...............................................................................
+
+  F:/projects/iterum/plugins/profundum/tests/unit/controller/editor_windows_test.cpp(373): FAILED:
+    CHECK( fixture.handler.endEdits[kKnob] == 1 )
+  with expansion:
+    0 == 1
+
+  F:/projects/iterum/plugins/profundum/tests/unit/controller/editor_windows_test.cpp(375): FAILED:
+    CHECK( requestsInOneTick() == 1 )
+  with expansion:
+    0 == 1
+
+  ===============================================================================
+  test cases:  1 |  0 passed | 1 failed
+  assertions: 13 | 11 passed | 2 failed

@@ -1,0 +1,170 @@
+krate-demo validation report: VALID (0 errors, 0 warnings, 0 review items)
+demo.json sha256 86d44d5dc2fd76f28ee580cf34a640b19a2b3db7c03bedd2e68db19502a61d84 (36437 bytes)
+snapshot sha256 hash-of-the-snapshot: plugin profundum 1.1.3.1; plugin build 1.1.3.1, bundle sha256 hash-of-the-bundle
+run configuration 48000 Hz, block 256, stereo
+
+Not checked: plugin_has_no_audio_output, plugin_has_no_event_input, release_tail
+
+Outline
+segment opening "The default sound": starts 0 ms, lasts 7000 ms
+  purpose: Establish the opening sound: a short walk through the low octave on the default sound, with no change.
+  0 ms to 2000 ms  midi play_pattern  /segments/0/actions/0
+  0 ms  wait  /segments/0/actions/1
+segment feature_header_controls "Header Controls": starts 7000 ms, lasts 8500 ms
+  purpose: Play the low walk without glide, turn up the GLIDE knob in the header, then play the same walk with glide.
+  0 ms  presentation highlight  /segments/1/actions/0
+  0 ms  wait  /segments/1/actions/1
+  500 ms to 2500 ms  midi play_pattern  /segments/1/actions/2
+  500 ms  wait  /segments/1/actions/3
+  2800 ms to 3400 ms  set_parameter  /segments/1/actions/4
+  2800 ms  wait  /segments/1/actions/5
+  4000 ms to 6000 ms  midi play_pattern  /segments/1/actions/6
+  4000 ms  wait  /segments/1/actions/7
+segment feature_the_mass "The Mass": starts 15500 ms, lasts 8500 ms
+  purpose: Turn Mass from light to heavy under one held low C.
+  0 ms  presentation highlight  /segments/2/actions/0
+  0 ms  wait  /segments/2/actions/1
+  500 ms to 6500 ms  midi play_note  /segments/2/actions/2
+  500 ms  wait  /segments/2/actions/3
+  3500 ms to 5500 ms  set_parameter  /segments/2/actions/4
+  3500 ms  wait  /segments/2/actions/5
+segment feature_macros "Macros": starts 24000 ms, lasts 10000 ms
+  purpose: Under one held low C, move Dark/Bright toward Bright, then Clean/Violent toward Violent, both from neutral.
+  0 ms  presentation highlight  /segments/3/actions/0
+  0 ms  wait  /segments/3/actions/1
+  500 ms to 8000 ms  midi play_note  /segments/3/actions/2
+  500 ms  wait  /segments/3/actions/3
+  3000 ms to 4500 ms  set_parameter  /segments/3/actions/4
+  3000 ms  wait  /segments/3/actions/5
+  5200 ms  presentation highlight  /segments/3/actions/6
+  5200 ms  wait  /segments/3/actions/7
+  5500 ms to 7000 ms  set_parameter  /segments/3/actions/8
+  5500 ms  wait  /segments/3/actions/9
+segment feature_the_anchor "The Anchor": starts 34000 ms, lasts 10500 ms
+  purpose: Hold one low C with Anchor Level at 0 %, then raise Anchor Level to 80 % under it.
+  0 ms  presentation highlight  /segments/4/actions/0
+  0 ms  wait  /segments/4/actions/1
+  500 ms to 8500 ms  midi play_note  /segments/4/actions/2
+  500 ms  wait  /segments/4/actions/3
+  6000 ms to 7500 ms  set_parameter  /segments/4/actions/4
+  6000 ms  wait  /segments/4/actions/5
+segment feature_bass_morph "Bass Morph": starts 44500 ms, lasts 10500 ms
+  purpose: On the Morph Span preset, move Morph Position from endpoint A to endpoint B under one held low C.
+  0 ms  presentation highlight  /segments/5/actions/0
+  0 ms  wait  /segments/5/actions/1
+  500 ms to 8500 ms  midi play_note  /segments/5/actions/2
+  500 ms  wait  /segments/5/actions/3
+  4500 ms to 7500 ms  set_parameter  /segments/5/actions/4
+  4500 ms  wait  /segments/5/actions/5
+segment feature_core_spectrum "Core Spectrum": starts 55000 ms, lasts 10500 ms
+  purpose: Go to the SECTIONS tab of the Advanced page and lower Depth from round to rich under one held low C.
+  0 ms  select_page  /segments/6/actions/0
+  0 ms  wait  /segments/6/actions/1
+  500 ms  presentation highlight  /segments/6/actions/2
+  500 ms to 8500 ms  midi play_note  /segments/6/actions/3
+  500 ms  wait  /segments/6/actions/4
+  5000 ms to 7000 ms  set_parameter  /segments/6/actions/5
+  5000 ms  wait  /segments/6/actions/6
+segment feature_excitation_fold "Excitation & Fold": starts 65500 ms, lasts 10500 ms
+  purpose: Under one held low C, blend in the driven excitation, then raise Harmonic Fold.
+  0 ms  presentation highlight  /segments/7/actions/0
+  0 ms  wait  /segments/7/actions/1
+  500 ms to 8500 ms  midi play_note  /segments/7/actions/2
+  500 ms  wait  /segments/7/actions/3
+  2000 ms to 3500 ms  set_parameter  /segments/7/actions/4
+  2000 ms  wait  /segments/7/actions/5
+  4300 ms  presentation highlight  /segments/7/actions/6
+  4300 ms  wait  /segments/7/actions/7
+  4600 ms to 6600 ms  set_parameter  /segments/7/actions/8
+  4600 ms  wait  /segments/7/actions/9
+segment feature_shape_character "Shape & Character": starts 76000 ms, lasts 10200 ms
+  purpose: Raise Character Amount with the Tube type under a low C, then choose Crush and play the note again.
+  0 ms  presentation highlight  /segments/8/actions/0
+  0 ms  wait  /segments/8/actions/1
+  500 ms to 5000 ms  midi play_note  /segments/8/actions/2
+  500 ms  wait  /segments/8/actions/3
+  2500 ms to 4000 ms  set_parameter  /segments/8/actions/4
+  2500 ms  wait  /segments/8/actions/5
+  5000 ms  presentation highlight  /segments/8/actions/6
+  5000 ms  wait  /segments/8/actions/7
+  5300 ms  set_parameter  /segments/8/actions/8
+  5300 ms  wait  /segments/8/actions/9
+  5700 ms to 8200 ms  midi play_note  /segments/8/actions/10
+  5700 ms  wait  /segments/8/actions/11
+segment feature_mass_dynamics "Mass Dynamics": starts 86200 ms, lasts 10800 ms
+  purpose: Play repeated low notes with Transient Attack at -12 dB, raise it to +12 dB, then play them again.
+  0 ms  presentation highlight  /segments/9/actions/0
+  0 ms  wait  /segments/9/actions/1
+  500 ms to 4500 ms  midi play_pattern  /segments/9/actions/2
+  500 ms  wait  /segments/9/actions/3
+  4300 ms to 4800 ms  set_parameter  /segments/9/actions/4
+  4300 ms  wait  /segments/9/actions/5
+  5000 ms to 9000 ms  midi play_pattern  /segments/9/actions/6
+  5000 ms  wait  /segments/9/actions/7
+segment feature_sub_anchor "Sub Anchor": starts 97000 ms, lasts 11600 ms
+  purpose: With a Drop of 24 semitones, play repeated low notes with Anchor Mode on Lock, then on Follow.
+  0 ms  presentation highlight  /segments/10/actions/0
+  0 ms  wait  /segments/10/actions/1
+  500 ms to 4500 ms  midi play_pattern  /segments/10/actions/2
+  500 ms  wait  /segments/10/actions/3
+  5400 ms  set_parameter  /segments/10/actions/4
+  5400 ms  wait  /segments/10/actions/5
+  5800 ms to 9800 ms  midi play_pattern  /segments/10/actions/6
+  5800 ms  wait  /segments/10/actions/7
+segment feature_stereo_output "Stereo & Output": starts 108600 ms, lasts 11000 ms
+  purpose: On the Wide Harmonics preset, start in Solid, the mono reference, and switch Image Mode to Spread under one held low C.
+  0 ms  presentation highlight  /segments/11/actions/0
+  0 ms  wait  /segments/11/actions/1
+  500 ms to 9000 ms  midi play_note  /segments/11/actions/2
+  500 ms  wait  /segments/11/actions/3
+  5500 ms  set_parameter  /segments/11/actions/4
+  5500 ms  wait  /segments/11/actions/5
+segment feature_pitch_envelopes "Pitch & Envelopes": starts 119600 ms, lasts 11000 ms
+  purpose: Play repeated low notes without a Drop, raise Drop Amount to 24 semitones, then play them again.
+  0 ms  presentation highlight  /segments/12/actions/0
+  0 ms  wait  /segments/12/actions/1
+  500 ms to 4500 ms  midi play_pattern  /segments/12/actions/2
+  500 ms  wait  /segments/12/actions/3
+  4300 ms to 4900 ms  set_parameter  /segments/12/actions/4
+  4300 ms  wait  /segments/12/actions/5
+  5200 ms to 9200 ms  midi play_pattern  /segments/12/actions/6
+  5200 ms  wait  /segments/12/actions/7
+segment feature_morph_behaviour "Morph Behaviour": starts 130600 ms, lasts 12500 ms
+  purpose: Move the Morph Span preset from A to B with a Morph Ramp Time of 5 ms, then again with 2 seconds.
+  0 ms  presentation highlight  /segments/13/actions/0
+  0 ms  wait  /segments/13/actions/1
+  500 ms to 5000 ms  midi play_note  /segments/13/actions/2
+  500 ms  wait  /segments/13/actions/3
+  3500 ms  set_parameter  /segments/13/actions/4
+  3500 ms  wait  /segments/13/actions/5
+  5200 ms  set_parameter  /segments/13/actions/6
+  5200 ms  wait  /segments/13/actions/7
+  5500 ms to 6000 ms  set_parameter  /segments/13/actions/8
+  5500 ms  wait  /segments/13/actions/9
+  6500 ms to 10500 ms  midi play_note  /segments/13/actions/10
+  6500 ms  wait  /segments/13/actions/11
+  7500 ms  set_parameter  /segments/13/actions/12
+  7500 ms  wait  /segments/13/actions/13
+segment feature_motion "Motion": starts 143100 ms, lasts 11500 ms
+  purpose: Go to the MODULATION tab and raise Motion Amount from 0 % while a Cycle is aimed at Mass, under one held low C.
+  0 ms  select_page  /segments/14/actions/0
+  0 ms  wait  /segments/14/actions/1
+  500 ms  presentation highlight  /segments/14/actions/2
+  500 ms to 9500 ms  midi play_note  /segments/14/actions/3
+  500 ms  wait  /segments/14/actions/4
+  6000 ms to 7000 ms  set_parameter  /segments/14/actions/5
+  6000 ms  wait  /segments/14/actions/6
+segment feature_morph_modulation "Morph Modulation": starts 154600 ms, lasts 11000 ms
+  purpose: On the Morph Span preset with Envelope as the source, play repeated low notes, raise Morph Mod Amount, then play them again.
+  0 ms  presentation highlight  /segments/15/actions/0
+  0 ms  wait  /segments/15/actions/1
+  500 ms to 4500 ms  midi play_pattern  /segments/15/actions/2
+  500 ms  wait  /segments/15/actions/3
+  4300 ms to 4900 ms  set_parameter  /segments/15/actions/4
+  4300 ms  wait  /segments/15/actions/5
+  5200 ms to 9200 ms  midi play_pattern  /segments/15/actions/6
+  5200 ms  wait  /segments/15/actions/7
+segment closing "The default sound again": starts 165600 ms, lasts 7000 ms
+  purpose: Return to the opening sound and say that no feature was left out.
+  0 ms to 2000 ms  midi play_pattern  /segments/16/actions/0
+  0 ms  wait  /segments/16/actions/1

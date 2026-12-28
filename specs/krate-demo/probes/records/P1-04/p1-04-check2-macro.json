@@ -1,0 +1,35 @@
+{
+  "analysis": "p1-04-check2-macro",
+  "entry": "P1-04",
+  "inputs": [
+    "specs/krate-demo/probes/records/P1-04/p1-04-render-macro-with/result.json",
+    "specs/krate-demo/probes/records/P1-04/p1-04-render-macro-without/result.json"
+  ],
+  "changeOffset": 48000,
+  "with": {
+    "label": "schedule",
+    "wavPath": "F:/tmp/krate-demo-probes/P1-04/render-macro-with.wav",
+    "baseSample": 96000,
+    "entries": 4
+  },
+  "without": {
+    "label": "schedule",
+    "wavPath": "F:/tmp/krate-demo-probes/P1-04/render-macro-without.wav",
+    "baseSample": 96000,
+    "entries": 3
+  },
+  "preNullDb": ">= 300",
+  "postNullDb": 3.0626317201124897,
+  "withBase": 96000,
+  "withoutBase": 96000,
+  "verdict": "pass",
+  "bars": [
+    {
+      "sc": "SC-010",
+      "name": "render pair judged (pre and post null depth, verdict)",
+      "pass": true,
+      "detail": "pre >= 300, post 3.0626317201124897, pass"
+    }
+  ],
+  "pass": true
+}

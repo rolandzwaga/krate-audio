@@ -1,0 +1,289 @@
+{
+  "route": "specs/krate-demo-phase10/evidence/poll-times.mjs",
+  "summary": {
+    "barMs": 10,
+    "takes": 25,
+    "gaps": 32053,
+    "overBar": 3,
+    "maxMs": 13.92
+  },
+  "runs": [
+    {
+      "run": "profundum-full-1",
+      "takes": [
+        {
+          "questions": 1370,
+          "spanMs": 6852.87,
+          "medianMs": 5,
+          "p99Ms": 5.1,
+          "maxMs": 6.22,
+          "overBar": []
+        },
+        {
+          "questions": 1276,
+          "spanMs": 6382.25,
+          "medianMs": 5,
+          "p99Ms": 5.15,
+          "maxMs": 5.37,
+          "overBar": []
+        },
+        {
+          "questions": 1793,
+          "spanMs": 8972.84,
+          "medianMs": 5,
+          "p99Ms": 5.13,
+          "maxMs": 7.51,
+          "overBar": []
+        }
+      ]
+    },
+    {
+      "run": "profundum-full-2",
+      "takes": [
+        {
+          "questions": 1372,
+          "spanMs": 6865.62,
+          "medianMs": 5,
+          "p99Ms": 5.15,
+          "maxMs": 6.5,
+          "overBar": []
+        },
+        {
+          "questions": 1276,
+          "spanMs": 6380.27,
+          "medianMs": 5,
+          "p99Ms": 5.12,
+          "maxMs": 5.29,
+          "overBar": []
+        },
+        {
+          "questions": 1797,
+          "spanMs": 8987.39,
+          "medianMs": 5,
+          "p99Ms": 5.13,
+          "maxMs": 5.34,
+          "overBar": []
+        }
+      ]
+    },
+    {
+      "run": "profundum-full-3",
+      "takes": [
+        {
+          "questions": 1373,
+          "spanMs": 6868.74,
+          "medianMs": 5,
+          "p99Ms": 5.13,
+          "maxMs": 5.89,
+          "overBar": []
+        },
+        {
+          "questions": 1275,
+          "spanMs": 6376.92,
+          "medianMs": 5,
+          "p99Ms": 5.11,
+          "maxMs": 5.81,
+          "overBar": []
+        },
+        {
+          "questions": 1797,
+          "spanMs": 8988.68,
+          "medianMs": 5,
+          "p99Ms": 5.12,
+          "maxMs": 5.45,
+          "overBar": []
+        }
+      ]
+    },
+    {
+      "run": "profundum-full-4",
+      "takes": [
+        {
+          "questions": 1376,
+          "spanMs": 6890.45,
+          "medianMs": 5,
+          "p99Ms": 5.18,
+          "maxMs": 8.62,
+          "overBar": []
+        },
+        {
+          "questions": 1273,
+          "spanMs": 6380.46,
+          "medianMs": 5,
+          "p99Ms": 5.12,
+          "maxMs": 13.92,
+          "overBar": [
+            {
+              "gapMs": 10.22,
+              "atMs": 1491.26
+            },
+            {
+              "gapMs": 13.92,
+              "atMs": 5495.89
+            }
+          ]
+        },
+        {
+          "questions": 1796,
+          "spanMs": 8983.14,
+          "medianMs": 5,
+          "p99Ms": 5.12,
+          "maxMs": 5.52,
+          "overBar": []
+        }
+      ]
+    },
+    {
+      "run": "profundum-full-5",
+      "takes": [
+        {
+          "questions": 1377,
+          "spanMs": 6891.87,
+          "medianMs": 5,
+          "p99Ms": 5.16,
+          "maxMs": 6.97,
+          "overBar": []
+        },
+        {
+          "questions": 1273,
+          "spanMs": 6365.09,
+          "medianMs": 5,
+          "p99Ms": 5.1,
+          "maxMs": 5.31,
+          "overBar": []
+        },
+        {
+          "questions": 1791,
+          "spanMs": 8958.43,
+          "medianMs": 5,
+          "p99Ms": 5.12,
+          "maxMs": 5.4,
+          "overBar": []
+        }
+      ]
+    },
+    {
+      "run": "fixture-full-1",
+      "takes": [
+        {
+          "questions": 1077,
+          "spanMs": 5386.35,
+          "medianMs": 5,
+          "p99Ms": 5.08,
+          "maxMs": 5.81,
+          "overBar": []
+        },
+        {
+          "questions": 972,
+          "spanMs": 4858.55,
+          "medianMs": 5,
+          "p99Ms": 5.08,
+          "maxMs": 5.43,
+          "overBar": []
+        }
+      ]
+    },
+    {
+      "run": "fixture-full-2",
+      "takes": [
+        {
+          "questions": 1071,
+          "spanMs": 5364.24,
+          "medianMs": 5,
+          "p99Ms": 5.11,
+          "maxMs": 13.4,
+          "overBar": [
+            {
+              "gapMs": 13.4,
+              "atMs": 2532.93
+            }
+          ]
+        },
+        {
+          "questions": 971,
+          "spanMs": 4853.67,
+          "medianMs": 5,
+          "p99Ms": 5.09,
+          "maxMs": 5.39,
+          "overBar": []
+        }
+      ]
+    },
+    {
+      "run": "fixture-full-3",
+      "takes": [
+        {
+          "questions": 1076,
+          "spanMs": 5380.21,
+          "medianMs": 5,
+          "p99Ms": 5.08,
+          "maxMs": 5.34,
+          "overBar": []
+        },
+        {
+          "questions": 972,
+          "spanMs": 4858.77,
+          "medianMs": 5,
+          "p99Ms": 5.07,
+          "maxMs": 5.33,
+          "overBar": []
+        }
+      ]
+    },
+    {
+      "run": "fixture-segment",
+      "takes": [
+        {
+          "questions": 973,
+          "spanMs": 4864.51,
+          "medianMs": 5,
+          "p99Ms": 5.1,
+          "maxMs": 5.3,
+          "overBar": []
+        }
+      ]
+    },
+    {
+      "run": "profundum-segment",
+      "takes": [
+        {
+          "questions": 1278,
+          "spanMs": 6394.36,
+          "medianMs": 5,
+          "p99Ms": 5.16,
+          "maxMs": 6.51,
+          "overBar": []
+        }
+      ]
+    },
+    {
+      "run": "profundum-pause-abort",
+      "takes": [
+        {
+          "questions": 1374,
+          "spanMs": 6872.97,
+          "medianMs": 5,
+          "p99Ms": 5.14,
+          "maxMs": 5.95,
+          "overBar": []
+        },
+        {
+          "questions": 99,
+          "spanMs": 490.4,
+          "medianMs": 5,
+          "p99Ms": 5.09,
+          "maxMs": 5.09,
+          "overBar": []
+        }
+      ]
+    },
+    {
+      "run": "profundum-hard-kill",
+      "takes": null
+    },
+    {
+      "run": "profundum-resume",
+      "takes": []
+    }
+  ]
+}

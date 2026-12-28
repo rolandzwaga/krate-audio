@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:krate-demo:host-protocol:v1:process-start",
+  "$comment": "process.start (FR-025, FR-141, FR-142): a new absolute WAV path per run and an optional transport origin. Plan specs/krate-demo-phase5/plan.md section 3.5.",
+  "$defs": {
+    "request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["jsonrpc", "protocol", "id", "method", "params"],
+      "properties": {
+        "jsonrpc": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/jsonrpc" },
+        "protocol": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/protocol" },
+        "id": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/requestId" },
+        "method": { "const": "process.start" },
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["wavPath"],
+          "properties": {
+            "wavPath": {
+              "allOf": [
+                { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/absolutePath" },
+                { "type": "string", "pattern": "\\.[wW][aA][vV]$" }
+              ]
+            },
+            "startSample": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/count" }
+          }
+        }
+      }
+    },
+    "response": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["jsonrpc", "protocol", "id", "result"],
+      "properties": {
+        "jsonrpc": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/jsonrpc" },
+        "protocol": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/protocol" },
+        "id": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/requestId" },
+        "result": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["run", "startSample", "queuedEntries"],
+          "properties": {
+            "run": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/count" },
+            "startSample": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/sampleCount" },
+            "queuedEntries": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/count" }
+          }
+        }
+      }
+    }
+  }
+}

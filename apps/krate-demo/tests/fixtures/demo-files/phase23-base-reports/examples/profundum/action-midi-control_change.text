@@ -1,0 +1,18 @@
+krate-demo validation report: VALID (0 errors, 0 warnings, 0 review items)
+demo.json sha256 d8e39bae24dbf4bd07e87e842d8a292b205294969fa8e682338c062d099461ca (1748 bytes)
+snapshot sha256 hash-of-the-snapshot: plugin profundum 1.1.3.1; plugin build 1.1.3.1, bundle sha256 hash-of-the-bundle
+run configuration 48000 Hz, block 256, stereo
+
+Not checked: plugin_has_no_audio_output, plugin_has_no_event_input, release_tail
+
+Outline
+segment wheel_steps "Controller 1 in steps": starts 0 ms, lasts 5000 ms
+  purpose: Step controller 1, the mod wheel, up under a held low C and put it back.
+  0 ms to 3000 ms  midi play_note  /segments/0/actions/0
+  0 ms  wait  /segments/0/actions/1
+  750 ms  midi control_change  /segments/0/actions/2
+  750 ms  wait  /segments/0/actions/3
+  1500 ms  midi control_change  /segments/0/actions/4
+  1500 ms  wait  /segments/0/actions/5
+  2250 ms  midi control_change  /segments/0/actions/6
+  2250 ms  wait  /segments/0/actions/7

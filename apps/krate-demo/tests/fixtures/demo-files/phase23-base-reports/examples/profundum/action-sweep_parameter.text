@@ -1,0 +1,14 @@
+krate-demo validation report: VALID (0 errors, 0 warnings, 0 review items)
+demo.json sha256 f9718fc94a19a8bdbec16574dab019b33bb85b598f6fcc48cf2e62b7dfcacf89 (1394 bytes)
+snapshot sha256 hash-of-the-snapshot: plugin profundum 1.1.3.1; plugin build 1.1.3.1, bundle sha256 hash-of-the-bundle
+run configuration 48000 Hz, block 256, stereo
+
+Not checked: plugin_has_no_audio_output, plugin_has_no_event_input, release_tail
+
+Outline
+segment sweep_edge "Sweep the Edge": starts 0 ms, lasts 6000 ms
+  purpose: Move Edge up and back down while a low C holds.
+  0 ms to 4000 ms  midi play_note  /segments/0/actions/0
+  0 ms  wait  /segments/0/actions/1
+  500 ms to 3500 ms  sweep_parameter  /segments/0/actions/2
+  500 ms  wait  /segments/0/actions/3

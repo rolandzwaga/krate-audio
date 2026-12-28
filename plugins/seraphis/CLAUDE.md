@@ -64,7 +64,9 @@ Auto-loads when working under `plugins/seraphis/`. Root `CLAUDE.md` still applie
 **1000 × 700** template whose whole area is the live partial constellation; the macros orbit it and the
 deep parameters live in a pull-up drawer along the bottom edge.
 
-### The custom-view roster is CLOSED — exactly three `CView` classes
+### The custom-view roster is CLOSED — exactly three product `CView` classes, two more in the ON build only
+
+Exactly three product views:
 
 | File | Class | Base | Registered by |
 |---|---|---|---|
@@ -82,6 +84,15 @@ Everything else in the drawer is a **plain uidesc control** — `ArcKnob`, `CSli
 amendment: `CCheckBox`/`CTextButton` appear nowhere; toggles are the shared `ToggleButton`, the tab and
 slot rows are shared `IconSegmentButton`s, the preset button is a shared `OutlineBrowserButton` via
 `createCustomView("PresetButton")`). Adding a fourth NEW view class is a spec amendment, not a refactor.
+
+**The presentation code adds no view class** (`specs/krate-demo-phase17/spec.md` FR-017, which replaces Phase 13's DS11). The
+highlight and the tooltip view belong to the shared helper
+(`plugins/shared/src/presentation/helper/presentation_overlays.h`; `Shared_PresentationHelperViewRoster` holds them to exactly
+two) and exist only in a build with `KRATE_PRESENTATION_API` ON; see *Presentation API* below. In this plugin a
+`presentation_*` header, in `src/controller/` or `src/ui/`, declares no view class, may use only
+`Krate::Plugins::Presentation::EditorAdapter` as a base, and lies whole inside `#if KRATE_PRESENTATION_API`.
+`Seraphis_Phase11_ViewSurface_IsExactlyThreePlusSubController` checks this and the three product views. It reads headers only, so
+never declare a view class in a `.cpp` file.
 
 `MacroRingKnob` uses a `ViewCreatorAdapter` (not `createCustomView`) because it must accept `control-tag`
 and the rest of the `CControl` attributes from the uidesc. Its creator is an inline global, and an inline
@@ -197,12 +208,57 @@ the wrong offset.
 
 ### Teardown discipline
 
-Every view pointer the controller caches (`activeEditor_`, `cloudView_`, `drawer_`, `macroRings_`,
-`presetBrowserView_`) is **raw and non-owning**, and every one is zeroed in `willClose()`. The
-sub-controller count resets there too — it is per open editor, not per plugin instance. `editorOpenCount_`
-is the exception: it is reset in `terminate()`, never in `willClose()`, because `willClose()` fires once
-per closing view. A cached pointer that outlives its frame is exactly the use-after-free the ASan /
-valgrind lanes exist to catch.
+Everything the controller keeps of one editor window is an `EditorViews` (`src/controller/editor_views.h`) in
+`EditorWindows windows_` (`plugins/shared/src/ui/editor_windows.h`): a host may open two windows of one instance. Its view
+pointers are non-owning `ViewSlot`s, null from the moment VSTGUI deletes the view, and the morph slot a window shows is in
+it too. `willClose(editor)` drops that editor's set and leaves the others. A control acts on the editor its sub-controller
+was made for, never on "the" editor. The preset browser is no cached pointer at all: it is looked up in its frame
+(`plugins/shared/src/ui/preset_overlays.h`), and the controller's `willClose` closes it before it calls
+`windows_.willClose(editor)`. The processor's frame producer is told once when the first window opens and once when the
+last one closes (hooks `firstOpen` and `lastClose`), never at every close; `terminate()` calls `windows_.terminate()`
+before the base class, so that this message still goes out when a host never closed the window. A view that a lambda
+captures and that outlives its frame is a use-after-free that no lint sees: capture `window.ref()`; the ASan / valgrind
+lanes exist to catch the rest. Cases: `tests/unit/controller/editor_windows_test.cpp`.
+
+## Presentation API (Krate Demo, `KRATE_PRESENTATION_API` builds only)
+
+With the CMake option `KRATE_PRESENTATION_API` ON, the controller also answers `IPresentationTransport`, so the Krate
+Demo host can open and collapse the drawer, select its pages, open popups, highlight controls and show tooltips by element
+identifier. The option is OFF by default and Windows-only, and is **never on in a published build**: every presentation
+line sits behind `#if KRATE_PRESENTATION_API` or the matching CMake `if`. It adds no parameter, no state byte and nothing
+to the processor. Contract: `specs/krate-demo/contracts/presentation-api.md`; specs and plans: `specs/krate-demo-phase13/` and,
+for the shared helper, `specs/krate-demo-phase17/`.
+
+- **The machinery is in `plugins/shared`**, not here: `plugins/shared/src/presentation/helper/` (target
+  `krate_presentation_helper`) holds the provider, the operations, the timer, the view bindings, the menus, and the highlight
+  and tooltip views, for every plugin. Never write a mutex, timer, queue, provider or view class for it in this plugin.
+- **Files here:** `src/controller/presentation_schema.{h,cpp}` (the element table and its class tests),
+  `src/controller/presentation_parameter_texts.h`, `src/ui/presentation_adapter.{h,cpp}` (selects pages, moves the
+  drawer, opens and hides the preset browser), and the guarded blocks in
+  `src/controller/controller.{h,cpp}`. Tests: `tests/unit/presentation/` (the cases) and
+  `tests/data/presentation-schema.r<N>.txt` (the committed listings).
+- **The conformance probe:** `Seraphis_PresentationConformance` calls `Krate::TestSupport::checkPresentationConformance`
+  (`tests/test_helpers/presentation_conformance_probe.h`) with this plugin's hooks. `tools/lint-plugin-presentation.js` fails when
+  the call or its CMake line goes. How the parts fit together, and how to read a finding:
+  `specs/krate-demo/contracts/presentation-implementers-guide.md`.
+- **What the editor does differently in an ON build:**
+  1. All menus of the whole frame are drawn inside the frame, in Seraphis' colours (`panel`, `text`, `accent`) and
+     `label-font`, not as native popups: the option menus, the zoom menu and the SDK's right-click menu.
+  2. With two editors open on one controller, opening the second closes the menus and the preset browser of the first.
+- **An edit reaches the host once, in every build:** `Controller::performEdit` drops VSTGUI's echo of the same edit.
+- **`select` on a drawer page does not open the drawer** (DS7); `expand` does. A user's click on a tab still does both.
+- **A changed editor element needs a table row.** Add, change or remove a control, menu, region, tab or tooltip in
+  `editor.uidesc`, and its row in `src/controller/presentation_schema.cpp` changes with it; otherwise
+  `Seraphis_PresentationSchemaMatchesEditor` is red. Only an ON build runs that case.
+- **A changed listing needs a new revision.** From the commit that closes Krate Demo Phase 13 on, every commit that changes
+  the listing raises `schemaRevision` (in `presentationTable()`, `presentation_schema.cpp`) by exactly one and adds
+  `presentation-schema.r<N>.txt`. Never edit or remove an older listing, released or not.
+- **Tests** (tag `[presentation]`, in the ON tree `build/krate-demo-probes`). Always start `seraphis_tests` there through
+  `test-profile.mjs`, which gives the run a redirected, seeded user profile; add `--base <ref>` for committed work:
+  ```bash
+  node specs/krate-demo-phase17/evidence/test-profile.mjs node tools/run-gate.js --bin build/krate-demo-probes/bin/Release \
+    --share 4 --filter '[presentation]~[performance]~[perf]~[benchmark]~[!benchmark]~[long]~[.]' seraphis_tests
+  ```
 
 ## IMMUTABLE identity — the FUIDs
 

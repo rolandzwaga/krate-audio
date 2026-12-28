@@ -8,6 +8,7 @@ namespace Krate::Plugins {
 
 SharedDisplayBridge& SharedDisplayBridge::instance()
 {
+    // editor-window-ok: the look-up table itself, which finds a processor by instance number
     static SharedDisplayBridge bridge;
     return bridge;
 }

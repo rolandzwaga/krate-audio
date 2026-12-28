@@ -21,13 +21,11 @@
 #include "pluginterfaces/vst/ivstmidicontrollers.h"
 #include "pluginterfaces/vst/ivstmidilearn.h"
 #include "vstgui/plugin-bindings/vst3editor.h"
-#include "vstgui/lib/cvstguitimer.h"
-#include "vstgui/lib/iviewlistener.h"
 #include "preset/preset_manager.h"
 #include "update/update_checker.h"
 #include "platform/accessibility_helper.h"
 #include "midi/midi_cc_manager.h"
-#include "controller/keyboard_shortcut_handler.h"
+#include "controller/editor_views.h"
 #include "controller/spectrum_block.h"
 #include "shared_display.h"
 
@@ -45,21 +43,12 @@
 #include <memory>
 #include <vector>
 
-namespace Krate::Plugins {
-class PresetBrowserView;
-class SavePresetDialogView;
-class UpdateBannerView;
-}
-
 namespace Disrumpo {
 
 // Forward declarations
 class SpectrumDisplay;
-class DynamicNodeSelector;
 struct ComponentState;         // state/component_state.h
 struct ComponentStateTrailer;  // state/component_state.h
-class MorphPad;
-class SweepIndicator;
 
 // ==============================================================================
 // Controller Class
@@ -69,8 +58,7 @@ class Controller : public Steinberg::Vst::EditControllerEx1,
                    public VSTGUI::VST3EditorDelegate,
                    public Steinberg::Vst::IMidiMapping,
                    public Steinberg::Vst::IMidiLearn,
-                   public Steinberg::Vst::IDataExchangeReceiver,
-                   private VSTGUI::ViewListenerAdapter {
+                   public Steinberg::Vst::IDataExchangeReceiver {
 public:
     Controller() = default;
     ~Controller() override;  // Defined in cpp to allow unique_ptr with forward declaration
@@ -138,12 +126,10 @@ public:
         const VSTGUI::IUIDescription* description,
         VSTGUI::VST3Editor* editor) override;
 
-    /// Called when the editor is opened
-    /// FR-023: Creates visibility controllers
+    /// Called when an editor window has opened (windowOpened)
     void didOpen(VSTGUI::VST3Editor* editor) override;
 
-    /// Called when the editor is about to close
-    /// FR-024: Properly deactivates and cleans up visibility controllers
+    /// Called when an editor window is about to close (windowClosing)
     void willClose(VSTGUI::VST3Editor* editor) override;
 
     /// Create sub-controllers for band parameter remapping
@@ -177,15 +163,6 @@ public:
     // Preset Browser (Spec 010)
     // ===========================================================================
 
-    /// Open the preset browser modal
-    void openPresetBrowser();
-
-    /// Close the preset browser modal
-    void closePresetBrowser();
-
-    /// Open standalone save preset dialog (quick save from main UI)
-    void openSavePresetDialog();
-
     /// Get the preset manager instance
     Krate::Plugins::PresetManager* getPresetManager() const { return presetManager_.get(); }
 
@@ -197,14 +174,17 @@ public:
         return presetManager_.get();
     }
 
-    /// Test seam: every DynamicNodeSelector view the controller holds a raw pointer to (D-061).
+    /// Test seam: every DynamicNodeSelector view the controller keeps of the newest editor (D-061).
     [[nodiscard]] std::vector<const VSTGUI::CView*> cachedNodeSelectorsForTest() const;
 
-    /// Test seam: one tick of the open editor's 33 ms timer (the headless frame runs no timers).
-    void tickEditorTimerForTest() { onEditorTimer(); }
+    /// Test seam: one tick of the 33 ms timer of the open editors (the headless frame runs no timers).
+    void tickEditorTimerForTest() { windows_.tickForTest(); }
 
-    /// Test seam: the spectrum display of the open editor (nullptr when closed).
-    [[nodiscard]] const SpectrumDisplay* spectrumDisplayForTest() const { return spectrumDisplay_; }
+    /// Test seam: the spectrum display of the newest editor (nullptr when none is open).
+    [[nodiscard]] const SpectrumDisplay* spectrumDisplayForTest() const {
+        const auto* views = windows_.newest();
+        return views == nullptr ? nullptr : views->spectrum.get();
+    }
 
     // ===========================================================================
     // IMidiMapping (FR-028, FR-029)
@@ -290,9 +270,6 @@ public:
     [[nodiscard]] bool isDataExchangeDeliveringForTest() const { return dataExchangeActive_; }
 
 private:
-    /// IViewListener: clears the dynamicNodeSelectors_ slot of a selector being deleted (D-061)
-    void viewWillDelete(VSTGUI::CView* view) override;
-
     // ==========================================================================
     // Parameter Registration Helpers
     // ==========================================================================
@@ -313,17 +290,25 @@ private:
     void registerNodeParams();
 
     // ==========================================================================
-    // UI State
+    // Editor Windows
     // ==========================================================================
 
-    /// Active editor instance (nullptr when editor is closed)
-    VSTGUI::VST3Editor* activeEditor_ = nullptr;
+    static constexpr int kMaxBands = 4;
 
-    /// Pointer to the SpectrumDisplay instance (for listener registration)
-    SpectrumDisplay* spectrumDisplay_ = nullptr;
+    /// The first of the open windows: what all of them share.
+    void firstWindowOpened();
+    void windowOpened(EditorWindows::Window& window);
+    static void windowClosing(EditorWindows::Window& window);
+    /// The last of the open windows has closed: the delivery of the processor's data ends.
+    void lastWindowClosed();
 
-    /// Pointer to the SweepIndicator instance (for sweep visualization)
-    SweepIndicator* sweepIndicator_ = nullptr;
+    void hookKeyboard(EditorWindows::Window& window);
+    void applyHighContrast(EditorWindows::Window& window) const;
+    /// What the window shows of the parameters, now and at every change (visibility_controllers.h)
+    void watchParameters(EditorWindows::Window& window);
+
+    /// What belongs to one editor window, and the timer of them all
+    EditorWindows windows_;
 
     // ==========================================================================
     // Spectrum DataExchange (received from Processor via DataExchange API)
@@ -336,13 +321,17 @@ private:
     Krate::DSP::SpectrumFIFO<8192> localInputFIFO_;
     Krate::DSP::SpectrumFIFO<8192> localOutputFIFO_;
 
-    /// Cached sample rate from most recent SpectrumBlock
+    /// Sample rate of what the local FIFOs hold (the most recent SpectrumBlock, or Tier 3)
     double cachedSpectrumSampleRate_ = 0.0;
 
-    /// Whether we've received at least one spectrum block (for editor connection)
+    /// Whether the local FIFOs got samples since the first window opened
     bool spectrumDataAvailable_ = false;
 
-    /// Guard: set true during willClose() to reject late DataExchange/message callbacks
+    /// Gives a display the local FIFOs once they hold data. An analysis that runs is left alone.
+    void startAnalysis(SpectrumDisplay& display);
+
+    /// Rejects late DataExchange/message callbacks, from the last close (or terminate()) to the next first open.
+    /// Not "no window is open": blocks that arrive before the very first open are kept.
     std::atomic<bool> editorClosing_{false};
 
     // ==========================================================================
@@ -386,43 +375,25 @@ private:
     std::array<float, kSpectrumBlockModOffsets> cachedModOffsets_{};
     // Recursively walk view tree and update ModSlider offsets from cached array
     void updateModSliders(VSTGUI::CViewContainer* container);
-    // Body of the open editor's 33 ms timer (sweep indicator, mod sliders, level meters, Tier 3 fallback)
-    void onEditorTimer();
+    // The 33 ms timer of the open editors takes the processor's data once (with the Tier 3 fallback) ...
+    void takeProcessorData();
+    // ... and then shows it in each window (sweep indicator, spectrum, mod sliders, level meters)
+    void showProcessorData(EditorWindows::Window& window);
 
     // ==========================================================================
     // Level Meters
     // ==========================================================================
     // The meter windows received since the last editor tick (DataExchange blocks,
-    // or SharedMeters in Tier 3), merged; handed to every LevelMeterView each tick.
+    // or SharedMeters in Tier 3), merged; each tick takes them for the LevelMeterViews.
     // The views own their ballistics, so the controller keeps no view pointer.
     MeterWindow pendingMeters_{};
     double pendingMeterSampleRate_ = 0.0;
     std::chrono::steady_clock::time_point lastMeterTick_{};
+    // What this tick shows in every window: the meters it took, and the time since the last tick
+    MeterWindow shownMeters_{};
+    double shownMeterSeconds_ = 0.0;
     // Recursively walk view tree: feed and advance every LevelMeterView
-    void updateLevelMeters(VSTGUI::CViewContainer* container, double dtSeconds);
-
-    // ==========================================================================
-    // Visibility Controllers (FR-021, FR-022, FR-025)
-    // ==========================================================================
-    // Band visibility controllers - show/hide band containers based on Band Count
-    // Using IDependent mechanism for thread-safe parameter observation
-
-    static constexpr int kMaxBands = 4;
-    std::array<Steinberg::IPtr<Steinberg::FObject>, kMaxBands> bandVisibilityControllers_;
-
-    // ==========================================================================
-    // Expanded State Visibility Controllers (T079, FR-015)
-    // ==========================================================================
-    // Expand/collapse visibility controllers - show/hide BandStripExpanded based on Band*Expanded
-    std::array<Steinberg::IPtr<Steinberg::FObject>, kMaxBands> expandedVisibilityControllers_;
-
-    // ==========================================================================
-    // Node Selection Controllers (US7 FR-024/FR-025)
-    // ==========================================================================
-    // Updates DisplayedType proxy when SelectedNode changes
-    std::array<Steinberg::IPtr<Steinberg::FObject>, kMaxBands> nodeSelectionControllers_;
-    /// Per band: the header Bias knob's group shows only for types with a Bias slot (user ruling 2026-11-10)
-    std::array<Steinberg::IPtr<Steinberg::FObject>, kMaxBands> biasKnobVisibilityControllers_;
+    void updateLevelMeters(VSTGUI::CViewContainer* container) const;
 
     // ==========================================================================
     // Shape Shadow Storage (Phase 2: per-type slot isolation)
@@ -433,61 +404,10 @@ private:
     std::array<std::array<ShapeShadowStorage, kMaxMorphNodesCtrl>, kMaxBands> shapeShadowStorage_;
 
     // ==========================================================================
-    // Dynamic Node Selectors (US6)
-    // ==========================================================================
-    // Custom CSegmentButton controls that show/hide A/B/C/D based on ActiveNodes.
-    // Cleared by viewWillDelete when a selector dies. The compact (auto-hide)
-    // selectors on the Shape pages are never cached: a UIViewSwitchContainer
-    // frees them on every Main/Shape switch (D-061).
-    std::array<DynamicNodeSelector*, kMaxBands> dynamicNodeSelectors_{};
-
-    // ==========================================================================
-    // MorphPads (US6)
-    // ==========================================================================
-    // MorphPad controls that show/hide nodes based on ActiveNodes
-    std::array<MorphPad*, kMaxBands> morphPads_{};
-
-    // ==========================================================================
-    // Sweep Visualization (FR-047, FR-049)
-    // ==========================================================================
-    // Timer for consistent sweep indicator redraws (~30fps)
-    VSTGUI::SharedPointer<VSTGUI::CVSTGUITimer> sweepVisualizationTimer_;
-
-    // IDependent controller for sweep output parameter -> UI updates
-    Steinberg::IPtr<Steinberg::FObject> sweepVisualizationController_;
-
-    // ==========================================================================
-    // Band Count Display Controller
-    // ==========================================================================
-    // Updates SpectrumDisplay band count when Bands dropdown changes
-    Steinberg::IPtr<Steinberg::FObject> bandCountDisplayController_;
-
-    // Moves the SpectrumDisplay dividers when a crossover parameter changes (D-071)
-    Steinberg::IPtr<Steinberg::FObject> crossoverParamObserver_;
-
-    // ==========================================================================
-    // Spectrum Mode Controller
-    // ==========================================================================
-    // Updates SpectrumDisplay view mode (Wet/Dry/Both) when parameter changes
-    Steinberg::IPtr<Steinberg::FObject> spectrumModeController_;
-
-    // ==========================================================================
     // Crossover Drag Bridge
     // ==========================================================================
     // Bridges SpectrumDisplay crossover drag events to VST3 parameter changes
     Steinberg::IPtr<Steinberg::FObject> crossoverDragBridge_;
-
-    // ==========================================================================
-    // Window Size State (Spec 012 US2)
-    // ==========================================================================
-    // Persisted in controller state for session restore (FR-023)
-    double lastWindowWidth_ = 1000.0;   // FR-020: Default 1000px
-    double lastWindowHeight_ = 600.0;   // FR-020: Default 600px (5:3 ratio)
-
-    // ==========================================================================
-    // Keyboard Shortcut Handler (Spec 012 US4)
-    // ==========================================================================
-    std::unique_ptr<KeyboardShortcutHandler> keyboardHandler_;
 
     // ==========================================================================
     // MIDI CC Manager (Spec 012 US5)
@@ -498,13 +418,9 @@ private:
     void notifyMidiMappingChanged();
 
     // ==========================================================================
-    // Modulation Panel Visibility Controller (Spec 012 US3)
-    // ==========================================================================
-    Steinberg::IPtr<Steinberg::FObject> modPanelVisController_;
-
-    // ==========================================================================
     // Accessibility Preferences Cache (Spec 012 US7)
     // ==========================================================================
+    // Read when the first editor opens
     Krate::Plugins::AccessibilityPreferences accessibilityPrefs_;
 
     // ==========================================================================
@@ -512,43 +428,13 @@ private:
     // ==========================================================================
 
     std::unique_ptr<Krate::Plugins::PresetManager> presetManager_;
-    Krate::Plugins::PresetBrowserView* presetBrowserView_ = nullptr;  // Owned by frame
-    Krate::Plugins::SavePresetDialogView* savePresetDialogView_ = nullptr;  // Owned by frame
 
     // Update Checker
     std::unique_ptr<Krate::Plugins::UpdateChecker> updateChecker_;
-    Krate::Plugins::UpdateBannerView* updateBannerView_ = nullptr;  // Owned by frame
 
     // ==========================================================================
-    // Bulk Parameter Load Guard
+    // Bulk Parameter Load
     // ==========================================================================
-
-    /// Guard flag: when true, per-param view updates are suppressed.
-    /// Set during bulk parameter loads (applyComponentState)
-    /// to avoid thousands of individual invalidRect() calls that crash VSTGUI.
-    bool bulkParamLoad_ = false;
-
-    /// RAII guard that suppresses ALL VSTGUI invalidRect() calls during bulk
-    /// parameter loads by hiding the CFrame. CFrame::invalidRect() short-circuits
-    /// when isVisible() is false, preventing the IDependent notification chain
-    /// (Parameter::changed -> ParameterChangeListener::update -> CControl::setValue
-    /// -> invalidRect) from accumulating hundreds of platform invalidation calls.
-    /// On destruction, restores visibility and triggers a single full-frame repaint.
-    struct FrameInvalidationGuard {
-        VSTGUI::CFrame* frame_ = nullptr;
-        explicit FrameInvalidationGuard(VSTGUI::VST3Editor* editor) {
-            if (editor) frame_ = editor->getFrame();
-            if (frame_) frame_->setVisible(false);
-        }
-        ~FrameInvalidationGuard() {
-            if (frame_) {
-                frame_->setVisible(true);
-                frame_->invalid();
-            }
-        }
-        FrameInvalidationGuard(const FrameInvalidationGuard&) = delete;
-        FrameInvalidationGuard& operator=(const FrameInvalidationGuard&) = delete;
-    };
 
     /// Batch-sync all custom views from current parameter state.
     /// Called once after bulk parameter loads instead of per-param updates.

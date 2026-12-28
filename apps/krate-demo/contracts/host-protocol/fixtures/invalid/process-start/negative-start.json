@@ -1,0 +1,9 @@
+{
+  "$target": "request",
+  "$rejectedAt": "/params/startSample",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "id": 1,
+  "method": "process.start",
+  "params": { "wavPath": "C:\\Temp\\run.wav", "startSample": -256 }
+}

@@ -128,6 +128,8 @@ public:
         return VSTGUI::kMouseEventNotHandled;
     }
 
+    [[nodiscard]] const std::string& title() const noexcept { return title_; }
+
     CLASS_METHODS(OutlineBrowserButton, CControl)
 
 private:
@@ -156,6 +158,8 @@ public:
         : CView(size)
         , title_(std::move(title))
         , colors_(std::move(colors)) {}
+
+    [[nodiscard]] const std::string& title() const noexcept { return title_; }
 
     void setTitle(const std::string& title) {
         if (title != title_) {

@@ -1,0 +1,16 @@
+{
+  "path": "F:/tmp/krate-demo-phase9/capture-desktop/takes/c9-fixture-3/take-log.jsonl",
+  "exists": true,
+  "bytes": 7213,
+  "sha256": "535842074ab2b62978d304b7b6340fa0bc18894521317a47ca3c0d9fa19de52b",
+  "lines": 24,
+  "linesByType": {
+    "state": 4,
+    "window": 2,
+    "tool": 1,
+    "progress": 12,
+    "host_event": 2,
+    "slate_position": 2,
+    "stderr_tail": 1
+  }
+}

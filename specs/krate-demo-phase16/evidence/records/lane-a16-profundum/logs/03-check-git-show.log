@@ -1,0 +1,32 @@
+{
+  "name": "krate-demo",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Krate Demo orchestrator: replays a validated demonstration file and assembles the video. No AI inside.",
+  "engines": { "node": "^24.12.0" },
+  "scripts": {
+    "krate-demo": "node src/cli/main.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "lint": "eslint . --max-warnings 0",
+    "test": "vitest run",
+    "test:contracts": "node --test --test-reporter=tap \"contracts/project/*.test.mjs\" \"contracts/host-protocol/*.test.mjs\" \"contracts/host-session/*.test.mjs\" \"contracts/plugin-metadata/*.test.mjs\" \"contracts/midi-pattern/*.test.mjs\" \"contracts/demo-file/*.test.mjs\" \"contracts/validation-report/*.test.mjs\" \"contracts/catalog/*.test.mjs\" \"contracts/capture/*.test.mjs\" \"contracts/execution/*.test.mjs\" \"contracts/narration/*.test.mjs\" \"contracts/assembly/*.test.mjs\"",
+    "test:host": "vitest run --config vitest.host.config.ts",
+    "test:capture": "vitest run --config vitest.capture.config.ts",
+    "test:narration": "vitest run --config vitest.narration.config.ts",
+    "test:assembly": "vitest run --config vitest.assembly.config.ts",
+    "pin:reports": "node tests/helpers/pin-report-texts.ts",
+    "check:no-ai": "node ../../tools/lint-demo-no-ai.js",
+    "check:plugin-names": "node ../../tools/lint-demo-plugin-names.js"
+  },
+  "dependencies": { "ajv": "8.20.0" },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/node": "24.19.5",
+    "eslint": "10.17.0",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.76.0",
+    "vite": "8.4.4",
+    "vitest": "5.1.2"
+  }
+}

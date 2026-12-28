@@ -1,0 +1,11 @@
+npm notice run krate-demo@0.1.0 test:host
+npm notice run vitest run --config vitest.host.config.ts tests/host-real/presentation-fixture.test.ts
+
+ RUN  v5.1.2 F:/projects/iterum/apps/krate-demo
+
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  00:02:34
+   Duration  1.18s (tests 81%, transform 10%, import 8%)
+

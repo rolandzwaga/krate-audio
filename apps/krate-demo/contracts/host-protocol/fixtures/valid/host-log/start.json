@@ -1,0 +1,15 @@
+{
+  "$target": "notification",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "method": "host.log",
+  "params": {
+    "event": "start",
+    "thread": "ui",
+    "fields": {
+      "run": 1,
+      "startSample": 0,
+      "wavPath": "F:/tmp/session/run-1.wav"
+    }
+  }
+}

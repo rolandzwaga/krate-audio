@@ -1,0 +1,636 @@
+{
+  "script": "specs/krate-demo-phase11/evidence/lane-w11-window.mjs",
+  "startedAt": "2026-12-25T11:59:00.048Z",
+  "head": "4c29cc47f4f808befe0bb04c19586fd782acecf8",
+  "phaseBase": "c91dfcbdb168404528c1b2347d46b0f87ce5cbe4",
+  "binaries": {
+    "profundum": {
+      "path": "build/krate-demo-probes/VST3/Release/Profundum.vst3/Contents/x86_64-win/Profundum.vst3",
+      "sha256": "385c35dd68affac6ff7f88bd89ad3abc19674acee85b148a4c9a3306dfdf500d"
+    },
+    "krateDemoHostSpike": {
+      "path": "build/krate-demo-probes/bin/Release/krate_demo_host_spike.exe",
+      "sha256": "d1dea59ff0e383e9695d6817e73e26317e0338ce739021db4d38e98e8d7eac51"
+    }
+  },
+  "ffmpeg": "ffmpeg version 9.1-full_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers",
+  "notificationState": "QUNS_ACCEPTS_NOTIFICATIONS",
+  "runs": [
+    {
+      "zoom": 100,
+      "client": {
+        "w": 960,
+        "h": 600
+      },
+      "dpi": 120,
+      "frames": [
+        {
+          "slug": "page-main",
+          "file": "zoom-100/page-main.png",
+          "sha256": "33676820e606b14a19a7e611aa6561c59a21531779a4a24948cdc061403211b0",
+          "width": 960,
+          "height": 600
+        },
+        {
+          "slug": "menu-anchor-waveform",
+          "file": "zoom-100/menu-anchor-waveform.png",
+          "sha256": "191729e62b6597d31f3e5c37d4f937e18fa70f6a97831324bb1deb91e97025b8",
+          "width": 960,
+          "height": 600
+        },
+        {
+          "slug": "preset-browser",
+          "file": "zoom-100/preset-browser.png",
+          "sha256": "d85764bea3ef3ef146277359d5859c1a0132435481afb7fe43222c6e6b350985",
+          "width": 960,
+          "height": 600
+        },
+        {
+          "slug": "tooltip-core-depth",
+          "file": "zoom-100/tooltip-core-depth.png",
+          "sha256": "87728ed7859ff0656aec497418be0fb7d0788e54c6671546dcf9f5cad94b2a98",
+          "width": 960,
+          "height": 600
+        },
+        {
+          "slug": "highlight-core-depth",
+          "file": "zoom-100/highlight-core-depth.png",
+          "sha256": "5c10e65fd8158105500d3998407b10ece35800d5bdd8943e450b67a316910929",
+          "width": 960,
+          "height": 600
+        },
+        {
+          "slug": "highlight-harmonic-display",
+          "file": "zoom-100/highlight-harmonic-display.png",
+          "sha256": "dfd545d000fd521e47f95d886d516be8bc046051129015e8940c6998c1631f87",
+          "width": 960,
+          "height": 600
+        },
+        {
+          "slug": "highlight-behind-preset-browser",
+          "file": "zoom-100/highlight-behind-preset-browser.png",
+          "sha256": "d7da5d92eb469b11af0df0a072b6cf6ab26dd5c1d1a3c92af9d0868c9d230faa",
+          "width": 960,
+          "height": 600
+        },
+        {
+          "slug": "page-sections",
+          "file": "zoom-100/page-sections.png",
+          "sha256": "f1fc4976f301110df3d3238987a4ff4907582ec185527a9dea0f105f1b76eeb5",
+          "width": 960,
+          "height": 600
+        },
+        {
+          "slug": "menu-character-type",
+          "file": "zoom-100/menu-character-type.png",
+          "sha256": "5988bf5c4a8ac41451bf5f72d3a5ef3b58580c3f5f541bcf699a7fe344f7013f",
+          "width": 960,
+          "height": 600
+        },
+        {
+          "slug": "highlight-core-spectrum",
+          "file": "zoom-100/highlight-core-spectrum.png",
+          "sha256": "a27ceca600ed0a63deda81774ff2ead7a68d20d41ef20c543829cc53d8338d24",
+          "width": 960,
+          "height": 600
+        },
+        {
+          "slug": "page-modulation",
+          "file": "zoom-100/page-modulation.png",
+          "sha256": "9d74ba4052e33b9858e74cf797e2f28b747a408876ac1216fdf3e22de9d443d5",
+          "width": 960,
+          "height": 600
+        },
+        {
+          "slug": "highlight-page-modulation",
+          "file": "zoom-100/highlight-page-modulation.png",
+          "sha256": "875a235b05653026ee1f6076c7ca41170b237eee8276a8a9aecb7a30c93dcadb",
+          "width": 960,
+          "height": 600
+        },
+        {
+          "slug": "page-settings",
+          "file": "zoom-100/page-settings.png",
+          "sha256": "c3e16c26f140dbdef8bf68bd47ed7e25d752ab9932e655106ff32a8ed7fcd4a1",
+          "width": 960,
+          "height": 600
+        },
+        {
+          "slug": "default-after-reset",
+          "file": "zoom-100/default-after-reset.png",
+          "sha256": "d12b3072ad85962e324fd5d55e3c8d43dd85402c063043092421c44e25a682a4",
+          "width": 960,
+          "height": 600
+        }
+      ],
+      "operations": [
+        {
+          "name": "select page.main",
+          "operationId": 1,
+          "terminal": "action_completed",
+          "afterMs": 37
+        },
+        {
+          "name": "open the_anchor.anchor_waveform",
+          "operationId": 2,
+          "terminal": "action_completed",
+          "afterMs": 182
+        },
+        {
+          "name": "close the_anchor.anchor_waveform",
+          "operationId": 3,
+          "terminal": "action_completed",
+          "afterMs": 36
+        },
+        {
+          "name": "open header.preset_browser",
+          "operationId": 4,
+          "terminal": "action_completed",
+          "afterMs": 31
+        },
+        {
+          "name": "close header.preset_browser",
+          "operationId": 5,
+          "terminal": "action_completed",
+          "afterMs": 39
+        },
+        {
+          "name": "show_tooltip the_mass.core_depth.tooltip",
+          "operationId": 6,
+          "terminal": "action_completed",
+          "afterMs": 32
+        },
+        {
+          "name": "hide_tooltip the_mass.core_depth.tooltip",
+          "operationId": 7,
+          "terminal": "action_completed",
+          "afterMs": 29
+        },
+        {
+          "name": "highlight the_mass.core_depth",
+          "operationId": 8,
+          "terminal": "action_completed",
+          "afterMs": 33
+        },
+        {
+          "name": "clear_highlight the_mass.core_depth",
+          "operationId": 9,
+          "terminal": "action_completed",
+          "afterMs": 32
+        },
+        {
+          "name": "highlight the_mass.harmonic_display",
+          "operationId": 10,
+          "terminal": "action_completed",
+          "afterMs": 30
+        },
+        {
+          "name": "clear_highlight the_mass.harmonic_display",
+          "operationId": 11,
+          "terminal": "action_completed",
+          "afterMs": 41
+        },
+        {
+          "name": "highlight section.the_mass",
+          "operationId": 12,
+          "terminal": "action_completed",
+          "afterMs": 31
+        },
+        {
+          "name": "open header.preset_browser",
+          "operationId": 13,
+          "terminal": "action_completed",
+          "afterMs": 31
+        },
+        {
+          "name": "close header.preset_browser",
+          "operationId": 14,
+          "terminal": "action_completed",
+          "afterMs": 34
+        },
+        {
+          "name": "clear_highlight section.the_mass",
+          "operationId": 15,
+          "terminal": "action_completed",
+          "afterMs": 32
+        },
+        {
+          "name": "select page.advanced",
+          "operationId": 16,
+          "terminal": "action_completed",
+          "afterMs": 32
+        },
+        {
+          "name": "select page.sections",
+          "operationId": 17,
+          "terminal": "action_completed",
+          "afterMs": 30
+        },
+        {
+          "name": "open shape_character.character_type",
+          "operationId": 18,
+          "terminal": "action_completed",
+          "afterMs": 163
+        },
+        {
+          "name": "close shape_character.character_type",
+          "operationId": 19,
+          "terminal": "action_completed",
+          "afterMs": 34
+        },
+        {
+          "name": "highlight section.core_spectrum",
+          "operationId": 20,
+          "terminal": "action_completed",
+          "afterMs": 31
+        },
+        {
+          "name": "clear_highlight section.core_spectrum",
+          "operationId": 21,
+          "terminal": "action_completed",
+          "afterMs": 38
+        },
+        {
+          "name": "select page.modulation",
+          "operationId": 22,
+          "terminal": "action_completed",
+          "afterMs": 32
+        },
+        {
+          "name": "highlight page.modulation",
+          "operationId": 23,
+          "terminal": "action_completed",
+          "afterMs": 35
+        },
+        {
+          "name": "clear_highlight page.modulation",
+          "operationId": 24,
+          "terminal": "action_completed",
+          "afterMs": 39
+        },
+        {
+          "name": "select page.settings",
+          "operationId": 25,
+          "terminal": "action_completed",
+          "afterMs": 31
+        },
+        {
+          "name": "highlight page.settings",
+          "operationId": 26,
+          "terminal": "action_completed",
+          "afterMs": 35
+        },
+        {
+          "name": "show_tooltip settings.zoom.tooltip",
+          "operationId": 27,
+          "terminal": "action_completed",
+          "afterMs": 31
+        },
+        {
+          "name": "open header.preset_browser",
+          "operationId": 28,
+          "terminal": "action_completed",
+          "afterMs": 31
+        },
+        {
+          "name": "reset_presentation_state",
+          "operationId": 29,
+          "terminal": "action_completed",
+          "afterMs": 31
+        }
+      ],
+      "error": null,
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "kills": [],
+      "seed": {
+        "path": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-appdata-4Tc7un\\appdata\\Krate Audio\\Profundum\\update_state.json",
+        "content": "{\"last_check_epoch\":1798199940}",
+        "sha256Before": "4d1ca83dbf249c41279bd2995ec843679dbc900039fcf2cde18b2bfa091dc002",
+        "sha256After": "4d1ca83dbf249c41279bd2995ec843679dbc900039fcf2cde18b2bfa091dc002",
+        "equal": true,
+        "files": [
+          {
+            "relPath": "Krate Audio/Profundum/ui_state.json",
+            "sha256Before": "6665faa56295fd28548415caf86bc899625b54ae6e43d455fed310409e5ed295",
+            "sha256After": "6665faa56295fd28548415caf86bc899625b54ae6e43d455fed310409e5ed295",
+            "equal": true
+          }
+        ]
+      },
+      "profileRemoved": true
+    },
+    {
+      "zoom": 150,
+      "client": {
+        "w": 1440,
+        "h": 900
+      },
+      "dpi": 120,
+      "frames": [
+        {
+          "slug": "page-main",
+          "file": "zoom-150/page-main.png",
+          "sha256": "57338f4d3c5db9942598728ff9ebea032dcb1f9654bfbd4ce7f7f967ceaaa547",
+          "width": 1440,
+          "height": 900
+        },
+        {
+          "slug": "menu-anchor-waveform",
+          "file": "zoom-150/menu-anchor-waveform.png",
+          "sha256": "f98bf78501add572f1517d02f84fd29b9fed56046a2f29ba00731c21e1511597",
+          "width": 1440,
+          "height": 900
+        },
+        {
+          "slug": "preset-browser",
+          "file": "zoom-150/preset-browser.png",
+          "sha256": "ddd24cec5167a4cef53896275d93e1cc7f270fc5820ceea4de23b4ebfe83fba6",
+          "width": 1440,
+          "height": 900
+        },
+        {
+          "slug": "tooltip-core-depth",
+          "file": "zoom-150/tooltip-core-depth.png",
+          "sha256": "ec03e1fe32466c1de4377c9f7c5d6a0220695f437aefc9549672da2292dbb478",
+          "width": 1440,
+          "height": 900
+        },
+        {
+          "slug": "highlight-core-depth",
+          "file": "zoom-150/highlight-core-depth.png",
+          "sha256": "afc1e78387f5e70bb567cc9f8ed2112e683f8edd929ea95b51b4f4227a58b5d4",
+          "width": 1440,
+          "height": 900
+        },
+        {
+          "slug": "highlight-harmonic-display",
+          "file": "zoom-150/highlight-harmonic-display.png",
+          "sha256": "65143c2e1f46b4d5aaabb710171db83542b5b4c16a17e8072729ef632d6fe3f8",
+          "width": 1440,
+          "height": 900
+        },
+        {
+          "slug": "highlight-behind-preset-browser",
+          "file": "zoom-150/highlight-behind-preset-browser.png",
+          "sha256": "391c62a20631b3400a4863fe0b040722b722c397b4a59fa3023326aaed4aa34e",
+          "width": 1440,
+          "height": 900
+        },
+        {
+          "slug": "page-sections",
+          "file": "zoom-150/page-sections.png",
+          "sha256": "e9ee8a3d6b1431d545eacb7671ab3cd38eac3cf249e478b7de18442418d50f28",
+          "width": 1440,
+          "height": 900
+        },
+        {
+          "slug": "menu-character-type",
+          "file": "zoom-150/menu-character-type.png",
+          "sha256": "2556c088e709c4bc27b2695b19abcc27f3b2b0018f0b7d303c7406921fc9d3e9",
+          "width": 1440,
+          "height": 900
+        },
+        {
+          "slug": "highlight-core-spectrum",
+          "file": "zoom-150/highlight-core-spectrum.png",
+          "sha256": "08405f0c2c75c32431a75a4e289d0d78f0b207533bc290a92aaba3f6b4e95c7d",
+          "width": 1440,
+          "height": 900
+        },
+        {
+          "slug": "page-modulation",
+          "file": "zoom-150/page-modulation.png",
+          "sha256": "0678409ee959de40fd5af7cfbb357eb705fe2a9bebda4a96f040df2f517d00ee",
+          "width": 1440,
+          "height": 900
+        },
+        {
+          "slug": "highlight-page-modulation",
+          "file": "zoom-150/highlight-page-modulation.png",
+          "sha256": "19fa9b8711ffa15130b1c24d5cb4b6c32cc7e3eb232c472c6b6f56d9e339ac44",
+          "width": 1440,
+          "height": 900
+        },
+        {
+          "slug": "page-settings",
+          "file": "zoom-150/page-settings.png",
+          "sha256": "203b7f5c9352cb0674363dd0d8129bd2b441f2b8edb59480a81a0be9aec92d79",
+          "width": 1440,
+          "height": 900
+        },
+        {
+          "slug": "default-after-reset",
+          "file": "zoom-150/default-after-reset.png",
+          "sha256": "57338f4d3c5db9942598728ff9ebea032dcb1f9654bfbd4ce7f7f967ceaaa547",
+          "width": 1440,
+          "height": 900
+        }
+      ],
+      "operations": [
+        {
+          "name": "select page.main",
+          "operationId": 1,
+          "terminal": "action_completed",
+          "afterMs": 31
+        },
+        {
+          "name": "open the_anchor.anchor_waveform",
+          "operationId": 2,
+          "terminal": "action_completed",
+          "afterMs": 183
+        },
+        {
+          "name": "close the_anchor.anchor_waveform",
+          "operationId": 3,
+          "terminal": "action_completed",
+          "afterMs": 28
+        },
+        {
+          "name": "open header.preset_browser",
+          "operationId": 4,
+          "terminal": "action_completed",
+          "afterMs": 31
+        },
+        {
+          "name": "close header.preset_browser",
+          "operationId": 5,
+          "terminal": "action_completed",
+          "afterMs": 39
+        },
+        {
+          "name": "show_tooltip the_mass.core_depth.tooltip",
+          "operationId": 6,
+          "terminal": "action_completed",
+          "afterMs": 30
+        },
+        {
+          "name": "hide_tooltip the_mass.core_depth.tooltip",
+          "operationId": 7,
+          "terminal": "action_completed",
+          "afterMs": 38
+        },
+        {
+          "name": "highlight the_mass.core_depth",
+          "operationId": 8,
+          "terminal": "action_completed",
+          "afterMs": 31
+        },
+        {
+          "name": "clear_highlight the_mass.core_depth",
+          "operationId": 9,
+          "terminal": "action_completed",
+          "afterMs": 37
+        },
+        {
+          "name": "highlight the_mass.harmonic_display",
+          "operationId": 10,
+          "terminal": "action_completed",
+          "afterMs": 32
+        },
+        {
+          "name": "clear_highlight the_mass.harmonic_display",
+          "operationId": 11,
+          "terminal": "action_completed",
+          "afterMs": 34
+        },
+        {
+          "name": "highlight section.the_mass",
+          "operationId": 12,
+          "terminal": "action_completed",
+          "afterMs": 32
+        },
+        {
+          "name": "open header.preset_browser",
+          "operationId": 13,
+          "terminal": "action_completed",
+          "afterMs": 30
+        },
+        {
+          "name": "close header.preset_browser",
+          "operationId": 14,
+          "terminal": "action_completed",
+          "afterMs": 28
+        },
+        {
+          "name": "clear_highlight section.the_mass",
+          "operationId": 15,
+          "terminal": "action_completed",
+          "afterMs": 31
+        },
+        {
+          "name": "select page.advanced",
+          "operationId": 16,
+          "terminal": "action_completed",
+          "afterMs": 31
+        },
+        {
+          "name": "select page.sections",
+          "operationId": 17,
+          "terminal": "action_completed",
+          "afterMs": 32
+        },
+        {
+          "name": "open shape_character.character_type",
+          "operationId": 18,
+          "terminal": "action_completed",
+          "afterMs": 155
+        },
+        {
+          "name": "close shape_character.character_type",
+          "operationId": 19,
+          "terminal": "action_completed",
+          "afterMs": 35
+        },
+        {
+          "name": "highlight section.core_spectrum",
+          "operationId": 20,
+          "terminal": "action_completed",
+          "afterMs": 31
+        },
+        {
+          "name": "clear_highlight section.core_spectrum",
+          "operationId": 21,
+          "terminal": "action_completed",
+          "afterMs": 38
+        },
+        {
+          "name": "select page.modulation",
+          "operationId": 22,
+          "terminal": "action_completed",
+          "afterMs": 31
+        },
+        {
+          "name": "highlight page.modulation",
+          "operationId": 23,
+          "terminal": "action_completed",
+          "afterMs": 30
+        },
+        {
+          "name": "clear_highlight page.modulation",
+          "operationId": 24,
+          "terminal": "action_completed",
+          "afterMs": 34
+        },
+        {
+          "name": "select page.settings",
+          "operationId": 25,
+          "terminal": "action_completed",
+          "afterMs": 32
+        },
+        {
+          "name": "highlight page.settings",
+          "operationId": 26,
+          "terminal": "action_completed",
+          "afterMs": 29
+        },
+        {
+          "name": "show_tooltip settings.zoom.tooltip",
+          "operationId": 27,
+          "terminal": "action_completed",
+          "afterMs": 31
+        },
+        {
+          "name": "open header.preset_browser",
+          "operationId": 28,
+          "terminal": "action_completed",
+          "afterMs": 31
+        },
+        {
+          "name": "reset_presentation_state",
+          "operationId": 29,
+          "terminal": "action_completed",
+          "afterMs": 31
+        }
+      ],
+      "error": null,
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "kills": [],
+      "seed": {
+        "path": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-appdata-f2cVeu\\appdata\\Krate Audio\\Profundum\\update_state.json",
+        "content": "{\"last_check_epoch\":1798199951}",
+        "sha256Before": "16745e89eaf774ff1063437ae90c84c7110c5240734cbcebe3e8f39000f5f2ac",
+        "sha256After": "16745e89eaf774ff1063437ae90c84c7110c5240734cbcebe3e8f39000f5f2ac",
+        "equal": true,
+        "files": [
+          {
+            "relPath": "Krate Audio/Profundum/ui_state.json",
+            "sha256Before": "d5405c7539d122881d30b9979f42aa842704a36eac34308406cfd73ac97a1df5",
+            "sha256After": "d5405c7539d122881d30b9979f42aa842704a36eac34308406cfd73ac97a1df5",
+            "equal": true
+          }
+        ]
+      },
+      "profileRemoved": true
+    }
+  ],
+  "finishedAt": "2026-12-25T11:59:22.662Z",
+  "failures": [],
+  "passed": true,
+  "lastLine": "lane-w11: PASS 2 runs of 14 frames; now fill in specs/krate-demo-phase11/evidence/records/lane-w11/judgement.md"
+}

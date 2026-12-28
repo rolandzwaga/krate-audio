@@ -2,8 +2,8 @@
 // Controller: Mod Matrix & Ring Indicator Wiring
 // ==============================================================================
 // Extracted from controller.cpp - handles wireModMatrixGrid(),
-// syncModMatrixGrid(), pushAllGlobalRouteParams(), wireModRingIndicator(),
-// rebuildRingIndicators(), selectModulationRoute().
+// syncModMatrixGrid(), showVoiceRoutes(), pushAllGlobalRouteParams(),
+// wireModRingIndicator(), rebuildRingIndicators(), selectModulationRoute().
 // ==============================================================================
 
 #include "controller.h"
@@ -16,6 +16,7 @@
 #include "controller/mod_ring_dest_ids.h"
 
 #include <cmath>
+#include <utility>
 
 namespace Ruinae {
 
@@ -46,103 +47,119 @@ static_assert(kVoiceDestParamIds.size() == Krate::Plugins::kVoiceDestNames.size(
 static_assert(kGlobalDestParamIds.size() == Krate::Plugins::kGlobalDestNames.size(),
     "kGlobalDestParamIds must match kGlobalDestNames size");
 
-void Controller::wireModMatrixGrid(Krate::Plugins::ModMatrixGrid* grid) {
+namespace {
+
+/// Runs `edit` with `window` as the source of the change: its grid is the source of truth meanwhile and is not
+/// written back, while the grids of the other windows follow.
+template <typename Edit>
+void editAsSource(EditorWindows::WindowRef& source, const EditorWindows::Window& window, const Edit& edit) {
+    const EditorWindows::WindowRef before = std::exchange(source, window.ref());
+    edit();
+    source = before;
+}
+
+} // namespace
+
+void Controller::wireModMatrixGrid(EditorWindows::Window& window, Krate::Plugins::ModMatrixGrid* grid) {
     if (!grid) return;
 
-    cacheView(modMatrixGrid_, grid);
+    // Each callback does nothing once the window has closed; the close has ended an open gesture.
 
     // T048: Set ParameterCallback for direct parameter changes (T039-T041)
-    // Suppress sync: the grid is the source of truth during user interaction.
     // The controller's own Parameter is set first: hosts do not echo performEdit
-    // back, and syncModMatrixGrid rebuilds the grid from these Parameters (R-083).
+    // back, and syncModMatrixGrid rebuilds the grids from these Parameters (R-083).
     grid->setParameterCallback(
-        [this](int32_t paramId, float normalizedValue) {
+        [this, ref = window.ref()](int32_t paramId, float normalizedValue) {
+            const auto* const own = ref.get();
+            if (own == nullptr) return;
             const auto id = static_cast<Steinberg::Vst::ParamID>(paramId);
             const auto value = static_cast<double>(normalizedValue);
-            suppressModMatrixSync_ = true;
-            setParamNormalized(id, value);
-            performEdit(id, value);
-            suppressModMatrixSync_ = false;
+            editAsSource(modMatrixSource_, *own, [&] {
+                setParamNormalized(id, value);
+                performEdit(id, value);
+            });
         });
 
     // T048: Set BeginEditCallback (T042)
     grid->setBeginEditCallback(
-        [this](int32_t paramId) {
+        [this, ref = window.ref()](int32_t paramId) {
+            const auto* const own = ref.get();
+            if (own == nullptr) return;
             const auto id = static_cast<Steinberg::Vst::ParamID>(paramId);
-            suppressModMatrixSync_ = true;
-            openGridGestureId_ = id;
-            beginEdit(id);
-            suppressModMatrixSync_ = false;
+            openGridGesture_ = {.window = ref, .id = id};
+            editAsSource(modMatrixSource_, *own, [&] { beginEdit(id); });
         });
 
     // T048: Set EndEditCallback (T042)
     grid->setEndEditCallback(
-        [this](int32_t paramId) {
-            const auto id = static_cast<Steinberg::Vst::ParamID>(paramId);
-            suppressModMatrixSync_ = true;
-            endEdit(id);
-            if (openGridGestureId_ == id)
-                openGridGestureId_ = Steinberg::Vst::kNoParamId;
-            suppressModMatrixSync_ = false;
+        [this, ref = window.ref()](int32_t /*paramId*/) {
+            if (const auto* const own = ref.get()) endGridGesture(*own);
         });
 
     // T048: Set RouteChangedCallback (T049, T088)
     grid->setRouteChangedCallback(
-        [this](int tab, int slot, const Krate::Plugins::ModRoute& route) {
+        [this, ref = window.ref()](int tab, int slot, const Krate::Plugins::ModRoute& route) {
+            const auto* const own = ref.get();
+            if (own == nullptr) return;
             if (tab == 0) {
                 // Global routes use VST params. Only fields that differ from the
                 // controller's parameters are sent: an amount drag already sent its
                 // amount inside its own gesture, and must not write source/dest (R-083).
                 // A new route also resets the slot's stale detail params (R-143).
-                // Suppress sync-back: grid is the source of truth here
-                suppressModMatrixSync_ = true;
-                pushGlobalRouteSlot(slot, route, true);
-                suppressModMatrixSync_ = false;
+                editAsSource(modMatrixSource_, *own, [&] { pushGlobalRouteSlot(slot, route, true); });
             } else {
-                // Voice routes use IMessage (T088)
-                // Suppress re-entrant VoiceModRouteState responses: VST3's
-                // sendMessage→notify chain is synchronous, so the processor's
-                // response would overwrite the grid during this callback.
-                suppressVoiceRouteSync_ = true;
-                sendVoiceRouteToProcessor(slot, route);
-                suppressVoiceRouteSync_ = false;
+                // Voice routes use IMessage (T088). VST3's sendMessage→notify chain is
+                // synchronous, so the processor's VoiceModRouteState response arrives
+                // during this callback: the other windows show it, this grid does not.
+                editAsSource(voiceRouteSource_, *own, [&] { sendVoiceRouteToProcessor(slot, route); });
             }
         });
 
     // T048: Set RouteRemovedCallback (T088)
     grid->setRouteRemovedCallback(
-        [this](int tab, [[maybe_unused]] int slot) {
+        [this, ref = window.ref()](int tab, [[maybe_unused]] int slot) {
+            auto* const own = ref.get();
+            const auto* const ownGrid = own == nullptr ? nullptr : (*own)->mod.modMatrixGrid.get();
+            if (ownGrid == nullptr) return;
             if (tab == 0) {
                 // Grid has already shifted routes up after removal,
                 // so ALL slot parameters must be re-synced from the grid's
                 // current state — not just the removed slot.
-                suppressModMatrixSync_ = true;
-                pushAllGlobalRouteParams();
-                suppressModMatrixSync_ = false;
-            } else if (modMatrixGrid_) {  // null after terminate with the editor open
-                // Voice routes: send full re-sync via IMessage.
-                // Suppress re-entrant VoiceModRouteState responses — VST3's
-                // synchronous sendMessage→notify would overwrite the grid
-                // mid-loop, corrupting the shift-up operation.
-                suppressVoiceRouteSync_ = true;
-                for (int i = 0; i < Krate::Plugins::kMaxVoiceRoutes; ++i) {
-                    sendVoiceRouteToProcessor(i, modMatrixGrid_->getVoiceRoute(i));
-                }
-                suppressVoiceRouteSync_ = false;
+                editAsSource(modMatrixSource_, *own, [&] { pushAllGlobalRouteParams(*ownGrid); });
+            } else {
+                // Voice routes: send full re-sync via IMessage. Until the last one, each
+                // synchronous response holds a half-shifted list, which must not
+                // overwrite the grid that is read here.
+                editAsSource(voiceRouteSource_, *own, [&] {
+                    for (int i = 0; i < Krate::Plugins::kMaxVoiceRoutes; ++i)
+                        sendVoiceRouteToProcessor(i, ownGrid->getVoiceRoute(i));
+                });
             }
         });
 
-    // Sync initial state from current parameters to the grid
-    syncModMatrixGrid();
+    // Sync initial state: the parameters, and the voice routes, which may have arrived before the grid existed
+    syncModMatrixGrid(window);
+    showVoiceRoutes(window);
+}
 
-    // Apply cached voice routes (may have arrived before grid existed)
+void Controller::endGridGesture(const EditorWindows::Window& window) {
+    if (openGridGesture_.window.get() != &window) return;
+    const Steinberg::Vst::ParamID id = std::exchange(openGridGesture_, GridGesture{}).id;
+    editAsSource(modMatrixSource_, window, [&] { endEdit(id); });
+}
+
+void Controller::showVoiceRoutes(EditorWindows::Window& window) {
+    auto* const grid = window->mod.modMatrixGrid.get();
+    if (!grid || voiceRouteSource_.get() == &window) return;
+
     for (int i = 0; i < Krate::Plugins::kMaxVoiceRoutes; ++i) {
-        modMatrixGrid_->setVoiceRoute(i, cachedVoiceRoutes_[static_cast<size_t>(i)]);
+        grid->setVoiceRoute(i, cachedVoiceRoutes_[static_cast<size_t>(i)]);
     }
 }
 
-void Controller::syncModMatrixGrid() {
-    if (!modMatrixGrid_) return;
+void Controller::syncModMatrixGrid(EditorWindows::Window& window) {
+    auto* const grid = window->mod.modMatrixGrid.get();
+    if (!grid || modMatrixSource_.get() == &window) return;
 
     // Read current parameter values and build ModRoute for each slot
     for (int i = 0; i < Krate::Plugins::kMaxGlobalRoutes; ++i) {
@@ -208,17 +225,15 @@ void Controller::syncModMatrixGrid() {
         // Route is active if DSP source is not None (0) — None means empty slot
         route.active = (dspSrcIdx > 0);
 
-        modMatrixGrid_->setGlobalRoute(i, route);
+        grid->setGlobalRoute(i, route);
     }
 }
 
-void Controller::pushAllGlobalRouteParams() {
-    if (!modMatrixGrid_) return;
-
+void Controller::pushAllGlobalRouteParams(const Krate::Plugins::ModMatrixGrid& grid) {
     // removeRoute shifts whole routes (all seven fields), so every slot pushes all
     // seven, and emptied slots get the defaults the grid shows (R-082, R-143).
     for (int i = 0; i < Krate::Plugins::kMaxGlobalRoutes; ++i) {
-        pushGlobalRouteSlot(i, modMatrixGrid_->getGlobalRoute(i), false);
+        pushGlobalRouteSlot(i, grid.getGlobalRoute(i), false);
     }
 }
 
@@ -264,8 +279,8 @@ void Controller::pushGlobalRouteParam(Steinberg::Vst::ParamID id, double value,
         return;
 
     setParamNormalized(id, value);
-    if (id == openGridGestureId_) {
-        // The grid holds this parameter's gesture open (a drag): edit inside it.
+    if (id == openGridGesture_.id) {
+        // A grid holds this parameter's gesture open (a drag): edit inside it.
         performEdit(id, value);
         return;
     }
@@ -292,22 +307,20 @@ void Controller::sendVoiceRouteToProcessor(int slot, const Krate::Plugins::ModRo
     sendMessage(msg);
 }
 
-void Controller::wireModRingIndicator(Krate::Plugins::ModRingIndicator* indicator) {
+void Controller::wireModRingIndicator(EditorWindows::Window& window,
+                                      Krate::Plugins::ModRingIndicator* indicator) {
     if (!indicator) return;
 
     int destIdx = indicator->getDestinationIndex();
     if (destIdx < 0 || destIdx >= kMaxRingIndicators) return;
-
-    // Nulled when the indicator is destroyed (CachedViewRegistry), like every cached view.
-    cacheView(ringIndicators_[static_cast<size_t>(destIdx)], indicator);
 
     // Wire controller for cross-component communication
     indicator->setController(this);
 
     // Wire click-to-select callback (FR-027, T070)
     indicator->setSelectCallback(
-        [this](int sourceIndex, int destIndex) {
-            selectModulationRoute(sourceIndex, destIndex);
+        [ref = window.ref()](int sourceIndex, int destIndex) {
+            if (auto* const own = ref.get()) selectModulationRoute(*own, sourceIndex, destIndex);
         });
 
     // Sync initial base value from destination knob parameter
@@ -320,17 +333,17 @@ void Controller::wireModRingIndicator(Krate::Plugins::ModRingIndicator* indicato
     }
 
     // Sync initial arc state from current parameters
-    rebuildRingIndicators();
+    rebuildRingIndicators(window);
 }
 
-void Controller::selectModulationRoute(int sourceIndex, int destIndex) {
+void Controller::selectModulationRoute(EditorWindows::Window& window, int sourceIndex, int destIndex) {
     // Mediate selection to ModMatrixGrid (FR-027, T070)
-    if (modMatrixGrid_) {
-        modMatrixGrid_->selectRoute(sourceIndex, destIndex);
+    if (window->mod.modMatrixGrid) {
+        window->mod.modMatrixGrid->selectRoute(sourceIndex, destIndex);
     }
 }
 
-void Controller::rebuildRingIndicators() {
+void Controller::rebuildRingIndicators(EditorWindows::Window& window) {
     // Read all global routes and build ArcInfo lists per destination (T071)
     // First, collect all active routes grouped by destination
     using ArcInfo = Krate::Plugins::ModRingIndicator::ArcInfo;
@@ -386,7 +399,7 @@ void Controller::rebuildRingIndicators() {
     // e.g. global dest 4 (All Voice Filter Cutoff) shows on ring indicator 0
     // (which sits on the per-voice filter cutoff knob).
     for (int destIdx = 0; destIdx < kMaxRingIndicators; ++destIdx) {
-        auto* indicator = ringIndicators_[static_cast<size_t>(destIdx)];
+        auto* indicator = window->synth.ringIndicators[static_cast<size_t>(destIdx)].get();
         if (!indicator) continue;
 
         auto indicatorParamId = kVoiceDestParamIds[static_cast<size_t>(destIdx)];

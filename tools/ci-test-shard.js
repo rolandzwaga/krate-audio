@@ -325,7 +325,8 @@ const property = (s) => annotation(s).replace(/:/g, '%3A').replace(/,/g, '%2C');
                 caseFileError = `${u.suite}: the case file named ${u.cases.length} case(s), Catch2 read back ${back === null ? 'an error' : back.length}`;
             }
         } else {
-            argv = [kFilter, '--skip-benchmarks', '--order', 'decl'];
+            // --durations yes: a green log names its cases too.
+            argv = [kFilter, '--skip-benchmarks', '--order', 'decl', '--durations', 'yes'];
             // A whole suite with no [long] cases holds zero cases; so can a Catch2 slice of a small set.
             if (longLane || u.k > 1) argv.push('--allow-running-no-tests');
             if (u.k > 1) argv.push('--shard-count', String(u.k), '--shard-index', String(u.idx));

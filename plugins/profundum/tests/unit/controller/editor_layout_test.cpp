@@ -993,17 +993,27 @@ TEST_CASE("Profundum_Editor_PageSwitch", "[profundum][ui]") {
         }
     }
 
-    // Close / reopen within the session: Advanced and SETTINGS are still selected.
+    // Close / reopen within the session: Advanced and SETTINGS are still selected. In a presentation build a new editor
+    // starts on MAIN / SECTIONS instead (specs/krate-demo-phase11 DS7).
     {
         HeadlessEditor ed(cp.cf.controller.get());
         REQUIRE(ed.frame() != nullptr);
         const PageSurface s = collectPageSurface(ed.frame());
         REQUIRE(s.pageStrips.size() == 1u);
         REQUIRE(s.tabStrips.size() == 1u);
+#if KRATE_PRESENTATION_API
+        CHECK(ctl.activePage() == 0);
+        CHECK(ctl.activeTab() == 0);
+        CHECK(onlyVisible(s.pages, 0u));  // MAIN visible, ADVANCED hidden
+        CHECK(onlyVisible(s.tabs, 0u));
+        CHECK(s.pageStrips[0]->getSelectedSegment() == 0u);
+        CHECK(s.tabStrips[0]->getSelectedSegment() == 0u);
+#else
         CHECK(onlyVisible(s.pages, 1u));
         CHECK(onlyVisible(s.tabs, 2u));
         CHECK(s.pageStrips[0]->getSelectedSegment() == 1u);
         CHECK(s.tabStrips[0]->getSelectedSegment() == 2u);
+#endif
         s.pageStrips[0]->setSelectedSegment(0u);
         s.pageStrips[0]->valueChanged();
         CHECK(onlyVisible(s.pages, 0u));
@@ -1050,8 +1060,8 @@ TEST_CASE("Profundum_UiLayout", "[profundum][ui]") {
         const double frameH = kDesignedHeight * zoom;
 
         for (const ShowState& state : kStates) {
-            ctl.setActivePage(state.page);
-            ctl.setActiveTab(state.tab);
+            ctl.setActivePage(ed.editor(), state.page);
+            ctl.setActiveTab(ed.editor(), state.tab);
             panel->showSessionState();
             const std::vector<BuiltView> tree = builtTree(ed.frame());
             const std::string where =

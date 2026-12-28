@@ -15,7 +15,7 @@
 # (C2855) and silently unused by GCC, so those files keep the plain path.
 #
 # Usage: krate_test_pch(<test target>) AFTER every set_source_files_properties()
-# call for that target's sources. A no-op unless KRATE_TEST_PCH is ON.
+# call for that target's sources. With KRATE_TEST_PCH OFF, MSVC only gets Catch2 as the first header.
 #
 # ON by default (2026-12-16): every local preset and every CI leg builds tests
 # with it. Only a clang-tidy tree turns it OFF (the windows-ninja preset), since
@@ -27,6 +27,11 @@ option(KRATE_TEST_PCH "Precompile Catch2 + the standard library for every test e
 
 function(krate_test_pch target)
     if(NOT KRATE_TEST_PCH)
+        # The PCH puts Catch2 before every other header. Keep that order without it: vstguibase.h switches C4388 on for
+        # all code after it, and Catch2's comparison templates then warn for each size compared with a literal.
+        if(MSVC)
+            target_compile_options(${target} PRIVATE "$<$<COMPILE_LANGUAGE:CXX>:/FIcatch2/catch_test_macros.hpp>")
+        endif()
         return()
     endif()
     target_precompile_headers(${target} PRIVATE

@@ -1,0 +1,19 @@
+{
+  "$target": "response",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "id": 6,
+  "result": {
+    "sampleRate": 48000,
+    "blockSize": 256,
+    "channels": "stereo",
+    "tempo": 120,
+    "timeSignature": { "numerator": 4, "denominator": 4 },
+    "pacing": "realtime",
+    "wavRingBlocks": 375,
+    "mirrorCapacity": 4096,
+    "tailBlocks": 2,
+    "maxPointsPerBlock": 32,
+    "maxEventsPerBlock": 512
+  }
+}

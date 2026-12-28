@@ -21,6 +21,7 @@
 #include "vstgui/uidescription/uiattributes.h"
 
 #include "update/update_checker.h"
+#include "view_slot.h"
 
 #include "public.sdk/source/common/openurl.h"
 
@@ -59,6 +60,10 @@ public:
     void stopPolling() {
         pollTimer_ = nullptr;
     }
+
+    /// What the timer does every 500 ms; a test has no run loop.
+    void pollForTest() { onPollTimer(); }
+    [[nodiscard]] bool isPollingForTest() const { return pollTimer_ != nullptr; }
 
     // =========================================================================
     // CView overrides
@@ -426,15 +431,15 @@ private:
 // ==============================================================================
 // "UpdateBanner", "CheckForUpdatesButton" and "VersionLabel". Call it from
 // createCustomView before the plugin's own views; it returns nullptr for any
-// other name. `bannerView` receives the banner so didOpen / willClose can start
-// and stop its polling. tools/lint-plugin-editor-baseline.js requires every
-// plugin to call it and to place all three views in editor.uidesc.
+// other name. `bannerSlot` is `windows_.banner(editor)`: EditorWindows polls the
+// banner while its window is open. tools/lint-plugin-editor-baseline.js requires
+// every plugin to call it and to place all three views in editor.uidesc.
 // ==============================================================================
 
 inline VSTGUI::CView* createSharedEditorView(VSTGUI::UTF8StringPtr name,
                                              const VSTGUI::UIAttributes& attributes,
                                              UpdateChecker* checker, const char* version,
-                                             UpdateBannerView*& bannerView) {
+                                             ViewSlot<UpdateBannerView>& bannerSlot) {
     if (name == nullptr)
         return nullptr;
     const std::string_view viewName(name);
@@ -448,8 +453,9 @@ inline VSTGUI::CView* createSharedEditorView(VSTGUI::UTF8StringPtr name,
     const VSTGUI::CRect rect(origin.x, origin.y, origin.x + size.x, origin.y + size.y);
 
     if (viewName == "UpdateBanner") {
-        bannerView = new UpdateBannerView(rect, checker);
-        return bannerView;
+        auto* const banner = new UpdateBannerView(rect, checker);
+        bannerSlot = banner;
+        return banner;
     }
     if (viewName == "CheckForUpdatesButton")
         return new CheckForUpdatesButton(rect, checker);

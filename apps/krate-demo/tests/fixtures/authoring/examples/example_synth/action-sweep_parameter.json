@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "example_synth",
+  "pluginVersion": "1.2.0.0",
+  "title": "Sweep the cutoff",
+  "targetDurationMs": 6500,
+  "segments": [
+    {
+      "id": "sweep",
+      "title": "Cutoff sweep",
+      "purpose": "Sweep the cutoff up and down twice under a held chord.",
+      "documentationReferences": [{ "catalog": "hint.filter_sweep" }],
+      "startTimeMs": 0,
+      "actions": [
+        { "type": "midi", "action": "play_chord", "notes": [48, 55, 60], "velocity": 90, "durationMs": 4000 },
+        { "type": "sweep_parameter", "parameterId": "filter.cutoff", "from": 0.2, "to": 0.8, "durationMs": 4000, "halfCycles": 4 },
+        { "type": "wait", "durationMs": 6500 }
+      ],
+      "narrationSegmentId": "sweep_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "sweep_voice",
+      "demoSegmentId": "sweep",
+      "text": "A sweep of the cutoff opens and closes the chord twice.",
+      "estimatedDurationMs": 4000,
+      "references": [{ "catalog": "filter.cutoff" }, { "manual": "filter" }]
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+[INFO] Using clang-tidy: C:\Program Files\LLVM\bin\clang-tidy.exe
+[INFO] Parallel jobs: 4
+[INFO] Using compile_commands.json from: build/windows-ninja
+[tidy-changed] base 7c92c2aeec4136b05fb9b148c6cefb29d1102e47: 45 changed source file(s) under plugins/seraphis/src, plugins/seraphis/tests -> 28 TU(s)
+[tidy-changed]   plugins/seraphis/src/controller/controller.cpp  (changed)
+[tidy-changed]   plugins/seraphis/src/controller/presentation_operations.cpp  (changed)
+[tidy-changed]   plugins/seraphis/src/controller/presentation_schema.cpp  (includes changed plugins/seraphis/src/controller/presentation_parameter_texts.h)
+[tidy-changed]   plugins/seraphis/src/controller/presentation_provider.cpp  (changed)
+[tidy-changed]   plugins/seraphis/src/controller/presentation_service.cpp  (changed)
+[tidy-changed]   plugins/seraphis/src/controller/presentation_test_seams.cpp  (changed)
+[tidy-changed]   plugins/seraphis/src/ui/presentation_bindings.cpp  (changed)
+[tidy-changed]   plugins/seraphis/src/ui/presentation_editor.cpp  (changed)
+[tidy-changed]   plugins/seraphis/src/ui/presentation_menus.cpp  (changed)
+[tidy-changed]   plugins/seraphis/src/ui/presentation_overlays.cpp  (changed)
+[tidy-changed]   plugins/seraphis/tests/unit/controller/custom_view_test.cpp  (changed)
+[tidy-changed]   plugins/seraphis/tests/unit/presentation/presentation_conformance_checks.cpp  (changed)
+[tidy-changed]   plugins/seraphis/tests/unit/presentation/presentation_errors_test.cpp  (changed)
+[tidy-changed]   plugins/seraphis/tests/unit/presentation/presentation_highlight_test.cpp  (changed)
+[tidy-changed]   plugins/seraphis/tests/unit/presentation/presentation_lifecycle_test.cpp  (changed)
+[tidy-changed]   plugins/seraphis/tests/unit/presentation/presentation_menus_test.cpp  (changed)
+[tidy-changed]   plugins/seraphis/tests/unit/presentation/presentation_oracle.cpp  (changed)
+[tidy-changed]   plugins/seraphis/tests/unit/presentation/presentation_panel_test.cpp  (changed)
+[tidy-changed]   plugins/seraphis/tests/unit/presentation/presentation_popup_test.cpp  (changed)
+[tidy-changed]   plugins/seraphis/tests/unit/presentation/presentation_schema_test.cpp  (changed)
+[tidy-changed]   plugins/seraphis/tests/unit/presentation/presentation_session.cpp  (changed)
+[tidy-changed]   plugins/seraphis/tests/unit/presentation/presentation_state_test.cpp  (changed)
+[tidy-changed]   plugins/seraphis/tests/unit/presentation/presentation_tabs_test.cpp  (changed)
+[tidy-changed]   plugins/seraphis/tests/unit/presentation/presentation_test_access.cpp  (changed)
+[tidy-changed]   plugins/seraphis/tests/unit/presentation/presentation_test_window.cpp  (changed)
+[tidy-changed]   plugins/seraphis/tests/unit/presentation/presentation_threads_test.cpp  (changed)
+[tidy-changed]   plugins/seraphis/tests/unit/presentation/presentation_tooltip_test.cpp  (changed)
+[tidy-changed]   plugins/seraphis/tests/unit/presentation/presentation_two_editors_test.cpp  (changed)
+[INFO] Found 28 source files to analyze
+[1/28] plugins/seraphis/src/controller/presentation_schema.cpp[2/28] plugins/seraphis/src/controller/presentation_operations.cpp[3/28] plugins/seraphis/src/controller/presentation_provider.cpp[4/28] plugins/seraphis/src/controller/controller.cpp[5/28] plugins/seraphis/src/controller/presentation_service.cpp[6/28] plugins/seraphis/src/controller/presentation_test_seams.cpp[7/28] plugins/seraphis/src/ui/presentation_bindings.cpp[8/28] plugins/seraphis/src/ui/presentation_menus.cpp[9/28] plugins/seraphis/src/ui/presentation_overlays.cpp[10/28] plugins/seraphis/src/ui/presentation_editor.cpp[11/28] plugins/seraphis/tests/unit/presentation/presentation_conformance_checks.cpp[12/28] plugins/seraphis/tests/unit/presentation/presentation_highlight_test.cpp[13/28] plugins/seraphis/tests/unit/presentation/presentation_errors_test.cpp[14/28] plugins/seraphis/tests/unit/controller/custom_view_test.cpp[15/28] plugins/seraphis/tests/unit/presentation/presentation_lifecycle_test.cpp[16/28] plugins/seraphis/tests/unit/presentation/presentation_menus_test.cpp[17/28] plugins/seraphis/tests/unit/presentation/presentation_oracle.cpp[18/28] plugins/seraphis/tests/unit/presentation/presentation_panel_test.cpp[19/28] plugins/seraphis/tests/unit/presentation/presentation_popup_test.cpp[20/28] plugins/seraphis/tests/unit/presentation/presentation_session.cpp[21/28] plugins/seraphis/tests/unit/presentation/presentation_state_test.cpp[22/28] plugins/seraphis/tests/unit/presentation/presentation_schema_test.cpp[23/28] plugins/seraphis/tests/unit/presentation/presentation_tabs_test.cpp[24/28] plugins/seraphis/tests/unit/presentation/presentation_test_window.cpp[25/28] plugins/seraphis/tests/unit/presentation/presentation_test_access.cpp[26/28] plugins/seraphis/tests/unit/presentation/presentation_threads_test.cpp[27/28] plugins/seraphis/tests/unit/presentation/presentation_tooltip_test.cpp[28/28] plugins/seraphis/tests/unit/presentation/presentation_two_editors_test.cpp
+
+============================================================
+[INFO] Clang-Tidy Analysis Complete
+  Files analyzed: 28
+[OK]   Errors: 0
+[OK]   Warnings: 0
+============================================================

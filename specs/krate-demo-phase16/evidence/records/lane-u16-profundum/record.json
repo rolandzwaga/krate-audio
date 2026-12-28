@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "lane": "u16",
+  "plugin": "profundum",
+  "head": "9dcc58d6e964915165770ad6bf624ec4a20cc0e5",
+  "videoSha256": "d3d57ebe7d4cdcb651e4b5eb399130f70174a2551a4e858936d874c2260f9e1d",
+  "questions": [
+    "Would someone who does not know the plugin understand what is shown?",
+    "Is everything that is said about the plugin correct?",
+    "Do picture and sound show what the voice is talking about at that moment?",
+    "Is the plugin's own interface clearly visible, and its sound clearly audible?",
+    "Are the voice and the subtitles easy to follow?",
+    "Do you accept this as the first prototype's demonstration?"
+  ],
+  "answers": [
+    "yes",
+    "yes",
+    "yes",
+    "yes",
+    "yes",
+    "yes"
+  ],
+  "pass": true,
+  "keptCopy": {
+    "files": 51,
+    "bytes": 97367821,
+    "checkedAt": "2026-12-26T11:13:47.338Z"
+  }
+}

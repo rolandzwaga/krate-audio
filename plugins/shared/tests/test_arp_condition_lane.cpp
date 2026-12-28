@@ -18,7 +18,7 @@ using namespace VSTGUI;
 using Catch::Approx;
 
 // Helper: create a default 500x44 ArpConditionLane
-static ArpConditionLane* makeConditionLane(int numSteps = 8) {
+ArpConditionLane* makeConditionLane(int numSteps = 8) {
     auto* lane = new ArpConditionLane(CRect(0, 0, 500, 63), nullptr, -1);
     lane->setNumSteps(numSteps);
     return lane;

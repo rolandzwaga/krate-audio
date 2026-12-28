@@ -31,6 +31,9 @@
 // doc / spec / workflow text), EVERY build, configure, kit generator, render, pluginval and test run is blocked. The
 // one exception: a test run when a changed doc file is read by a test (its name appears under a tests/ directory),
 // e.g. a MANUAL.md edit checked by test_docs_match_engine.cpp; its build is still blocked (the exe needs none).
+// The second exception (user, 2026-12-26): a command whose only test runs are "node --test" on named
+// specs/**/*.test.mjs files, when an .mjs file under specs/ changed. Those evidence scripts are code, although specs/
+// counts as doc, and Krate Demo's Phase 17 could not run the tests of the helper scripts it had just written.
 // A static_assert / #include change may build (only a compiler can check it) but runs no heavy test.
 // A docs-only commit on top of a code commit: a clean tree's change set reaches back to that code commit, and a build
 // is blocked only when every target it names already has an output newer than that commit (it would rebuild nothing).
@@ -338,6 +341,21 @@ function testRun(line) {
     return null;
 }
 
+const SPEC_SCRIPT = /^specs\/.+\.mjs$/;
+
+// True when every test run of `cmd` is "node --test" on named specs/**/*.test.mjs files and nothing else, and an .mjs file
+// under specs/ is among the changed `files`.
+function specScriptTests(cmd, files) {
+    const lines = cmd.split(/\r?\n/);
+    if (!files.some((f) => SPEC_SCRIPT.test(f)) || lines.some((l) => heavyRun(l) || buildStep(l))) return false;
+    const runs = lines.map(testRun).filter(Boolean);
+    if (runs.length === 0 || runs.some((r) => r !== 'node --test')) return false;
+    return [...cmd.matchAll(/\bnode\s+--test\b([^\r\n;&|<>#]*)/g)].every(([, args]) => {
+        const operands = args.trim().split(/\s+/).filter((a) => a && !a.startsWith('--'));
+        return operands.length > 0 && operands.every((a) => /^["']?(?:[^\s"']*\/)?specs\/[^\s"']+\.test\.mjs["']?$/.test(a) && !a.includes('..'));
+    });
+}
+
 // A test-side file: anything under a tests/ or test/ directory (test TUs, their CMakeLists, test helpers).
 const TEST_PATH = /(^|\/)tests?\//;
 
@@ -405,6 +423,7 @@ function blocksNoExec(cmd, cwd) {
     }
     if (cs.level === 0) {
         if (build) return { heavy: build, repo, files: cs.files, nothing: true };
+        if (specScriptTests(cmd, cs.files)) return null;
         if ((test || heavy) && !cs.readers) return { heavy: test || heavy, repo, files: cs.files, nothing: true };
     }
     // HEAD only adds docs or comments on top of the newest code commit: a build is needed only if that code was never
@@ -553,6 +572,27 @@ function selfTestNoExec() {
     for (const c of notBuilds) if (buildStep(c)) { failed++; console.log(`FAIL (seen as build): ${c}`); }
     for (const c of tests) if (!testRun(c)) { failed++; console.log(`FAIL (test run not seen): ${c}`); }
     for (const c of notTests) if (testRun(c)) { failed++; console.log(`FAIL (seen as test run): ${c}`); }
+    // node --test on the scripts under specs/: allowed alone, and only when such a script changed.
+    const script = ['specs/krate-demo-phase17/evidence/test-profile.mjs', 'specs/krate-demo-phase17/spec.md'];
+    const T1 = 'node --test specs/krate-demo-phase17/evidence/test-profile.test.mjs';
+    const specCases = [
+        [T1, script, true],
+        [`cd /f/projects/iterum && ${T1} specs/x/evidence/b.test.mjs > f:/tmp/t.log 2>&1; tail -3 f:/tmp/t.log`, script, true],
+        ['node --test --test-reporter=tap "F:/projects/iterum/specs/x/evidence/*.test.mjs"', script, true],
+        [T1, ['specs/krate-demo-phase17/spec.md'], false],                  // only documents changed
+        [T1, ['.claude/workflows/x.mjs'], false],                           // no script under specs/
+        ['node --test', script, false],                                     // no file named: everything
+        ['node --test tools/site/tests/', script, false],
+        ['node --test specs/../apps/krate-demo/contracts/a.test.mjs', script, false],
+        [`${T1} apps/krate-demo/contracts/demo-file/a.test.mjs`, script, false],
+        [`${T1} && node --test tools/hooks/tests/`, script, false],
+        [`${T1} && node tools/run-gate.js --filter '~[long]' shared_tests`, script, false],
+        [`${T1}\nbuild/x/bin/Release/shared_tests.exe "A case"`, script, false],
+        [`cmake --build build --target shared_tests && ${T1}`, script, false],
+        [`${T1}\nnode tools/run-cpu-tests.js shared_tests`, script, false],
+        ['git status', script, false],
+    ];
+    for (const [c, files, want] of specCases) if (specScriptTests(c, files) !== want) { failed++; console.log(`FAIL (spec script tests, want ${want}): ${c}`); }
     // A clean tree whose HEAD adds only docs on top of a code commit: which targets a build names, and whether their
     // outputs are already newer than that commit (2026-11-29: a docs commit blocked the build of an unbuilt fix).
     const targetCases = [
@@ -577,7 +617,7 @@ function selfTestNoExec() {
     ];
     for (const [mt, t, want] of currentCases) if (artifactsCurrent(mt, t) !== want) { failed++; console.log(`FAIL (current ${JSON.stringify(mt)} vs ${t}, want ${want})`); }
     const n = heavy.length + light.length + nonExec.length + exec.length + 1 + whole.length + notWhole.length + testPaths.length + prodPaths.length
-        + levels.length + docFiles.length + cmakeLevels.length + builds.length + notBuilds.length + tests.length + notTests.length + targetCases.length + currentCases.length;
+        + levels.length + docFiles.length + cmakeLevels.length + builds.length + notBuilds.length + tests.length + notTests.length + targetCases.length + currentCases.length + specCases.length;
     console.log(failed ? `guard-test-scope no-exec self-test: ${failed} FAILED` : `guard-test-scope no-exec self-test: ${n} cases OK`);
     return failed;
 }

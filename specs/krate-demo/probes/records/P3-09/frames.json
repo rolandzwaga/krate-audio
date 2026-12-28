@@ -1,0 +1,339 @@
+{
+  "entry": "P3-09",
+  "subject": "ddagrab frames (FR-064)",
+  "ffmpegVersionLine": "ffmpeg version 9.1-full_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers",
+  "outputIdx": 0,
+  "judgement": "specs/krate-demo/probes/records/P3-09/judgement.md",
+  "desktopCheck": {
+    "region": {
+      "x": 9,
+      "y": 38,
+      "w": 600,
+      "h": 400
+    },
+    "frame": {
+      "args": "ffmpeg -nostdin -hide_banner -f lavfi -i ddagrab=output_idx=0:framerate=60:draw_mouse=0 -vf hwdownload,format=bgra -frames:v 6 -update 1 -y F:\\tmp\\krate-demo-phase3\\lane-w\\2026-12-17T01-26-54-775Z\\desktop-check.png",
+      "startedMs": 56949.399,
+      "endedMs": 58369.641,
+      "exitCode": 0,
+      "killed": false,
+      "spawnError": null,
+      "written": true,
+      "bytes": 5222680,
+      "sha256": "e6d9db9871ac025ebf0df95a14b9184995ce682482d35ba0163fd79f34443dd7",
+      "size": {
+        "width": 2560,
+        "height": 1600
+      },
+      "stderrTail": "Input #0, lavfi, from 'ddagrab=output_idx=0:framerate=60:draw_mouse=0':\r\n  Duration: N/A, start: 0.000000, bitrate: N/A\r\n  Stream #0:0: Video: wrapped_avframe, d3d11, 2560x1600 [SAR 1:1 DAR 8:5], 60 fps, 60 tbr, 1000k tbn\r\nStream mapping:\r\n  Stream #0:0 -> #0:0 (wrapped_avframe (native) -> png (native))\r\nOutput #0, image2, to 'F:\\tmp\\krate-demo-phase3\\lane-w\\2026-12-17T01-26-54-775Z\\desktop-check.png':\r\n  Metadata:\r\n    encoder         : Lavf63.16.100\r\n  Stream #0:0: Video: png, rgba(pc, gbr/bt709/iec61966-2-1, progressive), 2560x1600 [SAR 1:1 DAR 8:5], q=2-31, 200 kb/s, 60 fps, 60 tbn\r\n    Metadata:\r\n      encoder         : Lavc63.24.100 png\r\nframe=    0 fps=0.0 q=0.0 size=       0KiB time=N/A bitrate=N/A speed=N/A elapsed=0:00:00.51    \rframe=    2 fps=2.0 q=-0.0 size=N/A time=N/A bitrate=N/A speed=N/A elapsed=0:00:01.02    \r[out#0/image2 @ 00000178db6033c0] video:30602KiB audio:0KiB subtitle:0KiB other streams:0KiB global headers:0KiB muxing overhead: unknown\r\nframe=    6 fps=5.2 q=-0.0 Lsize=N/A time=00:00:00.10 bitrate=N/A speed=0.0873x elapsed=0:00:01.14    \r\n"
+    }
+  },
+  "frames": [
+    {
+      "file": "specs/krate-demo/probes/records/P3-09/frames/a-popup-cropped.png",
+      "kind": "cropped",
+      "outputIdx": 0,
+      "region": {
+        "x": 9,
+        "y": 38,
+        "w": 600,
+        "h": 400
+      },
+      "realisation": "a",
+      "subject": "native COptionMenu (TrackPopupMenu) (probe.native_popup) open",
+      "bundle": "build/krate-demo-probes/VST3/Release/KrateDemoFixtureProbe.vst3",
+      "args": "ffmpeg -nostdin -hide_banner -f lavfi -i ddagrab=output_idx=0:framerate=60:draw_mouse=0:video_size=600x400:offset_x=9:offset_y=38 -vf hwdownload,format=bgra -frames:v 6 -update 1 -y F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\P3-09\\frames\\a-popup-cropped.png",
+      "startedMs": 60026.733,
+      "endedMs": 60444.774,
+      "exitCode": 0,
+      "killed": false,
+      "spawnError": null,
+      "written": true,
+      "bytes": 11543,
+      "sha256": "6725281a137ab2234b4c75f2ce51b8c07ff87a370b5b9764b75b13b6b56de40d",
+      "size": {
+        "width": 600,
+        "height": 400
+      },
+      "stderrTail": "Input #0, lavfi, from 'ddagrab=output_idx=0:framerate=60:draw_mouse=0:video_size=600x400:offset_x=9:offset_y=38':\r\n  Duration: N/A, start: 0.000000, bitrate: N/A\r\n  Stream #0:0: Video: wrapped_avframe, d3d11, 600x400 [SAR 1:1 DAR 3:2], 60 fps, 60 tbr, 1000k tbn\r\nStream mapping:\r\n  Stream #0:0 -> #0:0 (wrapped_avframe (native) -> png (native))\r\nOutput #0, image2, to 'F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\P3-09\\frames\\a-popup-cropped.png':\r\n  Metadata:\r\n    encoder         : Lavf63.16.100\r\n  Stream #0:0: Video: png, rgba(pc, gbr/bt709/iec61966-2-1, progressive), 600x400 [SAR 1:1 DAR 3:2], q=2-31, 200 kb/s, 60 fps, 60 tbn\r\n    Metadata:\r\n      encoder         : Lavc63.24.100 png\r\n[out#0/image2 @ 000001c4dddafa80] video:68KiB audio:0KiB subtitle:0KiB other streams:0KiB global headers:0KiB muxing overhead: unknown\r\nframe=    6 fps=0.0 q=-0.0 Lsize=N/A time=00:00:00.10 bitrate=N/A speed=0.535x elapsed=0:00:00.18    \r\n"
+    },
+    {
+      "file": "specs/krate-demo/probes/records/P3-09/frames/a-popup-whole.png",
+      "kind": "whole",
+      "outputIdx": 0,
+      "region": null,
+      "realisation": "a",
+      "subject": "native COptionMenu (TrackPopupMenu) (probe.native_popup) open",
+      "bundle": "build/krate-demo-probes/VST3/Release/KrateDemoFixtureProbe.vst3",
+      "args": "ffmpeg -nostdin -hide_banner -f lavfi -i ddagrab=output_idx=0:framerate=60:draw_mouse=0 -vf hwdownload,format=bgra -frames:v 6 -update 1 -y F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\P3-09\\frames\\a-popup-whole.png",
+      "startedMs": 60445.43,
+      "endedMs": 61906.25,
+      "exitCode": 0,
+      "killed": false,
+      "spawnError": null,
+      "written": true,
+      "bytes": 5225944,
+      "sha256": "f25a13fa48b6273d6b040fb8b489df8f4b9e264cb30444c31168e3def9202580",
+      "size": {
+        "width": 2560,
+        "height": 1600
+      },
+      "stderrTail": "Input #0, lavfi, from 'ddagrab=output_idx=0:framerate=60:draw_mouse=0':\r\n  Duration: N/A, start: 0.000000, bitrate: N/A\r\n  Stream #0:0: Video: wrapped_avframe, d3d11, 2560x1600 [SAR 1:1 DAR 8:5], 60 fps, 60 tbr, 1000k tbn\r\nStream mapping:\r\n  Stream #0:0 -> #0:0 (wrapped_avframe (native) -> png (native))\r\nOutput #0, image2, to 'F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\P3-09\\frames\\a-popup-whole.png':\r\n  Metadata:\r\n    encoder         : Lavf63.16.100\r\n  Stream #0:0: Video: png, rgba(pc, gbr/bt709/iec61966-2-1, progressive), 2560x1600 [SAR 1:1 DAR 8:5], q=2-31, 200 kb/s, 60 fps, 60 tbn\r\n    Metadata:\r\n      encoder         : Lavc63.24.100 png\r\nframe=    0 fps=0.0 q=0.0 size=       0KiB time=N/A bitrate=N/A dup=2 drop=0 speed=N/A elapsed=0:00:00.51    \rframe=    2 fps=2.0 q=-0.0 size=N/A time=N/A bitrate=N/A dup=2 drop=0 speed=N/A elapsed=0:00:01.02    \r[out#0/image2 @ 00000159072edb00] video:30621KiB audio:0KiB subtitle:0KiB other streams:0KiB global headers:0KiB muxing overhead: unknown\r\nframe=    6 fps=5.0 q=-0.0 Lsize=N/A time=00:00:00.10 bitrate=N/A dup=2 drop=0 speed=0.0834x elapsed=0:00:01.19    \r\n"
+    },
+    {
+      "file": "specs/krate-demo/probes/records/P3-09/frames/b-popup-cropped.png",
+      "kind": "cropped",
+      "outputIdx": 0,
+      "region": {
+        "x": 9,
+        "y": 38,
+        "w": 600,
+        "h": 400
+      },
+      "realisation": "b",
+      "subject": "generic in-frame menu (setupGenericOptionMenu) (probe.generic_popup) open",
+      "bundle": "build/krate-demo-probes/VST3/Release/KrateDemoFixtureProbe.vst3",
+      "args": "ffmpeg -nostdin -hide_banner -f lavfi -i ddagrab=output_idx=0:framerate=60:draw_mouse=0:video_size=600x400:offset_x=9:offset_y=38 -vf hwdownload,format=bgra -frames:v 6 -update 1 -y F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\P3-09\\frames\\b-popup-cropped.png",
+      "startedMs": 65852.146,
+      "endedMs": 66255.515,
+      "exitCode": 0,
+      "killed": false,
+      "spawnError": null,
+      "written": true,
+      "bytes": 10829,
+      "sha256": "4ab38b3c6f819f7a2b7e817d2bda65b026357e33ab9ff0d467c3d372d8e1ff8a",
+      "size": {
+        "width": 600,
+        "height": 400
+      },
+      "stderrTail": "Input #0, lavfi, from 'ddagrab=output_idx=0:framerate=60:draw_mouse=0:video_size=600x400:offset_x=9:offset_y=38':\r\n  Duration: N/A, start: 0.000001, bitrate: N/A\r\n  Stream #0:0: Video: wrapped_avframe, d3d11, 600x400 [SAR 1:1 DAR 3:2], 60 fps, 60 tbr, 1000k tbn, start 0.000001\r\nStream mapping:\r\n  Stream #0:0 -> #0:0 (wrapped_avframe (native) -> png (native))\r\nOutput #0, image2, to 'F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\P3-09\\frames\\b-popup-cropped.png':\r\n  Metadata:\r\n    encoder         : Lavf63.16.100\r\n  Stream #0:0: Video: png, rgba(pc, gbr/bt709/iec61966-2-1, progressive), 600x400 [SAR 1:1 DAR 3:2], q=2-31, 200 kb/s, 60 fps, 60 tbn\r\n    Metadata:\r\n      encoder         : Lavc63.24.100 png\r\n[out#0/image2 @ 0000022aa3228c40] video:63KiB audio:0KiB subtitle:0KiB other streams:0KiB global headers:0KiB muxing overhead: unknown\r\nframe=    6 fps=0.0 q=-0.0 Lsize=N/A time=00:00:00.10 bitrate=N/A speed=0.494x elapsed=0:00:00.20    \r\n"
+    },
+    {
+      "file": "specs/krate-demo/probes/records/P3-09/frames/b-popup-whole.png",
+      "kind": "whole",
+      "outputIdx": 0,
+      "region": null,
+      "realisation": "b",
+      "subject": "generic in-frame menu (setupGenericOptionMenu) (probe.generic_popup) open",
+      "bundle": "build/krate-demo-probes/VST3/Release/KrateDemoFixtureProbe.vst3",
+      "args": "ffmpeg -nostdin -hide_banner -f lavfi -i ddagrab=output_idx=0:framerate=60:draw_mouse=0 -vf hwdownload,format=bgra -frames:v 6 -update 1 -y F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\P3-09\\frames\\b-popup-whole.png",
+      "startedMs": 66255.879,
+      "endedMs": 67645.443,
+      "exitCode": 0,
+      "killed": false,
+      "spawnError": null,
+      "written": true,
+      "bytes": 5225342,
+      "sha256": "e088c8b68e3ffecd5f5bb83a5ff8d1056a96a17607ec6ec074cd5b69391938c3",
+      "size": {
+        "width": 2560,
+        "height": 1600
+      },
+      "stderrTail": "Input #0, lavfi, from 'ddagrab=output_idx=0:framerate=60:draw_mouse=0':\r\n  Duration: N/A, start: 0.000000, bitrate: N/A\r\n  Stream #0:0: Video: wrapped_avframe, d3d11, 2560x1600 [SAR 1:1 DAR 8:5], 60 fps, 60 tbr, 1000k tbn\r\nStream mapping:\r\n  Stream #0:0 -> #0:0 (wrapped_avframe (native) -> png (native))\r\nOutput #0, image2, to 'F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\P3-09\\frames\\b-popup-whole.png':\r\n  Metadata:\r\n    encoder         : Lavf63.16.100\r\n  Stream #0:0: Video: png, rgba(pc, gbr/bt709/iec61966-2-1, progressive), 2560x1600 [SAR 1:1 DAR 8:5], q=2-31, 200 kb/s, 60 fps, 60 tbn\r\n    Metadata:\r\n      encoder         : Lavc63.24.100 png\r\nframe=    0 fps=0.0 q=0.0 size=       0KiB time=N/A bitrate=N/A dup=2 drop=0 speed=N/A elapsed=0:00:00.51    \rframe=    1 fps=1.0 q=-0.0 size=N/A time=N/A bitrate=N/A dup=2 drop=0 speed=N/A elapsed=0:00:01.02    \r[out#0/image2 @ 000002d7bf326b40] video:30617KiB audio:0KiB subtitle:0KiB other streams:0KiB global headers:0KiB muxing overhead: unknown\r\nframe=    6 fps=5.2 q=-0.0 Lsize=N/A time=00:00:00.10 bitrate=N/A dup=2 drop=0 speed=0.0869x elapsed=0:00:01.15    \r\n"
+    },
+    {
+      "file": "specs/krate-demo/probes/records/P3-09/frames/c-popup-cropped.png",
+      "kind": "cropped",
+      "outputIdx": 0,
+      "region": {
+        "x": 9,
+        "y": 38,
+        "w": 600,
+        "h": 400
+      },
+      "realisation": "c",
+      "subject": "the fixture's in-frame overlay popup (controls.mode_popup) open",
+      "bundle": "build/krate-demo-probes/VST3/Release/KrateDemoFixtureProbe.vst3",
+      "args": "ffmpeg -nostdin -hide_banner -f lavfi -i ddagrab=output_idx=0:framerate=60:draw_mouse=0:video_size=600x400:offset_x=9:offset_y=38 -vf hwdownload,format=bgra -frames:v 6 -update 1 -y F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\P3-09\\frames\\c-popup-cropped.png",
+      "startedMs": 71565.047,
+      "endedMs": 71952.802,
+      "exitCode": 0,
+      "killed": false,
+      "spawnError": null,
+      "written": true,
+      "bytes": 9184,
+      "sha256": "bd437441aeaafd99addd1f18b529a789b2956042c3c091aa5398ccd15fa31f22",
+      "size": {
+        "width": 600,
+        "height": 400
+      },
+      "stderrTail": "Input #0, lavfi, from 'ddagrab=output_idx=0:framerate=60:draw_mouse=0:video_size=600x400:offset_x=9:offset_y=38':\r\n  Duration: N/A, start: 0.000000, bitrate: N/A\r\n  Stream #0:0: Video: wrapped_avframe, d3d11, 600x400 [SAR 1:1 DAR 3:2], 60 fps, 60 tbr, 1000k tbn\r\nStream mapping:\r\n  Stream #0:0 -> #0:0 (wrapped_avframe (native) -> png (native))\r\nOutput #0, image2, to 'F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\P3-09\\frames\\c-popup-cropped.png':\r\n  Metadata:\r\n    encoder         : Lavf63.16.100\r\n  Stream #0:0: Video: png, rgba(pc, gbr/bt709/iec61966-2-1, progressive), 600x400 [SAR 1:1 DAR 3:2], q=2-31, 200 kb/s, 60 fps, 60 tbn\r\n    Metadata:\r\n      encoder         : Lavc63.24.100 png\r\n[out#0/image2 @ 0000011aee698700] video:54KiB audio:0KiB subtitle:0KiB other streams:0KiB global headers:0KiB muxing overhead: unknown\r\nframe=    6 fps=0.0 q=-0.0 Lsize=N/A time=00:00:00.10 bitrate=N/A speed=0.654x elapsed=0:00:00.15    \r\n"
+    },
+    {
+      "file": "specs/krate-demo/probes/records/P3-09/frames/c-popup-whole.png",
+      "kind": "whole",
+      "outputIdx": 0,
+      "region": null,
+      "realisation": "c",
+      "subject": "the fixture's in-frame overlay popup (controls.mode_popup) open",
+      "bundle": "build/krate-demo-probes/VST3/Release/KrateDemoFixtureProbe.vst3",
+      "args": "ffmpeg -nostdin -hide_banner -f lavfi -i ddagrab=output_idx=0:framerate=60:draw_mouse=0 -vf hwdownload,format=bgra -frames:v 6 -update 1 -y F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\P3-09\\frames\\c-popup-whole.png",
+      "startedMs": 71953.452,
+      "endedMs": 73417.449,
+      "exitCode": 0,
+      "killed": false,
+      "spawnError": null,
+      "written": true,
+      "bytes": 5223561,
+      "sha256": "60d92db75243c935f22f9d008f6c67f87ce90b7543c1db14ff4bd71af3bedb43",
+      "size": {
+        "width": 2560,
+        "height": 1600
+      },
+      "stderrTail": "Input #0, lavfi, from 'ddagrab=output_idx=0:framerate=60:draw_mouse=0':\r\n  Duration: N/A, start: 0.000001, bitrate: N/A\r\n  Stream #0:0: Video: wrapped_avframe, d3d11, 2560x1600 [SAR 1:1 DAR 8:5], 60 fps, 60 tbr, 1000k tbn, start 0.000001\r\nStream mapping:\r\n  Stream #0:0 -> #0:0 (wrapped_avframe (native) -> png (native))\r\nOutput #0, image2, to 'F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\P3-09\\frames\\c-popup-whole.png':\r\n  Metadata:\r\n    encoder         : Lavf63.16.100\r\n  Stream #0:0: Video: png, rgba(pc, gbr/bt709/iec61966-2-1, progressive), 2560x1600 [SAR 1:1 DAR 8:5], q=2-31, 200 kb/s, 60 fps, 60 tbn\r\n    Metadata:\r\n      encoder         : Lavc63.24.100 png\r\nframe=    0 fps=0.0 q=0.0 size=       0KiB time=N/A bitrate=N/A dup=2 drop=0 speed=N/A elapsed=0:00:00.51    \rframe=    1 fps=1.0 q=-0.0 size=N/A time=N/A bitrate=N/A dup=2 drop=0 speed=N/A elapsed=0:00:01.02    \r[out#0/image2 @ 000001e8b4162500] video:30607KiB audio:0KiB subtitle:0KiB other streams:0KiB global headers:0KiB muxing overhead: unknown\r\nframe=    6 fps=5.1 q=-0.0 Lsize=N/A time=00:00:00.10 bitrate=N/A dup=2 drop=0 speed=0.085x elapsed=0:00:01.17    \r\n"
+    },
+    {
+      "file": "specs/krate-demo/probes/records/P3-09/frames/probe-platform-tooltip-cropped.png",
+      "kind": "cropped",
+      "outputIdx": 0,
+      "region": {
+        "x": 9,
+        "y": 38,
+        "w": 600,
+        "h": 400
+      },
+      "realisation": "platform tooltip",
+      "subject": "platform tooltip (IPlatformFrame::showTooltip) of controls.gain_control",
+      "bundle": "build/krate-demo-probes/VST3/Release/KrateDemoFixtureProbe.vst3",
+      "args": "ffmpeg -nostdin -hide_banner -f lavfi -i ddagrab=output_idx=0:framerate=60:draw_mouse=0:video_size=600x400:offset_x=9:offset_y=38 -vf hwdownload,format=bgra -frames:v 6 -update 1 -y F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\P3-09\\frames\\probe-platform-tooltip-cropped.png",
+      "startedMs": 76787.712,
+      "endedMs": 77180.151,
+      "exitCode": 0,
+      "killed": false,
+      "spawnError": null,
+      "written": true,
+      "bytes": 8784,
+      "sha256": "25554ee5cf4f04001be53ae946bd2519d4b1c1f286df0727268f2d6f02ccc7e9",
+      "size": {
+        "width": 600,
+        "height": 400
+      },
+      "stderrTail": "Input #0, lavfi, from 'ddagrab=output_idx=0:framerate=60:draw_mouse=0:video_size=600x400:offset_x=9:offset_y=38':\r\n  Duration: N/A, start: 0.000000, bitrate: N/A\r\n  Stream #0:0: Video: wrapped_avframe, d3d11, 600x400 [SAR 1:1 DAR 3:2], 60 fps, 60 tbr, 1000k tbn\r\nStream mapping:\r\n  Stream #0:0 -> #0:0 (wrapped_avframe (native) -> png (native))\r\nOutput #0, image2, to 'F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\P3-09\\frames\\probe-platform-tooltip-cropped.png':\r\n  Metadata:\r\n    encoder         : Lavf63.16.100\r\n  Stream #0:0: Video: png, rgba(pc, gbr/bt709/iec61966-2-1, progressive), 600x400 [SAR 1:1 DAR 3:2], q=2-31, 200 kb/s, 60 fps, 60 tbn\r\n    Metadata:\r\n      encoder         : Lavc63.24.100 png\r\n[out#0/image2 @ 000001d490926b00] video:51KiB audio:0KiB subtitle:0KiB other streams:0KiB global headers:0KiB muxing overhead: unknown\r\nframe=    6 fps=0.0 q=-0.0 Lsize=N/A time=00:00:00.10 bitrate=N/A speed=0.528x elapsed=0:00:00.18    \r\n"
+    },
+    {
+      "file": "specs/krate-demo/probes/records/P3-09/frames/probe-platform-tooltip-whole.png",
+      "kind": "whole",
+      "outputIdx": 0,
+      "region": null,
+      "realisation": "platform tooltip",
+      "subject": "platform tooltip (IPlatformFrame::showTooltip) of controls.gain_control",
+      "bundle": "build/krate-demo-probes/VST3/Release/KrateDemoFixtureProbe.vst3",
+      "args": "ffmpeg -nostdin -hide_banner -f lavfi -i ddagrab=output_idx=0:framerate=60:draw_mouse=0 -vf hwdownload,format=bgra -frames:v 6 -update 1 -y F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\P3-09\\frames\\probe-platform-tooltip-whole.png",
+      "startedMs": 77180.822,
+      "endedMs": 78487.364,
+      "exitCode": 0,
+      "killed": false,
+      "spawnError": null,
+      "written": true,
+      "bytes": 5222613,
+      "sha256": "b59ad3f7b40965485adc2db4f4c31e51333e863bb69cb88317e57f86fc1fc53e",
+      "size": {
+        "width": 2560,
+        "height": 1600
+      },
+      "stderrTail": "Input #0, lavfi, from 'ddagrab=output_idx=0:framerate=60:draw_mouse=0':\r\n  Duration: N/A, start: 0.000000, bitrate: N/A\r\n  Stream #0:0: Video: wrapped_avframe, d3d11, 2560x1600 [SAR 1:1 DAR 8:5], 60 fps, 60 tbr, 1000k tbn\r\nStream mapping:\r\n  Stream #0:0 -> #0:0 (wrapped_avframe (native) -> png (native))\r\nOutput #0, image2, to 'F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\P3-09\\frames\\probe-platform-tooltip-whole.png':\r\n  Metadata:\r\n    encoder         : Lavf63.16.100\r\n  Stream #0:0: Video: png, rgba(pc, gbr/bt709/iec61966-2-1, progressive), 2560x1600 [SAR 1:1 DAR 8:5], q=2-31, 200 kb/s, 60 fps, 60 tbn\r\n    Metadata:\r\n      encoder         : Lavc63.24.100 png\r\nframe=    0 fps=0.0 q=0.0 size=       0KiB time=N/A bitrate=N/A dup=1 drop=0 speed=N/A elapsed=0:00:00.51    \rframe=    3 fps=2.9 q=-0.0 size=N/A time=N/A bitrate=N/A dup=1 drop=0 speed=N/A elapsed=0:00:01.02    \r[out#0/image2 @ 00000237373d1b40] video:30601KiB audio:0KiB subtitle:0KiB other streams:0KiB global headers:0KiB muxing overhead: unknown\r\nframe=    6 fps=5.5 q=-0.0 Lsize=N/A time=00:00:00.10 bitrate=N/A dup=1 drop=0 speed=0.0917x elapsed=0:00:01.09    \r\n"
+    },
+    {
+      "file": "specs/krate-demo/probes/records/P3-09/frames/std-highlight-cropped.png",
+      "kind": "cropped",
+      "outputIdx": 0,
+      "region": {
+        "x": 9,
+        "y": 38,
+        "w": 600,
+        "h": 400
+      },
+      "realisation": "FR-060 sequence",
+      "subject": "highlight overlay on controls.gain_control",
+      "bundle": "build/krate-demo-probes/VST3/Release/KrateDemoFixture.vst3",
+      "args": "ffmpeg -nostdin -hide_banner -f lavfi -i ddagrab=output_idx=0:framerate=60:draw_mouse=0:video_size=600x400:offset_x=9:offset_y=38 -vf hwdownload,format=bgra -frames:v 6 -update 1 -y F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\P3-09\\frames\\std-highlight-cropped.png",
+      "startedMs": 80251.199,
+      "endedMs": 80593.617,
+      "exitCode": 0,
+      "killed": false,
+      "spawnError": null,
+      "written": true,
+      "bytes": 7525,
+      "sha256": "fa2198ba10413047536b15a592f6758712d66f788d109e6a5d843ccc83692a36",
+      "size": {
+        "width": 600,
+        "height": 400
+      },
+      "stderrTail": "Input #0, lavfi, from 'ddagrab=output_idx=0:framerate=60:draw_mouse=0:video_size=600x400:offset_x=9:offset_y=38':\r\n  Duration: N/A, start: 0.000000, bitrate: N/A\r\n  Stream #0:0: Video: wrapped_avframe, d3d11, 600x400 [SAR 1:1 DAR 3:2], 60 fps, 60 tbr, 1000k tbn\r\nStream mapping:\r\n  Stream #0:0 -> #0:0 (wrapped_avframe (native) -> png (native))\r\nOutput #0, image2, to 'F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\P3-09\\frames\\std-highlight-cropped.png':\r\n  Metadata:\r\n    encoder         : Lavf63.16.100\r\n  Stream #0:0: Video: png, rgba(pc, gbr/bt709/iec61966-2-1, progressive), 600x400 [SAR 1:1 DAR 3:2], q=2-31, 200 kb/s, 60 fps, 60 tbn\r\n    Metadata:\r\n      encoder         : Lavc63.24.100 png\r\n[out#0/image2 @ 00000219a393e2c0] video:44KiB audio:0KiB subtitle:0KiB other streams:0KiB global headers:0KiB muxing overhead: unknown\r\nframe=    6 fps=0.0 q=-0.0 Lsize=N/A time=00:00:00.10 bitrate=N/A speed=0.817x elapsed=0:00:00.12    \r\n"
+    },
+    {
+      "file": "specs/krate-demo/probes/records/P3-09/frames/std-highlight-whole.png",
+      "kind": "whole",
+      "outputIdx": 0,
+      "region": null,
+      "realisation": "FR-060 sequence",
+      "subject": "highlight overlay on controls.gain_control",
+      "bundle": "build/krate-demo-probes/VST3/Release/KrateDemoFixture.vst3",
+      "args": "ffmpeg -nostdin -hide_banner -f lavfi -i ddagrab=output_idx=0:framerate=60:draw_mouse=0 -vf hwdownload,format=bgra -frames:v 6 -update 1 -y F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\P3-09\\frames\\std-highlight-whole.png",
+      "startedMs": 80593.907,
+      "endedMs": 81943.888,
+      "exitCode": 0,
+      "killed": false,
+      "spawnError": null,
+      "written": true,
+      "bytes": 5221107,
+      "sha256": "6959d85655d3977f0a0a4f1da761cdf663d01771bfc1e5ddca5a9e10d8bdea9d",
+      "size": {
+        "width": 2560,
+        "height": 1600
+      },
+      "stderrTail": "Input #0, lavfi, from 'ddagrab=output_idx=0:framerate=60:draw_mouse=0':\r\n  Duration: N/A, start: 0.000001, bitrate: N/A\r\n  Stream #0:0: Video: wrapped_avframe, d3d11, 2560x1600 [SAR 1:1 DAR 8:5], 60 fps, 60 tbr, 1000k tbn, start 0.000001\r\nStream mapping:\r\n  Stream #0:0 -> #0:0 (wrapped_avframe (native) -> png (native))\r\nOutput #0, image2, to 'F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\P3-09\\frames\\std-highlight-whole.png':\r\n  Metadata:\r\n    encoder         : Lavf63.16.100\r\n  Stream #0:0: Video: png, rgba(pc, gbr/bt709/iec61966-2-1, progressive), 2560x1600 [SAR 1:1 DAR 8:5], q=2-31, 200 kb/s, 60 fps, 60 tbn\r\n    Metadata:\r\n      encoder         : Lavc63.24.100 png\r\nframe=    0 fps=0.0 q=0.0 size=       0KiB time=N/A bitrate=N/A dup=1 drop=0 speed=N/A elapsed=0:00:00.51    \rframe=    2 fps=1.9 q=-0.0 size=N/A time=N/A bitrate=N/A dup=1 drop=0 speed=N/A elapsed=0:00:01.02    \r[out#0/image2 @ 00000283e86181c0] video:30592KiB audio:0KiB subtitle:0KiB other streams:0KiB global headers:0KiB muxing overhead: unknown\r\nframe=    6 fps=5.3 q=-0.0 Lsize=N/A time=00:00:00.10 bitrate=N/A dup=1 drop=0 speed=0.0886x elapsed=0:00:01.12    \r\n"
+    },
+    {
+      "file": "specs/krate-demo/probes/records/P3-09/frames/std-inframe-tooltip-cropped.png",
+      "kind": "cropped",
+      "outputIdx": 0,
+      "region": {
+        "x": 9,
+        "y": 38,
+        "w": 600,
+        "h": 400
+      },
+      "realisation": "FR-060 sequence",
+      "subject": "in-frame tooltip view of controls.gain_control",
+      "bundle": "build/krate-demo-probes/VST3/Release/KrateDemoFixture.vst3",
+      "args": "ffmpeg -nostdin -hide_banner -f lavfi -i ddagrab=output_idx=0:framerate=60:draw_mouse=0:video_size=600x400:offset_x=9:offset_y=38 -vf hwdownload,format=bgra -frames:v 6 -update 1 -y F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\P3-09\\frames\\std-inframe-tooltip-cropped.png",
+      "startedMs": 82382.848,
+      "endedMs": 82748.35,
+      "exitCode": 0,
+      "killed": false,
+      "spawnError": null,
+      "written": true,
+      "bytes": 8453,
+      "sha256": "031071de961f72a9b317129895f6a4a407742c777f077424c64f9872c44b81cf",
+      "size": {
+        "width": 600,
+        "height": 400
+      },
+      "stderrTail": "Input #0, lavfi, from 'ddagrab=output_idx=0:framerate=60:draw_mouse=0:video_size=600x400:offset_x=9:offset_y=38':\r\n  Duration: N/A, start: 0.000001, bitrate: N/A\r\n  Stream #0:0: Video: wrapped_avframe, d3d11, 600x400 [SAR 1:1 DAR 3:2], 60 fps, 60 tbr, 1000k tbn, start 0.000001\r\nStream mapping:\r\n  Stream #0:0 -> #0:0 (wrapped_avframe (native) -> png (native))\r\nOutput #0, image2, to 'F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\P3-09\\frames\\std-inframe-tooltip-cropped.png':\r\n  Metadata:\r\n    encoder         : Lavf63.16.100\r\n  Stream #0:0: Video: png, rgba(pc, gbr/bt709/iec61966-2-1, progressive), 600x400 [SAR 1:1 DAR 3:2], q=2-31, 200 kb/s, 60 fps, 60 tbn\r\n    Metadata:\r\n      encoder         : Lavc63.24.100 png\r\n[out#0/image2 @ 000002b711d9bd40] video:50KiB audio:0KiB subtitle:0KiB other streams:0KiB global headers:0KiB muxing overhead: unknown\r\nframe=    6 fps=0.0 q=-0.0 Lsize=N/A time=00:00:00.10 bitrate=N/A speed=0.792x elapsed=0:00:00.12    \r\n"
+    },
+    {
+      "file": "specs/krate-demo/probes/records/P3-09/frames/std-inframe-tooltip-whole.png",
+      "kind": "whole",
+      "outputIdx": 0,
+      "region": null,
+      "realisation": "FR-060 sequence",
+      "subject": "in-frame tooltip view of controls.gain_control",
+      "bundle": "build/krate-demo-probes/VST3/Release/KrateDemoFixture.vst3",
+      "args": "ffmpeg -nostdin -hide_banner -f lavfi -i ddagrab=output_idx=0:framerate=60:draw_mouse=0 -vf hwdownload,format=bgra -frames:v 6 -update 1 -y F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\P3-09\\frames\\std-inframe-tooltip-whole.png",
+      "startedMs": 82748.638,
+      "endedMs": 84061.268,
+      "exitCode": 0,
+      "killed": false,
+      "spawnError": null,
+      "written": true,
+      "bytes": 5222353,
+      "sha256": "0a7661d159ed43da2e0c848c362f6c1f97c881a81fc3858e97c984f69fee32ef",
+      "size": {
+        "width": 2560,
+        "height": 1600
+      },
+      "stderrTail": "Input #0, lavfi, from 'ddagrab=output_idx=0:framerate=60:draw_mouse=0':\r\n  Duration: N/A, start: 0.000000, bitrate: N/A\r\n  Stream #0:0: Video: wrapped_avframe, d3d11, 2560x1600 [SAR 1:1 DAR 8:5], 60 fps, 60 tbr, 1000k tbn\r\nStream mapping:\r\n  Stream #0:0 -> #0:0 (wrapped_avframe (native) -> png (native))\r\nOutput #0, image2, to 'F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\P3-09\\frames\\std-inframe-tooltip-whole.png':\r\n  Metadata:\r\n    encoder         : Lavf63.16.100\r\n  Stream #0:0: Video: png, rgba(pc, gbr/bt709/iec61966-2-1, progressive), 2560x1600 [SAR 1:1 DAR 8:5], q=2-31, 200 kb/s, 60 fps, 60 tbn\r\n    Metadata:\r\n      encoder         : Lavc63.24.100 png\r\nframe=    0 fps=0.0 q=0.0 size=       0KiB time=N/A bitrate=N/A dup=1 drop=0 speed=N/A elapsed=0:00:00.51    \rframe=    1 fps=1.0 q=-0.0 size=N/A time=N/A bitrate=N/A dup=1 drop=0 speed=N/A elapsed=0:00:01.02    \r[out#0/image2 @ 000002ce93e2ab40] video:30600KiB audio:0KiB subtitle:0KiB other streams:0KiB global headers:0KiB muxing overhead: unknown\r\nframe=    6 fps=5.4 q=-0.0 Lsize=N/A time=00:00:00.10 bitrate=N/A dup=1 drop=0 speed=0.0906x elapsed=0:00:01.10    \r\n"
+    }
+  ]
+}
