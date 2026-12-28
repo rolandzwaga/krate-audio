@@ -244,6 +244,9 @@ public:
     /// next tick does (no timer runs in a headless test).
     void drainPendingViewRefreshForTest() noexcept { drainPendingViewRefresh(); }
 
+    /// Test-only: one whole tick of the poll timer, its guard included.
+    void uiTickForTest() { if (activeEditor_ != nullptr) { drainPendingViewRefresh(); consumeMetersForUiTick(); } }
+
     /// Test-only: reads and clears the deferred view-refresh word (filled when
     /// setParamNormalized runs off the UI thread, as in a test); true when the
     /// pitch-envelope display refresh was queued.

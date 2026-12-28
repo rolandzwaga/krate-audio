@@ -83,6 +83,10 @@ public:
     /// Set which lane is selected (highlighted ring emphasis). -1 = none.
     void setSelectedLane(int laneIndex) { selectedLane_ = laneIndex; }
 
+    /// For tests: the highlighted lane, and where the drawn values, playheads and Euclidean state come from.
+    [[nodiscard]] int selectedLaneForTest() const { return selectedLane_; }
+    [[nodiscard]] const IRingDataSource* dataSourceForTest() const { return dataSource_; }
+
     // =========================================================================
     // Selection callback (ring click → detail strip)
     // =========================================================================

@@ -124,6 +124,11 @@ public:
     /// @brief Test seam: the output FIFO the analysis reads (nullptr when none)
     [[nodiscard]] const Krate::DSP::SpectrumFIFO<8192>* outputFIFOForTest() const { return outputFIFO_; }
 
+    // Test seams: shown, and told by no other getter
+    [[nodiscard]] SpectrumViewMode viewModeForTest() const { return viewMode_; }
+    [[nodiscard]] bool sweepEnabledForTest() const { return sweepEnabled_; }
+    [[nodiscard]] const std::array<float, 4>& sweepIntensitiesForTest() const { return sweepIntensities_; }
+
     // ==========================================================================
     // Coordinate Conversion
     // ==========================================================================

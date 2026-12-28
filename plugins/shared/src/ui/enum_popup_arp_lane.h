@@ -220,6 +220,10 @@ public:
         setDirty();
     }
 
+    /// For tests: the header (paste enabled, speed, copy and paste), the trail and the skipped steps.
+    [[nodiscard]] const ArpLaneHeader& headerForTest() const { return header_; }
+    [[nodiscard]] const PlayheadTrailState& trailForTest() const { return trailState_; }
+
     [[nodiscard]] int32_t getActiveLength() const override {
         return static_cast<int32_t>(numSteps_);
     }

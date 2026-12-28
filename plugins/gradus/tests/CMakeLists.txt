@@ -110,6 +110,8 @@ add_executable(gradus_tests
     # Editor open/close lifecycle regression (willClose UAF guard)
     unit/ui/editor_lifecycle_test.cpp
     unit/ui/editor_screenshot_test.cpp
+    unit/ui/editor_windows_hooks.h   # what the editor windows probe needs to know of the plugin
+    unit/ui/editor_windows_test.cpp   # two editor windows at once (editor_windows_probe.h)
     unit/ui/state_fingerprint_test.cpp   # hidden: parameters and state bytes to a file (Krate Demo Phase 27)
 
     # The live update check: banner + manual button views and their uidesc placement

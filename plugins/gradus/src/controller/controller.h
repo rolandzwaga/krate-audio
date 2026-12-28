@@ -159,6 +159,9 @@ public:
         return viewDirtyFlags_.exchange(0, std::memory_order_relaxed);
     }
 
+    /// Test seam: one tick of the view sync timer (no timer runs in a headless test).
+    void syncViewsForTest() { syncViewsFromParams(); }
+
     static Steinberg::FUnknown* createInstance(void*)
     {
         return static_cast<Steinberg::Vst::IEditController*>(new Controller());

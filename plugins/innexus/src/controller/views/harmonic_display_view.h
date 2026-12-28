@@ -38,6 +38,9 @@ public:
         return false;
     }
 
+    /// The number of bars the view draws.
+    [[nodiscard]] int activeCountForTest() const { return activeCount_; }
+
     /// Convert linear amplitude to bar height in pixels (public for testing)
     static float amplitudeToBarHeight(float amp, float viewHeight);
 

@@ -113,6 +113,8 @@ add_executable(ruinae_tests
     # Preset Browser Tests (083-ruinae-preset-browser)
     unit/controller/preset_browser_test.cpp
     unit/controller/preset_state_paths_test.cpp   # specs/state-path-audit: the shared one-writer / one-apply probe
+    unit/controller/editor_windows_hooks.h   # what the editor windows probe needs to know of the plugin
+    unit/controller/editor_windows_test.cpp   # two editor windows at once (editor_windows_probe.h)
     unit/controller/state_fingerprint_test.cpp   # hidden: parameters and state bytes to a file (Krate Demo Phase 27)
     unit/process_allocation_test.cpp   # audio-thread allocation guard (process_allocation_probe.h)
     unit/block_rate_test.cpp           # block size and sample rate (B1..B4, block_rate_probe.h, block_rate_baseline.txt)

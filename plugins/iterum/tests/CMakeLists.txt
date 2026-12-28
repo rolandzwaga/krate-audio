@@ -89,6 +89,8 @@ add_executable(plugin_tests
     unit/vst/string_list_parameter_test.cpp
     unit/vst/toggle_control_test.cpp
     unit/vst/version_display_test.cpp
+    unit/vst/editor_windows_hooks.h   # what the editor windows probe needs to know of the plugin
+    unit/vst/editor_windows_test.cpp   # two editor windows at once (editor_windows_probe.h)
     unit/vst/state_fingerprint_test.cpp   # hidden: parameters and state bytes to a file (Krate Demo Phase 27)
 
     # Editor open/close lifecycle regression (willClose UAF guard) -- builds the

@@ -271,6 +271,12 @@ public:
 
     [[nodiscard]] bool isPatternModified() const { return isModified_; }
 
+    // For tests: shown, and told by no other getter.
+    [[nodiscard]] bool playingForTest() const { return isPlaying_; }
+    [[nodiscard]] bool euclideanEnabledForTest() const { return euclideanEnabled_; }
+    [[nodiscard]] int euclideanHitsForTest() const { return euclideanHits_; }
+    [[nodiscard]] int euclideanRotationForTest() const { return euclideanRotation_; }
+
     /// Reset to pure Euclidean pattern (FR-023, called by external Regen button)
     void regenerateEuclidean() {
         if (!euclideanEnabled_) return;

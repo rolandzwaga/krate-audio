@@ -191,6 +191,8 @@ add_executable(innexus_tests
     # Editor open/close lifecycle regression (willClose UAF guard)
     unit/controller/editor_lifecycle_test.cpp
     unit/controller/editor_screenshot_test.cpp
+    unit/controller/editor_windows_hooks.h   # what the editor windows probe needs to know of the plugin
+    unit/controller/editor_windows_test.cpp   # two editor windows at once (editor_windows_probe.h)
     unit/controller/state_fingerprint_test.cpp   # hidden: parameters and state bytes to a file (Krate Demo Phase 27)
 
     # Stubs for GetPluginFactory/moduleHandle + SDK module init (Linux linker)

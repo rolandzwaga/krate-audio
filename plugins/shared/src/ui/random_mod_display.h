@@ -64,6 +64,10 @@ public:
         smoothness_ = std::clamp(normalized, 0.0f, 1.0f);
     }
 
+    // What the picture is drawn from, for tests; not the simulation, which animates.
+    [[nodiscard]] float rateForTest() const { return rate_; }
+    [[nodiscard]] float smoothnessForTest() const { return smoothness_; }
+
     // =========================================================================
     // Drawing
     // =========================================================================

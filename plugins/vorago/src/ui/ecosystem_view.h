@@ -59,6 +59,9 @@ public:
 
     [[nodiscard]] bool hasTimerForTest() const noexcept { return timer_ != nullptr; }
 
+    /// The frame the view draws from: compare what it holds, never the pointer.
+    [[nodiscard]] const EcosystemFrame* frameForTest() const noexcept { return frame_; }
+
     /// The tick body with an injected dt (SC-015). Returns the max fade alpha it
     /// computed, so a test can observe the clear predicate on a live view.
     [[nodiscard]] float onTimerForTest(float dtSeconds);

@@ -14,6 +14,7 @@ add_executable(seraphis_tests
     unit/controller/editor_lifecycle_test.cpp
     unit/controller/editor_screenshot_test.cpp
     unit/controller/editor_windows_test.cpp   # two editor windows at once
+    unit/controller/editor_windows_hooks.h   # what the editor windows probe needs to know of the plugin
     unit/controller/state_fingerprint_test.cpp   # hidden: parameters and state bytes to a file (Krate Demo Phase 27)
     integration/processor_audio_test.cpp
     integration/param_flow_test.cpp

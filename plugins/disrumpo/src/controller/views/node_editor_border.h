@@ -50,6 +50,9 @@ public:
     /// @brief Enable high contrast mode (Spec 012 FR-025a)
     void setHighContrastMode(bool enabled) { highContrastEnabled_ = enabled; }
 
+    /// @brief Test seam: the node whose color the border shows (not the parameter, which may be ahead of it).
+    [[nodiscard]] int selectedNodeForTest() const { return selectedNode_; }
+
     // =========================================================================
     // IDependent Implementation
     // =========================================================================

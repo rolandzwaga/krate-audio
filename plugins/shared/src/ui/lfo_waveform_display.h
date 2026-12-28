@@ -220,6 +220,16 @@ public:
         }
     }
 
+    // What the picture is drawn from, for tests; not the playback phase, which animates.
+    [[nodiscard]] LfoDisplayShape shapeForTest() const { return shape_; }
+    [[nodiscard]] float symmetryForTest() const { return symmetry_; }
+    [[nodiscard]] int quantizeStepsForTest() const { return quantizeSteps_; }
+    [[nodiscard]] bool unipolarForTest() const { return unipolar_; }
+    [[nodiscard]] float phaseOffsetForTest() const { return phaseOffset_; }
+    [[nodiscard]] float depthForTest() const { return depth_; }
+    [[nodiscard]] float fadeInMsForTest() const { return fadeInMs_; }
+    [[nodiscard]] float frequencyHzForTest() const { return frequencyHz_; }
+
     // =========================================================================
     // Drawing
     // =========================================================================

@@ -100,6 +100,12 @@ public:
         setDirty();
     }
 
+    // Test seams: shown, and told by no other getter
+    [[nodiscard]] SweepFalloff falloffModeForTest() const noexcept { return falloffMode_; }
+    [[nodiscard]] float centerFrequencyForTest() const noexcept { return centerFreq_; }
+    [[nodiscard]] float widthForTest() const noexcept { return widthOctaves_; }
+    [[nodiscard]] float intensityForTest() const noexcept { return intensity_; }
+
     // ==========================================================================
     // Coordinate Conversion
     // ==========================================================================

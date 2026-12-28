@@ -299,6 +299,10 @@ public:
         }
     }
 
+    /// For tests: the header (speed) and the playhead, which the overlay above the knobs shows too.
+    [[nodiscard]] const Krate::Plugins::ArpLaneHeader& headerForTest() const { return header_; }
+    [[nodiscard]] int32_t playheadStepForTest() const { return playheadStep_; }
+
     [[nodiscard]] int32_t getActiveLength() const override { return numSteps_; }
 
     [[nodiscard]] float getNormalizedStepValue(int32_t step) const override {

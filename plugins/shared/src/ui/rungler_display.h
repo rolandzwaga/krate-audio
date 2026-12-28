@@ -110,6 +110,14 @@ public:
         }
     }
 
+    // What the picture is drawn from, for tests; not the simulation, which animates.
+    [[nodiscard]] float osc1FreqForTest() const { return osc1Freq_; }
+    [[nodiscard]] float osc2FreqForTest() const { return osc2Freq_; }
+    [[nodiscard]] float depthForTest() const { return depth_; }
+    [[nodiscard]] float filterAmountForTest() const { return filterAmount_; }
+    [[nodiscard]] int bitsForTest() const { return bits_; }
+    [[nodiscard]] bool loopModeForTest() const { return loopMode_; }
+
     // =========================================================================
     // Drawing
     // =========================================================================
