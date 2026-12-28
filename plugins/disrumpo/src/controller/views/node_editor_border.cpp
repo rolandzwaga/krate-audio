@@ -118,7 +118,7 @@ void NodeEditorBorder::draw(VSTGUI::CDrawContext* context) {
     context->drawRect(borderRect, VSTGUI::kDrawStroked);
 
     // Draw node label in top-left corner
-    static const char* nodeLabels[] = {"Node A", "Node B", "Node C", "Node D"};
+    static const char* const nodeLabels[] = {"Node A", "Node B", "Node C", "Node D"};
 
     // Create a small label background
     VSTGUI::CRect labelRect(

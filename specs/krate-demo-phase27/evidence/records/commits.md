@@ -15,3 +15,4 @@
 | 9 (shared part) | 6bfb0ae2b22eed6b8944887c3fc75b3d7628c81c | fix(shared): phase 27 step 9, the arpeggiator lanes give Copy and Paste to their header |
 | 9 | 0a51ab649b2ca3e838859d52369acf9c89838334 | fix(gradus): phase 27 step 9, Gradus on the shared editor windows |
 | 10 | 60248a780eff0a48c9610afd99a180e9074ad230 | fix(innexus): phase 27 step 10, Innexus on the shared editor windows |
+| 11 | 3737fabc3fe30239102e6e3a55c98ac7b61b0cc9 | fix(membrum): phase 27 step 11, Membrum on the shared editor windows |

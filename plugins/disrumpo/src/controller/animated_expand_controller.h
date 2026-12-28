@@ -1,8 +1,8 @@
 // ==============================================================================
-// AnimatedExpandController
+// BandExpandAnimator
 // ==============================================================================
-// Extends the ContainerVisibilityController pattern to add smooth animation
-// when expanding/collapsing band detail panels.
+// Shows and hides the detail panel of one band in one editor window, with a
+// smooth animation. The window's watcher of Expanded and Band Count calls it.
 //
 // FR-005: Transition <= 300ms
 // FR-006: Mid-animation state change handled smoothly
@@ -11,78 +11,36 @@
 
 #pragma once
 
-#include "base/source/fobject.h"
-#include "public.sdk/source/vst/vstparameters.h"
 #include "vstgui/lib/cframe.h"
 #include "vstgui/lib/cviewcontainer.h"
-#include "vstgui/plugin-bindings/vst3editor.h"
-
-#include <atomic>
 
 namespace Disrumpo {
 
-class AnimatedExpandController : public Steinberg::FObject {
+class BandExpandAnimator {
 public:
-    /// @param editorPtr Pointer to the active editor (double-pointer for lifecycle safety)
-    /// @param watchedParam The boolean expand/collapse parameter to observe
-    /// @param containerTag The UI tag of the container to animate
-    /// @param expandedHeight The full height of the container when expanded
-    /// @param animationDurationMs Duration of animation in milliseconds (0 = instant)
-    /// @param parentBandTag Tag of the parent band container (-1 = no parent guard)
-    /// @param bandIndex Band index (0-3) for positioning the expanded panel relative to the band
-    /// @param expandedWidth The full width of the container (must match uidesc, used for positioning)
-    /// @param bandCountParam Band Count parameter: the panel shows only while the band is
-    ///        expanded AND visible, re-evaluated when either changes (D-170); nullptr = the
-    ///        parent band container's visibility guards expanding only
-    AnimatedExpandController(
-        VSTGUI::VST3Editor** editorPtr,
-        Steinberg::Vst::Parameter* watchedParam,
-        Steinberg::int32 containerTag,
-        float expandedHeight,
-        uint32_t animationDurationMs = 250,
-        Steinberg::int32 parentBandTag = -1,
-        int bandIndex = 0,
-        float expandedWidth = 680.0f,
-        Steinberg::Vst::Parameter* bandCountParam = nullptr);
+    /// @param bandIndex Band index (0-3): which panel, and its place relative to the band
+    /// @param animationsEnabled false = instant transitions
+    BandExpandAnimator(int bandIndex, bool animationsEnabled)
+        : bandIndex_(bandIndex), animationsEnabled_(animationsEnabled) {}
 
-    ~AnimatedExpandController() override;
+    /// Expanded changed: animates the panel. The panel of a hidden band does not expand (FR-004).
+    void showExpanded(VSTGUI::CFrame& frame, bool expanded, int bandCount) const;
 
-    /// Stop observing parameter changes (call before destruction)
-    void deactivate();
-
-    /// Set whether animations are enabled (false = instant transitions)
-    void setAnimationsEnabled(bool enabled);
-
-    /// IDependent update callback (called on UI thread via UpdateHandler)
-    void PLUGIN_API update(Steinberg::FUnknown* changedUnknown, Steinberg::int32 message) override;
-
-    OBJ_METHODS(AnimatedExpandController, FObject)
+    /// Band Count changed: the panel shows or hides at once, like the band container
+    /// itself: shown = expanded AND band visible (D-170).
+    void showBandCount(VSTGUI::CFrame& frame, bool expanded, int bandCount) const;
 
 private:
-    VSTGUI::CViewContainer* findContainerByTag(Steinberg::int32 tag);
-    bool isParentBandVisible();
-    void animateExpand(VSTGUI::CViewContainer* container);
-    void animateCollapse(VSTGUI::CViewContainer* container);
-    void instantExpand(VSTGUI::CViewContainer* container) const;
-    static void instantCollapse(VSTGUI::CViewContainer* container);
+    [[nodiscard]] VSTGUI::CViewContainer* findPanel(VSTGUI::CFrame& frame) const;
+    void animateExpand(VSTGUI::CFrame& frame, VSTGUI::CViewContainer* panel) const;
+    static void animateCollapse(VSTGUI::CFrame& frame, VSTGUI::CViewContainer* panel);
+    void instantExpand(VSTGUI::CViewContainer* panel) const;
 
-    /// Move the container to the band-relative X position (clamped to parent bounds).
-    void positionContainerForBand(VSTGUI::CViewContainer* container) const;
+    /// Move the panel to the band-relative X position (clamped to parent bounds).
+    void positionPanelForBand(VSTGUI::CViewContainer* panel) const;
 
-    /// True when Band Count makes this band visible (D-170)
-    [[nodiscard]] bool isBandVisible();
-
-    VSTGUI::VST3Editor** editorPtr_;
-    Steinberg::Vst::Parameter* watchedParam_;
-    Steinberg::Vst::Parameter* bandCountParam_;
-    Steinberg::int32 containerTag_;
-    Steinberg::int32 parentBandTag_;
     int bandIndex_;
-    float expandedHeight_;
-    float expandedWidth_ = 680.0f;  ///< Stored from uidesc (avoids stale width after animation)
-    uint32_t animationDurationMs_;
-    bool animationsEnabled_ = true;
-    std::atomic<bool> isActive_{true};
+    bool animationsEnabled_;
 };
 
 } // namespace Disrumpo

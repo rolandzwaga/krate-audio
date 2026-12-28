@@ -60,6 +60,7 @@
 namespace DisrumpoTest::EditorWindowsHooksDetail {
 
 using Krate::TestSupport::EditorWindowsProbeDetail::DescriptionText;
+using Krate::TestSupport::EditorWindowsProbeDetail::viewAs;
 
 [[nodiscard]] inline ::Disrumpo::Controller& asDisrumpo(Steinberg::Vst::EditController& controller) {
     return dynamic_cast<::Disrumpo::Controller&>(controller);
@@ -256,17 +257,17 @@ inline void deliverSweep(Steinberg::Vst::EditController& controller) {
 }
 
 [[nodiscard]] inline std::optional<std::string> describe(VSTGUI::CView& view) {
-    if (const auto* meter = dynamic_cast<const ::Disrumpo::LevelMeterView*>(&view))
+    if (const auto* meter = viewAs<::Disrumpo::LevelMeterView>(view))
         return describeMeter(*meter);
-    if (const auto* slider = dynamic_cast<const ::Disrumpo::ModSlider*>(&view)) {
+    if (const auto* slider = viewAs<::Disrumpo::ModSlider>(view)) {
         return DescriptionText("ModSlider")
             .add("destination", slider->getModDestId())
             .add("modulation", slider->getModulationOffset())
             .take();
     }
-    if (const auto* pad = dynamic_cast<const ::Disrumpo::MorphPad*>(&view))
+    if (const auto* pad = viewAs<::Disrumpo::MorphPad>(view))
         return describeMorphPad(*pad);
-    if (const auto* nodes = dynamic_cast<const ::Disrumpo::DynamicNodeSelector*>(&view)) {
+    if (const auto* nodes = viewAs<::Disrumpo::DynamicNodeSelector>(view)) {
         // One segment has no place in the range of the value, which is 0 / 0 then.
         const std::size_t count = nodes->getSegments().size();
         return DescriptionText("DynamicNodeSelector")
@@ -274,11 +275,11 @@ inline void deliverSweep(Steinberg::Vst::EditController& controller) {
             .add("selected", count > 1 ? nodes->getSelectedSegment() : 0U)
             .take();
     }
-    if (const auto* border = dynamic_cast<const ::Disrumpo::NodeEditorBorder*>(&view))
+    if (const auto* border = viewAs<::Disrumpo::NodeEditorBorder>(view))
         return DescriptionText("NodeEditorBorder").add("node", border->selectedNodeForTest()).take();
-    if (const auto* spectrum = dynamic_cast<const ::Disrumpo::SpectrumDisplay*>(&view))
+    if (const auto* spectrum = viewAs<::Disrumpo::SpectrumDisplay>(view))
         return describeSpectrum(*spectrum);
-    if (const auto* sweep = dynamic_cast<const ::Disrumpo::SweepIndicator*>(&view)) {
+    if (const auto* sweep = viewAs<::Disrumpo::SweepIndicator>(view)) {
         return DescriptionText("SweepIndicator")
             .add("enabled", sweep->isEnabled())
             .add("falloff", sweep->falloffModeForTest())
@@ -292,9 +293,9 @@ inline void deliverSweep(Steinberg::Vst::EditController& controller) {
 
 /// The sweep indicator is not one of them: its frequency is a parameter, which a window that opens reads.
 [[nodiscard]] inline bool showsProcessorData(VSTGUI::CView& view) {
-    return dynamic_cast<const ::Disrumpo::LevelMeterView*>(&view) != nullptr ||
-           dynamic_cast<const ::Disrumpo::ModSlider*>(&view) != nullptr ||
-           dynamic_cast<const ::Disrumpo::SpectrumDisplay*>(&view) != nullptr;
+    return viewAs<::Disrumpo::LevelMeterView>(view) != nullptr ||
+           viewAs<::Disrumpo::ModSlider>(view) != nullptr ||
+           viewAs<::Disrumpo::SpectrumDisplay>(view) != nullptr;
 }
 
 // ------------------------------------------------------------------------------

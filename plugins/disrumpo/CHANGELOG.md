@@ -12,6 +12,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Dragging a crossover in the spectrum with two editor windows open no longer crashes** — The first window used something the second one had already freed, and closing either window did the same to the other.
 - **Pressing a key with two editor windows open no longer crashes** — The first window used the keyboard handler that the second one had already freed. Closing one window also no longer switches off the keyboard shortcuts of the other.
 - **With two editor windows open, the preset browser and the save dialog open in the window you clicked** *(shared editor)* — They always opened in the window that was opened last, and once either window was closed they no longer worked in the other one.
+- **Closing one of two editor windows no longer freezes the other** — The level meters, the modulation rings, the spectrum and the sweep indicator of the window that stayed open stood still.
+- **Two editor windows of one Disrumpo both follow the sound and the controls** — Bands, detail panels, spectrum, sweep, meters and the modulation panel moved only in the window that was opened last.
+- **Opening a second editor window no longer drops a level or a clip light** — Levels that had arrived but were not shown yet were thrown away.
+- **Opening and closing the editor many times no longer slows it down** — Every opening left helpers behind that kept reacting to each parameter change.
+- **The morph pad shows the type of each node when it changes** — The colours of the nodes stayed as they were when the editor opened.
+- **The morph pad marks the selected node** — The ring around a node followed a click on the pad, but not the node selector, a preset or automation, and was missing when the editor opened.
+- **Choosing an entry in the menus of Bitwise Mangler, Temporal, Ring Saturation and Fractal is one step for the host** — One choice arrived as two separate edits.
 
 ## [1.2.4] - 2026-12-19
 

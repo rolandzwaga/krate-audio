@@ -269,6 +269,23 @@ public:
 };
 
 // ==============================================================================
+// MenuWatchingController: Base class of the sub-controllers below
+// ==============================================================================
+// Each listens to a menu of its page beside the menu's main listener, the VST3Editor,
+// which hears of every pick itself. So nothing of the watched menu is handed on to the
+// editor: the host would get each edit twice.
+// ==============================================================================
+
+class MenuWatchingController : public VSTGUI::DelegationController {
+public:
+    using VSTGUI::DelegationController::DelegationController;
+
+    void valueChanged(VSTGUI::CControl* control) override = 0;
+    void controlBeginEdit(VSTGUI::CControl* /*control*/) override {}
+    void controlEndEdit(VSTGUI::CControl* /*control*/) override {}
+};
+
+// ==============================================================================
 // BitwiseOpController: Conditional visibility for Bitwise Mangler controls
 // ==============================================================================
 // Sub-controller for TypeParams_Bitwise template. Watches the Op dropdown
@@ -278,10 +295,10 @@ public:
 //   - Others:         hide Pattern
 // ==============================================================================
 
-class BitwiseOpController : public VSTGUI::DelegationController {
+class BitwiseOpController : public MenuWatchingController {
 public:
     BitwiseOpController(VSTGUI::IController* parentController)
-        : DelegationController(parentController) {}
+        : MenuWatchingController(parentController) {}
 
     VSTGUI::CView* verifyView(VSTGUI::CView* view, const VSTGUI::UIAttributes& attributes,
                                const VSTGUI::IUIDescription* description) override {
@@ -317,7 +334,6 @@ public:
         if (control == opControl_.get()) {
             updateVisibility();
         }
-        DelegationController::valueChanged(control);
     }
 
 private:
@@ -351,10 +367,10 @@ private:
 //   - Others (0-2):   hide them
 // ==============================================================================
 
-class TemporalModeController : public VSTGUI::DelegationController {
+class TemporalModeController : public MenuWatchingController {
 public:
     TemporalModeController(VSTGUI::IController* parentController)
-        : DelegationController(parentController) {}
+        : MenuWatchingController(parentController) {}
 
     VSTGUI::CView* verifyView(VSTGUI::CView* view, const VSTGUI::UIAttributes& attributes,
                                const VSTGUI::IUIDescription* description) override {
@@ -389,7 +405,6 @@ public:
         if (control == modeControl_.get()) {
             updateVisibility();
         }
-        DelegationController::valueChanged(control);
     }
 
 private:
@@ -422,10 +437,10 @@ private:
 //   - Track (2) or Random (3):   hide it
 // ==============================================================================
 
-class RingSatFreqModeController : public VSTGUI::DelegationController {
+class RingSatFreqModeController : public MenuWatchingController {
 public:
     RingSatFreqModeController(VSTGUI::IController* parentController)
-        : DelegationController(parentController) {}
+        : MenuWatchingController(parentController) {}
 
     VSTGUI::CView* verifyView(VSTGUI::CView* view, const VSTGUI::UIAttributes& attributes,
                                const VSTGUI::IUIDescription* description) override {
@@ -460,7 +475,6 @@ public:
         if (control == freqModeControl_.get()) {
             updateVisibility();
         }
-        DelegationController::valueChanged(control);
     }
 
 private:
@@ -487,10 +501,10 @@ private:
 // ---------------------------------------------------------------------------
 // FractalModeController — shows/hides FB (Feedback mode) and Depth (Multiband mode)
 // ---------------------------------------------------------------------------
-class FractalModeController : public VSTGUI::DelegationController {
+class FractalModeController : public MenuWatchingController {
 public:
     explicit FractalModeController(VSTGUI::IController* parentController)
-        : DelegationController(parentController) {}
+        : MenuWatchingController(parentController) {}
 
     VSTGUI::CView* verifyView(VSTGUI::CView* view, const VSTGUI::UIAttributes& attributes,
                                [[maybe_unused]] const VSTGUI::IUIDescription* description) override {
@@ -528,7 +542,6 @@ public:
         if (control == modeControl_) {
             updateVisibility();
         }
-        DelegationController::valueChanged(control);
     }
 
 private:

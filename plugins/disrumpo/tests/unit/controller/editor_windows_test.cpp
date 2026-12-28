@@ -1,8 +1,8 @@
 // ==============================================================================
 // Disrumpo - every editor window on its own (specs/krate-demo-phase27)
 // ==============================================================================
-// Hidden until the plugin has its fix. The reports go to std::cout and not into INFO: red-run.mjs reads them line by
-// line, and Catch2 wraps the lines of an INFO.
+// The reports go to std::cout and not into INFO: red-run.mjs reads them line by line, and Catch2 wraps the lines of an
+// INFO.
 // ==============================================================================
 
 #include "editor_windows_hooks.h"
@@ -114,26 +114,26 @@ void requireNoFindings(const Krate::TestSupport::EditorWindowsReport& report) {
 
 // The three orders take far more than 5 s together, so each has a case (SC-016). This one, in which no window closes,
 // has the actions.
-TEST_CASE("Disrumpo_EditorWindows", "[.][disrumpo][controller][ui][editor-windows]") {
+TEST_CASE("Disrumpo_EditorWindows", "[disrumpo][controller][ui][editor-windows]") {
     requireNoFindings(Krate::TestSupport::checkEditorWindows(editorWindowsHooks(),
                                                              Krate::TestSupport::EditorWindowsOrder::None));
 }
 
-TEST_CASE("Disrumpo_EditorWindows_FirstCloses", "[.][disrumpo][controller][ui][editor-windows]") {
+TEST_CASE("Disrumpo_EditorWindows_FirstCloses", "[disrumpo][controller][ui][editor-windows]") {
     requireNoFindings(Krate::TestSupport::checkEditorWindows(editorWindowsHooks(),
                                                              Krate::TestSupport::EditorWindowsOrder::FirstCloses));
 }
 
-TEST_CASE("Disrumpo_EditorWindows_SecondCloses", "[.][disrumpo][controller][ui][editor-windows]") {
+TEST_CASE("Disrumpo_EditorWindows_SecondCloses", "[disrumpo][controller][ui][editor-windows]") {
     requireNoFindings(Krate::TestSupport::checkEditorWindows(editorWindowsHooks(),
                                                              Krate::TestSupport::EditorWindowsOrder::SecondCloses));
 }
 
-TEST_CASE("Disrumpo_EditorWindowsShort", "[.][disrumpo][controller][ui][editor-windows][lifecycle]") {
+TEST_CASE("Disrumpo_EditorWindowsShort", "[disrumpo][controller][ui][editor-windows][lifecycle]") {
     requireNoFindings(Krate::TestSupport::checkEditorWindowsShort(editorWindowsHooks()));
 }
 
-TEST_CASE("Disrumpo_TwoInstances", "[.][disrumpo][controller][ui][editor-windows]") {
+TEST_CASE("Disrumpo_TwoInstances", "[disrumpo][controller][ui][editor-windows]") {
     requireNoFindings(Krate::TestSupport::checkTwoInstances(editorWindowsHooks()));
 }
 
@@ -155,7 +155,7 @@ TEST_CASE("Disrumpo_TwoInstances", "[.][disrumpo][controller][ui][editor-windows
 }
 
 // The second window replaced the watchers of the first one, and nothing took them off their parameters.
-TEST_CASE("Disrumpo_ClosedWindowsLeaveNoWatcher", "[.][disrumpo][controller][ui][editor-windows]") {
+TEST_CASE("Disrumpo_ClosedWindowsLeaveNoWatcher", "[disrumpo][controller][ui][editor-windows]") {
     const Krate::TestSupport::EditorWindowsHooks hooks = editorWindowsHooks();
     const ProbeSession session(hooks);
     ProbeInstance instance(session);
@@ -209,7 +209,7 @@ TEST_CASE("Disrumpo_ClosedWindowsLeaveNoWatcher", "[.][disrumpo][controller][ui]
 }
 
 // Opening a window threw away the levels that no tick had shown yet.
-TEST_CASE("Disrumpo_SecondWindowKeepsTheData", "[.][disrumpo][controller][ui][editor-windows]") {
+TEST_CASE("Disrumpo_SecondWindowKeepsTheData", "[disrumpo][controller][ui][editor-windows]") {
     const Krate::TestSupport::EditorWindowsHooks hooks = editorWindowsHooks();
     const ProbeSession session(hooks);
     ProbeInstance instance(session);
@@ -312,7 +312,7 @@ void checkWrites(const std::vector<ParamID>& withTwo, const std::vector<ParamID>
 }
 
 // The logic of the selected node writes parameters, so it must run once for all windows.
-TEST_CASE("Disrumpo_NodeChangeWritesOnce", "[.][disrumpo][controller][ui][editor-windows]") {
+TEST_CASE("Disrumpo_NodeChangeWritesOnce", "[disrumpo][controller][ui][editor-windows]") {
     const Krate::TestSupport::EditorWindowsHooks hooks = editorWindowsHooks();
     const ProbeSession session(hooks);
     const NodeWrites withOne = changeNode(session, 1);
@@ -331,9 +331,19 @@ TEST_CASE("Disrumpo_NodeChangeWritesOnce", "[.][disrumpo][controller][ui][editor
 // The modulation panel
 // ------------------------------------------------------------------------------
 
+/// Notes the height of every request. VSTGUI adds one of its own: without a native window the frame tells no size, so
+/// setEditorSizeConstrains() finds it too small and asks for the smallest size (vst3editor.cpp:552-566).
+struct HostWindow final : Krate::TestSupport::StubPlugFrame {
+    std::vector<double> heights;
+    Steinberg::tresult PLUGIN_API resizeView(Steinberg::IPlugView* view, Steinberg::ViewRect* newSize) override {
+        if (newSize != nullptr)
+            heights.push_back(newSize->getHeight());
+        return StubPlugFrame::resizeView(view, newSize);
+    }
+};
+
 // One change of the parameter shows the panel in both windows, and each editor asks its own host window for the size.
-TEST_CASE("Disrumpo_ModPanelInEveryWindow", "[.][disrumpo][controller][ui][editor-windows]") {
-    using Krate::TestSupport::StubPlugFrame;
+TEST_CASE("Disrumpo_ModPanelInEveryWindow", "[disrumpo][controller][ui][editor-windows]") {
     using Krate::TestSupport::detail::ZoomProbeEditor;
     constexpr ParamID kPanel = makeGlobalParamId(GlobalParamType::kGlobalModPanelVisible);
     constexpr double kClosedHeight = Disrumpo::ModPanelToggleController::kBaseHeight;
@@ -344,7 +354,7 @@ TEST_CASE("Disrumpo_ModPanelInEveryWindow", "[.][disrumpo][controller][ui][edito
     ProbeInstance instance(session);  // the windows are made here, because their host windows are looked at
     const Krate::TestSupport::EditorZoomExpectation expected{.pluginName = hooks.pluginName.c_str(),
                                                              .templateName = hooks.templateName};
-    std::array<StubPlugFrame, 2> hosts;
+    std::array<HostWindow, 2> hosts;
     const ZoomProbeEditor first(instance.controller(), hooks.uidescPath, expected, hosts[0]);
     const ZoomProbeEditor second(instance.controller(), hooks.uidescPath, expected, hosts[1]);
     REQUIRE(first.attached);
@@ -358,15 +368,17 @@ TEST_CASE("Disrumpo_ModPanelInEveryWindow", "[.][disrumpo][controller][ui][edito
 
     for (const bool open : {true, false}) {
         INFO("the panel is to be " << (open ? "open" : "closed"));
-        const std::array<int, 2> before = {hosts[0].resizeRequests, hosts[1].resizeRequests};
+        const double height = open ? kOpenHeight : kClosedHeight;
+        for (HostWindow& host : hosts)
+            host.heights.clear();
         instance.setParameter(kPanel, open ? 1.0 : 0.0);
         flushUpdates();
         for (std::size_t i = 0; i < windows.size(); ++i) {
             INFO("window " << i + 1);
             CHECK(modPanelIsVisible(*windows[i]) == open);
-            CHECK(hosts[i].resizeRequests == before[i] + 1);
+            CHECK(std::count(hosts[i].heights.begin(), hosts[i].heights.end(), height) == 1);
             CHECK(Krate::Plugins::frameDesignRect(*windows[i]).getHeight() ==
-                  Catch::Approx(open ? kOpenHeight : kClosedHeight));
+                  Catch::Approx(height));
         }
     }
 }
@@ -418,7 +430,7 @@ struct TwoAttachedWindows {
 
 // A parameter that shows a page shows it in both windows, wherever its control was pressed. For every control: from
 // window 1 and back from window 2, and before each press both windows show the old page.
-TEST_CASE("Disrumpo_ParameterTabsInBothWindows", "[.][disrumpo][controller][ui][editor-windows]") {
+TEST_CASE("Disrumpo_ParameterTabsInBothWindows", "[disrumpo][controller][ui][editor-windows]") {
     using Disrumpo::DistortionType;
     using Pages = std::vector<std::int32_t>;
     const Krate::TestSupport::EditorWindowsHooks hooks = editorWindowsHooks();
@@ -503,7 +515,7 @@ TEST_CASE("Disrumpo_ParameterTabsInBothWindows", "[.][disrumpo][controller][ui][
 // ------------------------------------------------------------------------------
 
 // X-DI-1. ProbeInstance::open() delivers the queued updates, as a host does after it has opened the editor.
-TEST_CASE("Disrumpo_SpectrumModeAtOpen", "[.][disrumpo][controller][ui][editor-windows]") {
+TEST_CASE("Disrumpo_SpectrumModeAtOpen", "[disrumpo][controller][ui][editor-windows]") {
     using Disrumpo::SpectrumViewMode;
     const Krate::TestSupport::EditorWindowsHooks hooks = editorWindowsHooks();
     const ProbeSession session(hooks);
@@ -531,7 +543,7 @@ TEST_CASE("Disrumpo_SpectrumModeAtOpen", "[.][disrumpo][controller][ui][editor-w
 }
 
 // X-DI-2, which the base check could not confirm. The pad reads the types of its nodes when it is made only.
-TEST_CASE("Disrumpo_MorphPadFollowsNodeType", "[.][disrumpo][controller][ui][editor-windows]") {
+TEST_CASE("Disrumpo_MorphPadFollowsNodeType", "[disrumpo][controller][ui][editor-windows]") {
     using Disrumpo::DistortionType;
     const Krate::TestSupport::EditorWindowsHooks hooks = editorWindowsHooks();
     const ProbeSession session(hooks);
@@ -545,7 +557,7 @@ TEST_CASE("Disrumpo_MorphPadFollowsNodeType", "[.][disrumpo][controller][ui][edi
 }
 
 // X-DI-3, not confirmed by the base check either: only a click in the pad itself marks a node in it.
-TEST_CASE("Disrumpo_MorphPadFollowsSelectedNode", "[.][disrumpo][controller][ui][editor-windows]") {
+TEST_CASE("Disrumpo_MorphPadFollowsSelectedNode", "[disrumpo][controller][ui][editor-windows]") {
     const Krate::TestSupport::EditorWindowsHooks hooks = editorWindowsHooks();
     const ProbeSession session(hooks);
     ProbeInstance instance(session);
@@ -570,7 +582,7 @@ struct GestureRecorder final : Krate::TestSupport::CountingComponentHandler {
 
 // X-DI-4. The sub-controllers of four type pages listen to a menu beside the editor and hand every call on to it, so one
 // pick is two gestures. The same as X-IN-3 in Innexus.
-TEST_CASE("Disrumpo_ShapeMenuPickIsOneEdit", "[.][disrumpo][controller][ui][editor-windows]") {
+TEST_CASE("Disrumpo_ShapeMenuPickIsOneEdit", "[disrumpo][controller][ui][editor-windows]") {
     using Disrumpo::DistortionType;
     struct Menu {
         const char* page;

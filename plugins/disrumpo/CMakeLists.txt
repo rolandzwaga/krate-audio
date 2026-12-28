@@ -32,6 +32,8 @@ krate_plugin_core(disrumpo_core
     src/controller/controller.h
     src/controller/controller.cpp
     src/controller/parameter_registration.cpp
+    src/controller/editor_views.h
+    src/controller/mod_panel_size.h
     src/controller/visibility_controllers.h
     src/controller/visibility_controllers.cpp
     src/controller/format_helpers.h

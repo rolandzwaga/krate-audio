@@ -375,7 +375,7 @@ void Controller::registerSweepParams() {
         nullptr, 2.0, 8.0, 2.0, 6, Steinberg::Vst::ParameterInfo::kCanAutomate);
     parameters.addParameter(curvePointCountParam);
 
-    static const Steinberg::Vst::TChar* pointNames[] = {
+    static const Steinberg::Vst::TChar* const pointNames[] = {
         STR16("Curve P0 X"), STR16("Curve P0 Y"),
         STR16("Curve P1 X"), STR16("Curve P1 Y"),
         STR16("Curve P2 X"), STR16("Curve P2 Y"),
@@ -754,7 +754,7 @@ void Controller::registerBandParams() {
         morphModeParam->appendString(STR16("2D Radial"));
         parameters.addParameter(morphModeParam);
 
-        static const Steinberg::Vst::TChar* activeNodesParamNames[] = {
+        static const Steinberg::Vst::TChar* const activeNodesParamNames[] = {
             STR16("Band 1 Active Nodes"), STR16("Band 2 Active Nodes"),
             STR16("Band 3 Active Nodes"), STR16("Band 4 Active Nodes")
         };
@@ -772,7 +772,7 @@ void Controller::registerBandParams() {
             Steinberg::Vst::ParameterInfo::kNoFlags,
             makeBandParamId(static_cast<uint8_t>(b), BandParamType::kBandExpanded));
 
-        static const Steinberg::Vst::TChar* morphSmoothingNames[] = {
+        static const Steinberg::Vst::TChar* const morphSmoothingNames[] = {
             STR16("Band 1 Morph Smoothing"), STR16("Band 2 Morph Smoothing"),
             STR16("Band 3 Morph Smoothing"), STR16("Band 4 Morph Smoothing")
         };
@@ -781,7 +781,7 @@ void Controller::registerBandParams() {
             STR16("ms"), 0.0, 500.0, 0.0, 0, Steinberg::Vst::ParameterInfo::kCanAutomate);
         parameters.addParameter(morphSmoothingParam);
 
-        static const Steinberg::Vst::TChar* morphXLinkNames[] = {
+        static const Steinberg::Vst::TChar* const morphXLinkNames[] = {
             STR16("Band 1 Morph X Link"), STR16("Band 2 Morph X Link"),
             STR16("Band 3 Morph X Link"), STR16("Band 4 Morph X Link")
         };
@@ -798,7 +798,7 @@ void Controller::registerBandParams() {
         morphXLinkParam->appendString(STR16("Custom"));
         parameters.addParameter(morphXLinkParam);
 
-        static const Steinberg::Vst::TChar* morphYLinkNames[] = {
+        static const Steinberg::Vst::TChar* const morphYLinkNames[] = {
             STR16("Band 1 Morph Y Link"), STR16("Band 2 Morph Y Link"),
             STR16("Band 3 Morph Y Link"), STR16("Band 4 Morph Y Link")
         };
@@ -815,7 +815,7 @@ void Controller::registerBandParams() {
         morphYLinkParam->appendString(STR16("Custom"));
         parameters.addParameter(morphYLinkParam);
 
-        static const Steinberg::Vst::TChar* selectedNodeNames[] = {
+        static const Steinberg::Vst::TChar* const selectedNodeNames[] = {
             STR16("Band 1 Selected Node"), STR16("Band 2 Selected Node"),
             STR16("Band 3 Selected Node"), STR16("Band 4 Selected Node")
         };
@@ -828,7 +828,7 @@ void Controller::registerBandParams() {
         selectedNodeParam->appendString(STR16("Node D"));
         parameters.addParameter(selectedNodeParam);
 
-        static const Steinberg::Vst::TChar* displayedTypeNames[] = {
+        static const Steinberg::Vst::TChar* const displayedTypeNames[] = {
             STR16("Band 1 Displayed Type"), STR16("Band 2 Displayed Type"),
             STR16("Band 3 Displayed Type"), STR16("Band 4 Displayed Type")
         };
@@ -866,7 +866,7 @@ void Controller::registerBandParams() {
             }
         }
 
-        static const Steinberg::Vst::TChar* bandTabViewNames[] = {
+        static const Steinberg::Vst::TChar* const bandTabViewNames[] = {
             STR16("Band 1 Tab View"), STR16("Band 2 Tab View"),
             STR16("Band 3 Tab View"), STR16("Band 4 Tab View")
         };
@@ -886,43 +886,43 @@ void Controller::registerBandParams() {
 void Controller::registerNodeParams() {
     // FR-006: Register per-node parameters for 4 nodes x 4 bands
 
-    static const Steinberg::Vst::TChar* nodeTypeNames[4][4] = {
+    static const Steinberg::Vst::TChar* const nodeTypeNames[4][4] = {
         { STR16("B1 N1 Type"), STR16("B1 N2 Type"), STR16("B1 N3 Type"), STR16("B1 N4 Type") },
         { STR16("B2 N1 Type"), STR16("B2 N2 Type"), STR16("B2 N3 Type"), STR16("B2 N4 Type") },
         { STR16("B3 N1 Type"), STR16("B3 N2 Type"), STR16("B3 N3 Type"), STR16("B3 N4 Type") },
         { STR16("B4 N1 Type"), STR16("B4 N2 Type"), STR16("B4 N3 Type"), STR16("B4 N4 Type") }
     };
-    static const Steinberg::Vst::TChar* nodeDriveNames[4][4] = {
+    static const Steinberg::Vst::TChar* const nodeDriveNames[4][4] = {
         { STR16("B1 N1 Drive"), STR16("B1 N2 Drive"), STR16("B1 N3 Drive"), STR16("B1 N4 Drive") },
         { STR16("B2 N1 Drive"), STR16("B2 N2 Drive"), STR16("B2 N3 Drive"), STR16("B2 N4 Drive") },
         { STR16("B3 N1 Drive"), STR16("B3 N2 Drive"), STR16("B3 N3 Drive"), STR16("B3 N4 Drive") },
         { STR16("B4 N1 Drive"), STR16("B4 N2 Drive"), STR16("B4 N3 Drive"), STR16("B4 N4 Drive") }
     };
-    static const Steinberg::Vst::TChar* nodeMixNames[4][4] = {
+    static const Steinberg::Vst::TChar* const nodeMixNames[4][4] = {
         { STR16("B1 N1 Mix"), STR16("B1 N2 Mix"), STR16("B1 N3 Mix"), STR16("B1 N4 Mix") },
         { STR16("B2 N1 Mix"), STR16("B2 N2 Mix"), STR16("B2 N3 Mix"), STR16("B2 N4 Mix") },
         { STR16("B3 N1 Mix"), STR16("B3 N2 Mix"), STR16("B3 N3 Mix"), STR16("B3 N4 Mix") },
         { STR16("B4 N1 Mix"), STR16("B4 N2 Mix"), STR16("B4 N3 Mix"), STR16("B4 N4 Mix") }
     };
-    static const Steinberg::Vst::TChar* nodeToneNames[4][4] = {
+    static const Steinberg::Vst::TChar* const nodeToneNames[4][4] = {
         { STR16("B1 N1 Tone"), STR16("B1 N2 Tone"), STR16("B1 N3 Tone"), STR16("B1 N4 Tone") },
         { STR16("B2 N1 Tone"), STR16("B2 N2 Tone"), STR16("B2 N3 Tone"), STR16("B2 N4 Tone") },
         { STR16("B3 N1 Tone"), STR16("B3 N2 Tone"), STR16("B3 N3 Tone"), STR16("B3 N4 Tone") },
         { STR16("B4 N1 Tone"), STR16("B4 N2 Tone"), STR16("B4 N3 Tone"), STR16("B4 N4 Tone") }
     };
-    static const Steinberg::Vst::TChar* nodeBiasNames[4][4] = {
+    static const Steinberg::Vst::TChar* const nodeBiasNames[4][4] = {
         { STR16("B1 N1 Bias"), STR16("B1 N2 Bias"), STR16("B1 N3 Bias"), STR16("B1 N4 Bias") },
         { STR16("B2 N1 Bias"), STR16("B2 N2 Bias"), STR16("B2 N3 Bias"), STR16("B2 N4 Bias") },
         { STR16("B3 N1 Bias"), STR16("B3 N2 Bias"), STR16("B3 N3 Bias"), STR16("B3 N4 Bias") },
         { STR16("B4 N1 Bias"), STR16("B4 N2 Bias"), STR16("B4 N3 Bias"), STR16("B4 N4 Bias") }
     };
-    static const Steinberg::Vst::TChar* nodeFoldsNames[4][4] = {
+    static const Steinberg::Vst::TChar* const nodeFoldsNames[4][4] = {
         { STR16("B1 N1 Folds"), STR16("B1 N2 Folds"), STR16("B1 N3 Folds"), STR16("B1 N4 Folds") },
         { STR16("B2 N1 Folds"), STR16("B2 N2 Folds"), STR16("B2 N3 Folds"), STR16("B2 N4 Folds") },
         { STR16("B3 N1 Folds"), STR16("B3 N2 Folds"), STR16("B3 N3 Folds"), STR16("B3 N4 Folds") },
         { STR16("B4 N1 Folds"), STR16("B4 N2 Folds"), STR16("B4 N3 Folds"), STR16("B4 N4 Folds") }
     };
-    static const Steinberg::Vst::TChar* nodeBitDepthNames[4][4] = {
+    static const Steinberg::Vst::TChar* const nodeBitDepthNames[4][4] = {
         { STR16("B1 N1 BitDepth"), STR16("B1 N2 BitDepth"), STR16("B1 N3 BitDepth"), STR16("B1 N4 BitDepth") },
         { STR16("B2 N1 BitDepth"), STR16("B2 N2 BitDepth"), STR16("B2 N3 BitDepth"), STR16("B2 N4 BitDepth") },
         { STR16("B3 N1 BitDepth"), STR16("B3 N2 BitDepth"), STR16("B3 N3 BitDepth"), STR16("B3 N4 BitDepth") },

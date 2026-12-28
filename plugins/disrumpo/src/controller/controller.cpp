@@ -63,6 +63,7 @@
 #include <functional>
 #include <vector>
 #include <sstream>
+#include <utility>
 
 #ifdef _WIN32
 #include <windows.h>
@@ -74,21 +75,7 @@ namespace Disrumpo {
 // Controller Implementation
 // ==============================================================================
 
-Controller::~Controller() {
-    // Ensure visibility controllers are cleaned up
-    for (auto& vc : biasKnobVisibilityControllers_) {
-        if (auto* cvc = dynamic_cast<ContainerVisibilityController*>(vc.get())) {
-            cvc->deactivate();
-        }
-    }
-    for (auto& vc : bandVisibilityControllers_) {
-        if (vc) {
-            if (auto* cvc = dynamic_cast<ContainerVisibilityController*>(vc.get())) {
-                cvc->deactivate();
-            }
-        }
-    }
-}
+Controller::~Controller() = default;
 
 // ==============================================================================
 // IPluginBase
@@ -117,6 +104,16 @@ Steinberg::tresult PLUGIN_API Controller::initialize(FUnknown* context) {
     // Update checker
     updateChecker_ = std::make_unique<Krate::Plugins::UpdateChecker>(makeDisrumpoUpdateConfig());
 
+    EditorWindows::Hooks hooks;
+    hooks.firstOpen = [this] { firstWindowOpened(); };
+    hooks.opened = [this](EditorWindows::Window& window) { windowOpened(window); };
+    hooks.closing = [](EditorWindows::Window& window) { windowClosing(window); };
+    hooks.lastClose = [this] { lastWindowClosed(); };
+    hooks.tick = [this] { takeProcessorData(); };
+    hooks.tickWindow = [this](EditorWindows::Window& window) { showProcessorData(window); };
+    hooks.tickIntervalMs = 33;
+    windows_.configure(std::move(hooks));
+
     return Steinberg::kResultTrue;
 }
 
@@ -140,6 +137,8 @@ void Controller::createPresetManager(std::filesystem::path userDirOverride,
 }
 
 Steinberg::tresult PLUGIN_API Controller::terminate() {
+    // The windows that the host has not closed yet let go of the parameters first
+    windows_.terminate();
     editorClosing_.store(true, std::memory_order_release);
     instanceId_ = 0;  // an editor still open reads no processor display from here on
     sharedDisplay_ = nullptr;
@@ -418,7 +417,9 @@ Steinberg::tresult Controller::applyComponentState(Steinberg::IBStream* state, b
     if (readComponentState(state, *s, trailer) == ComponentStateRead::Refused) return Steinberg::kResultFalse;
 
     bulkParamLoad_ = true;
-    FrameInvalidationGuard frameGuard(activeEditor_);
+    // A hidden frame takes no invalidRect(): each of the thousands of parameter changes would cause some, which
+    // crashed VSTGUI. The guard's end shows the frames again and repaints each once.
+    const auto frameGuard = windows_.hideFrames();
     applyStateToParams(*s, trailer, adoptInstanceId);
     bulkParamLoad_ = false;
     syncAllViews();
@@ -833,12 +834,8 @@ VSTGUI::CView* Controller::createCustomView(
                     i, crossoverNormToHz(static_cast<float>(crossoverParam->getNormalized())));
         }
 
-        spectrumDisplay_ = spectrumDisplay;
-        if (spectrumDataAvailable_) {
-            spectrumDisplay_->setSpectrumFIFOs(&localInputFIFO_, &localOutputFIFO_);
-            if (cachedSpectrumSampleRate_ > 0.0)
-                spectrumDisplay_->startAnalysis(cachedSpectrumSampleRate_);
-        }
+        windows_.of(editor)->spectrum = spectrumDisplay;
+        startAnalysis(*spectrumDisplay);
 
         // Stateless and shared by every editor window: a spectrum keeps the raw pointer until its window closes, so the
         // bridge stays until the controller goes.
@@ -896,6 +893,7 @@ VSTGUI::CView* Controller::createCustomView(
         std::array<Steinberg::Vst::ParamID, kMaxMorphNodes> nodePosXIds{};
         std::array<Steinberg::Vst::ParamID, kMaxMorphNodes> nodePosYIds{};
         std::array<Steinberg::Vst::ParamID, kMaxMorphNodes> nodeLineIds{};
+        std::array<Steinberg::Vst::ParamID, kMaxMorphNodes> nodeTypeIds{};
         for (int n = 0; n < kMaxMorphNodes; ++n) {
             nodePosXIds[static_cast<size_t>(n)] = makeNodeParamId(
                 static_cast<uint8_t>(bandIndex), static_cast<uint8_t>(n), NodeParamType::kNodePosX);
@@ -903,8 +901,11 @@ VSTGUI::CView* Controller::createCustomView(
                 static_cast<uint8_t>(bandIndex), static_cast<uint8_t>(n), NodeParamType::kNodePosY);
             nodeLineIds[static_cast<size_t>(n)] = makeNodeParamId(
                 static_cast<uint8_t>(bandIndex), static_cast<uint8_t>(n), NodeParamType::kNodeLinePos);
+            nodeTypeIds[static_cast<size_t>(n)] = makeNodeParamId(
+                static_cast<uint8_t>(bandIndex), static_cast<uint8_t>(n), NodeParamType::kNodeType);
         }
         morphPad->bindNodePositionParams(nodePosXIds, nodePosYIds, nodeLineIds);
+        morphPad->bindNodeTypeParams(nodeTypeIds);
 
         auto* morphXParam = getParameterObject(morphXParamId);
         auto* morphYParam = getParameterObject(makeBandParamId(
@@ -917,16 +918,7 @@ VSTGUI::CView* Controller::createCustomView(
             morphPad->setValue(morphX);
         }
 
-        for (int n = 0; n < 4; ++n) {
-            auto* nodeTypeParam = getParameterObject(makeNodeParamId(
-                static_cast<uint8_t>(bandIndex), static_cast<uint8_t>(n), NodeParamType::kNodeType));
-            if (nodeTypeParam) {
-                int typeIndex = static_cast<int>(std::round(nodeTypeParam->getNormalized() * 25.0));
-                morphPad->setNodeType(n, static_cast<DistortionType>(typeIndex));
-            }
-        }
-
-        morphPads_[bandIndex] = morphPad;
+        windows_.of(editor)->morphPads[static_cast<size_t>(bandIndex)] = morphPad;
         return morphPad;
     }
 
@@ -974,8 +966,7 @@ VSTGUI::CView* Controller::createCustomView(
             nodeSelector->setAutoHideForSingleNode(true);
             if (accessibilityPrefs_.highContrastEnabled) nodeSelector->setHighContrastMode(true);
         } else {
-            dynamicNodeSelectors_[bandIndex] = nodeSelector;
-            nodeSelector->registerViewListener(this);  // viewWillDelete clears the slot
+            windows_.of(editor)->nodeSelectors[static_cast<size_t>(bandIndex)] = nodeSelector;
         }
 
         return nodeSelector;
@@ -1061,7 +1052,7 @@ VSTGUI::CView* Controller::createCustomView(
                     ? SweepFalloff::Smooth : SweepFalloff::Sharp);
         }
 
-        sweepIndicator_ = sweepIndicator;
+        windows_.of(editor)->sweep = sweepIndicator;
         return sweepIndicator;
     }
 
@@ -1071,8 +1062,8 @@ VSTGUI::CView* Controller::createCustomView(
         attributes.getPointAttribute("origin", origin);
         attributes.getPointAttribute("size", size);
         VSTGUI::CRect rect(origin.x, origin.y, origin.x + size.x, origin.y + size.y);
-        return new Krate::Plugins::OutlineActionButton(rect, "Presets", [editor] {
-            Krate::Plugins::openPresetBrowserIn(Krate::Plugins::frameOf(editor));
+        return new Krate::Plugins::OutlineActionButton(rect, "Presets", [ref = windows_.of(editor).ref()] {
+            if (const auto* window = ref.get()) Krate::Plugins::openPresetBrowserIn(window->frame());
         });
     }
 
@@ -1082,15 +1073,15 @@ VSTGUI::CView* Controller::createCustomView(
         attributes.getPointAttribute("origin", origin);
         attributes.getPointAttribute("size", size);
         VSTGUI::CRect rect(origin.x, origin.y, origin.x + size.x, origin.y + size.y);
-        return new Krate::Plugins::OutlineActionButton(rect, "Save", [editor] {
-            Krate::Plugins::openSavePresetDialogIn(Krate::Plugins::frameOf(editor), "");
+        return new Krate::Plugins::OutlineActionButton(rect, "Save", [ref = windows_.of(editor).ref()] {
+            if (const auto* window = ref.get()) Krate::Plugins::openSavePresetDialogIn(window->frame(), "");
         });
     }
 
     // The update banner, the manual check button and the version label: the shared
     // views every Krate editor carries.
     if (auto* shared = Krate::Plugins::createSharedEditorView(
-            name, attributes, updateChecker_.get(), VERSION_STR, updateBannerView_)) {
+            name, attributes, updateChecker_.get(), VERSION_STR, windows_.banner(editor))) {
         return shared;
     }
 
@@ -1122,10 +1113,13 @@ VSTGUI::IController* Controller::createSubController(
     return nullptr;
 }
 
-void Controller::didOpen(VSTGUI::VST3Editor* editor) {
+void Controller::didOpen(VSTGUI::VST3Editor* editor) { windows_.didOpen(editor); }
+
+void Controller::willClose(VSTGUI::VST3Editor* editor) { windows_.willClose(editor); }
+
+void Controller::firstWindowOpened() {
     editorClosing_.store(false, std::memory_order_release);
     spectrumDataAvailable_ = false;
-    activeEditor_ = editor;
     // Level meters start from this session's audio
     pendingMeters_ = MeterWindow{};
     lastMeterTick_ = {};
@@ -1135,161 +1129,165 @@ void Controller::didOpen(VSTGUI::VST3Editor* editor) {
         sharedDisplay_ = static_cast<SharedDisplay*>(
             Krate::Plugins::SharedDisplayBridge::instance().lookupInstance(instanceId_));
 
-    auto* bandCountParam = getParameterObject(makeGlobalParamId(GlobalParamType::kGlobalBandCount));
-    if (bandCountParam) {
-        for (int b = 0; b < kMaxBands; ++b) {
-            float threshold = (static_cast<float>(b) - 0.5f) / 3.0f;
-            Steinberg::int32 containerTag = 9000 + b;
-            bandVisibilityControllers_[b] = new ContainerVisibilityController(
-                &activeEditor_, bandCountParam, containerTag, threshold, false);
-        }
-        bandCountDisplayController_ = new BandCountDisplayController(
-            &spectrumDisplay_, bandCountParam, [this](int bandCount) {
-                keyboardHandlers_.forEach([bandCount](auto& handler) {
-                    if (handler) handler->setActiveBandCount(bandCount);
-                });
-            });
-    }
-
-    {
-        std::array<Steinberg::Vst::Parameter*, CrossoverParamObserver::kNumCrossovers> crossoverParams{};
-        for (int i = 0; i < CrossoverParamObserver::kNumCrossovers; ++i)
-            crossoverParams[static_cast<size_t>(i)] =
-                getParameterObject(makeCrossoverParamId(static_cast<uint8_t>(i)));
-        crossoverParamObserver_ = Steinberg::owned(new CrossoverParamObserver(&spectrumDisplay_, crossoverParams));
-    }
-
-    if (auto* spectrumModeParam = getParameterObject(makeGlobalParamId(GlobalParamType::kGlobalSpectrumMode)))
-        spectrumModeController_ = new SpectrumModeController(&spectrumDisplay_, spectrumModeParam);
-
-    for (int b = 0; b < kMaxBands; ++b) {
-        auto* expandedParam = getParameterObject(
-            makeBandParamId(static_cast<uint8_t>(b), BandParamType::kBandExpanded));
-        if (expandedParam) {
-            Steinberg::int32 expandedContainerTag = 9100 + b;
-            Steinberg::int32 parentBandTag = 9000 + b;
-            expandedVisibilityControllers_[b] = new AnimatedExpandController(
-                &activeEditor_, expandedParam, expandedContainerTag,
-                290.0f, 250, parentBandTag, b, 690.0f, bandCountParam);
-        }
-    }
-
-    auto* modPanelParam = getParameterObject(makeGlobalParamId(GlobalParamType::kGlobalModPanelVisible));
-    if (modPanelParam)
-        modPanelVisController_ = new ModPanelToggleController(&activeEditor_, modPanelParam, 9300);
-
-    {
-        double initWidth = 1000.0;
-        double initHeight = 600.0;
-        auto* mpParam = getParameterObject(makeGlobalParamId(GlobalParamType::kGlobalModPanelVisible));
-        if (mpParam && mpParam->getNormalized() >= 0.5)
-            initHeight += ModPanelToggleController::kModPanelHeight;
-        // requestResize takes window pixels: the design size times the zoom the editor opened at.
-        if (auto* frame = editor->getFrame())
-            editor->requestResize(Krate::Plugins::frameWindowSize(*frame, VSTGUI::CPoint(initWidth, initHeight)));
-    }
-
-    {
-        auto* frame = editor->getFrame();
-        if (frame) {
-            int bandCount = 4;
-            auto* bcParam = getParameterObject(makeGlobalParamId(GlobalParamType::kGlobalBandCount));
-            if (bcParam)
-                bandCount = static_cast<int>(std::round(bcParam->getNormalized() * 3.0)) + 1;
-
-            auto& keyboardHandler = keyboardHandlers_.of(editor);
-            keyboardHandler = std::make_unique<KeyboardShortcutHandler>(this, frame, bandCount);
-
-            if (midiCCManager_) {
-                keyboardHandler->setEscapeCallback([this]() {
-                    if (midiCCManager_ && midiCCManager_->isLearning()) {
-                        midiCCManager_->cancelLearn();
-                        setParamNormalized(makeGlobalParamId(GlobalParamType::kGlobalMidiLearnActive), 0.0);
-                    }
-                });
-            }
-
-            // The preset overlays own the keyboard while open (D-068)
-            keyboardHandler->setOverlayOpenQuery(
-                [frame]() { return Krate::Plugins::presetOverlayIsOpenIn(frame); });
-
-            frame->registerKeyboardHook(keyboardHandler.get());
-            frame->setFocusDrawingEnabled(true);
-            frame->setFocusColor(VSTGUI::CColor(0x3A, 0x96, 0xDD));
-            frame->setFocusWidth(2.0);
-        }
-    }
-
     accessibilityPrefs_ = Krate::Plugins::queryAccessibilityPreferences();
-    if (accessibilityPrefs_.reducedMotionPreferred) {
-        for (auto& vc : expandedVisibilityControllers_) {
-            if (auto* aec = dynamic_cast<AnimatedExpandController*>(vc.get()))
-                aec->setAnimationsEnabled(false);
-        }
-    }
-
-    if (accessibilityPrefs_.highContrastEnabled) {
-        auto& colors = accessibilityPrefs_.colors;
-        auto toCColor = [](uint32_t argb) {
-            return VSTGUI::CColor(
-                static_cast<uint8_t>((argb >> 16) & 0xFF),
-                static_cast<uint8_t>((argb >> 8) & 0xFF),
-                static_cast<uint8_t>(argb & 0xFF),
-                static_cast<uint8_t>((argb >> 24) & 0xFF));
-        };
-        auto borderColor = toCColor(colors.border);
-        auto bgColor = toCColor(colors.background);
-        auto accentColor = toCColor(colors.accent);
-
-        auto* frame = editor->getFrame();
-        if (frame) frame->setBackgroundColor(bgColor);
-        if (spectrumDisplay_) spectrumDisplay_->setHighContrastMode(true, borderColor, bgColor, accentColor);
-        for (auto* mp : morphPads_) { if (mp) mp->setHighContrastMode(true, borderColor, accentColor); }
-        if (sweepIndicator_) sweepIndicator_->setHighContrastMode(true, accentColor);
-        for (auto* dns : dynamicNodeSelectors_) { if (dns) dns->setHighContrastMode(true); }
-    }
 
     for (int b = 0; b < kMaxBands; ++b) {
-        nodeSelectionControllers_[b] = new NodeSelectionController(
-            this, static_cast<uint8_t>(b), &shapeShadowStorage_[b]);
+        windows_.keepWhileOpen(Steinberg::owned(new NodeSelectionController(
+            this, static_cast<uint8_t>(b), &shapeShadowStorage_[static_cast<size_t>(b)])));
     }
+}
 
-    // The header Bias knob and its label (one group, holding the Bias proxy) show only while the
-    // selected node's type has its own Bias slot: the other types do not use bias (user ruling
-    // 2026-11-10). The displayed type follows the selected node and its type changes.
-    for (int b = 0; b < kMaxBands; ++b) {
-        const auto band = static_cast<uint8_t>(b);
-        if (auto* typeParam = getParameterObject(makeBandParamId(band, BandParamType::kBandDisplayedType))) {
-            biasKnobVisibilityControllers_[b] = new ContainerVisibilityController(
-                &activeEditor_, typeParam,
-                static_cast<Steinberg::int32>(makeBandParamId(band, BandParamType::kBandDisplayedBias)),
-                [](double norm) {
-                    return biasShapeSlot(static_cast<DistortionType>(normToListIndex(norm, kDistortionTypeCount))) >= 0;
-                });
-        }
-    }
+void Controller::windowOpened(EditorWindows::Window& window) {
+    if (auto* frame = window.frame()) {
+        window->modPanelShown = getParamNormalized(makeGlobalParamId(GlobalParamType::kGlobalModPanelVisible)) >= 0.5;
+        const double initHeight =
+            ModPanelSize::kBaseHeight + (window->modPanelShown ? ModPanelSize::kModPanelHeight : 0.0);
+        // requestResize takes window pixels: the design size times the zoom the editor opened at.
+        window.editor()->requestResize(
+            Krate::Plugins::frameWindowSize(*frame, VSTGUI::CPoint(1000.0, initHeight)));
 
-    sweepVisualizationController_ = new SweepVisualizationController(
-        this, &sweepIndicator_, &spectrumDisplay_);
+        hookKeyboard(window);
+        if (accessibilityPrefs_.highContrastEnabled) applyHighContrast(window);
+        watchParameters(window);
 
-    sweepVisualizationTimer_ = VSTGUI::makeOwned<VSTGUI::CVSTGUITimer>(
-        [this](VSTGUI::CVSTGUITimer* /*timer*/) { onEditorTimer(); }, 33);
-
-    if (presetManager_) {
-        auto* frame = editor->getFrame();
-        if (frame) {
+        if (presetManager_) {
             Krate::Plugins::addPresetBrowser(*frame, *presetManager_, getDisrumpoTabLabels());
             Krate::Plugins::addSavePresetDialog(*frame, *presetManager_);
         }
     }
 
     if (updateChecker_) updateChecker_->checkForUpdate(false);
-    if (updateBannerView_) updateBannerView_->startPolling();
 }
 
-void Controller::onEditorTimer() {
-    if (sweepIndicator_ && sweepIndicator_->isEnabled())
-        sweepIndicator_->setDirty();
+void Controller::windowClosing(EditorWindows::Window& window) {
+    if (window->spectrum) window->spectrum->stopAnalysis();
+    if (auto* frame = window.frame(); frame != nullptr && window->keyboard)
+        frame->unregisterKeyboardHook(window->keyboard.get());
+}
+
+void Controller::lastWindowClosed() {
+    editorClosing_.store(true, std::memory_order_release);
+    dataExchangeActive_ = false;
+    fallbackTickCounter_ = 0;
+    tier3Active_ = false;
+    tier3Source_ = nullptr;
+}
+
+void Controller::hookKeyboard(EditorWindows::Window& window) {
+    auto* frame = window.frame();
+    // watchParameters() tells it the number of bands
+    window->keyboard = std::make_unique<KeyboardShortcutHandler>(this, frame, kMaxBands);
+
+    if (midiCCManager_) {
+        window->keyboard->setEscapeCallback([this]() {
+            if (midiCCManager_ && midiCCManager_->isLearning()) {
+                midiCCManager_->cancelLearn();
+                setParamNormalized(makeGlobalParamId(GlobalParamType::kGlobalMidiLearnActive), 0.0);
+            }
+        });
+    }
+
+    // The preset overlays own the keyboard while open (D-068)
+    window->keyboard->setOverlayOpenQuery([ref = window.ref()]() {
+        const auto* itsWindow = ref.get();
+        return itsWindow != nullptr && Krate::Plugins::presetOverlayIsOpenIn(itsWindow->frame());
+    });
+
+    frame->registerKeyboardHook(window->keyboard.get());
+    frame->setFocusDrawingEnabled(true);
+    frame->setFocusColor(VSTGUI::CColor(0x3A, 0x96, 0xDD));
+    frame->setFocusWidth(2.0);
+}
+
+void Controller::applyHighContrast(EditorWindows::Window& window) const {
+    const auto& colors = accessibilityPrefs_.colors;
+    auto toCColor = [](uint32_t argb) {
+        return VSTGUI::CColor(
+            static_cast<uint8_t>((argb >> 16) & 0xFF),
+            static_cast<uint8_t>((argb >> 8) & 0xFF),
+            static_cast<uint8_t>(argb & 0xFF),
+            static_cast<uint8_t>((argb >> 24) & 0xFF));
+    };
+    auto borderColor = toCColor(colors.border);
+    auto bgColor = toCColor(colors.background);
+    auto accentColor = toCColor(colors.accent);
+
+    window.frame()->setBackgroundColor(bgColor);
+    if (window->spectrum) window->spectrum->setHighContrastMode(true, borderColor, bgColor, accentColor);
+    for (auto& pad : window->morphPads) { if (pad) pad->setHighContrastMode(true, borderColor, accentColor); }
+    if (window->sweep) window->sweep->setHighContrastMode(true, accentColor);
+    for (auto& selector : window->nodeSelectors) { if (selector) selector->setHighContrastMode(true); }
+}
+
+void Controller::watchParameters(EditorWindows::Window& window) {
+    using Window = EditorWindows::Window;
+    using Steinberg::Vst::ParamID;
+
+    auto* bandCountParam = getParameterObject(makeGlobalParamId(GlobalParamType::kGlobalBandCount));
+    window.watch({bandCountParam}, [this](Window& shown, ParamID id) {
+        showBandCount(shown, bandCountFromNorm(getParamNormalized(id)));
+    });
+
+    // Not now: the spectrum got the crossovers when it was built
+    std::vector<Steinberg::Vst::Parameter*> crossoverParams;
+    crossoverParams.reserve(static_cast<std::size_t>(kMaxBands - 1));
+    for (int i = 0; i < kMaxBands - 1; ++i)
+        crossoverParams.push_back(getParameterObject(makeCrossoverParamId(static_cast<uint8_t>(i))));
+    window.watch(crossoverParams, [this](Window& shown, ParamID id) {
+        if (!shown->spectrum) return;
+        for (int i = 0; i < kMaxBands - 1; ++i) {
+            // Same Hz mapping the processor applies (state_codec.h, T1.17)
+            if (makeCrossoverParamId(static_cast<uint8_t>(i)) == id)
+                shown->spectrum->setCrossoverFrequency(
+                    i, crossoverNormToHz(static_cast<float>(getParamNormalized(id))));
+        }
+    }, false);
+
+    window.watch({getParameterObject(makeGlobalParamId(GlobalParamType::kGlobalSpectrumMode))},
+                 [this](Window& shown, ParamID id) { showSpectrumMode(shown, getParamNormalized(id)); });
+
+    for (int b = 0; b < kMaxBands; ++b) {
+        const auto band = static_cast<uint8_t>(b);
+
+        const ParamID expandedId = makeBandParamId(band, BandParamType::kBandExpanded);
+        const BandExpandAnimator animator(b, !accessibilityPrefs_.reducedMotionPreferred);
+        window.watch({getParameterObject(expandedId), bandCountParam},
+                     [this, expandedId, animator](const Window& shown, ParamID changed) {
+            auto* frame = shown.frame();
+            if (!frame) return;
+            const bool expanded = getParamNormalized(expandedId) >= 0.5;
+            // From the parameter, not the band container, whose own watcher may not have run yet (D-170)
+            const int bandCount = bandCountFromNorm(
+                getParamNormalized(makeGlobalParamId(GlobalParamType::kGlobalBandCount)));
+            if (changed == expandedId)
+                animator.showExpanded(*frame, expanded, bandCount);
+            else
+                animator.showBandCount(*frame, expanded, bandCount);
+        });
+
+        // The header Bias knob and its label (one group, holding the Bias proxy) show only while the
+        // selected node's type has its own Bias slot: the other types do not use bias (user ruling
+        // 2026-11-10). The displayed type follows the selected node and its type changes.
+        window.watch({getParameterObject(makeBandParamId(band, BandParamType::kBandDisplayedType))},
+                     [this, band](const Window& shown, ParamID id) {
+            const auto type = static_cast<DistortionType>(normToListIndex(getParamNormalized(id), kDistortionTypeCount));
+            showContainer(shown, static_cast<std::int32_t>(makeBandParamId(band, BandParamType::kBandDisplayedBias)),
+                          biasShapeSlot(type) >= 0);
+        });
+    }
+
+    window.watch({getParameterObject(makeGlobalParamId(GlobalParamType::kGlobalModPanelVisible))},
+                 [this](Window& shown, ParamID id) { showModPanel(shown, getParamNormalized(id) >= 0.5); });
+
+    window.watch({getParameterObject(kSweepModulatedFrequencyOutputId),
+                  getParameterObject(makeSweepParamId(SweepParamType::kSweepEnable)),
+                  getParameterObject(makeSweepParamId(SweepParamType::kSweepWidth)),
+                  getParameterObject(makeSweepParamId(SweepParamType::kSweepIntensity)),
+                  getParameterObject(makeSweepParamId(SweepParamType::kSweepFalloff))},
+                 [this](Window& shown, ParamID) { showSweep(shown, *this); });
+}
+
+void Controller::takeProcessorData() {
     // Tier 3 fallback: no DataExchange block for ~330 ms (no queue, or one the host
     // stopped draining, e.g. reopened on a thread without a message loop): the
     // displays read the processor's SharedDisplay until DataExchange blocks return.
@@ -1315,12 +1313,9 @@ void Controller::onEditorTimer() {
             tier3Active_ = true;
             dataExchangeActive_ = false;
             spectrumDataAvailable_ = true;
-            if (spectrumDisplay_) {
-                spectrumDisplay_->setSpectrumFIFOs(&localInputFIFO_, &localOutputFIFO_);
-                const float sr = sharedDisplay_->sampleRate->load(std::memory_order_acquire);
-                if (sr > 0.0f)
-                    spectrumDisplay_->startAnalysis(sr);
-            }
+            const float sr = sharedDisplay_->sampleRate->load(std::memory_order_acquire);
+            if (sr > 0.0f)
+                cachedSpectrumSampleRate_ = sr;
         }
         if (tier3Source_ != sharedDisplay_) {
             // A new source: start from its latest FIFO-full
@@ -1345,20 +1340,28 @@ void Controller::onEditorTimer() {
                 cachedModOffsets_[d] = (*sharedDisplay_->modOffsets)[d].load(std::memory_order_relaxed);
         }
     }
-    if (activeEditor_) {
-        if (auto* frame = activeEditor_->getFrame())
-            updateModSliders(frame);
-    }
     const auto now = std::chrono::steady_clock::now();
-    const double dt = lastMeterTick_ == std::chrono::steady_clock::time_point{}
+    shownMeterSeconds_ = lastMeterTick_ == std::chrono::steady_clock::time_point{}
         ? 0.0
         : std::clamp(std::chrono::duration<double>(now - lastMeterTick_).count(), 0.0, 0.25);
     lastMeterTick_ = now;
-    if (activeEditor_) {
-        if (auto* frame = activeEditor_->getFrame())
-            updateLevelMeters(frame, dt);
-    }
-    pendingMeters_ = MeterWindow{};
+    shownMeters_ = std::exchange(pendingMeters_, MeterWindow{});
+}
+
+void Controller::showProcessorData(EditorWindows::Window& window) {
+    if (window->sweep && window->sweep->isEnabled())
+        window->sweep->setDirty();
+    if (window->spectrum)
+        startAnalysis(*window->spectrum);
+    updateModSliders(window.frame());
+    updateLevelMeters(window.frame());
+}
+
+void Controller::startAnalysis(SpectrumDisplay& display) {
+    if (!spectrumDataAvailable_ || display.isAnalysisActive()) return;
+    display.setSpectrumFIFOs(&localInputFIFO_, &localOutputFIFO_);
+    if (cachedSpectrumSampleRate_ > 0.0)
+        display.startAnalysis(cachedSpectrumSampleRate_);
 }
 
 void Controller::copyTier3Samples(Krate::DSP::SpectrumFIFO<8192>& from, Krate::DSP::SpectrumFIFO<8192>& to,
@@ -1371,93 +1374,17 @@ void Controller::copyTier3Samples(Krate::DSP::SpectrumFIFO<8192>& from, Krate::D
     readPos = total;
 }
 
-void Controller::updateLevelMeters(VSTGUI::CViewContainer* container, double dtSeconds) {
+void Controller::updateLevelMeters(VSTGUI::CViewContainer* container) const {
     if (!container) return;
-    container->forEachChild([this, dtSeconds](VSTGUI::CView* child) {
+    container->forEachChild([this](VSTGUI::CView* child) {
         if (auto* meter = dynamic_cast<LevelMeterView*>(child)) {
-            if (pendingMeters_.numSamples > 0)
-                meter->pushWindow(pendingMeters_, pendingMeterSampleRate_);
-            meter->advance(dtSeconds);
+            if (shownMeters_.numSamples > 0)
+                meter->pushWindow(shownMeters_, pendingMeterSampleRate_);
+            meter->advance(shownMeterSeconds_);
         }
         if (auto* vc = dynamic_cast<VSTGUI::CViewContainer*>(child))
-            updateLevelMeters(vc, dtSeconds);
+            updateLevelMeters(vc);
     });
-}
-
-void Controller::willClose(VSTGUI::VST3Editor* editor) {
-    // FIRST: set guard flag and kill all timers/async callbacks to prevent
-    // races with DataExchange or timer callbacks during teardown
-    editorClosing_.store(true, std::memory_order_release);
-    if (sweepVisualizationTimer_) { sweepVisualizationTimer_->stop(); sweepVisualizationTimer_ = nullptr; }
-    if (spectrumDisplay_) spectrumDisplay_->stopAnalysis();
-
-    // Now safe to tear down visibility controllers and views
-    for (auto& vc : bandVisibilityControllers_) {
-        if (vc) {
-            if (auto* cvc = dynamic_cast<ContainerVisibilityController*>(vc.get())) cvc->deactivate();
-            vc = nullptr;
-        }
-    }
-    for (auto& vc : expandedVisibilityControllers_) {
-        if (vc) {
-            if (auto* aec = dynamic_cast<AnimatedExpandController*>(vc.get())) aec->deactivate();
-            vc = nullptr;
-        }
-    }
-    for (auto& nsc : nodeSelectionControllers_) {
-        if (nsc) {
-            if (auto* c = dynamic_cast<NodeSelectionController*>(nsc.get())) c->deactivate();
-            nsc = nullptr;
-        }
-    }
-    for (auto& vc : biasKnobVisibilityControllers_) {
-        if (vc) {
-            if (auto* cvc = dynamic_cast<ContainerVisibilityController*>(vc.get())) cvc->deactivate();
-            vc = nullptr;
-        }
-    }
-    for (auto& dns : dynamicNodeSelectors_) {
-        if (dns) {
-            dns->unregisterViewListener(this);
-            dns->deactivate();
-            dns = nullptr;
-        }
-    }
-    for (auto& mp : morphPads_) { if (mp) { mp->deactivate(); mp = nullptr; } }
-    if (sweepVisualizationController_) {
-        if (auto* svc = dynamic_cast<SweepVisualizationController*>(sweepVisualizationController_.get())) svc->deactivate();
-        sweepVisualizationController_ = nullptr;
-    }
-    if (bandCountDisplayController_) {
-        if (auto* bcdc = dynamic_cast<BandCountDisplayController*>(bandCountDisplayController_.get())) bcdc->deactivate();
-        bandCountDisplayController_ = nullptr;
-    }
-    if (crossoverParamObserver_) {
-        if (auto* cpo = dynamic_cast<CrossoverParamObserver*>(crossoverParamObserver_.get())) cpo->deactivate();
-        crossoverParamObserver_ = nullptr;
-    }
-    if (spectrumModeController_) {
-        if (auto* smc = dynamic_cast<SpectrumModeController*>(spectrumModeController_.get())) smc->deactivate();
-        spectrumModeController_ = nullptr;
-    }
-    if (const auto* keyboardHandler = keyboardHandlers_.find(editor)) {
-        auto* frame = editor->getFrame();
-        if (frame) frame->unregisterKeyboardHook(keyboardHandler->get());
-        keyboardHandlers_.forget(editor);
-    }
-    if (modPanelVisController_) {
-        if (auto* mtc = dynamic_cast<ModPanelToggleController*>(modPanelVisController_.get())) mtc->deactivate();
-        modPanelVisController_ = nullptr;
-    }
-    sweepIndicator_ = nullptr;
-    spectrumDisplay_ = nullptr;
-    dataExchangeActive_ = false;
-    fallbackTickCounter_ = 0;
-    tier3Active_ = false;
-    tier3Source_ = nullptr;
-    activeEditor_ = nullptr;
-    if (updateBannerView_) { updateBannerView_->stopPolling(); updateBannerView_ = nullptr; }
-    (void)editor;
 }
 
 // ==============================================================================
@@ -1547,15 +1474,10 @@ void Controller::toggleMidiMappingScope(Steinberg::Vst::ParamID paramId) {
 
 std::vector<const VSTGUI::CView*> Controller::cachedNodeSelectorsForTest() const {
     std::vector<const VSTGUI::CView*> views;
-    for (const auto* dns : dynamicNodeSelectors_) { if (dns) views.push_back(dns); }
-    return views;
-}
-
-void Controller::viewWillDelete(VSTGUI::CView* view) {
-    for (auto& dns : dynamicNodeSelectors_) {
-        if (dns == view) dns = nullptr;
+    if (const auto* newest = windows_.newest()) {
+        for (const auto& selector : newest->nodeSelectors) { if (selector) views.push_back(selector.get()); }
     }
-    view->unregisterViewListener(this);
+    return views;
 }
 
 // ==============================================================================
@@ -1564,7 +1486,7 @@ void Controller::viewWillDelete(VSTGUI::CView* view) {
 
 void Controller::syncAllViews() {
     // Custom views are driven by FIFOs/timers/IDependent, not per-param pushes.
-    // The FrameInvalidationGuard's full-frame repaint handles VSTGUI controls.
+    // The frame guard's full-frame repaint handles VSTGUI controls.
 }
 
 // ==============================================================================
@@ -1607,13 +1529,7 @@ void PLUGIN_API Controller::onDataExchangeBlocksReceived(
                     KRATE_BRIDGE_LOG("Disrumpo::Controller — DataExchange data received (Tier 1/2 active)");
                 dataExchangeActive_ = true;
                 fallbackTickCounter_ = 0;
-                if (!spectrumDataAvailable_) {
-                    spectrumDataAvailable_ = true;
-                    if (spectrumDisplay_) {
-                        spectrumDisplay_->setSpectrumFIFOs(&localInputFIFO_, &localOutputFIFO_);
-                        spectrumDisplay_->startAnalysis(cachedSpectrumSampleRate_);
-                    }
-                }
+                spectrumDataAvailable_ = true;  // the next tick starts the analysis in every window
             }
         }
     }

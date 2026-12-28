@@ -182,6 +182,12 @@ The rows of T130 to T136 in `EV/base-check.md` 3.3 to 3.8 bind the task that the
     that `willClose()` nulls the view pointers, and that `onDisplayTimerFired()` updates the views. `windows_` keeps the timer and the views now; `onDisplayTimerFired()` only takes the data, and `showDisplayData(window)` shows it.
 33. **Rest of T190 for T240** (comments only, the files join its list): `plugins/membrum/tests/unit/controller/editor_lifecycle_test.cpp:88` names `Controller::viewWillDelete`, and `test_audit_ui_controller_batch.cpp:65` names
     `padGridView_`; both are gone from the controller. T241 also reads `specs/_architecture_/membrum-plugin.md` for the old members.
+34. **Rest of T200 and T201.** For T240 (the files join its list): comments that name removed classes in `plugins/disrumpo/resources/editor.uidesc:591`, `plugins/disrumpo/tests/integration/expand_collapse_test.cpp:219` and `:268`,
+    `tests/unit/visibility_test.cpp:7`, `tests/unit/controller/editor_screenshot_test.cpp:191`, and, if they are stale, `node_proxy_wiring_test.cpp:5`, `editor_lifecycle_test.cpp:6`, `:167`, `:218-219`, `:297`, `tests/CMakeLists.txt:109`;
+    the members of the Disrumpo controller without a reader: `lastWindowWidth_`, `lastWindowHeight_`, `bulkParamLoad_`. For T241: `specs/_architecture_/plugin-architecture.md:864` lists `ContainerVisibilityController`.
+35. **Two readings of Disrumpo that lane S27 meets.** (a) SC-016: after the faster probe the four cases still take 9.4, 16.1, 16.4 and 12.0 s, and most of that is the plugin's and VSTGUI's own work. They are already split by close order.
+    A finer split would divide the events, and then no case could tell whether every view moved. The bar stays 5 s and the row stays open until the user decides. (b) SC-011: `band-expanded.png` differs by the ring on node A (X-DI-3).
+    The main loop looks at that difference in the lane; the image is made anew with `tools/gen-screenshots.js disrumpo` only after that.
 
 ### Expected reds, by gate
 
