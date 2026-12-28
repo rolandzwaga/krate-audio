@@ -727,6 +727,7 @@ void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::Bloc
 // and the action runs at the next rendered slice start.
 void Processor::advanceKitFade(int32 n) noexcept
 {
+    kitTailRemaining_ = std::max(0, kitTailRemaining_ - n);
     if (kitFadeRemaining_ > 0)
     {
         kitFadeRemaining_ = std::max(0, kitFadeRemaining_ - n);
@@ -1562,7 +1563,9 @@ void Processor::applyKitSnapshot(const State::KitSnapshot& kit)
     // T2.3 (MB-054, MB-091): what sounds at the switch fades instead of
     // being cut. Read before the voices move to their fades.
     const bool couplingRings = !receivers_.isBypassed() && receivers_.isRinging();
-    const bool audible = voicePool_.isAnyVoiceActive() || couplingRings;
+    const bool sounding = voicePool_.isAnyVoiceActive() || couplingRings;
+    if (sounding)
+        kitTailRemaining_ = kitFadeSamples_ + static_cast<int>(busLimiter_.lookaheadSamples());
 
     // Every sounding voice fades out linearly over the 5 ms fast-release time
     // (VoicePool::fadeOutAllVoicesForKitSwitch, through the steal / choke
@@ -1603,9 +1606,10 @@ void Processor::applyKitSnapshot(const State::KitSnapshot& kit)
         resetCouplingState();
     }
 
-    // Phase 9: master gain. process() ramps to it; with nothing sounding
+    // Phase 9: master gain. process() ramps to it; with nothing sounding, and
+    // the tail of an earlier load's fade out of the limiter's look-ahead,
     // there is nothing to step, and the new gain applies at once.
-    if (!audible)
+    if (kitTailRemaining_ == 0)
         snapMasterGain(masterGainFromNorm(static_cast<float>(kit.masterGainNorm)));
 }
 
@@ -1774,6 +1778,7 @@ tresult PLUGIN_API Processor::setupProcessing(ProcessSetup& setup)
         static_cast<int>(std::ceil(static_cast<double>(kFastReleaseSecs) * sampleRate_)) + 2;
     kitFadeRemaining_ = 0;
     limiterResetRemaining_ = -1;
+    kitTailRemaining_ = 0;
 
     // T2.10 (MB-059): the master gain ramp length at this rate; no ramp from a
     // stale value across a rate change.
@@ -1894,6 +1899,7 @@ tresult PLUGIN_API Processor::setActive(TBool state)
         // flight and the master gain starts at its target (no ramp).
         kitFadeRemaining_ = 0;
         limiterResetRemaining_ = -1;
+        kitTailRemaining_ = 0;
         snapMasterGain(masterGainFromNorm(masterGainNorm_.load(std::memory_order_relaxed)));
 
         // T2.31: no peak from before this activation reaches the meter.

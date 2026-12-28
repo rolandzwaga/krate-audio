@@ -589,6 +589,49 @@ TEST_CASE("Kit switch: deterministic interleavings keep the fade", "[kit_switch]
     }
 }
 
+TEST_CASE("Kit switch: a second load just after the fade does not step the master gain",
+          "[kit_switch][click]")
+{
+    // The voices' fade ends inside the block after the first load, but its last
+    // samples are still in the bus limiter's look-ahead when the second load
+    // arrives. No voice sounds then; the new master gain must not be applied to
+    // that tail in one sample.
+    const auto quiet = defaultKitSnapshot();
+    auto loud = defaultKitSnapshot();
+    loud.masterGainNorm = 0.8;
+    const auto quietBytes = kitBytes(quiet);
+    const auto loudBytes = kitBytes(loud);
+
+    for (const LoadPath path : {LoadPath::SetState, LoadPath::Message})
+    {
+        DYNAMIC_SECTION("via " << pathName(path))
+        {
+            // The tail's level depends on the tom's phase at the first load.
+            for (int before = 20; before < 28; ++before)
+            {
+                KsRig r;
+                r.events.addNoteOn(41, 1.0f, 0);
+                r.blocks(before);
+                const std::size_t start = r.pos();
+                const float prePeak = std::max(peakOf(r.L, start - kKsWindow, start),
+                                               peakOf(r.R, start - kKsWindow, start));
+                REQUIRE(prePeak > 0.01f);
+                loadKit(*r.proc, quietBytes, path);
+                r.block();
+                loadKit(*r.proc, loudBytes, path);
+                r.blocks(8);
+
+                const float maxStep = std::max(maxStepOf(r.L, start, r.pos()),
+                                               maxStepOf(r.R, start, r.pos()));
+                INFO("first load after " << before << " blocks, pre-switch peak " << prePeak
+                     << ", max step " << maxStep << ", bound " << prePeak * kKsStepRatio);
+                CHECK(maxStep <= prePeak * kKsStepRatio);
+                CHECK(r.finite);
+            }
+        }
+    }
+}
+
 TEST_CASE("Kit switch: message thread and audio thread run concurrently", "[kit_switch][threading]")
 {
     auto kitA = defaultKitSnapshot();
