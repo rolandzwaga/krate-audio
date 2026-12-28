@@ -6,9 +6,10 @@
 // KRATE_DEMO_SERAPHIS_VST3 points at a build-tree bundle: a path that is not below the repository's build/ is refused at
 // collection, before any host starts. Everything written lies in the per-test directory of `useRealHostTempDir`.
 //
-// The generated snapshot is compared with the committed one, tests/fixtures/demo-files/seraphis/plugin-metadata.json. Three
-// things are left out of both: `build`, `generatedBy`, and the machine's part of each preset path. The part of a preset path
-// below the plugin's preset folder is compared. A difference means that the committed snapshot is out of date: run lane
+// The generated snapshot is compared with the committed one, tests/fixtures/demo-files/seraphis/plugin-metadata.json. Four
+// things are left out of both: `build`, `generatedBy`, the plugin's version, and the machine's part of each preset path. The
+// version is compared with plugins/seraphis/version.json instead, so a release does not make the committed snapshot out of date.
+// The part of a preset path below the plugin's preset folder is compared. A difference means that the committed snapshot is out of date: run lane
 // M18's snapshot step again, never edit the file.
 
 import * as fs from 'node:fs';
@@ -27,6 +28,7 @@ import { requireRealHostEnv, useRealHostTempDir } from './real-host-env.ts';
 
 const REPO_ROOT = fileURLToPath(new URL('../../../../', import.meta.url));
 const SIDECAR = path.join(REPO_ROOT, 'plugins', 'seraphis', 'demo', 'metadata.json');
+const VERSION_FILE = path.join(REPO_ROOT, 'plugins', 'seraphis', 'version.json');
 const COMMITTED_SNAPSHOT = fileURLToPath(new URL('../fixtures/demo-files/seraphis/plugin-metadata.json', import.meta.url));
 
 const ENV = requireRealHostEnv(['KRATE_DEMO_HOST_EXE', 'KRATE_DEMO_SERAPHIS_VST3']);
@@ -103,13 +105,25 @@ function belowPresetFolder(presetPath: string): string {
   return portable.slice(at + PRESET_FOLDER.length);
 }
 
-/** FR-009: the snapshot without `build`, `generatedBy` and the machine's part of the preset paths. */
+/** The plugin's identity without its version. */
+function withoutVersion(plugin: { readonly version: string }): Record<string, unknown> {
+  const rest: Record<string, unknown> = { ...plugin };
+  delete rest.version;
+  return rest;
+}
+
+/** FR-009: the snapshot without `build`, `generatedBy`, the plugin's version and the machine's part of the preset paths. */
 function comparable(snapshot: Snapshot): Record<string, unknown> {
   const rest: Record<string, unknown> = { ...snapshot };
   delete rest.build;
   delete rest.generatedBy;
   const presets = snapshot.adapter.presets.map((preset) => ({ ...preset, path: belowPresetFolder(preset.path) }));
-  return { ...rest, adapter: { ...snapshot.adapter, presets } };
+  return {
+    ...rest,
+    plugin: withoutVersion(snapshot.plugin),
+    authoring: { ...snapshot.authoring, plugin: withoutVersion(snapshot.authoring.plugin) },
+    adapter: { ...snapshot.adapter, presets },
+  };
 }
 
 describe('metadata generator on the real Seraphis (Phase 18 FR-009, SC-017)', () => {
@@ -153,6 +167,11 @@ describe('metadata generator on the real Seraphis (Phase 18 FR-009, SC-017)', ()
       expect(record.seeds.map((seed) => seed.relativePath), session).toEqual([UPDATE_STATE_SEED.relativePath]);
       for (const seed of record.seeds) expect(seed.sha256After, session).toBe(seed.sha256Before);
     });
+
+    // The plugin reports the version of version.json and a build number.
+    const { version } = JSON.parse(fs.readFileSync(VERSION_FILE, 'utf8')) as { readonly version: string };
+    expect(snapshot.plugin.version).toBe(`${version}.1`);
+    expect(snapshot.authoring.plugin.version).toBe(snapshot.plugin.version);
 
     expect(comparable(snapshot)).toEqual(comparable(committed));
   }, GENERATION_TIMEOUT_MS);

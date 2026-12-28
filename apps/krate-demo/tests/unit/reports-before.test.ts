@@ -70,11 +70,15 @@ function withRaisedLimits(stored: string): string {
   }, stored);
 }
 
-/** The report with the two hashes that name the snapshot file and the plugin bundle blanked; nothing else is left out. */
-function withoutHashes(serialized: string): string {
+/**
+ * The report without what names one snapshot: the hashes of the snapshot file and the plugin bundle, and the revision of its
+ * presentation schema (a new one of the plugin comes with a new snapshot, Phase 23). Nothing else is left out.
+ */
+function withoutSnapshotNames(serialized: string): string {
   const report = JSON.parse(serialized) as ValidationReport;
   return canonicalJson({
     ...report, snapshot: { ...report.snapshot, sha256: '' }, pluginBuild: { ...report.pluginBuild, bundleSha256: '' },
+    ...(report.presentationSchema === undefined ? {} : { presentationSchema: { ...report.presentationSchema, schemaRevision: 0 } }),
   });
 }
 
@@ -85,7 +89,7 @@ function differences(beforeDir: string, against: 'stored' | 'committed'): string
     const file = against === 'stored' ? path.join(beforeDir, 'snapshots', `${s.name}.json`) : path.join(APP_DIR, s.path);
     return [s.name, { snapshot: readSnapshot(file), sha256: sha256Hex(fs.readFileSync(file)) }];
   }));
-  const compared = against === 'stored' ? (report: string) => report : withoutHashes;
+  const compared = against === 'stored' ? (report: string) => report : withoutSnapshotNames;
 
   return index.files.flatMap((file) => {
     const used = snapshots.get(file.snapshot);
@@ -106,7 +110,7 @@ describe('SC-008 the reports are the same as before', () => {
     expect(differences(BEFORE_DIR, 'stored')).toEqual([]);
   });
 
-  it('SC-008 against the committed snapshots only the snapshot hash and the bundle hash differ', () => {
+  it('SC-008 against the committed snapshots only the snapshot hash, the bundle hash and the schema revision differ', () => {
     expect(differences(BEFORE_DIR, 'committed')).toEqual([]);
   });
 

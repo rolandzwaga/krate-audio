@@ -204,7 +204,8 @@ tool.
 - **FR-008.** The snapshot written by `krate-demo metadata` for Seraphis MUST be committed as
   `apps/krate-demo/tests/fixtures/demo-files/seraphis/plugin-metadata.json`, unedited, with a `README.md` that gives its SHA-256, the
   commit and the command. It holds the presentation schema with 245 elements. [roadmap, Phase 18 components]
-- **FR-009.** The opt-in test `tests/host-real/metadata-seraphis.test.ts` MUST generate the snapshot through the real host from the
+- **FR-009.** *(2026-12-28: the comparison also leaves out the plugin's version, which the test compares with `plugins/seraphis/version.json` instead, so a release does
+  not make the committed snapshot out of date.)* The opt-in test `tests/host-real/metadata-seraphis.test.ts` MUST generate the snapshot through the real host from the
   bundle at `KRATE_DEMO_SERAPHIS_VST3` and compare it with the committed one, leaving out only `build`, `generatedBy` and the
   machine's paths. `native-windows` in `demo-ci.yml` runs it as a step of its own, like "metadata profundum".
 

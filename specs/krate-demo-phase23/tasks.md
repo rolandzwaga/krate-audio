@@ -134,6 +134,8 @@
 22. **Numbers of today** (`678dbb17a`): 63 rules (68 after this phase), 16 artifact kinds (17), 40 limits (45), 5 compositor operations (6: `warnings`), 8 engine seams (10). `placePicture` and `TEXT_ROLES` are in `layout.ts`. Compare with
     the table where rule 6 asks for it.
 23. **Timeouts under load:** a case whose only failure is a timeout is run again alone, its whole file, once. When it passes, it is reported as load and counted green. No limit is raised, and the user's own processes are never stopped.
+24. **The Seraphis snapshot already follows the first half (2026-12-28, CI of PR 353).** Its `highlightStyles` and `schemaRevision` are those of today's plugin, all looks included, because `native-windows` compares it with the real plugin. T091 replaces the list
+    by the final one, as planned. `metadata-seraphis.test.ts` compares the version with `version.json`, and `reports-before.test.ts` leaves out the schema revision against the committed snapshots.
 
 ### Expected reds, by gate
 
