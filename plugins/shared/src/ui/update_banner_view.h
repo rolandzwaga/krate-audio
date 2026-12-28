@@ -21,6 +21,7 @@
 #include "vstgui/uidescription/uiattributes.h"
 
 #include "update/update_checker.h"
+#include "view_slot.h"
 
 #include "public.sdk/source/common/openurl.h"
 
@@ -59,6 +60,10 @@ public:
     void stopPolling() {
         pollTimer_ = nullptr;
     }
+
+    /// What the timer does every 500 ms; a test has no run loop.
+    void pollForTest() { onPollTimer(); }
+    [[nodiscard]] bool isPollingForTest() const { return pollTimer_ != nullptr; }
 
     // =========================================================================
     // CView overrides
@@ -454,6 +459,19 @@ inline VSTGUI::CView* createSharedEditorView(VSTGUI::UTF8StringPtr name,
     if (viewName == "CheckForUpdatesButton")
         return new CheckForUpdatesButton(rect, checker);
     return new VersionLabel(rect, version);
+}
+
+/// The same for a controller with EditorWindows, which gives `windows_.banner(editor)` and has nothing to start or
+/// stop: the polling follows the window.
+inline VSTGUI::CView* createSharedEditorView(VSTGUI::UTF8StringPtr name,
+                                             const VSTGUI::UIAttributes& attributes,
+                                             UpdateChecker* checker, const char* version,
+                                             ViewSlot<UpdateBannerView>& bannerSlot) {
+    UpdateBannerView* banner = nullptr;
+    auto* view = createSharedEditorView(name, attributes, checker, version, banner);
+    if (banner != nullptr)
+        bannerSlot = banner;
+    return view;
 }
 
 } // namespace Krate::Plugins

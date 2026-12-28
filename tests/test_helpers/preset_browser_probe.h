@@ -24,6 +24,7 @@
 #include "ui/preset_browser_view.h"
 #include "ui/save_preset_dialog_view.h"
 
+#include "base/source/updatehandler.h"
 #include "vstgui/lib/cframe.h"
 #include "vstgui/lib/cviewcontainer.h"
 #include "vstgui/plugin-bindings/vst3editor.h"
@@ -64,7 +65,12 @@ public:
         REQUIRE(view->attached(nullptr, nativePlatformType()) == Steinberg::kResultTrue);
         REQUIRE(editor_->getFrame() != nullptr);
     }
-    ~ProbeEditor() { close(); }
+    /// A host's idle timer delivers queued parameter updates while the controller lives; a test has no run loop. Left in
+    /// the queue of the process, a later case would deliver them to watchers of a controller that is gone.
+    ~ProbeEditor() {
+        close();
+        Steinberg::UpdateHandler::instance()->triggerDeferedUpdates();
+    }
     ProbeEditor(const ProbeEditor&) = delete;
     ProbeEditor& operator=(const ProbeEditor&) = delete;
     ProbeEditor(ProbeEditor&&) = delete;

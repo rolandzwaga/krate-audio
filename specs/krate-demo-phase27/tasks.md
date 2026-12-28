@@ -149,8 +149,16 @@ for each of them. `args.unblock` is not used for a stop: it would accept the old
 18. **Getters (Q5; T102, T110):** the scope fence of rule 1 takes in the headers of `base-check.md` 4.2, for read-only `...ForTest` lines only. Step 5a of T110 has `plugins/shared/src/ui/` in its paths too.
 19. **Gradus' piano roll (Q6; T102, T122):** three getters, and the hook attaches this one view by hand, in the window and in the reference alike. T122 checks that it closes cleanly inside a tree that is not attached.
 20. **One more document (shared E10; T241):** `.claude/skills/code-review/VST-REVIEW.md` joins the scope fence and the files of T241, for the lines that teach the old form.
+21. **One known local red (gate of G6):** `Innexus_BlockRate_Rate_sc-feedback_192k` reports one stale line of `plugins/innexus/tests/block_rate_baseline.txt` (`tail_minus60_ms @windows`). By the standing ruling CI decides rows with
+    an OS tag, never a local reading, so the row stays and nobody edits the baseline. In every gate of this phase that reaches the case it is an **expected red**, but only with exactly this text: `0 failing rows the baseline does
+    not list, 1 stale baseline lines` and that one line. Anything else in the case is a defect. For the record of the step, such a gate is followed by one run of the profile over `innexus_tests` alone, with the same filter and
+    `~Innexus_BlockRate_Rate_sc-feedback_192k` at its end; that run must be green, and it is then the last line of `<step>.jsonl` that a commit stop and `check-phase27.mjs` read.
+22. **The probe of the preset browser (gate of G6):** `TH/preset_browser_probe.h` joins the scope fence for one line, the delivery of queued updates in `~ProbeEditor` (row in `EV/test-edits.md`), and the paths of step 3.
+    IT-4 and DI-4 stay as they are until T160 and T201.
 
 ### Expected reds, by gate
+
+Correction 21 holds for every row: that one case, with that one text, is no defect.
 
 | After | Red and expected | Anything else red |
 |---|---|---|

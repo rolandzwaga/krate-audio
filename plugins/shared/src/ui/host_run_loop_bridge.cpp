@@ -115,6 +115,7 @@ bool HostRunLoopBridge::unregisterTimer(VSTGUI::ITimerHandler* handler) {
 namespace {
 
 HostRunLoopBridge& moduleBridge() {
+    // editor-window-ok: VSTGUI takes one run loop per module
     static const auto bridge = VSTGUI::makeOwned<HostRunLoopBridge>();
     return *bridge;
 }

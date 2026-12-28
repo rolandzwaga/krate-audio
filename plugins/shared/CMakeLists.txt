@@ -99,6 +99,11 @@ add_library(KratePluginsShared STATIC
     src/ui/preset_browser_view.cpp
     src/ui/preset_overlays.h
     src/ui/per_editor_views.h
+    # Every editor window on its own (specs/krate-demo-phase27). No .cpp of this library may include window_watcher.h
+    # or editor_windows.h: shared_tests compiles their class with KRATE_EDITOR_WINDOWS_TEST_COUNT (one definition).
+    src/ui/view_slot.h
+    src/ui/window_watcher.h
+    src/ui/editor_windows.h
     src/ui/save_preset_dialog_view.h
     src/ui/save_preset_dialog_view.cpp
 )

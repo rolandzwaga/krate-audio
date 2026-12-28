@@ -24,18 +24,17 @@ namespace Krate::Plugins {
 template <typename Views>
 class PerEditorViews {
 public:
-    /// The views of `editor`; an empty set the first time. The reference stays valid until forget(editor).
+    /// The views of `editor`; an empty set the first time, built in place, because a slot (view_slot.h) cannot be
+    /// moved. The reference stays valid until forget(editor).
     [[nodiscard]] Views& of(VSTGUI::VST3Editor* editor) {
         if (Views* known = find(editor))
             return *known;
-        entries_.push_back({editor, Views{}});
-        return entries_.back().views;
+        return entries_.emplace_back(editor).views;
     }
 
     /// The views of `editor`, nullptr when it has none (never opened, or forgotten).
     [[nodiscard]] Views* find(const VSTGUI::VST3Editor* editor) noexcept {
-        const auto it = std::find_if(entries_.begin(), entries_.end(),
-                                     [editor](const Entry& entry) { return entry.editor == editor; });
+        const auto it = entryOf(editor);
         return it == entries_.end() ? nullptr : &it->views;
     }
 
@@ -47,6 +46,14 @@ public:
 
     void forget(const VSTGUI::VST3Editor* editor) {
         entries_.remove_if([editor](const Entry& entry) { return entry.editor == editor; });
+    }
+
+    /// Forgets the editor, but hands out its set untouched: references to it stay valid as long as the answer lives.
+    [[nodiscard]] PerEditorViews take(const VSTGUI::VST3Editor* editor) {
+        PerEditorViews taken;
+        if (const auto it = entryOf(editor); it != entries_.end())
+            taken.entries_.splice(taken.entries_.end(), entries_, it);
+        return taken;
     }
 
     [[nodiscard]] bool empty() const noexcept { return entries_.empty(); }
@@ -64,9 +71,16 @@ public:
 
 private:
     struct Entry {
+        explicit Entry(VSTGUI::VST3Editor* key) : editor(key) {}
         VSTGUI::VST3Editor* editor;  // compared, handed back by newestEditor(), never dereferenced here
-        Views views;
+        Views views{};
     };
+
+    [[nodiscard]] typename std::list<Entry>::iterator entryOf(const VSTGUI::VST3Editor* editor) noexcept {
+        return std::find_if(entries_.begin(), entries_.end(),
+                            [editor](const Entry& entry) { return entry.editor == editor; });
+    }
+
     std::list<Entry> entries_;  // a list: of() hands out references
 };
 

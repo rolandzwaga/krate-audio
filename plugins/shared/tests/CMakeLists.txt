@@ -48,6 +48,12 @@ add_executable(shared_tests
     test_preset_state_transport.cpp  # specs/state-path-audit T1 / T5 shared step
     test_preset_state_paths_probe.cpp  # specs/state-path-audit T8 part A: the probe's own self-test
     test_block_rate_probe.cpp  # specs/block-rate-audit T1.1: the block-rate probe's own self-test
+    # specs/krate-demo-phase27: every editor window on its own
+    test_view_slot.cpp
+    test_window_watcher.cpp
+    test_editor_windows.cpp
+    test_picker_instances.cpp
+    test_editor_windows_probe.cpp
 
     # Stubs for GetPluginFactory and moduleHandle (needed by vstgui_support on Linux)
     vstgui_test_stubs.cpp
@@ -95,6 +101,9 @@ target_compile_definitions(shared_tests
     PRIVATE
         SHARED_FIXTURES_DIR="${CMAKE_SOURCE_DIR}/tools/feed-contract/fixtures"
 )
+
+# specs/krate-demo-phase27: the count of living window watchers exists in this program only (window_watcher.h).
+target_compile_definitions(shared_tests PRIVATE KRATE_EDITOR_WINDOWS_TEST_COUNT=1)
 
 # Compiler warnings
 if(MSVC)

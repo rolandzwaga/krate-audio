@@ -6,6 +6,10 @@
 
 **Result: every check holds.** All were read only: no build, script, test or lane was run for them.
 
+## Comparison base: 98e0b7c0dc98a778f0472081d3f8347b6557c07e
+
+The commit of step 2, added by T040. `plugins/*/src`, `plugins/shared/src` and `dsp` are the same there as at the phase base (`git diff --quiet`, exit 0).
+
 ## 1. Phase 18 is closed
 
 | Check | Answer | Command or file |

@@ -93,6 +93,7 @@ constexpr Steinberg::int32 kMaxMetaInfoBytes = 1 << 20;  // a larger Info chunk 
 
 /// A state request ID unique across every manager in the process (Membrum runs two on one controller), never 0.
 std::uint32_t nextStateRequestId() {
+    // editor-window-ok: the ids must differ in the whole process
     static std::atomic<std::uint32_t> counter{0};
     std::uint32_t id = counter.fetch_add(1, std::memory_order_relaxed) + 1;
     if (id == 0) {
