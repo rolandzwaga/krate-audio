@@ -5,7 +5,7 @@
 - Platform: Windows only (user ruling 2026-12-15).
 - **Sources:** spec "Lanes that need the user or the main loop" (`spec.md:646`) and the SC rows cited per lane; plan section 10 (`plan.md:1126`);
   T050 to T052, T080 and "Dispatch instructions" in `tasks.md`; the scripts in this folder. Form: `specs/krate-demo-phase17/evidence/lanes.md`.
-- **Phase base:** `313e13a22d5d32c6d7c2dc78793faeb4128650a3` (`records/start.md`).
+- **Phase base:** `753ca2327a33615cb7810caa73e64df26240d0f7` (`records/start.md`).
 - **Order:** first half committed, B23 first, S23 `record`, M23, S23 `choose`, records committed, build stage resumed.
 - **A failed M23 ends the phase here.** Parts C, D, E and G rest on the measuring, so no task of the second half starts before M23 has passed.
 

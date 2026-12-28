@@ -16,7 +16,8 @@ test on Windows only. The other two systems are PENDING-CI on the one roadmap pu
 
 ## Overview
 
-A host may open two editor windows of one plugin instance. Both windows share one controller. A controller that keeps one pointer to "the" view, one listener or
+The VST3 interface lets a host open two editor windows of one plugin instance. No DAW is known to do it today: the one confirmed case is Steinberg's test host,
+`editorhost --secondWindow` (looked up on 2026-12-28). The user keeps the support on purpose, so that the plugins are ready for a host that does. Both windows share one controller. A controller that keeps one pointer to "the" view, one listener or
 one timer drives the window that opened last, freezes the other one, or uses what the other one has already freed.
 
 The two crashes and the preset browser are already fixed (commits `1dc43ed35` and `089fc1c0c`). Still open: in Iterum, Disrumpo, Ruinae, Innexus, Gradus, Membrum
@@ -57,7 +58,7 @@ not specific rulings; the user can still overrule each one. The phase itself is 
 across plugins and instances, and lint rules that detect this type of bug where possible.
 
 - Q1: Which page, tab or slot does a second window start on? -> A: a second or reopened window starts on the page, tab or slot chosen last in any window. With one window nothing changes. [FR-013, FR-026, FR-030, SC-005]
-- Q2: Does copy and paste of lane steps work between two windows of one instance? -> A: yes, one lane clipboard per plugin instance. Ruinae empties it when its last window closes, Gradus keeps it, both as today with one window. [FR-022, FR-024, SC-005]
+- Q2: Does copy and paste of lane steps work between two windows of one instance? -> A: yes, one lane clipboard per plugin instance. Ruinae empties it when its last window closes, Gradus keeps it, both as today with one window. Confirmed by the user on 2026-12-28. [FR-022, FR-024, SC-005]
 - Q3: When a tab that is a hidden parameter changes in one window, does the other change too? -> A: both windows follow it, as today. No parameter code changes. [FR-014, FR-060, SC-008, SC-018]
 - Q4: Does each Seraphis window keep its own morph slot? -> A: yes, and an edit goes to the slot its window shows. The present test that expects the same slot in both windows is changed. [FR-030, FR-049, SC-005]
 - Q5: What happens to an editor bug found here that has nothing to do with two windows? -> A: it is fixed in this phase, failing test first, with an `Unreleased` changelog entry. A fix that needs a change this phase forbids (parameters, state, `process()`, `editor.uidesc`, the look) is written down and the user decides. [FR-067, FR-057, SC-019]
@@ -424,7 +425,7 @@ Test names are proposals. Catch2 cases run through `node tools/run-gate.js` in `
 - **SC-014. macOS and Linux.** On the roadmap's pull request, `ci.yml`: `build-macos`, `test-macos`, `build-linux` and `test-linux` green with SC-001, SC-003 and SC-004 in their logs, and the Windows jobs too. After the merge, the first nightly runs of `sanitizers-nightly.yml` and `valgrind-nightly.yml` are green. PENDING-CI. [R :2019-2020]
 - **SC-015. Documents.** `node --test` over `evidence/check-phase27.mjs`: `CLAUDE.md` and the `vst-guide` files name the shared solution, the probe and the lint, and hold no example with `activeEditor_`; the blind spots of FR-055 are in the lint header and in the skill; each changelog has an entry under `[Unreleased]` for every defect id of its plugin that was fixed, or a line in `compliance.md` that nothing was fixed in it, and one for every fix of FR-067 that reaches it; no `version.json` differs from the base; each name in
   `moved-names.md` exists in P19 or P20 and its replacement exists in the source. [R :2038, :2046; FR-056 to FR-058, FR-067]
-- **SC-016. Run time.** Lane S27 runs each `<Plugin>_EditorWindows` and `<Plugin>_TwoInstances` case alone, in Release, on the idle machine, and records its time: at most 5 s each. A longer one is split by close order until each part is under it; no event, page or view is dropped for it. This is a recorded reading, not an assertion in a test. [FR-049; SC-014]
+- **SC-016. Run time.** Lane S27 runs each `<Plugin>_EditorWindows` and `<Plugin>_TwoInstances` case alone, in Release, on the idle machine, and records its time: at most 5 s each, and at most 20 s for the four cases of Disrumpo (user ruling, 2026-12-28: their time is the plugin's and VSTGUI's own work). A longer one is split by close order until each part is under it; no event, page or view is dropped for it. This is a recorded reading, not an assertion in a test. [FR-049; SC-014]
 - **SC-017. No run touched the user's settings.** Every gate, red run and lane of this phase was started through the wrapper of FR-064: its command is in the record, and no record ends with `GATE RED settings`. [FR-064]
 - **SC-018. A parameter tab is common.** With two windows, a change of the tab in one shows the same tab in the other: Ruinae's main tabs and view switches, Disrumpo's band tabs and modulation panel, and Membrum's Simple / Advanced.
   The cases `Ruinae_`, `Disrumpo_` and `Membrum_ParameterTabsInBothWindows` are green, in both directions. [FR-014]

@@ -1,6 +1,6 @@
 # Krate Demo Phase 14: start record (T001)
 
-## Phase base: 79e48e401e770bf46675fc56598b4c61c054d77d
+## Phase base: b0f1964fef6aedc4dd77fa35778e625a59bd4c92
 
 The parent of Phase 14's first build commit: `git rev-parse HEAD` on branch `feat/krate-demo` before any build-stage
 change (commit `79e48e401 docs(krate-demo): phase 14 spec, plan and tasks; phase 11 spec draft`).

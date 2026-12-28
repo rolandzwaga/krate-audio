@@ -1,5 +1,5 @@
 // A KEPT COPY, not to be corrected or shortened: `planLiveHolds` and `judgeSegments` as they were before the narration
-// wait, from src/narration/holds.ts and fit.ts at fd80da752b9dcdaea664595a4652da3d19719210
+// wait, from src/narration/holds.ts and fit.ts at dc6af809cc615c9f4b29f344422e888e774cc3e1
 // (specs/krate-demo-phase22/plan.md section 7.1; tasks.md T026). SC-008 compares today's functions with them: for a
 // segment without a narration wait nothing may differ. Only the two names changed, also in their errors. The constants,
 // the limits and the types are today's, so a changed limit is no difference in the arithmetic.

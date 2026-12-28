@@ -1,6 +1,6 @@
 # Phase 11 start record (T001)
 
-## Phase base: c91dfcbdb168404528c1b2347d46b0f87ce5cbe4
+## Phase base: 8545d27e86c33c6882592a63f6d8b61939aa5ba4
 
 Branch `feat/krate-demo`; HEAD commit `c91dfcbdb feat(krate-demo): narration import and timeline fitting (phase 14)`
 (`git rev-parse HEAD`).

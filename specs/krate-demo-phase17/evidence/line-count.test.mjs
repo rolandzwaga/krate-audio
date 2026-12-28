@@ -2,7 +2,7 @@
 // Run: node --test specs/krate-demo-phase17/evidence/line-count.test.mjs
 //
 // Every rule runs on a small git repository planted in an fs.mkdtemp folder. The last test reads this repository's own
-// history at 65f795865, the state before the move.
+// history at 35e8f2c53, the state before the move.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -319,9 +319,9 @@ test('an unknown commit or argument starts nothing: exit 2', async (t) => {
   }
 });
 
-test("FR-018's table at 65f795865, with the machinery of today reported and not fatal", async () => {
+test("FR-018's table at 35e8f2c53, with the machinery of today reported and not fatal", async () => {
   let output = '';
-  const code = await run(['--ref', '65f795865'], { write: (part) => { output += part; } });
+  const code = await run(['--ref', '35e8f2c53'], { write: (part) => { output += part; } });
   assert.equal(code, 0, output);
   const json = JSON.parse(output.slice(0, output.indexOf('\n}\n') + 2));
   const row = ({ texts, table, declarations, rest, total }) => [texts, table, declarations, rest, total];

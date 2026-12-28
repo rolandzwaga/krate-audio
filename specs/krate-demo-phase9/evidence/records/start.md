@@ -5,9 +5,9 @@ journal). T001 measured every item below, then stopped at its name check on the 
 that hit harmless (tasks.md T001 step 5, commit 94d99fde) and resumed with T001 unblocked, so T001 did not run again
 to write this file. Nothing below is re-measured or added.
 
-## Phase base: 94d99fde0641214a4af7a495d4bbc4a1dd234d98
+## Phase base: 1af67d0cdfd9a0aa9d8cbd9c1bfebe9f7d846f48
 
-The parent of Phase 9's first build commit. T001 read HEAD as b99b7473a2f071cbad44db8698e260562dd19949
+The parent of Phase 9's first build commit. T001 read HEAD as 43b65eeb9138f7f6c11c8035880493a0158f44e2
 ("docs(krate-demo): phase 9 spec, plan and tasks (capture controller, ddagrab)"); the only commit between it and the
 base is 94d99fde, which adds the name-check ruling to `specs/krate-demo-phase9/tasks.md` (docs only).
 

@@ -19,7 +19,7 @@
 //      a test profile, into a folder inside BASE_TREE, never into plugins/<p>/images/;
 //   4. both base sides must be byte-equal, else NO RESULT: then the machine changed them, and the run is repeated. The
 //      end must equal the base: a fingerprint in every byte, an image in every pixel, tolerance 0;
-//   5. each <Plugin>_EditorWindows (or its parts by close order) and <Plugin>_TwoInstances alone, at most 5 s;
+//   5. each <Plugin>_EditorWindows (or its parts by close order) and <Plugin>_TwoInstances alone, at most 5 s (Disrumpo 20 s);
 //   6. plugins/<p>/images/ again;
 //   7. after a pass BASE_TREE and OFF_TREE are deleted. After a red both stay, with the images and fingerprints in
 //      OUTPUT; BASE_TREE must be deleted by its full name before the lane runs again.
@@ -63,6 +63,7 @@ export const fingerprintFile = (output, side, folder) => `${output}/${side}/${fo
 export const imageFolder = (output, side, folder) => `${output}/${side}/${folder}/images`;
 
 const MAX_SECONDS = 5; // SC-016
+const MAX_SECONDS_DISRUMPO = 20; // SC-016, user ruling of 2026-12-28
 const GIT_GUARD_MS = 30 * 60_000; // hang guards, not timing bars
 const CASE_GUARD_MS = 10 * 60_000;
 
@@ -399,7 +400,8 @@ function timeFailures(times, folder) {
       const failed = profiledFailures(name, run);
       if (failed.length > 0) return failed;
       if (seconds === null) return [`${name}: no time in its log`];
-      return seconds <= MAX_SECONDS ? [] : [`${name}: ${seconds.toFixed(3)} s, allowed are ${MAX_SECONDS} s`];
+      const allowed = folder === 'disrumpo' ? MAX_SECONDS_DISRUMPO : MAX_SECONDS;
+      return seconds <= allowed ? [] : [`${name}: ${seconds.toFixed(3)} s, allowed are ${allowed} s`];
     }),
   ];
 }

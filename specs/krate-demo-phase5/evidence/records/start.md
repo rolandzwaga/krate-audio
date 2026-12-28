@@ -3,7 +3,7 @@
 Written by T001 (`specs/krate-demo-phase5/tasks.md` "T001"), before any other Phase 5 task. Lane T5 and SC-032 diff
 against the phase base below (FR-134, plan §10).
 
-## Phase base: 9ce9b9df6ef1d4247c0d0d6151a64906d8b8e98c
+## Phase base: bd1d7f4cca89ef190bcf29a4c4cfdb31b097c75c
 
 `git rev-parse HEAD` on branch `feat/krate-demo` (commit `9ce9b9df6`, "docs(krate-demo): phase 5 plan, tasks and
 rulings"). It is the parent of Phase 5's first code commit.

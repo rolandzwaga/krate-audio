@@ -1,12 +1,12 @@
 # Krate Demo Phase 27: start record (T001; FR-061, plan 0.1 P1 and P2)
 
-## Phase base: 81ecb13c31cfca87a6a9770860cc9f92e577b0aa
+## Phase base: db5955005b24ad1c64050bbe759aae1ae3d145af
 
 `git rev-parse HEAD` on `feat/krate-demo`, 2026-12-28, before any file of this phase's build stage existed.
 
 **Result: every check holds.** All were read only: no build, script, test or lane was run for them.
 
-## Comparison base: 98e0b7c0dc98a778f0472081d3f8347b6557c07e
+## Comparison base: 59ff7d5ebdc20bdd65dc074ff4a38f0a0672eb2d
 
 The commit of step 2, added by T040. `plugins/*/src`, `plugins/shared/src` and `dsp` are the same there as at the phase base (`git diff --quiet`, exit 0).
 
@@ -14,7 +14,7 @@ The commit of step 2, added by T040. `plugins/*/src`, `plugins/shared/src` and `
 
 | Check | Answer | Command or file |
 |---|---|---|
-| The closing record exists | yes, last changed by `7ffd2ef21` | `specs/krate-demo-phase18/evidence/records/closing.md`; `git log -1 -- <that file>` |
+| The closing record exists | yes, last changed by `559aab00b` | `specs/krate-demo-phase18/evidence/records/closing.md`; `git log -1 -- <that file>` |
 | Every `Status` row of `lanes.md` begins with "passed" or is PENDING-CI | yes, 11 rows: ten passed, one PENDING-CI (table below) | `grep -n '^. Status .' specs/krate-demo-phase18/evidence/lanes.md` |
 | The roadmap has a COMPLETE line below the heading of Phase 18 | yes: `**Status: ✅ COMPLETE (PENDING-CI: 2 item(s)) (2026-12-27)**` | `specs/Krate-demo-roadmap.md:1760`, heading at :1758 |
 | Nothing below Phase 18's folder is uncommitted | yes, prints nothing | `git status --porcelain -- specs/krate-demo-phase18` |
@@ -42,7 +42,7 @@ Four files of Phase 18 are not in git, by the ignore rule `.gitignore:112`: `lis
 
 | Check | Answer | Command |
 |---|---|---|
-| `spec.md`, `plan.md` and `tasks.md` are tracked and unchanged | yes; last commit `bbeb06b0e` | `git ls-files specs/krate-demo-phase27`; `git status --porcelain -- specs/krate-demo-phase27` (printed nothing); `git log -1 -- specs/krate-demo-phase27` |
+| `spec.md`, `plan.md` and `tasks.md` are tracked and unchanged | yes; last commit `e2b88a40d` | `git ls-files specs/krate-demo-phase27`; `git status --porcelain -- specs/krate-demo-phase27` (printed nothing); `git log -1 -- specs/krate-demo-phase27` |
 | No uncommitted change in the code paths | yes, prints nothing | `git status --porcelain -- plugins dsp cmake tests tools CMakeLists.txt .github` |
 
 ## 3. Precondition 4: the two build trees
@@ -72,10 +72,10 @@ The install switches are ON in the first tree, so a plugin bundle target built t
 
 ## 5. For the tasks that follow
 
-- **The base is newer than the task list.** `tasks.md` was written at `51689cb5d`. Since then four commits changed code paths: `edc2ff65f`
-  (Phase 25), `34d8950c9` and `81ecb13c3` (Phase 23) and `f7e68188c` (a hook). `git diff --stat 51689cb5d HEAD -- plugins dsp cmake tests tools
+- **The base is newer than the task list.** `tasks.md` was written at `551003aab`. Since then four commits changed code paths: `98875ad7d`
+  (Phase 25), `8ceef9533` and `db5955005` (Phase 23) and `ea791ee27` (a hook). `git diff --stat 551003aab HEAD -- plugins dsp cmake tests tools
   CMakeLists.txt .github` names 44 files, among them `plugins/shared/src/presentation/helper/`, `plugins/shared/CMakeLists.txt`,
   `plugins/shared/tests/CMakeLists.txt`, the presentation code and tests of Seraphis and Profundum, and `tests/test_helpers/presentation_*`.
   The base check (T012, T019) reads them at the phase base.
-- **Phase 23 is not finished:** the subject of `81ecb13c3` says "phase 23 first half". Precondition 3 (no two phase workflows in this working tree
+- **Phase 23 is not finished:** the subject of `db5955005` says "phase 23 first half". Precondition 3 (no two phase workflows in this working tree
   at the same time) is the main loop's to keep; this task did not check it.

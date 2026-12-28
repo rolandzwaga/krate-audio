@@ -1,6 +1,6 @@
 # Krate Demo Phase 17: start record (main loop; plan 0.1, FR-060, SC-037)
 
-## Phase base: 766d9eddb97e0118595ad98303daa044806a3430
+## Phase base: d2440f705e9e11dadb6423f4b6612d58d67546fa
 
 Taken last, after Phase 16 was closed and committed (`54852d58b`), Phase 25's documents (`49a544f4e`) and the correction of the
 test-scope hook (`766d9eddb`). No file under `plugins/`, `dsp/`, `cmake/`, `extern/`, `apps/krate-demo/host/` and not the root
@@ -40,7 +40,7 @@ negatives in the files (a changed or removed seed, a refused path, an unreadable
 The executables: a capped build of the three targets on 2026-12-26 at `49a544f4e`, exit 0, `check-build-warnings: OK`.
 `seraphis_tests` and `shared_tests` were linked again. `profundum_tests` was up to date for MSBuild (file time 2026-12-25 12:51:46).
 
-- `<ref>` for the hook: `b010e829d406096d83140dcdd1c6f82447c32136`, by the rule of plan 7.6 (the last commit before the file time of the oldest of the three).
+- `<ref>` for the hook: `4cad4971a083b67da9f5f444efb91d2b7320808e`, by the rule of plan 7.6 (the last commit before the file time of the oldest of the three).
 - `git diff --name-only b010e829d`: 780 files, 54 of them under `plugins/`, `dsp/`, `cmake/`, `extern/`, `tests/` or a
   `CMakeLists.txt`:
 

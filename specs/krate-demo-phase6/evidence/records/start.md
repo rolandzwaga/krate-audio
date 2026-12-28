@@ -1,6 +1,6 @@
 # Krate Demo Phase 6: start record (task T001)
 
-## Phase base: 5f5a3311697640d66105cd81307da2247ed5b5d0
+## Phase base: 2f060d59b9f0e07206660894b17b9eb50ecf54f3
 
 `git rev-parse HEAD` on branch `feat/krate-demo` before any Phase 6 change (HEAD commit `5f5a33116`,
 "docs(krate-demo): phase 6 spec, plan and tasks (plugin metadata catalog)"). SC-019 diffs `<base>..HEAD` against it.

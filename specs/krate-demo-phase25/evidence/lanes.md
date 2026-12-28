@@ -5,7 +5,7 @@
 - **Sources:** spec "Lanes that need the user or the main loop" (`spec.md:623-654`), SC-017 (:570), SC-018 (:583),
   SC-019 (:593), SC-020 (:598), SC-021 (:604); plan §10 (`plan.md:1061-1107`); the two scripts in this folder. Form:
   `specs/krate-demo-phase16/evidence/lanes.md`.
-- **Phase base:** `b632cafa23a9ac1c6a50e31379fe8c30faa1e390` (`records/start.md`), read by `phaseBase()` in `lane-common.mjs`.
+- **Phase base:** `fb12b20f351d851f7c33429326106f0d31fade36` (`records/start.md`), read by `phaseBase()` in `lane-common.mjs`.
 - **Order:** B25, W25, CI. **No commit between B25 and W25**; see "Order and restarts".
 
 | Lane | SC | Who | First | Status |

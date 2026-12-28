@@ -22,7 +22,7 @@ import { abs, errText, git, isPipeline, isTestFile, phaseBase18 } from './lane-c
 
 export { isPipeline, isTestFile } from './lane-common.mjs';
 
-export const END_OF_PHASE_16 = '54852d58be76b0ac636d5e95cb80573a1ba58227';
+export const END_OF_PHASE_16 = '07cc8ae66d6312c91c8454b95450d9b0dd6fe884';
 
 const USAGE = 'usage: node specs/krate-demo-phase18/evidence/pipeline-diff.mjs [--check]';
 const EVIDENCE = 'specs/krate-demo-phase18/evidence';

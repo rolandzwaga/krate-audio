@@ -1,6 +1,6 @@
 # Krate Demo Phase 8: start record (T001)
 
-## Phase base: 5373037766c82a51c631584c2d7929f82cf55a81
+## Phase base: 0763a937bf91e7f931238061aa7f97f054680a2c
 
 The parent of Phase 8's first build commit: `git rev-parse HEAD` on branch `feat/krate-demo` before any build-stage
 change (commit `537303776 docs(krate-demo): phase 8 spec, plan and tasks (authoring pack and LLM trial)`). The line form

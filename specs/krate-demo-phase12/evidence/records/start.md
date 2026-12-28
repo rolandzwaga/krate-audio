@@ -1,6 +1,6 @@
 # Phase 12 start record (T001)
 
-## Phase base: 0573715300ca3a8a58e2acccf11f3d4ab594c1d4
+## Phase base: 1bf66059a2a3568a60f4b91071468752a4848838
 
 Branch `feat/krate-demo` (`git branch --show-current`); HEAD commit
 `057371530 docs(krate-demo): phase 12 spec, plan and tasks; phase 15 spec draft`.
@@ -40,7 +40,7 @@ ON, OFF, OFF, as required. No install switch is ON.
 
 | Lane | State | Evidence |
 |---|---|---|
-| B11 | passed | `specs/krate-demo-phase11/evidence/records/lane-b11/result.json`: `"passed": true`, `"failures": []`, `head` `b7d49710ee67e60e1ac81f0e5f6c9600956164a7`, finished `2026-12-25T06:30:24.475Z` |
+| B11 | passed | `specs/krate-demo-phase11/evidence/records/lane-b11/result.json`: `"passed": true`, `"failures": []`, `head` `18c79b335affdcf8b7752aaa526edb2e593d96f7`, finished `2026-12-25T06:30:24.475Z` |
 | W11 | **open** | no `records/lane-w11/`; `specs/krate-demo-phase11/evidence/lanes.md:101` "pending: lane W11" |
 | U11 | **open** | no `records/lane-u11/`; `specs/krate-demo-phase11/evidence/lanes.md:117` "pending: lane U11" |
 

@@ -4,7 +4,7 @@
 - Platform: Windows only (user ruling 2026-12-15). Nothing here runs on macOS, Linux or WSL.
 - **Sources:** spec "Lanes that need the user or the main loop" with "Rules of T22", SC-027 to SC-031; plan section 10 and C10; the scripts
   in this folder. Form: `specs/krate-demo-phase18/evidence/lanes.md`.
-- **Phase base:** `fd80da752b9dcdaea664595a4652da3d19719210` (`records/start.md`).
+- **Phase base:** `dc6af809cc615c9f4b29f344422e888e774cc3e1` (`records/start.md`).
 - **Order:** code and gate, commit, B22, T22, then E22 and L22 one at a time, CI. **L22 comes before E22 when there is no usable kept
   project**; see "Lane E22".
 

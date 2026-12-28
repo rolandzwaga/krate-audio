@@ -1,6 +1,6 @@
 # Krate Demo Phase 15: start record (T001)
 
-## Phase base: b93fca6674ca314d540bbd5e8eec8dc61bd07a66
+## Phase base: 7b31471a15208c3f739c8a5508c9d730297b5810
 
 `git rev-parse HEAD` on branch `feat/krate-demo` before any build-stage change of Phase 15 (commit
 `b93fca667 docs(krate-demo): phase 12 complete, two items wait for CI`).

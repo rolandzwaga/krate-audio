@@ -204,6 +204,9 @@ The rows of T130 to T136 in `EV/base-check.md` 3.3 to 3.8 bind the task that the
     **Files that join T240:** the header, its test, the views that need it with their tests, the `editor_windows_test.cpp` files, `defects.json`, `compliance-statements.md`, `test-edits.md`, and one line under `[Unreleased]` / Fixed in the changelog of every plugin
     in which the case or the reading shows the bug. **Gate:** the header is in all nine plugins, so the group's gate runs `shared_tests` and the nine plugin suites, and `[presentation]` and `[editor-windows]` in the ON tree for Seraphis and Profundum, the two with the
     API. T240 is commit 16; its subject names both parts.
+39. **Rulings and the rebase of 2026-12-28.** (a) SC-016: the four cases of Disrumpo may take 20 s, every other case 5 s (user). This closes the open row of correction 35 (a); `lane-s27-compare.mjs` has both limits. (b) Q2 is confirmed: one lane
+    clipboard per instance. (c) No DAW is known that opens two editors of one instance; the user keeps the support and its checks, W27 included. No document that T241 changes may say that hosts do it today: say "a host may". (d) The branch was rebased
+    onto `main`; the new commit ids are in `specs/krate-demo/commit-ids-after-rebase.md`, and `records/start.md` and `records/commits.md` name the new ones. The `head` in older lines of `records/gates/` keeps the old id.
 
 ### Expected reds, by gate
 

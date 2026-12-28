@@ -1,6 +1,6 @@
 # Krate Demo Phase 13: start record (T001)
 
-## Phase base: 7c92c2aeec4136b05fb9b148c6cefb29d1102e47
+## Phase base: 76e41e37fc9f4146bd6df57b04eb334dee388d26
 
 `git rev-parse HEAD` on branch `feat/krate-demo` before any build-stage change of Phase 13 (commit
 `7c92c2aee docs(krate-demo): phase 16 build record and trial started`). The plan was verified against `cc9928aec`.

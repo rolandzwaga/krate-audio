@@ -509,6 +509,14 @@ test('judge: 5 s passes, 5.1 s does not', () => {
   assertRed(seconds(null), /Membrum_EditorWindows: no time/);
 });
 
+test('judge: Disrumpo may take 20 s, and no more', () => {
+  const seconds = (value) => (r) => { r.runTimes.disrumpo.cases[0].seconds = value; };
+  const record = good();
+  seconds(20)(record);
+  assert.equal(lane.judge(record).passed, true);
+  assertRed(seconds(20.1), /Disrumpo_EditorWindows.*: 20\.100 s, allowed are 20 s/);
+});
+
 test('judge: a missing case, a red case, a listing that failed, a plugin that was not measured', () => {
   assertRed((r) => { r.runTimes.iterum.problems.push('Iterum_TwoInstances missing'); }, /Iterum_TwoInstances missing/);
   assertRed((r) => { r.runTimes.iterum.cases[1].run = { exitCode: 1, seedUnchanged: true }; }, /Iterum_TwoInstances: exit 1/);

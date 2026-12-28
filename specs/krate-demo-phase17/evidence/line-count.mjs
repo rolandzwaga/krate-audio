@@ -26,7 +26,7 @@ const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
 const PLUGINS = ['profundum', 'seraphis'];
 const HELPER_DIR = 'plugins/shared/src/presentation/helper';
 export const TARGETS = { profundum: 842, seraphis: 917, total: 9441 };
-// FR-018's table at 65f795865: declarations, the rest, total.
+// FR-018's table at 35e8f2c53: declarations, the rest, total.
 const BEFORE = { profundum: [955, 3656, 4611], seraphis: [846, 3984, 4830] };
 
 // ---- C++ text ---------------------------------------------------------------------------------------------------

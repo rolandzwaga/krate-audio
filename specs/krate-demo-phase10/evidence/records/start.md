@@ -1,6 +1,6 @@
 # Phase 10 start record (T001)
 
-## Phase base: fc2b66d8e0495b356982066add6099ccbc2021e2
+## Phase base: 7b46ecf94ca364ca2682c3ef890b7d59e48a7ca0
 
 (Main loop, 2026-12-19: moved from bc26ea02 to the T001 name-check ruling commit fc2b66d8, as Phase 9 did; nothing
 but tasks.md T001 changed between them.)

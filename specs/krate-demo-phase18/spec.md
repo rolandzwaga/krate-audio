@@ -104,7 +104,7 @@ tool.
   the phase base only by the entries that FR-031 lists. The roadmap's "unchanged `export-pack`" and "unchanged pipeline" (:1767-1768) are
   read this way, because R1 itself changes the exporter, the validator and the engine.
 - **The acceptance scripts:** the lane scripts and rule modules in `specs/krate-demo-phase16/evidence/*.mjs`.
-- **End of Phase 16:** commit `54852d58be76b0ac636d5e95cb80573a1ba58227`.
+- **End of Phase 16:** commit `07cc8ae66d6312c91c8454b95450d9b0dd6fe884`.
 - **Phase base:** the commit on which this phase's code starts, written into `records/start.md`. It contains Phase 17's passed W17 record
   (FR-035).
 - **The phase tree:** `build/krate-demo-probes`, `KRATE_PRESENTATION_API` ON, both install switches OFF. It is the tree P16 and

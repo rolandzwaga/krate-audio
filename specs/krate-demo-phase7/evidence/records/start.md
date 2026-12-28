@@ -1,6 +1,6 @@
 # Krate Demo Phase 7: start record (task T001)
 
-## Phase base: 239305a51576ff8aafb0ec026d5114613feb3a11
+## Phase base: 5770758c9ad715db4ccf325b9384273613eddde6
 
 `git rev-parse HEAD` on branch `feat/krate-demo` before any Phase 7 change (HEAD commit `239305a51`,
 "docs(krate-demo): phase 7 spec, plan and tasks (demo file format and validator)"). It is the parent of Phase 7's first

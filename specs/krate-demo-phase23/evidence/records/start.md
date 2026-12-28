@@ -1,6 +1,6 @@
 # Krate Demo Phase 23: start record (T001)
 
-## Phase base: 313e13a22d5d32c6d7c2dc78793faeb4128650a3
+## Phase base: 753ca2327a33615cb7810caa73e64df26240d0f7
 
 `git rev-parse HEAD` on `feat/krate-demo`, 2026-12-27, before any file of this phase's build stage existed.
 

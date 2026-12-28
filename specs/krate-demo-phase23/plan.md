@@ -42,6 +42,7 @@ everything lies on such a canvas; R9 to R12 of section 0.1 put it into the spec.
 
 R1 to R5 and R7 only make a sentence exact. **R6 and R8 are real changes** of what a viewer sees during the 400 ms at each end of a `waveform` or
 `spectrum` shot, and the user sees them as such when reviewing this plan. No measured bar, no minimum length and no limit changes.
+**The user agreed to R6, R8, R9 and R10 as written on 2026-12-28.**
 
 - **R1, FR-040.** The end of the sentence, "or by the existing text error when a line cannot fit", becomes: "A text of 60 characters always
   fits: two lines of at most 32 characters, and a longer word is cut."
