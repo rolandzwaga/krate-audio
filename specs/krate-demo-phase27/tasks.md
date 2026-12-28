@@ -191,6 +191,9 @@ The rows of T130 to T136 in `EV/base-check.md` 3.3 to 3.8 bind the task that the
 36. **Rest of T210 to T212.** (a) No case covered a route removed in one window while another is open (base-check D4). The main loop added `Ruinae_RemovedRouteIsTheOneInItsWindow` (global and voice tab, either window). With the
     grid of the newest window put back in `setRouteRemovedCallback` it fails for the first window on both tabs; with the fix it passes. (b) For T241: `specs/_architecture_/plugin-architecture.md:1483-1491` lists the old members of the
     settings drawer; they are `DrawerState` in the set of each window. (c) `plugins/ruinae/src/parameters/filter_params.h:325` and `env_params.h:232` have a table without the second const. They are outside the scope fence and stay. So do four `modernize-use-designated-initializers` warnings in `dsp/include/krate/dsp/effects/fdn_reverb.h`, which clang-tidy shows for a test that includes the processor.
+37. **Rest of T220.** (a) `beginEditGesture` takes the dragged view and not the editor of plan 4.9, because `CloudView` does not know its editor; the window is found with `windowOf`. (b) `willClose` is two lines (correction 14), so with the
+    Presentation API the preset browser closes before `editorClosing`. (c) `terminate()` with a window still open now sends the gate message with 0, through `lastClose`. (d) For T241: `plugins/seraphis/CLAUDE.md`, "Teardown discipline",
+    names `per_editor_views.h` and `editorOpenCount_`. (e) The main loop rebuilt `seraphis_tests` with the API on and ran the group's ON command again, because the test file was edited after its first ON run.
 
 ### Expected reds, by gate
 

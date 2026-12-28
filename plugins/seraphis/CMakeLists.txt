@@ -30,6 +30,7 @@ krate_plugin_core(seraphis_core SOURCES
     # Controller (UI Thread)
     src/controller/controller.h
     src/controller/controller.cpp
+    src/controller/editor_views.h
 
     # Custom Views (UI Thread) — Seraphis Phase 11 (specs/seraphis-phase11-ui).
     # This list is ENUMERATED, never globbed.

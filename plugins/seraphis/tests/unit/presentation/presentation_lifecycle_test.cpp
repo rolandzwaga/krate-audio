@@ -293,7 +293,7 @@ void checkAnswers(PresentationSession& session, std::string_view point, bool edi
 /// FR-050: the drawer collapsed on page.cloud, no popup, no tooltip, no highlight; in the views and in the reported
 /// state.
 void checkDefaultState(PresentationSession& session) {
-    const DrawerContainer* const drawer = session.controller().drawer();
+    const DrawerContainer* const drawer = session.controller().drawerForTest();
     REQUIRE(drawer != nullptr);
     CHECK_FALSE(drawer->isOpen());
     CHECK(drawer->getViewSize() == DrawerContainer::kCollapsedRect);
@@ -940,7 +940,7 @@ TEST_CASE("Seraphis_PresentationLifecycle", "[seraphis][presentation][lifecycle]
             performFromOtherThread(session, kHeaderControl, ActionType::Highlight);
         REQUIRE_FALSE(waiting.error.has_value());
         checkStatus(session, "before terminate", true, 2);
-        const DrawerContainer* const drawer = session.controller().drawer();
+        const DrawerContainer* const drawer = session.controller().drawerForTest();
         REQUIRE(drawer != nullptr);
         REQUIRE(drawer->isOpen());
 
@@ -1067,7 +1067,7 @@ TEST_CASE("Seraphis_PresentationDestroyDuringRequests", "[seraphis][presentation
             // Each round starts with another request, so a slow build does not begin every round with the same one.
             requests.continueAt(round);
             requests.allowOperations(kOperationsPerRound);
-            const DrawerContainer* const drawer = session.controller().drawer();
+            const DrawerContainer* const drawer = session.controller().drawerForTest();
             REQUIRE(drawer != nullptr);
             REQUIRE_FALSE(drawer->isOpen());  // no message has been dispatched, so no request has been applied
             userPressHandle(session);

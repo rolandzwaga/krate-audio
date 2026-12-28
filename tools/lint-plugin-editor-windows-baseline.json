@@ -5,21 +5,8 @@
   {"rule":"W1","file":"plugins/profundum/src/controller/controller.h","symbol":"Controller::EditorViews::ringKnobs"},
   {"rule":"W1","file":"plugins/profundum/src/controller/controller.h","symbol":"Controller::EditorViews::spreadView"},
   {"rule":"W1","file":"plugins/profundum/src/controller/controller.h","symbol":"Controller::EditorViews::updateBanner"},
-  {"rule":"W1","file":"plugins/seraphis/src/controller/controller.h","symbol":"Controller::EditorViews::cloudView"},
-  {"rule":"W1","file":"plugins/seraphis/src/controller/controller.h","symbol":"Controller::EditorViews::drawer"},
-  {"rule":"W1","file":"plugins/seraphis/src/controller/controller.h","symbol":"Controller::EditorViews::drawerHandle"},
-  {"rule":"W1","file":"plugins/seraphis/src/controller/controller.h","symbol":"Controller::EditorViews::macroRings"},
-  {"rule":"W1","file":"plugins/seraphis/src/controller/controller.h","symbol":"Controller::EditorViews::slotBar"},
-  {"rule":"W1","file":"plugins/seraphis/src/controller/controller.h","symbol":"Controller::EditorViews::updateBanner"},
   {"rule":"W2","file":"plugins/profundum/src/controller/controller.h","symbol":"Controller::editorSyncTimer_"},
   {"rule":"W3","file":"plugins/shared/src/ui/update_banner_view.h","symbol":"createSharedEditorView(bannerView)"},
   {"rule":"W4","file":"plugins/profundum/src/controller/controller.cpp","symbol":"Controller::didOpen(editorSyncTimer_)"},
-  {"rule":"W4","file":"plugins/seraphis/src/controller/controller.cpp","symbol":"Controller::didOpen(editorOpenCount_)"},
-  {"rule":"W4","file":"plugins/seraphis/src/controller/controller.cpp","symbol":"Controller::willClose(editThrottle_)"},
-  {"rule":"W4","file":"plugins/seraphis/src/controller/controller.cpp","symbol":"Controller::willClose(editorOpenCount_)"},
-  {"rule":"W4","file":"plugins/seraphis/src/controller/controller.cpp","symbol":"Controller::willClose(editorOpenCount_)"},
-  {"rule":"W4","file":"plugins/seraphis/src/controller/controller.cpp","symbol":"Controller::willClose(mirrorBlendSnapshotValid_)"},
-  {"rule":"W6","file":"plugins/profundum/src/controller/controller.h","symbol":"Controller::newestEditor(newestEditor)"},
-  {"rule":"W6","file":"plugins/seraphis/src/controller/controller.h","symbol":"Controller::cloudView(newest)"},
-  {"rule":"W6","file":"plugins/seraphis/src/controller/controller.h","symbol":"Controller::drawer(newest)"}
+  {"rule":"W6","file":"plugins/profundum/src/controller/controller.h","symbol":"Controller::newestEditor(newestEditor)"}
 ] }

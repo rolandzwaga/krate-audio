@@ -148,18 +148,19 @@ void SeraphisEditSubController::valueChanged(VSTGUI::CControl* control) {
     }
     if (tag == kSlotBarTag) {
         // kind 6 is sent by the controller, which owns the selection.
-        owner_->setSelectedSlot(segmentIndex(control, kSessionSlotCount));
+        owner_->setSelectedSlot(editor_, segmentIndex(control, kSessionSlotCount));
         return;
     }
     if (tag == kBlendTag) {
         // kind 4: `a` = t, `b` = slot B as float, `slot` = destination (the
-        // selected slot, which is also the pristine-A source latched by the
+        // slot of this window, which is also the pristine-A source latched by the
         // kind 7 that controlBeginEdit sent, Q2).
+        const int slot = owner_->slotOf(editor_);
         EditMessage message{};
         message.kind = static_cast<std::uint8_t>(4);
-        message.slot = static_cast<std::uint8_t>(owner_->selectedSlot());
+        message.slot = static_cast<std::uint8_t>(slot);
         message.a = value;
-        message.b = static_cast<float>(owner_->blendSourceSlot());
+        message.b = static_cast<float>(Seraphis::Controller::blendSourceSlot(slot));
         owner_->onEditGestureValue(message);  // throttled, and the display mirror follows (FR-046 clause 3)
         return;
     }
@@ -170,7 +171,7 @@ void SeraphisEditSubController::valueChanged(VSTGUI::CControl* control) {
         constexpr float kMaxDb = Krate::DSP::SpectralState::kMaxStateTiltDbPerOct;
         EditMessage message{};
         message.kind = static_cast<std::uint8_t>(5);
-        message.slot = static_cast<std::uint8_t>(owner_->selectedSlot());
+        message.slot = static_cast<std::uint8_t>(owner_->slotOf(editor_));
         message.a = kMinDb + value * (kMaxDb - kMinDb);
         owner_->onEditGestureValue(message);  // throttled, and the display mirror follows (FR-046 clause 3)
         return;
@@ -185,10 +186,11 @@ void SeraphisEditSubController::controlBeginEdit(VSTGUI::CControl* control) {
         // kind 7 (BlendBegin, Q2): snapshot the destination slot as the pristine
         // A BEFORE any t arrives, so the gesture is absolute rather than
         // compounding. `a` is unused and reserved 0.
+        const int slot = owner_->slotOf(editor_);
         EditMessage message{};
         message.kind = static_cast<std::uint8_t>(7);
-        message.slot = static_cast<std::uint8_t>(owner_->selectedSlot());
-        message.b = static_cast<float>(owner_->blendSourceSlot());
+        message.slot = static_cast<std::uint8_t>(slot);
+        message.b = static_cast<float>(Seraphis::Controller::blendSourceSlot(slot));
         owner_->sendEditAndMirror(message);  // the mirror latches the same pristine A
     }
     // Blend and Tilt are drag gestures (FR-048): their values stream through the controller's gesture path, which
@@ -196,7 +198,7 @@ void SeraphisEditSubController::controlBeginEdit(VSTGUI::CControl* control) {
     // sendEditMessage, so the silent Edit-mode constellation never showed them (2026-11-29).
     if (control != nullptr && owner_ != nullptr &&
         (control->getTag() == kBlendTag || control->getTag() == kTiltTag)) {
-        owner_->beginEditGesture();
+        owner_->beginEditGesture(control);
     }
 
     if (control != nullptr && isSessionTag(control->getTag())) {

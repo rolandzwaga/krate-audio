@@ -30,6 +30,7 @@
 #include "ui/cloud_view.h"
 #include "ui/drawer_container.h"
 #include "ui/edit_sub_controller.h"
+#include "ui/macro_ring_knob.h"
 #include "ui/outline_button.h"
 #include "ui/preset_overlays.h"
 
@@ -168,6 +169,8 @@ tresult PLUGIN_API Controller::initialize(FUnknown* context) {
             Krate::DSP::makeFactoryState(static_cast<Krate::DSP::SpectralStateId>(index));
     }
 
+    configureWindows();
+
     // FR-050.
     createPresetManager({}, {});
 
@@ -202,12 +205,9 @@ tresult PLUGIN_API Controller::terminate() {
     // First, while the base class still holds the component handler: a menu pick that is still fading reaches the host.
     presentation_->stopService();
 #endif
-    // FR-047. The refcount is reset HERE and never in willClose(): willClose
-    // fires once per closing view and the count has to survive it to do its
-    // job, while terminate() fires once per plugin instance. A count left
-    // non-zero here would make the next didOpen() a 1 -> 2 transition and the
-    // producer's gate would never be re-opened.
-    editorOpenCount_ = 0;
+    // While the base class is still connected to the processor: with a window that a host has not closed, this runs
+    // lastClose, whose message shuts the frame producer.
+    windows_.terminate();
 
     // updateChecker_ and presetManager_ stay until the destructor: an editor a host has not
     // closed yet still polls the checker (update banner, Check for Updates button) and an
@@ -385,12 +385,12 @@ VSTGUI::CView* Controller::createCustomView(VSTGUI::UTF8StringPtr name,
     // set, which a createCustomView view never receives.
     if (std::strcmp(name, "CloudView") == 0) {
         auto* cloudView = new UI::CloudView(viewRect, this);
-        views_.of(editor).cloudView = cloudView;
+        windows_.of(editor)->cloudView = cloudView;
         return cloudView;
     }
     if (std::strcmp(name, "DrawerContainer") == 0) {
         auto* drawer = new UI::DrawerContainer(viewRect);
-        views_.of(editor).drawer = drawer;
+        windows_.of(editor)->drawer = drawer;
         return drawer;
     }
     // The header preset button: the SHARED flat-outline renderer every other
@@ -399,7 +399,7 @@ VSTGUI::CView* Controller::createCustomView(VSTGUI::UTF8StringPtr name,
     // listener from the session-tag attribute - one valueChanged per click.
     // The update banner, the manual check button and the version label: the shared views every Krate editor carries.
     if (auto* shared = Krate::Plugins::createSharedEditorView(name, attributes, updateChecker_.get(), VERSION_STR,
-                                                              views_.of(editor).updateBanner)) {
+                                                              windows_.banner(editor))) {
         return shared;
     }
     // The "ZoomMenu" editor zoom dropdown (plugins/shared/src/ui/zoom_control_view.h). It carries no session-tag,
@@ -427,88 +427,72 @@ VSTGUI::IController* Controller::createSubController(
     // (uidescription.cpp:741-755). `editor` is the IController this one
     // delegates everything it does not claim to; it is null only in a headless
     // test that builds the sub-controller directly.
-    ++views_.of(editor).subControllerInstances;
+    ++windows_.of(editor)->subControllerInstances;
     return new UI::SeraphisEditSubController(this, editor, editor);
 }
 
-void Controller::didOpen(VSTGUI::VST3Editor* editor) {
-    const EditorViews& views = views_.of(editor);
-
-    // Start the (24 h cooldown) update check and the banner's result polling.
-    if (updateChecker_) {
-        updateChecker_->checkForUpdate(false);
-    }
-    if (views.updateBanner != nullptr) {
-        views.updateBanner->startPolling();
-    }
-
-    // The seven drawer pages arrive from the uidesc AFTER DrawerContainer's
-    // constructor runs, so "exactly one page visible" is established here, once
-    // the tree exists (drawer_container.h:85-89).
-    if (views.drawer != nullptr) {
-        views.drawer->setActiveTab(0);
-    }
-    // The selected slot outlives the window; the new views were built on slot A.
-    showSelectedSlot(views);
-
-    // FR-047 / SC-026 (T018). REFCOUNTED, never per-view: with two editors open
-    // on one instance, the first one to close must not shut the producer down
-    // under the second. Only the 0 -> 1 transition opens the gate.
+void Controller::configureWindows() {
+    // Field by field: GCC may report the hooks that a braced list leaves out.
+    EditorWindows::Hooks hooks;
+    hooks.created = [this](EditorWindows::Window& window) { window->slot = selectedSlot_; };
+    // FR-047 / SC-026 (T018). Over all windows, never per view: with two editors
+    // open on one instance, the first one to close must not shut the producer
+    // down under the second.
     //
     // The processor's own gate stays the plain std::atomic<bool> C-2 clause 6
     // describes; it never learns the view count.
-    if (editorOpenCount_++ == 0) {
-        UI::EditMessage message{};
-        message.kind = static_cast<std::uint8_t>(0);
-        message.a = 1.0f;
-        sendEditMessage(message);
-    }
+    hooks.firstOpen = [this] { sendEditorGate(true); };
+    hooks.opened = [this](EditorWindows::Window& window) {
+        // The update check has a cooldown of 24 h.
+        if (updateChecker_) {
+            updateChecker_->checkForUpdate(false);
+        }
+        // The seven drawer pages arrive from the uidesc AFTER DrawerContainer's
+        // constructor runs, so "exactly one page visible" is established here, once
+        // the tree exists (drawer_container.h:85-89).
+        if (auto* const drawer = window->drawer.get(); drawer != nullptr) {
+            drawer->setActiveTab(0);
+        }
+        // The views were built on slot A.
+        showSlot(window.views);
 #if KRATE_PRESENTATION_API
-    presentation_->editorOpened(editor);  // last: the page and the tree are complete
+        presentation_->editorOpened(window.editor());  // last: the page and the tree are complete
 #endif
+    };
+    hooks.closing = [this](EditorWindows::Window& window) {
+#if KRATE_PRESENTATION_API
+        presentation_->editorClosing(window.editor());  // first: the frame and the menus are still alive
+#endif
+        // A gesture cannot outlive the views it was being driven from. Abandoned
+        // rather than flushed: the control it came from goes with the window, so the
+        // flush would be authoring from a dead view. The gesture of another window
+        // goes on.
+        if (gestureWindow_.get() == &window) {
+            abandonEditGesture();
+        }
+    };
+    hooks.lastClose = [this] {
+        abandonEditGesture();  // also one that began without a view
+        sendEditorGate(false);
+    };
+    windows_.configure(std::move(hooks));
 }
 
+void Controller::sendEditorGate(bool open) {
+    UI::EditMessage message{};
+    message.kind = static_cast<std::uint8_t>(0);
+    message.a = open ? 1.0f : 0.0f;
+    sendEditMessage(message);
+}
+
+void Controller::didOpen(VSTGUI::VST3Editor* editor) { windows_.didOpen(editor); }
+
 void Controller::willClose(VSTGUI::VST3Editor* editor) {
-#if KRATE_PRESENTATION_API
-    presentation_->editorClosing(editor);  // first: the frame, the menus and the browser are still alive
-#endif
-    // The frame is about to destroy every view below, so the caches are dropped
-    // FIRST - a cached raw pointer that outlives its frame is precisely the
-    // editor-lifecycle use-after-free the ASan/valgrind lanes exist to catch
-    // (C-7c, FR-041). Each view cancels its own timer in removed().
-    // Unregisters the frame's keyboard hook while the frame is still alive.
+    // Unhooks the frame's keyboard hook while the frame is still alive; the frame
+    // owns and destroys the view. Not in `closing`: the browser of a window that
+    // outlives terminate() stays usable until the window closes.
     Krate::Plugins::closePresetBrowserIn(Krate::Plugins::frameOf(editor));
-    if (const EditorViews* views = views_.find(editor); views != nullptr && views->updateBanner != nullptr) {
-        views->updateBanner->stopPolling();
-    }
-    // This window's set only, its sub-controller count included: another window
-    // keeps working.
-    views_.forget(editor);
-
-    // A gesture cannot outlive the views it was being driven from. Abandoned
-    // rather than flushed: the control it came from is already gone, so the
-    // flush would be authoring from a dead view. With another window open the
-    // gesture may be that one's, so it is left to end by itself.
-    if (views_.empty()) {
-        editThrottle_ = EditThrottle{};
-        mirrorBlendSnapshotValid_ = false;
-    }
-
-    // FR-047 / SC-026 (T018), the closing half. Only the 1 -> 0 transition
-    // closes the gate, and the count is FLOORED at 0: an unpaired willClose()
-    // (a host that closes a view it never opened through didOpen) must not
-    // drive it negative, or the next didOpen would be a -1 -> 0 transition and
-    // the gate would stay shut for good.
-    if (editorOpenCount_ > 0) {
-        if (--editorOpenCount_ == 0) {
-            UI::EditMessage message{};
-            message.kind = static_cast<std::uint8_t>(0);
-            message.a = 0.0f;
-            sendEditMessage(message);
-        }
-    } else {
-        editorOpenCount_ = 0;
-    }
+    windows_.willClose(editor);
 }
 
 // ==============================================================================
@@ -526,7 +510,7 @@ void Controller::togglePresetBrowser(VSTGUI::VST3Editor* editor) {
     }
 #if KRATE_PRESENTATION_API
     // In the served window (the last one): closes an open menu; true when it opened the hidden browser itself.
-    if (editor == views_.newestEditor() && presentation_->presetBrowserOpening()) {
+    if (editor == windows_.newestEditor() && presentation_->presetBrowserOpening()) {
         return;
     }
 #endif
@@ -551,25 +535,27 @@ bool Controller::openPresetBrowserIn(VSTGUI::CFrame& frame) {
 }
 
 Krate::Plugins::PresetBrowserView* Controller::presetBrowserForTest() const {
-    return Krate::Plugins::presetBrowserIn(Krate::Plugins::frameOf(views_.newestEditor()));
+    return Krate::Plugins::presetBrowserIn(Krate::Plugins::frameOf(windows_.newestEditor()));
 }
 
 void Controller::toggleDrawer(VSTGUI::VST3Editor* editor) {
-    if (const EditorViews* views = views_.find(editor); views != nullptr && views->drawer != nullptr) {
-        views->drawer->setOpen(!views->drawer->isOpen());
-        showDrawerState(*views);
+    const EditorViews& views = windows_.of(editor).views;
+    if (views.drawer != nullptr) {
+        views.drawer->setOpen(!views.drawer->isOpen());
+        showDrawerState(views);
     }
 }
 
 void Controller::setDrawerTab(VSTGUI::VST3Editor* editor, int index) {
-    if (const EditorViews* views = views_.find(editor); views != nullptr && views->drawer != nullptr) {
-        views->drawer->setActiveTab(index);
+    const EditorViews& views = windows_.of(editor).views;
+    if (views.drawer != nullptr) {
+        views.drawer->setActiveTab(index);
         // A tab click on a COLLAPSED drawer must open it: the pages live below
         // the 30 px strip, so switching visibility alone is invisible to the
         // user (the 2026-08-04 dead-tabs bug). setOpen(true) is idempotent, so
         // the kick-style double-fire is harmless here.
-        views->drawer->setOpen(true);
-        showDrawerState(*views);
+        views.drawer->setOpen(true);
+        showDrawerState(views);
     }
 }
 
@@ -579,29 +565,33 @@ void Controller::showDrawerState(const EditorViews& views) {
     }
 }
 
-void Controller::setCloudViewEditMode(VSTGUI::VST3Editor* editor, bool edit) noexcept {
-    if (const EditorViews* views = views_.find(editor); views != nullptr && views->cloudView != nullptr) {
-        views->cloudView->setMode(edit ? UI::CloudView::Mode::Edit : UI::CloudView::Mode::Observe);
+void Controller::setCloudViewEditMode(VSTGUI::VST3Editor* editor, bool edit) {
+    if (auto* const cloudView = windows_.of(editor)->cloudView.get(); cloudView != nullptr) {
+        cloudView->setMode(edit ? UI::CloudView::Mode::Edit : UI::CloudView::Mode::Observe);
     }
 }
 
-void Controller::showSelectedSlot(const EditorViews& views) const {
+void Controller::showSlot(const EditorViews& views) {
     if (views.cloudView != nullptr) {
-        views.cloudView->setSelectedSlot(selectedSlot_);
+        views.cloudView->setSelectedSlot(views.slot);
     }
-    showValue(views.slotBar, static_cast<float>(selectedSlot_) / static_cast<float>(UI::kSessionSlotCount - 1));
+    showValue(views.slotBar, static_cast<float>(views.slot) / static_cast<float>(UI::kSessionSlotCount - 1));
 }
 
-void Controller::setSelectedSlot(int slot) {
+int Controller::slotOf(VSTGUI::VST3Editor* editor) { return windows_.of(editor)->slot; }
+
+void Controller::setSelectedSlot(VSTGUI::VST3Editor* editor, int slot) {
     if (slot < 0 || slot > 3) {
         return;
     }
+    EditorViews& views = windows_.of(editor).views;
+    views.slot = slot;
     selectedSlot_ = slot;
     // T018: a slot change ENDS any blend gesture on the display mirror, exactly
     // as kind 6 does on the processor (processor.cpp's applyEditMessage case 6).
     // Without it the next kind 4 would blend from a snapshot of the OTHER slot.
     mirrorBlendSnapshotValid_ = false;
-    views_.forEach([this](const EditorViews& views) { showSelectedSlot(views); });
+    showSlot(views);
 
     UI::EditMessage message{};
     message.kind = static_cast<std::uint8_t>(6);
@@ -609,11 +599,11 @@ void Controller::setSelectedSlot(int slot) {
     sendEditMessage(message);
 }
 
-void Controller::registerMacroRing(VSTGUI::VST3Editor* editor, UI::MacroRingKnob* ring) noexcept {
+void Controller::registerMacroRing(VSTGUI::VST3Editor* editor, UI::MacroRingKnob* ring) {
     if (ring == nullptr) {
         return;
     }
-    for (UI::MacroRingKnob*& cached : views_.of(editor).macroRings) {
+    for (auto& cached : windows_.of(editor)->macroRings) {
         if (cached == ring) {
             return;
         }
@@ -628,11 +618,11 @@ void Controller::registerMacroRing(VSTGUI::VST3Editor* editor, UI::MacroRingKnob
 }
 
 void Controller::registerDrawerHandle(VSTGUI::VST3Editor* editor, VSTGUI::CControl* handle) {
-    views_.of(editor).drawerHandle = handle;
+    windows_.of(editor)->drawerHandle = handle;
 }
 
 void Controller::registerSlotBar(VSTGUI::VST3Editor* editor, VSTGUI::CControl* slotBar) {
-    views_.of(editor).slotBar = slotBar;
+    windows_.of(editor)->slotBar = slotBar;
 }
 
 // ==============================================================================
@@ -642,7 +632,9 @@ void Controller::registerSlotBar(VSTGUI::VST3Editor* editor, VSTGUI::CControl* s
 // time; a beginEditGesture() while another gesture is live simply restarts the
 // window, which is what an interrupted drag should do.
 
-void Controller::beginEditGesture() noexcept {
+void Controller::beginEditGesture(const VSTGUI::CView* source) {
+    EditorWindows::Window* const window = windows_.windowOf(source);
+    gestureWindow_ = window == nullptr ? EditorWindows::WindowRef{} : window->ref();
     editThrottle_.active = true;
     editThrottle_.hasPending = false;
     editThrottle_.sawValue = false;
@@ -682,6 +674,13 @@ void Controller::endEditGesture() {
     editThrottle_.active = false;
     editThrottle_.hasPending = false;
     editThrottle_.sawValue = false;
+    gestureWindow_ = {};
+}
+
+void Controller::abandonEditGesture() noexcept {
+    editThrottle_ = EditThrottle{};
+    mirrorBlendSnapshotValid_ = false;
+    gestureWindow_ = {};
 }
 
 // ==============================================================================

@@ -468,7 +468,7 @@ void CloudView::streamDrag(std::uint8_t kind, std::uint16_t index, float a, floa
         return;
     }
     if (!gestureEmitted_) {
-        controller_->beginEditGesture();
+        controller_->beginEditGesture(this);
     }
     controller_->onEditGestureValue(message(kind, index, a, b));
     gestureEmitted_ = true;

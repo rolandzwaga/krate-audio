@@ -25,11 +25,12 @@
 // controller's OWN headers, not with a shared wire-format POD.
 // ==============================================================================
 
+#include "controller/editor_views.h"
 #include "preset/preset_manager.h"
 #include "update/update_checker.h"
 #include "processor/cloud_frame.h"
 #include "ui/edit_message.h"
-#include "ui/per_editor_views.h"  // plugins/shared/src
+#include "ui/editor_windows.h"  // plugins/shared/src
 #if KRATE_PRESENTATION_API
 #include "presentation/vst3/presentation_transport.h"  // plugins/shared/src (Krate Demo Phase 3)
 #endif
@@ -42,6 +43,7 @@
 #include "public.sdk/source/vst/vsteditcontroller.h"
 #include "vstgui/plugin-bindings/vst3editor.h"
 
+#include <algorithm>
 #include <array>
 #include <chrono>
 #include <cstddef>
@@ -51,7 +53,6 @@
 
 namespace Krate::Plugins {
 class PresetBrowserView;
-class UpdateBannerView;
 }  // namespace Krate::Plugins
 #if KRATE_PRESENTATION_API
 namespace Krate::Plugins::Presentation {
@@ -59,18 +60,6 @@ class PresentationService;      // plugins/shared/src/presentation/helper/presen
 struct PresentationTestAccess;  // defined only in plugins/seraphis/tests
 }  // namespace Krate::Plugins::Presentation
 #endif
-
-namespace VSTGUI {
-class CControl;  // NOLINT(cppcoreguidelines-virtual-class-destructor): VSTGUI's class, protected virtual dtor by design
-}  // namespace VSTGUI
-
-namespace Seraphis::UI {
-// Forward-declared on purpose: controller.h names these three only as raw cache
-// pointers, so none of the VSTGUI view headers has to be pulled in here.
-class CloudView;
-class DrawerContainer;
-class MacroRingKnob;
-}  // namespace Seraphis::UI
 
 namespace Seraphis {
 
@@ -216,44 +205,43 @@ public:
     bool openPresetBrowserIn(VSTGUI::CFrame& frame);
     void toggleDrawer(VSTGUI::VST3Editor* editor);
     void setDrawerTab(VSTGUI::VST3Editor* editor, int index);
-    void setCloudViewEditMode(VSTGUI::VST3Editor* editor, bool edit) noexcept;
+    void setCloudViewEditMode(VSTGUI::VST3Editor* editor, bool edit);
 
-    /// Selects a morph slot in every open window and tells the processor
-    /// (EditMessage kind 6).
-    void setSelectedSlot(int slot);
-
+    /// Selects a morph slot in that window and tells the processor (EditMessage
+    /// kind 6). The other windows keep theirs.
+    void setSelectedSlot(VSTGUI::VST3Editor* editor, int slot);
+    /// The morph slot that window shows, which every edit in it goes to.
+    [[nodiscard]] int slotOf(VSTGUI::VST3Editor* editor);
+    /// The slot chosen last, in whichever window: a new window starts on it.
     [[nodiscard]] int selectedSlot() const noexcept { return selectedSlot_; }
 
-    /// The Blend A->B gesture's B endpoint. The selected slot is BOTH the
+    /// The Blend A->B gesture's B endpoint. The slot of the window is BOTH the
     /// pristine-A source and the destination (spec C-4's blend row), so B is the
     /// next slot cyclically - the phase's convention, chosen here once so the
     /// kind 7 snapshot and the kind 4 steps of one gesture can never disagree.
-    [[nodiscard]] int blendSourceSlot() const noexcept {
-        return (selectedSlot_ + 1) % 4;
-    }
+    [[nodiscard]] static int blendSourceSlot(int slot) noexcept { return (slot + 1) % 4; }
 
     /// Called from SeraphisEditSubController::verifyView for each of the five
     /// rings as the tree is built (they arrive through the ViewCreatorAdapter,
     /// so createCustomView never sees them).
-    void registerMacroRing(VSTGUI::VST3Editor* editor, UI::MacroRingKnob* ring) noexcept;
+    void registerMacroRing(VSTGUI::VST3Editor* editor, UI::MacroRingKnob* ring);
     /// Also from verifyView: the two session controls that show state the
     /// controller changes, the drawer handle and the slot bar.
     void registerDrawerHandle(VSTGUI::VST3Editor* editor, VSTGUI::CControl* handle);
     void registerSlotBar(VSTGUI::VST3Editor* editor, VSTGUI::CControl* slotBar);
 
-    /// The views of the window that opened last; nullptr when none is open.
-    [[nodiscard]] UI::CloudView* cloudView() const noexcept {
-        return views_.newest() == nullptr ? nullptr : views_.newest()->cloudView;
-    }
-    [[nodiscard]] UI::DrawerContainer* drawer() const noexcept {
-        return views_.newest() == nullptr ? nullptr : views_.newest()->drawer;
-    }
-
     // --- T017 test seams ------------------------------------------------------
+    /// The views of the window that opened last; nullptr when none is open.
+    [[nodiscard]] UI::CloudView* cloudViewForTest() const noexcept {
+        return windows_.newest() == nullptr ? nullptr : windows_.newest()->cloudView.get();
+    }
+    [[nodiscard]] UI::DrawerContainer* drawerForTest() const noexcept {
+        return windows_.newest() == nullptr ? nullptr : windows_.newest()->drawer.get();
+    }
     /// Over all open windows.
     [[nodiscard]] int subControllerInstanceCountForTest() const noexcept {
         int count = 0;
-        views_.forEach([&count](const EditorViews& views) { count += views.subControllerInstances; });
+        windows_.forEach([&count](const EditorWindows::Window& window) { count += window.views.subControllerInstances; });
         return count;
     }
     /// The browser of the window that opened last, open or hidden.
@@ -268,7 +256,11 @@ public:
         createPresetManager(std::move(userDir), std::move(factoryDir));
     }
     [[nodiscard]] std::array<UI::MacroRingKnob*, 5> macroRingsForTest() const noexcept {
-        return views_.newest() == nullptr ? std::array<UI::MacroRingKnob*, 5>{} : views_.newest()->macroRings;
+        std::array<UI::MacroRingKnob*, 5> rings{};
+        if (const EditorViews* const views = windows_.newest(); views != nullptr) {
+            std::ranges::transform(views->macroRings, rings.begin(), [](const auto& ring) { return ring.get(); });
+        }
+        return rings;
     }
 
     // ==========================================================================
@@ -381,7 +373,9 @@ public:
     // substitutes for the send). The two are never reconciled; C-11 clause 4
     // makes that divergence cosmetic by construction.
 
-    void beginEditGesture() noexcept;
+    /// `source` is the view the user drags. The gesture ends with its window;
+    /// null leaves the gesture without one, and then the last window ends it.
+    void beginEditGesture(const VSTGUI::CView* source = nullptr);
     void onEditGestureValue(const UI::EditMessage& m);
     void endEditGesture();
 
@@ -396,9 +390,8 @@ public:
         return editThrottle_.active;
     }
 
-    /// SC-026's observable. Counts OPEN EDITORS, and is reset in terminate() -
-    /// never in willClose(), which fires once per closing view.
-    [[nodiscard]] int editorOpenCountForTest() const noexcept { return editorOpenCount_; }
+    /// SC-026's observable: the open editors.
+    [[nodiscard]] int editorOpenCountForTest() const noexcept { return windows_.openCount(); }
 
     /// The DISPLAY-ONLY SpectralState mirror (C-11, FR-046) - never serialized,
     /// never in process(), never read back from the processor. T018 added its
@@ -465,38 +458,31 @@ private:
     Krate::DSP::SpectralState mirrorBlendSnapshot_{};
     bool mirrorBlendSnapshotValid_ = false;
 
-    /// T018 (FR-047). Editors currently open. Incremented in didOpen,
-    /// decremented in willClose (floored at 0), RESET in terminate().
-    int editorOpenCount_ = 0;
-
     // ==========================================================================
     // Phase 11 T017 - editor session state (C-7c, FR-041). UI thread only.
     // ==========================================================================
-    // Every pointer in EditorViews is a RAW, NON-OWNING cache of a view VSTGUI
-    // owns, and willClose() forgets the closing window's whole set - which is the
-    // point of the teardown discipline: a cached pointer that outlives its frame
-    // is the editor-lifecycle use-after-free the ASan/valgrind lanes exist to
-    // catch. The preset browser is not here: it is looked up in its frame.
-    struct EditorViews {
-        UI::CloudView* cloudView = nullptr;
-        UI::DrawerContainer* drawer = nullptr;
-        VSTGUI::CControl* drawerHandle = nullptr;
-        VSTGUI::CControl* slotBar = nullptr;
-        std::array<UI::MacroRingKnob*, 5> macroRings{};
-        Krate::Plugins::UpdateBannerView* updateBanner = nullptr;
-        int subControllerInstances = 0;  ///< counted up in createSubController
-    };
-    Krate::Plugins::PerEditorViews<EditorViews> views_;
+    // One set per window (editor_views.h), dropped when the window closes. The
+    // preset browser is not in it: it is looked up in its frame.
+    using EditorWindows = Krate::Plugins::EditorWindows<EditorViews>;
+    EditorWindows windows_;
+    /// The window of the gesture in editThrottle_; empty without a gesture.
+    EditorWindows::WindowRef gestureWindow_;
+
+    void configureWindows();
+    /// EditMessage kind 0: whether the processor publishes cloud frames.
+    void sendEditorGate(bool open);
+    /// Ends the gesture without a flush.
+    void abandonEditGesture() noexcept;
 
     /// The handle's chevron shows where the drawer is, whatever moved it.
     static void showDrawerState(const EditorViews& views);
-    /// The cloud view and the slot bar show the selected slot.
-    void showSelectedSlot(const EditorViews& views) const;
+    /// The cloud view and the slot bar show the slot of their window.
+    static void showSlot(const EditorViews& views);
 
     Steinberg::Vst::ParamID paramBeingSet_ = Steinberg::Vst::kNoParamId;  ///< the tag inside setParamNormalized
 
-    /// The morph slot every authoring gesture writes to. Session state: never a
-    /// ParamID, never serialized.
+    /// The morph slot chosen last. Session state: never a ParamID, never
+    /// serialized.
     int selectedSlot_ = 0;
 };
 

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Each editor window keeps its own morph slot** — With two windows of one Seraphis open, picking a slot in one of them no longer changes the slot of the other, and Blend, Tilt and drags in the cloud edit the slot that their own window shows. A window that opens later starts on the slot picked last.
+
 ### Fixed
 
 - **The Presets button opens the browser on the first click** — After the browser was closed with its own Close button, with Escape or by loading a preset, the next click did nothing and only the second one opened it.

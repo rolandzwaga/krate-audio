@@ -143,7 +143,7 @@ TEST_CASE("Seraphis_EditorScreenshots", "[.][screenshots][site]") {
 
         auto* cloud = Shots::findFirst<Seraphis::UI::CloudView>(root);
         REQUIRE(cloud != nullptr);
-        Seraphis::UI::DrawerContainer* drawer = controller->drawer();
+        Seraphis::UI::DrawerContainer* drawer = controller->drawerForTest();
         REQUIRE(drawer != nullptr);
         drawer->setOpen(false);
 
@@ -206,7 +206,7 @@ TEST_CASE("Seraphis_ZoomShots", "[.][zoom-shots]") {
             root->attached(cframe);
         }
         Steinberg::UpdateHandler::instance()->triggerDeferedUpdates();
-        Seraphis::UI::DrawerContainer* drawer = controller->drawer();
+        Seraphis::UI::DrawerContainer* drawer = controller->drawerForTest();
         REQUIRE(drawer != nullptr);
         drawer->setOpen(false);
 

@@ -369,8 +369,8 @@ TEST_CASE("Seraphis_EditorLifecycle_SurvivesFullSurface",
     // The editor-open refcount FR-047 adds is deliberately NOT checked here - it
     // is reset in terminate(), not willClose() (FR-041's own last sentence), so a
     // zero-expectation at this point would be asserting the opposite of the spec.
-    CHECK(controller.cloudView() == nullptr);
-    CHECK(controller.drawer() == nullptr);
+    CHECK(controller.cloudViewForTest() == nullptr);
+    CHECK(controller.drawerForTest() == nullptr);
     for (auto* ring : controller.macroRingsForTest()) {
         CHECK(ring == nullptr);
     }
@@ -447,7 +447,7 @@ TEST_CASE("Seraphis_Editor_WorksWithNoFrameEverReceived",
 
         // Captured BETWEEN attached() and removed(): willClose() zeros this
         // cache (FR-041), so reading it after the close would only ever be null.
-        Seraphis::UI::CloudView* cloud = controller.cloudView();
+        Seraphis::UI::CloudView* cloud = controller.cloudViewForTest();
         REQUIRE(cloud != nullptr);
 
         // FR-019's precondition, re-asserted every cycle rather than once: the
@@ -476,7 +476,7 @@ TEST_CASE("Seraphis_Editor_WorksWithNoFrameEverReceived",
 
         // The cached pointer is dropped with the frame, so the next cycle starts
         // from nullptr rather than from a view the frame has already destroyed.
-        CHECK(controller.cloudView() == nullptr);
+        CHECK(controller.cloudViewForTest() == nullptr);
     }
 
     REQUIRE(controller.getParameterCount() == 107);

@@ -84,6 +84,7 @@
 // sanctioned form (editor_lifecycle_harness.h:87, enforced by
 // tools/lint-platform-type-literals.js).
 #include <editor_lifecycle_harness.h>
+#include "editor_windows_hooks.h"
 
 // Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
 #ifndef KRATE_UNITY_ID
@@ -560,7 +561,7 @@ TEST_CASE("Seraphis_EditSliders_MoveTheDisplayedSlot", "[cloud_view][phase11]") 
     controller.setSlotMirror(0, Krate::DSP::makeFactoryState(Krate::DSP::SpectralStateId::Bell));
     controller.setSlotMirror(1, Krate::DSP::makeFactoryState(Krate::DSP::SpectralStateId::Organ));
     REQUIRE(controller.selectedSlot() == 0);
-    REQUIRE(controller.blendSourceSlot() == 1);
+    REQUIRE(Seraphis::Controller::blendSourceSlot(controller.selectedSlot()) == 1);
 
     Seraphis::UI::SeraphisEditSubController sub(&controller, nullptr, nullptr);
     const auto drive = [&sub](VSTGUI::CControl* control, float value) {
@@ -1020,8 +1021,8 @@ TEST_CASE("Seraphis_Phase11_SubController_OwnsEveryTaglessControl",
         controller.willClose(nullptr);
         CHECK(controller.subControllerInstanceCountForTest() == 0);
         // And every cached view pointer is dropped with it (C-7c).
-        CHECK(controller.cloudView() == nullptr);
-        CHECK(controller.drawer() == nullptr);
+        CHECK(controller.cloudViewForTest() == nullptr);
+        CHECK(controller.drawerForTest() == nullptr);
         for (Seraphis::UI::MacroRingKnob* ring : controller.macroRingsForTest()) {
             CHECK(ring == nullptr);
         }
@@ -1238,6 +1239,10 @@ TEST_CASE("Seraphis_MultiEditor_RefcountGatesCorrectly", "[controller][phase11]"
     constexpr double kSampleRate = 48000.0;
     constexpr Steinberg::int32 kBlock = 512;
 
+    // Two windows are two editors, as a host makes them.
+    const Krate::TestSupport::EditorWindowsHooks hooks = editorWindowsHooks();
+    const Krate::TestSupport::EditorWindowsProbeDetail::ProbeSession session(hooks);
+    using Editor = Krate::TestSupport::EditorWindowsProbeDetail::ProbeWindow;
     Seraphis::Controller controller;
     REQUIRE(controller.initialize(nullptr) == Steinberg::kResultOk);
 
@@ -1252,7 +1257,7 @@ TEST_CASE("Seraphis_MultiEditor_RefcountGatesCorrectly", "[controller][phase11]"
     REQUIRE(controller.editorOpenCountForTest() == 0);
 
     // --- 0 -> 1: EXACTLY ONE open message -----------------------------------
-    controller.didOpen(nullptr);
+    auto first = std::make_unique<Editor>(controller, hooks);
     REQUIRE(controller.editorOpenCountForTest() == 1);
     REQUIRE(controller.editMessageSendCountForTest() == base + 1u);
     {
@@ -1267,12 +1272,12 @@ TEST_CASE("Seraphis_MultiEditor_RefcountGatesCorrectly", "[controller][phase11]"
     REQUIRE(afterFirstOpen > 0u);
 
     // --- 1 -> 2: a SECOND editor sends NOTHING ------------------------------
-    controller.didOpen(nullptr);
+    auto second = std::make_unique<Editor>(controller, hooks);
     CHECK(controller.editorOpenCountForTest() == 2);
     CHECK(controller.editMessageSendCountForTest() == base + 1u);
 
     // --- 2 -> 1: the first editor closes, and STILL sends nothing -----------
-    controller.willClose(nullptr);
+    first.reset();
     CHECK(controller.editorOpenCountForTest() == 1);
     CHECK(controller.editMessageSendCountForTest() == base + 1u);
 
@@ -1284,7 +1289,7 @@ TEST_CASE("Seraphis_MultiEditor_RefcountGatesCorrectly", "[controller][phase11]"
     CHECK(fx.proc->cloudFramePublishAttemptCountForTest() == afterFirstOpen + 2u);
 
     // --- 1 -> 0: EXACTLY ONE close message ----------------------------------
-    controller.willClose(nullptr);
+    second.reset();
     CHECK(controller.editorOpenCountForTest() == 0);
     REQUIRE(controller.editMessageSendCountForTest() == base + 2u);
     {
@@ -1312,8 +1317,8 @@ TEST_CASE("Seraphis_MultiEditor_RefcountGatesCorrectly", "[controller][phase11]"
     }
 
     SECTION("terminate() resets the count REGARDLESS of its prior value") {
-        controller.didOpen(nullptr);
-        controller.didOpen(nullptr);
+        const Editor third(controller, hooks);
+        const Editor fourth(controller, hooks);
         REQUIRE(controller.editorOpenCountForTest() == 2);
 
         controller.terminate();
@@ -1526,8 +1531,8 @@ TEST_CASE("Seraphis_Phase11_CustomViews_AreInstantiated",
 
         // ...and the controller cached exactly the same three things, i.e. the
         // createCustomView / verifyView halves agree with the built tree.
-        CloudView* cloud = controller.cloudView();
-        DrawerContainer* drawer = controller.drawer();
+        CloudView* cloud = controller.cloudViewForTest();
+        DrawerContainer* drawer = controller.drawerForTest();
         REQUIRE(cloud != nullptr);
         REQUIRE(drawer != nullptr);
         for (Seraphis::UI::MacroRingKnob* ring : controller.macroRingsForTest()) {
@@ -1636,8 +1641,8 @@ TEST_CASE("Seraphis_Phase11_CustomViews_AreInstantiated",
 
         // C-7c: every cached pointer is dropped with the frame, so the next cycle
         // starts from nullptr rather than from a dangling view.
-        CHECK(controller.cloudView() == nullptr);
-        CHECK(controller.drawer() == nullptr);
+        CHECK(controller.cloudViewForTest() == nullptr);
+        CHECK(controller.drawerForTest() == nullptr);
     }
 
     controller.terminate();
