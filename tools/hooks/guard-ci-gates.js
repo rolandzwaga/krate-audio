@@ -57,6 +57,8 @@ const LINTS = [
     { script: 'lint-serial-test-runs.js', args: ['--self-test'], what: 'serial-test-run lint self-test' },
     { script: 'lint-plugin-editor-baseline.js', args: ['--self-test'], what: 'plugin editor baseline lint self-test (zoom rules)' },
     { script: 'lint-plugin-editor-baseline.js', what: 'plugin editor missing a shared view (update banner, check button, version label) or zoom wiring' },
+    { script: 'lint-plugin-editor-windows.js', args: ['--self-test'], what: 'plugin editor windows lint self-test' },
+    { script: 'lint-plugin-editor-windows.js', what: 'a view, watcher, timer or static that two editor windows or two plugin instances share, or a stale baseline entry' },
     { script: 'lint-plugin-state-paths.js', args: ['--self-test'], what: 'plugin state paths lint self-test' },
     { script: 'lint-plugin-state-paths.js', what: 'plugin with a second state writer, reader or apply path (preset save/load, generator), or a stale baseline entry' },
     { script: 'lint-process-allocation-probe.js', args: ['--self-test'], what: 'process allocation probe lint self-test' },

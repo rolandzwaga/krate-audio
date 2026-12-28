@@ -18,8 +18,9 @@
 // plugin is checked from its first push. For each plugin it requires:
 //   1. src/update/<plugin>_update_config.h pointing at versions.json;
 //   2. a controller that creates the UpdateChecker, calls
-//      createSharedEditorView, starts the check and the banner's polling on
-//      editor open and stops the polling on close;
+//      createSharedEditorView and starts the check on editor open. It polls the
+//      banner from open to close itself (startPolling, stopPolling), or it has
+//      Krate::Plugins::EditorWindows do that (it gives the banner to .banner());
 //   3. an editor.uidesc with exactly one UpdateBanner, CheckForUpdatesButton
 //      and VersionLabel; the banner is its template's last view (it paints
 //      over everything); no legacy tag-9999 version label;
@@ -47,7 +48,7 @@
 // Usage:
 //   node tools/lint-plugin-editor-baseline.js               # report, exit 1 on violations
 //   node tools/lint-plugin-editor-baseline.js --root <dir>  # lint another tree
-//   node tools/lint-plugin-editor-baseline.js --self-test   # check rules 5-8 on generated fixtures
+//   node tools/lint-plugin-editor-baseline.js --self-test   # check rules 2 and 5-8 on generated fixtures
 //
 // Exit codes: 0 = clean, 1 = violations found, 2 = internal error.
 // =============================================================================
@@ -150,9 +151,11 @@ function lintPlugin(plugin) {
     ['std::make_unique<Krate::Plugins::UpdateChecker>(', 'create the UpdateChecker in initialize()'],
     ['Krate::Plugins::createSharedEditorView(', 'build the shared views with Krate::Plugins::createSharedEditorView in createCustomView'],
     ['checkForUpdate(', 'start the update check in didOpen (updateChecker_->checkForUpdate(false))'],
-    ['startPolling(', 'start the banner polling in didOpen'],
-    ['stopPolling(', 'stop the banner polling in willClose'],
   ];
+  if (!controller.includes('Krate::Plugins::EditorWindows<') || !controller.includes('.banner(')) {
+    controllerNeeds.push(['startPolling(', 'start the banner polling in didOpen (or give the banner to EditorWindows)'],
+      ['stopPolling(', 'stop the banner polling in willClose (or give the banner to EditorWindows)']);
+  }
   for (const [needle, what] of controllerNeeds) {
     if (!controller.includes(needle)) problems.push(`controller does not ${what}`);
   }
@@ -198,7 +201,7 @@ function lintPlugin(plugin) {
   return problems;
 }
 
-// --self-test: a generated plugin with the full baseline, then one defect of rules 5-8 at a time.
+// --self-test: a generated plugin with the full baseline, then one defect of rules 2 and 5-8 at a time.
 function selfTest() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'lint-editor-baseline-'));
   const write = (rel, text) => {
@@ -212,6 +215,8 @@ function selfTest() {
     'editor->enableZoom("Zp"); Krate::Plugins::createZoomControlView(name, attributes, editor);',
     'auto r = Krate::Plugins::frameDesignRect(*frame);',
   ].join('\n');
+  const controllerWindows = `${controllerOk.replace(' startPolling(); stopPolling();', '')}\n` +
+    'windows_.banner(editor); Krate::Plugins::EditorWindows<EditorViews> windows_;';
   const zoomView = '<view custom-view-name="ZoomMenu" class="COptionMenu" origin="200, 4" size="54, 18"/>';
   const uidescWith = (zoom) => `<template name="editor">\n${zoom}\n` +
     '<view custom-view-name="CheckForUpdatesButton"/>\n<view custom-view-name="VersionLabel"/>\n' +
@@ -236,6 +241,11 @@ function selfTest() {
 
   const cases = [
     ['fully wired zoom plugin is clean', {}, 0, null],
+    // Rule 2: the controller polls the banner itself, or EditorWindows does it.
+    ['a banner that EditorWindows polls', { controller: controllerWindows }, 0, null],
+    ['EditorWindows without its banner', { controller: controllerWindows.replace('windows_.banner(editor); ', '') }, 2, 'stop the banner polling'],
+    ['a banner without EditorWindows', { controller: controllerWindows.replace('Krate::Plugins::EditorWindows<EditorViews> windows_;', '') }, 2, 'start the banner polling'],
+    ['a banner that nothing stops', { controller: controllerOk.replace(' stopPolling();', '') }, 1, 'stop the banner polling'],
     // A new plugin with the update baseline but no zoom: every zoom rule fires.
     ['a plugin without zoom fails every zoom rule', { uidesc: uidescWith(''), controller: 'std::make_unique<Krate::Plugins::UpdateChecker>(); Krate::Plugins::createSharedEditorView( checkForUpdate( startPolling( stopPolling(', test: '' }, 4, 'enableZoom'],
     ['a plugin without a zoom view', { uidesc: uidescWith('') }, 1, 'places no ZoomSegments'],

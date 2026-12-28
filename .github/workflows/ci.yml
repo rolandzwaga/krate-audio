@@ -302,6 +302,16 @@ jobs:
         run: |
           node tools/lint-plugin-editor-baseline.js --self-test
           node tools/lint-plugin-editor-baseline.js
+      # What belongs to one editor window (views, watchers, listeners, timers)
+      # lives in that window's set in Krate::Plugins::EditorWindows, and nothing
+      # that can change is shared by two plugin instances. Seven of nine plugins
+      # cached "the" editor in the controller: a second window froze the first,
+      # and any close froze the window that stayed open (2026-12-27). Walks every
+      # plugins/ directory; its baseline only shrinks.
+      - name: Plugin editor windows lint (nothing of one window in the controller)
+        run: |
+          node tools/lint-plugin-editor-windows.js --self-test
+          node tools/lint-plugin-editor-windows.js
       # Every plugin has one state writer (Processor::getState) and one apply
       # path (Processor::setState) for host state, preset save/load and factory
       # presets (specs/state-path-audit). Seven plugins saved presets only when
