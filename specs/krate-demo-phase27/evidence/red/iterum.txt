@@ -1,0 +1,108 @@
+Krate Demo Phase 27, red run: iterum
+command: node specs/krate-demo-phase27/evidence/red-run.mjs --plugin iterum --write
+program: build/windows-x64-release/bin/Release/plugin_tests.exe, each case by its name through runWithProfile of test-profile.mjs
+HEAD: f458478c21f697c17d024b4d4b4824c6c23c99e0
+phase base: 81ecb13c31cfca87a6a9770860cc9f92e577b0aa
+
+Uncommitted test files, with their SHA-256:
+  f0179219503e8b65abdc82bbb5de3f0329cb9bafe608caf3bc49720968b857d0  plugins/iterum/tests/unit/vst/editor_windows_hooks.h
+  510339cbe8a60b645f5c462c55289f4184b7fef4488aa553b64fb5f8d2d2b123  plugins/iterum/tests/unit/vst/editor_windows_test.cpp
+
+Change below plugins/iterum/src since the phase base:
+  (none)
+
+Cases:
+  Iterum_EditorWindows: failed
+  Iterum_EditorWindowsShort: failed
+  Iterum_TwoInstances: passed
+  Iterum_ClosedWindowsLeaveNoWatcher: failed
+  Iterum_RebuiltPageKeepsVisibility: passed
+  Iterum_ResetAfterAnotherWindowClosed: failed
+
+Findings of the probe: 102, of which 29 fit no id.
+
+Ids:
+IT-1: red
+  finding kind=differs order=first-closes phase=after-close window=second event="state 1" restored=no path="0:CViewContainer/1:UIViewSwitchContainer[9]/0:CViewContainer/6:FieldsetContainer" field=visible expected="no" found="yes"
+  finding kind=differs order=first-closes phase=after-close window=second event="state 1" restored=no path="0:CViewContainer/1:UIViewSwitchContainer[9]/0:CViewContainer/7:FieldsetContainer" field=visible expected="no" found="yes"
+  finding kind=differs order=first-closes phase=after-close window=second event="state 1" restored=no path="0:CViewContainer/1:UIViewSwitchContainer[9]/0:CViewContainer/8:FieldsetContainer" field=visible expected="no" found="yes"
+  finding kind=differs order=first-closes phase=after-close window=second event="state 2" restored=no path="0:CViewContainer/1:UIViewSwitchContainer[8]/0:CViewContainer/4:FieldsetContainer" field=visible expected="no" found="yes"
+  finding kind=differs order=first-closes phase=after-close window=second event="state 2" restored=no path="0:CViewContainer/1:UIViewSwitchContainer[8]/0:CViewContainer/7:CViewContainer/0:CTextLabel#921" field=visible expected="no" found="yes"
+  finding kind=differs order=first-closes phase=after-close window=second event="state 2" restored=no path="0:CViewContainer/1:UIViewSwitchContainer[8]/0:CViewContainer/7:CViewContainer/1:CopyPatternButton#921" field=visible expected="no" found="yes"
+  finding kind=differs order=first-closes phase=after-close window=second event="page 0:CViewContainer/1:UIViewSwitchContainer 5" restored=no path="0:CViewContainer/1:UIViewSwitchContainer[5]/0:CViewContainer/3:FieldsetContainer/2:CTextLabel#9902" field=visible expected="no" found="yes"
+  finding kind=differs order=first-closes phase=after-close window=second event="page 0:CViewContainer/1:UIViewSwitchContainer 5" restored=no path="0:CViewContainer/1:UIViewSwitchContainer[5]/0:CViewContainer/3:FieldsetContainer/3:CParamDisplay#606" field=visible expected="no" found="yes"
+  finding kind=differs order=first-closes phase=after-close window=second event="page 0:CViewContainer/1:UIViewSwitchContainer 5" restored=no path="0:CViewContainer/1:UIViewSwitchContainer[5]/0:CViewContainer/3:FieldsetContainer/4:CSlider#606" field=visible expected="no" found="yes"
+  finding kind=differs order=first-closes phase=after-close window=second event="page 0:CViewContainer/1:UIViewSwitchContainer 8" restored=no path="0:CViewContainer/1:UIViewSwitchContainer[8]/0:CViewContainer/6:FieldsetContainer/0:CTextLabel#922" field=visible expected="no" found="yes"
+  finding kind=differs order=first-closes phase=after-close window=second event="page 0:CViewContainer/1:UIViewSwitchContainer 8" restored=no path="0:CViewContainer/1:UIViewSwitchContainer[8]/0:CViewContainer/6:FieldsetContainer/1:COptionMenu#914" field=visible expected="no" found="yes"
+  finding kind=differs order=first-closes phase=after-close window=second event="page 0:CViewContainer/1:UIViewSwitchContainer 8" restored=no path="0:CViewContainer/1:UIViewSwitchContainer[8]/0:CViewContainer/6:FieldsetContainer/2:CTextLabel#922" field=visible expected="no" found="yes"
+  finding kind=differs order=first-closes phase=after-close window=second event="page 0:CViewContainer/1:UIViewSwitchContainer 8" restored=no path="0:CViewContainer/1:UIViewSwitchContainer[8]/0:CViewContainer/6:FieldsetContainer/3:COptionMenu#913" field=visible expected="no" found="yes"
+  finding kind=differs order=first-closes phase=after-close window=second event="page 0:CViewContainer/1:UIViewSwitchContainer 8" restored=no path="0:CViewContainer/1:UIViewSwitchContainer[8]/0:CViewContainer/6:FieldsetContainer/4:ResetPatternButton#923" field=visible expected="no" found="yes"
+  finding kind=differs order=first-closes phase=after-close window=second event="param 1015" restored=no path="0:CViewContainer/1:UIViewSwitchContainer[9]/0:CViewContainer/5:FieldsetContainer" field=visible expected="no" found="yes"
+  finding kind=differs order=first-closes phase=after-close window=second event="zoom 0" restored=yes path="0:CViewContainer/1:UIViewSwitchContainer[5]/0:CViewContainer/3:FieldsetContainer/2:CTextLabel#9902" field=visible expected="no" found="yes"
+  finding kind=differs order=first-closes phase=after-close window=second event="zoom 0" restored=yes path="0:CViewContainer/1:UIViewSwitchContainer[5]/0:CViewContainer/3:FieldsetContainer/3:CParamDisplay#606" field=visible expected="no" found="yes"
+  finding kind=differs order=first-closes phase=after-close window=second event="zoom 0" restored=yes path="0:CViewContainer/1:UIViewSwitchContainer[5]/0:CViewContainer/3:FieldsetContainer/4:CSlider#606" field=visible expected="no" found="yes"
+IT-2: red
+  finding kind=differs order=none phase=both-open window=first event="state 1" restored=no path="0:CViewContainer/1:UIViewSwitchContainer[9]/0:CViewContainer/6:FieldsetContainer" field=visible expected="no" found="yes"
+  finding kind=differs order=none phase=both-open window=first event="state 1" restored=no path="0:CViewContainer/1:UIViewSwitchContainer[9]/0:CViewContainer/7:FieldsetContainer" field=visible expected="no" found="yes"
+  finding kind=differs order=none phase=both-open window=first event="state 1" restored=no path="0:CViewContainer/1:UIViewSwitchContainer[9]/0:CViewContainer/8:FieldsetContainer" field=visible expected="no" found="yes"
+  finding kind=differs order=none phase=both-open window=first event="state 2" restored=no path="0:CViewContainer/1:UIViewSwitchContainer[8]/0:CViewContainer/4:FieldsetContainer" field=visible expected="no" found="yes"
+  finding kind=differs order=none phase=both-open window=first event="state 2" restored=no path="0:CViewContainer/1:UIViewSwitchContainer[8]/0:CViewContainer/7:CViewContainer/0:CTextLabel#921" field=visible expected="no" found="yes"
+  finding kind=differs order=none phase=both-open window=first event="state 2" restored=no path="0:CViewContainer/1:UIViewSwitchContainer[8]/0:CViewContainer/7:CViewContainer/1:CopyPatternButton#921" field=visible expected="no" found="yes"
+  finding kind=differs order=none phase=both-open window=first event="page 0:CViewContainer/1:UIViewSwitchContainer 5" restored=no path="0:CViewContainer/1:UIViewSwitchContainer[5]/0:CViewContainer/3:FieldsetContainer/2:CTextLabel#9902" field=visible expected="no" found="yes"
+  finding kind=differs order=none phase=both-open window=first event="page 0:CViewContainer/1:UIViewSwitchContainer 5" restored=no path="0:CViewContainer/1:UIViewSwitchContainer[5]/0:CViewContainer/3:FieldsetContainer/3:CParamDisplay#606" field=visible expected="no" found="yes"
+  finding kind=differs order=none phase=both-open window=first event="page 0:CViewContainer/1:UIViewSwitchContainer 5" restored=no path="0:CViewContainer/1:UIViewSwitchContainer[5]/0:CViewContainer/3:FieldsetContainer/4:CSlider#606" field=visible expected="no" found="yes"
+  finding kind=differs order=none phase=both-open window=first event="page 0:CViewContainer/1:UIViewSwitchContainer 8" restored=no path="0:CViewContainer/1:UIViewSwitchContainer[8]/0:CViewContainer/6:FieldsetContainer/0:CTextLabel#922" field=visible expected="no" found="yes"
+  finding kind=differs order=none phase=both-open window=first event="page 0:CViewContainer/1:UIViewSwitchContainer 8" restored=no path="0:CViewContainer/1:UIViewSwitchContainer[8]/0:CViewContainer/6:FieldsetContainer/1:COptionMenu#914" field=visible expected="no" found="yes"
+  finding kind=differs order=none phase=both-open window=first event="page 0:CViewContainer/1:UIViewSwitchContainer 8" restored=no path="0:CViewContainer/1:UIViewSwitchContainer[8]/0:CViewContainer/6:FieldsetContainer/2:CTextLabel#922" field=visible expected="no" found="yes"
+  finding kind=differs order=none phase=both-open window=first event="page 0:CViewContainer/1:UIViewSwitchContainer 8" restored=no path="0:CViewContainer/1:UIViewSwitchContainer[8]/0:CViewContainer/6:FieldsetContainer/3:COptionMenu#913" field=visible expected="no" found="yes"
+  finding kind=differs order=none phase=both-open window=first event="page 0:CViewContainer/1:UIViewSwitchContainer 8" restored=no path="0:CViewContainer/1:UIViewSwitchContainer[8]/0:CViewContainer/6:FieldsetContainer/4:ResetPatternButton#923" field=visible expected="no" found="yes"
+  finding kind=differs order=none phase=both-open window=first event="param 1015" restored=no path="0:CViewContainer/1:UIViewSwitchContainer[9]/0:CViewContainer/5:FieldsetContainer" field=visible expected="no" found="yes"
+  finding kind=differs order=none phase=both-open window=first event="zoom 0" restored=yes path="0:CViewContainer/1:UIViewSwitchContainer[5]/0:CViewContainer/3:FieldsetContainer/2:CTextLabel#9902" field=visible expected="no" found="yes"
+  finding kind=differs order=none phase=both-open window=first event="zoom 0" restored=yes path="0:CViewContainer/1:UIViewSwitchContainer[5]/0:CViewContainer/3:FieldsetContainer/3:CParamDisplay#606" field=visible expected="no" found="yes"
+  finding kind=differs order=none phase=both-open window=first event="zoom 0" restored=yes path="0:CViewContainer/1:UIViewSwitchContainer[5]/0:CViewContainer/3:FieldsetContainer/4:CSlider#606" field=visible expected="no" found="yes"
+  finding kind=differs order=first-closes phase=both-open window=first event="state 1" restored=no path="0:CViewContainer/1:UIViewSwitchContainer[9]/0:CViewContainer/6:FieldsetContainer" field=visible expected="no" found="yes"
+  finding kind=differs order=first-closes phase=both-open window=first event="state 1" restored=no path="0:CViewContainer/1:UIViewSwitchContainer[9]/0:CViewContainer/7:FieldsetContainer" field=visible expected="no" found="yes"
+  finding kind=differs order=first-closes phase=both-open window=first event="state 1" restored=no path="0:CViewContainer/1:UIViewSwitchContainer[9]/0:CViewContainer/8:FieldsetContainer" field=visible expected="no" found="yes"
+  finding kind=differs order=first-closes phase=both-open window=first event="state 2" restored=no path="0:CViewContainer/1:UIViewSwitchContainer[8]/0:CViewContainer/4:FieldsetContainer" field=visible expected="no" found="yes"
+  finding kind=differs order=first-closes phase=both-open window=first event="state 2" restored=no path="0:CViewContainer/1:UIViewSwitchContainer[8]/0:CViewContainer/7:CViewContainer/0:CTextLabel#921" field=visible expected="no" found="yes"
+  finding kind=differs order=first-closes phase=both-open window=first event="state 2" restored=no path="0:CViewContainer/1:UIViewSwitchContainer[8]/0:CViewContainer/7:CViewContainer/1:CopyPatternButton#921" field=visible expected="no" found="yes"
+  finding kind=differs order=first-closes phase=both-open window=first event="page 0:CViewContainer/1:UIViewSwitchContainer 5" restored=no path="0:CViewContainer/1:UIViewSwitchContainer[5]/0:CViewContainer/3:FieldsetContainer/2:CTextLabel#9902" field=visible expected="no" found="yes"
+  finding kind=differs order=first-closes phase=both-open window=first event="page 0:CViewContainer/1:UIViewSwitchContainer 5" restored=no path="0:CViewContainer/1:UIViewSwitchContainer[5]/0:CViewContainer/3:FieldsetContainer/3:CParamDisplay#606" field=visible expected="no" found="yes"
+  finding kind=differs order=first-closes phase=both-open window=first event="page 0:CViewContainer/1:UIViewSwitchContainer 5" restored=no path="0:CViewContainer/1:UIViewSwitchContainer[5]/0:CViewContainer/3:FieldsetContainer/4:CSlider#606" field=visible expected="no" found="yes"
+  finding kind=differs order=first-closes phase=both-open window=first event="page 0:CViewContainer/1:UIViewSwitchContainer 8" restored=no path="0:CViewContainer/1:UIViewSwitchContainer[8]/0:CViewContainer/6:FieldsetContainer/0:CTextLabel#922" field=visible expected="no" found="yes"
+  finding kind=differs order=first-closes phase=both-open window=first event="page 0:CViewContainer/1:UIViewSwitchContainer 8" restored=no path="0:CViewContainer/1:UIViewSwitchContainer[8]/0:CViewContainer/6:FieldsetContainer/1:COptionMenu#914" field=visible expected="no" found="yes"
+  finding kind=differs order=first-closes phase=both-open window=first event="page 0:CViewContainer/1:UIViewSwitchContainer 8" restored=no path="0:CViewContainer/1:UIViewSwitchContainer[8]/0:CViewContainer/6:FieldsetContainer/2:CTextLabel#922" field=visible expected="no" found="yes"
+  finding kind=differs order=first-closes phase=both-open window=first event="page 0:CViewContainer/1:UIViewSwitchContainer 8" restored=no path="0:CViewContainer/1:UIViewSwitchContainer[8]/0:CViewContainer/6:FieldsetContainer/3:COptionMenu#913" field=visible expected="no" found="yes"
+  finding kind=differs order=first-closes phase=both-open window=first event="page 0:CViewContainer/1:UIViewSwitchContainer 8" restored=no path="0:CViewContainer/1:UIViewSwitchContainer[8]/0:CViewContainer/6:FieldsetContainer/4:ResetPatternButton#923" field=visible expected="no" found="yes"
+  finding kind=differs order=first-closes phase=both-open window=first event="param 1015" restored=no path="0:CViewContainer/1:UIViewSwitchContainer[9]/0:CViewContainer/5:FieldsetContainer" field=visible expected="no" found="yes"
+  finding kind=differs order=first-closes phase=both-open window=first event="zoom 0" restored=yes path="0:CViewContainer/1:UIViewSwitchContainer[5]/0:CViewContainer/3:FieldsetContainer/2:CTextLabel#9902" field=visible expected="no" found="yes"
+  finding kind=differs order=first-closes phase=both-open window=first event="zoom 0" restored=yes path="0:CViewContainer/1:UIViewSwitchContainer[5]/0:CViewContainer/3:FieldsetContainer/3:CParamDisplay#606" field=visible expected="no" found="yes"
+  finding kind=differs order=first-closes phase=both-open window=first event="zoom 0" restored=yes path="0:CViewContainer/1:UIViewSwitchContainer[5]/0:CViewContainer/3:FieldsetContainer/4:CSlider#606" field=visible expected="no" found="yes"
+  finding kind=differs order=second-closes phase=both-open window=first event="state 1" restored=no path="0:CViewContainer/1:UIViewSwitchContainer[9]/0:CViewContainer/6:FieldsetContainer" field=visible expected="no" found="yes"
+  finding kind=differs order=second-closes phase=both-open window=first event="state 1" restored=no path="0:CViewContainer/1:UIViewSwitchContainer[9]/0:CViewContainer/7:FieldsetContainer" field=visible expected="no" found="yes"
+  finding kind=differs order=second-closes phase=both-open window=first event="state 1" restored=no path="0:CViewContainer/1:UIViewSwitchContainer[9]/0:CViewContainer/8:FieldsetContainer" field=visible expected="no" found="yes"
+  finding kind=differs order=second-closes phase=both-open window=first event="state 2" restored=no path="0:CViewContainer/1:UIViewSwitchContainer[8]/0:CViewContainer/4:FieldsetContainer" field=visible expected="no" found="yes"
+  finding kind=differs order=second-closes phase=both-open window=first event="state 2" restored=no path="0:CViewContainer/1:UIViewSwitchContainer[8]/0:CViewContainer/7:CViewContainer/0:CTextLabel#921" field=visible expected="no" found="yes"
+  finding kind=differs order=second-closes phase=both-open window=first event="state 2" restored=no path="0:CViewContainer/1:UIViewSwitchContainer[8]/0:CViewContainer/7:CViewContainer/1:CopyPatternButton#921" field=visible expected="no" found="yes"
+  finding kind=differs order=second-closes phase=both-open window=first event="page 0:CViewContainer/1:UIViewSwitchContainer 5" restored=no path="0:CViewContainer/1:UIViewSwitchContainer[5]/0:CViewContainer/3:FieldsetContainer/2:CTextLabel#9902" field=visible expected="no" found="yes"
+  finding kind=differs order=second-closes phase=both-open window=first event="page 0:CViewContainer/1:UIViewSwitchContainer 5" restored=no path="0:CViewContainer/1:UIViewSwitchContainer[5]/0:CViewContainer/3:FieldsetContainer/3:CParamDisplay#606" field=visible expected="no" found="yes"
+  finding kind=differs order=second-closes phase=both-open window=first event="page 0:CViewContainer/1:UIViewSwitchContainer 5" restored=no path="0:CViewContainer/1:UIViewSwitchContainer[5]/0:CViewContainer/3:FieldsetContainer/4:CSlider#606" field=visible expected="no" found="yes"
+  finding kind=differs order=second-closes phase=both-open window=first event="page 0:CViewContainer/1:UIViewSwitchContainer 8" restored=no path="0:CViewContainer/1:UIViewSwitchContainer[8]/0:CViewContainer/6:FieldsetContainer/0:CTextLabel#922" field=visible expected="no" found="yes"
+  finding kind=differs order=second-closes phase=both-open window=first event="page 0:CViewContainer/1:UIViewSwitchContainer 8" restored=no path="0:CViewContainer/1:UIViewSwitchContainer[8]/0:CViewContainer/6:FieldsetContainer/1:COptionMenu#914" field=visible expected="no" found="yes"
+  finding kind=differs order=second-closes phase=both-open window=first event="page 0:CViewContainer/1:UIViewSwitchContainer 8" restored=no path="0:CViewContainer/1:UIViewSwitchContainer[8]/0:CViewContainer/6:FieldsetContainer/2:CTextLabel#922" field=visible expected="no" found="yes"
+  finding kind=differs order=second-closes phase=both-open window=first event="page 0:CViewContainer/1:UIViewSwitchContainer 8" restored=no path="0:CViewContainer/1:UIViewSwitchContainer[8]/0:CViewContainer/6:FieldsetContainer/3:COptionMenu#913" field=visible expected="no" found="yes"
+  finding kind=differs order=second-closes phase=both-open window=first event="page 0:CViewContainer/1:UIViewSwitchContainer 8" restored=no path="0:CViewContainer/1:UIViewSwitchContainer[8]/0:CViewContainer/6:FieldsetContainer/4:ResetPatternButton#923" field=visible expected="no" found="yes"
+  finding kind=differs order=second-closes phase=both-open window=first event="param 1015" restored=no path="0:CViewContainer/1:UIViewSwitchContainer[9]/0:CViewContainer/5:FieldsetContainer" field=visible expected="no" found="yes"
+  finding kind=differs order=second-closes phase=both-open window=first event="zoom 0" restored=yes path="0:CViewContainer/1:UIViewSwitchContainer[5]/0:CViewContainer/3:FieldsetContainer/2:CTextLabel#9902" field=visible expected="no" found="yes"
+  finding kind=differs order=second-closes phase=both-open window=first event="zoom 0" restored=yes path="0:CViewContainer/1:UIViewSwitchContainer[5]/0:CViewContainer/3:FieldsetContainer/3:CParamDisplay#606" field=visible expected="no" found="yes"
+  finding kind=differs order=second-closes phase=both-open window=first event="zoom 0" restored=yes path="0:CViewContainer/1:UIViewSwitchContainer[5]/0:CViewContainer/3:FieldsetContainer/4:CSlider#606" field=visible expected="no" found="yes"
+IT-3: red
+  finding kind=action_wrong_window order=none phase=action window=first event="action reset pattern" restored=no path="" field=effect expected="both windows change" found="pressed: taps taps=4 time=[0.100000001 0.300000012 0.550000012 0.850000024 0.125 0.375 0.625 0.875 0.0625 0.1875 0.3125 0.4375 0.5625 0.6875 0.8125 0.9375] level=[0.5 0.5 0.5 0.5 1 1 1 1 1 1 1 1 1 1 1 1] -> taps taps=4 time=[0.100000001 0.300000012 0.550000012 0.850000024 0.125 0.375 0.625 0.875 0.0625 0.1875 0.3125 0.4375 0.5625 0.6875 0.8125 0.9375] level=[0.5 0.5 0.5 0.5 1 1 1 1 1 1 1 1 1 1 1 1]; other: taps taps=4 time=[0.100000001 0.300000012 0.550000012 0.850000024 0.125 0.375 0.625 0.875 0.0625 0.1875 0.3125 0.4375 0.5625 0.6875 0.8125 0.9375] level=[0.5 0.5 0.5 0.5 1 1 1 1 1 1 1 1 1 1 1 1] -> taps taps=4 time=[0.25 0.5 0.75 1 0.125 0.375 0.625 0.875 0.0625 0.1875 0.3125 0.4375 0.5625 0.6875 0.8125 0.9375] level=[1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1]"
+IT-4: red
+  case Iterum_ClosedWindowsLeaveNoWatcher failed: editor_windows_test.cpp(209): CHECK( dependentsOf(instance.controller(), ids[i]) == before[i] ) with expansion: 10 == 0 with message: after 10 rounds, parameter 605
+X-IT-1: not a bug
+
+Problems:
+  (none)
+
+RED RUN PASS

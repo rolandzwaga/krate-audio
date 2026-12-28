@@ -22,7 +22,7 @@
 // RED RUN FAIL: a need without its line, a needed case that passed or did not finish, one line for two ids, an id without
 // need and reason, no finding of the probe, a probe case that the program does not have, a finding line that cannot be
 // read, a changed seed of the update check, or a change below plugins/<p>/src since the phase base that is no one-line
-// ...ForTest function. A probe case that crashed is no failure by itself, because unfixed code may crash: what it printed
+// ...ForTest function, no empty line and no line that is only a // comment. A probe case that crashed is no failure by itself, because unfixed code may crash: what it printed
 // counts, and the report names the crash.
 //
 // --write writes red/<plugin>.txt and, when the run passes, the `outcome` of each X- id. Every run that started the
@@ -120,6 +120,9 @@ export function judge(entries, cases, findings) {
 // One function whose name ends in ForTest, with its whole body, and nothing else on the line but a comment.
 const TEST_SEAM = /^\s*[^{};=#]*\b\w+ForTest\([^{};]*\)[^{};]*\{(?:[^{}]|\{[^{}]*\})*\}\s*(?:\/\/.*)?$/;
 
+// An added line without code. A backslash at its end would take the next line into the comment.
+const NO_CODE = /^\s*(?:\/\/.*[^\\\s]\s*|\/\/\s*)?$/;
+
 /** What is wrong with the change below the plugin's src/: `diff` as `git diff -U0` gives it, `untracked` the new files. */
 export function sourceProblems(diff, untracked) {
   const problems = untracked.map((file) => `source changed: ${file} is new`);
@@ -130,7 +133,7 @@ export function sourceProblems(diff, untracked) {
     if (firstHunk < 0) problems.push(`source changed: ${file}, without lines to look at`);
     else {
       problems.push(...lines.slice(firstHunk)
-        .filter((line) => line.startsWith('-') || (line.startsWith('+') && !TEST_SEAM.test(line.slice(1))))
+        .filter((line) => line.startsWith('-') || (line.startsWith('+') && !TEST_SEAM.test(line.slice(1)) && !NO_CODE.test(line.slice(1))))
         .map((line) => `source changed: ${file}: ${line}`));
     }
   }

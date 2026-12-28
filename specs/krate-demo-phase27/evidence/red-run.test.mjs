@@ -186,6 +186,16 @@ test('sourceProblems: one-line ...ForTest functions are allowed', () => {
   ), []), []);
 });
 
+test('sourceProblems: added empty lines and lines with only a comment are allowed', () => {
+  assert.deepEqual(sourceProblems(diffOf(
+    '@@ -80,0 +81,4 @@ class Controller {',
+    '+',
+    '+    \r',
+    '+    /// Test seam: one tick of the view sync timer (no timer runs in a headless test).\r',
+    '+    //',
+  ), []), []);
+});
+
 test('sourceProblems: every other change is a problem that names the file', () => {
   const file = 'plugins/gradus/src/a.h';
   for (const changed of [
@@ -197,6 +207,11 @@ test('sourceProblems: every other change is a problem that names the file', () =
     '+    int x_ = 0; void syncForTest() { sync(); }',
     '+    if (ready_) { syncForTest(); }',
     '-    int y_ = 0;',
+    '-    // a comment that was there',
+    '-',
+    '+    // takes the next line with it \\',
+    '+    /* open',
+    '+    int z_ = 0;  // a comment behind code',
     '--- a/not/a/header',
   ]) {
     const problems = sourceProblems(diffOf('@@ -80,0 +81 @@', changed), []);

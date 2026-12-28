@@ -156,6 +156,26 @@ for each of them. `args.unblock` is not used for a stop: it would accept the old
 22. **The probe of the preset browser (gate of G6):** `TH/preset_browser_probe.h` joins the scope fence for one line, the delivery of queued updates in `~ProbeEditor` (row in `EV/test-edits.md`), and the paths of step 3.
     IT-4 and DI-4 stay as they are until T160 and T201.
 
+### Corrections after the red runs (binding; main loop, 2026-12-28, under the same blanket approval)
+
+The rows of T130 to T136 in `EV/base-check.md` 3.3 to 3.8 bind the task that they name.
+
+23. **The red run (T087, G13):** `sourceProblems` in `red-run.mjs` also accepts an added empty line and an added line that is only a `//` comment. Removed lines and every line with code stay problems.
+24. **Copy and Paste of a lane (X-GR-4, X-RU-3; T170, T212):** the four lane classes keep the callbacks and the paste flag and never give them to their header, so the menu never opened. This is a shared defect (rule 9): T170 repairs it in
+    `SH/{arp_lane_editor,arp_modifier_lane,arp_condition_lane,enum_popup_arp_lane}.h`, which join the scope fence for this, after a red case `Shared_LaneHeadersGetCopyAndPaste` in `shared_tests`. The members of the lanes that nobody reads
+    afterwards go. `plugins/gradus/src/ui/midi_delay_lane_editor.h` gets the same in T170 when its lane offers the menu. The shared repair is a commit of its own before step 9. `Ruinae_LaneHeadersOfferCopyAndPaste` loses its tag in T212.
+25. **One press, one edit (X-IN-3, X-DI-4; T160, T180, T200):** T180 repairs Innexus, T200 Disrumpo in `sub_controllers.h`. When the cause is in `SH/watched_control.h`, the first of the three tasks repairs it there by rule 9; the file joins
+    the scope fence for that. Iterum uses the same class (`delay_time_sync_controller.h:63`) and has not been run: T160 first writes the hidden case `Iterum_SyncPressIsOneEdit` (id X-IT-2) and quotes its result on the unfixed code. Red: it
+    is repaired in T160. Green: "not a bug".
+26. **Morph pad (X-DI-2, X-DI-3; T201):** `C/disrumpo/views/morph_pad.{h,cpp}` join the files of T201 for the repair.
+27. **Other new ids:** X-GR-2, X-GR-3 are repaired in T170, X-IN-4 in T180 (within correction 13), X-RU-1, X-RU-2 in T210 to T212. The plugin's last task fills its rows in `EV/compliance-statements.md` and names the repair in the changelog.
+28. **The update banner** is excluded in all nine hooks with one text: "the notice of a newer version, for which no test sends a request". It shows no parameter, state, processor data or session state, so FR-043 allows it;
+    `Shared_UpdateBannersInEveryWindow` covers what it does in two windows.
+29. **SC-016 for Disrumpo (T201):** the bar stays 5 s. On the unfixed code the parts take 15 to 25 s, but there every difference is searched down to one parameter and leaked watchers run along. T201 reads the four times again on the fixed
+    code. Above 5 s: it finds with a profile where the time goes, and makes the probe or the hooks faster without dropping an event, page, view, check or finding (rule 8 allows this one change; a row in `EV/test-edits.md`; the cases of
+    `shared_tests` with the planted defects stay as they are and green). Still above 5 s: it says so with the profile, and the main loop decides.
+30. **Clang-tidy of test files:** `run-clang-tidy.ps1` looks at `src/` only for six of the plugins. The TIDY step of a plugin group also runs clang-tidy by name on each changed test `.cpp`, with the database of `build/windows-ninja`.
+
 ### Expected reds, by gate
 
 Correction 21 holds for every row: that one case, with that one text, is no defect.

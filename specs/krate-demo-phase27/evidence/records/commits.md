@@ -5,3 +5,6 @@
 | 1 | 40add13646cc58ecc513596558102940a6af6968 | docs(krate-demo): phase 27 step 1, test profile, lane helpers and the base check |
 | 2 | 98e0b7c0dc98a778f0472081d3f8347b6557c07e | test(plugins): phase 27 step 2, state fingerprint cases of the nine plugins |
 | 3 | 4757c4b9284137455568010fb787a580b769a4e9 | feat(shared): phase 27 step 3, ViewSlot, WindowWatcher and EditorWindows |
+| 4 | 9ff56a654108ad7c52aacfb89149e4f1be67bf38 | test(shared): phase 27 step 4, the editor windows probe and the evidence scripts |
+| 6 | 57f58ad32d0d1e973314caf270408d3bcaefed2c | ci(tools): phase 27 step 6, the plugin editor windows lint and its first baseline |
+| 5a | f458478c21f697c17d024b4d4b4824c6c23c99e0 | test(plugins): phase 27 step 5a, the frame of the red runs, tick seams and getters |

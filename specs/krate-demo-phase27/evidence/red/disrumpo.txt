@@ -1,0 +1,104 @@
+Krate Demo Phase 27, red run: disrumpo
+command: node specs/krate-demo-phase27/evidence/red-run.mjs --plugin disrumpo --write
+program: build/windows-x64-release/bin/Release/disrumpo_tests.exe, each case by its name through runWithProfile of test-profile.mjs
+HEAD: f458478c21f697c17d024b4d4b4824c6c23c99e0
+phase base: 81ecb13c31cfca87a6a9770860cc9f92e577b0aa
+
+Uncommitted test files, with their SHA-256:
+  862da7f5776ed7a302ce90b88b865a091e373809589d23d6a911a96d6d7efd3b  plugins/disrumpo/tests/unit/controller/editor_windows_hooks.h
+  750448455f26942d7be6d2335bc695874e05d208a5a4e4667b7d5ed3ad91a0ff  plugins/disrumpo/tests/unit/controller/editor_windows_test.cpp
+
+Change below plugins/disrumpo/src since the phase base:
+  diff --git a/plugins/disrumpo/src/controller/views/node_editor_border.h b/plugins/disrumpo/src/controller/views/node_editor_border.h
+  index 366ba4520..e832471bb 100644
+  --- a/plugins/disrumpo/src/controller/views/node_editor_border.h
+  +++ b/plugins/disrumpo/src/controller/views/node_editor_border.h
+  @@ -52,0 +53,3 @@ public:
+  +    /// @brief Test seam: the node whose color the border shows (not the parameter, which may be ahead of it).
+  +    [[nodiscard]] int selectedNodeForTest() const { return selectedNode_; }
+  +
+  diff --git a/plugins/disrumpo/src/controller/views/spectrum_display.h b/plugins/disrumpo/src/controller/views/spectrum_display.h
+  index fc2431637..5ba3cd57f 100644
+  --- a/plugins/disrumpo/src/controller/views/spectrum_display.h
+  +++ b/plugins/disrumpo/src/controller/views/spectrum_display.h
+  @@ -126,0 +127,5 @@ public:
+  +    // Test seams: shown, and told by no other getter
+  +    [[nodiscard]] SpectrumViewMode viewModeForTest() const { return viewMode_; }
+  +    [[nodiscard]] bool sweepEnabledForTest() const { return sweepEnabled_; }
+  +    [[nodiscard]] const std::array<float, 4>& sweepIntensitiesForTest() const { return sweepIntensities_; }
+  +
+  diff --git a/plugins/disrumpo/src/controller/views/sweep_indicator.h b/plugins/disrumpo/src/controller/views/sweep_indicator.h
+  index 6f6ac2c47..fe361733b 100644
+  --- a/plugins/disrumpo/src/controller/views/sweep_indicator.h
+  +++ b/plugins/disrumpo/src/controller/views/sweep_indicator.h
+  @@ -102,0 +103,6 @@ public:
+  +    // Test seams: shown, and told by no other getter
+  +    [[nodiscard]] SweepFalloff falloffModeForTest() const noexcept { return falloffMode_; }
+  +    [[nodiscard]] float centerFrequencyForTest() const noexcept { return centerFreq_; }
+  +    [[nodiscard]] float widthForTest() const noexcept { return widthOctaves_; }
+  +    [[nodiscard]] float intensityForTest() const noexcept { return intensity_; }
+  +
+
+Cases:
+  Disrumpo_EditorWindows: failed
+  Disrumpo_EditorWindows_FirstCloses: failed
+  Disrumpo_EditorWindows_SecondCloses: failed
+  Disrumpo_EditorWindowsShort: failed
+  Disrumpo_TwoInstances: passed
+  Disrumpo_SecondWindowKeepsTheData: failed
+  Disrumpo_ClosedWindowsLeaveNoWatcher: failed
+  Disrumpo_SpectrumModeAtOpen: passed
+  Disrumpo_MorphPadFollowsNodeType: failed
+  Disrumpo_MorphPadFollowsSelectedNode: failed
+  Disrumpo_ShapeMenuPickIsOneEdit: failed
+  Disrumpo_ModPanelInEveryWindow: failed
+  Disrumpo_NodeChangeWritesOnce: failed
+  Disrumpo_ParameterTabsInBothWindows: failed
+
+Findings of the probe: 661, of which 635 fit no id.
+
+Ids:
+DI-1: red
+  finding kind=differs order=first-closes phase=after-close window=second event="delivery meters" restored=no path="0:CViewContainer/0:CViewContainer/7:LevelMeterView" field=describe expected="LevelMeterView source=0 rms=[-3.01029992 -6.02059984] clip=yes received=491" found="LevelMeterView source=0 rms=[-13.0102997 -16.0205994] clip=yes received=490"
+  finding kind=differs order=first-closes phase=after-close window=second event="delivery meters" restored=no path="0:CViewContainer/0:CViewContainer/9:LevelMeterView" field=describe expected="LevelMeterView source=1 rms=[-3.01029992 -6.02059984] clip=yes received=491" found="LevelMeterView source=1 rms=[-13.0102997 -16.0205994] clip=yes received=490"
+  finding kind=differs order=first-closes phase=after-close window=second event="delivery meters" restored=no path="0:CViewContainer/4:CViewContainer/0:CViewContainer/2:LevelMeterView" field=describe expected="LevelMeterView source=2 rms=[-120 -120] clip=yes received=491" found="LevelMeterView source=2 rms=[-120 -120] clip=yes received=490"
+  finding kind=differs order=first-closes phase=after-close window=second event="delivery meters" restored=no path="0:CViewContainer/4:CViewContainer/1:CViewContainer/2:LevelMeterView" field=describe expected="LevelMeterView source=3 rms=[-120 -120] clip=yes received=491" found="LevelMeterView source=3 rms=[-120 -120] clip=yes received=490"
+  finding kind=differs order=first-closes phase=after-close window=second event="delivery meters" restored=no path="0:CViewContainer/4:CViewContainer/2:CViewContainer/2:LevelMeterView" field=describe expected="LevelMeterView source=4 rms=[-120 -120] clip=yes received=491" found="LevelMeterView source=4 rms=[-120 -120] clip=yes received=490"
+  finding kind=differs order=first-closes phase=after-close window=second event="delivery meters" restored=no path="0:CViewContainer/4:CViewContainer/3:CViewContainer/2:LevelMeterView" field=describe expected="LevelMeterView source=5 rms=[-120 -120] clip=yes received=491" found="LevelMeterView source=5 rms=[-120 -120] clip=yes received=490"
+  finding kind=differs order=first-closes phase=after-close window=second event="zoom 0" restored=yes path="0:CViewContainer/0:CViewContainer/7:LevelMeterView" field=describe expected="LevelMeterView source=0 rms=[-13.0102997 -16.0205994] clip=yes received=980" found="LevelMeterView source=0 rms=[-13.0102997 -16.0205994] clip=yes received=490"
+  finding kind=differs order=first-closes phase=after-close window=second event="zoom 0" restored=yes path="0:CViewContainer/0:CViewContainer/9:LevelMeterView" field=describe expected="LevelMeterView source=1 rms=[-13.0102997 -16.0205994] clip=yes received=980" found="LevelMeterView source=1 rms=[-13.0102997 -16.0205994] clip=yes received=490"
+  finding kind=differs order=first-closes phase=after-close window=second event="zoom 0" restored=yes path="0:CViewContainer/4:CViewContainer/0:CViewContainer/2:LevelMeterView" field=describe expected="LevelMeterView source=2 rms=[-120 -120] clip=yes received=980" found="LevelMeterView source=2 rms=[-120 -120] clip=yes received=490"
+  finding kind=differs order=first-closes phase=after-close window=second event="zoom 0" restored=yes path="0:CViewContainer/4:CViewContainer/1:CViewContainer/2:LevelMeterView" field=describe expected="LevelMeterView source=3 rms=[-120 -120] clip=yes received=980" found="LevelMeterView source=3 rms=[-120 -120] clip=yes received=490"
+  finding kind=differs order=first-closes phase=after-close window=second event="zoom 0" restored=yes path="0:CViewContainer/4:CViewContainer/2:CViewContainer/2:LevelMeterView" field=describe expected="LevelMeterView source=4 rms=[-120 -120] clip=yes received=980" found="LevelMeterView source=4 rms=[-120 -120] clip=yes received=490"
+  finding kind=differs order=first-closes phase=after-close window=second event="zoom 0" restored=yes path="0:CViewContainer/4:CViewContainer/3:CViewContainer/2:LevelMeterView" field=describe expected="LevelMeterView source=5 rms=[-120 -120] clip=yes received=980" found="LevelMeterView source=5 rms=[-120 -120] clip=yes received=490"
+  finding kind=differs order=first-closes phase=after-close window=second event="delivery meters" restored=no path="0:CViewContainer/0:CViewContainer/7:LevelMeterView" field=describe expected="LevelMeterView source=0 rms=[-3.01029992 -6.02059984] clip=yes received=2" found="LevelMeterView source=0 rms=[-3.01029992 -6.02059984] clip=yes received=1"
+  finding kind=differs order=first-closes phase=after-close window=second event="delivery meters" restored=no path="0:CViewContainer/0:CViewContainer/9:LevelMeterView" field=describe expected="LevelMeterView source=1 rms=[-3.01029992 -6.02059984] clip=yes received=2" found="LevelMeterView source=1 rms=[-3.01029992 -6.02059984] clip=yes received=1"
+  finding kind=differs order=first-closes phase=after-close window=second event="delivery meters" restored=no path="0:CViewContainer/4:CViewContainer/0:CViewContainer/2:LevelMeterView" field=describe expected="LevelMeterView source=2 rms=[-120 -120] clip=yes received=2" found="LevelMeterView source=2 rms=[-120 -120] clip=yes received=1"
+  finding kind=differs order=first-closes phase=after-close window=second event="delivery meters" restored=no path="0:CViewContainer/4:CViewContainer/1:CViewContainer/2:LevelMeterView" field=describe expected="LevelMeterView source=3 rms=[-120 -120] clip=yes received=2" found="LevelMeterView source=3 rms=[-120 -120] clip=yes received=1"
+  finding kind=differs order=first-closes phase=after-close window=second event="delivery meters" restored=no path="0:CViewContainer/4:CViewContainer/2:CViewContainer/2:LevelMeterView" field=describe expected="LevelMeterView source=4 rms=[-120 -120] clip=yes received=2" found="LevelMeterView source=4 rms=[-120 -120] clip=yes received=1"
+  finding kind=differs order=first-closes phase=after-close window=second event="delivery meters" restored=no path="0:CViewContainer/4:CViewContainer/3:CViewContainer/2:LevelMeterView" field=describe expected="LevelMeterView source=5 rms=[-120 -120] clip=yes received=2" found="LevelMeterView source=5 rms=[-120 -120] clip=yes received=1"
+DI-2: red
+  finding kind=differs order=none phase=both-open window=first event="param 3843" restored=no path="0:CViewContainer/1:SpectrumDisplay" field=describe expected="SpectrumDisplay bands=1 crossover=[] mode=0 analysis=no has-samples=no sweep=no intensity=[0 0 0 0]" found="SpectrumDisplay bands=4 crossover=[112.468307 632.45575 3556.56006] mode=0 analysis=no has-samples=no sweep=no intensity=[0 0 0 0]"
+  finding kind=differs order=none phase=both-open window=first event="zoom 0" restored=yes path="0:CViewContainer/1:SpectrumDisplay" field=describe expected="SpectrumDisplay bands=4 crossover=[112.468307 632.45575 3556.56006] mode=0 analysis=yes has-samples=yes sweep=no intensity=[0 0 0 0]" found="SpectrumDisplay bands=4 crossover=[112.468307 632.45575 3556.56006] mode=0 analysis=no has-samples=no sweep=no intensity=[0 0 0 0]"
+  finding kind=differs order=first-closes phase=both-open window=first event="param 3843" restored=no path="0:CViewContainer/1:SpectrumDisplay" field=describe expected="SpectrumDisplay bands=1 crossover=[] mode=0 analysis=no has-samples=no sweep=no intensity=[0 0 0 0]" found="SpectrumDisplay bands=4 crossover=[112.468307 632.45575 3556.56006] mode=0 analysis=no has-samples=no sweep=no intensity=[0 0 0 0]"
+  finding kind=differs order=first-closes phase=both-open window=first event="zoom 0" restored=yes path="0:CViewContainer/1:SpectrumDisplay" field=describe expected="SpectrumDisplay bands=4 crossover=[112.468307 632.45575 3556.56006] mode=0 analysis=yes has-samples=yes sweep=no intensity=[0 0 0 0]" found="SpectrumDisplay bands=4 crossover=[112.468307 632.45575 3556.56006] mode=0 analysis=no has-samples=no sweep=no intensity=[0 0 0 0]"
+  finding kind=differs order=second-closes phase=both-open window=first event="param 3843" restored=no path="0:CViewContainer/1:SpectrumDisplay" field=describe expected="SpectrumDisplay bands=1 crossover=[] mode=0 analysis=no has-samples=no sweep=no intensity=[0 0 0 0]" found="SpectrumDisplay bands=4 crossover=[112.468307 632.45575 3556.56006] mode=0 analysis=no has-samples=no sweep=no intensity=[0 0 0 0]"
+  finding kind=differs order=second-closes phase=both-open window=first event="zoom 0" restored=yes path="0:CViewContainer/1:SpectrumDisplay" field=describe expected="SpectrumDisplay bands=4 crossover=[112.468307 632.45575 3556.56006] mode=0 analysis=yes has-samples=yes sweep=no intensity=[0 0 0 0]" found="SpectrumDisplay bands=4 crossover=[112.468307 632.45575 3556.56006] mode=0 analysis=no has-samples=no sweep=no intensity=[0 0 0 0]"
+  finding kind=differs order=first-closes phase=both-open window=first event="delivery meters" restored=no path="0:CViewContainer/1:SpectrumDisplay" field=describe expected="SpectrumDisplay bands=4 crossover=[79.6214447 447.744293 2517.85132] mode=0 analysis=yes has-samples=yes sweep=no intensity=[0 0 0 0]" found="SpectrumDisplay bands=4 crossover=[112.468307 632.45575 3556.56006] mode=0 analysis=no has-samples=no sweep=no intensity=[0 0 0 0]"
+  finding kind=differs order=second-closes phase=both-open window=first event="delivery meters" restored=no path="0:CViewContainer/1:SpectrumDisplay" field=describe expected="SpectrumDisplay bands=4 crossover=[79.6214447 447.744293 2517.85132] mode=0 analysis=yes has-samples=yes sweep=no intensity=[0 0 0 0]" found="SpectrumDisplay bands=4 crossover=[112.468307 632.45575 3556.56006] mode=0 analysis=no has-samples=no sweep=no intensity=[0 0 0 0]"
+DI-3: red
+  case Disrumpo_SecondWindowKeepsTheData failed: editor_windows_test.cpp(234): CHECK( meter.windowsReceivedForTest() == 2 ) with expansion: 1 == 2
+DI-4: red
+  case Disrumpo_ClosedWindowsLeaveNoWatcher failed: editor_windows_test.cpp(188): CHECK( left.empty() ) with expansion: false with message: parameter:dependents before->after 3843:0->90 3845:0->10 3846:0->10 3584:0-> 10 3586:0->10 3587:0->10 3589:0->10 3968:0->10 61445:0->10 61453:0->10 61454: 0->20 61456:0->10 61457:0->10 61458:0->10 61459:0->10 61460:0->10 61461:0->10 61462:0->10 61463:0->10 61464:0->10 61465:0->10 61466:0->10 61467:0->10 61468:0->10 61469:0->10 61701:0->10 61709:0->10 61710:0->20 61712:0->10 61713:0->10 61714:0->10 61715:0->10 61716:0->10 61717:0->10 61718:0->10 61719:0->10 61720:0->10 61721:0->10 61722:0->10 61723:0->10 61724:0->10 61725:0->10 61957:0->10 61965:0->10 61966:0->20 61968:0->10 61969:0->10 61970:0->10 61971:0->10 61972:0->10 61973:0->10 61974:0->10 61975:0->10 61976:0->10 61977:0->10 61978:0->10 61979:0->10 61980:0->10 61981:0->10 62213:0->10 62221:0->10 62222:0->20 62224:0->10 62225:0->10 62226:0->10 62227:0->10 62228:0->10 62229:0->10 62230:0->10 62231:0->10 62232:0->10 62233:0->10 62234:0->10 62235:0->10 62236:0->10 62237:0->10 0:0->10 1:0->10 2:0->10 3:0->10 4:0->10 16:0->10 17:0->10 18:0->10 19:0->10 20:0->10 21:0->10 22:0->10 23:0->10 24:0->10 25:0->10 4096:0->10 4097:0->10 4098:0->10 4099:0-> 10 4100:0->10 4112:0->10 4113:0->10 4114:0->10 4115:0->10 4116:0->10 4117:0-> 10 4118:0->10 4119:0->10 4120:0->10 4121:0->10 8192:0->10 8193:0->10 8194:0-> 10 8195:0->10 8196:0->10 8208:0->10 8209:0->10 8210:0->10 8211:0->10 8212:0-> 10 8213:0->10 8214:0->10 8215:0->10 8216:0->10 8217:0->10 12288:0->10 12289: 0->10 12290:0->10 12291:0->10 12292:0->10 12304:0->10 12305:0->10 12306:0->10 12307:0->10 12308:0->10 12309:0->10 12310:0->10 12311:0->10 12312:0->10 12313:0->10 256:0->10 257:0->10 258:0->10 259:0->10 260:0->10 272:0->10 273: 0->10 274:0->10 275:0->10 276:0->10 277:0->10 278:0->10 279:0->10 280:0->10 281:0->10 4352:0->10 4353:0->10 4354:0->10 4355:0->10 4356:0->10 4368:0->10 4369:0->10 4370:0->10 4371:0->10 4372:0->10 4373:0->10 4374:0->10 4375:0->10 4376:0->10 4377:0->10 8448:0->10 8449:0->10 8450:0->10 8451:0->10 8452:0->10 8464:0->10 8465:0->10 8466:0->10 8467:0->10 8468:0->10 8469:0->10 8470:0->10 8471:0->10 8472:0->10 8473:0->10 12544:0->10 12545:0->10 12546:0->10 12547:0- >10 12548:0->10 12560:0->10 12561:0->10 12562:0->10 12563:0->10 12564:0->10 12565:0->10 12566:0->10 12567:0->10 12568:0->10 12569:0->10 512:0->10 513:0-> 10 514:0->10 515:0->10 516:0->10 528:0->10 529:0->10 530:0->10 531:0->10 532: 0->10 533:0->10 534:0->10 535:0->10 536:0->10 537:0->10 4608:0->10 4609:0->10 4610:0->10 4611:0->10 4612:0->10 4624:0->10 4625:0->10 4626:0->10 4627:0->10 4628:0->10 4629:0->10 4630:0->10 4631:0->10 4632:0->10 4633:0->10 8704:0->10 8705:0->10 8706:0->10 8707:0->10 8708:0->10 8720:0->10 8721:0->10 8722:0->10 8723:0->10 8724:0->10 8725:0->10 8726:0->10 8727:0->10 8728:0->10 8729:0->10 12800:0->10 12801:0->10 12802:0->10 12803:0->10 12804:0->10 12816:0->10 12817:0->10 12818:0->10 12819:0->10 12820:0->10 12821:0->10 12822:0->10 12823:0->10 12824:0->10 12825:0->10 768:0->10 769:0->10 770:0->10 771:0->10 772:0->10 784:0->10 785:0->10 786:0->10 787:0->10 788:0->10 789:0->10 790:0-> 10 791:0->10 792:0->10 793:0->10 4864:0->10 4865:0->10 4866:0->10 4867:0->10 4868:0->10 4880:0->10 4881:0->10 4882:0->10 4883:0->10 4884:0->10 4885:0->10 4886:0->10 4887:0->10 4888:0->10 4889:0->10 8960:0->10 8961:0->10 8962:0->10 8963:0->10 8964:0->10 8976:0->10 8977:0->10 8978:0->10 8979:0->10 8980:0->10 8981:0->10 8982:0->10 8983:0->10 8984:0->10 8985:0->10 13056:0->10 13057:0-> 10 13058:0->10 13059:0->10 13060:0->10 13072:0->10 13073:0->10 13074:0->10 13075:0->10 13076:0->10 13077:0->10 13078:0->10 13079:0->10 13080:0->10 13081:0->10
+X-DI-1: not a bug
+X-DI-2: red
+  case Disrumpo_MorphPadFollowsNodeType failed: editor_windows_test.cpp(544): CHECK( pad.getNodeType(1) == DistortionType::Bitcrush ) with expansion: 0 == 11
+X-DI-3: red
+  case Disrumpo_MorphPadFollowsSelectedNode failed: editor_windows_test.cpp(558): CHECK( pad.getSelectedNode() == 1 ) with expansion: -1 == 1
+X-DI-4: red
+  case Disrumpo_ShapeMenuPickIsOneEdit failed: editor_windows_test.cpp(607): CHECK( std::count(host.begun.begin(), host.begun.end(), id) == 1 ) with expansion: 2 == 1 with message: the menu of the page Bitwise
+
+Problems:
+  (none)
+
+RED RUN PASS

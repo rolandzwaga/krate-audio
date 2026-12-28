@@ -107,6 +107,20 @@ No test of the phase tells the two apart, because the probe runs the same code o
 | 5.10 | - | **X-GR-2** (new candidate): the eight depth knobs (3500 to 3507) are not bound to their parameters | FR-067: a test and a red run first; T122 |
 | 5.10 | - | **X-GR-3** (new candidate): the header of the delay lane does not follow its speed (3703) | The same |
 | 5.8 | X-GR-1 | Flags set while no window is open wait for the first tick | T122: drain them first, or the test hides the bug |
+| T132 | Plan 7.3, GR-3: `action_wrong_window`, action "lane copy and paste" | **Copy and Paste of a lane have no effect in any window, also with one open.** The controller gives the callbacks to the lane (`controller_arp.cpp:151-155`), and the lane keeps them and the paste flag in members of its own (`SH/arp_lane_editor.h:344-351`, `arp_modifier_lane.h:274-281`, `arp_condition_lane.h:306-313`, `enum_popup_arp_lane.h:259-264`). Its header, which opens the menu, never gets them, and a header without callbacks opens none (`arp_lane_header.h:246`). No commit ever passed them on (`git log --all -S"header_.setCopyPasteCallbacks"` is empty) | GR-3 is shown by the action "lane", pressed in first (row 4 above): `defects.json` is corrected. The copy and paste half of GR-3 holds by reading only: unfixed code does not reach it |
+| T132 | - | **X-GR-4** (new): the dead Copy and Paste. `Gradus_LaneHeadersOfferCopyAndPaste`, and `action_no_effect` of "lane copy and paste" in both windows | The cure is in the four lane classes of `SH` (rule 9: a red case in `shared_tests` first), and correction 18 opens them for getters only. Without it `Gradus_ClipboardAcrossWindows` cannot go green in T170. RU-4 has the same cause: T136 |
+
+**Red run (T132).** GR-1 to GR-3 are red and X-GR-1 to X-GR-4 have the outcome "red". `Gradus_EditorWindows` took 8.1 s, so it is split by close order: 1.9 s, 3.3 s (`_FirstCloses`) and 3.0 s (`_SecondCloses`); `Gradus_TwoInstances` takes 0.7 s.
+`view_never_moved`, `page_not_built`, `not_described`, `exclusion_unused` and `excluded_view_moved` are 0. The 2487 findings, each with its cause:
+
+| Findings | What | Cause |
+|---|---|---|
+| 1986 | The nine lanes with the knobs and the overlay of the Delay lane (all 35 `view_missing` are here: its new length builds other knobs) | GR-1 while both windows are open and in the first one after the second closed; GR-2 in the second one after the first closed |
+| 14, 34, 9 | The ring, the Markov matrix, what the pin row shows | The same two: `ringDisplay_`, `ringDataBridge_`, `markovEditor_` and `pinFlagStrip_` are the ones of the newest window, and null after any close |
+| 224 | Alpha and mouse of the controls that Source rules | The same two: the walk takes the frame of `activeEditor_` (`controller_view_sync.cpp`, `kDirtyArpSourceMode`) |
+| 209, 5 | Visibility of the controls of the chosen lane, and of the pin row | GR-3 while both are open, GR-2 after a close: the choice shows and hides through the same pointers (`controller_verify_view.cpp:1126-1170`) |
+| 2 | `action_wrong_window`: "lane" and "lane by ring", pressed in first | GR-3 |
+| 4 | `action_no_effect` and `host_edits` of "lane copy and paste" | X-GR-4 |
 
 ### 3.5 Innexus (FR-023)
 
@@ -123,6 +137,24 @@ No test of the phase tells the two apart, because the probe runs the same code o
 | X-IN-2 | Plan 4.11: the knob does not get the value | `setTag` itself brings it (`ccontrol.cpp:170-177`, `vst3editor.cpp:737-756`) | Probably "not a bug"; the case decides |
 | Part 1 | T180: `controller_state.cpp` "keeps writing the same bytes"; "other tables of W5" | That file writes nothing; there is one table only | None |
 | Candidates 1, 2 | - | Not confirmed: the Sync toggle sends each edit twice; the Tier 3 fallback blinks when the host stops | FR-067, only with a test first; T123 |
+| T133 | Plan 7.3, IN-2: event exciter type | The line is there at "open" already: the second window keeps the Impact and the Bow knobs of the template, both visible, where its reference hides them (Exciter Type is Residual). The probe reports a view and field once per window, so "param 805" gives no new line | IN-2 is shown by the event "open" on these two containers: `defects.json` is corrected. IN-1 needs displays only, so the two share no line |
+| T133 | X-IN-2 | **Not a bug.** The case was red at first through its own value: 0.25 lies between two of the 30 note values (`note_value.h:124`), and the knob showed the entry, 7/29. With a value that is an entry it is green, as `setTag` brings it | The case is corrected, before the red commit. T180 changes nothing for it |
+| T133 | Rule of the probe: the second instance stands still | In a new controller the third tick without a frame clears the displays (`controller_view_sync.cpp:406-427`), and the harmonic display drops "No analysis data". `Innexus_TwoInstances` took that for a leak. It is a clock of the controller, not something that the first instance does | That case gives its controllers three ticks before they open a window. The other two cases keep new controllers, so the change stays checked between windows |
+| T133 | Candidate 1, now **X-IN-3** | **Confirmed.** One press on Sync sends `beginEdit`, `performEdit` and `endEdit` twice. `Innexus_SyncPressIsOneEdit` | T180, in `modulator_sub_controller.cpp`. `WatchedControl` with a delegating sub-controller is also in Iterum (`delay_time_sync_controller.h:63`) and Disrumpo (`sub_controllers.h:339`, :411, :482): not run there; T135, T160 |
+| T133 | Candidate 2, now **X-IN-4** | **Confirmed.** With the shared buffer and a host that has stopped, the displays come back 10 times in 60 ticks. `Innexus_StoppedHostClearsDisplaysOnce` | T180, in `controller_view_sync.cpp`, within correction 13 |
+
+**Red run (T133).** IN-1 to IN-3 are red, IN-4 has its reason; X-IN-1, X-IN-3 and X-IN-4 are "red", X-IN-2 is "not a bug". `Innexus_EditorWindows` takes 1.3 s and `Innexus_TwoInstances` 0.6 s, so nothing is split. `Innexus_TwoInstances` is green.
+`red-run.mjs` itself still ends with `RED RUN FAIL`, only because of the comment and the empty line around the getter that T102 added to `harmonic_display_view.h`; its rule allows one-line `...ForTest` functions and nothing else. The same in Vorago and Gradus. **Settled by correction 23:** the run says `RED RUN PASS`.
+`view_never_moved`, `page_not_built`, `not_described`, `exclusion_unused` and `excluded_view_moved` are 0. The 154 findings, each with its cause:
+
+| Findings | What | Cause |
+|---|---|---|
+| 30, 9, 2 | The harmonic, confidence, memory and evolution displays; the small envelope display; the one of the overlay (only after the second window closed) | IN-1: the pointers are the ones of the newest window, and null after any close |
+| 12 | The two activity views: of the second window while both are open, of the one that stays after a close | IN-1, "first free slot" (F3) |
+| 24, 9 | Text and tooltip of the file name; visibility of its container | IN-1 |
+| 63 | Visibility of the Impact, Bow, Modal and Waveguide knobs, of Feedback and of Latency Mode | IN-2 while both are open: Modal and Waveguide are frozen in the first window, the others in the second (P3). After a close IN-1: the pointers are null, and so is the editor in which they would be looked up |
+| 4 | `view_missing` of the envelope overlay in the second window | IN-3 (P5) |
+| 1 | `action_wrong_window`: "expand envelope", pressed in second | IN-3 |
 
 ### 3.6 Membrum (FR-025)
 
@@ -137,6 +169,22 @@ No test of the phase tells the two apart, because the probe runs the same code o
 | P8 | Plan 7.3 | The two seams do not cover the guard of the timer body | 4.2: one tick seam |
 | P9 to P12 | - | The pad grid glows by its own timer; updates must be flushed before the tick; Expand is on the Advanced page only; a preset load needs a connected processor | T124 |
 
+**Red run (T134).** ME-1 to ME-4 are red by the lines of plan 7.3, so `defects.json` stays as it was; the hooks and the cases of T124 needed no change. There is no `X-` id. `Membrum_EditorWindows` takes about 2 s and `Membrum_TwoInstances` 0.6 s, so nothing is split.
+`Membrum_TwoInstances` and `Membrum_ParameterTabsInBothWindows` are green on this code: neither belongs to an id, and SC-018 keeps what already works.
+`red-run.mjs` itself ends with `RED RUN FAIL`, only because of the comment and the empty line around the tick seam that T102 added to `controller.h`; the same as in Vorago, Gradus and Innexus (3.5). **Settled by correction 23:** the run says `RED RUN PASS`.
+`view_never_moved`, `page_not_built`, `not_described`, `exclusion_unused` and `excluded_view_moved` are 0. The 256 findings, each with its cause:
+
+| Findings | What | Cause |
+|---|---|---|
+| 108 | First window while both are open: the pad grid, the meters, the two readouts, the status line, the preset names, the pitch and filter envelopes, the size knob and its label, the morph controls, the Output Bus tooltip | ME-1: the pointers are the ones of the newest window |
+| 60 | The same phase and window: alpha and mouse of the context-only controls | ME-1: the dimming walks the frame of `activeEditor_` only (`controller_view_sync.cpp:356-366`) |
+| 81 | The window that stays after a close: the same views | ME-2: null pointers, no editor to walk, no tick. The meters stop falling and the status line stays or never comes, because the guard of the tick returns |
+| 2 | The glow of the pad grid in a window that opens after the close | ME-2: without a tick nobody empties the fold of `pendingMeters_`, so quiet meters never replace the loud ones (`controller.cpp:1397-1427`, :1430-1440) |
+| 4 | `view_missing` of the filter envelope overlay in the second window | ME-3 |
+| 1 | `action_wrong_window`: "expand filter envelope", pressed in second | ME-3 |
+
+ME-4 is red in both sections: three view calls on the other thread with a window open, the tooltip set at once (P1), the grid unchanged after the next tick; and in the interval before `didOpen` the grid follows at once.
+
 ### 3.7 Disrumpo (FR-021)
 
 | Where | Spec or plan says | What is there | What it changes |
@@ -150,6 +198,26 @@ No test of the phase tells the two apart, because the probe runs the same code o
 | Part 1 | Plan 4.3: two places start the analysis | A third, in `createCustomView` (:837-841) | T201: `tickWindow` replaces all three |
 | Part 1 | Plan 4.3: both constants are used by the screenshot test | Only `kBaseHeight` | None |
 | Part 1, end | - | Not confirmed: the pad does not follow a node's type, nor the selected node | FR-067, only with a test first; T125 |
+| T135 | Part 1, end | **Confirmed, both**, with one window open: **X-DI-2** (new), `Disrumpo_MorphPadFollowsNodeType`, and **X-DI-3** (new), `Disrumpo_MorphPadFollowsSelectedNode` | T201. The cure is in `views/morph_pad.cpp`, which T201 opens for `const` on tables only: its file list needs it |
+| T135 | D2; plan 4.11, X-DI-1 | **Not a bug**, as D2 expected: a new window shows Dry and Both once the updates of its open are delivered | T201 changes nothing for it; the case only loses its tag |
+| T135 | Row T133, candidate 1 of Innexus | **Confirmed here too: X-DI-4** (new). One pick in the menu of the Bitwise, Temporal, Ring Saturation and Fractal pages (`sub_controllers.h:281`, :354, :425, :490) is two gestures for the host; in the Chaos page, which has no sub-controller, it is one. `Disrumpo_ShapeMenuPickIsOneEdit` counts `beginEdit`, not `performEdit`: VSTGUI sends two writes for a pick in any menu, because `updateControlValue` calls `valueChanged` on the control that is being edited (`vst3editor.cpp`) | T200, in `sub_controllers.h` |
+| T135 | Plan 3.6: on every page all parameters move as one event | That event leaves a type page: Selected Node and the types of the nodes move too, and `NodeSelectionController` then shows the type of the new node. So most controls on the 26 type pages were seen with one value only: 917 `view_never_moved` | The hooks show each type once more, with other shape values (26 more pages, "type N with other shapes"). Now 0 |
+| T135 | SC-016: at most 5 s for each case | **Not reached, and not reachable by the split by close order.** The 12 containers (D8) give more than 200 page events. Alone: `Disrumpo_EditorWindows` 15 s, `_FirstCloses` 25 s, `_SecondCloses` 24 s, `_TwoInstances` 20 s, which has no close order to split by. Before the 26 pages above, the three orders took 55 s in one case and `_TwoInstances` 17 s | **Open, needs an answer before lane S27.** Either the probe gets faster, or it can split a case by its pages (a change in `TH`), or SC-016 gets another number for Disrumpo |
+
+**Red run (T135).** DI-1 to DI-4 are red by the lines of plan 7.3; X-DI-1 is "not a bug", X-DI-2 to X-DI-4 are "red". `Disrumpo_EditorWindows` is split by close order, but each part is still above 5 s (the last row above).
+`Disrumpo_NodeChangeWritesOnce` and `Disrumpo_ModPanelInEveryWindow` are red too, and so is `Disrumpo_ParameterTabsInBothWindows`, in its section on the modulation panel only; the tabs and the type controls work today. `Disrumpo_TwoInstances` is green.
+`red-run.mjs` itself ends with `RED RUN FAIL`, only because of the comments and the empty lines around the getters that T102 added to `node_editor_border.h`, `spectrum_display.h` and `sweep_indicator.h`; the same as in Vorago, Gradus, Innexus and Membrum. **Settled by correction 23:** the run says `RED RUN PASS`.
+`view_never_moved`, `page_not_built`, `not_described`, `exclusion_unused` and `excluded_view_moved` are 0. The 661 findings, each with its cause. The causes come from reading the code; no build with a single one removed was made:
+
+| Findings | What | Cause |
+|---|---|---|
+| 209 | First window while both are open: meters, modulation sliders, spectrum, sweep indicator | DI-2: the pointers are the ones of the newest window, and the tick walks the frame of `activeEditor_` |
+| 62 | The same: visibility and place of the bands, their strips, the Bias knobs and the modulation panel | DI-2: the watchers were replaced, and they look in `activeEditor_` |
+| 84 | A Bias or shape knob that differs in the last bit (0.1 and 0.099999994), in both windows and also after the second one closed | DI-2 and DI-4: the `NodeSelectionController` of the first window still runs beside the one of the second, and each copies through `float`. `Disrumpo_NodeChangeWritesOnce` shows the same |
+| 146 | The window that stays after a close: meters, sliders, spectrum, sweep indicator | DI-1: no tick, and the data is dropped |
+| 42 | The same: visibility and place of the containers | DI-2: `activeEditor_` is null |
+| 28 | Second window after the first one closed: morph pads, node selectors | DI-2: `willClose` deactivates the cached pads and selectors, and those are the ones of the second window |
+| 74, 16 | The same: the node border, the type, the knobs and sliders of the shown node, and the type page (all `view_extra` and `view_missing`) | Follows from the row above: the selector no longer puts Selected Node back when Active Nodes shrinks (`clampSelectedNode()`), so the band shows another node |
 
 ### 3.8 Ruinae (FR-022)
 
@@ -166,6 +234,32 @@ No test of the phase tells the two apart, because the probe runs the same code o
 | 5.4 | Plan 3.6: class names in paths | Two classes lie in an anonymous namespace, which compilers spell differently | T080 unifies the spelling |
 | Part 1 | FR-022: about 60 views | 70 members, 79 names in the inventory | None |
 | Candidates | - | Not confirmed: harmonizer rows not dimmed, and Euclidean overlay not shown, when their page is built | FR-067, only with a test first; T126 |
+| T136 | Row above | **Confirmed, both**, with one window open: **X-RU-1** (new), `Ruinae_HarmonizerRowsDimmedAtOpen`, and **X-RU-2** (new), `Ruinae_EuclideanOverlayAtOpen` | T210 to T212 |
+| T136 | Plan 7.3, RU-4: `action_wrong_window`, action "lane copy and paste" | The same as X-GR-4 (3.4): the lanes keep the callbacks, no header gets them, and no menu opens, also with one window. **X-RU-3** (new): `Ruinae_LaneHeadersOfferCopyAndPaste`, and `action_no_effect` of that action in both windows | RU-4 is shown by "pattern invert" and "pattern preset": `defects.json` is corrected. Its copy and paste half holds by reading only. The cure is the one of X-GR-4 in `SH`; without it `Ruinae_ClipboardAcrossWindows` cannot go green |
+| T136 | Plan 7.3, RU-1: the step editor never follows again after the second window closed | It does. A page of the main tab is built anew whenever it is shown, and `verifyView` then caches the views of the one window that is left. Only the page that is open at the close stays frozen, here Sound | RU-1 is shown by the three envelope displays of that page, in both lines: `defects.json` is corrected |
+| T136 | D2 | **Confirmed.** After the first window has closed, the probe ends with an exception. A trial build whose hook kept the overlay alive ran to its end, so the freed overlay is the cause; the trial is gone from the tree | `Ruinae_EditorWindows_FirstCloses` and `Ruinae_EditorWindowsShort` print no report on this code. No id needs one |
+
+**Red run (T136).** `RED RUN PASS`. RU-1 to RU-5 are red, X-RU-1 to X-RU-3 have the outcome "red". `Ruinae_EditorWindows` is split by close order, because the crash would take the findings of the other two orders with it: 3.9 s, 4.4 s until the crash (`_FirstCloses`) and 4.7 s (`_SecondCloses`), with the start of the profile; `Ruinae_TwoInstances` takes 3.5 s.
+`Ruinae_TwoInstances` and `Ruinae_ParameterTabsInBothWindows` are green on this code. `Ruinae_GridDragIsOneGesture`, `Ruinae_ClipboardAcrossWindows` and `Ruinae_NewWindowStartsAnew` are red. With one window open every action but "lane copy and paste" did what its hook expects, the number of edits included.
+`view_never_moved`, `page_not_built`, `not_described`, `exclusion_unused` and `excluded_view_moved` are 0 in the two orders that end. The 179 findings, each with its cause, from reading the code:
+
+| Findings | What | Cause |
+|---|---|---|
+| 68 + 68 | First window while both are open, the same in two orders: envelopes, morph pad, rings, grid, heatmap, source displays, step editor, lanes, and what the controller shows, hides or dims | RU-1: the pointers are the ones of the window whose page was built last |
+| 6 + 6 | Both windows while both are open: the gear and the view behind the drawer | RU-3 |
+| 1 + 1 | `view_missing` of the envelope overlay in the second window | RU-2 |
+| 7 | First window after the second closed: the envelopes, the rings and the mixer groups of the Sound page | RU-1: null pointers |
+| 4 | The same: the envelope overlay does not open | RU-1: `willClose` of the newest window sets its pointer to null |
+| 4 | The same: the gear and the view behind the drawer | RU-3: the flags of the drawer are common to all windows and are reset at the close |
+| 3 | `action_wrong_window`: "expand envelope" for each envelope, pressed in second | RU-2 |
+| 1 | `action_wrong_window`: "settings drawer", pressed in first | RU-3 |
+| 6 | "pattern invert" and "pattern preset", pressed in either window: the effect, and the missing edits of the preset | RU-4. In the second window too, because the page of the first one was built last there |
+| 4 | `action_no_effect` and `host_edits` of "lane copy and paste" | X-RU-3 |
+
+The trial build of D2 also gave the order in which the first window closes. Beside the findings above it has 4: the overlay is missing in the window that stays and in one that opens later (RU-2), and the gear of the window that stays is wrong twice (RU-3).
+
+**TIDY of the group (T136).** `run-clang-tidy.ps1` looks at `src` only for Iterum, Disrumpo, Ruinae, Innexus, Gradus and Membrum, so its 0 files say nothing about their tests. clang-tidy was run on the seven `editor_windows_test.cpp` by name, with the compile database of `build/windows-ninja` and without the two Catch2 checks that the script filters. Ruinae, Innexus, Gradus and Membrum have 0 warnings.
+**Open, five warnings in files of other tasks:** `modernize-use-integer-sign-comparison` in Vorago :30, Iterum :101 and Disrumpo :101; `performance-inefficient-vector-operation` in Iterum :190 and Disrumpo :86. They have to go before the red commit, and the `red/<plugin>.txt` of these three hold the hashes of the files as they are now.
 
 ### 3.9 Seraphis and Profundum (FR-030)
 
@@ -249,6 +343,7 @@ No getter of their own is missing in Iterum, Membrum, Seraphis and Profundum.
 
 **Lane copy and paste (GR-3, RU-4).** `gradus.md` asks for a seam that runs the callback. FR-047 allows only tick seams on unfixed code, and PC8 adds read-only getters. Two getters on `ArpLaneHeader` are enough: they return `copyCallback_` and `pasteCallback_` as `const` references (`arp_lane_header.h:727-728`), and the hook calls them
 under the condition of the menu, `isPasteEnabled()` for paste (:255-262). So the red run needs nothing beyond PC8. Gradus' delay lane never gives the callbacks to its header; leave it out of the action.
+**Corrected by T132:** no lane gives them to its header, so both getters return an empty function in both plugins, and `isPasteEnabled()` stays false (3.4, X-GR-4).
 
 **Shared classes without a getter:** `UpdateBannerView`, `CheckForUpdatesButton`, `VersionLabel` (`SH/update_banner_view.h:33`, :278, :406), in all nine plugins. T082 describes them once.
 

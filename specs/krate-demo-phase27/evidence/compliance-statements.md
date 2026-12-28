@@ -52,6 +52,18 @@ Candidates of another class (FR-067, plan 4.11). The outcome is `red` (the bug i
 | X-IN-1 | Innexus: the playback position reaches the small envelope display but not the overlay | `Innexus_OverlayShowsPlayback` | open |
 | X-IN-2 | Innexus: the modulator rate knob gets another tag while the views are built, but not the value of that parameter | `Innexus_ModRateKnobValue` | open |
 | X-GR-1 | Gradus: controls that depend on the source are not dimmed at open with Source = Sequencer | `Gradus_SourceDimmingAtOpen` | open |
+| X-GR-2 | Gradus: a depth knob of the speed curves does not show its own parameter | `Gradus_SpeedCurveDepthKnobs` | open |
+| X-GR-3 | Gradus: the header of the Delay lane does not show the lane's speed | `Gradus_DelayLaneSpeedInHeader` | open |
+| X-GR-4 | Gradus: Copy and Paste of a lane do nothing, also with one window: the lanes never give the callbacks to their header (`plugins/shared/src/ui`) | `Gradus_LaneHeadersOfferCopyAndPaste` | open |
+| X-RU-1 | Ruinae: the harmonizer rows of unused voices are not dimmed when the page is built | `Ruinae_HarmonizerRowsDimmedAtOpen` | open |
+| X-RU-2 | Ruinae: the lanes do not show the Euclidean overlay when the page is built with Euclidean on | `Ruinae_EuclideanOverlayAtOpen` | open |
+| X-RU-3 | Ruinae: the same as X-GR-4 | `Ruinae_LaneHeadersOfferCopyAndPaste` | open |
+| X-IN-3 | Innexus: one press on the modulator's Sync sends the host every edit twice | `Innexus_SyncPressIsOneEdit` | open |
+| X-IN-4 | Innexus: with the shared buffer and a stopped host, the displays come back again and again | `Innexus_StoppedHostClearsDisplaysOnce` | open |
+| X-IT-2 | Iterum: one press on a time sync control may send the host every edit twice, as X-IN-3 | `Iterum_SyncPressIsOneEdit` | open |
+| X-DI-2 | Disrumpo: the morph pad does not follow the type of a node | `Disrumpo_MorphPadFollowsNodeType` | open |
+| X-DI-3 | Disrumpo: the morph pad does not follow the selected node | `Disrumpo_MorphPadFollowsSelectedNode` | open |
+| X-DI-4 | Disrumpo: one pick in the menu of four type pages is two gestures for the host | `Disrumpo_ShapeMenuPickIsOneEdit` | open |
 
 ## Plugins without a fix
 

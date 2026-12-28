@@ -1,0 +1,44 @@
+Krate Demo Phase 27, red run: vorago
+command: node specs/krate-demo-phase27/evidence/red-run.mjs --plugin vorago --write
+program: build/windows-x64-release/bin/Release/vorago_tests.exe, each case by its name through runWithProfile of test-profile.mjs
+HEAD: f458478c21f697c17d024b4d4b4824c6c23c99e0
+phase base: 81ecb13c31cfca87a6a9770860cc9f92e577b0aa
+
+Uncommitted test files, with their SHA-256:
+  a64cd99413dc6889f8f265c5bdde91367110b4240fdaf5242134d683a0820722  plugins/vorago/tests/unit/controller/editor_windows_hooks.h
+  04aae6be712cc41135065be75e52962b243faaf5204fb100d02608bcd58f9390  plugins/vorago/tests/unit/controller/editor_windows_test.cpp
+
+Change below plugins/vorago/src since the phase base:
+  diff --git a/plugins/vorago/src/ui/ecosystem_view.h b/plugins/vorago/src/ui/ecosystem_view.h
+  index bdc6d4752..3f7f215e4 100644
+  --- a/plugins/vorago/src/ui/ecosystem_view.h
+  +++ b/plugins/vorago/src/ui/ecosystem_view.h
+  @@ -61,0 +62,3 @@ public:
+  +    /// The frame the view draws from: compare what it holds, never the pointer.
+  +    [[nodiscard]] const EcosystemFrame* frameForTest() const noexcept { return frame_; }
+  +
+
+Cases:
+  Vorago_EditorWindows: failed
+  Vorago_EditorWindowsShort: failed
+  Vorago_TwoInstances: passed
+  Vorago_LastChosenSelection: passed
+
+Findings of the probe: 18, of which 10 fit no id.
+
+Ids:
+VO-1: red
+  finding kind=differs order=none phase=both-open window=first event="param 403" restored=no path="0:CViewContainer/1:CViewContainer/0:CViewContainer/8:ArcKnob#104" field=tooltip expected="Gravity (inert): acts only when Resonance Anchor is Hybrid" found="Gravity: pulls the resonances toward the harmonic grid"
+  finding kind=differs order=none phase=both-open window=first event="param 403" restored=no path="0:CViewContainer/1:CViewContainer/0:CViewContainer/9:CTextLabel" field=text expected="Gravity (inert)" found="Gravity"
+  finding kind=differs order=first-closes phase=both-open window=first event="param 403" restored=no path="0:CViewContainer/1:CViewContainer/0:CViewContainer/8:ArcKnob#104" field=tooltip expected="Gravity (inert): acts only when Resonance Anchor is Hybrid" found="Gravity: pulls the resonances toward the harmonic grid"
+  finding kind=differs order=first-closes phase=both-open window=first event="param 403" restored=no path="0:CViewContainer/1:CViewContainer/0:CViewContainer/9:CTextLabel" field=text expected="Gravity (inert)" found="Gravity"
+  finding kind=differs order=second-closes phase=both-open window=first event="param 403" restored=no path="0:CViewContainer/1:CViewContainer/0:CViewContainer/8:ArcKnob#104" field=tooltip expected="Gravity (inert): acts only when Resonance Anchor is Hybrid" found="Gravity: pulls the resonances toward the harmonic grid"
+  finding kind=differs order=second-closes phase=both-open window=first event="param 403" restored=no path="0:CViewContainer/1:CViewContainer/0:CViewContainer/9:CTextLabel" field=text expected="Gravity (inert)" found="Gravity"
+VO-2: red
+  finding kind=differs order=first-closes phase=after-close window=second event="param 403" restored=no path="0:CViewContainer/1:CViewContainer/0:CViewContainer/8:ArcKnob#104" field=tooltip expected="Gravity (inert): acts only when Resonance Anchor is Hybrid" found="Gravity: pulls the resonances toward the harmonic grid"
+  finding kind=differs order=first-closes phase=after-close window=second event="param 403" restored=no path="0:CViewContainer/1:CViewContainer/0:CViewContainer/9:CTextLabel" field=text expected="Gravity (inert)" found="Gravity"
+
+Problems:
+  (none)
+
+RED RUN PASS
