@@ -43,7 +43,7 @@ documents that describe the rule, the two-window check program (FR-068), and edi
 - A new feature, or a change in the look of an editor (R, "Does NOT").
 - A change of the Presentation API: contract, schemas, listings and elements stay (R). Code behind `KRATE_PRESENTATION_API` changes only where a name it uses has moved.
 - A parameter, a state byte, a preset, a `process()` change, or an `editor.uidesc` change. **This spec names no `editor.uidesc` change, so the diff of all nine is empty.**
-- A version change of any plugin. Fixes go under `[Unreleased]`.
+- A release of any plugin. The user bumped the versions of all nine on 2026-12-28; a later fix of this phase goes under that version while it is unreleased.
 - Per-window code of P19 and P20. They build on the result.
 - The two window rules of the presentation helper: the editor opened last is served, and opening a second one closes the menus of the first
   (`plugins/seraphis/CLAUDE.md`, "Presentation API"; `specs/krate-demo-phase19/spec.md:754`).
@@ -336,13 +336,13 @@ probe of section D is green. The lists are not the limit: the rules of S2 hold f
 - **FR-056. Root `CLAUDE.md`**, the bullet "And per-window views" (:155): the strategy in short, the shared solution by name, the probe and the lint. **The `vst-guide` skill:** `THREAD-SAFETY.md` ("Integration in Controller", "willClose() Order of Operations") and Pitfall 11 of `PITFALLS.md` teach today what
   this phase removes: `activeEditor_`, single watcher members and three-point clearing. They are replaced by the final form with one worked example. The leaf `CLAUDE.md` files are corrected where a sentence becomes untrue (Seraphis "Teardown discipline", Profundum "Sync timer"). [R :2038]
 - **FR-057. Changelogs.** Every fix of this phase is listed under `[Unreleased]` in the `CHANGELOG.md` of its plugin, in words for the user: what froze or acted in the wrong window, and that it is fixed. A leak or a risk of a crash counts as a fix. A fix in `plugins/shared` is listed in every plugin that it reaches.
-  A plugin gets no entry only when nothing was fixed in it, and `compliance.md` says so. The fixes of FR-067 are listed the same way. No `version.json` changes. [R :2046]
+  A plugin gets no entry only when nothing was fixed in it, and `compliance.md` says so. The fixes of FR-067 are listed the same way. In `version.json` only the version changes (user, 2026-12-28), and the changelog names it. [R :2046]
 - **FR-058. For Phases 19 and 20.** `evidence/moved-names.md` lists every member and function that this phase removed or renamed and that the specs, plans or tasks of P19 and P20 name (for example `specs/krate-demo-phase20/plan.md:585`), with its replacement. Their own base checks read it.
 
 ### G. Nothing else moved
 
 - **FR-060. Empty diffs.** From the phase base to the end, the diff is empty for these paths, where they exist. [R :2044-2046]
-  - Each plugin: `resources/` (with `editor.uidesc` and the presets), `src/processor/`, `src/engine/`, `src/dsp/`, `src/voice_pool/`, `src/parameters/`, `src/state/`, `src/state_codec.h`, `src/preset/`, `src/plugin_ids.h`, `version.json` and `images/`.
+  - Each plugin: `resources/` (with `editor.uidesc` and the presets), `src/processor/`, `src/engine/`, `src/dsp/`, `src/voice_pool/`, `src/parameters/`, `src/state/`, `src/state_codec.h`, `src/preset/`, `src/plugin_ids.h`, `version.json` (apart from the version, user 2026-12-28) and `images/`.
   - Shared: `dsp/`, `plugins/shared/src/{processor,parameters,midi,preset}`, apart from the one marker comment of FR-046 in `preset_manager.cpp`; and `plugins/shared/src/presentation/`, apart from renames that `moved-names.md` lists.
 
   The controller registers the same parameters, writes the same controller state and implements the same interfaces, and the processor writes the same component state (FR-065).

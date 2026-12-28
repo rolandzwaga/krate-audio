@@ -470,6 +470,22 @@ function assertRed(change, pattern, word = 'FAIL') {
   assert.ok(verdict.lastLine.startsWith(`lane-s27: ${word}`), verdict.lastLine);
 }
 
+test('takeVersions: the clone gets the version.json of every plugin, and nothing else', (t) => {
+  const [repo, base] = [scratch(t), scratch(t)];
+  for (const { folder } of PLUGINS) {
+    for (const [dir, text] of [[repo, 'end'], [base, 'base']]) {
+      fs.mkdirSync(`${dir}/plugins/${folder}`, { recursive: true });
+      fs.writeFileSync(`${dir}/plugins/${folder}/version.json`, text);
+      fs.writeFileSync(`${dir}/plugins/${folder}/other.txt`, text);
+    }
+  }
+  lane.takeVersions({ repo, base });
+  for (const { folder } of PLUGINS) {
+    assert.equal(fs.readFileSync(`${base}/plugins/${folder}/version.json`, 'utf8'), 'end');
+    assert.equal(fs.readFileSync(`${base}/plugins/${folder}/other.txt`, 'utf8'), 'base');
+  }
+});
+
 test('judge: everything as required', () => {
   assert.deepEqual(lane.judge(good()), {
     passed: true, exitCode: 0, failures: [],

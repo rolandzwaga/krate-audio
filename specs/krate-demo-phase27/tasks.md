@@ -74,7 +74,7 @@ for each of them. `args.unblock` is not used for a stop: it would accept the old
      `.github/workflows/ci.yml`; root `CLAUDE.md`; `.claude/skills/vst-guide/{THREAD-SAFETY,PITFALLS,UI-COMPONENTS}.md`;
    - `specs/krate-demo-phase27/**`; and, in any C++ group, the generated `specs/_architecture_/{symbols,repo-map}.json`, written only by `node tools/gen-symbols.js` and `node tools/gen-repo-map.js`.
 
-   **Never:** a path of FR-060; `version.json`; `apps/krate-demo/`; `specs/krate-demo/`; another phase's folder; `extern/`; another lint's baseline.
+   **Never:** a path of FR-060; `version.json` (the main loop bumped it for the user, correction 40); `apps/krate-demo/`; `specs/krate-demo/`; another phase's folder; `extern/`; another lint's baseline.
 2. **Never the user's real setup.** Controllers are made in process. Every test that opens an editor redirects the settings folder and the preset folders (`TH/scoped_settings_dir.h`, `TH/temp_preset_dirs.h`) and
    has a seeded `update_state.json`. Nothing is read from or written to a system plug-in folder, `ProgramData` or the user's settings. No shown window, no simulated input, no native dialog, no network.
 3. **Every start of a plugin's code goes through the profile** (FR-064): gates, red runs, single cases, `--list-tests`.
@@ -207,6 +207,8 @@ The rows of T130 to T136 in `EV/base-check.md` 3.3 to 3.8 bind the task that the
 39. **Rulings and the rebase of 2026-12-28.** (a) SC-016: the four cases of Disrumpo may take 20 s, every other case 5 s (user). This closes the open row of correction 35 (a); `lane-s27-compare.mjs` has both limits. (b) Q2 is confirmed: one lane
     clipboard per instance. (c) No DAW is known that opens two editors of one instance; the user keeps the support and its checks, W27 included. No document that T241 changes may say that hosts do it today: say "a host may". (d) The branch was rebased
     onto `main`; the new commit ids are in `specs/krate-demo/commit-ids-after-rebase.md`, and `records/start.md` and `records/commits.md` name the new ones. The `head` in older lines of `records/gates/` keeps the old id.
+40. **Version bump (user, 2026-12-28).** All nine plugins got a patch version, and `[Unreleased]` became that version in each changelog. These versions are not released yet, so a later fix of this phase adds its line there: no new `[Unreleased]`, no second bump.
+    `check-phase27.mjs` and `nothing-moved.mjs` allow the version line and nothing else in `version.json`; lane S27 gives the clone of the base the same versions, because the editors show them.
 
 ### Expected reds, by gate
 

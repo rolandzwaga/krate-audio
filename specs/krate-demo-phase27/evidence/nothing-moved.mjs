@@ -2,9 +2,10 @@
 // Run: node specs/krate-demo-phase27/evidence/nothing-moved.mjs
 //
 // Compares the paths of FR-060 and the approval references with the phase base of records/start.md: the working tree, the
-// index (so every commit too) and the untracked files that .gitignore does not name. Two changes are allowed, checked line
+// index (so every commit too) and the untracked files that .gitignore does not name. Three changes are allowed, checked line
 // by line:
 //   - in preset_manager.cpp one added comment line `// editor-window-ok: <reason>` and nothing else;
+//   - in plugins/<plugin>/version.json the one line of the version (user, 2026-12-28; check-phase27.mjs holds the CHANGELOG);
 //   - in plugins/shared/src/presentation/ lines that differ only in names that moved-names.md lists.
 // Exit 0: nothing moved; 1: something did; 2: nothing could be compared.
 import { spawnSync } from 'node:child_process';
@@ -84,6 +85,10 @@ function isOneMarker(hunks) {
   return hunks.length === 1 && hunks[0].removed.length === 0 && hunks[0].added.length === 1 && isMarker(hunks[0].added[0]);
 }
 
+const VERSION_LINE = /^\s*"version": "\d+\.\d+\.\d+",?$/;
+const isVersionOnly = (hunks) => hunks.length === 1 && [hunks[0].removed, hunks[0].added]
+  .every((lines) => lines.length === 1 && VERSION_LINE.test(lines[0]));
+
 function isRenameOnly(hunks, renames) {
   const words = (line) => line.split(/(\w+)/);
   const sameButNames = (before, after) => {
@@ -120,6 +125,8 @@ export function nothingMoved({ repo, base, moved, absent = ABSENT }) {
       const hunks = () => hunksOf(diff(['--unified=0', '--inter-hunk-context=0'], [file]));
       if (status === 'M' && file === PRESET_MANAGER) {
         if (!isOneMarker(hunks())) failures.add(`${file}: more or other than one added "// editor-window-ok: <reason>" line`);
+      } else if (status === 'M' && /^plugins\/\w+\/version\.json$/.test(file)) {
+        if (!isVersionOnly(hunks())) failures.add(`${file}: a change that is more than the version`);
       } else if (status === 'M' && file.startsWith(PRESENTATION)) {
         if (!isRenameOnly(hunks(), renames)) failures.add(`${file}: a change that is no rename listed in moved-names.md`);
       } else {

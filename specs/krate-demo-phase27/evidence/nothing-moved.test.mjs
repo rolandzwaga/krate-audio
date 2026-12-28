@@ -138,6 +138,19 @@ for (const [name, [file, text]] of Object.entries(NEGATIVES)) {
   });
 }
 
+test('version.json: a new version is allowed, any other line is red', () => {
+  const file = 'plugins/vorago/version.json';
+  const text = (version, name) => `{\n  "version": "${version}",\n  "name": "${name}"\n}\n`;
+  const repo = planted({ [file]: text('1.0.0', 'Vorago') });
+  git(repo, 'add', '-A');
+  git(repo, 'commit', '-q', '-m', 'with a version');
+  const from = git(repo, 'rev-parse', 'HEAD').trim();
+  write(repo, file, text('1.0.1', 'Vorago'));
+  assert.deepEqual(failuresOf(repo, { base: from }), []);
+  write(repo, file, text('1.0.1', 'Other'));
+  assertRed(failuresOf(repo, { base: from }), file);
+});
+
 test('a staged change that the working tree no longer holds: red', () => {
   const file = 'plugins/gradus/version.json';
   const repo = planted({ [file]: 'one\nthree\n' });

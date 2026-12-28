@@ -198,7 +198,25 @@ negative('an entry below a released version does not count', 'changelogs', /inne
 negative('nothing fixed, and nobody says so', 'changelogs', /seraphis.*Plugins without a fix/, inStatements('Seraphis: nothing', 'Nothing'));
 negative('a defect of the spec is not in defects.json', 'changelogs', /IT-9/, (now) => { now[`${PHASE}/spec.md`] += '\n**IT-9** [probe]: x'; });
 
-negative('one was bumped', 'versions', /plugins\/gradus\/version\.json/, (now) => { now['plugins/gradus/version.json'] = '{"version":"2"}'; });
+negative('more than a version changed', 'versions', /plugins\/gradus\/version\.json/, (now) => { now['plugins/gradus/version.json'] = '{"version":"2"}'; });
+const bumped = (next, heading) => {
+  const phase = finished();
+  const text = (version) => `{\n  "version": "${version}",\n  "name": "Iterum"\n}\n`;
+  phase.base['plugins/iterum/version.json'] = text('1.0.0');
+  phase.now['plugins/iterum/version.json'] = next;
+  phase.now['plugins/iterum/CHANGELOG.md'] = phase.now['plugins/iterum/CHANGELOG.md'].replace('## [Unreleased]', heading);
+  return { result: problemsOf(planted(phase)), text };
+};
+test('versions and changelogs: a bump that the CHANGELOG names is allowed, and its entries count', () => {
+  const { text } = bumped('', '');
+  const { result } = bumped(text('1.0.1'), '## [1.0.1] - 2026-12-28');
+  assert.deepEqual([result.versions, result.changelogs], [[], []]);
+});
+test('versions: a bump without its CHANGELOG heading, or with another change, is red', () => {
+  const { text } = bumped('', '');
+  assert.match(bumped(text('1.0.1'), '## [Unreleased]').result.versions.join(), /iterum/);
+  assert.match(bumped(text('1.0.1').replace('Iterum', 'Other'), '## [1.0.1] - 2026-12-28').result.versions.join(), /iterum/);
+});
 
 negative('the list is empty', 'movedNames', /no row/, (now) => { now[`${EV}/moved-names.md`] = table(['old name', 'plugin', 'named in', 'replacement']); });
 negative('the old name is not in the named file', 'movedNames', /oldPage.*phase20\/plan\.md/,

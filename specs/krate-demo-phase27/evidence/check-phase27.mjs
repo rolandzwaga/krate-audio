@@ -148,7 +148,10 @@ export function changelogs(tree) {
   const fixed = defects.filter(({ id, outcome }) => !id.startsWith('X-') || (outcome === 'red' && !waiting.includes(id)));
   fixed.push({ id: 'FR-031 (the pickers)', plugin: 'ruinae' }); // the only plugin that has them
   const withoutFix = statement(tree, 'Plugins without a fix');
-  const entries = (text) => between(text, '## [Unreleased]', /^## /).split('\n').filter((line) => /^[-*] /.test(line)).length;
+  // The entries above the newest version that the phase base has: under [Unreleased], or under the version made of it.
+  const released = (file) => /^## \[\d.*$/m.exec(tree.baseText(file))?.[0];
+  const entries = (text, old) => (text.includes(old) ? text.slice(0, text.indexOf(old)) : text)
+    .split('\n').filter((line) => /^[-*] /.test(line)).length;
 
   const known = defects.map(({ id }) => id);
   const missing = [...tree.text(SPEC).matchAll(/\*\*([A-Z]{2}-\d+)\*\*/g)].map((m) => m[1]).filter((id) => !known.includes(id));
@@ -156,24 +159,34 @@ export function changelogs(tree) {
     ...[...new Set(missing)].map((id) => `${id} of ${SPEC} is not in ${DEFECTS}`),
     ...PLUGINS.flatMap(({ folder, prefix }) => {
       const file = `plugins/${folder}/CHANGELOG.md`;
-      const added = entries(tree.text(file)) - entries(tree.baseText(file));
+      const old = released(file);
+      const added = entries(tree.text(file), old) - entries(tree.baseText(file), old);
       const ids = fixed.filter(({ plugin }) => plugin === folder).map(({ id }) => id);
       if (ids.length > 0) {
         return added >= ids.length ? []
-          : [`${file}: ${ids.length} fix${ids.length === 1 ? '' : 'es'} (${ids.join(', ')}), ${added} new under [Unreleased]`];
+          : [`${file}: ${ids.length} fix${ids.length === 1 ? '' : 'es'} (${ids.join(', ')}), ${added} new above the version of the phase base`];
       }
       return added > 0 || new RegExp(`\\b${prefix}\\b`).test(withoutFix) ? []
-        : [`${file}: nothing new under [Unreleased], and "Plugins without a fix" does not name ${prefix}`];
+        : [`${file}: nothing new above the version of the phase base, and "Plugins without a fix" does not name ${prefix}`];
     }),
   ];
 }
 
-/** No version.json differs from the phase base. */
+const VERSION = /"version": "(\d+\.\d+\.\d+)"/;
+function isBump(tree, file) {
+  const [now, base] = [tree.text(file), tree.baseText(file)];
+  const [next, old] = [VERSION.exec(now)?.[1], VERSION.exec(base)?.[1]];
+  const newest = /^## \[(\d[^\]]*)\]/m.exec(tree.text(file.replace('version.json', 'CHANGELOG.md')))?.[1];
+  return Boolean(next && old) && now === base.replace(old, next) && newest === next;
+}
+
+/** A version.json differs from the phase base only in its version, which the CHANGELOG names first (user, 2026-12-28). */
 export function versions(tree) {
   const files = PLUGINS.map(({ folder }) => `plugins/${folder}/version.json`);
   const missing = files.filter((file) => !tree.exists(file));
   return [...missing.map((file) => `${file} is missing`),
-    ...tree.changed(files).filter((file) => !missing.includes(file)).map((file) => `${file} differs from the phase base`)];
+    ...tree.changed(files).filter((file) => !missing.includes(file) && !isBump(tree, file))
+      .map((file) => `${file} differs from the phase base in more than a version that its CHANGELOG names`)];
 }
 
 /** Each old name of moved-names.md stands in the file of P19 or P20 that its row names, its replacement in the source. */

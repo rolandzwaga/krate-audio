@@ -12,7 +12,8 @@
 //     record of lane W27 (or P27, see above) passed for HEAD; the source areas of the comparison base equal the phase
 //     base's; the three switches of OFF_TREE are OFF; plugins/<p>/images/ as at the phase base; BASE_TREE does not exist;
 //   1. the comparison base in a clone of its own, BASE_TREE, with the SDK submodules from the local copies. This
-//      repository is only read, and its .git/config is compared byte for byte;
+//      repository is only read, and its .git/config is compared byte for byte. The clone gets the version.json files of the
+//      end, because the editors show the version (the user bumped all nine on 2026-12-28);
 //   2. a tree in the clone configured with the three switches OFF and read back; one capped build of the nine test
 //      programs there and one in OFF_TREE, which is the end of the phase;
 //   3. base, end, base again: per plugin the file of <Plugin>_StateFingerprint and tools/gen-screenshots.js, each behind
@@ -130,6 +131,14 @@ export function runCheckout({ sha, repo = REPO, base = BASE_TREE, log }) {
   if (different.length > 0) throw new Error(`the SDK submodules of the clone and of the repository differ: ${different.join(', ')}`);
   if (!readConfig().equals(config)) throw new Error('the .git/config of this repository changed during the checkout');
   return commits;
+}
+
+/** Gives the clone the version.json of every plugin of the repository: the pictures show the version. */
+export function takeVersions({ repo = REPO, base = BASE_TREE } = {}) {
+  for (const { folder } of PLUGINS) {
+    const file = `plugins/${folder}/version.json`;
+    fs.copyFileSync(`${repo}/${file}`, `${base}/${file}`);
+  }
 }
 
 // ---- preconditions ----------------------------------------------------------------------------------------------------
@@ -450,6 +459,7 @@ function requireExit0(name, run) {
 // Steps 1 to 5; fills the record and throws the reason when the run cannot go on.
 function runSteps(record) {
   record.sdkCommits = runCheckout({ sha: record.comparisonBase, log: `${OUT}/checkout.log` });
+  takeVersions();
 
   record.configure = runLogged(CMAKE,
     offConfigureArgs(fs.readdirSync(abs(`${PHASE_TREE}/_deps`)), { source: BASE_TREE, tree: BASE_BUILD }),
