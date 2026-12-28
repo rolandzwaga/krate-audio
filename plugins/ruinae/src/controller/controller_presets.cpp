@@ -13,7 +13,6 @@
 #include "preset/ruinae_preset_config.h"
 #include "preset/preset_state_transport.h"
 #include "ui/preset_overlays.h"
-#include "ui/mod_matrix_grid.h"
 #include "ui/update_banner_view.h"
 #include "ui/zoom_control_view.h"
 #include "ui/outline_button.h"
@@ -60,6 +59,8 @@
 #include "vstgui/lib/controls/ioptionmenulistener.h"
 
 #include <cstring>
+#include <functional>
+#include <utility>
 
 namespace {
 
@@ -124,19 +125,14 @@ using Krate::Plugins::OutlineButton;
 
 class ADSRExpandButton : public OutlineButton {
 public:
-    ADSRExpandButton(const VSTGUI::CRect& size, Ruinae::Controller* controller,
-                     Ruinae::Controller::EnvelopeType envType,
+    ADSRExpandButton(const VSTGUI::CRect& size, std::function<void()> onPress,
                      const VSTGUI::CColor& frameColor)
         : OutlineButton(size, "Expand", frameColor)
-        , controller_(controller)
-        , envType_(envType) {}
+        , onPress_(std::move(onPress)) {}
 protected:
-    void onClick() override {
-        if (controller_) controller_->openAdsrExpandedOverlay(envType_);
-    }
+    void onClick() override { onPress_(); }
 private:
-    Ruinae::Controller* controller_ = nullptr;
-    Ruinae::Controller::EnvelopeType envType_;
+    std::function<void()> onPress_;
 };
 
 // The browsers of an editor window, in the order didOpen adds them.
@@ -243,7 +239,7 @@ VSTGUI::CView* Controller::createCustomView(
     // The update banner, the manual check button and the version label: the shared
     // views every Krate editor carries.
     if (auto* shared = Krate::Plugins::createSharedEditorView(
-            name, attributes, updateChecker_.get(), VERSION_STR, updateBannerView_)) {
+            name, attributes, updateChecker_.get(), VERSION_STR, windows_.banner(editor))) {
         return shared;
     }
 
@@ -252,14 +248,19 @@ VSTGUI::CView* Controller::createCustomView(
         return zoom;
     }
 
-    // ADSR Expand Buttons
+    // ADSR Expand Buttons: each opens the overlay of its own window
+    const auto expand = [this, editor](EnvelopeType env) {
+        return [this, env, ref = windows_.of(editor).ref()] {
+            if (auto* window = ref.get()) openAdsrExpandedOverlay(*window, env);
+        };
+    };
     if (std::strcmp(name, "ADSRExpandButton.Amp") == 0) {
         VSTGUI::CPoint origin(0, 0);
         VSTGUI::CPoint size(42, 14);
         attributes.getPointAttribute("origin", origin);
         attributes.getPointAttribute("size", size);
         VSTGUI::CRect rect(origin.x, origin.y, origin.x + size.x, origin.y + size.y);
-        return new ADSRExpandButton(rect, this, EnvelopeType::kAmp,
+        return new ADSRExpandButton(rect, expand(EnvelopeType::kAmp),
             VSTGUI::CColor(0x50, 0x8C, 0xC8)); // amp-env color
     }
     if (std::strcmp(name, "ADSRExpandButton.Filter") == 0) {
@@ -268,7 +269,7 @@ VSTGUI::CView* Controller::createCustomView(
         attributes.getPointAttribute("origin", origin);
         attributes.getPointAttribute("size", size);
         VSTGUI::CRect rect(origin.x, origin.y, origin.x + size.x, origin.y + size.y);
-        return new ADSRExpandButton(rect, this, EnvelopeType::kFilter,
+        return new ADSRExpandButton(rect, expand(EnvelopeType::kFilter),
             VSTGUI::CColor(0xDC, 0xAA, 0x3C)); // filter-env color
     }
     if (std::strcmp(name, "ADSRExpandButton.Mod") == 0) {
@@ -277,7 +278,7 @@ VSTGUI::CView* Controller::createCustomView(
         attributes.getPointAttribute("origin", origin);
         attributes.getPointAttribute("size", size);
         VSTGUI::CRect rect(origin.x, origin.y, origin.x + size.x, origin.y + size.y);
-        return new ADSRExpandButton(rect, this, EnvelopeType::kMod,
+        return new ADSRExpandButton(rect, expand(EnvelopeType::kMod),
             VSTGUI::CColor(0xA0, 0x5A, 0xC8)); // mod-env color
     }
 
@@ -332,7 +333,7 @@ void Controller::applyStateToParams(const ScratchStatePacks& packs, const Arpegg
     applyReverbParamsToController(packs.reverbParams_, setParam);
     applyMonoModeParamsToController(packs.monoModeParams_, setParam);
 
-    // Voice routes: cached and shown in the grid
+    // Voice routes: cached and shown in the grid of every window
     const auto routes = packs.voiceRoutes_.loadAll();
     for (size_t i = 0; i < routes.size(); ++i) {
         const auto& loaded = routes[i];
@@ -346,8 +347,8 @@ void Controller::applyStateToParams(const ScratchStatePacks& packs, const Arpegg
         route.bypass = loaded.bypass != 0;
         route.active = loaded.active != 0;
         cachedVoiceRoutes_[i] = route;
-        if (modMatrixGrid_) modMatrixGrid_->setVoiceRoute(static_cast<int>(i), route);
     }
+    windows_.forEach([this](EditorWindows::Window& window) { showVoiceRoutes(window); });
 
     // FX enable flags, the modulation effect type (StringListParameter: index / 3)
     constexpr auto relaxed = std::memory_order_relaxed;

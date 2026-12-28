@@ -279,6 +279,8 @@ Steinberg::tresult PLUGIN_API Controller::initialize(FUnknown* context) {
     // Update checker
     updateChecker_ = std::make_unique<Krate::Plugins::UpdateChecker>(makeRuinaeUpdateConfig());
 
+    configureWindows();
+
     return Steinberg::kResultTrue;
 }
 
@@ -304,10 +306,8 @@ void Controller::createPresetManager(std::filesystem::path userDirOverride,
 }
 
 Steinberg::tresult PLUGIN_API Controller::terminate() {
-    playbackPollTimer_ = nullptr;
-    trailTimer_ = nullptr;
     // An editor the host has not closed yet keeps its views; stop caching them.
-    viewRegistry_.clear();
+    windows_.terminate();
     // updateChecker_ and presetManager_ stay until the destructor: an editor a host has not
     // closed yet still polls the checker (update banner, Check for Updates button) and its
     // preset browsers and save dialog hold the manager, and that editor holds a reference
@@ -357,7 +357,7 @@ Steinberg::tresult Controller::applyComponentState(Steinberg::IBStream* state, b
     }
 
     bulkParamLoad_ = true;
-    FrameInvalidationGuard frameGuard(activeEditor_);
+    const auto hidden = windows_.hideFrames();
     applyStateToParams(*packs, *arp, arpOnly);
     bulkParamLoad_ = false;
     syncAllViews();
@@ -451,10 +451,8 @@ Steinberg::tresult PLUGIN_API Controller::notify(Steinberg::Vst::IMessage* messa
                 route.active = (ptr[13] != 0);
 
                 cachedVoiceRoutes_[static_cast<size_t>(i)] = route;
-                if (modMatrixGrid_ && !suppressVoiceRouteSync_) {
-                    modMatrixGrid_->setVoiceRoute(i, route);
-                }
             }
+            windows_.forEach([this](EditorWindows::Window& window) { showVoiceRoutes(window); });
         }
 
         return Steinberg::kResultOk;
@@ -467,102 +465,104 @@ Steinberg::tresult PLUGIN_API Controller::notify(Steinberg::Vst::IMessage* messa
 // VST3EditorDelegate
 // ==============================================================================
 
-void Controller::didOpen(VSTGUI::VST3Editor* editor) {
-    activeEditor_ = editor;
+void Controller::didOpen(VSTGUI::VST3Editor* editor) { windows_.didOpen(editor); }
 
-    // Create a unified UI poll timer (~30fps) for all processor→UI feedback.
-    if (!playbackPollTimer_) {
-        playbackPollTimer_ = VSTGUI::makeOwned<VSTGUI::CVSTGUITimer>(
-            [this](VSTGUI::CVSTGUITimer*) { pollProcessorDisplays(); }, 33); // ~30fps
+void Controller::willClose(VSTGUI::VST3Editor* editor) { windows_.willClose(editor); }
 
-        trailTimer_ = playbackPollTimer_;
-    }
+void Controller::configureWindows() {
+    // Field by field: GCC may report the hooks that a braced list leaves out.
+    EditorWindows::Hooks hooks;
+    // A skip published before the window was made is not a new one (R-069)
+    hooks.created = [this](EditorWindows::Window& window) { window->arp.lastSkipCodes = readArpSkipCodes(); };
+    hooks.firstOpen = [this] { sendEditorState(true); };
+    hooks.opened = [this](EditorWindows::Window& window) { windowOpened(window); };
+    // VSTGUI sends the grid no mouse up and no cancel when its window closes in the middle of a drag
+    hooks.closing = [this](EditorWindows::Window& window) { endGridGesture(window); };
+    hooks.lastClose = [this] {
+        wasTransportPlaying_ = false;
+        clipboard_.clear();
+        sendEditorState(false);
+    };
+    hooks.tickIntervalMs = 33;  // ~30fps
+    hooks.tick = [this] { pollProcessorDisplays(); };
+    windows_.configure(std::move(hooks));
+}
 
-    // Reset trail states on editor open
-    for (auto& ts : laneTrailStates_) ts.clear();
-    lastPolledSteps_.fill(-1);
-    // A skip published before the editor opened is not a new one (R-069)
-    for (int lane = 0; lane < kArpLaneCount; ++lane)
-        lastSkipCodes_[static_cast<size_t>(lane)] = readArpSkipCode(lane);
+void Controller::sendEditorState(bool open) {
+    auto msg = Steinberg::owned(allocateMessage());
+    if (!msg) return;
+    msg->setMessageID("EditorState");
+    auto* attrs = msg->getAttributes();
+    if (!attrs) return;
+    attrs->setInt("open", open ? 1 : 0);
+    sendMessage(msg);
+}
 
-    // Notify processor that editor is open (FR-012)
-    {
-        auto msg = Steinberg::owned(allocateMessage());
-        if (msg) {
-            msg->setMessageID("EditorState");
-            auto* attrs = msg->getAttributes();
-            if (attrs) {
-                attrs->setInt("open", 1);
-                sendMessage(msg);
-            }
-        }
-    }
-
-    // Create preset browser and save dialog overlay views
-    if (presetManager_) {
-        auto* frame = editor->getFrame();
-        if (frame) {
+void Controller::windowOpened(EditorWindows::Window& window) {
+    if (auto* frame = window.frame()) {
+        // Create preset browser and save dialog overlay views
+        if (presetManager_) {
             // In the order of kSynthBrowser and kArpBrowser (controller_presets.cpp).
             Krate::Plugins::addPresetBrowser(*frame, *presetManager_, getRuinaeTabLabels());
             Krate::Plugins::addPresetBrowser(*frame, *presetManager_, getRuinaeArpTabLabels());
             Krate::Plugins::addSavePresetDialog(
                 *frame, *presetManager_, {"Pads", "Leads", "Bass", "Textures", "Rhythmic", "Experimental"});
         }
-    }
 
-    // Create ADSR expanded overlay (single shared overlay for all 3 envelopes)
-    {
-        auto* frame = editor->getFrame();
-        if (frame && !adsrExpandedOverlay_) {
-            const auto frameSize = Krate::Plugins::frameDesignRect(*frame);
-            adsrExpandedOverlay_ = new Krate::Plugins::ADSRExpandedOverlayView(frameSize);
-
-            // Wire the expanded display's callbacks
-            auto* expandedDisplay = adsrExpandedOverlay_->getDisplay();
-            if (expandedDisplay) {
-                expandedDisplay->setParameterCallback(
-                    [this](uint32_t paramId, float normalizedValue) {
-                        setParamNormalized(paramId, static_cast<double>(normalizedValue));
-                        performEdit(paramId, static_cast<double>(normalizedValue));
-                    });
-                expandedDisplay->setBeginEditCallback(
-                    [this](uint32_t paramId) { beginEdit(paramId); });
-                expandedDisplay->setEndEditCallback(
-                    [this](uint32_t paramId) { endEdit(paramId); });
-            }
-
-            adsrExpandedOverlay_->setCloseCallback(
-                [this]() { closeAdsrExpandedOverlay(); });
-
-            frame->addView(adsrExpandedOverlay_);
+        // Create ADSR expanded overlay (one per window, shared by its 3 envelopes)
+        auto* overlay = new Krate::Plugins::ADSRExpandedOverlayView(Krate::Plugins::frameDesignRect(*frame));
+        if (auto* expandedDisplay = overlay->getDisplay()) {
+            expandedDisplay->setParameterCallback(
+                [this](uint32_t paramId, float normalizedValue) {
+                    setParamNormalized(paramId, static_cast<double>(normalizedValue));
+                    performEdit(paramId, static_cast<double>(normalizedValue));
+                });
+            expandedDisplay->setBeginEditCallback(
+                [this](uint32_t paramId) { beginEdit(paramId); });
+            expandedDisplay->setEndEditCallback(
+                [this](uint32_t paramId) { endEdit(paramId); });
         }
+        window->overlay.adsrExpandedOverlay = overlay;
+        frame->addView(overlay);
     }
 
-    // Start update check and banner polling
+    // Start update check
     if (updateChecker_) {
         updateChecker_->checkForUpdate(false);
-    }
-    if (updateBannerView_) {
-        updateBannerView_->startPolling();
     }
 }
 
 void Controller::pollProcessorDisplays() {
     // Everything here comes from the processor's display-data output parameters
     // (R-005): values the host delivered to this controller, never the processor's memory.
+    // 081-interaction-polish US1: Detect transport stop and clear trails
+    const bool playing = getParamNormalized(kTransportPlayingId) >= 0.5;
+    const bool stopped = wasTransportPlaying_ && !playing;
+    wasTransportPlaying_ = playing;
+
+    windows_.forEach([this, stopped](EditorWindows::Window& window) {
+        showProcessorDisplays(window);
+        if (stopped) clearLaneTrails(window->arp);
+    });
+
+    pollArpLanePlayheads();
+}
+
+void Controller::showProcessorDisplays(EditorWindows::Window& window) {
+    const EditorViews& views = window.views;
     const auto norm = [this](Steinberg::Vst::ParamID id) { return getParamNormalized(id); };
     const bool playing = norm(kTransportPlayingId) >= 0.5;
 
     // Trance gate step indicator
-    if (stepPatternEditor_) {
+    if (views.arp.stepPatternEditor) {
         const long encodedStep = std::lround(norm(kTranceGatePlaybackStepId) * kTranceGateDisplayStepScale);
-        stepPatternEditor_->setPlaybackStep(static_cast<int>(encodedStep) - 1);
-        stepPatternEditor_->setPlaying(playing);
+        views.arp.stepPatternEditor->setPlaybackStep(static_cast<int>(encodedStep) - 1);
+        views.arp.stepPatternEditor->setPlaying(playing);
     }
 
     // Morph pad modulation animation
-    if (xyMorphPad_ && morphPadFollowsProcessor_ && !xyMorphPad_->isDragging()) {
-        xyMorphPad_->setMorphPosition(static_cast<float>(norm(kMorphPadModXId)),
+    if (views.synth.xyMorphPad && morphPadFollowsProcessor_ && !views.synth.xyMorphPad->isDragging()) {
+        views.synth.xyMorphPad->setMorphPosition(static_cast<float>(norm(kMorphPadModXId)),
                                       static_cast<float>(norm(kMorphPadModYId)));
     }
 
@@ -588,31 +588,41 @@ void Controller::pollProcessorDisplays() {
             break;
         }
     };
-    pushEnvType(ampEnvDisplay_, EnvelopeType::kAmp);
-    pushEnvType(filterEnvDisplay_, EnvelopeType::kFilter);
-    pushEnvType(modEnvDisplay_, EnvelopeType::kMod);
-    if (adsrExpandedOverlay_ && adsrExpandedOverlay_->isOpen())
-        pushEnvType(adsrExpandedOverlay_->getDisplay(), adsrExpandedEnv_);
+    pushEnvType(views.synth.ampEnvDisplay, EnvelopeType::kAmp);
+    pushEnvType(views.synth.filterEnvDisplay, EnvelopeType::kFilter);
+    pushEnvType(views.synth.modEnvDisplay, EnvelopeType::kMod);
+    if (views.overlay.adsrExpandedOverlay && views.overlay.adsrExpandedOverlay->isOpen())
+        pushEnvType(views.overlay.adsrExpandedOverlay->getDisplay(), views.overlay.envelope);
+}
 
-    // 081-interaction-polish US1: Detect transport stop and clear trails
-    if (wasTransportPlaying_ && !playing) {
-        for (auto& ts : laneTrailStates_) ts.clear();
-        lastPolledSteps_.fill(-1);
-        if (velocityLane_) velocityLane_->clearOverlays();
-        if (gateLane_) gateLane_->clearOverlays();
-        if (pitchLane_) pitchLane_->clearOverlays();
-        if (ratchetLane_) ratchetLane_->clearOverlays();
-        if (modifierLane_) modifierLane_->clearOverlays();
-        if (conditionLane_) conditionLane_->clearOverlays();
-        if (chordLane_) chordLane_->clearOverlays();
-        if (inversionLane_) inversionLane_->clearOverlays();
-    }
-    wasTransportPlaying_ = playing;
-
-    pollArpLanePlayheads();
+void Controller::clearLaneTrails(ArpViews& arp) {
+    for (auto& ts : arp.laneTrailStates) ts.clear();
+    arp.lastPolledSteps.fill(-1);
+    if (arp.velocityLane) arp.velocityLane->clearOverlays();
+    if (arp.gateLane) arp.gateLane->clearOverlays();
+    if (arp.pitchLane) arp.pitchLane->clearOverlays();
+    if (arp.ratchetLane) arp.ratchetLane->clearOverlays();
+    if (arp.modifierLane) arp.modifierLane->clearOverlays();
+    if (arp.conditionLane) arp.conditionLane->clearOverlays();
+    if (arp.chordLane) arp.chordLane->clearOverlays();
+    if (arp.inversionLane) arp.inversionLane->clearOverlays();
 }
 
 void Controller::pollArpLanePlayheads() {
+    // Read once, for every window
+    const ArpViews::SkipCodes skipCodes = readArpSkipCodes();
+    windows_.forEach([this, &skipCodes](EditorWindows::Window& window) { showArpPlayheads(window, skipCodes); });
+}
+
+ArpViews::SkipCodes Controller::readArpSkipCodes() {
+    ArpViews::SkipCodes codes{};
+    for (int lane = 0; lane < kArpLaneCount; ++lane)
+        codes[static_cast<size_t>(lane)] = readArpSkipCode(lane);
+    return codes;
+}
+
+void Controller::showArpPlayheads(EditorWindows::Window& window, const ArpViews::SkipCodes& skipCodes) {
+    ArpViews& arp = window->arp;
     // The processor writes the playhead parameters (a step index, or the 1.0 sentinel when the
     // arp is off), so the lanes follow the parameters, not the host's transport flag: a host
     // without transport still runs the arp, and a stopped transport leaves the sentinel or the
@@ -629,225 +639,203 @@ void Controller::pollArpLanePlayheads() {
         long rawStep = std::lround(normalized * kMaxArpStepsL);
         int32_t step = rawStep >= kMaxArpStepsL ? -1 : static_cast<int32_t>(rawStep);
 
-        if (step != lastPolledSteps_[static_cast<size_t>(laneIdx)]) {
-            lastPolledSteps_[static_cast<size_t>(laneIdx)] = step;
+        if (step != arp.lastPolledSteps[static_cast<size_t>(laneIdx)]) {
+            arp.lastPolledSteps[static_cast<size_t>(laneIdx)] = step;
             if (step >= 0) {
-                laneTrailStates_[static_cast<size_t>(laneIdx)].advance(step);
+                arp.laneTrailStates[static_cast<size_t>(laneIdx)].advance(step);
             }
         }
 
-        laneTrailStates_[static_cast<size_t>(laneIdx)].clearPassedSkips();
+        arp.laneTrailStates[static_cast<size_t>(laneIdx)].clearPassedSkips();
 
-        auto& ts = laneTrailStates_[static_cast<size_t>(laneIdx)];
+        auto& ts = arp.laneTrailStates[static_cast<size_t>(laneIdx)];
         lane->setTrailSteps(ts.steps, Krate::Plugins::PlayheadTrailState::kTrailAlphas);
         lane->setPlayheadStep(step);
     };
 
-    pollLanePlayhead(velocityLane_, kArpVelocityPlayheadId, 0);
-    pollLanePlayhead(gateLane_, kArpGatePlayheadId, 1);
-    pollLanePlayhead(pitchLane_, kArpPitchPlayheadId, 2);
-    pollLanePlayhead(ratchetLane_, kArpRatchetPlayheadId, 3);
-    pollLanePlayhead(modifierLane_, kArpModifierPlayheadId, 4);
-    pollLanePlayhead(conditionLane_, kArpConditionPlayheadId, 5);
-    pollLanePlayhead(chordLane_, kArpChordPlayheadId, 6);
-    pollLanePlayhead(inversionLane_, kArpInversionPlayheadId, 7);
+    pollLanePlayhead(arp.velocityLane, kArpVelocityPlayheadId, 0);
+    pollLanePlayhead(arp.gateLane, kArpGatePlayheadId, 1);
+    pollLanePlayhead(arp.pitchLane, kArpPitchPlayheadId, 2);
+    pollLanePlayhead(arp.ratchetLane, kArpRatchetPlayheadId, 3);
+    pollLanePlayhead(arp.modifierLane, kArpModifierPlayheadId, 4);
+    pollLanePlayhead(arp.conditionLane, kArpConditionPlayheadId, 5);
+    pollLanePlayhead(arp.chordLane, kArpChordPlayheadId, 6);
+    pollLanePlayhead(arp.inversionLane, kArpInversionPlayheadId, 7);
 
     // Skip highlights (R-069): each lane's own skipped step, published as an output
     // parameter; a changed code is a new skip.
     for (int lane = 0; lane < kArpLaneCount; ++lane) {
-        const long code = readArpSkipCode(lane);
-        auto& last = lastSkipCodes_[static_cast<size_t>(lane)];
+        const long code = skipCodes[static_cast<size_t>(lane)];
+        auto& last = arp.lastSkipCodes[static_cast<size_t>(lane)];
         if (code == last) continue;
         last = code;
-        if (code > 0) handleArpSkipEvent(lane, static_cast<int>((code - 1) % 33));
+        if (code > 0) handleArpSkipEvent(window, lane, static_cast<int>((code - 1) % 33));
     }
 }
 
 std::vector<std::pair<const char*, VSTGUI::CView*>> Controller::cachedViewPointerInventoryForTest() const {
     std::vector<std::pair<const char*, VSTGUI::CView*>> out;
     auto add = [&out](const char* name, VSTGUI::CView* view) { out.emplace_back(name, view); };
-    add("stepPatternEditor_", stepPatternEditor_);
-    add("presetDropdown_", presetDropdown_);
-    add("xyMorphPad_", xyMorphPad_);
-    add("modMatrixGrid_", modMatrixGrid_);
+    // Every name stays when no window is open; the pointers are null then.
+    const EditorViews none;
+    const EditorViews* const newest = windows_.newest();
+    const EditorViews& views = newest != nullptr ? *newest : none;
+    add("stepPatternEditor_", views.arp.stepPatternEditor);
+    add("presetDropdown_", views.arp.presetDropdown);
+    add("xyMorphPad_", views.synth.xyMorphPad);
+    add("modMatrixGrid_", views.mod.modMatrixGrid);
     static constexpr std::array<const char*, 7> kRingNames{
         "ringIndicators_[0]", "ringIndicators_[1]", "ringIndicators_[2]", "ringIndicators_[3]",
         "ringIndicators_[4]", "ringIndicators_[5]", "ringIndicators_[6]"};
-    for (size_t i = 0; i < ringIndicators_.size(); ++i) add(kRingNames[i], ringIndicators_[i]);
-    add("ampEnvDisplay_", ampEnvDisplay_);
-    add("filterEnvDisplay_", filterEnvDisplay_);
-    add("modEnvDisplay_", modEnvDisplay_);
-    add("euclideanControlsGroup_", euclideanControlsGroup_);
-    add("euclideanDotDisplay_", euclideanDotDisplay_);
-    add("lfo1RateGroup_", lfo1RateGroup_);
-    add("lfo2RateGroup_", lfo2RateGroup_);
-    add("lfo1NoteValueGroup_", lfo1NoteValueGroup_);
-    add("lfo2NoteValueGroup_", lfo2NoteValueGroup_);
-    add("lfo1WaveformDisplay_", lfo1WaveformDisplay_);
-    add("lfo2WaveformDisplay_", lfo2WaveformDisplay_);
-    add("chaosModDisplay_", chaosModDisplay_);
-    add("runglerDisplay_", runglerDisplay_);
-    add("sampleHoldDisplay_", sampleHoldDisplay_);
-    add("randomModDisplay_", randomModDisplay_);
-    add("sidechainIndicatorEnvFollower_", sidechainIndicatorEnvFollower_);
-    add("sidechainIndicatorPitchFollower_", sidechainIndicatorPitchFollower_);
-    add("sidechainIndicatorTransient_", sidechainIndicatorTransient_);
-    add("chaosRateGroup_", chaosRateGroup_);
-    add("chaosNoteValueGroup_", chaosNoteValueGroup_);
-    add("shRateGroup_", shRateGroup_);
-    add("shNoteValueGroup_", shNoteValueGroup_);
-    add("randomRateGroup_", randomRateGroup_);
-    add("randomNoteValueGroup_", randomNoteValueGroup_);
-    add("delayTimeGroup_", delayTimeGroup_);
-    add("delayNoteValueGroup_", delayNoteValueGroup_);
-    add("phaserRateGroup_", phaserRateGroup_);
-    add("phaserNoteValueGroup_", phaserNoteValueGroup_);
-    add("noModulationGroup_", noModulationGroup_);
-    add("phaserControlsGroup_", phaserControlsGroup_);
-    add("flangerControlsGroup_", flangerControlsGroup_);
-    add("chorusControlsGroup_", chorusControlsGroup_);
-    add("flangerRateGroup_", flangerRateGroup_);
-    add("flangerNoteValueGroup_", flangerNoteValueGroup_);
-    add("chorusRateGroup_", chorusRateGroup_);
-    add("chorusNoteValueGroup_", chorusNoteValueGroup_);
-    add("tranceGateRateGroup_", tranceGateRateGroup_);
-    add("tranceGateNoteValueGroup_", tranceGateNoteValueGroup_);
-    add("arpRateGroup_", arpRateGroup_);
-    add("arpNoteValueGroup_", arpNoteValueGroup_);
-    add("arpLaneContainer_", arpLaneContainer_);
-    add("velocityLane_", velocityLane_);
-    add("gateLane_", gateLane_);
-    add("pitchLane_", pitchLane_);
-    add("ratchetLane_", ratchetLane_);
-    add("modifierLane_", modifierLane_);
-    add("conditionLane_", conditionLane_);
-    add("chordLane_", chordLane_);
-    add("inversionLane_", inversionLane_);
-    add("polyGroup_", polyGroup_);
-    add("monoGroup_", monoGroup_);
+    for (size_t i = 0; i < views.synth.ringIndicators.size(); ++i) add(kRingNames[i], views.synth.ringIndicators[i]);
+    add("ampEnvDisplay_", views.synth.ampEnvDisplay);
+    add("filterEnvDisplay_", views.synth.filterEnvDisplay);
+    add("modEnvDisplay_", views.synth.modEnvDisplay);
+    add("euclideanControlsGroup_", views.arp.euclideanControlsGroup);
+    add("euclideanDotDisplay_", views.arp.euclideanDotDisplay);
+    add("lfo1RateGroup_", views.mod.lfo1RateGroup);
+    add("lfo2RateGroup_", views.mod.lfo2RateGroup);
+    add("lfo1NoteValueGroup_", views.mod.lfo1NoteValueGroup);
+    add("lfo2NoteValueGroup_", views.mod.lfo2NoteValueGroup);
+    add("lfo1WaveformDisplay_", views.mod.lfo1WaveformDisplay);
+    add("lfo2WaveformDisplay_", views.mod.lfo2WaveformDisplay);
+    add("chaosModDisplay_", views.mod.chaosModDisplay);
+    add("runglerDisplay_", views.mod.runglerDisplay);
+    add("sampleHoldDisplay_", views.mod.sampleHoldDisplay);
+    add("randomModDisplay_", views.mod.randomModDisplay);
+    add("sidechainIndicatorEnvFollower_", views.mod.sidechainIndicatorEnvFollower);
+    add("sidechainIndicatorPitchFollower_", views.mod.sidechainIndicatorPitchFollower);
+    add("sidechainIndicatorTransient_", views.mod.sidechainIndicatorTransient);
+    add("chaosRateGroup_", views.mod.chaosRateGroup);
+    add("chaosNoteValueGroup_", views.mod.chaosNoteValueGroup);
+    add("shRateGroup_", views.mod.shRateGroup);
+    add("shNoteValueGroup_", views.mod.shNoteValueGroup);
+    add("randomRateGroup_", views.mod.randomRateGroup);
+    add("randomNoteValueGroup_", views.mod.randomNoteValueGroup);
+    add("delayTimeGroup_", views.fx.delayTimeGroup);
+    add("delayNoteValueGroup_", views.fx.delayNoteValueGroup);
+    add("phaserRateGroup_", views.fx.phaserRateGroup);
+    add("phaserNoteValueGroup_", views.fx.phaserNoteValueGroup);
+    add("noModulationGroup_", views.fx.noModulationGroup);
+    add("phaserControlsGroup_", views.fx.phaserControlsGroup);
+    add("flangerControlsGroup_", views.fx.flangerControlsGroup);
+    add("chorusControlsGroup_", views.fx.chorusControlsGroup);
+    add("flangerRateGroup_", views.fx.flangerRateGroup);
+    add("flangerNoteValueGroup_", views.fx.flangerNoteValueGroup);
+    add("chorusRateGroup_", views.fx.chorusRateGroup);
+    add("chorusNoteValueGroup_", views.fx.chorusNoteValueGroup);
+    add("tranceGateRateGroup_", views.arp.tranceGateRateGroup);
+    add("tranceGateNoteValueGroup_", views.arp.tranceGateNoteValueGroup);
+    add("arpRateGroup_", views.arp.arpRateGroup);
+    add("arpNoteValueGroup_", views.arp.arpNoteValueGroup);
+    add("arpLaneContainer_", views.arp.arpLaneContainer);
+    add("velocityLane_", views.arp.velocityLane);
+    add("gateLane_", views.arp.gateLane);
+    add("pitchLane_", views.arp.pitchLane);
+    add("ratchetLane_", views.arp.ratchetLane);
+    add("modifierLane_", views.arp.modifierLane);
+    add("conditionLane_", views.arp.conditionLane);
+    add("chordLane_", views.arp.chordLane);
+    add("inversionLane_", views.arp.inversionLane);
+    add("polyGroup_", views.synth.polyGroup);
+    add("monoGroup_", views.synth.monoGroup);
     static constexpr std::array<const char*, 4> kHarmonizerRowNames{
         "harmonizerVoiceRows_[0]", "harmonizerVoiceRows_[1]", "harmonizerVoiceRows_[2]",
         "harmonizerVoiceRows_[3]"};
-    for (size_t i = 0; i < harmonizerVoiceRows_.size(); ++i)
-        add(kHarmonizerRowNames[i], harmonizerVoiceRows_[i]);
-    add("oscAPWKnob_", oscAPWKnob_);
-    add("oscBPWKnob_", oscBPWKnob_);
-    add("spectralCurveDropdown_", spectralCurveDropdown_);
-    add("spectralBitsGroup_", spectralBitsGroup_);
-    add("settingsDrawer_", settingsDrawer_);
-    add("settingsOverlay_", settingsOverlay_);
-    add("gearButton_", gearButton_);
-    add("arpEuclideanGroup_", arpEuclideanGroup_);
-    add("diceButton_", diceButton_);
-    add("arpRootNoteGroup_", arpRootNoteGroup_);
-    add("arpQuantizeInputGroup_", arpQuantizeInputGroup_);
-    add("adsrExpandedOverlay_", adsrExpandedOverlay_);
-    add("updateBannerView_", updateBannerView_);
+    for (size_t i = 0; i < views.fx.harmonizerVoiceRows.size(); ++i)
+        add(kHarmonizerRowNames[i], views.fx.harmonizerVoiceRows[i]);
+    add("oscAPWKnob_", views.synth.oscAPWKnob);
+    add("oscBPWKnob_", views.synth.oscBPWKnob);
+    add("spectralCurveDropdown_", views.synth.spectralCurveDropdown);
+    add("spectralBitsGroup_", views.synth.spectralBitsGroup);
+    add("settingsDrawer_", views.overlay.settingsDrawer);
+    add("settingsOverlay_", views.overlay.settingsOverlay);
+    add("gearButton_", views.overlay.gearButton);
+    add("arpEuclideanGroup_", views.arp.arpEuclideanGroup);
+    add("diceButton_", views.arp.diceButton);
+    add("arpRootNoteGroup_", views.arp.arpRootNoteGroup);
+    add("arpQuantizeInputGroup_", views.arp.arpQuantizeInputGroup);
+    add("adsrExpandedOverlay_", views.overlay.adsrExpandedOverlay);
+    // The banner is in a slot of EditorWindows, so it is looked up in the frame.
+    std::vector<Krate::Plugins::UpdateBannerView*> banners;
+    const auto* const editor = windows_.newestEditor();
+    if (editor != nullptr && editor->getFrame() != nullptr)
+        editor->getFrame()->getChildViewsOfType<Krate::Plugins::UpdateBannerView>(banners, true);
+    add("updateBannerView_", banners.empty() ? nullptr : banners.front());
     return out;
 }
 
-void Controller::willClose(VSTGUI::VST3Editor* editor) {
-    if (activeEditor_ == editor) {
-        // Every view pointer verifyView() cached: the frame and its views are about to go.
-        viewRegistry_.clear();
-
-        settingsAnimTimer_ = nullptr;
-        settingsDrawerOpen_ = false;
-        settingsDrawerProgress_ = 0.0f;
-        settingsDrawerTargetOpen_ = false;
-
-        playbackPollTimer_ = nullptr;
-        trailTimer_ = nullptr;
-
-        for (auto& ts : laneTrailStates_) ts.clear();
-        lastPolledSteps_.fill(-1);
-        wasTransportPlaying_ = false;
-
-        clipboard_.clear();
-
-        adsrExpandedOverlay_ = nullptr;
-
-        // Stop update banner polling (view is owned by frame)
-        if (updateBannerView_) {
-            updateBannerView_->stopPolling();
-            updateBannerView_ = nullptr;
-        }
-
-        // Notify processor that editor is closing (FR-012)
-        {
-            auto msg = Steinberg::owned(allocateMessage());
-            if (msg) {
-                msg->setMessageID("EditorState");
-                auto* attrs = msg->getAttributes();
-                if (attrs) {
-                    attrs->setInt("open", 0);
-                    sendMessage(msg);
-                }
-            }
-        }
-
-        activeEditor_ = nullptr;
-    }
-}
-
 // ==============================================================================
-// IControlListener: Action Button Handling
+// Action Button Handling
 // ==============================================================================
 
 void Controller::valueChanged(VSTGUI::CControl* control) {
     if (!control) return;
+    if (auto* const window = windows_.windowOf(control))
+        actionControlChanged(*window, *control);
+    else
+        resetPressedDice(*control);
+}
 
-    auto tag = control->getTag();
+bool Controller::resetPressedDice(const VSTGUI::CControl& control) {
+    if (control.getTag() != static_cast<int32_t>(kArpDiceTriggerId) || control.getValue() < 0.5f) return false;
+    // VST3Editor already sent the host performEdit(1.0). Reset only the controller's
+    // own parameter; a performEdit(0.0) here would land in the same block and cancel
+    // the trigger (R-142).
+    setParamNormalized(kArpDiceTriggerId, 0.0);
+    return true;
+}
+
+void Controller::actionControlChanged(EditorWindows::Window& window, VSTGUI::CControl& control) {
+    const auto tag = control.getTag();
 
     // Toggle buttons: respond to both on/off clicks (no value guard)
     switch (tag) {
-        case kActionSettingsToggleTag:  toggleSettingsDrawer(); return;
+        case kActionSettingsToggleTag:
+            toggleSettingsDrawer(window);
+            return;
         case kActionSettingsOverlayTag:
-            if (settingsDrawerOpen_) toggleSettingsDrawer();
+            if (window->overlay.drawer.open) toggleSettingsDrawer(window);
             return;
         default: break;
     }
 
-    // Dice trigger button: VST3Editor already sent the host performEdit(1.0).
-    // Reset only the controller's own parameter; a performEdit(0.0) here would
-    // land in the same block and cancel the trigger (R-142).
-    if (tag == static_cast<int32_t>(kArpDiceTriggerId) &&
-        control->getValue() >= 0.5f) {
-        setParamNormalized(kArpDiceTriggerId, 0.0);
-        return;
-    }
+    if (resetPressedDice(control)) return;
+
+    // The rest acts on the step editor beside the control
+    const EditorViews& views = window.views;
 
     // Pattern preset dropdown
-    if (control == presetDropdown_) {
-        if (!stepPatternEditor_) return;
-        int index = static_cast<int>(control->getValue());
+    if (&control == views.arp.presetDropdown.get()) {
+        if (!views.arp.stepPatternEditor) return;
+        int index = static_cast<int>(control.getValue());
         switch (index) {
-            case 0: stepPatternEditor_->applyPresetAll(); break;
-            case 1: stepPatternEditor_->applyPresetOff(); break;
-            case 2: stepPatternEditor_->applyPresetAlternate(); break;
-            case 3: stepPatternEditor_->applyPresetRampUp(); break;
-            case 4: stepPatternEditor_->applyPresetRampDown(); break;
-            case 5: stepPatternEditor_->applyPresetRandom(); break;
+            case 0: views.arp.stepPatternEditor->applyPresetAll(); break;
+            case 1: views.arp.stepPatternEditor->applyPresetOff(); break;
+            case 2: views.arp.stepPatternEditor->applyPresetAlternate(); break;
+            case 3: views.arp.stepPatternEditor->applyPresetRampUp(); break;
+            case 4: views.arp.stepPatternEditor->applyPresetRampDown(); break;
+            case 5: views.arp.stepPatternEditor->applyPresetRandom(); break;
             default: break;
         }
         return;
     }
 
     // Momentary buttons: only respond to press (value > 0.5), not release
-    if (control->getValue() < 0.5f) return;
+    if (control.getValue() < 0.5f) return;
 
     switch (tag) {
         case kActionTransformInvertTag:
-            if (stepPatternEditor_) stepPatternEditor_->applyTransformInvert();
+            if (views.arp.stepPatternEditor) views.arp.stepPatternEditor->applyTransformInvert();
             break;
         case kActionTransformShiftRightTag:
-            if (stepPatternEditor_) stepPatternEditor_->applyTransformShiftRight();
+            if (views.arp.stepPatternEditor) views.arp.stepPatternEditor->applyTransformShiftRight();
             break;
         case kActionTransformShiftLeftTag:
-            if (stepPatternEditor_) stepPatternEditor_->applyTransformShiftLeft();
+            if (views.arp.stepPatternEditor) views.arp.stepPatternEditor->applyTransformShiftLeft();
             break;
         case kActionEuclideanRegenTag:
-            if (stepPatternEditor_) stepPatternEditor_->regenerateEuclidean();
+            if (views.arp.stepPatternEditor) views.arp.stepPatternEditor->regenerateEuclidean();
             break;
 
         default:
@@ -877,13 +865,15 @@ void Controller::updateSidechainIndicator(VSTGUI::CView* indicator) const {
 // ADSR Expanded Overlay
 // ==============================================================================
 
-void Controller::openAdsrExpandedOverlay(EnvelopeType env) {
-    if (!adsrExpandedOverlay_)
+void Controller::openAdsrExpandedOverlay(EditorWindows::Window& window, EnvelopeType env) {
+    auto* const overlay = window->overlay.adsrExpandedOverlay.get();
+    if (!overlay)
         return;
 
-    expandedEnvType_ = env;
+    // From now on parameter changes and the tick show this envelope in the expanded display
+    window->overlay.envelope = env;
 
-    auto* display = adsrExpandedOverlay_->getDisplay();
+    auto* display = overlay->getDisplay();
     if (!display)
         return;
 
@@ -895,8 +885,8 @@ void Controller::openAdsrExpandedOverlay(EnvelopeType env) {
 
     switch (env) {
     case EnvelopeType::kAmp:
-        adsrExpandedOverlay_->setTitle("AMP Envelope");
-        adsrExpandedOverlay_->setColors(
+        overlay->setTitle("AMP Envelope");
+        overlay->setColors(
             VSTGUI::CColor(0x50, 0x8C, 0xC8),       // amp-env stroke
             VSTGUI::CColor(0x50, 0x8C, 0xC8, 0x40),  // amp-env fill
             VSTGUI::CColor(0x50, 0x8C, 0xC8));        // amp-env control-point
@@ -906,8 +896,8 @@ void Controller::openAdsrExpandedOverlay(EnvelopeType env) {
         bezierBaseId = kAmpEnvBezierAttackCp1XId;
         break;
     case EnvelopeType::kFilter:
-        adsrExpandedOverlay_->setTitle("FILTER Envelope");
-        adsrExpandedOverlay_->setColors(
+        overlay->setTitle("FILTER Envelope");
+        overlay->setColors(
             VSTGUI::CColor(0xDC, 0xAA, 0x3C),       // filter-env stroke
             VSTGUI::CColor(0xDC, 0xAA, 0x3C, 0x40),  // filter-env fill
             VSTGUI::CColor(0xDC, 0xAA, 0x3C));        // filter-env control-point
@@ -917,8 +907,8 @@ void Controller::openAdsrExpandedOverlay(EnvelopeType env) {
         bezierBaseId = kFilterEnvBezierAttackCp1XId;
         break;
     case EnvelopeType::kMod:
-        adsrExpandedOverlay_->setTitle("MOD Envelope");
-        adsrExpandedOverlay_->setColors(
+        overlay->setTitle("MOD Envelope");
+        overlay->setColors(
             VSTGUI::CColor(0xA0, 0x5A, 0xC8),       // mod-env stroke
             VSTGUI::CColor(0xA0, 0x5A, 0xC8, 0x40),  // mod-env fill
             VSTGUI::CColor(0xA0, 0x5A, 0xC8));        // mod-env control-point
@@ -938,15 +928,7 @@ void Controller::openAdsrExpandedOverlay(EnvelopeType env) {
     // Sync current parameter values
     syncAdsrDisplay(display, adsrBaseId, curveBaseId, bezierEnabledId, bezierBaseId);
 
-    // The poll timer feeds this envelope's playback state to the expanded display
-    adsrExpandedEnv_ = env;
-
-    adsrExpandedOverlay_->open();
-}
-
-void Controller::closeAdsrExpandedOverlay() {
-    if (adsrExpandedOverlay_ && adsrExpandedOverlay_->isOpen())
-        adsrExpandedOverlay_->close();
+    overlay->open();
 }
 
 } // namespace Ruinae

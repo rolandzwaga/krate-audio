@@ -2,7 +2,8 @@
 // Controller: View Sync (setParamNormalized, syncAllViews)
 // ==============================================================================
 // Extracted from controller.cpp - handles incremental per-param view updates
-// (setParamNormalized) and batch sync after preset loads (syncAllViews).
+// (setParamNormalized) and batch sync after preset loads (syncAllViews), each
+// for every editor window.
 // ==============================================================================
 
 #include "controller.h"
@@ -48,7 +49,7 @@
 namespace Ruinae {
 
 // ==============================================================================
-// setParamNormalized: Incremental per-param view updates
+// setParamNormalized: Incremental per-param view updates, in every editor window
 // ==============================================================================
 
 Steinberg::tresult PLUGIN_API Controller::setParamNormalized(
@@ -58,8 +59,8 @@ Steinberg::tresult PLUGIN_API Controller::setParamNormalized(
     auto result = EditControllerEx1::setParamNormalized(tag, value);
 
     // No pointer clearing here: the base call above can already have switched a
-    // template (the incoming views are cached by now), and the cached view
-    // pointers clear themselves when their views are destroyed (viewRegistry_).
+    // template (the incoming views are cached by now), and a slot empties itself
+    // when its view is destroyed (view_slot.h).
 
     // The processor publishes the modulated morph position (R-005): from now on
     // the poll timer, not the Mixer Position / Tilt parameters, moves the pad.
@@ -71,147 +72,159 @@ Steinberg::tresult PLUGIN_API Controller::setParamNormalized(
     if (bulkParamLoad_)
         return result;
 
+    if (tag == kSidechainActiveId)
+        sidechainActive_ = value >= 0.5;
+
+    windows_.forEach([this, tag, value](EditorWindows::Window& window) { showParameter(window, tag, value); });
+
+    return result;
+}
+
+void Controller::showParameter(EditorWindows::Window& window, Steinberg::Vst::ParamID tag,
+                               Steinberg::Vst::ParamValue value) {
+    EditorViews& views = window.views;
+
     // Push trance gate parameter changes to StepPatternEditor
-    if (stepPatternEditor_) {
+    if (views.arp.stepPatternEditor) {
         if (tag >= kTranceGateStepLevel0Id && tag <= kTranceGateStepLevel31Id) {
             int stepIndex = static_cast<int>(tag - kTranceGateStepLevel0Id);
-            stepPatternEditor_->setStepLevel(stepIndex, static_cast<float>(value));
+            views.arp.stepPatternEditor->setStepLevel(stepIndex, static_cast<float>(value));
         } else if (tag == kTranceGateNumStepsId) {
             int steps = std::clamp(
                 static_cast<int>(2.0 + std::round(value * 30.0)), 2, 32);
-            stepPatternEditor_->setNumSteps(steps);
+            views.arp.stepPatternEditor->setNumSteps(steps);
         } else if (tag == kTranceGateEuclideanEnabledId) {
-            stepPatternEditor_->setEuclideanEnabled(value >= 0.5);
-            if (euclideanControlsGroup_)
-                euclideanControlsGroup_->setVisible(value >= 0.5);
+            views.arp.stepPatternEditor->setEuclideanEnabled(value >= 0.5);
+            if (views.arp.euclideanControlsGroup)
+                views.arp.euclideanControlsGroup->setVisible(value >= 0.5);
         } else if (tag == kTranceGateEuclideanHitsId) {
             int hits = std::clamp(
                 static_cast<int>(std::round(value * 32.0)), 0, 32);
-            stepPatternEditor_->setEuclideanHits(hits);
+            views.arp.stepPatternEditor->setEuclideanHits(hits);
         } else if (tag == kTranceGateEuclideanRotationId) {
             int rot = std::clamp(
                 static_cast<int>(std::round(value * 31.0)), 0, 31);
-            stepPatternEditor_->setEuclideanRotation(rot);
+            views.arp.stepPatternEditor->setEuclideanRotation(rot);
         } else if (tag == kTranceGatePhaseOffsetId) {
-            stepPatternEditor_->setPhaseOffset(static_cast<float>(value));
+            views.arp.stepPatternEditor->setPhaseOffset(static_cast<float>(value));
         }
     }
 
     // Push velocity lane parameter changes to ArpLaneEditor (079-layout-framework)
-    if (velocityLane_) {
+    if (views.arp.velocityLane) {
         if (tag >= kArpVelocityLaneStep0Id && tag <= kArpVelocityLaneStep31Id) {
             int stepIndex = static_cast<int>(tag - kArpVelocityLaneStep0Id);
-            velocityLane_->setStepLevel(stepIndex, static_cast<float>(value));
-            velocityLane_->setDirty(true);
+            views.arp.velocityLane->setStepLevel(stepIndex, static_cast<float>(value));
+            views.arp.velocityLane->setDirty(true);
         } else if (tag == kArpVelocityLaneLengthId) {
             int steps = std::clamp(
                 static_cast<int>(1.0 + std::round(value * 31.0)), 1, 32);
-            velocityLane_->setNumSteps(steps);
-            velocityLane_->setDirty(true);
+            views.arp.velocityLane->setNumSteps(steps);
+            views.arp.velocityLane->setDirty(true);
         }
     }
 
     // Push gate lane parameter changes to ArpLaneEditor (079-layout-framework, US2)
-    if (gateLane_) {
+    if (views.arp.gateLane) {
         if (tag >= kArpGateLaneStep0Id && tag <= kArpGateLaneStep31Id) {
             int stepIndex = static_cast<int>(tag - kArpGateLaneStep0Id);
-            gateLane_->setStepLevel(stepIndex, static_cast<float>(value));
-            gateLane_->setDirty(true);
+            views.arp.gateLane->setStepLevel(stepIndex, static_cast<float>(value));
+            views.arp.gateLane->setDirty(true);
         } else if (tag == kArpGateLaneLengthId) {
             int steps = std::clamp(
                 static_cast<int>(1.0 + std::round(value * 31.0)), 1, 32);
-            gateLane_->setNumSteps(steps);
-            gateLane_->setDirty(true);
+            views.arp.gateLane->setNumSteps(steps);
+            views.arp.gateLane->setDirty(true);
         }
     }
 
     // Push pitch lane parameter changes (080-specialized-lane-types)
-    if (pitchLane_) {
+    if (views.arp.pitchLane) {
         if (tag >= kArpPitchLaneStep0Id && tag < kArpPitchLaneStep0Id + 32) {
             int stepIndex = static_cast<int>(tag - kArpPitchLaneStep0Id);
-            pitchLane_->setStepLevel(stepIndex, static_cast<float>(value));
-            pitchLane_->setDirty(true);
+            views.arp.pitchLane->setStepLevel(stepIndex, static_cast<float>(value));
+            views.arp.pitchLane->setDirty(true);
         } else if (tag == kArpPitchLaneLengthId) {
             int steps = std::clamp(
                 static_cast<int>(1.0 + std::round(value * 31.0)), 1, 32);
-            pitchLane_->setNumSteps(steps);
-            pitchLane_->setDirty(true);
+            views.arp.pitchLane->setNumSteps(steps);
+            views.arp.pitchLane->setDirty(true);
         }
     }
 
     // Push ratchet lane parameter changes (080-specialized-lane-types)
-    if (ratchetLane_) {
+    if (views.arp.ratchetLane) {
         if (tag >= kArpRatchetLaneStep0Id && tag < kArpRatchetLaneStep0Id + 32) {
             int stepIndex = static_cast<int>(tag - kArpRatchetLaneStep0Id);
-            ratchetLane_->setStepLevel(stepIndex, static_cast<float>(value));
-            ratchetLane_->setDirty(true);
+            views.arp.ratchetLane->setStepLevel(stepIndex, static_cast<float>(value));
+            views.arp.ratchetLane->setDirty(true);
         } else if (tag == kArpRatchetLaneLengthId) {
             int steps = std::clamp(
                 static_cast<int>(1.0 + std::round(value * 31.0)), 1, 32);
-            ratchetLane_->setNumSteps(steps);
-            ratchetLane_->setDirty(true);
+            views.arp.ratchetLane->setNumSteps(steps);
+            views.arp.ratchetLane->setDirty(true);
         }
     }
 
     // Push modifier lane parameter changes (080-specialized-lane-types)
-    if (modifierLane_) {
+    if (views.arp.modifierLane) {
         if (tag >= kArpModifierLaneStep0Id && tag < kArpModifierLaneStep0Id + 32) {
             int stepIndex = static_cast<int>(tag - kArpModifierLaneStep0Id);
             auto flags = static_cast<uint8_t>(
                 std::clamp(static_cast<int>(std::round(value * 255.0)), 0, 255));
-            modifierLane_->setStepFlags(stepIndex, flags);
-            modifierLane_->setDirty(true);
+            views.arp.modifierLane->setStepFlags(stepIndex, flags);
+            views.arp.modifierLane->setDirty(true);
         } else if (tag == kArpModifierLaneLengthId) {
             int steps = std::clamp(
                 static_cast<int>(1.0 + std::round(value * 31.0)), 1, 32);
-            modifierLane_->setNumSteps(steps);
-            modifierLane_->setDirty(true);
+            views.arp.modifierLane->setNumSteps(steps);
+            views.arp.modifierLane->setDirty(true);
         }
     }
 
     // Push condition lane parameter changes (080-specialized-lane-types)
-    if (conditionLane_) {
+    if (views.arp.conditionLane) {
         if (tag >= kArpConditionLaneStep0Id && tag < kArpConditionLaneStep0Id + 32) {
             int stepIndex = static_cast<int>(tag - kArpConditionLaneStep0Id);
-            conditionLane_->setStepCondition(stepIndex, conditionIndexFromNormalized(value));
-            conditionLane_->setDirty(true);
+            views.arp.conditionLane->setStepCondition(stepIndex, conditionIndexFromNormalized(value));
+            views.arp.conditionLane->setDirty(true);
         } else if (tag == kArpConditionLaneLengthId) {
             int steps = std::clamp(
                 static_cast<int>(1.0 + std::round(value * 31.0)), 1, 32);
-            conditionLane_->setNumSteps(steps);
-            conditionLane_->setDirty(true);
+            views.arp.conditionLane->setNumSteps(steps);
+            views.arp.conditionLane->setDirty(true);
         }
     }
 
     // Push chord lane parameter changes (arp-chord-lane)
-    if (chordLane_) {
+    if (views.arp.chordLane) {
         if (tag >= kArpChordLaneStep0Id && tag < kArpChordLaneStep0Id + 32) {
             int stepIndex = static_cast<int>(tag - kArpChordLaneStep0Id);
             auto chordIdx = static_cast<uint8_t>(
                 std::clamp(static_cast<int>(std::round(value * 4.0)), 0, 4));
-            chordLane_->setStepValue(stepIndex, chordIdx);
-            chordLane_->setDirty(true);
+            views.arp.chordLane->setStepValue(stepIndex, chordIdx);
+            views.arp.chordLane->setDirty(true);
         } else if (tag == kArpChordLaneLengthId) {
             int steps = std::clamp(
                 static_cast<int>(1.0 + std::round(value * 31.0)), 1, 32);
-            chordLane_->setNumSteps(steps);
-            chordLane_->setDirty(true);
+            views.arp.chordLane->setNumSteps(steps);
+            views.arp.chordLane->setDirty(true);
         }
     }
 
     // Push inversion lane parameter changes (arp-chord-lane)
-    if (inversionLane_) {
+    if (views.arp.inversionLane) {
         if (tag >= kArpInversionLaneStep0Id && tag < kArpInversionLaneStep0Id + 32) {
             int stepIndex = static_cast<int>(tag - kArpInversionLaneStep0Id);
             auto invIdx = static_cast<uint8_t>(
                 std::clamp(static_cast<int>(std::round(value * 3.0)), 0, 3));
-            inversionLane_->setStepValue(stepIndex, invIdx); // NOLINT(readability-suspicious-call-argument): order is correct — stepIndex is the step position, invIdx is the inversion value
-            inversionLane_->setDirty(true);
+            views.arp.inversionLane->setStepValue(stepIndex, invIdx); // NOLINT(readability-suspicious-call-argument): order is correct — stepIndex is the step position, invIdx is the inversion value
+            views.arp.inversionLane->setDirty(true);
         } else if (tag == kArpInversionLaneLengthId) {
             int steps = std::clamp(
                 static_cast<int>(1.0 + std::round(value * 31.0)), 1, 32);
-            inversionLane_->setNumSteps(steps);
-            inversionLane_->setDirty(true);
+            views.arp.inversionLane->setNumSteps(steps);
+            views.arp.inversionLane->setDirty(true);
         }
     }
 
@@ -219,281 +232,242 @@ Steinberg::tresult PLUGIN_API Controller::setParamNormalized(
     // EuclideanDotDisplay and linear overlays on bar lanes
     if (tag == kArpEuclideanHitsId || tag == kArpEuclideanStepsId ||
         tag == kArpEuclideanRotationId || tag == kArpEuclideanEnabledId) {
-        auto readInt = [this](Steinberg::Vst::ParamID pid, double scale,
-                              double offset, int lo, int hi) -> int {
-            auto* p = getParameterObject(pid);
-            if (!p) return lo;
-            return std::clamp(
-                static_cast<int>(offset + std::round(p->getNormalized() * scale)),
-                lo, hi);
-        };
-        int hits = readInt(kArpEuclideanHitsId, 32.0, 0.0, 0, 32);
-        int steps = readInt(kArpEuclideanStepsId, 30.0, 2.0, 2, 32);
-        int rot = readInt(kArpEuclideanRotationId, 31.0, 0.0, 0, 31);
-        auto* enabledParam = getParameterObject(kArpEuclideanEnabledId);
-        bool enabled = (enabledParam != nullptr) && enabledParam->getNormalized() >= 0.5;
-
-        if (euclideanDotDisplay_) {
-            euclideanDotDisplay_->setSteps(steps);
-            euclideanDotDisplay_->setHits(hits);
-            euclideanDotDisplay_->setRotation(rot);
-            euclideanDotDisplay_->invalid();
-        }
-
-        Krate::Plugins::IArpLane* lanes[] = {
-            velocityLane_, gateLane_, pitchLane_, ratchetLane_,
-            modifierLane_, conditionLane_, chordLane_, inversionLane_};
-        for (auto* lane : lanes) {
-            if (lane) lane->setEuclideanOverlay(hits, steps, rot, enabled);
-        }
-
-        if (tag == kArpEuclideanEnabledId && arpEuclideanGroup_) {
-            arpEuclideanGroup_->setVisible(enabled);
-        }
+        showArpEuclidean(views);
     }
 
     // Toggle LFO Rate/NoteValue visibility based on sync state
     if (tag == kLFO1SyncId) {
-        if (lfo1RateGroup_) lfo1RateGroup_->setVisible(value < 0.5);
-        if (lfo1NoteValueGroup_) lfo1NoteValueGroup_->setVisible(value >= 0.5);
+        if (views.mod.lfo1RateGroup) views.mod.lfo1RateGroup->setVisible(value < 0.5);
+        if (views.mod.lfo1NoteValueGroup) views.mod.lfo1NoteValueGroup->setVisible(value >= 0.5);
     }
     if (tag == kLFO2SyncId) {
-        if (lfo2RateGroup_) lfo2RateGroup_->setVisible(value < 0.5);
-        if (lfo2NoteValueGroup_) lfo2NoteValueGroup_->setVisible(value >= 0.5);
+        if (views.mod.lfo2RateGroup) views.mod.lfo2RateGroup->setVisible(value < 0.5);
+        if (views.mod.lfo2NoteValueGroup) views.mod.lfo2NoteValueGroup->setVisible(value >= 0.5);
     }
 
     // Update LFO waveform displays when relevant parameters change
-    if (lfo1WaveformDisplay_) {
+    if (views.mod.lfo1WaveformDisplay) {
         if (tag == kLFO1ShapeId)
-            lfo1WaveformDisplay_->setShape(static_cast<int>(value * 5.0 + 0.5));
+            views.mod.lfo1WaveformDisplay->setShape(static_cast<int>(value * 5.0 + 0.5));
         else if (tag == kLFO1SymmetryId)
-            lfo1WaveformDisplay_->setSymmetry(static_cast<float>(value));
+            views.mod.lfo1WaveformDisplay->setSymmetry(static_cast<float>(value));
         else if (tag == kLFO1QuantizeId)
-            lfo1WaveformDisplay_->setQuantizeSteps(lfoQuantizeFromNormalized(value));
+            views.mod.lfo1WaveformDisplay->setQuantizeSteps(lfoQuantizeFromNormalized(value));
         else if (tag == kLFO1UnipolarId)
-            lfo1WaveformDisplay_->setUnipolar(value >= 0.5);
+            views.mod.lfo1WaveformDisplay->setUnipolar(value >= 0.5);
         else if (tag == kLFO1PhaseOffsetId)
-            lfo1WaveformDisplay_->setPhaseOffset(static_cast<float>(value));
+            views.mod.lfo1WaveformDisplay->setPhaseOffset(static_cast<float>(value));
         else if (tag == kLFO1DepthId)
-            lfo1WaveformDisplay_->setDepth(static_cast<float>(value));
+            views.mod.lfo1WaveformDisplay->setDepth(static_cast<float>(value));
         else if (tag == kLFO1FadeInId)
-            lfo1WaveformDisplay_->setFadeInMs(lfoFadeInFromNormalized(value));
+            views.mod.lfo1WaveformDisplay->setFadeInMs(lfoFadeInFromNormalized(value));
         if (tag == kLFO1RateId || tag == kLFO1SyncId || tag == kLFO1NoteValueId)
-            lfo1WaveformDisplay_->setFrequencyHz(
+            views.mod.lfo1WaveformDisplay->setFrequencyHz(
                 modSourceDisplayRateHz(kLFO1SyncId, kLFO1RateId, kLFO1NoteValueId,
                                        &lfoRateFromNormalized));
     }
-    if (lfo2WaveformDisplay_) {
+    if (views.mod.lfo2WaveformDisplay) {
         if (tag == kLFO2ShapeId)
-            lfo2WaveformDisplay_->setShape(static_cast<int>(value * 5.0 + 0.5));
+            views.mod.lfo2WaveformDisplay->setShape(static_cast<int>(value * 5.0 + 0.5));
         else if (tag == kLFO2SymmetryId)
-            lfo2WaveformDisplay_->setSymmetry(static_cast<float>(value));
+            views.mod.lfo2WaveformDisplay->setSymmetry(static_cast<float>(value));
         else if (tag == kLFO2QuantizeId)
-            lfo2WaveformDisplay_->setQuantizeSteps(lfoQuantizeFromNormalized(value));
+            views.mod.lfo2WaveformDisplay->setQuantizeSteps(lfoQuantizeFromNormalized(value));
         else if (tag == kLFO2UnipolarId)
-            lfo2WaveformDisplay_->setUnipolar(value >= 0.5);
+            views.mod.lfo2WaveformDisplay->setUnipolar(value >= 0.5);
         else if (tag == kLFO2PhaseOffsetId)
-            lfo2WaveformDisplay_->setPhaseOffset(static_cast<float>(value));
+            views.mod.lfo2WaveformDisplay->setPhaseOffset(static_cast<float>(value));
         else if (tag == kLFO2DepthId)
-            lfo2WaveformDisplay_->setDepth(static_cast<float>(value));
+            views.mod.lfo2WaveformDisplay->setDepth(static_cast<float>(value));
         else if (tag == kLFO2FadeInId)
-            lfo2WaveformDisplay_->setFadeInMs(lfoFadeInFromNormalized(value));
+            views.mod.lfo2WaveformDisplay->setFadeInMs(lfoFadeInFromNormalized(value));
         if (tag == kLFO2RateId || tag == kLFO2SyncId || tag == kLFO2NoteValueId)
-            lfo2WaveformDisplay_->setFrequencyHz(
+            views.mod.lfo2WaveformDisplay->setFrequencyHz(
                 modSourceDisplayRateHz(kLFO2SyncId, kLFO2RateId, kLFO2NoteValueId,
                                        &lfoRateFromNormalized));
     }
     if (tag == kChaosModSyncId) {
-        if (chaosRateGroup_) chaosRateGroup_->setVisible(value < 0.5);
-        if (chaosNoteValueGroup_) chaosNoteValueGroup_->setVisible(value >= 0.5);
+        if (views.mod.chaosRateGroup) views.mod.chaosRateGroup->setVisible(value < 0.5);
+        if (views.mod.chaosNoteValueGroup) views.mod.chaosNoteValueGroup->setVisible(value >= 0.5);
     }
     // Update chaos mod display when type, rate, depth, sync, or note value changes
-    if (chaosModDisplay_) {
+    if (views.mod.chaosModDisplay) {
         if (tag == kChaosModTypeId)
-            chaosModDisplay_->setModel(static_cast<int>(value * (kChaosTypeCount - 1) + 0.5));
+            views.mod.chaosModDisplay->setModel(static_cast<int>(value * (kChaosTypeCount - 1) + 0.5));
         if (tag == kChaosModRateId || tag == kChaosModSyncId || tag == kChaosModNoteValueId)
-            chaosModDisplay_->setSpeed(
+            views.mod.chaosModDisplay->setSpeed(
                 modSourceDisplayRateHz(kChaosModSyncId, kChaosModRateId, kChaosModNoteValueId,
                                        &chaosSpeedFromNormalized));
         if (tag == kChaosModDepthId)
-            chaosModDisplay_->setDepth(static_cast<float>(value));
+            views.mod.chaosModDisplay->setDepth(static_cast<float>(value));
     }
     // Update rungler display when any rungler parameter changes
-    if (runglerDisplay_) {
+    if (views.mod.runglerDisplay) {
         if (tag == kRunglerOsc1FreqId)
-            runglerDisplay_->setOsc1Freq(runglerFreqFromNormalized(value));
+            views.mod.runglerDisplay->setOsc1Freq(runglerFreqFromNormalized(value));
         if (tag == kRunglerOsc2FreqId)
-            runglerDisplay_->setOsc2Freq(runglerFreqFromNormalized(value));
+            views.mod.runglerDisplay->setOsc2Freq(runglerFreqFromNormalized(value));
         if (tag == kRunglerDepthId)
-            runglerDisplay_->setDepth(static_cast<float>(value));
+            views.mod.runglerDisplay->setDepth(static_cast<float>(value));
         if (tag == kRunglerFilterId)
-            runglerDisplay_->setFilterAmount(static_cast<float>(value));
+            views.mod.runglerDisplay->setFilterAmount(static_cast<float>(value));
         if (tag == kRunglerBitsId)
-            runglerDisplay_->setBits(runglerBitsFromNormalized(value));
+            views.mod.runglerDisplay->setBits(runglerBitsFromNormalized(value));
         if (tag == kRunglerLoopModeId)
-            runglerDisplay_->setLoopMode(value >= 0.5);
+            views.mod.runglerDisplay->setLoopMode(value >= 0.5);
     }
     // Update S&H display when rate, slew, sync, or note value changes
-    if (sampleHoldDisplay_) {
+    if (views.mod.sampleHoldDisplay) {
         if (tag == kSampleHoldRateId || tag == kSampleHoldSyncId || tag == kSampleHoldNoteValueId)
-            sampleHoldDisplay_->setRate(
+            views.mod.sampleHoldDisplay->setRate(
                 modSourceDisplayRateHz(kSampleHoldSyncId, kSampleHoldRateId, kSampleHoldNoteValueId,
                                        &sampleHoldRateFromNormalized));
         if (tag == kSampleHoldSlewId)
-            sampleHoldDisplay_->setSlew(sampleHoldSlewFromNormalized(value));
+            views.mod.sampleHoldDisplay->setSlew(sampleHoldSlewFromNormalized(value));
     }
     // Update random display when rate, smoothness, sync, or note value changes
-    if (randomModDisplay_) {
+    if (views.mod.randomModDisplay) {
         if (tag == kRandomRateId || tag == kRandomSyncId || tag == kRandomNoteValueId)
-            randomModDisplay_->setRate(
+            views.mod.randomModDisplay->setRate(
                 modSourceDisplayRateHz(kRandomSyncId, kRandomRateId, kRandomNoteValueId,
                                        &sampleHoldRateFromNormalized));
         if (tag == kRandomSmoothnessId)
-            randomModDisplay_->setSmoothness(static_cast<float>(value));
+            views.mod.randomModDisplay->setSmoothness(static_cast<float>(value));
     }
     if (tag == kSampleHoldSyncId) {
-        if (shRateGroup_) shRateGroup_->setVisible(value < 0.5);
-        if (shNoteValueGroup_) shNoteValueGroup_->setVisible(value >= 0.5);
+        if (views.mod.shRateGroup) views.mod.shRateGroup->setVisible(value < 0.5);
+        if (views.mod.shNoteValueGroup) views.mod.shNoteValueGroup->setVisible(value >= 0.5);
     }
     if (tag == kRandomSyncId) {
-        if (randomRateGroup_) randomRateGroup_->setVisible(value < 0.5);
-        if (randomNoteValueGroup_) randomNoteValueGroup_->setVisible(value >= 0.5);
+        if (views.mod.randomRateGroup) views.mod.randomRateGroup->setVisible(value < 0.5);
+        if (views.mod.randomNoteValueGroup) views.mod.randomNoteValueGroup->setVisible(value >= 0.5);
     }
     // Update sidechain indicator on all 3 audio-dependent mod source views
     if (tag == kSidechainActiveId) {
-        sidechainActive_ = value >= 0.5;
-        updateSidechainIndicator(sidechainIndicatorEnvFollower_);
-        updateSidechainIndicator(sidechainIndicatorPitchFollower_);
-        updateSidechainIndicator(sidechainIndicatorTransient_);
+        updateSidechainIndicator(views.mod.sidechainIndicatorEnvFollower);
+        updateSidechainIndicator(views.mod.sidechainIndicatorPitchFollower);
+        updateSidechainIndicator(views.mod.sidechainIndicatorTransient);
     }
     if (tag == kDelaySyncId) {
-        if (delayTimeGroup_) delayTimeGroup_->setVisible(value < 0.5);
-        if (delayNoteValueGroup_) delayNoteValueGroup_->setVisible(value >= 0.5);
+        if (views.fx.delayTimeGroup) views.fx.delayTimeGroup->setVisible(value < 0.5);
+        if (views.fx.delayNoteValueGroup) views.fx.delayNoteValueGroup->setVisible(value >= 0.5);
     }
     if (tag == kPhaserSyncId) {
-        if (phaserRateGroup_) phaserRateGroup_->setVisible(value < 0.5);
-        if (phaserNoteValueGroup_) phaserNoteValueGroup_->setVisible(value >= 0.5);
+        if (views.fx.phaserRateGroup) views.fx.phaserRateGroup->setVisible(value < 0.5);
+        if (views.fx.phaserNoteValueGroup) views.fx.phaserNoteValueGroup->setVisible(value >= 0.5);
     }
     if (tag == kFlangerSyncId) {
-        if (flangerRateGroup_) flangerRateGroup_->setVisible(value < 0.5);
-        if (flangerNoteValueGroup_) flangerNoteValueGroup_->setVisible(value >= 0.5);
+        if (views.fx.flangerRateGroup) views.fx.flangerRateGroup->setVisible(value < 0.5);
+        if (views.fx.flangerNoteValueGroup) views.fx.flangerNoteValueGroup->setVisible(value >= 0.5);
     }
     if (tag == kChorusSyncId) {
-        if (chorusRateGroup_) chorusRateGroup_->setVisible(value < 0.5);
-        if (chorusNoteValueGroup_) chorusNoteValueGroup_->setVisible(value >= 0.5);
+        if (views.fx.chorusRateGroup) views.fx.chorusRateGroup->setVisible(value < 0.5);
+        if (views.fx.chorusNoteValueGroup) views.fx.chorusNoteValueGroup->setVisible(value >= 0.5);
     }
     if (tag == kModulationTypeId) {
         // 4-step: 0=None, 1=Phaser, 2=Flanger, 3=Chorus. Normalized: 0.0, 0.333, 0.667, 1.0
         int modType = static_cast<int>(value * 3.0 + 0.5);
-        if (noModulationGroup_) noModulationGroup_->setVisible(modType == 0);
-        if (phaserControlsGroup_) phaserControlsGroup_->setVisible(modType == 1);
-        if (flangerControlsGroup_) flangerControlsGroup_->setVisible(modType == 2);
-        if (chorusControlsGroup_) chorusControlsGroup_->setVisible(modType == 3);
+        if (views.fx.noModulationGroup) views.fx.noModulationGroup->setVisible(modType == 0);
+        if (views.fx.phaserControlsGroup) views.fx.phaserControlsGroup->setVisible(modType == 1);
+        if (views.fx.flangerControlsGroup) views.fx.flangerControlsGroup->setVisible(modType == 2);
+        if (views.fx.chorusControlsGroup) views.fx.chorusControlsGroup->setVisible(modType == 3);
     }
     if (tag == kTranceGateTempoSyncId) {
-        if (tranceGateRateGroup_) tranceGateRateGroup_->setVisible(value < 0.5);
-        if (tranceGateNoteValueGroup_) tranceGateNoteValueGroup_->setVisible(value >= 0.5);
+        if (views.arp.tranceGateRateGroup) views.arp.tranceGateRateGroup->setVisible(value < 0.5);
+        if (views.arp.tranceGateNoteValueGroup) views.arp.tranceGateNoteValueGroup->setVisible(value >= 0.5);
     }
     if (tag == kArpTempoSyncId) {
-        if (arpRateGroup_) arpRateGroup_->setVisible(value < 0.5);
-        if (arpNoteValueGroup_) arpNoteValueGroup_->setVisible(value >= 0.5);
+        if (views.arp.arpRateGroup) views.arp.arpRateGroup->setVisible(value < 0.5);
+        if (views.arp.arpNoteValueGroup) views.arp.arpNoteValueGroup->setVisible(value >= 0.5);
     }
     if (tag == kVoiceModeId) {
-        if (polyGroup_) polyGroup_->setVisible(value < 0.5);
-        if (monoGroup_) monoGroup_->setVisible(value >= 0.5);
+        if (views.synth.polyGroup) views.synth.polyGroup->setVisible(value < 0.5);
+        if (views.synth.monoGroup) views.synth.monoGroup->setVisible(value >= 0.5);
         bool isMono = value >= 0.5;
-        if (chordLane_)
-            chordLane_->setDisabled(isMono, "Chord lane requires Poly voice mode");
-        if (inversionLane_)
-            inversionLane_->setDisabled(isMono, "Inversion lane requires Poly voice mode");
+        if (views.arp.chordLane)
+            views.arp.chordLane->setDisabled(isMono, "Chord lane requires Poly voice mode");
+        if (views.arp.inversionLane)
+            views.arp.inversionLane->setDisabled(isMono, "Inversion lane requires Poly voice mode");
     }
 
     // Harmonizer voice row dimming based on NumVoices
-    if (tag == kHarmonizerNumVoicesId) {
-        int numVoices = static_cast<int>(
-            value * (kHarmonizerNumVoicesCount - 1) + 0.5) + 1;
-        for (int i = 0; i < 4; ++i) {
-            if (harmonizerVoiceRows_[static_cast<size_t>(i)]) {
-                harmonizerVoiceRows_[static_cast<size_t>(i)]->setAlphaValue(
-                    i < numVoices ? 1.0f : 0.3f);
-            }
-        }
-    }
+    if (tag == kHarmonizerNumVoicesId)
+        dimHarmonizerRows(views);
 
     // Arp Scale Mode dimming (084-arp-scale-mode FR-011)
     if (tag == kArpScaleTypeId) {
         bool isChromatic = (value < 0.01);
         float alpha = isChromatic ? 0.35f : 1.0f;
-        if (arpRootNoteGroup_) {
-            arpRootNoteGroup_->setAlphaValue(alpha);
-            arpRootNoteGroup_->setMouseEnabled(!isChromatic);
+        if (views.arp.arpRootNoteGroup) {
+            views.arp.arpRootNoteGroup->setAlphaValue(alpha);
+            views.arp.arpRootNoteGroup->setMouseEnabled(!isChromatic);
         }
-        if (arpQuantizeInputGroup_) {
-            arpQuantizeInputGroup_->setAlphaValue(alpha);
-            arpQuantizeInputGroup_->setMouseEnabled(!isChromatic);
+        if (views.arp.arpQuantizeInputGroup) {
+            views.arp.arpQuantizeInputGroup->setAlphaValue(alpha);
+            views.arp.arpQuantizeInputGroup->setMouseEnabled(!isChromatic);
         }
-        if (pitchLane_) {
+        if (views.arp.pitchLane) {
             int uiIndex = std::clamp(
                 static_cast<int>(value * (kArpScaleTypeCount - 1) + 0.5),
                 0, kArpScaleTypeCount - 1);
             int enumValue = kArpScaleDisplayOrder[static_cast<size_t>(uiIndex)];
-            pitchLane_->setScaleType(enumValue);
+            views.arp.pitchLane->setScaleType(enumValue);
         }
     }
 
     // PW knob visual disable (068-osc-type-params FR-016)
-    if (tag == kOscAWaveformId) applyOscPwDimming(oscAPWKnob_, value);
-    if (tag == kOscBWaveformId) applyOscPwDimming(oscBPWKnob_, value);
+    if (tag == kOscAWaveformId) applyOscPwDimming(views.synth.oscAPWKnob, value);
+    if (tag == kOscBWaveformId) applyOscPwDimming(views.synth.oscBPWKnob, value);
     // Spectral distortion control dimming
     if (tag == kDistortionSpectralModeId) {
         int mode = std::clamp(
             static_cast<int>(value * (kSpectralModeCount - 1) + 0.5),
             0, kSpectralModeCount - 1);
         bool isBitcrush = (mode == 3);
-        if (spectralCurveDropdown_) {
-            spectralCurveDropdown_->setAlphaValue(isBitcrush ? 0.35f : 1.0f);
-            spectralCurveDropdown_->setMouseEnabled(!isBitcrush);
+        if (views.synth.spectralCurveDropdown) {
+            views.synth.spectralCurveDropdown->setAlphaValue(isBitcrush ? 0.35f : 1.0f);
+            views.synth.spectralCurveDropdown->setMouseEnabled(!isBitcrush);
         }
-        if (spectralBitsGroup_) {
-            spectralBitsGroup_->setAlphaValue(isBitcrush ? 1.0f : 0.35f);
-            spectralBitsGroup_->setMouseEnabled(isBitcrush);
+        if (views.synth.spectralBitsGroup) {
+            views.synth.spectralBitsGroup->setAlphaValue(isBitcrush ? 1.0f : 0.35f);
+            views.synth.spectralBitsGroup->setMouseEnabled(isBitcrush);
         }
     }
     // Push mixer parameter changes to XYMorphPad
-    if (xyMorphPad_ && !morphPadFollowsProcessor_) {
+    if (views.synth.xyMorphPad && !morphPadFollowsProcessor_) {
         if (tag == kMixerPositionId) {
-            xyMorphPad_->setMorphPosition(
-                static_cast<float>(value), xyMorphPad_->getMorphY());
+            views.synth.xyMorphPad->setMorphPosition(
+                static_cast<float>(value), views.synth.xyMorphPad->getMorphY());
         } else if (tag == kMixerTiltId) {
-            xyMorphPad_->setMorphPosition(
-                xyMorphPad_->getMorphX(), static_cast<float>(value));
+            views.synth.xyMorphPad->setMorphPosition(
+                views.synth.xyMorphPad->getMorphX(), static_cast<float>(value));
         }
     }
 
     // Push envelope parameter changes to ADSRDisplay instances
-    syncAdsrParamToDisplay(tag, value, ampEnvDisplay_,
+    syncAdsrParamToDisplay(tag, value, views.synth.ampEnvDisplay,
         kAmpEnvAttackId, kAmpEnvAttackCurveId,
         kAmpEnvBezierEnabledId, kAmpEnvBezierAttackCp1XId);
-    syncAdsrParamToDisplay(tag, value, filterEnvDisplay_,
+    syncAdsrParamToDisplay(tag, value, views.synth.filterEnvDisplay,
         kFilterEnvAttackId, kFilterEnvAttackCurveId,
         kFilterEnvBezierEnabledId, kFilterEnvBezierAttackCp1XId);
-    syncAdsrParamToDisplay(tag, value, modEnvDisplay_,
+    syncAdsrParamToDisplay(tag, value, views.synth.modEnvDisplay,
         kModEnvAttackId, kModEnvAttackCurveId,
         kModEnvBezierEnabledId, kModEnvBezierAttackCp1XId);
 
     // Forward to expanded ADSR display if open and matching current envelope
-    if (adsrExpandedOverlay_ && adsrExpandedOverlay_->isOpen()) {
-        auto* expandedDisplay = adsrExpandedOverlay_->getDisplay();
+    if (views.overlay.adsrExpandedOverlay && views.overlay.adsrExpandedOverlay->isOpen()) {
+        auto* expandedDisplay = views.overlay.adsrExpandedOverlay->getDisplay();
         if (expandedDisplay) {
-            if (expandedEnvType_ == EnvelopeType::kAmp) {
+            if (views.overlay.envelope == EnvelopeType::kAmp) {
                 syncAdsrParamToDisplay(tag, value, expandedDisplay,
                     kAmpEnvAttackId, kAmpEnvAttackCurveId,
                     kAmpEnvBezierEnabledId, kAmpEnvBezierAttackCp1XId);
-            } else if (expandedEnvType_ == EnvelopeType::kFilter) {
+            } else if (views.overlay.envelope == EnvelopeType::kFilter) {
                 syncAdsrParamToDisplay(tag, value, expandedDisplay,
                     kFilterEnvAttackId, kFilterEnvAttackCurveId,
                     kFilterEnvBezierEnabledId, kFilterEnvBezierAttackCp1XId);
-            } else if (expandedEnvType_ == EnvelopeType::kMod) {
+            } else if (views.overlay.envelope == EnvelopeType::kMod) {
                 syncAdsrParamToDisplay(tag, value, expandedDisplay,
                     kModEnvAttackId, kModEnvAttackCurveId,
                     kModEnvBezierEnabledId, kModEnvBezierAttackCp1XId);
@@ -503,33 +477,37 @@ Steinberg::tresult PLUGIN_API Controller::setParamNormalized(
 
     // Push mod matrix parameter changes to ModMatrixGrid and ModRingIndicators
     if (tag >= kModMatrixBaseId && tag <= kModMatrixDetailEndId) {
-        if (modMatrixGrid_ && !suppressModMatrixSync_) {
-            syncModMatrixGrid();
-        }
-        rebuildRingIndicators();
+        syncModMatrixGrid(window);
+        rebuildRingIndicators(window);
     }
 
     // Sync destination knob value to ModRingIndicator base value
     for (int i = 0; i < kMaxRingIndicators; ++i) {
-        if (ringIndicators_[static_cast<size_t>(i)] &&
+        if (views.synth.ringIndicators[static_cast<size_t>(i)] &&
             kVoiceDestParamIds[static_cast<size_t>(i)] == tag) {
-            ringIndicators_[static_cast<size_t>(i)]->setBaseValue(
+            views.synth.ringIndicators[static_cast<size_t>(i)]->setBaseValue(
                 static_cast<float>(value));
             break;
         }
     }
-
-    return result;
 }
 
 // ==============================================================================
 // syncAllViews: Batch sync after preset load
 // ==============================================================================
 // Called once after setComponentState() or loadComponentStateWithNotify() to
-// sync all custom views from current parameter state. Replaces thousands of
-// per-param invalidRect() calls with a single full-frame repaint.
+// sync all custom views of every window from current parameter state. Replaces
+// thousands of per-param invalidRect() calls: the caller hides the frames
+// meanwhile (EditorWindows::hideFrames), and each is repainted once.
 
 void Controller::syncAllViews() {
+    sidechainActive_ = getParamNormalized(kSidechainActiveId) >= 0.5;
+    windows_.forEach([this](EditorWindows::Window& window) { syncWindow(window); });
+}
+
+void Controller::syncWindow(EditorWindows::Window& window) {
+    EditorViews& views = window.views;
+
     // Helper: read a normalized param value, return 0.0 if not found
     auto paramNorm = [this](Steinberg::Vst::ParamID id) -> double {
         auto* p = getParameterObject(id);
@@ -544,25 +522,25 @@ void Controller::syncAllViews() {
     };
 
     // ---- StepPatternEditor (trance gate) ----
-    if (stepPatternEditor_) {
+    if (views.arp.stepPatternEditor) {
         for (int i = 0; i < 32; ++i) {
             auto stepVal = static_cast<float>(
                 paramNorm(kTranceGateStepLevel0Id + static_cast<uint32_t>(i)));
-            stepPatternEditor_->setStepLevel(i, stepVal);
+            views.arp.stepPatternEditor->setStepLevel(i, stepVal);
         }
         int numSteps = paramInt(kTranceGateNumStepsId, 30.0, 2.0, 2, 32);
-        stepPatternEditor_->setNumSteps(numSteps);
+        views.arp.stepPatternEditor->setNumSteps(numSteps);
         bool eucEnabled = paramNorm(kTranceGateEuclideanEnabledId) >= 0.5;
-        stepPatternEditor_->setEuclideanEnabled(eucEnabled);
+        views.arp.stepPatternEditor->setEuclideanEnabled(eucEnabled);
         int eucHits = paramInt(kTranceGateEuclideanHitsId, 32.0, 0.0, 0, 32);
-        stepPatternEditor_->setEuclideanHits(eucHits);
+        views.arp.stepPatternEditor->setEuclideanHits(eucHits);
         int eucRot = paramInt(kTranceGateEuclideanRotationId, 31.0, 0.0, 0, 31);
-        stepPatternEditor_->setEuclideanRotation(eucRot);
-        stepPatternEditor_->setPhaseOffset(
+        views.arp.stepPatternEditor->setEuclideanRotation(eucRot);
+        views.arp.stepPatternEditor->setPhaseOffset(
             static_cast<float>(paramNorm(kTranceGatePhaseOffsetId)));
 
-        if (euclideanControlsGroup_)
-            euclideanControlsGroup_->setVisible(eucEnabled);
+        if (views.arp.euclideanControlsGroup)
+            views.arp.euclideanControlsGroup->setVisible(eucEnabled);
     }
 
     // ---- Arp lane editors (velocity, gate, pitch, ratchet, modifier, condition) ----
@@ -578,88 +556,67 @@ void Controller::syncAllViews() {
         lane->setNumSteps(steps);
         lane->setDirty(true);
     };
-    syncBarLane(velocityLane_, kArpVelocityLaneStep0Id, kArpVelocityLaneLengthId);
-    syncBarLane(gateLane_, kArpGateLaneStep0Id, kArpGateLaneLengthId);
-    syncBarLane(pitchLane_, kArpPitchLaneStep0Id, kArpPitchLaneLengthId);
-    syncBarLane(ratchetLane_, kArpRatchetLaneStep0Id, kArpRatchetLaneLengthId);
+    syncBarLane(views.arp.velocityLane, kArpVelocityLaneStep0Id, kArpVelocityLaneLengthId);
+    syncBarLane(views.arp.gateLane, kArpGateLaneStep0Id, kArpGateLaneLengthId);
+    syncBarLane(views.arp.pitchLane, kArpPitchLaneStep0Id, kArpPitchLaneLengthId);
+    syncBarLane(views.arp.ratchetLane, kArpRatchetLaneStep0Id, kArpRatchetLaneLengthId);
 
     // Modifier lane (flags, not float levels)
-    if (modifierLane_) {
+    if (views.arp.modifierLane) {
         for (int i = 0; i < 32; ++i) {
             auto flags = static_cast<uint8_t>(std::clamp(
                 static_cast<int>(std::round(
                     paramNorm(kArpModifierLaneStep0Id + static_cast<uint32_t>(i)) * 255.0)),
                 0, 255));
-            modifierLane_->setStepFlags(i, flags);
+            views.arp.modifierLane->setStepFlags(i, flags);
         }
         int modSteps = paramInt(kArpModifierLaneLengthId, 31.0, 1.0, 1, 32);
-        modifierLane_->setNumSteps(modSteps);
-        modifierLane_->setDirty(true);
+        views.arp.modifierLane->setNumSteps(modSteps);
+        views.arp.modifierLane->setDirty(true);
     }
 
     // Condition lane (condition indices, not float levels)
-    if (conditionLane_) {
+    if (views.arp.conditionLane) {
         for (int i = 0; i < 32; ++i) {
-            conditionLane_->setStepCondition(
+            views.arp.conditionLane->setStepCondition(
                 i, conditionIndexFromNormalized(
                        paramNorm(kArpConditionLaneStep0Id + static_cast<uint32_t>(i))));
         }
         int condSteps = paramInt(kArpConditionLaneLengthId, 31.0, 1.0, 1, 32);
-        conditionLane_->setNumSteps(condSteps);
-        conditionLane_->setDirty(true);
+        views.arp.conditionLane->setNumSteps(condSteps);
+        views.arp.conditionLane->setDirty(true);
     }
 
     // Chord lane (chord indices)
-    if (chordLane_) {
+    if (views.arp.chordLane) {
         for (int i = 0; i < 32; ++i) {
             auto chordIdx = static_cast<uint8_t>(std::clamp(
                 static_cast<int>(std::round(
                     paramNorm(kArpChordLaneStep0Id + static_cast<uint32_t>(i)) * 4.0)),
                 0, 4));
-            chordLane_->setStepValue(i, chordIdx);
+            views.arp.chordLane->setStepValue(i, chordIdx);
         }
         int chordSteps = paramInt(kArpChordLaneLengthId, 31.0, 1.0, 1, 32);
-        chordLane_->setNumSteps(chordSteps);
-        chordLane_->setDirty(true);
+        views.arp.chordLane->setNumSteps(chordSteps);
+        views.arp.chordLane->setDirty(true);
     }
 
     // Inversion lane (inversion indices)
-    if (inversionLane_) {
+    if (views.arp.inversionLane) {
         for (int i = 0; i < 32; ++i) {
             auto invIdx = static_cast<uint8_t>(std::clamp(
                 static_cast<int>(std::round(
                     paramNorm(kArpInversionLaneStep0Id + static_cast<uint32_t>(i)) * 3.0)),
                 0, 3));
-            inversionLane_->setStepValue(i, invIdx);
+            views.arp.inversionLane->setStepValue(i, invIdx);
         }
         int invSteps = paramInt(kArpInversionLaneLengthId, 31.0, 1.0, 1, 32);
-        inversionLane_->setNumSteps(invSteps);
-        inversionLane_->setDirty(true);
+        views.arp.inversionLane->setNumSteps(invSteps);
+        views.arp.inversionLane->setDirty(true);
     }
 
     // ---- Arp Euclidean overlay + dot display ----
-    {
-        int arpEucHits = paramInt(kArpEuclideanHitsId, 32.0, 0.0, 0, 32);
-        int arpEucSteps = paramInt(kArpEuclideanStepsId, 30.0, 2.0, 2, 32);
-        int arpEucRot = paramInt(kArpEuclideanRotationId, 31.0, 0.0, 0, 31);
-        bool arpEucEnabled = paramNorm(kArpEuclideanEnabledId) >= 0.5;
-
-        if (euclideanDotDisplay_) {
-            euclideanDotDisplay_->setSteps(arpEucSteps);
-            euclideanDotDisplay_->setHits(arpEucHits);
-            euclideanDotDisplay_->setRotation(arpEucRot);
-        }
-
-        Krate::Plugins::IArpLane* lanes[] = {
-            velocityLane_, gateLane_, pitchLane_, ratchetLane_,
-            modifierLane_, conditionLane_, chordLane_, inversionLane_};
-        for (auto* lane : lanes) {
-            if (lane) lane->setEuclideanOverlay(arpEucHits, arpEucSteps, arpEucRot, arpEucEnabled);
-        }
-
-        if (arpEuclideanGroup_)
-            arpEuclideanGroup_->setVisible(arpEucEnabled);
-    }
+    showArpEuclidean(views);
 
     // ---- Visibility toggles (sync groups) ----
     auto syncVisGroup = [&](Steinberg::Vst::ParamID syncId,
@@ -669,90 +626,80 @@ void Controller::syncAllViews() {
         if (freeGroup) freeGroup->setVisible(v < 0.5);
         if (syncGroup) syncGroup->setVisible(v >= 0.5);
     };
-    syncVisGroup(kLFO1SyncId, lfo1RateGroup_, lfo1NoteValueGroup_);
-    syncVisGroup(kLFO2SyncId, lfo2RateGroup_, lfo2NoteValueGroup_);
+    syncVisGroup(kLFO1SyncId, views.mod.lfo1RateGroup, views.mod.lfo1NoteValueGroup);
+    syncVisGroup(kLFO2SyncId, views.mod.lfo2RateGroup, views.mod.lfo2NoteValueGroup);
 
     // ---- Mod-source displays (same helpers as verifyView) ----
-    syncLfoWaveformDisplay(lfo1WaveformDisplay_, 0);
-    syncLfoWaveformDisplay(lfo2WaveformDisplay_, 1);
-    syncChaosModDisplay();
-    syncRunglerDisplay();
-    syncSampleHoldDisplay();
-    syncRandomModDisplay();
+    syncLfoWaveformDisplay(views.mod.lfo1WaveformDisplay, 0);
+    syncLfoWaveformDisplay(views.mod.lfo2WaveformDisplay, 1);
+    syncChaosModDisplay(views.mod.chaosModDisplay);
+    syncRunglerDisplay(views.mod.runglerDisplay);
+    syncSampleHoldDisplay(views.mod.sampleHoldDisplay);
+    syncRandomModDisplay(views.mod.randomModDisplay);
     // Sync sidechain indicators
-    sidechainActive_ = paramNorm(kSidechainActiveId) >= 0.5;
-    updateSidechainIndicator(sidechainIndicatorEnvFollower_);
-    updateSidechainIndicator(sidechainIndicatorPitchFollower_);
-    updateSidechainIndicator(sidechainIndicatorTransient_);
-    syncVisGroup(kChaosModSyncId, chaosRateGroup_, chaosNoteValueGroup_);
-    syncVisGroup(kSampleHoldSyncId, shRateGroup_, shNoteValueGroup_);
-    syncVisGroup(kRandomSyncId, randomRateGroup_, randomNoteValueGroup_);
-    syncVisGroup(kDelaySyncId, delayTimeGroup_, delayNoteValueGroup_);
-    syncVisGroup(kPhaserSyncId, phaserRateGroup_, phaserNoteValueGroup_);
-    syncVisGroup(kFlangerSyncId, flangerRateGroup_, flangerNoteValueGroup_);
-    syncVisGroup(kChorusSyncId, chorusRateGroup_, chorusNoteValueGroup_);
+    updateSidechainIndicator(views.mod.sidechainIndicatorEnvFollower);
+    updateSidechainIndicator(views.mod.sidechainIndicatorPitchFollower);
+    updateSidechainIndicator(views.mod.sidechainIndicatorTransient);
+    syncVisGroup(kChaosModSyncId, views.mod.chaosRateGroup, views.mod.chaosNoteValueGroup);
+    syncVisGroup(kSampleHoldSyncId, views.mod.shRateGroup, views.mod.shNoteValueGroup);
+    syncVisGroup(kRandomSyncId, views.mod.randomRateGroup, views.mod.randomNoteValueGroup);
+    syncVisGroup(kDelaySyncId, views.fx.delayTimeGroup, views.fx.delayNoteValueGroup);
+    syncVisGroup(kPhaserSyncId, views.fx.phaserRateGroup, views.fx.phaserNoteValueGroup);
+    syncVisGroup(kFlangerSyncId, views.fx.flangerRateGroup, views.fx.flangerNoteValueGroup);
+    syncVisGroup(kChorusSyncId, views.fx.chorusRateGroup, views.fx.chorusNoteValueGroup);
 
     // Sync modulation type visibility (None / Phaser / Flanger / Chorus)
     {
         auto* modParam = getParameterObject(kModulationTypeId);
         int modType = modParam ? static_cast<int>(modParam->getNormalized() * 3.0 + 0.5) : 0;
-        if (noModulationGroup_) noModulationGroup_->setVisible(modType == 0);
-        if (phaserControlsGroup_) phaserControlsGroup_->setVisible(modType == 1);
-        if (flangerControlsGroup_) flangerControlsGroup_->setVisible(modType == 2);
-        if (chorusControlsGroup_) chorusControlsGroup_->setVisible(modType == 3);
+        if (views.fx.noModulationGroup) views.fx.noModulationGroup->setVisible(modType == 0);
+        if (views.fx.phaserControlsGroup) views.fx.phaserControlsGroup->setVisible(modType == 1);
+        if (views.fx.flangerControlsGroup) views.fx.flangerControlsGroup->setVisible(modType == 2);
+        if (views.fx.chorusControlsGroup) views.fx.chorusControlsGroup->setVisible(modType == 3);
     }
-    syncVisGroup(kTranceGateTempoSyncId, tranceGateRateGroup_, tranceGateNoteValueGroup_);
-    syncVisGroup(kArpTempoSyncId, arpRateGroup_, arpNoteValueGroup_);
+    syncVisGroup(kTranceGateTempoSyncId, views.arp.tranceGateRateGroup, views.arp.tranceGateNoteValueGroup);
+    syncVisGroup(kArpTempoSyncId, views.arp.arpRateGroup, views.arp.arpNoteValueGroup);
 
     // Poly/Mono
     {
         double vm = paramNorm(kVoiceModeId);
-        if (polyGroup_) polyGroup_->setVisible(vm < 0.5);
-        if (monoGroup_) monoGroup_->setVisible(vm >= 0.5);
+        if (views.synth.polyGroup) views.synth.polyGroup->setVisible(vm < 0.5);
+        if (views.synth.monoGroup) views.synth.monoGroup->setVisible(vm >= 0.5);
         bool isMono = vm >= 0.5;
-        if (chordLane_)
-            chordLane_->setDisabled(isMono, "Chord lane requires Poly voice mode");
-        if (inversionLane_)
-            inversionLane_->setDisabled(isMono, "Inversion lane requires Poly voice mode");
+        if (views.arp.chordLane)
+            views.arp.chordLane->setDisabled(isMono, "Chord lane requires Poly voice mode");
+        if (views.arp.inversionLane)
+            views.arp.inversionLane->setDisabled(isMono, "Inversion lane requires Poly voice mode");
     }
 
     // ---- Harmonizer voice row dimming ----
-    {
-        double hv = paramNorm(kHarmonizerNumVoicesId);
-        int numVoices = static_cast<int>(hv * (kHarmonizerNumVoicesCount - 1) + 0.5) + 1;
-        for (int i = 0; i < 4; ++i) {
-            if (harmonizerVoiceRows_[static_cast<size_t>(i)]) {
-                harmonizerVoiceRows_[static_cast<size_t>(i)]->setAlphaValue(
-                    i < numVoices ? 1.0f : 0.3f);
-            }
-        }
-    }
+    dimHarmonizerRows(views);
 
     // ---- Arp Scale Mode dimming ----
     {
         double scaleNorm = paramNorm(kArpScaleTypeId);
         bool isChromatic = (scaleNorm < 0.01);
         float alpha = isChromatic ? 0.35f : 1.0f;
-        if (arpRootNoteGroup_) {
-            arpRootNoteGroup_->setAlphaValue(alpha);
-            arpRootNoteGroup_->setMouseEnabled(!isChromatic);
+        if (views.arp.arpRootNoteGroup) {
+            views.arp.arpRootNoteGroup->setAlphaValue(alpha);
+            views.arp.arpRootNoteGroup->setMouseEnabled(!isChromatic);
         }
-        if (arpQuantizeInputGroup_) {
-            arpQuantizeInputGroup_->setAlphaValue(alpha);
-            arpQuantizeInputGroup_->setMouseEnabled(!isChromatic);
+        if (views.arp.arpQuantizeInputGroup) {
+            views.arp.arpQuantizeInputGroup->setAlphaValue(alpha);
+            views.arp.arpQuantizeInputGroup->setMouseEnabled(!isChromatic);
         }
-        if (pitchLane_) {
+        if (views.arp.pitchLane) {
             int uiIndex = std::clamp(
                 static_cast<int>(scaleNorm * (kArpScaleTypeCount - 1) + 0.5),
                 0, kArpScaleTypeCount - 1);
             int enumValue = kArpScaleDisplayOrder[static_cast<size_t>(uiIndex)];
-            pitchLane_->setScaleType(enumValue);
+            views.arp.pitchLane->setScaleType(enumValue);
         }
     }
 
     // ---- PW knob dimming ----
-    applyOscPwDimming(oscAPWKnob_, paramNorm(kOscAWaveformId));
-    applyOscPwDimming(oscBPWKnob_, paramNorm(kOscBWaveformId));
+    applyOscPwDimming(views.synth.oscAPWKnob, paramNorm(kOscAWaveformId));
+    applyOscPwDimming(views.synth.oscBPWKnob, paramNorm(kOscBWaveformId));
 
     // ---- Spectral distortion control dimming ----
     {
@@ -761,74 +708,105 @@ void Controller::syncAllViews() {
             static_cast<int>(modeNorm * (kSpectralModeCount - 1) + 0.5),
             0, kSpectralModeCount - 1);
         bool isBitcrush = (mode == 3);
-        if (spectralCurveDropdown_) {
-            spectralCurveDropdown_->setAlphaValue(isBitcrush ? 0.35f : 1.0f);
-            spectralCurveDropdown_->setMouseEnabled(!isBitcrush);
+        if (views.synth.spectralCurveDropdown) {
+            views.synth.spectralCurveDropdown->setAlphaValue(isBitcrush ? 0.35f : 1.0f);
+            views.synth.spectralCurveDropdown->setMouseEnabled(!isBitcrush);
         }
-        if (spectralBitsGroup_) {
-            spectralBitsGroup_->setAlphaValue(isBitcrush ? 1.0f : 0.35f);
-            spectralBitsGroup_->setMouseEnabled(isBitcrush);
+        if (views.synth.spectralBitsGroup) {
+            views.synth.spectralBitsGroup->setAlphaValue(isBitcrush ? 1.0f : 0.35f);
+            views.synth.spectralBitsGroup->setMouseEnabled(isBitcrush);
         }
     }
 
     // ---- XYMorphPad ----
-    if (xyMorphPad_ && !morphPadFollowsProcessor_) {
-        xyMorphPad_->setMorphPosition(
+    if (views.synth.xyMorphPad && !morphPadFollowsProcessor_) {
+        views.synth.xyMorphPad->setMorphPosition(
             static_cast<float>(paramNorm(kMixerPositionId)),
             static_cast<float>(paramNorm(kMixerTiltId)));
     }
 
     // ---- ADSR Displays ----
-    syncAdsrDisplay(ampEnvDisplay_,
+    syncAdsrDisplay(views.synth.ampEnvDisplay,
         kAmpEnvAttackId, kAmpEnvAttackCurveId,
         kAmpEnvBezierEnabledId, kAmpEnvBezierAttackCp1XId);
-    syncAdsrDisplay(filterEnvDisplay_,
+    syncAdsrDisplay(views.synth.filterEnvDisplay,
         kFilterEnvAttackId, kFilterEnvAttackCurveId,
         kFilterEnvBezierEnabledId, kFilterEnvBezierAttackCp1XId);
-    syncAdsrDisplay(modEnvDisplay_,
+    syncAdsrDisplay(views.synth.modEnvDisplay,
         kModEnvAttackId, kModEnvAttackCurveId,
         kModEnvBezierEnabledId, kModEnvBezierAttackCp1XId);
 
     // ---- Mod Matrix Grid + Ring Indicators ----
-    if (modMatrixGrid_ && !suppressModMatrixSync_) {
-        syncModMatrixGrid();
-    }
-    rebuildRingIndicators();
+    syncModMatrixGrid(window);
+    rebuildRingIndicators(window);
 
     // Sync destination knob base values to ring indicators
     for (int i = 0; i < kMaxRingIndicators; ++i) {
-        if (ringIndicators_[static_cast<size_t>(i)]) {
+        if (views.synth.ringIndicators[static_cast<size_t>(i)]) {
             auto* param = getParameterObject(kVoiceDestParamIds[static_cast<size_t>(i)]);
             if (param) {
-                ringIndicators_[static_cast<size_t>(i)]->setBaseValue(
+                views.synth.ringIndicators[static_cast<size_t>(i)]->setBaseValue(
                     static_cast<float>(param->getNormalized()));
             }
         }
     }
 
     // ---- Expanded ADSR overlay ----
-    if (adsrExpandedOverlay_ && adsrExpandedOverlay_->isOpen()) {
-        auto* expandedDisplay = adsrExpandedOverlay_->getDisplay();
+    if (views.overlay.adsrExpandedOverlay && views.overlay.adsrExpandedOverlay->isOpen()) {
+        auto* expandedDisplay = views.overlay.adsrExpandedOverlay->getDisplay();
         if (expandedDisplay) {
-            if (expandedEnvType_ == EnvelopeType::kAmp) {
+            if (views.overlay.envelope == EnvelopeType::kAmp) {
                 syncAdsrDisplay(expandedDisplay,
                     kAmpEnvAttackId, kAmpEnvAttackCurveId,
                     kAmpEnvBezierEnabledId, kAmpEnvBezierAttackCp1XId);
-            } else if (expandedEnvType_ == EnvelopeType::kFilter) {
+            } else if (views.overlay.envelope == EnvelopeType::kFilter) {
                 syncAdsrDisplay(expandedDisplay,
                     kFilterEnvAttackId, kFilterEnvAttackCurveId,
                     kFilterEnvBezierEnabledId, kFilterEnvBezierAttackCp1XId);
-            } else if (expandedEnvType_ == EnvelopeType::kMod) {
+            } else if (views.overlay.envelope == EnvelopeType::kMod) {
                 syncAdsrDisplay(expandedDisplay,
                     kModEnvAttackId, kModEnvAttackCurveId,
                     kModEnvBezierEnabledId, kModEnvBezierAttackCp1XId);
             }
         }
     }
+}
 
-    // ---- Single full-frame repaint instead of thousands of invalidRects ----
-    if (activeEditor_ && activeEditor_->getFrame()) {
-        activeEditor_->getFrame()->invalid();
+// ==============================================================================
+// Rules for several views at once: setParamNormalized, syncAllViews and
+// verifyView go through these too.
+// ==============================================================================
+
+void Controller::showArpEuclidean(EditorViews& views) {
+    const auto count = [this](Steinberg::Vst::ParamID id, int lo, int hi) {
+        return std::clamp(lo + static_cast<int>(std::round(getParamNormalized(id) * (hi - lo))), lo, hi);
+    };
+    const int hits = count(kArpEuclideanHitsId, 0, 32);
+    const int steps = count(kArpEuclideanStepsId, 2, 32);
+    const int rotation = count(kArpEuclideanRotationId, 0, 31);
+    const bool enabled = getParamNormalized(kArpEuclideanEnabledId) >= 0.5;
+
+    if (views.arp.euclideanDotDisplay) {
+        views.arp.euclideanDotDisplay->setSteps(steps);
+        views.arp.euclideanDotDisplay->setHits(hits);
+        views.arp.euclideanDotDisplay->setRotation(rotation);
+        views.arp.euclideanDotDisplay->invalid();
+    }
+    const std::array<Krate::Plugins::IArpLane*, ArpViews::kLaneCount> lanes{
+        views.arp.velocityLane, views.arp.gateLane, views.arp.pitchLane, views.arp.ratchetLane,
+        views.arp.modifierLane, views.arp.conditionLane, views.arp.chordLane, views.arp.inversionLane};
+    for (auto* lane : lanes) {
+        if (lane) lane->setEuclideanOverlay(hits, steps, rotation, enabled);
+    }
+    if (views.arp.arpEuclideanGroup) views.arp.arpEuclideanGroup->setVisible(enabled);
+}
+
+void Controller::dimHarmonizerRows(EditorViews& views) {
+    const auto voices = static_cast<size_t>(
+        getParamNormalized(kHarmonizerNumVoicesId) * (kHarmonizerNumVoicesCount - 1) + 0.5) + 1;
+    for (size_t row = 0; row < views.fx.harmonizerVoiceRows.size(); ++row) {
+        if (views.fx.harmonizerVoiceRows[row])
+            views.fx.harmonizerVoiceRows[row]->setAlphaValue(row < voices ? 1.0f : 0.3f);
     }
 }
 
@@ -886,46 +864,46 @@ void Controller::syncLfoWaveformDisplay(Krate::Plugins::LfoWaveformDisplay* disp
         modSourceDisplayRateHz(ids.sync, ids.rate, ids.noteValue, &lfoRateFromNormalized));
 }
 
-void Controller::syncChaosModDisplay() {
-    if (!chaosModDisplay_) return;
+void Controller::syncChaosModDisplay(Krate::Plugins::ChaosModDisplay* display) {
+    if (!display) return;
     auto* typeParam = getParameterObject(kChaosModTypeId);
-    chaosModDisplay_->setModel(static_cast<int>(
+    display->setModel(static_cast<int>(
         (typeParam ? typeParam->getNormalized() : 0.0) * (kChaosTypeCount - 1) + 0.5));
-    chaosModDisplay_->setSpeed(modSourceDisplayRateHz(
+    display->setSpeed(modSourceDisplayRateHz(
         kChaosModSyncId, kChaosModRateId, kChaosModNoteValueId, &chaosSpeedFromNormalized));
     auto* depthParam = getParameterObject(kChaosModDepthId);
-    chaosModDisplay_->setDepth(static_cast<float>(depthParam ? depthParam->getNormalized() : 0.0));
+    display->setDepth(static_cast<float>(depthParam ? depthParam->getNormalized() : 0.0));
 }
 
-void Controller::syncRunglerDisplay() {
-    if (!runglerDisplay_) return;
+void Controller::syncRunglerDisplay(Krate::Plugins::RunglerDisplay* display) {
+    if (!display) return;
     auto norm = [this](Steinberg::Vst::ParamID id) {
         auto* p = getParameterObject(id);
         return p ? p->getNormalized() : 0.0;
     };
-    runglerDisplay_->setOsc1Freq(runglerFreqFromNormalized(norm(kRunglerOsc1FreqId)));
-    runglerDisplay_->setOsc2Freq(runglerFreqFromNormalized(norm(kRunglerOsc2FreqId)));
-    runglerDisplay_->setDepth(static_cast<float>(norm(kRunglerDepthId)));
-    runglerDisplay_->setFilterAmount(static_cast<float>(norm(kRunglerFilterId)));
-    runglerDisplay_->setBits(runglerBitsFromNormalized(norm(kRunglerBitsId)));
-    runglerDisplay_->setLoopMode(norm(kRunglerLoopModeId) >= 0.5);
+    display->setOsc1Freq(runglerFreqFromNormalized(norm(kRunglerOsc1FreqId)));
+    display->setOsc2Freq(runglerFreqFromNormalized(norm(kRunglerOsc2FreqId)));
+    display->setDepth(static_cast<float>(norm(kRunglerDepthId)));
+    display->setFilterAmount(static_cast<float>(norm(kRunglerFilterId)));
+    display->setBits(runglerBitsFromNormalized(norm(kRunglerBitsId)));
+    display->setLoopMode(norm(kRunglerLoopModeId) >= 0.5);
 }
 
-void Controller::syncSampleHoldDisplay() {
-    if (!sampleHoldDisplay_) return;
-    sampleHoldDisplay_->setRate(modSourceDisplayRateHz(
+void Controller::syncSampleHoldDisplay(Krate::Plugins::SampleHoldDisplay* display) {
+    if (!display) return;
+    display->setRate(modSourceDisplayRateHz(
         kSampleHoldSyncId, kSampleHoldRateId, kSampleHoldNoteValueId, &sampleHoldRateFromNormalized));
     auto* slewParam = getParameterObject(kSampleHoldSlewId);
-    sampleHoldDisplay_->setSlew(
+    display->setSlew(
         sampleHoldSlewFromNormalized(slewParam ? slewParam->getNormalized() : 0.0));
 }
 
-void Controller::syncRandomModDisplay() {
-    if (!randomModDisplay_) return;
-    randomModDisplay_->setRate(modSourceDisplayRateHz(
+void Controller::syncRandomModDisplay(Krate::Plugins::RandomModDisplay* display) {
+    if (!display) return;
+    display->setRate(modSourceDisplayRateHz(
         kRandomSyncId, kRandomRateId, kRandomNoteValueId, &sampleHoldRateFromNormalized));
     auto* smoothParam = getParameterObject(kRandomSmoothnessId);
-    randomModDisplay_->setSmoothness(
+    display->setSmoothness(
         static_cast<float>(smoothParam ? smoothParam->getNormalized() : 0.0));
 }
 

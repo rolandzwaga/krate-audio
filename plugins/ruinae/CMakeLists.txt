@@ -39,6 +39,7 @@ krate_plugin_core(ruinae_core
     src/controller/controller_settings.cpp
     src/controller/controller_verify_view.cpp
     src/controller/controller_view_sync.cpp
+    src/controller/editor_views.h
     src/controller/parameter_helpers.h
 
     # Shared

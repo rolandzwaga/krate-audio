@@ -45,15 +45,21 @@ VSTGUI::CView* Controller::verifyView(
     VSTGUI::CView* view,
     const VSTGUI::UIAttributes& attributes,
     const VSTGUI::IUIDescription* /*description*/,
-    VSTGUI::VST3Editor* /*editor*/) {
+    VSTGUI::VST3Editor* editor) {
 
-    // Register as sub-listener for action buttons (transforms, Euclidean regen)
+    EditorWindows::Window& window = windows_.of(editor);
+    EditorViews& views = window.views;
+    const auto onAction = [this](EditorWindows::Window& own, VSTGUI::CControl& pressed) {
+        actionControlChanged(own, pressed);
+    };
+
+    // Listen to the action buttons (transforms, Euclidean regen)
     auto* control = dynamic_cast<VSTGUI::CControl*>(view);
     if (control) {
         auto tag = control->getTag();
         if (tag >= static_cast<int32_t>(kActionTransformInvertTag) &&
             tag <= static_cast<int32_t>(kActionEuclideanRegenTag)) {
-            control->registerControlListener(this);
+            window.listen(control, onAction);
         }
     }
 
@@ -67,8 +73,8 @@ VSTGUI::CView* Controller::verifyView(
                 menu->addEntry("Ramp Up");
                 menu->addEntry("Ramp Down");
                 menu->addEntry("Random");
-                menu->registerControlListener(this);
-                cacheView(presetDropdown_, menu);
+                window.listen(menu, onAction);
+                views.arp.presetDropdown = menu;
             }
         }
     }
@@ -76,7 +82,7 @@ VSTGUI::CView* Controller::verifyView(
     // Wire StepPatternEditor callbacks
     auto* spe = dynamic_cast<Krate::Plugins::StepPatternEditor*>(view);
     if (spe) {
-        cacheView(stepPatternEditor_, spe);
+        views.arp.stepPatternEditor = spe;
         spe->setStepLevelBaseParamId(kTranceGateStepLevel0Id);
 
         spe->setParameterCallback(
@@ -134,7 +140,7 @@ VSTGUI::CView* Controller::verifyView(
     // Wire ArpLaneContainer and construct arp lanes (079-layout-framework)
     auto* arpContainer = dynamic_cast<Krate::Plugins::ArpLaneContainer*>(view);
     if (arpContainer) {
-        cacheView(arpLaneContainer_, arpContainer);
+        views.arp.arpLaneContainer = arpContainer;
 
         // Helper: wire standard callbacks for a bar-type lane
         auto wireLaneCallbacks = [this](Krate::Plugins::ArpLaneEditor* lane) {
@@ -177,45 +183,45 @@ VSTGUI::CView* Controller::verifyView(
         };
 
         // Construct velocity lane
-        cacheView(velocityLane_, new Krate::Plugins::ArpLaneEditor(
-            VSTGUI::CRect(0, 0, 500, 105), nullptr, -1));
-        velocityLane_->setLaneName("VEL");
-        velocityLane_->setLaneType(Krate::Plugins::ArpLaneType::kVelocity);
-        velocityLane_->setAccentColor(VSTGUI::CColor{208, 132, 92, 255});
-        velocityLane_->setDisplayRange(0.0f, 1.0f, "1.0", "0.0");
-        velocityLane_->setStepLevelBaseParamId(kArpVelocityLaneStep0Id);
-        velocityLane_->setLengthParamId(kArpVelocityLaneLengthId);
-        velocityLane_->setPlayheadParamId(kArpVelocityPlayheadId);
-        wireLaneCallbacks(velocityLane_);
-        syncBarLane(velocityLane_, kArpVelocityLaneStep0Id, kArpVelocityLaneLengthId);
-        arpLaneContainer_->addLane(velocityLane_);
+        views.arp.velocityLane = new Krate::Plugins::ArpLaneEditor(
+            VSTGUI::CRect(0, 0, 500, 105), nullptr, -1);
+        views.arp.velocityLane->setLaneName("VEL");
+        views.arp.velocityLane->setLaneType(Krate::Plugins::ArpLaneType::kVelocity);
+        views.arp.velocityLane->setAccentColor(VSTGUI::CColor{208, 132, 92, 255});
+        views.arp.velocityLane->setDisplayRange(0.0f, 1.0f, "1.0", "0.0");
+        views.arp.velocityLane->setStepLevelBaseParamId(kArpVelocityLaneStep0Id);
+        views.arp.velocityLane->setLengthParamId(kArpVelocityLaneLengthId);
+        views.arp.velocityLane->setPlayheadParamId(kArpVelocityPlayheadId);
+        wireLaneCallbacks(views.arp.velocityLane);
+        syncBarLane(views.arp.velocityLane, kArpVelocityLaneStep0Id, kArpVelocityLaneLengthId);
+        views.arp.arpLaneContainer->addLane(views.arp.velocityLane);
 
         // Construct gate lane
-        cacheView(gateLane_, new Krate::Plugins::ArpLaneEditor(
-            VSTGUI::CRect(0, 0, 500, 105), nullptr, -1));
-        gateLane_->setLaneName("GATE");
-        gateLane_->setLaneType(Krate::Plugins::ArpLaneType::kGate);
-        gateLane_->setAccentColor(VSTGUI::CColor{200, 164, 100, 255});
-        gateLane_->setDisplayRange(0.0f, 2.0f, "200%", "0%");
-        gateLane_->setStepLevelBaseParamId(kArpGateLaneStep0Id);
-        gateLane_->setLengthParamId(kArpGateLaneLengthId);
-        gateLane_->setPlayheadParamId(kArpGatePlayheadId);
-        wireLaneCallbacks(gateLane_);
-        syncBarLane(gateLane_, kArpGateLaneStep0Id, kArpGateLaneLengthId);
-        arpLaneContainer_->addLane(gateLane_);
+        views.arp.gateLane = new Krate::Plugins::ArpLaneEditor(
+            VSTGUI::CRect(0, 0, 500, 105), nullptr, -1);
+        views.arp.gateLane->setLaneName("GATE");
+        views.arp.gateLane->setLaneType(Krate::Plugins::ArpLaneType::kGate);
+        views.arp.gateLane->setAccentColor(VSTGUI::CColor{200, 164, 100, 255});
+        views.arp.gateLane->setDisplayRange(0.0f, 2.0f, "200%", "0%");
+        views.arp.gateLane->setStepLevelBaseParamId(kArpGateLaneStep0Id);
+        views.arp.gateLane->setLengthParamId(kArpGateLaneLengthId);
+        views.arp.gateLane->setPlayheadParamId(kArpGatePlayheadId);
+        wireLaneCallbacks(views.arp.gateLane);
+        syncBarLane(views.arp.gateLane, kArpGateLaneStep0Id, kArpGateLaneLengthId);
+        views.arp.arpLaneContainer->addLane(views.arp.gateLane);
 
         // Construct pitch lane
-        cacheView(pitchLane_, new Krate::Plugins::ArpLaneEditor(
-            VSTGUI::CRect(0, 0, 500, 105), nullptr, -1));
-        pitchLane_->setLaneName("PITCH");
-        pitchLane_->setLaneType(Krate::Plugins::ArpLaneType::kPitch);
-        pitchLane_->setAccentColor(VSTGUI::CColor{108, 168, 160, 255});
-        pitchLane_->setDisplayRange(-24.0f, 24.0f, "+24", "-24");
-        pitchLane_->setStepLevelBaseParamId(kArpPitchLaneStep0Id);
-        pitchLane_->setLengthParamId(kArpPitchLaneLengthId);
-        pitchLane_->setPlayheadParamId(kArpPitchPlayheadId);
-        wireLaneCallbacks(pitchLane_);
-        syncBarLane(pitchLane_, kArpPitchLaneStep0Id, kArpPitchLaneLengthId);
+        views.arp.pitchLane = new Krate::Plugins::ArpLaneEditor(
+            VSTGUI::CRect(0, 0, 500, 105), nullptr, -1);
+        views.arp.pitchLane->setLaneName("PITCH");
+        views.arp.pitchLane->setLaneType(Krate::Plugins::ArpLaneType::kPitch);
+        views.arp.pitchLane->setAccentColor(VSTGUI::CColor{108, 168, 160, 255});
+        views.arp.pitchLane->setDisplayRange(-24.0f, 24.0f, "+24", "-24");
+        views.arp.pitchLane->setStepLevelBaseParamId(kArpPitchLaneStep0Id);
+        views.arp.pitchLane->setLengthParamId(kArpPitchLaneLengthId);
+        views.arp.pitchLane->setPlayheadParamId(kArpPitchPlayheadId);
+        wireLaneCallbacks(views.arp.pitchLane);
+        syncBarLane(views.arp.pitchLane, kArpPitchLaneStep0Id, kArpPitchLaneLengthId);
 
         // Sync scale type for popup suffix (084-arp-scale-mode FR-018)
         {
@@ -226,30 +232,30 @@ VSTGUI::CView* Controller::verifyView(
                     static_cast<int>(scaleNorm * (kArpScaleTypeCount - 1) + 0.5),
                     0, kArpScaleTypeCount - 1);
                 int enumValue = kArpScaleDisplayOrder[static_cast<size_t>(uiIndex)];
-                pitchLane_->setScaleType(enumValue);
+                views.arp.pitchLane->setScaleType(enumValue);
             }
         }
-        arpLaneContainer_->addLane(pitchLane_);
+        views.arp.arpLaneContainer->addLane(views.arp.pitchLane);
 
         // Construct chord lane (arp-chord-lane) — after pitch, before ratchet
-        cacheView(chordLane_, new Krate::Plugins::ArpChordLane(
-            VSTGUI::CRect(0, 0, 500, 63), nullptr, -1));
-        chordLane_->setLaneName("CHORD");
-        chordLane_->setAccentColor(VSTGUI::CColor{168, 136, 200, 255});
-        chordLane_->setStepBaseParamId(kArpChordLaneStep0Id);
-        chordLane_->setLengthParamId(kArpChordLaneLengthId);
-        chordLane_->setPlayheadParamId(kArpChordPlayheadId);
+        views.arp.chordLane = new Krate::Plugins::ArpChordLane(
+            VSTGUI::CRect(0, 0, 500, 63), nullptr, -1);
+        views.arp.chordLane->setLaneName("CHORD");
+        views.arp.chordLane->setAccentColor(VSTGUI::CColor{168, 136, 200, 255});
+        views.arp.chordLane->setStepBaseParamId(kArpChordLaneStep0Id);
+        views.arp.chordLane->setLengthParamId(kArpChordLaneLengthId);
+        views.arp.chordLane->setPlayheadParamId(kArpChordPlayheadId);
 
-        chordLane_->setParameterCallback(
+        views.arp.chordLane->setParameterCallback(
             [this](uint32_t paramId, float normalizedValue) {
                 setParamNormalized(paramId, static_cast<double>(normalizedValue));
                 performEdit(paramId, static_cast<double>(normalizedValue));
             });
-        chordLane_->setBeginEditCallback(
+        views.arp.chordLane->setBeginEditCallback(
             [this](uint32_t paramId) { beginEdit(paramId); });
-        chordLane_->setEndEditCallback(
+        views.arp.chordLane->setEndEditCallback(
             [this](uint32_t paramId) { endEdit(paramId); });
-        chordLane_->setLengthParamCallback(
+        views.arp.chordLane->setLengthParamCallback(
             [this](uint32_t paramId, float normalizedValue) {
                 beginEdit(paramId);
                 setParamNormalized(paramId, static_cast<double>(normalizedValue));
@@ -266,7 +272,7 @@ VSTGUI::CView* Controller::verifyView(
                 float normalized = static_cast<float>(paramObj->getNormalized());
                 auto chordIdx = static_cast<uint8_t>(
                     std::clamp(static_cast<int>(std::round(normalized * 4.0f)), 0, 4));
-                chordLane_->setStepValue(i, chordIdx);
+                views.arp.chordLane->setStepValue(i, chordIdx);
             }
         }
         {
@@ -275,30 +281,30 @@ VSTGUI::CView* Controller::verifyView(
                 double val = lenParam->getNormalized();
                 int steps = std::clamp(
                     static_cast<int>(1.0 + std::round(val * 31.0)), 1, 32);
-                chordLane_->setNumSteps(steps);
+                views.arp.chordLane->setNumSteps(steps);
             }
         }
-        arpLaneContainer_->addLane(chordLane_);
+        views.arp.arpLaneContainer->addLane(views.arp.chordLane);
 
         // Construct inversion lane (arp-chord-lane) — after chord, before ratchet
-        cacheView(inversionLane_, new Krate::Plugins::ArpInversionLane(
-            VSTGUI::CRect(0, 0, 500, 63), nullptr, -1));
-        inversionLane_->setLaneName("INV");
-        inversionLane_->setAccentColor(VSTGUI::CColor{136, 168, 200, 255});
-        inversionLane_->setStepBaseParamId(kArpInversionLaneStep0Id);
-        inversionLane_->setLengthParamId(kArpInversionLaneLengthId);
-        inversionLane_->setPlayheadParamId(kArpInversionPlayheadId);
+        views.arp.inversionLane = new Krate::Plugins::ArpInversionLane(
+            VSTGUI::CRect(0, 0, 500, 63), nullptr, -1);
+        views.arp.inversionLane->setLaneName("INV");
+        views.arp.inversionLane->setAccentColor(VSTGUI::CColor{136, 168, 200, 255});
+        views.arp.inversionLane->setStepBaseParamId(kArpInversionLaneStep0Id);
+        views.arp.inversionLane->setLengthParamId(kArpInversionLaneLengthId);
+        views.arp.inversionLane->setPlayheadParamId(kArpInversionPlayheadId);
 
-        inversionLane_->setParameterCallback(
+        views.arp.inversionLane->setParameterCallback(
             [this](uint32_t paramId, float normalizedValue) {
                 setParamNormalized(paramId, static_cast<double>(normalizedValue));
                 performEdit(paramId, static_cast<double>(normalizedValue));
             });
-        inversionLane_->setBeginEditCallback(
+        views.arp.inversionLane->setBeginEditCallback(
             [this](uint32_t paramId) { beginEdit(paramId); });
-        inversionLane_->setEndEditCallback(
+        views.arp.inversionLane->setEndEditCallback(
             [this](uint32_t paramId) { endEdit(paramId); });
-        inversionLane_->setLengthParamCallback(
+        views.arp.inversionLane->setLengthParamCallback(
             [this](uint32_t paramId, float normalizedValue) {
                 beginEdit(paramId);
                 setParamNormalized(paramId, static_cast<double>(normalizedValue));
@@ -315,7 +321,7 @@ VSTGUI::CView* Controller::verifyView(
                 float normalized = static_cast<float>(paramObj->getNormalized());
                 auto invIdx = static_cast<uint8_t>(
                     std::clamp(static_cast<int>(std::round(normalized * 3.0f)), 0, 3));
-                inversionLane_->setStepValue(i, invIdx);
+                views.arp.inversionLane->setStepValue(i, invIdx);
             }
         }
         {
@@ -324,52 +330,52 @@ VSTGUI::CView* Controller::verifyView(
                 double val = lenParam->getNormalized();
                 int steps = std::clamp(
                     static_cast<int>(1.0 + std::round(val * 31.0)), 1, 32);
-                inversionLane_->setNumSteps(steps);
+                views.arp.inversionLane->setNumSteps(steps);
             }
         }
-        arpLaneContainer_->addLane(inversionLane_);
+        views.arp.arpLaneContainer->addLane(views.arp.inversionLane);
 
         // Sync disabled state from voice mode (chord/inversion require poly)
         {
             auto* vmParam = getParameterObject(kVoiceModeId);
             bool isMono = (vmParam != nullptr) && vmParam->getNormalized() >= 0.5;
-            chordLane_->setDisabled(isMono, "Chord lane requires Poly voice mode");
-            inversionLane_->setDisabled(isMono, "Inversion lane requires Poly voice mode");
+            views.arp.chordLane->setDisabled(isMono, "Chord lane requires Poly voice mode");
+            views.arp.inversionLane->setDisabled(isMono, "Inversion lane requires Poly voice mode");
         }
 
         // Construct ratchet lane
-        cacheView(ratchetLane_, new Krate::Plugins::ArpLaneEditor(
-            VSTGUI::CRect(0, 0, 500, 105), nullptr, -1));
-        ratchetLane_->setLaneName("RATCH");
-        ratchetLane_->setLaneType(Krate::Plugins::ArpLaneType::kRatchet);
-        ratchetLane_->setAccentColor(VSTGUI::CColor{152, 128, 176, 255});
-        ratchetLane_->setDisplayRange(1.0f, 4.0f, "4", "1");
-        ratchetLane_->setStepLevelBaseParamId(kArpRatchetLaneStep0Id);
-        ratchetLane_->setLengthParamId(kArpRatchetLaneLengthId);
-        ratchetLane_->setPlayheadParamId(kArpRatchetPlayheadId);
-        wireLaneCallbacks(ratchetLane_);
-        syncBarLane(ratchetLane_, kArpRatchetLaneStep0Id, kArpRatchetLaneLengthId);
-        arpLaneContainer_->addLane(ratchetLane_);
+        views.arp.ratchetLane = new Krate::Plugins::ArpLaneEditor(
+            VSTGUI::CRect(0, 0, 500, 105), nullptr, -1);
+        views.arp.ratchetLane->setLaneName("RATCH");
+        views.arp.ratchetLane->setLaneType(Krate::Plugins::ArpLaneType::kRatchet);
+        views.arp.ratchetLane->setAccentColor(VSTGUI::CColor{152, 128, 176, 255});
+        views.arp.ratchetLane->setDisplayRange(1.0f, 4.0f, "4", "1");
+        views.arp.ratchetLane->setStepLevelBaseParamId(kArpRatchetLaneStep0Id);
+        views.arp.ratchetLane->setLengthParamId(kArpRatchetLaneLengthId);
+        views.arp.ratchetLane->setPlayheadParamId(kArpRatchetPlayheadId);
+        wireLaneCallbacks(views.arp.ratchetLane);
+        syncBarLane(views.arp.ratchetLane, kArpRatchetLaneStep0Id, kArpRatchetLaneLengthId);
+        views.arp.arpLaneContainer->addLane(views.arp.ratchetLane);
 
         // Construct modifier lane
-        cacheView(modifierLane_, new Krate::Plugins::ArpModifierLane(
-            VSTGUI::CRect(0, 0, 500, 79), nullptr, -1));
-        modifierLane_->setLaneName("MOD");
-        modifierLane_->setAccentColor(VSTGUI::CColor{192, 112, 124, 255});
-        modifierLane_->setStepFlagBaseParamId(kArpModifierLaneStep0Id);
-        modifierLane_->setLengthParamId(kArpModifierLaneLengthId);
-        modifierLane_->setPlayheadParamId(kArpModifierPlayheadId);
+        views.arp.modifierLane = new Krate::Plugins::ArpModifierLane(
+            VSTGUI::CRect(0, 0, 500, 79), nullptr, -1);
+        views.arp.modifierLane->setLaneName("MOD");
+        views.arp.modifierLane->setAccentColor(VSTGUI::CColor{192, 112, 124, 255});
+        views.arp.modifierLane->setStepFlagBaseParamId(kArpModifierLaneStep0Id);
+        views.arp.modifierLane->setLengthParamId(kArpModifierLaneLengthId);
+        views.arp.modifierLane->setPlayheadParamId(kArpModifierPlayheadId);
 
-        modifierLane_->setParameterCallback(
+        views.arp.modifierLane->setParameterCallback(
             [this](uint32_t paramId, float normalizedValue) {
                 setParamNormalized(paramId, static_cast<double>(normalizedValue));
                 performEdit(paramId, static_cast<double>(normalizedValue));
             });
-        modifierLane_->setBeginEditCallback(
+        views.arp.modifierLane->setBeginEditCallback(
             [this](uint32_t paramId) { beginEdit(paramId); });
-        modifierLane_->setEndEditCallback(
+        views.arp.modifierLane->setEndEditCallback(
             [this](uint32_t paramId) { endEdit(paramId); });
-        modifierLane_->setLengthParamCallback(
+        views.arp.modifierLane->setLengthParamCallback(
             [this](uint32_t paramId, float normalizedValue) {
                 beginEdit(paramId);
                 setParamNormalized(paramId, static_cast<double>(normalizedValue));
@@ -385,7 +391,7 @@ VSTGUI::CView* Controller::verifyView(
                 float normalized = static_cast<float>(paramObj->getNormalized());
                 auto flags = static_cast<uint8_t>(
                     std::clamp(static_cast<int>(std::round(normalized * 255.0f)), 0, 255));
-                modifierLane_->setStepFlags(i, flags);
+                views.arp.modifierLane->setStepFlags(i, flags);
             }
         }
         auto* modLenParam = getParameterObject(kArpModifierLaneLengthId);
@@ -393,29 +399,29 @@ VSTGUI::CView* Controller::verifyView(
             double val = modLenParam->getNormalized();
             int steps = std::clamp(
                 static_cast<int>(1.0 + std::round(val * 31.0)), 1, 32);
-            modifierLane_->setNumSteps(steps);
+            views.arp.modifierLane->setNumSteps(steps);
         }
-        arpLaneContainer_->addLane(modifierLane_);
+        views.arp.arpLaneContainer->addLane(views.arp.modifierLane);
 
         // Construct condition lane
-        cacheView(conditionLane_, new Krate::Plugins::ArpConditionLane(
-            VSTGUI::CRect(0, 0, 500, 63), nullptr, -1));
-        conditionLane_->setLaneName("COND");
-        conditionLane_->setAccentColor(VSTGUI::CColor{124, 144, 176, 255});
-        conditionLane_->setStepConditionBaseParamId(kArpConditionLaneStep0Id);
-        conditionLane_->setLengthParamId(kArpConditionLaneLengthId);
-        conditionLane_->setPlayheadParamId(kArpConditionPlayheadId);
+        views.arp.conditionLane = new Krate::Plugins::ArpConditionLane(
+            VSTGUI::CRect(0, 0, 500, 63), nullptr, -1);
+        views.arp.conditionLane->setLaneName("COND");
+        views.arp.conditionLane->setAccentColor(VSTGUI::CColor{124, 144, 176, 255});
+        views.arp.conditionLane->setStepConditionBaseParamId(kArpConditionLaneStep0Id);
+        views.arp.conditionLane->setLengthParamId(kArpConditionLaneLengthId);
+        views.arp.conditionLane->setPlayheadParamId(kArpConditionPlayheadId);
 
-        conditionLane_->setParameterCallback(
+        views.arp.conditionLane->setParameterCallback(
             [this](uint32_t paramId, float normalizedValue) {
                 setParamNormalized(paramId, static_cast<double>(normalizedValue));
                 performEdit(paramId, static_cast<double>(normalizedValue));
             });
-        conditionLane_->setBeginEditCallback(
+        views.arp.conditionLane->setBeginEditCallback(
             [this](uint32_t paramId) { beginEdit(paramId); });
-        conditionLane_->setEndEditCallback(
+        views.arp.conditionLane->setEndEditCallback(
             [this](uint32_t paramId) { endEdit(paramId); });
-        conditionLane_->setLengthParamCallback(
+        views.arp.conditionLane->setLengthParamCallback(
             [this](uint32_t paramId, float normalizedValue) {
                 beginEdit(paramId);
                 setParamNormalized(paramId, static_cast<double>(normalizedValue));
@@ -428,7 +434,7 @@ VSTGUI::CView* Controller::verifyView(
                 kArpConditionLaneStep0Id + i);
             auto* paramObj = getParameterObject(paramId);
             if (paramObj) {
-                conditionLane_->setStepCondition(
+                views.arp.conditionLane->setStepCondition(
                     i, conditionIndexFromNormalized(paramObj->getNormalized()));
             }
         }
@@ -437,9 +443,9 @@ VSTGUI::CView* Controller::verifyView(
             double val = condLenParam->getNormalized();
             int steps = std::clamp(
                 static_cast<int>(1.0 + std::round(val * 31.0)), 1, 32);
-            conditionLane_->setNumSteps(steps);
+            views.arp.conditionLane->setNumSteps(steps);
         }
-        arpLaneContainer_->addLane(conditionLane_);
+        views.arp.arpLaneContainer->addLane(views.arp.conditionLane);
 
         // Wire transform callbacks for all 8 lanes (081-interaction-polish, T049)
         auto wireBarLaneTransform = [this](
@@ -464,14 +470,14 @@ VSTGUI::CView* Controller::verifyView(
                 });
         };
 
-        wireBarLaneTransform(velocityLane_, kArpVelocityLaneStep0Id);
-        wireBarLaneTransform(gateLane_, kArpGateLaneStep0Id);
-        wireBarLaneTransform(pitchLane_, kArpPitchLaneStep0Id);
-        wireBarLaneTransform(ratchetLane_, kArpRatchetLaneStep0Id);
+        wireBarLaneTransform(views.arp.velocityLane, kArpVelocityLaneStep0Id);
+        wireBarLaneTransform(views.arp.gateLane, kArpGateLaneStep0Id);
+        wireBarLaneTransform(views.arp.pitchLane, kArpPitchLaneStep0Id);
+        wireBarLaneTransform(views.arp.ratchetLane, kArpRatchetLaneStep0Id);
 
-        if (modifierLane_) {
-            modifierLane_->setTransformCallback(
-                [this, lane = modifierLane_](int transformType) {
+        if (views.arp.modifierLane) {
+            views.arp.modifierLane->setTransformCallback(
+                [this, lane = views.arp.modifierLane.get()](int transformType) {
                     auto type = static_cast<Krate::Plugins::TransformType>(transformType);
                     auto newValues = lane->computeTransform(type);
                     int32_t len = lane->getActiveLength();
@@ -491,9 +497,9 @@ VSTGUI::CView* Controller::verifyView(
                 });
         }
 
-        if (conditionLane_) {
-            conditionLane_->setTransformCallback(
-                [this, lane = conditionLane_](int transformType) {
+        if (views.arp.conditionLane) {
+            views.arp.conditionLane->setTransformCallback(
+                [this, lane = views.arp.conditionLane.get()](int transformType) {
                     auto type = static_cast<Krate::Plugins::TransformType>(transformType);
                     auto newValues = lane->computeTransform(type);
                     int32_t len = lane->getActiveLength();
@@ -513,9 +519,9 @@ VSTGUI::CView* Controller::verifyView(
                 });
         }
 
-        if (chordLane_) {
-            chordLane_->setTransformCallback(
-                [this, lane = chordLane_](int transformType) {
+        if (views.arp.chordLane) {
+            views.arp.chordLane->setTransformCallback(
+                [this, lane = views.arp.chordLane.get()](int transformType) {
                     auto type = static_cast<Krate::Plugins::TransformType>(transformType);
                     auto newValues = lane->computeTransform(type);
                     int32_t len = lane->getActiveLength();
@@ -535,9 +541,9 @@ VSTGUI::CView* Controller::verifyView(
                 });
         }
 
-        if (inversionLane_) {
-            inversionLane_->setTransformCallback(
-                [this, lane = inversionLane_](int transformType) {
+        if (views.arp.inversionLane) {
+            views.arp.inversionLane->setTransformCallback(
+                [this, lane = views.arp.inversionLane.get()](int transformType) {
                     auto type = static_cast<Krate::Plugins::TransformType>(transformType);
                     auto newValues = lane->computeTransform(type);
                     int32_t len = lane->getActiveLength();
@@ -557,13 +563,14 @@ VSTGUI::CView* Controller::verifyView(
                 });
         }
 
-        wireCopyPasteCallbacks();
+        showArpEuclidean(views);
+        wireCopyPasteCallbacks(window);
     }
 
     // Wire XYMorphPad callbacks
     auto* xyPad = dynamic_cast<Krate::Plugins::XYMorphPad*>(view);
     if (xyPad) {
-        cacheView(xyMorphPad_, xyPad);
+        views.synth.xyMorphPad = xyPad;
         xyPad->setController(this);
         xyPad->setSecondaryParamId(kMixerTiltId);
 
@@ -579,40 +586,46 @@ VSTGUI::CView* Controller::verifyView(
     // Wire ADSRDisplay callbacks
     auto* adsrDisplay = dynamic_cast<Krate::Plugins::ADSRDisplay*>(view);
     if (adsrDisplay) {
-        wireAdsrDisplay(adsrDisplay);
+        wireAdsrDisplay(window, adsrDisplay);
     }
 
     // Wire ModMatrixGrid callbacks (T047, T048, T049)
     auto* modGrid = dynamic_cast<Krate::Plugins::ModMatrixGrid*>(view);
     if (modGrid) {
-        wireModMatrixGrid(modGrid);
+        views.mod.modMatrixGrid = modGrid;
+        wireModMatrixGrid(window, modGrid);
     }
 
     // Wire ModRingIndicator overlays (T069)
     auto* ringIndicator = dynamic_cast<Krate::Plugins::ModRingIndicator*>(view);
     if (ringIndicator) {
-        wireModRingIndicator(ringIndicator);
+        const int destination = ringIndicator->getDestinationIndex();
+        if (destination >= 0 && destination < kMaxRingIndicators)
+            views.synth.ringIndicators[static_cast<size_t>(destination)] = ringIndicator;
+        wireModRingIndicator(window, ringIndicator);
     }
 
     // Wire ModHeatmap cell click callback (T155)
     auto* heatmap = dynamic_cast<Krate::Plugins::ModHeatmap*>(view);
     if (heatmap) {
         heatmap->setCellClickCallback(
-            [this](int sourceIndex, int destIndex) {
-                selectModulationRoute(sourceIndex, destIndex);
+            [ref = window.ref()](int sourceIndex, int destIndex) {
+                auto* const own = ref.get();
+                if (own != nullptr && (*own)->mod.modMatrixGrid)
+                    (*own)->mod.modMatrixGrid->selectRoute(sourceIndex, destIndex);
             });
-        if (modMatrixGrid_) {
-            modMatrixGrid_->setHeatmap(heatmap);
+        if (views.mod.modMatrixGrid) {
+            views.mod.modMatrixGrid->setHeatmap(heatmap);
         }
     }
 
     // Wire CategoryTabBar selection callback (T075)
     auto* tabBar = dynamic_cast<Krate::Plugins::CategoryTabBar*>(view);
     if (tabBar) {
-        tabBar->setSelectionCallback([this](int tab) {
-            if (modMatrixGrid_) {
-                modMatrixGrid_->setActiveTab(tab);
-            }
+        tabBar->setSelectionCallback([ref = window.ref()](int tab) {
+            auto* const own = ref.get();
+            if (own != nullptr && (*own)->mod.modMatrixGrid)
+                (*own)->mod.modMatrixGrid->setActiveTab(tab);
         });
     }
 
@@ -621,15 +634,15 @@ VSTGUI::CView* Controller::verifyView(
         const auto* viewName = attributes.getAttributeValue("custom-view-name");
         if (viewName) {
             if (*viewName == "OscAPWKnob") {
-                cacheView(oscAPWKnob_, view);
+                views.synth.oscAPWKnob = view;
                 auto* wfParam = getParameterObject(kOscAWaveformId);
                 if (wfParam) applyOscPwDimming(view, wfParam->getNormalized());
             } else if (*viewName == "OscBPWKnob") {
-                cacheView(oscBPWKnob_, view);
+                views.synth.oscBPWKnob = view;
                 auto* wfParam = getParameterObject(kOscBWaveformId);
                 if (wfParam) applyOscPwDimming(view, wfParam->getNormalized());
             } else if (*viewName == "SpectralCurveDropdown") {
-                cacheView(spectralCurveDropdown_, view);
+                views.synth.spectralCurveDropdown = view;
                 auto* modeParam = getParameterObject(kDistortionSpectralModeId);
                 int mode = 0;
                 if (modeParam) {
@@ -646,10 +659,10 @@ VSTGUI::CView* Controller::verifyView(
             auto* lfoDisplay = dynamic_cast<Krate::Plugins::LfoWaveformDisplay*>(view);
             if (lfoDisplay) {
                 if (*viewName == "LFO1WaveformDisplay") {
-                    cacheView(lfo1WaveformDisplay_, lfoDisplay);
+                    views.mod.lfo1WaveformDisplay = lfoDisplay;
                     syncLfoWaveformDisplay(lfoDisplay, 0);
                 } else if (*viewName == "LFO2WaveformDisplay") {
-                    cacheView(lfo2WaveformDisplay_, lfoDisplay);
+                    views.mod.lfo2WaveformDisplay = lfoDisplay;
                     syncLfoWaveformDisplay(lfoDisplay, 1);
                 }
             }
@@ -657,29 +670,29 @@ VSTGUI::CView* Controller::verifyView(
             // Chaos Mod Display
             auto* chaosDisplay = dynamic_cast<Krate::Plugins::ChaosModDisplay*>(view);
             if (chaosDisplay && viewName && *viewName == "ChaosModDisplay") {
-                cacheView(chaosModDisplay_, chaosDisplay);
-                syncChaosModDisplay();
+                views.mod.chaosModDisplay = chaosDisplay;
+                syncChaosModDisplay(chaosDisplay);
             }
 
             // Rungler Display
             auto* runglerDisp = dynamic_cast<Krate::Plugins::RunglerDisplay*>(view);
             if (runglerDisp && viewName && *viewName == "RunglerDisplay") {
-                cacheView(runglerDisplay_, runglerDisp);
-                syncRunglerDisplay();
+                views.mod.runglerDisplay = runglerDisp;
+                syncRunglerDisplay(runglerDisp);
             }
 
             // Sample & Hold Display
             auto* shDisp = dynamic_cast<Krate::Plugins::SampleHoldDisplay*>(view);
             if (shDisp && viewName && *viewName == "SampleHoldDisplay") {
-                cacheView(sampleHoldDisplay_, shDisp);
-                syncSampleHoldDisplay();
+                views.mod.sampleHoldDisplay = shDisp;
+                syncSampleHoldDisplay(shDisp);
             }
 
             // Random Mod Display
             auto* rndDisp = dynamic_cast<Krate::Plugins::RandomModDisplay*>(view);
             if (rndDisp && viewName && *viewName == "RandomModDisplay") {
-                cacheView(randomModDisplay_, rndDisp);
-                syncRandomModDisplay();
+                views.mod.randomModDisplay = rndDisp;
+                syncRandomModDisplay(rndDisp);
             }
         }
     }
@@ -691,13 +704,13 @@ VSTGUI::CView* Controller::verifyView(
             const auto* scName = attributes.getAttributeValue("custom-view-name");
             if (scName) {
                 if (*scName == "SidechainIndicatorEnvFollower") {
-                    cacheView(sidechainIndicatorEnvFollower_, textLabel);
+                    views.mod.sidechainIndicatorEnvFollower = textLabel;
                     updateSidechainIndicator(textLabel);
                 } else if (*scName == "SidechainIndicatorPitchFollower") {
-                    cacheView(sidechainIndicatorPitchFollower_, textLabel);
+                    views.mod.sidechainIndicatorPitchFollower = textLabel;
                     updateSidechainIndicator(textLabel);
                 } else if (*scName == "SidechainIndicatorTransient") {
-                    cacheView(sidechainIndicatorTransient_, textLabel);
+                    views.mod.sidechainIndicatorTransient = textLabel;
                     updateSidechainIndicator(textLabel);
                 }
             }
@@ -714,178 +727,179 @@ VSTGUI::CView* Controller::verifyView(
                 // Match "HarmonizerVoice1" through "HarmonizerVoice4"
                 std::string voiceName = "HarmonizerVoice" + std::to_string(vi + 1);
                 if (*name == voiceName) {
-                    cacheView(harmonizerVoiceRows_[vi], container);
+                    views.fx.harmonizerVoiceRows[static_cast<size_t>(vi)] = container;
+                    dimHarmonizerRows(views);
                     matchedVoiceRow = true;
                     break;
                 }
             }
             if (!matchedVoiceRow) {
             if (*name == "LFO1RateGroup") {
-                cacheView(lfo1RateGroup_, container);
+                views.mod.lfo1RateGroup = container;
                 auto* syncParam = getParameterObject(kLFO1SyncId);
                 bool syncOn = (syncParam != nullptr) && syncParam->getNormalized() >= 0.5;
                 container->setVisible(!syncOn);
             } else if (*name == "LFO2RateGroup") {
-                cacheView(lfo2RateGroup_, container);
+                views.mod.lfo2RateGroup = container;
                 auto* syncParam = getParameterObject(kLFO2SyncId);
                 bool syncOn = (syncParam != nullptr) && syncParam->getNormalized() >= 0.5;
                 container->setVisible(!syncOn);
             } else if (*name == "LFO1NoteValueGroup") {
-                cacheView(lfo1NoteValueGroup_, container);
+                views.mod.lfo1NoteValueGroup = container;
                 auto* syncParam = getParameterObject(kLFO1SyncId);
                 bool syncOn = (syncParam != nullptr) && syncParam->getNormalized() >= 0.5;
                 container->setVisible(syncOn);
             } else if (*name == "LFO2NoteValueGroup") {
-                cacheView(lfo2NoteValueGroup_, container);
+                views.mod.lfo2NoteValueGroup = container;
                 auto* syncParam = getParameterObject(kLFO2SyncId);
                 bool syncOn = (syncParam != nullptr) && syncParam->getNormalized() >= 0.5;
                 container->setVisible(syncOn);
             } else if (*name == "ChaosRateGroup") {
-                cacheView(chaosRateGroup_, container);
+                views.mod.chaosRateGroup = container;
                 auto* syncParam = getParameterObject(kChaosModSyncId);
                 bool syncOn = (syncParam != nullptr) && syncParam->getNormalized() >= 0.5;
                 container->setVisible(!syncOn);
             } else if (*name == "ChaosNoteValueGroup") {
-                cacheView(chaosNoteValueGroup_, container);
+                views.mod.chaosNoteValueGroup = container;
                 auto* syncParam = getParameterObject(kChaosModSyncId);
                 bool syncOn = (syncParam != nullptr) && syncParam->getNormalized() >= 0.5;
                 container->setVisible(syncOn);
             } else if (*name == "SHRateGroup") {
-                cacheView(shRateGroup_, container);
+                views.mod.shRateGroup = container;
                 auto* syncParam = getParameterObject(kSampleHoldSyncId);
                 bool syncOn = (syncParam != nullptr) && syncParam->getNormalized() >= 0.5;
                 container->setVisible(!syncOn);
             } else if (*name == "SHNoteValueGroup") {
-                cacheView(shNoteValueGroup_, container);
+                views.mod.shNoteValueGroup = container;
                 auto* syncParam = getParameterObject(kSampleHoldSyncId);
                 bool syncOn = (syncParam != nullptr) && syncParam->getNormalized() >= 0.5;
                 container->setVisible(syncOn);
             } else if (*name == "RandomRateGroup") {
-                cacheView(randomRateGroup_, container);
+                views.mod.randomRateGroup = container;
                 auto* syncParam = getParameterObject(kRandomSyncId);
                 bool syncOn = (syncParam != nullptr) && syncParam->getNormalized() >= 0.5;
                 container->setVisible(!syncOn);
             } else if (*name == "RandomNoteValueGroup") {
-                cacheView(randomNoteValueGroup_, container);
+                views.mod.randomNoteValueGroup = container;
                 auto* syncParam = getParameterObject(kRandomSyncId);
                 bool syncOn = (syncParam != nullptr) && syncParam->getNormalized() >= 0.5;
                 container->setVisible(syncOn);
             } else if (*name == "DelayTimeGroup") {
-                cacheView(delayTimeGroup_, container);
+                views.fx.delayTimeGroup = container;
                 auto* syncParam = getParameterObject(kDelaySyncId);
                 bool syncOn = (syncParam != nullptr) && syncParam->getNormalized() >= 0.5;
                 container->setVisible(!syncOn);
             } else if (*name == "DelayNoteValueGroup") {
-                cacheView(delayNoteValueGroup_, container);
+                views.fx.delayNoteValueGroup = container;
                 auto* syncParam = getParameterObject(kDelaySyncId);
                 bool syncOn = (syncParam != nullptr) && syncParam->getNormalized() >= 0.5;
                 container->setVisible(syncOn);
             } else if (*name == "PhaserRateGroup") {
-                cacheView(phaserRateGroup_, container);
+                views.fx.phaserRateGroup = container;
                 auto* syncParam = getParameterObject(kPhaserSyncId);
                 bool syncOn = (syncParam != nullptr) && syncParam->getNormalized() >= 0.5;
                 container->setVisible(!syncOn);
             } else if (*name == "PhaserNoteValueGroup") {
-                cacheView(phaserNoteValueGroup_, container);
+                views.fx.phaserNoteValueGroup = container;
                 auto* syncParam = getParameterObject(kPhaserSyncId);
                 bool syncOn = (syncParam != nullptr) && syncParam->getNormalized() >= 0.5;
                 container->setVisible(syncOn);
             } else if (*name == "NoModulationGroup") {
-                cacheView(noModulationGroup_, container);
+                views.fx.noModulationGroup = container;
                 auto* modParam = getParameterObject(kModulationTypeId);
                 int modType = modParam ? static_cast<int>(modParam->getNormalized() * 3.0 + 0.5) : 0;
                 container->setVisible(modType == 0);
             } else if (*name == "PhaserControlsGroup") {
-                cacheView(phaserControlsGroup_, container);
+                views.fx.phaserControlsGroup = container;
                 auto* modParam = getParameterObject(kModulationTypeId);
                 int modType = modParam ? static_cast<int>(modParam->getNormalized() * 3.0 + 0.5) : 0;
                 container->setVisible(modType == 1);
             } else if (*name == "FlangerControlsGroup") {
-                cacheView(flangerControlsGroup_, container);
+                views.fx.flangerControlsGroup = container;
                 auto* modParam = getParameterObject(kModulationTypeId);
                 int modType = modParam ? static_cast<int>(modParam->getNormalized() * 3.0 + 0.5) : 0;
                 container->setVisible(modType == 2);
             } else if (*name == "ChorusControlsGroup") {
-                cacheView(chorusControlsGroup_, container);
+                views.fx.chorusControlsGroup = container;
                 auto* modParam = getParameterObject(kModulationTypeId);
                 int modType = modParam ? static_cast<int>(modParam->getNormalized() * 3.0 + 0.5) : 0;
                 container->setVisible(modType == 3);
             } else if (*name == "ChorusRateGroup") {
-                cacheView(chorusRateGroup_, container);
+                views.fx.chorusRateGroup = container;
                 auto* syncParam = getParameterObject(kChorusSyncId);
                 bool syncOn = (syncParam != nullptr) && syncParam->getNormalized() >= 0.5;
                 container->setVisible(!syncOn);
             } else if (*name == "ChorusNoteValueGroup") {
-                cacheView(chorusNoteValueGroup_, container);
+                views.fx.chorusNoteValueGroup = container;
                 auto* syncParam = getParameterObject(kChorusSyncId);
                 bool syncOn = (syncParam != nullptr) && syncParam->getNormalized() >= 0.5;
                 container->setVisible(syncOn);
             } else if (*name == "FlangerRateGroup") {
-                cacheView(flangerRateGroup_, container);
+                views.fx.flangerRateGroup = container;
                 auto* syncParam = getParameterObject(kFlangerSyncId);
                 bool syncOn = (syncParam != nullptr) && syncParam->getNormalized() >= 0.5;
                 container->setVisible(!syncOn);
             } else if (*name == "FlangerNoteValueGroup") {
-                cacheView(flangerNoteValueGroup_, container);
+                views.fx.flangerNoteValueGroup = container;
                 auto* syncParam = getParameterObject(kFlangerSyncId);
                 bool syncOn = (syncParam != nullptr) && syncParam->getNormalized() >= 0.5;
                 container->setVisible(syncOn);
             } else if (*name == "TranceGateRateGroup") {
-                cacheView(tranceGateRateGroup_, container);
+                views.arp.tranceGateRateGroup = container;
                 auto* syncParam = getParameterObject(kTranceGateTempoSyncId);
                 bool syncOn = (syncParam != nullptr) && syncParam->getNormalized() >= 0.5;
                 container->setVisible(!syncOn);
             } else if (*name == "TranceGateNoteValueGroup") {
-                cacheView(tranceGateNoteValueGroup_, container);
+                views.arp.tranceGateNoteValueGroup = container;
                 auto* syncParam = getParameterObject(kTranceGateTempoSyncId);
                 bool syncOn = (syncParam != nullptr) && syncParam->getNormalized() >= 0.5;
                 container->setVisible(syncOn);
             } else if (*name == "ArpRateGroup") {
-                cacheView(arpRateGroup_, container);
+                views.arp.arpRateGroup = container;
                 auto* syncParam = getParameterObject(kArpTempoSyncId);
                 bool syncOn = (syncParam != nullptr) && syncParam->getNormalized() >= 0.5;
                 container->setVisible(!syncOn);
             } else if (*name == "ArpNoteValueGroup") {
-                cacheView(arpNoteValueGroup_, container);
+                views.arp.arpNoteValueGroup = container;
                 auto* syncParam = getParameterObject(kArpTempoSyncId);
                 bool syncOn = (syncParam != nullptr) && syncParam->getNormalized() >= 0.5;
                 container->setVisible(syncOn);
             } else if (*name == "EuclideanControlsGroup") {
-                cacheView(euclideanControlsGroup_, container);
+                views.arp.euclideanControlsGroup = container;
                 auto* param = getParameterObject(kTranceGateEuclideanEnabledId);
                 bool enabled = (param != nullptr) && param->getNormalized() >= 0.5;
                 container->setVisible(enabled);
             } else if (*name == "PolyGroup") {
-                cacheView(polyGroup_, container);
+                views.synth.polyGroup = container;
                 auto* voiceModeParam = getParameterObject(kVoiceModeId);
                 bool isMono = (voiceModeParam != nullptr) && voiceModeParam->getNormalized() >= 0.5;
                 container->setVisible(!isMono);
             } else if (*name == "MonoGroup") {
-                cacheView(monoGroup_, container);
+                views.synth.monoGroup = container;
                 auto* voiceModeParam = getParameterObject(kVoiceModeId);
                 bool isMono = (voiceModeParam != nullptr) && voiceModeParam->getNormalized() >= 0.5;
                 container->setVisible(isMono);
             } else if (*name == "SettingsDrawer") {
-                cacheView(settingsDrawer_, container);
+                views.overlay.settingsDrawer = container;
             } else if (*name == "ArpEuclideanGroup") {
-                cacheView(arpEuclideanGroup_, container);
+                views.arp.arpEuclideanGroup = container;
                 auto* param = getParameterObject(kArpEuclideanEnabledId);
                 bool enabled = (param != nullptr) && param->getNormalized() >= 0.5;
                 container->setVisible(enabled);
             } else if (*name == "ArpRootNoteGroup") {
-                cacheView(arpRootNoteGroup_, container);
+                views.arp.arpRootNoteGroup = container;
                 auto* scaleParam = getParameterObject(kArpScaleTypeId);
                 bool isChromaticInit = (scaleParam == nullptr) || scaleParam->getNormalized() < 0.01;
                 container->setAlphaValue(isChromaticInit ? 0.35f : 1.0f);
                 container->setMouseEnabled(!isChromaticInit);
             } else if (*name == "ArpQuantizeInputGroup") {
-                cacheView(arpQuantizeInputGroup_, container);
+                views.arp.arpQuantizeInputGroup = container;
                 auto* scaleParam = getParameterObject(kArpScaleTypeId);
                 bool isChromaticInit = (scaleParam == nullptr) || scaleParam->getNormalized() < 0.01;
                 container->setAlphaValue(isChromaticInit ? 0.35f : 1.0f);
                 container->setMouseEnabled(!isChromaticInit);
             } else if (*name == "SpectralBitsGroup") {
-                cacheView(spectralBitsGroup_, container);
+                views.synth.spectralBitsGroup = container;
                 auto* modeParam = getParameterObject(kDistortionSpectralModeId);
                 int mode = 0;
                 if (modeParam) {
@@ -901,29 +915,29 @@ VSTGUI::CView* Controller::verifyView(
         }
     }
 
-    // Settings drawer: capture gear button and register as listener
+    // Settings drawer and dice: capture the buttons and listen to them
     auto* ctrl = dynamic_cast<VSTGUI::CControl*>(view);
     if (ctrl) {
         auto tag = ctrl->getTag();
         if (tag == static_cast<int32_t>(kActionSettingsToggleTag)) {
-            cacheView(gearButton_, ctrl);
-            ctrl->registerControlListener(this);
+            views.overlay.gearButton = ctrl;
+            window.listen(ctrl, onAction);
         }
         if (tag == static_cast<int32_t>(kActionSettingsOverlayTag)) {
-            cacheView(settingsOverlay_, view);
+            views.overlay.settingsOverlay = view;
             view->setVisible(false);
-            ctrl->registerControlListener(this);
+            window.listen(ctrl, onAction);
         }
         if (tag == static_cast<int32_t>(kArpDiceTriggerId)) {
-            cacheView(diceButton_, ctrl);
-            ctrl->registerControlListener(this);
+            views.arp.diceButton = ctrl;
+            window.listen(ctrl, onAction);
         }
     }
 
     // Wire EuclideanDotDisplay
     auto* eucDotDisplay = dynamic_cast<Krate::Plugins::EuclideanDotDisplay*>(view);
     if (eucDotDisplay) {
-        cacheView(euclideanDotDisplay_, eucDotDisplay);
+        views.arp.euclideanDotDisplay = eucDotDisplay;
 
         auto* hitsParam = getParameterObject(kArpEuclideanHitsId);
         if (hitsParam) {

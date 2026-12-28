@@ -188,6 +188,9 @@ The rows of T130 to T136 in `EV/base-check.md` 3.3 to 3.8 bind the task that the
 35. **Two readings of Disrumpo that lane S27 meets.** (a) SC-016: after the faster probe the four cases still take 9.4, 16.1, 16.4 and 12.0 s, and most of that is the plugin's and VSTGUI's own work. They are already split by close order.
     A finer split would divide the events, and then no case could tell whether every view moved. The bar stays 5 s and the row stays open until the user decides. (b) SC-011: `band-expanded.png` differs by the ring on node A (X-DI-3).
     The main loop looks at that difference in the lane; the image is made anew with `tools/gen-screenshots.js disrumpo` only after that.
+36. **Rest of T210 to T212.** (a) No case covered a route removed in one window while another is open (base-check D4). The main loop added `Ruinae_RemovedRouteIsTheOneInItsWindow` (global and voice tab, either window). With the
+    grid of the newest window put back in `setRouteRemovedCallback` it fails for the first window on both tabs; with the fix it passes. (b) For T241: `specs/_architecture_/plugin-architecture.md:1483-1491` lists the old members of the
+    settings drawer; they are `DrawerState` in the set of each window. (c) `plugins/ruinae/src/parameters/filter_params.h:325` and `env_params.h:232` have a table without the second const. They are outside the scope fence and stay. So do four `modernize-use-designated-initializers` warnings in `dsp/include/krate/dsp/effects/fdn_reverb.h`, which clang-tidy shows for a test that includes the processor.
 
 ### Expected reds, by gate
 

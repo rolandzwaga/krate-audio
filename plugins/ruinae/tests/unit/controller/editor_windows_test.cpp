@@ -1,13 +1,14 @@
 // ==============================================================================
 // Ruinae - every editor window on its own (specs/krate-demo-phase27)
 // ==============================================================================
-// Hidden until the plugin has its fix. The reports go to std::cout and not into INFO: red-run.mjs reads them line by
-// line, and Catch2 wraps the lines of an INFO.
+// The reports go to std::cout and not into INFO: red-run.mjs reads them line by line, and Catch2 wraps the lines of an
+// INFO.
 // ==============================================================================
 
 #include "editor_windows_hooks.h"
 
 #include "parameters/dropdown_mappings.h"
+#include "processor/processor.h"
 
 #include "pluginterfaces/base/funknownimpl.h"
 #include "pluginterfaces/vst/ivsteditcontroller.h"
@@ -15,10 +16,12 @@
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <cstddef>
 #include <cstdint>
 #include <iostream>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -48,26 +51,26 @@ void showTabEverywhere(ProbeInstance& instance, Hooks::Tab tab) {
 }
 
 // Each order has a case. This one, in which no window closes, has the actions.
-TEST_CASE("Ruinae_EditorWindows", "[.][ruinae][controller][ui][editor-windows]") {
+TEST_CASE("Ruinae_EditorWindows", "[ruinae][controller][ui][editor-windows]") {
     requireNoFindings(Krate::TestSupport::checkEditorWindows(editorWindowsHooks(),
                                                              Krate::TestSupport::EditorWindowsOrder::None));
 }
 
-TEST_CASE("Ruinae_EditorWindows_FirstCloses", "[.][ruinae][controller][ui][editor-windows]") {
+TEST_CASE("Ruinae_EditorWindows_FirstCloses", "[ruinae][controller][ui][editor-windows]") {
     requireNoFindings(Krate::TestSupport::checkEditorWindows(editorWindowsHooks(),
                                                              Krate::TestSupport::EditorWindowsOrder::FirstCloses));
 }
 
-TEST_CASE("Ruinae_EditorWindows_SecondCloses", "[.][ruinae][controller][ui][editor-windows]") {
+TEST_CASE("Ruinae_EditorWindows_SecondCloses", "[ruinae][controller][ui][editor-windows]") {
     requireNoFindings(Krate::TestSupport::checkEditorWindows(editorWindowsHooks(),
                                                              Krate::TestSupport::EditorWindowsOrder::SecondCloses));
 }
 
-TEST_CASE("Ruinae_EditorWindowsShort", "[.][ruinae][controller][ui][editor-windows][lifecycle]") {
+TEST_CASE("Ruinae_EditorWindowsShort", "[ruinae][controller][ui][editor-windows][lifecycle]") {
     requireNoFindings(Krate::TestSupport::checkEditorWindowsShort(editorWindowsHooks()));
 }
 
-TEST_CASE("Ruinae_TwoInstances", "[.][ruinae][controller][ui][editor-windows]") {
+TEST_CASE("Ruinae_TwoInstances", "[ruinae][controller][ui][editor-windows]") {
     requireNoFindings(Krate::TestSupport::checkTwoInstances(editorWindowsHooks()));
 }
 
@@ -95,7 +98,7 @@ struct EditorStatePeer : Steinberg::U::Implements<Steinberg::U::Directly<Steinbe
     }
 };
 
-TEST_CASE("Ruinae_EditorStateMessages", "[.][ruinae][controller][ui][editor-windows]") {
+TEST_CASE("Ruinae_EditorStateMessages", "[ruinae][controller][ui][editor-windows]") {
     using Steinberg::Vst::EditController;
 
     // A controller makes its messages with the host's factory, so this one needs a host.
@@ -203,7 +206,7 @@ void openWithRoute(ProbeInstance& instance) {
     }
 }
 
-TEST_CASE("Ruinae_GridDragIsOneGesture", "[.][ruinae][controller][ui][editor-windows]") {
+TEST_CASE("Ruinae_GridDragIsOneGesture", "[ruinae][controller][ui][editor-windows]") {
     using Call = RecordingHandler::Call;
 
     const Krate::TestSupport::EditorWindowsHooks hooks = editorWindowsHooks();
@@ -251,10 +254,98 @@ TEST_CASE("Ruinae_GridDragIsOneGesture", "[.][ruinae][controller][ui][editor-win
 }
 
 // ------------------------------------------------------------------------------
+// A route removed in the modulation grid
+// ------------------------------------------------------------------------------
+
+/// Gives the processor one voice route, as the controller's message does.
+void sendVoiceRoute(Ruinae::Processor& processor, int slot, int source, double amount) {
+    Steinberg::Vst::HostMessage message;
+    message.setMessageID("VoiceModRouteUpdate");
+    auto* attributes = message.getAttributes();
+    attributes->setInt("slotIndex", slot);
+    attributes->setInt("source", source);
+    attributes->setInt("destination", 0);
+    attributes->setFloat("amount", amount);
+    attributes->setInt("curve", 0);
+    attributes->setFloat("smoothMs", 0.0);
+    attributes->setInt("scale", 2);
+    attributes->setInt("bypass", 0);
+    attributes->setInt("active", 1);
+    REQUIRE(processor.notify(&message) == Steinberg::kResultOk);
+}
+
+// Of two routes the first is removed, in either window: the second takes its place, in the plugin and in both grids.
+// The routes of the other window, which has not shifted them, must not be sent.
+TEST_CASE("Ruinae_RemovedRouteIsTheOneInItsWindow", "[ruinae][controller][ui][editor-windows]") {
+    // The voice routes go to the processor in messages, which the host's factory makes.
+    Steinberg::Vst::HostApplication host;
+    Krate::TestSupport::EditorWindowsHooks hooks = editorWindowsHooks();
+    hooks.make = [&host](const Krate::TestSupport::TempPresetDirs& presets) {
+        auto controller = Steinberg::owned(new Ruinae::Controller());
+        REQUIRE(controller->initialize(&host) == Steinberg::kResultOk);
+        controller->replacePresetManagerForTest(presets.user(), presets.factory());
+        return Steinberg::IPtr<Steinberg::Vst::EditController>(controller);
+    };
+    const ProbeSession session(hooks);
+
+    const bool inFirst = GENERATE(true, false);
+    INFO((inFirst ? "removed in the first window" : "removed in the second window"));
+    const auto processor = std::make_unique<Ruinae::Processor>();  // outlives the instance
+    REQUIRE(processor->initialize(&host) == Steinberg::kResultOk);
+    {
+        ProbeInstance instance(session);
+        openWithRoute(instance);
+        const ProbeWindow& pressed = inFirst ? *instance.windows().front() : *instance.windows().back();
+        auto& controller = instance.controller();
+
+        SECTION("global") {
+            const auto secondSource = static_cast<Steinberg::Vst::ParamID>(Krate::Plugins::modSlotSourceId(1));
+            instance.setParameter(secondSource, 2.0 / (Ruinae::kModSourceCount - 1));
+            instance.settle();
+            gridIn(pressed).removeRoute(0);
+            instance.settle();
+
+            CHECK(controller.getParamNormalized(Ruinae::kModMatrixSlot0SourceId) ==
+                  Catch::Approx(2.0 / (Ruinae::kModSourceCount - 1)).margin(1e-6));
+            CHECK(controller.getParamNormalized(secondSource) == 0.0);
+            for (const auto& window : instance.windows()) {
+                CHECK(gridIn(*window).getActiveRouteCount(0) == 1);
+                CHECK(gridIn(*window).getGlobalRoute(0).source == 1);
+            }
+        }
+
+        SECTION("voice") {
+            REQUIRE(controller.connect(processor.get()) == Steinberg::kResultOk);
+            REQUIRE(processor->connect(&controller) == Steinberg::kResultOk);
+            sendVoiceRoute(*processor, 0, 1, 0.25);
+            sendVoiceRoute(*processor, 1, 2, 0.75);
+            for (const auto& window : instance.windows())
+                REQUIRE(gridIn(*window).getActiveRouteCount(1) == 2);
+
+            gridIn(pressed).setActiveTab(1);
+            gridIn(pressed).removeRoute(0);
+
+            // What the processor has comes back in its answer, which the controller keeps.
+            const auto& kept = Hooks::asRuinae(controller).cachedVoiceRouteForTest(0);
+            CHECK(kept.active);
+            CHECK(kept.amount == Catch::Approx(0.75).margin(1e-6));
+            CHECK_FALSE(Hooks::asRuinae(controller).cachedVoiceRouteForTest(1).active);
+            for (const auto& window : instance.windows()) {
+                CHECK(gridIn(*window).getActiveRouteCount(1) == 1);
+                CHECK(gridIn(*window).getVoiceRoute(0).amount == Catch::Approx(0.75).margin(1e-6));
+            }
+            processor->disconnect(&controller);
+            controller.disconnect(processor.get());
+        }
+    }
+    processor->terminate();
+}
+
+// ------------------------------------------------------------------------------
 // Copy and paste of a lane
 // ------------------------------------------------------------------------------
 
-TEST_CASE("Ruinae_ClipboardAcrossWindows", "[.][ruinae][controller][ui][editor-windows]") {
+TEST_CASE("Ruinae_ClipboardAcrossWindows", "[ruinae][controller][ui][editor-windows]") {
     const Krate::TestSupport::EditorWindowsHooks hooks = editorWindowsHooks();
     const ProbeSession session(hooks);
     ProbeInstance instance(session);
@@ -302,7 +393,7 @@ TEST_CASE("Ruinae_ClipboardAcrossWindows", "[.][ruinae][controller][ui][editor-w
 
 // X-RU-3. A right click on the header of a lane opens no menu, so nothing can be copied or pasted: the lanes keep the
 // callbacks to themselves, and a header without them opens none (ArpLaneHeader::handleRightClick).
-TEST_CASE("Ruinae_LaneHeadersOfferCopyAndPaste", "[.][ruinae][controller][ui][editor-windows]") {
+TEST_CASE("Ruinae_LaneHeadersOfferCopyAndPaste", "[ruinae][controller][ui][editor-windows]") {
     const Krate::TestSupport::EditorWindowsHooks hooks = editorWindowsHooks();
     const ProbeSession session(hooks);
     ProbeInstance instance(session);
@@ -334,7 +425,7 @@ void checkDrawer(const ProbeWindow& window, bool open) {
     CHECK(Hooks::gearIsOn(window.frame()) == open);
 }
 
-TEST_CASE("Ruinae_NewWindowStartsAnew", "[.][ruinae][controller][ui][editor-windows]") {
+TEST_CASE("Ruinae_NewWindowStartsAnew", "[ruinae][controller][ui][editor-windows]") {
     const Krate::TestSupport::EditorWindowsHooks hooks = editorWindowsHooks();
     const ProbeSession session(hooks);
     ProbeInstance instance(session);
@@ -406,7 +497,7 @@ void pressNextAndCheck(const ProbeWindow& pressed, const ProbeWindow& other, std
     }
 }
 
-TEST_CASE("Ruinae_ParameterTabsInBothWindows", "[.][ruinae][controller][ui][editor-windows]") {
+TEST_CASE("Ruinae_ParameterTabsInBothWindows", "[ruinae][controller][ui][editor-windows]") {
     const Krate::TestSupport::EditorWindowsHooks hooks = editorWindowsHooks();
     const ProbeSession session(hooks);
     ProbeInstance instance(session, ProbeTree::Attached);
@@ -441,7 +532,7 @@ TEST_CASE("Ruinae_ParameterTabsInBothWindows", "[.][ruinae][controller][ui][edit
     return alphas;
 }
 
-TEST_CASE("Ruinae_HarmonizerRowsDimmedAtOpen", "[.][ruinae][controller][ui][editor-windows]") {
+TEST_CASE("Ruinae_HarmonizerRowsDimmedAtOpen", "[ruinae][controller][ui][editor-windows]") {
     const std::vector<float> allDimmed = {0.3F, 0.3F, 0.3F};
     const Krate::TestSupport::EditorWindowsHooks hooks = editorWindowsHooks();
     const ProbeSession session(hooks);
@@ -459,7 +550,7 @@ TEST_CASE("Ruinae_HarmonizerRowsDimmedAtOpen", "[.][ruinae][controller][ui][edit
     CHECK(optionalVoiceRowAlphas(window) == allDimmed);
 }
 
-TEST_CASE("Ruinae_EuclideanOverlayAtOpen", "[.][ruinae][controller][ui][editor-windows]") {
+TEST_CASE("Ruinae_EuclideanOverlayAtOpen", "[ruinae][controller][ui][editor-windows]") {
     const Krate::TestSupport::EditorWindowsHooks hooks = editorWindowsHooks();
     const ProbeSession session(hooks);
     ProbeInstance instance(session);
