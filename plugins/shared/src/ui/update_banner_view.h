@@ -431,15 +431,15 @@ private:
 // ==============================================================================
 // "UpdateBanner", "CheckForUpdatesButton" and "VersionLabel". Call it from
 // createCustomView before the plugin's own views; it returns nullptr for any
-// other name. `bannerView` receives the banner so didOpen / willClose can start
-// and stop its polling. tools/lint-plugin-editor-baseline.js requires every
-// plugin to call it and to place all three views in editor.uidesc.
+// other name. `bannerSlot` is `windows_.banner(editor)`: EditorWindows polls the
+// banner while its window is open. tools/lint-plugin-editor-baseline.js requires
+// every plugin to call it and to place all three views in editor.uidesc.
 // ==============================================================================
 
 inline VSTGUI::CView* createSharedEditorView(VSTGUI::UTF8StringPtr name,
                                              const VSTGUI::UIAttributes& attributes,
                                              UpdateChecker* checker, const char* version,
-                                             UpdateBannerView*& bannerView) {
+                                             ViewSlot<UpdateBannerView>& bannerSlot) {
     if (name == nullptr)
         return nullptr;
     const std::string_view viewName(name);
@@ -453,25 +453,13 @@ inline VSTGUI::CView* createSharedEditorView(VSTGUI::UTF8StringPtr name,
     const VSTGUI::CRect rect(origin.x, origin.y, origin.x + size.x, origin.y + size.y);
 
     if (viewName == "UpdateBanner") {
-        bannerView = new UpdateBannerView(rect, checker);
-        return bannerView;
+        auto* const banner = new UpdateBannerView(rect, checker);
+        bannerSlot = banner;
+        return banner;
     }
     if (viewName == "CheckForUpdatesButton")
         return new CheckForUpdatesButton(rect, checker);
     return new VersionLabel(rect, version);
-}
-
-/// The same for a controller with EditorWindows, which gives `windows_.banner(editor)` and has nothing to start or
-/// stop: the polling follows the window.
-inline VSTGUI::CView* createSharedEditorView(VSTGUI::UTF8StringPtr name,
-                                             const VSTGUI::UIAttributes& attributes,
-                                             UpdateChecker* checker, const char* version,
-                                             ViewSlot<UpdateBannerView>& bannerSlot) {
-    UpdateBannerView* banner = nullptr;
-    auto* view = createSharedEditorView(name, attributes, checker, version, banner);
-    if (banner != nullptr)
-        bannerSlot = banner;
-    return view;
 }
 
 } // namespace Krate::Plugins

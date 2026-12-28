@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The editor shows the slot you are editing after you close and reopen it** — The slot buttons and the cloud went back to slot A while your edits still went to the slot selected before.
 - **The host receives each knob or slider move once** — Every mouse move was sent to the host twice, which could write double points into recorded automation.
 - **Two editor windows of one Seraphis work independently** — The drawer handle, the tabs, the Edit switch and the Presets button of the first window acted on the second one, and closing either window made them stop working in the other.
+- **Closing the editor in the middle of a drag ends the edit** *(shared editor)* — The host was never told that the change was over.
 
 ## [1.1.4] - 2026-12-19
 

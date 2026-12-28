@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The rows of unused harmonizer voices are greyed out when the FX page opens** — They looked active until you changed the number of voices.
 - **The arpeggiator lanes show the Euclidean pattern when the SEQ page opens** — With Euclidean on, the pattern was missing in the lanes until you changed one of its settings.
 - **Opening the waveform or LFO shape picker in one Ruinae no longer closes the picker of another Ruinae in the project** *(shared editor)*
+- **Closing the editor in the middle of any other drag ends the edit too** *(shared editor)* — With a knob, an envelope, the morph pad, the trance gate or an arpeggiator lane, the host was never told that the change was over either.
 
 ## [1.3.1] - 2026-12-19
 

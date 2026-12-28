@@ -8,14 +8,21 @@
 
 #include "ui/editor_windows.h"
 
+#include "ui/adsr_display.h"
+#include "ui/arp_lane_editor.h"
+#include "ui/pitch_envelope_display.h"
+#include "ui/step_pattern_editor.h"
 #include "ui/update_banner_view.h"
+#include "ui/xy_morph_pad.h"
 #include "update/update_checker.h"
 
 #include "base/source/updatehandler.h"
 #include "public.sdk/source/vst/vsteditcontroller.h"
 #include "vstgui/lib/cframe.h"
 #include "vstgui/lib/controls/ccontrol.h"
+#include "vstgui/lib/controls/icontrollistener.h"
 #include "vstgui/lib/cviewcontainer.h"
+#include "vstgui/lib/events.h"
 #include "vstgui/plugin-bindings/vst3editor.h"
 #include "vstgui/uidescription/uiattributes.h"
 #include "vstgui/uidescription/uicontentprovider.h"
@@ -1008,6 +1015,220 @@ TEST_CASE("Shared_EditorWindows_Newest", "[editor-windows]") {
     }
     CHECK(windows.newest() == nullptr);
     CHECK(windows.newestEditor() == nullptr);
+}
+
+// ------------------------------------------------------------------------------
+// X-ALL-1: a window that closes in the middle of a drag
+// ------------------------------------------------------------------------------
+
+/// Writes a line for each edit that its controls begin and end.
+class EditLog final : public VSTGUI::IControlListener {
+public:
+    explicit EditLog(Log& log) : log_(&log) {}
+    void valueChanged(VSTGUI::CControl* /*control*/) override { log_->emplace_back("value"); }
+    void controlBeginEdit(VSTGUI::CControl* control) override { note("begin ", *control); }
+    void controlEndEdit(VSTGUI::CControl* control) override {
+        note("end ", *control);
+        if (onEnd)
+            std::exchange(onEnd, nullptr)();
+    }
+
+    std::function<void()> onEnd;  // for the next end only
+
+private:
+    void note(const char* what, const VSTGUI::CControl& control) {
+        log_->push_back(what + std::to_string(control.getTag()));
+    }
+
+    Log* log_;
+};
+
+TEST_CASE("Shared_ClosingWindowEndsItsEdits", "[editor-windows]") {
+    TestController controller;
+    EditLog edits(controller.log);
+    TestEditor a(controller, "A");
+    const TestEditor b(controller, "B");
+    a.dial().setTag(1);
+    b.dial().setTag(2);
+    const VSTGUI::SharedPointer<Dial> dialOfA(&a.dial());
+    for (const TestEditor* const editor : {&std::as_const(a), &b}) {
+        editor->dial().registerControlListener(&edits);
+        editor->dial().beginEdit();
+    }
+    dialOfA->beginEdit();  // a wheel turn inside a drag
+    press(*dialOfA, 0.75F);
+    REQUIRE(controller.takeLog() == Log{"created A", "firstOpen", "opened A with views",  //
+                                        "created B", "opened B with views",               //
+                                        "begin 1", "begin 2", "value"});
+
+    SECTION("the window alone") {
+        a.close();
+        CHECK(controller.takeLog() == Log{"end 1", "closing A with views", "released A"});
+        CHECK(b.dial().isEditing());
+        b.dial().endEdit();
+        CHECK(controller.takeLog() == Log{"end 2"});
+    }
+    SECTION("the host ends the instance when it hears of it") {
+        edits.onEnd = [&controller] { controller.windows.terminate(); };
+        a.close();
+        CHECK(controller.takeLog() == Log{"end 1", "end 2", "closing B with views", "released B",  //
+                                          "closing A with views", "released A", "lastClose"});
+        CHECK_FALSE(controller.windows.anyOpen());
+    }
+    CHECK_FALSE(dialOfA->isEditing());
+    CHECK(dialOfA->getValue() == 0.75F);
+}
+
+/// What a view sends to the host by itself, not as the edit of a control.
+struct SentEdits {
+    std::vector<std::uint32_t> begun;
+    std::vector<std::uint32_t> ended;
+    int values = 0;
+};
+
+template <typename View>
+void recordEdits(View& view, SentEdits& sent) {
+    view.setBeginEditCallback([&sent](std::uint32_t id) { sent.begun.push_back(id); });
+    view.setEndEditCallback([&sent](std::uint32_t id) { sent.ended.push_back(id); });
+    view.setParameterCallback([&sent](std::uint32_t, float) { ++sent.values; });
+}
+
+/// The mouse goes down at `from` and moves to `to`.
+struct Drag {
+    VSTGUI::CPoint from;
+    VSTGUI::CPoint to;
+};
+
+/// Holds a drag in a view of each of two windows, then closes the first window. `make` gives a new view that sends to
+/// the given record, and the drag that starts something in it. The frames are attached as in a host, so that the close
+/// detaches the views.
+template <typename View>
+void checkDragEndsWithTheWindow(const std::function<std::pair<View*, Drag>(SentEdits&)>& make) {
+    const VSTGUI::MouseEventButtonState left(VSTGUI::MouseButton::Left);
+    std::array<SentEdits, 2> sent;
+    TestController controller;
+    TestEditor a(controller, "A");
+    const TestEditor b(controller, "B");
+    std::array<VSTGUI::SharedPointer<View>, 2> views;
+    for (std::size_t i = 0; i < 2; ++i) {
+        const auto [view, drag] = make(sent[i]);
+        views[i] = view;  // the frame owns the view, this keeps it past the close
+        VSTGUI::CFrame* const frame = (i == 0 ? a : b).frame();
+        REQUIRE(frame->addView(view));
+        REQUIRE(frame->attached(frame));
+        VSTGUI::MouseDownEvent down(drag.from, left);
+        view->dispatchEvent(down);
+        VSTGUI::MouseMoveEvent move(drag.to, left);
+        view->dispatchEvent(move);
+        REQUIRE_FALSE(sent[i].begun.empty());
+        REQUIRE(sent[i].ended.empty());
+        REQUIRE(sent[i].values > 0);
+    }
+    const int values = sent[0].values;
+
+    a.close();
+    CHECK(sent[0].ended == sent[0].begun);
+    CHECK(sent[0].values == values);  // the value stays
+    CHECK(sent[1].ended.empty());
+
+    for (std::size_t i = 0; i < 2; ++i) {
+        INFO((i == 0 ? "a late mouse up ends nothing twice" : "the drag in the open window goes on"));
+        VSTGUI::MouseUpEvent up(VSTGUI::CPoint(), left);
+        views[i]->dispatchEvent(up);
+        CHECK(sent[i].ended == sent[i].begun);
+    }
+}
+
+constexpr std::uint32_t kFirstId = 100;
+
+TEST_CASE("Shared_ClosingWindowEndsTheDrag_AdsrDisplay", "[editor-windows]") {
+    using Krate::Plugins::ADSRDisplay;
+    checkDragEndsWithTheWindow<ADSRDisplay>([](SentEdits& sent) {
+        auto* const view = new ADSRDisplay(VSTGUI::CRect(0, 0, 300, 100), nullptr, -1);
+        view->setAdsrBaseParamId(kFirstId);
+        view->setPeakLevelParamId(kFirstId + 4);
+        recordEdits(*view, sent);
+        const VSTGUI::CPoint peak = view->getControlPointPosition(ADSRDisplay::DragTarget::PeakPoint);
+        return std::pair(view, Drag{.from = peak, .to = peak + VSTGUI::CPoint(12, 12)});
+    });
+}
+
+TEST_CASE("Shared_ClosingWindowEndsTheDrag_PitchEnvelope", "[editor-windows]") {
+    using Krate::Plugins::PitchEnvelopeDisplay;
+    checkDragEndsWithTheWindow<PitchEnvelopeDisplay>([](SentEdits& sent) {
+        auto* const view = new PitchEnvelopeDisplay(VSTGUI::CRect(0, 0, 300, 100), nullptr, -1);
+        view->setStartParamId(kFirstId);
+        recordEdits(*view, sent);
+        const VSTGUI::CPoint start = view->getHandleCenter(PitchEnvelopeDisplay::DragTarget::Start);
+        return std::pair(view, Drag{.from = start, .to = start + VSTGUI::CPoint(0, 12)});
+    });
+}
+
+/// From the middle of the first of eight steps to that of the third, and up.
+[[nodiscard]] Drag acrossThreeSteps(const Krate::Plugins::StepPatternEditor& view) {
+    const VSTGUI::CRect bars = view.getBarArea();
+    const VSTGUI::CCoord step = bars.getWidth() / 8;
+    const VSTGUI::CPoint from(bars.left + (step * 0.5), bars.getCenter().y);
+    return {.from = from, .to = from + VSTGUI::CPoint(step * 2, -20)};
+}
+
+TEST_CASE("Shared_ClosingWindowEndsTheDrag_StepPattern", "[editor-windows]") {
+    using Krate::Plugins::StepPatternEditor;
+    checkDragEndsWithTheWindow<StepPatternEditor>([](SentEdits& sent) {
+        auto* const view = new StepPatternEditor(VSTGUI::CRect(0, 0, 380, 200), nullptr, -1);
+        view->setNumSteps(8);
+        view->setStepLevelBaseParamId(kFirstId);
+        recordEdits(*view, sent);
+        return std::pair(view, acrossThreeSteps(*view));
+    });
+}
+
+TEST_CASE("Shared_ClosingWindowEndsTheDrag_ArpLane", "[editor-windows]") {
+    using Krate::Plugins::ArpLaneEditor;
+    using Krate::Plugins::ArpLaneType;
+    for (const ArpLaneType type : {ArpLaneType::kVelocity, ArpLaneType::kPitch, ArpLaneType::kRatchet}) {
+        INFO("the lane type " << static_cast<int>(type));
+        checkDragEndsWithTheWindow<ArpLaneEditor>([type](SentEdits& sent) {
+            auto* const view = new ArpLaneEditor(VSTGUI::CRect(0, 0, 380, 200), nullptr, -1);
+            view->setLaneType(type);
+            view->setNumSteps(8);
+            view->setStepLevelBaseParamId(kFirstId);
+            recordEdits(*view, sent);
+            return std::pair(view, acrossThreeSteps(*view));
+        });
+    }
+}
+
+/// The pad sends its second axis through the controller.
+class PadController final : public Steinberg::Vst::EditControllerEx1 {
+public:
+    Steinberg::tresult beginEdit(ParamID id) override {
+        sent->begun.push_back(id);
+        return Steinberg::kResultOk;
+    }
+    Steinberg::tresult performEdit(ParamID /*id*/, Steinberg::Vst::ParamValue /*value*/) override {
+        ++sent->values;
+        return Steinberg::kResultOk;
+    }
+    Steinberg::tresult endEdit(ParamID id) override {
+        sent->ended.push_back(id);
+        return Steinberg::kResultOk;
+    }
+
+    SentEdits* sent = nullptr;
+};
+
+TEST_CASE("Shared_ClosingWindowEndsTheDrag_XYMorphPad", "[editor-windows]") {
+    using Krate::Plugins::XYMorphPad;
+    std::vector<std::unique_ptr<PadController>> controllers;
+    checkDragEndsWithTheWindow<XYMorphPad>([&controllers](SentEdits& sent) {
+        PadController& controller = *controllers.emplace_back(std::make_unique<PadController>());
+        controller.sent = &sent;
+        auto* const view = new XYMorphPad(VSTGUI::CRect(0, 0, 200, 200), nullptr, 1);
+        view->setController(&controller);
+        view->setSecondaryParamId(kFirstId);
+        return std::pair(view, Drag{.from = {60, 60}, .to = {80, 80}});
+    });
 }
 
 // ------------------------------------------------------------------------------

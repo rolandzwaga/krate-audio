@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The large envelope shows where the note is** — The dot that runs along the curve was drawn in the small envelope only.
 - **One click on a modulator's Sync is one step for the host** — One click was sent to the host as two edits, so a host could list it twice in its undo history.
 - **The displays stay empty when the host stops** — In hosts that do not pass the display data on, the last picture came back and went away again, several times a second, for as long as the host stood still.
+- **Closing the editor in the middle of a drag ends the edit** *(shared editor)* — The host was never told that the change was over.
 
 ## [1.1.5] - 2026-12-19
 

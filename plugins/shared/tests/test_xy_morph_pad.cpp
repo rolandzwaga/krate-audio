@@ -26,7 +26,7 @@ using namespace VSTGUI;
 using Catch::Approx;
 
 // Helper: create a default 250x160 pad (matching editor.uidesc dimensions)
-static XYMorphPad makePad() {
+XYMorphPad makePad() {
     return {CRect(0, 0, 250, 160), nullptr, -1};
 }
 

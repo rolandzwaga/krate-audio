@@ -287,14 +287,15 @@ public:
         auto childResult = CViewContainer::onMouseUp(where, buttons);
         if (childResult == VSTGUI::kMouseEventHandled) return childResult;
 
-        if (dragCell_.valid() && dragEditStarted_ && endEditCallback_) {
-            const auto paramId = static_cast<Steinberg::Vst::ParamID>(
-                Gradus::kArpMarkovCell00Id + dragCell_.flatIndex());
-            endEditCallback_(paramId);
-        }
-        dragCell_ = {.row = -1, .col = -1};
-        dragEditStarted_ = false;
+        endDrag();
         return VSTGUI::kMouseEventHandled;
+    }
+
+    /// The editor may close in the middle of a drag: the host hears that the edit is over.
+    bool removed(VSTGUI::CView* parent) override
+    {
+        endDrag();
+        return CViewContainer::removed(parent);
     }
 
     CLASS_METHODS(MarkovMatrixEditor, CViewContainer)
@@ -436,6 +437,17 @@ private:
             bounds.top + 3.0,
             bounds.right - 3.0,
             bounds.top + 3.0 + kMinimizeBtn};
+    }
+
+    void endDrag()
+    {
+        if (dragCell_.valid() && dragEditStarted_ && endEditCallback_) {
+            const auto paramId = static_cast<Steinberg::Vst::ParamID>(
+                Gradus::kArpMarkovCell00Id + dragCell_.flatIndex());
+            endEditCallback_(paramId);
+        }
+        dragCell_ = {.row = -1, .col = -1};
+        dragEditStarted_ = false;
     }
 
     void updateCellFromDrag(float localYInGrid)

@@ -625,16 +625,8 @@ public:
                 // This was a click, not a drag
                 handleDiscreteClick(discreteClickStep_);
             }
-            // End edit for dirty steps
-            for (int i = 0; i < kMaxSteps; ++i) {
-                if (dirtySteps_.test(static_cast<size_t>(i))) {
-                    notifyEndEdit(i);
-                }
-            }
             discreteIsDragging_ = false;
-            isDragging_ = false;
-            dirtySteps_.reset();
-            lastDragStep_ = -1;
+            endDrag();
             return VSTGUI::kMouseEventHandled;
         }
 
@@ -650,6 +642,7 @@ public:
 
     bool removed(VSTGUI::CView* parent) override {
         hideValuePopup();
+        discreteIsDragging_ = false;
         return StepPatternEditor::removed(parent);
     }
 

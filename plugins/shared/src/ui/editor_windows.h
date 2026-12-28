@@ -10,8 +10,12 @@
 //
 //   made    of(editor)      at the first call that names the editor, while VSTGUI builds the views: `created`
 //   opened  didOpen         count up; at the first window `firstOpen` and the tick starts; `opened`; the banner polls
-//   closed  willClose       `closing`, while the views live; the banner stops, watchers and listeners go, the set goes;
-//                           count down; at the last window the tick stops, the kept logic goes, `lastClose`
+//   closed  willClose       the controls that are being edited end their edits; `closing`, while the views live; the
+//                           banner stops, watchers and listeners go, the set goes; count down; at the last window the
+//                           tick stops, the kept logic goes, `lastClose`
+//
+// A window may close in the middle of a drag, and VSTGUI ends no edit then. A view that sends the edits of its drags by
+// itself, not as a control (ADSRDisplay, StepPatternEditor), ends them in its own removed().
 //
 // Which window: a click acts on the window of its control, and a parameter, a state or data on every window (forEach).
 // A callback that lives in a view must not hold a Window or a view by pointer, because VSTGUI can still call it after
@@ -275,6 +279,7 @@ public:
             return;
         }
         window->state_ = Window::State::Closing;
+        window->run([](const Window& closing) { endEdits(closing.frame()); });
         call(hooks_.closing, *window);
         drop(*window);
         if (--openCount_ > 0)
@@ -411,6 +416,19 @@ private:
     void call(const std::function<void(Window&)>& hook, Window& window) {
         if (hook)
             window.run(hook);
+    }
+
+    /// Every control in the frame that is being edited ends its edits, and keeps its value. The host may do anything
+    /// when it hears of one, so the views are held until the last has ended.
+    static void endEdits(const VSTGUI::CFrame* frame) {
+        if (frame == nullptr)
+            return;
+        std::vector<VSTGUI::SharedPointer<VSTGUI::CControl>> controls;
+        frame->getChildViewsOfType<VSTGUI::CControl>(controls, true);
+        for (const auto& control : controls) {
+            while (control->isEditing())
+                control->endEdit();
+        }
     }
 
     void tick() {

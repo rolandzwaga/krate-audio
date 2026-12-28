@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **MultiTap's Reset works in the window you click** — With two editor windows open it worked through the tap editor of the window that was opened last, and once either window was closed it did nothing in the other one.
 - **Opening two editor windows again and again no longer slows the plugin down** — Each closed pair left listeners behind that every later change of the Digital era, the MultiTap pattern and the Freeze pattern type still had to go through.
 - **One click on Sync is one step for the host** — In the eight modes with a Sync button, one click was sent to the host as two edits, so a host could list it twice in its undo history.
+- **Closing the editor in the middle of a drag ends the edit** *(shared editor)* — The host was never told that the change was over.
 
 ## [1.2.4] - 2026-12-19
 

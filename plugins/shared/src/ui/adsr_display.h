@@ -699,9 +699,7 @@ public:
         if (!isDragging_)
             return VSTGUI::kMouseEventNotHandled;
 
-        notifyEndEdit(dragTarget_);
-        isDragging_ = false;
-        dragTarget_ = DragTarget::None;
+        endDrag();
 
         return VSTGUI::kMouseEventHandled;
     }
@@ -728,6 +726,13 @@ public:
             return 1; // handled
         }
         return -1; // not handled
+    }
+
+    /// The editor may close in the middle of a drag: the host hears that the edit is over.
+    bool removed(VSTGUI::CView* parent) override {
+        if (isDragging_)
+            endDrag();
+        return CControl::removed(parent);
     }
 
     CLASS_METHODS(ADSRDisplay, CControl)
@@ -1294,12 +1299,16 @@ private:
         // Notify restored values via callbacks
         notifyRestoredValues();
 
-        notifyEndEdit(dragTarget_);
-        isDragging_ = false;
-        dragTarget_ = DragTarget::None;
+        endDrag();
 
         recalculateLayout();
         setDirty();
+    }
+
+    void endDrag() {
+        notifyEndEdit(dragTarget_);
+        isDragging_ = false;
+        dragTarget_ = DragTarget::None;
     }
 
     void notifyRestoredValues() {

@@ -107,7 +107,7 @@ template <typename View>
     return *lanes.front();
 }
 
-/// The header of each lane but Delay, whose header has no Copy and Paste; nullptr for any other view.
+/// The header of each lane that has a clipboard type, so not of Delay; nullptr for any other view.
 [[nodiscard]] inline const ArpLaneHeader* headerOf(const VSTGUI::CView& view) {
     if (const auto* const lane = dynamic_cast<const Krate::Plugins::ArpLaneEditor*>(&view))
         return &lane->headerForTest();
@@ -449,8 +449,8 @@ inline void pressLaneTab(VSTGUI::CFrame& window, int lane) {
     (void)tabs.onMouseDown(where, VSTGUI::CButtonState(VSTGUI::kLButton));
 }
 
-/// A click on the first step of Gate in the ring, half way up.
-inline void clickGateInRing(VSTGUI::CFrame& window) {
+/// The mouse goes down on the first step of Gate in the ring, half way up. Gives the place.
+inline VSTGUI::CPoint pressGateInRing(VSTGUI::CFrame& window) {
     constexpr int kOuterRing = 0;
     constexpr int kGate = 1;
     auto& ring = only<::Gradus::RingRenderer>(window);
@@ -462,7 +462,12 @@ inline void clickGateInRing(VSTGUI::CFrame& window) {
     geometry.polarToCartesian(angle, radius, x, y);
     VSTGUI::CPoint where(ring.getViewSize().left + x, ring.getViewSize().top + y);
     (void)ring.onMouseDown(where, VSTGUI::CButtonState(VSTGUI::kLButton));
-    (void)ring.onMouseUp(where, VSTGUI::CButtonState(VSTGUI::kLButton));
+    return where;
+}
+
+inline void clickGateInRing(VSTGUI::CFrame& window) {
+    VSTGUI::CPoint where = pressGateInRing(window);
+    (void)only<::Gradus::RingRenderer>(window).onMouseUp(where, VSTGUI::CButtonState(VSTGUI::kLButton));
 }
 
 inline void addVisibleChildren(DescriptionText& text, const char* name, const VSTGUI::CViewContainer& container) {

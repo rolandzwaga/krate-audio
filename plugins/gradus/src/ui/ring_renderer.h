@@ -225,13 +225,17 @@ public:
         [[maybe_unused]] const VSTGUI::CButtonState& buttons) override
     {
         if (isDragging_) {
-            if (endEditCallback_) endEditCallback_(dragLane_, dragStep_);
-            isDragging_ = false;
-            dragLane_ = -1;
-            dragStep_ = -1;
+            endDrag();
             invalid();
         }
         return VSTGUI::kMouseEventHandled;
+    }
+
+    /// The editor may close in the middle of a drag: the host hears that the edit is over.
+    bool removed(VSTGUI::CView* parent) override
+    {
+        if (isDragging_) endDrag();
+        return CView::removed(parent);
     }
 
     VSTGUI::CMouseEventResult onMouseExited(
@@ -277,6 +281,14 @@ public:
     }
 
 private:
+    void endDrag()
+    {
+        if (endEditCallback_) endEditCallback_(dragLane_, dragStep_);
+        isDragging_ = false;
+        dragLane_ = -1;
+        dragStep_ = -1;
+    }
+
     // =========================================================================
     // Background
     // =========================================================================

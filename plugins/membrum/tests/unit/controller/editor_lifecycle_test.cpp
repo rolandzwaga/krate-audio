@@ -85,7 +85,7 @@ TEST_CASE("Membrum_EditorZoom", "[membrum][controller][ui][zoom]")
 
 // The selected-pad panel is a UIViewSwitchContainer: every Simple/Advanced toggle (kUiModeId, from the host, from
 // automation or from the template's own mode button) destroys one template and builds the other, and
-// Controller::viewWillDelete must null every cached raw pointer into the destroyed one. Nothing else in the gated
+// every ViewSlot of the window that pointed into the destroyed one must be empty then. Nothing else in the gated
 // suite swaps the template while an editor frame exists (the only other live swap is the hidden screenshot case).
 // The pass condition is that nothing crashes; ASan / valgrind give it teeth.
 TEST_CASE("Membrum editor survives Simple/Advanced toggles while open",

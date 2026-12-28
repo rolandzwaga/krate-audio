@@ -416,12 +416,10 @@ Steinberg::tresult Controller::applyComponentState(Steinberg::IBStream* state, b
     ComponentStateTrailer trailer;
     if (readComponentState(state, *s, trailer) == ComponentStateRead::Refused) return Steinberg::kResultFalse;
 
-    bulkParamLoad_ = true;
     // A hidden frame takes no invalidRect(): each of the thousands of parameter changes would cause some, which
     // crashed VSTGUI. The guard's end shows the frames again and repaints each once.
     const auto frameGuard = windows_.hideFrames();
     applyStateToParams(*s, trailer, adoptInstanceId);
-    bulkParamLoad_ = false;
     syncAllViews();
     return Steinberg::kResultOk;
 }

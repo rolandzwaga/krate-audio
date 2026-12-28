@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The morph pad shows the type of each node when it changes** — The colours of the nodes stayed as they were when the editor opened.
 - **The morph pad marks the selected node** — The ring around a node followed a click on the pad, but not the node selector, a preset or automation, and was missing when the editor opened.
 - **Choosing an entry in the menus of Bitwise Mangler, Temporal, Ring Saturation and Fractal is one step for the host** — One choice arrived as two separate edits.
+- **Closing the editor in the middle of a drag ends the edit** *(shared editor)* — The host was never told that the change was over. This also holds for the morph pad.
 
 ## [1.2.4] - 2026-12-19
 

@@ -227,6 +227,9 @@ public:
     void onMouseUpEvent(VSTGUI::MouseUpEvent& event) override;
     void onMouseWheelEvent(VSTGUI::MouseWheelEvent& event) override;
 
+    /// The editor may close in the middle of a drag: the host hears that its edits are over.
+    bool removed(VSTGUI::CView* parent) override;
+
     // =========================================================================
     // Lifecycle Management (IDependent)
     // =========================================================================
@@ -274,6 +277,9 @@ private:
     // =========================================================================
     // Internal Helpers
     // =========================================================================
+
+    /// Ends the edits of the drag; the values stay.
+    void endDrag();
 
     /// @brief Draw the background and border.
     void drawBackground(VSTGUI::CDrawContext* context);

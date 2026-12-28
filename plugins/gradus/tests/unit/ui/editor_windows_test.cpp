@@ -25,9 +25,11 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <iostream>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -385,6 +387,68 @@ TEST_CASE("Gradus_LaneHeadersOfferCopyAndPaste", "[gradus][controller][ui][edito
     instance.settle();
     CHECK(lanesWithPasteEnabled(window) == 8);
     CHECK(delay.isPasteEnabled());
+}
+
+/// The edits that began at the host and have not ended there.
+struct OpenEdits final : Krate::TestSupport::CountingComponentHandler {
+    std::multiset<ParamID> open;
+    int strayEnds = 0;
+    Steinberg::tresult PLUGIN_API beginEdit(ParamID id) override {
+        open.insert(id);
+        return CountingComponentHandler::beginEdit(id);
+    }
+    Steinberg::tresult PLUGIN_API endEdit(ParamID id) override {
+        if (const auto edit = open.find(id); edit != open.end())
+            open.erase(edit);
+        else
+            ++strayEnds;
+        return CountingComponentHandler::endEdit(id);
+    }
+};
+
+// X-ALL-1. The ring and the Markov matrix send their edits by themselves, so no control ends them.
+TEST_CASE("Gradus_WindowClosesDuringADrag", "[gradus][controller][ui][editor-windows]") {
+    struct Drag {
+        const char* name;
+        ParamID parameter;
+        void (*press)(VSTGUI::CFrame&);
+    };
+    constexpr int kMiddle = ::Gradus::MarkovMatrixEditor::kDim / 2;
+    constexpr ParamID kMiddleCell = ::Gradus::kArpMarkovCell00Id + (kMiddle * ::Gradus::MarkovMatrixEditor::kDim) + kMiddle;
+    constexpr std::array<Drag, 2> kDrags = {
+        {{.name = "a step of the ring",
+          .parameter = ::Gradus::kArpGateLaneStep0Id,
+          .press = [](VSTGUI::CFrame& window) { (void)Hooks::pressGateInRing(window); }},
+         {.name = "a cell of the Markov matrix", .parameter = kMiddleCell, .press = [](VSTGUI::CFrame& window) {
+              auto& matrix = Hooks::only<::Gradus::MarkovMatrixEditor>(window);
+              VSTGUI::CPoint where = matrix.getViewSize().getCenter();
+              where.y += ::Gradus::MarkovMatrixEditor::kDropdownStrip / 2;  // the menu above the cells
+              (void)matrix.onMouseDown(where, VSTGUI::CButtonState(VSTGUI::kLButton));
+          }}}};
+    const Krate::TestSupport::EditorWindowsHooks hooks = editorWindowsHooks();
+    const Probe::ProbeSession session(hooks);
+    for (const Drag& drag : kDrags) {
+        INFO("a drag of " << drag.name);
+        OpenEdits host;  // outlives the instance
+        Probe::ProbeInstance instance(session, Probe::ProbeTree::Attached);
+        instance.controller().setComponentHandler(&host);
+        instance.setParameter(::Gradus::kArpModeId, 1.0);  // Markov
+        const Probe::ProbeWindow& first = instance.open();
+        const Probe::ProbeWindow& second = instance.open();
+        instance.settle();
+        for (const Probe::ProbeWindow* const window : {&first, &second})  // as in a host: the close detaches the views
+            REQUIRE(window->frame().attached(&window->frame()));
+
+        drag.press(first.frame());
+        REQUIRE(host.open == std::multiset<ParamID>{drag.parameter});
+        const double dragged = instance.controller().getParamNormalized(drag.parameter);
+
+        instance.close(first);
+        CAPTURE(host.open);
+        CHECK(host.open.empty());
+        CHECK(host.strayEnds == 0);
+        CHECK(instance.controller().getParamNormalized(drag.parameter) == dragged);
+    }
 }
 
 // Each piano roll follows the parameters by itself and stops when its page or its window goes, whichever window closes

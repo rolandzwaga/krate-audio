@@ -28,6 +28,7 @@
 #include "vstgui/lib/controls/coptionmenu.h"
 #include "vstgui/lib/controls/csegmentbutton.h"
 #include "vstgui/lib/cviewcontainer.h"
+#include "vstgui/lib/events.h"
 #include "vstgui/uidescription/uiviewswitchcontainer.h"
 
 #include <catch2/catch_approx.hpp>
@@ -38,6 +39,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <iostream>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -534,10 +536,10 @@ TEST_CASE("Disrumpo_SpectrumModeAtOpen", "[disrumpo][controller][ui][editor-wind
 }
 
 /// The morph pad in the expanded strip of band 1.
-[[nodiscard]] const Disrumpo::MorphPad& morphPadOfBand1(VSTGUI::CFrame& window) {
+[[nodiscard]] Disrumpo::MorphPad& morphPadOfBand1(VSTGUI::CFrame& window) {
     auto* const strip = Disrumpo::TestSupport::findContainerHoldingTag(&window, kBand1ExpandedMarkerTag);
     REQUIRE(strip != nullptr);
-    const auto* const pad = Krate::TestSupport::findFirstView<Disrumpo::MorphPad>(strip);
+    auto* const pad = Krate::TestSupport::findFirstView<Disrumpo::MorphPad>(strip);
     REQUIRE(pad != nullptr);
     return *pad;
 }
@@ -617,6 +619,76 @@ TEST_CASE("Disrumpo_ShapeMenuPickIsOneEdit", "[disrumpo][controller][ui][editor-
         instance.settle();
         REQUIRE(instance.controller().getParamNormalized(id) == 1.0);
         CHECK(std::count(host.begun.begin(), host.begun.end(), id) == 1);
+    }
+}
+
+/// The edits that began at the host and have not ended there.
+struct OpenEdits final : Krate::TestSupport::CountingComponentHandler {
+    std::multiset<ParamID> open;
+    int strayEnds = 0;
+    Steinberg::tresult PLUGIN_API beginEdit(ParamID id) override {
+        open.insert(id);
+        return CountingComponentHandler::beginEdit(id);
+    }
+    Steinberg::tresult PLUGIN_API endEdit(ParamID id) override {
+        if (const auto edit = open.find(id); edit != open.end())
+            open.erase(edit);
+        else
+            ++strayEnds;
+        return CountingComponentHandler::endEdit(id);
+    }
+};
+
+// X-ALL-1. The pad sends its vertical axis and the place of a node by itself, so no control ends those edits.
+TEST_CASE("Disrumpo_WindowClosesDuringAPadDrag", "[disrumpo][controller][ui][editor-windows]") {
+    struct Drag {
+        const char* name;
+        float x;
+        float y;
+        std::multiset<ParamID> edits;
+    };
+    const ParamID morphX = makeBandParamId(0, BandParamType::kBandMorphX);
+    const ParamID morphY = makeBandParamId(0, BandParamType::kBandMorphY);
+    const ParamID nodeX = makeNodeParamId(0, 1, NodeParamType::kNodePosX);
+    const ParamID nodeY = makeNodeParamId(0, 1, NodeParamType::kNodePosY);
+    const std::array<Drag, 2> kDrags = {
+        {{.name = "the cursor", .x = 0.3F, .y = 0.6F, .edits = {morphX, morphY}},
+         {.name = "node B, in its corner", .x = 1.0F, .y = 0.0F, .edits = {nodeX, nodeY}}}};
+    const VSTGUI::MouseEventButtonState left(VSTGUI::MouseButton::Left);
+    const Krate::TestSupport::EditorWindowsHooks hooks = editorWindowsHooks();
+    const ProbeSession session(hooks);
+    for (const Drag& drag : kDrags) {
+        INFO("a drag of " << drag.name);
+        OpenEdits host;  // outlives the instance
+        ProbeInstance instance(session, ProbeTree::Attached);
+        instance.controller().setComponentHandler(&host);
+        instance.setParameter(makeBandParamId(0, BandParamType::kBandActiveNodes), 1.0);
+        instance.setParameter(makeBandParamId(0, BandParamType::kBandMorphMode), 0.5);  // 2D Planar: both axes
+        const ProbeWindow& first = instance.open();
+        const ProbeWindow& second = instance.open();
+        instance.settle();
+        for (const ProbeWindow* const window : {&first, &second})  // as in a host, so that the close detaches the views
+            REQUIRE(window->frame().attached(&window->frame()));
+
+        Disrumpo::MorphPad& pad = morphPadOfBand1(first.frame());
+        float x = 0.0F;
+        float y = 0.0F;
+        pad.positionToPixel(drag.x, drag.y, x, y);
+        VSTGUI::MouseDownEvent down(VSTGUI::CPoint(x, y), left);
+        down.clickCount = 1;
+        pad.dispatchEvent(down);
+        pad.positionToPixel(0.5F, 0.5F, x, y);
+        VSTGUI::MouseMoveEvent move(VSTGUI::CPoint(x, y), left);
+        pad.dispatchEvent(move);
+        REQUIRE(host.open == drag.edits);
+        const ParamID vertical = drag.edits.contains(morphY) ? morphY : nodeY;
+        const double dragged = instance.controller().getParamNormalized(vertical);
+
+        instance.close(first);
+        CAPTURE(host.open);
+        CHECK(host.open.empty());
+        CHECK(host.strayEnds == 0);
+        CHECK(instance.controller().getParamNormalized(vertical) == dragged);
     }
 }
 

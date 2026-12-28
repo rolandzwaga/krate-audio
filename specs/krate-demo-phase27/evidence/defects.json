@@ -41,5 +41,6 @@
   { "id": "ME-3", "plugin": "membrum", "needs": [ { "kind": "action_wrong_window", "phase": "action", "window": "second", "event": "action expand filter envelope" } ] },
   { "id": "ME-4", "plugin": "membrum", "needs": [ { "case": "Membrum_RefreshFromAnotherThread" } ] },
   { "id": "VO-1", "plugin": "vorago", "needs": [ { "kind": "differs", "phase": "both-open", "window": "first", "path": [ "ArcKnob#104", "0:CViewContainer/1:CViewContainer/0:CViewContainer/9:CTextLabel" ], "event": "param 403" } ] },
-  { "id": "VO-2", "plugin": "vorago", "needs": [ { "kind": "differs", "order": "first-closes", "phase": "after-close", "window": "second", "path": [ "ArcKnob#104", "0:CViewContainer/1:CViewContainer/0:CViewContainer/9:CTextLabel" ], "event": "param 403" } ] }
+  { "id": "VO-2", "plugin": "vorago", "needs": [ { "kind": "differs", "order": "first-closes", "phase": "after-close", "window": "second", "path": [ "ArcKnob#104", "0:CViewContainer/1:CViewContainer/0:CViewContainer/9:CTextLabel" ], "event": "param 403" } ] },
+  { "id": "X-ALL-1", "plugin": "profundum", "needs": [ { "case": "Profundum_WindowClosesDuringADrag" } ], "outcome": "red" }
 ]

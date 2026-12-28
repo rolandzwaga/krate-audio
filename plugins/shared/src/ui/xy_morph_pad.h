@@ -384,17 +384,15 @@ public:
         if (!isDragging_)
             return;
 
-        // End editing for X (CControl tag)
-        endEdit();
-
-        // End editing for Y (secondary param)
-        if (controller_ && secondaryParamId_ != 0) {
-            controller_->endEdit(secondaryParamId_);
-        }
-
-        isDragging_ = false;
-        isFineAdjustment_ = false;
+        endDrag();
         event.consumed = true;
+    }
+
+    /// The editor may close in the middle of a drag: the host hears that both edits are over.
+    bool removed(VSTGUI::CView* parent) override {
+        if (isDragging_)
+            endDrag();
+        return CControl::removed(parent);
     }
 
     void onMouseWheelEvent(VSTGUI::MouseWheelEvent& event) override {
@@ -458,6 +456,19 @@ public:
     }
 
 private:
+    void endDrag() {
+        // End editing for X (CControl tag)
+        endEdit();
+
+        // End editing for Y (secondary param)
+        if (controller_ && secondaryParamId_ != 0) {
+            controller_->endEdit(secondaryParamId_);
+        }
+
+        isDragging_ = false;
+        isFineAdjustment_ = false;
+    }
+
     /// Send a secondary (Y) value: the controller's own value first, then the
     /// host edit (the pair VST3Editor sends for a tagged control). performEdit
     /// alone only reaches the host, so the controller kept the old value.

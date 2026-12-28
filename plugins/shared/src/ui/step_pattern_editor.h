@@ -686,16 +686,7 @@ public:
 
         if (!isDragging_) return VSTGUI::kMouseEventNotHandled;
 
-        // End edit for all dirty steps (FR-011)
-        for (int i = 0; i < kMaxSteps; ++i) {
-            if (dirtySteps_.test(static_cast<size_t>(i))) {
-                notifyEndEdit(i);
-            }
-        }
-
-        isDragging_ = false;
-        dirtySteps_.reset();
-        lastDragStep_ = -1;
+        endDrag();
         if (auto* frame = getFrame())
             frame->setCursor(VSTGUI::kCursorVSize); // Still over bar area
         return VSTGUI::kMouseEventHandled;
@@ -749,12 +740,32 @@ public:
         return true;
     }
 
+    /// The editor may close in the middle of a drag: the host hears that the edits are over.
+    bool removed(VSTGUI::CView* parent) override {
+        if (isDragging_)
+            endDrag();
+        return CControl::removed(parent);
+    }
+
     CLASS_METHODS(StepPatternEditor, CControl)
 
 protected:
     // =========================================================================
     // Subclass-accessible Interaction Helpers
     // =========================================================================
+
+    /// End edit for all dirty steps (FR-011); the levels stay
+    void endDrag() {
+        for (int i = 0; i < kMaxSteps; ++i) {
+            if (dirtySteps_.test(static_cast<size_t>(i))) {
+                notifyEndEdit(i);
+            }
+        }
+
+        isDragging_ = false;
+        dirtySteps_.reset();
+        lastDragStep_ = -1;
+    }
 
     /// Update a step level with edit notification (beginEdit on first touch)
     void updateStepLevel(int step, float level) {

@@ -30,6 +30,7 @@
 #include "vstgui/lib/cframe.h"
 #include "vstgui/lib/controls/csegmentbutton.h"
 #include "vstgui/lib/controls/ctextlabel.h"
+#include "vstgui/lib/events.h"
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -331,6 +332,50 @@ TEST_CASE("Profundum_LastChosenSelection", "[profundum][controller][ui][editor-w
     while (!instance.windows().empty())
         instance.close(*instance.windows().back());
     checkNewWindow(controller, instance.open(), kAdvanced, kSettings);
+}
+
+// X-ALL-1. VSTGUI ends no edit when a window closes in the middle of a drag, so the host never heard that it was over,
+// and the open gesture stopped the sync request for as long as the controller lived.
+TEST_CASE("Profundum_WindowClosesDuringADrag", "[profundum][controller][ui][editor-windows]") {
+    constexpr Steinberg::Vst::ParamID kKnob = P::kFoldAmountId;
+    Steinberg::Vst::HostApplication host;  // allocateMessage() works
+    CountingConnectionPoint processor;
+    ControllerFixture fixture{&host};
+    P::Controller& controller = *fixture.controller;
+    REQUIRE(controller.connect(&processor) == Steinberg::kResultOk);
+    const auto requestsInOneTick = [&] {
+        const int before = processor.notifications;
+        controller.editorSyncTickForTest();
+        return processor.notifications - before;
+    };
+
+    auto first = std::make_unique<HeadlessEditor>(&controller);
+    auto second = std::make_unique<HeadlessEditor>(&controller);
+    REQUIRE(requestsInOneTick() == 1);
+    const auto knobs = controlsWithTag<P::OffsetRingKnob>(*first, static_cast<std::int32_t>(kKnob));
+    REQUIRE_FALSE(knobs.empty());
+    P::OffsetRingKnob& knob = *knobs.front();
+    const double before = controller.getParamNormalized(kKnob);
+    const VSTGUI::MouseEventButtonState left(VSTGUI::MouseButton::Left);
+    const VSTGUI::CPoint centre = knob.getViewSize().getCenter();
+    VSTGUI::MouseDownEvent down(centre, left);
+    knob.dispatchEvent(down);
+    VSTGUI::MouseMoveEvent move(centre + VSTGUI::CPoint(0, before < 0.5 ? -40 : 40), left);
+    knob.dispatchEvent(move);
+    const double dragged = controller.getParamNormalized(kKnob);
+    REQUIRE(dragged != before);
+    REQUIRE(fixture.handler.beginEdits[kKnob] == 1);
+    REQUIRE(fixture.handler.endEdits[kKnob] == 0);
+    REQUIRE(requestsInOneTick() == 0);  // R-6: none while a gesture is open
+
+    first.reset();
+    CHECK(fixture.handler.beginEdits[kKnob] == 1);
+    CHECK(fixture.handler.endEdits[kKnob] == 1);
+    CHECK(controller.getParamNormalized(kKnob) == dragged);
+    CHECK(requestsInOneTick() == 1);
+
+    second.reset();
+    static_cast<void>(controller.disconnect(&processor));
 }
 
 }}  // namespace KRATE_UNITY_ID

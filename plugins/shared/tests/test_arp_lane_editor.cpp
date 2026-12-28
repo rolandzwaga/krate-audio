@@ -20,7 +20,7 @@ using namespace VSTGUI;
 using Catch::Approx;
 
 // Helper: create a default 500x200 ArpLaneEditor at position (0,0)
-static ArpLaneEditor makeArpLaneEditor(int numSteps = 16) {
+ArpLaneEditor makeArpLaneEditor(int numSteps = 16) {
     ArpLaneEditor editor(CRect(0, 0, 500, 200), nullptr, -1);
     editor.setNumSteps(numSteps);
     return editor;
@@ -319,7 +319,7 @@ TEST_CASE("ArpLaneEditor IArpLane height methods return correct values", "[arp_l
 // ==============================================================================
 
 // Helper: create a pitch-mode ArpLaneEditor
-static ArpLaneEditor makePitchLaneEditor(int numSteps = 8) {
+ArpLaneEditor makePitchLaneEditor(int numSteps = 8) {
     ArpLaneEditor editor(CRect(0, 0, 500, 200), nullptr, -1);
     editor.setNumSteps(numSteps);
     editor.setLaneType(ArpLaneType::kPitch);
@@ -549,7 +549,7 @@ TEST_CASE("Bipolar miniature preview: positive values render above center, negat
 // ==============================================================================
 
 // Helper: create a ratchet-mode ArpLaneEditor
-static ArpLaneEditor makeRatchetLaneEditor(int numSteps = 8) {
+ArpLaneEditor makeRatchetLaneEditor(int numSteps = 8) {
     ArpLaneEditor editor(CRect(0, 0, 500, 200), nullptr, -1);
     editor.setNumSteps(numSteps);
     editor.setLaneType(ArpLaneType::kRatchet);

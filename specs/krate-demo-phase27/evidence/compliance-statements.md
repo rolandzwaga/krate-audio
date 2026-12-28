@@ -64,9 +64,8 @@ Candidates of another class (FR-067, plan 4.11). The outcome is `red` (the bug i
 | X-DI-2 | Disrumpo: the morph pad does not follow the type of a node | `Disrumpo_MorphPadFollowsNodeType` | red |
 | X-DI-3 | Disrumpo: the morph pad does not follow the selected node | `Disrumpo_MorphPadFollowsSelectedNode` | red. The repair shows in one image: a window that opens now marks the selected node, so the pad of `plugins/disrumpo/images/band-expanded.png` gets a white ring on node A. A parameter asks for it (plan 4.11), but SC-011 compares that image with tolerance 0 |
 | X-DI-4 | Disrumpo: one pick in the menu of four type pages is two gestures for the host | `Disrumpo_ShapeMenuPickIsOneEdit` | red |
+| X-ALL-1 | Every plugin: a window that closes in the middle of a drag leaves the edit open at the host. In Profundum the open gesture also stops the sync request for the life of the controller | `Profundum_WindowClosesDuringADrag` | red. `EditorWindows::willClose` ends the edit of every control. Seven kinds of view send the edits of a drag by themselves and were red too; they end them in `removed()`: `ADSRDisplay`, `StepPatternEditor`, `ArpLaneEditor` and `XYMorphPad` (`Shared_ClosingWindowEndsTheDrag_...`), the morph pad (`Disrumpo_WindowClosesDuringAPadDrag`), and the ring and the Markov matrix (`Gradus_WindowClosesDuringADrag`). Two kinds did so already and were green: `PitchEnvelopeDisplay` and `TapPatternEditor` |
 
 ## Plugins without a fix
 
-The plugins in which nothing was fixed, so that their changelog gets no entry (FR-057). All nine plugin groups are closed, and Seraphis is the only one.
-
-- **Seraphis:** none of the defects of this phase was in the published plugin, so `plugins/seraphis/CHANGELOG.md` has no entry under "Fixed" for it. Its one new line, under "Changed", is the morph slot that every window now keeps for itself (FR-030, FR-049): that is a change a user sees, not a repair.
+The plugins in which nothing was fixed, so that their changelog gets no entry (FR-057): none. X-ALL-1 was in all nine, so Seraphis, in which none of the other defects was, has an entry under "Fixed" too.

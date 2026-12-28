@@ -1037,29 +1037,40 @@ void MorphPad::onMouseMoveEvent(VSTGUI::MouseMoveEvent& event) {
 void MorphPad::onMouseUpEvent(VSTGUI::MouseUpEvent& event) {
     if (morphDisabled_) return;
     if (isDragging_ || isDraggingNode_) {
-        endEdit();
-
-        // End Y parameter editing (paired with beginEdit in onMouseDownEvent)
-        if (isDragging_ && controller_ && morphYParamId_ != 0) {
-            controller_->endEdit(morphYParamId_);
-        }
-        // End the dragged node's position edits (paired with onMouseDownEvent)
-        if (isDraggingNode_ && controller_ && draggingNodeIndex_ >= 0) {
-            const auto n = static_cast<size_t>(draggingNodeIndex_);
-            if (dragNodeOnLine_ && nodeLineParams_[n]) {
-                controller_->endEdit(nodeLineParams_[n]->getInfo().id);
-            } else if (!dragNodeOnLine_ && nodePosXParams_[n] && nodePosYParams_[n]) {
-                controller_->endEdit(nodePosXParams_[n]->getInfo().id);
-                controller_->endEdit(nodePosYParams_[n]->getInfo().id);
-            }
-        }
-
-        isDragging_ = false;
-        isDraggingNode_ = false;
-        draggingNodeIndex_ = -1;
-        isFineAdjustment_ = false;
+        endDrag();
         event.consumed = true;
     }
+}
+
+bool MorphPad::removed(VSTGUI::CView* parent) {
+    if (isDragging_ || isDraggingNode_) {
+        endDrag();
+    }
+    return CControl::removed(parent);
+}
+
+void MorphPad::endDrag() {
+    endEdit();
+
+    // End Y parameter editing (paired with beginEdit in onMouseDownEvent)
+    if (isDragging_ && controller_ && morphYParamId_ != 0) {
+        controller_->endEdit(morphYParamId_);
+    }
+    // End the dragged node's position edits (paired with onMouseDownEvent)
+    if (isDraggingNode_ && controller_ && draggingNodeIndex_ >= 0) {
+        const auto n = static_cast<size_t>(draggingNodeIndex_);
+        if (dragNodeOnLine_ && nodeLineParams_[n]) {
+            controller_->endEdit(nodeLineParams_[n]->getInfo().id);
+        } else if (!dragNodeOnLine_ && nodePosXParams_[n] && nodePosYParams_[n]) {
+            controller_->endEdit(nodePosXParams_[n]->getInfo().id);
+            controller_->endEdit(nodePosYParams_[n]->getInfo().id);
+        }
+    }
+
+    isDragging_ = false;
+    isDraggingNode_ = false;
+    draggingNodeIndex_ = -1;
+    isFineAdjustment_ = false;
 }
 
 void MorphPad::onMouseWheelEvent(VSTGUI::MouseWheelEvent& event) {

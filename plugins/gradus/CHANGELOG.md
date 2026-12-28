@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The editor opens with the right controls greyed out when Source is Sequencer** — The controls that the sequencer does not use looked and worked as if they had an effect until you changed Source, and a greyed out control became usable again when its value changed.
 - **The depth knob of a speed curve is a real control of its parameter** — Turning it had no effect and did not reach the host, so the host could neither record nor undo it, and it did not follow automation or a loaded preset while the editor was open.
 - **The header of the Delay lane shows the lane's speed** — It kept the speed that the lane had when the editor opened.
+- **Closing the editor in the middle of a drag ends the edit** *(shared editor)* — The host was never told that the change was over. This also holds for the lanes, the ring and the Markov matrix.
 
 ## [1.12.1] - 2026-12-19
 

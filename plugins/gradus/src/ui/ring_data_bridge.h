@@ -62,11 +62,6 @@ public:
             lanes_[laneIndex] = lane;
     }
 
-    void clearLanes()
-    {
-        lanes_.fill(nullptr);
-    }
-
     /// Lane bound to a RING (UI) slot, or nullptr. Ring order differs from
     /// Controller::getArpLane order at indices 3/4/5, so anything seeding
     /// ring-indexed state must read it from here.

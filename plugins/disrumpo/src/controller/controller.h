@@ -410,13 +410,6 @@ private:
     Steinberg::IPtr<Steinberg::FObject> crossoverDragBridge_;
 
     // ==========================================================================
-    // Window Size State (Spec 012 US2)
-    // ==========================================================================
-    // Persisted in controller state for session restore (FR-023)
-    double lastWindowWidth_ = 1000.0;   // FR-020: Default 1000px
-    double lastWindowHeight_ = 600.0;   // FR-020: Default 600px (5:3 ratio)
-
-    // ==========================================================================
     // MIDI CC Manager (Spec 012 US5)
     // ==========================================================================
     std::unique_ptr<Krate::Plugins::MidiCCManager> midiCCManager_;
@@ -440,13 +433,8 @@ private:
     std::unique_ptr<Krate::Plugins::UpdateChecker> updateChecker_;
 
     // ==========================================================================
-    // Bulk Parameter Load Guard
+    // Bulk Parameter Load
     // ==========================================================================
-
-    /// Guard flag: when true, per-param view updates are suppressed.
-    /// Set during bulk parameter loads (applyComponentState)
-    /// to avoid thousands of individual invalidRect() calls that crash VSTGUI.
-    bool bulkParamLoad_ = false;
 
     /// Batch-sync all custom views from current parameter state.
     /// Called once after bulk parameter loads instead of per-param updates.
