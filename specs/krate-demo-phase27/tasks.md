@@ -180,6 +180,8 @@ The rows of T130 to T136 in `EV/base-check.md` 3.3 to 3.8 bind the task that the
     `{test_arp_condition_lane,test_arp_modifier_lane,test_arp_lane_editor}.cpp`. A later plugin task adds to this list in its notes what it leaves behind.
 32. **Rest of T180 for T241:** `specs/_architecture_/innexus-plugin.md` still says in "Display Data Pipeline", "When to use", the controller's list and "Observation pointer pattern" that `didOpen()` starts the timer,
     that `willClose()` nulls the view pointers, and that `onDisplayTimerFired()` updates the views. `windows_` keeps the timer and the views now; `onDisplayTimerFired()` only takes the data, and `showDisplayData(window)` shows it.
+33. **Rest of T190 for T240** (comments only, the files join its list): `plugins/membrum/tests/unit/controller/editor_lifecycle_test.cpp:88` names `Controller::viewWillDelete`, and `test_audit_ui_controller_batch.cpp:65` names
+    `padGridView_`; both are gone from the controller. T241 also reads `specs/_architecture_/membrum-plugin.md` for the old members.
 
 ### Expected reds, by gate
 
