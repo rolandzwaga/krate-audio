@@ -65,5 +65,7 @@ target_compile_definitions(krate_demo_fixture_tests
 add_dependencies(krate_demo_fixture_tests KrateDemoFixture)
 
 krate_plugin_set_warnings(krate_demo_fixture_tests)
+# fixture_conformance_support.cpp exceeds the default section limit with the flags of demo-ci.yml (C1128).
+target_compile_options(krate_demo_fixture_tests PRIVATE /bigobj)
 
 catch_discover_tests(krate_demo_fixture_tests REPORTER console)

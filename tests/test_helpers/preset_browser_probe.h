@@ -48,10 +48,10 @@ struct PresetBrowserExpectation {
     const char* saveTitle = nullptr;       ///< the text of the button that opens a save dialog; nullptr: none
     std::size_t saveButtons = 0;
     /// Rebuilds the controller's preset manager(s) over these folders, so no test reads the user's presets.
-    std::function<void(const std::filesystem::path& user, const std::filesystem::path& factory)> usePresetDirs;
+    std::function<void(const std::filesystem::path& user, const std::filesystem::path& factory)> usePresetDirs = nullptr;
     /// Shows the page that holds the buttons, when a new window does not show it: a tab container does not switch in a
     /// frame without a platform window. Empty: nothing to do.
-    std::function<void(VSTGUI::CFrame& frame)> showButtons;
+    std::function<void(VSTGUI::CFrame& frame)> showButtons = nullptr;
 };
 
 namespace PresetBrowserProbeDetail {
