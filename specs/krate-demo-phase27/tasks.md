@@ -152,7 +152,7 @@ for each of them. `args.unblock` is not used for a stop: it would accept the old
 21. **One known local red (gate of G6):** `Innexus_BlockRate_Rate_sc-feedback_192k` reports one stale line of `plugins/innexus/tests/block_rate_baseline.txt` (`tail_minus60_ms @windows`). By the standing ruling CI decides rows with
     an OS tag, never a local reading, so the row stays and nobody edits the baseline. In every gate of this phase that reaches the case it is an **expected red**, but only with exactly this text: `0 failing rows the baseline does
     not list, 1 stale baseline lines` and that one line. Anything else in the case is a defect. For the record of the step, such a gate is followed by one run of the profile over `innexus_tests` alone, with the same filter and
-    `~Innexus_BlockRate_Rate_sc-feedback_192k` at its end; that run must be green, and it is then the last line of `<step>.jsonl` that a commit stop and `check-phase27.mjs` read.
+    `~"Innexus_BlockRate_Rate_sc-feedback_192k"` at its end (with the quotes: without them the filter matches no case); that run must be green, and it is then the last line of `<step>.jsonl` that a commit stop and `check-phase27.mjs` read.
 22. **The probe of the preset browser (gate of G6):** `TH/preset_browser_probe.h` joins the scope fence for one line, the delivery of queued updates in `~ProbeEditor` (row in `EV/test-edits.md`), and the paths of step 3.
     IT-4 and DI-4 stay as they are until T160 and T201.
 
@@ -178,6 +178,8 @@ The rows of T130 to T136 in `EV/base-check.md` 3.3 to 3.8 bind the task that the
 31. **Small rest for T240** (files join its list): `RingDataBridge::clearLanes` in `plugins/gradus/src/ui/ring_data_bridge.h` has no caller since T170 and goes; the comments that name what is gone: `C/gradus/source_mode_disable_list.h:7`
     (`syncViewsFromParams`) and `T/gradus/editor_windows_hooks.h:110` (Delay has Copy and Paste now; the list of the evidence diff names the line); five `static is redundant` warnings in `plugins/shared/tests/`
     `{test_arp_condition_lane,test_arp_modifier_lane,test_arp_lane_editor}.cpp`. A later plugin task adds to this list in its notes what it leaves behind.
+32. **Rest of T180 for T241:** `specs/_architecture_/innexus-plugin.md` still says in "Display Data Pipeline", "When to use", the controller's list and "Observation pointer pattern" that `didOpen()` starts the timer,
+    that `willClose()` nulls the view pointers, and that `onDisplayTimerFired()` updates the views. `windows_` keeps the timer and the views now; `onDisplayTimerFired()` only takes the data, and `showDisplayData(window)` shows it.
 
 ### Expected reds, by gate
 

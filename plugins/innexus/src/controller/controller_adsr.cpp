@@ -59,15 +59,17 @@ Steinberg::tresult PLUGIN_API Controller::setParamNormalized(
 {
     auto result = EditControllerEx1::setParamNormalized(id, value);
 
-    // Forward ADSR parameter changes to both display views
+    // Forward ADSR parameter changes to both display views of every window
     if (result == Steinberg::kResultOk
         && id >= kAdsrAttackId && id <= kAdsrReleaseCurveId)
     {
         auto norm = static_cast<float>(value);
-        forwardAdsrParamToDisplay(adsrDisplayView_, id, norm);
+        windows_.forEach([id, norm](EditorWindows::Window& window) {
+            forwardAdsrParamToDisplay(window->adsrDisplay, id, norm);
 
-        if (adsrExpandedOverlay_)
-            forwardAdsrParamToDisplay(adsrExpandedOverlay_->getDisplay(), id, norm);
+            if (window->adsrExpandedOverlay)
+                forwardAdsrParamToDisplay(window->adsrExpandedOverlay->getDisplay(), id, norm);
+        });
     }
 
     return result;
@@ -112,7 +114,7 @@ void Controller::wireAdsrDisplay(Krate::Plugins::ADSRDisplay* display)
         [this](uint32_t paramId) { endEdit(paramId); });
 
     // WI-9: playback state is pushed as copied scalars from the DisplayData
-    // bridge each block (see updateViewsFromDisplayData) -- no pointer wiring.
+    // bridge each block (see showDisplayData) -- no pointer wiring.
 }
 
 // ==============================================================================
@@ -158,39 +160,15 @@ void Controller::forwardAdsrParamToDisplay(Krate::Plugins::ADSRDisplay* display,
 }
 
 // ==============================================================================
-// openAdsrExpandedOverlay / closeAdsrExpandedOverlay
+// openAdsrExpandedOverlay
 // ==============================================================================
-void Controller::openAdsrExpandedOverlay()
+void Controller::openAdsrExpandedOverlay(EditorWindows::Window& window)
 {
-    if (adsrExpandedOverlay_ && !adsrExpandedOverlay_->isOpen()) {
+    auto* overlay = window->adsrExpandedOverlay.get();
+    if (overlay && !overlay->isOpen()) {
         // Sync expanded display with current parameter values
-        if (auto* display = adsrExpandedOverlay_->getDisplay()) {
-            constexpr float kMin = 1.0f;
-            constexpr float kMax = 5000.0f;
-            auto normToMs = [&](Steinberg::Vst::ParamID id) -> float {
-                auto norm = static_cast<float>(getParamNormalized(id));
-                return kMin * std::pow(kMax / kMin, norm);
-            };
-            auto normToCurve = [&](Steinberg::Vst::ParamID id) -> float {
-                return static_cast<float>(getParamNormalized(id)) * 2.0f - 1.0f;
-            };
-
-            display->setAttackMs(normToMs(kAdsrAttackId));
-            display->setDecayMs(normToMs(kAdsrDecayId));
-            display->setSustainLevel(
-                static_cast<float>(getParamNormalized(kAdsrSustainId)));
-            display->setReleaseMs(normToMs(kAdsrReleaseId));
-            display->setAttackCurve(normToCurve(kAdsrAttackCurveId));
-            display->setDecayCurve(normToCurve(kAdsrDecayCurveId));
-            display->setReleaseCurve(normToCurve(kAdsrReleaseCurveId));
-        }
-        adsrExpandedOverlay_->open();
+        updateAdsrDisplayFromParams(overlay->getDisplay());
+        overlay->open();
     }
-}
-
-void Controller::closeAdsrExpandedOverlay()
-{
-    if (adsrExpandedOverlay_ && adsrExpandedOverlay_->isOpen())
-        adsrExpandedOverlay_->close();
 }
 } // namespace Innexus

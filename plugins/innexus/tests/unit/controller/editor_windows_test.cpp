@@ -77,18 +77,18 @@ struct RateKnobParameters {
 // The shared probe
 // ==============================================================================
 
-TEST_CASE("Innexus_EditorWindows", "[.][innexus][controller][ui][editor-windows]") {
+TEST_CASE("Innexus_EditorWindows", "[innexus][controller][ui][editor-windows]") {
     requireNoFindings(Krate::TestSupport::checkEditorWindows(editorWindowsHooks()));
 }
 
-TEST_CASE("Innexus_EditorWindowsShort", "[.][innexus][controller][ui][editor-windows][lifecycle]") {
+TEST_CASE("Innexus_EditorWindowsShort", "[innexus][controller][ui][editor-windows][lifecycle]") {
     requireNoFindings(Krate::TestSupport::checkEditorWindowsShort(editorWindowsHooks()));
 }
 
 // The third tick without a frame clears the displays, and the harmonic display then drops its "No analysis data". The
 // probe wants a second instance that stands still while the first one gets the events, so these have had those ticks.
 // The two cases above keep the controllers as they are made, and so check that change too.
-TEST_CASE("Innexus_TwoInstances", "[.][innexus][controller][ui][editor-windows]") {
+TEST_CASE("Innexus_TwoInstances", "[innexus][controller][ui][editor-windows]") {
     constexpr int kTicksUntilStill = 3;  // Controller::kStaleTickThreshold
     auto hooks = editorWindowsHooks();
     hooks.make = [make = hooks.make, tick = hooks.tick](const Krate::TestSupport::TempPresetDirs& presets) {
@@ -106,7 +106,7 @@ TEST_CASE("Innexus_TwoInstances", "[.][innexus][controller][ui][editor-windows]"
 
 // IN-4: willClose removed the newest window's overlay, whichever window closed. It asked the overlay for its frame, and
 // a headless view has none, so the unfixed code passes here too: this case proves the fixed form (spec.md, FR-023).
-TEST_CASE("Innexus_DropTargetPerWindow", "[.][innexus][controller][ui][editor-windows]") {
+TEST_CASE("Innexus_DropTargetPerWindow", "[innexus][controller][ui][editor-windows]") {
     const auto hooks = editorWindowsHooks();
     for (const bool firstCloses : {true, false}) {
         INFO((firstCloses ? "the first window closes" : "the second window closes"));
@@ -148,7 +148,7 @@ TEST_CASE("Innexus_DropTargetPerWindow", "[.][innexus][controller][ui][editor-wi
 }
 
 // X-IN-1: the playback position of the envelope reaches the small display, but not the one of the overlay.
-TEST_CASE("Innexus_OverlayShowsPlayback", "[.][innexus][controller][ui][editor-windows]") {
+TEST_CASE("Innexus_OverlayShowsPlayback", "[innexus][controller][ui][editor-windows]") {
     const auto hooks = editorWindowsHooks();
     const ProbeSession session(hooks);
     ProbeInstance instance(session);
@@ -179,7 +179,7 @@ TEST_CASE("Innexus_OverlayShowsPlayback", "[.][innexus][controller][ui][editor-w
 
 // X-IN-2: the Rate knob changes from the rate to the note value while the views are built. It has no frame then, so the
 // sub-controller cannot give it the value of its new parameter. The editor does, when it hears of the new tag.
-TEST_CASE("Innexus_ModRateKnobValue", "[.][innexus][controller][ui][editor-windows]") {
+TEST_CASE("Innexus_ModRateKnobValue", "[innexus][controller][ui][editor-windows]") {
     constexpr double kRate = 0.7;
     constexpr double kNoteValue = 7.0 / 29.0;  // the eighth of 30 entries: the knob stands on an entry, never between two
     constexpr std::array<RateKnobParameters, 2> kModulators{
@@ -223,7 +223,7 @@ TEST_CASE("Innexus_ModRateKnobValue", "[.][innexus][controller][ui][editor-windo
 
 // X-IN-3: the sub-controller of a modulator panel listens to the Sync button beside the editor, and hands every call on
 // to the editor, which then hears of one press twice.
-TEST_CASE("Innexus_SyncPressIsOneEdit", "[.][innexus][controller][ui][editor-windows]") {
+TEST_CASE("Innexus_SyncPressIsOneEdit", "[innexus][controller][ui][editor-windows]") {
     const auto hooks = editorWindowsHooks();
     const ProbeSession session(hooks);
     Krate::TestSupport::EditorWindowsProbeDetail::GestureCountingHandler host;  // outlives the instance
@@ -248,6 +248,52 @@ TEST_CASE("Innexus_SyncPressIsOneEdit", "[.][innexus][controller][ui][editor-win
     }
 }
 
+/// The harmonic display of the window.
+[[nodiscard]] const ::Innexus::HarmonicDisplayView& harmonicsOf(const ProbeWindow& window) {
+    std::vector<::Innexus::HarmonicDisplayView*> found;
+    window.frame().getChildViewsOfType<::Innexus::HarmonicDisplayView>(found, true);
+    REQUIRE(found.size() == 1);
+    return *found.front();
+}
+
+// A window that opens beside another one gets what that one shows at its first tick, also when no new frame comes. A
+// window that opens alone waits for the next frame, and with a stopped host it keeps "No analysis data".
+TEST_CASE("Innexus_LaterWindowShowsThePresentFrame", "[innexus][controller][ui][editor-windows]") {
+    const auto hooks = editorWindowsHooks();
+    const ProbeSession session(hooks);
+    ProbeInstance instance(session);
+    const ProbeWindow& first = instance.open();
+    Hooks::deliver(instance.controller(), Hooks::soundingFrame());
+    instance.settle();
+    REQUIRE(harmonicsOf(first).getAmplitude(0) == 1.0F);
+
+    const ProbeWindow& second = instance.open();
+    REQUIRE_FALSE(harmonicsOf(second).hasData());
+    instance.settle();
+    REQUIRE(harmonicsOf(first).getAmplitude(0) == 1.0F);
+    CHECK(harmonicsOf(second).getAmplitude(0) == 1.0F);
+    CHECK(harmonicsOf(second).activeCountForTest() == harmonicsOf(first).activeCountForTest());
+
+    // The host stops: the third tick without a frame clears the displays, and a window that opens then is empty too.
+    instance.settle();
+    instance.settle();
+    REQUIRE(harmonicsOf(first).hasData());
+    REQUIRE(harmonicsOf(first).getAmplitude(0) == 0.0F);
+    CHECK(harmonicsOf(second).getAmplitude(0) == 0.0F);
+    const ProbeWindow& third = instance.open();
+    instance.settle();
+    CHECK(harmonicsOf(third).hasData());
+    CHECK(harmonicsOf(third).getAmplitude(0) == 0.0F);
+
+    instance.close(first);
+    instance.close(second);
+    instance.close(third);
+    const ProbeWindow& alone = instance.open();
+    for (int i = 0; i < 5; ++i)
+        instance.settle();
+    CHECK_FALSE(harmonicsOf(alone).hasData());
+}
+
 /// What a processor shares with its controller when the host has no data exchange, as both of them declare it.
 struct SharedDisplay {
     ::Innexus::DisplayData buffer{};
@@ -256,7 +302,7 @@ struct SharedDisplay {
 
 // X-IN-4: without a data exchange the displays read the processor's shared buffer. When the host stops, the last frame
 // goes after three ticks and must not come back: it is still in the buffer.
-TEST_CASE("Innexus_StoppedHostClearsDisplaysOnce", "[.][innexus][controller][ui][editor-windows]") {
+TEST_CASE("Innexus_StoppedHostClearsDisplaysOnce", "[innexus][controller][ui][editor-windows]") {
     constexpr std::uint64_t kInstance = 0x1133557799BBDDFFULL;
     constexpr int kTicks = 60;
     SharedDisplay shared;

@@ -38,6 +38,7 @@ krate_plugin_core(innexus_core
     src/controller/controller_view_sync.cpp
     src/controller/controller_adsr.cpp
     src/controller/display_data.h
+    src/controller/editor_views.h
     src/controller/modulator_sub_controller.h
     src/controller/modulator_sub_controller.cpp
     src/controller/views/harmonic_display_view.h

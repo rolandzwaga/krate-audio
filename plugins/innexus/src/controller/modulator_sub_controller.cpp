@@ -111,8 +111,6 @@ void ModulatorSubController::valueChanged(VSTGUI::CControl* control)
             syncRateKnobValue();
         }
     }
-
-    DelegationController::valueChanged(control);
 }
 
 } // namespace Innexus

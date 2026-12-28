@@ -15,6 +15,7 @@
 // ==============================================================================
 
 #include "display_data.h"
+#include "editor_views.h"
 #include "preset/preset_manager.h"
 #include "update/update_checker.h"
 
@@ -25,7 +26,6 @@
 #include "pluginterfaces/vst/ivstnoteexpression.h"
 #include "pluginterfaces/vst/ivstphysicalui.h"
 #include "vstgui/plugin-bindings/vst3editor.h"
-#include "vstgui/lib/cvstguitimer.h"
 
 #include <cstdint>
 #include <filesystem>
@@ -36,18 +36,9 @@
 
 namespace Krate::Plugins {
 class ADSRDisplay;
-class ADSRExpandedOverlayView;
-class UpdateBannerView;
 }
 
 namespace Innexus {
-
-// Forward declarations for custom views
-class HarmonicDisplayView;
-class ConfidenceIndicatorView;
-class MemorySlotStatusView;
-class EvolutionPositionView;
-class ModulatorActivityView;
 
 class Controller : public Steinberg::Vst::EditControllerEx1,
                    public VSTGUI::VST3EditorDelegate,
@@ -147,13 +138,9 @@ public:
     /// @brief Called by SampleLoadSubController when user selects a sample file.
     void onSampleFileSelected(const std::string& filePath);
 
-    /// @brief Update the sample filename display label.
+    /// @brief Show the sample filename in every editor window.
     void setSampleFilenameDisplay(const std::string& filename,
                                  const std::string& fullPath);
-
-    /// Open/close the expanded ADSR envelope overlay
-    void openAdsrExpandedOverlay();
-    void closeAdsrExpandedOverlay();
 
     /// Get the preset manager instance (for custom view buttons)
     Krate::Plugins::PresetManager* getPresetManager() { return presetManager_.get(); }
@@ -172,8 +159,14 @@ public:
     /// Get cached display data (test accessor)
     const DisplayData& getCachedDisplayData() const { return cachedDisplayData_; }
 
-    /// Simulate one display timer tick (TEST ONLY).
-    void testTickDisplayTimer() { onDisplayTimerFired(); }
+    /// Simulate one display timer tick (TEST ONLY). Without a window, which has no timer, only the controller's part.
+    void testTickDisplayTimer()
+    {
+        if (windows_.anyOpen())
+            windows_.tickForTest();
+        else
+            onDisplayTimerFired();
+    }
 
     static Steinberg::FUnknown* createInstance(void*)
     {
@@ -181,29 +174,42 @@ public:
     }
 
 private:
-    /// Timer callback for display updates (FR-049)
+    void configureWindows();
+    /// Shows the present state in a window that has just opened, and adds its overlays.
+    void windowOpened(EditorWindows::Window& window);
+
+    /// Once per display timer tick, before the windows: takes the newest display data (FR-049)
     void onDisplayTimerFired();
 
+    /// Shows the cached display data in one window
+    void showDisplayData(EditorWindows::Window& window) const;
+
     /// Factory for ADSR expand button (called from createCustomView)
-    VSTGUI::CView* createAdsrExpandButton(const VSTGUI::CRect& rect);
+    VSTGUI::CView* createAdsrExpandButton(const VSTGUI::CRect& rect, VSTGUI::VST3Editor* editor);
+
+    /// Open the expanded ADSR envelope overlay of one window; it closes itself
+    void openAdsrExpandedOverlay(EditorWindows::Window& window);
+
+    /// Shows and hides the sections of one window that depend on a parameter: the five below
+    void updateSectionVisibility(EditorWindows::Window& window);
 
     /// Update sample load panel visibility based on InputSource parameter
-    void updateSampleLoadVisibility();
+    void updateSampleLoadVisibility(EditorWindows::Window& window);
 
     /// Update Impact exciter knob container visibility based on ExciterType
-    void updateImpactKnobVisibility();
+    void updateImpactKnobVisibility(EditorWindows::Window& window);
 
     /// Update Bow exciter knob container visibility based on ExciterType
-    void updateBowVisibility();
+    void updateBowVisibility(EditorWindows::Window& window);
 
     /// Update resonator knob containers visibility based on ResonanceType
-    void updateResonatorVisibility();
+    void updateResonatorVisibility(EditorWindows::Window& window);
 
-    /// Show/hide the feedback section based on input source (sidechain only)
-    void updateFeedbackVisibility();
+    /// Show/hide the feedback section and Latency Mode based on input source (sidechain only)
+    void updateFeedbackVisibility(EditorWindows::Window& window);
 
-    /// Push current ADSR parameter values to the ADSRDisplay view(s)
-    void updateAdsrDisplayFromParams();
+    /// Push current ADSR parameter values to one ADSRDisplay
+    void updateAdsrDisplayFromParams(Krate::Plugins::ADSRDisplay* display);
 
     /// Helper: wire an ADSRDisplay instance with parameter callbacks
     void wireAdsrDisplay(Krate::Plugins::ADSRDisplay* display);
@@ -220,26 +226,6 @@ private:
     DisplayData cachedDisplayData_{};
     Steinberg::Vst::DataExchangeReceiverHandler dataExchangeReceiver_{this};
 
-    // Display timer (FR-049)
-    VSTGUI::SharedPointer<VSTGUI::CVSTGUITimer> displayTimer_;
-
-    // Modulator sub-controller instance counter (FR-046)
-    int modInstanceCounter_ = 0;
-
-    // Custom view pointers (set in createCustomView, nulled in willClose)
-    // VSTGUI owns the view lifetime; these are raw observation pointers.
-    HarmonicDisplayView* harmonicDisplayView_ = nullptr;
-    ConfidenceIndicatorView* confidenceIndicatorView_ = nullptr;
-    MemorySlotStatusView* memorySlotStatusView_ = nullptr;
-    EvolutionPositionView* evolutionPositionView_ = nullptr;
-    ModulatorActivityView* modActivityView0_ = nullptr;
-    ModulatorActivityView* modActivityView1_ = nullptr;
-
-    // Sample load UI pointers (VSTGUI-owned, nulled in willClose)
-    VSTGUI::CTextLabel* sampleFilenameLabel_ = nullptr;
-    VSTGUI::CView* sampleLoadContainer_ = nullptr;
-    VSTGUI::CView* sampleDropOverlay_ = nullptr;
-
     // Cached sample filename for display across editor open/close
     std::string loadedSampleFilename_;
     std::string loadedSampleFullPath_;
@@ -250,45 +236,16 @@ private:
     void createPresetManager(std::filesystem::path userDirOverride, std::filesystem::path factoryDirOverride);
     std::unique_ptr<Krate::Plugins::PresetManager> presetManager_;
 
-    // Update banner view (VSTGUI-owned, nulled in willClose)
-    Krate::Plugins::UpdateBannerView* updateBannerView_ = nullptr;
-
-    // ADSR display view (VSTGUI-owned, nulled in willClose)
-    Krate::Plugins::ADSRDisplay* adsrDisplayView_ = nullptr;
-
-    // ADSR expanded overlay (VSTGUI-owned, nulled in willClose)
-    Krate::Plugins::ADSRExpandedOverlayView* adsrExpandedOverlay_ = nullptr;
-
-    // ADSR playback state pointers from processor (Spec 124: T049)
-    // Received via IMessage from Processor::process() on first block.
-
-    // Impact exciter knob container (VSTGUI-owned, nulled in willClose)
-    VSTGUI::CViewContainer* impactKnobContainer_ = nullptr;
-
-    // Bow exciter knob container (VSTGUI-owned, nulled in willClose)
-    VSTGUI::CViewContainer* bowKnobContainer_ = nullptr;
-
-    // Feedback section container (VSTGUI-owned, nulled in willClose)
-    // Disabled when not in sidechain mode (feedback requires live input)
-    VSTGUI::CViewContainer* feedbackContainer_ = nullptr;
-
-    // Latency mode container (VSTGUI-owned, nulled in willClose)
-    // Only relevant in sidechain mode (configures live analysis pipeline)
-    VSTGUI::CViewContainer* latencyModeContainer_ = nullptr;
-
-    // Resonator knob containers (VSTGUI-owned, nulled in willClose)
-    VSTGUI::CViewContainer* modalKnobContainer_ = nullptr;
-    VSTGUI::CViewContainer* waveguideKnobContainer_ = nullptr;
-
-    // Active editor pointer for visibility controllers
-    VSTGUI::VST3Editor* activeEditor_ = nullptr;
-
     // Track last processed frame counter to avoid redundant updates
     uint32_t lastProcessedFrameCounter_ = 0;
 
     // Stale data detection: count consecutive timer ticks with no new frame
     int staleTickCount_ = 0;
     static constexpr int kStaleTickThreshold = 3; // ~90ms at 30ms timer
+
+    // Counts what the tick had to show since the first window opened. A window that shows an older one, because it has
+    // opened since, is brought up to date at its next tick.
+    uint32_t displayRevision_ = 0;
 
     // =========================================================================
     // SharedDisplayBridge (Tier 3 fallback)
@@ -307,6 +264,8 @@ private:
 
     // NoteExpression type container (Phase 4: MPE support)
     Steinberg::Vst::NoteExpressionTypeContainer noteExpressionTypes_;
+
+    EditorWindows windows_;
 };
 
 } // namespace Innexus

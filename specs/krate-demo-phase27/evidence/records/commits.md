@@ -12,3 +12,5 @@
 | 7 (shared part) | 5858fcbc49e690227b3269b5ead7992cf6dbb0c0 | refactor(shared): phase 27, EditorWindows listeners say that they are never copied |
 | 7 | a8838bd5502eeb82ba7fffc81d91911f50c8e9ba | fix(vorago): phase 27 step 7, Vorago on the shared editor windows |
 | 8 | 797ef511ab7ab64c2ca59e1f8b463333a3559d4c | fix(iterum): phase 27 step 8, Iterum on the shared editor windows |
+| 9 (shared part) | 6bfb0ae2b22eed6b8944887c3fc75b3d7628c81c | fix(shared): phase 27 step 9, the arpeggiator lanes give Copy and Paste to their header |
+| 9 | 0a51ab649b2ca3e838859d52369acf9c89838334 | fix(gradus): phase 27 step 9, Gradus on the shared editor windows |
