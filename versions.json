@@ -94,29 +94,29 @@
       }
     },
     "Innexus": {
-      "version": "1.1.5",
+      "version": "1.1.6",
       "download_url": "https://krateaudio.com/innexus/",
       "release_notes": "",
-      "tag": "innexus/v1.1.5",
-      "pub_date": "2026-12-20T01:38:44Z",
+      "tag": "innexus/v1.1.6",
+      "pub_date": "2026-12-29T09:11:28Z",
       "channel": "stable",
-      "release_notes_url": "https://github.com/rolandzwaga/krate-audio/releases/tag/innexus/v1.1.5",
+      "release_notes_url": "https://github.com/rolandzwaga/krate-audio/releases/tag/innexus/v1.1.6",
       "description": "Harmonic Analysis & Synthesis Engine",
-      "notes_markdown": "### Fixed\n\n- **The Audio Unit opens on macOS** *(macOS installer)* — The Audio Unit installed by the macOS installer could not be opened: auval reported \"OpenAComponent: result: 4\" and hosts such as Logic Pro could not load it (user report). The installer shipped the plugin binaries without their execute permission, and the Audio Unit's code signature no longer matched its contents. The installer now ships the plugin exactly as built, and every release opens the installed Audio Unit with auval before it is published. The VST3 was not affected.",
+      "notes_markdown": "### Fixed\n\n- **With two editor windows open, the preset browser and the save dialog open in the window you clicked** *(shared editor)* — They always opened in the window that was opened last, and once either window was closed they no longer worked in the other one.\n- **With two editor windows open, both follow the sound** — The partials, the pitch and confidence, the memory slots, the evolution position, the modulator lights, the envelope and the sample name moved in one of the windows only, and once either window was closed they stood still in the other one too.\n- **With two editor windows open, both show the controls that fit the settings** — The Impact and Bow knobs, the Modal and Waveguide knobs, Latency Mode and the Feedback section followed Exciter Type, Resonance Type and Input Source in one of the windows only.\n- **Expand opens the large envelope in the window you click** — With two editor windows open it always opened in the window that was opened first, and once either window was closed it no longer worked in the other one.\n- **You can still drop a sample on the editor after you closed another window of it** — Closing one of two editor windows took the file drop away from the window that was opened last.\n- **The large envelope shows where the note is** — The dot that runs along the curve was drawn in the small envelope only.\n- **One click on a modulator's Sync is one step for the host** — One click was sent to the host as two edits, so a host could list it twice in its undo history.\n- **The displays stay empty when the host stops** — In hosts that do not pass the display data on, the last picture came back and went away again, several times a second, for as long as the host stood still.\n- **Closing the editor in the middle of a drag ends the edit** *(shared editor)* — The host was never told that the change was over.",
       "platforms": {
         "darwin-universal": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/innexus/v1.1.5/Innexus-1.1.5-macOS.pkg",
-          "size": 7609241,
-          "sha256": "16ea3ce9f335d69bc864fbd7c5abdce8c1aa71e3710bda1c959d22d72cb1d450",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrnwj0SU/FbfGQbhnKNywqZQLrNTGVegffl41/m5cWuiidchuOn5nDn5lKqGc+MlAycrUB+spieGjGVkP/n3BQMww=\ntrusted comment: krate:1:Innexus:1.1.5:darwin-universal:Innexus-1.1.5-macOS.pkg\ng89jnEQtsotmNK+BSBB3flaSvTJ3qfXEFnonwYUfpSACO/dNlEOyhpvwel98E8IR4EHgYVxVX1EZZPKqvHooAA==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/innexus/v1.1.6/Innexus-1.1.6-macOS.pkg",
+          "size": 7657120,
+          "sha256": "9be1c5e5c36dd68dd8b4375ed12e3ba169e88d39d02273fd0b73bbbd1c2ad477",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn8+VAiT2haVwLH0PZn4g7tPa7xahZ3KHl4X+rmvPCelLeeKOFTxUbMAqB1w3SpidrtUOWOaKxLFokwvGm90HwAQ=\ntrusted comment: krate:1:Innexus:1.1.6:darwin-universal:Innexus-1.1.6-macOS.pkg\nqRjVAZocp7oRA0+1sj0/IFgEau7Lf/n17sl0cIItugDc3sM/5kPwr1dLb19kOVtaPo/0UlLrydBFVG/Ija++DA==\n",
           "format": "pkg",
           "min_os": "26.5"
         },
         "linux-x86_64": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/innexus/v1.1.5/Innexus-1.1.5-Linux-x64.tar.gz",
-          "size": 1795520,
-          "sha256": "cbf4d67360bc85a0bbc59a9a3836ab2371ea65da2a59d2fe693596341d09621a",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+TbrnwlrCStIjSQgm/HWtmAsdogpCTVvpXN0/zG5VQ/2FJm2QwaF9gPnGKJnmPw3MZ3Swg5K7LLeDYUYKfPQGqhV7wM=\ntrusted comment: krate:1:Innexus:1.1.5:linux-x86_64:Innexus-1.1.5-Linux-x64.tar.gz\nDziULosBp5S5T+kPht4vau+gm1bewjvJqr5LpPdMumshHRuyT+A8iFH/NfQ9IXRkkL1zk+PIZChYVBtrL0ymDg==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/innexus/v1.1.6/Innexus-1.1.6-Linux-x64.tar.gz",
+          "size": 1803348,
+          "sha256": "93fb86c4aba87cb3c5b7f75d85630352d15a5fd35c1af523abc19a8fb5ccba3a",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn15ugeeWSq8FMRYr/1KlcNSNInCmjgthv7d6zsybuEAefMNG6M+Tn772Ozl6Pv1vGHASoRzCGgkHpY8cRZpKgww=\ntrusted comment: krate:1:Innexus:1.1.6:linux-x86_64:Innexus-1.1.6-Linux-x64.tar.gz\nGKomaTx9McTW/KpyH++pGODyQF/BCtYbTfGXqKqB1Y7tBYA1BDEfz+Wu+p40K75QRIU4UAko41HHtoDrQWBtDQ==\n",
           "format": "tar.gz",
           "min_os": "2.38",
           "payload": {
@@ -125,10 +125,10 @@
           }
         },
         "windows-x86_64": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/innexus/v1.1.5/Innexus-1.1.5-Windows-x64.exe",
-          "size": 3832778,
-          "sha256": "daf462edd25ab3b36815dab301ebcf03e0407c3b8159a17a2e2172383b2a049c",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn/obGDYmLEqq30gNKAY/Euypr2TriLTeeEz3YIfhy5Y4C95+bGrK/uNrXg90bkdqia+5/k+RHZ/+CvMebhpMQw4=\ntrusted comment: krate:1:Innexus:1.1.5:windows-x86_64:Innexus-1.1.5-Windows-x64.exe\nkGz5y85myV7A4829nfr+yPMqjipOuI3G54UoMkKnhDa0kcTTHp/aXUmIjvOHmmvVkiErof7t55xqppiUqmCtCg==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/innexus/v1.1.6/Innexus-1.1.6-Windows-x64.exe",
+          "size": 3846205,
+          "sha256": "f346754a949a24724b7e57dcc830167c978eb7d8e885ba0cebbab8428c42208b",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+TbrnxjGYd9JE2itNuZR86hu3ayo4QN8+rCJgsmjRUZWMXQ9eyHtE6mHotwKa5ROlHlCUdqmER578l5TF97gaj5JDgM=\ntrusted comment: krate:1:Innexus:1.1.6:windows-x86_64:Innexus-1.1.6-Windows-x64.exe\n5LuI8Yi0QlSVtTes09jKufSUUzR7S04FAK0P45XjHzz+arHiMbz50Z8kCSozMtkHjEvAe8s+xJ25PScrW8MnCQ==\n",
           "format": "inno-exe"
         }
       },
