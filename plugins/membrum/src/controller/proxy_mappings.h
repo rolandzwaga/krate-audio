@@ -169,15 +169,19 @@ namespace ProxyMappingDetail {
 
 /// Every row names a per-pad spec; a list proxy has its per-pad twin's step
 /// count, and a proxy without a list never stands for a list offset.
+/// Searches the rows, never a null check on padParamSpecForOffset(): GCC cannot
+/// fold `&kPadParamSpecs[i] == nullptr` under -fsanitize=undefined, so the
+/// static_assert below did not compile in the sanitizer nightly (2026-12-29).
 [[nodiscard]] constexpr bool rowsMatchPerPadSpecs() noexcept
 {
     return std::ranges::all_of(kProxyMappings, [](const ProxyMapping& m) {
-        const auto* spec = padParamSpecForOffset(m.padOffset);
-        if (spec == nullptr)
-            return false;
-        if (m.list.empty())
-            return spec->list.empty();
-        return static_cast<int>(m.list.size()) - 1 == padParamStepCount(*spec);
+        return std::ranges::any_of(kPadParamSpecs, [&m](const PadParamSpec& spec) {
+            if (spec.offset != m.padOffset)
+                return false;
+            if (m.list.empty())
+                return spec.list.empty();
+            return static_cast<int>(m.list.size()) - 1 == padParamStepCount(spec);
+        });
     });
 }
 

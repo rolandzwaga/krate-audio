@@ -211,6 +211,14 @@ if(ENABLE_UBSAN)
     endif()
 endif()
 
+# GCC's bounds warnings are unreliable in a sanitizer build: the instrumentation hides the value ranges they need, and
+# GCC 13 reports std::string concatenation, a one-sample std::copy and an index clamped to its array (sanitizers-nightly
+# 2026-12-29, 22 of them, all checked). ASan checks the same accesses at run time, and every normal build keeps both
+# warnings on.
+if((ENABLE_ASAN OR ENABLE_UBSAN) AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+    add_compile_options(-Wno-array-bounds -Wno-stringop-overread)
+endif()
+
 # ThreadSanitizer (GCC / Clang): data races and lock-order inversions in code that runs on more than one thread.
 # Cannot share a build with ASan. -Wno-tsan: GCC warns that std::atomic_thread_fence is not modelled under TSan; the
 # fences in shipped code are seqlocks whose payload words are themselves atomics (Disrumpo shared_display.h, Profundum
