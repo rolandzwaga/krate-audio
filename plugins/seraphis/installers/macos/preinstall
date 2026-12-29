@@ -1,0 +1,181 @@
+#!/bin/sh
+# Seraphis 1.1.4 was published with Ruinae's 168 factory presets instead of its own. A pkg only adds and overwrites
+# files, so without this an upgrade keeps them. Exact file names only. Run by the installer as root.
+# Mirrors [InstallDelete] in ../windows/setup.iss.
+PRESETS="/Library/Application Support/Krate Audio/Seraphis"
+while IFS= read -r file; do
+    rm -f "$PRESETS/$file"
+done <<'FILES'
+Arp Acid/Acid_Line_303.vstpreset
+Arp Acid/Digital_Acid_Stab.vstpreset
+Arp Chords/Cathedral_Triads.vstpreset
+Arp Chords/Dorian_Cascade.vstpreset
+Arp Chords/Lydian_Aurora.vstpreset
+Arp Chords/Minor_7th_Pulse.vstpreset
+Arp Chords/Stab_Machine.vstpreset
+Arp Classic/Pulse_Climb.vstpreset
+Arp Classic/Triplet_Bounce.vstpreset
+Arp Classic/Vowel_Descent.vstpreset
+Arp Euclidean/Granular_Samba.vstpreset
+Arp Euclidean/Marimba_Bossa.vstpreset
+Arp Euclidean/Obsidian_Tresillo.vstpreset
+Arp Generative/Chaos_Garden.vstpreset
+Arp Generative/Vox_Oracle.vstpreset
+Arp Modulation/Arp_Chaos_Matrix.vstpreset
+Arp Modulation/Arp_FX_Depth.vstpreset
+Arp Modulation/Arp_Filter_Sweep.vstpreset
+Arp Modulation/Arp_Morph_Sequence.vstpreset
+Arp Modulation/Arp_Self_Modulator.vstpreset
+Arp Modulation/Arp_Tilt_Cascade.vstpreset
+Arp Performance/Fill_Cascade.vstpreset
+Arp Performance/Ratio_Stutter.vstpreset
+Arp Polymetric/3x5x7_Evolving.vstpreset
+Arp Polymetric/Reich_Drift.vstpreset
+Bass/Acid_Bass.vstpreset
+Bass/Additive_Sub.vstpreset
+Bass/Anvil_Ring.vstpreset
+Bass/Auto_Wah.vstpreset
+Bass/Bitrot.vstpreset
+Bass/Echo_Bass.vstpreset
+Bass/FM_Bass.vstpreset
+Bass/Fifth_Cellar.vstpreset
+Bass/Foldback.vstpreset
+Bass/Gravel_Pit.vstpreset
+Bass/Gut_String.vstpreset
+Bass/Lorenz_Maw.vstpreset
+Bass/Massive.vstpreset
+Bass/Phase_Bass.vstpreset
+Bass/Reese.vstpreset
+Bass/Sub_Bass.vstpreset
+Bass/Swarm_Sub.vstpreset
+Bass/Sync_Fist.vstpreset
+Bass/Vocal_Bass.vstpreset
+Bass/Wobble.vstpreset
+Experimental/Benjolin_Drift.vstpreset
+Experimental/Chaos_Machine.vstpreset
+Experimental/Double_Fold.vstpreset
+Experimental/Dub_Chamber.vstpreset
+Experimental/FM_Grunge.vstpreset
+Experimental/Fission_Cloud.vstpreset
+Experimental/Folded_Scream.vstpreset
+Experimental/Frozen_Spectral.vstpreset
+Experimental/Glass_Automaton.vstpreset
+Experimental/Glossolalia.vstpreset
+Experimental/Grain_Reactor.vstpreset
+Experimental/Inharmonic_Bells.vstpreset
+Experimental/Living_Harmonics.vstpreset
+Experimental/Lorenz_Choir.vstpreset
+Experimental/Particle_Storm.vstpreset
+Experimental/Rusted_Circuit.vstpreset
+Experimental/Sinew.vstpreset
+Experimental/Tidal_Breath.vstpreset
+Experimental/Tidal_Lock.vstpreset
+Experimental/Vox_Automata.vstpreset
+Leads/Aurora_Bell.vstpreset
+Leads/Chaos_Siren.vstpreset
+Leads/Clangourous.vstpreset
+Leads/Comb_Razor.vstpreset
+Leads/Fifth_Column.vstpreset
+Leads/Foldbeast.vstpreset
+Leads/Grain_Storm.vstpreset
+Leads/Octave_Titan.vstpreset
+Leads/PD_Warp.vstpreset
+Leads/PWM_Sweep.vstpreset
+Leads/Particle_Beam.vstpreset
+Leads/Phase_Lead.vstpreset
+Leads/Regal_Fanfare.vstpreset
+Leads/Self_Osc_Ping.vstpreset
+Leads/Spectral_Slide.vstpreset
+Leads/Supersaw.vstpreset
+Leads/Sync_Screamer.vstpreset
+Leads/Tape_Drive.vstpreset
+Leads/Third_Voice.vstpreset
+Leads/Vox_Machina.vstpreset
+Modulation/Macro_Performer.vstpreset
+Modulation/Modulation_Maze.vstpreset
+Modulation/Velocity_Canvas.vstpreset
+Pads/Arctic_Frost.vstpreset
+Pads/Brass_Regiment.vstpreset
+Pads/Cathedral_Organ.vstpreset
+Pads/Choir.vstpreset
+Pads/Crystal_Choir.vstpreset
+Pads/Dark_Matter.vstpreset
+Pads/Deep_Cavern.vstpreset
+Pads/Dreamscape.vstpreset
+Pads/Formant_Sea.vstpreset
+Pads/Frozen_Time.vstpreset
+Pads/Glass_Shimmer.vstpreset
+Pads/Harmonic_Heaven.vstpreset
+Pads/Nebula_Rise.vstpreset
+Pads/Quantum_Field.vstpreset
+Pads/Solar_Flare.vstpreset
+Pads/Spectral_Drift.vstpreset
+Pads/Velvet_Strings.vstpreset
+Pads/Warm_Analog.vstpreset
+Pads/Warm_Tape.vstpreset
+Pads/Xenoform.vstpreset
+Rhythmic/Acid_Gate.vstpreset
+Rhythmic/Bounce_Lead.vstpreset
+Rhythmic/Chaos_Step.vstpreset
+Rhythmic/Choppy_Texture.vstpreset
+Rhythmic/Comb_Runner.vstpreset
+Rhythmic/Duck_Runner.vstpreset
+Rhythmic/Euclid_Pluck.vstpreset
+Rhythmic/Euclidean_Bells.vstpreset
+Rhythmic/Fold_Groove.vstpreset
+Rhythmic/Fractal_Grid.vstpreset
+Rhythmic/Gate_Ladder.vstpreset
+Rhythmic/Gate_Strings.vstpreset
+Rhythmic/Glitch_Step.vstpreset
+Rhythmic/Grain_Scatter.vstpreset
+Rhythmic/Granular_Cascade.vstpreset
+Rhythmic/Half_Time_Crush.vstpreset
+Rhythmic/Harmony_Gate.vstpreset
+Rhythmic/Noise_Tick.vstpreset
+Rhythmic/PWM_Strut.vstpreset
+Rhythmic/Phase_Pulse.vstpreset
+Rhythmic/Polymeter_Pulse.vstpreset
+Rhythmic/Ratchet_Bell.vstpreset
+Rhythmic/Ratchet_Fury.vstpreset
+Rhythmic/Ring_Pulse.vstpreset
+Rhythmic/Ring_Sequence.vstpreset
+Rhythmic/Rossler_Riot.vstpreset
+Rhythmic/Sidechain_Sync.vstpreset
+Rhythmic/Sidechain_Wash.vstpreset
+Rhythmic/Spectral_Chop.vstpreset
+Rhythmic/Spectral_Ratchet.vstpreset
+Rhythmic/Stutter_Bass.vstpreset
+Rhythmic/Sub_Pulse_Grid.vstpreset
+Rhythmic/Swing_Vox.vstpreset
+Rhythmic/Sync_Ratchet.vstpreset
+Rhythmic/Tape_Groove.vstpreset
+Rhythmic/Tape_Shuffle.vstpreset
+Rhythmic/Trance_Gate_Pad.vstpreset
+Rhythmic/Vapor_Arp.vstpreset
+Rhythmic/Vowel_Sequencer.vstpreset
+Rhythmic/Wobble_Gate.vstpreset
+Textures/Abyssal.vstpreset
+Textures/Attractor_Storm.vstpreset
+Textures/Binary_Rain.vstpreset
+Textures/Casio_Nebula.vstpreset
+Textures/Chaos_Wind.vstpreset
+Textures/Degauss_Drift.vstpreset
+Textures/Digital_Decay.vstpreset
+Textures/Ferric_Storm.vstpreset
+Textures/Grain_Destroy.vstpreset
+Textures/Granular_Fog.vstpreset
+Textures/Metal_Resonance.vstpreset
+Textures/Origami_Cloud.vstpreset
+Textures/Particle_Cloud.vstpreset
+Textures/Ping_Garden.vstpreset
+Textures/Rosin_Halo.vstpreset
+Textures/Shimmer_Verb.vstpreset
+Textures/Spectral_Ghost.vstpreset
+Textures/Spectral_Wash.vstpreset
+Textures/Vowel_Cloud.vstpreset
+Textures/Vowel_Ghost.vstpreset
+FILES
+for dir in "Arp Acid" "Arp Chords" "Arp Classic" "Arp Euclidean" "Arp Generative" "Arp Modulation" "Arp Performance" "Arp Polymetric" "Bass" "Experimental" "Leads" "Modulation" "Rhythmic"; do
+    rmdir "$PRESETS/$dir" 2>/dev/null
+done
+exit 0

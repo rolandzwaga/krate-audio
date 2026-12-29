@@ -5,11 +5,11 @@ All notable changes to Membrum will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.1.6] - 2026-12-29
 
 ### Fixed
 
-- **The installers hold Membrum's own 20 kits again** *(all platforms)* — The 1.1.5 installers and the Linux archive held the 54 factory presets of Innexus instead. Kits from an earlier version were not removed.
+- **The installers hold Membrum's own 20 kits again** *(all platforms)* — The 1.1.5 installers and the Linux archive held the 54 factory presets of Innexus instead. The Windows and macOS installers also remove the wrong presets that 1.1.5 installed; on Linux, delete them by hand from the folder you copied them to.
 
 ## [1.1.5] - 2026-12-28
 
