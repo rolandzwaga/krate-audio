@@ -186,41 +186,41 @@
       }
     },
     "Membrum": {
-      "version": "1.1.5",
+      "version": "1.1.6",
       "download_url": "https://krateaudio.com/membrum/",
       "release_notes": "",
-      "tag": "membrum/v1.1.5",
-      "pub_date": "2026-12-29T01:15:45Z",
+      "tag": "membrum/v1.1.6",
+      "pub_date": "2026-12-29T10:18:09Z",
       "channel": "stable",
-      "release_notes_url": "https://github.com/rolandzwaga/krate-audio/releases/tag/membrum/v1.1.5",
+      "release_notes_url": "https://github.com/rolandzwaga/krate-audio/releases/tag/membrum/v1.1.6",
       "description": "Synthesized Drum Machine",
-      "notes_markdown": "### Fixed\n\n- **With two editor windows open, the kit browser and the pad browser open in the window you clicked** *(shared editor)* — They always opened in the window that was opened last, and once either window was closed they no longer worked in the other one.\n- **With two editor windows open, both follow the sound and the settings** — The pad grid, the meters, the voice and CPU readouts, the preset names, the envelopes, the morph section and the controls that dim with the exciter, the body and the noise layer followed in the window that was opened last only.\n- **Closing one of two editor windows no longer freezes the other one** — The meters, the pad grid, the envelopes and the dimmed controls stood still in the window that stayed open.\n- **Expand opens the large filter envelope in the window you click** — With two editor windows open it always opened in the window that was opened first.\n- **A host that changes parameters from a background thread no longer touches the editor from there** — After you closed one of two editor windows, or while the editor was opening, such a change was drawn at once, outside the editor's own thread. It now waits for the next refresh of the editor.\n- **An editor window that you open shows the readouts at once** — The line that says a preset could not be loaded was missing in a window that opened while it was shown.\n- **Closing the editor in the middle of a drag ends the edit** *(shared editor)* — The host was never told that the change was over.\n- **Loading two kits in quick succession no longer clicks** — When the second kit arrived within about 6 ms of the first and had a different master volume, that volume was applied in one jump to the last of the old kit's fade-out.",
+      "notes_markdown": "### Fixed\n\n- **The installers hold Membrum's own 20 kits again** *(all platforms)* — The 1.1.5 installers and the Linux archive held the 54 factory presets of Innexus instead. The Windows and macOS installers also remove the wrong presets that 1.1.5 installed; on Linux, delete them by hand from the folder you copied them to.",
       "platforms": {
         "darwin-universal": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/membrum/v1.1.5/Membrum-1.1.5-macOS.pkg",
-          "size": 8067647,
-          "sha256": "6d6412c3eedf264fb3f659c1d17efc15743b174dac83344fe338a4ebdaa8aaec",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn9nU02wymkk4L8pWIddcakW8tpHPR9yRzyn0bLHi36LxnGF4hLrOw8ncbxhrzMjBU1UnIrpToCZa002hnVAEkQ8=\ntrusted comment: krate:1:Membrum:1.1.5:darwin-universal:Membrum-1.1.5-macOS.pkg\nHhV/LFE97bu7srV9UwH7E9yE1iXnLHEAe15CtLU+2O02o9EmlZyw5LvMF6z8ipUvMvOF837gF/Giq12soShFDw==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/membrum/v1.1.6/Membrum-1.1.6-macOS.pkg",
+          "size": 8093544,
+          "sha256": "64590873e5e1b2c973474bf8e60b4f0696cabdf71e1fb1bd9286b87ebcb8ef8f",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn1ClWnd+y4dINffG2u8HKjm0xCRfv2AkDc6iaKtg91CSYcr1boh6bK/CUhe67NNjvaqJRCT/DGr4zTIr7wO17Aw=\ntrusted comment: krate:1:Membrum:1.1.6:darwin-universal:Membrum-1.1.6-macOS.pkg\nJlVRm0MVP/f84+HMBB2SfpWGw+Kdosp+Fl1NdTltN07g3j8k3t0O5/QAP2aoY2VNEOjSqZ0rsfllEnaVGmyLBA==\n",
           "format": "pkg",
           "min_os": "26.5"
         },
         "linux-x86_64": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/membrum/v1.1.5/Membrum-1.1.5-Linux-x64.tar.gz",
-          "size": 1888550,
-          "sha256": "9b5d34332ff601a403ade0ad7d5dac09d63be79aa2ddb5457354e23999f5e49c",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn+oyFZ82OOKF5p2bY9e45dzTDrReYu6gwYfp5P4vxeAuUpyr455OLTIzGMPQYxf7zU/3lb4Ln6BFPtZ0qzsBvwo=\ntrusted comment: krate:1:Membrum:1.1.5:linux-x86_64:Membrum-1.1.5-Linux-x64.tar.gz\nSgIQh7RohIWQNybwIzMBCKIo+Apu+wNktkdUQPz3tVIJxNrkVcb1Qgb0wWp1GkQpmNFQMRcM/wNxKGVw9GHqCA==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/membrum/v1.1.6/Membrum-1.1.6-Linux-x64.tar.gz",
+          "size": 1915671,
+          "sha256": "1e5034f409a1db579d5b96e65f70b1638f661941b6ac6a1f87fe5f0144daccd9",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn0SPFb8KFlwx1kz2UN1p+Mu8DhJlxlSuV7h+sErv64Eq9Bo6iPucTQD4Y2n8w7Yz9UfkLJTg84BsAjps1WDzXQg=\ntrusted comment: krate:1:Membrum:1.1.6:linux-x86_64:Membrum-1.1.6-Linux-x64.tar.gz\nMOWwQ2xGqqfPS0srYJtbMGLGK/cFJKt+NUQfJZo5hPZFAI6/65fm3eQE2KPqUSBmEuFQZc1BIftrC/489glQDw==\n",
           "format": "tar.gz",
           "min_os": "2.38",
           "payload": {
-            "files": 71,
-            "sha256": "5e6eb2fddbc06461059a229bff8fa73f050e726a8c80f5672c3b50690e9d6762"
+            "files": 34,
+            "sha256": "3ffe4bdb6b3968461bc6be10fbd4edd3501ade06fa8a6438ffb31af469f19fa3"
           }
         },
         "windows-x86_64": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/membrum/v1.1.5/Membrum-1.1.5-Windows-x64.exe",
-          "size": 3858645,
-          "sha256": "bad3fbaf4f6f32065baff425d3a78b1b78d7fe9aa1d3b920069ce0f1d307fed3",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn/HEguO+SaHh1hwDQwLBCBCMY9qkNa3AjQNd6DgjXTwKFlz6L83WrrpaCg81b06dayCblEdK2gRX328QDBOdzAc=\ntrusted comment: krate:1:Membrum:1.1.5:windows-x86_64:Membrum-1.1.5-Windows-x64.exe\nwFBhh1iHDQZLQSdratXWWPJnmlrZVmPzHGOnGbvK8189jk68DfoTHtTYcW3ayrTF3rgGe9P8mcqSc6i5k4PJAg==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/membrum/v1.1.6/Membrum-1.1.6-Windows-x64.exe",
+          "size": 3874306,
+          "sha256": "11dbc8f6cf991c1995cabfe9253193daf8246983115d344b8e0d15dc6fdbed1e",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+TbrnxJLy15i3OnlKvGr0544wx6Xk1AprO2xxLmPTPZhXfD4Ztsn3OJR5Dz/E5j78opH6AW7pasTQhbNywRpmPOZ3AE=\ntrusted comment: krate:1:Membrum:1.1.6:windows-x86_64:Membrum-1.1.6-Windows-x64.exe\nmBV3aT3gmAi5YQ5HWkzngyK0NX7qgiQr8cWkp2LiTGa97B0XfVtowZbx5yrEG5/Gtju6K3NMjFHgWmBqJAvbBg==\n",
           "format": "inno-exe"
         }
       },
