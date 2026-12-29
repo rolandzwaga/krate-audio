@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The installers hold Seraphis' own factory presets again** *(all platforms)* — The 1.1.4 installers and the Linux archive held the 168 factory presets of Ruinae instead. The Windows and macOS installers also remove the wrong presets that 1.1.4 installed; on Linux, delete them by hand from the folder you copied them to.
 - **The Presets button opens the browser on the first click** — After the browser was closed with its own Close button, with Escape or by loading a preset, the next click did nothing and only the second one opened it.
 - **The drawer handle shows whether the drawer is open** — Clicking a tab opened the drawer but left the handle on "closed", so the handle pointed the wrong way from then on.
 - **The editor shows the slot you are editing after you close and reopen it** — The slot buttons and the cloud went back to slot A while your edits still went to the slot selected before.

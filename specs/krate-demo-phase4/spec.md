@@ -682,7 +682,8 @@ External facts used (each read 2026-12-17):
   DS10.
 - **FR-084.** *(Changed by the user on 2026-12-28: the workflow starts only for what its jobs read, build or run, so not for a plugin without the
   Presentation API; the v0-remnant scan and the plugin-name check over every plugin also run in `ci.yml`, job `generated-artifacts`, and in the
-  commit gate. The rest of this item is the state before.)* Its path filters (for `push` and `pull_request` alike) are `apps/krate-demo/**`,
+  commit gate. Changed again on 2026-12-29: a plugin's `installers/`, `docs/`, `images/`, `CHANGELOG.md` and `version.json` start neither job, and the
+  pull request label `ci:no-build` skips both, as in `ci.yml`. The rest of this item is the state before.)* Its path filters (for `push` and `pull_request` alike) are `apps/krate-demo/**`,
   `.github/workflows/demo-ci.yml`, `plugins/**`, `tests/**`, `tools/**`, `specs/krate-demo/contracts/**` and
   `specs/ai_vst_demo_production_system_plan.md`. They cover every file a step reads: the orchestrator package; the
   two lints and the mirror lint (`tools/`); the plugin-name check's plugin list (`plugins/`, FR-066); and the

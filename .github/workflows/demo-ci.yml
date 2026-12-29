@@ -19,6 +19,9 @@ on:
       - 'plugins/shared/**'
       - 'plugins/profundum/**'
       - 'plugins/seraphis/**'
+      - '!plugins/*/installers/**'
+      - '!plugins/*/docs/**'
+      - '!plugins/*/images/**'
       - 'dsp/**'
       - 'tests/**'
       - 'extern/**'
@@ -42,6 +45,9 @@ on:
       - 'plugins/shared/**'
       - 'plugins/profundum/**'
       - 'plugins/seraphis/**'
+      - '!plugins/*/installers/**'
+      - '!plugins/*/docs/**'
+      - '!plugins/*/images/**'
       - 'dsp/**'
       - 'tests/**'
       - 'extern/**'
@@ -66,8 +72,11 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Which of the two jobs has anything to test. A file that lies directly in a plugin's folder (CHANGELOG.md, version.json,
-  # MANUAL.md), apart from its CMakeLists.txt, is no reason for the native job; the app's tests read some of them.
+  # Which of the two jobs has anything to test. The lists name the plugin folders the jobs read: installers/, docs/ and
+  # images/ are in neither. A file that lies directly in a plugin's folder (CHANGELOG.md, version.json, MANUAL.md), apart
+  # from its CMakeLists.txt, is no reason for the native job, and only MANUAL.md is one for the app job.
+  # The label ci:no-build on a pull request starts neither job, as in ci.yml, and is refused when the pull request
+  # changes code that these jobs test. It has to be on the pull request when the run starts.
   changes:
     name: changes
     runs-on: ubuntu-latest  # runner-pin-ok: reads the list of changed files, builds and tests nothing
@@ -75,8 +84,8 @@ jobs:
       contents: read
       pull-requests: read  # paths-filter reads a pull request's file list
     outputs:
-      app: ${{ steps.filter.outputs.app }}
-      native: ${{ steps.filter.outputs.native }}
+      app: ${{ steps.set-outputs.outputs.app }}
+      native: ${{ steps.set-outputs.outputs.native }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -88,14 +97,17 @@ jobs:
         id: filter
         with:
           filters: |
+            code:
+              - '**/*.{c,cc,cpp,h,hpp,mm}'
+              - 'apps/krate-demo/**/*.{ts,tsx,js,mjs,cjs}'
             app:
               - 'apps/krate-demo/**'
               - 'specs/krate-demo/contracts/**'
               - '.github/workflows/demo-ci.yml'
               - 'specs/ai_vst_demo_production_system_plan.md'
               - 'plugins/shared/src/presentation/**'
-              - 'plugins/profundum/**'
-              - 'plugins/seraphis/**'
+              - 'plugins/{profundum,seraphis}/MANUAL.md'
+              - 'plugins/{profundum,seraphis}/{src,resources,tests,demo}/**'
               - 'CMakeLists.txt'
               - 'tools/lint-demo-no-ai.js'
               - 'tools/lint-demo-plugin-names.js'
@@ -105,7 +117,7 @@ jobs:
               - 'specs/krate-demo/contracts/**'
               - '.github/workflows/demo-ci.yml'
               - 'plugins/{shared,profundum,seraphis}/CMakeLists.txt'
-              - 'plugins/{shared,profundum,seraphis}/*/**/*'
+              - 'plugins/{shared,profundum,seraphis}/{src,resources,tests,demo}/**'
               - 'dsp/**'
               - 'tests/**'
               - 'extern/**'
@@ -113,6 +125,26 @@ jobs:
               - 'CMakeLists.txt'
               - 'CMakePresets.json'
               - 'tools/{ci-test-shard,run-gate,affected-tests,test-crash-dumps,check-build-warnings,check-presentation-absent}.js'
+
+      - name: Set outputs
+        id: set-outputs
+        env:
+          APP: ${{ steps.filter.outputs.app }}
+          NATIVE: ${{ steps.filter.outputs.native }}
+          CODE: ${{ steps.filter.outputs.code }}
+          NO_BUILD: ${{ github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'ci:no-build') }}
+        run: |
+          set -euo pipefail
+          if [ "$NO_BUILD" = "true" ]; then
+            if [ "$CODE" = "true" ]; then
+              echo "::error title=changes::The ci:no-build label skips every test, but this pull request changes C++ or app code. Remove the label."
+              exit 1
+            fi
+            APP=false; NATIVE=false
+          fi
+          echo "app=$APP" >> "$GITHUB_OUTPUT"
+          echo "native=$NATIVE" >> "$GITHUB_OUTPUT"
+          echo "::notice title=changes::app=${APP:-by hand} native=${NATIVE:-by hand} ci:no-build=$NO_BUILD"
 
   orchestrator-windows:
     name: orchestrator-windows

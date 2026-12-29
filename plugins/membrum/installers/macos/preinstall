@@ -1,0 +1,67 @@
+#!/bin/sh
+# Membrum 1.1.5 was published with Innexus's 54 factory presets instead of its own. A pkg only adds and overwrites
+# files, so without this an upgrade keeps them. Exact file names only. Run by the installer as root.
+# Mirrors [InstallDelete] in ../windows/setup.iss.
+PRESETS="/Library/Application Support/Krate Audio/Membrum/Kits"
+while IFS= read -r file; do
+    rm -f "$PRESETS/$file"
+done <<'FILES'
+Brass and Winds/Brass_Section.vstpreset
+Brass and Winds/Breathy_Flute.vstpreset
+Brass and Winds/Clarinet_Reed.vstpreset
+Brass and Winds/Didgeridoo.vstpreset
+Brass and Winds/Flute_Breath.vstpreset
+Brass and Winds/Horn_Swell.vstpreset
+Brass and Winds/Reed_Buzz.vstpreset
+Brass and Winds/Woodwind_Choir.vstpreset
+Drums and Perc/Cymbal_Wash.vstpreset
+Drums and Perc/Gamelan_Gong.vstpreset
+Drums and Perc/Metallic_Ring.vstpreset
+Drums and Perc/Noise_Burst.vstpreset
+Drums and Perc/Struck_Metal.vstpreset
+Drums and Perc/Tonal_Percussion.vstpreset
+Drums and Perc/Tuned_Drum.vstpreset
+Drums and Perc/Wood_Block.vstpreset
+Found Sound/Alien_Transmission.vstpreset
+Found Sound/Bowed_Glass.vstpreset
+Found Sound/Chaos_Machine.vstpreset
+Found Sound/Field_Recording.vstpreset
+Found Sound/Glass_Resonance.vstpreset
+Found Sound/Industrial_Reson.vstpreset
+Found Sound/Object_Study.vstpreset
+Keys/Electric_Piano.vstpreset
+Keys/Glass_Bells.vstpreset
+Keys/Hollow_Organ.vstpreset
+Keys/Mallet_Bright.vstpreset
+Keys/Music_Box.vstpreset
+Keys/Organ_Sustain.vstpreset
+Keys/Piano_Attack.vstpreset
+Keys/Struck_Marimba.vstpreset
+Pads and Drones/Ambient_Wash.vstpreset
+Pads and Drones/Bowed_Ambient.vstpreset
+Pads and Drones/Crystalline_Bed.vstpreset
+Pads and Drones/Drone_Engine.vstpreset
+Pads and Drones/Evolving_Texture.vstpreset
+Pads and Drones/Feedback_Drone.vstpreset
+Pads and Drones/Frozen_Cathedral.vstpreset
+Pads and Drones/Frozen_Pad.vstpreset
+Strings/Bowed_Cello.vstpreset
+Strings/Bowed_Sustain.vstpreset
+Strings/Cello_Warmth.vstpreset
+Strings/Guitar_Harmonics.vstpreset
+Strings/Piano_Harmonics.vstpreset
+Strings/Plucked_Decay.vstpreset
+Strings/Plucked_Guitar.vstpreset
+Strings/Sitar_Drone.vstpreset
+Strings/String_Ensemble.vstpreset
+Voice/Choir_Sustain.vstpreset
+Voice/Ethereal_Soprano.vstpreset
+Voice/Formant_Shimmer.vstpreset
+Voice/Speech_Texture.vstpreset
+Voice/Vocal_Drone.vstpreset
+Voice/Vocal_Freeze.vstpreset
+FILES
+for dir in "Brass and Winds" "Drums and Perc" "Found Sound" "Keys" "Pads and Drones" "Strings" "Voice"; do
+    rmdir "$PRESETS/$dir" 2>/dev/null
+done
+exit 0

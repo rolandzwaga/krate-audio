@@ -198,7 +198,7 @@ jobs:
       - name: Upload Presets
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: factory-presets
+          name: factory-presets-${{ inputs.plugin }}
           path: generated-presets/
           if-no-files-found: error
 
@@ -224,9 +224,12 @@ jobs:
       - name: Download Factory Presets
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: factory-presets
+          name: factory-presets-${{ inputs.plugin }}
           path: presets
           github-token: ${{ github.token }}
+
+      - name: Presets belong to this plugin
+        run: node tools/check-preset-owner.js "${{ needs.version.outputs.plugin }}" presets
 
       - name: List Downloaded Artifacts
         run: |
@@ -262,7 +265,7 @@ jobs:
       - name: Upload Installer
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: windows-installer
+          name: windows-installer-${{ inputs.plugin }}
           path: plugins/${{ needs.version.outputs.plugin }}/installers/windows/${{ needs.version.outputs.plugin_name }}-${{ needs.version.outputs.version }}-Windows-x64.exe
           if-no-files-found: error
 
@@ -288,9 +291,12 @@ jobs:
       - name: Download Factory Presets
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: factory-presets
+          name: factory-presets-${{ inputs.plugin }}
           path: presets
           github-token: ${{ github.token }}
+
+      - name: Presets belong to this plugin
+        run: node tools/check-preset-owner.js "${{ needs.version.outputs.plugin }}" presets
 
       - name: List Downloaded Artifacts
         run: |
@@ -378,14 +384,14 @@ jobs:
       - name: Upload macOS facts
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: macos-facts
+          name: macos-facts-${{ inputs.plugin }}
           path: darwin-facts.json
           if-no-files-found: error
 
       - name: Upload Installer
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: macos-installer
+          name: macos-installer-${{ inputs.plugin }}
           path: ${{ needs.version.outputs.plugin_name }}-${{ needs.version.outputs.version }}-macOS.pkg
           if-no-files-found: error
 
@@ -436,9 +442,12 @@ jobs:
       - name: Download Factory Presets
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: factory-presets
+          name: factory-presets-${{ inputs.plugin }}
           path: presets
           github-token: ${{ github.token }}
+
+      - name: Presets belong to this plugin
+        run: node tools/check-preset-owner.js "${{ needs.version.outputs.plugin }}" presets
 
       - name: List Downloaded Artifacts
         run: |
@@ -499,14 +508,14 @@ jobs:
       - name: Upload Linux facts
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: linux-facts
+          name: linux-facts-${{ inputs.plugin }}
           path: linux-facts.json
           if-no-files-found: error
 
       - name: Upload Archive
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: linux-archive
+          name: linux-archive-${{ inputs.plugin }}
           path: ${{ needs.version.outputs.plugin_name }}-${{ needs.version.outputs.version }}-Linux-x64.tar.gz
           if-no-files-found: error
 
@@ -532,19 +541,19 @@ jobs:
       - name: Download Windows Installer
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: windows-installer
+          name: windows-installer-${{ inputs.plugin }}
           path: installers
 
       - name: Download macOS Installer
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: macos-installer
+          name: macos-installer-${{ inputs.plugin }}
           path: installers
 
       - name: Download Linux Archive
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: linux-archive
+          name: linux-archive-${{ inputs.plugin }}
           path: installers
 
       - name: List Installers
@@ -629,13 +638,13 @@ jobs:
       - name: Download macOS facts
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: macos-facts
+          name: macos-facts-${{ inputs.plugin }}
           path: facts
 
       - name: Download Linux facts
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: linux-facts
+          name: linux-facts-${{ inputs.plugin }}
           path: facts
 
       - name: Setup Node (signing)
@@ -678,6 +687,7 @@ jobs:
             --assets installers --darwin-facts facts/darwin-facts.json > "$RUNNER_TEMP/comments.tsv"
           test "$(wc -l < "$RUNNER_TEMP/comments.tsv")" -eq 3
           while IFS=$'\t' read -r asset comment; do
+            test -f "installers/${asset}" || { echo "::error::installers/${asset} is missing; installers/ holds: $(ls installers | tr '\n' ' ')"; exit 1; }
             rsign sign -W -s "$RUNNER_TEMP/krate.key" -t "$comment" -x "installers/${asset}.minisig" "installers/${asset}" < /dev/null
           done < "$RUNNER_TEMP/comments.tsv"
 
@@ -752,7 +762,7 @@ jobs:
         if: ${{ inputs.dry_run }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: release-dry-run
+          name: release-dry-run-${{ inputs.plugin }}
           path: ${{ runner.temp }}/release-dry-run
           if-no-files-found: error
 
