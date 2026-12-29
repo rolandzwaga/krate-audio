@@ -2,29 +2,29 @@
   "schema_version": 2,
   "plugins": {
     "Disrumpo": {
-      "version": "1.2.4",
+      "version": "1.2.5",
       "download_url": "https://krateaudio.com/disrumpo/",
       "release_notes": "",
-      "tag": "disrumpo/v1.2.4",
-      "pub_date": "2026-12-20T01:08:11Z",
+      "tag": "disrumpo/v1.2.5",
+      "pub_date": "2026-12-29T00:01:10Z",
       "channel": "stable",
-      "release_notes_url": "https://github.com/rolandzwaga/krate-audio/releases/tag/disrumpo/v1.2.4",
+      "release_notes_url": "https://github.com/rolandzwaga/krate-audio/releases/tag/disrumpo/v1.2.5",
       "description": "Multiband Morphing Distortion",
-      "notes_markdown": "### Fixed\n\n- **The Audio Unit opens on macOS** *(macOS installer)* — The Audio Unit installed by the macOS installer could not be opened: auval reported \"OpenAComponent: result: 4\" and hosts such as Logic Pro could not load it (user report). The installer shipped the plugin binaries without their execute permission, and the Audio Unit's code signature no longer matched its contents. The installer now ships the plugin exactly as built, and every release opens the installed Audio Unit with auval before it is published. The VST3 was not affected.",
+      "notes_markdown": "### Fixed\n\n- **Dragging a crossover in the spectrum with two editor windows open no longer crashes** — The first window used something the second one had already freed, and closing either window did the same to the other.\n- **Pressing a key with two editor windows open no longer crashes** — The first window used the keyboard handler that the second one had already freed. Closing one window also no longer switches off the keyboard shortcuts of the other.\n- **With two editor windows open, the preset browser and the save dialog open in the window you clicked** *(shared editor)* — They always opened in the window that was opened last, and once either window was closed they no longer worked in the other one.\n- **Closing one of two editor windows no longer freezes the other** — The level meters, the modulation rings, the spectrum and the sweep indicator of the window that stayed open stood still.\n- **Two editor windows of one Disrumpo both follow the sound and the controls** — Bands, detail panels, spectrum, sweep, meters and the modulation panel moved only in the window that was opened last.\n- **Opening a second editor window no longer drops a level or a clip light** — Levels that had arrived but were not shown yet were thrown away.\n- **Opening and closing the editor many times no longer slows it down** — Every opening left helpers behind that kept reacting to each parameter change.\n- **The morph pad shows the type of each node when it changes** — The colours of the nodes stayed as they were when the editor opened.\n- **The morph pad marks the selected node** — The ring around a node followed a click on the pad, but not the node selector, a preset or automation, and was missing when the editor opened.\n- **Choosing an entry in the menus of Bitwise Mangler, Temporal, Ring Saturation and Fractal is one step for the host** — One choice arrived as two separate edits.\n- **Closing the editor in the middle of a drag ends the edit** *(shared editor)* — The host was never told that the change was over. This also holds for the morph pad.",
       "platforms": {
         "darwin-universal": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/disrumpo/v1.2.4/Disrumpo-1.2.4-macOS.pkg",
-          "size": 8620899,
-          "sha256": "90a038701deaa1590a98f644fa47f2045024ea90a1dddaa61fcb4cd7925e8072",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn94Nb/kcNYQCAP/zWJQ0EGtjEpF1h5AHwfYfGBW/KH1wXgyLn4JSIQznYdNTsGUNaei4N2fcaO6ONDmgQC7j4gU=\ntrusted comment: krate:1:Disrumpo:1.2.4:darwin-universal:Disrumpo-1.2.4-macOS.pkg\n2YOkABGvgV3oRW6B039TrTQqRBaLdKaylZx5LXQVJWJ1R25uvQ0r4z669ro2vzqaIyIFfxzQiiK/yXVFlaYiCA==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/disrumpo/v1.2.5/Disrumpo-1.2.5-macOS.pkg",
+          "size": 8675238,
+          "sha256": "d01507afdc782005818064bb6e806a7d9b7561739752b833edef557e8e52bfd6",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn5B7Jbcr9xndYb4pB80Pn3X62mPC/wZruDUvTwleRWe9D8TWAKFDkojqp0NDU4dL2BGerBtWh6gnt4/n5qSNUgU=\ntrusted comment: krate:1:Disrumpo:1.2.5:darwin-universal:Disrumpo-1.2.5-macOS.pkg\n8D1qEflFX/PyjLbhJ3JM1pe6Y7W1Ro8TnO970JHpuIuA9QIrY6Y9ac2wRbnXSd+k9tWkyOora3Tx/a61Ek9cBg==\n",
           "format": "pkg",
           "min_os": "26.5"
         },
         "linux-x86_64": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/disrumpo/v1.2.4/Disrumpo-1.2.4-Linux-x64.tar.gz",
-          "size": 1884653,
-          "sha256": "d8eb4f04c47b210136daf174d79459ed65d1a652023e8e2ec5184141794c1816",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrnw3I6zHlcCVrGa1A9gCzIMSKrGNDTb9YHVrJxwJrOPhFLfaDeEI0DIkfWjXvl/aeJDMpiIw2Bg0+xbVVxJj/Mgk=\ntrusted comment: krate:1:Disrumpo:1.2.4:linux-x86_64:Disrumpo-1.2.4-Linux-x64.tar.gz\nTvKJVQjgVLftNMIi4gXQ2G5Nwz68wsLQjNkeJidiP2ICgJpdLMzEp0XXOoqx7RllpseaLfZvVNpf+/aooL6oBQ==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/disrumpo/v1.2.5/Disrumpo-1.2.5-Linux-x64.tar.gz",
+          "size": 1894740,
+          "sha256": "41bf62d92a2ce2b3ddb488fee7a628187f358037c55998ba5f52e0e7df87e636",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+TbrnxD62xO5KVbuNCuLvJg5KoGbRpRMs5Fim5L4bj/jX/Y4OBxblsJaxqRwWeYZJO36eL+ohAeG7U4aDSfL2tyvxAM=\ntrusted comment: krate:1:Disrumpo:1.2.5:linux-x86_64:Disrumpo-1.2.5-Linux-x64.tar.gz\n9lmg6VoEREZ+vasLUjyLCG6FtIaJ3hQqhnDC06q67TL4IjmP+V9miMHBd41Sv4luYhHxb/Qper9aVCBhH7JIDA==\n",
           "format": "tar.gz",
           "min_os": "2.38",
           "payload": {
@@ -33,10 +33,10 @@
           }
         },
         "windows-x86_64": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/disrumpo/v1.2.4/Disrumpo-1.2.4-Windows-x64.exe",
-          "size": 3866554,
-          "sha256": "520104b1b7b67e72f924f8386d0e977d60653948103fcf92c8843ccc3274555a",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn+zG9gZMFzCV7Y8RgJR7yKCDQubhTGNcLePMct3zx6O9Hn8vb1QgxV9Z3c6XInRjH4MX5WiJ0SwaRKFKS+RvhAA=\ntrusted comment: krate:1:Disrumpo:1.2.4:windows-x86_64:Disrumpo-1.2.4-Windows-x64.exe\nC2Lo7QrDCm9bh4HEFZfRUzVDXS1JMlObn/7ALCpm5hxzwkUWubftAFTxs9eENvdjAsbJ/AQBzXcgI9wR5mMJBA==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/disrumpo/v1.2.5/Disrumpo-1.2.5-Windows-x64.exe",
+          "size": 3880641,
+          "sha256": "0b2c6abdf27b9bed803b68d5ddaad70964794e4ea62d5773d6ddd8682c34e601",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn5ay3epfKuzLw5b2I6iojnEGOvQNGPGsjGpg6sOBdeJnXu4ZUb6e1C+yARs+0Vv6zPqULouVFLhwvJm2u7Sj6w8=\ntrusted comment: krate:1:Disrumpo:1.2.5:windows-x86_64:Disrumpo-1.2.5-Windows-x64.exe\nKROQRwhv65jSBoLCNKwX8t+sHL6njyj/UTQbaVjoUtEBgmGtC15BmVrnzR7zVw+rIFdizdu0mCpxIskMHgvsAA==\n",
           "format": "inno-exe"
         }
       },
