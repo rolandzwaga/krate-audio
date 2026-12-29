@@ -103,11 +103,11 @@ function readCi(text) {
 
 /// CI's selection for the changed paths: { areas, targets, bundles }.
 function planFor(changed, ci) {
-    // As ci.yml's detect-changes: a plugin's version.json and CHANGELOG.md alone do not mark it changed.
+    // As ci.yml's detect-changes: a plugin's version.json, CHANGELOG.md and installers/ alone do not mark it changed.
     const isPlugin = (area) => ci.plugins.some((p) => p.key === area);
-    const bumpOnly = (p) => /^plugins\/[^/]+\/(version\.json|CHANGELOG\.md)$/.test(p);
+    const releaseOnly = (p) => /^plugins\/[^/]+\/(version\.json|CHANGELOG\.md|installers\/.*)$/.test(p);
     const hit = (area) => (ci.filters[area] || []).some((re) =>
-        changed.some((p) => re.test(p) && !(isPlugin(area) && bumpOnly(p))));
+        changed.some((p) => re.test(p) && !(isPlugin(area) && releaseOnly(p))));
     const areas = Object.keys(ci.filters).filter(hit);
     const on = (a) => areas.includes(a);
     const wide = on('dsp') || on('shared') || on('infra');
@@ -243,7 +243,8 @@ function selfTest() {
         ['Iterum', 'plugin_tests', 'approval_tests', 'validator']);
     check('docs only', planFor(['README.md', 'specs/x/plan.md', '.github/workflows/site.yml'], ci),
         { areas: [], targets: [], bundles: [] });
-    check('version bump only', planFor(['plugins/gradus/version.json', 'plugins/vorago/CHANGELOG.md'], ci),
+    check('version bump and installers only', planFor(['plugins/gradus/version.json', 'plugins/vorago/CHANGELOG.md',
+        'plugins/membrum/installers/windows/setup.iss'], ci),
         { areas: [], targets: [], bundles: [] });
     check('version bump beside a plugin change', planFor(['plugins/gradus/version.json', 'plugins/vorago/src/a.cpp'], ci),
         { areas: ['vorago'], targets: ['Vorago', 'vorago_tests', 'validator'], bundles: ['Vorago'] });

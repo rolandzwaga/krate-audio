@@ -210,9 +210,10 @@ jobs:
             echo "shared=${{ steps.filter.outputs.shared }}" >> $GITHUB_OUTPUT
             ANYTHING=false
             for p in iterum disrumpo ruinae innexus gradus membrum seraphis vorago profundum; do
-              # Changed = at least one changed file of plugins/<p>/ other than version.json and CHANGELOG.md.
+              # Changed = at least one changed file of plugins/<p>/ other than version.json, CHANGELOG.md and
+              # installers/ (only release.yml reads those).
               changed=$(jq -r --arg k "${p}_files" '(.[$k] // "[]") | fromjson
-                | map(select(test("^plugins/[^/]+/(version\\.json|CHANGELOG\\.md)$") | not)) | length > 0' <<< "$FILTER")
+                | map(select(test("^plugins/[^/]+/(version\\.json|CHANGELOG\\.md|installers/.*)$") | not)) | length > 0' <<< "$FILTER")
               echo "$p=$changed" >> $GITHUB_OUTPUT
               if [ "$changed" = "true" ]; then ANYTHING=true; fi
             done
