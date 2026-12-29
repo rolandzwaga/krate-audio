@@ -325,41 +325,41 @@
       }
     },
     "Seraphis": {
-      "version": "1.1.4",
+      "version": "1.1.5",
       "download_url": "https://krateaudio.com/seraphis/",
       "release_notes": "",
-      "tag": "seraphis/v1.1.4",
-      "pub_date": "2026-12-20T03:33:16Z",
+      "tag": "seraphis/v1.1.5",
+      "pub_date": "2026-12-29T11:01:53Z",
       "channel": "stable",
-      "release_notes_url": "https://github.com/rolandzwaga/krate-audio/releases/tag/seraphis/v1.1.4",
+      "release_notes_url": "https://github.com/rolandzwaga/krate-audio/releases/tag/seraphis/v1.1.5",
       "description": "Spectral Organism Synthesizer",
-      "notes_markdown": "### Fixed\n\n- **The Audio Unit opens on macOS** *(macOS installer)* — The Audio Unit installed by the macOS installer could not be opened: auval reported \"OpenAComponent: result: 4\" and hosts such as Logic Pro could not load it (user report). The installer shipped the plugin binaries without their execute permission, and the Audio Unit's code signature no longer matched its contents. The installer now ships the plugin exactly as built, and every release opens the installed Audio Unit with auval before it is published. The VST3 was not affected.",
+      "notes_markdown": "### Changed\n\n- **Each editor window keeps its own morph slot** — With two windows of one Seraphis open, picking a slot in one of them no longer changes the slot of the other, and Blend, Tilt and drags in the cloud edit the slot that their own window shows. A window that opens later starts on the slot picked last.\n\n### Fixed\n\n- **The installers hold Seraphis' own factory presets again** *(all platforms)* — The 1.1.4 installers and the Linux archive held the 168 factory presets of Ruinae instead. The Windows and macOS installers also remove the wrong presets that 1.1.4 installed; on Linux, delete them by hand from the folder you copied them to.\n- **The Presets button opens the browser on the first click** — After the browser was closed with its own Close button, with Escape or by loading a preset, the next click did nothing and only the second one opened it.\n- **The drawer handle shows whether the drawer is open** — Clicking a tab opened the drawer but left the handle on \"closed\", so the handle pointed the wrong way from then on.\n- **The editor shows the slot you are editing after you close and reopen it** — The slot buttons and the cloud went back to slot A while your edits still went to the slot selected before.\n- **The host receives each knob or slider move once** — Every mouse move was sent to the host twice, which could write double points into recorded automation.\n- **Two editor windows of one Seraphis work independently** — The drawer handle, the tabs, the Edit switch and the Presets button of the first window acted on the second one, and closing either window made them stop working in the other.\n- **Closing the editor in the middle of a drag ends the edit** *(shared editor)* — The host was never told that the change was over.",
       "platforms": {
         "darwin-universal": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/seraphis/v1.1.4/Seraphis-1.1.4-macOS.pkg",
-          "size": 7754097,
-          "sha256": "2df06a2942aef9c58009d6eaf2afa2cfcf7b0fddbc9c6dce4e288e56591fa0a6",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrny+7K3cSC96BJ6H4M1WgLAeMdV8zMqRZ+hU5FGBz8+tc9J1nmOMsdBAd4xfbeP+/TL5q4NRa9W2dnwA53fIYTwE=\ntrusted comment: krate:1:Seraphis:1.1.4:darwin-universal:Seraphis-1.1.4-macOS.pkg\nV7jI31p3X30HNzSIW84FmOSZ5B59pVxqdFVWyCpQ7nP9ZImE/0lY7aTpSV4E91CNCmNtDgeAkYs0bW5+aGRuAA==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/seraphis/v1.1.5/Seraphis-1.1.5-macOS.pkg",
+          "size": 7779633,
+          "sha256": "d74c17072e5ea80b7728cbef3322d18fb9ee6d73303dc8fd0943e1978c7d0b85",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn2Sy1glSCB8L4gg6kYs8UCTuM4w/9A2bEw3KBQoUcZ1bm57UcyZ79KKcZFFt2xJZNJsSTbEASPDBuHmXrK7bBAY=\ntrusted comment: krate:1:Seraphis:1.1.5:darwin-universal:Seraphis-1.1.5-macOS.pkg\niF99wTTTGA1VKal+5aAT55vd2DuiLJp0NPjU/7Gx1vuh9aXLmEtIxGw+9f4h1IpneAyrK4yKgKygMe09AJcICA==\n",
           "format": "pkg",
           "min_os": "26.5"
         },
         "linux-x86_64": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/seraphis/v1.1.4/Seraphis-1.1.4-Linux-x64.tar.gz",
-          "size": 1849627,
-          "sha256": "629bdf782a6e97bffb5159418e5c418bc812ec8bc941af6afe8f72407e1d2097",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn+Izj8Dx37c06+7/cKj1itwoPFS7kK+9GluHgH3QgjsrJdauPg3W4hL2zVaVnjQYlUL8X7rS5dxiHYiWQCgmNgQ=\ntrusted comment: krate:1:Seraphis:1.1.4:linux-x86_64:Seraphis-1.1.4-Linux-x64.tar.gz\n5gqXTurwFzn2WH7aZ+xFO1K9PXFyXipyR3j5Zzvbq5Po7eRJxpWd5SehswiNXeTAg3wbJNDQGrWVRgUjmUrjDQ==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/seraphis/v1.1.5/Seraphis-1.1.5-Linux-x64.tar.gz",
+          "size": 1836829,
+          "sha256": "7de448385d7624eee46b2dd636dc1cc622a571aa229fd7d01aa67fbaf611f0cb",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn0UVc5PK5YuPfQQQxmQPauYqACqW4q98X9+7doTJp+O/h0qVNvA1QaFe9hkoCvAbYTSwthBW9iYl27Dv4r9R/AM=\ntrusted comment: krate:1:Seraphis:1.1.5:linux-x86_64:Seraphis-1.1.5-Linux-x64.tar.gz\njjKOgJzqJaNpYBz35sphnUyV5IVFIX1mGf1YTmN6QAtEmLXLd0zfr3TqTRS01cEhGtsKjZrcX775Xz5RM/FvAw==\n",
           "format": "tar.gz",
           "min_os": "2.38",
           "payload": {
-            "files": 193,
-            "sha256": "11645a52a788ec5b03bb8df43dffee0c407d0402ce98d20cf6274b953f4801c4"
+            "files": 59,
+            "sha256": "c4aa8186878eea3d67ee776378b2b78a864eb8f766bd55986d578142ba44553a"
           }
         },
         "windows-x86_64": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/seraphis/v1.1.4/Seraphis-1.1.4-Windows-x64.exe",
-          "size": 3864400,
-          "sha256": "aaa8adf95c4b37ca2a39f9e5459b879e9c40695ef295cb23cd97aeaa271d48e3",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn5e6PxX56betAdGx1aqP1t1lgXAqAtvFpU89ukF01aYE28mCoDz8Lehm0GrFoeTCCI9Q3Uzh5EV/nT6f5w6n4Q0=\ntrusted comment: krate:1:Seraphis:1.1.4:windows-x86_64:Seraphis-1.1.4-Windows-x64.exe\nZEFNXcHL2QIQcVSJ2xjMwu8xMTcbycvRn9zWA5ZxOJZ1w4xwcHnsrxKtQCYbz1KUh9f+8/dTqowJY+ROV5OZDw==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/seraphis/v1.1.5/Seraphis-1.1.5-Windows-x64.exe",
+          "size": 3861939,
+          "sha256": "566f07bd3e8a15fcd70e4a4ab87aeb73134b922e9d427a545ff0e8d4e33c3f36",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn9dI8JinOBilDby0uVI2HhNrMMb9TQhTEDr3p+qDe1Yk1nEaYR1Y1sNkafkuVh47JIguBNRMFQMxGGKIe9Ef4Ag=\ntrusted comment: krate:1:Seraphis:1.1.5:windows-x86_64:Seraphis-1.1.5-Windows-x64.exe\nJ7wTGtgNc6cWOCKXgFQoN4yE44xEOPVSmVoJBqvPRTS0aQRM/g1nVanfHQJFe/jqA87I+mO1WPnYDutE0rEmBw==\n",
           "format": "inno-exe"
         }
       },
