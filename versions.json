@@ -140,29 +140,29 @@
       }
     },
     "Iterum": {
-      "version": "1.2.4",
+      "version": "1.2.5",
       "download_url": "https://krateaudio.com/iterum/",
       "release_notes": "",
-      "tag": "iterum/v1.2.4",
-      "pub_date": "2026-12-20T01:57:39Z",
+      "tag": "iterum/v1.2.5",
+      "pub_date": "2026-12-29T09:38:19Z",
       "channel": "stable",
-      "release_notes_url": "https://github.com/rolandzwaga/krate-audio/releases/tag/iterum/v1.2.4",
+      "release_notes_url": "https://github.com/rolandzwaga/krate-audio/releases/tag/iterum/v1.2.5",
       "description": "Multi-Mode Delay",
-      "notes_markdown": "### Fixed\n\n- **The Audio Unit opens on macOS** *(macOS installer)* — The Audio Unit installed by the macOS installer could not be opened: auval reported \"OpenAComponent: result: 4\" and hosts such as Logic Pro could not load it (user report). The installer shipped the plugin binaries without their execute permission, and the Audio Unit's code signature no longer matched its contents. The installer now ships the plugin exactly as built, and every release opens the installed Audio Unit with auval before it is published. The VST3 was not affected.",
+      "notes_markdown": "### Fixed\n\n- **With two editor windows open, the preset browser and the save dialog open in the window you clicked** *(shared editor)* — They always opened in the window that was opened last, and once either window was closed they no longer worked in the other one.\n- **With two editor windows open, the controls that belong to a setting show and hide in both** — Digital's Age, the MultiTap pattern controls and Freeze's pattern groups followed their setting only in the window that was opened last, and the MultiTap tap editor of the other window kept its old taps.\n- **Closing one of two editor windows no longer freezes the other** — Whichever window was closed, the one that stayed open no longer showed and hid those controls, and its tap editor no longer followed the pattern.\n- **MultiTap's Reset works in the window you click** — With two editor windows open it worked through the tap editor of the window that was opened last, and once either window was closed it did nothing in the other one.\n- **Opening two editor windows again and again no longer slows the plugin down** — Each closed pair left listeners behind that every later change of the Digital era, the MultiTap pattern and the Freeze pattern type still had to go through.\n- **One click on Sync is one step for the host** — In the eight modes with a Sync button, one click was sent to the host as two edits, so a host could list it twice in its undo history.\n- **Closing the editor in the middle of a drag ends the edit** *(shared editor)* — The host was never told that the change was over.",
       "platforms": {
         "darwin-universal": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/iterum/v1.2.4/Iterum-1.2.4-macOS.pkg",
-          "size": 8445981,
-          "sha256": "c725b633472554a468c1a701c9078cadab018d7eee858038e990ddc941a20cc8",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn60dEC9YvpR1+Ok/nYzydGgPM9wH/aw6nTitINdXhh3k3cjbqhHXjFhU8PfGAce+pPqHE61kBIDE7rddiccnbwU=\ntrusted comment: krate:1:Iterum:1.2.4:darwin-universal:Iterum-1.2.4-macOS.pkg\nH3W0+9e8EAlON3l9AkNwyPX3nJjnUp+mm3st6O5IyFF1Qexy2KvGSA2GerC70VgBpKDiWGzW50BpJikJq+FzCA==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/iterum/v1.2.5/Iterum-1.2.5-macOS.pkg",
+          "size": 8501806,
+          "sha256": "9234e2414396f96e9d8a2000131d41623392a6446ad4d5a4b9b886c809e6c19a",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn2SxYh5RPYD9LZ+lmz6WJFDfYT/3BOx4b749D25NmM4oaUDq5YFxJK/mQkTrrsuGORbW3CJAQOTA82P/seDLsQQ=\ntrusted comment: krate:1:Iterum:1.2.5:darwin-universal:Iterum-1.2.5-macOS.pkg\nZpNVcCj6ZmWXVwJO7jHbKQxA2tfwD7uy4uIxwP8sZX5FcwiZYLxMAWGJM45XvkUNE4zZLFTwrKd2tOvNAfUVDw==\n",
           "format": "pkg",
           "min_os": "26.5"
         },
         "linux-x86_64": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/iterum/v1.2.4/Iterum-1.2.4-Linux-x64.tar.gz",
-          "size": 1824171,
-          "sha256": "9d2c8ab24b5e3acc8c5d99b5615eea7e92635838229f5630ebd98f4d781a2952",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn0iI97TvVXcusDk4qw1vUKsH3/HQPcTtnd/FWOLeecLbwRfBOYxX0ZV3yjIXIZArfDniqk3NcFEj2atHSDmlzg0=\ntrusted comment: krate:1:Iterum:1.2.4:linux-x86_64:Iterum-1.2.4-Linux-x64.tar.gz\nn2GNRFAoj5izmBvGo5zwyetVEE1LjLvBfc3+fDW4HhEawGhXpsCpHi4/zGsxFu5hWY1hJBaKvG3DHswNtTTuDQ==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/iterum/v1.2.5/Iterum-1.2.5-Linux-x64.tar.gz",
+          "size": 1835245,
+          "sha256": "444577873aad541df7a6df0224d0554384c36745864adee2822c400f8dd33dca",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+TbrnxDYG0NB/5KnlBFRY81KzhREZcrMx5jhdssMDG1HdblcUI0nLOUt4hkA1c/2Ttvm8q0HkcWT8mGrpklMoRVWPgM=\ntrusted comment: krate:1:Iterum:1.2.5:linux-x86_64:Iterum-1.2.5-Linux-x64.tar.gz\nec5M5CIfXUxlOFJ5AEINZ3B9Lp+sLpDqPxNGdzroLdQ2iOtq5PEhorNIahwDpugzMoTGnZu34aDNK0ZRgpTHBw==\n",
           "format": "tar.gz",
           "min_os": "2.38",
           "payload": {
@@ -171,10 +171,10 @@
           }
         },
         "windows-x86_64": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/iterum/v1.2.4/Iterum-1.2.4-Windows-x64.exe",
-          "size": 3888013,
-          "sha256": "8dab2de207a3c5ea220e260e72b9ff1a8b915102d149ac5d553981cdb98692d8",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn7NgRf/VcenVRzUdGpYCJ+B2R1ZAYleN9ajxa8uZkjyFc+MO6SPObnZd1AXyjBsCGaKX3CVbtsHjVtV0FigFLwA=\ntrusted comment: krate:1:Iterum:1.2.4:windows-x86_64:Iterum-1.2.4-Windows-x64.exe\nSXoE7VI8zLon3FbZlXyMxvuxocDdF7oQArkuMfDF1UIz82kMK7mYyFqk9tdRHuRz5NTau8Z+qkjhdk9uxpq5Ag==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/iterum/v1.2.5/Iterum-1.2.5-Windows-x64.exe",
+          "size": 3907681,
+          "sha256": "a749073a45ebf74132fe76f6408768fb60c0c46eb80a8e70346ce04138c81f8d",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn8wz/C6thmWFzT/ctT32cQabjysiruo8tNRFZUwpCBRlbrHbOOU9prIaj5MPtpzPBDQedtT//LklZqNAJ8yikQY=\ntrusted comment: krate:1:Iterum:1.2.5:windows-x86_64:Iterum-1.2.5-Windows-x64.exe\ndkIpKPB6HtfyDU+LXDZbQjp+Yw/P6HdGfDICQG+kEUjR5f9Yb7l6DqYoTOB4N+aVKujp53gj3V/38VSQ3pY2Cw==\n",
           "format": "inno-exe"
         }
       },
