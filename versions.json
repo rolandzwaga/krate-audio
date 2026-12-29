@@ -233,29 +233,29 @@
       }
     },
     "Profundum": {
-      "version": "1.1.4",
+      "version": "1.1.5",
       "download_url": "https://krateaudio.com/profundum/",
       "release_notes": "",
-      "tag": "profundum/v1.1.4",
-      "pub_date": "2026-12-20T02:54:02Z",
+      "tag": "profundum/v1.1.5",
+      "pub_date": "2026-12-29T01:39:21Z",
       "channel": "stable",
-      "release_notes_url": "https://github.com/rolandzwaga/krate-audio/releases/tag/profundum/v1.1.4",
+      "release_notes_url": "https://github.com/rolandzwaga/krate-audio/releases/tag/profundum/v1.1.5",
       "description": "Mass Bass Instrument",
-      "notes_markdown": "### Fixed\n\n- **The Audio Unit opens on macOS** *(macOS installer)* — The Audio Unit installed by the macOS installer could not be opened: auval reported \"OpenAComponent: result: 4\" and hosts such as Logic Pro could not load it (user report). The installer shipped the plugin binaries without their execute permission, and the Audio Unit's code signature no longer matched its contents. The installer now ships the plugin exactly as built, and every release opens the installed Audio Unit with auval before it is published. The VST3 was not affected.",
+      "notes_markdown": "### Fixed\n\n- **The Compare buttons highlight the mode that is playing** — After the mode changed they kept the highlight on the button that was lit before.\n- **Two editor windows of one Profundum both stay up to date** — Only the window opened last showed macro rings, envelope, Compare, endpoint names and the morph position as they changed; closing either window froze them in the other, and the preset browser always opened in the window opened last.\n- **Each editor window keeps its own page and tab** — With two windows of one Profundum open, picking a page or a tab in one of them could also throw it to the tab or page picked last in the other. A window that opens later still starts on the page and tab picked last.\n- **Closing the editor in the middle of a drag ends the edit** *(shared editor)* — The host was never told that the change was over, and the editor no longer asked the sound engine for its state until you loaded the plugin again.",
       "platforms": {
         "darwin-universal": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/profundum/v1.1.4/Profundum-1.1.4-macOS.pkg",
-          "size": 7269439,
-          "sha256": "02048d48b4468e41f44259e439e697c2fc94a4001efd876df567d833d2679547",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn8J49lqyhfLq/r6NO6nEFiQ1czHMM+vWaW6gl+TQqbHmIYHPULeoc0pd7xkkZMAUmZmk0R6aeYhdpw+OCXYVPAc=\ntrusted comment: krate:1:Profundum:1.1.4:darwin-universal:Profundum-1.1.4-macOS.pkg\ncPr52vH3R5RsMzddDIQfw6lx4yty7vLXpalPlLjsSRfyXPogmc90whdMOifXCjDQt97kHBsZxF3oYVXYk9guCw==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/profundum/v1.1.5/Profundum-1.1.5-macOS.pkg",
+          "size": 7324853,
+          "sha256": "5e7033779c8d923520db53b2350544d272d51de9098e9f4e5cae8fa1109ba14e",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn5gTCzk1+/gb81wtEaBfhN+NVIPcevSVKr1fIEu2Yl6tJHj3IVj+JinqXHoPsOeQ2TbI8GZhMmjA7hMoGZMyuwE=\ntrusted comment: krate:1:Profundum:1.1.5:darwin-universal:Profundum-1.1.5-macOS.pkg\nS1w2Tmop7PPutvjUui94ypIdi3ykkEgqOUps806lh5+2QY8QueGvvK/HoDQhM25EhdkHUSREClmxQcQEDS+ABw==\n",
           "format": "pkg",
           "min_os": "26.5"
         },
         "linux-x86_64": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/profundum/v1.1.4/Profundum-1.1.4-Linux-x64.tar.gz",
-          "size": 1683660,
-          "sha256": "fe9075b1be4358fb7b7d10df08a3fa2a20552e15aea7f3b86b66b838fc9046a4",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn98O3Uf6YDHTkIv6dgAsoKTNWSAv69nynzRgY0krhb5RmwDrnAttugZjf7uiAFdUp4bJeH/5EYxZvc74fu6pygc=\ntrusted comment: krate:1:Profundum:1.1.4:linux-x86_64:Profundum-1.1.4-Linux-x64.tar.gz\nJSiv6BcvmG+Imati37mrT8n1xTB8L4FAvJ+YcIBdIGu9sFk+Xk+6KCGdTfVnheLc++fzkHvlsK13ivvsnRinCQ==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/profundum/v1.1.5/Profundum-1.1.5-Linux-x64.tar.gz",
+          "size": 1701136,
+          "sha256": "53148b3fdb28d74f731328dac4008e8d6ee34e37744226a6a4a950d38fd6efd3",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn9LNrRoyEKd1naCLmliXWPIaCKZGYdr4sasxA3js82Kw1TtHxICzCuaE25T7ZAbb2qhtBk4cZ71FomhpkbkR+wg=\ntrusted comment: krate:1:Profundum:1.1.5:linux-x86_64:Profundum-1.1.5-Linux-x64.tar.gz\nHPcDfI6Oe2k3XRouE7m5KbfCUB3FKvtrAwrBuVKRhRIl/HNhp84zgMq5J/XDimzobhkvOl2QC0qxtJh3PlFFCg==\n",
           "format": "tar.gz",
           "min_os": "2.38",
           "payload": {
@@ -264,10 +264,10 @@
           }
         },
         "windows-x86_64": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/profundum/v1.1.4/Profundum-1.1.4-Windows-x64.exe",
-          "size": 3740795,
-          "sha256": "659ac6eaa31d943b6368ede566e7b88818634ed2240587c07d69a48bbad0f996",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn+vV3jFqy633p2+/hJKn3uP9Wv+drnbaP6U7kRTl1Wv7XTSQbHYWjMTi3WWSKgsIpkHQa2BbaeQSlsxZKbroZgA=\ntrusted comment: krate:1:Profundum:1.1.4:windows-x86_64:Profundum-1.1.4-Windows-x64.exe\nwPeit+DljAk5NfOw7vQI2wjw8DtIolVj6PuVkR8y90y48SjayrEsVToYgLsZtqXyrnQY3OLpOVEn1D+TgZalCw==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/profundum/v1.1.5/Profundum-1.1.5-Windows-x64.exe",
+          "size": 3754467,
+          "sha256": "eb957966eaf0ad10aba1a37554100e025328f493b738dc5e26f7bc383503b156",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn39THJAU99bhmVFS/cEygHOs3EwkIJpfB7NrT5/gRC1Ulwheez3b0kwN1SQeOaYJugY7ZqKMOO54ZKv/lL4pNgM=\ntrusted comment: krate:1:Profundum:1.1.5:windows-x86_64:Profundum-1.1.5-Windows-x64.exe\nruH4LQPJ0qjd08fIHX5TFQmRbpyaSpFrG+i5QIvCQLnQjK1ZWgy7XG5mLk3Prhk6Xv0JHUBI1vpDNKFS1STZBA==\n",
           "format": "inno-exe"
         }
       },
