@@ -48,29 +48,29 @@
       }
     },
     "Gradus": {
-      "version": "1.12.1",
+      "version": "1.12.2",
       "download_url": "https://krateaudio.com/gradus/",
       "release_notes": "",
-      "tag": "gradus/v1.12.1",
-      "pub_date": "2026-12-20T01:21:09Z",
+      "tag": "gradus/v1.12.2",
+      "pub_date": "2026-12-29T00:16:10Z",
       "channel": "stable",
-      "release_notes_url": "https://github.com/rolandzwaga/krate-audio/releases/tag/gradus/v1.12.1",
+      "release_notes_url": "https://github.com/rolandzwaga/krate-audio/releases/tag/gradus/v1.12.2",
       "description": "Step Arpeggiator",
-      "notes_markdown": "### Fixed\n\n- **The Audio Unit opens on macOS** *(macOS installer)* — The Audio Unit installed by the macOS installer could not be opened: auval reported \"OpenAComponent: result: 4\" and hosts such as Logic Pro could not load it (user report). The installer shipped the plugin binaries without their execute permission, and the Audio Unit's code signature no longer matched its contents. The installer now ships the plugin exactly as built, and every release opens the installed Audio Unit with auval before it is published. The VST3 was not affected.",
+      "notes_markdown": "### Fixed\n\n- **A speed curve you drew is still there when you close and reopen the editor** — The editor showed the curve of the last loaded preset or project again, and the next change you made to it replaced the one you had drawn.\n- **The Speed Curve controls no longer crash with two editor windows open** — The first window's switch, depth knobs and preset menu used something the second one had already freed. Both windows now show the same curve.\n- **With two editor windows open, the preset browser and the save dialog open in the window you clicked** *(shared editor)* — They always opened in the window that was opened last, and once either window was closed they no longer worked in the other one.\n- **With two editor windows open, both follow the arpeggiator** — The lanes, the ring, the playheads and the pin row of the first window stood still from the moment the second one opened.\n- **Closing one of two editor windows no longer freezes the other** — Whichever window was closed, the lanes and the ring of the one that stayed open no longer moved.\n- **A lane you pick, copy or paste is the one in the window you clicked** — A click on a lane tab or on the ring switched the controls of the window that was opened last, and Copy and Paste read and drew that window's lanes. What you copied can now be pasted in every window, also in one you open later.\n- **Copy and Paste of a lane work now** *(shared lanes)* — A right click on the header of a lane opened no menu, in any lane, so nothing could be copied from one lane to another. The Delay lane has the menu too.\n- **The editor opens with the right controls greyed out when Source is Sequencer** — The controls that the sequencer does not use looked and worked as if they had an effect until you changed Source, and a greyed out control became usable again when its value changed.\n- **The depth knob of a speed curve is a real control of its parameter** — Turning it had no effect and did not reach the host, so the host could neither record nor undo it, and it did not follow automation or a loaded preset while the editor was open.\n- **The header of the Delay lane shows the lane's speed** — It kept the speed that the lane had when the editor opened.\n- **Closing the editor in the middle of a drag ends the edit** *(shared editor)* — The host was never told that the change was over. This also holds for the lanes, the ring and the Markov matrix.",
       "platforms": {
         "darwin-universal": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/gradus/v1.12.1/Gradus-1.12.1-macOS.pkg",
-          "size": 6951818,
-          "sha256": "aa1cb8213217b03c95575b5f4f7b6d20dcf601d89b1c0d1e12d9059e542470ad",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn+qtkeoVbUeBxVE0OK3RcrnNgzEpEmeec9S9+832VjKcPa0OShuUZ3FGFkNhXZLzv1I+tN/jVbfdhlK2lhTZOQU=\ntrusted comment: krate:1:Gradus:1.12.1:darwin-universal:Gradus-1.12.1-macOS.pkg\nB54KycpnoLMvM6ysm3nK0UIDh/Ch9M6kPAdWMPz1vztF5JKDZ/vAtdlgFG4vRgV4Y5K5XEYEHhxXI5Jx+VPcBw==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/gradus/v1.12.2/Gradus-1.12.2-macOS.pkg",
+          "size": 7051673,
+          "sha256": "da4ec9521c4ae6880330283ce819c763d738480d1f27ea2dbb7f06f4932d79f3",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn3Qbvrx3ZW3EgEhwjskmfSakuuT/VtaAVQ5mfvbjU7FHICHPjW98i2JO+c4gWRvOtthsx+FeLE6DH8PyHjH3NQE=\ntrusted comment: krate:1:Gradus:1.12.2:darwin-universal:Gradus-1.12.2-macOS.pkg\n1AO6052Ywdyg8H95/cyymjkLjK8wyuFU/LDQsP8VBe4kHLspRNY3Zo/77pjZWy+CDYO35IQttbcw4Tvfu5PEDQ==\n",
           "format": "pkg",
           "min_os": "26.5"
         },
         "linux-x86_64": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/gradus/v1.12.1/Gradus-1.12.1-Linux-x64.tar.gz",
-          "size": 1629503,
-          "sha256": "7f464d7f348157910e5b167c8e61d4c8e2fc531bfb61c035134f0b5f77f1fc61",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn/XShJwk7nfcgbia6HBotPx9jsRh7dRnA962er58oaaZJQ44s4k0ymJZBrdDuc9OD7Gv4ALR0qVJ05txkCos4A0=\ntrusted comment: krate:1:Gradus:1.12.1:linux-x86_64:Gradus-1.12.1-Linux-x64.tar.gz\n5VEsah7BNm9UujSUuBHWkuJida73oyolyESZS0CsH/6PC/KD8QNxviXv4Cf6d0QhDR5liZLTPASyj1/7unH/CA==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/gradus/v1.12.2/Gradus-1.12.2-Linux-x64.tar.gz",
+          "size": 1647878,
+          "sha256": "bc65435dc22d3ccc978943636587e819db4969cf0e1144a12b81f8585ca754b5",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn5h0c5koNxwFxWEUr+XS/GRNdM7NoSloJ0tzYSd/4iENWBbaiPQZlGyeX8AVtddhYqP+GxmTwdidAbiwLNsIcwI=\ntrusted comment: krate:1:Gradus:1.12.2:linux-x86_64:Gradus-1.12.2-Linux-x64.tar.gz\nLXBqwHAg34YokpUkcXNUYp6zXFOEQrijulXp54bkElZh5ISkM7s4m2ldp2sDDG8R4IsRZP4bJCUn2BYBCM8FCg==\n",
           "format": "tar.gz",
           "min_os": "2.38",
           "payload": {
@@ -79,10 +79,10 @@
           }
         },
         "windows-x86_64": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/gradus/v1.12.1/Gradus-1.12.1-Windows-x64.exe",
-          "size": 3696353,
-          "sha256": "143d58ef22a1b218271f42e4a5ce547874c9619bc42725bd7813e65df73ada94",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn6/mAeGD/u9xhjvwuCJU78zyfyHtOQIbhFq2AuG95dBPyEBZ2jgJKpmZe7ZCS1vtDqPhoh0Exr7N3/xChk63qQg=\ntrusted comment: krate:1:Gradus:1.12.1:windows-x86_64:Gradus-1.12.1-Windows-x64.exe\ngkLeVZieJTNfBw3u3jP+I3ssUqiJP54iVT+sfIJ51fxZ+tzvGpS8DTPAs8T0ONct7hqyEAIZGu6B5dKQRYoEAQ==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/gradus/v1.12.2/Gradus-1.12.2-Windows-x64.exe",
+          "size": 3714693,
+          "sha256": "6ee23dc42f6489e587ee3f673e3fea99a8e8542d4ef9a75fa17bd2698162aaeb",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn/OV7v/Yfr3RIRQEJGdgGiW5xhe5kbX/5lqZbP8D98YFTfo+/60KA7YugAe9JKUbjCW5eYOTjsimJbDDNtUQDw0=\ntrusted comment: krate:1:Gradus:1.12.2:windows-x86_64:Gradus-1.12.2-Windows-x64.exe\nPuJTvXZsKMyNrPquYiE5w3CxiOkkySTUuGdJ5efoEHo/9dLLapDasKSUtOT6M46c5hGxiS5iv22uk6j67hR1BA==\n",
           "format": "inno-exe"
         }
       },
