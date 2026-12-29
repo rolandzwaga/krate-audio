@@ -572,6 +572,14 @@ jobs:
           node tools/lint-workflow-triggers.js --self-test
           node tools/lint-workflow-triggers.js
 
+      # Artifact names in ci.yml / release.yml: "Release all" calls them once per plugin inside ONE run, so a name
+      # without the plugin gets another plugin's file. Membrum 1.1.5 shipped Innexus' presets that way.
+      - name: Artifact names carry the plugin
+        run: |
+          node tools/lint-artifact-names.js --self-test
+          node tools/lint-artifact-names.js
+          node tools/check-preset-owner.js --self-test
+
   build-windows:
     name: Windows (MSVC)
     # Pinned to windows-2022 (Visual Studio 2022 / MSVC v143). GitHub migrated
@@ -811,7 +819,7 @@ jobs:
         if: steps.manifest.outputs.has_tests == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: test-bin-windows
+          name: test-bin-windows-${{ inputs.plugin || 'all' }}
           path: |
             build/test-manifest.txt
             build/bin/*_tests.exe
@@ -1133,7 +1141,7 @@ jobs:
         if: steps.manifest.outputs.has_tests == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: test-bin-macos
+          name: test-bin-macos-${{ inputs.plugin || 'all' }}
           path: |
             build/test-manifest.txt
             build/bin/${{ env.BUILD_TYPE }}/*_tests
@@ -1674,7 +1682,7 @@ jobs:
         if: steps.manifest.outputs.has_tests == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: test-bin-linux
+          name: test-bin-linux-${{ inputs.plugin || 'all' }}
           path: |
             build/test-manifest.txt
             build/bin/${{ env.BUILD_TYPE }}/*_tests
@@ -1839,7 +1847,7 @@ jobs:
       - name: Download test binaries
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: test-bin-windows
+          name: test-bin-windows-${{ inputs.plugin || 'all' }}
           path: build
       # One executable at a time inside the shard (see tools/ci-test-shard.js); the parallelism is the matrix.
       - name: Run shard
@@ -1853,7 +1861,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: test-log-windows-${{ matrix.shard }}
+          name: test-log-windows-${{ inputs.plugin || 'all' }}-${{ matrix.shard }}
           path: build/test-logs/
           retention-days: 7
           if-no-files-found: warn
@@ -1877,7 +1885,7 @@ jobs:
       - name: Download test binaries
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: test-bin-macos
+          name: test-bin-macos-${{ inputs.plugin || 'all' }}
           path: build
       - name: Restore execute bits
         run: chmod +x build/bin/${{ env.BUILD_TYPE }}/*_tests
@@ -1890,7 +1898,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: test-log-macos-${{ matrix.shard }}
+          name: test-log-macos-${{ inputs.plugin || 'all' }}-${{ matrix.shard }}
           path: build/test-logs/
           retention-days: 7
           if-no-files-found: warn
@@ -1936,7 +1944,7 @@ jobs:
       - name: Download test binaries
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: test-bin-linux
+          name: test-bin-linux-${{ inputs.plugin || 'all' }}
           path: build
       - name: Restore execute bits
         run: chmod +x build/bin/${{ env.BUILD_TYPE }}/*_tests
@@ -1957,7 +1965,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: test-log-linux-${{ matrix.shard }}
+          name: test-log-linux-${{ inputs.plugin || 'all' }}-${{ matrix.shard }}
           path: build/test-logs/
           retention-days: 7
           if-no-files-found: warn

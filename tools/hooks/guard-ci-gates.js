@@ -109,6 +109,9 @@ const LINTS = [
     { script: 'tsan-scope.js', args: ['--check'], what: 'threaded test file in no executable (the TSan nightly cannot run it)' },
     { script: 'lint-workflow-triggers.js', args: ['--self-test'], what: 'workflow-trigger lint self-test' },
     { script: 'lint-workflow-triggers.js', what: 'workflow run twice per PR commit, without a concurrency group, or cancelling its own callers' },
+    { script: 'lint-artifact-names.js', args: ['--self-test'], what: 'artifact-name lint self-test' },
+    { script: 'lint-artifact-names.js', what: 'artifact name without the plugin in a workflow that "Release all" calls once per plugin' },
+    { script: 'check-preset-owner.js', args: ['--self-test'], what: 'preset owner check self-test (release.yml runs it before packaging)' },
     { script: 'lint-site-seo.js', args: ['--self-test'], what: 'krateaudio.com SEO lint self-test (site.yml)' },
     { script: 'lint-site-seo.js', what: 'a krateaudio.com page without its title, description, canonical, social card or sitemap entry' },
 ];
