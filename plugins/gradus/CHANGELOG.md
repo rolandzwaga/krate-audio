@@ -14,6 +14,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Note Range mode Skip silences a step whose note is out of range** — The note played anyway, and with a ratchet an older note or the lowest MIDI note sounded.
 - **Note Range mode Wrap folds by octaves** — It folded by the width of the range, so most folded notes were wrong notes. With a range narrower than an octave that does not contain the note, the nearest note inside the range plays. The presets Bass Register Lock and Fifth Cascade change their pitches.
 - **Note Range modes Clamp and Wrap stay in the scale** — With a scale set, a note outside the range now goes to the nearest scale note inside it, not to the range limit itself.
+- **Lane Swing loses no step** — At lane speed 1x the smallest swing played the even steps of the lane twice and never the odd ones. A lane can only change on an arp step, so the swing is now rounded to whole arp steps: on a slower lane the steps alternate between long and short, at 1x and above the knob has no effect. Presets that set lane swing play every step of their lanes now.
+- **A flat speed curve at high depth leaves the lane in step** — The lane fell one step behind for good, so lanes of other lengths played wrong values from then on.
+- **Lane Jitter keeps the first step of the lane** — A shortened cycle dropped its first steps; it now ends early instead.
 
 ## [1.12.2] - 2026-12-28
 

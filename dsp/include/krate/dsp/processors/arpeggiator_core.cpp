@@ -8,6 +8,24 @@
 
 namespace Krate::DSP {
 
+namespace {
+
+/// A lane accumulator this close below its threshold has reached it, so rounding never holds a step back (GRA-074).
+constexpr float kLaneAdvanceTolerance = 1e-4f;
+
+/// What a lane's accumulator must reach to leave lane step `counter`, in lane steps: 1 + swing for the even ones and
+/// 1 - swing for the odd ones, with the swing rounded to whole arp steps and the short half at least one arp step
+/// long. A lane is read once per arp step, so a finer swing would skip lane steps; at speed 1 and above nothing is
+/// left of it (GRA-008, ruling T1.4 (a)).
+[[nodiscard]] float laneAdvanceThreshold(float speed, float swing, uint8_t counter) noexcept {
+    if (swing <= 0.0f) return 1.0f;
+    const float wholeSteps =
+        std::clamp(std::round((1.0f + swing) / speed) * speed - 1.0f, 0.0f, std::max(0.0f, 1.0f - speed));
+    return (counter & 1u) == 0u ? 1.0f + wholeSteps : 1.0f - wholeSteps;
+}
+
+}  // namespace
+
 size_t ArpeggiatorCore::processBlock(const BlockContext& ctx,
                                std::span<ArpEvent> outputEvents) noexcept {
     size_t consumed = 0;
@@ -602,7 +620,8 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
 
             // Advance lanes using per-lane speed accumulators with per-lane swing
             // v1.5: Per-lane swing skews the advance threshold — even advances
-            // take (1+swing) ticks, odd advances take (1-swing) ticks.
+            // take (1+swing) ticks, odd advances take (1-swing) ticks, in whole
+            // arp steps (laneAdvanceThreshold).
             // v1.5 Part 2: Length Jitter re-rolls pattern length on wrap.
             auto advanceLaneBySpeed = [this](auto& lane, size_t laneIdx) {
                 float& accum = laneAccumulators_[laneIdx];
@@ -633,54 +652,47 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
 
                 accum += speed;
                 // Swing lengthens even-numbered sub-steps and shortens odd ones.
-                float threshold = 1.0f;
-                if (swing > 0.0f) {
-                    threshold = ((counter & 1u) == 0u) ? 1.0f + swing : 1.0f - swing;
-                }
+                float threshold = laneAdvanceThreshold(speed, swing, counter);
 
-                while (accum >= threshold) {
-                    accum -= threshold;
+                while (accum + kLaneAdvanceTolerance >= threshold) {
+                    accum = std::max(0.0f, accum - threshold);
 
                     // v1.5: Per-lane length jitter — skip this advance if pending skips
-                    if (lanePendingSkips_[laneIdx] > 0) {
-                        --lanePendingSkips_[laneIdx];
+                    int8_t& pendingSkips = lanePendingSkips_[laneIdx];
+                    if (pendingSkips > 0) {
+                        --pendingSkips;
                     } else {
-                        const int prevStep = static_cast<int>(lane.currentStep());
-                        lane.advance();
-                        const int newStep = static_cast<int>(lane.currentStep());
+                        const size_t prevStep = lane.currentStep();
+                        // A shortened cycle goes back to step 0 that many steps before its end, so every cycle plays
+                        // its downbeat (GRA-064); it keeps at least one step.
+                        const bool endsEarly =
+                            pendingSkips < 0 && prevStep + 1 + static_cast<size_t>(-pendingSkips) >= lane.length();
+                        if (endsEarly) {
+                            // Count the dropped steps too, so the per-lane swing
+                            // phase stays aligned with the step position.
+                            counter = static_cast<uint8_t>(counter + (lane.length() - 1 - prevStep));
+                            lane.reset();
+                            pendingSkips = 0;
+                        } else {
+                            lane.advance();
+                        }
 
-                        // Detect wrap (new step < previous step)
+                        // On a wrap the jitter draws the length of the cycle that starts now
                         const int laneJitter = laneLengthJitters_[laneIdx];
-                        if (laneJitter > 0 && newStep < prevStep) {
+                        if (laneJitter > 0 && (endsEarly || lane.currentStep() < prevStep)) {
                             uint32_t& s = lengthJitterRng_;
                             s ^= s << 13; s ^= s >> 17; s ^= s << 5;
                             const int range = 2 * laneJitter + 1;
                             const int jitter =
                                 static_cast<int>(s % static_cast<uint32_t>(range))
                                 - laneJitter;
-                            if (jitter > 0) {
-                                // Extra advances now: shorten this cycle.
-                                // Also increment the swing counter for each so
-                                // per-lane swing phase stays aligned with the
-                                // actual step position.
-                                for (int j = 0; j < jitter; ++j) {
-                                    lane.advance();
-                                    ++counter;
-                                }
-                            } else if (jitter < 0) {
-                                // Schedule skips: lengthen next cycle
-                                lanePendingSkips_[laneIdx] =
-                                    static_cast<int8_t>(-jitter);
-                            }
+                            // Negative: hold step 0 that much longer. Positive: end early.
+                            pendingSkips = static_cast<int8_t>(-jitter);
                         }
                     }
 
                     ++counter;
-                    if (swing > 0.0f) {
-                        threshold = (counter & 1u) == 0u
-                            ? 1.0f + swing
-                            : 1.0f - swing;
-                    }
+                    threshold = laneAdvanceThreshold(speed, swing, counter);
                 }
             };
             advanceLaneBySpeed(velocityLane_,  0);
@@ -1452,20 +1464,13 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
 
                 accum += speed;
                 // Swing lengthens even-numbered sub-steps and shortens odd ones.
-                float threshold = 1.0f;
-                if (swing > 0.0f) {
-                    threshold = ((counter & 1u) == 0u) ? 1.0f + swing : 1.0f - swing;
-                }
+                float threshold = laneAdvanceThreshold(speed, swing, counter);
 
-                while (accum >= threshold) {
-                    accum -= threshold;
+                while (accum + kLaneAdvanceTolerance >= threshold) {
+                    accum = std::max(0.0f, accum - threshold);
                     lane.advance();
                     ++counter;
-                    if (swing > 0.0f) {
-                        threshold = (counter & 1u) == 0u
-                            ? 1.0f + swing
-                            : 1.0f - swing;
-                    }
+                    threshold = laneAdvanceThreshold(speed, swing, counter);
                 }
             };
             advanceLaneDefensive(modifierLane_,  3);

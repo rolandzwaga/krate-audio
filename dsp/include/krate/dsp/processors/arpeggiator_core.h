@@ -925,7 +925,8 @@ public:
     /// laneIndex: 0=velocity, 1=gate, 2=pitch, 3=modifier,
     ///            4=ratchet, 5=condition, 6=chord, 7=inversion
     /// Skews each lane's advance timing independently: odd advances are
-    /// delayed (even ones advanced) by the swing amount.
+    /// delayed (even ones advanced) by the swing amount, rounded to whole arp
+    /// steps. A lane at speed 1 or above has no room for it and plays straight.
     void setLaneSwing(size_t laneIndex, float percent) noexcept {
         if (laneIndex >= kNumLanes) return;
         laneSwingAmounts_[laneIndex] = std::clamp(percent, 0.0f, 75.0f) / 100.0f;
@@ -2041,7 +2042,7 @@ private:
     float velocityCurveAmount_{0.0f}; ///< 0.0-1.0 blend amount
     int transpose_{0};                ///< -24 to +24 semitones
     std::array<int, kNumLanes> laneLengthJitters_{};    ///< Per-lane jitter amount (0-4 steps)
-    std::array<int8_t, kNumLanes> lanePendingSkips_{};  ///< Positive = skip next N advances (lengthens)
+    std::array<int8_t, kNumLanes> lanePendingSkips_{};  ///< N > 0: skip the next N advances; < 0: end this cycle N steps early
     uint32_t lengthJitterRng_{kLengthJitterSeed};     ///< Xorshift state for jitter re-rolls
 
     // v1.5 Part 3: Note Range Mapping
