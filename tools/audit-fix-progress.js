@@ -23,9 +23,10 @@
 //   green                       builds and runs every test of the open batch on the present code
 //   block --task T1.1 --reason "..."   the task cannot be finished now; what needs it waits
 //   status                      the open (else the newest) batch: per task done or what is missing
-//   close --gate <log> [--gate <log>] [--pluginval <log>] [--skip-suite "<exe>=<reason>"]
+//   close --gate <log> [--gate <log>] [--pluginval <log> | --validator <log>] [--skip-suite "<exe>=<reason>"]
 //                               closes the batch when every task is done or blocked, a green gate covers every test
-//                               program the batch reaches, and pluginval passed when plugin or DSP code changed
+//                               program the batch reaches, and pluginval passed when plugin or DSP code changed. On a
+//                               machine without pluginval the SDK's validator stands in; the record says which ran
 //   Options: --size N (tasks per batch, default 5), --build-dir <dir>, --out <dir> (build logs)
 //   node tools/audit-fix-progress.js --self-test
 // Prints one JSON object. Exit codes: 0 = as asked, 1 = not done / not as expected (see "problems"), 2 = usage.
@@ -208,7 +209,7 @@ function judge(t, ctx) {
 }
 
 /// Why a batch cannot close yet. logs: [{ file, text, mtime }]; suites: the test programs the batch reaches.
-function closeProblems({ verdicts, gates, pluginval, codeChanged, suites, skipped, newestCommitMs }) {
+function closeProblems({ verdicts, gates, pluginval, validator, codeChanged, suites, skipped, newestCommitMs }) {
     const lastLine = (text) => text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).pop() || '';
     const stale = (l) => (l.mtime < newestCommitMs ? [`${l.file} is older than the newest commit that changes code`] : []);
     const covered = (exe) => gates.some((g) => new RegExp(`\\b${reEscape(exe)} cases=[1-9]`).test(lastLine(g.text)));
@@ -218,7 +219,8 @@ function closeProblems({ verdicts, gates, pluginval, codeChanged, suites, skippe
         ...gates.filter((g) => !lastLine(g.text).startsWith('GATE GREEN')).map((g) => `${g.file} does not end with GATE GREEN: ${lastLine(g.text).slice(0, 200)}`),
         ...gates.flatMap(stale),
         ...suites.filter((s) => !covered(s) && !skipped[s]).map((s) => `no green gate covers ${s}, which the batch reaches`),
-        ...(codeChanged && !pluginval ? ['plugin or DSP code changed: a pluginval log is needed'] : []),
+        ...(codeChanged && !pluginval && !validator ? ['plugin or DSP code changed: a pluginval log is needed'] : []),
+        ...(validator ? [...(/^Result: [1-9]\d* tests passed, 0 tests failed\s*$/m.test(validator.text) ? [] : [`${validator.file} does not report 0 failed tests`]), ...stale(validator)] : []),
         ...(pluginval ? [...(/^\s*SUCCESS\s*$/m.test(pluginval.text) && !/\*\*\* FAILED|^\s*FAILED\b/m.test(pluginval.text) ? [] : [`${pluginval.file} does not report SUCCESS`]), ...stale(pluginval)] : []),
     ];
 }
@@ -428,12 +430,13 @@ async function command(name, opts, { plan, repo, tools, stateFile, progressPath 
             ...(dirtyFiles().length ? [`uncommitted changes: ${dirtyFiles().slice(0, 10).join(', ')}`] : []),
             ...closeProblems({
                 verdicts: s.tasks, gates: [].concat(opts.gate || []).map(tools.readLog), pluginval: opts.pluginval ? tools.readLog(opts.pluginval) : null,
+                validator: opts.validator ? tools.readLog(opts.validator) : null,
                 codeChanged: files.some(isProductCode), suites: files.some(isBuildFile) ? tools.suites(b.base) : [], skipped,
                 newestCommitMs: Math.max(0, ...buildCommits.map((c) => c.ms)),
             }),
         ];
         if (problems.length) return bad(...problems);
-        b.closed = { head: repo.head(), done: s.tasks.filter((t) => t.done).map((t) => t.task), ...(Object.keys(skipped).length ? { skipped_suites: skipped } : {}) };
+        b.closed = { head: repo.head(), done: s.tasks.filter((t) => t.done).map((t) => t.task), checked_with: opts.pluginval ? 'pluginval' : opts.validator ? 'validator' : 'none', ...(Object.keys(skipped).length ? { skipped_suites: skipped } : {}) };
         save();
         return { code: 0, out: { ok: true, batch: b.n, done: b.closed.done, blocked: b.tasks.filter((id) => state.blocked[id]), total_done: doneIds(state).size, tasks_in_plan: plan.tasks.length } };
     }
@@ -494,6 +497,9 @@ async function selfTest() {
     assert.match(closeProblems({ ...good, gates: [{ ...good.gates[0], text: 'GATE RED 1 problem' }] }).join(), /does not end with GATE GREEN/);
     assert.match(closeProblems({ ...good, pluginval: null }).join(), /pluginval log is needed/);
     assert.match(closeProblems({ ...good, pluginval: { ...good.pluginval, text: '*** FAILED\n' } }).join(), /does not report SUCCESS/);
+    const validated = (text) => closeProblems({ ...good, pluginval: null, validator: { file: 'v', text, mtime: 10 } }).join();
+    assert.strictEqual(validated('Result: 47 tests passed, 0 tests failed\n'), '');
+    assert.match(validated('Result: 46 tests passed, 1 tests failed\n'), /does not report 0 failed/);
 
     // The whole path, on a repository.
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'audit-fix-progress-'));
@@ -621,7 +627,7 @@ async function main(argv) {
     const usage = (msg) => { process.stderr.write(`audit-fix-progress: ${msg}\n`); return 2; };
     if (!['plan', 'start', 'red', 'green', 'block', 'status', 'close'].includes(name)) return usage('usage: node tools/audit-fix-progress.js <plan|start|red|green|block|status|close> <audit dir> [options]');
     if (!dir || dir.startsWith('--')) return usage('name the audit folder, e.g. specs/gradus-audit');
-    const known = ['size', 'tasks', 'cases', 'task', 'reason', 'gate', 'pluginval', 'skip-suite', 'build-dir', 'out'];
+    const known = ['size', 'tasks', 'cases', 'task', 'reason', 'gate', 'pluginval', 'validator', 'skip-suite', 'build-dir', 'out'];
     const opts = {};
     for (let i = 0; i < rest.length; i += 2) {
         const key = rest[i].replace(/^--/, '');

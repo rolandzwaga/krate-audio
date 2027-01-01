@@ -322,7 +322,7 @@ function checkFile(file, generated) {
         `${includes} ${pluginFlags} "${file}" 2>&1`;
 
     return new Promise((resolve) => {
-        const child = spawn('wsl', ['-e', 'bash', '-c', cmd]);
+        const child = process.platform === 'win32' ? spawn('wsl', ['-e', 'bash', '-c', cmd]) : spawn('bash', ['-c', cmd]);
         let out = '';
         child.stdout.on('data', (d) => { out += d; });
         child.stderr.on('data', (d) => { out += d; });

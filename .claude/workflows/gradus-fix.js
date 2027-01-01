@@ -1,7 +1,7 @@
 export const meta = {
   name: 'gradus-fix',
   description: 'Execute the Gradus audit fix plan in batches of about five related tasks, so that the slow C++ build runs a few times per batch and not twice per task: one agent writes the failing tests of all five and builds once, one agent makes the five fixes, each in its own commit, and builds once, a Sonnet reviewer compares every commit with its brief, and a closing agent runs the Ruinae tests, pluginval and clang-tidy once. tools/audit-fix-progress.js runs the tests, keeps specs/gradus-audit/progress.json and decides what is done; no agent can. A batch must be closed before the next one starts.',
-  whenToUse: 'When executing the Gradus audit fix plan (specs/gradus-audit/fix-plan.md) on the Windows machine. args: { batches?: N (default 1: stop after one batch so you can look at it), tasks?: ["T1.3", ...] (one batch of exactly these tasks; also lifts a block on them), notes?: "context for a relaunch" }. No args runs the next batch, or carries on with an unfinished one. All work is committed on the branch gradus-fix in the worktree f:/wt/gradus-fix; the main checkout is never changed and nothing is pushed or merged. The plan and this workflow must be committed in the main checkout first. To see the batches: node tools/audit-fix-progress.js plan specs/gradus-audit',
+  whenToUse: 'When executing the Gradus audit fix plan (specs/gradus-audit/fix-plan.md) on the Windows machine. args: { batches?: N (default 1: stop after one batch so you can look at it), tasks?: ["T1.3", ...] (one batch of exactly these tasks; also lifts a block on them), notes?: "context for a relaunch", host?: "cloud" }. host "cloud" runs it in the Linux cloud container instead (logs?: "<folder>" for its logs): in the checkout itself, which must be on the branch gradus-fix, with the SDK validator in place of pluginval. No args runs the next batch, or carries on with an unfinished one. All work is committed on the branch gradus-fix in the worktree f:/wt/gradus-fix; the main checkout is never changed and nothing is pushed or merged. The plan and this workflow must be committed in the main checkout first. To see the batches: node tools/audit-fix-progress.js plan specs/gradus-audit',
   phases: [
     { title: 'Setup', detail: 'the worktree f:/wt/gradus-fix with its own build tree, on the branch gradus-fix', model: 'sonnet' },
     { title: 'Tests', detail: 'the failing tests of the whole batch, one build, every test seen failing by the script', model: 'opus' },
@@ -15,13 +15,17 @@ export const meta = {
 // ---------------------------------------------------------------------------
 // Constants
 // ---------------------------------------------------------------------------
-const MAIN = 'f:/projects/iterum'
-const WT = 'f:/wt/gradus-fix'
+const A = (args && typeof args === 'object') ? args : {}
+const CLOUD = A.host === 'cloud'
+const MAIN = CLOUD ? '/home/user/krate-audio' : 'f:/projects/iterum'
+const WT = CLOUD ? MAIN : 'f:/wt/gradus-fix'
 const BRANCH = 'gradus-fix'
 const AUDIT = 'specs/gradus-audit'
-const LOG_ROOT = 'f:/tmp/gradus-fix'
-const CMAKE = '"C:/Program Files/CMake/bin/cmake.exe"'
-const BUILD_DIR = 'build/windows-x64-release'
+const LOG_ROOT = A.logs || (CLOUD ? '/tmp/gradus-fix' : 'f:/tmp/gradus-fix')
+const CMAKE = CLOUD ? 'cmake' : '"C:/Program Files/CMake/bin/cmake.exe"'
+const BUILD_DIR = CLOUD ? 'build/linux-release' : 'build/windows-x64-release'
+const BUILD_ARGS = CLOUD ? '-j4' : '-m:4 /nr:false'
+const TIDY = CLOUD ? './tools/run-clang-tidy.sh --target <target> --build-dir build/linux-tidy --base' : 'pwsh -NoProfile -File ./tools/run-clang-tidy.ps1 -Target <target> -BuildDir build/windows-ninja -Base'
 const GATE_FILTER = "'~[performance]~[perf]~[benchmark]~[!benchmark]~[long]~[.]'"
 const PROGRESS = `cd "${WT}" && node tools/audit-fix-progress.js`
 // The rounds of fixes, review and closing one batch may take.
@@ -31,7 +35,6 @@ const ROUNDS = [
   { model: 'opus', phase: 'Fixes' },
   { model: 'fable', phase: 'Escalate' },
 ]
-const A = (args && typeof args === 'object') ? args : {}
 const ONLY = Array.isArray(A.tasks) && A.tasks.length ? A.tasks.map(String) : null
 const BATCHES = ONLY ? 1 : Math.max(1, Number(A.batches) || 1)
 const NOTE = A.notes ? `\n\nNOTE FROM THE MAIN LOOP: ${A.notes}` : ''
@@ -118,7 +121,7 @@ const CLOSE_SCHEMA = {
 const CONTEXT = `Repository: the Krate Audio monorepo (VST3 SDK + VSTGUI, C++20). Plugin: Gradus (plugins/gradus/), a step arpeggiator. It shares its engine with Ruinae: ArpeggiatorCore and its parts under dsp/include/krate/dsp/.
 The Gradus audit wrote a fix plan (${AUDIT}/fix-plan.md) and one brief per task (${AUDIT}/tasks/<task>.md). The tasks are worked off in BATCHES of about five, because the C++ build is slow: first all tests of the batch and one build, then all fixes, each in its own commit, and one build, then a review, then the slow checks once. The script tools/audit-fix-progress.js runs the named tests, keeps the record ${AUDIT}/progress.json and decides which task is done. Never edit progress.json.
 
-WHERE: everything happens in ${WT}, a git worktree on the branch ${BRANCH} with its own build tree. Use ${WT.replace(/\//g, '\\')}\\ paths for Read / Edit / Write / Grep / Glob. The shell does not stay there: start every command with  cd "${WT}" &&  (or use  git -C "${WT}" ). Never edit, stage or build anything under ${MAIN}.`
+${CLOUD ? `WHERE: a Linux cloud container (4 cores, GCC). Everything happens in ${WT}, on the branch ${BRANCH}. Start every command with  cd "${WT}" && . The briefs and the repository's notes name Windows paths and tools: use the commands given here instead. There is no WSL (GCC is the local compiler), no PowerShell, no pluginval and no Serena here. What only Windows or macOS can show is left out and named in your report.` : `WHERE: everything happens in ${WT}, a git worktree on the branch ${BRANCH} with its own build tree. Use ${WT.replace(/\//g, '\\')}\\ paths for Read / Edit / Write / Grep / Glob. The shell does not stay there: start every command with  cd "${WT}" &&  (or use  git -C "${WT}" ). Never edit, stage or build anything under ${MAIN}.`}`
 
 const RULES = `RULES:
 - One heavy job at a time. Every long command runs in the FOREGROUND (Bash timeout 600000), output redirected to a log under ${LOG_ROOT}/, then read the end of that log. A build that hits the timeout is run again with the same command: it carries on where it stopped. Never run_in_background, never sleep or poll, never a disk-wide search. Never anything that stops or restarts WSL: the user works in it.
@@ -127,14 +130,21 @@ const RULES = `RULES:
 - Zero compiler warnings. An incremental build prints a file's warnings only once: fix them the moment you see them.
 - A red test your change cannot reach: run that one case by name once. Green alone and a wall-clock assertion = load, say so. Red alone = yours to fix. Never call a failure "pre-existing" and move on.`
 
-const setupPrompt = `${CONTEXT}
+const setupPrompt = CLOUD ? `${CONTEXT}
+
+You check that the container is ready. Change nothing.
+1.  git branch --show-current  prints ${BRANCH};  git ls-files tools/audit-fix-progress.js ${AUDIT}/fix-plan.md  prints both. Uncommitted files are an interrupted batch's work: leave them as they are, they are no problem.
+2. ${BUILD_DIR}/CMakeCache.txt and build/linux-tidy/compile_commands.json exist.
+3.  mkdir -p ${LOG_ROOT}  and  ${CMAKE} --build ${BUILD_DIR} --config Release --target gradus_tests Gradus validator -- ${BUILD_ARGS}  > ${LOG_ROOT}/setup-build.log 2>&1  ends without errors.
+
+${RULES}` : `${CONTEXT}
 
 You prepare the worktree. Keep to the steps; change nothing else.
 1. In the main checkout:  git -C "${MAIN}" ls-tree --name-only HEAD tools/audit-fix-progress.js ${AUDIT}/fix-plan.md  must print both. If not: ready=false, problem "the plan is not committed in the main checkout", stop.
 2.  git -C "${MAIN}" worktree list . If ${WT} is not in it: create f:/wt, then  git -C "${MAIN}" worktree add -b ${BRANCH} "${WT}" HEAD  (when the branch ${BRANCH} exists already:  git -C "${MAIN}" worktree add "${WT}" ${BRANCH} ). If it is listed, leave its branch, its commits and its uncommitted files exactly as they are: an interrupted batch continues from them. It must be on the branch ${BRANCH}; otherwise ready=false.
 3.  git -C "${WT}" submodule update --init --recursive
 4. CONFIGURE, only when ${WT}/${BUILD_DIR}/CMakeCache.txt is missing or does not hold both VSTWORK_COPY_TO_VST3_FOLDER:BOOL=OFF and VSTWORK_INSTALL_PRESETS:BOOL=OFF:  cd "${WT}" && ${CMAKE} --preset windows-x64-release -DVSTWORK_COPY_TO_VST3_FOLDER=OFF -DVSTWORK_INSTALL_PRESETS=OFF  . Both must be OFF: this build never writes a system folder.
-5. BUILD, only when step 2 or 4 created something:  cd "${WT}" && ${CMAKE} --build ${BUILD_DIR} --config Release --target gradus_tests Gradus -- -m:4 /nr:false  > ${LOG_ROOT}/setup-build.log 2>&1  . Zero errors.
+5. BUILD, only when step 2 or 4 created something:  cd "${WT}" && ${CMAKE} --build ${BUILD_DIR} --config Release --target gradus_tests Gradus -- ${BUILD_ARGS}  > ${LOG_ROOT}/setup-build.log 2>&1  . Zero errors.
 6. COMPILE DATABASE for clang-tidy, only when ${WT}/build/windows-ninja/compile_commands.json is missing: configure the ninja preset as .claude/skills/clang-tidy-setup/SKILL.md describes, with the same two options OFF.
 
 ${RULES}`
@@ -169,7 +179,7 @@ YOU MAKE THE FIXES OF BATCH ${t.batch}: ${t.tasks.join(', ')}. Its tests are wri
 ${round ? `2. THIS IS ROUND ${round + 1}. The batch came back with these problems:\n${feedback}\n   A task without a fix commit is still to do: its whole brief, the fix, its own commit, as in steps 3 and 4. Uncommitted changes are the last agent's: read them with git diff and finish or discard them file by file. Repair each one at its cause, in a commit "fix(gradus): audit <task>, follow-up: <what>" that names the task it belongs to. Read the brief of each task you touch. Then steps 5 to 7.` : `2. Work through the tasks in the order printed. For each one read its brief whole (${WT}/${AUDIT}/tasks/<task>.md), then the code around its anchors (search for the quoted code; line numbers have moved, also by your own earlier fixes). Read "## Flags" in ${WT}/${AUDIT}/fix-plan.md once.`}
 3. ${round ? 'For every repair' : 'Per task'}: make the fix the brief describes and the ruling allows, inside the functions its record names ("+" = you only add lines there). A small edit elsewhere that the fix clearly needs is allowed: report it in outside_record. Check the callers of every function whose behaviour or signature changes (Serena find_referencing_symbols when it is there, otherwise Grep; the header and the .cpp are queried separately). The engine is shared: Ruinae's behaviour stays as it is unless the brief or a ruling says otherwise, and every other consumer of a changed header is listed. Audio-thread code allocates nothing and locks nothing. Add the CHANGELOG line (plugins/gradus/CHANGELOG.md; Ruinae's too when its behaviour changes).
 4. NO BUILD BETWEEN TWO FIXES. Check for compile errors instead, in seconds:  cd "${WT}" && node tools/check-portability.js <changed .cpp> <one .cpp that includes each changed header> . Then commit this task alone: "fix(gradus): audit <task>, <title, shortened to fit 72 characters>", with one body line per finding id. One commit holds one task, and only its files. The separate commits are what makes a failure traceable.
-   Exceptions: a task that changes tools/gradus_preset_generator.cpp builds and runs the generator ( ${CMAKE} --build ${BUILD_DIR} --config Release --target generate_gradus_presets -- -m:4 /nr:false ) so that its presets are in its commit; never edit a .vstpreset by hand. If a fix cannot be judged without running it, build and say why in deviations.
+   Exceptions: a task that changes tools/gradus_preset_generator.cpp builds and runs the generator ( ${CMAKE} --build ${BUILD_DIR} --config Release --target generate_gradus_presets -- ${BUILD_ARGS} ) so that its presets are in its commit; never edit a .vstpreset by hand. If a fix cannot be judged without running it, build and say why in deviations.
    A test is changed only when it is wrong, never to fit the code, in a commit of its own "test(gradus): <why>"; the reviewer sees every test that changed after it was red.
 5. After the last fix:  ${PROGRESS} green ${AUDIT} --out ${LOG_ROOT}/build  . It builds the test programs and runs every test of the batch. Then the other Gradus and engine tests:  ${gateCommand(t, 'gate')}  with the test programs gradus_tests and every dsp_..._tests that  ${PROGRESS} status ${AUDIT}  lists under "suites" (build those first). Leave ruinae_tests, other plugins, pluginval and clang-tidy to the closing agent.
 6. FAILURES: read the failing assertion against the commits of this batch and repair. If the cause is unclear, take out one fix at a time, newest first, without committing:  git -C "${WT}" revert --no-commit <sha> , build, run the failing case by name, then put everything back with  git -C "${WT}" restore --source=HEAD --staged --worktree -- . ":(exclude)${AUDIT}/progress.json"  (your checkout is clean before you start this). Repairs are commits "fix(gradus): audit <task>, follow-up: <what>". Collect several repairs before you build again.
@@ -203,13 +213,13 @@ You CLOSE batch ${t.batch} (${t.tasks.join(', ')}; base ${t.base}): the slow che
 
 1.  ${PROGRESS} status ${AUDIT}  prints "suites": the test programs this batch can reach.
 ${t.preset_impact ? `2. PRESET PROBE, prepared before the build so that one build serves both: copy ${AUDIT}/probes/audit_audibility.cpp.txt and audit_accuracy.cpp.txt to plugins/gradus/tests/audit/audit_audibility.cpp and audit_accuracy.cpp, and add both to the gradus_tests sources in plugins/gradus/tests/CMakeLists.txt. They are hidden cases and are never committed. A call in them that this batch's fixes changed is adapted in the copy.` : '2. (No preset probe: no task of this batch changes a preset.)'}
-3. BUILD:  cd "${WT}" && ${CMAKE} --build ${BUILD_DIR} --config Release --target <suites> Gradus Ruinae -- -m:4 /nr:false  > ${LOG_ROOT}/batch${t.batch}/close-build.log 2>&1  (without Ruinae when neither dsp/ nor plugins/shared/ changed since the base). Then  node tools/check-build-warnings.js <that log>  : zero warnings.
+3. BUILD:  cd "${WT}" && ${CMAKE} --build ${BUILD_DIR} --config Release --target <suites> Gradus Ruinae -- ${BUILD_ARGS}  > ${LOG_ROOT}/batch${t.batch}/close-build.log 2>&1  (without Ruinae when neither dsp/ nor plugins/shared/ changed since the base). Then  node tools/check-build-warnings.js <that log>  : zero warnings.
 4. GATE, in one run with every suite:  ${gateCommand(t, 'close')}  > ${LOG_ROOT}/batch${t.batch}/gate.log 2>&1 . When dsp_systems_tests ran:  git -C "${WT}" checkout -- <changed files under specs/profundum-*/evidence/> .
-5. PLUGINVAL:  ${MAIN}/tools/pluginval.exe --strictness-level 5 --validate "${WT}/${BUILD_DIR}/VST3/Release/Gradus.vst3"  > ${LOG_ROOT}/batch${t.batch}/pluginval.log 2>&1 ; the same for Ruinae.vst3 into pluginval-ruinae.log when it was built. The exit code is the verdict.
-6. CLANG-TIDY, per target the batch touches (gradus, dsp, shared, generators):  cd "${WT}" && pwsh -NoProfile -File ./tools/run-clang-tidy.ps1 -Target <target> -BuildDir build/windows-ninja -Base ${t.base}  . It analyzes what the batch changed. Reconfigure the ninja preset once when new files are missing from its database. Zero errors, zero warnings (findings in the two probe files do not count).
+${CLOUD ? `5. VALIDATOR (pluginval does not exist here):  ${BUILD_DIR}/bin/Release/validator ${BUILD_DIR}/VST3/Release/Gradus.vst3  > ${LOG_ROOT}/batch${t.batch}/validator.log 2>&1 ; the same for Ruinae.vst3 into validator-ruinae.log when it was built. The result line must say 0 tests failed. Report it in the field pluginval, as the validator's.` : `5. PLUGINVAL:  ${MAIN}/tools/pluginval.exe --strictness-level 5 --validate "${WT}/${BUILD_DIR}/VST3/Release/Gradus.vst3"  > ${LOG_ROOT}/batch${t.batch}/pluginval.log 2>&1 ; the same for Ruinae.vst3 into pluginval-ruinae.log when it was built. The exit code is the verdict.`}
+6. CLANG-TIDY, per target the batch touches (gradus, dsp, shared, generators):  cd "${WT}" && ${TIDY} ${t.base}  . It analyzes what the batch changed. ${CLOUD ? 'When new files are missing from its database:  cmake build/linux-tidy  once.' : 'Reconfigure the ninja preset once when new files are missing from its database.'} Zero errors, zero warnings (findings in the two probe files do not count).
 7. GENERATED FILES:  node tools/gen-repo-map.js --check ,  node tools/gen-symbols.js --check ,  node tools/gen-specs-index.js --check  (run them after the probe files are gone).
-${t.preset_impact ? `8. PRESET TABLE. Create ${LOG_ROOT}/presets/batch${t.batch}/ and run with the environment variable KRATE_PROBE_OUT set to it, each in its own process:  ${BUILD_DIR}/bin/Release/gradus_tests.exe "audit_audibility presets 0"  to  "... presets 4" , and  "audit_accuracy B3 factory presets" . BEFORE = the newest earlier folder ${LOG_ROOT}/presets/batch<M>/ ; when there is none, the audit's own ${AUDIT}/probes/audit_audibility-presets.csv and audit_accuracy-B3-factory-presets.csv. Compare per preset, with a small Node script in ${LOG_ROOT}/ : notes, pitches, minPitch, maxPitch, velMean, lenMeanMs, maxPoly, hang, and pitches_for_ever. List every preset that changed, before -> after, and the task of this batch that explains it. A change no task explains is a problem. Then remove plugins/gradus/tests/audit/ and restore the file with  git -C "${WT}" checkout -- plugins/gradus/tests/CMakeLists.txt .` : '8. preset_table: "not measured: no PRESET-IMPACT task".'}
-9. When everything is green and  git -C "${WT}" status --porcelain  shows nothing but ${AUDIT}/progress.json:  ${PROGRESS} close ${AUDIT} --gate ${LOG_ROOT}/batch${t.batch}/gate.log --pluginval ${LOG_ROOT}/batch${t.batch}/pluginval.log  . It checks the logs itself and refuses when a task is open or a suite is not covered: then return closed=false with its problems. Only for a suite that does not exist on this machine, add  --skip-suite "<suite>=<reason>"  and report it. After it exits 0, commit ${AUDIT}/progress.json : "chore(gradus): audit batch ${t.batch} closed".
+${t.preset_impact ? `8. PRESET TABLE. Create ${LOG_ROOT}/presets/batch${t.batch}/ and run with the environment variable KRATE_PROBE_OUT set to it, each in its own process:  ${BUILD_DIR}/bin/Release/gradus_tests${CLOUD ? '' : '.exe'} "audit_audibility presets 0"  to  "... presets 4" , and  "audit_accuracy B3 factory presets" . BEFORE = the newest earlier folder ${LOG_ROOT}/presets/batch<M>/ ; when there is none, the audit's own ${AUDIT}/probes/audit_audibility-presets.csv and audit_accuracy-B3-factory-presets.csv. Compare per preset, with a small Node script in ${LOG_ROOT}/ : notes, pitches, minPitch, maxPitch, velMean, lenMeanMs, maxPoly, hang, and pitches_for_ever. List every preset that changed, before -> after, and the task of this batch that explains it. A change no task explains is a problem. Then remove plugins/gradus/tests/audit/ and restore the file with  git -C "${WT}" checkout -- plugins/gradus/tests/CMakeLists.txt .` : '8. preset_table: "not measured: no PRESET-IMPACT task".'}
+9. When everything is green and  git -C "${WT}" status --porcelain  shows nothing but ${AUDIT}/progress.json:  ${PROGRESS} close ${AUDIT} --gate ${LOG_ROOT}/batch${t.batch}/gate.log ${CLOUD ? '--validator' : '--pluginval'} ${LOG_ROOT}/batch${t.batch}/${CLOUD ? 'validator' : 'pluginval'}.log  . It checks the logs itself and refuses when a task is open or a suite is not covered: then return closed=false with its problems. Only for a suite that does not exist on this machine, add  --skip-suite "<suite>=<reason>"  and report it. After it exits 0, commit ${AUDIT}/progress.json : "chore(gradus): audit batch ${t.batch} closed".
 
 ${RULES}`
 
