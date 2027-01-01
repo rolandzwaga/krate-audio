@@ -1,0 +1,25 @@
+name|setup|metric|value|bar|verdict|suspect
+freeze:hall|chord, size 0.5, freeze at 2 s, mod depth 0.0|broadband level 34 s re 4 s dB|0.003|+-1|ok|
+freeze:hall|chord, size 0.5, freeze at 2 s, mod depth 0.0, band 125 Hz|band level 34 s re 4 s dB|-0.020|+-1|ok|
+freeze:hall|chord, size 0.5, freeze at 2 s, mod depth 0.0, band 250 Hz|band level 34 s re 4 s dB|-0.007|+-1|ok|
+freeze:hall|chord, size 0.5, freeze at 2 s, mod depth 0.0, band 500 Hz|band level 34 s re 4 s dB|0.025|+-1|ok|
+freeze:hall|chord, size 0.5, freeze at 2 s, mod depth 0.0, band 1000 Hz|band level 34 s re 4 s dB|0.027|+-1|ok|
+freeze:hall|chord, size 0.5, freeze at 2 s, mod depth 0.0, band 2000 Hz|band level 34 s re 4 s dB|-0.003|+-1|ok|
+freeze:hall|chord, size 0.5, freeze at 2 s, mod depth 0.0, band 4000 Hz|band level 34 s re 4 s dB|-0.001|+-1|ok|
+freeze:hall|chord, size 0.5, freeze at 2 s, mod depth 0.0, band 8000 Hz|band level 34 s re 4 s dB|-0.003|+-1|ok|
+freeze:hall|chord, size 0.5, freeze at 2 s, mod depth 0.5|broadband level 34 s re 4 s dB|0.036|+-1|ok|
+freeze:hall|chord, size 0.5, freeze at 2 s, mod depth 0.5, band 125 Hz|band level 34 s re 4 s dB|0.044|+-1|ok|
+freeze:hall|chord, size 0.5, freeze at 2 s, mod depth 0.5, band 250 Hz|band level 34 s re 4 s dB|0.003|+-1|ok|
+freeze:hall|chord, size 0.5, freeze at 2 s, mod depth 0.5, band 500 Hz|band level 34 s re 4 s dB|-0.021|+-1|ok|
+freeze:hall|chord, size 0.5, freeze at 2 s, mod depth 0.5, band 1000 Hz|band level 34 s re 4 s dB|0.288|+-1|ok|
+freeze:hall|chord, size 0.5, freeze at 2 s, mod depth 0.5, band 2000 Hz|band level 34 s re 4 s dB|-0.228|+-1|ok|
+freeze:hall|chord, size 0.5, freeze at 2 s, mod depth 0.5, band 4000 Hz|band level 34 s re 4 s dB|-4.425|+-1|bad|FDNReverb (freeze loop): interpolation loss of the modulated read, repeated every pass
+freeze:hall|chord, size 0.5, freeze at 2 s, mod depth 0.5, band 8000 Hz|band level 34 s re 4 s dB|-14.237|+-1|bad|FDNReverb (freeze loop): interpolation loss of the modulated read, repeated every pass
+freeze:hall|chord, size 0.5, freeze at 2 s, mod depth 1.0|broadband level 34 s re 4 s dB|-0.062|+-1|ok|
+freeze:hall|chord, size 0.5, freeze at 2 s, mod depth 1.0, band 125 Hz|band level 34 s re 4 s dB|-0.124|+-1|ok|
+freeze:hall|chord, size 0.5, freeze at 2 s, mod depth 1.0, band 250 Hz|band level 34 s re 4 s dB|-0.619|+-1|suspicious|FDNReverb (freeze loop): interpolation loss of the modulated read, repeated every pass
+freeze:hall|chord, size 0.5, freeze at 2 s, mod depth 1.0, band 500 Hz|band level 34 s re 4 s dB|-0.020|+-1|ok|
+freeze:hall|chord, size 0.5, freeze at 2 s, mod depth 1.0, band 1000 Hz|band level 34 s re 4 s dB|0.221|+-1|ok|
+freeze:hall|chord, size 0.5, freeze at 2 s, mod depth 1.0, band 2000 Hz|band level 34 s re 4 s dB|-0.108|+-1|ok|
+freeze:hall|chord, size 0.5, freeze at 2 s, mod depth 1.0, band 4000 Hz|band level 34 s re 4 s dB|-4.458|+-1|bad|FDNReverb (freeze loop): interpolation loss of the modulated read, repeated every pass
+freeze:hall|chord, size 0.5, freeze at 2 s, mod depth 1.0, band 8000 Hz|band level 34 s re 4 s dB|-13.757|+-1|bad|FDNReverb (freeze loop): interpolation loss of the modulated read, repeated every pass

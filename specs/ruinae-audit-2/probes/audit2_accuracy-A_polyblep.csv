@@ -1,0 +1,124 @@
+name|setup|metric|value|bar|verdict|suspect
+polyblep:saw|note 24, vel 127, 48 kHz, 2.7 s|pitch error cents|0.062|+-3|ok|
+polyblep:saw|note 24, vel 127, 48 kHz, 2.7 s|worst harmonic 2-16 below 10 kHz against ideal dB (H11)|0.381|+-2|ok|
+polyblep:saw|note 24, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 19908 Hz; re fundamental -85.4; up to Nyquist -75.8)|-85.42|< -50 dB|ok|
+polyblep:saw|note 48, vel 127, 48 kHz, 2.7 s|pitch error cents|0.014|+-3|ok|
+polyblep:saw|note 48, vel 127, 48 kHz, 2.7 s|worst harmonic 2-16 below 10 kHz against ideal dB (H16)|-0.103|+-2|ok|
+polyblep:saw|note 48, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 19875 Hz; re fundamental -74.3; up to Nyquist -64.2)|-74.30|< -50 dB|ok|
+polyblep:saw|note 72, vel 127, 48 kHz, 2.7 s|pitch error cents|-0.003|+-3|ok|
+polyblep:saw|note 72, vel 127, 48 kHz, 2.7 s|worst harmonic 2-16 below 10 kHz against ideal dB (H16)|-2.075|+-2|bad|PolyBlepOscillator::process
+polyblep:saw|note 72, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 19744 Hz; re fundamental -63.1; up to Nyquist -52.3)|-63.13|< -50 dB|ok|
+polyblep:saw|note 96, vel 127, 48 kHz, 2.7 s|pitch error cents|0.001|+-3|ok|
+polyblep:saw|note 96, vel 127, 48 kHz, 2.7 s|worst harmonic 2-16 below 10 kHz against ideal dB (H4)|-1.956|+-2|suspicious|PolyBlepOscillator::process
+polyblep:saw|note 96, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 18698 Hz; re fundamental -53.0; up to Nyquist -42.8)|-53.02|< -35 dB|ok|
+polyblep:saw|note 108, vel 127, 48 kHz, 2.7 s|pitch error cents|-0.000|+-3|ok|
+polyblep:saw|note 108, vel 127, 48 kHz, 2.7 s|worst harmonic 2-16 below 10 kHz against ideal dB (H2)|-1.568|+-2|suspicious|PolyBlepOscillator::process
+polyblep:saw|note 108, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 18698 Hz; re fundamental -46.4; up to Nyquist -36.2)|-46.37|< -35 dB|ok|
+polyblep:saw|note 24|RMS level re median of the five notes dB|0.000|+-3|ok|
+polyblep:saw|note 48|RMS level re median of the five notes dB|0.197|+-3|ok|
+polyblep:saw|note 72|RMS level re median of the five notes dB|0.061|+-3|ok|
+polyblep:saw|note 96|RMS level re median of the five notes dB|-0.583|+-3|ok|
+polyblep:saw|note 108|RMS level re median of the five notes dB|-1.520|+-3|suspicious|PolyBlepOscillator::process
+polyblep:saw|median of the five notes|RMS dBFS|-8.043|none (info)|info|
+polyblep:square|note 24, vel 127, 48 kHz, 2.7 s|pitch error cents|0.062|+-3|ok|
+polyblep:square|note 24, vel 127, 48 kHz, 2.7 s|worst harmonic 2-16 below 10 kHz against ideal dB (H11)|0.381|+-2|ok|
+polyblep:square|note 24, vel 127, 48 kHz, 2.7 s|strongest harmonic the ideal wave lacks, dB re strongest (H2)|-107.57|< -40 dB|ok|
+polyblep:square|note 24, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 19908 Hz; re fundamental -85.4; up to Nyquist -76.0)|-85.42|< -50 dB|ok|
+polyblep:square|note 48, vel 127, 48 kHz, 2.7 s|pitch error cents|0.014|+-3|ok|
+polyblep:square|note 48, vel 127, 48 kHz, 2.7 s|worst harmonic 2-16 below 10 kHz against ideal dB (H15)|-0.088|+-2|ok|
+polyblep:square|note 48, vel 127, 48 kHz, 2.7 s|strongest harmonic the ideal wave lacks, dB re strongest (H2)|-150.15|< -40 dB|ok|
+polyblep:square|note 48, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 19875 Hz; re fundamental -74.3; up to Nyquist -64.6)|-74.30|< -50 dB|ok|
+polyblep:square|note 72, vel 127, 48 kHz, 2.7 s|pitch error cents|-0.003|+-3|ok|
+polyblep:square|note 72, vel 127, 48 kHz, 2.7 s|worst harmonic 2-16 below 10 kHz against ideal dB (H15)|-1.820|+-2|suspicious|PolyBlepOscillator::process
+polyblep:square|note 72, vel 127, 48 kHz, 2.7 s|strongest harmonic the ideal wave lacks, dB re strongest (H2)|-177.33|< -40 dB|ok|
+polyblep:square|note 72, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 19221 Hz; re fundamental -64.2; up to Nyquist -53.6)|-64.17|< -50 dB|ok|
+polyblep:square|note 96, vel 127, 48 kHz, 2.7 s|pitch error cents|0.001|+-3|ok|
+polyblep:square|note 96, vel 127, 48 kHz, 2.7 s|worst harmonic 2-16 below 10 kHz against ideal dB (H3)|-1.037|+-2|suspicious|PolyBlepOscillator::process
+polyblep:square|note 96, vel 127, 48 kHz, 2.7 s|strongest harmonic the ideal wave lacks, dB re strongest (H4)|-178.08|< -40 dB|ok|
+polyblep:square|note 96, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 16605 Hz; re fundamental -60.1; up to Nyquist -47.3)|-60.11|< -35 dB|ok|
+polyblep:square|note 108, vel 127, 48 kHz, 2.7 s|pitch error cents|-0.000|+-3|ok|
+polyblep:square|note 108, vel 127, 48 kHz, 2.7 s|worst harmonic 2-16 below 10 kHz against ideal dB (H0)|0.000|+-2|ok|
+polyblep:square|note 108, vel 127, 48 kHz, 2.7 s|strongest harmonic the ideal wave lacks, dB re strongest (H2)|-186.20|< -40 dB|ok|
+polyblep:square|note 108, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 18698 Hz; re fundamental -46.4; up to Nyquist -46.4)|-46.37|< -35 dB|ok|
+polyblep:square|note 24|RMS level re median of the five notes dB|0.000|+-3|ok|
+polyblep:square|note 48|RMS level re median of the five notes dB|0.271|+-3|ok|
+polyblep:square|note 72|RMS level re median of the five notes dB|0.188|+-3|ok|
+polyblep:square|note 96|RMS level re median of the five notes dB|-0.251|+-3|ok|
+polyblep:square|note 108|RMS level re median of the five notes dB|-0.917|+-3|ok|
+polyblep:square|median of the five notes|RMS dBFS|-3.331|none (info)|info|
+polyblep:pulse10|note 24, vel 127, 48 kHz, 2.7 s|pitch error cents|0.062|+-3|ok|
+polyblep:pulse10|note 24, vel 127, 48 kHz, 2.7 s|worst harmonic 2-16 below 10 kHz against ideal dB (H11)|0.382|+-2|ok|
+polyblep:pulse10|note 24, vel 127, 48 kHz, 2.7 s|strongest harmonic the ideal wave lacks, dB re strongest (H10)|-143.77|< -40 dB|ok|
+polyblep:pulse10|note 24, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 19712 Hz; re fundamental -75.8; up to Nyquist -65.9)|-75.84|< -50 dB|ok|
+polyblep:pulse10|note 48, vel 127, 48 kHz, 2.7 s|pitch error cents|0.014|+-3|ok|
+polyblep:pulse10|note 48, vel 127, 48 kHz, 2.7 s|worst harmonic 2-16 below 10 kHz against ideal dB (H16)|-0.103|+-2|ok|
+polyblep:pulse10|note 48, vel 127, 48 kHz, 2.7 s|strongest harmonic the ideal wave lacks, dB re strongest (H10)|-157.03|< -40 dB|ok|
+polyblep:pulse10|note 48, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 19875 Hz; re fundamental -64.1; up to Nyquist -54.4)|-64.10|< -50 dB|ok|
+polyblep:pulse10|note 72, vel 127, 48 kHz, 2.7 s|pitch error cents|-0.003|+-3|ok|
+polyblep:pulse10|note 72, vel 127, 48 kHz, 2.7 s|worst harmonic 2-16 below 10 kHz against ideal dB (H16)|-2.075|+-2|bad|PolyBlepOscillator::process
+polyblep:pulse10|note 72, vel 127, 48 kHz, 2.7 s|strongest harmonic the ideal wave lacks, dB re strongest (H10)|-155.46|< -40 dB|ok|
+polyblep:pulse10|note 72, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 19744 Hz; re fundamental -53.4; up to Nyquist -42.5)|-53.37|< -50 dB|suspicious|PolyBlepOscillator::process
+polyblep:pulse10|note 96, vel 127, 48 kHz, 2.7 s|pitch error cents|0.001|+-3|ok|
+polyblep:pulse10|note 96, vel 127, 48 kHz, 2.7 s|worst harmonic 2-16 below 10 kHz against ideal dB (H4)|-1.956|+-2|suspicious|PolyBlepOscillator::process
+polyblep:pulse10|note 96, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 18698 Hz; re fundamental -43.3; up to Nyquist -37.2)|-43.25|< -35 dB|ok|
+polyblep:pulse10|note 108, vel 127, 48 kHz, 2.7 s|pitch error cents|-0.000|+-3|ok|
+polyblep:pulse10|note 108, vel 127, 48 kHz, 2.7 s|worst harmonic 2-16 below 10 kHz against ideal dB (H2)|-1.568|+-2|suspicious|PolyBlepOscillator::process
+polyblep:pulse10|note 108, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 18698 Hz; re fundamental -38.0; up to Nyquist -26.4)|-38.01|< -35 dB|suspicious|PolyBlepOscillator::process
+polyblep:pulse10|note 24|RMS level re median of the five notes dB|0.251|+-3|ok|
+polyblep:pulse10|note 48|RMS level re median of the five notes dB|0.288|+-3|ok|
+polyblep:pulse10|note 72|RMS level re median of the five notes dB|0.000|+-3|ok|
+polyblep:pulse10|note 96|RMS level re median of the five notes dB|-1.444|+-3|ok|
+polyblep:pulse10|note 108|RMS level re median of the five notes dB|-3.728|+-3|bad|PolyBlepOscillator::process
+polyblep:pulse10|median of the five notes|RMS dBFS|-7.834|none (info)|info|
+polyblep:pulse50|note 24, vel 127, 48 kHz, 2.7 s|pitch error cents|0.062|+-3|ok|
+polyblep:pulse50|note 24, vel 127, 48 kHz, 2.7 s|worst harmonic 2-16 below 10 kHz against ideal dB (H11)|0.381|+-2|ok|
+polyblep:pulse50|note 24, vel 127, 48 kHz, 2.7 s|strongest harmonic the ideal wave lacks, dB re strongest (H2)|-107.57|< -40 dB|ok|
+polyblep:pulse50|note 24, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 19908 Hz; re fundamental -85.4; up to Nyquist -76.0)|-85.42|< -50 dB|ok|
+polyblep:pulse50|note 48, vel 127, 48 kHz, 2.7 s|pitch error cents|0.014|+-3|ok|
+polyblep:pulse50|note 48, vel 127, 48 kHz, 2.7 s|worst harmonic 2-16 below 10 kHz against ideal dB (H15)|-0.088|+-2|ok|
+polyblep:pulse50|note 48, vel 127, 48 kHz, 2.7 s|strongest harmonic the ideal wave lacks, dB re strongest (H2)|-150.15|< -40 dB|ok|
+polyblep:pulse50|note 48, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 19875 Hz; re fundamental -74.3; up to Nyquist -64.6)|-74.30|< -50 dB|ok|
+polyblep:pulse50|note 72, vel 127, 48 kHz, 2.7 s|pitch error cents|-0.003|+-3|ok|
+polyblep:pulse50|note 72, vel 127, 48 kHz, 2.7 s|worst harmonic 2-16 below 10 kHz against ideal dB (H15)|-1.820|+-2|suspicious|PolyBlepOscillator::process
+polyblep:pulse50|note 72, vel 127, 48 kHz, 2.7 s|strongest harmonic the ideal wave lacks, dB re strongest (H2)|-177.33|< -40 dB|ok|
+polyblep:pulse50|note 72, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 19221 Hz; re fundamental -64.2; up to Nyquist -53.6)|-64.17|< -50 dB|ok|
+polyblep:pulse50|note 96, vel 127, 48 kHz, 2.7 s|pitch error cents|0.001|+-3|ok|
+polyblep:pulse50|note 96, vel 127, 48 kHz, 2.7 s|worst harmonic 2-16 below 10 kHz against ideal dB (H3)|-1.037|+-2|suspicious|PolyBlepOscillator::process
+polyblep:pulse50|note 96, vel 127, 48 kHz, 2.7 s|strongest harmonic the ideal wave lacks, dB re strongest (H4)|-178.08|< -40 dB|ok|
+polyblep:pulse50|note 96, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 16605 Hz; re fundamental -60.1; up to Nyquist -47.3)|-60.11|< -35 dB|ok|
+polyblep:pulse50|note 108, vel 127, 48 kHz, 2.7 s|pitch error cents|-0.000|+-3|ok|
+polyblep:pulse50|note 108, vel 127, 48 kHz, 2.7 s|worst harmonic 2-16 below 10 kHz against ideal dB (H0)|0.000|+-2|ok|
+polyblep:pulse50|note 108, vel 127, 48 kHz, 2.7 s|strongest harmonic the ideal wave lacks, dB re strongest (H2)|-186.20|< -40 dB|ok|
+polyblep:pulse50|note 108, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 18698 Hz; re fundamental -46.4; up to Nyquist -46.4)|-46.37|< -35 dB|ok|
+polyblep:pulse50|note 24|RMS level re median of the five notes dB|0.000|+-3|ok|
+polyblep:pulse50|note 48|RMS level re median of the five notes dB|0.271|+-3|ok|
+polyblep:pulse50|note 72|RMS level re median of the five notes dB|0.188|+-3|ok|
+polyblep:pulse50|note 96|RMS level re median of the five notes dB|-0.251|+-3|ok|
+polyblep:pulse50|note 108|RMS level re median of the five notes dB|-0.917|+-3|ok|
+polyblep:pulse50|median of the five notes|RMS dBFS|-3.331|none (info)|info|
+polyblep:triangle|note 24, vel 127, 48 kHz, 2.7 s|pitch error cents|0.062|+-3|ok|
+polyblep:triangle|note 24, vel 127, 48 kHz, 2.7 s|worst harmonic 2-16 below 10 kHz against ideal dB (H13)|1.852|+-2|suspicious|PolyBlepOscillator::process
+polyblep:triangle|note 24, vel 127, 48 kHz, 2.7 s|strongest harmonic the ideal wave lacks, dB re strongest (H2)|-108.85|< -40 dB|ok|
+polyblep:triangle|note 24, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 36 Hz; re fundamental -94.9; up to Nyquist -94.9)|-94.87|< -50 dB|ok|
+polyblep:triangle|note 48, vel 127, 48 kHz, 2.7 s|pitch error cents|0.014|+-3|ok|
+polyblep:triangle|note 48, vel 127, 48 kHz, 2.7 s|worst harmonic 2-16 below 10 kHz against ideal dB (H9)|1.463|+-2|suspicious|PolyBlepOscillator::process
+polyblep:triangle|note 48, vel 127, 48 kHz, 2.7 s|strongest harmonic the ideal wave lacks, dB re strongest (H2)|-146.74|< -40 dB|ok|
+polyblep:triangle|note 48, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 134 Hz; re fundamental -97.7; up to Nyquist -97.7)|-97.72|< -50 dB|ok|
+polyblep:triangle|note 72, vel 127, 48 kHz, 2.7 s|pitch error cents|-0.003|+-3|ok|
+polyblep:triangle|note 72, vel 127, 48 kHz, 2.7 s|worst harmonic 2-16 below 10 kHz against ideal dB (H5)|1.310|+-2|suspicious|PolyBlepOscillator::process
+polyblep:triangle|note 72, vel 127, 48 kHz, 2.7 s|strongest harmonic the ideal wave lacks, dB re strongest (H2)|-174.63|< -40 dB|ok|
+polyblep:triangle|note 72, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 19221 Hz; re fundamental -91.5; up to Nyquist -81.4)|-91.52|< -50 dB|ok|
+polyblep:triangle|note 96, vel 127, 48 kHz, 2.7 s|pitch error cents|0.001|+-3|ok|
+polyblep:triangle|note 96, vel 127, 48 kHz, 2.7 s|worst harmonic 2-16 below 10 kHz against ideal dB (H3)|0.681|+-2|ok|
+polyblep:triangle|note 96, vel 127, 48 kHz, 2.7 s|strongest harmonic the ideal wave lacks, dB re strongest (H2)|-182.58|< -40 dB|ok|
+polyblep:triangle|note 96, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 16605 Hz; re fundamental -74.7; up to Nyquist -62.7)|-74.65|< -35 dB|ok|
+polyblep:triangle|note 108, vel 127, 48 kHz, 2.7 s|pitch error cents|-0.000|+-3|ok|
+polyblep:triangle|note 108, vel 127, 48 kHz, 2.7 s|worst harmonic 2-16 below 10 kHz against ideal dB (H0)|0.000|+-2|ok|
+polyblep:triangle|note 108, vel 127, 48 kHz, 2.7 s|strongest harmonic the ideal wave lacks, dB re strongest (H2)|-190.38|< -40 dB|ok|
+polyblep:triangle|note 108, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 18698 Hz; re fundamental -55.3; up to Nyquist -55.3)|-55.27|< -35 dB|ok|
+polyblep:triangle|note 24|RMS level re median of the five notes dB|-0.503|+-3|ok|
+polyblep:triangle|note 48|RMS level re median of the five notes dB|-0.117|+-3|ok|
+polyblep:triangle|note 72|RMS level re median of the five notes dB|0.000|+-3|ok|
+polyblep:triangle|note 96|RMS level re median of the five notes dB|0.320|+-3|ok|
+polyblep:triangle|note 108|RMS level re median of the five notes dB|0.614|+-3|ok|
+polyblep:triangle|median of the five notes|RMS dBFS|-9.103|none (info)|info|

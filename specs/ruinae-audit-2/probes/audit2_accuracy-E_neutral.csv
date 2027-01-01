@@ -1,0 +1,101 @@
+name|setup|metric|value|bar|verdict|suspect
+neutral:harm:simple|shift 0, noise|residual dB after lag 0 and gain -3.00 dB|-84.76|< -40 dB|ok|
+neutral:harm:simple|shift 0, noise|gain after the 3 dB centre pan, dB|0.012|+-3|ok|
+neutral:harm:granular|shift 0, noise|residual dB after lag 0 and gain -3.00 dB|-84.76|< -40 dB|ok|
+neutral:harm:granular|shift 0, noise|gain after the 3 dB centre pan, dB|0.012|+-3|ok|
+neutral:harm:phasevocoder|shift 0, noise|residual dB after lag 4457 and gain -3.01 dB|-56.98|< -40 dB|ok|
+neutral:harm:phasevocoder|shift 0, noise|gain after the 3 dB centre pan, dB|-0.000|+-3|ok|
+neutral:harm:pitchsync|shift 0, noise|residual dB after lag 0 and gain -3.00 dB|-84.76|< -40 dB|ok|
+neutral:harm:pitchsync|shift 0, noise|gain after the 3 dB centre pan, dB|0.012|+-3|ok|
+neutral:morph fully A|noise against crossfade at the same end|residual dB after lag 1115 and gain -0.00 dB|-118.43|< -40 dB|ok|
+neutral:morph fully A|noise against crossfade at the same end|gain dB|-0.000|+-3|ok|
+neutral:morph fully B|noise against crossfade at the same end|residual dB after lag 1261 and gain -1.17 dB|-0.00|< -40 dB|bad|SpectralMorphFilter::applyPhaseSelection (phase source A at every morph position)
+neutral:morph fully B|noise against crossfade at the same end|gain dB|-1.167|+-3|ok|
+neutral:spectral distortion|mode 0, drive 0, noise|residual dB after lag 557 and gain +0.00 dB|-240.00|< -40 dB|ok|
+neutral:spectral distortion|mode 0, drive 0, noise|gain dB|0.000|+-3|ok|
+neutral:spectral distortion|mode 0, drive 0.1, noise|residual dB (gain -0.00 dB)|-63.92|none (info)|info|
+neutral:spectral distortion|mode 1, drive 0, noise|residual dB after lag 557 and gain +0.00 dB|-240.00|< -40 dB|ok|
+neutral:spectral distortion|mode 1, drive 0, noise|gain dB|0.000|+-3|ok|
+neutral:spectral distortion|mode 1, drive 0.1, noise|residual dB (gain -0.01 dB)|-61.8|none (info)|info|
+neutral:spectral distortion|mode 2, drive 0, noise|residual dB after lag 557 and gain +0.00 dB|-240.00|< -40 dB|ok|
+neutral:spectral distortion|mode 2, drive 0, noise|gain dB|0.000|+-3|ok|
+neutral:spectral distortion|mode 2, drive 0.1, noise|residual dB (gain -0.00 dB)|-119|none (info)|info|
+neutral:spectral distortion|mode 3, drive 0, noise|residual dB after lag 557 and gain +0.00 dB|-240.00|< -40 dB|ok|
+neutral:spectral distortion|mode 3, drive 0, noise|gain dB|0.000|+-3|ok|
+neutral:spectral distortion|mode 3, drive 0.1, noise|residual dB (gain -0.00 dB)|-100.1|none (info)|info|
+neutral:spectral delay|FFT 512, 100.0 ms (18.75 hops), feedback 0, mix 1, noise|residual dB after lag 5357 and gain -1.19 dB|-2.77|< -40 dB|bad|SpectralDelay fractional frame read (hop quantisation, R-160 documented)
+neutral:spectral delay|FFT 512, 100.0 ms (18.75 hops), feedback 0, mix 1, noise|gain dB|-1.191|+-3|ok|
+neutral:spectral delay|FFT 512, 251.0 ms (47.06 hops), feedback 0, mix 1, noise|residual dB after lag 12605 and gain -0.08 dB|-16.34|< -40 dB|bad|SpectralDelay fractional frame read (hop quantisation, R-160 documented)
+neutral:spectral delay|FFT 512, 251.0 ms (47.06 hops), feedback 0, mix 1, noise|gain dB|-0.082|+-3|ok|
+neutral:spectral delay|FFT 512, 250.7 ms (47.00 hops), feedback 0, mix 1, noise|residual dB after lag 12589 and gain -0.00 dB|-56.23|< -40 dB|ok|
+neutral:spectral delay|FFT 512, 250.7 ms (47.00 hops), feedback 0, mix 1, noise|gain dB|-0.000|+-3|ok|
+neutral:spectral delay|FFT 1024, 100.0 ms (9.38 hops), feedback 0, mix 1, noise|residual dB after lag 5915 and gain -1.16 dB|-2.46|< -40 dB|bad|SpectralDelay fractional frame read (hop quantisation, R-160 documented)
+neutral:spectral delay|FFT 1024, 100.0 ms (9.38 hops), feedback 0, mix 1, noise|gain dB|-1.157|+-3|ok|
+neutral:spectral delay|FFT 1024, 251.0 ms (23.53 hops), feedback 0, mix 1, noise|residual dB after lag 13163 and gain -1.54 dB|-0.80|< -40 dB|bad|SpectralDelay fractional frame read (hop quantisation, R-160 documented)
+neutral:spectral delay|FFT 1024, 251.0 ms (23.53 hops), feedback 0, mix 1, noise|gain dB|-1.544|+-3|suspicious|SpectralDelay fractional frame read (hop quantisation, R-160 documented)
+neutral:spectral delay|FFT 1024, 245.3 ms (23.00 hops), feedback 0, mix 1, noise|residual dB after lag 12891 and gain -0.00 dB|-127.55|< -40 dB|ok|
+neutral:spectral delay|FFT 1024, 245.3 ms (23.00 hops), feedback 0, mix 1, noise|gain dB|-0.000|+-3|ok|
+neutral:spectral delay|FFT 2048, 100.0 ms (4.69 hops), feedback 0, mix 1, noise|residual dB after lag 7029 and gain -1.38 dB|-1.72|< -40 dB|bad|SpectralDelay fractional frame read (hop quantisation, R-160 documented)
+neutral:spectral delay|FFT 2048, 100.0 ms (4.69 hops), feedback 0, mix 1, noise|gain dB|-1.377|+-3|ok|
+neutral:spectral delay|FFT 2048, 251.0 ms (11.77 hops), feedback 0, mix 1, noise|residual dB after lag 14277 and gain -1.12 dB|-3.16|< -40 dB|bad|SpectralDelay fractional frame read (hop quantisation, R-160 documented)
+neutral:spectral delay|FFT 2048, 251.0 ms (11.77 hops), feedback 0, mix 1, noise|gain dB|-1.120|+-3|ok|
+neutral:spectral delay|FFT 2048, 256.0 ms (12.00 hops), feedback 0, mix 1, noise|residual dB after lag 14517 and gain -0.00 dB|-56.23|< -40 dB|ok|
+neutral:spectral delay|FFT 2048, 256.0 ms (12.00 hops), feedback 0, mix 1, noise|gain dB|-0.000|+-3|ok|
+neutral:spectral delay|FFT 4096, 100.0 ms (2.34 hops), feedback 0, mix 1, noise|residual dB after lag 9258 and gain -1.11 dB|-2.88|< -40 dB|bad|SpectralDelay fractional frame read (hop quantisation, R-160 documented)
+neutral:spectral delay|FFT 4096, 100.0 ms (2.34 hops), feedback 0, mix 1, noise|gain dB|-1.106|+-3|ok|
+neutral:spectral delay|FFT 4096, 251.0 ms (5.88 hops), feedback 0, mix 1, noise|residual dB after lag 16506 and gain -0.43 dB|-8.34|< -40 dB|bad|SpectralDelay fractional frame read (hop quantisation, R-160 documented)
+neutral:spectral delay|FFT 4096, 251.0 ms (5.88 hops), feedback 0, mix 1, noise|gain dB|-0.433|+-3|ok|
+neutral:spectral delay|FFT 4096, 256.0 ms (6.00 hops), feedback 0, mix 1, noise|residual dB after lag 16746 and gain -0.00 dB|-56.23|< -40 dB|ok|
+neutral:spectral delay|FFT 4096, 256.0 ms (6.00 hops), feedback 0, mix 1, noise|gain dB|-0.000|+-3|ok|
+neutral:harm:simple|shift 0, saw C3|residual dB after lag 0 and gain -3.00 dB|-126.34|< -40 dB|ok|
+neutral:harm:simple|shift 0, saw C3|gain after the 3 dB centre pan, dB|0.012|+-3|ok|
+neutral:harm:granular|shift 0, saw C3|residual dB after lag 0 and gain -3.00 dB|-126.34|< -40 dB|ok|
+neutral:harm:granular|shift 0, saw C3|gain after the 3 dB centre pan, dB|0.012|+-3|ok|
+neutral:harm:phasevocoder|shift 0, saw C3|residual dB after lag 4457 and gain -3.01 dB|-57.28|< -40 dB|ok|
+neutral:harm:phasevocoder|shift 0, saw C3|gain after the 3 dB centre pan, dB|0.003|+-3|ok|
+neutral:harm:pitchsync|shift 0, saw C3|residual dB after lag 0 and gain -3.00 dB|-126.34|< -40 dB|ok|
+neutral:harm:pitchsync|shift 0, saw C3|gain after the 3 dB centre pan, dB|0.012|+-3|ok|
+neutral:morph fully A|saw C3 against crossfade at the same end|residual dB after lag 1115 and gain -0.00 dB|-125.15|< -40 dB|ok|
+neutral:morph fully A|saw C3 against crossfade at the same end|gain dB|-0.000|+-3|ok|
+neutral:morph fully B|saw C3 against crossfade at the same end|residual dB after lag 7881 and gain -3.80 dB|-0.00|< -40 dB|bad|SpectralMorphFilter::applyPhaseSelection (phase source A at every morph position)
+neutral:morph fully B|saw C3 against crossfade at the same end|gain dB|-3.799|+-3|bad|SpectralMorphFilter::applyPhaseSelection (phase source A at every morph position)
+neutral:spectral distortion|mode 0, drive 0, saw C3|residual dB after lag 557 and gain +0.00 dB|-240.00|< -40 dB|ok|
+neutral:spectral distortion|mode 0, drive 0, saw C3|gain dB|0.000|+-3|ok|
+neutral:spectral distortion|mode 0, drive 0.1, saw C3|residual dB (gain -0.13 dB)|-34.59|none (info)|info|
+neutral:spectral distortion|mode 1, drive 0, saw C3|residual dB after lag 557 and gain +0.00 dB|-240.00|< -40 dB|ok|
+neutral:spectral distortion|mode 1, drive 0, saw C3|gain dB|0.000|+-3|ok|
+neutral:spectral distortion|mode 1, drive 0.1, saw C3|residual dB (gain -0.18 dB)|-32.46|none (info)|info|
+neutral:spectral distortion|mode 2, drive 0, saw C3|residual dB after lag 557 and gain +0.00 dB|-240.00|< -40 dB|ok|
+neutral:spectral distortion|mode 2, drive 0, saw C3|gain dB|0.000|+-3|ok|
+neutral:spectral distortion|mode 2, drive 0.1, saw C3|residual dB (gain -0.00 dB)|-127.2|none (info)|info|
+neutral:spectral distortion|mode 3, drive 0, saw C3|residual dB after lag 557 and gain +0.00 dB|-240.00|< -40 dB|ok|
+neutral:spectral distortion|mode 3, drive 0, saw C3|gain dB|0.000|+-3|ok|
+neutral:spectral distortion|mode 3, drive 0.1, saw C3|residual dB (gain -0.00 dB)|-88.56|none (info)|info|
+neutral:spectral delay|FFT 512, 100.0 ms (18.75 hops), feedback 0, mix 1, saw C3|residual dB after lag 14550 and gain -0.21 dB|-3.44|< -40 dB|bad|SpectralDelay fractional frame read (hop quantisation, R-160 documented)
+neutral:spectral delay|FFT 512, 100.0 ms (18.75 hops), feedback 0, mix 1, saw C3|gain dB|-0.206|+-3|ok|
+neutral:spectral delay|FFT 512, 251.0 ms (47.06 hops), feedback 0, mix 1, saw C3|residual dB after lag 9655 and gain -0.15 dB|-10.33|< -40 dB|bad|SpectralDelay fractional frame read (hop quantisation, R-160 documented)
+neutral:spectral delay|FFT 512, 251.0 ms (47.06 hops), feedback 0, mix 1, saw C3|gain dB|-0.146|+-3|ok|
+neutral:spectral delay|FFT 512, 250.7 ms (47.00 hops), feedback 0, mix 1, saw C3|residual dB after lag 12589 and gain -0.00 dB|-86.44|< -40 dB|ok|
+neutral:spectral delay|FFT 512, 250.7 ms (47.00 hops), feedback 0, mix 1, saw C3|gain dB|-0.000|+-3|ok|
+neutral:spectral delay|FFT 1024, 100.0 ms (9.38 hops), feedback 0, mix 1, saw C3|residual dB after lag 5915 and gain -0.12 dB|-21.52|< -40 dB|bad|SpectralDelay fractional frame read (hop quantisation, R-160 documented)
+neutral:spectral delay|FFT 1024, 100.0 ms (9.38 hops), feedback 0, mix 1, saw C3|gain dB|-0.118|+-3|ok|
+neutral:spectral delay|FFT 1024, 251.0 ms (23.53 hops), feedback 0, mix 1, saw C3|residual dB after lag 18667 and gain -0.10 dB|-22.41|< -40 dB|bad|SpectralDelay fractional frame read (hop quantisation, R-160 documented)
+neutral:spectral delay|FFT 1024, 251.0 ms (23.53 hops), feedback 0, mix 1, saw C3|gain dB|-0.097|+-3|ok|
+neutral:spectral delay|FFT 1024, 245.3 ms (23.00 hops), feedback 0, mix 1, saw C3|residual dB after lag 12891 and gain -0.00 dB|-127.53|< -40 dB|ok|
+neutral:spectral delay|FFT 1024, 245.3 ms (23.00 hops), feedback 0, mix 1, saw C3|gain dB|-0.000|+-3|ok|
+neutral:spectral delay|FFT 2048, 100.0 ms (4.69 hops), feedback 0, mix 1, saw C3|residual dB after lag 1158 and gain -0.00 dB|-44.09|< -40 dB|suspicious|SpectralDelay fractional frame read (hop quantisation, R-160 documented)
+neutral:spectral delay|FFT 2048, 100.0 ms (4.69 hops), feedback 0, mix 1, saw C3|gain dB|-0.001|+-3|ok|
+neutral:spectral delay|FFT 2048, 251.0 ms (11.77 hops), feedback 0, mix 1, saw C3|residual dB after lag 2535 and gain -0.00 dB|-37.37|< -40 dB|bad|SpectralDelay fractional frame read (hop quantisation, R-160 documented)
+neutral:spectral delay|FFT 2048, 251.0 ms (11.77 hops), feedback 0, mix 1, saw C3|gain dB|-0.004|+-3|ok|
+neutral:spectral delay|FFT 2048, 256.0 ms (12.00 hops), feedback 0, mix 1, saw C3|residual dB after lag 14517 and gain -0.00 dB|-78.58|< -40 dB|ok|
+neutral:spectral delay|FFT 2048, 256.0 ms (12.00 hops), feedback 0, mix 1, saw C3|gain dB|-0.000|+-3|ok|
+neutral:spectral delay|FFT 4096, 100.0 ms (2.34 hops), feedback 0, mix 1, saw C3|residual dB after lag 9258 and gain -0.00 dB|-53.94|< -40 dB|ok|
+neutral:spectral delay|FFT 4096, 100.0 ms (2.34 hops), feedback 0, mix 1, saw C3|gain dB|-0.000|+-3|ok|
+neutral:spectral delay|FFT 4096, 251.0 ms (5.88 hops), feedback 0, mix 1, saw C3|residual dB after lag 16506 and gain -0.00 dB|-46.44|< -40 dB|ok|
+neutral:spectral delay|FFT 4096, 251.0 ms (5.88 hops), feedback 0, mix 1, saw C3|gain dB|-0.001|+-3|ok|
+neutral:spectral delay|FFT 4096, 256.0 ms (6.00 hops), feedback 0, mix 1, saw C3|residual dB after lag 16746 and gain -0.00 dB|-78.58|< -40 dB|ok|
+neutral:spectral delay|FFT 4096, 256.0 ms (6.00 hops), feedback 0, mix 1, saw C3|gain dB|-0.000|+-3|ok|
+neutral:harm:simple|shift 0, sine A4|worst sideband dBc|-121.30|< -40 dB|ok|
+neutral:harm:granular|shift 0, sine A4|worst sideband dBc|-121.30|< -40 dB|ok|
+neutral:harm:phasevocoder|shift 0, sine A4|worst sideband dBc|-121.23|< -40 dB|ok|
+neutral:harm:pitchsync|shift 0, sine A4|worst sideband dBc|-121.30|< -40 dB|ok|

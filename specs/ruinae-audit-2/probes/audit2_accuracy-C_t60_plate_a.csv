@@ -1,0 +1,79 @@
+name|setup|metric|value|bar|verdict|suspect
+t60:plate|size 0.1, damping 0.0, mod depth 0, band 125 Hz|T60 s|2.255 (formula 2.033, +11 %)|+-25 %|ok|
+t60:plate|size 0.1, damping 0.0, mod depth 0, band 250 Hz|T60 s|2.180 (formula 2.033, +7 %)|+-25 %|ok|
+t60:plate|size 0.1, damping 0.0, mod depth 0, band 500 Hz|T60 s|2.196 (formula 2.033, +8 %)|+-25 %|ok|
+t60:plate|size 0.1, damping 0.0, mod depth 0, band 1000 Hz|T60 s|2.214 (formula 2.031, +9 %)|+-25 %|ok|
+t60:plate|size 0.1, damping 0.0, mod depth 0, band 2000 Hz|T60 s|2.219 (formula 2.027, +10 %)|+-25 %|ok|
+t60:plate|size 0.1, damping 0.0, mod depth 0, band 4000 Hz|T60 s|2.201 (formula 2.010, +9 %)|+-25 %|ok|
+t60:plate|size 0.1, damping 0.0, mod depth 0, band 8000 Hz|T60 s|2.164 (formula 1.963, +10 %)|+-25 %|ok|
+tail:plate|size 0.1, damping 0.0|getTailSamples s|3.00 (slowest band T60 2.25, +33 %)|not shorter than the slowest band's T60; more than twice as long = suspicious|ok|
+t60:plate|size 0.1, damping 0.5, mod depth 0, band 125 Hz|T60 s|2.250 (formula 2.028, +11 %)|+-25 %|ok|
+t60:plate|size 0.1, damping 0.5, mod depth 0, band 250 Hz|T60 s|2.162 (formula 2.015, +7 %)|+-25 %|ok|
+t60:plate|size 0.1, damping 0.5, mod depth 0, band 500 Hz|T60 s|2.133 (formula 1.970, +8 %)|+-25 %|ok|
+t60:plate|size 0.1, damping 0.5, mod depth 0, band 1000 Hz|T60 s|1.985 (formula 1.846, +8 %)|+-25 %|ok|
+t60:plate|size 0.1, damping 0.5, mod depth 0, band 2000 Hz|T60 s|1.748 (formula 1.603, +9 %)|+-25 %|ok|
+t60:plate|size 0.1, damping 0.5, mod depth 0, band 4000 Hz|T60 s|1.433 (formula 1.282, +12 %)|+-25 %|ok|
+t60:plate|size 0.1, damping 0.5, mod depth 0, band 8000 Hz|T60 s|1.177 (formula 0.996, +18 %)|+-25 %|suspicious|Reverb::setParams decay / damping map
+tail:plate|size 0.1, damping 0.5|getTailSamples s|3.00 (slowest band T60 2.25, +33 %)|not shorter than the slowest band's T60; more than twice as long = suspicious|ok|
+t60:plate|size 0.1, damping 1.0, mod depth 0, band 125 Hz|T60 s|2.046 (formula 1.779, +15 %)|+-25 %|suspicious|target is the probe diffuse-field estimate of the one-pole damping filter, so at most suspicious
+t60:plate|size 0.1, damping 1.0, mod depth 0, band 250 Hz|T60 s|1.593 (formula 1.500, +6 %)|+-25 %|ok|
+t60:plate|size 0.1, damping 1.0, mod depth 0, band 500 Hz|T60 s|1.357 (formula 1.173, +16 %)|+-25 %|suspicious|target is the probe diffuse-field estimate of the one-pole damping filter, so at most suspicious
+t60:plate|size 0.1, damping 1.0, mod depth 0, band 1000 Hz|T60 s|1.074 (formula 0.905, +19 %)|+-25 %|suspicious|target is the probe diffuse-field estimate of the one-pole damping filter, so at most suspicious
+t60:plate|size 0.1, damping 1.0, mod depth 0, band 2000 Hz|T60 s|0.773 (formula 0.722, +7 %)|+-25 %|ok|
+t60:plate|size 0.1, damping 1.0, mod depth 0, band 4000 Hz|T60 s|0.598 (formula 0.601, -0 %)|+-25 %|ok|
+t60:plate|size 0.1, damping 1.0, mod depth 0, band 8000 Hz|T60 s|0.555 (formula 0.517, +7 %)|+-25 %|ok|
+tail:plate|size 0.1, damping 1.0|getTailSamples s|3.00 (slowest band T60 2.05, +47 %)|not shorter than the slowest band's T60; more than twice as long = suspicious|ok|
+damping:plate|size 0.1, damping 0.0 to 0.5|8 kHz T60 shortened by %|45.6|> 20 %|ok|
+damping:plate|size 0.1, damping 0.5 to 1.0|8 kHz T60 shortened by %|52.9|> 20 %|ok|
+t60:plate|size 0.5, damping 0.0, mod depth 0, band 125 Hz|T60 s|3.878 (formula 3.512, +10 %)|+-25 %|ok|
+t60:plate|size 0.5, damping 0.0, mod depth 0, band 250 Hz|T60 s|3.762 (formula 3.512, +7 %)|+-25 %|ok|
+t60:plate|size 0.5, damping 0.0, mod depth 0, band 500 Hz|T60 s|3.788 (formula 3.511, +8 %)|+-25 %|ok|
+t60:plate|size 0.5, damping 0.0, mod depth 0, band 1000 Hz|T60 s|3.816 (formula 3.508, +9 %)|+-25 %|ok|
+t60:plate|size 0.5, damping 0.0, mod depth 0, band 2000 Hz|T60 s|3.814 (formula 3.494, +9 %)|+-25 %|ok|
+t60:plate|size 0.5, damping 0.0, mod depth 0, band 4000 Hz|T60 s|3.774 (formula 3.446, +10 %)|+-25 %|ok|
+t60:plate|size 0.5, damping 0.0, mod depth 0, band 8000 Hz|T60 s|3.652 (formula 3.314, +10 %)|+-25 %|ok|
+tail:plate|size 0.5, damping 0.0|getTailSamples s|7.00 (slowest band T60 3.88, +81 %)|not shorter than the slowest band's T60; more than twice as long = suspicious|ok|
+t60:plate|size 0.5, damping 0.5, mod depth 0, band 125 Hz|T60 s|3.866 (formula 3.499, +10 %)|+-25 %|ok|
+t60:plate|size 0.5, damping 0.5, mod depth 0, band 250 Hz|T60 s|3.709 (formula 3.461, +7 %)|+-25 %|ok|
+t60:plate|size 0.5, damping 0.5, mod depth 0, band 500 Hz|T60 s|3.601 (formula 3.336, +8 %)|+-25 %|ok|
+t60:plate|size 0.5, damping 0.5, mod depth 0, band 1000 Hz|T60 s|3.278 (formula 3.022, +8 %)|+-25 %|ok|
+t60:plate|size 0.5, damping 0.5, mod depth 0, band 2000 Hz|T60 s|2.684 (formula 2.469, +9 %)|+-25 %|ok|
+t60:plate|size 0.5, damping 0.5, mod depth 0, band 4000 Hz|T60 s|1.941 (formula 1.804, +8 %)|+-25 %|ok|
+t60:plate|size 0.5, damping 0.5, mod depth 0, band 8000 Hz|T60 s|1.432 (formula 1.279, +12 %)|+-25 %|ok|
+tail:plate|size 0.5, damping 0.5|getTailSamples s|7.00 (slowest band T60 3.87, +81 %)|not shorter than the slowest band's T60; more than twice as long = suspicious|ok|
+t60:plate|size 0.5, damping 1.0, mod depth 0, band 125 Hz|T60 s|3.316 (formula 2.865, +16 %)|+-25 %|suspicious|target is the probe diffuse-field estimate of the one-pole damping filter, so at most suspicious
+t60:plate|size 0.5, damping 1.0, mod depth 0, band 250 Hz|T60 s|2.447 (formula 2.249, +9 %)|+-25 %|ok|
+t60:plate|size 0.5, damping 1.0, mod depth 0, band 500 Hz|T60 s|1.754 (formula 1.600, +10 %)|+-25 %|ok|
+t60:plate|size 0.5, damping 1.0, mod depth 0, band 1000 Hz|T60 s|1.312 (formula 1.134, +16 %)|+-25 %|suspicious|target is the probe diffuse-field estimate of the one-pole damping filter, so at most suspicious
+t60:plate|size 0.5, damping 1.0, mod depth 0, band 2000 Hz|T60 s|0.989 (formula 0.857, +15 %)|+-25 %|suspicious|target is the probe diffuse-field estimate of the one-pole damping filter, so at most suspicious
+t60:plate|size 0.5, damping 1.0, mod depth 0, band 4000 Hz|T60 s|0.712 (formula 0.689, +3 %)|+-25 %|ok|
+t60:plate|size 0.5, damping 1.0, mod depth 0, band 8000 Hz|T60 s|0.577 (formula 0.581, -1 %)|+-25 %|ok|
+tail:plate|size 0.5, damping 1.0|getTailSamples s|7.00 (slowest band T60 3.32, +111 %)|not shorter than the slowest band's T60; more than twice as long = suspicious|suspicious|Processor::getTailSamples
+damping:plate|size 0.5, damping 0.0 to 0.5|8 kHz T60 shortened by %|60.8|> 20 %|ok|
+damping:plate|size 0.5, damping 0.5 to 1.0|8 kHz T60 shortened by %|59.7|> 20 %|ok|
+t60:plate|size 0.7, damping 0.0, mod depth 0, band 125 Hz|T60 s|5.535 (formula 5.042, +10 %)|+-25 %|ok|
+t60:plate|size 0.7, damping 0.0, mod depth 0, band 250 Hz|T60 s|5.400 (formula 5.041, +7 %)|+-25 %|ok|
+t60:plate|size 0.7, damping 0.0, mod depth 0, band 500 Hz|T60 s|5.444 (formula 5.040, +8 %)|+-25 %|ok|
+t60:plate|size 0.7, damping 0.0, mod depth 0, band 1000 Hz|T60 s|5.494 (formula 5.032, +9 %)|+-25 %|ok|
+t60:plate|size 0.7, damping 0.0, mod depth 0, band 2000 Hz|T60 s|5.469 (formula 5.005, +9 %)|+-25 %|ok|
+t60:plate|size 0.7, damping 0.0, mod depth 0, band 4000 Hz|T60 s|5.367 (formula 4.910, +9 %)|+-25 %|ok|
+t60:plate|size 0.7, damping 0.0, mod depth 0, band 8000 Hz|T60 s|5.120 (formula 4.652, +10 %)|+-25 %|ok|
+tail:plate|size 0.7, damping 0.0|getTailSamples s|9.00 (slowest band T60 5.53, +63 %)|not shorter than the slowest band's T60; more than twice as long = suspicious|ok|
+t60:plate|size 0.7, damping 0.5, mod depth 0, band 125 Hz|T60 s|5.512 (formula 5.014, +10 %)|+-25 %|ok|
+t60:plate|size 0.7, damping 0.5, mod depth 0, band 250 Hz|T60 s|5.295 (formula 4.938, +7 %)|+-25 %|ok|
+t60:plate|size 0.7, damping 0.5, mod depth 0, band 500 Hz|T60 s|5.078 (formula 4.698, +8 %)|+-25 %|ok|
+t60:plate|size 0.7, damping 0.5, mod depth 0, band 1000 Hz|T60 s|4.531 (formula 4.137, +10 %)|+-25 %|ok|
+t60:plate|size 0.7, damping 0.5, mod depth 0, band 2000 Hz|T60 s|3.452 (formula 3.222, +7 %)|+-25 %|ok|
+t60:plate|size 0.7, damping 0.5, mod depth 0, band 4000 Hz|T60 s|2.336 (formula 2.197, +6 %)|+-25 %|ok|
+t60:plate|size 0.7, damping 0.5, mod depth 0, band 8000 Hz|T60 s|1.599 (formula 1.457, +10 %)|+-25 %|ok|
+tail:plate|size 0.7, damping 0.5|getTailSamples s|9.00 (slowest band T60 5.51, +63 %)|not shorter than the slowest band's T60; more than twice as long = suspicious|ok|
+t60:plate|size 0.7, damping 1.0, mod depth 0, band 125 Hz|T60 s|4.523 (formula 3.870, +17 %)|+-25 %|suspicious|target is the probe diffuse-field estimate of the one-pole damping filter, so at most suspicious
+t60:plate|size 0.7, damping 1.0, mod depth 0, band 250 Hz|T60 s|3.097 (formula 2.875, +8 %)|+-25 %|ok|
+t60:plate|size 0.7, damping 1.0, mod depth 0, band 500 Hz|T60 s|2.017 (formula 1.901, +6 %)|+-25 %|ok|
+t60:plate|size 0.7, damping 1.0, mod depth 0, band 1000 Hz|T60 s|1.437 (formula 1.271, +13 %)|+-25 %|suspicious|target is the probe diffuse-field estimate of the one-pole damping filter, so at most suspicious
+t60:plate|size 0.7, damping 1.0, mod depth 0, band 2000 Hz|T60 s|1.089 (formula 0.931, +17 %)|+-25 %|suspicious|target is the probe diffuse-field estimate of the one-pole damping filter, so at most suspicious
+t60:plate|size 0.7, damping 1.0, mod depth 0, band 4000 Hz|T60 s|0.788 (formula 0.735, +7 %)|+-25 %|ok|
+t60:plate|size 0.7, damping 1.0, mod depth 0, band 8000 Hz|T60 s|0.598 (formula 0.613, -2 %)|+-25 %|ok|
+tail:plate|size 0.7, damping 1.0|getTailSamples s|9.00 (slowest band T60 4.52, +99 %)|not shorter than the slowest band's T60; more than twice as long = suspicious|ok|
+damping:plate|size 0.7, damping 0.0 to 0.5|8 kHz T60 shortened by %|68.8|> 20 %|ok|
+damping:plate|size 0.7, damping 0.5 to 1.0|8 kHz T60 shortened by %|62.6|> 20 %|ok|

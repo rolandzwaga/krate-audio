@@ -1,0 +1,143 @@
+{
+  "findings": [
+    {
+      "title": "Harmonizer Phase Vocoder mode outputs wrong frequencies when shifting down and loses 30-90 % of the energy into sidebands an octave up: peak bins are found by stretching the spectrum",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/processors/pitch_shift_processor.cpp",
+      "line": "552-634",
+      "problem": "Laroche and Dolson move each peak's region of influence rigidly (bins keep their relative amplitude and phase) and rotate the region by the accumulated frequency shift times the hop. This code resamples the whole spectrum instead (srcBin = k / pitchRatio). Shifting down, a peak bin that is not the nearest source of any output bin is never visited in pass 1, so synthPhase_[synthPeakBin] is never advanced; pass 2 then reads that stale value as the rotation angle and the partial's phase does not follow its frequency. Shifting up, one peak maps to several output bins whose phases accumulate independently, the main lobe is widened by the ratio, and the wrapped phases of neighbouring bins (about pi apart) are interpolated linearly.",
+      "consequence": "In the mode documented as 'excellent quality', used by 9 factory presets: the harmony voice an octave down of E3, E4, A4, E5 and C6 sines has no energy at the wanted pitch (A4 to 220 Hz comes out at 236.9 Hz, -17 dB; E5 comes out 46 dB down); octave up is 5-8 dB too quiet with strong sidebands, a rough, warbling voice. Small up-shifts (+3, +4) are nearly right.",
+      "evidence": "pitch_shift_processor.cpp:564 `if (!isPeak_[srcBinRounded]) continue; // Skip non-peaks in Pass 1`, :608-614 `synthPeakBin = analysisPeak * pitchRatio + 0.5f ... rotationAngle = synthPhase_[synthPeakBin] - analysisPhaseAtPeak`, :617 `analysisPhaseAtSrc = prevPhase_[srcBin0] * (1.0f - frac) + prevPhase_[srcBin1] * frac`. Measured through HarmonizerEngine (1 voice, Chromatic, 44.1 kHz, sine; share of output energy within 3.5 Hz of the target): -12 st: MIDI 52, 64, 69, 76, 84 all 0 % (45, 57, 60: 100 %); -7 st: MIDI 57 15 %, MIDI 69 29 %; -3 st MIDI 69 9 %; +12 st 11-67 %; +24 st 1-44 %. A scratch copy with the region shift below reads 100 % and a level within 0.9 dB for all 9 shifts x 8 notes, sine and sawtooth.",
+      "suggested_fix": "dsp/include/krate/dsp/processors/pitch_shift_processor.cpp, PhaseVocoderPitchShifter::processFrame, the branch `if (phaseLockingEnabled_ && numPeaks_ > 0)` (both passes): replace by Laroche-Dolson region shifting. Use synthPhase_[k] as the accumulated ROTATION of analysis bin k. (1) For every peak i at bin p: newRot[i] = wrapPhase(synthPhase_[p] + frequency_[p] * (pitchRatio - 1)) (frequency_ is radians per hop); compute all newRot before writing any (new member std::array<float, kMaxPeaksCapacity>, no allocation). (2) Region of peak i = the contiguous bins k with regionPeak_[k] == p. d = frequency_[p] * fftSize_ / (2 pi hopSize_) * (pitchRatio - 1); sh = lround(d); ang = newRot[i] + pi * (d - sh) (the second term keeps the frame centre in phase when sh changes). (3) For each k of the region: synthPhase_[k] = newRot[i]; multiply the complex analysis bin by e^{j ang} and ADD it to synthesis bin t = k + sh; if t < 0 use -t with the conjugate; drop t >= numBins. (4) Delete the magnitude / phase interpolation of both passes. Formant step: for this branch apply the gain while copying, g = clamp(originalEnvelope_[|t|] / max(originalEnvelope_[k], 1e-10), 0.01, 100), and skip Step 3 (extracting the envelope of the shifted spectrum, whose empty bins sit at the log floor, gives +40 dB with this method: measured). On a phase reset (transient) and on reset() the rotation becomes 0, not prevPhase_; the locked-to-basic toggle already re-initialises synthPhase_, add the same for basic-to-locked (set 0). Keep the Hann analysis + Hann synthesis windows at 75 % overlap. CROSS-PLUGIN: shimmer_delay, freeze_mode, pattern_freeze_mode, aether_reverb (Iterum, Seraphis) use the same class; dsp/tests/unit/processors/phase_locking_test.cpp may pin the old per-bin mapping and must be re-read. The sound of the 9 presets changes.",
+      "failing_test": "TEST_CASE(\"HarmonizerEngine phase vocoder puts the energy at the shifted pitch\", \"[systems][harmonizer][pitch]\") in dsp/tests/unit/systems/harmonizer_engine_test.cpp: 44.1 kHz, PitchMode::PhaseVocoder, Chromatic, 1 voice, processWetOnly with a 0.3 sine at MIDI 45, 52, 57, 60, 64, 69, 76, 84 for intervals -12, -7, -5, -3, +3, +4, +7, +12, +24; render 4 s, Blackman-Harris 65536-point FFT of the end; REQUIRE at least 95 % of the energy within 3.5 Hz of f * 2^(st/12) and the total level within 1.5 dB of the input level (constant-power centre pan allowed for). Today -12 at MIDI 69 reads 0 %.",
+      "sources": [
+        "J. Laroche, M. Dolson, New phase-vocoder techniques for pitch-shifting, harmonizing and other exotic effects, IEEE WASPAA 1999, sections 3.1 (peaks translated with relative amplitudes and phases preserved), 3.2 (regions of influence), 3.4 (shifting), 3.5 (Z_u = e^{j dw R}, accumulated) - read in full text",
+        "Z. Prusa, N. Holighaus, Phase vocoder done right, arXiv 2202.07382 (2022), section I (vertical phase coherence) - text searched, introduction read"
+      ]
+    },
+    {
+      "title": "Harmonizer Pitch Sync mode is up to a semitone or more out of tune for C4 to E4 at intervals of +11 semitones and above: the splice search range holds no multiple of the period",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/processors/pitch_shift_processor.cpp",
+      "line": "232-327",
+      "problem": "A splice only keeps a tone in phase when the two taps are a whole number of periods apart. beginSplice searches offsets from minOffset = travel = 0.4 * grain * min(1, |1 - ratio|) to maxOffset = about 0.6 * grain. The grain is two periods but never below 10 ms (441 samples). At ratio >= 2 the range is [176, 265] samples at 44.1 kHz; a period of 133 to 176 samples (250 to 331 Hz) has neither one period nor two in it, so every splice lands off-phase by the same amount and shifts the average pitch.",
+      "consequence": "Octave-up harmony (the usual use) of any note from C4 to E4 in Pitch Sync mode: C4 -42 cents, C#4 -90, D4 -136, D#4 +67, E4 +15 cents, with no energy at the right pitch. The notes around (B3, F4) are within 3 cents, so a melody goes out of tune on five notes. 7 factory presets use this mode.",
+      "evidence": "pitch_shift_processor.cpp:235 `crossfadeRate = std::max(1.0f, std::abs(delayChange)) / crossfadeLength`, :282 `beginSplice(target, crossfadeLength * std::min(1.0f, std::abs(delayChange)))`, :318 `minOffset = ceil(max(travel, underGrain))`. Measured through HarmonizerEngine, sine, strongest output partial against the target / energy share at the target, +12 st: MIDI 60 -42 c / 0 %, 61 -90 c / 0 %, 62 -136 c / 0 %, 63 +67 c / 0 %, 64 +15 c / 0 %, all others between 50 and 78 within 3 c / 100 %. Same five notes at +14, +16, +19, +24 (D4 -209 c); three of them at +11. Sawtooth input: C4 +12 also 510.7 Hz for 523.3 Hz. With the fix below every note 50-78 is within 4 cents at +10 to +24.",
+      "suggested_fix": "dsp/include/krate/dsp/processors/pitch_shift_processor.cpp: make the fade travel at most 0.28 of the grain, so that the searched range spans more than a factor of two and always holds a multiple of the period. processGranularSample line 235: `const float crossfadeRate = std::max(1.0f, std::abs(delayChange) / 0.7f) / crossfadeLength;` and line 282: `beginSplice(target, crossfadeLength * std::min(0.7f, std::abs(delayChange)) + std::abs(delayChange) + 1.0f);` (the added |delayChange| + 1 covers the last, rounded-up fade step; without it the delay drifts to its end and the input pitch comes out at +24). Put 0.7f in a named constant with that reason. Nothing changes for |1 - ratio| <= 0.7 except the one or two samples of margin. Verified in a scratch build.",
+      "failing_test": "TEST_CASE(\"HarmonizerEngine PitchSync is in tune for every note at an octave and above\", \"[systems][harmonizer][pitch-sync]\") in dsp/tests/unit/systems/harmonizer_engine_test.cpp: 44.1 and 48 kHz, PitchMode::PitchSync, Chromatic, 1 voice, processWetOnly, 0.3 sine at every MIDI note 50 to 78, intervals +11, +12, +16, +19, +24; 4 s render, strongest bin of a 65536-point Blackman-Harris FFT of the end; REQUIRE within 8 cents of f * 2^(st/12). Today MIDI 62 at +12 reads -136 cents.",
+      "sources": []
+    },
+    {
+      "title": "Spectral delay Freeze retunes the held sound: the frozen phases do not advance, so every partial jumps to a multiple of sample rate / hop (86 Hz at the default size)",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/effects/spectral_delay.h",
+      "line": "1345-1377",
+      "problem": "On Freeze the magnitudes and phases of one frame are stored and the same spectrum is overlap-added at every hop; only a common drift of 0.01 rad per frame (driftPerFrame_) is added. A signal made of identical frames every R samples is periodic in R, so it can hold only multiples of fs / R. A phase vocoder must advance each bin's synthesis phase by its instantaneous frequency times R.",
+      "consequence": "Freezing a chord or note in the Spectral delay gives a buzzing comb on 86.1 Hz (172 Hz at FFT 512, 43 Hz at 2048, 21.5 Hz at 4096), not the held sound: A3 (220 Hz) becomes 258 + 172 Hz, A4 becomes 431 Hz (-37 cents), whatever was played. Iterum's and Seraphis's spectral freeze use the same code.",
+      "evidence": "spectral_delay.h:1370 `freezePhaseDrift_ += driftPerFrame_;`, :1515-1531 frozenPhaseL = stored phase + drift * binFactor, then `outPhaseL = frozenPhaseL`; kPhaseDriftRate = 0.01f. Measured (44.1 kHz, feedback, spread, diffusion, width 0, freeze after 1 s; share of output energy within 3.5 Hz of the input partials; strongest output): FFT 1024: sine 220 0.0 % (258.4 and 172.3 Hz), sine 440 0.0 % (430.7 Hz), saw 220 1.6 %; FFT 4096: sine 440 0.0 % (430.7 / 452.2 Hz), saw 440 21.8 %. With the phase advance below: 97.8 to 100 % at FFT 1024, 2048 and 4096, 94 to 99.8 % at 512.",
+      "suggested_fix": "dsp/include/krate/dsp/effects/spectral_delay.h, beginSpectralFrame: keep the phase of the previous input frame per bin (two float vectors per channel, prevInputPhase and frozenAdvance, sized for the largest reserved FFT in prepare() and cleared with the other spectral state in reset / size switch). When freeze is entered (`if (freezing && !wasFrozen_)`), besides storing the spectrum compute per bin e = 2 pi bin hopSize_ / fftSize_ and frozenAdvance = e + wrap(phase - prevInputPhase - e). On every later frame while frozen (from the first one, during the crossfade too, and during the fade back out) add frozenAdvance to the stored frozen phase and wrap it. Update prevInputPhase at the end of every frame from inputL / inputR. All bins of one partial get the same advance, so the lobe stays coherent; keep the slow drift on top. In the crossfade (lines 1523-1533) blend delayed and frozen bins as complex values, not magnitudes with the delayed phase that switches to the frozen phase at 0.99. CROSS-PLUGIN: Iterum approval_tests and Seraphis; presets saved with Freeze on change.",
+      "failing_test": "TEST_CASE(\"SpectralDelay freeze holds the pitch of the frozen sound\", \"[effects][spectral-delay][freeze]\") in dsp/tests/unit/effects/spectral_delay_test.cpp: 44.1 kHz, FFT 1024, 2048, 4096, base delay 100 ms, spread / feedback / diffusion / width 0, mix 1; 1 s of a 0.3 sine at 220, 440 and 1000 Hz, then setFreezeEnabled(true) and 3 s more; 65536-point Blackman-Harris FFT of the end; REQUIRE at least 90 % of the energy within 3.5 Hz of the sine. Today 0.0 %.",
+      "sources": [
+        "J. Laroche, M. Dolson, New phase-vocoder techniques for pitch-shifting, harmonizing and other exotic effects, IEEE WASPAA 1999, section 3.1 and 3.5 (peak phases must advance by frequency times the hop for successive frames to add coherently) - read in full text"
+      ]
+    },
+    {
+      "title": "Spectral Morph at the OSC B end does not play OSC B: the mixer always uses OSC A's phases, and the morph filter has no synthesis window",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/processors/spectral_morph_filter.h",
+      "line": "131-140, 800",
+      "problem": "phaseSource_ defaults to PhaseSource::A and Ruinae never calls setPhaseSource, so at every Mix position the output bins carry the blended magnitudes with OSC A's phases. Frame-to-frame phase advance, which sets the frequency of a partial, is then A's in bins where only B has energy. The edited frames are overlap-added with a Hann analysis window only, so what does not fit between frames steps at every hop (512 samples).",
+      "consequence": "With the oscillators at different pitches (Tune, octave, an interval) in Spectral Morph mode, turning the pad to OSC B gives a rough sound with an 86 Hz hop buzz and clicks instead of OSC B: with A at 220 Hz and B at 329.6 Hz or 55 Hz, 79 to 93 % of a sawtooth's energy is not on any partial of B. 17 factory presets use the mode. With both oscillators at the same pitch the effect is small.",
+      "evidence": "spectral_morph_filter.h:800 `PhaseSource phaseSource_ = PhaseSource::A;`, no setPhaseSource call in plugins/ruinae/src (grep), :140 `overlapAdd_.prepare(fftSize, hopSize_, WindowType::Hann);` (applySynthesisWindow defaults to false). MANUAL.md section XY Morph Pad: X blends between OSC A (left) and OSC B (right). Measured at FFT 1024, 44.1 kHz, morph 1.0, A 220 Hz: null against B +1.8 dB (sine 329.6), +3.0 dB (saw 329.6), +2.0 dB (saw 55); energy on B's partials 0.0 % / 21 % / 6.7 %; curvature at the hop edge 434x the median (sine). With PhaseSource::Blend: null -119.9 dB, 100 %. At morph 0.5 Blend alone still has hop-edge curvature 41x (sine 220 / 329.6); with sqrt-Hann on both sides 1.0x, and 99.5 to 99.9 % of the energy on partials of A or B (phase A: 53 to 66 %).",
+      "suggested_fix": "(1) plugins/ruinae/src/engine/ruinae_voice.h, where spectralMorph_ is created and prepared (line 162-165): call spectralMorph_->setPhaseSource(PhaseSource::Blend). Blend takes the angle of the complex cross-fade, so morph 0 is exactly A and morph 1 exactly B. (2) dsp/include/krate/dsp/processors/spectral_morph_filter.h prepare(): stftA_ and stftB_ with WindowType::SqrtHann, overlapAdd_.prepare(fftSize, hopSize_, WindowType::SqrtHann, 9.0f, true), the same pair the user ruled for the spectral delay (T1.20a, 50 % overlap kept); an unedited frame still reconstructs (null -119.9 dB measured). PRESET-IMPACT: the 17 Spectral Morph presets and user patches with detuned or transposed oscillators change sound (cleaner): ask the user whether states older than the next version keep phase A (then phase source becomes a state-gated flag) before applying (1). Existing spectral_morph_filter_test.cpp cases that pin Hann-only values need re-reading.",
+      "failing_test": "TEST_CASE(\"RuinaeVoice: Spectral Morph at the OSC B end plays OSC B\", \"[ruinae-voice][spectral-morph]\") in plugins/ruinae/tests/unit/ruinae_voice_test.cpp: both oscillators PolyBLEP saw, OSC B tuned +7 semitones, filter open, no distortion, MixMode::SpectralMorph, mix position 1, note A3, 3 s; 65536-point FFT of the end; REQUIRE at least 95 % of the energy within 3.5 Hz of the partials of 220 * 2^(7/12). Today about 21 %. And TEST_CASE(\"SpectralMorphFilter has no hop-edge steps with two different tones\", \"[processors][spectral-morph]\") in dsp/tests/unit/processors/spectral_morph_filter_test.cpp: FFT 1024, Blend, morph 0.5, sines 220 and 329.63 Hz; mean |second difference| per sample position modulo 512; REQUIRE max / median < 2 (today 41).",
+      "sources": [
+        "J. O. Smith, Spectral Audio Signal Processing, Weighted Overlap Add (ccrma.stanford.edu/~jos/sasp/Weighted_Overlap_Add.html): the synthesis window fades out spectral error at the frame boundaries, suppressing audible discontinuities; output windows are advised with spectral modification - page opened",
+        "J. Laroche, M. Dolson, New phase-vocoder techniques for pitch-shifting, harmonizing and other exotic effects, IEEE WASPAA 1999, section 3.1 (peak phases must be consistent from one frame to the next with the frequency of the peak) - read in full text"
+      ]
+    },
+    {
+      "title": "Mixer Spectral Shift copies bins without a phase correction: one tone comes out as a cluster spaced 86 Hz apart, with a step at every hop (R-182 made the knob reach this code)",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/processors/spectral_morph_filter.h",
+      "line": "688-712, 736-755",
+      "problem": "applySpectralShift moves magnitude and phase of bin round(k / ratio) to bin k. The phase still advances by the old frequency per hop, so the shifted partial lands on old frequency + n * fs / hop, not on the shifted frequency; duplicate or dropped bins also deform the lobe.",
+      "consequence": "Shift in semitones gives neither the pitch shift of the formula nor the fixed frequency offset the manual describes, but tones tied to the 86 Hz hop rate, the same for every note, with clicks when shifting down: 220 Hz at -12 gives 133.9 and 47.8 Hz, at +7 gives 306.2 and 392.3 Hz.",
+      "evidence": "spectral_morph_filter.h:702 `shiftedPhases_[outBin] = spectrum.getPhase(srcBin);`. Measured, FFT 1024, 44.1 kHz, share of energy within 3.5 Hz of the shifted partials: sine 220 and 440 at -12, -5, +7, +12: 0.0 %; saw 0.3 to 4.8 %; +3: 0 to 80 %. Hop-edge curvature 1632x the median at -12 (sine 220). A scratch version with a peak-region shift and rotation plus sqrt-Hann windows reads 96.7 to 100 % at all ten settings, curvature 1.0 to 1.3x.",
+      "suggested_fix": "Ask the user first: MANUAL.md calls the control 'not pitch-shifting, inharmonic, metallic', so the present character may be wanted; then the synthesis window of the Spectral Morph finding (which cuts the steps to 1.4-25x) is the whole fix. Otherwise in SpectralMorphFilter::applySpectralShift: find the local maxima of the magnitude, give each the bins up to the midpoint to the next one, take w = e + wrap(phase - previousPhase - e) at the peak (e = 2 pi peak hop / N), accumulate rotation += w * (ratio - 1) per region (looked up at the peak bin in the previous frame's per-bin rotation), move the region by sh = lround(d) bins, d = w N / (2 pi hop) * (ratio - 1), and multiply it by e^{j (rotation + pi (d - sh))}, adding into the output bins. Pre-allocate previousPhase, rotation and two accumulators in prepare(); clear them in reset().",
+      "failing_test": "TEST_CASE(\"SpectralMorphFilter spectral shift moves a tone to the shifted frequency\", \"[processors][spectral-morph]\") in dsp/tests/unit/processors/spectral_morph_filter_test.cpp: FFT 1024, 44.1 kHz, morph 0, sine 220 and 440, shifts -12, -5, +3, +7, +12; REQUIRE at least 95 % of the energy within 3.5 Hz of f * 2^(st/12).",
+      "sources": [
+        "J. Laroche, M. Dolson, New phase-vocoder techniques for pitch-shifting, harmonizing and other exotic effects, IEEE WASPAA 1999, section 3.5 (region multiplied by Z_u = e^{j dw R}, accumulated from frame to frame) - read in full text"
+      ]
+    },
+    {
+      "title": "Formant Preserve in Phase Vocoder mode lowers the harmony by 4 to 9 dB: it divides by an envelope measured on the stretched spectrum",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/processors/pitch_shift_processor.cpp",
+      "line": "663-687",
+      "problem": "The correction is originalEnvelope / envelope(shifted magnitudes). The cepstral envelope is a mean of the log spectrum, and the stretched spectrum has wider lobes (shifting up) or an empty top at the log floor (shifting down), so its mean differs for reasons that have nothing to do with formants. Transposing the one measured envelope gives the gain without a second estimate.",
+      "consequence": "Switching Formant Preserve on changes the level of the harmony voices: at +7 and +12 semitones they drop 4 to 9 dB for A2 and A3 (25 dB for F5 at +12).",
+      "evidence": "pitch_shift_processor.cpp:666 `formantPreserver_.extractEnvelope(shiftedMagnitude_.data(), shiftedEnvelope_.data());`. Measured on a three-formant harmonic tone, power of the partials to 4 kHz against the true envelope, off / on: 110 Hz +7: -1.4 / -5.9 dB; +12: -6.0 / -12.6 dB; 220 Hz +12: -3.0 / -10.5 dB; 698 Hz +12: +0.2 / -24.9 dB. With gain = E(target bin) / E(source bin) inside the region shift of the Phase Vocoder finding: 110 Hz +7 -0.3 dB, +12 -1.5 dB, 220 Hz +7 0.0 dB, mean error per partial under 1 dB for 110 and 220 Hz. The 1.5 ms cepstral order itself is adequate to about 400 Hz.",
+      "suggested_fix": "Do it with the Phase Vocoder finding: in PhaseVocoderPitchShifter::processFrame apply clamp(originalEnvelope_[target] / max(originalEnvelope_[source], 1e-10), 0.01, 100) to every copied bin, and drop shiftedEnvelope_ for the locked path.",
+      "failing_test": "TEST_CASE(\"Formant preservation keeps the level of the shifted voice\", \"[processors][pitch][formant]\") in dsp/tests/unit/processors/pitch_shift_processor_test.cpp: PhaseVocoder, harmonic tone at 110 and 220 Hz with amplitudes from a fixed three-resonance envelope, shifts -7, +7, +12, formant preserve on; REQUIRE the summed power of the shifted partials below 4 kHz within 3 dB of the envelope sampled at their frequencies.",
+      "sources": [
+        "A. Roebel, X. Rodet, Efficient spectral envelope estimation and its application to pitch shifting and envelope preservation, DAFx 2005, section 4 and eq. (6) (cepstral order P <= R / (2 dF)), and the discussion of the cepstrum as the mean-square fit of the log spectrum - full text, relevant sections read"
+      ]
+    },
+    {
+      "title": "Simple and Granular pitch modes leak the unshifted note above +12 semitones: the outgoing tap reaches the end of its range in the middle of the fade",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/processors/pitch_shift_processor.cpp",
+      "line": "42-48, 136-140",
+      "problem": "The crossfade lasts crossfadeLength samples while the outgoing tap moves ratio - 1 samples per sample and has only crossfadeLength samples left. Above ratio 2 it hits the clamp at minDelay_ and then replays the input at its original pitch for the rest of the fade. PitchSyncGranularShifter was corrected for this (`Above one octave up ... shorten the fade`), these two were not.",
+      "consequence": "A harmony voice set to +16 to +24 semitones (or a scalic interval above an octave) in the default Simple mode, or in Granular, carries the played note at -27 to -6 dB in bursts; for some notes at +24 the played note is the loudest partial of the harmony voice.",
+      "evidence": "pitch_shift_processor.cpp:45 `const float crossfadeRate = 1.0f / crossfadeLength;` (Simple) and :139 (Granular), against :235 `std::max(1.0f, std::abs(delayChange)) / crossfadeLength` (PitchSync). Measured level of the input frequency in the output re input, Granular / Simple / PitchSync: +12 -70 / -48 / -60 dB; +16 -33 / -27 / -60; +19 -21 / -18 / -60; +24 -6 / -10 / -60. Granular +24 of E3: strongest partial 164.9 Hz (the input).",
+      "suggested_fix": "dsp/include/krate/dsp/processors/pitch_shift_processor.cpp: SimplePitchShifter::process advance crossfadePhase_ by crossfadeRate * std::max(1.0f, std::abs(delayChange)) (delayChange changes per sample there); GranularPitchShifter::process `crossfadeRate = std::max(1.0f, std::abs(delayChange)) / crossfadeLength`. Ratios up to 2 are unchanged. CROSS-PLUGIN: Iterum and Seraphis users of the shifter.",
+      "failing_test": "TEST_CASE(\"Simple and Granular shifters do not leak the unshifted input above an octave\", \"[processors][pitch]\") in dsp/tests/unit/processors/pitch_shift_processor_test.cpp: 0.5 sine at 164.81, 220 and 440 Hz, +16, +19, +24 semitones; REQUIRE the output amplitude at the input frequency below -35 dB re input. Today -6 dB at +24.",
+      "sources": []
+    },
+    {
+      "title": "Formant Preserve does nothing in Simple, Granular and Pitch Sync modes, although the manual has no such limit and presets rely on it",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/processors/pitch_shift_processor.h",
+      "line": "1445-1449",
+      "problem": "setFormantPreserve reaches only phaseVocoderShifter; no time-domain shifter has any formant processing, while the header says the setting works in Granular and PhaseVocoder modes and Ruinae shows the toggle in every mode.",
+      "consequence": "In three of the four modes, the default Simple included, the toggle has no effect. The factory presets that set it with Granular or Pitch Sync ('keeps the vowel intact under transposition') get the plain shifted formants.",
+      "evidence": "pitch_shift_processor.h:1448 `pImpl_->phaseVocoderShifter.setFormantPreserve(enable);` is the only forward; header comment 'Only effective in Granular and PhaseVocoder modes'; tools/ruinae_preset_generator.cpp:2617-2618, 4543-4544, 6601-6602 set it with modes 1 and 3; MANUAL.md: 'When enabled, preserves vocal formants during pitch shifting'.",
+      "suggested_fix": "Ruinae editor: dim the Formant Preserve toggle unless Pitch Mode is Phase Vocoder (a visibility / enable watcher on kHarmonizerPitchShiftModeId in the controller, per window), say so in MANUAL.md and the parameter tooltip, and correct the header comment. Do not switch the affected presets to Phase Vocoder without the user's word: it adds 116 ms of latency to the harmony.",
+      "failing_test": "TEST_CASE(\"Formant Preserve is enabled only in Phase Vocoder mode\", \"[controller][harmonizer]\") in the Ruinae controller tests: open the editor, set Pitch Mode to each of the 4 values, REQUIRE the toggle's mouse-enabled state equals (mode == 2).",
+      "sources": []
+    },
+    {
+      "title": "Pitch Sync splices at whole-sample offsets, so shifted notes are up to 3 to 4 cents off",
+      "severity": "low",
+      "file": "dsp/include/krate/dsp/processors/pitch_shift_processor.cpp",
+      "line": "324-325",
+      "problem": "beginSplice uses the integer offset of the best match, up to half a sample from the true period multiple, at every splice.",
+      "consequence": "A harmony voice at +12 is 0 to 3 cents off depending on the note, and high notes at +24 get weak sidebands.",
+      "evidence": "`const float offset = static_cast<float>(match.offset);`; measured +12: MIDI 52 -3 cents, 57 +3 cents.",
+      "suggested_fix": "Refine the offset with a parabola through the correlation at offset - 1, offset and offset + 1; the taps already read with interpolation.",
+      "failing_test": "",
+      "sources": []
+    }
+  ],
+  "covered": [
+    "dsp/include/krate/dsp/primitives/stft.h (window pairs: Hann x Hann at 75 % and sqrt-Hann x sqrt-Hann at 50 % sum to a constant; unity passthrough -119.9 dB)",
+    "dsp/include/krate/dsp/processors/pitch_shift_processor.cpp",
+    "dsp/include/krate/dsp/processors/pitch_shift_processor.h (the four shifters, Impl forwards)",
+    "dsp/include/krate/dsp/processors/formant_preserver.h (cepstral order 1.5 ms against Roebel and Rodet eq. (6): adequate to about 400 Hz)",
+    "dsp/include/krate/dsp/systems/harmonizer_engine.h (process path, setters)",
+    "dsp/include/krate/dsp/processors/spectral_morph_filter.h",
+    "dsp/include/krate/dsp/processors/spectral_freeze_oscillator.h (partial mode: exact phase advance per hop, no defect found)",
+    "dsp/include/krate/dsp/processors/spectral_distortion.h (frame processing; no synthesis window, but measured hop-edge curvature at most 1.9x the median and 99.5 % of the energy on the partials, so not reported)",
+    "dsp/include/krate/dsp/effects/spectral_delay.h (setters, process, freeze, output stage)",
+    "dsp/include/krate/dsp/core/ring_splice_search.h (interface)"
+  ],
+  "not_checked": [
+    "Transient smearing of the phase vocoder: setPhaseReset is never enabled by the harmonizer, and the smear of the 93 ms frame was not measured",
+    "Comparison of the phase-gradient integration of Prusa and Holighaus 2022 with a corrected region shift; only the introduction was read",
+    "Spectral delay diffusion and stereo phase walk against the literature",
+    "Spectral distortion modes Log / Bark / ERB, random, gradient and temporal phase, which Ruinae does not expose",
+    "All measurements were made at 44.1 kHz on the DSP classes, not through the whole plugin"
+  ]
+}

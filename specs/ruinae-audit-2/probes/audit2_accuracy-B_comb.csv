@@ -1,0 +1,269 @@
+name|setup|metric|value|bar|verdict|suspect
+comb|f 100 Hz, res 0.5, damping 0.0, 44.1 kHz|first peak pitch error cents|9.093|+-30|ok|
+comb|f 100 Hz, res 0.5, damping 0.0, 44.1 kHz|4th peak pitch error cents|-1.710|+-30|ok|
+comb|f 100 Hz, res 0.5, damping 0.0, 44.1 kHz|peak height over the trough dB|9.393|none (info)|info|
+comb|f 100 Hz, res 0.5, damping 0.0, 44.1 kHz|gain of the first peak dB|5.849|none (info)|info|
+comb|f 100 Hz, res 0.5, damping 0.5, 44.1 kHz|first peak pitch error cents|6.770|+-30|ok|
+comb|f 100 Hz, res 0.5, damping 0.5, 44.1 kHz|4th peak pitch error cents|-2.714|+-30|ok|
+comb|f 100 Hz, res 0.5, damping 0.5, 44.1 kHz|peak height over the trough dB|9.386|none (info)|info|
+comb|f 100 Hz, res 0.5, damping 0.5, 44.1 kHz|gain of the first peak dB|5.843|none (info)|info|
+comb|f 100 Hz, res 1.0, damping 0.0, 44.1 kHz|first peak pitch error cents|0.068|+-30|ok|
+comb|f 100 Hz, res 1.0, damping 0.0, 44.1 kHz|4th peak pitch error cents|-0.065|+-30|ok|
+comb|f 100 Hz, res 1.0, damping 0.0, 44.1 kHz|peak height over the trough dB|40.19|none (info)|info|
+comb|f 100 Hz, res 1.0, damping 0.0, 44.1 kHz|gain of the first peak dB|14.14|none (info)|info|
+comb|f 100 Hz, res 1.0, damping 0.5, 44.1 kHz|first peak pitch error cents|-2.012|+-30|ok|
+comb|f 100 Hz, res 1.0, damping 0.5, 44.1 kHz|4th peak pitch error cents|-4.284|+-30|ok|
+comb|f 100 Hz, res 1.0, damping 0.5, 44.1 kHz|peak height over the trough dB|39.35|none (info)|info|
+comb|f 100 Hz, res 1.0, damping 0.5, 44.1 kHz|gain of the first peak dB|13.29|none (info)|info|
+comb|f 440 Hz, res 0.5, damping 0.0, 44.1 kHz|first peak pitch error cents|8.436|+-30|ok|
+comb|f 440 Hz, res 0.5, damping 0.0, 44.1 kHz|4th peak pitch error cents|-1.402|+-30|ok|
+comb|f 440 Hz, res 0.5, damping 0.0, 44.1 kHz|peak height over the trough dB|9.313|none (info)|info|
+comb|f 440 Hz, res 0.5, damping 0.0, 44.1 kHz|gain of the first peak dB|5.847|none (info)|info|
+comb|f 440 Hz, res 0.5, damping 0.5, 44.1 kHz|first peak pitch error cents|-13.373|+-30|ok|
+comb|f 440 Hz, res 0.5, damping 0.5, 44.1 kHz|4th peak pitch error cents|-18.447|+-30|suspicious|RuinaeVoice::setCombDelayTarget / FeedbackComb::process
+comb|f 440 Hz, res 0.5, damping 0.5, 44.1 kHz|peak height over the trough dB|9.264|none (info)|info|
+comb|f 440 Hz, res 0.5, damping 0.5, 44.1 kHz|gain of the first peak dB|5.823|none (info)|info|
+comb|f 440 Hz, res 1.0, damping 0.0, 44.1 kHz|first peak pitch error cents|-0.976|+-30|ok|
+comb|f 440 Hz, res 1.0, damping 0.0, 44.1 kHz|4th peak pitch error cents|-0.099|+-30|ok|
+comb|f 440 Hz, res 1.0, damping 0.0, 44.1 kHz|peak height over the trough dB|39.12|none (info)|info|
+comb|f 440 Hz, res 1.0, damping 0.0, 44.1 kHz|gain of the first peak dB|13.19|none (info)|info|
+comb|f 440 Hz, res 1.0, damping 0.5, 44.1 kHz|first peak pitch error cents|-18.492|+-30|suspicious|RuinaeVoice::setCombDelayTarget / FeedbackComb::process
+comb|f 440 Hz, res 1.0, damping 0.5, 44.1 kHz|4th peak pitch error cents|-16.447|+-30|suspicious|RuinaeVoice::setCombDelayTarget / FeedbackComb::process
+comb|f 440 Hz, res 1.0, damping 0.5, 44.1 kHz|peak height over the trough dB|38.18|none (info)|info|
+comb|f 440 Hz, res 1.0, damping 0.5, 44.1 kHz|gain of the first peak dB|12.28|none (info)|info|
+comb|f 1000 Hz, res 0.5, damping 0.0, 44.1 kHz|first peak pitch error cents|-2.593|+-30|ok|
+comb|f 1000 Hz, res 0.5, damping 0.0, 44.1 kHz|4th peak pitch error cents|0.182|+-30|ok|
+comb|f 1000 Hz, res 0.5, damping 0.0, 44.1 kHz|peak height over the trough dB|9.311|none (info)|info|
+comb|f 1000 Hz, res 0.5, damping 0.0, 44.1 kHz|gain of the first peak dB|5.851|none (info)|info|
+comb|f 1000 Hz, res 0.5, damping 0.5, 44.1 kHz|first peak pitch error cents|-43.972|+-30|bad|RuinaeVoice::setCombDelayTarget / FeedbackComb::process
+comb|f 1000 Hz, res 0.5, damping 0.5, 44.1 kHz|4th peak pitch error cents|-29.787|+-30|suspicious|RuinaeVoice::setCombDelayTarget / FeedbackComb::process
+comb|f 1000 Hz, res 0.5, damping 0.5, 44.1 kHz|peak height over the trough dB|9.036|none (info)|info|
+comb|f 1000 Hz, res 0.5, damping 0.5, 44.1 kHz|gain of the first peak dB|5.693|none (info)|info|
+comb|f 1000 Hz, res 1.0, damping 0.0, 44.1 kHz|first peak pitch error cents|-1.939|+-30|ok|
+comb|f 1000 Hz, res 1.0, damping 0.0, 44.1 kHz|4th peak pitch error cents|0.183|+-30|ok|
+comb|f 1000 Hz, res 1.0, damping 0.0, 44.1 kHz|peak height over the trough dB|39.45|none (info)|info|
+comb|f 1000 Hz, res 1.0, damping 0.0, 44.1 kHz|gain of the first peak dB|13.53|none (info)|info|
+comb|f 1000 Hz, res 1.0, damping 0.5, 44.1 kHz|first peak pitch error cents|-36.742|+-30|bad|RuinaeVoice::setCombDelayTarget / FeedbackComb::process
+comb|f 1000 Hz, res 1.0, damping 0.5, 44.1 kHz|4th peak pitch error cents|-29.790|+-30|suspicious|RuinaeVoice::setCombDelayTarget / FeedbackComb::process
+comb|f 1000 Hz, res 1.0, damping 0.5, 44.1 kHz|peak height over the trough dB|33.88|none (info)|info|
+comb|f 1000 Hz, res 1.0, damping 0.5, 44.1 kHz|gain of the first peak dB|8.128|none (info)|info|
+comb|f 3000 Hz, res 0.5, damping 0.0, 44.1 kHz|first peak pitch error cents|-0.116|+-30|ok|
+comb|f 3000 Hz, res 0.5, damping 0.0, 44.1 kHz|4th peak pitch error cents|-7.411|+-30|ok|
+comb|f 3000 Hz, res 0.5, damping 0.0, 44.1 kHz|peak height over the trough dB|9.036|none (info)|info|
+comb|f 3000 Hz, res 0.5, damping 0.0, 44.1 kHz|gain of the first peak dB|5.693|none (info)|info|
+comb|f 3000 Hz, res 0.5, damping 0.5, 44.1 kHz|first peak pitch error cents|-107.806|+-30|bad|RuinaeVoice::setCombDelayTarget / FeedbackComb::process
+comb|f 3000 Hz, res 0.5, damping 0.5, 44.1 kHz|4th peak pitch error cents|-39.160|+-30|bad|RuinaeVoice::setCombDelayTarget / FeedbackComb::process
+comb|f 3000 Hz, res 0.5, damping 0.5, 44.1 kHz|peak height over the trough dB|7.391|none (info)|info|
+comb|f 3000 Hz, res 0.5, damping 0.5, 44.1 kHz|gain of the first peak dB|4.722|none (info)|info|
+comb|f 3000 Hz, res 1.0, damping 0.0, 44.1 kHz|first peak pitch error cents|-0.132|+-30|ok|
+comb|f 3000 Hz, res 1.0, damping 0.0, 44.1 kHz|4th peak pitch error cents|-6.232|+-30|ok|
+comb|f 3000 Hz, res 1.0, damping 0.0, 44.1 kHz|peak height over the trough dB|34.06|none (info)|info|
+comb|f 3000 Hz, res 1.0, damping 0.0, 44.1 kHz|gain of the first peak dB|8.308|none (info)|info|
+comb|f 3000 Hz, res 1.0, damping 0.5, 44.1 kHz|first peak pitch error cents|-101.169|+-30|bad|RuinaeVoice::setCombDelayTarget / FeedbackComb::process
+comb|f 3000 Hz, res 1.0, damping 0.5, 44.1 kHz|4th peak pitch error cents|-39.158|+-30|bad|RuinaeVoice::setCombDelayTarget / FeedbackComb::process
+comb|f 3000 Hz, res 1.0, damping 0.5, 44.1 kHz|peak height over the trough dB|20.54|none (info)|info|
+comb|f 3000 Hz, res 1.0, damping 0.5, 44.1 kHz|gain of the first peak dB|-4.168|none (info)|info|
+comb|f 5000 Hz, res 0.5, damping 0.0, 44.1 kHz|first peak pitch error cents|-3.135|+-30|ok|
+comb|f 5000 Hz, res 0.5, damping 0.0, 44.1 kHz|peak height over the trough dB|8.785|none (info)|info|
+comb|f 5000 Hz, res 0.5, damping 0.0, 44.1 kHz|gain of the first peak dB|5.55|none (info)|info|
+comb|f 5000 Hz, res 0.5, damping 0.5, 44.1 kHz|first peak pitch error cents|-151.176|+-30|bad|RuinaeVoice::setCombDelayTarget / FeedbackComb::process
+comb|f 5000 Hz, res 0.5, damping 0.5, 44.1 kHz|peak height over the trough dB|5.833|none (info)|info|
+comb|f 5000 Hz, res 0.5, damping 0.5, 44.1 kHz|gain of the first peak dB|3.756|none (info)|info|
+comb|f 5000 Hz, res 1.0, damping 0.0, 44.1 kHz|first peak pitch error cents|-1.885|+-30|ok|
+comb|f 5000 Hz, res 1.0, damping 0.0, 44.1 kHz|peak height over the trough dB|30.67|none (info)|info|
+comb|f 5000 Hz, res 1.0, damping 0.0, 44.1 kHz|gain of the first peak dB|5.086|none (info)|info|
+comb|f 5000 Hz, res 1.0, damping 0.5, 44.1 kHz|first peak pitch error cents|-142.777|+-30|bad|RuinaeVoice::setCombDelayTarget / FeedbackComb::process
+comb|f 5000 Hz, res 1.0, damping 0.5, 44.1 kHz|peak height over the trough dB|14.25|none (info)|info|
+comb|f 5000 Hz, res 1.0, damping 0.5, 44.1 kHz|gain of the first peak dB|-9.506|none (info)|info|
+comb|f 12000 Hz, res 0.5, damping 0.0, 44.1 kHz|first peak pitch error cents|-40.464|+-30|bad|RuinaeVoice::setCombDelayTarget / FeedbackComb::process
+comb|f 12000 Hz, res 0.5, damping 0.0, 44.1 kHz|peak height over the trough dB|5.571|none (info)|info|
+comb|f 12000 Hz, res 0.5, damping 0.0, 44.1 kHz|gain of the first peak dB|3.759|none (info)|info|
+comb|f 12000 Hz, res 0.5, damping 0.5, 44.1 kHz|first peak pitch error cents|-209.528|+-30|bad|RuinaeVoice::setCombDelayTarget / FeedbackComb::process
+comb|f 12000 Hz, res 0.5, damping 0.5, 44.1 kHz|peak height over the trough dB|2.313|none (info)|info|
+comb|f 12000 Hz, res 0.5, damping 0.5, 44.1 kHz|gain of the first peak dB|1.598|none (info)|info|
+comb|f 12000 Hz, res 1.0, damping 0.0, 44.1 kHz|first peak pitch error cents|-30.144|+-30|bad|RuinaeVoice::setCombDelayTarget / FeedbackComb::process
+comb|f 12000 Hz, res 1.0, damping 0.0, 44.1 kHz|peak height over the trough dB|13.81|none (info)|info|
+comb|f 12000 Hz, res 1.0, damping 0.0, 44.1 kHz|gain of the first peak dB|-9.508|none (info)|info|
+comb|f 12000 Hz, res 1.0, damping 0.5, 44.1 kHz|first peak pitch error cents|-197.948|+-30|bad|RuinaeVoice::setCombDelayTarget / FeedbackComb::process
+comb|f 12000 Hz, res 1.0, damping 0.5, 44.1 kHz|peak height over the trough dB|4.917|none (info)|info|
+comb|f 12000 Hz, res 1.0, damping 0.5, 44.1 kHz|gain of the first peak dB|-16.46|none (info)|info|
+comb|f 100 Hz, res 0.5, damping 0.0, 48.0 kHz|first peak pitch error cents|2.927|+-30|ok|
+comb|f 100 Hz, res 0.5, damping 0.0, 48.0 kHz|4th peak pitch error cents|2.721|+-30|ok|
+comb|f 100 Hz, res 0.5, damping 0.0, 48.0 kHz|peak height over the trough dB|9.426|none (info)|info|
+comb|f 100 Hz, res 0.5, damping 0.0, 48.0 kHz|gain of the first peak dB|5.953|none (info)|info|
+comb|f 100 Hz, res 0.5, damping 0.5, 48.0 kHz|first peak pitch error cents|2.262|+-30|ok|
+comb|f 100 Hz, res 0.5, damping 0.5, 48.0 kHz|4th peak pitch error cents|-7.378|+-30|ok|
+comb|f 100 Hz, res 0.5, damping 0.5, 48.0 kHz|peak height over the trough dB|9.423|none (info)|info|
+comb|f 100 Hz, res 0.5, damping 0.5, 48.0 kHz|gain of the first peak dB|5.948|none (info)|info|
+comb|f 100 Hz, res 1.0, damping 0.0, 48.0 kHz|first peak pitch error cents|1.419|+-30|ok|
+comb|f 100 Hz, res 1.0, damping 0.0, 48.0 kHz|4th peak pitch error cents|1.024|+-30|ok|
+comb|f 100 Hz, res 1.0, damping 0.0, 48.0 kHz|peak height over the trough dB|40.54|none (info)|info|
+comb|f 100 Hz, res 1.0, damping 0.0, 48.0 kHz|gain of the first peak dB|14.59|none (info)|info|
+comb|f 100 Hz, res 1.0, damping 0.5, 48.0 kHz|first peak pitch error cents|-1.343|+-30|ok|
+comb|f 100 Hz, res 1.0, damping 0.5, 48.0 kHz|4th peak pitch error cents|-4.212|+-30|ok|
+comb|f 100 Hz, res 1.0, damping 0.5, 48.0 kHz|peak height over the trough dB|39.82|none (info)|info|
+comb|f 100 Hz, res 1.0, damping 0.5, 48.0 kHz|gain of the first peak dB|13.87|none (info)|info|
+comb|f 440 Hz, res 0.5, damping 0.0, 48.0 kHz|first peak pitch error cents|4.026|+-30|ok|
+comb|f 440 Hz, res 0.5, damping 0.0, 48.0 kHz|4th peak pitch error cents|0.029|+-30|ok|
+comb|f 440 Hz, res 0.5, damping 0.0, 48.0 kHz|peak height over the trough dB|9.333|none (info)|info|
+comb|f 440 Hz, res 0.5, damping 0.0, 48.0 kHz|gain of the first peak dB|5.862|none (info)|info|
+comb|f 440 Hz, res 0.5, damping 0.5, 48.0 kHz|first peak pitch error cents|-20.797|+-30|suspicious|RuinaeVoice::setCombDelayTarget / FeedbackComb::process
+comb|f 440 Hz, res 0.5, damping 0.5, 48.0 kHz|4th peak pitch error cents|-15.810|+-30|suspicious|RuinaeVoice::setCombDelayTarget / FeedbackComb::process
+comb|f 440 Hz, res 0.5, damping 0.5, 48.0 kHz|peak height over the trough dB|9.286|none (info)|info|
+comb|f 440 Hz, res 0.5, damping 0.5, 48.0 kHz|gain of the first peak dB|5.84|none (info)|info|
+comb|f 440 Hz, res 1.0, damping 0.0, 48.0 kHz|first peak pitch error cents|0.835|+-30|ok|
+comb|f 440 Hz, res 1.0, damping 0.0, 48.0 kHz|4th peak pitch error cents|0.029|+-30|ok|
+comb|f 440 Hz, res 1.0, damping 0.0, 48.0 kHz|peak height over the trough dB|39.32|none (info)|info|
+comb|f 440 Hz, res 1.0, damping 0.0, 48.0 kHz|gain of the first peak dB|13.38|none (info)|info|
+comb|f 440 Hz, res 1.0, damping 0.5, 48.0 kHz|first peak pitch error cents|-17.622|+-30|suspicious|RuinaeVoice::setCombDelayTarget / FeedbackComb::process
+comb|f 440 Hz, res 1.0, damping 0.5, 48.0 kHz|4th peak pitch error cents|-15.652|+-30|suspicious|RuinaeVoice::setCombDelayTarget / FeedbackComb::process
+comb|f 440 Hz, res 1.0, damping 0.5, 48.0 kHz|peak height over the trough dB|38.11|none (info)|info|
+comb|f 440 Hz, res 1.0, damping 0.5, 48.0 kHz|gain of the first peak dB|12.2|none (info)|info|
+comb|f 1000 Hz, res 0.5, damping 0.0, 48.0 kHz|first peak pitch error cents|-3.936|+-30|ok|
+comb|f 1000 Hz, res 0.5, damping 0.0, 48.0 kHz|4th peak pitch error cents|0.988|+-30|ok|
+comb|f 1000 Hz, res 0.5, damping 0.0, 48.0 kHz|peak height over the trough dB|9.322|none (info)|info|
+comb|f 1000 Hz, res 0.5, damping 0.0, 48.0 kHz|gain of the first peak dB|5.855|none (info)|info|
+comb|f 1000 Hz, res 0.5, damping 0.5, 48.0 kHz|first peak pitch error cents|-34.888|+-30|bad|RuinaeVoice::setCombDelayTarget / FeedbackComb::process
+comb|f 1000 Hz, res 0.5, damping 0.5, 48.0 kHz|4th peak pitch error cents|-28.798|+-30|suspicious|RuinaeVoice::setCombDelayTarget / FeedbackComb::process
+comb|f 1000 Hz, res 0.5, damping 0.5, 48.0 kHz|peak height over the trough dB|9.094|none (info)|info|
+comb|f 1000 Hz, res 0.5, damping 0.5, 48.0 kHz|gain of the first peak dB|5.725|none (info)|info|
+comb|f 1000 Hz, res 1.0, damping 0.0, 48.0 kHz|first peak pitch error cents|-0.199|+-30|ok|
+comb|f 1000 Hz, res 1.0, damping 0.0, 48.0 kHz|4th peak pitch error cents|-0.014|+-30|ok|
+comb|f 1000 Hz, res 1.0, damping 0.0, 48.0 kHz|peak height over the trough dB|40.1|none (info)|info|
+comb|f 1000 Hz, res 1.0, damping 0.0, 48.0 kHz|gain of the first peak dB|14.16|none (info)|info|
+comb|f 1000 Hz, res 1.0, damping 0.5, 48.0 kHz|first peak pitch error cents|-34.959|+-30|bad|RuinaeVoice::setCombDelayTarget / FeedbackComb::process
+comb|f 1000 Hz, res 1.0, damping 0.5, 48.0 kHz|4th peak pitch error cents|-28.791|+-30|suspicious|RuinaeVoice::setCombDelayTarget / FeedbackComb::process
+comb|f 1000 Hz, res 1.0, damping 0.5, 48.0 kHz|peak height over the trough dB|34.98|none (info)|info|
+comb|f 1000 Hz, res 1.0, damping 0.5, 48.0 kHz|gain of the first peak dB|9.185|none (info)|info|
+comb|f 3000 Hz, res 0.5, damping 0.0, 48.0 kHz|first peak pitch error cents|0.462|+-30|ok|
+comb|f 3000 Hz, res 0.5, damping 0.0, 48.0 kHz|4th peak pitch error cents|0.928|+-30|ok|
+comb|f 3000 Hz, res 0.5, damping 0.0, 48.0 kHz|peak height over the trough dB|9.32|none (info)|info|
+comb|f 3000 Hz, res 0.5, damping 0.0, 48.0 kHz|gain of the first peak dB|5.855|none (info)|info|
+comb|f 3000 Hz, res 0.5, damping 0.5, 48.0 kHz|first peak pitch error cents|-99.132|+-30|bad|RuinaeVoice::setCombDelayTarget / FeedbackComb::process
+comb|f 3000 Hz, res 0.5, damping 0.5, 48.0 kHz|4th peak pitch error cents|-34.616|+-30|bad|RuinaeVoice::setCombDelayTarget / FeedbackComb::process
+comb|f 3000 Hz, res 0.5, damping 0.5, 48.0 kHz|peak height over the trough dB|7.787|none (info)|info|
+comb|f 3000 Hz, res 0.5, damping 0.5, 48.0 kHz|gain of the first peak dB|4.951|none (info)|info|
+comb|f 3000 Hz, res 1.0, damping 0.0, 48.0 kHz|first peak pitch error cents|0.426|+-30|ok|
+comb|f 3000 Hz, res 1.0, damping 0.0, 48.0 kHz|4th peak pitch error cents|-0.101|+-30|ok|
+comb|f 3000 Hz, res 1.0, damping 0.0, 48.0 kHz|peak height over the trough dB|40.17|none (info)|info|
+comb|f 3000 Hz, res 1.0, damping 0.0, 48.0 kHz|gain of the first peak dB|14.23|none (info)|info|
+comb|f 3000 Hz, res 1.0, damping 0.5, 48.0 kHz|first peak pitch error cents|-94.178|+-30|bad|RuinaeVoice::setCombDelayTarget / FeedbackComb::process
+comb|f 3000 Hz, res 1.0, damping 0.5, 48.0 kHz|4th peak pitch error cents|-34.609|+-30|bad|RuinaeVoice::setCombDelayTarget / FeedbackComb::process
+comb|f 3000 Hz, res 1.0, damping 0.5, 48.0 kHz|peak height over the trough dB|22.6|none (info)|info|
+comb|f 3000 Hz, res 1.0, damping 0.5, 48.0 kHz|gain of the first peak dB|-2.376|none (info)|info|
+comb|f 5000 Hz, res 0.5, damping 0.0, 48.0 kHz|first peak pitch error cents|-4.474|+-30|ok|
+comb|f 5000 Hz, res 0.5, damping 0.0, 48.0 kHz|peak height over the trough dB|8.575|none (info)|info|
+comb|f 5000 Hz, res 0.5, damping 0.0, 48.0 kHz|gain of the first peak dB|5.437|none (info)|info|
+comb|f 5000 Hz, res 0.5, damping 0.5, 48.0 kHz|first peak pitch error cents|-144.137|+-30|bad|RuinaeVoice::setCombDelayTarget / FeedbackComb::process
+comb|f 5000 Hz, res 0.5, damping 0.5, 48.0 kHz|peak height over the trough dB|5.965|none (info)|info|
+comb|f 5000 Hz, res 0.5, damping 0.5, 48.0 kHz|gain of the first peak dB|3.857|none (info)|info|
+comb|f 5000 Hz, res 1.0, damping 0.0, 48.0 kHz|first peak pitch error cents|-0.921|+-30|ok|
+comb|f 5000 Hz, res 1.0, damping 0.0, 48.0 kHz|peak height over the trough dB|28.57|none (info)|info|
+comb|f 5000 Hz, res 1.0, damping 0.0, 48.0 kHz|gain of the first peak dB|3.137|none (info)|info|
+comb|f 5000 Hz, res 1.0, damping 0.5, 48.0 kHz|first peak pitch error cents|-134.021|+-30|bad|RuinaeVoice::setCombDelayTarget / FeedbackComb::process
+comb|f 5000 Hz, res 1.0, damping 0.5, 48.0 kHz|peak height over the trough dB|14.75|none (info)|info|
+comb|f 5000 Hz, res 1.0, damping 0.5, 48.0 kHz|gain of the first peak dB|-9.06|none (info)|info|
+comb|f 12000 Hz, res 0.5, damping 0.0, 48.0 kHz|first peak pitch error cents|2.327|+-30|ok|
+comb|f 12000 Hz, res 0.5, damping 0.0, 48.0 kHz|peak height over the trough dB|9.313|none (info)|info|
+comb|f 12000 Hz, res 0.5, damping 0.0, 48.0 kHz|gain of the first peak dB|5.849|none (info)|info|
+comb|f 12000 Hz, res 0.5, damping 0.5, 48.0 kHz|first peak pitch error cents|-168.901|+-30|bad|RuinaeVoice::setCombDelayTarget / FeedbackComb::process
+comb|f 12000 Hz, res 0.5, damping 0.5, 48.0 kHz|peak height over the trough dB|3.712|none (info)|info|
+comb|f 12000 Hz, res 0.5, damping 0.5, 48.0 kHz|gain of the first peak dB|2.291|none (info)|info|
+comb|f 12000 Hz, res 1.0, damping 0.0, 48.0 kHz|first peak pitch error cents|-0.117|+-30|ok|
+comb|f 12000 Hz, res 1.0, damping 0.0, 48.0 kHz|peak height over the trough dB|39.93|none (info)|info|
+comb|f 12000 Hz, res 1.0, damping 0.0, 48.0 kHz|gain of the first peak dB|14|none (info)|info|
+comb|f 12000 Hz, res 1.0, damping 0.5, 48.0 kHz|first peak pitch error cents|-158.453|+-30|bad|RuinaeVoice::setCombDelayTarget / FeedbackComb::process
+comb|f 12000 Hz, res 1.0, damping 0.5, 48.0 kHz|peak height over the trough dB|8.042|none (info)|info|
+comb|f 12000 Hz, res 1.0, damping 0.5, 48.0 kHz|gain of the first peak dB|-14.6|none (info)|info|
+comb|f 100 Hz, res 0.5, damping 0.0, 96.0 kHz|first peak pitch error cents|-9.059|+-30|ok|
+comb|f 100 Hz, res 0.5, damping 0.0, 96.0 kHz|4th peak pitch error cents|-1.002|+-30|ok|
+comb|f 100 Hz, res 0.5, damping 0.0, 96.0 kHz|peak height over the trough dB|9.457|none (info)|info|
+comb|f 100 Hz, res 0.5, damping 0.0, 96.0 kHz|gain of the first peak dB|5.953|none (info)|info|
+comb|f 100 Hz, res 0.5, damping 0.5, 96.0 kHz|first peak pitch error cents|-10.178|+-30|ok|
+comb|f 100 Hz, res 0.5, damping 0.5, 96.0 kHz|4th peak pitch error cents|-1.705|+-30|ok|
+comb|f 100 Hz, res 0.5, damping 0.5, 96.0 kHz|peak height over the trough dB|9.458|none (info)|info|
+comb|f 100 Hz, res 0.5, damping 0.5, 96.0 kHz|gain of the first peak dB|5.954|none (info)|info|
+comb|f 100 Hz, res 1.0, damping 0.0, 96.0 kHz|first peak pitch error cents|-0.620|+-30|ok|
+comb|f 100 Hz, res 1.0, damping 0.0, 96.0 kHz|4th peak pitch error cents|-0.547|+-30|ok|
+comb|f 100 Hz, res 1.0, damping 0.0, 96.0 kHz|peak height over the trough dB|36.88|none (info)|info|
+comb|f 100 Hz, res 1.0, damping 0.0, 96.0 kHz|gain of the first peak dB|10.89|none (info)|info|
+comb|f 100 Hz, res 1.0, damping 0.5, 96.0 kHz|first peak pitch error cents|-1.869|+-30|ok|
+comb|f 100 Hz, res 1.0, damping 0.5, 96.0 kHz|4th peak pitch error cents|-1.463|+-30|ok|
+comb|f 100 Hz, res 1.0, damping 0.5, 96.0 kHz|peak height over the trough dB|36.33|none (info)|info|
+comb|f 100 Hz, res 1.0, damping 0.5, 96.0 kHz|gain of the first peak dB|10.34|none (info)|info|
+comb|f 440 Hz, res 0.5, damping 0.0, 96.0 kHz|first peak pitch error cents|2.259|+-30|ok|
+comb|f 440 Hz, res 0.5, damping 0.0, 96.0 kHz|4th peak pitch error cents|-2.695|+-30|ok|
+comb|f 440 Hz, res 0.5, damping 0.0, 96.0 kHz|peak height over the trough dB|9.351|none (info)|info|
+comb|f 440 Hz, res 0.5, damping 0.0, 96.0 kHz|gain of the first peak dB|5.883|none (info)|info|
+comb|f 440 Hz, res 0.5, damping 0.5, 96.0 kHz|first peak pitch error cents|1.127|+-30|ok|
+comb|f 440 Hz, res 0.5, damping 0.5, 96.0 kHz|4th peak pitch error cents|-8.774|+-30|ok|
+comb|f 440 Hz, res 0.5, damping 0.5, 96.0 kHz|peak height over the trough dB|9.334|none (info)|info|
+comb|f 440 Hz, res 0.5, damping 0.5, 96.0 kHz|gain of the first peak dB|5.864|none (info)|info|
+comb|f 440 Hz, res 1.0, damping 0.0, 96.0 kHz|first peak pitch error cents|-0.288|+-30|ok|
+comb|f 440 Hz, res 1.0, damping 0.0, 96.0 kHz|4th peak pitch error cents|0.274|+-30|ok|
+comb|f 440 Hz, res 1.0, damping 0.0, 96.0 kHz|peak height over the trough dB|40.28|none (info)|info|
+comb|f 440 Hz, res 1.0, damping 0.0, 96.0 kHz|gain of the first peak dB|14.34|none (info)|info|
+comb|f 440 Hz, res 1.0, damping 0.5, 96.0 kHz|first peak pitch error cents|-3.354|+-30|ok|
+comb|f 440 Hz, res 1.0, damping 0.5, 96.0 kHz|4th peak pitch error cents|-7.753|+-30|ok|
+comb|f 440 Hz, res 1.0, damping 0.5, 96.0 kHz|peak height over the trough dB|37.69|none (info)|info|
+comb|f 440 Hz, res 1.0, damping 0.5, 96.0 kHz|gain of the first peak dB|11.75|none (info)|info|
+comb|f 1000 Hz, res 0.5, damping 0.0, 96.0 kHz|first peak pitch error cents|-8.956|+-30|ok|
+comb|f 1000 Hz, res 0.5, damping 0.0, 96.0 kHz|4th peak pitch error cents|-0.136|+-30|ok|
+comb|f 1000 Hz, res 0.5, damping 0.0, 96.0 kHz|peak height over the trough dB|9.336|none (info)|info|
+comb|f 1000 Hz, res 0.5, damping 0.0, 96.0 kHz|gain of the first peak dB|5.868|none (info)|info|
+comb|f 1000 Hz, res 0.5, damping 0.5, 96.0 kHz|first peak pitch error cents|-9.455|+-30|ok|
+comb|f 1000 Hz, res 0.5, damping 0.5, 96.0 kHz|4th peak pitch error cents|-17.219|+-30|suspicious|RuinaeVoice::setCombDelayTarget / FeedbackComb::process
+comb|f 1000 Hz, res 0.5, damping 0.5, 96.0 kHz|peak height over the trough dB|9.277|none (info)|info|
+comb|f 1000 Hz, res 0.5, damping 0.5, 96.0 kHz|gain of the first peak dB|5.836|none (info)|info|
+comb|f 1000 Hz, res 1.0, damping 0.0, 96.0 kHz|first peak pitch error cents|-1.386|+-30|ok|
+comb|f 1000 Hz, res 1.0, damping 0.0, 96.0 kHz|4th peak pitch error cents|-0.169|+-30|ok|
+comb|f 1000 Hz, res 1.0, damping 0.0, 96.0 kHz|peak height over the trough dB|39.21|none (info)|info|
+comb|f 1000 Hz, res 1.0, damping 0.0, 96.0 kHz|gain of the first peak dB|13.27|none (info)|info|
+comb|f 1000 Hz, res 1.0, damping 0.5, 96.0 kHz|first peak pitch error cents|-18.595|+-30|suspicious|RuinaeVoice::setCombDelayTarget / FeedbackComb::process
+comb|f 1000 Hz, res 1.0, damping 0.5, 96.0 kHz|4th peak pitch error cents|-17.093|+-30|suspicious|RuinaeVoice::setCombDelayTarget / FeedbackComb::process
+comb|f 1000 Hz, res 1.0, damping 0.5, 96.0 kHz|peak height over the trough dB|37.56|none (info)|info|
+comb|f 1000 Hz, res 1.0, damping 0.5, 96.0 kHz|gain of the first peak dB|11.66|none (info)|info|
+comb|f 3000 Hz, res 0.5, damping 0.0, 96.0 kHz|first peak pitch error cents|1.712|+-30|ok|
+comb|f 3000 Hz, res 0.5, damping 0.0, 96.0 kHz|4th peak pitch error cents|-0.846|+-30|ok|
+comb|f 3000 Hz, res 0.5, damping 0.0, 96.0 kHz|peak height over the trough dB|9.316|none (info)|info|
+comb|f 3000 Hz, res 0.5, damping 0.0, 96.0 kHz|gain of the first peak dB|5.85|none (info)|info|
+comb|f 3000 Hz, res 0.5, damping 0.5, 96.0 kHz|first peak pitch error cents|-52.513|+-30|bad|RuinaeVoice::setCombDelayTarget / FeedbackComb::process
+comb|f 3000 Hz, res 0.5, damping 0.5, 96.0 kHz|4th peak pitch error cents|-37.418|+-30|bad|RuinaeVoice::setCombDelayTarget / FeedbackComb::process
+comb|f 3000 Hz, res 0.5, damping 0.5, 96.0 kHz|peak height over the trough dB|8.826|none (info)|info|
+comb|f 3000 Hz, res 0.5, damping 0.5, 96.0 kHz|gain of the first peak dB|5.571|none (info)|info|
+comb|f 3000 Hz, res 1.0, damping 0.0, 96.0 kHz|first peak pitch error cents|0.213|+-30|ok|
+comb|f 3000 Hz, res 1.0, damping 0.0, 96.0 kHz|4th peak pitch error cents|0.040|+-30|ok|
+comb|f 3000 Hz, res 1.0, damping 0.0, 96.0 kHz|peak height over the trough dB|39.67|none (info)|info|
+comb|f 3000 Hz, res 1.0, damping 0.0, 96.0 kHz|gain of the first peak dB|13.74|none (info)|info|
+comb|f 3000 Hz, res 1.0, damping 0.5, 96.0 kHz|first peak pitch error cents|-52.422|+-30|bad|RuinaeVoice::setCombDelayTarget / FeedbackComb::process
+comb|f 3000 Hz, res 1.0, damping 0.5, 96.0 kHz|4th peak pitch error cents|-35.385|+-30|bad|RuinaeVoice::setCombDelayTarget / FeedbackComb::process
+comb|f 3000 Hz, res 1.0, damping 0.5, 96.0 kHz|peak height over the trough dB|31.08|none (info)|info|
+comb|f 3000 Hz, res 1.0, damping 0.5, 96.0 kHz|gain of the first peak dB|5.465|none (info)|info|
+comb|f 5000 Hz, res 0.5, damping 0.0, 96.0 kHz|first peak pitch error cents|-4.229|+-30|ok|
+comb|f 5000 Hz, res 0.5, damping 0.0, 96.0 kHz|4th peak pitch error cents|1.735|+-30|ok|
+comb|f 5000 Hz, res 0.5, damping 0.0, 96.0 kHz|peak height over the trough dB|9.195|none (info)|info|
+comb|f 5000 Hz, res 0.5, damping 0.0, 96.0 kHz|gain of the first peak dB|5.784|none (info)|info|
+comb|f 5000 Hz, res 0.5, damping 0.5, 96.0 kHz|first peak pitch error cents|-85.426|+-30|bad|RuinaeVoice::setCombDelayTarget / FeedbackComb::process
+comb|f 5000 Hz, res 0.5, damping 0.5, 96.0 kHz|4th peak pitch error cents|-34.873|+-30|bad|RuinaeVoice::setCombDelayTarget / FeedbackComb::process
+comb|f 5000 Hz, res 0.5, damping 0.5, 96.0 kHz|peak height over the trough dB|8.056|none (info)|info|
+comb|f 5000 Hz, res 0.5, damping 0.5, 96.0 kHz|gain of the first peak dB|5.118|none (info)|info|
+comb|f 5000 Hz, res 1.0, damping 0.0, 96.0 kHz|first peak pitch error cents|-0.259|+-30|ok|
+comb|f 5000 Hz, res 1.0, damping 0.0, 96.0 kHz|4th peak pitch error cents|1.751|+-30|ok|
+comb|f 5000 Hz, res 1.0, damping 0.0, 96.0 kHz|peak height over the trough dB|36.89|none (info)|info|
+comb|f 5000 Hz, res 1.0, damping 0.0, 96.0 kHz|gain of the first peak dB|11.04|none (info)|info|
+comb|f 5000 Hz, res 1.0, damping 0.5, 96.0 kHz|first peak pitch error cents|-80.525|+-30|bad|RuinaeVoice::setCombDelayTarget / FeedbackComb::process
+comb|f 5000 Hz, res 1.0, damping 0.5, 96.0 kHz|4th peak pitch error cents|-34.870|+-30|bad|RuinaeVoice::setCombDelayTarget / FeedbackComb::process
+comb|f 5000 Hz, res 1.0, damping 0.5, 96.0 kHz|peak height over the trough dB|24.33|none (info)|info|
+comb|f 5000 Hz, res 1.0, damping 0.5, 96.0 kHz|gain of the first peak dB|-0.8017|none (info)|info|
+comb|f 12000 Hz, res 0.5, damping 0.0, 96.0 kHz|first peak pitch error cents|-2.740|+-30|ok|
+comb|f 12000 Hz, res 0.5, damping 0.0, 96.0 kHz|peak height over the trough dB|9.314|none (info)|info|
+comb|f 12000 Hz, res 0.5, damping 0.0, 96.0 kHz|gain of the first peak dB|5.85|none (info)|info|
+comb|f 12000 Hz, res 0.5, damping 0.5, 96.0 kHz|first peak pitch error cents|-155.597|+-30|bad|RuinaeVoice::setCombDelayTarget / FeedbackComb::process
+comb|f 12000 Hz, res 0.5, damping 0.5, 96.0 kHz|peak height over the trough dB|5.8|none (info)|info|
+comb|f 12000 Hz, res 0.5, damping 0.5, 96.0 kHz|gain of the first peak dB|3.7|none (info)|info|
+comb|f 12000 Hz, res 1.0, damping 0.0, 96.0 kHz|first peak pitch error cents|0.068|+-30|ok|
+comb|f 12000 Hz, res 1.0, damping 0.0, 96.0 kHz|peak height over the trough dB|39.94|none (info)|info|
+comb|f 12000 Hz, res 1.0, damping 0.0, 96.0 kHz|gain of the first peak dB|14.01|none (info)|info|
+comb|f 12000 Hz, res 1.0, damping 0.5, 96.0 kHz|first peak pitch error cents|-148.439|+-30|bad|RuinaeVoice::setCombDelayTarget / FeedbackComb::process
+comb|f 12000 Hz, res 1.0, damping 0.5, 96.0 kHz|peak height over the trough dB|14.05|none (info)|info|
+comb|f 12000 Hz, res 1.0, damping 0.5, 96.0 kHz|gain of the first peak dB|-9.744|none (info)|info|

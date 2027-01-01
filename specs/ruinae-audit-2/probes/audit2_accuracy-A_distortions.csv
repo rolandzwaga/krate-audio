@@ -1,0 +1,115 @@
+name|setup|metric|value|bar|verdict|suspect
+fold:type0|sine note 60, drive 0.25|worst alias below 20 kHz, dB re strongest partial (at 18959 Hz; re fundamental -33.5)|-62.88|< -50 dB|ok|
+fold:type0|sine note 60, drive 0.25|RMS dBFS|-17.12|none (info)|info|
+fold:type0|sine note 84, drive 0.25|worst alias below 20 kHz, dB re strongest partial (at 19744 Hz; re fundamental -9.6)|-39.04|< -35 dB|suspicious|WavefolderProcessor in RuinaeVoice::processActiveDistortionBlock (no oversampling)
+fold:type0|sine note 84, drive 0.25|RMS dBFS|-17.12|none (info)|info|
+fold:type0|sine note 96, drive 0.25|worst alias below 20 kHz, dB re strongest partial (at 8233 Hz; re fundamental -3.2)|-32.49|< -35 dB|bad|WavefolderProcessor in RuinaeVoice::processActiveDistortionBlock (no oversampling)
+fold:type0|sine note 96, drive 0.25|RMS dBFS|-17.12|none (info)|info|
+fold:type0|sine note 60, drive 0.75|worst alias below 20 kHz, dB re strongest partial (at 14774 Hz; re fundamental -40.7)|-42.43|< -50 dB|bad|WavefolderProcessor in RuinaeVoice::processActiveDistortionBlock (no oversampling)
+fold:type0|sine note 60, drive 0.75|RMS dBFS|-24.81|none (info)|info|
+fold:type0|sine note 84, drive 0.75|worst alias below 20 kHz, dB re strongest partial (at 13466 Hz; re fundamental -18.0)|-19.79|< -35 dB|bad|WavefolderProcessor in RuinaeVoice::processActiveDistortionBlock (no oversampling)
+fold:type0|sine note 84, drive 0.75|RMS dBFS|-24.81|none (info)|info|
+fold:type0|sine note 96, drive 0.75|worst alias below 20 kHz, dB re strongest partial (at 16605 Hz; re fundamental -17.8)|-19.24|< -35 dB|bad|WavefolderProcessor in RuinaeVoice::processActiveDistortionBlock (no oversampling)
+fold:type0|sine note 96, drive 0.75|RMS dBFS|-24.81|none (info)|info|
+fold:type1|sine note 60, drive 0.25|worst alias below 20 kHz, dB re strongest partial (at 264 Hz; re fundamental -93.0)|-92.99|< -50 dB|ok|
+fold:type1|sine note 60, drive 0.25|RMS dBFS|-5.311|none (info)|info|
+fold:type1|sine note 84, drive 0.25|worst alias below 20 kHz, dB re strongest partial (at 1044 Hz; re fundamental -93.9)|-93.87|< -35 dB|ok|
+fold:type1|sine note 84, drive 0.25|RMS dBFS|-5.305|none (info)|info|
+fold:type1|sine note 96, drive 0.25|worst alias below 20 kHz, dB re strongest partial (at 2096 Hz; re fundamental -95.0)|-94.97|< -35 dB|ok|
+fold:type1|sine note 96, drive 0.25|RMS dBFS|-5.305|none (info)|info|
+fold:type1|sine note 60, drive 0.75|worst alias below 20 kHz, dB re strongest partial (at 788 Hz; re fundamental -90.7)|-97.66|< -50 dB|ok|
+fold:type1|sine note 60, drive 0.75|RMS dBFS|-5.954|none (info)|info|
+fold:type1|sine note 84, drive 0.75|worst alias below 20 kHz, dB re strongest partial (at 7323 Hz; re fundamental -86.4)|-93.05|< -35 dB|ok|
+fold:type1|sine note 84, drive 0.75|RMS dBFS|-5.954|none (info)|info|
+fold:type1|sine note 96, drive 0.75|worst alias below 20 kHz, dB re strongest partial (at 16605 Hz; re fundamental -61.0)|-67.69|< -35 dB|ok|
+fold:type1|sine note 96, drive 0.75|RMS dBFS|-5.954|none (info)|info|
+fold:type2|sine note 60, drive 0.25|worst alias below 20 kHz, dB re strongest partial (at 264 Hz; re fundamental -93.0)|-92.99|< -50 dB|ok|
+fold:type2|sine note 60, drive 0.25|RMS dBFS|-12.3|none (info)|info|
+fold:type2|sine note 84, drive 0.25|worst alias below 20 kHz, dB re strongest partial (at 1044 Hz; re fundamental -93.9)|-93.87|< -35 dB|ok|
+fold:type2|sine note 84, drive 0.25|RMS dBFS|-12.29|none (info)|info|
+fold:type2|sine note 96, drive 0.25|worst alias below 20 kHz, dB re strongest partial (at 2096 Hz; re fundamental -95.0)|-94.97|< -35 dB|ok|
+fold:type2|sine note 96, drive 0.25|RMS dBFS|-12.29|none (info)|info|
+fold:type2|sine note 60, drive 0.75|worst alias below 20 kHz, dB re strongest partial (at 264 Hz; re fundamental -93.0)|-93.00|< -50 dB|ok|
+fold:type2|sine note 60, drive 0.75|RMS dBFS|-9.788|none (info)|info|
+fold:type2|sine note 84, drive 0.75|worst alias below 20 kHz, dB re strongest partial (at 17651 Hz; re fundamental -87.9)|-87.86|< -35 dB|ok|
+fold:type2|sine note 84, drive 0.75|RMS dBFS|-9.782|none (info)|info|
+fold:type2|sine note 96, drive 0.75|worst alias below 20 kHz, dB re strongest partial (at 16605 Hz; re fundamental -54.6)|-54.58|< -35 dB|ok|
+fold:type2|sine note 96, drive 0.75|RMS dBFS|-9.782|none (info)|info|
+tape:model0|sine note 60, drive 0.25|worst alias below 20 kHz, dB re strongest partial (at 264 Hz; re fundamental -93.0)|-92.99|< -50 dB|ok|
+tape:model0|sine note 60, drive 0.25|RMS dBFS|-18.09|none (info)|info|
+tape:model0|sine note 84, drive 0.25|worst alias below 20 kHz, dB re strongest partial (at 1044 Hz; re fundamental -93.9)|-93.87|< -35 dB|ok|
+tape:model0|sine note 84, drive 0.25|RMS dBFS|-18.08|none (info)|info|
+tape:model0|sine note 96, drive 0.25|worst alias below 20 kHz, dB re strongest partial (at 2096 Hz; re fundamental -95.0)|-94.97|< -35 dB|ok|
+tape:model0|sine note 96, drive 0.25|RMS dBFS|-18.11|none (info)|info|
+tape:model0|sine note 60, drive 0.75|worst alias below 20 kHz, dB re strongest partial (at 264 Hz; re fundamental -93.0)|-92.99|< -50 dB|ok|
+tape:model0|sine note 60, drive 0.75|RMS dBFS|2.331|none (info)|info|
+tape:model0|sine note 84, drive 0.75|worst alias below 20 kHz, dB re strongest partial (at 1044 Hz; re fundamental -93.9)|-93.87|< -35 dB|ok|
+tape:model0|sine note 84, drive 0.75|RMS dBFS|2.296|none (info)|info|
+tape:model0|sine note 96, drive 0.75|worst alias below 20 kHz, dB re strongest partial (at 16605 Hz; re fundamental -66.6)|-66.56|< -35 dB|ok|
+tape:model0|sine note 96, drive 0.75|RMS dBFS|1.943|none (info)|info|
+tape:model1|sine note 60, drive 0.25|worst alias below 20 kHz, dB re strongest partial (at 123 Hz; re fundamental -83.5)|-83.48|< -50 dB|ok|
+tape:model1|sine note 60, drive 0.25|RMS dBFS|-28.74|none (info)|info|
+tape:model1|sine note 84, drive 0.25|worst alias below 20 kHz, dB re strongest partial (at 907 Hz; re fundamental -62.5)|-62.54|< -35 dB|ok|
+tape:model1|sine note 84, drive 0.25|RMS dBFS|-28.74|none (info)|info|
+tape:model1|sine note 96, drive 0.25|worst alias below 20 kHz, dB re strongest partial (at 139 Hz; re fundamental -46.4)|-46.36|< -35 dB|ok|
+tape:model1|sine note 96, drive 0.25|RMS dBFS|-28.75|none (info)|info|
+tape:model1|sine note 60, drive 0.75|worst alias below 20 kHz, dB re strongest partial (at 264 Hz; re fundamental -93.0)|-92.99|< -50 dB|ok|
+tape:model1|sine note 60, drive 0.75|RMS dBFS|-10.33|none (info)|info|
+tape:model1|sine note 84, drive 0.75|worst alias below 20 kHz, dB re strongest partial (at 19744 Hz; re fundamental -61.2)|-61.25|< -35 dB|ok|
+tape:model1|sine note 84, drive 0.75|RMS dBFS|-10.32|none (info)|info|
+tape:model1|sine note 96, drive 0.75|worst alias below 20 kHz, dB re strongest partial (at 16605 Hz; re fundamental -39.8)|-39.81|< -35 dB|suspicious|TapeSaturator::process (no oversampling)
+tape:model1|sine note 96, drive 0.75|RMS dBFS|-10.32|none (info)|info|
+ring:sine:track ratio 2|sine note 60, drive 0.25|worst alias below 20 kHz, dB re strongest partial (at 277 Hz; re fundamental -43.0)|-43.41|< -50 dB|bad|RingModulator::tickSineCarrier (renormalisation of the magic-circle phasor)
+ring:sine:track ratio 2|sine note 60, drive 0.25|RMS dBFS|-21.07|none (info)|info|
+ring:sine:track ratio 2|sine note 84, drive 0.25|worst alias below 20 kHz, dB re strongest partial (at 1032 Hz; re fundamental -31.7)|-32.06|< -35 dB|bad|RingModulator::tickSineCarrier (renormalisation of the magic-circle phasor)
+ring:sine:track ratio 2|sine note 84, drive 0.25|RMS dBFS|-21.09|none (info)|info|
+ring:sine:track ratio 2|sine note 96, drive 0.25|worst alias below 20 kHz, dB re strongest partial (at 6260 Hz; re fundamental -27.6)|-27.81|< -35 dB|bad|RingModulator::tickSineCarrier (renormalisation of the magic-circle phasor)
+ring:sine:track ratio 2|sine note 96, drive 0.25|RMS dBFS|-21.09|none (info)|info|
+ring:sine:track ratio 2|sine note 60, drive 0.75|worst alias below 20 kHz, dB re strongest partial (at 277 Hz; re fundamental -43.0)|-43.41|< -50 dB|bad|RingModulator::tickSineCarrier (renormalisation of the magic-circle phasor)
+ring:sine:track ratio 2|sine note 60, drive 0.75|RMS dBFS|-11.53|none (info)|info|
+ring:sine:track ratio 2|sine note 84, drive 0.75|worst alias below 20 kHz, dB re strongest partial (at 1032 Hz; re fundamental -31.7)|-32.06|< -35 dB|bad|RingModulator::tickSineCarrier (renormalisation of the magic-circle phasor)
+ring:sine:track ratio 2|sine note 84, drive 0.75|RMS dBFS|-11.54|none (info)|info|
+ring:sine:track ratio 2|sine note 96, drive 0.75|worst alias below 20 kHz, dB re strongest partial (at 6260 Hz; re fundamental -27.6)|-27.81|< -35 dB|bad|RingModulator::tickSineCarrier (renormalisation of the magic-circle phasor)
+ring:sine:track ratio 2|sine note 96, drive 0.75|RMS dBFS|-11.55|none (info)|info|
+ring:triangle:track ratio 2|sine note 60, drive 0.25|worst alias below 20 kHz, dB re strongest partial (at 19483 Hz; re fundamental -85.3)|-85.70|< -50 dB|ok|
+ring:triangle:track ratio 2|sine note 60, drive 0.25|RMS dBFS|-24.16|none (info)|info|
+ring:triangle:track ratio 2|sine note 84, drive 0.25|worst alias below 20 kHz, dB re strongest partial (at 19744 Hz; re fundamental -58.8)|-59.16|< -35 dB|ok|
+ring:triangle:track ratio 2|sine note 84, drive 0.25|RMS dBFS|-23.81|none (info)|info|
+ring:triangle:track ratio 2|sine note 96, drive 0.25|worst alias below 20 kHz, dB re strongest partial (at 16605 Hz; re fundamental -50.5)|-50.79|< -35 dB|ok|
+ring:triangle:track ratio 2|sine note 96, drive 0.25|RMS dBFS|-23.45|none (info)|info|
+ring:triangle:track ratio 2|sine note 60, drive 0.75|worst alias below 20 kHz, dB re strongest partial (at 19483 Hz; re fundamental -85.3)|-85.70|< -50 dB|ok|
+ring:triangle:track ratio 2|sine note 60, drive 0.75|RMS dBFS|-14.61|none (info)|info|
+ring:triangle:track ratio 2|sine note 84, drive 0.75|worst alias below 20 kHz, dB re strongest partial (at 19744 Hz; re fundamental -58.8)|-59.16|< -35 dB|ok|
+ring:triangle:track ratio 2|sine note 84, drive 0.75|RMS dBFS|-14.27|none (info)|info|
+ring:triangle:track ratio 2|sine note 96, drive 0.75|worst alias below 20 kHz, dB re strongest partial (at 16605 Hz; re fundamental -50.5)|-50.79|< -35 dB|ok|
+ring:triangle:track ratio 2|sine note 96, drive 0.75|RMS dBFS|-13.91|none (info)|info|
+ring:saw:track ratio 2|sine note 60, drive 0.25|worst alias below 20 kHz, dB re strongest partial (at 19483 Hz; re fundamental -51.4)|-55.26|< -50 dB|suspicious|RingModulator PolyBLEP carrier
+ring:saw:track ratio 2|sine note 60, drive 0.25|RMS dBFS|-21.01|none (info)|info|
+ring:saw:track ratio 2|sine note 84, drive 0.25|worst alias below 20 kHz, dB re strongest partial (at 19744 Hz; re fundamental -48.8)|-48.83|< -35 dB|ok|
+ring:saw:track ratio 2|sine note 84, drive 0.25|RMS dBFS|-26.45|none (info)|info|
+ring:saw:track ratio 2|sine note 96, drive 0.25|worst alias below 20 kHz, dB re strongest partial (at 16605 Hz; re fundamental -43.0)|-43.04|< -35 dB|ok|
+ring:saw:track ratio 2|sine note 96, drive 0.25|RMS dBFS|-25.88|none (info)|info|
+ring:saw:track ratio 2|sine note 60, drive 0.75|worst alias below 20 kHz, dB re strongest partial (at 19483 Hz; re fundamental -51.4)|-55.26|< -50 dB|suspicious|RingModulator PolyBLEP carrier
+ring:saw:track ratio 2|sine note 60, drive 0.75|RMS dBFS|-11.47|none (info)|info|
+ring:saw:track ratio 2|sine note 84, drive 0.75|worst alias below 20 kHz, dB re strongest partial (at 19744 Hz; re fundamental -48.8)|-48.83|< -35 dB|ok|
+ring:saw:track ratio 2|sine note 84, drive 0.75|RMS dBFS|-16.91|none (info)|info|
+ring:saw:track ratio 2|sine note 96, drive 0.75|worst alias below 20 kHz, dB re strongest partial (at 16605 Hz; re fundamental -43.0)|-43.04|< -35 dB|ok|
+ring:saw:track ratio 2|sine note 96, drive 0.75|RMS dBFS|-16.33|none (info)|info|
+ring:square:track ratio 2|sine note 60, drive 0.25|worst alias below 20 kHz, dB re strongest partial (at 19483 Hz; re fundamental -58.0)|-58.36|< -50 dB|ok|
+ring:square:track ratio 2|sine note 60, drive 0.25|RMS dBFS|-18.18|none (info)|info|
+ring:square:track ratio 2|sine note 84, drive 0.25|worst alias below 20 kHz, dB re strongest partial (at 19744 Hz; re fundamental -43.4)|-43.76|< -35 dB|ok|
+ring:square:track ratio 2|sine note 84, drive 0.25|RMS dBFS|-18.58|none (info)|info|
+ring:square:track ratio 2|sine note 96, drive 0.25|worst alias below 20 kHz, dB re strongest partial (at 16605 Hz; re fundamental -41.6)|-41.89|< -35 dB|ok|
+ring:square:track ratio 2|sine note 96, drive 0.25|RMS dBFS|-19.18|none (info)|info|
+ring:square:track ratio 2|sine note 60, drive 0.75|worst alias below 20 kHz, dB re strongest partial (at 19483 Hz; re fundamental -58.0)|-58.36|< -50 dB|ok|
+ring:square:track ratio 2|sine note 60, drive 0.75|RMS dBFS|-8.642|none (info)|info|
+ring:square:track ratio 2|sine note 84, drive 0.75|worst alias below 20 kHz, dB re strongest partial (at 19744 Hz; re fundamental -43.4)|-43.76|< -35 dB|ok|
+ring:square:track ratio 2|sine note 84, drive 0.75|RMS dBFS|-9.041|none (info)|info|
+ring:square:track ratio 2|sine note 96, drive 0.75|worst alias below 20 kHz, dB re strongest partial (at 16605 Hz; re fundamental -41.6)|-41.89|< -35 dB|ok|
+ring:square:track ratio 2|sine note 96, drive 0.75|RMS dBFS|-9.642|none (info)|info|
+ring:sidebands|note 84, sine carrier, free 440 Hz|sideband 606.5 Hz error cents|0.002|+-3|ok|
+ring:sidebands|note 84, sine carrier, free 440 Hz|sideband 1486.5 Hz error cents|0.001|+-3|ok|
+ring:sidebands|free 440 Hz|carrier leak re lower sideband dB|-88.34|< -40 dB|ok|
+ring:sidebands|note 84, sine carrier, tracking ratio 1.5|sideband 523.3 Hz error cents|-0.004|+-3|ok|
+ring:sidebands|note 84, sine carrier, tracking ratio 1.5|sideband 2616.3 Hz error cents|0.000|+-3|ok|
+ring:sidebands|tracking ratio 1.5|carrier leak re lower sideband dB|-128.95|< -40 dB|ok|

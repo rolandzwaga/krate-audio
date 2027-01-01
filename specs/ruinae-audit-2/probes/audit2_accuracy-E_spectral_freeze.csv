@@ -1,0 +1,33 @@
+name|setup|metric|value|bar|verdict|suspect
+spectralfreeze|note 24, 10 s|pitch error cents|-0.023|+-5|ok|
+spectralfreeze|note 24, 10 s|worst sideband dBc|-93.15|< -30 dB|ok|
+spectralfreeze|note 24, 10 s|swing of the 100 ms level dB|0.419|+-3|ok|
+spectralfreeze|note 36, 10 s|pitch error cents|0.014|+-5|ok|
+spectralfreeze|note 36, 10 s|worst sideband dBc|-97.72|< -30 dB|ok|
+spectralfreeze|note 36, 10 s|swing of the 100 ms level dB|0.053|+-3|ok|
+spectralfreeze|note 48, 10 s|pitch error cents|0.005|+-5|ok|
+spectralfreeze|note 48, 10 s|worst sideband dBc|-93.01|< -30 dB|ok|
+spectralfreeze|note 48, 10 s|swing of the 100 ms level dB|0.052|+-3|ok|
+spectralfreeze|note 60, 10 s|pitch error cents|-0.003|+-5|ok|
+spectralfreeze|note 60, 10 s|worst sideband dBc|-99.05|< -30 dB|ok|
+spectralfreeze|note 60, 10 s|swing of the 100 ms level dB|0.045|+-3|ok|
+spectralfreeze|note 72, 10 s|pitch error cents|-0.002|+-5|ok|
+spectralfreeze|note 72, 10 s|worst sideband dBc|-93.87|< -30 dB|ok|
+spectralfreeze|note 72, 10 s|swing of the 100 ms level dB|0.024|+-3|ok|
+spectralfreeze|note 84, 10 s|pitch error cents|0.001|+-5|ok|
+spectralfreeze|note 84, 10 s|worst sideband dBc|-94.98|< -30 dB|ok|
+spectralfreeze|note 84, 10 s|swing of the 100 ms level dB|0.011|+-3|ok|
+spectralfreeze|note 96, 10 s|pitch error cents|-0.001|+-5|ok|
+spectralfreeze|note 96, 10 s|worst sideband dBc|-93.07|< -30 dB|ok|
+spectralfreeze|note 96, 10 s|swing of the 100 ms level dB|0.006|+-3|ok|
+spectralfreeze|note 108, 10 s|pitch error cents|0.000|+-5|ok|
+spectralfreeze|note 108, 10 s|worst sideband dBc|-98.28|< -30 dB|ok|
+spectralfreeze|note 108, 10 s|swing of the 100 ms level dB|0.002|+-3|ok|
+spectralfreeze|note 24|RMS level re note 60 dB|-0.382|+-3|ok|
+spectralfreeze|note 36|RMS level re note 60 dB|-0.094|+-3|ok|
+spectralfreeze|note 48|RMS level re note 60 dB|-0.019|+-3|ok|
+spectralfreeze|note 60|RMS level re note 60 dB|0.000|+-3|ok|
+spectralfreeze|note 72|RMS level re note 60 dB|0.005|+-3|ok|
+spectralfreeze|note 84|RMS level re note 60 dB|0.006|+-3|ok|
+spectralfreeze|note 96|RMS level re note 60 dB|0.006|+-3|ok|
+spectralfreeze|note 108|RMS level re note 60 dB|0.006|+-3|ok|

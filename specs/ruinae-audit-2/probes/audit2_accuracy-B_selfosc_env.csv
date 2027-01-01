@@ -1,0 +1,170 @@
+name|setup|metric|value|bar|verdict|suspect
+selfosc|cutoff 100 Hz, res 0.34, no input, 44.1 kHz|RMS dBFS|-201.7|none (info)|info|
+selfosc|cutoff 100 Hz, res 0.34, no input, 44.1 kHz|oscillates|no|a tone at every resonance above the knee|suspicious|RuinaeVoice::remapResonanceForSelfOsc (knee at 1/3, but the filter starts at about 0.52)
+selfosc|cutoff 440 Hz, res 0.34, no input, 44.1 kHz|RMS dBFS|-154.2|none (info)|info|
+selfosc|cutoff 440 Hz, res 0.34, no input, 44.1 kHz|oscillates|no|a tone at every resonance above the knee|suspicious|RuinaeVoice::remapResonanceForSelfOsc (knee at 1/3, but the filter starts at about 0.52)
+selfosc|cutoff 1000 Hz, res 0.34, no input, 44.1 kHz|RMS dBFS|-142.9|none (info)|info|
+selfosc|cutoff 1000 Hz, res 0.34, no input, 44.1 kHz|oscillates|no|a tone at every resonance above the knee|suspicious|RuinaeVoice::remapResonanceForSelfOsc (knee at 1/3, but the filter starts at about 0.52)
+selfosc|cutoff 5000 Hz, res 0.34, no input, 44.1 kHz|RMS dBFS|-128.8|none (info)|info|
+selfosc|cutoff 5000 Hz, res 0.34, no input, 44.1 kHz|oscillates|no|a tone at every resonance above the knee|suspicious|RuinaeVoice::remapResonanceForSelfOsc (knee at 1/3, but the filter starts at about 0.52)
+selfosc|cutoff 12000 Hz, res 0.34, no input, 44.1 kHz|RMS dBFS|-124|none (info)|info|
+selfosc|cutoff 12000 Hz, res 0.34, no input, 44.1 kHz|oscillates|no|a tone at every resonance above the knee|suspicious|RuinaeVoice::remapResonanceForSelfOsc (knee at 1/3, but the filter starts at about 0.52)
+selfosc|cutoff 100 Hz, res 0.60, no input, 44.1 kHz|RMS dBFS|-19.48|none (info)|info|
+selfosc|cutoff 100 Hz, res 0.60, no input, 44.1 kHz|pitch error cents|54.327|+-30|bad|SelfOscillatingFilter pitch compensation (constant 1.0416 at every resonance)
+selfosc|cutoff 100 Hz, res 0.60, no input, 44.1 kHz|worst overtone-free component dB|-94.06|none (info)|info|
+selfosc|cutoff 440 Hz, res 0.60, no input, 44.1 kHz|RMS dBFS|-19.4|none (info)|info|
+selfosc|cutoff 440 Hz, res 0.60, no input, 44.1 kHz|pitch error cents|54.219|+-30|bad|SelfOscillatingFilter pitch compensation (constant 1.0416 at every resonance)
+selfosc|cutoff 440 Hz, res 0.60, no input, 44.1 kHz|worst overtone-free component dB|-94.82|none (info)|info|
+selfosc|cutoff 1000 Hz, res 0.60, no input, 44.1 kHz|RMS dBFS|-19.4|none (info)|info|
+selfosc|cutoff 1000 Hz, res 0.60, no input, 44.1 kHz|pitch error cents|54.122|+-30|bad|SelfOscillatingFilter pitch compensation (constant 1.0416 at every resonance)
+selfosc|cutoff 1000 Hz, res 0.60, no input, 44.1 kHz|worst overtone-free component dB|-95.48|none (info)|info|
+selfosc|cutoff 5000 Hz, res 0.60, no input, 44.1 kHz|RMS dBFS|-19.41|none (info)|info|
+selfosc|cutoff 5000 Hz, res 0.60, no input, 44.1 kHz|pitch error cents|53.328|+-30|bad|SelfOscillatingFilter pitch compensation (constant 1.0416 at every resonance)
+selfosc|cutoff 5000 Hz, res 0.60, no input, 44.1 kHz|worst overtone-free component dB|-99.69|none (info)|info|
+selfosc|cutoff 12000 Hz, res 0.60, no input, 44.1 kHz|RMS dBFS|-19.39|none (info)|info|
+selfosc|cutoff 12000 Hz, res 0.60, no input, 44.1 kHz|pitch error cents|51.775|+-30|bad|SelfOscillatingFilter pitch compensation (constant 1.0416 at every resonance)
+selfosc|cutoff 12000 Hz, res 0.60, no input, 44.1 kHz|worst overtone-free component dB|-58.36|none (info)|info|
+selfosc|cutoff 100 Hz, res 1.00, no input, 44.1 kHz|RMS dBFS|-7.388|none (info)|info|
+selfosc|cutoff 100 Hz, res 1.00, no input, 44.1 kHz|pitch error cents|0.292|+-30|ok|
+selfosc|cutoff 100 Hz, res 1.00, no input, 44.1 kHz|worst overtone-free component dB|-93.46|none (info)|info|
+selfosc|cutoff 440 Hz, res 1.00, no input, 44.1 kHz|RMS dBFS|-7.312|none (info)|info|
+selfosc|cutoff 440 Hz, res 1.00, no input, 44.1 kHz|pitch error cents|0.063|+-30|ok|
+selfosc|cutoff 440 Hz, res 1.00, no input, 44.1 kHz|worst overtone-free component dB|-103.9|none (info)|info|
+selfosc|cutoff 1000 Hz, res 1.00, no input, 44.1 kHz|RMS dBFS|-7.312|none (info)|info|
+selfosc|cutoff 1000 Hz, res 1.00, no input, 44.1 kHz|pitch error cents|-0.358|+-30|ok|
+selfosc|cutoff 1000 Hz, res 1.00, no input, 44.1 kHz|worst overtone-free component dB|-96.84|none (info)|info|
+selfosc|cutoff 5000 Hz, res 1.00, no input, 44.1 kHz|RMS dBFS|-7.331|none (info)|info|
+selfosc|cutoff 5000 Hz, res 1.00, no input, 44.1 kHz|pitch error cents|-3.345|+-30|ok|
+selfosc|cutoff 5000 Hz, res 1.00, no input, 44.1 kHz|worst overtone-free component dB|-94.22|none (info)|info|
+selfosc|cutoff 12000 Hz, res 1.00, no input, 44.1 kHz|RMS dBFS|-7.331|none (info)|info|
+selfosc|cutoff 12000 Hz, res 1.00, no input, 44.1 kHz|pitch error cents|-9.023|+-30|ok|
+selfosc|cutoff 12000 Hz, res 1.00, no input, 44.1 kHz|worst overtone-free component dB|-45.93|none (info)|info|
+selfosc|cutoff 100 Hz, res 0.34, no input, 48.0 kHz|RMS dBFS|-204.6|none (info)|info|
+selfosc|cutoff 100 Hz, res 0.34, no input, 48.0 kHz|oscillates|no|a tone at every resonance above the knee|suspicious|RuinaeVoice::remapResonanceForSelfOsc (knee at 1/3, but the filter starts at about 0.52)
+selfosc|cutoff 440 Hz, res 0.34, no input, 48.0 kHz|RMS dBFS|-157.1|none (info)|info|
+selfosc|cutoff 440 Hz, res 0.34, no input, 48.0 kHz|oscillates|no|a tone at every resonance above the knee|suspicious|RuinaeVoice::remapResonanceForSelfOsc (knee at 1/3, but the filter starts at about 0.52)
+selfosc|cutoff 1000 Hz, res 0.34, no input, 48.0 kHz|RMS dBFS|-142.3|none (info)|info|
+selfosc|cutoff 1000 Hz, res 0.34, no input, 48.0 kHz|oscillates|no|a tone at every resonance above the knee|suspicious|RuinaeVoice::remapResonanceForSelfOsc (knee at 1/3, but the filter starts at about 0.52)
+selfosc|cutoff 5000 Hz, res 0.34, no input, 48.0 kHz|RMS dBFS|-127.7|none (info)|info|
+selfosc|cutoff 5000 Hz, res 0.34, no input, 48.0 kHz|oscillates|no|a tone at every resonance above the knee|suspicious|RuinaeVoice::remapResonanceForSelfOsc (knee at 1/3, but the filter starts at about 0.52)
+selfosc|cutoff 12000 Hz, res 0.34, no input, 48.0 kHz|RMS dBFS|-124|none (info)|info|
+selfosc|cutoff 12000 Hz, res 0.34, no input, 48.0 kHz|oscillates|no|a tone at every resonance above the knee|suspicious|RuinaeVoice::remapResonanceForSelfOsc (knee at 1/3, but the filter starts at about 0.52)
+selfosc|cutoff 100 Hz, res 0.60, no input, 48.0 kHz|RMS dBFS|-19.48|none (info)|info|
+selfosc|cutoff 100 Hz, res 0.60, no input, 48.0 kHz|pitch error cents|54.272|+-30|bad|SelfOscillatingFilter pitch compensation (constant 1.0416 at every resonance)
+selfosc|cutoff 100 Hz, res 0.60, no input, 48.0 kHz|worst overtone-free component dB|-102.1|none (info)|info|
+selfosc|cutoff 440 Hz, res 0.60, no input, 48.0 kHz|RMS dBFS|-19.4|none (info)|info|
+selfosc|cutoff 440 Hz, res 0.60, no input, 48.0 kHz|pitch error cents|54.228|+-30|bad|SelfOscillatingFilter pitch compensation (constant 1.0416 at every resonance)
+selfosc|cutoff 440 Hz, res 0.60, no input, 48.0 kHz|worst overtone-free component dB|-101.2|none (info)|info|
+selfosc|cutoff 1000 Hz, res 0.60, no input, 48.0 kHz|RMS dBFS|-19.4|none (info)|info|
+selfosc|cutoff 1000 Hz, res 0.60, no input, 48.0 kHz|pitch error cents|54.130|+-30|bad|SelfOscillatingFilter pitch compensation (constant 1.0416 at every resonance)
+selfosc|cutoff 1000 Hz, res 0.60, no input, 48.0 kHz|worst overtone-free component dB|-95.09|none (info)|info|
+selfosc|cutoff 5000 Hz, res 0.60, no input, 48.0 kHz|RMS dBFS|-19.41|none (info)|info|
+selfosc|cutoff 5000 Hz, res 0.60, no input, 48.0 kHz|pitch error cents|53.410|+-30|bad|SelfOscillatingFilter pitch compensation (constant 1.0416 at every resonance)
+selfosc|cutoff 5000 Hz, res 0.60, no input, 48.0 kHz|worst overtone-free component dB|-92.7|none (info)|info|
+selfosc|cutoff 12000 Hz, res 0.60, no input, 48.0 kHz|RMS dBFS|-19.4|none (info)|info|
+selfosc|cutoff 12000 Hz, res 0.60, no input, 48.0 kHz|pitch error cents|52.015|+-30|bad|SelfOscillatingFilter pitch compensation (constant 1.0416 at every resonance)
+selfosc|cutoff 12000 Hz, res 0.60, no input, 48.0 kHz|worst overtone-free component dB|-58.35|none (info)|info|
+selfosc|cutoff 100 Hz, res 1.00, no input, 48.0 kHz|RMS dBFS|-7.39|none (info)|info|
+selfosc|cutoff 100 Hz, res 1.00, no input, 48.0 kHz|pitch error cents|0.310|+-30|ok|
+selfosc|cutoff 100 Hz, res 1.00, no input, 48.0 kHz|worst overtone-free component dB|-92.38|none (info)|info|
+selfosc|cutoff 440 Hz, res 1.00, no input, 48.0 kHz|RMS dBFS|-7.313|none (info)|info|
+selfosc|cutoff 440 Hz, res 1.00, no input, 48.0 kHz|pitch error cents|0.086|+-30|ok|
+selfosc|cutoff 440 Hz, res 1.00, no input, 48.0 kHz|worst overtone-free component dB|-96.49|none (info)|info|
+selfosc|cutoff 1000 Hz, res 1.00, no input, 48.0 kHz|RMS dBFS|-7.312|none (info)|info|
+selfosc|cutoff 1000 Hz, res 1.00, no input, 48.0 kHz|pitch error cents|-0.291|+-30|ok|
+selfosc|cutoff 1000 Hz, res 1.00, no input, 48.0 kHz|worst overtone-free component dB|-104.5|none (info)|info|
+selfosc|cutoff 5000 Hz, res 1.00, no input, 48.0 kHz|RMS dBFS|-7.33|none (info)|info|
+selfosc|cutoff 5000 Hz, res 1.00, no input, 48.0 kHz|pitch error cents|-3.041|+-30|ok|
+selfosc|cutoff 5000 Hz, res 1.00, no input, 48.0 kHz|worst overtone-free component dB|-94.55|none (info)|info|
+selfosc|cutoff 12000 Hz, res 1.00, no input, 48.0 kHz|RMS dBFS|-7.334|none (info)|info|
+selfosc|cutoff 12000 Hz, res 1.00, no input, 48.0 kHz|pitch error cents|-8.153|+-30|ok|
+selfosc|cutoff 12000 Hz, res 1.00, no input, 48.0 kHz|worst overtone-free component dB|-45.56|none (info)|info|
+selfosc|cutoff 100 Hz, res 0.34, no input, 96.0 kHz|RMS dBFS|-228.4|none (info)|info|
+selfosc|cutoff 100 Hz, res 0.34, no input, 96.0 kHz|oscillates|no|a tone at every resonance above the knee|suspicious|RuinaeVoice::remapResonanceForSelfOsc (knee at 1/3, but the filter starts at about 0.52)
+selfosc|cutoff 440 Hz, res 0.34, no input, 96.0 kHz|RMS dBFS|-178.5|none (info)|info|
+selfosc|cutoff 440 Hz, res 0.34, no input, 96.0 kHz|oscillates|no|a tone at every resonance above the knee|suspicious|RuinaeVoice::remapResonanceForSelfOsc (knee at 1/3, but the filter starts at about 0.52)
+selfosc|cutoff 1000 Hz, res 0.34, no input, 96.0 kHz|RMS dBFS|-152.7|none (info)|info|
+selfosc|cutoff 1000 Hz, res 0.34, no input, 96.0 kHz|oscillates|no|a tone at every resonance above the knee|suspicious|RuinaeVoice::remapResonanceForSelfOsc (knee at 1/3, but the filter starts at about 0.52)
+selfosc|cutoff 5000 Hz, res 0.34, no input, 96.0 kHz|RMS dBFS|-135|none (info)|info|
+selfosc|cutoff 5000 Hz, res 0.34, no input, 96.0 kHz|oscillates|no|a tone at every resonance above the knee|suspicious|RuinaeVoice::remapResonanceForSelfOsc (knee at 1/3, but the filter starts at about 0.52)
+selfosc|cutoff 12000 Hz, res 0.34, no input, 96.0 kHz|RMS dBFS|-124.9|none (info)|info|
+selfosc|cutoff 12000 Hz, res 0.34, no input, 96.0 kHz|oscillates|no|a tone at every resonance above the knee|suspicious|RuinaeVoice::remapResonanceForSelfOsc (knee at 1/3, but the filter starts at about 0.52)
+selfosc|cutoff 100 Hz, res 0.60, no input, 96.0 kHz|RMS dBFS|-19.48|none (info)|info|
+selfosc|cutoff 100 Hz, res 0.60, no input, 96.0 kHz|pitch error cents|54.343|+-30|bad|SelfOscillatingFilter pitch compensation (constant 1.0416 at every resonance)
+selfosc|cutoff 100 Hz, res 0.60, no input, 96.0 kHz|worst overtone-free component dB|-92.81|none (info)|info|
+selfosc|cutoff 440 Hz, res 0.60, no input, 96.0 kHz|RMS dBFS|-19.4|none (info)|info|
+selfosc|cutoff 440 Hz, res 0.60, no input, 96.0 kHz|pitch error cents|54.268|+-30|bad|SelfOscillatingFilter pitch compensation (constant 1.0416 at every resonance)
+selfosc|cutoff 440 Hz, res 0.60, no input, 96.0 kHz|worst overtone-free component dB|-107.4|none (info)|info|
+selfosc|cutoff 1000 Hz, res 0.60, no input, 96.0 kHz|RMS dBFS|-19.4|none (info)|info|
+selfosc|cutoff 1000 Hz, res 0.60, no input, 96.0 kHz|pitch error cents|54.230|+-30|bad|SelfOscillatingFilter pitch compensation (constant 1.0416 at every resonance)
+selfosc|cutoff 1000 Hz, res 0.60, no input, 96.0 kHz|worst overtone-free component dB|-93.5|none (info)|info|
+selfosc|cutoff 5000 Hz, res 0.60, no input, 96.0 kHz|RMS dBFS|-19.4|none (info)|info|
+selfosc|cutoff 5000 Hz, res 0.60, no input, 96.0 kHz|pitch error cents|53.866|+-30|bad|SelfOscillatingFilter pitch compensation (constant 1.0416 at every resonance)
+selfosc|cutoff 5000 Hz, res 0.60, no input, 96.0 kHz|worst overtone-free component dB|-97.38|none (info)|info|
+selfosc|cutoff 12000 Hz, res 0.60, no input, 96.0 kHz|RMS dBFS|-19.41|none (info)|info|
+selfosc|cutoff 12000 Hz, res 0.60, no input, 96.0 kHz|pitch error cents|53.225|+-30|bad|SelfOscillatingFilter pitch compensation (constant 1.0416 at every resonance)
+selfosc|cutoff 12000 Hz, res 0.60, no input, 96.0 kHz|worst overtone-free component dB|-96.59|none (info)|info|
+selfosc|cutoff 100 Hz, res 1.00, no input, 96.0 kHz|RMS dBFS|-7.401|none (info)|info|
+selfosc|cutoff 100 Hz, res 1.00, no input, 96.0 kHz|pitch error cents|0.447|+-30|ok|
+selfosc|cutoff 100 Hz, res 1.00, no input, 96.0 kHz|worst overtone-free component dB|-95.21|none (info)|info|
+selfosc|cutoff 440 Hz, res 1.00, no input, 96.0 kHz|RMS dBFS|-7.312|none (info)|info|
+selfosc|cutoff 440 Hz, res 1.00, no input, 96.0 kHz|pitch error cents|0.260|+-30|ok|
+selfosc|cutoff 440 Hz, res 1.00, no input, 96.0 kHz|worst overtone-free component dB|-92.63|none (info)|info|
+selfosc|cutoff 1000 Hz, res 1.00, no input, 96.0 kHz|RMS dBFS|-7.311|none (info)|info|
+selfosc|cutoff 1000 Hz, res 1.00, no input, 96.0 kHz|pitch error cents|0.045|+-30|ok|
+selfosc|cutoff 1000 Hz, res 1.00, no input, 96.0 kHz|worst overtone-free component dB|-94.7|none (info)|info|
+selfosc|cutoff 5000 Hz, res 1.00, no input, 96.0 kHz|RMS dBFS|-7.322|none (info)|info|
+selfosc|cutoff 5000 Hz, res 1.00, no input, 96.0 kHz|pitch error cents|-1.328|+-30|ok|
+selfosc|cutoff 5000 Hz, res 1.00, no input, 96.0 kHz|worst overtone-free component dB|-95.64|none (info)|info|
+selfosc|cutoff 12000 Hz, res 1.00, no input, 96.0 kHz|RMS dBFS|-7.336|none (info)|info|
+selfosc|cutoff 12000 Hz, res 1.00, no input, 96.0 kHz|pitch error cents|-3.730|+-30|ok|
+selfosc|cutoff 12000 Hz, res 1.00, no input, 96.0 kHz|worst overtone-free component dB|-93.45|none (info)|info|
+selfosc:sweep|cutoff 440 Hz, res 0.34, no input, 48 kHz, after 4 s|RMS dBFS|-157.1|none (info)|info|
+selfosc:sweep|cutoff 440 Hz, res 0.37, no input, 48 kHz, after 4 s|RMS dBFS|-155.7|none (info)|info|
+selfosc:sweep|cutoff 440 Hz, res 0.40, no input, 48 kHz, after 4 s|RMS dBFS|-154.5|none (info)|info|
+selfosc:sweep|cutoff 440 Hz, res 0.45, no input, 48 kHz, after 4 s|RMS dBFS|-152.8|none (info)|info|
+selfosc:sweep|cutoff 440 Hz, res 0.50, no input, 48 kHz, after 4 s|RMS dBFS|-151.4|none (info)|info|
+selfosc:sweep|cutoff 440 Hz, res 0.55, no input, 48 kHz, after 4 s|RMS dBFS|-24.72|none (info)|info|
+selfosc:sweep|cutoff 440 Hz, res 0.55, no input, 48 kHz, after 4 s|pitch error cents|64.420|+-30|bad|SelfOscillatingFilter pitch compensation (constant 1.0416 at every resonance)
+selfosc:sweep|cutoff 440 Hz, res 0.60, no input, 48 kHz, after 4 s|RMS dBFS|-19.4|none (info)|info|
+selfosc:sweep|cutoff 440 Hz, res 0.60, no input, 48 kHz, after 4 s|pitch error cents|54.228|+-30|bad|SelfOscillatingFilter pitch compensation (constant 1.0416 at every resonance)
+selfosc:sweep|cutoff 440 Hz, res 0.65, no input, 48 kHz, after 4 s|RMS dBFS|-16.5|none (info)|info|
+selfosc:sweep|cutoff 440 Hz, res 0.65, no input, 48 kHz, after 4 s|pitch error cents|45.029|+-30|bad|SelfOscillatingFilter pitch compensation (constant 1.0416 at every resonance)
+selfosc:sweep|cutoff 440 Hz, res 0.70, no input, 48 kHz, after 4 s|RMS dBFS|-14.41|none (info)|info|
+selfosc:sweep|cutoff 440 Hz, res 0.70, no input, 48 kHz, after 4 s|pitch error cents|36.696|+-30|bad|SelfOscillatingFilter pitch compensation (constant 1.0416 at every resonance)
+selfosc:sweep|cutoff 440 Hz, res 0.75, no input, 48 kHz, after 4 s|RMS dBFS|-12.75|none (info)|info|
+selfosc:sweep|cutoff 440 Hz, res 0.75, no input, 48 kHz, after 4 s|pitch error cents|29.134|+-30|suspicious|SelfOscillatingFilter pitch compensation (constant 1.0416 at every resonance)
+selfosc:sweep|cutoff 440 Hz, res 0.80, no input, 48 kHz, after 4 s|RMS dBFS|-11.36|none (info)|info|
+selfosc:sweep|cutoff 440 Hz, res 0.80, no input, 48 kHz, after 4 s|pitch error cents|22.245|+-30|suspicious|SelfOscillatingFilter pitch compensation (constant 1.0416 at every resonance)
+selfosc:sweep|cutoff 440 Hz, res 0.85, no input, 48 kHz, after 4 s|RMS dBFS|-10.16|none (info)|info|
+selfosc:sweep|cutoff 440 Hz, res 0.85, no input, 48 kHz, after 4 s|pitch error cents|15.968|+-30|suspicious|SelfOscillatingFilter pitch compensation (constant 1.0416 at every resonance)
+selfosc:sweep|cutoff 440 Hz, res 0.90, no input, 48 kHz, after 4 s|RMS dBFS|-9.107|none (info)|info|
+selfosc:sweep|cutoff 440 Hz, res 0.90, no input, 48 kHz, after 4 s|pitch error cents|10.216|+-30|ok|
+selfosc:sweep|cutoff 440 Hz, res 0.95, no input, 48 kHz, after 4 s|RMS dBFS|-8.165|none (info)|info|
+selfosc:sweep|cutoff 440 Hz, res 0.95, no input, 48 kHz, after 4 s|pitch error cents|4.939|+-30|ok|
+selfosc:sweep|cutoff 440 Hz, res 1.00, no input, 48 kHz, after 4 s|RMS dBFS|-7.313|none (info)|info|
+selfosc:sweep|cutoff 440 Hz, res 1.00, no input, 48 kHz, after 4 s|pitch error cents|0.086|+-30|ok|
+envfilter|cutoff 100 Hz, depth 0, direction up, sensitivity +24 dB, loud noise, 44.1 kHz|-3 dB point error % (expected 20 Hz)|-1.189|+-10|ok|
+envfilter|cutoff 100 Hz, depth 1, direction up, sensitivity +24 dB, loud noise, 44.1 kHz|-3 dB point error % (expected 100 Hz)|-0.510|+-10|ok|
+envfilter|cutoff 1000 Hz, depth 0, direction up, sensitivity +24 dB, loud noise, 44.1 kHz|-3 dB point error % (expected 100 Hz)|-0.510|+-10|ok|
+envfilter|cutoff 1000 Hz, depth 1, direction up, sensitivity +24 dB, loud noise, 44.1 kHz|-3 dB point error % (expected 1000 Hz)|0.007|+-10|ok|
+envfilter|cutoff 5000 Hz, depth 0, direction up, sensitivity +24 dB, loud noise, 44.1 kHz|-3 dB point error % (expected 500 Hz)|0.003|+-10|ok|
+envfilter|cutoff 5000 Hz, depth 1, direction up, sensitivity +24 dB, loud noise, 44.1 kHz|-3 dB point error % (expected 5000 Hz)|-0.003|+-10|ok|
+envfilter|cutoff 12000 Hz, depth 0, direction up, sensitivity +24 dB, loud noise, 44.1 kHz|-3 dB point error % (expected 1200 Hz)|0.004|+-10|ok|
+envfilter|cutoff 12000 Hz, depth 1, direction up, sensitivity +24 dB, loud noise, 44.1 kHz|-3 dB point error % (expected 12000 Hz)|-0.002|+-10|ok|
+envfilter|cutoff 100 Hz, depth 0, direction up, sensitivity +24 dB, loud noise, 48.0 kHz|-3 dB point error % (expected 20 Hz)|0.045|+-10|ok|
+envfilter|cutoff 100 Hz, depth 1, direction up, sensitivity +24 dB, loud noise, 48.0 kHz|-3 dB point error % (expected 100 Hz)|0.127|+-10|ok|
+envfilter|cutoff 1000 Hz, depth 0, direction up, sensitivity +24 dB, loud noise, 48.0 kHz|-3 dB point error % (expected 100 Hz)|0.127|+-10|ok|
+envfilter|cutoff 1000 Hz, depth 1, direction up, sensitivity +24 dB, loud noise, 48.0 kHz|-3 dB point error % (expected 1000 Hz)|-0.013|+-10|ok|
+envfilter|cutoff 5000 Hz, depth 0, direction up, sensitivity +24 dB, loud noise, 48.0 kHz|-3 dB point error % (expected 500 Hz)|-0.040|+-10|ok|
+envfilter|cutoff 5000 Hz, depth 1, direction up, sensitivity +24 dB, loud noise, 48.0 kHz|-3 dB point error % (expected 5000 Hz)|-0.005|+-10|ok|
+envfilter|cutoff 12000 Hz, depth 0, direction up, sensitivity +24 dB, loud noise, 48.0 kHz|-3 dB point error % (expected 1200 Hz)|-0.020|+-10|ok|
+envfilter|cutoff 12000 Hz, depth 1, direction up, sensitivity +24 dB, loud noise, 48.0 kHz|-3 dB point error % (expected 12000 Hz)|-0.002|+-10|ok|
+envfilter|cutoff 100 Hz, depth 0, direction up, sensitivity +24 dB, loud noise, 96.0 kHz|-3 dB point error % (expected 20 Hz)|1.153|+-10|ok|
+envfilter|cutoff 100 Hz, depth 1, direction up, sensitivity +24 dB, loud noise, 96.0 kHz|-3 dB point error % (expected 100 Hz)|0.586|+-10|ok|
+envfilter|cutoff 1000 Hz, depth 0, direction up, sensitivity +24 dB, loud noise, 96.0 kHz|-3 dB point error % (expected 100 Hz)|0.586|+-10|ok|
+envfilter|cutoff 1000 Hz, depth 1, direction up, sensitivity +24 dB, loud noise, 96.0 kHz|-3 dB point error % (expected 1000 Hz)|-0.025|+-10|ok|
+envfilter|cutoff 5000 Hz, depth 0, direction up, sensitivity +24 dB, loud noise, 96.0 kHz|-3 dB point error % (expected 500 Hz)|0.075|+-10|ok|
+envfilter|cutoff 5000 Hz, depth 1, direction up, sensitivity +24 dB, loud noise, 96.0 kHz|-3 dB point error % (expected 5000 Hz)|-0.003|+-10|ok|
+envfilter|cutoff 12000 Hz, depth 0, direction up, sensitivity +24 dB, loud noise, 96.0 kHz|-3 dB point error % (expected 1200 Hz)|0.011|+-10|ok|
+envfilter|cutoff 12000 Hz, depth 1, direction up, sensitivity +24 dB, loud noise, 96.0 kHz|-3 dB point error % (expected 12000 Hz)|-0.005|+-10|ok|

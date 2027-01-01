@@ -1,0 +1,25 @@
+name|setup|metric|value|bar|verdict|suspect
+phaser|rate 0.10 Hz, sine LFO|LFO rate error %|0.000|+-2|ok|
+phaser|rate 0.50 Hz, sine LFO|LFO rate error %|0.000|+-2|ok|
+phaser|rate 2.00 Hz, sine LFO|LFO rate error %|0.000|+-2|ok|
+phaser|rate 5.00 Hz, sine LFO|LFO rate error %|0.000|+-2|ok|
+phaser|rate 20.00 Hz, sine LFO|LFO rate error %|-0.000|+-2|ok|
+phaser|tempo sync, 0.500 beats at 90 BPM|LFO rate error % (expected 3.000 Hz)|-0.000|+-2|ok|
+phaser|tempo sync, 1.000 beats at 90 BPM|LFO rate error % (expected 1.500 Hz)|-0.000|+-2|ok|
+phaser|tempo sync, 0.750 beats at 90 BPM|LFO rate error % (expected 2.000 Hz)|-0.000|+-2|ok|
+phaser|tempo sync, 0.667 beats at 90 BPM|LFO rate error % (expected 2.250 Hz)|-0.000|+-2|ok|
+phaser|tempo sync, 4.000 beats at 90 BPM|LFO rate error % (expected 0.375 Hz)|0.000|+-2|ok|
+phaser|tempo sync, 0.500 beats at 120 BPM|LFO rate error % (expected 4.000 Hz)|0.000|+-2|ok|
+phaser|tempo sync, 1.000 beats at 120 BPM|LFO rate error % (expected 2.000 Hz)|-0.000|+-2|ok|
+phaser|tempo sync, 0.750 beats at 120 BPM|LFO rate error % (expected 2.667 Hz)|0.000|+-2|ok|
+phaser|tempo sync, 0.667 beats at 120 BPM|LFO rate error % (expected 3.000 Hz)|-0.000|+-2|ok|
+phaser|tempo sync, 4.000 beats at 120 BPM|LFO rate error % (expected 0.500 Hz)|0.000|+-2|ok|
+phaser|rate 1 Hz, waveform 0|LFO rate error %|0.000|+-2|ok|
+phaser|rate 1 Hz, waveform 1|LFO rate error %|0.000|+-2|ok|
+phaser|rate 1 Hz, waveform 2|LFO rate error %|0.000|+-2|ok|
+phaser|rate 1 Hz, waveform 3|LFO rate error %|-0.000|+-2|ok|
+phaser|stereo spread 0 deg, rate 1 Hz|LFO phase R re L minus spread, mod 360, deg|0.000|+-20|ok|
+phaser|stereo spread 90 deg, rate 1 Hz|LFO phase R re L minus spread, mod 360, deg|0.000|+-20|ok|
+phaser|stereo spread 180 deg, rate 1 Hz|LFO phase R re L minus spread, mod 360, deg|0.000|+-20|ok|
+phaser|stereo spread 270 deg, rate 1 Hz|LFO phase R re L minus spread, mod 360, deg|-0.000|+-20|ok|
+phaser|stereo spread 360 deg, rate 1 Hz|LFO phase R re L minus spread, mod 360, deg|0.000|+-20|ok|

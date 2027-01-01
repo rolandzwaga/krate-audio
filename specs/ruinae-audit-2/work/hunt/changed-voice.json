@@ -1,0 +1,102 @@
+{
+  "findings": [
+    {
+      "title": "The first cell of every note runs with the previous note's Distortion Drive and Gate Depth modulation: a soft note after a hard one starts with a loud burst",
+      "severity": "high",
+      "file": "plugins/ruinae/src/engine/ruinae_voice.h",
+      "line": "495-530",
+      "problem": "processBlock takes heldDriveOffset_, heldGateDepthOffset_ and the heldSpectral* offsets from modRouter_.getOffset() at the grid tick, before the per-sample loop computes the router for the new note. Only the two OSC pitch offsets are guarded by routerRanSinceNoteOn_. noteOn() clears neither the held values nor the router's offsets_, and a note that starts between ticks keeps the held values of an even older tick. So up to 64 samples (32 in Mono) of a new note use the offsets the voice ended its last note with; on a voice's very first note they are 0 and the modulation is missing. Before the block-rate work the drive and depth were read after the loop of the same call, so this is a regression.",
+      "consequence": "With a Velocity -> Distortion Drive voice route, a soft note that lands on a voice whose last note was hard is driven at the hard note's drive for 1.5 ms and enters the tape stage's state, which rings on for several cells: an audible crack at the attack. Key Track, Voice LFO and Aftertouch routes to Drive and Gate Depth, and routes to OSC Level, Morph and Tilt in Spectral Morph mode, have the same wrong first cell.",
+      "evidence": "ruinae_voice.h:501 `heldDriveOffset_ = modRouter_.getOffset(VoiceModDest::DistortionDrive) * ...` runs under `if (atTick)` with no routerRanSinceNoteOn_ test, and :751 applies it to the note's first samples. Measured with RuinaeVoice at 44.1 kHz, TapeSaturator, base drive 0, route Velocity -> DistortionDrive amount 1, scale 1, amp velocity amount 0, amp attack 10 ms: a note at velocity 0.1 has RMS 0.0128 / 0.0291 / 0.0386 in its first three 64-sample cells when the previous note on the voice was also 0.1, and 0.9997 / 1.1660 / 0.5531 when the previous note was 1.0 (the voice was idle in between). That is 38 dB too loud in the first cell.",
+      "suggested_fix": "plugins/ruinae/src/engine/ruinae_voice.h. (1) Move the code that fills heldGateValue_, heldDriveOffset_, heldGateDepthOffset_, heldSpectralOscALevel_, heldSpectralOscBLevel_, heldSpectralMorphOffset_ and heldSpectralTiltOffset_ at the tick into a private `void takeHeldOffsets() noexcept` and call it there, unchanged. (2) At the very end of noteOn(), after `(*tranceGate_).reset();`, compute the router once for the new note and take the values: `const float keyTrack = noteFrequency_ > 0.0f ? (frequencyToMidiNote(noteFrequency_) - 60.0f) / 60.0f : 0.0f; modRouter_.computeOffsets(ampEnv_.getOutput(), filterEnv_.getOutput(), modEnv_.getOutput(), 0.0f, getGateValue(), velocity_, keyTrack, aftertouch_); takeHeldOffsets();`. This covers a note that starts at a tick (the tick reads the same fresh offsets_) and one that starts between ticks. Leave routerRanSinceNoteOn_ and the OSC pitch rule as they are. computeOffsets advances the route smoothers by one sample at the note-on's absolute sample, so it stays independent of the host block size. Compare the block-rate reference fingerprint before and after; only presets with voice routes to these destinations may change.",
+      "failing_test": "TEST_CASE(\"RuinaeVoice: a note's first cell uses its own drive modulation, not the previous note's\", \"[ruinae-voice][modulation]\") in plugins/ruinae/tests/unit/ruinae_voice_test.cpp: prepare(44100, 512), filter cutoff 20000, TapeSaturator, drive 0, setModRoute(0, Velocity -> DistortionDrive, amount 1), setModRouteScale(DistortionDrive, 1), setAmpVelocityAmount(0), amp attack 10 ms, amp release 5 ms. Render note A (velocity 0.1 in voice 1, 1.0 in voice 2) for 50 blocks of 64, noteOff, 200 blocks, then noteOn(440, 0.1) and three blocks of 64. CHECK that the RMS of each of the three blocks in voice 2 is within 3 dB of voice 1 (today 0.9997 against 0.0128 in the first). Repeat with the second noteOn placed between ticks (a 64-sample cell split 20 + 44 with processBlock(out, n, phase, 64)).",
+      "sources": []
+    },
+    {
+      "title": "A Trance Gate rate slowed by modulation runs at the base rate while any parameter is automated, and one knob move skips a gate step",
+      "severity": "medium",
+      "file": "plugins/ruinae/src/engine/ruinae_engine.h",
+      "line": "1246-1258",
+      "problem": "Every parameter delivery runs applyParamsToEngine, whose setTranceGateParams writes the unmodulated base rate into every voice's gate; processBlockPoly / processBlockMono write base + AllVoice offset again a moment later. That was harmless while the gate only compared a counter in process(). Since the gate runs on MusicalStepClock, updateStepDuration acts at once: setStepSamples with the shorter base step puts the clock past an edge and `currentStep_ + crossed` advances the pattern. Writing the longer step back does not undo it.",
+      "consequence": "Trance Gate with Tempo Sync off and a global route with a negative offset to Trance Gate Rate (an LFO, a macro): touching or automating any parameter of the plugin makes the gate jump ahead. During continuous automation (one delivery per 64 samples) the modulation of the rate is lost completely.",
+      "evidence": "ruinae_engine.h:1251 `for (auto& voice : voices_) { voice.setTranceGateParams(params); }` and trance_gate.h:495 `const std::uint64_t crossed = stepClock_.stepIndex() - indexBefore;`. Measured with RuinaeEngine at 44.1 kHz, 16 steps, base 8 Hz, Macro 1 -> AllVoiceTranceGateRate amount -0.12 (-6 Hz, so 2 Hz), 4 s, blocks of 64: 7 steps with the params set once (right for 2 Hz), 31 steps with the same params set again before each block (the 8 Hz base).",
+      "suggested_fix": "plugins/ruinae/src/engine/ruinae_engine.h: add `[[nodiscard]] float modulatedGateRate() const noexcept { return std::clamp(baseTranceGateRateHz_ + heldMod_.voiceTranceGate * 50.0f, 0.1f, 100.0f); }`. In setTranceGateParams, after storing the base, copy the params, set `p.rateHz = modulatedGateRate()` and pass the copy to the voices. In setTranceGateRate pass modulatedGateRate() to the voices instead of baseTranceGateRateHz_. heldMod_ is zero after prepare() and reset(), so without a route nothing changes, and the per-piece write then finds the same rate (setStepSamples is a no-op for an equal length).",
+      "failing_test": "TEST_CASE(\"RuinaeEngine: re-applying the trance gate params does not advance a gate slowed by modulation\", \"[ruinae-engine][trance-gate]\") in plugins/ruinae/tests/unit/ruinae_engine_test.cpp: prepare(44100, 512), tempoSync false, rateHz 8, numSteps 16, perVoice false, gate enabled, Macro1 -> AllVoiceTranceGateRate amount -0.12, macro value 1, noteOn(60, 100). Render 4 s in blocks of 64 counting changes of getTranceGateCurrentStep(), once with setTranceGateParams called once and once with the same call before every block. CHECK both counts are equal and 7 or 8 (today 7 and 31).",
+      "sources": []
+    },
+    {
+      "title": "Turning Distortion Mix up from 0 during a note replays the spectral distortion's old buffer",
+      "severity": "medium",
+      "file": "plugins/ruinae/src/engine/ruinae_voice.h",
+      "line": "1226-1229",
+      "problem": "processBlock skips the whole distortion stage while distortionMix_ is 0, so the distortion's buffers, distPad_ and the dry delay line freeze. setDistortionMix only stores the value; unlike setDistortionType it does not reset the stage when it starts to run again. The frozen samples, however old, are played first.",
+      "consequence": "On a held note with Spectral distortion, automating the mix to 0 and back plays a burst of sound from the moment the mix reached 0, whatever the note does now. Granular and Tape state is frozen in the same way.",
+      "evidence": "ruinae_voice.h `if (distortionType_ != RuinaeDistortionType::Clean && distortionMix_ > 0.0f) {` is the only place the stage runs; setDistortionMix is `distortionMix_ = std::clamp(mix, 0.0f, 1.0f);`. Measured with RuinaeVoice at 44.1 kHz, SpectralDistortion, drive 0.5: play 300 ms, mix to 0 and both OSC levels to 0, 5 s of digital silence (RMS 0.000000), mix to 1: RMS 0.90, peak 3.33 in the first 46 ms although both oscillator levels are 0.",
+      "suggested_fix": "plugins/ruinae/src/engine/ruinae_voice.h, setDistortionMix: compute the clamped value first; if the old distortionMix_ is 0, the new one is above 0 and ampEnv_.isActive(), call resetActiveDistortion() before storing it (it already clears the spectral stage, distPad_ and spectralDryDelay_). An idle voice needs nothing: noteOn() resets the stage.",
+      "failing_test": "TEST_CASE(\"RuinaeVoice: raising the distortion mix from 0 does not replay old audio\", \"[ruinae-voice][distortion]\") in plugins/ruinae/tests/unit/ruinae_voice_test.cpp: SpectralDistortion, drive 0.5, mix 1, noteOn(440, 1), 300 ms; setDistortionMix(0), both OSC levels 0, 1 s; setDistortionMix(1), 60 ms. CHECK the peak of the last 60 ms is below 1e-3 (today 3.33).",
+      "sources": []
+    },
+    {
+      "title": "R-017 incomplete: switching the mixer to Spectral Morph during a note replays the morph filter's old audio",
+      "severity": "medium",
+      "file": "plugins/ruinae/src/engine/ruinae_voice.h",
+      "line": "932-938",
+      "problem": "In Crossfade mode spectralMorph_ and morphPad_ do not run, so their STFT history, output FIFO and pad freeze. Both are reset only at an idle note-on. setMixMode changes the mode on a sounding voice without a reset, so the morph filter first plays what it held when it last ran, which can be from seconds ago.",
+      "consequence": "Automating or clicking Mix Mode Crossfade -> Spectral Morph on a held note plays a burst of about 20 to 40 ms of sound from the last time the voice was in Spectral Morph mode.",
+      "evidence": "setMixMode is `if (mode != mixMode_ && !ampEnv_.isActive()) vcaGainDelayPending_ = 0; mixMode_ = mode;`. Measured with RuinaeVoice at 44.1 kHz: 300 ms in Spectral Morph, switch to Crossfade with both OSC levels 0, 5 s of digital silence (RMS 0.000000), switch back: RMS 0.50, peak 1.01 in the first 46 ms although both oscillator levels are 0.",
+      "suggested_fix": "plugins/ruinae/src/engine/ruinae_voice.h, setMixMode: when mode == MixMode::SpectralMorph, mixMode_ differs and ampEnv_.isActive(), call (*spectralMorph_).reset() and morphPad_.reset() before storing the mode. Only sounding voices pay the FFT reset; an idle voice is reset by noteOn().",
+      "failing_test": "TEST_CASE(\"RuinaeVoice: switching to Spectral Morph on a sounding voice does not replay old audio\", \"[ruinae-voice][spectral-morph]\") in plugins/ruinae/tests/unit/ruinae_voice_test.cpp: Spectral Morph, noteOn(440, 1), 300 ms; CrossfadeMix, both OSC levels 0, 1 s; SpectralMorph, 60 ms. CHECK the peak of the last 60 ms is below 1e-3 (today 1.01).",
+      "sources": []
+    },
+    {
+      "title": "Pitch bend is ignored during a Poly arp Slide and the pitch jumps by the whole bend when the slide ends",
+      "severity": "medium",
+      "file": "plugins/ruinae/src/engine/ruinae_voice.h",
+      "line": "526-543",
+      "problem": "glideToFrequency stores the source and target in Hz, with the bend of that moment. While the glide runs, processBlock overwrites the bent pitch the engine sets before every piece (getFrequency with the current bend) with heldGlideFreq_, computed from those fixed values. When the glide ends, the engine's pitch takes over at once. Mono is right: it multiplies the glide by monoPitchScale().",
+      "consequence": "Moving the pitch wheel during a slide (Slide Time up to hundreds of ms) does nothing, then the note jumps by the full bend in one cell.",
+      "evidence": "ruinae_voice.h:541 `noteFrequency_ = heldGlideFreq_;`. Measured with RuinaeEngine in Poly at 44.1 kHz, Slide Time 500 ms, bend range 12, legato note 69 -> 70 and bend set to +1 at the slide's start: 445.9 Hz at 0.10 s, 464.8 Hz at 0.46 s, 932.3 Hz at 0.52 s.",
+      "suggested_fix": "plugins/ruinae/src/engine/ruinae_voice.h, setFrequency: while a glide runs (portamentoProgress_ < 1, portamentoTimeMs_ > 0, portamentoTargetFreq_ > 0) and freq > 0 and freq != portamentoTargetFreq_, compute ratio = freq / portamentoTargetFreq_, multiply portamentoSourceFreq_ and heldGlideFreq_ by it and set portamentoTargetFreq_ = freq. The engine calls setFrequency before every piece and the bend changes only at cell starts, so the glide follows it in step with the other voices.",
+      "failing_test": "TEST_CASE(\"RuinaeEngine: pitch bend moves a Poly slide\", \"[ruinae-engine][controllers]\") in plugins/ruinae/tests/unit/ruinae_engine_test.cpp: PolyBLEP on OSC A, mix 0, setSlideTime(500), setPitchBendRange(12), noteOn(69, 100), 200 blocks of 64, noteOn(70, 100, true), setPitchBend(1), 500 ms more. CHECK voice 0's pitch (zero crossings) at 0.25 s is within 20 cents of 2 x 453.7 Hz and that it changes by less than 50 cents between 0.46 s and 0.52 s (today 453.7 Hz and a jump of 1205 cents).",
+      "sources": []
+    },
+    {
+      "title": "The Self-Oscillating filter's Glide never lands: after the set time it has covered only 63 % of the way",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/processors/self_oscillating_filter.h",
+      "line": "494-503",
+      "problem": "RuinaeVoice calls setCutoffModulated for every sample, and it calls frequencyRamp_.retarget() each time. retarget() restarts the sample count even for an unchanged target, so each sample moves 1/N of the remaining distance. The linear, sample-counted glide BR-248 meant to install becomes an exponential approach with the Glide time as its time constant.",
+      "consequence": "The Self-Osc Glide knob sounds about four to five times as long as it says: with 500 ms the filter tone is still 7 semitones flat after 500 ms and out of tune for more than 2 s.",
+      "evidence": "self_oscillating_filter.h setCutoffModulated: `frequencyRamp_.retarget(frequency_);` and smoother.h retarget: `start_ = current(); target_ = target; n_ = 0;`. Measured at 44.1 kHz, glide 500 ms, 200 -> 2000 Hz, setCutoffModulated(2000) per sample: 1337.8 Hz at 0.5 s, 1756.4 at 1 s, 1967.0 at 2 s, 1995.5 at 3 s.",
+      "suggested_fix": "self_oscillating_filter.h, setCutoffModulated: after the clamp, call frequencyRamp_.retarget(frequency_) only if static_cast<double>(frequency_) != frequencyRamp_.target(). Compare with the ramp's target, not with the old frequency_: noteOn() retargets the ramp to the MIDI pitch without changing frequency_. A cutoff that moves every sample (envelope, LFO) still restarts the ramp, as today.",
+      "failing_test": "TEST_CASE(\"SelfOscillatingFilter glide lands in the set time when the cutoff is written per sample\", \"[processors][self-osc]\") in dsp/tests/unit/processors/self_oscillating_filter_tests.cpp: resonance 1, glide 0, setCutoffModulated(200), one process(0); glide 500 ms; 22050 samples of setCutoffModulated(2000) + process(0) at 44.1 kHz. CHECK getGlideFrequency() is within 1 Hz of 2000 (today 1337.8) and within 5 Hz of 1100 at the half-way sample.",
+      "sources": []
+    }
+  ],
+  "covered": [
+    "plugins/ruinae/src/engine/ruinae_voice.h",
+    "plugins/ruinae/src/engine/ruinae_engine.h",
+    "plugins/ruinae/src/processor/processor_params.cpp",
+    "dsp/include/krate/dsp/core/control_clock.h",
+    "dsp/include/krate/dsp/core/musical_step_clock.h",
+    "dsp/include/krate/dsp/primitives/smoother.h",
+    "dsp/include/krate/dsp/primitives/adsr_envelope.h",
+    "dsp/include/krate/dsp/primitives/polyblep_oscillator.h",
+    "dsp/include/krate/dsp/primitives/ladder_filter.h",
+    "dsp/include/krate/dsp/primitives/svf.h",
+    "dsp/include/krate/dsp/primitives/lfo.h",
+    "dsp/include/krate/dsp/processors/mono_handler.h",
+    "dsp/include/krate/dsp/processors/trance_gate.h",
+    "dsp/include/krate/dsp/processors/self_oscillating_filter.h",
+    "dsp/include/krate/dsp/systems/oscillator_adapters.h",
+    "dsp/include/krate/dsp/systems/selectable_oscillator.h",
+    "dsp/include/krate/dsp/systems/modulation_engine.h"
+  ],
+  "not_checked": [
+    "For the 13 dsp headers the diffs since 536d8af3 and the functions around them were read, not the unchanged rest of each file",
+    "Oscillator type changes while a voice sounds: read only in RuinaeVoice::setOscAType / setOscBType, no click measurement",
+    "Envelopes at zero and extreme times: the double-precision change was read, no measurement",
+    "Ladder after the zero-delay change: only boundedness was measured (saw input, resonance 0 to 4, cutoff 20 Hz to 19.8 kHz, 44.1 and 192 kHz: no peak above 2.5); the self-oscillation pitch correction was not",
+    "Voice allocator behaviour when every slot is in use and a voice waits for its cell tick"
+  ]
+}

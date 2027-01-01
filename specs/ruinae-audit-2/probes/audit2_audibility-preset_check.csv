@@ -1,0 +1,33 @@
+Pads/Choir | harmonizer off | ref rms -22.74 cen 1026 | rms -22.76 cen 1024 bandDist 0.432 frameDist 0.420
+Pads/Choir | wet -60 | ref rms -22.74 cen 1026 | rms -22.76 cen 1024 bandDist 0.432 frameDist 0.419
+Pads/Choir | wet +6 | ref rms -22.74 cen 1026 | rms -22.67 cen 1035 bandDist 1.489 frameDist 1.508
+Pads/Choir | dry -60 | ref rms -22.74 cen 1026 | rms -53.72 cen 2234 bandDist 20.696 frameDist 21.549
+Pads/Choir | dry-60 chromatic | ref rms -22.74 cen 1026 | rms -43.75 cen 1205 bandDist 18.083 frameDist 18.708
+Pads/Choir | dry-60 formant off | ref rms -22.74 cen 1026 | rms -41.95 cen 2785 bandDist 21.928 frameDist 20.371
+Pads/Choir | dry-60 simple | ref rms -22.74 cen 1026 | rms -38.09 cen 2578 bandDist 14.030 frameDist 16.175
+Pads/Choir | dry-60 granular | ref rms -22.74 cen 1026 | rms -38.30 cen 2544 bandDist 13.700 frameDist 16.030
+Pads/Choir | reverb off | ref rms -22.74 cen 1026 | rms -19.92 cen 1053 bandDist 2.915 frameDist 3.553
+Pads/Choir | reverb off + harmonizer off | ref rms -19.92 cen 1053 | rms -19.95 cen 1051 bandDist 0.381 frameDist 0.438
+Pads/Choir | reverb off only ref | ref rms -22.74 cen 1026 | rms -19.92 cen 1053 bandDist 2.915 frameDist 3.553
+Experimental/Vox_Automata | harmonizer off | ref rms -16.41 cen 1790 | rms -16.44 cen 1789 bandDist 0.218 frameDist 0.665
+Experimental/Vox_Automata | wet -60 | ref rms -16.41 cen 1790 | rms -16.44 cen 1789 bandDist 0.218 frameDist 0.664
+Experimental/Vox_Automata | wet +6 | ref rms -16.41 cen 1790 | rms -15.83 cen 1798 bandDist 3.777 frameDist 4.236
+Experimental/Vox_Automata | dry -60 | ref rms -16.41 cen 1790 | rms -40.13 cen 1860 bandDist 12.077 frameDist 14.974
+Experimental/Vox_Automata | dry-60 chromatic | ref rms -16.41 cen 1790 | rms -36.46 cen 1923 bandDist 11.431 frameDist 13.657
+Experimental/Vox_Automata | dry-60 formant off | ref rms -16.41 cen 1790 | rms -32.10 cen 2561 bandDist 12.509 frameDist 15.966
+Experimental/Vox_Automata | dry-60 simple | ref rms -16.41 cen 1790 | rms -28.09 cen 2772 bandDist 12.525 frameDist 14.505
+Experimental/Vox_Automata | dry-60 granular | ref rms -16.41 cen 1790 | rms -28.94 cen 2679 bandDist 12.366 frameDist 14.890
+Experimental/Vox_Automata | reverb off | ref rms -16.41 cen 1790 | rms -14.14 cen 1779 bandDist 2.096 frameDist 3.154
+Experimental/Vox_Automata | reverb off + harmonizer off | ref rms -14.14 cen 1779 | rms -14.17 cen 1779 bandDist 0.211 frameDist 0.639
+Experimental/Vox_Automata | reverb off only ref | ref rms -16.41 cen 1790 | rms -14.14 cen 1779 bandDist 2.096 frameDist 3.154
+Pads/Crystal_Choir | harmonizer off | ref rms -7.80 cen 519 | rms -8.44 cen 454 bandDist 12.734 frameDist 13.359
+Pads/Crystal_Choir | wet -60 | ref rms -7.80 cen 519 | rms -8.44 cen 454 bandDist 12.734 frameDist 13.355
+Pads/Crystal_Choir | wet +6 | ref rms -7.80 cen 519 | rms -6.04 cen 680 bandDist 8.736 frameDist 7.427
+Pads/Crystal_Choir | dry -60 | ref rms -7.80 cen 519 | rms -15.06 cen 817 bandDist 12.061 frameDist 12.515
+Pads/Crystal_Choir | dry-60 chromatic | ref rms -7.80 cen 519 | rms -15.06 cen 626 bandDist 14.801 frameDist 11.930
+Pads/Crystal_Choir | dry-60 formant off | ref rms -7.80 cen 519 | rms -15.06 cen 817 bandDist 12.061 frameDist 12.515
+Pads/Crystal_Choir | dry-60 simple | ref rms -7.80 cen 519 | rms -15.19 cen 831 bandDist 10.343 frameDist 11.466
+Pads/Crystal_Choir | dry-60 granular | ref rms -7.80 cen 519 | rms -15.20 cen 798 bandDist 11.990 frameDist 12.114
+Pads/Crystal_Choir | reverb off | ref rms -7.80 cen 519 | rms -5.11 cen 541 bandDist 5.689 frameDist 5.383
+Pads/Crystal_Choir | reverb off + harmonizer off | ref rms -5.11 cen 541 | rms -5.70 cen 468 bandDist 12.123 frameDist 12.419
+Pads/Crystal_Choir | reverb off only ref | ref rms -7.80 cen 519 | rms -5.11 cen 541 bandDist 5.689 frameDist 5.383

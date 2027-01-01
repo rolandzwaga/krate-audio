@@ -1,0 +1,517 @@
+name|setup|metric|value|bar|verdict|suspect
+svf-allpass|fc 100 Hz, 1 stage(s), 44.1 kHz, Q 2|largest deviation from flat dB|0.135|+-3|ok|
+svf-allpass|fc 100 Hz, 1 stage(s), 44.1 kHz, Q 2|phase at fc minus 180 deg|0.084|+-20|ok|
+svf-peak|fc 100 Hz, 1 stage(s), 44.1 kHz, Q 2, gain +12 dB|centre error %|0.917|+-10|ok|
+svf-peak|fc 100 Hz, 1 stage(s), 44.1 kHz, Q 2, gain +12 dB|peak gain minus set gain dB|0.008|+-3|ok|
+svf-loshelf|fc 100 Hz, 1 stage(s), 44.1 kHz, Q 0.707, gain +12 dB|shelf gain minus set gain dB|0.003|+-3|ok|
+svf-loshelf|fc 100 Hz, 1 stage(s), 44.1 kHz, Q 0.707, gain +12 dB|half-gain frequency error %|41.162|+-10|bad|SVF LowShelf: g without the sqrt(A) factor
+svf-loshelf|fc 100 Hz, 1 stage(s), 44.1 kHz, Q 0.707, gain +12 dB|overshoot beyond the shelf dB|-0.003|+-3|ok|
+svf-loshelf|fc 100 Hz, 1 stage(s), 44.1 kHz, Q 0.707, gain +12 dB|gain at fc minus half the shelf gain dB|3.255|+-3|bad|SVF::updateMixCoefficients
+svf-hishelf|fc 100 Hz, 1 stage(s), 44.1 kHz, Q 0.707, gain +12 dB|shelf gain minus set gain dB|0.000|+-3|ok|
+svf-hishelf|fc 100 Hz, 1 stage(s), 44.1 kHz, Q 0.707, gain +12 dB|half-gain frequency error %|-73.472|+-10|bad|SVF HighShelf: mix m1 and g without sqrt(A)
+svf-hishelf|fc 100 Hz, 1 stage(s), 44.1 kHz, Q 0.707, gain +12 dB|overshoot beyond the shelf dB|2.846|+-3|suspicious|SVF::updateMixCoefficients HighShelf m1
+svf-hishelf|fc 100 Hz, 1 stage(s), 44.1 kHz, Q 0.707, gain +12 dB|gain at fc minus half the shelf gain dB|8.651|+-3|bad|SVF::updateMixCoefficients
+svf-peak|fc 100 Hz, 1 stage(s), 44.1 kHz, Q 2, gain -12 dB|centre error %|0.346|+-10|ok|
+svf-peak|fc 100 Hz, 1 stage(s), 44.1 kHz, Q 2, gain -12 dB|peak gain minus set gain dB|0.020|+-3|ok|
+svf-loshelf|fc 100 Hz, 1 stage(s), 44.1 kHz, Q 0.707, gain -12 dB|shelf gain minus set gain dB|-0.005|+-3|ok|
+svf-loshelf|fc 100 Hz, 1 stage(s), 44.1 kHz, Q 0.707, gain -12 dB|half-gain frequency error %|-29.150|+-10|bad|SVF LowShelf: g without the sqrt(A) factor
+svf-loshelf|fc 100 Hz, 1 stage(s), 44.1 kHz, Q 0.707, gain -12 dB|overshoot beyond the shelf dB|-0.097|+-3|ok|
+svf-loshelf|fc 100 Hz, 1 stage(s), 44.1 kHz, Q 0.707, gain -12 dB|gain at fc minus half the shelf gain dB|3.252|+-3|bad|SVF::updateMixCoefficients
+svf-hishelf|fc 100 Hz, 1 stage(s), 44.1 kHz, Q 0.707, gain -12 dB|shelf gain minus set gain dB|-0.000|+-3|ok|
+svf-hishelf|fc 100 Hz, 1 stage(s), 44.1 kHz, Q 0.707, gain -12 dB|half-gain frequency error %|10.757|+-10|bad|SVF HighShelf: mix m1 and g without sqrt(A)
+svf-hishelf|fc 100 Hz, 1 stage(s), 44.1 kHz, Q 0.707, gain -12 dB|overshoot beyond the shelf dB|3.855|+-3|bad|SVF::updateMixCoefficients HighShelf m1
+svf-hishelf|fc 100 Hz, 1 stage(s), 44.1 kHz, Q 0.707, gain -12 dB|gain at fc minus half the shelf gain dB|1.333|+-3|ok|
+svf-allpass|fc 100 Hz, 2 stage(s), 44.1 kHz, Q 2|largest deviation from flat dB|0.270|+-3|ok|
+svf-peak|fc 100 Hz, 2 stage(s), 44.1 kHz, Q 2, gain +12 dB|centre error %|0.901|+-10|ok|
+svf-peak|fc 100 Hz, 2 stage(s), 44.1 kHz, Q 2, gain +12 dB|peak gain minus set gain dB|12.017|+-3|bad|RuinaeVoice 24 dB slope: runs the gain types twice
+svf-loshelf|fc 100 Hz, 2 stage(s), 44.1 kHz, Q 0.707, gain +12 dB|shelf gain minus set gain dB|12.006|+-3|bad|RuinaeVoice 24 dB slope: runs the gain types twice
+svf-loshelf|fc 100 Hz, 2 stage(s), 44.1 kHz, Q 0.707, gain +12 dB|half-gain frequency error %|41.164|+-10|bad|SVF LowShelf: g without the sqrt(A) factor
+svf-loshelf|fc 100 Hz, 2 stage(s), 44.1 kHz, Q 0.707, gain +12 dB|overshoot beyond the shelf dB|-0.005|+-3|ok|
+svf-loshelf|fc 100 Hz, 2 stage(s), 44.1 kHz, Q 0.707, gain +12 dB|gain at fc minus half the shelf gain dB|6.509|+-3|bad|SVF::updateMixCoefficients
+svf-hishelf|fc 100 Hz, 2 stage(s), 44.1 kHz, Q 0.707, gain +12 dB|shelf gain minus set gain dB|12.000|+-3|bad|RuinaeVoice 24 dB slope: runs the gain types twice
+svf-hishelf|fc 100 Hz, 2 stage(s), 44.1 kHz, Q 0.707, gain +12 dB|half-gain frequency error %|-73.477|+-10|bad|SVF HighShelf: mix m1 and g without sqrt(A)
+svf-hishelf|fc 100 Hz, 2 stage(s), 44.1 kHz, Q 0.707, gain +12 dB|overshoot beyond the shelf dB|5.692|+-3|bad|SVF::updateMixCoefficients HighShelf m1
+svf-hishelf|fc 100 Hz, 2 stage(s), 44.1 kHz, Q 0.707, gain +12 dB|gain at fc minus half the shelf gain dB|17.301|+-3|bad|SVF::updateMixCoefficients
+svf-peak|fc 100 Hz, 2 stage(s), 44.1 kHz, Q 2, gain -12 dB|centre error %|0.345|+-10|ok|
+svf-peak|fc 100 Hz, 2 stage(s), 44.1 kHz, Q 2, gain -12 dB|peak gain minus set gain dB|-11.942|+-3|bad|RuinaeVoice 24 dB slope: runs the gain types twice
+svf-loshelf|fc 100 Hz, 2 stage(s), 44.1 kHz, Q 0.707, gain -12 dB|shelf gain minus set gain dB|-12.007|+-3|bad|RuinaeVoice 24 dB slope: runs the gain types twice
+svf-loshelf|fc 100 Hz, 2 stage(s), 44.1 kHz, Q 0.707, gain -12 dB|half-gain frequency error %|-29.150|+-10|bad|SVF LowShelf: g without the sqrt(A) factor
+svf-loshelf|fc 100 Hz, 2 stage(s), 44.1 kHz, Q 0.707, gain -12 dB|overshoot beyond the shelf dB|-0.192|+-3|ok|
+svf-loshelf|fc 100 Hz, 2 stage(s), 44.1 kHz, Q 0.707, gain -12 dB|gain at fc minus half the shelf gain dB|6.503|+-3|bad|SVF::updateMixCoefficients
+svf-hishelf|fc 100 Hz, 2 stage(s), 44.1 kHz, Q 0.707, gain -12 dB|shelf gain minus set gain dB|-12.000|+-3|bad|RuinaeVoice 24 dB slope: runs the gain types twice
+svf-hishelf|fc 100 Hz, 2 stage(s), 44.1 kHz, Q 0.707, gain -12 dB|half-gain frequency error %|10.757|+-10|bad|SVF HighShelf: mix m1 and g without sqrt(A)
+svf-hishelf|fc 100 Hz, 2 stage(s), 44.1 kHz, Q 0.707, gain -12 dB|overshoot beyond the shelf dB|7.710|+-3|bad|SVF::updateMixCoefficients HighShelf m1
+svf-hishelf|fc 100 Hz, 2 stage(s), 44.1 kHz, Q 0.707, gain -12 dB|gain at fc minus half the shelf gain dB|2.666|+-3|suspicious|SVF::updateMixCoefficients
+svf-allpass|fc 1000 Hz, 1 stage(s), 44.1 kHz, Q 2|largest deviation from flat dB|0.012|+-3|ok|
+svf-allpass|fc 1000 Hz, 1 stage(s), 44.1 kHz, Q 2|phase at fc minus 180 deg|0.067|+-20|ok|
+svf-peak|fc 1000 Hz, 1 stage(s), 44.1 kHz, Q 2, gain +12 dB|centre error %|-0.151|+-10|ok|
+svf-peak|fc 1000 Hz, 1 stage(s), 44.1 kHz, Q 2, gain +12 dB|peak gain minus set gain dB|0.005|+-3|ok|
+svf-loshelf|fc 1000 Hz, 1 stage(s), 44.1 kHz, Q 0.707, gain +12 dB|shelf gain minus set gain dB|-0.001|+-3|ok|
+svf-loshelf|fc 1000 Hz, 1 stage(s), 44.1 kHz, Q 0.707, gain +12 dB|half-gain frequency error %|41.023|+-10|bad|SVF LowShelf: g without the sqrt(A) factor
+svf-loshelf|fc 1000 Hz, 1 stage(s), 44.1 kHz, Q 0.707, gain +12 dB|overshoot beyond the shelf dB|0.002|+-3|ok|
+svf-loshelf|fc 1000 Hz, 1 stage(s), 44.1 kHz, Q 0.707, gain +12 dB|gain at fc minus half the shelf gain dB|3.256|+-3|bad|SVF::updateMixCoefficients
+svf-hishelf|fc 1000 Hz, 1 stage(s), 44.1 kHz, Q 0.707, gain +12 dB|shelf gain minus set gain dB|0.000|+-3|ok|
+svf-hishelf|fc 1000 Hz, 1 stage(s), 44.1 kHz, Q 0.707, gain +12 dB|half-gain frequency error %|-73.435|+-10|bad|SVF HighShelf: mix m1 and g without sqrt(A)
+svf-hishelf|fc 1000 Hz, 1 stage(s), 44.1 kHz, Q 0.707, gain +12 dB|overshoot beyond the shelf dB|2.843|+-3|suspicious|SVF::updateMixCoefficients HighShelf m1
+svf-hishelf|fc 1000 Hz, 1 stage(s), 44.1 kHz, Q 0.707, gain +12 dB|gain at fc minus half the shelf gain dB|8.654|+-3|bad|SVF::updateMixCoefficients
+svf-peak|fc 1000 Hz, 1 stage(s), 44.1 kHz, Q 2, gain -12 dB|centre error %|-0.147|+-10|ok|
+svf-peak|fc 1000 Hz, 1 stage(s), 44.1 kHz, Q 2, gain -12 dB|peak gain minus set gain dB|-0.020|+-3|ok|
+svf-loshelf|fc 1000 Hz, 1 stage(s), 44.1 kHz, Q 0.707, gain -12 dB|shelf gain minus set gain dB|0.001|+-3|ok|
+svf-loshelf|fc 1000 Hz, 1 stage(s), 44.1 kHz, Q 0.707, gain -12 dB|half-gain frequency error %|-29.140|+-10|bad|SVF LowShelf: g without the sqrt(A) factor
+svf-loshelf|fc 1000 Hz, 1 stage(s), 44.1 kHz, Q 0.707, gain -12 dB|overshoot beyond the shelf dB|0.004|+-3|ok|
+svf-loshelf|fc 1000 Hz, 1 stage(s), 44.1 kHz, Q 0.707, gain -12 dB|gain at fc minus half the shelf gain dB|3.254|+-3|bad|SVF::updateMixCoefficients
+svf-hishelf|fc 1000 Hz, 1 stage(s), 44.1 kHz, Q 0.707, gain -12 dB|shelf gain minus set gain dB|-0.000|+-3|ok|
+svf-hishelf|fc 1000 Hz, 1 stage(s), 44.1 kHz, Q 0.707, gain -12 dB|half-gain frequency error %|10.691|+-10|bad|SVF HighShelf: mix m1 and g without sqrt(A)
+svf-hishelf|fc 1000 Hz, 1 stage(s), 44.1 kHz, Q 0.707, gain -12 dB|overshoot beyond the shelf dB|3.839|+-3|bad|SVF::updateMixCoefficients HighShelf m1
+svf-hishelf|fc 1000 Hz, 1 stage(s), 44.1 kHz, Q 0.707, gain -12 dB|gain at fc minus half the shelf gain dB|1.336|+-3|ok|
+svf-allpass|fc 1000 Hz, 2 stage(s), 44.1 kHz, Q 2|largest deviation from flat dB|0.024|+-3|ok|
+svf-peak|fc 1000 Hz, 2 stage(s), 44.1 kHz, Q 2, gain +12 dB|centre error %|-0.152|+-10|ok|
+svf-peak|fc 1000 Hz, 2 stage(s), 44.1 kHz, Q 2, gain +12 dB|peak gain minus set gain dB|12.011|+-3|bad|RuinaeVoice 24 dB slope: runs the gain types twice
+svf-loshelf|fc 1000 Hz, 2 stage(s), 44.1 kHz, Q 0.707, gain +12 dB|shelf gain minus set gain dB|11.999|+-3|bad|RuinaeVoice 24 dB slope: runs the gain types twice
+svf-loshelf|fc 1000 Hz, 2 stage(s), 44.1 kHz, Q 0.707, gain +12 dB|half-gain frequency error %|41.023|+-10|bad|SVF LowShelf: g without the sqrt(A) factor
+svf-loshelf|fc 1000 Hz, 2 stage(s), 44.1 kHz, Q 0.707, gain +12 dB|overshoot beyond the shelf dB|0.003|+-3|ok|
+svf-loshelf|fc 1000 Hz, 2 stage(s), 44.1 kHz, Q 0.707, gain +12 dB|gain at fc minus half the shelf gain dB|6.512|+-3|bad|SVF::updateMixCoefficients
+svf-hishelf|fc 1000 Hz, 2 stage(s), 44.1 kHz, Q 0.707, gain +12 dB|shelf gain minus set gain dB|12.000|+-3|bad|RuinaeVoice 24 dB slope: runs the gain types twice
+svf-hishelf|fc 1000 Hz, 2 stage(s), 44.1 kHz, Q 0.707, gain +12 dB|half-gain frequency error %|-73.435|+-10|bad|SVF HighShelf: mix m1 and g without sqrt(A)
+svf-hishelf|fc 1000 Hz, 2 stage(s), 44.1 kHz, Q 0.707, gain +12 dB|overshoot beyond the shelf dB|5.685|+-3|bad|SVF::updateMixCoefficients HighShelf m1
+svf-hishelf|fc 1000 Hz, 2 stage(s), 44.1 kHz, Q 0.707, gain +12 dB|gain at fc minus half the shelf gain dB|17.309|+-3|bad|SVF::updateMixCoefficients
+svf-peak|fc 1000 Hz, 2 stage(s), 44.1 kHz, Q 2, gain -12 dB|centre error %|-0.147|+-10|ok|
+svf-peak|fc 1000 Hz, 2 stage(s), 44.1 kHz, Q 2, gain -12 dB|peak gain minus set gain dB|-12.039|+-3|bad|RuinaeVoice 24 dB slope: runs the gain types twice
+svf-loshelf|fc 1000 Hz, 2 stage(s), 44.1 kHz, Q 0.707, gain -12 dB|shelf gain minus set gain dB|-11.996|+-3|bad|RuinaeVoice 24 dB slope: runs the gain types twice
+svf-loshelf|fc 1000 Hz, 2 stage(s), 44.1 kHz, Q 0.707, gain -12 dB|half-gain frequency error %|-29.139|+-10|bad|SVF LowShelf: g without the sqrt(A) factor
+svf-loshelf|fc 1000 Hz, 2 stage(s), 44.1 kHz, Q 0.707, gain -12 dB|overshoot beyond the shelf dB|0.007|+-3|ok|
+svf-loshelf|fc 1000 Hz, 2 stage(s), 44.1 kHz, Q 0.707, gain -12 dB|gain at fc minus half the shelf gain dB|6.507|+-3|bad|SVF::updateMixCoefficients
+svf-hishelf|fc 1000 Hz, 2 stage(s), 44.1 kHz, Q 0.707, gain -12 dB|shelf gain minus set gain dB|-12.000|+-3|bad|RuinaeVoice 24 dB slope: runs the gain types twice
+svf-hishelf|fc 1000 Hz, 2 stage(s), 44.1 kHz, Q 0.707, gain -12 dB|half-gain frequency error %|10.691|+-10|bad|SVF HighShelf: mix m1 and g without sqrt(A)
+svf-hishelf|fc 1000 Hz, 2 stage(s), 44.1 kHz, Q 0.707, gain -12 dB|overshoot beyond the shelf dB|7.678|+-3|bad|SVF::updateMixCoefficients HighShelf m1
+svf-hishelf|fc 1000 Hz, 2 stage(s), 44.1 kHz, Q 0.707, gain -12 dB|gain at fc minus half the shelf gain dB|2.672|+-3|suspicious|SVF::updateMixCoefficients
+svf-allpass|fc 5000 Hz, 1 stage(s), 44.1 kHz, Q 2|largest deviation from flat dB|0.002|+-3|ok|
+svf-allpass|fc 5000 Hz, 1 stage(s), 44.1 kHz, Q 2|phase at fc minus 180 deg|0.045|+-20|ok|
+svf-peak|fc 5000 Hz, 1 stage(s), 44.1 kHz, Q 2, gain +12 dB|centre error %|0.181|+-10|ok|
+svf-peak|fc 5000 Hz, 1 stage(s), 44.1 kHz, Q 2, gain +12 dB|peak gain minus set gain dB|0.000|+-3|ok|
+svf-loshelf|fc 5000 Hz, 1 stage(s), 44.1 kHz, Q 0.707, gain +12 dB|shelf gain minus set gain dB|-0.000|+-3|ok|
+svf-loshelf|fc 5000 Hz, 1 stage(s), 44.1 kHz, Q 0.707, gain +12 dB|half-gain frequency error %|35.846|+-10|bad|SVF LowShelf: g without the sqrt(A) factor
+svf-loshelf|fc 5000 Hz, 1 stage(s), 44.1 kHz, Q 0.707, gain +12 dB|overshoot beyond the shelf dB|0.001|+-3|ok|
+svf-loshelf|fc 5000 Hz, 1 stage(s), 44.1 kHz, Q 0.707, gain +12 dB|gain at fc minus half the shelf gain dB|3.255|+-3|bad|SVF::updateMixCoefficients
+svf-hishelf|fc 5000 Hz, 1 stage(s), 44.1 kHz, Q 0.707, gain +12 dB|shelf gain minus set gain dB|0.000|+-3|ok|
+svf-hishelf|fc 5000 Hz, 1 stage(s), 44.1 kHz, Q 0.707, gain +12 dB|half-gain frequency error %|-72.393|+-10|bad|SVF HighShelf: mix m1 and g without sqrt(A)
+svf-hishelf|fc 5000 Hz, 1 stage(s), 44.1 kHz, Q 0.707, gain +12 dB|overshoot beyond the shelf dB|2.842|+-3|suspicious|SVF::updateMixCoefficients HighShelf m1
+svf-hishelf|fc 5000 Hz, 1 stage(s), 44.1 kHz, Q 0.707, gain +12 dB|gain at fc minus half the shelf gain dB|8.655|+-3|bad|SVF::updateMixCoefficients
+svf-peak|fc 5000 Hz, 1 stage(s), 44.1 kHz, Q 2, gain -12 dB|centre error %|0.072|+-10|ok|
+svf-peak|fc 5000 Hz, 1 stage(s), 44.1 kHz, Q 2, gain -12 dB|peak gain minus set gain dB|-0.001|+-3|ok|
+svf-loshelf|fc 5000 Hz, 1 stage(s), 44.1 kHz, Q 0.707, gain -12 dB|shelf gain minus set gain dB|0.000|+-3|ok|
+svf-loshelf|fc 5000 Hz, 1 stage(s), 44.1 kHz, Q 0.707, gain -12 dB|half-gain frequency error %|-27.690|+-10|bad|SVF LowShelf: g without the sqrt(A) factor
+svf-loshelf|fc 5000 Hz, 1 stage(s), 44.1 kHz, Q 0.707, gain -12 dB|overshoot beyond the shelf dB|0.001|+-3|ok|
+svf-loshelf|fc 5000 Hz, 1 stage(s), 44.1 kHz, Q 0.707, gain -12 dB|gain at fc minus half the shelf gain dB|3.255|+-3|bad|SVF::updateMixCoefficients
+svf-hishelf|fc 5000 Hz, 1 stage(s), 44.1 kHz, Q 0.707, gain -12 dB|shelf gain minus set gain dB|-0.001|+-3|ok|
+svf-hishelf|fc 5000 Hz, 1 stage(s), 44.1 kHz, Q 0.707, gain -12 dB|half-gain frequency error %|9.735|+-10|suspicious|SVF HighShelf: mix m1 and g without sqrt(A)
+svf-hishelf|fc 5000 Hz, 1 stage(s), 44.1 kHz, Q 0.707, gain -12 dB|overshoot beyond the shelf dB|3.837|+-3|bad|SVF::updateMixCoefficients HighShelf m1
+svf-hishelf|fc 5000 Hz, 1 stage(s), 44.1 kHz, Q 0.707, gain -12 dB|gain at fc minus half the shelf gain dB|1.336|+-3|ok|
+svf-allpass|fc 5000 Hz, 2 stage(s), 44.1 kHz, Q 2|largest deviation from flat dB|0.004|+-3|ok|
+svf-peak|fc 5000 Hz, 2 stage(s), 44.1 kHz, Q 2, gain +12 dB|centre error %|0.181|+-10|ok|
+svf-peak|fc 5000 Hz, 2 stage(s), 44.1 kHz, Q 2, gain +12 dB|peak gain minus set gain dB|12.001|+-3|bad|RuinaeVoice 24 dB slope: runs the gain types twice
+svf-loshelf|fc 5000 Hz, 2 stage(s), 44.1 kHz, Q 0.707, gain +12 dB|shelf gain minus set gain dB|12.000|+-3|bad|RuinaeVoice 24 dB slope: runs the gain types twice
+svf-loshelf|fc 5000 Hz, 2 stage(s), 44.1 kHz, Q 0.707, gain +12 dB|half-gain frequency error %|35.846|+-10|bad|SVF LowShelf: g without the sqrt(A) factor
+svf-loshelf|fc 5000 Hz, 2 stage(s), 44.1 kHz, Q 0.707, gain +12 dB|overshoot beyond the shelf dB|0.001|+-3|ok|
+svf-loshelf|fc 5000 Hz, 2 stage(s), 44.1 kHz, Q 0.707, gain +12 dB|gain at fc minus half the shelf gain dB|6.511|+-3|bad|SVF::updateMixCoefficients
+svf-hishelf|fc 5000 Hz, 2 stage(s), 44.1 kHz, Q 0.707, gain +12 dB|shelf gain minus set gain dB|12.001|+-3|bad|RuinaeVoice 24 dB slope: runs the gain types twice
+svf-hishelf|fc 5000 Hz, 2 stage(s), 44.1 kHz, Q 0.707, gain +12 dB|half-gain frequency error %|-72.393|+-10|bad|SVF HighShelf: mix m1 and g without sqrt(A)
+svf-hishelf|fc 5000 Hz, 2 stage(s), 44.1 kHz, Q 0.707, gain +12 dB|overshoot beyond the shelf dB|5.684|+-3|bad|SVF::updateMixCoefficients HighShelf m1
+svf-hishelf|fc 5000 Hz, 2 stage(s), 44.1 kHz, Q 0.707, gain +12 dB|gain at fc minus half the shelf gain dB|17.309|+-3|bad|SVF::updateMixCoefficients
+svf-peak|fc 5000 Hz, 2 stage(s), 44.1 kHz, Q 2, gain -12 dB|centre error %|0.072|+-10|ok|
+svf-peak|fc 5000 Hz, 2 stage(s), 44.1 kHz, Q 2, gain -12 dB|peak gain minus set gain dB|-12.002|+-3|bad|RuinaeVoice 24 dB slope: runs the gain types twice
+svf-loshelf|fc 5000 Hz, 2 stage(s), 44.1 kHz, Q 0.707, gain -12 dB|shelf gain minus set gain dB|-11.999|+-3|bad|RuinaeVoice 24 dB slope: runs the gain types twice
+svf-loshelf|fc 5000 Hz, 2 stage(s), 44.1 kHz, Q 0.707, gain -12 dB|half-gain frequency error %|-27.691|+-10|bad|SVF LowShelf: g without the sqrt(A) factor
+svf-loshelf|fc 5000 Hz, 2 stage(s), 44.1 kHz, Q 0.707, gain -12 dB|overshoot beyond the shelf dB|0.003|+-3|ok|
+svf-loshelf|fc 5000 Hz, 2 stage(s), 44.1 kHz, Q 0.707, gain -12 dB|gain at fc minus half the shelf gain dB|6.510|+-3|bad|SVF::updateMixCoefficients
+svf-hishelf|fc 5000 Hz, 2 stage(s), 44.1 kHz, Q 0.707, gain -12 dB|shelf gain minus set gain dB|-12.002|+-3|bad|RuinaeVoice 24 dB slope: runs the gain types twice
+svf-hishelf|fc 5000 Hz, 2 stage(s), 44.1 kHz, Q 0.707, gain -12 dB|half-gain frequency error %|9.735|+-10|suspicious|SVF HighShelf: mix m1 and g without sqrt(A)
+svf-hishelf|fc 5000 Hz, 2 stage(s), 44.1 kHz, Q 0.707, gain -12 dB|overshoot beyond the shelf dB|7.674|+-3|bad|SVF::updateMixCoefficients HighShelf m1
+svf-hishelf|fc 5000 Hz, 2 stage(s), 44.1 kHz, Q 0.707, gain -12 dB|gain at fc minus half the shelf gain dB|2.672|+-3|suspicious|SVF::updateMixCoefficients
+svf-allpass|fc 12000 Hz, 1 stage(s), 44.1 kHz, Q 2|largest deviation from flat dB|0.001|+-3|ok|
+svf-allpass|fc 12000 Hz, 1 stage(s), 44.1 kHz, Q 2|phase at fc minus 180 deg|0.003|+-20|ok|
+svf-peak|fc 12000 Hz, 1 stage(s), 44.1 kHz, Q 2, gain +12 dB|centre error %|-0.010|+-10|ok|
+svf-peak|fc 12000 Hz, 1 stage(s), 44.1 kHz, Q 2, gain +12 dB|peak gain minus set gain dB|0.001|+-3|ok|
+svf-loshelf|fc 12000 Hz, 1 stage(s), 44.1 kHz, Q 0.707, gain +12 dB|shelf gain minus set gain dB|-0.000|+-3|ok|
+svf-loshelf|fc 12000 Hz, 1 stage(s), 44.1 kHz, Q 0.707, gain +12 dB|half-gain frequency error %|19.178|+-10|bad|SVF LowShelf: g without the sqrt(A) factor
+svf-loshelf|fc 12000 Hz, 1 stage(s), 44.1 kHz, Q 0.707, gain +12 dB|overshoot beyond the shelf dB|0.000|+-3|ok|
+svf-loshelf|fc 12000 Hz, 1 stage(s), 44.1 kHz, Q 0.707, gain +12 dB|gain at fc minus half the shelf gain dB|3.255|+-3|bad|SVF::updateMixCoefficients
+svf-hishelf|fc 12000 Hz, 1 stage(s), 44.1 kHz, Q 0.707, gain +12 dB|shelf gain minus set gain dB|0.004|+-3|ok|
+svf-hishelf|fc 12000 Hz, 1 stage(s), 44.1 kHz, Q 0.707, gain +12 dB|half-gain frequency error %|-65.382|+-10|bad|SVF HighShelf: mix m1 and g without sqrt(A)
+svf-hishelf|fc 12000 Hz, 1 stage(s), 44.1 kHz, Q 0.707, gain +12 dB|overshoot beyond the shelf dB|2.839|+-3|suspicious|SVF::updateMixCoefficients HighShelf m1
+svf-hishelf|fc 12000 Hz, 1 stage(s), 44.1 kHz, Q 0.707, gain +12 dB|gain at fc minus half the shelf gain dB|8.653|+-3|bad|SVF::updateMixCoefficients
+svf-peak|fc 12000 Hz, 1 stage(s), 44.1 kHz, Q 2, gain -12 dB|centre error %|-0.010|+-10|ok|
+svf-peak|fc 12000 Hz, 1 stage(s), 44.1 kHz, Q 2, gain -12 dB|peak gain minus set gain dB|-0.003|+-3|ok|
+svf-loshelf|fc 12000 Hz, 1 stage(s), 44.1 kHz, Q 0.707, gain -12 dB|shelf gain minus set gain dB|0.000|+-3|ok|
+svf-loshelf|fc 12000 Hz, 1 stage(s), 44.1 kHz, Q 0.707, gain -12 dB|half-gain frequency error %|-20.090|+-10|bad|SVF LowShelf: g without the sqrt(A) factor
+svf-loshelf|fc 12000 Hz, 1 stage(s), 44.1 kHz, Q 0.707, gain -12 dB|overshoot beyond the shelf dB|0.000|+-3|ok|
+svf-loshelf|fc 12000 Hz, 1 stage(s), 44.1 kHz, Q 0.707, gain -12 dB|gain at fc minus half the shelf gain dB|3.255|+-3|bad|SVF::updateMixCoefficients
+svf-hishelf|fc 12000 Hz, 1 stage(s), 44.1 kHz, Q 0.707, gain -12 dB|shelf gain minus set gain dB|-0.009|+-3|ok|
+svf-hishelf|fc 12000 Hz, 1 stage(s), 44.1 kHz, Q 0.707, gain -12 dB|half-gain frequency error %|5.882|+-10|suspicious|SVF HighShelf: mix m1 and g without sqrt(A)
+svf-hishelf|fc 12000 Hz, 1 stage(s), 44.1 kHz, Q 0.707, gain -12 dB|overshoot beyond the shelf dB|3.830|+-3|bad|SVF::updateMixCoefficients HighShelf m1
+svf-hishelf|fc 12000 Hz, 1 stage(s), 44.1 kHz, Q 0.707, gain -12 dB|gain at fc minus half the shelf gain dB|1.341|+-3|ok|
+svf-allpass|fc 12000 Hz, 2 stage(s), 44.1 kHz, Q 2|largest deviation from flat dB|0.003|+-3|ok|
+svf-peak|fc 12000 Hz, 2 stage(s), 44.1 kHz, Q 2, gain +12 dB|centre error %|-0.010|+-10|ok|
+svf-peak|fc 12000 Hz, 2 stage(s), 44.1 kHz, Q 2, gain +12 dB|peak gain minus set gain dB|12.002|+-3|bad|RuinaeVoice 24 dB slope: runs the gain types twice
+svf-loshelf|fc 12000 Hz, 2 stage(s), 44.1 kHz, Q 0.707, gain +12 dB|shelf gain minus set gain dB|12.000|+-3|bad|RuinaeVoice 24 dB slope: runs the gain types twice
+svf-loshelf|fc 12000 Hz, 2 stage(s), 44.1 kHz, Q 0.707, gain +12 dB|half-gain frequency error %|19.178|+-10|bad|SVF LowShelf: g without the sqrt(A) factor
+svf-loshelf|fc 12000 Hz, 2 stage(s), 44.1 kHz, Q 0.707, gain +12 dB|overshoot beyond the shelf dB|0.000|+-3|ok|
+svf-loshelf|fc 12000 Hz, 2 stage(s), 44.1 kHz, Q 0.707, gain +12 dB|gain at fc minus half the shelf gain dB|6.511|+-3|bad|SVF::updateMixCoefficients
+svf-hishelf|fc 12000 Hz, 2 stage(s), 44.1 kHz, Q 0.707, gain +12 dB|shelf gain minus set gain dB|12.007|+-3|bad|RuinaeVoice 24 dB slope: runs the gain types twice
+svf-hishelf|fc 12000 Hz, 2 stage(s), 44.1 kHz, Q 0.707, gain +12 dB|half-gain frequency error %|-65.382|+-10|bad|SVF HighShelf: mix m1 and g without sqrt(A)
+svf-hishelf|fc 12000 Hz, 2 stage(s), 44.1 kHz, Q 0.707, gain +12 dB|overshoot beyond the shelf dB|5.677|+-3|bad|SVF::updateMixCoefficients HighShelf m1
+svf-hishelf|fc 12000 Hz, 2 stage(s), 44.1 kHz, Q 0.707, gain +12 dB|gain at fc minus half the shelf gain dB|17.306|+-3|bad|SVF::updateMixCoefficients
+svf-peak|fc 12000 Hz, 2 stage(s), 44.1 kHz, Q 2, gain -12 dB|centre error %|-0.010|+-10|ok|
+svf-peak|fc 12000 Hz, 2 stage(s), 44.1 kHz, Q 2, gain -12 dB|peak gain minus set gain dB|-12.007|+-3|bad|RuinaeVoice 24 dB slope: runs the gain types twice
+svf-loshelf|fc 12000 Hz, 2 stage(s), 44.1 kHz, Q 0.707, gain -12 dB|shelf gain minus set gain dB|-12.000|+-3|bad|RuinaeVoice 24 dB slope: runs the gain types twice
+svf-loshelf|fc 12000 Hz, 2 stage(s), 44.1 kHz, Q 0.707, gain -12 dB|half-gain frequency error %|-20.090|+-10|bad|SVF LowShelf: g without the sqrt(A) factor
+svf-loshelf|fc 12000 Hz, 2 stage(s), 44.1 kHz, Q 0.707, gain -12 dB|overshoot beyond the shelf dB|0.001|+-3|ok|
+svf-loshelf|fc 12000 Hz, 2 stage(s), 44.1 kHz, Q 0.707, gain -12 dB|gain at fc minus half the shelf gain dB|6.511|+-3|bad|SVF::updateMixCoefficients
+svf-hishelf|fc 12000 Hz, 2 stage(s), 44.1 kHz, Q 0.707, gain -12 dB|shelf gain minus set gain dB|-12.017|+-3|bad|RuinaeVoice 24 dB slope: runs the gain types twice
+svf-hishelf|fc 12000 Hz, 2 stage(s), 44.1 kHz, Q 0.707, gain -12 dB|half-gain frequency error %|5.882|+-10|suspicious|SVF HighShelf: mix m1 and g without sqrt(A)
+svf-hishelf|fc 12000 Hz, 2 stage(s), 44.1 kHz, Q 0.707, gain -12 dB|overshoot beyond the shelf dB|7.660|+-3|bad|SVF::updateMixCoefficients HighShelf m1
+svf-hishelf|fc 12000 Hz, 2 stage(s), 44.1 kHz, Q 0.707, gain -12 dB|gain at fc minus half the shelf gain dB|2.681|+-3|suspicious|SVF::updateMixCoefficients
+svf-allpass|fc 100 Hz, 1 stage(s), 48.0 kHz, Q 2|largest deviation from flat dB|0.066|+-3|ok|
+svf-allpass|fc 100 Hz, 1 stage(s), 48.0 kHz, Q 2|phase at fc minus 180 deg|1.672|+-20|ok|
+svf-peak|fc 100 Hz, 1 stage(s), 48.0 kHz, Q 2, gain +12 dB|centre error %|0.199|+-10|ok|
+svf-peak|fc 100 Hz, 1 stage(s), 48.0 kHz, Q 2, gain +12 dB|peak gain minus set gain dB|0.054|+-3|ok|
+svf-loshelf|fc 100 Hz, 1 stage(s), 48.0 kHz, Q 0.707, gain +12 dB|shelf gain minus set gain dB|0.006|+-3|ok|
+svf-loshelf|fc 100 Hz, 1 stage(s), 48.0 kHz, Q 0.707, gain +12 dB|half-gain frequency error %|41.256|+-10|bad|SVF LowShelf: g without the sqrt(A) factor
+svf-loshelf|fc 100 Hz, 1 stage(s), 48.0 kHz, Q 0.707, gain +12 dB|overshoot beyond the shelf dB|-0.008|+-3|ok|
+svf-loshelf|fc 100 Hz, 1 stage(s), 48.0 kHz, Q 0.707, gain +12 dB|gain at fc minus half the shelf gain dB|3.261|+-3|bad|SVF::updateMixCoefficients
+svf-hishelf|fc 100 Hz, 1 stage(s), 48.0 kHz, Q 0.707, gain +12 dB|shelf gain minus set gain dB|-0.004|+-3|ok|
+svf-hishelf|fc 100 Hz, 1 stage(s), 48.0 kHz, Q 0.707, gain +12 dB|half-gain frequency error %|-73.413|+-10|bad|SVF HighShelf: mix m1 and g without sqrt(A)
+svf-hishelf|fc 100 Hz, 1 stage(s), 48.0 kHz, Q 0.707, gain +12 dB|overshoot beyond the shelf dB|2.855|+-3|suspicious|SVF::updateMixCoefficients HighShelf m1
+svf-hishelf|fc 100 Hz, 1 stage(s), 48.0 kHz, Q 0.707, gain +12 dB|gain at fc minus half the shelf gain dB|8.668|+-3|bad|SVF::updateMixCoefficients
+svf-peak|fc 100 Hz, 1 stage(s), 48.0 kHz, Q 2, gain -12 dB|centre error %|0.141|+-10|ok|
+svf-peak|fc 100 Hz, 1 stage(s), 48.0 kHz, Q 2, gain -12 dB|peak gain minus set gain dB|-0.179|+-3|ok|
+svf-loshelf|fc 100 Hz, 1 stage(s), 48.0 kHz, Q 0.707, gain -12 dB|shelf gain minus set gain dB|-0.009|+-3|ok|
+svf-loshelf|fc 100 Hz, 1 stage(s), 48.0 kHz, Q 0.707, gain -12 dB|half-gain frequency error %|-29.262|+-10|bad|SVF LowShelf: g without the sqrt(A) factor
+svf-loshelf|fc 100 Hz, 1 stage(s), 48.0 kHz, Q 0.707, gain -12 dB|overshoot beyond the shelf dB|-0.123|+-3|ok|
+svf-loshelf|fc 100 Hz, 1 stage(s), 48.0 kHz, Q 0.707, gain -12 dB|gain at fc minus half the shelf gain dB|3.267|+-3|bad|SVF::updateMixCoefficients
+svf-hishelf|fc 100 Hz, 1 stage(s), 48.0 kHz, Q 0.707, gain -12 dB|shelf gain minus set gain dB|-0.002|+-3|ok|
+svf-hishelf|fc 100 Hz, 1 stage(s), 48.0 kHz, Q 0.707, gain -12 dB|half-gain frequency error %|10.866|+-10|bad|SVF HighShelf: mix m1 and g without sqrt(A)
+svf-hishelf|fc 100 Hz, 1 stage(s), 48.0 kHz, Q 0.707, gain -12 dB|overshoot beyond the shelf dB|3.847|+-3|bad|SVF::updateMixCoefficients HighShelf m1
+svf-hishelf|fc 100 Hz, 1 stage(s), 48.0 kHz, Q 0.707, gain -12 dB|gain at fc minus half the shelf gain dB|1.366|+-3|ok|
+svf-allpass|fc 100 Hz, 2 stage(s), 48.0 kHz, Q 2|largest deviation from flat dB|0.140|+-3|ok|
+svf-peak|fc 100 Hz, 2 stage(s), 48.0 kHz, Q 2, gain +12 dB|centre error %|0.199|+-10|ok|
+svf-peak|fc 100 Hz, 2 stage(s), 48.0 kHz, Q 2, gain +12 dB|peak gain minus set gain dB|12.108|+-3|bad|RuinaeVoice 24 dB slope: runs the gain types twice
+svf-loshelf|fc 100 Hz, 2 stage(s), 48.0 kHz, Q 0.707, gain +12 dB|shelf gain minus set gain dB|12.012|+-3|bad|RuinaeVoice 24 dB slope: runs the gain types twice
+svf-loshelf|fc 100 Hz, 2 stage(s), 48.0 kHz, Q 0.707, gain +12 dB|half-gain frequency error %|41.258|+-10|bad|SVF LowShelf: g without the sqrt(A) factor
+svf-loshelf|fc 100 Hz, 2 stage(s), 48.0 kHz, Q 0.707, gain +12 dB|overshoot beyond the shelf dB|-0.017|+-3|ok|
+svf-loshelf|fc 100 Hz, 2 stage(s), 48.0 kHz, Q 0.707, gain +12 dB|gain at fc minus half the shelf gain dB|6.523|+-3|bad|SVF::updateMixCoefficients
+svf-hishelf|fc 100 Hz, 2 stage(s), 48.0 kHz, Q 0.707, gain +12 dB|shelf gain minus set gain dB|12.000|+-3|bad|RuinaeVoice 24 dB slope: runs the gain types twice
+svf-hishelf|fc 100 Hz, 2 stage(s), 48.0 kHz, Q 0.707, gain +12 dB|half-gain frequency error %|-73.409|+-10|bad|SVF HighShelf: mix m1 and g without sqrt(A)
+svf-hishelf|fc 100 Hz, 2 stage(s), 48.0 kHz, Q 0.707, gain +12 dB|overshoot beyond the shelf dB|5.702|+-3|bad|SVF::updateMixCoefficients HighShelf m1
+svf-hishelf|fc 100 Hz, 2 stage(s), 48.0 kHz, Q 0.707, gain +12 dB|gain at fc minus half the shelf gain dB|17.331|+-3|bad|SVF::updateMixCoefficients
+svf-peak|fc 100 Hz, 2 stage(s), 48.0 kHz, Q 2, gain -12 dB|centre error %|0.136|+-10|ok|
+svf-peak|fc 100 Hz, 2 stage(s), 48.0 kHz, Q 2, gain -12 dB|peak gain minus set gain dB|-12.330|+-3|bad|RuinaeVoice 24 dB slope: runs the gain types twice
+svf-loshelf|fc 100 Hz, 2 stage(s), 48.0 kHz, Q 0.707, gain -12 dB|shelf gain minus set gain dB|-12.020|+-3|bad|RuinaeVoice 24 dB slope: runs the gain types twice
+svf-loshelf|fc 100 Hz, 2 stage(s), 48.0 kHz, Q 0.707, gain -12 dB|half-gain frequency error %|-29.267|+-10|bad|SVF LowShelf: g without the sqrt(A) factor
+svf-loshelf|fc 100 Hz, 2 stage(s), 48.0 kHz, Q 0.707, gain -12 dB|overshoot beyond the shelf dB|-0.248|+-3|ok|
+svf-loshelf|fc 100 Hz, 2 stage(s), 48.0 kHz, Q 0.707, gain -12 dB|gain at fc minus half the shelf gain dB|6.535|+-3|bad|SVF::updateMixCoefficients
+svf-hishelf|fc 100 Hz, 2 stage(s), 48.0 kHz, Q 0.707, gain -12 dB|shelf gain minus set gain dB|-12.001|+-3|bad|RuinaeVoice 24 dB slope: runs the gain types twice
+svf-hishelf|fc 100 Hz, 2 stage(s), 48.0 kHz, Q 0.707, gain -12 dB|half-gain frequency error %|10.862|+-10|bad|SVF HighShelf: mix m1 and g without sqrt(A)
+svf-hishelf|fc 100 Hz, 2 stage(s), 48.0 kHz, Q 0.707, gain -12 dB|overshoot beyond the shelf dB|7.697|+-3|bad|SVF::updateMixCoefficients HighShelf m1
+svf-hishelf|fc 100 Hz, 2 stage(s), 48.0 kHz, Q 0.707, gain -12 dB|gain at fc minus half the shelf gain dB|2.732|+-3|suspicious|SVF::updateMixCoefficients
+svf-allpass|fc 1000 Hz, 1 stage(s), 48.0 kHz, Q 2|largest deviation from flat dB|0.006|+-3|ok|
+svf-allpass|fc 1000 Hz, 1 stage(s), 48.0 kHz, Q 2|phase at fc minus 180 deg|0.051|+-20|ok|
+svf-peak|fc 1000 Hz, 1 stage(s), 48.0 kHz, Q 2, gain +12 dB|centre error %|-0.231|+-10|ok|
+svf-peak|fc 1000 Hz, 1 stage(s), 48.0 kHz, Q 2, gain +12 dB|peak gain minus set gain dB|0.004|+-3|ok|
+svf-loshelf|fc 1000 Hz, 1 stage(s), 48.0 kHz, Q 0.707, gain +12 dB|shelf gain minus set gain dB|0.000|+-3|ok|
+svf-loshelf|fc 1000 Hz, 1 stage(s), 48.0 kHz, Q 0.707, gain +12 dB|half-gain frequency error %|41.055|+-10|bad|SVF LowShelf: g without the sqrt(A) factor
+svf-loshelf|fc 1000 Hz, 1 stage(s), 48.0 kHz, Q 0.707, gain +12 dB|overshoot beyond the shelf dB|0.001|+-3|ok|
+svf-loshelf|fc 1000 Hz, 1 stage(s), 48.0 kHz, Q 0.707, gain +12 dB|gain at fc minus half the shelf gain dB|3.255|+-3|bad|SVF::updateMixCoefficients
+svf-hishelf|fc 1000 Hz, 1 stage(s), 48.0 kHz, Q 0.707, gain +12 dB|shelf gain minus set gain dB|0.001|+-3|ok|
+svf-hishelf|fc 1000 Hz, 1 stage(s), 48.0 kHz, Q 0.707, gain +12 dB|half-gain frequency error %|-73.430|+-10|bad|SVF HighShelf: mix m1 and g without sqrt(A)
+svf-hishelf|fc 1000 Hz, 1 stage(s), 48.0 kHz, Q 0.707, gain +12 dB|overshoot beyond the shelf dB|2.842|+-3|suspicious|SVF::updateMixCoefficients HighShelf m1
+svf-hishelf|fc 1000 Hz, 1 stage(s), 48.0 kHz, Q 0.707, gain +12 dB|gain at fc minus half the shelf gain dB|8.655|+-3|bad|SVF::updateMixCoefficients
+svf-peak|fc 1000 Hz, 1 stage(s), 48.0 kHz, Q 2, gain -12 dB|centre error %|-0.223|+-10|ok|
+svf-peak|fc 1000 Hz, 1 stage(s), 48.0 kHz, Q 2, gain -12 dB|peak gain minus set gain dB|-0.011|+-3|ok|
+svf-loshelf|fc 1000 Hz, 1 stage(s), 48.0 kHz, Q 0.707, gain -12 dB|shelf gain minus set gain dB|-0.000|+-3|ok|
+svf-loshelf|fc 1000 Hz, 1 stage(s), 48.0 kHz, Q 0.707, gain -12 dB|half-gain frequency error %|-29.180|+-10|bad|SVF LowShelf: g without the sqrt(A) factor
+svf-loshelf|fc 1000 Hz, 1 stage(s), 48.0 kHz, Q 0.707, gain -12 dB|overshoot beyond the shelf dB|0.002|+-3|ok|
+svf-loshelf|fc 1000 Hz, 1 stage(s), 48.0 kHz, Q 0.707, gain -12 dB|gain at fc minus half the shelf gain dB|3.256|+-3|bad|SVF::updateMixCoefficients
+svf-hishelf|fc 1000 Hz, 1 stage(s), 48.0 kHz, Q 0.707, gain -12 dB|shelf gain minus set gain dB|0.001|+-3|ok|
+svf-hishelf|fc 1000 Hz, 1 stage(s), 48.0 kHz, Q 0.707, gain -12 dB|half-gain frequency error %|10.745|+-10|bad|SVF HighShelf: mix m1 and g without sqrt(A)
+svf-hishelf|fc 1000 Hz, 1 stage(s), 48.0 kHz, Q 0.707, gain -12 dB|overshoot beyond the shelf dB|3.840|+-3|bad|SVF::updateMixCoefficients HighShelf m1
+svf-hishelf|fc 1000 Hz, 1 stage(s), 48.0 kHz, Q 0.707, gain -12 dB|gain at fc minus half the shelf gain dB|1.336|+-3|ok|
+svf-allpass|fc 1000 Hz, 2 stage(s), 48.0 kHz, Q 2|largest deviation from flat dB|0.012|+-3|ok|
+svf-peak|fc 1000 Hz, 2 stage(s), 48.0 kHz, Q 2, gain +12 dB|centre error %|-0.231|+-10|ok|
+svf-peak|fc 1000 Hz, 2 stage(s), 48.0 kHz, Q 2, gain +12 dB|peak gain minus set gain dB|12.008|+-3|bad|RuinaeVoice 24 dB slope: runs the gain types twice
+svf-loshelf|fc 1000 Hz, 2 stage(s), 48.0 kHz, Q 0.707, gain +12 dB|shelf gain minus set gain dB|12.001|+-3|bad|RuinaeVoice 24 dB slope: runs the gain types twice
+svf-loshelf|fc 1000 Hz, 2 stage(s), 48.0 kHz, Q 0.707, gain +12 dB|half-gain frequency error %|41.055|+-10|bad|SVF LowShelf: g without the sqrt(A) factor
+svf-loshelf|fc 1000 Hz, 2 stage(s), 48.0 kHz, Q 0.707, gain +12 dB|overshoot beyond the shelf dB|0.002|+-3|ok|
+svf-loshelf|fc 1000 Hz, 2 stage(s), 48.0 kHz, Q 0.707, gain +12 dB|gain at fc minus half the shelf gain dB|6.510|+-3|bad|SVF::updateMixCoefficients
+svf-hishelf|fc 1000 Hz, 2 stage(s), 48.0 kHz, Q 0.707, gain +12 dB|shelf gain minus set gain dB|11.998|+-3|bad|RuinaeVoice 24 dB slope: runs the gain types twice
+svf-hishelf|fc 1000 Hz, 2 stage(s), 48.0 kHz, Q 0.707, gain +12 dB|half-gain frequency error %|-73.436|+-10|bad|SVF HighShelf: mix m1 and g without sqrt(A)
+svf-hishelf|fc 1000 Hz, 2 stage(s), 48.0 kHz, Q 0.707, gain +12 dB|overshoot beyond the shelf dB|5.689|+-3|bad|SVF::updateMixCoefficients HighShelf m1
+svf-hishelf|fc 1000 Hz, 2 stage(s), 48.0 kHz, Q 0.707, gain +12 dB|gain at fc minus half the shelf gain dB|17.311|+-3|bad|SVF::updateMixCoefficients
+svf-peak|fc 1000 Hz, 2 stage(s), 48.0 kHz, Q 2, gain -12 dB|centre error %|-0.223|+-10|ok|
+svf-peak|fc 1000 Hz, 2 stage(s), 48.0 kHz, Q 2, gain -12 dB|peak gain minus set gain dB|-12.022|+-3|bad|RuinaeVoice 24 dB slope: runs the gain types twice
+svf-loshelf|fc 1000 Hz, 2 stage(s), 48.0 kHz, Q 0.707, gain -12 dB|shelf gain minus set gain dB|-12.000|+-3|bad|RuinaeVoice 24 dB slope: runs the gain types twice
+svf-loshelf|fc 1000 Hz, 2 stage(s), 48.0 kHz, Q 0.707, gain -12 dB|half-gain frequency error %|-29.180|+-10|bad|SVF LowShelf: g without the sqrt(A) factor
+svf-loshelf|fc 1000 Hz, 2 stage(s), 48.0 kHz, Q 0.707, gain -12 dB|overshoot beyond the shelf dB|0.004|+-3|ok|
+svf-loshelf|fc 1000 Hz, 2 stage(s), 48.0 kHz, Q 0.707, gain -12 dB|gain at fc minus half the shelf gain dB|6.512|+-3|bad|SVF::updateMixCoefficients
+svf-hishelf|fc 1000 Hz, 2 stage(s), 48.0 kHz, Q 0.707, gain -12 dB|shelf gain minus set gain dB|-12.011|+-3|bad|RuinaeVoice 24 dB slope: runs the gain types twice
+svf-hishelf|fc 1000 Hz, 2 stage(s), 48.0 kHz, Q 0.707, gain -12 dB|half-gain frequency error %|10.763|+-10|bad|SVF HighShelf: mix m1 and g without sqrt(A)
+svf-hishelf|fc 1000 Hz, 2 stage(s), 48.0 kHz, Q 0.707, gain -12 dB|overshoot beyond the shelf dB|7.667|+-3|bad|SVF::updateMixCoefficients HighShelf m1
+svf-hishelf|fc 1000 Hz, 2 stage(s), 48.0 kHz, Q 0.707, gain -12 dB|gain at fc minus half the shelf gain dB|2.678|+-3|suspicious|SVF::updateMixCoefficients
+svf-allpass|fc 5000 Hz, 1 stage(s), 48.0 kHz, Q 2|largest deviation from flat dB|0.002|+-3|ok|
+svf-allpass|fc 5000 Hz, 1 stage(s), 48.0 kHz, Q 2|phase at fc minus 180 deg|0.009|+-20|ok|
+svf-peak|fc 5000 Hz, 1 stage(s), 48.0 kHz, Q 2, gain +12 dB|centre error %|-0.258|+-10|ok|
+svf-peak|fc 5000 Hz, 1 stage(s), 48.0 kHz, Q 2, gain +12 dB|peak gain minus set gain dB|0.001|+-3|ok|
+svf-loshelf|fc 5000 Hz, 1 stage(s), 48.0 kHz, Q 0.707, gain +12 dB|shelf gain minus set gain dB|0.000|+-3|ok|
+svf-loshelf|fc 5000 Hz, 1 stage(s), 48.0 kHz, Q 0.707, gain +12 dB|half-gain frequency error %|36.628|+-10|bad|SVF LowShelf: g without the sqrt(A) factor
+svf-loshelf|fc 5000 Hz, 1 stage(s), 48.0 kHz, Q 0.707, gain +12 dB|overshoot beyond the shelf dB|0.001|+-3|ok|
+svf-loshelf|fc 5000 Hz, 1 stage(s), 48.0 kHz, Q 0.707, gain +12 dB|gain at fc minus half the shelf gain dB|3.256|+-3|bad|SVF::updateMixCoefficients
+svf-hishelf|fc 5000 Hz, 1 stage(s), 48.0 kHz, Q 0.707, gain +12 dB|shelf gain minus set gain dB|0.004|+-3|ok|
+svf-hishelf|fc 5000 Hz, 1 stage(s), 48.0 kHz, Q 0.707, gain +12 dB|half-gain frequency error %|-72.559|+-10|bad|SVF HighShelf: mix m1 and g without sqrt(A)
+svf-hishelf|fc 5000 Hz, 1 stage(s), 48.0 kHz, Q 0.707, gain +12 dB|overshoot beyond the shelf dB|2.838|+-3|suspicious|SVF::updateMixCoefficients HighShelf m1
+svf-hishelf|fc 5000 Hz, 1 stage(s), 48.0 kHz, Q 0.707, gain +12 dB|gain at fc minus half the shelf gain dB|8.653|+-3|bad|SVF::updateMixCoefficients
+svf-peak|fc 5000 Hz, 1 stage(s), 48.0 kHz, Q 2, gain -12 dB|centre error %|-0.052|+-10|ok|
+svf-peak|fc 5000 Hz, 1 stage(s), 48.0 kHz, Q 2, gain -12 dB|peak gain minus set gain dB|-0.002|+-3|ok|
+svf-loshelf|fc 5000 Hz, 1 stage(s), 48.0 kHz, Q 0.707, gain -12 dB|shelf gain minus set gain dB|0.000|+-3|ok|
+svf-loshelf|fc 5000 Hz, 1 stage(s), 48.0 kHz, Q 0.707, gain -12 dB|half-gain frequency error %|-27.931|+-10|bad|SVF LowShelf: g without the sqrt(A) factor
+svf-loshelf|fc 5000 Hz, 1 stage(s), 48.0 kHz, Q 0.707, gain -12 dB|overshoot beyond the shelf dB|0.001|+-3|ok|
+svf-loshelf|fc 5000 Hz, 1 stage(s), 48.0 kHz, Q 0.707, gain -12 dB|gain at fc minus half the shelf gain dB|3.255|+-3|bad|SVF::updateMixCoefficients
+svf-hishelf|fc 5000 Hz, 1 stage(s), 48.0 kHz, Q 0.707, gain -12 dB|shelf gain minus set gain dB|0.002|+-3|ok|
+svf-hishelf|fc 5000 Hz, 1 stage(s), 48.0 kHz, Q 0.707, gain -12 dB|half-gain frequency error %|9.881|+-10|suspicious|SVF HighShelf: mix m1 and g without sqrt(A)
+svf-hishelf|fc 5000 Hz, 1 stage(s), 48.0 kHz, Q 0.707, gain -12 dB|overshoot beyond the shelf dB|3.840|+-3|bad|SVF::updateMixCoefficients HighShelf m1
+svf-hishelf|fc 5000 Hz, 1 stage(s), 48.0 kHz, Q 0.707, gain -12 dB|gain at fc minus half the shelf gain dB|1.335|+-3|ok|
+svf-allpass|fc 5000 Hz, 2 stage(s), 48.0 kHz, Q 2|largest deviation from flat dB|0.005|+-3|ok|
+svf-peak|fc 5000 Hz, 2 stage(s), 48.0 kHz, Q 2, gain +12 dB|centre error %|-0.258|+-10|ok|
+svf-peak|fc 5000 Hz, 2 stage(s), 48.0 kHz, Q 2, gain +12 dB|peak gain minus set gain dB|12.002|+-3|bad|RuinaeVoice 24 dB slope: runs the gain types twice
+svf-loshelf|fc 5000 Hz, 2 stage(s), 48.0 kHz, Q 0.707, gain +12 dB|shelf gain minus set gain dB|12.000|+-3|bad|RuinaeVoice 24 dB slope: runs the gain types twice
+svf-loshelf|fc 5000 Hz, 2 stage(s), 48.0 kHz, Q 0.707, gain +12 dB|half-gain frequency error %|36.628|+-10|bad|SVF LowShelf: g without the sqrt(A) factor
+svf-loshelf|fc 5000 Hz, 2 stage(s), 48.0 kHz, Q 0.707, gain +12 dB|overshoot beyond the shelf dB|0.001|+-3|ok|
+svf-loshelf|fc 5000 Hz, 2 stage(s), 48.0 kHz, Q 0.707, gain +12 dB|gain at fc minus half the shelf gain dB|6.511|+-3|bad|SVF::updateMixCoefficients
+svf-hishelf|fc 5000 Hz, 2 stage(s), 48.0 kHz, Q 0.707, gain +12 dB|shelf gain minus set gain dB|12.005|+-3|bad|RuinaeVoice 24 dB slope: runs the gain types twice
+svf-hishelf|fc 5000 Hz, 2 stage(s), 48.0 kHz, Q 0.707, gain +12 dB|half-gain frequency error %|-72.562|+-10|bad|SVF HighShelf: mix m1 and g without sqrt(A)
+svf-hishelf|fc 5000 Hz, 2 stage(s), 48.0 kHz, Q 0.707, gain +12 dB|overshoot beyond the shelf dB|5.680|+-3|bad|SVF::updateMixCoefficients HighShelf m1
+svf-hishelf|fc 5000 Hz, 2 stage(s), 48.0 kHz, Q 0.707, gain +12 dB|gain at fc minus half the shelf gain dB|17.307|+-3|bad|SVF::updateMixCoefficients
+svf-peak|fc 5000 Hz, 2 stage(s), 48.0 kHz, Q 2, gain -12 dB|centre error %|-0.052|+-10|ok|
+svf-peak|fc 5000 Hz, 2 stage(s), 48.0 kHz, Q 2, gain -12 dB|peak gain minus set gain dB|-12.005|+-3|bad|RuinaeVoice 24 dB slope: runs the gain types twice
+svf-loshelf|fc 5000 Hz, 2 stage(s), 48.0 kHz, Q 0.707, gain -12 dB|shelf gain minus set gain dB|-12.000|+-3|bad|RuinaeVoice 24 dB slope: runs the gain types twice
+svf-loshelf|fc 5000 Hz, 2 stage(s), 48.0 kHz, Q 0.707, gain -12 dB|half-gain frequency error %|-27.931|+-10|bad|SVF LowShelf: g without the sqrt(A) factor
+svf-loshelf|fc 5000 Hz, 2 stage(s), 48.0 kHz, Q 0.707, gain -12 dB|overshoot beyond the shelf dB|0.003|+-3|ok|
+svf-loshelf|fc 5000 Hz, 2 stage(s), 48.0 kHz, Q 0.707, gain -12 dB|gain at fc minus half the shelf gain dB|6.510|+-3|bad|SVF::updateMixCoefficients
+svf-hishelf|fc 5000 Hz, 2 stage(s), 48.0 kHz, Q 0.707, gain -12 dB|shelf gain minus set gain dB|-11.997|+-3|bad|RuinaeVoice 24 dB slope: runs the gain types twice
+svf-hishelf|fc 5000 Hz, 2 stage(s), 48.0 kHz, Q 0.707, gain -12 dB|half-gain frequency error %|9.883|+-10|suspicious|SVF HighShelf: mix m1 and g without sqrt(A)
+svf-hishelf|fc 5000 Hz, 2 stage(s), 48.0 kHz, Q 0.707, gain -12 dB|overshoot beyond the shelf dB|7.679|+-3|bad|SVF::updateMixCoefficients HighShelf m1
+svf-hishelf|fc 5000 Hz, 2 stage(s), 48.0 kHz, Q 0.707, gain -12 dB|gain at fc minus half the shelf gain dB|2.671|+-3|suspicious|SVF::updateMixCoefficients
+svf-allpass|fc 12000 Hz, 1 stage(s), 48.0 kHz, Q 2|largest deviation from flat dB|0.002|+-3|ok|
+svf-allpass|fc 12000 Hz, 1 stage(s), 48.0 kHz, Q 2|phase at fc minus 180 deg|0.015|+-20|ok|
+svf-peak|fc 12000 Hz, 1 stage(s), 48.0 kHz, Q 2, gain +12 dB|centre error %|0.135|+-10|ok|
+svf-peak|fc 12000 Hz, 1 stage(s), 48.0 kHz, Q 2, gain +12 dB|peak gain minus set gain dB|0.001|+-3|ok|
+svf-loshelf|fc 12000 Hz, 1 stage(s), 48.0 kHz, Q 0.707, gain +12 dB|shelf gain minus set gain dB|-0.000|+-3|ok|
+svf-loshelf|fc 12000 Hz, 1 stage(s), 48.0 kHz, Q 0.707, gain +12 dB|half-gain frequency error %|21.564|+-10|bad|SVF LowShelf: g without the sqrt(A) factor
+svf-loshelf|fc 12000 Hz, 1 stage(s), 48.0 kHz, Q 0.707, gain +12 dB|overshoot beyond the shelf dB|0.000|+-3|ok|
+svf-loshelf|fc 12000 Hz, 1 stage(s), 48.0 kHz, Q 0.707, gain +12 dB|gain at fc minus half the shelf gain dB|3.256|+-3|bad|SVF::updateMixCoefficients
+svf-hishelf|fc 12000 Hz, 1 stage(s), 48.0 kHz, Q 0.707, gain +12 dB|shelf gain minus set gain dB|-0.001|+-3|ok|
+svf-hishelf|fc 12000 Hz, 1 stage(s), 48.0 kHz, Q 0.707, gain +12 dB|half-gain frequency error %|-67.002|+-10|bad|SVF HighShelf: mix m1 and g without sqrt(A)
+svf-hishelf|fc 12000 Hz, 1 stage(s), 48.0 kHz, Q 0.707, gain +12 dB|overshoot beyond the shelf dB|2.844|+-3|suspicious|SVF::updateMixCoefficients HighShelf m1
+svf-hishelf|fc 12000 Hz, 1 stage(s), 48.0 kHz, Q 0.707, gain +12 dB|gain at fc minus half the shelf gain dB|8.655|+-3|bad|SVF::updateMixCoefficients
+svf-peak|fc 12000 Hz, 1 stage(s), 48.0 kHz, Q 2, gain -12 dB|centre error %|0.054|+-10|ok|
+svf-peak|fc 12000 Hz, 1 stage(s), 48.0 kHz, Q 2, gain -12 dB|peak gain minus set gain dB|-0.002|+-3|ok|
+svf-loshelf|fc 12000 Hz, 1 stage(s), 48.0 kHz, Q 0.707, gain -12 dB|shelf gain minus set gain dB|0.000|+-3|ok|
+svf-loshelf|fc 12000 Hz, 1 stage(s), 48.0 kHz, Q 0.707, gain -12 dB|half-gain frequency error %|-21.562|+-10|bad|SVF LowShelf: g without the sqrt(A) factor
+svf-loshelf|fc 12000 Hz, 1 stage(s), 48.0 kHz, Q 0.707, gain -12 dB|overshoot beyond the shelf dB|0.001|+-3|ok|
+svf-loshelf|fc 12000 Hz, 1 stage(s), 48.0 kHz, Q 0.707, gain -12 dB|gain at fc minus half the shelf gain dB|3.255|+-3|bad|SVF::updateMixCoefficients
+svf-hishelf|fc 12000 Hz, 1 stage(s), 48.0 kHz, Q 0.707, gain -12 dB|shelf gain minus set gain dB|-0.009|+-3|ok|
+svf-hishelf|fc 12000 Hz, 1 stage(s), 48.0 kHz, Q 0.707, gain -12 dB|half-gain frequency error %|6.510|+-10|suspicious|SVF HighShelf: mix m1 and g without sqrt(A)
+svf-hishelf|fc 12000 Hz, 1 stage(s), 48.0 kHz, Q 0.707, gain -12 dB|overshoot beyond the shelf dB|3.830|+-3|bad|SVF::updateMixCoefficients HighShelf m1
+svf-hishelf|fc 12000 Hz, 1 stage(s), 48.0 kHz, Q 0.707, gain -12 dB|gain at fc minus half the shelf gain dB|1.341|+-3|ok|
+svf-allpass|fc 12000 Hz, 2 stage(s), 48.0 kHz, Q 2|largest deviation from flat dB|0.003|+-3|ok|
+svf-peak|fc 12000 Hz, 2 stage(s), 48.0 kHz, Q 2, gain +12 dB|centre error %|0.135|+-10|ok|
+svf-peak|fc 12000 Hz, 2 stage(s), 48.0 kHz, Q 2, gain +12 dB|peak gain minus set gain dB|12.002|+-3|bad|RuinaeVoice 24 dB slope: runs the gain types twice
+svf-loshelf|fc 12000 Hz, 2 stage(s), 48.0 kHz, Q 0.707, gain +12 dB|shelf gain minus set gain dB|12.000|+-3|bad|RuinaeVoice 24 dB slope: runs the gain types twice
+svf-loshelf|fc 12000 Hz, 2 stage(s), 48.0 kHz, Q 0.707, gain +12 dB|half-gain frequency error %|21.564|+-10|bad|SVF LowShelf: g without the sqrt(A) factor
+svf-loshelf|fc 12000 Hz, 2 stage(s), 48.0 kHz, Q 0.707, gain +12 dB|overshoot beyond the shelf dB|0.000|+-3|ok|
+svf-loshelf|fc 12000 Hz, 2 stage(s), 48.0 kHz, Q 0.707, gain +12 dB|gain at fc minus half the shelf gain dB|6.511|+-3|bad|SVF::updateMixCoefficients
+svf-hishelf|fc 12000 Hz, 2 stage(s), 48.0 kHz, Q 0.707, gain +12 dB|shelf gain minus set gain dB|12.005|+-3|bad|RuinaeVoice 24 dB slope: runs the gain types twice
+svf-hishelf|fc 12000 Hz, 2 stage(s), 48.0 kHz, Q 0.707, gain +12 dB|half-gain frequency error %|-66.995|+-10|bad|SVF HighShelf: mix m1 and g without sqrt(A)
+svf-hishelf|fc 12000 Hz, 2 stage(s), 48.0 kHz, Q 0.707, gain +12 dB|overshoot beyond the shelf dB|5.680|+-3|bad|SVF::updateMixCoefficients HighShelf m1
+svf-hishelf|fc 12000 Hz, 2 stage(s), 48.0 kHz, Q 0.707, gain +12 dB|gain at fc minus half the shelf gain dB|17.307|+-3|bad|SVF::updateMixCoefficients
+svf-peak|fc 12000 Hz, 2 stage(s), 48.0 kHz, Q 2, gain -12 dB|centre error %|0.054|+-10|ok|
+svf-peak|fc 12000 Hz, 2 stage(s), 48.0 kHz, Q 2, gain -12 dB|peak gain minus set gain dB|-12.004|+-3|bad|RuinaeVoice 24 dB slope: runs the gain types twice
+svf-loshelf|fc 12000 Hz, 2 stage(s), 48.0 kHz, Q 0.707, gain -12 dB|shelf gain minus set gain dB|-12.000|+-3|bad|RuinaeVoice 24 dB slope: runs the gain types twice
+svf-loshelf|fc 12000 Hz, 2 stage(s), 48.0 kHz, Q 0.707, gain -12 dB|half-gain frequency error %|-21.562|+-10|bad|SVF LowShelf: g without the sqrt(A) factor
+svf-loshelf|fc 12000 Hz, 2 stage(s), 48.0 kHz, Q 0.707, gain -12 dB|overshoot beyond the shelf dB|0.001|+-3|ok|
+svf-loshelf|fc 12000 Hz, 2 stage(s), 48.0 kHz, Q 0.707, gain -12 dB|gain at fc minus half the shelf gain dB|6.510|+-3|bad|SVF::updateMixCoefficients
+svf-hishelf|fc 12000 Hz, 2 stage(s), 48.0 kHz, Q 0.707, gain -12 dB|shelf gain minus set gain dB|-12.011|+-3|bad|RuinaeVoice 24 dB slope: runs the gain types twice
+svf-hishelf|fc 12000 Hz, 2 stage(s), 48.0 kHz, Q 0.707, gain -12 dB|half-gain frequency error %|6.504|+-10|suspicious|SVF HighShelf: mix m1 and g without sqrt(A)
+svf-hishelf|fc 12000 Hz, 2 stage(s), 48.0 kHz, Q 0.707, gain -12 dB|overshoot beyond the shelf dB|7.665|+-3|bad|SVF::updateMixCoefficients HighShelf m1
+svf-hishelf|fc 12000 Hz, 2 stage(s), 48.0 kHz, Q 0.707, gain -12 dB|gain at fc minus half the shelf gain dB|2.678|+-3|suspicious|SVF::updateMixCoefficients
+svf-allpass|fc 100 Hz, 1 stage(s), 96.0 kHz, Q 2|largest deviation from flat dB|0.259|+-3|ok|
+svf-allpass|fc 100 Hz, 1 stage(s), 96.0 kHz, Q 2|phase at fc minus 180 deg|0.485|+-20|ok|
+svf-peak|fc 100 Hz, 1 stage(s), 96.0 kHz, Q 2, gain +12 dB|centre error %|-1.057|+-10|ok|
+svf-peak|fc 100 Hz, 1 stage(s), 96.0 kHz, Q 2, gain +12 dB|peak gain minus set gain dB|0.067|+-3|ok|
+svf-loshelf|fc 100 Hz, 1 stage(s), 96.0 kHz, Q 0.707, gain +12 dB|shelf gain minus set gain dB|0.004|+-3|ok|
+svf-loshelf|fc 100 Hz, 1 stage(s), 96.0 kHz, Q 0.707, gain +12 dB|half-gain frequency error %|41.295|+-10|bad|SVF LowShelf: g without the sqrt(A) factor
+svf-loshelf|fc 100 Hz, 1 stage(s), 96.0 kHz, Q 0.707, gain +12 dB|overshoot beyond the shelf dB|-0.002|+-3|ok|
+svf-loshelf|fc 100 Hz, 1 stage(s), 96.0 kHz, Q 0.707, gain +12 dB|gain at fc minus half the shelf gain dB|3.249|+-3|bad|SVF::updateMixCoefficients
+svf-hishelf|fc 100 Hz, 1 stage(s), 96.0 kHz, Q 0.707, gain +12 dB|shelf gain minus set gain dB|-0.651|+-3|ok|
+svf-hishelf|fc 100 Hz, 1 stage(s), 96.0 kHz, Q 0.707, gain +12 dB|half-gain frequency error %|-75.163|+-10|bad|SVF HighShelf: mix m1 and g without sqrt(A)
+svf-hishelf|fc 100 Hz, 1 stage(s), 96.0 kHz, Q 0.707, gain +12 dB|overshoot beyond the shelf dB|3.505|+-3|bad|SVF::updateMixCoefficients HighShelf m1
+svf-hishelf|fc 100 Hz, 1 stage(s), 96.0 kHz, Q 0.707, gain +12 dB|gain at fc minus half the shelf gain dB|8.998|+-3|bad|SVF::updateMixCoefficients
+svf-peak|fc 100 Hz, 1 stage(s), 96.0 kHz, Q 2, gain -12 dB|centre error %|-0.328|+-10|ok|
+svf-peak|fc 100 Hz, 1 stage(s), 96.0 kHz, Q 2, gain -12 dB|peak gain minus set gain dB|-0.230|+-3|ok|
+svf-loshelf|fc 100 Hz, 1 stage(s), 96.0 kHz, Q 0.707, gain -12 dB|shelf gain minus set gain dB|-0.006|+-3|ok|
+svf-loshelf|fc 100 Hz, 1 stage(s), 96.0 kHz, Q 0.707, gain -12 dB|half-gain frequency error %|-29.299|+-10|bad|SVF LowShelf: g without the sqrt(A) factor
+svf-loshelf|fc 100 Hz, 1 stage(s), 96.0 kHz, Q 0.707, gain -12 dB|overshoot beyond the shelf dB|-0.143|+-3|ok|
+svf-loshelf|fc 100 Hz, 1 stage(s), 96.0 kHz, Q 0.707, gain -12 dB|gain at fc minus half the shelf gain dB|3.282|+-3|bad|SVF::updateMixCoefficients
+svf-hishelf|fc 100 Hz, 1 stage(s), 96.0 kHz, Q 0.707, gain -12 dB|shelf gain minus set gain dB|-1.158|+-3|ok|
+svf-hishelf|fc 100 Hz, 1 stage(s), 96.0 kHz, Q 0.707, gain -12 dB|half-gain frequency error %|15.028|+-10|bad|SVF HighShelf: mix m1 and g without sqrt(A)
+svf-hishelf|fc 100 Hz, 1 stage(s), 96.0 kHz, Q 0.707, gain -12 dB|overshoot beyond the shelf dB|2.695|+-3|suspicious|SVF::updateMixCoefficients HighShelf m1
+svf-hishelf|fc 100 Hz, 1 stage(s), 96.0 kHz, Q 0.707, gain -12 dB|gain at fc minus half the shelf gain dB|1.927|+-3|suspicious|SVF::updateMixCoefficients
+svf-allpass|fc 100 Hz, 2 stage(s), 96.0 kHz, Q 2|largest deviation from flat dB|0.540|+-3|ok|
+svf-peak|fc 100 Hz, 2 stage(s), 96.0 kHz, Q 2, gain +12 dB|centre error %|-1.032|+-10|ok|
+svf-peak|fc 100 Hz, 2 stage(s), 96.0 kHz, Q 2, gain +12 dB|peak gain minus set gain dB|12.129|+-3|bad|RuinaeVoice 24 dB slope: runs the gain types twice
+svf-loshelf|fc 100 Hz, 2 stage(s), 96.0 kHz, Q 0.707, gain +12 dB|shelf gain minus set gain dB|12.008|+-3|bad|RuinaeVoice 24 dB slope: runs the gain types twice
+svf-loshelf|fc 100 Hz, 2 stage(s), 96.0 kHz, Q 0.707, gain +12 dB|half-gain frequency error %|41.300|+-10|bad|SVF LowShelf: g without the sqrt(A) factor
+svf-loshelf|fc 100 Hz, 2 stage(s), 96.0 kHz, Q 0.707, gain +12 dB|overshoot beyond the shelf dB|-0.003|+-3|ok|
+svf-loshelf|fc 100 Hz, 2 stage(s), 96.0 kHz, Q 0.707, gain +12 dB|gain at fc minus half the shelf gain dB|6.499|+-3|bad|SVF::updateMixCoefficients
+svf-hishelf|fc 100 Hz, 2 stage(s), 96.0 kHz, Q 0.707, gain +12 dB|shelf gain minus set gain dB|11.471|+-3|bad|RuinaeVoice 24 dB slope: runs the gain types twice
+svf-hishelf|fc 100 Hz, 2 stage(s), 96.0 kHz, Q 0.707, gain +12 dB|half-gain frequency error %|-74.256|+-10|bad|SVF HighShelf: mix m1 and g without sqrt(A)
+svf-hishelf|fc 100 Hz, 2 stage(s), 96.0 kHz, Q 0.707, gain +12 dB|overshoot beyond the shelf dB|6.235|+-3|bad|SVF::updateMixCoefficients HighShelf m1
+svf-hishelf|fc 100 Hz, 2 stage(s), 96.0 kHz, Q 0.707, gain +12 dB|gain at fc minus half the shelf gain dB|17.608|+-3|bad|SVF::updateMixCoefficients
+svf-peak|fc 100 Hz, 2 stage(s), 96.0 kHz, Q 2, gain -12 dB|centre error %|-0.311|+-10|ok|
+svf-peak|fc 100 Hz, 2 stage(s), 96.0 kHz, Q 2, gain -12 dB|peak gain minus set gain dB|-12.517|+-3|bad|RuinaeVoice 24 dB slope: runs the gain types twice
+svf-loshelf|fc 100 Hz, 2 stage(s), 96.0 kHz, Q 0.707, gain -12 dB|shelf gain minus set gain dB|-12.012|+-3|bad|RuinaeVoice 24 dB slope: runs the gain types twice
+svf-loshelf|fc 100 Hz, 2 stage(s), 96.0 kHz, Q 0.707, gain -12 dB|half-gain frequency error %|-29.311|+-10|bad|SVF LowShelf: g without the sqrt(A) factor
+svf-loshelf|fc 100 Hz, 2 stage(s), 96.0 kHz, Q 0.707, gain -12 dB|overshoot beyond the shelf dB|-0.285|+-3|ok|
+svf-loshelf|fc 100 Hz, 2 stage(s), 96.0 kHz, Q 0.707, gain -12 dB|gain at fc minus half the shelf gain dB|6.564|+-3|bad|SVF::updateMixCoefficients
+svf-hishelf|fc 100 Hz, 2 stage(s), 96.0 kHz, Q 0.707, gain -12 dB|shelf gain minus set gain dB|-12.867|+-3|bad|RuinaeVoice 24 dB slope: runs the gain types twice
+svf-hishelf|fc 100 Hz, 2 stage(s), 96.0 kHz, Q 0.707, gain -12 dB|half-gain frequency error %|12.335|+-10|bad|SVF HighShelf: mix m1 and g without sqrt(A)
+svf-hishelf|fc 100 Hz, 2 stage(s), 96.0 kHz, Q 0.707, gain -12 dB|overshoot beyond the shelf dB|6.837|+-3|bad|SVF::updateMixCoefficients HighShelf m1
+svf-hishelf|fc 100 Hz, 2 stage(s), 96.0 kHz, Q 0.707, gain -12 dB|gain at fc minus half the shelf gain dB|3.132|+-3|bad|SVF::updateMixCoefficients
+svf-allpass|fc 1000 Hz, 1 stage(s), 96.0 kHz, Q 2|largest deviation from flat dB|0.019|+-3|ok|
+svf-allpass|fc 1000 Hz, 1 stage(s), 96.0 kHz, Q 2|phase at fc minus 180 deg|0.293|+-20|ok|
+svf-peak|fc 1000 Hz, 1 stage(s), 96.0 kHz, Q 2, gain +12 dB|centre error %|-0.525|+-10|ok|
+svf-peak|fc 1000 Hz, 1 stage(s), 96.0 kHz, Q 2, gain +12 dB|peak gain minus set gain dB|0.013|+-3|ok|
+svf-loshelf|fc 1000 Hz, 1 stage(s), 96.0 kHz, Q 0.707, gain +12 dB|shelf gain minus set gain dB|-0.000|+-3|ok|
+svf-loshelf|fc 1000 Hz, 1 stage(s), 96.0 kHz, Q 0.707, gain +12 dB|half-gain frequency error %|41.236|+-10|bad|SVF LowShelf: g without the sqrt(A) factor
+svf-loshelf|fc 1000 Hz, 1 stage(s), 96.0 kHz, Q 0.707, gain +12 dB|overshoot beyond the shelf dB|0.004|+-3|ok|
+svf-loshelf|fc 1000 Hz, 1 stage(s), 96.0 kHz, Q 0.707, gain +12 dB|gain at fc minus half the shelf gain dB|3.254|+-3|bad|SVF::updateMixCoefficients
+svf-hishelf|fc 1000 Hz, 1 stage(s), 96.0 kHz, Q 0.707, gain +12 dB|shelf gain minus set gain dB|4.416|+-3|bad|SVF::process / updateSvfMode
+svf-hishelf|fc 1000 Hz, 1 stage(s), 96.0 kHz, Q 0.707, gain +12 dB|half-gain frequency error %|-63.741|+-10|bad|SVF HighShelf: mix m1 and g without sqrt(A)
+svf-hishelf|fc 1000 Hz, 1 stage(s), 96.0 kHz, Q 0.707, gain +12 dB|overshoot beyond the shelf dB|-1.572|+-3|suspicious|SVF::updateMixCoefficients HighShelf m1
+svf-hishelf|fc 1000 Hz, 1 stage(s), 96.0 kHz, Q 0.707, gain +12 dB|gain at fc minus half the shelf gain dB|6.445|+-3|bad|SVF::updateMixCoefficients
+svf-peak|fc 1000 Hz, 1 stage(s), 96.0 kHz, Q 2, gain -12 dB|centre error %|-0.228|+-10|ok|
+svf-peak|fc 1000 Hz, 1 stage(s), 96.0 kHz, Q 2, gain -12 dB|peak gain minus set gain dB|-0.031|+-3|ok|
+svf-loshelf|fc 1000 Hz, 1 stage(s), 96.0 kHz, Q 0.707, gain -12 dB|shelf gain minus set gain dB|0.001|+-3|ok|
+svf-loshelf|fc 1000 Hz, 1 stage(s), 96.0 kHz, Q 0.707, gain -12 dB|half-gain frequency error %|-29.168|+-10|bad|SVF LowShelf: g without the sqrt(A) factor
+svf-loshelf|fc 1000 Hz, 1 stage(s), 96.0 kHz, Q 0.707, gain -12 dB|overshoot beyond the shelf dB|0.007|+-3|ok|
+svf-loshelf|fc 1000 Hz, 1 stage(s), 96.0 kHz, Q 0.707, gain -12 dB|gain at fc minus half the shelf gain dB|3.254|+-3|bad|SVF::updateMixCoefficients
+svf-hishelf|fc 1000 Hz, 1 stage(s), 96.0 kHz, Q 0.707, gain -12 dB|shelf gain minus set gain dB|2.145|+-3|suspicious|SVF::process / updateSvfMode
+svf-hishelf|fc 1000 Hz, 1 stage(s), 96.0 kHz, Q 0.707, gain -12 dB|half-gain frequency error %|2.173|+-10|ok|
+svf-hishelf|fc 1000 Hz, 1 stage(s), 96.0 kHz, Q 0.707, gain -12 dB|overshoot beyond the shelf dB|5.988|+-3|bad|SVF::updateMixCoefficients HighShelf m1
+svf-hishelf|fc 1000 Hz, 1 stage(s), 96.0 kHz, Q 0.707, gain -12 dB|gain at fc minus half the shelf gain dB|0.258|+-3|ok|
+svf-allpass|fc 1000 Hz, 2 stage(s), 96.0 kHz, Q 2|largest deviation from flat dB|0.038|+-3|ok|
+svf-peak|fc 1000 Hz, 2 stage(s), 96.0 kHz, Q 2, gain +12 dB|centre error %|-0.525|+-10|ok|
+svf-peak|fc 1000 Hz, 2 stage(s), 96.0 kHz, Q 2, gain +12 dB|peak gain minus set gain dB|12.025|+-3|bad|RuinaeVoice 24 dB slope: runs the gain types twice
+svf-loshelf|fc 1000 Hz, 2 stage(s), 96.0 kHz, Q 0.707, gain +12 dB|shelf gain minus set gain dB|11.999|+-3|bad|RuinaeVoice 24 dB slope: runs the gain types twice
+svf-loshelf|fc 1000 Hz, 2 stage(s), 96.0 kHz, Q 0.707, gain +12 dB|half-gain frequency error %|41.235|+-10|bad|SVF LowShelf: g without the sqrt(A) factor
+svf-loshelf|fc 1000 Hz, 2 stage(s), 96.0 kHz, Q 0.707, gain +12 dB|overshoot beyond the shelf dB|0.007|+-3|ok|
+svf-loshelf|fc 1000 Hz, 2 stage(s), 96.0 kHz, Q 0.707, gain +12 dB|gain at fc minus half the shelf gain dB|6.507|+-3|bad|SVF::updateMixCoefficients
+svf-hishelf|fc 1000 Hz, 2 stage(s), 96.0 kHz, Q 0.707, gain +12 dB|shelf gain minus set gain dB|17.607|+-3|bad|RuinaeVoice 24 dB slope: runs the gain types twice
+svf-hishelf|fc 1000 Hz, 2 stage(s), 96.0 kHz, Q 0.707, gain +12 dB|half-gain frequency error %|-67.520|+-10|bad|SVF HighShelf: mix m1 and g without sqrt(A)
+svf-hishelf|fc 1000 Hz, 2 stage(s), 96.0 kHz, Q 0.707, gain +12 dB|overshoot beyond the shelf dB|0.082|+-3|ok|
+svf-hishelf|fc 1000 Hz, 2 stage(s), 96.0 kHz, Q 0.707, gain +12 dB|gain at fc minus half the shelf gain dB|14.503|+-3|bad|SVF::updateMixCoefficients
+svf-peak|fc 1000 Hz, 2 stage(s), 96.0 kHz, Q 2, gain -12 dB|centre error %|-0.228|+-10|ok|
+svf-peak|fc 1000 Hz, 2 stage(s), 96.0 kHz, Q 2, gain -12 dB|peak gain minus set gain dB|-12.062|+-3|bad|RuinaeVoice 24 dB slope: runs the gain types twice
+svf-loshelf|fc 1000 Hz, 2 stage(s), 96.0 kHz, Q 0.707, gain -12 dB|shelf gain minus set gain dB|-11.998|+-3|bad|RuinaeVoice 24 dB slope: runs the gain types twice
+svf-loshelf|fc 1000 Hz, 2 stage(s), 96.0 kHz, Q 0.707, gain -12 dB|half-gain frequency error %|-29.168|+-10|bad|SVF LowShelf: g without the sqrt(A) factor
+svf-loshelf|fc 1000 Hz, 2 stage(s), 96.0 kHz, Q 0.707, gain -12 dB|overshoot beyond the shelf dB|0.015|+-3|ok|
+svf-loshelf|fc 1000 Hz, 2 stage(s), 96.0 kHz, Q 0.707, gain -12 dB|gain at fc minus half the shelf gain dB|6.508|+-3|bad|SVF::updateMixCoefficients
+svf-hishelf|fc 1000 Hz, 2 stage(s), 96.0 kHz, Q 0.707, gain -12 dB|shelf gain minus set gain dB|-4.249|+-3|bad|RuinaeVoice 24 dB slope: runs the gain types twice
+svf-hishelf|fc 1000 Hz, 2 stage(s), 96.0 kHz, Q 0.707, gain -12 dB|half-gain frequency error %|-5.202|+-10|suspicious|SVF HighShelf: mix m1 and g without sqrt(A)
+svf-hishelf|fc 1000 Hz, 2 stage(s), 96.0 kHz, Q 0.707, gain -12 dB|overshoot beyond the shelf dB|15.438|+-3|bad|SVF::updateMixCoefficients HighShelf m1
+svf-hishelf|fc 1000 Hz, 2 stage(s), 96.0 kHz, Q 0.707, gain -12 dB|gain at fc minus half the shelf gain dB|-1.215|+-3|ok|
+svf-allpass|fc 5000 Hz, 1 stage(s), 96.0 kHz, Q 2|largest deviation from flat dB|0.013|+-3|ok|
+svf-allpass|fc 5000 Hz, 1 stage(s), 96.0 kHz, Q 2|phase at fc minus 180 deg|0.013|+-20|ok|
+svf-peak|fc 5000 Hz, 1 stage(s), 96.0 kHz, Q 2, gain +12 dB|centre error %|-0.244|+-10|ok|
+svf-peak|fc 5000 Hz, 1 stage(s), 96.0 kHz, Q 2, gain +12 dB|peak gain minus set gain dB|0.004|+-3|ok|
+svf-loshelf|fc 5000 Hz, 1 stage(s), 96.0 kHz, Q 0.707, gain +12 dB|shelf gain minus set gain dB|-0.000|+-3|ok|
+svf-loshelf|fc 5000 Hz, 1 stage(s), 96.0 kHz, Q 0.707, gain +12 dB|half-gain frequency error %|40.027|+-10|bad|SVF LowShelf: g without the sqrt(A) factor
+svf-loshelf|fc 5000 Hz, 1 stage(s), 96.0 kHz, Q 0.707, gain +12 dB|overshoot beyond the shelf dB|0.001|+-3|ok|
+svf-loshelf|fc 5000 Hz, 1 stage(s), 96.0 kHz, Q 0.707, gain +12 dB|gain at fc minus half the shelf gain dB|3.255|+-3|bad|SVF::updateMixCoefficients
+svf-hishelf|fc 5000 Hz, 1 stage(s), 96.0 kHz, Q 0.707, gain +12 dB|shelf gain minus set gain dB|2.651|+-3|suspicious|SVF::process / updateSvfMode
+svf-hishelf|fc 5000 Hz, 1 stage(s), 96.0 kHz, Q 0.707, gain +12 dB|half-gain frequency error %|-67.608|+-10|bad|SVF HighShelf: mix m1 and g without sqrt(A)
+svf-hishelf|fc 5000 Hz, 1 stage(s), 96.0 kHz, Q 0.707, gain +12 dB|overshoot beyond the shelf dB|0.191|+-3|ok|
+svf-hishelf|fc 5000 Hz, 1 stage(s), 96.0 kHz, Q 0.707, gain +12 dB|gain at fc minus half the shelf gain dB|7.330|+-3|bad|SVF::updateMixCoefficients
+svf-peak|fc 5000 Hz, 1 stage(s), 96.0 kHz, Q 2, gain -12 dB|centre error %|-0.243|+-10|ok|
+svf-peak|fc 5000 Hz, 1 stage(s), 96.0 kHz, Q 2, gain -12 dB|peak gain minus set gain dB|-0.011|+-3|ok|
+svf-loshelf|fc 5000 Hz, 1 stage(s), 96.0 kHz, Q 0.707, gain -12 dB|shelf gain minus set gain dB|0.001|+-3|ok|
+svf-loshelf|fc 5000 Hz, 1 stage(s), 96.0 kHz, Q 0.707, gain -12 dB|half-gain frequency error %|-28.897|+-10|bad|SVF LowShelf: g without the sqrt(A) factor
+svf-loshelf|fc 5000 Hz, 1 stage(s), 96.0 kHz, Q 0.707, gain -12 dB|overshoot beyond the shelf dB|0.002|+-3|ok|
+svf-loshelf|fc 5000 Hz, 1 stage(s), 96.0 kHz, Q 0.707, gain -12 dB|gain at fc minus half the shelf gain dB|3.256|+-3|bad|SVF::updateMixCoefficients
+svf-hishelf|fc 5000 Hz, 1 stage(s), 96.0 kHz, Q 0.707, gain -12 dB|shelf gain minus set gain dB|5.096|+-3|bad|SVF::process / updateSvfMode
+svf-hishelf|fc 5000 Hz, 1 stage(s), 96.0 kHz, Q 0.707, gain -12 dB|half-gain frequency error %|-10.628|+-10|bad|SVF HighShelf: mix m1 and g without sqrt(A)
+svf-hishelf|fc 5000 Hz, 1 stage(s), 96.0 kHz, Q 0.707, gain -12 dB|overshoot beyond the shelf dB|8.935|+-3|bad|SVF::updateMixCoefficients HighShelf m1
+svf-hishelf|fc 5000 Hz, 1 stage(s), 96.0 kHz, Q 0.707, gain -12 dB|gain at fc minus half the shelf gain dB|-1.212|+-3|ok|
+svf-allpass|fc 5000 Hz, 2 stage(s), 96.0 kHz, Q 2|largest deviation from flat dB|0.014|+-3|ok|
+svf-peak|fc 5000 Hz, 2 stage(s), 96.0 kHz, Q 2, gain +12 dB|centre error %|-0.244|+-10|ok|
+svf-peak|fc 5000 Hz, 2 stage(s), 96.0 kHz, Q 2, gain +12 dB|peak gain minus set gain dB|12.008|+-3|bad|RuinaeVoice 24 dB slope: runs the gain types twice
+svf-loshelf|fc 5000 Hz, 2 stage(s), 96.0 kHz, Q 0.707, gain +12 dB|shelf gain minus set gain dB|12.000|+-3|bad|RuinaeVoice 24 dB slope: runs the gain types twice
+svf-loshelf|fc 5000 Hz, 2 stage(s), 96.0 kHz, Q 0.707, gain +12 dB|half-gain frequency error %|40.027|+-10|bad|SVF LowShelf: g without the sqrt(A) factor
+svf-loshelf|fc 5000 Hz, 2 stage(s), 96.0 kHz, Q 0.707, gain +12 dB|overshoot beyond the shelf dB|0.002|+-3|ok|
+svf-loshelf|fc 5000 Hz, 2 stage(s), 96.0 kHz, Q 0.707, gain +12 dB|gain at fc minus half the shelf gain dB|6.510|+-3|bad|SVF::updateMixCoefficients
+svf-hishelf|fc 5000 Hz, 2 stage(s), 96.0 kHz, Q 0.707, gain +12 dB|shelf gain minus set gain dB|16.816|+-3|bad|RuinaeVoice 24 dB slope: runs the gain types twice
+svf-hishelf|fc 5000 Hz, 2 stage(s), 96.0 kHz, Q 0.707, gain +12 dB|half-gain frequency error %|-68.151|+-10|bad|SVF HighShelf: mix m1 and g without sqrt(A)
+svf-hishelf|fc 5000 Hz, 2 stage(s), 96.0 kHz, Q 0.707, gain +12 dB|overshoot beyond the shelf dB|0.870|+-3|ok|
+svf-hishelf|fc 5000 Hz, 2 stage(s), 96.0 kHz, Q 0.707, gain +12 dB|gain at fc minus half the shelf gain dB|14.903|+-3|bad|SVF::updateMixCoefficients
+svf-peak|fc 5000 Hz, 2 stage(s), 96.0 kHz, Q 2, gain -12 dB|centre error %|-0.243|+-10|ok|
+svf-peak|fc 5000 Hz, 2 stage(s), 96.0 kHz, Q 2, gain -12 dB|peak gain minus set gain dB|-12.022|+-3|bad|RuinaeVoice 24 dB slope: runs the gain types twice
+svf-loshelf|fc 5000 Hz, 2 stage(s), 96.0 kHz, Q 0.707, gain -12 dB|shelf gain minus set gain dB|-11.999|+-3|bad|RuinaeVoice 24 dB slope: runs the gain types twice
+svf-loshelf|fc 5000 Hz, 2 stage(s), 96.0 kHz, Q 0.707, gain -12 dB|half-gain frequency error %|-28.897|+-10|bad|SVF LowShelf: g without the sqrt(A) factor
+svf-loshelf|fc 5000 Hz, 2 stage(s), 96.0 kHz, Q 0.707, gain -12 dB|overshoot beyond the shelf dB|0.004|+-3|ok|
+svf-loshelf|fc 5000 Hz, 2 stage(s), 96.0 kHz, Q 0.707, gain -12 dB|gain at fc minus half the shelf gain dB|6.511|+-3|bad|SVF::updateMixCoefficients
+svf-hishelf|fc 5000 Hz, 2 stage(s), 96.0 kHz, Q 0.707, gain -12 dB|shelf gain minus set gain dB|1.049|+-3|ok|
+svf-hishelf|fc 5000 Hz, 2 stage(s), 96.0 kHz, Q 0.707, gain -12 dB|half-gain frequency error %|-17.761|+-10|bad|SVF HighShelf: mix m1 and g without sqrt(A)
+svf-hishelf|fc 5000 Hz, 2 stage(s), 96.0 kHz, Q 0.707, gain -12 dB|overshoot beyond the shelf dB|20.728|+-3|bad|SVF::updateMixCoefficients HighShelf m1
+svf-hishelf|fc 5000 Hz, 2 stage(s), 96.0 kHz, Q 0.707, gain -12 dB|gain at fc minus half the shelf gain dB|-3.853|+-3|bad|SVF::updateMixCoefficients
+svf-allpass|fc 12000 Hz, 1 stage(s), 96.0 kHz, Q 2|largest deviation from flat dB|0.015|+-3|ok|
+svf-allpass|fc 12000 Hz, 1 stage(s), 96.0 kHz, Q 2|phase at fc minus 180 deg|0.024|+-20|ok|
+svf-peak|fc 12000 Hz, 1 stage(s), 96.0 kHz, Q 2, gain +12 dB|centre error %|-0.158|+-10|ok|
+svf-peak|fc 12000 Hz, 1 stage(s), 96.0 kHz, Q 2, gain +12 dB|peak gain minus set gain dB|0.001|+-3|ok|
+svf-loshelf|fc 12000 Hz, 1 stage(s), 96.0 kHz, Q 0.707, gain +12 dB|shelf gain minus set gain dB|-0.000|+-3|ok|
+svf-loshelf|fc 12000 Hz, 1 stage(s), 96.0 kHz, Q 0.707, gain +12 dB|half-gain frequency error %|34.809|+-10|bad|SVF LowShelf: g without the sqrt(A) factor
+svf-loshelf|fc 12000 Hz, 1 stage(s), 96.0 kHz, Q 0.707, gain +12 dB|overshoot beyond the shelf dB|0.001|+-3|ok|
+svf-loshelf|fc 12000 Hz, 1 stage(s), 96.0 kHz, Q 0.707, gain +12 dB|gain at fc minus half the shelf gain dB|3.255|+-3|bad|SVF::updateMixCoefficients
+svf-hishelf|fc 12000 Hz, 1 stage(s), 96.0 kHz, Q 0.707, gain +12 dB|shelf gain minus set gain dB|1.596|+-3|suspicious|SVF::process / updateSvfMode
+svf-hishelf|fc 12000 Hz, 1 stage(s), 96.0 kHz, Q 0.707, gain +12 dB|half-gain frequency error %|-68.707|+-10|bad|SVF HighShelf: mix m1 and g without sqrt(A)
+svf-hishelf|fc 12000 Hz, 1 stage(s), 96.0 kHz, Q 0.707, gain +12 dB|overshoot beyond the shelf dB|1.247|+-3|ok|
+svf-hishelf|fc 12000 Hz, 1 stage(s), 96.0 kHz, Q 0.707, gain +12 dB|gain at fc minus half the shelf gain dB|7.857|+-3|bad|SVF::updateMixCoefficients
+svf-peak|fc 12000 Hz, 1 stage(s), 96.0 kHz, Q 2, gain -12 dB|centre error %|-0.049|+-10|ok|
+svf-peak|fc 12000 Hz, 1 stage(s), 96.0 kHz, Q 2, gain -12 dB|peak gain minus set gain dB|-0.002|+-3|ok|
+svf-loshelf|fc 12000 Hz, 1 stage(s), 96.0 kHz, Q 0.707, gain -12 dB|shelf gain minus set gain dB|0.000|+-3|ok|
+svf-loshelf|fc 12000 Hz, 1 stage(s), 96.0 kHz, Q 0.707, gain -12 dB|half-gain frequency error %|-27.362|+-10|bad|SVF LowShelf: g without the sqrt(A) factor
+svf-loshelf|fc 12000 Hz, 1 stage(s), 96.0 kHz, Q 0.707, gain -12 dB|overshoot beyond the shelf dB|0.001|+-3|ok|
+svf-loshelf|fc 12000 Hz, 1 stage(s), 96.0 kHz, Q 0.707, gain -12 dB|gain at fc minus half the shelf gain dB|3.256|+-3|bad|SVF::updateMixCoefficients
+svf-hishelf|fc 12000 Hz, 1 stage(s), 96.0 kHz, Q 0.707, gain -12 dB|shelf gain minus set gain dB|6.223|+-3|bad|SVF::process / updateSvfMode
+svf-hishelf|fc 12000 Hz, 1 stage(s), 96.0 kHz, Q 0.707, gain -12 dB|half-gain frequency error %|-15.115|+-10|bad|SVF HighShelf: mix m1 and g without sqrt(A)
+svf-hishelf|fc 12000 Hz, 1 stage(s), 96.0 kHz, Q 0.707, gain -12 dB|overshoot beyond the shelf dB|10.060|+-3|bad|SVF::updateMixCoefficients HighShelf m1
+svf-hishelf|fc 12000 Hz, 1 stage(s), 96.0 kHz, Q 0.707, gain -12 dB|gain at fc minus half the shelf gain dB|-1.776|+-3|suspicious|SVF::updateMixCoefficients
+svf-allpass|fc 12000 Hz, 2 stage(s), 96.0 kHz, Q 2|largest deviation from flat dB|0.005|+-3|ok|
+svf-peak|fc 12000 Hz, 2 stage(s), 96.0 kHz, Q 2, gain +12 dB|centre error %|-0.158|+-10|ok|
+svf-peak|fc 12000 Hz, 2 stage(s), 96.0 kHz, Q 2, gain +12 dB|peak gain minus set gain dB|12.002|+-3|bad|RuinaeVoice 24 dB slope: runs the gain types twice
+svf-loshelf|fc 12000 Hz, 2 stage(s), 96.0 kHz, Q 0.707, gain +12 dB|shelf gain minus set gain dB|12.000|+-3|bad|RuinaeVoice 24 dB slope: runs the gain types twice
+svf-loshelf|fc 12000 Hz, 2 stage(s), 96.0 kHz, Q 0.707, gain +12 dB|half-gain frequency error %|34.809|+-10|bad|SVF LowShelf: g without the sqrt(A) factor
+svf-loshelf|fc 12000 Hz, 2 stage(s), 96.0 kHz, Q 0.707, gain +12 dB|overshoot beyond the shelf dB|0.001|+-3|ok|
+svf-loshelf|fc 12000 Hz, 2 stage(s), 96.0 kHz, Q 0.707, gain +12 dB|gain at fc minus half the shelf gain dB|6.510|+-3|bad|SVF::updateMixCoefficients
+svf-hishelf|fc 12000 Hz, 2 stage(s), 96.0 kHz, Q 0.707, gain +12 dB|shelf gain minus set gain dB|18.668|+-3|bad|RuinaeVoice 24 dB slope: runs the gain types twice
+svf-hishelf|fc 12000 Hz, 2 stage(s), 96.0 kHz, Q 0.707, gain +12 dB|half-gain frequency error %|-64.702|+-10|bad|SVF HighShelf: mix m1 and g without sqrt(A)
+svf-hishelf|fc 12000 Hz, 2 stage(s), 96.0 kHz, Q 0.707, gain +12 dB|overshoot beyond the shelf dB|-0.983|+-3|ok|
+svf-hishelf|fc 12000 Hz, 2 stage(s), 96.0 kHz, Q 0.707, gain +12 dB|gain at fc minus half the shelf gain dB|13.976|+-3|bad|SVF::updateMixCoefficients
+svf-peak|fc 12000 Hz, 2 stage(s), 96.0 kHz, Q 2, gain -12 dB|centre error %|-0.049|+-10|ok|
+svf-peak|fc 12000 Hz, 2 stage(s), 96.0 kHz, Q 2, gain -12 dB|peak gain minus set gain dB|-12.004|+-3|bad|RuinaeVoice 24 dB slope: runs the gain types twice
+svf-loshelf|fc 12000 Hz, 2 stage(s), 96.0 kHz, Q 0.707, gain -12 dB|shelf gain minus set gain dB|-11.999|+-3|bad|RuinaeVoice 24 dB slope: runs the gain types twice
+svf-loshelf|fc 12000 Hz, 2 stage(s), 96.0 kHz, Q 0.707, gain -12 dB|half-gain frequency error %|-27.362|+-10|bad|SVF LowShelf: g without the sqrt(A) factor
+svf-loshelf|fc 12000 Hz, 2 stage(s), 96.0 kHz, Q 0.707, gain -12 dB|overshoot beyond the shelf dB|0.003|+-3|ok|
+svf-loshelf|fc 12000 Hz, 2 stage(s), 96.0 kHz, Q 0.707, gain -12 dB|gain at fc minus half the shelf gain dB|6.511|+-3|bad|SVF::updateMixCoefficients
+svf-hishelf|fc 12000 Hz, 2 stage(s), 96.0 kHz, Q 0.707, gain -12 dB|shelf gain minus set gain dB|2.253|+-3|suspicious|RuinaeVoice 24 dB slope: runs the gain types twice
+svf-hishelf|fc 12000 Hz, 2 stage(s), 96.0 kHz, Q 0.707, gain -12 dB|half-gain frequency error %|-19.785|+-10|bad|SVF HighShelf: mix m1 and g without sqrt(A)
+svf-hishelf|fc 12000 Hz, 2 stage(s), 96.0 kHz, Q 0.707, gain -12 dB|overshoot beyond the shelf dB|21.928|+-3|bad|SVF::updateMixCoefficients HighShelf m1
+svf-hishelf|fc 12000 Hz, 2 stage(s), 96.0 kHz, Q 0.707, gain -12 dB|gain at fc minus half the shelf gain dB|-4.455|+-3|bad|SVF::updateMixCoefficients

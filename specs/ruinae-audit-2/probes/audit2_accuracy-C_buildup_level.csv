@@ -1,0 +1,46 @@
+name|setup|metric|value|bar|verdict|suspect
+buildup:plate|6 ms noise burst, size 0.1, damping 0.3|first arrival (-40 dB) ms|8.938|none (info)|info|
+buildup:plate|6 ms noise burst, size 0.1, damping 0.3|loudest 10 ms window starts at ms|130|none (info)|info|
+buildup:plate|6 ms noise burst, size 0.1, damping 0.3|echo density reaches 0.9 at ms (-1 never in 1 s)|38.94|none (info)|info|
+level:plate|steady noise, mix 1, size 0.1|wet RMS re dry dB|0.9776|none (info)|info|
+mono:plate|steady noise, mix 1, width default, size 0.1|mono sum re one channel dB (uncorrelated -3)|-0.002|+-3|ok|
+buildup:plate|6 ms noise burst, size 0.5, damping 0.3|first arrival (-40 dB) ms|8.938|none (info)|info|
+buildup:plate|6 ms noise burst, size 0.5, damping 0.3|loudest 10 ms window starts at ms|130|none (info)|info|
+buildup:plate|6 ms noise burst, size 0.5, damping 0.3|echo density reaches 0.9 at ms (-1 never in 1 s)|38.94|none (info)|info|
+level:plate|steady noise, mix 1, size 0.5|wet RMS re dry dB|1.571|none (info)|info|
+mono:plate|steady noise, mix 1, width default, size 0.5|mono sum re one channel dB (uncorrelated -3)|0.012|+-3|ok|
+buildup:plate|6 ms noise burst, size 0.9, damping 0.3|first arrival (-40 dB) ms|8.938|none (info)|info|
+buildup:plate|6 ms noise burst, size 0.9, damping 0.3|loudest 10 ms window starts at ms|130|none (info)|info|
+buildup:plate|6 ms noise burst, size 0.9, damping 0.3|echo density reaches 0.9 at ms (-1 never in 1 s)|38.94|none (info)|info|
+level:plate|steady noise, mix 1, size 0.9|wet RMS re dry dB|2.786|none (info)|info|
+mono:plate|steady noise, mix 1, width default, size 0.9|mono sum re one channel dB (uncorrelated -3)|-0.041|+-3|ok|
+wobble:plate|sine C6, size 0.5, mod rate 0.5 Hz, mod depth 0.0|RMS spectral spread cents (own bar)|0.477|+-50|ok|
+wobble:plate|sine C6, size 0.5, mod rate 0.5 Hz, mod depth 0.5|RMS spectral spread cents (own bar)|1.374|+-50|ok|
+wobble:plate|sine C6, size 0.5, mod rate 0.5 Hz, mod depth 1.0|RMS spectral spread cents (own bar)|2.044|+-50|ok|
+wobble:plate|sine C6, size 0.5, mod rate 2.0 Hz, mod depth 0.0|RMS spectral spread cents (own bar)|0.477|+-50|ok|
+wobble:plate|sine C6, size 0.5, mod rate 2.0 Hz, mod depth 0.5|RMS spectral spread cents (own bar)|3.812|+-50|ok|
+wobble:plate|sine C6, size 0.5, mod rate 2.0 Hz, mod depth 1.0|RMS spectral spread cents (own bar)|5.421|+-50|ok|
+buildup:hall|6 ms noise burst, size 0.1, damping 0.3|first arrival (-40 dB) ms|3.125|none (info)|info|
+buildup:hall|6 ms noise burst, size 0.1, damping 0.3|loudest 10 ms window starts at ms|0|none (info)|info|
+buildup:hall|6 ms noise burst, size 0.1, damping 0.3|echo density reaches 0.9 at ms (-1 never in 1 s)|18.12|none (info)|info|
+level:hall|steady noise, mix 1, size 0.1|wet RMS re dry dB|1.038|none (info)|info|
+mono:hall|steady noise, mix 1, width default, size 0.1|mono sum re one channel dB (uncorrelated -3)|0.043|+-3|ok|
+buildup:hall|6 ms noise burst, size 0.5, damping 0.3|first arrival (-40 dB) ms|3.125|none (info)|info|
+buildup:hall|6 ms noise burst, size 0.5, damping 0.3|loudest 10 ms window starts at ms|0|none (info)|info|
+buildup:hall|6 ms noise burst, size 0.5, damping 0.3|echo density reaches 0.9 at ms (-1 never in 1 s)|13.12|none (info)|info|
+level:hall|steady noise, mix 1, size 0.5|wet RMS re dry dB|6.304|none (info)|info|
+mono:hall|steady noise, mix 1, width default, size 0.5|mono sum re one channel dB (uncorrelated -3)|0.093|+-3|ok|
+buildup:hall|6 ms noise burst, size 0.9, damping 0.3|first arrival (-40 dB) ms|3.125|none (info)|info|
+buildup:hall|6 ms noise burst, size 0.9, damping 0.3|loudest 10 ms window starts at ms|90|none (info)|info|
+buildup:hall|6 ms noise burst, size 0.9, damping 0.3|echo density reaches 0.9 at ms (-1 never in 1 s)|13.12|none (info)|info|
+level:hall|steady noise, mix 1, size 0.9|wet RMS re dry dB|8.633|none (info)|info|
+mono:hall|steady noise, mix 1, width default, size 0.9|mono sum re one channel dB (uncorrelated -3)|0.061|+-3|ok|
+wobble:hall|sine C6, size 0.5, mod rate 0.5 Hz, mod depth 0.0|RMS spectral spread cents (own bar)|0.477|+-50|ok|
+wobble:hall|sine C6, size 0.5, mod rate 0.5 Hz, mod depth 0.5|RMS spectral spread cents (own bar)|7.961|+-50|ok|
+wobble:hall|sine C6, size 0.5, mod rate 0.5 Hz, mod depth 1.0|RMS spectral spread cents (own bar)|10.233|+-50|ok|
+wobble:hall|sine C6, size 0.5, mod rate 2.0 Hz, mod depth 0.0|RMS spectral spread cents (own bar)|0.477|+-50|ok|
+wobble:hall|sine C6, size 0.5, mod rate 2.0 Hz, mod depth 0.5|RMS spectral spread cents (own bar)|33.075|+-50|suspicious|FDNReverb::processBlock
+wobble:hall|sine C6, size 0.5, mod rate 2.0 Hz, mod depth 1.0|RMS spectral spread cents (own bar)|48.931|+-50|suspicious|FDNReverb::processBlock
+level:plate-hall|steady noise, size 0.1|plate minus hall wet level dB (own bar)|-0.060|+-6|ok|
+level:plate-hall|steady noise, size 0.5|plate minus hall wet level dB (own bar)|-4.732|+-6|suspicious|kOutputGain of Reverb / FDNReverb
+level:plate-hall|steady noise, size 0.9|plate minus hall wet level dB (own bar)|-5.847|+-6|suspicious|kOutputGain of Reverb / FDNReverb

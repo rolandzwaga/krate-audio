@@ -1,0 +1,55 @@
+{
+  "findings": [
+    {
+      "title": "Opening the editor (or loading state with it open) rewrites muted trance-gate steps when Euclidean is on",
+      "severity": "critical",
+      "file": "plugins/ruinae/src/controller/controller_verify_view.cpp",
+      "line": "88-132",
+      "problem": "verifyView wires the StepPatternEditor parameter callback first, then syncs through the user-edit setters setEuclideanEnabled, setEuclideanHits and setEuclideanRotation. Each regenerates the pattern with whatever is not yet synced (first hits=4 rotation=0, then the real hits with rotation 0) and sets every level-0 hit step to 1.0, sending it to the controller and host. syncWindow (controller_view_sync.cpp:533-538) does the same after a state load.",
+      "consequence": "A saved Euclidean gate with silent rests (what Regen produces, or hand-muted steps) loses them just by opening the editor or rebuilding the Seq page. Example E(5,8,1), pattern .x.xx.xx: the temporary E(4,8,0)=x.x.x.x. and E(5,8,0)=x.x.xx.x cover all three rests 0, 2 and 5, so the gate stops gating and the project is changed.",
+      "evidence": "step_pattern_editor.h:243-246 'if (enabled) { regenerateEuclideanPattern(); applyEuclideanPattern(); }'; 1091-1094 'if (stepLevels_[idx] <= 0.0f) { stepLevels_[idx] = 1.0f; notifyStepChange(i, 1.0f);'; 1155 'int euclideanHits_ = 4;'; verify_view.cpp:88-92 callback does setParamNormalized + performEdit before line 119. Patterns computed with EuclideanPattern::generate.",
+      "suggested_fix": "plugins/shared/src/ui/step_pattern_editor.h: add setEuclideanState(bool enabled, int hits, int rotation) that stores the three fields (same clamps), regenerates euclideanPattern_ for the dot markers and setDirty(), and never calls applyEuclideanPattern or notifies. Use it in Ruinae verifyView (lines 113-132) and syncWindow (controller_view_sync.cpp:532-538) instead of the three setters. Keep the three setters in showParameter so that turning the Euclidean toggle, Hits or Rotation still writes the pattern; but make showParameter not rewrite levels for a value equal to the current one (already so). Check Gradus or other callers of the setters for the same sync-path use.",
+      "failing_test": "TEST_CASE(\"Opening the editor keeps muted Euclidean trance-gate steps\") in plugins/ruinae/tests/unit/controller/editor_lifecycle_test.cpp: set numSteps=8, step levels {0,1,0,1,1,0,1,1}, Euclidean enabled, hits 5, rotation 1; open the editor and show the SEQ tab; assert all 8 step-level parameters are unchanged and no performEdit was sent for them. Second section: apply the same state with setComponentState while the editor is open and assert the same."
+    },
+    {
+      "title": "Trance-gate Euclidean parameters act on the sound only through an open editor",
+      "severity": "medium",
+      "file": "plugins/ruinae/src/processor/processor_params.cpp",
+      "line": "696-700",
+      "problem": "The processor applies only the 32 step levels; the gate's Euclidean enabled, hits and rotation are never used by the DSP. Only the StepPatternEditor turns them into levels, and it only raises level-0 hit steps to 1.0, leaving rests as they are (step_pattern_editor.h:1085-1103).",
+      "consequence": "Automating them with the editor closed does nothing; on the default all-1.0 pattern the toggle and knobs never change the sound until Regen. The factory preset 'Choppy Texture' declares an E(5,8) gate but sets no step levels, so it does not gate in that pattern.",
+      "evidence": "processor_params.cpp:696-699 'engine_.setTranceGateStep(i, tranceGateParams_.stepLevels[...])' is the only pattern path; tools/ruinae_preset_generator.cpp:3609-3611 sets euclideanEnabled=1, hits=5, rotation=1 with no stepLevels.",
+      "suggested_fix": "Decide whether the DSP should mask levels by the Euclidean pattern when enabled (processor_params.cpp, send level 0 for rests) or the preset generator should write the regenerated levels for Euclidean presets (tools/ruinae_preset_generator.cpp, Choppy Texture). The first changes the sound of saved projects and needs a user ruling.",
+      "failing_test": "TEST_CASE(\"Factory preset Euclidean gates have silent rests\") in plugins/ruinae/tests/unit/preset_definition test: every factory preset with trance gate Euclidean enabled has level 0 on at least one rest step of E(hits,numSteps,rotation)."
+    },
+    {
+      "title": "Euclidean step writes reach the host without beginEdit / endEdit",
+      "severity": "low",
+      "file": "plugins/shared/src/ui/step_pattern_editor.h",
+      "line": "281-293",
+      "problem": "regenerateEuclidean and applyEuclideanPattern call notifyStepChange without notifyBeginEdit / notifyEndEdit, unlike applyPreset.",
+      "consequence": "Hosts may not record or undo these step changes; a fix must keep the Regen button writing all steps.",
+      "evidence": "step_pattern_editor.h:288-289 'stepLevels_[...] = level; notifyStepChange(i, level);'",
+      "suggested_fix": "Wrap each notifyStepChange in notifyBeginEdit(i) / notifyEndEdit(i).",
+      "failing_test": ""
+    }
+  ],
+  "covered": [
+    "plugins/ruinae/src/controller/controller.cpp",
+    "plugins/ruinae/src/controller/controller_view_sync.cpp",
+    "plugins/ruinae/src/controller/controller_verify_view.cpp",
+    "plugins/ruinae/src/controller/controller_mod_matrix.cpp (diff)",
+    "plugins/ruinae/src/controller/controller_presets.cpp",
+    "plugins/ruinae/src/controller/controller_settings.cpp",
+    "plugins/ruinae/src/controller/controller_arp.cpp (diff)",
+    "plugins/ruinae/src/controller/controller_adsr.cpp (diff)",
+    "plugins/ruinae/src/controller/editor_views.h",
+    "plugins/ruinae/src/controller/view_sync_rules.h",
+    "plugins/ruinae/resources/editor.uidesc (diff only)"
+  ],
+  "not_checked": [
+    "control-tags, menu/segment entries and parameter/control coverage of the unchanged parts of editor.uidesc",
+    "pushGlobalRouteSlot and ring-indicator arc maths (unchanged)",
+    "headless reproduction of finding 1 (established by code reading and computed patterns)"
+  ]
+}

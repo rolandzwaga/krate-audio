@@ -1,0 +1,52 @@
+name|setup|metric|value|bar|verdict|suspect
+sync:reverse:ratio1.5|note 24, vel 127, 48 kHz, 2.7 s|pitch error cents|0.066|+-3|ok|
+sync:reverse:ratio1.5|note 24, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 12474 Hz; re fundamental -39.1; up to Nyquist -48.7)|-54.96|< -50 dB|suspicious|SyncOscillator processReverseSync (slave phase not corrected for the sub-sample turning point)
+sync:reverse:ratio1.5|note 48, vel 127, 48 kHz, 2.7 s|pitch error cents|0.013|+-3|ok|
+sync:reverse:ratio1.5|note 48, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 19945 Hz; re fundamental -28.3; up to Nyquist -37.5)|-42.63|< -50 dB|bad|SyncOscillator processReverseSync (slave phase not corrected for the sub-sample turning point)
+sync:reverse:ratio1.5|note 72, vel 127, 48 kHz, 2.7 s|pitch error cents|-0.004|+-3|ok|
+sync:reverse:ratio1.5|note 72, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 2371 Hz; re fundamental -8.1; up to Nyquist -23.8)|-23.76|< -50 dB|bad|SyncOscillator processReverseSync (slave phase not corrected for the sub-sample turning point)
+sync:reverse:ratio1.5|note 96, vel 127, 48 kHz, 2.7 s|pitch error cents|-0.017|+-3|ok|
+sync:reverse:ratio1.5|note 96, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 19814 Hz; re fundamental 0.4; up to Nyquist -14.3)|-17.57|< -35 dB|bad|SyncOscillator processReverseSync (slave phase not corrected for the sub-sample turning point)
+sync:reverse:ratio1.5|note 108, vel 127, 48 kHz, 2.7 s|pitch error cents|0.002|+-3|ok|
+sync:reverse:ratio1.5|note 108, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 4464 Hz; re fundamental 9.1; up to Nyquist -4.1)|-4.13|< -35 dB|bad|SyncOscillator processReverseSync (slave phase not corrected for the sub-sample turning point)
+sync:reverse:ratio1.5|note 24|RMS level re median of the five notes dB|-1.061|+-3|ok|
+sync:reverse:ratio1.5|note 48|RMS level re median of the five notes dB|-0.617|+-3|ok|
+sync:reverse:ratio1.5|note 72|RMS level re median of the five notes dB|0.000|+-3|ok|
+sync:reverse:ratio1.5|note 96|RMS level re median of the five notes dB|1.754|+-3|suspicious|SyncOscillator processReverseSync (slave phase not corrected for the sub-sample turning point)
+sync:reverse:ratio1.5|note 108|RMS level re median of the five notes dB|4.675|+-3|bad|SyncOscillator processReverseSync (slave phase not corrected for the sub-sample turning point)
+sync:reverse:ratio1.5|median of the five notes|RMS dBFS|-7.349|none (info)|info|
+sync:reverse:ratio1.5|note 60|level at half the note frequency re fundamental dB|-15.08|none (info)|info|
+sync:reverse:ratio2.0|note 24, vel 127, 48 kHz, 2.7 s|pitch error cents|20.440|+-3|bad|SyncOscillator processReverseSync (slave phase not corrected for the sub-sample turning point)
+sync:reverse:ratio2.0|note 24, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 14714 Hz; re fundamental -41.5; up to Nyquist -45.7)|-48.27|< -50 dB|bad|SyncOscillator processReverseSync (slave phase not corrected for the sub-sample turning point)
+sync:reverse:ratio2.0|note 48, vel 127, 48 kHz, 2.7 s|pitch error cents|-2.253|+-3|suspicious|SyncOscillator processReverseSync (slave phase not corrected for the sub-sample turning point)
+sync:reverse:ratio2.0|note 48, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 19879 Hz; re fundamental -32.9; up to Nyquist -35.3)|-38.32|< -50 dB|bad|SyncOscillator processReverseSync (slave phase not corrected for the sub-sample turning point)
+sync:reverse:ratio2.0|note 72, vel 127, 48 kHz, 2.7 s|pitch error cents|-0.018|+-3|ok|
+sync:reverse:ratio2.0|note 72, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 1063 Hz; re fundamental -12.9; up to Nyquist -18.4)|-18.43|< -50 dB|bad|SyncOscillator processReverseSync (slave phase not corrected for the sub-sample turning point)
+sync:reverse:ratio2.0|note 96, vel 127, 48 kHz, 2.7 s|pitch error cents|0.009|+-3|ok|
+sync:reverse:ratio2.0|note 96, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 16675 Hz; re fundamental -4.4; up to Nyquist -10.0)|-12.59|< -35 dB|bad|SyncOscillator processReverseSync (slave phase not corrected for the sub-sample turning point)
+sync:reverse:ratio2.0|note 108, vel 127, 48 kHz, 2.7 s|pitch error cents|-0.006|+-3|ok|
+sync:reverse:ratio2.0|note 108, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 8651 Hz; re fundamental 9.2; up to Nyquist -3.7)|-3.74|< -35 dB|bad|SyncOscillator processReverseSync (slave phase not corrected for the sub-sample turning point)
+sync:reverse:ratio2.0|note 24|RMS level re median of the five notes dB|-1.212|+-3|ok|
+sync:reverse:ratio2.0|note 48|RMS level re median of the five notes dB|-0.708|+-3|ok|
+sync:reverse:ratio2.0|note 72|RMS level re median of the five notes dB|0.000|+-3|ok|
+sync:reverse:ratio2.0|note 96|RMS level re median of the five notes dB|3.714|+-3|bad|SyncOscillator processReverseSync (slave phase not corrected for the sub-sample turning point)
+sync:reverse:ratio2.0|note 108|RMS level re median of the five notes dB|3.702|+-3|bad|SyncOscillator processReverseSync (slave phase not corrected for the sub-sample turning point)
+sync:reverse:ratio2.0|median of the five notes|RMS dBFS|-6.804|none (info)|info|
+sync:reverse:ratio2.0|note 60|level at half the note frequency re fundamental dB|28.01|none (info)|info|
+sync:reverse:ratio3.7|note 24, vel 127, 48 kHz, 2.7 s|pitch error cents|0.079|+-3|ok|
+sync:reverse:ratio3.7|note 24, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 19831 Hz; re fundamental -25.2; up to Nyquist -39.5)|-43.93|< -50 dB|bad|SyncOscillator processReverseSync (slave phase not corrected for the sub-sample turning point)
+sync:reverse:ratio3.7|note 48, vel 127, 48 kHz, 2.7 s|pitch error cents|0.007|+-3|ok|
+sync:reverse:ratio3.7|note 48, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 19879 Hz; re fundamental -11.7; up to Nyquist -26.0)|-29.00|< -50 dB|bad|SyncOscillator processReverseSync (slave phase not corrected for the sub-sample turning point)
+sync:reverse:ratio3.7|note 72, vel 127, 48 kHz, 2.7 s|pitch error cents|-0.008|+-3|ok|
+sync:reverse:ratio3.7|note 72, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 3908 Hz; re fundamental 3.3; up to Nyquist -12.4)|-12.44|< -50 dB|bad|SyncOscillator processReverseSync (slave phase not corrected for the sub-sample turning point)
+sync:reverse:ratio3.7|note 96, vel 127, 48 kHz, 2.7 s|pitch error cents|-0.028|+-3|ok|
+sync:reverse:ratio3.7|note 96, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 15628 Hz; re fundamental 5.1; up to Nyquist -9.8)|-12.56|< -35 dB|bad|SyncOscillator processReverseSync (slave phase not corrected for the sub-sample turning point)
+sync:reverse:ratio3.7|note 108, vel 127, 48 kHz, 2.7 s|pitch error cents|0.003|+-3|ok|
+sync:reverse:ratio3.7|note 108, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 1954 Hz; re fundamental -2.3; up to Nyquist -7.2)|-7.18|< -35 dB|bad|SyncOscillator processReverseSync (slave phase not corrected for the sub-sample turning point)
+sync:reverse:ratio3.7|note 24|RMS level re median of the five notes dB|-1.396|+-3|ok|
+sync:reverse:ratio3.7|note 48|RMS level re median of the five notes dB|-0.880|+-3|ok|
+sync:reverse:ratio3.7|note 72|RMS level re median of the five notes dB|0.371|+-3|ok|
+sync:reverse:ratio3.7|note 96|RMS level re median of the five notes dB|5.073|+-3|bad|SyncOscillator processReverseSync (slave phase not corrected for the sub-sample turning point)
+sync:reverse:ratio3.7|note 108|RMS level re median of the five notes dB|0.000|+-3|ok|
+sync:reverse:ratio3.7|median of the five notes|RMS dBFS|-6.599|none (info)|info|
+sync:reverse:ratio3.7|note 60|level at half the note frequency re fundamental dB|-6.633|none (info)|info|

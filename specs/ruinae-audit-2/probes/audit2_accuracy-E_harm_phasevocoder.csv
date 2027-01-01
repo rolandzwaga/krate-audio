@@ -1,0 +1,272 @@
+name|setup|metric|value|bar|verdict|suspect
+harm:phasevocoder|note 57, -12 st +0 ct, sine|pitch error cents|58.195|+-5|bad|PhaseVocoderPitchShifter::processFrame
+harm:phasevocoder|note 57, -12 st +0 ct, sine|level re dry after the 3 dB centre pan, dB|-49.061|+-3|bad|PhaseVocoderPitchShifter::processFrame
+harm:phasevocoder|note 57, -12 st +0 ct, sine|worst sideband dBc (at 117.2 Hz, strongest line 113.8 Hz)|14.11|< -30 dB|bad|PhaseVocoderPitchShifter::processFrame
+harm:phasevocoder|note 57, -12 st +0 ct, sine|swing of the 20 ms level dB|0.7591|none (info)|info|
+harm:phasevocoder|note 57, -12 st +0 ct, saw|pitch error cents|-29.618|+-5|bad|PhaseVocoderPitchShifter::processFrame
+harm:phasevocoder|note 57, -12 st +0 ct, saw|level re dry after the 3 dB centre pan, dB|-10.334|+-3|bad|PhaseVocoderPitchShifter::processFrame
+harm:phasevocoder|note 57, -12 st +0 ct, saw|worst off-grid component re fundamental dB|98.21|none (info)|info|
+harm:phasevocoder|note 57, -5 st +0 ct, sine|pitch error cents|0.005|+-5|ok|
+harm:phasevocoder|note 57, -5 st +0 ct, sine|level re dry after the 3 dB centre pan, dB|-3.424|+-3|bad|PhaseVocoderPitchShifter::processFrame
+harm:phasevocoder|note 57, -5 st +0 ct, sine|worst sideband dBc (at 150.5 Hz, strongest line 164.8 Hz)|-16.42|< -30 dB|bad|PhaseVocoderPitchShifter::processFrame
+harm:phasevocoder|note 57, -5 st +0 ct, sine|swing of the 20 ms level dB|3.12|none (info)|info|
+harm:phasevocoder|note 57, -5 st +0 ct, saw|pitch error cents|0.002|+-5|ok|
+harm:phasevocoder|note 57, -5 st +0 ct, saw|level re dry after the 3 dB centre pan, dB|-3.764|+-3|bad|PhaseVocoderPitchShifter::processFrame
+harm:phasevocoder|note 57, -5 st +0 ct, saw|worst off-grid component re fundamental dB|-16.42|none (info)|info|
+harm:phasevocoder|note 57, +4 st +0 ct, sine|pitch error cents|-0.001|+-5|ok|
+harm:phasevocoder|note 57, +4 st +0 ct, sine|level re dry after the 3 dB centre pan, dB|-0.692|+-3|ok|
+harm:phasevocoder|note 57, +4 st +0 ct, sine|worst sideband dBc (at 291.5 Hz, strongest line 277.2 Hz)|-19.78|< -30 dB|bad|PhaseVocoderPitchShifter::processFrame
+harm:phasevocoder|note 57, +4 st +0 ct, sine|swing of the 20 ms level dB|1.686|none (info)|info|
+harm:phasevocoder|note 57, +4 st +0 ct, saw|pitch error cents|-0.006|+-5|ok|
+harm:phasevocoder|note 57, +4 st +0 ct, saw|level re dry after the 3 dB centre pan, dB|-1.032|+-3|ok|
+harm:phasevocoder|note 57, +4 st +0 ct, saw|worst off-grid component re fundamental dB|-19.78|none (info)|info|
+harm:phasevocoder|note 57, +7 st +0 ct, sine|pitch error cents|0.003|+-5|ok|
+harm:phasevocoder|note 57, +7 st +0 ct, sine|level re dry after the 3 dB centre pan, dB|-1.786|+-3|suspicious|PhaseVocoderPitchShifter::processFrame
+harm:phasevocoder|note 57, +7 st +0 ct, sine|worst sideband dBc (at 297.0 Hz, strongest line 329.6 Hz)|-20.82|< -30 dB|bad|PhaseVocoderPitchShifter::processFrame
+harm:phasevocoder|note 57, +7 st +0 ct, sine|swing of the 20 ms level dB|1.807|none (info)|info|
+harm:phasevocoder|note 57, +7 st +0 ct, saw|pitch error cents|0.003|+-5|ok|
+harm:phasevocoder|note 57, +7 st +0 ct, saw|level re dry after the 3 dB centre pan, dB|-2.155|+-3|suspicious|PhaseVocoderPitchShifter::processFrame
+harm:phasevocoder|note 57, +7 st +0 ct, saw|worst off-grid component re fundamental dB|-20.34|none (info)|info|
+harm:phasevocoder|note 57, +12 st +0 ct, sine|pitch error cents|55.617|+-5|bad|PhaseVocoderPitchShifter::processFrame
+harm:phasevocoder|note 57, +12 st +0 ct, sine|level re dry after the 3 dB centre pan, dB|-9.178|+-3|bad|PhaseVocoderPitchShifter::processFrame
+harm:phasevocoder|note 57, +12 st +0 ct, sine|worst sideband dBc (at 407.6 Hz, strongest line 454.4 Hz)|-5.18|< -30 dB|bad|PhaseVocoderPitchShifter::processFrame
+harm:phasevocoder|note 57, +12 st +0 ct, sine|swing of the 20 ms level dB|4.437|none (info)|info|
+harm:phasevocoder|note 57, +12 st +0 ct, saw|pitch error cents|55.617|+-5|bad|PhaseVocoderPitchShifter::processFrame
+harm:phasevocoder|note 57, +12 st +0 ct, saw|level re dry after the 3 dB centre pan, dB|-7.112|+-3|bad|PhaseVocoderPitchShifter::processFrame
+harm:phasevocoder|note 57, +12 st +0 ct, saw|worst off-grid component re fundamental dB|-0.982|none (info)|info|
+harm:phasevocoder|note 57, +0 st +25 ct, sine|pitch error cents|0.004|+-5|ok|
+harm:phasevocoder|note 57, +0 st +25 ct, sine|level re dry after the 3 dB centre pan, dB|-1.427|+-3|ok|
+harm:phasevocoder|note 57, +0 st +25 ct, sine|worst sideband dBc (at 237.7 Hz, strongest line 223.2 Hz)|-13.61|< -30 dB|bad|PhaseVocoderPitchShifter::processFrame
+harm:phasevocoder|note 57, +0 st +25 ct, sine|swing of the 20 ms level dB|0.7296|none (info)|info|
+harm:phasevocoder|note 57, +0 st +25 ct, saw|pitch error cents|-0.001|+-5|ok|
+harm:phasevocoder|note 57, +0 st +25 ct, saw|level re dry after the 3 dB centre pan, dB|-1.976|+-3|suspicious|PhaseVocoderPitchShifter::processFrame
+harm:phasevocoder|note 57, +0 st +25 ct, saw|worst off-grid component re fundamental dB|-13.61|none (info)|info|
+harm:phasevocoder|note 76, -12 st +0 ct, sine|pitch error cents|0.003|+-5|ok|
+harm:phasevocoder|note 76, -12 st +0 ct, sine|level re dry after the 3 dB centre pan, dB|-4.247|+-3|bad|PhaseVocoderPitchShifter::processFrame
+harm:phasevocoder|note 76, -12 st +0 ct, sine|worst sideband dBc (at 376.5 Hz, strongest line 329.6 Hz)|-52.02|< -30 dB|ok|
+harm:phasevocoder|note 76, -12 st +0 ct, sine|swing of the 20 ms level dB|0.1163|none (info)|info|
+harm:phasevocoder|note 76, -12 st +0 ct, saw|pitch error cents|0.003|+-5|ok|
+harm:phasevocoder|note 76, -12 st +0 ct, saw|level re dry after the 3 dB centre pan, dB|-5.792|+-3|bad|PhaseVocoderPitchShifter::processFrame
+harm:phasevocoder|note 76, -12 st +0 ct, saw|worst off-grid component re fundamental dB|-22.86|none (info)|info|
+harm:phasevocoder|note 76, -5 st +0 ct, sine|pitch error cents|-0.012|+-5|ok|
+harm:phasevocoder|note 76, -5 st +0 ct, sine|level re dry after the 3 dB centre pan, dB|-2.403|+-3|suspicious|PhaseVocoderPitchShifter::processFrame
+harm:phasevocoder|note 76, -5 st +0 ct, sine|worst sideband dBc (at 496.9 Hz, strongest line 493.9 Hz)|-14.04|< -30 dB|bad|PhaseVocoderPitchShifter::processFrame
+harm:phasevocoder|note 76, -5 st +0 ct, sine|swing of the 20 ms level dB|4.014|none (info)|info|
+harm:phasevocoder|note 76, -5 st +0 ct, saw|pitch error cents|0.005|+-5|ok|
+harm:phasevocoder|note 76, -5 st +0 ct, saw|level re dry after the 3 dB centre pan, dB|-2.861|+-3|suspicious|PhaseVocoderPitchShifter::processFrame
+harm:phasevocoder|note 76, -5 st +0 ct, saw|worst off-grid component re fundamental dB|-14.08|none (info)|info|
+harm:phasevocoder|note 76, +4 st +0 ct, sine|pitch error cents|-0.001|+-5|ok|
+harm:phasevocoder|note 76, +4 st +0 ct, sine|level re dry after the 3 dB centre pan, dB|-0.737|+-3|ok|
+harm:phasevocoder|note 76, +4 st +0 ct, sine|worst sideband dBc (at 833.5 Hz, strongest line 830.6 Hz)|-22.92|< -30 dB|bad|PhaseVocoderPitchShifter::processFrame
+harm:phasevocoder|note 76, +4 st +0 ct, sine|swing of the 20 ms level dB|2.158|none (info)|info|
+harm:phasevocoder|note 76, +4 st +0 ct, saw|pitch error cents|0.003|+-5|ok|
+harm:phasevocoder|note 76, +4 st +0 ct, saw|level re dry after the 3 dB centre pan, dB|-0.689|+-3|ok|
+harm:phasevocoder|note 76, +4 st +0 ct, saw|worst off-grid component re fundamental dB|-22.91|none (info)|info|
+harm:phasevocoder|note 76, +7 st +0 ct, sine|pitch error cents|-0.006|+-5|ok|
+harm:phasevocoder|note 76, +7 st +0 ct, sine|level re dry after the 3 dB centre pan, dB|-0.591|+-3|ok|
+harm:phasevocoder|note 76, +7 st +0 ct, sine|worst sideband dBc (at 984.7 Hz, strongest line 987.8 Hz)|-11.16|< -30 dB|bad|PhaseVocoderPitchShifter::processFrame
+harm:phasevocoder|note 76, +7 st +0 ct, sine|swing of the 20 ms level dB|3.464|none (info)|info|
+harm:phasevocoder|note 76, +7 st +0 ct, saw|pitch error cents|0.009|+-5|ok|
+harm:phasevocoder|note 76, +7 st +0 ct, saw|level re dry after the 3 dB centre pan, dB|-0.727|+-3|ok|
+harm:phasevocoder|note 76, +7 st +0 ct, saw|worst off-grid component re fundamental dB|-11.12|none (info)|info|
+harm:phasevocoder|note 76, +12 st +0 ct, sine|pitch error cents|-0.015|+-5|ok|
+harm:phasevocoder|note 76, +12 st +0 ct, sine|level re dry after the 3 dB centre pan, dB|-4.445|+-3|bad|PhaseVocoderPitchShifter::processFrame
+harm:phasevocoder|note 76, +12 st +0 ct, sine|worst sideband dBc (at 1321.7 Hz, strongest line 1318.5 Hz)|-1.43|< -30 dB|bad|PhaseVocoderPitchShifter::processFrame
+harm:phasevocoder|note 76, +12 st +0 ct, sine|swing of the 20 ms level dB|7.748|none (info)|info|
+harm:phasevocoder|note 76, +12 st +0 ct, saw|pitch error cents|0.016|+-5|ok|
+harm:phasevocoder|note 76, +12 st +0 ct, saw|level re dry after the 3 dB centre pan, dB|-4.864|+-3|bad|PhaseVocoderPitchShifter::processFrame
+harm:phasevocoder|note 76, +12 st +0 ct, saw|worst off-grid component re fundamental dB|-1.277|none (info)|info|
+harm:phasevocoder|note 76, +0 st +25 ct, sine|pitch error cents|-0.003|+-5|ok|
+harm:phasevocoder|note 76, +0 st +25 ct, sine|level re dry after the 3 dB centre pan, dB|-0.743|+-3|ok|
+harm:phasevocoder|note 76, +0 st +25 ct, sine|worst sideband dBc (at 672.0 Hz, strongest line 668.8 Hz)|-17.38|< -30 dB|bad|PhaseVocoderPitchShifter::processFrame
+harm:phasevocoder|note 76, +0 st +25 ct, sine|swing of the 20 ms level dB|0.4242|none (info)|info|
+harm:phasevocoder|note 76, +0 st +25 ct, saw|pitch error cents|0.008|+-5|ok|
+harm:phasevocoder|note 76, +0 st +25 ct, saw|level re dry after the 3 dB centre pan, dB|-1.397|+-3|ok|
+harm:phasevocoder|note 76, +0 st +25 ct, saw|worst off-grid component re fundamental dB|-17.36|none (info)|info|
+harm:phasevocoder:sweep|sine note 45 (bin 10.22), -12 st, 44.1 kHz|level re dry after the 3 dB centre pan, dB|-4.036|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 48 (bin 12.15), -12 st, 44.1 kHz|level re dry after the 3 dB centre pan, dB|-3.762|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 51 (bin 14.45), -12 st, 44.1 kHz|level re dry after the 3 dB centre pan, dB|-5.883|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 54 (bin 17.18), -12 st, 44.1 kHz|level re dry after the 3 dB centre pan, dB|-13.685|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 57 (bin 20.43), -12 st, 44.1 kHz|level re dry after the 3 dB centre pan, dB|-5.715|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 60 (bin 24.30), -12 st, 44.1 kHz|level re dry after the 3 dB centre pan, dB|-4.524|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 63 (bin 28.90), -12 st, 44.1 kHz|level re dry after the 3 dB centre pan, dB|-12.215|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 66 (bin 34.37), -12 st, 44.1 kHz|level re dry after the 3 dB centre pan, dB|-5.035|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 69 (bin 40.87), -12 st, 44.1 kHz|level re dry after the 3 dB centre pan, dB|-17.280|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 72 (bin 48.60), -12 st, 44.1 kHz|level re dry after the 3 dB centre pan, dB|-21.928|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 75 (bin 57.79), -12 st, 44.1 kHz|level re dry after the 3 dB centre pan, dB|-3.982|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 78 (bin 68.73), -12 st, 44.1 kHz|level re dry after the 3 dB centre pan, dB|-8.658|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 81 (bin 81.73), -12 st, 44.1 kHz|level re dry after the 3 dB centre pan, dB|-4.302|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 84 (bin 97.20), -12 st, 44.1 kHz|level re dry after the 3 dB centre pan, dB|-13.539|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 87 (bin 115.59), -12 st, 44.1 kHz|level re dry after the 3 dB centre pan, dB|-5.467|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 90 (bin 137.46), -12 st, 44.1 kHz|level re dry after the 3 dB centre pan, dB|-11.662|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 93 (bin 163.47), -12 st, 44.1 kHz|level re dry after the 3 dB centre pan, dB|-6.306|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 45 (bin 10.22), -5 st, 44.1 kHz|level re dry after the 3 dB centre pan, dB|-4.399|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 48 (bin 12.15), -5 st, 44.1 kHz|level re dry after the 3 dB centre pan, dB|-1.815|+-3|suspicious|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 51 (bin 14.45), -5 st, 44.1 kHz|level re dry after the 3 dB centre pan, dB|-7.027|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 54 (bin 17.18), -5 st, 44.1 kHz|level re dry after the 3 dB centre pan, dB|-3.267|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 57 (bin 20.43), -5 st, 44.1 kHz|level re dry after the 3 dB centre pan, dB|-2.569|+-3|suspicious|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 60 (bin 24.30), -5 st, 44.1 kHz|level re dry after the 3 dB centre pan, dB|-2.213|+-3|suspicious|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 63 (bin 28.90), -5 st, 44.1 kHz|level re dry after the 3 dB centre pan, dB|-1.895|+-3|suspicious|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 66 (bin 34.37), -5 st, 44.1 kHz|level re dry after the 3 dB centre pan, dB|-10.599|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 69 (bin 40.87), -5 st, 44.1 kHz|level re dry after the 3 dB centre pan, dB|-1.905|+-3|suspicious|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 72 (bin 48.60), -5 st, 44.1 kHz|level re dry after the 3 dB centre pan, dB|-1.627|+-3|suspicious|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 75 (bin 57.79), -5 st, 44.1 kHz|level re dry after the 3 dB centre pan, dB|-5.437|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 78 (bin 68.73), -5 st, 44.1 kHz|level re dry after the 3 dB centre pan, dB|-1.872|+-3|suspicious|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 81 (bin 81.73), -5 st, 44.1 kHz|level re dry after the 3 dB centre pan, dB|-10.193|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 84 (bin 97.20), -5 st, 44.1 kHz|level re dry after the 3 dB centre pan, dB|-3.336|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 87 (bin 115.59), -5 st, 44.1 kHz|level re dry after the 3 dB centre pan, dB|-1.820|+-3|suspicious|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 90 (bin 137.46), -5 st, 44.1 kHz|level re dry after the 3 dB centre pan, dB|-4.619|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 93 (bin 163.47), -5 st, 44.1 kHz|level re dry after the 3 dB centre pan, dB|-1.800|+-3|suspicious|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 45 (bin 10.22), +7 st, 44.1 kHz|level re dry after the 3 dB centre pan, dB|-1.046|+-3|ok|
+harm:phasevocoder:sweep|sine note 48 (bin 12.15), +7 st, 44.1 kHz|level re dry after the 3 dB centre pan, dB|-0.477|+-3|ok|
+harm:phasevocoder:sweep|sine note 51 (bin 14.45), +7 st, 44.1 kHz|level re dry after the 3 dB centre pan, dB|-2.505|+-3|suspicious|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 54 (bin 17.18), +7 st, 44.1 kHz|level re dry after the 3 dB centre pan, dB|-4.313|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 57 (bin 20.43), +7 st, 44.1 kHz|level re dry after the 3 dB centre pan, dB|-2.048|+-3|suspicious|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 60 (bin 24.30), +7 st, 44.1 kHz|level re dry after the 3 dB centre pan, dB|-0.998|+-3|ok|
+harm:phasevocoder:sweep|sine note 63 (bin 28.90), +7 st, 44.1 kHz|level re dry after the 3 dB centre pan, dB|-2.579|+-3|suspicious|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 66 (bin 34.37), +7 st, 44.1 kHz|level re dry after the 3 dB centre pan, dB|-1.425|+-3|ok|
+harm:phasevocoder:sweep|sine note 69 (bin 40.87), +7 st, 44.1 kHz|level re dry after the 3 dB centre pan, dB|-2.273|+-3|suspicious|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 72 (bin 48.60), +7 st, 44.1 kHz|level re dry after the 3 dB centre pan, dB|-0.682|+-3|ok|
+harm:phasevocoder:sweep|sine note 75 (bin 57.79), +7 st, 44.1 kHz|level re dry after the 3 dB centre pan, dB|-2.482|+-3|suspicious|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 78 (bin 68.73), +7 st, 44.1 kHz|level re dry after the 3 dB centre pan, dB|-1.236|+-3|ok|
+harm:phasevocoder:sweep|sine note 81 (bin 81.73), +7 st, 44.1 kHz|level re dry after the 3 dB centre pan, dB|-3.999|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 84 (bin 97.20), +7 st, 44.1 kHz|level re dry after the 3 dB centre pan, dB|-3.912|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 87 (bin 115.59), +7 st, 44.1 kHz|level re dry after the 3 dB centre pan, dB|-6.408|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 90 (bin 137.46), +7 st, 44.1 kHz|level re dry after the 3 dB centre pan, dB|-4.681|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 93 (bin 163.47), +7 st, 44.1 kHz|level re dry after the 3 dB centre pan, dB|-8.465|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 45 (bin 10.22), +12 st, 44.1 kHz|level re dry after the 3 dB centre pan, dB|-5.297|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 48 (bin 12.15), +12 st, 44.1 kHz|level re dry after the 3 dB centre pan, dB|-4.297|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 51 (bin 14.45), +12 st, 44.1 kHz|level re dry after the 3 dB centre pan, dB|-8.531|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 54 (bin 17.18), +12 st, 44.1 kHz|level re dry after the 3 dB centre pan, dB|-4.545|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 57 (bin 20.43), +12 st, 44.1 kHz|level re dry after the 3 dB centre pan, dB|-5.948|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 60 (bin 24.30), +12 st, 44.1 kHz|level re dry after the 3 dB centre pan, dB|-4.694|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 63 (bin 28.90), +12 st, 44.1 kHz|level re dry after the 3 dB centre pan, dB|-6.903|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 66 (bin 34.37), +12 st, 44.1 kHz|level re dry after the 3 dB centre pan, dB|-7.351|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 69 (bin 40.87), +12 st, 44.1 kHz|level re dry after the 3 dB centre pan, dB|-7.685|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 72 (bin 48.60), +12 st, 44.1 kHz|level re dry after the 3 dB centre pan, dB|-8.035|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 75 (bin 57.79), +12 st, 44.1 kHz|level re dry after the 3 dB centre pan, dB|-7.892|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 78 (bin 68.73), +12 st, 44.1 kHz|level re dry after the 3 dB centre pan, dB|-11.605|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 81 (bin 81.73), +12 st, 44.1 kHz|level re dry after the 3 dB centre pan, dB|-7.910|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 84 (bin 97.20), +12 st, 44.1 kHz|level re dry after the 3 dB centre pan, dB|-4.638|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 87 (bin 115.59), +12 st, 44.1 kHz|level re dry after the 3 dB centre pan, dB|-7.942|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 90 (bin 137.46), +12 st, 44.1 kHz|level re dry after the 3 dB centre pan, dB|-8.494|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 93 (bin 163.47), +12 st, 44.1 kHz|level re dry after the 3 dB centre pan, dB|-6.355|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 45 (bin 9.39), -12 st, 48.0 kHz|level re dry after the 3 dB centre pan, dB|-12.115|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 48 (bin 11.16), -12 st, 48.0 kHz|level re dry after the 3 dB centre pan, dB|-10.894|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 51 (bin 13.27), -12 st, 48.0 kHz|level re dry after the 3 dB centre pan, dB|-29.195|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 54 (bin 15.79), -12 st, 48.0 kHz|level re dry after the 3 dB centre pan, dB|-4.021|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 57 (bin 18.77), -12 st, 48.0 kHz|level re dry after the 3 dB centre pan, dB|-49.061|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 60 (bin 22.33), -12 st, 48.0 kHz|level re dry after the 3 dB centre pan, dB|-4.710|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 63 (bin 26.55), -12 st, 48.0 kHz|level re dry after the 3 dB centre pan, dB|-17.104|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 66 (bin 31.57), -12 st, 48.0 kHz|level re dry after the 3 dB centre pan, dB|-5.646|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 69 (bin 37.55), -12 st, 48.0 kHz|level re dry after the 3 dB centre pan, dB|-5.939|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 72 (bin 44.65), -12 st, 48.0 kHz|level re dry after the 3 dB centre pan, dB|-7.453|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 75 (bin 53.10), -12 st, 48.0 kHz|level re dry after the 3 dB centre pan, dB|-20.756|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 78 (bin 63.15), -12 st, 48.0 kHz|level re dry after the 3 dB centre pan, dB|-17.861|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 81 (bin 75.09), -12 st, 48.0 kHz|level re dry after the 3 dB centre pan, dB|-12.573|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 84 (bin 89.30), -12 st, 48.0 kHz|level re dry after the 3 dB centre pan, dB|-12.709|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 87 (bin 106.20), -12 st, 48.0 kHz|level re dry after the 3 dB centre pan, dB|-3.949|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 90 (bin 126.29), -12 st, 48.0 kHz|level re dry after the 3 dB centre pan, dB|-4.466|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 93 (bin 150.19), -12 st, 48.0 kHz|level re dry after the 3 dB centre pan, dB|-3.901|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 45 (bin 9.39), -5 st, 48.0 kHz|level re dry after the 3 dB centre pan, dB|-4.419|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 48 (bin 11.16), -5 st, 48.0 kHz|level re dry after the 3 dB centre pan, dB|-1.706|+-3|suspicious|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 51 (bin 13.27), -5 st, 48.0 kHz|level re dry after the 3 dB centre pan, dB|-3.718|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 54 (bin 15.79), -5 st, 48.0 kHz|level re dry after the 3 dB centre pan, dB|-1.819|+-3|suspicious|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 57 (bin 18.77), -5 st, 48.0 kHz|level re dry after the 3 dB centre pan, dB|-3.424|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 60 (bin 22.33), -5 st, 48.0 kHz|level re dry after the 3 dB centre pan, dB|-6.862|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 63 (bin 26.55), -5 st, 48.0 kHz|level re dry after the 3 dB centre pan, dB|-4.802|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 66 (bin 31.57), -5 st, 48.0 kHz|level re dry after the 3 dB centre pan, dB|-2.187|+-3|suspicious|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 69 (bin 37.55), -5 st, 48.0 kHz|level re dry after the 3 dB centre pan, dB|-8.145|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 72 (bin 44.65), -5 st, 48.0 kHz|level re dry after the 3 dB centre pan, dB|-1.660|+-3|suspicious|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 75 (bin 53.10), -5 st, 48.0 kHz|level re dry after the 3 dB centre pan, dB|-2.935|+-3|suspicious|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 78 (bin 63.15), -5 st, 48.0 kHz|level re dry after the 3 dB centre pan, dB|-1.689|+-3|suspicious|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 81 (bin 75.09), -5 st, 48.0 kHz|level re dry after the 3 dB centre pan, dB|-1.721|+-3|suspicious|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 84 (bin 89.30), -5 st, 48.0 kHz|level re dry after the 3 dB centre pan, dB|-3.806|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 87 (bin 106.20), -5 st, 48.0 kHz|level re dry after the 3 dB centre pan, dB|-4.253|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 90 (bin 126.29), -5 st, 48.0 kHz|level re dry after the 3 dB centre pan, dB|-7.090|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 93 (bin 150.19), -5 st, 48.0 kHz|level re dry after the 3 dB centre pan, dB|-2.629|+-3|suspicious|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 45 (bin 9.39), +7 st, 48.0 kHz|level re dry after the 3 dB centre pan, dB|-4.550|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 48 (bin 11.16), +7 st, 48.0 kHz|level re dry after the 3 dB centre pan, dB|-4.273|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 51 (bin 13.27), +7 st, 48.0 kHz|level re dry after the 3 dB centre pan, dB|-4.588|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 54 (bin 15.79), +7 st, 48.0 kHz|level re dry after the 3 dB centre pan, dB|-1.016|+-3|ok|
+harm:phasevocoder:sweep|sine note 57 (bin 18.77), +7 st, 48.0 kHz|level re dry after the 3 dB centre pan, dB|-1.786|+-3|suspicious|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 60 (bin 22.33), +7 st, 48.0 kHz|level re dry after the 3 dB centre pan, dB|-1.391|+-3|ok|
+harm:phasevocoder:sweep|sine note 63 (bin 26.55), +7 st, 48.0 kHz|level re dry after the 3 dB centre pan, dB|-0.421|+-3|ok|
+harm:phasevocoder:sweep|sine note 66 (bin 31.57), +7 st, 48.0 kHz|level re dry after the 3 dB centre pan, dB|-3.461|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 69 (bin 37.55), +7 st, 48.0 kHz|level re dry after the 3 dB centre pan, dB|-4.670|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 72 (bin 44.65), +7 st, 48.0 kHz|level re dry after the 3 dB centre pan, dB|-0.933|+-3|ok|
+harm:phasevocoder:sweep|sine note 75 (bin 53.10), +7 st, 48.0 kHz|level re dry after the 3 dB centre pan, dB|-3.674|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 78 (bin 63.15), +7 st, 48.0 kHz|level re dry after the 3 dB centre pan, dB|-3.885|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 81 (bin 75.09), +7 st, 48.0 kHz|level re dry after the 3 dB centre pan, dB|-3.461|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 84 (bin 89.30), +7 st, 48.0 kHz|level re dry after the 3 dB centre pan, dB|-4.494|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 87 (bin 106.20), +7 st, 48.0 kHz|level re dry after the 3 dB centre pan, dB|-0.787|+-3|ok|
+harm:phasevocoder:sweep|sine note 90 (bin 126.29), +7 st, 48.0 kHz|level re dry after the 3 dB centre pan, dB|-0.581|+-3|ok|
+harm:phasevocoder:sweep|sine note 93 (bin 150.19), +7 st, 48.0 kHz|level re dry after the 3 dB centre pan, dB|-1.313|+-3|ok|
+harm:phasevocoder:sweep|sine note 45 (bin 9.39), +12 st, 48.0 kHz|level re dry after the 3 dB centre pan, dB|-7.441|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 48 (bin 11.16), +12 st, 48.0 kHz|level re dry after the 3 dB centre pan, dB|-4.296|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 51 (bin 13.27), +12 st, 48.0 kHz|level re dry after the 3 dB centre pan, dB|-5.504|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 54 (bin 15.79), +12 st, 48.0 kHz|level re dry after the 3 dB centre pan, dB|-13.962|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 57 (bin 18.77), +12 st, 48.0 kHz|level re dry after the 3 dB centre pan, dB|-9.178|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 60 (bin 22.33), +12 st, 48.0 kHz|level re dry after the 3 dB centre pan, dB|-6.706|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 63 (bin 26.55), +12 st, 48.0 kHz|level re dry after the 3 dB centre pan, dB|-4.619|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 66 (bin 31.57), +12 st, 48.0 kHz|level re dry after the 3 dB centre pan, dB|-7.178|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 69 (bin 37.55), +12 st, 48.0 kHz|level re dry after the 3 dB centre pan, dB|-4.352|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 72 (bin 44.65), +12 st, 48.0 kHz|level re dry after the 3 dB centre pan, dB|-10.078|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 75 (bin 53.10), +12 st, 48.0 kHz|level re dry after the 3 dB centre pan, dB|-4.309|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 78 (bin 63.15), +12 st, 48.0 kHz|level re dry after the 3 dB centre pan, dB|-4.280|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 81 (bin 75.09), +12 st, 48.0 kHz|level re dry after the 3 dB centre pan, dB|-4.267|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 84 (bin 89.30), +12 st, 48.0 kHz|level re dry after the 3 dB centre pan, dB|-5.939|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 87 (bin 106.20), +12 st, 48.0 kHz|level re dry after the 3 dB centre pan, dB|-5.141|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 90 (bin 126.29), +12 st, 48.0 kHz|level re dry after the 3 dB centre pan, dB|-6.182|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder:sweep|sine note 93 (bin 150.19), +12 st, 48.0 kHz|level re dry after the 3 dB centre pan, dB|-5.066|+-3|bad|PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)
+harm:phasevocoder|sines 48 55 64 decaying over 3 s, -12 st +0 ct|partial 65.4 Hz error cents|76.304|+-5|bad|PhaseVocoderPitchShifter::processFrame
+harm:phasevocoder|sines 48 55 64 decaying over 3 s, -12 st +0 ct|partial 98.0 Hz error cents|17.547|+-5|bad|PhaseVocoderPitchShifter::processFrame
+harm:phasevocoder|sines 48 55 64 decaying over 3 s, -12 st +0 ct|partial 164.8 Hz error cents|0.001|+-5|ok|
+harm:phasevocoder|sines 48 55 64 decaying over 3 s, -12 st +0 ct|level re dry after the 3 dB centre pan, dB|-7.633|+-3|bad|PhaseVocoderPitchShifter::processFrame
+harm:phasevocoder|sine A4 onset (1 ms attack), -12 st +0 ct|10-90 % rise ms (dry 0.5)|64|none (info)|info|
+harm:phasevocoder|sine A4 onset (1 ms attack), -12 st +0 ct|half level reached after the dry one ms|73|none (info)|info|
+harm:phasevocoder|sines 48 55 64 decaying over 3 s, -5 st +0 ct|partial 98.0 Hz error cents|-0.022|+-5|ok|
+harm:phasevocoder|sines 48 55 64 decaying over 3 s, -5 st +0 ct|partial 146.8 Hz error cents|-0.002|+-5|ok|
+harm:phasevocoder|sines 48 55 64 decaying over 3 s, -5 st +0 ct|partial 246.9 Hz error cents|0.003|+-5|ok|
+harm:phasevocoder|sines 48 55 64 decaying over 3 s, -5 st +0 ct|level re dry after the 3 dB centre pan, dB|-1.811|+-3|suspicious|PhaseVocoderPitchShifter::processFrame
+harm:phasevocoder|sine A4 onset (1 ms attack), -5 st +0 ct|10-90 % rise ms (dry 0.5)|15.75|none (info)|info|
+harm:phasevocoder|sine A4 onset (1 ms attack), -5 st +0 ct|half level reached after the dry one ms|78.75|none (info)|info|
+harm:phasevocoder|sines 48 55 64 decaying over 3 s, +4 st +0 ct|partial 164.8 Hz error cents|0.016|+-5|ok|
+harm:phasevocoder|sines 48 55 64 decaying over 3 s, +4 st +0 ct|partial 246.9 Hz error cents|0.002|+-5|ok|
+harm:phasevocoder|sines 48 55 64 decaying over 3 s, +4 st +0 ct|partial 415.3 Hz error cents|-0.005|+-5|ok|
+harm:phasevocoder|sines 48 55 64 decaying over 3 s, +4 st +0 ct|level re dry after the 3 dB centre pan, dB|-1.013|+-3|ok|
+harm:phasevocoder|sine A4 onset (1 ms attack), +4 st +0 ct|10-90 % rise ms (dry 0.5)|40.25|none (info)|info|
+harm:phasevocoder|sine A4 onset (1 ms attack), +4 st +0 ct|half level reached after the dry one ms|88|none (info)|info|
+harm:phasevocoder|sines 48 55 64 decaying over 3 s, +7 st +0 ct|partial 196.0 Hz error cents|-0.002|+-5|ok|
+harm:phasevocoder|sines 48 55 64 decaying over 3 s, +7 st +0 ct|partial 293.7 Hz error cents|-0.009|+-5|ok|
+harm:phasevocoder|sines 48 55 64 decaying over 3 s, +7 st +0 ct|partial 493.9 Hz error cents|-0.000|+-5|ok|
+harm:phasevocoder|sines 48 55 64 decaying over 3 s, +7 st +0 ct|level re dry after the 3 dB centre pan, dB|-1.252|+-3|ok|
+harm:phasevocoder|sine A4 onset (1 ms attack), +7 st +0 ct|10-90 % rise ms (dry 0.5)|50|none (info)|info|
+harm:phasevocoder|sine A4 onset (1 ms attack), +7 st +0 ct|half level reached after the dry one ms|84.75|none (info)|info|
+harm:phasevocoder|sines 48 55 64 decaying over 3 s, +12 st +0 ct|partial 261.6 Hz error cents|0.026|+-5|ok|
+harm:phasevocoder|sines 48 55 64 decaying over 3 s, +12 st +0 ct|partial 392.0 Hz error cents|0.003|+-5|ok|
+harm:phasevocoder|sines 48 55 64 decaying over 3 s, +12 st +0 ct|partial 659.3 Hz error cents|0.003|+-5|ok|
+harm:phasevocoder|sines 48 55 64 decaying over 3 s, +12 st +0 ct|level re dry after the 3 dB centre pan, dB|-4.201|+-3|bad|PhaseVocoderPitchShifter::processFrame
+harm:phasevocoder|sine A4 onset (1 ms attack), +12 st +0 ct|10-90 % rise ms (dry 0.5)|27.25|none (info)|info|
+harm:phasevocoder|sine A4 onset (1 ms attack), +12 st +0 ct|half level reached after the dry one ms|77.5|none (info)|info|
+harm:phasevocoder|sines 48 55 64 decaying over 3 s, +0 st +25 ct|partial 132.7 Hz error cents|0.002|+-5|ok|
+harm:phasevocoder|sines 48 55 64 decaying over 3 s, +0 st +25 ct|partial 198.8 Hz error cents|0.008|+-5|ok|
+harm:phasevocoder|sines 48 55 64 decaying over 3 s, +0 st +25 ct|partial 334.4 Hz error cents|0.002|+-5|ok|
+harm:phasevocoder|sines 48 55 64 decaying over 3 s, +0 st +25 ct|level re dry after the 3 dB centre pan, dB|-1.671|+-3|suspicious|PhaseVocoderPitchShifter::processFrame
+harm:phasevocoder|sine A4 onset (1 ms attack), +0 st +25 ct|10-90 % rise ms (dry 0.5)|32.75|none (info)|info|
+harm:phasevocoder|sine A4 onset (1 ms attack), +0 st +25 ct|half level reached after the dry one ms|65.25|none (info)|info|
+harm:phasevocoder|formant vowel A at A2, -5 st, formant preserve 0|envelope distance to the unshifted vowel dB RMS|25.83|none (info)|info|
+harm:phasevocoder|formant vowel A at A2, -5 st, formant preserve 0|envelope distance to the shifted vowel dB RMS|12.84|none (info)|info|
+harm:phasevocoder|formant vowel A at A2, -5 st, formant preserve 1|envelope distance to the unshifted vowel dB RMS|15.76|none (info)|info|
+harm:phasevocoder|formant vowel A at A2, -5 st, formant preserve 1|envelope distance to the shifted vowel dB RMS|23.09|none (info)|info|
+harm:phasevocoder|formant vowel A at A2, -5 st, formant preserve 1|envelope nearer to the unshifted vowel|yes|yes (own bar)|ok|
+harm:phasevocoder|formant vowel A at A2, +4 st, formant preserve 0|envelope distance to the unshifted vowel dB RMS|22.22|none (info)|info|
+harm:phasevocoder|formant vowel A at A2, +4 st, formant preserve 0|envelope distance to the shifted vowel dB RMS|1.994|none (info)|info|
+harm:phasevocoder|formant vowel A at A2, +4 st, formant preserve 1|envelope distance to the unshifted vowel dB RMS|10.06|none (info)|info|
+harm:phasevocoder|formant vowel A at A2, +4 st, formant preserve 1|envelope distance to the shifted vowel dB RMS|14.89|none (info)|info|
+harm:phasevocoder|formant vowel A at A2, +4 st, formant preserve 1|envelope nearer to the unshifted vowel|yes|yes (own bar)|ok|
+harm:phasevocoder|formant vowel A at A2, +7 st, formant preserve 0|envelope distance to the unshifted vowel dB RMS|26.4|none (info)|info|
+harm:phasevocoder|formant vowel A at A2, +7 st, formant preserve 0|envelope distance to the shifted vowel dB RMS|1.452|none (info)|info|
+harm:phasevocoder|formant vowel A at A2, +7 st, formant preserve 1|envelope distance to the unshifted vowel dB RMS|9.098|none (info)|info|
+harm:phasevocoder|formant vowel A at A2, +7 st, formant preserve 1|envelope distance to the shifted vowel dB RMS|19.88|none (info)|info|
+harm:phasevocoder|formant vowel A at A2, +7 st, formant preserve 1|envelope nearer to the unshifted vowel|yes|yes (own bar)|ok|

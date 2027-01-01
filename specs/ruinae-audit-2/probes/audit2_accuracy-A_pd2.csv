@@ -1,0 +1,129 @@
+name|setup|metric|value|bar|verdict|suspect
+pd:halfsine:dist0.5|note 24, vel 127, 48 kHz, 2.7 s|pitch error cents|0.068|+-3|ok|
+pd:halfsine:dist0.5|note 24, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 19810 Hz; re fundamental -52.6; up to Nyquist -52.6)|-54.02|< -50 dB|suspicious|PhaseDistortionOscillator::process
+pd:halfsine:dist0.5|note 48, vel 127, 48 kHz, 2.7 s|pitch error cents|0.013|+-3|ok|
+pd:halfsine:dist0.5|note 48, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 19483 Hz; re fundamental -41.2; up to Nyquist -40.7)|-42.12|< -50 dB|bad|PhaseDistortionOscillator::process
+pd:halfsine:dist0.5|note 72, vel 127, 48 kHz, 2.7 s|pitch error cents|-0.003|+-3|ok|
+pd:halfsine:dist0.5|note 72, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 18698 Hz; re fundamental -29.5; up to Nyquist -28.8)|-30.54|< -50 dB|bad|PhaseDistortionOscillator::process
+pd:halfsine:dist0.5|note 96, vel 127, 48 kHz, 2.7 s|pitch error cents|0.001|+-3|ok|
+pd:halfsine:dist0.5|note 96, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 18698 Hz; re fundamental -17.3; up to Nyquist -17.5)|-18.34|< -35 dB|bad|PhaseDistortionOscillator::process
+pd:halfsine:dist0.5|note 108, vel 127, 48 kHz, 2.7 s|pitch error cents|-0.000|+-3|ok|
+pd:halfsine:dist0.5|note 108, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 14512 Hz; re fundamental -12.2; up to Nyquist -11.7)|-13.91|< -35 dB|bad|PhaseDistortionOscillator::process
+pd:halfsine:dist0.5|note 24|RMS level re median of the five notes dB|-0.173|+-3|ok|
+pd:halfsine:dist0.5|note 48|RMS level re median of the five notes dB|-0.012|+-3|ok|
+pd:halfsine:dist0.5|note 72|RMS level re median of the five notes dB|0.000|+-3|ok|
+pd:halfsine:dist0.5|note 96|RMS level re median of the five notes dB|0.001|+-3|ok|
+pd:halfsine:dist0.5|note 108|RMS level re median of the five notes dB|0.001|+-3|ok|
+pd:halfsine:dist0.5|median of the five notes|RMS dBFS|-7.354|none (info)|info|
+pd:halfsine:dist1.0|note 24, vel 127, 48 kHz, 2.7 s|pitch error cents|0.064|+-3|ok|
+pd:halfsine:dist1.0|note 24, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 19908 Hz; re fundamental -56.4; up to Nyquist -56.8)|-58.13|< -50 dB|ok|
+pd:halfsine:dist1.0|note 48, vel 127, 48 kHz, 2.7 s|pitch error cents|0.014|+-3|ok|
+pd:halfsine:dist1.0|note 48, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 19483 Hz; re fundamental -45.2; up to Nyquist -45.0)|-46.47|< -50 dB|bad|PhaseDistortionOscillator::process
+pd:halfsine:dist1.0|note 72, vel 127, 48 kHz, 2.7 s|pitch error cents|-0.003|+-3|ok|
+pd:halfsine:dist1.0|note 72, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 18698 Hz; re fundamental -33.6; up to Nyquist -33.1)|-34.90|< -50 dB|bad|PhaseDistortionOscillator::process
+pd:halfsine:dist1.0|note 96, vel 127, 48 kHz, 2.7 s|pitch error cents|0.001|+-3|ok|
+pd:halfsine:dist1.0|note 96, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 18698 Hz; re fundamental -21.3; up to Nyquist -21.8)|-22.68|< -35 dB|bad|PhaseDistortionOscillator::process
+pd:halfsine:dist1.0|note 108, vel 127, 48 kHz, 2.7 s|pitch error cents|-0.000|+-3|ok|
+pd:halfsine:dist1.0|note 108, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 18698 Hz; re fundamental -14.3; up to Nyquist -16.0)|-16.40|< -35 dB|bad|PhaseDistortionOscillator::process
+pd:halfsine:dist1.0|note 24|RMS level re median of the five notes dB|-0.170|+-3|ok|
+pd:halfsine:dist1.0|note 48|RMS level re median of the five notes dB|-0.009|+-3|ok|
+pd:halfsine:dist1.0|note 72|RMS level re median of the five notes dB|0.000|+-3|ok|
+pd:halfsine:dist1.0|note 96|RMS level re median of the five notes dB|0.000|+-3|ok|
+pd:halfsine:dist1.0|note 108|RMS level re median of the five notes dB|0.000|+-3|ok|
+pd:halfsine:dist1.0|median of the five notes|RMS dBFS|-6.37|none (info)|info|
+pd:ressaw:dist0.5|note 24, vel 127, 48 kHz, 2.7 s|pitch error cents|0.062|+-3|ok|
+pd:ressaw:dist0.5|note 24, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 19941 Hz; re fundamental -68.2; up to Nyquist -66.9)|-68.20|< -50 dB|ok|
+pd:ressaw:dist0.5|note 48, vel 127, 48 kHz, 2.7 s|pitch error cents|0.014|+-3|ok|
+pd:ressaw:dist0.5|note 48, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 19483 Hz; re fundamental -56.7; up to Nyquist -55.2)|-56.69|< -50 dB|ok|
+pd:ressaw:dist0.5|note 72, vel 127, 48 kHz, 2.7 s|pitch error cents|-0.003|+-3|ok|
+pd:ressaw:dist0.5|note 72, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 19221 Hz; re fundamental -44.7; up to Nyquist -42.9)|-44.71|< -50 dB|bad|PhaseDistortionOscillator::process
+pd:ressaw:dist0.5|note 96, vel 127, 48 kHz, 2.7 s|pitch error cents|0.001|+-3|ok|
+pd:ressaw:dist0.5|note 96, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 16605 Hz; re fundamental -31.4; up to Nyquist -28.5)|-31.40|< -35 dB|bad|PhaseDistortionOscillator::process
+pd:ressaw:dist0.5|note 108, vel 127, 48 kHz, 2.7 s|pitch error cents|-0.000|+-3|ok|
+pd:ressaw:dist0.5|note 108, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 18698 Hz; re fundamental -18.5; up to Nyquist -12.7)|-18.47|< -35 dB|bad|PhaseDistortionOscillator::process
+pd:ressaw:dist0.5|note 24|RMS level re median of the five notes dB|-0.318|+-3|ok|
+pd:ressaw:dist0.5|note 48|RMS level re median of the five notes dB|-0.019|+-3|ok|
+pd:ressaw:dist0.5|note 72|RMS level re median of the five notes dB|0.000|+-3|ok|
+pd:ressaw:dist0.5|note 96|RMS level re median of the five notes dB|0.001|+-3|ok|
+pd:ressaw:dist0.5|note 108|RMS level re median of the five notes dB|0.002|+-3|ok|
+pd:ressaw:dist0.5|median of the five notes|RMS dBFS|-11.25|none (info)|info|
+pd:ressaw:dist1.0|note 24, vel 127, 48 kHz, 2.7 s|pitch error cents|0.023|+-3|ok|
+pd:ressaw:dist1.0|note 24, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 19712 Hz; re fundamental -38.2; up to Nyquist -51.9)|-53.29|< -50 dB|suspicious|PhaseDistortionOscillator::process
+pd:ressaw:dist1.0|note 48, vel 127, 48 kHz, 2.7 s|pitch error cents|0.014|+-3|ok|
+pd:ressaw:dist1.0|note 48, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 19483 Hz; re fundamental -26.6; up to Nyquist -40.2)|-41.38|< -50 dB|bad|PhaseDistortionOscillator::process
+pd:ressaw:dist1.0|note 72, vel 127, 48 kHz, 2.7 s|pitch error cents|-0.004|+-3|ok|
+pd:ressaw:dist1.0|note 72, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 17651 Hz; re fundamental -14.2; up to Nyquist -26.6)|-28.45|< -50 dB|bad|PhaseDistortionOscillator::process
+pd:ressaw:dist1.0|note 96, vel 127, 48 kHz, 2.7 s|pitch error cents|0.001|+-3|ok|
+pd:ressaw:dist1.0|note 96, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 14512 Hz; re fundamental 1.6; up to Nyquist -5.7)|-13.00|< -35 dB|bad|PhaseDistortionOscillator::process
+pd:ressaw:dist1.0|note 108, vel 127, 48 kHz, 2.7 s|pitch error cents|-0.000|+-3|ok|
+pd:ressaw:dist1.0|note 108, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 10326 Hz; re fundamental 14.8; up to Nyquist 11.4)|11.37|< -35 dB|bad|PhaseDistortionOscillator::process
+pd:ressaw:dist1.0|note 24|RMS level re median of the five notes dB|0.002|+-3|ok|
+pd:ressaw:dist1.0|note 48|RMS level re median of the five notes dB|-0.004|+-3|ok|
+pd:ressaw:dist1.0|note 72|RMS level re median of the five notes dB|-0.001|+-3|ok|
+pd:ressaw:dist1.0|note 96|RMS level re median of the five notes dB|0.000|+-3|ok|
+pd:ressaw:dist1.0|note 108|RMS level re median of the five notes dB|0.001|+-3|ok|
+pd:ressaw:dist1.0|median of the five notes|RMS dBFS|-14.36|none (info)|info|
+pd:restri:dist0.5|note 24, vel 127, 48 kHz, 2.7 s|pitch error cents|0.062|+-3|ok|
+pd:restri:dist0.5|note 24, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 1119 Hz; re fundamental -68.3; up to Nyquist -68.3)|-68.32|< -50 dB|ok|
+pd:restri:dist0.5|note 48, vel 127, 48 kHz, 2.7 s|pitch error cents|0.014|+-3|ok|
+pd:restri:dist0.5|note 48, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 4477 Hz; re fundamental -69.0; up to Nyquist -69.0)|-68.98|< -50 dB|ok|
+pd:restri:dist0.5|note 72, vel 127, 48 kHz, 2.7 s|pitch error cents|-0.003|+-3|ok|
+pd:restri:dist0.5|note 72, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 18698 Hz; re fundamental -68.5; up to Nyquist -65.4)|-68.46|< -50 dB|ok|
+pd:restri:dist0.5|note 96, vel 127, 48 kHz, 2.7 s|pitch error cents|0.001|+-3|ok|
+pd:restri:dist0.5|note 96, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 18698 Hz; re fundamental -44.6; up to Nyquist -41.2)|-44.58|< -35 dB|ok|
+pd:restri:dist0.5|note 108, vel 127, 48 kHz, 2.7 s|pitch error cents|-0.000|+-3|ok|
+pd:restri:dist0.5|note 108, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 18698 Hz; re fundamental -24.0; up to Nyquist -20.2)|-24.05|< -35 dB|bad|PhaseDistortionOscillator::process
+pd:restri:dist0.5|note 24|RMS level re median of the five notes dB|-0.371|+-3|ok|
+pd:restri:dist0.5|note 48|RMS level re median of the five notes dB|-0.022|+-3|ok|
+pd:restri:dist0.5|note 72|RMS level re median of the five notes dB|0.000|+-3|ok|
+pd:restri:dist0.5|note 96|RMS level re median of the five notes dB|0.001|+-3|ok|
+pd:restri:dist0.5|note 108|RMS level re median of the five notes dB|0.001|+-3|ok|
+pd:restri:dist0.5|median of the five notes|RMS dBFS|-11.98|none (info)|info|
+pd:restri:dist1.0|note 24, vel 127, 48 kHz, 2.7 s|pitch error cents|0.062|+-3|ok|
+pd:restri:dist1.0|note 24, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 5571 Hz; re fundamental -35.2; up to Nyquist -38.1)|-44.17|< -50 dB|bad|PhaseDistortionOscillator::process
+pd:restri:dist1.0|note 48, vel 127, 48 kHz, 2.7 s|pitch error cents|0.014|+-3|ok|
+pd:restri:dist1.0|note 48, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 11141 Hz; re fundamental -30.5; up to Nyquist -39.1)|-39.09|< -50 dB|bad|PhaseDistortionOscillator::process
+pd:restri:dist1.0|note 72, vel 127, 48 kHz, 2.7 s|pitch error cents|-0.003|+-3|ok|
+pd:restri:dist1.0|note 72, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 3436 Hz; re fundamental -29.8; up to Nyquist -37.0)|-37.90|< -50 dB|bad|PhaseDistortionOscillator::process
+pd:restri:dist1.0|note 96, vel 127, 48 kHz, 2.7 s|pitch error cents|0.001|+-3|ok|
+pd:restri:dist1.0|note 96, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 18698 Hz; re fundamental -2.7; up to Nyquist -4.5)|-11.20|< -35 dB|bad|PhaseDistortionOscillator::process
+pd:restri:dist1.0|note 108, vel 127, 48 kHz, 2.7 s|pitch error cents|-0.000|+-3|ok|
+pd:restri:dist1.0|note 108, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 14512 Hz; re fundamental 8.9; up to Nyquist 3.9)|3.95|< -35 dB|bad|PhaseDistortionOscillator::process
+pd:restri:dist1.0|note 24|RMS level re median of the five notes dB|0.014|+-3|ok|
+pd:restri:dist1.0|note 48|RMS level re median of the five notes dB|-0.003|+-3|ok|
+pd:restri:dist1.0|note 72|RMS level re median of the five notes dB|-0.001|+-3|ok|
+pd:restri:dist1.0|note 96|RMS level re median of the five notes dB|0.000|+-3|ok|
+pd:restri:dist1.0|note 108|RMS level re median of the five notes dB|0.000|+-3|ok|
+pd:restri:dist1.0|median of the five notes|RMS dBFS|-26.57|none (info)|info|
+pd:restrap:dist0.5|note 24, vel 127, 48 kHz, 2.7 s|pitch error cents|0.062|+-3|ok|
+pd:restrap:dist0.5|note 24, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 1119 Hz; re fundamental -65.6; up to Nyquist -65.6)|-65.57|< -50 dB|ok|
+pd:restrap:dist0.5|note 48, vel 127, 48 kHz, 2.7 s|pitch error cents|0.014|+-3|ok|
+pd:restrap:dist0.5|note 48, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 4477 Hz; re fundamental -66.2; up to Nyquist -66.2)|-66.22|< -50 dB|ok|
+pd:restrap:dist0.5|note 72, vel 127, 48 kHz, 2.7 s|pitch error cents|-0.003|+-3|ok|
+pd:restrap:dist0.5|note 72, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 18698 Hz; re fundamental -65.1; up to Nyquist -61.9)|-65.12|< -50 dB|ok|
+pd:restrap:dist0.5|note 96, vel 127, 48 kHz, 2.7 s|pitch error cents|0.001|+-3|ok|
+pd:restrap:dist0.5|note 96, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 14512 Hz; re fundamental -42.0; up to Nyquist -38.7)|-42.02|< -35 dB|ok|
+pd:restrap:dist0.5|note 108, vel 127, 48 kHz, 2.7 s|pitch error cents|-0.000|+-3|ok|
+pd:restrap:dist0.5|note 108, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 18698 Hz; re fundamental -18.6; up to Nyquist -15.0)|-18.61|< -35 dB|bad|PhaseDistortionOscillator::process
+pd:restrap:dist0.5|note 24|RMS level re median of the five notes dB|-0.331|+-3|ok|
+pd:restrap:dist0.5|note 48|RMS level re median of the five notes dB|-0.020|+-3|ok|
+pd:restrap:dist0.5|note 72|RMS level re median of the five notes dB|0.000|+-3|ok|
+pd:restrap:dist0.5|note 96|RMS level re median of the five notes dB|0.001|+-3|ok|
+pd:restrap:dist0.5|note 108|RMS level re median of the five notes dB|0.001|+-3|ok|
+pd:restrap:dist0.5|median of the five notes|RMS dBFS|-11.43|none (info)|info|
+pd:restrap:dist1.0|note 24, vel 127, 48 kHz, 2.7 s|pitch error cents|0.062|+-3|ok|
+pd:restrap:dist1.0|note 24, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 5571 Hz; re fundamental -38.0; up to Nyquist -40.9)|-46.91|< -50 dB|bad|PhaseDistortionOscillator::process
+pd:restrap:dist1.0|note 48, vel 127, 48 kHz, 2.7 s|pitch error cents|0.014|+-3|ok|
+pd:restrap:dist1.0|note 48, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 11141 Hz; re fundamental -33.3; up to Nyquist -41.8)|-41.83|< -50 dB|bad|PhaseDistortionOscillator::process
+pd:restrap:dist1.0|note 72, vel 127, 48 kHz, 2.7 s|pitch error cents|-0.003|+-3|ok|
+pd:restrap:dist1.0|note 72, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 19744 Hz; re fundamental -31.0; up to Nyquist -37.0)|-39.05|< -50 dB|bad|PhaseDistortionOscillator::process
+pd:restrap:dist1.0|note 96, vel 127, 48 kHz, 2.7 s|pitch error cents|0.001|+-3|ok|
+pd:restrap:dist1.0|note 96, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 18698 Hz; re fundamental -2.8; up to Nyquist -4.5)|-11.20|< -35 dB|bad|PhaseDistortionOscillator::process
+pd:restrap:dist1.0|note 108, vel 127, 48 kHz, 2.7 s|pitch error cents|-0.000|+-3|ok|
+pd:restrap:dist1.0|note 108, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 14512 Hz; re fundamental 8.8; up to Nyquist 3.9)|3.94|< -35 dB|bad|PhaseDistortionOscillator::process
+pd:restrap:dist1.0|note 24|RMS level re median of the five notes dB|0.014|+-3|ok|
+pd:restrap:dist1.0|note 48|RMS level re median of the five notes dB|-0.003|+-3|ok|
+pd:restrap:dist1.0|note 72|RMS level re median of the five notes dB|-0.001|+-3|ok|
+pd:restrap:dist1.0|note 96|RMS level re median of the five notes dB|0.000|+-3|ok|
+pd:restrap:dist1.0|note 108|RMS level re median of the five notes dB|0.000|+-3|ok|
+pd:restrap:dist1.0|median of the five notes|RMS dBFS|-20.55|none (info)|info|

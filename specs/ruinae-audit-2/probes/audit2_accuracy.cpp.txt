@@ -1,0 +1,1634 @@
+// Accuracy probe of the second Ruinae audit (audit2_accuracy). Hidden cases, no assertions on the sound:
+// every row goes to $AUDIT2_OUT/<case>.csv, only suspicious and bad rows are printed.
+
+#include "../audit_rig.h"
+
+#include "reverb_metrics.h"
+
+#include <krate/dsp/core/rate_reference.h>
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <cstdio>
+#include <cstdlib>
+#include <map>
+#include <numeric>
+#include <random>
+#include <string>
+#include <utility>
+
+using namespace RuinaeAuditRig;
+using namespace Ruinae;
+
+namespace {
+
+using Cfg = std::function<void(Rig&)>;
+using Vec = std::vector<float>;
+using Cx = std::complex<double>;
+
+std::string fs(const char* fmt, double a = 0, double b = 0, double c = 0, double d = 0) {
+    char buf[256];
+    std::snprintf(buf, sizeof buf, fmt, a, b, c, d);
+    return buf;
+}
+double db(double lin) { return lin > 1e-12 ? 20.0 * std::log10(lin) : -240.0; }
+double db10(double p) { return p > 1e-24 ? 10.0 * std::log10(p) : -240.0; }
+
+struct Rec {
+    explicit Rec(const std::string& file) {
+        const char* dir = std::getenv("AUDIT2_OUT");
+        f = std::fopen((std::string(dir ? dir : ".") + "/" + file + ".csv").c_str(), "w");
+        REQUIRE(f != nullptr);
+    }
+    ~Rec() { std::fclose(f); }
+    Rec(const Rec&) = delete;
+    Rec& operator=(const Rec&) = delete;
+    void raw(const std::string& name, const std::string& setup, const std::string& metric, const std::string& value,
+             const std::string& bar, const char* verdict, const char* suspect) {
+        const bool isOk = std::string(verdict) == "ok" || std::string(verdict) == "info";
+        std::fprintf(f, "%s|%s|%s|%s|%s|%s|%s\n", name.c_str(), setup.c_str(), metric.c_str(), value.c_str(),
+                     bar.c_str(), verdict, isOk ? "" : suspect);
+        if (!isOk)
+            std::printf("ROW %s | %s | %s = %s | %s | %s | %s\n", name.c_str(), setup.c_str(), metric.c_str(),
+                        value.c_str(), bar.c_str(), verdict, suspect);
+    }
+    // |v| against a symmetric bad bar; suspicious = half of it
+    void dev(const std::string& n, const std::string& s, const std::string& m, double v, double bad,
+             const char* suspect) {
+        const double a = std::fabs(v);
+        raw(n, s, m, fs("%.3f", v), fs("+-%.3g", bad), a > bad || v != v ? "bad" : a > bad / 2 ? "suspicious" : "ok",
+            suspect);
+    }
+    // v must stay below the bar (dB quantities: suspicious 6 dB = half the amplitude below it)
+    void below(const std::string& n, const std::string& s, const std::string& m, double v, double bad,
+               const char* suspect) {
+        raw(n, s, m, fs("%.2f", v), fs("< %.3g dB", bad), v > bad ? "bad" : v > bad - 6.0 ? "suspicious" : "ok",
+            suspect);
+    }
+    void info(const std::string& n, const std::string& s, const std::string& m, double v) {
+        raw(n, s, m, fs("%.4g", v), "none (info)", "info", "");
+    }
+    std::FILE* f;
+};
+
+// --------------------------------------------------------------------------- rendering
+
+double cutNorm(double hz) { return std::log(hz / 20.0) / std::log(1000.0); }
+double qNorm(double q) { return (q - 0.1) / 29.9; }
+
+/// basePatch with the limiter off and a flat filter (SVF Peak at 0 dB).
+void flatPatch(Rig& r, double wave = 0.25) {
+    basePatch(r, wave);
+    r.param(kSoftLimitId, 0.0);
+    r.param(kFilterTypeId, 8.0 / 12.0);
+    r.param(kFilterSvfGainId, 0.5);
+    r.param(kFilterCutoffId, 0.5);
+    r.param(kAmpEnvVelocityAmountId, 0.0);
+}
+
+struct Out {
+    Vec L, R;
+};
+Out renderStereo(const Cfg& cfg, int note, double sr, double settle, size_t n) {
+    Rig r(sr);
+    flatPatch(r);
+    cfg(r);
+    r.noteOn(note, 1.0f, 0);
+    r.render(r.at(settle) + static_cast<int64_t>(n));
+    Out o;
+    o.L.assign(r.L.end() - static_cast<long>(n), r.L.end());
+    o.R.assign(r.R.end() - static_cast<long>(n), r.R.end());
+    return o;
+}
+Vec steady(const Cfg& cfg, int note, double sr = 48000.0, double settle = 0.4, size_t n = 131072) {
+    return renderStereo(cfg, note, sr, settle, n).L;
+}
+
+double rms(const Vec& x, size_t a = 0, size_t b = SIZE_MAX) {
+    b = std::min(b, x.size());
+    double s = 0;
+    for (size_t i = a; i < b; ++i) s += static_cast<double>(x[i]) * x[i];
+    return b > a ? std::sqrt(s / static_cast<double>(b - a)) : 0.0;
+}
+
+// --------------------------------------------------------------------------- spectra
+
+size_t pow2Below(size_t n) {
+    size_t p = 1;
+    while (p * 2 <= n) p *= 2;
+    return p;
+}
+
+/// Frequency of the strongest component between lo and hi (Blackman-Harris, parabola on dB).
+double peakFreq(const Vec& x, double sr, double lo, double hi) {
+    const size_t n = pow2Below(x.size());
+    const auto p = powerSpectrum(x.data() + (x.size() - n), n);
+    const double bin = sr / static_cast<double>(n);
+    size_t best = std::max<size_t>(1, static_cast<size_t>(lo / bin));
+    for (size_t k = best; k < std::min(p.size() - 1, static_cast<size_t>(hi / bin) + 1); ++k)
+        if (p[k] > p[best]) best = k;
+    const double a = db10(p[best - 1]), b = db10(p[best]), c = db10(p[best + 1]);
+    const double den = a - 2 * b + c;
+    return (static_cast<double>(best) + (den != 0 ? 0.5 * (a - c) / den : 0.0)) * bin;
+}
+double cents(double f, double ref) { return f > 0 && ref > 0 ? 1200.0 * std::log2(f / ref) : 99999.0; }
+
+struct Lines {
+    double worstVsFund = 0, worstVsPeak = 0, worstHz = 0, fundDb = 0;
+};
+/// Worst component off the harmonic grid of f0 (25 Hz .. Nyquist).
+Lines offGrid(const Vec& x, double sr, double f0, double fMax = 1e9) {
+    const size_t n = pow2Below(x.size());
+    const auto p = powerSpectrum(x.data() + (x.size() - n), n);
+    const double bin = sr / static_cast<double>(n);
+    std::vector<char> harm(p.size(), 0);
+    double fund = 0, peak = 0, worst = 0;
+    Lines r;
+    for (int h = 0; h * f0 < sr / 2; ++h) {
+        const long c = std::lround(h * f0 / bin);
+        for (long k = c - 7; k <= c + 7; ++k)
+            if (k >= 0 && k < static_cast<long>(p.size())) {
+                harm[static_cast<size_t>(k)] = 1;
+                if (h == 1) fund = std::max(fund, p[static_cast<size_t>(k)]);
+                if (h >= 1) peak = std::max(peak, p[static_cast<size_t>(k)]);
+            }
+    }
+    for (size_t k = static_cast<size_t>(25.0 / bin); k < p.size() && k * bin < fMax; ++k)
+        if (!harm[k] && p[k] > worst) {
+            worst = p[k];
+            r.worstHz = k * bin;
+        }
+    r.worstVsFund = db10(worst) - db10(fund);
+    r.worstVsPeak = db10(worst) - db10(peak);
+    r.fundDb = db10(fund);
+    return r;
+}
+
+/// Hann amplitude of the component at f.
+double ampAt(const Vec& x, double sr, double f) {
+    const size_t n = std::min<size_t>(x.size(), 65536);
+    return goertzelMag(x.data() + (x.size() - n), n, f, sr) * 4.0 / static_cast<double>(n);
+}
+
+/// Harmonics 1..16 of one period of a function of phase [0,1).
+std::vector<double> periodHarmonics(const std::function<double(double)>& w) {
+    constexpr int K = 1 << 17;
+    std::vector<double> y(K);
+    for (int i = 0; i < K; ++i) y[static_cast<size_t>(i)] = w((i + 0.5) / K);
+    std::vector<double> h(17, 0.0);
+    for (int n = 1; n <= 16; ++n) {
+        Cx s = 0;
+        for (int i = 0; i < K; ++i) s += y[static_cast<size_t>(i)] * std::polar(1.0, -2 * kPi * n * (i + 0.5) / K);
+        h[static_cast<size_t>(n)] = std::abs(s) * 2.0 / K;
+    }
+    return h;
+}
+
+/// Largest deviation (dB, relative to the fundamental) of harmonics 2..16 below 10 kHz.
+std::pair<double, int> harmDev(const Vec& x, double sr, double f0, const std::vector<double>& ideal) {
+    const auto ref = static_cast<int>(std::max_element(ideal.begin(), ideal.end()) - ideal.begin());
+    const double a1 = ampAt(x, sr, ref * f0);
+    double worst = 0;
+    int wh = 0;
+    for (int n = 1; n <= 16 && n * f0 < 10000.0; ++n) {
+        const double rel = db(ideal[static_cast<size_t>(n)] / ideal[static_cast<size_t>(ref)]);
+        if (rel < -45.0) continue;
+        const double d = db(ampAt(x, sr, n * f0) / a1) - rel;
+        if (std::fabs(d) > std::fabs(worst)) {
+            worst = d;
+            wh = n;
+        }
+    }
+    return {worst, wh};
+}
+
+/// Strongest harmonic that the ideal spectrum does not have, dB re the strongest one (-240: none to check).
+std::pair<double, int> absentHarm(const Vec& x, double sr, double f0, const std::vector<double>& ideal) {
+    const auto ref = static_cast<int>(std::max_element(ideal.begin(), ideal.end()) - ideal.begin());
+    std::pair<double, int> r{-240.0, 0};
+    for (int n = 1; n <= 16 && n * f0 < 10000.0; ++n)
+        if (ideal[static_cast<size_t>(n)] < 1e-3 * ideal[static_cast<size_t>(ref)]) {
+            const double v = db(ampAt(x, sr, n * f0) / ampAt(x, sr, ref * f0));
+            if (v > r.first) r = {v, n};
+        }
+    return r;
+}
+
+// --------------------------------------------------------------------------- transfer functions
+
+struct Resp {
+    std::vector<Cx> h;
+    std::vector<double> mag;  // dB, sqrt(Syy/Sxx)
+    double bin = 1;
+    double at(double f) const {
+        const double k = std::clamp(f / bin, 0.0, static_cast<double>(mag.size() - 2));
+        const auto i = static_cast<size_t>(k);
+        return mag[i] + (k - static_cast<double>(i)) * (mag[i + 1] - mag[i]);
+    }
+    double phase(double f) const { return std::arg(h[static_cast<size_t>(std::lround(f / bin))]); }
+    double peak(double lo, double hi, double* level = nullptr, bool minimum = false) const {
+        const double s = minimum ? -1 : 1;
+        auto best = static_cast<size_t>(std::max(1.0, std::ceil(lo / bin)));
+        for (size_t k = best; k < mag.size() - 1 && k * bin <= hi; ++k)
+            if (s * mag[k] > s * mag[best]) best = k;
+        const double a = mag[best - 1], b = mag[best], c = mag[best + 1], den = a - 2 * b + c;
+        const double off = den != 0 ? std::clamp(0.5 * (a - c) / den, -0.5, 0.5) : 0.0;
+        if (level) *level = b - 0.25 * (a - c) * off;
+        return (static_cast<double>(best) + off) * bin;
+    }
+    /// The crossing of level nearest to fc (in octaves) within [lo, hi]; 0 if none.
+    double crossing(double level, double fc, double lo, double hi) const {
+        double best = 0, dist = 1e9;
+        for (auto k = static_cast<size_t>(std::max(1.0, lo / bin)); k + 1 < mag.size() && (k + 1) * bin <= hi; ++k)
+            if ((mag[k] - level) * (mag[k + 1] - level) <= 0 && mag[k] != mag[k + 1]) {
+                const double f = (static_cast<double>(k) + (level - mag[k]) / (mag[k + 1] - mag[k])) * bin;
+                const double d = std::fabs(std::log2(f / fc));
+                if (d < dist) {
+                    dist = d;
+                    best = f;
+                }
+            }
+        return best;
+    }
+};
+Resp response(const Vec& x, const Vec& y, double sr, size_t n = 65536) {
+    std::vector<double> sxx(n / 2 + 1, 0.0), syy(n / 2 + 1, 0.0);
+    std::vector<Cx> sxy(n / 2 + 1);
+    std::vector<Cx> a(n);
+    for (size_t s = 0; s + n <= std::min(x.size(), y.size()); s += n / 2) {
+        for (size_t i = 0; i < n; ++i) {
+            const double w = 0.5 - 0.5 * std::cos(2 * kPi * i / static_cast<double>(n));
+            a[i] = Cx(x[s + i] * w, y[s + i] * w);  // two real transforms in one
+        }
+        fft(a);
+        for (size_t k = 0; k <= n / 2; ++k) {
+            const Cx p = a[k], q = std::conj(a[(n - k) % n]);
+            const Cx X = 0.5 * (p + q), Y = Cx(0, -0.5) * (p - q);
+            sxx[k] += std::norm(X);
+            syy[k] += std::norm(Y);
+            sxy[k] += Y * std::conj(X);
+        }
+    }
+    Resp r;
+    r.bin = sr / static_cast<double>(n);
+    r.h.resize(n / 2 + 1);
+    r.mag.resize(n / 2 + 1);
+    for (size_t k = 0; k <= n / 2; ++k) {
+        r.h[k] = sxy[k] / (sxx[k] + 1e-30);
+        r.mag[k] = db10(syy[k] / (sxx[k] + 1e-30));
+    }
+    return r;
+}
+
+Cfg noiseOsc(double level = 1.0) {
+    return [level](Rig& r) {
+        r.param(kOscATypeId, 1.0);
+        r.param(kOscANoiseColorId, 0.0);
+        r.param(kOscALevelId, level);
+    };
+}
+constexpr size_t kNoiseLen = 65536 * 4;
+
+/// Response of cfg on the noise oscillator against the flat patch.
+Resp noiseResponse(const Cfg& cfg, double sr = 48000.0, int note = 60, double level = 1.0, size_t n = 65536) {
+    static std::map<std::tuple<double, int, double>, Vec> refs;
+    auto& ref = refs[{sr, note, level}];
+    if (ref.empty()) ref = steady(noiseOsc(level), note, sr, 0.5, kNoiseLen);
+    const Vec y = steady([&](Rig& r) { noiseOsc(level)(r); cfg(r); }, note, sr, 0.5, kNoiseLen);
+    return response(ref, y, sr, n);
+}
+
+// --------------------------------------------------------------------------- alignment
+
+/// Lag of y behind x (0..maxLag) by FFT cross-correlation.
+size_t bestLag(const Vec& x, const Vec& y, size_t maxLag) {
+    const size_t n = pow2Below(x.size());
+    std::vector<Cx> a(2 * n), b(2 * n);
+    for (size_t i = 0; i + maxLag < n; ++i) a[i] = x[i];
+    for (size_t i = 0; i < n; ++i) b[i] = y[i];
+    fft(a);
+    fft(b);
+    for (size_t i = 0; i < 2 * n; ++i) a[i] = std::conj(b[i] * std::conj(a[i]));
+    fft(a);
+    size_t best = 0;
+    for (size_t l = 0; l <= maxLag; ++l)
+        if (a[l].real() > a[best].real()) best = l;
+    return best;
+}
+struct Resid {
+    size_t lag = 0;
+    double residDb = 0, gainFitDb = 0, gainDb = 0;
+};
+Resid residual(const Vec& x, const Vec& y, size_t maxLag = 20000) {
+    Resid r;
+    r.lag = bestLag(x, y, maxLag);
+    double xx = 0, xy = 0, yy = 0, d = 0;
+    for (size_t i = 0; i + r.lag < y.size(); ++i) {
+        const double a = x[i], b = y[i + r.lag];
+        xx += a * a;
+        xy += a * b;
+        yy += b * b;
+        d += (b - a) * (b - a);
+    }
+    r.residDb = db10(d / xx);
+    r.gainFitDb = db10(std::max(yy - xy * xy / xx, 0.0) / yy);
+    r.gainDb = db10(yy / xx);
+    return r;
+}
+
+// --------------------------------------------------------------------------- phase demodulation
+
+/// Phase (radians, unwrapped) of y relative to x at f, every 8 samples.
+std::vector<double> relPhase(const Vec& x, const Vec& y, double f, double sr) {
+    const auto p = static_cast<size_t>(std::lround(sr / f));
+    auto demod = [&](const Vec& v) {
+        std::vector<Cx> z(v.size());
+        for (size_t i = 0; i < v.size(); ++i) z[i] = static_cast<double>(v[i]) * std::polar(1.0, -2 * kPi * f / sr * static_cast<double>(i));
+        for (int pass = 0; pass < 2; ++pass) {
+            std::vector<Cx> o(z.size());
+            Cx s = 0;
+            for (size_t i = 0; i < z.size(); ++i) {
+                s += z[i];
+                if (i >= p) s -= z[i - p];
+                o[i] = s / static_cast<double>(p);
+            }
+            z.swap(o);
+        }
+        return z;
+    };
+    const auto a = demod(x), b = demod(y);
+    std::vector<double> ph;
+    for (size_t i = 2 * p; i < a.size(); i += 8) {
+        double v = std::arg(b[i] * std::conj(a[i]));
+        if (!ph.empty()) v += 2 * kPi * std::round((ph.back() - v) / (2 * kPi));
+        ph.push_back(v);
+    }
+    return ph;
+}
+/// Rate (Hz) from upward crossings of the mid value; dt = seconds per entry.
+double cycleRate(const std::vector<double>& v, double dt) {
+    const auto [mn, mx] = std::minmax_element(v.begin(), v.end());
+    const double mid = 0.5 * (*mn + *mx), hy = 0.2 * (*mx - *mn);
+    if (!(hy > 0)) return 0;
+    bool armed = false;
+    double first = -1, last = -1;
+    int n = 0;
+    for (size_t i = 1; i < v.size(); ++i) {
+        if (v[i] < mid - hy) armed = true;
+        if (armed && v[i - 1] < mid && v[i] >= mid) {
+            const double t = (static_cast<double>(i) - 1 + (mid - v[i - 1]) / (v[i] - v[i - 1])) * dt;
+            if (first < 0) first = t; else ++n;
+            last = t;
+            armed = false;
+        }
+    }
+    return n > 0 ? n / (last - first) : 0;
+}
+
+// --------------------------------------------------------------------------- reverb decay
+
+std::vector<double> bandEnergy(const Vec& l, const Vec& r, double sr, double centre, size_t hop, size_t from) {
+    auto fl = Krate::DSP::TestUtils::makeOctaveBand(sr, centre), fr = fl;
+    std::vector<double> e;
+    double s = 0;
+    for (size_t i = 0; i < l.size(); ++i) {
+        const double a = fl.process(l[i]), b = fr.process(r[i]);
+        if (i < from) continue;
+        s += a * a + b * b;
+        if ((i - from) % hop == hop - 1) {
+            e.push_back(s);
+            s = 0;
+        }
+    }
+    return e;
+}
+/// T60 from the Schroeder integral, fitted over -5 .. -35 dB.
+double t60Of(const std::vector<double>& e, double hopSec) {
+    std::vector<double> edc(e.size());
+    double acc = 0;
+    for (size_t i = e.size(); i-- > 0;) edc[i] = acc += e[i];
+    double sx = 0, sy = 0, sxx = 0, sxy = 0, c = 0;
+    for (size_t i = 0; i < e.size(); ++i) {
+        const double y = db10(edc[i] / edc[0]);
+        if (y > -5 || y < -35) continue;
+        const double x = static_cast<double>(i) * hopSec;
+        sx += x; sy += y; sxx += x * x; sxy += x * y; c += 1;
+    }
+    if (c < 3) return 0;
+    return -60.0 * (c * sxx - sx * sx) / (c * sxy - sx * sy);
+}
+
+}  // namespace
+
+// ============================================================================ harness self-check
+
+TEST_CASE("Audit2 acc 0 harness", "[.][audit-probe2]") {
+    Rec rec("0_harness");
+    const double sr = 48000;
+    const char* H = "the probe itself";
+    // a band-limited saw (amplitudes 1/n) at note 72 with a -60 dBc component off the grid
+    const double f0 = noteHz(72);
+    Vec x(131072);
+    for (size_t i = 0; i < x.size(); ++i) {
+        double s = 0;
+        for (int n = 1; n * f0 < 20000; ++n) s += std::sin(2 * kPi * n * f0 * static_cast<double>(i) / sr + n) / n;
+        x[i] = static_cast<float>(0.3 * (s + 1e-3 * std::sin(2 * kPi * 3333.3 * static_cast<double>(i) / sr)));
+    }
+    const auto saw = periodHarmonics([](double p) { return 2 * p - 1; });
+    const auto hd = harmDev(x, sr, f0, saw);
+    rec.dev("harness:saw", "ideal 1/n saw C5", "harmonic deviation dB", hd.first, 0.1, H);
+    rec.dev("harness:saw", "ideal 1/n saw C5", "peakFreq error cents", cents(peakFreq(x, sr, f0 * .9, f0 * 1.1), f0), 0.1, H);
+    rec.dev("harness:alias", "-60 dBc injected at 3333.3 Hz", "offGrid reading + 60 dB", offGrid(x, sr, f0).worstVsFund + 60, 1.0, H);
+    // the plugin's sine
+    const Vec s = steady([](Rig& r) { r.param(kOscAWaveformId, 0.0); }, 69);
+    rec.dev("harness:sine", "PolyBLEP sine A4", "pitch cents", cents(peakFreq(s, sr, 400, 480), 440), 0.1, H);
+    rec.below("harness:sine", "PolyBLEP sine A4", "worst off-grid dBc", offGrid(s, sr, 440).worstVsFund, -85, H);
+    // the noise oscillator is the same in two renders; a flat reference; a known filter: shelf gain 0 dB = flat
+    const auto flat = noiseResponse([](Rig&) {});
+    rec.dev("harness:noise", "flat patch against itself", "response at 1 kHz dB", flat.at(1000), 0.001, H);
+    const auto clean = noiseResponse([](Rig& r) { r.param(kFilterTypeId, 9.0 / 12); });
+    rec.dev("harness:noise", "low shelf 0 dB against peak 0 dB", "response at 10 kHz dB", clean.at(10000), 0.01, H);
+    // one-pole known answer through response(): 1 kHz analytic
+    Vec n1(kNoiseLen), n2(kNoiseLen);
+    std::mt19937 g(1);
+    std::uniform_real_distribution<float> u(-0.5f, 0.5f);
+    const double a = std::exp(-2 * kPi * 1000 / sr);
+    double y = 0;
+    for (size_t i = 0; i < n1.size(); ++i) {
+        n1[i] = u(g);
+        y = (1 - a) * n1[i] + a * y;
+        n2[i] = static_cast<float>(y);
+    }
+    const double exact = 20 * std::log10((1 - a) / std::abs(1.0 - a * std::polar(1.0, -2 * kPi * 3000 / sr)));
+    rec.dev("harness:response", "one-pole 1 kHz", "gain at 3 kHz minus analytic dB", response(n1, n2, sr).at(3000) - exact, 0.1, H);
+    // noise decaying with T60 = 2 s
+    Vec d(static_cast<size_t>(4 * sr));
+    for (size_t i = 0; i < d.size(); ++i) d[i] = u(g) * static_cast<float>(std::pow(10.0, -3.0 * static_cast<double>(i) / sr / 2.0));
+    for (double b : {125.0, 1000.0, 8000.0})
+        rec.dev("harness:t60", fs("noise with T60 2 s, band %.0f Hz", b), "T60 error %", (t60Of(bandEnergy(d, d, sr, b, 96, 0), 0.002) / 2 - 1) * 100, 10, H);
+    // a 200 Hz sine with a delay of 3 +- 1 ms at 0.7 Hz
+    Vec s1(480000), s2(480000);
+    for (size_t i = 0; i < s1.size(); ++i) {
+        const double t = static_cast<double>(i) / sr;
+        s1[i] = static_cast<float>(std::sin(2 * kPi * 200 * t));
+        s2[i] = static_cast<float>(std::sin(2 * kPi * 200 * (t - 0.003 - 0.001 * std::sin(2 * kPi * 0.7 * t))));
+    }
+    const auto ph = relPhase(s1, s2, 200, sr);
+    const auto [mn, mx] = std::minmax_element(ph.begin(), ph.end());
+    rec.dev("harness:phase", "sine delay 3+-1 ms at 0.7 Hz", "swing error %", ((*mx - *mn) / (2 * kPi * 200) * 1000 / 2 - 1) * 100, 1, H);
+    rec.dev("harness:phase", "sine delay 3+-1 ms at 0.7 Hz", "rate error %", (cycleRate(ph, 8 / sr) / 0.7 - 1) * 100, 0.5, H);
+    // alignment: a 777-sample lag at -1 dB
+    Vec l2(n1.size(), 0.0f);
+    for (size_t i = 777; i < n1.size(); ++i) l2[i] = n1[i - 777] * 0.891251f;
+    const auto rs = residual(n1, l2);
+    rec.dev("harness:align", "lag 777, gain -1 dB", "lag error", static_cast<double>(rs.lag) - 777, 0.5, H);
+    rec.dev("harness:align", "lag 777, gain -1 dB", "gain error dB", rs.gainDb + 1, 0.05, H);
+}
+
+// ============================================================================ A. sources
+
+namespace {
+const int kNotes[5] = {24, 48, 72, 96, 108};
+
+struct Src {
+    std::string name;
+    Cfg cfg;
+    std::vector<double> ideal;  // empty: none
+    double grid = 1.0;          // harmonic grid as a fraction of the note
+    bool levelRow = true;
+};
+
+void sourceRows(Rec& rec, const Src& s, const char* pitchFn, const char* harmFn, const char* aliasFn) {
+    std::vector<double> lev;
+    for (int note : kNotes) {
+        const double f0 = noteHz(note);
+        const Vec x = steady(s.cfg, note);
+        const std::string set = fs("note %.0f, vel 127, 48 kHz, 2.7 s", note);
+        const double c = cents(peakFreq(x, 48000, f0 * 0.97, f0 * 1.03), f0);
+        const auto al = offGrid(x, 48000, f0 * s.grid, 20000), full = offGrid(x, 48000, f0 * s.grid);
+        // A tone whose fundamental is not its strongest partial is graded against the strongest.
+        if (al.worstVsPeak - al.worstVsFund > -40)
+            rec.dev(s.name, set, "pitch error cents", c, 3, pitchFn);
+        if (!s.ideal.empty()) {
+            const auto h = harmDev(x, 48000, f0, s.ideal);
+            rec.dev(s.name, set, fs("worst harmonic 2-16 below 10 kHz against ideal dB (H%.0f)", h.second), h.first, 2, harmFn);
+            const auto ab = absentHarm(x, 48000, f0, s.ideal);
+            if (ab.second) rec.below(s.name, set, fs("strongest harmonic the ideal wave lacks, dB re strongest (H%.0f)", ab.second), ab.first, -40, harmFn);
+        }
+        rec.below(s.name, set, fs("worst alias below 20 kHz, dB re strongest partial (at %.0f Hz; re fundamental %.1f; up to Nyquist %.1f)", al.worstHz, al.worstVsFund, full.worstVsPeak),
+                  al.worstVsPeak, note < 84 ? -50 : -35, aliasFn);
+        lev.push_back(db(rms(x)));
+    }
+    auto sorted = lev;
+    std::sort(sorted.begin(), sorted.end());
+    for (size_t i = 0; i < lev.size(); ++i)
+        if (!s.levelRow) rec.info(s.name, fs("note %.0f", kNotes[i]), "RMS level re median of the five notes dB (harmonics fall on or between the formants)", lev[i] - sorted[2]);
+        else rec.dev(s.name, fs("note %.0f", kNotes[i]), "RMS level re median of the five notes dB", lev[i] - sorted[2], 3, harmFn);
+    rec.info(s.name, "median of the five notes", "RMS dBFS", sorted[2]);
+}
+
+std::vector<double> pulseIdeal(double w) { return periodHarmonics([w](double p) { return p < w ? 1.0 : -1.0; }); }
+std::vector<double> waveIdeal(int w) {
+    switch (w) {
+        case 1: return periodHarmonics([](double p) { return 2 * p - 1; });
+        case 4: return periodHarmonics([](double p) { return p < 0.5 ? 4 * p - 1 : 3 - 4 * p; });
+        default: return pulseIdeal(0.5);
+    }
+}
+}  // namespace
+
+static void blepWave(int type, const char* label, const char* fn) {
+    Rec rec(std::string("A_") + label);
+    struct W { const char* n; int w; double pw; };
+    for (const W& w : {W{"saw", 1, .5}, W{"square", 2, .5}, W{"pulse10", 3, .1}, W{"pulse50", 3, .5}, W{"triangle", 4, .5}}) {
+        if (type == 1 && w.w != 1) continue;  // one table, a sawtooth (MANUAL.md)
+        Src s{std::string(label) + ":" + w.n,
+              [=](Rig& r) {
+                  r.param(kOscATypeId, type / 9.0);
+                  r.param(kOscAWaveformId, w.w / 4.0);
+                  r.param(kOscAPulseWidthId, (w.pw - 0.01) / 0.98);
+              },
+              w.w == 3 ? pulseIdeal(w.pw) : waveIdeal(w.w)};
+        sourceRows(rec, s, fn, fn, fn);
+    }
+}
+TEST_CASE("Audit2 acc A polyblep", "[.][audit-probe2]") { blepWave(0, "polyblep", "PolyBlepOscillator::process"); }
+TEST_CASE("Audit2 acc A wavetable", "[.][audit-probe2]") { blepWave(1, "wavetable", "RuinaeVoice::prepare (only generateMipmappedSaw) / OscillatorAdapter Waveform case"); }
+
+static void pdCase(int from, int to, const char* file) {
+    Rec rec(file);
+    const char* names[8] = {"saw", "square", "pulse", "doublesine", "halfsine", "ressaw", "restri", "restrap"};
+    for (int w = from; w < to; ++w)
+        for (double d : {0.5, 1.0}) {
+            Src s{std::string("pd:") + names[w] + fs(":dist%.1f", d),
+                  [=](Rig& r) {
+                      r.param(kOscATypeId, 2 / 9.0);
+                      r.param(kOscAPDWaveformId, w / 7.0);
+                      r.param(kOscAPDDistortionId, d);
+                  },
+                  {}};
+            const char* fn = "PhaseDistortionOscillator::process";
+            sourceRows(rec, s, fn, fn, fn);
+        }
+}
+TEST_CASE("Audit2 acc A pd 1", "[.][audit-probe2]") { pdCase(0, 4, "A_pd1"); }
+TEST_CASE("Audit2 acc A pd 2", "[.][audit-probe2]") { pdCase(4, 8, "A_pd2"); }
+
+static void syncCase(int mode, const char* file) {
+    Rec rec(file);
+    const char* names[3] = {"hard", "reverse", "phaseadvance"};
+    for (double ratio : {1.5, 2.0, 3.7}) {
+        Src s{std::string("sync:") + names[mode] + fs(":ratio%.1f", ratio),
+              [=](Rig& r) {
+                  r.param(kOscATypeId, 3 / 9.0);
+                  r.param(kOscASyncModeId, mode / 2.0);
+                  r.param(kOscASyncRatioId, (ratio - 1) / 7);
+                  r.param(kOscASyncWaveformId, 0.25);
+                  r.param(kOscASyncAmountId, 1.0);
+              },
+              {}};
+        if (mode == 0) s.ideal = periodHarmonics([=](double p) { const double q = ratio * p; return 2 * (q - std::floor(q)) - 1; });
+        if (mode == 1) s.grid = 0.5;  // the direction flips at every master wrap: period 2 T
+        const char* fn = "SyncOscillator::process";
+        sourceRows(rec, s, fn, fn, fn);
+        if (mode == 1) {
+            const Vec x = steady(s.cfg, 60);
+            const double f = noteHz(60);
+            rec.info(s.name, "note 60", "level at half the note frequency re fundamental dB", db(ampAt(x, 48000, f / 2) / ampAt(x, 48000, f)));
+        }
+    }
+}
+TEST_CASE("Audit2 acc A sync hard", "[.][audit-probe2]") { syncCase(0, "A_sync0"); }
+TEST_CASE("Audit2 acc A sync reverse", "[.][audit-probe2]") { syncCase(1, "A_sync1"); }
+TEST_CASE("Audit2 acc A sync advance", "[.][audit-probe2]") { syncCase(2, "A_sync2"); }
+
+TEST_CASE("Audit2 acc A additive formant", "[.][audit-probe2]") {
+    Rec rec("A_additive_formant");
+    struct P { int n; double tilt; };
+    for (const P& p : {P{16, 0}, P{16, -6}, P{128, -6}, P{128, -12}}) {
+        Src s{fs("additive:%.0f partials:tilt%.0f", p.n, p.tilt),
+              [=](Rig& r) {
+                  r.param(kOscATypeId, 4 / 9.0);
+                  r.param(kOscAAdditivePartialsId, (p.n - 1) / 127.0);
+                  r.param(kOscAAdditiveTiltId, (p.tilt + 24) / 48);
+                  r.param(kOscAAdditiveInharmId, 0.0);
+              },
+              {}};
+        s.ideal.assign(17, 0.0);
+        for (int n = 1; n <= 16; ++n) s.ideal[static_cast<size_t>(n)] = std::pow(10.0, p.tilt * std::log2(n) / 20);
+        sourceRows(rec, s, "AdditiveOscillator (bin frequency)", "AdditiveOscillator spectrum build", "AdditiveOscillator overlap-add");
+    }
+    for (int v = 0; v < 5; ++v) {
+        const char* vn[5] = {"A", "E", "I", "O", "U"};
+        Src s{std::string("formant:") + vn[v],
+              [=](Rig& r) {
+                  r.param(kOscATypeId, 7 / 9.0);
+                  r.param(kOscAFormantVowelId, v / 4.0);
+                  r.param(kOscAFormantMorphId, 0.0);
+              },
+              {}};
+        s.levelRow = false;
+        const char* fn = "FormantOscillator::process (FOF grains)";
+        sourceRows(rec, s, fn, fn, fn);
+    }
+}
+
+TEST_CASE("Audit2 acc A distortions", "[.][audit-probe2]") {
+    Rec rec("A_distortions");
+    struct D { std::string n; int type; std::vector<std::pair<Steinberg::Vst::ParamID, double>> p; const char* fn; };
+    std::vector<D> ds;
+    for (int k = 0; k < 3; ++k) ds.push_back({fs("fold:type%.0f", k), 4, {{kDistortionFoldTypeId, k / 2.0}}, "WavefolderProcessor in RuinaeVoice::processActiveDistortionBlock (no oversampling)"});
+    for (int k = 0; k < 2; ++k) ds.push_back({fs("tape:model%.0f", k), 5, {{kDistortionTapeModelId, double(k)}}, "TapeSaturator::process (no oversampling)"});
+    const char* cw[4] = {"sine", "triangle", "saw", "square"};
+    for (int k = 0; k < 4; ++k)
+        ds.push_back({std::string("ring:") + cw[k] + ":track ratio 2", 6,
+                      {{kDistortionRingFreqModeId, 1.0}, {kDistortionRingRatioId, 1.75 / 15.75}, {kDistortionRingWaveformId, k / 4.0}}, k ? "RingModulator PolyBLEP carrier" : "RingModulator::tickSineCarrier (renormalisation of the magic-circle phasor)"});
+    for (const auto& d : ds)
+        for (double drive : {0.25, 0.75})
+            for (int note : {60, 84, 96}) {
+                const Vec x = steady([&](Rig& r) {
+                    r.param(kOscAWaveformId, 0.0);
+                    r.param(kDistortionTypeId, d.type / 6.0);
+                    r.param(kDistortionDriveId, drive);
+                    for (auto& [id, v] : d.p) r.param(id, v);
+                }, note);
+                const auto al = offGrid(x, 48000, noteHz(note), 20000);
+                rec.below(d.n, fs("sine note %.0f, drive %.2f", note, drive),
+                          fs("worst alias below 20 kHz, dB re strongest partial (at %.0f Hz; re fundamental %.1f)", al.worstHz, al.worstVsFund), al.worstVsPeak,
+                          note < 84 ? -50 : -35, d.fn);
+                rec.info(d.n, fs("sine note %.0f, drive %.2f", note, drive), "RMS dBFS", db(rms(x)));
+            }
+    // ring modulator: frequencies of the sidebands, free 440 Hz and tracking ratio 1.5
+    for (int mode = 0; mode < 2; ++mode) {
+        const double f = noteHz(84), fc = mode ? 1.5 * f : 440.0;
+        const Vec x = steady([&](Rig& r) {
+            r.param(kOscAWaveformId, 0.0);
+            r.param(kDistortionTypeId, 1.0);
+            r.param(kDistortionDriveId, 0.5);
+            r.param(kDistortionRingWaveformId, 0.0);
+            r.param(kDistortionRingFreqModeId, mode);
+            r.param(kDistortionRingFreqId, std::log(4400.0) / std::log(200000.0));
+            r.param(kDistortionRingRatioId, 1.25 / 15.75);
+        }, 84);
+        for (double e : {std::fabs(f - fc), f + fc})
+            rec.dev("ring:sidebands", mode ? "note 84, sine carrier, tracking ratio 1.5" : "note 84, sine carrier, free 440 Hz", fs("sideband %.1f Hz error cents", e),
+                    cents(peakFreq(x, 48000, e * .95, e * 1.05), e), 3, "RingModulator carrier increment");
+        rec.below("ring:sidebands", mode ? "tracking ratio 1.5" : "free 440 Hz", "carrier leak re lower sideband dB",
+                  db(ampAt(x, 48000, fc) / ampAt(x, 48000, std::fabs(f - fc))), -40, "RingModulator");
+    }
+}
+
+// ============================================================================ B. filters
+
+namespace {
+const double kRates[3] = {44100, 48000, 96000};
+const double kFcs[4] = {100, 1000, 5000, 12000};
+Cfg filt(int type, double fc, double q) {
+    return [=](Rig& r) {
+        r.param(kFilterTypeId, type / 12.0);
+        r.param(kFilterCutoffId, cutNorm(fc));
+        r.param(kFilterResonanceId, qNorm(q));
+    };
+}
+double pct(double v, double ref) { return v > 0 ? (v / ref - 1) * 100 : 999; }
+}  // namespace
+
+static void svfBasic(int type) {
+    const char* names[4] = {"svf-lp", "svf-hp", "svf-bp", "svf-notch"};
+    Rec rec(std::string("B_") + names[type]);
+    const char* fn = "SVF::process / updateSvfMode";
+    for (double sr : kRates)
+        for (double fc : kFcs)
+            for (int st : {1, 2}) {
+                const std::string set = fs("fc %.0f Hz, %.0f stage(s), %.1f kHz", fc, st, sr / 1000);
+                auto make = [&](double q) {
+                    return noiseResponse([&](Rig& r) { filt(type, fc, q)(r); r.param(kFilterSvfSlopeId, st - 1.0); }, sr, 60, 1.0, fc < 200 ? 262144 : 65536);
+                };
+                const double top = 0.49 * sr;
+                if (type < 2) {
+                    const auto h = make(0.7071);
+                    const double pass = type == 0 ? h.at(std::max(10.0, fc / 20)) : h.at(top);
+                    rec.dev(names[type], set, "passband gain dB", pass, 3, fn);
+                    rec.dev(names[type], set, fs("cutoff error %% (the %.0f dB point, Q 0.707)", -3.01 * st),
+                            pct(h.crossing(pass - 3.01 * st, fc, fc / 4, std::min(4 * fc, top)), fc), 10, fn);
+                    if (st == 2)
+                        rec.info(names[type], set, "-3 dB point re set cutoff %", pct(h.crossing(pass - 3.01, fc, fc / 4, std::min(4 * fc, top)), fc));
+                    if (type == 1 || 4 * fc < 0.2 * sr)
+                        rec.dev(names[type], set, "slope error dB/oct",
+                                (type == 0 ? h.at(2 * fc) - h.at(4 * fc) : h.at(fc / 2) - h.at(fc / 4)) - 12.0 * st, 3, fn);
+                    for (double q : {5.0, 30.0}) {
+                        double lv = 0;
+                        const double pf = make(q).peak(fc / 2, std::min(2 * fc, top), &lv);
+                        const double e = st * 20 * std::log10(q / std::sqrt(1 - 1 / (4 * q * q)));
+                        if (fc < 200 && st == 2 && q > 20) rec.info(names[type], set + fs(", Q %.0f", q), fs("resonance peak error dB (ideal %.1f; limited by the FFT resolution)", e), lv - pass - e);
+                        else rec.dev(names[type], set + fs(", Q %.0f", q), fs("resonance peak error dB (ideal %.1f)", e), lv - pass - e, 3, fn);
+                        rec.dev(names[type], set + fs(", Q %.0f", q), "resonance frequency error %", pct(pf, fc), 10, fn);
+                    }
+                } else {
+                    for (double q : {2.0, 10.0}) {
+                        const auto h = make(q);
+                        double lv = 0;
+                        const double c = h.peak(fc / 2, std::min(2 * fc, top), &lv, type == 3);
+                        rec.dev(names[type], set + fs(", Q %.0f", q), "centre error %", pct(c, fc), 10, fn);
+                        if (type == 2) rec.dev(names[type], set + fs(", Q %.0f", q), "gain at the centre dB", lv, 3, fn);
+                        else rec.below(names[type], set + fs(", Q %.0f", q), "notch depth dB", lv, -20, fn);
+                        const double lev = type == 2 ? lv - 3.01 : -3.01;
+                        const double lo = h.crossing(lev, c * 0.999, c / 4, c), hi = h.crossing(lev, c * 1.001, c, std::min(4 * c, top));
+                        // a cascade of two: band-pass narrower by sqrt(sqrt2 - 1), notch wider by its inverse
+                        const double k = st == 1 ? 1 : type == 2 ? std::sqrt(std::sqrt(2.0) - 1) : 1 / std::sqrt(std::sqrt(2.0) - 1);
+                        // analog-to-digital: compare on the warped axis
+                        auto w = [&](double f) { return std::tan(kPi * f / sr); };
+                        if (lo > 0 && hi > 0)
+                            rec.dev(names[type], set + fs(", Q %.0f", q), "bandwidth error dB (20 log of measured / fc over Q)",
+                                    db((w(hi) - w(lo)) / w(fc) * q / k), 3, fn);
+                    }
+                }
+            }
+}
+TEST_CASE("Audit2 acc B svf lp", "[.][audit-probe2]") { svfBasic(0); }
+TEST_CASE("Audit2 acc B svf hp", "[.][audit-probe2]") { svfBasic(1); }
+TEST_CASE("Audit2 acc B svf bp", "[.][audit-probe2]") { svfBasic(2); }
+TEST_CASE("Audit2 acc B svf notch", "[.][audit-probe2]") { svfBasic(3); }
+
+TEST_CASE("Audit2 acc B svf gain types", "[.][audit-probe2]") {
+    Rec rec("B_svf-gain-types");
+    const char* fn = "SVF::process / updateSvfMode";
+    for (double sr : kRates)
+        for (double fc : kFcs)
+            for (int st : {1, 2}) {
+                const std::string set = fs("fc %.0f Hz, %.0f stage(s), %.1f kHz", fc, st, sr / 1000);
+                auto make = [&](int type, double q, double gain) {
+                    return noiseResponse([&](Rig& r) {
+                        filt(type, fc, q)(r);
+                        r.param(kFilterSvfSlopeId, st - 1.0);
+                        r.param(kFilterSvfGainId, (gain + 24) / 48);
+                    }, sr);
+                };
+                const double top = 0.49 * sr;
+                const auto ap = make(7, 2.0, 0);
+                double worst = 0;
+                for (double f = 30; f < top; f *= 1.03) worst = std::max(worst, std::fabs(ap.at(f)));
+                rec.dev("svf-allpass", set + ", Q 2", "largest deviation from flat dB", worst, 3, fn);
+                // one stage passes -180 degrees at fc
+                if (st == 1) rec.dev("svf-allpass", set + ", Q 2", "phase at fc minus 180 deg", 180 - std::fabs(ap.phase(fc) * 180 / kPi), 20, fn);
+                for (double g : {12.0, -12.0}) {
+                    const auto pk = make(8, 2.0, g);
+                    double lv = 0;
+                    const double c = pk.peak(fc / 2, std::min(2 * fc, top), &lv, g < 0);
+                    rec.dev("svf-peak", set + fs(", Q 2, gain %+.0f dB", g), "centre error %", pct(c, fc), 10, fn);
+                    rec.dev("svf-peak", set + fs(", Q 2, gain %+.0f dB", g), "peak gain minus set gain dB", lv - g, 3, fn);
+                    for (int t : {9, 10}) {
+                        const auto sh = make(t, 0.7071, g);
+                        const char* n = t == 9 ? "svf-loshelf" : "svf-hishelf";
+                        const double shelf = t == 9 ? sh.at(std::max(8.0, fc / 20)) : sh.at(0.495 * sr);
+                        rec.dev(n, set + fs(", Q 0.707, gain %+.0f dB", g), "shelf gain minus set gain dB", shelf - g, 3, fn);
+                        rec.dev(n, set + fs(", Q 0.707, gain %+.0f dB", g), "half-gain frequency error %",
+                                pct(sh.crossing(shelf / 2, fc, fc / 8, top), fc), 10, t == 9 ? "SVF LowShelf: g without the sqrt(A) factor" : "SVF HighShelf: mix m1 and g without sqrt(A)");
+                        double lo = 0, hi = 0;
+                        sh.peak(20, top, &lo, true);
+                        sh.peak(20, top, &hi);
+                        const double over = g > 0 ? hi - std::max(shelf, 0.0) : std::min(shelf, 0.0) - lo;
+                        rec.dev(n, set + fs(", Q 0.707, gain %+.0f dB", g), "overshoot beyond the shelf dB", over, 3, "SVF::updateMixCoefficients HighShelf m1");
+                        rec.dev(n, set + fs(", Q 0.707, gain %+.0f dB", g), "gain at fc minus half the shelf gain dB", sh.at(fc) - shelf / 2, 3, "SVF::updateMixCoefficients");
+                    }
+                }
+            }
+}
+
+TEST_CASE("Audit2 acc B ladder", "[.][audit-probe2]") {
+    Rec rec("B_ladder");
+    const char* fn = "LadderFilter::process (nonlinear, 1x)";
+    for (double sr : kRates)
+        for (double fc : kFcs)
+            for (int poles = 1; poles <= 4; ++poles) {
+                const std::string set = fs("fc %.0f Hz, %.0f pole(s), %.1f kHz", fc, poles, sr / 1000);
+                auto make = [&](double res) {
+                    return noiseResponse([&](Rig& r) {
+                        filt(4, fc, 0.1)(r);
+                        r.param(kFilterResonanceId, res);
+                        r.param(kFilterLadderSlopeId, (poles - 1) / 3.0);
+                        r.param(kFilterLadderDriveId, 0.0);
+                    }, sr, 60, 0.05);
+                };
+                const double top = 0.49 * sr;
+                const auto h = make(0.0);
+                const double pass = h.at(std::max(10.0, fc / 50));
+                rec.dev("ladder", set + ", res 0", "passband gain dB", pass, 3, fn);
+                rec.dev("ladder", set + ", res 0", fs("cutoff error %% (the %.0f dB point)", -3.01 * poles),
+                        pct(h.crossing(pass - 3.01 * poles, fc, fc / 8, top), fc), 10, fn);
+                if (8 * fc < 0.2 * sr) rec.dev("ladder", set + ", res 0", "slope error dB/oct", h.at(4 * fc) - h.at(8 * fc) - 6.0 * poles, 3, fn);
+                for (double res : {0.5, 1.0}) {
+                    const auto hr = make(res);
+                    double lv = 0;
+                    const double pf = hr.peak(fc / 4, std::min(2.5 * fc, top), &lv);
+                    const double low = hr.at(std::max(10.0, fc / 50));
+                    if (poles == 4) {
+                        // ideal linear 4-pole with feedback k: largest (1 + k) / |(1 + jw)^4 + k|
+                        const double k = 3.8 * res;
+                        double e = -240, ew = 1;
+                        for (double w = 0.2; w < 2; w *= 1.0002) {
+                            const Cx p = std::pow(Cx(1, w), 4);
+                            const double g = db((1 + k) / std::abs(p + k));
+                            if (g > e) { e = g; ew = w; }
+                        }
+                        if (res == 1.0) rec.info("ladder", set + ", res 1.0", "pitch of the ideal linear ladder's peak at this feedback, cents re set", 1200 * std::log2(ew));
+                        rec.dev("ladder", set + fs(", res %.1f", res), fs("gain at the peak re passband minus ideal dB (ideal %.1f)", e), lv - low - e, 3, fn);
+                        if (res == 1.0) rec.dev("ladder", set + ", res 1.0", "resonance pitch error cents", cents(pf, fc), 30, fn);
+                    } else {
+                        rec.info("ladder", set + fs(", res %.1f", res), "peak re passband dB", lv - low);
+                    }
+                    rec.info("ladder", set + fs(", res %.1f", res), "passband gain dB", low);
+                }
+            }
+}
+
+TEST_CASE("Audit2 acc B comb", "[.][audit-probe2]") {
+    Rec rec("B_comb");
+    const char* fn = "RuinaeVoice::setCombDelayTarget / FeedbackComb::process";
+    for (double sr : kRates)
+        for (double fc : {100.0, 440.0, 1000.0, 3000.0, 5000.0, 12000.0})
+            for (double res : {0.5, 1.0})
+                for (double damp : {0.0, 0.5}) {
+                    const auto h = noiseResponse([&](Rig& r) {
+                        filt(6, fc, 1)(r);
+                        r.param(kFilterResonanceId, res);
+                        r.param(kFilterCombDampingId, damp);
+                    }, sr, 60, 0.2);
+                    const std::string set = fs("f %.0f Hz, res %.1f, damping %.1f", fc, res, damp) + fs(", %.1f kHz", sr / 1000);
+                    double lv = 0, lo = 0;
+                    const double p1 = h.peak(fc * 0.75, std::min(fc * 1.3, 0.49 * sr), &lv);
+                    rec.dev("comb", set, "first peak pitch error cents", cents(p1, fc), 30, fn);
+                    if (4.3 * fc < 0.4 * sr) rec.dev("comb", set, "4th peak pitch error cents", cents(h.peak(fc * 3.7, fc * 4.3), 4 * fc), 30, fn);
+                    h.peak(fc * 1.2, std::min(fc * 1.8, 0.49 * sr), &lo, true);
+                    rec.info("comb", set, "peak height over the trough dB", lv - lo);
+                    rec.info("comb", set, "gain of the first peak dB", lv);
+                }
+}
+
+TEST_CASE("Audit2 acc B selfosc envfilter", "[.][audit-probe2]") {
+    Rec rec("B_selfosc_env");
+    const char* fn = "SelfOscillatingFilter::process / LadderFilter";
+    for (double sr : kRates) {
+        std::vector<double> lev;
+        for (double res : {0.34, 0.6, 1.0})
+            for (double fc : {100.0, 440.0, 1000.0, 5000.0, 12000.0}) {
+                const Vec x = steady([&](Rig& r) {
+                    filt(12, fc, 1)(r);
+                    r.param(kFilterResonanceId, res);
+                    r.param(kOscALevelId, 0.0);
+                    r.param(kFilterSelfOscExtMixId, 0.0);
+                    r.param(kFilterSelfOscShapeId, 0.0);
+                }, 60, sr, 2.0, 65536);
+                const std::string set = fs("cutoff %.0f Hz, res %.2f, no input, %.1f kHz", fc, res, sr / 1000);
+                const double l = db(rms(x));
+                rec.info("selfosc", set, "RMS dBFS", l);
+                if (l > -60) {
+                    rec.dev("selfosc", set, "pitch error cents", cents(peakFreq(x, sr, fc * 0.6, std::min(fc * 1.6, 0.49 * sr)), fc), 30, fn);
+                    rec.info("selfosc", set, "worst overtone-free component dB", offGrid(x, sr, peakFreq(x, sr, fc * .6, std::min(fc * 1.6, .49 * sr))).worstVsFund);
+                } else {
+                    rec.raw("selfosc", set, "oscillates", "no", "a tone at every resonance above the knee", res > 0.335 ? "suspicious" : "ok", fn);
+                }
+            }
+    }
+    for (double res : {0.34, 0.37, 0.4, 0.45, 0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95, 1.0}) {
+        const Vec x = steady([&](Rig& r) {
+            filt(12, 440, 1)(r);
+            r.param(kFilterResonanceId, res);
+            r.param(kOscALevelId, 0.0);
+            r.param(kFilterSelfOscExtMixId, 0.0);
+        }, 60, 48000, 4.0, 65536);
+        const std::string set = fs("cutoff 440 Hz, res %.2f, no input, 48 kHz, after 4 s", res);
+        rec.info("selfosc:sweep", set, "RMS dBFS", db(rms(x)));
+        if (db(rms(x)) > -80) rec.dev("selfosc:sweep", set, "pitch error cents", cents(peakFreq(x, 48000, 300, 700), 440), 30, "SelfOscillatingFilter::calculateCompensatedCutoff (constant 1.0416)");
+    }
+    const char* ef = "EnvelopeFilter::calculateCutoff / RuinaeVoice::setFilterCutoffFor";
+    for (double sr : kRates)
+        for (double fc : kFcs)
+            for (double depth : {0.0, 1.0}) {
+                const auto h = noiseResponse([&](Rig& r) {
+                    filt(11, fc, 0.7071)(r);
+                    r.param(kFilterEnvFltSubTypeId, 0.0);
+                    r.param(kFilterEnvFltDepthId, depth);
+                    r.param(kFilterEnvFltSensitivityId, 1.0);
+                    r.param(kFilterEnvFltDirectionId, 0.0);
+                }, sr);
+                const double e = depth > 0 ? fc : std::max(20.0, fc / 10);
+                rec.dev("envfilter", fs("cutoff %.0f Hz, depth %.0f, direction up, sensitivity +24 dB, loud noise, %.1f kHz", fc, depth, sr / 1000),
+                        fs("-3 dB point error %% (expected %.0f Hz)", e), pct(h.crossing(h.at(std::max(5.0, e / 20)) - 3.01, e, e / 5, std::min(5 * e, 0.49 * sr)), e), 10, ef);
+            }
+}
+
+TEST_CASE("Audit2 acc B keytrack formant", "[.][audit-probe2]") {
+    Rec rec("B_keytrack_formant");
+    const char* kt = "RuinaeVoice::processBlock key tracking";
+    for (int note : {36, 48, 60, 72, 84}) {
+        const double fc = 500, e = fc * std::pow(2.0, (note - 60) / 12.0);
+        for (int type : {0, 4, 6, 12}) {
+            const std::string nm = type == 0 ? "keytrack:svf-lp" : type == 4 ? "keytrack:ladder" : type == 6 ? "keytrack:comb" : "keytrack:selfosc";
+            const std::string set = fs("cutoff 500 Hz, key track 100 %%, note %.0f", note);
+            auto cfg = [&](Rig& r) {
+                filt(type, fc, 0.7071)(r);
+                r.param(kFilterKeyTrackId, 1.0);
+                r.param(kFilterCombDampingId, 0.0);
+                if (type >= 4) r.param(kFilterResonanceId, 1.0);
+                if (type == 12) { r.param(kOscALevelId, 0.0); r.param(kFilterSelfOscExtMixId, 0.0); }
+            };
+            if (type == 12) {
+                const Vec x = steady(cfg, note, 48000, 2.0, 65536);
+                rec.dev(nm, set, "pitch error cents", cents(peakFreq(x, 48000, e * .6, e * 1.6), e), 30, kt);
+            } else {
+                const auto h = noiseResponse(cfg, 48000, note, type == 0 ? 1.0 : 0.05);
+                if (type == 0) rec.dev(nm, set, "-3 dB point error %", pct(h.crossing(h.at(e / 20) - 3.01, e, e / 4, 4 * e), e), 10, kt);
+                else rec.dev(nm, set, "peak error cents", cents(h.peak(e * .75, e * 1.3), e), 30, kt);
+            }
+        }
+    }
+    const char* ff = "FormantFilter::process / kVowelFormants";
+    const double F[5][5] = {{600, 1040, 2250, 3300, 4500}, {400, 1620, 2400, 3200, 4400}, {250, 1750, 2600, 3350, 4700}, {400, 750, 2400, 3300, 4500}, {350, 600, 2400, 3300, 4500}};
+    const double B[5][5] = {{60, 70, 110, 250, 300}, {40, 80, 100, 200, 280}, {60, 90, 100, 250, 300}, {40, 80, 100, 250, 300}, {40, 80, 100, 250, 300}};
+    const char* vn[5] = {"A", "E", "I", "O", "U"};
+    for (double sr : kRates)
+        for (int v = 0; v < 5; ++v)
+            for (double fc : {1000.0, 2000.0}) {
+                const auto h = noiseResponse([&](Rig& r) {
+                    filt(5, fc, 1)(r);
+                    r.param(kFilterFormantMorphId, v / 4.0);
+                    r.param(kFilterFormantGenderId, 0.5);
+                }, sr);
+                double l0 = 0;
+                for (int k = 0; k < 5; ++k) {
+                    const double e = F[v][k] * fc / 1000;
+                    if (e > 0.42 * sr) continue;
+                    double lv = 0;
+                    const double p = h.peak(e * 0.88, e * 1.12, &lv);
+                    const std::string set = std::string("vowel ") + vn[v] + fs(", cutoff %.0f Hz (shift %.0f st), %.1f kHz", fc, 12 * std::log2(fc / 1000), sr / 1000);
+                    if (k == 0) l0 = lv;
+                    if (k < 3) {
+                        rec.dev("formantfilter", set, fs("F%.0f centre error %% (table %.0f Hz)", k + 1, e), pct(p, e), 10, ff);
+                        const double lo = h.crossing(lv - 3.01, p * .999, p * .7, p), hi = h.crossing(lv - 3.01, p * 1.001, p, p * 1.4);
+                        if (lo > 0 && hi > 0) rec.info("formantfilter", set, fs("F%.0f bandwidth Hz (table %.0f)", k + 1, B[v][k] * fc / 1000), hi - lo);
+                    }
+                    rec.info("formantfilter", set, fs("F%.0f level re F1 dB", k + 1), lv - l0);
+                }
+            }
+}
+
+// ============================================================================ C. reverbs
+
+namespace {
+struct Burst { Out o; size_t end; };
+Burst reverbBurst(int type, double size, double damp, double mod, double burstSec, double len, const Cfg& more = {}) {
+    Rig r(48000);
+    flatPatch(r);
+    noiseOsc()(r);
+    r.param(kAmpEnvAttackId, 0.0);
+    r.param(kAmpEnvReleaseId, 0.0);
+    r.param(kReverbEnabledId, 1.0);
+    r.param(kReverbTypeId, type);
+    r.param(kReverbSizeId, size);
+    r.param(kReverbDampingId, damp);
+    r.param(kReverbMixId, 1.0);
+    r.param(kReverbPreDelayId, 0.0);
+    r.param(kReverbModDepthId, mod);
+    if (more) more(r);
+    const int64_t on = r.at(0.3), off = on + r.at(burstSec);
+    r.noteOn(60, 1.0f, on);
+    r.noteOff(60, off);
+    r.render(off + r.at(len));
+    Burst b;
+    b.end = static_cast<size_t>(off + r.at(0.006));
+    b.o.L = r.L;
+    b.o.R = r.R;
+    return b;
+}
+/// T60 the code's formula asks for in one band (the mean of the decay rates of its paths).
+double t60Target(int type, double size, double damp, double f) {
+    if (type == 0) {
+        const double loop = (672 + 4453 + 1800 + 3720 + 908 + 4217 + 2656 + 3163) / 29761.0;
+        const double d = 0.5 + 0.4 * size, fc = 200 * std::pow(100.0, 1 - damp), a = std::exp(-2 * kPi * fc / 44100);
+        const double hdb = db((1 - a) / std::abs(1.0 - a * std::polar(1.0, -2 * kPi * f / 44100)));
+        return 60 * loop / -(4 * db(d) + 2 * hdb);
+    }
+    const double t0 = 0.5 + 9.5 * size, tn = t0 * std::pow(0.05, damp);
+    // power balance of a diffuse network: mean over the lines of g^2 e^(s tau) = 1
+    std::vector<std::pair<double, double>> gs;
+    for (double L : {221., 286., 357., 455., 576., 728., 882., 882.}) {
+        const double tau = (L + 473) / 44100;
+        const double a = Krate::DSP::jotDampingCoeff(t0, tn, tau, 44100.0);
+        const double hdb = db(a / std::abs(1.0 - (1 - a) * std::polar(1.0, -2 * kPi * f / 44100)));
+        gs.emplace_back(std::pow(10.0, (-60 * tau / t0 + hdb) / 10), tau);
+    }
+    double lo = 0, hi = 2000;
+    for (int i = 0; i < 60; ++i) {
+        const double m = 0.5 * (lo + hi);
+        double sum = 0;
+        for (auto [g, tau] : gs) sum += g * std::exp(m * tau) / 8;
+        (sum < 1 ? lo : hi) = m;
+    }
+    return 6 * std::log(10.0) / lo;
+}
+/// The same, as the octave-band measurement sees it: the 0.1 s white burst builds each frequency up towards its
+/// steady level, the 4th-order Butterworth octave band weights it (skirts included), one Schroeder fit.
+double t60Band(int type, double size, double damp, double fc) {
+    std::vector<double> t, w;
+    const double lo = fc / std::sqrt(2.0), hi = std::min(fc * std::sqrt(2.0), 0.45 * 48000);
+    for (double f = 30; f < 20000; f *= 1.05) {
+        t.push_back(t60Target(type, size, damp, f));
+        w.push_back(f * t.back() * (1 - std::pow(10.0, -6 * 0.1 / t.back())) / (1 + std::pow(lo / f, 8)) / (1 + std::pow(f / hi, 8)));
+    }
+    const double hop = *std::max_element(t.begin(), t.end()) / 1000;
+    std::vector<double> e(1500, 0.0);
+    for (size_t k = 0; k < e.size(); ++k)
+        for (size_t i = 0; i < t.size(); ++i) e[k] += w[i] * std::pow(10.0, -6.0 * static_cast<double>(k) * hop / t[i]);
+    return t60Of(e, hop);
+}
+const char* kRev[2] = {"plate", "hall"};
+}  // namespace
+
+static void t60Case(int type, const std::vector<double>& sizes, const std::string& file) {
+    Rec rec(file);
+    const char* fn = type == 0 ? "Reverb::setParams decay / damping map" : "FDNReverb::setParamsInternal Jot gains";
+    for (double size : sizes) {
+        std::map<double, double> hi;
+        for (double damp : {0.0, 0.5, 1.0}) {
+            const double longest = std::max(t60Target(type, size, damp, 125), 1.0);
+            const auto b = reverbBurst(type, size, damp, 0.0, 0.1, longest * 1.1 + 1.0);
+            double slowest = 0;
+            for (double f : {125., 250., 500., 1000., 2000., 4000., 8000.}) {
+                const double t = t60Of(bandEnergy(b.o.L, b.o.R, 48000, f, 96, b.end), 0.002), e = t60Band(type, size, damp, f);
+                slowest = std::max(slowest, t);
+                const std::string set = fs("size %.1f, damping %.1f, mod depth 0, band %.0f Hz", size, damp, f);
+                const double err = (t / e - 1) * 100;
+                rec.raw(std::string("t60:") + kRev[type], set, "T60 s", fs("%.3f (formula %.3f, %+.0f %%)", t, e, err), "+-25 %",
+                        e < 0.1 ? "info" : err < -25 || (err > 25 && damp < 1) ? "bad" : std::fabs(err) > 12.5 ? "suspicious" : "ok",
+                        type == 1 && f < 600 && err < 0 ? "FDNReverb in-loop DC blocker (dcBlockR_, 40 Hz)" : damp == 1 ? "target is the probe diffuse-field estimate of the one-pole damping filter, so at most suspicious" : fn);
+                if (f == 8000) hi[damp] = t;
+            }
+            Rig q(48000);
+            basePatch(q);
+            q.param(kReverbEnabledId, 1.0);
+            q.param(kReverbTypeId, type);
+            q.param(kReverbSizeId, size);
+            q.param(kReverbDampingId, damp);
+            q.param(kReverbPreDelayId, 0.0);
+            q.param(kAmpEnvReleaseId, 0.0);
+            q.render(4800);
+            const double tail = q.proc->getTailSamples() / 48000.0;
+            rec.raw(std::string("tail:") + kRev[type], fs("size %.1f, damping %.1f", size, damp), "getTailSamples s",
+                    fs("%.2f (slowest band T60 %.2f, %+.0f %%)", tail, slowest, (tail / slowest - 1) * 100), "not shorter than the slowest band's T60; more than twice as long = suspicious",
+                    tail < slowest * 0.75 ? "bad" : tail < slowest * 0.95 ? "suspicious" : tail > slowest * 2 ? "suspicious" : "ok", "Processor::getTailSamples");
+        }
+        for (auto [a, c] : {std::pair{0.0, 0.5}, std::pair{0.5, 1.0}}) {
+            const double eff = (1 - hi[c] / hi[a]) * 100;
+            rec.raw(std::string("damping:") + kRev[type], fs("size %.1f, damping %.1f to %.1f", size, a, c), "8 kHz T60 shortened by %", fs("%.1f", eff), "> 20 %",
+                    eff < 20 ? "bad" : eff < 40 ? "suspicious" : "ok", fn);
+        }
+    }
+}
+TEST_CASE("Audit2 acc C t60 plate a", "[.][audit-probe2]") { t60Case(0, {0.1, 0.5, 0.7}, "C_t60_plate_a"); }
+TEST_CASE("Audit2 acc C t60 plate b", "[.][audit-probe2]") { t60Case(0, {0.3, 0.9}, "C_t60_plate_b"); }
+TEST_CASE("Audit2 acc C t60 hall a", "[.][audit-probe2]") { t60Case(1, {0.1, 0.5, 0.7}, "C_t60_hall_a"); }
+TEST_CASE("Audit2 acc C t60 hall b", "[.][audit-probe2]") { t60Case(1, {0.3, 0.9}, "C_t60_hall_b"); }
+
+TEST_CASE("Audit2 acc C build-up level wobble", "[.][audit-probe2]") {
+    Rec rec("C_buildup_level");
+    std::map<std::pair<int, int>, double> wet;
+    const Vec dry = steady([](Rig&) {}, 48, 48000, 4.0, 131072);
+    for (int type = 0; type < 2; ++type) {
+        const char* fn = type == 0 ? "Reverb::processOneSample" : "FDNReverb::processBlock";
+        for (double size : {0.1, 0.5, 0.9}) {
+            const auto b = reverbBurst(type, size, 0.3, 0.0, 0.001, 2.0);
+            const size_t t0 = static_cast<size_t>(0.3 * 48000);
+            std::vector<double> e;
+            for (size_t i = t0; i + 480 < b.o.L.size(); i += 480) e.push_back(rms(b.o.L, i, i + 480));
+            const double mx = *std::max_element(e.begin(), e.end());
+            const auto im = static_cast<double>(std::max_element(e.begin(), e.end()) - e.begin());
+            size_t first = t0;
+            double pk = 0;
+            for (float v : b.o.L) pk = std::max(pk, static_cast<double>(std::fabs(v)));
+            while (first < b.o.L.size() && std::fabs(b.o.L[first]) < 0.01 * pk) ++first;
+            const std::string n = std::string("buildup:") + kRev[type], set = fs("6 ms noise burst, size %.1f, damping 0.3", size);
+            rec.info(n, set, "first arrival (-40 dB) ms", (static_cast<double>(first) - static_cast<double>(t0)) / 48);
+            rec.info(n, set, "loudest 10 ms window starts at ms", im * 10);
+            (void)mx;
+            // Abel / Huang echo density in 20 ms windows: share of samples beyond one sigma over erfc(1/sqrt 2)
+            double reach = -1;
+            for (size_t i = first; i + 960 < first + 48000; i += 240) {
+                const double s = rms(b.o.L, i, i + 960);
+                int c = 0;
+                for (size_t k = i; k < i + 960; ++k) c += std::fabs(b.o.L[k]) > s;
+                if (c / 960.0 / 0.3173 > 0.9) {
+                    reach = static_cast<double>(i - t0) / 48;
+                    break;
+                }
+            }
+            rec.info(n, set, "echo density reaches 0.9 at ms (-1 never in 1 s)", reach);
+            const auto o = renderStereo([&](Rig& r) {
+                r.param(kReverbEnabledId, 1.0);
+                r.param(kReverbTypeId, type);
+                r.param(kReverbSizeId, size);
+                r.param(kReverbDampingId, 0.3);
+                r.param(kReverbMixId, 1.0);
+                r.param(kReverbModDepthId, 0.0);
+                noiseOsc()(r);
+            }, 48, 48000, size * 8 + 2, 131072);
+            static const double dryN = db(rms(steady(noiseOsc(), 48)));
+            const double l = db(std::sqrt((std::pow(rms(o.L), 2) + std::pow(rms(o.R), 2)) / 2)) - dryN;
+            wet[{type, static_cast<int>(size * 10)}] = l;
+            rec.info(std::string("level:") + kRev[type], fs("steady noise, mix 1, size %.1f", size), "wet RMS re dry dB", l);
+            Vec m(o.L.size());
+            for (size_t i = 0; i < m.size(); ++i) m[i] = 0.5f * (o.L[i] + o.R[i]);
+            rec.dev(std::string("mono:") + kRev[type], fs("steady noise, mix 1, width default, size %.1f", size), "mono sum re one channel dB (uncorrelated -3)",
+                    db(rms(m)) - l - dryN + 3.01, 3, fn);
+        }
+        // wobble
+        for (double rate : {0.5, 2.0})
+            for (double depth : {0.0, 0.5, 1.0}) {
+                const Vec x = steady([&](Rig& r) {
+                    r.param(kOscAWaveformId, 0.0);
+                    r.param(kReverbEnabledId, 1.0);
+                    r.param(kReverbTypeId, type);
+                    r.param(kReverbSizeId, 0.5);
+                    r.param(kReverbDampingId, 0.0);
+                    r.param(kReverbMixId, 1.0);
+                    r.param(kReverbModRateId, rate / 2);
+                    r.param(kReverbModDepthId, depth);
+                }, 84, 48000, 5, 131072);
+                const double f = noteHz(84);
+                const auto p = powerSpectrum(x.data(), x.size());
+                const double bin = 48000.0 / 131072;
+                double s = 0, v = 0;
+                for (size_t k = static_cast<size_t>(f * .8 / bin); k * bin < f * 1.2; ++k) {
+                    const double c = cents(k * bin, f);
+                    s += p[k];
+                    v += p[k] * c * c;
+                }
+                rec.dev(std::string("wobble:") + kRev[type], fs("sine C6, size 0.5, mod rate %.1f Hz, mod depth %.1f", rate, depth),
+                        "RMS spectral spread cents (own bar)", std::sqrt(v / s), 50, fn);
+            }
+    }
+    for (int s : {1, 5, 9})
+        rec.dev("level:plate-hall", fs("steady noise, size %.1f", s / 10.0), "plate minus hall wet level dB (own bar)", wet[{0, s}] - wet[{1, s}], 6, "kOutputGain of Reverb / FDNReverb");
+}
+
+static void freezeCase(int type) {
+    Rec rec(std::string("C_freeze_") + kRev[type]);
+    const char* fn = type == 0 ? "Reverb::processOneSample (freeze)" : "FDNReverb (freeze loop)";
+    for (double depth : {0.0, 0.5, 1.0}) {
+        Rig r(48000);
+        flatPatch(r);
+        r.param(kReverbEnabledId, 1.0);
+        r.param(kReverbTypeId, type);
+        r.param(kReverbSizeId, 0.5);
+        r.param(kReverbDampingId, 0.3);
+        r.param(kReverbMixId, 1.0);
+        r.param(kReverbModDepthId, depth);
+        for (int n : {36, 48, 55, 60, 64}) r.noteOn(n, 0.8f, 0);
+        r.param(kReverbFreezeId, 1.0, r.at(2.0));
+        for (int n : {36, 48, 55, 60, 64}) r.noteOff(n, r.at(2.2));
+        r.render(r.at(36.0));
+        const std::string set = fs("chord, size 0.5, freeze at 2 s, mod depth %.1f", depth);
+        const auto a = static_cast<size_t>(4 * 48000), w = static_cast<size_t>(2 * 48000);
+        rec.dev(std::string("freeze:") + kRev[type], set, "broadband level 34 s re 4 s dB", db(rms(r.L, a + 30 * 48000, a + 30 * 48000 + w) / rms(r.L, a, a + w)), 1, fn);
+        for (double f : {125., 250., 500., 1000., 2000., 4000., 8000.}) {
+            const auto e = bandEnergy(r.L, r.R, 48000, f, w, a);
+            rec.dev(std::string("freeze:") + kRev[type], set + fs(", band %.0f Hz", f), "band level 34 s re 4 s dB", db10(e[15] / e[0]), 1, fn);
+        }
+    }
+}
+TEST_CASE("Audit2 acc C freeze plate", "[.][audit-probe2]") { freezeCase(0); }
+TEST_CASE("Audit2 acc C freeze hall", "[.][audit-probe2]") { freezeCase(1); }
+
+// ============================================================================ D. phaser, flanger, chorus
+
+namespace {
+struct Fx {
+    const char* n;
+    int type;
+    Steinberg::Vst::ParamID base, rate, depth, fb, mix, spread, wave, sync, note;
+    double lo, hi;
+    const char* fn;
+};
+const Fx kFx[3] = {
+    {"phaser", 1, 0, kPhaserRateId, kPhaserDepthId, kPhaserFeedbackId, kPhaserMixId, kPhaserStereoSpreadId, kPhaserWaveformId, kPhaserSyncId, kPhaserNoteValueId, 0.01, 20, "Phaser::processStereo"},
+    {"flanger", 2, 0, kFlangerRateId, kFlangerDepthId, kFlangerFeedbackId, kFlangerMixId, kFlangerStereoSpreadId, kFlangerWaveformId, kFlangerSyncId, kFlangerNoteValueId, 0.05, 5, "Flanger::processStereo"},
+    {"chorus", 3, 0, kChorusRateId, kChorusDepthId, kChorusFeedbackId, kChorusMixId, kChorusStereoSpreadId, kChorusWaveformId, kChorusSyncId, kChorusNoteValueId, 0.05, 10, "Chorus::processStereo"}};
+Cfg fxCfg(const Fx& x, double rate, double depth, double mix, const Cfg& more = {}) {
+    return [=](Rig& r) {
+        r.param(kModulationTypeId, x.type / 3.0);
+        r.param(x.rate, (rate - x.lo) / (x.hi - x.lo));
+        r.param(x.depth, depth);
+        r.param(x.fb, 0.5);
+        r.param(x.mix, mix);
+        r.param(x.spread, 0.0);
+        r.param(x.wave, 0.0);
+        r.param(x.sync, 0.0);
+        if (x.type == 1) r.param(kPhaserCenterFreqId, 900.0 / 9900);
+        if (x.type == 1) r.param(kPhaserStagesId, 1.0 / 5);
+        if (x.type == 3) r.param(kChorusVoicesId, 0.0);
+        if (more) more(r);
+    };
+}
+/// Phase of the wet path relative to the dry one for a sine note; L and R.
+std::pair<std::vector<double>, std::vector<double>> wetPhase(const Fx& x, double rate, double depth, int note, double sec, const Cfg& more = {}, bool ctx = false, double tempo = 120) {
+    auto run = [&](double mix) {
+        Rig r(48000);
+        flatPatch(r, 0.0);
+        fxCfg(x, rate, depth, mix, more)(r);
+        r.useCtx = ctx;
+        r.tempo = tempo;
+        r.noteOn(note, 1.0f, 0);
+        r.render(r.at(sec + 1));
+        return std::pair{Vec(r.L.begin() + 48000, r.L.end()), Vec(r.R.begin() + 48000, r.R.end())};
+    };
+    const auto d = run(0.0);
+    auto w = run(1.0);
+    if (x.type == 1)  // the phaser adds its wet signal to the dry one
+        for (size_t i = 0; i < w.first.size(); ++i) {
+            w.first[i] -= d.first[i];
+            w.second[i] -= d.second[i];
+        }
+    return {relPhase(d.first, w.first, noteHz(note), 48000), relPhase(d.second, w.second, noteHz(note), 48000)};
+}
+}  // namespace
+
+static void fxRates(int i) {
+    const Fx& x = kFx[i];
+    Rec rec(std::string("D_rate_") + x.n);
+    std::vector<double> rates = {0.1, 0.5, 2.0, 5.0};
+    if (x.hi > 5) rates.push_back(x.hi);
+    for (double rate : rates) {
+        const auto p = wetPhase(x, rate, rate > 3 ? 0.1 : 0.3, 84, rate < 0.3 ? 35 : 12);
+        rec.dev(x.n, fs("rate %.2f Hz, sine LFO", rate), "LFO rate error %", pct(cycleRate(p.first, 8 / 48000.0), rate), 2, "LFO::setFrequency via setRate");
+    }
+    for (double tempo : {90.0, 120.0})
+        for (auto [idx, beats] : {std::pair{10, 0.5}, std::pair{13, 1.0}, std::pair{11, 0.75}, std::pair{12, 2.0 / 3}, std::pair{19, 4.0}}) {
+            const double e = tempo / 60 / beats;
+            const auto p = wetPhase(x, 0.5, 0.3, 84, e < 0.6 ? 20 : 10, [&](Rig& r) { r.param(x.sync, 1.0); r.param(x.note, idx / 29.0); }, true, tempo);
+            rec.dev(x.n, fs("tempo sync, %.3f beats at %.0f BPM", beats, tempo), fs("LFO rate error %% (expected %.3f Hz)", e), pct(cycleRate(p.first, 8 / 48000.0), e), 2, "LFO tempo sync / setTempo");
+        }
+    // all waveforms at 1 Hz
+    for (int w = 0; w < (i == 0 ? 4 : 2); ++w) {
+        const auto p = wetPhase(x, 1.0, 0.3, 84, 12, [&](Rig& r) { r.param(x.wave, i == 0 ? w / 3.0 : w); });
+        rec.dev(x.n, fs("rate 1 Hz, waveform %.0f", w), "LFO rate error %", pct(cycleRate(p.first, 8 / 48000.0), 1), 2, "LFO::setFrequency via setRate");
+    }
+    // stereo spread: lag of R's LFO behind L's in degrees
+    for (double deg : {0.0, 90.0, 180.0, 270.0, 360.0}) {
+        const auto p = wetPhase(x, 1.0, 0.3, 84, 10, [&](Rig& r) { r.param(x.spread, deg / 360); });
+        Cx a = 0, b = 0;
+        for (size_t k = 0; k < 9 * 6000; ++k) {
+            const Cx e = std::polar(1.0, -2 * kPi * static_cast<double>(k) / 6000);
+            a += p.first[k] * e;
+            b += p.second[k] * e;
+        }
+        double d = std::arg(b * std::conj(a)) * 180 / kPi;
+        const double err = d - deg - 360 * std::round((d - deg) / 360);
+        rec.dev(x.n, fs("stereo spread %.0f deg, rate 1 Hz", deg), "LFO phase R re L minus spread, mod 360, deg", err, 20, x.fn);
+    }
+}
+TEST_CASE("Audit2 acc D rate phaser", "[.][audit-probe2]") { fxRates(0); }
+TEST_CASE("Audit2 acc D rate flanger", "[.][audit-probe2]") { fxRates(1); }
+TEST_CASE("Audit2 acc D rate chorus", "[.][audit-probe2]") { fxRates(2); }
+
+TEST_CASE("Audit2 acc D range level notches", "[.][audit-probe2]") {
+    Rec rec("D_range_level_notches");
+    // delay range and detune
+    for (int i : {1, 2})
+        for (double depth : {0.0, 0.25, 0.5, 1.0}) {
+            const Fx& x = kFx[i];
+            const double f = noteHz(43), rate = 0.5;
+            const auto p = wetPhase(x, rate, depth, 43, 8).first;
+            std::vector<double> d(p.size());
+            for (size_t k = 0; k < p.size(); ++k) d[k] = -p[k] / (2 * kPi * f) * 1000;
+            const double T = 1000 / f, mid0 = i == 1 ? 0.3 + 0.5 * depth * 3.7 : 15.0;
+            const auto [mn, mx] = std::minmax_element(d.begin(), d.end());
+            const double off = T * std::round((mid0 - 0.5 * (*mn + *mx)) / T);
+            const double e = i == 1 ? depth * 3.7 : depth * 20;
+            rec.info(x.n, fs("depth %.2f, rate 0.5 Hz", depth), "shortest delay ms", *mn + off);
+            rec.info(x.n, fs("depth %.2f, rate 0.5 Hz", depth), "longest delay ms", *mx + off);
+            rec.dev(x.n, fs("depth %.2f, rate 0.5 Hz", depth), fs("delay swing minus the code's range ms (%.2f)", e), *mx - *mn - e, std::max(0.1, e / 2), x.fn);
+            double sl = 0;
+            for (size_t k = 100; k < d.size(); ++k) sl = std::max(sl, std::fabs(d[k] - d[k - 100]) / (800 / 48.0));
+            rec.info(x.n, fs("depth %.2f, rate 0.5 Hz", depth), "largest detune cents", 1200 * std::log2(1 + sl));
+        }
+    // phaser sweep range: corner from the phase of 4 first-order all-passes
+    for (double centre : {100.0, 1000.0, 10000.0})
+        for (double depth : {0.25, 0.5, 1.0}) {
+            const auto p = wetPhase(kFx[0], 0.5, depth, 84, 6, [&](Rig& r) { r.param(kPhaserCenterFreqId, (centre - 100) / 9900); }).first;
+            const auto [mn, mx] = std::minmax_element(p.begin(), p.end());
+            const double shift = -2 * kPi * std::ceil(*mx / (2 * kPi) - 1e-3);
+            auto corner = [&](double ph) {
+                const double t = std::tan(std::clamp(-(ph + shift) / 8, 1e-4, kPi / 2 - 1e-4));
+                return 48000 / kPi * std::atan(std::tan(kPi * noteHz(84) / 48000) / t);
+            };
+            const double lo = corner(*mn), hi = corner(*mx);
+            rec.info("phaser", fs("centre %.0f Hz, depth %.2f", centre, depth), "sweep bottom Hz", lo);
+            rec.info("phaser", fs("centre %.0f Hz, depth %.2f", centre, depth), "sweep top Hz", hi);
+            const double eLo = std::max(20.0, centre * std::pow(2, -3.5 * depth)), eHi = std::min(centre * std::pow(2, 3.5 * depth), 0.49 * 48000);
+            rec.dev("phaser", fs("centre %.0f Hz, depth %.2f", centre, depth), fs("sweep octaves re the code's range %% (%.2f oct)", std::log2(eHi / eLo)),
+                    (std::log2(hi / lo) / std::log2(eHi / eLo) - 1) * 100, 50, "OnePoleAllpass::coeffFromFrequency (sign)");
+        }
+    // phaser notches at depth 0
+    for (int stages : {2, 4, 6, 8, 10, 12}) {
+        const auto h = noiseResponse(fxCfg(kFx[0], 0.5, 0.0, 1.0, [&](Rig& r) { r.param(kPhaserStagesId, (stages / 2 - 1) / 5.0); }));
+        int found = 0;
+        double worst = 0, shallow = -240;
+        for (int k = 1; k <= stages / 2; ++k) {
+            const double t = std::tan((2 * k - 1) * kPi / (2.0 * stages));
+            const double e = 48000 / kPi * std::atan(t * std::tan(kPi * 1000 / 48000));
+            double lv = 0;
+            const double n = h.peak(e * 0.93, std::min(e * 1.07, 23500.0), &lv, true);
+            if (lv < -10) ++found;
+            shallow = std::max(shallow, lv);
+            if (std::fabs(pct(n, e)) > std::fabs(worst)) worst = pct(n, e);
+        }
+        const std::string set = fs("%.0f stages, centre 1 kHz, depth 0, mix 1", stages);
+        rec.dev("phaser", set, fs("notches found minus %.0f", stages / 2), found - stages / 2, 0.9, "Phaser::processStereo");
+        if (found > 0) rec.dev("phaser", set, "worst notch frequency error %", worst, 10, "OnePoleAllpass::coeffFromFrequency (sign)");
+        rec.below("phaser", set, "shallowest notch dB", shallow, -10, "Phaser::processStereo mix");
+    }
+    for (double sr : {44100.0, 48000.0, 96000.0})
+        for (double centre : {300.0, 1000.0, 3000.0, 10000.0}) {
+            const auto h = noiseResponse(fxCfg(kFx[0], 0.5, 0.0, 1.0, [&](Rig& r) { r.param(kPhaserStagesId, 0.0); r.param(kPhaserCenterFreqId, (centre - 100) / 9900); }), sr);
+            double lv = 0;
+            const double n = h.peak(20, 0.499 * sr, &lv, true);
+            rec.dev("phaser", fs("2 stages (one notch, at the centre frequency), centre %.0f Hz, depth 0, mix 1, %.1f kHz", centre, sr / 1000),
+                    fs("notch found at %.0f Hz (%.0f dB), error %%", n, lv), pct(n, centre), 10, "OnePoleAllpass::coeffFromFrequency (sign)");
+        }
+    // flanger notches and treble at depth 0
+    for (int i : {0, 1, 2}) {
+        const auto h1 = noiseResponse(fxCfg(kFx[i], 0.5, 0.0, 1.0)), h5 = noiseResponse(fxCfg(kFx[i], 0.5, 0.0, 0.5));
+        if (i > 0) {
+            for (double f : {5000., 10000., 15000.})
+                rec.dev(kFx[i].n, fs("depth 0, mix 1, at %.0f Hz", f), "gain re 500 Hz dB", h1.at(f) - h1.at(500), 3, i == 1 ? "DelayLine::readLinear in Flanger::processStereo" : "DelayLine::readCubic in Chorus::processStereo");
+            double lv = 0;
+            const double d = i == 1 ? 0.3 : 15.0, e = 500.0 / d;
+            const double n = h5.peak(e * 0.8, e * 1.2, &lv, true);
+            rec.dev(kFx[i].n, "depth 0, mix 0.5", fs("first notch error %% (1 / 2 delay = %.0f Hz)", e), pct(n, e), 10, kFx[i].fn);
+            rec.below(kFx[i].n, "depth 0, mix 0.5", "first notch depth dB", lv, -20, kFx[i].fn);
+            const double n2 = h5.peak(3 * e * 0.9, 3 * e * 1.1, &lv, true);
+            rec.dev(kFx[i].n, "depth 0, mix 0.5", "notch spacing error %", pct(n2 - n, 2 * e), 10, kFx[i].fn);
+        }
+    }
+    // levels against bypass
+    for (int src = 0; src < 2; ++src) {
+        const Cfg s = src ? noiseOsc() : Cfg([](Rig&) {});
+        const double dry = db(rms(steady(s, 48, 48000, 1, 48000 * 8)));
+        for (int i = 0; i < 3; ++i)
+            for (double mix : {0.5, 1.0})
+                for (int v : {1, 2, 4}) {
+                    if (i != 2 && v > 1) continue;
+                    const Vec y = steady([&](Rig& r) { s(r); fxCfg(kFx[i], 0.5, 0.5, mix, [&](Rig& q) { if (i == 2) q.param(kChorusVoicesId, (v - 1) / 3.0); })(r); }, 48, 48000, 1, 48000 * 8);
+                    rec.dev(kFx[i].n, fs("mix %.1f, depth 0.5, %.0f voice(s), ", mix, v) + (src ? "noise" : "saw C3"), "level re bypass dB", db(rms(y)) - dry, 3, kFx[i].fn);
+                }
+    }
+}
+
+// ============================================================================ E. spectral and pitch
+
+namespace {
+const char* kMode[4] = {"simple", "granular", "phasevocoder", "pitchsync"};
+const char* kShift[4] = {"SimplePitchShifter::process", "GranularPitchShifter::process", "PhaseVocoderPitchShifter::processFrame", "PitchSyncGranularShifter::process"};
+Cfg harm(int mode, int semis, double detune = 0, bool formant = false) {
+    return [=](Rig& r) {
+        r.param(kHarmonizerEnabledId, 1.0);
+        r.param(kHarmonizerHarmonyModeId, 0.0);
+        r.param(kHarmonizerPitchShiftModeId, mode / 3.0);
+        r.param(kHarmonizerFormantPreserveId, formant ? 1.0 : 0.0);
+        r.param(kHarmonizerNumVoicesId, 0.0);
+        r.param(kHarmonizerDryLevelId, 0.0);
+        r.param(kHarmonizerWetLevelId, 60.0 / 66);
+        r.param(kHarmonizerVoice1IntervalId, (semis + 24) / 48.0);
+        r.param(kHarmonizerVoice1LevelId, 60.0 / 66);
+        r.param(kHarmonizerVoice1PanId, 0.5);
+        r.param(kHarmonizerVoice1DelayId, 0.0);
+        r.param(kHarmonizerVoice1DetuneId, (detune + 50) / 100);
+    };
+}
+struct Sh { int st; double ct; };
+const Sh kSh[6] = {{-12, 0}, {-5, 0}, {4, 0}, {7, 0}, {12, 0}, {0, 25}};
+
+/// Largest swing of the 20 ms RMS level, dB.
+double amSwing(const Vec& x, size_t w = 960) {
+    double lo = 1e9, hi = 0;
+    for (size_t i = 0; i + w <= x.size(); i += w / 2) {
+        const double l = rms(x, i, i + w);
+        lo = std::min(lo, l);
+        hi = std::max(hi, l);
+    }
+    return db(hi) - db(lo);
+}
+}  // namespace
+
+static void harmonizerCase(int mode) {
+    Rec rec(std::string("E_harm_") + kMode[mode]);
+    const std::string n = std::string("harm:") + kMode[mode];
+    const char* fn = kShift[mode];
+    for (int note : {57, 76}) {
+        const Cfg sine = [](Rig& r) { r.param(kOscAWaveformId, 0.0); };
+        const double dryS = db(rms(steady(sine, note))), dryW = db(rms(steady([](Rig&) {}, note)));
+        for (const Sh& s : kSh) {
+            const double e = noteHz(note) * std::pow(2.0, (s.st + s.ct / 100) / 12);
+            const std::string set = fs("note %.0f, %+.0f st %+.0f ct", note, s.st, s.ct);
+            const Vec y = steady([&](Rig& r) { sine(r); harm(mode, s.st, s.ct)(r); }, note, 48000, 1.0);
+            const double span = s.ct != 0 ? 1.02 : 1.05;
+            rec.dev(n, set + ", sine", "pitch error cents", cents(peakFreq(y, 48000, e / span, e * span), e), 5, fn);
+            rec.dev(n, set + ", sine", "level re dry after the 3 dB centre pan, dB", db(rms(y)) - dryS + 3.01, 3, fn);
+            const double got = peakFreq(y, 48000, e / span, e * span);
+            const auto al = offGrid(y, 48000, got);
+            rec.below(n, set + ", sine", fs("worst sideband dBc (at %.1f Hz, strongest line %.1f Hz)", al.worstHz, got), al.worstVsFund, -30, fn);
+            rec.info(n, set + ", sine", "swing of the 20 ms level dB", amSwing(y));
+            const Vec w = steady(harm(mode, s.st, s.ct), note, 48000, 1.0);
+            rec.dev(n, set + ", saw", "pitch error cents", cents(peakFreq(w, 48000, e / span, e * span), e), 5, fn);
+            rec.dev(n, set + ", saw", "level re dry after the 3 dB centre pan, dB", db(rms(w)) - dryW + 3.01, 3, fn);
+            rec.info(n, set + ", saw", "worst off-grid component re fundamental dB", offGrid(w, 48000, peakFreq(w, 48000, e / span, e * span)).worstVsFund);
+        }
+    }
+    if (mode == 2)
+        for (double sr : {44100.0, 48000.0})
+            for (int st : {-12, -5, 7, 12})
+                for (int note = 45; note <= 93; note += 3) {
+                    const Cfg sine = [](Rig& r) { r.param(kOscAWaveformId, 0.0); };
+                    const Vec d = steady(sine, note, sr), y = steady([&](Rig& r) { sine(r); harm(2, st)(r); }, note, sr, 1.0);
+                    rec.dev(n + ":sweep", fs("sine note %.0f (bin %.2f), %+.0f st, %.1f kHz", note, noteHz(note) / sr * 4096, st, sr / 1000),
+                            "level re dry after the 3 dB centre pan, dB", db(rms(y)) - db(rms(d)) + 3.01, 3, "PhaseVocoderPitchShifter synthesis Pass 1 (peak bins skipped or doubled by srcBinRounded)");
+                }
+    // decaying chord of sines 48 55 64, and the onset of a sine
+    auto chord = [&](const Cfg& c, bool one) {
+        Rig r(48000);
+        flatPatch(r, 0.0);
+        c(r);
+        r.param(kAmpEnvDecayId, envNorm(3000));
+        r.param(kAmpEnvSustainId, one ? 1.0 : 0.0);
+        if (one) r.noteOn(69, 1.0f, 24000);
+        else for (int k : {48, 55, 64}) r.noteOn(k, 0.8f, 24000);
+        r.render(24000 + 131072);
+        return r.L;
+    };
+    const Vec dc = chord([](Rig&) {}, false), d1 = chord([](Rig&) {}, true);
+    auto riseMs = [](const Vec& x) {  // 10 to 90 % of the 2 ms RMS envelope, and the 50 % point
+        const double st = rms(x, x.size() - 48000);
+        double t10 = -1, t50 = -1, t90 = -1;
+        for (size_t i = 24000; i + 109 < x.size(); i += 12) {
+            const double l = rms(x, i, i + 109) / st, t = (static_cast<double>(i) - 24000) / 48;
+            if (t10 < 0 && l > .1) t10 = t;
+            if (t50 < 0 && l > .5) t50 = t;
+            if (t90 < 0 && l > .9) t90 = t;
+        }
+        return std::pair{t90 - t10, t50};
+    };
+    const auto r0 = riseMs(d1);
+    for (const Sh& s : kSh) {
+        const double k = std::pow(2.0, (s.st + s.ct / 100) / 12);
+        const std::string set = fs("sines 48 55 64 decaying over 3 s, %+.0f st %+.0f ct", s.st, s.ct);
+        const Vec y = chord(harm(mode, s.st, s.ct), false);
+        for (int note : {48, 55, 64}) {
+            const double e = noteHz(note) * k;
+            rec.dev(n, set, fs("partial %.1f Hz error cents", e), cents(peakFreq(y, 48000, e / 1.04, e * 1.04), e), 5, fn);
+        }
+        const Vec yt(y.begin() + 24000, y.end()), dt(dc.begin() + 24000, dc.end());
+        rec.dev(n, set, "level re dry after the 3 dB centre pan, dB", db(rms(yt)) - db(rms(dt)) + 3.01, 3, fn);
+        const auto r1 = riseMs(chord(harm(mode, s.st, s.ct), true));
+        rec.info(n, fs("sine A4 onset (1 ms attack), %+.0f st %+.0f ct", s.st, s.ct), "10-90 % rise ms (dry " + fs("%.1f)", r0.first), r1.first);
+        rec.info(n, fs("sine A4 onset (1 ms attack), %+.0f st %+.0f ct", s.st, s.ct), "half level reached after the dry one ms", r1.second - r0.second);
+    }
+    // formant preservation: harmonic envelope of vowel A at A2, in and out
+    const Cfg vowel = [](Rig& r) { r.param(kOscATypeId, 7 / 9.0); r.param(kOscAFormantVowelId, 0.0); r.param(kOscAFormantMorphId, 0.0); };
+    const double f0 = noteHz(45);
+    const Vec vd = steady(vowel, 45);
+    auto envAt = [&](double f) {
+        const double h = std::max(1.0, f / f0), a = std::floor(h);
+        const double x = db(ampAt(vd, 48000, a * f0)), y = db(ampAt(vd, 48000, (a + 1) * f0));
+        return x + (h - a) * (y - x);
+    };
+    for (int st : {-5, 4, 7})
+        for (bool keep : {false, true}) {
+            const Vec y = steady([&](Rig& r) { vowel(r); harm(mode, st, 0, keep)(r); }, 45, 48000, 1.0);
+            const double k = std::pow(2.0, st / 12.0);
+            std::vector<double> same, moved;
+            for (double f = f0 * k; f < 3500; f += f0 * k) {
+                if (f < 200) continue;
+                const double l = db(ampAt(y, 48000, f));
+                same.push_back(l - envAt(f));
+                moved.push_back(l - envAt(f / k));
+            }
+            auto spread = [](std::vector<double>& v) {
+                const double m = std::accumulate(v.begin(), v.end(), 0.0) / static_cast<double>(v.size());
+                double s = 0;
+                for (double a : v) s += (a - m) * (a - m);
+                return std::sqrt(s / static_cast<double>(v.size()));
+            };
+            const double a = spread(same), b = spread(moved);
+            const std::string set = fs("formant vowel A at A2, %+.0f st, formant preserve %.0f", st, keep);
+            rec.info(n, set, "envelope distance to the unshifted vowel dB RMS", a);
+            rec.info(n, set, "envelope distance to the shifted vowel dB RMS", b);
+            if (keep)
+                rec.raw(n, set, "envelope nearer to the unshifted vowel", a < b ? "yes" : "no", "yes (own bar)", a < b ? "ok" : mode == 2 ? "bad" : "suspicious",
+                        mode == 2 ? "FormantPreserver in PhaseVocoderPitchShifter" : "PitchShiftProcessor::setFormantPreserve has no effect outside Phase Vocoder");
+        }
+}
+TEST_CASE("Audit2 acc E harmonizer simple", "[.][audit-probe2]") { harmonizerCase(0); }
+TEST_CASE("Audit2 acc E harmonizer granular", "[.][audit-probe2]") { harmonizerCase(1); }
+TEST_CASE("Audit2 acc E harmonizer vocoder", "[.][audit-probe2]") { harmonizerCase(2); }
+TEST_CASE("Audit2 acc E harmonizer pitchsync", "[.][audit-probe2]") { harmonizerCase(3); }
+
+TEST_CASE("Audit2 acc E neutral settings", "[.][audit-probe2]") {
+    Rec rec("E_neutral");
+    auto rows = [&](const std::string& n, const std::string& set, const Vec& dry, const Vec& y, const char* fn) {
+        const auto r = residual(dry, y);
+        rec.below(n, set, fs("residual dB after lag %.0f and gain %+.2f dB", double(r.lag), r.gainDb), r.gainFitDb, -40, fn);
+        const double pan = n.find("harm") != std::string::npos ? 3.01 : 0.0;
+        rec.dev(n, set, pan > 0 ? "gain after the 3 dB centre pan, dB" : "gain dB", r.gainDb + pan, 3, fn);
+    };
+    struct In { const char* n; Cfg c; };
+    const In ins[3] = {{"noise", noiseOsc()}, {"saw C3", [](Rig&) {}}, {"sine A4", [](Rig& r) { r.param(kOscAWaveformId, 0.0); }}};
+    const size_t N = 262144;
+    for (const In& in : ins) {
+        const int note = in.n[1] == 'i' ? 69 : 48;
+        const Vec dry = steady(in.c, note, 48000, 1, N);
+        for (int m = 0; m < 4; ++m) {
+            const Vec y = steady([&](Rig& r) { in.c(r); harm(m, 0)(r); }, note, 48000, 1, N);
+            if (in.n[1] == 'i') {
+                rec.below("neutral:harm:" + std::string(kMode[m]), "shift 0, sine A4", "worst sideband dBc", offGrid(y, 48000, 440).worstVsFund, -40, kShift[m]);
+                continue;  // a sine has no unique alignment
+            }
+            rows("neutral:harm:" + std::string(kMode[m]), std::string("shift 0, ") + in.n, dry, y, kShift[m]);
+        }
+        if (in.n[1] == 'i') continue;
+        // spectral morph: the other oscillator sounds (sine, note -7) and must not be heard
+        for (int side = 0; side < 2; ++side) {
+            auto both = [&](Rig& r, double mode) {
+                const bool b = side == 1;
+                in.c(r);
+                if (b) {  // put the source on B
+                    r.param(kOscBTypeId, in.n[0] == 'n' ? 1.0 : 0.0);
+                    r.param(kOscBNoiseColorId, 0.0);
+                    r.param(kOscBWaveformId, 0.25);
+                    r.param(kOscATypeId, 0.0);
+                    r.param(kOscAWaveformId, 0.0);
+                    r.param(kOscATuneId, 17 / 48.0);
+                } else {
+                    r.param(kOscBTypeId, 0.0);
+                    r.param(kOscBWaveformId, 0.0);
+                    r.param(kOscBTuneId, 17 / 48.0);
+                }
+                r.param(kOscBLevelId, 1.0);
+                r.param(kMixerPositionId, b ? 1.0 : 0.0);
+                r.param(kMixerTiltId, 0.5);
+                r.param(kMixerShiftId, 0.5);
+                r.param(kMixerModeId, mode);
+            };
+            const Vec d = steady([&](Rig& r) { both(r, 0.0); }, 48, 48000, 1, N), y = steady([&](Rig& r) { both(r, 1.0); }, 48, 48000, 1, N);
+            rows(side ? "neutral:morph fully B" : "neutral:morph fully A", std::string(in.n) + " against crossfade at the same end", d, y, "SpectralMorphFilter::applyPhaseSelection (phase source A at every morph position)");
+        }
+        for (int mode = 0; mode < 4; ++mode)
+            for (double drive : {0.0, 0.1}) {
+                const Vec y = steady([&](Rig& r) {
+                    in.c(r);
+                    r.param(kDistortionTypeId, 2 / 6.0);
+                    r.param(kDistortionDriveId, drive);
+                    r.param(kDistortionSpectralModeId, mode / 3.0);
+                    r.param(kDistortionSpectralBitsId, 1.0);
+                }, note, 48000, 1, N);
+                if (drive == 0) rows("neutral:spectral distortion", fs("mode %.0f, drive 0, ", mode) + in.n, dry, y, "RuinaeVoice spectral dry blend");
+                else {
+                    const auto r = residual(dry, y);
+                    rec.info("neutral:spectral distortion", fs("mode %.0f, drive 0.1, ", mode) + in.n, fs("residual dB (gain %+.2f dB)", r.gainDb), r.residDb);
+                }
+            }
+        for (int fftI = 0; fftI < 4; ++fftI)
+            for (double ms : {100.0, 251.0, std::round(12000.0 / (256 << fftI)) * (256 << fftI) / 48.0}) {
+                const Vec y = steady([&](Rig& r) {
+                    in.c(r);
+                    r.param(kDelayEnabledId, 1.0);
+                    r.param(kDelayTypeId, 1.0);
+                    r.param(kDelayTimeId, (ms - 1) / 4999);
+                    r.param(kDelayFeedbackId, 0.0);
+                    r.param(kDelayMixId, 1.0);
+                    r.param(kDelaySyncId, 0.0);
+                    r.param(kDelaySpectralFFTSizeId, fftI / 3.0);
+                    r.param(kDelaySpectralSpreadId, 0.0);
+                    r.param(kDelaySpectralTiltId, 0.5);
+                    r.param(kDelaySpectralDiffusionId, 0.0);
+                    r.param(kDelaySpectralWidthId, 0.0);
+                }, note, 48000, 1, N);
+                rows("neutral:spectral delay", fs("FFT %.0f, %.1f ms (%.2f hops), feedback 0, mix 1, ", 512 << fftI, ms, ms * 48 / (256 << fftI)) + in.n, dry, y, "SpectralDelay fractional frame read (hop quantisation, R-160 documented)");
+            }
+    }
+}
+
+TEST_CASE("Audit2 acc E spectral freeze", "[.][audit-probe2]") {
+    Rec rec("E_spectral_freeze");
+    const char* fn = "SpectralFreezeOscillator::processBlock";
+    std::vector<double> lev;
+    for (int note : {24, 36, 48, 60, 72, 84, 96, 108}) {
+        const double e = noteHz(note);
+        const Vec x = steady([](Rig& r) { r.param(kOscATypeId, 8 / 9.0); }, note, 48000, 0.5, 480000);
+        const std::string set = fs("note %.0f, 10 s", note);
+        rec.dev("spectralfreeze", set, "pitch error cents", cents(peakFreq(x, 48000, e * .95, e * 1.05), e), 5, fn);
+        rec.below("spectralfreeze", set, "worst sideband dBc", offGrid(x, 48000, e).worstVsFund, -30, fn);
+        rec.dev("spectralfreeze", set, "swing of the 100 ms level dB", amSwing(x, 4800), 3, fn);
+        lev.push_back(db(rms(x)));
+    }
+    for (size_t i = 0; i < lev.size(); ++i) rec.dev("spectralfreeze", fs("note %.0f", 24 + 12.0 * static_cast<double>(i)), "RMS level re note 60 dB", lev[i] - lev[3], 3, fn);
+}

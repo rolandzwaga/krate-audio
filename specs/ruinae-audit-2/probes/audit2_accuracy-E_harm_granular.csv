@@ -1,0 +1,136 @@
+name|setup|metric|value|bar|verdict|suspect
+harm:granular|note 57, -12 st +0 ct, sine|pitch error cents|-58.067|+-5|bad|GranularPitchShifter::process
+harm:granular|note 57, -12 st +0 ct, sine|level re dry after the 3 dB centre pan, dB|-0.229|+-3|ok|
+harm:granular|note 57, -12 st +0 ct, sine|worst sideband dBc (at 122.7 Hz, strongest line 106.4 Hz)|-10.52|< -30 dB|bad|GranularPitchShifter::process
+harm:granular|note 57, -12 st +0 ct, sine|swing of the 20 ms level dB|1.099|none (info)|info|
+harm:granular|note 57, -12 st +0 ct, saw|pitch error cents|-58.067|+-5|bad|GranularPitchShifter::process
+harm:granular|note 57, -12 st +0 ct, saw|level re dry after the 3 dB centre pan, dB|-0.296|+-3|ok|
+harm:granular|note 57, -12 st +0 ct, saw|worst off-grid component re fundamental dB|-9.839|none (info)|info|
+harm:granular|note 57, -5 st +0 ct, sine|pitch error cents|-19.229|+-5|bad|GranularPitchShifter::process
+harm:granular|note 57, -5 st +0 ct, sine|level re dry after the 3 dB centre pan, dB|-0.112|+-3|ok|
+harm:granular|note 57, -5 st +0 ct, sine|worst sideband dBc (at 171.0 Hz, strongest line 163.0 Hz)|-11.20|< -30 dB|bad|GranularPitchShifter::process
+harm:granular|note 57, -5 st +0 ct, sine|swing of the 20 ms level dB|1.058|none (info)|info|
+harm:granular|note 57, -5 st +0 ct, saw|pitch error cents|-19.228|+-5|bad|GranularPitchShifter::process
+harm:granular|note 57, -5 st +0 ct, saw|level re dry after the 3 dB centre pan, dB|-0.160|+-3|ok|
+harm:granular|note 57, -5 st +0 ct, saw|worst off-grid component re fundamental dB|-10.75|none (info)|info|
+harm:granular|note 57, +4 st +0 ct, sine|pitch error cents|11.761|+-5|bad|GranularPitchShifter::process
+harm:granular|note 57, +4 st +0 ct, sine|level re dry after the 3 dB centre pan, dB|-0.119|+-3|ok|
+harm:granular|note 57, +4 st +0 ct, sine|worst sideband dBc (at 270.6 Hz, strongest line 279.1 Hz)|-10.83|< -30 dB|bad|GranularPitchShifter::process
+harm:granular|note 57, +4 st +0 ct, sine|swing of the 20 ms level dB|0.9214|none (info)|info|
+harm:granular|note 57, +4 st +0 ct, saw|pitch error cents|11.761|+-5|bad|GranularPitchShifter::process
+harm:granular|note 57, +4 st +0 ct, saw|level re dry after the 3 dB centre pan, dB|-0.163|+-3|ok|
+harm:granular|note 57, +4 st +0 ct, saw|worst off-grid component re fundamental dB|-10.2|none (info)|info|
+harm:granular|note 57, +7 st +0 ct, sine|pitch error cents|18.899|+-5|bad|GranularPitchShifter::process
+harm:granular|note 57, +7 st +0 ct, sine|level re dry after the 3 dB centre pan, dB|-0.233|+-3|ok|
+harm:granular|note 57, +7 st +0 ct, sine|worst sideband dBc (at 317.1 Hz, strongest line 333.2 Hz)|-11.19|< -30 dB|bad|GranularPitchShifter::process
+harm:granular|note 57, +7 st +0 ct, sine|swing of the 20 ms level dB|0.9101|none (info)|info|
+harm:granular|note 57, +7 st +0 ct, saw|pitch error cents|18.899|+-5|bad|GranularPitchShifter::process
+harm:granular|note 57, +7 st +0 ct, saw|level re dry after the 3 dB centre pan, dB|-0.306|+-3|ok|
+harm:granular|note 57, +7 st +0 ct, saw|worst off-grid component re fundamental dB|-10.47|none (info)|info|
+harm:granular|note 57, +12 st +0 ct, sine|pitch error cents|28.027|+-5|bad|GranularPitchShifter::process
+harm:granular|note 57, +12 st +0 ct, sine|level re dry after the 3 dB centre pan, dB|-0.461|+-3|ok|
+harm:granular|note 57, +12 st +0 ct, sine|worst sideband dBc (at 414.6 Hz, strongest line 447.2 Hz)|-12.78|< -30 dB|bad|GranularPitchShifter::process
+harm:granular|note 57, +12 st +0 ct, sine|swing of the 20 ms level dB|0.7832|none (info)|info|
+harm:granular|note 57, +12 st +0 ct, saw|pitch error cents|28.027|+-5|bad|GranularPitchShifter::process
+harm:granular|note 57, +12 st +0 ct, saw|level re dry after the 3 dB centre pan, dB|-0.589|+-3|ok|
+harm:granular|note 57, +12 st +0 ct, saw|worst off-grid component re fundamental dB|-10.94|none (info)|info|
+harm:granular|note 57, +0 st +25 ct, sine|pitch error cents|1.646|+-5|ok|
+harm:granular|note 57, +0 st +25 ct, sine|level re dry after the 3 dB centre pan, dB|-0.005|+-3|ok|
+harm:granular|note 57, +0 st +25 ct, sine|worst sideband dBc (at 220.5 Hz, strongest line 223.4 Hz)|-23.04|< -30 dB|bad|GranularPitchShifter::process
+harm:granular|note 57, +0 st +25 ct, sine|swing of the 20 ms level dB|0.751|none (info)|info|
+harm:granular|note 57, +0 st +25 ct, saw|pitch error cents|1.646|+-5|ok|
+harm:granular|note 57, +0 st +25 ct, saw|level re dry after the 3 dB centre pan, dB|-0.024|+-3|ok|
+harm:granular|note 57, +0 st +25 ct, saw|worst off-grid component re fundamental dB|-21.98|none (info)|info|
+harm:granular|note 76, -12 st +0 ct, sine|pitch error cents|25.923|+-5|bad|GranularPitchShifter::process
+harm:granular|note 76, -12 st +0 ct, sine|level re dry after the 3 dB centre pan, dB|-0.379|+-3|ok|
+harm:granular|note 76, -12 st +0 ct, sine|worst sideband dBc (at 318.2 Hz, strongest line 334.6 Hz)|-7.39|< -30 dB|bad|GranularPitchShifter::process
+harm:granular|note 76, -12 st +0 ct, sine|swing of the 20 ms level dB|1.425|none (info)|info|
+harm:granular|note 76, -12 st +0 ct, saw|pitch error cents|25.923|+-5|bad|GranularPitchShifter::process
+harm:granular|note 76, -12 st +0 ct, saw|level re dry after the 3 dB centre pan, dB|-0.395|+-3|ok|
+harm:granular|note 76, -12 st +0 ct, saw|worst off-grid component re fundamental dB|-6.652|none (info)|info|
+harm:granular|note 76, -5 st +0 ct, sine|pitch error cents|8.723|+-5|bad|GranularPitchShifter::process
+harm:granular|note 76, -5 st +0 ct, sine|level re dry after the 3 dB centre pan, dB|-0.189|+-3|ok|
+harm:granular|note 76, -5 st +0 ct, sine|worst sideband dBc (at 488.2 Hz, strongest line 496.4 Hz)|-6.62|< -30 dB|bad|GranularPitchShifter::process
+harm:granular|note 76, -5 st +0 ct, sine|swing of the 20 ms level dB|1.421|none (info)|info|
+harm:granular|note 76, -5 st +0 ct, saw|pitch error cents|8.723|+-5|bad|GranularPitchShifter::process
+harm:granular|note 76, -5 st +0 ct, saw|level re dry after the 3 dB centre pan, dB|-0.225|+-3|ok|
+harm:granular|note 76, -5 st +0 ct, saw|worst off-grid component re fundamental dB|-6.617|none (info)|info|
+harm:granular|note 76, +4 st +0 ct, sine|pitch error cents|-5.381|+-5|bad|GranularPitchShifter::process
+harm:granular|note 76, +4 st +0 ct, sine|level re dry after the 3 dB centre pan, dB|-0.196|+-3|ok|
+harm:granular|note 76, +4 st +0 ct, sine|worst sideband dBc (at 836.4 Hz, strongest line 828.0 Hz)|-7.29|< -30 dB|bad|GranularPitchShifter::process
+harm:granular|note 76, +4 st +0 ct, sine|swing of the 20 ms level dB|1.344|none (info)|info|
+harm:granular|note 76, +4 st +0 ct, saw|pitch error cents|-5.381|+-5|bad|GranularPitchShifter::process
+harm:granular|note 76, +4 st +0 ct, saw|level re dry after the 3 dB centre pan, dB|-0.232|+-3|ok|
+harm:granular|note 76, +4 st +0 ct, saw|worst off-grid component re fundamental dB|-7.158|none (info)|info|
+harm:granular|note 76, +7 st +0 ct, sine|pitch error cents|-8.704|+-5|bad|GranularPitchShifter::process
+harm:granular|note 76, +7 st +0 ct, sine|level re dry after the 3 dB centre pan, dB|-0.383|+-3|ok|
+harm:granular|note 76, +7 st +0 ct, sine|worst sideband dBc (at 999.0 Hz, strongest line 982.8 Hz)|-7.12|< -30 dB|bad|GranularPitchShifter::process
+harm:granular|note 76, +7 st +0 ct, sine|swing of the 20 ms level dB|1.326|none (info)|info|
+harm:granular|note 76, +7 st +0 ct, saw|pitch error cents|-8.704|+-5|bad|GranularPitchShifter::process
+harm:granular|note 76, +7 st +0 ct, saw|level re dry after the 3 dB centre pan, dB|-0.413|+-3|ok|
+harm:granular|note 76, +7 st +0 ct, saw|worst off-grid component re fundamental dB|-7.124|none (info)|info|
+harm:granular|note 76, +12 st +0 ct, sine|pitch error cents|-13.404|+-5|bad|GranularPitchShifter::process
+harm:granular|note 76, +12 st +0 ct, sine|level re dry after the 3 dB centre pan, dB|-0.811|+-3|ok|
+harm:granular|note 76, +12 st +0 ct, sine|worst sideband dBc (at 1340.7 Hz, strongest line 1308.3 Hz)|-7.39|< -30 dB|bad|GranularPitchShifter::process
+harm:granular|note 76, +12 st +0 ct, sine|swing of the 20 ms level dB|1.304|none (info)|info|
+harm:granular|note 76, +12 st +0 ct, saw|pitch error cents|-13.404|+-5|bad|GranularPitchShifter::process
+harm:granular|note 76, +12 st +0 ct, saw|level re dry after the 3 dB centre pan, dB|-0.760|+-3|ok|
+harm:granular|note 76, +12 st +0 ct, saw|worst off-grid component re fundamental dB|-6.394|none (info)|info|
+harm:granular|note 76, +0 st +25 ct, sine|pitch error cents|-0.693|+-5|ok|
+harm:granular|note 76, +0 st +25 ct, sine|level re dry after the 3 dB centre pan, dB|-0.014|+-3|ok|
+harm:granular|note 76, +0 st +25 ct, sine|worst sideband dBc (at 671.6 Hz, strongest line 668.6 Hz)|-19.78|< -30 dB|bad|GranularPitchShifter::process
+harm:granular|note 76, +0 st +25 ct, sine|swing of the 20 ms level dB|1.31|none (info)|info|
+harm:granular|note 76, +0 st +25 ct, saw|pitch error cents|-0.693|+-5|ok|
+harm:granular|note 76, +0 st +25 ct, saw|level re dry after the 3 dB centre pan, dB|-0.058|+-3|ok|
+harm:granular|note 76, +0 st +25 ct, saw|worst off-grid component re fundamental dB|-19.78|none (info)|info|
+harm:granular|sines 48 55 64 decaying over 3 s, -12 st +0 ct|partial 65.4 Hz error cents|12.584|+-5|bad|GranularPitchShifter::process
+harm:granular|sines 48 55 64 decaying over 3 s, -12 st +0 ct|partial 98.0 Hz error cents|10.652|+-5|bad|GranularPitchShifter::process
+harm:granular|sines 48 55 64 decaying over 3 s, -12 st +0 ct|partial 164.8 Hz error cents|25.919|+-5|bad|GranularPitchShifter::process
+harm:granular|sines 48 55 64 decaying over 3 s, -12 st +0 ct|level re dry after the 3 dB centre pan, dB|-0.185|+-3|ok|
+harm:granular|sine A4 onset (1 ms attack), -12 st +0 ct|10-90 % rise ms (dry 0.5)|4.75|none (info)|info|
+harm:granular|sine A4 onset (1 ms attack), -12 st +0 ct|half level reached after the dry one ms|4.5|none (info)|info|
+harm:granular|sines 48 55 64 decaying over 3 s, -5 st +0 ct|partial 98.0 Hz error cents|4.222|+-5|suspicious|GranularPitchShifter::process
+harm:granular|sines 48 55 64 decaying over 3 s, -5 st +0 ct|partial 146.8 Hz error cents|3.546|+-5|suspicious|GranularPitchShifter::process
+harm:granular|sines 48 55 64 decaying over 3 s, -5 st +0 ct|partial 246.9 Hz error cents|8.713|+-5|bad|GranularPitchShifter::process
+harm:granular|sines 48 55 64 decaying over 3 s, -5 st +0 ct|level re dry after the 3 dB centre pan, dB|-0.170|+-3|ok|
+harm:granular|sine A4 onset (1 ms attack), -5 st +0 ct|10-90 % rise ms (dry 0.5)|4.75|none (info)|info|
+harm:granular|sine A4 onset (1 ms attack), -5 st +0 ct|half level reached after the dry one ms|2|none (info)|info|
+harm:granular|sines 48 55 64 decaying over 3 s, +4 st +0 ct|partial 164.8 Hz error cents|-2.574|+-5|suspicious|GranularPitchShifter::process
+harm:granular|sines 48 55 64 decaying over 3 s, +4 st +0 ct|partial 246.9 Hz error cents|-2.180|+-5|ok|
+harm:granular|sines 48 55 64 decaying over 3 s, +4 st +0 ct|partial 415.3 Hz error cents|-5.384|+-5|bad|GranularPitchShifter::process
+harm:granular|sines 48 55 64 decaying over 3 s, +4 st +0 ct|level re dry after the 3 dB centre pan, dB|-0.235|+-3|ok|
+harm:granular|sine A4 onset (1 ms attack), +4 st +0 ct|10-90 % rise ms (dry 0.5)|2|none (info)|info|
+harm:granular|sine A4 onset (1 ms attack), +4 st +0 ct|half level reached after the dry one ms|31|none (info)|info|
+harm:granular|sines 48 55 64 decaying over 3 s, +7 st +0 ct|partial 196.0 Hz error cents|-4.192|+-5|suspicious|GranularPitchShifter::process
+harm:granular|sines 48 55 64 decaying over 3 s, +7 st +0 ct|partial 293.7 Hz error cents|-3.531|+-5|suspicious|GranularPitchShifter::process
+harm:granular|sines 48 55 64 decaying over 3 s, +7 st +0 ct|partial 493.9 Hz error cents|-8.705|+-5|bad|GranularPitchShifter::process
+harm:granular|sines 48 55 64 decaying over 3 s, +7 st +0 ct|level re dry after the 3 dB centre pan, dB|-0.251|+-3|ok|
+harm:granular|sine A4 onset (1 ms attack), +7 st +0 ct|10-90 % rise ms (dry 0.5)|1.75|none (info)|info|
+harm:granular|sine A4 onset (1 ms attack), +7 st +0 ct|half level reached after the dry one ms|29.25|none (info)|info|
+harm:granular|sines 48 55 64 decaying over 3 s, +12 st +0 ct|partial 261.6 Hz error cents|-6.606|+-5|bad|GranularPitchShifter::process
+harm:granular|sines 48 55 64 decaying over 3 s, +12 st +0 ct|partial 392.0 Hz error cents|-5.627|+-5|bad|GranularPitchShifter::process
+harm:granular|sines 48 55 64 decaying over 3 s, +12 st +0 ct|partial 659.3 Hz error cents|-13.400|+-5|bad|GranularPitchShifter::process
+harm:granular|sines 48 55 64 decaying over 3 s, +12 st +0 ct|level re dry after the 3 dB centre pan, dB|-0.284|+-3|ok|
+harm:granular|sine A4 onset (1 ms attack), +12 st +0 ct|10-90 % rise ms (dry 0.5)|16.75|none (info)|info|
+harm:granular|sine A4 onset (1 ms attack), +12 st +0 ct|half level reached after the dry one ms|20.5|none (info)|info|
+harm:granular|sines 48 55 64 decaying over 3 s, +0 st +25 ct|partial 132.7 Hz error cents|-0.262|+-5|ok|
+harm:granular|sines 48 55 64 decaying over 3 s, +0 st +25 ct|partial 198.8 Hz error cents|-0.238|+-5|ok|
+harm:granular|sines 48 55 64 decaying over 3 s, +0 st +25 ct|partial 334.4 Hz error cents|-0.557|+-5|ok|
+harm:granular|sines 48 55 64 decaying over 3 s, +0 st +25 ct|level re dry after the 3 dB centre pan, dB|-0.236|+-3|ok|
+harm:granular|sine A4 onset (1 ms attack), +0 st +25 ct|10-90 % rise ms (dry 0.5)|2.25|none (info)|info|
+harm:granular|sine A4 onset (1 ms attack), +0 st +25 ct|half level reached after the dry one ms|37.5|none (info)|info|
+harm:granular|formant vowel A at A2, -5 st, formant preserve 0|envelope distance to the unshifted vowel dB RMS|26.81|none (info)|info|
+harm:granular|formant vowel A at A2, -5 st, formant preserve 0|envelope distance to the shifted vowel dB RMS|22.48|none (info)|info|
+harm:granular|formant vowel A at A2, -5 st, formant preserve 1|envelope distance to the unshifted vowel dB RMS|26.81|none (info)|info|
+harm:granular|formant vowel A at A2, -5 st, formant preserve 1|envelope distance to the shifted vowel dB RMS|22.48|none (info)|info|
+harm:granular|formant vowel A at A2, -5 st, formant preserve 1|envelope nearer to the unshifted vowel|no|yes (own bar)|suspicious|PitchShiftProcessor::setFormantPreserve has no effect outside Phase Vocoder
+harm:granular|formant vowel A at A2, +4 st, formant preserve 0|envelope distance to the unshifted vowel dB RMS|28.23|none (info)|info|
+harm:granular|formant vowel A at A2, +4 st, formant preserve 0|envelope distance to the shifted vowel dB RMS|20.09|none (info)|info|
+harm:granular|formant vowel A at A2, +4 st, formant preserve 1|envelope distance to the unshifted vowel dB RMS|28.23|none (info)|info|
+harm:granular|formant vowel A at A2, +4 st, formant preserve 1|envelope distance to the shifted vowel dB RMS|20.09|none (info)|info|
+harm:granular|formant vowel A at A2, +4 st, formant preserve 1|envelope nearer to the unshifted vowel|no|yes (own bar)|suspicious|PitchShiftProcessor::setFormantPreserve has no effect outside Phase Vocoder
+harm:granular|formant vowel A at A2, +7 st, formant preserve 0|envelope distance to the unshifted vowel dB RMS|28.43|none (info)|info|
+harm:granular|formant vowel A at A2, +7 st, formant preserve 0|envelope distance to the shifted vowel dB RMS|21.87|none (info)|info|
+harm:granular|formant vowel A at A2, +7 st, formant preserve 1|envelope distance to the unshifted vowel dB RMS|28.43|none (info)|info|
+harm:granular|formant vowel A at A2, +7 st, formant preserve 1|envelope distance to the shifted vowel dB RMS|21.87|none (info)|info|
+harm:granular|formant vowel A at A2, +7 st, formant preserve 1|envelope nearer to the unshifted vowel|no|yes (own bar)|suspicious|PitchShiftProcessor::setFormantPreserve has no effect outside Phase Vocoder

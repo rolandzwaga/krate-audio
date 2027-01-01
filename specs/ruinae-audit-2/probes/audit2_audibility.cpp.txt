@@ -1,0 +1,1258 @@
+// Audibility probe of the second Ruinae audit (audit2_audibility). Hidden cases, no assertions on the
+// sound: rows go to $AUDIT2_OUT/<case>.csv; audit2_audibility_report.js-style analysis is done after.
+
+#include "../audit_rig.h"
+
+#include "controller/controller.h"
+#include "parameters/component_state.h"
+
+#include "public.sdk/source/common/memorystream.h"
+#include "public.sdk/source/vst/hosting/hostclasses.h"
+#include "public.sdk/source/vst/vstpresetfile.h"
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <filesystem>
+#include <map>
+#include <regex>
+#include <set>
+#include <string>
+
+using namespace RuinaeAuditRig;
+using namespace Ruinae;
+using namespace Steinberg;
+using Steinberg::Vst::ParamID;
+
+namespace {
+
+constexpr double kSr = 44100.0;
+constexpr int kBands = 24;
+
+std::string outDir() {
+    const char* d = std::getenv("AUDIT2_OUT");
+    return d ? d : ".";
+}
+
+// --------------------------------------------------------------------------- features
+struct Feat {
+    double rmsDb = -200, centroid = 0, depth = 0, rate = 0, onsets = 0, tail = 0, corr = 1, pitch = 0;
+    std::array<double, kBands> band{};
+    uint64_t hash = 0;
+    size_t nEv = 0;
+    uint64_t evHash = 0;
+    std::vector<float> tf;  // per channel, per 46 ms frame, 12 band dB
+    double balance = 0;
+};
+
+double db(double lin) { return lin > 1e-10 ? 20.0 * std::log10(lin) : -200.0; }
+
+uint64_t fnv(uint64_t h, const void* p, size_t n) {
+    const auto* c = static_cast<const unsigned char*>(p);
+    for (size_t i = 0; i < n; ++i) h = (h ^ c[i]) * 1099511628211ull;
+    return h;
+}
+
+/// held window [on, off) in samples
+Feat analyse(const Rig& r, size_t on, size_t off) {
+    Feat f;
+    const auto& L = r.L;
+    const auto& R = r.R;
+    const size_t N = L.size();
+    off = std::min(off, N);
+    f.hash = fnv(fnv(1469598103934665603ull, L.data(), N * 4), R.data(), N * 4);
+    f.evHash = 1469598103934665603ull;
+    for (const auto& e : r.outNotes) {
+        const int64_t v[3] = {e.pos, e.on ? 1 : 0, e.pitch};
+        f.evHash = fnv(f.evHash, v, sizeof v);
+    }
+    f.nEv = r.outNotes.size();
+
+    double ll = 0, rr = 0, lr = 0;
+    for (size_t i = 0; i < N; ++i) {
+        ll += double(L[i]) * L[i];
+        rr += double(R[i]) * R[i];
+        lr += double(L[i]) * R[i];
+    }
+    f.rmsDb = db(std::sqrt((ll + rr) / (2.0 * N)));
+    f.corr = (ll > 1e-12 && rr > 1e-12) ? lr / std::sqrt(ll * rr) : 1.0;
+
+    // Welch power spectrum of the whole render, L and R powers added
+    constexpr size_t W = 4096;
+    std::vector<double> P(W / 2 + 1, 0.0);
+    std::vector<double> win(W);
+    for (size_t i = 0; i < W; ++i) win[i] = 0.5 - 0.5 * std::cos(2 * kPi * i / (W - 1));
+    std::vector<std::complex<double>> a(W);
+    size_t frames = 0;
+    for (size_t s = 0; s + W <= N; s += W / 2, ++frames)
+        for (const auto* x : {&L, &R}) {
+            for (size_t i = 0; i < W; ++i) a[i] = double((*x)[s + i]) * win[i];
+            fft(a);
+            for (size_t k = 0; k <= W / 2; ++k) P[k] += std::norm(a[k]);
+        }
+    const double norm = frames ? 1.0 / (2.0 * frames * (W * W / 16.0)) : 0.0;
+    double num = 0, den = 0;
+    std::array<double, kBands> bp{};
+    const double lo = 30.0, hi = 18000.0;
+    for (size_t k = 2; k <= W / 2; ++k) {
+        const double hz = k * kSr / W;
+        const double p = P[k] * norm;
+        num += hz * p;
+        den += p;
+        if (hz >= lo && hz < hi) {
+            int b = std::min(kBands - 1, int(std::log(hz / lo) / std::log(hi / lo) * kBands));
+            bp[size_t(b)] += p;
+        } else if (hz < lo) {
+            bp[0] += p;
+        }
+    }
+    f.centroid = den > 1e-14 ? num / den : 0.0;
+    for (int b = 0; b < kBands; ++b) f.band[size_t(b)] = std::max(-100.0, 10.0 * std::log10(bp[size_t(b)] + 1e-20));
+
+    f.balance = db(std::sqrt(ll / N)) - db(std::sqrt(rr / N));
+    constexpr size_t TW = 2048;
+    std::vector<std::complex<double>> t(TW);
+    for (const auto* x : {&L, &R})
+        for (size_t s = 0; s + TW <= N; s += TW) {
+            for (size_t i = 0; i < TW; ++i) t[i] = double((*x)[s + i]) * (0.5 - 0.5 * std::cos(2 * kPi * i / (TW - 1)));
+            fft(t);
+            std::array<double, 12> tb{};
+            for (size_t k = 1; k <= TW / 2; ++k) {
+                const double hz = k * kSr / TW;
+                const int b = std::clamp(int(std::log(std::max(hz, 30.0) / 30.0) / std::log(600.0) * 12), 0, 11);
+                tb[size_t(b)] += std::norm(t[k]) / (TW * double(TW) / 16.0);
+            }
+            for (double v : tb) f.tf.push_back(float(10.0 * std::log10(v + 1e-20)));
+        }
+
+    // envelope, 5 ms hop, 10 ms window
+    const auto hop = size_t(0.005 * kSr);
+    std::vector<double> env;
+    for (size_t s = 0; s + 2 * hop <= N; s += hop) {
+        double e = 0;
+        for (size_t i = s; i < s + 2 * hop; ++i) e += double(L[i]) * L[i] + double(R[i]) * R[i];
+        env.push_back(std::sqrt(e / (4.0 * hop)));
+    }
+    double peak = 0;
+    for (double e : env) peak = std::max(peak, e);
+    const size_t i0 = std::min(env.size(), (on + size_t(0.2 * kSr)) / hop);
+    const size_t i1 = std::min(env.size(), off / hop);
+    if (i1 > i0 + 20) {
+        double m = 0;
+        for (size_t i = i0; i < i1; ++i) m += env[i];
+        m /= double(i1 - i0);
+        double v = 0;
+        for (size_t i = i0; i < i1; ++i) v += (env[i] - m) * (env[i] - m);
+        f.depth = m > 1e-5 ? std::sqrt(v / double(i1 - i0)) / m : 0.0;
+        double best = 0;
+        for (double hz = 0.5; hz <= 40.0; hz += 0.25) {
+            std::complex<double> s = 0;
+            for (size_t i = i0; i < i1; ++i)
+                s += (env[i] - m) * std::polar(1.0, -2 * kPi * hz * double(i - i0) * hop / kSr);
+            if (std::abs(s) > best) {
+                best = std::abs(s);
+                f.rate = hz;
+            }
+        }
+        if (f.depth < 0.02) f.rate = 0;
+    }
+    int nOn = 0;
+    size_t last = 0;
+    for (size_t i = 0; i < env.size(); ++i) {
+        const double prev = i >= 4 ? env[i - 4] : 0.0;
+        if (env[i] > std::max(0.003, 2.0 * prev) && (nOn == 0 || i - last > 10)) {
+            ++nOn;
+            last = i;
+        }
+    }
+    f.onsets = nOn / (double(N) / kSr);
+    size_t lastLoud = off / hop;
+    for (size_t i = off / hop; i < env.size(); ++i)
+        if (env[i] > peak * 0.001) lastLoud = i;
+    f.tail = peak > 1e-6 ? (double(lastLoud) * hop - double(off)) / kSr : 0.0;
+    f.tail = std::max(0.0, f.tail);
+
+    // pitch: strongest peak 40..5000 Hz, mono, 32768 samples from on + 0.2 s
+    constexpr size_t PN = 32768;
+    const size_t s0 = on + size_t(0.2 * kSr);
+    if (s0 + PN <= N) {
+        std::vector<std::complex<double>> x(PN);
+        for (size_t i = 0; i < PN; ++i)
+            x[i] = 0.5 * (double(L[s0 + i]) + R[s0 + i]) * (0.5 - 0.5 * std::cos(2 * kPi * i / (PN - 1)));
+        fft(x);
+        size_t best = 30;
+        for (size_t k = 30; k < size_t(5000 * PN / kSr); ++k)
+            if (std::norm(x[k]) > std::norm(x[best])) best = k;
+        const double ya = std::log(std::norm(x[best - 1]) + 1e-30), yb = std::log(std::norm(x[best]) + 1e-30),
+                     yc = std::log(std::norm(x[best + 1]) + 1e-30);
+        const double d = ya - 2 * yb + yc;
+        if (std::abs(x[best]) > 1e-2) f.pitch = (double(best) + (d != 0 ? 0.5 * (ya - yc) / d : 0.0)) * kSr / PN;
+    }
+    return f;
+}
+
+double bandDist(const Feat& a, const Feat& b) {
+    double top = -100;
+    for (int i = 0; i < kBands; ++i) top = std::max({top, a.band[size_t(i)], b.band[size_t(i)]});
+    const double fl = std::max(-100.0, top - 60.0);
+    double s = 0;
+    for (int i = 0; i < kBands; ++i) {
+        const double d = std::max(a.band[size_t(i)], fl) - std::max(b.band[size_t(i)], fl);
+        s += d * d;
+    }
+    return std::sqrt(s / kBands);
+}
+
+double timeDist(const Feat& a, const Feat& b) {
+    float top = -100;
+    for (float v : a.tf) top = std::max(top, v);
+    for (float v : b.tf) top = std::max(top, v);
+    const float fl = std::max(-90.0f, top - 50.0f);
+    double s = 0;
+    size_t n = 0;
+    for (size_t i = 0; i < std::min(a.tf.size(), b.tf.size()); ++i) {
+        if (a.tf[i] <= fl && b.tf[i] <= fl) continue;
+        const double d = std::max(a.tf[i], fl) - std::max(b.tf[i], fl);
+        s += d * d;
+        ++n;
+    }
+    return n ? std::sqrt(s / double(n)) : 0.0;
+}
+
+struct Diff {
+    double tdist = 0, balance = 0;
+    double level = 0, cent = 0, band = 0, depth = 0, rate = 0, onsets = 0, tail = 0, corr = 0, cents = 0;
+    bool events = false, bits = false;
+    void max(const Diff& o) {
+        level = std::max(level, o.level);
+        tdist = std::max(tdist, o.tdist);
+        balance = std::max(balance, o.balance);
+        cent = std::max(cent, o.cent);
+        band = std::max(band, o.band);
+        depth = std::max(depth, o.depth);
+        rate = std::max(rate, o.rate);
+        onsets = std::max(onsets, o.onsets);
+        tail = std::max(tail, o.tail);
+        corr = std::max(corr, o.corr);
+        cents = std::max(cents, o.cents);
+        events = events || o.events;
+        bits = bits || o.bits;
+    }
+};
+
+double rel(double a, double b, double floor) { return std::fabs(a - b) / std::max({std::fabs(a), std::fabs(b), floor}); }
+
+Diff diff(const Feat& a, const Feat& b) {
+    Diff d;
+    d.level = (a.rmsDb < -80 && b.rmsDb < -80) ? 0 : std::fabs(a.rmsDb - b.rmsDb);
+    d.cent = rel(a.centroid, b.centroid, 20.0) * 100;
+    d.band = bandDist(a, b);
+    d.depth = std::fabs(a.depth - b.depth);
+    d.rate = (a.depth > 0.05 || b.depth > 0.05) ? rel(a.rate, b.rate, 0.5) * 100 : 0;
+    d.onsets = std::fabs(a.onsets - b.onsets);
+    d.tail = rel(a.tail, b.tail, 0.2) * 100;
+    d.corr = std::fabs(a.corr - b.corr);
+    d.cents = (a.pitch > 0 && b.pitch > 0) ? std::fabs(1200 * std::log2(a.pitch / b.pitch)) : 0;
+    d.events = a.evHash != b.evHash;
+    d.tdist = timeDist(a, b);
+    d.balance = (a.rmsDb > -80 && b.rmsDb > -80) ? std::fabs(a.balance - b.balance) : 0;
+    d.bits = a.hash != b.hash || d.events;
+    return d;
+}
+
+// --------------------------------------------------------------------------- controller, state
+struct PInfo {
+    ParamID id;
+    std::string name;
+    double def;
+    int steps;
+    bool list, hidden, bypass;
+};
+
+std::string ascii(const Vst::TChar* s) {
+    std::string r;
+    for (; *s; ++s) r += (*s < 128 && *s != '|' && *s != ',') ? char(*s) : '?';
+    return r;
+}
+
+const std::vector<PInfo>& params() {
+    static const std::vector<PInfo> v = [] {
+        Controller c;
+        c.initialize(nullptr);
+        std::vector<PInfo> out;
+        for (int32 i = 0; i < c.getParameterCount(); ++i) {
+            Vst::ParameterInfo in{};
+            c.getParameterInfo(i, in);
+            out.push_back({in.id, ascii(in.title), in.defaultNormalizedValue, int(in.stepCount),
+                           (in.flags & Vst::ParameterInfo::kIsList) != 0,
+                           (in.flags & (Vst::ParameterInfo::kIsHidden | Vst::ParameterInfo::kIsReadOnly)) != 0,
+                           (in.flags & Vst::ParameterInfo::kIsBypass) != 0});
+        }
+        c.terminate();
+        return out;
+    }();
+    return v;
+}
+
+std::vector<char> presetBytes(const std::filesystem::path& p) {
+    auto stream = owned(Vst::FileStream::open(p.string().c_str(), "rb"));
+    REQUIRE(stream);
+    Vst::PresetFile pf(stream);
+    REQUIRE(pf.readChunkList());
+    const auto* e = pf.getEntry(Vst::kComponentState);
+    REQUIRE(e);
+    std::vector<char> b(size_t(e->size));
+    stream->seek(e->offset, IBStream::kIBSeekSet, nullptr);
+    int32 got = 0;
+    stream->read(b.data(), int32(b.size()), &got);
+    return b;
+}
+
+std::map<ParamID, double> valuesOf(std::vector<char>& bytes) {
+    Controller c;
+    c.initialize(nullptr);
+    MemoryStream in(bytes.data(), TSize(bytes.size()));
+    c.setComponentState(&in);
+    std::map<ParamID, double> m;
+    for (const auto& p : params()) m[p.id] = c.getParamNormalized(p.id);
+    c.terminate();
+    return m;
+}
+
+struct Route {
+    int slot, source, dest;
+    double amount;
+};
+
+void sendRoute(Rig& r, const Route& rt) {
+    auto msg = owned(new Vst::HostMessage);
+    msg->setMessageID("VoiceModRouteUpdate");
+    auto* a = msg->getAttributes();
+    a->setInt("slotIndex", rt.slot);
+    a->setInt("source", rt.source);
+    a->setInt("destination", rt.dest);
+    a->setFloat("amount", rt.amount);
+    a->setInt("active", 1);
+    r.proc->notify(msg);
+}
+void removeRoute(Rig& r, int slot) {
+    auto msg = owned(new Vst::HostMessage);
+    msg->setMessageID("VoiceModRouteRemove");
+    msg->getAttributes()->setInt("slotIndex", slot);
+    r.proc->notify(msg);
+}
+
+bool editorOnly(const PInfo& p) {
+    const int i = int(p.id);
+    return p.bypass || i >= 10000 || (i >= 3294 && i <= 3299) || i == 3371 || i == 3372 || i == 3500 ||
+           (i >= 3520 && i <= 3540);
+}
+
+// =========================================================================== PRESETS
+struct Section {
+    std::string name;
+    std::vector<ParamID> ids;  // set to the default
+    int voiceSlot = -1;
+};
+
+std::vector<std::filesystem::path> presetFiles() {
+    std::vector<std::filesystem::path> v;
+    for (const auto& e : std::filesystem::recursive_directory_iterator(RUINAE_RESOURCES_DIR "/presets"))
+        if (e.path().extension() == ".vstpreset") v.push_back(e.path());
+    std::sort(v.begin(), v.end());
+    return v;
+}
+
+Feat renderPreset(std::vector<char>* bytes, bool arp, const std::vector<std::pair<ParamID, double>>& changes,
+                  int removeSlot) {
+    Rig r(kSr, 512);
+    r.useCtx = true;
+    r.playing = true;
+    if (bytes) {
+        MemoryStream in(bytes->data(), TSize(bytes->size()));
+        REQUIRE(r.proc->setState(&in) == kResultTrue);
+    }
+    if (removeSlot >= 0) removeRoute(r, removeSlot);
+    if (arp) r.param(kArpMidiOutId, 1.0, 0);
+    for (const auto& c : changes) r.param(c.first, c.second, 0);
+    const double hold = arp ? 4.0 : 2.0;
+    for (int n : arp ? std::vector<int>{48, 52, 55} : std::vector<int>{48}) {
+        r.noteOn(n, 0.8f, 0);
+        r.noteOff(n, r.at(hold));
+    }
+    r.render(r.at(hold + 1.0));
+    return analyse(r, 0, size_t(r.at(hold)));
+}
+
+std::string featCsv(const Feat& f) {
+    char b[1024];
+    int n = std::snprintf(b, sizeof b, "%.3f,%.2f,%.4f,%.2f,%.3f,%.3f,%.4f,%.2f,%zu,%llu", f.rmsDb, f.centroid,
+                          f.depth, f.rate, f.onsets, f.tail, f.corr, f.pitch, f.nEv,
+                          static_cast<unsigned long long>(f.evHash));
+    for (double x : f.band) n += std::snprintf(b + n, sizeof b - size_t(n), ",%.2f", x);
+    return b;
+}
+std::string diffCsv(const Diff& d) {
+    char b[256];
+    std::snprintf(b, sizeof b, "%.3f,%.2f,%.3f,%.4f,%.2f,%.3f,%.2f,%.4f,%.2f,%d,%d,%.3f,%.3f", d.level, d.cent, d.band, d.depth,
+                  d.rate, d.onsets, d.tail, d.corr, d.cents, int(d.events), int(d.bits), d.tdist, d.balance);
+    return b;
+}
+
+bool in(ParamID id, int a, int b) { return int(id) >= a && int(id) <= b; }
+
+std::vector<Section> sectionsOf(const std::map<ParamID, double>& val,
+                                const std::map<ParamID, double>& def) {
+    std::vector<Section> out;
+    auto moved = [&](ParamID id) { return std::fabs(val.at(id) - def.at(id)) > 1e-5; };
+    auto range = [&](const char* name, auto pred) {
+        Section s{name, {}, -1};
+        bool any = false;
+        for (const auto& p : params())
+            if (!editorOnly(p) && pred(p)) {
+                s.ids.push_back(p.id);
+                any = any || moved(p.id);
+            }
+        if (any) out.push_back(s);
+    };
+    auto ids = [&](const char* name, int a, int b) { range(name, [=](const PInfo& p) { return in(p.id, a, b); }); };
+    ids("osc B", 200, 299);
+    ids("mixer", 300, 399);
+    ids("filter (all)", 400, 499);
+    ids("filter env amount", 403, 403);
+    ids("amp velocity amount", 708, 708);
+    ids("distortion", 500, 599);
+    ids("trance gate", 600, 699);
+    ids("LFO 1", 1000, 1099);
+    ids("LFO 2", 1100, 1199);
+    ids("global filter", 1400, 1499);
+    ids("delay", 1500, 1500);
+    ids("reverb", 1501, 1501);
+    ids("harmonizer", 1503, 1503);
+    ids("modulation fx", 1918, 1918);
+    for (int i = 0; i < 8; ++i) {
+        const ParamID src = ParamID(1300 + 3 * i);
+        if (val.at(src) > 1e-5) {
+            char n[64];
+            std::snprintf(n, sizeof n, "global route %d (src %d dst %d amt %.2f)", i,
+                          int(std::lround(val.at(src) * 14)), int(std::lround(val.at(src + 1) * 14)),
+                          val.at(src + 2) * 2 - 1);
+            out.push_back({n, {src}, -1});
+        }
+    }
+    ids("arp velocity lane", 3020, 3052);
+    ids("arp gate lane", 3060, 3092);
+    ids("arp pitch lane", 3100, 3132);
+    ids("arp modifier lane", 3140, 3181);
+    ids("arp ratchet lane", 3190, 3222);
+    ids("arp euclidean", 3230, 3233);
+    ids("arp condition lane", 3240, 3280);
+    ids("arp spice/humanize", 3290, 3292);
+    ids("arp scale", 3300, 3302);
+    ids("arp chord lane", 3304, 3336);
+    ids("arp inversion lane", 3337, 3369);
+    ids("arp voicing", 3370, 3370);
+    return out;
+}
+
+void presetPart(int part, int parts) {
+    const auto files = presetFiles();
+    REQUIRE(files.size() == 168);
+    FILE* fp = std::fopen((outDir() + "/presets_feat_" + std::to_string(part) + ".csv").c_str(), "w");
+    FILE* fs = std::fopen((outDir() + "/presets_sections_" + std::to_string(part) + ".csv").c_str(), "w");
+    REQUIRE(fp);
+    REQUIRE(fs);
+    Rig fresh(kSr);
+    MemoryStream st;
+    REQUIRE(fresh.proc->getState(&st) == kResultTrue);
+    std::vector<char> defBytes(st.getData(), st.getData() + st.getSize());
+    const auto def = valuesOf(defBytes);
+    for (size_t i = size_t(part); i < files.size(); i += size_t(parts)) {
+        const auto cat = files[i].parent_path().filename().string();
+        const auto name = files[i].stem().string();
+        const bool arp = cat.rfind("Arp", 0) == 0;
+        auto bytes = presetBytes(files[i]);
+        const auto val = valuesOf(bytes);
+        const Feat a = renderPreset(&bytes, arp, {}, -1);
+        const Feat a2 = renderPreset(&bytes, arp, {}, -1);
+        const Feat dflt = renderPreset(nullptr, arp, {}, -1);
+        std::fprintf(fp, "%s,%s,%d,%s\n", cat.c_str(), name.c_str(), int(arp), featCsv(a).c_str());
+        std::fprintf(fs, "%s,%s,__repeat,%s\n", cat.c_str(), name.c_str(), diffCsv(diff(a, a2)).c_str());
+        std::fprintf(fs, "%s,%s,__default,%s\n", cat.c_str(), name.c_str(), diffCsv(diff(a, dflt)).c_str());
+        auto secs = sectionsOf(val, def);
+        auto sb = ScratchStatePacks{};
+        ArpeggiatorParams ap;
+        readComponentState(bytes.data(), bytes.size(), sb, ap);
+        const auto routes = sb.voiceRoutes_.loadAll();
+        for (size_t k = 0; k < routes.size(); ++k) {
+            const auto& rt = routes[k];
+            if (!rt.active) continue;
+            char n[96];
+            std::snprintf(n, sizeof n, "voice route %zu (src %d dst %d amt %.2f byp %d)", k, rt.source,
+                          rt.destination, double(rt.amount), rt.bypass);
+            secs.push_back({n, {}, int(k)});
+        }
+        for (const auto& s : secs) {
+            std::vector<std::pair<ParamID, double>> ch;
+            for (auto id : s.ids) ch.emplace_back(id, def.at(id));
+            const Feat b = renderPreset(&bytes, arp, ch, s.voiceSlot);
+            std::string moved;
+            for (auto id : s.ids)
+                if (std::fabs(val.at(id) - def.at(id)) > 1e-5 && moved.size() < 120) {
+                    char m[48];
+                    std::snprintf(m, sizeof m, "%u=%.3f ", unsigned(id), val.at(id));
+                    moved += m;
+                }
+            std::fprintf(fs, "%s,%s,%s,%s,%s\n", cat.c_str(), name.c_str(), s.name.c_str(),
+                         diffCsv(diff(a, b)).c_str(), moved.c_str());
+        }
+        std::fflush(fp);
+        std::fflush(fs);
+    }
+    std::fclose(fp);
+    std::fclose(fs);
+}
+
+// =========================================================================== PARAMETERS
+using Cfg = std::function<void(Rig&)>;
+enum class Play { Chord, Legato, Repeat, Arp, Bend, Many, Detached };
+struct Ctx {
+    std::string name;
+    Play play = Play::Chord;
+    Cfg cfg = [](Rig&) {};
+    std::vector<Route> routes;
+    float vel = 0.8f;
+};
+
+double idx(int i, int n) { return double(i) / double(n - 1); }
+
+void globalRoute(Rig& r, int source, int dest = 4, double amount = 1.0, int slot = 0) {
+    r.param(ParamID(1300 + 3 * slot), source / 14.0);
+    r.param(ParamID(1301 + 3 * slot), dest / 14.0);
+    r.param(ParamID(1302 + 3 * slot), 0.5 + 0.5 * amount);
+}
+void midCut(Rig& r, double c = 0.5) { r.param(kFilterCutoffId, c); }
+
+void oscCtx(Ctx& c, ParamID id) {
+    const bool b = id >= 200;
+    const int off = int(id) - (b ? 100 : 0);
+    const ParamID base = b ? 100 : 0;
+    int type = 0;
+    if (in(off, 114, 115)) type = 2;
+    if (in(off, 116, 120)) type = 3;
+    if (in(off, 121, 123)) type = 4;
+    if (in(off, 124, 127)) type = 5;
+    if (in(off, 128, 133)) type = 6;
+    if (in(off, 134, 135)) type = 7;
+    if (in(off, 136, 138)) type = 8;
+    if (off == 139) type = 9;
+    c.name = std::string(b ? "osc B" : "osc A") + " type " + std::to_string(type);
+    c.cfg = [=](Rig& r) {
+        if (b) {
+            r.param(kOscBLevelId, 1.0);
+            r.param(kMixerPositionId, 1.0);
+            r.param(kOscBWaveformId, 0.25);
+            r.param(kOscBTuneId, 0.5);
+            r.param(kOscBFineId, 0.5);
+        }
+        if (off != 100) r.param(base + 100, type / 9.0);
+        if (off == 111) r.param(base + 110, 0.75);          // pulse
+        if (off == 120) r.param(base + 117, 0.75);          // sync slave pulse
+        if (in(off, 116, 120)) {
+            if (off != 116) r.param(base + 116, 0.35);
+            if (off != 119) r.param(base + 119, 1.0);
+        }
+        if (off == 115) r.param(base + 114, 0.0);
+        if (off == 114) r.param(base + 115, 0.7);
+        if (in(off, 125, 127)) r.param(base + 125, off == 125 ? 0.5 : 0.7);
+        if (off == 123) r.param(base + 121, 0.25);
+    };
+}
+
+const char* kFiltNames[13] = {"LP", "HP", "BP", "Notch", "Ladder", "Formant", "Comb", "Allpass",
+                              "Peak", "LoShelf", "HiShelf", "EnvFilter", "SelfOsc"};
+
+bool context(const PInfo& p, Ctx& c) {
+    const ParamID id = p.id;
+    const int i = int(id);
+    c.name = "base";
+    if (i == 3510) { c.name = "chord"; return true; }
+    if (i == 3511) {
+        c.name = "voice route aftertouch > cutoff";
+        c.routes = {{0, 7, 0, 1.0}};
+        c.cfg = [](Rig& r) { midCut(r); };
+        return true;
+    }
+    if (i == 3512) {
+        c.name = "macro 1 > all-voice cutoff";
+        c.cfg = [](Rig& r) { midCut(r, 0.4); globalRoute(r, 5); };
+        return true;
+    }
+    if (i == 2205) {
+        c.name = "loud 6 voices; soft limit off";
+        c.play = Play::Many;
+        c.cfg = [](Rig& r) { r.param(kSoftLimitId, 0.0); };
+        return true;
+    }
+    if (i <= 5) {
+        c.name = "chord";
+        if (i == 0) return true;
+        if (i == 1 || i == 2) { c.name = "chord (poly/mono)"; return true; }
+        if (i == 3) {
+            c.name = "loud: master 1, 6 saws";
+            c.play = Play::Many;
+            c.cfg = [](Rig& r) { r.param(kMasterGainId, 1.0); };
+            return true;
+        }
+        if (i == 4) { c.name = "voice spread 1"; c.cfg = [](Rig& r) { r.param(kSpreadId, 1.0); }; return true; }
+        if (i == 5) return true;
+        return false;
+    }
+    if (i == 104 || i == 204) {
+        c.name = "polyphony 1, repeated notes (phase reset / continuous)";
+        c.play = Play::Detached;
+        c.cfg = [=](Rig& r) {
+            r.param(kPolyphonyId, 0.0);
+            if (i == 204) { r.param(kOscBLevelId, 1.0); r.param(kMixerPositionId, 1.0); }
+        };
+        return true;
+    }
+    if (in(id, 100, 299)) { oscCtx(c, id); return true; }
+    if (in(id, 300, 399)) {
+        c.name = i == 300 ? "A saw + B square +7, pos 0.5" : (i == 301 ? "crossfade A saw / B square" : "spectral morph 0.5");
+        c.cfg = [=](Rig& r) {
+            r.param(kOscBLevelId, 1.0);
+            r.param(kOscBWaveformId, 0.5);
+            r.param(kOscBTuneId, 0.5 + 7.0 / 48.0);
+            if (i != 301) r.param(kMixerPositionId, 0.5);
+            if (i > 301) r.param(kMixerModeId, 1.0);
+        };
+        return true;
+    }
+    if (in(id, 400, 499)) {
+        int type = 0;
+        if (in(id, 405, 406)) type = 4;
+        if (in(id, 407, 408)) type = 5;
+        if (i == 409) type = 6;
+        if (in(id, 410, 411)) type = 0;
+        if (i == 412) type = 8;
+        if (in(id, 413, 418)) type = 11;
+        if (in(id, 421, 424)) type = 12;
+        c.name = std::string("filter ") + kFiltNames[type] + ", cutoff 0.5";
+        c.cfg = [=](Rig& r) {
+            if (i != 400) r.param(kFilterTypeId, type / 12.0);
+            midCut(r);
+            r.param(kFilterResonanceId, 0.15);
+            if (i == 403 || in(id, 800, 899)) r.param(kFilterEnvDecayId, envNorm(600));
+            if (i == 403) { r.param(kFilterEnvSustainId, 0.0); r.param(kFilterEnvDecayId, envNorm(600)); }
+            if (i == 412) r.param(kFilterSvfGainId, 0.85);
+            if (in(id, 413, 418)) { r.param(kFilterEnvFltDepthId, 1.0); r.param(kFilterResonanceId, 0.3); }
+            if (in(id, 421, 424) && i != 402) r.param(kFilterResonanceId, 1.0);
+        };
+        return true;
+    }
+    if (in(id, 500, 599)) {
+        int type = 4;
+        if (in(id, 510, 512)) type = 1;
+        if (in(id, 520, 522)) type = 2;
+        if (in(id, 530, 533)) type = 3;
+        if (i == 540) type = 4;
+        if (in(id, 550, 552)) type = 5;
+        if (in(id, 560, 564)) type = 6;
+        c.name = "distortion type " + std::to_string(type) + " drive 0.6";
+        c.cfg = [=](Rig& r) {
+            if (i != 500) r.param(kDistortionTypeId, type / 6.0);
+            if (i != 501) r.param(kDistortionDriveId, 0.6);
+            if (i == 522) r.param(kDistortionSpectralModeId, 1.0);
+            if (i == 561 || i == 563 || i == 564) r.param(kDistortionRingFreqId, 0.6);
+            if (i == 562) r.param(kDistortionRingFreqModeId, 1.0);
+            if (i == 560 || i == 564) r.param(kDistortionRingFreqModeId, 0.0);
+        };
+        return true;
+    }
+    if (in(id, 600, 699)) {
+        c.name = "trance gate on, 32 alternating steps, free 20 Hz";
+        c.cfg = [=](Rig& r) {
+            r.param(kTranceGateEnabledId, 1.0);
+            r.param(kTranceGateNumStepsId, 1.0);
+            r.param(kTranceGateDepthId, 1.0);
+            r.param(kTranceGateTempoSyncId, i == 607 ? 1.0 : 0.0);
+            r.param(kTranceGateRateId, 0.4);
+            for (int s = 0; s < 32; ++s) r.param(ParamID(668 + s), i == 611 ? 1.0 - s / 34.0 : (s % 2 ? 0.2 : 1.0));
+            if (i == 609 || i == 610) {
+                r.param(kTranceGateEuclideanEnabledId, 1.0);
+                if (i == 610) r.param(kTranceGateEuclideanHitsId, 5.0 / 32.0);
+            }
+        };
+        return true;
+    }
+    if (in(id, 700, 999)) {
+        const int base = i / 100 * 100;
+        const bool bez = i - base >= 10 || i - base == 7;
+        const bool bezCp = i - base >= 10;
+        c.name = base == 700 ? "amp env A300 D400 S0.5 R500" : base == 800 ? "filter env > cutoff (amount +1)"
+                                                                          : "mod env > voice route cutoff";
+        if (base == 900) c.routes = {{0, 2, 0, 1.0}};
+        if (i == 708) c.vel = 0.4f;
+        c.cfg = [=](Rig& r) {
+            r.param(ParamID(base), envNorm(300));
+            r.param(ParamID(base + 1), envNorm(400));
+            r.param(ParamID(base + 2), 0.5);
+            r.param(ParamID(base + 3), envNorm(500));
+            if (base == 800) { midCut(r, 0.3); r.param(kFilterEnvAmountId, 1.0); }
+            if (base == 900) midCut(r, 0.3);
+            if (base != 700) r.param(kAmpEnvReleaseId, envNorm(1500));
+            if (bez && bezCp) r.param(ParamID(base + 7), 1.0);
+        };
+        return true;
+    }
+    if (in(id, 1000, 1299)) {
+        const int base = i / 100 * 100;
+        const int src = base == 1000 ? 1 : base == 1100 ? 2 : 9;
+        const bool sync = base == 1200 ? i == 1204 : i - base == 6;
+        const ParamID syncId = ParamID(base + 3);
+        c.name = "route source " + std::to_string(src) + " > all-voice cutoff" + (sync ? ", sync on" : ", sync off");
+        c.cfg = [=](Rig& r) {
+            midCut(r);
+            globalRoute(r, src);
+            if (ParamID(i) != syncId) r.param(syncId, sync ? 1.0 : 0.0);
+            if (base != 1200) {
+                if (i != base) r.param(ParamID(base), 0.6);
+                r.param(ParamID(base + 2), 1.0);
+                if (i == base + 9) r.param(ParamID(base + 1), 0.25);
+            } else if (i != 1200) {
+                r.param(ParamID(1200), 0.8);
+            }
+        };
+        return true;
+    }
+    if (in(id, 1300, 1399)) {
+        const int slot = i <= 1323 ? (i - 1300) / 3 : (i - 1324) / 4;
+        c.name = "LFO1 > all-voice cutoff in that slot";
+        c.cfg = [=](Rig& r) {
+            midCut(r);
+            r.param(kLFO1SyncId, 0.0);
+            r.param(kLFO1RateId, 0.6);
+            r.param(kLFO1DepthId, 1.0);
+            globalRoute(r, 1, 4, 0.7, slot);
+            if (i > 1323 && (i - 1324) % 4 == 1) r.param(kLFO1ShapeId, 0.6);
+        };
+        return true;
+    }
+    if (in(id, 1400, 1499)) {
+        c.name = "global filter on";
+        c.cfg = [=](Rig& r) {
+            if (i != 1400) r.param(kGlobalFilterEnabledId, 1.0);
+            if (i != 1402) r.param(kGlobalFilterCutoffId, 0.45);
+            if (i == 1400) r.param(kGlobalFilterCutoffId, 0.3);
+        };
+        return true;
+    }
+    if (in(id, 1500, 1699)) {
+        int type = 0;
+        if (in(id, 1626, 1640)) type = 1;
+        if (in(id, 1646, 1658)) type = 3;
+        if (in(id, 1666, 1673)) type = 4;
+        if (in(id, 1686, 1690)) type = 2;
+        if (i == 1501) { c.name = "reverb"; return true; }
+        if (i == 1502) { c.name = "deprecated phaser enable, type none"; return true; }
+        if (i == 1503) { c.name = "harmonizer"; return true; }
+        c.name = "delay type " + std::to_string(type) + " mix 0.5 fb 0.5" + (i == 1605 ? ", sync on" : ", sync off 150 ms");
+        c.cfg = [=](Rig& r) {
+            if (i != 1500) r.param(kDelayEnabledId, 1.0);
+            if (i != 1600) r.param(kDelayTypeId, type / 4.0);
+            if (i != 1603) r.param(kDelayMixId, 0.5);
+            if (i != 1602) r.param(kDelayFeedbackId, 0.4);
+            if (i != 1604) r.param(kDelaySyncId, i == 1605 ? 1.0 : 0.0);
+            if (i != 1601) r.param(kDelayTimeId, 0.08);
+            if (i == 1607 || i == 1608) r.param(kDelayDigitalEraId, 1.0);
+            if (i == 1608) { r.param(kDelayFeedbackId, 0.9); r.param(kMasterGainId, 1.0); }
+            if (i == 1610 || i == 1611) r.param(kDelayDigitalModDepthId, 1.0);
+            if (i == 1614 || i == 1615) r.param(kDelayDigitalWavefoldAmountId, 1.0);
+            if (i == 1631) r.param(kDelayTapeSpliceEnabledId, 1.0);
+            if (i == 1690) r.param(kDelayPingPongModDepthId, 1.0);
+            if (i == 1612 || i == 1656 || i == 1687 || i == 1688) r.param(kSpreadId, 1.0);
+            if (i == 1668 || i == 1669) r.param(kDelaySpectralSpreadId, 0.5);
+            if (i == 1650) r.param(kDelayGranularPitchId, 0.6);
+            if (i == 1630) r.param(kDelayTapeSpliceIntensityId, 1.0);
+        };
+        return true;
+    }
+    if (in(id, 1700, 1799)) {
+        c.name = "reverb on, mix 0.5";
+        c.cfg = [=](Rig& r) {
+            r.param(kReverbEnabledId, 1.0);
+            if (i != 1703) r.param(kReverbMixId, 0.5);
+            if (i == 1707) r.param(kReverbModDepthId, 1.0);
+            if (i == 1708) r.param(kReverbModRateId, 0.6);
+        };
+        return true;
+    }
+    if (in(id, 1800, 1899)) {
+        c.name = "mono, legato line, porta 200 ms";
+        c.play = i == 1803 ? Play::Detached : Play::Legato;
+        c.cfg = [=](Rig& r) {
+            r.param(kVoiceModeId, 1.0);
+            r.param(kAmpEnvDecayId, envNorm(300));
+            r.param(kAmpEnvSustainId, 0.2);
+            if (i != 1802) r.param(kMonoPortamentoTimeId, std::cbrt(200.0 / 5000.0));
+        };
+        return true;
+    }
+    if (in(id, 1900, 1929)) {
+        const int type = i >= 1920 ? 3 : (i >= 1910 && i <= 1917) ? 2 : 1;
+        const bool sync = i == 1909 || i == 1917 || i == 1928;
+        const ParamID syncId = type == 1 ? kPhaserSyncId : type == 2 ? kFlangerSyncId : kChorusSyncId;
+        const ParamID mixId = type == 1 ? kPhaserMixId : type == 2 ? kFlangerMixId : kChorusMixId;
+        const ParamID fbId = type == 1 ? kPhaserFeedbackId : type == 2 ? kFlangerFeedbackId : kChorusFeedbackId;
+        c.name = "mod fx type " + std::to_string(type) + (sync ? ", sync on" : "");
+        c.cfg = [=](Rig& r) {
+            if (i != 1918) r.param(kModulationTypeId, type / 3.0);
+            if (ParamID(i) != syncId) r.param(syncId, sync ? 1.0 : 0.0);
+            if (ParamID(i) != mixId && i != 1918) r.param(mixId, 0.5);
+            if (ParamID(i) != fbId && i != 1918) r.param(fbId, 0.75);
+            if (type == 1 && i != 1901) r.param(kPhaserDepthId, 1.0);
+        };
+        return true;
+    }
+    if (in(id, 2000, 2099)) {
+        c.name = "macro > all-voice cutoff";
+        c.cfg = [=](Rig& r) { midCut(r, 0.4); globalRoute(r, 5 + i - 2000); };
+        return true;
+    }
+    auto modSource = [&](int src, const char* name, Play play) {
+        c.name = std::string(name) + " > all-voice cutoff";
+        c.play = play;
+        c.cfg = [=](Rig& r) {
+            midCut(r);
+            globalRoute(r, src);
+            if (src == 10 && i != 2102) r.param(kRunglerDepthId, 0.5);
+            if (src == 10 && i != 2100) r.param(kRunglerOsc1FreqId, 0.6);
+            if (i == 2100 || i == 2105) r.param(kRunglerOsc2FreqId, 0.8);
+            if (i == 2402) r.param(kSampleHoldSyncId, 1.0);
+            if (i == 2502) r.param(kRandomSyncId, 1.0);
+            if (src == 11 && i != 2400 && i != 2402) r.param(kSampleHoldRateId, 0.4);
+            if (src == 4 && i != 2500 && i != 2502) r.param(kRandomRateId, 0.4);
+        };
+    };
+    if (in(id, 2100, 2199)) { modSource(10, "rungler", Play::Chord); return true; }
+    if (in(id, 2200, 2299)) {
+        if (i == 2200) { c.name = "pitch bend up"; c.play = Play::Bend; return true; }
+        if (i == 2201) { c.name = "velocity 0.4"; c.vel = 0.4f; return true; }
+        if (i == 2202) return true;
+        if (i == 2205) {
+            c.name = "loud 6 voices, soft limit off";
+            c.play = Play::Many;
+            c.cfg = [](Rig& r) { r.param(kSoftLimitId, 0.0); };
+            return true;
+        }
+        c.name = "polyphony 2, 3 staggered notes, long release";
+        c.play = Play::Repeat;
+        c.cfg = [](Rig& r) { r.param(kPolyphonyId, 1.0 / 15.0); r.param(kAmpEnvReleaseId, envNorm(1000)); };
+        return true;
+    }
+    if (in(id, 2300, 2399)) { modSource(3, "env follower", Play::Repeat); return true; }
+    if (in(id, 2400, 2499)) { modSource(11, "S&H", Play::Chord); return true; }
+    if (in(id, 2500, 2599)) { modSource(4, "random", Play::Chord); return true; }
+    if (in(id, 2600, 2699)) { modSource(12, "pitch follower", Play::Legato); return true; }
+    if (in(id, 2700, 2799)) { modSource(13, "transient", Play::Repeat); return true; }
+    if (in(id, 2800, 2899)) {
+        const int voice = i >= 2810 ? (i - 2800) / 10 : 1;
+        c.name = "harmonizer on, 4 voices";
+        c.cfg = [=](Rig& r) {
+            r.param(kHarmonizerEnabledId, 1.0);
+            if (i != 2805) r.param(kHarmonizerNumVoicesId, 1.0);
+            if (i == 2801 || i == 2802) r.param(kHarmonizerHarmonyModeId, 1.0);
+            if (i == 2804) r.param(kHarmonizerPitchShiftModeId, 2.0 / 3.0);
+            for (int v = 0; v < 4; ++v) {
+                const ParamID iv = ParamID(2810 + 10 * v);
+                if (iv != ParamID(i)) r.param(iv, 0.5 + (v + 1) * 2 / 48.0);
+            }
+            (void)voice;
+        };
+        return true;
+    }
+    if (in(id, 2900, 2999)) {
+        c.name = "voice LFO > voice cutoff";
+        c.routes = {{0, 3, 0, 1.0}};
+        c.cfg = [=](Rig& r) {
+            midCut(r);
+            if (i != 2900) r.param(kVoiceLfoRateId, 0.6);
+        };
+        return true;
+    }
+    if (i >= 3000) {
+        c.play = Play::Arp;
+        c.name = "arp MIDI, free 20 Hz, 32-step lanes";
+        c.cfg = [=](Rig& r) {
+            const bool sync = i == 3005 || (i >= 3380 && i < 3500 && false);
+            if (i != 3000) r.param(kArpOperatingModeId, 1.0 / 3.0);
+            if (i != 3004) r.param(kArpTempoSyncId, sync ? 1.0 : 0.0);
+            if (i != 3006) r.param(kArpFreeRateId, (i == 3002 || i == 3003 || i == 3001) ? 0.25 : 0.394);
+            r.param(kAmpEnvReleaseId, envNorm(30));
+            if (i == 3003) r.param(kArpOctaveRangeId, 1.0);
+            // a lane step only sounds when its lane is long enough
+            struct Lane { int len, first, last; };
+            for (const Lane l : {Lane{3020, 3021, 3052}, Lane{3060, 3061, 3092}, Lane{3100, 3101, 3132},
+                                 Lane{3140, 3141, 3172}, Lane{3190, 3191, 3222}, Lane{3240, 3241, 3272},
+                                 Lane{3304, 3305, 3336}, Lane{3337, 3338, 3369}})
+                if (i >= l.first && i <= l.last) r.param(ParamID(l.len), 1.0);
+            if (i == 3020) r.param(kArpVelocityLaneStep1Id, 0.2);
+            if (i == 3060) r.param(ParamID(3062), 0.1);
+            if (i == 3100) r.param(kArpPitchLaneStep1Id, 0.75);
+            if (i == 3140) r.param(ParamID(3142), 0.0);
+            if (i == 3190) r.param(ParamID(3192), 1.0);
+            if (i == 3240) r.param(ParamID(3242), 3.0 / 17.0);
+            if (i == 3304) r.param(ParamID(3306), 0.75);
+            if (i == 3302) r.param(kArpRootNoteId, 1.0 / 11.0);
+            if (i >= 3338 && i <= 3369) {
+                r.param(kArpChordLaneLengthId, 1.0);
+                for (int k = 0; k < 32; ++k) r.param(ParamID(3305 + k), 0.5);
+            }
+            if (i == 3180) { r.param(kArpModifierLaneStep0Id, 9.0 / 255.0); r.param(kArpVelocityLaneStep0Id, 0.4); }
+            if (i == 3181) { r.param(kArpModifierLaneStep0Id, 5.0 / 255.0); r.param(kArpPitchLaneStep0Id, 0.75);
+                             r.param(kVoiceModeId, 1.0); }
+            if (i == 3293) r.param(kArpRatchetLaneStep0Id, 1.0);
+            if (i == 3280) r.param(kArpConditionLaneStep0Id, 16.0 / 17.0);
+            if (i == 3231 || i == 3232 || i == 3233) {
+                r.param(kArpEuclideanEnabledId, 1.0);
+                if (i != 3232) r.param(kArpEuclideanStepsId, idx(8 - 2, 31));
+                if (i != 3231) r.param(kArpEuclideanHitsId, 3.0 / 32.0);
+            }
+            if (i == 3291 || i == 3290) {
+                if (i != 3290) r.param(kArpSpiceId, 1.0);
+                if (i != 3291) r.param(kArpDiceTriggerId, 1.0);
+            }
+            if (i == 3301 || i == 3302) r.param(kArpScaleTypeId, 1.0 / 15.0);
+            if (i == 3300 || i == 3301 || i == 3302) { r.param(kArpPitchLaneStep0Id, 0.5 + 1.0 / 48.0);
+                                          r.param(kArpPitchLaneStep1Id, 0.5 + 3.0 / 48.0);
+                                          r.param(kArpPitchLaneLengthId, 1.0 / 31.0); }
+            if (i >= 3338 && i <= 3369) r.param(ParamID(3305 + (i - 3338)), 0.5);  // chord on that step
+            if (i == 3337 || i == 3370) { r.param(kArpChordLaneStep0Id, 0.75); r.param(kArpInversionLaneStep0Id, i == 3370 ? 0.0 : 1.0 / 3.0); }
+            if (i >= 3380) {
+                // two-step pattern in every lane so lane speed / swing / jitter / playback can act
+                r.param(kArpVelocityLaneLengthId, 7.0 / 31.0);
+                r.param(kArpVelocityLaneStep1Id, 0.2);
+                r.param(kArpGateLaneLengthId, 7.0 / 31.0);
+                r.param(ParamID(3062), 0.1);
+                r.param(kArpPitchLaneLengthId, 7.0 / 31.0);
+                r.param(kArpPitchLaneStep1Id, 0.75);
+                r.param(kArpModifierLaneLengthId, 7.0 / 31.0);
+                r.param(ParamID(3142), 0.0);
+                r.param(kArpRatchetLaneLengthId, 7.0 / 31.0);
+                r.param(ParamID(3192), 1.0);
+                r.param(kArpConditionLaneLengthId, 7.0 / 31.0);
+                r.param(ParamID(3242), 3.0 / 17.0);
+                r.param(kArpChordLaneLengthId, 7.0 / 31.0);
+                r.param(ParamID(3306), 0.5);
+                r.param(kArpInversionLaneLengthId, 7.0 / 31.0);
+                r.param(ParamID(3339), 1.0 / 3.0);
+                for (int k = 0; k < 8; ++k) r.param(ParamID(3305 + k), k % 2 ? 0.5 : 0.75);
+            }
+        };
+        return true;
+    }
+    return false;
+}
+
+Feat renderParam(const Ctx& c, ParamID id, double v, int64_t changeAt) {
+    Rig r(kSr, 512);
+    r.useCtx = true;
+    r.playing = true;
+    basePatch(r);
+    if (c.play == Play::Arp) r.param(kArpMidiOutId, 1.0);
+    c.cfg(r);
+    for (const auto& rt : c.routes) sendRoute(r, rt);
+    if (v >= 0) r.param(id, v, changeAt);
+    const int64_t t0 = r.at(0.05);
+    double off = 1.5, end = 3.0;
+    auto note = [&](int n, double a, double b) {
+        r.noteOn(n, c.vel, r.at(a), n);
+        r.noteOff(n, r.at(b), n);
+    };
+    switch (c.play) {
+    case Play::Chord:
+        for (int n : {48, 55, 64}) note(n, 0.05, off);
+        break;
+    case Play::Many:
+        for (int n : {36, 43, 48, 55, 60, 64}) note(n, 0.05, off);
+        break;
+    case Play::Legato:
+        off = 1.8;
+        note(48, 0.05, 0.7);
+        note(60, 0.5, 1.2);
+        note(55, 1.0, off);
+        break;
+    case Play::Repeat:
+        off = 1.7;
+        for (int k = 0; k < 5; ++k)
+            note(k % 3 == 0 ? 48 : k % 3 == 1 ? 55 : 64, 0.05 + 0.33 * k, 0.05 + 0.33 * k + (k == 4 ? 0.33 : 0.5));
+        break;
+    case Play::Detached:
+        off = 2.0;
+        note(48, 0.05, 0.5);
+        note(60, 0.8, 1.3);
+        note(55, 1.6, off);
+        break;
+    case Play::Arp:
+        off = 2.4;
+        for (int n : {48, 52, 55}) note(n, 0.05, off);
+        break;
+    case Play::Bend:
+        for (int n : {48, 55, 64}) note(n, 0.05, off);
+        r.bend(127, 127, r.at(0.1));
+        break;
+    }
+    r.render(r.at(end));
+    return analyse(r, size_t(t0), size_t(r.at(off)));
+}
+
+void paramPart(int part, int parts) {
+    FILE* fp = std::fopen((outDir() + "/params_" + std::to_string(part) + ".csv").c_str(), "w");
+    REQUIRE(fp);
+    int k = -1;
+    for (const auto& p : params()) {
+        if (editorOnly(p)) {
+            if (part == 0) std::fprintf(fp, "SKIP,%u,%s,%s\n", unsigned(p.id), p.name.c_str(), p.bypass ? "bypass" : "editor-only");
+            continue;
+        }
+        if (++k % parts != part) continue;
+        Ctx c;
+        if (!context(p, c)) {
+            std::fprintf(fp, "SKIP,%u,%s,no context\n", unsigned(p.id), p.name.c_str());
+            continue;
+        }
+        std::vector<double> vals;
+        const bool allSteps = p.steps >= 1 && (p.list || p.steps <= 8 || in(p.id, 3241, 3272));
+        if (allSteps)
+            for (int s = 0; s <= p.steps; ++s) vals.push_back(double(s) / p.steps);
+        else if (in(p.id, 3141, 3172))
+            for (int s : {0, 1, 3, 5, 9}) vals.push_back(s / 255.0);
+        else
+            vals = {0.0, 0.25, 0.5, 0.75, 1.0};
+        std::vector<Feat> f;
+        f.reserve(vals.size());
+        for (double v : vals) f.push_back(renderParam(c, p.id, v, 0));
+        Diff mx;
+        double jumpL = 0, jumpB = 0;
+        size_t jumpAt = 0;
+        for (size_t a = 0; a < f.size(); ++a)
+            for (size_t b = a + 1; b < f.size(); ++b) {
+                const Diff d = diff(f[a], f[b]);
+                mx.max(d);
+                if (b == a + 1 && std::max(d.level, d.band) > std::max(jumpL, jumpB)) {
+                    jumpL = d.level;
+                    jumpB = d.band;
+                    jumpAt = a;
+                }
+            }
+        // does a change during the held note act? (0.6 s) compare with no change, against the value
+        // farthest from the first one
+        size_t far = 0;
+        double fd = 0;
+        for (size_t a = 1; a < f.size(); ++a) {
+            const Diff d = diff(f[0], f[a]);
+            const double s = d.band + d.level + d.cent / 5 + d.cents / 5 + (d.events ? 1 : 0) + (d.bits ? 0.001 : 0);
+            if (s > fd) {
+                fd = s;
+                far = a;
+            }
+        }
+        int nextOnly = -1;
+        if (mx.bits && far > 0) {
+            // the context value is replaced by vals[0] from the start, then vals[far] at 0.6 s
+            Ctx c2 = c;
+            auto base = c.cfg;
+            const ParamID id = p.id;
+            const double v0 = vals[0];
+            c2.cfg = [base, id, v0](Rig& r) {
+                base(r);
+                r.param(id, v0, 0);
+            };
+            const Feat mid = renderParam(c2, p.id, vals[far], int64_t(0.6 * kSr));
+            nextOnly = mid.hash == f[0].hash && mid.evHash == f[0].evHash ? 1 : 0;
+        }
+        std::string per;
+        for (size_t a = 0; a < f.size(); ++a) {
+            char b[96];
+            std::snprintf(b, sizeof b, "%.3f:%.1f/%.0f/%zu;", vals[a], f[a].rmsDb, f[a].centroid, f[a].nEv);
+            per += b;
+        }
+        double maxRms = -200;
+        for (const auto& x : f) maxRms = std::max(maxRms, x.rmsDb);
+        std::fprintf(fp, "ROW,%u,%s,%s,%zu,%s,%.2f,%.2f,%.3f,%d,%.1f,%s\n", unsigned(p.id), p.name.c_str(),
+                     std::regex_replace(c.name, std::regex(","), ";").c_str(), vals.size(), diffCsv(mx).c_str(), jumpL, jumpB, vals[jumpAt], nextOnly, maxRms,
+                     per.c_str());
+        std::fflush(fp);
+    }
+    std::fclose(fp);
+}
+
+}  // namespace
+
+TEST_CASE("audit2 audibility harness check", "[.][audit-probe2]") {
+    Ctx c;
+    c.cfg = [](Rig& r) { r.param(kSoftLimitId, 0.0); };
+    const Feat a = renderParam(c, kMasterGainId, 0.25, 0);
+    const Feat b = renderParam(c, kMasterGainId, 0.5, 0);
+    const Feat a2 = renderParam(c, kMasterGainId, 0.25, 0);
+    Rig r(kSr);
+    r.useCtx = true;
+    basePatch(r);
+    r.noteOn(48, 0.8f, 0);
+    r.render(r.at(1.5));
+    const Feat s = analyse(r, 0, r.L.size());
+    std::printf("HARNESS gain x2: %.3f dB (6.02), saw C3 peak %.2f Hz (130.81), repeat bits differ %d, defaults-check:\n",
+                b.rmsDb - a.rmsDb, s.pitch, int(a.hash != a2.hash));
+    Rig fresh(kSr);
+    MemoryStream st;
+    REQUIRE(fresh.proc->getState(&st) == kResultTrue);
+    std::vector<char> bytes(st.getData(), st.getData() + st.getSize());
+    const auto def = valuesOf(bytes);
+    for (const auto& p : params())
+        if (!p.hidden && std::fabs(def.at(p.id) - p.def) > 1e-4)
+            std::printf("DEFMISMATCH %u %s registered %.4f state %.4f\n", unsigned(p.id), p.name.c_str(), p.def,
+                        def.at(p.id));
+    std::printf("PARAMCOUNT %zu\n", params().size());
+}
+
+TEST_CASE("audit2 preset dump", "[.][audit-dump]") {
+    FILE* fp = std::fopen((outDir() + "/preset_dump.csv").c_str(), "w");
+    REQUIRE(fp);
+    for (const auto& path : presetFiles()) {
+        auto bytes = presetBytes(path);
+        const auto val = valuesOf(bytes);
+        const auto cat = path.parent_path().filename().string();
+        std::fprintf(fp, "%s/%s", cat.c_str(), path.stem().string().c_str());
+        for (const auto& [id, v] : val) std::fprintf(fp, ",%u=%.4f", unsigned(id), v);
+        std::fprintf(fp, "\n");
+    }
+    std::fclose(fp);
+}
+
+TEST_CASE("audit2 dest matrix", "[.][audit-probe2]") {
+    FILE* fp = std::fopen((outDir() + "/dest_matrix.csv").c_str(), "w");
+    REQUIRE(fp);
+    // base: saw A + square B (+7 st), both up, pos 0.5, LP cutoff 0.5 Q default, delay + trance gate on
+    auto base = [](int ft, bool morph, bool mono) {
+        return [=](Rig& r) {
+            r.param(kOscBLevelId, 1.0);
+            r.param(kOscBWaveformId, 0.5);
+            r.param(kOscBTuneId, 0.5 + 7.0 / 48.0);
+            r.param(kMixerPositionId, 0.5);
+            r.param(kMixerModeId, morph ? 1.0 : 0.0);
+            r.param(kFilterTypeId, ft / 12.0);
+            r.param(kFilterCutoffId, 0.5);
+            r.param(kFilterResonanceId, 0.2);
+            r.param(kFilterEnvAmountId, 0.6);
+            r.param(kDistortionTypeId, 4.0 / 6.0);
+            r.param(kDistortionDriveId, 0.3);
+            r.param(kDelayEnabledId, 1.0);
+            r.param(kDelayMixId, 0.3);
+            r.param(kGlobalFilterEnabledId, 1.0);
+            r.param(kGlobalFilterCutoffId, 0.6);
+            r.param(kTranceGateEnabledId, 1.0);
+            r.param(kTranceGateTempoSyncId, 0.0);
+            r.param(kTranceGateRateId, 0.08);
+            for (int k = 1; k < 16; k += 2) r.param(ParamID(668 + k), 0.2);
+            if (mono) r.param(kVoiceModeId, 1.0);
+        };
+    };
+    auto run = [&](const char* kind, int src, int dst, int ft, bool morph, bool mono) {
+        std::vector<Feat> f;
+        for (double amt : {0.0, 1.0, -1.0}) {
+            Ctx c;
+            const bool voice = kind[0] == 'v';
+            auto b = base(ft, morph, mono);
+            if (voice) {
+                c.routes = {{0, src, dst, amt}};
+                c.cfg = b;
+            } else {
+                c.cfg = [=](Rig& r) {
+                    b(r);
+                    r.param(kMacro1ValueId, 1.0);
+                    globalRoute(r, 5, dst, amt);
+                };
+            }
+            f.push_back(renderParam(c, kMasterGainId, -1.0, 0));
+        }
+        Diff d = diff(f[0], f[1]);
+        d.max(diff(f[0], f[2]));
+        std::fprintf(fp, "%s,%d,%d,%d,%d,%d,%s\n", kind, src, dst, ft, int(morph), int(mono), diffCsv(d).c_str());
+    };
+    for (int ft : {0, 4, 6, 5, 8, 11, 12}) {
+        for (int dst : {4, 8, 9}) run("global", 5, dst, ft, false, false);
+        for (int dst : {0, 1}) run("voice", 5, dst, ft, false, false);
+    }
+    for (bool mono : {false, true})
+        for (bool morph : {false, true}) {
+            for (int dst : {0, 1, 2, 3, 5, 6, 7}) run("global", 5, dst, 0, morph, mono);
+            for (int dst = 0; dst < 8; ++dst) run("voice", 5, dst, 0, morph, mono);
+        }
+    std::fclose(fp);
+}
+
+TEST_CASE("audit2 harmonizer check", "[.][audit-probe2]") {
+    FILE* fp = std::fopen((outDir() + "/harmonizer_check.csv").c_str(), "w");
+    REQUIRE(fp);
+    for (int mode = 0; mode < 4; ++mode)
+        for (int formant = 0; formant < 2; ++formant)
+            for (int voices = 1; voices <= 4; voices += 3)
+                for (int part = 0; part < 3; ++part) {  // 0 off, 1 wet only, 2 dry only
+                    Ctx c;
+                    c.cfg = [=](Rig& r) {
+                        if (part == 0) return;
+                        r.param(kHarmonizerEnabledId, 1.0);
+                        r.param(kHarmonizerPitchShiftModeId, mode / 3.0);
+                        r.param(kHarmonizerFormantPreserveId, formant);
+                        r.param(kHarmonizerNumVoicesId, (voices - 1) / 3.0);
+                        r.param(kHarmonizerDryLevelId, part == 1 ? 0.0 : 60.0 / 66.0);
+                        r.param(kHarmonizerWetLevelId, part == 2 ? 0.0 : 60.0 / 66.0);
+                        for (int v = 0; v < 4; ++v) r.param(ParamID(2810 + 10 * v), 0.5 + 7 / 48.0);
+                    };
+                    const Feat f = renderParam(c, kMasterGainId, -1.0, 0);
+                    std::fprintf(fp, "mode %d formant %d voices %d part %d rms %.2f centroid %.1f peakHz %.1f\n", mode,
+                                 formant, voices, part, f.rmsDb, f.centroid, f.pitch);
+                }
+    std::fclose(fp);
+}
+
+TEST_CASE("audit2 preset check", "[.][audit-probe2]") {
+    FILE* fp = std::fopen((outDir() + "/preset_check.csv").c_str(), "w");
+    REQUIRE(fp);
+    for (const char* name : {"Pads/Choir", "Experimental/Vox_Automata", "Pads/Crystal_Choir"}) {
+        auto bytes = presetBytes(std::filesystem::path(RUINAE_RESOURCES_DIR "/presets") / (std::string(name) + ".vstpreset"));
+        const Feat a = renderPreset(&bytes, false, {}, -1);
+        const std::vector<std::pair<const char*, std::vector<std::pair<ParamID, double>>>> v = {
+            {"harmonizer off", {{kHarmonizerEnabledId, 0.0}}},
+            {"wet -60", {{kHarmonizerWetLevelId, 0.0}}},
+            {"wet +6", {{kHarmonizerWetLevelId, 1.0}}},
+            {"dry -60", {{kHarmonizerDryLevelId, 0.0}}},
+            {"dry-60 chromatic", {{kHarmonizerDryLevelId, 0.0}, {kHarmonizerHarmonyModeId, 0.0}}},
+            {"dry-60 formant off", {{kHarmonizerDryLevelId, 0.0}, {kHarmonizerFormantPreserveId, 0.0}}},
+            {"dry-60 simple", {{kHarmonizerDryLevelId, 0.0}, {kHarmonizerPitchShiftModeId, 0.0}}},
+            {"dry-60 granular", {{kHarmonizerDryLevelId, 0.0}, {kHarmonizerPitchShiftModeId, 0.34}}},
+            {"reverb off", {{kReverbEnabledId, 0.0}}},
+            {"reverb off + harmonizer off", {{kReverbEnabledId, 0.0}, {kHarmonizerEnabledId, 0.0}}},
+            {"reverb off only ref", {{kReverbEnabledId, 0.0}}}};
+        Feat noRev = renderPreset(&bytes, false, {{kReverbEnabledId, 0.0}}, -1);
+        for (const auto& [label, ch] : v) {
+            const Feat b = renderPreset(&bytes, false, ch, -1);
+            const Feat& ref = std::string(label) == "reverb off + harmonizer off" ? noRev : a;
+            std::fprintf(fp, "%s | %s | ref rms %.2f cen %.0f | rms %.2f cen %.0f bandDist %.3f frameDist %.3f\n", name,
+                         label, ref.rmsDb, ref.centroid, b.rmsDb, b.centroid, bandDist(ref, b), timeDist(ref, b));
+        }
+    }
+    std::fclose(fp);
+}
+
+#define PRESET_CASE(n) \
+    TEST_CASE("audit2 presets " #n, "[.][audit-probe2]") { presetPart(n, 12); }
+PRESET_CASE(0) PRESET_CASE(1) PRESET_CASE(2) PRESET_CASE(3) PRESET_CASE(4) PRESET_CASE(5)
+PRESET_CASE(6) PRESET_CASE(7) PRESET_CASE(8) PRESET_CASE(9) PRESET_CASE(10) PRESET_CASE(11)
+#define PARAM_CASE(n) \
+    TEST_CASE("audit2 params " #n, "[.][audit-probe2]") { paramPart(n, 16); }
+PARAM_CASE(0) PARAM_CASE(1) PARAM_CASE(2) PARAM_CASE(3) PARAM_CASE(4) PARAM_CASE(5) PARAM_CASE(6) PARAM_CASE(7)
+PARAM_CASE(8) PARAM_CASE(9) PARAM_CASE(10) PARAM_CASE(11) PARAM_CASE(12) PARAM_CASE(13) PARAM_CASE(14) PARAM_CASE(15)

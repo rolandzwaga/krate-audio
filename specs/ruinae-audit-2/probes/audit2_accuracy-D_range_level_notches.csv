@@ -1,0 +1,116 @@
+name|setup|metric|value|bar|verdict|suspect
+flanger|depth 0.00, rate 0.5 Hz|shortest delay ms|0.3|none (info)|info|
+flanger|depth 0.00, rate 0.5 Hz|longest delay ms|0.3|none (info)|info|
+flanger|depth 0.00, rate 0.5 Hz|delay swing minus the code's range ms (0.00)|0.000|+-0.1|ok|
+flanger|depth 0.00, rate 0.5 Hz|largest detune cents|1.867e-05|none (info)|info|
+flanger|depth 0.25, rate 0.5 Hz|shortest delay ms|0.3|none (info)|info|
+flanger|depth 0.25, rate 0.5 Hz|longest delay ms|1.225|none (info)|info|
+flanger|depth 0.25, rate 0.5 Hz|delay swing minus the code's range ms (0.93)|-0.000|+-0.463|ok|
+flanger|depth 0.25, rate 0.5 Hz|largest detune cents|2.513|none (info)|info|
+flanger|depth 0.50, rate 0.5 Hz|shortest delay ms|0.3001|none (info)|info|
+flanger|depth 0.50, rate 0.5 Hz|longest delay ms|2.15|none (info)|info|
+flanger|depth 0.50, rate 0.5 Hz|delay swing minus the code's range ms (1.85)|-0.000|+-0.925|ok|
+flanger|depth 0.50, rate 0.5 Hz|largest detune cents|5.023|none (info)|info|
+flanger|depth 1.00, rate 0.5 Hz|shortest delay ms|0.3001|none (info)|info|
+flanger|depth 1.00, rate 0.5 Hz|longest delay ms|4|none (info)|info|
+flanger|depth 1.00, rate 0.5 Hz|delay swing minus the code's range ms (3.70)|-0.000|+-1.85|ok|
+flanger|depth 1.00, rate 0.5 Hz|largest detune cents|10.03|none (info)|info|
+chorus|depth 0.00, rate 0.5 Hz|shortest delay ms|15|none (info)|info|
+chorus|depth 0.00, rate 0.5 Hz|longest delay ms|15|none (info)|info|
+chorus|depth 0.00, rate 0.5 Hz|delay swing minus the code's range ms (0.00)|0.000|+-0.1|ok|
+chorus|depth 0.00, rate 0.5 Hz|largest detune cents|0.0001247|none (info)|info|
+chorus|depth 0.25, rate 0.5 Hz|shortest delay ms|12.5|none (info)|info|
+chorus|depth 0.25, rate 0.5 Hz|longest delay ms|17.5|none (info)|info|
+chorus|depth 0.25, rate 0.5 Hz|delay swing minus the code's range ms (5.00)|-0.000|+-2.5|ok|
+chorus|depth 0.25, rate 0.5 Hz|largest detune cents|13.55|none (info)|info|
+chorus|depth 0.50, rate 0.5 Hz|shortest delay ms|10|none (info)|info|
+chorus|depth 0.50, rate 0.5 Hz|longest delay ms|20|none (info)|info|
+chorus|depth 0.50, rate 0.5 Hz|delay swing minus the code's range ms (10.00)|-0.001|+-5|ok|
+chorus|depth 0.50, rate 0.5 Hz|largest detune cents|27|none (info)|info|
+chorus|depth 1.00, rate 0.5 Hz|shortest delay ms|5.001|none (info)|info|
+chorus|depth 1.00, rate 0.5 Hz|longest delay ms|25|none (info)|info|
+chorus|depth 1.00, rate 0.5 Hz|delay swing minus the code's range ms (20.00)|-0.002|+-10|ok|
+chorus|depth 1.00, rate 0.5 Hz|largest detune cents|53.62|none (info)|info|
+phaser|centre 100 Hz, depth 0.25|sweep bottom Hz|2.382e+04|none (info)|info|
+phaser|centre 100 Hz, depth 0.25|sweep top Hz|2.395e+04|none (info)|info|
+phaser|centre 100 Hz, depth 0.25|sweep octaves re the code's range % (1.75 oct)|-99.555|+-50|bad|OnePoleAllpass::coeffFromFrequency (sign)
+phaser|centre 100 Hz, depth 0.50|sweep bottom Hz|2.366e+04|none (info)|info|
+phaser|centre 100 Hz, depth 0.50|sweep top Hz|2.397e+04|none (info)|info|
+phaser|centre 100 Hz, depth 0.50|sweep octaves re the code's range % (3.50 oct)|-99.469|+-50|bad|OnePoleAllpass::coeffFromFrequency (sign)
+phaser|centre 100 Hz, depth 1.00|sweep bottom Hz|2.287e+04|none (info)|info|
+phaser|centre 100 Hz, depth 1.00|sweep top Hz|2.398e+04|none (info)|info|
+phaser|centre 100 Hz, depth 1.00|sweep octaves re the code's range % (5.82 oct)|-98.826|+-50|bad|OnePoleAllpass::coeffFromFrequency (sign)
+phaser|centre 1000 Hz, depth 0.25|sweep bottom Hz|2.217e+04|none (info)|info|
+phaser|centre 1000 Hz, depth 0.25|sweep top Hz|2.345e+04|none (info)|info|
+phaser|centre 1000 Hz, depth 0.25|sweep octaves re the code's range % (1.75 oct)|-95.341|+-50|bad|OnePoleAllpass::coeffFromFrequency (sign)
+phaser|centre 1000 Hz, depth 0.50|sweep bottom Hz|2.064e+04|none (info)|info|
+phaser|centre 1000 Hz, depth 0.50|sweep top Hz|2.37e+04|none (info)|info|
+phaser|centre 1000 Hz, depth 0.50|sweep octaves re the code's range % (3.50 oct)|-94.290|+-50|bad|OnePoleAllpass::coeffFromFrequency (sign)
+phaser|centre 1000 Hz, depth 1.00|sweep bottom Hz|1.269e+04|none (info)|info|
+phaser|centre 1000 Hz, depth 1.00|sweep top Hz|2.391e+04|none (info)|info|
+phaser|centre 1000 Hz, depth 1.00|sweep octaves re the code's range % (7.00 oct)|-86.936|+-50|bad|OnePoleAllpass::coeffFromFrequency (sign)
+phaser|centre 10000 Hz, depth 0.25|sweep bottom Hz|5660|none (info)|info|
+phaser|centre 10000 Hz, depth 0.25|sweep top Hz|1.855e+04|none (info)|info|
+phaser|centre 10000 Hz, depth 0.25|sweep octaves re the code's range % (1.75 oct)|-2.149|+-50|ok|
+phaser|centre 10000 Hz, depth 0.50|sweep bottom Hz|239.4|none (info)|info|
+phaser|centre 10000 Hz, depth 0.50|sweep top Hz|2.103e+04|none (info)|info|
+phaser|centre 10000 Hz, depth 0.50|sweep octaves re the code's range % (2.98 oct)|116.394|+-50|bad|OnePoleAllpass::coeffFromFrequency (sign)
+phaser|centre 10000 Hz, depth 1.00|sweep bottom Hz|237.6|none (info)|info|
+phaser|centre 10000 Hz, depth 1.00|sweep top Hz|2.312e+04|none (info)|info|
+phaser|centre 10000 Hz, depth 1.00|sweep octaves re the code's range % (4.73 oct)|39.505|+-50|suspicious|OnePoleAllpass::coeffFromFrequency (sign)
+phaser|2 stages, centre 1 kHz, depth 0, mix 1|notches found minus 1|-1.000|+-0.9|bad|Phaser::processStereo
+phaser|2 stages, centre 1 kHz, depth 0, mix 1|shallowest notch dB|6.02|< -10 dB|bad|Phaser::processStereo mix
+phaser|4 stages, centre 1 kHz, depth 0, mix 1|notches found minus 2|-2.000|+-0.9|bad|Phaser::processStereo
+phaser|4 stages, centre 1 kHz, depth 0, mix 1|shallowest notch dB|6.02|< -10 dB|bad|Phaser::processStereo mix
+phaser|6 stages, centre 1 kHz, depth 0, mix 1|notches found minus 3|-3.000|+-0.9|bad|Phaser::processStereo
+phaser|6 stages, centre 1 kHz, depth 0, mix 1|shallowest notch dB|6.02|< -10 dB|bad|Phaser::processStereo mix
+phaser|8 stages, centre 1 kHz, depth 0, mix 1|notches found minus 4|-4.000|+-0.9|bad|Phaser::processStereo
+phaser|8 stages, centre 1 kHz, depth 0, mix 1|shallowest notch dB|6.02|< -10 dB|bad|Phaser::processStereo mix
+phaser|10 stages, centre 1 kHz, depth 0, mix 1|notches found minus 5|-5.000|+-0.9|bad|Phaser::processStereo
+phaser|10 stages, centre 1 kHz, depth 0, mix 1|shallowest notch dB|6.02|< -10 dB|bad|Phaser::processStereo mix
+phaser|12 stages, centre 1 kHz, depth 0, mix 1|notches found minus 6|-6.000|+-0.9|bad|Phaser::processStereo
+phaser|12 stages, centre 1 kHz, depth 0, mix 1|shallowest notch dB|6.02|< -10 dB|bad|Phaser::processStereo mix
+phaser|2 stages (one notch, at the centre frequency), centre 300 Hz, depth 0, mix 1, 44.1 kHz|notch found at 21750 Hz (-50 dB), error %|7149.974|+-10|bad|OnePoleAllpass::coeffFromFrequency (sign)
+phaser|2 stages (one notch, at the centre frequency), centre 1000 Hz, depth 0, mix 1, 44.1 kHz|notch found at 21050 Hz (-62 dB), error %|2004.999|+-10|bad|OnePoleAllpass::coeffFromFrequency (sign)
+phaser|2 stages (one notch, at the centre frequency), centre 3000 Hz, depth 0, mix 1, 44.1 kHz|notch found at 19050 Hz (-70 dB), error %|535.000|+-10|bad|OnePoleAllpass::coeffFromFrequency (sign)
+phaser|2 stages (one notch, at the centre frequency), centre 10000 Hz, depth 0, mix 1, 44.1 kHz|notch found at 12050 Hz (-78 dB), error %|20.500|+-10|bad|OnePoleAllpass::coeffFromFrequency (sign)
+phaser|2 stages (one notch, at the centre frequency), centre 300 Hz, depth 0, mix 1, 48.0 kHz|notch found at 23700 Hz (-41 dB), error %|7800.068|+-10|bad|OnePoleAllpass::coeffFromFrequency (sign)
+phaser|2 stages (one notch, at the centre frequency), centre 1000 Hz, depth 0, mix 1, 48.0 kHz|notch found at 23000 Hz (-61 dB), error %|2200.019|+-10|bad|OnePoleAllpass::coeffFromFrequency (sign)
+phaser|2 stages (one notch, at the centre frequency), centre 3000 Hz, depth 0, mix 1, 48.0 kHz|notch found at 21000 Hz (-73 dB), error %|599.998|+-10|bad|OnePoleAllpass::coeffFromFrequency (sign)
+phaser|2 stages (one notch, at the centre frequency), centre 10000 Hz, depth 0, mix 1, 48.0 kHz|notch found at 14000 Hz (-78 dB), error %|40.002|+-10|bad|OnePoleAllpass::coeffFromFrequency (sign)
+phaser|2 stages (one notch, at the centre frequency), centre 300 Hz, depth 0, mix 1, 96.0 kHz|notch found at 46802 Hz (1 dB), error %|15500.718|+-10|bad|OnePoleAllpass::coeffFromFrequency (sign)
+phaser|2 stages (one notch, at the centre frequency), centre 1000 Hz, depth 0, mix 1, 96.0 kHz|notch found at 46664 Hz (-9 dB), error %|4566.437|+-10|bad|OnePoleAllpass::coeffFromFrequency (sign)
+phaser|2 stages (one notch, at the centre frequency), centre 3000 Hz, depth 0, mix 1, 96.0 kHz|notch found at 45001 Hz (-49 dB), error %|1400.047|+-10|bad|OnePoleAllpass::coeffFromFrequency (sign)
+phaser|2 stages (one notch, at the centre frequency), centre 10000 Hz, depth 0, mix 1, 96.0 kHz|notch found at 38000 Hz (-75 dB), error %|280.000|+-10|bad|OnePoleAllpass::coeffFromFrequency (sign)
+flanger|depth 0, mix 1, at 5000 Hz|gain re 500 Hz dB|-0.449|+-3|ok|
+flanger|depth 0, mix 1, at 10000 Hz|gain re 500 Hz dB|-1.902|+-3|suspicious|DelayLine::readLinear in Flanger::processStereo
+flanger|depth 0, mix 1, at 15000 Hz|gain re 500 Hz dB|-4.726|+-3|bad|DelayLine::readLinear in Flanger::processStereo
+flanger|depth 0, mix 0.5|first notch error % (1 / 2 delay = 1667 Hz)|0.023|+-10|ok|
+flanger|depth 0, mix 0.5|first notch depth dB|-50.75|< -20 dB|ok|
+flanger|depth 0, mix 0.5|notch spacing error %|0.017|+-10|ok|
+chorus|depth 0, mix 1, at 5000 Hz|gain re 500 Hz dB|-0.023|+-3|ok|
+chorus|depth 0, mix 1, at 10000 Hz|gain re 500 Hz dB|0.127|+-3|ok|
+chorus|depth 0, mix 1, at 15000 Hz|gain re 500 Hz dB|0.112|+-3|ok|
+chorus|depth 0, mix 0.5|first notch error % (1 / 2 delay = 33 Hz)|0.710|+-10|ok|
+chorus|depth 0, mix 0.5|first notch depth dB|-32.65|< -20 dB|ok|
+chorus|depth 0, mix 0.5|notch spacing error %|-0.708|+-10|ok|
+phaser|mix 0.5, depth 0.5, 1 voice(s), saw C3|level re bypass dB|3.518|+-3|bad|Phaser::processStereo
+phaser|mix 1.0, depth 0.5, 1 voice(s), saw C3|level re bypass dB|6.017|+-3|bad|Phaser::processStereo
+flanger|mix 0.5, depth 0.5, 1 voice(s), saw C3|level re bypass dB|-2.085|+-3|suspicious|Flanger::processStereo
+flanger|mix 1.0, depth 0.5, 1 voice(s), saw C3|level re bypass dB|-0.010|+-3|ok|
+chorus|mix 0.5, depth 0.5, 1 voice(s), saw C3|level re bypass dB|-4.047|+-3|bad|Chorus::processStereo
+chorus|mix 0.5, depth 0.5, 2 voice(s), saw C3|level re bypass dB|-5.610|+-3|bad|Chorus::processStereo
+chorus|mix 0.5, depth 0.5, 4 voice(s), saw C3|level re bypass dB|-6.707|+-3|bad|Chorus::processStereo
+chorus|mix 1.0, depth 0.5, 1 voice(s), saw C3|level re bypass dB|-0.001|+-3|ok|
+chorus|mix 1.0, depth 0.5, 2 voice(s), saw C3|level re bypass dB|-2.811|+-3|suspicious|Chorus::processStereo
+chorus|mix 1.0, depth 0.5, 4 voice(s), saw C3|level re bypass dB|-5.551|+-3|bad|Chorus::processStereo
+phaser|mix 0.5, depth 0.5, 1 voice(s), noise|level re bypass dB|2.751|+-3|suspicious|Phaser::processStereo
+phaser|mix 1.0, depth 0.5, 1 voice(s), noise|level re bypass dB|5.143|+-3|bad|Phaser::processStereo
+flanger|mix 0.5, depth 0.5, 1 voice(s), noise|level re bypass dB|-3.680|+-3|bad|Flanger::processStereo
+flanger|mix 1.0, depth 0.5, 1 voice(s), noise|level re bypass dB|-1.462|+-3|ok|
+chorus|mix 0.5, depth 0.5, 1 voice(s), noise|level re bypass dB|-3.318|+-3|bad|Chorus::processStereo
+chorus|mix 0.5, depth 0.5, 2 voice(s), noise|level re bypass dB|-4.463|+-3|bad|Chorus::processStereo
+chorus|mix 0.5, depth 0.5, 4 voice(s), noise|level re bypass dB|-5.172|+-3|bad|Chorus::processStereo
+chorus|mix 1.0, depth 0.5, 1 voice(s), noise|level re bypass dB|-0.647|+-3|ok|
+chorus|mix 1.0, depth 0.5, 2 voice(s), noise|level re bypass dB|-3.665|+-3|bad|Chorus::processStereo
+chorus|mix 1.0, depth 0.5, 4 voice(s), noise|level re bypass dB|-6.657|+-3|bad|Chorus::processStereo

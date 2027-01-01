@@ -1,0 +1,351 @@
+name|setup|metric|value|bar|verdict|suspect
+keytrack:svf-lp|cutoff 500 Hz, key track 100 %, note 36|-3 dB point error %|-0.078|+-10|ok|
+keytrack:ladder|cutoff 500 Hz, key track 100 %, note 36|peak error cents|-30.572|+-30|bad|LadderFilter: peak of the feedback 3.8 loop lies below the cutoff
+keytrack:comb|cutoff 500 Hz, key track 100 %, note 36|peak error cents|0.526|+-30|ok|
+keytrack:selfosc|cutoff 500 Hz, key track 100 %, note 36|pitch error cents|0.281|+-30|ok|
+keytrack:svf-lp|cutoff 500 Hz, key track 100 %, note 48|-3 dB point error %|0.201|+-10|ok|
+keytrack:ladder|cutoff 500 Hz, key track 100 %, note 48|peak error cents|-23.052|+-30|suspicious|LadderFilter: peak of the feedback 3.8 loop lies below the cutoff
+keytrack:comb|cutoff 500 Hz, key track 100 %, note 48|peak error cents|1.478|+-30|ok|
+keytrack:selfosc|cutoff 500 Hz, key track 100 %, note 48|pitch error cents|0.240|+-30|ok|
+keytrack:svf-lp|cutoff 500 Hz, key track 100 %, note 60|-3 dB point error %|-0.040|+-10|ok|
+keytrack:ladder|cutoff 500 Hz, key track 100 %, note 60|peak error cents|-22.143|+-30|suspicious|LadderFilter: peak of the feedback 3.8 loop lies below the cutoff
+keytrack:comb|cutoff 500 Hz, key track 100 %, note 60|peak error cents|-0.629|+-30|ok|
+keytrack:selfosc|cutoff 500 Hz, key track 100 %, note 60|pitch error cents|0.045|+-30|ok|
+keytrack:svf-lp|cutoff 500 Hz, key track 100 %, note 72|-3 dB point error %|-0.013|+-10|ok|
+keytrack:ladder|cutoff 500 Hz, key track 100 %, note 72|peak error cents|-25.546|+-30|suspicious|LadderFilter: peak of the feedback 3.8 loop lies below the cutoff
+keytrack:comb|cutoff 500 Hz, key track 100 %, note 72|peak error cents|-0.199|+-30|ok|
+keytrack:selfosc|cutoff 500 Hz, key track 100 %, note 72|pitch error cents|-0.291|+-30|ok|
+keytrack:svf-lp|cutoff 500 Hz, key track 100 %, note 84|-3 dB point error %|-0.010|+-10|ok|
+keytrack:ladder|cutoff 500 Hz, key track 100 %, note 84|peak error cents|-25.152|+-30|suspicious|LadderFilter: peak of the feedback 3.8 loop lies below the cutoff
+keytrack:comb|cutoff 500 Hz, key track 100 %, note 84|peak error cents|-0.079|+-30|ok|
+keytrack:selfosc|cutoff 500 Hz, key track 100 %, note 84|pitch error cents|-0.982|+-30|ok|
+formantfilter|vowel A, cutoff 1000 Hz (shift 0 st), 44.1 kHz|F1 centre error % (table 600 Hz)|-0.610|+-10|ok|
+formantfilter|vowel A, cutoff 1000 Hz (shift 0 st), 44.1 kHz|F1 bandwidth Hz (table 60)|58.73|none (info)|info|
+formantfilter|vowel A, cutoff 1000 Hz (shift 0 st), 44.1 kHz|F1 level re F1 dB|0|none (info)|info|
+formantfilter|vowel A, cutoff 1000 Hz (shift 0 st), 44.1 kHz|F2 centre error % (table 1040 Hz)|0.089|+-10|ok|
+formantfilter|vowel A, cutoff 1000 Hz (shift 0 st), 44.1 kHz|F2 bandwidth Hz (table 70)|68.54|none (info)|info|
+formantfilter|vowel A, cutoff 1000 Hz (shift 0 st), 44.1 kHz|F2 level re F1 dB|3.323|none (info)|info|
+formantfilter|vowel A, cutoff 1000 Hz (shift 0 st), 44.1 kHz|F3 centre error % (table 2250 Hz)|0.156|+-10|ok|
+formantfilter|vowel A, cutoff 1000 Hz (shift 0 st), 44.1 kHz|F3 bandwidth Hz (table 110)|110.5|none (info)|info|
+formantfilter|vowel A, cutoff 1000 Hz (shift 0 st), 44.1 kHz|F3 level re F1 dB|5.854|none (info)|info|
+formantfilter|vowel A, cutoff 1000 Hz (shift 0 st), 44.1 kHz|F4 level re F1 dB|-12.24|none (info)|info|
+formantfilter|vowel A, cutoff 1000 Hz (shift 0 st), 44.1 kHz|F5 level re F1 dB|-18.38|none (info)|info|
+formantfilter|vowel A, cutoff 2000 Hz (shift 12 st), 44.1 kHz|F1 centre error % (table 1200 Hz)|-0.527|+-10|ok|
+formantfilter|vowel A, cutoff 2000 Hz (shift 12 st), 44.1 kHz|F1 bandwidth Hz (table 120)|118.2|none (info)|info|
+formantfilter|vowel A, cutoff 2000 Hz (shift 12 st), 44.1 kHz|F1 level re F1 dB|0|none (info)|info|
+formantfilter|vowel A, cutoff 2000 Hz (shift 12 st), 44.1 kHz|F2 centre error % (table 2080 Hz)|-0.034|+-10|ok|
+formantfilter|vowel A, cutoff 2000 Hz (shift 12 st), 44.1 kHz|F2 bandwidth Hz (table 140)|136.2|none (info)|info|
+formantfilter|vowel A, cutoff 2000 Hz (shift 12 st), 44.1 kHz|F2 level re F1 dB|3.353|none (info)|info|
+formantfilter|vowel A, cutoff 2000 Hz (shift 12 st), 44.1 kHz|F3 centre error % (table 4500 Hz)|0.059|+-10|ok|
+formantfilter|vowel A, cutoff 2000 Hz (shift 12 st), 44.1 kHz|F3 bandwidth Hz (table 220)|209.7|none (info)|info|
+formantfilter|vowel A, cutoff 2000 Hz (shift 12 st), 44.1 kHz|F3 level re F1 dB|5.893|none (info)|info|
+formantfilter|vowel A, cutoff 2000 Hz (shift 12 st), 44.1 kHz|F4 level re F1 dB|-12.76|none (info)|info|
+formantfilter|vowel A, cutoff 2000 Hz (shift 12 st), 44.1 kHz|F5 level re F1 dB|-19.25|none (info)|info|
+formantfilter|vowel E, cutoff 1000 Hz (shift 0 st), 44.1 kHz|F1 centre error % (table 400 Hz)|-0.147|+-10|ok|
+formantfilter|vowel E, cutoff 1000 Hz (shift 0 st), 44.1 kHz|F1 bandwidth Hz (table 40)|39.41|none (info)|info|
+formantfilter|vowel E, cutoff 1000 Hz (shift 0 st), 44.1 kHz|F1 level re F1 dB|0|none (info)|info|
+formantfilter|vowel E, cutoff 1000 Hz (shift 0 st), 44.1 kHz|F2 centre error % (table 1620 Hz)|-0.165|+-10|ok|
+formantfilter|vowel E, cutoff 1000 Hz (shift 0 st), 44.1 kHz|F2 bandwidth Hz (table 80)|79.08|none (info)|info|
+formantfilter|vowel E, cutoff 1000 Hz (shift 0 st), 44.1 kHz|F2 level re F1 dB|6.028|none (info)|info|
+formantfilter|vowel E, cutoff 1000 Hz (shift 0 st), 44.1 kHz|F3 centre error % (table 2400 Hz)|0.177|+-10|ok|
+formantfilter|vowel E, cutoff 1000 Hz (shift 0 st), 44.1 kHz|F3 bandwidth Hz (table 100)|117|none (info)|info|
+formantfilter|vowel E, cutoff 1000 Hz (shift 0 st), 44.1 kHz|F3 level re F1 dB|6.056|none (info)|info|
+formantfilter|vowel E, cutoff 1000 Hz (shift 0 st), 44.1 kHz|F4 level re F1 dB|-8.062|none (info)|info|
+formantfilter|vowel E, cutoff 1000 Hz (shift 0 st), 44.1 kHz|F5 level re F1 dB|-16.2|none (info)|info|
+formantfilter|vowel E, cutoff 2000 Hz (shift 12 st), 44.1 kHz|F1 centre error % (table 800 Hz)|-0.354|+-10|ok|
+formantfilter|vowel E, cutoff 2000 Hz (shift 12 st), 44.1 kHz|F1 bandwidth Hz (table 80)|79.04|none (info)|info|
+formantfilter|vowel E, cutoff 2000 Hz (shift 12 st), 44.1 kHz|F1 level re F1 dB|0|none (info)|info|
+formantfilter|vowel E, cutoff 2000 Hz (shift 12 st), 44.1 kHz|F2 centre error % (table 3240 Hz)|-0.058|+-10|ok|
+formantfilter|vowel E, cutoff 2000 Hz (shift 12 st), 44.1 kHz|F2 bandwidth Hz (table 160)|154.8|none (info)|info|
+formantfilter|vowel E, cutoff 2000 Hz (shift 12 st), 44.1 kHz|F2 level re F1 dB|6.042|none (info)|info|
+formantfilter|vowel E, cutoff 2000 Hz (shift 12 st), 44.1 kHz|F3 centre error % (table 4800 Hz)|0.095|+-10|ok|
+formantfilter|vowel E, cutoff 2000 Hz (shift 12 st), 44.1 kHz|F3 bandwidth Hz (table 200)|221.3|none (info)|info|
+formantfilter|vowel E, cutoff 2000 Hz (shift 12 st), 44.1 kHz|F3 level re F1 dB|6.073|none (info)|info|
+formantfilter|vowel E, cutoff 2000 Hz (shift 12 st), 44.1 kHz|F4 level re F1 dB|-8.591|none (info)|info|
+formantfilter|vowel E, cutoff 2000 Hz (shift 12 st), 44.1 kHz|F5 level re F1 dB|-17.06|none (info)|info|
+formantfilter|vowel I, cutoff 1000 Hz (shift 0 st), 44.1 kHz|F1 centre error % (table 250 Hz)|-0.574|+-10|ok|
+formantfilter|vowel I, cutoff 1000 Hz (shift 0 st), 44.1 kHz|F1 bandwidth Hz (table 60)|58.88|none (info)|info|
+formantfilter|vowel I, cutoff 1000 Hz (shift 0 st), 44.1 kHz|F1 level re F1 dB|0|none (info)|info|
+formantfilter|vowel I, cutoff 1000 Hz (shift 0 st), 44.1 kHz|F2 centre error % (table 1750 Hz)|-0.105|+-10|ok|
+formantfilter|vowel I, cutoff 1000 Hz (shift 0 st), 44.1 kHz|F2 bandwidth Hz (table 90)|87.95|none (info)|info|
+formantfilter|vowel I, cutoff 1000 Hz (shift 0 st), 44.1 kHz|F2 level re F1 dB|13.43|none (info)|info|
+formantfilter|vowel I, cutoff 1000 Hz (shift 0 st), 44.1 kHz|F3 centre error % (table 2600 Hz)|0.110|+-10|ok|
+formantfilter|vowel I, cutoff 1000 Hz (shift 0 st), 44.1 kHz|F3 bandwidth Hz (table 100)|126.5|none (info)|info|
+formantfilter|vowel I, cutoff 1000 Hz (shift 0 st), 44.1 kHz|F3 level re F1 dB|13.69|none (info)|info|
+formantfilter|vowel I, cutoff 1000 Hz (shift 0 st), 44.1 kHz|F4 level re F1 dB|1.133|none (info)|info|
+formantfilter|vowel I, cutoff 1000 Hz (shift 0 st), 44.1 kHz|F5 level re F1 dB|-8.608|none (info)|info|
+formantfilter|vowel I, cutoff 2000 Hz (shift 12 st), 44.1 kHz|F1 centre error % (table 500 Hz)|-0.528|+-10|ok|
+formantfilter|vowel I, cutoff 2000 Hz (shift 12 st), 44.1 kHz|F1 bandwidth Hz (table 120)|116.6|none (info)|info|
+formantfilter|vowel I, cutoff 2000 Hz (shift 12 st), 44.1 kHz|F1 level re F1 dB|0|none (info)|info|
+formantfilter|vowel I, cutoff 2000 Hz (shift 12 st), 44.1 kHz|F2 centre error % (table 3500 Hz)|-0.110|+-10|ok|
+formantfilter|vowel I, cutoff 2000 Hz (shift 12 st), 44.1 kHz|F2 bandwidth Hz (table 180)|171.1|none (info)|info|
+formantfilter|vowel I, cutoff 2000 Hz (shift 12 st), 44.1 kHz|F2 level re F1 dB|13.39|none (info)|info|
+formantfilter|vowel I, cutoff 2000 Hz (shift 12 st), 44.1 kHz|F3 centre error % (table 5200 Hz)|0.148|+-10|ok|
+formantfilter|vowel I, cutoff 2000 Hz (shift 12 st), 44.1 kHz|F3 bandwidth Hz (table 200)|237|none (info)|info|
+formantfilter|vowel I, cutoff 2000 Hz (shift 12 st), 44.1 kHz|F3 level re F1 dB|13.64|none (info)|info|
+formantfilter|vowel I, cutoff 2000 Hz (shift 12 st), 44.1 kHz|F4 level re F1 dB|0.4727|none (info)|info|
+formantfilter|vowel I, cutoff 2000 Hz (shift 12 st), 44.1 kHz|F5 level re F1 dB|-9.686|none (info)|info|
+formantfilter|vowel O, cutoff 1000 Hz (shift 0 st), 44.1 kHz|F1 centre error % (table 400 Hz)|-0.187|+-10|ok|
+formantfilter|vowel O, cutoff 1000 Hz (shift 0 st), 44.1 kHz|F1 bandwidth Hz (table 40)|39.12|none (info)|info|
+formantfilter|vowel O, cutoff 1000 Hz (shift 0 st), 44.1 kHz|F1 level re F1 dB|0|none (info)|info|
+formantfilter|vowel O, cutoff 1000 Hz (shift 0 st), 44.1 kHz|F2 centre error % (table 750 Hz)|0.237|+-10|ok|
+formantfilter|vowel O, cutoff 1000 Hz (shift 0 st), 44.1 kHz|F2 bandwidth Hz (table 80)|78.7|none (info)|info|
+formantfilter|vowel O, cutoff 1000 Hz (shift 0 st), 44.1 kHz|F2 level re F1 dB|-0.6351|none (info)|info|
+formantfilter|vowel O, cutoff 1000 Hz (shift 0 st), 44.1 kHz|F3 centre error % (table 2400 Hz)|0.176|+-10|ok|
+formantfilter|vowel O, cutoff 1000 Hz (shift 0 st), 44.1 kHz|F3 bandwidth Hz (table 100)|116.8|none (info)|info|
+formantfilter|vowel O, cutoff 1000 Hz (shift 0 st), 44.1 kHz|F3 level re F1 dB|5.901|none (info)|info|
+formantfilter|vowel O, cutoff 1000 Hz (shift 0 st), 44.1 kHz|F4 level re F1 dB|-10.82|none (info)|info|
+formantfilter|vowel O, cutoff 1000 Hz (shift 0 st), 44.1 kHz|F5 level re F1 dB|-18.49|none (info)|info|
+formantfilter|vowel O, cutoff 2000 Hz (shift 12 st), 44.1 kHz|F1 centre error % (table 800 Hz)|-0.380|+-10|ok|
+formantfilter|vowel O, cutoff 2000 Hz (shift 12 st), 44.1 kHz|F1 bandwidth Hz (table 80)|78.59|none (info)|info|
+formantfilter|vowel O, cutoff 2000 Hz (shift 12 st), 44.1 kHz|F1 level re F1 dB|0|none (info)|info|
+formantfilter|vowel O, cutoff 2000 Hz (shift 12 st), 44.1 kHz|F2 centre error % (table 1500 Hz)|0.521|+-10|ok|
+formantfilter|vowel O, cutoff 2000 Hz (shift 12 st), 44.1 kHz|F2 bandwidth Hz (table 160)|156.8|none (info)|info|
+formantfilter|vowel O, cutoff 2000 Hz (shift 12 st), 44.1 kHz|F2 level re F1 dB|-0.6172|none (info)|info|
+formantfilter|vowel O, cutoff 2000 Hz (shift 12 st), 44.1 kHz|F3 centre error % (table 4800 Hz)|0.094|+-10|ok|
+formantfilter|vowel O, cutoff 2000 Hz (shift 12 st), 44.1 kHz|F3 bandwidth Hz (table 200)|220.8|none (info)|info|
+formantfilter|vowel O, cutoff 2000 Hz (shift 12 st), 44.1 kHz|F3 level re F1 dB|5.916|none (info)|info|
+formantfilter|vowel O, cutoff 2000 Hz (shift 12 st), 44.1 kHz|F4 level re F1 dB|-11.39|none (info)|info|
+formantfilter|vowel O, cutoff 2000 Hz (shift 12 st), 44.1 kHz|F5 level re F1 dB|-19.41|none (info)|info|
+formantfilter|vowel U, cutoff 1000 Hz (shift 0 st), 44.1 kHz|F1 centre error % (table 350 Hz)|-0.717|+-10|ok|
+formantfilter|vowel U, cutoff 1000 Hz (shift 0 st), 44.1 kHz|F1 bandwidth Hz (table 40)|39.34|none (info)|info|
+formantfilter|vowel U, cutoff 1000 Hz (shift 0 st), 44.1 kHz|F1 level re F1 dB|0|none (info)|info|
+formantfilter|vowel U, cutoff 1000 Hz (shift 0 st), 44.1 kHz|F2 centre error % (table 600 Hz)|0.598|+-10|ok|
+formantfilter|vowel U, cutoff 1000 Hz (shift 0 st), 44.1 kHz|F2 bandwidth Hz (table 80)|78.85|none (info)|info|
+formantfilter|vowel U, cutoff 1000 Hz (shift 0 st), 44.1 kHz|F2 level re F1 dB|-1.407|none (info)|info|
+formantfilter|vowel U, cutoff 1000 Hz (shift 0 st), 44.1 kHz|F3 centre error % (table 2400 Hz)|0.176|+-10|ok|
+formantfilter|vowel U, cutoff 1000 Hz (shift 0 st), 44.1 kHz|F3 bandwidth Hz (table 100)|116.9|none (info)|info|
+formantfilter|vowel U, cutoff 1000 Hz (shift 0 st), 44.1 kHz|F3 level re F1 dB|6.985|none (info)|info|
+formantfilter|vowel U, cutoff 1000 Hz (shift 0 st), 44.1 kHz|F4 level re F1 dB|-9.963|none (info)|info|
+formantfilter|vowel U, cutoff 1000 Hz (shift 0 st), 44.1 kHz|F5 level re F1 dB|-17.79|none (info)|info|
+formantfilter|vowel U, cutoff 2000 Hz (shift 12 st), 44.1 kHz|F1 centre error % (table 700 Hz)|0.047|+-10|ok|
+formantfilter|vowel U, cutoff 2000 Hz (shift 12 st), 44.1 kHz|F1 bandwidth Hz (table 80)|79.24|none (info)|info|
+formantfilter|vowel U, cutoff 2000 Hz (shift 12 st), 44.1 kHz|F1 level re F1 dB|0|none (info)|info|
+formantfilter|vowel U, cutoff 2000 Hz (shift 12 st), 44.1 kHz|F2 centre error % (table 1200 Hz)|0.266|+-10|ok|
+formantfilter|vowel U, cutoff 2000 Hz (shift 12 st), 44.1 kHz|F2 bandwidth Hz (table 160)|156.7|none (info)|info|
+formantfilter|vowel U, cutoff 2000 Hz (shift 12 st), 44.1 kHz|F2 level re F1 dB|-1.37|none (info)|info|
+formantfilter|vowel U, cutoff 2000 Hz (shift 12 st), 44.1 kHz|F3 centre error % (table 4800 Hz)|0.094|+-10|ok|
+formantfilter|vowel U, cutoff 2000 Hz (shift 12 st), 44.1 kHz|F3 bandwidth Hz (table 200)|220.8|none (info)|info|
+formantfilter|vowel U, cutoff 2000 Hz (shift 12 st), 44.1 kHz|F3 level re F1 dB|7.003|none (info)|info|
+formantfilter|vowel U, cutoff 2000 Hz (shift 12 st), 44.1 kHz|F4 level re F1 dB|-10.54|none (info)|info|
+formantfilter|vowel U, cutoff 2000 Hz (shift 12 st), 44.1 kHz|F5 level re F1 dB|-18.72|none (info)|info|
+formantfilter|vowel A, cutoff 1000 Hz (shift 0 st), 48.0 kHz|F1 centre error % (table 600 Hz)|-0.504|+-10|ok|
+formantfilter|vowel A, cutoff 1000 Hz (shift 0 st), 48.0 kHz|F1 bandwidth Hz (table 60)|59.34|none (info)|info|
+formantfilter|vowel A, cutoff 1000 Hz (shift 0 st), 48.0 kHz|F1 level re F1 dB|0|none (info)|info|
+formantfilter|vowel A, cutoff 1000 Hz (shift 0 st), 48.0 kHz|F2 centre error % (table 1040 Hz)|0.173|+-10|ok|
+formantfilter|vowel A, cutoff 1000 Hz (shift 0 st), 48.0 kHz|F2 bandwidth Hz (table 70)|68.74|none (info)|info|
+formantfilter|vowel A, cutoff 1000 Hz (shift 0 st), 48.0 kHz|F2 level re F1 dB|3.36|none (info)|info|
+formantfilter|vowel A, cutoff 1000 Hz (shift 0 st), 48.0 kHz|F3 centre error % (table 2250 Hz)|0.113|+-10|ok|
+formantfilter|vowel A, cutoff 1000 Hz (shift 0 st), 48.0 kHz|F3 bandwidth Hz (table 110)|111|none (info)|info|
+formantfilter|vowel A, cutoff 1000 Hz (shift 0 st), 48.0 kHz|F3 level re F1 dB|5.9|none (info)|info|
+formantfilter|vowel A, cutoff 1000 Hz (shift 0 st), 48.0 kHz|F4 level re F1 dB|-12.17|none (info)|info|
+formantfilter|vowel A, cutoff 1000 Hz (shift 0 st), 48.0 kHz|F5 level re F1 dB|-18.29|none (info)|info|
+formantfilter|vowel A, cutoff 2000 Hz (shift 12 st), 48.0 kHz|F1 centre error % (table 1200 Hz)|-0.643|+-10|ok|
+formantfilter|vowel A, cutoff 2000 Hz (shift 12 st), 48.0 kHz|F1 bandwidth Hz (table 120)|118.4|none (info)|info|
+formantfilter|vowel A, cutoff 2000 Hz (shift 12 st), 48.0 kHz|F1 level re F1 dB|0|none (info)|info|
+formantfilter|vowel A, cutoff 2000 Hz (shift 12 st), 48.0 kHz|F2 centre error % (table 2080 Hz)|0.007|+-10|ok|
+formantfilter|vowel A, cutoff 2000 Hz (shift 12 st), 48.0 kHz|F2 bandwidth Hz (table 140)|136.5|none (info)|info|
+formantfilter|vowel A, cutoff 2000 Hz (shift 12 st), 48.0 kHz|F2 level re F1 dB|3.341|none (info)|info|
+formantfilter|vowel A, cutoff 2000 Hz (shift 12 st), 48.0 kHz|F3 centre error % (table 4500 Hz)|0.095|+-10|ok|
+formantfilter|vowel A, cutoff 2000 Hz (shift 12 st), 48.0 kHz|F3 bandwidth Hz (table 220)|211.8|none (info)|info|
+formantfilter|vowel A, cutoff 2000 Hz (shift 12 st), 48.0 kHz|F3 level re F1 dB|5.9|none (info)|info|
+formantfilter|vowel A, cutoff 2000 Hz (shift 12 st), 48.0 kHz|F4 level re F1 dB|-12.64|none (info)|info|
+formantfilter|vowel A, cutoff 2000 Hz (shift 12 st), 48.0 kHz|F5 level re F1 dB|-19.05|none (info)|info|
+formantfilter|vowel E, cutoff 1000 Hz (shift 0 st), 48.0 kHz|F1 centre error % (table 400 Hz)|-0.451|+-10|ok|
+formantfilter|vowel E, cutoff 1000 Hz (shift 0 st), 48.0 kHz|F1 bandwidth Hz (table 40)|39.4|none (info)|info|
+formantfilter|vowel E, cutoff 1000 Hz (shift 0 st), 48.0 kHz|F1 level re F1 dB|0|none (info)|info|
+formantfilter|vowel E, cutoff 1000 Hz (shift 0 st), 48.0 kHz|F2 centre error % (table 1620 Hz)|-0.306|+-10|ok|
+formantfilter|vowel E, cutoff 1000 Hz (shift 0 st), 48.0 kHz|F2 bandwidth Hz (table 80)|78.71|none (info)|info|
+formantfilter|vowel E, cutoff 1000 Hz (shift 0 st), 48.0 kHz|F2 level re F1 dB|6.102|none (info)|info|
+formantfilter|vowel E, cutoff 1000 Hz (shift 0 st), 48.0 kHz|F3 centre error % (table 2400 Hz)|0.183|+-10|ok|
+formantfilter|vowel E, cutoff 1000 Hz (shift 0 st), 48.0 kHz|F3 bandwidth Hz (table 100)|117.8|none (info)|info|
+formantfilter|vowel E, cutoff 1000 Hz (shift 0 st), 48.0 kHz|F3 level re F1 dB|6.096|none (info)|info|
+formantfilter|vowel E, cutoff 1000 Hz (shift 0 st), 48.0 kHz|F4 level re F1 dB|-7.987|none (info)|info|
+formantfilter|vowel E, cutoff 1000 Hz (shift 0 st), 48.0 kHz|F5 level re F1 dB|-16.1|none (info)|info|
+formantfilter|vowel E, cutoff 2000 Hz (shift 12 st), 48.0 kHz|F1 centre error % (table 800 Hz)|-0.396|+-10|ok|
+formantfilter|vowel E, cutoff 2000 Hz (shift 12 st), 48.0 kHz|F1 bandwidth Hz (table 80)|79.22|none (info)|info|
+formantfilter|vowel E, cutoff 2000 Hz (shift 12 st), 48.0 kHz|F1 level re F1 dB|0|none (info)|info|
+formantfilter|vowel E, cutoff 2000 Hz (shift 12 st), 48.0 kHz|F2 centre error % (table 3240 Hz)|-0.034|+-10|ok|
+formantfilter|vowel E, cutoff 2000 Hz (shift 12 st), 48.0 kHz|F2 bandwidth Hz (table 160)|155.4|none (info)|info|
+formantfilter|vowel E, cutoff 2000 Hz (shift 12 st), 48.0 kHz|F2 level re F1 dB|6.054|none (info)|info|
+formantfilter|vowel E, cutoff 2000 Hz (shift 12 st), 48.0 kHz|F3 centre error % (table 4800 Hz)|0.159|+-10|ok|
+formantfilter|vowel E, cutoff 2000 Hz (shift 12 st), 48.0 kHz|F3 bandwidth Hz (table 200)|225|none (info)|info|
+formantfilter|vowel E, cutoff 2000 Hz (shift 12 st), 48.0 kHz|F3 level re F1 dB|6.051|none (info)|info|
+formantfilter|vowel E, cutoff 2000 Hz (shift 12 st), 48.0 kHz|F4 level re F1 dB|-8.477|none (info)|info|
+formantfilter|vowel E, cutoff 2000 Hz (shift 12 st), 48.0 kHz|F5 level re F1 dB|-16.88|none (info)|info|
+formantfilter|vowel I, cutoff 1000 Hz (shift 0 st), 48.0 kHz|F1 centre error % (table 250 Hz)|0.216|+-10|ok|
+formantfilter|vowel I, cutoff 1000 Hz (shift 0 st), 48.0 kHz|F1 bandwidth Hz (table 60)|57.99|none (info)|info|
+formantfilter|vowel I, cutoff 1000 Hz (shift 0 st), 48.0 kHz|F1 level re F1 dB|0|none (info)|info|
+formantfilter|vowel I, cutoff 1000 Hz (shift 0 st), 48.0 kHz|F2 centre error % (table 1750 Hz)|-0.018|+-10|ok|
+formantfilter|vowel I, cutoff 1000 Hz (shift 0 st), 48.0 kHz|F2 bandwidth Hz (table 90)|88.05|none (info)|info|
+formantfilter|vowel I, cutoff 1000 Hz (shift 0 st), 48.0 kHz|F2 level re F1 dB|13.39|none (info)|info|
+formantfilter|vowel I, cutoff 1000 Hz (shift 0 st), 48.0 kHz|F3 centre error % (table 2600 Hz)|0.205|+-10|ok|
+formantfilter|vowel I, cutoff 1000 Hz (shift 0 st), 48.0 kHz|F3 bandwidth Hz (table 100)|127|none (info)|info|
+formantfilter|vowel I, cutoff 1000 Hz (shift 0 st), 48.0 kHz|F3 level re F1 dB|13.64|none (info)|info|
+formantfilter|vowel I, cutoff 1000 Hz (shift 0 st), 48.0 kHz|F4 level re F1 dB|1.121|none (info)|info|
+formantfilter|vowel I, cutoff 1000 Hz (shift 0 st), 48.0 kHz|F5 level re F1 dB|-8.601|none (info)|info|
+formantfilter|vowel I, cutoff 2000 Hz (shift 12 st), 48.0 kHz|F1 centre error % (table 500 Hz)|-0.926|+-10|ok|
+formantfilter|vowel I, cutoff 2000 Hz (shift 12 st), 48.0 kHz|F1 bandwidth Hz (table 120)|116.9|none (info)|info|
+formantfilter|vowel I, cutoff 2000 Hz (shift 12 st), 48.0 kHz|F1 level re F1 dB|0|none (info)|info|
+formantfilter|vowel I, cutoff 2000 Hz (shift 12 st), 48.0 kHz|F2 centre error % (table 3500 Hz)|-0.099|+-10|ok|
+formantfilter|vowel I, cutoff 2000 Hz (shift 12 st), 48.0 kHz|F2 bandwidth Hz (table 180)|172|none (info)|info|
+formantfilter|vowel I, cutoff 2000 Hz (shift 12 st), 48.0 kHz|F2 level re F1 dB|13.4|none (info)|info|
+formantfilter|vowel I, cutoff 2000 Hz (shift 12 st), 48.0 kHz|F3 centre error % (table 5200 Hz)|0.104|+-10|ok|
+formantfilter|vowel I, cutoff 2000 Hz (shift 12 st), 48.0 kHz|F3 bandwidth Hz (table 200)|240.7|none (info)|info|
+formantfilter|vowel I, cutoff 2000 Hz (shift 12 st), 48.0 kHz|F3 level re F1 dB|13.64|none (info)|info|
+formantfilter|vowel I, cutoff 2000 Hz (shift 12 st), 48.0 kHz|F4 level re F1 dB|0.6069|none (info)|info|
+formantfilter|vowel I, cutoff 2000 Hz (shift 12 st), 48.0 kHz|F5 level re F1 dB|-9.458|none (info)|info|
+formantfilter|vowel O, cutoff 1000 Hz (shift 0 st), 48.0 kHz|F1 centre error % (table 400 Hz)|-0.470|+-10|ok|
+formantfilter|vowel O, cutoff 1000 Hz (shift 0 st), 48.0 kHz|F1 bandwidth Hz (table 40)|39.39|none (info)|info|
+formantfilter|vowel O, cutoff 1000 Hz (shift 0 st), 48.0 kHz|F1 level re F1 dB|0|none (info)|info|
+formantfilter|vowel O, cutoff 1000 Hz (shift 0 st), 48.0 kHz|F2 centre error % (table 750 Hz)|0.249|+-10|ok|
+formantfilter|vowel O, cutoff 1000 Hz (shift 0 st), 48.0 kHz|F2 bandwidth Hz (table 80)|78.43|none (info)|info|
+formantfilter|vowel O, cutoff 1000 Hz (shift 0 st), 48.0 kHz|F2 level re F1 dB|-0.5958|none (info)|info|
+formantfilter|vowel O, cutoff 1000 Hz (shift 0 st), 48.0 kHz|F3 centre error % (table 2400 Hz)|0.180|+-10|ok|
+formantfilter|vowel O, cutoff 1000 Hz (shift 0 st), 48.0 kHz|F3 bandwidth Hz (table 100)|117.3|none (info)|info|
+formantfilter|vowel O, cutoff 1000 Hz (shift 0 st), 48.0 kHz|F3 level re F1 dB|5.916|none (info)|info|
+formantfilter|vowel O, cutoff 1000 Hz (shift 0 st), 48.0 kHz|F4 level re F1 dB|-10.77|none (info)|info|
+formantfilter|vowel O, cutoff 1000 Hz (shift 0 st), 48.0 kHz|F5 level re F1 dB|-18.42|none (info)|info|
+formantfilter|vowel O, cutoff 2000 Hz (shift 12 st), 48.0 kHz|F1 centre error % (table 800 Hz)|-0.404|+-10|ok|
+formantfilter|vowel O, cutoff 2000 Hz (shift 12 st), 48.0 kHz|F1 bandwidth Hz (table 80)|78.85|none (info)|info|
+formantfilter|vowel O, cutoff 2000 Hz (shift 12 st), 48.0 kHz|F1 level re F1 dB|0|none (info)|info|
+formantfilter|vowel O, cutoff 2000 Hz (shift 12 st), 48.0 kHz|F2 centre error % (table 1500 Hz)|0.243|+-10|ok|
+formantfilter|vowel O, cutoff 2000 Hz (shift 12 st), 48.0 kHz|F2 bandwidth Hz (table 160)|156.4|none (info)|info|
+formantfilter|vowel O, cutoff 2000 Hz (shift 12 st), 48.0 kHz|F2 level re F1 dB|-0.6166|none (info)|info|
+formantfilter|vowel O, cutoff 2000 Hz (shift 12 st), 48.0 kHz|F3 centre error % (table 4800 Hz)|0.088|+-10|ok|
+formantfilter|vowel O, cutoff 2000 Hz (shift 12 st), 48.0 kHz|F3 bandwidth Hz (table 200)|224.1|none (info)|info|
+formantfilter|vowel O, cutoff 2000 Hz (shift 12 st), 48.0 kHz|F3 level re F1 dB|5.891|none (info)|info|
+formantfilter|vowel O, cutoff 2000 Hz (shift 12 st), 48.0 kHz|F4 level re F1 dB|-11.27|none (info)|info|
+formantfilter|vowel O, cutoff 2000 Hz (shift 12 st), 48.0 kHz|F5 level re F1 dB|-19.22|none (info)|info|
+formantfilter|vowel U, cutoff 1000 Hz (shift 0 st), 48.0 kHz|F1 centre error % (table 350 Hz)|-0.624|+-10|ok|
+formantfilter|vowel U, cutoff 1000 Hz (shift 0 st), 48.0 kHz|F1 bandwidth Hz (table 40)|39.52|none (info)|info|
+formantfilter|vowel U, cutoff 1000 Hz (shift 0 st), 48.0 kHz|F1 level re F1 dB|0|none (info)|info|
+formantfilter|vowel U, cutoff 1000 Hz (shift 0 st), 48.0 kHz|F2 centre error % (table 600 Hz)|0.337|+-10|ok|
+formantfilter|vowel U, cutoff 1000 Hz (shift 0 st), 48.0 kHz|F2 bandwidth Hz (table 80)|78.74|none (info)|info|
+formantfilter|vowel U, cutoff 1000 Hz (shift 0 st), 48.0 kHz|F2 level re F1 dB|-1.375|none (info)|info|
+formantfilter|vowel U, cutoff 1000 Hz (shift 0 st), 48.0 kHz|F3 centre error % (table 2400 Hz)|0.180|+-10|ok|
+formantfilter|vowel U, cutoff 1000 Hz (shift 0 st), 48.0 kHz|F3 bandwidth Hz (table 100)|117.5|none (info)|info|
+formantfilter|vowel U, cutoff 1000 Hz (shift 0 st), 48.0 kHz|F3 level re F1 dB|6.992|none (info)|info|
+formantfilter|vowel U, cutoff 1000 Hz (shift 0 st), 48.0 kHz|F4 level re F1 dB|-9.915|none (info)|info|
+formantfilter|vowel U, cutoff 1000 Hz (shift 0 st), 48.0 kHz|F5 level re F1 dB|-17.72|none (info)|info|
+formantfilter|vowel U, cutoff 2000 Hz (shift 12 st), 48.0 kHz|F1 centre error % (table 700 Hz)|-0.620|+-10|ok|
+formantfilter|vowel U, cutoff 2000 Hz (shift 12 st), 48.0 kHz|F1 bandwidth Hz (table 80)|78.87|none (info)|info|
+formantfilter|vowel U, cutoff 2000 Hz (shift 12 st), 48.0 kHz|F1 level re F1 dB|0|none (info)|info|
+formantfilter|vowel U, cutoff 2000 Hz (shift 12 st), 48.0 kHz|F2 centre error % (table 1200 Hz)|0.564|+-10|ok|
+formantfilter|vowel U, cutoff 2000 Hz (shift 12 st), 48.0 kHz|F2 bandwidth Hz (table 160)|157.1|none (info)|info|
+formantfilter|vowel U, cutoff 2000 Hz (shift 12 st), 48.0 kHz|F2 level re F1 dB|-1.396|none (info)|info|
+formantfilter|vowel U, cutoff 2000 Hz (shift 12 st), 48.0 kHz|F3 centre error % (table 4800 Hz)|0.087|+-10|ok|
+formantfilter|vowel U, cutoff 2000 Hz (shift 12 st), 48.0 kHz|F3 bandwidth Hz (table 200)|224.1|none (info)|info|
+formantfilter|vowel U, cutoff 2000 Hz (shift 12 st), 48.0 kHz|F3 level re F1 dB|6.966|none (info)|info|
+formantfilter|vowel U, cutoff 2000 Hz (shift 12 st), 48.0 kHz|F4 level re F1 dB|-10.43|none (info)|info|
+formantfilter|vowel U, cutoff 2000 Hz (shift 12 st), 48.0 kHz|F5 level re F1 dB|-18.53|none (info)|info|
+formantfilter|vowel A, cutoff 1000 Hz (shift 0 st), 96.0 kHz|F1 centre error % (table 600 Hz)|-1.025|+-10|ok|
+formantfilter|vowel A, cutoff 1000 Hz (shift 0 st), 96.0 kHz|F1 bandwidth Hz (table 60)|59.49|none (info)|info|
+formantfilter|vowel A, cutoff 1000 Hz (shift 0 st), 96.0 kHz|F1 level re F1 dB|0|none (info)|info|
+formantfilter|vowel A, cutoff 1000 Hz (shift 0 st), 96.0 kHz|F2 centre error % (table 1040 Hz)|-0.014|+-10|ok|
+formantfilter|vowel A, cutoff 1000 Hz (shift 0 st), 96.0 kHz|F2 bandwidth Hz (table 70)|68.89|none (info)|info|
+formantfilter|vowel A, cutoff 1000 Hz (shift 0 st), 96.0 kHz|F2 level re F1 dB|3.364|none (info)|info|
+formantfilter|vowel A, cutoff 1000 Hz (shift 0 st), 96.0 kHz|F3 centre error % (table 2250 Hz)|-0.001|+-10|ok|
+formantfilter|vowel A, cutoff 1000 Hz (shift 0 st), 96.0 kHz|F3 bandwidth Hz (table 110)|112.2|none (info)|info|
+formantfilter|vowel A, cutoff 1000 Hz (shift 0 st), 96.0 kHz|F3 level re F1 dB|5.883|none (info)|info|
+formantfilter|vowel A, cutoff 1000 Hz (shift 0 st), 96.0 kHz|F4 level re F1 dB|-12.07|none (info)|info|
+formantfilter|vowel A, cutoff 1000 Hz (shift 0 st), 96.0 kHz|F5 level re F1 dB|-18.13|none (info)|info|
+formantfilter|vowel A, cutoff 2000 Hz (shift 12 st), 96.0 kHz|F1 centre error % (table 1200 Hz)|-0.628|+-10|ok|
+formantfilter|vowel A, cutoff 2000 Hz (shift 12 st), 96.0 kHz|F1 bandwidth Hz (table 120)|117.4|none (info)|info|
+formantfilter|vowel A, cutoff 2000 Hz (shift 12 st), 96.0 kHz|F1 level re F1 dB|0|none (info)|info|
+formantfilter|vowel A, cutoff 2000 Hz (shift 12 st), 96.0 kHz|F2 centre error % (table 2080 Hz)|0.045|+-10|ok|
+formantfilter|vowel A, cutoff 2000 Hz (shift 12 st), 96.0 kHz|F2 bandwidth Hz (table 140)|137.9|none (info)|info|
+formantfilter|vowel A, cutoff 2000 Hz (shift 12 st), 96.0 kHz|F2 level re F1 dB|3.29|none (info)|info|
+formantfilter|vowel A, cutoff 2000 Hz (shift 12 st), 96.0 kHz|F3 centre error % (table 4500 Hz)|0.012|+-10|ok|
+formantfilter|vowel A, cutoff 2000 Hz (shift 12 st), 96.0 kHz|F3 bandwidth Hz (table 220)|221|none (info)|info|
+formantfilter|vowel A, cutoff 2000 Hz (shift 12 st), 96.0 kHz|F3 level re F1 dB|5.86|none (info)|info|
+formantfilter|vowel A, cutoff 2000 Hz (shift 12 st), 96.0 kHz|F4 level re F1 dB|-12.22|none (info)|info|
+formantfilter|vowel A, cutoff 2000 Hz (shift 12 st), 96.0 kHz|F5 level re F1 dB|-18.34|none (info)|info|
+formantfilter|vowel E, cutoff 1000 Hz (shift 0 st), 96.0 kHz|F1 centre error % (table 400 Hz)|-0.138|+-10|ok|
+formantfilter|vowel E, cutoff 1000 Hz (shift 0 st), 96.0 kHz|F1 bandwidth Hz (table 40)|39.11|none (info)|info|
+formantfilter|vowel E, cutoff 1000 Hz (shift 0 st), 96.0 kHz|F1 level re F1 dB|0|none (info)|info|
+formantfilter|vowel E, cutoff 1000 Hz (shift 0 st), 96.0 kHz|F2 centre error % (table 1620 Hz)|-0.105|+-10|ok|
+formantfilter|vowel E, cutoff 1000 Hz (shift 0 st), 96.0 kHz|F2 bandwidth Hz (table 80)|79.69|none (info)|info|
+formantfilter|vowel E, cutoff 1000 Hz (shift 0 st), 96.0 kHz|F2 level re F1 dB|6.027|none (info)|info|
+formantfilter|vowel E, cutoff 1000 Hz (shift 0 st), 96.0 kHz|F3 centre error % (table 2400 Hz)|0.174|+-10|ok|
+formantfilter|vowel E, cutoff 1000 Hz (shift 0 st), 96.0 kHz|F3 bandwidth Hz (table 100)|119.4|none (info)|info|
+formantfilter|vowel E, cutoff 1000 Hz (shift 0 st), 96.0 kHz|F3 level re F1 dB|6.055|none (info)|info|
+formantfilter|vowel E, cutoff 1000 Hz (shift 0 st), 96.0 kHz|F4 level re F1 dB|-7.921|none (info)|info|
+formantfilter|vowel E, cutoff 1000 Hz (shift 0 st), 96.0 kHz|F5 level re F1 dB|-15.97|none (info)|info|
+formantfilter|vowel E, cutoff 2000 Hz (shift 12 st), 96.0 kHz|F1 centre error % (table 800 Hz)|-0.205|+-10|ok|
+formantfilter|vowel E, cutoff 2000 Hz (shift 12 st), 96.0 kHz|F1 bandwidth Hz (table 80)|78.15|none (info)|info|
+formantfilter|vowel E, cutoff 2000 Hz (shift 12 st), 96.0 kHz|F1 level re F1 dB|0|none (info)|info|
+formantfilter|vowel E, cutoff 2000 Hz (shift 12 st), 96.0 kHz|F2 centre error % (table 3240 Hz)|-0.176|+-10|ok|
+formantfilter|vowel E, cutoff 2000 Hz (shift 12 st), 96.0 kHz|F2 bandwidth Hz (table 160)|158.9|none (info)|info|
+formantfilter|vowel E, cutoff 2000 Hz (shift 12 st), 96.0 kHz|F2 level re F1 dB|5.988|none (info)|info|
+formantfilter|vowel E, cutoff 2000 Hz (shift 12 st), 96.0 kHz|F3 centre error % (table 4800 Hz)|0.206|+-10|ok|
+formantfilter|vowel E, cutoff 2000 Hz (shift 12 st), 96.0 kHz|F3 bandwidth Hz (table 200)|236|none (info)|info|
+formantfilter|vowel E, cutoff 2000 Hz (shift 12 st), 96.0 kHz|F3 level re F1 dB|6.005|none (info)|info|
+formantfilter|vowel E, cutoff 2000 Hz (shift 12 st), 96.0 kHz|F4 level re F1 dB|-8.068|none (info)|info|
+formantfilter|vowel E, cutoff 2000 Hz (shift 12 st), 96.0 kHz|F5 level re F1 dB|-16.19|none (info)|info|
+formantfilter|vowel I, cutoff 1000 Hz (shift 0 st), 96.0 kHz|F1 centre error % (table 250 Hz)|-0.567|+-10|ok|
+formantfilter|vowel I, cutoff 1000 Hz (shift 0 st), 96.0 kHz|F1 bandwidth Hz (table 60)|59.08|none (info)|info|
+formantfilter|vowel I, cutoff 1000 Hz (shift 0 st), 96.0 kHz|F1 level re F1 dB|0|none (info)|info|
+formantfilter|vowel I, cutoff 1000 Hz (shift 0 st), 96.0 kHz|F2 centre error % (table 1750 Hz)|-0.262|+-10|ok|
+formantfilter|vowel I, cutoff 1000 Hz (shift 0 st), 96.0 kHz|F2 bandwidth Hz (table 90)|89.48|none (info)|info|
+formantfilter|vowel I, cutoff 1000 Hz (shift 0 st), 96.0 kHz|F2 level re F1 dB|13.42|none (info)|info|
+formantfilter|vowel I, cutoff 1000 Hz (shift 0 st), 96.0 kHz|F3 centre error % (table 2600 Hz)|0.159|+-10|ok|
+formantfilter|vowel I, cutoff 1000 Hz (shift 0 st), 96.0 kHz|F3 bandwidth Hz (table 100)|129.1|none (info)|info|
+formantfilter|vowel I, cutoff 1000 Hz (shift 0 st), 96.0 kHz|F3 level re F1 dB|13.68|none (info)|info|
+formantfilter|vowel I, cutoff 1000 Hz (shift 0 st), 96.0 kHz|F4 level re F1 dB|1.299|none (info)|info|
+formantfilter|vowel I, cutoff 1000 Hz (shift 0 st), 96.0 kHz|F5 level re F1 dB|-8.345|none (info)|info|
+formantfilter|vowel I, cutoff 2000 Hz (shift 12 st), 96.0 kHz|F1 centre error % (table 500 Hz)|-0.940|+-10|ok|
+formantfilter|vowel I, cutoff 2000 Hz (shift 12 st), 96.0 kHz|F1 bandwidth Hz (table 120)|116.9|none (info)|info|
+formantfilter|vowel I, cutoff 2000 Hz (shift 12 st), 96.0 kHz|F1 level re F1 dB|0|none (info)|info|
+formantfilter|vowel I, cutoff 2000 Hz (shift 12 st), 96.0 kHz|F2 centre error % (table 3500 Hz)|-0.109|+-10|ok|
+formantfilter|vowel I, cutoff 2000 Hz (shift 12 st), 96.0 kHz|F2 bandwidth Hz (table 180)|176.5|none (info)|info|
+formantfilter|vowel I, cutoff 2000 Hz (shift 12 st), 96.0 kHz|F2 level re F1 dB|13.41|none (info)|info|
+formantfilter|vowel I, cutoff 2000 Hz (shift 12 st), 96.0 kHz|F3 centre error % (table 5200 Hz)|0.106|+-10|ok|
+formantfilter|vowel I, cutoff 2000 Hz (shift 12 st), 96.0 kHz|F3 bandwidth Hz (table 200)|254.6|none (info)|info|
+formantfilter|vowel I, cutoff 2000 Hz (shift 12 st), 96.0 kHz|F3 level re F1 dB|13.65|none (info)|info|
+formantfilter|vowel I, cutoff 2000 Hz (shift 12 st), 96.0 kHz|F4 level re F1 dB|1.144|none (info)|info|
+formantfilter|vowel I, cutoff 2000 Hz (shift 12 st), 96.0 kHz|F5 level re F1 dB|-8.577|none (info)|info|
+formantfilter|vowel O, cutoff 1000 Hz (shift 0 st), 96.0 kHz|F1 centre error % (table 400 Hz)|-0.192|+-10|ok|
+formantfilter|vowel O, cutoff 1000 Hz (shift 0 st), 96.0 kHz|F1 bandwidth Hz (table 40)|39.72|none (info)|info|
+formantfilter|vowel O, cutoff 1000 Hz (shift 0 st), 96.0 kHz|F1 level re F1 dB|0|none (info)|info|
+formantfilter|vowel O, cutoff 1000 Hz (shift 0 st), 96.0 kHz|F2 centre error % (table 750 Hz)|0.598|+-10|ok|
+formantfilter|vowel O, cutoff 1000 Hz (shift 0 st), 96.0 kHz|F2 bandwidth Hz (table 80)|78.55|none (info)|info|
+formantfilter|vowel O, cutoff 1000 Hz (shift 0 st), 96.0 kHz|F2 level re F1 dB|-0.59|none (info)|info|
+formantfilter|vowel O, cutoff 1000 Hz (shift 0 st), 96.0 kHz|F3 centre error % (table 2400 Hz)|0.164|+-10|ok|
+formantfilter|vowel O, cutoff 1000 Hz (shift 0 st), 96.0 kHz|F3 bandwidth Hz (table 100)|118.5|none (info)|info|
+formantfilter|vowel O, cutoff 1000 Hz (shift 0 st), 96.0 kHz|F3 level re F1 dB|5.902|none (info)|info|
+formantfilter|vowel O, cutoff 1000 Hz (shift 0 st), 96.0 kHz|F4 level re F1 dB|-10.66|none (info)|info|
+formantfilter|vowel O, cutoff 1000 Hz (shift 0 st), 96.0 kHz|F5 level re F1 dB|-18.26|none (info)|info|
+formantfilter|vowel O, cutoff 2000 Hz (shift 12 st), 96.0 kHz|F1 centre error % (table 800 Hz)|-0.220|+-10|ok|
+formantfilter|vowel O, cutoff 2000 Hz (shift 12 st), 96.0 kHz|F1 bandwidth Hz (table 80)|77.88|none (info)|info|
+formantfilter|vowel O, cutoff 2000 Hz (shift 12 st), 96.0 kHz|F1 level re F1 dB|0|none (info)|info|
+formantfilter|vowel O, cutoff 2000 Hz (shift 12 st), 96.0 kHz|F2 centre error % (table 1500 Hz)|0.168|+-10|ok|
+formantfilter|vowel O, cutoff 2000 Hz (shift 12 st), 96.0 kHz|F2 bandwidth Hz (table 160)|157.1|none (info)|info|
+formantfilter|vowel O, cutoff 2000 Hz (shift 12 st), 96.0 kHz|F2 level re F1 dB|-0.6875|none (info)|info|
+formantfilter|vowel O, cutoff 2000 Hz (shift 12 st), 96.0 kHz|F3 centre error % (table 4800 Hz)|0.202|+-10|ok|
+formantfilter|vowel O, cutoff 2000 Hz (shift 12 st), 96.0 kHz|F3 bandwidth Hz (table 200)|235.2|none (info)|info|
+formantfilter|vowel O, cutoff 2000 Hz (shift 12 st), 96.0 kHz|F3 level re F1 dB|5.838|none (info)|info|
+formantfilter|vowel O, cutoff 2000 Hz (shift 12 st), 96.0 kHz|F4 level re F1 dB|-10.84|none (info)|info|
+formantfilter|vowel O, cutoff 2000 Hz (shift 12 st), 96.0 kHz|F5 level re F1 dB|-18.49|none (info)|info|
+formantfilter|vowel U, cutoff 1000 Hz (shift 0 st), 96.0 kHz|F1 centre error % (table 350 Hz)|-0.862|+-10|ok|
+formantfilter|vowel U, cutoff 1000 Hz (shift 0 st), 96.0 kHz|F1 bandwidth Hz (table 40)|39.8|none (info)|info|
+formantfilter|vowel U, cutoff 1000 Hz (shift 0 st), 96.0 kHz|F1 level re F1 dB|0|none (info)|info|
+formantfilter|vowel U, cutoff 1000 Hz (shift 0 st), 96.0 kHz|F2 centre error % (table 600 Hz)|0.759|+-10|ok|
+formantfilter|vowel U, cutoff 1000 Hz (shift 0 st), 96.0 kHz|F2 bandwidth Hz (table 80)|78.77|none (info)|info|
+formantfilter|vowel U, cutoff 1000 Hz (shift 0 st), 96.0 kHz|F2 level re F1 dB|-1.398|none (info)|info|
+formantfilter|vowel U, cutoff 1000 Hz (shift 0 st), 96.0 kHz|F3 centre error % (table 2400 Hz)|0.163|+-10|ok|
+formantfilter|vowel U, cutoff 1000 Hz (shift 0 st), 96.0 kHz|F3 bandwidth Hz (table 100)|118.6|none (info)|info|
+formantfilter|vowel U, cutoff 1000 Hz (shift 0 st), 96.0 kHz|F3 level re F1 dB|6.999|none (info)|info|
+formantfilter|vowel U, cutoff 1000 Hz (shift 0 st), 96.0 kHz|F4 level re F1 dB|-9.794|none (info)|info|
+formantfilter|vowel U, cutoff 1000 Hz (shift 0 st), 96.0 kHz|F5 level re F1 dB|-17.54|none (info)|info|
+formantfilter|vowel U, cutoff 2000 Hz (shift 12 st), 96.0 kHz|F1 centre error % (table 700 Hz)|-0.330|+-10|ok|
+formantfilter|vowel U, cutoff 2000 Hz (shift 12 st), 96.0 kHz|F1 bandwidth Hz (table 80)|78.56|none (info)|info|
+formantfilter|vowel U, cutoff 2000 Hz (shift 12 st), 96.0 kHz|F1 level re F1 dB|0|none (info)|info|
+formantfilter|vowel U, cutoff 2000 Hz (shift 12 st), 96.0 kHz|F2 centre error % (table 1200 Hz)|0.772|+-10|ok|
+formantfilter|vowel U, cutoff 2000 Hz (shift 12 st), 96.0 kHz|F2 bandwidth Hz (table 160)|157.6|none (info)|info|
+formantfilter|vowel U, cutoff 2000 Hz (shift 12 st), 96.0 kHz|F2 level re F1 dB|-1.408|none (info)|info|
+formantfilter|vowel U, cutoff 2000 Hz (shift 12 st), 96.0 kHz|F3 centre error % (table 4800 Hz)|0.202|+-10|ok|
+formantfilter|vowel U, cutoff 2000 Hz (shift 12 st), 96.0 kHz|F3 bandwidth Hz (table 200)|234.6|none (info)|info|
+formantfilter|vowel U, cutoff 2000 Hz (shift 12 st), 96.0 kHz|F3 level re F1 dB|6.961|none (info)|info|
+formantfilter|vowel U, cutoff 2000 Hz (shift 12 st), 96.0 kHz|F4 level re F1 dB|-9.94|none (info)|info|
+formantfilter|vowel U, cutoff 2000 Hz (shift 12 st), 96.0 kHz|F5 level re F1 dB|-17.75|none (info)|info|

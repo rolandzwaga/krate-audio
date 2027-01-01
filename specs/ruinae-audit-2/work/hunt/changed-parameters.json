@@ -1,0 +1,34 @@
+{
+  "findings": [
+    {
+      "title": "Re-targeting or removing a mod route to an arp destination leaves the running arp at the old modulated value",
+      "severity": "high",
+      "file": "plugins/ruinae/src/processor/processor_params.cpp",
+      "line": "800-806",
+      "problem": "arpModRouted_ is computed only from the new route destinations. When the last arp route is re-targeted or removed, onParamsDelivered calls applyArpModOffsets while ModulationEngine::modOffsets_ still holds the old offset (setRouting does not clear it; it is recomputed only when the engine renders), and because arpModRouted_ is now false onControlTick (processor_midi.cpp:78) never re-applies the zero offset.",
+      "consequence": "With the arp running, its rate, gate, octave range, swing or spice stays at the modulated value after the route is gone, until some unrelated parameter is changed.",
+      "evidence": "processor_params.cpp: `arpRouted = arpRouted || (dst >= RuinaeModDest::ArpRate && dst <= RuinaeModDest::ArpSpice); ... arpModRouted_ = arpRouted;` processor_midi.cpp:78: `if (callArpOpMode_ != kArpOff && arpModRouted_) { applyArpModOffsets(); }` modulation_engine.h setRouting writes routings_ and smoothers only; getModulationOffset returns modOffsets_[destParamId].",
+      "suggested_fix": "plugins/ruinae/src/processor/processor_params.cpp, Processor::applyModRoutingParams: keep the controller-tick re-apply on while any arp offset is still non-zero, e.g. `arpModRouted_ = arpRouted || engine_.getGlobalModOffset(RuinaeModDest::ArpRate) != 0.0f || ...ArpGateLength... || ...ArpOctaveRange... || ...ArpSwing... || ...ArpSpice... != 0.0f;`. onControlTick then applies the zero offsets after the engine's next modulation cell.",
+      "failing_test": "TEST_CASE(\"Removing an arp rate route returns the running arp to its base rate\", \"[arp_mod]\") in plugins/ruinae/tests/unit/processor/arp_mod_integration_test.cpp: free-rate arp at 4 Hz, Macro 1 = 1 routed to ArpRate (global dest index 10) amount +1; process until notes run at 6 Hz; change slot 0 destination to Global Filter Cutoff (index 0) and send no other parameter; after a settling block, assert the note-on spacing is sampleRate / 4 (within one 64-sample tick)."
+    }
+  ],
+  "covered": [
+    "plugins/ruinae/src/processor/processor_params.cpp",
+    "plugins/ruinae/src/processor/processor_midi.cpp (onControlTick)",
+    "plugins/ruinae/src/processor/processor.cpp (setActive, resetPlayingState)",
+    "plugins/ruinae/src/processor/processor_state.cpp (diff)",
+    "plugins/ruinae/src/parameters/component_state.h",
+    "plugins/ruinae/src/parameters/ packs: diffs; registration, handler and apply-to-controller round trip and defaults compared by a compiled probe over all pack-registered IDs",
+    "plugins/ruinae/src/controller/controller_presets.cpp (applyStateToParams)",
+    "plugins/shared/src/parameters/arp_params_common.h (diff)",
+    "dsp/include/krate/dsp/systems/modulation_engine.h (setRouting, getModulationOffset)",
+    "dsp/include/krate/dsp/effects/spectral_delay.h (new spread direction and curve entries, by grep)",
+    "tools/ruinae_preset_format.h (pack field coverage, by script)"
+  ],
+  "not_checked": [
+    "Display text against DSP units for each continuous parameter (controller_param_display.cpp is unchanged since 536d8af3)",
+    "tools/ruinae_preset_generator.cpp factory definition values",
+    "UI-only and output parameters that controller.cpp registers itself (no DSP use checked)",
+    "The finding is from code reading; no processor test was run"
+  ]
+}

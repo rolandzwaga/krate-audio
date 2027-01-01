@@ -1,0 +1,181 @@
+name|setup|metric|value|bar|verdict|suspect
+svf-hp|fc 100 Hz, 1 stage(s), 44.1 kHz|passband gain dB|0.000|+-3|ok|
+svf-hp|fc 100 Hz, 1 stage(s), 44.1 kHz|cutoff error % (the -3 dB point, Q 0.707)|-0.152|+-10|ok|
+svf-hp|fc 100 Hz, 1 stage(s), 44.1 kHz|slope error dB/oct|-0.279|+-3|ok|
+svf-hp|fc 100 Hz, 1 stage(s), 44.1 kHz, Q 5|resonance peak error dB (ideal 14.0)|0.087|+-3|ok|
+svf-hp|fc 100 Hz, 1 stage(s), 44.1 kHz, Q 5|resonance frequency error %|-0.076|+-10|ok|
+svf-hp|fc 100 Hz, 1 stage(s), 44.1 kHz, Q 30|resonance peak error dB (ideal 29.5)|0.757|+-3|ok|
+svf-hp|fc 100 Hz, 1 stage(s), 44.1 kHz, Q 30|resonance frequency error %|-0.080|+-10|ok|
+svf-hp|fc 100 Hz, 2 stage(s), 44.1 kHz|passband gain dB|0.000|+-3|ok|
+svf-hp|fc 100 Hz, 2 stage(s), 44.1 kHz|cutoff error % (the -6 dB point, Q 0.707)|-0.152|+-10|ok|
+svf-hp|fc 100 Hz, 2 stage(s), 44.1 kHz|-3 dB point re set cutoff %|24.49|none (info)|info|
+svf-hp|fc 100 Hz, 2 stage(s), 44.1 kHz|slope error dB/oct|-0.684|+-3|ok|
+svf-hp|fc 100 Hz, 2 stage(s), 44.1 kHz, Q 5|resonance peak error dB (ideal 28.0)|0.172|+-3|ok|
+svf-hp|fc 100 Hz, 2 stage(s), 44.1 kHz, Q 5|resonance frequency error %|-0.076|+-10|ok|
+svf-hp|fc 100 Hz, 2 stage(s), 44.1 kHz, Q 30|resonance peak error dB (ideal 59.1; limited by the FFT resolution)|1.426|none (info)|info|
+svf-hp|fc 100 Hz, 2 stage(s), 44.1 kHz, Q 30|resonance frequency error %|-0.081|+-10|ok|
+svf-hp|fc 1000 Hz, 1 stage(s), 44.1 kHz|passband gain dB|-0.000|+-3|ok|
+svf-hp|fc 1000 Hz, 1 stage(s), 44.1 kHz|cutoff error % (the -3 dB point, Q 0.707)|0.015|+-10|ok|
+svf-hp|fc 1000 Hz, 1 stage(s), 44.1 kHz|slope error dB/oct|-0.201|+-3|ok|
+svf-hp|fc 1000 Hz, 1 stage(s), 44.1 kHz, Q 5|resonance peak error dB (ideal 14.0)|0.007|+-3|ok|
+svf-hp|fc 1000 Hz, 1 stage(s), 44.1 kHz, Q 5|resonance frequency error %|1.402|+-10|ok|
+svf-hp|fc 1000 Hz, 1 stage(s), 44.1 kHz, Q 30|resonance peak error dB (ideal 29.5)|0.067|+-3|ok|
+svf-hp|fc 1000 Hz, 1 stage(s), 44.1 kHz, Q 30|resonance frequency error %|-0.137|+-10|ok|
+svf-hp|fc 1000 Hz, 2 stage(s), 44.1 kHz|passband gain dB|-0.000|+-3|ok|
+svf-hp|fc 1000 Hz, 2 stage(s), 44.1 kHz|cutoff error % (the -6 dB point, Q 0.707)|0.015|+-10|ok|
+svf-hp|fc 1000 Hz, 2 stage(s), 44.1 kHz|-3 dB point re set cutoff %|24.55|none (info)|info|
+svf-hp|fc 1000 Hz, 2 stage(s), 44.1 kHz|slope error dB/oct|-0.402|+-3|ok|
+svf-hp|fc 1000 Hz, 2 stage(s), 44.1 kHz, Q 5|resonance peak error dB (ideal 28.0)|0.014|+-3|ok|
+svf-hp|fc 1000 Hz, 2 stage(s), 44.1 kHz, Q 5|resonance frequency error %|1.402|+-10|ok|
+svf-hp|fc 1000 Hz, 2 stage(s), 44.1 kHz, Q 30|resonance peak error dB (ideal 59.1)|0.135|+-3|ok|
+svf-hp|fc 1000 Hz, 2 stage(s), 44.1 kHz, Q 30|resonance frequency error %|-0.138|+-10|ok|
+svf-hp|fc 5000 Hz, 1 stage(s), 44.1 kHz|passband gain dB|-0.000|+-3|ok|
+svf-hp|fc 5000 Hz, 1 stage(s), 44.1 kHz|cutoff error % (the -3 dB point, Q 0.707)|0.005|+-10|ok|
+svf-hp|fc 5000 Hz, 1 stage(s), 44.1 kHz|slope error dB/oct|-0.037|+-3|ok|
+svf-hp|fc 5000 Hz, 1 stage(s), 44.1 kHz, Q 5|resonance peak error dB (ideal 14.0)|0.003|+-3|ok|
+svf-hp|fc 5000 Hz, 1 stage(s), 44.1 kHz, Q 5|resonance frequency error %|0.627|+-10|ok|
+svf-hp|fc 5000 Hz, 1 stage(s), 44.1 kHz, Q 30|resonance peak error dB (ideal 29.5)|0.003|+-3|ok|
+svf-hp|fc 5000 Hz, 1 stage(s), 44.1 kHz, Q 30|resonance frequency error %|0.049|+-10|ok|
+svf-hp|fc 5000 Hz, 2 stage(s), 44.1 kHz|passband gain dB|-0.000|+-3|ok|
+svf-hp|fc 5000 Hz, 2 stage(s), 44.1 kHz|cutoff error % (the -6 dB point, Q 0.707)|0.005|+-10|ok|
+svf-hp|fc 5000 Hz, 2 stage(s), 44.1 kHz|-3 dB point re set cutoff %|21.92|none (info)|info|
+svf-hp|fc 5000 Hz, 2 stage(s), 44.1 kHz|slope error dB/oct|-0.075|+-3|ok|
+svf-hp|fc 5000 Hz, 2 stage(s), 44.1 kHz, Q 5|resonance peak error dB (ideal 28.0)|0.006|+-3|ok|
+svf-hp|fc 5000 Hz, 2 stage(s), 44.1 kHz, Q 5|resonance frequency error %|0.627|+-10|ok|
+svf-hp|fc 5000 Hz, 2 stage(s), 44.1 kHz, Q 30|resonance peak error dB (ideal 59.1)|0.006|+-3|ok|
+svf-hp|fc 5000 Hz, 2 stage(s), 44.1 kHz, Q 30|resonance frequency error %|0.049|+-10|ok|
+svf-hp|fc 12000 Hz, 1 stage(s), 44.1 kHz|passband gain dB|-0.000|+-3|ok|
+svf-hp|fc 12000 Hz, 1 stage(s), 44.1 kHz|cutoff error % (the -3 dB point, Q 0.707)|0.004|+-10|ok|
+svf-hp|fc 12000 Hz, 1 stage(s), 44.1 kHz|slope error dB/oct|0.779|+-3|ok|
+svf-hp|fc 12000 Hz, 1 stage(s), 44.1 kHz, Q 5|resonance peak error dB (ideal 14.0)|0.002|+-3|ok|
+svf-hp|fc 12000 Hz, 1 stage(s), 44.1 kHz, Q 5|resonance frequency error %|0.577|+-10|ok|
+svf-hp|fc 12000 Hz, 1 stage(s), 44.1 kHz, Q 30|resonance peak error dB (ideal 29.5)|0.014|+-3|ok|
+svf-hp|fc 12000 Hz, 1 stage(s), 44.1 kHz, Q 30|resonance frequency error %|-0.010|+-10|ok|
+svf-hp|fc 12000 Hz, 2 stage(s), 44.1 kHz|passband gain dB|-0.000|+-3|ok|
+svf-hp|fc 12000 Hz, 2 stage(s), 44.1 kHz|cutoff error % (the -6 dB point, Q 0.707)|0.004|+-10|ok|
+svf-hp|fc 12000 Hz, 2 stage(s), 44.1 kHz|-3 dB point re set cutoff %|12.48|none (info)|info|
+svf-hp|fc 12000 Hz, 2 stage(s), 44.1 kHz|slope error dB/oct|1.558|+-3|suspicious|RuinaeVoice 24 dB slope: runs the gain types twice
+svf-hp|fc 12000 Hz, 2 stage(s), 44.1 kHz, Q 5|resonance peak error dB (ideal 28.0)|0.003|+-3|ok|
+svf-hp|fc 12000 Hz, 2 stage(s), 44.1 kHz, Q 5|resonance frequency error %|0.577|+-10|ok|
+svf-hp|fc 12000 Hz, 2 stage(s), 44.1 kHz, Q 30|resonance peak error dB (ideal 59.1)|0.027|+-3|ok|
+svf-hp|fc 12000 Hz, 2 stage(s), 44.1 kHz, Q 30|resonance frequency error %|-0.010|+-10|ok|
+svf-hp|fc 100 Hz, 1 stage(s), 48.0 kHz|passband gain dB|0.000|+-3|ok|
+svf-hp|fc 100 Hz, 1 stage(s), 48.0 kHz|cutoff error % (the -3 dB point, Q 0.707)|-0.039|+-10|ok|
+svf-hp|fc 100 Hz, 1 stage(s), 48.0 kHz|slope error dB/oct|-0.124|+-3|ok|
+svf-hp|fc 100 Hz, 1 stage(s), 48.0 kHz, Q 5|resonance peak error dB (ideal 14.0)|0.119|+-3|ok|
+svf-hp|fc 100 Hz, 1 stage(s), 48.0 kHz, Q 5|resonance frequency error %|1.988|+-10|ok|
+svf-hp|fc 100 Hz, 1 stage(s), 48.0 kHz, Q 30|resonance peak error dB (ideal 29.5)|1.028|+-3|ok|
+svf-hp|fc 100 Hz, 1 stage(s), 48.0 kHz, Q 30|resonance frequency error %|0.132|+-10|ok|
+svf-hp|fc 100 Hz, 2 stage(s), 48.0 kHz|passband gain dB|0.000|+-3|ok|
+svf-hp|fc 100 Hz, 2 stage(s), 48.0 kHz|cutoff error % (the -6 dB point, Q 0.707)|-0.040|+-10|ok|
+svf-hp|fc 100 Hz, 2 stage(s), 48.0 kHz|-3 dB point re set cutoff %|24.68|none (info)|info|
+svf-hp|fc 100 Hz, 2 stage(s), 48.0 kHz|slope error dB/oct|-0.235|+-3|ok|
+svf-hp|fc 100 Hz, 2 stage(s), 48.0 kHz, Q 5|resonance peak error dB (ideal 28.0)|0.302|+-3|ok|
+svf-hp|fc 100 Hz, 2 stage(s), 48.0 kHz, Q 5|resonance frequency error %|0.148|+-10|ok|
+svf-hp|fc 100 Hz, 2 stage(s), 48.0 kHz, Q 30|resonance peak error dB (ideal 59.1; limited by the FFT resolution)|3.632|none (info)|info|
+svf-hp|fc 100 Hz, 2 stage(s), 48.0 kHz, Q 30|resonance frequency error %|0.146|+-10|ok|
+svf-hp|fc 1000 Hz, 1 stage(s), 48.0 kHz|passband gain dB|0.000|+-3|ok|
+svf-hp|fc 1000 Hz, 1 stage(s), 48.0 kHz|cutoff error % (the -3 dB point, Q 0.707)|-0.007|+-10|ok|
+svf-hp|fc 1000 Hz, 1 stage(s), 48.0 kHz|slope error dB/oct|-0.194|+-3|ok|
+svf-hp|fc 1000 Hz, 1 stage(s), 48.0 kHz, Q 5|resonance peak error dB (ideal 14.0)|0.013|+-3|ok|
+svf-hp|fc 1000 Hz, 1 stage(s), 48.0 kHz, Q 5|resonance frequency error %|1.220|+-10|ok|
+svf-hp|fc 1000 Hz, 1 stage(s), 48.0 kHz, Q 30|resonance peak error dB (ideal 29.5)|0.040|+-3|ok|
+svf-hp|fc 1000 Hz, 1 stage(s), 48.0 kHz, Q 30|resonance frequency error %|-0.013|+-10|ok|
+svf-hp|fc 1000 Hz, 2 stage(s), 48.0 kHz|passband gain dB|0.000|+-3|ok|
+svf-hp|fc 1000 Hz, 2 stage(s), 48.0 kHz|cutoff error % (the -6 dB point, Q 0.707)|-0.013|+-10|ok|
+svf-hp|fc 1000 Hz, 2 stage(s), 48.0 kHz|-3 dB point re set cutoff %|24.56|none (info)|info|
+svf-hp|fc 1000 Hz, 2 stage(s), 48.0 kHz|slope error dB/oct|-0.388|+-3|ok|
+svf-hp|fc 1000 Hz, 2 stage(s), 48.0 kHz, Q 5|resonance peak error dB (ideal 28.0)|0.027|+-3|ok|
+svf-hp|fc 1000 Hz, 2 stage(s), 48.0 kHz, Q 5|resonance frequency error %|1.220|+-10|ok|
+svf-hp|fc 1000 Hz, 2 stage(s), 48.0 kHz, Q 30|resonance peak error dB (ideal 59.1)|0.080|+-3|ok|
+svf-hp|fc 1000 Hz, 2 stage(s), 48.0 kHz, Q 30|resonance frequency error %|-0.014|+-10|ok|
+svf-hp|fc 5000 Hz, 1 stage(s), 48.0 kHz|passband gain dB|-0.000|+-3|ok|
+svf-hp|fc 5000 Hz, 1 stage(s), 48.0 kHz|cutoff error % (the -3 dB point, Q 0.707)|0.006|+-10|ok|
+svf-hp|fc 5000 Hz, 1 stage(s), 48.0 kHz|slope error dB/oct|-0.061|+-3|ok|
+svf-hp|fc 5000 Hz, 1 stage(s), 48.0 kHz, Q 5|resonance peak error dB (ideal 14.0)|0.003|+-3|ok|
+svf-hp|fc 5000 Hz, 1 stage(s), 48.0 kHz, Q 5|resonance frequency error %|0.856|+-10|ok|
+svf-hp|fc 5000 Hz, 1 stage(s), 48.0 kHz, Q 30|resonance peak error dB (ideal 29.5)|0.002|+-3|ok|
+svf-hp|fc 5000 Hz, 1 stage(s), 48.0 kHz, Q 30|resonance frequency error %|0.019|+-10|ok|
+svf-hp|fc 5000 Hz, 2 stage(s), 48.0 kHz|passband gain dB|0.000|+-3|ok|
+svf-hp|fc 5000 Hz, 2 stage(s), 48.0 kHz|cutoff error % (the -6 dB point, Q 0.707)|0.007|+-10|ok|
+svf-hp|fc 5000 Hz, 2 stage(s), 48.0 kHz|-3 dB point re set cutoff %|22.33|none (info)|info|
+svf-hp|fc 5000 Hz, 2 stage(s), 48.0 kHz|slope error dB/oct|-0.122|+-3|ok|
+svf-hp|fc 5000 Hz, 2 stage(s), 48.0 kHz, Q 5|resonance peak error dB (ideal 28.0)|0.006|+-3|ok|
+svf-hp|fc 5000 Hz, 2 stage(s), 48.0 kHz, Q 5|resonance frequency error %|0.856|+-10|ok|
+svf-hp|fc 5000 Hz, 2 stage(s), 48.0 kHz, Q 30|resonance peak error dB (ideal 59.1)|0.004|+-3|ok|
+svf-hp|fc 5000 Hz, 2 stage(s), 48.0 kHz, Q 30|resonance frequency error %|0.019|+-10|ok|
+svf-hp|fc 12000 Hz, 1 stage(s), 48.0 kHz|passband gain dB|0.000|+-3|ok|
+svf-hp|fc 12000 Hz, 1 stage(s), 48.0 kHz|cutoff error % (the -3 dB point, Q 0.707)|0.004|+-10|ok|
+svf-hp|fc 12000 Hz, 1 stage(s), 48.0 kHz|slope error dB/oct|0.625|+-3|ok|
+svf-hp|fc 12000 Hz, 1 stage(s), 48.0 kHz, Q 5|resonance peak error dB (ideal 14.0)|0.002|+-3|ok|
+svf-hp|fc 12000 Hz, 1 stage(s), 48.0 kHz, Q 5|resonance frequency error %|0.714|+-10|ok|
+svf-hp|fc 12000 Hz, 1 stage(s), 48.0 kHz, Q 30|resonance peak error dB (ideal 29.5)|0.009|+-3|ok|
+svf-hp|fc 12000 Hz, 1 stage(s), 48.0 kHz, Q 30|resonance frequency error %|0.054|+-10|ok|
+svf-hp|fc 12000 Hz, 2 stage(s), 48.0 kHz|passband gain dB|0.000|+-3|ok|
+svf-hp|fc 12000 Hz, 2 stage(s), 48.0 kHz|cutoff error % (the -6 dB point, Q 0.707)|0.004|+-10|ok|
+svf-hp|fc 12000 Hz, 2 stage(s), 48.0 kHz|-3 dB point re set cutoff %|13.92|none (info)|info|
+svf-hp|fc 12000 Hz, 2 stage(s), 48.0 kHz|slope error dB/oct|1.249|+-3|ok|
+svf-hp|fc 12000 Hz, 2 stage(s), 48.0 kHz, Q 5|resonance peak error dB (ideal 28.0)|0.004|+-3|ok|
+svf-hp|fc 12000 Hz, 2 stage(s), 48.0 kHz, Q 5|resonance frequency error %|0.714|+-10|ok|
+svf-hp|fc 12000 Hz, 2 stage(s), 48.0 kHz, Q 30|resonance peak error dB (ideal 59.1)|0.019|+-3|ok|
+svf-hp|fc 12000 Hz, 2 stage(s), 48.0 kHz, Q 30|resonance frequency error %|0.054|+-10|ok|
+svf-hp|fc 100 Hz, 1 stage(s), 96.0 kHz|passband gain dB|-0.341|+-3|ok|
+svf-hp|fc 100 Hz, 1 stage(s), 96.0 kHz|cutoff error % (the -3 dB point, Q 0.707)|-3.677|+-10|ok|
+svf-hp|fc 100 Hz, 1 stage(s), 96.0 kHz|slope error dB/oct|-0.396|+-3|ok|
+svf-hp|fc 100 Hz, 1 stage(s), 96.0 kHz, Q 5|resonance peak error dB (ideal 14.0)|0.475|+-3|ok|
+svf-hp|fc 100 Hz, 1 stage(s), 96.0 kHz, Q 5|resonance frequency error %|0.419|+-10|ok|
+svf-hp|fc 100 Hz, 1 stage(s), 96.0 kHz, Q 30|resonance peak error dB (ideal 29.5)|0.918|+-3|ok|
+svf-hp|fc 100 Hz, 1 stage(s), 96.0 kHz, Q 30|resonance frequency error %|0.312|+-10|ok|
+svf-hp|fc 100 Hz, 2 stage(s), 96.0 kHz|passband gain dB|-0.284|+-3|ok|
+svf-hp|fc 100 Hz, 2 stage(s), 96.0 kHz|cutoff error % (the -6 dB point, Q 0.707)|-1.702|+-10|ok|
+svf-hp|fc 100 Hz, 2 stage(s), 96.0 kHz|-3 dB point re set cutoff %|21.23|none (info)|info|
+svf-hp|fc 100 Hz, 2 stage(s), 96.0 kHz|slope error dB/oct|-0.776|+-3|ok|
+svf-hp|fc 100 Hz, 2 stage(s), 96.0 kHz, Q 5|resonance peak error dB (ideal 28.0)|0.545|+-3|ok|
+svf-hp|fc 100 Hz, 2 stage(s), 96.0 kHz, Q 5|resonance frequency error %|0.419|+-10|ok|
+svf-hp|fc 100 Hz, 2 stage(s), 96.0 kHz, Q 30|resonance peak error dB (ideal 59.1; limited by the FFT resolution)|1.21|none (info)|info|
+svf-hp|fc 100 Hz, 2 stage(s), 96.0 kHz, Q 30|resonance frequency error %|0.310|+-10|ok|
+svf-hp|fc 1000 Hz, 1 stage(s), 96.0 kHz|passband gain dB|-0.267|+-3|ok|
+svf-hp|fc 1000 Hz, 1 stage(s), 96.0 kHz|cutoff error % (the -3 dB point, Q 0.707)|-2.889|+-10|ok|
+svf-hp|fc 1000 Hz, 1 stage(s), 96.0 kHz|slope error dB/oct|-0.195|+-3|ok|
+svf-hp|fc 1000 Hz, 1 stage(s), 96.0 kHz, Q 5|resonance peak error dB (ideal 14.0)|0.273|+-3|ok|
+svf-hp|fc 1000 Hz, 1 stage(s), 96.0 kHz, Q 5|resonance frequency error %|0.511|+-10|ok|
+svf-hp|fc 1000 Hz, 1 stage(s), 96.0 kHz, Q 30|resonance peak error dB (ideal 29.5)|0.347|+-3|ok|
+svf-hp|fc 1000 Hz, 1 stage(s), 96.0 kHz, Q 30|resonance frequency error %|-0.200|+-10|ok|
+svf-hp|fc 1000 Hz, 2 stage(s), 96.0 kHz|passband gain dB|-0.156|+-3|ok|
+svf-hp|fc 1000 Hz, 2 stage(s), 96.0 kHz|cutoff error % (the -6 dB point, Q 0.707)|-0.892|+-10|ok|
+svf-hp|fc 1000 Hz, 2 stage(s), 96.0 kHz|-3 dB point re set cutoff %|22.81|none (info)|info|
+svf-hp|fc 1000 Hz, 2 stage(s), 96.0 kHz|slope error dB/oct|-0.390|+-3|ok|
+svf-hp|fc 1000 Hz, 2 stage(s), 96.0 kHz, Q 5|resonance peak error dB (ideal 28.0)|0.166|+-3|ok|
+svf-hp|fc 1000 Hz, 2 stage(s), 96.0 kHz, Q 5|resonance frequency error %|0.510|+-10|ok|
+svf-hp|fc 1000 Hz, 2 stage(s), 96.0 kHz, Q 30|resonance peak error dB (ideal 59.1)|0.328|+-3|ok|
+svf-hp|fc 1000 Hz, 2 stage(s), 96.0 kHz, Q 30|resonance frequency error %|-0.204|+-10|ok|
+svf-hp|fc 5000 Hz, 1 stage(s), 96.0 kHz|passband gain dB|-0.264|+-3|ok|
+svf-hp|fc 5000 Hz, 1 stage(s), 96.0 kHz|cutoff error % (the -3 dB point, Q 0.707)|-2.851|+-10|ok|
+svf-hp|fc 5000 Hz, 1 stage(s), 96.0 kHz|slope error dB/oct|-0.171|+-3|ok|
+svf-hp|fc 5000 Hz, 1 stage(s), 96.0 kHz, Q 5|resonance peak error dB (ideal 14.0)|0.269|+-3|ok|
+svf-hp|fc 5000 Hz, 1 stage(s), 96.0 kHz, Q 5|resonance frequency error %|0.988|+-10|ok|
+svf-hp|fc 5000 Hz, 1 stage(s), 96.0 kHz, Q 30|resonance peak error dB (ideal 29.5)|0.291|+-3|ok|
+svf-hp|fc 5000 Hz, 1 stage(s), 96.0 kHz, Q 30|resonance frequency error %|-0.017|+-10|ok|
+svf-hp|fc 5000 Hz, 2 stage(s), 96.0 kHz|passband gain dB|-0.050|+-3|ok|
+svf-hp|fc 5000 Hz, 2 stage(s), 96.0 kHz|cutoff error % (the -6 dB point, Q 0.707)|-0.278|+-10|ok|
+svf-hp|fc 5000 Hz, 2 stage(s), 96.0 kHz|-3 dB point re set cutoff %|23.46|none (info)|info|
+svf-hp|fc 5000 Hz, 2 stage(s), 96.0 kHz|slope error dB/oct|-0.342|+-3|ok|
+svf-hp|fc 5000 Hz, 2 stage(s), 96.0 kHz, Q 5|resonance peak error dB (ideal 28.0)|0.059|+-3|ok|
+svf-hp|fc 5000 Hz, 2 stage(s), 96.0 kHz, Q 5|resonance frequency error %|0.988|+-10|ok|
+svf-hp|fc 5000 Hz, 2 stage(s), 96.0 kHz, Q 30|resonance peak error dB (ideal 59.1)|0.104|+-3|ok|
+svf-hp|fc 5000 Hz, 2 stage(s), 96.0 kHz, Q 30|resonance frequency error %|-0.017|+-10|ok|
+svf-hp|fc 12000 Hz, 1 stage(s), 96.0 kHz|passband gain dB|-0.310|+-3|ok|
+svf-hp|fc 12000 Hz, 1 stage(s), 96.0 kHz|cutoff error % (the -3 dB point, Q 0.707)|-3.061|+-10|ok|
+svf-hp|fc 12000 Hz, 1 stage(s), 96.0 kHz|slope error dB/oct|-0.002|+-3|ok|
+svf-hp|fc 12000 Hz, 1 stage(s), 96.0 kHz, Q 5|resonance peak error dB (ideal 14.0)|0.312|+-3|ok|
+svf-hp|fc 12000 Hz, 1 stage(s), 96.0 kHz, Q 5|resonance frequency error %|1.086|+-10|ok|
+svf-hp|fc 12000 Hz, 1 stage(s), 96.0 kHz, Q 30|resonance peak error dB (ideal 29.5)|0.317|+-3|ok|
+svf-hp|fc 12000 Hz, 1 stage(s), 96.0 kHz, Q 30|resonance frequency error %|0.073|+-10|ok|
+svf-hp|fc 12000 Hz, 2 stage(s), 96.0 kHz|passband gain dB|-0.329|+-3|ok|
+svf-hp|fc 12000 Hz, 2 stage(s), 96.0 kHz|cutoff error % (the -6 dB point, Q 0.707)|-1.657|+-10|ok|
+svf-hp|fc 12000 Hz, 2 stage(s), 96.0 kHz|-3 dB point re set cutoff %|18.19|none (info)|info|
+svf-hp|fc 12000 Hz, 2 stage(s), 96.0 kHz|slope error dB/oct|-0.004|+-3|ok|
+svf-hp|fc 12000 Hz, 2 stage(s), 96.0 kHz, Q 5|resonance peak error dB (ideal 28.0)|0.333|+-3|ok|
+svf-hp|fc 12000 Hz, 2 stage(s), 96.0 kHz, Q 5|resonance frequency error %|1.086|+-10|ok|
+svf-hp|fc 12000 Hz, 2 stage(s), 96.0 kHz, Q 30|resonance peak error dB (ideal 59.1)|0.345|+-3|ok|
+svf-hp|fc 12000 Hz, 2 stage(s), 96.0 kHz, Q 30|resonance frequency error %|0.073|+-10|ok|

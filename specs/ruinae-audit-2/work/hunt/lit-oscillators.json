@@ -1,0 +1,181 @@
+{
+  "findings": [
+    {
+      "title": "Phase Distortion ResSaw / ResTri / ResTrap go silent after the first 1.75 resonant cycles of every period",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/processors/phase_distortion_oscillator.h",
+      "line": "595-614",
+      "problem": "The three resonant waveforms read the cosine at resonantPhase = resonanceMult * phi, which runs up to 9. lookupCosine() wraps its argument only once (subtracts 1 if >= 1), so from resonanceMult * phi >= 1.75 on the table index is past the end and is clamped to the last table sample, where the cosine-as-shifted-sine table is about 0. The rest of the period is silence instead of the windowed resonance.",
+      "consequence": "At distortion 1 the resonance sounds for the first 19 % of the period only. ResTri plays at RMS 0.067 instead of 0.409 (-15.7 dB), ResTrap 0.134 instead of 0.577 (-12.7 dB), ResSaw 0.273 instead of 0.410. The sharp resonant peak of a CZ resonant wave is smeared into a short burst, and the cut adds aliasing (ResTri at C6: -22 dB total, -47 dB with a correct wrap). The error is already 26 to 54 % of the signal at distortion 0.5. 11 places in tools/ruinae_preset_generator.cpp select waveform 5, 6 or 7.",
+      "evidence": "line 599-600 'float cosPhase = normalizedPhase + 0.25f; if (cosPhase >= 1.0f) cosPhase -= 1.0f;' and line 614 'if (intPhase >= tableSize) intPhase = tableSize - 1;' with 'float resonantPhase = resonanceMult * phi;' (line 518, multiplier 9). Measured at 100 Hz, 44.1 kHz, distortion 1: max |output| for phi > 0.2 is 0.0023 (ResSaw), 0.0026 (ResTri), 0.0029 (ResTrap); window * cos(2 pi 9 phi) reaches 1.0 there. RMS error against the ideal: 72 %, 98 %, 97 %.",
+      "suggested_fix": "phase_distortion_oscillator.h, PhaseDistortionOscillator::lookupCosine(): replace the single subtraction by a full wrap, 'float cosPhase = normalizedPhase + 0.25f; cosPhase -= std::floor(cosPhase);' (keep the intPhase clamp for the rounding case cosPhase == 1). The argument is never negative, and the non-resonant waveforms (argument <= 1) stay the same. PRESET-IMPACT: presets that use PD waveforms 5, 6 and 7 get louder (up to about 16 dB for that oscillator) and sound different; ask the user before re-levelling them.",
+      "failing_test": "TEST_CASE(\"PhaseDistortionOscillator: resonant waveforms resonate over the whole period\", \"[PhaseDistortionOscillator][resonant]\") in dsp/tests/unit/processors/phase_distortion_oscillator_test.cpp: 100 Hz at 44100 Hz, distortion 0.5 and 1.0, for ResonantSaw / ResonantTriangle / ResonantTrapezoid render 4410 samples, compare with (1-d)*cos(2*pi*phi) + d*window(phi)*cos(2*pi*(1+8*d)*phi) computed in double from phi = frac(i*100/44100); REQUIRE RMS error / RMS ideal < 0.01 (today 0.26 to 0.98).",
+      "sources": [
+        "The code's own definition of the method, specs/_archive2_/024-phase-distortion-oscillator/spec.md FR-011 to FR-014: a cosine at fundamental * resonanceMultiplier, amplitude-modulated by a window at the fundamental over phi in [0, 1]",
+        "V. Lazzarini, J. Timoney, J. Pekonen, V. Valimaki, 'Adaptive Phase Distortion Synthesis', DAFx-09, 2009: only the search-result abstract was read, the host was blocked; the finding does not depend on it"
+      ]
+    },
+    {
+      "title": "Sync mode Reverse: wrong-sign BLEP on reversed wraps, reversal quantised to whole samples, minBLAMP with wrong sign and a residual that never settles",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/processors/sync_oscillator.h",
+      "line": "256-334, 394-400, 457-471",
+      "problem": "Four errors add up in SyncMode::Reverse. (1) While the slave runs backwards it crosses the wrap from 0 to 1, so the step is +2 for a saw (and -2 for a square), but computeWrapDiscontinuity() always returns the forward step; the BLEP residual is added with the wrong sign and doubles the error instead of removing it. (2) At a master wrap the slave has already moved one whole sample in the old direction and only the flag is toggled, so the turning point lies on the sample grid although the sub-sample time is known. (3) The slope change is -2*d*inc when turning backwards and +2*d*inc when turning forwards; the code always uses +2*d*inc. (4) The minBLAMP table is the running sum of (minBLEP - 1) and settles at the negative group delay, not at 0, but the residual is cut to 0 after 16 samples, which adds a step of about 2.0 to 2.8 times the BLAMP amplitude.",
+      "consequence": "Strong inharmonic aliasing at mid-range notes. At master 440.8 Hz, ratio 2, saw slave, 44.1 kHz: worst non-harmonic line -19.8 dBc at 6.2 kHz, aliasing 8.7 dB below the wanted signal. Square: -22.6 dBc at 4.4 kHz. Even the sine slave has lines at -31 dBc at 906 Hz. Switching the BLAMP off altogether measures about the same or better (sine ratio 1: -30.8 dB without, -28.7 dB with).",
+      "evidence": "line 458-466: 'reversed_ = !reversed_;' ... 'float blampAmplitude = syncAmount_ * 2.0f * derivative * static_cast<float>(slaveInc);' and line 296 'computeWrapDiscontinuity(slaveWaveform_, slavePulseWidth_)' with no direction. minBLAMP table read at 44.1 kHz: sub-sample 0 ends at -2.760, 0.25 at -2.510, 0.5 at -2.260, 0.75 at -2.010, while sampleBlamp() returns 0 from index 16 on ('BLAMP residual has settled to 0.0'). A reference model with the four points corrected measures (aliasing over harmonics): saw ratio 1 -11.6 to -79.4 dB, ratio 2 -8.7 to -41.7 dB, ratio 2.7 -8.4 to -38.4 dB; square ratio 2 -11.2 to -41.3 dB; sine ratio 2 -22.6 to -65.9 dB. Without any BLAMP but with the other corrections sine ratio 2 reaches -53.6 dB.",
+      "suggested_fix": "sync_oscillator.h. process(): in Reverse mode, when the master wraps with offset o (fraction of a sample since the wrap), split the slave step: advance (1-o)*inc in the old direction, toggle reversed_, then advance o*inc in the new direction (inc forward = slaveInc, reversed = slaveInc*(1-2*syncAmount)); stamp a wrap BLEP in each part with its own offset (time since the crossing). computeWrapDiscontinuity() gets the direction: return the negated value when the effective increment is negative. processReverseSync(): slopeChange = derivative(at the turning phase) * (newInc - oldInc), which carries the right sign. Replace addBlamp() for this use by a 2-point polyBLAMP with the output delayed by one sample: sample before the corner += slopeChange*o^3/6, sample after it += slopeChange*(1-o)^3/6 (both relative to the corner lying o samples before the later sample; delay the naive value plus the minBLEP residual by the same sample). If one sample of latency is not wanted, leave the BLAMP out. This also covers the finding about the second edge of the square when the edge stamping is written as one function (phase from, phase to, time). PRESET-IMPACT: one factory preset uses syncMode 1 (ruinae_preset_generator.cpp:8541).",
+      "failing_test": "TEST_CASE(\"SyncOscillator: reverse sync is alias-suppressed\", \"[SyncOscillator][reverse][aliasing]\") in dsp/tests/unit/processors/sync_oscillator_test.cpp: fs 44100, master f0 = 655 * 44100 / 65536 (440.8 Hz, odd bin so aliases cannot fall on harmonics), syncAmount 1, slave ratio 2.0 and 2.7, Sine / Sawtooth / Square; skip 16384 samples, 65536-point Blackman-Harris FFT; harmonics are multiples of f0/2 (+-6 bins); REQUIRE the strongest other bin below 15 kHz to be <= -40 dBc (today saw -19.8 dBc, square -22.6 dBc, sine -30 dBc).",
+      "sources": [
+        "J. Pekonen, J. Nam, J. O. Smith, J. S. Abel, V. Valimaki, 'On Minimizing the Look-up Table Size in Quasi-Bandlimited Classical Waveform Oscillators', DAFx-10, 2010, section 2 (read): the BLEP residual, table minus unit step, is added to the trivial waveform at each discontinuity, so its sign and time must be those of the actual step",
+        "E. Brandt, 'Hard sync without aliasing', ICMC 2001: known only through its description in the paper above",
+        "F. Esqueda, V. Valimaki, S. Bilbao, 'Rounding Corners with BLAMP', DAFx-16, 2016: only the search-result abstract was read (the BLAMP residual is the band-limited ramp minus the trivial ramp); the host was blocked"
+      ]
+    },
+    {
+      "title": "Wavefolder distortion runs at the host rate with no oversampling or antiderivative antialiasing",
+      "severity": "high",
+      "file": "plugins/ruinae/src/engine/ruinae_voice.h",
+      "line": "2032-2034",
+      "problem": "The voice calls the Wavefolder primitive directly with a fold amount up to 10. The primitive states that it does no antialiasing and that the processor layer handles it ('No internal oversampling: Handled by processor layer'), but nothing in the voice does. The Triangle and Sine folders create harmonics far above Nyquist that fold back.",
+      "consequence": "Inharmonic tones below and between the harmonics with any bright oscillator. PolyBLEP saw at C6 (1046 Hz), 44.1 kHz: Triangle drive 0.5 has aliasing 13.4 dB below the signal, with a line at -26 dBc below the fundamental; Triangle drive 1 -12.7 dB and -30.5 dBc; Sine drive 0.5 -14.1 dB and -29.7 dBc. At C4 it is still about -19 dB in total. A sine input into Triangle at drive 1, C6, gives a line at -20.8 dBc at 894 Hz. 17 places in the preset generator select the Wavefolder.",
+      "evidence": "'case RuinaeDistortionType::Wavefolder: distWavefolder_.processBlock(buffer, numSamples);' and 'distWavefolder_.setFoldAmount(drive * 10.0f);' (line 1997). First-order ADAA measured on the same saw at C6: Triangle fold 5 -13.4 to -23.1 dB total and -26.2 to -53.7 dBc below f0; Triangle fold 10 -30.5 to -40.9 dBc; Sine fold 5 -14.1 to -22.0 dB and -29.7 to -42.1 dBc; harmonics 1 to 3 change by less than 1 dB at fold 5.",
+      "suggested_fix": "ruinae_voice.h: give the voice's Wavefolder path first-order ADAA with its own state x1 (previous input), set to 0 in resetActiveDistortion(). For each sample y = (F1(x) - F1(x1)) / (x - x1), and y = f((x + x1) / 2) when |x - x1| < 1e-5; compute F1 in double. Sine, gain g >= 0.001: F1(x) = -cos(g x) / g. Triangle, threshold t = 1/g, p = fmod(|x| + t, 4t): F1 = 0.5*(p - t)^2 for p < 2t, otherwise t^2 - 0.5*(3t - p)^2. Keep Lockhart and fold amount < 0.001 on the present path. Evaluate F1(x1) with the current fold amount, because the drive can move per block. First-order ADAA delays the wet signal by half a sample; at a Mix between 0 and 1 that is at most a 2.4 dB dip at 20 kHz against the dry signal, so delay the dry by the same two-point average or accept it. Put the function next to WavefoldMath so that the shared Wavefolder, which other plugins use, does not change.",
+      "failing_test": "TEST_CASE(\"RuinaeVoice: Wavefolder aliasing is suppressed\", \"[ruinae-voice][distortion][aliasing]\") in plugins/ruinae/tests/unit/ruinae_voice_test.cpp (place it beside the existing voice distortion tests): Osc A PolyBLEP saw at f0 = 1555 * 44100 / 65536 (1046.4 Hz), filter open, distortion Wavefolder, drive 0.5, mix 1, fold type Triangle and Sine, sustained note; 65536-point Blackman-Harris FFT after the attack; REQUIRE the strongest bin between 30 Hz and f0 - 7 bins to be <= -38 dBc (today -26 dBc Triangle, -30 dBc Sine; ADAA1 measured -54 and -42 dBc).",
+      "sources": [
+        "J. Chowdhury, 'Practical Considerations for Antiderivative Anti-Aliasing' (notebook, not peer-reviewed, read): first-order formula y[n] = (F1(x[n]) - F1(x[n-1])) / (x[n] - x[n-1]) and the midpoint fallback below a tolerance",
+        "J. Parker, V. Zavalishin, E. Le Bivic, 'Reducing the aliasing of nonlinear waveshaping using continuous-time convolution', DAFx-16, 2016, and S. Bilbao, F. Esqueda, J. Parker, V. Valimaki, 'Antiderivative antialiasing for memoryless nonlinearities', IEEE Signal Processing Letters, 2017: named by that notebook, known only through it"
+      ]
+    },
+    {
+      "title": "Sync oscillator never band-limits the second edge of Square and Pulse slaves",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/processors/sync_oscillator.h",
+      "line": "254-302",
+      "problem": "process() stamps a minBLEP when the slave phase wraps and at a sync reset only. The falling edge of the Square at phase 0.5 and of the Pulse at the pulse width is a full step of height 2 that gets no correction, although the file header says that all discontinuities go through the minBLEP residual.",
+      "consequence": "Half of the steps alias as in a naive oscillator. Hard sync, master 440.8 Hz, 44.1 kHz: Square ratio 2 aliasing -20.8 dB in total (saw -40.7 dB), with lines below the fundamental at -39.9 dBc (saw -125.8 dBc); Pulse 0.3 ratio 2.7 -18.0 dB and -32.5 dBc. Even at ratio 1, where sync does nothing, Square reads -23.9 dB.",
+      "evidence": "'if (slaveWrapped) { ... residual_.addBlep(wrapOffset, wrapDiscontinuity); }' is the only non-sync BLEP; evaluateWaveform() returns '(phase < 0.5f) ? 1.0f : -1.0f'. A model that also stamps the middle edge measures -45.4 dB (Square ratio 2), -36.9 dB (ratio 2.7) and -43.6 dB (Pulse ratio 2). The existing test SC-012 cannot see it: master 300 Hz divides 44100 Hz exactly, so every alias lands on a harmonic.",
+      "suggested_fix": "sync_oscillator.h process(): after the slave advance, for Square (edge 0.5) and Pulse (edge slavePulseWidth_) test whether the edge was crossed in this sample; if so residual_.addBlep((phase - edge) / |inc|, -2) for forward motion, +2 for reversed motion. In Hard and PhaseAdvance mode with a master wrap in the same sample, stamp only edges crossed before the reset (evaluate the phase at the wrap time), and those between the reset phase and the new phase.",
+      "failing_test": "TEST_CASE(\"SyncOscillator: both edges of square and pulse slaves are band-limited\", \"[SyncOscillator][aliasing]\") in dsp/tests/unit/processors/sync_oscillator_test.cpp: master 655 * 44100 / 65536 Hz, ratio 1.0, 2.0 and 2.7, Hard sync, Square and Pulse 0.3; 65536-point Blackman-Harris FFT; REQUIRE the strongest bin between 30 Hz and the fundamental to be <= -80 dBc (today -32 to -46 dBc; the corrected model reads below -120 dBc).",
+      "sources": [
+        "J. Pekonen and others, 'On Minimizing the Look-up Table Size in Quasi-Bandlimited Classical Waveform Oscillators', DAFx-10, 2010, section 2 (read): the residual is added 'at each discontinuity'",
+        "T. Stilson, J. Smith, 'Alias-Free Digital Synthesis of Classic Analog Waveforms', ICMC 1996, rectangle generation (read): a rectangle needs a band-limited impulse for the up and for the down transition"
+      ]
+    },
+    {
+      "title": "PD HalfSine and ResSaw jump once or twice per period with no band-limited step",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/processors/phase_distortion_oscillator.h",
+      "line": "474-496, 507-530",
+      "problem": "HalfSine's distorted phase is meant to be reflected at phi = 0.5, and the comment says 'At phi=0.5, phiDistorted=0.5', but the formula 1 - (phi - 0.5) * 2 gives 1.0 there. The output jumps by 1 - cos(pi d) at phi = 0.5 and by 1 - cos(2 pi d) at the wrap. ResSaw jumps by d at every wrap, because its window goes from 0 back to 1. Neither step is corrected.",
+      "consequence": "HalfSine at C4 has aliasing only 21 dB below the signal at distortion 0.5; at C6 -15.1 dB, with a line below the fundamental at -28.4 dBc. ResSaw at C6, distortion 1, keeps -17.9 dB even with its phase wrap repaired.",
+      "evidence": "line 478 '// At phi=0.5, phiDistorted=0.5', line 488 'phiDistorted = 1.0f - (phi - 0.5f) * 2.0f;'. With a 4-point PolyBLEP of the exact step heights: HalfSine C6 d = 0.5 -15.1 to -40.9 dB, d = 1 -17.1 to -43.6 dB; ResSaw C6 d = 1 -17.9 to -36.0 dB, C4 -24.4 to -49.8 dB; harmonics 1 to 5 of HalfSine change by less than 1.5 dB, so the sound is kept.",
+      "suggested_fix": "phase_distortion_oscillator.h: keep the transfer functions and add polyBlep4 (core/polyblep.h) with dt = phase increment: in computeHalfSineOutput() add (1 - cos(pi d)) * polyBlep4(frac(phi + 0.5), dt) + (1 - cos(2 pi d)) * polyBlep4(phi, dt); in computeResonantSaw() add d * polyBlep4(phi, dt) on both paths. Cache the two cosines in setDistortion(). Correct the comment at line 478. Do it after the phase-wrap fix.",
+      "failing_test": "TEST_CASE(\"PhaseDistortionOscillator: HalfSine and ResonantSaw steps are band-limited\", \"[PhaseDistortionOscillator][aliasing]\") in dsp/tests/unit/processors/phase_distortion_oscillator_test.cpp: f0 = 1555 * 44100 / 65536, distortion 0.5 and 1.0; 65536-point Blackman-Harris FFT; REQUIRE the strongest bin between 30 Hz and f0 to be <= -55 dBc (today HalfSine -28 and -33 dBc).",
+      "sources": [
+        "J. Pekonen and others, DAFx-10, 2010, section 2 (read): each discontinuity needs a BLEP residual scaled to it"
+      ]
+    },
+    {
+      "title": "PD Saw and Square at high distortion alias because the phase knee does not widen with pitch",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/processors/phase_distortion_oscillator.h",
+      "line": "389-470",
+      "problem": "At distortion 1 half a cosine is squeezed into d = 0.01 of the period at every pitch. Above about 440 Hz that is less than one sample, so the waveform is a naive saw or square. The class comment promises 'Automatic mipmap anti-aliasing via internal WavetableOscillator', but lookupCosine() always reads level 0, and a single cosine has nothing to band-limit anyway.",
+      "consequence": "Saw (the default PD waveform) at distortion 1, 44.1 kHz: aliasing -25.8 dB at C5, -19.8 dB at C6 and -15.2 dB at C7, with a line below the fundamental at -36.5 dBc (C6) and -29.4 dBc (C7). Square is the same within 3 dB.",
+      "evidence": "'float d = 0.5f - (distortion_ * 0.49f);' has no pitch term; 'const float* table = cosineTable_.getLevel(0);'. With a floor d >= 3 * dt: Saw C6 -19.8 to -46.8 dB, C7 -15.2 to -43.9 dB, C5 -25.8 to -49.7 dB; harmonics 1 to 5 at C6 change by at most 1.1 dB.",
+      "suggested_fix": "phase_distortion_oscillator.h computeSawPhase() and computeSquarePhase() (and computePulsePhase() for its duty): d = max(d, min(0.5, 3 * frequency_ / min(sampleRate_, 44100))). The 44100 cap keeps the same waveform at every host rate. At low notes (below 147 Hz for d = 0.01) nothing changes.",
+      "failing_test": "TEST_CASE(\"PhaseDistortionOscillator: saw and square knees are band-limited at high pitch\", \"[PhaseDistortionOscillator][aliasing]\") in dsp/tests/unit/processors/phase_distortion_oscillator_test.cpp: f0 = 1555 and 3111 * 44100 / 65536, distortion 1, Saw and Square; 65536-point Blackman-Harris FFT; REQUIRE the strongest bin between 30 Hz and f0 to be <= -50 dBc (today -27 to -37 dBc; the floor measures -57 dBc or better).",
+      "sources": [
+        "T. Stilson, J. Smith, 'Alias-Free Digital Synthesis of Classic Analog Waveforms', ICMC 1996 (read): a waveform with steps must be band-limited before sampling",
+        "V. Lazzarini and others, 'Adaptive Phase Distortion Synthesis', DAFx-09, 2009: not read beyond the abstract in a search result, host blocked; the 3 * dt floor is this audit's own measurement"
+      ]
+    },
+    {
+      "title": "The 'Lockhart' wavefolder does not fold: its curve is a one-sided saturator",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/primitives/wavefolder.h",
+      "line": "276-286",
+      "problem": "The function is tanh(W(exp(g x))) minus a constant. exp, the Lambert W and tanh all rise monotonically, so the output never turns back, whatever the drive. It is an asymmetric soft clipper, while a wavefolder, as the manual describes it ('Folds the waveform back on itself when it exceeds a threshold'), is not monotonic.",
+      "consequence": "Fold Type Lockhart gives no folding harmonics: a sine at drive 1 has only the falling series of a square wave (h3 10.5 dB and h5 16.8 dB below h1), while Triangle and Sine at the same drive move the energy to higher harmonics. Raising Drive makes it clip harder, not fold more. At least 6 presets in the generator select it.",
+      "evidence": "'const float expValue = std::exp(scaled); const float w = WavefoldMath::lambertW(expValue); return FastMath::fastTanh(w) - kLockhartDcOffset;'. Output at fold 10 for x = -1, -0.5, -0.25, 0, 0.25, 0.5, 1: -0.514, -0.507, -0.438, -0.001, 0.440, 0.486, 0.486.",
+      "suggested_fix": "Needs a ruling, because it changes presets and the primitive is shared (other plugins offer Lockhart too): either add a Ruinae fold type that implements the published Lockhart model (a linear term minus a Lambert-W term, odd-symmetric; take the equation from the paper below) and keep the present curve for old states, or rename the present type and correct the manual.",
+      "failing_test": "TEST_CASE(\"Wavefolder: Lockhart folds\", \"[wavefolder][lockhart]\") in dsp/tests/unit/primitives/wavefolder_test.cpp: at fold amount 10 sweep x from 0 to 1 in 1000 steps; REQUIRE that the output decreases over at least one interval by more than 0.1 (today it never decreases). Only after the ruling.",
+      "sources": [
+        "F. Esqueda, H. Pontynen, J. Parker, S. Bilbao, 'Virtual Analog Models of the Lockhart and Serge Wavefolders', Applied Sciences 7(12), 1328, 2017: abstract level only, through search results; the hosts tried were blocked, so the equation must be taken from the paper before a fix"
+      ]
+    },
+    {
+      "title": "PolyBLEP triangle is a row of exponential arcs, 1.4 dB low, and its level moves with pitch",
+      "severity": "low",
+      "file": "dsp/include/krate/dsp/primitives/polyblep_oscillator.h",
+      "line": "277-284",
+      "problem": "The integrator leak is 4 f0 / fs, a pole at 0.64 f0, where the literature uses a leak far below the audio band.",
+      "consequence": "The fundamental is 1.4 dB low at C4 and 0.6 dB low at C8, and the third harmonic is 1.3 dB too strong relative to it.",
+      "evidence": "'float leak = 1.0f - (4.0f * effectiveFreq / sampleRate_);' measured h1 -3.2 dB at 262 Hz and -2.4 dB at 4186 Hz, ideal 8/pi^2 = -1.8 dB.",
+      "suggested_fix": "Generate the naive triangle and add 4-point polyBlamp4 corners instead of integrating, or accept it, because it changes presets.",
+      "failing_test": "",
+      "sources": [
+        "J. Nam, V. Valimaki, J. S. Abel, J. O. Smith, 'Alias-Free Virtual Analog Oscillators Using a Feedback Delay Loop', DAFx-09, 2009, section on square and triangular waveforms (read): integrate the square and scale by 4 f0 / fs",
+        "J. Pekonen and others, DAFx-10, 2010, equation 9 (read): leak c = 0.9992, 0.5 dB attenuation at 20 Hz",
+        "T. Stilson, J. Smith, ICMC 1996, 'Leaky Integrators' (read): the leak attenuates the lowest harmonics"
+      ]
+    },
+    {
+      "title": "PolyBLEP saw and square lose 3 dB at 10 kHz and 7 dB at 15 kHz with no compensation",
+      "severity": "low",
+      "file": "dsp/include/krate/dsp/core/polyblep.h",
+      "line": "80-150",
+      "problem": "The 4-point polynomial BLEP has a falling passband, and no equaliser follows it.",
+      "consequence": "The classic waveforms sound slightly duller than the wavetable and sync saws.",
+      "evidence": "Saw at 441 Hz against the ideal 2/(pi k): -0.7 dB at 4.8 kHz, -3.1 dB at 10.1 kHz, -6.9 dB at 15 kHz, -12.4 dB at 19.8 kHz.",
+      "suggested_fix": "An optional first-order high shelf after the oscillator; it changes presets, so ask first.",
+      "failing_test": "",
+      "sources": [
+        "J. Pekonen and others, DAFx-10, 2010, section 4.1 (read): the amplitude drop of the higher components can be corrected with a post-processing equalising filter, which is not necessary for small drops"
+      ]
+    },
+    {
+      "title": "Wavetable saw drops harmonics above about 8 to 11 kHz and its level rises with pitch",
+      "severity": "low",
+      "file": "dsp/include/krate/dsp/primitives/wavetable_oscillator.h",
+      "line": "148-176",
+      "problem": "The mipmap pick adds one whole level, so up to an octave below Nyquist is missing, and generateLevels() normalises every level to the same peak.",
+      "consequence": "At 2093 Hz the fifth harmonic is 7 dB low and everything above it is gone; the fundamental rises from -5.7 dB at 65 Hz to -3.2 dB at 4186 Hz and -1.3 dB at 8 kHz.",
+      "evidence": "'fracLevel += 1.0f;' and 'normalizeToPeak(buffer.data(), kDefaultTableSize);' (wavetable_generator.h); harmonics measured at 2093 Hz: -4.3, -10.4, -13.9, -16.4, -26.8 dB.",
+      "suggested_fix": "Scale every level by the level-0 factor, and store more levels per octave if the top octave matters.",
+      "failing_test": "",
+      "sources": [
+        "This audit's own measurement against the harmonic series 1/k of an ideal band-limited saw (T. Stilson, J. Smith, ICMC 1996, read)"
+      ]
+    }
+  ],
+  "covered": [
+    "dsp/include/krate/dsp/core/polyblep.h",
+    "dsp/include/krate/dsp/primitives/polyblep_oscillator.h",
+    "dsp/include/krate/dsp/primitives/minblep_table.h",
+    "dsp/include/krate/dsp/processors/sync_oscillator.h",
+    "dsp/include/krate/dsp/processors/phase_distortion_oscillator.h",
+    "dsp/include/krate/dsp/primitives/wavetable_oscillator.h",
+    "dsp/include/krate/dsp/primitives/wavetable_generator.h",
+    "dsp/include/krate/dsp/core/wavetable_data.h",
+    "dsp/include/krate/dsp/processors/additive_oscillator.h",
+    "dsp/include/krate/dsp/processors/formant_oscillator.h",
+    "dsp/include/krate/dsp/primitives/wavefolder.h",
+    "dsp/include/krate/dsp/processors/ring_modulator.h",
+    "dsp/include/krate/dsp/systems/oscillator_adapters.h",
+    "plugins/ruinae/src/engine/ruinae_voice.h (distortion section only)"
+  ],
+  "not_checked": [
+    "Formant oscillator levels against a published vowel table: the frequencies and bandwidths look like the bass-voice table of the Csound manual (csound.com, MiscFormants), but that host is blocked, so nothing was compared. The code gives every vowel the same five levels (1, 0.8, 0.5, 0.3, 0.2), which its spec states on purpose.",
+    "Esqueda, Valimaki, Bilbao, 'Rounding Corners with BLAMP', DAFx-16: host core.ac.uk blocked, abstract only. The coefficients of polyBlamp4 in core/polyblep.h, which cite its Table 1, were not compared with it.",
+    "Esqueda, Pontynen, Parker, Bilbao, 'Virtual Analog Models of the Lockhart and Serge Wavefolders', 2017: hosts core.ac.uk and acris.aalto.fi blocked, abstract only.",
+    "Lazzarini, Timoney, Pekonen, Valimaki, 'Adaptive Phase Distortion Synthesis', DAFx-09, and the DAFx-11 vector phaseshaping paper: host mural.maynoothuniversity.ie blocked.",
+    "Brandt, 'Hard sync without aliasing', ICMC 2001, and the papers of Parker and Bilbao on antiderivative antialiasing: read only second-hand.",
+    "wavefolder_processor.h: the voice uses the Wavefolder primitive, not this class, so it was not read.",
+    "tape_saturator.h: only the Simple model was measured, with a sine (aliasing -60 dB or better at drive 1, C6); the Hysteresis model and a saw input were not.",
+    "ring_modulator.h: read, its aliasing was not measured.",
+    "additive_oscillator.h: read; its stretch law n f0 sqrt(1 + B n^2) is the usual stiff-string form, but no paper was opened for it, and the output was not measured.",
+    "Hard and phase-advance sync at sync amounts between 0 and 1: measured, but the output is not periodic there, so aliasing could not be separated from wanted partials.",
+    "All measurements are at 44.1 kHz on the DSP classes with a Linux GCC -O2 build; the Ruinae voice itself was not rendered, and no proposed fix was built into the repository. The numbers for the fixes come from separate models."
+  ]
+}

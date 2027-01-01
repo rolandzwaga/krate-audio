@@ -1,0 +1,31 @@
+{
+  "findings": [
+    {
+      "title": "R-028 incomplete: a strummed chord Slide step collapses to one note when its notes fall in different slices",
+      "severity": "high",
+      "file": "plugins/ruinae/src/processor/processor.cpp",
+      "line": "250-300",
+      "problem": "routeArpSlideBatch takes a Slide step to be the adjacent legato NoteOns in the current arpEvents_ span. ArpeggiatorCore defers strummed notes (emitOrDefer) to their own sample, so with Strum Time > 0 they usually arrive in different processBlock calls. Each one is then first and last of its own batch: slideBatchNotes_ is cleared, the engine gets continuesLegatoBatch=false, and every other open arp pitch is released.",
+      "consequence": "With Chord lane, Slide modifier and Strum, each new strum note glides over or releases the previous one, on the engine and on MIDI out. Only the last strummed note of the chord sounds.",
+      "evidence": "processor.cpp: `const bool first = index == 0 || !isSlide(index - 1); ... if (first) slideBatchNotes_.fill(false); ... engine_.noteOn(evt.note, evt.velocity, true, !first); ... for (p...) { if (slideBatchNotes_[p]) continue; ... engine_.noteOff(pitch);`. arpeggiator_core.cpp chord slide: `.sampleOffset = humanizedSampleOffset + strumOffsetFor(i), .legato = true`; arpeggiator_core.h emitOrDefer: `if (offset > position) { deferredEvents_[...] = ...; return true; }`. Found by reading the code; not run.",
+      "suggested_fix": "Have the core mark the Slide step's bounds instead of inferring them from adjacency. In dsp/include/krate/dsp/processors/arpeggiator_core.h add two bool fields to ArpEvent (slideStepFirst, slideStepLast, default true) and set them in the chord-slide branch of ArpeggiatorCore::fireStep (arpeggiator_core.cpp) for the note with the smallest and largest strumOffsetFor(i) (strum direction can be Down or Random, so by offset, not by index). In Processor::routeArpSlideBatch use first = evt.slideStepFirst and last = evt.slideStepLast; slideBatchNotes_ then persists across slices and replaced notes are released only after the last strummed note. Make sure a transport stop, reset or mode change in mid-strum still releases via the arp ledger.",
+      "failing_test": "TEST_CASE ArpIntegration_StrummedChordSlide_KeepsAllNotes in plugins/ruinae/tests/unit/processor/arp_integration_test.cpp: Poly, arp MIDI with MIDI out, chord lane triad on every step, Slide modifier on step 2, Strum Time 100 ms, 512-sample blocks, three held keys; after step 2's strum has finished, assert that MIDI out has three notes open and the engine has three voices holding the three chord pitches."
+    }
+  ],
+  "covered": [
+    "specs/ruinae-audit/fix-plan.md (critical/high rows, rulings, close-out)",
+    "plugins/ruinae/src/processor/processor.cpp (diff and reset, arp, slide, render paths)",
+    "plugins/ruinae/src/processor/processor_midi.cpp (diff and note paths)",
+    "plugins/ruinae/src/processor/processor_params.cpp (arp mode change, MIDI controllers, voice/osc, trance gate, arp apply)",
+    "plugins/ruinae/src/engine/ruinae_engine.h (diff, legato dispatch)",
+    "plugins/ruinae/src/engine/ruinae_voice.h (diff)",
+    "plugins/ruinae/src/engine/ruinae_effects_chain.h (diff, reset, reverb crossfade)",
+    "dsp/include/krate/dsp/processors/arpeggiator_core.cpp and .h (strum and slide emission)",
+    "plugins/ruinae/tests/unit/factory_preset_audio_test.cpp (known failures and ring list)"
+  ],
+  "not_checked": [
+    "Hold (by code read in today's paths, or by a named regression test that still exists): R-001 R-003 R-008 R-010 R-011 R-016 R-017 R-018 R-027 R-029 R-030 R-031 R-038 R-039 R-040 R-041 R-043 R-054 R-055 R-056 R-057 R-064 R-065 R-066 R-067 R-068 R-069 R-070 R-082 R-091 R-113 R-114 R-115 R-116 R-118 R-119 R-121 R-124 R-134 R-135 R-140 R-141 R-142 R-147 R-148 R-175 R-195 R-196 R-199 R-211 R-213",
+    "R-079 R-080 R-129 R-131 R-193 (cached view pointers): out of scope, guarded by the editor-window checks",
+    "No tests were built or run; assertion bodies of most named regression tests were not re-read"
+  ]
+}

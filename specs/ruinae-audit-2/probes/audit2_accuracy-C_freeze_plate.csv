@@ -1,0 +1,25 @@
+name|setup|metric|value|bar|verdict|suspect
+freeze:plate|chord, size 0.5, freeze at 2 s, mod depth 0.0|broadband level 34 s re 4 s dB|0.054|+-1|ok|
+freeze:plate|chord, size 0.5, freeze at 2 s, mod depth 0.0, band 125 Hz|band level 34 s re 4 s dB|0.027|+-1|ok|
+freeze:plate|chord, size 0.5, freeze at 2 s, mod depth 0.0, band 250 Hz|band level 34 s re 4 s dB|0.035|+-1|ok|
+freeze:plate|chord, size 0.5, freeze at 2 s, mod depth 0.0, band 500 Hz|band level 34 s re 4 s dB|0.035|+-1|ok|
+freeze:plate|chord, size 0.5, freeze at 2 s, mod depth 0.0, band 1000 Hz|band level 34 s re 4 s dB|-0.038|+-1|ok|
+freeze:plate|chord, size 0.5, freeze at 2 s, mod depth 0.0, band 2000 Hz|band level 34 s re 4 s dB|-0.036|+-1|ok|
+freeze:plate|chord, size 0.5, freeze at 2 s, mod depth 0.0, band 4000 Hz|band level 34 s re 4 s dB|0.007|+-1|ok|
+freeze:plate|chord, size 0.5, freeze at 2 s, mod depth 0.0, band 8000 Hz|band level 34 s re 4 s dB|0.001|+-1|ok|
+freeze:plate|chord, size 0.5, freeze at 2 s, mod depth 0.5|broadband level 34 s re 4 s dB|-0.151|+-1|ok|
+freeze:plate|chord, size 0.5, freeze at 2 s, mod depth 0.5, band 125 Hz|band level 34 s re 4 s dB|-0.028|+-1|ok|
+freeze:plate|chord, size 0.5, freeze at 2 s, mod depth 0.5, band 250 Hz|band level 34 s re 4 s dB|0.031|+-1|ok|
+freeze:plate|chord, size 0.5, freeze at 2 s, mod depth 0.5, band 500 Hz|band level 34 s re 4 s dB|0.384|+-1|ok|
+freeze:plate|chord, size 0.5, freeze at 2 s, mod depth 0.5, band 1000 Hz|band level 34 s re 4 s dB|-0.413|+-1|ok|
+freeze:plate|chord, size 0.5, freeze at 2 s, mod depth 0.5, band 2000 Hz|band level 34 s re 4 s dB|-0.272|+-1|ok|
+freeze:plate|chord, size 0.5, freeze at 2 s, mod depth 0.5, band 4000 Hz|band level 34 s re 4 s dB|-0.600|+-1|suspicious|Reverb::processOneSample (freeze): interpolation loss of the modulated read, repeated every pass
+freeze:plate|chord, size 0.5, freeze at 2 s, mod depth 0.5, band 8000 Hz|band level 34 s re 4 s dB|-4.396|+-1|bad|Reverb::processOneSample (freeze): interpolation loss of the modulated read, repeated every pass
+freeze:plate|chord, size 0.5, freeze at 2 s, mod depth 1.0|broadband level 34 s re 4 s dB|-0.184|+-1|ok|
+freeze:plate|chord, size 0.5, freeze at 2 s, mod depth 1.0, band 125 Hz|band level 34 s re 4 s dB|-0.217|+-1|ok|
+freeze:plate|chord, size 0.5, freeze at 2 s, mod depth 1.0, band 250 Hz|band level 34 s re 4 s dB|-0.097|+-1|ok|
+freeze:plate|chord, size 0.5, freeze at 2 s, mod depth 1.0, band 500 Hz|band level 34 s re 4 s dB|0.576|+-1|suspicious|Reverb::processOneSample (freeze): interpolation loss of the modulated read, repeated every pass
+freeze:plate|chord, size 0.5, freeze at 2 s, mod depth 1.0, band 1000 Hz|band level 34 s re 4 s dB|-0.013|+-1|ok|
+freeze:plate|chord, size 0.5, freeze at 2 s, mod depth 1.0, band 2000 Hz|band level 34 s re 4 s dB|-0.300|+-1|ok|
+freeze:plate|chord, size 0.5, freeze at 2 s, mod depth 1.0, band 4000 Hz|band level 34 s re 4 s dB|-0.709|+-1|suspicious|Reverb::processOneSample (freeze): interpolation loss of the modulated read, repeated every pass
+freeze:plate|chord, size 0.5, freeze at 2 s, mod depth 1.0, band 8000 Hz|band level 34 s re 4 s dB|-4.112|+-1|bad|Reverb::processOneSample (freeze): interpolation loss of the modulated read, repeated every pass

@@ -1,0 +1,18 @@
+{
+  "findings": [],
+  "covered": [
+    "specs/ruinae-audit/fix-plan.md",
+    "plugins/ruinae/src/engine/ruinae_voice.h",
+    "plugins/ruinae/src/engine/ruinae_engine.h",
+    "plugins/ruinae/src/engine/ruinae_effects_chain.h",
+    "plugins/ruinae/src/processor/processor.cpp",
+    "plugins/ruinae/src/processor/processor_midi.cpp",
+    "plugins/ruinae/src/processor/processor_params.cpp",
+    "dsp/include/krate/dsp/effects/fdn_reverb.h"
+  ],
+  "not_checked": [
+    "Holds (code read where changed since 536d8af3, else named test or untouched file; no tests were run): R-002 R-009 R-012 R-013 R-019 R-020 R-021 R-022 R-023 R-024 R-032 R-033 R-035 R-042 R-044 R-045 R-046 R-047 R-048 R-049 R-050 R-058 R-059 R-060 R-061 R-071 R-072 R-073 R-081 R-083 R-084 R-085 R-086 R-087 R-088 R-092 R-093 R-094 R-117 R-120 R-136 R-143 R-146 R-150 R-152 R-168 R-169 R-176 R-177 R-181 R-182 R-183 R-189 R-190 R-194 R-197 R-198 R-214 R-218 R-220 (new patches: per-line gain is the whole loop gain, the clamp to 1 no longer binds)",
+    "Left out as other plugins: R-201 R-203 R-204 R-207 R-208. Left out as guarded scope (cached views, state paths): R-130 R-123 R-212",
+    "Bodies of the named regression tests were not read one by one (only searched for by name, and R-117's assertions listed), so a weakened assertion inside a test that keeps its name would not be seen"
+  ]
+}

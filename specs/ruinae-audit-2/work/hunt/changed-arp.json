@@ -1,0 +1,119 @@
+{
+  "findings": [
+    {
+      "title": "Scale Quantize Input: releasing an out-of-scale key never stops the arp",
+      "severity": "critical",
+      "file": "dsp/include/krate/dsp/processors/arpeggiator_core.h",
+      "line": "345-408",
+      "problem": "noteOn stores the QUANTIZED pitch in heldNotes_, noteOff removes the RAW pitch. For a key that is not in the scale the raw pitch is not in the buffer, HeldNoteBuffer::noteOff returns silently and the quantized note stays held. Ruinae passes the raw pitch on both paths (processor_midi.cpp onNoteOn / onNoteOff). The code is older than commit 536d8af3; the earlier audit does not mention it.",
+      "consequence": "With Scale Quantize Input on and any scale other than Chromatic, pressing and releasing one out-of-scale key leaves the arp playing for ever with latch Off and no key held. It ends only when the quantized pitch itself is played and released, or on a transport stop or a preset load. Out-of-scale keys are the reason the option exists. Gradus Live mode uses the same noteOn / noteOff.",
+      "evidence": "noteOn: `effectiveNote = ...scaleHarmonizer_.quantizeToScale(...)`; `heldNotes_.noteOn(effectiveNote, velocity);`  noteOff, LatchMode::Off: `heldNotes_.noteOff(note);`  held_note_buffer.h:155 `if (entryIdx == size_) { return;  // Not found`. Measured on the core (C Major, key 61 held 1 s, then released, 1/16 at 120 BPM): 32 NoteOns in the 4 s after the release, expected 0.",
+      "suggested_fix": "arpeggiator_core.h, ArpeggiatorCore: add `std::array<uint8_t, 128> keyToHeldNote_` filled with 0xFF (not down) by reset(). noteOn: after effectiveNote is known, `if (note < 128) keyToHeldNote_[note] = effectiveNote;`. noteOff: `const uint8_t effective = (note < 128 && keyToHeldNote_[note] != 0xFF) ? keyToHeldNote_[note] : note;`, clear the entry, and call heldNotes_.noteOff(effective) in the Latch Off and the Sequencer branches only when no other entry of keyToHeldNote_ still holds `effective` (two keys can quantize to one note). Storing the mapping at note-on also covers a scale, root or Quantize change while the key is down. Gradus changes in the same way.",
+      "failing_test": "TEST_CASE(\"ArpeggiatorCore: QuantizeInput_ReleaseOfAnOutOfScaleKey_StopsTheArp\", \"[processors][arpeggiator_core][arpeggiator][scale-mode][quantize-input]\") in dsp/tests/unit/processors/arpeggiator_core_scalechord_test.cpp: setScaleType(Major), setRootNote(0), setScaleQuantizeInput(true), latch Off; noteOn(61), run 1 s, noteOff(61), run 4 s. Assert heldNotes().empty(), zero NoteOns after the release and as many NoteOffs as NoteOns. Section 2: hold 60 and 61 (both become 60), release 61: the arp goes on; release 60: it stops. Section 3: switch Quantize off while 61 is held, release 61: it stops.",
+      "sources": []
+    },
+    {
+      "title": "Humanized Slide step: keys released or transport stopped before the late NoteOn leaves the previous note hanging",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/processors/arpeggiator_core.cpp",
+      "line": "1224-1262",
+      "problem": "Since the deferred queue (BR-071) a slide NoteOn with a positive humanize offset waits up to 20 ms, but the slide branch replaces currentArpNotes_ with the NEW note at once. The old note is ended only by the processor's slide batch, which runs when that NoteOn arrives. emitPanicNoteOffs (last key released), the transport-stop branch and the loop branch call flushDeferredEvents, which drops the deferred NoteOn and releases currentArpNotes_ (the new note, never sounded). Nobody releases the old one. Before the change the NoteOn was clamped into the block, so this is new.",
+      "consequence": "The previous note hangs on the engine and on the MIDI output (arpEngineOpen_ / arpMidiOutOpen_ stay at 1) after all keys are up, until the arp plays that pitch or a slide again, or the operating mode or preset changes. Gradus shares the core branch.",
+      "evidence": "`currentArpNotes_[0] = result.notes[0]; currentArpNoteCount_ = 1;` directly after `emitOrDefer(... .sampleOffset = humanizedSampleOffset, .legato = true ...)`; flushDeferredEvents (arpeggiator_core.h:1499): `if (e.type != ArpEvent::Type::NoteOff) continue;`. Measured on the core with Ruinae's ledger rule (all steps Slide, Humanize 100 %, 1/16 at 120 BPM, 2000 release times): 92 of 2000 releases leave a note open. First case, release at sample 27589: `+60L@22050 -64@27589`: 60 never gets a NoteOff, 64 was never struck again.",
+      "suggested_fix": "arpeggiator_core.h / .cpp: add `std::array<uint8_t, 32> slideReplacedNotes_; size_t slideReplacedCount_ = 0;` (cleared in reset()). fireStep, isSlide branches (single note, chord and the ratchet first sub-step): when humanizedSampleOffset + strum offset > samplesProcessed for the first NoteOn of the slide, append the currentArpNotes_ that the slide replaces to slideReplacedNotes_ before overwriting them. emitDueDeferredEvents: set slideReplacedCount_ = 0 when it emits a legato NoteOn (the receiver's slide batch ends them then). flushDeferredEvents: before clearing the queue emit one NoteOff at offset 0 per slideReplacedNotes_ entry that is not in currentArpNotes_, then clear it. releaseArpNote: when it drops an unsounded legato NoteOn, release the slideReplacedNotes_ at the same offset. Ruinae's ledger drops a NoteOff that is not owed, so no extra event reaches the host. Gradus gets the same extra NoteOffs.",
+      "failing_test": "TEST_CASE(\"ArpeggiatorCore: HumanizedSlide_KeysReleasedBeforeTheLateNoteOn_ReleasesThePreviousNote\", \"[processors][arpeggiator_core][stuck-notes]\") in dsp/tests/unit/processors/arpeggiator_core_perstepmods_test.cpp: modifier lane length 1 = kStepActive | kStepSlide, setHumanize(1), 1/16 tempo sync at 120 BPM and 44.1 kHz, keys 60 and 64, 64-sample calls with syncToMusicalPosition. For release times 22050 + 29 * k (k = 0..1999) cut the call at the release, send both noteOffs and run 1 s. Keep a ledger: a legato NoteOn closes every other pitch, a plain NoteOn opens its pitch, a NoteOff closes it. Assert that the ledger is empty for every k (today 92 are not). Repeat with isPlaying = false in place of the noteOffs.",
+      "sources": []
+    },
+    {
+      "title": "Tempo-synced arp with Swing and Retrigger Beat loses or misplaces the downbeat in about 1 bar of 11 (R-066 / R-068 incomplete)",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/processors/arpeggiator_core.h",
+      "line": "1262-1302",
+      "problem": "At a transport start or loop restartStepClock() puts edge 0 on the current sample with no fraction. With swing, syncSwingPair keeps that clock when it is within 2 samples of the host grid, so its edges stay a fraction of a sample off for ever. detectBarBoundary rounds the bar line from the host ppq. The two then often round to neighbouring samples. Bar line one sample BEFORE the step: the BarBoundary branch re-lengthens the ending short step to the long half and sets swingStepCounter_ = 1, and the next host sync moves the clock past the downbeat. Bar line one sample AFTER the step: the downbeat plays the old lane step and the reset comes after it. Without swing syncToPpq re-anchors after a restart and the two agree.",
+      "consequence": "With Swing above 0 and Retrigger = Beat the first step of a bar is missing, or the pattern runs one step late for the whole bar. Gradus syncs the same core the same way, so it is affected and its event timing changes by up to 1 sample with the fix.",
+      "evidence": "`if (clockNextEven == gridNextEven && apart <= kDrift) return;  // the same onset next` and `if (sampleCounter_ + gridNext <= kDrift) return;`. Measured at 70..180 BPM, play start on bar 1..8 rounded to the sample, 31 bars each: swing 0: 0 of 888 starts affected; swing 20 and 50: 656 of 888 starts at 44.1 kHz (2298 of 27528 bars) and 758 of 888 at 48 kHz (2759 bars). 128 BPM, swing 50, start at bar 1: no step at all at ppq 8.0 (the steps go 7.875 -> 8.375). 130 BPM: ppq 8.0 plays lane step 16 (v42) and step 0 comes at 8.375.",
+      "suggested_fix": "arpeggiator_core.h: add `bool clockOnGrid_ = false;`, set false in reset() and restartStepClock(). In syncSwingPair: (1) the same-onset test returns only when `apart == 0 || clockOnGrid_` (set clockOnGrid_ = true before returning); otherwise fall through and adopt the grid. (2) the branch `sampleCounter_ + gridNext <= kDrift`: when `gridNext == 0 && !clockOnGrid_` do `stepClock_ = grid; stepEdgeFired_ = true; clockOnGrid_ = true;` before the return. (3) set clockOnGrid_ = true where the grid is adopted. Tried on a scratch copy of the core: all 888 starts at both rates and every swing give 0 lost downbeats. One case is left: 128 BPM at 44.1 kHz (a bar is exactly 82687.5 samples) started at ppq 3.99999 still loses 99 of 198 bars, because the summed swing halves break the .5 tie differently from llround(k x bar). Close it by re-anchoring the clock on the host grid's pair edge whenever a pair starts on a host-synced call.",
+      "failing_test": "TEST_CASE(\"ArpeggiatorCore: RetriggerBeat_WithSwing_PlaysStepZeroOnEveryBarLine\", \"[processors][arpeggiator_core][swing][retrigger]\") in dsp/tests/unit/processors/arpeggiator_core_step_clock_test.cpp: tempo sync 1/16, Retrigger Beat, velocity lane length 5 with step 0 = 1.0 and the rest 0.3, key 60 velocity 100, 256-sample calls, each with syncToMusicalPosition(ppq). For bpm in {95, 110, 128, 130}, swing in {20, 50}, start bar k in 1..8 with ppq0 = round(4 k spb) / spb and spb = 60 / bpm x 44100: run 32 bars. Assert exactly one NoteOn with velocity 100 within 1 sample of every bar line. Red today: 130 BPM, swing 50, k = 1 misses 12 of 31.",
+      "sources": []
+    },
+    {
+      "title": "Turning Latch off with no key held does not stop the arp",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/processors/arpeggiator_core.h",
+      "line": "499-501",
+      "problem": "setLatchMode only stores the mode. The latched notes stay in heldNotes_, and with latch Off only a noteOff for one of those pitches removes it, which never comes because the keys are already up. The core's own specification asks for the opposite. The code is older than commit 536d8af3; the earlier audit does not mention it.",
+      "consequence": "The user latches a chord, lets go and switches Latch off: the arp goes on for ever. Pressing and releasing another key does not stop it, and arp Off then on resumes the old pattern because setEnabled keeps heldNotes_. Only a transport stop (tempo sync) pauses it; a preset load clears it. Gradus shares the setter.",
+      "evidence": "`void setLatchMode(LatchMode mode) noexcept { latchMode_ = mode; }`. specs/_archive2_/070-arpeggiator-core/spec.md:154: \"Switching from Add to Off with all keys released stops the arp.\" Measured on the core: Hold -> Off and Add -> Off with no key down each give 32 NoteOns in the next 4 s (expected 0); pressing and releasing key 72 after that, 39 more NoteOns follow.",
+      "suggested_fix": "arpeggiator_core.h, setLatchMode: when `mode == LatchMode::Off && latchMode_ != LatchMode::Off`, remove every held note whose key is not down: with physicalKeysHeld_ == 0 call heldNotes_.clear(); otherwise call heldNotes_.noteOff for each held note that no pressed key maps to (the key table of the Quantize Input fix gives the pressed keys; without it keep a 128-entry pressed flag set in noteOn and cleared in noteOff). Set latchActive_ = false and, when the buffer is then empty and sourceMode_ is not Sequencer, needsDisableNoteOff_ = true so that the sounding note is released. Ruinae calls the setter only on a change (applyArpParams), so no processor change is needed. Gradus gets the same behaviour.",
+      "failing_test": "TEST_CASE(\"ArpeggiatorCore: LatchSwitchedOff_WithNoKeyHeld_StopsTheArp\", \"[processors][arpeggiator_core][latch][stuck-notes]\") in dsp/tests/unit/processors/arpeggiator_core_core_test.cpp: for Hold and Add: noteOn 60 and 64, run 1 s, noteOff both, run 1 s (the arp still plays), setLatchMode(Off), run 4 s. Assert zero NoteOns after the switch, one NoteOff per NoteOn and heldNotes().empty(). Section 2: 60 still down when Latch goes off: only 60 keeps playing.",
+      "sources": []
+    },
+    {
+      "title": "Arp Rate modulation in tempo sync, and tempo automation, double or drop single steps (R-049 incomplete)",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/processors/arpeggiator_core.h",
+      "line": "1243-1253",
+      "problem": "Without swing, applyHostSync calls stepClock_.syncToPpq, which re-anchors whenever the step length changes: every 64 samples with a route to Arp Rate, every host block under tempo automation. The new grid is rounded afresh, so an onset the clock fired on the last sample of the previous slice can land on this slice's first sample (stepEdgeFired_ is false by then: it fires again), and an onset due now can land one sample in the past (it is lost). syncSwingPair has guards for both cases, this path has none.",
+      "consequence": "Two pattern steps on the same or the next sample, or a hole of one step, and the pattern is shifted by one step from there on. Gradus has the same under tempo automation.",
+      "evidence": "`stepClock_.syncToPpq(clockPpq, quartersPerStep, syncTempoBPM_);` with no guard. Measured on the core, 10 min of 1/16 at 120 BPM, 64-sample slices: rate scale 1 +/- 0.5, 0.5 Hz LFO: 18 doubled steps; 2 Hz: 14 doubled and 5 missing; 1 +/- 0.125, 2 Hz: 8 and 7; no modulation: 0. Tempo ramp 100 -> 160 BPM in 5 min, 64-sample blocks: 6 doubled, 4 missing.",
+      "suggested_fix": "applyHostSync, unswung path: sync a COPY of stepClock_ (`MusicalStepClock grid = stepClock_; grid.syncToPpq(...)`) and, when the arp is not idle and both clocks have a step length, apply the swing path's rules before adopting it. With gridNext = grid.samplesToNextStep(), sinceGrid = gridNext == 0 ? 0 : grid.currentStepSamples() - gridNext, clockNext = samplesUntilNextStep(), kDrift = 2: if clockNext > kDrift and sampleCounter_ + gridNext <= kDrift, the onset was just fired: adopt the grid with stepEdgeFired_ = true when gridNext == 0, else keep the old clock for this call; if gridNext > kDrift and clockNext + sinceGrid <= kDrift, keep the old clock so that the due step fires. Otherwise stepClock_ = grid. Tried on a scratch copy: every unswung case above gives 0 doubled, 0 missing and the expected count. The swung path still shows 3 doubled and 3 missing in 10 min at +/- 0.5 and 0.5 Hz; check it with the same test.",
+      "failing_test": "TEST_CASE(\"ArpeggiatorCore: SyncedRateModulation_NeverDoublesOrDropsAStep\", \"[processors][arpeggiator_core][tempo-sync]\") in dsp/tests/unit/processors/arpeggiator_core_step_clock_test.cpp: 1/16 at 120 BPM, 44.1 kHz, 64-sample calls with syncToMusicalPosition, setRateScale(1 + 0.5 sin(2 pi 2 t)) before each, 600 s. Assert that no two NoteOns are closer than 100 samples, and that the NoteOn count is within 1 of the scaled ppq x 4.",
+      "sources": []
+    },
+    {
+      "title": "Retrigger (Beat or Note) in front of a Tie or Slide step leaves the held note without a NoteOff",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/processors/arpeggiator_core.cpp",
+      "line": "1126-1131",
+      "problem": "A step followed by a Tie or Slide step schedules no gate NoteOff, and a tie cancels it. A bar line (Retrigger Beat) or a new key (Retrigger Note) then calls resetLanes(), which clears tieActive_ and moves the modifier lane to step 0. If step 0 is a plain step, the release of tied notes (`if (tieActive_)`) is skipped and the single-note path keeps other pitches sounding, so the old note has no pending NoteOff at all.",
+      "consequence": "The note sounds on over the following steps until the arp strikes the same pitch again, a later rest, tie or slide clears it, or all keys are up. It also holds one of the 16 voices. Gradus shares it.",
+      "evidence": "`bool suppressGateNoteOff = nextStepIsTie || nextStepIsSlide;`, resetLanes(): `tieActive_ = false;`, fireStep: `if (tieActive_) { ... releaseArpNote ...`. Measured at 1/16, 120 BPM, gate 50 %: Retrigger Beat with a Tie on lane step 17: longest note 22050 samples (4 steps; a gate is 2756); Retrigger Note with a Tie on step 5 and a key added mid-step: 38587 samples (7 steps).",
+      "suggested_fix": "arpeggiator_core: add `bool releaseSustainedAtNextStep_`. Set it in noteOn (Retrigger Note) and in the BarBoundary branch, before resetLanes(), when a currentArpNotes_ entry has no pending NoteOff. In fireStep, before the isSlide evaluation, when it is set and the new step is not a Tie or Slide, release every currentArpNotes_ entry that has no pending NoteOff with releaseArpNote, as the tie-chain end does, and clear the flag. Clear it in reset() and emitPanicNoteOffs. Gradus changes too.",
+      "failing_test": "TEST_CASE(\"ArpeggiatorCore: RetriggerBeforeATieStep_ReleasesTheSustainedNote\", \"[processors][arpeggiator_core][stuck-notes]\") in dsp/tests/unit/processors/arpeggiator_core_perstepmods_test.cpp: modifier lane length 32, step 16 = Active | Tie, the rest Active, Retrigger Beat, 1/16, gate 50 %, keys 60 / 64 / 67, 4 octaves, 8 s with host sync. Assert that no note lasts longer than one step plus 1 sample.",
+      "sources": []
+    },
+    {
+      "title": "Gate above 100 % cuts ratcheted notes short instead of overlapping them (R-067 incomplete)",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/processors/arpeggiator_core.cpp",
+      "line": "435-500",
+      "problem": "fireSubStep strikes the same pitch again without cancelling the pending NoteOff of the previous sub-step and without a NoteOff before the NoteOn. With a gate above 100 % that NoteOff fires inside the new sub-step and ends it. It also takes the pitch out of currentArpNotes_, so the next step does not find the remaining pending NoteOff and is cut in the same way. R-067 fixed the step-to-step re-strike only.",
+      "consequence": "Ratchets with a gate of 101 to 200 % have gaps where a longer gate should be continuous, and the MIDI output sends two NoteOns in a row for one pitch. Gradus shares it.",
+      "evidence": "The single note branch of fireSubStep writes the NoteOn with no cancelPendingNoteOffsFor(ratchetNote_). Measured with ratchet 2, gate 150 %, one key, 1/16 at 120 BPM: `+60@0 +60@2756 -60@4134 +60@5513 -60@6890 +60@8269 -60@9647`: the sub-step struck at 2756 ends at 4134, half its length, and the one struck at 5513 ends at 6890.",
+      "suggested_fix": "fireSubStep, before the NoteOns: for each ratcheted note, if cancelPendingNoteOffsFor(note) returns true or the note is in currentArpNotes_, call releaseArpNote(note, sampleOffset, ...), as the single-note path of fireStep does. In the ratchet and chord replace branches of fireStep also cancel the pending NoteOffs of the notes about to be struck, not only those in currentArpNotes_. Gradus ratchets change in the same way.",
+      "failing_test": "TEST_CASE(\"Ratchet 2 at 150% gate: a sub-step sounds until the next strike\", \"[processors][arpeggiator_core][ratchet]\") in dsp/tests/unit/processors/arpeggiator_core_ratcheting_test.cpp: one key, ratchet 2 on every step, gate 150 %. Assert that NoteOn and NoteOff strictly alternate for the pitch and that every note lasts its whole sub-step (+/- 1 sample).",
+      "sources": []
+    },
+    {
+      "title": "Condition lane speed other than 1x breaks First and the A:B conditions",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/processors/arpeggiator_core.cpp",
+      "line": "726",
+      "problem": "A lane cycle is detected as `conditionLane_.currentStep() == 0` after the speed-based advance. Below 1x the lane stays on step 0 for several arp steps and each of them counts as a completed cycle; above 1x a wrap that jumps over step 0 is not counted.",
+      "consequence": "At 0.5x loopCount_ already goes up on the first arp step, so First is over after one step and 1:2, 2:2 and the other ratios fire in the wrong cycles. Gradus shares it.",
+      "evidence": "`const bool conditionLaneWrapped = (conditionLane_.currentStep() == 0);`. Measured with First on all 4 lane steps: 4 NoteOns at 1x (right), 1 at 0.5x (one cycle is 8 arp steps, so 8 expected).",
+      "suggested_fix": "fireStep: let the advanceLaneBySpeed call for lane 5 report whether a lane.advance() in it wrapped (new step <= previous step) and use that as conditionLaneWrapped. Do the same in advanceLaneDefensive at line 1413. At 1x nothing changes. Gradus changes in the same way.",
+      "failing_test": "TEST_CASE(\"LoopCount_ConditionLaneHalfSpeed_CountsWholeCycles\", \"[processors][arpeggiator_core][condition]\") in dsp/tests/unit/processors/arpeggiator_core_conditional_test.cpp: condition lane length 4, all First, setLaneSpeed(5, 0.5f), 32 steps. Assert 8 NoteOns, all in steps 0 to 7. With Ratio_1_2 on all steps assert NoteOns in steps 0-7 and 16-23 only.",
+      "sources": []
+    }
+  ],
+  "covered": [
+    "dsp/include/krate/dsp/processors/arpeggiator_core.h",
+    "dsp/include/krate/dsp/processors/arpeggiator_core.cpp",
+    "dsp/include/krate/dsp/core/musical_step_clock.h",
+    "dsp/include/krate/dsp/core/transport_sync.h",
+    "plugins/ruinae/src/processor/processor_midi.cpp (diff)",
+    "plugins/ruinae/src/processor/processor.cpp (lines 170-640)",
+    "plugins/ruinae/src/processor/processor_params.cpp (arp parts)",
+    "plugins/ruinae/src/processor/processor_state.cpp (lines 60-160)",
+    "plugins/ruinae/src/parameters/arpeggiator_params.h (diff)",
+    "plugins/shared/src/parameters/arp_params_common.h (diff)"
+  ],
+  "not_checked": [
+    "All numbers come from a harness around ArpeggiatorCore that copies renderArpSlice's sync and call pattern and the ledger rule of routeArpSlideBatch; the plugin itself was not built or run.",
+    "Voice stealing in RuinaeEngine when chords, ratchets and long gates need more than 16 notes: the engine's voice allocator was not read.",
+    "How Gradus handles slide events after the core (MidiNoteDelay and audition voice) was not read; statements about Gradus rest on the shared core.",
+    "Speed curves: the code was read, no drift run was made; Ruinae has no speed-curve parameters.",
+    "The factory arp presets were not searched for combinations that trigger these defects."
+  ]
+}

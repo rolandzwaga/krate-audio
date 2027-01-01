@@ -1,0 +1,73 @@
+{
+  "findings": [
+    {
+      "title": "A falling host tempo is taken for a transport loop: the arp restarts at step 0 in the next block, on every block of a ritardando",
+      "severity": "high",
+      "file": "plugins/shared/src/processor/host_transport.h",
+      "line": "130-137",
+      "problem": "HostTransport::looped() predicts where the previous call ended from that call's start tempo alone and reports a loop when the new ppq is more than half a sample below the prediction. VST3 gives only the tempo at the block start. When the tempo falls inside a block (a tempo point that is not on a block boundary, or a downward ramp), the host's true ppq at the next block start is below the prediction, so looped() returns true although the transport ran on continuously. Before the change Ruinae compared with the previous call's START minus 0.01 quarter (536d8af3 processor.cpp: projectTimeMusic < prevProjectTimeMusic_ - 0.01), which a tempo change cannot trigger; this is a regression.",
+      "consequence": "Processor::render calls arpCore_.notifyTransportLoop(): every sounding arp note gets a NoteOff, lanes, selector and swing go back to step 0 and a step fires at once, off the grid. One tempo drop inside a block restarts the pattern in mid-bar; a ritardando restarts it on every block, a retriggering burst of first notes at the block rate, on the engine and on the MIDI output. Both tempo-synced and free-rate arps are hit. Gradus uses the same class.",
+      "evidence": "host_transport.h:133-136: prevEnd = prevPpq_ + prevSamples_ / prevSampleRate_ * (prevTempo_ / 60.0); halfSample = 0.5 / ctx_.sampleRate * (ctx_.tempoBPM / 60.0); return ctx_.projectTimeMusic < prevEnd - halfSample. processor.cpp:548-550: if (offset == 0 && slicer_->transport().looped()) arpCore_.notifyTransportLoop(). Calculated (not run), 44.1 kHz: 120 to 90 BPM at sample 256 of a 512 block: prediction 0.023220 ppq, true advance 0.020317, short by 0.0029 ppq against a threshold of 0.000017. Ramp 120 to 60 BPM over 4 beats (22.5 BPM/s): short by 0.0000253 ppq per 512 block and 0.000101 per 1024 block against a threshold of 0.0000227 at 120 BPM, which shrinks as the tempo falls: every block is a 'loop'.",
+      "suggested_fix": "plugins/shared/src/processor/host_transport.h, HostTransport::looped(): predict the end with the slower of the two known tempos: const double slowest = std::min(prevTempo_, ctx_.tempoBPM); const double prevEnd = prevPpq_ + static_cast<double>(prevSamples_) / prevSampleRate_ * (slowest / 60.0); (add #include <algorithm>). Over a step or a monotonic ramp between the two tempos the true advance is never below this, and at constant tempo the result is unchanged, so HostTransport_LoopDetection keeps passing. Update the rule text in the file header.",
+      "failing_test": "TEST_CASE(\"HostTransport_TempoDropInsideABlockIsNotALoop\", \"[shared][host-transport]\") in plugins/shared/tests/test_host_transport.cpp: at 44.1 kHz with kPlaying, kTempoValid and kProjectTimeMusicValid, call begin() with tempo 120, ppq 8.0, 512 samples, then with tempo 90 and ppq 8.0 + 256/44100*2.0 + 256/44100*1.5; CHECK_FALSE(looped()). Then a linear ramp 120 to 60 BPM over 2.667 s in 1024-sample calls with ppq as the integral of the tempo: CHECK_FALSE(looped()) on every call; a jump back by 4 quarters during the ramp still gives true. Plus TEST_CASE(\"Ruinae_Arp_TempoDropDoesNotRestartThePattern\", \"[arp][integration]\") in plugins/ruinae/tests/unit/processor/arp_integration_test.cpp: synced 1/8 arp, MIDI Out on, keys 60 64 67 held, the same mid-block drop 120 to 90 in mid-step; the NoteOn pitches keep the Up order across the drop and no NoteOn falls between grid points.",
+      "sources": []
+    },
+    {
+      "title": "Two arp Slide steps in one engine slice are routed as one chord batch and the first note hangs (R-113 / R-028 incomplete)",
+      "severity": "high",
+      "file": "plugins/ruinae/src/processor/processor.cpp",
+      "line": "250-257",
+      "problem": "routeArpSlideBatch defines a Slide step as the run of neighbouring legato NoteOns in arpEvents_, without looking at sampleOffset. Between two consecutive Slide steps the core emits nothing (it suppresses the gate NoteOffs), so when both steps fall into one arpCore_.processBlock call they are neighbours and count as one batch, although their samples differ. The fix text of T1.8 asked for legato NoteOns with the SAME sampleOffset; the code never checks it. Slices go up to kMaxSliceSamples = 2048 samples, and the step is shorter than that at 1/64 (1378 samples at 120 BPM, 44.1 kHz), 1/64T (919) and the free rate above about 21.5 Hz.",
+      "consequence": "The second Slide note is sent with legatoContinues = true, so the engine may not take the voice of the first: it starts a fresh voice instead of gliding. The first note stays in slideBatchNotes_, so it is not released at the second. The core tracks only the second note, so no later NoteOff of its own comes for the first: it sounds on, also after all keys are released, on the engine and on the MIDI output, until a later Slide batch, a mode change or a preset load clears it. A 64-sample host block plays the same pattern correctly, so the result depends on the host buffer.",
+      "evidence": "processor.cpp:252-257: isSlide(k) returns arpEvents_[k].type == NoteOn && arpEvents_[k].legato; const bool first = index == 0 || !isSlide(index - 1); const bool last = index + 1 >= count || !isSlide(index + 1); line 267: engine_.noteOn(evt.note, evt.velocity, true, !first); the release loop skips 'if (slideBatchNotes_[p]) continue'. arpeggiator_core.cpp: if (isSlide) { cancelPendingNoteOffsForCurrentNotes(); // Do NOT emit noteOffs ... currentArpNotes_[0] = result.notes[0]; currentArpNoteCount_ = 1; }. ruinae_engine.h dispatchPolyLegatoNoteOn: batch = continuesBatch ? legatoBatchSerial_ : legatoSerial_ and a voice with legatoStamp_[i] == batch is skipped.",
+      "suggested_fix": "plugins/ruinae/src/processor/processor.cpp, Processor::routeArpSlideBatch: make a neighbour part of the batch only at the same sample: const auto inBatch = [&](size_t k) { return arpEvents_[k].type == Krate::DSP::ArpEvent::Type::NoteOn && arpEvents_[k].legato && arpEvents_[k].sampleOffset == arpEvents_[index].sampleOffset; }; first = index == 0 || !inBatch(index - 1); last = index + 1 >= count || !inBatch(index + 1). All notes of one chord step share one sample in Ruinae: humanize moves the whole step and nothing in plugins/ruinae/src or plugins/shared/src calls setStrumTime. Correct the strum comment there and the batch text in processor.h.",
+      "failing_test": "TEST_CASE(\"ArpMidiOut_TwoSlidesInOneBlock_NoHangingNote\", \"[arp][integration][stuck-notes]\") in plugins/ruinae/tests/unit/processor/arp_integration_test.cpp: 44.1 kHz, operating mode MIDI, MIDI Out on, tempo sync off, free rate 50 Hz (882 samples per step), modifier lane length 3 = Active, Active|Slide, Active|Slide, keys 60 64 67 held for 2 s, then released, then 1 s more. Render with 2048-sample and with 64-sample blocks. Assert that the lists of MIDI output events (type, pitch, absolute sample) are equal, that every pitch has as many NoteOffs as NoteOns after the release, and that no engine voice is active at the end.",
+      "sources": []
+    },
+    {
+      "title": "Moving a mod-matrix slot away from an arp destination leaves the arp on the last modulation offset",
+      "severity": "medium",
+      "file": "plugins/ruinae/src/processor/processor_params.cpp",
+      "line": "800-806",
+      "problem": "The arp reads its modulation offsets in onParamsDelivered and, only while arpModRouted_ is true, at every controller tick. When a slot's destination changes from an arp destination to another one and no other slot targets the arp, applyModRoutingParams sets arpModRouted_ = false at once. applyArpModOffsets in the same onParamsDelivered still reads the offset the engine computed in its last cell, because setRouting does not touch modOffsets_; the engine zeroes it only in the next cell, and by then no tick reads it any more. Before the change the offsets were read on every block, so this healed by itself.",
+      "consequence": "The arp goes on with the old modulated rate, gate, octave range, swing or spice with no route to it, until some other parameter is moved. With Macro 1 at 1 and amount +1 on Arp Rate, a 4 Hz arp stays at 6 Hz; a synced arp keeps its step scaled by 1/1.5.",
+      "evidence": "processor_params.cpp:803-806: arpRouted = arpRouted || (dst >= RuinaeModDest::ArpRate && dst <= RuinaeModDest::ArpSpice); arpModRouted_ = arpRouted. processor_midi.cpp:78: if (callArpOpMode_ != kArpOff && arpModRouted_) applyArpModOffsets(). modulation_engine.h:944 'modOffsets_ = modOffsetsEnd_' in evaluateRoutings is the only update after a route change; setRouting changes routings_ and the smoothers only.",
+      "suggested_fix": "processor_params.cpp, applyModRoutingParams: when arpModRouted_ goes from true to false, set a new member arpModSettle_ = true. wantsControlTick() and onControlTick() (processor.h, processor_midi.cpp) treat arpModSettle_ like arpModRouted_. onControlTick clears it after an applyArpModOffsets that ran once the engine has advanced a full cell since the change: a delivery can sit on a tick itself, so skip the tick at the position of the change, or count two ticks.",
+      "failing_test": "TEST_CASE(\"ArpRate_RouteMovedAway_ReturnsToBaseRate\", \"[arp_mod]\") in plugins/ruinae/tests/unit/processor/arp_mod_integration_test.cpp with ArpModFixture: free rate 4 Hz, Macro 1 = 1, slot 0 Macro 1 to Arp Rate amount +1, arp on, one key held, settle; then a single change of kModMatrixSlot0DestId to a non-arp destination and nothing else. The intervals between the following arp NoteOns are 11025 samples +/- 64, not 7350.",
+      "sources": []
+    },
+    {
+      "title": "Without a usable output the slicer cuts down to single samples while a controller value is pending",
+      "severity": "low",
+      "file": "plugins/shared/src/processor/block_slicer.h",
+      "line": "361-365",
+      "problem": "Ruinae runs the slicer with needsAudioOut false, but the controller clock is the engine's and stands still when renderEngineRange renders nothing, so a tick in mid-cell never arrives.",
+      "consequence": "A pending cutoff, pitch bend or mod wheel point cuts every call without an output bus into slices of 64 minus phase samples (1 at worst) and is not applied until audio runs again.",
+      "evidence": "block_slicer.h:364: end = std::min(end, p + detail::samplesToTickAfter(*controller)); processor.cpp setupProcessing: .controller = {.clock = &engine_.modCellClock(), .slicerAdvances = false}; processor_midi.cpp renderEngineRange: if (!callRenders_ || length == 0) return.",
+      "suggested_fix": "In Processor::renderEngineRange advance engine_.modCellClock() by length when callTotal_ > 0 and callRenders_ is false.",
+      "failing_test": "",
+      "sources": []
+    }
+  ],
+  "covered": [
+    "plugins/ruinae/src/processor/processor.cpp",
+    "plugins/ruinae/src/processor/processor.h (from line 269, in part)",
+    "plugins/ruinae/src/processor/processor_midi.cpp",
+    "plugins/ruinae/src/processor/processor_params.cpp",
+    "plugins/ruinae/src/processor/processor_messaging.cpp",
+    "plugins/ruinae/src/processor/processor_state.cpp",
+    "plugins/shared/src/processor/block_slicer.h",
+    "plugins/shared/src/processor/block_automation.h (from line 130)",
+    "plugins/shared/src/processor/block_event_cursor.h",
+    "plugins/shared/src/processor/host_transport.h",
+    "plugins/shared/src/processor/process_bus.h",
+    "dsp/include/krate/dsp/processors/arpeggiator_core.h and .cpp (only the parts the process path depends on)",
+    "plugins/ruinae/src/engine/ruinae_engine.h and ruinae_effects_chain.h (only the setters a parameter push calls)"
+  ],
+  "not_checked": [
+    "Nothing was built, run or measured: a repository hook blocks builds and test runs on an unchanged source tree. Every finding rests on the code read and on hand calculation.",
+    "The CPU cost of a full parameter push on every 64-sample tick while Filter Cutoff is automated.",
+    "Whether every engine and voice setter keeps its effect when it is pushed once instead of on every block: the modulation type, delay, reverb, harmonizer, LFO, chaos, sample and hold, random, rungler and trance gate setters were read, the per-voice filter and distortion setters were not.",
+    "Bypass: plugin_ids.h has only the per-slot mod matrix bypass, so there was no plugin bypass to check."
+  ]
+}

@@ -1,0 +1,22 @@
+name|setup|metric|value|bar|verdict|suspect
+wavetable:saw|note 24, vel 127, 48 kHz, 2.7 s|pitch error cents|0.062|+-3|ok|
+wavetable:saw|note 24, vel 127, 48 kHz, 2.7 s|worst harmonic 2-16 below 10 kHz against ideal dB (H16)|0.387|+-2|ok|
+wavetable:saw|note 24, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 2232 Hz; re fundamental -83.4; up to Nyquist -83.4)|-83.43|< -50 dB|ok|
+wavetable:saw|note 48, vel 127, 48 kHz, 2.7 s|pitch error cents|0.014|+-3|ok|
+wavetable:saw|note 48, vel 127, 48 kHz, 2.7 s|worst harmonic 2-16 below 10 kHz against ideal dB (H16)|0.025|+-2|ok|
+wavetable:saw|note 48, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 134 Hz; re fundamental -97.8; up to Nyquist -97.8)|-97.80|< -50 dB|ok|
+wavetable:saw|note 72, vel 127, 48 kHz, 2.7 s|pitch error cents|-0.003|+-3|ok|
+wavetable:saw|note 72, vel 127, 48 kHz, 2.7 s|worst harmonic 2-16 below 10 kHz against ideal dB (H16)|0.002|+-2|ok|
+wavetable:saw|note 72, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 520 Hz; re fundamental -99.1; up to Nyquist -99.1)|-99.07|< -50 dB|ok|
+wavetable:saw|note 96, vel 127, 48 kHz, 2.7 s|pitch error cents|0.001|+-3|ok|
+wavetable:saw|note 96, vel 127, 48 kHz, 2.7 s|worst harmonic 2-16 below 10 kHz against ideal dB (H4)|0.000|+-2|ok|
+wavetable:saw|note 96, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 2096 Hz; re fundamental -95.0; up to Nyquist -95.0)|-94.98|< -35 dB|ok|
+wavetable:saw|note 108, vel 127, 48 kHz, 2.7 s|pitch error cents|-0.000|+-3|ok|
+wavetable:saw|note 108, vel 127, 48 kHz, 2.7 s|worst harmonic 2-16 below 10 kHz against ideal dB (H2)|0.000|+-2|ok|
+wavetable:saw|note 108, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 4183 Hz; re fundamental -93.1; up to Nyquist -93.1)|-93.09|< -35 dB|ok|
+wavetable:saw|note 24|RMS level re median of the five notes dB|-0.434|+-3|ok|
+wavetable:saw|note 48|RMS level re median of the five notes dB|-0.161|+-3|ok|
+wavetable:saw|note 72|RMS level re median of the five notes dB|0.000|+-3|ok|
+wavetable:saw|note 96|RMS level re median of the five notes dB|0.527|+-3|ok|
+wavetable:saw|note 108|RMS level re median of the five notes dB|1.130|+-3|ok|
+wavetable:saw|median of the five notes|RMS dBFS|-6.022|none (info)|info|

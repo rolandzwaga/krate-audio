@@ -1,0 +1,145 @@
+name|setup|metric|value|bar|verdict|suspect
+svf-notch|fc 100 Hz, 1 stage(s), 44.1 kHz, Q 2|centre error %|0.083|+-10|ok|
+svf-notch|fc 100 Hz, 1 stage(s), 44.1 kHz, Q 2|notch depth dB|-50.79|< -20 dB|ok|
+svf-notch|fc 100 Hz, 1 stage(s), 44.1 kHz, Q 2|bandwidth error dB (20 log of measured / fc over Q)|0.017|+-3|ok|
+svf-notch|fc 100 Hz, 1 stage(s), 44.1 kHz, Q 10|centre error %|0.083|+-10|ok|
+svf-notch|fc 100 Hz, 1 stage(s), 44.1 kHz, Q 10|notch depth dB|-37.03|< -20 dB|ok|
+svf-notch|fc 100 Hz, 1 stage(s), 44.1 kHz, Q 10|bandwidth error dB (20 log of measured / fc over Q)|0.045|+-3|ok|
+svf-notch|fc 100 Hz, 2 stage(s), 44.1 kHz, Q 2|centre error %|0.028|+-10|ok|
+svf-notch|fc 100 Hz, 2 stage(s), 44.1 kHz, Q 2|notch depth dB|-88.75|< -20 dB|ok|
+svf-notch|fc 100 Hz, 2 stage(s), 44.1 kHz, Q 2|bandwidth error dB (20 log of measured / fc over Q)|-0.029|+-3|ok|
+svf-notch|fc 100 Hz, 2 stage(s), 44.1 kHz, Q 10|centre error %|0.039|+-10|ok|
+svf-notch|fc 100 Hz, 2 stage(s), 44.1 kHz, Q 10|notch depth dB|-61.95|< -20 dB|ok|
+svf-notch|fc 100 Hz, 2 stage(s), 44.1 kHz, Q 10|bandwidth error dB (20 log of measured / fc over Q)|-0.562|+-3|ok|
+svf-notch|fc 1000 Hz, 1 stage(s), 44.1 kHz, Q 2|centre error %|-0.010|+-10|ok|
+svf-notch|fc 1000 Hz, 1 stage(s), 44.1 kHz, Q 2|notch depth dB|-56.06|< -20 dB|ok|
+svf-notch|fc 1000 Hz, 1 stage(s), 44.1 kHz, Q 2|bandwidth error dB (20 log of measured / fc over Q)|-0.000|+-3|ok|
+svf-notch|fc 1000 Hz, 1 stage(s), 44.1 kHz, Q 10|centre error %|-0.010|+-10|ok|
+svf-notch|fc 1000 Hz, 1 stage(s), 44.1 kHz, Q 10|notch depth dB|-42.07|< -20 dB|ok|
+svf-notch|fc 1000 Hz, 1 stage(s), 44.1 kHz, Q 10|bandwidth error dB (20 log of measured / fc over Q)|0.022|+-3|ok|
+svf-notch|fc 1000 Hz, 2 stage(s), 44.1 kHz, Q 2|centre error %|-0.008|+-10|ok|
+svf-notch|fc 1000 Hz, 2 stage(s), 44.1 kHz, Q 2|notch depth dB|-106.10|< -20 dB|ok|
+svf-notch|fc 1000 Hz, 2 stage(s), 44.1 kHz, Q 2|bandwidth error dB (20 log of measured / fc over Q)|0.002|+-3|ok|
+svf-notch|fc 1000 Hz, 2 stage(s), 44.1 kHz, Q 10|centre error %|-0.008|+-10|ok|
+svf-notch|fc 1000 Hz, 2 stage(s), 44.1 kHz, Q 10|notch depth dB|-78.45|< -20 dB|ok|
+svf-notch|fc 1000 Hz, 2 stage(s), 44.1 kHz, Q 10|bandwidth error dB (20 log of measured / fc over Q)|0.003|+-3|ok|
+svf-notch|fc 5000 Hz, 1 stage(s), 44.1 kHz, Q 2|centre error %|-0.004|+-10|ok|
+svf-notch|fc 5000 Hz, 1 stage(s), 44.1 kHz, Q 2|notch depth dB|-65.75|< -20 dB|ok|
+svf-notch|fc 5000 Hz, 1 stage(s), 44.1 kHz, Q 2|bandwidth error dB (20 log of measured / fc over Q)|0.000|+-3|ok|
+svf-notch|fc 5000 Hz, 1 stage(s), 44.1 kHz, Q 10|centre error %|-0.004|+-10|ok|
+svf-notch|fc 5000 Hz, 1 stage(s), 44.1 kHz, Q 10|notch depth dB|-51.77|< -20 dB|ok|
+svf-notch|fc 5000 Hz, 1 stage(s), 44.1 kHz, Q 10|bandwidth error dB (20 log of measured / fc over Q)|0.004|+-3|ok|
+svf-notch|fc 5000 Hz, 2 stage(s), 44.1 kHz, Q 2|centre error %|-0.003|+-10|ok|
+svf-notch|fc 5000 Hz, 2 stage(s), 44.1 kHz, Q 2|notch depth dB|-127.98|< -20 dB|ok|
+svf-notch|fc 5000 Hz, 2 stage(s), 44.1 kHz, Q 2|bandwidth error dB (20 log of measured / fc over Q)|0.001|+-3|ok|
+svf-notch|fc 5000 Hz, 2 stage(s), 44.1 kHz, Q 10|centre error %|-0.002|+-10|ok|
+svf-notch|fc 5000 Hz, 2 stage(s), 44.1 kHz, Q 10|notch depth dB|-100.60|< -20 dB|ok|
+svf-notch|fc 5000 Hz, 2 stage(s), 44.1 kHz, Q 10|bandwidth error dB (20 log of measured / fc over Q)|-0.002|+-3|ok|
+svf-notch|fc 12000 Hz, 1 stage(s), 44.1 kHz, Q 2|centre error %|-0.000|+-10|ok|
+svf-notch|fc 12000 Hz, 1 stage(s), 44.1 kHz, Q 2|notch depth dB|-73.73|< -20 dB|ok|
+svf-notch|fc 12000 Hz, 1 stage(s), 44.1 kHz, Q 2|bandwidth error dB (20 log of measured / fc over Q)|0.000|+-3|ok|
+svf-notch|fc 12000 Hz, 1 stage(s), 44.1 kHz, Q 10|centre error %|-0.000|+-10|ok|
+svf-notch|fc 12000 Hz, 1 stage(s), 44.1 kHz, Q 10|notch depth dB|-59.75|< -20 dB|ok|
+svf-notch|fc 12000 Hz, 1 stage(s), 44.1 kHz, Q 10|bandwidth error dB (20 log of measured / fc over Q)|0.001|+-3|ok|
+svf-notch|fc 12000 Hz, 2 stage(s), 44.1 kHz, Q 2|centre error %|-0.000|+-10|ok|
+svf-notch|fc 12000 Hz, 2 stage(s), 44.1 kHz, Q 2|notch depth dB|-139.90|< -20 dB|ok|
+svf-notch|fc 12000 Hz, 2 stage(s), 44.1 kHz, Q 2|bandwidth error dB (20 log of measured / fc over Q)|0.000|+-3|ok|
+svf-notch|fc 12000 Hz, 2 stage(s), 44.1 kHz, Q 10|centre error %|-0.000|+-10|ok|
+svf-notch|fc 12000 Hz, 2 stage(s), 44.1 kHz, Q 10|notch depth dB|-114.27|< -20 dB|ok|
+svf-notch|fc 12000 Hz, 2 stage(s), 44.1 kHz, Q 10|bandwidth error dB (20 log of measured / fc over Q)|0.003|+-3|ok|
+svf-notch|fc 100 Hz, 1 stage(s), 48.0 kHz, Q 2|centre error %|-0.070|+-10|ok|
+svf-notch|fc 100 Hz, 1 stage(s), 48.0 kHz, Q 2|notch depth dB|-46.62|< -20 dB|ok|
+svf-notch|fc 100 Hz, 1 stage(s), 48.0 kHz, Q 2|bandwidth error dB (20 log of measured / fc over Q)|-0.076|+-3|ok|
+svf-notch|fc 100 Hz, 1 stage(s), 48.0 kHz, Q 10|centre error %|-0.070|+-10|ok|
+svf-notch|fc 100 Hz, 1 stage(s), 48.0 kHz, Q 10|notch depth dB|-32.83|< -20 dB|ok|
+svf-notch|fc 100 Hz, 1 stage(s), 48.0 kHz, Q 10|bandwidth error dB (20 log of measured / fc over Q)|-0.353|+-3|ok|
+svf-notch|fc 100 Hz, 2 stage(s), 48.0 kHz, Q 2|centre error %|-0.054|+-10|ok|
+svf-notch|fc 100 Hz, 2 stage(s), 48.0 kHz, Q 2|notch depth dB|-93.11|< -20 dB|ok|
+svf-notch|fc 100 Hz, 2 stage(s), 48.0 kHz, Q 2|bandwidth error dB (20 log of measured / fc over Q)|-0.053|+-3|ok|
+svf-notch|fc 100 Hz, 2 stage(s), 48.0 kHz, Q 10|centre error %|-0.053|+-10|ok|
+svf-notch|fc 100 Hz, 2 stage(s), 48.0 kHz, Q 10|notch depth dB|-65.20|< -20 dB|ok|
+svf-notch|fc 100 Hz, 2 stage(s), 48.0 kHz, Q 10|bandwidth error dB (20 log of measured / fc over Q)|-0.026|+-3|ok|
+svf-notch|fc 1000 Hz, 1 stage(s), 48.0 kHz, Q 2|centre error %|-0.003|+-10|ok|
+svf-notch|fc 1000 Hz, 1 stage(s), 48.0 kHz, Q 2|notch depth dB|-57.20|< -20 dB|ok|
+svf-notch|fc 1000 Hz, 1 stage(s), 48.0 kHz, Q 2|bandwidth error dB (20 log of measured / fc over Q)|-0.001|+-3|ok|
+svf-notch|fc 1000 Hz, 1 stage(s), 48.0 kHz, Q 10|centre error %|-0.003|+-10|ok|
+svf-notch|fc 1000 Hz, 1 stage(s), 48.0 kHz, Q 10|notch depth dB|-43.29|< -20 dB|ok|
+svf-notch|fc 1000 Hz, 1 stage(s), 48.0 kHz, Q 10|bandwidth error dB (20 log of measured / fc over Q)|0.022|+-3|ok|
+svf-notch|fc 1000 Hz, 2 stage(s), 48.0 kHz, Q 2|centre error %|-0.005|+-10|ok|
+svf-notch|fc 1000 Hz, 2 stage(s), 48.0 kHz, Q 2|notch depth dB|-106.70|< -20 dB|ok|
+svf-notch|fc 1000 Hz, 2 stage(s), 48.0 kHz, Q 2|bandwidth error dB (20 log of measured / fc over Q)|0.005|+-3|ok|
+svf-notch|fc 1000 Hz, 2 stage(s), 48.0 kHz, Q 10|centre error %|-0.006|+-10|ok|
+svf-notch|fc 1000 Hz, 2 stage(s), 48.0 kHz, Q 10|notch depth dB|-78.78|< -20 dB|ok|
+svf-notch|fc 1000 Hz, 2 stage(s), 48.0 kHz, Q 10|bandwidth error dB (20 log of measured / fc over Q)|-0.016|+-3|ok|
+svf-notch|fc 5000 Hz, 1 stage(s), 48.0 kHz, Q 2|centre error %|0.002|+-10|ok|
+svf-notch|fc 5000 Hz, 1 stage(s), 48.0 kHz, Q 2|notch depth dB|-70.31|< -20 dB|ok|
+svf-notch|fc 5000 Hz, 1 stage(s), 48.0 kHz, Q 2|bandwidth error dB (20 log of measured / fc over Q)|0.000|+-3|ok|
+svf-notch|fc 5000 Hz, 1 stage(s), 48.0 kHz, Q 10|centre error %|0.002|+-10|ok|
+svf-notch|fc 5000 Hz, 1 stage(s), 48.0 kHz, Q 10|notch depth dB|-56.34|< -20 dB|ok|
+svf-notch|fc 5000 Hz, 1 stage(s), 48.0 kHz, Q 10|bandwidth error dB (20 log of measured / fc over Q)|0.004|+-3|ok|
+svf-notch|fc 5000 Hz, 2 stage(s), 48.0 kHz, Q 2|centre error %|0.002|+-10|ok|
+svf-notch|fc 5000 Hz, 2 stage(s), 48.0 kHz, Q 2|notch depth dB|-129.88|< -20 dB|ok|
+svf-notch|fc 5000 Hz, 2 stage(s), 48.0 kHz, Q 2|bandwidth error dB (20 log of measured / fc over Q)|0.001|+-3|ok|
+svf-notch|fc 5000 Hz, 2 stage(s), 48.0 kHz, Q 10|centre error %|0.003|+-10|ok|
+svf-notch|fc 5000 Hz, 2 stage(s), 48.0 kHz, Q 10|notch depth dB|-104.14|< -20 dB|ok|
+svf-notch|fc 5000 Hz, 2 stage(s), 48.0 kHz, Q 10|bandwidth error dB (20 log of measured / fc over Q)|0.003|+-3|ok|
+svf-notch|fc 12000 Hz, 1 stage(s), 48.0 kHz, Q 2|centre error %|-0.000|+-10|ok|
+svf-notch|fc 12000 Hz, 1 stage(s), 48.0 kHz, Q 2|notch depth dB|-71.42|< -20 dB|ok|
+svf-notch|fc 12000 Hz, 1 stage(s), 48.0 kHz, Q 2|bandwidth error dB (20 log of measured / fc over Q)|0.000|+-3|ok|
+svf-notch|fc 12000 Hz, 1 stage(s), 48.0 kHz, Q 10|centre error %|-0.000|+-10|ok|
+svf-notch|fc 12000 Hz, 1 stage(s), 48.0 kHz, Q 10|notch depth dB|-57.44|< -20 dB|ok|
+svf-notch|fc 12000 Hz, 1 stage(s), 48.0 kHz, Q 10|bandwidth error dB (20 log of measured / fc over Q)|-0.001|+-3|ok|
+svf-notch|fc 12000 Hz, 2 stage(s), 48.0 kHz, Q 2|centre error %|-0.000|+-10|ok|
+svf-notch|fc 12000 Hz, 2 stage(s), 48.0 kHz, Q 2|notch depth dB|-138.87|< -20 dB|ok|
+svf-notch|fc 12000 Hz, 2 stage(s), 48.0 kHz, Q 2|bandwidth error dB (20 log of measured / fc over Q)|0.001|+-3|ok|
+svf-notch|fc 12000 Hz, 2 stage(s), 48.0 kHz, Q 10|centre error %|0.000|+-10|ok|
+svf-notch|fc 12000 Hz, 2 stage(s), 48.0 kHz, Q 10|notch depth dB|-113.88|< -20 dB|ok|
+svf-notch|fc 12000 Hz, 2 stage(s), 48.0 kHz, Q 10|bandwidth error dB (20 log of measured / fc over Q)|0.001|+-3|ok|
+svf-notch|fc 100 Hz, 1 stage(s), 96.0 kHz, Q 2|centre error %|-0.024|+-10|ok|
+svf-notch|fc 100 Hz, 1 stage(s), 96.0 kHz, Q 2|notch depth dB|-62.99|< -20 dB|ok|
+svf-notch|fc 100 Hz, 1 stage(s), 96.0 kHz, Q 2|bandwidth error dB (20 log of measured / fc over Q)|0.023|+-3|ok|
+svf-notch|fc 100 Hz, 1 stage(s), 96.0 kHz, Q 10|centre error %|-0.025|+-10|ok|
+svf-notch|fc 100 Hz, 1 stage(s), 96.0 kHz, Q 10|notch depth dB|-47.18|< -20 dB|ok|
+svf-notch|fc 100 Hz, 1 stage(s), 96.0 kHz, Q 10|bandwidth error dB (20 log of measured / fc over Q)|0.117|+-3|ok|
+svf-notch|fc 100 Hz, 2 stage(s), 96.0 kHz, Q 2|centre error %|-0.021|+-10|ok|
+svf-notch|fc 100 Hz, 2 stage(s), 96.0 kHz, Q 2|notch depth dB|-79.50|< -20 dB|ok|
+svf-notch|fc 100 Hz, 2 stage(s), 96.0 kHz, Q 2|bandwidth error dB (20 log of measured / fc over Q)|-0.981|+-3|ok|
+svf-notch|fc 100 Hz, 2 stage(s), 96.0 kHz, Q 10|centre error %|-0.022|+-10|ok|
+svf-notch|fc 100 Hz, 2 stage(s), 96.0 kHz, Q 10|notch depth dB|-52.55|< -20 dB|ok|
+svf-notch|fc 100 Hz, 2 stage(s), 96.0 kHz, Q 10|bandwidth error dB (20 log of measured / fc over Q)|-0.352|+-3|ok|
+svf-notch|fc 1000 Hz, 1 stage(s), 96.0 kHz, Q 2|centre error %|-0.064|+-10|ok|
+svf-notch|fc 1000 Hz, 1 stage(s), 96.0 kHz, Q 2|notch depth dB|-45.83|< -20 dB|ok|
+svf-notch|fc 1000 Hz, 1 stage(s), 96.0 kHz, Q 2|bandwidth error dB (20 log of measured / fc over Q)|-0.001|+-3|ok|
+svf-notch|fc 1000 Hz, 1 stage(s), 96.0 kHz, Q 10|centre error %|-0.064|+-10|ok|
+svf-notch|fc 1000 Hz, 1 stage(s), 96.0 kHz, Q 10|notch depth dB|-31.85|< -20 dB|ok|
+svf-notch|fc 1000 Hz, 1 stage(s), 96.0 kHz, Q 10|bandwidth error dB (20 log of measured / fc over Q)|0.006|+-3|ok|
+svf-notch|fc 1000 Hz, 2 stage(s), 96.0 kHz, Q 2|centre error %|-0.024|+-10|ok|
+svf-notch|fc 1000 Hz, 2 stage(s), 96.0 kHz, Q 2|notch depth dB|-87.79|< -20 dB|ok|
+svf-notch|fc 1000 Hz, 2 stage(s), 96.0 kHz, Q 2|bandwidth error dB (20 log of measured / fc over Q)|0.006|+-3|ok|
+svf-notch|fc 1000 Hz, 2 stage(s), 96.0 kHz, Q 10|centre error %|-0.025|+-10|ok|
+svf-notch|fc 1000 Hz, 2 stage(s), 96.0 kHz, Q 10|notch depth dB|-60.15|< -20 dB|ok|
+svf-notch|fc 1000 Hz, 2 stage(s), 96.0 kHz, Q 10|bandwidth error dB (20 log of measured / fc over Q)|-0.010|+-3|ok|
+svf-notch|fc 5000 Hz, 1 stage(s), 96.0 kHz, Q 2|centre error %|-0.006|+-10|ok|
+svf-notch|fc 5000 Hz, 1 stage(s), 96.0 kHz, Q 2|notch depth dB|-61.76|< -20 dB|ok|
+svf-notch|fc 5000 Hz, 1 stage(s), 96.0 kHz, Q 2|bandwidth error dB (20 log of measured / fc over Q)|0.001|+-3|ok|
+svf-notch|fc 5000 Hz, 1 stage(s), 96.0 kHz, Q 10|centre error %|-0.006|+-10|ok|
+svf-notch|fc 5000 Hz, 1 stage(s), 96.0 kHz, Q 10|notch depth dB|-47.79|< -20 dB|ok|
+svf-notch|fc 5000 Hz, 1 stage(s), 96.0 kHz, Q 10|bandwidth error dB (20 log of measured / fc over Q)|0.010|+-3|ok|
+svf-notch|fc 5000 Hz, 2 stage(s), 96.0 kHz, Q 2|centre error %|-0.005|+-10|ok|
+svf-notch|fc 5000 Hz, 2 stage(s), 96.0 kHz, Q 2|notch depth dB|-120.88|< -20 dB|ok|
+svf-notch|fc 5000 Hz, 2 stage(s), 96.0 kHz, Q 2|bandwidth error dB (20 log of measured / fc over Q)|-0.000|+-3|ok|
+svf-notch|fc 5000 Hz, 2 stage(s), 96.0 kHz, Q 10|centre error %|-0.006|+-10|ok|
+svf-notch|fc 5000 Hz, 2 stage(s), 96.0 kHz, Q 10|notch depth dB|-93.42|< -20 dB|ok|
+svf-notch|fc 5000 Hz, 2 stage(s), 96.0 kHz, Q 10|bandwidth error dB (20 log of measured / fc over Q)|-0.005|+-3|ok|
+svf-notch|fc 12000 Hz, 1 stage(s), 96.0 kHz, Q 2|centre error %|0.007|+-10|ok|
+svf-notch|fc 12000 Hz, 1 stage(s), 96.0 kHz, Q 2|notch depth dB|-66.15|< -20 dB|ok|
+svf-notch|fc 12000 Hz, 1 stage(s), 96.0 kHz, Q 2|bandwidth error dB (20 log of measured / fc over Q)|0.000|+-3|ok|
+svf-notch|fc 12000 Hz, 1 stage(s), 96.0 kHz, Q 10|centre error %|0.007|+-10|ok|
+svf-notch|fc 12000 Hz, 1 stage(s), 96.0 kHz, Q 10|notch depth dB|-52.17|< -20 dB|ok|
+svf-notch|fc 12000 Hz, 1 stage(s), 96.0 kHz, Q 10|bandwidth error dB (20 log of measured / fc over Q)|0.000|+-3|ok|
+svf-notch|fc 12000 Hz, 2 stage(s), 96.0 kHz, Q 2|centre error %|0.001|+-10|ok|
+svf-notch|fc 12000 Hz, 2 stage(s), 96.0 kHz, Q 2|notch depth dB|-133.64|< -20 dB|ok|
+svf-notch|fc 12000 Hz, 2 stage(s), 96.0 kHz, Q 2|bandwidth error dB (20 log of measured / fc over Q)|-0.000|+-3|ok|
+svf-notch|fc 12000 Hz, 2 stage(s), 96.0 kHz, Q 10|centre error %|0.001|+-10|ok|
+svf-notch|fc 12000 Hz, 2 stage(s), 96.0 kHz, Q 10|notch depth dB|-107.61|< -20 dB|ok|
+svf-notch|fc 12000 Hz, 2 stage(s), 96.0 kHz, Q 10|bandwidth error dB (20 log of measured / fc over Q)|-0.001|+-3|ok|

@@ -1,0 +1,64 @@
+name|setup|metric|value|bar|verdict|suspect
+sync:hard:ratio1.5|note 24, vel 127, 48 kHz, 2.7 s|pitch error cents|0.062|+-3|ok|
+sync:hard:ratio1.5|note 24, vel 127, 48 kHz, 2.7 s|worst harmonic 2-16 below 10 kHz against ideal dB (H16)|0.387|+-2|ok|
+sync:hard:ratio1.5|note 24, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 19941 Hz; re fundamental -83.3; up to Nyquist -61.4)|-83.28|< -50 dB|ok|
+sync:hard:ratio1.5|note 48, vel 127, 48 kHz, 2.7 s|pitch error cents|0.014|+-3|ok|
+sync:hard:ratio1.5|note 48, vel 127, 48 kHz, 2.7 s|worst harmonic 2-16 below 10 kHz against ideal dB (H4)|0.023|+-2|ok|
+sync:hard:ratio1.5|note 48, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 19744 Hz; re fundamental -74.0; up to Nyquist -50.8)|-74.02|< -50 dB|ok|
+sync:hard:ratio1.5|note 72, vel 127, 48 kHz, 2.7 s|pitch error cents|-0.003|+-3|ok|
+sync:hard:ratio1.5|note 72, vel 127, 48 kHz, 2.7 s|worst harmonic 2-16 below 10 kHz against ideal dB (H16)|-0.200|+-2|ok|
+sync:hard:ratio1.5|note 72, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 19744 Hz; re fundamental -62.0; up to Nyquist -42.2)|-62.04|< -50 dB|ok|
+sync:hard:ratio1.5|note 96, vel 127, 48 kHz, 2.7 s|pitch error cents|0.001|+-3|ok|
+sync:hard:ratio1.5|note 96, vel 127, 48 kHz, 2.7 s|worst harmonic 2-16 below 10 kHz against ideal dB (H4)|-0.190|+-2|ok|
+sync:hard:ratio1.5|note 96, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 18698 Hz; re fundamental -65.1; up to Nyquist -29.9)|-65.11|< -35 dB|ok|
+sync:hard:ratio1.5|note 108, vel 127, 48 kHz, 2.7 s|pitch error cents|-0.000|+-3|ok|
+sync:hard:ratio1.5|note 108, vel 127, 48 kHz, 2.7 s|worst harmonic 2-16 below 10 kHz against ideal dB (H2)|-0.155|+-2|ok|
+sync:hard:ratio1.5|note 108, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 18698 Hz; re fundamental -58.8; up to Nyquist -23.6)|-58.82|< -35 dB|ok|
+sync:hard:ratio1.5|note 24|RMS level re median of the five notes dB|0.000|+-3|ok|
+sync:hard:ratio1.5|note 48|RMS level re median of the five notes dB|0.187|+-3|ok|
+sync:hard:ratio1.5|note 72|RMS level re median of the five notes dB|0.115|+-3|ok|
+sync:hard:ratio1.5|note 96|RMS level re median of the five notes dB|-0.242|+-3|ok|
+sync:hard:ratio1.5|note 108|RMS level re median of the five notes dB|-0.765|+-3|ok|
+sync:hard:ratio1.5|median of the five notes|RMS dBFS|-8.384|none (info)|info|
+sync:hard:ratio2.0|note 24, vel 127, 48 kHz, 2.7 s|worst harmonic 2-16 below 10 kHz against ideal dB (H16)|0.098|+-2|ok|
+sync:hard:ratio2.0|note 24, vel 127, 48 kHz, 2.7 s|strongest harmonic the ideal wave lacks, dB re strongest (H3)|-106.75|< -40 dB|ok|
+sync:hard:ratio2.0|note 24, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 19941 Hz; re fundamental 44.7; up to Nyquist -59.9)|-82.09|< -50 dB|ok|
+sync:hard:ratio2.0|note 48, vel 127, 48 kHz, 2.7 s|worst harmonic 2-16 below 10 kHz against ideal dB (H16)|-0.006|+-2|ok|
+sync:hard:ratio2.0|note 48, vel 127, 48 kHz, 2.7 s|strongest harmonic the ideal wave lacks, dB re strongest (H1)|-145.34|< -40 dB|ok|
+sync:hard:ratio2.0|note 48, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 19744 Hz; re fundamental 61.1; up to Nyquist -48.0)|-72.37|< -50 dB|ok|
+sync:hard:ratio2.0|note 72, vel 127, 48 kHz, 2.7 s|worst harmonic 2-16 below 10 kHz against ideal dB (H16)|-0.200|+-2|ok|
+sync:hard:ratio2.0|note 72, vel 127, 48 kHz, 2.7 s|strongest harmonic the ideal wave lacks, dB re strongest (H1)|-153.09|< -40 dB|ok|
+sync:hard:ratio2.0|note 72, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 19744 Hz; re fundamental 85.8; up to Nyquist -36.1)|-60.49|< -50 dB|ok|
+sync:hard:ratio2.0|note 96, vel 127, 48 kHz, 2.7 s|worst harmonic 2-16 below 10 kHz against ideal dB (H4)|-0.154|+-2|ok|
+sync:hard:ratio2.0|note 96, vel 127, 48 kHz, 2.7 s|strongest harmonic the ideal wave lacks, dB re strongest (H1)|-153.12|< -40 dB|ok|
+sync:hard:ratio2.0|note 96, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 18698 Hz; re fundamental 93.3; up to Nyquist -28.4)|-58.81|< -35 dB|ok|
+sync:hard:ratio2.0|note 108, vel 127, 48 kHz, 2.7 s|worst harmonic 2-16 below 10 kHz against ideal dB (H0)|0.000|+-2|ok|
+sync:hard:ratio2.0|note 108, vel 127, 48 kHz, 2.7 s|strongest harmonic the ideal wave lacks, dB re strongest (H1)|-139.71|< -40 dB|ok|
+sync:hard:ratio2.0|note 108, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 14512 Hz; re fundamental 49.5; up to Nyquist -22.6)|-90.83|< -35 dB|ok|
+sync:hard:ratio2.0|note 24|RMS level re median of the five notes dB|0.084|+-3|ok|
+sync:hard:ratio2.0|note 48|RMS level re median of the five notes dB|0.125|+-3|ok|
+sync:hard:ratio2.0|note 72|RMS level re median of the five notes dB|0.000|+-3|ok|
+sync:hard:ratio2.0|note 96|RMS level re median of the five notes dB|-0.539|+-3|ok|
+sync:hard:ratio2.0|note 108|RMS level re median of the five notes dB|-1.352|+-3|ok|
+sync:hard:ratio2.0|median of the five notes|RMS dBFS|-7.946|none (info)|info|
+sync:hard:ratio3.7|note 24, vel 127, 48 kHz, 2.7 s|pitch error cents|0.062|+-3|ok|
+sync:hard:ratio3.7|note 24, vel 127, 48 kHz, 2.7 s|worst harmonic 2-16 below 10 kHz against ideal dB (H1)|-0.363|+-2|ok|
+sync:hard:ratio3.7|note 24, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 19810 Hz; re fundamental -63.3; up to Nyquist -53.5)|-76.24|< -50 dB|ok|
+sync:hard:ratio3.7|note 48, vel 127, 48 kHz, 2.7 s|pitch error cents|0.014|+-3|ok|
+sync:hard:ratio3.7|note 48, vel 127, 48 kHz, 2.7 s|worst harmonic 2-16 below 10 kHz against ideal dB (H1)|-0.023|+-2|ok|
+sync:hard:ratio3.7|note 48, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 19875 Hz; re fundamental -53.8; up to Nyquist -41.5)|-66.29|< -50 dB|ok|
+sync:hard:ratio3.7|note 72, vel 127, 48 kHz, 2.7 s|pitch error cents|-0.003|+-3|ok|
+sync:hard:ratio3.7|note 72, vel 127, 48 kHz, 2.7 s|worst harmonic 2-16 below 10 kHz against ideal dB (H16)|-0.192|+-2|ok|
+sync:hard:ratio3.7|note 72, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 19221 Hz; re fundamental -49.7; up to Nyquist -33.5)|-61.95|< -50 dB|ok|
+sync:hard:ratio3.7|note 96, vel 127, 48 kHz, 2.7 s|pitch error cents|0.001|+-3|ok|
+sync:hard:ratio3.7|note 96, vel 127, 48 kHz, 2.7 s|worst harmonic 2-16 below 10 kHz against ideal dB (H1)|0.190|+-2|ok|
+sync:hard:ratio3.7|note 96, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 18698 Hz; re fundamental -52.2; up to Nyquist -40.8)|-64.64|< -35 dB|ok|
+sync:hard:ratio3.7|note 108, vel 127, 48 kHz, 2.7 s|pitch error cents|-0.000|+-3|ok|
+sync:hard:ratio3.7|note 108, vel 127, 48 kHz, 2.7 s|worst harmonic 2-16 below 10 kHz against ideal dB (H1)|-0.278|+-2|ok|
+sync:hard:ratio3.7|note 108, vel 127, 48 kHz, 2.7 s|worst alias below 20 kHz, dB re strongest partial (at 3908 Hz; re fundamental -13.4; up to Nyquist -25.4)|-26.22|< -35 dB|bad|SyncOscillator::process
+sync:hard:ratio3.7|note 24|RMS level re median of the five notes dB|0.268|+-3|ok|
+sync:hard:ratio3.7|note 48|RMS level re median of the five notes dB|0.237|+-3|ok|
+sync:hard:ratio3.7|note 72|RMS level re median of the five notes dB|0.000|+-3|ok|
+sync:hard:ratio3.7|note 96|RMS level re median of the five notes dB|-1.081|+-3|ok|
+sync:hard:ratio3.7|note 108|RMS level re median of the five notes dB|-2.806|+-3|suspicious|SyncOscillator::process
+sync:hard:ratio3.7|median of the five notes|RMS dBFS|-8.339|none (info)|info|

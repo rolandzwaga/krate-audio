@@ -1,0 +1,138 @@
+{
+  "findings": [
+    {
+      "title": "The Chorus is mono at its default settings: Voices 2 and Spread 180 give left and right the same taps (side effect of the R-060 fix)",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/processors/chorus.h",
+      "line": "352-359",
+      "problem": "Voice v runs at LFO phase v * 360 / voices, and the right channel adds the whole Stereo Spread to every voice. When the spread is a multiple of 360 / voices, the right channel's set of phases is only a permutation of the left channel's set. All taps are summed with equal gain, so both channels get the same wet signal. Registered defaults (modulation_effect_params.h: kChorusConfig.defaultStereoSpread = 180, kModEffectDefaults.voices = 2): left {0, 180}, right {180, 360}. The same happens with 3 voices at 120 and 240 degrees, and with 4 voices at 90, 180 and 270 degrees.",
+      "consequence": "A user who switches the modulation slot to Chorus gets no stereo width from it, and turning Spread from 90 to 180 degrees (the expected maximum) collapses the image to mono. With a mono voice sum the plugin output is exactly mono.",
+      "evidence": "lfoL_[v].setPhaseOffset(voiceDeg); lfoR_[v].setPhaseOffset(stereoSpread_ + voiceDeg). Measured on the real Chorus (44.1 kHz, identical white noise left and right, mix 1, depth 0.5, 0.5 Hz, triangle): voices 2 / spread 180: max |L-R| = 0.000000, correlation 1.0000; voices 2 / spread 90: side/left -3.0 dB, correlation 0.0003. Voices 4 / spread 90 and 180 and voices 3 / spread 120: side below -151 dB. Voices 1 / spread 180: correlation -0.0007. The existing test 'Chorus stereoSpread=180 produces stereo difference' uses 1 voice only, so it stays green.",
+      "suggested_fix": "dsp/include/krate/dsp/processors/chorus.h, updateVoicePhaseOffsets(): scale the spread to the distance between two voices, so that 180 degrees puts the right taps halfway between the left ones: lfoR_[v].setPhaseOffset(stereoSpread_ / static_cast<float>(voices_) + voiceDeg). setVoices() and setStereoSpread() already call this function. One voice is unchanged; 2 voices at 180 degrees become a 90 degree (quadrature) offset between the channels. Checked on a patched copy: correlation at most 0.01 for every voice count 1 to 4 at 45, 90, 120, 180 and 200 degrees, and spread 0 still gives L = R. No state change is needed. The sound of patches with more than one voice changes: default patches gain width; presets with 3 voices at 200 degrees move from an effective 80 to 67 degrees. Add a CHANGELOG bullet.",
+      "failing_test": "dsp/tests/unit/processors/chorus_test.cpp, TEST_CASE(\"Chorus spread widens the image at every voice count\", \"[chorus][stereo]\"): for voices 1, 2, 3, 4 and spread 90, 120, 180 degrees, prepare(44100), mix 1, depth 0.5, rate 0.5 Hz, triangle, reset(), then process 6 s of white noise that is identical in both channels. After the first 5000 samples, REQUIRE the correlation between left and right to be below 0.5 and the RMS of 0.5*(L-R) to be above -6 dB relative to the RMS of L. Today voices 2 / 180, voices 3 / 120, voices 4 / 90 and voices 4 / 180 read correlation 1.0. Also REQUIRE L == R at spread 0 for every voice count.",
+      "sources": [
+        "Jon Dattorro, 'Effect Design, Part 2: Delay-Line Modulation and Chorus', J. Audio Eng. Soc. 45(10), 1997, section 6.1 (two chorus circuits whose modulations are 90 degrees apart, each to its own output channel)",
+        "Julius O. Smith III, 'Physical Audio Signal Processing', W3K Publishing, 2010, section 'Chorus Effect' (each tap should be individually spatialized; in stereo each tap gets its own position)"
+      ]
+    },
+    {
+      "title": "The Hall's bass decays 2 to 5 times faster than Size asks for: a 40 Hz DC blocker in the loop is not counted in the decay (R-220 fix incomplete)",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/effects/fdn_reverb.h",
+      "line": "231-232",
+      "problem": "Each of the eight loops runs a first-order high-pass with R = 1 - 250 / fs, which is a -3 dB point of 250 / (2 pi) = 39.8 Hz. One pass lasts about 15 ms, so the filter acts about 66 times per second. Its small loss above 40 Hz multiplies: 0.42 dB per pass at 125 Hz is 28 dB/s, and 0.1 dB per pass at 250 Hz is 7 dB/s, while a 10 s tail may only lose 6 dB/s. Jot's rule gives each delay line a total gain of -60 dB * M * T / T60(f), so every filter in the loop counts. The R-220 fix compensates only the filter's passband gain of 2 / (1 + R) and its test measures the broadband T60 only. The Plate uses a 5 Hz blocker that acts once per half-loop and has no such loss.",
+      "consequence": "The Hall tail turns thin: on long settings everything below about 500 Hz dies first and the last seconds hold only mids and highs. The Damping control cannot explain or correct this, because it acts on the treble only. The factory Hall presets (Size 0.03 to 0.12) lose about 30 percent of the decay at 125 Hz.",
+      "evidence": "dcBlockR_ = 1.0f - (250.0f / static_cast<float>(sampleRate)); Measured on the real FDNReverb (48 kHz, 200 ms noise burst, Damping 0, Mod Depth 0, T60 from the Schroeder integral -5 to -25 dB per octave band). Size 1.0 (target 10 s): 63 Hz 2.07 s, 125 Hz 3.67 s, 250 Hz 5.78 s, 500 Hz 7.77 s, 1 kHz 9.30 s, 4 kHz 9.90 s. Size 0.5 (target 5.25 s): 63 Hz 1.46 s, 125 Hz 2.46 s, 250 Hz 3.64 s, 4 kHz 5.21 s. Size 0.12 (target 1.64 s): 63 Hz 0.67 s, 125 Hz 1.18 s. The same header with a 5 Hz blocker: Size 1.0 gives 7.86 / 9.41 / 9.77 / 9.82 s at 63 / 125 / 250 / 500 Hz; Size 0.5 gives 4.58 / 5.11 / 5.14 / 5.18 s.",
+      "suggested_fix": "dsp/include/krate/dsp/effects/fdn_reverb.h, prepare(): set the blocker to 5 Hz as the Plate does, dcBlockR_ = 1.0f - static_cast<float>(2.0 * std::numbers::pi * 5.0 / sampleRate). The (1 + R) / 2 normalisation in setParamsInternal() follows by itself. Keep the existing test 'FDNReverb: DC blocker removes DC offset from reverb tail at multiple sample rates' green and correct its comment. This lengthens the bass tail of existing Hall patches, which T6.10 tuned to keep their old sound, so ask the user first: change all patches, or keep 40 Hz for states written before the new state version.",
+      "failing_test": "dsp/tests/unit/effects/fdn_reverb_test.cpp, TEST_CASE(\"FDNReverb: octave T60 at 125 Hz to 1 kHz follows Size at damping 0\", \"[effects][fdn][fdn_reverb]\"): Size 0.5 and 1.0 at 44.1 and 48 kHz, 200 ms noise burst, T60 with TestUtils::makeOctaveBand and schroederT60; REQUIRE each of the 125, 250, 500 and 1000 Hz octaves to be within 15 percent of 0.5 + 9.5 * size. Today 125 Hz reads 2.46 s against 5.25 s and 3.67 s against 10 s.",
+      "sources": [
+        "Julius O. Smith III, 'Physical Audio Signal Processing', W3K Publishing, 2010, section 'Delay-Line Damping Filter Design' (20 log10 |H_i| = -60 M_i T / T60(w), credited there to Jot)",
+        "Julius O. Smith III, 'Physical Audio Signal Processing', W3K Publishing, 2010, section 'Achieving Desired Reverberation Times'"
+      ]
+    },
+    {
+      "title": "The Hall has far too few resonances for the decay times it now offers: single notes ring or vanish in the tail",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/effects/fdn_reverb.h",
+      "line": "93",
+      "problem": "The eight lines are 3.1 to 16.6 ms long. Together with the in-loop diffuser delays the network holds 5794 samples at 48 kHz (0.121 s), which is 0.12 modes per Hz, or one resonance every 8.3 Hz. Schroeder's rule M >= 0.15 * T60 * fs needs 0.15 s of delay per second of T60, so this network is dense enough only up to T60 = 0.8 s. Size now sets T60 from 0.5 to 10 s (R-220), so at Size 0.5 (5.25 s) the network is 6.5 times and at Size 1 12 times too short. Above that limit the response is a set of separate narrow peaks.",
+      "consequence": "With Mod Depth 0 (the default) the Hall sounds metallic and its level depends strongly on the note: one key leaves a loud ringing tail and its neighbour almost none. Notes a semitone apart can differ by more than 30 dB in reverb level.",
+      "evidence": "kRefDelays[8] = {149, 193, 241, 307, 389, 491, 631, 797}; the diffuser delays add 2556 samples and each of the 40 reads one sample. Measured transfer function of the real class (44.1 kHz, Damping 0.3, 200 to 400 Hz, 0.25 Hz grid). Standard deviation of |H| in dB: Hall 8.8 at Size 0.12, 10.1 at Size 0.5 and 10.4 at Size 1, against 5.57 for a dense (Rayleigh) reverb; Plate 5.1, 5.8 and 7.1 at Size 0, 0.5 and 1. Wet level of the 12 semitones from 200 Hz at Hall Size 0.5: -2, 1, -5, -13, -23, -9, -2, -35, 0, -3, -8, +11 dB relative to the mean power; Plate Size 0.5: -8 to +3 dB.",
+      "suggested_fix": "Needs a user ruling, because it changes the sound of every Hall patch. dsp/include/krate/dsp/effects/fdn_reverb.h: lengthen kRefDelays to mutually prime lengths of about 30 to 100 ms (sum about 0.5 s, dense enough to T60 = 3.5 s), raise the 20 ms clamp in prepare() to match, and keep the short diffuser steps for echo density; or go to 16 lines. Keep the old table for states older than the new state version. A smaller step without a new topology is to run a small fixed line modulation at Mod Depth 0, which smears the peaks.",
+      "failing_test": "dsp/tests/unit/effects/fdn_reverb_test.cpp, TEST_CASE(\"FDNReverb: the response is dense enough at long decay times\", \"[effects][fdn][fdn_reverb]\"): 20 s impulse response at Size 0.5, Damping 0.3, mix 1, 44.1 kHz; |H| from 200 to 400 Hz on a 0.25 Hz grid; REQUIRE the standard deviation of 20 log10 |H| to be at most 7 dB. Today it reads 10.05 dB; the Plate reads 5.82 dB.",
+      "sources": [
+        "Julius O. Smith III, 'Physical Audio Signal Processing', W3K Publishing, 2010, section 'Mode Density Requirement' (M >= 0.15 T60 fs, after Schroeder and Logan, whose own papers were not opened)",
+        "Jon Dattorro, 'Effect Design, Part 1: Reverberator and Other Filters', J. Audio Eng. Soc. 45(9), 1997, sections 1.1 and 1.5 (eigentone density, and the caveat that it is not a hard and fast rule)"
+      ]
+    },
+    {
+      "title": "Reverb Freeze does not sustain when Mod Depth is above 0: the interpolated reads drain the treble on every pass",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/effects/fdn_reverb.h",
+      "line": "363-364",
+      "problem": "Freeze bypasses damping, decay gain and DC blocker so that the loop is lossless, but the tank modulation keeps running. The modulated delays are then read at fractional positions with a cubic interpolator, which is a low-pass (about -0.5 dB at 10 kHz halfway between two samples at 48 kHz). In the Hall four of the eight lines pay this loss about 66 times per second; in the Plate the two modulated tank allpasses do (reverb.h lines 757 and 797). Dattorro recommends allpass interpolation for these taps, because its gain is 1 at all frequencies.",
+      "consequence": "A frozen reverb goes dull within seconds as soon as Mod Depth is not 0, although the manual says that the tail 'sustains indefinitely'. The amount hardly depends on Mod Depth: 15 percent already gives nearly the full loss. Outside Freeze the same loss shortens the Hall's treble decay: at Size 0.5 and Damping 0, Mod Depth 10 percent cuts the 12 kHz T60 from 5.21 to 3.07 s.",
+      "evidence": "if (lfoExcursionPerChannel_[i] != 0.0f) { delReads[i] = delayBufReadCubic(i, delayF); } runs in Freeze too. Measured level change from 1 s to 10 s / 60 s after Freeze (48 kHz, 2 s of noise, 0.5 Hz). Hall, Mod Depth 0.15: 4 kHz -2.3 / -9.3 dB, 8 kHz -12.9 / -28.0 dB, 12 kHz -20.9 / -35.5 dB. Plate, Mod Depth 0.15: 8 kHz -2.7 / -10.3 dB, 12 kHz -8.2 / -23.7 dB. With Mod Depth 0 both hold every band within 0.1 dB for 60 s.",
+      "suggested_fix": "While frozen, fade the modulation out, so that the reads land on whole samples and the loop is exactly lossless. reverb.h setParams(): modDepthSmoother_.setTarget(freeze_ ? 0.0f : modDepth); processOneSample() already skips the LFO below 0.0001. fdn_reverb.h: lfoMaxExcursion_ has no smoother, so ramp an excursion scale to exactly 0 over about 50 ms when freeze_ turns on and back to 1 when it turns off, multiply it into lfoExcursionPerChannel_, and advance it per sample so the render stays independent of the block size. Ask the user first: a frozen tail then stands still. The alternative that keeps the movement is an allpass-interpolated read of the modulated lines.",
+      "failing_test": "dsp/tests/unit/effects/fdn_reverb_test.cpp and reverb_test.cpp, TEST_CASE(\"Freeze holds the treble with modulation on\", \"[effects][freeze]\"): 48 kHz, Size 0.6, Damping 0.3, Mod Depth 0.5, Mod Rate 0.5 Hz, 2 s of noise, then Freeze and silence; REQUIRE the 8 kHz octave RMS at 9.5 to 10.5 s to be within 1 dB of the RMS at 0.5 to 1.5 s. Today the Hall reads -13.2 dB and the Plate -3.0 dB.",
+      "sources": [
+        "Jon Dattorro, 'Effect Design, Part 1: Reverberator and Other Filters', J. Audio Eng. Soc. 45(9), 1997, sections 1.3.2 (sound held in the tank indefinitely) and 1.3.7 (linear or, better, allpass interpolation of the modulated taps)",
+        "Jon Dattorro, 'Effect Design, Part 2: Delay-Line Modulation and Chorus', J. Audio Eng. Soc. 45(10), 1997, section 4.3 (an interpolator is a time-varying low-pass filter)"
+      ]
+    },
+    {
+      "title": "The reverb Diffusion knob does nothing when the type is Hall, and the Hall has no input diffusion at all",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/effects/fdn_reverb.h",
+      "line": "536",
+      "problem": "FDNReverb reads ReverbParams::diffusion only to store the last finite value; no coefficient depends on it. The four Hadamard diffuser steps sit inside the feedback loop, behind the output taps, although the class comment draws them before the loop. So the input enters the eight lines undiffused, and the first pass reaches the output as four single echoes per channel between 3 and 17 ms. Dattorro places the input diffusers in front of the tank for this reason: otherwise the recirculation can be heard as cyclic events, mainly on percussive sounds.",
+      "consequence": "The knob stays visible and automatable for the Hall, and the manual promises 'Density of early reflections', but moving it changes nothing. Several factory Hall presets set it to 0.8 to 0.9 without effect.",
+      "evidence": "keepFinite(params.diffusion, appliedParams_.diffusion); is the only use of diffusion in the processing code of fdn_reverb.h (a search finds one more hit, a comment at line 173). In processBlock() the output is summed from delReads[] (step 11), which are read before the diffuser (step 6). editor.uidesc places ReverbDiffusion without regard to the reverb type.",
+      "suggested_fix": "User ruling between two options. (a) Wire it: in fdn_reverb.h processBlock(), send preDelayed through four series allpasses before fdnApplyFeedbackSIMD, with the Plate's input lengths (142, 107, 379, 277 at 29761 Hz, scaled) and coefficients 0.75 * diffusion and 0.625 * diffusion, smoothed; buffers sized in prepare(); states older than the new version keep the undiffused input. (b) Disable or hide the knob while the type is Hall and say so in the manual. Correct the class comment in both cases.",
+      "failing_test": "For option (a): dsp/tests/unit/effects/fdn_reverb_test.cpp, TEST_CASE(\"FDNReverb: Diffusion changes the early response\", \"[effects][fdn][fdn_reverb]\"): impulse responses at diffusion 0 and 1, all else equal; REQUIRE the largest absolute difference in the first 50 ms to be above 0.01 and the peak of the first 20 ms to be lower at diffusion 1. Today the two renders are bit-identical.",
+      "sources": [
+        "Jon Dattorro, 'Effect Design, Part 1: Reverberator and Other Filters', J. Audio Eng. Soc. 45(9), 1997, section 1.3.1 and Fig. 1"
+      ]
+    },
+    {
+      "title": "The Chorus wet signal gets up to 6 dB quieter as Voices goes up",
+      "severity": "low",
+      "file": "dsp/include/krate/dsp/processors/chorus.h",
+      "line": "262",
+      "problem": "The taps are averaged with 1 / voices, but taps at different delays add in power, so the sum needs 1 / sqrt(voices) to keep its level.",
+      "consequence": "More voices make the chorus weaker at the same Mix setting instead of thicker.",
+      "evidence": "voiceScale = 1.0f / voices_; measured wet level with white noise: -0.9, -3.9, -5.6 and -6.9 dB for 1, 2, 3 and 4 voices.",
+      "suggested_fix": "chorus.h processStereo(): scale the output by 1 / sqrt(voices) but keep 1 / voices in the feedback path for stability; this changes presets, so ask first.",
+      "failing_test": "",
+      "sources": [
+        "Own measurement; for taps on one delay line as independent voices: Julius O. Smith III, 'Physical Audio Signal Processing', 2010, section 'Chorus Effect'"
+      ]
+    },
+    {
+      "title": "The Flanger's linear interpolation dulls its resonance in the treble",
+      "severity": "low",
+      "file": "dsp/include/krate/dsp/processors/flanger.h",
+      "line": "335",
+      "problem": "The modulated tap is read with linear interpolation, also inside the feedback loop, while the Chorus reads the same kind of line with the cubic read.",
+      "consequence": "At 44.1 kHz the comb crests at 10 kHz are 1.8 dB too low at feedback 0.7 and 2.9 dB too low at 0.9.",
+      "evidence": "delayL_.readLinear(delaySamplesL); crest at 10 kHz, mix 0.5, feedback 0.9: 8.3 dB at 44.1 kHz against 11.2 dB at 176.4 kHz; 10.5 dB with readCubic at 44.1 kHz.",
+      "suggested_fix": "flanger.h processStereo(): use readCubic for both taps (lines 335 and 362), as chorus.h does.",
+      "failing_test": "",
+      "sources": [
+        "Jon Dattorro, 'Effect Design, Part 2: Delay-Line Modulation and Chorus', J. Audio Eng. Soc. 45(10), 1997, section 6.1 (the low-pass effect of linear interpolation is undesirable for a good flanger)"
+      ]
+    },
+    {
+      "title": "The Plate's last output tap has the wrong sign in both channels",
+      "severity": "low",
+      "file": "dsp/include/krate/dsp/effects/reverb.h",
+      "line": "88-94",
+      "problem": "Dattorro's Table 2 subtracts the seventh tap (node33_39[1066] left, node59_63[121] right); the code adds it, and it also gives the input diffusers and decay diffusion 2 the same coefficient sign as decay diffusion 1, where Fig. 1 uses opposite signs.",
+      "consequence": "The response differs from the published plate by at most 0.6 dB per octave band and 0.1 in left / right correlation (sign only), so the character stays the same.",
+      "evidence": "kLeftTapSigns[7] and kRightTapSigns[7] end in +1.0f; the paper has YL = accumulator - 0.6 x node33_39[1066] and YR = accumulator - 0.6 x node59_63[121].",
+      "suggested_fix": "Correct the comment ('Table 2') or set the seventh sign to -1.0f at the next change that alters the Plate's sound anyway.",
+      "failing_test": "",
+      "sources": [
+        "Jon Dattorro, 'Effect Design, Part 1: Reverberator and Other Filters', J. Audio Eng. Soc. 45(9), 1997, Table 2, Fig. 1 and section 1.3.3"
+      ]
+    }
+  ],
+  "covered": [
+    "dsp/include/krate/dsp/effects/reverb.h",
+    "dsp/include/krate/dsp/effects/fdn_reverb.h",
+    "dsp/include/krate/dsp/processors/phaser.h",
+    "dsp/include/krate/dsp/processors/flanger.h",
+    "dsp/include/krate/dsp/processors/chorus.h",
+    "dsp/include/krate/dsp/primitives/one_pole_allpass.h (process)",
+    "plugins/ruinae/src/engine/ruinae_effects_chain.h (modulation and reverb slots, by search)",
+    "plugins/ruinae/src/parameters/modulation_effect_params.h",
+    "plugins/ruinae/src/parameters/reverb_params.h (defaults and hall migration, by search)"
+  ],
+  "not_checked": [
+    "Schlecht and Habets, 'On Lossless Feedback Delay Networks' (arxiv.org/pdf/1606.07729): downloaded but not studied; the Hall's loop was shown lossless by measurement instead (Freeze without modulation holds within 0.1 dB for 60 s)",
+    "DAFx-25 attenuation filter paper (arxiv.org/pdf/2511.20380): downloaded and searched only; the Hall's treble decay between DC and Nyquist was not compared with its filter designs",
+    "Schroeder 1962 and Schroeder and Logan 1961 on mode density: known only through Smith and Dattorro",
+    "Phaser: allpass polarity, notch count, sweep law and feedback sign were compared by reading only, without a measurement; no deviation found",
+    "The measurements used the DSP classes alone, compiled from the repository headers, not the whole plugin"
+  ]
+}

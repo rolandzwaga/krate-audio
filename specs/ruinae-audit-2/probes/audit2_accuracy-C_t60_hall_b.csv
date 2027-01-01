@@ -1,0 +1,53 @@
+name|setup|metric|value|bar|verdict|suspect
+t60:hall|size 0.3, damping 0.0, mod depth 0, band 125 Hz|T60 s|1.907 (formula 3.350, -43 %)|+-25 %|bad|FDNReverb in-loop DC blocker (dcBlockR_, 40 Hz) [R-220 incomplete in the bass]
+t60:hall|size 0.3, damping 0.0, mod depth 0, band 250 Hz|T60 s|2.677 (formula 3.350, -20 %)|+-25 %|suspicious|FDNReverb in-loop DC blocker (dcBlockR_, 40 Hz) [R-220 incomplete in the bass]
+t60:hall|size 0.3, damping 0.0, mod depth 0, band 500 Hz|T60 s|3.050 (formula 3.350, -9 %)|+-25 %|ok|
+t60:hall|size 0.3, damping 0.0, mod depth 0, band 1000 Hz|T60 s|3.244 (formula 3.350, -3 %)|+-25 %|ok|
+t60:hall|size 0.3, damping 0.0, mod depth 0, band 2000 Hz|T60 s|3.298 (formula 3.350, -2 %)|+-25 %|ok|
+t60:hall|size 0.3, damping 0.0, mod depth 0, band 4000 Hz|T60 s|3.325 (formula 3.350, -1 %)|+-25 %|ok|
+t60:hall|size 0.3, damping 0.0, mod depth 0, band 8000 Hz|T60 s|3.334 (formula 3.350, -0 %)|+-25 %|ok|
+tail:hall|size 0.3, damping 0.0|getTailSamples s|5.00 (slowest band T60 3.33, +50 %)|not shorter than the slowest band's T60; more than twice as long = suspicious|ok|
+t60:hall|size 0.3, damping 0.5, mod depth 0, band 125 Hz|T60 s|1.905 (formula 3.348, -43 %)|+-25 %|bad|FDNReverb in-loop DC blocker (dcBlockR_, 40 Hz) [R-220 incomplete in the bass]
+t60:hall|size 0.3, damping 0.5, mod depth 0, band 250 Hz|T60 s|2.670 (formula 3.344, -20 %)|+-25 %|suspicious|FDNReverb in-loop DC blocker (dcBlockR_, 40 Hz) [R-220 incomplete in the bass]
+t60:hall|size 0.3, damping 0.5, mod depth 0, band 500 Hz|T60 s|3.028 (formula 3.325, -9 %)|+-25 %|ok|
+t60:hall|size 0.3, damping 0.5, mod depth 0, band 1000 Hz|T60 s|3.144 (formula 3.258, -3 %)|+-25 %|ok|
+t60:hall|size 0.3, damping 0.5, mod depth 0, band 2000 Hz|T60 s|3.016 (formula 3.054, -1 %)|+-25 %|ok|
+t60:hall|size 0.3, damping 0.5, mod depth 0, band 4000 Hz|T60 s|2.594 (formula 2.603, -0 %)|+-25 %|ok|
+t60:hall|size 0.3, damping 0.5, mod depth 0, band 8000 Hz|T60 s|1.934 (formula 1.903, +2 %)|+-25 %|ok|
+tail:hall|size 0.3, damping 0.5|getTailSamples s|5.00 (slowest band T60 3.14, +59 %)|not shorter than the slowest band's T60; more than twice as long = suspicious|ok|
+t60:hall|size 0.3, damping 1.0, mod depth 0, band 125 Hz|T60 s|1.893 (formula 3.327, -43 %)|+-25 %|bad|FDNReverb in-loop DC blocker (dcBlockR_, 40 Hz) [R-220 incomplete in the bass]
+t60:hall|size 0.3, damping 1.0, mod depth 0, band 250 Hz|T60 s|2.607 (formula 3.266, -20 %)|+-25 %|suspicious|FDNReverb in-loop DC blocker (dcBlockR_, 40 Hz) [R-220 incomplete in the bass]
+t60:hall|size 0.3, damping 1.0, mod depth 0, band 500 Hz|T60 s|2.861 (formula 3.075, -7 %)|+-25 %|ok|
+t60:hall|size 0.3, damping 1.0, mod depth 0, band 1000 Hz|T60 s|2.707 (formula 2.641, +3 %)|+-25 %|ok|
+t60:hall|size 0.3, damping 1.0, mod depth 0, band 2000 Hz|T60 s|2.125 (formula 1.952, +9 %)|+-25 %|ok|
+t60:hall|size 0.3, damping 1.0, mod depth 0, band 4000 Hz|T60 s|1.417 (formula 1.173, +21 %)|+-25 %|suspicious|target is the probe diffuse-field estimate of the one-pole damping filter, so at most suspicious
+t60:hall|size 0.3, damping 1.0, mod depth 0, band 8000 Hz|T60 s|0.672 (formula 0.558, +20 %)|+-25 %|suspicious|target is the probe diffuse-field estimate of the one-pole damping filter, so at most suspicious
+tail:hall|size 0.3, damping 1.0|getTailSamples s|5.00 (slowest band T60 2.86, +75 %)|not shorter than the slowest band's T60; more than twice as long = suspicious|ok|
+damping:hall|size 0.3, damping 0.0 to 0.5|8 kHz T60 shortened by %|42.0|> 20 %|ok|
+damping:hall|size 0.3, damping 0.5 to 1.0|8 kHz T60 shortened by %|65.2|> 20 %|ok|
+t60:hall|size 0.9, damping 0.0, mod depth 0, band 125 Hz|T60 s|3.397 (formula 9.050, -62 %)|+-25 %|bad|FDNReverb in-loop DC blocker (dcBlockR_, 40 Hz) [R-220 incomplete in the bass]
+t60:hall|size 0.9, damping 0.0, mod depth 0, band 250 Hz|T60 s|5.984 (formula 9.050, -34 %)|+-25 %|bad|FDNReverb in-loop DC blocker (dcBlockR_, 40 Hz) [R-220 incomplete in the bass]
+t60:hall|size 0.9, damping 0.0, mod depth 0, band 500 Hz|T60 s|7.410 (formula 9.050, -18 %)|+-25 %|suspicious|FDNReverb in-loop DC blocker (dcBlockR_, 40 Hz) [R-220 incomplete in the bass]
+t60:hall|size 0.9, damping 0.0, mod depth 0, band 1000 Hz|T60 s|8.465 (formula 9.050, -6 %)|+-25 %|ok|
+t60:hall|size 0.9, damping 0.0, mod depth 0, band 2000 Hz|T60 s|8.817 (formula 9.050, -3 %)|+-25 %|ok|
+t60:hall|size 0.9, damping 0.0, mod depth 0, band 4000 Hz|T60 s|8.960 (formula 9.050, -1 %)|+-25 %|ok|
+t60:hall|size 0.9, damping 0.0, mod depth 0, band 8000 Hz|T60 s|9.007 (formula 9.050, -0 %)|+-25 %|ok|
+tail:hall|size 0.9, damping 0.0|getTailSamples s|11.00 (slowest band T60 9.01, +22 %)|not shorter than the slowest band's T60; more than twice as long = suspicious|ok|
+t60:hall|size 0.9, damping 0.5, mod depth 0, band 125 Hz|T60 s|3.393 (formula 9.046, -62 %)|+-25 %|bad|FDNReverb in-loop DC blocker (dcBlockR_, 40 Hz) [R-220 incomplete in the bass]
+t60:hall|size 0.9, damping 0.5, mod depth 0, band 250 Hz|T60 s|5.964 (formula 9.035, -34 %)|+-25 %|bad|FDNReverb in-loop DC blocker (dcBlockR_, 40 Hz) [R-220 incomplete in the bass]
+t60:hall|size 0.9, damping 0.5, mod depth 0, band 500 Hz|T60 s|7.355 (formula 8.990, -18 %)|+-25 %|suspicious|FDNReverb in-loop DC blocker (dcBlockR_, 40 Hz) [R-220 incomplete in the bass]
+t60:hall|size 0.9, damping 0.5, mod depth 0, band 1000 Hz|T60 s|8.195 (formula 8.826, -7 %)|+-25 %|ok|
+t60:hall|size 0.9, damping 0.5, mod depth 0, band 2000 Hz|T60 s|8.095 (formula 8.314, -3 %)|+-25 %|ok|
+t60:hall|size 0.9, damping 0.5, mod depth 0, band 4000 Hz|T60 s|7.039 (formula 7.144, -1 %)|+-25 %|ok|
+t60:hall|size 0.9, damping 0.5, mod depth 0, band 8000 Hz|T60 s|5.302 (formula 5.261, +1 %)|+-25 %|ok|
+tail:hall|size 0.9, damping 0.5|getTailSamples s|11.00 (slowest band T60 8.19, +34 %)|not shorter than the slowest band's T60; more than twice as long = suspicious|ok|
+t60:hall|size 0.9, damping 1.0, mod depth 0, band 125 Hz|T60 s|3.369 (formula 9.021, -63 %)|+-25 %|bad|FDNReverb in-loop DC blocker (dcBlockR_, 40 Hz) [R-220 incomplete in the bass]
+t60:hall|size 0.9, damping 1.0, mod depth 0, band 250 Hz|T60 s|5.860 (formula 8.940, -34 %)|+-25 %|bad|FDNReverb in-loop DC blocker (dcBlockR_, 40 Hz) [R-220 incomplete in the bass]
+t60:hall|size 0.9, damping 1.0, mod depth 0, band 500 Hz|T60 s|7.080 (formula 8.655, -18 %)|+-25 %|suspicious|FDNReverb in-loop DC blocker (dcBlockR_, 40 Hz) [R-220 incomplete in the bass]
+t60:hall|size 0.9, damping 1.0, mod depth 0, band 1000 Hz|T60 s|7.244 (formula 7.869, -8 %)|+-25 %|ok|
+t60:hall|size 0.9, damping 1.0, mod depth 0, band 2000 Hz|T60 s|6.240 (formula 6.344, -2 %)|+-25 %|ok|
+t60:hall|size 0.9, damping 1.0, mod depth 0, band 4000 Hz|T60 s|4.421 (formula 4.238, +4 %)|+-25 %|ok|
+t60:hall|size 0.9, damping 1.0, mod depth 0, band 8000 Hz|T60 s|2.274 (formula 2.211, +3 %)|+-25 %|ok|
+tail:hall|size 0.9, damping 1.0|getTailSamples s|11.00 (slowest band T60 7.24, +52 %)|not shorter than the slowest band's T60; more than twice as long = suspicious|ok|
+damping:hall|size 0.9, damping 0.0 to 0.5|8 kHz T60 shortened by %|41.1|> 20 %|ok|
+damping:hall|size 0.9, damping 0.5 to 1.0|8 kHz T60 shortened by %|57.1|> 20 %|ok|

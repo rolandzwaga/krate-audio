@@ -1,0 +1,145 @@
+name|setup|metric|value|bar|verdict|suspect
+svf-bp|fc 100 Hz, 1 stage(s), 44.1 kHz, Q 2|centre error %|-0.086|+-10|ok|
+svf-bp|fc 100 Hz, 1 stage(s), 44.1 kHz, Q 2|gain at the centre dB|0.055|+-3|ok|
+svf-bp|fc 100 Hz, 1 stage(s), 44.1 kHz, Q 2|bandwidth error dB (20 log of measured / fc over Q)|-0.317|+-3|ok|
+svf-bp|fc 100 Hz, 1 stage(s), 44.1 kHz, Q 10|centre error %|-0.085|+-10|ok|
+svf-bp|fc 100 Hz, 1 stage(s), 44.1 kHz, Q 10|gain at the centre dB|0.269|+-3|ok|
+svf-bp|fc 100 Hz, 1 stage(s), 44.1 kHz, Q 10|bandwidth error dB (20 log of measured / fc over Q)|-0.712|+-3|ok|
+svf-bp|fc 100 Hz, 2 stage(s), 44.1 kHz, Q 2|centre error %|-0.086|+-10|ok|
+svf-bp|fc 100 Hz, 2 stage(s), 44.1 kHz, Q 2|gain at the centre dB|0.109|+-3|ok|
+svf-bp|fc 100 Hz, 2 stage(s), 44.1 kHz, Q 2|bandwidth error dB (20 log of measured / fc over Q)|-0.303|+-3|ok|
+svf-bp|fc 100 Hz, 2 stage(s), 44.1 kHz, Q 10|centre error %|-0.085|+-10|ok|
+svf-bp|fc 100 Hz, 2 stage(s), 44.1 kHz, Q 10|gain at the centre dB|0.529|+-3|ok|
+svf-bp|fc 100 Hz, 2 stage(s), 44.1 kHz, Q 10|bandwidth error dB (20 log of measured / fc over Q)|-0.499|+-3|ok|
+svf-bp|fc 1000 Hz, 1 stage(s), 44.1 kHz, Q 2|centre error %|-0.152|+-10|ok|
+svf-bp|fc 1000 Hz, 1 stage(s), 44.1 kHz, Q 2|gain at the centre dB|0.007|+-3|ok|
+svf-bp|fc 1000 Hz, 1 stage(s), 44.1 kHz, Q 2|bandwidth error dB (20 log of measured / fc over Q)|-0.016|+-3|ok|
+svf-bp|fc 1000 Hz, 1 stage(s), 44.1 kHz, Q 10|centre error %|-0.148|+-10|ok|
+svf-bp|fc 1000 Hz, 1 stage(s), 44.1 kHz, Q 10|gain at the centre dB|0.033|+-3|ok|
+svf-bp|fc 1000 Hz, 1 stage(s), 44.1 kHz, Q 10|bandwidth error dB (20 log of measured / fc over Q)|-0.075|+-3|ok|
+svf-bp|fc 1000 Hz, 2 stage(s), 44.1 kHz, Q 2|centre error %|-0.152|+-10|ok|
+svf-bp|fc 1000 Hz, 2 stage(s), 44.1 kHz, Q 2|gain at the centre dB|0.015|+-3|ok|
+svf-bp|fc 1000 Hz, 2 stage(s), 44.1 kHz, Q 2|bandwidth error dB (20 log of measured / fc over Q)|-0.030|+-3|ok|
+svf-bp|fc 1000 Hz, 2 stage(s), 44.1 kHz, Q 10|centre error %|-0.148|+-10|ok|
+svf-bp|fc 1000 Hz, 2 stage(s), 44.1 kHz, Q 10|gain at the centre dB|0.067|+-3|ok|
+svf-bp|fc 1000 Hz, 2 stage(s), 44.1 kHz, Q 10|bandwidth error dB (20 log of measured / fc over Q)|-0.115|+-3|ok|
+svf-bp|fc 5000 Hz, 1 stage(s), 44.1 kHz, Q 2|centre error %|0.182|+-10|ok|
+svf-bp|fc 5000 Hz, 1 stage(s), 44.1 kHz, Q 2|gain at the centre dB|0.001|+-3|ok|
+svf-bp|fc 5000 Hz, 1 stage(s), 44.1 kHz, Q 2|bandwidth error dB (20 log of measured / fc over Q)|-0.002|+-3|ok|
+svf-bp|fc 5000 Hz, 1 stage(s), 44.1 kHz, Q 10|centre error %|0.072|+-10|ok|
+svf-bp|fc 5000 Hz, 1 stage(s), 44.1 kHz, Q 10|gain at the centre dB|0.001|+-3|ok|
+svf-bp|fc 5000 Hz, 1 stage(s), 44.1 kHz, Q 10|bandwidth error dB (20 log of measured / fc over Q)|-0.003|+-3|ok|
+svf-bp|fc 5000 Hz, 2 stage(s), 44.1 kHz, Q 2|centre error %|0.182|+-10|ok|
+svf-bp|fc 5000 Hz, 2 stage(s), 44.1 kHz, Q 2|gain at the centre dB|0.001|+-3|ok|
+svf-bp|fc 5000 Hz, 2 stage(s), 44.1 kHz, Q 2|bandwidth error dB (20 log of measured / fc over Q)|-0.005|+-3|ok|
+svf-bp|fc 5000 Hz, 2 stage(s), 44.1 kHz, Q 10|centre error %|0.072|+-10|ok|
+svf-bp|fc 5000 Hz, 2 stage(s), 44.1 kHz, Q 10|gain at the centre dB|0.003|+-3|ok|
+svf-bp|fc 5000 Hz, 2 stage(s), 44.1 kHz, Q 10|bandwidth error dB (20 log of measured / fc over Q)|-0.008|+-3|ok|
+svf-bp|fc 12000 Hz, 1 stage(s), 44.1 kHz, Q 2|centre error %|-0.010|+-10|ok|
+svf-bp|fc 12000 Hz, 1 stage(s), 44.1 kHz, Q 2|gain at the centre dB|0.001|+-3|ok|
+svf-bp|fc 12000 Hz, 1 stage(s), 44.1 kHz, Q 2|bandwidth error dB (20 log of measured / fc over Q)|-0.003|+-3|ok|
+svf-bp|fc 12000 Hz, 1 stage(s), 44.1 kHz, Q 10|centre error %|-0.010|+-10|ok|
+svf-bp|fc 12000 Hz, 1 stage(s), 44.1 kHz, Q 10|gain at the centre dB|0.006|+-3|ok|
+svf-bp|fc 12000 Hz, 1 stage(s), 44.1 kHz, Q 10|bandwidth error dB (20 log of measured / fc over Q)|-0.012|+-3|ok|
+svf-bp|fc 12000 Hz, 2 stage(s), 44.1 kHz, Q 2|centre error %|-0.010|+-10|ok|
+svf-bp|fc 12000 Hz, 2 stage(s), 44.1 kHz, Q 2|gain at the centre dB|0.002|+-3|ok|
+svf-bp|fc 12000 Hz, 2 stage(s), 44.1 kHz, Q 2|bandwidth error dB (20 log of measured / fc over Q)|-0.004|+-3|ok|
+svf-bp|fc 12000 Hz, 2 stage(s), 44.1 kHz, Q 10|centre error %|-0.010|+-10|ok|
+svf-bp|fc 12000 Hz, 2 stage(s), 44.1 kHz, Q 10|gain at the centre dB|0.011|+-3|ok|
+svf-bp|fc 12000 Hz, 2 stage(s), 44.1 kHz, Q 10|bandwidth error dB (20 log of measured / fc over Q)|-0.019|+-3|ok|
+svf-bp|fc 100 Hz, 1 stage(s), 48.0 kHz, Q 2|centre error %|-2.600|+-10|ok|
+svf-bp|fc 100 Hz, 1 stage(s), 48.0 kHz, Q 2|gain at the centre dB|0.124|+-3|ok|
+svf-bp|fc 100 Hz, 1 stage(s), 48.0 kHz, Q 2|bandwidth error dB (20 log of measured / fc over Q)|-0.284|+-3|ok|
+svf-bp|fc 100 Hz, 1 stage(s), 48.0 kHz, Q 10|centre error %|-0.594|+-10|ok|
+svf-bp|fc 100 Hz, 1 stage(s), 48.0 kHz, Q 10|gain at the centre dB|0.244|+-3|ok|
+svf-bp|fc 100 Hz, 1 stage(s), 48.0 kHz, Q 10|bandwidth error dB (20 log of measured / fc over Q)|-0.794|+-3|ok|
+svf-bp|fc 100 Hz, 2 stage(s), 48.0 kHz, Q 2|centre error %|-2.600|+-10|ok|
+svf-bp|fc 100 Hz, 2 stage(s), 48.0 kHz, Q 2|gain at the centre dB|0.245|+-3|ok|
+svf-bp|fc 100 Hz, 2 stage(s), 48.0 kHz, Q 2|bandwidth error dB (20 log of measured / fc over Q)|-0.494|+-3|ok|
+svf-bp|fc 100 Hz, 2 stage(s), 48.0 kHz, Q 10|centre error %|0.129|+-10|ok|
+svf-bp|fc 100 Hz, 2 stage(s), 48.0 kHz, Q 10|gain at the centre dB|0.616|+-3|ok|
+svf-bp|fc 100 Hz, 2 stage(s), 48.0 kHz, Q 10|bandwidth error dB (20 log of measured / fc over Q)|-1.184|+-3|ok|
+svf-bp|fc 1000 Hz, 1 stage(s), 48.0 kHz, Q 2|centre error %|-0.232|+-10|ok|
+svf-bp|fc 1000 Hz, 1 stage(s), 48.0 kHz, Q 2|gain at the centre dB|0.005|+-3|ok|
+svf-bp|fc 1000 Hz, 1 stage(s), 48.0 kHz, Q 2|bandwidth error dB (20 log of measured / fc over Q)|-0.015|+-3|ok|
+svf-bp|fc 1000 Hz, 1 stage(s), 48.0 kHz, Q 10|centre error %|-0.223|+-10|ok|
+svf-bp|fc 1000 Hz, 1 stage(s), 48.0 kHz, Q 10|gain at the centre dB|0.018|+-3|ok|
+svf-bp|fc 1000 Hz, 1 stage(s), 48.0 kHz, Q 10|bandwidth error dB (20 log of measured / fc over Q)|-0.027|+-3|ok|
+svf-bp|fc 1000 Hz, 2 stage(s), 48.0 kHz, Q 2|centre error %|-0.232|+-10|ok|
+svf-bp|fc 1000 Hz, 2 stage(s), 48.0 kHz, Q 2|gain at the centre dB|0.010|+-3|ok|
+svf-bp|fc 1000 Hz, 2 stage(s), 48.0 kHz, Q 2|bandwidth error dB (20 log of measured / fc over Q)|-0.017|+-3|ok|
+svf-bp|fc 1000 Hz, 2 stage(s), 48.0 kHz, Q 10|centre error %|-0.223|+-10|ok|
+svf-bp|fc 1000 Hz, 2 stage(s), 48.0 kHz, Q 10|gain at the centre dB|0.037|+-3|ok|
+svf-bp|fc 1000 Hz, 2 stage(s), 48.0 kHz, Q 10|bandwidth error dB (20 log of measured / fc over Q)|-0.075|+-3|ok|
+svf-bp|fc 5000 Hz, 1 stage(s), 48.0 kHz, Q 2|centre error %|-0.258|+-10|ok|
+svf-bp|fc 5000 Hz, 1 stage(s), 48.0 kHz, Q 2|gain at the centre dB|0.001|+-3|ok|
+svf-bp|fc 5000 Hz, 1 stage(s), 48.0 kHz, Q 2|bandwidth error dB (20 log of measured / fc over Q)|-0.003|+-3|ok|
+svf-bp|fc 5000 Hz, 1 stage(s), 48.0 kHz, Q 10|centre error %|-0.052|+-10|ok|
+svf-bp|fc 5000 Hz, 1 stage(s), 48.0 kHz, Q 10|gain at the centre dB|0.004|+-3|ok|
+svf-bp|fc 5000 Hz, 1 stage(s), 48.0 kHz, Q 10|bandwidth error dB (20 log of measured / fc over Q)|-0.010|+-3|ok|
+svf-bp|fc 5000 Hz, 2 stage(s), 48.0 kHz, Q 2|centre error %|-0.258|+-10|ok|
+svf-bp|fc 5000 Hz, 2 stage(s), 48.0 kHz, Q 2|gain at the centre dB|0.003|+-3|ok|
+svf-bp|fc 5000 Hz, 2 stage(s), 48.0 kHz, Q 2|bandwidth error dB (20 log of measured / fc over Q)|-0.006|+-3|ok|
+svf-bp|fc 5000 Hz, 2 stage(s), 48.0 kHz, Q 10|centre error %|-0.052|+-10|ok|
+svf-bp|fc 5000 Hz, 2 stage(s), 48.0 kHz, Q 10|gain at the centre dB|0.008|+-3|ok|
+svf-bp|fc 5000 Hz, 2 stage(s), 48.0 kHz, Q 10|bandwidth error dB (20 log of measured / fc over Q)|-0.004|+-3|ok|
+svf-bp|fc 12000 Hz, 1 stage(s), 48.0 kHz, Q 2|centre error %|0.135|+-10|ok|
+svf-bp|fc 12000 Hz, 1 stage(s), 48.0 kHz, Q 2|gain at the centre dB|0.001|+-3|ok|
+svf-bp|fc 12000 Hz, 1 stage(s), 48.0 kHz, Q 2|bandwidth error dB (20 log of measured / fc over Q)|-0.003|+-3|ok|
+svf-bp|fc 12000 Hz, 1 stage(s), 48.0 kHz, Q 10|centre error %|0.054|+-10|ok|
+svf-bp|fc 12000 Hz, 1 stage(s), 48.0 kHz, Q 10|gain at the centre dB|0.004|+-3|ok|
+svf-bp|fc 12000 Hz, 1 stage(s), 48.0 kHz, Q 10|bandwidth error dB (20 log of measured / fc over Q)|-0.004|+-3|ok|
+svf-bp|fc 12000 Hz, 2 stage(s), 48.0 kHz, Q 2|centre error %|0.135|+-10|ok|
+svf-bp|fc 12000 Hz, 2 stage(s), 48.0 kHz, Q 2|gain at the centre dB|0.002|+-3|ok|
+svf-bp|fc 12000 Hz, 2 stage(s), 48.0 kHz, Q 2|bandwidth error dB (20 log of measured / fc over Q)|-0.004|+-3|ok|
+svf-bp|fc 12000 Hz, 2 stage(s), 48.0 kHz, Q 10|centre error %|0.054|+-10|ok|
+svf-bp|fc 12000 Hz, 2 stage(s), 48.0 kHz, Q 10|gain at the centre dB|0.007|+-3|ok|
+svf-bp|fc 12000 Hz, 2 stage(s), 48.0 kHz, Q 10|bandwidth error dB (20 log of measured / fc over Q)|-0.015|+-3|ok|
+svf-bp|fc 100 Hz, 1 stage(s), 96.0 kHz, Q 2|centre error %|-1.516|+-10|ok|
+svf-bp|fc 100 Hz, 1 stage(s), 96.0 kHz, Q 2|gain at the centre dB|0.069|+-3|ok|
+svf-bp|fc 100 Hz, 1 stage(s), 96.0 kHz, Q 2|bandwidth error dB (20 log of measured / fc over Q)|-0.113|+-3|ok|
+svf-bp|fc 100 Hz, 1 stage(s), 96.0 kHz, Q 10|centre error %|0.357|+-10|ok|
+svf-bp|fc 100 Hz, 1 stage(s), 96.0 kHz, Q 10|gain at the centre dB|0.270|+-3|ok|
+svf-bp|fc 100 Hz, 1 stage(s), 96.0 kHz, Q 10|bandwidth error dB (20 log of measured / fc over Q)|-0.736|+-3|ok|
+svf-bp|fc 100 Hz, 2 stage(s), 96.0 kHz, Q 2|centre error %|-1.516|+-10|ok|
+svf-bp|fc 100 Hz, 2 stage(s), 96.0 kHz, Q 2|gain at the centre dB|0.136|+-3|ok|
+svf-bp|fc 100 Hz, 2 stage(s), 96.0 kHz, Q 2|bandwidth error dB (20 log of measured / fc over Q)|-0.232|+-3|ok|
+svf-bp|fc 100 Hz, 2 stage(s), 96.0 kHz, Q 10|centre error %|0.356|+-10|ok|
+svf-bp|fc 100 Hz, 2 stage(s), 96.0 kHz, Q 10|gain at the centre dB|0.512|+-3|ok|
+svf-bp|fc 100 Hz, 2 stage(s), 96.0 kHz, Q 10|bandwidth error dB (20 log of measured / fc over Q)|-0.723|+-3|ok|
+svf-bp|fc 1000 Hz, 1 stage(s), 96.0 kHz, Q 2|centre error %|-0.526|+-10|ok|
+svf-bp|fc 1000 Hz, 1 stage(s), 96.0 kHz, Q 2|gain at the centre dB|0.017|+-3|ok|
+svf-bp|fc 1000 Hz, 1 stage(s), 96.0 kHz, Q 2|bandwidth error dB (20 log of measured / fc over Q)|-0.034|+-3|ok|
+svf-bp|fc 1000 Hz, 1 stage(s), 96.0 kHz, Q 10|centre error %|-0.229|+-10|ok|
+svf-bp|fc 1000 Hz, 1 stage(s), 96.0 kHz, Q 10|gain at the centre dB|0.055|+-3|ok|
+svf-bp|fc 1000 Hz, 1 stage(s), 96.0 kHz, Q 10|bandwidth error dB (20 log of measured / fc over Q)|-0.081|+-3|ok|
+svf-bp|fc 1000 Hz, 2 stage(s), 96.0 kHz, Q 2|centre error %|-0.526|+-10|ok|
+svf-bp|fc 1000 Hz, 2 stage(s), 96.0 kHz, Q 2|gain at the centre dB|0.035|+-3|ok|
+svf-bp|fc 1000 Hz, 2 stage(s), 96.0 kHz, Q 2|bandwidth error dB (20 log of measured / fc over Q)|-0.084|+-3|ok|
+svf-bp|fc 1000 Hz, 2 stage(s), 96.0 kHz, Q 10|centre error %|-0.230|+-10|ok|
+svf-bp|fc 1000 Hz, 2 stage(s), 96.0 kHz, Q 10|gain at the centre dB|0.112|+-3|ok|
+svf-bp|fc 1000 Hz, 2 stage(s), 96.0 kHz, Q 10|bandwidth error dB (20 log of measured / fc over Q)|-0.209|+-3|ok|
+svf-bp|fc 5000 Hz, 1 stage(s), 96.0 kHz, Q 2|centre error %|-0.245|+-10|ok|
+svf-bp|fc 5000 Hz, 1 stage(s), 96.0 kHz, Q 2|gain at the centre dB|0.005|+-3|ok|
+svf-bp|fc 5000 Hz, 1 stage(s), 96.0 kHz, Q 2|bandwidth error dB (20 log of measured / fc over Q)|-0.012|+-3|ok|
+svf-bp|fc 5000 Hz, 1 stage(s), 96.0 kHz, Q 10|centre error %|-0.243|+-10|ok|
+svf-bp|fc 5000 Hz, 1 stage(s), 96.0 kHz, Q 10|gain at the centre dB|0.018|+-3|ok|
+svf-bp|fc 5000 Hz, 1 stage(s), 96.0 kHz, Q 10|bandwidth error dB (20 log of measured / fc over Q)|-0.035|+-3|ok|
+svf-bp|fc 5000 Hz, 2 stage(s), 96.0 kHz, Q 2|centre error %|-0.245|+-10|ok|
+svf-bp|fc 5000 Hz, 2 stage(s), 96.0 kHz, Q 2|gain at the centre dB|0.011|+-3|ok|
+svf-bp|fc 5000 Hz, 2 stage(s), 96.0 kHz, Q 2|bandwidth error dB (20 log of measured / fc over Q)|-0.020|+-3|ok|
+svf-bp|fc 5000 Hz, 2 stage(s), 96.0 kHz, Q 10|centre error %|-0.243|+-10|ok|
+svf-bp|fc 5000 Hz, 2 stage(s), 96.0 kHz, Q 10|gain at the centre dB|0.035|+-3|ok|
+svf-bp|fc 5000 Hz, 2 stage(s), 96.0 kHz, Q 10|bandwidth error dB (20 log of measured / fc over Q)|-0.059|+-3|ok|
+svf-bp|fc 12000 Hz, 1 stage(s), 96.0 kHz, Q 2|centre error %|-0.158|+-10|ok|
+svf-bp|fc 12000 Hz, 1 stage(s), 96.0 kHz, Q 2|gain at the centre dB|0.002|+-3|ok|
+svf-bp|fc 12000 Hz, 1 stage(s), 96.0 kHz, Q 2|bandwidth error dB (20 log of measured / fc over Q)|-0.004|+-3|ok|
+svf-bp|fc 12000 Hz, 1 stage(s), 96.0 kHz, Q 10|centre error %|-0.049|+-10|ok|
+svf-bp|fc 12000 Hz, 1 stage(s), 96.0 kHz, Q 10|gain at the centre dB|0.004|+-3|ok|
+svf-bp|fc 12000 Hz, 1 stage(s), 96.0 kHz, Q 10|bandwidth error dB (20 log of measured / fc over Q)|-0.011|+-3|ok|
+svf-bp|fc 12000 Hz, 2 stage(s), 96.0 kHz, Q 2|centre error %|-0.158|+-10|ok|
+svf-bp|fc 12000 Hz, 2 stage(s), 96.0 kHz, Q 2|gain at the centre dB|0.003|+-3|ok|
+svf-bp|fc 12000 Hz, 2 stage(s), 96.0 kHz, Q 2|bandwidth error dB (20 log of measured / fc over Q)|-0.005|+-3|ok|
+svf-bp|fc 12000 Hz, 2 stage(s), 96.0 kHz, Q 10|centre error %|-0.049|+-10|ok|
+svf-bp|fc 12000 Hz, 2 stage(s), 96.0 kHz, Q 10|gain at the centre dB|0.007|+-3|ok|
+svf-bp|fc 12000 Hz, 2 stage(s), 96.0 kHz, Q 10|bandwidth error dB (20 log of measured / fc over Q)|-0.009|+-3|ok|

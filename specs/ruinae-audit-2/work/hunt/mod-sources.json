@@ -1,0 +1,130 @@
+{
+  "findings": [
+    {
+      "title": "Pitch Follower cannot follow notes below F3 or above B5: it maps them to wrong values or holds the last one",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/processors/pitch_follower_source.h",
+      "line": "55",
+      "problem": "PitchFollowerSource::prepare uses PitchDetector's default rate-derived window (256 samples at 44.1 kHz), whose lag search covers only 173 to 1000 Hz. The source's own range is Min 20-500 Hz, Max 200-5000 Hz, default 80-2000 Hz, so the bottom octave and the top octave of the default range are never detected. A period outside the search range is either not found (the last value is held) or read as a harmonic or as the octave below.",
+      "consequence": "A route from Pitch Follower does nothing or jumps to a wrong place for every bass and low-mid note. A held C2 saw (65.4 Hz) drives the route as if about 620 to 680 Hz were played; A2 gives 0 from a fresh start; C6 and above read one octave low. Four factory presets route this source (tools/ruinae_preset_generator.cpp:3090, 3773, 8889, 9559).",
+      "evidence": "pitch_follower_source.h:55 `detector_.prepare(sampleRate);` and pitch_detector.h: `static constexpr std::size_t kDefaultWindowSize = 256;`, `kMaxFrequency = 1000.0f`, comment `the default 256 samples cannot see a pitch below 173 Hz at 44.1 kHz`. Measured with PitchFollowerSource (default 80-2000 Hz, confidence 0.5, 50 ms, 44.1 kHz; 96 kHz is the same): saw 65.4 Hz expected 0.000, got 0.720-0.741; saw 110 Hz expected 0.099, got 0.000; sine 146.8 Hz expected 0.189, got 0.000; saw 146.8 Hz got 0.257-0.286; 1046.5 Hz expected 0.799, got 0.583 (523.3 Hz detected); 1760 Hz expected 0.960, got 0.745 (880 Hz detected). 220 to 880 Hz is correct.",
+      "suggested_fix": "1) dsp/include/krate/dsp/primitives/pitch_detector.h, PitchDetector::prepare: add a third parameter `float maxFrequency = kMaxFrequency` and compute minLag_ = sampleRate_ / maxFrequency; all other users keep the default. 2) pitch_follower_source.h, PitchFollowerSource::prepare: call `detector_.prepare(sampleRate, static_cast<std::size_t>(referenceScaledSamples(1024.0, sampleRate)), kMaxMaxHz)` (1024 samples = 23 ms at 44.1 kHz in time at every rate; include krate/dsp/core/rate_reference.h). Measured with a 1024 / 2048 sample window and a 5000 Hz upper limit at 44.1 / 96 kHz: 110 Hz to 2500 Hz, sine and saw, all within 2 Hz with confidence 0.71 or more; 65.4 Hz is right at 44.1 kHz (65.4-66.9 Hz). PitchDetector's default window must stay (the harmonizer and the block-rate audit's 173-1000 Hz reference use it). This changes the sound of the four presets above and of Disrumpo routes that use the source: ask the user for the ruling first, then refresh the affected reference fingerprints.",
+      "failing_test": "TEST_CASE(\"PitchFollowerSource follows notes across its default range\", \"[processors][pitch_follower]\") in dsp/tests/unit/processors/pitch_follower_source_test.cpp: for 110, 146.83, 220, 440, 1046.5 and 1760 Hz, sine and band-limited saw at amplitude 0.3, at 44.1, 48, 96 and 192 kHz, push 1 s in 64-sample blocks with default settings and CHECK getCurrentValue() == Approx(log2(f / 80) / log2(2000 / 80)).margin(0.02). Today 110, 146.83, 1046.5 and 1760 Hz fail.",
+      "sources": []
+    },
+    {
+      "title": "Chaos (Lorenz) blows up and restarts 20 to 200 times a second from speed 5x, the top quarter of the Rate knob and 1/16 sync at 120 BPM",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/processors/chaos_mod_source.h",
+      "line": "251-260",
+      "problem": "updateAttractor takes one forward-Euler step of dt = baseDt_ * speed per control tick. For Lorenz (baseDt 0.005) the step is unstable from speed 5 (dt 0.025): the state passes the 10x safe bound, checkAndResetIfDiverged re-seeds it at (1,1,1), and this repeats for ever. Rossler (baseDt 0.01) does the same from about speed 12. The Ruinae knob and the tempo sync both go to 20.",
+      "consequence": "In the top 23 % of the Chaos Rate knob (normalized 0.77 and up), and with Sync at 1/16 above 75 BPM or 1/8 from 150 BPM, Chaos is no longer a chaotic curve but a hard-stepping loop of blow-up and restart. The offset jumps by more than 1.0 of its +-1 range in one 64-sample cell, which is heard as crackle on cutoff, morph or volume; at speed 20 it is one-sided (0.05 to 0.99).",
+      "evidence": "chaos_mod_source.h:253 `float dt = baseDt_ * effectiveSpeed;` and checkAndResetIfDiverged `++divergenceResetCount_; resetModelState();`. Measured at 44.1 kHz with getDivergenceResetCount() over 60 s: Lorenz speed 4.0 and 4.9: 0 resets; 5: 1215; 6: 3180; 8: 4863; 10: 6360; 20: 11811. Largest change between ticks 0.295 at speed 4, 1.273 at 5, 1.414 at 10. Range at speed 20: 0.050 to 0.988. Rossler: 0 at 11, 241 at 12, 384 at 15, 607 at 20. Tempo sync 1/16 at 120 BPM (speed 8): 810 resets in 10 s.",
+      "suggested_fix": "chaos_mod_source.h, ChaosModSource::updateAttractor: keep one output per tick but split the Euler step. Add a per-model maxDt_ set in updateModelParams (Lorenz 0.0245f, Rossler 0.1f; the other models unlimited, which keeps them as they are) and run `const int n = std::max(1, static_cast<int>(std::ceil(dt / maxDt_)));` sub-steps of dt / n, with the coupling kick applied once before them. Speeds up to 4.9 (Lorenz) and 10 (Rossler) give n = 1 and stay bit-identical, as ruling T5.29 (a) of specs/block-rate-audit wants for the tick. No factory preset uses a rate above 3.0 or Chaos Sync. Checked with a stand-alone Lorenz in sub-steps of 0.02: speed 8 and 20 stay in -0.80 to 0.82 for 60 s without a restart; Rossler in sub-steps of 0.05 stays in -0.75 to 0.86 at speed 20.",
+      "failing_test": "TEST_CASE(\"ChaosModSource never restarts within its speed range\", \"[processors][chaos]\") in dsp/tests/unit/processors/chaos_mod_source_test.cpp: for Lorenz and Rossler, speeds 1, 4, 5, 8, 12 and 20, coupling 0, at 44.1 and 96 kHz, run 60 s with processBlock(64) and CHECK getDivergenceResetCount() == 0, minimum < -0.5 and maximum > 0.5; a second SECTION sets tempo sync 1/16 at 120 BPM and checks the same. Today Lorenz fails from speed 5 and Rossler at 12 and 20.",
+      "sources": []
+    },
+    {
+      "title": "Chaos Sync does not follow the note value: 1/4 at 120 BPM swings 16 times a second (Lorenz) or 4.9 times (Rossler) instead of 2",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/processors/chaos_mod_source.h",
+      "line": "244-249",
+      "problem": "updateTempoSyncSpeed computes the note's rate in Hz and uses that number as the attractor's speed multiplier. Speed 1 is not one swing per second: it is about 7.6 swings per second for Lorenz and 2.4 for Rossler.",
+      "consequence": "With Sync on and a Note Value shown, the modulation runs about 8 times (Lorenz) or 2.4 times (Rossler) too fast, and the two types disagree with each other at the same note value.",
+      "evidence": "`tempoSyncSpeed_ = beatsPerSecond / beatsPerNote;` then `float effectiveSpeed = tempoSync_ ? tempoSyncSpeed_ : speed_;`. Measured maxima per second of the output at 44.1 kHz: Lorenz speed 1: 7.58, speed 2: 16.09; Rossler speed 1: 2.40, speed 2: 4.93. 1/4 at 120 BPM sets speed 2.",
+      "suggested_fix": "chaos_mod_source.h, updateTempoSyncSpeed: divide by the model's mean swing rate at speed 1 (new per-model member set in updateModelParams: Lorenz 7.6, Rossler 2.4, other models 1) before the clamp, lower the clamp's floor for the synced speed so slow notes still fit, and call it from setModel. Saved projects with Chaos Sync on change speed, so ask the user for a ruling first; no factory preset uses Chaos Sync. Disrumpo shares the source.",
+      "failing_test": "TEST_CASE(\"ChaosModSource synced swings once per note value on average\", \"[processors][chaos]\") in dsp/tests/unit/processors/chaos_mod_source_test.cpp: tempo sync 1/4 at 120 BPM, count local maxima over 60 s for Lorenz and Rossler, CHECK the mean rate is 2.0 per second within 15 %.",
+      "sources": []
+    },
+    {
+      "title": "Synced Sample & Hold and Random never align to the beat: their clock ignores transport start and song position",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/systems/modulation_engine.h",
+      "line": "279-282",
+      "problem": "On transport start the engine retriggers only LFO 1 and LFO 2. Ruinae's Sync for S&H and Random only converts the note value into a rate in Hz; the phase keeps the value it had from free running before playback (and stands still while the source is not routed). Nothing reads projectTimeMusic.",
+      "consequence": "With S&H Sync at 1/4 or 1/8 the steps fall at a fixed but arbitrary distance from the beat, a different one each time playback starts. The three factory presets made for tempo-locked steps (tools/ruinae_preset_generator.cpp:732, 794, 1514) step off the grid.",
+      "evidence": "`if (ctx.isPlaying && !wasPlaying_) { lfo1_.retrigger(); lfo2_.retrigger(); }` and processor_params.cpp:532-533 `float rateHz = (delayMs > 0.0f) ? (1000.0f / delayMs) : 4.0f; engine_.setSampleHoldRate(rateHz);`. Measured with ModulationEngine, S&H at 2 Hz (1/4 at 120 BPM, one beat = 22050 samples): first step after play at sample 22080 with no idle time before, 17024 after 5000 idle samples, 13056 after 9000.",
+      "suggested_fix": "Add setPhase(double) to SampleHoldSource and RandomSource and a synced note length in beats to ModulationEngine (setSampleHoldSyncBeats / setRandomSyncBeats, 0 = free; forwarded by RuinaeEngine and set in Processor::applyTempoDependentParams). In processPiece, when a length is set and ctx.isPlaying turns true (or the song position jumps) with ctx.projectTimeMusicValid, set the phase to frac(projectTimeMusic / beats); without a valid position set it to 0. Free-rate mode and Disrumpo stay as they are.",
+      "failing_test": "TEST_CASE(\"Synced Sample and Hold steps on the beat after transport start\", \"[integration][modmatrix]\") in plugins/ruinae/tests/integration/mod_source_pipeline_test.cpp: S&H Sync 1/4 at 120 BPM routed to Global Filter Cutoff, run 0, 5000 and 9000 idle samples with the transport stopped, start it at ppq 0, CHECK each of the first four changes of getGlobalModOffset lies within 128 samples of a multiple of 22050; the same for Random.",
+      "sources": []
+    },
+    {
+      "title": "Synced S&H and Random run off tempo at long and very short note values because the rate is clamped to 0.1-50 Hz",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/processors/sample_hold_source.h",
+      "line": "127",
+      "problem": "The synced rate goes through the same clamp as the free Rate knob. Any note value longer than 10 s (4/1 below 96 BPM, 4/1 dotted below 144 BPM) plays at 0.1 Hz and 1/64 triplet above 125 BPM at 50 Hz. Chaos Sync has the same kind of clamp at 0.05 to 20.",
+      "consequence": "S&H or Random synced to 4/1 at 90 BPM steps every 10.0 s instead of 10.67 s and drifts by one beat per step.",
+      "evidence": "`void setRate(float hz) noexcept { rate_ = std::clamp(hz, kMinRate, kMaxRate); }` with `kMinRate = 0.1f`, `kMaxRate = 50.0f`; random_source.h setRate is the same. Processor::applyTempoDependentParams passes `1000.0f / delayMs`; 4/1 = 16 beats at 90 BPM = 10667 ms = 0.094 Hz.",
+      "suggested_fix": "sample_hold_source.h and random_source.h: widen the clamp in setRate to 0.005-200 Hz. The free Rate parameter is already limited to 0.1-50 Hz by sampleHoldRateFromNormalized and the state loader, so only synced rates change. Check Disrumpo's own rate mapping, which calls the same setter.",
+      "failing_test": "TEST_CASE(\"Sample and Hold synced to 4/1 at 90 BPM steps every 16 beats\", \"[integration][modmatrix]\") in plugins/ruinae/tests/integration/mod_source_pipeline_test.cpp: set S&H Sync with note value 4/1 at 90 BPM, render 35 s, CHECK the distance between changes of the routed offset is 10.667 s within 5 ms.",
+      "sources": []
+    },
+    {
+      "title": "Pitch Follower Confidence below 30 % takes the detector's 'nothing found' default of 50 Hz for a detected pitch",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/processors/pitch_follower_source.h",
+      "line": "132-138",
+      "problem": "PitchDetector reports its default period (50 Hz) whenever the best correlation is below its own fixed 0.3 threshold. updateTarget only compares the confidence with the user's threshold, so with Confidence at 0 to 30 % those default readings count as a real 50 Hz note.",
+      "consequence": "Lowering Confidence to track weaker pitches makes the output dip towards 0 on exactly those pitches, and at 0 % the route falls to its bottom at every silence instead of holding the last note.",
+      "evidence": "`if (conf >= confidenceThreshold_ && freq > 0.0f) { lastValidValue_ = hzToModValue(freq); }` and pitch_detector.h `// No valid pitch detected - use default  detectedPeriod_ = defaultPeriod_;`. Measured: 440 Hz for 0.5 s then silence: value 0.530 then 0.000 at Confidence 0, held at 0.547 at 0.1, 0.2 and 0.5. Held 185 Hz sine (expected 0.260): 0.125-0.190 at Confidence 0, 0.175-0.253 at 0.2, 0.260-0.261 at 0.5.",
+      "suggested_fix": "pitch_follower_source.h, updateTarget: require `detector_.isPitchValid() && conf >= confidenceThreshold_`, so a default reading never becomes the target.",
+      "failing_test": "TEST_CASE(\"PitchFollowerSource at confidence 0 holds the last pitch in silence\", \"[processors][pitch_follower]\") in dsp/tests/unit/processors/pitch_follower_source_test.cpp: confidence 0, 440 Hz for 0.5 s, silence for 0.5 s, CHECK getCurrentValue() == Approx(0.53).margin(0.05). Today it reads 0.000.",
+      "sources": []
+    },
+    {
+      "title": "Rungler in Loop Mode can go dead when Bits is lowered",
+      "severity": "low",
+      "file": "dsp/include/krate/dsp/processors/rungler.h",
+      "line": "216-222",
+      "problem": "setRunglerBits cuts the register without checking for all zeros, and Loop Mode then recycles the zeros for ever.",
+      "consequence": "The Rungler output is constant until Loop Mode is switched off.",
+      "evidence": "`registerState_ &= registerMask_;` has no zero check, unlike prepare() and reset(); going from 8 to 4 bits in Loop Mode gave a constant output in 22 of 200 runs.",
+      "suggested_fix": "rungler.h setRunglerBits: after the mask, `if (registerState_ == 0) registerState_ = 1;` only when the bit count changed.",
+      "failing_test": "",
+      "sources": []
+    },
+    {
+      "title": "Random and Sample & Hold output 0 for their whole first period",
+      "severity": "low",
+      "file": "dsp/include/krate/dsp/processors/random_source.h",
+      "line": "57-62",
+      "problem": "reset() sets the held value to 0 and the first value is drawn only when the phase first wraps.",
+      "consequence": "After activation a slow setting does nothing at first: 10 s at 0.1 Hz, one bar at 1/1.",
+      "evidence": "RandomSource::prepare draws `currentTarget_ = rng_.nextFloat();` but ModulationEngine::prepare then calls resetSources(), whose random_.reset() sets `currentTarget_ = 0.0f;`.",
+      "suggested_fix": "random_source.h and sample_hold_source.h reset(): draw the first value from the restarted generator and snap the smoother to it.",
+      "failing_test": "",
+      "sources": []
+    }
+  ],
+  "covered": [
+    "dsp/include/krate/dsp/systems/modulation_engine.h",
+    "dsp/include/krate/dsp/processors/rungler.h",
+    "dsp/include/krate/dsp/processors/chaos_mod_source.h",
+    "dsp/include/krate/dsp/processors/sample_hold_source.h",
+    "dsp/include/krate/dsp/processors/random_source.h",
+    "dsp/include/krate/dsp/processors/pitch_follower_source.h",
+    "dsp/include/krate/dsp/processors/transient_detector.h",
+    "dsp/include/krate/dsp/processors/envelope_follower.h",
+    "dsp/include/krate/dsp/primitives/pitch_detector.h",
+    "dsp/include/krate/dsp/core/modulation_curves.h",
+    "plugins/ruinae/src/engine/ruinae_engine.h (modulation setters, processBlock, cell evaluation, output stage, note-on)",
+    "plugins/ruinae/src/processor/processor_params.cpp (mod source sections)",
+    "plugins/ruinae/src/parameters/macro_params.h",
+    "plugins/ruinae/src/parameters/rungler_params.h",
+    "plugins/ruinae/src/parameters/chaos_mod_params.h",
+    "plugins/ruinae/src/parameters/sample_hold_params.h",
+    "plugins/ruinae/src/parameters/random_params.h",
+    "plugins/ruinae/src/parameters/env_follower_params.h",
+    "plugins/ruinae/src/parameters/pitch_follower_params.h",
+    "plugins/ruinae/src/parameters/transient_params.h"
+  ],
+  "not_checked": [
+    "The numbers come from the DSP classes and ModulationEngine driven directly, not from a render through the Ruinae Processor",
+    "Envelope Follower and Transient were read but not measured on a real Ruinae patch or a sidechain signal; a 0.3-peak saw gives the Envelope Follower 0.22 at Sensitivity 50 % and 0.43 at 100 %",
+    "An Envelope Follower to Master Volume loop was judged from the clamps in the code (offset +-1, gain limits, soft limiter), not rendered",
+    "Macro minimum, maximum and curve have engine setters but no Ruinae parameter; the defaults 0, 1 and linear make them neutral, so nothing is reported",
+    "Global LFO internals and the LFO retrigger on arp notes",
+    "Chaos coupling (Ruinae has no parameter for it) and the Chua, Henon and Aizawa models (not selectable in Ruinae)"
+  ]
+}
