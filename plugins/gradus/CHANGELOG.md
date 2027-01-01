@@ -5,6 +5,12 @@ All notable changes to Gradus will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- **A Slide step ends the note it slides from** — The note before a Slide step never got its note-off, so it hung in the instrument behind Gradus and in the audition until the host stopped all notes. It now ends right after the new note starts, so a mono synth still glides, or right before it when the same pitch is played again. This also holds for chords, ratchets, strum and humanize.
+
 ## [1.12.2] - 2026-12-28
 
 ### Fixed

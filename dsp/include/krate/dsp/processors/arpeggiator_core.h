@@ -741,6 +741,12 @@ public:
         return heldNotes_;
     }
 
+    /// @brief Whether a Slide step sends the NoteOffs of the notes it slides from.
+    /// Off (the default): it sends only legato NoteOns, for a host synth that glides the sounding voice itself
+    /// (Ruinae). On: for a plain MIDI output (Gradus), where nothing else would ever end those notes (GRA-001).
+    /// Configuration, not state: prepare() and reset() leave it alone.
+    void setSlideReleasesPrevious(bool on) noexcept { slideReleasesPrevious_ = on; }
+
     /// @brief Set the global voicing mode.
     void setVoicingMode(VoicingMode mode) noexcept { voicingMode_ = mode; }
 
@@ -1994,6 +2000,7 @@ private:
     int accentVelocity_{30};        ///< Additive velocity boost for accented steps (0-127)
     float slideTimeMs_{60.0f};      ///< Portamento duration (0-500ms). Stored for API symmetry.
     bool tieActive_{false};         ///< True when in a tie chain. Cleared by resetLanes().
+    bool slideReleasesPrevious_{false}; ///< setSlideReleasesPrevious(); not cleared by reset() or prepare()
 
     // =========================================================================
     // Ratchet Sub-Step State (074-ratcheting, FR-011)

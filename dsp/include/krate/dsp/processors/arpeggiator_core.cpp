@@ -1130,6 +1130,25 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
                                    (nextModFlags & kStepSlide) != 0;
             bool suppressGateNoteOff = nextStepIsTie || nextStepIsSlide;
 
+            // setSlideReleasesPrevious: the notes a Slide step slides from. A pitch this step strikes again is released
+            // before the new NoteOns (after them its NoteOff would end the new note), every other one after them, so a
+            // mono synth sees an overlapping legato change (GRA-001).
+            const std::array<uint8_t, 32> slidFromNotes = currentArpNotes_;
+            const size_t slidFromCount = (isSlide && slideReleasesPrevious_) ? currentArpNoteCount_ : 0;
+            const auto releaseSlidFromNotes = [&](bool struckAgain) noexcept {
+                const auto newEnd = result.notes.begin() + static_cast<std::ptrdiff_t>(result.count);
+                for (size_t i = 0; i < slidFromCount; ++i) {
+                    const uint8_t old = slidFromNotes[i];
+                    if ((std::find(result.notes.begin(), newEnd, old) != newEnd) != struckAgain) continue;
+                    if (!releaseArpNote(old, humanizedSampleOffset, samplesProcessed, outputEvents, eventCount,
+                                        maxEvents) &&
+                        currentArpNoteCount_ < 32) {
+                        // The span cap stopped the release: keep the note tracked.
+                        currentArpNotes_[currentArpNoteCount_++] = old;
+                    }
+                }
+            };
+
             // =================================================================
             // 074-ratcheting: Ratchet subdivision (FR-007 through FR-013)
             // =================================================================
@@ -1146,6 +1165,10 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
                 // Slide handling for first sub-step (FR-019)
                 if (isSlide) {
                     cancelPendingNoteOffsForCurrentNotes();
+                    if (slideReleasesPrevious_) {
+                        currentArpNoteCount_ = 0;
+                        releaseSlidFromNotes(true);
+                    }
                 }
 
                 // Emit noteOffs for currently sounding notes (replace previous)
@@ -1188,6 +1211,7 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
                 for (size_t i = 0; i < emittedNoteOns && currentArpNoteCount_ < 32; ++i) {
                     currentArpNotes_[currentArpNoteCount_++] = result.notes[i];
                 }
+                releaseSlidFromNotes(false);
 
                 // Store ratchet state for remaining sub-steps (FR-011)
                 ratchetSubStepCounter_ = 0;
@@ -1224,7 +1248,8 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
             if (isSlide) {
                 // Slide: suppress previous noteOffs, emit legato noteOns (FR-015)
                 cancelPendingNoteOffsForCurrentNotes();
-                // Do NOT emit noteOffs for currently sounding notes
+                // Do NOT emit noteOffs for currently sounding notes (releaseSlidFromNotes does, when the plugin asks)
+                releaseSlidFromNotes(true);
 
                 if (result.count > 1) {
                     // Chord slide: emit legato noteOns for all new chord notes
@@ -1258,6 +1283,7 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
                     currentArpNotes_[0] = result.notes[0];
                     currentArpNoteCount_ = 1;
                 }
+                releaseSlidFromNotes(false);
 
                 // Schedule gate-based noteOffs for the new slide notes
                 // (unless next step is Tie or Slide)

@@ -51,6 +51,9 @@ tresult PLUGIN_API Processor::initialize(FUnknown* context)
     // Audio output: stereo (for audition sound)
     addAudioOutput(STR16("Audio Output"), SpeakerArr::kStereo);
 
+    // Gradus writes plain MIDI: a Slide step has to end the notes it slides from (GRA-001)
+    arpCore_.setSlideReleasesPrevious(true);
+
     return kResultOk;
 }
 
