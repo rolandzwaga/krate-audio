@@ -1,0 +1,96 @@
+{
+  "findings": [
+    {
+      "title": "Glass, Metal Plate and Ice turn every spectrum into almost a pure sine at the default Body Mix",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/systems/continuous_body.h",
+      "line": "751-790",
+      "problem": "The modal materials put mode 1 exactly on the played note (key tracking 1) and the other 31 modes at inharmonic ratios, each only about 0.3 to 0.5 Hz wide at the default Resonance (sigma / pi, sigma = b1 * 3.02 = 0.9 to 1.8 per second). The excitation is a line spectrum near multiples of the note, so its upper partials fall between the modes and get only their skirts, while the fundamental gets the full resonance gain; the level compensation (x99 for Glass) then lifts that one partial to the target level. Published resonators for a sustained source do not behave like this: a piano soundboard has modes that overlap by 30 to 100 % above 150 Hz (loss factor 1 to 3 %), so each string partial is passed on. Here the overlap for Metal Plate at C4 is 0.3 Hz / 453 Hz = 0.06 %. The voice and the parameter both default to Body Mix 1.0, so no dry sound covers it.",
+      "consequence": "On the default patch (Glass, Mix 100 %) the sustained sound is a sine at the note plus a residue 35 dB or more down; the choice of spectrum is nearly inaudible. Damping does nothing at all to a held note on these three materials, and Resonance changes the octave bands of Glass by about 1 dB or less between 0.7 and 0.2. Factory presets run Body Mix 0.15 to 0.85, so there the wet share has the same fault but the dry share hides part of it. Atmosphere and reverb are fed by the same signal.",
+      "evidence": "Measured on a real SeraphisVoice (48 kHz, note 261.63 Hz, atmosphere level 0, 8 to 12 s, energy per octave band relative to the total; bands <1.4 f0 / 1.4-2.8 / 2.8-5.7 / 5.7-11.3 / 11.3-22.6). SineStack dry (Mix 0): -2.2 / -7.5 / -9.0 / -14.5 / -13.4 dB. Glass: 0.0 / -45.3 / -40.9 / -46.1 / -58.0. Ice: 0.0 / -43.3 / -36.1 / -49.9 / -60.4. Metal Plate: 0.0 / -61.9 / -44.2 / -23.2 / -42.6. Same picture at 65.4 and 1046.5 Hz, and for the Bell and Glass spectra through Glass (all upper bands below -35 dB). Damping 0 against 1: Glass, Plate and Ice identical to 0.2 dB in every band. Chamber keeps the spectrum (-2.4 / -9.2 / -6.9 / -10.4 / -21.6). Defaults: seraphis_voice.h:324 `body_.setMix(1.0f);` and body_params.h `kBodyMixDefault = 1.0`.",
+      "suggested_fix": "continuous_body.h: give the modal engines the broadband transfer that overlapping modes have. In renderSub, for a slot whose engine is Engine::Modal, add a direct term to that slot's output before the crossfade sum: kModalDirectGain * mono[s] * rmsGain_ * userDrive_, with kModalDirectGain about 0.2 (input held at 0.25 RMS, so about 10 dB under the resonant level of 0.16 RMS). Ramp rmsGain_ per sample or reuse the smoothed drive, and add the term AFTER enginePeakAccum_ has read the engine, so that the excitation estimator still measures the resonator only. To make Damping act on a held note, pass the term through a one-pole low-pass whose cutoff falls with damping_ (the existing cloud map 18 kHz to 800 Hz fits). Vorago uses the same class: make it an opt-in setter that only SeraphisVoice::prepare switches on. The level is a sound choice: get a ruling from the owner. The small alternative is a lower default Body Mix (about 0.5) in seraphis_voice.h and body_params.h, which leaves Damping dead on held notes.",
+      "failing_test": "TEST_CASE \"SeraphisVoice_ModalBodyKeepsTheSpectrum\" in dsp/tests/unit/systems/seraphis_voice_test.cpp: default voice at 48 kHz, note 261.63 Hz, all slots SineStack, atmosphere level 0, mean spectrum of 8 to 12 s. For Glass, MetalPlate and Ice require that the energy above 1.4 f0 is at least -20 dB of the total (today about -39 dB for Glass and -35 dB for Ice, -23 dB for Metal Plate), and that Damping 1 against 0 lowers the energy above 5.7 f0 by at least 3 dB (today under 0.2 dB).",
+      "sources": [
+        "K. Ege, X. Boutillon, M. Rebillat, 'Vibroacoustics of the piano soundboard: (Non)linearity and modal properties in the low- and mid-frequency ranges', Journal of Sound and Vibration, 2013, arXiv 1212.2323 (read): definition of the modal overlap (half-power bandwidth over mean mode spacing), 'exceeds 30% for all frequencies above 150 Hz', and the conclusion (30 % at 150 Hz to 100 % at 1 kHz, loss factor 1 to 3 %)",
+        "J.O. Smith, Physical Audio Signal Processing, 2010, 'Modal Expansion' (read): a modal body is the source-filter transfer function from the excitation point to the listening point, a sum of second-order sections fitted to a measured response"
+      ]
+    },
+    {
+      "title": "Velocity has no effect on the body sound: 127 and 32 are equally loud at the default settings",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/systems/continuous_body.h",
+      "line": "4350-4353",
+      "problem": "SeraphisVoice multiplies velocity and the voice envelope into the excitation BEFORE the body, and the body then divides by the RMS of that excitation (target 0.25 RMS, gain 0.05 to 4, attack 50 ms, release 200 ms). Every level difference above an input of 0.0625 RMS is therefore removed, be it velocity, sustain level or a slow envelope stage. Below 0.0625 RMS the gain sits at its ceiling and the excitation estimator stops, so soft notes play with the fixed per-material starting value instead, which is wrong by a different amount for each material. In the published driven-resonator model the resonator is linear: a stronger excitation gives a proportionally stronger sound; only the gain of the resonator itself needs normalising.",
+      "consequence": "With the default patch a keyboard player hears no dynamics from velocity 127 down to about 32. Below that the level falls in a way that depends on the material, and a very soft C3 on Chamber is 3.3 dB LOUDER than a full one. With Body Mix below 1 velocity changes the tone balance (only the dry part follows) and the range shrinks. One factory preset switches Body Input AGC off, all others are affected.",
+      "evidence": "`rmsGain_ = agcEnabled_ ? std::clamp(kTargetInputRms / std::max(inputRms_, kRmsFloor), kMinRmsGain, kMaxRmsGain) : 1.0f;` and seraphis_voice.h:1091 `const float g = velocity_ * mse_.process();`. Measured on SeraphisVoice (48 kHz, C4, RMS of 8 to 12 s, velocity 1.00 / 0.79 / 0.50 / 0.25 / 0.10): input -11.8 / -13.9 / -17.8 / -23.8 / -31.8 dB; output Glass -23.9 / -23.9 / -23.8 / -23.7 / -32.6, Strings -24.7 / -24.7 / -24.7 / -24.7 / -28.1, Chamber -25.1 / -25.1 / -25.1 / -25.1 / -30.8. Chamber at C3: -18.5 dB at velocity 1.00 and -15.2 dB at 0.10. At Body Mix 0.55 Strings at C4 covers only 12.6 dB between 1.00 and 0.10 instead of 20.",
+      "suggested_fix": "Tell the body how loud the note is meant to be. Add ContinuousBody::setExcitationLevel(float g) (default 1, clamped to [1e-3, 1], smoothed 20 ms) and use the level-free input in both places that compute the gain (controlStep at 4350 and recoverControlState at 4675): rmsGain_ = clamp(kTargetInputRms * g / max(inputRms_, kRmsFloor), kMinRmsGain, kMaxRmsGain). Since the input already carries g, inputRms_ / g is the level of the full-velocity note, the gain no longer depends on velocity, the output follows it and the estimator keeps running for soft notes. SeraphisVoice::noteOn calls it with velocity_; renderOneChunk stays as it is. Vorago never calls the setter and is unchanged. Whether the sustain level should also be heard (pass velocity times the sustain level) is a question for the owner.",
+      "failing_test": "TEST_CASE \"SeraphisVoice_VelocityReachesTheBodyOutput\" in dsp/tests/unit/systems/seraphis_voice_test.cpp: default voice, note 261.63 Hz, atmosphere level 0, for each of the five materials the RMS of 8 to 12 s at velocity 1.0, 0.5, 0.25 and 0.1; require a level within 1.5 dB of 20*log10(velocity) relative to velocity 1.0 (today 0 dB at 0.5 and 0.25).",
+      "sources": [
+        "S. Conan, M. Aramaki, R. Kronland-Martinet, S. Ystad, 'Intuitive Control of Rolling Sound Synthesis', Springer LNCS, 2013, HAL hal-00877743 (read in extracts): source-resonator model in which the excitation, a series of impacts, drives modal resonators",
+        "J.O. Smith, Physical Audio Signal Processing, 2010, 'Modal Expansion' (read): a modal body is a linear transfer function, each mode with a frequency, a bandwidth and a gain, driven by the excitation"
+      ]
+    },
+    {
+      "title": "Chamber rings flat of the played note, 10 to 33 cents at the default and up to 2.6 semitones with Damping up",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/systems/continuous_body.h",
+      "line": "3130-3143",
+      "problem": "Each comb of Chamber has a one-pole low-pass in its loop, and that filter delays the signal by about d / (1 - d) samples at low frequencies: 1.05 samples at the default Damping 0.25 (d = 0.51) and up to 19 samples at Damping 1 (d = 0.95). The comb delay is set to 1 / f without subtracting it. Karplus-Strong tuning must include the delay of every filter in the loop; the Strings material does this in its retune().",
+      "consequence": "The resonances of Chamber lie below the partials that drive them, more so for high notes, and the Damping knob also detunes the body. At 880 Hz and Resonance 1 the steady level of a sine on the note falls from -27.4 dB (Damping 0) to -38.2 dB (Damping 0.25), and the ring after note-off is audibly flat.",
+      "evidence": "`comb_.setFundamental(f0);` followed by `comb_.setCombDamping(n, dampEff);`; comb_filter.h: `const float damped = (1.0f - damping_) * delayed + damping_ * dampingState_;`. Measured ring frequency after a sine on the note stops (48 kHz, Resonance 1): Damping 0.25: -5 cents at 130.8 Hz, -10 at 261.6, -20 at 523.3, -33 at 880. Damping 1: -85, -156 and -261 cents at 130.8, 261.6 and 523.3 Hz. Predicted for C4 at the default: 1.05 / 183.5 samples = -9.9 cents.",
+      "suggested_fix": "continuous_body.h, configureNonModalSlot and applyNonModalRetune: compute the delay per comb as before (combTauSec), subtract the phase delay of the one-pole at the comb frequency, D = atan(d * sin(w) / (1 - d * cos(w))) / w samples with w = 2*pi*f/fs, and push it with comb_.setCombDelay(n, ms) (this selects Custom tuning, so drop the setTuningMode / setFundamental / setSpread calls). Keep the delay at 1 sample or more. Keep combTauSec, the real loop time, as the input of the feedback solve. Recompute when dampEff changes; the existing dirty gate already covers it.",
+      "failing_test": "TEST_CASE \"ContinuousBody_ChamberRingsAtTheNote\" in dsp/tests/unit/systems/continuous_body_test.cpp: Chamber, Resonance 1, cloud mix 0, a sine at the note for 3 s, then silence; the peak of the spectrum 20 to 320 ms after the stop must be within 3 cents of the note at 130.8, 261.6 and 523.3 Hz for Damping 0, 0.25 and 0.5 (today up to -20 cents and more).",
+      "sources": [
+        "J.O. Smith, Physical Audio Signal Processing, 2010, 'The Extended Karplus-Strong Algorithm' (read): the loop has a string-damping filter H_d and a separate string-tuning allpass H_eta, so that the whole loop delay equals the period N",
+        "D.A. Jaffe, J.O. Smith, 'Extensions of the Karplus-Strong Plucked-String Algorithm', Computer Music Journal 7(2), 1983 (not opened; cited by the page above)"
+      ]
+    },
+    {
+      "title": "The Metal Plate mode table is not the free circular plate it names, and its upper 24 modes are evenly spaced",
+      "severity": "low",
+      "file": "dsp/include/krate/dsp/systems/continuous_body.h",
+      "line": "773-782",
+      "problem": "The eight 'published' ratios miss the modes at 3.90, 6.28 and 7.32 and hold one at 5.98 that a free plate does not have, and the tail repeats one fixed step of 1.7309.",
+      "consequence": "The plate has 32 instead of 43 modes in its range and no close pairs, which are what make metal sound rough; it is masked today because the upper modes are hardly excited.",
+      "evidence": "Solving the free-edge Kirchhoff plate (Poisson ratio 0.33) gives 1, 1.723, 2.327, 3.898, 4.091, 6.283, 6.698, 7.318, 8.896, 10.057, 11.376; the code has 1, 1.73, 2.328, 4.061, 5.98, 6.71, 9.011, 11.2.",
+      "suggested_fix": "Replace kPlateRatios by the first 32 computed free-plate ratios in continuous_body.h (WoodenHull in Vorago shares the table).",
+      "failing_test": "",
+      "sources": [
+        "A.W. Leissa, Vibration of Plates, NASA SP-160, 1969, free circular plate (not opened; taken from the source list of specs/membrum-audit/report.md; the roots were computed here from the free-edge equations)",
+        "M. Aramaki and others, 'Controlling the Perceived Material in an Impact Sound Synthesizer', IEEE TASLP 19(2), 2011, section IV-A (read): roughness separates metal from glass"
+      ]
+    },
+    {
+      "title": "Glass is damped like metal at the default Resonance",
+      "severity": "low",
+      "file": "dsp/include/krate/dsp/systems/continuous_body.h",
+      "line": "904-915",
+      "problem": "Low-frequency damping of Glass is only 1.7 times that of Metal Plate, against 6.7 times between the published reference sounds.",
+      "consequence": "The ring after note-off is in the range that listeners call metal; only the sparser mode table tells the two materials apart.",
+      "evidence": "b1 0.50 against 0.30, both times 3.02 at Resonance 0.7: 1.51 and 0.91 per second, so the published alpha_G is 0.41 for Glass, where the reference has 2.5 for glass and 0.6 for metal; measured decay (T60) at C4 4.5 s against 7.7 s.",
+      "suggested_fix": "Raise b1 of kMaterialProfiles[Glass] in continuous_body.h towards 1.0 to 1.5, if the owner wants drinking glass rather than a singing wine glass.",
+      "failing_test": "",
+      "sources": [
+        "M. Aramaki, M. Besson, R. Kronland-Martinet, S. Ystad, 'Controlling the Perceived Material in an Impact Sound Synthesizer', IEEE TASLP 19(2), 2011, eq. 4, Table II and Fig. 7 (read); the paper adds that real glass covers a wide range of damping"
+      ]
+    }
+  ],
+  "covered": [
+    "dsp/include/krate/dsp/systems/continuous_body.h",
+    "dsp/include/krate/dsp/processors/modal_resonator_bank.h",
+    "dsp/include/krate/dsp/processors/waveguide_string.h",
+    "dsp/include/krate/dsp/systems/timevar_comb_bank.h",
+    "dsp/include/krate/dsp/primitives/comb_filter.h",
+    "dsp/include/krate/dsp/systems/seraphis_voice.h",
+    "plugins/seraphis/src/parameters/body_params.h",
+    "tools/seraphis_preset_defs.h"
+  ],
+  "not_checked": [
+    "Bell and wine-glass mode ratios (kGlassRatios) against a measured table: no primary source opened",
+    "Room mode density against a plate for Chamber: six combs are a documented simplification; Kuttruff, Room Acoustics, was not opened",
+    "Waveguide dispersion and the loss filter of Strings in depth: only ring pitch (within 5 cents) and decay time were measured; the Membrum audit covers the filter design",
+    "The diffusion cloud after the resonators: only its feedback and loop-time formulas were read, nothing was measured",
+    "Jaffe and Smith 1983 and Leissa 1969 were not opened; both are cited second-hand",
+    "The measurements used a single voice and the body alone, not the whole plugin with reverb and limiter"
+  ]
+}

@@ -1,0 +1,111 @@
+{
+  "findings": [
+    {
+      "title": "With Aether Freeze stored as on, the reverb freezes before the first note: Vast and Event Horizon play with an empty reverb",
+      "severity": "high",
+      "file": "plugins/seraphis/src/engine/seraphis_engine_config.h",
+      "line": "138",
+      "problem": "applyAetherParams() passes the stored Freeze flag straight to AetherReverb::setFreeze(). The freeze latches in 50 ms and from then on the reverb takes no input (aether_reverb.h:4804-4805 multiplies the injection by 1 - freezeRamp). A preset or project loaded with Freeze on is therefore frozen while the delay lines are empty, and every later note reaches only the dry path. The same pattern silences the two other freezes: the Spectral Freeze of Signal Lost (processor.cpp:2407-2414 counts samples, not signal) and the Atmos Freeze of Ghost Choir (seraphis_engine.h:1190-1203 captures the silent start of the attack). Those two have their own briefs; the cause they share is that a freeze restored at load does not wait for sound.",
+      "consequence": "Cinematic/Vast ('Frozen Aether at full width', Mix 90 %) and Cinematic/Event Horizon ('Aether frozen at maximum size - the note never lands', Mix 80 %) have no reverb and no held tail, and are the two quietest or near-quietest presets of the bank. Every project saved with Aether Freeze on comes back without its reverb.",
+      "evidence": "Code: 'reverb.setFreeze(p.freeze.load(kRelaxed));' and 'const float injectL = unfreeze * inputInjectionGain_ * diffScratchL_[k];'. Measured (audit_audibility D_freeze): Vast holds at -38 dB as shipped against -32 to -36 dB with Freeze off, and has no tail; Event Horizon is 2 to 3 dB quieter with no reverb bloom, while Freeze pressed at 4 s holds a tail at -44 dB. Against the bank median Vast is -13.1 dB and Event Horizon -10.3 dB. Related rows: Signal Lost renders identically with the delay removed (0.00 dB); Ghost Choir differs by 1.4 dB from a render without atmosphere, 10.8 dB when Freeze is pressed at 4 s.",
+      "suggested_fix": "Gate the flag in the Processor, as step 7 of pushEffectsParams() does for the spectral freeze, but on signal. (1) Remove the setFreeze line from applyAetherParams() in seraphis_engine_config.h. (2) processor.h: add 'bool aetherFreezeEffective_ = false;', 'bool aetherFreezeWaits_ = false;', and counters in engine cells. (3) processor.cpp: once per 64-sample engine cell, on the absolute grid so that block size does not matter, take the peak of the bus that enters the reverb. When the Freeze flag is on and not yet effective: if the reverb has been fed above 1e-3 (-60 dBFS) for at least 2 s in total since the last reset or prepare, call reverb_->setFreeze(true) at once, so that a button pressed during a note acts as today; otherwise keep the reverb running and call setFreeze(true) when the fed time reaches 2 s. When the flag is off, call setFreeze(false) at once and clear the waiting state. (4) Clear the fed-time counter in setupProcessing() and setActive(false). Regenerate nothing: the presets keep Freeze on.",
+      "failing_test": "TEST_CASE(\"Seraphis_StoredAetherFreezeHoldsTheFirstNote\", \"[seraphis][effects]\") in plugins/seraphis/tests/integration/effects_chain_test.cpp: load Cinematic/Vast.vstpreset through Processor::setState, 1 s without notes, hold note 57 for 12 s, release, render 20 s more. Assert that the RMS of the pre-output tap in seconds 12 to 14 after the release is above -60 dBFS and within 2 dB of its RMS in seconds 16 to 18. Today the tail is silent once the 5 s envelope release has ended. Repeat for Event Horizon."
+    },
+    {
+      "title": "FX Saturation and Soft Limit do nothing audible at any setting: the tape stage runs at 0 dB drive",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/systems/seraphis_engine.h",
+      "line": "253",
+      "problem": "prepare() fixes the drive of both TapeSaturators at kOutputDriveDb = 0 dB, and setOutputSaturation() changes only the blend between the straight signal and tanh(x). At the levels the plugin really delivers (single notes -38 to -18 dBFS K level, triads 50 ms RMS at most -11.2 dBFS) tanh(x) is almost x, so blending it in changes nothing. Soft Limit (ID 2) only switches that amount to 0, so it is equally silent.",
+      "consequence": "Two visible controls are dead in normal use. Four factory presets are built and described around saturation (Warm Static 50 %, Tectonic 70 %, Rust Bloom 65 %, Signal Lost 60 %) and sound the same without it.",
+      "evidence": "Code: 'static constexpr float kOutputDriveDb = 0.0f;' with 'satL_.setDrive(kOutputDriveDb);'. Measured with a six-note chord and Master Gain at maximum: Saturation 0 to 100 % changes the fine spectrum by 0.11 dB at most (seed-to-seed 3.57 dB), level 0.00 dB. Setting Saturation back to default in the four presets changes 0.01 to 0.05 dB. Own check of TapeSaturator alone at 48 kHz, 220 Hz sine, drive 0 dB, saturation 100 %: amplitude 0.1 gives -0.025 dB and 0.08 % THD, 0.5 gives -0.52 dB and 2.0 %. With 12 dB drive the same amplitude 0.1 gives 1.3 % and 0.5 gives 17 %.",
+      "suggested_fix": "Let the amount raise the drive, with the gain made up after the tape stage, as VoragoEngine::setOutputDriveDb() and its processOutputStage() already do (vorago_engine.h:1242-1264: +d dB into the saturators, -d dB after them through a 5 ms per-sample makeup smoother, skipped at 0). In seraphis_engine.h add the same makeup smoother and apply it in processOutputStage() between the saturators and the limiter. In setOutputSaturation(amount) also set driveDb = 18 * max(0, (amount - kOutputSaturation) / (1 - kOutputSaturation)), so 0 to 15 % (the default) stays at 0 dB and default renders stay bit-equal. Re-measure the level of the four presets afterwards.",
+      "failing_test": "TEST_CASE(\"SeraphisEngine_OutputSaturationIsAudibleAtPlayingLevel\") in dsp/tests/unit/systems/seraphis_engine_test.cpp: prepared engine at 48 kHz, 1 s of a 220 Hz sine of amplitude 0.1 on both channels through processOutputStage() with setOutputSaturation(1). Assert that the THD of the last 0.5 s is at least 1 % (today 0.08 %) and that the level is within 3 dB of a render with saturation 0. Second arm: with the default 0.15 the output stays bit-equal to a reference stage with drive 0 dB."
+    },
+    {
+      "title": "The Entropy macro has no audible effect over its whole travel",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/systems/seraphis_macro_matrix.h",
+      "line": "449-465",
+      "problem": "All four Entropy rows land on targets that change next to nothing. MorphEntropy stops at 0.50, before the ratio-scatter and death stages of EntropyProcessor begin to act. The comment says that 'Entropy's audible width is carried by the two drift rows below', but cloud drift at its full 50 cents moves the first 8 partials by only about 1 to 1.7 cents RMS (see the Cloud Drift finding), Atmos Drift acts on a layer that lies under the voice, and Wander Depth at 0.50 is inaudible even at 1.0. The row was capped to keep a spectral-flatness rank correlation monotone, and that test measures flatness from 0.000198 to 0.000270, far below anything audible.",
+      "consequence": "One of the five headline macros does nothing a player can hear. Textures/Rust Bloom stores it at 50 % without result.",
+      "evidence": "Code: '.target = SeraphisMacroTarget::MorphEntropy, .base = 0.20f, .amount = 0.30f'. Measured from 0 to 100 % on the default patch, Bell Garden, Continuum and Orbit Study: the largest change of any feature is 0.8, 0.4, 0.5 and 0.6 of the audibility threshold (the spread between seeds); band distance per quarter 0.3 to 0.8 dB. The finer 1/24-octave check gives 1.41 dB against 1.75 dB between seeds.",
+      "suggested_fix": "seraphis_macro_matrix.h, kRows: raise the MorphEntropy amount from 0.30 to 0.65, so that the macro reaches 0.85, the end of the ratio-scatter stage, and add one Voice row Entropy -> CloudMutation with base 0.25 and amount +0.75 (kNumRows + 1). Fix the Cloud Drift scaling first, because the CloudDriftDepthCents row depends on it. Rewrite the comment above the row. The Entropy trend in dsp/tests/unit/systems/seraphis_macro_test.cpp (sweepEntropy) must then use a measure that keeps rising when scatter starts: the partial-frequency variance that the test already computes (series.freqVariance) becomes the primary, and the flatness clause is dropped. That changes a test criterion and needs the user's ruling.",
+      "failing_test": "TEST_CASE(\"Seraphis_EntropyMacroIsAudible\", \"[seraphis][macro]\") in plugins/seraphis/tests/integration/macro_wiring_test.cpp: default patch, one seed, note 57 held for 14 s, renders with the Entropy macro at 0 and at 1. Over 1 s windows from 3 to 14 s take the mean RMS difference of 24 logarithmic bands between 20 Hz and 20 kHz (floor 50 dB under the loudest band of the window). Assert at least 3 dB (today at most 2.4 dB: 0.8 of the 2.98 dB threshold)."
+    },
+    {
+      "title": "Cloud Drift Depth reads up to 50 cents but moves the audible partials by 1 to 2 cents; Drift Smoothness and Mutation stay inaudible too",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/systems/harmonic_cloud.h",
+      "line": "1238-1242",
+      "problem": "Two things shrink the drift. Each partial gets depth * (n / 64) * u with u between 0.5 and 1, and the 64 is fixed, so partials 1 to 8 get at most 1/64 to 8/64 of the knob; at the default Richness only 12 partials sound at all. In addition every walk starts at exactly 0 when the cloud is reset (resetDriftLanes(), line 2058) and, at the default smoothness, has a time constant of 15 s, so a voice needs many seconds to reach even that. The mutation bank has the same cold start with a fixed 15 s time constant.",
+      "consequence": "Turning Drift Depth from 0 to 100 % is not heard, Drift Smoothness then has nothing to act on, and Mutation is hard to hear within a normal note. The Entropy macro relies on this row, and the four presets that store Drift (Paper Sky 12 cents, Slow Weather 15, Undertow 20, Aeolian Voices 30) get well under 1 cent on their low partials.",
+      "evidence": "Code: 'driftAmount_[i] = std::pow(indexTerm, kDriftIndexExponent) * u;' with kDriftIndexExponent = 1. Plugin read-back at 100 %: 0.65 cents RMS, 4.14 cents peak over the first 32 partials (diluted, as only 12 are active). Own run of HarmonicCloud at Richness 1, depth 50 cents, 4 seeds: partials 1 to 8 0.63 to 0.80 cents RMS in the first 4 s, 0.86 to 1.35 up to 16 s, 1.09 to 1.68 after a minute; mutation lane RMS 0.22 to 0.24 in the first 4 s against 0.45 to 0.51 settled. Sweeps 0 to 100 %, dry cloud: Drift Depth 0.62 dB, Drift Smoothness 0.81 dB, Mutation 1.27 dB band change, all under the threshold of 1.86 dB.",
+      "suggested_fix": "harmonic_cloud.h: lower kDriftIndexExponent from 1.0 to 0.35, which gives partial 1 a share of 0.23 and partial 8 a share of 0.48 and keeps the bound driftAmount_ <= 1, so 50 cents stays the true maximum. In reset(), after the lanes are cleared, start each lane from its settled distribution: walk = kDriftInternalStd * (three nextFloat() draws of its own stream summed), smoothTgt and smoothCur set to the clamped walk; the voice is silent there, so nothing steps. HarmonicCloud_DriftLaneMatchesBrownianDrift compares with a BrownianDrift that starts at 0 and needs the same start. It changes the sound of every patch with Drift or Mutation above 0, so it needs the user's ear.",
+      "failing_test": "TEST_CASE(\"HarmonicCloud_DriftDepthReachesTheLowPartials\") in dsp/tests/unit/systems/harmonic_cloud_test.cpp: depth 50 cents, smoothness 0.5, Richness 0.6, 8 seeds, 0 to 8 s after noteOn(). Assert that the RMS of getPartialDriftDetune() in cents over partials 1 to 8 is at least 5 (today about 1) and that no value exceeds 50."
+    },
+    {
+      "title": "Factory presets differ by up to 20 dB in loudness: Distant Choir, Iron Lung, Approach Vector and Struck Ice are far too quiet, Warm Static far too loud",
+      "severity": "medium",
+      "file": "tools/seraphis_preset_defs.h",
+      "line": "479-500",
+      "problem": "Only one of the 42 presets sets Master Gain (line 1042). The others keep the default although their settings change the level strongly: a high Aether Mix (Distant Choir 75 % plus Dream 60 %) lowers it because the wet signal is about 14 dB under the dry one, Body Input AGC off (Iron Lung) takes away the make-up gain, and Resonator Bypass (Warm Static) leaves the cloud at full level. No test compares the levels of the presets.",
+      "consequence": "Stepping through the browser jumps by 17 dB between Distant Choir and Warm Static in the same Pads category. A listener sets the volume for one and is startled or hears next to nothing at the next.",
+      "evidence": "K level against the bank median, one note / triad: Vast -13.1 / -12.5, Distant Choir -10.5 / -10.1, Event Horizon -10.3 / -10.3, Iron Lung -8.1 / -7.5, Approach Vector -7.7 / -7.6, Struck Ice -6.5 dB (one note), Warm Static +6.5 / +7.9 dB. Bank range -37.9 to -18.2 dB for one note.",
+      "suggested_fix": "After the Aether Freeze, Saturation and body level findings are fixed, measure again and set kMasterGainId in tools/seraphis_preset_defs.h for each preset more than 4 dB from the median (normalized value = linear gain / 2, at most +6 dB). Where +6 dB is not enough (Distant Choir), lower its Aether Mix or raise its dry level as well. Then run the preset generator.",
+      "failing_test": "TEST_CASE(\"Seraphis_PresetSweep_LoudnessWithinBand\", \"[seraphis][preset][sweep]\") in plugins/seraphis/tests/integration/preset_render_sweep_test.cpp: K-weighted level of note 57 held 12 s over the sustain windows for every preset; assert that each lies within 6 dB of the bank median (today seven do not)."
+    },
+    {
+      "title": "Wander Depth and Wander Rate are inaudible, also in Wander Lamp, the preset named after them",
+      "severity": "medium",
+      "file": "plugins/seraphis/src/processor/processor.cpp",
+      "line": "2996-3006",
+      "problem": "Wander only scales the side signal by 1 + depth * walk * 0.5. The walk has a standard deviation of 0.5 and starts at 0, so at full depth the side moves by about 25 %, some 2 dB. The side is small to begin with (left/right correlation 0.80 on the default patch), so the image hardly changes. At the slower half of the Rate range the walk also needs 15 to 30 s to leave 0.",
+      "consequence": "Two knobs without a result. Motion/Wander Lamp ('a wandering image') and Motion/Spiral Arms sound the same with the wander stage off, and the Entropy macro's wander row is lost too.",
+      "evidence": "Code: 'fxWidthBase_ + depthW * driftW * kWanderWidthSpanPercent' with kWanderWidthSpanPercent = 50. Rate swept over its range at Depth 100 %, 16 s: balance 0.52 dB, correlation 0.07, fine spectrum 0.26 dB, each under its threshold (1 dB, 0.15, 1.5 dB) and under the seed spread. Wander section removed: Wander Lamp 0.18 dB band and 0.03 correlation, Spiral Arms 1.48 dB and 0.07. The Depth sweep alone proves less, because the probe ran it at the slowest rate.",
+      "suggested_fix": "processor.h: raise kWanderWidthSpanPercent from 50 to 150; the existing clamp to MidSideProcessor::kMinWidth / kMaxWidth still bounds the width, and at depth 1 it then typically covers 25 to 175 %. Limit the lower end to 20 % so that it never becomes mono. Re-check the monotone side-level test of the Entropy macro in effects_chain_test.cpp and the mono loss.",
+      "failing_test": "TEST_CASE(\"Seraphis_WanderMovesTheImage\", \"[seraphis][effects]\") in plugins/seraphis/tests/integration/effects_chain_test.cpp: default patch, triad held 40 s, Wander Depth 1 and Rate 0, same render with Depth 0. Assert that the side/mid level ratio in 0.5 s windows, taken relative to the render without wander, spans at least 8 dB."
+    },
+    {
+      "title": "Aether Mod Depth, Mod Smoothness and Dimensionality change nothing audible on a held note",
+      "severity": "low",
+      "file": "dsp/include/krate/dsp/effects/aether_reverb.h",
+      "line": "1529",
+      "problem": "The excursion is 0.5 % of the line length, on half of the lines, and the default walk needs about 18 s to develop.",
+      "consequence": "Three reverb knobs appear dead on a sustained pad.",
+      "evidence": "kModExcursionFraction = 0.005f; full sweeps at Mix 70 %: fine spectrum 0.28, 0.32 and 0.71 dB against a seed spread of about 1.6 dB.",
+      "suggested_fix": "Raise kModExcursionFraction for Seraphis to about 0.02 by ear, once the 64-sample delay-length steps are fixed.",
+      "failing_test": ""
+    }
+  ],
+  "covered": [
+    "specs/seraphis-audit/probes/audit_accuracy-results.txt (all flagged rows; B2 and D2 only for flags)",
+    "specs/seraphis-audit/probes/audit_audibility-results.txt (flagged rows, macros, C_fine, D rows)",
+    "specs/seraphis-audit/probes/audit_accuracy.cpp.txt (click meter, neutral patch, steal and velocity cases)",
+    "specs/seraphis-audit/probes/audit_audibility.cpp.txt (drift read-back)",
+    "specs/seraphis-audit/probes/audit_audibility.js.txt (sweep contexts, macro cases)",
+    "dsp/include/krate/dsp/systems/seraphis_macro_matrix.h (kRows)",
+    "dsp/include/krate/dsp/systems/harmonic_cloud.h (drift and mutation)",
+    "dsp/include/krate/dsp/systems/seraphis_engine.h (output stage, atmosphere freeze)",
+    "dsp/include/krate/dsp/systems/vorago_engine.h (setOutputDriveDb)",
+    "dsp/include/krate/dsp/processors/tape_saturator.h (simple model)",
+    "dsp/include/krate/dsp/processors/brownian_drift.h",
+    "dsp/include/krate/dsp/effects/aether_reverb.h (freeze, geometry modulation)",
+    "plugins/seraphis/src/processor/processor.cpp (push functions, send, wander, synced travel)",
+    "plugins/seraphis/src/engine/seraphis_engine_config.h (applyAetherParams)",
+    "tools/seraphis_preset_defs.h (the presets named in the findings)"
+  ],
+  "not_checked": [
+    "Flagged groups whose cause is already a finding in another hunt file and is not repeated here. The cause was taken from that file, not traced again. Body (body.json): level hole after the onset, swell 6.8 to 13.1 dB beyond the envelope in B1 and -26 to -46 dB within 2 s in D_agc; material switch in B3, dips to 16.0 dB and overshoot to 11.5 dB; velocity in E4, 10.5 dB of range missing with the Input AGC on.",
+    "Same, atmosphere (atmosphere.json, lit-atmosphere.json): level rise of 20.6 dB over Density and 23.7 dB over Grain Length without spreads (C1, C2); Blur -6.1 dB (C3); frozen layer 7.2 to 7.4 dB louder and +20.8 / -25.4 cents off (C4); Position dead above its first quarter.",
+    "Same, reverb (aether.json, lit-aether.json): low-band decay short by 48 % at 4 s and 74 % at 15 s, size 0.1 (D1), which the DC blocker explains to within 27 %; Mix law 12 to 14 dB (D3); shimmer inert in Angelic Drift.",
+    "Same, other files: synced journey never shorter than 1 s (A6, morph-entropy.json); notes above 107 sound at 4000 Hz (A1, cloud.json); stolen voice ends in a 1 ms ramp, click ratio 11.4 at polyphony 1 with the default patch (E3, voices-engine.json); presets that never leave their first spectrum (morph-entropy.json).",
+    "No finding for E2 (every echo 31 ms late at 48 kHz, also in tempo sync): the lateness is a recorded decision, ruling R14 (c) 'kept, not subtracted', processor.cpp:772-777. The user may want to revisit it for synced echoes.",
+    "No finding for the 'same note again' clicks at -9.3 ms in E3 on the neutral patch: the time is that of the note-off 32 ms earlier plus the chain latency, and that patch sets the release to its minimum, so the test signal causes it.",
+    "No finding for A3 partial levels (random start phase, up to 2.9 dB, documented and inaudible) and the H level row.",
+    "A_resonance rows: not judged. The meter compares a band with the median of two neighbours on each side, so a single strong partial or the upper edge of a spectrum also triggers it; needs listening. Glass Carillon (52 % of its energy above 6 kHz) was taken as the author's choice.",
+    "Macro rows not traced to a cause: Dream raises the default patch by 8.7 dB, Gravity spans 7.8 dB on Continuum and is weak above 0.5 on the default patch, Bloom is weak above 0.5 on Continuum and spans 9.6 dB on Orbit Study.",
+    "Sweeps with little effect not traced: Cloud Env Offset Spread, Atmos Pan Spread, Atmos Jitter, Aether Damping (the test note has little treble), Env Stage 1 (masked by the body's gain control), Delay Tilt and Width.",
+    "The suggested values were not rendered in the plugin; only HarmonicCloud and TapeSaturator were run alone to check the causes."
+  ]
+}

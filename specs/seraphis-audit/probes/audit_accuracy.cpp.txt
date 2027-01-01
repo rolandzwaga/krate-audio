@@ -1,0 +1,1426 @@
+// Accuracy probe of the Seraphis audit: is the sound what the settings and the theory say?
+// Measures levels, frequencies and counts only. Rows go to CSV, summaries to <case>.txt (AUDIT_OUT).
+#include "seraphis_test_fixture.h"
+
+#include "parameters/dropdown_mappings.h"
+#include "plugin_ids.h"
+
+#include <krate/dsp/core/midi_utils.h>
+#include <krate/dsp/processors/tape_saturator.h>
+
+#include <test_helpers/k_weighting.h>
+#include <test_helpers/reverb_metrics.h>
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <algorithm>
+#include <cmath>
+#include <complex>
+#include <cstdio>
+#include <cstdlib>
+#include <numbers>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace {
+using namespace Seraphis;
+using SeraphisTest::ProcessorFixture;
+using Steinberg::Vst::ParamID;
+using Vec = std::vector<float>;
+using Cx = std::complex<double>;
+using Patch = std::vector<std::pair<ParamID, double>>;
+
+constexpr double kFs = 48000.0;
+constexpr double kTau = 2.0 * std::numbers::pi;
+constexpr int kBlock = 512;
+
+// ---------------------------------------------------------------- report
+struct Report {
+    std::FILE* csv = nullptr;
+    std::FILE* txt = nullptr;
+    std::string name;
+    explicit Report(const std::string& n) : name(n) {
+        const char* dir = std::getenv("AUDIT_OUT");
+        const std::string base = std::string(dir != nullptr ? dir : ".") + "/audit_accuracy-" + n;
+        csv = std::fopen((base + ".csv").c_str(), "w");
+        txt = std::fopen((base + ".txt").c_str(), "w");
+        REQUIRE(csv != nullptr);
+        REQUIRE(txt != nullptr);
+        std::fprintf(csv, "case,setup,metric,value,bad_bar,verdict\n");
+    }
+    ~Report() {
+        std::fclose(csv);
+        std::fclose(txt);
+    }
+    Report(const Report&) = delete;
+    Report& operator=(const Report&) = delete;
+    /// limit <= 0: no bar. Verdict on |value|. summary: also a line in the results file.
+    void add(const std::string& setup, const std::string& metric, double v, double limit = 0.0,
+             bool summary = false, const char* suspect = "") {
+        const double a = std::fabs(v);
+        const char* verdict = limit <= 0.0 ? "ok" : a > limit ? "bad" : a > 0.5 * limit ? "suspicious" : "ok";
+        std::fprintf(csv, "%s,%s,%s,%.5g,%.5g,%s\n", name.c_str(), setup.c_str(), metric.c_str(), v, limit, verdict);
+        const bool flagged = verdict[0] != 'o';
+        if (summary || flagged) {
+            char bar[32];
+            std::snprintf(bar, sizeof bar, limit > 0.0 ? "%.4g" : "none", limit);
+            std::fprintf(txt, "%s | %s | %s = %.5g | %s | %s%s%s\n", name.c_str(), setup.c_str(), metric.c_str(), v,
+                         bar, verdict, flagged ? " | " : "", flagged ? suspect : "");
+        }
+        std::fflush(csv);
+        std::fflush(txt);
+    }
+};
+std::string S(const char* f, double a = 0, double b = 0, double c = 0) {
+    char t[160];
+    std::snprintf(t, sizeof t, f, a, b, c);
+    return t;
+}
+
+// ---------------------------------------------------------------- parameters
+double lin(double v, double lo, double hi) { return (v - lo) / (hi - lo); }
+double logn(double v, double lo, double hi) { return std::log(v / lo) / std::log(hi / lo); }
+double stateN(int s) { return s / 9.0; }
+double decayN(double s) { return logn(s, 0.5, 60.0); }
+
+Patch neutral() {
+    return {{kMacroDreamId, 0}, {kMacroBloomId, 0}, {kMacroDissolveId, 0}, {kMacroGravityId, 0.5}, {kMacroEntropyId, 0},
+            {kCloudRichnessId, 0.6}, {kCloudInharmonicityId, 0}, {kCloudTiltId, 0.5}, {kCloudMutationId, 0},
+            {kCloudGravityId, 0.5}, {kCloudDriftDepthId, 0}, {kCloudStereoSpreadId, 0}, {kCloudAttackId, 0},
+            {kCloudDecayId, 0}, {kCloudEnvOffsetSpreadId, 0}, {kMorphEntropyId, 0}, {kMorphBloomId, 0},
+            {kMorphPositionId, 0}, {kMorphTravelModeId, 0}, {kMorphTravelRateId, 1}, {kMorphSyncId, 0},
+            {kMorphStateCountId, 0}, {kMorphState0Id, 0}, {kMorphState1Id, 0}, {kMorphState2Id, 0}, {kMorphState3Id, 0},
+            {kLifeSpatialDepthId, 0}, {kLifeSpatialCouplingId, 0}, {kLifeSpatialGrowthId, 0.5}, {kLifeVoiceWidthId, 0.5},
+            {kEnvModeId, 0}, {kEnvStage0MsId, 0}, {kEnvStage1MsId, 0}, {kEnvReleaseMsId, 0}, {kBodyMixId, 0},
+            {kBodyCloudMixId, 0}, {kAtmosLevelId, 0}, {kAetherMixId, 0}, {kAetherModDepthId, 0},
+            {kAetherSizeBreathDepthId, 0}, {kAetherTideDepthId, 0}, {kFxSaturationId, 0}, {kFxDelayMixId, 0},
+            {kFxWanderDepthId, 0}, {kFxAzimuthDepthId, 0}};
+}
+Patch with(Patch p, const Patch& o) {
+    p.insert(p.end(), o.begin(), o.end());  // later queues win
+    return p;
+}
+
+// ---------------------------------------------------------------- render
+struct Render {
+    ProcessorFixture fx;
+    Vec l, r;    // the tap before tape and limiter (linear)
+    Vec ol, orr;  // the plugin output
+    explicit Render(const Patch& p, double preRoll = 1.0) {
+        REQUIRE(fx.prepare(kFs, kBlock) == Steinberg::kResultOk);
+        fx.setTempo(120.0, 4, 4, true, true);
+        set(p);
+        run(preRoll);
+        clear();
+    }
+    void set(const Patch& p) {
+        // one queue per ID: the last value wins
+        for (std::size_t i = 0; i < p.size(); ++i) {
+            bool later = false;
+            for (std::size_t j = i + 1; j < p.size(); ++j) later = later || p[j].first == p[i].first;
+            if (!later) fx.setParam(p[i].first, std::clamp(p[i].second, 0.0, 1.0));
+        }
+    }
+    void on(int n, float v = 1.0f) { fx.pushEvent(Steinberg::Vst::Event::kNoteOnEvent, static_cast<Steinberg::int16>(n), v); }
+    void off(int n) { fx.pushEvent(Steinberg::Vst::Event::kNoteOffEvent, static_cast<Steinberg::int16>(n), 0.0f); }
+    void run(double sec) {
+        const auto blocks = static_cast<std::size_t>(std::llround(sec * kFs / kBlock));
+        for (std::size_t b = 0; b < blocks; ++b) {
+            fx.processBlock(kBlock);
+            const auto tl = fx.proc->preOutputTapLForTest();
+            const auto tr = fx.proc->preOutputTapRForTest();
+            l.insert(l.end(), tl.begin(), tl.end());
+            r.insert(r.end(), tr.begin(), tr.end());
+            ol.insert(ol.end(), fx.audioL(), fx.audioL() + kBlock);
+            orr.insert(orr.end(), fx.audioR(), fx.audioR() + kBlock);
+        }
+    }
+    void clear() { l.clear(); r.clear(); ol.clear(); orr.clear(); }
+    [[nodiscard]] double now() const { return static_cast<double>(l.size()) / kFs; }
+    [[nodiscard]] const Krate::DSP::SeraphisVoice& voice() const {
+        // the loudest voice
+        std::size_t best = 0;
+        for (std::size_t v = 1; v < 16; ++v)
+            if (fx.proc->engineForTest()->getVoiceLevel(v) > fx.proc->engineForTest()->getVoiceLevel(best)) best = v;
+        return fx.proc->engineForTest()->getVoice(best);
+    }
+
+private:
+    ProcessorFixture& mut() { return fx; }
+};
+
+// ---------------------------------------------------------------- measures
+std::size_t at(double s) { return static_cast<std::size_t>(std::llround(s * kFs)); }
+double db(double p) { return 10.0 * std::log10(std::max(p, 1e-30)); }
+Vec cut(const Vec& x, double a, double b) {
+    const std::size_t i = std::min(at(a), x.size());
+    const std::size_t j = std::min(at(b), x.size());
+    return {x.begin() + static_cast<std::ptrdiff_t>(i), x.begin() + static_cast<std::ptrdiff_t>(j)};
+}
+Vec sub(const Vec& a, const Vec& b) {
+    Vec d(std::min(a.size(), b.size()));
+    for (std::size_t i = 0; i < d.size(); ++i) d[i] = a[i] - b[i];
+    return d;
+}
+double power(const Vec& x, double a, double b) {
+    const std::size_t i = std::min(at(a), x.size());
+    const std::size_t j = std::min(at(b), x.size());
+    double s = 0;
+    for (std::size_t k = i; k < j; ++k) s += static_cast<double>(x[k]) * x[k];
+    return j > i ? s / static_cast<double>(j - i) : 0.0;
+}
+double rmsDb(const Vec& l, const Vec& r, double a, double b) { return db(power(l, a, b) + power(r, a, b)); }
+/// Mono loss: mean of the channels' power against the power of (L+R)/2.
+double monoLoss(const Vec& l, const Vec& r, double a, double b) {
+    Vec m(l.size());
+    for (std::size_t i = 0; i < m.size(); ++i) m[i] = 0.5f * (l[i] + r[i]);
+    return db(0.5 * (power(l, a, b) + power(r, a, b))) - db(power(m, a, b));
+}
+double kLevel(const Vec& l, const Vec& r, double a, double b) {
+    const std::size_t from = at(std::min(a, 0.5));
+    const Vec x = cut(l, a - static_cast<double>(from) / kFs, b);
+    const Vec y = cut(r, a - static_cast<double>(from) / kFs, b);
+    using Krate::DSP::TestUtils::kWeightedLevelDb;
+    const double pl = std::pow(10.0, kWeightedLevelDb(x.data(), x.size(), kFs, from) / 10.0);
+    const double pr = std::pow(10.0, kWeightedLevelDb(y.data(), y.size(), kFs, from) / 10.0);
+    return db(pl + pr);
+}
+void fft(std::vector<Cx>& a) {
+    const std::size_t n = a.size();
+    for (std::size_t i = 1, j = 0; i < n; ++i) {
+        std::size_t bit = n >> 1;
+        for (; (j & bit) != 0; bit >>= 1) j ^= bit;
+        j ^= bit;
+        if (i < j) std::swap(a[i], a[j]);
+    }
+    for (std::size_t len = 2; len <= n; len <<= 1) {
+        std::vector<Cx> w(len / 2);
+        for (std::size_t k = 0; k < w.size(); ++k) w[k] = std::polar(1.0, -kTau * static_cast<double>(k) / static_cast<double>(len));
+        for (std::size_t i = 0; i < n; i += len)
+            for (std::size_t k = 0; k < len / 2; ++k) {
+                const Cx u = a[i + k];
+                const Cx v = a[i + k + len / 2] * w[k];
+                a[i + k] = u + v;
+                a[i + k + len / 2] = u - v;
+            }
+    }
+}
+struct Spec {
+    std::vector<double> p;  // power per bin; the sum over a sine's lobe is its mean square
+    double hz = 1.0;
+    [[nodiscard]] double band(double lo, double hi) const {
+        double s = 0;
+        const auto a = static_cast<std::size_t>(std::max(0.0, std::ceil(lo / hz)));
+        for (std::size_t k = a; k < p.size() && static_cast<double>(k) * hz <= hi; ++k) s += p[k];
+        return s;
+    }
+    [[nodiscard]] double total() const { return band(5.0, kFs); }
+    [[nodiscard]] double centroid() const {
+        double s = 0, t = 0;
+        for (std::size_t k = 1; k < p.size(); ++k) {
+            s += p[k] * static_cast<double>(k) * hz;
+            t += p[k];
+        }
+        return t > 0 ? s / t : 0;
+    }
+    [[nodiscard]] double peakHz(double lo, double hi) const {
+        std::size_t best = std::max<std::size_t>(1, static_cast<std::size_t>(lo / hz));
+        for (std::size_t k = best; k + 1 < p.size() && static_cast<double>(k) * hz <= hi; ++k)
+            if (p[k] > p[best]) best = k;
+        const double a = std::log(p[best - 1] + 1e-40), b = std::log(p[best] + 1e-40), c = std::log(p[best + 1] + 1e-40);
+        const double den = a - 2 * b + c;
+        return (static_cast<double>(best) + (den != 0 ? std::clamp(0.5 * (a - c) / den, -0.5, 0.5) : 0.0)) * hz;
+    }
+};
+/// Blackman-Harris spectrum of the last 2^order samples of x; channels are added as power.
+Spec spectrum(const Vec& l, const Vec& r, double end, int order = 17) {
+    const std::size_t n = std::size_t{1} << order;
+    const std::size_t e = std::min(at(end), l.size());
+    REQUIRE(e >= n);
+    Spec s;
+    s.hz = kFs / static_cast<double>(n);
+    s.p.assign(n / 2 + 1, 0.0);
+    double ww = 0;
+    std::vector<double> w(n);
+    for (std::size_t i = 0; i < n; ++i) {
+        const double x = kTau * static_cast<double>(i) / static_cast<double>(n);
+        w[i] = 0.35875 - 0.48829 * std::cos(x) + 0.14128 * std::cos(2 * x) - 0.01168 * std::cos(3 * x);
+        ww += w[i] * w[i];
+    }
+    for (const Vec* c : {&l, &r}) {
+        std::vector<Cx> a(n);
+        for (std::size_t i = 0; i < n; ++i) a[i] = static_cast<double>((*c)[e - n + i]) * w[i];
+        fft(a);
+        for (std::size_t k = 0; k <= n / 2; ++k) s.p[k] += std::norm(a[k]) * 2.0 / (ww * static_cast<double>(n));
+    }
+    return s;
+}
+Cx demod(const Vec& x, double f, std::size_t start, std::size_t len) {
+    Cx s{};
+    double w = 0;
+    for (std::size_t i = 0; i < len && start + i < x.size(); ++i) {
+        const double h = 0.5 - 0.5 * std::cos(kTau * (static_cast<double>(i) + 0.5) / static_cast<double>(len));
+        s += std::polar(h * x[start + i], -kTau * std::fmod(f * static_cast<double>(start + i) / kFs, 1.0));
+        w += h;
+    }
+    return s * (2.0 / w);  // amplitude
+}
+/// Frequency near `guess` from the phase advance of a one-second Hann demodulation over [a, b].
+double refine(const Vec& x, double guess, double a, double b, double win = 1.0) {
+    const std::size_t len = at(win);
+    double f = guess;
+    for (const double hop : {0.05, 0.3, std::max(0.3, b - a - win)}) {
+        const Cx c1 = demod(x, f, at(a), len);
+        const Cx c2 = demod(x, f, at(a + hop), len);
+        f += std::arg(c2 * std::conj(c1)) / (kTau * hop);
+    }
+    return f;
+}
+double cents(double f, double ref) { return 1200.0 * std::log2(f / ref); }
+double noteHz(int n) { return 440.0 * std::pow(2.0, (n - 69) / 12.0); }
+
+/// T60 of the component at f from `from` on: line fit on its demodulated envelope down to -35 dB.
+double ringT60(const Vec& l, const Vec& r, double f, double from, double win) {
+    const std::size_t len = at(win);
+    std::vector<double> e;
+    const double hop = std::max(0.002, win / 8);
+    for (double t = from; t + win < static_cast<double>(l.size()) / kFs; t += hop)
+        e.push_back(db(std::norm(demod(l, f, at(t), len)) + std::norm(demod(r, f, at(t), len))));
+    if (e.size() < 4) return 0;
+    double sx = 0, sy = 0, sxx = 0, sxy = 0, n = 0;
+    for (std::size_t i = 0; i < e.size() && e[i] > e[0] - 35.0 && e[i] > -135.0; ++i) {
+        const double x = static_cast<double>(i) * hop;
+        sx += x; sy += e[i]; sxx += x * x; sxy += x * e[i]; n += 1;
+    }
+    const double slope = (n * sxy - sx * sy) / (n * sxx - sx * sx);
+    return n > 3 && slope < 0 ? -60.0 / slope : 0;
+}
+/// Largest second difference per 64-sample frame around an event, against the median frame.
+struct Click { double ratio, base, atMs, alone; };
+Click click(const Vec& x, double ev, double win, double before = 1.0, double after = 1.0) {
+    const auto frame = [&](std::size_t k) {
+        double m = 0;
+        for (std::size_t i = k * 64; i < (k + 1) * 64; ++i)
+            if (i >= 2 && i < x.size()) m = std::max(m, std::fabs(static_cast<double>(x[i]) - 2.0 * x[i - 1] + x[i - 2]));
+        return m;
+    };
+    const auto stat = [&](double a, double b) {
+        std::vector<double> v;
+        for (std::size_t k = at(a) / 64; k < at(b) / 64; ++k) v.push_back(frame(k));
+        std::sort(v.begin(), v.end());
+        return std::pair{v[v.size() / 2], v.back()};
+    };
+    const auto pre = stat(ev - before, ev - 0.02);
+    const auto post = stat(ev + win + 0.05, ev + win + 0.05 + after);
+    const auto mid = stat(ev - 0.01, ev + win);
+    const double med = std::max(pre.first, post.first);
+    double where = 0;
+    for (std::size_t k = at(ev - 0.01) / 64; k < at(ev + win) / 64; ++k)
+        if (frame(k) == mid.second) where = static_cast<double>(k) * 64 / kFs - ev;
+    const auto hit = static_cast<std::ptrdiff_t>(at(ev + where) / 64);
+    double near = 1e-30;  // the loudest frame 3 to 14 frames (4 to 19 ms) away: 1 = a loud stretch, not a click
+    for (std::ptrdiff_t d = 3; d < 15; ++d) near = std::max({near, frame(static_cast<std::size_t>(hit - d)), frame(static_cast<std::size_t>(hit + d))});
+    return {mid.second / med, std::max(pre.second / pre.first, post.second / post.first), where * 1000, mid.second / near};
+}
+struct Noise {
+    std::uint32_t s;
+    float next() {
+        s = s * 1664525u + 1013904223u;
+        return static_cast<float>(static_cast<double>(s >> 8) / 8388608.0 - 1.0);
+    }
+};
+struct MinMax {
+    double lo = 1e9, hi = -1e9;
+    void add(double v) { lo = std::min(lo, v); hi = std::max(hi, v); }
+    [[nodiscard]] double span() const { return hi - lo; }
+};
+constexpr const char* kStates[] = {"SineStack", "Bell", "Choir", "Glass", "Breath", "Hollow", "Metal", "Organ", "Vowel", "Shimmer"};
+constexpr const char* kMat[] = {"Glass", "Strings", "MetalPlate", "Chamber", "Ice"};
+}  // namespace
+
+// ============================================================================ harness
+TEST_CASE("AuditAccuracy_H_Harness", "[.][audit-probe]") {
+    Report rep("H_harness");
+    // one partial, centre, velocity 1, sustain 0.7, 8 voices: 0.5 rms * 0.7 / sqrt(8), L + R power
+    Render x(with(neutral(), {{kCloudRichnessId, 0}}));
+    x.on(69);
+    x.run(6);
+    const double want = 20 * std::log10(0.5 * 0.7 / std::sqrt(8.0));
+    const double got = rmsDb(x.l, x.r, 2, 6);
+    const double pc = cents(refine(x.l, 440, 2, 6), 440);
+    rep.add("sine 440", "level error dB", got - want, 0.13, true);
+    rep.add("sine 440", "pitch error cents", pc, 0.1, true);
+    rep.add("sine 440", "spectrum power sum against rms dB", db(spectrum(x.l, x.r, 6).total()) - got, 0.1, true);
+    // a decaying sine, a known residual, a known click
+    Vec s(at(4)), c(at(4));
+    for (std::size_t i = 0; i < s.size(); ++i) {
+        const double t = static_cast<double>(i) / kFs;
+        s[i] = static_cast<float>(0.5 * std::sin(kTau * 300 * t) * std::pow(10.0, -3.0 * t / 1.7));
+        c[i] = static_cast<float>(0.5 * std::sin(kTau * 300 * t) + 0.0005 * std::sin(kTau * 7100 * t) + (i == at(2) ? 0.05 : 0));
+    }
+    const double t60 = ringT60(s, s, 300, 0, 0.1);
+    rep.add("sine with T60 1.7 s", "T60 error %", (t60 / 1.7 - 1) * 100, 1, true);
+    const Spec sp = spectrum(c, c, 4, 16);
+    rep.add("sine + -60 dB tone", "residual error dB", db(sp.band(7000, 7200) / sp.total()) + 60, 0.2, true);
+    const Click k = click(c, 2, 0.1);
+    rep.add("sine + step 0.05", "click ratio", k.ratio, 0, true);
+    rep.add("sine + step 0.05", "click ratio of the plain sine", k.base, 0, true);
+    CHECK(std::fabs(got - want) < 0.13);  // the recurrence with eps = 0.0576 and a random start phase: +-0.125 dB
+    CHECK(std::fabs(pc) < 0.1);
+    CHECK(std::fabs(t60 / 1.7 - 1) < 0.01);
+    CHECK(k.ratio > 4);
+    CHECK(k.base < 1.5);
+}
+
+// ============================================================================ A
+TEST_CASE("AuditAccuracy_A1_Keyboard", "[.][audit-probe]") {
+    Report rep("A1_keyboard");
+    for (const double rich : {0.6, 1.0}) {
+        MinMax lev, rms;
+        double worstPitch = 0, worstAlias = -200;
+        for (const int n : {24, 36, 48, 60, 72, 84, 96, 108}) {
+            Render x(with(neutral(), {{kCloudRichnessId, rich}}));
+            x.on(n);
+            x.run(6);
+            const double f = noteHz(n);
+            const std::string su = S("richness %.1f note %.0f", rich, n);
+            // the spectrum gives the first guess: a clamped pitch can be far from the note
+            const double p = cents(refine(x.l, spectrum(x.l, x.r, 6).peakHz(f * 0.9, f * 1.1), 1.5, 6), f);
+            const double k = kLevel(x.l, x.r, 2, 6);
+            const Spec sp = spectrum(x.l, x.r, 6);
+            double own = 0;
+            const auto& cloud = x.voice().cloud();
+            std::vector<bool> used(sp.p.size(), false);
+            for (std::size_t i = 0; i < 64; ++i) {
+                const double fi = cloud.getPartialFrequencyHz(i);
+                if (fi >= kFs / 2) continue;
+                const auto b = static_cast<std::ptrdiff_t>(std::llround(fi / sp.hz));
+                for (std::ptrdiff_t j = std::max<std::ptrdiff_t>(0, b - 8); j <= b + 8; ++j)
+                    if (j < static_cast<std::ptrdiff_t>(used.size())) used[static_cast<std::size_t>(j)] = true;
+            }
+            for (std::size_t j = 0; j < used.size(); ++j) own += used[j] || static_cast<double>(j) * sp.hz < 5 ? 0 : sp.p[j];
+            const double alias = db(own / sp.total());
+            std::size_t top = 14;
+            for (std::size_t j = 14; j < used.size(); ++j)
+                if (!used[j] && (used[top] || sp.p[j] > sp.p[top])) top = j;
+            rep.add(su, "strongest component off the partials Hz", static_cast<double>(top) * sp.hz);
+            rep.add(su, "pitch error cents", p, 3, false, "HarmonicCloud::recalculateFrequencies");
+            rep.add(su, "K level dB", k);
+            rep.add(su, "rms dB", rmsDb(x.l, x.r, 2, 6));
+            rep.add(su, "energy off the partials dB", alias);
+            rep.add(su, "centroid Hz", sp.centroid());
+            lev.add(k);
+            rms.add(rmsDb(x.l, x.r, 2, 6));
+            worstPitch = std::max(worstPitch, std::fabs(p));
+            worstAlias = std::max(worstAlias, alias);
+        }
+        const std::string su = S("notes 24..108 richness %.1f", rich);
+        rep.add(su, "worst pitch error cents", worstPitch, 3, true, "HarmonicCloud::recalculateFrequencies");
+        rep.add(su, "K level spread dB", lev.span(), 9, true, "HarmonicCloud::currentNormGainTarget");
+        rep.add(su, "rms spread dB", rms.span(), 0, true);
+        rep.add(su, "worst energy off the partials dB (own bar: above -60)", worstAlias, 0, true);
+    }
+}
+
+TEST_CASE("AuditAccuracy_A2_CloudControls", "[.][audit-probe]") {
+    Report rep("A2_controls");
+    struct C { const char* name; ParamID id; double v[5]; double lo, hi; const char* who; };
+    const C cs[] = {{"Richness", kCloudRichnessId, {0, .25, .5, .75, 1}, 0, 1, "HarmonicCloud::recalculateAmplitudes / currentNormGainTarget"},
+                    {"Tilt dB/oct", kCloudTiltId, {-12, -6, 0, 6, 12}, -12, 12, "HarmonicCloud::tiltGain / currentNormGainTarget"},
+                    {"StereoSpread", kCloudStereoSpreadId, {0, .25, .5, .75, 1}, 0, 1, "HarmonicCloud::updatePanGains"},
+                    {"Inharmonicity", kCloudInharmonicityId, {0, .025, .05, .075, .1}, 0, .1, "HarmonicCloud::recalculateFrequencies"}};
+    for (const int note : {36, 48, 72})
+        for (const C& c : cs) {
+            MinMax lev, rms, mono;
+            std::vector<double> ref;
+            for (const double v : c.v) {
+                Render x(with(neutral(), {{c.id, lin(v, c.lo, c.hi)}}));
+                x.on(note);
+                x.run(6);
+                const std::string su = S("note %.0f ", note) + c.name + S(" %.3g", v);
+                const double k = kLevel(x.l, x.r, 2, 6);
+                const double m = monoLoss(x.l, x.r, 2, 6);
+                const Spec sp = spectrum(x.l, x.r, 6);
+                rep.add(su, "K level dB", k);
+                rep.add(su, "rms dB", rmsDb(x.l, x.r, 2, 6));
+                rep.add(su, "centroid Hz", sp.centroid());
+                rep.add(su, "mono loss dB", m);
+                lev.add(k);
+                rms.add(rmsDb(x.l, x.r, 2, 6));
+                mono.add(m);
+                if (note == 36 && c.id == kCloudTiltId) {
+                    // slope between partials 1 and 8 (3 octaves): the difference between two settings
+                    const double f = noteHz(note);
+                    ref.push_back((db(sp.band(7.8 * f, 8.2 * f)) - db(sp.band(0.8 * f, 1.2 * f))) / 3);
+                }
+                if (c.id == kCloudInharmonicityId) {
+                    const double want = noteHz(note) * std::sqrt(1 + v);
+                    rep.add(su, "fundamental against note cents", cents(refine(x.l, want, 1.5, 6), noteHz(note)));
+                    rep.add(su, "fundamental against the formula cents", cents(refine(x.l, want, 1.5, 6), want), 3, false, c.who);
+                }
+            }
+            const std::string su = S("note %.0f ", note) + c.name + " over its range";
+            rep.add(su, "K level spread dB", lev.span(), 6, true, c.who);
+            rep.add(su, "rms spread dB", rms.span(), 0, true);
+            if (c.id == kCloudStereoSpreadId) rep.add(su, "worst mono loss dB", mono.hi, 6, true, c.who);
+            for (std::size_t i = 0; i < ref.size(); ++i)
+                rep.add(S("Tilt %.0f against Tilt 0", c.v[i]), "slope error dB/oct", ref[i] - ref[2] - c.v[i], 1, i == 0 || i == 4, c.who);
+        }
+}
+
+TEST_CASE("AuditAccuracy_A3_FactorySpectra", "[.][audit-probe]") {
+    Report rep("A3_spectra");
+    MinMax lev, rms;
+    for (int s = 0; s < 10; ++s) {
+        const double f0 = noteHz(48);
+        Render x(with(neutral(), {{kCloudRichnessId, 1}, {kMorphState0Id, stateN(s)}, {kMorphState1Id, stateN(s)}}), 3.0);
+        x.on(48);
+        x.run(9);
+        const std::string su = std::string("note 48 richness 1 ") + kStates[s];
+        const double k = kLevel(x.l, x.r, 3, 9);
+        const Spec sp = spectrum(x.l, x.r, 9, 18);
+        const auto& tab = x.fx.proc->spectralSlotForTest(0);
+        double top = 0, worstC = 0, worstDb = 0, tabNorm = 0;
+        for (std::size_t i = 0; i < 64; ++i) top = std::max(top, static_cast<double>(tab.amplitudes[i]));
+        int checked = 0;
+        double lvl0 = 0;
+        std::vector<std::pair<double, double>> lv;
+        for (std::size_t i = 0; i < 64; ++i) {
+            const double f = f0 * tab.ratios[i];
+            const double amp = tab.amplitudes[i];
+            const double nb = std::min(i > 0 ? f - f0 * tab.ratios[i - 1] : 1e9, i < 63 ? f0 * tab.ratios[i + 1] - f : 1e9);
+            if (amp < top * 0.003 || f > 0.79 * kFs / 2 || nb < 6) continue;
+            const double w = std::min(nb * 0.45, 20.0);
+            const double c = cents(sp.peakHz(f - w, f + w), f);
+            rep.add(su + S(" partial %.0f", static_cast<double>(i + 1)), "ratio error cents", c, 3, false, "SpectralMorphEngine::interpolate");
+            worstC = std::max(worstC, std::fabs(c));
+            const double d = db(sp.band(f - w, f + w)) - 20 * std::log10(amp);
+            lv.emplace_back(d, amp);
+            lvl0 += d * amp;
+            tabNorm += amp;
+            ++checked;
+        }
+        lvl0 /= tabNorm;
+        for (const auto& q : lv) worstDb = std::max(worstDb, std::fabs(q.first - lvl0));
+        rep.add(su, "partials checked", checked, 0, true);
+        rep.add(su, "worst ratio error cents", worstC, 3, true, "SpectralMorphEngine::interpolate");
+        rep.add(su, "worst partial level error dB (own bar)", worstDb, 2, true, "HarmonicCloud::recalculateAmplitudes");
+        rep.add(su, "K level dB", k, 0, true);
+        rep.add(su, "centroid Hz", sp.centroid(), 0, true);
+        lev.add(k);
+        rms.add(rmsDb(x.l, x.r, 3, 9));
+    }
+    rep.add("ten spectra, note 48, richness 1", "K level spread dB", lev.span(), 6, true, "HarmonicCloud::currentNormGainTarget");
+    rep.add("ten spectra, note 48, richness 1", "rms spread dB", rms.span(), 0, true);
+}
+
+TEST_CASE("AuditAccuracy_A4_Morph", "[.][audit-probe]") {
+    Report rep("A4_morph");
+    constexpr int pairs[5][2] = {{0, 1}, {2, 6}, {3, 5}, {7, 9}, {4, 8}};
+    for (const auto& q : pairs) {
+        Render x(with(neutral(), {{kCloudRichnessId, 1}, {kMorphState0Id, stateN(q[0])}, {kMorphState1Id, stateN(q[1])}}), 3.0);
+        x.on(48);
+        x.run(1);
+        const std::string name = std::string(kStates[q[0]]) + " to " + kStates[q[1]];
+        double k[5], c[5];
+        for (int i = 0; i < 5; ++i) {
+            x.set({{kMorphPositionId, i * 0.25 / 3.0}});
+            const double t = x.now();
+            x.run(6);
+            k[i] = kLevel(x.l, x.r, t + 2, t + 6);
+            c[i] = spectrum(x.l, x.r, t + 6).centroid();
+            rep.add(name + S(" at %.2f", i * 0.25), "K level dB", k[i]);
+            rep.add(name + S(" at %.2f", i * 0.25), "centroid Hz", c[i]);
+        }
+        double dev = 0, out = 0;
+        const double lo = std::min(k[0], k[4]), hi = std::max(k[0], k[4]);
+        for (int i = 1; i < 4; ++i) {
+            const double d = k[i] - (k[0] + (k[4] - k[0]) * i * 0.25);
+            if (std::fabs(d) > std::fabs(dev)) dev = d;
+            const double o = k[i] < lo ? k[i] - lo : k[i] > hi ? k[i] - hi : 0;
+            if (std::fabs(o) > std::fabs(out)) out = o;
+        }
+        rep.add(name, "largest dip or bump outside both ends dB", out, 4, true, "SpectralMorphEngine::interpolate + HarmonicCloud::currentNormGainTarget");
+        rep.add(name, "largest distance from the straight line dB", dev, 4, true, "SpectralMorphEngine::interpolate");
+        rep.add(name, "centroid start Hz", c[0], 0, true);
+        rep.add(name, "centroid middle Hz", c[2], 0, true);
+        rep.add(name, "centroid end Hz", c[4], 0, true);
+    }
+}
+
+TEST_CASE("AuditAccuracy_A5_Entropy", "[.][audit-probe]") {
+    Report rep("A5_entropy");
+    for (const int s : {0, 1}) {
+        Render x(with(neutral(), {{kMorphState0Id, stateN(s)}, {kMorphState1Id, stateN(s)}}), 3.0);
+        x.on(48);
+        x.run(2);
+        MinMax lev;
+        double first = 0, firstC = 0;
+        constexpr double steps[] = {0, .25, .5, .75, 1, 0};
+        for (int i = 0; i < 6; ++i) {
+            x.set({{kMorphEntropyId, steps[i]}});
+            const double t = x.now();
+            x.run(20);
+            const std::string su = std::string(kStates[s]) + S(" entropy %.2f step %.0f", steps[i], i);
+            const double k = kLevel(x.l, x.r, t + 10, t + 20);
+            const double c = spectrum(x.l, x.r, t + 20, 18).centroid();
+            const double f = noteHz(48);
+            MinMax sec;
+            for (int j = 10; j < 20; ++j) sec.add(kLevel(x.l, x.r, t + j, t + j + 1));
+            rep.add(su, "K level dB", k, 0, true);
+            rep.add(su, "centroid Hz", c, 0, true);
+            rep.add(su, "level range of one-second windows dB", sec.span());
+            if (s == 0) rep.add(su, "fundamental against note cents", cents(refine(x.l, f, t + 12, t + 18), f), 0, true);
+            if (i == 0) { first = k; firstC = c; }
+            if (i < 5) lev.add(k);
+            if (i == 5) {
+                rep.add(std::string(kStates[s]) + " entropy back to 0", "level against the start dB", k - first, 1, true, "EntropyProcessor");
+                rep.add(std::string(kStates[s]) + " entropy back to 0", "centroid against the start %", (c / firstC - 1) * 100, 5, true, "EntropyProcessor");
+            }
+        }
+        rep.add(std::string(kStates[s]) + " entropy 0..1", "K level spread dB", lev.span(), 6, true, "EntropyProcessor");
+    }
+}
+
+TEST_CASE("AuditAccuracy_A6_TravelSync", "[.][audit-probe]") {
+    Report rep("A6_travel");
+    constexpr const char* nn[] = {"1/16", "1/8", "1/4", "1/2", "1 Bar", "2 Bars", "4 Bars", "8 Bars"};
+    for (const double bpm : {60.0, 120.0, 180.0})
+        for (int i = 0; i < 8; ++i)
+            for (const int states : {2, 4}) {
+                if (states == 4 && bpm != 120.0) continue;
+                Render x(with(neutral(), {{kMorphState1Id, stateN(1)}, {kMorphSyncId, 1}, {kMorphSyncNoteId, i / 7.0}, {kMorphStateCountId, (states - 2) / 2.0}}));
+                x.fx.setTempo(bpm, 4, 4, true, true);
+                x.on(48);
+                x.run(0.5);
+                const double want = Seraphis::kSyncNoteBeats[static_cast<std::size_t>(i)] * (i >= 4 ? 4 : 1) * 60 / bpm;
+                x.set({{kMorphPositionId, (states - 1) / 3.0}});
+                double t10 = -1, t90 = -1, t = 0;
+                const auto pos = [&] { return x.voice().morph().getTravelPosition() / static_cast<float>(states - 1); };
+                while (t < want * 1.3 + 2.5 && t90 < 0) {
+                    x.fx.processBlock(64);
+                    t += 64 / kFs;
+                    if (t10 < 0 && pos() >= 0.1f) t10 = t;
+                    if (pos() >= 0.9f) t90 = t;
+                }
+                const double real = t90 > 0 ? (t90 - t10) / 0.8 : -1;
+                const std::string su = S("%.0f bpm %.0f states ", bpm, states) + nn[i];
+                rep.add(su, "set journey s", want);
+                rep.add(su, "real journey s", real, 0, states == 2 && bpm == 120.0);
+                rep.add(su, "journey time error %", (real / want - 1) * 100, 2, states == 2 && bpm == 120.0,
+                        "Processor::updateSyncedTravelRate clamps to SpectralMorphEngine::kMaxTravelRate (1 journey/s)");
+            }
+    // the same journey by ear: the level of the Bell-only region follows the position
+    Render x(with(neutral(), {{kCloudRichnessId, 1}, {kMorphState1Id, stateN(5)}, {kMorphSyncId, 1}, {kMorphSyncNoteId, 6 / 7.0}}));
+    x.on(60);
+    x.run(3);
+    const double f = noteHz(60);
+    const double t0 = x.now();
+    x.set({{kMorphPositionId, 1 / 3.0}});
+    x.run(14);
+    const auto a = [&](double t) { return std::sqrt(db(1) + std::norm(demod(x.l, f, at(t), at(0.1)))); };
+    const double a0 = a(t0 - 0.5), a1 = a(t0 + 12);
+    double arrive = 0;
+    for (double t = t0; t < t0 + 12; t += 0.02)
+        if (std::fabs(a(t) - a1) > 0.02 * std::fabs(a0 - a1)) arrive = t + 0.05 - t0;
+    rep.add("120 bpm 4 Bars, heard: fundamental settles", "arrival s (set 8)", arrive, 0, true);
+}
+
+// ============================================================================ B
+TEST_CASE("AuditAccuracy_B1_BodyLevelsModes", "[.][audit-probe]") {
+    Report rep("B1_body");
+    double dry[3];
+    constexpr int notes[3] = {36, 60, 84};
+    for (int i = 0; i < 3; ++i) {
+        Render x(neutral());
+        x.on(notes[i]);
+        x.run(6);
+        dry[i] = kLevel(x.l, x.r, 2, 6);
+        rep.add(S("dry cloud note %.0f", notes[i]), "K level dB", dry[i], 0, true);
+    }
+    for (const double mix : {1.0, 0.5}) {
+        MinMax all;
+        for (int m = 0; m < 5; ++m) {
+            MinMax per;
+            for (int i = 0; i < 3; ++i) {
+                Render x(with(neutral(), {{kBodyMaterialId, m / 4.0}, {kBodyMixId, mix}}));
+                x.on(notes[i]);
+                x.run(16);
+                const double k = kLevel(x.l, x.r, 12, 16) - dry[i];
+                const std::string su = std::string(kMat[m]) + S(" note %.0f mix %.1f", notes[i], mix);
+                rep.add(su, "K level against dry dB", k, 0, true);
+                rep.add(su, "K level at 1-2 s against dry dB", kLevel(x.l, x.r, 1, 2) - dry[i], 0, mix == 1.0);
+                rep.add(su, "centroid Hz", spectrum(x.l, x.r, 16).centroid());
+                per.add(k);
+                all.add(k);
+            }
+            rep.add(std::string(kMat[m]) + S(" mix %.1f notes 36/60/84", mix), "level spread dB", per.span(), 10, true, "ContinuousBody::updateExcitationComp");
+        }
+        rep.add(S("all materials and notes mix %.1f", mix), "level spread dB", all.span(), 10, true, "ContinuousBody::updateExcitationComp");
+    }
+    // how the level moves after the onset: the plugin's default envelope times (2 s, 4 s)
+    const double top = static_cast<double>(Krate::DSP::MultiStageEnvelope::kMaxStageTimeMs);
+    const Patch env = {{kEnvStage0MsId, logn(2000, 1, top)}, {kEnvStage1MsId, logn(4000, 1, top)}};
+    for (int m = -1; m < 5; ++m) {
+        MinMax w;
+        Render x(with(neutral(), with(env, {{kBodyMixId, m < 0 ? 0. : 1.}, {kBodyMaterialId, std::max(0, m) / 4.0}})), 2.0);
+        x.on(60);
+        x.run(16);
+        const double end = rmsDb(x.l, x.r, 13, 16);
+        for (double t = 0; t < 13; t += 0.1) w.add(rmsDb(x.l, x.r, t, t + 0.1));
+        rep.add(std::string(m < 0 ? "dry cloud" : kMat[m]) + " note 60, attack 2 s, decay 4 s to 0.7", "onset swell beyond the envelope's own 3.0 dB (own bar)", w.hi - end - 3.04, m < 0 ? 0 : 6, true, "ContinuousBody::updateExcitationComp (slow correction) and input AGC");
+    }
+    // free ringing: mode frequencies and key tracking
+    for (int m = 0; m < 5; ++m)
+        for (const double kt : {1.0, 0.0})
+            for (const int n : notes) {
+                Render x(with(neutral(), {{kBodyMaterialId, m / 4.0}, {kBodyMixId, 1}, {kBodyKeyTrackingId, kt}, {kBodyResonanceId, 1}, {kBodyDampingId, 0}, {kCloudRichnessId, 1}}), 2.0);
+                x.on(n);
+                x.run(4);
+                const auto& body = x.voice().body();
+                const double fb = body.getBodyFrequencyHz();
+                std::vector<double> tab;
+                for (std::size_t k = 0; k < 32; ++k)
+                    if (body.getModeFrequencyHz(k) > 0) tab.push_back(body.getModeFrequencyHz(k));
+                const std::string su = std::string(kMat[m]) + S(" key tracking %.0f note %.0f", kt, n);
+                constexpr double refHz[5] = {660, 196, 330, 110, 880};
+                const double wantBody = kt > 0.5 ? noteHz(n) : refHz[m];
+                rep.add(su, "body frequency error cents", cents(fb, wantBody), 5, false, "ContinuousBody::updateBodyPitch");
+                if (m == 1) for (int k = 1; k <= 24; ++k) tab.push_back(k * wantBody);
+                if (m == 3)
+                    for (int k = 0; k < 6; ++k)
+                        for (int h = 1; h <= 10; ++h) tab.push_back(h * std::max(20.0, std::min(wantBody, 1000.0) * std::sqrt(1 + 0.45 * k)));
+                x.off(n);
+                const double t = x.now();
+                x.run(3.5);
+                const Spec sp = spectrum(x.l, x.r, t + 0.1 + 65536 / kFs, 16);
+                Spec work = sp;
+                double strongest = 0, worst = 0;
+                std::string list;
+                for (int q = 0; q < 4; ++q) {
+                    const double f = work.peakHz(25, 20000);
+                    const double lv = db(work.band(f - 4, f + 4));
+                    if (q == 0) strongest = lv;
+                    if (lv < strongest - 30) break;
+                    double best = 1e9;
+                    for (const double g : tab)
+                        if (std::fabs(cents(f, g)) < std::fabs(best)) best = cents(f, g);
+                    list += S(" %.1f(%.1f)", f, best);
+                    rep.add(su + S(" peak %.0f at %.2f Hz", q + 1, f), "distance from the nearest table mode cents", best);
+                    if (std::fabs(best) > std::fabs(worst)) worst = best;
+                    for (std::size_t b = 0; b < work.p.size(); ++b)
+                        if (std::fabs(static_cast<double>(b) * work.hz - f) < 6) work.p[b] = 0;
+                }
+                rep.add(su + " [Hz(cents)]" + list, "worst of the 4 strongest ringing modes cents (own bar)", worst, 20, true,
+                        m == 1 ? "WaveguideString tuning" : m == 3 ? "ContinuousBody::combTauSec" : "ContinuousBody::buildModalModeSet");
+            }
+}
+
+TEST_CASE("AuditAccuracy_B2_BodyDecay", "[.][audit-probe]") {
+    Report rep("B2_decay");
+    constexpr double b1[5] = {.5, 0, .3, 0, .6}, b3[5] = {5e-8, 0, 1e-9, 0, 3e-8}, t60m[5] = {13.8, 8, 23, 2.5, 11.5};
+    for (int m = 0; m < 5; ++m) {
+        double last = 1e9;
+        const auto one = [&](double res, double damp) {
+            Render x(with(neutral(), {{kBodyMaterialId, m / 4.0}, {kBodyMixId, 1}, {kBodyResonanceId, res}, {kBodyDampingId, damp}}), 2.0);
+            x.on(60);
+            x.run(4);
+            const double scale = std::exp2((1 - res) * 5.321928);
+            double f = noteHz(60);
+            double want = t60m[m] / scale;
+            if (m != 1 && m != 3) {
+                f = x.voice().body().getModeFrequencyHz(0);
+                want = 6.91 / (std::clamp(b1[m] * scale, 0.23, 30.0) + b3[m] * (1 + 32 * damp) * f * f);
+            }
+            if (m == 1) want = std::clamp(want, 0.05, 10.0);
+            x.off(60);
+            const double t = x.now();
+            x.run(std::min(want * 0.8 + 1.0, 14.0));
+            const double win = std::clamp(want / 4, 0.02, 0.1);
+            const double got = ringT60(x.l, x.r, f, t + 0.004, win);
+            const std::string su = std::string(kMat[m]) + S(" note 60 resonance %.2f damping %.1f", res, damp);
+            rep.add(su, "set T60 s", want);
+            rep.add(su, "real T60 s", got, 0, true);
+            rep.add(su, damp > 0 && (m == 1 || m == 3) ? "T60 against the undamped value % (info)" : "T60 error % (own bar)", (got / want - 1) * 100,
+                    (damp > 0 && (m == 1 || m == 3)) || (m == 3 && res < 0.3) ? 0 : 25, true, "ContinuousBody::updateEngineTargets");
+            return got;
+        };
+        for (const double r : {1.0, 0.75, 0.5, 0.25, 0.0}) {
+            const double g = one(r, 0);
+            rep.add(std::string(kMat[m]) + S(" resonance %.2f", r), "T60 against the next higher resonance (must be <= 1)", g / last);
+            last = g;
+        }
+        one(0.7, 0);
+        one(0.7, 0.5);
+        one(0.7, 1);
+    }
+}
+
+TEST_CASE("AuditAccuracy_B3_MixBypassMaterialSwitch", "[.][audit-probe]") {
+    Report rep("B3_switch");
+    Render base(neutral());
+    base.on(48);
+    base.run(5);
+    const auto null = [&](const Patch& p, const std::string& su, double limitDb) {
+        Render x(with(neutral(), p));
+        x.on(48);
+        x.run(5);
+        const double d = rmsDb(sub(x.l, base.l), sub(x.r, base.r), 1, 5) - rmsDb(base.l, base.r, 1, 5);
+        rep.add(su, "residual against mix 0 Glass dB", d, 0, true);
+        rep.add(su, "residual above -60 dB", std::max(0.0, d + 60), limitDb, true, "ContinuousBody::renderSub");
+        rep.add(su, "K level against mix 0 Glass dB", kLevel(x.l, x.r, 1, 5) - kLevel(base.l, base.r, 1, 5), 0, true);
+    };
+    for (int m = 1; m < 5; ++m) null({{kBodyMaterialId, m / 4.0}, {kBodyResonanceId, 1}}, std::string("mix 0 ") + kMat[m] + " resonance 1", 1e-9);
+    null({{kBodyMixId, 0}, {kBodyResonatorBypassId, 1}}, "mix 0 + bypass", 1e-9);
+    null({{kBodyMixId, 1}, {kBodyResonatorBypassId, 1}}, "mix 1 + bypass, body cloud 0", 0);
+    for (int a = 0; a < 5; ++a)
+        for (int b = 0; b < 5; ++b) {
+            if (a == b) continue;
+            Render x(with(neutral(), {{kBodyMaterialId, a / 4.0}, {kBodyMixId, 1}}), 2.0);
+            x.on(48);
+            x.run(8);
+            x.set({{kBodyMaterialId, b / 4.0}});
+            x.run(10);
+            const std::string su = std::string("note 48 ") + kMat[a] + " to " + kMat[b];
+            const Click c = click(x.l, 8, 0.7);
+            rep.add(su, "click ratio", c.ratio, 4, false, "ContinuousBody::advanceCrossfade");
+            rep.add(su, "steady frame ratio", c.base);
+            rep.add(su, "loudest frame against its surroundings (1 = loud stretch, no click)", c.alone, 0, true);
+            rep.add(su, "click after the change ms", c.atMs, 0, true);
+            const double la = rmsDb(x.l, x.r, 6.5, 7.9), lb = rmsDb(x.l, x.r, 16, 18);
+            MinMax w;
+            for (double t = 8; t < 14; t += 0.1) w.add(rmsDb(x.l, x.r, t, t + 0.1));
+            rep.add(su, "overshoot above the louder end dB", std::max(0.0, w.hi - std::max(la, lb)), 6, true, "ContinuousBody::reseedExcitationCompFor");
+            rep.add(su, "dip below the softer end dB", std::max(0.0, std::min(la, lb) - w.lo), 6, true, "ContinuousBody::reseedExcitationCompFor");
+            rep.add(su, "level step end - start dB", lb - la);
+        }
+}
+
+// ============================================================================ C
+namespace {
+struct Layer { Vec l, r; };
+/// The atmosphere alone: the same render with and without the layer, subtracted.
+Layer layer(const Patch& cloud, const Patch& atmos, int note, double sec, double freezeAt = -1, Vec* dryL = nullptr) {
+    Vec l[2], r[2];
+    for (int i = 0; i < 2; ++i) {
+        Render x(with(with(with(neutral(), cloud), atmos), {{kAtmosLevelId, i == 0 ? 0.5 : 0.0}}));
+        x.on(note);
+        if (freezeAt > 0) {
+            x.run(freezeAt);
+            x.set({{kAtmosFreezeId, 1}});
+        }
+        x.run(sec - std::max(0.0, freezeAt));
+        l[i] = std::move(x.l);
+        r[i] = std::move(x.r);
+    }
+    if (dryL != nullptr) *dryL = l[1];
+    return {sub(l[0], l[1]), sub(r[0], r[1])};
+}
+Patch plainGrains() {
+    return {{kAtmosDriftDepthId, 0}, {kAtmosPanSpreadId, 0}, {kAtmosDecorrelationId, 0}, {kAtmosPositionSpreadId, 0}, {kAtmosPitchSpreadId, 0}, {kAtmosJitterId, 0.5}};
+}
+double densN(double d) { return logn(d, 0.1, 20); }
+double lenN(double s) { return logn(s, 0.05, 30); }
+}  // namespace
+
+TEST_CASE("AuditAccuracy_C1_Density", "[.][audit-probe]") {
+    Report rep("C1_density");
+    for (const int mode : {0, 1, 2, 3}) {
+        constexpr const char* names[] = {"default spreads", "no spreads", "only Pitch Spread and Drift 0", "only Position Spread and Drift 0"};
+        const std::string v = names[mode];
+        MinMax lev;
+        for (const double d : {0.1, 0.4, 1.5, 5.5, 20.0}) {
+            const Layer a = layer({}, with(mode == 0 ? Patch{} : mode == 1 ? plainGrains() : Patch{{kAtmosDriftDepthId, 0}, {mode == 2 ? kAtmosPitchSpreadId : kAtmosPositionSpreadId, 0}}, {{kAtmosDensityId, densN(d)}}), 48, 70);
+            const double k = kLevel(a.l, a.r, 20, 70);
+            MinMax sec;
+            for (int t = 20; t < 70; ++t) sec.add(rmsDb(a.l, a.r, t, t + 1));
+            rep.add(v + S(" density %.1f/s grain 4 s", d), "K level dB", k, 0, true);
+            rep.add(v + S(" density %.1f/s grain 4 s", d), "range of one-second levels dB", sec.span());
+            lev.add(k);
+        }
+        rep.add(v + " density 0.1..20", "K level spread dB", lev.span(), 6, true, "AtmosphereEngine grain gain over density");
+    }
+}
+TEST_CASE("AuditAccuracy_C2_GrainLength", "[.][audit-probe]") {
+    Report rep("C2_length");
+    for (const int mode : {0, 1}) {
+        const std::string v = mode == 0 ? "default spreads" : "no spreads";
+        MinMax lev;
+        for (const double s : {0.05, 0.25, 1.2, 6.0, 30.0}) {
+            const Layer a = layer({}, with(mode == 0 ? Patch{} : plainGrains(), {{kAtmosGrainSecondsId, lenN(s)}}), 48, 90);
+            const double k = kLevel(a.l, a.r, 40, 90);
+            rep.add(v + S(" grain %.2f s density 4/s", s), "K level dB", k, 0, true);
+            lev.add(k);
+        }
+        rep.add(v + " grain 0.05..30 s", "K level spread dB", lev.span(), 6, true, "AtmosphereEngine grain gain over length");
+    }
+}
+TEST_CASE("AuditAccuracy_C3_OnsetPitchBlur", "[.][audit-probe]") {
+    Report rep("C3_pitch");
+    for (const double len : {1.0, 4.0, 15.0}) {
+        Vec dry;
+        const Layer a = layer({}, {{kAtmosGrainSecondsId, lenN(len)}}, 48, 60, -1, &dry);
+        const double fin = rmsDb(a.l, a.r, 35, 60);
+        double t = 0;
+        while (t < 50 && rmsDb(a.l, a.r, t, t + 0.5) < fin - 6) t += 0.1;
+        rep.add(S("grain %.0f s density 4 position 1 s", len), "time to within 6 dB of the final level s", t + 0.25, 0, true);
+        rep.add(S("grain %.0f s density 4 position 1 s, level 1.0", len), "layer against the dry note dB", fin - rmsDb(dry, dry, 35, 60), 0, true);
+    }
+    const Patch sine = {{kCloudRichnessId, 0}};
+    const double f0 = noteHz(69);
+    for (const double semis : {-12.0, -5.0, 1.0, 7.0, 12.0}) {
+        const Layer a = layer(sine, with(plainGrains(), {{kAtmosJitterId, 1}, {kAtmosPositionSpreadId, 0.3}, {kAtmosPitchId, lin(semis, -24, 24)}}), 69, 48);
+        const double f = f0 * std::pow(2.0, semis / 12);
+        double num = 0, den = 0, worstOff = -300, offHz = 0;
+        for (const double e : {16., 26., 37., 48.}) {
+            const Spec sp = spectrum(a.l, a.r, e, 18);
+            for (std::size_t k = 1; k < sp.p.size(); ++k) {
+                const double h = static_cast<double>(k) * sp.hz;
+                if (std::fabs(h - f) < 4) { num += h * sp.p[k]; den += sp.p[k]; }
+                else if (std::fabs(h - f) > 20 && db(sp.p[k] / sp.band(f - 4, f + 4)) > worstOff) { worstOff = db(sp.p[k] / sp.band(f - 4, f + 4)); offHz = h; }
+            }
+        }
+        const std::string su = S("sine 440, %+.0f semitones, irregular grains", semis);
+        rep.add(su, "transposition error cents (centre of gravity, 4 windows)", cents(num / den, f), 5, true, "AtmosphereEngine grain read speed");
+        rep.add(su + S(" strongest at %.0f Hz", offHz), "strongest bin more than 20 Hz away dB", worstOff, 0, true);
+    }
+    for (const double semis : {0.0, -12.0, 7.0, 12.0})
+        for (const double blur : {0.0, 1.0}) {
+            const Layer a = layer(sine, with(plainGrains(), {{kAtmosJitterId, 0}, {kAtmosPitchId, lin(semis, -24, 24)}, {kAtmosBlurId, blur}}), 69, 20);
+            const double f = f0 * std::pow(2.0, semis / 12);
+            const Spec sp = spectrum(a.l, a.r, 20, 18);
+            const double pk = sp.peakHz(f * 0.9, f * 1.1);
+            const double own = db(sp.band(f - 2, f + 2));
+            double side = -300, sideHz = 0;
+            for (std::size_t k = 2; k + 2 < sp.p.size(); ++k) {
+                const double h = static_cast<double>(k) * sp.hz;
+                if (std::fabs(h - f) < 2.5) continue;
+                const double q = db(sp.p[k - 1] + sp.p[k] + sp.p[k + 1]);
+                if (q > side) { side = q; sideHz = h - f; }
+            }
+            double num = 0, den = 0;  // centre of gravity near the tone
+            for (std::size_t k = 1; k < sp.p.size(); ++k) {
+                const double h = static_cast<double>(k) * sp.hz;
+                if (std::fabs(h - f) < 0.02 * f) { num += h * sp.p[k]; den += sp.p[k]; }
+            }
+            const std::string su = S("sine 440, %+.0f semitones, blur %.0f", semis, blur);
+            rep.add(su, "peak against the set pitch cents (regular grains: a multiple of 4 Hz; blur: a noise band)", cents(pk, f), 0, true, "AtmosphereEngine grain read speed");
+            rep.add(su, "centre of gravity against the set pitch cents (no bar: as above)", cents(num / den, f), 0, true, "AtmosphereEngine grain read speed");
+            rep.add(su + S(" at %+.2f Hz from the tone", sideHz), "strongest component outside 2.5 Hz dB", side - own, 0, true);
+            rep.add(su, "sidebands at the grain rate +-4 Hz dB", db(sp.band(f - 4.3, f - 3.7) + sp.band(f + 3.7, f + 4.3)) - own, 0, true);
+            for (const double fr : {kFs / 512, kFs / 1024, kFs / 256})
+                rep.add(su, S("sidebands at +-%.2f Hz (frame rate) dB", fr), db(sp.band(f - fr - .5, f - fr + .5) + sp.band(f + fr - .5, f + fr + .5)) - own, 0, blur > 0);
+        }
+    MinMax lev;
+    for (const double b : {0.0, 0.25, 0.5, 0.75, 1.0}) {
+        const Layer a = layer({}, {{kAtmosBlurId, b}}, 48, 50);
+        const double k = kLevel(a.l, a.r, 20, 50);
+        rep.add(S("note 48 blur %.2f", b), "K level dB", k, 0, true);
+        rep.add(S("note 48 blur %.2f", b), "centroid Hz", spectrum(a.l, a.r, 50).centroid(), 0, true);
+        lev.add(k);
+    }
+    rep.add("blur 0..1", "K level spread dB", lev.span(), 6, true, "AtmosphereEngine blur");
+}
+TEST_CASE("AuditAccuracy_C4_Freeze", "[.][audit-probe]") {
+    Report rep("C4_freeze");
+    for (const double fm : {1.0, 0.5})
+        for (const int n : {48, 72}) {
+            const Layer a = layer({}, {{kAtmosFreezeMixId, fm}}, n, 52, 20);
+            const std::string su = S("note %.0f freeze mix %.1f", n, fm);
+            const double live = rmsDb(a.l, a.r, 12, 20);
+            const double f0 = rmsDb(a.l, a.r, 21, 26), f1 = rmsDb(a.l, a.r, 46, 51);
+            MinMax w;
+            for (double t = 21; t < 51; t += 0.1) w.add(rmsDb(a.l, a.r, t, t + 0.1));
+            rep.add(su, "level before the freeze dB", live, 0, true);
+            rep.add(su, "level first 5 s frozen dB", f0, 0, true);
+            rep.add(su, "drift over 30 s dB", f1 - f0, fm == 1.0 ? 2 : 0, true, "SpectralFreezeOscillator / AtmosphereEngine freeze");
+            rep.add(su, "range of 100 ms levels while frozen dB", w.span(), 0, true);
+            const Spec before = spectrum(a.l, a.r, 20), after = spectrum(a.l, a.r, 40);
+            rep.add(su, "centroid before Hz", before.centroid(), 0, true);
+            rep.add(su, "centroid frozen Hz", after.centroid(), 0, true);
+            const double f = noteHz(n);
+            if (fm < 1.0) rep.add(su, "fundamental of the frozen layer cents", cents(after.peakHz(f * .94, f * 1.06), f));
+        }
+    for (const int n : {48, 69, 72}) {
+        const Patch sine = n == 69 ? Patch{{kCloudRichnessId, 0}} : Patch{};
+        const Layer live = layer(sine, {}, n, 20);
+        const Layer fr = layer(sine, {{kAtmosFreezeMixId, 1}}, n, 30, 20);
+        const std::string su = S("note %.0f", n) + (n == 69 ? " sine" : "");
+        rep.add(su, "frozen layer (Freeze Mix 1) against the live layer (Freeze Mix 0) dB", rmsDb(fr.l, fr.r, 22, 30) - rmsDb(live.l, live.r, 10, 20), 6, true, "AtmosphereEngine: the live grains lose 7.3 dB (Hann envelope power 4.3, equal-power pan 3.0), the frozen path plays at unity");
+        MinMax w;
+        const double win = std::ceil(0.02 * noteHz(n)) / noteHz(n);  // whole periods
+        for (double t = 22; t < 24; t += 0.005) w.add(db(power(fr.l, t, t + win)));
+        rep.add(su, "range of 20 ms levels while frozen dB", w.span(), 0, true);
+        const Spec sp = spectrum(fr.l, fr.r, 30, 17);
+        const double f = noteHz(n), a = sp.peakHz(f * .94, f * 1.06);
+        double b = 0, best = 0;
+        for (std::size_t k = static_cast<std::size_t>(f * .94 / sp.hz); static_cast<double>(k) * sp.hz < f * 1.06; ++k)
+            if (std::fabs(static_cast<double>(k) * sp.hz - a) > 4 && sp.p[k] > best) { best = sp.p[k]; b = static_cast<double>(k) * sp.hz; }
+        rep.add(su + S(" strongest line %.2f Hz, second %.2f Hz, note %.2f Hz", a, b, f), "second line against the first dB", db(best / sp.band(a - 0.5, a + 0.5)), 0, true);
+        rep.add(su, "fundamental of the frozen layer cents", cents(a, f), 5, true, "SpectralFreezeOscillator: resynthesis at bin centres");
+    }
+    // the note goes away and the frozen layer must stay
+    Render x(with(neutral(), {{kAtmosLevelId, 0.5}, {kAtmosFreezeMixId, 1}, {kBodyMixId, 0}}));
+    x.on(48);
+    x.run(15);
+    x.set({{kAtmosFreezeId, 1}});
+    x.run(20);
+    rep.add("plain output, note held", "drift of the frozen sum over 15 s dB", rmsDb(x.l, x.r, 31, 35) - rmsDb(x.l, x.r, 16, 20), 2, true, "AtmosphereEngine freeze");
+}
+
+// ============================================================================ D
+namespace {
+/// The plugin's own reverb instance with the plugin's own parameter path, driven by hand:
+/// the plugin has no audio input, so a noise burst cannot reach it through process().
+struct Verb {
+    Render host;
+    Krate::DSP::AetherReverb* rv;
+    Vec l, r;
+    explicit Verb(const Patch& p) : host(with(neutral(), with({{kAetherMixId, 1}, {kAetherWidthId, 1}}, p)), 1.5), rv(host.fx.proc->reverbForTest()) {}
+    template <typename F> void run(double sec, F&& in) {
+        float il[256], ir[256], ol[256], orr[256];
+        const auto blocks = static_cast<std::size_t>(std::llround(sec * kFs / 256));
+        for (std::size_t b = 0; b < blocks; ++b) {
+            for (int i = 0; i < 256; ++i) in(il[i], ir[i]);
+            rv->processStereoBlock(il, ir, ol, orr, 256);
+            l.insert(l.end(), ol, ol + 256);
+            r.insert(r.end(), orr, orr + 256);
+        }
+    }
+    void silence(double sec) { run(sec, [](float& a, float& b) { a = b = 0; }); }
+    void burst(double sec, std::uint32_t seed) {
+        Noise n{seed};
+        run(sec, [&](float& a, float& b) { a = 0.2f * n.next(); b = 0.2f * n.next(); });
+    }
+    /// What the octave filter + Schroeder fit must read if each frequency decays by the law.
+    [[nodiscard]] double bandTheory(double decay, double fc, bool dc, double len) const {
+        std::vector<double> e(static_cast<std::size_t>(len / 0.01), 0.0);
+        for (int i = 0; i < 300; ++i) {
+            const double f = fc * (0.15 + 4.0 * i / 300);
+            if (f > 23000) break;
+            const double h = 1 / (1 + std::pow(f / (fc * std::numbers::sqrt2), 8)) / (1 + std::pow(fc / std::numbers::sqrt2 / f, 8));
+            const double t = theoryT60(decay, f, dc);
+            for (std::size_t k = 0; k < e.size(); ++k) e[k] += h * std::pow(10.0, -6.0 * (static_cast<double>(k) * 0.01 + 0.05) / t);
+        }
+        return Krate::DSP::TestUtils::schroederT60(e, 0.01);
+    }
+    /// Theory: each line loses gDC*|H(f)| per pass of m samples; the mean loss rate of the lines.
+    /// dc: with the loop's DC blocker, R = 1 - 250 / fs.
+    [[nodiscard]] double theoryT60(double decay, double f, bool dc) const {
+        double sum = 0;
+        int n = 0;
+        for (std::size_t i = 0; i < 16; ++i) {
+            const double m = rv->getEffectiveDelayLengthSamples(i);
+            if (m <= 1) continue;
+            const double c = rv->getEffectiveDampingCoefficient(i);
+            const double w = kTau * f / kFs;
+            const double rr = 1.0 - 250.0 / kFs;
+            const double h = c / std::abs(1.0 - (1.0 - c) * std::polar(1.0, -w)) *
+                             (dc ? 0.5 * (1 + rr) * std::abs(1.0 - std::polar(1.0, -w)) / std::abs(1.0 - rr * std::polar(1.0, -w)) : 1.0);
+            sum += -60.0 / decay + 20 * std::log10(h) * kFs / m;
+            ++n;
+        }
+        return -60.0 / (sum / n);
+    }
+};
+double bandT60(const Verb& v, const std::vector<double>& ends, double len, double fc) {
+    std::vector<double> e(static_cast<std::size_t>(len / 0.01), 0.0);
+    for (const Vec* x : {&v.l, &v.r}) {
+        auto bp = Krate::DSP::TestUtils::makeOctaveBand(kFs, fc);
+        std::vector<float> y(x->size());
+        for (std::size_t i = 0; i < y.size(); ++i) y[i] = bp.process((*x)[i]);
+        for (const double t : ends)
+            for (std::size_t h = 0; h < e.size(); ++h)
+                for (std::size_t i = 0; i < 480; ++i) {
+                    const std::size_t j = at(t) + h * 480 + i;
+                    if (j < y.size()) e[h] += static_cast<double>(y[j]) * y[j];
+                }
+    }
+    return Krate::DSP::TestUtils::schroederT60(e, 0.01);
+}
+double growth(const Verb& v, double from) {
+    double lo = 1e9, g = 0;
+    for (double t = from; t + 0.5 < static_cast<double>(v.l.size()) / kFs; t += 0.1) {
+        const double k = rmsDb(v.l, v.r, t, t + 0.5);
+        if (k < -110) break;
+        g = std::max(g, k - lo);
+        lo = std::min(lo, k);
+    }
+    return g;
+}
+void decayCase(const char* name, double decay, int bursts) {
+    Report rep(name);
+    constexpr double bands[] = {125, 250, 500, 1000, 2000, 4000, 8000};
+    for (const double size : {0.1, 0.5, 1.0})
+        for (const double damp : {0.0, 0.5, 1.0}) {
+            Verb v({{kAetherDecayId, decayN(decay)}, {kAetherSizeId, size}, {kAetherDampingId, damp}});
+            const double len = std::max(1.5, decay * 0.9);
+            std::vector<double> ends;
+            for (int b = 0; b < bursts; ++b) {
+                v.burst(0.6, 1234u + static_cast<std::uint32_t>(b) * 77u);
+                ends.push_back(static_cast<double>(v.l.size()) / kFs + 0.05);
+                v.silence(len + 0.1);
+            }
+            double loop = 0, lines = 0;
+            for (std::size_t i = 0; i < 16; ++i)
+                if (const double m = v.rv->getEffectiveDelayLengthSamples(i); m > 1) { loop += m / kFs; ++lines; }
+            loop /= lines;  // mean delay line, seconds
+            const std::string su = S("decay %.0f size %.1f damping %.1f", decay, size, damp);
+            double worst = 0, worstF = 0, worstSet = 0, worstDc = 0;
+            for (const double f : bands) {
+                const double t = bandT60(v, ends, len, f);
+                const double th = v.bandTheory(decay, f, false, len);
+                const double thDc = v.bandTheory(decay, f, true, len);
+                rep.add(su + S(" band %.0f", f), "T60 error with the DC blocker in the theory %", (t / thDc - 1) * 100);
+                rep.add(su + S(" band %.0f", f), "T60 s", t);
+                rep.add(su + S(" band %.0f", f), "theory T60 s", th);
+                // against the SET value: every band without damping, the lowest band with it
+                const double eSet = (t / decay - 1) * 100;
+                const double eTh = (t / th - 1) * 100;
+                rep.add(su + S(" band %.0f", f), "T60 against Decay %", eSet);
+                const bool dense = th > 10 * loop;  // under ten passes the tail is a few echoes: no slope to hold against a law
+                rep.add(su + S(" band %.0f", f) + (dense ? "" : " (law under 10 passes)"), "T60 error against the damping law %", eTh, dense ? 25 : 0, false, "AetherReverb::dcBlock (39.8 Hz high-pass once per pass) against updateDecayAndDamping");
+                if (dense && std::fabs(eTh) > std::fabs(worst)) { worst = eTh; worstF = f; }
+                if (damp == 0 && std::fabs(eSet) > std::fabs(worstSet)) worstSet = eSet;
+                if (dense && std::fabs((t / thDc - 1) * 100) > std::fabs(worstDc)) worstDc = (t / thDc - 1) * 100;
+            }
+            rep.add(su + S(" worst band %.0f", worstF), "T60 error against the damping law %", worst, 25, true, "AetherReverb::dcBlock (39.8 Hz high-pass once per pass) against updateDecayAndDamping");
+            if (damp == 0) rep.add(su, "worst band T60 against Decay %", worstSet, 25, true, "AetherReverb::dcBlock (39.8 Hz high-pass once per pass) against updateDecayAndDamping");
+            rep.add(su, "worst band error once the DC blocker is in the theory %", worstDc, 0, true);
+            if (bursts == 1) rep.add(su, "growth after the input stops dB (own bar)", growth(v, ends[0] + 0.3), 1, false, "AetherReverb");
+        }
+}
+}  // namespace
+TEST_CASE("AuditAccuracy_D1_Decay1", "[.][audit-probe]") { decayCase("D1_decay1", 1, 4); }
+TEST_CASE("AuditAccuracy_D1_Decay4", "[.][audit-probe]") { decayCase("D1_decay4", 4, 1); }
+TEST_CASE("AuditAccuracy_D1_Decay15", "[.][audit-probe]") { decayCase("D1_decay15", 15, 1); }
+
+TEST_CASE("AuditAccuracy_D2_AetherExtras", "[.][audit-probe]") {
+    Report rep("D2_extras");
+    struct X { const char* n; Patch p; bool bloom; };
+    const X xs[] = {{"plain", {}, false},
+                    {"Shimmer octave 1", {{kAetherShimmerOctaveId, 1}}, false},
+                    {"Shimmer fifth 1", {{kAetherShimmerFifthId, 1}}, false},
+                    {"Shimmer octave + fifth 1", {{kAetherShimmerOctaveId, 1}, {kAetherShimmerFifthId, 1}}, false},
+                    {"Bloom 1", {{kAetherBloomSendId, 1}}, true},
+                    {"Bloom 1 bloom decay 1", {{kAetherBloomSendId, 1}, {kAetherBloomDecayId, 1}}, true},
+                    {"Spectral Diffusion 1", {{kAetherSpectralDiffusionId, 1}}, false},
+                    {"all at 1", {{kAetherShimmerOctaveId, 1}, {kAetherShimmerFifthId, 1}, {kAetherBloomSendId, 1}, {kAetherBloomDecayId, 1}, {kAetherSpectralDiffusionId, 1}}, true}};
+    for (const double decay : {4.0, 15.0, 60.0})
+        for (const double damp : {0.0, 0.4})
+            for (const X& q : xs) {
+                Verb v(with({{kAetherDecayId, decayN(decay)}, {kAetherDampingId, damp}}, q.p));
+                if (q.bloom) {
+                    float hz[32];
+                    for (int i = 0; i < 32; ++i) hz[i] = 220.0f * static_cast<float>(i + 1);
+                    v.rv->bloomNoteOn(1, hz, 32);
+                }
+                v.burst(1.0, 99);
+                const double end = static_cast<double>(v.l.size()) / kFs;
+                const double in = rmsDb(v.l, v.r, 0.5, 1.0);
+                v.silence(decay > 30 ? 25 : decay * 1.2);
+                const std::string su = S("decay %.0f damping %.1f ", decay, damp) + q.n;
+                rep.add(su, "growth after the input stops dB (own bar 1)", growth(v, end + 0.3), 1, decay < 30 || damp == 0, "AetherReverb shimmer / bloom return gain");
+                rep.add(su, "level at the end of the burst dB", in, 0, decay == 4 && damp > 0);
+                if (decay < 30)
+                    for (const double f : {125., 500., 2000., 8000.}) {
+                        const double t = bandT60(v, {end + 0.05}, decay * 1.1, f);
+                        rep.add(su + S(" band %.0f", f), "T60 s", t);
+                        rep.add(su + S(" band %.0f", f), "T60 against Decay %", (t / decay - 1) * 100, 0, decay == 4 && damp == 0);
+                    }
+            }
+}
+
+TEST_CASE("AuditAccuracy_D3_AetherFreezeMixMono", "[.][audit-probe]") {
+    Report rep("D3_freeze");
+    for (const int mode : {0, 1, 2}) {
+        const std::string name = mode == 0 ? "still" : mode == 1 ? "default modulation" : "all modulation 1";
+        const double md = mode == 0 ? 0 : mode == 1 ? 0.25 : 1, br = mode == 0 ? 0 : mode == 1 ? 0.2 : 1;
+        Verb v({{kAetherDampingId, 0.4}, {kAetherModDepthId, md}, {kAetherSizeBreathDepthId, br}, {kAetherTideDepthId, br}});
+        v.burst(2, 5);
+        v.rv->setFreeze(true);  // what the Processor calls for ID 1204 (see results: definitions)
+        v.silence(64);
+        const double a = rmsDb(v.l, v.r, 4, 9), b = rmsDb(v.l, v.r, 59, 65);
+        rep.add(name, "freeze level change over 60 s dB", b - a, 1, true, "AetherReverb freeze");
+        for (const double f : {125., 1000., 8000.}) {
+            const auto lv = [&](double t) { return db(spectrum(v.l, v.r, t, 17).band(f / 1.414, f * 1.414)); };
+            rep.add(name + S(" band %.0f", f), "freeze level change over 55 s dB", lv(64) - lv(9), 1, false, "AetherReverb freeze");
+        }
+    }
+    // mix, steady input: independent noise left and right, the same noise, and a tone cloud through the plugin
+    for (const int corr : {0, 1}) {
+        MinMax lev;
+        for (const double mix : {0.0, 0.5, 1.0}) {
+            Verb v({{kAetherMixId, mix}, {kAetherDecayId, decayN(4)}, {kAetherDampingId, 0.4}, {kAetherDimensionalityId, 0.35}});
+            Noise n{31};
+            double pw = 0;
+            std::size_t cnt = 0;
+            v.run(16, [&](float& a, float& b) { a = 0.2f * n.next(); b = corr != 0 ? a : 0.2f * n.next(); pw += a * a + b * b; ++cnt; });
+            const double k = rmsDb(v.l, v.r, 10, 16) - db(pw / static_cast<double>(cnt));
+            const std::string su = std::string(corr != 0 ? "mono" : "stereo") + S(" noise mix %.1f", mix);
+            rep.add(su, "rms against the input dB", k, 0, true);
+            rep.add(su, "K level dB", kLevel(v.l, v.r, 10, 16), 0, true);
+            rep.add(su, "mono loss dB", monoLoss(v.l, v.r, 10, 16), corr != 0 || mix > 0 ? 6 : 0, true, "AetherReverb width");
+            lev.add(k);
+        }
+        rep.add(corr != 0 ? "mono noise mix 0/0.5/1" : "stereo noise mix 0/0.5/1", "level spread dB", lev.span(), 6, true, "AetherReverb mix law");
+    }
+    MinMax lev;
+    for (const double mix : {0.0, 0.25, 0.5, 0.75, 1.0}) {
+        Render x(with(neutral(), {{kAetherMixId, mix}, {kAetherDecayId, decayN(4)}}));
+        for (const int n : {48, 55, 64}) x.on(n);
+        x.run(16);
+        const double k = kLevel(x.l, x.r, 10, 16);
+        rep.add(S("plugin, triad, aether mix %.2f", mix), "K level dB", k, 0, true);
+        rep.add(S("plugin, triad, aether mix %.2f", mix), "mono loss dB", monoLoss(x.l, x.r, 10, 16), 6, true, "AetherReverb width");
+        lev.add(k);
+    }
+    rep.add("plugin, triad, aether mix 0..1", "K level spread dB", lev.span(), 6, true, "AetherReverb mix law");
+    // pitch wobble: a steady sine, wet only
+    for (const double size : {0.5, 1.0})
+        for (const double md : {0.0, 0.25, 1.0})
+            for (const double sm : {0.0, 0.6}) {
+                Verb v({{kAetherModDepthId, md}, {kAetherModSmoothnessId, sm}, {kAetherSizeId, size}});
+                double ph = 0;
+                v.run(20, [&](float& a, float& b) { a = b = static_cast<float>(0.1 * std::sin(ph)); ph = std::fmod(ph + kTau * 1000 / kFs, kTau); });
+                // instantaneous frequency of the left output, 100 ms Hann, 20 ms steps, weighted by power
+                double m = 0, w = 0, worst = 0;
+                Cx prev = demod(v.l, 1000, at(8), at(0.1));
+                double pk = 0;
+                std::vector<std::pair<double, double>> d;
+                for (double t = 8.02; t < 19.8; t += 0.02) {
+                    const Cx c = demod(v.l, 1000, at(t), at(0.1));
+                    d.emplace_back(cents(1000 + std::arg(c * std::conj(prev)) / (kTau * 0.02), 1000), std::norm(c));
+                    pk = std::max(pk, std::norm(c));
+                    prev = c;
+                }
+                for (const auto& q : d) {
+                    m += q.first * q.first * q.second;
+                    w += q.second;
+                    if (q.second > 0.1 * pk) worst = std::max(worst, std::fabs(q.first));
+                }
+                const std::string su = S("1 kHz sine, size %.1f mod depth %.2f smoothness %.1f", size, md, sm);
+                rep.add(su, "pitch wobble rms cents (own bar 10)", std::sqrt(m / w), 10, true, "AetherReverb::updateGeometry");
+                rep.add(su, "largest pitch wobble cents", worst, 0, true);
+            }
+}
+
+// ============================================================================ E
+namespace {
+void voicesCase(const char* name, const std::vector<int>& notes, int poly) {
+    Report rep(name);
+    for (const float vel : {0.3f, 0.7f, 1.0f}) {
+        Render x({{kPolyphonyId, (poly - 1) / 15.0}});  // everything else at the plugin's defaults
+        for (const int n : notes) x.on(n, vel);
+        x.run(18);
+        const std::string su = S("defaults, %.0f notes, polyphony %.0f, velocity %.1f", static_cast<double>(notes.size()), poly, vel);
+        Krate::DSP::TapeSaturator sat[2];
+        Vec s[2] = {x.l, x.r};
+        for (int c = 0; c < 2; ++c) {
+            sat[c].setDrive(Krate::DSP::SeraphisEngine::kOutputDriveDb);
+            sat[c].setSaturation(Krate::DSP::SeraphisEngine::kOutputSaturation);
+            sat[c].setMix(1.0f);
+            sat[c].prepare(kFs, 64);
+            for (std::size_t i = 0; i + 64 <= s[c].size(); i += 64) sat[c].process(s[c].data() + i, 64);
+        }
+        // the limiter's delay: the lag with the smallest distance on the quiet start
+        std::size_t lag = 0;
+        double best = 1e30;
+        for (std::size_t g = 0; g < 200; ++g) {
+            double d = 0;
+            for (std::size_t i = at(0.3); i < at(0.6); ++i) d += std::pow(static_cast<double>(x.ol[i]) - s[0][i - g], 2);
+            if (d < best) { best = d; lag = g; }
+        }
+        std::size_t hit = 0, all = 0;
+        double peakOut = 0, peakIn = 0, minGain = 1;
+        for (std::size_t i = at(2); i < x.ol.size(); ++i) {
+            const double a = std::max(std::fabs(s[0][i - lag]), std::fabs(s[1][i - lag]));
+            const double b = std::max(std::fabs(x.ol[i]), std::fabs(x.orr[i]));
+            peakOut = std::max(peakOut, b);
+            peakIn = std::max(peakIn, a);
+            ++all;
+            if (a > 1e-3) {
+                minGain = std::min(minGain, b / a);
+                if (b < a * 0.891) ++hit;
+            }
+        }
+        rep.add(su, "limiter input null on the quiet start dB", db(best / 0.3 / kFs) - db(power(s[0], 0.3, 0.6)), 0, true);
+        rep.add(su, "limiter delay samples", static_cast<double>(lag), 0, true);
+        rep.add(su, "K level of the output dB", kLevel(x.ol, x.orr, 6, 18), 0, true);
+        rep.add(su, "output peak dBFS", 20 * std::log10(peakOut), 0, true);
+        rep.add(su, "peak before the limiter dBFS", 20 * std::log10(peakIn), 0, true);
+        rep.add(su, "deepest gain reduction dB", 20 * std::log10(minGain), 0, true);
+        rep.add(su, "samples changed by more than 1 dB %", 100.0 * static_cast<double>(hit) / static_cast<double>(all), notes.size() == 3 ? 5 : 0, true, "SeraphisEngine gain staging before TruePeakLimiter");
+    }
+}
+}  // namespace
+TEST_CASE("AuditAccuracy_E1_OneNote", "[.][audit-probe]") { voicesCase("E1_one", {60}, 8); }
+TEST_CASE("AuditAccuracy_E1_Triad", "[.][audit-probe]") { voicesCase("E1_triad", {48, 52, 55}, 8); }
+TEST_CASE("AuditAccuracy_E1_Eight", "[.][audit-probe]") { voicesCase("E1_eight", {36, 43, 48, 52, 55, 60, 64, 67}, 8); }
+TEST_CASE("AuditAccuracy_E1_Sixteen", "[.][audit-probe]") { voicesCase("E1_sixteen", {36, 40, 43, 48, 50, 52, 55, 57, 60, 62, 64, 67, 69, 72, 76, 79}, 16); }
+
+TEST_CASE("AuditAccuracy_E2_Send", "[.][audit-probe]") {
+    Report rep("E2_send");
+    const auto shot = [&](const Patch& p, double sec) {
+        Render x(with(neutral(), with({{kFxDelaySpreadId, 0}, {kFxDelayFeedbackId, 0}, {kFxDelayTiltId, 0.5}, {kFxDelayDiffusionId, 0}, {kFxDelayWidthId, 0}, {kFxDelayMixId, 1}}, p)), 2.0);
+        x.on(60);
+        x.run(0.15);
+        x.off(60);
+        x.run(sec);
+        return std::pair{x.l, x.r};
+    };
+    const auto dry = shot({{kFxDelayMixId, 0}}, 5);
+    const double eDry = power(dry.first, 0, 1) + power(dry.second, 0, 1);
+    const auto lagOf = [&](const Vec& e, double from, double to) {
+        // cross-correlation with the dry shot, one-sample steps after a 16-sample search
+        const auto cc = [&](std::size_t g) {
+            double s = 0;
+            for (std::size_t i = 0; i < at(0.3) && i + g < e.size(); ++i) s += static_cast<double>(dry.first[i]) * e[i + g];
+            return s;
+        };
+        std::size_t best = at(from);
+        double b = -1e30;
+        for (std::size_t g = at(from); g < at(to); g += 4) if (const double c = cc(g); c > b) { b = c; best = g; }
+        const std::size_t c0 = best;
+        for (std::size_t g = c0 > 8 ? c0 - 8 : 0; g < c0 + 8; ++g) if (const double c = cc(g); c > b) { b = c; best = g; }
+        return static_cast<double>(best) / kFs * 1000;
+    };
+    for (const double ms : {0.0, 50.0, 100.0, 250.0, 500.0, 1000.0, 2000.0}) {
+        const auto w = shot({{kFxDelayTimeId, ms / 2000}}, 5);
+        const Vec el = sub(w.first, dry.first), er = sub(w.second, dry.second);
+        const double got = lagOf(el, 0, ms / 1000 + 0.5);
+        const std::string su = S("send 1, time %.0f ms", ms);
+        rep.add(su, "echo after ms", got, 0, true);
+        if (ms > 0) rep.add(su, "echo late by ms", got - ms, 0, true);
+        if (ms > 0) rep.add(su, "echo time error %", (got / ms - 1) * 100, 2, true, "Processor::runSendStage FIFO (512) + SpectralDelay STFT latency (1024), not taken off the set time");
+        const double t = got / 1000;
+        rep.add(su, "echo level against the dry note dB", db((power(el, std::max(0., t - 0.05), t + 0.9) + power(er, std::max(0., t - 0.05), t + 0.9)) * (0.9 + std::min(t, 0.05)) / eDry), 0, true);
+    }
+    for (const double mix : {0.5, 0.25}) {
+        const auto w = shot({{kFxDelayTimeId, 0.25}, {kFxDelayMixId, mix}}, 5);
+        const auto f = shot({{kFxDelayTimeId, 0.25}}, 5);
+        const double d = rmsDb(sub(w.first, dry.first), sub(w.second, dry.second), 0.4, 2) - rmsDb(sub(f.first, dry.first), sub(f.second, dry.second), 0.4, 2);
+        rep.add(S("send %.2f against send 1, 500 ms", mix), "level error dB (own bar 1)", d - 20 * std::log10(mix), 1, true, "Processor::runSendStage");
+    }
+    const auto fb = shot({{kFxDelayTimeId, 0.25}, {kFxDelayFeedbackId, 0.5 / 0.95}}, 5);
+    const Vec a = sub(fb.first, dry.first), b = sub(fb.second, dry.second);
+    const double e1 = rmsDb(a, b, 0.5, 0.95), e2 = rmsDb(a, b, 1.0, 1.45), e3 = rmsDb(a, b, 1.5, 1.95);
+    rep.add("500 ms feedback 0.5", "second echo against the first dB (set -6.02)", e2 - e1, 0, true);
+    rep.add("500 ms feedback 0.5", "feedback level error dB (own bar 1)", 0.5 * (e3 - e1) + 6.02, 1, true, "SpectralDelay feedback");
+    for (const int i : {0, 4, 7, 9}) {
+        const double want = Krate::DSP::dropdownToDelayMs(i, 120.0);
+        const auto w = shot({{kFxDelaySyncId, 1}, {kFxDelaySyncNoteId, i / 9.0}}, 5);
+        const double got = lagOf(sub(w.first, dry.first), 0, want / 1000 + 0.4);
+        rep.add(S("tempo sync 120 bpm index %.0f = %.2f ms", i, want), "echo after ms", got, 0, true);
+        rep.add(S("tempo sync 120 bpm index %.0f = %.2f ms", i, want), "echo time error %", (got / want - 1) * 100, 2, true, "Processor::runSendStage FIFO (512) + SpectralDelay STFT latency (1024), not taken off the set time");
+    }
+}
+
+TEST_CASE("AuditAccuracy_E3_WanderTailSteal", "[.][audit-probe]") {
+    Report rep("E3_wander");
+    Vec refL, refR;
+    for (const int mode : {0, 1, 2, 3}) {
+        Render x({{kFxWanderDepthId, mode & 1 ? 1. : 0.}, {kFxAzimuthDepthId, mode & 2 ? 1. : 0.}, {kFxWanderRateId, 0}});
+        for (const int n : {48, 52, 55}) x.on(n, 0.7f);
+        x.run(70);
+        if (mode == 0) { refL = x.l; refR = x.r; continue; }
+        const std::string su = S("defaults, triad, wander %.0f azimuth %.0f rate 0", mode & 1, mode >> 1);
+        MinMax lev, mono, bal;
+        for (double t = 10; t < 70; t += 1) {
+            lev.add(rmsDb(x.l, x.r, t, t + 1) - rmsDb(refL, refR, t, t + 1));
+            mono.add(monoLoss(x.l, x.r, t, t + 1));
+            bal.add(db(power(x.l, t, t + 1)) - db(power(x.r, t, t + 1)));
+        }
+        rep.add(su, "level against no wander, lowest second dB", lev.lo, 6, true, "Processor::runWanderStage");
+        rep.add(su, "level against no wander, highest second dB", lev.hi, 6, true, "Processor::runWanderStage");
+        rep.add(su, "worst mono loss of a second dB", mono.hi, 6, true, "Processor::runWanderStage");
+        rep.add(su, "balance range dB", bal.span(), 0, true);
+    }
+    rep.add("defaults, triad, no wander", "mono loss dB", monoLoss(refL, refR, 10, 70), 6, true, "Aether / cloud width");
+    for (const double decay : {0.5, 4.0, 15.0}) {
+        Render x({{kAetherDecayId, decayN(decay)}, {kEnvReleaseMsId, decay < 1 ? 0. : logn(8000, 1, static_cast<double>(Krate::DSP::MultiStageEnvelope::kMaxStageTimeMs))}});
+        x.on(48);
+        x.run(8);
+        x.off(48);
+        const double reported = static_cast<double>(x.fx.proc->getTailSamples());
+        x.run(decay < 1 ? 30 : 70);
+        double last = 0;
+        for (double t = 8; t + 0.1 < x.now(); t += 0.1)
+            if (rmsDb(x.ol, x.orr, t, t + 0.1) > -90) last = t + 0.1 - 8;
+        const std::string su = S("defaults, note off, aether decay %.1f s", decay);
+        rep.add(su, "real tail above -90 dB s", last, 0, true);
+        rep.add(su, "reported tail samples (4294967295 = infinite)", reported, 0, true);
+        rep.add(su, "real tail beyond the reported one s", std::max(0.0, last - (reported >= 4294967295.0 ? 1e9 : reported / kFs)), 1e-6, true, "Processor::getTailSamples");
+    }
+    // steal and retrigger
+    struct T { const char* n; Patch p; };
+    const Patch slow = {{kEnvStage0MsId, logn(2000, 1, static_cast<double>(Krate::DSP::MultiStageEnvelope::kMaxStageTimeMs))}};
+    const T ts[] = {{"defaults", {}}, {"neutral, attack 2 s", with(neutral(), slow)}, {"neutral sine, attack 2 s", with(neutral(), with({{kCloudRichnessId, 0}}, slow))}};
+    for (const T& t : ts) {
+        for (const int second : {55, 48}) {
+            for (const double poly : {1.0, 2.0}) {
+                Render x(with(t.p, {{kPolyphonyId, (poly - 1) / 15}}), 2.0);
+                x.on(48);
+                if (poly > 1) x.on(60);
+                x.run(12);
+                if (second == 48) x.off(48);
+                x.run(0.032);
+                const double ev = x.now();
+                x.on(second);
+                x.run(6);
+                const std::string su = std::string(t.n) + S(", polyphony %.0f, ", poly) + (second == 48 ? "same note again" : "steal by another note");
+                const Click c = click(x.l, ev, 0.1, 1, 3);
+                rep.add(su, "click ratio", c.ratio, 4, true, "SeraphisVoice::silence / SeraphisEngine::teardownAndStart");
+                rep.add(su, "steady frame ratio", c.base);
+                rep.add(su, "loudest frame against its surroundings (1 = loud stretch, no click)", c.alone, 0, true);
+                rep.add(su, "click after the event ms", c.atMs, 0, true);
+            }
+        }
+    }
+}
+
+TEST_CASE("AuditAccuracy_E4_Velocity", "[.][audit-probe]") {
+    Report rep("E4_velocity");
+    const double want = 20 * std::log10(127.0 / std::round(0.3 * 127));
+    struct T { const char* n; Patch p; double limit; };
+    const Patch dflt = {};
+    const T ts[] = {{"all defaults", {}, 6},
+                    {"defaults, body Input AGC off", {{kBodyInputAgcId, 0}}, 6},
+                    {"defaults, body Mix 0", {{kBodyMixId, 0}}, 6},
+                    {"defaults, body bypass", {{kBodyResonatorBypassId, 1}}, 6},
+                    {"neutral, body Mix 0", neutral(), 6},
+                    {"neutral, body Mix 1", with(neutral(), {{kBodyMixId, 1}}), 6},
+                    {"neutral, body Mix 1, Input AGC off", with(neutral(), {{kBodyMixId, 1}, {kBodyInputAgcId, 0}}), 6}};
+    for (const T& q : ts) {
+        Vec l[2], r[2];
+        for (int i = 0; i < 2; ++i) {
+            Render x(q.p, 2.0);
+            x.on(60, i == 0 ? 0.3f : 1.0f);
+            x.run(20);
+            l[i] = std::move(x.l);
+            r[i] = std::move(x.r);
+        }
+        for (const double t : {0.5, 1.0, 2.0, 4.0, 8.0}) {
+            const double d = rmsDb(l[1], r[1], t, t + 0.5) - rmsDb(l[0], r[0], t, t + 0.5);
+            rep.add(std::string(q.n) + S(", %.1f s after note-on", t), "velocity 1.0 against 0.3 dB", d, 0, true);
+        }
+        const double d = rmsDb(l[1], r[1], 12, 20) - rmsDb(l[0], r[0], 12, 20);
+        rep.add(std::string(q.n) + ", 12-20 s", "velocity 1.0 against 0.3 dB", d, 0, true);
+        rep.add(std::string(q.n) + ", 12-20 s", "velocity range missing against the linear law dB (own bar)", want - d, q.limit, true, "ContinuousBody input AGC (rmsGain_) and excitation compensation cancel SeraphisVoice::velocity_");
+    }
+    // the release: the body's gain works against the voice envelope too
+    for (const double agc : {1.0, 0.0})
+        for (const double mix : {0.0, 1.0}) {
+            if (agc < 1 && mix < 1) continue;
+            const double top = static_cast<double>(Krate::DSP::MultiStageEnvelope::kMaxStageTimeMs);
+            Render x(with(neutral(), {{kBodyMixId, mix}, {kBodyMaterialId, 0.75}, {kBodyInputAgcId, agc}, {kCloudDecayId, 1}, {kEnvReleaseMsId, logn(8000, 1, top)}}), 2.0);
+            x.on(60);
+            x.run(12);
+            x.off(60);
+            x.run(10);
+            const double ref = rmsDb(x.l, x.r, 11, 12);
+            for (const double t : {1.0, 2.0, 4.0, 6.0})
+                rep.add(S("release 8 s, Chamber mix %.0f, AGC %.0f", mix, agc) + S(", %.0f s after note-off", t), "level against the held note dB", rmsDb(x.l, x.r, 12 + t, 12.1 + t) - ref, 0, true);
+        }
+}

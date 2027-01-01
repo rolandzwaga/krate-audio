@@ -1,0 +1,98 @@
+case,setup,metric,value,bad_bar,verdict
+A6_travel,60 bpm 2 states 1/16,set journey s,0.25,0,ok
+A6_travel,60 bpm 2 states 1/16,real journey s,1,0,ok
+A6_travel,60 bpm 2 states 1/16,journey time error %,300,2,bad
+A6_travel,60 bpm 2 states 1/8,set journey s,0.5,0,ok
+A6_travel,60 bpm 2 states 1/8,real journey s,1,0,ok
+A6_travel,60 bpm 2 states 1/8,journey time error %,100,2,bad
+A6_travel,60 bpm 2 states 1/4,set journey s,1,0,ok
+A6_travel,60 bpm 2 states 1/4,real journey s,1,0,ok
+A6_travel,60 bpm 2 states 1/4,journey time error %,-9.992e-13,2,ok
+A6_travel,60 bpm 2 states 1/2,set journey s,2,0,ok
+A6_travel,60 bpm 2 states 1/2,real journey s,2,0,ok
+A6_travel,60 bpm 2 states 1/2,journey time error %,2.1982e-12,2,ok
+A6_travel,60 bpm 2 states 1 Bar,set journey s,4,0,ok
+A6_travel,60 bpm 2 states 1 Bar,real journey s,4,0,ok
+A6_travel,60 bpm 2 states 1 Bar,journey time error %,-4.1633e-12,2,ok
+A6_travel,60 bpm 2 states 2 Bars,set journey s,8,0,ok
+A6_travel,60 bpm 2 states 2 Bars,real journey s,8,0,ok
+A6_travel,60 bpm 2 states 2 Bars,journey time error %,-8.1601e-12,2,ok
+A6_travel,60 bpm 2 states 4 Bars,set journey s,16,0,ok
+A6_travel,60 bpm 2 states 4 Bars,real journey s,16,0,ok
+A6_travel,60 bpm 2 states 4 Bars,journey time error %,-1.0503e-11,2,ok
+A6_travel,60 bpm 2 states 8 Bars,set journey s,32,0,ok
+A6_travel,60 bpm 2 states 8 Bars,real journey s,32,0,ok
+A6_travel,60 bpm 2 states 8 Bars,journey time error %,5.5622e-11,2,ok
+A6_travel,120 bpm 2 states 1/16,set journey s,0.125,0,ok
+A6_travel,120 bpm 2 states 1/16,real journey s,1,0,ok
+A6_travel,120 bpm 2 states 1/16,journey time error %,700,2,bad
+A6_travel,120 bpm 4 states 1/16,set journey s,0.125,0,ok
+A6_travel,120 bpm 4 states 1/16,real journey s,1,0,ok
+A6_travel,120 bpm 4 states 1/16,journey time error %,700,2,bad
+A6_travel,120 bpm 2 states 1/8,set journey s,0.25,0,ok
+A6_travel,120 bpm 2 states 1/8,real journey s,1,0,ok
+A6_travel,120 bpm 2 states 1/8,journey time error %,300,2,bad
+A6_travel,120 bpm 4 states 1/8,set journey s,0.25,0,ok
+A6_travel,120 bpm 4 states 1/8,real journey s,1,0,ok
+A6_travel,120 bpm 4 states 1/8,journey time error %,300,2,bad
+A6_travel,120 bpm 2 states 1/4,set journey s,0.5,0,ok
+A6_travel,120 bpm 2 states 1/4,real journey s,1,0,ok
+A6_travel,120 bpm 2 states 1/4,journey time error %,100,2,bad
+A6_travel,120 bpm 4 states 1/4,set journey s,0.5,0,ok
+A6_travel,120 bpm 4 states 1/4,real journey s,1,0,ok
+A6_travel,120 bpm 4 states 1/4,journey time error %,100,2,bad
+A6_travel,120 bpm 2 states 1/2,set journey s,1,0,ok
+A6_travel,120 bpm 2 states 1/2,real journey s,1,0,ok
+A6_travel,120 bpm 2 states 1/2,journey time error %,-9.992e-13,2,ok
+A6_travel,120 bpm 4 states 1/2,set journey s,1,0,ok
+A6_travel,120 bpm 4 states 1/2,real journey s,1,0,ok
+A6_travel,120 bpm 4 states 1/2,journey time error %,-9.992e-13,2,ok
+A6_travel,120 bpm 2 states 1 Bar,set journey s,2,0,ok
+A6_travel,120 bpm 2 states 1 Bar,real journey s,2,0,ok
+A6_travel,120 bpm 2 states 1 Bar,journey time error %,2.1982e-12,2,ok
+A6_travel,120 bpm 4 states 1 Bar,set journey s,2,0,ok
+A6_travel,120 bpm 4 states 1 Bar,real journey s,2,0,ok
+A6_travel,120 bpm 4 states 1 Bar,journey time error %,2.1982e-12,2,ok
+A6_travel,120 bpm 2 states 2 Bars,set journey s,4,0,ok
+A6_travel,120 bpm 2 states 2 Bars,real journey s,4,0,ok
+A6_travel,120 bpm 2 states 2 Bars,journey time error %,-4.1633e-12,2,ok
+A6_travel,120 bpm 4 states 2 Bars,set journey s,4,0,ok
+A6_travel,120 bpm 4 states 2 Bars,real journey s,4,0,ok
+A6_travel,120 bpm 4 states 2 Bars,journey time error %,-4.1633e-12,2,ok
+A6_travel,120 bpm 2 states 4 Bars,set journey s,8,0,ok
+A6_travel,120 bpm 2 states 4 Bars,real journey s,8,0,ok
+A6_travel,120 bpm 2 states 4 Bars,journey time error %,-8.1601e-12,2,ok
+A6_travel,120 bpm 4 states 4 Bars,set journey s,8,0,ok
+A6_travel,120 bpm 4 states 4 Bars,real journey s,8,0,ok
+A6_travel,120 bpm 4 states 4 Bars,journey time error %,-8.1601e-12,2,ok
+A6_travel,120 bpm 2 states 8 Bars,set journey s,16,0,ok
+A6_travel,120 bpm 2 states 8 Bars,real journey s,16,0,ok
+A6_travel,120 bpm 2 states 8 Bars,journey time error %,-1.0503e-11,2,ok
+A6_travel,120 bpm 4 states 8 Bars,set journey s,16,0,ok
+A6_travel,120 bpm 4 states 8 Bars,real journey s,16,0,ok
+A6_travel,120 bpm 4 states 8 Bars,journey time error %,-1.0503e-11,2,ok
+A6_travel,180 bpm 2 states 1/16,set journey s,0.083333,0,ok
+A6_travel,180 bpm 2 states 1/16,real journey s,1,0,ok
+A6_travel,180 bpm 2 states 1/16,journey time error %,1100,2,bad
+A6_travel,180 bpm 2 states 1/8,set journey s,0.16667,0,ok
+A6_travel,180 bpm 2 states 1/8,real journey s,1,0,ok
+A6_travel,180 bpm 2 states 1/8,journey time error %,500,2,bad
+A6_travel,180 bpm 2 states 1/4,set journey s,0.33333,0,ok
+A6_travel,180 bpm 2 states 1/4,real journey s,1,0,ok
+A6_travel,180 bpm 2 states 1/4,journey time error %,200,2,bad
+A6_travel,180 bpm 2 states 1/2,set journey s,0.66667,0,ok
+A6_travel,180 bpm 2 states 1/2,real journey s,1,0,ok
+A6_travel,180 bpm 2 states 1/2,journey time error %,50,2,bad
+A6_travel,180 bpm 2 states 1 Bar,set journey s,1.3333,0,ok
+A6_travel,180 bpm 2 states 1 Bar,real journey s,1.3333,0,ok
+A6_travel,180 bpm 2 states 1 Bar,journey time error %,1.1102e-13,2,ok
+A6_travel,180 bpm 2 states 2 Bars,set journey s,2.6667,0,ok
+A6_travel,180 bpm 2 states 2 Bars,real journey s,2.6667,0,ok
+A6_travel,180 bpm 2 states 2 Bars,journey time error %,6.6613e-14,2,ok
+A6_travel,180 bpm 2 states 4 Bars,set journey s,5.3333,0,ok
+A6_travel,180 bpm 2 states 4 Bars,real journey s,5.3333,0,ok
+A6_travel,180 bpm 2 states 4 Bars,journey time error %,-6.2172e-12,2,ok
+A6_travel,180 bpm 2 states 8 Bars,set journey s,10.667,0,ok
+A6_travel,180 bpm 2 states 8 Bars,real journey s,10.667,0,ok
+A6_travel,180 bpm 2 states 8 Bars,journey time error %,-9.2149e-12,2,ok
+A6_travel,120 bpm 4 Bars, heard: fundamental settles,arrival s (set 8),7.89,0,ok

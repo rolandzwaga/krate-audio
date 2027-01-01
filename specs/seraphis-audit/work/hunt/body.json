@@ -1,0 +1,139 @@
+{
+  "findings": [
+    {
+      "title": "A held note's body level falls 9 to 15 dB within 3 s and then climbs back for 10 s, with a constant input",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/systems/continuous_body.h",
+      "line": "3681-3685",
+      "problem": "updateExcitationComp() tracks the realised coupling with couplingEnv_: 50 ms attack, 2000 ms release (kEnginePeakReleaseMs). At note onset the modal bank or string is still charging, so engineInEnv_ (the lagged input, one-pole with the plant time constant) is far too small and windowPeak / engineInEnv_ reads much too high. couplingEnv_ grabs that transient in 50 ms and lets go of it only with the 2 s release. compTarget is divided by it, so excitationComp_ is cut to a quarter or less of its right value (Glass C4: 79 to 20, right value 91) and then rises again exactly at the release rate.",
+      "consequence": "Default patch, AGC on (its default), every modal material and Strings, all notes from C3 up: the note swells in, sinks by 9 to 15 dB in the first 3 s and needs 4 to 12 s to come back. It sounds like a slow pump that the player did not ask for, and it makes the level of short and long notes differ.",
+      "evidence": "Code: `const float couplingTauMs = (windowCoupling > couplingEnv_) ? kCouplingAttackMs : kEnginePeakReleaseMs;`. Measured at 44.1 kHz, HarmonicCloud with the voice's own settings into ContinuousBody, cloud mix 0, input rms constant within 0.3 dB from 0.5 s on; body rms in dB / getExcitationComp() for seconds 0-1, 1-2, 2-3, 5-6, 9-10, 15-16: C4 Glass -17.0/79, -23.0/20, -29.7/22, -23.9/47, -19.2/77, -17.4/91. C4 Metal Plate -17.0/382, -23.0/94, -31.6/84, -27.9/153, -21.7/299, -18.6/410. C5 Glass -21.1/79, -26.6/22, -32.3/24, -25.5/58, -19.4/110, -17.0/140. C4 Strings -16.7/21, -20.5/6, -26.3/7, -21.7/11, -20.1/12, -20.2/13. ContinuousBody_ColdStartReachesTargetQuickly does not see it: it tests one pitch (220 Hz), one static spectrum and no attack.",
+      "suggested_fix": "continuous_body.h, updateExcitationComp(): let couplingEnv_ release as fast as it attacks until the engine has charged once. Add a member `bool estCharging_ = true;`. Before couplingTauMs is computed: `if (rmsGain_ >= kMaxRmsGain) estCharging_ = true; else if (estInputLag_ >= 0.9f * std::max(windowRms, kRmsFloor)) estCharging_ = false;` and use `((windowCoupling > couplingEnv_) || estCharging_) ? kCouplingAttackMs : kEnginePeakReleaseMs`. Set estCharging_ = true in clearExcitationComp(). It must be a latch: the same condition without the latch lets a log sweep into Strings reach a peak of 0.912 against the 0.73 bound of ContinuousBody_SustainedDriveBounded. Tried in a scratch copy of the header: C4 Glass becomes -17.0, -18.0, -18.0, -17.7, -17.3, -17.3 dB for the same seconds, C4 Metal Plate -17.0, -18.0, -18.6, -18.5, -18.0, -17.8, C4 Strings -16.7, -18.1, -19.9, -19.9, -20.0, -20.2, and 26 cases of continuous_body_test.cpp pass (all but the perf, long and no-allocation cases, which were not run). Vorago uses the same class: run its body tests and compare its reference sound.",
+      "failing_test": "TEST_CASE(\"ContinuousBody_HeldNoteLevelDoesNotSag\", \"[systems][continuous_body]\") in dsp/tests/unit/systems/continuous_body_test.cpp: for the 5 Seraphis materials and the notes C3, C4, C5, feed a HarmonicCloud (richness 0.6, inharmonicity 0.03, mutation 0.25, gravity 0.2, SineStack target, 0.5 s linear attack) into a fresh body with cloud mix 0 for 16 s. Assert that the rms of each second from 2 to 8 s is no more than 6 dB below the rms of seconds 12 to 16. Today C4 Glass reads about 12 dB and C4 Metal Plate about 13 dB below."
+    },
+    {
+      "title": "The level of a note depends on which note the same voice played before: up to 17 dB, peaks above 2",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/systems/seraphis_voice.h",
+      "line": "529-548",
+      "problem": "ContinuousBody's excitation estimate (excitationComp_, couplingEnv_ and the followers) is learned for one pitch and spectrum; the value it settles on runs from about 7 to 840 between notes and materials. SeraphisVoice::noteOn() only calls body_.setNoteFrequencyHz(). The body is reset only in a steal, so a voice that finished its note normally and is used again starts the next note with the gain learned for the old note. The same path is taken when the material changes while the voice is idle: startFadeTo() passes reseedExcitation = false, so the first note in the new material gets the old material's gain.",
+      "consequence": "Common playing: a low note on a voice that last played a high note is 4 to 11 dB too loud and can overshoot full scale; a high note after a low one is 9 to 17 dB too quiet for its first 3 s. Which one happens depends on the voice allocator, so equal notes come out at random levels. Choosing a material and then playing gives a wrong first note on every voice: Strings 10 dB too loud, Metal Plate 15 dB too quiet.",
+      "evidence": "Code: noteOn() has `body_.setNoteFrequencyHz(frequencyHz);` and no estimator call; continuous_body.h:2753 `configureSlotEngine(incoming, incomingIndex, false);`. SeraphisEngine, polyphony 1, velocity 100, note A 10 s, off, 25 s later note B; B's rms 0-0.5 / 0.5-1 / 1-2 / 2-3 s against B as the first note: Glass C6 after C2 -35.9 -36.2 -36.7 -36.9 against -27.0 -26.5 -25.8 -28.0; Chamber C6 after C2 -40.9 -41.1 -42.4 -33.5 against -26.5 -25.7 -25.0 -26.0; Metal Plate C2 after C6 -9.3 -6.3 -10.1 against -13.1 -10.1 -12.3. Body alone, Chamber C3 after C7: -1.6 +1.6 -1.1 dB, peak 2.93, against -12.1 -9.0 -11.2, peak 0.88 on a fresh body. Material chosen on an idle engine, then C4: Strings -19.7 -15.9 -15.3 dB against -30.2 -26.4 -25.4 with the bodies reset after the choice; Metal Plate -47.0 -44.6 -44.2 -42.6 against -31.8 -31.1 -30.7 -34.1.",
+      "suggested_fix": "Add a public `void restartExcitationEstimate() noexcept { clearExcitationComp(); snapDrive(); }` to ContinuousBody (clearExcitationComp() already seeds from material_, the chosen material). In SeraphisVoice::noteOn(), before mse_.gate(true), call it when the voice is not sounding: evaluate isFinished() (or carryIsLifeOnly_) first and call only then, so that a live retrigger keeps its estimate and a ringing tail is not touched. Not tried in code; the seed is one constant per material, so the fix of the held-note sag (continuous_body.h:3681) is needed as well for the level to be right after the onset.",
+      "failing_test": "TEST_CASE(\"SeraphisEngine_NoteLevelIndependentOfPreviousNote\") in dsp/tests/unit/systems/seraphis_engine_test.cpp: polyphony 1, atmosphere density at minimum, for Glass, Metal Plate and Chamber. Render note B (36 and 84) as the first note, and again after note A (84 and 36) was held 10 s, released and given 25 s of silence. Assert that the rms of 0.5-1 s and 1-2 s of B differ by less than 3 dB. Today Chamber 84 differs by 15 dB. Second section: applyVoiceParams with Strings or Metal Plate on an idle engine and then a note, against the same after reset(): less than 3 dB apart (today 10 to 15 dB)."
+    },
+    {
+      "title": "Changing the material under a held note leaves the new material up to 27 dB too quiet or 9 dB too loud for seconds",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/systems/continuous_body.h",
+      "line": "2753",
+      "problem": "startFadeTo() and retargetIncomingSlot() (line 2784) configure the incoming engine with reseedExcitation = false, so it is driven with the gain learned on the OLD engine. The settled gain differs widely between materials at the same note. Worse, couplingEnv_, engineInEnv_ and estInputLag_ also still describe the old engine: couplingEnv_ is in units of the old engine's peak per drive and releases with 2 s, so the estimator first moves the gain in the wrong direction. The comment at 3479-3488 says that nothing is lost by holding because G-hat re-levels the incoming engine; the measurement shows that this is not so.",
+      "consequence": "Switching or automating Body Material on a pad: Glass, Metal Plate or Ice to Chamber makes the body almost vanish for about 4 s and needs 8 s or more to return; to Strings it drops by 13 to 18 dB. Chamber to Glass or Ice jumps up by 11 to 12 dB.",
+      "evidence": "Code: `configureSlotEngine(incoming, incomingIndex, false);  // FR-033a: see there`. Real cloud at C4, switch at 6 s, body rms before, then 0.5-1 s, 1-2 s, 3-4 s, 8-12 s after, and the same material held from the start: Glass to Chamber -27.7, then -51.9 -50.7 -42.8 -25.2 (from the start -23.3). Metal Plate to Chamber -31.6, then -47.7 -46.1 -38.7 -24.3. Glass to Strings -27.7, then -34.7 -44.6 -39.9 -25.0 (-22.2). Chamber to Ice -23.6, then -11.3 -13.5 -18.4 -20.1 (-20.2). Chamber to Glass -23.6, then -12.1 -12.6 -17.5 -20.0 (-20.3).",
+      "suggested_fix": "In startFadeTo() and retargetIncomingSlot(): pass reseedExcitation = true (reseedExcitationCompFor() scales by the ratio of the seeds, at crossfade gain 0) AND drop the measurements of the old engine: couplingEnv_ = 0, engineInEnv_ = 0, estInputLag_ = 0, restartEstimatorWindow(), and the charging latch of the held-note fix set to true. Tried in a scratch copy together with the fast coupling release while the engine charges: Glass to Chamber gives -23.2 -23.1 -23.3 -23.3 dB, Glass to Strings -27.2 -25.4 -23.7 -22.8, Chamber to Ice -27.9 -25.2 -22.4 -20.3. Re-seeding alone is not enough (Glass to Chamber still -47 dB at 1-2 s). Open point: with the full change ContinuousBody_CrossfadeClickless and ContinuousBody_RetargetClickless go red on their step bar (Glass to Chamber max|dx| 0.250 against 0.197; Glass to Strings to Chamber 0.204 against 0.180), because the incoming Chamber briefly overshoots. Keep the bars: start the incoming slot's gain lower (for example the re-scaled gain minus 6 dB) or limit it during the 500 ms fade, and re-measure. Vorago uses the same path.",
+      "failing_test": "TEST_CASE(\"ContinuousBody_MaterialSwitchKeepsLevel\", \"[systems][continuous_body]\") in dsp/tests/unit/systems/continuous_body_test.cpp: HarmonicCloud input at C4, cloud mix 0.25, for all 20 pairs of Seraphis materials: 6 s in the first, setMaterial, 12 s more. Assert that the rms of 1-2 s and of 3-4 s after the switch lies within 10 dB of the rms of 8-12 s after it. Today Glass to Chamber is 25 dB below at 1-2 s."
+    },
+    {
+      "title": "Turning Resonator Bypass off under a held note bursts out 18 to 24 dB louder than before",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/systems/continuous_body.h",
+      "line": "3568-3614",
+      "problem": "While the bypass is engaged the engine is not advanced, so enginePeakAccum_ stays 0 (engineMixed = engineGain * engineOut with engineGain 0). updateExcitationComp() has no hold condition for that: with the input still present every window reads a coupling of 0, couplingEnv_ decays towards its 1e-7 floor with the 2 s release, and compTarget = gainBound * ... / coupling grows until excitationComp_ sits at its ceiling of 1024. When the bypass is released the engine is driven with that gain.",
+      "consequence": "Comparing the sound with and without the resonator while holding a note, or automating the bypass: after 4 s or more of bypass the body returns with a peak of 0.9 to 2.0 per voice instead of about 0.1 to 0.2 and stays too loud for over 2 s. Even 1 s of bypass is audible.",
+      "evidence": "Code: `enginePeak = std::max(enginePeak, std::fabs(engineMixed));` (4052) and the only holds `if (rmsGain_ >= kMaxRmsGain) return;`, drive, `if (!(coupling > kEnginePeakFloor)) return;` (3765-3774). Held C4, bypass for 10 s, then off; rms / peak before, and in the first 0.5 s after: Glass -27.7 dB / 0.073, then -3.7 dB / 1.43; Strings -24.3 / 0.14, then -6.2 / 1.16; Chamber -23.6 / 0.21, then -4.1 / 1.98 with 113 hits of the +/-2.0 clamp; Ice -26.3 / 0.08, then -3.8 / 1.30. After 4 s of bypass: Glass -10.3 dB / 0.90.",
+      "suggested_fix": "updateExcitationComp(), straight after the !agcEnabled_ branch: `if (resonatorBypass_ || bypassPos_ > 0.0f) { enginePeakAccum_ = 0.0f; engineInEnv_ = 0.0f; estInputLag_ = 0.0f; restartEstimatorWindow(); return; }`, so that excitationComp_ is held for the whole bypass and the engine counts as uncharged afterwards (it was silenced). Set the charging latch of the held-note fix there too. Tried in a scratch copy with both parts: after 10 s of bypass the first 0.5 s peak is 0.46 to 0.53 (this window still contains the end of the much louder direct path), and 1-2 s after it Glass reads -25.7 dB, Strings -23.9, Chamber -22.2, no clamp hits.",
+      "failing_test": "TEST_CASE(\"ContinuousBody_BypassHoldsExcitationEstimate\", \"[systems][continuous_body]\") in dsp/tests/unit/systems/continuous_body_test.cpp: for the 5 Seraphis materials feed a steady harmonic input at C4 for 6 s, setResonatorBypass(true) for 10 s, then false. Assert that getExcitationComp() just before the release is within 1 dB of its value before the bypass, and that the peak from 50 ms to 1 s after the release is no more than 6 dB above the peak of the 2 s before the bypass (today about +25 dB for Glass)."
+    },
+    {
+      "title": "With the default input gain control, velocity does not change the loudness of a held note",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/systems/continuous_body.h",
+      "line": "4349-4353",
+      "problem": "Velocity and the amplitude envelope scale the body's input (seraphis_voice.h:1091). The input gain control then brings any input from 12 dB below to 26 dB above 0.25 rms back to 0.25 rms, so both are removed again from the body, which at Body Mix 100 % (the default) is the whole voice.",
+      "consequence": "From velocity 32 to 127 a note has the same level from 1 s on; only the first half second differs. A sustain level or a slow growth envelope is flattened in the same way until the input falls below 0.0625 rms.",
+      "evidence": "Code: `rmsGain_ = agcEnabled_ ? std::clamp(kTargetInputRms / std::max(inputRms_, kRmsFloor), kMinRmsGain, kMaxRmsGain) : 1.0f;`. SeraphisEngine, default patch, C4, rms 1-2 s / 5-8 s: velocity 32 -30.2 / -35.5 dB, 64 -30.2 / -35.9, 127 -30.2 / -36.1. With Body Mix 0: -28.8, -22.8, -16.9 dB for the same velocities.",
+      "suggested_fix": "Needs a ruling, because the spec says that velocity scales the excitation only. Option: give ContinuousBody a setInputReferenceGain(g) that SeraphisVoice sets to velocity times envelope per chunk; controlStep() divides the measured rms by g (floored) before the clamp, so the control levels the spectrum and not the dynamics.",
+      "failing_test": "TEST_CASE(\"SeraphisEngine_VelocityScalesHeldLevel\") in dsp/tests/unit/systems/seraphis_engine_test.cpp: default parameters, note 60 at velocity 32 and 127, rms from 1 to 2 s differs by at least 6 dB (today 0.0 dB)."
+    },
+    {
+      "title": "Input AGC off makes the resonator almost silent, and turning it on again takes seconds to recover",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/systems/continuous_body.h",
+      "line": "3570-3578",
+      "problem": "With the AGC off the excitation correction is forced to 1, although the materials need 20 to 400 at their normal level, and nothing replaces it with a fixed value. The level is then set by the worst-case bound alone. When the AGC is turned on again the correction starts from 1 (log2 = 0) instead of from the material's seed, because only reset() seeds it.",
+      "consequence": "The switch reads like a leveller on/off but works like a mute: C4 at 2-4 s drops to -41 dB (Strings), -55 dB (Glass), -57 dB (Chamber) and -70 dB (Metal Plate), 29 dB apart between materials. Switching it back on leaves a gap: the level goes down further and needs 2 to 7 s to return.",
+      "evidence": "Code: `excitationCompLog2_ = 0.0f; excitationComp_ = kMinExcitationComp;`. Body rms with the AGC on / off at C4, 2-4 s: Glass -31.7 / -55.4, Strings -27.4 / -41.1, Metal Plate -34.2 / -69.5, Chamber -24.9 / -56.6, Ice -30.1 / -54.4. Held C4, AGC off for 2 s, then on, rms 0-0.5 s / 1-2 s / 3-4 s after: Metal Plate -46.5 / -42.1 / -29.7, Glass -48.8 / -30.3 / -23.8. Engine at the default patch, velocity 127, AGC off: -65.8 dB at 1-2 s.",
+      "suggested_fix": "In the AGC-off branch hold the material's seed as a fixed correction (seedLog2For() without its agcEnabled_ early return, updated on a material change) instead of 1; the path stays a fixed gain. In setInputAgcEnabled(true) after false, set excitationCompLog2_ to that seed. One factory preset uses AGC off with Drive 2.5 (tools/seraphis_preset_defs.h:632-633): set its level again by measurement.",
+      "failing_test": "TEST_CASE(\"ContinuousBody_AgcOffLevelsMaterials\") in dsp/tests/unit/systems/continuous_body_test.cpp: AGC off, harmonic input at 0.25 rms, C4: the rms of the 5 Seraphis materials lies within 15 dB and above -45 dB; after turning the AGC on the rms 1 s later is not lower than before."
+    },
+    {
+      "title": "Body Drive steps without smoothing while Resonator Bypass is on",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/systems/continuous_body.h",
+      "line": "3874-3877, 4039-4053",
+      "problem": "The direct path of the bypass uses cloudDriveGain() = rmsGain_ * userDrive_, read raw per sub-chunk. Only the engine path goes through the 50 ms driveLog10 smoother. setDrive() and setInputAgcEnabled() document that the drive smoother absorbs the step. userDrive_ comes straight from the parameter atomic.",
+      "consequence": "With the bypass on, each host step of the Drive knob or its automation is a click; the AGC switch clicks as well.",
+      "evidence": "Code: `return rmsGain_ * userDrive_;` and `bodyScratch_[s] = engineMixed + (bypassGain * cloudDrive * mono[s]);`. 261.6 Hz sine in, content above 6 kHz: Drive 1 to 4 with the bypass on goes from -73.9 dB to -22.7 dB at the step (signal peak 0.34); the same step without the bypass stays at -92.2 dB. AGC off with the bypass on: -52.2 dB.",
+      "suggested_fix": "Give the direct path its own OnePoleSmoother in log10 (kDriveSmoothMs), target log10(max(rmsGain_ * userDrive_, kMinDriveGain)), advanced in updateDrive(), snapped in snapDrive(), and interpolate the gain linearly over the sub-chunk in renderSub().",
+      "failing_test": "TEST_CASE(\"ContinuousBody_BypassDriveStepIsClickless\") in dsp/tests/unit/systems/continuous_body_test.cpp: sine input, bypass on, setDrive(1 to 4) at four chunk phases: the content above 6 kHz stays more than 40 dB below the signal."
+    },
+    {
+      "title": "With Key Tracking below 100 %, a material change retunes the old, still ringing material at once",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/systems/continuous_body.h",
+      "line": "2324-2333, 2933-2946",
+      "problem": "The body pitch is one value, computed from the reference pitch of the NEW material as soon as setMaterial() is called. applyEngineRetune() retunes every active slot to it, the outgoing one included, and the pitch smoother does not help because the reference is not smoothed.",
+      "consequence": "The ring that should fade out at its own pitch jumps by up to three octaves (Ice to Chamber at 0 %) in one chunk and fades out there: at 0 % tracking Glass rings at 660 Hz and continues at 330 Hz when Metal Plate is chosen.",
+      "evidence": "Code: `const float refHz = profileFor(material_).referenceHz;` and `for (Slot& slot : slots_) { ... buildModalModeSet(p, bodyHz_, slot.modeCount);`. Input off, Resonance 100 %, amplitude before and 20-170 ms after the switch: tracking 0 %, Glass to Metal Plate: 660 Hz 0.0086 to 0.0000, 330 Hz 0.0000 to 0.0074; tracking 50 %: 416 Hz 0.0106 to 0.0000, 294 Hz 0.0000 to 0.0093. Without the switch 660 Hz keeps 0.0078.",
+      "suggested_fix": "Compute the body pitch per slot: a bodyHzFor(slot.material) helper with the formula of updateBodyPitch(), stored in the slot, and use it in applyEngineRetune(), applyNonModalRetune(), the configure functions and combFundamentalHz() in place of the shared bodyHz_. At 100 % tracking nothing changes.",
+      "failing_test": "TEST_CASE(\"ContinuousBody_OutgoingMaterialKeepsItsPitch\") in dsp/tests/unit/systems/continuous_body_test.cpp: tracking 0, Glass rung with noise, input off, setMaterial(MetalPlate): in the next 150 ms the 660 Hz line stays above 50 % of its amplitude and 330 Hz below 10 % of it."
+    },
+    {
+      "title": "Moving Cloud Size roughens the sound: the eight allpass delays jump once per 64 samples",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/systems/continuous_body.h",
+      "line": "2313-2321",
+      "problem": "applyCloudGeometry() pushes the smoothed size once per control chunk and then snaps the network's own smoothers, so all the delay lengths change in steps at the chunk rate and the read positions jump. The comment says that the snap only relocates the continuity; for a delay length it removes it.",
+      "consequence": "Automating or turning Cloud Size adds broadband zipper noise to the decay cloud, also with a slow sweep and at the default Cloud Mix of 25 %. With Cloud Mix 100 % the largest sample step grows from 0.002 to 0.054 (Glass).",
+      "evidence": "Code: `cloud_.diffusion.setSize(...); ... cloud_.diffusion.snapSmoothers();`. 261.6 Hz sine in, Cloud Mix 25 %, signal peak 0.17: content above 6 kHz is -108.9 dB at rest, -39.9 dB during a 2 s sweep of Size from 100 % to 0, -61.0 dB for a step from 100 % to 90 %. A 2 s sweep of Width stays at -105.7 dB.",
+      "suggested_fix": "While cloudSizeSmoother_ has not settled, do not snap the size: let DiffusionNetwork take its per-sample path (its own 10 ms smoother then ramps between the chunk targets) and snap only once the size is settled, which keeps the cheap static path at rest. Measure the CPU cost of the moving case and the block-size rows.",
+      "failing_test": "TEST_CASE(\"ContinuousBody_CloudSizeSweepIsSmooth\") in dsp/tests/unit/systems/continuous_body_test.cpp: sine input, Cloud Mix 0.25, Size swept from 1 to 0 over 2 s: the content above 6 kHz stays at least 50 dB below the signal (today about 25 dB below)."
+    },
+    {
+      "title": "The Chamber body stops following the note at 1000 Hz, and its combs merge from about 555 Hz",
+      "severity": "low",
+      "file": "dsp/include/krate/dsp/systems/continuous_body.h",
+      "line": "3273-3289",
+      "problem": "The comb pitch is clamped to 1000 Hz and each comb delay to 1 ms, so above B5 all six combs share one fixed pitch.",
+      "consequence": "High Chamber notes ring at 1 kHz whatever the key, with Key Tracking at 100 %.",
+      "evidence": "`std::clamp(bodyHz_, kCombMinFundamentalHz, kCombMaxFundamentalHz)` with a maximum of 1000, and `std::clamp(1000.0f / std::max(freq, 1.0f), 1.0f, kCombMaxDelayMs)`.",
+      "suggested_fix": "combFundamentalHz(): fold a body pitch above 500 Hz down by octaves so that all the combs stay inside the range.",
+      "failing_test": ""
+    },
+    {
+      "title": "The Cloud Mix and bypass gains are held for 64 samples and step between chunks",
+      "severity": "low",
+      "file": "dsp/include/krate/dsp/systems/continuous_body.h",
+      "line": "3984, 4063-4084",
+      "problem": "The equal-power gains are read once per sub-chunk while their ramps last only 10 to 20 ms, so the ramp is a staircase of 7 to 14 steps.",
+      "consequence": "A faint zipper when Cloud Mix jumps or the bypass is switched.",
+      "evidence": "Content above 6 kHz with a sine input: -108.9 dB at rest, -44.7 dB for Cloud Mix 25 % to 100 %; bypass on -45.0 dB.",
+      "suggested_fix": "renderSub(): interpolate the gains linearly from the last chunk's values to the new ones.",
+      "failing_test": ""
+    }
+  ],
+  "covered": [
+    "dsp/include/krate/dsp/systems/continuous_body.h",
+    "plugins/seraphis/src/parameters/body_params.h",
+    "dsp/include/krate/dsp/systems/seraphis_voice.h (noteOn, reset, silence, setup and render order)",
+    "dsp/include/krate/dsp/systems/seraphis_engine.h (applyVoiceParams, event dispatch, non-finite recovery)",
+    "dsp/tests/unit/systems/continuous_body_test.cpp (cold start and bypass reset cases; the other cases run, not read)"
+  ],
+  "not_checked": [
+    "modal_resonator_bank.h, waveguide_string.h, timevar_comb_bank.h and diffusion_network.h were measured through the body, not read line by line; the known Membrum and Innexus defects of the bank and the string were not matched one by one",
+    "Recovery after an overflow: read only, not provoked; no defect seen in the code",
+    "Flutter of the diffusion cloud was not measured. Its decay was: at Damping 0 to 30 % the measured decay time is 0.8 to 1.0 times the display; at Damping 100 % and 30 s it is 10 to 16 s",
+    "Retuning per chunk while the cloud drifts, Resonance and Damping steps: only the step size and level were measured on C4 (Glass, Strings, Chamber), no defect found",
+    "All measurements at 44.1 kHz on Linux, without listening; the proposed fixes of the estimator were tried in a scratch copy only, never in the repository, and not against Vorago"
+  ]
+}

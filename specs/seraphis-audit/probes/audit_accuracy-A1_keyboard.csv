@@ -1,0 +1,105 @@
+case,setup,metric,value,bad_bar,verdict
+A1_keyboard,richness 0.6 note 24,strongest component off the partials Hz,35.889,0,ok
+A1_keyboard,richness 0.6 note 24,pitch error cents,0.00035759,3,ok
+A1_keyboard,richness 0.6 note 24,K level dB,-23.041,0,ok
+A1_keyboard,richness 0.6 note 24,rms dB,-18.15,0,ok
+A1_keyboard,richness 0.6 note 24,energy off the partials dB,-93.391,0,ok
+A1_keyboard,richness 0.6 note 24,centroid Hz,64.761,0,ok
+A1_keyboard,richness 0.6 note 36,strongest component off the partials Hz,62.256,0,ok
+A1_keyboard,richness 0.6 note 36,pitch error cents,-3.304e-05,3,ok
+A1_keyboard,richness 0.6 note 36,K level dB,-20.43,0,ok
+A1_keyboard,richness 0.6 note 36,rms dB,-18.147,0,ok
+A1_keyboard,richness 0.6 note 36,energy off the partials dB,-92.934,0,ok
+A1_keyboard,richness 0.6 note 36,centroid Hz,129.35,0,ok
+A1_keyboard,richness 0.6 note 48,strongest component off the partials Hz,134.03,0,ok
+A1_keyboard,richness 0.6 note 48,pitch error cents,8.3341e-06,3,ok
+A1_keyboard,richness 0.6 note 48,K level dB,-19.188,0,ok
+A1_keyboard,richness 0.6 note 48,rms dB,-18.139,0,ok
+A1_keyboard,richness 0.6 note 48,energy off the partials dB,-94.674,0,ok
+A1_keyboard,richness 0.6 note 48,centroid Hz,258.01,0,ok
+A1_keyboard,richness 0.6 note 60,strongest component off the partials Hz,264.77,0,ok
+A1_keyboard,richness 0.6 note 60,pitch error cents,-1.3617e-06,3,ok
+A1_keyboard,richness 0.6 note 60,K level dB,-18.527,0,ok
+A1_keyboard,richness 0.6 note 60,rms dB,-18.126,0,ok
+A1_keyboard,richness 0.6 note 60,energy off the partials dB,-92.846,0,ok
+A1_keyboard,richness 0.6 note 60,centroid Hz,513.26,0,ok
+A1_keyboard,richness 0.6 note 72,strongest component off the partials Hz,520.02,0,ok
+A1_keyboard,richness 0.6 note 72,pitch error cents,-6.9347e-05,3,ok
+A1_keyboard,richness 0.6 note 72,K level dB,-17.813,0,ok
+A1_keyboard,richness 0.6 note 72,rms dB,-18.101,0,ok
+A1_keyboard,richness 0.6 note 72,energy off the partials dB,-95.292,0,ok
+A1_keyboard,richness 0.6 note 72,centroid Hz,1015.6,0,ok
+A1_keyboard,richness 0.6 note 84,strongest component off the partials Hz,1043.3,0,ok
+A1_keyboard,richness 0.6 note 84,pitch error cents,2.8681e-06,3,ok
+A1_keyboard,richness 0.6 note 84,K level dB,-16.763,0,ok
+A1_keyboard,richness 0.6 note 84,rms dB,-18.052,0,ok
+A1_keyboard,richness 0.6 note 84,energy off the partials dB,-93.132,0,ok
+A1_keyboard,richness 0.6 note 84,centroid Hz,1989.2,0,ok
+A1_keyboard,richness 0.6 note 96,strongest component off the partials Hz,22471,0,ok
+A1_keyboard,richness 0.6 note 96,pitch error cents,-7.9219e-05,3,ok
+A1_keyboard,richness 0.6 note 96,K level dB,-15.254,0,ok
+A1_keyboard,richness 0.6 note 96,rms dB,-18.021,0,ok
+A1_keyboard,richness 0.6 note 96,energy off the partials dB,-36.91,0,ok
+A1_keyboard,richness 0.6 note 96,centroid Hz,3494.2,0,ok
+A1_keyboard,richness 0.6 note 108,strongest component off the partials Hz,3996.8,0,ok
+A1_keyboard,richness 0.6 note 108,pitch error cents,-78.691,3,bad
+A1_keyboard,richness 0.6 note 108,K level dB,-14.585,0,ok
+A1_keyboard,richness 0.6 note 108,rms dB,-17.881,0,ok
+A1_keyboard,richness 0.6 note 108,energy off the partials dB,-93.256,0,ok
+A1_keyboard,richness 0.6 note 108,centroid Hz,6109.2,0,ok
+A1_keyboard,notes 24..108 richness 0.6,worst pitch error cents,78.691,3,bad
+A1_keyboard,notes 24..108 richness 0.6,K level spread dB,8.4558,9,suspicious
+A1_keyboard,notes 24..108 richness 0.6,rms spread dB,0.2691,0,ok
+A1_keyboard,notes 24..108 richness 0.6,worst energy off the partials dB (own bar: above -60),-36.91,0,ok
+A1_keyboard,richness 1.0 note 24,strongest component off the partials Hz,35.889,0,ok
+A1_keyboard,richness 1.0 note 24,pitch error cents,0.00035759,3,ok
+A1_keyboard,richness 1.0 note 24,K level dB,-22.696,0,ok
+A1_keyboard,richness 1.0 note 24,rms dB,-18.149,0,ok
+A1_keyboard,richness 1.0 note 24,energy off the partials dB,-93.442,0,ok
+A1_keyboard,richness 1.0 note 24,centroid Hz,95.337,0,ok
+A1_keyboard,richness 1.0 note 36,strongest component off the partials Hz,62.256,0,ok
+A1_keyboard,richness 1.0 note 36,pitch error cents,-3.3037e-05,3,ok
+A1_keyboard,richness 1.0 note 36,K level dB,-20.2,0,ok
+A1_keyboard,richness 1.0 note 36,rms dB,-18.146,0,ok
+A1_keyboard,richness 1.0 note 36,energy off the partials dB,-92.989,0,ok
+A1_keyboard,richness 1.0 note 36,centroid Hz,190.91,0,ok
+A1_keyboard,richness 1.0 note 48,strongest component off the partials Hz,134.03,0,ok
+A1_keyboard,richness 1.0 note 48,pitch error cents,8.3345e-06,3,ok
+A1_keyboard,richness 1.0 note 48,K level dB,-18.939,0,ok
+A1_keyboard,richness 1.0 note 48,rms dB,-18.137,0,ok
+A1_keyboard,richness 1.0 note 48,energy off the partials dB,-94.679,0,ok
+A1_keyboard,richness 1.0 note 48,centroid Hz,382.71,0,ok
+A1_keyboard,richness 1.0 note 60,strongest component off the partials Hz,264.77,0,ok
+A1_keyboard,richness 1.0 note 60,pitch error cents,-1.362e-06,3,ok
+A1_keyboard,richness 1.0 note 60,K level dB,-18.294,0,ok
+A1_keyboard,richness 1.0 note 60,rms dB,-18.123,0,ok
+A1_keyboard,richness 1.0 note 60,energy off the partials dB,-92.894,0,ok
+A1_keyboard,richness 1.0 note 60,centroid Hz,767.47,0,ok
+A1_keyboard,richness 1.0 note 72,strongest component off the partials Hz,22471,0,ok
+A1_keyboard,richness 1.0 note 72,pitch error cents,-6.9347e-05,3,ok
+A1_keyboard,richness 1.0 note 72,K level dB,-17.698,0,ok
+A1_keyboard,richness 1.0 note 72,rms dB,-18.131,0,ok
+A1_keyboard,richness 1.0 note 72,energy off the partials dB,-41.182,0,ok
+A1_keyboard,richness 1.0 note 72,centroid Hz,1340.9,0,ok
+A1_keyboard,richness 1.0 note 84,strongest component off the partials Hz,22471,0,ok
+A1_keyboard,richness 1.0 note 84,pitch error cents,2.8681e-06,3,ok
+A1_keyboard,richness 1.0 note 84,K level dB,-16.805,0,ok
+A1_keyboard,richness 1.0 note 84,rms dB,-18.144,0,ok
+A1_keyboard,richness 1.0 note 84,energy off the partials dB,-63.063,0,ok
+A1_keyboard,richness 1.0 note 84,centroid Hz,2257.7,0,ok
+A1_keyboard,richness 1.0 note 96,strongest component off the partials Hz,22471,0,ok
+A1_keyboard,richness 1.0 note 96,pitch error cents,-7.9219e-05,3,ok
+A1_keyboard,richness 1.0 note 96,K level dB,-15.429,0,ok
+A1_keyboard,richness 1.0 note 96,rms dB,-18.197,0,ok
+A1_keyboard,richness 1.0 note 96,energy off the partials dB,-36.91,0,ok
+A1_keyboard,richness 1.0 note 96,centroid Hz,3494.2,0,ok
+A1_keyboard,richness 1.0 note 108,strongest component off the partials Hz,3996.8,0,ok
+A1_keyboard,richness 1.0 note 108,pitch error cents,-78.691,3,bad
+A1_keyboard,richness 1.0 note 108,K level dB,-14.761,0,ok
+A1_keyboard,richness 1.0 note 108,rms dB,-18.056,0,ok
+A1_keyboard,richness 1.0 note 108,energy off the partials dB,-93.256,0,ok
+A1_keyboard,richness 1.0 note 108,centroid Hz,6109.2,0,ok
+A1_keyboard,notes 24..108 richness 1.0,worst pitch error cents,78.691,3,bad
+A1_keyboard,notes 24..108 richness 1.0,K level spread dB,7.9352,9,suspicious
+A1_keyboard,notes 24..108 richness 1.0,rms spread dB,0.14059,0,ok
+A1_keyboard,notes 24..108 richness 1.0,worst energy off the partials dB (own bar: above -60),-36.91,0,ok

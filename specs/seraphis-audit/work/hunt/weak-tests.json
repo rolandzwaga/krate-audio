@@ -1,0 +1,117 @@
+{
+ "findings": [
+  {
+   "title": "Growth envelope is tested only on the first note of a fresh voice",
+   "severity": "high",
+   "file": "dsp/tests/unit/systems/seraphis_voice_test.cpp",
+   "line": "1200-1302",
+   "problem": "The Growth section builds a fresh voice (makeVoice), plays one noteOn and compares with a reference GrowthEnvelope. No case plays a second note on the same voice in Growth mode; the reused-voice case never selects Growth.",
+   "consequence": "A growth envelope that does not restart on a reused voice slot (every later note starts at full level) passes the suite.",
+   "evidence": "v->setEnvelopeMode(SeraphisVoice::EnvelopeMode::Growth); ... v->noteOn(kTestNoteHz, kVelocity);  // the only note; SeraphisVoice_ReusedVoiceRendersLikeAFreshOneOffTheDefaultPitch never sets EnvelopeMode",
+   "suggested_fix": "Extend seraphis_voice_test.cpp with a second-note case; if it is red, restart the GrowthEnvelope from zero in SeraphisVoice::noteOn (seraphis_voice.h) when the voice was idle or released.",
+   "failing_test": "SeraphisVoice_GrowthRestartsOnReusedVoice in dsp/tests/unit/systems/seraphis_voice_test.cpp: Growth mode, 2 s duration; noteOn, render 3 s, noteOff, render until finished, noteOn; assert the composite envelope in the first chunk of note 2 is below 0.1 and crosses 0.99 no earlier than 1.8 s.",
+   "sources": []
+  },
+  {
+   "title": "Retrigger during release is only bounded from below, so a jump to sustain passes",
+   "severity": "high",
+   "file": "dsp/tests/unit/systems/seraphis_voice_test.cpp",
+   "line": "1304-1326",
+   "problem": "The only assertion after the retrigger is afterGate >= preGate. A snap straight to the sustain level satisfies it.",
+   "consequence": "Repeating a key during its release can lose the attack (envelope jumps to sustain within milliseconds) and the test stays green.",
+   "evidence": "REQUIRE(afterGate.front() >= preGate);",
+   "suggested_fix": "Add an upper bound to this section; if it is red, fix the retrigger path used by SeraphisVoice::noteOn (MultiStageEnvelope) so the attack ramps from the current level with the configured stage time.",
+   "failing_test": "SeraphisVoice_RetriggerDuringReleaseRamps in dsp/tests/unit/systems/seraphis_voice_test.cpp: attack 2000 ms, sustain reached, noteOff, render until composite < 0.2, noteOn; assert composite 50 ms later <= preGate + 0.1 and >= preGate.",
+   "sources": []
+  },
+  {
+   "title": "No test checks the pitch of a played note",
+   "severity": "high",
+   "file": "dsp/tests/unit/systems/seraphis_engine_test.cpp",
+   "line": "3040-3045",
+   "problem": "The only audio pitch estimate searches +-2 % around the cloud's own fundamental and compares it between sample rates (3395-3442), never against the note played. The HarmonicCloud 0.1 cent accuracy test forces inharmonicity and drift to 0, and the inharmonicity test uses the code's own law as the expected value.",
+   "consequence": "A default patch that is tens of cents sharp (inharmonicity stretching partial 1, or a sharp factory spectrum such as Bell) is invisible to the suite.",
+   "evidence": "estimateFundamentalHz(segment, sampleRate, out.cloudFundamentalHz, 0.02);  ...  REQUIRE(centsBetween(at48.fundamentalHz, other.fundamentalHz) <= 1.0);",
+   "suggested_fix": "Add a played-note pitch test at engine defaults; if red, normalise the inharmonicity stretch in HarmonicCloud so partial 1 stays at f0 (divide by sqrt(1+B)).",
+   "failing_test": "SeraphisEngine_PlayedNoteIsInTune in dsp/tests/unit/systems/seraphis_engine_test.cpp: default engine, notes 45, 60, 72 rendered 3 s; assert the estimated fundamental is within 5 cents of 440*2^((n-69)/12), and the same for each of the 10 factory spectra.",
+   "sources": []
+  },
+  {
+   "title": "No test measures the level of a note across the keyboard",
+   "severity": "high",
+   "file": "dsp/tests/unit/systems/harmonic_cloud_test.cpp",
+   "line": "253-290",
+   "problem": "No HarmonicCloud case compares RMS between low and high notes; the frequency cases are explicitly kept below 0.8*Nyquist and the macro-sweep case states its top partial is 7920 Hz so nothing fades against Nyquist.",
+   "consequence": "A normalizer that counts partials faded out above Nyquist can drop high notes by many dB with every test green.",
+   "evidence": "REQUIRE(fExpected < 0.8 * kNyquist);  // harmonic_cloud_test.cpp:287; :4360 \"top partial lands at 7920 Hz, so nothing is fading against Nyquist\"",
+   "suggested_fix": "Add a level-versus-pitch test; if red, compute the HarmonicCloud level normalizer from the amplitudes after the Nyquist fade.",
+   "failing_test": "HarmonicCloud_LevelHoldsUpTheKeyboard in dsp/tests/unit/systems/harmonic_cloud_test.cpp: richness 64, bright tilt, 48 kHz, notes 36, 48, 60, 72, 84, 96 rendered 2 s each; assert each RMS is within 4 dB of the note-36 RMS.",
+   "sources": []
+  },
+  {
+   "title": "Reverb decay is checked only with a broadband T60, and the preset decay test accepts half the drop",
+   "severity": "high",
+   "file": "dsp/tests/unit/effects/aether_reverb_test.cpp",
+   "line": "420-427",
+   "problem": "measureImpulseT60 integrates the broadband tail, which the longest-lived band dominates, at damping 0. The banded measurement (clause D) checks relative damping, not the set decay. The plugin SC-011 arm requires only half the drop that the set RT60 implies, with no bound on too fast a decay.",
+   "consequence": "Bass can decay many times faster than the Decay setting (reported: 6 s at 110 Hz for a 60 s setting) while both tests pass.",
+   "evidence": "const std::vector<double> env = renderImpulseEnvelope(engine, totalSamples); return schroederT60(env, ...);  // preset_render_sweep_test.cpp:192 \"asks for HALF the drop a pure RT60 decay would produce\"",
+   "suggested_fix": "Add a per-band assertion; if red, fix the in-loop filtering in AetherReverb (aether_reverb.h) so loop gain at low frequencies follows setDecaySeconds.",
+   "failing_test": "AetherReverb_Rt60HoldsPerBand in dsp/tests/unit/effects/aether_reverb_test.cpp: damping 0, decay 8 s, size 0.5; octave-band Schroeder T60 at 125, 250, 500, 1000, 2000 Hz; assert each within +-30 % of 8 s.",
+   "sources": []
+  },
+  {
+   "title": "No test plays a chord over a full voice pool",
+   "severity": "high",
+   "file": "dsp/tests/unit/systems/seraphis_engine_test.cpp",
+   "line": "1700-5073",
+   "problem": "SeraphisEngine_QuietestStealWithAmnesty steals exactly one voice with one new note after levels are settled; no case found that sends several note-ons with no render between them into a full pool.",
+   "consequence": "A chord that steals its own freshly started (still silent) notes loses most of its notes and nothing fails.",
+   "evidence": "engine->noteOn(midi(84), kVel); REQUIRE(engine->getLastStolenVoiceIndex() == 1);  // one note per section",
+   "suggested_fix": "Add the chord case; if red, make the steal choice in seraphis_engine.h skip voices started since the last rendered block.",
+   "failing_test": "SeraphisEngine_ChordOverFullPoolKeepsEveryNewNote in dsp/tests/unit/systems/seraphis_engine_test.cpp: polyphony 4, hold 4 notes for 3 s, then 4 new noteOns with no render between; assert each of the 4 new pitches is held by an Active voice.",
+   "sources": []
+  },
+  {
+   "title": "No test checks that an edited spectral slot survives a second setupProcessing",
+   "severity": "high",
+   "file": "plugins/seraphis/tests/integration/partial_edit_test.cpp",
+   "line": "1011-1015",
+   "problem": "The partial-edit cases prepare each fixture once; the clearing-events case covers setActive. Another test file notes that setupProcessing re-seeds the spectral slots but nothing asserts what happens to user edits.",
+   "consequence": "A host that re-runs setupProcessing (offline export, sample-rate change) can replace edited slots with factory spectra unnoticed.",
+   "evidence": "REQUIRE(fx.proc->setActive(false) == Steinberg::kResultOk); REQUIRE(fx.proc->setActive(true) == Steinberg::kResultOk);  // effects_chain_test.cpp:396 \"setupProcessing() re-prepares both components, re-seeds the spectral slots\"",
+   "suggested_fix": "Extend partial_edit_test.cpp; if red, keep the edited slot data in Processor and re-apply it after the engine prepare in Processor::setupProcessing (processor.cpp) instead of reseeding factory spectra.",
+   "failing_test": "Seraphis_EditedSlot_SurvivesReSetupProcessing in plugins/seraphis/tests/integration/partial_edit_test.cpp: edit a partial ratio in slot A, record getState bytes, setActive(false), setupProcessing at 96 kHz, setActive(true); assert the slot data and getState bytes are unchanged.",
+   "sources": []
+  },
+  {
+   "title": "Hidden [.slow] macro test is red on current code and no CI lane runs it",
+   "severity": "medium",
+   "file": "plugins/seraphis/tests/integration/macro_wiring_test.cpp",
+   "line": "1876-1921",
+   "problem": "Seraphis_MacroSweep_MovesItsAxis fails in its Dissolve section on the present Linux build: the blur-induced side-energy trend must rise (Spearman >= 0.90) and measures -0.84 (0.612 at 0 %, 0.630 at 25 %, 0.602 at 100 %). [.slow] is hidden from ci.yml and not selected by the nightly [long] filter. The other three [.slow] seraphis cases pass.",
+   "consequence": "Either Dissolve no longer widens through blur or the assertion is wrong; the plugin-level macro direction tests protect nothing while hidden.",
+   "evidence": "seraphis_tests \"Seraphis_MacroSweep_MovesItsAxis\": macro_wiring_test.cpp:1215 REQUIRE( rho >= kSpearmanGate ) with expansion -0.836 >= 0.9; 936 of 937 assertions passed",
+   "suggested_fix": "Retag the [.slow] cases [long] so the nightly lane runs them, then fix either the Dissolve blur row (seraphis_macro_matrix.h line 365) or the secondary metric so it measures a real widening.",
+   "failing_test": "Seraphis_MacroSweep_MovesItsAxis (retagged [long]), same file: the Dissolve blur-decorrelation series rises from 0 % to 100 % with Spearman >= 0.90.",
+   "sources": []
+  }
+ ],
+ "covered": [
+  "dsp/tests/unit/systems/seraphis_voice_test.cpp",
+  "dsp/tests/unit/systems/seraphis_engine_test.cpp",
+  "dsp/tests/unit/effects/aether_reverb_test.cpp",
+  "dsp/tests/unit/systems/harmonic_cloud_test.cpp",
+  "dsp/tests/unit/systems/atmosphere_engine_spectral_test.cpp",
+  "plugins/seraphis/tests/integration/macro_wiring_test.cpp",
+  "plugins/seraphis/tests/integration/preset_render_sweep_test.cpp",
+  "plugins/seraphis/tests/integration/processor_audio_test.cpp",
+  "plugins/seraphis/tests/integration/partial_edit_test.cpp"
+ ],
+ "not_checked": [
+  "The covered files were searched and read in parts only, not whole.",
+  "dsp [.slow] _Full cases were not built or run.",
+  "entropy_processor, spectral_morph_engine, continuous_body and seraphis_macro tests were not read for weak assertions.",
+  "Level against polyphony, sound quality after a live cloud-view edit, and Aether freeze over minutes were not checked for coverage beyond case names."
+ ]
+}

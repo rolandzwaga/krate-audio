@@ -1,0 +1,76 @@
+case,setup,metric,value,bad_bar,verdict
+A4_morph,SineStack to Bell at 0.00,K level dB,-18.939,0,ok
+A4_morph,SineStack to Bell at 0.00,centroid Hz,382.71,0,ok
+A4_morph,SineStack to Bell at 0.25,K level dB,-19.005,0,ok
+A4_morph,SineStack to Bell at 0.25,centroid Hz,361.74,0,ok
+A4_morph,SineStack to Bell at 0.50,K level dB,-19.092,0,ok
+A4_morph,SineStack to Bell at 0.50,centroid Hz,324.2,0,ok
+A4_morph,SineStack to Bell at 0.75,K level dB,-19.174,0,ok
+A4_morph,SineStack to Bell at 0.75,centroid Hz,274.09,0,ok
+A4_morph,SineStack to Bell at 1.00,K level dB,-19.241,0,ok
+A4_morph,SineStack to Bell at 1.00,centroid Hz,232.22,0,ok
+A4_morph,SineStack to Bell,largest dip or bump outside both ends dB,0,4,ok
+A4_morph,SineStack to Bell,largest distance from the straight line dB,0.010089,4,ok
+A4_morph,SineStack to Bell,centroid start Hz,382.71,0,ok
+A4_morph,SineStack to Bell,centroid middle Hz,324.2,0,ok
+A4_morph,SineStack to Bell,centroid end Hz,232.22,0,ok
+A4_morph,Choir to Metal at 0.00,K level dB,-18.704,0,ok
+A4_morph,Choir to Metal at 0.00,centroid Hz,488.93,0,ok
+A4_morph,Choir to Metal at 0.25,K level dB,-18.382,0,ok
+A4_morph,Choir to Metal at 0.25,centroid Hz,706.92,0,ok
+A4_morph,Choir to Metal at 0.50,K level dB,-17.832,0,ok
+A4_morph,Choir to Metal at 0.50,centroid Hz,1204.7,0,ok
+A4_morph,Choir to Metal at 0.75,K level dB,-17.204,0,ok
+A4_morph,Choir to Metal at 0.75,centroid Hz,1984.2,0,ok
+A4_morph,Choir to Metal at 1.00,K level dB,-16.645,0,ok
+A4_morph,Choir to Metal at 1.00,centroid Hz,2954.8,0,ok
+A4_morph,Choir to Metal,largest dip or bump outside both ends dB,0,4,ok
+A4_morph,Choir to Metal,largest distance from the straight line dB,-0.1926,4,ok
+A4_morph,Choir to Metal,centroid start Hz,488.93,0,ok
+A4_morph,Choir to Metal,centroid middle Hz,1204.7,0,ok
+A4_morph,Choir to Metal,centroid end Hz,2954.8,0,ok
+A4_morph,Glass to Hollow at 0.00,K level dB,-17.205,0,ok
+A4_morph,Glass to Hollow at 0.00,centroid Hz,1865,0,ok
+A4_morph,Glass to Hollow at 0.25,K level dB,-17.252,0,ok
+A4_morph,Glass to Hollow at 0.25,centroid Hz,1777.1,0,ok
+A4_morph,Glass to Hollow at 0.50,K level dB,-17.214,0,ok
+A4_morph,Glass to Hollow at 0.50,centroid Hz,1721.1,0,ok
+A4_morph,Glass to Hollow at 0.75,K level dB,-17.083,0,ok
+A4_morph,Glass to Hollow at 0.75,centroid Hz,1784.4,0,ok
+A4_morph,Glass to Hollow at 1.00,K level dB,-16.88,0,ok
+A4_morph,Glass to Hollow at 1.00,centroid Hz,2056.4,0,ok
+A4_morph,Glass to Hollow,largest dip or bump outside both ends dB,-0.047009,4,ok
+A4_morph,Glass to Hollow,largest distance from the straight line dB,-0.1721,4,ok
+A4_morph,Glass to Hollow,centroid start Hz,1865,0,ok
+A4_morph,Glass to Hollow,centroid middle Hz,1721.1,0,ok
+A4_morph,Glass to Hollow,centroid end Hz,2056.4,0,ok
+A4_morph,Organ to Shimmer at 0.00,K level dB,-19.37,0,ok
+A4_morph,Organ to Shimmer at 0.00,centroid Hz,287.06,0,ok
+A4_morph,Organ to Shimmer at 0.25,K level dB,-18.746,0,ok
+A4_morph,Organ to Shimmer at 0.25,centroid Hz,559.03,0,ok
+A4_morph,Organ to Shimmer at 0.50,K level dB,-17.772,0,ok
+A4_morph,Organ to Shimmer at 0.50,centroid Hz,1167.7,0,ok
+A4_morph,Organ to Shimmer at 0.75,K level dB,-16.61,0,ok
+A4_morph,Organ to Shimmer at 0.75,centroid Hz,2230.2,0,ok
+A4_morph,Organ to Shimmer at 1.00,K level dB,-15.638,0,ok
+A4_morph,Organ to Shimmer at 1.00,centroid Hz,3828.9,0,ok
+A4_morph,Organ to Shimmer,largest dip or bump outside both ends dB,0,4,ok
+A4_morph,Organ to Shimmer,largest distance from the straight line dB,-0.3091,4,ok
+A4_morph,Organ to Shimmer,centroid start Hz,287.06,0,ok
+A4_morph,Organ to Shimmer,centroid middle Hz,1167.7,0,ok
+A4_morph,Organ to Shimmer,centroid end Hz,3828.9,0,ok
+A4_morph,Breath to Vowel at 0.00,K level dB,-15.401,0,ok
+A4_morph,Breath to Vowel at 0.00,centroid Hz,3870,0,ok
+A4_morph,Breath to Vowel at 0.25,K level dB,-15.912,0,ok
+A4_morph,Breath to Vowel at 0.25,centroid Hz,3164.2,0,ok
+A4_morph,Breath to Vowel at 0.50,K level dB,-17.058,0,ok
+A4_morph,Breath to Vowel at 0.50,centroid Hz,1862.8,0,ok
+A4_morph,Breath to Vowel at 0.75,K level dB,-18.41,0,ok
+A4_morph,Breath to Vowel at 0.75,centroid Hz,711.14,0,ok
+A4_morph,Breath to Vowel at 1.00,K level dB,-19.019,0,ok
+A4_morph,Breath to Vowel at 1.00,centroid Hz,310.75,0,ok
+A4_morph,Breath to Vowel,largest dip or bump outside both ends dB,0,4,ok
+A4_morph,Breath to Vowel,largest distance from the straight line dB,0.39359,4,ok
+A4_morph,Breath to Vowel,centroid start Hz,3870,0,ok
+A4_morph,Breath to Vowel,centroid middle Hz,1862.8,0,ok
+A4_morph,Breath to Vowel,centroid end Hz,310.75,0,ok

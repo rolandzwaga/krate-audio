@@ -1,0 +1,346 @@
+case,setup,metric,value,bad_bar,verdict
+D1_decay15,decay 15 size 0.1 damping 0.0 band 125,T60 error with the DC blocker in the theory %,-6.4471,0,ok
+D1_decay15,decay 15 size 0.1 damping 0.0 band 125,T60 s,3.9257,0,ok
+D1_decay15,decay 15 size 0.1 damping 0.0 band 125,theory T60 s,14.997,0,ok
+D1_decay15,decay 15 size 0.1 damping 0.0 band 125,T60 against Decay %,-73.829,0,ok
+D1_decay15,decay 15 size 0.1 damping 0.0 band 125,T60 error against the damping law %,-73.824,25,bad
+D1_decay15,decay 15 size 0.1 damping 0.0 band 250,T60 error with the DC blocker in the theory %,6.5991,0,ok
+D1_decay15,decay 15 size 0.1 damping 0.0 band 250,T60 s,8.2429,0,ok
+D1_decay15,decay 15 size 0.1 damping 0.0 band 250,theory T60 s,14.997,0,ok
+D1_decay15,decay 15 size 0.1 damping 0.0 band 250,T60 against Decay %,-45.048,0,ok
+D1_decay15,decay 15 size 0.1 damping 0.0 band 250,T60 error against the damping law %,-45.036,25,bad
+D1_decay15,decay 15 size 0.1 damping 0.0 band 500,T60 error with the DC blocker in the theory %,14.532,0,ok
+D1_decay15,decay 15 size 0.1 damping 0.0 band 500,T60 s,12.86,0,ok
+D1_decay15,decay 15 size 0.1 damping 0.0 band 500,theory T60 s,14.997,0,ok
+D1_decay15,decay 15 size 0.1 damping 0.0 band 500,T60 against Decay %,-14.264,0,ok
+D1_decay15,decay 15 size 0.1 damping 0.0 band 500,T60 error against the damping law %,-14.247,25,suspicious
+D1_decay15,decay 15 size 0.1 damping 0.0 band 1000,T60 error with the DC blocker in the theory %,2.2499,0,ok
+D1_decay15,decay 15 size 0.1 damping 0.0 band 1000,T60 s,13.832,0,ok
+D1_decay15,decay 15 size 0.1 damping 0.0 band 1000,theory T60 s,14.997,0,ok
+D1_decay15,decay 15 size 0.1 damping 0.0 band 1000,T60 against Decay %,-7.7849,0,ok
+D1_decay15,decay 15 size 0.1 damping 0.0 band 1000,T60 error against the damping law %,-7.7658,25,ok
+D1_decay15,decay 15 size 0.1 damping 0.0 band 2000,T60 error with the DC blocker in the theory %,-0.49846,0,ok
+D1_decay15,decay 15 size 0.1 damping 0.0 band 2000,T60 s,14.48,0,ok
+D1_decay15,decay 15 size 0.1 damping 0.0 band 2000,theory T60 s,14.997,0,ok
+D1_decay15,decay 15 size 0.1 damping 0.0 band 2000,T60 against Decay %,-3.4641,0,ok
+D1_decay15,decay 15 size 0.1 damping 0.0 band 2000,T60 error against the damping law %,-3.4441,25,ok
+D1_decay15,decay 15 size 0.1 damping 0.0 band 4000,T60 error with the DC blocker in the theory %,-8.8454,0,ok
+D1_decay15,decay 15 size 0.1 damping 0.0 band 4000,T60 s,13.566,0,ok
+D1_decay15,decay 15 size 0.1 damping 0.0 band 4000,theory T60 s,14.997,0,ok
+D1_decay15,decay 15 size 0.1 damping 0.0 band 4000,T60 against Decay %,-9.5594,0,ok
+D1_decay15,decay 15 size 0.1 damping 0.0 band 4000,T60 error against the damping law %,-9.5407,25,ok
+D1_decay15,decay 15 size 0.1 damping 0.0 band 8000,T60 error with the DC blocker in the theory %,-26.748,0,ok
+D1_decay15,decay 15 size 0.1 damping 0.0 band 8000,T60 s,10.967,0,ok
+D1_decay15,decay 15 size 0.1 damping 0.0 band 8000,theory T60 s,14.997,0,ok
+D1_decay15,decay 15 size 0.1 damping 0.0 band 8000,T60 against Decay %,-26.886,0,ok
+D1_decay15,decay 15 size 0.1 damping 0.0 band 8000,T60 error against the damping law %,-26.871,25,bad
+D1_decay15,decay 15 size 0.1 damping 0.0 worst band 125,T60 error against the damping law %,-73.824,25,bad
+D1_decay15,decay 15 size 0.1 damping 0.0,worst band T60 against Decay %,-73.829,25,bad
+D1_decay15,decay 15 size 0.1 damping 0.0,worst band error once the DC blocker is in the theory %,-26.748,0,ok
+D1_decay15,decay 15 size 0.1 damping 0.0,growth after the input stops dB (own bar),0,1,ok
+D1_decay15,decay 15 size 0.1 damping 0.5 band 125,T60 error with the DC blocker in the theory %,-6.4566,0,ok
+D1_decay15,decay 15 size 0.1 damping 0.5 band 125,T60 s,3.9229,0,ok
+D1_decay15,decay 15 size 0.1 damping 0.5 band 125,theory T60 s,14.991,0,ok
+D1_decay15,decay 15 size 0.1 damping 0.5 band 125,T60 against Decay %,-73.848,0,ok
+D1_decay15,decay 15 size 0.1 damping 0.5 band 125,T60 error against the damping law %,-73.832,25,bad
+D1_decay15,decay 15 size 0.1 damping 0.5 band 250,T60 error with the DC blocker in the theory %,6.459,0,ok
+D1_decay15,decay 15 size 0.1 damping 0.5 band 250,T60 s,8.2077,0,ok
+D1_decay15,decay 15 size 0.1 damping 0.5 band 250,theory T60 s,14.973,0,ok
+D1_decay15,decay 15 size 0.1 damping 0.5 band 250,T60 against Decay %,-45.282,0,ok
+D1_decay15,decay 15 size 0.1 damping 0.5 band 250,T60 error against the damping law %,-45.184,25,bad
+D1_decay15,decay 15 size 0.1 damping 0.5 band 500,T60 error with the DC blocker in the theory %,14.033,0,ok
+D1_decay15,decay 15 size 0.1 damping 0.5 band 500,T60 s,12.689,0,ok
+D1_decay15,decay 15 size 0.1 damping 0.5 band 500,theory T60 s,14.904,0,ok
+D1_decay15,decay 15 size 0.1 damping 0.5 band 500,T60 against Decay %,-15.41,0,ok
+D1_decay15,decay 15 size 0.1 damping 0.5 band 500,T60 error against the damping law %,-14.865,25,suspicious
+D1_decay15,decay 15 size 0.1 damping 0.5 band 1000,T60 error with the DC blocker in the theory %,2.584,0,ok
+D1_decay15,decay 15 size 0.1 damping 0.5 band 1000,T60 s,13.496,0,ok
+D1_decay15,decay 15 size 0.1 damping 0.5 band 1000,theory T60 s,14.645,0,ok
+D1_decay15,decay 15 size 0.1 damping 0.5 band 1000,T60 against Decay %,-10.026,0,ok
+D1_decay15,decay 15 size 0.1 damping 0.5 band 1000,T60 error against the damping law %,-7.8461,25,ok
+D1_decay15,decay 15 size 0.1 damping 0.5 band 2000,T60 error with the DC blocker in the theory %,0.11698,0,ok
+D1_decay15,decay 15 size 0.1 damping 0.5 band 2000,T60 s,13.361,0,ok
+D1_decay15,decay 15 size 0.1 damping 0.5 band 2000,theory T60 s,13.81,0,ok
+D1_decay15,decay 15 size 0.1 damping 0.5 band 2000,T60 against Decay %,-10.929,0,ok
+D1_decay15,decay 15 size 0.1 damping 0.5 band 2000,T60 error against the damping law %,-3.2523,25,ok
+D1_decay15,decay 15 size 0.1 damping 0.5 band 4000,T60 error with the DC blocker in the theory %,-2.9744,0,ok
+D1_decay15,decay 15 size 0.1 damping 0.5 band 4000,T60 s,11.333,0,ok
+D1_decay15,decay 15 size 0.1 damping 0.5 band 4000,theory T60 s,11.803,0,ok
+D1_decay15,decay 15 size 0.1 damping 0.5 band 4000,T60 against Decay %,-24.449,0,ok
+D1_decay15,decay 15 size 0.1 damping 0.5 band 4000,T60 error against the damping law %,-3.9832,25,ok
+D1_decay15,decay 15 size 0.1 damping 0.5 band 8000,T60 error with the DC blocker in the theory %,-5.0232,0,ok
+D1_decay15,decay 15 size 0.1 damping 0.5 band 8000,T60 s,8.0559,0,ok
+D1_decay15,decay 15 size 0.1 damping 0.5 band 8000,theory T60 s,8.5072,0,ok
+D1_decay15,decay 15 size 0.1 damping 0.5 band 8000,T60 against Decay %,-46.294,0,ok
+D1_decay15,decay 15 size 0.1 damping 0.5 band 8000,T60 error against the damping law %,-5.3056,25,ok
+D1_decay15,decay 15 size 0.1 damping 0.5 worst band 125,T60 error against the damping law %,-73.832,25,bad
+D1_decay15,decay 15 size 0.1 damping 0.5,worst band error once the DC blocker is in the theory %,14.033,0,ok
+D1_decay15,decay 15 size 0.1 damping 0.5,growth after the input stops dB (own bar),0,1,ok
+D1_decay15,decay 15 size 0.1 damping 1.0 band 125,T60 error with the DC blocker in the theory %,-6.2878,0,ok
+D1_decay15,decay 15 size 0.1 damping 1.0 band 125,T60 s,3.9105,0,ok
+D1_decay15,decay 15 size 0.1 damping 1.0 band 125,theory T60 s,14.96,0,ok
+D1_decay15,decay 15 size 0.1 damping 1.0 band 125,T60 against Decay %,-73.93,0,ok
+D1_decay15,decay 15 size 0.1 damping 1.0 band 125,T60 error against the damping law %,-73.861,25,bad
+D1_decay15,decay 15 size 0.1 damping 1.0 band 250,T60 error with the DC blocker in the theory %,5.7536,0,ok
+D1_decay15,decay 15 size 0.1 damping 1.0 band 250,T60 s,8.0313,0,ok
+D1_decay15,decay 15 size 0.1 damping 1.0 band 250,theory T60 s,14.853,0,ok
+D1_decay15,decay 15 size 0.1 damping 1.0 band 250,T60 against Decay %,-46.458,0,ok
+D1_decay15,decay 15 size 0.1 damping 1.0 band 250,T60 error against the damping law %,-45.928,25,bad
+D1_decay15,decay 15 size 0.1 damping 1.0 band 500,T60 error with the DC blocker in the theory %,11.402,0,ok
+D1_decay15,decay 15 size 0.1 damping 1.0 band 500,T60 s,11.88,0,ok
+D1_decay15,decay 15 size 0.1 damping 1.0 band 500,theory T60 s,14.465,0,ok
+D1_decay15,decay 15 size 0.1 damping 1.0 band 500,T60 against Decay %,-20.803,0,ok
+D1_decay15,decay 15 size 0.1 damping 1.0 band 500,T60 error against the damping law %,-17.875,25,suspicious
+D1_decay15,decay 15 size 0.1 damping 1.0 band 1000,T60 error with the DC blocker in the theory %,3.3069,0,ok
+D1_decay15,decay 15 size 0.1 damping 1.0 band 1000,T60 s,12.16,0,ok
+D1_decay15,decay 15 size 0.1 damping 1.0 band 1000,theory T60 s,13.303,0,ok
+D1_decay15,decay 15 size 0.1 damping 1.0 band 1000,T60 against Decay %,-18.931,0,ok
+D1_decay15,decay 15 size 0.1 damping 1.0 band 1000,T60 error against the damping law %,-8.5872,25,ok
+D1_decay15,decay 15 size 0.1 damping 1.0 band 2000,T60 error with the DC blocker in the theory %,-0.72158,0,ok
+D1_decay15,decay 15 size 0.1 damping 1.0 band 2000,T60 s,10.279,0,ok
+D1_decay15,decay 15 size 0.1 damping 1.0 band 2000,theory T60 s,10.82,0,ok
+D1_decay15,decay 15 size 0.1 damping 1.0 band 2000,T60 against Decay %,-31.473,0,ok
+D1_decay15,decay 15 size 0.1 damping 1.0 band 2000,T60 error against the damping law %,-5.0021,25,ok
+D1_decay15,decay 15 size 0.1 damping 1.0 band 4000,T60 error with the DC blocker in the theory %,0.58628,0,ok
+D1_decay15,decay 15 size 0.1 damping 1.0 band 4000,T60 s,7.1519,0,ok
+D1_decay15,decay 15 size 0.1 damping 1.0 band 4000,theory T60 s,7.2079,0,ok
+D1_decay15,decay 15 size 0.1 damping 1.0 band 4000,T60 against Decay %,-52.32,0,ok
+D1_decay15,decay 15 size 0.1 damping 1.0 band 4000,T60 error against the damping law %,-0.77687,25,ok
+D1_decay15,decay 15 size 0.1 damping 1.0 band 8000,T60 error with the DC blocker in the theory %,4.5704,0,ok
+D1_decay15,decay 15 size 0.1 damping 1.0 band 8000,T60 s,3.8059,0,ok
+D1_decay15,decay 15 size 0.1 damping 1.0 band 8000,theory T60 s,3.648,0,ok
+D1_decay15,decay 15 size 0.1 damping 1.0 band 8000,T60 against Decay %,-74.627,0,ok
+D1_decay15,decay 15 size 0.1 damping 1.0 band 8000,T60 error against the damping law %,4.3284,25,ok
+D1_decay15,decay 15 size 0.1 damping 1.0 worst band 125,T60 error against the damping law %,-73.861,25,bad
+D1_decay15,decay 15 size 0.1 damping 1.0,worst band error once the DC blocker is in the theory %,11.402,0,ok
+D1_decay15,decay 15 size 0.1 damping 1.0,growth after the input stops dB (own bar),0,1,ok
+D1_decay15,decay 15 size 0.5 damping 0.0 band 125,T60 error with the DC blocker in the theory %,17.332,0,ok
+D1_decay15,decay 15 size 0.5 damping 0.0 band 125,T60 s,8.1953,0,ok
+D1_decay15,decay 15 size 0.5 damping 0.0 band 125,theory T60 s,14.997,0,ok
+D1_decay15,decay 15 size 0.5 damping 0.0 band 125,T60 against Decay %,-45.364,0,ok
+D1_decay15,decay 15 size 0.5 damping 0.0 band 125,T60 error against the damping law %,-45.353,25,bad
+D1_decay15,decay 15 size 0.5 damping 0.0 band 250,T60 error with the DC blocker in the theory %,-0.048921,0,ok
+D1_decay15,decay 15 size 0.5 damping 0.0 band 250,T60 s,10.602,0,ok
+D1_decay15,decay 15 size 0.5 damping 0.0 band 250,theory T60 s,14.997,0,ok
+D1_decay15,decay 15 size 0.5 damping 0.0 band 250,T60 against Decay %,-29.322,0,ok
+D1_decay15,decay 15 size 0.5 damping 0.0 band 250,T60 error against the damping law %,-29.307,25,bad
+D1_decay15,decay 15 size 0.5 damping 0.0 band 500,T60 error with the DC blocker in the theory %,2.8977,0,ok
+D1_decay15,decay 15 size 0.5 damping 0.0 band 500,T60 s,13.563,0,ok
+D1_decay15,decay 15 size 0.5 damping 0.0 band 500,theory T60 s,14.997,0,ok
+D1_decay15,decay 15 size 0.5 damping 0.0 band 500,T60 against Decay %,-9.5778,0,ok
+D1_decay15,decay 15 size 0.5 damping 0.0 band 500,T60 error against the damping law %,-9.5591,25,ok
+D1_decay15,decay 15 size 0.5 damping 0.0 band 1000,T60 error with the DC blocker in the theory %,0.92855,0,ok
+D1_decay15,decay 15 size 0.5 damping 0.0 band 1000,T60 s,14.555,0,ok
+D1_decay15,decay 15 size 0.5 damping 0.0 band 1000,theory T60 s,14.997,0,ok
+D1_decay15,decay 15 size 0.5 damping 0.0 band 1000,T60 against Decay %,-2.9684,0,ok
+D1_decay15,decay 15 size 0.5 damping 0.0 band 1000,T60 error against the damping law %,-2.9483,25,ok
+D1_decay15,decay 15 size 0.5 damping 0.0 band 2000,T60 error with the DC blocker in the theory %,0.25589,0,ok
+D1_decay15,decay 15 size 0.5 damping 0.0 band 2000,T60 s,14.88,0,ok
+D1_decay15,decay 15 size 0.5 damping 0.0 band 2000,theory T60 s,14.997,0,ok
+D1_decay15,decay 15 size 0.5 damping 0.0 band 2000,T60 against Decay %,-0.8018,0,ok
+D1_decay15,decay 15 size 0.5 damping 0.0 band 2000,T60 error against the damping law %,-0.78126,25,ok
+D1_decay15,decay 15 size 0.5 damping 0.0 band 4000,T60 error with the DC blocker in the theory %,0.11057,0,ok
+D1_decay15,decay 15 size 0.5 damping 0.0 band 4000,T60 s,14.975,0,ok
+D1_decay15,decay 15 size 0.5 damping 0.0 band 4000,theory T60 s,14.997,0,ok
+D1_decay15,decay 15 size 0.5 damping 0.0 band 4000,T60 against Decay %,-0.16616,0,ok
+D1_decay15,decay 15 size 0.5 damping 0.0 band 4000,T60 error against the damping law %,-0.14548,25,ok
+D1_decay15,decay 15 size 0.5 damping 0.0 band 8000,T60 error with the DC blocker in the theory %,0.059753,0,ok
+D1_decay15,decay 15 size 0.5 damping 0.0 band 8000,T60 s,14.997,0,ok
+D1_decay15,decay 15 size 0.5 damping 0.0 band 8000,theory T60 s,14.997,0,ok
+D1_decay15,decay 15 size 0.5 damping 0.0 band 8000,T60 against Decay %,-0.016716,0,ok
+D1_decay15,decay 15 size 0.5 damping 0.0 band 8000,T60 error against the damping law %,0.0039876,25,ok
+D1_decay15,decay 15 size 0.5 damping 0.0 worst band 125,T60 error against the damping law %,-45.353,25,bad
+D1_decay15,decay 15 size 0.5 damping 0.0,worst band T60 against Decay %,-45.364,25,bad
+D1_decay15,decay 15 size 0.5 damping 0.0,worst band error once the DC blocker is in the theory %,17.332,0,ok
+D1_decay15,decay 15 size 0.5 damping 0.0,growth after the input stops dB (own bar),0,1,ok
+D1_decay15,decay 15 size 0.5 damping 0.5 band 125,T60 error with the DC blocker in the theory %,17.354,0,ok
+D1_decay15,decay 15 size 0.5 damping 0.5 band 125,T60 s,8.1913,0,ok
+D1_decay15,decay 15 size 0.5 damping 0.5 band 125,theory T60 s,14.991,0,ok
+D1_decay15,decay 15 size 0.5 damping 0.5 band 125,T60 against Decay %,-45.391,0,ok
+D1_decay15,decay 15 size 0.5 damping 0.5 band 125,T60 error against the damping law %,-45.357,25,bad
+D1_decay15,decay 15 size 0.5 damping 0.5 band 250,T60 error with the DC blocker in the theory %,-0.087618,0,ok
+D1_decay15,decay 15 size 0.5 damping 0.5 band 250,T60 s,10.571,0,ok
+D1_decay15,decay 15 size 0.5 damping 0.5 band 250,theory T60 s,14.972,0,ok
+D1_decay15,decay 15 size 0.5 damping 0.5 band 250,T60 against Decay %,-29.527,0,ok
+D1_decay15,decay 15 size 0.5 damping 0.5 band 250,T60 error against the damping law %,-29.394,25,bad
+D1_decay15,decay 15 size 0.5 damping 0.5 band 500,T60 error with the DC blocker in the theory %,2.8785,0,ok
+D1_decay15,decay 15 size 0.5 damping 0.5 band 500,T60 s,13.453,0,ok
+D1_decay15,decay 15 size 0.5 damping 0.5 band 500,theory T60 s,14.898,0,ok
+D1_decay15,decay 15 size 0.5 damping 0.5 band 500,T60 against Decay %,-10.315,0,ok
+D1_decay15,decay 15 size 0.5 damping 0.5 band 500,T60 error against the damping law %,-9.7036,25,ok
+D1_decay15,decay 15 size 0.5 damping 0.5 band 1000,T60 error with the DC blocker in the theory %,0.69692,0,ok
+D1_decay15,decay 15 size 0.5 damping 0.5 band 1000,T60 s,14.137,0,ok
+D1_decay15,decay 15 size 0.5 damping 0.5 band 1000,theory T60 s,14.625,0,ok
+D1_decay15,decay 15 size 0.5 damping 0.5 band 1000,T60 against Decay %,-5.7504,0,ok
+D1_decay15,decay 15 size 0.5 damping 0.5 band 1000,T60 error against the damping law %,-3.336,25,ok
+D1_decay15,decay 15 size 0.5 damping 0.5 band 2000,T60 error with the DC blocker in the theory %,0.30189,0,ok
+D1_decay15,decay 15 size 0.5 damping 0.5 band 2000,T60 s,13.631,0,ok
+D1_decay15,decay 15 size 0.5 damping 0.5 band 2000,theory T60 s,13.753,0,ok
+D1_decay15,decay 15 size 0.5 damping 0.5 band 2000,T60 against Decay %,-9.1267,0,ok
+D1_decay15,decay 15 size 0.5 damping 0.5 band 2000,T60 error against the damping law %,-0.88748,25,ok
+D1_decay15,decay 15 size 0.5 damping 0.5 band 4000,T60 error with the DC blocker in the theory %,0.57848,0,ok
+D1_decay15,decay 15 size 0.5 damping 0.5 band 4000,T60 s,11.718,0,ok
+D1_decay15,decay 15 size 0.5 damping 0.5 band 4000,theory T60 s,11.692,0,ok
+D1_decay15,decay 15 size 0.5 damping 0.5 band 4000,T60 against Decay %,-21.88,0,ok
+D1_decay15,decay 15 size 0.5 damping 0.5 band 4000,T60 error against the damping law %,0.21997,25,ok
+D1_decay15,decay 15 size 0.5 damping 0.5 band 8000,T60 error with the DC blocker in the theory %,0.43978,0,ok
+D1_decay15,decay 15 size 0.5 damping 0.5 band 8000,T60 s,8.392,0,ok
+D1_decay15,decay 15 size 0.5 damping 0.5 band 8000,theory T60 s,8.3627,0,ok
+D1_decay15,decay 15 size 0.5 damping 0.5 band 8000,T60 against Decay %,-44.053,0,ok
+D1_decay15,decay 15 size 0.5 damping 0.5 band 8000,T60 error against the damping law %,0.3512,25,ok
+D1_decay15,decay 15 size 0.5 damping 0.5 worst band 125,T60 error against the damping law %,-45.357,25,bad
+D1_decay15,decay 15 size 0.5 damping 0.5,worst band error once the DC blocker is in the theory %,17.354,0,ok
+D1_decay15,decay 15 size 0.5 damping 0.5,growth after the input stops dB (own bar),0,1,ok
+D1_decay15,decay 15 size 0.5 damping 1.0 band 125,T60 error with the DC blocker in the theory %,17.442,0,ok
+D1_decay15,decay 15 size 0.5 damping 1.0 band 125,T60 s,8.1509,0,ok
+D1_decay15,decay 15 size 0.5 damping 1.0 band 125,theory T60 s,14.943,0,ok
+D1_decay15,decay 15 size 0.5 damping 1.0 band 125,T60 against Decay %,-45.661,0,ok
+D1_decay15,decay 15 size 0.5 damping 1.0 band 125,T60 error against the damping law %,-45.452,25,bad
+D1_decay15,decay 15 size 0.5 damping 1.0 band 250,T60 error with the DC blocker in the theory %,-0.6122,0,ok
+D1_decay15,decay 15 size 0.5 damping 1.0 band 250,T60 s,10.321,0,ok
+D1_decay15,decay 15 size 0.5 damping 1.0 band 250,theory T60 s,14.787,0,ok
+D1_decay15,decay 15 size 0.5 damping 1.0 band 250,T60 against Decay %,-31.195,0,ok
+D1_decay15,decay 15 size 0.5 damping 1.0 band 250,T60 error against the damping law %,-30.203,25,bad
+D1_decay15,decay 15 size 0.5 damping 1.0 band 500,T60 error with the DC blocker in the theory %,2.3127,0,ok
+D1_decay15,decay 15 size 0.5 damping 1.0 band 500,T60 s,12.674,0,ok
+D1_decay15,decay 15 size 0.5 damping 1.0 band 500,theory T60 s,14.244,0,ok
+D1_decay15,decay 15 size 0.5 damping 1.0 band 500,T60 against Decay %,-15.508,0,ok
+D1_decay15,decay 15 size 0.5 damping 1.0 band 500,T60 error against the damping law %,-11.027,25,ok
+D1_decay15,decay 15 size 0.5 damping 1.0 band 1000,T60 error with the DC blocker in the theory %,-1.491,0,ok
+D1_decay15,decay 15 size 0.5 damping 1.0 band 1000,T60 s,11.957,0,ok
+D1_decay15,decay 15 size 0.5 damping 1.0 band 1000,theory T60 s,12.75,0,ok
+D1_decay15,decay 15 size 0.5 damping 1.0 band 1000,T60 against Decay %,-20.283,0,ok
+D1_decay15,decay 15 size 0.5 damping 1.0 band 1000,T60 error against the damping law %,-6.2141,25,ok
+D1_decay15,decay 15 size 0.5 damping 1.0 band 2000,T60 error with the DC blocker in the theory %,-2.32,0,ok
+D1_decay15,decay 15 size 0.5 damping 1.0 band 2000,T60 s,9.5098,0,ok
+D1_decay15,decay 15 size 0.5 damping 1.0 band 2000,theory T60 s,9.8942,0,ok
+D1_decay15,decay 15 size 0.5 damping 1.0 band 2000,T60 against Decay %,-36.601,0,ok
+D1_decay15,decay 15 size 0.5 damping 1.0 band 2000,T60 error against the damping law %,-3.8852,25,ok
+D1_decay15,decay 15 size 0.5 damping 1.0 band 4000,T60 error with the DC blocker in the theory %,-1.2233,0,ok
+D1_decay15,decay 15 size 0.5 damping 1.0 band 4000,T60 s,6.0527,0,ok
+D1_decay15,decay 15 size 0.5 damping 1.0 band 4000,theory T60 s,6.1546,0,ok
+D1_decay15,decay 15 size 0.5 damping 1.0 band 4000,T60 against Decay %,-59.649,0,ok
+D1_decay15,decay 15 size 0.5 damping 1.0 band 4000,T60 error against the damping law %,-1.6558,25,ok
+D1_decay15,decay 15 size 0.5 damping 1.0 band 8000,T60 error with the DC blocker in the theory %,-3.8117,0,ok
+D1_decay15,decay 15 size 0.5 damping 1.0 band 8000,T60 s,2.8043,0,ok
+D1_decay15,decay 15 size 0.5 damping 1.0 band 8000,theory T60 s,2.9173,0,ok
+D1_decay15,decay 15 size 0.5 damping 1.0 band 8000,T60 against Decay %,-81.305,0,ok
+D1_decay15,decay 15 size 0.5 damping 1.0 band 8000,T60 error against the damping law %,-3.8739,25,ok
+D1_decay15,decay 15 size 0.5 damping 1.0 worst band 125,T60 error against the damping law %,-45.452,25,bad
+D1_decay15,decay 15 size 0.5 damping 1.0,worst band error once the DC blocker is in the theory %,17.442,0,ok
+D1_decay15,decay 15 size 0.5 damping 1.0,growth after the input stops dB (own bar),0,1,ok
+D1_decay15,decay 15 size 1.0 damping 0.0 band 125,T60 error with the DC blocker in the theory %,5.959,0,ok
+D1_decay15,decay 15 size 1.0 damping 0.0 band 125,T60 s,11.276,0,ok
+D1_decay15,decay 15 size 1.0 damping 0.0 band 125,theory T60 s,14.997,0,ok
+D1_decay15,decay 15 size 1.0 damping 0.0 band 125,T60 against Decay %,-24.827,0,ok
+D1_decay15,decay 15 size 1.0 damping 0.0 band 125,T60 error against the damping law %,-24.812,25,suspicious
+D1_decay15,decay 15 size 1.0 damping 0.0 band 250,T60 error with the DC blocker in the theory %,1.8384,0,ok
+D1_decay15,decay 15 size 1.0 damping 0.0 band 250,T60 s,13.433,0,ok
+D1_decay15,decay 15 size 1.0 damping 0.0 band 250,theory T60 s,14.997,0,ok
+D1_decay15,decay 15 size 1.0 damping 0.0 band 250,T60 against Decay %,-10.446,0,ok
+D1_decay15,decay 15 size 1.0 damping 0.0 band 250,T60 error against the damping law %,-10.427,25,ok
+D1_decay15,decay 15 size 1.0 damping 0.0 band 500,T60 error with the DC blocker in the theory %,1.3613,0,ok
+D1_decay15,decay 15 size 1.0 damping 0.0 band 500,T60 s,14.617,0,ok
+D1_decay15,decay 15 size 1.0 damping 0.0 band 500,theory T60 s,14.997,0,ok
+D1_decay15,decay 15 size 1.0 damping 0.0 band 500,T60 against Decay %,-2.5513,0,ok
+D1_decay15,decay 15 size 1.0 damping 0.0 band 500,T60 error against the damping law %,-2.5311,25,ok
+D1_decay15,decay 15 size 1.0 damping 0.0 band 1000,T60 error with the DC blocker in the theory %,0.31064,0,ok
+D1_decay15,decay 15 size 1.0 damping 0.0 band 1000,T60 s,14.887,0,ok
+D1_decay15,decay 15 size 1.0 damping 0.0 band 1000,theory T60 s,14.997,0,ok
+D1_decay15,decay 15 size 1.0 damping 0.0 band 1000,T60 against Decay %,-0.75587,0,ok
+D1_decay15,decay 15 size 1.0 damping 0.0 band 1000,T60 error against the damping law %,-0.73532,25,ok
+D1_decay15,decay 15 size 1.0 damping 0.0 band 2000,T60 error with the DC blocker in the theory %,0.10839,0,ok
+D1_decay15,decay 15 size 1.0 damping 0.0 band 2000,T60 s,14.973,0,ok
+D1_decay15,decay 15 size 1.0 damping 0.0 band 2000,theory T60 s,14.997,0,ok
+D1_decay15,decay 15 size 1.0 damping 0.0 band 2000,T60 against Decay %,-0.17737,0,ok
+D1_decay15,decay 15 size 1.0 damping 0.0 band 2000,T60 error against the damping law %,-0.1567,25,ok
+D1_decay15,decay 15 size 1.0 damping 0.0 band 4000,T60 error with the DC blocker in the theory %,0.10172,0,ok
+D1_decay15,decay 15 size 1.0 damping 0.0 band 4000,T60 s,15.002,0,ok
+D1_decay15,decay 15 size 1.0 damping 0.0 band 4000,theory T60 s,14.997,0,ok
+D1_decay15,decay 15 size 1.0 damping 0.0 band 4000,T60 against Decay %,0.016573,0,ok
+D1_decay15,decay 15 size 1.0 damping 0.0 band 4000,T60 error against the damping law %,0.037283,25,ok
+D1_decay15,decay 15 size 1.0 damping 0.0 band 8000,T60 error with the DC blocker in the theory %,-0.047456,0,ok
+D1_decay15,decay 15 size 1.0 damping 0.0 band 8000,T60 s,14.988,0,ok
+D1_decay15,decay 15 size 1.0 damping 0.0 band 8000,theory T60 s,14.997,0,ok
+D1_decay15,decay 15 size 1.0 damping 0.0 band 8000,T60 against Decay %,-0.082095,0,ok
+D1_decay15,decay 15 size 1.0 damping 0.0 band 8000,T60 error against the damping law %,-0.061405,25,ok
+D1_decay15,decay 15 size 1.0 damping 0.0 worst band 125,T60 error against the damping law %,-24.812,25,suspicious
+D1_decay15,decay 15 size 1.0 damping 0.0,worst band T60 against Decay %,-24.827,25,suspicious
+D1_decay15,decay 15 size 1.0 damping 0.0,worst band error once the DC blocker is in the theory %,5.959,0,ok
+D1_decay15,decay 15 size 1.0 damping 0.0,growth after the input stops dB (own bar),0,1,ok
+D1_decay15,decay 15 size 1.0 damping 0.5 band 125,T60 error with the DC blocker in the theory %,5.9499,0,ok
+D1_decay15,decay 15 size 1.0 damping 0.5 band 125,T60 s,11.266,0,ok
+D1_decay15,decay 15 size 1.0 damping 0.5 band 125,theory T60 s,14.988,0,ok
+D1_decay15,decay 15 size 1.0 damping 0.5 band 125,T60 against Decay %,-24.893,0,ok
+D1_decay15,decay 15 size 1.0 damping 0.5 band 125,T60 error against the damping law %,-24.835,25,suspicious
+D1_decay15,decay 15 size 1.0 damping 0.5 band 250,T60 error with the DC blocker in the theory %,1.8011,0,ok
+D1_decay15,decay 15 size 1.0 damping 0.5 band 250,T60 s,13.391,0,ok
+D1_decay15,decay 15 size 1.0 damping 0.5 band 250,theory T60 s,14.963,0,ok
+D1_decay15,decay 15 size 1.0 damping 0.5 band 250,T60 against Decay %,-10.723,0,ok
+D1_decay15,decay 15 size 1.0 damping 0.5 band 250,T60 error against the damping law %,-10.504,25,ok
+D1_decay15,decay 15 size 1.0 damping 0.5 band 500,T60 error with the DC blocker in the theory %,1.334,0,ok
+D1_decay15,decay 15 size 1.0 damping 0.5 band 500,T60 s,14.476,0,ok
+D1_decay15,decay 15 size 1.0 damping 0.5 band 500,theory T60 s,14.865,0,ok
+D1_decay15,decay 15 size 1.0 damping 0.5 band 500,T60 against Decay %,-3.4909,0,ok
+D1_decay15,decay 15 size 1.0 damping 0.5 band 500,T60 error against the damping law %,-2.6161,25,ok
+D1_decay15,decay 15 size 1.0 damping 0.5 band 1000,T60 error with the DC blocker in the theory %,0.18621,0,ok
+D1_decay15,decay 15 size 1.0 damping 0.5 band 1000,T60 s,14.377,0,ok
+D1_decay15,decay 15 size 1.0 damping 0.5 band 1000,theory T60 s,14.51,0,ok
+D1_decay15,decay 15 size 1.0 damping 0.5 band 1000,T60 against Decay %,-4.1563,0,ok
+D1_decay15,decay 15 size 1.0 damping 0.5 band 1000,T60 error against the damping law %,-0.91811,25,ok
+D1_decay15,decay 15 size 1.0 damping 0.5 band 2000,T60 error with the DC blocker in the theory %,-0.6694,0,ok
+D1_decay15,decay 15 size 1.0 damping 0.5 band 2000,T60 s,13.306,0,ok
+D1_decay15,decay 15 size 1.0 damping 0.5 band 2000,theory T60 s,13.438,0,ok
+D1_decay15,decay 15 size 1.0 damping 0.5 band 2000,T60 against Decay %,-11.293,0,ok
+D1_decay15,decay 15 size 1.0 damping 0.5 band 2000,T60 error against the damping law %,-0.97996,25,ok
+D1_decay15,decay 15 size 1.0 damping 0.5 band 4000,T60 error with the DC blocker in the theory %,-1.8631,0,ok
+D1_decay15,decay 15 size 1.0 damping 0.5 band 4000,T60 s,10.898,0,ok
+D1_decay15,decay 15 size 1.0 damping 0.5 band 4000,theory T60 s,11.115,0,ok
+D1_decay15,decay 15 size 1.0 damping 0.5 band 4000,T60 against Decay %,-27.35,0,ok
+D1_decay15,decay 15 size 1.0 damping 0.5 band 4000,T60 error against the damping law %,-1.9588,25,ok
+D1_decay15,decay 15 size 1.0 damping 0.5 band 8000,T60 error with the DC blocker in the theory %,-2.872,0,ok
+D1_decay15,decay 15 size 1.0 damping 0.5 band 8000,T60 s,7.4506,0,ok
+D1_decay15,decay 15 size 1.0 damping 0.5 band 8000,theory T60 s,7.6725,0,ok
+D1_decay15,decay 15 size 1.0 damping 0.5 band 8000,T60 against Decay %,-50.329,0,ok
+D1_decay15,decay 15 size 1.0 damping 0.5 band 8000,T60 error against the damping law %,-2.8926,25,ok
+D1_decay15,decay 15 size 1.0 damping 0.5 worst band 125,T60 error against the damping law %,-24.835,25,suspicious
+D1_decay15,decay 15 size 1.0 damping 0.5,worst band error once the DC blocker is in the theory %,5.9499,0,ok
+D1_decay15,decay 15 size 1.0 damping 0.5,growth after the input stops dB (own bar),0,1,ok
+D1_decay15,decay 15 size 1.0 damping 1.0 band 125,T60 error with the DC blocker in the theory %,0.52962,0,ok
+D1_decay15,decay 15 size 1.0 damping 1.0 band 125,T60 s,9.7183,0,ok
+D1_decay15,decay 15 size 1.0 damping 1.0 band 125,theory T60 s,13.999,0,ok
+D1_decay15,decay 15 size 1.0 damping 1.0 band 125,T60 against Decay %,-35.211,0,ok
+D1_decay15,decay 15 size 1.0 damping 1.0 band 125,T60 error against the damping law %,-30.578,25,bad
+D1_decay15,decay 15 size 1.0 damping 1.0 band 250,T60 error with the DC blocker in the theory %,-4.6325,0,ok
+D1_decay15,decay 15 size 1.0 damping 1.0 band 250,T60 s,10.059,0,ok
+D1_decay15,decay 15 size 1.0 damping 1.0 band 250,theory T60 s,12.332,0,ok
+D1_decay15,decay 15 size 1.0 damping 1.0 band 250,T60 against Decay %,-32.938,0,ok
+D1_decay15,decay 15 size 1.0 damping 1.0 band 250,T60 error against the damping law %,-18.428,25,suspicious
+D1_decay15,decay 15 size 1.0 damping 1.0 band 500,T60 error with the DC blocker in the theory %,-11.398,0,ok
+D1_decay15,decay 15 size 1.0 damping 1.0 band 500,T60 s,8.0676,0,ok
+D1_decay15,decay 15 size 1.0 damping 1.0 band 500,theory T60 s,9.5941,0,ok
+D1_decay15,decay 15 size 1.0 damping 1.0 band 500,T60 against Decay %,-46.216,0,ok
+D1_decay15,decay 15 size 1.0 damping 1.0 band 500,T60 error against the damping law %,-15.911,25,suspicious
+D1_decay15,decay 15 size 1.0 damping 1.0 band 1000,T60 error with the DC blocker in the theory %,-12.816,0,ok
+D1_decay15,decay 15 size 1.0 damping 1.0 band 1000,T60 s,5.582,0,ok
+D1_decay15,decay 15 size 1.0 damping 1.0 band 1000,theory T60 s,6.4845,0,ok
+D1_decay15,decay 15 size 1.0 damping 1.0 band 1000,T60 against Decay %,-62.787,0,ok
+D1_decay15,decay 15 size 1.0 damping 1.0 band 1000,T60 error against the damping law %,-13.918,25,suspicious
+D1_decay15,decay 15 size 1.0 damping 1.0 band 2000,T60 error with the DC blocker in the theory %,-13.459,0,ok
+D1_decay15,decay 15 size 1.0 damping 1.0 band 2000,T60 s,3.3916,0,ok
+D1_decay15,decay 15 size 1.0 damping 1.0 band 2000,theory T60 s,3.9274,0,ok
+D1_decay15,decay 15 size 1.0 damping 1.0 band 2000,T60 against Decay %,-77.389,0,ok
+D1_decay15,decay 15 size 1.0 damping 1.0 band 2000,T60 error against the damping law %,-13.641,25,suspicious
+D1_decay15,decay 15 size 1.0 damping 1.0 band 4000,T60 error with the DC blocker in the theory %,-18.413,0,ok
+D1_decay15,decay 15 size 1.0 damping 1.0 band 4000,T60 s,1.845,0,ok
+D1_decay15,decay 15 size 1.0 damping 1.0 band 4000,theory T60 s,2.2621,0,ok
+D1_decay15,decay 15 size 1.0 damping 1.0 band 4000,T60 against Decay %,-87.7,0,ok
+D1_decay15,decay 15 size 1.0 damping 1.0 band 4000,T60 error against the damping law %,-18.44,25,suspicious
+D1_decay15,decay 15 size 1.0 damping 1.0 band 8000,T60 error with the DC blocker in the theory %,-7.5622,0,ok
+D1_decay15,decay 15 size 1.0 damping 1.0 band 8000,T60 s,1.2084,0,ok
+D1_decay15,decay 15 size 1.0 damping 1.0 band 8000,theory T60 s,1.3073,0,ok
+D1_decay15,decay 15 size 1.0 damping 1.0 band 8000,T60 against Decay %,-91.944,0,ok
+D1_decay15,decay 15 size 1.0 damping 1.0 band 8000 (law under 10 passes),T60 error against the damping law %,-7.5662,0,ok
+D1_decay15,decay 15 size 1.0 damping 1.0 worst band 125,T60 error against the damping law %,-30.578,25,bad
+D1_decay15,decay 15 size 1.0 damping 1.0,worst band error once the DC blocker is in the theory %,-18.413,0,ok
+D1_decay15,decay 15 size 1.0 damping 1.0,growth after the input stops dB (own bar),0,1,ok

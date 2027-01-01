@@ -1,0 +1,353 @@
+case,setup,metric,value,bad_bar,verdict
+D2_extras,decay 4 damping 0.0 plain,growth after the input stops dB (own bar 1),0,1,ok
+D2_extras,decay 4 damping 0.0 plain,level at the end of the burst dB,-27.89,0,ok
+D2_extras,decay 4 damping 0.0 plain band 125,T60 s,3.2206,0,ok
+D2_extras,decay 4 damping 0.0 plain band 125,T60 against Decay %,-19.484,0,ok
+D2_extras,decay 4 damping 0.0 plain band 500,T60 s,3.9155,0,ok
+D2_extras,decay 4 damping 0.0 plain band 500,T60 against Decay %,-2.1114,0,ok
+D2_extras,decay 4 damping 0.0 plain band 2000,T60 s,3.9778,0,ok
+D2_extras,decay 4 damping 0.0 plain band 2000,T60 against Decay %,-0.55577,0,ok
+D2_extras,decay 4 damping 0.0 plain band 8000,T60 s,4.0019,0,ok
+D2_extras,decay 4 damping 0.0 plain band 8000,T60 against Decay %,0.04654,0,ok
+D2_extras,decay 4 damping 0.0 Shimmer octave 1,growth after the input stops dB (own bar 1),0,1,ok
+D2_extras,decay 4 damping 0.0 Shimmer octave 1,level at the end of the burst dB,-27.888,0,ok
+D2_extras,decay 4 damping 0.0 Shimmer octave 1 band 125,T60 s,3.4489,0,ok
+D2_extras,decay 4 damping 0.0 Shimmer octave 1 band 125,T60 against Decay %,-13.778,0,ok
+D2_extras,decay 4 damping 0.0 Shimmer octave 1 band 500,T60 s,3.9417,0,ok
+D2_extras,decay 4 damping 0.0 Shimmer octave 1 band 500,T60 against Decay %,-1.4584,0,ok
+D2_extras,decay 4 damping 0.0 Shimmer octave 1 band 2000,T60 s,3.98,0,ok
+D2_extras,decay 4 damping 0.0 Shimmer octave 1 band 2000,T60 against Decay %,-0.49907,0,ok
+D2_extras,decay 4 damping 0.0 Shimmer octave 1 band 8000,T60 s,4.0022,0,ok
+D2_extras,decay 4 damping 0.0 Shimmer octave 1 band 8000,T60 against Decay %,0.054206,0,ok
+D2_extras,decay 4 damping 0.0 Shimmer fifth 1,growth after the input stops dB (own bar 1),0,1,ok
+D2_extras,decay 4 damping 0.0 Shimmer fifth 1,level at the end of the burst dB,-27.888,0,ok
+D2_extras,decay 4 damping 0.0 Shimmer fifth 1 band 125,T60 s,3.2217,0,ok
+D2_extras,decay 4 damping 0.0 Shimmer fifth 1 band 125,T60 against Decay %,-19.459,0,ok
+D2_extras,decay 4 damping 0.0 Shimmer fifth 1 band 500,T60 s,3.9183,0,ok
+D2_extras,decay 4 damping 0.0 Shimmer fifth 1 band 500,T60 against Decay %,-2.0431,0,ok
+D2_extras,decay 4 damping 0.0 Shimmer fifth 1 band 2000,T60 s,3.9753,0,ok
+D2_extras,decay 4 damping 0.0 Shimmer fifth 1 band 2000,T60 against Decay %,-0.61657,0,ok
+D2_extras,decay 4 damping 0.0 Shimmer fifth 1 band 8000,T60 s,4.0019,0,ok
+D2_extras,decay 4 damping 0.0 Shimmer fifth 1 band 8000,T60 against Decay %,0.048548,0,ok
+D2_extras,decay 4 damping 0.0 Shimmer octave + fifth 1,growth after the input stops dB (own bar 1),0,1,ok
+D2_extras,decay 4 damping 0.0 Shimmer octave + fifth 1,level at the end of the burst dB,-27.887,0,ok
+D2_extras,decay 4 damping 0.0 Shimmer octave + fifth 1 band 125,T60 s,3.5066,0,ok
+D2_extras,decay 4 damping 0.0 Shimmer octave + fifth 1 band 125,T60 against Decay %,-12.334,0,ok
+D2_extras,decay 4 damping 0.0 Shimmer octave + fifth 1 band 500,T60 s,3.9676,0,ok
+D2_extras,decay 4 damping 0.0 Shimmer octave + fifth 1 band 500,T60 against Decay %,-0.81123,0,ok
+D2_extras,decay 4 damping 0.0 Shimmer octave + fifth 1 band 2000,T60 s,3.977,0,ok
+D2_extras,decay 4 damping 0.0 Shimmer octave + fifth 1 band 2000,T60 against Decay %,-0.57427,0,ok
+D2_extras,decay 4 damping 0.0 Shimmer octave + fifth 1 band 8000,T60 s,4.0026,0,ok
+D2_extras,decay 4 damping 0.0 Shimmer octave + fifth 1 band 8000,T60 against Decay %,0.064013,0,ok
+D2_extras,decay 4 damping 0.0 Bloom 1,growth after the input stops dB (own bar 1),0,1,ok
+D2_extras,decay 4 damping 0.0 Bloom 1,level at the end of the burst dB,-18.774,0,ok
+D2_extras,decay 4 damping 0.0 Bloom 1 band 125,T60 s,2.8448,0,ok
+D2_extras,decay 4 damping 0.0 Bloom 1 band 125,T60 against Decay %,-28.881,0,ok
+D2_extras,decay 4 damping 0.0 Bloom 1 band 500,T60 s,3.8509,0,ok
+D2_extras,decay 4 damping 0.0 Bloom 1 band 500,T60 against Decay %,-3.7273,0,ok
+D2_extras,decay 4 damping 0.0 Bloom 1 band 2000,T60 s,4.8059,0,ok
+D2_extras,decay 4 damping 0.0 Bloom 1 band 2000,T60 against Decay %,20.149,0,ok
+D2_extras,decay 4 damping 0.0 Bloom 1 band 8000,T60 s,4.93,0,ok
+D2_extras,decay 4 damping 0.0 Bloom 1 band 8000,T60 against Decay %,23.251,0,ok
+D2_extras,decay 4 damping 0.0 Bloom 1 bloom decay 1,growth after the input stops dB (own bar 1),0,1,ok
+D2_extras,decay 4 damping 0.0 Bloom 1 bloom decay 1,level at the end of the burst dB,-24.387,0,ok
+D2_extras,decay 4 damping 0.0 Bloom 1 bloom decay 1 band 125,T60 s,3.0686,0,ok
+D2_extras,decay 4 damping 0.0 Bloom 1 bloom decay 1 band 125,T60 against Decay %,-23.286,0,ok
+D2_extras,decay 4 damping 0.0 Bloom 1 bloom decay 1 band 500,T60 s,3.9186,0,ok
+D2_extras,decay 4 damping 0.0 Bloom 1 bloom decay 1 band 500,T60 against Decay %,-2.035,0,ok
+D2_extras,decay 4 damping 0.0 Bloom 1 bloom decay 1 band 2000,T60 s,4.7257,0,ok
+D2_extras,decay 4 damping 0.0 Bloom 1 bloom decay 1 band 2000,T60 against Decay %,18.141,0,ok
+D2_extras,decay 4 damping 0.0 Bloom 1 bloom decay 1 band 8000,T60 s,4.2052,0,ok
+D2_extras,decay 4 damping 0.0 Bloom 1 bloom decay 1 band 8000,T60 against Decay %,5.1308,0,ok
+D2_extras,decay 4 damping 0.0 Spectral Diffusion 1,growth after the input stops dB (own bar 1),0,1,ok
+D2_extras,decay 4 damping 0.0 Spectral Diffusion 1,level at the end of the burst dB,-27.882,0,ok
+D2_extras,decay 4 damping 0.0 Spectral Diffusion 1 band 125,T60 s,3.0727,0,ok
+D2_extras,decay 4 damping 0.0 Spectral Diffusion 1 band 125,T60 against Decay %,-23.182,0,ok
+D2_extras,decay 4 damping 0.0 Spectral Diffusion 1 band 500,T60 s,3.9146,0,ok
+D2_extras,decay 4 damping 0.0 Spectral Diffusion 1 band 500,T60 against Decay %,-2.1347,0,ok
+D2_extras,decay 4 damping 0.0 Spectral Diffusion 1 band 2000,T60 s,3.9443,0,ok
+D2_extras,decay 4 damping 0.0 Spectral Diffusion 1 band 2000,T60 against Decay %,-1.392,0,ok
+D2_extras,decay 4 damping 0.0 Spectral Diffusion 1 band 8000,T60 s,3.995,0,ok
+D2_extras,decay 4 damping 0.0 Spectral Diffusion 1 band 8000,T60 against Decay %,-0.12603,0,ok
+D2_extras,decay 4 damping 0.0 all at 1,growth after the input stops dB (own bar 1),0,1,ok
+D2_extras,decay 4 damping 0.0 all at 1,level at the end of the burst dB,-24.409,0,ok
+D2_extras,decay 4 damping 0.0 all at 1 band 125,T60 s,3.4446,0,ok
+D2_extras,decay 4 damping 0.0 all at 1 band 125,T60 against Decay %,-13.886,0,ok
+D2_extras,decay 4 damping 0.0 all at 1 band 500,T60 s,3.9798,0,ok
+D2_extras,decay 4 damping 0.0 all at 1 band 500,T60 against Decay %,-0.5057,0,ok
+D2_extras,decay 4 damping 0.0 all at 1 band 2000,T60 s,4.7337,0,ok
+D2_extras,decay 4 damping 0.0 all at 1 band 2000,T60 against Decay %,18.342,0,ok
+D2_extras,decay 4 damping 0.0 all at 1 band 8000,T60 s,4.1661,0,ok
+D2_extras,decay 4 damping 0.0 all at 1 band 8000,T60 against Decay %,4.1513,0,ok
+D2_extras,decay 4 damping 0.4 plain,growth after the input stops dB (own bar 1),0,1,ok
+D2_extras,decay 4 damping 0.4 plain,level at the end of the burst dB,-30.07,0,ok
+D2_extras,decay 4 damping 0.4 plain band 125,T60 s,3.2203,0,ok
+D2_extras,decay 4 damping 0.4 plain band 125,T60 against Decay %,-19.492,0,ok
+D2_extras,decay 4 damping 0.4 plain band 500,T60 s,3.8947,0,ok
+D2_extras,decay 4 damping 0.4 plain band 500,T60 against Decay %,-2.6314,0,ok
+D2_extras,decay 4 damping 0.4 plain band 2000,T60 s,3.71,0,ok
+D2_extras,decay 4 damping 0.4 plain band 2000,T60 against Decay %,-7.2504,0,ok
+D2_extras,decay 4 damping 0.4 plain band 8000,T60 s,2.4721,0,ok
+D2_extras,decay 4 damping 0.4 plain band 8000,T60 against Decay %,-38.199,0,ok
+D2_extras,decay 4 damping 0.4 Shimmer octave 1,growth after the input stops dB (own bar 1),0,1,ok
+D2_extras,decay 4 damping 0.4 Shimmer octave 1,level at the end of the burst dB,-30.069,0,ok
+D2_extras,decay 4 damping 0.4 Shimmer octave 1 band 125,T60 s,3.2243,0,ok
+D2_extras,decay 4 damping 0.4 Shimmer octave 1 band 125,T60 against Decay %,-19.392,0,ok
+D2_extras,decay 4 damping 0.4 Shimmer octave 1 band 500,T60 s,3.9097,0,ok
+D2_extras,decay 4 damping 0.4 Shimmer octave 1 band 500,T60 against Decay %,-2.2575,0,ok
+D2_extras,decay 4 damping 0.4 Shimmer octave 1 band 2000,T60 s,3.7112,0,ok
+D2_extras,decay 4 damping 0.4 Shimmer octave 1 band 2000,T60 against Decay %,-7.2211,0,ok
+D2_extras,decay 4 damping 0.4 Shimmer octave 1 band 8000,T60 s,2.4708,0,ok
+D2_extras,decay 4 damping 0.4 Shimmer octave 1 band 8000,T60 against Decay %,-38.229,0,ok
+D2_extras,decay 4 damping 0.4 Shimmer fifth 1,growth after the input stops dB (own bar 1),0,1,ok
+D2_extras,decay 4 damping 0.4 Shimmer fifth 1,level at the end of the burst dB,-30.067,0,ok
+D2_extras,decay 4 damping 0.4 Shimmer fifth 1 band 125,T60 s,3.2156,0,ok
+D2_extras,decay 4 damping 0.4 Shimmer fifth 1 band 125,T60 against Decay %,-19.609,0,ok
+D2_extras,decay 4 damping 0.4 Shimmer fifth 1 band 500,T60 s,3.8911,0,ok
+D2_extras,decay 4 damping 0.4 Shimmer fifth 1 band 500,T60 against Decay %,-2.7217,0,ok
+D2_extras,decay 4 damping 0.4 Shimmer fifth 1 band 2000,T60 s,3.7105,0,ok
+D2_extras,decay 4 damping 0.4 Shimmer fifth 1 band 2000,T60 against Decay %,-7.2372,0,ok
+D2_extras,decay 4 damping 0.4 Shimmer fifth 1 band 8000,T60 s,2.4731,0,ok
+D2_extras,decay 4 damping 0.4 Shimmer fifth 1 band 8000,T60 against Decay %,-38.173,0,ok
+D2_extras,decay 4 damping 0.4 Shimmer octave + fifth 1,growth after the input stops dB (own bar 1),0,1,ok
+D2_extras,decay 4 damping 0.4 Shimmer octave + fifth 1,level at the end of the burst dB,-30.066,0,ok
+D2_extras,decay 4 damping 0.4 Shimmer octave + fifth 1 band 125,T60 s,3.2266,0,ok
+D2_extras,decay 4 damping 0.4 Shimmer octave + fifth 1 band 125,T60 against Decay %,-19.335,0,ok
+D2_extras,decay 4 damping 0.4 Shimmer octave + fifth 1 band 500,T60 s,3.9169,0,ok
+D2_extras,decay 4 damping 0.4 Shimmer octave + fifth 1 band 500,T60 against Decay %,-2.0763,0,ok
+D2_extras,decay 4 damping 0.4 Shimmer octave + fifth 1 band 2000,T60 s,3.7115,0,ok
+D2_extras,decay 4 damping 0.4 Shimmer octave + fifth 1 band 2000,T60 against Decay %,-7.2117,0,ok
+D2_extras,decay 4 damping 0.4 Shimmer octave + fifth 1 band 8000,T60 s,2.4718,0,ok
+D2_extras,decay 4 damping 0.4 Shimmer octave + fifth 1 band 8000,T60 against Decay %,-38.204,0,ok
+D2_extras,decay 4 damping 0.4 Bloom 1,growth after the input stops dB (own bar 1),0,1,ok
+D2_extras,decay 4 damping 0.4 Bloom 1,level at the end of the burst dB,-19.807,0,ok
+D2_extras,decay 4 damping 0.4 Bloom 1 band 125,T60 s,2.8433,0,ok
+D2_extras,decay 4 damping 0.4 Bloom 1 band 125,T60 against Decay %,-28.917,0,ok
+D2_extras,decay 4 damping 0.4 Bloom 1 band 500,T60 s,3.8136,0,ok
+D2_extras,decay 4 damping 0.4 Bloom 1 band 500,T60 against Decay %,-4.6597,0,ok
+D2_extras,decay 4 damping 0.4 Bloom 1 band 2000,T60 s,4.4172,0,ok
+D2_extras,decay 4 damping 0.4 Bloom 1 band 2000,T60 against Decay %,10.43,0,ok
+D2_extras,decay 4 damping 0.4 Bloom 1 band 8000,T60 s,2.8738,0,ok
+D2_extras,decay 4 damping 0.4 Bloom 1 band 8000,T60 against Decay %,-28.154,0,ok
+D2_extras,decay 4 damping 0.4 Bloom 1 bloom decay 1,growth after the input stops dB (own bar 1),0,1,ok
+D2_extras,decay 4 damping 0.4 Bloom 1 bloom decay 1,level at the end of the burst dB,-25.767,0,ok
+D2_extras,decay 4 damping 0.4 Bloom 1 bloom decay 1 band 125,T60 s,3.0697,0,ok
+D2_extras,decay 4 damping 0.4 Bloom 1 bloom decay 1 band 125,T60 against Decay %,-23.257,0,ok
+D2_extras,decay 4 damping 0.4 Bloom 1 bloom decay 1 band 500,T60 s,3.8809,0,ok
+D2_extras,decay 4 damping 0.4 Bloom 1 bloom decay 1 band 500,T60 against Decay %,-2.978,0,ok
+D2_extras,decay 4 damping 0.4 Bloom 1 bloom decay 1 band 2000,T60 s,4.4849,0,ok
+D2_extras,decay 4 damping 0.4 Bloom 1 bloom decay 1 band 2000,T60 against Decay %,12.122,0,ok
+D2_extras,decay 4 damping 0.4 Bloom 1 bloom decay 1 band 8000,T60 s,2.8368,0,ok
+D2_extras,decay 4 damping 0.4 Bloom 1 bloom decay 1 band 8000,T60 against Decay %,-29.081,0,ok
+D2_extras,decay 4 damping 0.4 Spectral Diffusion 1,growth after the input stops dB (own bar 1),0,1,ok
+D2_extras,decay 4 damping 0.4 Spectral Diffusion 1,level at the end of the burst dB,-30.075,0,ok
+D2_extras,decay 4 damping 0.4 Spectral Diffusion 1 band 125,T60 s,3.072,0,ok
+D2_extras,decay 4 damping 0.4 Spectral Diffusion 1 band 125,T60 against Decay %,-23.201,0,ok
+D2_extras,decay 4 damping 0.4 Spectral Diffusion 1 band 500,T60 s,3.893,0,ok
+D2_extras,decay 4 damping 0.4 Spectral Diffusion 1 band 500,T60 against Decay %,-2.6749,0,ok
+D2_extras,decay 4 damping 0.4 Spectral Diffusion 1 band 2000,T60 s,3.6734,0,ok
+D2_extras,decay 4 damping 0.4 Spectral Diffusion 1 band 2000,T60 against Decay %,-8.1651,0,ok
+D2_extras,decay 4 damping 0.4 Spectral Diffusion 1 band 8000,T60 s,2.4768,0,ok
+D2_extras,decay 4 damping 0.4 Spectral Diffusion 1 band 8000,T60 against Decay %,-38.08,0,ok
+D2_extras,decay 4 damping 0.4 all at 1,growth after the input stops dB (own bar 1),0,1,ok
+D2_extras,decay 4 damping 0.4 all at 1,level at the end of the burst dB,-25.79,0,ok
+D2_extras,decay 4 damping 0.4 all at 1 band 125,T60 s,3.0224,0,ok
+D2_extras,decay 4 damping 0.4 all at 1 band 125,T60 against Decay %,-24.44,0,ok
+D2_extras,decay 4 damping 0.4 all at 1 band 500,T60 s,3.9116,0,ok
+D2_extras,decay 4 damping 0.4 all at 1 band 500,T60 against Decay %,-2.2089,0,ok
+D2_extras,decay 4 damping 0.4 all at 1 band 2000,T60 s,4.4938,0,ok
+D2_extras,decay 4 damping 0.4 all at 1 band 2000,T60 against Decay %,12.345,0,ok
+D2_extras,decay 4 damping 0.4 all at 1 band 8000,T60 s,2.8043,0,ok
+D2_extras,decay 4 damping 0.4 all at 1 band 8000,T60 against Decay %,-29.893,0,ok
+D2_extras,decay 15 damping 0.0 plain,growth after the input stops dB (own bar 1),0,1,ok
+D2_extras,decay 15 damping 0.0 plain,level at the end of the burst dB,-24.732,0,ok
+D2_extras,decay 15 damping 0.0 plain band 125,T60 s,8.1152,0,ok
+D2_extras,decay 15 damping 0.0 plain band 125,T60 against Decay %,-45.898,0,ok
+D2_extras,decay 15 damping 0.0 plain band 500,T60 s,13.544,0,ok
+D2_extras,decay 15 damping 0.0 plain band 500,T60 against Decay %,-9.7083,0,ok
+D2_extras,decay 15 damping 0.0 plain band 2000,T60 s,14.878,0,ok
+D2_extras,decay 15 damping 0.0 plain band 2000,T60 against Decay %,-0.81195,0,ok
+D2_extras,decay 15 damping 0.0 plain band 8000,T60 s,15,0,ok
+D2_extras,decay 15 damping 0.0 plain band 8000,T60 against Decay %,0.0004815,0,ok
+D2_extras,decay 15 damping 0.0 Shimmer octave 1,growth after the input stops dB (own bar 1),0,1,ok
+D2_extras,decay 15 damping 0.0 Shimmer octave 1,level at the end of the burst dB,-24.73,0,ok
+D2_extras,decay 15 damping 0.0 Shimmer octave 1 band 125,T60 s,13.364,0,ok
+D2_extras,decay 15 damping 0.0 Shimmer octave 1 band 125,T60 against Decay %,-10.909,0,ok
+D2_extras,decay 15 damping 0.0 Shimmer octave 1 band 500,T60 s,14.204,0,ok
+D2_extras,decay 15 damping 0.0 Shimmer octave 1 band 500,T60 against Decay %,-5.3098,0,ok
+D2_extras,decay 15 damping 0.0 Shimmer octave 1 band 2000,T60 s,14.946,0,ok
+D2_extras,decay 15 damping 0.0 Shimmer octave 1 band 2000,T60 against Decay %,-0.36242,0,ok
+D2_extras,decay 15 damping 0.0 Shimmer octave 1 band 8000,T60 s,14.999,0,ok
+D2_extras,decay 15 damping 0.0 Shimmer octave 1 band 8000,T60 against Decay %,-0.0058494,0,ok
+D2_extras,decay 15 damping 0.0 Shimmer fifth 1,growth after the input stops dB (own bar 1),0,1,ok
+D2_extras,decay 15 damping 0.0 Shimmer fifth 1,level at the end of the burst dB,-24.729,0,ok
+D2_extras,decay 15 damping 0.0 Shimmer fifth 1 band 125,T60 s,9.1695,0,ok
+D2_extras,decay 15 damping 0.0 Shimmer fifth 1 band 125,T60 against Decay %,-38.87,0,ok
+D2_extras,decay 15 damping 0.0 Shimmer fifth 1 band 500,T60 s,13.967,0,ok
+D2_extras,decay 15 damping 0.0 Shimmer fifth 1 band 500,T60 against Decay %,-6.8886,0,ok
+D2_extras,decay 15 damping 0.0 Shimmer fifth 1 band 2000,T60 s,14.896,0,ok
+D2_extras,decay 15 damping 0.0 Shimmer fifth 1 band 2000,T60 against Decay %,-0.69391,0,ok
+D2_extras,decay 15 damping 0.0 Shimmer fifth 1 band 8000,T60 s,15.008,0,ok
+D2_extras,decay 15 damping 0.0 Shimmer fifth 1 band 8000,T60 against Decay %,0.055951,0,ok
+D2_extras,decay 15 damping 0.0 Shimmer octave + fifth 1,growth after the input stops dB (own bar 1),0,1,ok
+D2_extras,decay 15 damping 0.0 Shimmer octave + fifth 1,level at the end of the burst dB,-24.728,0,ok
+D2_extras,decay 15 damping 0.0 Shimmer octave + fifth 1 band 125,T60 s,13.576,0,ok
+D2_extras,decay 15 damping 0.0 Shimmer octave + fifth 1 band 125,T60 against Decay %,-9.492,0,ok
+D2_extras,decay 15 damping 0.0 Shimmer octave + fifth 1 band 500,T60 s,14.542,0,ok
+D2_extras,decay 15 damping 0.0 Shimmer octave + fifth 1 band 500,T60 against Decay %,-3.056,0,ok
+D2_extras,decay 15 damping 0.0 Shimmer octave + fifth 1 band 2000,T60 s,14.965,0,ok
+D2_extras,decay 15 damping 0.0 Shimmer octave + fifth 1 band 2000,T60 against Decay %,-0.23398,0,ok
+D2_extras,decay 15 damping 0.0 Shimmer octave + fifth 1 band 8000,T60 s,15.008,0,ok
+D2_extras,decay 15 damping 0.0 Shimmer octave + fifth 1 band 8000,T60 against Decay %,0.050151,0,ok
+D2_extras,decay 15 damping 0.0 Bloom 1,growth after the input stops dB (own bar 1),0,1,ok
+D2_extras,decay 15 damping 0.0 Bloom 1,level at the end of the burst dB,-15.552,0,ok
+D2_extras,decay 15 damping 0.0 Bloom 1 band 125,T60 s,7.7272,0,ok
+D2_extras,decay 15 damping 0.0 Bloom 1 band 125,T60 against Decay %,-48.485,0,ok
+D2_extras,decay 15 damping 0.0 Bloom 1 band 500,T60 s,13.625,0,ok
+D2_extras,decay 15 damping 0.0 Bloom 1 band 500,T60 against Decay %,-9.1653,0,ok
+D2_extras,decay 15 damping 0.0 Bloom 1 band 2000,T60 s,17.586,0,ok
+D2_extras,decay 15 damping 0.0 Bloom 1 band 2000,T60 against Decay %,17.243,0,ok
+D2_extras,decay 15 damping 0.0 Bloom 1 band 8000,T60 s,19.484,0,ok
+D2_extras,decay 15 damping 0.0 Bloom 1 band 8000,T60 against Decay %,29.896,0,ok
+D2_extras,decay 15 damping 0.0 Bloom 1 bloom decay 1,growth after the input stops dB (own bar 1),0,1,ok
+D2_extras,decay 15 damping 0.0 Bloom 1 bloom decay 1,level at the end of the burst dB,-21.21,0,ok
+D2_extras,decay 15 damping 0.0 Bloom 1 bloom decay 1 band 125,T60 s,7.835,0,ok
+D2_extras,decay 15 damping 0.0 Bloom 1 bloom decay 1 band 125,T60 against Decay %,-47.766,0,ok
+D2_extras,decay 15 damping 0.0 Bloom 1 bloom decay 1 band 500,T60 s,13.864,0,ok
+D2_extras,decay 15 damping 0.0 Bloom 1 bloom decay 1 band 500,T60 against Decay %,-7.5704,0,ok
+D2_extras,decay 15 damping 0.0 Bloom 1 bloom decay 1 band 2000,T60 s,17.58,0,ok
+D2_extras,decay 15 damping 0.0 Bloom 1 bloom decay 1 band 2000,T60 against Decay %,17.198,0,ok
+D2_extras,decay 15 damping 0.0 Bloom 1 bloom decay 1 band 8000,T60 s,15.96,0,ok
+D2_extras,decay 15 damping 0.0 Bloom 1 bloom decay 1 band 8000,T60 against Decay %,6.4023,0,ok
+D2_extras,decay 15 damping 0.0 Spectral Diffusion 1,growth after the input stops dB (own bar 1),0,1,ok
+D2_extras,decay 15 damping 0.0 Spectral Diffusion 1,level at the end of the burst dB,-24.709,0,ok
+D2_extras,decay 15 damping 0.0 Spectral Diffusion 1 band 125,T60 s,8.4767,0,ok
+D2_extras,decay 15 damping 0.0 Spectral Diffusion 1 band 125,T60 against Decay %,-43.488,0,ok
+D2_extras,decay 15 damping 0.0 Spectral Diffusion 1 band 500,T60 s,13.367,0,ok
+D2_extras,decay 15 damping 0.0 Spectral Diffusion 1 band 500,T60 against Decay %,-10.884,0,ok
+D2_extras,decay 15 damping 0.0 Spectral Diffusion 1 band 2000,T60 s,14.828,0,ok
+D2_extras,decay 15 damping 0.0 Spectral Diffusion 1 band 2000,T60 against Decay %,-1.1449,0,ok
+D2_extras,decay 15 damping 0.0 Spectral Diffusion 1 band 8000,T60 s,15.003,0,ok
+D2_extras,decay 15 damping 0.0 Spectral Diffusion 1 band 8000,T60 against Decay %,0.018223,0,ok
+D2_extras,decay 15 damping 0.0 all at 1,growth after the input stops dB (own bar 1),0.047527,1,ok
+D2_extras,decay 15 damping 0.0 all at 1,level at the end of the burst dB,-21.19,0,ok
+D2_extras,decay 15 damping 0.0 all at 1 band 125,T60 s,13.062,0,ok
+D2_extras,decay 15 damping 0.0 all at 1 band 125,T60 against Decay %,-12.92,0,ok
+D2_extras,decay 15 damping 0.0 all at 1 band 500,T60 s,14.71,0,ok
+D2_extras,decay 15 damping 0.0 all at 1 band 500,T60 against Decay %,-1.9361,0,ok
+D2_extras,decay 15 damping 0.0 all at 1 band 2000,T60 s,17.64,0,ok
+D2_extras,decay 15 damping 0.0 all at 1 band 2000,T60 against Decay %,17.602,0,ok
+D2_extras,decay 15 damping 0.0 all at 1 band 8000,T60 s,15.988,0,ok
+D2_extras,decay 15 damping 0.0 all at 1 band 8000,T60 against Decay %,6.5844,0,ok
+D2_extras,decay 15 damping 0.4 plain,growth after the input stops dB (own bar 1),0,1,ok
+D2_extras,decay 15 damping 0.4 plain,level at the end of the burst dB,-25.975,0,ok
+D2_extras,decay 15 damping 0.4 plain band 125,T60 s,8.112,0,ok
+D2_extras,decay 15 damping 0.4 plain band 125,T60 against Decay %,-45.92,0,ok
+D2_extras,decay 15 damping 0.4 plain band 500,T60 s,13.472,0,ok
+D2_extras,decay 15 damping 0.4 plain band 500,T60 against Decay %,-10.187,0,ok
+D2_extras,decay 15 damping 0.4 plain band 2000,T60 s,13.999,0,ok
+D2_extras,decay 15 damping 0.4 plain band 2000,T60 against Decay %,-6.6746,0,ok
+D2_extras,decay 15 damping 0.4 plain band 8000,T60 s,9.634,0,ok
+D2_extras,decay 15 damping 0.4 plain band 8000,T60 against Decay %,-35.774,0,ok
+D2_extras,decay 15 damping 0.4 Shimmer octave 1,growth after the input stops dB (own bar 1),0,1,ok
+D2_extras,decay 15 damping 0.4 Shimmer octave 1,level at the end of the burst dB,-25.975,0,ok
+D2_extras,decay 15 damping 0.4 Shimmer octave 1 band 125,T60 s,8.1215,0,ok
+D2_extras,decay 15 damping 0.4 Shimmer octave 1 band 125,T60 against Decay %,-45.856,0,ok
+D2_extras,decay 15 damping 0.4 Shimmer octave 1 band 500,T60 s,13.445,0,ok
+D2_extras,decay 15 damping 0.4 Shimmer octave 1 band 500,T60 against Decay %,-10.368,0,ok
+D2_extras,decay 15 damping 0.4 Shimmer octave 1 band 2000,T60 s,14.028,0,ok
+D2_extras,decay 15 damping 0.4 Shimmer octave 1 band 2000,T60 against Decay %,-6.4768,0,ok
+D2_extras,decay 15 damping 0.4 Shimmer octave 1 band 8000,T60 s,9.6351,0,ok
+D2_extras,decay 15 damping 0.4 Shimmer octave 1 band 8000,T60 against Decay %,-35.766,0,ok
+D2_extras,decay 15 damping 0.4 Shimmer fifth 1,growth after the input stops dB (own bar 1),0,1,ok
+D2_extras,decay 15 damping 0.4 Shimmer fifth 1,level at the end of the burst dB,-25.972,0,ok
+D2_extras,decay 15 damping 0.4 Shimmer fifth 1 band 125,T60 s,8.2571,0,ok
+D2_extras,decay 15 damping 0.4 Shimmer fifth 1 band 125,T60 against Decay %,-44.952,0,ok
+D2_extras,decay 15 damping 0.4 Shimmer fifth 1 band 500,T60 s,13.803,0,ok
+D2_extras,decay 15 damping 0.4 Shimmer fifth 1 band 500,T60 against Decay %,-7.9782,0,ok
+D2_extras,decay 15 damping 0.4 Shimmer fifth 1 band 2000,T60 s,14.015,0,ok
+D2_extras,decay 15 damping 0.4 Shimmer fifth 1 band 2000,T60 against Decay %,-6.5687,0,ok
+D2_extras,decay 15 damping 0.4 Shimmer fifth 1 band 8000,T60 s,9.6381,0,ok
+D2_extras,decay 15 damping 0.4 Shimmer fifth 1 band 8000,T60 against Decay %,-35.746,0,ok
+D2_extras,decay 15 damping 0.4 Shimmer octave + fifth 1,growth after the input stops dB (own bar 1),0,1,ok
+D2_extras,decay 15 damping 0.4 Shimmer octave + fifth 1,level at the end of the burst dB,-25.971,0,ok
+D2_extras,decay 15 damping 0.4 Shimmer octave + fifth 1 band 125,T60 s,8.2462,0,ok
+D2_extras,decay 15 damping 0.4 Shimmer octave + fifth 1 band 125,T60 against Decay %,-45.026,0,ok
+D2_extras,decay 15 damping 0.4 Shimmer octave + fifth 1 band 500,T60 s,13.682,0,ok
+D2_extras,decay 15 damping 0.4 Shimmer octave + fifth 1 band 500,T60 against Decay %,-8.7834,0,ok
+D2_extras,decay 15 damping 0.4 Shimmer octave + fifth 1 band 2000,T60 s,14.043,0,ok
+D2_extras,decay 15 damping 0.4 Shimmer octave + fifth 1 band 2000,T60 against Decay %,-6.3803,0,ok
+D2_extras,decay 15 damping 0.4 Shimmer octave + fifth 1 band 8000,T60 s,9.6388,0,ok
+D2_extras,decay 15 damping 0.4 Shimmer octave + fifth 1 band 8000,T60 against Decay %,-35.741,0,ok
+D2_extras,decay 15 damping 0.4 Bloom 1,growth after the input stops dB (own bar 1),0,1,ok
+D2_extras,decay 15 damping 0.4 Bloom 1,level at the end of the burst dB,-15.955,0,ok
+D2_extras,decay 15 damping 0.4 Bloom 1 band 125,T60 s,7.7228,0,ok
+D2_extras,decay 15 damping 0.4 Bloom 1 band 125,T60 against Decay %,-48.515,0,ok
+D2_extras,decay 15 damping 0.4 Bloom 1 band 500,T60 s,13.504,0,ok
+D2_extras,decay 15 damping 0.4 Bloom 1 band 500,T60 against Decay %,-9.9731,0,ok
+D2_extras,decay 15 damping 0.4 Bloom 1 band 2000,T60 s,16.303,0,ok
+D2_extras,decay 15 damping 0.4 Bloom 1 band 2000,T60 against Decay %,8.6841,0,ok
+D2_extras,decay 15 damping 0.4 Bloom 1 band 8000,T60 s,11.536,0,ok
+D2_extras,decay 15 damping 0.4 Bloom 1 band 8000,T60 against Decay %,-23.095,0,ok
+D2_extras,decay 15 damping 0.4 Bloom 1 bloom decay 1,growth after the input stops dB (own bar 1),0,1,ok
+D2_extras,decay 15 damping 0.4 Bloom 1 bloom decay 1,level at the end of the burst dB,-21.892,0,ok
+D2_extras,decay 15 damping 0.4 Bloom 1 bloom decay 1 band 125,T60 s,7.8315,0,ok
+D2_extras,decay 15 damping 0.4 Bloom 1 bloom decay 1 band 125,T60 against Decay %,-47.79,0,ok
+D2_extras,decay 15 damping 0.4 Bloom 1 bloom decay 1 band 500,T60 s,13.736,0,ok
+D2_extras,decay 15 damping 0.4 Bloom 1 bloom decay 1 band 500,T60 against Decay %,-8.4267,0,ok
+D2_extras,decay 15 damping 0.4 Bloom 1 bloom decay 1 band 2000,T60 s,16.657,0,ok
+D2_extras,decay 15 damping 0.4 Bloom 1 bloom decay 1 band 2000,T60 against Decay %,11.045,0,ok
+D2_extras,decay 15 damping 0.4 Bloom 1 bloom decay 1 band 8000,T60 s,11.15,0,ok
+D2_extras,decay 15 damping 0.4 Bloom 1 bloom decay 1 band 8000,T60 against Decay %,-25.665,0,ok
+D2_extras,decay 15 damping 0.4 Spectral Diffusion 1,growth after the input stops dB (own bar 1),0,1,ok
+D2_extras,decay 15 damping 0.4 Spectral Diffusion 1,level at the end of the burst dB,-25.954,0,ok
+D2_extras,decay 15 damping 0.4 Spectral Diffusion 1 band 125,T60 s,8.4718,0,ok
+D2_extras,decay 15 damping 0.4 Spectral Diffusion 1 band 125,T60 against Decay %,-43.521,0,ok
+D2_extras,decay 15 damping 0.4 Spectral Diffusion 1 band 500,T60 s,13.295,0,ok
+D2_extras,decay 15 damping 0.4 Spectral Diffusion 1 band 500,T60 against Decay %,-11.369,0,ok
+D2_extras,decay 15 damping 0.4 Spectral Diffusion 1 band 2000,T60 s,13.962,0,ok
+D2_extras,decay 15 damping 0.4 Spectral Diffusion 1 band 2000,T60 against Decay %,-6.9222,0,ok
+D2_extras,decay 15 damping 0.4 Spectral Diffusion 1 band 8000,T60 s,9.6498,0,ok
+D2_extras,decay 15 damping 0.4 Spectral Diffusion 1 band 8000,T60 against Decay %,-35.668,0,ok
+D2_extras,decay 15 damping 0.4 all at 1,growth after the input stops dB (own bar 1),0.15443,1,ok
+D2_extras,decay 15 damping 0.4 all at 1,level at the end of the burst dB,-21.878,0,ok
+D2_extras,decay 15 damping 0.4 all at 1 band 125,T60 s,8.1981,0,ok
+D2_extras,decay 15 damping 0.4 all at 1 band 125,T60 against Decay %,-45.346,0,ok
+D2_extras,decay 15 damping 0.4 all at 1 band 500,T60 s,13.795,0,ok
+D2_extras,decay 15 damping 0.4 all at 1 band 500,T60 against Decay %,-8.0307,0,ok
+D2_extras,decay 15 damping 0.4 all at 1 band 2000,T60 s,16.759,0,ok
+D2_extras,decay 15 damping 0.4 all at 1 band 2000,T60 against Decay %,11.726,0,ok
+D2_extras,decay 15 damping 0.4 all at 1 band 8000,T60 s,11.202,0,ok
+D2_extras,decay 15 damping 0.4 all at 1 band 8000,T60 against Decay %,-25.321,0,ok
+D2_extras,decay 60 damping 0.0 plain,growth after the input stops dB (own bar 1),0,1,ok
+D2_extras,decay 60 damping 0.0 plain,level at the end of the burst dB,-23.663,0,ok
+D2_extras,decay 60 damping 0.0 Shimmer octave 1,growth after the input stops dB (own bar 1),0,1,ok
+D2_extras,decay 60 damping 0.0 Shimmer octave 1,level at the end of the burst dB,-23.661,0,ok
+D2_extras,decay 60 damping 0.0 Shimmer fifth 1,growth after the input stops dB (own bar 1),0,1,ok
+D2_extras,decay 60 damping 0.0 Shimmer fifth 1,level at the end of the burst dB,-23.659,0,ok
+D2_extras,decay 60 damping 0.0 Shimmer octave + fifth 1,growth after the input stops dB (own bar 1),0,1,ok
+D2_extras,decay 60 damping 0.0 Shimmer octave + fifth 1,level at the end of the burst dB,-23.659,0,ok
+D2_extras,decay 60 damping 0.0 Bloom 1,growth after the input stops dB (own bar 1),0.11558,1,ok
+D2_extras,decay 60 damping 0.0 Bloom 1,level at the end of the burst dB,-14.425,0,ok
+D2_extras,decay 60 damping 0.0 Bloom 1 bloom decay 1,growth after the input stops dB (own bar 1),0.14008,1,ok
+D2_extras,decay 60 damping 0.0 Bloom 1 bloom decay 1,level at the end of the burst dB,-20.127,0,ok
+D2_extras,decay 60 damping 0.0 Spectral Diffusion 1,growth after the input stops dB (own bar 1),0,1,ok
+D2_extras,decay 60 damping 0.0 Spectral Diffusion 1,level at the end of the burst dB,-23.637,0,ok
+D2_extras,decay 60 damping 0.0 all at 1,growth after the input stops dB (own bar 1),0.11648,1,ok
+D2_extras,decay 60 damping 0.0 all at 1,level at the end of the burst dB,-20.094,0,ok
+D2_extras,decay 60 damping 0.4 plain,growth after the input stops dB (own bar 1),0,1,ok
+D2_extras,decay 60 damping 0.4 plain,level at the end of the burst dB,-24.065,0,ok
+D2_extras,decay 60 damping 0.4 Shimmer octave 1,growth after the input stops dB (own bar 1),0,1,ok
+D2_extras,decay 60 damping 0.4 Shimmer octave 1,level at the end of the burst dB,-24.064,0,ok
+D2_extras,decay 60 damping 0.4 Shimmer fifth 1,growth after the input stops dB (own bar 1),0.0032709,1,ok
+D2_extras,decay 60 damping 0.4 Shimmer fifth 1,level at the end of the burst dB,-24.062,0,ok
+D2_extras,decay 60 damping 0.4 Shimmer octave + fifth 1,growth after the input stops dB (own bar 1),0,1,ok
+D2_extras,decay 60 damping 0.4 Shimmer octave + fifth 1,level at the end of the burst dB,-24.061,0,ok
+D2_extras,decay 60 damping 0.4 Bloom 1,growth after the input stops dB (own bar 1),0.072288,1,ok
+D2_extras,decay 60 damping 0.4 Bloom 1,level at the end of the burst dB,-14.543,0,ok
+D2_extras,decay 60 damping 0.4 Bloom 1 bloom decay 1,growth after the input stops dB (own bar 1),0.22311,1,ok
+D2_extras,decay 60 damping 0.4 Bloom 1 bloom decay 1,level at the end of the burst dB,-20.345,0,ok
+D2_extras,decay 60 damping 0.4 Spectral Diffusion 1,growth after the input stops dB (own bar 1),0.014409,1,ok
+D2_extras,decay 60 damping 0.4 Spectral Diffusion 1,level at the end of the burst dB,-24.039,0,ok
+D2_extras,decay 60 damping 0.4 all at 1,growth after the input stops dB (own bar 1),0.24504,1,ok
+D2_extras,decay 60 damping 0.4 all at 1,level at the end of the burst dB,-20.314,0,ok

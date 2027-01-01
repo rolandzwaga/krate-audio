@@ -1,0 +1,346 @@
+case,setup,metric,value,bad_bar,verdict
+D1_decay4,decay 4 size 0.1 damping 0.0 band 125,T60 error with the DC blocker in the theory %,1.1023,0,ok
+D1_decay4,decay 4 size 0.1 damping 0.0 band 125,T60 s,2.0752,0,ok
+D1_decay4,decay 4 size 0.1 damping 0.0 band 125,theory T60 s,3.9992,0,ok
+D1_decay4,decay 4 size 0.1 damping 0.0 band 125,T60 against Decay %,-48.119,0,ok
+D1_decay4,decay 4 size 0.1 damping 0.0 band 125,T60 error against the damping law %,-48.108,25,bad
+D1_decay4,decay 4 size 0.1 damping 0.0 band 250,T60 error with the DC blocker in the theory %,1.2759,0,ok
+D1_decay4,decay 4 size 0.1 damping 0.0 band 250,T60 s,3.0066,0,ok
+D1_decay4,decay 4 size 0.1 damping 0.0 band 250,theory T60 s,3.9992,0,ok
+D1_decay4,decay 4 size 0.1 damping 0.0 band 250,T60 against Decay %,-24.835,0,ok
+D1_decay4,decay 4 size 0.1 damping 0.0 band 250,T60 error against the damping law %,-24.819,25,suspicious
+D1_decay4,decay 4 size 0.1 damping 0.0 band 500,T60 error with the DC blocker in the theory %,5.4578,0,ok
+D1_decay4,decay 4 size 0.1 damping 0.0 band 500,T60 s,3.7849,0,ok
+D1_decay4,decay 4 size 0.1 damping 0.0 band 500,theory T60 s,3.9992,0,ok
+D1_decay4,decay 4 size 0.1 damping 0.0 band 500,T60 against Decay %,-5.3784,0,ok
+D1_decay4,decay 4 size 0.1 damping 0.0 band 500,T60 error against the damping law %,-5.3584,25,ok
+D1_decay4,decay 4 size 0.1 damping 0.0 band 1000,T60 error with the DC blocker in the theory %,1.028,0,ok
+D1_decay4,decay 4 size 0.1 damping 0.0 band 1000,T60 s,3.9125,0,ok
+D1_decay4,decay 4 size 0.1 damping 0.0 band 1000,theory T60 s,3.9992,0,ok
+D1_decay4,decay 4 size 0.1 damping 0.0 band 1000,T60 against Decay %,-2.1865,0,ok
+D1_decay4,decay 4 size 0.1 damping 0.0 band 1000,T60 error against the damping law %,-2.1658,25,ok
+D1_decay4,decay 4 size 0.1 damping 0.0 band 2000,T60 error with the DC blocker in the theory %,0.013784,0,ok
+D1_decay4,decay 4 size 0.1 damping 0.0 band 2000,T60 s,3.9661,0,ok
+D1_decay4,decay 4 size 0.1 damping 0.0 band 2000,theory T60 s,3.9992,0,ok
+D1_decay4,decay 4 size 0.1 damping 0.0 band 2000,T60 against Decay %,-0.84815,0,ok
+D1_decay4,decay 4 size 0.1 damping 0.0 band 2000,T60 error against the damping law %,-0.8272,25,ok
+D1_decay4,decay 4 size 0.1 damping 0.0 band 4000,T60 error with the DC blocker in the theory %,-3.2317,0,ok
+D1_decay4,decay 4 size 0.1 damping 0.0 band 4000,T60 s,3.8619,0,ok
+D1_decay4,decay 4 size 0.1 damping 0.0 band 4000,theory T60 s,3.9992,0,ok
+D1_decay4,decay 4 size 0.1 damping 0.0 band 4000,T60 against Decay %,-3.4525,0,ok
+D1_decay4,decay 4 size 0.1 damping 0.0 band 4000,T60 error against the damping law %,-3.4321,25,ok
+D1_decay4,decay 4 size 0.1 damping 0.0 band 8000,T60 error with the DC blocker in the theory %,-15.01,0,ok
+D1_decay4,decay 4 size 0.1 damping 0.0 band 8000,T60 s,3.3973,0,ok
+D1_decay4,decay 4 size 0.1 damping 0.0 band 8000,theory T60 s,3.9992,0,ok
+D1_decay4,decay 4 size 0.1 damping 0.0 band 8000,T60 against Decay %,-15.067,0,ok
+D1_decay4,decay 4 size 0.1 damping 0.0 band 8000,T60 error against the damping law %,-15.049,25,suspicious
+D1_decay4,decay 4 size 0.1 damping 0.0 worst band 125,T60 error against the damping law %,-48.108,25,bad
+D1_decay4,decay 4 size 0.1 damping 0.0,worst band T60 against Decay %,-48.119,25,bad
+D1_decay4,decay 4 size 0.1 damping 0.0,worst band error once the DC blocker is in the theory %,-15.01,0,ok
+D1_decay4,decay 4 size 0.1 damping 0.0,growth after the input stops dB (own bar),0,1,ok
+D1_decay4,decay 4 size 0.1 damping 0.5 band 125,T60 error with the DC blocker in the theory %,1.1158,0,ok
+D1_decay4,decay 4 size 0.1 damping 0.5 band 125,T60 s,2.074,0,ok
+D1_decay4,decay 4 size 0.1 damping 0.5 band 125,theory T60 s,3.9974,0,ok
+D1_decay4,decay 4 size 0.1 damping 0.5 band 125,T60 against Decay %,-48.149,0,ok
+D1_decay4,decay 4 size 0.1 damping 0.5 band 125,T60 error against the damping law %,-48.116,25,bad
+D1_decay4,decay 4 size 0.1 damping 0.5 band 250,T60 error with the DC blocker in the theory %,1.2219,0,ok
+D1_decay4,decay 4 size 0.1 damping 0.5 band 250,T60 s,2.9978,0,ok
+D1_decay4,decay 4 size 0.1 damping 0.5 band 250,theory T60 s,3.9923,0,ok
+D1_decay4,decay 4 size 0.1 damping 0.5 band 250,T60 against Decay %,-25.056,0,ok
+D1_decay4,decay 4 size 0.1 damping 0.5 band 250,T60 error against the damping law %,-24.912,25,suspicious
+D1_decay4,decay 4 size 0.1 damping 0.5 band 500,T60 error with the DC blocker in the theory %,4.8803,0,ok
+D1_decay4,decay 4 size 0.1 damping 0.5 band 500,T60 s,3.7339,0,ok
+D1_decay4,decay 4 size 0.1 damping 0.5 band 500,theory T60 s,3.9723,0,ok
+D1_decay4,decay 4 size 0.1 damping 0.5 band 500,T60 against Decay %,-6.6527,0,ok
+D1_decay4,decay 4 size 0.1 damping 0.5 band 500,T60 error against the damping law %,-6.0028,25,ok
+D1_decay4,decay 4 size 0.1 damping 0.5 band 1000,T60 error with the DC blocker in the theory %,1.2235,0,ok
+D1_decay4,decay 4 size 0.1 damping 0.5 band 1000,T60 s,3.8155,0,ok
+D1_decay4,decay 4 size 0.1 damping 0.5 band 1000,theory T60 s,3.8982,0,ok
+D1_decay4,decay 4 size 0.1 damping 0.5 band 1000,T60 against Decay %,-4.6133,0,ok
+D1_decay4,decay 4 size 0.1 damping 0.5 band 1000,T60 error against the damping law %,-2.1232,25,ok
+D1_decay4,decay 4 size 0.1 damping 0.5 band 2000,T60 error with the DC blocker in the theory %,0.072301,0,ok
+D1_decay4,decay 4 size 0.1 damping 0.5 band 2000,T60 s,3.6302,0,ok
+D1_decay4,decay 4 size 0.1 damping 0.5 band 2000,theory T60 s,3.6632,0,ok
+D1_decay4,decay 4 size 0.1 damping 0.5 band 2000,T60 against Decay %,-9.2458,0,ok
+D1_decay4,decay 4 size 0.1 damping 0.5 band 2000,T60 error against the damping law %,-0.90094,25,ok
+D1_decay4,decay 4 size 0.1 damping 0.5 band 4000,T60 error with the DC blocker in the theory %,-0.26968,0,ok
+D1_decay4,decay 4 size 0.1 damping 0.5 band 4000,T60 s,3.0971,0,ok
+D1_decay4,decay 4 size 0.1 damping 0.5 band 4000,theory T60 s,3.1143,0,ok
+D1_decay4,decay 4 size 0.1 damping 0.5 band 4000,T60 against Decay %,-22.572,0,ok
+D1_decay4,decay 4 size 0.1 damping 0.5 band 4000,T60 error against the damping law %,-0.55047,25,ok
+D1_decay4,decay 4 size 0.1 damping 0.5 band 8000,T60 error with the DC blocker in the theory %,0.91692,0,ok
+D1_decay4,decay 4 size 0.1 damping 0.5 band 8000,T60 s,2.2615,0,ok
+D1_decay4,decay 4 size 0.1 damping 0.5 band 8000,theory T60 s,2.2426,0,ok
+D1_decay4,decay 4 size 0.1 damping 0.5 band 8000,T60 against Decay %,-43.464,0,ok
+D1_decay4,decay 4 size 0.1 damping 0.5 band 8000,T60 error against the damping law %,0.84164,25,ok
+D1_decay4,decay 4 size 0.1 damping 0.5 worst band 125,T60 error against the damping law %,-48.116,25,bad
+D1_decay4,decay 4 size 0.1 damping 0.5,worst band error once the DC blocker is in the theory %,4.8803,0,ok
+D1_decay4,decay 4 size 0.1 damping 0.5,growth after the input stops dB (own bar),0,1,ok
+D1_decay4,decay 4 size 0.1 damping 1.0 band 125,T60 error with the DC blocker in the theory %,1.2499,0,ok
+D1_decay4,decay 4 size 0.1 damping 1.0 band 125,T60 s,2.0635,0,ok
+D1_decay4,decay 4 size 0.1 damping 1.0 band 125,theory T60 s,3.9822,0,ok
+D1_decay4,decay 4 size 0.1 damping 1.0 band 125,T60 against Decay %,-48.413,0,ok
+D1_decay4,decay 4 size 0.1 damping 1.0 band 125,T60 error against the damping law %,-48.182,25,bad
+D1_decay4,decay 4 size 0.1 damping 1.0 band 250,T60 error with the DC blocker in the theory %,1.1795,0,ok
+D1_decay4,decay 4 size 0.1 damping 1.0 band 250,T60 s,2.9314,0,ok
+D1_decay4,decay 4 size 0.1 damping 1.0 band 250,theory T60 s,3.9338,0,ok
+D1_decay4,decay 4 size 0.1 damping 1.0 band 250,T60 against Decay %,-26.715,0,ok
+D1_decay4,decay 4 size 0.1 damping 1.0 band 250,T60 error against the damping law %,-25.481,25,bad
+D1_decay4,decay 4 size 0.1 damping 1.0 band 500,T60 error with the DC blocker in the theory %,-0.21991,0,ok
+D1_decay4,decay 4 size 0.1 damping 1.0 band 500,T60 s,3.3386,0,ok
+D1_decay4,decay 4 size 0.1 damping 1.0 band 500,theory T60 s,3.7691,0,ok
+D1_decay4,decay 4 size 0.1 damping 1.0 band 500,T60 against Decay %,-16.536,0,ok
+D1_decay4,decay 4 size 0.1 damping 1.0 band 500,T60 error against the damping law %,-11.423,25,ok
+D1_decay4,decay 4 size 0.1 damping 1.0 band 1000,T60 error with the DC blocker in the theory %,-1.1581,0,ok
+D1_decay4,decay 4 size 0.1 damping 1.0 band 1000,T60 s,3.162,0,ok
+D1_decay4,decay 4 size 0.1 damping 1.0 band 1000,theory T60 s,3.3349,0,ok
+D1_decay4,decay 4 size 0.1 damping 1.0 band 1000,T60 against Decay %,-20.95,0,ok
+D1_decay4,decay 4 size 0.1 damping 1.0 band 1000,T60 error against the damping law %,-5.1847,25,ok
+D1_decay4,decay 4 size 0.1 damping 1.0 band 2000,T60 error with the DC blocker in the theory %,-4.221,0,ok
+D1_decay4,decay 4 size 0.1 damping 1.0 band 2000,T60 s,2.4098,0,ok
+D1_decay4,decay 4 size 0.1 damping 1.0 band 2000,theory T60 s,2.5495,0,ok
+D1_decay4,decay 4 size 0.1 damping 1.0 band 2000,T60 against Decay %,-39.756,0,ok
+D1_decay4,decay 4 size 0.1 damping 1.0 band 2000,T60 error against the damping law %,-5.4821,25,ok
+D1_decay4,decay 4 size 0.1 damping 1.0 band 4000,T60 error with the DC blocker in the theory %,-3.0954,0,ok
+D1_decay4,decay 4 size 0.1 damping 1.0 band 4000,T60 s,1.5306,0,ok
+D1_decay4,decay 4 size 0.1 damping 1.0 band 4000,theory T60 s,1.5846,0,ok
+D1_decay4,decay 4 size 0.1 damping 1.0 band 4000,T60 against Decay %,-61.735,0,ok
+D1_decay4,decay 4 size 0.1 damping 1.0 band 4000,T60 error against the damping law %,-3.4063,25,ok
+D1_decay4,decay 4 size 0.1 damping 1.0 band 8000,T60 error with the DC blocker in the theory %,-7.4849,0,ok
+D1_decay4,decay 4 size 0.1 damping 1.0 band 8000,T60 s,0.73172,0,ok
+D1_decay4,decay 4 size 0.1 damping 1.0 band 8000,theory T60 s,0.79144,0,ok
+D1_decay4,decay 4 size 0.1 damping 1.0 band 8000,T60 against Decay %,-81.707,0,ok
+D1_decay4,decay 4 size 0.1 damping 1.0 band 8000,T60 error against the damping law %,-7.5458,25,ok
+D1_decay4,decay 4 size 0.1 damping 1.0 worst band 125,T60 error against the damping law %,-48.182,25,bad
+D1_decay4,decay 4 size 0.1 damping 1.0,worst band error once the DC blocker is in the theory %,-7.4849,0,ok
+D1_decay4,decay 4 size 0.1 damping 1.0,growth after the input stops dB (own bar),0,1,ok
+D1_decay4,decay 4 size 0.5 damping 0.0 band 125,T60 error with the DC blocker in the theory %,15.189,0,ok
+D1_decay4,decay 4 size 0.5 damping 0.0 band 125,T60 s,3.236,0,ok
+D1_decay4,decay 4 size 0.5 damping 0.0 band 125,theory T60 s,3.9992,0,ok
+D1_decay4,decay 4 size 0.5 damping 0.0 band 125,T60 against Decay %,-19.099,0,ok
+D1_decay4,decay 4 size 0.5 damping 0.0 band 125,T60 error against the damping law %,-19.082,25,suspicious
+D1_decay4,decay 4 size 0.5 damping 0.0 band 250,T60 error with the DC blocker in the theory %,-1.7552,0,ok
+D1_decay4,decay 4 size 0.5 damping 0.0 band 250,T60 s,3.4353,0,ok
+D1_decay4,decay 4 size 0.5 damping 0.0 band 250,theory T60 s,3.9992,0,ok
+D1_decay4,decay 4 size 0.5 damping 0.0 band 250,T60 against Decay %,-14.117,0,ok
+D1_decay4,decay 4 size 0.5 damping 0.0 band 250,T60 error against the damping law %,-14.098,25,suspicious
+D1_decay4,decay 4 size 0.5 damping 0.0 band 500,T60 error with the DC blocker in the theory %,0.88529,0,ok
+D1_decay4,decay 4 size 0.5 damping 0.0 band 500,T60 s,3.8707,0,ok
+D1_decay4,decay 4 size 0.5 damping 0.0 band 500,theory T60 s,3.9992,0,ok
+D1_decay4,decay 4 size 0.5 damping 0.0 band 500,T60 against Decay %,-3.2323,0,ok
+D1_decay4,decay 4 size 0.5 damping 0.0 band 500,T60 error against the damping law %,-3.2118,25,ok
+D1_decay4,decay 4 size 0.5 damping 0.0 band 1000,T60 error with the DC blocker in the theory %,0.264,0,ok
+D1_decay4,decay 4 size 0.5 damping 0.0 band 1000,T60 s,3.9652,0,ok
+D1_decay4,decay 4 size 0.5 damping 0.0 band 1000,theory T60 s,3.9992,0,ok
+D1_decay4,decay 4 size 0.5 damping 0.0 band 1000,T60 against Decay %,-0.86896,0,ok
+D1_decay4,decay 4 size 0.5 damping 0.0 band 1000,T60 error against the damping law %,-0.84802,25,ok
+D1_decay4,decay 4 size 0.5 damping 0.0 band 2000,T60 error with the DC blocker in the theory %,-0.2894,0,ok
+D1_decay4,decay 4 size 0.5 damping 0.0 band 2000,T60 s,3.9763,0,ok
+D1_decay4,decay 4 size 0.5 damping 0.0 band 2000,theory T60 s,3.9992,0,ok
+D1_decay4,decay 4 size 0.5 damping 0.0 band 2000,T60 against Decay %,-0.59198,0,ok
+D1_decay4,decay 4 size 0.5 damping 0.0 band 2000,T60 error against the damping law %,-0.57098,25,ok
+D1_decay4,decay 4 size 0.5 damping 0.0 band 4000,T60 error with the DC blocker in the theory %,0.31581,0,ok
+D1_decay4,decay 4 size 0.5 damping 0.0 band 4000,T60 s,4.009,0,ok
+D1_decay4,decay 4 size 0.5 damping 0.0 band 4000,theory T60 s,3.9992,0,ok
+D1_decay4,decay 4 size 0.5 damping 0.0 band 4000,T60 against Decay %,0.22578,0,ok
+D1_decay4,decay 4 size 0.5 damping 0.0 band 4000,T60 error against the damping law %,0.24695,25,ok
+D1_decay4,decay 4 size 0.5 damping 0.0 band 8000,T60 error with the DC blocker in the theory %,0.1611,0,ok
+D1_decay4,decay 4 size 0.5 damping 0.0 band 8000,T60 s,4.005,0,ok
+D1_decay4,decay 4 size 0.5 damping 0.0 band 8000,theory T60 s,3.9992,0,ok
+D1_decay4,decay 4 size 0.5 damping 0.0 band 8000,T60 against Decay %,0.12504,0,ok
+D1_decay4,decay 4 size 0.5 damping 0.0 band 8000,T60 error against the damping law %,0.14619,25,ok
+D1_decay4,decay 4 size 0.5 damping 0.0 worst band 125,T60 error against the damping law %,-19.082,25,suspicious
+D1_decay4,decay 4 size 0.5 damping 0.0,worst band T60 against Decay %,-19.099,25,suspicious
+D1_decay4,decay 4 size 0.5 damping 0.0,worst band error once the DC blocker is in the theory %,15.189,0,ok
+D1_decay4,decay 4 size 0.5 damping 0.0,growth after the input stops dB (own bar),0,1,ok
+D1_decay4,decay 4 size 0.5 damping 0.5 band 125,T60 error with the DC blocker in the theory %,15.233,0,ok
+D1_decay4,decay 4 size 0.5 damping 0.5 band 125,T60 s,3.2347,0,ok
+D1_decay4,decay 4 size 0.5 damping 0.5 band 125,theory T60 s,3.997,0,ok
+D1_decay4,decay 4 size 0.5 damping 0.5 band 125,T60 against Decay %,-19.133,0,ok
+D1_decay4,decay 4 size 0.5 damping 0.5 band 125,T60 error against the damping law %,-19.071,25,suspicious
+D1_decay4,decay 4 size 0.5 damping 0.5 band 250,T60 error with the DC blocker in the theory %,-1.7347,0,ok
+D1_decay4,decay 4 size 0.5 damping 0.5 band 250,T60 s,3.4266,0,ok
+D1_decay4,decay 4 size 0.5 damping 0.5 band 250,theory T60 s,3.9904,0,ok
+D1_decay4,decay 4 size 0.5 damping 0.5 band 250,T60 against Decay %,-14.335,0,ok
+D1_decay4,decay 4 size 0.5 damping 0.5 band 250,T60 error against the damping law %,-14.129,25,suspicious
+D1_decay4,decay 4 size 0.5 damping 0.5 band 500,T60 error with the DC blocker in the theory %,0.67126,0,ok
+D1_decay4,decay 4 size 0.5 damping 0.5 band 500,T60 s,3.827,0,ok
+D1_decay4,decay 4 size 0.5 damping 0.5 band 500,theory T60 s,3.965,0,ok
+D1_decay4,decay 4 size 0.5 damping 0.5 band 500,T60 against Decay %,-4.3245,0,ok
+D1_decay4,decay 4 size 0.5 damping 0.5 band 500,T60 error against the damping law %,-3.4792,25,ok
+D1_decay4,decay 4 size 0.5 damping 0.5 band 1000,T60 error with the DC blocker in the theory %,-0.29626,0,ok
+D1_decay4,decay 4 size 0.5 damping 0.5 band 1000,T60 s,3.8158,0,ok
+D1_decay4,decay 4 size 0.5 damping 0.5 band 1000,theory T60 s,3.8726,0,ok
+D1_decay4,decay 4 size 0.5 damping 0.5 band 1000,T60 against Decay %,-4.6054,0,ok
+D1_decay4,decay 4 size 0.5 damping 0.5 band 1000,T60 error against the damping law %,-1.467,25,ok
+D1_decay4,decay 4 size 0.5 damping 0.5 band 2000,T60 error with the DC blocker in the theory %,-0.38226,0,ok
+D1_decay4,decay 4 size 0.5 damping 0.5 band 2000,T60 s,3.5675,0,ok
+D1_decay4,decay 4 size 0.5 damping 0.5 band 2000,theory T60 s,3.5934,0,ok
+D1_decay4,decay 4 size 0.5 damping 0.5 band 2000,T60 against Decay %,-10.811,0,ok
+D1_decay4,decay 4 size 0.5 damping 0.5 band 2000,T60 error against the damping law %,-0.71813,25,ok
+D1_decay4,decay 4 size 0.5 damping 0.5 band 4000,T60 error with the DC blocker in the theory %,-0.018358,0,ok
+D1_decay4,decay 4 size 0.5 damping 0.5 band 4000,T60 s,2.9833,0,ok
+D1_decay4,decay 4 size 0.5 damping 0.5 band 4000,theory T60 s,2.9867,0,ok
+D1_decay4,decay 4 size 0.5 damping 0.5 band 4000,T60 against Decay %,-25.417,0,ok
+D1_decay4,decay 4 size 0.5 damping 0.5 band 4000,T60 error against the damping law %,-0.11338,25,ok
+D1_decay4,decay 4 size 0.5 damping 0.5 band 8000,T60 error with the DC blocker in the theory %,-1.4031,0,ok
+D1_decay4,decay 4 size 0.5 damping 0.5 band 8000,T60 s,2.0576,0,ok
+D1_decay4,decay 4 size 0.5 damping 0.5 band 8000,theory T60 s,2.0874,0,ok
+D1_decay4,decay 4 size 0.5 damping 0.5 band 8000,T60 against Decay %,-48.559,0,ok
+D1_decay4,decay 4 size 0.5 damping 0.5 band 8000,T60 error against the damping law %,-1.4267,25,ok
+D1_decay4,decay 4 size 0.5 damping 0.5 worst band 125,T60 error against the damping law %,-19.071,25,suspicious
+D1_decay4,decay 4 size 0.5 damping 0.5,worst band error once the DC blocker is in the theory %,15.233,0,ok
+D1_decay4,decay 4 size 0.5 damping 0.5,growth after the input stops dB (own bar),0,1,ok
+D1_decay4,decay 4 size 0.5 damping 1.0 band 125,T60 error with the DC blocker in the theory %,12.788,0,ok
+D1_decay4,decay 4 size 0.5 damping 1.0 band 125,T60 s,2.9395,0,ok
+D1_decay4,decay 4 size 0.5 damping 1.0 band 125,theory T60 s,3.7983,0,ok
+D1_decay4,decay 4 size 0.5 damping 1.0 band 125,T60 against Decay %,-26.512,0,ok
+D1_decay4,decay 4 size 0.5 damping 1.0 band 125,T60 error against the damping law %,-22.609,25,suspicious
+D1_decay4,decay 4 size 0.5 damping 1.0 band 250,T60 error with the DC blocker in the theory %,-1.0053,0,ok
+D1_decay4,decay 4 size 0.5 damping 1.0 band 250,T60 s,2.8853,0,ok
+D1_decay4,decay 4 size 0.5 damping 1.0 band 250,theory T60 s,3.4254,0,ok
+D1_decay4,decay 4 size 0.5 damping 1.0 band 250,T60 against Decay %,-27.867,0,ok
+D1_decay4,decay 4 size 0.5 damping 1.0 band 250,T60 error against the damping law %,-15.766,25,suspicious
+D1_decay4,decay 4 size 0.5 damping 1.0 band 500,T60 error with the DC blocker in the theory %,-11.449,0,ok
+D1_decay4,decay 4 size 0.5 damping 1.0 band 500,T60 s,2.2996,0,ok
+D1_decay4,decay 4 size 0.5 damping 1.0 band 500,theory T60 s,2.7497,0,ok
+D1_decay4,decay 4 size 0.5 damping 1.0 band 500,T60 against Decay %,-42.509,0,ok
+D1_decay4,decay 4 size 0.5 damping 1.0 band 500,T60 error against the damping law %,-16.368,25,suspicious
+D1_decay4,decay 4 size 0.5 damping 1.0 band 1000,T60 error with the DC blocker in the theory %,-8.0076,0,ok
+D1_decay4,decay 4 size 0.5 damping 1.0 band 1000,T60 s,1.7278,0,ok
+D1_decay4,decay 4 size 0.5 damping 1.0 band 1000,theory T60 s,1.9095,0,ok
+D1_decay4,decay 4 size 0.5 damping 1.0 band 1000,T60 against Decay %,-56.806,0,ok
+D1_decay4,decay 4 size 0.5 damping 1.0 band 1000,T60 error against the damping law %,-9.5177,25,ok
+D1_decay4,decay 4 size 0.5 damping 1.0 band 2000,T60 error with the DC blocker in the theory %,-18.622,0,ok
+D1_decay4,decay 4 size 0.5 damping 1.0 band 2000,T60 s,0.94889,0,ok
+D1_decay4,decay 4 size 0.5 damping 1.0 band 2000,theory T60 s,1.1725,0,ok
+D1_decay4,decay 4 size 0.5 damping 1.0 band 2000,T60 against Decay %,-76.278,0,ok
+D1_decay4,decay 4 size 0.5 damping 1.0 band 2000,T60 error against the damping law %,-19.072,25,suspicious
+D1_decay4,decay 4 size 0.5 damping 1.0 band 4000,T60 error with the DC blocker in the theory %,-18.252,0,ok
+D1_decay4,decay 4 size 0.5 damping 1.0 band 4000,T60 s,0.5523,0,ok
+D1_decay4,decay 4 size 0.5 damping 1.0 band 4000,theory T60 s,0.67595,0,ok
+D1_decay4,decay 4 size 0.5 damping 1.0 band 4000,T60 against Decay %,-86.192,0,ok
+D1_decay4,decay 4 size 0.5 damping 1.0 band 4000,T60 error against the damping law %,-18.292,25,suspicious
+D1_decay4,decay 4 size 0.5 damping 1.0 band 8000,T60 error with the DC blocker in the theory %,-14.563,0,ok
+D1_decay4,decay 4 size 0.5 damping 1.0 band 8000,T60 s,0.33142,0,ok
+D1_decay4,decay 4 size 0.5 damping 1.0 band 8000,theory T60 s,0.38794,0,ok
+D1_decay4,decay 4 size 0.5 damping 1.0 band 8000,T60 against Decay %,-91.715,0,ok
+D1_decay4,decay 4 size 0.5 damping 1.0 band 8000 (law under 10 passes),T60 error against the damping law %,-14.569,0,ok
+D1_decay4,decay 4 size 0.5 damping 1.0 worst band 125,T60 error against the damping law %,-22.609,25,suspicious
+D1_decay4,decay 4 size 0.5 damping 1.0,worst band error once the DC blocker is in the theory %,-18.622,0,ok
+D1_decay4,decay 4 size 0.5 damping 1.0,growth after the input stops dB (own bar),0,1,ok
+D1_decay4,decay 4 size 1.0 damping 0.0 band 125,T60 error with the DC blocker in the theory %,2.6995,0,ok
+D1_decay4,decay 4 size 1.0 damping 0.0 band 125,T60 s,3.6017,0,ok
+D1_decay4,decay 4 size 1.0 damping 0.0 band 125,theory T60 s,3.9992,0,ok
+D1_decay4,decay 4 size 1.0 damping 0.0 band 125,T60 against Decay %,-9.9587,0,ok
+D1_decay4,decay 4 size 1.0 damping 0.0 band 125,T60 error against the damping law %,-9.9397,25,ok
+D1_decay4,decay 4 size 1.0 damping 0.0 band 250,T60 error with the DC blocker in the theory %,1.987,0,ok
+D1_decay4,decay 4 size 1.0 damping 0.0 band 250,T60 s,3.9145,0,ok
+D1_decay4,decay 4 size 1.0 damping 0.0 band 250,theory T60 s,3.9992,0,ok
+D1_decay4,decay 4 size 1.0 damping 0.0 band 250,T60 against Decay %,-2.138,0,ok
+D1_decay4,decay 4 size 1.0 damping 0.0 band 250,T60 error against the damping law %,-2.1173,25,ok
+D1_decay4,decay 4 size 1.0 damping 0.0 band 500,T60 error with the DC blocker in the theory %,3.2128,0,ok
+D1_decay4,decay 4 size 1.0 damping 0.0 band 500,T60 s,4.0819,0,ok
+D1_decay4,decay 4 size 1.0 damping 0.0 band 500,theory T60 s,3.9992,0,ok
+D1_decay4,decay 4 size 1.0 damping 0.0 band 500,T60 against Decay %,2.0475,0,ok
+D1_decay4,decay 4 size 1.0 damping 0.0 band 500,T60 error against the damping law %,2.0691,25,ok
+D1_decay4,decay 4 size 1.0 damping 0.0 band 1000,T60 error with the DC blocker in the theory %,1.3948,0,ok
+D1_decay4,decay 4 size 1.0 damping 0.0 band 1000,T60 s,4.0434,0,ok
+D1_decay4,decay 4 size 1.0 damping 0.0 band 1000,theory T60 s,3.9992,0,ok
+D1_decay4,decay 4 size 1.0 damping 0.0 band 1000,T60 against Decay %,1.0849,0,ok
+D1_decay4,decay 4 size 1.0 damping 0.0 band 1000,T60 error against the damping law %,1.1062,25,ok
+D1_decay4,decay 4 size 1.0 damping 0.0 band 2000,T60 error with the DC blocker in the theory %,0.3485,0,ok
+D1_decay4,decay 4 size 1.0 damping 0.0 band 2000,T60 s,4.0102,0,ok
+D1_decay4,decay 4 size 1.0 damping 0.0 band 2000,theory T60 s,3.9992,0,ok
+D1_decay4,decay 4 size 1.0 damping 0.0 band 2000,T60 against Decay %,0.25601,0,ok
+D1_decay4,decay 4 size 1.0 damping 0.0 band 2000,T60 error against the damping law %,0.27719,25,ok
+D1_decay4,decay 4 size 1.0 damping 0.0 band 4000,T60 error with the DC blocker in the theory %,0.72021,0,ok
+D1_decay4,decay 4 size 1.0 damping 0.0 band 4000,T60 s,4.0273,0,ok
+D1_decay4,decay 4 size 1.0 damping 0.0 band 4000,theory T60 s,3.9992,0,ok
+D1_decay4,decay 4 size 1.0 damping 0.0 band 4000,T60 against Decay %,0.68163,0,ok
+D1_decay4,decay 4 size 1.0 damping 0.0 band 4000,T60 error against the damping law %,0.7029,25,ok
+D1_decay4,decay 4 size 1.0 damping 0.0 band 8000,T60 error with the DC blocker in the theory %,1.0779,0,ok
+D1_decay4,decay 4 size 1.0 damping 0.0 band 8000,T60 s,4.0421,0,ok
+D1_decay4,decay 4 size 1.0 damping 0.0 band 8000,theory T60 s,3.9992,0,ok
+D1_decay4,decay 4 size 1.0 damping 0.0 band 8000,T60 against Decay %,1.0528,0,ok
+D1_decay4,decay 4 size 1.0 damping 0.0 band 8000,T60 error against the damping law %,1.0741,25,ok
+D1_decay4,decay 4 size 1.0 damping 0.0 worst band 125,T60 error against the damping law %,-9.9397,25,ok
+D1_decay4,decay 4 size 1.0 damping 0.0,worst band T60 against Decay %,-9.9587,25,ok
+D1_decay4,decay 4 size 1.0 damping 0.0,worst band error once the DC blocker is in the theory %,3.2128,0,ok
+D1_decay4,decay 4 size 1.0 damping 0.0,growth after the input stops dB (own bar),0,1,ok
+D1_decay4,decay 4 size 1.0 damping 0.5 band 125,T60 error with the DC blocker in the theory %,2.662,0,ok
+D1_decay4,decay 4 size 1.0 damping 0.5 band 125,T60 s,3.5869,0,ok
+D1_decay4,decay 4 size 1.0 damping 0.5 band 125,theory T60 s,3.9868,0,ok
+D1_decay4,decay 4 size 1.0 damping 0.5 band 125,T60 against Decay %,-10.327,0,ok
+D1_decay4,decay 4 size 1.0 damping 0.5 band 125,T60 error against the damping law %,-10.029,25,ok
+D1_decay4,decay 4 size 1.0 damping 0.5 band 250,T60 error with the DC blocker in the theory %,1.3831,0,ok
+D1_decay4,decay 4 size 1.0 damping 0.5 band 250,T60 s,3.842,0,ok
+D1_decay4,decay 4 size 1.0 damping 0.5 band 250,theory T60 s,3.9519,0,ok
+D1_decay4,decay 4 size 1.0 damping 0.5 band 250,T60 against Decay %,-3.9496,0,ok
+D1_decay4,decay 4 size 1.0 damping 0.5 band 250,T60 error against the damping law %,-2.7797,25,ok
+D1_decay4,decay 4 size 1.0 damping 0.5 band 500,T60 error with the DC blocker in the theory %,1.2918,0,ok
+D1_decay4,decay 4 size 1.0 damping 0.5 band 500,T60 s,3.8388,0,ok
+D1_decay4,decay 4 size 1.0 damping 0.5 band 500,theory T60 s,3.8353,0,ok
+D1_decay4,decay 4 size 1.0 damping 0.5 band 500,T60 against Decay %,-4.0298,0,ok
+D1_decay4,decay 4 size 1.0 damping 0.5 band 500,T60 error against the damping law %,0.092289,25,ok
+D1_decay4,decay 4 size 1.0 damping 0.5 band 1000,T60 error with the DC blocker in the theory %,-0.58312,0,ok
+D1_decay4,decay 4 size 1.0 damping 0.5 band 1000,T60 s,3.4994,0,ok
+D1_decay4,decay 4 size 1.0 damping 0.5 band 1000,theory T60 s,3.5316,0,ok
+D1_decay4,decay 4 size 1.0 damping 0.5 band 1000,T60 against Decay %,-12.515,0,ok
+D1_decay4,decay 4 size 1.0 damping 0.5 band 1000,T60 error against the damping law %,-0.91169,25,ok
+D1_decay4,decay 4 size 1.0 damping 0.5 band 2000,T60 error with the DC blocker in the theory %,-7.5883,0,ok
+D1_decay4,decay 4 size 1.0 damping 0.5 band 2000,T60 s,2.7393,0,ok
+D1_decay4,decay 4 size 1.0 damping 0.5 band 2000,theory T60 s,2.9669,0,ok
+D1_decay4,decay 4 size 1.0 damping 0.5 band 2000,T60 against Decay %,-31.518,0,ok
+D1_decay4,decay 4 size 1.0 damping 0.5 band 2000,T60 error against the damping law %,-7.6706,25,ok
+D1_decay4,decay 4 size 1.0 damping 0.5 band 4000,T60 error with the DC blocker in the theory %,-11.324,0,ok
+D1_decay4,decay 4 size 1.0 damping 0.5 band 4000,T60 s,1.9684,0,ok
+D1_decay4,decay 4 size 1.0 damping 0.5 band 4000,theory T60 s,2.2218,0,ok
+D1_decay4,decay 4 size 1.0 damping 0.5 band 4000,T60 against Decay %,-50.79,0,ok
+D1_decay4,decay 4 size 1.0 damping 0.5 band 4000,T60 error against the damping law %,-11.405,25,ok
+D1_decay4,decay 4 size 1.0 damping 0.5 band 8000,T60 error with the DC blocker in the theory %,-7.8109,0,ok
+D1_decay4,decay 4 size 1.0 damping 0.5 band 8000,T60 s,1.3811,0,ok
+D1_decay4,decay 4 size 1.0 damping 0.5 band 8000,theory T60 s,1.4982,0,ok
+D1_decay4,decay 4 size 1.0 damping 0.5 band 8000,T60 against Decay %,-65.472,0,ok
+D1_decay4,decay 4 size 1.0 damping 0.5 band 8000 (law under 10 passes),T60 error against the damping law %,-7.8147,0,ok
+D1_decay4,decay 4 size 1.0 damping 0.5 worst band 4000,T60 error against the damping law %,-11.405,25,ok
+D1_decay4,decay 4 size 1.0 damping 0.5,worst band error once the DC blocker is in the theory %,-11.324,0,ok
+D1_decay4,decay 4 size 1.0 damping 0.5,growth after the input stops dB (own bar),0,1,ok
+D1_decay4,decay 4 size 1.0 damping 1.0 band 125,T60 error with the DC blocker in the theory %,10.063,0,ok
+D1_decay4,decay 4 size 1.0 damping 1.0 band 125,T60 s,1.0473,0,ok
+D1_decay4,decay 4 size 1.0 damping 1.0 band 125,theory T60 s,1.0239,0,ok
+D1_decay4,decay 4 size 1.0 damping 1.0 band 125,T60 against Decay %,-73.818,0,ok
+D1_decay4,decay 4 size 1.0 damping 1.0 band 125 (law under 10 passes),T60 error against the damping law %,2.2823,0,ok
+D1_decay4,decay 4 size 1.0 damping 1.0 band 250,T60 error with the DC blocker in the theory %,18.842,0,ok
+D1_decay4,decay 4 size 1.0 damping 1.0 band 250,T60 s,0.91873,0,ok
+D1_decay4,decay 4 size 1.0 damping 1.0 band 250,theory T60 s,0.78664,0,ok
+D1_decay4,decay 4 size 1.0 damping 1.0 band 250,T60 against Decay %,-77.032,0,ok
+D1_decay4,decay 4 size 1.0 damping 1.0 band 250 (law under 10 passes),T60 error against the damping law %,16.791,0,ok
+D1_decay4,decay 4 size 1.0 damping 1.0 band 500,T60 error with the DC blocker in the theory %,58.884,0,ok
+D1_decay4,decay 4 size 1.0 damping 1.0 band 500,T60 s,0.96619,0,ok
+D1_decay4,decay 4 size 1.0 damping 1.0 band 500,theory T60 s,0.61019,0,ok
+D1_decay4,decay 4 size 1.0 damping 1.0 band 500,T60 against Decay %,-75.845,0,ok
+D1_decay4,decay 4 size 1.0 damping 1.0 band 500 (law under 10 passes),T60 error against the damping law %,58.342,0,ok
+D1_decay4,decay 4 size 1.0 damping 1.0 band 1000,T60 error with the DC blocker in the theory %,86.918,0,ok
+D1_decay4,decay 4 size 1.0 damping 1.0 band 1000,T60 s,0.89047,0,ok
+D1_decay4,decay 4 size 1.0 damping 1.0 band 1000,theory T60 s,0.47672,0,ok
+D1_decay4,decay 4 size 1.0 damping 1.0 band 1000,T60 against Decay %,-77.738,0,ok
+D1_decay4,decay 4 size 1.0 damping 1.0 band 1000 (law under 10 passes),T60 error against the damping law %,86.791,0,ok
+D1_decay4,decay 4 size 1.0 damping 1.0 band 2000,T60 error with the DC blocker in the theory %,146.93,0,ok
+D1_decay4,decay 4 size 1.0 damping 1.0 band 2000,T60 s,0.93437,0,ok
+D1_decay4,decay 4 size 1.0 damping 1.0 band 2000,theory T60 s,0.37844,0,ok
+D1_decay4,decay 4 size 1.0 damping 1.0 band 2000,T60 against Decay %,-76.641,0,ok
+D1_decay4,decay 4 size 1.0 damping 1.0 band 2000 (law under 10 passes),T60 error against the damping law %,146.9,0,ok
+D1_decay4,decay 4 size 1.0 damping 1.0 band 4000,T60 error with the DC blocker in the theory %,219.48,0,ok
+D1_decay4,decay 4 size 1.0 damping 1.0 band 4000,T60 s,0.98317,0,ok
+D1_decay4,decay 4 size 1.0 damping 1.0 band 4000,theory T60 s,0.30775,0,ok
+D1_decay4,decay 4 size 1.0 damping 1.0 band 4000,T60 against Decay %,-75.421,0,ok
+D1_decay4,decay 4 size 1.0 damping 1.0 band 4000 (law under 10 passes),T60 error against the damping law %,219.47,0,ok
+D1_decay4,decay 4 size 1.0 damping 1.0 band 8000,T60 error with the DC blocker in the theory %,275.47,0,ok
+D1_decay4,decay 4 size 1.0 damping 1.0 band 8000,T60 s,0.97395,0,ok
+D1_decay4,decay 4 size 1.0 damping 1.0 band 8000,theory T60 s,0.25939,0,ok
+D1_decay4,decay 4 size 1.0 damping 1.0 band 8000,T60 against Decay %,-75.651,0,ok
+D1_decay4,decay 4 size 1.0 damping 1.0 band 8000 (law under 10 passes),T60 error against the damping law %,275.47,0,ok
+D1_decay4,decay 4 size 1.0 damping 1.0 worst band 0,T60 error against the damping law %,0,25,ok
+D1_decay4,decay 4 size 1.0 damping 1.0,worst band error once the DC blocker is in the theory %,0,0,ok
+D1_decay4,decay 4 size 1.0 damping 1.0,growth after the input stops dB (own bar),0,1,ok

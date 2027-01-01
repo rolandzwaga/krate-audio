@@ -1,0 +1,83 @@
+{
+  "findings": [
+    {
+      "title": "Inharmonicity, Gravity and Tilt use the slot number instead of the partial's own ratio, so the Organ spectrum plays its 8' rank 97 cents away from the octave at the default settings",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/systems/harmonic_cloud.h",
+      "line": "1346-1370",
+      "problem": "In a stiff string, f_n = n*f0*sqrt(1+B*n^2), n is the harmonic number. With a spectral target active (always the case in SeraphisVoice) recalculateFrequencies() computes stretch and warp from n = i + 1, the position in the array, and multiplies them onto targetRatio_[i]. tiltGain(i) does the same with log2(i+1). This only equals the law when ratio i is i+1 (Sine Stack, Choir, Breath, Vowel). Organ (ratios 0.5, 1, 1.5, 2, 3, 4...), Hollow (1, 3, 5...) and Shimmer (1, 8.1, 12.3...) came later and do not satisfy it. Phase 3 FR-082 / FR-083 write the index form down, but neither the spec nor the comments mention this consequence.",
+      "consequence": "Default cloud values (Inharmonicity 0.03, Gravity 0.2), Organ spectrum: the 16' partial (ratio 0.5) is +25.6 cents, the 8' partial (ratio 1, the strongest) is +122.1 cents, the 4' partial +387 cents. The 16'-8' octave is therefore 1296.5 cents wide and the loudest partial sits more than a semitone above the played note. By the law the 8' partial would be +25.6 cents. Five factory presets start on Organ and keep these defaults (tools/seraphis_preset_defs.h: Paper Sky, Cathedral Moss, Continuum, Wander Lamp, Vast). Tilt is also wrong: at -12 dB/oct Shimmer's second partial, 3.0 octaves above the first, drops 12 dB instead of 36 dB, and Hollow's third harmonic drops 12 dB instead of 19 dB.",
+      "evidence": "harmonic_cloud.h:1355 'std::exp2(gravity_ * kGravityExponentRange * detail::kHarmonicCloudLog2N[i])'; :1367 'const float stretch = std::sqrt(1.0f + inharmonicity_ * n * n);' with n = i + 1; :1470 'std::exp2(tiltDb_ * detail::kHarmonicCloudLog2N[index] * kLog2TenOver20)'. Measured with a probe that drives SpectralMorphEngine + HarmonicCloud and reads getPartialFrequencyHz / f0 for Organ, B 0.03, gravity 0.2: 0.507, 1.073, 1.728, 2.502, 4.098 for source ratios 0.5, 1, 1.5, 2, 3. At B 0.1 the 8' partial is +315 cents, the 16' partial +82.5 cents.",
+      "suggested_fix": "harmonic_cloud.h. In recalculateFrequencies(), inside the 'hasTarget_ && targetRatio_[i] != n' arm, take r = targetRatio_[i] and compute warp = gravityIsZero ? 1 : exp2(gravity_ * kGravityExponentRange * log2(r)); after the branch use h = (hasTarget_ ? targetRatio_[i] : n) in stretch = sqrt(1 + inharmonicity_ * h * h). In recalculateAmplitudes() / tiltGain(), when hasTarget_ is true and targetRatio_[i] != n, use log2(targetRatio_[i]) in place of kHarmonicCloudLog2N[i]; keep the table and the exact identity branches when the ratio equals n, so the identity render (SC-014) and all harmonic spectra stay bit-identical. updateControl() already calls markAmpDirty() after a frequency recompute, so tilt follows a moving ratio. Skip the log2 when gravity and tilt are both 0. No change of order is possible: r*sqrt(1+B*r^2)*r^(0.1*g) rises with r for every allowed setting. This changes the sound of Organ, Hollow, Shimmer, Bell, Glass and Metal when Inharmonicity, Gravity or Tilt is not 0 (Hollow and Shimmer get a clearly stronger stretch), so the presets on those spectra need a listen. If another task removes the sharpening of the fundamental, divide by sqrt(1+B) in the same expression.",
+      "failing_test": "TEST_CASE(\"HarmonicCloud_TargetStretchFollowsPartialRatio\") in dsp/tests/unit/systems/harmonic_cloud_test.cpp: prepare(48000), f0 200 Hz, Richness 0.6, Mutation 0, drift 0, setInharmonicity(0.03f), setSpectralGravity(0.2f), setSpectralTarget with the Organ ratios and amplitudes of makeFactoryState(SpectralStateId::Organ), noteOn, render 64 samples. For each of the 9 partials assert that getPartialFrequencyHz(i) is within 0.5 cent of 200 * r * exp2(0.02*log2(r)) * sqrt(1+0.03*r*r). Today partial 1 (r = 1) is 96.5 cents too high. Second section: Shimmer, B 0, gravity 0, tilt -12 against tilt 0: the level change of partial 1 relative to partial 0 is -12*log2(8.128) = -36.3 dB within 0.5 dB (today -12 dB).",
+      "sources": [
+        "J. O. Smith, Physical Audio Signal Processing (online book, CCRMA, Stanford), section 'Dispersion Filter-Design' (Dispersion_Filter_Design_I.html): f_n = n*f0*sqrt(1+B*n^2), where n is the partial overtone number of the string; read directly",
+        "H. Jarvelainen and others, 1999, and N. Fletcher and T. Rossing, 1998, p. 65: cited by Smith for the same law; second-hand only"
+      ]
+    },
+    {
+      "title": "Morphing pairs partials by slot number, so a morph with Organ slides the whole sound by an octave and two harmonic spectra are inharmonic halfway",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/systems/spectral_morph_engine.h",
+      "line": "648-677",
+      "problem": "interpolate() joins partial i of one spectrum to partial i of the other, whatever their frequencies are, and glides the ratio between them. Published partial morphing first finds which partials correspond, by nearest frequency or harmonic; a partial with no partner keeps its own frequency and fades in or out from zero amplitude. Kazazis and others name exactly the Hollow case: between a sound with odd and even harmonics and one with only odd harmonics, only the odd harmonics should be paired. (The McGill thesis, section 2, reports that pairing by component number is one of three options in another published toolbox; its own choice, section 4.5.2, is the closest neighbour.)",
+      "consequence": "Organ to Vowel, both harmonic on the same note: at Position halfway the partials are at 0.707, 1.414, 2.121, 2.828, 3.873 times the note, with the strongest at 1.414. No partial is on the played note; the sound is 6 semitones off and glides one octave over the journey. The same happens for Organ with every harmonic spectrum. Sine Stack to Hollow gives 1, 2.449, 3.873, 5.292, 6.708 halfway, an inharmonic chord between two harmonic sounds, where a matched morph would only fade the even harmonics. Sine Stack to Shimmer moves the second harmonic up two octaves. The factory preset Wander Lamp (Organ and Vowel, Spline travel, 0.1 journeys per second) slides in pitch all the time; every user who moves Position with such a pair hears it.",
+      "evidence": "spectral_morph_engine.h:675 'logRatio_[i] = slotLog2Ratio_[a][i] * invU + slotLog2Ratio_[b][i] * uI;' and :674 the same index for the amplitude. Probe output at position 0.50, Entropy 0, Inharmonicity 0, Gravity 0, Organ-Vowel: ratios 0.707 (-9.7 dB), 1.414 (-6.7 dB), 2.121 (-14.4 dB), 2.828 (-12.0 dB).",
+      "suggested_fix": "spectral_morph_engine.h: give all slots one common column layout in which a column is the same partial in every slot. Keep the authored partials of each slot as they arrive, and on setState() and setStateCount() rebuild: start with the partials of slot 0; merge every further active slot in ascending order; a partial joins the nearest still unused column when their distance is less than half the distance to that column's neighbours, in an order-preserving way; otherwise it opens a new column. In a slot without a partner the column gets amplitude 0 and the ratio of the nearest slot that has it, clamped to keep kFillSpacingCents to its neighbours. Above 64 columns drop the ones with the smallest maximum amplitude. Write the result into slotLog2Ratio_ / slotAmp_ and set the active count to the number of columns; interpolate(), bloom and repairSpacing() stay as they are. armStateFade() must map departLogRatio_ / departAmp_ to the new columns with the same matching, or the 2 s fade itself glides. Everything is fixed-size work on a configuration call, no allocation. Two spectra with the same ratio table keep today's layout and sound. Do this after the finding on slot-number stretch, because columns no longer equal harmonic numbers. Trade-off to rule on: Richness counts columns, so a sparse spectrum paired with a dense one shows fewer of its own partials at the same Richness unless Richness counts non-silent columns.",
+      "failing_test": "TEST_CASE(\"SpectralMorph_HarmonicPairsStayHarmonicHalfway\") in dsp/tests/unit/systems/spectral_morph_engine_test.cpp: two states, Entropy 0, Bloom 0, travel rate 1, target position 0.5, run updateChunk(64) until getTravelPosition() is 0.5. Organ to Vowel: every output partial with amplitude above 0.02 lies within 5 cents of a multiple of 0.5, one of them within 5 cents of ratio 1. Sine Stack to Hollow: every output partial with amplitude above 0.02 lies within 5 cents of an integer. Today both fail: 0.707 and 1.414, and 2.449 and 3.873.",
+      "sources": [
+        "S. Kazazis, P. Depalle and S. McAdams, 'Sound morphing by audio descriptors and parameter interpolation', DAFx-16, 2016, section 3.1.1 'Estimating partial-to-partial correspondences' (nearest neighbour in frequency; unmatched partials keep their frequency and start at zero amplitude; the odd / even harmonics case); read directly",
+        "F. O'Reilly Regueiro, 'Evaluation of Interpolation Strategies for the Morphing of Musical Sound Objects', Master's thesis, McGill University, 2010, section 4.5.2 'Matching partials between inharmonic sounds and underlying harmonic structures' (closest neighbour; the rest is paired with a zero-magnitude version of itself), and section 2, footnote 9 (interpolating two harmonic sounds without such partials gives partial glissandi or an inharmonic result); read directly in part"
+      ]
+    },
+    {
+      "title": "The Vowel and Choir formants are fixed to harmonic numbers, so they move with the played note",
+      "severity": "low",
+      "file": "dsp/include/krate/dsp/processors/spectral_state.h",
+      "line": "385",
+      "problem": "Formants are resonances at fixed frequencies, but the Vowel peaks sit at harmonics 2, 5 and 14 for every note.",
+      "consequence": "The Vowel peaks are at 262 / 654 / 1831 Hz on C3 and 1047 / 2616 / 7325 Hz on C5, two octaves of formant shift, so the vowel colour changes along the keyboard.",
+      "evidence": "'inline constexpr std::array<float, 3> kVowelCentres{2.0f, 5.0f, 14.0f};' used with n in makeFactoryState (spectral_state.cpp).",
+      "suggested_fix": "Either accept it as the nature of a ratio table and say so in the manual, or weight the amplitudes of these two spectra per note with a fixed-frequency envelope in SeraphisVoice.",
+      "failing_test": "",
+      "sources": [
+        "M. Caetano and X. Rodet, 'Sound morphing by feature interpolation', ICASSP 2011, spectral modelling section and Fig. 6b: the spectral envelope controls the shape independently of the partial frequencies; read directly. No published formant table could be opened."
+      ]
+    },
+    {
+      "title": "The Inharmonicity knob is linear over 0 to 0.1, so the audible threshold lies far inside its first percent",
+      "severity": "low",
+      "file": "plugins/seraphis/src/parameters/cloud_params.h",
+      "line": "163-169",
+      "problem": "The knob maps linearly to B, while the published just-noticeable B at C4 (261.6 Hz) is exp(2.54*ln(261.6)-24.6) = 2.9e-5.",
+      "consequence": "One percent of knob travel (B 0.001) is already about 35 times the audible threshold at C4, so fine string-like settings are hard to reach.",
+      "evidence": "'kCloudInharmonicityMin + value * (kCloudInharmonicityMax - kCloudInharmonicityMin)' with a maximum of 0.1.",
+      "suggested_fix": "Use a power or log-like taper in cloud_params.h, for the store, display and load directions, with a migration for stored values and presets.",
+      "failing_test": "",
+      "sources": [
+        "J. O. Smith, Physical Audio Signal Processing (online book, CCRMA, Stanford), section 'Dispersion Filter-Design': B_thresh = exp[2.54*log(f0) - 24.6], after Jarvelainen and others 1999; Smith read directly, Jarvelainen second-hand"
+      ]
+    }
+  ],
+  "covered": [
+    "dsp/include/krate/dsp/systems/harmonic_cloud.h",
+    "dsp/include/krate/dsp/systems/spectral_morph_engine.h",
+    "dsp/include/krate/dsp/processors/spectral_state.h",
+    "dsp/include/krate/dsp/processors/spectral_state.cpp",
+    "dsp/include/krate/dsp/processors/entropy_processor.h",
+    "dsp/include/krate/dsp/systems/seraphis_voice.h",
+    "dsp/include/krate/dsp/systems/seraphis_macro_matrix.h",
+    "plugins/seraphis/src/parameters/cloud_params.h",
+    "tools/seraphis_preset_defs.h"
+  ],
+  "not_checked": [
+    "Not repeated here because cloud.json and morph-entropy.json already report them, and this reading of the code agrees: Inharmonicity raises the fundamental by sqrt(1+B) (25.6 cents at the default), the Bell spectrum starts at ratio 1.02 (34 cents sharp), and the level normalizer counts partials above Nyquist.",
+    "Bell partials against published church-bell tables (hum, prime, tierce, quint, nominal): the code has ratios 1.02, 2.15, 3.50, 5.12, 7.07. Papers: Charnley, Perrin and de Pont, 'Normal modes of church bells' (www.ioa.org.uk), and Hibbert, 'Partial Frequencies and Chladni's Law in Church Bells', 2014 (www.scirp.org). Both hosts are blocked here.",
+    "Vowel and Choir formants against a formant table: Hillenbrand and others, 1995 (homepages.wmich.edu, pmc.ncbi.nlm.nih.gov) is blocked here.",
+    "How much inharmonicity shifts the perceived pitch beyond the first partial: Jarvelainen, Verma and Valimaki, ICMC 2000, not found as full text; Jarvelainen, Valimaki and Karjalainen on the audibility of inharmonicity (core.ac.uk) is blocked here.",
+    "Measured B values of real pianos: only search-result summaries were seen, so no claim rests on them.",
+    "Linear against dB interpolation of amplitudes: the sources disagree (Kazazis and others, Eq. 2, use the logarithm; the McGill thesis found the logarithm smoother, but quotes another paper that recommends linear), so the linear law is not reported.",
+    "No audio was rendered and no listening was done; the numbers come from the cloud's and the morph engine's own read-out functions with the oscillator kernel stubbed.",
+    "The recurrence oscillator, equal-power panning, phase handling and random detuning were compared by reading only; no deviation worth a finding was seen."
+  ]
+}

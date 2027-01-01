@@ -1,0 +1,22 @@
+case,setup,metric,value,bad_bar,verdict
+E1_sixteen,defaults, 16 notes, polyphony 16, velocity 0.3,limiter input null on the quiet start dB,-277.87,0,ok
+E1_sixteen,defaults, 16 notes, polyphony 16, velocity 0.3,limiter delay samples,0,0,ok
+E1_sixteen,defaults, 16 notes, polyphony 16, velocity 0.3,K level of the output dB,-16.048,0,ok
+E1_sixteen,defaults, 16 notes, polyphony 16, velocity 0.3,output peak dBFS,-4.3391,0,ok
+E1_sixteen,defaults, 16 notes, polyphony 16, velocity 0.3,peak before the limiter dBFS,-4.3391,0,ok
+E1_sixteen,defaults, 16 notes, polyphony 16, velocity 0.3,deepest gain reduction dB,0,0,ok
+E1_sixteen,defaults, 16 notes, polyphony 16, velocity 0.3,samples changed by more than 1 dB %,0,0,ok
+E1_sixteen,defaults, 16 notes, polyphony 16, velocity 0.7,limiter input null on the quiet start dB,-283,0,ok
+E1_sixteen,defaults, 16 notes, polyphony 16, velocity 0.7,limiter delay samples,0,0,ok
+E1_sixteen,defaults, 16 notes, polyphony 16, velocity 0.7,K level of the output dB,-16.187,0,ok
+E1_sixteen,defaults, 16 notes, polyphony 16, velocity 0.7,output peak dBFS,-4.353,0,ok
+E1_sixteen,defaults, 16 notes, polyphony 16, velocity 0.7,peak before the limiter dBFS,-4.353,0,ok
+E1_sixteen,defaults, 16 notes, polyphony 16, velocity 0.7,deepest gain reduction dB,0,0,ok
+E1_sixteen,defaults, 16 notes, polyphony 16, velocity 0.7,samples changed by more than 1 dB %,0,0,ok
+E1_sixteen,defaults, 16 notes, polyphony 16, velocity 1.0,limiter input null on the quiet start dB,-283.6,0,ok
+E1_sixteen,defaults, 16 notes, polyphony 16, velocity 1.0,limiter delay samples,0,0,ok
+E1_sixteen,defaults, 16 notes, polyphony 16, velocity 1.0,K level of the output dB,-16.222,0,ok
+E1_sixteen,defaults, 16 notes, polyphony 16, velocity 1.0,output peak dBFS,-4.3568,0,ok
+E1_sixteen,defaults, 16 notes, polyphony 16, velocity 1.0,peak before the limiter dBFS,-4.3568,0,ok
+E1_sixteen,defaults, 16 notes, polyphony 16, velocity 1.0,deepest gain reduction dB,0,0,ok
+E1_sixteen,defaults, 16 notes, polyphony 16, velocity 1.0,samples changed by more than 1 dB %,0,0,ok

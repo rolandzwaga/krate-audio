@@ -1,0 +1,71 @@
+case,setup,metric,value,bad_bar,verdict
+E3_wander,defaults, triad, wander 1 azimuth 0 rate 0,level against no wander, lowest second dB,-0.16689,6,ok
+E3_wander,defaults, triad, wander 1 azimuth 0 rate 0,level against no wander, highest second dB,0.46505,6,ok
+E3_wander,defaults, triad, wander 1 azimuth 0 rate 0,worst mono loss of a second dB,1.185,6,ok
+E3_wander,defaults, triad, wander 1 azimuth 0 rate 0,balance range dB,8.0124,0,ok
+E3_wander,defaults, triad, wander 0 azimuth 1 rate 0,level against no wander, lowest second dB,-1.0686,6,ok
+E3_wander,defaults, triad, wander 0 azimuth 1 rate 0,level against no wander, highest second dB,0.85957,6,ok
+E3_wander,defaults, triad, wander 0 azimuth 1 rate 0,worst mono loss of a second dB,2.0676,6,ok
+E3_wander,defaults, triad, wander 0 azimuth 1 rate 0,balance range dB,17.595,0,ok
+E3_wander,defaults, triad, wander 1 azimuth 1 rate 0,level against no wander, lowest second dB,-0.94274,6,ok
+E3_wander,defaults, triad, wander 1 azimuth 1 rate 0,level against no wander, highest second dB,0.97518,6,ok
+E3_wander,defaults, triad, wander 1 azimuth 1 rate 0,worst mono loss of a second dB,2.1186,6,ok
+E3_wander,defaults, triad, wander 1 azimuth 1 rate 0,balance range dB,17.215,0,ok
+E3_wander,defaults, triad, no wander,mono loss dB,0.50432,6,ok
+E3_wander,defaults, note off, aether decay 0.5 s,real tail above -90 dB s,5,0,ok
+E3_wander,defaults, note off, aether decay 0.5 s,reported tail samples (4294967295 = infinite),4.295e+09,0,ok
+E3_wander,defaults, note off, aether decay 0.5 s,real tail beyond the reported one s,0,1e-06,ok
+E3_wander,defaults, note off, aether decay 4.0 s,real tail above -90 dB s,5.2,0,ok
+E3_wander,defaults, note off, aether decay 4.0 s,reported tail samples (4294967295 = infinite),4.295e+09,0,ok
+E3_wander,defaults, note off, aether decay 4.0 s,real tail beyond the reported one s,0,1e-06,ok
+E3_wander,defaults, note off, aether decay 15.0 s,real tail above -90 dB s,8.7,0,ok
+E3_wander,defaults, note off, aether decay 15.0 s,reported tail samples (4294967295 = infinite),4.295e+09,0,ok
+E3_wander,defaults, note off, aether decay 15.0 s,real tail beyond the reported one s,0,1e-06,ok
+E3_wander,defaults, polyphony 1, steal by another note,click ratio,11.449,4,bad
+E3_wander,defaults, polyphony 1, steal by another note,steady frame ratio,3.411,0,ok
+E3_wander,defaults, polyphony 1, steal by another note,loudest frame against its surroundings (1 = loud stretch, no click),14.89,0,ok
+E3_wander,defaults, polyphony 1, steal by another note,click after the event ms,24,0,ok
+E3_wander,defaults, polyphony 2, steal by another note,click ratio,5.9663,4,bad
+E3_wander,defaults, polyphony 2, steal by another note,steady frame ratio,3.1469,0,ok
+E3_wander,defaults, polyphony 2, steal by another note,loudest frame against its surroundings (1 = loud stretch, no click),6.1074,0,ok
+E3_wander,defaults, polyphony 2, steal by another note,click after the event ms,22.667,0,ok
+E3_wander,defaults, polyphony 1, same note again,click ratio,2.3424,4,suspicious
+E3_wander,defaults, polyphony 1, same note again,steady frame ratio,3.2001,0,ok
+E3_wander,defaults, polyphony 1, same note again,loudest frame against its surroundings (1 = loud stretch, no click),1.0968,0,ok
+E3_wander,defaults, polyphony 1, same note again,click after the event ms,38.667,0,ok
+E3_wander,defaults, polyphony 2, same note again,click ratio,1.3204,4,ok
+E3_wander,defaults, polyphony 2, same note again,steady frame ratio,2.8554,0,ok
+E3_wander,defaults, polyphony 2, same note again,loudest frame against its surroundings (1 = loud stretch, no click),1.1713,0,ok
+E3_wander,defaults, polyphony 2, same note again,click after the event ms,54.667,0,ok
+E3_wander,neutral, attack 2 s, polyphony 1, steal by another note,click ratio,0.47982,4,ok
+E3_wander,neutral, attack 2 s, polyphony 1, steal by another note,steady frame ratio,1.5324,0,ok
+E3_wander,neutral, attack 2 s, polyphony 1, steal by another note,loudest frame against its surroundings (1 = loud stretch, no click),1,0,ok
+E3_wander,neutral, attack 2 s, polyphony 1, steal by another note,click after the event ms,-1.3333,0,ok
+E3_wander,neutral, attack 2 s, polyphony 2, steal by another note,click ratio,1.235,4,ok
+E3_wander,neutral, attack 2 s, polyphony 2, steal by another note,steady frame ratio,1.5952,0,ok
+E3_wander,neutral, attack 2 s, polyphony 2, steal by another note,loudest frame against its surroundings (1 = loud stretch, no click),0.99945,0,ok
+E3_wander,neutral, attack 2 s, polyphony 2, steal by another note,click after the event ms,-9.3333,0,ok
+E3_wander,neutral, attack 2 s, polyphony 1, same note again,click ratio,4.9745,4,bad
+E3_wander,neutral, attack 2 s, polyphony 1, same note again,steady frame ratio,2.4465,0,ok
+E3_wander,neutral, attack 2 s, polyphony 1, same note again,loudest frame against its surroundings (1 = loud stretch, no click),4.5002,0,ok
+E3_wander,neutral, attack 2 s, polyphony 1, same note again,click after the event ms,-9.3333,0,ok
+E3_wander,neutral, attack 2 s, polyphony 2, same note again,click ratio,1.803,4,ok
+E3_wander,neutral, attack 2 s, polyphony 2, same note again,steady frame ratio,1.5336,0,ok
+E3_wander,neutral, attack 2 s, polyphony 2, same note again,loudest frame against its surroundings (1 = loud stretch, no click),1.2682,0,ok
+E3_wander,neutral, attack 2 s, polyphony 2, same note again,click after the event ms,-9.3333,0,ok
+E3_wander,neutral sine, attack 2 s, polyphony 1, steal by another note,click ratio,22.606,4,bad
+E3_wander,neutral sine, attack 2 s, polyphony 1, steal by another note,steady frame ratio,21.077,0,ok
+E3_wander,neutral sine, attack 2 s, polyphony 1, steal by another note,loudest frame against its surroundings (1 = loud stretch, no click),50.594,0,ok
+E3_wander,neutral sine, attack 2 s, polyphony 1, steal by another note,click after the event ms,22.667,0,ok
+E3_wander,neutral sine, attack 2 s, polyphony 2, steal by another note,click ratio,12.23,4,bad
+E3_wander,neutral sine, attack 2 s, polyphony 2, steal by another note,steady frame ratio,11.453,0,ok
+E3_wander,neutral sine, attack 2 s, polyphony 2, steal by another note,loudest frame against its surroundings (1 = loud stretch, no click),11.151,0,ok
+E3_wander,neutral sine, attack 2 s, polyphony 2, steal by another note,click after the event ms,22.667,0,ok
+E3_wander,neutral sine, attack 2 s, polyphony 1, same note again,click ratio,359.58,4,bad
+E3_wander,neutral sine, attack 2 s, polyphony 1, same note again,steady frame ratio,62.291,0,ok
+E3_wander,neutral sine, attack 2 s, polyphony 1, same note again,loudest frame against its surroundings (1 = loud stretch, no click),347.84,0,ok
+E3_wander,neutral sine, attack 2 s, polyphony 1, same note again,click after the event ms,-9.3333,0,ok
+E3_wander,neutral sine, attack 2 s, polyphony 2, same note again,click ratio,84.132,4,bad
+E3_wander,neutral sine, attack 2 s, polyphony 2, same note again,steady frame ratio,13.095,0,ok
+E3_wander,neutral sine, attack 2 s, polyphony 2, same note again,loudest frame against its surroundings (1 = loud stretch, no click),73.434,0,ok
+E3_wander,neutral sine, attack 2 s, polyphony 2, same note again,click after the event ms,-9.3333,0,ok

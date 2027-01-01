@@ -1,0 +1,244 @@
+case,setup,metric,value,bad_bar,verdict
+B1_body,dry cloud note 36,K level dB,-20.43,0,ok
+B1_body,dry cloud note 60,K level dB,-18.527,0,ok
+B1_body,dry cloud note 84,K level dB,-16.763,0,ok
+B1_body,Glass note 36 mix 1.0,K level against dry dB,-7.2191,0,ok
+B1_body,Glass note 36 mix 1.0,K level at 1-2 s against dry dB,-0.01018,0,ok
+B1_body,Glass note 36 mix 1.0,centroid Hz,65.408,0,ok
+B1_body,Glass note 60 mix 1.0,K level against dry dB,-5.2684,0,ok
+B1_body,Glass note 60 mix 1.0,K level at 1-2 s against dry dB,3.7923,0,ok
+B1_body,Glass note 60 mix 1.0,centroid Hz,261.63,0,ok
+B1_body,Glass note 84 mix 1.0,K level against dry dB,-5.427,0,ok
+B1_body,Glass note 84 mix 1.0,K level at 1-2 s against dry dB,4.1786,0,ok
+B1_body,Glass note 84 mix 1.0,centroid Hz,1046.5,0,ok
+B1_body,Glass mix 1.0 notes 36/60/84,level spread dB,1.9506,10,ok
+B1_body,Strings note 36 mix 1.0,K level against dry dB,-8.6636,0,ok
+B1_body,Strings note 36 mix 1.0,K level at 1-2 s against dry dB,-0.77046,0,ok
+B1_body,Strings note 36 mix 1.0,centroid Hz,71.106,0,ok
+B1_body,Strings note 60 mix 1.0,K level against dry dB,-7.3012,0,ok
+B1_body,Strings note 60 mix 1.0,K level at 1-2 s against dry dB,2.5129,0,ok
+B1_body,Strings note 60 mix 1.0,centroid Hz,321.5,0,ok
+B1_body,Strings note 84 mix 1.0,K level against dry dB,-5.5357,0,ok
+B1_body,Strings note 84 mix 1.0,K level at 1-2 s against dry dB,-2.6537,0,ok
+B1_body,Strings note 84 mix 1.0,centroid Hz,1047.5,0,ok
+B1_body,Strings mix 1.0 notes 36/60/84,level spread dB,3.1279,10,ok
+B1_body,MetalPlate note 36 mix 1.0,K level against dry dB,-7.1727,0,ok
+B1_body,MetalPlate note 36 mix 1.0,K level at 1-2 s against dry dB,-0.69822,0,ok
+B1_body,MetalPlate note 36 mix 1.0,centroid Hz,65.468,0,ok
+B1_body,MetalPlate note 60 mix 1.0,K level against dry dB,-5.2674,0,ok
+B1_body,MetalPlate note 60 mix 1.0,K level at 1-2 s against dry dB,1.1963,0,ok
+B1_body,MetalPlate note 60 mix 1.0,centroid Hz,261.65,0,ok
+B1_body,MetalPlate note 84 mix 1.0,K level against dry dB,-5.4194,0,ok
+B1_body,MetalPlate note 84 mix 1.0,K level at 1-2 s against dry dB,1.8594,0,ok
+B1_body,MetalPlate note 84 mix 1.0,centroid Hz,1046.5,0,ok
+B1_body,MetalPlate mix 1.0 notes 36/60/84,level spread dB,1.9053,10,ok
+B1_body,Chamber note 36 mix 1.0,K level against dry dB,-8.4116,0,ok
+B1_body,Chamber note 36 mix 1.0,K level at 1-2 s against dry dB,-9.3914,0,ok
+B1_body,Chamber note 36 mix 1.0,centroid Hz,204.99,0,ok
+B1_body,Chamber note 60 mix 1.0,K level against dry dB,-6.8653,0,ok
+B1_body,Chamber note 60 mix 1.0,K level at 1-2 s against dry dB,-6.9832,0,ok
+B1_body,Chamber note 60 mix 1.0,centroid Hz,336.4,0,ok
+B1_body,Chamber note 84 mix 1.0,K level against dry dB,-6.0128,0,ok
+B1_body,Chamber note 84 mix 1.0,K level at 1-2 s against dry dB,-7.0445,0,ok
+B1_body,Chamber note 84 mix 1.0,centroid Hz,1157.9,0,ok
+B1_body,Chamber mix 1.0 notes 36/60/84,level spread dB,2.3988,10,ok
+B1_body,Ice note 36 mix 1.0,K level against dry dB,-7.2505,0,ok
+B1_body,Ice note 36 mix 1.0,K level at 1-2 s against dry dB,-0.6863,0,ok
+B1_body,Ice note 36 mix 1.0,centroid Hz,65.415,0,ok
+B1_body,Ice note 60 mix 1.0,K level against dry dB,-5.2761,0,ok
+B1_body,Ice note 60 mix 1.0,K level at 1-2 s against dry dB,1.0893,0,ok
+B1_body,Ice note 60 mix 1.0,centroid Hz,261.63,0,ok
+B1_body,Ice note 84 mix 1.0,K level against dry dB,-5.4745,0,ok
+B1_body,Ice note 84 mix 1.0,K level at 1-2 s against dry dB,-4.4164,0,ok
+B1_body,Ice note 84 mix 1.0,centroid Hz,1046.5,0,ok
+B1_body,Ice mix 1.0 notes 36/60/84,level spread dB,1.9745,10,ok
+B1_body,all materials and notes mix 1.0,level spread dB,3.3961,10,ok
+B1_body,Glass note 36 mix 0.5,K level against dry dB,-0.41521,0,ok
+B1_body,Glass note 36 mix 0.5,K level at 1-2 s against dry dB,2.3293,0,ok
+B1_body,Glass note 36 mix 0.5,centroid Hz,97.261,0,ok
+B1_body,Glass note 60 mix 0.5,K level against dry dB,0.27297,0,ok
+B1_body,Glass note 60 mix 0.5,K level at 1-2 s against dry dB,4.5526,0,ok
+B1_body,Glass note 60 mix 0.5,centroid Hz,373.54,0,ok
+B1_body,Glass note 84 mix 0.5,K level against dry dB,0.081167,0,ok
+B1_body,Glass note 84 mix 0.5,K level at 1-2 s against dry dB,4.5994,0,ok
+B1_body,Glass note 84 mix 0.5,centroid Hz,1445.7,0,ok
+B1_body,Glass mix 0.5 notes 36/60/84,level spread dB,0.68818,10,ok
+B1_body,Strings note 36 mix 0.5,K level against dry dB,-0.74075,0,ok
+B1_body,Strings note 36 mix 0.5,K level at 1-2 s against dry dB,1.9203,0,ok
+B1_body,Strings note 36 mix 0.5,centroid Hz,102.45,0,ok
+B1_body,Strings note 60 mix 0.5,K level against dry dB,-0.20063,0,ok
+B1_body,Strings note 60 mix 0.5,K level at 1-2 s against dry dB,3.8113,0,ok
+B1_body,Strings note 60 mix 0.5,centroid Hz,424.76,0,ok
+B1_body,Strings note 84 mix 0.5,K level against dry dB,-1.0234,0,ok
+B1_body,Strings note 84 mix 0.5,K level at 1-2 s against dry dB,-0.12194,0,ok
+B1_body,Strings note 84 mix 0.5,centroid Hz,1582.1,0,ok
+B1_body,Strings mix 0.5 notes 36/60/84,level spread dB,0.82275,10,ok
+B1_body,MetalPlate note 36 mix 0.5,K level against dry dB,-0.40163,0,ok
+B1_body,MetalPlate note 36 mix 0.5,K level at 1-2 s against dry dB,2.014,0,ok
+B1_body,MetalPlate note 36 mix 0.5,centroid Hz,97.254,0,ok
+B1_body,MetalPlate note 60 mix 0.5,K level against dry dB,0.26642,0,ok
+B1_body,MetalPlate note 60 mix 0.5,K level at 1-2 s against dry dB,3.0758,0,ok
+B1_body,MetalPlate note 60 mix 0.5,centroid Hz,373.71,0,ok
+B1_body,MetalPlate note 84 mix 0.5,K level against dry dB,-0.025695,0,ok
+B1_body,MetalPlate note 84 mix 0.5,K level at 1-2 s against dry dB,3.2262,0,ok
+B1_body,MetalPlate note 84 mix 0.5,centroid Hz,1456.2,0,ok
+B1_body,MetalPlate mix 0.5 notes 36/60/84,level spread dB,0.66806,10,ok
+B1_body,Chamber note 36 mix 0.5,K level against dry dB,-0.43732,0,ok
+B1_body,Chamber note 36 mix 0.5,K level at 1-2 s against dry dB,-0.6796,0,ok
+B1_body,Chamber note 36 mix 0.5,centroid Hz,144.24,0,ok
+B1_body,Chamber note 60 mix 0.5,K level against dry dB,-0.84228,0,ok
+B1_body,Chamber note 60 mix 0.5,K level at 1-2 s against dry dB,-0.87023,0,ok
+B1_body,Chamber note 60 mix 0.5,centroid Hz,432.15,0,ok
+B1_body,Chamber note 84 mix 0.5,K level against dry dB,-2.8279,0,ok
+B1_body,Chamber note 84 mix 0.5,K level at 1-2 s against dry dB,-2.9532,0,ok
+B1_body,Chamber note 84 mix 0.5,centroid Hz,1755.7,0,ok
+B1_body,Chamber mix 0.5 notes 36/60/84,level spread dB,2.3906,10,ok
+B1_body,Ice note 36 mix 0.5,K level against dry dB,-0.47516,0,ok
+B1_body,Ice note 36 mix 0.5,K level at 1-2 s against dry dB,1.8955,0,ok
+B1_body,Ice note 36 mix 0.5,centroid Hz,97.756,0,ok
+B1_body,Ice note 60 mix 0.5,K level against dry dB,-0.31394,0,ok
+B1_body,Ice note 60 mix 0.5,K level at 1-2 s against dry dB,1.5167,0,ok
+B1_body,Ice note 60 mix 0.5,centroid Hz,390.79,0,ok
+B1_body,Ice note 84 mix 0.5,K level against dry dB,-1.4413,0,ok
+B1_body,Ice note 84 mix 0.5,K level at 1-2 s against dry dB,-1.0867,0,ok
+B1_body,Ice note 84 mix 0.5,centroid Hz,1648.2,0,ok
+B1_body,Ice mix 0.5 notes 36/60/84,level spread dB,1.1273,10,ok
+B1_body,all materials and notes mix 0.5,level spread dB,3.1009,10,ok
+B1_body,dry cloud note 60, attack 2 s, decay 4 s to 0.7,onset swell beyond the envelope's own 3.0 dB (own bar),0.0008168,0,ok
+B1_body,Glass note 60, attack 2 s, decay 4 s to 0.7,onset swell beyond the envelope's own 3.0 dB (own bar),12.552,6,bad
+B1_body,Strings note 60, attack 2 s, decay 4 s to 0.7,onset swell beyond the envelope's own 3.0 dB (own bar),13.053,6,bad
+B1_body,MetalPlate note 60, attack 2 s, decay 4 s to 0.7,onset swell beyond the envelope's own 3.0 dB (own bar),6.8144,6,bad
+B1_body,Chamber note 60, attack 2 s, decay 4 s to 0.7,onset swell beyond the envelope's own 3.0 dB (own bar),3.176,6,suspicious
+B1_body,Ice note 60, attack 2 s, decay 4 s to 0.7,onset swell beyond the envelope's own 3.0 dB (own bar),11.544,6,bad
+B1_body,Glass key tracking 1 note 36,body frequency error cents,-0.00010577,5,ok
+B1_body,Glass key tracking 1 note 36 peak 1 at 65.40 Hz,distance from the nearest table mode cents,0.05252,0,ok
+B1_body,Glass key tracking 1 note 36 [Hz(cents)] 65.4(0.1),worst of the 4 strongest ringing modes cents (own bar),0.05252,20,ok
+B1_body,Glass key tracking 1 note 60,body frequency error cents,-0.00010577,5,ok
+B1_body,Glass key tracking 1 note 60 peak 1 at 261.61 Hz,distance from the nearest table mode cents,0.0037184,0,ok
+B1_body,Glass key tracking 1 note 60 [Hz(cents)] 261.6(0.0),worst of the 4 strongest ringing modes cents (own bar),0.0037184,20,ok
+B1_body,Glass key tracking 1 note 84,body frequency error cents,-0.00010577,5,ok
+B1_body,Glass key tracking 1 note 84 peak 1 at 1046.44 Hz,distance from the nearest table mode cents,-0.01378,0,ok
+B1_body,Glass key tracking 1 note 84 [Hz(cents)] 1046.4(-0.0),worst of the 4 strongest ringing modes cents (own bar),-0.01378,20,ok
+B1_body,Glass key tracking 0 note 36,body frequency error cents,0.0003202,5,ok
+B1_body,Glass key tracking 0 note 36 peak 1 at 659.96 Hz,distance from the nearest table mode cents,-0.0072869,0,ok
+B1_body,Glass key tracking 0 note 36 peak 2 at 1865.09 Hz,distance from the nearest table mode cents,-0.011388,0,ok
+B1_body,Glass key tracking 0 note 36 [Hz(cents)] 660.0(-0.0) 1865.1(-0.0),worst of the 4 strongest ringing modes cents (own bar),-0.011388,20,ok
+B1_body,Glass key tracking 0 note 60,body frequency error cents,0.0003202,5,ok
+B1_body,Glass key tracking 0 note 60 peak 1 at 659.96 Hz,distance from the nearest table mode cents,-0.0072843,0,ok
+B1_body,Glass key tracking 0 note 60 peak 2 at 1865.09 Hz,distance from the nearest table mode cents,-0.011387,0,ok
+B1_body,Glass key tracking 0 note 60 peak 3 at 3577.74 Hz,distance from the nearest table mode cents,-0.021717,0,ok
+B1_body,Glass key tracking 0 note 60 [Hz(cents)] 660.0(-0.0) 1865.1(-0.0) 3577.7(-0.0),worst of the 4 strongest ringing modes cents (own bar),-0.021717,20,ok
+B1_body,Glass key tracking 0 note 84,body frequency error cents,0.0003202,5,ok
+B1_body,Glass key tracking 0 note 84 peak 1 at 659.96 Hz,distance from the nearest table mode cents,-0.0072862,0,ok
+B1_body,Glass key tracking 0 note 84 peak 2 at 1865.09 Hz,distance from the nearest table mode cents,-0.011387,0,ok
+B1_body,Glass key tracking 0 note 84 peak 3 at 3577.74 Hz,distance from the nearest table mode cents,-0.021718,0,ok
+B1_body,Glass key tracking 0 note 84 [Hz(cents)] 660.0(-0.0) 1865.1(-0.0) 3577.7(-0.0),worst of the 4 strongest ringing modes cents (own bar),-0.021718,20,ok
+B1_body,Strings key tracking 1 note 36,body frequency error cents,-0.00010577,5,ok
+B1_body,Strings key tracking 1 note 36 peak 1 at 65.43 Hz,distance from the nearest table mode cents,0.59451,0,ok
+B1_body,Strings key tracking 1 note 36 peak 2 at 130.03 Hz,distance from the nearest table mode cents,-10.429,0,ok
+B1_body,Strings key tracking 1 note 36 peak 3 at 194.81 Hz,distance from the nearest table mode cents,-12.464,0,ok
+B1_body,Strings key tracking 1 note 36 [Hz(cents)] 65.4(0.6) 130.0(-10.4) 194.8(-12.5),worst of the 4 strongest ringing modes cents (own bar),-12.464,20,suspicious
+B1_body,Strings key tracking 1 note 60,body frequency error cents,-0.00010577,5,ok
+B1_body,Strings key tracking 1 note 60 peak 1 at 261.81 Hz,distance from the nearest table mode cents,1.2204,0,ok
+B1_body,Strings key tracking 1 note 60 peak 2 at 522.92 Hz,distance from the nearest table mode cents,-1.098,0,ok
+B1_body,Strings key tracking 1 note 60 peak 3 at 784.48 Hz,distance from the nearest table mode cents,-0.87282,0,ok
+B1_body,Strings key tracking 1 note 60 peak 4 at 1046.47 Hz,distance from the nearest table mode cents,-0.052341,0,ok
+B1_body,Strings key tracking 1 note 60 [Hz(cents)] 261.8(1.2) 522.9(-1.1) 784.5(-0.9) 1046.5(-0.1),worst of the 4 strongest ringing modes cents (own bar),1.2204,20,ok
+B1_body,Strings key tracking 1 note 84,body frequency error cents,-0.00010577,5,ok
+B1_body,Strings key tracking 1 note 84 peak 1 at 1049.76 Hz,distance from the nearest table mode cents,5.3856,0,ok
+B1_body,Strings key tracking 1 note 84 [Hz(cents)] 1049.8(5.4),worst of the 4 strongest ringing modes cents (own bar),5.3856,20,ok
+B1_body,Strings key tracking 0 note 36,body frequency error cents,0,5,ok
+B1_body,Strings key tracking 0 note 36 peak 1 at 196.08 Hz,distance from the nearest table mode cents,0.70712,0,ok
+B1_body,Strings key tracking 0 note 36 peak 2 at 391.38 Hz,distance from the nearest table mode cents,-2.7543,0,ok
+B1_body,Strings key tracking 0 note 36 [Hz(cents)] 196.1(0.7) 391.4(-2.8),worst of the 4 strongest ringing modes cents (own bar),-2.7543,20,ok
+B1_body,Strings key tracking 0 note 60,body frequency error cents,0,5,ok
+B1_body,Strings key tracking 0 note 60 peak 1 at 782.96 Hz,distance from the nearest table mode cents,-2.288,0,ok
+B1_body,Strings key tracking 0 note 60 peak 2 at 1568.25 Hz,distance from the nearest table mode cents,0.27538,0,ok
+B1_body,Strings key tracking 0 note 60 peak 3 at 196.15 Hz,distance from the nearest table mode cents,1.3653,0,ok
+B1_body,Strings key tracking 0 note 60 peak 4 at 391.52 Hz,distance from the nearest table mode cents,-2.1126,0,ok
+B1_body,Strings key tracking 0 note 60 [Hz(cents)] 783.0(-2.3) 1568.2(0.3) 196.2(1.4) 391.5(-2.1),worst of the 4 strongest ringing modes cents (own bar),-2.288,20,ok
+B1_body,Strings key tracking 0 note 84,body frequency error cents,0,5,ok
+B1_body,Strings key tracking 0 note 84 peak 1 at 978.77 Hz,distance from the nearest table mode cents,-2.1795,0,ok
+B1_body,Strings key tracking 0 note 84 peak 2 at 1174.92 Hz,distance from the nearest table mode cents,-1.5895,0,ok
+B1_body,Strings key tracking 0 note 84 peak 3 at 782.81 Hz,distance from the nearest table mode cents,-2.621,0,ok
+B1_body,Strings key tracking 0 note 84 peak 4 at 587.05 Hz,distance from the nearest table mode cents,-2.8087,0,ok
+B1_body,Strings key tracking 0 note 84 [Hz(cents)] 978.8(-2.2) 1174.9(-1.6) 782.8(-2.6) 587.0(-2.8),worst of the 4 strongest ringing modes cents (own bar),-2.8087,20,ok
+B1_body,MetalPlate key tracking 1 note 36,body frequency error cents,-0.00010577,5,ok
+B1_body,MetalPlate key tracking 1 note 36 peak 1 at 65.41 Hz,distance from the nearest table mode cents,0.056141,0,ok
+B1_body,MetalPlate key tracking 1 note 36 [Hz(cents)] 65.4(0.1),worst of the 4 strongest ringing modes cents (own bar),0.056141,20,ok
+B1_body,MetalPlate key tracking 1 note 60,body frequency error cents,-0.00010577,5,ok
+B1_body,MetalPlate key tracking 1 note 60 peak 1 at 261.64 Hz,distance from the nearest table mode cents,0.0091463,0,ok
+B1_body,MetalPlate key tracking 1 note 60 [Hz(cents)] 261.6(0.0),worst of the 4 strongest ringing modes cents (own bar),0.0091463,20,ok
+B1_body,MetalPlate key tracking 1 note 84,body frequency error cents,-0.00010577,5,ok
+B1_body,MetalPlate key tracking 1 note 84 peak 1 at 1046.56 Hz,distance from the nearest table mode cents,-0.0073398,0,ok
+B1_body,MetalPlate key tracking 1 note 84 [Hz(cents)] 1046.6(-0.0),worst of the 4 strongest ringing modes cents (own bar),-0.0073398,20,ok
+B1_body,MetalPlate key tracking 0 note 36,body frequency error cents,0.0003202,5,ok
+B1_body,MetalPlate key tracking 0 note 36 peak 1 at 330.02 Hz,distance from the nearest table mode cents,-0.013635,0,ok
+B1_body,MetalPlate key tracking 0 note 36 peak 2 at 575.97 Hz,distance from the nearest table mode cents,0.0001027,0,ok
+B1_body,MetalPlate key tracking 0 note 36 [Hz(cents)] 330.0(-0.0) 576.0(0.0),worst of the 4 strongest ringing modes cents (own bar),-0.013635,20,ok
+B1_body,MetalPlate key tracking 0 note 60,body frequency error cents,0.0003202,5,ok
+B1_body,MetalPlate key tracking 0 note 60 peak 1 at 330.02 Hz,distance from the nearest table mode cents,-0.013638,0,ok
+B1_body,MetalPlate key tracking 0 note 60 peak 2 at 763.48 Hz,distance from the nearest table mode cents,-0.0015009,0,ok
+B1_body,MetalPlate key tracking 0 note 60 peak 3 at 575.97 Hz,distance from the nearest table mode cents,9.5711e-05,0,ok
+B1_body,MetalPlate key tracking 0 note 60 peak 4 at 11772.44 Hz,distance from the nearest table mode cents,-0.0094739,0,ok
+B1_body,MetalPlate key tracking 0 note 60 [Hz(cents)] 330.0(-0.0) 763.5(-0.0) 576.0(0.0) 11772.4(-0.0),worst of the 4 strongest ringing modes cents (own bar),-0.013638,20,ok
+B1_body,MetalPlate key tracking 0 note 84,body frequency error cents,0.0003202,5,ok
+B1_body,MetalPlate key tracking 0 note 84 peak 1 at 1996.04 Hz,distance from the nearest table mode cents,-0.0035083,0,ok
+B1_body,MetalPlate key tracking 0 note 84 peak 2 at 763.48 Hz,distance from the nearest table mode cents,-0.001496,0,ok
+B1_body,MetalPlate key tracking 0 note 84 peak 3 at 1336.47 Hz,distance from the nearest table mode cents,-0.0085001,0,ok
+B1_body,MetalPlate key tracking 0 note 84 peak 4 at 575.97 Hz,distance from the nearest table mode cents,9.8225e-05,0,ok
+B1_body,MetalPlate key tracking 0 note 84 [Hz(cents)] 1996.0(-0.0) 763.5(-0.0) 1336.5(-0.0) 576.0(0.0),worst of the 4 strongest ringing modes cents (own bar),-0.0085001,20,ok
+B1_body,Chamber key tracking 1 note 36,body frequency error cents,-0.00010577,5,ok
+B1_body,Chamber key tracking 1 note 36 peak 1 at 65.37 Hz,distance from the nearest table mode cents,-1.0328,0,ok
+B1_body,Chamber key tracking 1 note 36 peak 2 at 130.73 Hz,distance from the nearest table mode cents,-1.0817,0,ok
+B1_body,Chamber key tracking 1 note 36 peak 3 at 196.09 Hz,distance from the nearest table mode cents,-1.1013,0,ok
+B1_body,Chamber key tracking 1 note 36 peak 4 at 327.29 Hz,distance from the nearest table mode cents,1.3473,0,ok
+B1_body,Chamber key tracking 1 note 36 [Hz(cents)] 65.4(-1.0) 130.7(-1.1) 196.1(-1.1) 327.3(1.3),worst of the 4 strongest ringing modes cents (own bar),1.3473,20,ok
+B1_body,Chamber key tracking 1 note 60,body frequency error cents,-0.00010577,5,ok
+B1_body,Chamber key tracking 1 note 60 peak 1 at 260.83 Hz,distance from the nearest table mode cents,-5.2587,0,ok
+B1_body,Chamber key tracking 1 note 60 peak 2 at 521.67 Hz,distance from the nearest table mode cents,-5.2512,0,ok
+B1_body,Chamber key tracking 1 note 60 peak 3 at 782.51 Hz,distance from the nearest table mode cents,-5.2386,0,ok
+B1_body,Chamber key tracking 1 note 60 [Hz(cents)] 260.8(-5.3) 521.7(-5.3) 782.5(-5.2),worst of the 4 strongest ringing modes cents (own bar),-5.2587,20,ok
+B1_body,Chamber key tracking 1 note 84,body frequency error cents,-0.00010577,5,ok
+B1_body,Chamber key tracking 1 note 84 peak 1 at 989.00 Hz,distance from the nearest table mode cents,-19.152,0,ok
+B1_body,Chamber key tracking 1 note 84 [Hz(cents)] 989.0(-19.2),worst of the 4 strongest ringing modes cents (own bar),-19.152,20,suspicious
+B1_body,Chamber key tracking 0 note 36,body frequency error cents,0,5,ok
+B1_body,Chamber key tracking 0 note 36 peak 1 at 197.83 Hz,distance from the nearest table mode cents,-4.1379,0,ok
+B1_body,Chamber key tracking 0 note 36 peak 2 at 132.24 Hz,distance from the nearest table mode cents,-2.8832,0,ok
+B1_body,Chamber key tracking 0 note 36 peak 3 at 264.48 Hz,distance from the nearest table mode cents,-2.8642,0,ok
+B1_body,Chamber key tracking 0 note 36 peak 4 at 329.54 Hz,distance from the nearest table mode cents,-2.4384,0,ok
+B1_body,Chamber key tracking 0 note 36 [Hz(cents)] 197.8(-4.1) 132.2(-2.9) 264.5(-2.9) 329.5(-2.4),worst of the 4 strongest ringing modes cents (own bar),-4.1379,20,ok
+B1_body,Chamber key tracking 0 note 60,body frequency error cents,0,5,ok
+B1_body,Chamber key tracking 0 note 60 peak 1 at 264.55 Hz,distance from the nearest table mode cents,-2.3726,0,ok
+B1_body,Chamber key tracking 0 note 60 peak 2 at 529.10 Hz,distance from the nearest table mode cents,-2.3742,0,ok
+B1_body,Chamber key tracking 0 note 60 peak 3 at 791.53 Hz,distance from the nearest table mode cents,-3.7002,0,ok
+B1_body,Chamber key tracking 0 note 60 peak 4 at 302.77 Hz,distance from the nearest table mode cents,-2.7453,0,ok
+B1_body,Chamber key tracking 0 note 60 [Hz(cents)] 264.6(-2.4) 529.1(-2.4) 791.5(-3.7) 302.8(-2.7),worst of the 4 strongest ringing modes cents (own bar),-3.7002,20,ok
+B1_body,Chamber key tracking 0 note 84,body frequency error cents,0,5,ok
+B1_body,Chamber key tracking 0 note 84 peak 1 at 1058.72 Hz,distance from the nearest table mode cents,-1.5375,0,ok
+B1_body,Chamber key tracking 0 note 84 peak 2 at 1009.87 Hz,distance from the nearest table mode cents,-3.246,0,ok
+B1_body,Chamber key tracking 0 note 84 peak 3 at 989.23 Hz,distance from the nearest table mode cents,-1.3472,0,ok
+B1_body,Chamber key tracking 0 note 84 peak 4 at 1102.14 Hz,distance from the nearest table mode cents,3.361,0,ok
+B1_body,Chamber key tracking 0 note 84 [Hz(cents)] 1058.7(-1.5) 1009.9(-3.2) 989.2(-1.3) 1102.1(3.4),worst of the 4 strongest ringing modes cents (own bar),3.361,20,ok
+B1_body,Ice key tracking 1 note 36,body frequency error cents,-0.00010577,5,ok
+B1_body,Ice key tracking 1 note 36 peak 1 at 65.49 Hz,distance from the nearest table mode cents,0.032942,0,ok
+B1_body,Ice key tracking 1 note 36 [Hz(cents)] 65.5(0.0),worst of the 4 strongest ringing modes cents (own bar),0.032942,20,ok
+B1_body,Ice key tracking 1 note 60,body frequency error cents,-0.00010577,5,ok
+B1_body,Ice key tracking 1 note 60 peak 1 at 261.93 Hz,distance from the nearest table mode cents,-0.024181,0,ok
+B1_body,Ice key tracking 1 note 60 [Hz(cents)] 261.9(-0.0),worst of the 4 strongest ringing modes cents (own bar),-0.024181,20,ok
+B1_body,Ice key tracking 1 note 84,body frequency error cents,-0.00010577,5,ok
+B1_body,Ice key tracking 1 note 84 peak 1 at 1047.75 Hz,distance from the nearest table mode cents,-0.012146,0,ok
+B1_body,Ice key tracking 1 note 84 [Hz(cents)] 1047.7(-0.0),worst of the 4 strongest ringing modes cents (own bar),-0.012146,20,ok
+B1_body,Ice key tracking 0 note 36,body frequency error cents,0,5,ok
+B1_body,Ice key tracking 0 note 36 peak 1 at 881.04 Hz,distance from the nearest table mode cents,-0.012971,0,ok
+B1_body,Ice key tracking 0 note 36 peak 2 at 2732.11 Hz,distance from the nearest table mode cents,-0.013601,0,ok
+B1_body,Ice key tracking 0 note 36 [Hz(cents)] 881.0(-0.0) 2732.1(-0.0),worst of the 4 strongest ringing modes cents (own bar),-0.013601,20,ok
+B1_body,Ice key tracking 0 note 60,body frequency error cents,0,5,ok
+B1_body,Ice key tracking 0 note 60 peak 1 at 881.04 Hz,distance from the nearest table mode cents,-0.012974,0,ok
+B1_body,Ice key tracking 0 note 60 peak 2 at 2732.11 Hz,distance from the nearest table mode cents,-0.013602,0,ok
+B1_body,Ice key tracking 0 note 60 peak 3 at 4497.85 Hz,distance from the nearest table mode cents,-0.021984,0,ok
+B1_body,Ice key tracking 0 note 60 [Hz(cents)] 881.0(-0.0) 2732.1(-0.0) 4497.8(-0.0),worst of the 4 strongest ringing modes cents (own bar),-0.021984,20,ok
+B1_body,Ice key tracking 0 note 84,body frequency error cents,0,5,ok
+B1_body,Ice key tracking 0 note 84 peak 1 at 881.04 Hz,distance from the nearest table mode cents,-0.01297,0,ok
+B1_body,Ice key tracking 0 note 84 peak 2 at 2732.11 Hz,distance from the nearest table mode cents,-0.013602,0,ok
+B1_body,Ice key tracking 0 note 84 [Hz(cents)] 881.0(-0.0) 2732.1(-0.0),worst of the 4 strongest ringing modes cents (own bar),-0.013602,20,ok

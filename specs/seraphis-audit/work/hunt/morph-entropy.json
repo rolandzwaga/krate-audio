@@ -1,0 +1,168 @@
+{
+  "findings": [
+    {
+      "title": "A second setupProcessing() replaces edited spectral slots with the factory spectra, so an export sounds different from playback",
+      "severity": "high",
+      "file": "plugins/seraphis/src/processor/processor.cpp",
+      "line": "662-666",
+      "problem": "setupProcessing() step 3c rebuilds all four live slots from factoryStates_[dropdown index]. A slot that was edited (partial ratio / amplitude, tilt, blend) or loaded as an authored payload from a project has no other source than spectralSlotsAuthoring_, and that array is not read here. The handoff that once delivered the payload is already consumed, so nothing delivers it again. The comment's claim that the atomics hold everything ('the two orders converge on the same result') is only true before the first process() call.",
+      "consequence": "Hosts call setupProcessing() again for an offline export, a sample-rate change or a device change. After it the plugin plays the plain factory spectrum, while the editor and the saved state still hold the edited one. The exported file does not match what the user heard.",
+      "evidence": "processor.cpp:664 `spectralSlots_[s] = factoryStates_[clampFactoryIndex(stateId)];`. Measured with the real Processor (48 kHz, slot 0 partial 1 edited to ratio 1.5, amplitude 0.1): after the edit audio slot = 1.5000 / 0.1000; after setActive(false), setupProcessing(kOffline, same rate), setActive(true) and one block, audio slot = 1.0000 / 0.7834 while spectralAuthoringSlotForTest(0) still reads 1.5000 / 0.1000.",
+      "suggested_fix": "plugins/seraphis/src/processor/processor.cpp, Processor::setupProcessing step 3c: seed from the authoring mirror, which setState(), the edit messages and the dropdowns already keep complete. Call syncAuthoringMirrorFromDropdowns() first (it re-seeds only a slot whose dropdown moved), then in the loop set spectralSlots_[s] = spectralSlotsAuthoring_[s] and keep lastPushedSlotStateId_[s] = morphParams_.slot[s]. setupProcessing() runs on the host's main thread with processing stopped, the same thread that owns the mirror, so no new synchronisation is needed. A handoff that is still pending is consumed by the next process() as before. Correct the step 3c comment.",
+      "failing_test": "TEST_CASE \"Seraphis_EditedSlotSurvivesReprepare\" in plugins/seraphis/tests/integration/partial_edit_test.cpp: prepare at 48 kHz, process a block, sendEdit(makeEdit(1, 0, 0, 1.5f, 0.1f)), process a block, then setActive(false), setupProcessing (once with kOffline at 48 kHz, once at 96 kHz), setActive(true), process a block. Assert spectralSlotForTest(0) equals spectralAuthoringSlotForTest(0) member by member and ratios[0] == 1.5, and that getVoice(0).morph().getCleanRatios()[0] is 1.5 after 2.5 s. Repeat with the edited slot arriving through setState().",
+      "sources": []
+    },
+    {
+      "title": "After a project or preset load, the first unchanged value a host sends for a Morph State dropdown erases the edited slot",
+      "severity": "high",
+      "file": "plugins/seraphis/src/processor/processor.cpp",
+      "line": "3889",
+      "problem": "pushAllSurfaces() fills lastPushedSlotStateId_ with -1 on every state load. The 'an unchanged automation point costs nothing' guard in refreshSpectralSlotFromFactory() then fails for the next value of parameters 409-412 even when it names the spectrum that is already selected, and the function copies the factory state over the authored payload that the same load has just delivered.",
+      "consequence": "A host that plays back an automation lane holding the same slot value, or sends all parameter values once after a load, silently swaps the user's edited spectrum for the factory one. The editor and the next save still show the edited spectrum, so the user has no clue why the sound changed.",
+      "evidence": "processor.cpp:3889 `lastPushedSlotStateId_.fill(-1);  // force the next CFG compare to miss` and 3379-3383 `if (stateId == lastPushedSlotStateId_[...]) return; ... spectralSlots_[...] = factoryStates_[clampFactoryIndex(stateId)];`. Measured: a project with slot 0 partial 1 = 1.5 / 0.1 loads correctly (audio slot 1.5000 / 0.1000); one block with kMorphState0Id = 0.0, the value it already has, gives audio slot 1.0000 / 0.7834 while the authoring mirror keeps 1.5000 / 0.1000.",
+      "suggested_fix": "plugins/seraphis/src/processor/processor.cpp, Processor::pushAllSurfaces: do not invalidate the slot ids. After slotsMoved is computed at the end of the function, set lastPushedSlotStateId_[s] = morphParams_.slot[s].load(relaxed) for the four slots instead of fill(-1) at line 3889. The slot content of a load always comes through consumeSpectralSlotHandoff(), which raises the push itself, and setupProcessing() step 3c sets the same tracker for a re-prepare, so the -1 has no other use. A dropdown value that really differs still misses the compare and refreshes the slot. Keep lastPushedStateCount_ = -1.",
+      "failing_test": "TEST_CASE \"Seraphis_UnchangedSlotValueKeepsLoadedSpectrum\" in plugins/seraphis/tests/unit/state_v2_test.cpp: save a state with an edited slot 0, load it into a prepared fixture, process a block, then setParam(kMorphState0Id, the value already selected) and process a block. Assert spectralSlotForTest(0) still equals the loaded payload. A second arm sends a different index and asserts that the slot becomes that factory state.",
+      "sources": []
+    },
+    {
+      "title": "Where a note starts its morph depends on which voice it gets, not on the patch",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/systems/seraphis_voice.h",
+      "line": "529-551",
+      "problem": "SeraphisVoice::noteOn() never touches the morph engine. A voice that was never used starts at state 1 (position 0), a voice that is used again starts where its previous note stopped, and a stolen voice is reset to position 0 (resetRunState -> morph_.reset()). An idle voice does not move its position either (advanceOneChunkLifeOnly does not call the morph engine).",
+      "consequence": "The same key with the same patch gives a different spectrum and a different evolution each time. With a slow journey the first eight notes start on the first spectrum, later notes start part of the way through or at the end and no longer evolve, and a note that steals a voice jumps back to the first spectrum. A chord can hold all three cases at once. It also differs between playback and export, because the export starts with fresh voices.",
+      "evidence": "noteOn() body: body_, cloud_, mse_ and growth_ calls only, no morph_ call. Measured with SeraphisEngine + SeraphisMacroMatrix, polyphony 8, three states, target position 1.5, travel rate 0.05 j/s (the values of the preset Tide Pool), 4 s notes: getTravelPosition() at note start is 0.000 for notes 1 to 8, 1.120 on the second use of a voice and 1.500 on the third.",
+      "suggested_fix": "Give every new note the same start. In dsp/include/krate/dsp/systems/spectral_morph_engine.h add `void snapToTarget() noexcept` that sets position_ = targetPosition_ (position_ is double) when mode_ == External and does nothing in Spline mode. In seraphis_voice.h add a bool morphSnapPending_: set it in noteOn() inside the existing `if (carryIsLifeOnly_)` branch (true for a silent, recycled or stolen voice, false for a live retrigger, which must stay continuous), clear it in resetRunState(), and in renderOneChunk(), just before morph_.updateChunk(n), call morph_.snapToTarget() when it is set and clear it. Doing it at the first rendered chunk matters: SeraphisMacroMatrix::apply() has by then pushed the target again after morph_.reset() zeroed it. This makes External mean 'the spectrum is where Position says'; patches that want a journey use Spline. The preset Tide Pool (position 1.5 in External) then needs Spline mode to keep crawling. The alternative, a rewind to position 0 at every fresh note, also removes the defect but leaves Position unable to choose the starting spectrum: ask the user which of the two is wanted.",
+      "failing_test": "TEST_CASE \"SeraphisEngine_NoteStartsMorphAtSamePosition\" in dsp/tests/unit/systems/seraphis_engine_test.cpp: polyphony 2, three states, target 1.5, rate 0.05. Play six 4 s notes one after another with the release finished in between, then two held notes and a third that steals. Assert that getVoice(v).morph().getTravelPosition() after the first 64 samples of every note is the same value within 0.01, and that a same-note retrigger of a sounding voice does not move the position by more than one slew step.",
+      "sources": []
+    },
+    {
+      "title": "At the default Travel Rate, Position and the Bloom macro's morph need ten minutes to arrive",
+      "severity": "high",
+      "file": "plugins/seraphis/src/parameters/morph_params.h",
+      "line": "76",
+      "problem": "Travel Rate limits the speed in External mode too, and its default is its minimum, 1/600 journeys per second. The phase 7 table that chose this value calls it 'inert under External', which is not what advanceTravel() does: one slew limiter serves both modes.",
+      "consequence": "Turning Position from state 1 to state 2 on a held note, or raising the Bloom macro ('morph toward brighter state'), changes nothing a listener can hear for minutes. The preset Glass Carillon, described as 'Parked on the glass state', plays Shimmer: it starts at state 1 and is 5 % of the way to Glass after 30 s. Switching to Spline at the default rate covers only about a third of the way between two states in five minutes.",
+      "evidence": "morph_params.h:76 `kMorphTravelRateDefault = kMorphTravelRateMin`; spectral_morph_engine.h:728 `cap = travelRate_ * (numStates_ - 1) * dt` is applied whatever mode_ is. Measured: target 1.0, default rate, note held 30 s: position 0.050. Spline at default rate, 20 to 300 s, three seeds: position stays within 0.033 to 0.357.",
+      "suggested_fix": "Raise the default of ID 404 to a speed at which the controls respond, for example 0.1 journeys per second (10 s from the first state to the last): kMorphTravelRateDefault in plugins/seraphis/src/parameters/morph_params.h, the equal default in SeraphisVoiceParams::morphTravelRate (dsp/include/krate/dsp/systems/seraphis_engine.h:130) and the setTravelRate call in SeraphisVoice::prepare (seraphis_voice.h:316), which the tests require to agree. Saved projects keep their sound because the state stores the plain rate. Regenerate the factory presets, which take the registered default when they do not set 404. The note-start finding (snap to the target) is the other half: it fixes Glass Carillon and new notes, this one fixes moves while a note is held.",
+      "failing_test": "TEST_CASE \"Seraphis_PositionKnobArrivesAtDefaultRate\" in plugins/seraphis/tests/unit/morph_sync_test.cpp: default fixture, note 60 held, one second later setParam(kMorphPositionId, 1.0 / 3.0). Assert engineForTest()->getVoice(0).morph().getTravelPosition() > 0.9 after 15 s. Second arm: kMacroBloomId to 1.0 instead, same assertion.",
+      "sources": []
+    },
+    {
+      "title": "The Bell spectrum plays 34 cents sharp",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/processors/spectral_state.cpp",
+      "line": "79-81",
+      "problem": "The stretch law n * sqrt(1 + 0.04 n^2) is also applied to partial 1, so the lowest and by far the loudest partial sits at 1.0198 times the played note. The law is written for the string constant and is never normalised to its first partial. Metal (+0.6 cents) and Glass (+6.9 cents) have the same shape with harmless sizes.",
+      "consequence": "Every patch that starts on Bell is a third of a semitone sharp against other instruments and against Seraphis' own harmonic spectra, and the body resonator is tuned to the played note, so it is excited beside its resonance. Four factory presets play Bell as their first state. A morph from Bell to any harmonic state glides down 34 cents. The cloud's own Inharmonicity stretch adds to it.",
+      "evidence": "spectral_state.cpp:80 `ratio = n * std::sqrt(1.0f + detail::factory::kBellB * n * n);` with kBellB = 0.04 gives 1.01980 for n = 1, which is 1200 * log2(1.0198) = 33.9 cents. Amplitude law n^-1.4: partial 1 is 8.4 dB louder than partial 2, so it sets the pitch. tools/seraphis_preset_defs.h lines 700, 765, 783 and 800 select Bell as state 1.",
+      "suggested_fix": "dsp/include/krate/dsp/processors/spectral_state.cpp, makeFactoryState(), Bell case: normalise to the first partial, `ratio = n * std::sqrt((1.0f + kBellB * n * n) / (1.0f + kBellB));`, so ratio_1 is exactly 1 and every interval inside the bell stays as it is (all partials move by the same 33.9 cents; the highest ratio gets smaller, so the 128 limit holds). Update the law in the spectral_state.h table and the pinned Bell distances in dsp/tests/unit/processors/spectral_state_test.cpp, and regenerate the factory presets, which store the four spectra as payloads. Projects saved earlier keep their stored payload and so their old tuning.",
+      "failing_test": "TEST_CASE \"SpectralState_FactoryFundamentalIsInTune\" in dsp/tests/unit/processors/spectral_state_test.cpp: for all ten ids, find the partial whose ratio is nearest to 1.0 and assert that |1200 * log2(ratio)| <= 10 cents (Glass reads 6.9, Bell reads 33.9 today). Add an arm that asserts Bell's ratios[1] / ratios[0] is unchanged at 2 * sqrt(1.16 / 1.04).",
+      "sources": []
+    },
+    {
+      "title": "38 of 42 factory presets never leave their first spectrum, 'Slow Weather' (four states) included",
+      "severity": "medium",
+      "file": "tools/seraphis_preset_defs.h",
+      "line": "1077-1096",
+      "problem": "Travel Mode defaults to External and Position to 0, and External only moves towards Position. A preset that sets states, a state count or a travel rate without Position, Spline or the Bloom macro therefore stays on state 1. Only four presets set one of these three: lines 431 (Bloom macro), 747 and 989 (Position) and 1014 (Spline).",
+      "consequence": "Slow Weather is described as 'All four states in play, crossed at a geological rate' and plays Choir only; Metal, Breath and Bell never sound. In the other 37 the second spectrum, chosen as one of the preset's 'distinctness axes', is silent, and the instrument's main feature, the spectral journey, is missing from nearly the whole factory bank.",
+      "evidence": "Slow Weather sets kMorphStateCountId 1.0, four states and kMorphTravelRateId 0.02 j/s, but neither kMorphTravelModeId nor kMorphPositionId. advanceTravel() (spectral_morph_engine.h:713) uses `target = targetPosition_`, here 0, so position_ stays 0.",
+      "suggested_fix": "tools/seraphis_preset_defs.h: give Slow Weather {kMorphTravelModeId, 1.0} with a long waypoint interval (for example 20 s) and a rate that reaches the outer states, and review the other External presets one by one: Spline where the description promises movement (the Motion and Choirs categories first, Orbit Study included), External where a parked spectrum is meant. Then regenerate the presets with seraphis_preset_generator. Add a rule to the preset tests so that the gap cannot return.",
+      "failing_test": "TEST_CASE \"Seraphis_MultiStatePresetsTravel\" beside the factory preset tests in plugins/seraphis/tests/integration: for each preset with state count above 2, load it, hold note 60 for 120 s and assert that getTravelPosition() of the sounding voice covers a range of at least 1.0. Slow Weather reads 0.0 today.",
+      "sources": []
+    },
+    {
+      "title": "Changing to a spectrum with fewer partials cuts the upper partials at once instead of fading them over 2 s",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/systems/spectral_morph_engine.h",
+      "line": "653",
+      "problem": "interpolate() sets outCount_ from the new slots only. During the 2 s state-change fade the amplitudes above that count still hold the departing spectrum, but the cloud is handed outCount_ and zeroes everything above it.",
+      "consequence": "With Position on the last state, choosing Organ (9 partials), Shimmer (16), Bell (24) or Hollow (32) in place of a 64-partial state, or loading a preset whose first two states are both short while notes ring, drops the upper partials within about 2 ms and then fades only the rest. The header promises an absorption fade for this case.",
+      "evidence": "Line 653 `outCount_ = max(slotNumPartials_[a], slotNumPartials_[b])`; harmonic_cloud.h setSpectralTarget: `a = (i < count) ? amplitudes[i] : 0.0f`. Measured, Metal/Glass to Organ/Organ: before, count 64 with energy 1.000, of which 0.464 above partial 9. One 64-sample chunk later isStateFadeActive() is true, count is 9 and the energy handed over is 0.536.",
+      "suggested_fix": "spectral_morph_engine.h: add a member departCount_. In armStateFade() set departCount_ = outCount_ (the count of the last emitted chunk). At the end of applyAbsorption(), while fadeX_ < 1, set outCount_ = std::max(outCount_, departCount_). When the fade ends, interpolate() gives the short count again, with the departed amplitudes at zero. Overlapping fades work because outCount_ already holds the larger count when the second one is armed. Initialise departCount_ to 0 in reset().",
+      "failing_test": "TEST_CASE \"SpectralMorphEngine_ShrinkingStateFadesUpperPartials\" in dsp/tests/unit/systems/spectral_morph_engine_test.cpp: slots Metal and Glass, run 200 chunks, set both slots to Organ, then per chunk sum the squared output amplitudes over [0, getOutputCount()). Assert that no amplitude slot, read as 0 above the count, changes by more than kMaxAmpDeltaPerChunk in one chunk during the 2 s, and that the count is 9 after the fade. Second arm: one slot edit at position 1.",
+      "sources": []
+    },
+    {
+      "title": "Setting Entropy to 0 switches dead partials back on in one step, the fundamental included",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/processors/entropy_processor.h",
+      "line": "293-295",
+      "problem": "The exact-zero fast path returns before the lifecycle factor is applied. A partial that is dying, dead or coming back is therefore multiplied by its factor at Entropy 0.01 and not at all at Entropy 0. The comment calls this observable but bounded by 5 s; it bounds the duration, not the size of the step.",
+      "consequence": "Pulling Entropy down from the top of its range to 0, or loading a zero-entropy preset while notes ring, makes the missing partials jump in, smoothed only by the cloud's 2 ms. On a spectrum with a strong fundamental this is a thump. Raising Entropy again within the same 5 s drops them just as suddenly.",
+      "evidence": "`if (entropy_ == 0.0f) { return; }` precedes applyStages(), which holds `amplitudes[i] *= life_[i]`. Measured on Sine Stack at Entropy 1: 5.4 partials below half level on average (13 at most), the fundamental 11.9 % of the time. With the fundamental dead, its amplitude is 0.000 at Entropy 0.01 and 0.783 one 64-sample chunk after Entropy 0, which is 31 times kMaxAmpDeltaPerChunk (0.025).",
+      "suggested_fix": "entropy_processor.h, processChunk(): take the fast path only when no lifecycle is in flight. Let advanceLifecycles() count the partials whose phase_ is not Alive into a member lifecyclesInFlight_ (0 in clearDynamicState()) and test `entropy_ == 0.0f && lifecyclesInFlight_ == 0`. Otherwise run applyStages(): with all four weights at 0 it changes nothing but the life_ factor, so the running fades finish and the output is bit-identical to the input again within 5 s.",
+      "failing_test": "TEST_CASE \"EntropyProcessor_ZeroEntropyFinishesLifecyclesWithoutStep\" in dsp/tests/unit/processors/entropy_processor_test.cpp: amplitudes all 1, Entropy 1, advance until getLifeAmplitudeFactor(0) is 0, call setEntropy(0). Assert that amplitude 0 changes by at most 0.01 per 64-sample chunk, reaches exactly 1 within 5 s, and that from then on the arrays pass through bit-identical.",
+      "sources": []
+    },
+    {
+      "title": "Morph Bloom reaches only 60 % of its range because the 0.6 factor is applied twice",
+      "severity": "medium",
+      "file": "plugins/seraphis/src/parameters/morph_params.h",
+      "line": "59-60",
+      "problem": "The parameter runs from 0 to kMaxBloomFraction (0.6), but SpectralMorphEngine::setBloom() expects 0 to 1 and multiplies by kMaxBloomFraction itself. Full knob gives 0.6 * 0.6 = 0.36.",
+      "consequence": "At the knob's maximum the first partial completes its change at 64 % of the segment instead of the designed 40 %, so the ordering of the partials stays weak, and the display shows 0.60 for a value the engine treats as 60 %.",
+      "evidence": "morph_params.h `kMorphBloomMax = static_cast<double>(SpectralMorphEngine::kMaxBloomFraction)`; spectral_morph_engine.h `bloom_ = std::clamp(bloom, 0.0f, 1.0f)` and line 636 `e = 1.0f - bloom_ * kMaxBloomFraction * lead`.",
+      "suggested_fix": "morph_params.h: set kMorphBloomMax = 1.0 and show the value in percent in formatMorphParam(). The state stores the plain value, so saved projects and presets keep their sound and the knob appears at 60 % of its travel for a stored 0.6. Recorded automation of ID 401 becomes stronger; mention it in the changelog. Update the parameter tables in the tests that pin 0.6.",
+      "failing_test": "TEST_CASE \"Seraphis_MorphBloomReachesEngineFullScale\" in plugins/seraphis/tests/integration/param_reach_test.cpp: set kMorphBloomId to 1.0, process a block and assert getVoice(0).morph().getBloom() == 1.0f (0.6 today).",
+      "sources": []
+    },
+    {
+      "title": "Morph Sync only sets a speed limit: Spline waypoints stay in free seconds, and the short note values are all the same",
+      "severity": "medium",
+      "file": "plugins/seraphis/src/processor/processor.cpp",
+      "line": "3843-3845",
+      "problem": "The synced value is written to the travel rate, which is only the maximum slew. In Spline mode the movement comes from Waypoint Interval, which ignores the tempo. In External mode the morph glides once to Position and stops. The rate is also limited to 1 journey per second.",
+      "consequence": "With Sync on and '1 Bar' selected nothing repeats or turns on the bar. At 120 BPM 1/16, 1/8, 1/4 and 1/2 all give the same one-second journey, although the menu shows four different values.",
+      "evidence": "`rate = clamp(tempoBPM / (60.0 * beats), kMinTravelRate, kMaxTravelRate)` with kMaxTravelRate = 1.0: at 120 BPM the beats 0.25, 0.5, 1 and 2 give 8, 4, 2 and 1, all limited to 1. buildVoiceParams() takes morphWaypointSeconds from waypointSeconds alone.",
+      "suggested_fix": "processor.cpp, updateSyncedTravelRate() and buildVoiceParams(): while sync is on with a valid tempo, also derive morphWaypointSeconds = 60 * beats / tempoBPM, so that a Spline journey reaches a new waypoint once per chosen value (SplineTrajectory limits it to 0.5-30 s), and bump voiceParamGeneration_ when it changes. Values shorter than the 0.5 s and 1 s limits cannot be honoured: either remove 1/16 and 1/8 from the meaning of the menu by showing the effective value, or extend the list at the long end. Dropdown indexes are saved, so entries must not be reordered. Ask the user which is wanted.",
+      "failing_test": "TEST_CASE \"Seraphis_MorphSync_SetsSplineWaypoints\" in plugins/seraphis/tests/unit/morph_sync_test.cpp: Spline mode, sync on, '1 Bar', 120 BPM, 4/4. Assert getVoice(0).morph().getWaypointInterval() is 2.0 s with Waypoint Interval set to 7 s, 4.0 s at 60 BPM, and 7 s again with sync off.",
+      "sources": []
+    },
+    {
+      "title": "Two thirds of the Position knob are dead at the default of two states",
+      "severity": "low",
+      "file": "plugins/seraphis/src/parameters/morph_params.h",
+      "line": "62-63",
+      "problem": "Position always spans 0 to 3, while the engine limits it to state count minus 1.",
+      "consequence": "With two states everything above 1.00 sounds the same, yet the display goes on to 3.00.",
+      "evidence": "kMorphPositionMax = kMaxStates - 1 = 3; setTargetPosition() clamps to numStates_ - 1 = 1.",
+      "suggested_fix": "Show the limited position in formatMorphParam(), or dim the unused part of the knob in the editor.",
+      "failing_test": "",
+      "sources": []
+    },
+    {
+      "title": "Shimmer gets much quieter than the other spectra on high notes",
+      "severity": "low",
+      "file": "dsp/include/krate/dsp/systems/harmonic_cloud.h",
+      "line": "1834-1844",
+      "problem": "The level normaliser counts partials that lie above the band limit and are silent.",
+      "consequence": "A morph into Shimmer above C6 loses level as well as changing colour.",
+      "evidence": "Measured cloud level at 48 kHz: Shimmer -6.0 dB at C1, -9.1 dB at C6, -12.4 dB at C7; Sine Stack -6.0, -6.2 and -6.5 dB.",
+      "suggested_fix": "currentNormGainTarget(): weight each amplitude with its anti-alias gain, with the 12 dB boost this needs limited by kMaxNormGain.",
+      "failing_test": "",
+      "sources": []
+    }
+  ],
+  "covered": [
+    "dsp/include/krate/dsp/processors/spectral_state.h",
+    "dsp/include/krate/dsp/processors/spectral_state.cpp",
+    "dsp/include/krate/dsp/systems/spectral_morph_engine.h",
+    "dsp/include/krate/dsp/processors/entropy_processor.h",
+    "dsp/include/krate/dsp/systems/seraphis_voice.h",
+    "dsp/include/krate/dsp/systems/seraphis_engine.h",
+    "dsp/include/krate/dsp/systems/seraphis_macro_matrix.h",
+    "dsp/include/krate/dsp/systems/harmonic_cloud.h",
+    "plugins/seraphis/src/processor/processor.cpp",
+    "plugins/seraphis/src/parameters/morph_params.h",
+    "plugins/seraphis/src/parameters/dropdown_mappings.h",
+    "tools/seraphis_preset_defs.h"
+  ],
+  "not_checked": [
+    "How audible each entropy stage is to a listener: only the stage weights and lifecycle numbers were checked, no listening test or literature on detuning thresholds",
+    "Whether the formant-like spectra (Choir, Vowel, Breath) sound like their names: only tuning, level and partial counts were checked",
+    "The amplitude laws of the factory spectra apart from Bell, in the .cpp file",
+    "The large headers and processor.cpp were read only in the parts that touch the morph, the entropy and the slots"
+  ]
+}

@@ -1,0 +1,49 @@
+case,setup,metric,value,bad_bar,verdict
+A5_entropy,SineStack entropy 0.00 step 0,K level dB,-19.185,0,ok
+A5_entropy,SineStack entropy 0.00 step 0,centroid Hz,258.01,0,ok
+A5_entropy,SineStack entropy 0.00 step 0,level range of one-second windows dB,0.012943,0,ok
+A5_entropy,SineStack entropy 0.00 step 0,fundamental against note cents,1.2923e-05,0,ok
+A5_entropy,SineStack entropy 0.25 step 1,K level dB,-19.151,0,ok
+A5_entropy,SineStack entropy 0.25 step 1,centroid Hz,290.39,0,ok
+A5_entropy,SineStack entropy 0.25 step 1,level range of one-second windows dB,0.19502,0,ok
+A5_entropy,SineStack entropy 0.25 step 1,fundamental against note cents,1.3605e-05,0,ok
+A5_entropy,SineStack entropy 0.50 step 2,K level dB,-19.187,0,ok
+A5_entropy,SineStack entropy 0.50 step 2,centroid Hz,260.49,0,ok
+A5_entropy,SineStack entropy 0.50 step 2,level range of one-second windows dB,0.19938,0,ok
+A5_entropy,SineStack entropy 0.50 step 2,fundamental against note cents,-1.0078,0,ok
+A5_entropy,SineStack entropy 0.75 step 3,K level dB,-19.207,0,ok
+A5_entropy,SineStack entropy 0.75 step 3,centroid Hz,303.38,0,ok
+A5_entropy,SineStack entropy 0.75 step 3,level range of one-second windows dB,0.23185,0,ok
+A5_entropy,SineStack entropy 0.75 step 3,fundamental against note cents,-3.6909,0,ok
+A5_entropy,SineStack entropy 1.00 step 4,K level dB,-19.166,0,ok
+A5_entropy,SineStack entropy 1.00 step 4,centroid Hz,264.65,0,ok
+A5_entropy,SineStack entropy 1.00 step 4,level range of one-second windows dB,0.10607,0,ok
+A5_entropy,SineStack entropy 1.00 step 4,fundamental against note cents,-6.0486,0,ok
+A5_entropy,SineStack entropy 0.00 step 5,K level dB,-19.187,0,ok
+A5_entropy,SineStack entropy 0.00 step 5,centroid Hz,258.02,0,ok
+A5_entropy,SineStack entropy 0.00 step 5,level range of one-second windows dB,0.016339,0,ok
+A5_entropy,SineStack entropy 0.00 step 5,fundamental against note cents,1.3568e-05,0,ok
+A5_entropy,SineStack entropy back to 0,level against the start dB,-0.0015529,1,ok
+A5_entropy,SineStack entropy back to 0,centroid against the start %,0.0028007,5,ok
+A5_entropy,SineStack entropy 0..1,K level spread dB,0.055466,6,ok
+A5_entropy,Bell entropy 0.00 step 0,K level dB,-19.267,0,ok
+A5_entropy,Bell entropy 0.00 step 0,centroid Hz,206.66,0,ok
+A5_entropy,Bell entropy 0.00 step 0,level range of one-second windows dB,0.010898,0,ok
+A5_entropy,Bell entropy 0.25 step 1,K level dB,-19.229,0,ok
+A5_entropy,Bell entropy 0.25 step 1,centroid Hz,242.17,0,ok
+A5_entropy,Bell entropy 0.25 step 1,level range of one-second windows dB,0.16574,0,ok
+A5_entropy,Bell entropy 0.50 step 2,K level dB,-19.267,0,ok
+A5_entropy,Bell entropy 0.50 step 2,centroid Hz,209.97,0,ok
+A5_entropy,Bell entropy 0.50 step 2,level range of one-second windows dB,0.14232,0,ok
+A5_entropy,Bell entropy 0.75 step 3,K level dB,-19.285,0,ok
+A5_entropy,Bell entropy 0.75 step 3,centroid Hz,234.13,0,ok
+A5_entropy,Bell entropy 0.75 step 3,level range of one-second windows dB,0.16799,0,ok
+A5_entropy,Bell entropy 1.00 step 4,K level dB,-19.25,0,ok
+A5_entropy,Bell entropy 1.00 step 4,centroid Hz,209.55,0,ok
+A5_entropy,Bell entropy 1.00 step 4,level range of one-second windows dB,0.11566,0,ok
+A5_entropy,Bell entropy 0.00 step 5,K level dB,-19.269,0,ok
+A5_entropy,Bell entropy 0.00 step 5,centroid Hz,206.66,0,ok
+A5_entropy,Bell entropy 0.00 step 5,level range of one-second windows dB,0.012565,0,ok
+A5_entropy,Bell entropy back to 0,level against the start dB,-0.0017291,1,ok
+A5_entropy,Bell entropy back to 0,centroid against the start %,-0.00012846,5,ok
+A5_entropy,Bell entropy 0..1,K level spread dB,0.055827,6,ok

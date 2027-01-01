@@ -1,0 +1,76 @@
+{
+  "findings": [
+    {
+      "title": "Reverb Density between two stages turns the input diffuser into a comb filter: the default 0.70 loses 6.5 dB and has 14 dB notches",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/processors/diffusion_network.h",
+      "line": "616-653",
+      "problem": "Density maps to 0..8 Schroeder allpass stages and the last, partly enabled stage is a linear blend of dry and allpass output. A Schroeder allpass is flat only alone or in series; dry + allpass is not allpass. The allpass starts with -0.618 times the input, which cancels most of the dry part, and the rest is a comb whose notches repeat at 1/D of that stage. AetherReverb snaps the blend on every control chunk, so the blend is a permanent setting here and not a short crossfade.",
+      "consequence": "At the shipped default (Density 0.70 = 5.6 stages) everything that enters the reverb is filtered by a 0 to -14 dB comb and is 6.5 dB quieter than at 0.625 or 0.75. Turning Density from 0 to 1 pumps the wet level down by 7.3 dB and back eight times; only the multiples of 1/8 are flat. Partials that fall in a notch nearly vanish from the tail.",
+      "evidence": "Code: `enable = numActiveStages - stageThreshold;  // Crossfade` and in AllpassStage::processBlend `buf[i] = sample + enable * (output - sample);`; aether_reverb.h updateDiffuser(): `diffuser_.setDensity(...); diffuser_.snapSmoothers();`. Measured at 48 kHz, DiffusionNetwork magnitude 100 Hz to 5 kHz: density 0.625 / 0.75 / 1.0 -> 0.0 dB flat; density 0.70 and 0.80 -> min -14.0, mean -9.1, standard deviation 4.5 dB. Full AetherReverb, white noise in, mix 1, all motion off, left wet RMS: density 0.625 -26.5, 0.6563 -30.6, 0.6875 -33.7, 0.70 -33.0, 0.75 -26.5, 0.8125 -33.7, 1.0 -26.5 dBFS.",
+      "suggested_fix": "diffusion_network.h: keep the partly enabled stage an allpass by scaling its DELAY instead of blending (an allpass whose delay goes to 0 becomes the identity). Add `void setAllpassPartialStage(bool)` (member allpassPartialStage_, default false, so Iterum, ContinuousBody and the other users keep their sound). When true: in processStatic() use makeTap(delaySamplesL * enable) and makeTap(delaySamplesR * enable) and call processBlend(..., 1.0f); in the per-sample loop of process() pass delaySamplesL * stageEnable and delaySamplesR * stageEnable and take outL / outR without the blend. Keep the `enable < 0.001f` skip. aether_reverb.h: add PrepareConfig::allpassDensity = false and call diffuser_.setAllpassPartialStage(config.allpassDensity) after diffuser_.prepare(). seraphis_engine_config.h, makeSeraphisReverbConfig(): cfg.allpassDensity = true. Tried on a patched copy: wet RMS -26.4 to -26.5 dBFS at every density and the diffuser is flat to 0.0 dB. While Density moves, the delay of that stage now glides; a fast 0.6 to 0.8 sweep (20 ms smoothing) in 64-sample steps gave -28 dB off-tone energy against -37 dB before, so in the new mode also interpolate that stage's delay per sample across the chunk. The wet level of every preset with a density that is not a multiple of 1/8 rises by up to 7 dB: refresh the reference fingerprints and re-check preset mix levels.",
+      "failing_test": "TEST_CASE(\"AetherReverb_DensityDoesNotChangeWetLevel\", \"[effects][aether]\") in dsp/tests/unit/effects/aether_reverb_test.cpp: prepare with allpassDensity = true, mix 1, mod depth, size breath and tide 0, decay 4, feed seeded white noise for 8 s, take the wet RMS of the last 4 s for density 0.625, 0.6563, 0.6875, 0.70, 0.75 and 1.0, and require max - min < 1.0 dB (today 7.2 dB). Second section: impulse response of a DiffusionNetwork with setAllpassPartialStage(true) at density 70 %, size 50 %: |H| between 100 Hz and 5 kHz stays within +/-0.5 dB (today -14 dB).",
+      "sources": [
+        "S. J. Schlecht, Allpass Feedback Delay Networks, IEEE Trans. Signal Processing, 2021 (arXiv 2007.07337v2), section VI-A (SISO - Series Schroeder Allpass), eq. 78: the series connection of Schroeder allpasses is allpass for every choice of the delays; a parallel dry path is not part of that structure. Full text opened, this section read.",
+        "L. Dahl and J.-M. Jot, A Reverberator Based on Absorbent All-Pass Filters, DAFX-00, 2000, section 2.1: a unitary network, the multi-channel equivalent of an allpass filter, returns the energy of its input; the blended stage does not. Full text opened, read in part."
+      ]
+    },
+    {
+      "title": "Too few modes for the decay times on offer: released and frozen low notes settle on the nearest reverb mode, tens of cents out of tune",
+      "severity": "medium",
+      "file": "plugins/seraphis/src/engine/seraphis_engine_config.h",
+      "line": "72",
+      "problem": "Seraphis builds the network with 8 lines: 20,428 samples in total at the default size, 0.43 modes per Hz, and 0.11 at Size 0. Schroeder's rule asks for 0.15 x T60 modes per Hz: 0.6 for the default 4 s, 1.5 for 10 s, 9 for 60 s. Once the input stops, a feedback delay network can ring only at its own modes, on average 2.3 Hz apart here (9.4 Hz at Size 0), and Freeze holds them for ever.",
+      "consequence": "The tail of a bass or low-mid note drifts to the nearest strong mode, and Freeze keeps the wrong pitch. It is not masked by the known Size Breath pitch movement and remains after that is repaired. High notes are hardly affected.",
+      "evidence": "Code: `cfg.numChannels              = 8;`. Measured at 48 kHz, breath, tide and mod depth 0, sine notes C2 to C4 (25 semitones), strongest peak of a 2.7 s window from 0.5 s after the end: Freeze at Size 0.5: median 12, 80th percentile 37, max 160 cents off (C2 reads 63.2 instead of 65.4 Hz, -60 cents, unchanged for 48 s); Freeze at Size 0.25: median 35, 80th percentile 122 cents; 4 s tail at Size 0.5: median 10, 80th percentile 28, max 111 cents; at Size 0.25: median 20, 80th percentile 53, max 181 cents.",
+      "suggested_fix": "seraphis_engine_config.h, makeSeraphisReverbConfig(): cfg.numChannels = 16 (already supported, 0.84 modes per Hz at the default size). Measured gain: 4 s tail at Size 0.5 max 111 -> 30 cents, 80th percentile 28 -> 20; Freeze at Size 0.25 median 35 -> 23 cents. Cost in this container: 1.3 % -> 2.1 % of real time. 16 lines do not make Freeze exact: that needs a hold that does not depend on the modes, for example a captured wet loop of 2 s or more with equal-power crossfades, or a phase-vocoder freeze. That is a product decision. The sound of all presets changes: refresh the fingerprints.",
+      "failing_test": "TEST_CASE(\"Seraphis_ReverbTailKeepsPitch\") in plugins/seraphis/tests/unit/: AetherReverb prepared with makeSeraphisReverbConfig, mix 1, breath, tide and mod depth 0, size 0.5, decay 4; for MIDI notes 36 to 60 play a 4 s sine with a 50 ms fade-out, take the strongest FFT peak of L + R from 0.5 s to 3.2 s after the end, require every note within 50 cents (today 111).",
+      "sources": [
+        "J. O. Smith, Physical Audio Signal Processing, 2010, online section 'Mode Density Requirement': M >= 0.15 * t60 * fs. He cites Schroeder and Logan 1961 for it; I did not open that paper.",
+        "S. J. Schlecht and E. A. P. Habets, Modal Decomposition of Feedback Delay Networks, IEEE Trans. Signal Processing, 2019 (arXiv 1901.08865), section IV-B: the spread of residue magnitudes makes the audible modal density considerably lower than the theoretical one."
+      ]
+    },
+    {
+      "title": "Spectral Diffusion adds a noise band around every partial, because all phases are redrawn for each 23 ms frame",
+      "severity": "low",
+      "file": "dsp/include/krate/dsp/effects/aether_reverb.h",
+      "line": "4386-4391",
+      "problem": "New independent phases every 5.8 ms leave the frame magnitudes alone but not the spectrum of the overlapped output.",
+      "consequence": "A steady 110 Hz tone gets noise at -13 dB at amount 0.25 and -6 dB at 0.5, and at 1.0 it is only noise about 39 Hz (RMS) wide, so low notes lose their pitch.",
+      "evidence": "Code: `spec.setPhase(b, spec.getPhase(b) + (amount * rng.nextFloat() * kPi));`; measured energy more than 2 Hz from the tone: -70.6, -13.1, -6.1, -0.2 dB at amount 0, 0.25, 0.5, 1.",
+      "suggested_fix": "Let each bin's phase offset wander slowly (a one-pole filtered random value with a time constant of 0.3 to 1 s) instead of redrawing it, and measure the make-up table again; the redraw is a documented choice, so ask first.",
+      "failing_test": ""
+    },
+    {
+      "title": "At small sizes the top octave decays 2 to 4 times faster than the Decay setting even with Damping at 0",
+      "severity": "low",
+      "file": "dsp/include/krate/dsp/effects/aether_reverb.h",
+      "line": "4334-4347",
+      "problem": "The cubic Hermite read inside each loop loses on average 0.12 dB at 8 kHz and 0.54 dB at 12 kHz per pass, and the gain per line does not count it.",
+      "consequence": "Long, bright, small spaces go dull sooner than the knobs say.",
+      "evidence": "Code: `return Interpolation::cubicHermiteInterpolate(ym1, y0, y1, y2, frac);`; measured with Decay 10 s, Damping 0, Size 0.07: T60 9.5 s at 1 kHz, 5.3 s at 8 kHz, 2.5 s at 12 kHz.",
+      "suggested_fix": "Use a longer interpolator (6 or 8 point) for the in-loop read, or accept it and say so in the comment.",
+      "failing_test": "",
+      "sources": [
+        "J. O. Smith, Physical Audio Signal Processing, 2010, online section 'Delay-Line Damping Filter Design', eq. 3.9: the total loss per pass of line i should be 60 * M_i * T / t60 dB at every frequency."
+      ]
+    }
+  ],
+  "covered": [
+    "dsp/include/krate/dsp/effects/aether_reverb.h",
+    "dsp/include/krate/dsp/processors/diffusion_network.h",
+    "dsp/include/krate/dsp/core/rate_reference.h",
+    "dsp/include/krate/dsp/core/interpolation.h",
+    "plugins/seraphis/src/engine/seraphis_engine_config.h",
+    "plugins/seraphis/src/parameters/aether_params.h"
+  ],
+  "not_checked": [
+    "Already reported in aether.json with measurements and not repeated here: the in-loop DC blocker shortens the low-frequency decay, Size Breath detunes the tail, delay lengths move in 64-sample steps, leaving Freeze sweeps the read pointers, the shimmer is nearly inaudible above 200 Hz",
+    "Checked in the code, no defect found: the three matrices are orthogonal with determinant -1 and the path between them is a rotation, so the loop stays lossless while it moves; the cubic read never has a gain above 1; per-line gains follow Jot and include the injection; echo density reaches 0.9 of Gaussian within 20 to 100 ms",
+    "Loop stability of the shimmer with the granular shifter was not measured again (aether.json: no growth in 90 s renders); pitch_shift_processor.cpp was not read",
+    "The Schur reduction in aether_reverb.h (lines 1035 to 1400) was read only in part; the gain derivation of the harmonic bloom (header item 5f) was read but not recalculated",
+    "Schlecht and Habets 1606.07729 and 1912.08888 and Dal Santo and others 2402.11216 were downloaded but not read: orthogonal matrices need no further proof, and no defect depends on scattering or colour optimisation",
+    "Schroeder and Logan 1961 (mode density rule) was not opened, only its account by J. O. Smith",
+    "Sizes and decays were measured at 48 kHz only"
+  ]
+}

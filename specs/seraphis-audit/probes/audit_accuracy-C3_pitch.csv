@@ -1,0 +1,84 @@
+case,setup,metric,value,bad_bar,verdict
+C3_pitch,grain 1 s density 4 position 1 s,time to within 6 dB of the final level s,1.25,0,ok
+C3_pitch,grain 1 s density 4 position 1 s, level 1.0,layer against the dry note dB,-7.1381,0,ok
+C3_pitch,grain 4 s density 4 position 1 s,time to within 6 dB of the final level s,2.05,0,ok
+C3_pitch,grain 4 s density 4 position 1 s, level 1.0,layer against the dry note dB,-7.2575,0,ok
+C3_pitch,grain 15 s density 4 position 1 s,time to within 6 dB of the final level s,5.85,0,ok
+C3_pitch,grain 15 s density 4 position 1 s, level 1.0,layer against the dry note dB,-7.2635,0,ok
+C3_pitch,sine 440, -12 semitones, irregular grains,transposition error cents (centre of gravity, 4 windows),0.049666,5,ok
+C3_pitch,sine 440, -12 semitones, irregular grains strongest at 241 Hz,strongest bin more than 20 Hz away dB,-68.933,0,ok
+C3_pitch,sine 440, -5 semitones, irregular grains,transposition error cents (centre of gravity, 4 windows),-0.24024,5,ok
+C3_pitch,sine 440, -5 semitones, irregular grains strongest at 351 Hz,strongest bin more than 20 Hz away dB,-69.042,0,ok
+C3_pitch,sine 440, +1 semitones, irregular grains,transposition error cents (centre of gravity, 4 windows),0.12224,5,ok
+C3_pitch,sine 440, +1 semitones, irregular grains strongest at 445 Hz,strongest bin more than 20 Hz away dB,-68.337,0,ok
+C3_pitch,sine 440, +7 semitones, irregular grains,transposition error cents (centre of gravity, 4 windows),-0.080037,5,ok
+C3_pitch,sine 440, +7 semitones, irregular grains strongest at 636 Hz,strongest bin more than 20 Hz away dB,-68.957,0,ok
+C3_pitch,sine 440, +12 semitones, irregular grains,transposition error cents (centre of gravity, 4 windows),-0.15873,5,ok
+C3_pitch,sine 440, +12 semitones, irregular grains strongest at 901 Hz,strongest bin more than 20 Hz away dB,-68.791,0,ok
+C3_pitch,sine 440, +0 semitones, blur 0,peak against the set pitch cents (regular grains: a multiple of 4 Hz; blur: a noise band),-0.00021296,0,ok
+C3_pitch,sine 440, +0 semitones, blur 0,centre of gravity against the set pitch cents (no bar: as above),-5.2667e-05,0,ok
+C3_pitch,sine 440, +0 semitones, blur 0 at -8.05 Hz from the tone,strongest component outside 2.5 Hz dB,-82.283,0,ok
+C3_pitch,sine 440, +0 semitones, blur 0,sidebands at the grain rate +-4 Hz dB,-80.051,0,ok
+C3_pitch,sine 440, +0 semitones, blur 0,sidebands at +-93.75 Hz (frame rate) dB,-94.063,0,ok
+C3_pitch,sine 440, +0 semitones, blur 0,sidebands at +-46.88 Hz (frame rate) dB,-121.15,0,ok
+C3_pitch,sine 440, +0 semitones, blur 0,sidebands at +-187.50 Hz (frame rate) dB,-103.74,0,ok
+C3_pitch,sine 440, +0 semitones, blur 1,peak against the set pitch cents (regular grains: a multiple of 4 Hz; blur: a noise band),28.917,0,ok
+C3_pitch,sine 440, +0 semitones, blur 1,centre of gravity against the set pitch cents (no bar: as above),3.3154,0,ok
+C3_pitch,sine 440, +0 semitones, blur 1 at +7.51 Hz from the tone,strongest component outside 2.5 Hz dB,-2.4064,0,ok
+C3_pitch,sine 440, +0 semitones, blur 1,sidebands at the grain rate +-4 Hz dB,-5.4315,0,ok
+C3_pitch,sine 440, +0 semitones, blur 1,sidebands at +-93.75 Hz (frame rate) dB,-14.896,0,ok
+C3_pitch,sine 440, +0 semitones, blur 1,sidebands at +-46.88 Hz (frame rate) dB,-6.015,0,ok
+C3_pitch,sine 440, +0 semitones, blur 1,sidebands at +-187.50 Hz (frame rate) dB,-42.209,0,ok
+C3_pitch,sine 440, -12 semitones, blur 0,peak against the set pitch cents (regular grains: a multiple of 4 Hz; blur: a noise band),0.00021087,0,ok
+C3_pitch,sine 440, -12 semitones, blur 0,centre of gravity against the set pitch cents (no bar: as above),-0.00010527,0,ok
+C3_pitch,sine 440, -12 semitones, blur 0 at +23560.09 Hz from the tone,strongest component outside 2.5 Hz dB,-74.068,0,ok
+C3_pitch,sine 440, -12 semitones, blur 0,sidebands at the grain rate +-4 Hz dB,-80.258,0,ok
+C3_pitch,sine 440, -12 semitones, blur 0,sidebands at +-93.75 Hz (frame rate) dB,-94.604,0,ok
+C3_pitch,sine 440, -12 semitones, blur 0,sidebands at +-46.88 Hz (frame rate) dB,-111.07,0,ok
+C3_pitch,sine 440, -12 semitones, blur 0,sidebands at +-187.50 Hz (frame rate) dB,-103.51,0,ok
+C3_pitch,sine 440, -12 semitones, blur 1,peak against the set pitch cents (regular grains: a multiple of 4 Hz; blur: a noise band),42.169,0,ok
+C3_pitch,sine 440, -12 semitones, blur 1,centre of gravity against the set pitch cents (no bar: as above),-0.53139,0,ok
+C3_pitch,sine 440, -12 semitones, blur 1 at +5.40 Hz from the tone,strongest component outside 2.5 Hz dB,-3.4874,0,ok
+C3_pitch,sine 440, -12 semitones, blur 1,sidebands at the grain rate +-4 Hz dB,-5.1653,0,ok
+C3_pitch,sine 440, -12 semitones, blur 1,sidebands at +-93.75 Hz (frame rate) dB,-16.567,0,ok
+C3_pitch,sine 440, -12 semitones, blur 1,sidebands at +-46.88 Hz (frame rate) dB,-3.6554,0,ok
+C3_pitch,sine 440, -12 semitones, blur 1,sidebands at +-187.50 Hz (frame rate) dB,-35.8,0,ok
+C3_pitch,sine 440, +7 semitones, blur 0,peak against the set pitch cents (regular grains: a multiple of 4 Hz; blur: a noise band),1.9553,0,ok
+C3_pitch,sine 440, +7 semitones, blur 0,centre of gravity against the set pitch cents (no bar: as above),1.9514,0,ok
+C3_pitch,sine 440, +7 semitones, blur 0 at +10400.68 Hz from the tone,strongest component outside 2.5 Hz dB,-32.68,0,ok
+C3_pitch,sine 440, +7 semitones, blur 0,sidebands at the grain rate +-4 Hz dB,-62.495,0,ok
+C3_pitch,sine 440, +7 semitones, blur 0,sidebands at +-93.75 Hz (frame rate) dB,-95.781,0,ok
+C3_pitch,sine 440, +7 semitones, blur 0,sidebands at +-46.88 Hz (frame rate) dB,-65.817,0,ok
+C3_pitch,sine 440, +7 semitones, blur 0,sidebands at +-187.50 Hz (frame rate) dB,-91.413,0,ok
+C3_pitch,sine 440, +7 semitones, blur 1,peak against the set pitch cents (regular grains: a multiple of 4 Hz; blur: a noise band),30.88,0,ok
+C3_pitch,sine 440, +7 semitones, blur 1,centre of gravity against the set pitch cents (no bar: as above),2.0082,0,ok
+C3_pitch,sine 440, +7 semitones, blur 1 at +11.83 Hz from the tone,strongest component outside 2.5 Hz dB,-4.0111,0,ok
+C3_pitch,sine 440, +7 semitones, blur 1,sidebands at the grain rate +-4 Hz dB,-8.04,0,ok
+C3_pitch,sine 440, +7 semitones, blur 1,sidebands at +-93.75 Hz (frame rate) dB,-14.326,0,ok
+C3_pitch,sine 440, +7 semitones, blur 1,sidebands at +-46.88 Hz (frame rate) dB,-7.4308,0,ok
+C3_pitch,sine 440, +7 semitones, blur 1,sidebands at +-187.50 Hz (frame rate) dB,-53.816,0,ok
+C3_pitch,sine 440, +12 semitones, blur 0,peak against the set pitch cents (regular grains: a multiple of 4 Hz; blur: a noise band),-0.00018576,0,ok
+C3_pitch,sine 440, +12 semitones, blur 0,centre of gravity against the set pitch cents (no bar: as above),-2.6341e-05,0,ok
+C3_pitch,sine 440, +12 semitones, blur 0 at -8.05 Hz from the tone,strongest component outside 2.5 Hz dB,-82.317,0,ok
+C3_pitch,sine 440, +12 semitones, blur 0,sidebands at the grain rate +-4 Hz dB,-80.071,0,ok
+C3_pitch,sine 440, +12 semitones, blur 0,sidebands at +-93.75 Hz (frame rate) dB,-94.199,0,ok
+C3_pitch,sine 440, +12 semitones, blur 0,sidebands at +-46.88 Hz (frame rate) dB,-121.18,0,ok
+C3_pitch,sine 440, +12 semitones, blur 0,sidebands at +-187.50 Hz (frame rate) dB,-103.94,0,ok
+C3_pitch,sine 440, +12 semitones, blur 1,peak against the set pitch cents (regular grains: a multiple of 4 Hz; blur: a noise band),17.922,0,ok
+C3_pitch,sine 440, +12 semitones, blur 1,centre of gravity against the set pitch cents (no bar: as above),0.9489,0,ok
+C3_pitch,sine 440, +12 semitones, blur 1 at +8.98 Hz from the tone,strongest component outside 2.5 Hz dB,-2.3081,0,ok
+C3_pitch,sine 440, +12 semitones, blur 1,sidebands at the grain rate +-4 Hz dB,-4.4836,0,ok
+C3_pitch,sine 440, +12 semitones, blur 1,sidebands at +-93.75 Hz (frame rate) dB,-16.354,0,ok
+C3_pitch,sine 440, +12 semitones, blur 1,sidebands at +-46.88 Hz (frame rate) dB,-3.9844,0,ok
+C3_pitch,sine 440, +12 semitones, blur 1,sidebands at +-187.50 Hz (frame rate) dB,-42.15,0,ok
+C3_pitch,note 48 blur 0.00,K level dB,-26.49,0,ok
+C3_pitch,note 48 blur 0.00,centroid Hz,292.02,0,ok
+C3_pitch,note 48 blur 0.25,K level dB,-27.159,0,ok
+C3_pitch,note 48 blur 0.25,centroid Hz,292.82,0,ok
+C3_pitch,note 48 blur 0.50,K level dB,-29.075,0,ok
+C3_pitch,note 48 blur 0.50,centroid Hz,295.62,0,ok
+C3_pitch,note 48 blur 0.75,K level dB,-31.537,0,ok
+C3_pitch,note 48 blur 0.75,centroid Hz,298.39,0,ok
+C3_pitch,note 48 blur 1.00,K level dB,-32.608,0,ok
+C3_pitch,note 48 blur 1.00,centroid Hz,294.89,0,ok
+C3_pitch,blur 0..1,K level spread dB,6.1182,6,bad

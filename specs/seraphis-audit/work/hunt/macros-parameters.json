@@ -1,0 +1,86 @@
+{
+  "findings": [
+    {
+      "title": "Morph Position (and Bloom's morph row) takes 10 minutes per slot at the default Travel Rate",
+      "severity": "high",
+      "file": "plugins/seraphis/src/parameters/morph_params.h",
+      "line": "76",
+      "problem": "Travel Rate defaults to kMinTravelRate = 1/600 journeys/s, and SpectralMorphEngine::advanceTravel slews position_ toward the target by at most travelRate*(numStates-1)*dt, also in External mode. position_ starts at 0 after reset() and has no snap path.",
+      "consequence": "With the default 2 states, Position 1.0 is reached after 600 s, so the Morph Position knob and Bloom's MorphTargetPosition row are practically inert by default. Factory preset 'Glass Carillon' ('Parked on the glass state', position 1.0, no travel rate) starts on the other state (Shimmer) and would need 10 minutes of rendering to reach Glass.",
+      "evidence": "morph_params.h:76 `kMorphTravelRateDefault = kMorphTravelRateMin;` spectral_morph_engine.h:101 `kMinTravelRate = 1.0f / 600.0f`, :728-732 `cap = travelRate_ * (numStates_ - 1) * dt; ... position_ += (delta > 0.0 ? cap : -cap);`, :257 `position_ = 0.0f;`. tools/seraphis_preset_defs.h:747 sets kMorphPositionId 1/3 (1.0) without kMorphTravelRateId.",
+      "suggested_fix": "dsp/include/krate/dsp/systems/spectral_morph_engine.h: add a bool snapPending_ set true in reset() and prepare(); in advanceTravel(), in TravelMode::External, if snapPending_ set position_ = targetPosition_ and clear it (clear it on the first advance in either mode). The voice applies the target before its first rendered chunk, so a fresh voice starts where the knob points. Also raise kMorphTravelRateDefault in plugins/seraphis/src/parameters/morph_params.h (e.g. 0.1 journeys/s) so a knob move during a held note is audible within seconds; update the CLAP/default expectations and regenerate factory presets. Check the Bloom-driven preset and 'Glass Carillon' afterwards.",
+      "failing_test": "TEST_CASE \"SpectralMorphEngine_FreshEngineStartsAtTargetPosition\" in dsp/tests/unit/systems/spectral_morph_engine_test.cpp: prepare at 48 kHz, set two states, default travel rate, setTargetPosition(1.0f), updateChunk(64) once; assert the reported position is 1.0 (today about 2e-6)."
+    },
+    {
+      "title": "Env Release is cut off by the 0.5 s Cloud Decay default",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/systems/seraphis_voice.h",
+      "line": "553-556",
+      "problem": "noteOff gates off both the cloud's own per-partial envelope and the voice MSE. The MSE multiplies the cloud output, and the cloud falls linearly to zero in Cloud Decay (default 0.5 s, plus offset spread), so the voice release (default 8 s, range 1 ms to 10 s) is multiplied by zero after that.",
+      "consequence": "At default Cloud Decay, turning Env Release from 0.5 s to 10 s changes almost nothing (only body, atmosphere and reverb tails remain), and Dissolve's EnvReleaseMs +2000 ms row is inaudible. Factory presets that set Env Release 4 to 5 s without Cloud Decay (seraphis_preset_defs.h:1148, 1222) do not get that release.",
+      "evidence": "seraphis_voice.h:554-555 `cloud_.noteOff(); mse_.gate(false);`, :1087-1093 `cloudL_[s] *= g` with g = velocity * mse; harmonic_cloud.h:1672-1673 `decaySec = decaySec_ + decayOffsetSec_[index]; envValue_ -= dt / decaySec;`; cloud_params.h kCloudDecayDefault = 0.5, life_mod_params.h kEnvReleaseMsDefault = 8000.",
+      "suggested_fix": "dsp/include/krate/dsp/systems/seraphis_voice.h: make the cloud's release at least as long as the voice release, without changing the Cloud Decay parameter's meaning for longer values: keep userDecaySec_ and releaseMs_ in the voice and forward cloud_.setDecayTimeSec(std::max(userDecaySec_, releaseMs_ * 0.001f)) from both setDecayTimeSec() and setEnvelopeReleaseMs() (the cloud clamps to [0.05, 60] s). Re-check preset renders and voice-retirement tests.",
+      "failing_test": "TEST_CASE \"SeraphisVoice_EnvReleaseAudibleAtDefaultCloudDecay\" in dsp/tests/unit/systems/seraphis_voice_test.cpp: two default voices with body bypassed and atmosphere level 0, release 500 ms vs 8000 ms, note on 10 s, note off, render 2 s; assert the RMS of seconds 1..2 after note-off is at least 20 dB higher for the 8000 ms voice (today both are about equal)."
+    },
+    {
+      "title": "Atmos Freeze button does nothing at the default Freeze Mix of 0",
+      "severity": "high",
+      "file": "plugins/seraphis/src/processor/processor.cpp",
+      "line": "2156-2200",
+      "problem": "Atmos Freeze only captures a spectrum into the freeze oscillators; the output is wet*(1-freezeMix) + frozen*freezeMix, and Atmos Freeze Mix defaults to 0. The header toggle gives no hint that a knob on a drawer page is also needed.",
+      "consequence": "Pressing 'Atmos Frz' on the init patch, or on any preset that does not set Freeze Mix, has no audible effect; grains keep playing live material.",
+      "evidence": "atmosphere_engine.h:2811-2814 `mix = freezeMixRamp_.process(); sampleL = sampleL * (1-mix) + freezeL_[i] * mix;`; atmosphere_params.h kAtmosFreezeMixDefault = 0.0; editor.uidesc:202 tooltip 'Suspend the atmosphere on its current material'. The delay's Spectral Freeze already has a floor for this case (processor.cpp updateEffectsBypassState, kFxFreezeMinReturnGain).",
+      "suggested_fix": "plugins/seraphis/src/processor/processor.cpp, buildVoiceParams(): set p.atmosFreezeMix to 0 when atmosParams_.freeze is off, and to the parameter value or 1.0 if the parameter is 0 when freeze is on (alternatively a floor such as 0.5). Because Route::ENG does not bump voiceParamGeneration_, increment voiceParamGeneration_ in pushGlobalParams() where the freeze change is pushed. This also fixes the muting described in the next finding.",
+      "failing_test": "TEST_CASE \"Seraphis_AtmosFreezeAudibleAtDefaultFreezeMix\" in plugins/seraphis/tests/integration/param_reach_test.cpp: render a held note twice with the same seed, Aether Mix 0, toggle kAtmosFreezeId to 1 after 3 s in the second run only; assert the two outputs differ over seconds 5..8 by more than -40 dB relative (today they are identical)."
+    },
+    {
+      "title": "Atmos Freeze Mix mutes the grain layer while Freeze is off",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/systems/atmosphere_engine.h",
+      "line": "2810-2815",
+      "problem": "The freeze crossfade runs whether or not anything is frozen; an unfrozen SpectralFreezeOscillator outputs zeros, so Freeze Mix m just scales the grains by 1-m.",
+      "consequence": "Raising 'Atmos Freeze Mix' without the Freeze toggle turns the atmosphere down, and silences it completely at 100 %.",
+      "evidence": "atmosphere_engine.h:2812-2814 `wetGain = 1.0f - mix; sampleL = sampleL * wetGain + freezeL_[i] * mix;`; SpectralFreezeOscillator::processBlock: `if (!frozen_) { std::fill_n(output, numSamples, 0.0f); return; }`.",
+      "suggested_fix": "plugins/seraphis/src/processor/processor.cpp, buildVoiceParams(): pass atmosFreezeMix = 0 while kAtmosFreezeId is off and bump voiceParamGeneration_ when the freeze flag changes in pushGlobalParams() (or gate the ramp target on the frozen state inside AtmosphereEngine).",
+      "failing_test": "TEST_CASE \"Seraphis_FreezeMixWithoutFreezeLeavesAtmosphere\" in plugins/seraphis/tests/integration/param_reach_test.cpp: render with Freeze off at Freeze Mix 0 and 1.0, same seed; assert the outputs are equal within 1e-6."
+    },
+    {
+      "title": "Atmos Position above about 5.5 s does nothing (knob shows 0 to 30 s)",
+      "severity": "medium",
+      "file": "plugins/seraphis/src/engine/seraphis_engine_config.h",
+      "line": "52",
+      "problem": "The parameter range is 0..kMaxPositionSeconds = 30 s but the capture ring is configured for 4 s (rounded up to about 5.5 to 5.9 s), and every grain's birth age is clamped to the ring.",
+      "consequence": "Roughly the upper 80 % of the Position knob sounds identical while the display keeps counting to 30 s; factory preset value 8 s (seraphis_preset_defs.h:1245) is not applied.",
+      "evidence": "seraphis_engine_config.h:52 `cfg.voice.captureSeconds = 4.0f;`; atmosphere_engine.h:318 `kMaxPositionSeconds = 30.0f`, :1890 `birthAge = std::clamp(birthAge, ageLo, ageHi);` with ageHi below capture capacity.",
+      "suggested_fix": "plugins/seraphis/src/parameters/atmosphere_params.h: set kAtmosPositionMax to the capture length (4 s) for handler, registration, formatter and state-to-controller (state stores seconds, so old values clamp as they sound today); or raise captureSeconds at the memory cost listed in atmosphere_engine.h.",
+      "failing_test": "TEST_CASE \"Seraphis_AtmosPositionRangeFitsCaptureBuffer\" in plugins/seraphis/tests/unit/param_denorm_test.cpp: assert the plain value at normalized 1.0 of kAtmosPositionId is <= makeSeraphisEngineConfig(8, 1, 512).voice.captureSeconds."
+    },
+    {
+      "title": "Bloom's Aether Width row is dead at the default Aether Width of 100 %",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/systems/seraphis_macro_matrix.h",
+      "line": "337-342",
+      "problem": "The row adds up to +0.25 to a base of 1.0, but AetherReverb::setWidth clamps to [0, 1] and the deep default is 1.0.",
+      "consequence": "Bloom does not widen the reverb at all unless the user first turns Aether Width below 100 %.",
+      "evidence": "seraphis_macro_matrix.h:340-341 `.base = 1.0f, .amount = 0.25f`; aether_reverb.h:2540 `applyControl(widthSm_, v, kDefaultWidth, 0.0f, 1.0f)`.",
+      "suggested_fix": "Either lower the Aether Width default and row base to 0.75 (kAetherWidthDefault in plugins/seraphis/src/parameters/aether_params.h and the row in seraphis_macro_matrix.h), or delete the row; do not widen the reverb clamp without a level check.",
+      "failing_test": "TEST_CASE \"SeraphisMacroMatrix_BloomWidensAetherWithinRange\" in dsp/tests/unit/systems/seraphis_macro_test.cpp: assert min(1, computeAetherTargets().width) at Bloom 1 is greater than at Bloom 0 with default bases."
+    }
+  ],
+  "covered": [
+    "plugins/seraphis/src/plugin_ids.h",
+    "plugins/seraphis/src/parameters/ (all packs: handlers, registration, formatters, defaults; component_state.h only grepped)",
+    "plugins/seraphis/src/engine/seraphis_engine_config.h",
+    "plugins/seraphis/src/processor/processor.cpp (routing, push and render functions)",
+    "dsp/include/krate/dsp/systems/seraphis_macro_matrix.h",
+    "dsp headers: relevant functions of seraphis_voice.h, seraphis_engine.h, spectral_morph_engine.h, harmonic_cloud.h, atmosphere_engine.h, aether_reverb.h",
+    "tools/seraphis_preset_defs.h (excerpts and a check of the normalized-value comments)"
+  ],
+  "not_checked": [
+    "No build or audio render: findings are from code and arithmetic",
+    "component_state.h save/load (out of scope)",
+    "controller.cpp registration beyond the register*Params call list and setParamNormalized",
+    "Every factory preset value against its description",
+    "Body material engines' internal use of the body parameters, and the DSP ranges behind delay width and wander rate"
+  ]
+}

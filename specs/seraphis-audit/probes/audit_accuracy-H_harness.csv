@@ -1,0 +1,8 @@
+case,setup,metric,value,bad_bar,verdict
+H_harness,sine 440,level error dB,0.11794,0.13,suspicious
+H_harness,sine 440,pitch error cents,-5.1885e-05,0.1,ok
+H_harness,sine 440,spectrum power sum against rms dB,-1.905e-05,0.1,ok
+H_harness,sine with T60 1.7 s,T60 error %,-3.1374e-08,1,ok
+H_harness,sine + -60 dB tone,residual error dB,3.7636e-07,0.2,ok
+H_harness,sine + step 0.05,click ratio,86.269,0,ok
+H_harness,sine + step 0.05,click ratio of the plain sine,1.0116,0,ok

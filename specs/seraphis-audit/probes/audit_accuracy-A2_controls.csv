@@ -1,0 +1,303 @@
+case,setup,metric,value,bad_bar,verdict
+A2_controls,note 36 Richness 0,K level dB,-21.316,0,ok
+A2_controls,note 36 Richness 0,rms dB,-18.134,0,ok
+A2_controls,note 36 Richness 0,centroid Hz,65.406,0,ok
+A2_controls,note 36 Richness 0,mono loss dB,0,0,ok
+A2_controls,note 36 Richness 0.25,K level dB,-20.719,0,ok
+A2_controls,note 36 Richness 0.25,rms dB,-18.143,0,ok
+A2_controls,note 36 Richness 0.25,centroid Hz,88.041,0,ok
+A2_controls,note 36 Richness 0.25,mono loss dB,0,0,ok
+A2_controls,note 36 Richness 0.5,K level dB,-20.484,0,ok
+A2_controls,note 36 Richness 0.5,rms dB,-18.146,0,ok
+A2_controls,note 36 Richness 0.5,centroid Hz,116.03,0,ok
+A2_controls,note 36 Richness 0.5,mono loss dB,0,0,ok
+A2_controls,note 36 Richness 0.75,K level dB,-20.346,0,ok
+A2_controls,note 36 Richness 0.75,rms dB,-18.146,0,ok
+A2_controls,note 36 Richness 0.75,centroid Hz,152.14,0,ok
+A2_controls,note 36 Richness 0.75,mono loss dB,0,0,ok
+A2_controls,note 36 Richness 1,K level dB,-20.2,0,ok
+A2_controls,note 36 Richness 1,rms dB,-18.146,0,ok
+A2_controls,note 36 Richness 1,centroid Hz,190.91,0,ok
+A2_controls,note 36 Richness 1,mono loss dB,0,0,ok
+A2_controls,note 36 Richness over its range,K level spread dB,1.116,6,ok
+A2_controls,note 36 Richness over its range,rms spread dB,0.012689,0,ok
+A2_controls,note 36 Tilt dB/oct -12,K level dB,-21.277,0,ok
+A2_controls,note 36 Tilt dB/oct -12,rms dB,-18.135,0,ok
+A2_controls,note 36 Tilt dB/oct -12,centroid Hz,66.667,0,ok
+A2_controls,note 36 Tilt dB/oct -12,mono loss dB,0,0,ok
+A2_controls,note 36 Tilt dB/oct -6,K level dB,-21.138,0,ok
+A2_controls,note 36 Tilt dB/oct -6,rms dB,-18.138,0,ok
+A2_controls,note 36 Tilt dB/oct -6,centroid Hz,72.461,0,ok
+A2_controls,note 36 Tilt dB/oct -6,mono loss dB,0,0,ok
+A2_controls,note 36 Tilt dB/oct 0,K level dB,-20.43,0,ok
+A2_controls,note 36 Tilt dB/oct 0,rms dB,-18.147,0,ok
+A2_controls,note 36 Tilt dB/oct 0,centroid Hz,129.35,0,ok
+A2_controls,note 36 Tilt dB/oct 0,mono loss dB,0,0,ok
+A2_controls,note 36 Tilt dB/oct 6,K level dB,-19.039,0,ok
+A2_controls,note 36 Tilt dB/oct 6,rms dB,-18.165,0,ok
+A2_controls,note 36 Tilt dB/oct 6,centroid Hz,424.45,0,ok
+A2_controls,note 36 Tilt dB/oct 6,mono loss dB,0,0,ok
+A2_controls,note 36 Tilt dB/oct 12,K level dB,-18.699,0,ok
+A2_controls,note 36 Tilt dB/oct 12,rms dB,-18.147,0,ok
+A2_controls,note 36 Tilt dB/oct 12,centroid Hz,613.87,0,ok
+A2_controls,note 36 Tilt dB/oct 12,mono loss dB,0,0,ok
+A2_controls,note 36 Tilt dB/oct over its range,K level spread dB,2.5784,6,ok
+A2_controls,note 36 Tilt dB/oct over its range,rms spread dB,0.030343,0,ok
+A2_controls,Tilt -12 against Tilt 0,slope error dB/oct,5.719e-07,1,ok
+A2_controls,Tilt -6 against Tilt 0,slope error dB/oct,3.0669e-07,1,ok
+A2_controls,Tilt 0 against Tilt 0,slope error dB/oct,0,1,ok
+A2_controls,Tilt 6 against Tilt 0,slope error dB/oct,1.9393e-07,1,ok
+A2_controls,Tilt 12 against Tilt 0,slope error dB/oct,3.9431e-07,1,ok
+A2_controls,note 36 StereoSpread 0,K level dB,-20.43,0,ok
+A2_controls,note 36 StereoSpread 0,rms dB,-18.147,0,ok
+A2_controls,note 36 StereoSpread 0,centroid Hz,129.35,0,ok
+A2_controls,note 36 StereoSpread 0,mono loss dB,0,0,ok
+A2_controls,note 36 StereoSpread 0.25,K level dB,-20.43,0,ok
+A2_controls,note 36 StereoSpread 0.25,rms dB,-18.147,0,ok
+A2_controls,note 36 StereoSpread 0.25,centroid Hz,129.35,0,ok
+A2_controls,note 36 StereoSpread 0.25,mono loss dB,0.07259,0,ok
+A2_controls,note 36 StereoSpread 0.5,K level dB,-20.43,0,ok
+A2_controls,note 36 StereoSpread 0.5,rms dB,-18.146,0,ok
+A2_controls,note 36 StereoSpread 0.5,centroid Hz,129.35,0,ok
+A2_controls,note 36 StereoSpread 0.5,mono loss dB,0.29184,0,ok
+A2_controls,note 36 StereoSpread 0.75,K level dB,-20.43,0,ok
+A2_controls,note 36 StereoSpread 0.75,rms dB,-18.146,0,ok
+A2_controls,note 36 StereoSpread 0.75,centroid Hz,129.35,0,ok
+A2_controls,note 36 StereoSpread 0.75,mono loss dB,0.66228,0,ok
+A2_controls,note 36 StereoSpread 1,K level dB,-20.429,0,ok
+A2_controls,note 36 StereoSpread 1,rms dB,-18.146,0,ok
+A2_controls,note 36 StereoSpread 1,centroid Hz,129.35,0,ok
+A2_controls,note 36 StereoSpread 1,mono loss dB,1.1916,0,ok
+A2_controls,note 36 StereoSpread over its range,K level spread dB,0.00082088,6,ok
+A2_controls,note 36 StereoSpread over its range,rms spread dB,0.00094298,0,ok
+A2_controls,note 36 StereoSpread over its range,worst mono loss dB,1.1916,6,ok
+A2_controls,note 36 Inharmonicity 0,K level dB,-20.43,0,ok
+A2_controls,note 36 Inharmonicity 0,rms dB,-18.147,0,ok
+A2_controls,note 36 Inharmonicity 0,centroid Hz,129.35,0,ok
+A2_controls,note 36 Inharmonicity 0,mono loss dB,0,0,ok
+A2_controls,note 36 Inharmonicity 0,fundamental against note cents,-3.304e-05,0,ok
+A2_controls,note 36 Inharmonicity 0,fundamental against the formula cents,-3.304e-05,3,ok
+A2_controls,note 36 Inharmonicity 0.025,K level dB,-20.316,0,ok
+A2_controls,note 36 Inharmonicity 0.025,rms dB,-18.143,0,ok
+A2_controls,note 36 Inharmonicity 0.025,centroid Hz,160.03,0,ok
+A2_controls,note 36 Inharmonicity 0.025,mono loss dB,0,0,ok
+A2_controls,note 36 Inharmonicity 0.025,fundamental against note cents,21.374,0,ok
+A2_controls,note 36 Inharmonicity 0.025,fundamental against the formula cents,-0.00011552,3,ok
+A2_controls,note 36 Inharmonicity 0.05,K level dB,-20.208,0,ok
+A2_controls,note 36 Inharmonicity 0.05,rms dB,-18.147,0,ok
+A2_controls,note 36 Inharmonicity 0.05,centroid Hz,182.49,0,ok
+A2_controls,note 36 Inharmonicity 0.05,mono loss dB,0,0,ok
+A2_controls,note 36 Inharmonicity 0.05,fundamental against note cents,42.233,0,ok
+A2_controls,note 36 Inharmonicity 0.05,fundamental against the formula cents,-0.00011636,3,ok
+A2_controls,note 36 Inharmonicity 0.075,K level dB,-20.123,0,ok
+A2_controls,note 36 Inharmonicity 0.075,rms dB,-18.146,0,ok
+A2_controls,note 36 Inharmonicity 0.075,centroid Hz,201.37,0,ok
+A2_controls,note 36 Inharmonicity 0.075,mono loss dB,0,0,ok
+A2_controls,note 36 Inharmonicity 0.075,fundamental against note cents,62.602,0,ok
+A2_controls,note 36 Inharmonicity 0.075,fundamental against the formula cents,0.00011308,3,ok
+A2_controls,note 36 Inharmonicity 0.1,K level dB,-20.05,0,ok
+A2_controls,note 36 Inharmonicity 0.1,rms dB,-18.15,0,ok
+A2_controls,note 36 Inharmonicity 0.1,centroid Hz,218.06,0,ok
+A2_controls,note 36 Inharmonicity 0.1,mono loss dB,0,0,ok
+A2_controls,note 36 Inharmonicity 0.1,fundamental against note cents,82.502,0,ok
+A2_controls,note 36 Inharmonicity 0.1,fundamental against the formula cents,-1.5341e-06,3,ok
+A2_controls,note 36 Inharmonicity over its range,K level spread dB,0.37988,6,ok
+A2_controls,note 36 Inharmonicity over its range,rms spread dB,0.0066806,0,ok
+A2_controls,note 48 Richness 0,K level dB,-19.47,0,ok
+A2_controls,note 48 Richness 0,rms dB,-18.114,0,ok
+A2_controls,note 48 Richness 0,centroid Hz,130.81,0,ok
+A2_controls,note 48 Richness 0,mono loss dB,0,0,ok
+A2_controls,note 48 Richness 0.25,K level dB,-19.331,0,ok
+A2_controls,note 48 Richness 0.25,rms dB,-18.132,0,ok
+A2_controls,note 48 Richness 0.25,centroid Hz,175.97,0,ok
+A2_controls,note 48 Richness 0.25,mono loss dB,0,0,ok
+A2_controls,note 48 Richness 0.5,K level dB,-19.249,0,ok
+A2_controls,note 48 Richness 0.5,rms dB,-18.138,0,ok
+A2_controls,note 48 Richness 0.5,centroid Hz,231.37,0,ok
+A2_controls,note 48 Richness 0.5,mono loss dB,0,0,ok
+A2_controls,note 48 Richness 0.75,K level dB,-19.058,0,ok
+A2_controls,note 48 Richness 0.75,rms dB,-18.138,0,ok
+A2_controls,note 48 Richness 0.75,centroid Hz,303.7,0,ok
+A2_controls,note 48 Richness 0.75,mono loss dB,0,0,ok
+A2_controls,note 48 Richness 1,K level dB,-18.939,0,ok
+A2_controls,note 48 Richness 1,rms dB,-18.137,0,ok
+A2_controls,note 48 Richness 1,centroid Hz,382.71,0,ok
+A2_controls,note 48 Richness 1,mono loss dB,0,0,ok
+A2_controls,note 48 Richness over its range,K level spread dB,0.53047,6,ok
+A2_controls,note 48 Richness over its range,rms spread dB,0.024184,0,ok
+A2_controls,note 48 Tilt dB/oct -12,K level dB,-19.462,0,ok
+A2_controls,note 48 Tilt dB/oct -12,rms dB,-18.116,0,ok
+A2_controls,note 48 Tilt dB/oct -12,centroid Hz,133.31,0,ok
+A2_controls,note 48 Tilt dB/oct -12,mono loss dB,0,0,ok
+A2_controls,note 48 Tilt dB/oct -6,K level dB,-19.43,0,ok
+A2_controls,note 48 Tilt dB/oct -6,rms dB,-18.121,0,ok
+A2_controls,note 48 Tilt dB/oct -6,centroid Hz,144.83,0,ok
+A2_controls,note 48 Tilt dB/oct -6,mono loss dB,0,0,ok
+A2_controls,note 48 Tilt dB/oct 0,K level dB,-19.188,0,ok
+A2_controls,note 48 Tilt dB/oct 0,rms dB,-18.139,0,ok
+A2_controls,note 48 Tilt dB/oct 0,centroid Hz,258.01,0,ok
+A2_controls,note 48 Tilt dB/oct 0,mono loss dB,0,0,ok
+A2_controls,note 48 Tilt dB/oct 6,K level dB,-18.134,0,ok
+A2_controls,note 48 Tilt dB/oct 6,rms dB,-18.18,0,ok
+A2_controls,note 48 Tilt dB/oct 6,centroid Hz,849.63,0,ok
+A2_controls,note 48 Tilt dB/oct 6,mono loss dB,0,0,ok
+A2_controls,note 48 Tilt dB/oct 12,K level dB,-17.402,0,ok
+A2_controls,note 48 Tilt dB/oct 12,rms dB,-18.145,0,ok
+A2_controls,note 48 Tilt dB/oct 12,centroid Hz,1232.5,0,ok
+A2_controls,note 48 Tilt dB/oct 12,mono loss dB,0,0,ok
+A2_controls,note 48 Tilt dB/oct over its range,K level spread dB,2.0599,6,ok
+A2_controls,note 48 Tilt dB/oct over its range,rms spread dB,0.063473,0,ok
+A2_controls,note 48 StereoSpread 0,K level dB,-19.188,0,ok
+A2_controls,note 48 StereoSpread 0,rms dB,-18.139,0,ok
+A2_controls,note 48 StereoSpread 0,centroid Hz,258.01,0,ok
+A2_controls,note 48 StereoSpread 0,mono loss dB,0,0,ok
+A2_controls,note 48 StereoSpread 0.25,K level dB,-19.188,0,ok
+A2_controls,note 48 StereoSpread 0.25,rms dB,-18.139,0,ok
+A2_controls,note 48 StereoSpread 0.25,centroid Hz,258.01,0,ok
+A2_controls,note 48 StereoSpread 0.25,mono loss dB,0.072713,0,ok
+A2_controls,note 48 StereoSpread 0.5,K level dB,-19.187,0,ok
+A2_controls,note 48 StereoSpread 0.5,rms dB,-18.139,0,ok
+A2_controls,note 48 StereoSpread 0.5,centroid Hz,258.01,0,ok
+A2_controls,note 48 StereoSpread 0.5,mono loss dB,0.29235,0,ok
+A2_controls,note 48 StereoSpread 0.75,K level dB,-19.187,0,ok
+A2_controls,note 48 StereoSpread 0.75,rms dB,-18.139,0,ok
+A2_controls,note 48 StereoSpread 0.75,centroid Hz,258.01,0,ok
+A2_controls,note 48 StereoSpread 0.75,mono loss dB,0.66349,0,ok
+A2_controls,note 48 StereoSpread 1,K level dB,-19.187,0,ok
+A2_controls,note 48 StereoSpread 1,rms dB,-18.138,0,ok
+A2_controls,note 48 StereoSpread 1,centroid Hz,258.01,0,ok
+A2_controls,note 48 StereoSpread 1,mono loss dB,1.1939,0,ok
+A2_controls,note 48 StereoSpread over its range,K level spread dB,0.00018983,6,ok
+A2_controls,note 48 StereoSpread over its range,rms spread dB,0.00033622,0,ok
+A2_controls,note 48 StereoSpread over its range,worst mono loss dB,1.1939,6,ok
+A2_controls,note 48 Inharmonicity 0,K level dB,-19.188,0,ok
+A2_controls,note 48 Inharmonicity 0,rms dB,-18.139,0,ok
+A2_controls,note 48 Inharmonicity 0,centroid Hz,258.01,0,ok
+A2_controls,note 48 Inharmonicity 0,mono loss dB,0,0,ok
+A2_controls,note 48 Inharmonicity 0,fundamental against note cents,8.3341e-06,0,ok
+A2_controls,note 48 Inharmonicity 0,fundamental against the formula cents,8.3341e-06,3,ok
+A2_controls,note 48 Inharmonicity 0.025,K level dB,-19.019,0,ok
+A2_controls,note 48 Inharmonicity 0.025,rms dB,-18.139,0,ok
+A2_controls,note 48 Inharmonicity 0.025,centroid Hz,318.96,0,ok
+A2_controls,note 48 Inharmonicity 0.025,mono loss dB,0,0,ok
+A2_controls,note 48 Inharmonicity 0.025,fundamental against note cents,21.374,0,ok
+A2_controls,note 48 Inharmonicity 0.025,fundamental against the formula cents,-0.00022344,3,ok
+A2_controls,note 48 Inharmonicity 0.05,K level dB,-18.937,0,ok
+A2_controls,note 48 Inharmonicity 0.05,rms dB,-18.141,0,ok
+A2_controls,note 48 Inharmonicity 0.05,centroid Hz,363.44,0,ok
+A2_controls,note 48 Inharmonicity 0.05,mono loss dB,0,0,ok
+A2_controls,note 48 Inharmonicity 0.05,fundamental against note cents,42.233,0,ok
+A2_controls,note 48 Inharmonicity 0.05,fundamental against the formula cents,-0.00018576,3,ok
+A2_controls,note 48 Inharmonicity 0.075,K level dB,-18.878,0,ok
+A2_controls,note 48 Inharmonicity 0.075,rms dB,-18.144,0,ok
+A2_controls,note 48 Inharmonicity 0.075,centroid Hz,400.78,0,ok
+A2_controls,note 48 Inharmonicity 0.075,mono loss dB,0,0,ok
+A2_controls,note 48 Inharmonicity 0.075,fundamental against note cents,62.602,0,ok
+A2_controls,note 48 Inharmonicity 0.075,fundamental against the formula cents,0.00010067,3,ok
+A2_controls,note 48 Inharmonicity 0.1,K level dB,-18.831,0,ok
+A2_controls,note 48 Inharmonicity 0.1,rms dB,-18.146,0,ok
+A2_controls,note 48 Inharmonicity 0.1,centroid Hz,433.73,0,ok
+A2_controls,note 48 Inharmonicity 0.1,mono loss dB,0,0,ok
+A2_controls,note 48 Inharmonicity 0.1,fundamental against note cents,82.502,0,ok
+A2_controls,note 48 Inharmonicity 0.1,fundamental against the formula cents,-0.00016529,3,ok
+A2_controls,note 48 Inharmonicity over its range,K level spread dB,0.35613,6,ok
+A2_controls,note 48 Inharmonicity over its range,rms spread dB,0.0073615,0,ok
+A2_controls,note 72 Richness 0,K level dB,-18.644,0,ok
+A2_controls,note 72 Richness 0,rms dB,-18.01,0,ok
+A2_controls,note 72 Richness 0,centroid Hz,523.25,0,ok
+A2_controls,note 72 Richness 0,mono loss dB,0,0,ok
+A2_controls,note 72 Richness 0.25,K level dB,-18.346,0,ok
+A2_controls,note 72 Richness 0.25,rms dB,-18.073,0,ok
+A2_controls,note 72 Richness 0.25,centroid Hz,701.19,0,ok
+A2_controls,note 72 Richness 0.25,mono loss dB,0,0,ok
+A2_controls,note 72 Richness 0.5,K level dB,-17.916,0,ok
+A2_controls,note 72 Richness 0.5,rms dB,-18.098,0,ok
+A2_controls,note 72 Richness 0.5,centroid Hz,909.08,0,ok
+A2_controls,note 72 Richness 0.5,mono loss dB,0,0,ok
+A2_controls,note 72 Richness 0.75,K level dB,-17.706,0,ok
+A2_controls,note 72 Richness 0.75,rms dB,-18.099,0,ok
+A2_controls,note 72 Richness 0.75,centroid Hz,1200.9,0,ok
+A2_controls,note 72 Richness 0.75,mono loss dB,0,0,ok
+A2_controls,note 72 Richness 1,K level dB,-17.698,0,ok
+A2_controls,note 72 Richness 1,rms dB,-18.131,0,ok
+A2_controls,note 72 Richness 1,centroid Hz,1340.9,0,ok
+A2_controls,note 72 Richness 1,mono loss dB,0,0,ok
+A2_controls,note 72 Richness over its range,K level spread dB,0.94586,6,ok
+A2_controls,note 72 Richness over its range,rms spread dB,0.12096,0,ok
+A2_controls,note 72 Tilt dB/oct -12,K level dB,-18.633,0,ok
+A2_controls,note 72 Tilt dB/oct -12,rms dB,-18.016,0,ok
+A2_controls,note 72 Tilt dB/oct -12,centroid Hz,532.72,0,ok
+A2_controls,note 72 Tilt dB/oct -12,mono loss dB,0,0,ok
+A2_controls,note 72 Tilt dB/oct -6,K level dB,-18.557,0,ok
+A2_controls,note 72 Tilt dB/oct -6,rms dB,-18.033,0,ok
+A2_controls,note 72 Tilt dB/oct -6,centroid Hz,577.16,0,ok
+A2_controls,note 72 Tilt dB/oct -6,mono loss dB,0,0,ok
+A2_controls,note 72 Tilt dB/oct 0,K level dB,-17.813,0,ok
+A2_controls,note 72 Tilt dB/oct 0,rms dB,-18.101,0,ok
+A2_controls,note 72 Tilt dB/oct 0,centroid Hz,1015.6,0,ok
+A2_controls,note 72 Tilt dB/oct 0,mono loss dB,0,0,ok
+A2_controls,note 72 Tilt dB/oct 6,K level dB,-15.671,0,ok
+A2_controls,note 72 Tilt dB/oct 6,rms dB,-18.27,0,ok
+A2_controls,note 72 Tilt dB/oct 6,centroid Hz,3415,0,ok
+A2_controls,note 72 Tilt dB/oct 6,mono loss dB,0,0,ok
+A2_controls,note 72 Tilt dB/oct 12,K level dB,-14.897,0,ok
+A2_controls,note 72 Tilt dB/oct 12,rms dB,-18.138,0,ok
+A2_controls,note 72 Tilt dB/oct 12,centroid Hz,5039.7,0,ok
+A2_controls,note 72 Tilt dB/oct 12,mono loss dB,0,0,ok
+A2_controls,note 72 Tilt dB/oct over its range,K level spread dB,3.736,6,suspicious
+A2_controls,note 72 Tilt dB/oct over its range,rms spread dB,0.2547,0,ok
+A2_controls,note 72 StereoSpread 0,K level dB,-17.813,0,ok
+A2_controls,note 72 StereoSpread 0,rms dB,-18.101,0,ok
+A2_controls,note 72 StereoSpread 0,centroid Hz,1015.6,0,ok
+A2_controls,note 72 StereoSpread 0,mono loss dB,0,0,ok
+A2_controls,note 72 StereoSpread 0.25,K level dB,-17.813,0,ok
+A2_controls,note 72 StereoSpread 0.25,rms dB,-18.101,0,ok
+A2_controls,note 72 StereoSpread 0.25,centroid Hz,1015.6,0,ok
+A2_controls,note 72 StereoSpread 0.25,mono loss dB,0.073663,0,ok
+A2_controls,note 72 StereoSpread 0.5,K level dB,-17.813,0,ok
+A2_controls,note 72 StereoSpread 0.5,rms dB,-18.101,0,ok
+A2_controls,note 72 StereoSpread 0.5,centroid Hz,1015.6,0,ok
+A2_controls,note 72 StereoSpread 0.5,mono loss dB,0.29623,0,ok
+A2_controls,note 72 StereoSpread 0.75,K level dB,-17.813,0,ok
+A2_controls,note 72 StereoSpread 0.75,rms dB,-18.101,0,ok
+A2_controls,note 72 StereoSpread 0.75,centroid Hz,1015.6,0,ok
+A2_controls,note 72 StereoSpread 0.75,mono loss dB,0.67252,0,ok
+A2_controls,note 72 StereoSpread 1,K level dB,-17.813,0,ok
+A2_controls,note 72 StereoSpread 1,rms dB,-18.101,0,ok
+A2_controls,note 72 StereoSpread 1,centroid Hz,1015.6,0,ok
+A2_controls,note 72 StereoSpread 1,mono loss dB,1.2108,0,ok
+A2_controls,note 72 StereoSpread over its range,K level spread dB,6.1946e-07,6,ok
+A2_controls,note 72 StereoSpread over its range,rms spread dB,8.3145e-07,0,ok
+A2_controls,note 72 StereoSpread over its range,worst mono loss dB,1.2108,6,ok
+A2_controls,note 72 Inharmonicity 0,K level dB,-17.813,0,ok
+A2_controls,note 72 Inharmonicity 0,rms dB,-18.101,0,ok
+A2_controls,note 72 Inharmonicity 0,centroid Hz,1015.6,0,ok
+A2_controls,note 72 Inharmonicity 0,mono loss dB,0,0,ok
+A2_controls,note 72 Inharmonicity 0,fundamental against note cents,-6.9347e-05,0,ok
+A2_controls,note 72 Inharmonicity 0,fundamental against the formula cents,-6.9347e-05,3,ok
+A2_controls,note 72 Inharmonicity 0.025,K level dB,-17.728,0,ok
+A2_controls,note 72 Inharmonicity 0.025,rms dB,-18.111,0,ok
+A2_controls,note 72 Inharmonicity 0.025,centroid Hz,1246.8,0,ok
+A2_controls,note 72 Inharmonicity 0.025,mono loss dB,0,0,ok
+A2_controls,note 72 Inharmonicity 0.025,fundamental against note cents,21.374,0,ok
+A2_controls,note 72 Inharmonicity 0.025,fundamental against the formula cents,-0.00020088,3,ok
+A2_controls,note 72 Inharmonicity 0.05,K level dB,-17.673,0,ok
+A2_controls,note 72 Inharmonicity 0.05,rms dB,-18.119,0,ok
+A2_controls,note 72 Inharmonicity 0.05,centroid Hz,1408.7,0,ok
+A2_controls,note 72 Inharmonicity 0.05,mono loss dB,0,0,ok
+A2_controls,note 72 Inharmonicity 0.05,fundamental against note cents,42.234,0,ok
+A2_controls,note 72 Inharmonicity 0.05,fundamental against the formula cents,-9.6449e-05,3,ok
+A2_controls,note 72 Inharmonicity 0.075,K level dB,-17.68,0,ok
+A2_controls,note 72 Inharmonicity 0.075,rms dB,-18.152,0,ok
+A2_controls,note 72 Inharmonicity 0.075,centroid Hz,1417.8,0,ok
+A2_controls,note 72 Inharmonicity 0.075,mono loss dB,0,0,ok
+A2_controls,note 72 Inharmonicity 0.075,fundamental against note cents,62.602,0,ok
+A2_controls,note 72 Inharmonicity 0.075,fundamental against the formula cents,2.3875e-05,3,ok
+A2_controls,note 72 Inharmonicity 0.1,K level dB,-17.686,0,ok
+A2_controls,note 72 Inharmonicity 0.1,rms dB,-18.179,0,ok
+A2_controls,note 72 Inharmonicity 0.1,centroid Hz,1404,0,ok
+A2_controls,note 72 Inharmonicity 0.1,mono loss dB,0,0,ok
+A2_controls,note 72 Inharmonicity 0.1,fundamental against note cents,82.502,0,ok
+A2_controls,note 72 Inharmonicity 0.1,fundamental against the formula cents,-7.8705e-05,3,ok
+A2_controls,note 72 Inharmonicity over its range,K level spread dB,0.14035,6,ok
+A2_controls,note 72 Inharmonicity over its range,rms spread dB,0.078,0,ok

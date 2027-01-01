@@ -1,0 +1,143 @@
+{
+  "findings": [
+    {
+      "title": "Size Breath retunes the whole reverb tail by 2 to 7 semitones at the shipped default",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/effects/aether_reverb.h",
+      "line": "3336-3355",
+      "problem": "updateGeometry() adds breath (depth * [-1,1]) to the Size control and then maps it through 0.25 * 2^(4 * size). Depth 0.20 therefore moves all eight delay lengths together by up to +/-0.8 octave, depth 0.80 (Dream macro at 1) over the full 4 octaves. The sound that recirculates in the lines is pitch-shifted by the same ratio, and because all lines move together nothing averages out.",
+      "consequence": "The reverb tail of a held chord slides out of tune with the dry note, continuously and by several semitones, on the default patch. This is a pitch error in a synth for harmonic clouds, not a slow change of room size.",
+      "evidence": "Code: `const float breath = sizeBreathDepth_ * breath_.getCurrentValue(); sizeCombined_ = std::clamp(sizeSm_.getCurrentValue() + breath, 0.0f, 1.0f);` and sizeScale: `0.25f * std::exp2(4.0f * v)`. Measured at 48 kHz, 0.5 s burst of 440 Hz started at 20 different seconds, mod depth and tide 0, all else default, strongest spectral peak of the tail: breath 0 -> 0 to 10 cents off; breath 0.20 (default) -> 1 s after the burst mean 238, max 440 cents, 2 s after mean 422, max 770 cents; breath 0.80 -> mean 611, max 1950 cents after 1 s.",
+      "suggested_fix": "aether_reverb.h: keep the breath out of the common delay scale. In updateGeometry() compute currentSizeScale_ from sizeSm_ alone (this is what the delay lines, diffuser and Jot gains use) and apply the breath to the lines only as a bounded excursion: length = base * (1 + kBreathExcursion * sizeBreathDepth_ * breath), with kBreathExcursion = 0.006 (about 10 cents at depth 1). To keep the breathing audible as space, let the same breath value modulate quantities that do not shift pitch: the decay time used in updateDecayAndDamping() (for example T60 * 2^(0.5 * depth * breath), clamped to 0.5..60 s) and the density. If real room-size motion must stay, read each line with two heads at fixed lengths and crossfade between them every few hundred ms instead of moving the read length. Include the breath in the headroom used for maxSizeScale_ and in the line sizing (excursionFactor). Changes the sound of all presets with breath > 0, so refresh the reference fingerprints.",
+      "failing_test": "TEST_CASE \"AetherReverb_SizeBreath_KeepsTailInTune\" in dsp/tests/unit/effects/aether_reverb_test.cpp: default controls with mix 1, mod depth 0, tide 0; for 10 burst start times spread over one 20 s breath period feed 0.5 s of 440 Hz and find the strongest peak of a 200 ms Hann window 1 s after the burst; assert it is within 30 cents of 440 Hz for breath depth 0.20 and 0.80. Today it is up to 440 and 1950 cents off.",
+      "sources": []
+    },
+    {
+      "title": "Bloom resonator pool is taken by the first one to three notes, later notes of a chord get none",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/effects/aether_reverb.h",
+      "line": "2679-2738",
+      "problem": "bloomNoteOn() claims up to 32 slots for one voice out of a pool of 32 (kMaxBloomResonators), and acquireBloomSlot() refuses to take a driven slot, so it returns -1 once the pool is full and the note is registered with no resonators. Slots freed later are never given to notes that are still held. The engine sends up to kBloomPartialCap = 32 partials per voice. In addition only 8 bloom voices exist (kMaxBloomVoices) while polyphony goes to 16.",
+      "consequence": "With Bloom up, only the lowest-numbered first notes of a chord bloom. At Richness 1, which the Bloom macro itself drives, one single note takes everything. When that first note ends, the notes still held have no bloom at all until they are played again.",
+      "evidence": "Code: `const std::size_t wanted = std::min(count, static_cast<std::size_t>(kMaxBloomResonators));` ... `if (slot < 0) { break; }`. Measured with the real SeraphisEngine feeding the reverb (notes 45, 52, 57 at default settings): driven slots 0 -> 12 -> 24 -> 32, so note 3 gets 8 of 12 and note 4 would get 0. Partials sent per note by Richness: 0.3 -> 3, 0.6 -> 12, 0.8 -> 28, 1.0 -> 32. Two notes with 32 partials: after note 2 still 32 driven, all owned by note 1; after note 1 off: 0 driven although note 2 is held. Wet level at the second note's 164.8 Hz fundamental: -18.8 dB with its resonators, -24.6 dB when the first note owns the pool.",
+      "suggested_fix": "aether_reverb.h: give every voice a fixed share. Set kMaxBloomVoices = 16 and add kBloomResonatorsPerVoice = 8 with kMaxBloomResonators = 128; in bloomNoteOn() use wanted = min(count, kBloomResonatorsPerVoice); when no free or released slot is left, take the quietest released slot as today. seraphis_engine.h: change kBloomPartialCap from 32 to 8 so that collectHeldPartials() sends the 8 loudest partials (it already selects by amplitude). To hold the CPU cost, pass processSympatheticBankSIMD the highest allocated slot index rounded up to 8 instead of the full pool, and prefer the lowest free slot (already the case). Resize bloomPartials_ in plugins/seraphis/src/processor/processor.h (it follows kBloomPartialCap) and update tests that pin 32.",
+      "failing_test": "TEST_CASE \"AetherReverb_Bloom_EveryHeldNoteGetsResonators\" in dsp/tests/unit/effects/aether_reverb_test.cpp: call bloomNoteOn for 8 voices, each with the 32 harmonics of its own fundamental; after each call assert getActiveBloomResonatorCount() grew by at least 4; then bloomNoteOff(0) and assert the count is still > 0. Today the count is 32 after the first call, does not grow, and is 0 after voice 0 is released.",
+      "sources": []
+    },
+    {
+      "title": "Every bloom note-on and every reclaimed resonator steps the level of the bloom output: a click and a 2 to 4 dB jump",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/effects/aether_reverb.h",
+      "line": "3862-3915",
+      "problem": "refreshBloomDerived() recomputes bloomInvSqrtCount_ = 1 / sqrt(allocated slots), and from it chunkBloomEmphasisGain_ and chunkBloomGain_, the moment a slot is claimed or cleared. renderSlice multiplies the ringing bank output with these gains without any ramp. Going from 12 to 24 slots is an instant factor 0.707 on the sound that is already ringing. updateBloom() steps it back up each time a released slot is reclaimed.",
+      "consequence": "With Bloom up, a new note puts a click on the held chord and ducks its bloom at once; as released resonators are reclaimed the level climbs back in small steps. Note attacks in this synth are slow, so nothing masks it.",
+      "evidence": "Code: `bloomInvSqrtCount_ = (allocated > 0u) ? (1.0f / std::sqrt(static_cast<float>(allocated))) : 0.0f;`, `chunkBloomEmphasisGain_ = send01 * kBloomEmphasisGain * bloomInvSqrtCount_;`, used as `const float emphasis = unfreeze * chunkBloomEmphasisGain_ * shelved;`. Measured with a steady 220 Hz input, bloom send 0.6, 12 resonators ringing, then 12 more for a second note: largest sample-to-sample step 0.0140 before, up to 0.1196 at the note-on (8.5 times); energy above 1220 Hz relative to the total -130.0 dB without the second note, -41.1 dB with it; level -9.3 -> -11.4 dB at once. With 8 -> 32 slots at send 1: -3.9 -> -8.3 dB.",
+      "suggested_fix": "aether_reverb.h: smooth the two gains per sample. Add two members bloomGainNow_ and bloomEmphasisNow_ and in renderSlice step 5 move them toward chunkBloomGain_ and chunkBloomEmphasisGain_ with a one-pole of 50 ms (coefficient computed in prepare()), and use them in place of the chunk values for bloomRet and emphasis. Keep the stability guard safe: when chunkBloomGain_ falls, set bloomGainNow_ = min(bloomGainNow_, chunkBloomGain_) only if the ceiling would be exceeded, otherwise ramp (the ceiling 0.30 leaves room for a 50 ms ramp). When the bank was not live before, start both at the target, because the resonators start from zero. Reset both in reset() and clearBloomBankState().",
+      "failing_test": "TEST_CASE \"AetherReverb_Bloom_SecondNoteDoesNotClick\" in dsp/tests/unit/effects/aether_reverb_test.cpp: mix 1, breath, tide and mod depth 0, bloom send 0.6, 12 harmonics of 110 Hz on voice 0, steady 220 Hz sine at 0.25; after 5 s call bloomNoteOn(1, 12 harmonics of 164.8 Hz); repeat at four 64-sample offsets; assert that the largest |y[n+1]-y[n]| in the 5000 samples after the note-on is below 1.5 times the largest before it. Look past the spectral stage's latency (about 1100 samples). Today the ratio reaches 8.5.",
+      "sources": []
+    },
+    {
+      "title": "Decay is not honoured below about 400 Hz: 60 s gives 6 s at 110 Hz",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/effects/aether_reverb.h",
+      "line": "1853-1857",
+      "problem": "The DC blocker inside every delay line has its corner at about 40 Hz (R = 1 - 250/sr), is first order, and is passed once per round trip. It costs 0.5 dB per pass at 110 Hz and about 30 passes per second happen at the default size. The header admits a deviation but states T60(110 Hz) = 23 s and T60(220 Hz) = 36 s for a 60 s decay; that is the value for one large size. At the default size and smaller it is far worse.",
+      "consequence": "The fundamentals of most notes below middle C die in a few seconds however long Decay is set, and the tail turns thin. Above about 10 s the knob has almost no effect on bass and low mids. The smaller the Size, the worse.",
+      "evidence": "Code: `dcBlockR_ = 1.0f - (250.0f / static_cast<float>(sampleRate_));` applied by `chanOut_[i] = crossfade(dcBlock(i, damped), damped, freezeRamp);`. Measured T60 at 48 kHz with damping 0, all motion and sends 0. Decay 60 s, size 0.5: 65 Hz 7.4 s, 110 Hz 6.2 s, 220 Hz 15.3 s, 440 Hz 33.4 s, 1 kHz 50.4 s, 4 kHz 63.1 s. Decay 60 s, size 0: 220 Hz 5.8 s. Decay 10 s, size 0.5: 110 Hz 4.1 s. Default decay 4 s, size 0.5: 65 Hz 1.7 s, 110 Hz 2.4 s, 220 Hz 3.4 s, 1 kHz 4.0 s.",
+      "suggested_fix": "aether_reverb.h: split the two jobs of the blocker. (1) In the delay lines only DC must be stopped: lower the in-loop corner to about 2 Hz (R = 1 - 12.5/sr, same (1+R)/2 gain). (2) The header's reason for 40 Hz is the unshifted content below the grain rate that returns through the shimmer legs: put a second-order highpass at 60 Hz on the signal that feeds the two shifters (tapSumScratch_), or on octRet and fifthRet, so that the shimmer path has no gain below the grain rate. Give the filter its own state, clear it in reset(), clearScalarLoopState() and runClearStage. Re-measure the shimmer stability tests (sends 1, decay 60, damping 0, sizes 0 / 0.5 / 1). The Jot gains need no change.",
+      "failing_test": "TEST_CASE \"AetherReverb_DecayHonouredInTheLowRegister\" in dsp/tests/unit/effects/aether_reverb_test.cpp: damping 0, mod depth, breath and tide 0, sends 0, decay 20 s, sizes 0.25 / 0.5 / 0.9; feed 2 s of a noise band around 110 Hz and around 220 Hz, fit T60 from the band level between 1 s and 7 s after the end; assert 20 s +/- 20 %. Today 110 Hz at size 0.5 gives about 5 s.",
+      "sources": []
+    },
+    {
+      "title": "Delay lengths step once per 64 samples: a 750 Hz staircase on every moving tail, already fixed for Vorago but left off here",
+      "severity": "high",
+      "file": "plugins/seraphis/src/engine/seraphis_engine_config.h",
+      "line": "71-90",
+      "problem": "makeSeraphisReverbConfig() leaves glideGeometryPerSample at its default false, so AetherReverb moves every read pointer in one jump at each control chunk while breath, drift or the Size control moves it. The header itself calls it a 750 Hz buzz and measured 441 click detections in a 32 s render. Vorago turns the option on.",
+      "consequence": "The reverb tail carries inharmonic buzz around each partial whenever size breathing or line modulation runs, and that is always on the default patch. It is clearest on pure, slow sounds, which are this instrument's core.",
+      "evidence": "PrepareConfig: `bool glideGeometryPerSample = false;`, never set in makeSeraphisReverbConfig(). Measured at the shipped reverb defaults with mix 1 and a steady 440 Hz sine, energy more than 250 Hz away from the tone: mean -38.8 dB, worst -31.0 dB; with glideGeometryPerSample = true: mean -58.8 dB, worst -44.3 dB. With size 0.95: mean -56.5 dB against -78.0 dB. With all motion at 0: -115 dB in both cases.",
+      "suggested_fix": "seraphis_engine_config.h, makeSeraphisReverbConfig(): add `cfg.glideGeometryPerSample = true;`. Nothing else is needed for the delay lines. The reference fingerprints of Seraphis change and must be refreshed. Mirror the value in tests/test_helpers/seraphis_chain.h if it builds its own config.",
+      "failing_test": "TEST_CASE \"Seraphis_ReverbTail_HasNoControlRateStaircase\" in plugins/seraphis/tests/unit/ (new case in the file that tests seraphis_engine_config.h): prepare an AetherReverb with makeSeraphisReverbConfig(2048) at 48 kHz, mix 1, other controls default; feed 30 s of 440 Hz; over windows of 65536 samples from 4 s to 28 s compute the energy more than 250 Hz away from 440 Hz relative to the total (window: squared Hann); assert the mean is below -50 dB. Today it is -38.8 dB.",
+      "sources": []
+    },
+    {
+      "title": "Leaving Freeze sweeps every read pointer to the new size in 50 ms: an audible pitch swoop",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/effects/aether_reverb.h",
+      "line": "4674-4677",
+      "problem": "During the freeze ramp the code crossfades the delay LENGTH between the latched and the live value and reads once. Breath, drift and the Size smoother keep running under freeze, so on release the live length can be far from the latched one and the read pointer travels the whole distance in the 50 ms ramp.",
+      "consequence": "Switching Freeze off plays a fast pitch sweep, with part of the stored sound read backwards, instead of letting the frozen sound fade into the live tail. It happens at the shipped default breath depth, and also when Size was changed during the freeze.",
+      "evidence": "Code: `const float d = (freezeRamp > 0.0f) ? crossfade(dynamicDelay, latchedDelay_[i], freezeRamp) : dynamicDelay; delRead[i] = delayReadInterpolated(i, d);`. Measured at default breath 0.20, 440 Hz input, freeze held for 5 s: line 7 goes from 5781 to 8808 samples in the 50 ms ramp, 1.26 samples of delay per sample of time, so it reads backwards. Energy more than 60 Hz away from 440 Hz: -8.5 dB while frozen, -0.8 dB during the release. With breath 0 (length 5088 -> 5084) the release reads -45.1 dB.",
+      "suggested_fix": "aether_reverb.h, renderSlice step 1: crossfade the two SIGNALS, not the lengths. For 0 < freezeRamp < 1: delRead[i] = crossfade(delayReadInterpolated(i, dynamicDelay), delayRead(i, (size_t)latchedDelay_[i]), freezeRamp); for freezeRamp >= 1 read only the latched integer length; for 0 only the dynamic one. On entering freeze both lengths are less than one sample apart, so the fade stays clean. In refreshControlState()/snapshotBlockScalars() make sure that on the first thawed chunk chunkDelayStart_ equals chunkDelayEnd_, so that with glideGeometryPerSample on the dynamic head does not sweep either.",
+      "failing_test": "TEST_CASE \"AetherReverb_FreezeRelease_DoesNotSweepPitch\" in dsp/tests/unit/effects/aether_reverb_test.cpp: mix 1, mod depth 0, breath 0, size 0.5, 440 Hz input for 4 s; setFreeze(true), then setSize(0.65) under freeze, 2 s later setFreeze(false). In a 200 ms Hann window centred on the 50 ms release ramp, assert that the energy more than 60 Hz away from 440 Hz is below -25 dB relative to the total. With length interpolation the lines move by a factor of about 1.5 in 50 ms and the measure approaches 0 dB.",
+      "sources": []
+    },
+    {
+      "title": "Shimmer Octave and Fifth are practically inaudible above about 200 Hz, even at 100 %",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/effects/aether_reverb.h",
+      "line": "1567-1573",
+      "problem": "The return of both shimmer legs runs through a one-pole lowpass at 120 Hz with a floor of 0. The wanted octave of a 440 Hz note is at 880 Hz and loses 17 dB there before it enters the loop, and 6 dB more per octave above. The corner was lowered to stop aliasing build-up at 16 kHz inside the loop, and no other path brings the shimmer out.",
+      "consequence": "The two Shimmer controls, and the shimmer part of the Bloom macro, do nothing that a player can hear for middle and high notes. What they add is low and dull, the opposite of a shimmer.",
+      "evidence": "Code: `static constexpr float kReturnShelfCornerHz = 120.0f; static constexpr float kReturnShelfHfGain = 0.0f;`. Measured octave send 1.0, steady sine, motion 0, default decay 4 s, level of the band 2f +/- 30 % against the fundamental in the wet signal: 110 Hz -20.4 dB, 220 Hz -17.9 dB, 440 Hz -25.8 dB, 880 Hz -38.5 dB, 1760 Hz -35.8 dB. The total wet level at 440 Hz changes by 0.1 dB between send 0 and send 1. At decay 20 s the 440 Hz figure is still -25.8 dB.",
+      "suggested_fix": "aether_reverb.h: keep the 120 Hz return inside the loop (it holds the cascade down) and add an OUT-OF-LOOP return, as the bloom already has with kBloomEmphasisGain. In renderSlice step 6 add to wetScratchL_/wetScratchR_: unfreeze * shimmerSend * kShimmerEmphasisGain * lowpass(shimmerOut[chunkIdx]), octave slightly left and fifth slightly right, with a one-pole at 6 kHz and its own state. To keep the aliasing of the linear-interpolation shifter out of it, lowpass the shifter input (tapSumScratch_) at min(8 kHz, 0.2 * sr) with a second-order filter. Set kShimmerEmphasisGain by measurement so that send 1 puts the octave at -6 dB below the fundamental at 440 Hz. It writes to the wet bus only, so it cannot make the loop unstable. Clear the new states in reset() and clearScalarLoopState().",
+      "failing_test": "TEST_CASE \"AetherReverb_ShimmerOctaveIsAudibleAcrossTheKeyboard\" in dsp/tests/unit/effects/aether_reverb_test.cpp: mix 1, breath, tide and mod depth 0, decay 4 s, octave send 1; steady sine at 220, 440 and 880 Hz; after 20 s measure the band 2f +/- 30 % against the band f +/- 30 %; assert at least -12 dB at all three. Today: -17.9, -25.8 and -38.5 dB.",
+      "sources": []
+    },
+    {
+      "title": "Pre-Delay moves in steps of 64 samples and crackles when turned or automated",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/effects/aether_reverb.h",
+      "line": "3548-3549",
+      "problem": "chunkPreDelaySamples_ is taken once per control chunk from the smoother and used as a constant read position for 64 samples, so a moving Pre-Delay jumps the read pointer by up to hundreds of samples per chunk.",
+      "consequence": "Turning or automating Pre-Delay feeds a row of discontinuities into the reverb, heard as crackle in the tail.",
+      "evidence": "Code: `chunkPreDelaySamples_ = ms * 0.001f * static_cast<float>(sampleRate_);` read by `preDelayL_.readLinear(chunkPreDelaySamples_)`. Measured with a steady 220 Hz sine, mix 1, Pre-Delay 0 -> 100 ms: energy above 1220 Hz relative to the total rises from -128.6 dB to -26.6 dB.",
+      "suggested_fix": "renderSlice step 1: keep two read heads (old and new pre-delay) and crossfade the signals over 30 ms when the target changes, and start the next fade only when the last one has ended.",
+      "failing_test": "TEST_CASE \"AetherReverb_PreDelayChange_DoesNotCrackle\" in dsp/tests/unit/effects/aether_reverb_test.cpp: steady 220 Hz, mix 1, motion 0, setPreDelayMs(100) after 5 s; energy above 1220 Hz in the next 200 ms below -50 dB relative to the total.",
+      "sources": []
+    },
+    {
+      "title": "The wet signal is 10 to 24 dB quieter than the dry one, so raising Mix turns the instrument down",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/effects/aether_reverb.h",
+      "line": "3546-3547",
+      "problem": "The mix law is equal power, which assumes dry and wet of equal level, but the wet level depends strongly on Decay and Size and has no make-up gain.",
+      "consequence": "Mix 1 at the defaults is about 14 to 16 dB quieter than Mix 0. Turning Mix or Dream up makes the sound smaller, and Size and Decay act as volume controls.",
+      "evidence": "Code: `chunkDryGain_ = std::cos(mix * kHalfPi); chunkWetGain_ = std::sin(mix * kHalfPi);`. Measured steady noise, output against input: mix 0 0.0 dB, 0.35 -1.3 dB, 0.5 -2.9 dB, 1.0 -16.2 dB. Wet gain at size 0.5: decay 1 s -19.4 dB, 4 s -14.1 dB, 20 s -8.8 dB, 60 s -6.0 dB; at decay 4 s: size 0.1 -5.3 dB, size 0.9 -18.5 dB.",
+      "suggested_fix": "aether_reverb.h: compute a wet make-up gain in updateDecayAndDamping() from the line gains, about sqrt(mean(1 - g_i^2)) inverted relative to a reference, limited to +12 dB, smoothed over 200 ms, held under freeze, and apply it to the wet bus before the mix.",
+      "failing_test": "TEST_CASE \"AetherReverb_WetLevelStaysNearDryAcrossDecayAndSize\" in dsp/tests/unit/effects/aether_reverb_test.cpp: steady noise, mix 1, decay 1 / 4 / 20 s and size 0.1 / 0.5 / 0.9; wet level within 6 dB of the input.",
+      "sources": []
+    },
+    {
+      "title": "The non-finite recovery switches Freeze off while the Freeze parameter stays on",
+      "severity": "low",
+      "file": "dsp/include/krate/dsp/effects/aether_reverb.h",
+      "line": "4144-4150",
+      "problem": "beginDeferredClear() clears freezeTarget_ and the bloom notes, and the processor pushes Freeze only when an Aether parameter changes.",
+      "consequence": "After a recovery the button shows Freeze on but the reverb is not frozen, and held notes have no bloom.",
+      "evidence": "`freezeTarget_ = false; freezeRamp_.snapTo(0.0f);` in beginDeferredClear(); `if (aetherParamGeneration_ == lastAppliedAetherParamGeneration_) {` returns early in pushAetherParamsIfDirty().",
+      "suggested_fix": "Processor: when getNonFiniteRecoveryCount() of the reverb changes and isRecovering() is false again, mark the Aether parameters dirty.",
+      "failing_test": "",
+      "sources": []
+    }
+  ],
+  "covered": [
+    "dsp/include/krate/dsp/effects/aether_reverb.h",
+    "dsp/include/krate/dsp/processors/diffusion_network.h",
+    "dsp/include/krate/dsp/processors/pitch_shift_processor.h",
+    "plugins/seraphis/src/parameters/aether_params.h",
+    "plugins/seraphis/src/engine/seraphis_engine_config.h",
+    "plugins/seraphis/src/processor/processor.cpp",
+    "dsp/include/krate/dsp/systems/seraphis_engine.h",
+    "dsp/include/krate/dsp/systems/seraphis_macro_matrix.h"
+  ],
+  "not_checked": [
+    "dsp/include/krate/dsp/primitives/stft.h was not read; the spectral stage was only measured at diffusion 0, where it is transparent, and the level and sound of Spectral Diffusion above 0 were not measured",
+    "the per-sample code of the granular shifter in pitch_shift_processor.cpp was not read; its grain sidebands and aliasing were not measured on their own",
+    "the diffuser's own delay steps while Size moves (snapSmoothers once per 64 samples) were not separated from the delay-line steps",
+    "bloom after a voice steal and after a polyphony change was read in the engine only in part and not rendered",
+    "click on setDensity changes and the tone of the damping control",
+    "growth was looked for only at 48 kHz with decay 60 s, damping 0, mod depth 1, sends 0 or 1, size 0 / 0.5 / 1 and dimensionality 0 / 0.5 / 1 over 90 s: none found, every tail fell below -115 dB",
+    "recovery path: it is armed by non-finite values only and peaks stayed below 0.8 in those runs; loud multi-voice playing through the whole plugin was not rendered"
+  ]
+}

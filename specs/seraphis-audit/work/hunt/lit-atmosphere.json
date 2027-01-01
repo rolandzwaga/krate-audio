@@ -1,0 +1,108 @@
+{
+  "findings": [
+    {
+      "title": "Atmos Freeze is a raw 46 ms loop with a hard seam: it buzzes at 21.5 Hz and moves the pitch to the FFT grid",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/processors/spectral_freeze_oscillator.h",
+      "line": "235-257",
+      "problem": "freeze() transforms one frame without an analysis window, and every bin k then advances by its bin-centre phase 2*pi*k*hop/N per frame. That is a circular rotation of the captured frame by one hop, so all overlapping frames hold the same value at the same output time and the Hann overlap-add (sum 1) only multiplies them by 1. The output is the captured block played as a loop of N samples (2048 = 46.4 ms at 44.1 kHz) with no crossfade at the seam. The comment says the synthesis window 'ensures smooth overlap-add reconstruction' for frequencies off the bin grid; the measurement contradicts it. The published phase vocoder advances a component by its own instantaneous frequency times the hop, with the bins around a peak rotated together.",
+      "consequence": "Any frozen note whose partials are not multiples of 21.53 Hz (practically all notes) gets a click at every seam, 21.5 times per second: a buzz with energy up to 20 kHz. The spectrum can only hold multiples of fs / N, so the pitch is wrong too: A3 (220 Hz) becomes a 215.3 Hz line (-37 cents) with a 236.9 Hz line beside it. Heard whenever Freeze is on and Freeze Mix is above 0, for example in the factory preset Ghost Choir (Freeze Mix 0.70).",
+      "evidence": "Code: 'fft_.forward(captureBuffer_.data(), captureComplexBuf_.data());' (no window) and 'phaseAccumulators_[k] += phaseIncrements_[k];' with 'phaseIncrements_[k] = expectedPhaseIncrement(k, hopSize_, fftSize_);'. Measured on the oscillator at 44.1 kHz, N = 2048: max |out[i+2048] - out[i]| = 6e-6, and the output equals a rotation of the raw capture within 3e-6. A 440 Hz sine (0.3): largest sample step 0.40 against 0.019 in the input (x21); energy above 5 kHz -45.4 dB against -99.4 dB in the input; level at 440 Hz falls from -10.5 dB to -99.6 dB, lines at 430.7 Hz (-13.3 dB) and 452.2 Hz (-15.7 dB) replace it. A 430.664 Hz sine (exactly on a bin) is clean, which is the only case the comment covers; the test SC-001 accepts the beating and checks only the spectral peak within 1 %. Prototype of the fix below, same signals: step x1.00, energy above 5 kHz -99.4 dB, 440 Hz at -10.5 dB; a 16-harmonic 110 Hz and 220 Hz tone are also reproduced to 0.1 dB.",
+      "suggested_fix": "Add an opt-in mode to SpectralFreezeOscillator, so Ruinae's oscillator_adapters.h keeps its sound, and use it in AtmosphereEngine. (1) spectral_freeze_oscillator.h: add 'void freezeTracked(const float* input, size_t length)' that needs length == fftSize_ + hopSize_ and returns without effect otherwise. Window input[0..N) and input[hop..hop+N) with the Hann table synthesisWindow_, transform both (one more Complex vector of numBins_, allocated in prepare()); magnitudes and initial phases come from the SECOND frame. For k in 2..numBins-3, k is a peak if its magnitude exceeds both neighbours on each side. Peak increment per hop: e = 2*pi*k*hop/N; d = phase2[k] - phase1[k] - e, wrapped to [-pi, pi]; inc = e + d. Split the axis halfway between neighbouring peaks and give every bin of a region the inc of its peak, in a second vector trackedIncrements_ (no peak: keep phaseIncrements_). Set a member bool tracked_ = true; freeze() and reset() set it to false. Move the output-buffer reset and pipeline pre-fill of freeze() into a private helper that both functions call. (2) synthesizeFrame(): when tracked_, advance phaseAccumulators_ by trackedIncrements_ and use a normalisation of 1 / sum(w^2) at 75 % overlap (= 1 / 1.5 for Hann) in place of colaNormalization_, because the frame now carries the analysis window as well; partialMode_ stays as it is. (3) atmosphere_engine.h: size freezeCapture_[ch] in prepare() (line 545) to getFftSize() + getHopSize(); in captureFreeze() set need = getFftSize() + getHopSize(), keep the early return on too little history, extract 'need' samples and call freezeTracked(). Correct the comment in freeze(). No allocation is added outside prepare().",
+      "failing_test": "TEST_CASE(\"AtmosphereEngine_FreezeHoldsAnOffBinToneWithoutASeam\", \"[atmosphere]\") in dsp/tests/unit/systems/atmosphere_engine_spectral_test.cpp: at 44.1 kHz, blur disabled, level 1, freezeMix 1, feed a 440 Hz sine of amplitude 0.3 for 2 s, call captureFreeze(), render 3 s more and analyse the last 2 s. Assert (a) the Hann-windowed amplitude at 440 Hz is within 0.5 dB of 0.3; (b) the RMS after a 4th-order 5 kHz high-pass is at least 60 dB below the total RMS (today 32 dB); (c) the largest sample-to-sample step is at most 1.2 times that of the input sine (today 21 times). Repeat (b) and (c), against the input's own values + 1 dB, with a 16-harmonic 220 Hz tone with 1/h amplitudes and phases h rad.",
+      "sources": [
+        "J. Laroche and M. Dolson, 'New Phase-Vocoder Techniques for Pitch-Shifting, Harmonizing and Other Exotic Effects', IEEE WASPAA 1999, sections 3.1, 3.2 and 3.5: the phases of a peak must advance by frequency x hop R from frame to frame, applied to all bins of the peak's region of influence (read in full text: https://www.ee.columbia.edu/~dpwe/papers/LaroD99-pvoc.pdf)",
+        "J. O. Smith, Spectral Audio Signal Processing, W3K Publishing, 2011, section 'Phase Vocoder': the phase derivative gives the instantaneous frequency inside a channel (https://ccrma.stanford.edu/~jos/sasp/Phase_Vocoder.html)"
+      ]
+    },
+    {
+      "title": "Atmos Blur lowers the level of the layer by up to 6 dB, because nothing makes up for the lost overlap-add coherence",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/systems/atmosphere_engine.h",
+      "line": "2650-2653",
+      "problem": "Blur adds an independent uniform phase of +/- blur*pi to every bin in every frame and keeps the overlap-add normalisation for coherent frames, 1 / sum(w^2) = 1/1.5. Frames with random phases add in power, not in amplitude. With s = sin(pi*blur)/(pi*blur), the output power is s^2 + (1 - s^2)/4 of the input (Hann analysis and synthesis windows, 75 % overlap). The comment 'MAGNITUDE IS NEVER WRITTEN ... a decoherer and not a filter' is true per frame, not for the output level.",
+      "consequence": "Turning Blur up makes the atmosphere quieter instead of only foggier: -2.6 dB at 50 %, -4.5 dB at 70 % (the factory preset that sets Blur to 0.70), -6 dB at 100 %. The Dissolve macro drives Blur to 0.40 and loses 1.7 dB of the layer it is meant to bring forward.",
+      "evidence": "'spectrum.setPhase(k, spectrum.getPhase(k) + blurAmount * kPi * blurRng_.nextFloat());' with no gain anywhere after it. Measured on the engine at 44.1 kHz with the same seed and an 8-harmonic 440 Hz tone, L + R RMS relative to blur 0: 0.2 -> -0.43 dB, 0.4 -> -1.68, 0.5 -> -2.56, 0.7 -> -4.54, 1.0 -> -6.01 dB; 110 Hz gives the same within 0.1 dB, and the formula gives -2.56 and -4.54 dB.",
+      "suggested_fix": "atmosphere_engine.h, pumpBlur(): once per frame pair, after blurAmount is read, compute s = (blurAmount > 1e-4f) ? sin(kPi*blurAmount)/(kPi*blurAmount) : 1 and g = 1 / sqrt(s*s + 0.25f*(1 - s*s)). In the non-zero branch multiply every bin of the spectrum by g (setMagnitude(k, g * getMagnitude(k)), DC and Nyquist included) before synthesize(), so the overlap-add smooths gain changes. Leave the exact blur == 0 path as it is. Re-check the Atmos Level of the preset with Blur 0.70 and the level-based bars of the Dissolve macro test.",
+      "failing_test": "TEST_CASE(\"AtmosphereEngine_BlurKeepsTheLevel\", \"[atmosphere]\") in dsp/tests/unit/systems/atmosphere_engine_spectral_test.cpp: render an 8-harmonic 440 Hz tone for 30 s with the same seed at blur 0, 0.4, 0.7 and 1.0; assert that the L + R RMS of seconds 10 to 30 stays within 0.7 dB of the blur 0 render (today -6.0 dB at 1.0).",
+      "sources": [
+        "J. O. Smith, Spectral Audio Signal Processing, W3K Publishing, 2011, section 'Overlap-Add Decomposition': the constant-overlap-add condition gives unity gain only when the frames are the unmodified windowed signal (https://ccrma.stanford.edu/~jos/sasp/Overlap_Add_Decomposition.html)",
+        "J. O. Smith, Spectral Audio Signal Processing, 2011, section 'Weighted Overlap Add' (https://ccrma.stanford.edu/~jos/sasp/Weighted_Overlap_Add.html). The power formula itself was derived here from both windows and confirmed by measurement; it is not quoted from a paper."
+      ]
+    },
+    {
+      "title": "The 1/sqrt(n) grain gain counts grains that are still silent, so sparse grain settings pump by 3 dB at every grain start and end",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/systems/atmosphere_engine.h",
+      "line": "2536-2537",
+      "problem": "The gain target is 1/sqrt(number of live grains), smoothed over 50 ms. A newborn grain counts in full while its envelope is still 0, and a dying grain counts until its last sample. From 1 to 2 grains the gain falls by 3 dB in 50 ms, just when the older grain is loudest, and it rises by 3 dB when the silent old grain is removed. The specification justifies this with n changing 'rarely and by +/-1 out of ~16', which holds only for the default density and length. Overlap normalisation in the literature uses the sum of the windows, not their count.",
+      "consequence": "With about 1 to 3 overlapping grains (Density x Grain Length, both ordinary knob positions) the layer pumps: the 5 to 95 % level range is 7.8 dB at 1 grain/s x 2 s, against 5.1 dB with no population gain at all and 1.0 dB with an envelope-weighted gain. The factory preset with 8 grains/s x 0.35 s (overlap 2.8) has gain jumps of up to 2.9 dB within 100 ms. At the default overlap of 16 the effect is only 0.3 dB.",
+      "evidence": "'1.0f / std::sqrt(static_cast<float>(std::max(std::size_t{1}, activeCount_)))'. Measured on the engine: 1 grain/s x 1.9 s, jitter 0, Hann, steady 1 kHz sine; the 25 ms RMS sits at -6.1 to -6.8 dB and jumps to -3.0 dB and back once per second, when one grain has retired and the next is not yet born. The level ranges come from a power model of the same scheduler, envelopes and 50 ms smoother over 200 s.",
+      "suggested_fix": "atmosphere_engine.h: store the mean square of each conditioned envelope in a std::array<float, kEnvelopeTypeCount>, filled in regenerateEnvelopeBank(). In runControlStep(), in the loop over the active grains, add up e*e with e = GrainEnvelope::lookup(activeEnvelope(), kEnvelopeTableSize, ageSamples * envPhaseInc), and set the gain target to 1 / sqrt(max(1, sum / meanSquare)) in place of the grain count. The mean of sum / meanSquare is the mean grain count, so the level at 16 grains stays where it is.",
+      "failing_test": "TEST_CASE(\"AtmosphereEngine_SparseGrainsDoNotPump\", \"[atmosphere]\") in the DSP systems test file that holds AtmosphereEngine_PopulationGain: density 1, grain length 1.9 s, jitter 0, Hann, no spread, drift, pan or decorrelation, steady 1 kHz sine; over seconds 10 to 30 assert that two 25 ms RMS readings 100 ms apart never differ by more than 1.5 dB (today 3 dB).",
+      "sources": [
+        "J. O. Smith, Spectral Audio Signal Processing, W3K Publishing, 2011, section 'Overlap-Add Decomposition': the amplitude of an overlap-add is set by the sum of the shifted windows, which must be constant (https://ccrma.stanford.edu/~jos/sasp/Overlap_Add_Decomposition.html)",
+        "D. Keller and C. Rolfe, 'The Corner Effect', 1998, section 'The overlap': average overlap follows from grain rate and grain duration, and overlapping grains reinforce each other (https://ccrma.stanford.edu/~dkeller/pdf/KellerRolfe98.pdf)"
+      ]
+    },
+    {
+      "title": "Grains transposed up alias at full level: the capture ring is read faster than it was written with no low-pass",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/systems/atmosphere_engine.h",
+      "line": "2169-2176",
+      "problem": "A grain reads the ring at ratio r (up to 4 from the Pitch knob, 8 with spread and drift) through two-point linear interpolation. For r > 1 everything in the source above fs / (2r) folds back. Resampling theory asks for a low-pass at the lower of the two Nyquist frequencies first; linear interpolation has none, its sinc^2 response only rolls off gently.",
+      "consequence": "With Atmos Pitch at +24 st all content above 5.5 kHz lands as inharmonic tones anywhere in the band; at +12 st all content above 11 kHz. Bright clouds (Glass, Metal, high Richness, or high notes) get a harsh, non-harmonic layer. No factory preset raises Atmos Pitch; the preset with Pitch Spread 0.50 reaches about +8 st.",
+      "evidence": "'reader.indexAt(ageNow, newerOffset, idxL0[m], idxL1[m], fracL[m]);' followed directly by the two-point lerp in accumulateGrainSpanSIMD. Measured at 44.1 kHz with a -20 dB sine: 10 kHz at +24 st lands at 4.1 kHz with -27.6 dB, 8 kHz at +24 st at 12.1 kHz with -29.5 dB. A 7 kHz sine at -12 st, a correct transposition, reads -31.3 dB, so the alias is as loud as a wanted partial.",
+      "suggested_fix": "atmosphere_engine.h: keep low-passed copies of the capture ring, cut at fs/4 and fs/8 (written in pass A of renderGrainChunk with a steep biquad cascade or half-band FIR), and let each grain choose its ring at birth from ratioMax (above about 1.19: fs/4 copy, above 2.4: fs/8 copy). To save memory the copies can be allocated only when the pitch range is used, or stored decimated by 2 and 4.",
+      "failing_test": "TEST_CASE(\"AtmosphereEngine_TransposedGrainsDoNotAlias\", \"[atmosphere]\") in dsp/tests/unit/systems/atmosphere_engine_spectral_test.cpp: pitch +24 st, no spread or drift, 10 kHz sine at -20 dB, 44.1 kHz; assert that the amplitude at 4.1 kHz is below -65 dB (today -27.6 dB) and that a 2 kHz sine at the same setting still gives 8 kHz within 1 dB of today's level.",
+      "sources": [
+        "J. O. Smith, Physical Audio Signal Processing, W3K Publishing, 2010, section 'Linear Interpolation Frequency Response': sinc^2 response, not flat in the passband, first side lobe only 26 dB down (https://ccrma.stanford.edu/~jos/pasp/Linear_Interpolation_Frequency_Response.html)",
+        "J. O. Smith, Physical Audio Signal Processing, 2010, section 'Delay-Line Interpolation': linear interpolation sounds good when the signal bandwidth is small compared with half the sampling rate (https://ccrma.stanford.edu/~jos/pasp/Delay_Line_Interpolation.html)"
+      ]
+    },
+    {
+      "title": "With all grain spreads at 0 every grain reads the same spot, and the layer gets 10 to 16 dB louder",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/systems/atmosphere_engine.h",
+      "line": "1885-1888",
+      "problem": "The 1/sqrt(n) gain is right only for uncorrelated grains, whose powers add. With Position Spread, Pitch Spread and Drift Range (or Drift Depth) at 0, all grains read the same age at ratio 1, so they are identical copies, their amplitudes add, and the sum grows with sqrt(n) after the gain.",
+      "consequence": "A user who turns the three knobs down for a still, in-tune bed gets a strong level jump that depends on Density and Grain Length, and that drives the limiter.",
+      "evidence": "'birthAge = positionSeconds_ * sampleRate_ * (1.0 + uPos * positionSpread_)' (casts left out) gives every grain the same age at spread 0. Measured, left channel relative to the input, 8-harmonic 220 Hz tone: density 4 x 4 s: -6.8 dB with the default spreads, +3.0 dB with none; density 20 x 4 s: -7.2 dB and +8.7 dB. With only Pitch Spread and Drift Range at 0 the level stays at -6.1 dB, so a small position offset is enough.",
+      "suggested_fix": "atmosphere_engine.h, tryBirthGrain() step (d): guarantee a minimum position scatter of 40 ms before the clamp: missing = max(0, 0.04 * sampleRate_ - 2 * positionSeconds_ * sampleRate_ * positionSpread_); birthAge += 0.5 * (uPos + 1) * missing. uPos is already drawn, so the random streams do not move, and settings with more than 40 ms of scatter (the defaults have 600 ms) stay bit-identical.",
+      "failing_test": "TEST_CASE(\"AtmosphereEngine_ZeroSpreadKeepsTheLevel\", \"[atmosphere]\") in the DSP systems test file that holds AtmosphereEngine_PopulationGain: density 4, length 4 s, 8-harmonic 220 Hz tone; the RMS of seconds 10 to 30 with position spread, pitch spread, drift range and decorrelation at 0 must be within 4 dB of the RMS at the default spreads (today 9.8 dB).",
+      "sources": [
+        "D. Keller and C. Rolfe, 'The Corner Effect', 1998, sections 'The complex' and 'The overlap': the overlap among grains gives reinforcement that depends on the delay between them, and only independent streams follow the statistical sum (https://ccrma.stanford.edu/~dkeller/pdf/KellerRolfe98.pdf). The N against sqrt(N) law is standard and is confirmed here by the measurement."
+      ]
+    },
+    {
+      "title": "The freeze drone is about 7 dB louder than the grain layer it replaces",
+      "severity": "low",
+      "file": "dsp/include/krate/dsp/systems/atmosphere_engine.h",
+      "line": "2810-2815",
+      "problem": "Freeze Mix crossfades a drone at the input level with a grain bed that sits 7 dB lower (pan law 3 dB, Hann mean power 4.3 dB).",
+      "consequence": "Raising Freeze Mix also raises the level of the layer.",
+      "evidence": "Measured RMS per channel relative to the input: grain bed -6.8 dB at the defaults, drone 0.0 dB ('freezeL_[i] * mix' has no trim).",
+      "suggested_fix": "atmosphere_engine.h, finishChunk(): scale the drone by 0.45 (-7 dB) and raise Atmos Level in the preset Ghost Choir to match.",
+      "failing_test": "",
+      "sources": [
+        "Measurement only; the mean power 3/8 of a Hann window is textbook material (J. O. Smith, Spectral Audio Signal Processing, 2011)."
+      ]
+    }
+  ],
+  "covered": [
+    "dsp/include/krate/dsp/systems/atmosphere_engine.h",
+    "dsp/include/krate/dsp/processors/grain_scheduler.h",
+    "dsp/include/krate/dsp/core/grain_envelope.h",
+    "dsp/include/krate/dsp/processors/grain_span_simd.h",
+    "dsp/include/krate/dsp/processors/spectral_freeze_oscillator.h",
+    "dsp/include/krate/dsp/primitives/stft.h",
+    "dsp/include/krate/dsp/primitives/rolling_capture_buffer.h"
+  ],
+  "not_checked": [
+    "Regular triggering and jitter were checked by calculation only: Density stops at 20 grains/s, so triggering stays below the pitch range, and grains of 50 ms or more keep envelope side lobes within tens of Hz of each partial; no defect found there.",
+    "The short blur window (1024 points, 23 ms) spreads a 110 Hz line so far that only 15 % of its energy stays within a semitone at blur 1; the specification chose 1024 on purpose (OQ-3), so it is not reported as a finding.",
+    "Laroche and Dolson, 'Improved phase vocoder time-scale modification of audio', IEEE Trans. Speech and Audio Processing, 1999 (identity phase locking): not opened, known only through the reference in their WASPAA 1999 paper.",
+    "Keller and Truax 1998 was searched by keyword, not read in full; Bitton and others (arXiv 2008.01393) was not opened, because it is background only.",
+    "The measurements used the DSP classes at 44.1 kHz (freeze also at 48 kHz), not the complete plugin; how loud the aliased partials are in real Seraphis clouds was not measured."
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "groups": [
+    ["life-modulators#1", "voices-engine#1"],
+    ["atmosphere#1", "lit-atmosphere#1"],
+    ["atmosphere#8", "lit-atmosphere#2"],
+    ["atmosphere#10", "lit-atmosphere#5"],
+    ["atmosphere#9", "macros-parameters#5"],
+    ["morph-entropy#4", "macros-parameters#1"],
+    ["threading#1", "morph-entropy#1"],
+    ["morph-entropy#2", "threading#3"],
+    ["threading#2", "editor-wiring#3"],
+    ["lit-body#2", "body#5"],
+    ["voices-engine#11", "cloud#6"],
+    ["body#2", "voices-engine#4"]
+  ]
+}

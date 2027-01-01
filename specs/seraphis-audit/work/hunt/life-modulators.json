@@ -1,0 +1,113 @@
+{
+  "findings": [
+    {
+      "title": "Growth envelope works only once per voice slot: every later note starts at full level",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/systems/seraphis_voice.h",
+      "line": "545-548",
+      "problem": "GrowthEnvelope::trigger() does nothing unless the phase is Idle, and after a completed rise it holds phase Complete with value 1. Only GrowthEnvelope::reset() returns it to Idle, and the voice calls that only in silence() and resetRunState() (steal, engine reset, non-finite recovery). When a voice retires normally, SeraphisEngine::runPostRenderControlStep only calls allocator_.voiceFinished(v), and the next note is dispatched as a plain voices_[i].noteOn(). So on a slot that has already played one full growth, growth stays at 1 while Growth mode has set all pre-sustain stage times to 0 ms. A rise that was cut short by a release resumes at its old position in the next note.",
+      "consequence": "In Growth mode the first note of each of the 8 slots swells. As soon as slots are reused after their tails, notes start at full envelope level at once instead of over 1 to 60 s. The factory presets First Light, Approach Vector and Rising Dread use Growth, so they lose their character after the first pass over the voices, and a chord can mix swelling and instant notes.",
+      "evidence": "seraphis_voice.h: 'mse_.gate(true); if (envMode_ == EnvelopeMode::Growth) { growth_.trigger();  // no-op while Rising }'. growth_envelope.h trigger(): 'if (phase_ == Phase::Idle) { phase_ = Phase::Rising; elapsed_ = 0.0; }'. Measured with SeraphisEngine at 48 kHz, polyphony 1, growth 4 s, velocity 100, second note struck after the allocator reported the slot Idle: first note env = 0.0000 at 5 ms, 0.0090 at 0.5 s, 0.2744 at 2 s, 0.5511 at 4 s; second note env = 0.5511 at 5 ms. With growth 8 s, output RMS over the first 100 ms: 0.00011 for the first note against 0.17486 for a later note on the retired slot (+64 dB).",
+      "suggested_fix": "dsp/include/krate/dsp/systems/seraphis_voice.h, SeraphisVoice::noteOn: before mse_.gate(true), in Growth mode, if !mse_.isActive() call growth_.reset(), then gate and trigger as today. With the envelope idle the excitation gain is already 0, so the reset makes no step. Do not touch GrowthEnvelope::trigger() itself: Vorago uses the same class. The case of a note-on while the envelope is still releasing is a separate finding (repeat of a key during its release).",
+      "failing_test": "TEST_CASE \"SeraphisEngine_GrowthRisesOnEveryNoteOfAReusedVoice\" in dsp/tests/unit/systems/seraphis_engine_test.cpp: engine with polyphony 1, Growth mode, growth 1 s, release 50 ms, atmosphere level 0, body cloud mix 0; play a note for 1.5 s, release it, render until getVoiceState(0) is Idle, play it again. Assert that getEnvelopeOutput() per control chunk of the second note equals that of the first within 1e-4 (today 0.55 against 0.00 in the first chunk). Add the same check for a first note released after 0.3 s."
+    },
+    {
+      "title": "Repeating a key during its release skips the attack: the envelope jumps to sustain in 5 ms",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/systems/seraphis_voice.h",
+      "line": "376",
+      "problem": "The voice uses RetriggerMode::Legato for every note-on. In that mode MultiStageEnvelope::gate(true) on a Releasing envelope does not restart a stage: it goes straight to Sustaining, whose level smoother has a 5 ms settling time. The allocator sends a repeat of a note whose voice is still releasing to that same voice. The comment justifies Legato only by the wish not to restart the attack on a re-articulation; but Hard mode starts stage 0 from the current level, so for a releasing voice it gives a click-free rise over the set attack time. In Growth mode the same path ignores the growth duration, because the growth value is still held at 1.",
+      "consequence": "With the default 8 s release, repeating a pad key or chord a few seconds after letting it go gives an abrupt onset instead of the 2 s attack (or a 10 s attack, or a 60 s growth). The Attack and Growth Duration settings are ignored for these notes.",
+      "evidence": "seraphis_voice.h 'mse_.setRetriggerMode(RetriggerMode::Legato);' and multi_stage_envelope.h gate(): 'else if (state_ == MultiStageEnvState::Releasing) { ... state_ = MultiStageEnvState::Sustaining; currentStage_ = sustainPoint_; }' with 'kSustainSmoothTimeMs = 5.0f'. Measured at 48 kHz, defaults, key repeated 5 s into the release: env 0.00166 before the repeat, 0.40633 after 1.3 ms, 0.54853 after 5.3 ms, in Standard and in Growth mode (4 s) alike. Output RMS of the first 100 ms, repeat 6 s into the release: Standard 0.11305 against 0.01892 for a fresh note (+15 dB); Growth 8 s: 0.11711 against 0.00011 (+60 dB).",
+      "suggested_fix": "dsp/include/krate/dsp/systems/seraphis_voice.h, SeraphisVoice::noteOn. (1) Standard mode: directly before mse_.gate(true) call mse_.setRetriggerMode(mse_.isReleasing() ? RetriggerMode::Hard : RetriggerMode::Legato), so a releasing voice runs stage 0 from its current level while a held note is still not restarted. (2) Growth mode and mse_.isReleasing(): keep the composite continuous and let it rise again. Compute c = growth_.getCurrentValue() * mse_.getOutput() / stageLevel_[sustain] * oldVelocity / newVelocity, clamped to [0, 1]; add GrowthEnvelope::continueFrom(float v) (phase Rising, elapsed_ = duration_ * tau with tau = 0.5 - ln(1 / (l0_ + v / invSpan_) - 1) / kSteepness clamped to [0, 1], smoother snapped to v) and MultiStageEnvelope::jumpToSustain() (state Sustaining, currentStage_ = sustainPoint_, output_ = that stage's level), and call both instead of gate and trigger. Both new methods are used by Seraphis only.",
+      "failing_test": "TEST_CASE \"SeraphisVoice_RepeatDuringReleaseRunsTheAttackAgain\" in dsp/tests/unit/systems/seraphis_voice_test.cpp: for Standard (attack 2 s) and Growth (4 s), hold a note 8 s, noteOff, render 5 s, noteOn again at the same velocity. Assert that getEnvelopeOutput() 20 ms after the repeat is below 0.05 (today 0.55), that no chunk-to-chunk change in the first second exceeds 0.02, and that the sustain level is reached later. Keep the existing section 'a legato retrigger on a Releasing envelope does not drop the composite' green."
+    },
+    {
+      "title": "Changing Envelope Mode while a note sounds cuts it to silence, or jumps it to full level",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/systems/seraphis_voice.h",
+      "line": "581-593",
+      "problem": "setEnvelopeMode switches envMode_ at once for all voices, sounding ones included. renderOneChunk then multiplies by growth_.getCurrentValue(), but a note that began in Standard mode never triggered the growth envelope, which is Idle at 0 (or holds an old value). In the other direction the factor is dropped at once, whatever its value.",
+      "consequence": "Standard to Growth on a held note: the excitation goes to 0 from one chunk to the next and stays there until the key is struck again. Growth to Standard during the rise: the note jumps to the sustain level. This happens on a menu change, on automation and when a preset with the other mode is loaded while notes are held.",
+      "evidence": "'envMode_ = mode;' without a look at the voice state, and 'const float gGrowth = growth_.getCurrentValue(); ... const float g = velocity_ * gGrowth * mse_.process();'. Measured: held Standard note env 0.5512; in the first chunk after the switch 0.0000; 30 s later still 0.0000 with voice level 0.000000; back to Standard: 0.5512 in the next chunk.",
+      "suggested_fix": "dsp/include/krate/dsp/systems/seraphis_voice.h: keep the requested mode in envMode_ and add activeEnvMode_, which noteOn copies from envMode_ before the gate (pushing the matching pre-sustain stage times into mse_ there) and resetRunState copies too. renderOneChunk and applyStage read activeEnvMode_; setEnvelopeMode applies at once only when !mse_.isActive().",
+      "failing_test": "TEST_CASE \"SeraphisVoice_EnvelopeModeChangeKeepsTheHeldNote\" in dsp/tests/unit/systems/seraphis_voice_test.cpp: hold a Standard note to sustain, call setEnvelopeMode(Growth), render 1 s, assert getEnvelopeOutput() stays within 1e-3 of its value before; the same for Growth to Standard at half of the rise, asserting no chunk-to-chunk change above 0.02; then assert that the next note uses the new mode."
+    },
+    {
+      "title": "In Growth mode the sound keeps swelling after the key is released",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/systems/seraphis_voice.h",
+      "line": "1081-1088",
+      "problem": "noteOff starts the release of the stage envelope, but the growth factor goes on rising along its S-curve. With a long release the early logistic rises much faster (about 10 / duration per second) than the release falls (time constant release / 9.2), so the product grows after note-off.",
+      "consequence": "A short tap with a short growth and the default 8 s release is almost silent while the key is down and then swells on its own: for a 1 s growth about 32 dB above the level at release, 0.6 s after the key went up.",
+      "evidence": "'growth_.processBlock(n); const float gGrowth = growth_.getCurrentValue(); ... velocity_ * gGrowth * mse_.process()' runs the same way while mse_ is releasing. Measured, key held 0.1 s, release 8 s, velocity 127: growth 1 s: env 0.00761 at release, peak 0.30959 at 0.61 s after it; growth 3 s: 0.00186 to 0.07321 at 1.60 s; growth 5 s: 0.00100 to 0.02216 at 2.27 s.",
+      "suggested_fix": "dsp/include/krate/dsp/systems/seraphis_voice.h, renderOneChunk Growth branch: call growth_.processBlock(n) only while !mse_.isReleasing(), so the factor is held at its value during the release. A repeat of the key continues the rise from there.",
+      "failing_test": "TEST_CASE \"SeraphisVoice_GrowthNeverRisesAfterNoteOff\" in dsp/tests/unit/systems/seraphis_voice_test.cpp: Growth 1 s, release 8 s, noteOff after 0.1 s; assert that getEnvelopeOutput() per chunk never exceeds its value at note-off by more than 1e-4 during the next 3 s."
+    },
+    {
+      "title": "Spatial Growth: the positive half does nothing and the negative half switches the orbit off for good",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/processors/orbit_modulator.h",
+      "line": "276-308",
+      "problem": "The orbit radius starts at its maximum 1.0 and is clamped to [0.05, 1], so a growth above 0 has nothing to grow. A growth below 0 integrates down to 0.05 in about 9.5 / |growth| seconds and stays there; growth 0 holds whatever radius is left. The voice never restarts the radius on a note: only a steal or an engine reset does, and the orbit also runs down in idle voices.",
+      "consequence": "Values from 0 to +1 sound the same, although the tooltip says the orbit expands. With any negative value the movement is gone some seconds after the plugin starts, before the first note, for every note. After the knob is turned back to 0, or a preset with 0 is loaded without an engine reset, the radius stays at 5 % and Spatial Depth seems dead.",
+      "evidence": "initState: 'radius_ = 1.0;'; advanceControlStep: 'radius_ = std::clamp(radius_ + growth_ * kRadiusRate * dt, kRadiusMin, 1.0)'. Measured max |x| at depth 1 during a note struck after 30 s of idle: growth 0: 1.000, growth +1: 1.000, growth -1: 0.050, growth -0.5: 0.050. Tooltip: 'Orbit radius shrinks below zero and expands above'.",
+      "suggested_fix": "dsp/include/krate/dsp/processors/orbit_modulator.h: add restartRadius(), which sets radius_ to kRadiusMin when growth_ > 0 and to 1.0 otherwise and leaves the phases alone. Call it in SeraphisVoice::noteOn when the voice is not sounding (!hasSounded_ or isFinished(), read before hasSounded_ is set), so every note runs its own inward or outward spiral. The 20 ms output smoother covers the change.",
+      "failing_test": "TEST_CASE \"SeraphisVoice_SpatialGrowthShapesEveryNote\" in dsp/tests/unit/systems/seraphis_voice_test.cpp: depth 1, rate 0.5 Hz, 30 s of advanceLifeOnly, then a note. Assert max |azimuth| over the first 2 s is above 0.8 for growth -1 (today 0.05) and below 0.4 for growth +1 (today 1.0), and that for growth +1 it exceeds 0.9 between 10 and 14 s."
+    },
+    {
+      "title": "All voices orbit at exactly the same rate, so their relative positions never change",
+      "severity": "low",
+      "file": "dsp/include/krate/dsp/systems/seraphis_voice.h",
+      "line": "629",
+      "problem": "Each voice gets the same rate in Hz and only its start phases differ by seed, so the phase offsets between voices are constant.",
+      "consequence": "The voices of a chord turn as one rigid picture, although the comment at setCoupling(0) says they must drift independently.",
+      "evidence": "'void setSpatialRate(float hz) noexcept { orbit_.setRate(hz); }' with one p.spatialRateHz for all voices, and in OrbitModulator 'omega1 = kTwoPi * rate'.",
+      "suggested_fix": "seraphis_voice.h, setSpatialRate: multiply by a fixed per-voice factor drawn from the seed, for example 0.9 to 1.1.",
+      "failing_test": ""
+    },
+    {
+      "title": "The reverb size breath has a lasting upward offset",
+      "severity": "low",
+      "file": "dsp/include/krate/dsp/effects/aether_reverb.h",
+      "line": "3337",
+      "problem": "The breath is added to Size as if it were centred on 0, but the asymmetric shape has a mean of +0.144.",
+      "consequence": "Raising Size Breath also makes the average room larger: about +0.14 of the Size range at depth 1 and +0.03 at the default 0.2.",
+      "evidence": "'const float breath = sizeBreathDepth_ * breath_.getCurrentValue();'; measured mean of BreathingModulator over 10 cycles at 0.05 Hz and depth 1: 0.1437.",
+      "suggested_fix": "aether_reverb.h, updateGeometry: subtract the mean of the breath shape (a named constant) before the depth multiply.",
+      "failing_test": ""
+    },
+    {
+      "title": "Wander Rate runs backwards: a higher value is slower",
+      "severity": "low",
+      "file": "plugins/seraphis/src/processor/processor.cpp",
+      "line": "2421-2425",
+      "problem": "The parameter named Wander Rate is passed unchanged to BrownianDrift::setSmoothness, where 1 means the slowest walk (30 s) and 0 the fastest (0.2 s).",
+      "consequence": "Turning the rate up slows the stereo wander; only the tooltip says so, and the host's automation lane shows just the name and a percentage.",
+      "evidence": "'widthDrift_.setSmoothness(wanderRate);' and effects_params.h 'STR16(\"Wander Rate\")'.",
+      "suggested_fix": "Rename the parameter title and the label to Wander Smoothness; keep the ID and the stored value.",
+      "failing_test": ""
+    }
+  ],
+  "covered": [
+    "dsp/include/krate/dsp/processors/breathing_modulator.h",
+    "dsp/include/krate/dsp/processors/tidal_modulator.h",
+    "dsp/include/krate/dsp/processors/orbit_modulator.h",
+    "dsp/include/krate/dsp/processors/brownian_drift.h",
+    "dsp/include/krate/dsp/processors/spline_trajectory.h",
+    "dsp/include/krate/dsp/processors/growth_envelope.h",
+    "dsp/include/krate/dsp/processors/multi_stage_envelope.h",
+    "dsp/include/krate/dsp/systems/seraphis_voice.h",
+    "dsp/include/krate/dsp/systems/seraphis_engine.h",
+    "dsp/include/krate/dsp/systems/atmosphere_engine.h",
+    "dsp/include/krate/dsp/effects/aether_reverb.h",
+    "plugins/seraphis/src/parameters/life_mod_params.h",
+    "plugins/seraphis/src/processor/processor.cpp"
+  ],
+  "not_checked": [
+    "aether_reverb.h, atmosphere_engine.h, seraphis_engine.h and processor.cpp were read only where they advance or read a life modulator or start a voice; continuous_body.h reads none of the seven classes",
+    "the readers of SplineTrajectory and BrownianDrift inside spectral_morph_engine.h and entropy_processor.h, and the drift lanes of harmonic_cloud.h",
+    "whether a velocity change on a repeated key clicks at low Body Mix: one probe showed no clear step above the new steady state",
+    "the measurements ran on SeraphisEngine alone, without the plugin processor, the macros or the reverb"
+  ]
+}

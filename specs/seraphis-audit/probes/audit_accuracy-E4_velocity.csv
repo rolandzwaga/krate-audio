@@ -1,0 +1,62 @@
+case,setup,metric,value,bad_bar,verdict
+E4_velocity,all defaults, 0.5 s after note-on,velocity 1.0 against 0.3 dB,1.7062,0,ok
+E4_velocity,all defaults, 1.0 s after note-on,velocity 1.0 against 0.3 dB,-0.56595,0,ok
+E4_velocity,all defaults, 2.0 s after note-on,velocity 1.0 against 0.3 dB,-0.11356,0,ok
+E4_velocity,all defaults, 4.0 s after note-on,velocity 1.0 against 0.3 dB,-0.81025,0,ok
+E4_velocity,all defaults, 8.0 s after note-on,velocity 1.0 against 0.3 dB,-0.30039,0,ok
+E4_velocity,all defaults, 12-20 s,velocity 1.0 against 0.3 dB,-0.023098,0,ok
+E4_velocity,all defaults, 12-20 s,velocity range missing against the linear law dB (own bar),10.503,6,bad
+E4_velocity,defaults, body Input AGC off, 0.5 s after note-on,velocity 1.0 against 0.3 dB,10.479,0,ok
+E4_velocity,defaults, body Input AGC off, 1.0 s after note-on,velocity 1.0 against 0.3 dB,10.48,0,ok
+E4_velocity,defaults, body Input AGC off, 2.0 s after note-on,velocity 1.0 against 0.3 dB,10.48,0,ok
+E4_velocity,defaults, body Input AGC off, 4.0 s after note-on,velocity 1.0 against 0.3 dB,10.48,0,ok
+E4_velocity,defaults, body Input AGC off, 8.0 s after note-on,velocity 1.0 against 0.3 dB,10.48,0,ok
+E4_velocity,defaults, body Input AGC off, 12-20 s,velocity 1.0 against 0.3 dB,10.48,0,ok
+E4_velocity,defaults, body Input AGC off, 12-20 s,velocity range missing against the linear law dB (own bar),7.6919e-06,6,ok
+E4_velocity,defaults, body Mix 0, 0.5 s after note-on,velocity 1.0 against 0.3 dB,10.48,0,ok
+E4_velocity,defaults, body Mix 0, 1.0 s after note-on,velocity 1.0 against 0.3 dB,10.48,0,ok
+E4_velocity,defaults, body Mix 0, 2.0 s after note-on,velocity 1.0 against 0.3 dB,10.48,0,ok
+E4_velocity,defaults, body Mix 0, 4.0 s after note-on,velocity 1.0 against 0.3 dB,10.48,0,ok
+E4_velocity,defaults, body Mix 0, 8.0 s after note-on,velocity 1.0 against 0.3 dB,10.48,0,ok
+E4_velocity,defaults, body Mix 0, 12-20 s,velocity 1.0 against 0.3 dB,10.48,0,ok
+E4_velocity,defaults, body Mix 0, 12-20 s,velocity range missing against the linear law dB (own bar),-4.4432e-08,6,ok
+E4_velocity,defaults, body bypass, 0.5 s after note-on,velocity 1.0 against 0.3 dB,1.7441,0,ok
+E4_velocity,defaults, body bypass, 1.0 s after note-on,velocity 1.0 against 0.3 dB,0.11981,0,ok
+E4_velocity,defaults, body bypass, 2.0 s after note-on,velocity 1.0 against 0.3 dB,-0.0021601,0,ok
+E4_velocity,defaults, body bypass, 4.0 s after note-on,velocity 1.0 against 0.3 dB,-0.002776,0,ok
+E4_velocity,defaults, body bypass, 8.0 s after note-on,velocity 1.0 against 0.3 dB,-1.5334e-05,0,ok
+E4_velocity,defaults, body bypass, 12-20 s,velocity 1.0 against 0.3 dB,-1.5159e-07,0,ok
+E4_velocity,defaults, body bypass, 12-20 s,velocity range missing against the linear law dB (own bar),10.48,6,bad
+E4_velocity,neutral, body Mix 0, 0.5 s after note-on,velocity 1.0 against 0.3 dB,10.48,0,ok
+E4_velocity,neutral, body Mix 0, 1.0 s after note-on,velocity 1.0 against 0.3 dB,10.48,0,ok
+E4_velocity,neutral, body Mix 0, 2.0 s after note-on,velocity 1.0 against 0.3 dB,10.48,0,ok
+E4_velocity,neutral, body Mix 0, 4.0 s after note-on,velocity 1.0 against 0.3 dB,10.48,0,ok
+E4_velocity,neutral, body Mix 0, 8.0 s after note-on,velocity 1.0 against 0.3 dB,10.48,0,ok
+E4_velocity,neutral, body Mix 0, 12-20 s,velocity 1.0 against 0.3 dB,10.48,0,ok
+E4_velocity,neutral, body Mix 0, 12-20 s,velocity range missing against the linear law dB (own bar),-8.1626e-08,6,ok
+E4_velocity,neutral, body Mix 1, 0.5 s after note-on,velocity 1.0 against 0.3 dB,0.28344,0,ok
+E4_velocity,neutral, body Mix 1, 1.0 s after note-on,velocity 1.0 against 0.3 dB,0.18543,0,ok
+E4_velocity,neutral, body Mix 1, 2.0 s after note-on,velocity 1.0 against 0.3 dB,0.065477,0,ok
+E4_velocity,neutral, body Mix 1, 4.0 s after note-on,velocity 1.0 against 0.3 dB,0.00047054,0,ok
+E4_velocity,neutral, body Mix 1, 8.0 s after note-on,velocity 1.0 against 0.3 dB,-1.7765e-05,0,ok
+E4_velocity,neutral, body Mix 1, 12-20 s,velocity 1.0 against 0.3 dB,7.6351e-06,0,ok
+E4_velocity,neutral, body Mix 1, 12-20 s,velocity range missing against the linear law dB (own bar),10.48,6,bad
+E4_velocity,neutral, body Mix 1, Input AGC off, 0.5 s after note-on,velocity 1.0 against 0.3 dB,10.479,0,ok
+E4_velocity,neutral, body Mix 1, Input AGC off, 1.0 s after note-on,velocity 1.0 against 0.3 dB,10.479,0,ok
+E4_velocity,neutral, body Mix 1, Input AGC off, 2.0 s after note-on,velocity 1.0 against 0.3 dB,10.479,0,ok
+E4_velocity,neutral, body Mix 1, Input AGC off, 4.0 s after note-on,velocity 1.0 against 0.3 dB,10.478,0,ok
+E4_velocity,neutral, body Mix 1, Input AGC off, 8.0 s after note-on,velocity 1.0 against 0.3 dB,10.478,0,ok
+E4_velocity,neutral, body Mix 1, Input AGC off, 12-20 s,velocity 1.0 against 0.3 dB,10.478,0,ok
+E4_velocity,neutral, body Mix 1, Input AGC off, 12-20 s,velocity range missing against the linear law dB (own bar),0.0020133,6,ok
+E4_velocity,release 8 s, Chamber mix 0, AGC 1, 1 s after note-off,level against the held note dB,-10.353,0,ok
+E4_velocity,release 8 s, Chamber mix 0, AGC 1, 2 s after note-off,level against the held note dB,-20.588,0,ok
+E4_velocity,release 8 s, Chamber mix 0, AGC 1, 4 s after note-off,level against the held note dB,-40.981,0,ok
+E4_velocity,release 8 s, Chamber mix 0, AGC 1, 6 s after note-off,level against the held note dB,-62.58,0,ok
+E4_velocity,release 8 s, Chamber mix 1, AGC 1, 1 s after note-off,level against the held note dB,-0.28446,0,ok
+E4_velocity,release 8 s, Chamber mix 1, AGC 1, 2 s after note-off,level against the held note dB,-7.1453,0,ok
+E4_velocity,release 8 s, Chamber mix 1, AGC 1, 4 s after note-off,level against the held note dB,-27.568,0,ok
+E4_velocity,release 8 s, Chamber mix 1, AGC 1, 6 s after note-off,level against the held note dB,-48.984,0,ok
+E4_velocity,release 8 s, Chamber mix 1, AGC 0, 1 s after note-off,level against the held note dB,-9.8058,0,ok
+E4_velocity,release 8 s, Chamber mix 1, AGC 0, 2 s after note-off,level against the held note dB,-19.977,0,ok
+E4_velocity,release 8 s, Chamber mix 1, AGC 0, 4 s after note-off,level against the held note dB,-40.4,0,ok
+E4_velocity,release 8 s, Chamber mix 1, AGC 0, 6 s after note-off,level against the held note dB,-61.817,0,ok

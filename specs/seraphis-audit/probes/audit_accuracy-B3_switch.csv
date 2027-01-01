@@ -1,0 +1,159 @@
+case,setup,metric,value,bad_bar,verdict
+B3_switch,mix 0 Strings resonance 1,residual against mix 0 Glass dB,-281.86,0,ok
+B3_switch,mix 0 Strings resonance 1,residual above -60 dB,0,1e-09,ok
+B3_switch,mix 0 Strings resonance 1,K level against mix 0 Glass dB,0,0,ok
+B3_switch,mix 0 MetalPlate resonance 1,residual against mix 0 Glass dB,-281.86,0,ok
+B3_switch,mix 0 MetalPlate resonance 1,residual above -60 dB,0,1e-09,ok
+B3_switch,mix 0 MetalPlate resonance 1,K level against mix 0 Glass dB,0,0,ok
+B3_switch,mix 0 Chamber resonance 1,residual against mix 0 Glass dB,-281.86,0,ok
+B3_switch,mix 0 Chamber resonance 1,residual above -60 dB,0,1e-09,ok
+B3_switch,mix 0 Chamber resonance 1,K level against mix 0 Glass dB,0,0,ok
+B3_switch,mix 0 Ice resonance 1,residual against mix 0 Glass dB,-281.86,0,ok
+B3_switch,mix 0 Ice resonance 1,residual above -60 dB,0,1e-09,ok
+B3_switch,mix 0 Ice resonance 1,K level against mix 0 Glass dB,0,0,ok
+B3_switch,mix 0 + bypass,residual against mix 0 Glass dB,-281.86,0,ok
+B3_switch,mix 0 + bypass,residual above -60 dB,0,1e-09,ok
+B3_switch,mix 0 + bypass,K level against mix 0 Glass dB,0,0,ok
+B3_switch,mix 1 + bypass, body cloud 0,residual against mix 0 Glass dB,-15.753,0,ok
+B3_switch,mix 1 + bypass, body cloud 0,residual above -60 dB,44.247,0,ok
+B3_switch,mix 1 + bypass, body cloud 0,K level against mix 0 Glass dB,-1.5348,0,ok
+B3_switch,note 48 Glass to Strings,click ratio,3.4906,4,suspicious
+B3_switch,note 48 Glass to Strings,steady frame ratio,1.4943,0,ok
+B3_switch,note 48 Glass to Strings,loudest frame against its surroundings (1 = loud stretch, no click),1.1633,0,ok
+B3_switch,note 48 Glass to Strings,click after the change ms,478.67,0,ok
+B3_switch,note 48 Glass to Strings,overshoot above the louder end dB,0,6,ok
+B3_switch,note 48 Glass to Strings,dip below the softer end dB,1.8486,6,ok
+B3_switch,note 48 Glass to Strings,level step end - start dB,-8.864,0,ok
+B3_switch,note 48 Glass to MetalPlate,click ratio,7.3367,4,bad
+B3_switch,note 48 Glass to MetalPlate,steady frame ratio,1.4922,0,ok
+B3_switch,note 48 Glass to MetalPlate,loudest frame against its surroundings (1 = loud stretch, no click),1.0005,0,ok
+B3_switch,note 48 Glass to MetalPlate,click after the change ms,421.33,0,ok
+B3_switch,note 48 Glass to MetalPlate,overshoot above the louder end dB,0,6,ok
+B3_switch,note 48 Glass to MetalPlate,dip below the softer end dB,16.007,6,bad
+B3_switch,note 48 Glass to MetalPlate,level step end - start dB,-0.0068125,0,ok
+B3_switch,note 48 Glass to Chamber,click ratio,8.3018,4,bad
+B3_switch,note 48 Glass to Chamber,steady frame ratio,1.1072,0,ok
+B3_switch,note 48 Glass to Chamber,loudest frame against its surroundings (1 = loud stretch, no click),1.0113,0,ok
+B3_switch,note 48 Glass to Chamber,click after the change ms,378.67,0,ok
+B3_switch,note 48 Glass to Chamber,overshoot above the louder end dB,0,6,ok
+B3_switch,note 48 Glass to Chamber,dip below the softer end dB,15.16,6,bad
+B3_switch,note 48 Glass to Chamber,level step end - start dB,-14.849,0,ok
+B3_switch,note 48 Glass to Ice,click ratio,7.1454,4,bad
+B3_switch,note 48 Glass to Ice,steady frame ratio,1.2232,0,ok
+B3_switch,note 48 Glass to Ice,loudest frame against its surroundings (1 = loud stretch, no click),1.0048,0,ok
+B3_switch,note 48 Glass to Ice,click after the change ms,501.33,0,ok
+B3_switch,note 48 Glass to Ice,overshoot above the louder end dB,0,6,ok
+B3_switch,note 48 Glass to Ice,dip below the softer end dB,5.9954,6,suspicious
+B3_switch,note 48 Glass to Ice,level step end - start dB,-0.13987,0,ok
+B3_switch,note 48 Strings to Glass,click ratio,10.055,4,bad
+B3_switch,note 48 Strings to Glass,steady frame ratio,1.2393,0,ok
+B3_switch,note 48 Strings to Glass,loudest frame against its surroundings (1 = loud stretch, no click),2.3745,0,ok
+B3_switch,note 48 Strings to Glass,click after the change ms,29.333,0,ok
+B3_switch,note 48 Strings to Glass,overshoot above the louder end dB,11.507,6,bad
+B3_switch,note 48 Strings to Glass,dip below the softer end dB,4.7375,6,suspicious
+B3_switch,note 48 Strings to Glass,level step end - start dB,1.852,0,ok
+B3_switch,note 48 Strings to MetalPlate,click ratio,10.055,4,bad
+B3_switch,note 48 Strings to MetalPlate,steady frame ratio,2.0893,0,ok
+B3_switch,note 48 Strings to MetalPlate,loudest frame against its surroundings (1 = loud stretch, no click),2.3746,0,ok
+B3_switch,note 48 Strings to MetalPlate,click after the change ms,29.333,0,ok
+B3_switch,note 48 Strings to MetalPlate,overshoot above the louder end dB,8.8789,6,bad
+B3_switch,note 48 Strings to MetalPlate,dip below the softer end dB,15.734,6,bad
+B3_switch,note 48 Strings to MetalPlate,level step end - start dB,2.6924,0,ok
+B3_switch,note 48 Strings to Chamber,click ratio,5.6773,4,bad
+B3_switch,note 48 Strings to Chamber,steady frame ratio,1.3741,0,ok
+B3_switch,note 48 Strings to Chamber,loudest frame against its surroundings (1 = loud stretch, no click),2.3739,0,ok
+B3_switch,note 48 Strings to Chamber,click after the change ms,29.333,0,ok
+B3_switch,note 48 Strings to Chamber,overshoot above the louder end dB,0,6,ok
+B3_switch,note 48 Strings to Chamber,dip below the softer end dB,11.191,6,bad
+B3_switch,note 48 Strings to Chamber,level step end - start dB,-1.7451,0,ok
+B3_switch,note 48 Strings to Ice,click ratio,10.056,4,bad
+B3_switch,note 48 Strings to Ice,steady frame ratio,1.2393,0,ok
+B3_switch,note 48 Strings to Ice,loudest frame against its surroundings (1 = loud stretch, no click),2.3745,0,ok
+B3_switch,note 48 Strings to Ice,click after the change ms,29.333,0,ok
+B3_switch,note 48 Strings to Ice,overshoot above the louder end dB,10.427,6,bad
+B3_switch,note 48 Strings to Ice,dip below the softer end dB,4.4377,6,suspicious
+B3_switch,note 48 Strings to Ice,level step end - start dB,1.8283,0,ok
+B3_switch,note 48 MetalPlate to Glass,click ratio,7.3897,4,bad
+B3_switch,note 48 MetalPlate to Glass,steady frame ratio,1.1027,0,ok
+B3_switch,note 48 MetalPlate to Glass,loudest frame against its surroundings (1 = loud stretch, no click),1.0553,0,ok
+B3_switch,note 48 MetalPlate to Glass,click after the change ms,520,0,ok
+B3_switch,note 48 MetalPlate to Glass,overshoot above the louder end dB,1.0773,6,ok
+B3_switch,note 48 MetalPlate to Glass,dip below the softer end dB,1.1309,6,ok
+B3_switch,note 48 MetalPlate to Glass,level step end - start dB,-0.23053,0,ok
+B3_switch,note 48 MetalPlate to Strings,click ratio,5.2181,4,bad
+B3_switch,note 48 MetalPlate to Strings,steady frame ratio,1.992,0,ok
+B3_switch,note 48 MetalPlate to Strings,loudest frame against its surroundings (1 = loud stretch, no click),1.1649,0,ok
+B3_switch,note 48 MetalPlate to Strings,click after the change ms,440,0,ok
+B3_switch,note 48 MetalPlate to Strings,overshoot above the louder end dB,0.42528,6,ok
+B3_switch,note 48 MetalPlate to Strings,dip below the softer end dB,2.6199,6,ok
+B3_switch,note 48 MetalPlate to Strings,level step end - start dB,-8.3219,0,ok
+B3_switch,note 48 MetalPlate to Chamber,click ratio,7.8499,4,bad
+B3_switch,note 48 MetalPlate to Chamber,steady frame ratio,1.1065,0,ok
+B3_switch,note 48 MetalPlate to Chamber,loudest frame against its surroundings (1 = loud stretch, no click),1.0798,0,ok
+B3_switch,note 48 MetalPlate to Chamber,click after the change ms,409.33,0,ok
+B3_switch,note 48 MetalPlate to Chamber,overshoot above the louder end dB,0,6,ok
+B3_switch,note 48 MetalPlate to Chamber,dip below the softer end dB,16.436,6,bad
+B3_switch,note 48 MetalPlate to Chamber,level step end - start dB,-13.803,0,ok
+B3_switch,note 48 MetalPlate to Ice,click ratio,7.3196,4,bad
+B3_switch,note 48 MetalPlate to Ice,steady frame ratio,1.1351,0,ok
+B3_switch,note 48 MetalPlate to Ice,loudest frame against its surroundings (1 = loud stretch, no click),1.0489,0,ok
+B3_switch,note 48 MetalPlate to Ice,click after the change ms,520,0,ok
+B3_switch,note 48 MetalPlate to Ice,overshoot above the louder end dB,0,6,ok
+B3_switch,note 48 MetalPlate to Ice,dip below the softer end dB,2.5531,6,ok
+B3_switch,note 48 MetalPlate to Ice,level step end - start dB,-0.27896,0,ok
+B3_switch,note 48 Chamber to Glass,click ratio,4.1519,4,bad
+B3_switch,note 48 Chamber to Glass,steady frame ratio,1.2511,0,ok
+B3_switch,note 48 Chamber to Glass,loudest frame against its surroundings (1 = loud stretch, no click),2.3606,0,ok
+B3_switch,note 48 Chamber to Glass,click after the change ms,28,0,ok
+B3_switch,note 48 Chamber to Glass,overshoot above the louder end dB,15.636,6,bad
+B3_switch,note 48 Chamber to Glass,dip below the softer end dB,3.0642,6,suspicious
+B3_switch,note 48 Chamber to Glass,level step end - start dB,3.4265,0,ok
+B3_switch,note 48 Chamber to Strings,click ratio,4.1518,4,bad
+B3_switch,note 48 Chamber to Strings,steady frame ratio,1.969,0,ok
+B3_switch,note 48 Chamber to Strings,loudest frame against its surroundings (1 = loud stretch, no click),2.3515,0,ok
+B3_switch,note 48 Chamber to Strings,click after the change ms,28,0,ok
+B3_switch,note 48 Chamber to Strings,overshoot above the louder end dB,6.4975,6,bad
+B3_switch,note 48 Chamber to Strings,dip below the softer end dB,0.091269,6,ok
+B3_switch,note 48 Chamber to Strings,level step end - start dB,1.3755,0,ok
+B3_switch,note 48 Chamber to MetalPlate,click ratio,4.1518,4,bad
+B3_switch,note 48 Chamber to MetalPlate,steady frame ratio,1.6721,0,ok
+B3_switch,note 48 Chamber to MetalPlate,loudest frame against its surroundings (1 = loud stretch, no click),2.3606,0,ok
+B3_switch,note 48 Chamber to MetalPlate,click after the change ms,28,0,ok
+B3_switch,note 48 Chamber to MetalPlate,overshoot above the louder end dB,12.263,6,bad
+B3_switch,note 48 Chamber to MetalPlate,dip below the softer end dB,9.5325,6,bad
+B3_switch,note 48 Chamber to MetalPlate,level step end - start dB,5.1011,0,ok
+B3_switch,note 48 Chamber to Ice,click ratio,4.1518,4,bad
+B3_switch,note 48 Chamber to Ice,steady frame ratio,1.3254,0,ok
+B3_switch,note 48 Chamber to Ice,loudest frame against its surroundings (1 = loud stretch, no click),2.36,0,ok
+B3_switch,note 48 Chamber to Ice,click after the change ms,28,0,ok
+B3_switch,note 48 Chamber to Ice,overshoot above the louder end dB,15,6,bad
+B3_switch,note 48 Chamber to Ice,dip below the softer end dB,2.8302,6,ok
+B3_switch,note 48 Chamber to Ice,level step end - start dB,3.3924,0,ok
+B3_switch,note 48 Ice to Glass,click ratio,5.721,4,bad
+B3_switch,note 48 Ice to Glass,steady frame ratio,1.1274,0,ok
+B3_switch,note 48 Ice to Glass,loudest frame against its surroundings (1 = loud stretch, no click),1.0044,0,ok
+B3_switch,note 48 Ice to Glass,click after the change ms,500,0,ok
+B3_switch,note 48 Ice to Glass,overshoot above the louder end dB,1.476,6,ok
+B3_switch,note 48 Ice to Glass,dip below the softer end dB,3.3536,6,suspicious
+B3_switch,note 48 Ice to Glass,level step end - start dB,0.010573,0,ok
+B3_switch,note 48 Ice to Strings,click ratio,3.8246,4,suspicious
+B3_switch,note 48 Ice to Strings,steady frame ratio,1.5942,0,ok
+B3_switch,note 48 Ice to Strings,loudest frame against its surroundings (1 = loud stretch, no click),1.2142,0,ok
+B3_switch,note 48 Ice to Strings,click after the change ms,346.67,0,ok
+B3_switch,note 48 Ice to Strings,overshoot above the louder end dB,0,6,ok
+B3_switch,note 48 Ice to Strings,dip below the softer end dB,3.2741,6,suspicious
+B3_switch,note 48 Ice to Strings,level step end - start dB,-7.4275,0,ok
+B3_switch,note 48 Ice to MetalPlate,click ratio,6.8466,4,bad
+B3_switch,note 48 Ice to MetalPlate,steady frame ratio,1.492,0,ok
+B3_switch,note 48 Ice to MetalPlate,loudest frame against its surroundings (1 = loud stretch, no click),1.0142,0,ok
+B3_switch,note 48 Ice to MetalPlate,click after the change ms,385.33,0,ok
+B3_switch,note 48 Ice to MetalPlate,overshoot above the louder end dB,0.16402,6,ok
+B3_switch,note 48 Ice to MetalPlate,dip below the softer end dB,13.677,6,bad
+B3_switch,note 48 Ice to MetalPlate,level step end - start dB,0.052932,0,ok
+B3_switch,note 48 Ice to Chamber,click ratio,7.6525,4,bad
+B3_switch,note 48 Ice to Chamber,steady frame ratio,1.107,0,ok
+B3_switch,note 48 Ice to Chamber,loudest frame against its surroundings (1 = loud stretch, no click),1.0335,0,ok
+B3_switch,note 48 Ice to Chamber,click after the change ms,332,0,ok
+B3_switch,note 48 Ice to Chamber,overshoot above the louder end dB,0,6,ok
+B3_switch,note 48 Ice to Chamber,dip below the softer end dB,17.452,6,bad
+B3_switch,note 48 Ice to Chamber,level step end - start dB,-12.547,0,ok

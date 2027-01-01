@@ -1,0 +1,55 @@
+patch,feature,median,max
+default,level,0.1527,0.2516
+default,wlevel,1.381,1.467
+default,band,1.858,1.961
+default,cent,0.0949,0.1157
+default,att,0,0
+default,tail,0.2,0.2
+default,corr,0.009502,0.01283
+default,levMove,0.2796,0.5571
+default,centMove,0.004935,0.008924
+Drones/Continuum,level,0.4386,0.8219
+Drones/Continuum,wlevel,1.302,2.106
+Drones/Continuum,band,2.354,2.979
+Drones/Continuum,cent,2.967,5.869
+Drones/Continuum,att,0,0
+Drones/Continuum,tail,0.05,0.05
+Drones/Continuum,corr,0.02239,0.04046
+Drones/Continuum,levMove,0.2995,0.465
+Drones/Continuum,centMove,0.09325,0.1323
+sweepbase,level,0.6136,0.9356
+sweepbase,wlevel,1.412,1.624
+sweepbase,band,1.576,1.765
+sweepbase,cent,0.08878,0.1075
+sweepbase,att,0,0
+sweepbase,tail,0,0
+sweepbase,corr,0.01158,0.01639
+sweepbase,levMove,0.6199,0.8016
+sweepbase,centMove,0.001513,0.00193
+drybase,level,0.974,1.267
+drybase,wlevel,1.346,1.971
+drybase,band,1.727,2.339
+drybase,cent,8.237,10.62
+drybase,att,0,0
+drybase,tail,0,0
+drybase,corr,0.01743,0.02759
+drybase,levMove,0.07233,0.1435
+drybase,centMove,0.06054,0.1155
+Bells/Bell Garden,level,0.9385,1.423
+Bells/Bell Garden,wlevel,1.534,2.55
+Bells/Bell Garden,band,2.726,2.918
+Bells/Bell Garden,cent,3.262,6.118
+Bells/Bell Garden,att,0.15,0.2
+Bells/Bell Garden,tail,0.15,0.15
+Bells/Bell Garden,corr,0.1911,0.3668
+Bells/Bell Garden,levMove,0.233,0.4551
+Bells/Bell Garden,centMove,0.06568,0.09385
+Motion/Orbit Study,level,0.6867,0.953
+Motion/Orbit Study,wlevel,1.817,2.302
+Motion/Orbit Study,band,2.978,3.68
+Motion/Orbit Study,cent,19.91,23.33
+Motion/Orbit Study,att,0,0
+Motion/Orbit Study,tail,0.15,0.2
+Motion/Orbit Study,corr,0.06374,0.1014
+Motion/Orbit Study,levMove,0.09812,0.1482
+Motion/Orbit Study,centMove,0.2766,0.4011

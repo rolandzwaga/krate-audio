@@ -1,0 +1,95 @@
+{
+  "findings": [
+    {
+      "title": "Every re-prepare (offline bounce, sample-rate or block-size change) replaces edited spectra with the factory ones in the sound",
+      "severity": "high",
+      "file": "plugins/seraphis/src/processor/processor.cpp",
+      "line": "662-666",
+      "problem": "setupProcessing re-seeds the audio thread's spectralSlots_ from the factory table by dropdown index. It ignores spectralSlotsAuthoring_, the message-thread copy that holds the user's partial, tilt and blend edits and the payloads a project or preset loaded. Once process() has consumed a handoff, nothing publishes those payloads again, so they are gone from the sound until the next edit or setState.",
+      "consequence": "A patch with edited partials plays its plain factory spectra after any setupProcessing without a following setState, such as a switch to offline processing or a sample-rate change. A bounce can then differ from playback. The editor and the saved state still hold the edited spectra, and the next edit of any slot brings all of them back at once as a sudden timbre change.",
+      "evidence": "processor.cpp:663-665 `const int stateId = morphParams_.slot[s].load(std::memory_order_relaxed); spectralSlots_[s] = factoryStates_[clampFactoryIndex(stateId)]; lastPushedSlotStateId_[s] = stateId;`. The only other runtime writers of spectralSlots_ are the dropdown path (:3383) and the handoff (:3793). Measured with the real Processor at 48 kHz, slot 0 partial 5 edited to amplitude 0.77: after one block the audio slot reads 0.7700; after setActive(false) / setActive(true) alone 0.7700; after setActive(false), setupProcessing (same rate, kOffline), setActive(true) and one block it reads 0.1306 (factory) while spectralAuthoringSlotForTest(0) still reads 0.7700; after an edit of slot 1 the audio slot 0 is 0.7700 again.",
+      "suggested_fix": "processor.cpp, Processor::setupProcessing, step 3c: call `syncAuthoringMirrorFromDropdowns();` before the loop and, inside it, replace the factory copy with `spectralSlots_[s] = spectralSlotsAuthoring_[s];`. Keep `lastPushedSlotStateId_[s] = stateId;`. The audio thread is stopped here, so reading the mirror is legal. The mirror is seeded with the factory defaults in the constructor, overwritten by setState and follows the dropdowns through the sync, so setState before setupProcessing still gives the loaded payloads. A handoff that is still outstanding holds the same payloads and is consumed by the next process() as today. Correct the 3c comment.",
+      "failing_test": "TEST_CASE \"Seraphis_EditedSlots_SurviveReprepare\" in plugins/seraphis/tests/integration/partial_edit_test.cpp: ProcessorFixture prepare(48000, 512), one block, sendEdit(*fx.proc, makeEdit(1, 0, 5, 6.0f, 0.77f)), one block, keep a copy `authored` of spectralSlotForTest(0) and REQUIRE it differs from makeFactoryState of the slot's default. For {48000 kOffline, 96000 kRealtime}: setActive(false), setupProcessing with that rate and mode, setActive(true), one block; CHECK statesEqual(spectralSlotForTest(0), authored) and statesEqual(spectralSlotForTest(0), spectralAuthoringSlotForTest(0)). Repeat with the edit loaded through getState / setState into a second fixture and one block before the re-prepare. Today amplitudes[5] reads 0.1306 instead of 0.77.",
+      "sources": []
+    },
+    {
+      "title": "A slot dropdown moved away and back leaves the discarded edits in the saved state while the sound is the factory spectrum",
+      "severity": "high",
+      "file": "plugins/seraphis/src/processor/processor.cpp",
+      "line": "3978-3987",
+      "problem": "The message-thread mirror spectralSlotsAuthoring_ notices a dropdown change only by comparing the current index with the one it saw last, and it looks only when getState or a slot edit (kinds 1, 4, 5, 7) runs. A change 0 -> 4 -> 0 between two looks is invisible, so the mirror keeps the old edit. The audio thread sees both changes and loads the factory state, and so does the controller's display mirror (reseedSlotMirrorFromDropdown runs on each change).",
+      "consequence": "Picking another spectrum and returning is a natural way to undo partial edits. The user then hears and sees the clean factory spectrum, but the project or preset saves the discarded edit, and it sounds again on reload. The next edit in any slot also brings it back, because stageSlotEdit publishes all four mirror slots. A host that happens to call getState between the two picks hides the defect.",
+      "evidence": "processor.cpp:3981 `if (stateId == lastAuthoredSlotStateId_[s]) { continue;  // unchanged: an authored edit in this slot SURVIVES }`; the audio side at :3379-3383 compares with its own tracker and copies factoryStates_. Measured with the real Processor: slot 0 partial 5 edited to 0.77, dropdown 409 to index 4 and one block (audio 0.1549), back to index 0 and one block, getState: audio slot 0.1306 (factory), mirror and saved payload 0.7700; a second Processor that loads this state plays 0.7700; an edit of slot 1 in the first one puts 0.7700 back into its slot 0.",
+      "suggested_fix": "processor.h: add `std::array<std::atomic<std::uint32_t>, 4> slotFactoryLoads_{};` (written by the audio thread) and a message-thread `std::array<std::uint32_t, 4> seenSlotFactoryLoads_{};`. processor.cpp, refreshSpectralSlotFromFactory: after the copy into spectralSlots_[slot], `slotFactoryLoads_[slot].fetch_add(1, std::memory_order_release);`. syncAuthoringMirrorFromDropdowns: read the counter with acquire BEFORE the slot index, and re-seed the mirror slot from factoryStates_ when the counter differs from seenSlotFactoryLoads_[s] or the index differs from lastAuthoredSlotStateId_[s]; then store both. setState: where it re-arms lastAuthoredSlotStateId_, also set seenSlotFactoryLoads_[s] to the current counter. Fix the same-value reload of pushAllSurfaces (its own finding in this file) in the same change; otherwise an unchanged automation point after a load raises the counter and also wipes the saved payload.",
+      "failing_test": "TEST_CASE \"Seraphis_SlotDropdown_AwayAndBackDiscardsTheEdit\" in plugins/seraphis/tests/unit/state_v3_test.cpp: ProcessorFixture prepare(48000, 512), sendEdit(makeAmplitudeEdit(0, spectralAuthoringSlotForTest(0), 0.125f)), one block; setParam(kMorphState0Id, slotDropdownNorm(4)), one block; setParam(kMorphState0Id, slotDropdownNorm(0)), one block (clear the fixture's params between blocks); no getState and no edit in between. captureState, then CHECK that slotPayloadOf(*saved, 0) equals makeFactoryState(SineStack) and equals spectralSlotForTest(0). Then send an edit of slot 1, one block, and CHECK that spectralSlotForTest(0) is still the factory state. Today the saved payload and, after the second edit, the audio slot hold the discarded edit.",
+      "sources": []
+    },
+    {
+      "title": "After a project or preset load, the first slot-dropdown automation point with an unchanged value wipes the loaded edited spectrum from the sound",
+      "severity": "medium",
+      "file": "plugins/seraphis/src/processor/processor.cpp",
+      "line": "3889",
+      "problem": "pushAllSurfaces sets lastPushedSlotStateId_ to -1 on every state load. The next point on 409-412 then counts as a change even when it carries the index that was just loaded, and refreshSpectralSlotFromFactory copies the factory state over the payload that the handoff installed in the same call. Without a load, the same point is ignored, as intended.",
+      "consequence": "A project with edited partials and an automation lane on a slot dropdown, or a host that re-sends parameter values after a load, plays the factory spectrum. The mirror and the saved state keep the edited one, and the next edit of any slot brings it back.",
+      "evidence": "processor.cpp:3889 `lastPushedSlotStateId_.fill(-1);  // force the next CFG compare to miss` and :3379 `if (stateId == lastPushedSlotStateId_[static_cast<std::size_t>(slot)]) { return; }`. Measured: partial 5 = 0.77 in slot 0, point 0.0 on ID 409 (its current value) with no load before it: audio slot stays 0.7700; the same state loaded into a second Processor, one block: 0.7700; then the same point: 0.1306 (factory), mirror 0.7700. The comment of Seraphis_PresetLoad_BrowserLoadKeepsEditedSlotsLikeHostLoad describes this mechanism; only the browser's own replay was removed.",
+      "suggested_fix": "processor.cpp, Processor::pushAllSurfaces: remove the fill(-1) and, in the loop at the bottom that compares `wanted` with previousSlotIds, store `lastPushedSlotStateId_[s] = wanted;` for all four slots (drop the break). The content of the slots after a load comes from the handoff that setState always publishes, and after a prepare from step 3c, so nothing relies on the forced miss. lastPushedStateCount_ = -1 can stay: it changes no slot content.",
+      "failing_test": "TEST_CASE \"Seraphis_LoadedSlots_SurviveAnUnchangedDropdownPoint\" in plugins/seraphis/tests/integration/partial_edit_test.cpp: author slot 0 with makeEdit(1, 0, 5, 6.0f, 0.77f), one block, getState; load it into a second fixture with setState, one block, REQUIRE statesEqual(spectralSlotForTest(0), authored); send a point on kMorphState0Id with the loaded value, one block; CHECK statesEqual(spectralSlotForTest(0), authored). Today amplitudes[5] falls to 0.1306.",
+      "sources": []
+    },
+    {
+      "title": "The staging ring can drop the newest edit or load: the consumer clears the handoff unconditionally",
+      "severity": "low",
+      "file": "plugins/seraphis/src/processor/processor.cpp",
+      "line": "3785-3792",
+      "problem": "consumeSpectralSlotHandoff loads the published index and later stores -1, so a buffer published between the two is never consumed.",
+      "consequence": "Very rarely, the last of two edits or loads inside one block is saved and displayed but not heard until the next edit.",
+      "evidence": "`const int handoff = spectralSlotsHandoff_.load(std::memory_order_acquire);` ... `spectralSlotsHandoff_.store(-1, std::memory_order_release);`. Stress run with 16-sample blocks back to back (3.05 million blocks in 80 s): in 13 of 168,919 rounds of two edits, the audio slots still differed from the mirror four blocks later with no handoff outstanding.",
+      "suggested_fix": "consumeSpectralSlotHandoff: after storing spectralSlotsConsuming_, clear with compare_exchange_strong(handoff, -1, acq_rel); if it fails, store -1 in spectralSlotsConsuming_ and return, so the next call takes the newer buffer. Publish with exchange(w, acq_rel) in setState and stageSlotEdit.",
+      "failing_test": "",
+      "sources": []
+    },
+    {
+      "title": "An edit made while no block runs is overwritten by a dropdown change that was made before it",
+      "severity": "low",
+      "file": "plugins/seraphis/src/processor/processor.cpp",
+      "line": "1384-1419",
+      "problem": "Edits arrive by message at once, dropdown changes only with the next process() call, where the handoff is consumed before the parameter points are applied.",
+      "consequence": "If the host is not calling process(), picking a spectrum and then editing that slot loses the edit in sound and state while the editor still shows it.",
+      "evidence": "`consumeSpectralSlotHandoff();` runs before `slicer_->run(data, *this)`, whose onParam reaches `spectralSlots_[...] = factoryStates_[...]` (:3383); derived from the code order, not measured.",
+      "suggested_fix": "Carry the slot's dropdown index with each slot edit from the controller, and let the processor seed the mirror from it and skip the factory reload for that index.",
+      "failing_test": "",
+      "sources": []
+    },
+    {
+      "title": "A partial's mask can be toggled only once while no cloud frame arrives",
+      "severity": "low",
+      "file": "plugins/seraphis/src/ui/cloud_view.cpp",
+      "line": "550-551",
+      "problem": "The click computes the new mask from the last received cloud frame, and the controller does not update that frame when it sends the edit.",
+      "consequence": "While the host suspends process(), a second click on the same partial sends \"masked\" again, so it cannot be unmasked and the view shows no change.",
+      "evidence": "`const bool masked = (currentFrame().maskBits & bit) != 0ull; send(3u, ..., masked ? 0.0f : 1.0f, 0.0f);`; send() only calls controller_->sendEditMessage.",
+      "suggested_fix": "On a kind 3 edit, also set or clear the bit in the controller's cachedCloudFrame_.maskBits, as setComponentState does for a load.",
+      "failing_test": "",
+      "sources": []
+    }
+  ],
+  "covered": [
+    "plugins/seraphis/src/processor/processor.cpp",
+    "plugins/seraphis/src/processor/processor.h",
+    "plugins/seraphis/src/ui/edit_message.h",
+    "plugins/seraphis/src/controller/controller.cpp",
+    "plugins/seraphis/src/ui/cloud_view.cpp",
+    "extern/vst3sdk/public.sdk/source/vst/utility/dataexchange.cpp",
+    "plugins/seraphis/tests/unit/state_v3_test.cpp",
+    "plugins/seraphis/tests/integration/preset_load_test.cpp",
+    "plugins/seraphis/tests/integration/partial_edit_test.cpp"
+  ],
+  "not_checked": [
+    "processor.cpp was read in full only for setState / getState, setActive, connect / disconnect, notify, process, the staging ring, pushAllSurfaces, applyEditMessage and publishCloudFrame, and in part for setupProcessing; processor.h only around the shared members; block_slicer.h and cloud_view.cpp only in excerpts.",
+    "Shared items found correct, by reading: partialPanStaging_ / partialPanOverrideBits_ / partialMaskBits_ (writer message thread, reader audio thread, relaxed values behind the release / acquire flag partialOverridesPending_; a half-written table lasts at most until the next block, because the flag is raised after the last write); cloudFrameEnabled_ (relaxed, publishes nothing else); forcePushAllPending_ and the slicer's request flags (release / acquire); dataExchangeHandler_ (plain pointer, safe only while the host connects and disconnects with processing stopped, as VST3 requires); cachedCloudFrame_ (UI thread only, queueOpened refuses background dispatch).",
+    "ThreadSanitizer run of 50 s (process() against edits of kinds 0 to 3, getState and setState on a second thread, 95,294 blocks of 16 samples, no notes): no report. Only processor.cpp, the harness and three SDK files were instrumented. Blend and tilt edits were not in it, and x86 cannot show a reordering that only ARM allows; memory orders were checked by reading.",
+    "Malloc-family calls inside process(): 0 in 3,695 blocks of 512 samples at 48 kHz, counted by replacing malloc / calloc / realloc / free / aligned_alloc / posix_memalign, with notes, slot edits and every parameter at 1, 0 and 0.5. Not run at other sample rates, with factory presets, or with a connected DataExchange queue.",
+    "The DataExchange queue with a real host (native API and IMessage fallback) and a disconnect during playback were only read, not run.",
+    "Hosts that call getState or setState from a thread other than the message thread: the mirror members are not atomic and rely on that thread; no such host was tested."
+  ]
+}

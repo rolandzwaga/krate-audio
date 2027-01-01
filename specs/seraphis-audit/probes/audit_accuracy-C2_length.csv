@@ -1,0 +1,13 @@
+case,setup,metric,value,bad_bar,verdict
+C2_length,default spreads grain 0.05 s density 4/s,K level dB,-33.55,0,ok
+C2_length,default spreads grain 0.25 s density 4/s,K level dB,-26.59,0,ok
+C2_length,default spreads grain 1.20 s density 4/s,K level dB,-26.416,0,ok
+C2_length,default spreads grain 6.00 s density 4/s,K level dB,-26.486,0,ok
+C2_length,default spreads grain 30.00 s density 4/s,K level dB,-26.415,0,ok
+C2_length,default spreads grain 0.05..30 s,K level spread dB,7.1346,6,bad
+C2_length,no spreads grain 0.05 s density 4/s,K level dB,-33.544,0,ok
+C2_length,no spreads grain 0.25 s density 4/s,K level dB,-26.581,0,ok
+C2_length,no spreads grain 1.20 s density 4/s,K level dB,-21.455,0,ok
+C2_length,no spreads grain 6.00 s density 4/s,K level dB,-14.512,0,ok
+C2_length,no spreads grain 30.00 s density 4/s,K level dB,-9.8709,0,ok
+C2_length,no spreads grain 0.05..30 s,K level spread dB,23.673,6,bad

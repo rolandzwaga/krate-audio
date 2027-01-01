@@ -1,0 +1,39 @@
+case,setup,metric,value,bad_bar,verdict
+E2_send,send 1, time 0 ms,echo after ms,45.5,0,ok
+E2_send,send 1, time 0 ms,echo level against the dry note dB,-5.851e-07,0,ok
+E2_send,send 1, time 50 ms,echo after ms,81,0,ok
+E2_send,send 1, time 50 ms,echo late by ms,31,0,ok
+E2_send,send 1, time 50 ms,echo time error %,62,2,bad
+E2_send,send 1, time 50 ms,echo level against the dry note dB,-0.17937,0,ok
+E2_send,send 1, time 100 ms,echo after ms,131.02,0,ok
+E2_send,send 1, time 100 ms,echo late by ms,31.021,0,ok
+E2_send,send 1, time 100 ms,echo time error %,31.021,2,bad
+E2_send,send 1, time 100 ms,echo level against the dry note dB,-0.0064681,0,ok
+E2_send,send 1, time 250 ms,echo after ms,281.02,0,ok
+E2_send,send 1, time 250 ms,echo late by ms,31.021,0,ok
+E2_send,send 1, time 250 ms,echo time error %,12.408,2,bad
+E2_send,send 1, time 250 ms,echo level against the dry note dB,-0.0088104,0,ok
+E2_send,send 1, time 500 ms,echo after ms,531,0,ok
+E2_send,send 1, time 500 ms,echo late by ms,31,0,ok
+E2_send,send 1, time 500 ms,echo time error %,6.2,2,bad
+E2_send,send 1, time 500 ms,echo level against the dry note dB,-0.071955,0,ok
+E2_send,send 1, time 1000 ms,echo after ms,1031,0,ok
+E2_send,send 1, time 1000 ms,echo late by ms,31,0,ok
+E2_send,send 1, time 1000 ms,echo time error %,3.1,2,bad
+E2_send,send 1, time 1000 ms,echo level against the dry note dB,-0.14382,0,ok
+E2_send,send 1, time 2000 ms,echo after ms,2031,0,ok
+E2_send,send 1, time 2000 ms,echo late by ms,31.021,0,ok
+E2_send,send 1, time 2000 ms,echo time error %,1.551,2,suspicious
+E2_send,send 1, time 2000 ms,echo level against the dry note dB,-0.011164,0,ok
+E2_send,send 0.50 against send 1, 500 ms,level error dB (own bar 1),2.6645e-15,1,ok
+E2_send,send 0.25 against send 1, 500 ms,level error dB (own bar 1),1.7764e-15,1,ok
+E2_send,500 ms feedback 0.5,second echo against the first dB (set -6.02),-6.1006,0,ok
+E2_send,500 ms feedback 0.5,feedback level error dB (own bar 1),-0.070354,1,ok
+E2_send,tempo sync 120 bpm index 0 = 20.83 ms,echo after ms,55.667,0,ok
+E2_send,tempo sync 120 bpm index 0 = 20.83 ms,echo time error %,167.2,2,bad
+E2_send,tempo sync 120 bpm index 4 = 62.50 ms,echo after ms,93.5,0,ok
+E2_send,tempo sync 120 bpm index 4 = 62.50 ms,echo time error %,49.6,2,bad
+E2_send,tempo sync 120 bpm index 7 = 125.00 ms,echo after ms,156,0,ok
+E2_send,tempo sync 120 bpm index 7 = 125.00 ms,echo time error %,24.8,2,bad
+E2_send,tempo sync 120 bpm index 9 = 166.67 ms,echo after ms,197.67,0,ok
+E2_send,tempo sync 120 bpm index 9 = 166.67 ms,echo time error %,18.6,2,bad

@@ -1,0 +1,473 @@
+// usage: node audit_audibility.js jobs <dir> <group...> | node audit_audibility.js analyse <dir> <outdir>
+'use strict';
+const fs = require('fs');
+const [mode, D, ...rest] = process.argv.slice(2);
+const lines = (f) => fs.readFileSync(`${D}/${f}`, 'utf8').split('\n').filter(Boolean);
+const params = lines('params.tsv').map((l) => { const [id, step, def, title] = l.split('\t'); return { id: +id, step: +step, def: +def, title }; });
+const byId = new Map(params.map((p) => [p.id, p]));
+const presets = lines('presets.tsv').map((l, i) => {
+  const [name, A, rel, rt60, atk, ...v] = l.split('\t');
+  return { i, name, A: +A, rel: +rel, rt60: +rt60, atk: +atk, v: new Map(v.map((x) => x.split(':').map(Number))) };
+});
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+const NOTE = 57, TRIAD = [57, 60, 64];
+const DEF_MACRO = { 100: 0, 101: 0, 102: 0, 103: 0.5, 104: 0 };
+const ids = (a, b) => params.map((p) => p.id).filter((i) => i >= a && i <= b);
+const SECTIONS = {
+  cloud: ids(200, 210), morphSlots: ids(408, 412), morphTravel: ids(402, 407), entropy: [400, 401], life: ids(600, 604),
+  body: ids(800, 812), atmosphere: ids(1000, 1016), aether: ids(1200, 1219), shimmerOctave: [1210], shimmerFifth: [1211],
+  bloomSend: [1212], delay: [...ids(1410, 1419), 1430], wander: ids(1440, 1443), saturation: [1400],
+  dream: [100], bloom: [101], dissolve: [102], gravity: [103], entropyMacro: [104],
+};
+const contrast = () => ['Bells/', 'Drones/', 'Motion/'].map((c) => presets.find((p) => p.name.startsWith(c)));
+
+// ---------------------------------------------------------------- sweep contexts
+const BASE = { 702: 0.05, 704: 0.25 };
+function context(id) {
+  const c = { ...BASE };
+  let hold = 7, release = 3, lateApply = false;
+  const add = (o) => Object.assign(c, o);
+  const dry = { 805: 0, 806: 0, 1000: 0, 1200: 0 };
+  if (id < 100) { if (id === 2) add({ 0: 1, 1400: 1 }); }
+  else if (id < 200) { hold = 10; release = 4; }
+  else if (id < 400) {
+    add(dry);
+    if (id === 206) { add({ 205: 1 }); hold = 14; }
+    if (id === 210) add({ 208: 0.6 });
+  } else if (id < 600) {
+    add({ ...dry, 408: 1, 409: 0, 410: 6 / 9, 411: 8 / 9, 412: 1, 403: 1, 404: 1 });
+    if (id === 402 || id === 403) add({ 403: 0 });
+    if (id === 403) add({ 402: 0 });
+    if (id === 404) hold = 16;
+    if (id === 405) add({ 404: 0 });
+    if (id === 406) add({ 405: 1 });
+    if (id >= 404) hold = 16;
+  } else if (id < 700) {
+    add({ 1200: 0 });
+    if (id >= 601 && id <= 603) { add({ 600: 1 }); hold = 16; }
+  } else if (id < 800) {
+    add({ 1200: 0 });
+    if (id === 701) { add({ 700: 1 }); hold = 16; }
+    if (id === 700) hold = 16;
+    if (id === 702 || id === 703) { delete c[702]; hold = 16; }
+    if (id === 704) { hold = 5; release = 12; }
+  } else if (id < 1000) {
+    add({ 805: 1, 1200: 0 });
+    release = 5;
+    if (id >= 807 && id <= 809) add({ 806: 0.7 });
+    if (id === 806) delete c[806];
+    if (id === 805) delete c[805];
+  } else if (id < 1200) {
+    add({ 1000: 0.8, 1200: 0 });
+    release = 5;
+    if (id === 1000) delete c[1000];
+    if (id === 1009 || id === 1010) { add({ 1004: 1 }); hold = 14; }
+    if (id === 1007) add({ 1008: 1 });
+    if (id === 1008) lateApply = true;
+  } else if (id < 1400) {
+    add({ 1200: 0.7 });
+    release = 8;
+    if (id === 1200) delete c[1200];
+    if (id === 1204) lateApply = true;
+    if (id === 1209) add({ 1208: 1 });
+    if (id === 1213) add({ 1212: 1 });
+    if (id >= 1208 && id <= 1217) hold = 14;
+  } else {
+    if (id === 1400) add({ 0: 1, 2: 1 });
+    if (id > 1400 && id < 1440) { add({ 1410: 1 }); release = 5; }
+    if (id === 1410) release = 5;
+    if (id === 1419) add({ 1418: 1 });
+    if (id === 1430) lateApply = true;
+    if (id === 1441) { add({ 1442: 1 }); hold = 16; }
+    if (id === 1442) { add({ 1441: 1 }); hold = 16; }
+    if (id === 1443) { add({ 1442: 1 }); hold = 14; }
+  }
+  return { c, hold, release, lateApply };
+}
+const values = (p) => (p.step > 0 ? Array.from({ length: p.step + 1 }, (_, k) => k / p.step) : [0, 0.25, 0.5, 0.75, 1]);
+
+// ---------------------------------------------------------------- jobs
+const patchStr = (o) => Object.entries(o).map(([k, v]) => `${k}:${(+v).toFixed(6)}`).join(',');
+const job = (key, preset, notes, hold, release, patch = {}, lateAt = '', late = {}) =>
+  [key, preset, notes.join(','), hold, release, patchStr(patch), lateAt, patchStr(late)].join('|');
+const presetHold = (p) => +clamp(p.A + 5, 12, 20).toFixed(1);
+const inertHold = (p) => +clamp(p.A + 5, 10, 13).toFixed(1);
+
+function jobs(groups) {
+  const out = [];
+  const G = (g) => groups.includes(g);
+  if (G('seed')) {
+    for (const s of [0, 1, 2, 3]) {
+      const sd = { 3: s / 15 };
+      out.push(job(`seed|default|${s}`.replaceAll('|', '~'), -1, [NOTE], 14, 4, sd));
+      for (const p of contrast()) out.push(job(`seed~${p.name}~${s}`, p.i, [NOTE], 14, 4, sd));
+      out.push(job(`seed~sweepbase~${s}`, -1, [NOTE], 7, 3, { ...BASE, ...sd }));
+      out.push(job(`seed~drybase~${s}`, -1, [NOTE], 14, 4, { ...BASE, 805: 0, 806: 0, 1000: 0, 1200: 0, ...sd }));
+    }
+  }
+  if (G('preset')) {
+    for (const p of presets) {
+      out.push(job(`preset~${p.name}~one`, p.i, [NOTE], presetHold(p), 4));
+      out.push(job(`preset~${p.name}~triad`, p.i, TRIAD, presetHold(p), 4));
+    }
+  }
+  if (G('inert')) {
+    for (const p of presets) {
+      out.push(job(`inert~${p.name}~base`, p.i, [NOTE], inertHold(p), 3));
+      for (const [sec, list] of Object.entries(SECTIONS)) {
+        const def = {};
+        let differs = false;
+        for (const id of list) {
+          const d = byId.get(id).def;
+          def[id] = d;
+          if (Math.abs((p.v.get(id) ?? d) - d) > 1e-4) differs = true;
+        }
+        // a section that is already at its default has nothing to remove
+        if (differs) out.push(job(`inert~${p.name}~${sec}`, p.i, [NOTE], inertHold(p), 3, def));
+      }
+    }
+  }
+  if (G('macro')) {
+    for (const m of [100, 101, 102, 103, 104])
+      for (const v of [0, 0.25, 0.5, 0.75, 1]) {
+        out.push(job(`macro~${m}~default~${v}`, -1, [NOTE], 14, 4, { [m]: v }));
+        for (const p of contrast()) out.push(job(`macro~${m}~${p.name}~${v}`, p.i, [NOTE], 14, 4, { [m]: v }));
+      }
+  }
+  if (G('param')) {
+    for (const p of params) {
+      const { c, hold, release, lateApply } = context(p.id);
+      const ref = lateApply ? 0 : c[p.id] ?? p.def;
+      if (!lateApply) {
+        out.push(job(`param~${p.id}~ref`, -1, [NOTE], hold, release, c));
+        const far = ref > 0.5 ? 0 : 1;
+        out.push(job(`param~${p.id}~late`, -1, [NOTE], hold, release, c, 3, { [p.id]: far }));
+        if (!values(p).includes(far)) throw new Error('far');
+      }
+      for (const v of values(p)) {
+        const key = `param~${p.id}~v${v.toFixed(4)}`;
+        if (lateApply) {
+          const c2 = { ...c }; delete c2[p.id];
+          out.push(job(key, -1, [NOTE], Math.max(hold, 10), release, c2, 4, { [p.id]: v }));
+        } else out.push(job(key, -1, [NOTE], hold, release, { ...c, [p.id]: v }));
+      }
+    }
+  }
+  if (G('fine')) {
+    const list = [2, 104, 203, 205, 206, 209, 210, 600, 602, 603, 703, 802, 1004, 1005, 1006, 1007, 1008, 1009, 1011, 1202, 1205, 1206, 1207, 1208, 1209, 1216, 1217, 1400, 1413, 1441, 1442, 1443];
+    for (const id of list) {
+      const p = byId.get(id);
+      let { c, hold, release, lateApply } = context(id);
+      let notes = [NOTE], late = {}, lateAt = '';
+      c = { ...c };
+      if (id === 2 || id === 1400) notes = [45, 52, 57, 60, 64, 69];
+      if (id === 209) { c[704] = 0.85; release = 6; }
+      if (id === 210) c[208] = 0.6;
+      if (id === 1413) c[1412] = 1;
+      if (id === 1008) c[1007] = 1;
+      if (id === 1007) { delete c[1008]; late = { 1008: 1 }; lateAt = 4; }
+      hold = Math.max(hold, 10);
+      const def = c[id] ?? p.def;
+      const vals = p.step > 0 ? values(p) : [0, 0.5, 1];
+      const mk = (key, v, seed) => {
+        const patch = { ...c, ...(seed ? { 3: seed / 15 } : {}) };
+        if (lateApply) { delete patch[id]; return job(key, -1, notes, hold, release, patch, 4, { [id]: v }); }
+        return job(key, -1, notes, hold, release, { ...patch, [id]: v }, lateAt, late);
+      };
+      for (const v of vals) out.push(mk(`fine~${id}~v${v.toFixed(4)}`, v, 0));
+      for (const sd of [1, 2]) out.push(mk(`fine~${id}~seed${sd}`, lateApply ? 1 : def, sd));
+    }
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------- features
+const mean = (a) => (a.length ? a.reduce((s, x) => s + x, 0) / a.length : 0);
+const pdb = (a) => 10 * Math.log10(Math.max(1e-16, mean(a.map((x) => 10 ** (x / 10)))));
+const floored = (w) => { const b = w.slice(8); const f = Math.max(-100, Math.max(...b) - 50); return b.map((x) => Math.max(x, f)); };
+const vecDist = (a, b) => Math.sqrt(mean(a.map((x, i) => (x - b[i]) ** 2)));
+function features(r, hold, from = 1) {
+  const W = r.w;
+  const end = Math.min(W.length, Math.floor(hold));
+  let sus = W.slice(Math.min(from, end - 1), end);
+  const loud = sus.filter((w) => w[1] > -80);
+  const pw = (col) => { const p = loud.map((w) => 10 ** (w[1] / 10)); const s = p.reduce((a, b) => a + b, 0); return s ? loud.reduce((a, w, i) => a + w[col] * p[i], 0) / s : 0; };
+  const e = r.e;
+  const iHold = Math.round(hold / 0.05);
+  const finalDb = pdb(e.slice(Math.max(0, iHold - 40), iHold));
+  let att = e.findIndex((x) => x >= finalDb - 20); att = att < 0 ? hold : att * 0.05;
+  let tail = e.findIndex((x, i) => i >= iHold && x < finalDb - 40); tail = tail < 0 ? e.length * 0.05 - hold : (tail - iHold) * 0.05;
+  const lv = sus.map((w) => w[0]).filter((x) => x > -100);
+  const cv = loud.map((w) => w[2]);
+  const lm = mean(lv);
+  return {
+    level: pdb(sus.map((w) => w[0])), rms: pdb(sus.map((w) => w[1])), cent: pw(2), corr: pw(3), mono: pw(4), low: pw(5), high: pw(6),
+    lim: mean(W.map((w) => w[7])), att, tail,
+    levMove: Math.sqrt(mean(lv.map((x) => (x - lm) ** 2))),
+    centMove: cv.length ? (Math.max(...cv) - Math.min(...cv)) / Math.max(1, mean(cv)) : 0,
+  };
+}
+const FEAT = ['level', 'wlevel', 'band', 'cent', 'att', 'tail', 'corr', 'levMove', 'centMove'];
+const FLOOR = { level: 1, wlevel: 1.5, band: 1.5, cent: 6, att: 0.25, tail: 0.5, corr: 0.15, levMove: 1, centMove: 0.15 };
+/** change between two renders, one number per feature; from: first window compared */
+function change(a, b, hold, from = 0) {
+  const fa = features(a, hold, Math.max(1, from)), fb = features(b, hold, Math.max(1, from));
+  const n = Math.min(a.w.length, b.w.length);
+  const bd = [];
+  for (let i = from; i < n; i++) if (a.w[i][1] > -75 || b.w[i][1] > -75) bd.push(vecDist(floored(a.w[i]), floored(b.w[i])));
+  const silent = (f) => f.rms < -90;
+  const one = silent(fa) || silent(fb);
+  const wl = [];
+  for (let i = from; i < n; i++) if (a.w[i][1] > -75 || b.w[i][1] > -75) wl.push(Math.min(100, Math.abs(a.w[i][0] - b.w[i][0])));
+  wl.sort((x, y) => x - y);
+  return {
+    level: Math.min(100, Math.abs(fa.level - fb.level)), band: mean(bd), wlevel: wl.length ? wl[Math.floor(0.9 * (wl.length - 1))] : 0,
+    cent: one ? 0 : 100 * (2 ** Math.abs(Math.log2(Math.max(1, fa.cent) / Math.max(1, fb.cent))) - 1),
+    att: from ? 0 : Math.abs(fa.att - fb.att), tail: Math.abs(fa.tail - fb.tail), corr: one ? 0 : Math.abs(fa.corr - fb.corr),
+    levMove: one ? 0 : Math.abs(fa.levMove - fb.levMove), centMove: one ? 0 : Math.abs(fa.centMove - fb.centMove),
+  };
+}
+
+// ---------------------------------------------------------------- analysis
+function analyse(outDir) {
+  const R = new Map();
+  for (const f of fs.readdirSync(D).filter((x) => x.endsWith('.jsonl')))
+    for (const l of lines(f)) { const o = JSON.parse(l); R.set(o.k, o); }
+  const holds = new Map(lines('jobs.txt').map((l) => { const x = l.split('|'); return [x[0], +x[3]]; }));
+  holds.set('harness', 5);
+  const missing = [...holds.keys()].filter((k) => !R.has(k));
+  const text = [];
+  const csv = {};
+  const row = (file, cols) => (csv[file] ??= []).push(cols.map((c) => (typeof c === 'number' ? +c.toPrecision(4) : c)).join(','));
+  const say = (name, setup, metric, bar, verdict, fn = '') => text.push(`${name} | ${setup} | ${metric} | ${bar} | ${verdict}${fn ? ' | ' + fn : ''}`);
+  const h = R.get('harness');
+  say('H_harness', 'one partial, dry, tap to output', `replay residual of tape+limiter against the output dB = ${h.resid}`, '< -60', h.resid < -60 ? 'ok' : 'bad');
+  say('H_harness', 'all renders', `worst replay residual dB = ${Math.max(...[...R.values()].map((r) => r.resid)).toFixed(1)}; jobs missing = ${missing.length}`, 'none', 'ok');
+
+  // seeds
+  const groups = new Map();
+  for (const [k, r] of R) if (k.startsWith('seed~')) { const g = k.split('~')[1]; (groups.get(g) ?? groups.set(g, []).get(g)).push([k, r]); }
+  const TH = { ...FLOOR };
+  for (const [g, list] of groups) {
+    const d = [];
+    for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) d.push(change(list[i][1], list[j][1], holds.get(list[i][0])));
+    const med = {};
+    for (const f of FEAT) { const v = d.map((x) => x[f]).sort((a, b) => a - b); med[f] = v[Math.floor(v.length / 2)]; TH[f] = Math.max(TH[f], med[f]); row('seeds', [g, f, med[f], v[v.length - 1]]); }
+    say('S_seed', `${g}, 4 seeds`, `median pair distance: ${FEAT.map((f) => `${f} ${med[f].toFixed(2)}`).join(', ')}`, 'none', 'ok');
+  }
+  say('S_seed', 'audibility thresholds = max(just-noticeable floor, largest per-patch seed median)', FEAT.map((f) => `${f} ${TH[f].toFixed(2)}`).join(', '), 'none', 'ok');
+  const ratio = (c, th = TH) => Math.max(...FEAT.map((f) => c[f] / th[f]));
+  // sweeps run on the sweep patches, so their own seed spread is the bar
+  const TS = { ...FLOOR };
+  for (const l of csv.seeds.map((x) => x.split(","))) if (/base|default/.test(l[0])) TS[l[1]] = Math.max(TS[l[1]], +l[2]);
+  say("S_seed", "thresholds of the parameter sweeps (sweep base, dry base, default patch)", FEAT.map((f) => `${f} ${TS[f].toFixed(2)}`).join(", "), "none", "ok");
+  const ratioJnd = (c) => Math.max(...FEAT.map((f) => c[f] / FLOOR[f]));
+  const moved = (c, th = TH) => FEAT.filter((f) => c[f] > th[f]);
+  const fc = (c) => FEAT.map((f) => c[f]);
+
+  // presets
+  const pf = [];
+  for (const p of presets)
+    for (const kind of ['one', 'triad']) {
+      const k = `preset~${p.name}~${kind}`, r = R.get(k);
+      if (!r) continue;
+      const hold = holds.get(k);
+      const f = features(r, hold, Math.max(1, Math.floor(hold) - 10));
+      const full = features(r, hold);
+      // strong narrow resonance, bands centred at 800 Hz and above
+      let res = 0, resBand = -1;
+      for (let b = 13; b < 24; b++) {
+        let run = 0;
+        for (const w of r.w.slice(0, Math.floor(hold))) {
+          const v = w.slice(8);
+          const nb = [b - 2, b - 1, b + 1, b + 2].filter((i) => i < 24).map((i) => v[i]).sort((x, y) => x - y);
+          const med = (nb[Math.floor((nb.length - 1) / 2)] + nb[Math.ceil((nb.length - 1) / 2)]) / 2;
+          const tot = 10 * Math.log10(v.reduce((s, x) => s + 10 ** (x / 10), 0));
+          run = v[b] - med > 15 && v[b] > tot - 30 ? run + 1 : 0;
+          if (run > res) { res = run; resBand = b; }
+        }
+      }
+      const tw = r.w.slice(Math.max(1, Math.floor(hold) - 10), Math.floor(hold));
+      const amp = tw.map((w) => 10 ** (w[1] / 20)), cen = tw.map((w) => w[2]);
+      const levRange = (Math.max(...amp) - Math.min(...amp)) / Math.max(1e-9, mean(amp));
+      const cenRange = (Math.max(...cen) - Math.min(...cen)) / Math.max(1, mean(cen));
+      const peak = 20 * Math.log10(Math.max(1e-9, Math.max(...r.e.map((x) => 10 ** (x / 20)))));
+      pf.push({ p, kind, f, att: full.att, lim: full.lim, res, resBand, levRange, cenRange, hold, peak, tail: full.tail });
+    }
+  for (const kind of ['one', 'triad']) {
+    const set = pf.filter((x) => x.kind === kind);
+    if (!set.length) continue;
+    const lv = set.map((x) => x.f.level).sort((a, b) => a - b);
+    const med = lv[Math.floor(lv.length / 2)];
+    say('A_bank', `${set.length} presets, ${kind}`, `K level median ${med.toFixed(1)}, min ${lv[0].toFixed(1)}, max ${lv[lv.length - 1].toFixed(1)} dB`, 'spread +-6', 'ok');
+    for (const x of set) {
+      const { p, f } = x;
+      const s = `${p.name}, ${kind}, hold ${x.hold} s`;
+      row('presets', [p.name, kind, f.level, f.level - med, x.att, p.atk, x.lim, f.low, f.high, x.res, x.resBand, f.mono, f.corr, x.levRange, x.cenRange, f.cent, x.tail, x.peak]);
+      if (Math.abs(f.level - med) > 6) say('A_level', s, `K level against bank median = ${(f.level - med).toFixed(1)} dB`, '+-6 dB', 'bad', 'preset data (master gain / voice level); SeraphisEngine sum gain');
+      if (x.att > 3) { const swell = p.atk >= 3; say('A_attack', s, `time to within 20 dB of final level = ${x.att.toFixed(1)} s (first envelope stage ${p.atk.toFixed(1)} s)`, '3 s unless meant to swell', swell ? 'ok' : 'suspicious', swell ? '' : 'preset data / MultiStageEnvelope, GrowthEnvelope'); }
+      if (x.lim > 0.05) say('A_limiter', s, `limiter acting = ${(100 * x.lim).toFixed(1)} % of 10 ms frames`, '5 %', 'bad', 'preset gain; SeraphisEngine::processOutputStage');
+      if (f.low > 0.5) say('A_spectrum', s, `energy below 60 Hz = ${(100 * f.low).toFixed(0)} %`, '50 %', 'bad', 'preset data');
+      if (f.high > 0.5) say('A_spectrum', s, `energy above 6 kHz = ${(100 * f.high).toFixed(0)} %`, '50 %', 'bad', 'preset data');
+      if (x.res > 2) say('A_resonance', s, `band ${x.resBand} (${Math.round(20 * 1000 ** ((x.resBand + 0.5) / 24))} Hz) 15 dB above its neighbours for ${x.res} s`, '2 s', 'suspicious', 'ContinuousBody / preset data');
+      if (f.mono > 6) say('A_mono', s, `mono loss = ${f.mono.toFixed(1)} dB`, '6 dB', 'bad', 'stereo spread / width stages');
+      else if (f.mono > 3) say('A_mono', s, `mono loss = ${f.mono.toFixed(1)} dB`, '6 dB', 'suspicious', 'stereo spread / width stages');
+      if (x.levRange < 0.05 && x.cenRange < 0.05) say('A_static', s, `last 10 s: level range ${(100 * x.levRange).toFixed(1)} %, centroid range ${(100 * x.cenRange).toFixed(1)} %`, 'one of them >= 5 %', 'bad', 'preset data (drift, travel, life depths)');
+      if (f.rms < -60) say('A_silent', s, `rms = ${f.rms.toFixed(1)} dBFS`, '-60', 'bad', 'preset data');
+    }
+    const ms = set.map((x) => x.levRange), cs = set.map((x) => x.cenRange);
+    say('A_movement', `${kind}`, `smallest last-10-s level range ${(100 * Math.min(...ms)).toFixed(1)} %, centroid range ${(100 * Math.min(...cs)).toFixed(1)} %`, '5 %', 'ok');
+    say('A_limiter', `${kind}`, `worst limiter share ${(100 * Math.max(...set.map((x) => x.lim))).toFixed(1)} %; worst mono loss ${Math.max(...set.map((x) => x.f.mono)).toFixed(1)} dB; highest 50 ms rms ${Math.max(...set.map((x) => x.peak)).toFixed(1)} dBFS`, 'none', 'ok');
+  }
+
+  // inert sections
+  const inert = {};
+  for (const [k, r] of R) {
+    if (!k.startsWith('inert~') || k.endsWith('~base')) continue;
+    const [, name, sec] = k.split('~');
+    const base = R.get(`inert~${name}~base`);
+    const c = change(base, r, holds.get(k));
+    const v = ratio(c) > 1 ? 'ok' : ratioJnd(c) > 1 ? 'suspicious' : 'bad';
+    row('inert', [name, sec, ...fc(c), ratio(c), ratioJnd(c), v]);
+    const a = (inert[sec] ??= { n: 0, ok: 0, suspicious: [], bad: [] });
+    a.n++;
+    if (v === 'ok') a.ok++; else a[v].push(`${name} (band ${c.band.toFixed(2)} dB, level ${c.level.toFixed(2)} dB)`);
+  }
+  for (const [sec, a] of Object.entries(inert)) {
+    say('A_inert', `section ${sec}, set to default in ${a.n} presets that use it`, `audible above seed variation ${a.ok}, above the noticeable floor only ${a.suspicious.length}, inaudible ${a.bad.length}`, 'none', 'ok');
+    for (const s of a.bad) say('A_inert', `section ${sec}`, `no audible change: ${s}`, 'any feature above its floor', 'bad', `${sec}`);
+    if (a.suspicious.length) say('A_inert', `section ${sec}`, `below seed variation: ${a.suspicious.join('; ')}`, 'above seed threshold', 'suspicious', sec);
+  }
+
+  // macros
+  const presetsC = ['default', ...contrast().map((p) => p.name)];
+  for (const m of [100, 101, 102, 103, 104])
+    for (const pn of presetsC) {
+      const rs = [0, 0.25, 0.5, 0.75, 1].map((v) => [v, R.get(`macro~${m}~${pn}~${v}`)]);
+      if (rs.some((x) => !x[1])) continue;
+      const hold = holds.get(`macro~${m}~${pn}~0`);
+      const fs_ = rs.map(([, r]) => features(r, hold));
+      fs_.forEach((f, i) => row('macros', [byId.get(m).title, pn, rs[i][0], f.level, f.cent, f.att, f.tail, f.corr, f.levMove, f.centMove, f.high, f.low, f.lim]));
+      const steps = rs.slice(1).map((x, i) => change(rs[i][1], x[1], hold));
+      const total = change(rs[0][1], rs[4][1], hold);
+      const name = `${byId.get(m).title}`;
+      const series = (k, d = 1) => fs_.map((f) => f[k].toFixed(d)).join(' ');
+      say('B_macro', `${name} on ${pn}`, `level ${series('level')} dB; centroid ${series('cent', 0)} Hz; attack ${series('att')} s; tail ${series('tail')} s; corr ${series('corr', 2)}; levMove ${series('levMove', 2)}; centMove ${series('centMove', 2)}`, 'none', 'ok');
+      const ref = pn === 'default' && m !== 103 ? 0 : pn === 'default' ? 2 : null;
+      const span = Math.max(...fs_.map((f) => f.level)) - Math.min(...fs_.map((f) => f.level));
+      if (span > 6) say('B_level', `${name} on ${pn}`, `level span over the travel = ${span.toFixed(1)} dB${ref === null ? '' : `, worst against default position ${Math.max(...fs_.map((f) => Math.abs(f.level - fs_[ref].level))).toFixed(1)}`}`, '6 dB', 'bad', 'SeraphisMacroMatrix::kRows');
+      const st = steps.map((c) => ratio(c));
+      const dead = st.map((v, i) => [v, i]).filter(([v]) => v <= 1).map(([, i]) => `${i / 4}-${(i + 1) / 4}`);
+      say('B_travel', `${name} on ${pn}`, `end to end x${ratio(total).toFixed(1)} of threshold [${moved(total).join(' ')}]; per quarter ${st.map((v) => v.toFixed(1)).join(' ')}; band dist per quarter ${steps.map((c) => c.band.toFixed(1)).join(' ')} dB`, 'each quarter > 1', ratio(total) <= 1 ? 'bad' : dead.length >= 2 ? 'suspicious' : 'ok', ratio(total) <= 1 || dead.length >= 2 ? `dead quarters ${dead.join(',')}; SeraphisMacroMatrix::kRows` : '');
+      const jumps = steps.filter((c) => c.level > 12 || c.band > 12);
+      if (jumps.length) say('B_jump', `${name} on ${pn}`, `step above 12 dB: ${jumps.map((c) => `level ${c.level.toFixed(1)} band ${c.band.toFixed(1)}`).join('; ')}`, '12 dB', 'suspicious', 'SeraphisMacroMatrix::kRows');
+    }
+
+  // parameters
+  const count = { ok: 0, suspicious: 0, bad: 0 };
+  const nextNote = [], noLate = [];
+  for (const p of params) {
+    const { lateApply } = context(p.id);
+    const vs = values(p);
+    const rs = vs.map((v) => R.get(`param~${p.id}~v${v.toFixed(4)}`));
+    if (rs.some((x) => !x)) continue;
+    const hold = holds.get(`param~${p.id}~v${vs[0].toFixed(4)}`);
+    const max = Object.fromEntries(FEAT.map((f) => [f, 0]));
+    const pairs = [];
+    for (let i = 0; i < vs.length; i++)
+      for (let j = i + 1; j < vs.length; j++) {
+        const c = change(rs[i], rs[j], hold);
+        pairs.push([i, j, c]);
+        for (const f of FEAT) max[f] = Math.max(max[f], c[f]);
+      }
+    const adj = pairs.filter(([i, j]) => j === i + 1).map((x) => x[2]);
+    const best = Math.max(...pairs.map((x) => ratio(x[2], TS))), bestJ = Math.max(...pairs.map((x) => ratioJnd(x[2])));
+    const jump = p.step > 0 && p.step <= 20 && p.id !== 1 ? 0 : Math.max(...adj.map((c) => Math.max(c.level, c.band)));
+    const quart = vs.length === 5 && p.step === 0 ? adj.map((c) => ratioJnd(c) > 1) : null;
+    let verdict = 'ok', why = '';
+    if (bestJ <= 1) { verdict = 'bad'; why = 'no audible change anywhere'; }
+    else if (best <= 1) { verdict = 'suspicious'; why = 'below seed variation (noticeable floor only)'; }
+    else if (quart && quart.filter(Boolean).length === 1) { verdict = 'suspicious'; why = `audible only in quarter ${quart.indexOf(true) + 1}`; }
+    else if (jump > 12) { verdict = 'suspicious'; why = `jump of ${jump.toFixed(1)} dB between adjacent values`; }
+    count[verdict]++;
+    const step = adj.map((c) => Math.max(c.band, c.level).toFixed(1)).join(' ');
+    let late = '';
+    if (!lateApply) {
+      const ref = R.get(`param~${p.id}~ref`), lt = R.get(`param~${p.id}~late`);
+      const c0 = context(p.id).c[p.id] ?? p.def;
+      const far = c0 > 0.5 ? 0 : 1;
+      const from = 5;
+      const start = change(ref, rs[vs.indexOf(far)], hold, from), mid = change(ref, lt, hold, from);
+      if (ratioJnd(start) > 1 && ratioJnd(mid) <= 0.5) { late = 'next note only'; nextNote.push(`${p.id} ${p.title}`); }
+      if (ratioJnd(start) <= 1) noLate.push(p.id);
+      row('late', [p.id, p.title, far, ratioJnd(start), ratioJnd(mid), start.band, mid.band, late]);
+    }
+    row('params', [p.id, p.title, vs.length, ...FEAT.map((f) => max[f]), best, bestJ, jump, step.replaceAll(' ', ';'), verdict, late]);
+    if (verdict !== 'ok') say('C_param', `${p.id} ${p.title}, ${vs.length} values, context ${JSON.stringify(context(p.id).c)}`, `${why}; max change ${FEAT.map((f) => `${f} ${max[f].toFixed(2)}`).join(', ')}; adjacent steps dB ${step}`, 'audible over more than a quarter, no step > 12 dB', verdict, '');
+  }
+  // follow-up: pitch-resolving bands, balance and level flutter for the parameters that looked silent
+  const fineIds = [...new Set([...R.keys()].filter((k) => k.startsWith('fine~')).map((k) => +k.split('~')[1]))].sort((a, b) => a - b);
+  const FF = ['fine', 'balance', 'corr', 'wlevel', 'flutter'];
+  const FFL = { fine: 1.5, balance: 1, corr: 0.15, wlevel: 1.5, flutter: 0.2 };
+  for (const id of fineIds) {
+    const p = byId.get(id);
+    const ks = [...R.keys()].filter((k) => k.startsWith(`fine~${id}~v`)).sort();
+    const rs = ks.map((k) => R.get(k)), hold = holds.get(ks[0]);
+    const fdist = (a, b) => {
+      const band = [], bal = [], cor = [], wl = [];
+      const am = (r) => { const x = r.e.slice(40, Math.floor(hold / 0.05)).filter((v) => v > -90); return mean(x.slice(1).map((v, i) => Math.abs(v - x[i]))); };
+      for (let i = 1; i < a.f.length; i++) {
+        if (a.w[i][1] < -75 && b.w[i][1] < -75) continue;
+        const fl = (w) => { const v = w.slice(1); const m = Math.max(-110, Math.max(...v) - 45); return v.map((x) => Math.max(x, m)); };
+        band.push(vecDist(fl(a.f[i]), fl(b.f[i])));
+        bal.push(Math.abs(a.f[i][0] - b.f[i][0]));
+        cor.push(Math.abs(a.w[i][3] - b.w[i][3]));
+        wl.push(Math.min(100, Math.abs(a.w[i][0] - b.w[i][0])));
+      }
+      wl.sort((x, y) => x - y);
+      return { fine: mean(band), balance: mean(bal), corr: mean(cor), wlevel: wl.length ? wl[wl.length - 1] : 0, flutter: Math.abs(am(a) - am(b)) };
+    };
+    const vals = p.step > 0 ? values(p) : [0, 0.5, 1];
+    const { c, lateApply } = context(id);
+    const c0 = c[id] ?? p.def;
+    const refV = lateApply ? rs.length - 1 : vals.reduce((b, v, i) => (Math.abs(v - c0) < Math.abs(vals[b] - c0) ? i : b), 0);
+    const seedD = [1, 2].map((s) => fdist(rs[refV], R.get(`fine~${id}~seed${s}`)));
+    const seedM = Object.fromEntries(FF.map((f) => [f, mean(seedD.map((d) => d[f]))]));
+    const th = Object.fromEntries(FF.map((f) => [f, Math.max(FFL[f], seedM[f])]));
+    const max = Object.fromEntries(FF.map((f) => [f, 0]));
+    const adj = [];
+    for (let i = 0; i < rs.length; i++)
+      for (let k = i + 1; k < rs.length; k++) {
+        const d = fdist(rs[i], rs[k]);
+        if (k === i + 1) adj.push(d);
+        for (const f of FF) max[f] = Math.max(max[f], d[f]);
+      }
+    const rJ = Math.max(...FF.map((f) => max[f] / FFL[f])), rS = Math.max(...FF.map((f) => max[f] / th[f]));
+    const v = rJ <= 1 ? 'bad' : rS <= 1 ? 'suspicious' : 'ok';
+    row('fine', [id, p.title, ...FF.map((f) => max[f]), ...FF.map((f) => seedM[f]), rJ, rS, v]);
+    say('C_fine', `${id} ${p.title}`, `max change ${FF.map((f) => `${f} ${max[f].toFixed(2)} (seed ${seedM[f].toFixed(2)})`).join(', ')}; fine dist per step ${adj.map((d) => d.fine.toFixed(1)).join(' ')}`, 'fine 1.5 dB, balance 1 dB, corr 0.15, wlevel 1.5 dB, flutter 0.2 dB, and above seed', v);
+  }
+  say('C_summary', `${params.length} registered parameters`, `ok ${count.ok}, suspicious ${count.suspicious}, bad ${count.bad}`, 'none', 'ok');
+  say('C_next_note', 'far value set at 3 s while the note is held, compared from 5 s', `audible from the start but not mid-note: ${nextNote.join('; ') || 'none'}`, 'none', 'ok');
+  say('C_next_note', 'not decidable (far value not above the floor after 5 s even from the start)', `ids ${noLate.join(' ')}`, 'none', 'ok');
+
+  const head = {
+    presets: 'preset,notes,klevel_db,vs_median_db,attack_s,first_stage_s,limiter_share,low60_share,high6k_share,resonance_s,resonance_band,mono_loss_db,corr,level_range_10s,centroid_range_10s,centroid_hz,tail_s,peak50ms_db',
+    inert: `preset,section,${FEAT},ratio_seed,ratio_floor,verdict`, seeds: 'patch,feature,median,max',
+    macros: 'macro,patch,value,klevel_db,centroid_hz,attack_s,tail_s,corr,levmove_db,centmove,high_share,low_share,limiter_share',
+    params: `id,title,nvalues,${FEAT.map((f) => 'max_' + f)},ratio_seed,ratio_floor,worst_step_db,step_db,verdict,late`,
+    fine: 'id,title,max_fine,max_balance,max_corr,max_wlevel,max_flutter,seed_fine,seed_balance,seed_corr,seed_wlevel,seed_flutter,ratio_floor,ratio_seed,verdict', late: 'id,title,far,ratio_from_start,ratio_mid_note,band_from_start,band_mid_note,note',
+  };
+  for (const [f, rows] of Object.entries(csv)) fs.writeFileSync(`${outDir}/audit_audibility-${f}.csv`, [head[f], ...rows].join('\n') + '\n');
+  fs.writeFileSync(`${D}/results-body.txt`, text.join('\n') + '\n');
+  console.log(`${text.length} lines, ${missing.length} missing`, missing.slice(0, 5));
+}
+
+if (mode === 'jobs') {
+  const j = jobs(rest);
+  fs.writeFileSync(`${D}/jobs.txt`, j.join('\n') + '\n');
+  fs.rmSync(`${D}/claim`, { recursive: true, force: true });
+  fs.mkdirSync(`${D}/claim`);
+  const sec = j.reduce((s, l) => { const x = l.split('|'); return s + (+x[3] + +x[4]) * x[2].split(',').length; }, 0);
+  console.log(`${j.length} jobs, ${Math.round(sec)} voice-seconds`);
+} else analyse(rest[0]);

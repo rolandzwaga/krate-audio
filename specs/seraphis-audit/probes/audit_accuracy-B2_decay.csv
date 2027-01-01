@@ -1,0 +1,146 @@
+case,setup,metric,value,bad_bar,verdict
+B2_decay,Glass note 60 resonance 1.00 damping 0.0,set T60 s,13.726,0,ok
+B2_decay,Glass note 60 resonance 1.00 damping 0.0,real T60 s,13.808,0,ok
+B2_decay,Glass note 60 resonance 1.00 damping 0.0,T60 error % (own bar),0.59454,25,ok
+B2_decay,Glass resonance 1.00,T60 against the next higher resonance (must be <= 1),1.3808e-08,0,ok
+B2_decay,Glass note 60 resonance 0.75 damping 0.0,set T60 s,5.4804,0,ok
+B2_decay,Glass note 60 resonance 0.75 damping 0.0,real T60 s,5.487,0,ok
+B2_decay,Glass note 60 resonance 0.75 damping 0.0,T60 error % (own bar),0.11998,25,ok
+B2_decay,Glass resonance 0.75,T60 against the next higher resonance (must be <= 1),0.39739,0,ok
+B2_decay,Glass note 60 resonance 0.50 damping 0.0,set T60 s,2.1828,0,ok
+B2_decay,Glass note 60 resonance 0.50 damping 0.0,real T60 s,2.1844,0,ok
+B2_decay,Glass note 60 resonance 0.50 damping 0.0,T60 error % (own bar),0.075448,25,ok
+B2_decay,Glass resonance 0.50,T60 against the next higher resonance (must be <= 1),0.39811,0,ok
+B2_decay,Glass note 60 resonance 0.25 damping 0.0,set T60 s,0.86851,0,ok
+B2_decay,Glass note 60 resonance 0.25 damping 0.0,real T60 s,0.86906,0,ok
+B2_decay,Glass note 60 resonance 0.25 damping 0.0,T60 error % (own bar),0.06331,25,ok
+B2_decay,Glass resonance 0.25,T60 against the next higher resonance (must be <= 1),0.39785,0,ok
+B2_decay,Glass note 60 resonance 0.00 damping 0.0,set T60 s,0.34544,0,ok
+B2_decay,Glass note 60 resonance 0.00 damping 0.0,real T60 s,0.34588,0,ok
+B2_decay,Glass note 60 resonance 0.00 damping 0.0,T60 error % (own bar),0.12782,25,ok
+B2_decay,Glass resonance 0.00,T60 against the next higher resonance (must be <= 1),0.39799,0,ok
+B2_decay,Glass note 60 resonance 0.70 damping 0.0,set T60 s,4.5594,0,ok
+B2_decay,Glass note 60 resonance 0.70 damping 0.0,real T60 s,4.5639,0,ok
+B2_decay,Glass note 60 resonance 0.70 damping 0.0,T60 error % (own bar),0.097723,25,ok
+B2_decay,Glass note 60 resonance 0.70 damping 0.5,set T60 s,4.4004,0,ok
+B2_decay,Glass note 60 resonance 0.70 damping 0.5,real T60 s,4.4049,0,ok
+B2_decay,Glass note 60 resonance 0.70 damping 0.5,T60 error % (own bar),0.10266,25,ok
+B2_decay,Glass note 60 resonance 0.70 damping 1.0,set T60 s,4.2522,0,ok
+B2_decay,Glass note 60 resonance 0.70 damping 1.0,real T60 s,4.2566,0,ok
+B2_decay,Glass note 60 resonance 0.70 damping 1.0,T60 error % (own bar),0.10488,25,ok
+B2_decay,Strings note 60 resonance 1.00 damping 0.0,set T60 s,8,0,ok
+B2_decay,Strings note 60 resonance 1.00 damping 0.0,real T60 s,7.8785,0,ok
+B2_decay,Strings note 60 resonance 1.00 damping 0.0,T60 error % (own bar),-1.5188,25,ok
+B2_decay,Strings resonance 1.00,T60 against the next higher resonance (must be <= 1),7.8785e-09,0,ok
+B2_decay,Strings note 60 resonance 0.75 damping 0.0,set T60 s,3.1811,0,ok
+B2_decay,Strings note 60 resonance 0.75 damping 0.0,real T60 s,3.1679,0,ok
+B2_decay,Strings note 60 resonance 0.75 damping 0.0,T60 error % (own bar),-0.41421,25,ok
+B2_decay,Strings resonance 0.75,T60 against the next higher resonance (must be <= 1),0.4021,0,ok
+B2_decay,Strings note 60 resonance 0.50 damping 0.0,set T60 s,1.2649,0,ok
+B2_decay,Strings note 60 resonance 0.50 damping 0.0,real T60 s,1.2654,0,ok
+B2_decay,Strings note 60 resonance 0.50 damping 0.0,T60 error % (own bar),0.035077,25,ok
+B2_decay,Strings resonance 0.50,T60 against the next higher resonance (must be <= 1),0.39943,0,ok
+B2_decay,Strings note 60 resonance 0.25 damping 0.0,set T60 s,0.50297,0,ok
+B2_decay,Strings note 60 resonance 0.25 damping 0.0,real T60 s,0.50422,0,ok
+B2_decay,Strings note 60 resonance 0.25 damping 0.0,T60 error % (own bar),0.24843,25,ok
+B2_decay,Strings resonance 0.25,T60 against the next higher resonance (must be <= 1),0.39848,0,ok
+B2_decay,Strings note 60 resonance 0.00 damping 0.0,set T60 s,0.2,0,ok
+B2_decay,Strings note 60 resonance 0.00 damping 0.0,real T60 s,0.2023,0,ok
+B2_decay,Strings note 60 resonance 0.00 damping 0.0,T60 error % (own bar),1.1501,25,ok
+B2_decay,Strings resonance 0.00,T60 against the next higher resonance (must be <= 1),0.40121,0,ok
+B2_decay,Strings note 60 resonance 0.70 damping 0.0,set T60 s,2.6453,0,ok
+B2_decay,Strings note 60 resonance 0.70 damping 0.0,real T60 s,2.6376,0,ok
+B2_decay,Strings note 60 resonance 0.70 damping 0.0,T60 error % (own bar),-0.28983,25,ok
+B2_decay,Strings note 60 resonance 0.70 damping 0.5,set T60 s,2.6453,0,ok
+B2_decay,Strings note 60 resonance 0.70 damping 0.5,real T60 s,2.6272,0,ok
+B2_decay,Strings note 60 resonance 0.70 damping 0.5,T60 against the undamped value % (info),-0.68421,0,ok
+B2_decay,Strings note 60 resonance 0.70 damping 1.0,set T60 s,2.6453,0,ok
+B2_decay,Strings note 60 resonance 0.70 damping 1.0,real T60 s,2.6237,0,ok
+B2_decay,Strings note 60 resonance 0.70 damping 1.0,T60 against the undamped value % (info),-0.81553,0,ok
+B2_decay,MetalPlate note 60 resonance 1.00 damping 0.0,set T60 s,23.028,0,ok
+B2_decay,MetalPlate note 60 resonance 1.00 damping 0.0,real T60 s,23.141,0,ok
+B2_decay,MetalPlate note 60 resonance 1.00 damping 0.0,T60 error % (own bar),0.4914,25,ok
+B2_decay,MetalPlate resonance 1.00,T60 against the next higher resonance (must be <= 1),2.3141e-08,0,ok
+B2_decay,MetalPlate note 60 resonance 0.75 damping 0.0,set T60 s,9.158,0,ok
+B2_decay,MetalPlate note 60 resonance 0.75 damping 0.0,real T60 s,9.1814,0,ok
+B2_decay,MetalPlate note 60 resonance 0.75 damping 0.0,T60 error % (own bar),0.25505,25,ok
+B2_decay,MetalPlate resonance 0.75,T60 against the next higher resonance (must be <= 1),0.39675,0,ok
+B2_decay,MetalPlate note 60 resonance 0.50 damping 0.0,set T60 s,3.6418,0,ok
+B2_decay,MetalPlate note 60 resonance 0.50 damping 0.0,real T60 s,3.6448,0,ok
+B2_decay,MetalPlate note 60 resonance 0.50 damping 0.0,T60 error % (own bar),0.08476,25,ok
+B2_decay,MetalPlate resonance 0.50,T60 against the next higher resonance (must be <= 1),0.39698,0,ok
+B2_decay,MetalPlate note 60 resonance 0.25 damping 0.0,set T60 s,1.4481,0,ok
+B2_decay,MetalPlate note 60 resonance 0.25 damping 0.0,real T60 s,1.4492,0,ok
+B2_decay,MetalPlate note 60 resonance 0.25 damping 0.0,T60 error % (own bar),0.072332,25,ok
+B2_decay,MetalPlate resonance 0.25,T60 against the next higher resonance (must be <= 1),0.39759,0,ok
+B2_decay,MetalPlate note 60 resonance 0.00 damping 0.0,set T60 s,0.57583,0,ok
+B2_decay,MetalPlate note 60 resonance 0.00 damping 0.0,real T60 s,0.57624,0,ok
+B2_decay,MetalPlate note 60 resonance 0.00 damping 0.0,T60 error % (own bar),0.071274,25,ok
+B2_decay,MetalPlate resonance 0.00,T60 against the next higher resonance (must be <= 1),0.39763,0,ok
+B2_decay,MetalPlate note 60 resonance 0.70 damping 0.0,set T60 s,7.6156,0,ok
+B2_decay,MetalPlate note 60 resonance 0.70 damping 0.0,real T60 s,7.6294,0,ok
+B2_decay,MetalPlate note 60 resonance 0.70 damping 0.0,T60 error % (own bar),0.18132,25,ok
+B2_decay,MetalPlate note 60 resonance 0.70 damping 0.5,set T60 s,7.6065,0,ok
+B2_decay,MetalPlate note 60 resonance 0.70 damping 0.5,real T60 s,7.6208,0,ok
+B2_decay,MetalPlate note 60 resonance 0.70 damping 0.5,T60 error % (own bar),0.18814,25,ok
+B2_decay,MetalPlate note 60 resonance 0.70 damping 1.0,set T60 s,7.5973,0,ok
+B2_decay,MetalPlate note 60 resonance 0.70 damping 1.0,real T60 s,7.6118,0,ok
+B2_decay,MetalPlate note 60 resonance 0.70 damping 1.0,T60 error % (own bar),0.19157,25,ok
+B2_decay,Chamber note 60 resonance 1.00 damping 0.0,set T60 s,2.5,0,ok
+B2_decay,Chamber note 60 resonance 1.00 damping 0.0,real T60 s,2.3667,0,ok
+B2_decay,Chamber note 60 resonance 1.00 damping 0.0,T60 error % (own bar),-5.3327,25,ok
+B2_decay,Chamber resonance 1.00,T60 against the next higher resonance (must be <= 1),2.3667e-09,0,ok
+B2_decay,Chamber note 60 resonance 0.75 damping 0.0,set T60 s,0.99409,0,ok
+B2_decay,Chamber note 60 resonance 0.75 damping 0.0,real T60 s,0.97425,0,ok
+B2_decay,Chamber note 60 resonance 0.75 damping 0.0,T60 error % (own bar),-1.9953,25,ok
+B2_decay,Chamber resonance 0.75,T60 against the next higher resonance (must be <= 1),0.41165,0,ok
+B2_decay,Chamber note 60 resonance 0.50 damping 0.0,set T60 s,0.39528,0,ok
+B2_decay,Chamber note 60 resonance 0.50 damping 0.0,real T60 s,0.39364,0,ok
+B2_decay,Chamber note 60 resonance 0.50 damping 0.0,T60 error % (own bar),-0.41706,25,ok
+B2_decay,Chamber resonance 0.50,T60 against the next higher resonance (must be <= 1),0.40404,0,ok
+B2_decay,Chamber note 60 resonance 0.25 damping 0.0,set T60 s,0.15718,0,ok
+B2_decay,Chamber note 60 resonance 0.25 damping 0.0,real T60 s,0.16581,0,ok
+B2_decay,Chamber note 60 resonance 0.25 damping 0.0,T60 error % (own bar),5.4926,0,ok
+B2_decay,Chamber resonance 0.25,T60 against the next higher resonance (must be <= 1),0.42123,0,ok
+B2_decay,Chamber note 60 resonance 0.00 damping 0.0,set T60 s,0.0625,0,ok
+B2_decay,Chamber note 60 resonance 0.00 damping 0.0,real T60 s,0.084291,0,ok
+B2_decay,Chamber note 60 resonance 0.00 damping 0.0,T60 error % (own bar),34.866,0,ok
+B2_decay,Chamber resonance 0.00,T60 against the next higher resonance (must be <= 1),0.50835,0,ok
+B2_decay,Chamber note 60 resonance 0.70 damping 0.0,set T60 s,0.82665,0,ok
+B2_decay,Chamber note 60 resonance 0.70 damping 0.0,real T60 s,0.81342,0,ok
+B2_decay,Chamber note 60 resonance 0.70 damping 0.0,T60 error % (own bar),-1.6,25,ok
+B2_decay,Chamber note 60 resonance 0.70 damping 0.5,set T60 s,0.82665,0,ok
+B2_decay,Chamber note 60 resonance 0.70 damping 0.5,real T60 s,0.74738,0,ok
+B2_decay,Chamber note 60 resonance 0.70 damping 0.5,T60 against the undamped value % (info),-9.5899,0,ok
+B2_decay,Chamber note 60 resonance 0.70 damping 1.0,set T60 s,0.82665,0,ok
+B2_decay,Chamber note 60 resonance 0.70 damping 1.0,real T60 s,0.089993,0,ok
+B2_decay,Chamber note 60 resonance 0.70 damping 1.0,T60 against the undamped value % (info),-89.114,0,ok
+B2_decay,Ice note 60 resonance 1.00 damping 0.0,set T60 s,11.477,0,ok
+B2_decay,Ice note 60 resonance 1.00 damping 0.0,real T60 s,11.483,0,ok
+B2_decay,Ice note 60 resonance 1.00 damping 0.0,T60 error % (own bar),0.048501,25,ok
+B2_decay,Ice resonance 1.00,T60 against the next higher resonance (must be <= 1),1.1483e-08,0,ok
+B2_decay,Ice note 60 resonance 0.75 damping 0.0,set T60 s,4.5732,0,ok
+B2_decay,Ice note 60 resonance 0.75 damping 0.0,real T60 s,4.5768,0,ok
+B2_decay,Ice note 60 resonance 0.75 damping 0.0,T60 error % (own bar),0.079203,25,ok
+B2_decay,Ice resonance 0.75,T60 against the next higher resonance (must be <= 1),0.39858,0,ok
+B2_decay,Ice note 60 resonance 0.50 damping 0.0,set T60 s,1.82,0,ok
+B2_decay,Ice note 60 resonance 0.50 damping 0.0,real T60 s,1.8213,0,ok
+B2_decay,Ice note 60 resonance 0.50 damping 0.0,T60 error % (own bar),0.073856,25,ok
+B2_decay,Ice resonance 0.50,T60 against the next higher resonance (must be <= 1),0.39794,0,ok
+B2_decay,Ice note 60 resonance 0.25 damping 0.0,set T60 s,0.72392,0,ok
+B2_decay,Ice note 60 resonance 0.25 damping 0.0,real T60 s,0.72439,0,ok
+B2_decay,Ice note 60 resonance 0.25 damping 0.0,T60 error % (own bar),0.065111,25,ok
+B2_decay,Ice resonance 0.25,T60 against the next higher resonance (must be <= 1),0.39773,0,ok
+B2_decay,Ice note 60 resonance 0.00 damping 0.0,set T60 s,0.28789,0,ok
+B2_decay,Ice note 60 resonance 0.00 damping 0.0,real T60 s,0.28856,0,ok
+B2_decay,Ice note 60 resonance 0.00 damping 0.0,T60 error % (own bar),0.23134,25,ok
+B2_decay,Ice resonance 0.00,T60 against the next higher resonance (must be <= 1),0.39835,0,ok
+B2_decay,Ice note 60 resonance 0.70 damping 0.0,set T60 s,3.8038,0,ok
+B2_decay,Ice note 60 resonance 0.70 damping 0.0,real T60 s,3.807,0,ok
+B2_decay,Ice note 60 resonance 0.70 damping 0.0,T60 error % (own bar),0.085331,25,ok
+B2_decay,Ice note 60 resonance 0.70 damping 0.5,set T60 s,3.7361,0,ok
+B2_decay,Ice note 60 resonance 0.70 damping 0.5,real T60 s,3.7395,0,ok
+B2_decay,Ice note 60 resonance 0.70 damping 0.5,T60 error % (own bar),0.092188,25,ok
+B2_decay,Ice note 60 resonance 0.70 damping 1.0,set T60 s,3.6707,0,ok
+B2_decay,Ice note 60 resonance 0.70 damping 1.0,real T60 s,3.6741,0,ok
+B2_decay,Ice note 60 resonance 0.70 damping 1.0,T60 error % (own bar),0.093717,25,ok

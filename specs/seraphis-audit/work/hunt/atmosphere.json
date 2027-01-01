@@ -1,0 +1,156 @@
+{
+  "findings": [
+    {
+      "title": "Atmosphere Freeze loops a raw 2048-sample cut: a click every 43-46 ms, heard as a 21-23 Hz buzz",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/systems/atmosphere_engine.h",
+      "line": "1034-1037",
+      "problem": "captureFreeze() hands the newest 2048 ring samples to SpectralFreezeOscillator::freeze(), which takes the FFT without an analysis window, keeps every magnitude and advances bin k by exactly k*2*pi*hop/N per frame. The resynthesis is therefore the exact periodic repetition of the cut block. Its last and first samples do not join, so the splice step repeats every N samples. The Hann overlap-add cannot smooth it, because all overlapped frames carry the same periodic signal.",
+      "consequence": "Every frozen sound that is not aligned to the FFT bins (all real notes) gets a hard click 21 to 23 times per second. The factory preset Ghost Choir freezes at 70 % mix.",
+      "evidence": "atmosphere_engine.h:1034 `capture_.extractSlice(freezeCapture_[0].data(), freezeCapture_[1].data(), need, 0);` and :1036 `freezeOsc_[ch].freeze(...)`; spectral_freeze_oscillator.h:260 `Forward FFT WITHOUT analysis window`. Measured on AtmosphereEngine at 48 kHz, mix 1: a 440 Hz sine of amplitude 0.5 frozen gives a largest second difference of 0.521, the clean sine 0.00166 (314 times more), and output[i] equals output[i-2048] within 7e-6. A bin-aligned 468.75 Hz sine gives 0.00188, clean. A 20-partial 110 Hz tone: largest step 0.452 frozen, 0.039 in the source.",
+      "suggested_fix": "atmosphere_engine.h only (the oscillator is shared with other plugins). In captureFreeze() make the block loop seamlessly before freeze(): with N = freezeOsc_[0].getFftSize() and X = N/4, require getAvailableSamples() >= N + X, extract N + X samples into freezeCapture_ (size it N + X in prepare()), call them x[0..N+X). Build y[i] = x[X+i] for i < N-X; for i >= N-X, with w = 0.5 - 0.5*cos(pi*(i-(N-X)+1)/(X+1)), y[i] = (1-w)*x[X+i] + w*x[X+i-N]. The last y sample then leads into x[X] = y[0]. Do it in place (the tail only reads indices below X, so write the tail first, then pass freezeCapture_.data()+X). Pass N samples to freeze(). Update the availability test in AtmosphereEngine_FreezeCaptureAndRelease.",
+      "failing_test": "AtmosphereEngine_FreezeLoopHasNoSplice, dsp/tests/unit/systems/atmosphere_engine_spectral_test.cpp: 48 kHz, 440 Hz sine of amplitude 0.5 for 2 s, captureFreeze(), setFreezeMix(1), skip 1 s, then over 2 s assert the largest |x[i]-2x[i-1]+x[i-2]| is below 8 times that of the source sine (today 314 times), and RMS within 3 dB of the source."
+    },
+    {
+      "title": "With Freeze already on, a new note freezes its first 43 ms, which is the near-silent start of the attack",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/systems/seraphis_engine.h",
+      "line": "1190-1203",
+      "problem": "The per-chunk retry captures a voice as soon as its ring holds 2048 samples, whatever the envelope is doing. With the default 2 s attack the voice is then about 2 % up, and the captured block is held for the rest of the note.",
+      "consequence": "Playing with Freeze on gives an almost silent atmosphere on every new note, while pressing Freeze later on the same note gives the full layer. Ghost Choir is stored with Freeze on, so its frozen bed is some 25 dB too low on all its notes.",
+      "evidence": "seraphis_engine.h:1197-1200 `if (voices_[v].isFreezeCaptured()) { ... } else { voices_[v].captureFreeze(); }`; atmosphere_engine.h:1031 `if (need == 0 || capture_.getAvailableSamples() < need) return;`. Measured at the atmosphere output of one default voice, freeze mix 1, 7 to 10 s into the run: -57.1 dB with Freeze on before the note, -30.9 dB with Freeze pressed at 6 s.",
+      "suggested_fix": "seraphis_voice.h: add `bool isPastOnset() const noexcept`: Standard mode true when mse_.getCurrentStage() > 0 or mse_.isReleasing(); Growth mode true when growth_.getCurrentValue() >= 0.9f or the voice is releasing. seraphis_engine.h, runPreRenderControlStep step 2: in the else branch call captureFreeze() only when voices_[v].isPastOnset(), else leave the pending bit set and move the cursor on. Until the capture exists the voice's freeze leg is silent, so in AtmosphereEngine::finishChunk use mix 0 while nothing is captured (ramped through freezeMixRamp_: target = isFreezeCaptured() ? freezeMix_ : 0), so that the live grains are heard until the freeze takes over.",
+      "failing_test": "SeraphisEngine_FreezeLatchedBeforeTheNoteHoldsTheSustain, dsp/tests/unit/systems/seraphis_engine_test.cpp: two engines, same seed, default voice parameters, freeze mix 1, note 57 at 0.1 s; one has setAtmosphereFreeze(true) at 0 s, the other at 6 s. Isolate the atmosphere as the difference between a render with atmosphere level 1 and one with level 0. Assert that the RMS of 7 to 10 s differs by less than 9 dB (today about 24 to 26 dB)."
+    },
+    {
+      "title": "Freeze switched off while its mix is 0 never completes the release; the next Freeze then plays 11 ms and goes silent",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/systems/atmosphere_engine.h",
+      "line": "1045-1059",
+      "problem": "releaseFreeze() only arms the oscillator's one-hop fade, and the fade runs in processBlock(). At a settled mix of 0, the default, renderFreezeChunk() skips processBlock(), and a finished voice renders nothing. isFrozen() therefore stays true with the release still armed. The next setAtmosphereFreeze(true) sees isFreezeCaptured() true, clears the pending bit and captures nothing. As soon as the mix is raised the old fade runs out in 512 samples and the oscillator stops.",
+      "consequence": "Freeze on, off, on again, then raising Freeze Mix silences the whole atmosphere (the grains are faded out by the mix, the freeze leg is empty) until Freeze is toggled once more. Freeze Mix is 0 by default, so this is the natural first thing to try.",
+      "evidence": "atmosphere_engine.h:1050 `osc.unfreeze();`, :1058 `return freezeEnabled_ && freezeOsc_[0].isFrozen();`, :2733-2735 `if (settledDry) { std::fill_n(freezeL_...` with no processBlock; spectral_freeze_oscillator.h unfreeze() sets only `unfreezing_ = true; unfadeSamplesRemaining_ = hopSize_;`; seraphis_engine.h:1197 `if (voices_[v].isFreezeCaptured()) freezePending_ &= ~voiceBit(v);`. Measured: 5 s after releaseFreeze() at mix 0 isFreezeCaptured() is still true. Engine run with Freeze on at 4 s, off at 5 s, on at 7 s, mix 1 at 8 s: the voice's atmosphere is -36 dB at 7 to 8 s and -144 dB at 9 to 12 s.",
+      "suggested_fix": "atmosphere_engine.h: add `bool freezeReleasing_ = false;`. captureFreeze(): set it false after the two freeze() calls. releaseFreeze(): set it true when freezeOsc_[0].isFrozen(). reset(): false. isFreezeCaptured(): `return freezeEnabled_ && freezeOsc_[0].isFrozen() && !freezeReleasing_;`. The engine's retry then captures again after an off / on pair, and freeze() itself clears the oscillator's pending fade.",
+      "failing_test": "AtmosphereEngine_FreezeReleasedAtZeroMixCanBeCapturedAgain, dsp/tests/unit/systems/atmosphere_engine_test.cpp: render 2 s of a harmonic tone at freeze mix 0, captureFreeze(), 1 s, releaseFreeze(), 1 s, REQUIRE_FALSE(isFreezeCaptured()); captureFreeze(), setFreezeMix(1), render 1.5 s, and assert that the last second is above -40 dB RMS. Add an engine case with setAtmosphereFreeze on / off / on at mix 0, then mix 1, that asserts the same."
+    },
+    {
+      "title": "Pressing Freeze with Freeze Mix up starts the frozen sound at full level on one sample",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/systems/atmosphere_engine.h",
+      "line": "1034-1037",
+      "problem": "freeze() pre-fills its overlap-add and skips the fade-in part, so its first output sample has full amplitude. The only ramp, freezeMixRamp_, moves with the mix and not with the capture.",
+      "consequence": "A click when Freeze is pressed at a high mix, per voice, and again for each staggered capture. Before the press the layer is muted by (1 - mix), so the step is not masked by it.",
+      "evidence": "spectral_freeze_oscillator.h freeze(): `outputReadIndex_ = skipSamples & outputMask_;` after `outputBuffer_[i & outputMask_] = 0.0f` for the skipped part; atmosphere_engine.h:2811 `const float mix = freezeMixRamp_.process();`. Measured at 48 kHz with a 468.75 Hz sine of amplitude 0.5 and mix 1: the output jumps from 0.000 to -0.421 in one sample, the sine's own largest step is 0.031.",
+      "suggested_fix": "atmosphere_engine.h: let the ramp follow the capture. In captureFreeze(), setFreezeMix() and releaseFreeze() set freezeMixRamp_'s target to (captured and not releasing) ? freezeMix_ : 0, so that the 100 ms ramp fades the frozen leg in and the grains out. On release keep the oscillator frozen until the ramp reaches 0, then reset it.",
+      "failing_test": "AtmosphereEngine_FreezePressIsClickFree, dsp/tests/unit/systems/atmosphere_engine_test.cpp: 468.75 Hz sine, mix 1 before the capture, captureFreeze(), and assert that no sample step in the next 0.2 s exceeds twice the sine's own largest step."
+    },
+    {
+      "title": "A voice slot reused under a latched Freeze keeps the previous note's frozen spectrum",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/systems/seraphis_engine.h",
+      "line": "1547-1549",
+      "problem": "Only a stolen slot re-arms the capture (teardownAndStart). The normal note-on path for a finished voice calls voices_[i].noteOn() alone, and that touches neither the frozen oscillator nor freezePending_.",
+      "consequence": "With Freeze on at mix 0 (at a higher mix a voice with a frozen layer does not finish), later notes keep the frozen sound of the first note in each slot. Raising Freeze Mix plays a chord of old pitches under the new notes.",
+      "evidence": "seraphis_engine.h:1548 `voices_[i].noteOn(e.frequency, velocity);` against :1498-1499 `if (freezeLatched_) freezePending_ |= voiceBit(i);` in teardownAndStart only. Measured with polyphony 1: Freeze on at 2 s during note 57, voice finished at 10.1 s, note 66 at 24 s; at 26 s isFreezeCaptured() is 1, the pending bit is 0 and the sum of all magnitude changes is 0. The stored peak is 234 Hz (note 57 is 220 Hz, note 66 is 370 Hz).",
+      "suggested_fix": "seraphis_engine.h dispatch(), NoteOn else branch: read `const bool wasFinished = voices_[i].isFinished();` before noteOn(). If freezeLatched_ and wasFinished, call a new SeraphisVoice::discardFreeze() that forwards to a new AtmosphereEngine::discardFreeze() (reset both freezeOsc_), and set freezePending_ |= bit.",
+      "failing_test": "SeraphisEngine_ReusedSlotRecapturesTheFreeze, dsp/tests/unit/systems/seraphis_engine_test.cpp: polyphony 1, freeze mix 0, note 57, Freeze on, note off, render until the voice is idle, note 66, 3 s, then freeze mix 1. Assert that the frozen layer's strongest partial belongs to note 66."
+    },
+    {
+      "title": "Changing the grain envelope reshapes all sounding grains at once and clicks",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/systems/atmosphere_engine.h",
+      "line": "2445",
+      "problem": "The envelope table is chosen once per chunk for all grains, not stored at birth. Each grain in flight jumps from its old window value to the new one at its present phase, for instance from 0.1 to 1 between Hann and Trapezoid at 10 % of the grain.",
+      "consequence": "A click when the Grain Envelope menu or its automation changes while the atmosphere sounds.",
+      "evidence": "atmosphere_engine.h:2445 `const float* envelope = activeEnvelope();` passed to every renderGrainSpan() call. Measured with a 110 Hz sine at default settings: the largest second difference is 0.00025 without changes and 0.235 when switching Hann / Trapezoid once per second.",
+      "suggested_fix": "atmosphere_engine.h: add `GrainEnvelopeType envelopeType` to AtmosphereGrain, set it in tryBirthGrain() and select the table per grain in renderGrainSpan(). A change then reaches new grains only, like every other birth parameter.",
+      "failing_test": "AtmosphereEngine_EnvelopeChangeDoesNotClick, dsp/tests/unit/systems/atmosphere_engine_test.cpp: 110 Hz sine, 20 s warm-up, switch Hann / Trapezoid once per second for 10 s, and assert that the largest second difference stays below 4 times the value without switches."
+    },
+    {
+      "title": "Pitched-up grains wait until the note is long enough: +12 semitones at the default grain length is silent for 5.5 s",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/systems/atmosphere_engine.h",
+      "line": "1868-1917",
+      "problem": "A grain that reads faster than it records must start at least (ratio - 1) * length behind the write head. tryBirthGrain() shortens the grain only to fit the ring's full capacity, never to fit what is recorded so far, and then rejects it as ring cold.",
+      "consequence": "With Pitch up, shorter notes get no atmosphere at all and long ones get it seconds late. The normal Position setting does not help, because the clamp overrides it.",
+      "evidence": "`const double lifetime = (w * requested > slack) ? std::floor(slack / w) : requested;` with slack from `capacity`, then `if (static_cast<double>(capture_.getAvailableSamples()) < needed) { ++skipRingCold_; return; }`. Measured at 48 kHz with 4 s capture, Position 1 s, grain 4 s: first grain at 1.0 s for pitch 0, 2.3 s for +7, 5.5 s for +12, 5.7 s for +24. With a 1 s grain at +12 it is 1.2 s.",
+      "suggested_fix": "tryBirthGrain(): while the ring is not full and wUp > 0, also limit the lifetime to floor((available - 2*guard - decorr - 2) / wUp), and reject only below a useful minimum (for example 50 ms). Clamp birthAge to the available range as well. Nothing changes once the ring is full.",
+      "failing_test": "AtmosphereEngine_PitchedUpGrainsStartEarly, dsp/tests/unit/systems/atmosphere_engine_test.cpp: capture 4 s, pitch +12, grain 4 s, position 1 s; assert that the first grain is born within 1.5 s and that the smallest observed grain age stays at 64 samples or more."
+    },
+    {
+      "title": "Blur lowers the atmosphere by 6 dB at full amount",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/systems/atmosphere_engine.h",
+      "line": "2650-2656",
+      "problem": "The overlap-add is normalized for frames that add in phase. Random phases make the four overlapped Hann frames add as noise, and the frame energy spreads over the full window, so the level falls with the blur amount. Nothing compensates for it, although the comment calls the stage a decoherer and not a filter.",
+      "consequence": "Turning Blur up, by its knob or by the macro that drives it, fades the layer into the background and has to be corrected with Level.",
+      "evidence": "`spectrum.setPhase(k, spectrum.getPhase(k) + blurAmount * kPi * blurRng_.nextFloat());` followed by `blurOla_[ch].synthesize(spectrum);` with no gain. Measured over 60 s on a 20-partial tone: -22.2, -22.9, -24.8, -27.2 and -28.2 dB at blur 0, 0.25, 0.5, 0.75 and 1.",
+      "suggested_fix": "pumpBlur(): scale each frame by g(blur). With c = sin(pi*blur)/(pi*blur) (the mean of the phase factor) the output power is c^2 + (1 - c^2)/4, so use g = 1/sqrt(c^2 + (1 - c^2)/4), with exactly 1 at blur 0. This gives 0.7, 2.6, 5.0 and 6.0 dB at 0.25, 0.5, 0.75 and 1, which matches the measured loss within 0.2 dB.",
+      "failing_test": "AtmosphereEngine_BlurKeepsTheLevel, dsp/tests/unit/systems/atmosphere_engine_spectral_test.cpp: harmonic tone, 30 s warm-up, 30 s RMS at blur 0, 0.5 and 1; assert that all lie within 1.5 dB of each other."
+    },
+    {
+      "title": "The Position knob does nothing above about 5 s of its 30 s range",
+      "severity": "medium",
+      "file": "plugins/seraphis/src/engine/seraphis_engine_config.h",
+      "line": "52",
+      "problem": "The plugin records 4 s per voice (rounded up to 262144 samples, 5.46 s at 48 kHz), but the Position parameter is linear from 0 to 30 s and the grain birth clamps it to the ring without a sign of it.",
+      "consequence": "More than 80 % of the knob's travel has no effect while the display shows up to 30 s. The factory preset Aftermath asks for 8 s and gets at most about 5 s.",
+      "evidence": "`cfg.voice.captureSeconds  = 4.0f;` against atmosphere_engine.h:318 `kMaxPositionSeconds = 30.0f` and the clamp `birthAge = std::clamp(birthAge, ageLo, ageHi);`. Measured: with Position 30 s the grain's birth age is 5.14 s at 48 kHz.",
+      "suggested_fix": "atmosphere_params.h: cap the range at what the ring can hold (for example kAtmosPositionMax = 4 s minus the guard) and convert stored states and presets to the same seconds, or raise captureSeconds after a check of the memory for 16 voices. This needs a decision by the owner, because it changes saved values.",
+      "failing_test": "Seraphis_AtmosPositionRangeIsReachable, plugins/seraphis/tests/unit: set Position to its maximum, render until the ring is full, and assert that the birth age of a grain is within 10 % of the displayed seconds."
+    },
+    {
+      "title": "With position spread, pitch spread and drift at 0 the grains add in phase and the level rises by up to 16 dB with Density",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/systems/atmosphere_engine.h",
+      "line": "2536-2537",
+      "problem": "The population gain is 1/sqrt(n), which is right for grains that differ. With all three spreads at 0 every grain reads the same ring position, so the sum grows with n and the gain leaves sqrt(n).",
+      "consequence": "Density or Grain Length then works as a loudness control, and the layer jumps into the limiter. The channels also become unequal, because only the right one is decorrelated.",
+      "evidence": "`1.0f / std::sqrt(static_cast<float>(std::max(std::size_t{1}, activeCount_)))`. Measured with pan spread 0 as well, left channel: -22.2, -17.9, -11.9 and -5.9 dB at 0.25, 1, 4 and 20 grains/s, right channel -22.2 to -19.7 dB. At the default spreads the level is constant within 0.5 dB from 0.5 to 20 grains/s.",
+      "suggested_fix": "tryBirthGrain(): give every grain a small minimum spread of the birth age that the spread control cannot remove (for example +/- 15 ms from the existing uPos draw, so that no RNG stream moves). The partials of overlapping grains then get different phases. For very low fundamentals check the result by measurement.",
+      "failing_test": "AtmosphereEngine_PopulationGainHoldsWithoutSpread, dsp/tests/unit/systems/atmosphere_engine_test.cpp: harmonic tone, position spread, pitch spread, drift depth and pan spread at 0; assert that the RMS at 1 and 20 grains/s differs by less than 4 dB on each channel."
+    },
+    {
+      "title": "A change of Density is heard only after the old grain interval has run out",
+      "severity": "low",
+      "file": "dsp/include/krate/dsp/processors/grain_scheduler.h",
+      "line": "48-51",
+      "problem": "setDensity() recomputes the interval but leaves the running countdown, and a birth rejected on a cold ring also waits one full interval.",
+      "consequence": "At 0.1 grains/s the first grain of a note comes after 8.6 s, and a jump to 20 grains/s takes effect up to 12.5 s later.",
+      "evidence": "`density_ = std::max(0.1f, grainsPerSecond); calculateInteronset();` leaves samplesUntilNextGrain_ as it is; measured wait after 0.1 -> 20 grains/s: 7.5 s.",
+      "suggested_fix": "atmosphere_engine.h / grain_scheduler.h: scale the remaining countdown by new interval / old interval when the density changes, as an opt-in for this engine, and retry a cold-ring rejection when enough is recorded.",
+      "failing_test": ""
+    },
+    {
+      "title": "Linear interpolation adds images to transposed bright partials",
+      "severity": "low",
+      "file": "dsp/include/krate/dsp/primitives/rolling_capture_buffer.h",
+      "line": "279-285",
+      "problem": "Grain reads use two-point interpolation at every ratio, and all default grains are transposed by spread and drift.",
+      "consequence": "A faint hiss-like haze follows loud partials above 5 kHz.",
+      "evidence": "readStereoLinear / indexAt use `left[i0] + frac * (left[i1] - left[i0])`; measured noise relative to the grain at +7 semitones: -59 dB for a 1 kHz tone, -44 dB for 3 kHz, -32 dB for 6 kHz.",
+      "suggested_fix": "grain_span_simd.cpp: use a four-point cubic read if the CPU budget allows it.",
+      "failing_test": ""
+    }
+  ],
+  "covered": [
+    "dsp/include/krate/dsp/systems/atmosphere_engine.h",
+    "dsp/include/krate/dsp/processors/grain_scheduler.h",
+    "dsp/include/krate/dsp/core/grain_envelope.h",
+    "dsp/include/krate/dsp/primitives/rolling_capture_buffer.h (LinearReader, extractSlice)",
+    "dsp/include/krate/dsp/processors/grain_span_simd.h",
+    "dsp/include/krate/dsp/primitives/stft.h (OverlapAdd)",
+    "dsp/include/krate/dsp/processors/spectral_freeze_oscillator.h (prepare, reset, freeze, unfreeze, processBlock, synthesizeFrame)",
+    "dsp/include/krate/dsp/systems/seraphis_voice.h (atmosphere calls, noteOn, silence, isFinished)",
+    "dsp/include/krate/dsp/systems/seraphis_engine.h (freeze latch and retry, steal teardown, dispatch)",
+    "plugins/seraphis/src/parameters/atmosphere_params.h (ranges, defaults, Position)",
+    "plugins/seraphis/src/engine/seraphis_engine_config.h"
+  ],
+  "not_checked": [
+    "Reverse grains were only read, not measured: SeraphisVoice does not forward setGrainReverseProbability, so the plugin cannot reach them.",
+    "The SIMD kernel body (grain_span_simd.cpp) was not read; only its effect was measured.",
+    "STFT analysis class of stft.h was not read; blur at 0 and its level were measured, a listening check for a frame-rate buzz was not done.",
+    "All measurements ran at 48 kHz on the DSP classes, none through the full Processor.",
+    "Checked and found sound: a note on a finished, reused slot has the previous note's grains at -110 dB or lower, a stolen slot is fully cleared, the wrap and read-ahead limits hold by the arithmetic read, mono sum is 3.2 dB below the channels at every setting (incoherent, no cancellation)."
+  ]
+}

@@ -1,0 +1,496 @@
+case,setup,metric,value,bad_bar,verdict
+A3_spectra,note 48 richness 1 SineStack partial 1,ratio error cents,0.0053293,3,ok
+A3_spectra,note 48 richness 1 SineStack partial 2,ratio error cents,-0.0030947,3,ok
+A3_spectra,note 48 richness 1 SineStack partial 3,ratio error cents,0.0023089,3,ok
+A3_spectra,note 48 richness 1 SineStack partial 4,ratio error cents,-0.0018591,3,ok
+A3_spectra,note 48 richness 1 SineStack partial 5,ratio error cents,0.00027019,3,ok
+A3_spectra,note 48 richness 1 SineStack partial 6,ratio error cents,0.00041071,3,ok
+A3_spectra,note 48 richness 1 SineStack partial 7,ratio error cents,-0.00061816,3,ok
+A3_spectra,note 48 richness 1 SineStack partial 8,ratio error cents,0.00096861,3,ok
+A3_spectra,note 48 richness 1 SineStack partial 9,ratio error cents,-0.00097246,3,ok
+A3_spectra,note 48 richness 1 SineStack partial 10,ratio error cents,0.00015563,3,ok
+A3_spectra,note 48 richness 1 SineStack partial 11,ratio error cents,-0.00022848,3,ok
+A3_spectra,note 48 richness 1 SineStack partial 12,ratio error cents,-0.00015807,3,ok
+A3_spectra,note 48 richness 1 SineStack partial 13,ratio error cents,0.00046387,3,ok
+A3_spectra,note 48 richness 1 SineStack partial 14,ratio error cents,-0.00048577,3,ok
+A3_spectra,note 48 richness 1 SineStack partial 15,ratio error cents,0.00029498,3,ok
+A3_spectra,note 48 richness 1 SineStack partial 16,ratio error cents,-0.00042916,3,ok
+A3_spectra,note 48 richness 1 SineStack partial 17,ratio error cents,-6.144e-05,3,ok
+A3_spectra,note 48 richness 1 SineStack partial 18,ratio error cents,0.00044369,3,ok
+A3_spectra,note 48 richness 1 SineStack partial 19,ratio error cents,-0.00022739,3,ok
+A3_spectra,note 48 richness 1 SineStack partial 20,ratio error cents,-0.00027531,3,ok
+A3_spectra,note 48 richness 1 SineStack partial 21,ratio error cents,-0.00045939,3,ok
+A3_spectra,note 48 richness 1 SineStack partial 22,ratio error cents,0.00017613,3,ok
+A3_spectra,note 48 richness 1 SineStack partial 23,ratio error cents,-0.0003755,3,ok
+A3_spectra,note 48 richness 1 SineStack partial 24,ratio error cents,-0.00039262,3,ok
+A3_spectra,note 48 richness 1 SineStack partial 25,ratio error cents,0.00014519,3,ok
+A3_spectra,note 48 richness 1 SineStack partial 26,ratio error cents,-6.58e-05,3,ok
+A3_spectra,note 48 richness 1 SineStack partial 27,ratio error cents,9.1516e-05,3,ok
+A3_spectra,note 48 richness 1 SineStack partial 28,ratio error cents,-4.4398e-05,3,ok
+A3_spectra,note 48 richness 1 SineStack partial 29,ratio error cents,0.0001443,3,ok
+A3_spectra,note 48 richness 1 SineStack partial 30,ratio error cents,3.366e-05,3,ok
+A3_spectra,note 48 richness 1 SineStack partial 31,ratio error cents,-0.00063935,3,ok
+A3_spectra,note 48 richness 1 SineStack partial 32,ratio error cents,0.00022204,3,ok
+A3_spectra,note 48 richness 1 SineStack partial 33,ratio error cents,-0.00042987,3,ok
+A3_spectra,note 48 richness 1 SineStack partial 34,ratio error cents,-0.00018086,3,ok
+A3_spectra,note 48 richness 1 SineStack partial 35,ratio error cents,-1.993e-05,3,ok
+A3_spectra,note 48 richness 1 SineStack partial 36,ratio error cents,8.7546e-05,3,ok
+A3_spectra,note 48 richness 1 SineStack partial 37,ratio error cents,0.00034337,3,ok
+A3_spectra,note 48 richness 1 SineStack partial 38,ratio error cents,-0.00012653,3,ok
+A3_spectra,note 48 richness 1 SineStack partial 39,ratio error cents,0.00010794,3,ok
+A3_spectra,note 48 richness 1 SineStack partial 40,ratio error cents,-0.00027798,3,ok
+A3_spectra,note 48 richness 1 SineStack partial 41,ratio error cents,-0.00058583,3,ok
+A3_spectra,note 48 richness 1 SineStack partial 42,ratio error cents,-4.5515e-05,3,ok
+A3_spectra,note 48 richness 1 SineStack partial 43,ratio error cents,-0.00098711,3,ok
+A3_spectra,note 48 richness 1 SineStack partial 44,ratio error cents,0.00010667,3,ok
+A3_spectra,note 48 richness 1 SineStack partial 45,ratio error cents,-6.8318e-05,3,ok
+A3_spectra,note 48 richness 1 SineStack partial 46,ratio error cents,-0.00053455,3,ok
+A3_spectra,note 48 richness 1 SineStack partial 47,ratio error cents,-2.0817e-05,3,ok
+A3_spectra,note 48 richness 1 SineStack partial 48,ratio error cents,-0.00037035,3,ok
+A3_spectra,note 48 richness 1 SineStack partial 49,ratio error cents,7.098e-05,3,ok
+A3_spectra,note 48 richness 1 SineStack partial 50,ratio error cents,-0.00031903,3,ok
+A3_spectra,note 48 richness 1 SineStack partial 51,ratio error cents,-0.00017493,3,ok
+A3_spectra,note 48 richness 1 SineStack partial 52,ratio error cents,0.00030276,3,ok
+A3_spectra,note 48 richness 1 SineStack partial 53,ratio error cents,-8.1323e-05,3,ok
+A3_spectra,note 48 richness 1 SineStack partial 54,ratio error cents,0.00011581,3,ok
+A3_spectra,note 48 richness 1 SineStack partial 55,ratio error cents,-7.899e-05,3,ok
+A3_spectra,note 48 richness 1 SineStack partial 56,ratio error cents,6.207e-05,3,ok
+A3_spectra,note 48 richness 1 SineStack partial 57,ratio error cents,-8.8523e-05,3,ok
+A3_spectra,note 48 richness 1 SineStack partial 58,ratio error cents,0.00012891,3,ok
+A3_spectra,note 48 richness 1 SineStack partial 59,ratio error cents,0.00022039,3,ok
+A3_spectra,note 48 richness 1 SineStack partial 60,ratio error cents,-0.00090614,3,ok
+A3_spectra,note 48 richness 1 SineStack partial 61,ratio error cents,0.00024827,3,ok
+A3_spectra,note 48 richness 1 SineStack partial 62,ratio error cents,0.00010108,3,ok
+A3_spectra,note 48 richness 1 SineStack partial 63,ratio error cents,0.00017569,3,ok
+A3_spectra,note 48 richness 1 SineStack partial 64,ratio error cents,1.7494e-05,3,ok
+A3_spectra,note 48 richness 1 SineStack,partials checked,64,0,ok
+A3_spectra,note 48 richness 1 SineStack,worst ratio error cents,0.0053293,3,ok
+A3_spectra,note 48 richness 1 SineStack,worst partial level error dB (own bar),2.8397,2,bad
+A3_spectra,note 48 richness 1 SineStack,K level dB,-18.937,0,ok
+A3_spectra,note 48 richness 1 SineStack,centroid Hz,382.71,0,ok
+A3_spectra,note 48 richness 1 Bell partial 1,ratio error cents,-0.047722,3,ok
+A3_spectra,note 48 richness 1 Bell partial 2,ratio error cents,-0.0019364,3,ok
+A3_spectra,note 48 richness 1 Bell partial 3,ratio error cents,0.0012262,3,ok
+A3_spectra,note 48 richness 1 Bell partial 4,ratio error cents,-0.00085366,3,ok
+A3_spectra,note 48 richness 1 Bell partial 5,ratio error cents,-0.0011236,3,ok
+A3_spectra,note 48 richness 1 Bell partial 6,ratio error cents,-0.00094605,3,ok
+A3_spectra,note 48 richness 1 Bell partial 7,ratio error cents,-0.00062179,3,ok
+A3_spectra,note 48 richness 1 Bell partial 8,ratio error cents,-0.00056366,3,ok
+A3_spectra,note 48 richness 1 Bell partial 9,ratio error cents,-0.00031359,3,ok
+A3_spectra,note 48 richness 1 Bell partial 10,ratio error cents,-0.00044537,3,ok
+A3_spectra,note 48 richness 1 Bell partial 11,ratio error cents,-0.00030204,3,ok
+A3_spectra,note 48 richness 1 Bell partial 12,ratio error cents,-0.00010424,3,ok
+A3_spectra,note 48 richness 1 Bell partial 13,ratio error cents,-9.7708e-05,3,ok
+A3_spectra,note 48 richness 1 Bell partial 14,ratio error cents,0.00024523,3,ok
+A3_spectra,note 48 richness 1 Bell partial 15,ratio error cents,-0.00040359,3,ok
+A3_spectra,note 48 richness 1 Bell partial 16,ratio error cents,0.00014138,3,ok
+A3_spectra,note 48 richness 1 Bell partial 17,ratio error cents,-2.8051e-05,3,ok
+A3_spectra,note 48 richness 1 Bell partial 18,ratio error cents,-0.0001676,3,ok
+A3_spectra,note 48 richness 1 Bell partial 19,ratio error cents,-0.00044157,3,ok
+A3_spectra,note 48 richness 1 Bell partial 20,ratio error cents,1.6512e-05,3,ok
+A3_spectra,note 48 richness 1 Bell partial 21,ratio error cents,-0.00018514,3,ok
+A3_spectra,note 48 richness 1 Bell partial 22,ratio error cents,-1.3376e-05,3,ok
+A3_spectra,note 48 richness 1 Bell partial 23,ratio error cents,-0.00015215,3,ok
+A3_spectra,note 48 richness 1 Bell partial 24,ratio error cents,0.0001279,3,ok
+A3_spectra,note 48 richness 1 Bell,partials checked,24,0,ok
+A3_spectra,note 48 richness 1 Bell,worst ratio error cents,0.047722,3,ok
+A3_spectra,note 48 richness 1 Bell,worst partial level error dB (own bar),0.89595,2,ok
+A3_spectra,note 48 richness 1 Bell,K level dB,-19.242,0,ok
+A3_spectra,note 48 richness 1 Bell,centroid Hz,232.21,0,ok
+A3_spectra,note 48 richness 1 Choir partial 1,ratio error cents,0.0053294,3,ok
+A3_spectra,note 48 richness 1 Choir partial 2,ratio error cents,-0.0030947,3,ok
+A3_spectra,note 48 richness 1 Choir partial 3,ratio error cents,0.0023089,3,ok
+A3_spectra,note 48 richness 1 Choir partial 4,ratio error cents,-0.001859,3,ok
+A3_spectra,note 48 richness 1 Choir partial 5,ratio error cents,0.00027019,3,ok
+A3_spectra,note 48 richness 1 Choir partial 6,ratio error cents,0.00041067,3,ok
+A3_spectra,note 48 richness 1 Choir partial 7,ratio error cents,-0.00061817,3,ok
+A3_spectra,note 48 richness 1 Choir partial 8,ratio error cents,0.00096862,3,ok
+A3_spectra,note 48 richness 1 Choir partial 9,ratio error cents,-0.00097248,3,ok
+A3_spectra,note 48 richness 1 Choir partial 10,ratio error cents,0.00015563,3,ok
+A3_spectra,note 48 richness 1 Choir partial 11,ratio error cents,-0.00022846,3,ok
+A3_spectra,note 48 richness 1 Choir partial 12,ratio error cents,-0.00015807,3,ok
+A3_spectra,note 48 richness 1 Choir partial 13,ratio error cents,0.00046385,3,ok
+A3_spectra,note 48 richness 1 Choir partial 14,ratio error cents,-0.00048578,3,ok
+A3_spectra,note 48 richness 1 Choir partial 15,ratio error cents,0.00029497,3,ok
+A3_spectra,note 48 richness 1 Choir partial 16,ratio error cents,-0.00042915,3,ok
+A3_spectra,note 48 richness 1 Choir partial 17,ratio error cents,-6.1442e-05,3,ok
+A3_spectra,note 48 richness 1 Choir partial 18,ratio error cents,0.0004437,3,ok
+A3_spectra,note 48 richness 1 Choir partial 19,ratio error cents,-0.00022739,3,ok
+A3_spectra,note 48 richness 1 Choir partial 20,ratio error cents,-0.00027532,3,ok
+A3_spectra,note 48 richness 1 Choir partial 21,ratio error cents,-0.00045939,3,ok
+A3_spectra,note 48 richness 1 Choir partial 22,ratio error cents,0.00017614,3,ok
+A3_spectra,note 48 richness 1 Choir partial 23,ratio error cents,-0.0003755,3,ok
+A3_spectra,note 48 richness 1 Choir partial 24,ratio error cents,-0.00039262,3,ok
+A3_spectra,note 48 richness 1 Choir partial 25,ratio error cents,0.0001452,3,ok
+A3_spectra,note 48 richness 1 Choir partial 26,ratio error cents,-6.5798e-05,3,ok
+A3_spectra,note 48 richness 1 Choir partial 27,ratio error cents,9.151e-05,3,ok
+A3_spectra,note 48 richness 1 Choir partial 28,ratio error cents,-4.4402e-05,3,ok
+A3_spectra,note 48 richness 1 Choir partial 29,ratio error cents,0.0001443,3,ok
+A3_spectra,note 48 richness 1 Choir partial 30,ratio error cents,3.3668e-05,3,ok
+A3_spectra,note 48 richness 1 Choir partial 31,ratio error cents,-0.00063935,3,ok
+A3_spectra,note 48 richness 1 Choir partial 32,ratio error cents,0.00022204,3,ok
+A3_spectra,note 48 richness 1 Choir partial 33,ratio error cents,-0.00042987,3,ok
+A3_spectra,note 48 richness 1 Choir partial 34,ratio error cents,-0.00018086,3,ok
+A3_spectra,note 48 richness 1 Choir partial 35,ratio error cents,-1.9936e-05,3,ok
+A3_spectra,note 48 richness 1 Choir partial 36,ratio error cents,8.7547e-05,3,ok
+A3_spectra,note 48 richness 1 Choir partial 37,ratio error cents,0.00034337,3,ok
+A3_spectra,note 48 richness 1 Choir partial 38,ratio error cents,-0.00012653,3,ok
+A3_spectra,note 48 richness 1 Choir partial 39,ratio error cents,0.00010794,3,ok
+A3_spectra,note 48 richness 1 Choir partial 40,ratio error cents,-0.00027798,3,ok
+A3_spectra,note 48 richness 1 Choir partial 41,ratio error cents,-0.00058583,3,ok
+A3_spectra,note 48 richness 1 Choir partial 42,ratio error cents,-4.5514e-05,3,ok
+A3_spectra,note 48 richness 1 Choir partial 43,ratio error cents,-0.00098712,3,ok
+A3_spectra,note 48 richness 1 Choir partial 44,ratio error cents,0.00010667,3,ok
+A3_spectra,note 48 richness 1 Choir partial 45,ratio error cents,-6.8318e-05,3,ok
+A3_spectra,note 48 richness 1 Choir partial 46,ratio error cents,-0.00053455,3,ok
+A3_spectra,note 48 richness 1 Choir partial 47,ratio error cents,-2.0816e-05,3,ok
+A3_spectra,note 48 richness 1 Choir partial 48,ratio error cents,-0.00037036,3,ok
+A3_spectra,note 48 richness 1 Choir partial 49,ratio error cents,7.0977e-05,3,ok
+A3_spectra,note 48 richness 1 Choir partial 50,ratio error cents,-0.00031903,3,ok
+A3_spectra,note 48 richness 1 Choir partial 51,ratio error cents,-0.00017492,3,ok
+A3_spectra,note 48 richness 1 Choir partial 52,ratio error cents,0.00030276,3,ok
+A3_spectra,note 48 richness 1 Choir partial 53,ratio error cents,-8.1323e-05,3,ok
+A3_spectra,note 48 richness 1 Choir partial 54,ratio error cents,0.00011581,3,ok
+A3_spectra,note 48 richness 1 Choir partial 55,ratio error cents,-7.8987e-05,3,ok
+A3_spectra,note 48 richness 1 Choir partial 56,ratio error cents,6.2069e-05,3,ok
+A3_spectra,note 48 richness 1 Choir partial 57,ratio error cents,-8.8519e-05,3,ok
+A3_spectra,note 48 richness 1 Choir partial 58,ratio error cents,0.00012891,3,ok
+A3_spectra,note 48 richness 1 Choir partial 59,ratio error cents,0.0002204,3,ok
+A3_spectra,note 48 richness 1 Choir partial 60,ratio error cents,-0.00090614,3,ok
+A3_spectra,note 48 richness 1 Choir partial 61,ratio error cents,0.00024827,3,ok
+A3_spectra,note 48 richness 1 Choir partial 62,ratio error cents,0.00010108,3,ok
+A3_spectra,note 48 richness 1 Choir partial 63,ratio error cents,0.00017569,3,ok
+A3_spectra,note 48 richness 1 Choir partial 64,ratio error cents,1.7499e-05,3,ok
+A3_spectra,note 48 richness 1 Choir,partials checked,64,0,ok
+A3_spectra,note 48 richness 1 Choir,worst ratio error cents,0.0053294,3,ok
+A3_spectra,note 48 richness 1 Choir,worst partial level error dB (own bar),2.8055,2,bad
+A3_spectra,note 48 richness 1 Choir,K level dB,-18.702,0,ok
+A3_spectra,note 48 richness 1 Choir,centroid Hz,488.93,0,ok
+A3_spectra,note 48 richness 1 Glass partial 1,ratio error cents,-0.0062937,3,ok
+A3_spectra,note 48 richness 1 Glass partial 2,ratio error cents,-0.042365,3,ok
+A3_spectra,note 48 richness 1 Glass partial 3,ratio error cents,-0.042367,3,ok
+A3_spectra,note 48 richness 1 Glass partial 4,ratio error cents,-0.034558,3,ok
+A3_spectra,note 48 richness 1 Glass partial 5,ratio error cents,-0.044033,3,ok
+A3_spectra,note 48 richness 1 Glass partial 6,ratio error cents,-0.025804,3,ok
+A3_spectra,note 48 richness 1 Glass partial 7,ratio error cents,-0.032145,3,ok
+A3_spectra,note 48 richness 1 Glass partial 8,ratio error cents,-0.035617,3,ok
+A3_spectra,note 48 richness 1 Glass partial 9,ratio error cents,-0.039896,3,ok
+A3_spectra,note 48 richness 1 Glass partial 10,ratio error cents,-0.045278,3,ok
+A3_spectra,note 48 richness 1 Glass partial 11,ratio error cents,-0.048764,3,ok
+A3_spectra,note 48 richness 1 Glass partial 12,ratio error cents,0.00017079,3,ok
+A3_spectra,note 48 richness 1 Glass partial 13,ratio error cents,0.00059161,3,ok
+A3_spectra,note 48 richness 1 Glass partial 14,ratio error cents,-0.00040473,3,ok
+A3_spectra,note 48 richness 1 Glass partial 15,ratio error cents,0.0004181,3,ok
+A3_spectra,note 48 richness 1 Glass partial 16,ratio error cents,0.00013552,3,ok
+A3_spectra,note 48 richness 1 Glass partial 17,ratio error cents,-0.00020936,3,ok
+A3_spectra,note 48 richness 1 Glass partial 18,ratio error cents,0.00024491,3,ok
+A3_spectra,note 48 richness 1 Glass partial 19,ratio error cents,0.00020462,3,ok
+A3_spectra,note 48 richness 1 Glass partial 20,ratio error cents,0.00053918,3,ok
+A3_spectra,note 48 richness 1 Glass partial 21,ratio error cents,-0.00019962,3,ok
+A3_spectra,note 48 richness 1 Glass partial 22,ratio error cents,5.0999e-05,3,ok
+A3_spectra,note 48 richness 1 Glass partial 23,ratio error cents,0.00056258,3,ok
+A3_spectra,note 48 richness 1 Glass partial 24,ratio error cents,-0.00013848,3,ok
+A3_spectra,note 48 richness 1 Glass partial 25,ratio error cents,0.00032137,3,ok
+A3_spectra,note 48 richness 1 Glass partial 26,ratio error cents,-0.00025757,3,ok
+A3_spectra,note 48 richness 1 Glass partial 27,ratio error cents,0.00028126,3,ok
+A3_spectra,note 48 richness 1 Glass partial 28,ratio error cents,-0.00013146,3,ok
+A3_spectra,note 48 richness 1 Glass partial 29,ratio error cents,0.00025516,3,ok
+A3_spectra,note 48 richness 1 Glass partial 30,ratio error cents,0.00023695,3,ok
+A3_spectra,note 48 richness 1 Glass partial 31,ratio error cents,5.1563e-05,3,ok
+A3_spectra,note 48 richness 1 Glass partial 32,ratio error cents,8.9297e-07,3,ok
+A3_spectra,note 48 richness 1 Glass partial 33,ratio error cents,-0.00011544,3,ok
+A3_spectra,note 48 richness 1 Glass partial 34,ratio error cents,-7.2081e-05,3,ok
+A3_spectra,note 48 richness 1 Glass partial 35,ratio error cents,5.425e-06,3,ok
+A3_spectra,note 48 richness 1 Glass partial 36,ratio error cents,0.0002071,3,ok
+A3_spectra,note 48 richness 1 Glass partial 37,ratio error cents,4.7476e-05,3,ok
+A3_spectra,note 48 richness 1 Glass partial 38,ratio error cents,0.00026925,3,ok
+A3_spectra,note 48 richness 1 Glass partial 39,ratio error cents,-0.00027377,3,ok
+A3_spectra,note 48 richness 1 Glass partial 40,ratio error cents,-0.00040587,3,ok
+A3_spectra,note 48 richness 1 Glass partial 41,ratio error cents,-0.00040031,3,ok
+A3_spectra,note 48 richness 1 Glass partial 42,ratio error cents,0.00019708,3,ok
+A3_spectra,note 48 richness 1 Glass partial 43,ratio error cents,-0.00031793,3,ok
+A3_spectra,note 48 richness 1 Glass partial 44,ratio error cents,4.0126e-05,3,ok
+A3_spectra,note 48 richness 1 Glass partial 45,ratio error cents,-0.00010352,3,ok
+A3_spectra,note 48 richness 1 Glass partial 46,ratio error cents,-0.00033529,3,ok
+A3_spectra,note 48 richness 1 Glass partial 47,ratio error cents,-0.00047008,3,ok
+A3_spectra,note 48 richness 1 Glass partial 48,ratio error cents,-0.00010775,3,ok
+A3_spectra,note 48 richness 1 Glass partial 49,ratio error cents,-9.6266e-05,3,ok
+A3_spectra,note 48 richness 1 Glass partial 50,ratio error cents,2.3574e-05,3,ok
+A3_spectra,note 48 richness 1 Glass partial 51,ratio error cents,0.00019718,3,ok
+A3_spectra,note 48 richness 1 Glass partial 52,ratio error cents,-0.00016384,3,ok
+A3_spectra,note 48 richness 1 Glass partial 53,ratio error cents,-0.00041821,3,ok
+A3_spectra,note 48 richness 1 Glass partial 54,ratio error cents,6.4171e-05,3,ok
+A3_spectra,note 48 richness 1 Glass partial 55,ratio error cents,-0.00014136,3,ok
+A3_spectra,note 48 richness 1 Glass partial 56,ratio error cents,-5.2677e-05,3,ok
+A3_spectra,note 48 richness 1 Glass partial 57,ratio error cents,-0.00020976,3,ok
+A3_spectra,note 48 richness 1 Glass partial 58,ratio error cents,-0.00018492,3,ok
+A3_spectra,note 48 richness 1 Glass partial 59,ratio error cents,7.7148e-05,3,ok
+A3_spectra,note 48 richness 1 Glass partial 60,ratio error cents,2.4617e-05,3,ok
+A3_spectra,note 48 richness 1 Glass partial 61,ratio error cents,-7.8114e-05,3,ok
+A3_spectra,note 48 richness 1 Glass partial 62,ratio error cents,0.00012772,3,ok
+A3_spectra,note 48 richness 1 Glass partial 63,ratio error cents,6.229e-05,3,ok
+A3_spectra,note 48 richness 1 Glass partial 64,ratio error cents,-2.274e-05,3,ok
+A3_spectra,note 48 richness 1 Glass,partials checked,64,0,ok
+A3_spectra,note 48 richness 1 Glass,worst ratio error cents,0.048764,3,ok
+A3_spectra,note 48 richness 1 Glass,worst partial level error dB (own bar),2.8717,2,bad
+A3_spectra,note 48 richness 1 Glass,K level dB,-17.205,0,ok
+A3_spectra,note 48 richness 1 Glass,centroid Hz,1865,0,ok
+A3_spectra,note 48 richness 1 Breath partial 1,ratio error cents,0.0053292,3,ok
+A3_spectra,note 48 richness 1 Breath partial 2,ratio error cents,-0.0030947,3,ok
+A3_spectra,note 48 richness 1 Breath partial 3,ratio error cents,0.002309,3,ok
+A3_spectra,note 48 richness 1 Breath partial 4,ratio error cents,-0.001859,3,ok
+A3_spectra,note 48 richness 1 Breath partial 5,ratio error cents,0.00027019,3,ok
+A3_spectra,note 48 richness 1 Breath partial 6,ratio error cents,0.0004107,3,ok
+A3_spectra,note 48 richness 1 Breath partial 7,ratio error cents,-0.00061816,3,ok
+A3_spectra,note 48 richness 1 Breath partial 8,ratio error cents,0.00096863,3,ok
+A3_spectra,note 48 richness 1 Breath partial 9,ratio error cents,-0.00097247,3,ok
+A3_spectra,note 48 richness 1 Breath partial 10,ratio error cents,0.00015563,3,ok
+A3_spectra,note 48 richness 1 Breath partial 11,ratio error cents,-0.00022845,3,ok
+A3_spectra,note 48 richness 1 Breath partial 12,ratio error cents,-0.00015807,3,ok
+A3_spectra,note 48 richness 1 Breath partial 13,ratio error cents,0.00046386,3,ok
+A3_spectra,note 48 richness 1 Breath partial 14,ratio error cents,-0.00048578,3,ok
+A3_spectra,note 48 richness 1 Breath partial 15,ratio error cents,0.00029497,3,ok
+A3_spectra,note 48 richness 1 Breath partial 16,ratio error cents,-0.00042916,3,ok
+A3_spectra,note 48 richness 1 Breath partial 17,ratio error cents,-6.1442e-05,3,ok
+A3_spectra,note 48 richness 1 Breath partial 18,ratio error cents,0.0004437,3,ok
+A3_spectra,note 48 richness 1 Breath partial 19,ratio error cents,-0.00022739,3,ok
+A3_spectra,note 48 richness 1 Breath partial 20,ratio error cents,-0.00027532,3,ok
+A3_spectra,note 48 richness 1 Breath partial 21,ratio error cents,-0.00045939,3,ok
+A3_spectra,note 48 richness 1 Breath partial 22,ratio error cents,0.00017613,3,ok
+A3_spectra,note 48 richness 1 Breath partial 23,ratio error cents,-0.0003755,3,ok
+A3_spectra,note 48 richness 1 Breath partial 24,ratio error cents,-0.00039262,3,ok
+A3_spectra,note 48 richness 1 Breath partial 25,ratio error cents,0.0001452,3,ok
+A3_spectra,note 48 richness 1 Breath partial 26,ratio error cents,-6.5803e-05,3,ok
+A3_spectra,note 48 richness 1 Breath partial 27,ratio error cents,9.1515e-05,3,ok
+A3_spectra,note 48 richness 1 Breath partial 28,ratio error cents,-4.4403e-05,3,ok
+A3_spectra,note 48 richness 1 Breath partial 29,ratio error cents,0.0001443,3,ok
+A3_spectra,note 48 richness 1 Breath partial 30,ratio error cents,3.3666e-05,3,ok
+A3_spectra,note 48 richness 1 Breath partial 31,ratio error cents,-0.00063935,3,ok
+A3_spectra,note 48 richness 1 Breath partial 32,ratio error cents,0.00022204,3,ok
+A3_spectra,note 48 richness 1 Breath partial 33,ratio error cents,-0.00042987,3,ok
+A3_spectra,note 48 richness 1 Breath partial 34,ratio error cents,-0.00018086,3,ok
+A3_spectra,note 48 richness 1 Breath partial 35,ratio error cents,-1.9935e-05,3,ok
+A3_spectra,note 48 richness 1 Breath partial 36,ratio error cents,8.7546e-05,3,ok
+A3_spectra,note 48 richness 1 Breath partial 37,ratio error cents,0.00034337,3,ok
+A3_spectra,note 48 richness 1 Breath partial 38,ratio error cents,-0.00012653,3,ok
+A3_spectra,note 48 richness 1 Breath partial 39,ratio error cents,0.00010794,3,ok
+A3_spectra,note 48 richness 1 Breath partial 40,ratio error cents,-0.00027798,3,ok
+A3_spectra,note 48 richness 1 Breath partial 41,ratio error cents,-0.00058583,3,ok
+A3_spectra,note 48 richness 1 Breath partial 42,ratio error cents,-4.5511e-05,3,ok
+A3_spectra,note 48 richness 1 Breath partial 43,ratio error cents,-0.00098712,3,ok
+A3_spectra,note 48 richness 1 Breath partial 44,ratio error cents,0.00010667,3,ok
+A3_spectra,note 48 richness 1 Breath partial 45,ratio error cents,-6.8316e-05,3,ok
+A3_spectra,note 48 richness 1 Breath partial 46,ratio error cents,-0.00053456,3,ok
+A3_spectra,note 48 richness 1 Breath partial 47,ratio error cents,-2.0816e-05,3,ok
+A3_spectra,note 48 richness 1 Breath partial 48,ratio error cents,-0.00037036,3,ok
+A3_spectra,note 48 richness 1 Breath partial 49,ratio error cents,7.0981e-05,3,ok
+A3_spectra,note 48 richness 1 Breath partial 50,ratio error cents,-0.00031903,3,ok
+A3_spectra,note 48 richness 1 Breath partial 51,ratio error cents,-0.00017493,3,ok
+A3_spectra,note 48 richness 1 Breath partial 52,ratio error cents,0.00030276,3,ok
+A3_spectra,note 48 richness 1 Breath partial 53,ratio error cents,-8.1324e-05,3,ok
+A3_spectra,note 48 richness 1 Breath partial 54,ratio error cents,0.00011581,3,ok
+A3_spectra,note 48 richness 1 Breath partial 55,ratio error cents,-7.8987e-05,3,ok
+A3_spectra,note 48 richness 1 Breath partial 56,ratio error cents,6.2072e-05,3,ok
+A3_spectra,note 48 richness 1 Breath partial 57,ratio error cents,-8.8519e-05,3,ok
+A3_spectra,note 48 richness 1 Breath partial 58,ratio error cents,0.00012891,3,ok
+A3_spectra,note 48 richness 1 Breath partial 59,ratio error cents,0.00022039,3,ok
+A3_spectra,note 48 richness 1 Breath partial 60,ratio error cents,-0.00090614,3,ok
+A3_spectra,note 48 richness 1 Breath partial 61,ratio error cents,0.00024827,3,ok
+A3_spectra,note 48 richness 1 Breath partial 62,ratio error cents,0.00010108,3,ok
+A3_spectra,note 48 richness 1 Breath partial 63,ratio error cents,0.00017569,3,ok
+A3_spectra,note 48 richness 1 Breath partial 64,ratio error cents,1.7496e-05,3,ok
+A3_spectra,note 48 richness 1 Breath,partials checked,64,0,ok
+A3_spectra,note 48 richness 1 Breath,worst ratio error cents,0.0053292,3,ok
+A3_spectra,note 48 richness 1 Breath,worst partial level error dB (own bar),2.8817,2,bad
+A3_spectra,note 48 richness 1 Breath,K level dB,-15.4,0,ok
+A3_spectra,note 48 richness 1 Breath,centroid Hz,3870,0,ok
+A3_spectra,note 48 richness 1 Hollow partial 1,ratio error cents,0.0053293,3,ok
+A3_spectra,note 48 richness 1 Hollow partial 2,ratio error cents,0.0023087,3,ok
+A3_spectra,note 48 richness 1 Hollow partial 3,ratio error cents,0.00027065,3,ok
+A3_spectra,note 48 richness 1 Hollow partial 4,ratio error cents,-0.00061733,3,ok
+A3_spectra,note 48 richness 1 Hollow partial 5,ratio error cents,-0.00097272,3,ok
+A3_spectra,note 48 richness 1 Hollow partial 6,ratio error cents,-0.00022803,3,ok
+A3_spectra,note 48 richness 1 Hollow partial 7,ratio error cents,0.00046288,3,ok
+A3_spectra,note 48 richness 1 Hollow partial 8,ratio error cents,0.00049943,3,ok
+A3_spectra,note 48 richness 1 Hollow partial 9,ratio error cents,-6.1611e-05,3,ok
+A3_spectra,note 48 richness 1 Hollow partial 10,ratio error cents,-0.00022763,3,ok
+A3_spectra,note 48 richness 1 Hollow partial 11,ratio error cents,-0.00045883,3,ok
+A3_spectra,note 48 richness 1 Hollow partial 12,ratio error cents,1.381e-05,3,ok
+A3_spectra,note 48 richness 1 Hollow partial 13,ratio error cents,0.00014518,3,ok
+A3_spectra,note 48 richness 1 Hollow partial 14,ratio error cents,9.1135e-05,3,ok
+A3_spectra,note 48 richness 1 Hollow partial 15,ratio error cents,0.00014419,3,ok
+A3_spectra,note 48 richness 1 Hollow partial 16,ratio error cents,-3.0769e-05,3,ok
+A3_spectra,note 48 richness 1 Hollow partial 17,ratio error cents,-0.00042987,3,ok
+A3_spectra,note 48 richness 1 Hollow partial 18,ratio error cents,-1.9672e-05,3,ok
+A3_spectra,note 48 richness 1 Hollow partial 19,ratio error cents,0.00034347,3,ok
+A3_spectra,note 48 richness 1 Hollow partial 20,ratio error cents,0.00010785,3,ok
+A3_spectra,note 48 richness 1 Hollow partial 21,ratio error cents,-0.00026815,3,ok
+A3_spectra,note 48 richness 1 Hollow partial 22,ratio error cents,-0.00038603,3,ok
+A3_spectra,note 48 richness 1 Hollow partial 23,ratio error cents,-6.8504e-05,3,ok
+A3_spectra,note 48 richness 1 Hollow partial 24,ratio error cents,-2.0577e-05,3,ok
+A3_spectra,note 48 richness 1 Hollow partial 25,ratio error cents,7.0877e-05,3,ok
+A3_spectra,note 48 richness 1 Hollow partial 26,ratio error cents,-0.00017483,3,ok
+A3_spectra,note 48 richness 1 Hollow partial 27,ratio error cents,-8.1208e-05,3,ok
+A3_spectra,note 48 richness 1 Hollow partial 28,ratio error cents,-7.8479e-05,3,ok
+A3_spectra,note 48 richness 1 Hollow partial 29,ratio error cents,-8.8386e-05,3,ok
+A3_spectra,note 48 richness 1 Hollow partial 30,ratio error cents,0.00022049,3,ok
+A3_spectra,note 48 richness 1 Hollow partial 31,ratio error cents,0.00024844,3,ok
+A3_spectra,note 48 richness 1 Hollow partial 32,ratio error cents,0.00017548,3,ok
+A3_spectra,note 48 richness 1 Hollow,partials checked,32,0,ok
+A3_spectra,note 48 richness 1 Hollow,worst ratio error cents,0.0053293,3,ok
+A3_spectra,note 48 richness 1 Hollow,worst partial level error dB (own bar),1.249,2,suspicious
+A3_spectra,note 48 richness 1 Hollow,K level dB,-16.879,0,ok
+A3_spectra,note 48 richness 1 Hollow,centroid Hz,2056.5,0,ok
+A3_spectra,note 48 richness 1 Metal partial 1,ratio error cents,-0.0098756,3,ok
+A3_spectra,note 48 richness 1 Metal partial 2,ratio error cents,-0.030744,3,ok
+A3_spectra,note 48 richness 1 Metal partial 3,ratio error cents,-0.0037141,3,ok
+A3_spectra,note 48 richness 1 Metal partial 4,ratio error cents,-0.020532,3,ok
+A3_spectra,note 48 richness 1 Metal partial 5,ratio error cents,-0.019015,3,ok
+A3_spectra,note 48 richness 1 Metal partial 6,ratio error cents,-0.042915,3,ok
+A3_spectra,note 48 richness 1 Metal partial 7,ratio error cents,-0.039448,3,ok
+A3_spectra,note 48 richness 1 Metal partial 8,ratio error cents,-0.025551,3,ok
+A3_spectra,note 48 richness 1 Metal partial 9,ratio error cents,-0.030563,3,ok
+A3_spectra,note 48 richness 1 Metal partial 10,ratio error cents,-0.039103,3,ok
+A3_spectra,note 48 richness 1 Metal partial 11,ratio error cents,-0.045357,3,ok
+A3_spectra,note 48 richness 1 Metal partial 12,ratio error cents,-0.00080137,3,ok
+A3_spectra,note 48 richness 1 Metal partial 13,ratio error cents,0.00050378,3,ok
+A3_spectra,note 48 richness 1 Metal partial 14,ratio error cents,-0.00037961,3,ok
+A3_spectra,note 48 richness 1 Metal partial 15,ratio error cents,0.00070345,3,ok
+A3_spectra,note 48 richness 1 Metal partial 16,ratio error cents,-0.00046777,3,ok
+A3_spectra,note 48 richness 1 Metal partial 17,ratio error cents,-0.00044263,3,ok
+A3_spectra,note 48 richness 1 Metal partial 18,ratio error cents,-5.1908e-05,3,ok
+A3_spectra,note 48 richness 1 Metal partial 19,ratio error cents,0.00042353,3,ok
+A3_spectra,note 48 richness 1 Metal partial 20,ratio error cents,0.00035926,3,ok
+A3_spectra,note 48 richness 1 Metal partial 21,ratio error cents,-5.9726e-05,3,ok
+A3_spectra,note 48 richness 1 Metal partial 22,ratio error cents,-0.00061356,3,ok
+A3_spectra,note 48 richness 1 Metal partial 23,ratio error cents,-0.0004498,3,ok
+A3_spectra,note 48 richness 1 Metal partial 24,ratio error cents,4.1263e-06,3,ok
+A3_spectra,note 48 richness 1 Metal partial 25,ratio error cents,-0.00021819,3,ok
+A3_spectra,note 48 richness 1 Metal partial 26,ratio error cents,0.00050018,3,ok
+A3_spectra,note 48 richness 1 Metal partial 27,ratio error cents,0.00029768,3,ok
+A3_spectra,note 48 richness 1 Metal partial 28,ratio error cents,6.4814e-06,3,ok
+A3_spectra,note 48 richness 1 Metal partial 29,ratio error cents,-0.00052681,3,ok
+A3_spectra,note 48 richness 1 Metal partial 30,ratio error cents,-7.6199e-05,3,ok
+A3_spectra,note 48 richness 1 Metal partial 31,ratio error cents,0.00033009,3,ok
+A3_spectra,note 48 richness 1 Metal partial 32,ratio error cents,0.00033996,3,ok
+A3_spectra,note 48 richness 1 Metal partial 33,ratio error cents,-0.0004301,3,ok
+A3_spectra,note 48 richness 1 Metal partial 34,ratio error cents,-0.00037271,3,ok
+A3_spectra,note 48 richness 1 Metal partial 35,ratio error cents,-0.0002687,3,ok
+A3_spectra,note 48 richness 1 Metal partial 36,ratio error cents,3.936e-05,3,ok
+A3_spectra,note 48 richness 1 Metal partial 37,ratio error cents,5.1428e-05,3,ok
+A3_spectra,note 48 richness 1 Metal partial 38,ratio error cents,0.00028372,3,ok
+A3_spectra,note 48 richness 1 Metal partial 39,ratio error cents,-8.5171e-05,3,ok
+A3_spectra,note 48 richness 1 Metal partial 40,ratio error cents,4.8064e-05,3,ok
+A3_spectra,note 48 richness 1 Metal partial 41,ratio error cents,-0.00024603,3,ok
+A3_spectra,note 48 richness 1 Metal partial 42,ratio error cents,-5.4524e-05,3,ok
+A3_spectra,note 48 richness 1 Metal partial 43,ratio error cents,0.00011176,3,ok
+A3_spectra,note 48 richness 1 Metal partial 44,ratio error cents,-4.6532e-05,3,ok
+A3_spectra,note 48 richness 1 Metal partial 45,ratio error cents,0.00011476,3,ok
+A3_spectra,note 48 richness 1 Metal partial 46,ratio error cents,0.00013672,3,ok
+A3_spectra,note 48 richness 1 Metal partial 47,ratio error cents,0.0001048,3,ok
+A3_spectra,note 48 richness 1 Metal partial 48,ratio error cents,-0.00049114,3,ok
+A3_spectra,note 48 richness 1 Metal partial 49,ratio error cents,-3.221e-05,3,ok
+A3_spectra,note 48 richness 1 Metal partial 50,ratio error cents,-0.00018677,3,ok
+A3_spectra,note 48 richness 1 Metal partial 51,ratio error cents,0.00039206,3,ok
+A3_spectra,note 48 richness 1 Metal partial 52,ratio error cents,-0.00026867,3,ok
+A3_spectra,note 48 richness 1 Metal partial 53,ratio error cents,-3.1119e-05,3,ok
+A3_spectra,note 48 richness 1 Metal partial 54,ratio error cents,0.00013695,3,ok
+A3_spectra,note 48 richness 1 Metal partial 55,ratio error cents,-0.000291,3,ok
+A3_spectra,note 48 richness 1 Metal partial 56,ratio error cents,-0.00015091,3,ok
+A3_spectra,note 48 richness 1 Metal partial 57,ratio error cents,-9.2263e-05,3,ok
+A3_spectra,note 48 richness 1 Metal partial 58,ratio error cents,-0.00021542,3,ok
+A3_spectra,note 48 richness 1 Metal partial 59,ratio error cents,-0.00047388,3,ok
+A3_spectra,note 48 richness 1 Metal partial 60,ratio error cents,-0.00013866,3,ok
+A3_spectra,note 48 richness 1 Metal partial 61,ratio error cents,-8.1936e-05,3,ok
+A3_spectra,note 48 richness 1 Metal partial 62,ratio error cents,5.162e-05,3,ok
+A3_spectra,note 48 richness 1 Metal partial 63,ratio error cents,0.00010119,3,ok
+A3_spectra,note 48 richness 1 Metal partial 64,ratio error cents,-3.1959e-05,3,ok
+A3_spectra,note 48 richness 1 Metal,partials checked,64,0,ok
+A3_spectra,note 48 richness 1 Metal,worst ratio error cents,0.045357,3,ok
+A3_spectra,note 48 richness 1 Metal,worst partial level error dB (own bar),2.8409,2,bad
+A3_spectra,note 48 richness 1 Metal,K level dB,-16.645,0,ok
+A3_spectra,note 48 richness 1 Metal,centroid Hz,2954.8,0,ok
+A3_spectra,note 48 richness 1 Organ partial 1,ratio error cents,0.013756,3,ok
+A3_spectra,note 48 richness 1 Organ partial 2,ratio error cents,0.0053279,3,ok
+A3_spectra,note 48 richness 1 Organ partial 3,ratio error cents,-0.0044371,3,ok
+A3_spectra,note 48 richness 1 Organ partial 4,ratio error cents,-0.0030992,3,ok
+A3_spectra,note 48 richness 1 Organ partial 5,ratio error cents,0.0023069,3,ok
+A3_spectra,note 48 richness 1 Organ partial 6,ratio error cents,-0.0018613,3,ok
+A3_spectra,note 48 richness 1 Organ partial 7,ratio error cents,0.00027032,3,ok
+A3_spectra,note 48 richness 1 Organ partial 8,ratio error cents,0.00041011,3,ok
+A3_spectra,note 48 richness 1 Organ partial 9,ratio error cents,0.00096898,3,ok
+A3_spectra,note 48 richness 1 Organ,partials checked,9,0,ok
+A3_spectra,note 48 richness 1 Organ,worst ratio error cents,0.013756,3,ok
+A3_spectra,note 48 richness 1 Organ,worst partial level error dB (own bar),0.26669,2,ok
+A3_spectra,note 48 richness 1 Organ,K level dB,-19.371,0,ok
+A3_spectra,note 48 richness 1 Organ,centroid Hz,287.06,0,ok
+A3_spectra,note 48 richness 1 Vowel partial 1,ratio error cents,0.0053293,3,ok
+A3_spectra,note 48 richness 1 Vowel partial 2,ratio error cents,-0.0030948,3,ok
+A3_spectra,note 48 richness 1 Vowel partial 3,ratio error cents,0.0023089,3,ok
+A3_spectra,note 48 richness 1 Vowel partial 4,ratio error cents,-0.0018591,3,ok
+A3_spectra,note 48 richness 1 Vowel partial 5,ratio error cents,0.00027019,3,ok
+A3_spectra,note 48 richness 1 Vowel partial 6,ratio error cents,0.00041072,3,ok
+A3_spectra,note 48 richness 1 Vowel partial 7,ratio error cents,-0.00061815,3,ok
+A3_spectra,note 48 richness 1 Vowel partial 8,ratio error cents,0.00096847,3,ok
+A3_spectra,note 48 richness 1 Vowel partial 9,ratio error cents,-0.00097234,3,ok
+A3_spectra,note 48 richness 1 Vowel partial 10,ratio error cents,0.00015562,3,ok
+A3_spectra,note 48 richness 1 Vowel partial 11,ratio error cents,-0.00022852,3,ok
+A3_spectra,note 48 richness 1 Vowel partial 12,ratio error cents,-0.00015806,3,ok
+A3_spectra,note 48 richness 1 Vowel partial 13,ratio error cents,0.00046389,3,ok
+A3_spectra,note 48 richness 1 Vowel partial 14,ratio error cents,-0.00048576,3,ok
+A3_spectra,note 48 richness 1 Vowel partial 15,ratio error cents,0.00029497,3,ok
+A3_spectra,note 48 richness 1 Vowel partial 16,ratio error cents,-0.00042915,3,ok
+A3_spectra,note 48 richness 1 Vowel partial 17,ratio error cents,-6.1443e-05,3,ok
+A3_spectra,note 48 richness 1 Vowel partial 18,ratio error cents,0.00044361,3,ok
+A3_spectra,note 48 richness 1 Vowel partial 19,ratio error cents,-0.00022735,3,ok
+A3_spectra,note 48 richness 1 Vowel partial 20,ratio error cents,-0.00027526,3,ok
+A3_spectra,note 48 richness 1 Vowel partial 21,ratio error cents,-0.00045951,3,ok
+A3_spectra,note 48 richness 1 Vowel partial 22,ratio error cents,0.00017616,3,ok
+A3_spectra,note 48 richness 1 Vowel partial 23,ratio error cents,-0.00037552,3,ok
+A3_spectra,note 48 richness 1 Vowel partial 24,ratio error cents,-0.00039262,3,ok
+A3_spectra,note 48 richness 1 Vowel partial 25,ratio error cents,0.00014512,3,ok
+A3_spectra,note 48 richness 1 Vowel partial 26,ratio error cents,-6.5708e-05,3,ok
+A3_spectra,note 48 richness 1 Vowel partial 27,ratio error cents,9.1542e-05,3,ok
+A3_spectra,note 48 richness 1 Vowel partial 28,ratio error cents,-4.4318e-05,3,ok
+A3_spectra,note 48 richness 1 Vowel partial 29,ratio error cents,0.00014428,3,ok
+A3_spectra,note 48 richness 1 Vowel partial 30,ratio error cents,3.358e-05,3,ok
+A3_spectra,note 48 richness 1 Vowel partial 31,ratio error cents,-0.00063929,3,ok
+A3_spectra,note 48 richness 1 Vowel partial 32,ratio error cents,0.00022203,3,ok
+A3_spectra,note 48 richness 1 Vowel partial 33,ratio error cents,-0.0004299,3,ok
+A3_spectra,note 48 richness 1 Vowel partial 34,ratio error cents,-0.00018087,3,ok
+A3_spectra,note 48 richness 1 Vowel partial 35,ratio error cents,-1.9858e-05,3,ok
+A3_spectra,note 48 richness 1 Vowel partial 36,ratio error cents,8.7564e-05,3,ok
+A3_spectra,note 48 richness 1 Vowel partial 37,ratio error cents,0.0003434,3,ok
+A3_spectra,note 48 richness 1 Vowel partial 38,ratio error cents,-0.00012647,3,ok
+A3_spectra,note 48 richness 1 Vowel partial 39,ratio error cents,0.00010793,3,ok
+A3_spectra,note 48 richness 1 Vowel partial 40,ratio error cents,-0.00027789,3,ok
+A3_spectra,note 48 richness 1 Vowel partial 41,ratio error cents,-0.00058584,3,ok
+A3_spectra,note 48 richness 1 Vowel partial 42,ratio error cents,-4.5548e-05,3,ok
+A3_spectra,note 48 richness 1 Vowel,partials checked,42,0,ok
+A3_spectra,note 48 richness 1 Vowel,worst ratio error cents,0.0053293,3,ok
+A3_spectra,note 48 richness 1 Vowel,worst partial level error dB (own bar),1.5734,2,suspicious
+A3_spectra,note 48 richness 1 Vowel,K level dB,-19.02,0,ok
+A3_spectra,note 48 richness 1 Vowel,centroid Hz,310.75,0,ok
+A3_spectra,note 48 richness 1 Shimmer partial 1,ratio error cents,0.0053293,3,ok
+A3_spectra,note 48 richness 1 Shimmer partial 2,ratio error cents,-0.0013724,3,ok
+A3_spectra,note 48 richness 1 Shimmer partial 3,ratio error cents,-0.00071971,3,ok
+A3_spectra,note 48 richness 1 Shimmer partial 4,ratio error cents,0.0005752,3,ok
+A3_spectra,note 48 richness 1 Shimmer partial 5,ratio error cents,-0.00068741,3,ok
+A3_spectra,note 48 richness 1 Shimmer partial 6,ratio error cents,-0.00019981,3,ok
+A3_spectra,note 48 richness 1 Shimmer partial 7,ratio error cents,-0.0003701,3,ok
+A3_spectra,note 48 richness 1 Shimmer partial 8,ratio error cents,8.7376e-05,3,ok
+A3_spectra,note 48 richness 1 Shimmer partial 9,ratio error cents,-0.00034381,3,ok
+A3_spectra,note 48 richness 1 Shimmer partial 10,ratio error cents,-4.6165e-05,3,ok
+A3_spectra,note 48 richness 1 Shimmer partial 11,ratio error cents,-6.9276e-05,3,ok
+A3_spectra,note 48 richness 1 Shimmer partial 12,ratio error cents,-0.00018679,3,ok
+A3_spectra,note 48 richness 1 Shimmer partial 13,ratio error cents,-0.00030726,3,ok
+A3_spectra,note 48 richness 1 Shimmer partial 14,ratio error cents,-8.24e-05,3,ok
+A3_spectra,note 48 richness 1 Shimmer partial 15,ratio error cents,-0.00010664,3,ok
+A3_spectra,note 48 richness 1 Shimmer partial 16,ratio error cents,-0.00029495,3,ok
+A3_spectra,note 48 richness 1 Shimmer,partials checked,16,0,ok
+A3_spectra,note 48 richness 1 Shimmer,worst ratio error cents,0.0053293,3,ok
+A3_spectra,note 48 richness 1 Shimmer,worst partial level error dB (own bar),0.35696,2,ok
+A3_spectra,note 48 richness 1 Shimmer,K level dB,-15.637,0,ok
+A3_spectra,note 48 richness 1 Shimmer,centroid Hz,3829,0,ok
+A3_spectra,ten spectra, note 48, richness 1,K level spread dB,3.9704,6,suspicious
+A3_spectra,ten spectra, note 48, richness 1,rms spread dB,0.17301,0,ok

@@ -1,0 +1,91 @@
+{
+  "findings": [
+    {
+      "title": "Inharmonicity raises the fundamental, so the default patch plays 25.6 cents sharp",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/systems/harmonic_cloud.h",
+      "line": "1367",
+      "problem": "recalculateFrequencies multiplies every partial, including n = 1, by sqrt(1 + B*n^2). In the piano law f0 is the frequency of the ideal string without stiffness, not the sounding first partial; the code passes the played note as f0 without dividing the factor of partial 1 out. Spectral Gravity is explicitly built so that the fundamental never moves; Inharmonicity does move it, on every key by the same number of cents.",
+      "consequence": "Seraphis is out of tune with every other instrument: +25.6 cents at the plugin default B = 0.030, +66.6 cents at B = 0.08 (a factory preset uses 0.80 of the range), +82.5 cents at the maximum. Moving the knob or the Dream macro (which takes B to 0) glides the whole note. The body is tuned to the unshifted note frequency, so cloud and resonator disagree.",
+      "evidence": "harmonic_cloud.h:1367 `const float stretch = std::sqrt(1.0f + inharmonicity_ * n * n);` and `const float f = fundamentalHz_ * ratioG * stretch;`; default plugins/seraphis/src/parameters/cloud_params.h:67 `kCloudInharmonicityDefault = 0.030`; seraphis_voice.h noteOn gives the same frequencyHz to body_.setNoteFrequencyHz and cloud_.setFundamentalHz. Measured with getPartialFrequencyHz(0) after setFundamentalHz(440): B 0.03 -> 446.55 Hz (+25.6 cents), B 0.08 -> 457.26 Hz (+66.6), B 0.10 -> 461.48 Hz (+82.5).",
+      "suggested_fix": "harmonic_cloud.h, HarmonicCloud::recalculateFrequencies: normalise the stretch to partial 1: `stretch = (inharmonicity_ == 0.0f || i == 0) ? 1.0f : std::sqrt((1.0f + inharmonicity_ * n * n) / (1.0f + inharmonicity_));` (keep the branch, so B = 0 and partial 1 are exact under fast-math). The ratios between partials do not change. FR-051 of specs/seraphis-phase2-harmonic-cloud/spec.md states the unnormalised law, so the change needs the user's ruling; then adapt the expected frequencies in HarmonicCloud_InharmonicityFollowsPianoLaw, HarmonicCloud_GravityMapsMonotonically and the stored fingerprints that use B > 0. All patches with B > 0 drop to the played pitch.",
+      "failing_test": "TEST_CASE \"HarmonicCloud_InharmonicityKeepsTheFundamentalInTune\" in dsp/tests/unit/systems/harmonic_cloud_test.cpp: prepare(48000), setSpectralGravity(0), setDriftDepthCents(0), setMutation(0), setFundamentalHz(440); for B in {0.03, 0.08, 0.1}: setInharmonicity(B), noteOn, render 64 samples, assert |1200*log2(getPartialFrequencyHz(0)/440)| < 0.1 cent and that getPartialFrequencyHz(9)/getPartialFrequencyHz(0) equals 10*sqrt((1+100B)/(1+B)) within 0.1 cent. Today the first assertion reads 25.6, 66.6 and 82.5 cents.",
+      "sources": []
+    },
+    {
+      "title": "The level normalizer counts partials above Nyquist, so bright sounds lose 5 to 30 dB up the keyboard",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/systems/harmonic_cloud.h",
+      "line": "1834-1845",
+      "problem": "currentNormGainTarget sums a_i^2 over all active partials, including those the anti-alias fade has silenced because their frequency lies between 0.8 Nyquist and above. Their share of the energy is subtracted from the audible partials through the common gain, and nothing gives it back.",
+      "consequence": "Loudness falls with pitch, more with a higher Richness, Tilt or Inharmonicity (the Bloom macro raises the first two together). At the default cloud settings the Shimmer and Breath spectra lose 5 to 7 dB by C7; at Richness 1 and Tilt +6 dB/oct the spectra with strong upper partials (Glass, Breath, Hollow, Metal, Shimmer, and the cloud without a target) are 14 to 20 dB quieter at C7 than at C3.",
+      "evidence": "harmonic_cloud.h:1836-1838 `for (int i = 0; i < activeCount_; ++i) { const float a = baseAmplitude_[...]; sumSquares += a * a; }`, no use of the fade that updateAntiAliasGain applies. Measured at 48 kHz, L+R power in dB at 130.8 / 1046.5 / 2093 / 3951 Hz: Richness 0.6, B 0.03, gravity 0.2, tilt 0: Shimmer -5.7 / -10.7 / -12.4 / -19.0, Breath -5.8 / -6.8 / -11.2 / -13.6. Richness 1, B 0, tilt +6: no target -6.5 / -16.3 / -21.2 / -28.0, Breath -6.5 / -19.3 / -26.2 / -37.3, Glass -6.8 / -17.8 / -21.2 / -29.6. With the fix below in a scratch copy, every one of these readings lies between -4.6 and -8.0 dB.",
+      "suggested_fix": "harmonic_cloud.h, HarmonicCloud::currentNormGainTarget: weight each partial by its anti-alias fade at the undrifted frequency: `const float fade = std::clamp((nyquist_ - frequencyHz_[i]) * invFadeRange_, 0.0f, 1.0f); const float a = baseAmplitude_[i] * fade;`. No other call site is needed: a frequency recompute already calls markAmpDirty(), and reset() and noteOn() recompute frequencies before amplitudes. Use frequencyHz_ and not the detuned frequency, so drift does not modulate the gain. kMaxNormGain stays as the ceiling.",
+      "failing_test": "TEST_CASE \"HarmonicCloud_LevelIsSteadyAcrossTheKeyboard\" in dsp/tests/unit/systems/harmonic_cloud_spectral_test.cpp: 48 kHz, drift 0, mutation 0, attack 0.05 s, factory states Breath and Shimmer as spectral target (for the unused slots a rising ratio and amplitude 0), settings {Richness 0.6, B 0.03, gravity 0.2, tilt 0} and {Richness 1, B 0, gravity 0, tilt +6}; render 1.2 s at 130.8, 1046.5 and 2093 Hz, measure 10*log10(mean(L^2 + R^2)) from 0.2 s on, assert that each note is within 3 dB of the 130.8 Hz reading. Today the differences reach 6.7 dB (first setting) and 19.9 dB (second).",
+      "sources": []
+    },
+    {
+      "title": "The envelope of a partial outside the active count stands still: level dips when Richness rises, and partials come back at full level in the release",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/systems/harmonic_cloud.h",
+      "line": "1728-1777",
+      "problem": "updateControl calls advanceEnvelope only for i < kernelCount_. A partial that Richness has removed keeps its envelope value and stage. (1) A partial that Richness adds to a held note starts at 0 and needs the full cloud attack (up to 30 s), while the normalizer reduces the gain for it within 20 ms. (2) A partial that was removed while the note was held stays at 1; after note-off it enters Release but does not fall, so raising Richness in the tail, or on the next note of this voice, switches it on at full level.",
+      "consequence": "With a slow cloud attack (Dissolve sets 2 s, a preset 4 s) a Richness, Bloom or Gravity move makes the held note quieter for seconds. In a release, a Richness move brings faded partials back almost at the level of the held note. On a reused voice the upper partials skip the attack.",
+      "evidence": "harmonic_cloud.h:1728 `for (std::size_t i = 0; std::cmp_less(i, kernelCount_); ++i)` contains the only call, :1777 `const float env = advanceEnvelope(i, chunkSeconds);`. Measured at 130.8 Hz. Richness 0.3 -> 1 in 1 s, attack 2 s, Breath, B 0.03: -6.1 dB falls to -18.2 dB (-9.0 dB with the fix); a jump with attack 3 s and no target at tilt +6: -6.1 -> -27.4 dB. Release of 4 s, Richness 1 -> 0.3 while held, 3.6 s after note-off back to 1, Breath: -25.0 -> -5.9 dB (-27.4 dB with the fix). Reused voice, attack 5 s: 20 ms after note-on partial 4 stands at 0.999 of its target, partial 1 at 0.004.",
+      "suggested_fix": "harmonic_cloud.h, HarmonicCloud::updateControl: after the step 3 loop add `for (std::size_t i = static_cast<std::size_t>(kernelCount_); i < kMaxPartials; ++i) { (void)advanceEnvelope(i, chunkSeconds); }`, as the drift lanes already run for all 64 partials. In noteOn, inside the isQuiescent() branch, add `envValue_.fill(0.0);`, because the quiescent early-out of processStereoBlock also stops the envelopes. An added partial then enters through the 2 ms amplitude smoother at the envelope value of its neighbours.",
+      "failing_test": "TEST_CASE \"HarmonicCloud_RichnessKeepsPartialEnvelopesRunning\" in dsp/tests/unit/systems/harmonic_cloud_test.cpp, 48 kHz, 130.8 Hz, drift, mutation and offset spread 0. (a) Breath target, Richness 1, attack 0.05 s, decay 4 s: noteOn, 1 s, Richness 0.3, 0.2 s, noteOff, 3.6 s, Richness 1, 0.1 s; assert that the level of the last 90 ms is not above the level of the 100 ms before the change (today +19.1 dB). (b) No target, attack 5 s: hold 6 s at Richness 1, Richness 0.3 for 0.5 s, noteOff, 3 s, Richness 1, noteOn, 20 ms; assert getPartialCurrentAmplitude(i) / getPartialUnmutatedTargetAmplitude(i) < 0.02 for every partial (today 0.999).",
+      "sources": []
+    },
+    {
+      "title": "The normalizer gain lags 20 ms behind the amplitudes: an upward jump of Tilt hits the hard clip",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/systems/harmonic_cloud.h",
+      "line": "1745",
+      "problem": "A new base amplitude reaches the target in the same chunk (2 ms smoother), but the gain that belongs to it slides in over 20 ms through normGain_. Until then the new, larger amplitudes play with the gain of the old set. noteOn removes exactly this error with snapTo for a silent cloud; a sounding cloud keeps it.",
+      "consequence": "A stepped automation point, a preset change or a fast knob move of Spectral Tilt (also through Bloom or Gravity) on a sounding note gives a burst of 8 to 13 dB for about 20 ms, clipped hard at 2.0. The burst also drives the body and the grains.",
+      "evidence": "harmonic_cloud.h:1745 `unmutatedTarget_[i] = gainSmoothed_ * baseAmplitude_[i];` with :1552 `normGain_.setTarget(currentNormGainTarget());` and kNormGainSmoothMs = 20. Measured, highest 20 ms level, steady level about -6 dB, Richness 0.6: tilt 0 -> +12 jump: SineStack +5.2, Glass +6.4, Breath +7.5 dB, peak 2.00 (the clamp); tilt 0 -> +6 jump: Glass -0.6, Breath +2.2 dB, peak 2.00; tilt 0 -> +12 in 0.1 s: -3.3 dB, peak 1.93. With the fix in a scratch copy no reading is above -5.4 dB and no peak above 1.57.",
+      "suggested_fix": "harmonic_cloud.h, HarmonicCloud::updateControl, step 0: after recalculateAmplitudes() inside `if (ampDirty_)` add `normGain_.snapTo(currentNormGainTarget()); gainSmoothed_ = normGain_.getCurrentValue();`. Gain and amplitudes then change together in unmutatedTarget_, and the 2 ms smoother of the kernel still de-zippers the product, because the gain never multiplies the output directly. Correct the comment above noteOn that says a sounding cloud must not snap. Run HarmonicCloud_MacroSweepsAreClickFree and HarmonicCloud_RetriggerIsClickFree.",
+      "failing_test": "TEST_CASE \"HarmonicCloud_TiltJumpKeepsTheLevel\" in dsp/tests/unit/systems/harmonic_cloud_test.cpp: 48 kHz, 130.8 Hz, Richness 0.6, drift and mutation 0, Breath as spectral target; render 1 s, setSpectralTiltDb(12), render 0.3 s; assert that every 20 ms window after the jump is within 2 dB of the level before it and that no sample reaches HarmonicCloud::kOutputClamp. Today the highest window is 13.3 dB above and the peak is 2.0.",
+      "sources": []
+    },
+    {
+      "title": "Stereo Spread and partial pan changes step the pan gains in one sample",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/systems/harmonic_cloud.h",
+      "line": "1855-1857",
+      "problem": "updatePanGains writes panLeft_ and panRight_ directly, and the kernel multiplies the output by them. The amplitude has a 2 ms smoother and the frequency is phase-continuous, but the pan gain has no smoothing at all. setStereoSpread, setPartialPosition and clearPartialPosition all use this path.",
+      "consequence": "A click in the cloud when Stereo Spread jumps (stepped automation, preset change on a sounding note), or when a partial is given a new position in the cloud view while it sounds. Small, slow moves stay inaudible.",
+      "evidence": "harmonic_cloud.h:1857 `equalPowerGains(p01, panLeft_[i], panRight_[i]);`; harmonic_oscillator_bank_simd.cpp `vSumL = hn::MulAdd(vAmpSample, vPanL, vSumL);`. Measured at 65.4 Hz, Richness 0.6, no target: largest difference between two neighbouring left samples 0.0150 in the steady sound, 0.2664 at a spread change 1 <-> 0 (18 times more) and 0.0764 at 1 <-> 0.5.",
+      "suggested_fix": "harmonic_cloud.h: let updatePanGains write new arrays panTargetLeft_ / panTargetRight_, and in updateControl move panLeft_ / panRight_ towards them once per chunk with `k = 1 - exp(-chunkSeconds / 0.02)`. Copy the targets directly in reset() and in the isQuiescent() branch of noteOn. getPartialPanLeft / getPartialPanRight return the targets, because HarmonicCloud_EqualPowerPanAndSpread reads them right after a setter.",
+      "failing_test": "TEST_CASE \"HarmonicCloud_SpreadJumpIsClickFree\" in dsp/tests/unit/systems/harmonic_cloud_test.cpp: 48 kHz, 65.4 Hz, Richness 0.6, B, gravity, drift and mutation 0, spread 1; render 1 s, then 40 times alternate setStereoSpread(0) and setStereoSpread(1) with 1024 samples between; assert that the largest left sample difference at the block seams is at most 3 times the largest difference in the last 0.5 s before the first change (today 17.8 times).",
+      "sources": []
+    },
+    {
+      "title": "Notes above 4 kHz are clamped, so C8 plays flat",
+      "severity": "low",
+      "file": "dsp/include/krate/dsp/systems/harmonic_cloud.h",
+      "line": "186",
+      "problem": "The fundamental is limited to 4000 Hz, and MIDI 108 (C8) needs 4186 Hz.",
+      "consequence": "C8 sounds 79 cents flat, all higher notes have the same pitch, and the body is tuned to the real note up to 8 kHz.",
+      "evidence": "`static constexpr float kMaxFundamentalHz = 4000.0f;`; 1200*log2(4186/4000) = 78.7 cents.",
+      "suggested_fix": "Raise kMaxFundamentalHz to 12600 Hz (MIDI 127 is 12544 Hz); the anti-alias fade already silences partials above Nyquist.",
+      "failing_test": "",
+      "sources": []
+    }
+  ],
+  "covered": [
+    "dsp/include/krate/dsp/systems/harmonic_cloud.h",
+    "dsp/include/krate/dsp/processors/harmonic_oscillator_bank_simd.cpp",
+    "dsp/include/krate/dsp/systems/seraphis_voice.h (calls into the cloud only)",
+    "dsp/include/krate/dsp/systems/seraphis_macro_matrix.h (cloud rows and apply)",
+    "plugins/seraphis/src/parameters/cloud_params.h (ranges and defaults)",
+    "plugins/seraphis/src/processor/processor.cpp (repushPartialOverrides and its call after the macros)"
+  ],
+  "not_checked": [
+    "Perceived pitch by listening or a pitch model: only the frequency of the partials was computed",
+    "Level and clicks after the body, reverb and limiter: all measurements are at the cloud output",
+    "Amplitude drift beyond 30 minutes (30 minutes at 50 cents drift moved the orbit energy of partials 1 to 32 by under 4 % and of partials 48 and 64 by about 25 %, under 1 dB, not reported)",
+    "Sample rates other than 48 kHz in the measurements",
+    "The existing test suite with the suggested fixes: they ran only in a scratch copy against the measurement program; the fixes for the fundamental, the pan smoothing and the 4 kHz limit were not tried"
+  ]
+}

@@ -1,0 +1,40 @@
+case,setup,metric,value,bad_bar,verdict
+C4_freeze,note 48 freeze mix 1.0,level before the freeze dB,-300,0,ok
+C4_freeze,note 48 freeze mix 1.0,level first 5 s frozen dB,-18.108,0,ok
+C4_freeze,note 48 freeze mix 1.0,drift over 30 s dB,-0.00010357,2,ok
+C4_freeze,note 48 freeze mix 1.0,range of 100 ms levels while frozen dB,0.16982,0,ok
+C4_freeze,note 48 freeze mix 1.0,centroid before Hz,0,0,ok
+C4_freeze,note 48 freeze mix 1.0,centroid frozen Hz,261.69,0,ok
+C4_freeze,note 72 freeze mix 1.0,level before the freeze dB,-300,0,ok
+C4_freeze,note 72 freeze mix 1.0,level first 5 s frozen dB,-18.153,0,ok
+C4_freeze,note 72 freeze mix 1.0,drift over 30 s dB,0.00016027,2,ok
+C4_freeze,note 72 freeze mix 1.0,range of 100 ms levels while frozen dB,0.068145,0,ok
+C4_freeze,note 72 freeze mix 1.0,centroid before Hz,0,0,ok
+C4_freeze,note 72 freeze mix 1.0,centroid frozen Hz,1019,0,ok
+C4_freeze,note 48 freeze mix 0.5,level before the freeze dB,-31.565,0,ok
+C4_freeze,note 48 freeze mix 0.5,level first 5 s frozen dB,-23.387,0,ok
+C4_freeze,note 48 freeze mix 0.5,drift over 30 s dB,0.069322,0,ok
+C4_freeze,note 48 freeze mix 0.5,range of 100 ms levels while frozen dB,2.8822,0,ok
+C4_freeze,note 48 freeze mix 0.5,centroid before Hz,250.78,0,ok
+C4_freeze,note 48 freeze mix 0.5,centroid frozen Hz,255.8,0,ok
+C4_freeze,note 48 freeze mix 0.5,fundamental of the frozen layer cents,-30.518,0,ok
+C4_freeze,note 72 freeze mix 0.5,level before the freeze dB,-31.399,0,ok
+C4_freeze,note 72 freeze mix 0.5,level first 5 s frozen dB,-23.401,0,ok
+C4_freeze,note 72 freeze mix 0.5,drift over 30 s dB,0.0020233,0,ok
+C4_freeze,note 72 freeze mix 0.5,range of 100 ms levels while frozen dB,2.0845,0,ok
+C4_freeze,note 72 freeze mix 0.5,centroid before Hz,995.66,0,ok
+C4_freeze,note 72 freeze mix 0.5,centroid frozen Hz,1018.4,0,ok
+C4_freeze,note 72 freeze mix 0.5,fundamental of the frozen layer cents,-25.386,0,ok
+C4_freeze,note 48,frozen layer (Freeze Mix 1) against the live layer (Freeze Mix 0) dB,7.4313,6,bad
+C4_freeze,note 48,range of 20 ms levels while frozen dB,0.73901,0,ok
+C4_freeze,note 48 strongest line 130.95 Hz, second 137.70 Hz, note 130.81 Hz,second line against the first dB,-4.6719,0,ok
+C4_freeze,note 48,fundamental of the frozen layer cents,1.802,5,ok
+C4_freeze,note 69 sine,frozen layer (Freeze Mix 1) against the live layer (Freeze Mix 0) dB,7.1533,6,bad
+C4_freeze,note 69 sine,range of 20 ms levels while frozen dB,0.15581,0,ok
+C4_freeze,note 69 sine strongest line 445.31 Hz, second 421.88 Hz, note 440.00 Hz,second line against the first dB,-13.274,0,ok
+C4_freeze,note 69 sine,fundamental of the frozen layer cents,20.778,5,bad
+C4_freeze,note 72,frozen layer (Freeze Mix 1) against the live layer (Freeze Mix 0) dB,7.2466,6,bad
+C4_freeze,note 72,range of 20 ms levels while frozen dB,0.20755,0,ok
+C4_freeze,note 72 strongest line 515.63 Hz, second 539.06 Hz, note 523.25 Hz,second line against the first dB,-8.8709,0,ok
+C4_freeze,note 72,fundamental of the frozen layer cents,-25.417,5,bad
+C4_freeze,plain output, note held,drift of the frozen sum over 15 s dB,-0.0012568,2,ok

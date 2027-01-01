@@ -1,0 +1,84 @@
+{
+  "findings": [
+    {
+      "title": "Spectral Freeze does not hold the pitch: every frozen sound snaps to multiples of 86.13 Hz",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/effects/spectral_delay.h",
+      "line": "1505-1534",
+      "problem": "On freeze, SpectralDelay stores one frame's magnitudes and phases and resynthesizes that same frame at every hop. The frozen phase only gets a drift of 0.01 rad per frame; it never advances by frequency x hop. The output therefore repeats every hop (512 samples at 44.1 kHz), so it can only contain multiples of fs / hop = 86.13 Hz. Every partial between two multiples is moved to the nearest ones or split over two.",
+      "consequence": "Pressing Spectral Freeze on a held note changes its pitch and, for low notes, turns it into two wrong tones: A4 drops 37 cents, A3 (220 Hz) becomes 172 Hz plus 259 Hz. A frozen chord becomes a buzz on an 86 Hz grid, whatever was played. The factory preset Signal Lost uses this freeze.",
+      "evidence": "Code: 'float frozenPhaseL = frozenSpectrumL_.getPhase(bin);' ... 'frozenPhaseL += freezePhaseDrift_ * binFactor;' with kPhaseDriftRate = 0.01f per frame. Measured with a 0.5 sine at 44.1 kHz: 440 Hz at -6.1 dB before, 431 Hz at -6.5 dB frozen; 220 Hz at -6.1 dB before, 259 Hz at -12.0 dB + 172 Hz at -14.4 dB frozen; 261.6 Hz becomes 259 Hz. Through the whole Processor, note A3, richness 0: 223 Hz at -31.2 dB before, 259 Hz at -33.6 dB + 172 Hz at -38.1 dB frozen.",
+      "suggested_fix": "dsp/include/krate/dsp/effects/spectral_delay.h. Keep the previous analysis frame's complex input (two vectors of 2 x maxBins per channel, assigned in prepare(), zeroed in startIncrementalReset() and applyFFTSize(), copied at the end of finishSpectralFrame() while not freezing). In beginSpectralFrame(), in the 'freezing && !wasFrozen_' branch, compute per bin the phase advance per hop = phase(captured frame) - phase(previous frame), then lock every bin of a peak's region to its peak's advance with the peak / region search readDelayedSpectrum() already uses (peaks_, regionPeak_), into new vectors frozenAdvanceL_ / frozenAdvanceR_. In every later frozen frame add frozenAdvance to the stored frozen phase of the bin and wrap it to +-pi. Keep the small freezePhaseDrift_ on top. No allocation outside prepare(). The component is shared: Iterum (Spectral mode) and Ruinae change their frozen sound in the same way, so run their suites and regenerate their goldens if a freeze golden exists.",
+      "failing_test": "TEST_CASE \"SpectralDelay freeze holds the pitch of the captured sound\", dsp/tests/unit/effects/spectral_delay_test.cpp: at 44.1, 48 and 96 kHz, dry/wet 1, delay 0, feed a 0.5 sine for 1 s at 110, 220, 261.63 and 440 Hz, setFreezeEnabled(true), feed silence for 4 s. Over seconds 2 to 3 after the freeze assert: the strongest spectral peak is within 5 cents of the input frequency, no other peak is above -30 dB relative to it, and the RMS is within 1.5 dB of the unfrozen wet RMS. Today 440 Hz reads 431 Hz and 220 Hz reads 259 + 172 Hz."
+    },
+    {
+      "title": "Switching Delay Sync off leaves the delay at the synced time",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/effects/spectral_delay.h",
+      "line": "679-681",
+      "problem": "In Synced mode process() overwrites the target of baseDelaySmoother_ with the note length. setTimeMode(0) only stores the mode and restores nothing, and process() does nothing in Free mode. Processor::pushEffectsParams (processor.cpp, step 3) calls setBaseDelayMs() only when ID 1411 changes, so nobody writes the free time back.",
+      "consequence": "After Delay Sync (ID 1418) goes on and off again, by the user or by automation, the delay keeps playing the last note length while Delay Time shows another value, until the Delay Time knob is moved or the plugin is re-activated. A saved and reloaded project then sounds different from the session.",
+      "evidence": "'void setTimeMode(int mode) noexcept { timeMode_ = (mode == 1) ? TimeMode::Synced : TimeMode::Free; }' and in process(): '// In Free mode (FR-004), base delay is set via setBaseDelayMs() - no change needed'. Measured: set 1000 ms free reads 1000.0; sync 1/16 at 120 BPM reads 125.0; sync off again reads 125.0 with getBaseDelayMs() = 1000.0. Through the Processor with Delay Time 1000 ms the echo of a note comes after 1100 ms if sync was never on, and after 229 ms after sync on then off (the same 229 ms as with sync still on).",
+      "suggested_fix": "dsp/include/krate/dsp/effects/spectral_delay.h, setTimeMode(): after storing the mode, if timeMode_ is TimeMode::Free call baseDelaySmoother_.setTarget(baseDelayMs_). It glides over the existing 50 ms smoother. No change is needed in the Seraphis processor. Ruinae and Iterum use the same setter; the line only restores the value they set themselves.",
+      "failing_test": "TEST_CASE \"Seraphis_DelaySyncOffRestoresDelayTime\", plugins/seraphis/tests/integration/effects_chain_test.cpp: ProcessorFixture at 44.1 kHz / 512, Aether mix 0, atmosphere level 0, delay mix 1, feedback 0, spread 0, Delay Time 1000 ms. Arm A never touches ID 1418; arm B sends 1418 = 1 for 0.5 s, then 1418 = 0 and waits 1 s. Then both play a 100 ms note. Assert that the echo onset (output minus a render with mix 0) of arm B is within 15 ms of arm A. Today it is about 870 ms early. Add a component case in dsp/tests/unit/effects/spectral_delay_test.cpp: getSmoothedBaseDelayMs() returns to getBaseDelayMs() after setTimeMode(1), 200 blocks, setTimeMode(0), 200 blocks."
+    },
+    {
+      "title": "Spectral Freeze that is already on when a preset or project loads captures silence and mutes the delay send",
+      "severity": "high",
+      "file": "plugins/seraphis/src/processor/processor.cpp",
+      "line": "2407-2414",
+      "problem": "With ID 1430 stored as on, the state machine engages the send on the first cell, and freezeReady becomes true after 2 x 1024 samples (46 ms) of live bus, whether or not anything sounds. Before the first note that bus is silence, so an empty spectrum is captured. From then on the frozen send ignores its input.",
+      "consequence": "The factory preset Cinematic / Signal Lost (description: 'Spectral freeze over a saturated, inharmonic bed', delay mix 40 %) produces no frozen sound and no delay at all: its named effect is silent until the user switches the freeze off and on during a note. The same happens to every project saved with Spectral Freeze on, and after each re-activation by the host.",
+      "evidence": "'const bool freezeReady = freezeOn && (fxSendState_ == FxSendState::Active) && fxLiveSamplesSinceEngage_ >= fxFreezePrimeSamples_;' counts samples, not signal. Measured with the shipped preset file (Dissolve macro 0, note C2 held): send return 5 to 20 s after the note is -200.0 dB when the preset had 1 s of idle time before the note and -111.5 dB with no idle time, against a dry bus of -28.7 dB. With the freeze switched on 10 s into the note instead, the return is -23.4 dB.",
+      "suggested_fix": "plugins/seraphis/src/processor/processor.cpp and processor.h. In runSendStage(), while the send is Active, keep the peak of the live input of each reference cell (new member fxInputCellPeak_, moved to fxInputPrevCellPeak_ and cleared in onCell()). In pushEffectsParams() step 7, when freezeOn is true, the priming count is reached and the freeze is not yet pushed: if the last cell's peak is below a named floor (1e-3, -60 dBFS), set fxFreezeWaitsForSound_ = true and keep freezeReady false, so the send goes on as a normal delay. While that flag is set, let freezeReady become true once the cell peak is above the floor and no longer rises (last cell peak <= 1.05 x the one before), or 2 s after the floor was crossed. Clear the flag when the capture is pushed, when freezeOn is false and in setupProcessing() / setActive(false). A freeze pressed while sound is present captures at once as today. Every decision stays on cell ticks, so it remains independent of the block size.",
+      "failing_test": "TEST_CASE \"Seraphis_StoredSpectralFreezeCapturesTheFirstSound\", plugins/seraphis/tests/integration/effects_chain_test.cpp: 44.1 kHz / 512, freeze on and delay mix 0.4 in the first block, 1 s without notes, then a note held for 4 s and released, 6 s more. Isolated return = pre-output tap minus the tap of a render with mix 0 and freeze off. Assert that its RMS in seconds 3 to 5 after the release is above -60 dBFS and within 2 dB of its RMS one second earlier. Today it is -200 dB. Add a second arm that loads Signal Lost.vstpreset through Processor::setState and makes the same non-silence check."
+    },
+    {
+      "title": "The send drain stops while echoes are still inside the delay, and they come out late at the next engage",
+      "severity": "medium",
+      "file": "plugins/seraphis/src/processor/processor.cpp",
+      "line": "3200-3209",
+      "problem": "When Delay Mix goes to 0 the send keeps running for at most 2 s, or until the peak of its last output chunk is below 1e-6. The output chunk is also silent when the first echo has not come out yet, so the drain ends after one or two cells with a full delay line. The bypassed send is then paused, not running. On a re-engage within 2 s nothing is cleared, and the paused echo continues from where it stopped. A freeze-forced engage never clears it, however long ago it was ('&& !freezeOn').",
+      "consequence": "Automating Delay Mix as a send throw with a long delay time puts the echo off the beat by the length of the pause. After a freeze engage, audio of any age comes back when the freeze is released.",
+      "evidence": "'} else if (fxDrainRemaining_ <= 0 || fxDrainPeak_ < kFxSendDrainFloor) { fxSendState_ = FxSendState::Bypassed; fxBypassedSamples_ = 0;' and 'fxResetDue_ = std::cmp_greater(fxBypassedSamples_, fxSendDrainSamples_) && !freezeOn;'. Measured, Delay Time 1000 ms, mix to 0 at 0.3 s after the note: the echo starts 1599 ms after the note when the mix was 0 for 0.5 s, 2098 ms for 1.0 s and 2899 ms for 1.8 s (1100 ms without the excursion). Mix 0 for 20 s, freeze on for 1 s, mix 1, freeze off: a -48.8 dB echo of the 20 s old note.",
+      "suggested_fix": "processor.cpp, updateEffectsBypassState(), Draining arm: take the energy exit only after the output has been below kFxSendDrainFloor for as long as the longest bin delay in force (base or synced time + spread, clamped to the prepared maximum, + fxSendChunk_ + the FFT size), counted in a new member fxDrainQuietSamples_ that is cleared when a chunk is above the floor and on Active -> Draining. In the Bypassed arm set fxResetDue_ whenever the drain ended by its time limit with sound left, and also for a freeze-forced engage after the window: the freeze waits for 2048 live samples anyway, so it captures the live bus. The arm of param_cadence_test.cpp (about line 1436) that requires 0 resets on a freeze-forced engage has to be changed with it.",
+      "failing_test": "TEST_CASE \"Seraphis_SendExcursionKeepsEchoTime\", plugins/seraphis/tests/integration/effects_chain_test.cpp: Delay Time 1000 ms, feedback 0, Aether mix 0, a 100 ms note, mix to 0 at 0.3 s and back to 1 after 0.5 s. Assert that the echo onset is within 15 ms of a render without the excursion (today 499 ms late)."
+    },
+    {
+      "title": "Delay Spread has no effect above 2000 ms in total: at Delay Time 2000 ms the knob is nearly dead",
+      "severity": "medium",
+      "file": "plugins/seraphis/src/processor/processor.cpp",
+      "line": "742",
+      "problem": "The send is prepared with the default maxDelayMs of 2000, which also bounds the per-bin delay lines. Delay Time (0 to 2000 ms) plus Delay Spread (0 to 2000 ms) can ask for 4000 ms; ringFrame() silently clamps every bin to 2000 ms.",
+      "consequence": "With long delay times the spread collapses: all high (or low) bins pile up at 2000 ms instead of fanning out, and the displayed spread is not what plays.",
+      "evidence": "'spectralDelay_.prepare(sampleRate_, bound);' and 'std::min(delay, ringMaxDelay_)'. Measured energy centre of the echo of one C4 note for spread 0 / 500 / 1000 / 2000 ms: Delay Time 250 ms 583 / 898 / 1213 / 1855 ms; Delay Time 1000 ms 1326 / 1650 / 1967 / 2336 ms; Delay Time 2000 ms 2324 / 2336 / 2336 / 2336 ms.",
+      "suggested_fix": "processor.cpp setupProcessing(): call spectralDelay_.prepare(sampleRate_, bound, kFxDelayTimeMaxMs + kFxDelaySpreadMaxMs). Delay Time stays limited to 2000 ms by its parameter and the longest synced value is 1/8T, so only the spread gains range. Raise kFxSendDrainMs (processor.h line 193) to the same sum, because its comment ties it to the longest delay.",
+      "failing_test": "TEST_CASE \"Seraphis_DelaySpreadReachesItsRangeAtLongTimes\", plugins/seraphis/tests/integration/effects_chain_test.cpp: one short C4 note, feedback 0, energy centre of the isolated return for spread 0 and 2000 ms. Assert that the shift at Delay Time 2000 ms is within 10 % of the shift at 250 ms (1272 ms; today 12 ms)."
+    },
+    {
+      "title": "Master Gain does not turn down a frozen or ringing send",
+      "severity": "medium",
+      "file": "plugins/seraphis/src/processor/processor.cpp",
+      "line": "2538-2542",
+      "problem": "Master Gain is multiplied onto the reverb return before the send reads the bus. Whatever is already inside the send is no longer under the fader, and a frozen spectrum stays there for ever.",
+      "consequence": "With Spectral Freeze on, moving Master Gain to 0 leaves the plugin sounding at unchanged level; with high feedback the delay tail ignores the fader while it rings.",
+      "evidence": "'wetL_[s] *= g;' runs before 'runSendStage(wetL_.data(), wetR_.data(), n);'. Measured: note frozen with mix 1, output -29.5 dB before and still -29.5 dB from 1 to 4 s after Master Gain went to 0.",
+      "suggested_fix": "processor.cpp renderSlice(): run the send on the bus before the master gain loop, then apply the gain loop, then runWanderStage() and processOutputStage(). Everything the limiter sees is still scaled by one fader before the limiter, as the order comment wants. At Master Gain 100 % the sound does not change. The section 'step 4 follows step 3' of effects_chain_test.cpp keeps its 6.02 dB statement only within the linear range of the feedback limiter and needs a look.",
+      "failing_test": "TEST_CASE \"Seraphis_MasterGainControlsFrozenSend\", plugins/seraphis/tests/integration/effects_chain_test.cpp: freeze a held note with delay mix 1, release it, wait 6 s, set ID 0 to 0. Assert that the output RMS from 0.5 s later is below -100 dBFS (today -29.5 dBFS)."
+    }
+  ],
+  "covered": [
+    "plugins/seraphis/src/processor/processor.cpp",
+    "plugins/seraphis/src/parameters/effects_params.h",
+    "plugins/seraphis/src/parameters/dropdown_mappings.h",
+    "plugins/shared/src/processor/block_slicer.h",
+    "dsp/include/krate/dsp/effects/spectral_delay.h"
+  ],
+  "not_checked": [
+    "midside_processor.h: only its use in runWanderStage was read; level and mono sum of the wander were measured at one note only, without a defect",
+    "Saturation at 0: the code path was read and the output level checked, distortion against the input was not measured with a phase-correct comparison",
+    "The fixed 35 ms lateness of the first echo is not reported: ruling R14 (c) of the block-rate audit keeps it",
+    "Preset load while a frozen send sounds: the new preset keeps the old frozen spectrum if both have the freeze on (read, not measured)",
+    "All measurements were made at 44.1 kHz and 512-sample blocks"
+  ]
+}

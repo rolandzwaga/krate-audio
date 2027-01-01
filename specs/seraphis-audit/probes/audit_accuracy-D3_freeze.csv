@@ -1,0 +1,68 @@
+case,setup,metric,value,bad_bar,verdict
+D3_freeze,still,freeze level change over 60 s dB,0.0006345,1,ok
+D3_freeze,still band 125,freeze level change over 55 s dB,-0.020855,1,ok
+D3_freeze,still band 1000,freeze level change over 55 s dB,0.077272,1,ok
+D3_freeze,still band 8000,freeze level change over 55 s dB,0.014118,1,ok
+D3_freeze,default modulation,freeze level change over 60 s dB,0.045112,1,ok
+D3_freeze,default modulation band 125,freeze level change over 55 s dB,-0.56913,1,suspicious
+D3_freeze,default modulation band 1000,freeze level change over 55 s dB,0.056533,1,ok
+D3_freeze,default modulation band 8000,freeze level change over 55 s dB,0.068276,1,ok
+D3_freeze,all modulation 1,freeze level change over 60 s dB,-0.27767,1,ok
+D3_freeze,all modulation 1 band 125,freeze level change over 55 s dB,0.38092,1,ok
+D3_freeze,all modulation 1 band 1000,freeze level change over 55 s dB,0.11596,1,ok
+D3_freeze,all modulation 1 band 8000,freeze level change over 55 s dB,-0.54284,1,suspicious
+D3_freeze,stereo noise mix 0.0,rms against the input dB,-0.002198,0,ok
+D3_freeze,stereo noise mix 0.0,K level dB,-12.609,0,ok
+D3_freeze,stereo noise mix 0.0,mono loss dB,3.0059,0,ok
+D3_freeze,stereo noise mix 0.5,rms against the input dB,-2.8459,0,ok
+D3_freeze,stereo noise mix 0.5,K level dB,-15.458,0,ok
+D3_freeze,stereo noise mix 0.5,mono loss dB,3.0068,6,suspicious
+D3_freeze,stereo noise mix 1.0,rms against the input dB,-14.098,0,ok
+D3_freeze,stereo noise mix 1.0,K level dB,-26.837,0,ok
+D3_freeze,stereo noise mix 1.0,mono loss dB,2.9934,6,ok
+D3_freeze,stereo noise mix 0/0.5/1,level spread dB,14.095,6,bad
+D3_freeze,mono noise mix 0.0,rms against the input dB,0.011649,0,ok
+D3_freeze,mono noise mix 0.0,K level dB,-12.592,0,ok
+D3_freeze,mono noise mix 0.0,mono loss dB,0,6,ok
+D3_freeze,mono noise mix 0.5,rms against the input dB,-2.8316,0,ok
+D3_freeze,mono noise mix 0.5,K level dB,-15.439,0,ok
+D3_freeze,mono noise mix 0.5,mono loss dB,0.080407,6,ok
+D3_freeze,mono noise mix 1.0,rms against the input dB,-14.087,0,ok
+D3_freeze,mono noise mix 1.0,K level dB,-26.826,0,ok
+D3_freeze,mono noise mix 1.0,mono loss dB,2.9227,6,ok
+D3_freeze,mono noise mix 0/0.5/1,level spread dB,14.098,6,bad
+D3_freeze,plugin, triad, aether mix 0.00,K level dB,-13.951,0,ok
+D3_freeze,plugin, triad, aether mix 0.00,mono loss dB,0,6,ok
+D3_freeze,plugin, triad, aether mix 0.25,K level dB,-14.767,0,ok
+D3_freeze,plugin, triad, aether mix 0.25,mono loss dB,0.024213,6,ok
+D3_freeze,plugin, triad, aether mix 0.50,K level dB,-17.124,0,ok
+D3_freeze,plugin, triad, aether mix 0.50,mono loss dB,0.1453,6,ok
+D3_freeze,plugin, triad, aether mix 0.75,K level dB,-21.85,0,ok
+D3_freeze,plugin, triad, aether mix 0.75,mono loss dB,0.81578,6,ok
+D3_freeze,plugin, triad, aether mix 1.00,K level dB,-26.349,0,ok
+D3_freeze,plugin, triad, aether mix 1.00,mono loss dB,3.9038,6,suspicious
+D3_freeze,plugin, triad, aether mix 0..1,K level spread dB,12.399,6,bad
+D3_freeze,1 kHz sine, size 0.5 mod depth 0.00 smoothness 0.0,pitch wobble rms cents (own bar 10),2.4112e-07,10,ok
+D3_freeze,1 kHz sine, size 0.5 mod depth 0.00 smoothness 0.0,largest pitch wobble cents,1.8066e-06,0,ok
+D3_freeze,1 kHz sine, size 0.5 mod depth 0.00 smoothness 0.6,pitch wobble rms cents (own bar 10),2.4112e-07,10,ok
+D3_freeze,1 kHz sine, size 0.5 mod depth 0.00 smoothness 0.6,largest pitch wobble cents,1.8066e-06,0,ok
+D3_freeze,1 kHz sine, size 0.5 mod depth 0.25 smoothness 0.0,pitch wobble rms cents (own bar 10),0.63495,10,ok
+D3_freeze,1 kHz sine, size 0.5 mod depth 0.25 smoothness 0.0,largest pitch wobble cents,2.7206,0,ok
+D3_freeze,1 kHz sine, size 0.5 mod depth 0.25 smoothness 0.6,pitch wobble rms cents (own bar 10),0.088472,10,ok
+D3_freeze,1 kHz sine, size 0.5 mod depth 0.25 smoothness 0.6,largest pitch wobble cents,0.31516,0,ok
+D3_freeze,1 kHz sine, size 0.5 mod depth 1.00 smoothness 0.0,pitch wobble rms cents (own bar 10),3.359,10,ok
+D3_freeze,1 kHz sine, size 0.5 mod depth 1.00 smoothness 0.0,largest pitch wobble cents,13.239,0,ok
+D3_freeze,1 kHz sine, size 0.5 mod depth 1.00 smoothness 0.6,pitch wobble rms cents (own bar 10),0.43624,10,ok
+D3_freeze,1 kHz sine, size 0.5 mod depth 1.00 smoothness 0.6,largest pitch wobble cents,1.7735,0,ok
+D3_freeze,1 kHz sine, size 1.0 mod depth 0.00 smoothness 0.0,pitch wobble rms cents (own bar 10),1.315e-07,10,ok
+D3_freeze,1 kHz sine, size 1.0 mod depth 0.00 smoothness 0.0,largest pitch wobble cents,1.2449e-06,0,ok
+D3_freeze,1 kHz sine, size 1.0 mod depth 0.00 smoothness 0.6,pitch wobble rms cents (own bar 10),1.315e-07,10,ok
+D3_freeze,1 kHz sine, size 1.0 mod depth 0.00 smoothness 0.6,largest pitch wobble cents,1.2449e-06,0,ok
+D3_freeze,1 kHz sine, size 1.0 mod depth 0.25 smoothness 0.0,pitch wobble rms cents (own bar 10),0.84828,10,ok
+D3_freeze,1 kHz sine, size 1.0 mod depth 0.25 smoothness 0.0,largest pitch wobble cents,2.9286,0,ok
+D3_freeze,1 kHz sine, size 1.0 mod depth 0.25 smoothness 0.6,pitch wobble rms cents (own bar 10),0.19387,10,ok
+D3_freeze,1 kHz sine, size 1.0 mod depth 0.25 smoothness 0.6,largest pitch wobble cents,0.5571,0,ok
+D3_freeze,1 kHz sine, size 1.0 mod depth 1.00 smoothness 0.0,pitch wobble rms cents (own bar 10),2.6431,10,ok
+D3_freeze,1 kHz sine, size 1.0 mod depth 1.00 smoothness 0.0,largest pitch wobble cents,9.7542,0,ok
+D3_freeze,1 kHz sine, size 1.0 mod depth 1.00 smoothness 0.6,pitch wobble rms cents (own bar 10),0.5934,10,ok
+D3_freeze,1 kHz sine, size 1.0 mod depth 1.00 smoothness 0.6,largest pitch wobble cents,3.7251,0,ok

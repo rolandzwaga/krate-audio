@@ -1,0 +1,18 @@
+{
+  "findings": [],
+  "covered": [
+    "specs/seraphis-phase*/compliance.md (grep hits and gap lists)",
+    "specs/seraphis-phase*/spec.md (amendment, restatement and ruling passages)",
+    "specs/Seraphis-roadmap.md (success and exit criteria)",
+    "dsp/include/krate/dsp/systems/seraphis_voice.h (setSpectralState gate, grep)",
+    "dsp/include/krate/dsp/systems/continuous_body.h (FR-033a cold-start notes, grep)",
+    "dsp/include/krate/dsp/systems/seraphis_macro_matrix.h (grep)",
+    "plugins/seraphis/tests/integration/ui_perf_test.cpp (ceiling and baseline constants, grep)"
+  ],
+  "not_checked": [
+    "Judged settled (or test-method / CI / process only): P2 SC-005, SC-007; P3 D5, D6, D12, D15-D18; P4 FR-070a, FR-033a cold-start ramp; P5 SC-004, FR-022, FR-025 truncation; P6 FR-055 bloom path, SC-002, SC-006, peak bound 4 to 8; P7 SC-006(b), SC-009, SC-015; P8 SC-001, SC-004, SC-016, SC-020, SC-027/FR-044, SC-005a; P9 FR-050, FR-057, SC-004, SC-008, SC-009; P10 SC-015, dsp scope change; P11 D1, D2, OQ-4, SC-009, SC-010(b), SC-014, SC-017, SC-019, SC-031; P12 FR-029a, SC-017",
+    "P11.5 exit criteria and P12 SC-025 (whole-process() at most 25 % of a core): not reported, because average CPU load is excluded from this brief. For whoever owns CPU: kSc010BaselinePinned is still false (plugins/seraphis/tests/integration/ui_perf_test.cpp:881) and no new CPU measurement was made",
+    "P12 SC-029 / FR-034a (presets never listened to): known, excluded",
+    "Nothing was built or run; 'settled' rests on the compliance records plus the spot greps listed above, not on a re-run of each test"
+  ]
+}

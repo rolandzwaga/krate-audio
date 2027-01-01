@@ -1,0 +1,388 @@
+// Audibility probe of the Seraphis audit. The C++ side only renders jobs through the real Processor and writes
+// per-window features; the job list and every verdict come from audit_audibility.js (beside the saved source).
+// Env: AUDIT_DIR (jobs.txt in, params.tsv / out-*.jsonl out).
+#include "preset_test_support.h"
+#include "seraphis_test_fixture.h"
+
+#include "controller/controller.h"
+#include "plugin_ids.h"
+
+#include <krate/dsp/primitives/fft.h>
+#include <krate/dsp/processors/tape_saturator.h>
+#include <krate/dsp/processors/true_peak_limiter.h>
+
+#include <test_helpers/k_weighting.h>
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <fstream>
+#include <numbers>
+#include <sstream>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace {
+using namespace Seraphis;
+using SeraphisTest::ProcessorFixture;
+using Steinberg::Vst::ParamID;
+using Vec = std::vector<float>;
+using Patch = std::vector<std::pair<ParamID, double>>;
+
+constexpr double kFs = 48000.0;
+constexpr int kBlock = 512;
+constexpr int kFft = 8192;
+constexpr int kBands = 24;
+
+std::string dir() {
+    const char* d = std::getenv("AUDIT_DIR");
+    return d != nullptr ? d : ".";
+}
+
+struct Job {
+    std::string key;
+    int preset = -1;
+    std::vector<int> notes;
+    double hold = 8, release = 3, lateAt = -1;
+    Patch patch, late;
+};
+
+Patch parsePatch(const std::string& s) {
+    Patch p;
+    std::stringstream in(s);
+    std::string item;
+    while (std::getline(in, item, ',')) {
+        const auto c = item.find(':');
+        if (c != std::string::npos)
+            p.emplace_back(static_cast<ParamID>(std::stoul(item.substr(0, c))), std::stod(item.substr(c + 1)));
+    }
+    return p;
+}
+
+Job parseJob(const std::string& line) {
+    std::vector<std::string> f;
+    std::stringstream in(line);
+    std::string x;
+    while (std::getline(in, x, '|')) f.push_back(x);
+    f.resize(8);
+    Job j;
+    j.key = f[0];
+    j.preset = std::stoi(f[1]);
+    std::stringstream ns(f[2]);
+    while (std::getline(ns, x, ',')) j.notes.push_back(std::stoi(x));
+    j.hold = std::stod(f[3]);
+    j.release = std::stod(f[4]);
+    j.patch = parsePatch(f[5]);
+    j.lateAt = f[6].empty() ? -1.0 : std::stod(f[6]);
+    j.late = parsePatch(f[7]);
+    return j;
+}
+
+struct Audio {
+    Vec l, r, tapL, tapR;
+    float saturation = 0;
+};
+
+Audio render(const Job& j) {
+    ProcessorFixture fx;
+    REQUIRE(fx.prepare(kFs, kBlock) == Steinberg::kResultOk);
+    fx.setTempo(120.0, 4, 4, true, true);
+    if (j.preset >= 0) {
+        const auto files = SeraphisTest::allPresetFiles();
+        auto pf = SeraphisTest::parseVstPreset(files.at(static_cast<std::size_t>(j.preset)));
+        REQUIRE(pf.parseError.empty());
+        Steinberg::MemoryStream stream(pf.comp.data(), static_cast<Steinberg::TSize>(pf.comp.size()));
+        REQUIRE(fx.proc->setState(&stream) == Steinberg::kResultOk);
+        fx.processBlock(kBlock);
+    }
+    for (const auto& [id, v] : j.patch) fx.setParam(id, v);
+    for (int b = 0; b < 24; ++b) fx.processBlock(kBlock);  // 0.26 s: smoothers settle, spectra arrive
+    Audio a;
+    for (const int n : j.notes)
+        fx.pushEvent(Steinberg::Vst::Event::kNoteOnEvent, static_cast<Steinberg::int16>(n), 0.8f);
+    const auto total = static_cast<std::size_t>(std::llround((j.hold + j.release) * kFs / kBlock));
+    const auto off = static_cast<std::size_t>(std::llround(j.hold * kFs / kBlock));
+    const auto late = j.lateAt < 0 ? total + 1 : static_cast<std::size_t>(std::llround(j.lateAt * kFs / kBlock));
+    for (std::size_t b = 0; b < total; ++b) {
+        if (b == late)
+            for (const auto& [id, v] : j.late) fx.setParam(id, v);
+        if (b == off)
+            for (const int n : j.notes)
+                fx.pushEvent(Steinberg::Vst::Event::kNoteOffEvent, static_cast<Steinberg::int16>(n), 0.0f);
+        fx.processBlock(kBlock);
+        const auto tl = fx.proc->preOutputTapLForTest();
+        const auto tr = fx.proc->preOutputTapRForTest();
+        a.tapL.insert(a.tapL.end(), tl.begin(), tl.end());
+        a.tapR.insert(a.tapR.end(), tr.begin(), tr.end());
+        a.l.insert(a.l.end(), fx.audioL(), fx.audioL() + kBlock);
+        a.r.insert(a.r.end(), fx.audioR(), fx.audioR() + kBlock);
+    }
+    a.saturation = fx.proc->engineForTest()->getOutputSaturation();
+    return a;
+}
+
+/// The output stage again, from the tap: tape (returned in l/r) and limiter (out parameters).
+void replay(const Audio& a, Vec& tl, Vec& tr, Vec& ol, Vec& orr) {
+    tl = a.tapL;
+    tr = a.tapR;
+    for (Vec* c : {&tl, &tr}) {
+        Krate::DSP::TapeSaturator s;
+        s.setDrive(Krate::DSP::SeraphisEngine::kOutputDriveDb);
+        s.setSaturation(a.saturation);
+        s.setMix(1.0f);
+        s.prepare(kFs, 64);
+        for (std::size_t i = 0; i + 64 <= c->size(); i += 64) s.process(c->data() + i, 64);
+    }
+    ol = tl;
+    orr = tr;
+    Krate::DSP::TruePeakLimiter lim;
+    lim.setCeilingDb(Krate::DSP::TruePeakLimiter::kDefaultCeilingDb);
+    lim.prepare(kFs, 2048);
+    for (std::size_t i = 0; i < ol.size(); i += kBlock)
+        lim.processBlock(ol.data() + i, orr.data() + i, static_cast<int>(std::min<std::size_t>(kBlock, ol.size() - i)));
+}
+
+double db(double p) { return 10.0 * std::log10(std::max(p, 1e-16)); }
+
+void measure(const Job& j, const Audio& a, std::FILE* out) {
+    const std::size_t n = a.l.size();
+    const auto sec = static_cast<std::size_t>(kFs);
+    const std::size_t nw = n / sec;
+    // K weighting, continuous over the whole render
+    std::vector<double> kp(nw, 0.0);
+    for (const Vec* c : {&a.l, &a.r}) {
+        Krate::DSP::TestUtils::KWeightingFilter f;
+        f.prepare(kFs);
+        for (std::size_t i = 0; i < nw * sec; ++i) {
+            const double y = f.process((*c)[i]);
+            kp[i / sec] += y * y / kFs;
+        }
+    }
+    Vec tl, tr, ol, orr;
+    replay(a, tl, tr, ol, orr);
+    double resid = 0, sig = 0;
+    for (std::size_t i = 0; i < n; ++i) {
+        resid += std::pow(static_cast<double>(ol[i]) - a.l[i], 2);
+        sig += static_cast<double>(a.l[i]) * a.l[i];
+    }
+
+    Krate::DSP::FFT fft;
+    fft.prepare(kFft);
+    std::vector<float> frame(kFft), win(kFft);
+    std::vector<Krate::DSP::Complex> spec(kFft / 2 + 1);
+    for (int i = 0; i < kFft; ++i)
+        win[static_cast<std::size_t>(i)] = static_cast<float>(0.5 - 0.5 * std::cos(2 * std::numbers::pi * i / kFft));
+    const double hz = kFs / kFft;
+
+    std::fprintf(out, "{\"k\":\"%s\",\"resid\":%.4g,\"w\":[", j.key.c_str(), db(resid / std::max(sig, 1e-30)));
+    for (std::size_t w = 0; w < nw; ++w) {
+        double band[kBands] = {}, tot = 0, cen = 0, low = 0, high = 0;
+        for (std::size_t s = w * sec; s + kFft <= (w + 1) * sec; s += kFft / 2) {
+            for (const Vec* c : {&a.l, &a.r}) {
+                for (std::size_t i = 0; i < kFft; ++i) frame[i] = (*c)[s + i] * win[i];
+                fft.forward(frame.data(), spec.data());
+                for (std::size_t k = 1; k < spec.size(); ++k) {
+                    const double f = static_cast<double>(k) * hz;
+                    const double p = static_cast<double>(spec[k].real) * spec[k].real +
+                                     static_cast<double>(spec[k].imag) * spec[k].imag;
+                    tot += p;
+                    cen += p * f;
+                    if (f < 60) low += p;
+                    if (f > 6000) high += p;
+                    if (f >= 20 && f < 20000)
+                        band[std::min(kBands - 1, static_cast<int>(kBands * std::log(f / 20) / std::log(1000.0)))] += p;
+                }
+            }
+        }
+        double ll = 0, rr = 0, lr = 0, mm = 0;
+        std::size_t lim = 0, frames = 0;
+        for (std::size_t i = w * sec; i < (w + 1) * sec; ++i) {
+            const double x = a.l[i], y = a.r[i];
+            ll += x * x;
+            rr += y * y;
+            lr += x * y;
+            mm += 0.25 * (x + y) * (x + y);
+        }
+        for (std::size_t s = w * sec; s + 480 <= (w + 1) * sec; s += 480, ++frames) {  // 10 ms frames
+            double in = 0, o = 0;
+            for (std::size_t i = s; i < s + 480; ++i) {
+                in += static_cast<double>(tl[i]) * tl[i] + static_cast<double>(tr[i]) * tr[i];
+                o += static_cast<double>(ol[i]) * ol[i] + static_cast<double>(orr[i]) * orr[i];
+            }
+            if (in > 1e-8 && db(o) - db(in) < -0.5) ++lim;
+        }
+        // values: K, rms, centroid, corr, mono loss, low fraction, high fraction, limited fraction, 24 bands
+        std::fprintf(out, "%s[%.5g,%.5g,%.5g,%.4g,%.4g,%.4g,%.4g,%.4g", w ? "," : "",
+                     kp[w] > 0 ? -0.691 + 10 * std::log10(kp[w]) : -160.0, db((ll + rr) / (2 * kFs)),
+                     tot > 0 ? cen / tot : 0.0, ll * rr > 1e-20 ? lr / std::sqrt(ll * rr) : 1.0,
+                     mm > 1e-20 ? db(0.5 * (ll + rr)) - db(mm) : 0.0, tot > 0 ? low / tot : 0.0,
+                     tot > 0 ? high / tot : 0.0, static_cast<double>(lim) / static_cast<double>(frames));
+        for (const double b : band) std::fprintf(out, ",%.4g", db(b / (static_cast<double>(kFft) * kFft)));
+        std::fprintf(out, "]");
+    }
+    std::fprintf(out, "],\"e\":[");  // 50 ms rms of L and R in dB
+    for (std::size_t s = 0; s + 2400 <= n; s += 2400) {
+        double p = 0;
+        for (std::size_t i = s; i < s + 2400; ++i)
+            p += static_cast<double>(a.l[i]) * a.l[i] + static_cast<double>(a.r[i]) * a.r[i];
+        std::fprintf(out, "%s%.4g", s ? "," : "", db(p / 4800));
+    }
+    std::fprintf(out, "]");
+    if (j.key.rfind("fine", 0) == 0) {  // 1/24-octave bands and L/R balance per 1 s window
+        constexpr int kN = 16384, kF = 208;  // 40 Hz upwards, 208 bands to 16 kHz
+        Krate::DSP::FFT ff;
+        ff.prepare(kN);
+        std::vector<float> fr(kN);
+        std::vector<Krate::DSP::Complex> sp(kN / 2 + 1);
+        std::fprintf(out, ",\"f\":[");
+        for (std::size_t w = 0; w < nw; ++w) {
+            double band[kF] = {}, e[2] = {};
+            for (std::size_t s = w * sec; s + kN <= (w + 1) * sec; s += kN / 2)
+                for (int c = 0; c < 2; ++c) {
+                    const Vec& x = c == 0 ? a.l : a.r;
+                    for (int i = 0; i < kN; ++i)
+                        fr[static_cast<std::size_t>(i)] = x[s + static_cast<std::size_t>(i)] *
+                            static_cast<float>(0.5 - 0.5 * std::cos(2 * std::numbers::pi * i / kN));
+                    ff.forward(fr.data(), sp.data());
+                    for (std::size_t k = 1; k < sp.size(); ++k) {
+                        const double f = static_cast<double>(k) * kFs / kN;
+                        const double pw = static_cast<double>(sp[k].real) * sp[k].real +
+                                          static_cast<double>(sp[k].imag) * sp[k].imag;
+                        e[c] += pw;
+                        const int b = static_cast<int>(std::floor(24 * std::log2(f / 40)));
+                        if (b >= 0 && b < kF) band[b] += pw;
+                    }
+                }
+            std::fprintf(out, "%s[%.4g", w ? "," : "", e[0] + e[1] > 1e-6 ? db(e[0]) - db(e[1]) : 0.0);
+            for (const double b : band) std::fprintf(out, ",%.4g", db(b / (static_cast<double>(kN) * kN)));
+            std::fprintf(out, "]");
+        }
+        std::fprintf(out, "]");
+    }
+    std::fprintf(out, "}\n");
+    std::fflush(out);
+}
+
+void worker(int index) {
+    std::ifstream in(dir() + "/jobs.txt");
+    REQUIRE(in.good());
+    std::FILE* out = std::fopen((dir() + "/out-" + std::to_string(index) + ".jsonl").c_str(), "a");
+    REQUIRE(out != nullptr);
+    std::string line;
+    std::size_t row = 0, done = 0;
+    while (std::getline(in, line)) {
+        const std::string lock = dir() + "/claim/" + std::to_string(row++);
+        std::FILE* c = std::fopen(lock.c_str(), "wx");
+        if (c == nullptr) continue;  // another worker has it
+        std::fclose(c);
+        const Job j = parseJob(line);
+        measure(j, render(j), out);
+        ++done;
+    }
+    std::fclose(out);
+    std::printf("worker %d: %zu jobs\n", index, done);
+    CHECK(row > 0);
+}
+}  // namespace
+
+// Writes the parameter table and the preset list, and proves the meters on a known answer.
+TEST_CASE("AuditAudibility_Harness", "[.][audit-probe]") {
+    {
+        Seraphis::Controller c;
+        REQUIRE(c.initialize(nullptr) == Steinberg::kResultOk);
+        std::FILE* f = std::fopen((dir() + "/params.tsv").c_str(), "w");
+        REQUIRE(f != nullptr);
+        for (Steinberg::int32 i = 0; i < c.getParameterCount(); ++i) {
+            Steinberg::Vst::ParameterInfo info{};
+            c.getParameterInfo(i, info);
+            std::string title;
+            for (int k = 0; k < 128 && info.title[k] != 0; ++k) title += static_cast<char>(info.title[k]);
+            std::fprintf(f, "%u\t%d\t%.6f\t%s\n", info.id, info.stepCount, info.defaultNormalizedValue, title.c_str());
+        }
+        std::fclose(f);
+        c.terminate();
+        std::FILE* p = std::fopen((dir() + "/presets.tsv").c_str(), "w");
+        REQUIRE(p != nullptr);
+        for (const auto& path : SeraphisTest::allPresetFiles()) {
+            const auto pf = SeraphisTest::parseVstPreset(path);
+            SeraphisTest::DecodedPresetState st;
+            std::string why;
+            REQUIRE(SeraphisTest::decodePresetState(pf.comp, st, why));
+            const auto t = SeraphisTest::makeTimeline(st);
+            std::fprintf(p, "%s/%s\t%.3f\t%.3f\t%.3f\t%.3f", pf.category.c_str(), pf.stem.c_str(), t.A, t.Rel, t.RT60,
+                         t.A - st.life.stage1Ms.load() * 1e-3);
+            Seraphis::Controller pc;
+            REQUIRE(pc.initialize(nullptr) == Steinberg::kResultOk);
+            auto comp = pf.comp;
+            Steinberg::MemoryStream ms(comp.data(), static_cast<Steinberg::TSize>(comp.size()));
+            pc.setComponentState(&ms);
+            for (Steinberg::int32 i = 0; i < pc.getParameterCount(); ++i) {
+                Steinberg::Vst::ParameterInfo info{};
+                pc.getParameterInfo(i, info);
+                std::fprintf(p, "\t%u:%.6f", info.id, pc.getParamNormalized(info.id));
+            }
+            std::fprintf(p, "\n");
+            pc.terminate();
+        }
+        std::fclose(p);
+    }
+    // Known answer: one partial, no body, reverb, atmosphere or movement: 0.5 * 0.7 / sqrt(8) per the engine's law.
+    Job j;
+    j.key = "harness";
+    j.notes = {69};
+    j.hold = 5;
+    j.release = 2;
+    j.patch = {{kMacroDreamId, 0}, {kMacroGravityId, 0.5}, {kCloudRichnessId, 0}, {kCloudDriftDepthId, 0},
+               {kCloudStereoSpreadId, 0}, {kCloudMutationId, 0}, {kCloudGravityId, 0.5}, {kCloudInharmonicityId, 0},
+               {kMorphEntropyId, 0}, {kLifeSpatialDepthId, 0}, {kBodyMixId, 0}, {kBodyCloudMixId, 0},
+               {kAtmosLevelId, 0}, {kAetherMixId, 0}, {kFxSaturationId, 0}, {kEnvStage0MsId, 0}, {kEnvStage1MsId, 0},
+               {kEnvReleaseMsId, 0}, {kCloudAttackId, 0}, {kCloudDecayId, 0}};
+    const Audio a = render(j);
+    double s = 0;
+    const auto from = static_cast<std::size_t>(2 * kFs), to = static_cast<std::size_t>(4 * kFs);
+    for (std::size_t i = from; i < to; ++i) s += static_cast<double>(a.l[i]) * a.l[i] + static_cast<double>(a.r[i]) * a.r[i];
+    const double got = 10 * std::log10(s / static_cast<double>(to - from));
+    const double want = 20 * std::log10(0.8 * 0.5 * 0.7 / std::sqrt(8.0));  // velocity 0.8
+    std::printf("harness: rms L+R %.3f dB, expected %.3f\n", got, want);
+    std::FILE* out = std::fopen((dir() + "/out-harness.jsonl").c_str(), "w");
+    REQUIRE(out != nullptr);
+    measure(j, a, out);
+    std::fclose(out);
+    CHECK(std::fabs(got - want) < 0.2);  // random start phase: +-0.125 dB
+}
+
+// Drift depth: how far the partials really move (DSP read-back; audio cannot separate 64 drifting lines).
+TEST_CASE("AuditAudibility_DriftCents", "[.][audit-probe]") {
+    for (const double depth : {0.5, 1.0}) {
+        ProcessorFixture fx;
+        REQUIRE(fx.prepare(kFs, kBlock) == Steinberg::kResultOk);
+        fx.setParam(kCloudDriftDepthId, depth);
+        fx.processBlock(kBlock);
+        fx.pushEvent(Steinberg::Vst::Event::kNoteOnEvent, 57, 0.8f);
+        double peak = 0, sum = 0;
+        std::size_t n = 0;
+        for (int b = 0; b < static_cast<int>(16 * kFs / kBlock); ++b) {
+            fx.processBlock(kBlock);
+            const auto& cloud = fx.proc->engineForTest()->getVoice(0).cloud();
+            for (std::size_t i = 0; i < 32; ++i) {
+                const double c = 1200.0 * std::log2(std::max(1e-6, static_cast<double>(cloud.getPartialDriftDetune(i))));
+                peak = std::max(peak, std::fabs(c));
+                sum += c * c;
+                ++n;
+            }
+        }
+        std::printf("drift depth %.2f: partial detune rms %.2f cents, peak %.2f cents (32 partials, 16 s)\n", depth,
+                    std::sqrt(sum / static_cast<double>(n)), peak);
+    }
+}
+
+#define AUDIT_WORKER(i) \
+    TEST_CASE("AuditAudibility_Worker" #i, "[.][audit-probe]") { worker(i); }
+AUDIT_WORKER(0)
+AUDIT_WORKER(1)
+AUDIT_WORKER(2)
+AUDIT_WORKER(3)

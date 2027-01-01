@@ -1,0 +1,141 @@
+{
+  "findings": [
+    {
+      "title": "Growth envelope only works for the first note of each voice slot; every later note starts at full level at once",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/systems/seraphis_voice.h",
+      "line": "545-548",
+      "problem": "SeraphisVoice::noteOn only calls growth_.trigger(), and GrowthEnvelope::trigger() does something only in Phase::Idle. Nothing returns growth_ to Idle when a note ends: noteOff leaves it alone, the engine's retirement (runPostRenderControlStep step 5) only calls allocator_.voiceFinished, and a note on an idle slot takes the plain voices_[i].noteOn path in dispatch(). growth_.reset() runs only on a steal, reset() or silence(). So the slot's second note finds the phase Complete (value held at 1) or Rising (value held where the last note left it), while the pre-sustain stages are 0 ms in Growth mode.",
+      "consequence": "With Env Mode = Growth the slow swell disappears as soon as a slot is reused: the note is at full envelope within 20 ms and not after 1 to 60 s. Three factory presets use this mode (First Light 8 s, Approach Vector 9 s, Rising Dread 10 s). Which notes swell depends on which slot the allocator hands out, so it looks random to the player.",
+      "evidence": "seraphis_voice.h:546-547 `if (envMode_ == EnvelopeMode::Growth) { growth_.trigger();` ; growth_envelope.h trigger(): `if (phase_ == Phase::Idle) { phase_ = Phase::Rising; elapsed_ = 0.0; }`. Measured on SeraphisEngine, polyphony 1, growth 4 s, each note played after the slot went idle (no steal), getEnvelopeOutput at 0.02 / 0.12 / 1.12 / 2.12 s: note 1 = 0.0002 / 0.0012 / 0.0516 / 0.3160; notes 2 and 3 = 0.5511 / 0.5511 / 0.5511 / 0.5511. With growth 10 s and the first note released at 5 s, the second note reads 0.5511 at 50 ms.",
+      "suggested_fix": "dsp/include/krate/dsp/systems/seraphis_voice.h, SeraphisVoice::noteOn: before mse_.gate(true), add `if (envMode_ == EnvelopeMode::Growth && !mse_.isActive()) { growth_.reset(); }` and leave the trigger() call as it is. While mse_ is idle the excitation gain is exactly 0, so the reset cannot click. A retrigger of a note that is held or still releasing (mse_ active) keeps the documented continuation ('never snaps back'). GrowthEnvelope itself stays unchanged (Vorago uses it too).",
+      "failing_test": "TEST_CASE(\"SeraphisEngine_GrowthRestartsOnReusedSlot\") in dsp/tests/unit/systems/seraphis_engine_test.cpp: polyphony 1, applyVoiceParams with envMode Growth, envGrowthDurationSec 4, bodyCloudMix 0; voice release 200 ms, atmosphere level 0. Play note 60 for 5 s, note-off, render until getActiveVoiceCount() == 0, play note 64. Require getLastStolenVoiceIndex() == -1, getVoice(0).getEnvelopeOutput() < 0.05 at 0.1 s after the second note-on, and that its envelope at 0.1, 1, 2 and 3 s equals the first note's within 1e-3. Second section: release the first note at 2 s (mid-rise), same assertions. Third section: a same-note retrigger while held mid-rise must not lower the envelope."
+    },
+    {
+      "title": "A chord played over a full pool steals its own new notes, so most of the chord is lost",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/systems/seraphis_engine.h",
+      "line": "1405-1435",
+      "problem": "When no voice is Releasing, freeChosenVictimSlot takes the Active voice with the lowest getCurrentLevel(). A voice that has just started has level 0 (resetRunState sets level_ = 0) and stays the quietest for as long as its attack lasts (2 s by default, up to 60 s in Growth mode). Every further note-on therefore steals the note played just before it, and the old loud held voices are never chosen. The tie-break on the serial also picks the older of the new notes. On top, the second silence() on the slot copies lastOut = 0 into fadeTailL_/R_, so the anti-click tail of the first victim is thrown away.",
+      "consequence": "Lost notes in normal playing: a legato chord change (new chord before the old one is released), pads held with one hand, or any chord that needs more slots than are idle or releasing. Keys are held but silent, and the releases of the old notes then leave only the last one or two notes of the new chord.",
+      "evidence": "seraphis_engine.h:1426-1428 `const bool better = !found || level < bestLevel || (level == bestLevel && voiceSerial_[i] < voiceSerial_[victim]);`. Measured, polyphony 8: 6 notes held for 3 s, then a 6-note chord at one sample: victims are slots 6, 7, 6, 7 (the two slots the new chord itself had just taken), and after the old keys are released only 2 of the 6 held notes of the new chord are Active. With the new notes 50 ms apart: slot 7 is stolen four times, again 2 of 6 survive. Only with 300 ms between notes do all 6 survive (that run used a 2 s attack).",
+      "suggested_fix": "dsp/include/krate/dsp/systems/seraphis_engine.h, freeChosenVictimSlot: change pass 2 (Active victims) to prefer notes that have already spoken. Simplest safe rule: in pass 2 rank by voiceSerial_ only, lowest first (the oldest held note goes), which is the 'Oldest' semantics the allocator is configured with; passes 0 and 1 (Releasing voices by level) stay as they are. If the level should still count for held notes, skip every voice whose envelope has not finished its attack unless all Active voices are in attack, and then take the lowest serial. Update clauses of SeraphisEngine_QuietestStealWithAmnesty that pin the quietest Active victim, and the FR-045 comment above the function.",
+      "failing_test": "TEST_CASE(\"SeraphisEngine_ChordOverFullPoolKeepsEveryNewNote\") in dsp/tests/unit/systems/seraphis_engine_test.cpp: polyphony 8, default envelope; note-on 36 43 48 52 55 60, render 3 s, then note-on 41 45 50 53 57 62 at one sample, then note-off of the six old notes, render 2 s. Require that six voices are VoiceState::Active and that getVoiceAllocationSerial of the Active voices is 7..12 (every new note kept its own slot). Repeat with 50 ms between the new notes, and with polyphony 4 and two 4-note chords."
+    },
+    {
+      "title": "A stolen note clears 4 MiB of capture ring inside the note-on; a stolen chord overruns a short buffer",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/systems/seraphis_engine.h",
+      "line": "1483-1502",
+      "problem": "teardownAndStart calls voices_[i].silence() and then voices_[i].resetForSteal(). Both reach AtmosphereEngine::reset(), and that calls RollingCaptureBuffer::reset(), which std::fills both channels of the whole ring (2^18 floats each at 48 kHz, 2 MiB). So each steal writes 2 x 2 MiB on the audio thread, and nothing bounds the number of steals in one slice. The engine bounds the same clearing to one voice per control chunk for non-finite recovery and calls it 'NOT AN AUDIO-THREAD OPERATION' on reset(), but the steal path has no such bound.",
+      "consequence": "With 8 voices and the 8 s default release nearly every note after the first bars is a steal. A chord that steals 4 voices costs about 1.5 ms and one that steals 8 costs about 2.6 ms, on top of the normal render, against 1.33 ms for a 64-sample buffer and 2.67 ms for 128 at 48 kHz: a dropout on chord changes. The cost doubles at 96 kHz and again at 192 kHz (larger ring) while the deadline halves.",
+      "evidence": "rolling_capture_buffer.h:96-98 `void reset() noexcept { std::fill(bufferL_.begin(), bufferL_.end(), 0.0f); std::fill(bufferR_.begin(), bufferR_.end(), 0.0f);`; seraphis_voice.h:445 and :986 both `atmos_.reset();`. Measured (x86-64, -O3, 48 kHz): one stealing note-on 0.34 to 0.44 ms; 8 at one sample 2.60 to 2.73 ms; 16 at polyphony 16 5.95 to 6.93 ms. For comparison, the slowest 64-sample slice of the voice render with blur on is 0.48 ms at 8 voices and 1.02 ms at 16.",
+      "suggested_fix": "dsp/include/krate/dsp/primitives/rolling_capture_buffer.h: make reset() O(1): set writeIndex_ = 0 and samplesWritten_ = 0 and do not fill (prepare() still zeroes the memory). First confirm that no reader can pass the valid range: extractSlice and getAvailableSamples use samplesWritten_, and AtmosphereEngine's spawn already refuses a grain that needs more than getAvailableSamples() (atmosphere_engine.h:1913-1917, :1929-1935) and reset() drops all live grains; make LinearReader clamp its maximum age to the written samples if it does not. Check the other users of the class with tools/header-consumers.js. Independently, drop the double work: SeraphisVoice::silence() followed by resetForSteal() needs the sub-component resets only once (let silence() arm the tail and call resetRunState() while keeping the tail).",
+      "failing_test": "TEST_CASE(\"RollingCaptureBuffer_ResetIsConstantTime\") in the RollingCaptureBuffer primitives test: fill a ring of 1 s and one of 30 s, call reset(), and require that getAvailableSamples() == 0, that every read after writing 100 samples returns only those samples or 0 (never old content), and that the median of 100 reset() calls on the large ring is below 10 us. Plus a [wallclock] case SeraphisEngine_ChordStealCostIsBounded in dsp/tests/unit/systems/seraphis_engine_test.cpp: 8 voices releasing, 8 note-ons at one sample, median of 20 runs below 0.3 ms."
+    },
+    {
+      "title": "The same note is 3 to 9 dB louder on a stolen or fresh slot than on an idle slot that was used before",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/systems/seraphis_engine.h",
+      "line": "1544-1549",
+      "problem": "A note on an idle slot takes the plain voices_[i].noteOn and inherits the state the last note left in the voice, above all the body's input AGC follower and excitation-compensation estimate (continuous_body.h rmsFollower_, excitationCompLog2_), which are only cleared by reset(). A note that steals gets a fully reset voice. The two paths therefore start from different gains, and the note's level depends on the slot's history.",
+      "consequence": "In a pool of 8 with long releases, stolen notes and notes on idle slots mix freely, so equal keys at equal velocity jump in loudness from note to note. The steal is the louder case, which draws attention to it.",
+      "evidence": "Measured, polyphony 1, note 64 velocity 100, atmosphere off, attack 2 s, each note after the slot went idle, RMS over 4 s: Glass notes 2 to 4 = -28.8 / -29.0 / -28.3 dB, after voice.reset() = -23.8 dB (+5 dB); MetalPlate notes 2 to 4 = -31.8 / -34.2 / -34.3 dB, after reset = -24.8 dB (+7 to +9 dB); Ice notes 3 and 4 = -27.7 / -26.9, after reset -23.8 dB (+3 to +4 dB). Peaks in the first 0.1 s, 50 ms attack, Glass: -23.3 / -23.0 / -20.8 dB on the reused slot, -9.3 dB after a real steal.",
+      "suggested_fix": "Give both paths one start state. In SeraphisEngine::dispatch, NoteOn row: when the slot is idle and voices_[i].isFinished(), run the same run-state reset as a steal (resetForSteal(), then re-apply the bypass flag and re-arm a latched freeze as teardownAndStart does) before noteOn. This needs the O(1) capture-ring reset first. The absolute level of the two cases then has to be judged by ear, because presets were balanced on the first, louder note.",
+      "failing_test": "TEST_CASE(\"SeraphisEngine_NoteLevelIndependentOfSlotHistory\") in dsp/tests/unit/systems/seraphis_engine_test.cpp: per material, render note 64 for 4 s on a slot that has finished three earlier notes and on the same slot after a steal; require the two RMS values to agree within 1.5 dB."
+    },
+    {
+      "title": "First note-off ends a pitch that is still held by a second, overlapping note",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/systems/seraphis_engine.h",
+      "line": "525-531",
+      "problem": "A repeated pitch retriggers the one voice that plays it, and note-off is matched by pitch alone; noteId, channel and the number of open note-ons are not looked at. For on(C), on(C), off(C), off(C) the first note-off releases the voice although the second note is still down.",
+      "consequence": "Overlapping notes of one pitch (legato clips, two tracks or MIDI channels on one instance, a clip plus live playing) lose the rest of the second note: it fades out early and does not come back.",
+      "evidence": "processor.cpp dispatchEvent: `engine.noteOff(static_cast<std::uint8_t>(pitch));` with no use of noteOff.noteId or channel; voice_allocator.h noteOff releases every Active voice with that note. Measured: note-on 60, 1 s, note-on 60, 0.1 s, one note-off 60: voice state is Releasing 1 s later while one key is still down.",
+      "suggested_fix": "SeraphisEngine: keep std::array<std::uint8_t, 128> heldCount_; noteOn increments (saturating), noteOff decrements and forwards to the allocator only when the count reaches 0. Clear it in clearRunState() and prepare(). A note-off without a note-on leaves the count at 0 and is forwarded as today.",
+      "failing_test": "TEST_CASE(\"SeraphisEngine_OverlappingSamePitchHoldsUntilLastNoteOff\") in dsp/tests/unit/systems/seraphis_engine_test.cpp: on 60, on 60, off 60: the voice stays Active; second off 60: Releasing; silence() in between clears the count."
+    },
+    {
+      "title": "A higher velocity on a repeated note steps the excitation gain in one sample",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/systems/seraphis_voice.h",
+      "line": "541",
+      "problem": "noteOn writes velocity_ at once and renderOneChunk multiplies it into the gain of a voice that is already sounding (`velocity_ * mse_.process()`). The legato envelope does not move, so the whole velocity difference arrives as one step. The body hides most of it, but not with the resonator bypassed, with a low Body Mix, or with the Chamber material.",
+      "consequence": "A click when a held or releasing note is struck again with a different velocity, strongest in patches where the cloud is heard directly.",
+      "evidence": "seraphis_voice.h:1091 `const float g = velocity_ * mse_.process();`. Measured, E2 held at velocity 20 and struck again at 127: largest sample-to-sample step 0.0106 before and 0.464 at the retrigger with resonator bypass on; 0.0013 before and 0.143 with Body Mix 0. Chamber material, fully wet: energy above 6 kHz rises from -108 to -43.5 dB. Glass, fully wet: no larger step (0.0125).",
+      "suggested_fix": "SeraphisVoice: make velocity_ the target of a OnePoleSmoother (about 10 to 20 ms, configured in prepare) and multiply the smoothed value in both branches of renderOneChunk; snap it to the target in noteOn when !mse_.isActive() and in resetRunState().",
+      "failing_test": "TEST_CASE(\"SeraphisVoice_VelocityChangeOnRetriggerIsClickless\") in dsp/tests/unit/systems/seraphis_voice_test.cpp: resonator bypass on, hold at velocity 20/127, retrigger at 1.0, largest sample step in the next 10 ms at most 3 times the steady-state step at full velocity."
+    },
+    {
+      "title": "The end of a stolen voice is a 1 ms ramp of its last sample value",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/systems/seraphis_voice.h",
+      "line": "436-439",
+      "problem": "silence() stops the sound at once and adds the last output sample, falling linearly to 0 over kSilenceRampMs = 1 ms. The waveform stays continuous, but its slope and its whole content stop in one sample, so a stolen voice ends with a broadband tick. The existing test SeraphisEngine_VoiceStealIsClickless compares only the largest sample-to-sample step with the music's own steps, which a slope break never exceeds.",
+      "consequence": "A tick at every steal of a voice that is still loud, easiest to hear on dark, low pads, followed by a hole of 30 dB or more until the new note's attack has risen. With the 8 s default release steals are ordinary.",
+      "evidence": "seraphis_voice.h:156 `kSilenceRampMs = 1.0f`; :437 `fadeTailL_ = lastOutL_;`. Measured on a dark held E2 (richness 0.1, tilt -6 dB/oct), new E3 at polyphony 1: the loudest 1 ms RMS above 1.5 kHz rises by 55.6 / 20.6 / 56.8 / 36.2 / 56.4 dB for materials 0 to 4, to between -46 and -36 dBFS, 38 to 40 dB below the note's peak level.",
+      "suggested_fix": "Crossfade the real signal: keep a small engine-side tail buffer, render the victim for one further 5 to 10 ms before the teardown (one or a few control chunks, faded out with a raised cosine) and add it to the bus while the new note starts. Cheaper step: extrapolate the tail with value and slope and use a raised-cosine fade of 5 ms. Measure the burst above 1.5 kHz in both cases.",
+      "failing_test": "TEST_CASE(\"SeraphisEngine_StealHasNoBroadbandTick\") in dsp/tests/unit/systems/seraphis_engine_test.cpp: dark held E2, steal at polyphony 1, 1 ms RMS above 1.5 kHz in the 10 ms after the steal at least 60 dB below the note's peak."
+    },
+    {
+      "title": "A short note is freed before its delayed grains have sounded",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/systems/seraphis_voice.h",
+      "line": "834-838",
+      "problem": "isFinished() looks only at the last 4 control chunks below -100 dBFS. It does not ask the atmosphere whether its ring still holds sound that a later grain will read. With a dead body and a long Atmosphere Position there is a silent gap between the note and its grains, and the voice is retired in that gap.",
+      "consequence": "The delayed texture of short notes is cut off when the position is longer than the body tail plus about 1.2 s of detector release. It is an edge case: it needs high damping, low resonance, a short release, no body cloud and a position of 2 to 4 s.",
+      "evidence": "seraphis_voice.h:835-837 `return !mse_.isActive() && cloud_.isQuiescent() && quiescentChunks_ >= kQuiescentChunksToRetire;`. Measured: note of 0.5 s, damping 1, resonance 0, body cloud 0, release 50 ms, position 3 s, density 1/s, grain 0.5 s: isFinished() at 1.5 to 1.7 s for all 11 materials; rendering the same voice further gives grains with a peak of -4 to -15 dBFS from 1.6 s after that point. With default resonance and damping (Glass) the voice stays alive for 7 s and nothing is lost above -87 dB.",
+      "suggested_fix": "AtmosphereEngine: add a const query hasPendingContent() that is true while grains are active or while the time since the last input above -100 dBFS is shorter than position + spread + grain length (capped at the ring length) and level and density are above 0. SeraphisVoice::isFinished() then also requires !atmos_.hasPendingContent().",
+      "failing_test": "TEST_CASE(\"SeraphisVoice_DelayedGrainsKeepVoiceAlive\") in dsp/tests/unit/systems/seraphis_voice_test.cpp: the settings above; isFinished() must be false until the last grain has ended, and the peak rendered after isFinished() stays below -80 dBFS."
+    },
+    {
+      "title": "Lowering Polyphony releases held notes although lower slots are free",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/systems/seraphis_engine.h",
+      "line": "431-458",
+      "problem": "setPolyphony releases every slot with an index at or above the new count. The allocator walks through all slots, so a single held note often sits in a high slot and is released although far fewer notes sound than the new limit allows.",
+      "consequence": "Changing Polyphony from 8 to 4 while one note is held can end that note, and the key has to be struck again.",
+      "evidence": "voice_allocator.h setVoiceCount: `for (size_t i = count; i < voiceCount_; ++i)` releases and idles each one. Measured: six short notes, then one held note (it lands in slot 6), polyphony 8 to 4: active voices 0, the held note is gone while slots 0 to 3 are idle.",
+      "suggested_fix": "Let held voices above the limit finish: keep them allocated (still matched by note-off and retrigger) and only forbid new allocations there, releasing the oldest held notes only when more than n notes are held. If the slot-index rule is kept, document it at the parameter.",
+      "failing_test": "TEST_CASE(\"SeraphisEngine_PolyphonyShrinkKeepsHeldNotesWithinLimit\") in dsp/tests/unit/systems/seraphis_engine_test.cpp: one held note in slot 6, setPolyphony(4), the note is still held and its note-off still releases it."
+    },
+    {
+      "title": "Sustain pedal, pitch bend and All Notes Off from the host do nothing",
+      "severity": "medium",
+      "file": "plugins/seraphis/src/processor/processor.cpp",
+      "line": "114-137",
+      "problem": "dispatchEvent knows only note-on and note-off, and the controller does not implement IMidiMapping, so a VST3 host has no parameter to send CC 64, pitch bend or CC 123 to. The allocator has setPitchBend, but nothing calls it. No MPE and no note expression are stated decisions; the absence of these three basic controllers is not stated in controller.h.",
+      "consequence": "A keyboard player's sustain pedal and bend wheel have no effect on a pad instrument, and a host's All Notes Off sent as a controller does not release notes.",
+      "evidence": "processor.cpp:135 `// Every other event type (controller, poly-pressure, data, ...) is ignored:`; grep for IMidiMapping, getMidiControllerAssignment, kPitchBend and kCtrlSustain in plugins/seraphis/src finds nothing.",
+      "suggested_fix": "Add IMidiMapping to the controller with hidden parameters for sustain, pitch bend and all notes off; handle them in the processor: the pedal defers note-offs in the engine, the bend retunes active voices through the cloud and the body, CC 123 releases every voice. Needs a user decision, because it adds parameter IDs.",
+      "failing_test": "TEST_CASE(\"Seraphis_SustainPedalHoldsNotes\") in plugins/seraphis/tests/unit/midi_event_test.cpp: mapped CC 64 at 1, note-on, note-off: the voice stays Active; CC 64 at 0: Releasing."
+    },
+    {
+      "title": "Notes above MIDI 107 all sound at 4000 Hz",
+      "severity": "low",
+      "file": "dsp/include/krate/dsp/systems/harmonic_cloud.h",
+      "line": "405",
+      "problem": "The cloud clamps its fundamental to 20 to 4000 Hz.",
+      "consequence": "C8 (4186 Hz), the top key of a piano, is 79 cents flat, and every higher key has the same pitch.",
+      "evidence": "`const float v = std::clamp(hz, kMinFundamentalHz, kMaxFundamentalHz);` with kMaxFundamentalHz = 4000.0f (line 186).",
+      "suggested_fix": "Raise kMaxFundamentalHz to at least 8000 Hz, the limit the body already uses, after checking the partial-count logic.",
+      "failing_test": ""
+    }
+  ],
+  "covered": [
+    "dsp/include/krate/dsp/systems/seraphis_engine.h",
+    "dsp/include/krate/dsp/systems/seraphis_voice.h",
+    "dsp/include/krate/dsp/systems/voice_allocator.h",
+    "dsp/include/krate/dsp/processors/tape_saturator.h",
+    "dsp/include/krate/dsp/processors/true_peak_limiter.h",
+    "dsp/include/krate/dsp/processors/growth_envelope.h",
+    "dsp/include/krate/dsp/primitives/rolling_capture_buffer.h",
+    "plugins/seraphis/src/processor/processor.cpp"
+  ],
+  "not_checked": [
+    "Limiter pumping and saturation at extreme settings (maximum drive, resonance, Saturation, master gain 2, 16 voices). At velocity 0.8, 10 to 12 s, the initial patch and all 42 factory presets leave the output stage idle: only Warm Static with 6 notes goes over the ceiling (0.06 % of samples, 0.3 dB). One note peaks between -25 and -7 dBFS.",
+    "The freeze capture was read, not timed: it is staggered to one voice per 64 samples. The slice times were taken with blur on and freeze off, on a shared 4-core machine, as the minimum of 4 identical renders.",
+    "The tail buffer and timing of bloom events handed to the reverb (other hunters' area).",
+    "Whether the legato retrigger of a releasing note (envelope jumps to sustain in about 5 ms, no new attack) is wanted: it is a documented decision (phase 7 spec, Q8), measured as free of clicks with the body fully wet."
+  ]
+}

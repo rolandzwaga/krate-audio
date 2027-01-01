@@ -1,0 +1,45 @@
+case,setup,metric,value,bad_bar,verdict
+C1_density,default spreads density 0.1/s grain 4 s,K level dB,-30.73,0,ok
+C1_density,default spreads density 0.1/s grain 4 s,range of one-second levels dB,278.41,0,ok
+C1_density,default spreads density 0.4/s grain 4 s,K level dB,-25.67,0,ok
+C1_density,default spreads density 0.4/s grain 4 s,range of one-second levels dB,11.785,0,ok
+C1_density,default spreads density 1.5/s grain 4 s,K level dB,-26.417,0,ok
+C1_density,default spreads density 1.5/s grain 4 s,range of one-second levels dB,1.6215,0,ok
+C1_density,default spreads density 5.5/s grain 4 s,K level dB,-26.48,0,ok
+C1_density,default spreads density 5.5/s grain 4 s,range of one-second levels dB,1.4612,0,ok
+C1_density,default spreads density 20.0/s grain 4 s,K level dB,-26.312,0,ok
+C1_density,default spreads density 20.0/s grain 4 s,range of one-second levels dB,3.0492,0,ok
+C1_density,default spreads density 0.1..20,K level spread dB,5.0603,6,suspicious
+C1_density,no spreads density 0.1/s grain 4 s,K level dB,-30.689,0,ok
+C1_density,no spreads density 0.1/s grain 4 s,range of one-second levels dB,278.42,0,ok
+C1_density,no spreads density 0.4/s grain 4 s,K level dB,-25.279,0,ok
+C1_density,no spreads density 0.4/s grain 4 s,range of one-second levels dB,11.306,0,ok
+C1_density,no spreads density 1.5/s grain 4 s,K level dB,-20.485,0,ok
+C1_density,no spreads density 1.5/s grain 4 s,range of one-second levels dB,1.666,0,ok
+C1_density,no spreads density 5.5/s grain 4 s,K level dB,-14.859,0,ok
+C1_density,no spreads density 5.5/s grain 4 s,range of one-second levels dB,0.97149,0,ok
+C1_density,no spreads density 20.0/s grain 4 s,K level dB,-10.081,0,ok
+C1_density,no spreads density 20.0/s grain 4 s,range of one-second levels dB,3.0536,0,ok
+C1_density,no spreads density 0.1..20,K level spread dB,20.608,6,bad
+C1_density,only Pitch Spread and Drift 0 density 0.1/s grain 4 s,K level dB,-30.692,0,ok
+C1_density,only Pitch Spread and Drift 0 density 0.1/s grain 4 s,range of one-second levels dB,278.41,0,ok
+C1_density,only Pitch Spread and Drift 0 density 0.4/s grain 4 s,K level dB,-25.708,0,ok
+C1_density,only Pitch Spread and Drift 0 density 0.4/s grain 4 s,range of one-second levels dB,11.908,0,ok
+C1_density,only Pitch Spread and Drift 0 density 1.5/s grain 4 s,K level dB,-26.565,0,ok
+C1_density,only Pitch Spread and Drift 0 density 1.5/s grain 4 s,range of one-second levels dB,6.5956,0,ok
+C1_density,only Pitch Spread and Drift 0 density 5.5/s grain 4 s,K level dB,-26.651,0,ok
+C1_density,only Pitch Spread and Drift 0 density 5.5/s grain 4 s,range of one-second levels dB,5.8451,0,ok
+C1_density,only Pitch Spread and Drift 0 density 20.0/s grain 4 s,K level dB,-26.092,0,ok
+C1_density,only Pitch Spread and Drift 0 density 20.0/s grain 4 s,range of one-second levels dB,8.0955,0,ok
+C1_density,only Pitch Spread and Drift 0 density 0.1..20,K level spread dB,4.9838,6,suspicious
+C1_density,only Position Spread and Drift 0 density 0.1/s grain 4 s,K level dB,-30.729,0,ok
+C1_density,only Position Spread and Drift 0 density 0.1/s grain 4 s,range of one-second levels dB,278.41,0,ok
+C1_density,only Position Spread and Drift 0 density 0.4/s grain 4 s,K level dB,-25.659,0,ok
+C1_density,only Position Spread and Drift 0 density 0.4/s grain 4 s,range of one-second levels dB,11.763,0,ok
+C1_density,only Position Spread and Drift 0 density 1.5/s grain 4 s,K level dB,-26.442,0,ok
+C1_density,only Position Spread and Drift 0 density 1.5/s grain 4 s,range of one-second levels dB,2.5864,0,ok
+C1_density,only Position Spread and Drift 0 density 5.5/s grain 4 s,K level dB,-26.548,0,ok
+C1_density,only Position Spread and Drift 0 density 5.5/s grain 4 s,range of one-second levels dB,1.5599,0,ok
+C1_density,only Position Spread and Drift 0 density 20.0/s grain 4 s,K level dB,-26.426,0,ok
+C1_density,only Position Spread and Drift 0 density 20.0/s grain 4 s,range of one-second levels dB,2.9153,0,ok
+C1_density,only Position Spread and Drift 0 density 0.1..20,K level spread dB,5.0699,6,suspicious
