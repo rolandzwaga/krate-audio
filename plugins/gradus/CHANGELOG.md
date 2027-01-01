@@ -18,6 +18,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A flat speed curve at high depth leaves the lane in step** — The lane fell one step behind for good, so lanes of other lengths played wrong values from then on.
 - **Lane Jitter keeps the first step of the lane** — A shortened cycle dropped its first steps; it now ends early instead.
 - **A loop plays its first step once** — In a host that does not split its audio buffer at the loop end, the first step of a loop sounded twice: on the beat from the running pattern, then again up to a buffer late. The pattern now restarts exactly at the loop start.
+- **A released key plays no more ratchet hits** — With the host playing, the hits left over from a ratcheted step sounded with the old note before the first step of the next key you pressed.
+- **A silent step stays silent after a rate change** — When a faster rate or tempo cut a ratcheted step short, its last hits played inside the step after it.
 
 ## [1.12.2] - 2026-12-28
 

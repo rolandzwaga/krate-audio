@@ -10,6 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **Ratchet hits of the arpeggiator keep the velocity of every chord note** — With a chord on the Chord lane, every hit after the first played all notes but the lowest at velocity 1.
+- **A released key plays no more ratchet hits of the arpeggiator** — With the host playing, the hits left over from a ratcheted step sounded with the old note before the first step of the next key you pressed.
+- **A silent arpeggiator step stays silent after a rate change** — When a faster rate or tempo cut a ratcheted step short, its last hits played inside the step after it.
 
 ## [1.3.2] - 2026-12-28
 

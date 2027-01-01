@@ -530,6 +530,10 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
                           size_t maxEvents,
                           [[maybe_unused]] size_t samplesProcessed,
                           [[maybe_unused]] size_t blockSize) noexcept {
+        // Ratchet hits the last step still had (a rate or tempo change shortened it) end with it; the ratchet branch
+        // arms this step's own (GRA-063).
+        ratchetSubStepsRemaining_ = 0;
+
         // Spec 142 T030b/T030c: in Sequencer mode the source pitch comes from
         // lane 9 (seqNoteLane_), bypassing ArpMode/Octave/Markov/etc. The
         // selector_ is NOT consulted at all — it would mutate internal state

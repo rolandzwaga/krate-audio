@@ -1710,7 +1710,8 @@ private:
                           [[maybe_unused]] size_t blockSize) noexcept;
 
     /// @brief Emit NoteOffs at sampleOffset 0 for every sounding arp note and
-    /// every still-pending NoteOff, then clear both trackers.
+    /// every still-pending NoteOff, then clear both trackers and the running
+    /// step's remaining ratchet hits.
     /// Shared by the disabled path, the empty-held-buffer path and the
     /// unconditional panic discharge -- they had three copies of this loop.
     void emitPanicNoteOffs(std::span<ArpEvent> outputEvents,
@@ -1743,6 +1744,11 @@ private:
         pendingNoteOffCount_ = 0;
         needsDisableNoteOff_ = false;
         panicRequested_ = false;
+        // The running step's ratchet hits end with its notes: left armed, they played before the next key's first
+        // step (GRA-022).
+        ratchetSubStepsRemaining_ = 0;
+        ratchetSubStepCounter_ = 0;
+        ratchetSubStepIndex_ = 0;
     }
 
     /// @brief Drop the first `releasedCount` tracked notes, keeping the rest.
