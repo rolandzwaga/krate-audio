@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // ==============================================================================
-// audit-report.js — the data side of the economical audit workflows (.claude/workflows/{innexus,ruinae,seraphis,vorago}-audit.js)
+// audit-report.js — the data side of the economical audit workflows (.claude/workflows/{innexus,ruinae,seraphis,vorago,gradus}-audit.js)
 // ==============================================================================
 // The audit's agents write small JSON files under <audit dir>/work/ and this script does everything that
 // needs no judgement: it checks the files, merges and numbers the findings, prints only what one agent needs, and
@@ -59,6 +59,11 @@ const PLUGINS = {
     vorago: {
         name: 'Vorago', prefix: 'VOR', dir: 'specs/vorago-audit',
         scope: `The parts Vorago shares with Seraphis (harmonic cloud, body, atmosphere, reverb core, life modulators) belong to the Seraphis audit (\`specs/seraphis-audit/\`). Effects ruled engine-limited in Phase 13d were not reported again. ${GUARDED('vorago')}`,
+        literature: '',
+    },
+    gradus: {
+        name: 'Gradus', prefix: 'GRA', dir: 'specs/gradus-audit',
+        scope: `This audit covers what the two audits of July 2026 (\`specs/_analysis_/gradus-audit-plan.md\`, \`specs/gradus-midi-flow-audit-plan.md\`) did not: code rewritten since commit 73fd6c48, the musical behaviour of every mode and lane, the published literature, new measurements, and whether the July fixes still hold. Defects of the shared arpeggiator engine that the Ruinae audit (\`specs/ruinae-audit-2/\`) reported are not repeated. ${GUARDED('gradus')}`,
         literature: '',
     },
 };
