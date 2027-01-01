@@ -10,6 +10,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **A Slide step ends the note it slides from** — The note before a Slide step never got its note-off, so it hung in the instrument behind Gradus and in the audition until the host stopped all notes. It now ends right after the new note starts, so a mono synth still glides, or right before it when the same pitch is played again. This also holds for chords, ratchets, strum and humanize.
+- **Ratchet hits keep the velocity of every chord note** — With a chord on the CHORD lane, every hit after the first played all notes but the lowest at velocity 1.
+- **Note Range mode Skip silences a step whose note is out of range** — The note played anyway, and with a ratchet an older note or the lowest MIDI note sounded.
+- **Note Range mode Wrap folds by octaves** — It folded by the width of the range, so most folded notes were wrong notes. With a range narrower than an octave that does not contain the note, the nearest note inside the range plays. The presets Bass Register Lock and Fifth Cascade change their pitches.
+- **Note Range modes Clamp and Wrap stay in the scale** — With a scale set, a note outside the range now goes to the nearest scale note inside it, not to the range limit itself.
 
 ## [1.12.2] - 2026-12-28
 

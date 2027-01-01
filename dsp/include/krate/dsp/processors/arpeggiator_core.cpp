@@ -973,6 +973,7 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
                 for (size_t ci = 0; ci < chord.count && ci < 32; ++ci) {
                     result.notes[ci] = chord.notes[ci];
                     result.velocities[ci] = baseVelocity;
+                    preAccentVelocities[ci] = preAccentVelocities[0];  // the ratchet hits' velocity (GRA-006)
                 }
                 result.count = chord.count < 32 ? chord.count : 32;
             }
@@ -1030,21 +1031,33 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
             if (!isPinnedStep && !seqMode && (rangeLow_ > 0 || rangeHigh_ < 127)) {
                 const int lo = std::min(rangeLow_, rangeHigh_);
                 const int hi = std::max(rangeLow_, rangeHigh_);
-                const int span = hi - lo + 1;
+                // The range limit next to an out-of-range note, moved into the range to the first scale note (GRA-030);
+                // without a scale, or with none of its notes in the range, the limit itself.
+                const auto clampToRange = [&](int note) noexcept {
+                    const int limit = std::clamp(note, lo, hi);
+                    if (scaleHarmonizer_.getScale() == ScaleType::Chromatic) return limit;
+                    const int inward = (note > hi) ? -1 : 1;
+                    for (int n = limit; n >= lo && n <= hi; n += inward) {
+                        if (scaleHarmonizer_.getScaleDegree(n) >= 0) return n;
+                    }
+                    return limit;
+                };
                 size_t writeIdx = 0;
                 for (size_t i = 0; i < result.count; ++i) {
                     int note = static_cast<int>(result.notes[i]);
                     bool keep = true;
                     if (note < lo || note > hi) {
                         switch (rangeMode_) {
-                            case 0: // Wrap
-                                if (span > 0) {
-                                    int offset = ((note - lo) % span + span) % span;
-                                    note = lo + offset;
-                                }
+                            case 0: { // Wrap: by octaves, which keeps the pitch class (GRA-011)
+                                const int original = note;
+                                while (note > hi) note -= 12;
+                                while (note < lo) note += 12;
+                                // A range narrower than an octave that does not contain the pitch class
+                                if (note > hi) note = clampToRange(original);
                                 break;
+                            }
                             case 1: // Clamp
-                                note = std::clamp(note, lo, hi);
+                                note = clampToRange(note);
                                 break;
                             case 2: // Skip
                                 keep = false;
@@ -1059,11 +1072,34 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
                         result.notes[writeIdx] = static_cast<uint8_t>(note);
                         if (writeIdx != i) {
                             result.velocities[writeIdx] = result.velocities[i];
+                            preAccentVelocities[writeIdx] = preAccentVelocities[i];
                         }
                         ++writeIdx;
                     }
                 }
                 result.count = writeIdx;
+
+                // Skip dropped every note: the step is a rest, on the modifier rest's path (GRA-007)
+                if (result.count == 0) {
+                    cancelPendingNoteOffsForCurrentNotes();
+                    for (size_t i = 0; i < currentArpNoteCount_ && eventCount < maxEvents; ++i) {
+                        (void)releaseArpNote(currentArpNotes_[i], sampleOffset, samplesProcessed, outputEvents, eventCount, maxEvents);
+                    }
+                    currentArpNoteCount_ = 0;
+                    tieActive_ = false;
+                    ratchetSubStepsRemaining_ = 0;
+                    ++swingStepCounter_;
+                    (void)humanizeRng_.nextFloat();  // timing (discarded)
+                    (void)humanizeRng_.nextFloat();  // velocity (discarded)
+                    (void)humanizeRng_.nextFloat();  // gate (discarded)
+                    if (eventCount < maxEvents) {
+                        outputEvents[eventCount++] = ArpEvent{
+                            .type = ArpEvent::Type::kSkip,
+                            .note = static_cast<uint8_t>(velStep), .velocity = 0, .sampleOffset = sampleOffset};
+                        lastSkipLaneSteps_ = firedLaneSteps;
+                    }
+                    return;
+                }
             }
 
             // 077-spice-dice-humanize: Humanize offsets (FR-014, FR-022 steps 11-14)
