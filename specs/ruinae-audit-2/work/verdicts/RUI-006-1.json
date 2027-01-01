@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "RUI-006",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "processor_params.cpp:899 passes the Feedback value unscaled through ruinae_effects_chain.h:535-541 to TapeDelay, which gives it to every enabled head (tape_delay.h:641-646); tap_manager.h sums the heads after their level into one delay line with no normalisation or filter, and its only guard is a tanh once |feedbackSum| passes 1. With the defaults (delay_params.h:25 feedback 0.4, :49-56 three heads on at 0 dB, ratios 1 / 1.5 / 2) the loop gain is 1.2 wherever the heads add in phase. My own TapeDelay probe (48 kHz, 0.3 s sine at 110 / 262 / 440 Hz, peak 0.25, 100 % wet) agrees: at 0.40 and 250 ms the output rises from -6..-12 dBFS RMS at 2 s to -2.3 dBFS and holds it to 39 s, at 500 ms it reaches -2.3 dBFS by about 20 s, while one head at 0.40 is at -172 dB (250 ms) or -94 dB (500 ms) after 5 s; 0.33 decays slowly and 0.25 normally. It is not intended: MANUAL.md:767 promises runaway only above 100 %, the tape-delay spec (FR-027, SC-007) puts self-oscillation at 100 %, and no ruling in specs/ruinae-audit/fix-plan.md covers it. Selecting Tape with the other delay defaults unchanged is enough to trigger it, and the level stays bounded, so high and not critical."
+    }
+  ]
+}

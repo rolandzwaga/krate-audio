@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "RUI-008",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "host_transport.h:130-137 predicts the previous call's end from its start tempo only, and ruinae processor.cpp:548-550 (gradus processor.cpp:338-340 too) passes looped() to notifyTransportLoop() with no other guard; arpeggiator_core.cpp:94-117 then sends the NoteOffs, resets lanes and selector and sets firstStepPending_, so a step fires at offset 0. I compiled the real HostTransport and ArpeggiatorCore (44.1 kHz, synced 1/8, three keys; not the whole Processor): a 120 to 90 BPM step in mid-block gives one false loop, an extra off-grid NoteOn at ppq 2.342 and the pattern restarted. A 120 to 60 BPM ramp over 2.667 s gives a false loop on every ramp block at 512, 1024 and 2048 samples: 244, 130 and 73 NoteOns instead of 15. Limits: a ramp triggers only when it falls faster than about tempo x fs / N^2 (20 BPM/s at 512, 5 at 1024, 1.3 at 2048), so 128 and 256 blocks were clean, a 120 to 110 BPM ramp over 4 s failed only at 2048, and a 0.1 BPM mid-block step did not trigger. The header comment (host_transport.h:33-35, ruling R15) assumes the host cuts blocks at tempo changes; that is an assumption about the host, not a decision to accept restarts, and a host that does cut there is unaffected. The old rule in 536d8af3 (ppq < previous start - 0.01) could not fire on a tempo change, so this is a regression."
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "RUI-F201",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "The mechanism is real on the used path: Ruinae defaults Jitter and Position Spray to 0 (delay_params.h:65, 68), GrainScheduler::process then adds interonsetSamples_ unchanged, triggerNewGrain uses the same position for every grain (granular_engine.h:299-303), and processGrain moves the read position by writeAdvance - playbackRate, so consecutive grains of a pitched or frozen read differ by a fixed phase; the gain 1/max(1, envelopeSum) in GranularEngine::process is right only for in-phase grains, and no comment or ruling I found documents the cancellation as intended. My own probe of GranularDelay (44.1 kHz, 500 ms, feedback 0, wet 1, sines A3 to G#4) reproduces the numbers: 200 ms / 20 g/s at +12 gives 0.0 to -71.5 dB, Freeze at pitch 0 the same, pitch 0 unfrozen 0.0 dB on every note, and Position Spray 0.04 or Jitter 30 % cuts the spread to 1.5 to 1.9 dB. The impact is narrower than high: the default 100 ms / 10 g/s (overlap 1) shows no note dependence at +12 or frozen (an even -4.3 dB), overlap 2 gives only a 3 dB spread, and deep nulls need an overlap of about 3 to 4 or more with both randomisers near 0. The nulls are deep for sine-like notes only: a 20-harmonic saw at 200 ms / 20 g/s spreads 8 dB, and the Origami Cloud settings (120 ms, 20 g/s, +12, ruinae_preset_generator.cpp:6947-6949) spread 5.7 dB for sines and 3.5 dB for a saw, at 30 % delay mix. It is an audible defect at raised Size x Density, not at the defaults or as lost notes in the named factory preset, hence medium."
+    }
+  ]
+}

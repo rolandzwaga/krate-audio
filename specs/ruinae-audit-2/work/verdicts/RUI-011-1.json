@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "RUI-011",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "svf.h:647 and :696 mix the bandpass with k(A^2+A-1); converting the shelf A^2*in + k(1-A)A*band + (1-A^2)*low to the high/band/low mix gives k*A, so the code is wrong, and computeG (svf.h:490) never scales g by sqrt(A). Ruinae runs this path: ruinae_voice.h:1549 enables smoothing (targets come from computeMixTargets) and :1616-1626 selects both shelf modes with the Gain knob; no ruling or comment makes it intended, and the existing tests only check the plateau a decade away. My own analog evaluation at the default Q 0.707 agrees with the finding: Hi Shelf -8.4 dB reads -7.2 dB at fc and about -40 dB at 1.6 fc (correct -4.2 and -7.2), -24 dB cuts 0.4 dB at fc (correct 12), +24 dB gives +8.9 dB at 0.1 fc and a 26.9 dB peak; the probe rows (audit2_accuracy-results.txt:2226-2239) show the same at +-12 dB. Limits: the plateau gain is right, the Lo Shelf fault is only a corner shifted by sqrt(A) (gain at fc 3.3 dB off at +-12 dB, no wrong shape), and the high-Q sentence is overstated, because a correct shelf at Q 5 and -6 dB also swings from -14.6 to +8.6 dB, only at other frequencies. It needs one of 2 of the 13 filter types and a non-zero gain, but then it is audible at default Q and ordinary gains, and five factory presets use these types (up to 11 to 14 dB off just below the cutoff in the Hi Shelf ones)."
+    }
+  ]
+}

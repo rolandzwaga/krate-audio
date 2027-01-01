@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "RUI-005",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "setLatchMode (dsp/include/krate/dsp/processors/arpeggiator_core.h:499-501) only stores the mode; with latch Off a held note leaves heldNotes_ only through noteOff of its own pitch (arpeggiator_core.h:395-403), and those releases were already consumed under Hold / Add. Ruinae's only caller (plugins/ruinae/src/processor/processor_params.cpp:1186-1193) adds no cleanup, nor does Gradus (processor.cpp:979-981), and Processor::onNoteOff drops a release without an open key (processor_midi.cpp:231-237). specs/_archive2_/070-arpeggiator-core/spec.md:154 requires the opposite, and no ruling in specs/ruinae-audit/fix-plan.md covers it. Own probe on the core (1/8 at 120 BPM, keys 60 and 64 released before the switch): Hold -> Off and Add -> Off each give 16 NoteOns in the next 4 s, the full step rate; another 16 after pressing and releasing key 72, and 16 after arp off / on. The finding omits one way out: pressing and releasing each latched pitch again does stop it (0 NoteOns), so the notes are recoverable, which keeps this at high and not critical."
+    }
+  ]
+}

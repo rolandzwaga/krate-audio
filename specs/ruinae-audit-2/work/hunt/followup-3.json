@@ -1,0 +1,141 @@
+{
+  "findings": [
+    {
+      "title": "Typing a value into a host's parameter field sets almost every continuous parameter to its minimum or maximum",
+      "severity": "high",
+      "file": "plugins/ruinae/src/controller/controller_param_display.cpp",
+      "line": "130-136",
+      "problem": "getParamStringByValue converts to physical units per pack, but getParamValueByString only forwards to the SDK default. The continuous parameters are registered as base Parameter, whose fromString is a bare scanFloat into the normalized value: no unit, no range, no curve. So '440 Hz' parses as 440 and clamps to 1.0, '-6.0 dB' clamps to 0.0, '50%' parses as 50 and clamps to 1.0. Affected packs: global (Master Gain, Width, Spread), OSC A and B, mixer (Position, Shift), filter, distortion, trance gate (Rate, Depth, Attack, Release, Phase Offset), amp / filter / mod envelopes, LFO 1 and 2, voice LFO, chaos mod, mod matrix (Amount, Smooth), global filter, delay, reverb, phaser, flanger, chorus, harmonizer, mono (Portamento), macros, rungler, settings (Pitch Bend Range, Tuning Reference), env follower, S&H, random, pitch follower, transient, arp (Free Rate, Gate Length, Swing, Slide Time, Spice, Humanize, Ratchet Swing). Trance-gate and arp step levels are RangeParameters of 0..1 shown in percent, so '50%' also becomes 100%. Mixer Tilt and the lists (exact entry text) parse correctly.",
+      "consequence": "A user who types a cutoff, time, level or percentage in the host's value field, or a host or controller that round-trips the text, gets the minimum or maximum instead of the typed value. Typing '50%' for a level or a feedback gives 100%.",
+      "evidence": "controller_param_display.cpp:134-135 '// Use default implementation for now / return EditControllerEx1::getParamValueByString(id, string, valueNormalized);'; vstparameters.cpp Parameter::fromString 'return wrapper.scanFloat (normValue);'. Disrumpo has the same defect: disrumpo/src/controller/controller.cpp:728-733 forwards to the SDK default. Iterum (iterum/src/controller/controller.cpp:537-567) parses only kGainId (dB) and the MultiTap parameters and uses the SDK default for the rest. Established by reading the code, not by running it.",
+      "suggested_fix": "controller_param_display.cpp, Controller::getParamValueByString: for a parameter that is not a list, parse the leading number and its unit (k, s / ms, %, dB, st, ct, Hz, x), then invert the same formatter. Either add one parse*Param per pack next to its format*Param, using the existing *ToNormalized helpers, or bisect over getParamStringByValue, which is monotonic for these parameters. Clamp to 0..1, return kResultFalse for text with no number, and keep the SDK path for StringListParameter. A shared helper can serve Iterum and Disrumpo.",
+      "failing_test": "TEST_CASE(\"Displayed parameter text parses back to the same value\", \"[controller][display]\") in plugins/ruinae/tests/unit/controller_display_test.cpp: for every registered non-list parameter and v in {0, 0.25, 0.5, 0.75, 1}, feed getParamStringByValue(v) to getParamValueByString and require that the result displays the same text. Plus: '50%' for OSC A Level gives 0.5 and '-6 dB' for Master Gain displays -6.0 dB.",
+      "sources": []
+    },
+    {
+      "title": "Spectral Distortion's Spectral Curve menu names six of its nine curves wrongly: 'Hard Clip' plays a soft quintic, 'Diode' plays the hard clip",
+      "severity": "medium",
+      "file": "plugins/ruinae/src/parameters/distortion_params.h",
+      "line": "189-194",
+      "problem": "The list is Tanh, Atan, Cubic, Hard Clip, Sine Fold, Tube, Diode, Fuzz, Bit Reduce. The voice casts the index straight to WaveshapeType, which is Tanh, Atan, Cubic, Quintic, ReciprocalSqrt, Erf, HardClip, Diode, Tube. Entries 3 to 8 therefore play Quintic, Reciprocal Sqrt, Erf, Hard Clip, Diode and Tube.",
+      "consequence": "The user picks Hard Clip and gets a soft saturation, picks Diode and gets the hard clip, picks Tube and gets Erf. Sine Fold, Fuzz and Bit Reduce do not exist in the DSP at all. The factory-preset generator was written against the wrong names too (tools/ruinae_preset_generator.cpp:3837 'spectralCurve = 8; // BitReduce').",
+      "evidence": "distortion_params.h:191-193 '{STR16(\"Tanh\"), STR16(\"Atan\"), STR16(\"Cubic\"), STR16(\"Hard Clip\"), STR16(\"Sine Fold\"), STR16(\"Tube\"), STR16(\"Diode\"), STR16(\"Fuzz\"), STR16(\"Bit Reduce\")}'; ruinae_voice.h:1260 'setSaturationCurve(static_cast<WaveshapeType>(std::clamp(curve, 0, 8)))'; waveshaper.h:251-262 switch: Quintic, ReciprocalSqrt, Erf, HardClip, Diode, Tube.",
+      "suggested_fix": "distortion_params.h, registration of kDistortionSpectralCurveId: rename entries 3 to 8 to Quintic, Reciprocal Sqrt, Erf, Hard Clip, Diode, Tube. Presets and projects store the index, so their sound stays the same. Do not reorder the DSP mapping.",
+      "failing_test": "TEST_CASE(\"Spectral Curve menu names match WaveshapeType\", \"[controller][display]\") in plugins/ruinae/tests/unit/controller_display_test.cpp: for each index i, the text of getParamStringByValue(kDistortionSpectralCurveId, i / 8.0) equals the name expected for static_cast<WaveshapeType>(i).",
+      "sources": []
+    },
+    {
+      "title": "Additive oscillator Inharmonicity does nothing above 10 %: the knob shows 0 to 100 % and the DSP clamps at 0.1",
+      "severity": "medium",
+      "file": "plugins/ruinae/src/parameters/osc_params.h",
+      "line": "320-324",
+      "problem": "The handler stores the normalized value 0..1 and the adapter passes it on unscaled, but AdditiveOscillator::setInharmonicity clamps the coefficient to kMaxInharmonicity = 0.1. Everything from 10 % to 100 % is the same sound, in both oscillators.",
+      "consequence": "Nine tenths of the knob is dead and the useful range is squeezed into the first tenth. Automation above 10 % has no effect, and factory presets set to 0.12 to 0.55 all play 0.1.",
+      "evidence": "osc_params.h:321-322 'params.additiveInharm.store(static_cast<float>(value)'; additive_oscillator.h:91 kMaxInharmonicity = 0.1f and :338 clamp(B, 0.0f, kMaxInharmonicity). Measured in specs/ruinae-audit-2/probes/audit2_audibility-params.csv, id 123: knob 0.25, 0.50, 0.75 and 1.00 all read -7.6 dB / 7117 Hz, knob 0 reads -7.4 dB / 3821 Hz; id 223 is the same.",
+      "suggested_fix": "osc_params.h: make the parameter cover the DSP range 0..0.1 (handler value * 0.1, applyToController value / 0.1, load clamp kAdditiveInharm.hi = 0.1, formatter unchanged as percent of the range). State stores the plain coefficient, so old values above 0.1 clamp to what they already play and saved sounds do not change. Recorded host automation is the exception: it is normalized and will read a tenth of its old coefficient.",
+      "failing_test": "TEST_CASE(\"Additive Inharmonicity is effective over its whole range\", \"[ruinae-voice][osc-params]\") in plugins/ruinae/tests/unit/vst/voice_osc_param_test.cpp: render the Additive type through the parameter handler at 0.25, 0.5, 0.75 and 1.0 and require the frequency of a high partial to rise at every step.",
+      "sources": []
+    },
+    {
+      "title": "Additive oscillator Tilt shows up to +24 dB/oct but the DSP stops at +12: the top quarter of the knob is dead",
+      "severity": "medium",
+      "file": "plugins/ruinae/src/parameters/osc_params.h",
+      "line": "315-319",
+      "problem": "Handler, formatter and load clamp use -24..+24 dB/oct, but AdditiveOscillator::setSpectralTilt clamps to kMaxSpectralTilt = +12.",
+      "consequence": "From knob position 0.75 up, the display counts from +12.0 to +24.0 dB/oct while the sound stays at +12. Automation there does nothing.",
+      "evidence": "osc_params.h:317 'static_cast<float>(value * 48.0 - 24.0)' and :628 '\"%+.1f dB/oct\", value * 48.0 - 24.0'; additive_oscillator.h:88 kMaxSpectralTilt = 12, :323 'std::clamp(tiltDb, kMinSpectralTilt, kMaxSpectralTilt)'. Measured in audit2_audibility-params.csv, id 122: 0.75 and 1.00 both read -7.4 dB / 3067 Hz; id 222 is the same.",
+      "suggested_fix": "osc_params.h: map the parameter to -24..+12 dB/oct in handleOscParamChange, formatOscParam, the registration default, the applyToController conversion and OscLoad::kAdditiveTilt.hi. State stores dB/oct, so saved sounds stay the same; recorded host automation is normalized and will shift.",
+      "failing_test": "TEST_CASE(\"Additive Tilt display equals the tilt the DSP uses\", \"[ruinae-voice][osc-params]\") in plugins/ruinae/tests/unit/vst/voice_osc_param_test.cpp: the spectral centroid at 1.0 is higher than at 0.75.",
+      "sources": []
+    },
+    {
+      "title": "OSC Tune shows whole semitones but plays the fractions, so a knob reading '+0 st' can be up to half a semitone out of tune",
+      "severity": "medium",
+      "file": "plugins/ruinae/src/parameters/osc_params.h",
+      "line": "225-229",
+      "problem": "Tune is a continuous parameter: the handler stores value * 48 - 24 unrounded and the voice uses the float. The formatter prints it with '%+.0f st', although cents have their own Detune knob.",
+      "consequence": "A mouse drag or automation that stops between semitones leaves the oscillator up to 50 cents off while the display shows an exact semitone. Example: normalized 0.51 displays '+0 st' and plays +48 cents.",
+      "evidence": "osc_params.h:227 'std::clamp(static_cast<float>(value * 48.0 - 24.0), -24.0f, 24.0f)'; :576 'snprintf(text, sizeof(text), \"%+.0f st\", value * 48.0 - 24.0)'; ruinae_voice.h setOscATuneSemitones 'oscATuneSemitones_ = std::clamp(semitones, -48.0f, 48.0f);' with no rounding.",
+      "suggested_fix": "osc_params.h, formatOscParam, case kOscTuneOffset: print two decimals when the value is not a whole semitone. That keeps every saved sound. Rounding the handler to whole semitones would also match the display but would change existing automation glides.",
+      "failing_test": "TEST_CASE(\"OSC Tune display shows the fraction that plays\", \"[controller][display]\") in plugins/ruinae/tests/unit/controller_display_test.cpp: the text for normalized 0.51 is not '+0 st' and contains 0.48; the text for 0.5 is still '+0 st'.",
+      "sources": []
+    },
+    {
+      "title": "Filter Resonance does nothing for the Formant filter type while its knob still shows a Q value",
+      "severity": "low",
+      "file": "plugins/ruinae/src/engine/ruinae_voice.h",
+      "line": "1807-1809",
+      "problem": "The Formant case of the resonance setter is an empty break.",
+      "consequence": "The Resonance knob and modulation routes to it have no effect with the Formant filter.",
+      "evidence": "ruinae_voice.h:1807-1809 'case RuinaeFilterType::Formant: // FormantFilter doesn't have a direct resonance parameter break;'",
+      "suggested_fix": "Map Q to FormantFilter::setBandwidthScale with the default Q giving scale 1.0 (this changes presets with another Q), or grey the knob out for this type.",
+      "failing_test": "",
+      "sources": []
+    },
+    {
+      "title": "Distortion Character (id 502) is offered to hosts for automation but nothing reads it",
+      "severity": "low",
+      "file": "plugins/ruinae/src/parameters/distortion_params.h",
+      "line": "169",
+      "problem": "The parameter is registered kCanAutomate and formatted in percent, but the voice only stores it.",
+      "consequence": "Hosts list a distortion control that never changes the sound.",
+      "evidence": "plugin_ids.h:272 'kDistortionCharacterId = 502, // 0-1 (DEAD CODE - reserved for backward compat)'; audit2_audibility-params.csv id 502 reads -23.5 dB / 861 Hz at all five values.",
+      "suggested_fix": "distortion_params.h:169: register it with kIsHidden and without kCanAutomate; keep the id and the state field.",
+      "failing_test": "",
+      "sources": []
+    },
+    {
+      "title": "Tape delay plays 20 ms for every Delay Time shown from 1 to 20 ms",
+      "severity": "low",
+      "file": "dsp/include/krate/dsp/effects/tape_delay.h",
+      "line": "340",
+      "problem": "TapeDelay clamps the time to kMinDelayMs = 20 while the shared Delay Time parameter starts at 1 ms.",
+      "consequence": "With the Tape type the bottom of the Time knob is dead and the display is wrong there.",
+      "evidence": "tape_delay.h:340 'ms = std::clamp(ms, kMinDelayMs, maxDelayMs_);' with kMinDelayMs 20 at line 179.",
+      "suggested_fix": "Show the clamped time for the Tape type, or lower kMinDelayMs if the heads allow it (check Iterum's Tape mode first).",
+      "failing_test": "",
+      "sources": []
+    },
+    {
+      "title": "List parameters automated between two entries can show one entry and play the next",
+      "severity": "low",
+      "file": "plugins/ruinae/src/parameters/osc_params.h",
+      "line": "220-224",
+      "problem": "The handlers round value * steps, but StringListParameter displays min(steps, int(value * (steps + 1))), so the two differ for values that are not exactly on a step.",
+      "consequence": "A ramped automation lane or an unquantized controller can show PolyBLEP while Wavetable plays (OSC Type at 0.06).",
+      "evidence": "osc_params.h:222 'static_cast<int>(value * (kOscTypeCount - 1) + 0.5)'; futils.h:96 'Min<int32> (numSteps, int32 (norm * (numSteps + 1)))'.",
+      "suggested_fix": "Use the SDK's FromNormalized mapping in the list handlers; on-step values are unchanged.",
+      "failing_test": "",
+      "sources": []
+    }
+  ],
+  "covered": [
+    "plugins/ruinae/src/controller/controller_param_display.cpp",
+    "plugins/ruinae/src/controller/controller.cpp",
+    "plugins/ruinae/src/plugin_ids.h",
+    "plugins/ruinae/src/parameters/*.h",
+    "plugins/ruinae/src/processor/processor_params.cpp",
+    "plugins/ruinae/src/engine/ruinae_voice.h",
+    "plugins/ruinae/src/engine/ruinae_engine.h",
+    "plugins/ruinae/resources/editor.uidesc",
+    "plugins/shared/src/ui/arc_knob.h",
+    "plugins/shared/src/ui/mod_matrix_types.h",
+    "plugins/shared/src/ui/oscillator_type_selector.h",
+    "plugins/shared/src/ui/lfo_shape_selector.h",
+    "plugins/shared/src/parameters/arp_params_common.h",
+    "dsp/include/krate/dsp/systems/oscillator_adapters.h",
+    "dsp/include/krate/dsp/processors/additive_oscillator.h",
+    "dsp/include/krate/dsp/primitives/waveshaper.h",
+    "dsp/include/krate/dsp/effects/tape_delay.h",
+    "plugins/iterum/src/controller/controller.cpp",
+    "plugins/disrumpo/src/controller/controller.cpp",
+    "extern/vst3sdk/public.sdk/source/vst/vstparameters.cpp",
+    "specs/ruinae-audit-2/probes/audit2_audibility-params.csv"
+  ],
+  "not_checked": [
+    "No harness was compiled or run: a repository hook blocks builds on a docs-only change set, so the typed round trip is judged from the Ruinae and SDK source, not measured per parameter",
+    "The value text that custom views draw themselves (XY morph pad, ADSR display, mod matrix grid)",
+    "The Hall reverb's own clamps of pre-delay and modulation rate",
+    "Whether the editor greys out the Resonance knob for the Formant filter"
+  ]
+}

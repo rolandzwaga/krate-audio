@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "RUI-025",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "chaos_mod_source.h:251-260 takes one Euler step of baseDt_ * speed, and checkAndResetIfDiverged re-seeds the state; Ruinae reaches this with speeds up to 20 through chaos_mod_params.h:19-20 (speed 5 is normalized 0.77) and through sync at processor_params.cpp:768-773, with no smaller step or limit in between. My own run of the real header reproduced the numbers (Lorenz 0 resets in 60 s at 4.9, 1215 at 5, 4863 at 8 or at 1/16 and 120 BPM, 11812 at 20; Rossler 0 at 11, 241 at 12, 607 at 20), the same with -ffast-math. Above the limit the output is an exactly repeating loop of 7 to 34 cells of 64 samples (about 20 to 100 Hz) with a mean of up to +0.44 at speed 20, where a sub-stepped Lorenz does not repeat and has a mean of 0. T5.29 of the block-rate audit noted that speed 5 is degenerate but only fixed rate parity, so no ruling makes this intended. The crackle claim is partly overstated: cells already step by 0.86 at speed 4.9, and a correct Lorenz at speed 20 still steps by more than 0.5 about 92 times a second (295 today), so the fix restores the chaotic motion but not smoothness. Medium, because the offset stays bounded, the default rate is 1x, no generator preset goes above 3x, and it needs a Chaos route with the top 23 % of the knob or a fast sync (1/16 from 75 BPM, the default 1/8 from 150 BPM)."
+    }
+  ]
+}

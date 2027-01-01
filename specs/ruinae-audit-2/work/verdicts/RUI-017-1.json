@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "RUI-017",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "The path is the one used: harmonizer_engine.h:505-553 feeds each voice through processWithSharedAnalysis to processFrame, and phase locking defaults to on (pitch_shift_processor.h:1167) with no production caller that turns it off. pitch_shift_processor.cpp:564 advances synthPhase_ by frequency only for output bins whose rounded source bin is a peak, so an octave down every odd peak bin is skipped; pass 2 (:608-622) then uses synthPhase_[synthPeakBin] as the rotation although only pass 2 itself rewrites it (one detail of the finding is loose: it is not frozen, it advances about pi per hop, which gives (5 + 0.5) * 43.07 = 236.9 Hz for A4, exactly the measured wrong pitch). My own probe through HarmonizerEngine (44.1 kHz, 1 voice, sine, level corrected for the centre pan) reproduces the numbers: -12 st has 0 % of its energy at the target for MIDI 52, 64, 69, 76, 84 (levels -21, -11.3, -17.3, -46.4, -13.5 dB) and 100 % for 45, 57, 60; -7 st MIDI 57 15 %; -3 st MIDI 69 9.6 %; +12 st 11-67 % at -4.7 to -7.7 dB; +3 / +4 / +7 st mostly 80-99 %. The repository probe audit2_accuracy-E_harm_phasevocoder.csv shows the same at 48 kHz (note 57, -12 st: -49 dB). It is neither a ruling nor an R id of the first audit. Nine factory presets select the mode (ruinae_preset_generator.cpp:2305, 3105, 3790, 4027, 4831, 6320, 8088, 8607, 8897), but none shifts an octave down: they use +3rd to +19 st and two small down-shifts, so they suffer from the sidebands and level loss of up-shifts, while the missing pitch hits users who dial in an octave down."
+    }
+  ]
+}

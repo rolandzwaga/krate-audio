@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "RUI-014",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "Traced: sync_oscillator.h:296 stamps computeWrapDiscontinuity() (:394-400, always the forward step) also when reversed_ makes the phase cross 0 to 1, so the step sign is inverted; processReverseSync (:457-471) only toggles the flag after the full-sample slave advance and always uses +2*syncAmount*d*inc, although turning backwards needs the negative sign; minblep_table.h:322-329 cuts the BLAMP residual to 0 after 16 samples while the table ends at -2.760/-2.510/-2.260/-2.010 (read by my probe). The path is live (Sync Mode parameter, oscillator_adapters.h:285-286), and I found no ruling or code comment that makes it intended. My own probe of the unmodified header (440.8 Hz, 44.1 kHz, amount 1, ratio 2) gives worst non-harmonic lines of -19.8 dBc saw, -22.6 dBc square and -31.0 dBc sine, as claimed; the audit probe (audit2_accuracy, 48 kHz, ratio 2) reads -18.4 dB at note 72 against -60.5 dB for Hard sync, so mid and high notes of the whole mode are affected (note 24 is about -48 dB; one factory preset uses the mode). Limits: correcting only the wrap sign moves the saw and square figures by just 1 to 5 dB, so the other corrections are needed too; part of the square's figure is its unstamped 0.5 edge, a separate defect; I did not reproduce the corrected reference model's figures."
+    }
+  ]
+}

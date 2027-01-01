@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "RUI-023",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "ParticleOscillator::handleSpawn returns at once in Burst mode (dsp/include/krate/dsp/processors/particle_oscillator.h:492-495), and the only other caller of spawnParticle is triggerBurst (:285-294), which a repo-wide grep finds called only in dsp/tests/unit/processors/particle_oscillator_test.cpp. OscillatorAdapter forwards only setSpawnMode for the parameter (dsp/include/krate/dsp/systems/oscillator_adapters.h:351-352), and the value reaches it through processor_params.cpp:66 from a menu that offers Burst (plugins/ruinae/src/parameters/dropdown_mappings.h:550-555), so the oscillator has no particles and outputs zero. The stored probe agrees: audit2_audibility-params.csv rows 131 and 231 read -7.7 / -8.1 / -200 dB for Regular / Random / Burst. The generator sets Burst in Swarm Sub OSC A (tools/ruinae_preset_generator.cpp:6043) and Granular Fog OSC B (:3154), and also in a third preset the finding omits, Particle Storm OSC A (:8744), so three factory presets lose a layer although their other oscillator still sounds. The archived spec 028 (FR-008a) makes the explicit trigger a deliberate DSP API, but no ruling in specs/ruinae-audit/fix-plan.md accepts a plugin that never calls it."
+    }
+  ]
+}

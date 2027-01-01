@@ -1,0 +1,3660 @@
+{
+ "phases": [
+  {
+   "n": 1,
+   "name": "Critical and high defects",
+   "goal": "No hanging or runaway arp, no silent, mono, mistuned or dead core features."
+  },
+  {
+   "n": 2,
+   "name": "Medium defects",
+   "goal": "Notes, clocks, switches, modulation sources and the granular delay behave as their controls say, without clicks or stale audio."
+  },
+  {
+   "n": 3,
+   "name": "Sound corrections",
+   "goal": "Sources, filters, distortions and effects match the published models and the measured targets for pitch, aliasing and decay."
+  },
+  {
+   "n": 4,
+   "name": "Dead parameters and preset data",
+   "goal": "Every control does something or is gone, and the factory presets use features that work and sit at the right level."
+  },
+  {
+   "n": 5,
+   "name": "Low findings",
+   "goal": "The remaining small defects are fixed or closed by a ruling."
+  }
+ ],
+ "tasks": [
+  {
+   "task_id": "T1.1",
+   "phase": 1,
+   "title": "Arp: releases and Latch off act on the key that was pressed",
+   "finding_ids": [
+    "RUI-001",
+    "RUI-005"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 60,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/processors/arpeggiator_core.h",
+     "symbols": [
+      "ArpeggiatorCore::noteOn",
+      "ArpeggiatorCore::noteOff",
+      "ArpeggiatorCore::setLatchMode",
+      "ArpeggiatorCore::reset",
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/processors/arpeggiator_core_scalechord_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/processors/arpeggiator_core_core_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Both need to know which keys are physically down and which pitch each one holds. Add the key table first (RUI-001), then let setLatchMode(Off) drop every held note that no pressed key maps to (RUI-005). Two keys can quantize to one pitch: release it with the last of them. Output with Quantize Input off and no latch change must stay identical; run the Ruinae and Gradus arp suites and goldens."
+  },
+  {
+   "task_id": "T1.2",
+   "phase": 1,
+   "title": "Opening or syncing the editor no longer rewrites the trance-gate steps",
+   "finding_ids": [
+    "RUI-002",
+    "RUI-071"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "UI"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 50,
+   "touches": [
+    {
+     "file": "plugins/shared/src/ui/step_pattern_editor.h",
+     "symbols": [
+      "StepPatternEditor::applyEuclideanPattern",
+      "StepPatternEditor::setEuclideanEnabled",
+      "StepPatternEditor::setEuclideanHits",
+      "StepPatternEditor::setEuclideanRotation",
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/src/controller/controller_verify_view.cpp",
+     "symbols": [
+      "Controller::verifyView"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/src/controller/controller_view_sync.cpp",
+     "symbols": [
+      "Controller::syncWindow"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/tests/unit/controller/editor_lifecycle_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/shared/tests/test_step_pattern_editor.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Add a display-only setEuclideanState that never notifies and use it in verifyView and syncWindow; the three notifying setters stay for a real change of the Euclidean controls. Then wrap the remaining step writes of applyEuclideanPattern in beginEdit / endEdit (RUI-071). Check that no other path that only syncs a view still calls the notifying setters."
+  },
+  {
+   "task_id": "T1.3",
+   "phase": 1,
+   "title": "Arp: a late slide note can no longer orphan the note it replaces",
+   "finding_ids": [
+    "RUI-003"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 75,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/processors/arpeggiator_core.cpp",
+     "symbols": [
+      "ArpeggiatorCore::fireStep",
+      "ArpeggiatorCore::emitDueDeferredEvents",
+      "ArpeggiatorCore::flushDeferredEvents",
+      "ArpeggiatorCore::releaseArpNote"
+     ]
+    },
+    {
+     "file": "dsp/include/krate/dsp/processors/arpeggiator_core.h",
+     "symbols": [
+      "ArpeggiatorCore::reset",
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/processors/arpeggiator_core_perstepmods_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Remember the notes a deferred slide replaces until its legato NoteOn is sent, and release them when that NoteOn is dropped or the queue is flushed. Cover single notes, chords and the first ratchet sub-step, each ended by a key release, a transport stop and a disable. Undelayed slides must emit the same events as today."
+  },
+  {
+   "task_id": "T1.4",
+   "phase": 1,
+   "title": "Host transport: a tempo change is not a loop",
+   "finding_ids": [
+    "RUI-008"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 40,
+   "touches": [
+    {
+     "file": "plugins/shared/src/processor/host_transport.h",
+     "symbols": [
+      "HostTransport::looped"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/tests/unit/processor/arp_integration_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/shared/tests/test_host_transport.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Predict the end of the previous call with the slower of the two tempos, and correct the rule in the header comment. Real loops, also short ones and ones at a tempo change, must still be found; run the Gradus transport tests as well."
+  },
+  {
+   "task_id": "T1.5",
+   "phase": 1,
+   "title": "Tape delay: Feedback is the loop gain of all heads together; state version 10",
+   "finding_ids": [
+    "RUI-006"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "STATE-COMPAT",
+    "PRESET-IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": true,
+   "ruling": "before",
+   "ruling_question": "The three tape heads each feed back the full amount, so the loop already self-oscillates at 40 % Feedback. Once the loop gain is divided by the head levels, what do existing Tape patches get? (A) Convert the stored feedback of older states and presets so that their tails stay the same; (B) keep the stored number, so their tails get shorter.",
+   "ruling_default": "A: states older than version 10 with the Tape type are converted on load (clamped to 1.2), and the factory presets are written with the converted value.",
+   "estimate_min": 100,
+   "touches": [
+    {
+     "file": "plugins/ruinae/src/engine/ruinae_effects_chain.h",
+     "symbols": [
+      "RuinaeEffectsChain::setDelayFeedback",
+      "RuinaeEffectsChain::setDelayTapeHeadEnabled",
+      "RuinaeEffectsChain::setDelayTapeHeadLevel",
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/src/plugin_ids.h",
+     "symbols": [
+      "kCurrentStateVersion"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/src/parameters/component_state.h",
+     "symbols": [
+      "readComponentStateFields"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/src/parameters/delay_params.h",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "tools/ruinae_preset_generator.cpp",
+     "symbols": [
+      "+",
+      "tape-delay-presets"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/resources/presets",
+     "symbols": [
+      "*"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/tests/unit/ruinae_effects_chain_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/tests/unit/state_migration_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Normalise in the chain by max(1, sum of the linear gains of the enabled heads), recomputed in all three setters; TapeDelay itself stays as it is, because Iterum uses it. This task raises kCurrentStateVersion to 10 (needed by later tasks even if the ruling is B), adds the conversion next to the pre-version-9 ones and regenerates the presets. Feedback up to 1.2 must still self-oscillate; non-Tape presets may change only in their version word."
+  },
+  {
+   "task_id": "T1.6",
+   "phase": 1,
+   "title": "SVF shelves and peak: right shape at the set cutoff",
+   "finding_ids": [
+    "RUI-011",
+    "RUI-075"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "PRESET-IMPACT",
+    "LITERATURE"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "before",
+   "ruling_question": "The high shelf has a wrong coefficient and both shelves drift off the cutoff with gain; Peak boost and cut are not mirror images. Apply the corrected curves to (A) every patch, or (B) only to new ones, with a stored flag that keeps the old curve for older states?",
+   "ruling_default": "A: every patch gets the corrected curves; the five factory presets that use a shelf are checked in the preset task of phase 4.",
+   "estimate_min": 80,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/primitives/svf.h",
+     "symbols": [
+      "SVF::updateMixCoefficients",
+      "SVF::computeMixTargets",
+      "SVF::updateCoefficients",
+      "SVF::updateDerivedCoefficients",
+      "SVF::setCutoff",
+      "SVF::setGain",
+      "SVF::setMode",
+      "SVF::setResonance",
+      "SVF::prepare",
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/primitives/svf_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "First the HighShelf bandpass coefficient, then the gain-dependent scale of g for both shelves, then k = 1/(Q A) for Peak, refreshed in every setter that can change them and with smoothing on and off. LP, HP, BP, notch and allpass must stay bit-identical. Run node tools/header-consumers.js: many shared classes and Membrum include svf.h; report any that uses Peak with a gain."
+  },
+  {
+   "task_id": "T1.7",
+   "phase": 1,
+   "title": "Phase Distortion resonant waveforms sound for the whole period",
+   "finding_ids": [
+    "RUI-013"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "PRESET-IMPACT",
+    "LITERATURE"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "before",
+   "ruling_question": "ResSaw, ResTri and ResTrap now stop after 1.75 resonant cycles of each period. The fix makes that oscillator up to 16 dB louder and brighter in existing patches (11 oscillator settings in the factory presets). Apply it to every patch?",
+   "ruling_default": "Yes, to every patch; the factory presets concerned are re-levelled in the preset task of phase 4.",
+   "estimate_min": 40,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/processors/phase_distortion_oscillator.h",
+     "symbols": [
+      "PhaseDistortionOscillator::lookupCosine"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/processors/phase_distortion_oscillator_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "One line: wrap the cosine argument fully instead of subtracting 1 once. Keep the clamp for the rounding case. The five non-resonant waveforms must stay bit-identical."
+  },
+  {
+   "task_id": "T1.8",
+   "phase": 1,
+   "title": "Sync oscillator: band-limited corrections for Reverse mode and for the second edge of Square and Pulse",
+   "finding_ids": [
+    "RUI-014",
+    "RUI-048"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "LITERATURE"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 120,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/processors/sync_oscillator.h",
+     "symbols": [
+      "SyncOscillator::process",
+      "SyncOscillator::processReverseSync",
+      "SyncOscillator::computeWrapDiscontinuity",
+      "SyncOscillator::processHardSync",
+      "SyncOscillator::processPhaseAdvanceSync",
+      "SyncOscillator::reset",
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/processors/sync_oscillator_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Both are missing or wrong corrections in process(). First split the step at the reversal and give each wrap the sign of its direction, with a two-point BLAMP for the corner; then stamp the mid-period edge of Square and Pulse, using the same split and direction. If the output gets a one-sample delay, apply it in all modes or none and say so. Hard sync with a saw slave must keep its present aliasing level."
+  },
+  {
+   "task_id": "T1.9",
+   "phase": 1,
+   "title": "Chorus: stereo at the default setting, and a level that does not fall with Voices",
+   "finding_ids": [
+    "RUI-016",
+    "RUI-080"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "PRESET-IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "before",
+   "ruling_question": "The Chorus wet signal gets up to 6 dB quieter as Voices goes up, because the taps are divided by their number. (A) Divide by the square root instead, so that the loudness stays even and patches with 2 to 4 voices get 3 to 6 dB more wet signal; (B) leave the level as it is.",
+   "ruling_default": "A, with 1/voices kept inside the feedback path.",
+   "estimate_min": 50,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/processors/chorus.h",
+     "symbols": [
+      "Chorus::updateVoicePhaseOffsets",
+      "Chorus::processStereo"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/processors/chorus_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "RUI-016 is a side effect of the R-060 fix: scale the spread to the distance between two voices. Spread 0 must still give left = right, and one voice must stay bit-identical. The ruling concerns only the output level (RUI-080)."
+  },
+  {
+   "task_id": "T1.10",
+   "phase": 1,
+   "title": "Harmonizer Phase Vocoder mode: shift peak regions instead of stretching the spectrum",
+   "finding_ids": [
+    "RUI-017",
+    "RUI-057"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "PRESET-IMPACT",
+    "LITERATURE"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 150,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/processors/pitch_shift_processor.cpp",
+     "symbols": [
+      "PhaseVocoderPitchShifter::processFrame",
+      "PhaseVocoderPitchShifter::reset",
+      "PhaseVocoderPitchShifter::prepare"
+     ]
+    },
+    {
+     "file": "dsp/include/krate/dsp/processors/pitch_shift_processor.h",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/harmonizer_engine_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/processors/phase_locking_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/processors/pitch_shift_processor_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Replace both passes of the locked path by region shifting around each peak; compute all new rotations before writing any, with preallocated members only. Then apply Formant Preserve per copied bin from the original envelope (RUI-057), so the harmony keeps its level. Unity pitch and the latency must not change; Iterum and Seraphis use the same class."
+  },
+  {
+   "task_id": "T1.11",
+   "phase": 1,
+   "title": "Harmonizer Pitch Sync mode: in tune for large upward intervals",
+   "finding_ids": [
+    "RUI-018",
+    "RUI-083"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "PRESET-IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 60,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/processors/pitch_shift_processor.cpp",
+     "symbols": [
+      "PitchSyncGranularShifter::processGranularSample",
+      "PitchSyncGranularShifter::beginSplice"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/harmonizer_engine_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/processors/pitch_shift_processor_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Shorten the travel of the fade so that the search range always holds a multiple of the period, then refine the splice offset with a parabola (RUI-083). The output for |1 - ratio| up to 0.7 may change only by that refinement."
+  },
+  {
+   "task_id": "T1.12",
+   "phase": 1,
+   "title": "Spectral delay Freeze holds the pitch of the sound",
+   "finding_ids": [
+    "RUI-019"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 80,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/effects/spectral_delay.h",
+     "symbols": [
+      "SpectralDelay::beginSpectralFrame",
+      "SpectralDelay::finishSpectralFrame",
+      "SpectralDelay::prepare",
+      "SpectralDelay::startIncrementalReset",
+      "SpectralDelay::continueIncrementalReset",
+      "SpectralDelay::applyFFTSize",
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/effects/spectral_delay_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Store one phase advance per bin when Freeze starts and add it on every frozen frame, also during both crossfades. Allocate for the largest reserved size in prepare(). With Freeze off the render must stay bit-identical; Iterum and Seraphis use the class."
+  },
+  {
+   "task_id": "T1.13",
+   "phase": 1,
+   "title": "Spectral Morph: the OSC B end plays OSC B, without frame edges",
+   "finding_ids": [
+    "RUI-020",
+    "RUI-056"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "PRESET-IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "before",
+   "ruling_question": "Two choices. (1) Morphing towards OSC B now takes the phases of both oscillators in proportion: for every patch, or only for patches from the next version on? (2) Spectral Shift copies bins without a phase correction; the manual calls it \"inharmonic, metallic\". (A) Keep that character and only remove the steps between frames, or (B) make it a clean frequency scaling?",
+   "ruling_default": "(1) Every patch. (2) A: the new synthesis window is the whole fix for Shift.",
+   "estimate_min": 90,
+   "touches": [
+    {
+     "file": "plugins/ruinae/src/engine/ruinae_voice.h",
+     "symbols": [
+      "RuinaeVoice::prepare"
+     ]
+    },
+    {
+     "file": "dsp/include/krate/dsp/processors/spectral_morph_filter.h",
+     "symbols": [
+      "SpectralMorphFilter::prepare",
+      "SpectralMorphFilter::recomputeShiftMapping",
+      "SpectralMorphFilter::applySpectralShift",
+      "SpectralMorphFilter::reset",
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/tests/unit/ruinae_voice_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/processors/spectral_morph_filter_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Set the phase source to Blend in the voice and use sqrt-Hann analysis and synthesis windows, as the user ruled for the spectral delay (T1.20a). An unedited frame must still reconstruct, and the latency must not change. Edit applySpectralShift only if the ruling is B. Both findings share the missing synthesis window."
+  },
+  {
+   "task_id": "T1.14",
+   "phase": 1,
+   "title": "Phaser: notches at the set centre frequency",
+   "finding_ids": [
+    "RUI-021"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "PRESET-IMPACT",
+    "LITERATURE"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "before",
+   "ruling_question": "The allpass coefficient has the wrong sign, so the sweep sits above 20 kHz and the Phaser is mostly a level boost. The fix makes it phase audibly and lowers the level in existing patches (12 factory presets). Apply it to every patch?",
+   "ruling_default": "Yes, to every patch; the factory presets concerned are re-levelled in the preset task of phase 4.",
+   "estimate_min": 50,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/processors/phaser.h",
+     "symbols": [
+      "Phaser::process",
+      "Phaser::processStereo",
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/processors/phaser_test.cpp",
+     "symbols": [
+      "Phaser - Sweep range covers sufficient octaves",
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Negate the coefficient in one private helper used at every place that computes it. Do not touch OnePoleAllpass: waveguide_resonator.h and karplus_strong.h are tuned around its sign. Rewrite the vacuous sweep-range case so that it finds the notch where it should be."
+  },
+  {
+   "task_id": "T1.15",
+   "phase": 1,
+   "title": "OSC A and B Phase sets the start phase of a note",
+   "finding_ids": [
+    "RUI-022"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "PRESET-IMPACT",
+    "UI"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "before",
+   "ruling_question": "The Phase knobs do nothing today. (A) Phase is the start phase of every new note, as the manual says, which changes the attack of every patch; (B) keep free-running oscillators and remove the two knobs from the editor and the manual.",
+   "ruling_default": "A, for every patch.",
+   "estimate_min": 100,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/systems/oscillator_slot.h",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/include/krate/dsp/systems/oscillator_adapters.h",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/include/krate/dsp/systems/selectable_oscillator.h",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/src/engine/ruinae_voice.h",
+     "symbols": [
+      "RuinaeVoice::noteOn",
+      "RuinaeVoice::setOscAPhaseMode",
+      "RuinaeVoice::setOscBPhaseMode",
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/src/engine/ruinae_engine.h",
+     "symbols": [
+      "RuinaeEngine::setOscAPhaseMode",
+      "RuinaeEngine::setOscBPhaseMode"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/src/processor/processor_params.cpp",
+     "symbols": [
+      "Processor::applyVoiceAndOscParams"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/tests/unit/vst/voice_osc_param_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Add a start-phase call to the slot, implement it for the types with a phase (PolyBLEP, Wavetable, Phase Distortion, Sync, Additive where possible) and leave it empty for the others. Apply it only when a silent voice starts: a retriggered, stolen or sliding voice must not jump. Seraphis and other users of OscillatorSlot get an empty default."
+  },
+  {
+   "task_id": "T1.16",
+   "phase": 1,
+   "title": "Particle oscillator: Burst mode spawns particles",
+   "finding_ids": [
+    "RUI-023"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "PRESET-IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "before",
+   "ruling_question": "Nothing ever triggers a burst, so Spawn Mode Burst is silent (three factory presets use it). (A) One burst per note, which then falls silent after one particle lifetime; (B) a burst at the note start that repeats once per lifetime, as the preset comments describe (\"rhythmic grain clusters\").",
+   "ruling_default": "B: repeating bursts that restart with every note.",
+   "estimate_min": 70,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/processors/particle_oscillator.h",
+     "symbols": [
+      "ParticleOscillator::handleSpawn",
+      "ParticleOscillator::triggerBurst",
+      "ParticleOscillator::reset",
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/include/krate/dsp/systems/oscillator_slot.h",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/include/krate/dsp/systems/oscillator_adapters.h",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/include/krate/dsp/systems/selectable_oscillator.h",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/src/engine/ruinae_voice.h",
+     "symbols": [
+      "RuinaeVoice::noteOn"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/tests/unit/ruinae_voice_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/processors/particle_oscillator_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Add a note-on call to the slot, forward it to the active oscillator and call it from RuinaeVoice::noteOn after the frequencies are set. All particles of a burst start together, so check the peak level at the highest density. The other spawn modes must stay bit-identical."
+  },
+  {
+   "task_id": "T2.1",
+   "phase": 2,
+   "title": "Arp fireStep: held notes end, ratchets overlap and the Condition lane counts its own loops",
+   "finding_ids": [
+    "RUI-028",
+    "RUI-029",
+    "RUI-030"
+   ],
+   "prerequisites": [
+    "T1.3"
+   ],
+   "flags": [
+    "CROSS-PLUGIN IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 110,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/processors/arpeggiator_core.cpp",
+     "symbols": [
+      "ArpeggiatorCore::fireStep",
+      "ArpeggiatorCore::fireSubStep",
+      "ArpeggiatorCore::advanceLaneDefensive",
+      "ArpeggiatorCore::processBlockImpl",
+      "ArpeggiatorCore::emitPanicNoteOffs"
+     ]
+    },
+    {
+     "file": "dsp/include/krate/dsp/processors/arpeggiator_core.h",
+     "symbols": [
+      "ArpeggiatorCore::noteOn",
+      "ArpeggiatorCore::reset",
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/processors/arpeggiator_core_perstepmods_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/processors/arpeggiator_core_ratcheting_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/processors/arpeggiator_core_conditional_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "All three sit in fireStep and its helpers. First release sustained notes at the first step after a retrigger that is not a Tie or Slide (RUI-028), then cancel the pending NoteOffs of notes that a ratchet or chord strikes again (RUI-029), then take the Condition wrap from the lane advance itself (RUI-030). Gate up to 100 %, lanes at 1x and Ties without a retrigger must emit the same events as today. Gradus changes in the same way."
+  },
+  {
+   "task_id": "T2.2",
+   "phase": 2,
+   "title": "Arp step clock: no lost, doubled or misplaced step under swing, retrigger or a moving tempo",
+   "finding_ids": [
+    "RUI-004",
+    "RUI-027"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 110,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/processors/arpeggiator_core.cpp",
+     "symbols": [
+      "ArpeggiatorCore::applyHostSync"
+     ]
+    },
+    {
+     "file": "dsp/include/krate/dsp/processors/arpeggiator_core.h",
+     "symbols": [
+      "ArpeggiatorCore::syncSwingPair",
+      "ArpeggiatorCore::restartStepClock",
+      "ArpeggiatorCore::reset",
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/processors/arpeggiator_core_step_clock_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "The clock takes over the host grid without checking which onset it has just fired. Give the swung path its on-grid flag and the anchor at the pair edge first, then apply the same rules in the unswung path to a copy of the clock. Close the two remaining cases both findings name (128 BPM at 44.1 kHz; swung rate modulation), or report them. Steady tempo without modulation must stay sample-identical."
+  },
+  {
+   "task_id": "T2.3",
+   "phase": 2,
+   "title": "Arp: removing a mod route returns the arp to its base value",
+   "finding_ids": [
+    "RUI-007"
+   ],
+   "prerequisites": [],
+   "flags": [],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 30,
+   "touches": [
+    {
+     "file": "plugins/ruinae/src/processor/processor_params.cpp",
+     "symbols": [
+      "Processor::applyModRoutingParams"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/tests/unit/processor/arp_mod_integration_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Keep the controller-tick re-apply on until every arp offset has returned to zero. Cover re-targeting as well as removal, for all five arp destinations."
+  },
+  {
+   "task_id": "T2.4",
+   "phase": 2,
+   "title": "Arp: a slide batch holds only notes of one sample",
+   "finding_ids": [
+    "RUI-009"
+   ],
+   "prerequisites": [],
+   "flags": [],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 30,
+   "touches": [
+    {
+     "file": "plugins/ruinae/src/processor/processor.cpp",
+     "symbols": [
+      "Processor::routeArpSlideBatch"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/src/processor/processor.h",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/tests/unit/processor/arp_integration_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Compare sampleOffset when the batch is formed; R-113 and R-028 asked for it. RUI-026 (strummed slides) is refuted, because Ruinae has no strum: do not add support for it."
+  },
+  {
+   "task_id": "T2.5",
+   "phase": 2,
+   "title": "A new note starts with its own modulation values",
+   "finding_ids": [
+    "RUI-010",
+    "RUI-F103"
+   ],
+   "prerequisites": [],
+   "flags": [],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 80,
+   "touches": [
+    {
+     "file": "plugins/ruinae/src/engine/ruinae_voice.h",
+     "symbols": [
+      "RuinaeVoice::noteOn",
+      "RuinaeVoice::processBlock",
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/include/krate/dsp/systems/voice_mod_router.h",
+     "symbols": [
+      "VoiceModRouter::computeOffsets",
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/tests/unit/ruinae_voice_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Snap the router smoothing for a silent voice first (F103), then compute the router once in noteOn and take the held offsets (RUI-010). TapeSaturator::reset snaps its drive smoother to the drive of the previous note, so the new drive must be set before the distortion is reset; without that the RUI-010 test stays red. A sounding voice keeps its smoothing state."
+  },
+  {
+   "task_id": "T2.6",
+   "phase": 2,
+   "title": "Pitch bend acts during a Poly arp Slide",
+   "finding_ids": [
+    "RUI-041"
+   ],
+   "prerequisites": [],
+   "flags": [],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 40,
+   "touches": [
+    {
+     "file": "plugins/ruinae/src/engine/ruinae_voice.h",
+     "symbols": [
+      "RuinaeVoice::setFrequency",
+      "RuinaeVoice::glideToFrequency"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/tests/unit/ruinae_engine_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Scale the source, target and held frequency of a running glide by the ratio of the new to the old target. Without a bend the glide must stay bit-identical."
+  },
+  {
+   "task_id": "T2.7",
+   "phase": 2,
+   "title": "Turning on Distortion Mix or Spectral Morph during a note does not replay old audio",
+   "finding_ids": [
+    "RUI-039",
+    "RUI-040"
+   ],
+   "prerequisites": [],
+   "flags": [],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 40,
+   "touches": [
+    {
+     "file": "plugins/ruinae/src/engine/ruinae_voice.h",
+     "symbols": [
+      "RuinaeVoice::setDistortionMix",
+      "RuinaeVoice::setMixMode"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/tests/unit/ruinae_voice_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "One cause: a stage that was skipped keeps its buffers. Reset it when it starts to be heard in a sounding voice, and only then. The reset runs on the audio thread, so check its cost with 16 voices."
+  },
+  {
+   "task_id": "T2.8",
+   "phase": 2,
+   "title": "Trance Gate: parameter changes keep the modulated rate",
+   "finding_ids": [
+    "RUI-038"
+   ],
+   "prerequisites": [],
+   "flags": [],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 35,
+   "touches": [
+    {
+     "file": "plugins/ruinae/src/engine/ruinae_engine.h",
+     "symbols": [
+      "RuinaeEngine::setTranceGateParams",
+      "RuinaeEngine::setTranceGateRate",
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/tests/unit/ruinae_engine_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Send the voices the modulated rate from both setters through one helper. Without a route to the gate rate the output must stay bit-identical."
+  },
+  {
+   "task_id": "T2.9",
+   "phase": 2,
+   "title": "Voice start and Hard steal: gate phase and MPE expression reach the right note",
+   "finding_ids": [
+    "RUI-F101",
+    "RUI-F102"
+   ],
+   "prerequisites": [],
+   "flags": [],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 80,
+   "touches": [
+    {
+     "file": "plugins/ruinae/src/engine/ruinae_engine.h",
+     "symbols": [
+      "RuinaeEngine::dispatchPolyNoteOn",
+      "RuinaeEngine::finishHardSteal",
+      "RuinaeEngine::setNoteExpression",
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/tests/unit/ruinae_engine_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/tests/integration/mpe_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Both are data that a queued note needs in HardStealFade. Choose the gate-sync source per NoteOn, never the target voice and never a fading one; then hold the expression of the queued note until finishHardSteal. Soft steal and a free voice must behave as today."
+  },
+  {
+   "task_id": "T2.10",
+   "phase": 2,
+   "title": "Changing Polyphony does not move sounding voices",
+   "finding_ids": [
+    "RUI-F104"
+   ],
+   "prerequisites": [],
+   "flags": [],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 50,
+   "touches": [
+    {
+     "file": "plugins/ruinae/src/engine/ruinae_engine.h",
+     "symbols": [
+      "RuinaeEngine::recalculatePanPositions",
+      "RuinaeEngine::setPolyphony",
+      "RuinaeEngine::setStereoSpread",
+      "RuinaeEngine::dispatchPolyNoteOn",
+      "RuinaeEngine::finishHardSteal",
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/tests/unit/ruinae_engine_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Keep the pan of a voice that still renders and give it the new position at its next note start. Stereo Spread changes stay smoothed and apply to all voices at once."
+  },
+  {
+   "task_id": "T2.11",
+   "phase": 2,
+   "title": "Tape delay feedback limiter without a jump at its threshold",
+   "finding_ids": [
+    "RUI-032"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 45,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/systems/tap_manager.h",
+     "symbols": [
+      "TapManager::process",
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/tap_manager_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Use a curve that is continuous in value and slope at the knee. Below the knee the signal must stay bit-identical; Iterum uses it in Tape and MultiTap, so run its approval tests."
+  },
+  {
+   "task_id": "T2.12",
+   "phase": 2,
+   "title": "Delay type switch: no clicks, no wrong wait",
+   "finding_ids": [
+    "RUI-033",
+    "RUI-036",
+    "RUI-072"
+   ],
+   "prerequisites": [],
+   "flags": [],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 80,
+   "touches": [
+    {
+     "file": "plugins/ruinae/src/engine/ruinae_effects_chain.h",
+     "symbols": [
+      "RuinaeEffectsChain::processDelaySlot",
+      "RuinaeEffectsChain::setDelayType",
+      "RuinaeEffectsChain::setDelayTime",
+      "RuinaeEffectsChain::startCrossfade",
+      "RuinaeEffectsChain::completeCrossfade",
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/tests/unit/ruinae_effects_chain_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Clamp the stored time to the 5 s limit first (RUI-036), then fade the audio into the incoming delay over the first 5 ms of its pre-warm (RUI-033), then queue or reverse a switch that arrives during the crossfade (RUI-072). The result must not depend on the block size."
+  },
+  {
+   "task_id": "T2.13",
+   "phase": 2,
+   "title": "Harmonizer: an unmuted voice starts empty",
+   "finding_ids": [
+    "RUI-034"
+   ],
+   "prerequisites": [
+    "T1.10"
+   ],
+   "flags": [],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 45,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/systems/harmonizer_engine.h",
+     "symbols": [
+      "HarmonizerEngine::updateVoiceRenderState",
+      "HarmonizerEngine::advanceMutedVoice"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/harmonizer_engine_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Reset the shifter and clear the delay line when a voice stops being rendered in Phase Vocoder mode or is dropped by the voice count. R-178 and R-180 fixed other paths: keep their tests green. Check the cost of the reset when four voices are muted at once."
+  },
+  {
+   "task_id": "T2.14",
+   "phase": 2,
+   "title": "Spectral delay: an FFT Size change spreads its clearing",
+   "finding_ids": [
+    "RUI-035"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 60,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/effects/spectral_delay.h",
+     "symbols": [
+      "SpectralDelay::process",
+      "SpectralDelay::applyFFTSize",
+      "SpectralDelay::continueIncrementalReset",
+      "SpectralDelay::startIncrementalReset",
+      "SpectralDelay::prepare",
+      "SpectralDelay::reset",
+      "SpectralDelay::applyWetSwitchFade"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/effects/spectral_delay_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Run the clearing with a budget per sample while the wet signal is silent, and clear the region once instead of twice. prepare() and reset() still clear in full. The output must not depend on the block size; Iterum and Seraphis use the class."
+  },
+  {
+   "task_id": "T2.15",
+   "phase": 2,
+   "title": "Hall: Width and Pre-Delay move smoothly",
+   "finding_ids": [
+    "RUI-037"
+   ],
+   "prerequisites": [],
+   "flags": [],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 45,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/effects/fdn_reverb.h",
+     "symbols": [
+      "FDNReverb::prepare",
+      "FDNReverb::reset",
+      "FDNReverb::setParams",
+      "FDNReverb::setParamsInternal",
+      "FDNReverb::processBlock",
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/effects/fdn_reverb_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Smooth both per sample, as the Plate does, with a short crossfade between the old and the new pre-delay tap. Settled values must render as today."
+  },
+  {
+   "task_id": "T2.16",
+   "phase": 2,
+   "title": "Reverb Freeze sustains with Mod Depth above 0",
+   "finding_ids": [
+    "RUI-054"
+   ],
+   "prerequisites": [],
+   "flags": [],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "before",
+   "ruling_question": "The modulated reads drain the treble of a frozen tail. (A) Fade the modulation out while Freeze is on, so that the tail is lossless but stands still; (B) keep the movement and use an allpass-interpolated read, which costs more CPU.",
+   "ruling_default": "A, over about 50 ms in both directions.",
+   "estimate_min": 55,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/effects/reverb.h",
+     "symbols": [
+      "Reverb::setParams"
+     ]
+    },
+    {
+     "file": "dsp/include/krate/dsp/effects/fdn_reverb.h",
+     "symbols": [
+      "FDNReverb::setParamsInternal",
+      "FDNReverb::processBlock",
+      "FDNReverb::reset",
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/effects/fdn_reverb_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/effects/reverb_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "The Plate needs only a new target for its depth smoother; the Hall needs an excursion scale that reaches exactly 0. With Freeze off both reverbs must stay bit-identical."
+  },
+  {
+   "task_id": "T2.17",
+   "phase": 2,
+   "title": "Simple and Granular pitch modes: no leak of the unshifted note above +12 semitones",
+   "finding_ids": [
+    "RUI-058"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 40,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/processors/pitch_shift_processor.cpp",
+     "symbols": [
+      "SimplePitchShifter::process",
+      "GranularPitchShifter::process"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/processors/pitch_shift_processor_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Speed the crossfade up with the delay change, so that the outgoing tap never reaches the end of its range. Ratios up to 2 must stay bit-identical; Iterum and Seraphis use the shifter."
+  },
+  {
+   "task_id": "T2.18",
+   "phase": 2,
+   "title": "Granular delay: even level for pitched, frozen and sprayed clouds",
+   "finding_ids": [
+    "RUI-F201",
+    "RUI-F207",
+    "RUI-F210"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "PRESET-IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "before",
+   "ruling_question": "Overlapping grains that do not read the same audio cancel each other or get too quiet. The fix gives them up to 20 ms of random start time and a power-based level, which changes the sound and level of patches with Pitch, Freeze, Reverse or Spray in Ruinae and in Iterum. Apply it in both plugins?",
+   "ruling_default": "Yes, in both plugins and to every patch; grains at Pitch 0 without spray stay as they are.",
+   "estimate_min": 110,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/systems/granular_engine.h",
+     "symbols": [
+      "GranularEngine::triggerNewGrain",
+      "GranularEngine::process",
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/include/krate/dsp/primitives/grain_pool.h",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/effects/granular_delay_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/granular_engine_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Decide once per grain whether it is coherent, use that for the random start offset (F201) and for the gain law (F207), then apply the write advance before the read (F210). Coherent grains must keep unity gain and the exact echo time. granular_filter.h has its own copy of the engine: leave it and say so."
+  },
+  {
+   "task_id": "T2.19",
+   "phase": 2,
+   "title": "Granular delay output stage: no DC runaway, smooth Width, clean first echo",
+   "finding_ids": [
+    "RUI-F202",
+    "RUI-F209",
+    "RUI-F212"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "PRESET-IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "before",
+   "ruling_question": "The granular wet signal passes a tanh even with Feedback at 0, so normal levels are already saturated. (A) Keep the limiter only in the feedback path, which makes loud granular echoes cleaner and louder in Ruinae and Iterum; (B) leave the saturation in the output.",
+   "ruling_default": "A.",
+   "estimate_min": 60,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/effects/granular_delay.h",
+     "symbols": [
+      "GranularDelay::processCore",
+      "GranularDelay::prepare",
+      "GranularDelay::startIncrementalReset",
+      "GranularDelay::setStereoWidth",
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/effects/granular_delay_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "All three are in processCore: a 10 Hz DC blocker in the loop only (F202), a smoother for Width (F209), and the limiter position (F212, the only part that needs the ruling). Feedback up to 1.2 must still self-oscillate and stay bounded."
+  },
+  {
+   "task_id": "T2.20",
+   "phase": 2,
+   "title": "Granular Freeze on an empty delay waits for sound",
+   "finding_ids": [
+    "RUI-F203"
+   ],
+   "prerequisites": [
+    "T2.18"
+   ],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "PRESET-IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 65,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/systems/granular_engine.h",
+     "symbols": [
+      "GranularEngine::setFreeze",
+      "GranularEngine::startIncrementalReset",
+      "GranularEngine::reset",
+      "GranularEngine::process",
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/tests/unit/ruinae_effects_chain_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/granular_engine_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Add an armed state: after a reset with Freeze on, keep recording until the line holds enough audible input for the set position and grain size, then start the normal freeze fade. Freeze on a line with content stays as it is. The factory preset Vowel Ghost becomes audible through this."
+  },
+  {
+   "task_id": "T2.21",
+   "phase": 2,
+   "title": "Granular delay: grains start at the set time and stay inside the line",
+   "finding_ids": [
+    "RUI-F204",
+    "RUI-F205"
+   ],
+   "prerequisites": [
+    "T2.18"
+   ],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "PRESET-IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "before",
+   "ruling_question": "Echoes of pitched and reversed grains are late or early by up to the grain size and more. Centre each grain on the set or synced delay time, which moves the echoes of existing patches with Pitch or Reverse in Ruinae and Iterum?",
+   "ruling_default": "Yes, in both plugins and for every patch.",
+   "estimate_min": 70,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/processors/grain_processor.h",
+     "symbols": [
+      "GrainProcessor::initializeGrain",
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/include/krate/dsp/systems/granular_engine.h",
+     "symbols": [
+      "GranularEngine::triggerNewGrain"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/effects/granular_delay_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/processors/grain_processor_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Centre the grain first (F204), apply the floor for forward grains, and last limit the start so that no grain leaves the 5 s line while it plays (F205). Forward grains at Pitch 0 must keep their start position."
+  },
+  {
+   "task_id": "T2.22",
+   "phase": 2,
+   "title": "Granular envelope: no click on a change, and the Exponential shape ends at zero",
+   "finding_ids": [
+    "RUI-F206",
+    "RUI-F211"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 60,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/processors/grain_processor.h",
+     "symbols": [
+      "GrainProcessor::prepare",
+      "GrainProcessor::regenerateEnvelope",
+      "GrainProcessor::setEnvelopeType",
+      "GrainProcessor::initializeGrain",
+      "GrainProcessor::processGrain",
+      "GrainProcessor::envelopeValue",
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/include/krate/dsp/core/grain_envelope.h",
+     "symbols": [
+      "GrainEnvelope::generate"
+     ]
+    },
+    {
+     "file": "dsp/include/krate/dsp/primitives/grain_pool.h",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/effects/granular_delay_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/processors/grain_processor_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/core/grain_envelope_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Build all envelope tables in prepare() and let each grain keep the type it started with (F206), then correct the end of the Exponential release (F211). generate() is shared with the particle oscillator, Seraphis and Iterum: only the Exponential table may change."
+  },
+  {
+   "task_id": "T2.23",
+   "phase": 2,
+   "title": "Sample & Hold and Random: on the beat, at every note value, from the first period",
+   "finding_ids": [
+    "RUI-068",
+    "RUI-069",
+    "RUI-086"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 90,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/processors/sample_hold_source.h",
+     "symbols": [
+      "SampleHoldSource::setRate",
+      "SampleHoldSource::reset",
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/include/krate/dsp/processors/random_source.h",
+     "symbols": [
+      "RandomSource::setRate",
+      "RandomSource::reset",
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/include/krate/dsp/systems/modulation_engine.h",
+     "symbols": [
+      "ModulationEngine::processPiece",
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/src/engine/ruinae_engine.h",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/src/processor/processor_params.cpp",
+     "symbols": [
+      "Processor::applyTempoDependentParams"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/tests/integration/mod_source_pipeline_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/processors/sample_hold_source_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/processors/random_source_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Widen the rate clamp first (RUI-069), then set the phase from the song position at a transport start or jump when a synced length is set (RUI-068), then draw a first value in reset() (RUI-086). The free-rate modes and Disrumpo keep their timing; Disrumpo does get the first value, so run its suite."
+  },
+  {
+   "task_id": "T2.24",
+   "phase": 2,
+   "title": "Pitch Follower: covers its range and ignores the detector default",
+   "finding_ids": [
+    "RUI-024",
+    "RUI-070"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "PRESET-IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 60,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/processors/pitch_follower_source.h",
+     "symbols": [
+      "PitchFollowerSource::prepare",
+      "PitchFollowerSource::updateTarget"
+     ]
+    },
+    {
+     "file": "dsp/include/krate/dsp/primitives/pitch_detector.h",
+     "symbols": [
+      "PitchDetector::prepare"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/processors/pitch_follower_source_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/primitives/pitch_detector_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Give PitchDetector::prepare an upper limit with the present value as default, and let only the follower ask for a longer window and a wider range (RUI-024); then require a valid pitch (RUI-070). The detector of the harmonizer must stay bit-identical. Four factory presets and Disrumpo routes with this source move."
+  },
+  {
+   "task_id": "T2.25",
+   "phase": 2,
+   "title": "Chaos source: stable at high speed, and Sync follows the note value",
+   "finding_ids": [
+    "RUI-025",
+    "RUI-067"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "STATE-COMPAT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "before",
+   "ruling_question": "Chaos Sync at 1/4 and 120 BPM swings 16 times a second (Lorenz) or 4.9 times (Rossler) instead of 2. Correct it for every project, in Ruinae and in Disrumpo, although saved projects with Chaos Sync on then run slower? No factory preset uses it.",
+   "ruling_default": "Yes, in both plugins and for every project.",
+   "estimate_min": 70,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/processors/chaos_mod_source.h",
+     "symbols": [
+      "ChaosModSource::updateAttractor",
+      "ChaosModSource::updateModelParams",
+      "ChaosModSource::updateTempoSyncSpeed",
+      "ChaosModSource::setModel",
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/processors/chaos_mod_source_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Split the Euler step above a per-model limit (RUI-025), then divide the synced speed by the swing rate of the model (RUI-067, the only part that needs the ruling). Free speeds up to 4.9 (Lorenz) and 10 (Rossler) must stay bit-identical, as ruled in T5.29 of the block-rate audit."
+  },
+  {
+   "task_id": "T2.26",
+   "phase": 2,
+   "title": "Self-Oscillating filter: Glide reaches its target in the set time",
+   "finding_ids": [
+    "RUI-042"
+   ],
+   "prerequisites": [],
+   "flags": [],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 30,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/processors/self_oscillating_filter.h",
+     "symbols": [
+      "SelfOscillatingFilter::setCutoffModulated"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/processors/self_oscillating_filter_tests.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Retarget the ramp only when the target changes, compared with the target of the ramp and not with the last frequency. A cutoff that moves every sample behaves as today."
+  },
+  {
+   "task_id": "T2.27",
+   "phase": 2,
+   "title": "Typed parameter values are read in the unit that is displayed",
+   "finding_ids": [
+    "RUI-F301"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "UI"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 100,
+   "touches": [
+    {
+     "file": "plugins/ruinae/src/controller/controller_param_display.cpp",
+     "symbols": [
+      "Controller::getParamValueByString",
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/tests/unit/controller_display_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Parse the number and its unit, then invert the formatter of the same parameter by bisection over getParamStringByValue, so that no second set of curves appears. Lists keep the SDK path, and text without a number returns kResultFalse. Test the round trip of five values for every registered parameter. Iterum and Disrumpo have the same gap: report it, do not fix it here."
+  },
+  {
+   "task_id": "T2.28",
+   "phase": 2,
+   "title": "Distortion parameter list: right curve names, no dead Character",
+   "finding_ids": [
+    "RUI-F302",
+    "RUI-F307"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "UI"
+   ],
+   "model": "sonnet",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 30,
+   "touches": [
+    {
+     "file": "plugins/ruinae/src/parameters/distortion_params.h",
+     "symbols": [
+      "registerDistortionParams"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/MANUAL.md",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/tests/unit/controller_display_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Rename entries 3 to 8 of the Spectral Curve list after the curves they play; do not reorder the DSP mapping, because states store the index. Hide Distortion Character and take automation away; its id and state field stay."
+  },
+  {
+   "task_id": "T2.29",
+   "phase": 2,
+   "title": "Oscillator parameters: knob range and display match the sound",
+   "finding_ids": [
+    "RUI-F303",
+    "RUI-F304",
+    "RUI-F305"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "STATE-COMPAT",
+    "UI"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "before",
+   "ruling_question": "Inharmonicity is dead above 10 % of its knob and Tilt above 75 %. Spreading the working range over the whole knob keeps every saved sound, but host automation recorded for these two parameters then plays lower values. Accept that?",
+   "ruling_default": "Yes; note it in the changelog.",
+   "estimate_min": 60,
+   "touches": [
+    {
+     "file": "plugins/ruinae/src/parameters/osc_params.h",
+     "symbols": [
+      "handleOscParamChange",
+      "registerOscParams",
+      "formatOscParam",
+      "applyOscParamsToController",
+      "OscLoad"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/tests/unit/vst/voice_osc_param_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/tests/unit/controller_display_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/tests/unit/parameters/osc_params_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "States store plain values, so only the normalized mapping changes: handler, controller sync, default, formatter and load clamp together for each parameter. Tune (F305) only gets two decimals when the value is not a whole semitone; its mapping stays."
+  },
+  {
+   "task_id": "T3.1",
+   "phase": 3,
+   "title": "Phase Distortion: band-limited steps and a knee that widens with pitch",
+   "finding_ids": [
+    "RUI-049",
+    "RUI-050"
+   ],
+   "prerequisites": [
+    "T1.7"
+   ],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "LITERATURE"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 80,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/processors/phase_distortion_oscillator.h",
+     "symbols": [
+      "PhaseDistortionOscillator::computeHalfSineOutput",
+      "PhaseDistortionOscillator::computeResonantSaw",
+      "PhaseDistortionOscillator::computeSawPhase",
+      "PhaseDistortionOscillator::computeSquarePhase",
+      "PhaseDistortionOscillator::computePulsePhase",
+      "PhaseDistortionOscillator::setDistortion",
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/processors/phase_distortion_oscillator_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Add the step corrections to HalfSine and ResSaw (RUI-049), then limit the knee from the pitch in Saw, Square and Pulse (RUI-050), with the 44.1 kHz cap so that the waveform is the same at every host rate. Low notes must stay bit-identical in RUI-050."
+  },
+  {
+   "task_id": "T3.2",
+   "phase": 3,
+   "title": "Self-Oscillating filter: in tune at every resonance",
+   "finding_ids": [
+    "RUI-012",
+    "RUI-076"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "PRESET-IMPACT",
+    "LITERATURE"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 60,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/processors/self_oscillating_filter.h",
+     "symbols": [
+      "SelfOscillatingFilter::calculateCompensatedCutoff",
+      "SelfOscillatingFilter::prepare",
+      "SelfOscillatingFilter::setResonance",
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/src/engine/ruinae_voice.h",
+     "symbols": [
+      "RuinaeVoice::remapResonanceForSelfOsc"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/processors/self_oscillating_filter_tests.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/tests/unit/ruinae_voice_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Make the pitch compensation depend on the ladder feedback (RUI-012), then correct the comment of the resonance remap (RUI-076): a new remap would move the sound of every patch between Q 10 and 30, so do not change it. Full resonance keeps its present pitch. Three factory presets use the type; Self Osc Ping comes down by about a quarter tone, which the changelog must say."
+  },
+  {
+   "task_id": "T3.3",
+   "phase": 3,
+   "title": "Comb filter: Damping does not flatten the pitch",
+   "finding_ids": [
+    "RUI-044"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "PRESET-IMPACT",
+    "LITERATURE"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 45,
+   "touches": [
+    {
+     "file": "plugins/ruinae/src/engine/ruinae_voice.h",
+     "symbols": [
+      "RuinaeVoice::setCombDelayTarget",
+      "RuinaeVoice::setFilterCombDamping"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/tests/unit/ruinae_voice_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Take the phase delay of the damping filter off the delay line, and again when Damping changes. FeedbackComb stays as it is for its other users. Damping 0 must stay bit-identical; the level compensation of the comb is a user ruling (T2.24) and stays."
+  },
+  {
+   "task_id": "T3.4",
+   "phase": 3,
+   "title": "Formant filter: the formant levels of the source table",
+   "finding_ids": [
+    "RUI-045"
+   ],
+   "prerequisites": [
+    "T1.5"
+   ],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "STATE-COMPAT",
+    "PRESET-IMPACT",
+    "LITERATURE"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "before",
+   "ruling_question": "The Formant filter plays all five formants at one level, so U, O and I are far too bright. The published levels change every Formant patch. (A) New patches and the factory presets get them, and older projects keep the present levels through a stored flag; (B) every patch changes.",
+   "ruling_default": "A.",
+   "estimate_min": 90,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/core/filter_tables.h",
+     "symbols": [
+      "FormantData",
+      "kVowelFormants"
+     ]
+    },
+    {
+     "file": "dsp/include/krate/dsp/processors/formant_filter.h",
+     "symbols": [
+      "FormantFilter::calculateTargetFormants",
+      "FormantFilter::updateFilterCoefficients",
+      "FormantFilter::process",
+      "FormantFilter::processBlock",
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/src/engine/ruinae_voice.h",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/src/parameters/filter_params.h",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/src/parameters/component_state.h",
+     "symbols": [
+      "readComponentStateFields"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/src/processor/processor_params.cpp",
+     "symbols": [
+      "Processor::applyFilterParams"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/processors/formant_filter_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/tests/unit/state_migration_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Add the table levels and interpolate them like the bandwidths, with about 6 dB per octave added back for saw-like sources. Switch them on through a setter that is off by default, because formant_distortion.h and vowel_sequencer.h use the class. The flag for the old levels must be saved, so that an old project keeps its sound after it is saved again."
+  },
+  {
+   "task_id": "T3.5",
+   "phase": 3,
+   "title": "Ladder Drive without aliasing",
+   "finding_ids": [
+    "RUI-046"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "LITERATURE"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 120,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/primitives/ladder_filter.h",
+     "symbols": [
+      "LadderFilter::process",
+      "LadderFilter::processNonlinear",
+      "LadderFilter::setDrive",
+      "LadderFilter::reset",
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/primitives/ladder_filter_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/tests/unit/ruinae_voice_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Measure the alias level against an oversampled reference first, then run the nonlinear step at twice the rate or with an antiderivative tanh, only while Drive is above 0. Drive 0 must stay bit-identical, the tuning must not move, and 16 voices must stay inside the CPU budget. The Self-Oscillating filter uses the same class: keep its path unchanged."
+  },
+  {
+   "task_id": "T3.6",
+   "phase": 3,
+   "title": "Wavefolder distortion without aliasing",
+   "finding_ids": [
+    "RUI-015"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "LITERATURE"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 80,
+   "touches": [
+    {
+     "file": "plugins/ruinae/src/engine/ruinae_voice.h",
+     "symbols": [
+      "RuinaeVoice::processActiveDistortionBlock",
+      "RuinaeVoice::resetActiveDistortion",
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/include/krate/dsp/core/wavefold_math.h",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/tests/unit/ruinae_voice_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "First-order antiderivative antialiasing for Sine and Triangle with one state per voice, next to WavefoldMath, so that the shared Wavefolder does not change. Lockhart keeps its path (RUI-051 has its own ruling). Keep the dry and wet signals aligned at a Mix between 0 and 1."
+  },
+  {
+   "task_id": "T3.7",
+   "phase": 3,
+   "title": "Tape distortion, Hysteresis model: Saturation shapes the sound instead of the volume",
+   "finding_ids": [
+    "RUI-047",
+    "RUI-074"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "PRESET-IMPACT",
+    "LITERATURE"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "before",
+   "ruling_question": "In the Hysteresis model Saturation works as a volume control and mutes the voice at 0. (A) Blend the clean signal in, as the Simple model does, for every Ruinae patch; Disrumpo and the other users keep the present law; (B) the same in all plugins; (C) leave it.",
+   "ruling_default": "A: a switch in the shared class that only Ruinae sets; the two factory presets that use the model are re-levelled in the preset task of phase 4.",
+   "estimate_min": 80,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/processors/tape_saturator.h",
+     "symbols": [
+      "TapeSaturator::processSampleHysteresis",
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/src/engine/ruinae_voice.h",
+     "symbols": [
+      "RuinaeVoice::prepareAllDistortions"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/processors/tape_saturator_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Blend without the bias offset, so that no DC appears. RUI-074 (quiet signals lose about 10 dB because there is no AC bias) is a limit of the model: state it in the class comment, do not retune the curve. With the switch off the class must stay bit-identical; Disrumpo, Seraphis and Vorago use it."
+  },
+  {
+   "task_id": "T3.8",
+   "phase": 3,
+   "title": "Ring modulator: a clean sine carrier",
+   "finding_ids": [
+    "RUI-065"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "LITERATURE"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 30,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/processors/ring_modulator.h",
+     "symbols": [
+      "RingModulator::tickSineCarrier"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/processors/ring_modulator_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Renormalise with the invariant of the recursion itself. The carrier level and frequency must stay within 0.01 dB and 0.1 cent."
+  },
+  {
+   "task_id": "T3.9",
+   "phase": 3,
+   "title": "Hall: bass that decays as set, and enough resonances for long tails",
+   "finding_ids": [
+    "RUI-052",
+    "RUI-053"
+   ],
+   "prerequisites": [
+    "T1.5"
+   ],
+   "flags": [
+    "STATE-COMPAT",
+    "PRESET-IMPACT",
+    "LITERATURE"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "before",
+   "ruling_question": "The Hall loses its bass 2 to 5 times too fast and has too few resonances for its longer tails, so single notes ring or vanish. Correcting both changes every Hall patch. (A) New patches and the factory presets get the new Hall, and older projects keep the old one through a stored flag; (B) every patch changes; (C) only the bass is corrected.",
+   "ruling_default": "A, with longer, mutually prime delay lines (about 30 to 100 ms) rather than 16 lines.",
+   "estimate_min": 140,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/effects/fdn_reverb.h",
+     "symbols": [
+      "FDNReverb::prepare",
+      "FDNReverb::setParamsInternal",
+      "FDNReverb::reset",
+      "FDNReverb::processBlock",
+      "FDNReverb::kRefDelays",
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/src/engine/ruinae_effects_chain.h",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/src/parameters/reverb_params.h",
+     "symbols": [
+      "saveReverbParams",
+      "loadReverbParams",
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/src/parameters/component_state.h",
+     "symbols": [
+      "readComponentStateFields"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/src/processor/processor_params.cpp",
+     "symbols": [
+      "Processor::applyReverbParams"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/effects/fdn_reverb_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/tests/unit/state_migration_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Move the loop DC blocker to 5 Hz (RUI-052), then change the delay table and its clamp (RUI-053), and fit the damping match again last, because it depends on both. The decay must follow Size as ruled in T6.10. Size the buffers for the longer table in prepare(), and save the flag for the old Hall so that an old project keeps its sound after it is saved again."
+  },
+  {
+   "task_id": "T3.10",
+   "phase": 3,
+   "title": "Granular Pitch up without foldback",
+   "finding_ids": [
+    "RUI-F208"
+   ],
+   "prerequisites": [
+    "T2.18",
+    "T2.21"
+   ],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "LITERATURE"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 100,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/systems/granular_engine.h",
+     "symbols": [
+      "GranularEngine::prepare",
+      "GranularEngine::process",
+      "GranularEngine::triggerNewGrain",
+      "GranularEngine::startIncrementalReset",
+      "GranularEngine::continueIncrementalReset",
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/include/krate/dsp/primitives/grain_pool.h",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/effects/granular_delay_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Record low-passed copies of the input for the octave-up and two-octaves-up ranges and let each grain read the one that fits its rate. Measure memory and CPU first and report them. Grains at Pitch 0 or below must read the unfiltered line, bit-identically."
+  },
+  {
+   "task_id": "T4.1",
+   "phase": 4,
+   "title": "Spectral Tilt works in Crossfade mode",
+   "finding_ids": [
+    "RUI-060"
+   ],
+   "prerequisites": [
+    "T1.5"
+   ],
+   "flags": [
+    "STATE-COMPAT",
+    "PRESET-IMPACT",
+    "UI"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "before",
+   "ruling_question": "The vertical axis of the morph pad and the Spectral Tilt destination do nothing in Crossfade mode, the default; 32 factory presets route modulation to it there. (A) Add a tilt filter to the Crossfade mix, and keep older projects as they sound through a stored flag; (B) leave the sound, dim the axis and the destination in Crossfade mode and remove those routes from the presets.",
+   "ruling_default": "A.",
+   "estimate_min": 110,
+   "touches": [
+    {
+     "file": "plugins/ruinae/src/engine/ruinae_voice.h",
+     "symbols": [
+      "RuinaeVoice::processBlock",
+      "RuinaeVoice::setMixTilt",
+      "RuinaeVoice::noteOn",
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/src/parameters/mixer_params.h",
+     "symbols": [
+      "saveMixerParams",
+      "loadMixerParams"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/src/parameters/component_state.h",
+     "symbols": [
+      "readComponentStateFields"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/src/processor/processor_params.cpp",
+     "symbols": [
+      "Processor::applyVoiceAndOscParams"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/MANUAL.md",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/tests/integration/param_flow_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/tests/unit/state_migration_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "A first-order tilt around 1 kHz on the mix, skipped bit-exactly at 0 dB per octave and updated on the grid tick like the Spectral Morph tilt. The preset task of phase 4 checks the 32 presets afterwards."
+  },
+  {
+   "task_id": "T4.2",
+   "phase": 4,
+   "title": "Chaos oscillator: Coupling pulls the orbit towards the note",
+   "finding_ids": [
+    "RUI-063"
+   ],
+   "prerequisites": [
+    "T1.5"
+   ],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "STATE-COMPAT",
+    "PRESET-IMPACT",
+    "UI"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "before",
+   "ruling_question": "Coupling does nothing, because the oscillator gets no input to couple to (16 factory presets set it). (A) Feed it a sine at the note frequency, as the manual describes; (B) remove the knob from the editor and the manual.",
+   "ruling_default": "A; older states load Coupling 0, which is what they play today.",
+   "estimate_min": 90,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/systems/oscillator_adapters.h",
+     "symbols": [
+      "OscillatorAdapter::processBlock",
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/src/parameters/component_state.h",
+     "symbols": [
+      "readComponentStateFields"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/tests/unit/vst/voice_osc_param_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/tests/unit/state_migration_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/processors/chaos_oscillator_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Scale the input per attractor so that Coupling 1.0 stays bounded for every model, pitch and sample rate. Coupling 0 must stay bit-identical."
+  },
+  {
+   "task_id": "T4.3",
+   "phase": 4,
+   "title": "Ring modulator Stereo Spread widens chords",
+   "finding_ids": [
+    "RUI-064"
+   ],
+   "prerequisites": [
+    "T1.5"
+   ],
+   "flags": [
+    "STATE-COMPAT",
+    "PRESET-IMPACT",
+    "UI"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "before",
+   "ruling_question": "Stereo Spread of the ring modulator does nothing, because a voice is mono at that point (10 factory presets set it). (A) Remove the knob and keep the parameter for old states; (B) offset the carrier up or down for alternate voices, which widens chords but not single notes.",
+   "ruling_default": "B; older states load Spread 0, which is what they play today.",
+   "estimate_min": 60,
+   "touches": [
+    {
+     "file": "plugins/ruinae/src/engine/ruinae_voice.h",
+     "symbols": [
+      "RuinaeVoice::setDistortionRingStereoSpread",
+      "RuinaeVoice::setDistortionRingNoteFrequency",
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/src/engine/ruinae_engine.h",
+     "symbols": [
+      "RuinaeEngine::setDistortionRingStereoSpread"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/src/parameters/component_state.h",
+     "symbols": [
+      "readComponentStateFields"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/MANUAL.md",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/tests/unit/ruinae_engine_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/tests/unit/state_migration_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "The offset sign comes from the voice index, so that the existing voice pan separates the two carriers. Spread 0 must stay bit-identical, and the manual must say what a single note does."
+  },
+  {
+   "task_id": "T4.4",
+   "phase": 4,
+   "title": "Hall: the Diffusion knob works",
+   "finding_ids": [
+    "RUI-055"
+   ],
+   "prerequisites": [
+    "T3.9"
+   ],
+   "flags": [
+    "STATE-COMPAT",
+    "PRESET-IMPACT",
+    "UI"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "before",
+   "ruling_question": "The Diffusion knob does nothing for the Hall type. (A) Give the Hall an input diffusion stage like that of the Plate, with older Hall patches kept undiffused; (B) dim the knob for the Hall and say so in the manual.",
+   "ruling_default": "A.",
+   "estimate_min": 80,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/effects/fdn_reverb.h",
+     "symbols": [
+      "FDNReverb::prepare",
+      "FDNReverb::reset",
+      "FDNReverb::setParamsInternal",
+      "FDNReverb::processBlock",
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/effects/fdn_reverb_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/tests/unit/state_migration_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Four series allpasses before the tank, smoothed and sized in prepare(). Use the stored flag for the old Hall from the Hall task to bypass them bit-exactly in old projects."
+  },
+  {
+   "task_id": "T4.5",
+   "phase": 4,
+   "title": "Formant Preserve is offered only where it works",
+   "finding_ids": [
+    "RUI-059"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "UI"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 50,
+   "touches": [
+    {
+     "file": "plugins/ruinae/src/controller/controller_view_sync.cpp",
+     "symbols": [
+      "Controller::syncWindow",
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/src/controller/controller_verify_view.cpp",
+     "symbols": [
+      "Controller::verifyView"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/src/controller/editor_views.h",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/resources/editor.uidesc",
+     "symbols": [
+      "HarmonizerFormantPreserve"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/MANUAL.md",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/include/krate/dsp/processors/pitch_shift_processor.h",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/tests/unit/controller/editor_lifecycle_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Dim the toggle in every window unless Pitch Mode is Phase Vocoder, through a ViewSlot and a per-window watcher, and state the limit in the manual and in the header comment. Do not switch any preset to Phase Vocoder: it adds 116 ms of latency to the harmony."
+  },
+  {
+   "task_id": "T4.6",
+   "phase": 4,
+   "title": "Tape delay: Wear moves the pitch",
+   "finding_ids": [
+    "RUI-066"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "PRESET-IMPACT",
+    "LITERATURE"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "before",
+   "ruling_question": "The wow and flutter of Tape Wear changes only the level, by at most 1.3 %. Add a real pitch movement (about +-15 cents of wow and +-5 cents of flutter at full Wear)? It is heard in the 19 factory presets that set Wear. (A) Ruinae only; (B) Ruinae and the Tape mode of Iterum; (C) no.",
+   "ruling_default": "A, through a depth setter that is 0 by default in TapeDelay.",
+   "estimate_min": 90,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/effects/tape_delay.h",
+     "symbols": [
+      "TapeDelay::process",
+      "TapeDelay::prepare",
+      "TapeDelay::startIncrementalReset",
+      "TapeDelay::setWear",
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/src/engine/ruinae_effects_chain.h",
+     "symbols": [
+      "RuinaeEffectsChain::setDelayTapeWear"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/effects/tape_delay_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/tests/unit/ruinae_effects_chain_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Modulate the head delay, with a depth set from the rate and the delay time so that the cents are the same at every time. Wear 0 and the default depth must stay bit-identical; the movement must not depend on the block size or the sample rate."
+  },
+  {
+   "task_id": "T4.7",
+   "phase": 4,
+   "title": "Trance Gate: the Euclidean settings work without an open editor",
+   "finding_ids": [
+    "RUI-031",
+    "RUI-062"
+   ],
+   "prerequisites": [
+    "T1.5"
+   ],
+   "flags": [
+    "STATE-COMPAT",
+    "PRESET-IMPACT",
+    "UI"
+   ],
+   "model": "opus",
+   "exclusive": true,
+   "ruling": "before",
+   "ruling_question": "The Euclidean settings of the Trance Gate act only through an open editor, and four factory presets with a Euclidean gate never gate. (A) The processor mutes the rests of the pattern, older projects keep their step levels as they are, and the four presets start to gate; (B) only the four presets get written step levels, and Euclidean automation without an editor stays without effect.",
+   "ruling_default": "A.",
+   "estimate_min": 90,
+   "touches": [
+    {
+     "file": "plugins/ruinae/src/processor/processor_params.cpp",
+     "symbols": [
+      "Processor::applyTranceGateParams"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/src/parameters/trance_gate_params.h",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/src/parameters/component_state.h",
+     "symbols": [
+      "readComponentStateFields"
+     ]
+    },
+    {
+     "file": "plugins/shared/src/ui/step_pattern_editor.h",
+     "symbols": [
+      "StepPatternEditor::applyEuclideanPattern"
+     ]
+    },
+    {
+     "file": "tools/ruinae_preset_generator.cpp",
+     "symbols": [
+      "+",
+      "euclidean-gate-presets"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/resources/presets",
+     "symbols": [
+      "*"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/tests/integration/trance_gate_param_flow_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/tests/unit/factory_preset_audio_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/tests/unit/state_migration_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Take the pattern from EuclideanPattern::generate, which the editor uses too, so that the dots and the sound agree. With A the step levels set only the loudness of the hits, and the editor no longer has to write levels. Regenerate Choppy Texture, Euclidean Bells, Modulation Maze and Rossler Riot and check their levels; Euclidean off must stay bit-identical."
+  },
+  {
+   "task_id": "T4.8",
+   "phase": 4,
+   "title": "Factory presets: routes that move, and levels after the sound changes",
+   "finding_ids": [
+    "RUI-061",
+    "RUI-084"
+   ],
+   "prerequisites": [
+    "T1.5",
+    "T1.6",
+    "T1.7",
+    "T1.9",
+    "T1.10",
+    "T1.11",
+    "T1.13",
+    "T1.14",
+    "T1.15",
+    "T1.16",
+    "T2.18",
+    "T2.19",
+    "T2.20",
+    "T2.21",
+    "T2.24",
+    "T3.2",
+    "T3.3",
+    "T3.4",
+    "T3.7",
+    "T3.9",
+    "T4.1",
+    "T4.2",
+    "T4.3",
+    "T4.4",
+    "T4.6",
+    "T4.7"
+   ],
+   "flags": [
+    "PRESET-IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": true,
+   "ruling": "before",
+   "ruling_question": "Twelve arp presets modulate from Arp Pitch while their arp runs in a mode where that source never moves, and four presets carry a ring modulator or an LFO that is never heard. (A) Switch the twelve to MIDI+Mod and make the four audible; (B) remove the dead routes and modules, so that the presets sound as today. In both cases the presets that earlier tasks changed are brought back to their old loudness.",
+   "ruling_default": "A, with a listening check of the 16 presets by the user before the commit.",
+   "estimate_min": 180,
+   "touches": [
+    {
+     "file": "tools/ruinae_preset_generator.cpp",
+     "symbols": [
+      "*"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/resources/presets",
+     "symbols": [
+      "*"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/tests/unit/factory_preset_audio_test.cpp",
+     "symbols": [
+      "*"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Runs last of all preset work. First the operating mode of the 12 arp presets and the four unheard modules, then the level of every preset touched by the earlier tasks of this plan (Tape, shelves, Phase Distortion, Phaser, Chorus, Burst, granular, Formant, Hall, Tilt, Coupling). Change levels only, not the sound design, and update the MIDI goldens of the arp presets only where the new modulation explains the difference."
+  },
+  {
+   "task_id": "T5.1",
+   "phase": 5,
+   "title": "Peak and shelf gain is applied once at 24 dB slope",
+   "finding_ids": [
+    "RUI-043"
+   ],
+   "prerequisites": [
+    "T1.6"
+   ],
+   "flags": [
+    "PRESET-IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 30,
+   "touches": [
+    {
+     "file": "plugins/ruinae/src/engine/ruinae_voice.h",
+     "symbols": [
+      "RuinaeVoice::processFilter"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/tests/unit/ruinae_voice_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Run the second stage only for the modes with a slope (LP, HP, BP, notch) and leave Allpass as it is. Check whether a factory preset combines Peak or a shelf with 24 dB and name it in the report."
+  },
+  {
+   "task_id": "T5.2",
+   "phase": 5,
+   "title": "Voice allocator: slides and ended voices leave a correct slot",
+   "finding_ids": [
+    "RUI-F105",
+    "RUI-F106",
+    "RUI-F107"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 70,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/systems/voice_allocator.h",
+     "symbols": [
+      "VoiceAllocator::findVoicePlayingNote",
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/src/engine/ruinae_engine.h",
+     "symbols": [
+      "RuinaeEngine::dispatchPolyLegatoNoteOn",
+      "RuinaeEngine::processBlockPoly"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/tests/unit/ruinae_engine_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/voice_allocator_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Add a retarget call for slides and leave setVoiceNote as it is (F105), prefer an Active slot over a Releasing one (F107), then report every silent voice to the allocator (F106). Seraphis, Vorago, Profundum, Innexus, Membrum and Gradus share the allocator: run their allocator tests for F107."
+  },
+  {
+   "task_id": "T5.3",
+   "phase": 5,
+   "title": "Controller clock runs on without a usable output",
+   "finding_ids": [
+    "RUI-073"
+   ],
+   "prerequisites": [],
+   "flags": [],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 30,
+   "touches": [
+    {
+     "file": "plugins/ruinae/src/processor/processor_midi.cpp",
+     "symbols": [
+      "Processor::renderEngineRange"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/tests/unit/processor/slicer_wiring_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Advance the modulation cell clock when nothing renders, so that a pending controller tick arrives and the slicer stops cutting to single samples. The shared slicer stays as it is."
+  },
+  {
+   "task_id": "T5.4",
+   "phase": 5,
+   "title": "PolyBLEP oscillator: triangle shape and treble loss",
+   "finding_ids": [
+    "RUI-077",
+    "RUI-078"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "PRESET-IMPACT",
+    "LITERATURE"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "before",
+   "ruling_question": "The PolyBLEP triangle is 1.4 dB low with slightly curved edges, and saw and square lose 3 dB at 10 kHz and 7 dB at 15 kHz. A correction changes the sound of most patches here and in every plugin that uses the oscillator. (A) Accept both as the character of the oscillator and say so in the header; (B) correct the triangle only; (C) correct both.",
+   "ruling_default": "A: no change of sound.",
+   "estimate_min": 60,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/primitives/polyblep_oscillator.h",
+     "symbols": [
+      "PolyBlepOscillator::process",
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/include/krate/dsp/core/polyblep.h",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/primitives/polyblep_oscillator_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "With A only the header comments change, with the measured numbers. With B or C the new shape is an option that only Ruinae switches on; Gradus and the shared synth classes stay bit-identical, and the factory levels have to be checked again."
+  },
+  {
+   "task_id": "T5.5",
+   "phase": 5,
+   "title": "Wavetable saw: even level over the keyboard",
+   "finding_ids": [
+    "RUI-079"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "PRESET-IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "before",
+   "ruling_question": "The wavetable saw gets louder with pitch, because every mipmap level is normalised to the same peak. Scale all levels alike, which makes high notes of existing patches slightly quieter?",
+   "ruling_default": "Yes for the level; the harmonics missing above 8 to 11 kHz stay as they are, because more tables cost memory in every plugin.",
+   "estimate_min": 60,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/primitives/wavetable_generator.h",
+     "symbols": [
+      "detail::generateLevels"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/primitives/wavetable_oscillator_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Take the scale of level 0 for every level. The function is shared with the FM and Phase Distortion oscillators, so check their level over the keyboard as well. State the missing top octave in the class comment."
+  },
+  {
+   "task_id": "T5.6",
+   "phase": 5,
+   "title": "Flanger treble and the last output tap of the Plate",
+   "finding_ids": [
+    "RUI-081",
+    "RUI-082"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "LITERATURE"
+   ],
+   "model": "sonnet",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 35,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/processors/flanger.h",
+     "symbols": [
+      "Flanger::processStereo"
+     ]
+    },
+    {
+     "file": "dsp/include/krate/dsp/effects/reverb.h",
+     "symbols": [
+      "kLeftTapSigns",
+      "kRightTapSigns"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/processors/flanger_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/effects/reverb_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Read both flanger taps with the cubic interpolation that the Chorus uses. For the Plate set the seventh sign of both channels to -1 as published and check that level, decay and stereo width stay within 0.5 dB and 5 %; if they do not, keep the sign and correct the comment."
+  },
+  {
+   "task_id": "T5.7",
+   "phase": 5,
+   "title": "Rungler Bits and granular Density act at once",
+   "finding_ids": [
+    "RUI-085",
+    "RUI-F213"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT"
+   ],
+   "model": "sonnet",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 35,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/processors/rungler.h",
+     "symbols": [
+      "Rungler::setRunglerBits"
+     ]
+    },
+    {
+     "file": "dsp/include/krate/dsp/processors/grain_scheduler.h",
+     "symbols": [
+      "GrainScheduler::setDensity"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/processors/rungler_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/processors/grain_scheduler_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Both setters leave old state behind: reseed an empty shift register when the bit count changes, and rescale the wait for the next grain when the density changes. Calling either setter with the same value must do nothing."
+  },
+  {
+   "task_id": "T5.8",
+   "phase": 5,
+   "title": "Lockhart wavefolder: fold, or a fitting name",
+   "finding_ids": [
+    "RUI-051"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "PRESET-IMPACT",
+    "LITERATURE"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "before",
+   "ruling_question": "The Lockhart type does not fold; its curve is a one-sided saturator, as the archived spec 057 wrote it down. (A) Keep the sound and describe it correctly in the manual and the header; (B) add the published Lockhart folder as a further type and keep the present one for old patches.",
+   "ruling_default": "A.",
+   "estimate_min": 60,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/primitives/wavefolder.h",
+     "symbols": [
+      "Wavefolder::applyLockhart"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/MANUAL.md",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/primitives/wavefolder_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "With A only comments and the manual change, and applyLockhart stays bit-identical; Membrum and the wavefolder processor share it. With B take the equation from the paper the finding cites and add the type at the end of the list."
+  },
+  {
+   "task_id": "T5.9",
+   "phase": 5,
+   "title": "Filter Resonance for the Formant type",
+   "finding_ids": [
+    "RUI-F306"
+   ],
+   "prerequisites": [
+    "T3.4"
+   ],
+   "flags": [
+    "PRESET-IMPACT",
+    "UI"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "before",
+   "ruling_question": "Filter Resonance does nothing for the Formant type, while the knob shows a Q value. (A) Let it narrow or widen the formants, with the default Q sounding as today, which changes Formant patches with another Q; (B) dim the knob for this type.",
+   "ruling_default": "B: no change of sound.",
+   "estimate_min": 45,
+   "touches": [
+    {
+     "file": "plugins/ruinae/src/controller/controller_view_sync.cpp",
+     "symbols": [
+      "Controller::syncWindow",
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/src/controller/editor_views.h",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/src/engine/ruinae_voice.h",
+     "symbols": [
+      "RuinaeVoice::setFilterResonanceFor"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/resources/editor.uidesc",
+     "symbols": [
+      "Filter_Formant"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/MANUAL.md",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/tests/unit/controller/editor_lifecycle_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "With B dim the knob per window through a ViewSlot and a watcher on the filter type, and leave the voice alone. With A map Q to FormantFilter::setBandwidthScale and touch only the voice and the manual."
+  },
+  {
+   "task_id": "T5.10",
+   "phase": 5,
+   "title": "Tape delay time shows what plays below 20 ms",
+   "finding_ids": [
+    "RUI-F308"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "UI"
+   ],
+   "model": "sonnet",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 30,
+   "touches": [
+    {
+     "file": "plugins/ruinae/src/controller/controller_param_display.cpp",
+     "symbols": [
+      "Controller::getParamStringByValue"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/MANUAL.md",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/tests/unit/controller_display_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Show the clamped 20 ms when the delay type is Tape and the time is free, and name the minimum in the manual. Do not lower kMinDelayMs: Iterum shares the heads. The typed-value path of phase 2 must still round-trip."
+  },
+  {
+   "task_id": "T5.11",
+   "phase": 5,
+   "title": "List parameters: shown entry and played entry agree between steps",
+   "finding_ids": [
+    "RUI-F309"
+   ],
+   "prerequisites": [],
+   "flags": [],
+   "model": "sonnet",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 60,
+   "touches": [
+    {
+     "file": "plugins/ruinae/src/parameters/osc_params.h",
+     "symbols": [
+      "handleOscParamChange"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/src/parameters/distortion_params.h",
+     "symbols": [
+      "handleDistortionParamChange"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/src/parameters/delay_params.h",
+     "symbols": [
+      "handleDelayParamChange"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/src/parameters/reverb_params.h",
+     "symbols": [
+      "handleReverbParamChange"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/src/parameters/mixer_params.h",
+     "symbols": [
+      "handleMixerParamChange"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/src/parameters/filter_params.h",
+     "symbols": [
+      "handleFilterParamChange"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/src/parameters/global_filter_params.h",
+     "symbols": [
+      "handleGlobalFilterParamChange"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/src/parameters/global_params.h",
+     "symbols": [
+      "handleGlobalParamChange"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/src/parameters/harmonizer_params.h",
+     "symbols": [
+      "handleHarmonizerParamChange"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/src/parameters/chaos_mod_params.h",
+     "symbols": [
+      "handleChaosModParamChange"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/src/parameters/lfo_params.h",
+     "symbols": [
+      "handleLFOParamChange"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/src/parameters/mod_matrix_params.h",
+     "symbols": [
+      "handleModMatrixParamChange"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/src/parameters/modulation_effect_params.h",
+     "symbols": [
+      "handleModEffectParamChange"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/src/parameters/mono_mode_params.h",
+     "symbols": [
+      "handleMonoModeParamChange"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/src/parameters/phaser_params.h",
+     "symbols": [
+      "handlePhaserParamChange"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/src/parameters/trance_gate_params.h",
+     "symbols": [
+      "handleTranceGateParamChange"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/src/parameters/voice_lfo_params.h",
+     "symbols": [
+      "handleVoiceLfoParamChange"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/src/parameters/random_params.h",
+     "symbols": [
+      "handleRandomParamChange"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/src/parameters/sample_hold_params.h",
+     "symbols": [
+      "handleSampleHoldParamChange"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/src/parameters/settings_params.h",
+     "symbols": [
+      "handleSettingsParamChange"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/tests/unit/param_denorm_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Use the FromNormalized mapping of the SDK, through one helper, wherever a handler turns a normalized value into a list index. Values on a step keep their entry. Test every registered list parameter at 101 values against the displayed entry; the arp lists shared with Gradus are only reported."
+  }
+ ]
+}

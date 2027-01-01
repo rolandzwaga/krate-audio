@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "RUI-012",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "self_oscillating_filter.h:689-694 multiplies every target frequency by 1.0416, and its own comment says the value was derived for k = 5.0 only, while mapResonanceToFilter (711-727) runs k from 3.6 to 5; the voice reaches it through setCutoffModulated (ruinae_voice.h:1777) and remapResonanceForSelfOsc (1817, 2097-2107), and nothing corrects it later. My own probe of SelfOscillatingFilter at 160 / 440 / 800 Hz, 44.1 and 96 kHz, no input, reads about +68 to +72 cents at Q 16, +54.5 at Q 18, +42.5 at Q 20, +18 at Q 25 and 0 at Q 30; white-noise input at external mix 0.4 leaves it at +53 to +62, +44 to +47 and +18 to +21 cents for Q 18, 20 and 25. The repository probe agrees through the full plugin (audit2_accuracy-B_selfosc_env.csv: +54.2 cents at 440 Hz, resonance 0.60; 0.06 at 1.00), and its key-track rows that read 0 cents do not contradict it. No ruling in specs/ruinae-audit/fix-plan.md covers the pitch, and the R-008 / R-020 / R-091 fix (T1.17) is about keeping the oscillation alive. Medium, not high: it affects one of 13 filter types, below full resonance only, and the user sets the cutoff freely; of the three factory presets that use the type (tools/ruinae_preset_generator.cpp:5320, 6724, 8130) only Self Osc Ping (440 Hz, full key tracking, Q 18) is tuned to a semitone, and it rings a quarter tone sharp. Title nuance: below about Q 15.7 (k = 4) there is no sustained tone, so the error applies to the ringing range Q 16 to 30."
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "RUI-002",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "verifyView wires the callback to setParamNormalized + performEdit (controller_verify_view.cpp:88-92) before it syncs levels, step count, enabled, hits and rotation one by one (100-132); a fresh editor starts at enabled=false, hits=4, rotation=0 (step_pattern_editor.h:1154-1156), so each setter that changes a value runs applyEuclideanPattern, which writes 1.0 to every level-0 step that is a hit in the intermediate pattern and notifies (step_pattern_editor.h:240-270, 1085-1095). syncWindow does the same after a state load, with bulkParamLoad_ already false (controller.cpp:359-363, controller_view_sync.cpp:526-538), when the loaded Euclidean values differ from those shown. Nothing guards it, and the DSP plays only the step levels (processor_params.cpp:697-701), so the gate audibly opens on those rests and the change is saved; no ruling or R id covers it. Replaying the sequence with EuclideanPattern::generate: E(5,8,1) loses 3 of 3 rests, E(5,16,0) 2 of 11, E(5,16,2) 6 of 11, E(4,16,0) and E(8,16,0) none; 218 of 240 hit / rotation settings at 16 steps lose at least one. High rather than critical: it needs Euclidean on plus steps at exactly 0 (Regen, presets such as Alternate, or hand-muted), since steps default to 1.0, and none of the five factory presets with a Euclidean gate (ruinae_preset_generator.cpp:3611, 7505, 7713, 7902, 9451) has a zero step; opening the editor alone is enough only once the Seq tab is built."
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "round": 2,
+  "verdicts": [
+    {
+      "id": "RUI-026",
+      "verdict": "refuted",
+      "severity": "low",
+      "reasoning": "The batching in plugins/ruinae/src/processor/processor.cpp:250-300 does infer a Slide step from adjacent legato NoteOns in one arpEvents_ span, but Ruinae has no Strum control, so the trigger cannot occur. The only non-test callers of setStrumTime / setStrumDirection are in plugins/gradus/src/processor/processor.cpp:1117-1118; the Ruinae source never calls them, and plugins/ruinae/src/plugin_ids.h:1223-1230 and parameters/arpeggiator_params.h:180-183 state that the strum IDs 3388-3390 are not declared, registered, processed, saved or loaded. The core's strumTimeMs_ therefore stays at its 0.0f default (dsp/include/krate/dsp/processors/arpeggiator_core.h:2020) and prepareStrumOffsets returns with every offset 0 (line 1598). All notes of a chord Slide then carry the same humanizedSampleOffset (arpeggiator_core.cpp:1231-1242): they are written at once or deferred with equal samplesRemaining and emitted together in insertion order by emitDueDeferredEvents, so Humanize does not split them either. The proposed failing test sets a Strum Time that Ruinae does not have; at most this is a latent trap if strum is ever added to Ruinae."
+    }
+  ]
+}

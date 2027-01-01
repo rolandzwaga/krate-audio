@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "RUI-020",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "Traced: ruinae_voice.h:162-165 creates and prepares the filter without setPhaseSource (no caller in any plugin's src), so spectral_morph_filter.h:800 keeps PhaseSource::A, processSpectralFrame (:531-540) writes A's phase into every bin at every morph amount, and ruinae_voice.h:586-597 is the path in Spectral Morph mode; ruinae_voice.h:942 and MANUAL.md promise 1.0 = OSC B only. Phase A is the documented default of the library block (specs/_archive_/080-spectral-morph-filter/spec.md:167), but I found no ruling or comment that chooses it for Ruinae. My own simulation (saws, FFT 1024, hop 512, morph 1, A 220 Hz) gives 20.9 % of the energy on B's partials at +7 st, 6.7 % at -24 st, 18.8 % at -12 st and 64 % at +20 cents, with nulls of +1.7 to +3.0 dB, and 100 % with Blend; the in-plugin probe also fails at the B end (audit2_accuracy-results.txt:4442, 4490: residual 0 dB, saw C3 -3.8 dB) while the A end nulls below -118 dB. Limits: unison is exact and a saw B at +12 st nearly so (null -37 dB), and the '17 factory presets' are mostly unison, +12 st or noise-like at positions 0.3 to 0.5, so the damage is mainly in user patches that go to the right of the pad. The missing synthesis window is a minor part: with Blend at morph 0.5 my saws show hop-edge curvature of only 1.3 to 2.2x against 1.1 to 1.6x with sqrt-Hann (I did not re-measure the 41x and 434x sine figures)."
+    }
+  ]
+}

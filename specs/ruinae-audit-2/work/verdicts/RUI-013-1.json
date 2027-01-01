@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "RUI-013",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "phase_distortion_oscillator.h:600 subtracts 1 only once, while the resonant functions (lines 515-587) pass resonanceMult * phi up to 9, so from 1.75 on intPhase is clamped to the last table sample (line 614), which is about 0 in the sine table. Nothing wraps the phase before that: process() wraps only phi, and Ruinae reaches this code directly (selectable_oscillator.h:284-285, oscillator_adapters.h:264-271). My own probe of the class at 100 Hz, 44.1 kHz, distortion 1 gave a maximum of 0.0023 to 0.0029 after that point (ideal 0.78 to 1.0) and a level loss of 3.5 dB (ResSaw), 15.7 dB (ResTri) and 12.7 dB (ResTrap); the finding numbers reproduce. At the distortions the factory presets use (0.4 to 0.7) the level loss is smaller, 0.3 to 5.2 dB, but the waveform error is still 16 to 82 %, and 11 oscillator settings in tools/ruinae_preset_generator.cpp select waveforms 5 to 7. It contradicts FR-011 to FR-014 of specs/_archive2_/024-phase-distortion-oscillator/spec.md (windowed cosine over the whole period), no ruling or comment documents the cut, and the earlier audit does not mention it; three of eight PD waveforms are wrong at every non-zero distortion above about 0.1."
+    }
+  ]
+}

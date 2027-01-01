@@ -1,0 +1,35 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "RUI-027",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "The unswung path of applyHostSync calls stepClock_.syncToPpq with none of syncSwingPair's just-fired or just-due guards (arpeggiator_core.h:1243-1253 against 1262-1297), and a changed step length always re-anchors and re-rounds (musical_step_clock.h:88-101), while processor_params.cpp:1387 feeds a modulated rate scale. My own core probe, 10 min of 1/16 at 120 BPM in 64-sample calls, gave 18 doubled and 17 missing steps at 1 +/- 0.5 and 0.5 Hz, 14 and 15 at 2 Hz, 6 and 7 on a 100 to 160 BPM ramp, and 0 and 0 unmodulated. It needs an Arp Rate route or tempo automation, and R-049's fix did not cover it."
+    },
+    {
+      "id": "RUI-067",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "updateTempoSyncSpeed stores the note rate in Hz and updateAttractor uses it directly as the attractor speed multiplier (chaos_mod_source.h:244-253), and speed 1 is not 1 Hz. My probe at 1/4 and 120 BPM counted 16.08 maxima per second for Lorenz and 4.93 for Rossler (7.58 and 2.40 at speed 1), against a note rate of 2. I saw no spec defining Sync as a bare speed multiplier, and the UI pairs it with a Note Value (specs/_archive2_/053-mod-source-dropdown/spec.md:89)."
+    },
+    {
+      "id": "RUI-063",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "coupling_ only multiplies the external input (chaos_oscillator.h:525), which processBlock sets to 0 when extInput is null (chaos_oscillator.h:436-441), and the adapter calls osc_.processBlock(output, numSamples) (oscillator_adapters.h:433). My probe gave a maximum difference of exactly 0 between Coupling 0 and 1. The DSP spec intends an external input (specs/_archive2_/026-chaos-attractor-oscillator/spec.md:223-226), yet plugins/ruinae/MANUAL.md:158 presents the knob as audible."
+    },
+    {
+      "id": "RUI-045",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "Each band's only gain is its Q (formant_filter.h, bandGain_[i] = q) and FormantData has no amplitude field (filter_tables.h:54-64), although the table names Csound as its source. My settled impulse probe at 48 kHz reproduced the finding's gains exactly (U 19.0/17.6/26.0, I 12.4/25.8/26.1, O 20.1/19.5/26.0 dB at F1/F2/F3), so F3 of U is louder than F1 where the published table puts it far below. The Q gain is commented as intentional, but I found nothing that records dropping the amplitudes; the dB excess depends on the published values, which I did not re-read at the source."
+    },
+    {
+      "id": "RUI-049",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "computeHalfSinePhase returns 1 - (phi - 0.5) * 2, which is 1.0 and not 0.5 at phi = 0.5 (phase_distortion_oscillator.h:474-496), so the output steps by 1 - cos(pi d) there and by 1 - cos(2 pi d) at the wrap; computeResonantSaw's window 1 - phi restarts at every wrap, and neither has a BLEP. A direct evaluation of the formula at f0 = 1046 Hz found HalfSine's strongest line below the fundamental at -27 dBc (d = 0.5) and -31 dBc (d = 1), close to the finding's figures. The spec's claim that non-resonant waveforms have no discontinuities (specs/_archive2_ phase-distortion spec.md:223) is wrong for HalfSine."
+    }
+  ]
+}

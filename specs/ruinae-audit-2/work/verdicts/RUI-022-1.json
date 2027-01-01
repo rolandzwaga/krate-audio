@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "RUI-022",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "processor_params.cpp:575-576 and 584-585 reduce ids 104 / 204 to PhaseMode at a 0.5 threshold, and the only reader of phaseMode_ is SelectableOscillator::setType (selectable_oscillator.h:163), after its same-type early return; RuinaeVoice::noteOn resets filter, distortion, DC blocker and morph of an idle voice (ruinae_voice.h:279-290) but not oscA_ / oscB_, whose only reset is the full voice reset (229-230). So the value never sets a note's start phase: a never-used or hard-stolen voice starts at phase 0 and a reused voice continues from the phase where it stopped rendering. The finding overstates one point: the knob does choose between reset and keep when the oscillator type is switched, which is what the old 041 spec FR-005 describes, but the editor knob (editor.uidesc:3832, 3927), the percent display (osc_params.h:586-591) and MANUAL.md:93 (0-360 degrees, on each note) present a start phase. The probe context is polyphony 1 with repeated notes (audit2_audibility.cpp.txt:613-621) and its results are bit-identical at 0, 0.25, 0.5, 0.75 and 1 for both ids (audit2_audibility-results.txt:301, 336). I found no ruling that makes this intended: R8 / BR-246 in the block-rate audit only fixed when a reused voice stops, and the generator authors phase for repeatable attacks (e.g. ruinae_preset_generator.cpp:2717, 5754, 5907, 6216); the audible loss is attack consistency only, but it is a dead main-page knob on both oscillators."
+    }
+  ]
+}

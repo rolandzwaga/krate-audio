@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "RUI-010",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "Traced and reproduced: at a tick ruinae_voice.h:501-518 takes the drive, gate-depth and spectral offsets with no routerRanSinceNoteOn_ test (only OSC pitch has it, :484), noteOn (:266-397) clears neither them nor the router, and :750 applies the old drive to the new note; T3.17 rules a one-interval lag, not values of another note. My RuinaeVoice probe gives the finding's numbers (0.9997 against 0.0128 RMS in the first cell, Tape, drive 0, amount 1), and 0.826 against 0.0115 for a note that starts mid-cell. Medium, not high: the burst needs Tape Saturator with a strong route; with drive, mix, route amount and attack as in the factory preset Stab Machine (ruinae_preset_generator.cpp:1935-1954) a velocity 0.3 or 0.5 note after a velocity 1.0 note is 8.6 or 6.5 dB too loud for about 3 ms, while the Chaos, Wavefolder and Granular types, at drive 0.3 and amount 0.5, showed no burst (Wavefolder's first cell is 8.5 dB too quiet). The suggested fix is incomplete: noteOn resets the distortion first (:281), and TapeSaturator::reset snaps its 5 ms drive smoother to the previous note's drive (tape_saturator.h:186), so with the drive part of the fix in a scratch copy the first cell still reads 0.405 against 0.0128 (30 dB) and the proposed 3 dB test stays red; the new drive must also be set before that reset or snap."
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "RUI-F301",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "plugins/ruinae/src/controller/controller_param_display.cpp:130-136 only forwards to EditController::getParamValueByString (vsteditcontroller.cpp:101-112), which calls Parameter::fromString, a bare scanFloat into the normalized value (vstparameters.cpp:105-109); the continuous parameters are added through addParameter(title, units, ...) and so are base Parameters (global_params.h:92-124, filter_params.h:214-273, delay_params.h:360), while the formatters print dB, Hz, % and st (global_params.h:137-167, filter_params.h:289-325). So '-6.0 dB' for Master Gain returns -6 and '40%' for Delay Feedback returns 40, which Parameter::setNormalized clamps to 0 (silence) and 1 (feedback 1.2); nothing guards it, and neither the code comment ('for now') nor the earlier audit's fix plan documents it as a decision. The wording overstates slightly: the controller returns the unclamped number, and text whose number lies between 0 and 1 ('0.5 Hz') is taken as a normalized value rather than an end stop. Severity is medium, not high: only a host that offers typed values or round-trips text calls this path, editor.uidesc has no CTextEdit, the wrong value is visible at once and can be undone, and knobs, automation and state are unaffected. Traced by reading the code, not by running it."
+    }
+  ]
+}

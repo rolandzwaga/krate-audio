@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "RUI-021",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "one_pole_allpass.h:144 runs y = a*x + x1 - a*y1, whose -90 degree point is at f only for a = (t-1)/(t+1), but coeffFromFrequency (line 227) returns (1-t)/(1+t); Phaser::processStereo passes that value unchanged to every stage (phaser.h:588 and 612, mono 503), and ruinae_effects_chain.h:1566 calls processStereo with no correction in between. My own impulse-response probe of the real Phaser header (48 kHz, depth 0, feedback 0, mix 1) put the 2-stage notch at 23695 / 22995 / 20995 / 13995 Hz for centres 300 / 1000 / 3000 / 10000 Hz and read +6.02 dB at a 1 kHz centre, which matches the audit probe (audit2_accuracy-results.txt:3629-3640). At the default 1 kHz centre the response is flat within about 0.2 dB up to 10 kHz with 4 stages, so the default and the factory presets get mostly a level boost instead of a sweep. Two limits: with 12 stages the lowest notch at a 1 kHz centre is 16.9 kHz (not strictly outside the audible band), and centres near 10 kHz do give audible notches (7.6 kHz with 4 stages, 2.6 kHz with 12). Neither the rulings table nor the earlier audit mentions it, and the existing sweep test (phaser_test.cpp:1554) searches only to 18 kHz and falls back to its first bin."
+    }
+  ]
+}

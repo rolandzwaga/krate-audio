@@ -1,0 +1,98 @@
+{
+  "findings": [
+    {
+      "title": "Trance Gate runs out of step between voices when the first sounding voice itself is retriggered or stolen",
+      "severity": "medium",
+      "file": "plugins/ruinae/src/engine/ruinae_engine.h",
+      "line": "1754-1787",
+      "problem": "dispatchPolyNoteOn picks the gate sync source before allocation as the lowest-index active voice. When the allocator then gives the new note that same voice (same-note retrigger, or a steal of it), the source equals the target and the sync is skipped, although other voices still sound. voice.noteOn() has reset that voice's gate to step 0. finishHardSteal has the same test for a Hard steal. The next note then syncs to the restarted voice, so it joins the wrong phase too.",
+      "consequence": "With the gate at a free rate, or tempo-synced while the transport is stopped, repeating the lowest-slot note of a held chord, or stealing its voice with a full pool, splits the chord into two gate patterns with a constant offset. With Tempo Sync on and the transport running, the host position realigns the voices.",
+      "evidence": "Code: `if (voices_[i].isActive()) { syncSourceVoice = static_cast<int>(i); break; }` and `if (syncSourceVoice >= 0 && std::cmp_not_equal(syncSourceVoice, event.voiceIndex))`. Harness at 48 kHz, 8 Hz, 16 steps, 3-note chord at step 3 with 4000 samples to the next step: after noteOff(60) / noteOn(60) voice 0 is at step 0 with 5744 samples left, voices 1 and 2 at step 3 with 3680 left. Retriggering 64 next moves voice 1 to step 0 as well, voice 2 stays at step 3. A Hard and a Soft steal of voice 0 with polyphony 3 give the same split.",
+      "suggested_fix": "plugins/ruinae/src/engine/ruinae_engine.h, dispatchPolyNoteOn: choose the source per NoteOn event, as the first active voice whose index is not event.voiceIndex and that is not itself in a Hard-steal fade; store that index in steal.syncSource for a queued note. If only the target voice sounds, leave the gate restarted as today.",
+      "failing_test": "TEST_CASE(\"RuinaeEngine: a retriggered or stolen first voice keeps the chord's trance gate phase\", \"[ruinae-engine][trance-gate]\") in plugins/ruinae/tests/unit/ruinae_engine_test.cpp: gate on, tempoSync false, 8 Hz, 16 steps; hold 60, 64, 67 for 20000 samples; noteOff(60), render 64, noteOn(60), render 256; REQUIRE getVoice(0).getTranceGateCurrentStep() == getVoice(1).getTranceGateCurrentStep(). Sections: Hard and Soft steal of voice 0 with polyphony 3."
+    },
+    {
+      "title": "MPE: the expression sent with a note-on is lost when the note steals a voice in Hard mode (the default)",
+      "severity": "medium",
+      "file": "plugins/ruinae/src/engine/ruinae_engine.h",
+      "line": "1825-1846",
+      "problem": "During the 2 ms Hard-steal fade the queued note's noteId is already stamped on the fading voice, so setNoteExpression applies the new note's tuning, volume and brightness to the victim. finishHardSteal then calls voices_[i].reset() and noteOn(), both of which set the expression back to neutral, and restores only the noteId and the key.",
+      "consequence": "With a full pool, a note whose tuning, volume or brightness expression arrives with its note-on (or up to 2 ms later) plays untuned, at neutral volume and brightness, until the host sends another value. The fading victim also takes the new note's tuning for the 2 ms.",
+      "evidence": "Code: `voices_[i].reset(); voices_[i].noteOn(noteProcessor_.getFrequency(note), steal.velocity); voices_[i].setNoteId(noteId); voices_[i].setMidiNote(midiNote);`. Harness, polyphony 1, noteOn(64, 100, id 2) over a held note, then tuning +12 st, volume value 0.1 and brightness 0.9 for id 2, render 4800 samples: Hard gives tuning 0.0, volume 1.0, brightness 0.5; Soft gives 12.0, 0.4, 0.9.",
+      "suggested_fix": "plugins/ruinae/src/engine/ruinae_engine.h: add expression tuning, volume and brightness (neutral defaults 0, 1, 0.5) to HardStealFade. In setNoteExpression, when hardSteals_[i].remaining > 0 for the voice that holds the noteId, store the value there and leave the fading voice alone (look the voice up by noteId without requiring isActive() in that case). In the NoteOn branch of dispatchPolyNoteOn that queues a note, set the three fields to neutral. In finishHardSteal apply them with setExpressionTuning / Volume / Brightness after noteOn().",
+      "failing_test": "TEST_CASE(\"MPE: expression sent with a note-on survives a Hard steal\", \"[integration][mpe][noteid]\") in plugins/ruinae/tests/integration/mpe_test.cpp: polyphony 1, Hard; noteOn(60, id 1), render, noteOn(60 + 4, id 2) with tuning +12 st at the same sample, render 200 ms; REQUIRE the measured pitch is that of note 76 within 1 %, as with Soft."
+    },
+    {
+      "title": "A smoothed voice route starts each note from the value of the last note that voice played",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/systems/voice_mod_router.h",
+      "line": "96-99",
+      "problem": "The per-route smoother state is cleared only by prepare() and RuinaeVoice::reset(). RuinaeVoice::noteOn() resets the filter, distortion, levels and LFO of an idle voice, but never calls resetSmoothing(). A note on a reused voice therefore glides from the previous note's Velocity, Key Track or envelope contribution. On a fresh voice the same route glides from 0. This is separate from RUI-010 (held offsets of the first cell): it lasts for the whole smoothing time and is there with that fixed.",
+      "consequence": "With Smooth above 0 on a per-voice Velocity or Key Track route, equal notes sound different depending on what the allocated voice played before, for up to about 100 ms after the attack. No factory preset sets Smooth on a voice route, so this affects user patches.",
+      "evidence": "Code in the router: `state = detail::flushDenormal(contribution + coefficients_[i] * (state - contribution));`; the only caller of resetSmoothing() is RuinaeVoice::reset() (ruinae_voice.h:246). Harness, Velocity -> Osc A Pitch, amount 1, Smooth 100 ms, one voice, each note after 500 ms of silence: velocity 1 on a fresh voice gives +0.01 st after 128 samples; velocity 1 after a velocity 127 note gives +22.6 st after 128 samples, +19.3 st after 10 ms and +2.8 st after 100 ms (target +0.19 st).",
+      "suggested_fix": "dsp/include/krate/dsp/systems/voice_mod_router.h: add a flag set by a new snapSmoothingOnNextCompute(), which makes the next computeOffsets() set state = contribution for every active route. plugins/ruinae/src/engine/ruinae_voice.h, noteOn(): call it inside the `if (!isActive())` block, where the level smoothers also snap. A sounding voice keeps its state.",
+      "failing_test": "TEST_CASE(\"RuinaeVoice: a smoothed voice route does not carry the previous note's value\", \"[ruinae-voice][modmatrix]\") in plugins/ruinae/tests/unit/ruinae_voice_test.cpp: Velocity -> OscAPitch, amount 1, smoothMs 100; play velocity 1.0, release until !isActive(), then noteOn with velocity 1/127 and render 128 samples; REQUIRE the OSC A pitch offset is within 0.5 st of its steady value."
+    },
+    {
+      "title": "Changing Polyphony while notes sound moves every voice's pan in one sample and clicks",
+      "severity": "medium",
+      "file": "plugins/ruinae/src/engine/ruinae_engine.h",
+      "line": "2114-2134",
+      "problem": "setPolyphony calls recalculatePanPositions, which writes new normalized positions for all voices at once: the held ones spread over the new count, and the released excess voices jump to the centre. Only the spread amount is smoothed; the position itself is not. The R-033 test for a click-free reduction runs at Spread 0, where every voice is in the centre.",
+      "consequence": "With Stereo Spread above 0, turning or automating Polyphony during a chord or a tail gives a click and throws the sounding voices to other places in the image.",
+      "evidence": "Code: `voiceNormalizedPositions_[i] = normalizedPos; voicePanPositions_[i] = 0.5f + (normalizedPos - 0.5f) * stereoSpread_;`. Harness, PolyBLEP oscillator, filter 300 Hz, Spread 100 %, one held note in slot 1, Polyphony 8 to 2: largest sample step in the left channel 0.0103 before and 0.5726 at the change (ratio 55.6), and the left channel goes from peak 0.60 to 0. At Spread 0 the ratio is 1.0.",
+      "suggested_fix": "plugins/ruinae/src/engine/ruinae_engine.h: on a polyphony change keep the pan position of every voice that still renders and give the new position to a voice when its next note starts (in dispatchPolyNoteOn for an idle voice and in finishHardSteal). Keep the full recalculation for setStereoSpread, using each voice's own normalized position, and for voices that do not render.",
+      "failing_test": "TEST_CASE(\"RuinaeEngine: a polyphony change does not move sounding voices\", \"[ruinae-engine][poly]\") in plugins/ruinae/tests/unit/ruinae_engine_test.cpp: Spread 1, polyphony 8, one held note in slot 1, setPolyphony(2); REQUIRE the largest sample-to-sample step in the 128 samples after the change is at most 1.5 times the largest step before it, in both channels."
+    },
+    {
+      "title": "After a Poly slide the allocator keeps the old note's age and velocity, so Oldest and Lowest Velocity steal the newest note",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/systems/voice_allocator.h",
+      "line": "415-419",
+      "problem": "setVoiceNote changes only the slot's note. dispatchPolyLegatoNoteOn updates the engine's own noteOnTimestamps_, but the allocator's timestamp and velocity, which findVictimOldest and findVictimLowestVelocity compare, stay those of the note the voice first started with.",
+      "consequence": "With arp Slide steps and a full pool (long releases, low polyphony), the voice that has just slid counts as the oldest or the softest one: its note or tail is cut although older or softer voices are there.",
+      "evidence": "Code: setVoiceNote only does `voices_[voiceIndex].note.store(static_cast<int8_t>(note), ...)`. Harness, polyphony 3, Oldest, release 2 s: 60 held, 40 and 43 played and released, then 60 slides to 72 and 72 is released last. The next note takes the slot of 72 (slots 72 40 43 become 50 40 43) instead of 40, the oldest. Slid with velocity 127 from a note of velocity 10, the allocator slot still holds velocity 10.",
+      "suggested_fix": "dsp/include/krate/dsp/systems/voice_allocator.h: add a method that retargets an active slot (note, velocity, timestamp = ++timestamp_, frequency) and call it from dispatchPolyLegatoNoteOn in plugins/ruinae/src/engine/ruinae_engine.h instead of setVoiceNote. Should the slid voice keep its first velocity in the sound, pass the sounding velocity instead of the new one. Leave setVoiceNote unchanged for other callers.",
+      "failing_test": "TEST_CASE(\"RuinaeEngine: a slid voice counts as the newest for Oldest stealing\", \"[ruinae-engine][legato][steal]\") in plugins/ruinae/tests/unit/ruinae_engine_test.cpp: the sequence above with polyphony 3; REQUIRE after noteOn(50) that voice 0 is still in its release and voice 1 was taken."
+    },
+    {
+      "title": "An allocator slot stays Releasing when its voice ends outside the normal render path",
+      "severity": "low",
+      "file": "plugins/ruinae/src/engine/ruinae_engine.h",
+      "line": "2435-2439",
+      "problem": "voiceFinished is sent only if the voice needed rendering at the start of the piece, so it is missed when setMixMode clears a draining voice's pending gain between pieces, or when a queued note starts and ends in the piece that finishes a Hard-steal fade whose victim had already ended.",
+      "consequence": "The slot counts as sounding until it is used again, so getActiveVoiceCount never reaches 0 and the output silence flags are never set.",
+      "evidence": "Harness: switching Spectral Morph to Crossfade 1300 to 2400 samples after a note-off leaks the slot in 23 of 23 trials; a 1 ms note over a tail that ends inside the fade leaks it in 1 of 163 timings. Random note runs (144 runs, polyphony 1, 2, 4, 16) leaked none and left no hanging voice.",
+      "suggested_fix": "ruinae_engine.h, processBlockPoly: drop the wasActive condition and call voiceFinished for every slot whose voice does not need rendering and has no fade; the allocator already ignores slots that are not Releasing.",
+      "failing_test": ""
+    },
+    {
+      "title": "A slide to a note whose old tail still sounds leaves two slots with that note, and the next note-on retriggers the tail",
+      "severity": "low",
+      "file": "dsp/include/krate/dsp/systems/voice_allocator.h",
+      "line": "238-243",
+      "problem": "findVoicePlayingNote returns the first slot with the note, Releasing or Active, so the released tail is gated again beside the held voice.",
+      "consequence": "If the same note comes again before the slid one is released, it sounds on two voices at once; one note-off ends both, so nothing hangs.",
+      "evidence": "Harness: 64 released with a 3 s release, 60 slides to 64, then noteOn(64): 2 gated voices on 64 instead of 1.",
+      "suggested_fix": "voice_allocator.h, findVoicePlayingNote: prefer an Active slot with the note over a Releasing one.",
+      "failing_test": ""
+    }
+  ],
+  "covered": [
+    "dsp/include/krate/dsp/systems/voice_allocator.h",
+    "dsp/include/krate/dsp/systems/voice_mod_router.h",
+    "dsp/include/krate/dsp/processors/note_processor.h",
+    "plugins/ruinae/src/engine/ruinae_engine.h",
+    "plugins/ruinae/src/engine/ruinae_voice.h",
+    "plugins/ruinae/src/processor/processor_midi.cpp",
+    "plugins/ruinae/src/parameters/settings_params.h",
+    "dsp/include/krate/dsp/primitives/adsr_envelope.h"
+  ],
+  "not_checked": [
+    "All numbers come from a harness around RuinaeEngine (48 kHz, default sound unless stated); the processor and the plugin in a host were not run.",
+    "Unison paths of VoiceAllocator: read, but Ruinae never sets a unison count, so they were not exercised.",
+    "Poly / Mono switches during a fade or a tail: read only, not part of the random note runs.",
+    "note_processor.h at its extremes (bend range 24, tuning 400 and 480 Hz): read only; oscillator behaviour above Nyquist for the highest notes was not measured.",
+    "Whether clearing or retargeting a smoothed voice route while a note sounds gives an audible step: read (the smoother restarts from 0), not measured."
+  ]
+}

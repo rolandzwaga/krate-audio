@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "RUI-001",
+      "verdict": "confirmed",
+      "severity": "critical",
+      "reasoning": "arpeggiator_core.h:363-371 stores the quantized pitch in heldNotes_, but noteOff removes the raw pitch (line 398), and HeldNoteBuffer::noteOff returns silently when the pitch is not found, so the buffer never empties and needsDisableNoteOff_ is not set. Ruinae passes the raw key on both paths (processor_midi.cpp:214 and 236); its arpCoreKeysOpen_ ledger only gates the call and does not map pitches, and physicalKeysHeld_ is read only for Latch Hold (line 408), so nothing else clears the note. My own probe of the core (C Major, 1/16 at 120 BPM, latch Off) gave 33 NoteOns in the 4 s after releasing key 61 with Quantize on, against 0 for key 60 and 0 for key 61 with Quantize off. The option is off by default, but five factory presets turn it on with a non-Chromatic scale and leave latch at its default Off (tools/ruinae_preset_generator.cpp:1653, 1721, 1814, 1895, 1972), so one out-of-scale key in those presets hangs the arp. No ruling or comment documents this as intended, and the existing quantize-input tests found (arpeggiator_core_scalechord_test.cpp:247-310) check only the note-on."
+    }
+  ]
+}

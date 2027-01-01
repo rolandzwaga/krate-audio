@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "RUI-019",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "dsp/include/krate/dsp/effects/spectral_delay.h:1347-1356 stores one input frame, and :1509-1533 re-emits its magnitude and phase every hop; the only phase motion is the common drift of 0.01 rad per frame times 1 to 1.5 (:1370, :1519, :1675), so no bin advances by its frequency times the hop and the output is nearly periodic in one hop. The path is live: processor_params.cpp:952 to ruinae_effects_chain.h:695-696 to setFreezeEnabled, with no other handling of the frozen phase. I reproduced it with my own probe (44.1 kHz, feedback, spread, diffusion and width 0, freeze after 1 s): before the freeze 100 % of the energy is at the input sine, after it 0 to 2.2 % within 3.5 Hz at all four FFT sizes; at FFT 1024 220 Hz becomes 258.5 Hz, 440 becomes 431.0 and 1000 becomes 1034 Hz. I found no ruling in specs/ruinae-audit/fix-plan.md and no comment that accepts the retuning; the comments only describe the slow drift against static resonance. Freeze is off by default and no factory preset in tools/ruinae_preset_generator.cpp turns it on, but every pitched use of the switch is audibly out of tune, by 37 cents to several semitones at the default size."
+    }
+  ]
+}

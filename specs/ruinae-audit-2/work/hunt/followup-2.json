@@ -1,0 +1,176 @@
+{
+  "findings": [
+    {
+      "title": "Granular delay drops whole notes when Pitch is not 0 or Freeze is on: overlapping grains start on a fixed clock and cancel each other",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/systems/granular_engine.h",
+      "line": "296-303",
+      "problem": "With Jitter 0 and Position Spray 0 (the defaults) every grain starts exactly 1/Density after the last one, at the same delay. For a grain whose playback rate differs from the write advance (Pitch not 0, or any frozen grain), consecutive grains then play the same partial with a fixed phase offset of f * (rate - writeAdvance) / Density cycles. Where that is near half a cycle, or any value that sums to zero over the overlap, the grains cancel. The gain 1 / max(1, envelopeSum) assumes that grains add in phase, so nothing makes up for it.",
+      "consequence": "As soon as Grain Size * Density is above about 2, the echo level depends on which note is played: at 200 ms and 20 g/s with Pitch +12 one semitone comes back at -0.1 dB and another at -71 dB. Chords lose notes, and each partial of a rich sound is hit differently. Freeze at Pitch 0 does the same. Raising Density or Grain Size, the normal way to smooth a granular delay, makes it worse. The factory preset Origami Cloud (Pitch +12, 120 ms, 20 g/s, no spray, no jitter) is affected by up to 6 dB.",
+      "evidence": "Code: 'effectivePositionMs += positionSpray_ * positionMs * rng_.nextUnipolar();' runs only if positionSpray_ > 0, and the scheduler adds 'interonsetSamples_' unchanged at jitter 0. Measured on GranularDelay alone, 44.1 kHz, delay 500 ms, feedback 0, 100 % wet, sine notes A3 to G#4, wet level against input in dB. Size 200 ms, density 20, pitch +12: -0.1 -12.6 -12.7 -0.7 -1.9 -10.2 -24.6 -35.0 -28.3 -71.5 -18.2 -5.3. Pitch -12: -82.3 to -0.6. Pitch +7: -35.1 to -0.9. Pitch +1: -12.6 to -0.2. Pitch 0 frozen: the same numbers as pitch +12. Size 500: down to -89.5. Size 120: -0.1 to -5.8. With about 20 ms of random start position (Position Spray 0.04 at 500 ms) the spread is only -3.3 to -4.8 dB for pitch +1, +12 and frozen; with Jitter 100 % it is -3.5 to -5.0 dB.",
+      "suggested_fix": "granular_engine.h, GranularEngine::triggerNewGrain: after effectivePitch is quantized and 'reverse' is drawn, decide whether the grain is coherent: effectivePitch == 0 && !reverse && !frozen_ && positionSpray_ == 0. If it is not coherent, add a random start offset of 0 to 20 ms (20.0f * rng_.nextUnipolar(), further into the past only) to effectivePositionMs before the conversion to samples. Leave coherent grains untouched, so Pitch 0 stays at unity with an exact echo time. The remaining even loss of about 4 dB is the normalisation, see the finding about the level falling with Density; change both together. granular_filter.h has its own copy of this engine, and Iterum uses GranularEngine too: run both suites.",
+      "failing_test": "TEST_CASE(\"GranularDelay: a pitched or frozen note keeps its level on every semitone\", \"[effects][granular-delay]\") in dsp/tests/unit/effects/granular_delay_test.cpp: 44.1 kHz, delay 500 ms, size 200 ms, density 20, feedback 0, wet 1, jitter 0, spray 0. For pitch +12, -12, +7, +1, and pitch 0 with Freeze set at 3 s, play sines at the 12 semitones from 220 Hz for 8 s and take the wet RMS over seconds 4 to 8. REQUIRE that the spread between the loudest and the quietest semitone is below 4 dB (today 12 to 80 dB). Also REQUIRE that pitch 0 without Freeze stays within 0.2 dB of the input.",
+      "sources": []
+    },
+    {
+      "title": "Granular delay with Pitch and Feedback above 100 % ends in constant DC near full scale: its feedback loop has no DC blocker",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/effects/granular_delay.h",
+      "line": "241-260",
+      "problem": "Each pass through the loop shifts every partial in pitch, so the energy moves out of the audible range or decorrelates, but DC stays DC, and overlapping grains add it in phase at unity gain. With loop gain above 1 the DC part therefore wins and grows until the two tanh stages hold it. The other feedback path of this code base, FeedbackNetwork, runs a 10 Hz DC blocker in the loop (feedback_network.h:131-132, 239); GranularDelay has none.",
+      "consequence": "The intended self-oscillation turns into an inaudible constant offset: the wet signal goes silent, while up to 0.94 of DC times the mix goes on to the reverb and the limiter and takes the headroom from every later note, until Feedback is turned down.",
+      "evidence": "Code: 'feedbackL_ = limitedWetL;' then 'std::tanh(feedbackL_ * feedback * 0.5f) * 2.0f' is added to the input, with no high-pass between them. Measured, delay 250 ms, size 100 ms, density 20, one 3 s sine note of 261.6 Hz without any DC, mean / RMS over 1 s. Pitch -12, feedback 1.2: 0.251 / 0.285 at 5 s, 0.924 / 0.924 at 10 s, 0.944 / 0.944 from 20 s on. Pitch +7, feedback 1.2: 0.756 / 0.758 at 10 s, 0.944 / 0.944 at 20 s. Pitch -12, feedback 1.05: 0.416 / 0.418 at 30 s, 0.526 / 0.526 at 60 s. At pitch +12 and at pitch 0 it stays AC.",
+      "suggested_fix": "granular_delay.h: add two DCBlocker members (krate/dsp/primitives/dc_blocker.h), prepare them at 10 Hz in prepare(), reset them in startIncrementalReset(), and store the blocked signal for the loop only: feedbackL_ = dcBlockerL_.process(limitedWetL), and the same for R. The audible wet output of the first echo stays unchanged.",
+      "failing_test": "TEST_CASE(\"GranularDelay: pitched self-oscillation does not turn into DC\", \"[effects][granular-delay]\") in dsp/tests/unit/effects/granular_delay_test.cpp: delay 250 ms, size 100 ms, density 20, feedback 1.2, pitch -12 and +7, 3 s of a 261.6 Hz sine at 0.5, then silence to 21 s. REQUIRE |mean| over the last second < 0.02 (today 0.944).",
+      "sources": []
+    },
+    {
+      "title": "A granular delay that is loaded, reset or switched to while Freeze is on stays silent: it freezes an empty buffer",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/systems/granular_engine.h",
+      "line": "103",
+      "problem": "startIncrementalReset() clears the line and then snaps the freeze crossfade to 1 when frozen_ is set. From then on process() never writes, so there is nothing to play until the user turns Freeze off. If Freeze is set just after the reset, only the 50 ms fade is recorded, which is before the first note.",
+      "consequence": "The factory preset Vowel Ghost, whose comment calls the frozen granular cloud 'this patch's spatial identity', never plays any delay and only loses 30 % of its dry signal to the mix. Every project or preset saved with Freeze on opens that way, and so does a switch from Granular to another delay type and back, or a host that deactivates and reactivates the plugin.",
+      "evidence": "Code: 'freezeCrossfade_.snapTo(frozen_ ? 1.0f : 0.0f);' and 'const bool writes = (freezeAmount < 1.0f) || !frozen_;'. Preset: 's.delay.granularFreeze = 1;  // frozen grain cloud' (tools/ruinae_preset_generator.cpp:6633). Measured on RuinaeEffectsChain with that preset's delay values, mix 100 %, a 220 Hz sine at 0.5 for 10 s: wet RMS 0.000000 with Freeze on, whether it is set before or after the reset, and 0.251 with Freeze off. GranularDelay alone: 0.267 frozen with content, 0.000000 after reset() while frozen.",
+      "suggested_fix": "granular_engine.h: add a state 'freeze armed'. In startIncrementalReset(), if frozen_ is set, snap the crossfade to 0 and arm it. setFreeze(true) on a line that has recorded nothing audible since its reset also arms instead of fading. While armed, process() keeps writing; at the first input sample above about -80 dBFS it starts a count of positionMs_ + grainSizeMs_ * max(1, playback rate) in samples, limited to the line length, and then starts the normal 50 ms freeze crossfade. setFreeze(false) clears the state. Freeze on a line with content stays as it is. The preset then plays what its comment says.",
+      "failing_test": "TEST_CASE(\"RuinaeEffectsChain: Granular delay loaded with Freeze on captures the first notes\", \"[ruinae-fx][delay][granular]\") in plugins/ruinae/tests/unit/ruinae_effects_chain_test.cpp: prepare at 44.1 kHz, reset, setDelayTypeDirect(Granular), enable the delay, time 500 ms, mix 1, size 140, density 14, setDelayGranularFreeze(true); feed 2 s of a 220 Hz sine, then silence. REQUIRE wet RMS over seconds 3 to 5 > 0.05 (today 0.0).",
+      "sources": []
+    },
+    {
+      "title": "Granular delay echoes are off the set or synced time for pitched and reversed grains, by up to the grain size and more",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/processors/grain_processor.h",
+      "line": "93-105",
+      "problem": "The set delay is used as the read position at the start of the grain, and nothing accounts for how far the read point moves while the grain plays. The loudest part of the grain, its centre, is therefore late by half the grain size times (1 + rate) for a reverse grain and early by half the grain size times (rate - 1) for a pitched-up one. The floor for pitched-up forward grains then overrides the Delay Time completely.",
+      "consequence": "Synced echoes land off the beat: at 1/8 and 120 BPM with 100 ms grains, 100 % Reverse is a further 100 ms late and Pitch +12 is 50 ms early. At Pitch +24 with 500 ms grains the echo sits at 750 ms for any Delay Time below 1.5 s, so the Delay Time knob does nothing.",
+      "evidence": "Code: 'grain.readPosition = params.positionSamples;' and 'std::max<double>(grain.readPosition, grainSizeSamples * (grain.playbackRate - writeAdvance))'. Measured energy centroid of a 5 ms noise burst, mean of 24 burst phases, set delay 250 ms, density 20. Size 100: pitch 0 252 ms, pitch +12 202, pitch +24 152, pitch 0 reverse 352, pitch +12 reverse 403. Size 500: pitch -12 377, pitch 0 reverse 752, pitch +12 reverse 1002, pitch +24 753. Set 500 ms, size 500: pitch 0 502, pitch +12 252, pitch +24 753.",
+      "suggested_fix": "grain_processor.h, initializeGrain: centre the grain on the set delay. Start at positionSamples + 0.5 * grainSizeSamples * (signedRate - writeAdvance), where signedRate is negative for reverse; then apply the existing floor for forward grains (start >= grainSizeSamples * (rate - writeAdvance)) and a floor of 0 for reverse grains. Forward pitch 0 is unchanged. This moves the echoes of the presets with pitched or reversed grains, so it needs the user's ruling and a listening check; Iterum uses the same class.",
+      "failing_test": "TEST_CASE(\"GranularDelay: pitched and reversed echoes are centred on the set delay\", \"[effects][granular-delay][timing]\") in dsp/tests/unit/effects/granular_delay_test.cpp: 5 ms noise burst, 24 burst phases, size 100 ms, density 20, set delay 500 ms, pitch -12 / 0 / +12 with reverse 0 and 1. REQUIRE the energy centroid within 10 ms of 502 ms (today 452 for +12 and 602 for reverse at pitch 0).",
+      "sources": []
+    },
+    {
+      "title": "Granular Pitch stops working on long delays: grains that reach past the 5 s line play at the original pitch, or hold one sample when frozen",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/processors/grain_processor.h",
+      "line": "143-145",
+      "problem": "Position Spray can set a start position of up to twice the delay time, and a grain pitched down or reversed moves further back as it plays, but the line is prepared for 5 s and nothing limits the start position to it. Past the end, readLinear clamps the delay to a constant: while recording, that is playback at rate 1, so the grain sounds at the original pitch; while frozen, it holds one sample.",
+      "consequence": "With a 3 to 5 s delay (a slow synced note) and Position Spray, many of the grains ignore Pitch, and at 5 s Pitch -12 has no effect at all. Frozen reverse grains near the end turn into thumps with a large DC part.",
+      "evidence": "Code: 'const auto delaySamples = static_cast<float>(std::max(0.0, grain.readPosition));' has no upper bound; delay_line.h readLinear clamps to maxDelaySamples_; 'effectivePositionMs += positionSpray_ * positionMs * rng_.nextUnipolar()' (granular_engine.h:302). Measured, 440 Hz sine at 0.5, size 200, density 20, level at the unshifted 440 Hz, which should be empty: delay 2000, spray 100 %, pitch +12: -181 dB. Delay 3000, spray 100 %: -15.8 dB. Delay 4000, spray 100 %: -8.6 dB, against -38.4 dB at the shifted 880 Hz. Delay 5000, no spray, pitch -12: -6.2 dB at 440 Hz and -184 dB at 220 Hz. Frozen, delay 4800, size 500, reverse: mean of the output -0.16 to -0.22.",
+      "suggested_fix": "granular_engine.h and grain_processor.h: pass the line length (delayL_.maxDelaySamples()) in GrainParams and, in initializeGrain, limit the start position to lineLength - max(0, grainSizeSamples * (writeAdvance - signedRate)), so that no grain leaves the line while it plays. Apply this after the floor for forward grains. Alternatively prepare the line longer than the 5 s setting, at the cost of memory.",
+      "failing_test": "TEST_CASE(\"GranularDelay: grains keep their pitch at the longest delay\", \"[effects][granular-delay]\") in dsp/tests/unit/effects/granular_delay_test.cpp: prepare(44100, 5), 440 Hz sine, size 200, density 20, jitter 1; (delay 5000, spray 0, pitch -12) and (delay 4000, spray 1, pitch +12). REQUIRE the level at 440 Hz over seconds 11 to 20 below -50 dB (today -6.2 and -8.6 dB).",
+      "sources": []
+    },
+    {
+      "title": "Changing the granular Envelope clicks: the shared table is rewritten under the grains that are playing",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/processors/grain_processor.h",
+      "line": "65-69",
+      "problem": "setEnvelopeType regenerates the one envelope table that all sounding grains read, so every active grain jumps to the new curve's value at its current phase within one sample. The engine's comment says 'Set envelope type for new grains', and GrainParams::envelopeType is never read.",
+      "consequence": "Each change of the Envelope menu, by hand or by automation, makes a loud click in the delay, which the feedback then repeats.",
+      "evidence": "Code: 'if (type != currentEnvelopeType_) { regenerateEnvelope(type); }'. Measured, 110 Hz sine at 0.5, size 200, density 10, worst of 40 switch moments: one-sample step 0.413 for Hann to Trapezoid, Linear or Exponential, 0.176 to Sine, 0.146 to Blackman, 0.227 back to Hann. The largest second difference is 0.433 against 0.0001 in the steady signal.",
+      "suggested_fix": "grain_processor.h: generate the six tables once in prepare() and keep them; add a uint8_t envelopeType to Grain (grain_pool.h), set it in initializeGrain from params.envelopeType, and have processGrain and envelopeValue look up the table of the grain's own type. setEnvelopeType then only stores the type for new grains. Check that granular_filter.h, which has its own table, still builds.",
+      "failing_test": "TEST_CASE(\"GranularDelay: changing the envelope does not click\", \"[effects][granular-delay][click]\") in dsp/tests/unit/effects/granular_delay_test.cpp: 110 Hz sine at 0.5, size 200, density 10, switch Hann to each other type and back at 40 moments 223 samples apart. REQUIRE the largest sample-to-sample step in the 5 ms after the switch < 0.02 (today up to 0.413).",
+      "sources": []
+    },
+    {
+      "title": "Granular delay gets quieter as Density or Grain Size rises once Position or Pitch Spray is on",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/systems/granular_engine.h",
+      "line": "250-257",
+      "problem": "The gain 1 / max(1, envelopeSum) is right only for grains that play the same audio in phase. Sprayed, pitched or reversed grains are uncorrelated and add in power, so dividing by the sum of the envelopes loses 10 * log10(overlap) dB or more.",
+      "consequence": "Density and Grain Size act as a volume control: a dense sprayed cloud, the usual reason to choose this delay, is up to 17 dB quieter than the plain echo. The loss applies on every feedback pass as well, so Feedback at 100 % dies away.",
+      "evidence": "Code: 'const float targetGain = 1.0f / std::max(1.0f, envelopeSum);'. Measured wet level of white noise against the input. Position Spray 100 %, size 500: -4.1 dB at 5 g/s, -7.0 at 10, -10.0 at 20, -13.9 at 50, -16.9 at 100. Size 100: -3.1 at 20 g/s and -9.9 at 100. Pitch Spray 30 %: the same within 0.2 dB. Without spray: 0.0 dB at every density with an overlap of 1 or more.",
+      "suggested_fix": "granular_engine.h, process(): mark each grain coherent or not when it is triggered (coherent = pitch 0, forward, not frozen, no spray) and add up C = sum of envelope * amplitude over the coherent grains and P = sum of (envelope * amplitude)^2 over the others. Use targetGain = 1 / max(1, sqrt(C * C + P)). Plain echoes keep unity, sprayed clouds keep their power, and the level lost to Texture (-4.3 dB at 100 %) comes back once the overlap is above 1. It changes the level of the presets with spray, so the master gains of those presets need a check. Do it together with the finding about cancelling grains.",
+      "failing_test": "TEST_CASE(\"GranularDelay: sprayed grains keep their level at every density\", \"[effects][granular-delay][level]\") in dsp/tests/unit/effects/granular_delay_test.cpp: white noise, delay 500 ms, size 500 ms, Position Spray 1, density 10, 20, 50 and 100. REQUIRE the wet RMS within 2 dB of the input at each density (today -7.0 to -16.9 dB).",
+      "sources": []
+    },
+    {
+      "title": "Granular Pitch up folds the treble back as inharmonic tones: grains are read faster without a low-pass",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/processors/grain_processor.h",
+      "line": "143-145",
+      "problem": "A grain pitched up reads the line at 2 to 4 times the speed with plain linear interpolation. Everything above 11 kHz (+12) or 5.5 kHz (+24) passes the Nyquist frequency and folds back at almost full level.",
+      "consequence": "Bright high notes through the octave-up setting, which four factory presets use, gain tones that are not in the harmonic series, and the feedback shifts and folds them again on each pass.",
+      "evidence": "Code: 'delayBufferL.readLinear(delaySamples)' with the position moving by writeAdvance - playbackRate. Measured, 1760 Hz saw with 12 harmonics, pitch +12, size 200, density 20, jitter 50 %: folded harmonics at 19460 Hz -16.3, 15940 Hz -17.8, 12420 Hz -19.5, 8900 Hz -18.5, 5380 Hz -22.1 and 1860 Hz -21.8 dB against the 3520 Hz fundamental. An 8 kHz sine at pitch +24 returns at -4.8 dB, and all of it is the 12.1 kHz alias.",
+      "suggested_fix": "granular_engine.h: keep a second pair of delay lines with the input low-passed for the octave-up range (cutoff about 0.45 * sampleRate / 2) and a third pair for two octaves up, written together with the main pair; a grain reads the pair that fits its playback rate. A cheaper form is one low-pass per channel on the feedback and input, with the cutoff set from the largest active rate. Measure the cost first.",
+      "failing_test": "TEST_CASE(\"GranularDelay: pitch up does not fold the treble\", \"[effects][granular-delay][aliasing]\") in dsp/tests/unit/effects/granular_delay_test.cpp: 1760 Hz saw with 12 harmonics, pitch +12, size 200, density 20, jitter 0.5. REQUIRE the energy within 15 Hz of 5380 Hz and of 8900 Hz below -40 dB against 3520 Hz (today -22.1 and -18.5 dB).",
+      "sources": []
+    },
+    {
+      "title": "Granular Width jumps without smoothing",
+      "severity": "low",
+      "file": "dsp/include/krate/dsp/effects/granular_delay.h",
+      "line": "272-277",
+      "problem": "stereoWidth_ is applied as set, with no smoother, unlike feedback and mix.",
+      "consequence": "Moving or automating Gr Width clicks on wide material.",
+      "evidence": "Left-only 110 Hz sine at 0.5, width 1 to 0: one-sample step 0.245, against 0.0078 in the steady signal.",
+      "suggested_fix": "granular_delay.h: run the width through a OnePoleSmoother like dryWetSmoother_.",
+      "failing_test": "",
+      "sources": []
+    },
+    {
+      "title": "Granular Freeze shifts every sounding grain by one sample when recording stops and starts",
+      "severity": "low",
+      "file": "dsp/include/krate/dsp/systems/granular_engine.h",
+      "line": "213-239",
+      "problem": "The read position is advanced with the write flag of the current sample, but the write it has to follow happens in the next one, so the grains repeat or skip one sample at each change.",
+      "consequence": "A small tick 50 ms after Freeze is pressed, strongest on high partials.",
+      "evidence": "1 kHz sine at 0.5: largest second difference 0.0694 exactly 50.00 ms after Freeze, 0.0095 in the steady signal.",
+      "suggested_fix": "granular_engine.h: add this sample's write advance to the grains' read positions before they read, instead of after.",
+      "failing_test": "",
+      "sources": []
+    },
+    {
+      "title": "The Exponential grain envelope does not end at zero",
+      "severity": "low",
+      "file": "dsp/include/krate/dsp/core/grain_envelope.h",
+      "line": "144-150",
+      "problem": "The release is exp(-4t) without the normalisation that the attack has, so it ends at 0.0187; the other five types start and end at zero.",
+      "consequence": "Every Exponential grain ends with a step of -35 dB, audible as ticking on sparse, pure sounds.",
+      "evidence": "Last table value 0.01868. A constant input of 0.5 ends each grain with a step of 0.00935, against 0.0002 for Linear.",
+      "suggested_fix": "grain_envelope.h, generate(): release = (exp(-4t) - exp(-4)) / (1 - exp(-4)), with t running to exactly 1 at the last entry; it is shared with the particle oscillator and Iterum.",
+      "failing_test": "",
+      "sources": []
+    },
+    {
+      "title": "The granular wet path saturates at normal level even with Feedback at 0",
+      "severity": "low",
+      "file": "dsp/include/krate/dsp/effects/granular_delay.h",
+      "line": "255-267",
+      "problem": "2 * tanh(x / 2) is applied to the output and not only to the feedback, and no control turns it off.",
+      "consequence": "Loud chords come back slightly compressed and distorted.",
+      "evidence": "1 kHz sine, feedback 0: third harmonic -45.8 dB at amplitude 0.5, -34.1 dB at 1.0 (level -0.52 dB), -23.5 dB at 2.0.",
+      "suggested_fix": "granular_delay.h, processCore: mix the unlimited wetL / wetR to the output and keep the tanh in the feedback path only, if the later limiter is enough.",
+      "failing_test": "",
+      "sources": []
+    },
+    {
+      "title": "Raising granular Density from a low value takes up to one second to act",
+      "severity": "low",
+      "file": "dsp/include/krate/dsp/processors/grain_scheduler.h",
+      "line": "48-51",
+      "problem": "setDensity changes only the next interval; the wait that is already running keeps its old length.",
+      "consequence": "After a jump from 1 to 100 g/s the delay stays silent for the rest of the old interval.",
+      "evidence": "Density set to 100 at 2 ms: the next grains came at 1000.0, 1010.0 and 1020.0 ms.",
+      "suggested_fix": "grain_scheduler.h, setDensity: scale samplesUntilNextGrain_ by the ratio of the new to the old interval.",
+      "failing_test": "",
+      "sources": []
+    }
+  ],
+  "covered": [
+    "dsp/include/krate/dsp/effects/granular_delay.h",
+    "dsp/include/krate/dsp/systems/granular_engine.h",
+    "dsp/include/krate/dsp/processors/grain_processor.h",
+    "dsp/include/krate/dsp/processors/grain_scheduler.h",
+    "dsp/include/krate/dsp/primitives/grain_pool.h",
+    "dsp/include/krate/dsp/core/grain_envelope.h",
+    "dsp/include/krate/dsp/primitives/delay_line.h"
+  ],
+  "not_checked": [
+    "plugins/ruinae/src/engine/ruinae_effects_chain.h, plugins/ruinae/src/parameters/delay_params.h and plugins/ruinae/src/parameters/dropdown_mappings.h: only the granular parts were read. All granular setters match the parameter ranges and the displayed units.",
+    "Grain stealing cannot happen in the parameter range: at most 57 of 64 grains were active at 100 g/s, 500 ms and Jitter 100 %.",
+    "Sample rates other than 44.1 kHz were not measured.",
+    "The presets were not rendered through the whole Processor; Vowel Ghost was checked on the effects chain with its delay values.",
+    "Iterum's use of the same granular engine was not checked."
+  ]
+}

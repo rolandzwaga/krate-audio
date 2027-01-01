@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "RUI-004",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "restartStepClock (arpeggiator_core.h:1234) puts edge 0 on the integer sample, and syncSwingPair returns early at :1286 / :1289 without adopting the host grid's fraction, while detectBarBoundary (:1308) rounds the bar from ppq 0; when the bar falls one sample before the step, arpeggiator_core.cpp:337-350 re-lengthens the ending step and sets swingStepCounter_ = 1, which swallows the downbeat. Ruinae reaches this path on every host-synced slice (processor_midi.cpp:151), and nothing guards it. My own driver on the unmodified core reproduced the numbers at 64- and 256-sample calls: 70-180 BPM, starts on ppq 4-32, swing 20 and 50 give 656/888 starts and 2298/27528 bars bad at 44.1 kHz (309 with no step, 1989 with the wrong lane step) and 758/888 and 2759 at 48 kHz; swing 0 with sample-rounded ppq gives 0. 128 BPM skips ppq 8.0 (7.875 to 8.375) and 130 BPM plays the old lane step there, as claimed. Medium, not high: it needs Retrigger Beat plus swing (the two generator presets that set arp.retrigger = 2 are at lines 572 and 1435 of tools/ruinae_preset_generator.cpp; the first has swing 0 and no swing is set in the part of the second I read), a key held from the play edge, a start away from ppq 0 (0 of 3441 bars bad from ppq 0) and a tempo with a fractional bar length (90, 100, 120 and 125 BPM are clean; 110, 124, 130 and 174 lose 6-13 % of downbeats). The transport-loop case uses the same restart but I did not measure it."
+    }
+  ]
+}

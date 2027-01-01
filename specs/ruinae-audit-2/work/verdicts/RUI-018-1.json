@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "RUI-018",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "Traced: the grain is floored at 10 ms (pitch_shift_processor.h:645, :795), the fade is 0.4 of it and the splice fires at delay <= 1 + 0.4 * grain (pitch_shift_processor.cpp:232-282), so at ratio >= 2 beginSplice (:318-319) searches only about 177 to 265 samples at 44.1 kHz; periods of 133 to 176 samples (MIDI 60 to 64) have no multiple in it, and nothing else corrects the splice. Ruinae reaches this path through harmonizer_engine.h:422-445 (processWithSharedPitch). I measured it with my own harness on HarmonizerEngine (1 s window, notes 50 to 78, sine and 20-partial saw): at +12 st and 44.1 kHz, MIDI 60/61/62/63/64 read -42/-90/-138/+65/+15 cents with the target frequency 43 dB or more below the peak, the same for saw; at 48 kHz -38/-80/-108/+65/+12 cents for the sine; up to -210 cents at +24; all other notes are within 5 cents, +7 st is clean, and +10 st is clean except +10 cents on MIDI 64 at 48 kHz. No comment, ruling or earlier R id covers it. The preset count overstates the reach: of the 7 PitchSync presets four use only -12 st and one +7 st; only Cathedral Organ (+12) and the C-major scalic one at tools/ruinae_preset_generator.cpp:4540-4551 (octave and tenth) reach the bad range, and the mode is not the default (harmonizer_params.h:25). An octave-up harmony off by up to 1.4 semitones in the middle of the keyboard still merits high."
+    }
+  ]
+}

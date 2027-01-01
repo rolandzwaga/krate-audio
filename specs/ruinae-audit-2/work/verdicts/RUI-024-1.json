@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "RUI-024",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "pitch_follower_source.h:55 uses the rate-derived default window, and pitch_detector.h:107-124 then limits the lag search to 1000 Hz at the top and about 173 Hz at the bottom; updateTarget (pitch_follower_source.h:132-140) holds the last value when confidence fails, and the engine feeds the rendered output straight in (ruinae_engine.h:892-897, modulation_engine.h:326). My own probe at 44.1 and 96 kHz (default 80-2000 Hz) agrees on the core: 110 Hz reads 0.000 (expected 0.099), a 146.8 Hz saw 0.25-0.28 (expected 0.189), 1046.5 Hz 0.583 (expected 0.799, 523 Hz detected), 1760 Hz 0.745 (expected 0.960), while 220-880 Hz is right to about 0.007; a naive saw at C2 or A2 played after C5 stays at 0.583 instead of 0.000 / 0.099. The claimed 0.720-0.741 for a 65.4 Hz saw did not reproduce (0.000 from a fresh start with band-limited and naive saws), and that figure would mean about 810-870 Hz, not the 620-680 Hz in the text. No user ruling covers it: specs/block-rate-audit/tasks/T5.30.md chose 173-1000 Hz at every rate only to keep the 44.1 kHz render, which does not match the 80-2000 Hz default range of the source. Medium, not high: it is one optional source, wrong only outside about F3-B5, and from a fresh start the low-note error is at most about 0.1 of the route; the large errors need a preceding higher note or notes above B5."
+    }
+  ]
+}

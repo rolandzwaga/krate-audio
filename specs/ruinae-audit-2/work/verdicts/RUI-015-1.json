@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "RUI-015",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "The used path folds at the host rate: plugins/ruinae/src/engine/ruinae_voice.h:1997 sets fold = drive * 10 and :2033 calls Wavefolder::processBlock, a memoryless per-sample map (dsp/include/krate/dsp/primitives/wavefolder.h:217-222) that leaves oversampling to the processor layer (:81, specs/DST-ROADMAP.md:18-21); nothing in Step 5 (ruinae_voice.h:757-792) does it, and neither the rulings table nor the R-list covers it. An own probe with the real PolyBlepOscillator and Wavefolder headers reproduces the numbers at C6, 44.1 kHz, without a filter: saw into Triangle drive 0.5 -13.4 dB total and -26.2 dB below f0, Triangle drive 1 -12.7 / -30.5, Sine drive 0.5 -14.1 / -29.7, sine into Triangle drive 1 -20.8 at 894 Hz (raw saw: -42.1 total); these lines are relative to the strongest partial, not the fundamental as 'dBc' suggests. The impact is narrower than claimed: the voice filter sits before the folder, and a saw through a 2-pole low-pass at 1.8 kHz into Sine drive 0.45 (Foldbeast settings) aliases at -89 dB total, at 4 kHz into Sine drive 0.5 at -33 dB total with the worst line below 12 kHz at -58 dB; a sine into the Sine fold at drive 1 is clean (-120 dB). Of the 17 generator places only 2 use Triangle (drive 0.35 and 0.15), 9 use Sine and 6 use Lockhart, which the finding does not measure and which is at -26 dB total and -46 dB below f0 at C6. So it is audible for bright sources with an open filter (the filter default is 20 kHz) from about C5 up, mainly with Triangle, and mostly inaudible in the filtered factory presets I modelled: medium, like the other aliasing findings RUI-046 and RUI-050."
+    }
+  ]
+}

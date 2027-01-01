@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "RUI-016",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "chorus.h:352-359 gives voice v the phase v*360/voices on the left and stereoSpread+v*360/voices on the right, and processStereo (lines 306-313, 328-335) sums the taps with equal gain, so a spread that is a multiple of 360/voices only permutes the same taps. The registered defaults are exactly that case (modulation_effect_params.h:71 spread 180, :102 voices 2) and processor_params.cpp:1031-1032 passes them on unchanged; no ruling in specs/ruinae-audit/fix-plan.md covers it. My own probe of the real Chorus with the same setter order (44.1 kHz, identical noise in L and R, default mix 0.5, depth 0.5, 0.5 Hz triangle) gave max |L-R| = 0.000000 for 2 voices / 180 degrees, against side/mid -7.7 dB at 90, 120 and 200 degrees; 3 / 120, 4 / 90 and 4 / 180 are below -150 dB. The chorus.h from before commit 536d8af3 reads -7.7 dB at the default setting, so it is a regression of the R-060 fix. Limits: a stereo input keeps its own width, later delay and reverb can add width, and the 3-voice factory presets (spread 180 or 200) are not affected; but the four Chorus presets in tools/ruinae_preset_generator.cpp that set no voices or spread (lines 9756, 9893, 10075, 10587) run at the default pair, and every user who selects Chorus at its defaults gets no width from it."
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "RUI-026",
+      "verdict": "refuted",
+      "severity": "low",
+      "reasoning": "The trigger cannot be reached: Ruinae has no strum. plugin_ids.h:1222-1230 and arpeggiator_params.h:180-183 say the strum IDs 3388-3390 are reserved for Gradus and are not declared, registered, applied or saved, and a grep of plugins/ruinae/src finds no setStrumTime call on arpCore_ (the only plugin caller found is plugins/gradus/src/processor/processor.cpp:1117). strumTimeMs_ therefore stays at its 0.0f default (arpeggiator_core.h:2020), so prepareStrumOffsets returns with all offsets 0 (arpeggiator_core.h:1594-1598). Every legato NoteOn of a chord slide then has the same sampleOffset, the common humanizedSampleOffset (arpeggiator_core.cpp:1233-1241); with Humanize they are deferred by the same amount and emitDueDeferredEvents writes them in insertion order at one sample of one call (arpeggiator_core.h:1436-1449), so routeArpSlideBatch (processor.cpp:250-300) sees one adjacent run. The adjacency inference would be fragile if strum were ever added to Ruinae, but today it has no effect, and the proposed test needs a Strum Time parameter that does not exist."
+    }
+  ]
+}

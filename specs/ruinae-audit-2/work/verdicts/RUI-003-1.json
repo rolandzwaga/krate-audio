@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "RUI-003",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "In dsp/include/krate/dsp/processors/arpeggiator_core.cpp:1224-1260 the slide branch defers the legato NoteOn (up to 20 ms, :1076-1082) but overwrites currentArpNotes_ with the new note at once and never releases the old one; emitPanicNoteOffs (arpeggiator_core.h:1709), the transport-stop branch (.cpp:69-88) and the loop branch release only currentArpNotes_ and pending or deferred NoteOffs, and flushDeferredEvents (.h:1499) drops the legato NoteOn. In Ruinae the replaced note is ended only by routeArpSlideBatch (plugins/ruinae/src/processor/processor.cpp:287-301), which needs that NoteOn; flushArpLedger runs only on an operating-mode change or after a core reset (processor.cpp:220, 372; processor_params.cpp:440), not on key release or transport stop, so nothing else catches it. An own probe of the core with the ledger rule (1/16 at 120 BPM, 2000 release times) reproduces 92 hangs at Humanize 100 % with every step Slide, the same count for transport stop, and +60@22050 -64@27589 as the first case. It is less frequent at milder settings: 27 of 2000 at Humanize 30 %, 5 of 2000 at 30 % with one Slide step in four, 0 at Humanize 0 (the default). The result is a stuck engine and MIDI-out note until a later slide, a mode change or a reset, but it needs Humanize above 0 plus Slide steps and a release inside the deferral window, hence high and not critical."
+    }
+  ]
+}

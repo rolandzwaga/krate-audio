@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "RUI-009",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "Traced in the source, not run. processor.cpp:252-257 forms the batch from neighbouring legato NoteOns only and never compares sampleOffset, although T1.8 in specs/ruinae-audit/fix-plan.md asked for 'the same sampleOffset'; between two consecutive Slide steps the core emits nothing (arpeggiator_core.cpp:1131 suppresses the gate, 1224-1262 sends only the legato NoteOn and tracks only the new note), and renderArpSlice (processor_midi.cpp:163-172) passes all events of a slice of up to 2048 samples as one list. The second note is therefore sent with continuesBatch = true, dispatchPolyLegatoNoteOn (ruinae_engine.h:1861-1868) skips the voice stamped by the first and starts a fresh one, and the release loop at processor.cpp:291-301 keeps the first pitch, which the core no longer tracks, so neither a later step nor the key release (arpeggiator_core.cpp:146-152) ends it on the engine or the MIDI output; only a later Slide batch or a flush does. Nothing guards it: the slicer cuts only at events, steps, pending curves and the 2048 cap (block_slicer.h:349-378), plus 64-sample ticks when an arp modulation route is active. Medium instead of high, because it needs consecutive Slide steps and two steps in one slice: at 44.1 kHz the free rate stops at 50 Hz (882 samples) and 1/64T at 120 BPM is 919 samples, so host buffers of 512 or less are safe except at extreme synced tempos or rate modulation, and the 1/16 to 1/32 rates are safe at 120 BPM even at 2048."
+    }
+  ]
+}
