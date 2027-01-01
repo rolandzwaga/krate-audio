@@ -1,0 +1,23 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "INX-156",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "recomputeBowWeights (modal_resonator_bank.h:1289-1300) gives sin((k+1)*pi*position), which is 0 for every mode at 0 and about 1e-7*(k+1) at 1, and the Innexus bowed loop injects only through these weights (lines 1927-1944; processor.cpp:1572-1575 passes the raw 0..1 value and no Innexus caller enables input-gain injection). The modal path is therefore silent at both knob ends in Bow + Modal; the whole physical contribution is lost as far as Physical Model Mix uses it. A node at the bridge is physical, but specs/Innexus-physical-modelling-roadmap.md:1362 defines 1.0 as Fingerboard, which should sound."
+    },
+    {
+      "id": "INX-144",
+      "verdict": "confirmed",
+      "severity": "low",
+      "reasoning": "sample_analyzer.cpp:354-360 (and 590-595) takes inputRms from audioData, which nothing de-means (PreProcessingPipeline removes DC only from processBuffer), and harmonic_model_builder.h:214-217 computes noisiness as 1 - partialEnergy/inputRms^2, so DC counts as noise and can pass the 0.5 gate for an F0 above the resolution limit, triggering pass 2. It needs a DC offset of about the signal RMS or more, which only a badly broken recording has; the quoted F0 216.5 measurement was not rerun."
+    },
+    {
+      "id": "INX-158",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "residual_synthesizer.h:245 prepares OverlapAdd with a Hann synthesis window at hop N/2 on independent noise frames (new noise in each synthesizeHop), and stft.h:408-411 applies only that window with a constant COLA gain, so output power follows w^2(n)+w^2(n+H), ranging from 1 to 0.5 (3 dB peak to trough at fs/512, about 86 Hz at 44.1 kHz). stft.h:304 says this option must not be used at 50 % overlap, and I found no comment or spec accepting it. It is at most a faint roughness on the residual noise (amplitude modulation depth about 0.17), and mean power is also 1.25 dB below unity."
+    }
+  ]
+}

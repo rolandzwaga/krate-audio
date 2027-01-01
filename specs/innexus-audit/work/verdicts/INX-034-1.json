@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "INX-034",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "processor.cpp:1378-1382 refuses recovery while spectralDecay.isActive() and globalAmplitude < 0.1 x initialAmplitude (processor.h:803); SpectralDecayEnvelope::processBlock only sets fullyDecayed_ and never clears active_ (plugins/innexus/src/dsp/spectral_decay_envelope.h), so the guard outlives the fade it was written to protect from noise, and nothing else expires it. Re-measured on the real Processor with a held note and a 200 ms gap: a return 26 dB below the loud part decays to -197 dB and stays frozen for the whole 8 s (reference -23.2 dB), at two loud levels; returns at -12, -18 and -22 dB recover normally. The poly claim holds too: processor.cpp reads voices_[0] only, and the hunter's 4 Voices probe kept f0 at 220 after the input moved to 330 Hz. Severity is medium, not high: it needs an abrupt stop from a loud level, then a return more than about 22 to 24 dB quieter but still above the -50 dB RMS gate, under the same held note, and it clears on louder input or, in mono, on the next note-on (measured -23 dB at once)."
+    }
+  ]
+}

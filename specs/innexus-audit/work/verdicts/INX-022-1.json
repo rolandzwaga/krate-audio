@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "INX-022",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "loadSample stores loadedFilePath_ before any read (processor.cpp:2377), and SampleAnalyzer::startAnalysis on an unreadable file only sets complete_ with an empty result_ (sample_analyzer.cpp:90-95), so checkForNewAnalysis returns at the null result (processor.cpp:2323-2325) and sample A keeps sounding. The LoadSampleFile handler replies SampleFileLoaded unconditionally (processor_messages.cpp:332-345) and the controller has already set the label itself (controller_view_sync.cpp:128-132); no failure path exists in either. captureState writes the bad path (processor_state.cpp:314); only A's residual frames are saved with it, and a reopened project has an analysis with empty frames, so handleNoteOn returns early in sample mode (processor_midi.cpp:350-351): silent, with the reference to A gone. Medium rather than high because it needs a file dr_wav cannot open (corrupt, locked, unsupported such as ADPCM AIFF; the vendored 0.14 reads ordinary WAV and AIFF) followed by a save, and loading A again repairs it; the one common trigger, non-ASCII paths on Windows, is INX-023. Traced in the source, not run."
+    }
+  ]
+}

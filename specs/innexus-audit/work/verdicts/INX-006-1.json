@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "INX-006",
+      "verdict": "confirmed",
+      "severity": "critical",
+      "reasoning": "The mono branch of handleNoteOff (processor_midi.cpp:529-548) releases voices_[0] without reading noteNumber or noteId, although initVoiceForNoteOn has overwritten voice.midiNote with the newer key (processor_midi.cpp:166). Nothing upstream filters it: dispatchMidiEvent and onNoteOff (processor_midi.cpp:55-58) pass every note-off straight through, and only the poly branch matches the pitch, via voiceAllocator_.noteOff. Mono is the default (processor.h:751), and with the defaults ADSR amount 0 and release 100 ms (processor.h:735, 616) the held note decays with tau 100 ms until the voice is freed at gain 1e-6, about 1.4 s later (processor.cpp:2115-2124), which agrees with the reported silence after 2 s; with ADSR amount above 0 the envelope gate closes as well, and the voice is freed when the release ends (processor.cpp:2098-2103). The code calls the mode last-note-priority (processor_midi.cpp:339, 395), I found no spec or doc that asks for release on any key, and the existing FR-054 test (innexus_processor_tests.cpp:595) never sends the first key's note-off. The reported rms figures are the hunter's own; I did not re-run them or find them in the committed probe results, so this verdict rests on the code trace."
+    }
+  ]
+}

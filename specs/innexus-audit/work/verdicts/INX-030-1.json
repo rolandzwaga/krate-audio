@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "INX-030",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "processor.cpp:1392 stores lastGoodFrame unfiltered, before applyHarmonicMask at :1400; the gate branch (:1415-1431) copies it back into morphedFrame and broadcasts it with no mask, modulators or physics, and the per-cell decay step (from :1440) and broadcastFrameToVoices (:2414) add none, nor does any comment or spec text found call it intended. An own probe on the real Processor (220 Hz, 8 harmonics at 1/h, note 57, input cut) gives the same harmonic levels in the fade for all five filter types: Odd Only h2 goes from -45.7 dB while playing to -28.8 dB 150 ms after the cut (h1 -21.4), and Even Only h1 rises from -33.7 to -21.4 dB and overtakes h2, which falls from -7.8 to -28.8, so the octave-up sound drops to the fundamental. 'Full strength' holds only relative to the other harmonics: the whole fade sits about 14 dB below the held tone because loadFrame skips normalisation while decaying (:2453-2456), a separate finding. Low Harmonics leaves harmonics 1-8 alone (mask 8/n, harmonic_frame_utils.h:185-195), so it is affected only above h8. It needs sidechain mode, a non-default filter and a note held past the input, but then it happens at every pause and the fade lasts seconds; no factory preset selects sidechain mode."
+    }
+  ]
+}

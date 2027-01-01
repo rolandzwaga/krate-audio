@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "INX-047",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "processor.cpp:2466-2478 passes the frame amplitudes unguarded to updateModes; modal_resonator_bank.h:1705-1710 sets radius 0 / decay 1 below 1e-4 (and :1800-1805 beyond numPartials), and with setDynamicsEnabled(false) (innexus_voice.h:152, 185) the smoothing coefficient is 0, so the mode state is 0 on the next sample. That breaks the intent in processor.cpp:2459 and FR-019 of spec 127 (modes ring through transitions); FR-016 culling covers the amplitude threshold, not stopping a mode that already rings. I ran the real SampleAnalyzer on synthetic plucks followed by silence and drove the bank with its frames (decay 2 s, impulse, confidence gate emulated): the output goes from -9.2 dB to digital zero when the source ends, against -11.6 dB and a smooth decay when the modes are kept, so the confidence freeze at processor.cpp:1624 acts too late to protect the ring. The click per single partial dropout is overstated: with 21 to 46 dropouts per sample the largest boundary step was 1.0 to 1.1 x the local step, because a partial fades before the gate; the audible defect is the resonator stopping dead at the end of the source, in Modal mode with Physical Model Mix above its default 0. The suggested fix is incomplete: keeping the last frequency per slot did not save the ring after an abrupt cut in the same probe, possibly because tracker slots take other peaks in the last frames (not traced)."
+    }
+  ]
+}

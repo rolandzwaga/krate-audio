@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "INX-017",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "live_analysis_pipeline.cpp:446-466 allows the multi-pitch override from 2.5 short bins (107.7 Hz) and one numDetected > 1 result switches to runPolyphonicAnalysis, which replaces the YIN F0 by a candidate-grid value; there is no confidence guard or hysteresis, while PartialTracker::kCrossoverBins (partial_tracker.h:88) and sample_analyzer.cpp:299 use 4 bins. Auto is the default (live_analysis_pipeline.h:279), no plugin source calls setAnalysisMode, and processor.cpp:799 loads the resulting frame for the voices. My own probe of the unmodified pipeline (44.1 kHz, 20-harmonic tones, 159 settled frames) gave at 110 Hz 1/h 147 poly frames in both latency modes, 134 (Low Latency) and 138 (High Precision) frames more than 20 cents off, F0 102-122 and 51-125 Hz; 1/h^2, formant-shaped and lightly noisy tones fail too, and 98, 104, 155.6 Hz and above, and every Mono run, are clean. The range reaches slightly further than the title: 146.8 Hz gave 95 poly frames in Low Latency. The audit's audit_accuracy probe agrees (110 Hz live: poly share 0.88 / 0.79, median F0 error 51 cents) and its rendered output at 110 Hz shows a largest partial detuning of 87 cents, so the consequence is audible in the default sidechain setting."
+    }
+  ]
+}

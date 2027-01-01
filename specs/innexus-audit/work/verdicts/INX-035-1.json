@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "INX-035",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "When a gated or low-confidence live frame arrives, processor.cpp:1409-1431 restores the raw lastGoodFrame, activates the decay, steps it once and broadcasts it; broadcastFrameToVoices (processor.cpp:2453-2456) then passes skipNormalization = true, and harmonic_oscillator_bank.h:327-349 has the multiplication by normGainSmoothed_ inside the skipped block with no else branch, so the partials go from the normalised level to the raw analysis level in one load, smoothed only by the 2 ms amplitude one-pole (line 87). The live amplitudes are true sinusoid amplitudes (live_analysis_pipeline.cpp:80-82), so the lost gain is min(0.5 / RMS, 20) (lines 97-100, 337): by my arithmetic 0 dB at -6 dBFS RMS, 6 dB at -12, 14 dB at -20, 24 dB at -30, and 26 dB at the cap. The hunter's drops of 7 and 21 dB at scales 0.5 and 0.1 differ by the 14 dB this predicts; I did not re-run that measurement (no probe for it is stored in specs/innexus-audit/probes, and a hook blocks builds here), and the remaining few dB are probably the last good frame being analysed from a partly empty window. The comments at harmonic_oscillator_bank.h:319-325 and processor.cpp:2451 and commit 1baafb7c document only that the gain must not be recomputed during the decay, not that the applied gain should be dropped, and the signal-end test I read does not expose it because its 0.8 sine needs a gain of about 0.9. It happens with default processing whenever a sidechain source below about -12 dBFS RMS stops under a held note, which largely defeats the intended 0.6 s fade; a hot source is hardly affected."
+    }
+  ]
+}

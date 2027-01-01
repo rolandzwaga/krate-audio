@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "INX-053",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "spectral_coring_estimator.h:127-155 takes sqrt(sum |X|^2) per band and in total with no bin count, while residual_analyzer.h:247 and :268 divide by the count and residual_synthesizer.h:308-323 normalises the envelope to unit RMS and uses totalEnergy / sqrt(Na), which is right only for an RMS over bins. Both live branches (live_analysis_pipeline.cpp:535 and :634) use it, and processor.cpp:2284-2311 only passes rate, FFT size and hop, so nothing compensates; the docs say 'RMS-like' and record no decision to sum. By arithmetic the excess is 10*log10(513) = 27.1 dB, less 1.6 dB for Blackman-Harris against Hann power, so about 25.5 dB when nothing is cored, and each band is raised by sqrt(its bin count), which gives the treble tilt. The audit's own white-noise rows agree in size (audit_accuracy-results.txt:2060 and :2065: offline -2.8 dB, live +20.7 dB re the true noise, 23.5 dB apart; +13.9 dB at the plugin output at Residual Level 100 %, :3270); I did not re-run the finding's -10.3 / +14.6 dB and per-octave numbers. Limit: 'louder than offline' holds for noisy input only. For clean or nearly clean tones the offline residual is itself too loud from a separate phase defect (440 Hz: offline -4.6 dB, live -19.2 dB; 20 dB SNR: 15.3 against 13.9 dB), but the live error remains and is audible at the default level of 0.3 (-10.5 dB)."
+    }
+  ]
+}

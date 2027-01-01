@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "INX-027",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "processor.cpp:1043 enters the early freeze block on `!anyActive` alone, so with an analysis or live frame present and no voice sounding a rising Freeze stores empty frames (1051-1053) and sets previousFreezeState_ (1066); the real capture at 1191-1217 then never sees the edge. The next note-on loads the normal frame, but the first reference cell replaces it with the empty frozen frame (1297-1328), and frame advancement is skipped while frozen (1597), so the note is muted until Freeze is toggled during a note or a memory slot is recalled; only Morph above 0 lets the live frame through (1331-1342). Nothing guards it: the comment at 1036-1039 and the test at musical_control_tests.cpp:1739 justify an empty capture only when there is no analysis, not when a loaded analysis is idle. The audibility probe (audit_audibility.cpp.txt:796-803, results line 10) sets Freeze before a note and reads -43.3 / -42.9 dB RMS against -11.0 / -11.1 dB without; I did not find the finding's -180 dBFS figure in the probe results, the remaining level fits the note-on frame sounding until the first cell. Results line 11 shows the same for five factory presets saved with Freeze on (36 to 77 dB quieter than with Freeze 0), so it is reached in common use; I read these numbers and did not re-run the probe."
+    }
+  ]
+}

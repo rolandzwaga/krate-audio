@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "INX-F101",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "Traced: broadcastFrameToVoices (processor.cpp:2466-2478) and the retrigger branch of initVoiceForNoteOn (processor_midi.cpp:255-273) pass frame.partials[k] as mode k without using harmonicIndex, while PartialTracker::updateLifecycles (partial_tracker.h:820 ff.) repacks the list in peak order on every hop and buildPolyphonicFrame (multi_source_sieve.h:249) compacts it again for live chords. ModalResonatorBank::computeModeCoefficients (modal_resonator_bank.h:1628 ff.) replaces only the coefficients of index k and keeps sinState_ / cosState_; a slot whose amplitude is below the threshold (HarmonicModelBuilder zeroes partials younger than 3 frames, harmonic_model_builder.h:177) gets decay 1 and gain 0, and because kPhysicalModelDynamics is false (innexus_voice.h:152) the smoothing coefficient is 0, so the next sample clears that mode's ring. Nothing downstream re-orders, and the code comment there says modes should ring through transitions, so it is not intended. The size depends on the material: the INX-005 verdict records the audit_accuracy case D slot changes as 77 to 99.5 % of frames for 110 Hz, 880 Hz, 1760 Hz and a vowel, but 0 % for clean 220 and 440 Hz, and frozen or recalled static frames are not affected. It needs Modal resonance and Physical Model Mix above 0, which many factory presets set (about 30 set the mix, several of those use the waveguide instead). The step and the -8.5 / -14.9 dB figures come from the finder's arithmetic model, not a plugin render, and I did not reproduce them; an INX-005 fix that keeps tracks in their slots would remove most of the mono case."
+    }
+  ]
+}

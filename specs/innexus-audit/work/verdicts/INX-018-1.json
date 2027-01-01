@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "INX-018",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "dsp/include/krate/dsp/processors/multi_pitch_detector.h:154-174 sets strongestSalience = bestSalience for voice 0, so the first F0 always gets confidence 1.0; plugins/innexus/src/dsp/live_analysis_pipeline.cpp:611 copies it, harmonic_model_builder.h:118 passes it on, and processor.cpp:1371-1382 compares it with the 0.3 gate, while Auto (live_analysis_pipeline.cpp:434) sends every frame with YIN confidence <= 0.6 to this path, including the empty estimate before the YIN window fills. No other guard and no comment or doc that makes it a decision was found; the minimum-salience test (multi_pitch_detector.h:149) is relative to the peak amplitude and never rejects noise. My own probe of LiveAnalysisPipeline (3 s white noise at -26 and -46 dBFS and high-passed noise, 44.1 kHz, both latency modes, Auto and Poly) gave 257 of 257 or 257 of 258 frames polyphonic at or above 0.3, mean confidence 1.00, with the F0 jumping between about 600 and 1950 Hz every hop; Mono High Precision gave 0 frames at or above 0.3 (mean 0.18). Two limits: in Mono Low Latency YIN itself also passes noise (257 of 257 frames, mean 0.38), so restoring the YIN confidence alone would not engage the freeze in the default latency mode; and the wrong onset frames occur only in High Precision (82.4 Hz saw: six frames at 95 to 97 Hz, confidence 1.00, in my probe), not in Low Latency."
+    }
+  ]
+}

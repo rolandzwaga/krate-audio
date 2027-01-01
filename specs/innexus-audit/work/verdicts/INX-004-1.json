@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "INX-004",
+      "verdict": "confirmed",
+      "severity": "critical",
+      "reasoning": "processor_midi.cpp initVoiceForNoteOn computes targetPitch from key and bend and gives it to the oscillator bank and, through pitchRatio, to the modal bank, but for resonanceType == 1 it calls waveguideString.noteOn(voice.morphedFrame.f0, velocity), the source F0; the note number is only the f0 <= 0 fallback. WaveguideString::noteOn (waveguide_string.h:782-797) sets the loop from that value, and no setFrequency or retune call exists anywhere in plugins/innexus/src, so nothing corrects it later; processor.cpp:2031 then plays the string as physicalSample. It is not a documented decision: the spec 129 acceptance scenario asks that notes at different pitches each track their F0 within 1 cent, and the roadmap lists a new note and pitch bend as retune events. The repository probe agrees (audit_accuracy-results.txt:45, C2: with Impact, 100 % of the energy is on multiples of the injected 110 Hz at every note 24-108); I did not re-run the hunter's own 219.4 Hz measurement. The error is the full interval between key and source F0 (an octave or more across the keyboard); it needs Waveguide and mix > 0, which are not the defaults, but six factory presets in tools/innexus_preset_generator.cpp (lines 339, 372, 410, 448, 1219, 1395) use them at mix 0.4 to 0.7."
+    }
+  ]
+}

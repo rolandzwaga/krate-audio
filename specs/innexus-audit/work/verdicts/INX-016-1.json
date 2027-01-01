@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "INX-016",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "applyStabilityFeatures returns the held F0 for any voiced frame within 2 % whose confidence is not 0.001 higher (dsp/include/krate/dsp/processors/yin_pitch_detector.h:487-496); the tracker then divides the unheld partial frequency by it (partial_tracker.h:851-856, 922), and the oscillator bank plays (n + deviation * inharmonicityAmount) * targetPitch (harmonic_oscillator_bank.h:1321-1322) with the amount defaulting to 1 (processor.h:617), so nothing downstream removes the error; pass 2 only replaces it for unstable (IQR over 10 %) or noisy material (sample_analyzer.cpp:446-499). I rebuilt the measurement with my own probe through SampleAnalyzer (220 Hz, 12-harmonic saw): a 50-cent drift in 3 s gives -9.5..+24.8 cents with one 34.3-cent frame step, a +-25-cent 5 Hz vibrato gives steps to 42.1 cents (23 of 232 frames over 10 cents); with the band at 0 these become 0.1 and 8.0 cents, and steady tones with noise keep a jitter of at most 0.8 cents in both builds. FR-016 of specs/_archive_/115-innexus-m1-core-instrument/spec.md:125 does ask for the 2 % band, but only to prevent jitter on stable pitches, so the pinning of moving pitches is not an accepted trade-off. Limits: a drift that stays under 34 cents from the held value gives no step, only an offset (20-cent drift: up to +10.8 cents, step 0.1), a +-10-cent vibrato has no steps, and with the band at 0 a wide vibrato still leaves steps of about 15 cents from the window mismatch between YIN and the STFT."
+    }
+  ]
+}

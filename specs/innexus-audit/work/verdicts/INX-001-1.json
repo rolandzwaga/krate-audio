@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "INX-001",
+      "verdict": "confirmed",
+      "severity": "critical",
+      "reasoning": "harmonic_model_builder.h:130-169 keys the median, both smoothers and smoothedBandwidth_ by array position, while partial_tracker.h:819-945 rebuilds the array every hop (matched in peak order, then grace, then births) and nothing restores track identity between them (sample_analyzer.cpp:397 and :601, live_analysis_pipeline.cpp:526 and :616); the age gate does not help because moved tracks are old, and the -60 dB gate runs on the already contaminated value. I re-ran the C3+E3+G3 chord (no source energy above 2940 Hz) with my own probe: STFT + tracker + builder gives a built amplitude of 0.085 (-21 dBFS) at 18.9 kHz where the tracker's raw amplitude is 3e-8, and no raw partial above 4 kHz passes -50 dBFS in any frame against built ones in 160 of 198 frames. The real SampleAnalyzer on the same chord has a partial above 4 kHz over -50 dBFS in 93 of 180 frames, worst -28 dBFS at 5861 Hz (the finding has 109 of 180 and -25.7 dBFS; same size, exact values not reproduced). The audit's case D agrees on constant tones, 22 to 53 dB mean worst-harmonic error at 110, 880, 1760 Hz and the vowel, but about 0 dB at 220, 440 and 3520 Hz and for the missing-F0 tone, so clean tones whose slots never move are not affected. I did not re-run the 440 Hz plus hiss case or the live figures; the live path was checked by reading only."
+    }
+  ]
+}

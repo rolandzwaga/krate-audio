@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "INX-042",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "processor_midi.cpp:163 sets isRetrigger for any active voice on the same key, release included, and processor_midi.cpp:329-335 is the only call that plucks the string; a released voice stays active until releaseGain < 1e-6 (processor.cpp:2115-2125), and the poly allocator returns the same voice for a releasing note (voice_allocator.h:239-242). It is not a decision for the string: the preserve-state rule (FR-032) concerns the modal bank, which relies on an exciter re-trigger, while the waveguide spec (specs/_archive_/129-waveguide-string-resonance/spec.md:13) asks for a noise burst on each note-on. I re-measured through Processor::process (mono, Waveguide, mix 1, harmonic level 0, release 100 ms, key 57): Residual exciter peaks 0.794 / 0.00045 / 0.00000 at a 0.25 s gap, silent at 0.75 s, and normal again (0.791) at 1.5 s; Impact repeats 0.37 / 0.35 and Bow 0.45 peak (Bow rms is only about 0.6 dB lower). A source with a real residual does not rescue it: with residual energy 0.05 in every band the repeats peak at 0.003, about -48 dB. Limits: Waveguide and a mix above 0 are not the defaults, the oscillator bank still sounds when the harmonic level is up, and the factory waveguide presets use Impact or Bow, where the loss is at most about 7 dB of peak on the string part."
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "INX-059",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "Controller (plugins/innexus/src/controller/controller.h:44-48 bases, DEF_INTERFACE block) neither derives from nor exposes IMidiMapping, no file in plugins/innexus mentions it, and there is no bend parameter. Processor::onPitchBend (processor_midi.cpp:57) has one caller, the kLegacyMIDICCOutEvent case in plugins/shared/src/midi/midi_event_dispatcher.h:139-149; ivstevents.h:127 reserves that event for plug-in output, and only the test fixture (innexus_processor_tests.cpp:248-254) sends it as input. The AU wrapper does not rescue it: auwrapper.mm:1078-1080 and AUv3Wrapper.mm:616 drop controllers when the cast to IMidiMapping fails. It is not a documented decision: MANUAL.md:120 and the 115 spec (FR-051, marked MET) promise pitch bend, +/-12 semitones (processor.h:809). The only bend that can work is per-note tuning through note expression / MPE (controller.cpp:1428), so an ordinary pitch wheel has no effect at any setting; the sustain-pedal part is a missing feature, not a promised one."
+    }
+  ]
+}

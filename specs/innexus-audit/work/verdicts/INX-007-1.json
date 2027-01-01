@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "INX-007",
+      "verdict": "confirmed",
+      "severity": "critical",
+      "reasoning": "A mono note-on starts voices_[0] without calling voiceAllocator_ (processor_midi.cpp:393-431), and the poly branch of handleNoteOff only releases what voiceAllocator_.noteOff returns (processor_midi.cpp:552-576), which is empty for that note, so voice 0 keeps sounding; kVoiceModeId only stores an atomic (processor_params.cpp:356-359), and a preset load does the same (processor_state.cpp:555) while consumePendingLoad releases no voice (processor_state.cpp:227-282). The probe agrees: audit_accuracy-C3_clicks.csv, Mono to 4 Voices, reads -10.97 dBFS 9.5 s after the note-off. In the other direction render() loops only over the first callMaxVoices_ voices (processor.cpp:1913) and the mono note-off touches only voices_[0] (processor_midi.cpp:529-548), so voices 1-7 stay active and sound again on the return to a poly mode. Two limits: 'forever' means until the same pitch is played again, the mode is set back to Mono and a note-off arrives, the voice is stolen, or setActive resets it; and 8 to 4 to 8 sticks only if a note-on ran setVoiceCount(4) before the note-offs, otherwise the allocator still releases voices 4-7 and only their tail is heard late. Mono is the default and many factory presets are 4 or 8 voices, so loading a preset with a key held reaches it in normal use."
+    }
+  ]
+}

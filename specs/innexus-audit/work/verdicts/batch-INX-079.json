@@ -1,0 +1,35 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "INX-079",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "removeDC subtracts a 40 Hz one-pole low-pass (pre_processing_pipeline.h:60, 268-276), a first-order high-pass in series with the 30 Hz Butterworth (:117), and both analysis paths feed the STFT from it without compensation. A probe on the real class measured -3.98 dB at 41.2 Hz, -2.24 at 55, -1.02 at 82.4 and -0.59 at 110. The header documents 40 Hz for DC convergence and '<1 dB loss at 100 Hz' (:35-39, 55-58) but says nothing about the bass fundamental."
+    },
+    {
+      "id": "INX-074",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "voicedF0s takes every frame with confidence > 0.3 with no level or partial check (sample_analyzer.cpp:437-441), and YIN runs on the ungated raw audio (:373). A probe with a 1 s 220 Hz note plus 2 s of 50 Hz hum (peak 0.0005, also 0.0001), hum before or after, gave pass 2 with f0 50.0 in all 257 frames and first relativeFrequency 4.39, so the note plays over two octaves high. It needs a quiet periodic passage that is long relative to the note."
+    },
+    {
+      "id": "INX-075",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "The best frame is chosen by globalAmplitude (sample_analyzer.cpp:502-511), while HarmonicModelBuilder zeroes the amplitude of partials younger than 3 frames (harmonic_model_builder.h:176-180), so an attack frame gives MultiPitchDetector only zeros and the median YIN F0 stays. A probe triad with 0.6 s decay picked frame 0 and got 55.1 Hz, the sustained one picked frame 105 and got 546 Hz. The sustained value is no better, since the multi-pitch detector is documented as untrustworthy (polyphonic-f0-design-notes-2026-07.md section 4), so the proposed fix alone would not give a correct reference."
+    },
+    {
+      "id": "INX-076",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "The only instability test is IQR/median > 0.1 (sample_analyzer.cpp:450-458), which a smooth single-voice path satisfies. A probe gave pass 2 with one fixed F0 for a 4 semitone glide (243.3 Hz), a 12 semitone glide (302.3) and a 150 cent vibrato (210.5), while 1-2 semitones and 100 cents stayed in pass 1. The movement survives in relativeFrequency, but the sieve, bandwidth, F0 track and correct harmonicIndex are lost (:604-617), and no comment or doc treats glides as intended."
+    },
+    {
+      "id": "INX-077",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "YIN is skipped unless yinLength >= 4096 (sample_analyzer.cpp:371-374) although detect() accepts shorter input (yin_pitch_detector.h:193-195), and a probe gave 0 voiced frames at 50 and 80 ms and 7 of 7 at 100 ms. Unvoiced partials keep Hz in relativeFrequency (partial_tracker.h:857-860, about 439 in the probe), and sample playback also rejects confidence 0 frames at the gate (processor.cpp:1621-1625), so the harmonic part has no usable pitch. It only affects samples under about 93 ms."
+    }
+  ]
+}

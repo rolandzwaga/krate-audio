@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "INX-039",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "controller.cpp:252-255 registers ID 0 as a one-step parameter with kIsBypass, which tells the host that the plug-in handles bypass itself (SDK ivsteditcontroller.h:99-102), but Processor::onParam only stores it (processor_params.cpp:70-72) and the only other uses of bypass_ in plugins/innexus/src are the state save and load (processor_state.cpp:313, 472). The master stage uses masterGain_ alone (processor.cpp:1591, 2165) and the silent early return depends only on voices, clocks and the analysis (processor.cpp:1085), so with Bypass = 1 a held note renders unchanged at full level, whatever the other settings. No guard or documented decision was found in the Innexus docs or specs; Iterum, by contrast, removed its bypass parameter so that the DAW does the bypass (iterum plugin_ids.h:55). Medium rather than high: it only shows in hosts that route their bypass button to the flagged parameter instead of bypassing the plug-in themselves, the Innexus editor places no Bypass control (editor.uidesc:44 is only the tag), and bypassing an instrument is an occasional action with track mute as a workaround; the audio stays safe and no state is lost."
+    }
+  ]
+}

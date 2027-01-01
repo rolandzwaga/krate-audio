@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "INX-045",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "processor_midi.cpp:254-292 feeds raw partial amplitudes to setModes, modal_resonator_bank.h:1768 uses them as gains, and applyOutputStage (1851-1858) clips at 0.707; no Innexus code sets the bank's output gain or threshold, and processor.cpp:2034 uses that output directly. An own render of the two real DSP classes with the voice's settings (key 48, partials a/n, velocity 0.8, decay 0.5 s) gives an unclipped peak of 15.3 for a = 0.25 and 3.1 for a = 0.05, against clipped peaks of 0.707 with crest 1.02 and 1.10; the power centroid rises from 249 to 622 Hz at a = 0.25. Nothing found documents this as intended: specs/Innexus-physical-modelling-roadmap.md:222 calls the clipper a last resort that balanced presets never hit, and the header comment at 193-200 only keeps the old default; tools/innexus_preset_generator.cpp has many Impact presets on the default Modal resonator (from line 480). The finding overstates the reach: the clip fades with pitch (a = 0.25: crest 1.17 at key 60, 1.85 at key 64, practically no clipping from key 72), and a = 0.01 is only lightly clipped. Its claim that the controls barely matter is also too strong: Mass 0 raises the crest to 1.69, and audit_audibility-results.txt:171 measures 4.1 dB and 42 % centroid change for Mass."
+    }
+  ]
+}

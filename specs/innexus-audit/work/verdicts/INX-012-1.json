@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "INX-012",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "live_analysis_pipeline.cpp:314-336 clears only the three output frames and continues, so partial_tracker.h:872-898 holds the last note's tracks for 4 frames at the next ungated hop (age already above kMinPartialAge, harmonic_model_builder.h:177) and the builder's smoothers start from the old levels; nothing else resets them. My own probe of the pipeline (mono, 440 Hz at 0.3, 1 s of silence, 220 Hz at 0.03) gives a partial RSS of 0.266, 0.096, 0.030, 0.022 against a steady 0.035, and 0, 0, 0, 0.014 after silence only; the processor always runs Auto (setAnalysisMode has no caller), where the mode crossfade (live_analysis_pipeline.cpp:455-480) stretches it to 0.31, 0.21, 0.21, 0.21, 0.17, 0.12, 0.08. The processor does not stop it: f0Confidence is 0.72 or more from the first frame, and the amplitude condition at processor.cpp:1378 passes in Auto because globalAmplitude is crossfaded from the old frame as well. The claimed 'up to 20 dB too loud' holds for the frames but not for the output, because harmonic_oscillator_bank.h:327-346 normalises every frame to one RMS. Rendered through Processor with default settings apart from Residual Level 0, and compared with a build where the gated branch resets tracker, builder and crossfade: 10 to 40 ms after the new note starts the old spectrum sounds at about -12 to -30 dBFS where the reset build is at -56 dBFS or lower, and from 40 to 110 ms the level is up to 9 dB above the reset build (peak -4 to -8 dBFS against a steady -11) for equal-level notes in High Precision and for sources that decay with 20 or 100 ms. It happens in both latency modes, after gaps of 1 s and 7 s, and the old partials sound at the played MIDI pitch, so the artifact is a wrong timbre and an accent at the onset, not a wrong pitch."
+    }
+  ]
+}

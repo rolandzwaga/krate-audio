@@ -1,0 +1,35 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "INX-090",
+      "verdict": "confirmed",
+      "severity": "low",
+      "reasoning": "harmonic_blender.h:104-106 returns false for a zero total weight, processor.cpp:1776-1808 has no else, and the sample-advance path (processor.cpp:1597-1650) is not gated on blendEnabled, so the ordinary frames keep sounding. The class documents silence (FR-039), tested only at class level. The case needs Blend on with every counted weight at exactly 0, which is also the default weight state, and the result is the ordinary sound rather than anything unsafe; the -9 dBFS figure was not re-run."
+    },
+    {
+      "id": "INX-092",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "processor.cpp:896-903 sets manualFreezeActive_, freeze_ and previousFreezeState_, and the only output parameter point in the block is kMemoryRecallId (processor.cpp:926-935). In the controller kFreezeId appears only at its registration (controller.cpp:334), so the button stays Off; writing On then changes nothing (processor.cpp:1191) and the user must then write Off to leave the freeze."
+    },
+    {
+      "id": "INX-093",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "processor.cpp:257-259 clears manualFreezeActive_ but seeds previousFreezeState_ from freeze_, so neither freeze detector (processor.cpp:1048, 1191) sees an edge, while freeze_ is saved and restored (processor_state.cpp:344, 494). A setState before activation or a re-activation therefore leaves the parameter On and nothing frozen; a load while already active does freeze. The FR-023 test (harmonic_memory_tests.cpp:1499-1507) expects freeze off after load but never processes, and nothing documents an On parameter with no freeze."
+    },
+    {
+      "id": "INX-100",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "processor.cpp:614-619 resolves a missing sidechain to nullptr and processor.cpp:653-671 pushes samples only when stereoIn or monoIn holds, so no gated frame arrives and currentLiveFrame_ and the loaded bank keep the last pitch; initVoiceForNoteOn reloads that frame for new notes (processor_midi.cpp:207-215). The shared helper's stated convention is that a missing input behaves as silence (process_bus.h:23-26). It needs a host that withdraws the buffers without re-activating, since setActive clears the live state (processor.cpp:232-238), so it is an edge case; the measured levels were not re-run."
+    },
+    {
+      "id": "INX-101",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "processor_midi.cpp:172 clears isFrozen and loads nothing when the live f0 is 0, so the next gated frame passes processor.cpp:1410-1430 as a new freeze transition and reactivates the spectral decay from voice_.lastGoodFrame. lastGoodFrame is reset only with the voice or overwritten by a newer live or sample frame, with no age limit, and the source switch (processor.cpp:563-575) resets neither it, currentLiveFrame_ nor liveAnalysis_. Holding the last good frame while a signal fades is intended (FR-052), but replaying it on later notes is not documented; the dB figures were not re-run."
+    }
+  ]
+}

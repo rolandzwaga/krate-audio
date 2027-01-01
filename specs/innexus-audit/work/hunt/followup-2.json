@@ -1,0 +1,66 @@
+{
+  "findings": [
+    {
+      "title": "Coupling refills the harmonics that the Harmonic Filter removed, and above 0.5 it inverts the Odd / Even filters",
+      "severity": "high",
+      "file": "plugins/innexus/src/processor/processor.cpp",
+      "line": "1349-1355",
+      "problem": "Every frame path applies the harmonic filter mask first and applyHarmonicPhysics after it (1349-1355, 1399-1404, 1640-1645, 1730-1735, 1800-1805, and the note-on in processor_midi.cpp). applyCoupling then sets each slot to (1 - c) * self + c / 2 * (left + right), so a harmonic that the filter set to 0 gets the level of its two kept neighbours back, and the kept harmonics lose theirs to the removed ones.",
+      "consequence": "Odd Only and Even Only stop working as soon as Coupling is up. At Coupling 0.5 the removed harmonics are as loud as the kept ones, and at 1.0 Odd Only plays only even harmonics, without the fundamental. Factory presets ship this pair: Hollow Organ and Formant Shimmer (Odd Only, Coupling 0.2), Bowed Glass (Even Only, 0.75), Glass Resonance (Even Only, 0.8).",
+      "evidence": "Code: `if (currentFilterType_ != 0) Krate::DSP::applyHarmonicMask(voice_.morphedFrame, filterMask_);` then `applyModulatorAmplitude(...); applyHarmonicPhysics(...);`. Measured with the real Processor, a 12-harmonic 220 Hz sample, residual 0, levels of H1..H4 in dBFS. Odd Only: Coupling 0 = -12.1 / -44.2 / -15.9 / -46.8; 0.2 = -12.4 / -25.7 / -16.0 / -29.9; 0.5 = -14.8 / -16.7 / -18.1 / -19.9; 1.0 = -43.6 / -13.4 / -42.4 / -16.3. With the presets' filter, Coupling and Warmth values: Hollow Organ H2 rises from -44.2 to -25.5; Bowed Glass (Even Only) H1 rises from -43.9 to -18.6 while H2 falls from -14.0 to -22.7; Glass Resonance H1 -43.9 to -18.3, H2 -14.0 to -24.7. A prototype that applies the mask after the physics gives H2 = -43.9 for Hollow Organ and H1 = -43.7, H2 = -13.5 for Bowed Glass.",
+      "suggested_fix": "processor.cpp, Processor::render: in the five frame paths (freeze / morph, live frame, sample loop, evolution, blend) move the harmonic filter mask from before applyModulatorAmplitude to after applyHarmonicPhysics, just before broadcastFrameToVoices. processor_midi.cpp: initVoiceForNoteOn masks the frame itself (lines 215 and 236), so in the mono note-on path restore the unfiltered frame before the modulators (when initVoiceForNoteOn loaded one: voice.morphedFrame = voice.lastGoodFrame), then modulators, physics, mask, loadFrame; never mask twice, because the Low and High masks are gains and would be squared. Then the dynamics agents hold unfiltered levels, so a filter change also acts at once at Stability 1. Use the harmonic-number mask of INX-024 if that fix is in. This changes the sound of the four presets named above, so ask the user first.",
+      "failing_test": "TEST_CASE(\"Innexus: Coupling does not bring filtered harmonics back\", \"[innexus][physics][filter]\") in plugins/innexus/tests/integration/test_harmonic_physics_integration.cpp: PhysicsTestFixture with an analysis of 16 partials of equal amplitude (harmonicIndex = slot + 1, 20 frames); set kHarmonicFilterTypeId 0.25 (Odd Only) and kCouplingId 0.5, note-on, 10 blocks; in processor.getVoice().morphedFrame every partial with an even harmonicIndex must be below 0.001 x the amplitude of harmonic 1. Repeat with 0.5 (Even Only) and kCouplingId 1.0 for the odd harmonics against harmonic 2. Today the first ratio is about 1."
+    },
+    {
+      "title": "With Stability up, a new note starts with the harmonic levels of the last note, also after a pause or a new sample",
+      "severity": "medium",
+      "file": "plugins/innexus/src/processor/processor_midi.cpp",
+      "line": "421-425",
+      "problem": "The dynamics agents of HarmonicPhysics are reset only in setActive(true) (processor.cpp:276). A note-on restarts the analysis at frame 0 but calls applyHarmonicPhysics with the agents as the previous note left them, and no frame runs while the plugin is idle, so neither a pause nor a newly loaded sample clears them. The soft first frames of a sample are replaced by the held levels of the old note.",
+      "consequence": "The first note after activation differs from every later one: later notes lose the sample's own onset and carry the old spectrum for about 100 ms at Stability 0.35 to 0.7, and for more than 800 ms at 1.0. 16 factory presets set Stability (0.1 to 0.7).",
+      "evidence": "Code: `applyModulatorAmplitude(m1On, m2On); applyHarmonicPhysics(isSidechainMode ? ...);` with no reset; `grep harmonicPhysics_.reset` has one hit, processor.cpp:276. Measured with the real Processor: a bright sample is played for 1.5 s, released, 1 s pause, then a dull sample is loaded and played; difference to a fresh instance. First 45 ms window: H1 +16.7 dB, H2 +25.2, H3 +29.3, H5 +41.3 at Stability 0.5 (at Stability 0: +1.6, -2.4, -8.3, +6.0). At 50 ms: H1 +7.0, H2 +6.8, H3 +7.0, H8 +10.7 at 0.5. At Stability 1.0: H6 to H10 +20 to +32 dB at 200 ms and still +12 to +19 dB at 800 ms. The same plucked sample played twice at 0.5: H1 +19.6 dB in the first window and +8.1 at 50 ms, against +11.1 and +4.8 at Stability 0 (that rest is the oscillator bank's carried-over normalisation gain). A prototype with harmonicPhysics_.reset() before the call at line 425 brings the bright / dull case at 0.5 back to H1 +1.2, H2 -2.7, H3 -8.4, the same as at Stability 0. Measured in mono mode; the poly path has no reset either.",
+      "suggested_fix": "processor_midi.cpp, the note-on handler: before initVoiceForNoteOn, compute whether any voice sounds unreleased (active && !inRelease && !inAdsrRelease). If none does, call harmonicPhysics_.reset() (mono and poly), so the first frame of the note takes HarmonicPhysics' first-frame path. Keep the agents on a legato note, where the inertia across the change is the effect. Also reset them where a new analysis becomes current (the swap in process()). If INX-055 gives every voice its own playhead, give every voice its own HarmonicPhysics and reset it at that voice's note-on. reset() allocates nothing.",
+      "failing_test": "TEST_CASE(\"Innexus: Stability does not carry the last note into a new one\", \"[innexus][physics][note-on]\") in plugins/innexus/tests/integration/test_harmonic_physics_integration.cpp: kStabilityId 0.7; fixture A plays analysis X (16 equal partials) for 60 blocks, note-off, 90 blocks, then testInjectAnalysis(Y) with one strong partial and 15 at 1/1000, note-on, 1 block; fixture B is fresh and plays only Y. Every partial amplitude of processor.getVoice().morphedFrame in A must be within 1 % of B."
+    },
+    {
+      "title": "Coupling blends neighbouring list slots, not neighbouring harmonics, so its result depends on which weak partials the tracker lists",
+      "severity": "medium",
+      "file": "plugins/innexus/src/dsp/harmonic_physics.h",
+      "line": "180-186",
+      "problem": "applyCoupling takes slot i - 1 and slot i + 1 as the neighbours and never reads harmonicIndex. Real analysis frames have gaps and change their slot order from hop to hop: an odd-harmonic sample is listed as H1, H3, H5, H7, and a ghost H2 near silence that appears for some hops moves every later harmonic by one slot.",
+      "consequence": "On a clarinet-like sample Coupling pushes H1 straight into H3 and leaves H2 silent, and when a ghost partial comes and goes the coupled spectrum jumps with it. The same timbre sampled at another pitch gets a different Coupling sound. The suggested fix of INX-005 (births take the lowest free slot) makes slot neighbours even less related to harmonic neighbours.",
+      "evidence": "Code: `const float left = (i > 0) ? temp[static_cast<size_t>(i - 1)] : 0.0f;`. Measured on SampleAnalyzer frames. Odd-harmonic 147 Hz sample, frame 60 lists H1, H3, H5, H7, H9; in the Processor's audio Coupling 0.5 raises H3 from -19 to -13 dBFS and H5 from -23.5 to -19.6, while H2 stays below -50. Clean 220 Hz version: the first 8 slots change harmonic in 112 of 146 hops; at Coupling 0.5 the slot result differs from the same frame coupled by harmonic number by more than 3 dB for H3 in 108 and for H5 in 144 of 147 hops, and at 0.2 by up to +12.9 dB for H3.",
+      "suggested_fix": "harmonic_physics.h, applyCoupling: when the frame's partials have harmonicIndex >= 1, copy the input amplitudes into an array indexed by harmonicIndex (the largest one wins for duplicates), take left and right from harmonicIndex - 1 and + 1 (0 when that harmonic is not in the frame), write to the existing partials and keep the energy normalisation; partials with harmonicIndex 0 keep the slot rule. Index the AgentState arrays by harmonicIndex in the same change, so the dynamics do not hand one harmonic's level to another when slots move. Whether a missing harmonic should also be created by Coupling is a design choice for the user; the default is no.",
+      "failing_test": "TEST_CASE(\"HarmonicPhysics Coupling follows harmonic numbers, not list slots\", \"[harmonic_physics][coupling]\") in plugins/innexus/tests/unit/processor/test_harmonic_physics.cpp: frame A lists H1 0.8, H2 0, H3 0.1, H4 0, H5 0.05; frame B holds the same harmonics in the order H1, H3, H5, H2, H4; at Coupling 0.5 each harmonic's output amplitude must be the same in A and B within 1e-6. Today H3 differs."
+    },
+    {
+      "title": "Turning Stability and Entropy off and on again brings back the harmonic levels from when they were switched off",
+      "severity": "low",
+      "file": "plugins/innexus/src/dsp/harmonic_physics.h",
+      "line": "262-263",
+      "problem": "The bypass return in applyDynamics leaves the agents and firstFrame_ as they were, so they are stale when the dynamics come back.",
+      "consequence": "A step of Stability from 0 back up on a held, decaying note gives a short burst of the old bright spectrum.",
+      "evidence": "`if (stability_ == 0.0f && entropy_ == 0.0f) return;`; plucked sample, Stability 0.7 to 0 at 200 ms and back at 1200 ms, against never on: H3 +12 dB, H4 +21 dB, H6 +27 dB in the 45 ms window at 1.2 s, gone after about 150 ms; at 1.0 H3 is still about +15 dB 500 ms later.",
+      "suggested_fix": "harmonic_physics.h, applyDynamics: set firstFrame_ = true before the bypass return, so the next active frame takes the first-frame path.",
+      "failing_test": ""
+    }
+  ],
+  "covered": [
+    "plugins/innexus/src/dsp/harmonic_physics.h",
+    "plugins/innexus/src/processor/processor.cpp",
+    "plugins/innexus/src/processor/processor_midi.cpp",
+    "dsp/include/krate/dsp/processors/harmonic_oscillator_bank.h",
+    "dsp/include/krate/dsp/processors/harmonic_frame_utils.h",
+    "dsp/include/krate/dsp/processors/partial_tracker.h",
+    "plugins/innexus/tests/integration/test_harmonic_physics_integration.cpp",
+    "tools/innexus_preset_generator.cpp"
+  ],
+  "not_checked": [
+    "Question 2, no finding: at Stability 1.0 partials below 0.01 do stop following the sample (plucked sample: H3 +15 dB, H7 +33 dB against Stability 0 after 1.4 s; no such effect at 0.9), but the existing unit test 'Entropy=0 persists indefinitely' states infinite sustain at Stability 1 as the intent.",
+    "Question 4, no finding: every caller assigns voice_.morphedFrame anew before the physics, and eight notes into a silent sidechain at Coupling 0, 0.2 and 0.5 gave identical levels, so nothing compounds.",
+    "Question 5, no finding: in 4-voice mode a second note changes the held note by the same amount at Stability 0 and 0.7, so that change is not from the physics (INX-055, INX-058). The poly note-on loads its first frame without modulators and physics; its effect on a sample or live input with an immediate onset was not measured.",
+    "Stability by slot: the amplitude error is large per frame, but in the rendered audio it did not add to the level jumps INX-005 already causes, so it is only part of the Coupling fix.",
+    "The note-on carry-over in poly mode and in sidechain mode was read in the code, not measured.",
+    "The physical-modelling path with Coupling and the harmonic filter was not measured."
+  ]
+}

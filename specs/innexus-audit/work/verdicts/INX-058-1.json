@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "INX-058",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "Traced in the per-sample loop: every voice with v.active adds 1 to activeCount whatever its level (processor.cpp:1911-1917, 2138), and the sum is multiplied by 1/sqrt(activeCount) with no smoother (processor.cpp:2142-2146); only sympathetic resonance, the master gain smoother (which smooths the parameter, not this factor) and the limiter follow. So 1 to 2 voices steps the held note by -3.01 dB in one sample, 2 to 3 by -1.76 dB, independent of the new note's velocity. A released voice stays active until releaseGain < 1e-6 (processor.cpp:2115-2131) with coefficient exp(-1/tau) and tau = release time (processor_midi.cpp:621-623), i.e. ln(1e6) = 13.8 tau = 1.38 s at the default 100 ms, which agrees with the finding's 1.374 s (derived here, not re-measured; no stored probe covers it). The 1/sqrt(N) law itself is a documented choice (plugins/innexus/CHANGELOG.md:234, signal-flow .dot:374), but no comment or document found rules on the unsmoothed step or on counting inaudible tails. Default voice mode is Mono (plugin_ids.h:150), yet many factory presets select 4 or 8 Voices (tools/innexus_preset_generator.cpp:167, 281, 386, 407 and others), so overlapping notes there reach it in ordinary playing."
+    }
+  ]
+}

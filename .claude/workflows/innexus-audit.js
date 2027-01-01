@@ -1,7 +1,7 @@
 export const meta = {
   name: 'innexus-audit',
   description: 'Economical audit of the Innexus harmonic analysis / resynthesis instrument in two stages with a stop between them and a hard ceiling of 150 agents: (1) hunt: 12 bug hunters, 4 literature reviewers, 2 probe authors and 1 interpreter; (2) verify: one Opus skeptic per critical / high finding, Sonnet batches for medium, a screen for low, one critic round, then the task plan. A script, not agents, writes the report and the briefs.',
-  whenToUse: 'When you want a correctness and sound-quality audit of plugins/innexus that ends in specs/innexus-audit/report.md, fix-plan.md and one brief per task for innexus-fix. Areas that a permanent check guards are left out. Runs on Linux (the cloud container). The steps around the two stages are in the header of the script. args: { stage: "hunt", only?: ["threading"] } (only = rerun hunters that failed), then, after the user saw the counts, { stage: "verify", singles, batches, low } as printed by node tools/innexus-audit-report.js merge, plus used?: N when more than the 19 planned hunt agents ran.',
+  whenToUse: 'When you want a correctness and sound-quality audit of plugins/innexus that ends in specs/innexus-audit/report.md, fix-plan.md and one brief per task for innexus-fix. Areas that a permanent check guards are left out. Runs on Linux (the cloud container). The steps around the two stages are in the header of the script. args: { stage: "hunt", only?: ["threading"] } (only = rerun hunters that failed), then, after the user saw the counts, { stage: "verify", singles, batches, low } as printed by node tools/audit-report.js merge --plugin innexus, plus used?: N when more than the 19 planned hunt agents ran.',
   phases: [
     { title: 'Hunt', detail: '12 bug hunters: 8 Opus (signal path, threading), 4 Sonnet (parameters, editor, July regressions, tests)' },
     { title: 'Literature', detail: '4 topics against published DSP literature', model: 'opus' },
@@ -22,10 +22,10 @@ export const meta = {
 //      A red case is a finding: write it to specs/innexus-audit/work/hunt/suite.json.
 //   2. This workflow with { stage: 'hunt' }.
 //   3. Read the titles and write the duplicates to specs/innexus-audit/work/duplicates.json (format: header of the
-//      report script), then  node tools/innexus-audit-report.js merge ; commit and push specs/innexus-audit ; STOP and
+//      report script), then  node tools/audit-report.js merge --plugin innexus ; commit and push specs/innexus-audit ; STOP and
 //      show the user the counts and the size of the next stage.
 //   4. On the user's go: this workflow with the args that merge printed.
-//   5. node tools/innexus-audit-report.js render --date <today> ; node tools/audit-fix-tasks.js
+//   5. node tools/audit-report.js render --date <today> --plugin innexus ; node tools/audit-fix-tasks.js
 //      specs/innexus-audit/tasks --complete ; commit and push.
 //
 // Why it is built this way: the Membrum audit sent each of 272 findings to three Opus skeptics (816 agents) to refute
@@ -35,7 +35,7 @@ const CEILING = 150
 const A = args && typeof args === 'object' ? args : {}
 const DIR = 'specs/innexus-audit'
 const WORK = `${DIR}/work`
-const TOOL = 'node tools/innexus-audit-report.js'
+const TOOL = 'node tools/audit-report.js --plugin innexus'
 
 // ---------------------------------------------------------------------------
 // Prompts

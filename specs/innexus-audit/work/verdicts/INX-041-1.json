@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "INX-041",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "Traced by reading, no render made: once per hop while a voice sounds, processor.cpp:1719-1727 (evolution) and 1788-1796 (blend) store the slots' interpolated ADSR into the same nine atomics that onParam writes (processor_params.cpp:294 on), that the envelope setup reads (processor.cpp:692-712) and that getState saves (processor_state.cpp:409 on). An ADSR edit therefore lasts at most one hop, nothing restores the user's values when the mode goes off, and no message is raised, unlike recall (recalledAdsrPending_, processor.cpp:920), so the knobs go stale and a project saved then reloads with slot values. Part of it is intended: archived spec 124 FR-016/FR-017 and task T041 ask for the slots' ADSR to drive the envelope during morph/evolution and to be wired to the processor atomics, so 'the knobs do not shape the sound while the mode runs' is largely the design; the lost user values, the stale knobs and the changed saved state are not described there. Scope is narrower than the finding says: evolution needs at least two occupied slots (evolution_engine.h:181), blend needs an occupied slot with weight above 0 (harmonic_blender.h:225 and the slotWeightSum check; live-only blend writes nothing), nothing is written in silence after the clocks stop (processor.cpp:1084-1099), and slots captured with the current ADSR give the same values until the user edits it. Medium because both modes are opt-in and the override itself is specified, but the size can be large when it applies, for example Amount 0 by the user against Amount 1 in the slots."
+    }
+  ]
+}

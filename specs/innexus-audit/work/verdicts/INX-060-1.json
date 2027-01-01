@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "INX-060",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "envelope_detector.h:57-67 takes the index of the strict global maximum of globalAmplitude and line 86 uses it unsmoothed as the attack; the only later guard is the 1-5000 ms clamp. sample_analyzer.cpp:657 runs this for every loaded sample, processor.cpp:2334-2349 stores the result and forces Amount to 1, and processor.cpp:703-717 and 2084-2086 apply it as a linear (default curve 0) fade-in gain on every voice. I reran the real header on a 430-frame contour with a true 104 ms attack: no ripple gives 104 ms, a +/-0.1 % or +/-0.5 % ripple gives 720 to 4319 ms over six seeds; probe audit_accuracy-results.txt lines 187-1901 shows 128 to 2833 ms for constant tones through the real analyzer (S2_vowel 2833, S1_110Hz 2287). Archived spec 124 FR-002 does define attack as time to the peak frame, but the same spec (line 111) requires about 5 ms for a constant tone, so the result is not intended. The user can lower Attack or Amount by hand, and percussive samples are unaffected, so it is high, not critical."
+    }
+  ]
+}

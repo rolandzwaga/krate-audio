@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "INX-015",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "yin_pitch_detector.h:223-237 stops at the first CMNDF valley below confidenceThreshold_ (0.3, also the voicing gate at :479); SampleAnalyzer (sample_analyzer.cpp:214, 373) and both live detectors (live_analysis_pipeline.h:225-226) use that default, and SubharmonicValidator needs f0/2 to score 1.4x f0 (subharmonic_validator.h:54, 108), which it does not for a weak fundamental. I rebuilt it with a scratch probe: amplitudes {0.2,1,0.3,0.2,0.1}, {0.3,1,0.1,0.1} and {0.4,1,0.1,0.1} at 110, 220 and 440 Hz all read one octave up (confidence 0.71 to 0.85) offline and in both live modes, while the same detector at 0.15 or 0.10 returns the true F0 at confidence 1.00; the audit's S7_h2+12dB row also shows 1205 cents in 100 % of voiced frames offline. The reach is limited: a1/a2 0.5 with a3 0.17, a1/a2 0.6 with a3 0.2, a1 = a2 and a plain saw are read correctly by YIN, so it needs a second harmonic at least about 8 dB above the fundamental and weak odd harmonics (formant-boosted vowels, overblown or low-register notes). The stated consequence is only partly right: the sieve does reject the odd harmonics (partial_tracker.h:584, 910), but tracks already born survive unindexed (:845-863), so in many of my frames h1, h3 and h5 stay at their correct level with relativeFrequency 0.5, 1.5, 2.5; harmonic_oscillator_bank.h:1322 then plays the whole sound an octave low, and only in the other frames are the odd harmonics lost. Either way the played pitch or timbre is grossly wrong, and no comment or spec documents 0.3 as a deliberate lag-search threshold."
+    }
+  ]
+}

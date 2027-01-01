@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "INX-019",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "multi_pitch_detector.h computeSalience adds the full peak amplitude anywhere inside 3 % (kHarmonicMatchTolerance), the candidates are 25 cents apart, the strict > in detect() keeps the lowest of the tied ones, and the raw grid value is returned. My own run of the detector with exact 1/h peak lists gives -26.3 cents for every MIDI note 48 to 84 and -26.3 to -50.3 cents (mean -38.3) when the input is swept in 7-cent steps, for 1 to 40 harmonics alike, so the finding's 26 cents is the best case, not the typical one. Nothing corrects it later: live_analysis_pipeline.cpp:585-625 feeds it to multi_source_sieve.h:218-221 and makes sources[0] the synthesised latestFrame_, sample_analyzer.cpp:532-618 divides by it in pass 2, and harmonic_oscillator_bank.h:1320-1323 plays (n + deviation * inharmonicity) * pitch, so at the default Inharmonicity of 100 % (processor.h:617) the whole series is sharp by that amount; only at 0 % is it in tune. Auto is the default mode (live_analysis_pipeline.h:279) and the audit probe has 88 % poly frames for a plain 110 Hz saw in Low Latency with a 51.3 cent F0 error (audit_accuracy-results.txt:371, :390), against 0.1 cent at 220 Hz on the mono path, so common sidechain use is affected. plugins/innexus/docs/polyphonic-f0-design-notes-2026-07.md section 4.1 warns against this detector's frequencies, but for wrong-partial picks from the flat cancellation (QS-3), not as an accepted detuning; the existing unit tests pass only because isNear allows 50 cents. I did not re-run the finding's live 220 / 440 Hz frame counts."
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "INX-009",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "Pass 2 builds only reShortStft (1024) and calls tracker.processFrame on it (plugins/innexus/src/dsp/sample_analyzer.cpp, 'PASS 2' block), and runPolyphonicAnalysis tracks only shortSpectrum_ in both latency modes (live_analysis_pipeline.cpp:565-569); nothing else brings in the long window, and no comment or design note rules this intended (hypothesis 3 of docs/polyphonic-f0-design-notes-2026-07.md is about scoring subharmonic candidates, not about separating peaks). My own probe (three notes, six harmonics at 0.15/n, frames after 60, 2 % and 6 dB) reproduces it: the raw tracker finds the C4 E4 G4 fundamentals in 2 / 18 / 3 % of frames at 1024 points and 100 / 100 / 100 % at 4096, A3 C#4 E4 in 5 / 20 / 5 % against 100 %. The full SampleAnalyzer on C4 E4 G4 does take pass 2 and keeps 5 / 6 / 0 %; the live pipeline keeps 0 to 5 % on the close triads from C3 to A3/C4 in both latency modes. Limits: C5 E5 G5 resolves mostly (raw 1024: 100 / 92 / 100 %), and pass 2 ran for only one of my five chords (A3 C#4 E4 and C3 E3 G3 stayed in pass 1), so offline the fix helps only where the separate re-analysis gate fires; in High Precision the live path ran polyphonic in only 22 to 24 % of the A3 and C4 triad frames, so the live fix has the same dependence there. Close chords in the middle register are a common, advertised use (docs/index.html:74), hence high."
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "INX-010",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "runMonophonicAnalysis always passes shortSpectrum_ to tracker_.processFrame (plugins/innexus/src/dsp/live_analysis_pipeline.cpp:515-523); longSpectrum_ is otherwise read only by subharmonicValidator_ in runAnalysis, and the sole non-test caller of processDualFrame is plugins/innexus/src/dsp/sample_analyzer.cpp:387. appendPeaks scans from bin 2 (dsp/include/krate/dsp/processors/partial_tracker.h:413), so at 1024 points there is nothing that recovers a 41-82 Hz fundamental, and no guard elsewhere. It is not a documented decision: specs/_archive_/117-live-sidechain-mode/spec.md:46-47 promises accurate low partials down to 40 Hz with the long window serving F0 and low partials. The separate audit_accuracy probe agrees: in live High Precision partials 1-8 are all missing in most frames at 55 and 82.41 Hz with a correct F0 (0.02-0.04 cents), while offline finds partials 1-3 at 55 Hz and 1-2 at 82.41 Hz in every frame. Two limits: the offline path itself still misses 5-6 of partials 1-8 there, so wiring in processDualFrame alone restores only content below about 172 Hz, and the mode is not the default; the finding's own 98/96/91 % table is not in the probes folder, but the probe gives the same picture."
+    }
+  ]
+}

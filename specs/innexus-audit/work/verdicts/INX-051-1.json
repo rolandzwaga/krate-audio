@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "INX-051",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "partial_tracker.h:473 floors regionHalf at 3 bins while the energy at +-3 bins is counted as noise (lines 478-494); with the 1024-point short window (43 Hz bins, dual_stft_config.h) harmonics at 146.8 Hz are 3.4 bins apart, so the neighbour's main lobe is what is measured. Nothing guards it: harmonic_model_builder.h:161-169 only smooths the value, sample_analyzer.cpp:619 zeroes it only in the polyphonic pass 2, live_analysis_pipeline.cpp:519 and :565 use the same tracker, and harmonic_oscillator_bank.h:1031-1041 plays it as noise. My own run of SampleAnalyzer on clean 20-harmonic 1/k tones gave weighted bandwidths .157 / .192 / .157 / .103 / .030 / .001 at 130.8 / 146.8 / 164.8 / 185 / 220 / 261.6 Hz, the finding's numbers exactly, with harmonics 2-8 at .32 to .53 for 130.8 to 164.8 Hz. Holding one analysed frame in the bank, energy more than 28 Hz from any partial is -8.9 to -11 dB re total at 130.8 to 185 Hz and below -95 dB with bandwidth set to 0; with a darker 1/k^2 tone it is -14 to -22 dB, so the size depends on the spectrum. With the real frame sequence the gain is clear at 185 Hz (-10.8 against -71 dB) but below about 150 Hz other frame-to-frame defects already leave about -4 to -6 dB with bandwidth 0, so this fix alone does not clean those notes; the title's 30 to 57 % holds for harmonics 2 and up, not for the fundamental (about 0) or near 220 Hz (.03 to .10)."
+    }
+  ]
+}

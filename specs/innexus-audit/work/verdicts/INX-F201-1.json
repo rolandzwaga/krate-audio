@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "INX-F201",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "All five frame paths mask first and run the physics after it (processor.cpp:1350/1355, 1400/1404, 1641/1645, 1731/1735, 1801/1805; note-on processor_midi.cpp:215/236 then 425), and nothing masks again before the oscillator bank; applyCoupling (harmonic_physics.h:177-186) gives a zeroed slot c/2 * (left + right) and leaves a kept slot only (1 - c) * self. I recomputed the kernel on a 12-harmonic 1/n series: Odd Only H2 against H1 is about -15.6 dB at Coupling 0.2 and -3.5 dB at 0.5, and at 1.0 all odd harmonics are 0; Even Only at 0.75 gives H1 3.5 dB above H2, which agrees in size with the hunter's readings (that probe is not in specs/innexus-audit/probes, so I did not check its source). The four presets do ship the pair (tools/innexus_preset_generator.cpp:261-263, 661-663, 1352/1364, 1591/1595). Against the finding: the order Filter -> Modulators -> Physics is documented (specs/_archive_/122-harmonic-physics/spec.md FR-021, specs/_architecture_/innexus-plugin.md:966) and the neighbour blend is the specified FR-006 formula, but no document accepts that it undoes the filter, and MANUAL.md:181-182 promises that Odd / Even Only 'keeps only' those harmonics. Medium, not high: it needs two non-default controls together, the output is a clean timbre with conserved energy, and a fix changes the sound of shipped presets, so it is a design trap for a user ruling."
+    }
+  ]
+}

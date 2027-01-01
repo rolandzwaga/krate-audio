@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "INX-048",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "Traced: both voice-end branches (processor.cpp:2096-2134) reset the oscillator bank and the residual synth only, inactive voices are skipped (processor.cpp:1583, 1916), and initVoiceForNoteOn (processor_midi.cpp:130-345) clears the modal bank through setModes but never touches bodyResonance; the only reset is InnexusVoice::reset (innexus_voice.h:272), called from processor.cpp:219 and not per note. The body runs at processor.cpp:2039, before the release / ADSR gain, so its biquads and FDN stop at their ungated level and resume on the next note of that voice however long the silence was; I found no comment or doc that declares this intended. The impact is smaller than stated: it needs Body Mix and Physical Model Mix above 0 (Body Mix defaults to 0, component_state.h:164), the ring is at the fixed body-mode frequencies and not at the previous note's pitch, and 'louder than the note' comes from a second note with no excitation at Body Mix 1 on key 45, whose 110 Hz fundamental sits on a body mode at Size 0.5. My own simplified arithmetic model (modal path only, 1/n partials, struck notes held 0.1-0.4 s, no plugin render) puts the carried ring at about -39 to -79 dB below the note peak with the Tuned Drum, Struck Marimba, Plucked Guitar and Music Box body settings, and at -10 to -51 dB at Body Mix 1. I did not rerun the 0.0966 measurement in the plugin (a hook blocks builds), and sustained Bow notes, which keep driving the body until release, were not modelled and could carry more."
+    }
+  ]
+}

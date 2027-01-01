@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "INX-036",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "Traced: spectralDecay.deactivate() is called only in setActive (processor.cpp:217) and in the sidechain recovery, there only inside `if (voice_.isFrozen)` (:1384-1387); the source switch (:566-574), the sample recovery (:1627-1633), InnexusVoice::reset (innexus_voice.h:245) and note-on (processor_midi.cpp:172) leave it active, and its step (:1439-1442) needs sidechain mode, isFrozen and a render that did not return early at :1078-1095 for lack of a sounding voice. So a note that ends within the roughly 5.5 s fade leaves the flag set with no time limit, and broadcastFrameToVoices (:2453-2456) then loads every sample frame (:1652) with skipNormalization. The size follows from harmonic_oscillator_bank.h:327-348: the lost gain is min(0.5 / frame RMS, 20), so 26 dB is the cap, reached by quiet files such as the finding's 0.05-scale WAV; by the same formula a frame RMS of 0.1 loses about 14 dB and 0.2 about 8 dB, still clearly audible. The finding understates the reach: because note-on clears isFrozen, a confident and loud enough live frame at :1382 skips the deactivate, so by the code a new sidechain note played after the input has returned is also loaded raw until another freeze and recovery. Levels here are derived from the code; the finding's dB readings were not re-measured (a repository hook blocked building), and no comment or doc seen describes this as intended."
+    }
+  ]
+}

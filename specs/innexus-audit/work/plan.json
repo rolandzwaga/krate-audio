@@ -1,0 +1,4078 @@
+{
+  "phases": [
+    {
+      "n": 1,
+      "name": "Critical and high defects",
+      "goal": "Fix what makes Innexus play the wrong pitch, go silent, stick, click loudly or lose its settings; high findings whose fix corrects the analysis or resynthesis method itself are in phase 3."
+    },
+    {
+      "n": 2,
+      "name": "Medium defects",
+      "goal": "Fix the medium defects in frame routing, voices, physical models, sidechain, state and threading."
+    },
+    {
+      "n": 3,
+      "name": "Analysis and resynthesis corrections",
+      "goal": "Correct the pitch, partial and residual analysis first, then the synthesis that plays its frames."
+    },
+    {
+      "n": 4,
+      "name": "Dead parameters and preset data",
+      "goal": "Make every parameter act or go, then correct the factory presets that rely on controls with no effect."
+    },
+    {
+      "n": 5,
+      "name": "Low findings",
+      "goal": "Close the low findings that no other task covers."
+    },
+    {
+      "n": 6,
+      "name": "Tests",
+      "goal": "Replace tests that cannot fail and add the source-against-output comparisons the audit had to do by hand."
+    }
+  ],
+  "tasks": [
+    {
+      "task_id": "T1.1",
+      "phase": 1,
+      "title": "Partials keep their slot from frame to frame",
+      "finding_ids": [
+        "INX-001",
+        "INX-005",
+        "INX-089",
+        "INX-142",
+        "INX-153"
+      ],
+      "prerequisites": [],
+      "flags": [
+        "CROSS-PLUGIN IMPACT",
+        "PRESET-IMPACT"
+      ],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 70,
+      "touches": [
+        {
+          "file": "dsp/include/krate/dsp/processors/partial_tracker.h",
+          "symbols": [
+            "PartialTracker::updateLifecycles",
+            "PartialTracker::enforcePartialCap"
+          ]
+        },
+        {
+          "file": "dsp/include/krate/dsp/processors/multi_source_sieve.h",
+          "symbols": [
+            "MultiSourceSieve::buildPolyphonicFrame"
+          ]
+        },
+        {
+          "file": "dsp/include/krate/dsp/systems/harmonic_model_builder.h",
+          "symbols": [
+            "HarmonicModelBuilder::build"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/dsp/harmonic_modulator.h",
+          "symbols": [
+            "HarmonicModulator::getFrequencyMultipliers",
+            "HarmonicModulator::getPanOffsets"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/dsp/spectral_decay_envelope.h",
+          "symbols": [
+            "SpectralDecayEnvelope::processBlock"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/processor/processor.cpp",
+          "symbols": [
+            "Processor::broadcastFrameToVoices",
+            "render:frame-loop"
+          ]
+        },
+        {
+          "file": "dsp/tests/unit/processors/partial_tracker_tests.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "dsp/tests/unit/systems/harmonic_model_builder_tests.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "dsp/tests/unit/processors/multi_source_sieve_tests.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/unit/processor/sample_analyzer_tests.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/unit/processor/test_harmonic_modulator.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/unit/processor/test_spectral_decay_envelope.cpp",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "INX-001 and INX-005 propose two fixes for one cause: build the INX-005 one (a track stays at its array index), not the extra stateSlot field, because only it also fixes the oscillator bank. Order: tracker, then the builder reset at age 0, then the consumers that read list position as harmonic number (modulator range, Partial Count clamp, spectral decay). buildPolyphonicFrame compacts the list, so it must keep each partial at its tracker index too, and every reader of the list must accept empty slots (frequency 0, amplitude 0), including the peak list given to MultiPitchDetector. The admission by score of INX-142 must not move surviving tracks."
+    },
+    {
+      "task_id": "T1.2",
+      "phase": 1,
+      "title": "A note-off releases only the note it belongs to",
+      "finding_ids": [
+        "INX-006",
+        "INX-062",
+        "INX-129"
+      ],
+      "prerequisites": [],
+      "flags": [],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 30,
+      "touches": [
+        {
+          "file": "plugins/innexus/src/processor/processor_midi.cpp",
+          "symbols": [
+            "Processor::handleNoteOff"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/integration/innexus_processor_tests.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/integration/test_polyphonic_mpe.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/CMakeLists.txt",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [
+        "plugins/innexus/tests/integration/voice_lifecycle_test.cpp"
+      ],
+      "fix_notes": "One rule for both modes: compare noteId when both sides have one, else the pitch. Keep the sympathetic note-off running for an ignored release. Returning to a still-held earlier key is a new feature and is not part of this task."
+    },
+    {
+      "task_id": "T1.3",
+      "phase": 1,
+      "title": "Changing Voice Mode leaves no stuck notes",
+      "finding_ids": [
+        "INX-007"
+      ],
+      "prerequisites": [
+        "T1.2"
+      ],
+      "flags": [],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 50,
+      "touches": [
+        {
+          "file": "plugins/innexus/src/processor/processor_midi.cpp",
+          "symbols": [
+            "Processor::handleNoteOn",
+            "Processor::handleNoteOff",
+            "Processor::handlePitchBend",
+            "Processor::findVoiceByNoteId"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/processor/processor.cpp",
+          "symbols": [
+            "Processor::setActive",
+            "Processor::broadcastFrameToVoices",
+            "render:slice-setup",
+            "render:voice-loop"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/processor/processor.h",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/integration/voice_lifecycle_test.cpp",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "Factor the release code of handleNoteOff into releaseVoice first, then add syncVoiceMode, then let the voice loops run over all voices. Held notes end at a mode change; say so in the commit. Output without a mode change must stay bit-identical."
+    },
+    {
+      "task_id": "T1.4",
+      "phase": 1,
+      "title": "Key, pitch bend and tuning reach every sound source at once",
+      "finding_ids": [
+        "INX-004",
+        "INX-044",
+        "INX-064",
+        "INX-114",
+        "INX-130",
+        "INX-131"
+      ],
+      "prerequisites": [],
+      "flags": [],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 55,
+      "touches": [
+        {
+          "file": "plugins/innexus/src/processor/processor_midi.cpp",
+          "symbols": [
+            "initVoiceForNoteOn",
+            "Processor::handleNoteOn",
+            "Processor::handlePitchBend",
+            "Processor::onNoteExpression"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/processor/processor.cpp",
+          "symbols": [
+            "Processor::broadcastFrameToVoices"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/processor/processor.h",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/processor/innexus_voice.h",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/unit/processor/waveguide_integration_test.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/integration/test_physical_model_output_levels.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/integration/test_polyphonic_mpe.cpp",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "Order: tune waveguide noteOn to targetPitch (INX-004), then one applyVoicePitch helper that sets the bank and retunes the string, used by bend, tuning expression and the frame broadcast. Send Decay and Brightness to the string in the same broadcast, only when the value changed. A string whose pitch did not change must not be retuned. The measured-pitch test of INX-064 goes in first."
+    },
+    {
+      "task_id": "T1.5",
+      "phase": 1,
+      "title": "Map the pitch-bend wheel in VST3 hosts",
+      "finding_ids": [
+        "INX-059",
+        "INX-063"
+      ],
+      "prerequisites": [],
+      "flags": [
+        "UI"
+      ],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 40,
+      "touches": [
+        {
+          "file": "plugins/innexus/src/plugin_ids.h",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/controller/controller.h",
+          "symbols": [
+            "Controller",
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/controller/controller.cpp",
+          "symbols": [
+            "Controller::initialize",
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/processor/processor_params.cpp",
+          "symbols": [
+            "Processor::policyOf",
+            "Processor::onParam"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/integration/innexus_processor_tests.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/CMakeLists.txt",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [
+        "plugins/innexus/tests/unit/vst/midi_mapping_test.cpp"
+      ],
+      "fix_notes": "Follow plugins/vorago/src/controller/controller.cpp getMidiControllerAssignment. The new parameter is hidden and is not written to the state or the presets. The sustain pedal is a feature and stays out."
+    },
+    {
+      "task_id": "T1.6",
+      "phase": 1,
+      "title": "A note change fades the old sound out at its own level",
+      "finding_ids": [
+        "INX-046",
+        "INX-048",
+        "INX-057",
+        "INX-067",
+        "INX-119"
+      ],
+      "prerequisites": [],
+      "flags": [
+        "CROSS-PLUGIN IMPACT"
+      ],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 75,
+      "touches": [
+        {
+          "file": "plugins/innexus/src/processor/innexus_voice.h",
+          "symbols": [
+            "InnexusVoice::beginHarmonicTransition",
+            "InnexusVoice::applyHarmonicTransition",
+            "InnexusVoice::reset",
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/processor/processor_midi.cpp",
+          "symbols": [
+            "initVoiceForNoteOn",
+            "Processor::handleNoteOn"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/processor/processor.cpp",
+          "symbols": [
+            "render:voice-loop"
+          ]
+        },
+        {
+          "file": "dsp/include/krate/dsp/processors/body_resonance.h",
+          "symbols": [
+            "BodyResonance::reset",
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/integration/transition_crossfade_tests.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/unit/processor/body_resonance_integration_tests.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "dsp/tests/unit/processors/body_resonance_tests.cpp",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "All five replace the gain or the state of the old note in one sample. Order: store the per-voice output gain of the last sample, fade the outgoing oscillator bank with it, then the fade-out of the physical signal, the velocity glide on a retrigger and the cleared body for a voice that was idle. The freeze, source and recovery transitions keep the present gain order. Add the steal and retrigger click tests of INX-067 first."
+    },
+    {
+      "task_id": "T1.7",
+      "phase": 1,
+      "title": "Modal resonator modes follow harmonic numbers, not list slots",
+      "finding_ids": [
+        "INX-047",
+        "INX-F101",
+        "INX-F102",
+        "INX-F103"
+      ],
+      "prerequisites": [
+        "T1.1"
+      ],
+      "flags": [
+        "PRESET-IMPACT"
+      ],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 60,
+      "touches": [
+        {
+          "file": "plugins/innexus/src/processor/innexus_voice.h",
+          "symbols": [
+            "InnexusVoice::reset",
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/processor/processor_midi.cpp",
+          "symbols": [
+            "initVoiceForNoteOn"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/processor/processor.cpp",
+          "symbols": [
+            "Processor::broadcastFrameToVoices"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/unit/processor/test_physical_model.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/integration/test_physical_model_output_levels.cpp",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "One new method, InnexusVoice::loadModalFrame, replaces the two copied loops and carries all four fixes: mode = harmonicIndex - 1, ratio from harmonicIndex and inharmonicDeviation, and a silent partial keeps its mode at the activity threshold so it rings out. Do not change modal_resonator_bank.h. No allocation."
+    },
+    {
+      "task_id": "T1.8",
+      "phase": 1,
+      "title": "Give the Impact exciter headroom in the modal bank",
+      "finding_ids": [
+        "INX-045",
+        "INX-065"
+      ],
+      "prerequisites": [
+        "T1.7"
+      ],
+      "flags": [
+        "PRESET-IMPACT"
+      ],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "before",
+      "ruling_question": "A struck (Impact) modal note runs into the soft clip and comes out as a square wave at 0.707 x velocity. (a) Scale each strike to a peak of about 0.35 so the modes are heard: Impact presets become cleaner and quieter. (b) Keep the level of today and raise only the clip threshold: less change, still distorted on hard strikes. (c) Keep the present sound.",
+      "ruling_default": "(a) normalise the strike to a peak of about 0.35",
+      "estimate_min": 45,
+      "touches": [
+        {
+          "file": "plugins/innexus/src/processor/processor_midi.cpp",
+          "symbols": [
+            "initVoiceForNoteOn"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/integration/test_physical_model_output_levels.cpp",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "Turn the WARN diagnostics of INX-065 into CHECKs first; they are the red test. Set the gain back to 1 for Residual and Bow, and never change it on a held retrigger. Calibrate with one render and list the level of each Impact preset before and after."
+    },
+    {
+      "task_id": "T1.9",
+      "phase": 1,
+      "title": "The waveguide string is plucked and tuned whenever it starts to sound",
+      "finding_ids": [
+        "INX-042",
+        "INX-043",
+        "INX-066"
+      ],
+      "prerequisites": [
+        "T1.4",
+        "T1.6"
+      ],
+      "flags": [],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 45,
+      "touches": [
+        {
+          "file": "plugins/innexus/src/processor/processor_midi.cpp",
+          "symbols": [
+            "initVoiceForNoteOn"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/processor/processor.cpp",
+          "symbols": [
+            "render:evolution-setup"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/unit/processor/waveguide_integration_test.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/integration/test_physical_model_output_levels.cpp",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "A repeated key and a switch to Waveguide on a sounding voice both leave the string without a noteOn. Share one helper that sets stiffness, pick position, decay and brightness and then starts the string. A held voice re-struck by Impact or Bow keeps its ringing string. The switch tests of INX-066 must run the Processor, not a copied crossfade."
+    },
+    {
+      "task_id": "T1.10",
+      "phase": 1,
+      "title": "ADSR Amount between 0 and 1 releases and attacks without a jump",
+      "finding_ids": [
+        "INX-056",
+        "INX-132"
+      ],
+      "prerequisites": [],
+      "flags": [],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 45,
+      "touches": [
+        {
+          "file": "plugins/innexus/src/processor/processor_midi.cpp",
+          "symbols": [
+            "Processor::handleNoteOff",
+            "Processor::handleNoteOn"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/processor/processor.cpp",
+          "symbols": [
+            "Processor::getTailSamples",
+            "render:voice-loop"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/integration/test_adsr_envelope.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/unit/processor/tail_samples_test.cpp",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "Let the dry share use the normal release gain while the envelope releases, free the voice only when both are down, and snap the amount smoother for a voice that was idle. Amount 0 and Amount 1 must stay bit-identical."
+    },
+    {
+      "task_id": "T1.11",
+      "phase": 1,
+      "title": "Polyphony compensation glides with the voice envelopes",
+      "finding_ids": [
+        "INX-058"
+      ],
+      "prerequisites": [
+        "T1.10"
+      ],
+      "flags": [],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 35,
+      "touches": [
+        {
+          "file": "plugins/innexus/src/processor/processor.cpp",
+          "symbols": [
+            "Processor::setActive",
+            "render:voice-loop"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/processor/processor.h",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/integration/test_polyphonic_mpe.cpp",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "The weight of a voice is its squared envelope gain as INX-056 leaves it. A single voice and mono mode stay at exactly 1, and a sustained chord keeps its level."
+    },
+    {
+      "task_id": "T1.12",
+      "phase": 1,
+      "title": "Reopening a project keeps the saved ADSR",
+      "finding_ids": [
+        "INX-003"
+      ],
+      "prerequisites": [],
+      "flags": [
+        "STATE-COMPAT",
+        "THREADING"
+      ],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 35,
+      "touches": [
+        {
+          "file": "plugins/innexus/src/processor/processor.cpp",
+          "symbols": [
+            "Processor::loadSample",
+            "Processor::checkForNewAnalysis"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/processor/processor.h",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/processor/processor_state.cpp",
+          "symbols": [
+            "Processor::applyState"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/processor/processor_messages.cpp",
+          "symbols": [
+            "Processor::notify"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/integration/state_load_threading_tests.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/unit/processor/test_memory_slot_adsr.cpp",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "Only a load or drop by the user may adopt the detected envelope. The sustain loop points still come from the analysis in both cases. No change to the state format."
+    },
+    {
+      "task_id": "T1.13",
+      "phase": 1,
+      "title": "Modulator Note Value decodes the entry its menu shows",
+      "finding_ids": [
+        "INX-002"
+      ],
+      "prerequisites": [],
+      "flags": [
+        "STATE-COMPAT",
+        "PRESET-IMPACT"
+      ],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 40,
+      "touches": [
+        {
+          "file": "plugins/innexus/src/processor/processor.cpp",
+          "symbols": [
+            "Processor::updateModRateTargets"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/processor/processor.h",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/state/component_state.h",
+          "symbols": [
+            "ComponentState",
+            "writeComponentState",
+            "readComponentState"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/controller/controller.cpp",
+          "symbols": [
+            "Controller::initialize"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/integration/test_modulator_sync.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/unit/vst/state_ranges_test.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/unit/vst/state_writer_pin_test.cpp",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "Fix the decoder and the three defaults together. A state of an older version that holds exactly 0.5 has always sounded as 1/8 and must be read as entry 10. Check the note values the preset generator writes and list any factory preset whose rate changes."
+    },
+    {
+      "task_id": "T1.14",
+      "phase": 1,
+      "title": "One default per parameter for host, processor and state",
+      "finding_ids": [
+        "INX-038",
+        "INX-040",
+        "INX-111"
+      ],
+      "prerequisites": [
+        "T1.13"
+      ],
+      "flags": [
+        "UI",
+        "STATE-COMPAT"
+      ],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 50,
+      "touches": [
+        {
+          "file": "plugins/innexus/src/controller/controller.cpp",
+          "symbols": [
+            "Controller::initialize"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/controller/controller_param_display.cpp",
+          "symbols": [
+            "formatGainAsDb"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/parameters/innexus_params.h",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/state/component_state.h",
+          "symbols": [
+            "ComponentState"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/processor/processor.h",
+          "symbols": [
+            "parameter default initialisers"
+          ]
+        },
+        {
+          "file": "plugins/innexus/resources/editor.uidesc",
+          "symbols": [
+            "Master Gain control"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/unit/vst/innexus_vst_tests.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/unit/vst/state_ranges_test.cpp",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "Put the defaults in one constexpr table and use it in all three places. Where they disagree, the sound of a fresh instance wins; Evolution Speed and the modulator rates take the registered values 0.1 Hz and 1 Hz as INX-111 states. Change the Master Gain display, not the gain. A test compares the host default of every parameter with the processor member."
+    },
+    {
+      "task_id": "T1.15",
+      "phase": 1,
+      "title": "Sample files open with any path, and a failed load says so",
+      "finding_ids": [
+        "INX-022",
+        "INX-023"
+      ],
+      "prerequisites": [],
+      "flags": [
+        "UI",
+        "THREADING"
+      ],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 50,
+      "touches": [
+        {
+          "file": "plugins/innexus/src/dsp/sample_analyzer.cpp",
+          "symbols": [
+            "SampleAnalyzer::startAnalysis"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/processor/processor_messages.cpp",
+          "symbols": [
+            "Processor::notify"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/controller/controller.cpp",
+          "symbols": [
+            "Controller::notify"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/controller/controller_state.cpp",
+          "symbols": [
+            "Controller::setComponentState"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/controller/controller_view_sync.cpp",
+          "symbols": [
+            "Controller::onSampleFileSelected",
+            "Controller::setSampleFilenameDisplay"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/integration/sample_load_e2e_tests.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/unit/controller/test_sample_drop.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/unit/vst/controller_state_tests.cpp",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "One helper turns the stored UTF-8 bytes into a std::filesystem::path and opens the WAV (wide call on Windows only); the check of INX-022 and the analyzer both use it. The stored path bytes do not change, and a state load with a missing file still keeps its path."
+    },
+    {
+      "task_id": "T1.16",
+      "phase": 1,
+      "title": "Filter, modulators and physics act on every frame that is played",
+      "finding_ids": [
+        "INX-024",
+        "INX-030",
+        "INX-084"
+      ],
+      "prerequisites": [
+        "T1.1"
+      ],
+      "flags": [
+        "PRESET-IMPACT"
+      ],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 65,
+      "touches": [
+        {
+          "file": "plugins/innexus/src/processor/processor.cpp",
+          "symbols": [
+            "render:filter",
+            "render:morph",
+            "render:live-freeze",
+            "render:frame-loop"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/processor/processor.h",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/processor/processor_midi.cpp",
+          "symbols": [
+            "initVoiceForNoteOn",
+            "Processor::handleNoteOn"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/integration/musical_control_tests.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/integration/test_sidechain_signal_end.cpp",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "One helper prepares a frame (mask by harmonic number computed on that frame, modulator amplitude, physics) and every path calls it, including the held last frame and the sidechain fade. Keep the present order of the three stages; T2.1 decides about it. Then remove filterMask_ and stdPartials."
+    },
+    {
+      "task_id": "T1.17",
+      "phase": 1,
+      "title": "Evolution and Blend own the oscillators while they are on",
+      "finding_ids": [
+        "INX-025",
+        "INX-090"
+      ],
+      "prerequisites": [
+        "T1.16"
+      ],
+      "flags": [
+        "PRESET-IMPACT"
+      ],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 50,
+      "touches": [
+        {
+          "file": "plugins/innexus/src/processor/processor.cpp",
+          "symbols": [
+            "render:morph",
+            "render:live-freeze",
+            "render:evolution-setup",
+            "render:frame-loop"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/integration/test_m6_pipeline_integration.cpp",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "Compute one flag for \"frames come from the memory slots\" before the morph block and skip the normal loads while it is set, but keep their state updates. Load the normal frame once when it clears. Only then can blend with all weights at 0 load silence."
+    },
+    {
+      "task_id": "T1.18",
+      "phase": 1,
+      "title": "Freeze, morph and recall work whichever voice sounds, and with none",
+      "finding_ids": [
+        "INX-027",
+        "INX-028",
+        "INX-102"
+      ],
+      "prerequisites": [],
+      "flags": [],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 45,
+      "touches": [
+        {
+          "file": "plugins/innexus/src/processor/processor.cpp",
+          "symbols": [
+            "render:early-return",
+            "render:freeze",
+            "render:morph",
+            "render:slice-setup"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/integration/musical_control_tests.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/integration/test_polyphonic_mpe.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/integration/test_sidechain_signal_end.cpp",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "Share the capture of the frozen frame between the early and the main block, test \"any voice active\" instead of voice 0, and let a frozen frame count as a source in the silence test. With no analysis and no live frame, freeze still captures an empty frame."
+    },
+    {
+      "task_id": "T1.19",
+      "phase": 1,
+      "title": "Amplitude modulation survives the bank normalisation",
+      "finding_ids": [
+        "INX-026"
+      ],
+      "prerequisites": [
+        "T1.16"
+      ],
+      "flags": [
+        "CROSS-PLUGIN IMPACT",
+        "PRESET-IMPACT"
+      ],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 40,
+      "touches": [
+        {
+          "file": "dsp/include/krate/dsp/processors/harmonic_oscillator_bank.h",
+          "symbols": [
+            "HarmonicOscillatorBank::loadFrame"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/processor/processor.cpp",
+          "symbols": [
+            "Processor::applyModulatorAmplitude",
+            "Processor::broadcastFrameToVoices"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/processor/processor.h",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/processor/processor_midi.cpp",
+          "symbols": [
+            "Processor::handleNoteOn"
+          ]
+        },
+        {
+          "file": "dsp/tests/unit/processors/harmonic_oscillator_bank_tests.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/integration/test_m6_pipeline_integration.cpp",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "The bank gets an optional reference energy; loads without it stay bit-identical for every other user of the header. Name the factory presets with an amplitude modulator and give their levels before and after."
+    },
+    {
+      "task_id": "T1.20",
+      "phase": 1,
+      "title": "The bank gain falls at once when the source gets louder",
+      "finding_ids": [
+        "INX-054"
+      ],
+      "prerequisites": [],
+      "flags": [
+        "CROSS-PLUGIN IMPACT"
+      ],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 35,
+      "touches": [
+        {
+          "file": "dsp/include/krate/dsp/processors/harmonic_oscillator_bank.h",
+          "symbols": [
+            "HarmonicOscillatorBank::loadFrame",
+            "HarmonicOscillatorBank::reset",
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/processor/innexus_voice.h",
+          "symbols": [
+            "InnexusVoice::prepare"
+          ]
+        },
+        {
+          "file": "dsp/tests/unit/processors/harmonic_oscillator_bank_tests.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/integration/innexus_processor_tests.cpp",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "Behind an opt-in setter that only InnexusVoice::prepare switches on, for both banks. Profundum, Membrum, AnchorOscillator and HarmonicCloud must render bit-identically."
+    },
+    {
+      "task_id": "T1.21",
+      "phase": 1,
+      "title": "The fade after the sidechain stops keeps its level and ends with its source",
+      "finding_ids": [
+        "INX-035",
+        "INX-036"
+      ],
+      "prerequisites": [],
+      "flags": [
+        "CROSS-PLUGIN IMPACT"
+      ],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 45,
+      "touches": [
+        {
+          "file": "dsp/include/krate/dsp/processors/harmonic_oscillator_bank.h",
+          "symbols": [
+            "HarmonicOscillatorBank::loadFrame",
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/processor/processor.cpp",
+          "symbols": [
+            "Processor::onParamsDelivered",
+            "Processor::broadcastFrameToVoices"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/processor/processor_midi.cpp",
+          "symbols": [
+            "initVoiceForNoteOn"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/integration/test_sidechain_signal_end.cpp",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "Hold the last normalisation gain during the fade instead of skipping it; skipNormalization keeps its meaning because Profundum uses it. Then stop the decay envelope on a source change and at note-on, so that it cannot scale another path."
+    },
+    {
+      "task_id": "T1.22",
+      "phase": 1,
+      "title": "Blend pairs partials by harmonic number at matched levels",
+      "finding_ids": [
+        "INX-029",
+        "INX-088"
+      ],
+      "prerequisites": [],
+      "flags": [],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 45,
+      "touches": [
+        {
+          "file": "plugins/innexus/src/dsp/harmonic_blender.h",
+          "symbols": [
+            "HarmonicBlender::blend"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/processor/processor.cpp",
+          "symbols": [
+            "render:morph"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/unit/processor/test_harmonic_blender.cpp",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "Collect by harmonic number and divide the summed frequency by its own weight, then bring the live frame to the level of the normalised snapshots, in blend and before the morph. The amplitude stays a weighted sum."
+    },
+    {
+      "task_id": "T1.23",
+      "phase": 1,
+      "title": "Every poly voice plays the sample from its own position",
+      "finding_ids": [
+        "INX-055"
+      ],
+      "prerequisites": [
+        "T1.16",
+        "T1.17",
+        "T1.7"
+      ],
+      "flags": [],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 75,
+      "touches": [
+        {
+          "file": "plugins/innexus/src/processor/processor.cpp",
+          "symbols": [
+            "Processor::broadcastFrameToVoices",
+            "Processor::applyHarmonicPhysics",
+            "Processor::applyModulatorAmplitude",
+            "render:frame-loop"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/processor/processor.h",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/processor/innexus_voice.h",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/processor/processor_midi.cpp",
+          "symbols": [
+            "Processor::handleNoteOn"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/integration/test_polyphonic_mpe.cpp",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "Split the per-voice body of broadcastFrameToVoices into loadFrameIntoVoice first, with no change of output, then move the playhead, the confidence freeze and the physics state into the voice. Sidechain, freeze, evolution and blend stay global. Mono output must stay bit-identical."
+    },
+    {
+      "task_id": "T1.24",
+      "phase": 1,
+      "title": "The residual keeps playing in unvoiced parts",
+      "finding_ids": [
+        "INX-052"
+      ],
+      "prerequisites": [
+        "T1.23"
+      ],
+      "flags": [
+        "PRESET-IMPACT"
+      ],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 35,
+      "touches": [
+        {
+          "file": "plugins/innexus/src/processor/processor.cpp",
+          "symbols": [
+            "render:frame-loop",
+            "render:live-freeze",
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/processor/processor.h",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/integration/residual_integration_tests.cpp",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "Load only the residual for a low-confidence frame, per voice after INX-055, and keep the harmonic bank on the held frame. A gated live frame still loads nothing."
+    },
+    {
+      "task_id": "T1.25",
+      "phase": 1,
+      "title": "Detect attack and steady state on real samples",
+      "finding_ids": [
+        "INX-060",
+        "INX-128"
+      ],
+      "prerequisites": [],
+      "flags": [],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 45,
+      "touches": [
+        {
+          "file": "plugins/innexus/src/dsp/envelope_detector.h",
+          "symbols": [
+            "EnvelopeDetector::detect"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/unit/processor/test_envelope_detector.cpp",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "First the peak index (first frame at 0.9 of the peak, extended to its local maximum), then the plateau search on a 250 ms scale that bridges short gaps, then the fallback for a decay without a plateau. Test a pluck, an organ, a slow pad and a looped string."
+    },
+    {
+      "task_id": "T1.26",
+      "phase": 1,
+      "title": "The live noise gate clears the tracker and the model",
+      "finding_ids": [
+        "INX-012"
+      ],
+      "prerequisites": [],
+      "flags": [],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 25,
+      "touches": [
+        {
+          "file": "plugins/innexus/src/dsp/live_analysis_pipeline.cpp",
+          "symbols": [
+            "LiveAnalysisPipeline::pushSamples",
+            "LiveAnalysisPipeline::prepare",
+            "LiveAnalysisPipeline::reset"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/dsp/live_analysis_pipeline.h",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/unit/processor/live_analysis_pipeline_tests.cpp",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "Reset both on the first gated hop only, and close the mode crossfade with them. Audio thread: fixed arrays, no allocation."
+    },
+    {
+      "task_id": "T1.27",
+      "phase": 1,
+      "title": "The offline analysis keeps quiet decays",
+      "finding_ids": [
+        "INX-020",
+        "INX-143"
+      ],
+      "prerequisites": [],
+      "flags": [],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 30,
+      "touches": [
+        {
+          "file": "plugins/innexus/src/dsp/sample_analyzer.cpp",
+          "symbols": [
+            "SampleAnalyzer::analyzeOnThread"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/unit/processor/sample_analyzer_tests.cpp",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "Use the ungated pre-processing in both passes and reset it before pass 2. Check that the noise floor of a real recording does not come back as partials."
+    },
+    {
+      "task_id": "T1.28",
+      "phase": 1,
+      "title": "The live residual removes the partials of every note of a chord",
+      "finding_ids": [
+        "INX-033",
+        "INX-141"
+      ],
+      "prerequisites": [],
+      "flags": [],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 30,
+      "touches": [
+        {
+          "file": "plugins/innexus/src/dsp/live_analysis_pipeline.cpp",
+          "symbols": [
+            "LiveAnalysisPipeline::runPolyphonicAnalysis",
+            "LiveAnalysisPipeline::runMonophonicAnalysis"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/dsp/live_analysis_pipeline.h",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/unit/processor/live_analysis_pipeline_tests.cpp",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "Give the coring estimator all tracked partials instead of the strongest source. In the same function, split the model building out of runMonophonicAnalysis so that the fallback does not run the tracker twice. latestFrame_ does not change."
+    },
+    {
+      "task_id": "T1.29",
+      "phase": 1,
+      "title": "Multi-pitch detection fits a small audio block",
+      "finding_ids": [
+        "INX-037"
+      ],
+      "prerequisites": [],
+      "flags": [
+        "CROSS-PLUGIN IMPACT"
+      ],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 35,
+      "touches": [
+        {
+          "file": "dsp/include/krate/dsp/processors/multi_pitch_detector.h",
+          "symbols": [
+            "MultiPitchDetector::detect",
+            "MultiPitchDetector::computeSalience",
+            "+"
+          ]
+        },
+        {
+          "file": "dsp/tests/unit/processors/multi_pitch_detector_tests.cpp",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "Match peaks to candidates once per call with a sorted index and reuse the match in every voice pass. Results must be bit-identical; T3.2 changes them afterwards. Report the cost of one hop before and after."
+    },
+    {
+      "task_id": "T2.1",
+      "phase": 2,
+      "title": "The harmonic filter acts after the physics",
+      "finding_ids": [
+        "INX-F201"
+      ],
+      "prerequisites": [
+        "T1.16",
+        "T1.23"
+      ],
+      "flags": [
+        "PRESET-IMPACT"
+      ],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "before",
+      "ruling_question": "Coupling refills the harmonics that the Harmonic Filter removed; above 0.5 Odd Only plays the even harmonics. (a) Filter after the physics: the filter always holds, and Hollow Organ, Formant Shimmer, Bowed Glass and Glass Resonance change. (b) Keep the order: these presets stay as they are and Coupling goes on undoing the filter.",
+      "ruling_default": "(a) filter after the physics",
+      "estimate_min": 35,
+      "touches": [
+        {
+          "file": "plugins/innexus/src/processor/processor.cpp",
+          "symbols": [
+            "Processor::loadFrameIntoVoice",
+            "render:filter",
+            "render:morph",
+            "render:live-freeze",
+            "render:frame-loop"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/processor/processor_midi.cpp",
+          "symbols": [
+            "initVoiceForNoteOn",
+            "Processor::handleNoteOn"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/integration/test_harmonic_physics_integration.cpp",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "With the frame helper of T1.16 this is one change of order plus the note-on path, where the frame must be masked exactly once because the Low and High masks are gains. The physics agents then hold unfiltered levels."
+    },
+    {
+      "task_id": "T2.2",
+      "phase": 2,
+      "title": "Harmonic physics is keyed by harmonic and starts fresh with a phrase",
+      "finding_ids": [
+        "INX-F202",
+        "INX-F203",
+        "INX-F204"
+      ],
+      "prerequisites": [
+        "T1.1",
+        "T1.23"
+      ],
+      "flags": [
+        "PRESET-IMPACT"
+      ],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 45,
+      "touches": [
+        {
+          "file": "plugins/innexus/src/dsp/harmonic_physics.h",
+          "symbols": [
+            "HarmonicPhysics::applyCoupling",
+            "HarmonicPhysics::applyDynamics",
+            "HarmonicPhysics::reset"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/processor/processor_midi.cpp",
+          "symbols": [
+            "Processor::handleNoteOn"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/processor/processor.cpp",
+          "symbols": [
+            "Processor::checkForNewAnalysis"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/unit/processor/test_harmonic_physics.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/integration/test_harmonic_physics_integration.cpp",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "Index the agents and the coupling neighbours by harmonicIndex; frames without an index keep the slot rule. Reset at a note-on from silence and on a new analysis, but keep the inertia on a legato note. Coupling does not create a harmonic that the frame does not hold."
+    },
+    {
+      "task_id": "T2.3",
+      "phase": 2,
+      "title": "Evolution and Blend leave the ADSR parameters alone",
+      "finding_ids": [
+        "INX-041"
+      ],
+      "prerequisites": [
+        "T1.17"
+      ],
+      "flags": [
+        "STATE-COMPAT"
+      ],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 40,
+      "touches": [
+        {
+          "file": "plugins/innexus/src/processor/processor.cpp",
+          "symbols": [
+            "Processor::onCell",
+            "Processor::getTailSamples",
+            "render:frame-loop"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/processor/processor.h",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/unit/processor/test_memory_slot_adsr.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/integration/test_m6_pipeline_integration.cpp",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "Hold the interpolated ADSR in an audio-thread override that is read only while Evolution or Blend is active. The atomics, and so the saved state, stay the values of the user."
+    },
+    {
+      "task_id": "T2.4",
+      "phase": 2,
+      "title": "Evolution Random Walk moves and Cycle closes its loop",
+      "finding_ids": [
+        "INX-031",
+        "INX-094"
+      ],
+      "prerequisites": [],
+      "flags": [
+        "PRESET-IMPACT"
+      ],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 35,
+      "touches": [
+        {
+          "file": "plugins/innexus/src/dsp/evolution_engine.h",
+          "symbols": [
+            "EvolutionEngine::advance",
+            "EvolutionEngine::getInterpolatedFrame",
+            "EvolutionEngine::prepare"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/integration/test_evolution_engine.cpp",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "Random Walk glides to random targets at the set speed, which makes it the same in time at every sample rate and removes walkStepScale_; its rate test then compares travelled distance. Cycle gets a last segment back to waypoint 1. Ping-Pong does not change."
+    },
+    {
+      "task_id": "T2.5",
+      "phase": 2,
+      "title": "Freeze and Capture take the frame that is sounding",
+      "finding_ids": [
+        "INX-083",
+        "INX-085"
+      ],
+      "prerequisites": [
+        "T1.18"
+      ],
+      "flags": [],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 40,
+      "touches": [
+        {
+          "file": "plugins/innexus/src/processor/processor.cpp",
+          "symbols": [
+            "render:capture",
+            "render:freeze",
+            "render:morph"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/processor/processor.h",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/integration/harmonic_memory_tests.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/integration/musical_control_tests.cpp",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "One helper names the current source frame (the last good frame while the confidence freeze holds) and one computes the morph from its unprocessed sources. Capture must store neither filter nor modulation."
+    },
+    {
+      "task_id": "T2.6",
+      "phase": 2,
+      "title": "A new note starts from the frame that is playing",
+      "finding_ids": [
+        "INX-091",
+        "INX-155"
+      ],
+      "prerequisites": [
+        "T1.16",
+        "T1.17",
+        "T1.18"
+      ],
+      "flags": [],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 40,
+      "touches": [
+        {
+          "file": "plugins/innexus/src/processor/processor_midi.cpp",
+          "symbols": [
+            "initVoiceForNoteOn",
+            "Processor::handleNoteOn"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/processor/processor.h",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/processor/processor.cpp",
+          "symbols": [
+            "render:morph"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/integration/musical_control_tests.cpp",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "handleNoteOn chooses the frame (blend or evolution, frozen or morphed, live, else frame 0) through a helper that render shares, and applies Partial Count before the load. A plain sample note must stay bit-identical at full Partial Count."
+    },
+    {
+      "task_id": "T2.7",
+      "phase": 2,
+      "title": "The Freeze parameter always shows the real state",
+      "finding_ids": [
+        "INX-092",
+        "INX-093"
+      ],
+      "prerequisites": [],
+      "flags": [
+        "UI"
+      ],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "before",
+      "ruling_question": "Freeze On is saved with a project, but after loading nothing is frozen. (a) The first render with a source freezes its current frame, so On means frozen. (b) Freeze does not survive a load: the parameter goes back to Off and the host is told.",
+      "ruling_default": "(a) freeze the first frame that has a source",
+      "estimate_min": 35,
+      "touches": [
+        {
+          "file": "plugins/innexus/src/processor/processor.cpp",
+          "symbols": [
+            "Processor::setActive",
+            "render:recall"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/integration/harmonic_memory_tests.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/integration/musical_control_tests.cpp",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "Recall writes Freeze = 1 to the output parameter changes of the slice. The existing test \"recall/freeze state does not persist\" follows the ruling. The saved state format does not change."
+    },
+    {
+      "task_id": "T2.8",
+      "phase": 2,
+      "title": "The first memory recall fades in",
+      "finding_ids": [
+        "INX-108"
+      ],
+      "prerequisites": [],
+      "flags": [],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 25,
+      "touches": [
+        {
+          "file": "plugins/innexus/src/processor/processor.cpp",
+          "symbols": [
+            "render:recall"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/integration/harmonic_memory_tests.cpp",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "Start the harmonic transition on every recall with a sounding voice, not only from an engaged freeze, and let the incoming bank start at the gain of the recalled frame."
+    },
+    {
+      "task_id": "T2.9",
+      "phase": 2,
+      "title": "Morph pairs partials by harmonic and keeps their bandwidth",
+      "finding_ids": [
+        "INX-086",
+        "INX-087"
+      ],
+      "prerequisites": [
+        "T1.22"
+      ],
+      "flags": [
+        "CROSS-PLUGIN IMPACT",
+        "STATE-COMPAT"
+      ],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 55,
+      "touches": [
+        {
+          "file": "dsp/include/krate/dsp/processors/harmonic_frame_utils.h",
+          "symbols": [
+            "lerpHarmonicFrame"
+          ]
+        },
+        {
+          "file": "dsp/include/krate/dsp/processors/harmonic_snapshot.h",
+          "symbols": [
+            "HarmonicSnapshot",
+            "captureSnapshot",
+            "recallSnapshotToFrame"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/dsp/harmonic_blender.h",
+          "symbols": [
+            "HarmonicBlender::blend"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/dsp/harmonic_snapshot_json.h",
+          "symbols": [
+            "snapshotToJson",
+            "jsonToSnapshot"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/state/component_state.h",
+          "symbols": [
+            "writeComponentState",
+            "readComponentState"
+          ]
+        },
+        {
+          "file": "dsp/tests/unit/processors/harmonic_frame_utils_tests.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/integration/harmonic_memory_tests.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/unit/vst/state_writer_pin_test.cpp",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "First match by harmonicIndex and keep unmatched partials at their own frequency with a scaled amplitude. Then carry bandwidth through snapshot, recall, morph and blend. Old states and JSON files read bandwidth 0. Morph 0 and 1 must return the source frame exactly."
+    },
+    {
+      "task_id": "T2.10",
+      "phase": 2,
+      "title": "A large pitch change does not click",
+      "finding_ids": [
+        "INX-122"
+      ],
+      "prerequisites": [],
+      "flags": [
+        "CROSS-PLUGIN IMPACT"
+      ],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 35,
+      "touches": [
+        {
+          "file": "dsp/include/krate/dsp/processors/harmonic_oscillator_bank.h",
+          "symbols": [
+            "HarmonicOscillatorBank::loadFrame",
+            "HarmonicOscillatorBank::setTargetPitch",
+            "HarmonicOscillatorBank::processStereo"
+          ]
+        },
+        {
+          "file": "dsp/tests/unit/processors/harmonic_oscillator_bank_tests.cpp",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "No crossfade when the bank updates its frequencies continuously; otherwise store and fade left and right separately. The mono output of other users must stay bit-identical."
+    },
+    {
+      "task_id": "T2.11",
+      "phase": 2,
+      "title": "A dropped resonator mode is silent when it returns",
+      "finding_ids": [
+        "INX-F104"
+      ],
+      "prerequisites": [],
+      "flags": [
+        "CROSS-PLUGIN IMPACT"
+      ],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 30,
+      "touches": [
+        {
+          "file": "dsp/include/krate/dsp/processors/modal_resonator_bank.h",
+          "symbols": [
+            "ModalResonatorBank::computeModeCoefficients"
+          ]
+        },
+        {
+          "file": "dsp/tests/unit/processors/test_modal_resonator_bank.cpp",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "Clear up to the previous mode count. Compare the reference renders of Membrum, Seraphis, Vorago and Profundum; they may move only where a mode set shrinks and grows again."
+    },
+    {
+      "task_id": "T2.12",
+      "phase": 2,
+      "title": "The Bow sounds over the whole keyboard and the whole position range",
+      "finding_ids": [
+        "INX-107",
+        "INX-156"
+      ],
+      "prerequisites": [],
+      "flags": [
+        "CROSS-PLUGIN IMPACT",
+        "PRESET-IMPACT"
+      ],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 45,
+      "touches": [
+        {
+          "file": "dsp/include/krate/dsp/processors/modal_resonator_bank.h",
+          "symbols": [
+            "ModalResonatorBank::smoothCoefficients",
+            "ModalResonatorBank::recomputeBowWeights"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/processor/processor.cpp",
+          "symbols": [
+            "render:evolution-setup"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/integration/test_physical_model_output_levels.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "dsp/tests/unit/processors/modal_resonator_bank_bow_test.cpp",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "Scale the injection per mode so that the level at note 60 stays, with a limit that keeps the bow feedback stable. Clamp the bow position in Innexus to 0.02 to 0.98. Membrum uses the same bowed bank: put a level change there behind an opt-in."
+    },
+    {
+      "task_id": "T2.13",
+      "phase": 2,
+      "title": "No DC from the bowed string",
+      "finding_ids": [
+        "INX-106"
+      ],
+      "prerequisites": [],
+      "flags": [],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 30,
+      "touches": [
+        {
+          "file": "plugins/innexus/src/processor/innexus_voice.h",
+          "symbols": [
+            "InnexusVoice::prepare",
+            "InnexusVoice::reset",
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/processor/processor.cpp",
+          "symbols": [
+            "render:voice-loop"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/integration/test_physical_model_output_levels.cpp",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "A DC blocker near 10 Hz per voice on the summed physical signal, prepared at the host rate. waveguide_string.h stays as it is. Mix 0 must stay bit-exact."
+    },
+    {
+      "task_id": "T2.14",
+      "phase": 2,
+      "title": "Changing the Exciter on a held note crossfades and starts the bow",
+      "finding_ids": [
+        "INX-109",
+        "INX-113"
+      ],
+      "prerequisites": [],
+      "flags": [],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 45,
+      "touches": [
+        {
+          "file": "plugins/innexus/src/processor/innexus_voice.h",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/processor/processor.cpp",
+          "symbols": [
+            "render:evolution-setup",
+            "render:voice-loop"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/processor/processor_midi.cpp",
+          "symbols": [
+            "initVoiceForNoteOn"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/unit/processor/bow_exciter_switch_test.cpp",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "Keep the previous exciter per voice and fade between both signals over about 5 ms. A switch to Bow triggers the bow with the current pressure, speed and position. A note with another exciter clears the bow, so an active bow belongs to its note."
+    },
+    {
+      "task_id": "T2.15",
+      "phase": 2,
+      "title": "The bow follows its envelope and the resonator energy",
+      "finding_ids": [
+        "INX-112",
+        "INX-115"
+      ],
+      "prerequisites": [
+        "T1.9"
+      ],
+      "flags": [
+        "CROSS-PLUGIN IMPACT",
+        "PRESET-IMPACT"
+      ],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "before",
+      "ruling_question": "The bow plays at full force after its envelope reached 0, and its force limiter reads 0 from the modal bank. (a) Let the envelope scale the bow speed and give the limiter the real energy: bowed presets with a sustain below 1 get quieter and softer. (b) Fix only the 12 dB jump at the end of the resonator crossfade and keep the bowed sound of today.",
+      "ruling_default": "(a) envelope and limiter both act",
+      "estimate_min": 50,
+      "touches": [
+        {
+          "file": "dsp/include/krate/dsp/processors/bow_exciter.h",
+          "symbols": [
+            "BowExciter::computeFrictionSample",
+            "BowExciter::process",
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/processor/innexus_voice.h",
+          "symbols": [
+            "InnexusVoice::prepare",
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/processor/processor.cpp",
+          "symbols": [
+            "render:voice-loop"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/unit/processor/innexus_voice_bow_test.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/unit/processor/waveguide_integration_test.cpp",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "The envelope scaling is an opt-in setter, off for the friction exciter of Membrum. Follow the modal output in the voice and pass that energy to the bow. Remove gainMatch from the resonator crossfade whatever the ruling is."
+    },
+    {
+      "task_id": "T2.16",
+      "phase": 2,
+      "title": "Physical Model Mix 0 always plays the residual",
+      "finding_ids": [
+        "INX-118"
+      ],
+      "prerequisites": [],
+      "flags": [
+        "PRESET-IMPACT"
+      ],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "before",
+      "ruling_question": "Below Physical Model Mix 1, the Impact and Bow exciters replace the residual noise of the sample with their raw excitation signal. (a) The dry part is always the residual, whatever the exciter: presets with Impact or Bow below mix 1 change. (b) Keep the raw exciter as the dry part.",
+      "ruling_default": "(a) the dry part is always the residual",
+      "estimate_min": 30,
+      "touches": [
+        {
+          "file": "plugins/innexus/src/processor/processor.cpp",
+          "symbols": [
+            "render:voice-loop"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/unit/processor/test_physical_model.cpp",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "Run the residual synthesiser for every exciter and use the exciter only to drive the resonator. Mix 1 with any exciter and every mix with the Residual exciter must stay bit-identical."
+    },
+    {
+      "task_id": "T2.17",
+      "phase": 2,
+      "title": "Physical Model Mix changes without steps",
+      "finding_ids": [
+        "INX-049"
+      ],
+      "prerequisites": [],
+      "flags": [],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 25,
+      "touches": [
+        {
+          "file": "plugins/innexus/src/processor/processor.h",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/processor/processor.cpp",
+          "symbols": [
+            "Processor::setupProcessing",
+            "Processor::syncLevelSmoothers",
+            "render:slice-setup",
+            "render:voice-loop"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/integration/test_physical_model_output_levels.cpp",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "Smooth it per sample next to the harmonic level. A settled 0 must be exactly 0, so that mix 0 stays bit-exact."
+    },
+    {
+      "task_id": "T2.18",
+      "phase": 2,
+      "title": "Pan expression is a balance with no jump at the centre",
+      "finding_ids": [
+        "INX-133"
+      ],
+      "prerequisites": [],
+      "flags": [],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 25,
+      "touches": [
+        {
+          "file": "plugins/innexus/src/processor/processor.cpp",
+          "symbols": [
+            "render:voice-loop"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/integration/test_polyphonic_mpe.cpp",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "Scale left and right of the stereo voice, normalised to 1 at the centre, and keep the exact bypass at 0.5."
+    },
+    {
+      "task_id": "T2.19",
+      "phase": 2,
+      "title": "Sympathetic resonators get the right pitch, gain and decay",
+      "finding_ids": [
+        "INX-104",
+        "INX-116",
+        "INX-117"
+      ],
+      "prerequisites": [],
+      "flags": [
+        "CROSS-PLUGIN IMPACT",
+        "PRESET-IMPACT"
+      ],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 45,
+      "touches": [
+        {
+          "file": "dsp/include/krate/dsp/systems/sympathetic_resonance.h",
+          "symbols": [
+            "SympatheticResonance::noteOn",
+            "SympatheticResonance::setDecay"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/processor/processor_midi.cpp",
+          "symbols": [
+            "Processor::handleNoteOn"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/processor/processor.cpp",
+          "symbols": [
+            "render:early-return",
+            "render:slice-setup"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/unit/processor/sympathetic_resonance_integration_test.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "dsp/tests/unit/systems/sympathetic_resonance_test.cpp",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "Recompute the gain on a merge, send the decay before the events and the no-voice return, and take the partial ratios from the frame of the note. The decay setting is inert on first notes in 17 factory presets today; list their tails before and after."
+    },
+    {
+      "task_id": "T2.20",
+      "phase": 2,
+      "title": "One owner for every finished analysis",
+      "finding_ids": [
+        "INX-123",
+        "INX-124",
+        "INX-125",
+        "INX-126"
+      ],
+      "prerequisites": [
+        "T1.12",
+        "T1.15"
+      ],
+      "flags": [
+        "THREADING",
+        "STATE-COMPAT"
+      ],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 65,
+      "touches": [
+        {
+          "file": "plugins/innexus/src/dsp/sample_analyzer.h",
+          "symbols": [
+            "*"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/dsp/sample_analyzer.cpp",
+          "symbols": [
+            "SampleAnalyzer::startAnalysis",
+            "SampleAnalyzer::takeResult",
+            "SampleAnalyzer::cancel",
+            "SampleAnalyzer::~SampleAnalyzer",
+            "SampleAnalyzer::analyzeOnThread",
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/dsp/sample_analysis.h",
+          "symbols": [
+            "SampleAnalysis"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/processor/processor.h",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/processor/processor.cpp",
+          "symbols": [
+            "Processor::~Processor",
+            "Processor::cleanupPendingDeletion",
+            "Processor::setActive",
+            "Processor::loadSample",
+            "Processor::checkForNewAnalysis"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/processor/processor_state.cpp",
+          "symbols": [
+            "Processor::applyState"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/integration/state_load_threading_tests.cpp",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "Order: the atomic hand-over in SampleAnalyzer, then discard() for a state without a sample, then the lock-free list of retired analyses, then the wait for an offline render. Free only outside process() and under lifecycleMutex_; process() never waits or allocates."
+    },
+    {
+      "task_id": "T2.21",
+      "phase": 2,
+      "title": "Each instance keeps its own display entry",
+      "finding_ids": [
+        "INX-127",
+        "INX-159",
+        "INX-160"
+      ],
+      "prerequisites": [],
+      "flags": [
+        "THREADING",
+        "UI",
+        "STATE-COMPAT"
+      ],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 50,
+      "touches": [
+        {
+          "file": "plugins/innexus/src/processor/processor_state.cpp",
+          "symbols": [
+            "Processor::applyState"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/processor/processor.cpp",
+          "symbols": [
+            "Processor::terminate"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/processor/processor_messages.cpp",
+          "symbols": [
+            "Processor::sendDisplayData",
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/controller/controller.cpp",
+          "symbols": [
+            "Controller::notify",
+            "Controller::configureWindows"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/controller/controller_view_sync.cpp",
+          "symbols": [
+            "Controller::onDisplayTimerFired"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/unit/vst/controller_state_tests.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/integration/test_data_exchange_pipeline.cpp",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "Follow the registerInstanceIfFree pattern of plugins/disrumpo/src/processor/processor_state.cpp and tell the controller when the processor kept its own id. Look the entry up at each fallback tick, which also fixes the display after the first close, and make the copy untearable."
+    },
+    {
+      "task_id": "T2.22",
+      "phase": 2,
+      "title": "Typed values use the unit that the display shows",
+      "finding_ids": [
+        "INX-110"
+      ],
+      "prerequisites": [
+        "T1.14"
+      ],
+      "flags": [
+        "UI"
+      ],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 45,
+      "touches": [
+        {
+          "file": "plugins/innexus/src/controller/controller.h",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/controller/controller_param_display.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/unit/vst/innexus_vst_tests.cpp",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "Add getParamValueByString with the inverse of every formatter, after the Master Gain display is right. The test sends every displayed string back through it and expects the same value."
+    },
+    {
+      "task_id": "T2.23",
+      "phase": 2,
+      "title": "A held note comes back when the sidechain returns quieter",
+      "finding_ids": [
+        "INX-034"
+      ],
+      "prerequisites": [],
+      "flags": [],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 30,
+      "touches": [
+        {
+          "file": "plugins/innexus/src/processor/processor.cpp",
+          "symbols": [
+            "Processor::setActive",
+            "render:live-freeze"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/processor/processor.h",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/integration/test_sidechain_signal_end.cpp",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "The amplitude test protects only a running fade, and only against short bursts: 8 confident live frames in a row always recover. A single noisy frame must still not interrupt the fade."
+    },
+    {
+      "task_id": "T2.24",
+      "phase": 2,
+      "title": "Old live frames do not play on",
+      "finding_ids": [
+        "INX-100",
+        "INX-101"
+      ],
+      "prerequisites": [
+        "T1.21"
+      ],
+      "flags": [],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 45,
+      "touches": [
+        {
+          "file": "plugins/innexus/src/processor/processor.cpp",
+          "symbols": [
+            "Processor::processSidechainSlice",
+            "Processor::nextCut",
+            "Processor::onParamsDelivered"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/processor/processor_midi.cpp",
+          "symbols": [
+            "initVoiceForNoteOn"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/integration/sidechain_integration_tests.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/integration/test_sidechain_signal_end.cpp",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "A missing input counts as silence and runs through the normal path, so the gate and the fade act. A note into a silent sidechain is silent, and a source change clears the live frames and the pipeline. Check the resets with the process() allocation probe."
+    },
+    {
+      "task_id": "T3.1",
+      "phase": 3,
+      "title": "Pre-processing leaves the analysed tone unchanged",
+      "finding_ids": [
+        "INX-013",
+        "INX-079"
+      ],
+      "prerequisites": [],
+      "flags": [],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 30,
+      "touches": [
+        {
+          "file": "plugins/innexus/src/dsp/pre_processing_pipeline.h",
+          "symbols": [
+            "PreProcessingPipeline",
+            "PreProcessingPipeline::applyTransientSuppression",
+            "PreProcessingPipeline::prepare"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/unit/processor/pre_processing_pipeline_tests.cpp",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "Transient suppression goes off by default and the DC estimator drops to 5 Hz. Adapt the 13 ms convergence test only if the combined output misses it."
+    },
+    {
+      "task_id": "T3.2",
+      "phase": 3,
+      "title": "Multi-pitch detection returns a true pitch and a true confidence",
+      "finding_ids": [
+        "INX-018",
+        "INX-019"
+      ],
+      "prerequisites": [
+        "T1.29"
+      ],
+      "flags": [
+        "CROSS-PLUGIN IMPACT",
+        "LITERATURE"
+      ],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 50,
+      "touches": [
+        {
+          "file": "dsp/include/krate/dsp/processors/multi_pitch_detector.h",
+          "symbols": [
+            "MultiPitchDetector::detect",
+            "MultiPitchDetector::computeSalience"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/dsp/live_analysis_pipeline.cpp",
+          "symbols": [
+            "LiveAnalysisPipeline::runPolyphonicAnalysis",
+            "LiveAnalysisPipeline::runAnalysis"
+          ]
+        },
+        {
+          "file": "dsp/tests/unit/processors/multi_pitch_detector_tests.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/unit/processor/live_analysis_pipeline_tests.cpp",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "First refine the chosen candidate from its matched peaks and cancel with the refined value, then scale the confidence by the share of energy that the found pitches explain. The cost reached by T1.29 must hold."
+    },
+    {
+      "task_id": "T3.3",
+      "phase": 3,
+      "title": "YIN follows the published method",
+      "finding_ids": [
+        "INX-014",
+        "INX-015",
+        "INX-016",
+        "INX-078"
+      ],
+      "prerequisites": [
+        "T3.2"
+      ],
+      "flags": [
+        "CROSS-PLUGIN IMPACT",
+        "LITERATURE"
+      ],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 50,
+      "touches": [
+        {
+          "file": "dsp/include/krate/dsp/processors/yin_pitch_detector.h",
+          "symbols": [
+            "YinPitchDetector::detect",
+            "YinPitchDetector::computeDifferenceFunction",
+            "YinPitchDetector::applyStabilityFeatures"
+          ]
+        },
+        {
+          "file": "dsp/tests/unit/processors/yin_pitch_detector_tests.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/unit/processor/sample_analyzer_tests.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/unit/processor/live_analysis_pipeline_tests.cpp",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "One edit of the lag search: normalise for the overlap, take the first true local minimum below max(0.15, lowest + 0.1), go on after a dip above the range, and keep the voicing threshold separate. Then remove the 2 % hysteresis. It needs the multi-pitch confidence first, because unvoiced Auto frames go to that path."
+    },
+    {
+      "task_id": "T3.4",
+      "phase": 3,
+      "title": "The subharmonic validator leaves a confident pitch alone",
+      "finding_ids": [
+        "INX-096"
+      ],
+      "prerequisites": [],
+      "flags": [
+        "CROSS-PLUGIN IMPACT"
+      ],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 25,
+      "touches": [
+        {
+          "file": "dsp/include/krate/dsp/processors/subharmonic_validator.h",
+          "symbols": [
+            "SubharmonicValidator::validate"
+          ]
+        },
+        {
+          "file": "dsp/tests/unit/processors/subharmonic_validator_tests.cpp",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "Reproduce it with a formant on the fourth harmonic first; the finding is plausible, not confirmed. A move up needs the dropped harmonics to be absent."
+    },
+    {
+      "task_id": "T3.5",
+      "phase": 3,
+      "title": "Peak frequency, level and bandwidth of a clean partial are exact",
+      "finding_ids": [
+        "INX-051",
+        "INX-070",
+        "INX-152"
+      ],
+      "prerequisites": [],
+      "flags": [
+        "CROSS-PLUGIN IMPACT",
+        "LITERATURE"
+      ],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 40,
+      "touches": [
+        {
+          "file": "dsp/include/krate/dsp/processors/partial_tracker.h",
+          "symbols": [
+            "PartialTracker::appendPeaks"
+          ]
+        },
+        {
+          "file": "dsp/tests/unit/processors/partial_tracker_tests.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/unit/processor/sample_analyzer_tests.cpp",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "Interpolate on log magnitudes, then set the bandwidth to 0 where the main lobes leave no noise bins, and only then give a noisy partial its sine level back. spectral_utils.h stays as it is."
+    },
+    {
+      "task_id": "T3.6",
+      "phase": 3,
+      "title": "Tracks end when the sieve rejects their peak",
+      "finding_ids": [
+        "INX-071",
+        "INX-073"
+      ],
+      "prerequisites": [
+        "T1.1"
+      ],
+      "flags": [
+        "CROSS-PLUGIN IMPACT"
+      ],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 30,
+      "touches": [
+        {
+          "file": "dsp/include/krate/dsp/processors/partial_tracker.h",
+          "symbols": [
+            "PartialTracker::matchTracks",
+            "PartialTracker::processFrame",
+            "PartialTracker::processDualFrame"
+          ]
+        },
+        {
+          "file": "dsp/tests/unit/processors/partial_tracker_tests.cpp",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "Pass the F0 estimate to the matcher: a peak without a harmonic is forbidden in voiced frames, the allowed distance stays below half a harmonic, and a chain of shifts costs more than one unmatched track. Unvoiced and polyphonic frames keep the rules of today."
+    },
+    {
+      "task_id": "T3.7",
+      "phase": 3,
+      "title": "Fit fundamental and stiffness together",
+      "finding_ids": [
+        "INX-095",
+        "INX-150",
+        "INX-151"
+      ],
+      "prerequisites": [],
+      "flags": [
+        "CROSS-PLUGIN IMPACT",
+        "LITERATURE"
+      ],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 55,
+      "touches": [
+        {
+          "file": "dsp/include/krate/dsp/processors/partial_tracker.h",
+          "symbols": [
+            "PartialTracker::mapToHarmonics",
+            "PartialTracker::estimateInharmonicity",
+            "PartialTracker::assignHarmonics",
+            "PartialTracker::resolveHarmonicConflicts",
+            "PartialTracker::harmonicTemplate",
+            "+"
+          ]
+        },
+        {
+          "file": "dsp/include/krate/dsp/processors/multi_source_sieve.h",
+          "symbols": [
+            "MultiSourceSieve::assignSources",
+            "MultiSourceSieve::estimateEnvelopeAt"
+          ]
+        },
+        {
+          "file": "dsp/tests/unit/processors/partial_tracker_tests.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "dsp/tests/unit/processors/multi_source_sieve_tests.cpp",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "Replace the one-parameter fit by the weighted line fit in growing ranges of harmonics, as INX-095 gives it. Then use the same fit per source in the polyphonic sieve and correct the inverted ratio there. relativeFrequency and inharmonicDeviation stay relative to the detected F0."
+    },
+    {
+      "task_id": "T3.8",
+      "phase": 3,
+      "title": "Short window, long window and pitch describe the same moment offline",
+      "finding_ids": [
+        "INX-008",
+        "INX-011",
+        "INX-077",
+        "INX-080"
+      ],
+      "prerequisites": [
+        "T1.27"
+      ],
+      "flags": [
+        "CROSS-PLUGIN IMPACT",
+        "LITERATURE"
+      ],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 60,
+      "touches": [
+        {
+          "file": "plugins/innexus/src/dsp/sample_analyzer.cpp",
+          "symbols": [
+            "SampleAnalyzer::analyzeOnThread"
+          ]
+        },
+        {
+          "file": "dsp/include/krate/dsp/processors/partial_tracker.h",
+          "symbols": [
+            "PartialTracker::processDualFrame"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/unit/processor/sample_analyzer_tests.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "dsp/tests/unit/processors/partial_tracker_tests.cpp",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "Pre-process the whole file once, make one long frame per short frame with the same centre and centre the F0 window there too. Only then let the crossover depend on F0, because below about 140 Hz every partial comes from the long window. Files shorter than 4096 samples use the samples they have."
+    },
+    {
+      "task_id": "T3.9",
+      "phase": 3,
+      "title": "Chords and live input use the long window",
+      "finding_ids": [
+        "INX-009",
+        "INX-010"
+      ],
+      "prerequisites": [
+        "T3.8",
+        "T1.26"
+      ],
+      "flags": [
+        "CROSS-PLUGIN IMPACT"
+      ],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 60,
+      "touches": [
+        {
+          "file": "plugins/innexus/src/dsp/sample_analyzer.cpp",
+          "symbols": [
+            "SampleAnalyzer::analyzeOnThread"
+          ]
+        },
+        {
+          "file": "dsp/include/krate/dsp/processors/partial_tracker.h",
+          "symbols": [
+            "PartialTracker::processDualFrame"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/dsp/live_analysis_pipeline.cpp",
+          "symbols": [
+            "LiveAnalysisPipeline::prepare",
+            "LiveAnalysisPipeline::reset",
+            "LiveAnalysisPipeline::setLatencyMode",
+            "LiveAnalysisPipeline::pushSamples",
+            "LiveAnalysisPipeline::runMonophonicAnalysis",
+            "LiveAnalysisPipeline::runPolyphonicAnalysis"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/dsp/live_analysis_pipeline.h",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/unit/processor/sample_analyzer_tests.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/unit/processor/live_analysis_pipeline_tests.cpp",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "Add the optional crossover argument (2 kHz for unpitched sieving), then use it in pass 2, in live mono and in live polyphonic High Precision. The long spectrum needs a valid flag that the gate and a mode switch clear. Low Latency stays as it is. Measure the cost of a live hop: the long STFT now runs on every hop."
+    },
+    {
+      "task_id": "T3.10",
+      "phase": 3,
+      "title": "The offline analysis recognises chords and their root",
+      "finding_ids": [
+        "INX-032",
+        "INX-074",
+        "INX-075",
+        "INX-076",
+        "INX-081",
+        "INX-144"
+      ],
+      "prerequisites": [
+        "T3.8",
+        "T3.3"
+      ],
+      "flags": [
+        "LITERATURE"
+      ],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 70,
+      "touches": [
+        {
+          "file": "plugins/innexus/src/dsp/sample_analyzer.cpp",
+          "symbols": [
+            "SampleAnalyzer::analyzeOnThread",
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/unit/processor/sample_analyzer_tests.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/integration/sample_load_e2e_tests.cpp",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "All six are the same decision block after pass 1. First clean its input (remove the mean of the file, skip quiet frames, choose the reference frame by partial energy, count F0 jumps instead of quartiles), then add the common-subharmonic test on the long spectrum and the Klapuri estimator. Share the 30 dB subharmonic rule with the live Auto mode. Monophonic samples must stay in pass 1."
+    },
+    {
+      "task_id": "T3.11",
+      "phase": 3,
+      "title": "Live Auto mode chooses mono or polyphonic reliably",
+      "finding_ids": [
+        "INX-017",
+        "INX-021",
+        "INX-072"
+      ],
+      "prerequisites": [
+        "T3.2",
+        "T3.9"
+      ],
+      "flags": [],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 45,
+      "touches": [
+        {
+          "file": "plugins/innexus/src/dsp/live_analysis_pipeline.cpp",
+          "symbols": [
+            "LiveAnalysisPipeline::runAnalysis"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/dsp/live_analysis_pipeline.h",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/unit/processor/live_analysis_pipeline_tests.cpp",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "Use the resolution limit of the tracker, add the subharmonic test on the long spectrum and ask for 4 equal decisions before a change (this covers the 2 that INX-017 asks for). In the same function take the input RMS from the hop samples. Low Latency has no long spectrum and skips the subharmonic test."
+    },
+    {
+      "task_id": "T3.12",
+      "phase": 3,
+      "title": "The offline residual holds only what the partials do not",
+      "finding_ids": [
+        "INX-050",
+        "INX-061"
+      ],
+      "prerequisites": [
+        "T3.5",
+        "T3.8"
+      ],
+      "flags": [
+        "CROSS-PLUGIN IMPACT",
+        "LITERATURE",
+        "PRESET-IMPACT"
+      ],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "after_result",
+      "ruling_question": "The offline residual now holds only noise, so tonal samples lose the hiss they had. Keep the correct level, or raise the default Residual Level to make up for part of it?",
+      "ruling_default": "keep the correct level and change no default",
+      "estimate_min": 50,
+      "touches": [
+        {
+          "file": "dsp/include/krate/dsp/processors/residual_analyzer.h",
+          "symbols": [
+            "ResidualAnalyzer::analyzeFrame",
+            "ResidualAnalyzer::resynthesizeHarmonics"
+          ]
+        },
+        {
+          "file": "dsp/tests/unit/processors/residual_analyzer_tests.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/unit/processor/sample_analyzer_tests.cpp",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "Project each partial out of the segment at its own frequency instead of trusting a phase convention; resynthesizeHarmonics then goes, so the phase fix that INX-061 proposes is not needed. The new test gets its frames from STFT, tracker and builder and replaces the tautology. Render a tonal and a breathy sample before and after for the ruling."
+    },
+    {
+      "task_id": "T3.13",
+      "phase": 3,
+      "title": "The live residual has the level and the low end of the offline one",
+      "finding_ids": [
+        "INX-053",
+        "INX-097"
+      ],
+      "prerequisites": [
+        "T3.9"
+      ],
+      "flags": [
+        "CROSS-PLUGIN IMPACT",
+        "PRESET-IMPACT"
+      ],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "before",
+      "ruling_question": "The live residual is about 25 dB too loud and holds no noise below 2 to 3 kHz. The level will be corrected, so sidechain sounds lose most of their noise. In Low Latency mode the missing low bands cannot be measured: (a) fill them from the nearest measured bands with a limit, (b) leave them silent. And the presets: (c) keep their Residual Level, (d) raise it where the sidechain is used.",
+      "ruling_default": "(a) and (c)",
+      "estimate_min": 50,
+      "touches": [
+        {
+          "file": "dsp/include/krate/dsp/processors/spectral_coring_estimator.h",
+          "symbols": [
+            "SpectralCoringEstimator::estimateResidual"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/dsp/live_analysis_pipeline.cpp",
+          "symbols": [
+            "LiveAnalysisPipeline::runMonophonicAnalysis",
+            "LiveAnalysisPipeline::runPolyphonicAnalysis"
+          ]
+        },
+        {
+          "file": "dsp/tests/unit/processors/spectral_coring_estimator_tests.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/unit/processor/live_analysis_pipeline_tests.cpp",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "One rewrite of estimateResidual: RMS per band over the bins that were used, a band without used bins is \"not measured\", and the long spectrum in High Precision. Holding the next band above reads 10 to 15 dB too high; do not do that."
+    },
+    {
+      "task_id": "T3.14",
+      "phase": 3,
+      "title": "Residual noise plays at the level it was analysed at, without ripple",
+      "finding_ids": [
+        "INX-121",
+        "INX-158"
+      ],
+      "prerequisites": [],
+      "flags": [
+        "PRESET-IMPACT",
+        "LITERATURE",
+        "CROSS-PLUGIN IMPACT"
+      ],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "before",
+      "ruling_question": "The residual synthesiser plays noise 10.3 dB below its analysed level. (a) Correct the synthesiser and divide the Residual Level range by the same factor: presets keep their balance. (b) Correct it and leave the range: every sound with a residual gets 10.3 dB more noise.",
+      "ruling_default": "(a) correct the level and keep the balance of the presets",
+      "estimate_min": 40,
+      "touches": [
+        {
+          "file": "dsp/include/krate/dsp/processors/residual_synthesizer.h",
+          "symbols": [
+            "ResidualSynthesizer::synthesizeHop",
+            "ResidualSynthesizer::prepareBuffers"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/processor/processor.cpp",
+          "symbols": [
+            "Processor::syncLevelSmoothers"
+          ]
+        },
+        {
+          "file": "dsp/tests/unit/processors/residual_synthesizer_tests.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/integration/residual_integration_tests.cpp",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "Change the window to the square-root Hann first, because it changes the constant; then derive and measure the level factor for the new window instead of using the 3.266 of the finding. Apply the ruling at the one place that reads Residual Level."
+    },
+    {
+      "task_id": "T3.15",
+      "phase": 3,
+      "title": "Harmonics and residual keep their balance at any recording level",
+      "finding_ids": [
+        "INX-120"
+      ],
+      "prerequisites": [
+        "T3.14",
+        "T3.12",
+        "T1.20"
+      ],
+      "flags": [
+        "CROSS-PLUGIN IMPACT",
+        "PRESET-IMPACT"
+      ],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "before",
+      "ruling_question": "Harmonics are brought to a fixed level and the residual is not, so a quiet recording loses its noise. (a) Scale the residual with the harmonic gain, with a reference that keeps a typical sample where it is: loud and quiet samples change. (b) Keep the present balance.",
+      "ruling_default": "(a) scale the residual with the harmonic gain",
+      "estimate_min": 45,
+      "touches": [
+        {
+          "file": "dsp/include/krate/dsp/processors/harmonic_oscillator_bank.h",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/processor/processor.cpp",
+          "symbols": [
+            "Processor::loadFrameIntoVoice",
+            "Processor::broadcastFrameToVoices",
+            "render:frame-loop"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/processor/processor_midi.cpp",
+          "symbols": [
+            "initVoiceForNoteOn"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/integration/residual_integration_tests.cpp",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "Read the gain from the bank after its load, so that the order inside a frame load matters. Residual-only loads of unvoiced frames use the last gain. Do it after the residual has its final level."
+    },
+    {
+      "task_id": "T3.16",
+      "phase": 3,
+      "title": "Every partial starts at its analysed level",
+      "finding_ids": [
+        "INX-098",
+        "INX-154"
+      ],
+      "prerequisites": [],
+      "flags": [
+        "CROSS-PLUGIN IMPACT",
+        "LITERATURE"
+      ],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 40,
+      "touches": [
+        {
+          "file": "dsp/include/krate/dsp/processors/harmonic_oscillator_bank.h",
+          "symbols": [
+            "HarmonicOscillatorBank::reconcileContinuity",
+            "HarmonicOscillatorBank::recalculateFrequencies",
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/processor/innexus_voice.h",
+          "symbols": [
+            "InnexusVoice::prepare"
+          ]
+        },
+        {
+          "file": "dsp/tests/unit/processors/harmonic_oscillator_bank_tests.cpp",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "Put the seed on the orbit of its coefficient, and fade a partial near Nyquist out instead of holding its frequency. Both behind an opt-in that Innexus switches on; Profundum must render bit-identically."
+    },
+    {
+      "task_id": "T3.17",
+      "phase": 3,
+      "title": "Partial levels move smoothly between analysis frames",
+      "finding_ids": [
+        "INX-099"
+      ],
+      "prerequisites": [
+        "T1.20",
+        "T1.21"
+      ],
+      "flags": [
+        "CROSS-PLUGIN IMPACT",
+        "PRESET-IMPACT"
+      ],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "before",
+      "ruling_question": "Partial levels step at the analysis rate, which adds a faint 86 Hz buzz to moving sounds. (a) Interpolate over one hop, except at an onset: smoother, and every preset with moving partials changes a little. (b) Keep the steps.",
+      "ruling_default": "(a) interpolate between frames",
+      "estimate_min": 45,
+      "touches": [
+        {
+          "file": "dsp/include/krate/dsp/processors/harmonic_oscillator_bank.h",
+          "symbols": [
+            "HarmonicOscillatorBank::loadFrame",
+            "HarmonicOscillatorBank::processStereo",
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/processor/innexus_voice.h",
+          "symbols": [
+            "InnexusVoice::prepare"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/processor/processor.cpp",
+          "symbols": [
+            "Processor::setupProcessing"
+          ]
+        },
+        {
+          "file": "dsp/tests/unit/processors/harmonic_oscillator_bank_tests.cpp",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "An opt-in ramp of the amplitude targets with the hop length in host samples. The first load after a reset and a flagged onset set the level at once. Last of the bank tasks, so that it sees the final normalisation."
+    },
+    {
+      "task_id": "T4.1",
+      "phase": 4,
+      "title": "Bypass mutes the instrument",
+      "finding_ids": [
+        "INX-039"
+      ],
+      "prerequisites": [],
+      "flags": [],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 25,
+      "touches": [
+        {
+          "file": "plugins/innexus/src/processor/processor.cpp",
+          "symbols": [
+            "Processor::setupProcessing",
+            "Processor::snapToParameters",
+            "render:early-return",
+            "render:evolution-setup"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/integration/enable_disable_tests.cpp",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "Bypass drives the target of the master gain smoother to 0 at the four places that set it. Notes stay tracked, so none sticks. With Bypass off the output is bit-identical."
+    },
+    {
+      "task_id": "T4.2",
+      "phase": 4,
+      "title": "The ADSR display offers only what Innexus can play",
+      "finding_ids": [
+        "INX-082",
+        "INX-145"
+      ],
+      "prerequisites": [],
+      "flags": [
+        "CROSS-PLUGIN IMPACT",
+        "UI"
+      ],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 35,
+      "touches": [
+        {
+          "file": "plugins/shared/src/ui/adsr_display.h",
+          "symbols": [
+            "ADSRDisplay::handleModeToggle",
+            "ADSRDisplay::handlePeakDrag",
+            "ADSRDisplay::drawModeToggle",
+            "ADSRDisplay::onMouseDown",
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/controller/controller_adsr.cpp",
+          "symbols": [
+            "Controller::wireAdsrDisplay"
+          ]
+        },
+        {
+          "file": "plugins/shared/tests/test_adsr_display.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/unit/controller/test_adsr_display_wiring.cpp",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "Hide the mode toggle without a Bezier parameter and ignore the peak drag without a peak parameter. Where the toggle stays (Ruinae and others), wrap its curve edits in begin and end edit. Time, sustain and curve dragging do not change."
+    },
+    {
+      "task_id": "T4.3",
+      "phase": 4,
+      "title": "Feedback Decay makes the feedback die away",
+      "finding_ids": [
+        "INX-103"
+      ],
+      "prerequisites": [
+        "T2.24"
+      ],
+      "flags": [
+        "PRESET-IMPACT"
+      ],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 40,
+      "touches": [
+        {
+          "file": "plugins/innexus/src/processor/processor.cpp",
+          "symbols": [
+            "Processor::processSidechainSlice",
+            "Processor::broadcastFrameToVoices",
+            "render:master"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/processor/processor.h",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/integration/test_analysis_feedback.cpp",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "A loop envelope that stays at 1 while there is outside input and falls by the decay per pass after that, applied after the normalisation of the bank and not only to the fed-back sample. Feedback 0 must stay bit-identical. Name the factory presets that use feedback."
+    },
+    {
+      "task_id": "T4.4",
+      "phase": 4,
+      "title": "Remove the unregistered Analysis Mode parameter",
+      "finding_ids": [
+        "INX-146"
+      ],
+      "prerequisites": [],
+      "flags": [],
+      "model": "sonnet",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 20,
+      "touches": [
+        {
+          "file": "plugins/innexus/src/plugin_ids.h",
+          "symbols": [
+            "kAnalysisModeId"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/processor/processor_params.cpp",
+          "symbols": [
+            "Processor::policyOf"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/processor/processor_state.cpp",
+          "symbols": [
+            "applyNormalizedToState"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "Remove the dead handling and keep the number 502 reserved in a comment. The pipeline enum and the confidence display stay. Registering the parameter would be a new feature."
+    },
+    {
+      "task_id": "T4.5",
+      "phase": 4,
+      "title": "Responsiveness shows only in Sidechain mode",
+      "finding_ids": [
+        "INX-147"
+      ],
+      "prerequisites": [],
+      "flags": [
+        "UI"
+      ],
+      "model": "sonnet",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 25,
+      "touches": [
+        {
+          "file": "plugins/innexus/src/controller/controller_view_sync.cpp",
+          "symbols": [
+            "Controller::updateSectionVisibility"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/controller/editor_views.h",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/controller/controller.cpp",
+          "symbols": [
+            "Controller::createCustomView"
+          ]
+        },
+        {
+          "file": "plugins/innexus/resources/editor.uidesc",
+          "symbols": [
+            "Responsiveness knob"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/unit/controller/test_controller_ui.cpp",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "Hide the knob in Sample mode the way the sidechain section is hidden, per window through a ViewSlot. Check first that the sample path really never reads it."
+    },
+    {
+      "task_id": "T4.6",
+      "phase": 4,
+      "title": "Factory presets with Evolution on have something to evolve between",
+      "finding_ids": [
+        "INX-105"
+      ],
+      "prerequisites": [
+        "T2.4",
+        "T1.17",
+        "T2.9",
+        "T2.3"
+      ],
+      "flags": [
+        "PRESET-IMPACT"
+      ],
+      "model": "opus",
+      "exclusive": true,
+      "ruling": "before",
+      "ruling_question": "Alien Transmission, Horn Swell, Vocal Freeze, Frozen Pad and Evolving Texture switch Evolution on with empty memory slots, so it does nothing. (a) Write two or more contrasting snapshots into their slots: they move as their names promise. (b) Switch Evolution off there and use the modulators for the movement.",
+      "ruling_default": "(a) write contrasting snapshots",
+      "estimate_min": 60,
+      "touches": [
+        {
+          "file": "tools/innexus_preset_generator.cpp",
+          "symbols": [
+            "*"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/unit/vst/factory_preset_round_trip_test.cpp",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "Runs after every change of Evolution, Blend and snapshots, so that the presets are voiced once. Generate through the real Processor and replace the preset files only with the output of the generator. Add the test that Evolution on implies two occupied slots."
+    },
+    {
+      "task_id": "T5.1",
+      "phase": 5,
+      "title": "Bound the modulator loops to the partials in use",
+      "finding_ids": [
+        "INX-148",
+        "INX-149"
+      ],
+      "prerequisites": [],
+      "flags": [
+        "CROSS-PLUGIN IMPACT"
+      ],
+      "model": "sonnet",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 35,
+      "touches": [
+        {
+          "file": "dsp/include/krate/dsp/processors/harmonic_oscillator_bank.h",
+          "symbols": [
+            "HarmonicOscillatorBank::applyPanOffsets",
+            "HarmonicOscillatorBank::applyExternalFrequencyMultipliers"
+          ]
+        },
+        {
+          "file": "plugins/innexus/src/dsp/harmonic_modulator.h",
+          "symbols": [
+            "HarmonicModulator::computeWaveform"
+          ]
+        },
+        {
+          "file": "dsp/tests/unit/processors/harmonic_oscillator_bank_tests.cpp",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "Bound both loops to the active and still-fading partials with bit-identical output. Then measure the cost of std::sin in the modulator and change it only if it shows; otherwise close INX-149 with the number."
+    },
+    {
+      "task_id": "T5.2",
+      "phase": 5,
+      "title": "What excites the string with Impact or Bow",
+      "finding_ids": [
+        "INX-157"
+      ],
+      "prerequisites": [
+        "T1.9"
+      ],
+      "flags": [
+        "PRESET-IMPACT"
+      ],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "before",
+      "ruling_question": "With the Waveguide resonator, every note starts with the noise burst of the string itself, also with the Impact or Bow exciter. (a) Only the chosen exciter drives the string: presets with Impact or Bow on a string lose the built-in pluck. (b) Keep the burst as part of the sound.",
+      "ruling_default": "(b) keep the burst and close the finding",
+      "estimate_min": 25,
+      "touches": [
+        {
+          "file": "plugins/innexus/src/processor/processor_midi.cpp",
+          "symbols": [
+            "initVoiceForNoteOn"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/unit/processor/waveguide_integration_test.cpp",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "For (a), pass velocity 0 to waveguideString.noteOn with Impact or Bow. The Residual exciter does not change. For (b) no code changes."
+    },
+    {
+      "task_id": "T6.1",
+      "phase": 6,
+      "title": "Compare the resynthesis with its source",
+      "finding_ids": [
+        "INX-068",
+        "INX-136"
+      ],
+      "prerequisites": [
+        "T3.9",
+        "T3.10",
+        "T3.12",
+        "T3.15"
+      ],
+      "flags": [],
+      "model": "sonnet",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 45,
+      "touches": [
+        {
+          "file": "plugins/innexus/tests/integration/sample_load_e2e_tests.cpp",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "Level of harmonics 1 to 10, tuning in cents by an interpolated peak, and the noise floor, for a few generated tones from bass to treble. The bars come from the accuracy probe in specs/innexus-audit/probes. A red case is a finding, not a bar to loosen."
+    },
+    {
+      "task_id": "T6.2",
+      "phase": 6,
+      "title": "Run offline and live analysis on the same signal",
+      "finding_ids": [
+        "INX-069"
+      ],
+      "prerequisites": [
+        "T3.11",
+        "T3.13"
+      ],
+      "flags": [],
+      "model": "sonnet",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 35,
+      "touches": [
+        {
+          "file": "plugins/innexus/tests/unit/processor/live_analysis_pipeline_tests.cpp",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "Compare F0, partial levels, globalAmplitude and residual energy of both paths once they are settled. The scaling itself is fixed by INX-072 and INX-053; this task only adds the test."
+    },
+    {
+      "task_id": "T6.3",
+      "phase": 6,
+      "title": "Sidechain tests cannot pass without running",
+      "finding_ids": [
+        "INX-137",
+        "INX-139"
+      ],
+      "prerequisites": [
+        "T1.21",
+        "T2.23",
+        "T2.21"
+      ],
+      "flags": [
+        "MACOS"
+      ],
+      "model": "sonnet",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 35,
+      "touches": [
+        {
+          "file": "plugins/innexus/tests/integration/test_sidechain_wav_quality.cpp",
+          "symbols": [
+            "*"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/integration/test_sidechain_signal_end.cpp",
+          "symbols": [
+            "*"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/integration/test_data_exchange_pipeline.cpp",
+          "symbols": [
+            "*"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "Generate the signals in the test, and use SKIP where a real recording is needed. Remove [!mayfail]; where a case can fail only on macOS, put the tag under __APPLE__ with the reason."
+    },
+    {
+      "task_id": "T6.4",
+      "phase": 6,
+      "title": "Run the hidden sympathetic resonance cases",
+      "finding_ids": [
+        "INX-138"
+      ],
+      "prerequisites": [
+        "T2.19"
+      ],
+      "flags": [
+        "MACOS"
+      ],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 45,
+      "touches": [
+        {
+          "file": "plugins/innexus/tests/unit/processor/sympathetic_resonance_integration_test.cpp",
+          "symbols": [
+            "*"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "Unhide the six cases everywhere except Apple ARM, then look for the crash with an ASan build. If ASan finds it, fix the cause and unhide them there too."
+    },
+    {
+      "task_id": "T6.5",
+      "phase": 6,
+      "title": "Give four weak tests a real assertion",
+      "finding_ids": [
+        "INX-135",
+        "INX-140",
+        "INX-161",
+        "INX-162"
+      ],
+      "prerequisites": [
+        "T1.16"
+      ],
+      "flags": [],
+      "model": "sonnet",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 40,
+      "touches": [
+        {
+          "file": "plugins/innexus/tests/unit/processor/test_harmonic_modulator.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/integration/test_polyphonic_mpe.cpp",
+          "symbols": [
+            "*"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/integration/test_m6_pipeline_integration.cpp",
+          "symbols": [
+            "*"
+          ]
+        },
+        {
+          "file": "plugins/innexus/tests/integration/test_adsr_envelope.cpp",
+          "symbols": [
+            "*"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "Measure both fundamentals and the even harmonics with a Goertzel, and check the envelope on a later block. The two PERF cases lose their CHECK(true) and stay hidden. No production code changes."
+    }
+  ]
+}

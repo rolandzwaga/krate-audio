@@ -1,0 +1,35 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "INX-073",
+      "verdict": "confirmed",
+      "severity": "low",
+      "reasoning": "partial_tracker.h:766-775 forbids only beyond 5 % of the previous frequency at a cost of 1e6 against allowed costs of at most 1, so the solver maximises the match count and can shift a run of tracks above about harmonic 20. The consequence is small: harmonicIndex and frequency come from the new peak (updateLifecycles), so only age, stability and frequency history move between neighbours, and HarmonicModelBuilder's median and smoothers are keyed by array slot, not track identity (harmonic_model_builder.h:131-148). It also needs one track lost and a new peak gained among weak upper partials."
+    },
+    {
+      "id": "INX-095",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "estimateInharmonicity (partial_tracker.h:611-636) is a one-parameter fit through the origin with YIN's f0, over orders 2-8, clamped at 0. By arithmetic with 1/n amplitudes, a 0.1 % flat F0 gives B of about 5.4e-5, which moves the n=28 template by about 0.6 f0 against a 0.32 f0 tolerance (:576), and a 1.1 % sharp F0 on a B=3e-4 string makes every low-order y negative. The exact percentages and YIN's error on stiff tones were not re-measured; the WI-13 notes do not accept this behaviour, and the affected partials are weak upper ones."
+    },
+    {
+      "id": "INX-121",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "energyScale = totalEnergy/sqrt(N) (residual_synthesizer.h:322-323): Hann analysis gives totalEnergy^2 = 3N sigma^2/8, uniform noise has variance 1/3 (:284), and the Hann synthesis window with colaNormalization 1 (stft.h:477-495, prepared with applySynthesisWindow at residual_synthesizer.h:245) averages 0.75, so output power is 3/32 of the input, -10.3 dB. The comment at :318-321 claims the analysed PSD is reproduced, and the Residual Level maximum of 2.0 (+6 dB) cannot make it up. This applies to sample mode; live coring uses a different energy convention."
+    },
+    {
+      "id": "INX-097",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "spectral_coring_estimator.h:106-123 drops every bin closer than 3 bins to any partial, and a band with no surviving bin stays 0. At 220 Hz with 1024 points at 44.1 kHz the harmonics are 5.1 bins apart, so no bin among tracked harmonics survives, and live_analysis_pipeline.cpp:537 always cores the short spectrum. The code documents coring as a lightweight estimate but not this hole; it affects live mode for low and mid notes whenever Residual Level is above 0."
+    },
+    {
+      "id": "INX-096",
+      "verdict": "plausible",
+      "severity": "medium",
+      "reasoning": "subharmonic_validator.h:90-115 overrides YIN on a 1/h magnitude sum without reading confidence or checking the dropped harmonics, so a sufficiently weak fundamental against a dominant 2nd or 4th harmonic is moved up. The headline vowel case did not reproduce in my port of harmonicScore: cascade, parallel, band-pass and Lorentzian formant models at 174.6 Hz gave at most 1.25 for 4 f0 over f0, below the 1.4 margin, with 1024 and 4096 points. It therefore needs spectra with a much weaker low end than a physical male 'ah'."
+    }
+  ]
+}

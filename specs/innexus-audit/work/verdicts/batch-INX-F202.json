@@ -1,0 +1,17 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "INX-F202",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "The only harmonicPhysics_.reset() is in setActive (processor.cpp:276); the mono note-on applies physics to the new frame with the old agents (processor_midi.cpp:425), and firstFrame_ stays false (harmonic_physics.h:133-136, 300-316), so applyDynamics blends from the last note's levels. This contradicts the design: specs/_archive_/122-harmonic-physics/plan.md:436 lists 'Dynamics state not reset on note-on' as a HIGH risk to be fixed by resetting in the note-on handler. With Stability 0.5 the per-hop inertia is about 0.48, so a large spectral error lasts roughly 50-100 ms, and far longer near 1.0; this mainly affects sample mode (sidechain live frames keep feeding the agents), and the quoted dB figures were not re-run."
+    },
+    {
+      "id": "INX-F203",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "applyCoupling takes slots i-1 and i+1 and never reads harmonicIndex (harmonic_physics.h:180-186), while PartialTracker packs matched peaks, then grace partials, then births (partial_tracker.h:830-930), so a list can have gaps or change order and the neighbour is not the neighbouring harmonic. The spec speaks of neighbouring harmonics (specs/_archive_/122-harmonic-physics/spec.md:30) but FR-009 (spec.md:103) bounds by list index, which assumes a gapless ordered list rather than deciding for slot adjacency. It matters only with Coupling above 0 (31 factory presets move it) on sources with missing harmonics or churning slots; the quoted dB figures were not re-run, and part of the hop-to-hop churn is INX-005."
+    }
+  ]
+}

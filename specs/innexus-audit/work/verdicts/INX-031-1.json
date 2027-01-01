@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "INX-031",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "evolution_engine.h:150-160 adds an independent zero-mean step of at most 0.1 * speed / fs per sample (random.h:59-63 is uniform in [-1, 1]), and processor.cpp:1473-1475 and 1698-1703 run exactly this path with a speed of at most 10 Hz (state_ranges.h:38) and no other gain. Compiling the header and running it at 44.1 kHz, depth 1, gave a furthest position after 300 s of 0.00066 / 0.0066 / 0.066 at 0.1 / 1 / 10 Hz, and 0.017 after 10 s at 10 Hz, which matches the finding. It is not a ruled decision: the archived spec 120 FR-017 asks for a position that drifts within the depth range, data-model.md:57 only restates the formula, and block-rate task T5.34 noted that the walk barely moves but fixed only its rate dependence. Correction: the sound is static at the Morph Position offset plus wherever phase_ stood (processor.cpp:1478-1479, setMode keeps phase_), so it is the first waypoint only from a reset with Morph at 0. Medium, not high: the mode is ineffective at every setting, but it is a non-default option that needs Evolution on and two or more captured slots, and the result is a static timbre, not wrong or unsafe audio."
+    }
+  ]
+}

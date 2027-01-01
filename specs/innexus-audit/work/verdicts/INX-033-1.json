@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "INX-033",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "live_analysis_pipeline.cpp:626 sets latestFrame_ to sources[0] and :634 passes only that frame to estimateResidual, whose loop (spectral_coring_estimator.h:76ff) counts every bin 3 or more bins from that frame's partials as residual; the full tracked list (`partials`, numTracked) is in scope and unused, and the comment 'based on primary source' gives no reason for it. Nothing in plugins/innexus/src calls setAnalysisMode, so Auto (live_analysis_pipeline.h:279) always runs, and processor.cpp:816 and :1396 send this residual to the voices while the other notes are not resynthesised (currentLivePolyFrame_ is only read for the display, processor_messages.cpp:115). My own probe at 44.1 kHz (own phases, Low Latency, Auto) gives residual / input spectrum energy of -8.9 dB for C5+G5 (74 of 217 frames poly, 20 path switches), -9.3 dB for C5 E5 G5, -8.2 dB for C4 G4 and -7.8 dB for C4 E4 G4; with the suggested fix -31.4, -29.1, -27.6 and -26.6 dB, and single C5 stays at -39.5 dB. Through ResidualSynthesizer the false noise is 6 to 7 dB above the input at Residual Level 1.0 and still only 3 to 4.5 dB below it at the default 0.3 (processor.h:622), part of that absolute level being the separate sum / mean finding. Limits: 'every chord' is too strong, because in High Precision some chords stay on or flip to the mono path (C3 G3: 0 of 217 poly frames, -8.9 dB with and without this fix), which has the same noise from its own sieve and is not cured here."
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "INX-026",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "Every frame path scales voice_.morphedFrame in applyModulatorAmplitude (processor.cpp:2401-2409, called at 1354, 1403, 1644, 1734, 1804 and processor_midi.cpp:424) and then calls broadcastFrameToVoices, whose loadFrame (processor.cpp:2455) renormalises the already modulated amplitudes to kTargetOscRms with a 0.3-per-load smoother (harmonic_oscillator_bank.h:328-348); skipNormalization is set only during spectral decay, so nothing guards it, and no comment or doc found describes it as intended. My own recomputation of that recurrence at the 512-sample hop gives, for range 1-96 and depth 0.5, a swing of 0.5 dB at 0.5 Hz, 1.0 dB at 1 Hz and 3.2 dB at 4 Hz against the 6.02 dB that harmonic_modulator.h:172 asks for, and a peak 11.7 dB above the unmodulated level in the bank at depth 1, 4 Hz; the finding's 1.19 dB at 0.5 Hz is higher than mine, but the conclusion is the same. The stored probe confirms the leak: audit_accuracy-C4_modulators.csv, Amplitude, depth 1, 1 Hz, range 1-4 moves harmonics 5, 7 and 8 by 9.77 dB, and the C3 enable case overshoots by 3.75 dB with a peak of 0.999. 'Cancelled' is too strong for depth 1 (C4 still shows a 25.6 dB swing at 1 Hz) and the modulator is off with depth 0 by default (controller.cpp:417-439), but Amplitude is the first target and factory presets use it at depth 0.15-0.2 (tools/innexus_preset_generator.cpp:265-272, 311-316), where a slow tremolo almost disappears."
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "INX-032",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "plugins/innexus/src/dsp/sample_analyzer.cpp:452-499 decides on F0 IQR and noisiness only, and the noisiness test is switched off when the median F0 is below about 172 Hz, which is exactly where YIN's common subharmonic of a chord falls; line 533 then takes estimates[0] of MultiPitchDetector as the reference. I built an independent probe on the real SampleAnalyzer (8 chords x 3 timbres, 2 s, 44.1 kHz): pass 2 ran for only 10 of 24, and 23 of 24 chords got a median f0 more than 50 cents from the lowest note, for example C minor 43.6 Hz (-3103 cents, pass 1), A minor 55.0 Hz (-1201, pass 1), G major 595.4 Hz (+1924, pass 2), while single A3, C4 and E2 tones were right within 1 cent. The audit's own accuracy probe agrees: S8_triad on 220 Hz reads 55.11 Hz offline (audit_accuracy-A_analysis.csv). Nothing downstream corrects it: partials are stored relative to f0 and the bank and the modal resonator play them at targetPitch / f0 (processor.cpp:2456-2466, processor_midi.cpp:257), so the key played is off by 1 to 2.6 octaves in 18 of 24. It is a known open limitation (docs/polyphonic-f0-design-notes-2026-07.md 3.2 and 4.1, CHANGELOG.md:196), not a ruling that it is intended, and CHANGELOG.md:254 and docs/index.html:74 advertise chord analysis; the error is mostly a constant transposition within one file, so it stays high and not critical. I did not re-read Klapuri 2006 or rerun the prototype estimator; the defect does not depend on them."
+    }
+  ]
+}

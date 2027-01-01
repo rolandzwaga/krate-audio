@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "INX-057",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "processor.cpp:1924-1927 mixes the outgoing bank into vL/vR first, and velocityGain (2060), the ADSR gain (2086) and releaseGain (2117) then scale the sum; initVoiceForNoteOn has already replaced all three (processor_midi.cpp:165-191), so a different note with Amount 1 multiplies the old note by an envelope restarted at 0 and the 20 ms fade is lost. Amount 1 is the normal state after a sample load (processor.cpp:2349), and nothing downstream hides the step; the T4.11 ruling covers only the two-signal crossfade and its linear gains, not the note gains. In mono with Amount 0 the `!voice.inRelease` condition (processor_midi.cpp:400) skips the transition while oscillatorBank.reset() still runs; the independent probe C3 'off and on 30 ms later' (audit_accuracy-C3_clicks.csv:20-21) reads -20.19 dBFS, 69.7 dB over the background. In poly the allocator prefers releasing voices (voice_allocator.h:630) and sends Steal + NoteOn for a same-note strike, so with Amount 0 releaseGain jumps from its decayed value to 1 on the outgoing bank. Limits: a same-note re-strike with Amount 1 does not reset the ADSR (isRetrigger), so it is not cut; the hunter's one-sample step numbers are recorded only in the hunt file with no saved probe, and I did not re-run them, but their direction follows from the code."
+    }
+  ]
+}

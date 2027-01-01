@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "INX-054",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "harmonic_oscillator_bank.h:337-348 moves normGainSmoothed_ only 30 % per loadFrame towards min(0.5/rms, 20) and multiplies the new frame's amplitudes by it, so a louder frame is played with most of the quiet frame's gain; reset() (:181-231) does not touch normGainSmoothed_, only prepare() (:152) does. The used path has no guard: Processor::broadcastFrameToVoices loads every frame with normalisation unless spectral decay is active (processor.cpp:2453-2456), and a note-on calls only oscillatorBank.reset() and then loadFrame (processor_midi.cpp:203, 217, 238); the output soft limiter (processor.cpp:2169-2203, knee 0.85) is the only thing that bounds the burst. The code comment intends the smoothing against correlated steps, not the overshoot. I compiled the bank alone (10 partials A/k, 512-sample hops, 44.1 kHz): a 12 dB rise gives 1.23, 1.31, 0.99, 0.92 RMS against 0.51 settled (+8 dB), a 40 dB rise gives 1.86 (+11 dB), falling within 1 dB after about 8 to 12 hops (90 to 140 ms, so 'about 200 ms' is slightly long). It is common, not an edge case: repeating a note on a sample that decays by 20 dB/s over 90 hops gives 1.62, 1.73, 1.53 RMS at the second attack against 0.39, 0.48, 0.44 for the first; I did not re-run the finding's full-Processor numbers, but they agree with this."
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "INX-023",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "VSTGUI gives UTF-8 on Windows for both entry points (winfileselector.cpp:277-299 and win32datapackage.cpp:71-72 through UTF8StringHelper, CP_UTF8 in win32support.h:91-95), and the bytes travel unchanged from controller.cpp:158 / sample_drop_target.h:82-90 through the LoadSampleFile message (processor_messages.cpp:327-332) or the saved state (processor_state.cpp:475-476) to sample_analyzer.cpp:87. There drwav_open_file_and_read_pcm_frames_f32 ends in fopen_s with the narrow path (dr_wav.h:5268), which the Windows C runtime reads in the process ANSI code page; a grep of plugins, dsp, tools and the CMake files finds no setlocale, no active-code-page manifest and no wide-path call, and the host owns the process locale anyway. Any non-ASCII character in the folder or name therefore opens a different, missing path unless the host itself runs with a UTF-8 code page. The failure only sets complete_ and returns (sample_analyzer.cpp:90-96), while the processor always replies SampleFileLoaded (processor_messages.cpp:335-347), so the editor shows the file as loaded. The plugin's main input is lost for every sample under such a path, with no message, which is common for non-English Windows users; macOS and Linux are not affected. Traced by reading only, not run on Windows."
+    }
+  ]
+}

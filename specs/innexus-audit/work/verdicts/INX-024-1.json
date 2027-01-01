@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "INX-024",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "processor.cpp:1245-1260 computes filterMask_ only on a filter-type change, from a synthetic list with harmonicIndex = i + 1, and applyHarmonicMask (harmonic_frame_utils.h:219-225) multiplies by slot at processor.cpp:1350, 1400, 1641, 1731, 1801 and processor_midi.cpp:215, 236; nothing reorders frames before that. Real frames break the convention: PartialTracker::updateLifecycles (partial_tracker.h:830-938) packs matched peaks without gaps, then appends held and newborn partials, HarmonicModelBuilder copies slots one to one (harmonic_model_builder.h:159), and the offline second pass without sieve only rewrites harmonicIndex = round(ratio) in place (sample_analyzer.cpp:608-620). It is not a documented decision: FR-020 of specs/_archive_/118-musical-control-layer/spec.md:143 and plan.md:175 ('Filter mask index = harmonicIndex, not array position') ask for the opposite, and the existing tests only inject frames with harmonicIndex = p + 1. The consequence follows by arithmetic: harmonics 1,3,5,7,9 in slots 0..4 lose 3 and 7 entirely under Odd Only and pass 3 and 7 under Even Only, and one missing or extra peak flips the parity of every later slot; a complete, ordered harmonic series is filtered correctly. The dB figures in the finding come from a hunter probe that is not in specs/innexus-audit/probes, so I did not check them; the filter is a main control and many factory presets set it (for example Clarinet_Reed, Hollow_Organ, Reed_Buzz), so the defect is audible in common use."
+    }
+  ]
+}

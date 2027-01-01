@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "INX-052",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "The sample loop's low-confidence branch (processor.cpp:1654-1657) only sets isFrozen, and ResidualSynthesizer::process returns 0 once its one-hop grant is used (residual_synthesizer.h:177-182), although sample_analyzer.cpp:414-416 stores a residual frame for every hop, voiced or not. I re-ran the hunter's compiled probe (real Processor and SampleAnalyzer): 81 of 257 frames are low-confidence, residual energy there is 4.202, and the residual-only RMS falls from about .07-.10 to 0.000 for the noise second. No guard covers the default path: only evolution or blend rebuilds reload the residual, and the design note (specs/Innexus_harmonic_oscillator_dsp_plan.md:517-533) and the FR-052 test describe holding the harmonic frame, not muting the residual; line 435 of the same plan gives breath, bow noise and consonants to the residual. Two limits: material whose voiced F0 has an IQR over 10 % or is too noisy goes to pass 2, which sets f0Confidence = 1 (sample_analyzer.cpp:609), so much running speech escapes, and at the default Residual Level (0.3 plain) the held harmonics partly cover the gap. The sidechain claim is inexact: while the spectral decay runs, processor.cpp:1429 and 1445 reload the last good residual frame, so there the residual is stale first and silent only after the decay ends."
+    }
+  ]
+}

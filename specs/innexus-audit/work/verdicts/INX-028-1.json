@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "INX-028",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "plugins/innexus/src/processor/processor.cpp:1297 builds and broadcasts the frozen / recalled / morphed frame only if voice_.active, and voice_ is voices_[0] (processor.h:749), while processor.cpp:1597 stops the sample frame clock and processor.cpp:1368 skips the live loads during a manual freeze. A poly note-on (processor_midi.cpp:432-465) loads analysis frame 0, or the current live frame, into the new voice and never the frozen frame, and only evolution or blend (processor.cpp:1696, 1768) would overwrite it. The case is common: the allocator defaults to Oldest (voice_allocator.h:1139), which picks the idle voice with the lowest timestamp (voice_allocator.h:567-581), so after a first note on voice 0 the next separate notes go to voices 1, 2 and 3; a single line in 4 Voices gets the frozen timbre on about one note in four, in 8 Voices one in eight. The silent-return block at processor.cpp:1071 itself says voice 0 may be idle while others play, so this is a missed gate and not a decision; I found no comment or doc that makes it intended. One correction: the Harmonic Filter mask current at note-on is applied (processor_midi.cpp:235-236), so only later filter changes are lost; the hunter's probe numbers have no source in specs/innexus-audit/probes/ and were not re-run, the verdict rests on the trace."
+    }
+  ]
+}

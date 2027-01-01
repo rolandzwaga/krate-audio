@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "INX-049",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "Traced by reading: processor.cpp:1145 copies the atomic at the reference-cell tick, :1176 hands it to the sample loop and :2046 passes it to PhysicalModelMixer::process, which is a stateless linear blend (physical_model_mixer.h), so a move steps the output by delta mix x (physical - residual) x velocity and master gain; syncLevelSmoothers (:2262) covers only the two levels, brightness and transient emphasis, and nothing after the mixer hides the step. It is not intended: specs/_archive_/127-modal-resonator-bank/spec.md:106 promises that a rapid sweep of the mix 'produces smooth blending without artifacts'. I did not reproduce 0.642 and 0.707: they are not in specs/innexus-audit/probes/, the hunter's surviving probe looks only 64 samples past the change and reads 0.00000 because the tick comes later, and the build guard stopped a new probe; the size is plausible, since a 0 to 1 jump steps by the full momentary value of the ring. The committed probe is milder with the Residual exciter: audit_accuracy-results.txt:5194-5202 gives a click only 4.5 dB (0 to 1) and 3.4 dB (1 to 0) over the background, both rated ok. Medium because it is heard only while the mix moves on a sounding resonator, and a 1 s full sweep gives steps of about 0.012 x the ring (an estimated -39 dB relative to it, 86 per second); only an abrupt jump on a clean Impact ring gives the large click."
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "INX-003",
+      "verdict": "confirmed",
+      "severity": "critical",
+      "reasoning": "applyState (processor_state.cpp:475-476) starts the same asynchronous analysis as the user's LoadSampleFile message (processor_messages.cpp:332), then stores the saved ADSR at :539-543; loadSample (processor.cpp:2375) carries no origin. The next process() call after the analysis completes reaches checkForNewAnalysis (processor.cpp:513-514), whose only gate is a pending state hand-off, so it runs after the restore and unconditionally stores the detected attack, decay, sustain and release, sets Amount to 1.0 (:2335-2349) and raises detectedAdsrPending_, which makes the controller set the five knobs (controller.cpp:1246). getState reads the same atomics (processor_state.cpp:413), so the next save persists the detected values. It contradicts the feature's own spec, which says all ADSR values are restored on reopening a project (specs/_archive_/124-adsr-envelope-detection/spec.md:90), so auto-populate on a user load is intended but this is not. Limits: it needs a state with a readable sample path and ADSR values that differ from the detected ones (an edited envelope, or Amount below 1); time scale and the three curves survive; traced in the source, not run."
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "INX-056",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "handleNoteOff (processor_midi.cpp:538-547, same branch for the poly and soft-steal paths at 471-480 and 565-574) sets only inAdsrRelease when Amount > 0, so the exponential Release at processor.cpp:2115 never runs; the gain at processor.cpp:2084 is 1 - amount + amount * env, which ends at 1 - amount, and processor.cpp:2099-2113 then resets the bank and zeroes the voice in one sample when the ADSR reaches Idle. Nothing later in the voice path fades it: the same block sets transitionSamplesRemaining = 0. The quoted numbers have no probe in specs/innexus-audit/probes, but they match the formula (0.3574 x (1 - amount) + amount x 0.042 gives 0.279 / 0.200 / 0.121), so the cut is at -2.5 dB, -6 dB and -12 dB re the held level for Amount 0.25 / 0.5 / 0.75, and still -20 dB at 0.9. The lerp itself is documented (specs/_architecture_/innexus-plugin.md:1067), the cut is not: CHANGELOG.md:328 says the ADSR release handles the full fade-out and prevents clicks at note end. It is common use: most factory presets in tools/innexus_preset_generator.cpp set a partial adsrAmount (0.4 to 0.95, e.g. lines 181, 221, 282), although a fresh sample analysis sets Amount to 1 (processor.cpp:2349); the Amount-to-0 case also holds, since no gain is applied once adsrActive is false (processor.cpp:2088-2094)."
+    }
+  ]
+}

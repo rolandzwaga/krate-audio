@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "INX-021",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "Traced and reproduced: in Auto (the only reachable mode, since kAnalysisModeId 502 is never registered or applied) live_analysis_pipeline.cpp:434-466 chooses poly only if YIN confidence <= 0.6 or the multi-pitch check runs, and that check is skipped for F0 <= 2.5 short bins (107.7 Hz). My own probe of the real pipeline (High Precision, 44.1 kHz, 6-harmonic triad 220/277.18/329.63 Hz, 151 frames after the first 20) gives mono at 55.1 Hz in 113 frames with confidence 0.97, 33 poly frames at scattered pitches from 104 to 668 Hz and 65 mode flips; the triads on 233 and 262 Hz and the A minor triad behave the same. The 55 Hz frames carry relativeFrequency 4.06 for the 220 Hz tone, so the two-octave shift follows. The flip is nearly periodic, every 4th frame (about 37 flips per second, more than the finding says): the 2048-sample long hop makes longSpectrumReady_ true once in 4 short hops, only then can SubharmonicValidator move F0 up by one or two octaves (:380-392), and that reopens the multi-pitch check; a fix should address this cadence too. Medium, not high: it needs sidechain input, the non-default High Precision mode and a close triad whose subharmonic falls under 107.7 Hz (triads rooted at 131, 330 (second inversion) and 440 Hz stayed poly in all frames), and choosing poly is no cure by itself, because Low Latency is poly in 144 of 151 frames on the same chord and its frame F0 still wanders from 77 to 659 Hz."
+    }
+  ]
+}

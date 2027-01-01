@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "INX-011",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "Traced: stft.h:210-247 reads the oldest unread 4096 samples, so the first long frame (ready at sample 4096, short counter 6) is only read at counter 8 (sample 5120) because of the modulo gate at plugins/innexus/src/dsp/sample_analyzer.cpp:337-341. The 1024-sample backlog never drains, and the frame is reused for three more hops, so its centre is 2560 to 4096 samples behind the short one. partial_tracker.h:248-280 takes every peak below 4 short bins (172 Hz) from that stale spectrum for voiced F0 below 172 Hz, with no compensation; dual_stft_config.h documents only the slower update rate, not the lag. Own probe on the real SampleAnalyzer: for a 150 Hz tone falling 60 dB from 1.000 s, harmonic 1 stays at -0.7 dB until the frame ending at 1.103 s, then reads -6.4, -7.9, -8.9, -9.5, -19.4 dB, while harmonic 3 is already at -34 dB at 1.068 s, which reproduces the finding. At file start it is worse: an 80 Hz pluck has no usable fundamental until the frame ending at 0.139 s, and 60 Hz none until 0.151 s (part of that delay is the 3-frame age gate and the short-window fallback). Playback normalises each frame (harmonic_oscillator_bank.h:327-349), so the level envelope differs from the raw amplitudes, but the spectral skew between low and upper partials remains and affects ordinary bass samples."
+    }
+  ]
+}

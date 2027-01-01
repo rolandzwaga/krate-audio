@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "INX-008",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "partial_tracker.h processDualFrame sets crossoverHz = 4 short bins (172 Hz at 44.1 kHz) regardless of F0 and takes every peak above it from the 1024-point spectrum; sample_analyzer.cpp:385-390 uses this path for every voiced F0 below 172 Hz, and no later stage restores the lost harmonics (pass 2, sample_analyzer.cpp:597, is short-window only too). Harmonics 1 to 2.6 bins apart cannot give separate local maxima under a Blackman-Harris lobe 8 bins wide, so appendPeaks finds blobs that assignHarmonics (tolerance 0.06*sqrt(n)*F0) mostly rejects. It is not a documented decision: the comment at sample_analyzer.cpp:479-495 states that harmonics merge below this limit, but only to gate the noisiness check, and WI-12 raised the crossover only to rescue the fundamental. The independent probe audit_accuracy-A_analysis-detail.csv agrees for the offline path: at 40 Hz harmonics 5-15 are present in 0 % of frames, at 55 Hz harmonics 4-10 in 0 %, at 82.4 Hz harmonics 3-9 in 0-26 %, while at 220 Hz all 16 are present in 100 %. The effect is smaller near the top of the range: at 110 Hz only harmonic 2 falls below 50 % presence, but harmonics 2-8 are present in 49-88 % of frames and read 6 to 10 dB low. I did not re-run the finder's long-window-only comparison, so the proposed 3.25-bin threshold is not verified here."
+    }
+  ]
+}

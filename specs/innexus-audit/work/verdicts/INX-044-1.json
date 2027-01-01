@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "INX-044",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "handlePitchBend (processor_midi.cpp:586-608) passes the bent pitch only to oscillatorBank.setTargetPitch; onNoteExpression kTuningTypeID (:72-75) only stores expressionTuning; broadcastFrameToVoices (processor.cpp:2445-2478) applies bend + tuning to the oscillator bank and to modalResonator.updateModes, never to the string. The only pitch-setting call on waveguideString in plugins/innexus/src is noteOn at processor_midi.cpp:334 (new notes only, and from the frame's source F0, not the key), so the loop length is fixed for the whole note although WaveguideString::retune() (waveguide_string.h:1095) exists for a ringing loop. It is not a documented decision: specs/Innexus-physical-modelling-roadmap.md:1066-1073 asks for the delay length to follow pitch bend and vibrato, and the modal path does follow. The string is summed with the harmonics at processor.cpp:2046-2050, so a full bend (+/-12 semitones, processor.h:809) puts them up to 1200 cents apart, more with tuning expression. It needs Resonance Type = Waveguide and physical mix > 0 (default is Modal), which six factory presets set (tools/innexus_preset_generator.cpp, mix 0.4-0.7). The finding's 219.4 Hz bend reading has no saved probe in specs/innexus-audit/probes and I did not re-measure it; the code trace alone gives the same result."
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "INX-055",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "Traced: voice_ is a reference to voices_[0] (processor.h:749) and the sample loop advances only voice_.frameSampleCounter / currentFrameIndex (processor.cpp:1597-1618), testing only voice_.adsr for the sustain loop (processor.cpp:1610-1615); broadcastFrameToVoices then overwrites morphedFrame and morphedResidualFrame of every active voice with voice 0's (processor.cpp:2436-2454). In poly mode initVoiceForNoteOn gives the new voice index 0 and loads frame 0 (processor_midi.cpp:193-195), but no code outside voice 0 reads that index, so voices 1-7 jump to voice 0's position at the next hop, and a note the allocator puts on voice 0 rewinds all held voices. No guard exists on the ordinary sample path, and I found no comment, doc or spec that declares a shared playhead intended; the per-voice index fields and the 'Start from first frame (FR-047)' comment point the other way. The size depends on how much the sample evolves (a static sample hides it), and Mono, the default, is unaffected, but 4 and 8 Voices are ordinary settings used by factory presets and a sample's attack is lost on every later overlapping note. I did not re-run the hunter's h1/h2 measurement; its direction matches the trace."
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "INX-066",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "Both crossfade cases (waveguide_integration_test.cpp:184-330) re-implement the fade of processor.cpp:1990-2025 on bare DSP objects and never call Processor, and no processor test changes kResonanceTypeId on an already sounding voice (test_physical_model_output_levels.cpp only sets it before noteOn). The gap covers a live path: the switch at processor.cpp:1551-1560 never calls waveguideString.noteOn, which happens only at note-on (processor_midi.cpp:329-334). It is a test gap with no effect of its own, so medium (a trap) rather than high."
+    },
+    {
+      "id": "INX-067",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "transition_crossfade_tests.cpp names steal/retrigger in its header, but its two cases (lines 208-345) cover only freeze release and source switch, with three notes in 4-voice mode; the 'voice steal' case (waveguide_integration_test.cpp:105-135) is a bare WaveguideString asserting non-zero output. The hard-retrigger ADSR case checks only the first 20 samples' level (test_adsr_envelope.cpp:311-321), and the block_rate dense-mono scenario compares block sizes, not step size. This is missing coverage of a common path, not a shipped defect in itself."
+    },
+    {
+      "id": "INX-068",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "The multi-harmonic E2E case asserts numPartials >= 3, a conditional F0 window and CHECK(partial1 >= partial2) (sample_load_e2e_tests.cpp:569-595), and the tonal case only compares 440 Hz with 300/1000 Hz (lines 638-652). The other E2E and analyzer cases are pitch, plumbing, a hidden [.real] file test or a diagnostic, and none compares harmonic amplitudes or residual level with the source. It is a real verification gap, but a test gap rather than a user-visible defect."
+    },
+    {
+      "id": "INX-069",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "No test TU feeds one signal to both SampleAnalyzer and LiveAnalysisPipeline: the live tests (live_analysis_pipeline_tests.cpp, live_analysis_rate_tests.cpp) use only the live path, with residual bars of > 0 or >= 0 (lines 204, 503, 748-756), and the analyzer tests use only the offline path. Only the audit probe (specs/innexus-audit/probes/audit_accuracy) compares the two, and it is not a permanent test. The tens-of-dB consequence belongs to the separate analysis findings; this one is the coverage gap."
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "INX-043",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "processor.cpp:1551-1559 only arms the crossfade fields; the only WaveguideString::noteOn call in the plugin is processor_midi.cpp:329-334, gated on resonanceType == 1 at note-on, and there is no retune() call, so a voice started on Modal after silence() (innexus_voice.h:269, which zeroes bridgeDelayFloat_) makes waveguide_string.h process() return 0 for any excitation: the 23 ms fade ends in a silent physical path. The same-key part is true only while the voice is still active: isRetrigger = voice.active && same note (processor_midi.cpp, top of initVoiceForNoteOn), and processor.cpp clears v.active when releaseGain < 1e-6, which is about 1.4 s after note-off at the default 100 ms release (13.8 time constants), so the finding's 'until a different key is played' is overstated, although a same-key repeat faster than that stays silent. A voice whose string was last played by an earlier Waveguide note and not silenced since would instead resume at that old note's loop length. The rms values in the finding are not in specs/innexus-audit/probes, so I rely on the code trace, not on them. Medium, not high: it needs Physical Model Mix > 0 (default 0, component_state.h:145) and a Resonance Type change under a sounding note, the harmonic oscillator path keeps sounding, and a fresh note recovers; but it makes the held-note Modal to Waveguide crossfade useless, and the existing crossfade tests miss it because they pluck the string by hand (waveguide_integration_test.cpp:184-195)."
+    }
+  ]
+}

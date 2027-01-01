@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "INX-005",
+      "verdict": "confirmed",
+      "severity": "critical",
+      "reasoning": "PartialTracker::updateLifecycles (partial_tracker.h:820) packs matched peaks at newCount++ in peak order, then grace partials, then births, and never uses prevSlot as the output index, while peak detection keeps everything above 1e-6 (partial_tracker.h:396 ff.), so micro-peaks between harmonics shift the slots. HarmonicModelBuilder::build (harmonic_model_builder.h:132 ff.) runs its median, fast / slow smoothers and bandwidth smoother per array index with no reset on a track change, and HarmonicOscillatorBank::loadFrame (harmonic_oscillator_bank.h:264) retargets index i while keeping its phase and current amplitude; no step in SampleAnalyzer (sample_analyzer.cpp:397, 601), LiveAnalysisPipeline (live_analysis_pipeline.cpp:526) or Processor::broadcastFrameToVoices (processor.cpp:2414) re-orders by harmonicIndex, and I found no comment that documents this as intended. The independent probe audit_accuracy case D (source checked) measures, on constant tones, a slot change in 97 % (110 Hz), 77 % (880 Hz), 99 % (1760 Hz) and 99.5 % (vowel) of the frames and a mean worst-of-harmonics-1-8 builder error of 22 to 24 dB (110 Hz, vowel) and 37 dB (880 Hz), but 0 % and about 0 dB at clean 220 and 440 Hz, so it depends on the material. Case B shows the vowel coming back at 0.3 dB and 1760 Hz at -7.7 dB harmonic-to-noise at default settings; bandwidth noise and transient suppression contribute to those output figures, so they are not all due to the slots. The finding's own 440 Hz sine figure (+1.2 dB) and its prototype results were not reproduced here."
+    }
+  ]
+}

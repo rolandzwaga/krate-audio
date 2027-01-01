@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "INX-014",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "yin_pitch_detector.h:382-394 sums d(tau) over N - tau terms without an overlap scale, the fallback at :233-241 takes the CMNDF minimum over the whole range including its last lag, and the voicing bar is only 0.3 (:478); live_analysis_pipeline.cpp:49 gives this detector 1024 samples in Low Latency, the default (processor.h:628). Own raw-YIN run at 44.1 kHz, N = 1024: white noise 401/401 frames voiced (mean confidence 0.38, median 88 Hz), 1 kHz low-passed noise 396/401, saw 82.4 Hz always 86.3 Hz at 0.84, saw 73.4 Hz always 86.3 Hz at 0.53; the audit probe agrees on the full live path (audit_accuracy-A_analysis.csv:180, +79.9 cents at 82.41 Hz, 0 unvoiced). The 80-100 Hz floor is documented, but specs/_archive_/117-live-sidechain-mode/spec.md:107 requires low confidence and a model freeze below it, and the gate at processor.cpp:1371-1383 (bar 0.3) passes these frames, so this is not intended. Two limits: the overlap scale alone cures the noise case (0/401 voiced) but not the low E (still 86.3 Hz at 0.77), whose cause is the accepted range-end lag, so both parts of the fix are needed; in Auto mode noise at 0.38 is below the 0.6 bar (live_analysis_pipeline.h:67) and goes to the poly path, so the wrong noise F0 from YIN itself matters in Mono mode. The 'moderate noise' claim is overstated: at N = 4096 a 220 Hz saw is right in 401/401 frames up to noise at 0.60 of its RMS and fails (44 Hz) only at 0.75, about 2.5 dB SNR, and white noise is never voiced there."
+    }
+  ]
+}

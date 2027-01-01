@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "INX-025",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "The sample-mode frame advance (plugins/innexus/src/processor/processor.cpp:1596-1656) is guarded only by manual freeze, sidechain mode and a non-empty analysis, and broadcasts the raw analysis frame every hop; the freeze / morph block (1297-1360) and the live-frame block do not test evolution or blend either, whose flags are read only later (1456-1460). Evolution (1713-1740) and blend (1777-1820) broadcast only when evoBlendRebuildCounter_ expires (1676-1692). In sample mode both counters have the same hop period, but note-on resets only frameSampleCounter (processor_midi.cpp:195), so their offset is arbitrary and constant: each hop holds the raw frame for one part and the slot frame for the other, and only an exact coincidence lets the override win. The bank's 2 ms amplitude smoothing (harmonic_oscillator_bank.h:87) is short against the 11.6 ms hop, so the switching is audible as hop-rate modulation whenever the slots differ from the playing sample; this contradicts the stated override (processor.cpp:1447-1449, 1754-1755, specs/_architecture_/innexus-plugin.md:529). Limits: the sample path stops alternating when a non-looping analysis reaches its last frame (the re-broadcast at 1665 reuses morphedFrame) or while low confidence holds the frame, and evolution needs two occupied slots; the finding's -17 dBFS sideband figures have no stored probe under specs/innexus-audit/probes and were not re-measured."
+    }
+  ]
+}

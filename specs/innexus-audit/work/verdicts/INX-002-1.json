@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "INX-002",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "controller.cpp:469-474 appends all 30 kNoteValueDropdownStrings (note_value_ui.h:22-55), so the host and the knob popup (arc_knob.h:404, getParamStringByValue; modulator_sub_controller.cpp:81 puts the Rate knob on the note-value tag when synced) use norm = index/29, while processor.cpp:748 decodes round(norm*20) clamped to 20; nothing between them converts, and the intended 21 entries (plugin_ids.h:121) went stale when the shared list grew to 30. Traced: 1/8 (10/29) plays 1/16, 1/4 (13/29) plays 1/8T, 4/1D plays 1/1D, no value above 1/1D can be reached, and the default 0.5 shows as 1/2T while it plays 1/8. Two details of the finding are wrong: indices 0 and 1 both decode correctly (not only the first), and 1/8T at 120 BPM is 6 Hz, so the proposed test's 'today 3 Hz' should read 6 Hz (expected 2 Hz is right). High, not critical: the modulators are off by default (component_state.h:97) and there is no crash, stuck note or data loss, but with sync on by default every user of a synced modulator gets a tempo rate that is not the one shown."
+    }
+  ]
+}

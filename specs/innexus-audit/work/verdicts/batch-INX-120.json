@@ -1,0 +1,35 @@
+{
+ "round": 1,
+ "verdicts": [
+  {
+   "id": "INX-120",
+   "verdict": "confirmed",
+   "severity": "medium",
+   "reasoning": "loadFrame scales only the bank amplitudes toward a fixed 0.5 RMS (harmonic_oscillator_bank.h:320-348, gain capped at 20), while residual_synthesizer.h:322 uses totalEnergy at its absolute level; processor.cpp only multiplies by the user level, and a grep of both analysers showed no input-level normalisation. So the harmonic/residual balance moves about 1 dB per dB of source level, and no comment or doc found rules it intended."
+  },
+  {
+   "id": "INX-122",
+   "verdict": "confirmed",
+   "severity": "medium",
+   "reasoning": "Innexus voices run with setContinuousFrequencyUpdates(true) (innexus_voice.h:156,176), yet setTargetPitch/loadFrame still start the crossfade (harmonic_oscillator_bank.h:381-389) from lastOutputSample_=(L+R)/2 (line 973) and apply that one value to both channels (961-966), so with spread each channel steps by about half of L-R; pitch bend reaches it directly (processor_midi.cpp:607). It needs more than 1 semitone per event; the quoted step sizes were not re-measured, and at spread 0 mainly a 3 ms held-value dip remains."
+  },
+  {
+   "id": "INX-107",
+   "verdict": "confirmed",
+   "severity": "medium",
+   "reasoning": "The stored probe shows Modal+Bow at -7.5, -25.5, -62.8 and -101.6 dBFS at notes 66, 72, 78 and 84 (audit_accuracy-C2_notes.csv), and the bowed loop injects with the fixed kBowInjectionGain=0.01 (modal_resonator_bank.h:1939). The stated cause (level = injection/damping) is only partly settled: a 76 dB fall in one octave looks more like bow self-oscillation failing to start (bow_exciter.h friction loop), so the proposed (1-R) scaling must be verified by measurement."
+  },
+  {
+   "id": "INX-070",
+   "verdict": "confirmed",
+   "severity": "medium",
+   "reasoning": "appendPeaks passes linear magnitudes to parabolicInterpolation (partial_tracker.h:423-424, spectral_utils.h:107-118) and matched partials take that frequency as is. The stored probe reads -5.9 cents at 220 Hz and about 0.6 with log magnitudes (audit_accuracy-results.txt); the July plan lists it as WI-14 verify-first, above its 5 cent threshold now."
+  },
+  {
+   "id": "INX-071",
+   "verdict": "confirmed",
+   "severity": "medium",
+   "reasoning": "matchTracks gates on 5 % frequency distance and amplitude, never on peakHarmonicIndex_ (partial_tracker.h matchTracks); only births are filtered in voiced frames (line 910) and a continued rejected peak inherits the old index (842-844). With index 0 computePartialFrequency (harmonic_oscillator_bank.h:1319-1322) gives deviation*amount*pitch, so 0 Hz at Inharmonicity 0 %; the quoted noise-partial counts were not re-measured."
+  }
+ ]
+}

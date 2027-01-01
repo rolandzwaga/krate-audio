@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "INX-013",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "pre_processing_pipeline.h:203-225 divides each sample's |x| by a 50 ms / 50 ms rectified average and scales every sample above ratio 2 with no gain smoothing, so it is a per-sample waveshaper on any tone with a peak-to-average ratio above 2; the amount is 1.0 and no code in plugins/innexus/src calls setTransientSuppression. Its output is what the STFTs analyse offline (sample_analyzer.cpp:326-330, pass 2 at :578-580) and live (live_analysis_pipeline.cpp:276-303, which also feeds the live YIN). An independent probe with the real header (amount 1 against 0, 110 Hz) reproduced the numbers: cosine pulse h1 -3.6, h4 -9.5, h8 -10.5 dB; cosine 1/h saw h4 -5.2, h8 -10.4, h12 -11.7 dB. An ordinary sine-phase saw still loses 3.0 dB at h4 and 5.3 dB at h8, while one random-phase saw changes by only -1.6 to +1.3 dB, so the size depends on phase; audit_accuracy-D_attribution.csv agrees (vowel -10.4 dB, 110 Hz saw -5.6 dB, under 0.6 dB with the suppressor off). It is not a documented decision: FR-008 (specs/_archive_/115-innexus-m1-core-instrument/spec.md:114) asks for gain reduction on fast transient onsets, not on steady tones, but it does make suppression a MUST, so the envelope-against-envelope fix fits it better than a default of 0."
+    }
+  ]
+}

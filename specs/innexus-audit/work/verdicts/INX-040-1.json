@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "INX-040",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "controller_param_display.cpp:147-157 formats 20*log10(norm*2), and getParamStringByValue routes kMasterGainId there (:178-180), while processor_params.cpp:74 stores the raw normalized value, processor.cpp:1591 makes it the smoother target and :2165-2167 multiplies the output by it; no factor 2 follows, only the soft limiter. So the knob's value text (CParamDisplay, editor.uidesc:208) and the host's text read a constant 6.02 dB too high at every setting: '+6.0 dB' is unity and '0.0 dB' (0.5) attenuates by 6 dB. The default mismatch is also real: controller.cpp:257 and editor.uidesc:206 use 0.8, processor.h:615 and component_state.h:64 use 1.0, so a reset to default lowers a fresh instance by 1.9 dB. I found no comment or Innexus spec text that documents the offset as intended; test_physical_model_output_levels.cpp:290 even calls 0.5 'unity', which the DSP does not do. The audio itself is not affected and relative dB steps read correctly, so this is a display defect, but it is visible in every session."
+    }
+  ]
+}

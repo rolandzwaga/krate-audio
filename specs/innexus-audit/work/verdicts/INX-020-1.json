@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "INX-020",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "sample_analyzer.cpp:326 and :578 call processBlock(), whose applyNoiseGate (pre_processing_pipeline.h:228-238) zeroes any 512-sample block below the fixed -50 dBFS default; the analyzer never changes the threshold or normalises the file, while YIN (:373), inputRms and the residual (:415) read the ungated audioData, so the gate does not even serve its stated purpose of stopping spurious pitch detections. Playback does not guard it: a frame with 0 partials and confidence 1.00 passes processor.cpp:1625 as a good frame and is loaded into the voices. Own measurement on the real SampleAnalyzer (220 Hz, 10 harmonics, 20 dB/s decay): partials follow the input to -46.0 dB at 1.65 s, then 0 partials from 1.89 s (input -51.0 dB) to the end with f0Confidence 1.00 and a continuing residual; 20 dB quieter the cut comes at 0.88 s, 40 dB quieter there are no partials at all; a -70 dBFS noise floor changes none of this. The cut is more audible than the finding's '33 dB below its start' suggests, because loadFrame (harmonic_oscillator_bank.h:327-348) normalises each frame towards RMS 0.5 with up to 20x (+26 dB) gain, so by the code partials at -50 dBFS play at roughly -24 dBFS before they stop (derived from the code, not measured: my bare oscillator-bank readings were partly at a 6 dB ceiling and are not used). The block-rate fix plan (line 1985) only notes that SampleAnalyzer keeps processBlock, which is task scope, not a ruling for the gate. The quiet-file case (whole file below -50 dBFS RMS) is rare; the truncated tail of a sampled pluck, piano or bell is common use."
+    }
+  ]
+}

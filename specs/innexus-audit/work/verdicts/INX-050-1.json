@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "INX-050",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "residual_analyzer.h:178-198 (resynthesizeHarmonics) subtracts amp * sin(phi + omega n) from sample 0 of the segment with phi = Partial::phase, and partial_tracker.h:428 sets that phase to spectrum.getPhase(b), the FFT (cosine) phase of the integer peak bin; partial_tracker.h:840/915 copy it unchanged and no later code converts it. Both offline passes call it on exactly the 1024-sample segment of that frame (sample_analyzer.cpp:408-416 and 625-633), so nothing downstream repairs or gates the error. The probe source (audit_accuracy.cpp.txt:1418-1441) isolates the phase: a 1 kHz sine with exact frequency and amplitude leaves -103.6 dB with the true sine phase and -1.4 dB with the tracker's phase (50 degrees off). Through SampleAnalyzer, constant noise-free harmonic tones give a residual of about -0.3 to -5.5 dB re the tone (S1_220 -4.8 dB, vowel -3.3 dB); the decaying stiff-string sources read lower, about -23 dB, so 'every tonal sample' at full strength is somewhat overstated. ResidualSynthesizer shapes noise with this level (residual_synthesizer.h:322-342) and processor.cpp:1905 scales it by Residual Level, default plain 0.3 (processor.h:622), which puts the false hiss roughly 11 to 16 dB below a steady tone at the default: audible in ordinary sample mode."
+    }
+  ]
+}

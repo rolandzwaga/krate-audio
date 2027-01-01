@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "INX-038",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "All eight mismatches are in the code: controller.cpp:257 registers Master Gain 0.8 against masterGain_{1.0f} (processor.h:615, state/component_state.h:64), which is 1.94 dB through the linear gain at processor.cpp:2166; innexus_params.h:105-112 and the ADSR times in controller.cpp are linear RangeParameters, while processor_params.cpp:76-84 and 295-322 map the same norm exponentially, so the Release default 0.016 becomes 21.8 ms instead of 100 ms and the ADSR defaults become about 1.0 / 1.2 / 1.2 ms instead of 10 / 100 / 100 ms. Evolution Speed (0.009) and Mod 1 / 2 Rate (0.0495) are registered against processor members at 0 (processor.h:656, 662, 672). The probe does send info.defaultNormalizedValue against an untouched processor (audit_audibility.cpp.txt:805-823) and its result line 13 agrees. Nothing guards it: the SDK's vst3editor.cpp:270-287 replaces the uidesc default-value with the registered default, so a reset in the editor (the default-value modifier click, ccontrol.cpp:287) is affected as well as a host reset, and innexus_vst_tests.cpp:161-168 only checks the linear toPlain. I give medium, not high: a fresh or loaded instance is right because setComponentState sends the true values (controller_state.cpp:60-72), so the wrong value appears only on an explicit reset, and with the initial settings only Master Gain and Release are audible, since ADSR Amount, Evolution Enable and Mod Enable start at 0 and the modulator rates start tempo-synced (processor.h:655-677, 735)."
+    }
+  ]
+}

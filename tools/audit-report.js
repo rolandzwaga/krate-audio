@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // ==============================================================================
-// audit-report.js — the data side of the economical audit workflows (.claude/workflows/ruinae-audit.js)
+// audit-report.js — the data side of the economical audit workflows (.claude/workflows/{innexus,ruinae}-audit.js)
 // ==============================================================================
 // The audit's agents write small JSON files under <audit dir>/work/ and this script does everything that
 // needs no judgement: it checks the files, merges and numbers the findings, prints only what one agent needs, and

@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "INX-029",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "harmonic_blender.h:136-142 and :164-170 add w * relativeFrequency per list position, a source with fewer partials adds nothing, and nothing divides by the contributing weight; lines 191-200 then derive harmonicIndex and deviation from the shrunken ratio, so harmonic 9 at equal weights becomes 5 - 0.5 = 4.5. The result is used unguarded: processor.cpp:1777-1783 copies it into voice_.morphedFrame, and harmonic_oscillator_bank.h:1319-1323 plays (harmonicIndex + deviation * amount) * pitch, with the amount defaulting to 1 (processor.h:617). It is not a documented decision: archived spec 120 FR-038 (spec.md:210) asks only for zero AMPLITUDE for a missing partial, and the sibling lerpHarmonicFrame (harmonic_frame_utils.h:65-72) substitutes the other side's harmonic ratio for exactly this case; the FR-038 test (test_harmonic_blender.cpp:243-283) checks amplitudes only. Real frames carry a tracker-dependent partial count and, when the tracker trims, a score-ranked order (partial_tracker.h:979-1019), so pairing by position also averages different harmonics. Every partial above the smaller count is scaled in frequency by the weight share of the sources that have it (an octave down at 50/50, inharmonic at other weights) at its weighted level; it needs Blend on with two contributing sources of different counts, which is the purpose of that feature, while a single contributing source is unaffected."
+    }
+  ]
+}
