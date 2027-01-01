@@ -1,0 +1,115 @@
+{
+  "findings": [
+    {
+      "title": "Reloading a project or preset that has a sample replaces the saved envelope with the detected one",
+      "severity": "critical",
+      "file": "plugins/innexus/src/processor/processor.cpp",
+      "line": "2332-2354",
+      "problem": "Processor::applyState (processor_state.cpp) calls loadSample(s.filePath), which starts the analysis thread, and then stores the state's nine ADSR values. When the analysis finishes, 0.5 s to several seconds later, process() takes it in checkForNewAnalysis(), which unconditionally stores the detected attack, decay, sustain and release and sets adsrAmount_ to 1.0. Nothing tells an analysis the user asked for (Load Sample: auto-populate is wanted) from one started to restore a saved state (the saved values must stay). The two writers race and the analysis practically always lands last. It also raises detectedAdsrPending_, so the controller's knobs are overwritten too.",
+      "consequence": "Every saved project or user preset with a loaded sample loses the user's Attack, Decay, Sustain, Release and Amount a moment after it opens: the sound changes, a patch saved with Amount 0 comes back with the envelope fully on, and the next save writes the wrong values over the user's settings.",
+      "evidence": "Measured on the real Processor (10 s WAV, state with attack 800, decay 900, sustain 0.25, release 2000, amount 0.5). Right after setState: 800 / 900 / 0.25 / 2000 / 0.50. After the analysis was taken by process(): 5000 / 100 / 1.0 / 100 / 1.00. The next getState wrote attack 5000, release 100, amount 1.00. Code: 'adsrAttackMs_.store(adsr.attackMs, std::memory_order_relaxed);' ... 'adsrAmount_.store(1.0f, std::memory_order_relaxed);' with no condition; applyState: 'if (!s.filePath.empty()) loadSample(s.filePath);' before 'adsrAttackMs_.store(s.adsrAttackMs);'.",
+      "suggested_fix": "Carry the origin of the load with the result, not in a separate flag (a flag would race with an analysis already finished). Add 'bool applyDetectedAdsr = true;' to SampleAnalysis (src/dsp/sample_analysis.h). Give SampleAnalyzer::startAnalysis(filePath, bool applyDetectedAdsr = true) and pass it through analyzeOnThread, which stores it in the analysis it publishes. Give Processor::loadSample(filePath, bool applyDetectedAdsr = true) the same argument; applyState calls loadSample(s.filePath, false), the LoadSampleFile message keeps the default. In checkForNewAnalysis, always set voice.sustainLoopStart / sustainLoopEnd from the detected frames, but store the four ADSR atomics, adsrAmount_ and detectedAdsrPending_ only when result->applyDetectedAdsr is true.",
+      "failing_test": "TEST_CASE \"Innexus: a state's envelope survives the re-analysis of its sample\" in plugins/innexus/tests/integration/state_load_threading_tests.cpp: write a 1 s sine WAV to a temp folder (as writeSineWav in tests/unit/process_allocation_test.cpp), build a ComponentState with that filePath, attack 800, decay 900, sustain 0.25, release 2000, amount 0.5, write it with writeComponentState, setState on an active processor, then call process() with 5 ms pauses until a note-on gives non-zero output (the analysis was taken; 15 s limit). Assert getAdsrAttackMs/DecayMs/SustainLevel/ReleaseMs/Amount still equal the state's values and that getState writes them back. Second section: loadSample(path) alone still sets Amount to 1."
+    },
+    {
+      "title": "A preset without a sample does not stop a running analysis: the old sample lands on top of it",
+      "severity": "medium",
+      "file": "plugins/innexus/src/processor/processor_state.cpp",
+      "line": "474-478",
+      "problem": "applyState starts a new analysis only when the state has a file path; otherwise it just clears loadedFilePath_. An analysis still running (or finished and not yet taken) for the previous sample is neither cancelled nor dropped, so process() installs it after the preset was applied and overwrites the preset's ADSR.",
+      "consequence": "Load a sample, then pick a preset without one before the analysis ends (5.8 s for a 60 s file here): the preset's envelope is replaced seconds later and the previous sample becomes the sound source, while the state no longer names it, so a save cannot bring it back.",
+      "evidence": "'if (!s.filePath.empty()) loadSample(s.filePath); else loadedFilePath_.clear();'. Measured: preset with attack 800, amount 0.50 and no path loaded 50 ms after loadSample of a 60 s file; later attack 5000, amount 1.00, path '' and a note peaks at 0.0832 from the old sample. None of the 54 factory presets contains a .wav or .aif path.",
+      "suggested_fix": "src/dsp/sample_analyzer.{h,cpp}: add void discard() that does what the start of startAnalysis does (cancel(); joinThread(); complete_ = false; cancelled_ = false; drop the result). processor_state.cpp applyState: in the else branch call sampleAnalyzer_.discard() before loadedFilePath_.clear(). The analysis loops check cancelled_ every 512 samples, so the join is short. Do it with the atomic hand-over of the race finding in sample_analyzer.cpp.",
+      "failing_test": "TEST_CASE \"Innexus: a state without a sample drops the analysis still running\" in plugins/innexus/tests/integration/state_load_threading_tests.cpp: on an active processor loadSample of a 10 s WAV, at once setState of a ComponentState without filePath and with attack 800 and amount 0.5, then process() with pauses for longer than a control analysis of the same file takes; assert the ADSR values are still the state's and a note-on stays silent."
+    },
+    {
+      "title": "Each further sample load leaks the whole analysis it retires",
+      "severity": "medium",
+      "file": "plugins/innexus/src/processor/processor.cpp",
+      "line": "2358-2368",
+      "problem": "checkForNewAnalysis stores the replaced analysis in the single pointer pendingDeletion_ without looking at what is already there. Only setActive and terminate free it, so from the third load within one activation the pointer to the previous retired analysis is overwritten and lost. The comment calls this theoretical; auditioning samples does it every time.",
+      "consequence": "Memory grows by about 20 MB per minute of sample audio on every load after the second, and is not returned when the plugin is deactivated or removed: trying out a folder of long samples can use gigabytes in one session.",
+      "evidence": "'pendingDeletion_ = oldAnalysis;'. Heap in use after each of 6 loads of a 60 s file in one activation: 23.3, 43.7, 64.0, 84.4, 104.7, 125.1 MB; after setActive(false) 104.7 MB, so only one of five retired analyses was freed.",
+      "suggested_fix": "Replace pendingDeletion_ with a lock-free list: add 'SampleAnalysis* nextRetired = nullptr;' to SampleAnalysis and 'std::atomic<SampleAnalysis*> retired_{nullptr};' to Processor. checkForNewAnalysis pushes oldAnalysis with a compare_exchange (release). cleanupPendingDeletion takes the list with exchange(nullptr, acquire) and deletes every node; the destructor does the same. Also call it at the start of Processor::loadSample. Free only under lifecycleMutex_, never in process(): getState and applyState read currentAnalysis_ under that mutex and may still be copying the retired analysis. Reset nextRetired in the copy applyState makes of the base analysis.",
+      "failing_test": "TEST_CASE \"Innexus: repeated sample loads free the analyses they replace\" in plugins/innexus/tests/unit/process_allocation_test.cpp: count live SampleAnalysis objects (a test-only accessor for the length of the retired list, or a static counter), load a short WAV 5 times on an active processor and take each with process(); assert at most 2 analyses (current plus one retired) are alive after every load."
+    },
+    {
+      "title": "Two threads move and reset the same unique_ptr in the analysis hand-over",
+      "severity": "medium",
+      "file": "plugins/innexus/src/dsp/sample_analyzer.cpp",
+      "line": "66-80, 137-143",
+      "problem": "result_ is a plain unique_ptr. process() polls isComplete() and moves result_ out in takeResult() on every call, and complete_ stays true after the first analysis. startAnalysis, on the message thread, sets complete_ to false and then calls result_.reset(). complete_ only orders the analysis thread with its readers; an audio thread that already read true is not held off, so the move and the reset can run together. If an analysis publishes its result while startAnalysis waits in joinThread, both sides can see the same non-null pointer.",
+      "consequence": "Loading a second sample at the moment the first analysis finishes can leave the audio thread owning an analysis the message thread has just deleted: a use after free or double delete. The window is a few instructions wide, so it is rare.",
+      "evidence": "'complete_.store(false); cancelled_.store(false); result_.reset();' against 'if (!isComplete()) return nullptr; return std::move(result_);'. ThreadSanitizer, one thread loading and one polling as process() does: data race, startAnalysis line 80 against takeResult line 142. AddressSanitizer saw no crash in about 15,900 loads, of which 13,284 results were taken, so the crash itself is not reproduced.",
+      "suggested_fix": "src/dsp/sample_analyzer.{h,cpp}: make result_ a 'std::atomic<SampleAnalysis*>'. analyzeOnThread publishes with exchange(analysis.release(), release) and deletes what it got back; takeResult returns unique_ptr(result_.exchange(nullptr, acquire)); startAnalysis, and the destructor after joinThread, delete result_.exchange(nullptr, acquire). Exactly one side then ever gets a pointer.",
+      "failing_test": "TEST_CASE \"SampleAnalyzer: a load while the audio thread takes a result hands each result to one owner\" in plugins/innexus/tests/integration/state_load_threading_tests.cpp: one thread polls isComplete / takeResult, the other calls startAnalysis on a 0.05 s WAV some hundred times with varying pauses; red under ThreadSanitizer today."
+    },
+    {
+      "title": "An offline render that starts before the analysis is done is silent",
+      "severity": "medium",
+      "file": "plugins/innexus/src/processor/processor.cpp",
+      "line": "154-164, 513-517",
+      "problem": "A state load starts the sample analysis on a background thread and process() only polls for it. No code in plugins/innexus/src looks at processMode, so an offline render runs at full speed past the analysis. handleNoteOn returns when there is no analysis, so notes that start before it lands are dropped for good.",
+      "consequence": "A host or command line that opens a project and bounces at once, or that bounces on a fresh instance, writes silence, or a file that begins silent and differs from run to run. A bounce on an instance that has been open for some seconds is right.",
+      "evidence": "Measured with processMode kOffline, state with a 10 s sample, note at sample 0, 4 s rendered: peak 0.0000 straight after setState and setActive(true), 0.6010 when the analysis was waited for. The cold render took 0.001 s, the analysis 0.47 s. handleNoteOn: 'if (!isSidechainMode && (!analysis || analysis->frames.empty())) return;'. Which hosts bounce on a fresh instance was not checked.",
+      "suggested_fix": "src/dsp/sample_analyzer: add void waitUntilDone() that joins the analysis thread without cancelling it. Processor::setActive(true): when processSetup.processMode is kOffline call sampleAnalyzer_.waitUntilDone(). Processor::loadSample: the same right after startAnalysis when the mode is kOffline. Both run on a host thread; process() never waits, and its first call then takes the finished result before it delivers the events.",
+      "failing_test": "TEST_CASE \"Innexus: an offline render waits for the state's sample\" in plugins/innexus/tests/integration/state_load_threading_tests.cpp: setupProcessing with kOffline, setState with a WAV path, setActive(true), render 1 s at once with a note-on at sample 0; assert the peak is above 0.01."
+    },
+    {
+      "title": "A state load takes over the display entry of another live instance with the same id",
+      "severity": "medium",
+      "file": "plugins/innexus/src/processor/processor_state.cpp",
+      "line": "582-587",
+      "problem": "Every state carries the display instance id, so a duplicated track, or one preset loaded in two instances, gives two live processors one id. applyState then calls registerInstance, which overwrites the other instance's entry, and unregisterInstance(id) without the data pointer, which erases whichever entry is there. The controller keeps the raw pointer it looked up in setComponentState and never checks it again. Disrumpo fixed the same defect with registerInstanceIfFree and the two-argument unregisterInstance.",
+      "consequence": "When a host restores both processors before both controllers, the first editor shows the second instance's data on the fallback path, which also runs in hosts with DataExchange while an open editor has had no sound for 330 ms. If the second instance is then removed, that editor reads freed memory every 30 ms.",
+      "evidence": "'unregisterInstance(instanceId_); instanceId_ = s.instanceId; ... registerInstance(instanceId_, &sharedDisplay_);'. Measured with two processors and one state: after the first load the id maps to the first processor, after the second load to the second; after the first one's terminate() the id maps to null while the second is alive. The read of freed memory is reasoned from the code, not reproduced.",
+      "suggested_fix": "processor_state.cpp applyState: as in plugins/disrumpo/src/processor/processor_state.cpp 249-261, adopt the stored id only when registerInstanceIfFree succeeds, then unregister the old id with the data pointer; else keep the own id. processor.cpp terminate(): unregisterInstance(instanceId_, &sharedDisplay_). The controller reads the id from the state bytes, so when the processor kept its own id it must be told: send the id in a message that Controller::notify stores. In onDisplayTimerFired look the id up at each fallback tick instead of using a kept pointer.",
+      "failing_test": "TEST_CASE \"Innexus: two instances loaded from one state keep their own display entries\" in plugins/innexus/tests/unit/vst/controller_state_tests.cpp: load one state with an instance id into processors A and B; assert lookupInstance(id) still returns A's data after B's load, and that A's entry is still there after B.terminate()."
+    },
+    {
+      "title": "The fallback display copy can be torn",
+      "severity": "low",
+      "file": "plugins/innexus/src/controller/controller_view_sync.cpp",
+      "line": "279-283",
+      "problem": "The timer copies sharedDisplay_->buffer with memcpy while process() may be writing it; the counter is not checked again after the copy.",
+      "consequence": "On the fallback path the display can show one frame mixed from two.",
+      "evidence": "'std::memcpy(&cachedDisplayData_, &sharedDisplay_->buffer, sizeof(DisplayData));' against 'std::memcpy(&sharedDisplay_.buffer, &displayDataBuffer_, sizeof(DisplayData));' in process().",
+      "suggested_fix": "Publish the buffer through a triple buffer like slotCopies_, or a sequence counter read before and after the copy.",
+      "failing_test": ""
+    },
+    {
+      "title": "The fallback display is gone after the first editor close",
+      "severity": "low",
+      "file": "plugins/innexus/src/controller/controller.cpp",
+      "line": "1102-1107",
+      "problem": "lastClose sets sharedDisplay_ to nullptr and only setComponentState sets it again, so a reopened editor has no fallback.",
+      "consequence": "In a host that delivers no DataExchange blocks the displays stay empty from the second time the editor opens.",
+      "evidence": "'sharedDisplay_ = nullptr;' in hooks.lastClose; the only lookupInstance call is in controller_state.cpp line 88.",
+      "suggested_fix": "Look the instance up again in hooks.firstOpen, as Disrumpo's Controller::firstWindowOpened does.",
+      "failing_test": ""
+    }
+  ],
+  "covered": [
+    "plugins/innexus/src/dsp/sample_analyzer.h",
+    "plugins/innexus/src/dsp/sample_analyzer.cpp",
+    "plugins/innexus/src/dsp/sample_analysis.h",
+    "plugins/innexus/src/processor/processor.h",
+    "plugins/innexus/src/processor/processor.cpp",
+    "plugins/innexus/src/processor/processor_messages.cpp",
+    "plugins/innexus/src/processor/processor_state.cpp",
+    "plugins/innexus/src/processor/processor_midi.cpp",
+    "plugins/innexus/src/controller/controller.cpp",
+    "plugins/innexus/src/controller/controller_state.cpp",
+    "plugins/innexus/src/controller/controller_view_sync.cpp",
+    "plugins/shared/src/display/shared_display_bridge.h",
+    "plugins/shared/src/display/shared_display_bridge.cpp"
+  ],
+  "not_checked": [
+    "The covered processor.cpp, processor_midi.cpp, controller.cpp and sample_analyzer.cpp were read only where data crosses threads; most of Processor::render and the middle of analyzeOnThread (lines 330-560) were not read",
+    "malloc-family calls inside process() at run time: only a grep of fft.h (pffft_aligned_malloc and pffft_new_setup in its prepare path) and of the prepare() calls in live_analysis_pipeline.cpp, no run with a malloc hook",
+    "connect() or disconnect() while process() runs (dataExchange_ is a plain unique_ptr): whether a host does this was not checked",
+    "The Steinberg DataExchangeHandler fallback queue and its own threads",
+    "BlockAutomation::readPending inside the shared slicer: only its request flag was read",
+    "No run on ARM: memory orders were judged by reading. Read and found right: the pendingLoadState_ protocol, the memory-slot triple buffer, the pending ADSR message flags, currentAnalysis_, and the analyser's join in its destructor"
+  ]
+}

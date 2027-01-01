@@ -1,0 +1,124 @@
+{
+  "findings": [
+    {
+      "title": "A held note goes permanently silent when the sidechain returns more than 20 dB quieter than before a short gap",
+      "severity": "high",
+      "file": "plugins/innexus/src/processor/processor.cpp",
+      "line": "1375-1382",
+      "problem": "Leaving the confidence freeze needs globalAmplitude >= 10 % of the level at the freeze for as long as spectralDecay.isActive(). SpectralDecayEnvelope::isActive() stays true after the fade is fully decayed (only deactivate() clears it), so the amplitude condition never expires: a confident, steady but quieter input is refused forever.",
+      "consequence": "A loud phrase, a gap of a few hops, then a quiet phrase under the same held note: the instrument fades to digital silence and stays there although the input is well above the noise gate. In the poly voice modes a new note on another voice does not clear it either (voice_ is voices_[0]): the new note holds its note-on frame and no longer follows the input.",
+      "evidence": "Code: `const bool amplitudeOk = !voice_.spectralDecay.isActive() || currentLiveFrame_.globalAmplitude >= voice_.spectralDecay.initialAmplitude() * kDecayRecoveryAmplitudeRatio;` with kDecayRecoveryAmplitudeRatio = 0.1f. Measured on the real Processor (44.1 kHz, 512 blocks, 12-partial 220 Hz tone, Residual default, note held): input scale 0.5 for 0.5 s, 50 ms of zeros, then scale 0.03 (-24.4 dB) for 12 s. Output per second: -28.8 -36.5 -37.6 -37.2 -38.3 then -197 dB to the end, auto freeze still on. The same 0.03 input without the loud part plays at -21.6 dB; returning at 0.045 (-20.9 dB) plays at -18 dB. In 4 Voices mode, after the quiet return and a second note, the input moved from 220 to 330 Hz and getMorphedFrame().f0 stayed 220.0.",
+      "suggested_fix": "plugins/innexus/src/processor/processor.cpp, Processor::render, the live confidence gate. Make the amplitude condition protect only the running fade, and only against short bursts: (1) amplitudeOk is true when `!spectralDecay.isActive() || spectralDecay.isFullyDecayed()`; (2) add an int member to Processor (processor.h), liveConfidentFrames_, counting consecutive loaded live frames with f0Confidence >= recoveryThreshold while voice_.isFrozen, set to 0 by any frame below the threshold (a gated frame has confidence 0), on recovery and in setActive(true); amplitudeOk is also true once it reaches 8 (about 93 ms at the 512-sample 44.1 kHz hop). A single noisy frame still cannot interrupt the fade. The hop is the same in seconds at every host rate, so the count needs no rate scaling.",
+      "failing_test": "TEST_CASE(\"Sidechain signal end: a quieter input after a gap is played again\", \"[sidechain][signal-end]\") in plugins/innexus/tests/integration/test_sidechain_signal_end.cpp: sidechain mode, 12-partial 220 Hz tone (sum sin(h w)/h, scale 0.3) for 1 s with a note held from 0.5 s, 5 blocks of zeros, then the same tone at scale 0.018 for 2 s. Assert that the output RMS over the last 0.5 s is within 6 dB of a second Processor that received only the 0.018 tone with the same note, and that proc.getAutoFreezeActive() is false. Today: about -37 dB against -21.6 dB, and auto freeze still true.",
+      "sources": []
+    },
+    {
+      "title": "The natural fade after the input stops starts with a level drop of 7 to 26 dB in one hop",
+      "severity": "high",
+      "file": "plugins/innexus/src/processor/processor.cpp",
+      "line": "2451-2456",
+      "problem": "While the spectral decay runs, broadcastFrameToVoices passes skipNormalization = true. HarmonicOscillatorBank::loadFrame then skips not only the update of the normalization gain but also its application, so the partials fall from the normalized level (RMS 0.5) to their raw analysis amplitudes in one load. The fade starts from the wrong level, and the lower the sidechain level, the bigger the drop.",
+      "consequence": "When the sidechain source stops under a held note the sound drops abruptly and a quiet tail follows, instead of the fade from the sounding level. With a -20 dBFS source the tail is 21 dB down from its first hop.",
+      "evidence": "Code: `v.oscillatorBank.loadFrame(v.morphedFrame, targetPitch, decaying);` and in dsp/include/krate/dsp/processors/harmonic_oscillator_bank.h:327-349 `if (!skipNormalization) { ... targetAmplitude_[i] *= normGainSmoothed_; }` with no other branch. Measured output RMS per 11.6 ms block, steady then after the input stops: scale 0.5: -17.1 -> -24.2 dB; scale 0.1: -17.1 -> -38.1 dB; scale 0.02: -25.3 -> -51.4 dB, each within two to four blocks; after that the fade itself is smooth.",
+      "suggested_fix": "dsp/include/krate/dsp/processors/harmonic_oscillator_bank.h: add a way to hold the gain without changing skipNormalization, which profundum_core.h:899 uses at unity gain. For example `void holdNormalizationOnNextLoad() noexcept` setting a bool that loadFrame reads and clears: when set, loadFrame skips the targetNormGain computation and the smoothing step but still runs `targetAmplitude_[i] *= normGainSmoothed_`. Then in Processor::broadcastFrameToVoices (plugins/innexus/src/processor/processor.cpp) replace the third argument: when `decaying`, call v.oscillatorBank.holdNormalizationOnNextLoad() and loadFrame(v.morphedFrame, targetPitch). Do not alter the meaning of skipNormalization = true.",
+      "failing_test": "TEST_CASE(\"Sidechain signal end: the fade starts at the sounding level\", \"[sidechain][signal-end]\") in plugins/innexus/tests/integration/test_sidechain_signal_end.cpp: sidechain mode, 12-partial 220 Hz tone at scale 0.06 for 1 s, note held for the last 0.5 s, then zeros. Assert that the output RMS of blocks 4 to 8 after the stop is no more than 6 dB below the RMS of the last 8 blocks with input. Today it is about 21 dB below.",
+      "sources": []
+    },
+    {
+      "title": "Switching to Sample mode after a sidechain fade leaves sample playback about 26 dB too quiet",
+      "severity": "high",
+      "file": "plugins/innexus/src/processor/processor.cpp",
+      "line": "2451-2456",
+      "problem": "voice_.spectralDecay is never deactivated by an Input Source switch, by the sample-mode recovery (lines 1627-1633 clear only isFrozen) or by a note-on (initVoiceForNoteOn clears isFrozen only). broadcastFrameToVoices reads only spectralDecay.isActive() && !isFullyDecayed(), so every sample frame is loaded with skipNormalization = true. The envelope does not step in sample mode, nor once no voice sounds, so it never reaches fullyDecayed and the state has no time limit.",
+      "consequence": "Stop the transport while a sidechain note rings (input and note end together), switch Input Source to Sample: every note is far too quiet until the plugin is re-activated or the sidechain recovers. The same flag makes a memory recall during the fade play unnormalized.",
+      "evidence": "Code: `const bool decaying = voice_.spectralDecay.isActive() && !voice_.spectralDecay.isFullyDecayed();` with no test of the input source. Measured with a 10 s WAV (220 Hz, scale 0.05) loaded: sidechain note, note-off together with the input stop, 60 s idle, switch to Sample, new note: -70.0 rising to -45.1 dB. Reference with the note released before the input stopped: -44.1 rising to -19.2 dB. Difference 26 dB over the whole note. Switching during the fade with the note held: -53.6 to -48.4 dB against -37.0 to -23.3 dB, and the next note is as quiet.",
+      "suggested_fix": "plugins/innexus/src/processor/processor.cpp: (1) in Processor::onParamsDelivered, in the `currentSource != previousInputSource_` branch, call voice_.spectralDecay.deactivate() and set voice_.isFrozen = false; (2) in broadcastFrameToVoices make `decaying` also require `voice_.isFrozen && !manualFreezeActive_` and sidechain mode (inputSource_ > 0.5f), so a stale envelope can never change another path's loads; (3) in initVoiceForNoteOn (processor_midi.cpp), next to `voice.isFrozen = false;`, call voice.spectralDecay.deactivate().",
+      "failing_test": "TEST_CASE(\"Input Source: sample playback after a sidechain fade has its normal level\", \"[sidechain][source-switch]\") in plugins/innexus/tests/integration/test_sidechain_signal_end.cpp: inject a small SampleAnalysis (several voiced frames with partial amplitudes near 0.03) the way the other integration tests do. Instance A: sidechain tone 0.5 s with a note held, then zeros for 0.3 s with the note released at the start of the zeros, switch kInputSourceId to 0, 0.5 s idle, note-on, 1 s. Instance B: the same without any sidechain use. Assert that the RMS of the last 0.5 s of A is within 1 dB of B. Today A is about 26 dB lower.",
+      "sources": []
+    },
+    {
+      "title": "One live analysis hop costs 3.4 ms on average in a single process() call, more than a 64 or 128 sample buffer lasts",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/processors/multi_pitch_detector.h",
+      "line": "190-219",
+      "problem": "The whole frame analysis runs in the slice that completes the hop, and most of it is MultiPitchDetector::computeSalience: for each of about 270 F0 candidates and 20 harmonics it scans every peak (up to 96), and repeats that for each of up to 8 detected voices although the peak frequencies never change inside one detect() call. In Auto mode detect() runs twice per hop when the frame takes the polyphonic path (once in runAnalysis, once in runPolyphonicAnalysis).",
+      "consequence": "In sidechain mode at small buffers the audio thread misses its deadline about every 11.6 ms: crackling whenever the input has a low fundamental or many partials. The average load looks acceptable, which hides it; the existing SC-003 budget case feeds a single 440 Hz sine in 512-sample blocks.",
+      "evidence": "Release build, Xeon 2.1 GHz, 64-sample blocks at 44.1 kHz (budget 1451 us): blocks without a hop take about 35 us; the slowest eighth, the blocks with a hop, take 3408 us on average for a 110 Hz 12-partial tone (516 of 4134 calls over budget) and 1177 us for 220 Hz. With 32-sample blocks p95 is 3519 us against 726 us. MultiPitchDetector::detect alone: 126 us for 12 peaks, 1707 us for 48, 3245 us for 96. Callgrind on the 110 Hz case: PartialTracker::matchTracks is 25 % of the pipeline's instructions, YIN 0.3 %; the salience scan, inlined in runAnalysis and runPolyphonicAnalysis, is most of the rest. Code: `for (int p = 0; p < numPeaks; ++p) { float dist = std::abs(freqs[p] - harmonicFreq); ...` inside the candidate and harmonic loops.",
+      "suggested_fix": "dsp/include/krate/dsp/processors/multi_pitch_detector.h: in detect(), before the voice loop, compute once for every candidate c and harmonic h the index of the matched peak (the nearest within kHarmonicMatchTolerance, the lowest index on a tie, -1 for none) into a member array std::array<std::array<std::int16_t, kNumHarmonics>, kMaxCandidates>. Find it with a binary search in a frequency-sorted index of the peaks, not a full scan. computeSalience then only sums harmonicWeights_[h] * amps[index], once per voice pass. Results stay bit-identical because only the amplitudes change between passes. This removes the peak scan from all passes after the first and makes the first logarithmic in the peak count.",
+      "failing_test": "TEST_CASE(\"MultiPitchDetector: detect stays within the live hop budget at 96 peaks\", \"[processors][multi-pitch][performance]\") in dsp/tests/unit/processors/multi_pitch_detector_tests.cpp: prepare(1024, 44100), 96 seeded random peaks (60 to 18060 Hz), median of 200 detect() calls below 300 us; today 3245 us. Add a per-push case in the same file that keeps a brute-force copy of today's detect() in the test and asserts, for 200 seeded peak sets of 1 to 96 peaks, equal numDetected, frequencies and confidences, so the speed-up cannot change a result.",
+      "sources": []
+    },
+    {
+      "title": "When the sidechain bus disappears the last frame sounds forever, and every new note plays it",
+      "severity": "medium",
+      "file": "plugins/innexus/src/processor/processor.cpp",
+      "line": "654-672",
+      "problem": "processSidechainSlice pushes samples only when the bus has one channel or two non-null channels. With no bus, an inactive bus with null buffers, or a null right channel, nothing is pushed, so no gated frame is ever emitted: the confidence freeze and the fade never run and currentLiveFrame_ keeps its last pitch.",
+      "consequence": "A host that stops handing over the sidechain buffers while the plugin is processing leaves a held note droning at full level, and later notes play the stale frame without any input. A connected but silent bus fades out instead.",
+      "evidence": "Code: `if (stereoIn || monoIn) { ... liveAnalysis_.pushSamples(analysisIn, n); }` with no other branch. Measured: note held, then numInputs = 0 for 30 s: -17.0 dB in every 2 s window, auto freeze off; note released, 2 s later a new note: -17.0 dB for its whole 4 s.",
+      "suggested_fix": "processor.cpp, processSidechainSlice and nextCut: treat a missing input as silence. When neither stereoIn nor monoIn holds, fill sidechainBuffer_ with n zeros and push it through the same resampler / pushSamples path; use the left channel alone when only the right one is null. nextCut then also cuts at the hop when resolveInputOrSilence returns null. Keep the feedback off in that case, as now.",
+      "failing_test": "TEST_CASE(\"Sidechain: a bus that disappears fades out like a silent one\", \"[sidechain][bus]\") in plugins/innexus/tests/integration/sidechain_integration_tests.cpp: tone and held note for 1 s, then numInputs = 0 for 8 s; assert the last block's RMS is below -80 dBFS and a new note-on stays below -80 dBFS for 1 s.",
+      "sources": []
+    },
+    {
+      "title": "A note played into a silent sidechain replays the last frame heard, however old it is",
+      "severity": "medium",
+      "file": "plugins/innexus/src/processor/processor.cpp",
+      "line": "1403-1430",
+      "problem": "A note-on clears voice_.isFrozen, so the next gated frame counts as a new freeze transition: morphedFrame is reloaded from voice_.lastGoodFrame and a fresh fade starts at its full level. lastGoodFrame has no age limit, and neither it nor currentLiveFrame_ nor the live pipeline is cleared on an Input Source switch, although LiveAnalysisPipeline::reset() says it is to be called then.",
+      "consequence": "Notes sound with no input: each note restarts a fade of several seconds of a sound the input no longer has, also after a minute of silence or after a trip to Sample mode and back. The first note of a session into silence is silent, so the behaviour is not consistent either.",
+      "evidence": "Code: `if (!wasFrozen) { voice_.morphedFrame = voice_.lastGoodFrame; voice_.spectralDecay.activate(voice_.morphedFrame);` and processor_midi.cpp:172 `voice.isFrozen = false;`. Measured: note with input, note-off, 60 s of zeros, new note: -24.9 -28.4 -31.5 -33.9 dB per 0.25 s. Sidechain, to Sample, back 5 s later with zeros, new note: -21.5 -25.0 -26.3 dB per 0.1 s. Note never played before the silence: -197 dB.",
+      "suggested_fix": "processor_midi.cpp, initVoiceForNoteOn: in the sidechain branch, when currentLiveFrame.f0 <= 0, set voice.lastGoodFrame, morphedFrame and morphedResidualFrame to {} (the sounding old note still fades through beginHarmonicTransition). processor.cpp, onParamsDelivered, in the source-changed branch: liveAnalysis_.reset(), liveResampler_.reset(), liveResamplerOut_ = 0 and currentLiveFrame_ / currentLiveResidualFrame_ / currentLivePolyFrame_ = {}. All are fills without allocation; check that with the process() allocation probe. If replaying the last frame is wanted musically, ask the user first.",
+      "failing_test": "TEST_CASE(\"Sidechain: a note into silence does not replay an old frame\", \"[sidechain][signal-end]\") in plugins/innexus/tests/integration/test_sidechain_signal_end.cpp: tone with a note for 0.5 s, note-off, 10 s of zeros, note-on; assert the peak of the next 1 s is below 1e-4.",
+      "sources": []
+    },
+    {
+      "title": "Pressing Freeze or Capture while the last frame is being held freezes an empty frame",
+      "severity": "medium",
+      "file": "plugins/innexus/src/processor/processor.cpp",
+      "line": "1196-1200",
+      "problem": "In sidechain mode Freeze and memory Capture copy currentLiveFrame_. During the confidence freeze that is the gated, empty frame, while the sound heard comes from voice_.morphedFrame, the held frame.",
+      "consequence": "Freeze pressed just after the input stops cuts the ringing sound to silence instead of holding it, and Capture at that moment stores an empty snapshot over the slot.",
+      "evidence": "Code: `manualFrozenFrame_ = currentLiveFrame_;` and at line 977 `captureFrame = currentLiveFrame_;`. Measured: 0.3 s into the fade the output is -41.6 dB; Freeze on: -63.0 dB in the next 0.1 s, then -197 dB.",
+      "suggested_fix": "processor.cpp, render: in the sidechain branch of the freeze engagement (line 1196) and of the capture (line 974), use voice_.lastGoodFrame and voice_.morphedResidualFrame when `voice_.isFrozen && voice_.lastGoodFrame.f0 > 0.0f`, else the live frames as now.",
+      "failing_test": "TEST_CASE(\"Sidechain: Freeze during the signal-end fade holds the sound\", \"[sidechain][freeze]\") in plugins/innexus/tests/integration/test_sidechain_signal_end.cpp: tone and held note for 1 s, zeros for 0.2 s, kFreezeId = 1, 2 s of zeros; assert the RMS of the last 0.5 s is above -60 dBFS.",
+      "sources": []
+    },
+    {
+      "title": "A recalled memory slot is silent in sidechain mode until a live pitch has been played",
+      "severity": "medium",
+      "file": "plugins/innexus/src/processor/processor.cpp",
+      "line": "847-851",
+      "problem": "hasLiveFrame looks only at the live frame, voice_.lastGoodFrame and the running fade. With a recalled snapshot frozen (manualFreezeActive_) it is still false when no live pitch has sounded with a note since activation, and without a loaded sample render() takes the silent return.",
+      "consequence": "After a project reload in sidechain mode, recalling a stored slot and playing notes gives no sound while the input is silent, although the frozen frame is complete.",
+      "evidence": "Code: `if ((!anyVoiceActive && globalClocksStopped_) || (!hasSampleAnalysis && !hasLiveFrame))` writes zeros and returns; manualFreezeActive_ is not read. Measured: slot captured from live input with no note held, 1 s of zeros, recall plus note-on, 2 s of zeros: -197 dB throughout.",
+      "suggested_fix": "processor.cpp, render: compute after the recall block `const bool hasFrozenFrame = manualFreezeActive_ && manualFrozenFrame_.numPartials > 0;` and add `&& !hasFrozenFrame` to the `!hasSampleAnalysis && !hasLiveFrame` test of both the early freeze block and the silent return.",
+      "failing_test": "TEST_CASE(\"Sidechain: a recalled slot sounds without live input\", \"[sidechain][memory]\") in plugins/innexus/tests/integration/test_sidechain_signal_end.cpp: fill slot 1 from live input with no note held, 1 s of zeros, kMemoryRecallId = 1 and a note-on; assert the RMS of the next 1 s is above -40 dBFS.",
+      "sources": []
+    }
+  ],
+  "covered": [
+    "plugins/innexus/src/dsp/live_analysis_pipeline.h",
+    "plugins/innexus/src/dsp/live_analysis_pipeline.cpp",
+    "plugins/innexus/src/dsp/pre_processing_pipeline.h",
+    "plugins/innexus/src/dsp/spectral_decay_envelope.h",
+    "plugins/innexus/src/processor/processor.cpp (initialize, setActive, setupProcessing, process, onParamsDelivered, nextCut, processSidechainSlice, onCell, render up to the evolution set-up and its end, setBusArrangements, syncResidualGeometry, broadcastFrameToVoices first half)",
+    "plugins/innexus/src/processor/processor_midi.cpp (initVoiceForNoteOn, handleNoteOn)",
+    "plugins/innexus/src/processor/innexus_voice.h (reset)",
+    "plugins/shared/src/processor/process_bus.h (resolveMainOutAnyWidth, resolveInputOrSilence)",
+    "dsp/include/krate/dsp/processors/harmonic_oscillator_bank.h (loadFrame)",
+    "dsp/include/krate/dsp/processors/multi_pitch_detector.h (detect, computeSalience)",
+    "dsp/include/krate/dsp/systems/harmonic_model_builder.h (build, first half)",
+    "plugins/innexus/resources/au-info.plist",
+    "plugins/innexus/resources/auv3/audiounitconfig.h (kSupportedNumChannels line)",
+    "plugins/innexus/tests/integration/test_sidechain_signal_end.cpp (first two cases)",
+    "plugins/innexus/tests/integration/test_analysis_feedback.cpp (SC-002)"
+  ],
+  "not_checked": [
+    "The real analysis delay in ms: no number was measured; getLatencySamples is not overridden (0 reported) and the user documentation gives no figure to compare with",
+    "Hop cost on a desktop CPU: the numbers come from a shared 2.1 GHz Xeon VM",
+    "Feedback with several voices, physical modelling or harmonic physics on: one mono voice at amounts 0.1, 0.3, 0.5, 1.0 and decays 0, 0.2, 1.0 did not run away and was silent within 8 s of the input stopping. Amount 1.0 set before the first note never sounds, because it replaces the input completely; not reported, as the mix law is explicit in the code",
+    "Latency Mode switched both ways under a ringing mono note showed level changes within about 2 dB; polyphonic input was not tried",
+    "AU and AUv3 behaviour in a real host: only the channel tables were compared, and they agree (0 in / 2 out and 2 in / 2 out)"
+  ]
+}

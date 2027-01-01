@@ -1,0 +1,255 @@
+name;setup;metric;value;bar;verdict
+S1_110Hz;live low-latency, defaults;worst harmonic 1-8 after level alignment, dB;-5.379;>3 susp, >6 bad;suspicious
+S1_110Hz;live low-latency, defaults;worst harmonic 9-16 after level alignment, dB;-3.716;>6 susp, >1e+09 bad;ok
+S1_110Hz;live low-latency, defaults;overall level, output - source, dB;6.894;>4.5 susp, >9 bad;suspicious
+S1_110Hz;live low-latency, defaults;band distance (floor -60 dB), dB;24.51;>3 susp, >6 bad;bad
+S1_110Hz;live low-latency, defaults;band distance (floor -40 dB), dB;12.65;-;info
+S1_110Hz;live low-latency, defaults;harmonic-to-noise of the source (max 60), dB;60;-;info
+S1_110Hz;live low-latency, defaults;harmonic-to-noise of the output (max 60), dB;-4.24;-;info
+S1_110Hz;live low-latency, defaults;harmonic-to-noise lost, dB;64.24;>6 susp, >12 bad;bad
+S1_110Hz;live low-latency, defaults;pitch error (power-weighted 1-8), cents;-16.65;>5 susp, >10 bad;bad
+S1_110Hz;live low-latency, defaults;largest partial detuning 1-8, cents;86.58;>10 susp, >1e+09 bad;suspicious
+S1_110Hz;live low-latency, Residual Level 0;worst harmonic 1-8 after level alignment, dB;-5.627;>3 susp, >6 bad;suspicious
+S1_110Hz;live low-latency, Residual Level 0;worst harmonic 9-16 after level alignment, dB;-5.756;>6 susp, >1e+09 bad;ok
+S1_110Hz;live low-latency, Residual Level 0;overall level, output - source, dB;6.807;>4.5 susp, >9 bad;suspicious
+S1_110Hz;live low-latency, Residual Level 0;band distance (floor -60 dB), dB;23.23;>3 susp, >6 bad;bad
+S1_110Hz;live low-latency, Residual Level 0;band distance (floor -40 dB), dB;12.65;-;info
+S1_110Hz;live low-latency, Residual Level 0;harmonic-to-noise of the source (max 60), dB;60;-;info
+S1_110Hz;live low-latency, Residual Level 0;harmonic-to-noise of the output (max 60), dB;-4.549;-;info
+S1_110Hz;live low-latency, Residual Level 0;harmonic-to-noise lost, dB;64.55;>6 susp, >12 bad;bad
+S1_110Hz;live low-latency, Residual Level 0;pitch error (power-weighted 1-8), cents;-19.43;>5 susp, >10 bad;bad
+S1_110Hz;live low-latency, Residual Level 0;largest partial detuning 1-8, cents;82.72;>10 susp, >1e+09 bad;suspicious
+S1_110Hz;live low-latency, Residual Level 1.0 (plain), Harmonic Level 0;noise alone (source has none), dB re the source;1.993;-;info
+S1_110Hz;live high-precision, defaults;worst harmonic 1-8 after level alignment, dB;-7.738;>3 susp, >6 bad;bad
+S1_110Hz;live high-precision, defaults;worst harmonic 9-16 after level alignment, dB;-5.009;>6 susp, >1e+09 bad;ok
+S1_110Hz;live high-precision, defaults;overall level, output - source, dB;6.318;>4.5 susp, >9 bad;suspicious
+S1_110Hz;live high-precision, defaults;band distance (floor -60 dB), dB;23.03;>3 susp, >6 bad;bad
+S1_110Hz;live high-precision, defaults;band distance (floor -40 dB), dB;11;-;info
+S1_110Hz;live high-precision, defaults;harmonic-to-noise of the source (max 60), dB;60;-;info
+S1_110Hz;live high-precision, defaults;harmonic-to-noise of the output (max 60), dB;-0.6088;-;info
+S1_110Hz;live high-precision, defaults;harmonic-to-noise lost, dB;60.61;>6 susp, >12 bad;bad
+S1_110Hz;live high-precision, defaults;pitch error (power-weighted 1-8), cents;-52.55;>5 susp, >10 bad;bad
+S1_110Hz;live high-precision, defaults;largest partial detuning 1-8, cents;-72.93;>10 susp, >1e+09 bad;suspicious
+S1_110Hz;live high-precision, Residual Level 0;worst harmonic 1-8 after level alignment, dB;-8.991;>3 susp, >6 bad;bad
+S1_110Hz;live high-precision, Residual Level 0;worst harmonic 9-16 after level alignment, dB;-4.606;>6 susp, >1e+09 bad;ok
+S1_110Hz;live high-precision, Residual Level 0;overall level, output - source, dB;6.22;>4.5 susp, >9 bad;suspicious
+S1_110Hz;live high-precision, Residual Level 0;band distance (floor -60 dB), dB;21.6;>3 susp, >6 bad;bad
+S1_110Hz;live high-precision, Residual Level 0;band distance (floor -40 dB), dB;10.85;-;info
+S1_110Hz;live high-precision, Residual Level 0;harmonic-to-noise of the source (max 60), dB;60;-;info
+S1_110Hz;live high-precision, Residual Level 0;harmonic-to-noise of the output (max 60), dB;-0.6398;-;info
+S1_110Hz;live high-precision, Residual Level 0;harmonic-to-noise lost, dB;60.64;>6 susp, >12 bad;bad
+S1_110Hz;live high-precision, Residual Level 0;pitch error (power-weighted 1-8), cents;-40.98;>5 susp, >10 bad;bad
+S1_110Hz;live high-precision, Residual Level 0;largest partial detuning 1-8, cents;-72.9;>10 susp, >1e+09 bad;suspicious
+S1_110Hz;live high-precision, Residual Level 1.0 (plain), Harmonic Level 0;noise alone (source has none), dB re the source;2.049;-;info
+S1_220Hz;live low-latency, defaults;worst harmonic 1-8 after level alignment, dB;-1.836;>3 susp, >6 bad;ok
+S1_220Hz;live low-latency, defaults;worst harmonic 9-16 after level alignment, dB;-2.446;>6 susp, >1e+09 bad;ok
+S1_220Hz;live low-latency, defaults;overall level, output - source, dB;2.967;>4.5 susp, >9 bad;ok
+S1_220Hz;live low-latency, defaults;band distance (floor -60 dB), dB;18.16;>3 susp, >6 bad;bad
+S1_220Hz;live low-latency, defaults;band distance (floor -40 dB), dB;6.6;-;info
+S1_220Hz;live low-latency, defaults;harmonic-to-noise of the source (max 60), dB;60;-;info
+S1_220Hz;live low-latency, defaults;harmonic-to-noise of the output (max 60), dB;15.67;-;info
+S1_220Hz;live low-latency, defaults;harmonic-to-noise lost, dB;44.33;>6 susp, >12 bad;bad
+S1_220Hz;live low-latency, defaults;pitch error (power-weighted 1-8), cents;-5.004;>5 susp, >10 bad;suspicious
+S1_220Hz;live low-latency, defaults;largest partial detuning 1-8, cents;-5.887;>10 susp, >1e+09 bad;ok
+S1_220Hz;live low-latency, Residual Level 0;worst harmonic 1-8 after level alignment, dB;-1.836;>3 susp, >6 bad;ok
+S1_220Hz;live low-latency, Residual Level 0;worst harmonic 9-16 after level alignment, dB;-2.446;>6 susp, >1e+09 bad;ok
+S1_220Hz;live low-latency, Residual Level 0;overall level, output - source, dB;2.966;>4.5 susp, >9 bad;ok
+S1_220Hz;live low-latency, Residual Level 0;band distance (floor -60 dB), dB;17.96;>3 susp, >6 bad;bad
+S1_220Hz;live low-latency, Residual Level 0;band distance (floor -40 dB), dB;6.485;-;info
+S1_220Hz;live low-latency, Residual Level 0;harmonic-to-noise of the source (max 60), dB;60;-;info
+S1_220Hz;live low-latency, Residual Level 0;harmonic-to-noise of the output (max 60), dB;15.73;-;info
+S1_220Hz;live low-latency, Residual Level 0;harmonic-to-noise lost, dB;44.27;>6 susp, >12 bad;bad
+S1_220Hz;live low-latency, Residual Level 0;pitch error (power-weighted 1-8), cents;-5.004;>5 susp, >10 bad;suspicious
+S1_220Hz;live low-latency, Residual Level 0;largest partial detuning 1-8, cents;-5.887;>10 susp, >1e+09 bad;ok
+S1_220Hz;live low-latency, Residual Level 1.0 (plain), Harmonic Level 0;noise alone (source has none), dB re the source;-20.18;-;info
+S1_220Hz;live high-precision, defaults;worst harmonic 1-8 after level alignment, dB;-1.817;>3 susp, >6 bad;ok
+S1_220Hz;live high-precision, defaults;worst harmonic 9-16 after level alignment, dB;-2.441;>6 susp, >1e+09 bad;ok
+S1_220Hz;live high-precision, defaults;overall level, output - source, dB;2.964;>4.5 susp, >9 bad;ok
+S1_220Hz;live high-precision, defaults;band distance (floor -60 dB), dB;18.08;>3 susp, >6 bad;bad
+S1_220Hz;live high-precision, defaults;band distance (floor -40 dB), dB;6.521;-;info
+S1_220Hz;live high-precision, defaults;harmonic-to-noise of the source (max 60), dB;60;-;info
+S1_220Hz;live high-precision, defaults;harmonic-to-noise of the output (max 60), dB;15.71;-;info
+S1_220Hz;live high-precision, defaults;harmonic-to-noise lost, dB;44.29;>6 susp, >12 bad;bad
+S1_220Hz;live high-precision, defaults;pitch error (power-weighted 1-8), cents;-4.949;>5 susp, >10 bad;ok
+S1_220Hz;live high-precision, defaults;largest partial detuning 1-8, cents;-5.832;>10 susp, >1e+09 bad;ok
+S1_220Hz;live high-precision, Residual Level 0;worst harmonic 1-8 after level alignment, dB;-1.817;>3 susp, >6 bad;ok
+S1_220Hz;live high-precision, Residual Level 0;worst harmonic 9-16 after level alignment, dB;-2.441;>6 susp, >1e+09 bad;ok
+S1_220Hz;live high-precision, Residual Level 0;overall level, output - source, dB;2.962;>4.5 susp, >9 bad;ok
+S1_220Hz;live high-precision, Residual Level 0;band distance (floor -60 dB), dB;17.85;>3 susp, >6 bad;bad
+S1_220Hz;live high-precision, Residual Level 0;band distance (floor -40 dB), dB;6.393;-;info
+S1_220Hz;live high-precision, Residual Level 0;harmonic-to-noise of the source (max 60), dB;60;-;info
+S1_220Hz;live high-precision, Residual Level 0;harmonic-to-noise of the output (max 60), dB;15.77;-;info
+S1_220Hz;live high-precision, Residual Level 0;harmonic-to-noise lost, dB;44.23;>6 susp, >12 bad;bad
+S1_220Hz;live high-precision, Residual Level 0;pitch error (power-weighted 1-8), cents;-4.949;>5 susp, >10 bad;ok
+S1_220Hz;live high-precision, Residual Level 0;largest partial detuning 1-8, cents;-5.832;>10 susp, >1e+09 bad;ok
+S1_220Hz;live high-precision, Residual Level 1.0 (plain), Harmonic Level 0;noise alone (source has none), dB re the source;-20.18;-;info
+S1_440Hz;live low-latency, defaults;worst harmonic 1-8 after level alignment, dB;-1.899;>3 susp, >6 bad;ok
+S1_440Hz;live low-latency, defaults;worst harmonic 9-16 after level alignment, dB;-3.898;>6 susp, >1e+09 bad;ok
+S1_440Hz;live low-latency, defaults;overall level, output - source, dB;3.114;>4.5 susp, >9 bad;ok
+S1_440Hz;live low-latency, defaults;band distance (floor -60 dB), dB;9.012;>3 susp, >6 bad;bad
+S1_440Hz;live low-latency, defaults;band distance (floor -40 dB), dB;0.9159;-;info
+S1_440Hz;live low-latency, defaults;harmonic-to-noise of the source (max 60), dB;60;-;info
+S1_440Hz;live low-latency, defaults;harmonic-to-noise of the output (max 60), dB;30.65;-;info
+S1_440Hz;live low-latency, defaults;harmonic-to-noise lost, dB;29.35;>6 susp, >12 bad;bad
+S1_440Hz;live low-latency, defaults;pitch error (power-weighted 1-8), cents;-4.057;>5 susp, >10 bad;ok
+S1_440Hz;live low-latency, defaults;largest partial detuning 1-8, cents;-5.698;>10 susp, >1e+09 bad;ok
+S1_440Hz;live low-latency, Residual Level 0;worst harmonic 1-8 after level alignment, dB;-1.906;>3 susp, >6 bad;ok
+S1_440Hz;live low-latency, Residual Level 0;worst harmonic 9-16 after level alignment, dB;-3.877;>6 susp, >1e+09 bad;ok
+S1_440Hz;live low-latency, Residual Level 0;overall level, output - source, dB;3.113;>4.5 susp, >9 bad;ok
+S1_440Hz;live low-latency, Residual Level 0;band distance (floor -60 dB), dB;9.041;>3 susp, >6 bad;bad
+S1_440Hz;live low-latency, Residual Level 0;band distance (floor -40 dB), dB;0.9012;-;info
+S1_440Hz;live low-latency, Residual Level 0;harmonic-to-noise of the source (max 60), dB;60;-;info
+S1_440Hz;live low-latency, Residual Level 0;harmonic-to-noise of the output (max 60), dB;31.11;-;info
+S1_440Hz;live low-latency, Residual Level 0;harmonic-to-noise lost, dB;28.89;>6 susp, >12 bad;bad
+S1_440Hz;live low-latency, Residual Level 0;pitch error (power-weighted 1-8), cents;-4.057;>5 susp, >10 bad;ok
+S1_440Hz;live low-latency, Residual Level 0;largest partial detuning 1-8, cents;-5.698;>10 susp, >1e+09 bad;ok
+S1_440Hz;live low-latency, Residual Level 1.0 (plain), Harmonic Level 0;noise alone (source has none), dB re the source;-25.24;-;info
+S1_440Hz;live high-precision, defaults;worst harmonic 1-8 after level alignment, dB;-1.903;>3 susp, >6 bad;ok
+S1_440Hz;live high-precision, defaults;worst harmonic 9-16 after level alignment, dB;-3.86;>6 susp, >1e+09 bad;ok
+S1_440Hz;live high-precision, defaults;overall level, output - source, dB;3.112;>4.5 susp, >9 bad;ok
+S1_440Hz;live high-precision, defaults;band distance (floor -60 dB), dB;8.983;>3 susp, >6 bad;bad
+S1_440Hz;live high-precision, defaults;band distance (floor -40 dB), dB;0.7518;-;info
+S1_440Hz;live high-precision, defaults;harmonic-to-noise of the source (max 60), dB;60;-;info
+S1_440Hz;live high-precision, defaults;harmonic-to-noise of the output (max 60), dB;24.52;-;info
+S1_440Hz;live high-precision, defaults;harmonic-to-noise lost, dB;35.48;>6 susp, >12 bad;bad
+S1_440Hz;live high-precision, defaults;pitch error (power-weighted 1-8), cents;-3.998;>5 susp, >10 bad;ok
+S1_440Hz;live high-precision, defaults;largest partial detuning 1-8, cents;-5.639;>10 susp, >1e+09 bad;ok
+S1_440Hz;live high-precision, Residual Level 0;worst harmonic 1-8 after level alignment, dB;-1.896;>3 susp, >6 bad;ok
+S1_440Hz;live high-precision, Residual Level 0;worst harmonic 9-16 after level alignment, dB;-3.875;>6 susp, >1e+09 bad;ok
+S1_440Hz;live high-precision, Residual Level 0;overall level, output - source, dB;3.112;>4.5 susp, >9 bad;ok
+S1_440Hz;live high-precision, Residual Level 0;band distance (floor -60 dB), dB;9.006;>3 susp, >6 bad;bad
+S1_440Hz;live high-precision, Residual Level 0;band distance (floor -40 dB), dB;0.7421;-;info
+S1_440Hz;live high-precision, Residual Level 0;harmonic-to-noise of the source (max 60), dB;60;-;info
+S1_440Hz;live high-precision, Residual Level 0;harmonic-to-noise of the output (max 60), dB;24.63;-;info
+S1_440Hz;live high-precision, Residual Level 0;harmonic-to-noise lost, dB;35.37;>6 susp, >12 bad;bad
+S1_440Hz;live high-precision, Residual Level 0;pitch error (power-weighted 1-8), cents;-3.998;>5 susp, >10 bad;ok
+S1_440Hz;live high-precision, Residual Level 0;largest partial detuning 1-8, cents;-5.639;>10 susp, >1e+09 bad;ok
+S1_440Hz;live high-precision, Residual Level 1.0 (plain), Harmonic Level 0;noise alone (source has none), dB re the source;-25.6;-;info
+S1_1760Hz;live low-latency, defaults;worst harmonic 1-8 after level alignment, dB;-19.34;>3 susp, >6 bad;bad
+S1_1760Hz;live low-latency, defaults;worst harmonic 9-16 after level alignment, dB;-22.24;>6 susp, >1e+09 bad;suspicious
+S1_1760Hz;live low-latency, defaults;overall level, output - source, dB;3.433;>4.5 susp, >9 bad;ok
+S1_1760Hz;live low-latency, defaults;band distance (floor -60 dB), dB;25.27;>3 susp, >6 bad;bad
+S1_1760Hz;live low-latency, defaults;band distance (floor -40 dB), dB;14.66;-;info
+S1_1760Hz;live low-latency, defaults;harmonic-to-noise of the source (max 60), dB;60;-;info
+S1_1760Hz;live low-latency, defaults;harmonic-to-noise of the output (max 60), dB;-8.346;-;info
+S1_1760Hz;live low-latency, defaults;harmonic-to-noise lost, dB;68.35;>6 susp, >12 bad;bad
+S1_1760Hz;live low-latency, defaults;pitch error (power-weighted 1-8), cents;7.02;>5 susp, >10 bad;suspicious
+S1_1760Hz;live low-latency, defaults;largest partial detuning 1-8, cents;8.347;>10 susp, >1e+09 bad;ok
+S1_1760Hz;live low-latency, Residual Level 0;worst harmonic 1-8 after level alignment, dB;-19.49;>3 susp, >6 bad;bad
+S1_1760Hz;live low-latency, Residual Level 0;worst harmonic 9-16 after level alignment, dB;-22.63;>6 susp, >1e+09 bad;suspicious
+S1_1760Hz;live low-latency, Residual Level 0;overall level, output - source, dB;3.433;>4.5 susp, >9 bad;ok
+S1_1760Hz;live low-latency, Residual Level 0;band distance (floor -60 dB), dB;25.27;>3 susp, >6 bad;bad
+S1_1760Hz;live low-latency, Residual Level 0;band distance (floor -40 dB), dB;14.66;-;info
+S1_1760Hz;live low-latency, Residual Level 0;harmonic-to-noise of the source (max 60), dB;60;-;info
+S1_1760Hz;live low-latency, Residual Level 0;harmonic-to-noise of the output (max 60), dB;-8.346;-;info
+S1_1760Hz;live low-latency, Residual Level 0;harmonic-to-noise lost, dB;68.35;>6 susp, >12 bad;bad
+S1_1760Hz;live low-latency, Residual Level 0;pitch error (power-weighted 1-8), cents;7.02;>5 susp, >10 bad;suspicious
+S1_1760Hz;live low-latency, Residual Level 0;largest partial detuning 1-8, cents;8.347;>10 susp, >1e+09 bad;ok
+S1_1760Hz;live low-latency, Residual Level 1.0 (plain), Harmonic Level 0;noise alone (source has none), dB re the source;-23.53;-;info
+S1_1760Hz;live high-precision, defaults;worst harmonic 1-8 after level alignment, dB;-19.11;>3 susp, >6 bad;bad
+S1_1760Hz;live high-precision, defaults;worst harmonic 9-16 after level alignment, dB;-36.25;>6 susp, >1e+09 bad;suspicious
+S1_1760Hz;live high-precision, defaults;overall level, output - source, dB;5.66;>4.5 susp, >9 bad;suspicious
+S1_1760Hz;live high-precision, defaults;band distance (floor -60 dB), dB;25.46;>3 susp, >6 bad;bad
+S1_1760Hz;live high-precision, defaults;band distance (floor -40 dB), dB;13.7;-;info
+S1_1760Hz;live high-precision, defaults;harmonic-to-noise of the source (max 60), dB;60;-;info
+S1_1760Hz;live high-precision, defaults;harmonic-to-noise of the output (max 60), dB;-5.502;-;info
+S1_1760Hz;live high-precision, defaults;harmonic-to-noise lost, dB;65.5;>6 susp, >12 bad;bad
+S1_1760Hz;live high-precision, defaults;pitch error (power-weighted 1-8), cents;-6.268;>5 susp, >10 bad;suspicious
+S1_1760Hz;live high-precision, defaults;largest partial detuning 1-8, cents;-8.725;>10 susp, >1e+09 bad;ok
+S1_1760Hz;live high-precision, Residual Level 0;worst harmonic 1-8 after level alignment, dB;-19.14;>3 susp, >6 bad;bad
+S1_1760Hz;live high-precision, Residual Level 0;worst harmonic 9-16 after level alignment, dB;-40.02;>6 susp, >1e+09 bad;suspicious
+S1_1760Hz;live high-precision, Residual Level 0;overall level, output - source, dB;5.66;>4.5 susp, >9 bad;suspicious
+S1_1760Hz;live high-precision, Residual Level 0;band distance (floor -60 dB), dB;25.47;>3 susp, >6 bad;bad
+S1_1760Hz;live high-precision, Residual Level 0;band distance (floor -40 dB), dB;13.71;-;info
+S1_1760Hz;live high-precision, Residual Level 0;harmonic-to-noise of the source (max 60), dB;60;-;info
+S1_1760Hz;live high-precision, Residual Level 0;harmonic-to-noise of the output (max 60), dB;-5.501;-;info
+S1_1760Hz;live high-precision, Residual Level 0;harmonic-to-noise lost, dB;65.5;>6 susp, >12 bad;bad
+S1_1760Hz;live high-precision, Residual Level 0;pitch error (power-weighted 1-8), cents;-6.269;>5 susp, >10 bad;suspicious
+S1_1760Hz;live high-precision, Residual Level 0;largest partial detuning 1-8, cents;-8.725;>10 susp, >1e+09 bad;ok
+S1_1760Hz;live high-precision, Residual Level 1.0 (plain), Harmonic Level 0;noise alone (source has none), dB re the source;-9;-;info
+S2_vowel;live low-latency, defaults;worst harmonic 1-8 after level alignment, dB;-8.348;>3 susp, >6 bad;bad
+S2_vowel;live low-latency, defaults;worst harmonic 9-16 after level alignment, dB;-6.278;>6 susp, >1e+09 bad;suspicious
+S2_vowel;live low-latency, defaults;overall level, output - source, dB;6.689;>4.5 susp, >9 bad;suspicious
+S2_vowel;live low-latency, defaults;band distance (floor -60 dB), dB;19.65;>3 susp, >6 bad;bad
+S2_vowel;live low-latency, defaults;band distance (floor -40 dB), dB;8.976;-;info
+S2_vowel;live low-latency, defaults;harmonic-to-noise of the source (max 60), dB;60;-;info
+S2_vowel;live low-latency, defaults;harmonic-to-noise of the output (max 60), dB;0.4387;-;info
+S2_vowel;live low-latency, defaults;harmonic-to-noise lost, dB;59.56;>6 susp, >12 bad;bad
+S2_vowel;live low-latency, defaults;pitch error (power-weighted 1-8), cents;9.148;>5 susp, >10 bad;suspicious
+S2_vowel;live low-latency, defaults;largest partial detuning 1-8, cents;55.18;>10 susp, >1e+09 bad;suspicious
+S2_vowel;live low-latency, Residual Level 0;worst harmonic 1-8 after level alignment, dB;-8.348;>3 susp, >6 bad;bad
+S2_vowel;live low-latency, Residual Level 0;worst harmonic 9-16 after level alignment, dB;-6.278;>6 susp, >1e+09 bad;suspicious
+S2_vowel;live low-latency, Residual Level 0;overall level, output - source, dB;6.689;>4.5 susp, >9 bad;suspicious
+S2_vowel;live low-latency, Residual Level 0;band distance (floor -60 dB), dB;19.39;>3 susp, >6 bad;bad
+S2_vowel;live low-latency, Residual Level 0;band distance (floor -40 dB), dB;8.976;-;info
+S2_vowel;live low-latency, Residual Level 0;harmonic-to-noise of the source (max 60), dB;60;-;info
+S2_vowel;live low-latency, Residual Level 0;harmonic-to-noise of the output (max 60), dB;0.4389;-;info
+S2_vowel;live low-latency, Residual Level 0;harmonic-to-noise lost, dB;59.56;>6 susp, >12 bad;bad
+S2_vowel;live low-latency, Residual Level 0;pitch error (power-weighted 1-8), cents;9.148;>5 susp, >10 bad;suspicious
+S2_vowel;live low-latency, Residual Level 0;largest partial detuning 1-8, cents;55.18;>10 susp, >1e+09 bad;suspicious
+S2_vowel;live low-latency, Residual Level 1.0 (plain), Harmonic Level 0;noise alone (source has none), dB re the source;-27.46;-;info
+S2_vowel;live high-precision, defaults;worst harmonic 1-8 after level alignment, dB;-6.278;>3 susp, >6 bad;bad
+S2_vowel;live high-precision, defaults;worst harmonic 9-16 after level alignment, dB;-7.257;>6 susp, >1e+09 bad;suspicious
+S2_vowel;live high-precision, defaults;overall level, output - source, dB;6.94;>4.5 susp, >9 bad;suspicious
+S2_vowel;live high-precision, defaults;band distance (floor -60 dB), dB;19.87;>3 susp, >6 bad;bad
+S2_vowel;live high-precision, defaults;band distance (floor -40 dB), dB;8.861;-;info
+S2_vowel;live high-precision, defaults;harmonic-to-noise of the source (max 60), dB;60;-;info
+S2_vowel;live high-precision, defaults;harmonic-to-noise of the output (max 60), dB;0.6539;-;info
+S2_vowel;live high-precision, defaults;harmonic-to-noise lost, dB;59.35;>6 susp, >12 bad;bad
+S2_vowel;live high-precision, defaults;pitch error (power-weighted 1-8), cents;-1.6;>5 susp, >10 bad;ok
+S2_vowel;live high-precision, defaults;largest partial detuning 1-8, cents;-40.63;>10 susp, >1e+09 bad;suspicious
+S2_vowel;live high-precision, Residual Level 0;worst harmonic 1-8 after level alignment, dB;-6.156;>3 susp, >6 bad;bad
+S2_vowel;live high-precision, Residual Level 0;worst harmonic 9-16 after level alignment, dB;-7.227;>6 susp, >1e+09 bad;suspicious
+S2_vowel;live high-precision, Residual Level 0;overall level, output - source, dB;6.934;>4.5 susp, >9 bad;suspicious
+S2_vowel;live high-precision, Residual Level 0;band distance (floor -60 dB), dB;19.2;>3 susp, >6 bad;bad
+S2_vowel;live high-precision, Residual Level 0;band distance (floor -40 dB), dB;8.858;-;info
+S2_vowel;live high-precision, Residual Level 0;harmonic-to-noise of the source (max 60), dB;60;-;info
+S2_vowel;live high-precision, Residual Level 0;harmonic-to-noise of the output (max 60), dB;0.6196;-;info
+S2_vowel;live high-precision, Residual Level 0;harmonic-to-noise lost, dB;59.38;>6 susp, >12 bad;bad
+S2_vowel;live high-precision, Residual Level 0;pitch error (power-weighted 1-8), cents;-1.603;>5 susp, >10 bad;ok
+S2_vowel;live high-precision, Residual Level 0;largest partial detuning 1-8, cents;-40.64;>10 susp, >1e+09 bad;suspicious
+S2_vowel;live high-precision, Residual Level 1.0 (plain), Harmonic Level 0;noise alone (source has none), dB re the source;-11.95;-;info
+S4_snr20;live low-latency, defaults;worst harmonic 1-8 after level alignment, dB;-1.757;>3 susp, >6 bad;ok
+S4_snr20;live low-latency, defaults;worst harmonic 9-16 after level alignment, dB;-2.736;>6 susp, >1e+09 bad;ok
+S4_snr20;live low-latency, defaults;overall level, output - source, dB;4.458;>4.5 susp, >9 bad;ok
+S4_snr20;live low-latency, defaults;band distance (floor -60 dB), dB;12.29;>3 susp, >6 bad;bad
+S4_snr20;live low-latency, defaults;band distance (floor -40 dB), dB;7.192;-;info
+S4_snr20;live low-latency, defaults;harmonic-to-noise of the source (max 60), dB;20.91;-;info
+S4_snr20;live low-latency, defaults;harmonic-to-noise of the output (max 60), dB;14.29;-;info
+S4_snr20;live low-latency, defaults;harmonic-to-noise lost, dB;6.624;>6 susp, >12 bad;suspicious
+S4_snr20;live low-latency, defaults;pitch error (power-weighted 1-8), cents;-5.247;>5 susp, >10 bad;suspicious
+S4_snr20;live low-latency, defaults;largest partial detuning 1-8, cents;-6.183;>10 susp, >1e+09 bad;ok
+S4_snr20;live low-latency, Residual Level 0;worst harmonic 1-8 after level alignment, dB;-1.757;>3 susp, >6 bad;ok
+S4_snr20;live low-latency, Residual Level 0;worst harmonic 9-16 after level alignment, dB;-2.736;>6 susp, >1e+09 bad;ok
+S4_snr20;live low-latency, Residual Level 0;overall level, output - source, dB;4.45;>4.5 susp, >9 bad;ok
+S4_snr20;live low-latency, Residual Level 0;band distance (floor -60 dB), dB;14.18;>3 susp, >6 bad;bad
+S4_snr20;live low-latency, Residual Level 0;band distance (floor -40 dB), dB;7.854;-;info
+S4_snr20;live low-latency, Residual Level 0;harmonic-to-noise of the source (max 60), dB;20.91;-;info
+S4_snr20;live low-latency, Residual Level 0;harmonic-to-noise of the output (max 60), dB;14.51;-;info
+S4_snr20;live low-latency, Residual Level 0;harmonic-to-noise lost, dB;6.405;>6 susp, >12 bad;suspicious
+S4_snr20;live low-latency, Residual Level 0;pitch error (power-weighted 1-8), cents;-5.247;>5 susp, >10 bad;suspicious
+S4_snr20;live low-latency, Residual Level 0;largest partial detuning 1-8, cents;-6.183;>10 susp, >1e+09 bad;ok
+S4_snr20;live low-latency, Residual Level 1.0 (plain), Harmonic Level 0;noise alone, output re true noise, dB;8.21;>3 susp, >6 bad;bad
+S4_snr20;live high-precision, defaults;worst harmonic 1-8 after level alignment, dB;-1.728;>3 susp, >6 bad;ok
+S4_snr20;live high-precision, defaults;worst harmonic 9-16 after level alignment, dB;-2.704;>6 susp, >1e+09 bad;ok
+S4_snr20;live high-precision, defaults;overall level, output - source, dB;4.434;>4.5 susp, >9 bad;ok
+S4_snr20;live high-precision, defaults;band distance (floor -60 dB), dB;12.05;>3 susp, >6 bad;bad
+S4_snr20;live high-precision, defaults;band distance (floor -40 dB), dB;6.933;-;info
+S4_snr20;live high-precision, defaults;harmonic-to-noise of the source (max 60), dB;20.91;-;info
+S4_snr20;live high-precision, defaults;harmonic-to-noise of the output (max 60), dB;14.09;-;info
+S4_snr20;live high-precision, defaults;harmonic-to-noise lost, dB;6.817;>6 susp, >12 bad;suspicious
+S4_snr20;live high-precision, defaults;pitch error (power-weighted 1-8), cents;-5.024;>5 susp, >10 bad;suspicious
+S4_snr20;live high-precision, defaults;largest partial detuning 1-8, cents;-5.947;>10 susp, >1e+09 bad;ok
+S4_snr20;live high-precision, Residual Level 0;worst harmonic 1-8 after level alignment, dB;-1.728;>3 susp, >6 bad;ok
+S4_snr20;live high-precision, Residual Level 0;worst harmonic 9-16 after level alignment, dB;-2.702;>6 susp, >1e+09 bad;ok
+S4_snr20;live high-precision, Residual Level 0;overall level, output - source, dB;4.425;>4.5 susp, >9 bad;ok
+S4_snr20;live high-precision, Residual Level 0;band distance (floor -60 dB), dB;13.9;>3 susp, >6 bad;bad
+S4_snr20;live high-precision, Residual Level 0;band distance (floor -40 dB), dB;7.647;-;info
+S4_snr20;live high-precision, Residual Level 0;harmonic-to-noise of the source (max 60), dB;20.91;-;info
+S4_snr20;live high-precision, Residual Level 0;harmonic-to-noise of the output (max 60), dB;14.29;-;info
+S4_snr20;live high-precision, Residual Level 0;harmonic-to-noise lost, dB;6.618;>6 susp, >12 bad;suspicious
+S4_snr20;live high-precision, Residual Level 0;pitch error (power-weighted 1-8), cents;-5.024;>5 susp, >10 bad;suspicious
+S4_snr20;live high-precision, Residual Level 0;largest partial detuning 1-8, cents;-5.947;>10 susp, >1e+09 bad;ok
+S4_snr20;live high-precision, Residual Level 1.0 (plain), Harmonic Level 0;noise alone, output re true noise, dB;8.164;>3 susp, >6 bad;bad
+S9_noise;live low-latency, Residual Level 1.0 (plain), Harmonic Level 0;noise alone, output re true noise, dB;13.85;>3 susp, >6 bad;bad
+S9_noise;live high-precision, Residual Level 1.0 (plain), Harmonic Level 0;noise alone, output re true noise, dB;13.85;>3 susp, >6 bad;bad

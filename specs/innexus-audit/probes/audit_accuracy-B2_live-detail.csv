@@ -1,0 +1,364 @@
+S1_110Hz;live low-latency, defaults;harmonic 1;110;dB 0.361358;cents -51.9728
+S1_110Hz;live low-latency, defaults;harmonic 2;220;dB -5.37893;cents 86.5822
+S1_110Hz;live low-latency, defaults;harmonic 3;330;dB 0.537673;cents 19.9303
+S1_110Hz;live low-latency, defaults;harmonic 4;440;dB 0.484634;cents 7.07576
+S1_110Hz;live low-latency, defaults;harmonic 5;550;dB 4.45115;cents 65.8019
+S1_110Hz;live low-latency, defaults;harmonic 6;660;dB 3.41074;cents -62.1734
+S1_110Hz;live low-latency, defaults;harmonic 7;770;dB -1.87758;cents 40.716
+S1_110Hz;live low-latency, defaults;harmonic 8;880;dB -0.164047;cents 32.4516
+S1_110Hz;live low-latency, defaults;harmonic 9;990;dB -2.73938;cents 8.48147
+S1_110Hz;live low-latency, defaults;harmonic 10;1100;dB -3.71588;cents 41.6664
+S1_110Hz;live low-latency, defaults;harmonic 11;1210;dB -3.70126;cents -24.0751
+S1_110Hz;live low-latency, defaults;harmonic 12;1320;dB -2.98885;cents 17.9194
+S1_110Hz;live low-latency, defaults;harmonic 13;1430;dB -2.68017;cents 8.99961
+S1_110Hz;live low-latency, defaults;harmonic 14;1540;dB -1.64326;cents 20.0178
+S1_110Hz;live low-latency, defaults;harmonic 15;1650;dB -3.16344;cents -21.8916
+S1_110Hz;live low-latency, defaults;harmonic 16;1760;dB -2.60671;cents 31.318
+S1_110Hz;live low-latency, Residual Level 0;harmonic 1;110;dB 0.518431;cents -51.9325
+S1_110Hz;live low-latency, Residual Level 0;harmonic 2;220;dB -5.62727;cents 82.7195
+S1_110Hz;live low-latency, Residual Level 0;harmonic 3;330;dB 1.41268;cents 20.2688
+S1_110Hz;live low-latency, Residual Level 0;harmonic 4;440;dB 0.207132;cents 6.92308
+S1_110Hz;live low-latency, Residual Level 0;harmonic 5;550;dB 2.19897;cents -17.4465
+S1_110Hz;live low-latency, Residual Level 0;harmonic 6;660;dB 2.84226;cents -62.7489
+S1_110Hz;live low-latency, Residual Level 0;harmonic 7;770;dB -2.77214;cents 40.279
+S1_110Hz;live low-latency, Residual Level 0;harmonic 8;880;dB 0.228866;cents 32.7778
+S1_110Hz;live low-latency, Residual Level 0;harmonic 9;990;dB -3.80189;cents -7.21888
+S1_110Hz;live low-latency, Residual Level 0;harmonic 10;1100;dB -4.80575;cents 41.2992
+S1_110Hz;live low-latency, Residual Level 0;harmonic 11;1210;dB -3.79243;cents 6.54138
+S1_110Hz;live low-latency, Residual Level 0;harmonic 12;1320;dB -3.36779;cents 18.0666
+S1_110Hz;live low-latency, Residual Level 0;harmonic 13;1430;dB -4.31388;cents 9.30635
+S1_110Hz;live low-latency, Residual Level 0;harmonic 14;1540;dB -3.75729;cents 2.84989
+S1_110Hz;live low-latency, Residual Level 0;harmonic 15;1650;dB -5.75626;cents 43.4666
+S1_110Hz;live low-latency, Residual Level 0;harmonic 16;1760;dB -2.76031;cents 30.907
+S1_110Hz;live high-precision, defaults;harmonic 1;110;dB 1.46393;cents -72.9336
+S1_110Hz;live high-precision, defaults;harmonic 2;220;dB -7.73809;cents -28.6343
+S1_110Hz;live high-precision, defaults;harmonic 3;330;dB -5.91872;cents 38.8116
+S1_110Hz;live high-precision, defaults;harmonic 4;440;dB -5.31252;cents -6.01177
+S1_110Hz;live high-precision, defaults;harmonic 5;550;dB -5.08372;cents -53.1317
+S1_110Hz;live high-precision, defaults;harmonic 6;660;dB 1.62088;cents -43.8846
+S1_110Hz;live high-precision, defaults;harmonic 7;770;dB -3.01692;cents -51.8169
+S1_110Hz;live high-precision, defaults;harmonic 8;880;dB -6.79538;cents 18.3128
+S1_110Hz;live high-precision, defaults;harmonic 9;990;dB -2.10814;cents 43.1916
+S1_110Hz;live high-precision, defaults;harmonic 10;1100;dB -4.90775;cents -38.5078
+S1_110Hz;live high-precision, defaults;harmonic 11;1210;dB -3.0152;cents 47.9379
+S1_110Hz;live high-precision, defaults;harmonic 12;1320;dB -5.00937;cents -42.3688
+S1_110Hz;live high-precision, defaults;harmonic 13;1430;dB -1.6;cents 6.33902
+S1_110Hz;live high-precision, defaults;harmonic 14;1540;dB -1.84297;cents -31.9107
+S1_110Hz;live high-precision, defaults;harmonic 15;1650;dB -3.42696;cents -27.0533
+S1_110Hz;live high-precision, defaults;harmonic 16;1760;dB -3.43383;cents -9.27794
+S1_110Hz;live high-precision, Residual Level 0;harmonic 1;110;dB 1.52239;cents -72.897
+S1_110Hz;live high-precision, Residual Level 0;harmonic 2;220;dB -8.99132;cents 23.4334
+S1_110Hz;live high-precision, Residual Level 0;harmonic 3;330;dB -4.93205;cents 36.9813
+S1_110Hz;live high-precision, Residual Level 0;harmonic 4;440;dB -6.64803;cents -6.09823
+S1_110Hz;live high-precision, Residual Level 0;harmonic 5;550;dB -3.93315;cents 64.7265
+S1_110Hz;live high-precision, Residual Level 0;harmonic 6;660;dB -0.409688;cents -61.8262
+S1_110Hz;live high-precision, Residual Level 0;harmonic 7;770;dB -2.96445;cents -53.1415
+S1_110Hz;live high-precision, Residual Level 0;harmonic 8;880;dB -4.27866;cents 59.9415
+S1_110Hz;live high-precision, Residual Level 0;harmonic 9;990;dB -2.63278;cents 43.5965
+S1_110Hz;live high-precision, Residual Level 0;harmonic 10;1100;dB -4.33202;cents -38.7445
+S1_110Hz;live high-precision, Residual Level 0;harmonic 11;1210;dB -4.23528;cents 56.5093
+S1_110Hz;live high-precision, Residual Level 0;harmonic 12;1320;dB -4.60571;cents 12.8814
+S1_110Hz;live high-precision, Residual Level 0;harmonic 13;1430;dB -2.51092;cents 6.03827
+S1_110Hz;live high-precision, Residual Level 0;harmonic 14;1540;dB -2.12484;cents -32.6247
+S1_110Hz;live high-precision, Residual Level 0;harmonic 15;1650;dB -3.19265;cents -27.2575
+S1_110Hz;live high-precision, Residual Level 0;harmonic 16;1760;dB -3.76641;cents -21.6962
+S1_220Hz;live low-latency, defaults;harmonic 1;220;dB 0.360114;cents -5.88673
+S1_220Hz;live low-latency, defaults;harmonic 2;440;dB -0.125582;cents -5.26544
+S1_220Hz;live low-latency, defaults;harmonic 3;660;dB -0.76862;cents -3.96977
+S1_220Hz;live low-latency, defaults;harmonic 4;880;dB -1.09119;cents -1.89555
+S1_220Hz;live low-latency, defaults;harmonic 5;1100;dB -1.83552;cents 0.755777
+S1_220Hz;live low-latency, defaults;harmonic 6;1320;dB -1.07696;cents 1.71597
+S1_220Hz;live low-latency, defaults;harmonic 7;1540;dB -1.72955;cents 1.40777
+S1_220Hz;live low-latency, defaults;harmonic 8;1760;dB -1.27664;cents 0.775258
+S1_220Hz;live low-latency, defaults;harmonic 9;1980;dB -1.78998;cents 0.00963921
+S1_220Hz;live low-latency, defaults;harmonic 10;2200;dB -1.53866;cents -0.594906
+S1_220Hz;live low-latency, defaults;harmonic 11;2420;dB -1.16907;cents -0.967146
+S1_220Hz;live low-latency, defaults;harmonic 12;2640;dB -2.21993;cents -1.05041
+S1_220Hz;live low-latency, defaults;harmonic 13;2860;dB -0.424915;cents -0.752783
+S1_220Hz;live low-latency, defaults;harmonic 14;3080;dB -2.44568;cents 0.0614844
+S1_220Hz;live low-latency, defaults;harmonic 15;3300;dB -0.779215;cents 0.590186
+S1_220Hz;live low-latency, defaults;harmonic 16;3520;dB -2.08;cents 0.608051
+S1_220Hz;live low-latency, Residual Level 0;harmonic 1;220;dB 0.360121;cents -5.88671
+S1_220Hz;live low-latency, Residual Level 0;harmonic 2;440;dB -0.125601;cents -5.26544
+S1_220Hz;live low-latency, Residual Level 0;harmonic 3;660;dB -0.768631;cents -3.96977
+S1_220Hz;live low-latency, Residual Level 0;harmonic 4;880;dB -1.0912;cents -1.89555
+S1_220Hz;live low-latency, Residual Level 0;harmonic 5;1100;dB -1.83553;cents 0.755778
+S1_220Hz;live low-latency, Residual Level 0;harmonic 6;1320;dB -1.07697;cents 1.71597
+S1_220Hz;live low-latency, Residual Level 0;harmonic 7;1540;dB -1.72956;cents 1.40777
+S1_220Hz;live low-latency, Residual Level 0;harmonic 8;1760;dB -1.27665;cents 0.775258
+S1_220Hz;live low-latency, Residual Level 0;harmonic 9;1980;dB -1.78999;cents 0.00963918
+S1_220Hz;live low-latency, Residual Level 0;harmonic 10;2200;dB -1.53868;cents -0.594906
+S1_220Hz;live low-latency, Residual Level 0;harmonic 11;2420;dB -1.16909;cents -0.967146
+S1_220Hz;live low-latency, Residual Level 0;harmonic 12;2640;dB -2.21994;cents -1.05041
+S1_220Hz;live low-latency, Residual Level 0;harmonic 13;2860;dB -0.424928;cents -0.752783
+S1_220Hz;live low-latency, Residual Level 0;harmonic 14;3080;dB -2.44569;cents 0.0614843
+S1_220Hz;live low-latency, Residual Level 0;harmonic 15;3300;dB -0.779228;cents 0.590186
+S1_220Hz;live low-latency, Residual Level 0;harmonic 16;3520;dB -2.08001;cents 0.608051
+S1_220Hz;live high-precision, defaults;harmonic 1;220;dB 0.358776;cents -5.8322
+S1_220Hz;live high-precision, defaults;harmonic 2;440;dB -0.115247;cents -5.20297
+S1_220Hz;live high-precision, defaults;harmonic 3;660;dB -0.797362;cents -3.91455
+S1_220Hz;live high-precision, defaults;harmonic 4;880;dB -1.04281;cents -1.86613
+S1_220Hz;live high-precision, defaults;harmonic 5;1100;dB -1.81669;cents 0.833587
+S1_220Hz;live high-precision, defaults;harmonic 6;1320;dB -1.10771;cents 1.76211
+S1_220Hz;live high-precision, defaults;harmonic 7;1540;dB -1.77095;cents 1.46661
+S1_220Hz;live high-precision, defaults;harmonic 8;1760;dB -1.27092;cents 0.829811
+S1_220Hz;live high-precision, defaults;harmonic 9;1980;dB -1.81226;cents 0.0586636
+S1_220Hz;live high-precision, defaults;harmonic 10;2200;dB -1.53351;cents -0.543736
+S1_220Hz;live high-precision, defaults;harmonic 11;2420;dB -1.13914;cents -0.917511
+S1_220Hz;live high-precision, defaults;harmonic 12;2640;dB -2.22311;cents -1.00348
+S1_220Hz;live high-precision, defaults;harmonic 13;2860;dB -0.447061;cents -0.703383
+S1_220Hz;live high-precision, defaults;harmonic 14;3080;dB -2.44074;cents 0.109928
+S1_220Hz;live high-precision, defaults;harmonic 15;3300;dB -0.79579;cents 0.641938
+S1_220Hz;live high-precision, defaults;harmonic 16;3520;dB -2.06212;cents 0.657249
+S1_220Hz;live high-precision, Residual Level 0;harmonic 1;220;dB 0.358775;cents -5.83219
+S1_220Hz;live high-precision, Residual Level 0;harmonic 2;440;dB -0.115248;cents -5.20297
+S1_220Hz;live high-precision, Residual Level 0;harmonic 3;660;dB -0.797355;cents -3.91455
+S1_220Hz;live high-precision, Residual Level 0;harmonic 4;880;dB -1.0428;cents -1.86613
+S1_220Hz;live high-precision, Residual Level 0;harmonic 5;1100;dB -1.81669;cents 0.833587
+S1_220Hz;live high-precision, Residual Level 0;harmonic 6;1320;dB -1.1077;cents 1.76211
+S1_220Hz;live high-precision, Residual Level 0;harmonic 7;1540;dB -1.77095;cents 1.46661
+S1_220Hz;live high-precision, Residual Level 0;harmonic 8;1760;dB -1.27091;cents 0.829811
+S1_220Hz;live high-precision, Residual Level 0;harmonic 9;1980;dB -1.81226;cents 0.0586636
+S1_220Hz;live high-precision, Residual Level 0;harmonic 10;2200;dB -1.53351;cents -0.543736
+S1_220Hz;live high-precision, Residual Level 0;harmonic 11;2420;dB -1.13913;cents -0.917511
+S1_220Hz;live high-precision, Residual Level 0;harmonic 12;2640;dB -2.22311;cents -1.00348
+S1_220Hz;live high-precision, Residual Level 0;harmonic 13;2860;dB -0.447057;cents -0.703383
+S1_220Hz;live high-precision, Residual Level 0;harmonic 14;3080;dB -2.44074;cents 0.109927
+S1_220Hz;live high-precision, Residual Level 0;harmonic 15;3300;dB -0.795786;cents 0.641938
+S1_220Hz;live high-precision, Residual Level 0;harmonic 16;3520;dB -2.06211;cents 0.657249
+S1_440Hz;live low-latency, defaults;harmonic 1;440;dB 0.0989786;cents -5.69787
+S1_440Hz;live low-latency, defaults;harmonic 2;880;dB 0.108958;cents -2.28943
+S1_440Hz;live low-latency, defaults;harmonic 3;1320;dB 0.149445;cents 1.27841
+S1_440Hz;live low-latency, defaults;harmonic 4;1760;dB -0.0131578;cents 0.329195
+S1_440Hz;live low-latency, defaults;harmonic 5;2200;dB -0.599731;cents -1.01677
+S1_440Hz;live low-latency, defaults;harmonic 6;2640;dB -1.3742;cents -1.51838
+S1_440Hz;live low-latency, defaults;harmonic 7;3080;dB -1.89882;cents -0.397846
+S1_440Hz;live low-latency, defaults;harmonic 8;3520;dB -1.44959;cents 0.145234
+S1_440Hz;live low-latency, defaults;harmonic 9;3960;dB -0.750566;cents -0.403057
+S1_440Hz;live low-latency, defaults;harmonic 10;4400;dB -0.189234;cents -0.984611
+S1_440Hz;live low-latency, defaults;harmonic 11;4840;dB 0.105977;cents -1.00069
+S1_440Hz;live low-latency, defaults;harmonic 12;5280;dB 0.0925257;cents -0.174631
+S1_440Hz;live low-latency, defaults;harmonic 13;5720;dB -0.436628;cents -0.206642
+S1_440Hz;live low-latency, defaults;harmonic 14;6160;dB -1.58117;cents -0.624095
+S1_440Hz;live low-latency, defaults;harmonic 15;6600;dB -3.12333;cents -0.923132
+S1_440Hz;live low-latency, defaults;harmonic 16;7040;dB -3.89828;cents -0.670601
+S1_440Hz;live low-latency, Residual Level 0;harmonic 1;440;dB 0.0995856;cents -5.69781
+S1_440Hz;live low-latency, Residual Level 0;harmonic 2;880;dB 0.108462;cents -2.28935
+S1_440Hz;live low-latency, Residual Level 0;harmonic 3;1320;dB 0.148171;cents 1.27816
+S1_440Hz;live low-latency, Residual Level 0;harmonic 4;1760;dB -0.0124337;cents 0.328338
+S1_440Hz;live low-latency, Residual Level 0;harmonic 5;2200;dB -0.602874;cents -1.01666
+S1_440Hz;live low-latency, Residual Level 0;harmonic 6;2640;dB -1.3777;cents -1.51797
+S1_440Hz;live low-latency, Residual Level 0;harmonic 7;3080;dB -1.90637;cents -0.397171
+S1_440Hz;live low-latency, Residual Level 0;harmonic 8;3520;dB -1.45577;cents 0.145717
+S1_440Hz;live low-latency, Residual Level 0;harmonic 9;3960;dB -0.758953;cents -0.402888
+S1_440Hz;live low-latency, Residual Level 0;harmonic 10;4400;dB -0.18337;cents -0.984354
+S1_440Hz;live low-latency, Residual Level 0;harmonic 11;4840;dB 0.106434;cents -1.00079
+S1_440Hz;live low-latency, Residual Level 0;harmonic 12;5280;dB 0.0803442;cents -0.174403
+S1_440Hz;live low-latency, Residual Level 0;harmonic 13;5720;dB -0.428731;cents -0.206528
+S1_440Hz;live low-latency, Residual Level 0;harmonic 14;6160;dB -1.58295;cents -0.624467
+S1_440Hz;live low-latency, Residual Level 0;harmonic 15;6600;dB -3.12337;cents -0.923047
+S1_440Hz;live low-latency, Residual Level 0;harmonic 16;7040;dB -3.87709;cents -0.670711
+S1_440Hz;live high-precision, defaults;harmonic 1;440;dB 0.0973585;cents -5.63894
+S1_440Hz;live high-precision, defaults;harmonic 2;880;dB 0.113105;cents -2.23147
+S1_440Hz;live high-precision, defaults;harmonic 3;1320;dB 0.149366;cents 1.33407
+S1_440Hz;live high-precision, defaults;harmonic 4;1760;dB -0.0124682;cents 0.388218
+S1_440Hz;live high-precision, defaults;harmonic 5;2200;dB -0.604415;cents -0.959043
+S1_440Hz;live high-precision, defaults;harmonic 6;2640;dB -1.35999;cents -1.46106
+S1_440Hz;live high-precision, defaults;harmonic 7;3080;dB -1.9032;cents -0.339387
+S1_440Hz;live high-precision, defaults;harmonic 8;3520;dB -1.44076;cents 0.203282
+S1_440Hz;live high-precision, defaults;harmonic 9;3960;dB -0.743483;cents -0.345211
+S1_440Hz;live high-precision, defaults;harmonic 10;4400;dB -0.18627;cents -0.928434
+S1_440Hz;live high-precision, defaults;harmonic 11;4840;dB 0.106128;cents -0.943164
+S1_440Hz;live high-precision, defaults;harmonic 12;5280;dB 0.0963641;cents -0.116071
+S1_440Hz;live high-precision, defaults;harmonic 13;5720;dB -0.42396;cents -0.149051
+S1_440Hz;live high-precision, defaults;harmonic 14;6160;dB -1.5605;cents -0.568655
+S1_440Hz;live high-precision, defaults;harmonic 15;6600;dB -3.09522;cents -0.867883
+S1_440Hz;live high-precision, defaults;harmonic 16;7040;dB -3.86032;cents -0.611881
+S1_440Hz;live high-precision, Residual Level 0;harmonic 1;440;dB 0.0974004;cents -5.63884
+S1_440Hz;live high-precision, Residual Level 0;harmonic 2;880;dB 0.111726;cents -2.23132
+S1_440Hz;live high-precision, Residual Level 0;harmonic 3;1320;dB 0.146671;cents 1.33378
+S1_440Hz;live high-precision, Residual Level 0;harmonic 4;1760;dB -0.0109772;cents 0.387204
+S1_440Hz;live high-precision, Residual Level 0;harmonic 5;2200;dB -0.596749;cents -0.95927
+S1_440Hz;live high-precision, Residual Level 0;harmonic 6;2640;dB -1.36509;cents -1.45954
+S1_440Hz;live high-precision, Residual Level 0;harmonic 7;3080;dB -1.89551;cents -0.338771
+S1_440Hz;live high-precision, Residual Level 0;harmonic 8;3520;dB -1.43826;cents 0.20292
+S1_440Hz;live high-precision, Residual Level 0;harmonic 9;3960;dB -0.742523;cents -0.34523
+S1_440Hz;live high-precision, Residual Level 0;harmonic 10;4400;dB -0.175778;cents -0.928343
+S1_440Hz;live high-precision, Residual Level 0;harmonic 11;4840;dB 0.117847;cents -0.943092
+S1_440Hz;live high-precision, Residual Level 0;harmonic 12;5280;dB 0.102774;cents -0.116297
+S1_440Hz;live high-precision, Residual Level 0;harmonic 13;5720;dB -0.421526;cents -0.148926
+S1_440Hz;live high-precision, Residual Level 0;harmonic 14;6160;dB -1.55925;cents -0.568265
+S1_440Hz;live high-precision, Residual Level 0;harmonic 15;6600;dB -3.10204;cents -0.86737
+S1_440Hz;live high-precision, Residual Level 0;harmonic 16;7040;dB -3.87499;cents -0.611442
+S1_1760Hz;live low-latency, defaults;harmonic 1;1760;dB 1.80687;cents 8.34731
+S1_1760Hz;live low-latency, defaults;harmonic 2;3520;dB -12.4002;cents 0.119087
+S1_1760Hz;live low-latency, defaults;harmonic 3;5280;dB -19.3355;cents -10.9999
+S1_1760Hz;live low-latency, defaults;harmonic 4;7040;dB -5.77123;cents -5.24036
+S1_1760Hz;live low-latency, defaults;harmonic 5;8800;dB -9.87609;cents 0.365997
+S1_1760Hz;live low-latency, defaults;harmonic 6;10560;dB -12.9379;cents -52.1933
+S1_1760Hz;live low-latency, defaults;harmonic 7;12320;dB -11.0611;cents 0.0330383
+S1_1760Hz;live low-latency, defaults;harmonic 8;14080;dB -10.4466;cents -2.72921
+S1_1760Hz;live low-latency, defaults;harmonic 9;15840;dB -10.4377;cents -1.34442
+S1_1760Hz;live low-latency, defaults;harmonic 10;17600;dB -18.4026;cents -32.9434
+S1_1760Hz;live low-latency, defaults;harmonic 11;19360;dB -22.2388;cents -3.28907
+S1_1760Hz;live low-latency, Residual Level 0;harmonic 1;1760;dB 1.80752;cents 8.34732
+S1_1760Hz;live low-latency, Residual Level 0;harmonic 2;3520;dB -12.4034;cents 0.120394
+S1_1760Hz;live low-latency, Residual Level 0;harmonic 3;5280;dB -19.4872;cents -11.0099
+S1_1760Hz;live low-latency, Residual Level 0;harmonic 4;7040;dB -5.79549;cents -5.23675
+S1_1760Hz;live low-latency, Residual Level 0;harmonic 5;8800;dB -9.92106;cents 0.364089
+S1_1760Hz;live low-latency, Residual Level 0;harmonic 6;10560;dB -12.9084;cents -52.2489
+S1_1760Hz;live low-latency, Residual Level 0;harmonic 7;12320;dB -11.082;cents 0.0347137
+S1_1760Hz;live low-latency, Residual Level 0;harmonic 8;14080;dB -10.5149;cents -2.72732
+S1_1760Hz;live low-latency, Residual Level 0;harmonic 9;15840;dB -10.4788;cents -1.34939
+S1_1760Hz;live low-latency, Residual Level 0;harmonic 10;17600;dB -18.4973;cents -32.9488
+S1_1760Hz;live low-latency, Residual Level 0;harmonic 11;19360;dB -22.6331;cents -2.88101
+S1_1760Hz;live high-precision, defaults;harmonic 1;1760;dB -4.45835;cents -8.7247
+S1_1760Hz;live high-precision, defaults;harmonic 2;3520;dB 5.99938;cents 0.3854
+S1_1760Hz;live high-precision, defaults;harmonic 3;5280;dB 2.44647;cents -0.184292
+S1_1760Hz;live high-precision, defaults;harmonic 4;7040;dB -19.1103;cents -6.57213
+S1_1760Hz;live high-precision, defaults;harmonic 5;8800;dB -9.09986;cents -7.13083
+S1_1760Hz;live high-precision, defaults;harmonic 6;10560;dB -11.7578;cents -0.419289
+S1_1760Hz;live high-precision, defaults;harmonic 7;12320;dB -11.2479;cents -6.80426
+S1_1760Hz;live high-precision, defaults;harmonic 8;14080;dB -15.7538;cents -3.45706
+S1_1760Hz;live high-precision, defaults;harmonic 9;15840;dB -30.2689;cents 48.2293
+S1_1760Hz;live high-precision, defaults;harmonic 10;17600;dB -31.629;cents 2.02921
+S1_1760Hz;live high-precision, defaults;harmonic 11;19360;dB -36.2534;cents -46.2461
+S1_1760Hz;live high-precision, Residual Level 0;harmonic 1;1760;dB -4.45822;cents -8.7249
+S1_1760Hz;live high-precision, Residual Level 0;harmonic 2;3520;dB 5.99931;cents 0.384637
+S1_1760Hz;live high-precision, Residual Level 0;harmonic 3;5280;dB 2.44663;cents -0.18484
+S1_1760Hz;live high-precision, Residual Level 0;harmonic 4;7040;dB -19.1409;cents -6.57147
+S1_1760Hz;live high-precision, Residual Level 0;harmonic 5;8800;dB -9.15285;cents -7.13017
+S1_1760Hz;live high-precision, Residual Level 0;harmonic 6;10560;dB -11.7031;cents -0.422923
+S1_1760Hz;live high-precision, Residual Level 0;harmonic 7;12320;dB -11.1815;cents -6.80393
+S1_1760Hz;live high-precision, Residual Level 0;harmonic 8;14080;dB -15.5825;cents -3.45349
+S1_1760Hz;live high-precision, Residual Level 0;harmonic 9;15840;dB -28.9137;cents 0.19006
+S1_1760Hz;live high-precision, Residual Level 0;harmonic 10;17600;dB -34.8271;cents -45.5604
+S1_1760Hz;live high-precision, Residual Level 0;harmonic 11;19360;dB -40.0198;cents -46.2203
+S2_vowel;live low-latency, defaults;harmonic 1;146.83;dB 4.94273;cents -12.5472
+S2_vowel;live low-latency, defaults;harmonic 2;293.66;dB 1.03686;cents 5.63183
+S2_vowel;live low-latency, defaults;harmonic 3;440.49;dB -4.35538;cents -5.22109
+S2_vowel;live low-latency, defaults;harmonic 4;587.32;dB -4.48785;cents -2.37523
+S2_vowel;live low-latency, defaults;harmonic 5;734.15;dB 1.67001;cents 4.69298
+S2_vowel;live low-latency, defaults;harmonic 6;880.98;dB -3.26912;cents 12.7065
+S2_vowel;live low-latency, defaults;harmonic 7;1027.81;dB -0.0640086;cents 55.1793
+S2_vowel;live low-latency, defaults;harmonic 8;1174.64;dB -8.34763;cents 28.5697
+S2_vowel;live low-latency, defaults;harmonic 9;1321.47;dB -4.9697;cents -24.1572
+S2_vowel;live low-latency, defaults;harmonic 10;1468.3;dB -4.59412;cents 7.25704
+S2_vowel;live low-latency, defaults;harmonic 11;1615.13;dB 0.862801;cents -38.2506
+S2_vowel;live low-latency, defaults;harmonic 12;1761.96;dB -2.4483;cents -20.177
+S2_vowel;live low-latency, defaults;harmonic 13;1908.79;dB -6.27751;cents 23.1201
+S2_vowel;live low-latency, defaults;harmonic 14;2055.62;dB -4.26801;cents 14.1355
+S2_vowel;live low-latency, defaults;harmonic 15;2202.45;dB -3.56866;cents 11.5491
+S2_vowel;live low-latency, defaults;harmonic 16;2349.28;dB -1.0055;cents 15.4639
+S2_vowel;live low-latency, Residual Level 0;harmonic 1;146.83;dB 4.94273;cents -12.5472
+S2_vowel;live low-latency, Residual Level 0;harmonic 2;293.66;dB 1.03686;cents 5.63183
+S2_vowel;live low-latency, Residual Level 0;harmonic 3;440.49;dB -4.35538;cents -5.22109
+S2_vowel;live low-latency, Residual Level 0;harmonic 4;587.32;dB -4.48785;cents -2.37523
+S2_vowel;live low-latency, Residual Level 0;harmonic 5;734.15;dB 1.67001;cents 4.69298
+S2_vowel;live low-latency, Residual Level 0;harmonic 6;880.98;dB -3.26912;cents 12.7065
+S2_vowel;live low-latency, Residual Level 0;harmonic 7;1027.81;dB -0.0640086;cents 55.1793
+S2_vowel;live low-latency, Residual Level 0;harmonic 8;1174.64;dB -8.34763;cents 28.5697
+S2_vowel;live low-latency, Residual Level 0;harmonic 9;1321.47;dB -4.9697;cents -24.1572
+S2_vowel;live low-latency, Residual Level 0;harmonic 10;1468.3;dB -4.59412;cents 7.25704
+S2_vowel;live low-latency, Residual Level 0;harmonic 11;1615.13;dB 0.862801;cents -38.2506
+S2_vowel;live low-latency, Residual Level 0;harmonic 12;1761.96;dB -2.4483;cents -20.177
+S2_vowel;live low-latency, Residual Level 0;harmonic 13;1908.79;dB -6.27751;cents 23.1201
+S2_vowel;live low-latency, Residual Level 0;harmonic 14;2055.62;dB -4.26801;cents 14.1355
+S2_vowel;live low-latency, Residual Level 0;harmonic 15;2202.45;dB -3.56866;cents 11.5491
+S2_vowel;live low-latency, Residual Level 0;harmonic 16;2349.28;dB -1.0055;cents 15.4639
+S2_vowel;live high-precision, defaults;harmonic 1;146.83;dB 3.61999;cents -12.8992
+S2_vowel;live high-precision, defaults;harmonic 2;293.66;dB 0.722251;cents 5.8832
+S2_vowel;live high-precision, defaults;harmonic 3;440.49;dB -5.10178;cents -4.8467
+S2_vowel;live high-precision, defaults;harmonic 4;587.32;dB -4.77508;cents 24.2739
+S2_vowel;live high-precision, defaults;harmonic 5;734.15;dB 1.83617;cents -2.60933
+S2_vowel;live high-precision, defaults;harmonic 6;880.98;dB -0.504625;cents -40.6278
+S2_vowel;live high-precision, defaults;harmonic 7;1027.81;dB -6.27763;cents 21.6038
+S2_vowel;live high-precision, defaults;harmonic 8;1174.64;dB -3.95757;cents -9.10587
+S2_vowel;live high-precision, defaults;harmonic 9;1321.47;dB -5.12609;cents -32.1522
+S2_vowel;live high-precision, defaults;harmonic 10;1468.3;dB -6.77485;cents 24.4117
+S2_vowel;live high-precision, defaults;harmonic 11;1615.13;dB -1.21138;cents 37.5292
+S2_vowel;live high-precision, defaults;harmonic 12;1761.96;dB -2.07411;cents 29.7524
+S2_vowel;live high-precision, defaults;harmonic 13;1908.79;dB -6.21219;cents 4.89457
+S2_vowel;live high-precision, defaults;harmonic 14;2055.62;dB -7.25749;cents -27.7341
+S2_vowel;live high-precision, defaults;harmonic 15;2202.45;dB -3.73284;cents 8.30391
+S2_vowel;live high-precision, defaults;harmonic 16;2349.28;dB -3.55629;cents 8.60689
+S2_vowel;live high-precision, Residual Level 0;harmonic 1;146.83;dB 3.65235;cents -12.8992
+S2_vowel;live high-precision, Residual Level 0;harmonic 2;293.66;dB 0.754633;cents 5.8832
+S2_vowel;live high-precision, Residual Level 0;harmonic 3;440.49;dB -5.06941;cents -4.84668
+S2_vowel;live high-precision, Residual Level 0;harmonic 4;587.32;dB -4.74178;cents 24.2737
+S2_vowel;live high-precision, Residual Level 0;harmonic 5;734.15;dB 1.85068;cents -2.60735
+S2_vowel;live high-precision, Residual Level 0;harmonic 6;880.98;dB -0.524747;cents -40.6425
+S2_vowel;live high-precision, Residual Level 0;harmonic 7;1027.81;dB -6.15597;cents 21.5426
+S2_vowel;live high-precision, Residual Level 0;harmonic 8;1174.64;dB -3.94238;cents -9.11063
+S2_vowel;live high-precision, Residual Level 0;harmonic 9;1321.47;dB -7.22458;cents -54.1809
+S2_vowel;live high-precision, Residual Level 0;harmonic 10;1468.3;dB -6.75421;cents 24.4427
+S2_vowel;live high-precision, Residual Level 0;harmonic 11;1615.13;dB -1.16757;cents 37.5199
+S2_vowel;live high-precision, Residual Level 0;harmonic 12;1761.96;dB -2.08789;cents 29.7558
+S2_vowel;live high-precision, Residual Level 0;harmonic 13;1908.79;dB -6.26182;cents 4.90169
+S2_vowel;live high-precision, Residual Level 0;harmonic 14;2055.62;dB -7.22677;cents -27.7355
+S2_vowel;live high-precision, Residual Level 0;harmonic 15;2202.45;dB -3.69291;cents 8.30626
+S2_vowel;live high-precision, Residual Level 0;harmonic 16;2349.28;dB -3.52393;cents 8.60688
+S4_snr20;live low-latency, defaults;harmonic 1;220;dB 0.375228;cents -6.18253
+S4_snr20;live low-latency, defaults;harmonic 2;440;dB -0.276376;cents -5.27645
+S4_snr20;live low-latency, defaults;harmonic 3;660;dB -0.744838;cents -4.50278
+S4_snr20;live low-latency, defaults;harmonic 4;880;dB -0.772584;cents -2.26478
+S4_snr20;live low-latency, defaults;harmonic 5;1100;dB -1.24005;cents 0.661918
+S4_snr20;live low-latency, defaults;harmonic 6;1320;dB -1.06776;cents 1.33527
+S4_snr20;live low-latency, defaults;harmonic 7;1540;dB -1.75687;cents 2.09664
+S4_snr20;live low-latency, defaults;harmonic 8;1760;dB -1.65969;cents 0.643875
+S4_snr20;live low-latency, defaults;harmonic 9;1980;dB -1.60935;cents -1.18047
+S4_snr20;live low-latency, defaults;harmonic 10;2200;dB -1.53601;cents -0.0900928
+S4_snr20;live low-latency, defaults;harmonic 11;2420;dB -1.55522;cents -1.17134
+S4_snr20;live low-latency, defaults;harmonic 12;2640;dB -2.17108;cents -1.26551
+S4_snr20;live low-latency, defaults;harmonic 13;2860;dB -1.93881;cents -0.588973
+S4_snr20;live low-latency, defaults;harmonic 14;3080;dB -2.73596;cents -1.35573
+S4_snr20;live low-latency, defaults;harmonic 15;3300;dB -0.792892;cents -0.496367
+S4_snr20;live low-latency, defaults;harmonic 16;3520;dB -2.04903;cents -0.119706
+S4_snr20;live low-latency, Residual Level 0;harmonic 1;220;dB 0.375226;cents -6.18251
+S4_snr20;live low-latency, Residual Level 0;harmonic 2;440;dB -0.276405;cents -5.27646
+S4_snr20;live low-latency, Residual Level 0;harmonic 3;660;dB -0.744863;cents -4.50278
+S4_snr20;live low-latency, Residual Level 0;harmonic 4;880;dB -0.77261;cents -2.26478
+S4_snr20;live low-latency, Residual Level 0;harmonic 5;1100;dB -1.24008;cents 0.661918
+S4_snr20;live low-latency, Residual Level 0;harmonic 6;1320;dB -1.06778;cents 1.33527
+S4_snr20;live low-latency, Residual Level 0;harmonic 7;1540;dB -1.75689;cents 2.09664
+S4_snr20;live low-latency, Residual Level 0;harmonic 8;1760;dB -1.65971;cents 0.643875
+S4_snr20;live low-latency, Residual Level 0;harmonic 9;1980;dB -1.60937;cents -1.18047
+S4_snr20;live low-latency, Residual Level 0;harmonic 10;2200;dB -1.53603;cents -0.0900928
+S4_snr20;live low-latency, Residual Level 0;harmonic 11;2420;dB -1.55525;cents -1.17134
+S4_snr20;live low-latency, Residual Level 0;harmonic 12;2640;dB -2.17111;cents -1.26551
+S4_snr20;live low-latency, Residual Level 0;harmonic 13;2860;dB -1.93883;cents -0.588973
+S4_snr20;live low-latency, Residual Level 0;harmonic 14;3080;dB -2.73598;cents -1.35573
+S4_snr20;live low-latency, Residual Level 0;harmonic 15;3300;dB -0.792893;cents -0.496367
+S4_snr20;live low-latency, Residual Level 0;harmonic 16;3520;dB -2.04279;cents -0.119395
+S4_snr20;live high-precision, defaults;harmonic 1;220;dB 0.35732;cents -5.94713
+S4_snr20;live high-precision, defaults;harmonic 2;440;dB -0.222023;cents -5.05937
+S4_snr20;live high-precision, defaults;harmonic 3;660;dB -0.766802;cents -4.27684
+S4_snr20;live high-precision, defaults;harmonic 4;880;dB -0.718545;cents -2.14861
+S4_snr20;live high-precision, defaults;harmonic 5;1100;dB -1.18473;cents 0.791414
+S4_snr20;live high-precision, defaults;harmonic 6;1320;dB -0.993215;cents 1.56677
+S4_snr20;live high-precision, defaults;harmonic 7;1540;dB -1.72766;cents 2.27549
+S4_snr20;live high-precision, defaults;harmonic 8;1760;dB -1.60507;cents 0.812638
+S4_snr20;live high-precision, defaults;harmonic 9;1980;dB -1.6199;cents -0.969043
+S4_snr20;live high-precision, defaults;harmonic 10;2200;dB -1.60565;cents 0.116316
+S4_snr20;live high-precision, defaults;harmonic 11;2420;dB -1.27044;cents -0.987039
+S4_snr20;live high-precision, defaults;harmonic 12;2640;dB -2.09751;cents -1.07535
+S4_snr20;live high-precision, defaults;harmonic 13;2860;dB -2.02569;cents -0.411388
+S4_snr20;live high-precision, defaults;harmonic 14;3080;dB -2.70421;cents -1.1797
+S4_snr20;live high-precision, defaults;harmonic 15;3300;dB -0.768792;cents -0.305714
+S4_snr20;live high-precision, defaults;harmonic 16;3520;dB -2.03602;cents 0.0764453
+S4_snr20;live high-precision, Residual Level 0;harmonic 1;220;dB 0.357254;cents -5.94712
+S4_snr20;live high-precision, Residual Level 0;harmonic 2;440;dB -0.222096;cents -5.05937
+S4_snr20;live high-precision, Residual Level 0;harmonic 3;660;dB -0.766871;cents -4.27684
+S4_snr20;live high-precision, Residual Level 0;harmonic 4;880;dB -0.718615;cents -2.14861
+S4_snr20;live high-precision, Residual Level 0;harmonic 5;1100;dB -1.1848;cents 0.791414
+S4_snr20;live high-precision, Residual Level 0;harmonic 6;1320;dB -0.993285;cents 1.56677
+S4_snr20;live high-precision, Residual Level 0;harmonic 7;1540;dB -1.72773;cents 2.27549
+S4_snr20;live high-precision, Residual Level 0;harmonic 8;1760;dB -1.60514;cents 0.812638
+S4_snr20;live high-precision, Residual Level 0;harmonic 9;1980;dB -1.61997;cents -0.969043
+S4_snr20;live high-precision, Residual Level 0;harmonic 10;2200;dB -1.60572;cents 0.116316
+S4_snr20;live high-precision, Residual Level 0;harmonic 11;2420;dB -1.27041;cents -0.987049
+S4_snr20;live high-precision, Residual Level 0;harmonic 12;2640;dB -2.09186;cents -1.0753
+S4_snr20;live high-precision, Residual Level 0;harmonic 13;2860;dB -2.03033;cents -0.411525
+S4_snr20;live high-precision, Residual Level 0;harmonic 14;3080;dB -2.70231;cents -1.17942
+S4_snr20;live high-precision, Residual Level 0;harmonic 15;3300;dB -0.747271;cents -0.305373
+S4_snr20;live high-precision, Residual Level 0;harmonic 16;3520;dB -2.0335;cents 0.0765195

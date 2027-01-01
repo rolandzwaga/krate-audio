@@ -1,0 +1,16 @@
+self;ideal frames;partial 1;220;true dBFS -11.1447;present 1;dB err -3.8939e-07;cents err 0;bandwidth 0
+self;ideal frames;partial 2;440;true dBFS -17.1653;present 1;dB err -3.8939e-07;cents err 0;bandwidth 0
+self;ideal frames;partial 3;660;true dBFS -20.6871;present 1;dB err 3.1103e-07;cents err 0;bandwidth 0
+self;ideal frames;partial 4;880;true dBFS -23.1859;present 1;dB err -3.8939e-07;cents err 0;bandwidth 0
+self;ideal frames;partial 5;1100;true dBFS -25.1241;present 1;dB err 7.75569e-08;cents err 0;bandwidth 0
+self;ideal frames;partial 6;1320;true dBFS -26.7077;present 1;dB err 3.1103e-07;cents err 0;bandwidth 0
+self;ideal frames;partial 7;1540;true dBFS -28.0466;present 1;dB err -3.8939e-07;cents err 0;bandwidth 0
+self;ideal frames;partial 8;1760;true dBFS -29.2065;present 1;dB err -3.8939e-07;cents err 0;bandwidth 0
+self;ideal frames;partial 9;1980;true dBFS -30.2295;present 1;dB err -2.14285e-07;cents err 0;bandwidth 0
+self;ideal frames;partial 10;2200;true dBFS -31.1447;present 1;dB err 7.75569e-08;cents err 0;bandwidth 0
+self;ideal frames;partial 11;2420;true dBFS -31.9725;present 1;dB err -3.91797e-08;cents err 0;bandwidth 0
+self;ideal frames;partial 12;2640;true dBFS -32.7283;present 1;dB err 3.1103e-07;cents err 0;bandwidth 0
+self;ideal frames;partial 13;2860;true dBFS -33.4235;present 1;dB err -2.14285e-07;cents err 0;bandwidth 0
+self;ideal frames;partial 14;3080;true dBFS -34.0672;present 1;dB err -3.8939e-07;cents err 0;bandwidth 0
+self;ideal frames;partial 15;3300;true dBFS -34.6665;present 1;dB err -2.14285e-07;cents err 0;bandwidth 0
+self;ideal frames;partial 16;3520;true dBFS -35.2271;present 1;dB err -3.8939e-07;cents err 0;bandwidth 0

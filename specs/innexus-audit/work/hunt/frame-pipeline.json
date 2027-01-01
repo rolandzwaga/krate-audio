@@ -1,0 +1,288 @@
+{
+  "findings": [
+    {
+      "title": "The harmonic filter masks by list position, not by harmonic number",
+      "severity": "high",
+      "file": "plugins/innexus/src/processor/processor.cpp",
+      "line": "1245-1260",
+      "problem": "filterMask_ is computed once from a synthetic partial list with harmonicIndex = i + 1 and applied by slot to every frame. Real frames are not in that order: PartialTracker::updateLifecycles lists the matched peaks by frequency with no gap for a missing harmonic, then appends held and newborn partials, so slot i is not harmonic i + 1.",
+      "consequence": "Odd Only and Even Only keep the wrong harmonics on any sound with a missing harmonic, and Low / High Harmonics weight by rank. On a clarinet- or square-like sound Odd Only removes odd harmonics 3 and 7, and Even Only passes odd harmonics 3 and 7 instead of giving nothing.",
+      "evidence": "`stdPartials[i].harmonicIndex = static_cast<int>(i) + 1;` under the comment 'Since analysis partials always follow this convention'. Probe on the real Processor, frame with harmonics 1,3,5,7,9: Odd Only output h1 -7.4 dB, h3 -177 dB, h5 -13.4 dB, h7 -178 dB, h9 -16.9 dB; Even Only output h3 -7.0 dB, h7 -13.0 dB. Live analysis of a 1,3,5,7,9 tone plus light noise gave the slot order 1 3 5 6 7 8 9 11 12 13 14 15 15 16 19 18 ...",
+      "suggested_fix": "processor.cpp: replace every `applyHarmonicMask(voice_.morphedFrame, filterMask_)` (freeze/morph block, live frame block, sample loop, evolution, blend) by a helper that calls Krate::DSP::computeHarmonicMask(currentFilterType_, frame.partials, frame.numPartials, mask) on the frame itself and then applyHarmonicMask(frame, mask). Do the same in initVoiceForNoteOn (processor_midi.cpp), which already receives currentFilterType. Keep only the currentFilterType_ / frozenFrameChanged update in the filter block and remove filterMask_ and stdPartials.",
+      "failing_test": "TEST_CASE(\"M4 Filter: Odd Only and Even Only follow harmonicIndex when harmonics are missing\") in plugins/innexus/tests/integration/musical_control_tests.cpp: inject an analysis whose frames hold harmonicIndex 1,3,5,7,9 in slots 0..4, play a note; with filter type 1 every partial of getVoice().morphedFrame keeps an amplitude above 0; with filter type 2 every amplitude is 0."
+    },
+    {
+      "title": "Evolution and blend do not override the normal frame path: both load the oscillators every hop",
+      "severity": "high",
+      "file": "plugins/innexus/src/processor/processor.cpp",
+      "line": "1596-1656",
+      "problem": "The analysis-frame load in the sample loop (1596-1656), the live-frame load (1368-1400) and the freeze / morph load (1297-1360) never test evolution or blend. Each still broadcasts its own frame once per hop or cell, while evolution (1713) and blend (1777) broadcast theirs once per hop on an unrelated counter (evoBlendRebuildCounter_). The bank therefore alternates between two timbres inside every hop.",
+      "consequence": "With Evolution or Blend on, the output is amplitude- and frequency-modulated at the 86 Hz hop rate: a buzz, and the timbre is a mix of the wrong source and the slots. How much of each is heard depends on when the feature was switched on. Harmonic physics also runs twice per hop on two different frames.",
+      "evidence": "The comments state 'the evolution engine overrides the normal morph/freeze frame selection path (FR-022)' and 'overriding both the normal recall/freeze path and the evolution path', but the sample path runs under `if (!manualFreezeActive_ && !isSidechainMode && hopSizeInSamples > 0 && totalFrames > 0)` only. Probe: slots {h1 .05, h2 .3}, analysis {h1 .3, h2 .05}. Sidebands of h2 at +-86.13 Hz: -17.4 dBFS with evolution, -17.4 with blend, -17.5 with evolution + freeze; control with the analysis load held off: -127.6 dBFS. h1 is -13.8 instead of -21.7 dBFS.",
+      "suggested_fix": "processor.cpp, Processor::render: after callEvolutionEnabled_ / callBlendEnabled_ are read (move that read above the morph block) compute `const bool framesFromSlots = blendEnabled || (evolutionEnabled && evolutionEngine_.getNumWaypoints() >= 2);`. When it is true, skip filter, modulators, physics and broadcastFrameToVoices in the freeze / morph block, in the live-frame block, in the decay step and in the sample loop's frame advance, but keep their state updates (currentFrameIndex, lastGoodFrame, isFrozen, morph smoother). Also skip the last-frame re-broadcast at 1659. When the flag falls from true to false, load the current normal frame once.",
+      "failing_test": "TEST_CASE(\"Evolution and blend are the only frame source while they are on\") in plugins/innexus/tests/integration/test_m6_pipeline_integration.cpp: capture two slots of {h1 .05, h2 .3}, inject an analysis of {h1 .3, h2 .05}, enable evolution (and, in a second section, blend with slot weight 1), render 1 s and require the level at 440 - 86.13 Hz and 440 + 86.13 Hz to be at least 60 dB below the level at 440 Hz for MIDI note 57."
+    },
+    {
+      "title": "Amplitude modulation is cancelled by the oscillator bank's per-frame normalisation",
+      "severity": "high",
+      "file": "plugins/innexus/src/processor/processor.cpp",
+      "line": "2401-2409",
+      "problem": "applyModulatorAmplitude scales the partials of voice_.morphedFrame before the load, and HarmonicOscillatorBank::loadFrame then rescales every frame to the same expected RMS (kTargetOscRms / expectedRms, smoothed by 0.3 per load). The bank undoes the modulator. With a partial range it pushes the partials outside the range up when those inside go down.",
+      "consequence": "The default modulator setting (target Amplitude, range 1-96) gives almost no tremolo at moderate depth and slow rates. At high depth it overshoots the unmodulated level. A modulator on harmonic 1 alone also modulates all other harmonics.",
+      "evidence": "harmonic_oscillator_bank.h:337 `targetNormGain = std::min(kTargetOscRms / expectedRms, kMaxNormGain);` and 348 `targetAmplitude_[i] *= normGainSmoothed_;`. Probe, constant 8-partial frame: depth 0.5 at 0.5 Hz swings 1.19 dB and at 4 Hz 3.79 dB, where 1 - depth + depth * unipolar asks for 6.02 dB. Depth 1 at 4 Hz peaks at -2.9 dBFS against -9.0 dBFS unmodulated. Range = harmonic 1 only: harmonic 2 swings 3.1 dB.",
+      "suggested_fix": "harmonic_oscillator_bank.h: give loadFrame an optional `float referenceSumSq = -1.0f`; when it is >= 0 use it in place of the sum over targetAmplitude_ for expectedRms. processor.cpp: applyModulatorAmplitude stores the sum of squares of voice_.morphedFrame's first activePartialCount amplitudes before and after the two modulators; broadcastFrameToVoices passes the loaded frame's own sum of squares times (before / after), or the 'before' sum when 'after' is 0. handleNoteOn's mono reload passes the same value. Loads without an active amplitude modulator keep the present expression.",
+      "failing_test": "TEST_CASE(\"Amplitude modulator reaches the output at its depth\") in plugins/innexus/tests/integration/test_m6_pipeline_integration.cpp: constant 8-partial analysis, mod 1 on, sine, free rate 0.5 Hz, depth 0.5, range 1-96; the swing of the 25 ms output RMS over 4 s is 6.0 dB within 1 dB. Second section: range 1-1, depth 1: harmonic 2 swings less than 0.5 dB."
+    },
+    {
+      "title": "Freeze engaged while no note sounds captures an empty frame and mutes every following note",
+      "severity": "high",
+      "file": "plugins/innexus/src/processor/processor.cpp",
+      "line": "1036-1070",
+      "problem": "The freeze detection that runs before the silent return also runs when an analysis is loaded and merely no voice is active (`!anyActive || ...`). It stores default-constructed frames as the frozen state, sets previousFreezeState_, and so keeps the real capture code from ever running.",
+      "consequence": "Stop playing, press Freeze (or let automation set it between notes), play again: total silence until Freeze is switched off. The same happens in sidechain mode while live audio is running.",
+      "evidence": "`if (!anyActive || (!hasSampleAnalysis && !hasLiveFrame))` ... `manualFrozenFrame_ = {};`. Probe, analysis loaded, Freeze on, then a note: -180.0 dBFS, frozen partials 0. The same note with Freeze off: -9.0 dBFS.",
+      "suggested_fix": "processor.cpp, Processor::render: move the three-way capture of the main freeze block (sidechain: currentLiveFrame_; sample: analysis->getFrame(voice_.currentFrameIndex) and its residual; neither: empty) into one local lambda and call it in both blocks. The early block then stores an empty frame only when there is no analysis and no live frame, which the existing test 'M4 Edge: freeze with no analysis loaded captures empty frame' still needs.",
+      "failing_test": "TEST_CASE(\"M4 Freeze: engaging freeze between notes freezes the loaded analysis\") in plugins/innexus/tests/integration/musical_control_tests.cpp: inject an analysis, process blocks without a note, set kFreezeId to 1, require getManualFrozenFrame().numPartials > 0, then play a note and require an output RMS above -30 dBFS."
+    },
+    {
+      "title": "In 4 / 8 voice mode, freeze, morph and recall do nothing when voice 0 is idle",
+      "severity": "high",
+      "file": "plugins/innexus/src/processor/processor.cpp",
+      "line": "1297",
+      "problem": "The freeze / morph / filter load is gated on voice_.active, and voice_ is voices_[0]. When voice 0 has finished and another voice plays, the frozen or recalled frame is never built or broadcast, while the frame clock is stopped because manualFreezeActive_ is true.",
+      "consequence": "In the poly modes only the notes that land on voice 0, or overlap it, play the frozen or recalled timbre. Every other note holds frame 0 of the sample, and Morph and the Harmonic Filter have no effect on it.",
+      "evidence": "`if ((cellWork || frozenFrameChanged) && manualFreezeActive_ && voice_.active)`; processor.h:749 `InnexusVoice& voice_ = (*voicesPtr_)[0];`. Probe: freeze on a frame holding only h1, release, then a second note. Mono: frozen h1 -6.0 dB, frame-0 h8 -180 dB. 4 Voices: frozen h1 -180 dB, frame-0 h8 -10.5 dB (voice 0 inactive).",
+      "suggested_fix": "processor.cpp:1297: replace voice_.active by 'any voice is active' (the anyVoiceActive value the silent-return block already computes, kept for the whole function). broadcastFrameToVoices already skips inactive voices, and the smoother and the shared frame live in voice_ whether or not it sounds.",
+      "failing_test": "TEST_CASE(\"Poly: a frozen frame reaches a note on any voice\") in plugins/innexus/tests/integration/test_polyphonic_mpe.cpp: 4 Voices, analysis with frames 0-99 = h8 only and 100-599 = h1 only; note 1 to frame 120, Freeze on, note off until voice 0 is inactive, note 2; over 50-250 ms the level at note 2's h1 exceeds the level at its h8 by 40 dB."
+    },
+    {
+      "title": "In 4 / 8 voice mode all voices follow voice 0's frame clock, so later notes lose their attack",
+      "severity": "high",
+      "file": "plugins/innexus/src/processor/processor.cpp",
+      "line": "1596-1665",
+      "problem": "initVoiceForNoteOn sets the new voice's own currentFrameIndex to 0 and loads frame 0, but the sample loop advances only voice_ (voice 0) and broadcasts voice 0's frame to every active voice. One hop after note-on, a voice other than 0 jumps to wherever voice 0's clock stands, and a new note on voice 0 throws all sounding voices back to frame 0. The sustain-loop test also reads voice 0's ADSR only.",
+      "consequence": "In the poly modes a second note plays 12 ms of the sample's start and then the end of the sample: no attack and no evolution. Chords played one note at a time jump timbre on each note.",
+      "evidence": "`voice_.frameSampleCounter++` ... `voice_.currentFrameIndex++` ... `broadcastFrameToVoices(activePartialCount, hasSampleResidual);`, against processor_midi.cpp 'voice.currentFrameIndex = 0;' for the allocated voice. Probe: frames 0-99 = h8, 100-599 = h1, second note after the first has ended, 50-250 ms after its note-on. Mono: h8 -6.0 dB, h1 -180 dB. 4 Voices: h8 -143 dB, h1 -9.1 dB.",
+      "suggested_fix": "processor.cpp sample loop: when voiceMode is not Mono and neither freeze, evolution nor blend supplies the frame, run the frame advance per active voice with that voice's own currentFrameIndex, frameSampleCounter, isFrozen, lastGoodFrame, sustain loop and ADSR stage, build v.morphedFrame / v.morphedResidualFrame there (filter, modulators, physics), and load only that voice. Split the body of broadcastFrameToVoices' loop into loadFrameIntoVoice(v, ...) and use it from both places. The frames of freeze, evolution, blend and sidechain stay shared. HarmonicPhysics keeps agent state, so it needs one instance per voice on this path.",
+      "failing_test": "TEST_CASE(\"Poly: every note plays the sample from its own start\") in plugins/innexus/tests/integration/test_polyphonic_mpe.cpp: 4 Voices, analysis with frames 0-99 = h8 only and 100-599 = h1 only; play and release note 1 past frame 100, play note 2 an octave higher; over 50-250 ms the level at note 2's h8 exceeds the level at its h1 by 40 dB, as it does in Mono."
+    },
+    {
+      "title": "Blend halves the pitch of partials that only one source has",
+      "severity": "high",
+      "file": "plugins/innexus/src/dsp/harmonic_blender.h",
+      "line": "136-182",
+      "problem": "relativeFrequency is summed with each source's weight, but a source without that partial adds 0 and the sum is not divided by the weight that contributed. The frequency is therefore pulled toward 0 together with the amplitude, and harmonicIndex is then derived from the wrong ratio. Sources are also paired by list position, not by harmonic number, so two sources with different gaps average the frequencies of different harmonics.",
+      "consequence": "Blending two slots, or a slot with the live input, with different partial counts moves the upper partials to wrong, lower, non-octave pitches at half level: a dissonant extra spectrum in the middle of the sound. Different counts are the normal case for real captures.",
+      "evidence": "`rp.relativeFrequency += w * snap.relativeFreqs[static_cast<size_t>(p)];` with no normalisation. Probe, equal weights, 24 and 8 harmonic partials: slot 8 ratio 4.5 (harmonic 9), slot 11 ratio 6.0 (harmonic 12), slot 15 ratio 8.0 (harmonic 16), slot 23 ratio 12.0 (harmonic 24), each at amplitude 0.102. The existing FR-038 test checks only the amplitudes.",
+      "suggested_fix": "harmonic_blender.h, HarmonicBlender::blend: collect partials by harmonic number: for each contributing source and partial take h = max(1, round(relativeFreq - inharmonicDeviation)), accumulate amplitude += w * a, freqWeight += w, and relativeFrequency += w * ratio into the entry of h (create it on first use, at most kMaxPartials entries; two partials with the same h in one source go to separate entries). At the end divide relativeFrequency by freqWeight; leave the amplitude as the weighted sum (FR-038). Do the same for liveFrame using partial.harmonicIndex.",
+      "failing_test": "TEST_CASE(\"HarmonicBlender: a partial only one source has keeps its frequency\") in plugins/innexus/tests/unit/processor/test_harmonic_blender.cpp: slots with 24 and 8 harmonic partials at weight 0.5 each; every output partial with amplitude above 0 has relativeFrequency equal to its harmonic number within 1e-4, and harmonic 24 is present at half of slot 0's amplitude. Second section: slot A harmonics {1,2,3}, slot B {1,3,5}: the output holds 1,2,3,5 and nothing in between."
+    },
+    {
+      "title": "The fade after the sidechain stops starts with a level drop of up to 16 dB",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/processors/harmonic_oscillator_bank.h",
+      "line": "321-349",
+      "problem": "While the spectral decay runs, broadcastFrameToVoices calls loadFrame with skipNormalization = true. That skips the whole block, including `targetAmplitude_[i] *= normGainSmoothed_`, so the held frame is loaded at its raw analysis amplitudes instead of at the level it was sounding at.",
+      "consequence": "Each time the sidechain signal ends, the sound drops abruptly and only then fades: the 'natural fade-out' starts 13-16 dB down for an ordinary input level, and lower for a quieter one. The sound then jumps back up when the input returns.",
+      "evidence": "processor.cpp:2453 `const bool decaying = voice_.spectralDecay.isActive() && ...; v.oscillatorBank.loadFrame(v.morphedFrame, targetPitch, decaying);`. Probe, 8-harmonic input with fundamental amplitude 0.1, RMS of successive 1024-sample windows around the stop: -8.9 -8.8 -9.4 -22.5 -25.3 -26.1 -26.3 dBFS. The decay itself is about 1 dB per 100 ms after that.",
+      "suggested_fix": "harmonic_oscillator_bank.h, loadFrame: add an else branch to `if (!skipNormalization)` that multiplies targetAmplitude_[0..numPartials) by the held normGainSmoothed_ without updating it. Profundum (profundum_core.h:899) and Membrum (mode_inject.h:152) also pass skipNormalization = true; they never load normalised, so their gain stays at its initial 1.0 and their output does not change (confirm with their tests). The decay then starts at the sounding level and the gain does not fight it. Also scale SpectralDecayEnvelope's end test, which zeroes the frame at a raw 1e-4, or confirm that the last step (1e-4 * gain, at most -54 dBFS) is inaudible.",
+      "failing_test": "TEST_CASE(\"Sidechain signal end: the fade starts at the sounding level\") in plugins/innexus/tests/integration/test_sidechain_signal_end.cpp: 8-harmonic 220 Hz input at fundamental amplitude 0.1, note held, residual level 0, input cut; over the 250 ms after the cut no 1024-sample RMS window is more than 4 dB below the one before it."
+    },
+    {
+      "title": "The harmonic filter switches off when the sidechain stops",
+      "severity": "high",
+      "file": "plugins/innexus/src/processor/processor.cpp",
+      "line": "1415-1431",
+      "problem": "When the confidence gate closes, voice_.morphedFrame is replaced by voice_.lastGoodFrame, which was stored before the filter, the modulators and the harmonic physics, and the decay then loads it as it is. The active filter is not applied again.",
+      "consequence": "With Odd Only, Even Only, Low or High Harmonics on a sidechain sound, the removed harmonics come back at full strength at the start of every fade-out.",
+      "evidence": "`voice_.lastGoodFrame = currentLiveFrame_;` (before applyHarmonicMask), then at the gate `voice_.morphedFrame = voice_.lastGoodFrame; voice_.spectralDecay.activate(voice_.morphedFrame);` with no mask. Probe, Odd Only, 8-harmonic input: h2 relative to h1 is -46.4 dB while the input plays and -18.6 dB 150-250 ms into the fade, the same as with the filter off.",
+      "suggested_fix": "processor.cpp, Processor::render, in the `if (!wasFrozen)` branch: after `voice_.morphedFrame = voice_.lastGoodFrame;` apply the harmonic filter (the same call as the good-frame branch), then applyModulatorAmplitude and applyHarmonicPhysics, before spectralDecay.activate. Re-apply the filter to lastGoodFrame-derived data if the filter type changes during the fade, or accept the type at the gate.",
+      "failing_test": "TEST_CASE(\"Sidechain signal end: the harmonic filter holds through the fade\") in plugins/innexus/tests/integration/test_sidechain_signal_end.cpp: Odd Only, 8-harmonic 220 Hz input, note 57, input cut; h2 relative to h1 measured 150-250 ms after the cut stays below -40 dB."
+    },
+    {
+      "title": "Evolution mode Random Walk does not move",
+      "severity": "high",
+      "file": "plugins/innexus/src/dsp/evolution_engine.h",
+      "line": "150-160",
+      "problem": "The walk adds an independent zero-mean step of at most 0.1 * speed / fs per sample. Such steps cancel, so the spread grows with the square root of the sample count: (0.1 * speed) / sqrt(3 * 44100) per root second. The walk also starts on the clamp at 0.",
+      "consequence": "Choosing Random Walk gives a static sound at the first waypoint at every speed setting. Even at 10 Hz and full depth, 5 minutes reach 6.6 % of the way through the waypoints.",
+      "evidence": "`double step = static_cast<double>(rng_.nextFloat()) * phaseIncrement * 0.1 * walkStepScale_;`. Probe, depth 1, 300 s: furthest position 0.0007 at 0.1 Hz, 0.0066 at 1 Hz, 0.0661 at 10 Hz. Cycle at 0.1 Hz covers the full range every 10 s.",
+      "suggested_fix": "evolution_engine.h, advance(), RandomWalk: make the speed the rate of the drift: hold a random target in [0, 1) drawn from rng_, move phase_ toward it by at most phaseIncrement per sample, and draw the next target when it is reached. This is the same in time at every sample rate, so walkStepScale_ goes. Update 'EvolutionEngine: RandomWalk spreads the same in time at every rate' (test_evolution_engine.cpp), whose analytic constant pins the present step: compare the mean travelled distance per second across rates instead.",
+      "failing_test": "TEST_CASE(\"EvolutionEngine: RandomWalk drifts through the waypoints\") in plugins/innexus/tests/integration/test_evolution_engine.cpp: two occupied slots, depth 1, speed 1 Hz, 30 s at 44.1 kHz; max(getPosition()) - min(getPosition()) > 0.5 and every position stays within [0, 1]."
+    },
+    {
+      "title": "Capture with Freeze on and Morph above 0 stores the filtered, modulated frame",
+      "severity": "medium",
+      "file": "plugins/innexus/src/processor/processor.cpp",
+      "line": "960-968",
+      "problem": "The capture takes voice_.morphedFrame, which the comment calls the pre-filter morph result, but the morph block filters, modulates and runs the physics in place on that same frame. With no active voice 0, or on a recall in the same slice, the frame is also one from before the change.",
+      "consequence": "The slot permanently loses the harmonics the filter removed and keeps the modulator's momentary value. On recall the filter, modulators and physics are applied a second time.",
+      "evidence": "`// voice_.morphedFrame contains the last-computed pre-filter morph result` / `captureFrame = voice_.morphedFrame;`. Probe, Odd Only, Morph 0.5, Freeze, Capture: normalizedAmps = 0.861 0.000 0.431 0.000 0.230 0.000 0.144 0.000.",
+      "suggested_fix": "processor.cpp: at capture, recompute the morph from its sources (manualFrozenFrame_ / manualFrozenResidualFrame_ and the current live or analysis frame, with morphPositionSmoother_.cellEnd()) through a small helper that the morph block also uses, instead of reading voice_.morphedFrame.",
+      "failing_test": "TEST_CASE(\"M5 Capture: capture during morph with a filter stores pre-filter data\") in plugins/innexus/tests/integration/harmonic_memory_tests.cpp: Odd Only, Morph 0.5, Freeze on, Capture; normalizedAmps[1] and [3] are above 0."
+    },
+    {
+      "title": "Harmonic filter, amplitude modulator and physics stop at the sample's last frame",
+      "severity": "medium",
+      "file": "plugins/innexus/src/processor/processor.cpp",
+      "line": "1611-1667",
+      "problem": "A frame is filtered, modulated and run through the physics only when a new analysis frame is loaded. At the last frame the loop re-broadcasts the finished voice_.morphedFrame (or nothing, without a residual), and a low-confidence stretch loads nothing, so both hold the result of the last load.",
+      "consequence": "A note held past the end of the sample ignores filter changes, Warmth / Coupling / Stability / Entropy, and its tremolo stops at a random level, while the same modulator still moves frequency and pan.",
+      "evidence": "`else if (hasSampleResidual) { ... voice_.frameSampleCounter = 0; broadcastFrameToVoices(activePartialCount, true); }`. Probe, 20-frame sample: h2 -12.5 dB before and -12.5 dB 0.87 s after switching to Odd Only; tremolo on h1 at depth 1, 2 Hz: swing 0.00 dB.",
+      "suggested_fix": "processor.cpp sample loop: at the last frame and while voice_.isFrozen, once per hop rebuild voice_.morphedFrame from voice_.lastGoodFrame (filter, modulators, physics) and broadcast it, with the residual when there is one.",
+      "failing_test": "TEST_CASE(\"M4 Filter: a filter change reaches a note held past the last frame\") in plugins/innexus/tests/integration/musical_control_tests.cpp: 20-frame analysis, hold 200 blocks of 128, set Odd Only, 50 blocks later harmonic 2 of getVoice().morphedFrame is 0."
+    },
+    {
+      "title": "Switching from sidechain to sample during the fade leaves the output about 25 dB quieter",
+      "severity": "medium",
+      "file": "plugins/innexus/src/processor/processor.cpp",
+      "line": "2450-2456",
+      "problem": "broadcastFrameToVoices skips the level normalisation whenever voice_.spectralDecay is active, whatever supplies the frame. Only the sidechain path steps or ends the decay, so after a switch to Sample mode (or a manual freeze or recall) during the fade it stays active, and every later frame is loaded raw. A new note does not clear it either.",
+      "consequence": "After stopping the sidechain audio and switching to Sample within the fade of a few seconds, all notes play far too quietly until the plugin is re-activated or a sidechain signal returns.",
+      "evidence": "`const bool decaying = voice_.spectralDecay.isActive() && !voice_.spectralDecay.isFullyDecayed();`; the sample path clears isFrozen without spectralDecay.deactivate(). Probe: -33.6 dBFS after the switch with decay still active, -9.0 dBFS for a fresh instance with the same sample and note.",
+      "suggested_fix": "processor.cpp: deactivate voice_.spectralDecay (and clear voice_.isFrozen) in onParamsDelivered when the source changes, when manual freeze or recall engages, and in initVoiceForNoteOn; also deactivate it where the sample loop clears isFrozen.",
+      "failing_test": "TEST_CASE(\"Source switch during the sidechain fade restores the sample level\") in plugins/innexus/tests/integration/sidechain_integration_tests.cpp: sidechain tone, note, cut the tone, 300 ms later switch to Sample with a loaded analysis and play a note; its RMS is within 1 dB of the same note on a fresh instance."
+    },
+    {
+      "title": "Freeze on a low-confidence stretch freezes a frame that was not sounding",
+      "severity": "medium",
+      "file": "plugins/innexus/src/processor/processor.cpp",
+      "line": "1196-1208",
+      "problem": "Manual freeze and capture take the raw current analysis or live frame. While the confidence gate holds the last good frame, that raw frame is the rejected one. At Morph 1 the rejected frames also play, because the morph block has no gate.",
+      "consequence": "Pressing Freeze in a noisy or quiet passage changes the sound to an unpitched scrap, or to silence in sidechain mode, instead of holding what is heard.",
+      "evidence": "`manualFrozenFrame_ = analysis->getFrame(voice_.currentFrameIndex);` / `manualFrozenFrame_ = currentLiveFrame_;`. Probe, confidence 0.95 then 0.05: held h1 -6.0 dB; after Freeze h1 -180 dB and the rejected frame's h7 -17.0 dB.",
+      "suggested_fix": "processor.cpp: when voice_.isFrozen, use voice_.lastGoodFrame (with the residual that belongs to it) as the source for freeze, capture and the live side of the morph.",
+      "failing_test": "TEST_CASE(\"M4 Freeze: freeze during auto-freeze keeps the held frame\") in plugins/innexus/tests/integration/musical_control_tests.cpp: confidence 0.9 for 50 frames then 0.05 with other partials; after Freeze, getManualFrozenFrame() equals frame 49."
+    },
+    {
+      "title": "Morph and evolution pair partials by list position, not by harmonic number",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/processors/harmonic_frame_utils.h",
+      "line": "45-108",
+      "problem": "lerpHarmonicFrame interpolates slot i of A with slot i of B. Two analysed frames rarely hold the same harmonic in the same slot, so amplitudes of different harmonics are mixed, and harmonicIndex, which sets the pitch in the oscillator bank, switches from A's to B's at t = 0.5.",
+      "consequence": "Moving Morph or Evolution through the middle makes partials jump to another harmonic at full level, and a harmonic present in both frames can dip or double.",
+      "evidence": "`const auto& ap = a.partials[i]; const auto& bp = b.partials[i];` and `const bool bDominant = (t > 0.5f); ... rp.harmonicIndex = bp.harmonicIndex;`. One live tone gave slot orders 1 3 5 6 7 8 9 11 ... and, 8 blocks later, 1 3 5 7 9 10 11 11 ...",
+      "suggested_fix": "harmonic_frame_utils.h, lerpHarmonicFrame: match partials by harmonicIndex as LiveAnalysisPipeline::crossfadeFrames does; interpolate matched pairs, and append unmatched ones at their own frequency with amplitude scaled by (1 - t) or t, up to kMaxPartials.",
+      "failing_test": "TEST_CASE(\"lerpHarmonicFrame pairs partials by harmonic index\") next to the existing harmonic_frame_utils tests in dsp/tests/unit/processors: A = {1,2,3}, B = {1,3,5}; at t = 0.5 harmonic 3 has the mean of the two amplitudes, and 2 and 5 are present at half amplitude."
+    },
+    {
+      "title": "Partial bandwidth is lost in every snapshot and at any Morph above 0",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/processors/harmonic_frame_utils.h",
+      "line": "55-108",
+      "problem": "lerpHarmonicFrame never writes bandwidth, and HarmonicSnapshot has no bandwidth field, so captureSnapshot and recallSnapshotToFrame drop it. The oscillator bank uses bandwidth for its noise component.",
+      "consequence": "In sidechain mode a breathy sound turns into pure sines the moment Morph leaves 0, and a recalled, evolving or blended snapshot never sounds like the captured one.",
+      "evidence": "Probe, live tone plus noise, sum of the partial bandwidths: live 12.883, frozen at Morph 0 12.973, frozen at Morph 0.02 0.000, captured and recalled 0.000. The bank reads `bandwidth_[i] = sanitizeBandwidth(partial.bandwidth);`.",
+      "suggested_fix": "lerpHarmonicFrame: interpolate bandwidth with a missing side treated like the present one. HarmonicSnapshot: add a bandwidth array, filled in captureSnapshot, restored in recallSnapshotToFrame and blended in HarmonicBlender. The stored state and JSON formats need a version step with 0 as the default for old data.",
+      "failing_test": "TEST_CASE(\"Snapshot and morph keep the partial bandwidth\") in plugins/innexus/tests/integration/harmonic_memory_tests.cpp: a frame with bandwidth 0.5 gives 0.5 after captureSnapshot / recallSnapshotToFrame and after lerpHarmonicFrame with itself at t = 0.3."
+    },
+    {
+      "title": "Snapshots are level-normalised but live frames are not, so blend and morph favour the snapshot",
+      "severity": "medium",
+      "file": "plugins/innexus/src/dsp/harmonic_blender.h",
+      "line": "139-170",
+      "problem": "The blend adds snapshot amplitudes with unit L2 norm to live amplitudes at raw analysis level. The morph between a recalled snapshot and the live or sample frame (lerpHarmonicFrame in the morph block) mixes the same two scales.",
+      "consequence": "At equal weights the live input is about as far below the slot as its own level is below full scale (some 18 dB for a fundamental of 0.1), so the Live weight and the middle of the Morph knob do almost nothing.",
+      "evidence": "`rp.amplitude += w * snap.normalizedAmps[p];` against `rp.amplitude += w * liveFrame.partials[p].amplitude;`. harmonic_model_builder.h:208 states that partial amplitudes are peak sinusoidal amplitudes, while captureSnapshot divides by sqrt(sumSquares).",
+      "suggested_fix": "HarmonicBlender::blend: scale the live amplitudes by 1 / sqrt(sum of squares) of the live frame (0 when the sum is 0). In the morph block bring both frames to unit L2 norm before lerpHarmonicFrame; the bank normalises the result anyway.",
+      "failing_test": "TEST_CASE(\"HarmonicBlender: a live frame counts by its weight, not its level\") in plugins/innexus/tests/unit/processor/test_harmonic_blender.cpp: a slot with harmonic 1 only and a live frame with harmonic 2 only at amplitude 0.05, equal weights; both output amplitudes are 0.5 within 1e-4."
+    },
+    {
+      "title": "Modulator range means harmonics for Amplitude but list slots for Frequency and Pan",
+      "severity": "medium",
+      "file": "plugins/innexus/src/dsp/harmonic_modulator.h",
+      "line": "190-262",
+      "problem": "applyAmplitudeModulation tests the partial's harmonicIndex against the range. getFrequencyMultipliers and getPanOffsets use slot + 1 as the harmonic number, which is wrong whenever a harmonic is missing or partials were appended.",
+      "consequence": "The same range setting hits different partials for each target. A vibrato on harmonics 1-3 of an odd-harmonic sound moves 1, 3 and 5, and the set changes as partials are born and die.",
+      "evidence": "`int harmIdx = frame.partials[i].harmonicIndex;` in applyAmplitudeModulation against `const int lo = std::clamp(rangeStart_ - 1, 0, kN);` and `int harmIdx = static_cast<int>(i) + 1;`. Live slot order measured: 1 3 5 6 7 8 9 11 12 ...",
+      "suggested_fix": "harmonic_modulator.h: give getFrequencyMultipliers and getPanOffsets the loaded frame (voice_.morphedFrame) and test its harmonicIndex per slot, or compute an in-range flag per slot at each frame load and use it in the per-sample calls to keep their cost.",
+      "failing_test": "TEST_CASE(\"HarmonicModulator: the range selects harmonics for every target\") in plugins/innexus/tests/unit/processor/test_harmonic_modulator.cpp: a frame with harmonicIndex {1,3,5,7}, range 3-5: only slots 1 and 2 get a multiplier other than 1 and a pan offset other than 0."
+    },
+    {
+      "title": "Blend with all weights at 0 plays the normal sound instead of silence",
+      "severity": "medium",
+      "file": "plugins/innexus/src/processor/processor.cpp",
+      "line": "1774-1812",
+      "problem": "HarmonicBlender::blend returns false and an empty frame for a zero total weight ('FR-039: all-zero weights -> silence'), but the processor acts only on true, so the last broadcast frame and the analysis path keep sounding. In sample mode the Live weight never counts, because hasLiveSource needs sidechain mode.",
+      "consequence": "Fading the last weight down ends in a jump back to the full, unblended sound. Live weight alone in sample mode also gives the unblended sound.",
+      "evidence": "`if (rebuildEvoBlend && harmonicBlender_.blend(...)) { ... broadcastFrameToVoices(...) }` with no else. Probe, blend on, every weight 0: -9.0 dBFS, the level of the plain sample.",
+      "suggested_fix": "processor.cpp: when blend() returns false on a rebuild sample, store the empty blendFrame / blendResidual in voice_.morphedFrame / morphedResidualFrame and broadcast them. This needs the fix that keeps the normal path from loading frames while blend is on.",
+      "failing_test": "TEST_CASE(\"M6 blend: all weights at zero is silent\") in plugins/innexus/tests/integration/test_m6_pipeline_integration.cpp: one occupied slot, blend on, all weights 0, residual level 0; after 200 ms the output RMS is below -80 dBFS."
+    },
+    {
+      "title": "A note played while frozen starts with the sample's first frame",
+      "severity": "medium",
+      "file": "plugins/innexus/src/processor/processor_midi.cpp",
+      "line": "200-250",
+      "problem": "initVoiceForNoteOn always loads analysis frame 0 (or the live frame), whatever supplies the frames. The frozen or recalled frame replaces it only at the next cell tick, up to 512 samples later at 44.1 kHz, and an evolution or blend frame only at the next rebuild.",
+      "consequence": "Every note under Freeze, Recall, Evolution or Blend begins with a blip of up to 12 ms of another timbre, of varying length. The impact exciter, the modal resonator and the waveguide are also set up from the wrong frame.",
+      "evidence": "`const auto& frame = analysis->getFrame(0); voice.morphedFrame = frame;` with no test of manualFreezeActive_. Probe, frozen frame = h1 only, frame 0 = h8 only, note 128 samples after a tick: in the first 384 samples h8 is -20.3 dB and h1 -13.5 dB; 34 ms later h8 is -149.4 dB and h1 -6.0 dB.",
+      "suggested_fix": "processor_midi.cpp: pass initVoiceForNoteOn the frame pair to start from. handleNoteOn chooses it: blend or evolution output if on, else the morph result when manualFreezeActive_, else the live frame or frame 0. Share the choice with render through one helper.",
+      "failing_test": "TEST_CASE(\"M4 Freeze: a new note starts on the frozen frame\") in plugins/innexus/tests/integration/musical_control_tests.cpp: freeze a frame with h1 only, frame 0 has h8 only, note-on 100 samples into a 512 block; h8 stays below -60 dBFS over that block."
+    },
+    {
+      "title": "Evolution and blend overwrite the user's ADSR settings",
+      "severity": "medium",
+      "file": "plugins/innexus/src/processor/processor.cpp",
+      "line": "1718-1727",
+      "problem": "Each rebuild writes the slots' interpolated ADSR values into the nine parameter atomics themselves (evolution 1719, blend 1788). The controller is not told, and nothing puts the user's values back when the feature is switched off.",
+      "consequence": "While Evolution or Blend is on, the ADSR knobs are dead: an edit is undone within one hop. Afterwards the envelope differs from what the knobs show, and that hidden value is what a project save stores.",
+      "evidence": "`adsrAttackMs_.store(evoAdsrInterp.adsrAttackMs, std::memory_order_relaxed);` once per hop, without the recalledAdsrPending_ flag that Recall sets to update the controller.",
+      "suggested_fix": "processor.h / processor.cpp: keep the interpolated ADSR in a separate audio-thread MemorySlot with a 'use it' flag, and let onCell read the effective values from it while evolution or blend supplies frames, and from the parameter atomics otherwise. The atomics stay the user's.",
+      "failing_test": "TEST_CASE(\"Evolution leaves the ADSR parameters alone\") in plugins/innexus/tests/integration/test_adsr_envelope.cpp: capture two slots with attack 10 ms, set attack to 500 ms, turn evolution on for 1 s and off again; the processor's attack parameter still reads 500 ms."
+    },
+    {
+      "title": "Recall engages freeze without telling the host, so the Freeze button shows Off",
+      "severity": "medium",
+      "file": "plugins/innexus/src/processor/processor.cpp",
+      "line": "897-903",
+      "problem": "A recall sets freeze_ to 1 inside the processor only. It reports the trigger's reset through outputParameterChanges but never kFreezeId, and no controller code sets it.",
+      "consequence": "After Recall the plugin is frozen while Freeze shows Off. The user must switch Freeze on, which does nothing, and then off to leave. Host automation and the saved parameter value disagree too.",
+      "evidence": "`freeze_.store(1.0f, std::memory_order_relaxed); previousFreezeState_ = true;`, followed by an addParameterData call for kMemoryRecallId only. In the controller kFreezeId appears only in its registration.",
+      "suggested_fix": "processor.cpp, recall block: when a slot was recalled, also add a point with value 1.0 for kFreezeId to data.outputParameterChanges at sliceBegin.",
+      "failing_test": "TEST_CASE(\"M5 Recall: the host is told that freeze is on\") in plugins/innexus/tests/integration/harmonic_memory_tests.cpp: recall an occupied slot with outputParameterChanges connected; it holds a kFreezeId point of 1.0. An empty slot gives none."
+    },
+    {
+      "title": "Freeze can read On with nothing frozen after a load or a re-activation",
+      "severity": "medium",
+      "file": "plugins/innexus/src/processor/processor.cpp",
+      "line": "256-259",
+      "problem": "setActive clears manualFreezeActive_ but sets previousFreezeState_ from freeze_, so a Freeze parameter that is already On is never seen as an off-to-on step. Writing 1 again does nothing either.",
+      "consequence": "A project saved with Freeze on, or a host that re-activates the plugin (rate or latency change) after a Freeze or Recall, comes back unfrozen with the button lit. It takes off and on again to freeze.",
+      "evidence": "`manualFreezeActive_ = false; ... previousFreezeState_ = freeze_.load(std::memory_order_relaxed) > 0.5f;`. Probe: recalled, active = 1; after setActive(false) / setActive(true) and Freeze = 1 sent again, active = 0.",
+      "suggested_fix": "processor.cpp, setActive: set previousFreezeState_ = false so that the first render with a source freezes its current frame. If freeze must not persist (FR-023, as the existing test 'recall/freeze state does not persist' reads), set freeze_ to 0 instead and report it to the host. Either way parameter and state agree.",
+      "failing_test": "TEST_CASE(\"M4 Freeze: the parameter and the frozen state agree after re-activation\") in plugins/innexus/tests/integration/musical_control_tests.cpp: freeze, setActive(false), setActive(true), play a note; getManualFreezeActive() equals the value of the Freeze parameter."
+    },
+    {
+      "title": "Evolution Cycle jumps from the last waypoint to the first",
+      "severity": "medium",
+      "file": "plugins/innexus/src/dsp/evolution_engine.h",
+      "line": "129-134",
+      "problem": "Cycle is documented as 1->2->3->4->1, but the position maps the phase onto the N - 1 segments between the first and the last waypoint only. When the phase wraps, the frame jumps from the last slot to the first with no transition.",
+      "consequence": "Once per cycle the timbre steps instead of drifting: a full jump at depth 1, and from the middle of the slots at the default depth 0.5.",
+      "evidence": "`if (phase_ >= 1.0) phase_ -= 1.0;` with `const float scaledPos = effectivePos * static_cast<float>(numWaypoints_ - 1);`, and the enum comment `///< Wrap: 1->2->3->4->1->2->...`.",
+      "suggested_fix": "evolution_engine.h: in Cycle mode map the phase onto N segments, the last one from waypoint N back to 1 (idxB = (idxA + 1) % N), and scale the depth so that the path still returns to its start, for example a triangle when depth < 1. Keep the present mapping for PingPong and Random Walk.",
+      "failing_test": "TEST_CASE(\"EvolutionEngine: Cycle returns to the first waypoint without a jump\") in plugins/innexus/tests/integration/test_evolution_engine.cpp: 3 slots, depth 1 and depth 0.5; across two cycles no partial amplitude of getInterpolatedFrame changes by more than 2 % between two successive hops at 0.1 Hz."
+    }
+  ],
+  "covered": [
+    "plugins/innexus/src/processor/processor.cpp (485-1925, 2262-2489, setActive in part)",
+    "plugins/innexus/src/processor/processor_midi.cpp (155-576)",
+    "plugins/innexus/src/processor/processor_state.cpp (224-289)",
+    "plugins/innexus/src/dsp/evolution_engine.h",
+    "plugins/innexus/src/dsp/harmonic_blender.h",
+    "plugins/innexus/src/dsp/harmonic_modulator.h",
+    "plugins/innexus/src/dsp/harmonic_physics.h",
+    "plugins/innexus/src/dsp/spectral_decay_envelope.h",
+    "dsp/include/krate/dsp/processors/harmonic_snapshot.h",
+    "dsp/include/krate/dsp/processors/harmonic_frame_utils.h",
+    "dsp/include/krate/dsp/processors/harmonic_oscillator_bank.h (loadFrame and the frequency helpers)",
+    "dsp/include/krate/dsp/processors/partial_tracker.h (updateLifecycles, enforcePartialCap)"
+  ],
+  "not_checked": [
+    "Clicks on recall from the unfrozen state and on filter changes: no crossfade is started there (only the 2 ms amplitude smoother), not measured",
+    "Harmonic physics behind the filter: Coupling can leak energy back into filtered harmonics and keeps old agent state when Stability is switched off and on; read, not measured",
+    "A second Capture or Recall trigger in the slice directly after the first; read, no host that sends this was tried",
+    "The probes ran on the prebuilt Linux libinnexus_core.a at 44.1 kHz with 128-sample blocks and injected analyses, not on a recorded WAV"
+  ]
+}

@@ -1,0 +1,1347 @@
+S1_40Hz;offline;partial 1;40;true dBFS -11.1447;present 0.873096;dB err -6.2656;cents err 14.2566;bandwidth 0.158339
+S1_40Hz;offline;partial 2;80;true dBFS -17.1653;present 0.862944;dB err -4.56794;cents err -8.20142;bandwidth 0.48409
+S1_40Hz;offline;partial 3;120;true dBFS -20.6871;present 0.862944;dB err -4.4407;cents err -4.77366;bandwidth 0.480101
+S1_40Hz;offline;partial 4;160;true dBFS -23.1859;present 0.873096;dB err -4.96948;cents err 2.24329;bandwidth 0.429783
+S1_40Hz;offline;partial 5;200;true dBFS -25.1241;present 0;dB err nan;cents err nan;bandwidth nan
+S1_40Hz;offline;partial 6;240;true dBFS -26.7077;present 0;dB err nan;cents err nan;bandwidth nan
+S1_40Hz;offline;partial 7;280;true dBFS -28.0466;present 0;dB err nan;cents err nan;bandwidth nan
+S1_40Hz;offline;partial 8;320;true dBFS -29.2065;present 0;dB err nan;cents err nan;bandwidth nan
+S1_40Hz;offline;partial 9;360;true dBFS -30.2295;present 0;dB err nan;cents err nan;bandwidth nan
+S1_40Hz;offline;partial 10;400;true dBFS -31.1447;present 0;dB err nan;cents err nan;bandwidth nan
+S1_40Hz;offline;partial 11;440;true dBFS -31.9725;present 0;dB err nan;cents err nan;bandwidth nan
+S1_40Hz;offline;partial 12;480;true dBFS -32.7283;present 0;dB err nan;cents err nan;bandwidth nan
+S1_40Hz;offline;partial 13;520;true dBFS -33.4235;present 0;dB err nan;cents err nan;bandwidth nan
+S1_40Hz;offline;partial 14;560;true dBFS -34.0672;present 0;dB err nan;cents err nan;bandwidth nan
+S1_40Hz;offline;partial 15;600;true dBFS -34.6665;present 0;dB err nan;cents err nan;bandwidth nan
+S1_40Hz;offline;partial 16;640;true dBFS -35.2271;present 0.0964467;dB err nan;cents err nan;bandwidth 0.253693
+S1_40Hz;live low-latency;partial 1;40;true dBFS -11.1447;present 0;dB err nan;cents err nan;bandwidth nan
+S1_40Hz;live low-latency;partial 2;80;true dBFS -17.1653;present 0.19797;dB err nan;cents err nan;bandwidth 0.358153
+S1_40Hz;live low-latency;partial 3;120;true dBFS -20.6871;present 0;dB err nan;cents err nan;bandwidth nan
+S1_40Hz;live low-latency;partial 4;160;true dBFS -23.1859;present 0;dB err nan;cents err nan;bandwidth nan
+S1_40Hz;live low-latency;partial 5;200;true dBFS -25.1241;present 0;dB err nan;cents err nan;bandwidth nan
+S1_40Hz;live low-latency;partial 6;240;true dBFS -26.7077;present 0;dB err nan;cents err nan;bandwidth nan
+S1_40Hz;live low-latency;partial 7;280;true dBFS -28.0466;present 0;dB err nan;cents err nan;bandwidth nan
+S1_40Hz;live low-latency;partial 8;320;true dBFS -29.2065;present 0;dB err nan;cents err nan;bandwidth nan
+S1_40Hz;live low-latency;partial 9;360;true dBFS -30.2295;present 0;dB err nan;cents err nan;bandwidth nan
+S1_40Hz;live low-latency;partial 10;400;true dBFS -31.1447;present 0;dB err nan;cents err nan;bandwidth nan
+S1_40Hz;live low-latency;partial 11;440;true dBFS -31.9725;present 0;dB err nan;cents err nan;bandwidth nan
+S1_40Hz;live low-latency;partial 12;480;true dBFS -32.7283;present 0;dB err nan;cents err nan;bandwidth nan
+S1_40Hz;live low-latency;partial 13;520;true dBFS -33.4235;present 0;dB err nan;cents err nan;bandwidth nan
+S1_40Hz;live low-latency;partial 14;560;true dBFS -34.0672;present 0;dB err nan;cents err nan;bandwidth nan
+S1_40Hz;live low-latency;partial 15;600;true dBFS -34.6665;present 0;dB err nan;cents err nan;bandwidth nan
+S1_40Hz;live low-latency;partial 16;640;true dBFS -35.2271;present 0.0456853;dB err nan;cents err nan;bandwidth 0.37738
+S1_40Hz;live high-precision;partial 1;40;true dBFS -11.1447;present 0;dB err nan;cents err nan;bandwidth nan
+S1_40Hz;live high-precision;partial 2;80;true dBFS -17.1653;present 0.558376;dB err -49.0797;cents err 61.9273;bandwidth 0.224291
+S1_40Hz;live high-precision;partial 3;120;true dBFS -20.6871;present 0.238579;dB err nan;cents err nan;bandwidth 0.258704
+S1_40Hz;live high-precision;partial 4;160;true dBFS -23.1859;present 0;dB err nan;cents err nan;bandwidth nan
+S1_40Hz;live high-precision;partial 5;200;true dBFS -25.1241;present 0.152284;dB err nan;cents err nan;bandwidth 0.679313
+S1_40Hz;live high-precision;partial 6;240;true dBFS -26.7077;present 0;dB err nan;cents err nan;bandwidth nan
+S1_40Hz;live high-precision;partial 7;280;true dBFS -28.0466;present 0;dB err nan;cents err nan;bandwidth nan
+S1_40Hz;live high-precision;partial 8;320;true dBFS -29.2065;present 0;dB err nan;cents err nan;bandwidth nan
+S1_40Hz;live high-precision;partial 9;360;true dBFS -30.2295;present 0;dB err nan;cents err nan;bandwidth nan
+S1_40Hz;live high-precision;partial 10;400;true dBFS -31.1447;present 0;dB err nan;cents err nan;bandwidth nan
+S1_40Hz;live high-precision;partial 11;440;true dBFS -31.9725;present 0;dB err nan;cents err nan;bandwidth nan
+S1_40Hz;live high-precision;partial 12;480;true dBFS -32.7283;present 0;dB err nan;cents err nan;bandwidth nan
+S1_40Hz;live high-precision;partial 13;520;true dBFS -33.4235;present 0;dB err nan;cents err nan;bandwidth nan
+S1_40Hz;live high-precision;partial 14;560;true dBFS -34.0672;present 0;dB err nan;cents err nan;bandwidth nan
+S1_40Hz;live high-precision;partial 15;600;true dBFS -34.6665;present 0;dB err nan;cents err nan;bandwidth nan
+S1_40Hz;live high-precision;partial 16;640;true dBFS -35.2271;present 0.299492;dB err nan;cents err nan;bandwidth 0.336879
+S1_55Hz;offline;partial 1;55;true dBFS -11.1457;present 1;dB err -4.47451;cents err -5.88443;bandwidth 0.00453025
+S1_55Hz;offline;partial 2;110;true dBFS -17.1663;present 1;dB err -3.79344;cents err -5.13265;bandwidth 0.0884941
+S1_55Hz;offline;partial 3;165;true dBFS -20.6882;present 1;dB err -4.45345;cents err -3.79726;bandwidth 0.0937814
+S1_55Hz;offline;partial 4;220;true dBFS -23.1869;present 0;dB err nan;cents err nan;bandwidth nan
+S1_55Hz;offline;partial 5;275;true dBFS -25.1251;present 0;dB err nan;cents err nan;bandwidth nan
+S1_55Hz;offline;partial 6;330;true dBFS -26.7088;present 0;dB err nan;cents err nan;bandwidth nan
+S1_55Hz;offline;partial 7;385;true dBFS -28.0477;present 0;dB err nan;cents err nan;bandwidth nan
+S1_55Hz;offline;partial 8;440;true dBFS -29.2075;present 0;dB err nan;cents err nan;bandwidth nan
+S1_55Hz;offline;partial 9;495;true dBFS -30.2306;present 0;dB err nan;cents err nan;bandwidth nan
+S1_55Hz;offline;partial 10;550;true dBFS -31.1457;present 0;dB err nan;cents err nan;bandwidth nan
+S1_55Hz;offline;partial 11;605;true dBFS -31.9736;present 0.177665;dB err nan;cents err nan;bandwidth 0.352687
+S1_55Hz;offline;partial 12;660;true dBFS -32.7294;present 0.116751;dB err nan;cents err nan;bandwidth 0.300736
+S1_55Hz;offline;partial 13;715;true dBFS -33.4246;present 0.654822;dB err -11.1603;cents err -21.3574;bandwidth 0.235863
+S1_55Hz;offline;partial 14;770;true dBFS -34.0683;present 0.15736;dB err nan;cents err nan;bandwidth 0.319077
+S1_55Hz;offline;partial 15;825;true dBFS -34.6676;present 0;dB err nan;cents err nan;bandwidth nan
+S1_55Hz;offline;partial 16;880;true dBFS -35.2281;present 0;dB err nan;cents err nan;bandwidth nan
+S1_55Hz;live low-latency;partial 1;55;true dBFS -11.1457;present 0.0507614;dB err nan;cents err nan;bandwidth 0.348866
+S1_55Hz;live low-latency;partial 2;110;true dBFS -17.1663;present 0;dB err nan;cents err nan;bandwidth nan
+S1_55Hz;live low-latency;partial 3;165;true dBFS -20.6882;present 0.121827;dB err nan;cents err nan;bandwidth 0.581797
+S1_55Hz;live low-latency;partial 4;220;true dBFS -23.1869;present 0.0203046;dB err nan;cents err nan;bandwidth 0.780505
+S1_55Hz;live low-latency;partial 5;275;true dBFS -25.1251;present 0;dB err nan;cents err nan;bandwidth nan
+S1_55Hz;live low-latency;partial 6;330;true dBFS -26.7088;present 0;dB err nan;cents err nan;bandwidth nan
+S1_55Hz;live low-latency;partial 7;385;true dBFS -28.0477;present 0;dB err nan;cents err nan;bandwidth nan
+S1_55Hz;live low-latency;partial 8;440;true dBFS -29.2075;present 0.0152284;dB err nan;cents err nan;bandwidth 0.697107
+S1_55Hz;live low-latency;partial 9;495;true dBFS -30.2306;present 0;dB err nan;cents err nan;bandwidth nan
+S1_55Hz;live low-latency;partial 10;550;true dBFS -31.1457;present 0;dB err nan;cents err nan;bandwidth nan
+S1_55Hz;live low-latency;partial 11;605;true dBFS -31.9736;present 0.13198;dB err nan;cents err nan;bandwidth 0.717508
+S1_55Hz;live low-latency;partial 12;660;true dBFS -32.7294;present 0.071066;dB err nan;cents err nan;bandwidth 0.622419
+S1_55Hz;live low-latency;partial 13;715;true dBFS -33.4246;present 0.431472;dB err nan;cents err nan;bandwidth 0.498902
+S1_55Hz;live low-latency;partial 14;770;true dBFS -34.0683;present 0.101523;dB err nan;cents err nan;bandwidth 0.576192
+S1_55Hz;live low-latency;partial 15;825;true dBFS -34.6676;present 0;dB err nan;cents err nan;bandwidth nan
+S1_55Hz;live low-latency;partial 16;880;true dBFS -35.2281;present 0.00507614;dB err nan;cents err nan;bandwidth 0.718502
+S1_55Hz;live high-precision;partial 1;55;true dBFS -11.1457;present 0;dB err nan;cents err nan;bandwidth nan
+S1_55Hz;live high-precision;partial 2;110;true dBFS -17.1663;present 0;dB err nan;cents err nan;bandwidth nan
+S1_55Hz;live high-precision;partial 3;165;true dBFS -20.6882;present 0.035533;dB err nan;cents err nan;bandwidth 0.418007
+S1_55Hz;live high-precision;partial 4;220;true dBFS -23.1869;present 0;dB err nan;cents err nan;bandwidth nan
+S1_55Hz;live high-precision;partial 5;275;true dBFS -25.1251;present 0.0203046;dB err nan;cents err nan;bandwidth 0.508233
+S1_55Hz;live high-precision;partial 6;330;true dBFS -26.7088;present 0;dB err nan;cents err nan;bandwidth nan
+S1_55Hz;live high-precision;partial 7;385;true dBFS -28.0477;present 0;dB err nan;cents err nan;bandwidth nan
+S1_55Hz;live high-precision;partial 8;440;true dBFS -29.2075;present 0;dB err nan;cents err nan;bandwidth nan
+S1_55Hz;live high-precision;partial 9;495;true dBFS -30.2306;present 0;dB err nan;cents err nan;bandwidth nan
+S1_55Hz;live high-precision;partial 10;550;true dBFS -31.1457;present 0;dB err nan;cents err nan;bandwidth nan
+S1_55Hz;live high-precision;partial 11;605;true dBFS -31.9736;present 0.203046;dB err nan;cents err nan;bandwidth 0.34015
+S1_55Hz;live high-precision;partial 12;660;true dBFS -32.7294;present 0.147208;dB err nan;cents err nan;bandwidth 0.302259
+S1_55Hz;live high-precision;partial 13;715;true dBFS -33.4246;present 0.598985;dB err -11.1603;cents err -20.3416;bandwidth 0.238996
+S1_55Hz;live high-precision;partial 14;770;true dBFS -34.0683;present 0.274112;dB err nan;cents err nan;bandwidth 0.329764
+S1_55Hz;live high-precision;partial 15;825;true dBFS -34.6676;present 0;dB err nan;cents err nan;bandwidth nan
+S1_55Hz;live high-precision;partial 16;880;true dBFS -35.2281;present 0.0101523;dB err nan;cents err nan;bandwidth 0.383492
+S1_82.41Hz;offline;partial 1;82.41;true dBFS -11.1458;present 1;dB err -2.49365;cents err 7.35723;bandwidth 0.00110717
+S1_82.41Hz;offline;partial 2;164.82;true dBFS -17.1664;present 1;dB err -2.31442;cents err -3.84133;bandwidth 0.000907401
+S1_82.41Hz;offline;partial 3;247.23;true dBFS -20.6882;present 0.263959;dB err nan;cents err nan;bandwidth 0.432987
+S1_82.41Hz;offline;partial 4;329.64;true dBFS -23.187;present 0.253807;dB err nan;cents err nan;bandwidth 0.228032
+S1_82.41Hz;offline;partial 5;412.05;true dBFS -25.1252;present 0.253807;dB err nan;cents err nan;bandwidth 0.223758
+S1_82.41Hz;offline;partial 6;494.46;true dBFS -26.7088;present 0.19797;dB err nan;cents err nan;bandwidth 0.208045
+S1_82.41Hz;offline;partial 7;576.87;true dBFS -28.0478;present 0.0101523;dB err nan;cents err nan;bandwidth 0.30002
+S1_82.41Hz;offline;partial 8;659.28;true dBFS -29.2076;present 0;dB err nan;cents err nan;bandwidth nan
+S1_82.41Hz;offline;partial 9;741.69;true dBFS -30.2306;present 0.258883;dB err nan;cents err nan;bandwidth 0.288393
+S1_82.41Hz;offline;partial 10;824.1;true dBFS -31.1458;present 0.720812;dB err -11.4539;cents err -8.45176;bandwidth 0.278093
+S1_82.41Hz;offline;partial 11;906.51;true dBFS -31.9737;present 0.659898;dB err -11.4028;cents err -7.35396;bandwidth 0.240438
+S1_82.41Hz;offline;partial 12;988.92;true dBFS -32.7294;present 0.573604;dB err -11.7463;cents err -2.11321;bandwidth 0.226701
+S1_82.41Hz;offline;partial 13;1071.33;true dBFS -33.4247;present 0.522843;dB err -11.8963;cents err 2.20293;bandwidth 0.21703
+S1_82.41Hz;offline;partial 14;1153.74;true dBFS -34.0684;present 0.426396;dB err nan;cents err nan;bandwidth 0.195761
+S1_82.41Hz;offline;partial 15;1236.15;true dBFS -34.6676;present 0.385787;dB err nan;cents err nan;bandwidth 0.196568
+S1_82.41Hz;offline;partial 16;1318.56;true dBFS -35.2282;present 0.340102;dB err nan;cents err nan;bandwidth 0.215603
+S1_82.41Hz;live low-latency;partial 1;82.41;true dBFS -11.1458;present 1;dB err -2.18521;cents err 90.1249;bandwidth 0.0374639
+S1_82.41Hz;live low-latency;partial 2;164.82;true dBFS -17.1664;present 0;dB err nan;cents err nan;bandwidth nan
+S1_82.41Hz;live low-latency;partial 3;247.23;true dBFS -20.6882;present 0.213198;dB err nan;cents err nan;bandwidth 0.433344
+S1_82.41Hz;live low-latency;partial 4;329.64;true dBFS -23.187;present 0.228426;dB err nan;cents err nan;bandwidth 0.265931
+S1_82.41Hz;live low-latency;partial 5;412.05;true dBFS -25.1252;present 0.228426;dB err nan;cents err nan;bandwidth 0.235778
+S1_82.41Hz;live low-latency;partial 6;494.46;true dBFS -26.7088;present 0.243655;dB err nan;cents err nan;bandwidth 0.217949
+S1_82.41Hz;live low-latency;partial 7;576.87;true dBFS -28.0478;present 0;dB err nan;cents err nan;bandwidth nan
+S1_82.41Hz;live low-latency;partial 8;659.28;true dBFS -29.2076;present 0;dB err nan;cents err nan;bandwidth nan
+S1_82.41Hz;live low-latency;partial 9;741.69;true dBFS -30.2306;present 0;dB err nan;cents err nan;bandwidth nan
+S1_82.41Hz;live low-latency;partial 10;824.1;true dBFS -31.1458;present 0;dB err nan;cents err nan;bandwidth nan
+S1_82.41Hz;live low-latency;partial 11;906.51;true dBFS -31.9737;present 0;dB err nan;cents err nan;bandwidth nan
+S1_82.41Hz;live low-latency;partial 12;988.92;true dBFS -32.7294;present 0;dB err nan;cents err nan;bandwidth nan
+S1_82.41Hz;live low-latency;partial 13;1071.33;true dBFS -33.4247;present 0;dB err nan;cents err nan;bandwidth nan
+S1_82.41Hz;live low-latency;partial 14;1153.74;true dBFS -34.0684;present 0;dB err nan;cents err nan;bandwidth nan
+S1_82.41Hz;live low-latency;partial 15;1236.15;true dBFS -34.6676;present 0;dB err nan;cents err nan;bandwidth nan
+S1_82.41Hz;live low-latency;partial 16;1318.56;true dBFS -35.2282;present 0.0456853;dB err nan;cents err nan;bandwidth 0.240634
+S1_82.41Hz;live high-precision;partial 1;82.41;true dBFS -11.1458;present 0.172589;dB err nan;cents err nan;bandwidth 0.201319
+S1_82.41Hz;live high-precision;partial 2;164.82;true dBFS -17.1664;present 0;dB err nan;cents err nan;bandwidth nan
+S1_82.41Hz;live high-precision;partial 3;247.23;true dBFS -20.6882;present 0.28934;dB err nan;cents err nan;bandwidth 0.425492
+S1_82.41Hz;live high-precision;partial 4;329.64;true dBFS -23.187;present 0.324873;dB err nan;cents err nan;bandwidth 0.235702
+S1_82.41Hz;live high-precision;partial 5;412.05;true dBFS -25.1252;present 0.324873;dB err nan;cents err nan;bandwidth 0.223748
+S1_82.41Hz;live high-precision;partial 6;494.46;true dBFS -26.7088;present 0.22335;dB err nan;cents err nan;bandwidth 0.21583
+S1_82.41Hz;live high-precision;partial 7;576.87;true dBFS -28.0478;present 0.0101523;dB err nan;cents err nan;bandwidth 0.271799
+S1_82.41Hz;live high-precision;partial 8;659.28;true dBFS -29.2076;present 0;dB err nan;cents err nan;bandwidth nan
+S1_82.41Hz;live high-precision;partial 9;741.69;true dBFS -30.2306;present 0.329949;dB err nan;cents err nan;bandwidth 0.292784
+S1_82.41Hz;live high-precision;partial 10;824.1;true dBFS -31.1458;present 0.720812;dB err -11.6328;cents err -8.45176;bandwidth 0.275164
+S1_82.41Hz;live high-precision;partial 11;906.51;true dBFS -31.9737;present 0.659898;dB err -11.6467;cents err -7.35396;bandwidth 0.236875
+S1_82.41Hz;live high-precision;partial 12;988.92;true dBFS -32.7294;present 0.573604;dB err -11.7766;cents err -2.11321;bandwidth 0.227105
+S1_82.41Hz;live high-precision;partial 13;1071.33;true dBFS -33.4247;present 0.522843;dB err -12.2427;cents err 2.20293;bandwidth 0.218744
+S1_82.41Hz;live high-precision;partial 14;1153.74;true dBFS -34.0684;present 0.477157;dB err nan;cents err nan;bandwidth 0.20075
+S1_82.41Hz;live high-precision;partial 15;1236.15;true dBFS -34.6676;present 0.446701;dB err nan;cents err nan;bandwidth 0.204088
+S1_82.41Hz;live high-precision;partial 16;1318.56;true dBFS -35.2282;present 0.42132;dB err nan;cents err nan;bandwidth 0.226013
+S1_110Hz;offline;partial 1;110;true dBFS -11.1457;present 1;dB err -1.45509;cents err -5.12928;bandwidth 0.000555374
+S1_110Hz;offline;partial 2;220;true dBFS -17.1663;present 0.48731;dB err nan;cents err nan;bandwidth 0.381675
+S1_110Hz;offline;partial 3;330;true dBFS -20.6882;present 0.781726;dB err -7.03975;cents err 30.8112;bandwidth 0.38782
+S1_110Hz;offline;partial 4;440;true dBFS -23.1869;present 0.614213;dB err -10.1995;cents err -31.5542;bandwidth 0.319979
+S1_110Hz;offline;partial 5;550;true dBFS -25.1251;present 0.781726;dB err -5.77128;cents err 12.719;bandwidth 0.354225
+S1_110Hz;offline;partial 6;660;true dBFS -26.7088;present 0.827411;dB err -7.93328;cents err -15.9244;bandwidth 0.305689
+S1_110Hz;offline;partial 7;770;true dBFS -28.0477;present 0.878173;dB err -6.76586;cents err 2.74158;bandwidth 0.332246
+S1_110Hz;offline;partial 8;880;true dBFS -29.2075;present 0.84264;dB err -6.97927;cents err -8.37288;bandwidth 0.306937
+S1_110Hz;offline;partial 9;990;true dBFS -30.2306;present 1;dB err -5.93627;cents err -1.52696;bandwidth 0.325505
+S1_110Hz;offline;partial 10;1100;true dBFS -31.1457;present 1;dB err -5.36204;cents err 3.16133;bandwidth 0.318573
+S1_110Hz;offline;partial 11;1210;true dBFS -31.9736;present 1;dB err -5.09217;cents err -4.32093;bandwidth 0.320139
+S1_110Hz;offline;partial 12;1320;true dBFS -32.7294;present 0.979695;dB err -4.6754;cents err 4.54009;bandwidth 0.320417
+S1_110Hz;offline;partial 13;1430;true dBFS -33.4246;present 1;dB err -4.62092;cents err -7.12145;bandwidth 0.314363
+S1_110Hz;offline;partial 14;1540;true dBFS -34.0683;present 1;dB err -4.5943;cents err 2.79364;bandwidth 0.318792
+S1_110Hz;offline;partial 15;1650;true dBFS -34.6676;present 1;dB err -4.836;cents err -8.61095;bandwidth 0.309661
+S1_110Hz;offline;partial 16;1760;true dBFS -35.2281;present 1;dB err -5.24238;cents err 1.1119;bandwidth 0.316979
+S1_110Hz;live low-latency;partial 1;110;true dBFS -11.1457;present 0.984772;dB err -3.98205;cents err -45.7497;bandwidth 0.321429
+S1_110Hz;live low-latency;partial 2;220;true dBFS -17.1663;present 0.451777;dB err nan;cents err nan;bandwidth 0.466231
+S1_110Hz;live low-latency;partial 3;330;true dBFS -20.6882;present 0.482234;dB err nan;cents err nan;bandwidth 0.603561
+S1_110Hz;live low-latency;partial 4;440;true dBFS -23.1869;present 0.48731;dB err nan;cents err nan;bandwidth 0.600312
+S1_110Hz;live low-latency;partial 5;550;true dBFS -25.1251;present 0.548223;dB err -14.802;cents err 9.97606;bandwidth 0.590103
+S1_110Hz;live low-latency;partial 6;660;true dBFS -26.7088;present 0.573604;dB err -14.1515;cents err -23.915;bandwidth 0.541644
+S1_110Hz;live low-latency;partial 7;770;true dBFS -28.0477;present 0.467005;dB err nan;cents err nan;bandwidth 0.575798
+S1_110Hz;live low-latency;partial 8;880;true dBFS -29.2075;present 0.502538;dB err -11.1376;cents err -18.2182;bandwidth 0.517862
+S1_110Hz;live low-latency;partial 9;990;true dBFS -30.2306;present 0.522843;dB err -8.57975;cents err -1.88348;bandwidth 0.564546
+S1_110Hz;live low-latency;partial 10;1100;true dBFS -31.1457;present 0.532995;dB err -9.52717;cents err 4.25063;bandwidth 0.550259
+S1_110Hz;live low-latency;partial 11;1210;true dBFS -31.9736;present 0.492386;dB err nan;cents err nan;bandwidth 0.566245
+S1_110Hz;live low-latency;partial 12;1320;true dBFS -32.7294;present 0.451777;dB err nan;cents err nan;bandwidth 0.518743
+S1_110Hz;live low-latency;partial 13;1430;true dBFS -33.4246;present 0.538071;dB err -8.68955;cents err -5.19563;bandwidth 0.531411
+S1_110Hz;live low-latency;partial 14;1540;true dBFS -34.0683;present 0.395939;dB err nan;cents err nan;bandwidth 0.558247
+S1_110Hz;live low-latency;partial 15;1650;true dBFS -34.6676;present 0.497462;dB err nan;cents err nan;bandwidth 0.563279
+S1_110Hz;live low-latency;partial 16;1760;true dBFS -35.2281;present 0.375635;dB err nan;cents err nan;bandwidth 0.536042
+S1_110Hz;live high-precision;partial 1;110;true dBFS -11.1457;present 0.994924;dB err -7.21291;cents err -55.0402;bandwidth 0.302218
+S1_110Hz;live high-precision;partial 2;220;true dBFS -17.1663;present 0.314721;dB err nan;cents err nan;bandwidth 0.449674
+S1_110Hz;live high-precision;partial 3;330;true dBFS -20.6882;present 0.629442;dB err -21.1023;cents err 29.343;bandwidth 0.555391
+S1_110Hz;live high-precision;partial 4;440;true dBFS -23.1869;present 0.218274;dB err nan;cents err nan;bandwidth 0.558816
+S1_110Hz;live high-precision;partial 5;550;true dBFS -25.1251;present 0.705584;dB err -15.6203;cents err 9.61633;bandwidth 0.525954
+S1_110Hz;live high-precision;partial 6;660;true dBFS -26.7088;present 0.700508;dB err -16.4734;cents err -24.3296;bandwidth 0.482829
+S1_110Hz;live high-precision;partial 7;770;true dBFS -28.0477;present 0.629442;dB err -12.3275;cents err 2.61128;bandwidth 0.514654
+S1_110Hz;live high-precision;partial 8;880;true dBFS -29.2075;present 0.619289;dB err -11.3338;cents err -7.58433;bandwidth 0.48209
+S1_110Hz;live high-precision;partial 9;990;true dBFS -30.2306;present 0.675127;dB err -7.1096;cents err -1.826;bandwidth 0.529384
+S1_110Hz;live high-precision;partial 10;1100;true dBFS -31.1457;present 0.659898;dB err -8.49091;cents err 4.24315;bandwidth 0.507451
+S1_110Hz;live high-precision;partial 11;1210;true dBFS -31.9736;present 0.614213;dB err -8.97029;cents err -3.59043;bandwidth 0.500573
+S1_110Hz;live high-precision;partial 12;1320;true dBFS -32.7294;present 0.568528;dB err -10.3485;cents err 4.90396;bandwidth 0.459335
+S1_110Hz;live high-precision;partial 13;1430;true dBFS -33.4246;present 0.659898;dB err -7.63674;cents err -5.53303;bandwidth 0.492181
+S1_110Hz;live high-precision;partial 14;1540;true dBFS -34.0683;present 0.492386;dB err nan;cents err nan;bandwidth 0.487029
+S1_110Hz;live high-precision;partial 15;1650;true dBFS -34.6676;present 0.659898;dB err -7.96883;cents err -6.57376;bandwidth 0.507506
+S1_110Hz;live high-precision;partial 16;1760;true dBFS -35.2281;present 0.548223;dB err -10.267;cents err 2.03408;bandwidth 0.492363
+S1_220Hz;frame 120;slot 0;k 1;f 219.251;dB -11.5411;bw 0.00270924;age 120
+S1_220Hz;frame 120;slot 1;k 2;f 438.69;dB -17.696;bw 0.105038;age 120
+S1_220Hz;frame 120;slot 2;k 3;f 658.539;dB -21.5709;bw 0.0887528;age 120
+S1_220Hz;frame 120;slot 3;k 4;f 879.098;dB -24.5221;bw 0.0969875;age 120
+S1_220Hz;frame 120;slot 4;k 5;f 1100.59;dB -26.8829;bw 0.040794;age 120
+S1_220Hz;frame 120;slot 5;k 6;f 1321.37;dB -28.7625;bw 0.0344894;age 120
+S1_220Hz;frame 120;slot 6;k 7;f 1541.35;dB -30.3227;bw 0.0299611;age 120
+S1_220Hz;frame 120;slot 7;k 8;f 1760.87;dB -31.5758;bw 0.027413;age 120
+S1_220Hz;frame 120;slot 8;k 9;f 1980.14;dB -32.5801;bw 0.0271211;age 120
+S1_220Hz;frame 120;slot 9;k 10;f 2199.37;dB -33.4212;bw 0.0295193;age 120
+S1_220Hz;frame 120;slot 10;k 11;f 2418.75;dB -34.1514;bw 0.0351291;age 120
+S1_220Hz;frame 120;slot 11;k 12;f 2638.48;dB -34.8553;bw 0.0444218;age 120
+S1_220Hz;frame 120;slot 12;k 13;f 2858.84;dB -35.5178;bw 0.0577367;age 120
+S1_220Hz;frame 120;slot 13;k 14;f 3080.2;dB -36.1786;bw 0.0551268;age 120
+S1_220Hz;frame 120;slot 14;k 15;f 3301.24;dB -36.6886;bw 0.0426997;age 120
+S1_220Hz;frame 120;slot 15;k 16;f 3521.38;dB -37.2208;bw 0.033836;age 120
+S1_220Hz;frame 120;slot 16;k 17;f 3740.98;dB -37.74;bw 0.0284141;age 120
+S1_220Hz;frame 120;slot 17;k 18;f 3960.3;dB -38.2467;bw 0.0263141;age 120
+S1_220Hz;frame 120;slot 18;k 19;f 4179.53;dB -38.7277;bw 0.027505;age 120
+S1_220Hz;frame 120;slot 19;k 20;f 4398.85;dB -39.2331;bw 0.0320649;age 120
+S1_220Hz;frame 120;slot 20;k 21;f 4618.48;dB -39.7239;bw 0.0401902;age 120
+S1_220Hz;frame 120;slot 21;k 22;f 4838.65;dB -40.1702;bw 0.0521161;age 120
+S1_220Hz;frame 120;slot 22;k 23;f 5059.75;dB -40.6481;bw 0.0680007;age 120
+S1_220Hz;frame 120;slot 23;k 24;f 5281.05;dB -41.0255;bw 0.0467813;age 120
+S1_220Hz;frame 120;slot 24;k 25;f 5501.36;dB -41.3389;bw 0.0367777;age 120
+S1_220Hz;frame 120;slot 25;k 26;f 5721.08;dB -41.6276;bw 0.0302814;age 120
+S1_220Hz;frame 120;slot 26;k 27;f 5940.45;dB -41.8293;bw 0.0269724;age 120
+S1_220Hz;frame 120;slot 27;k 28;f 6159.7;dB -41.8992;bw 0.0265552;age 120
+S1_220Hz;frame 120;slot 28;k 29;f 6379;dB -41.8241;bw 0.0289351;age 120
+S1_220Hz;frame 120;slot 29;k 30;f 6598.55;dB -41.6315;bw 0.0342898;age 120
+S1_220Hz;frame 120;slot 30;k 31;f 6818.59;dB -41.3852;bw 0.0430254;age 120
+S1_220Hz;frame 120;slot 31;k 32;f 7039.45;dB -41.0805;bw 0.0538304;age 120
+S1_220Hz;frame 120;slot 32;k 33;f 7261.12;dB -48.2028;bw 0.0558591;age 120
+S1_220Hz;frame 120;slot 33;k 34;f 7481.55;dB -48.4889;bw 0.0372969;age 120
+S1_220Hz;frame 120;slot 34;k 35;f 7701.32;dB -48.9562;bw 0.0295955;age 120
+S1_220Hz;frame 120;slot 35;k 36;f 7920.71;dB -49.5486;bw 0.0261838;age 120
+S1_220Hz;frame 120;slot 36;k 37;f 8139.95;dB -50.5285;bw 0.0270556;age 120
+S1_220Hz;frame 120;slot 37;k 38;f 8359.2;dB -51.7301;bw 0.0323399;age 120
+S1_220Hz;frame 120;slot 38;k 39;f 8578.67;dB -52.8715;bw 0.0422428;age 120
+S1_220Hz;frame 120;slot 39;k 40;f 8798.57;dB -54.4861;bw 0.0567736;age 120
+S1_220Hz;frame 121;slot 0;k 1;f 219.255;dB -11.5411;bw 0.00226126;age 121
+S1_220Hz;frame 121;slot 1;k 2;f 438.702;dB -17.696;bw 0.10388;age 121
+S1_220Hz;frame 121;slot 2;k 3;f 658.562;dB -21.5709;bw 0.0878431;age 121
+S1_220Hz;frame 121;slot 3;k 4;f 879.131;dB -24.5221;bw 0.0962606;age 121
+S1_220Hz;frame 121;slot 4;k 5;f 1100.62;dB -26.8829;bw 0.0393992;age 121
+S1_220Hz;frame 121;slot 5;k 6;f 1321.4;dB -28.7625;bw 0.0330912;age 121
+S1_220Hz;frame 121;slot 6;k 7;f 1541.39;dB -30.3227;bw 0.0285788;age 121
+S1_220Hz;frame 121;slot 7;k 8;f 1760.91;dB -31.5758;bw 0.0260638;age 121
+S1_220Hz;frame 121;slot 8;k 9;f 1980.19;dB -32.5801;bw 0.0258199;age 121
+S1_220Hz;frame 121;slot 9;k 10;f 2199.42;dB -33.4212;bw 0.0282863;age 121
+S1_220Hz;frame 121;slot 10;k 11;f 2418.81;dB -34.1514;bw 0.0339897;age 121
+S1_220Hz;frame 121;slot 11;k 12;f 2638.55;dB -34.8553;bw 0.0434056;age 121
+S1_220Hz;frame 121;slot 12;k 13;f 2858.92;dB -35.5178;bw 0.0568689;age 121
+S1_220Hz;frame 121;slot 13;k 14;f 3080.29;dB -36.1786;bw 0.0540167;age 121
+S1_220Hz;frame 121;slot 14;k 15;f 3301.31;dB -36.6886;bw 0.0415019;age 121
+S1_220Hz;frame 121;slot 15;k 16;f 3521.44;dB -37.2208;bw 0.0325857;age 121
+S1_220Hz;frame 121;slot 16;k 17;f 3741.04;dB -37.74;bw 0.027147;age 121
+S1_220Hz;frame 121;slot 17;k 18;f 3960.35;dB -38.2467;bw 0.0250665;age 121
+S1_220Hz;frame 121;slot 18;k 19;f 4179.58;dB -38.7277;bw 0.0263113;age 121
+S1_220Hz;frame 121;slot 19;k 20;f 4398.91;dB -39.2331;bw 0.0309603;age 121
+S1_220Hz;frame 121;slot 20;k 21;f 4618.55;dB -39.7239;bw 0.0392051;age 121
+S1_220Hz;frame 121;slot 21;k 22;f 4838.74;dB -40.1702;bw 0.0512733;age 121
+S1_220Hz;frame 121;slot 22;k 23;f 5059.86;dB -40.6481;bw 0.0673075;age 121
+S1_220Hz;frame 121;slot 23;k 24;f 5281.13;dB -41.0255;bw 0.0457972;age 121
+S1_220Hz;frame 121;slot 24;k 25;f 5501.42;dB -41.3389;bw 0.0357495;age 121
+S1_220Hz;frame 121;slot 25;k 26;f 5721.1;dB -41.6276;bw 0.0292192;age 121
+S1_220Hz;frame 121;slot 26;k 27;f 5940.46;dB -41.8293;bw 0.0258707;age 121
+S1_220Hz;frame 121;slot 27;k 28;f 6159.68;dB -41.8992;bw 0.0254041;age 121
+S1_220Hz;frame 121;slot 28;k 29;f 6378.97;dB -41.8241;bw 0.0277356;age 121
+S1_220Hz;frame 121;slot 29;k 30;f 6598.52;dB -41.6315;bw 0.0330679;age 121
+S1_220Hz;frame 121;slot 30;k 31;f 6818.57;dB -41.3852;bw 0.0418266;age 121
+S1_220Hz;frame 121;slot 31;k 32;f 7039.44;dB -41.0805;bw 0.0537018;age 121
+S1_220Hz;frame 121;slot 32;k 33;f 7260.75;dB -48.2028;bw 0.0568437;age 121
+S1_220Hz;frame 121;slot 33;k 34;f 7481.2;dB -48.4889;bw 0.0363;age 121
+S1_220Hz;frame 121;slot 34;k 35;f 7700.97;dB -48.9562;bw 0.0283343;age 121
+S1_220Hz;frame 121;slot 35;k 36;f 7920.35;dB -49.5486;bw 0.0246265;age 121
+S1_220Hz;frame 121;slot 36;k 37;f 8139.54;dB -50.5285;bw 0.0251642;age 121
+S1_220Hz;frame 121;slot 37;k 38;f 8358.74;dB -51.7301;bw 0.0300752;age 121
+S1_220Hz;frame 121;slot 38;k 39;f 8578.14;dB -52.8715;bw 0.0395707;age 121
+S1_220Hz;frame 121;slot 39;k 40;f 8797.96;dB -54.4861;bw 0.0536755;age 121
+S1_220Hz;offline;partial 1;220;true dBFS -11.1447;present 1;dB err -0.396463;cents err -5.88467;bandwidth 0.00246344
+S1_220Hz;offline;partial 2;440;true dBFS -17.1653;present 1;dB err -0.53073;cents err -5.13325;bandwidth 0.104459
+S1_220Hz;offline;partial 3;660;true dBFS -20.6871;present 1;dB err -0.88379;cents err -3.79982;bandwidth 0.0883211
+S1_220Hz;offline;partial 4;880;true dBFS -23.1859;present 1;dB err -1.33621;cents err -1.73235;bandwidth 0.0966757
+S1_220Hz;offline;partial 5;1100;true dBFS -25.1241;present 1;dB err -1.75881;cents err 0.963215;bandwidth 0.039967
+S1_220Hz;offline;partial 6;1320;true dBFS -26.7077;present 1;dB err -2.05486;cents err 1.82626;bandwidth 0.0336545
+S1_220Hz;offline;partial 7;1540;true dBFS -28.0466;present 1;dB err -2.27611;cents err 1.55218;bandwidth 0.0291413
+S1_220Hz;offline;partial 8;1760;true dBFS -29.2065;present 1;dB err -2.36938;cents err 0.882208;bandwidth 0.0266437
+S1_220Hz;offline;partial 9;1980;true dBFS -30.2295;present 1;dB err -2.35059;cents err 0.154116;bandwidth 0.0264416
+S1_220Hz;offline;partial 10;2200;true dBFS -31.1447;present 1;dB err -2.27659;cents err -0.462495;bandwidth 0.0289154
+S1_220Hz;offline;partial 11;2420;true dBFS -31.9725;present 1;dB err -2.1789;cents err -0.861612;bandwidth 0.03469
+S1_220Hz;offline;partial 12;2640;true dBFS -32.7283;present 1;dB err -2.12699;cents err -0.960708;bandwidth 0.0441126
+S1_220Hz;offline;partial 13;2860;true dBFS -33.4235;present 1;dB err -2.0943;cents err -0.661611;bandwidth 0.057565
+S1_220Hz;offline;partial 14;3080;true dBFS -34.0672;present 1;dB err -2.11134;cents err 0.155199;bandwidth 0.054488
+S1_220Hz;offline;partial 15;3300;true dBFS -34.6665;present 1;dB err -2.02208;cents err 0.681124;bandwidth 0.0420768
+S1_220Hz;offline;partial 16;3520;true dBFS -35.2271;present 1;dB err -1.9937;cents err 0.704578;bandwidth 0.0332131
+S1_220Hz;live low-latency;partial 1;220;true dBFS -11.1447;present 1;dB err -0.396463;cents err -5.88467;bandwidth 0.00246344
+S1_220Hz;live low-latency;partial 2;440;true dBFS -17.1653;present 1;dB err -0.53073;cents err -5.13325;bandwidth 0.104459
+S1_220Hz;live low-latency;partial 3;660;true dBFS -20.6871;present 1;dB err -0.88379;cents err -3.79982;bandwidth 0.0883211
+S1_220Hz;live low-latency;partial 4;880;true dBFS -23.1859;present 1;dB err -1.33621;cents err -1.73235;bandwidth 0.0966757
+S1_220Hz;live low-latency;partial 5;1100;true dBFS -25.1241;present 1;dB err -1.75881;cents err 0.963215;bandwidth 0.039967
+S1_220Hz;live low-latency;partial 6;1320;true dBFS -26.7077;present 1;dB err -2.05486;cents err 1.82626;bandwidth 0.0336545
+S1_220Hz;live low-latency;partial 7;1540;true dBFS -28.0466;present 1;dB err -2.27611;cents err 1.55218;bandwidth 0.0291413
+S1_220Hz;live low-latency;partial 8;1760;true dBFS -29.2065;present 1;dB err -2.36938;cents err 0.882208;bandwidth 0.0266437
+S1_220Hz;live low-latency;partial 9;1980;true dBFS -30.2295;present 1;dB err -2.35059;cents err 0.154116;bandwidth 0.0264416
+S1_220Hz;live low-latency;partial 10;2200;true dBFS -31.1447;present 1;dB err -2.27659;cents err -0.462495;bandwidth 0.0289154
+S1_220Hz;live low-latency;partial 11;2420;true dBFS -31.9725;present 1;dB err -2.1789;cents err -0.861612;bandwidth 0.03469
+S1_220Hz;live low-latency;partial 12;2640;true dBFS -32.7283;present 1;dB err -2.12699;cents err -0.960708;bandwidth 0.0441126
+S1_220Hz;live low-latency;partial 13;2860;true dBFS -33.4235;present 1;dB err -2.0943;cents err -0.661611;bandwidth 0.057565
+S1_220Hz;live low-latency;partial 14;3080;true dBFS -34.0672;present 1;dB err -2.11134;cents err 0.155199;bandwidth 0.054488
+S1_220Hz;live low-latency;partial 15;3300;true dBFS -34.6665;present 1;dB err -2.02208;cents err 0.681124;bandwidth 0.0420768
+S1_220Hz;live low-latency;partial 16;3520;true dBFS -35.2271;present 1;dB err -1.9937;cents err 0.704578;bandwidth 0.0332131
+S1_220Hz;live high-precision;partial 1;220;true dBFS -11.1447;present 1;dB err -0.396463;cents err -5.88467;bandwidth 0.00246344
+S1_220Hz;live high-precision;partial 2;440;true dBFS -17.1653;present 1;dB err -0.53073;cents err -5.13325;bandwidth 0.104459
+S1_220Hz;live high-precision;partial 3;660;true dBFS -20.6871;present 1;dB err -0.88379;cents err -3.79982;bandwidth 0.0883211
+S1_220Hz;live high-precision;partial 4;880;true dBFS -23.1859;present 1;dB err -1.33621;cents err -1.73235;bandwidth 0.0966757
+S1_220Hz;live high-precision;partial 5;1100;true dBFS -25.1241;present 1;dB err -1.75881;cents err 0.963215;bandwidth 0.039967
+S1_220Hz;live high-precision;partial 6;1320;true dBFS -26.7077;present 1;dB err -2.05486;cents err 1.82626;bandwidth 0.0336545
+S1_220Hz;live high-precision;partial 7;1540;true dBFS -28.0466;present 1;dB err -2.27611;cents err 1.55218;bandwidth 0.0291413
+S1_220Hz;live high-precision;partial 8;1760;true dBFS -29.2065;present 1;dB err -2.36938;cents err 0.882208;bandwidth 0.0266437
+S1_220Hz;live high-precision;partial 9;1980;true dBFS -30.2295;present 1;dB err -2.35059;cents err 0.154116;bandwidth 0.0264416
+S1_220Hz;live high-precision;partial 10;2200;true dBFS -31.1447;present 1;dB err -2.27659;cents err -0.462495;bandwidth 0.0289154
+S1_220Hz;live high-precision;partial 11;2420;true dBFS -31.9725;present 1;dB err -2.1789;cents err -0.861612;bandwidth 0.03469
+S1_220Hz;live high-precision;partial 12;2640;true dBFS -32.7283;present 1;dB err -2.12699;cents err -0.960708;bandwidth 0.0441126
+S1_220Hz;live high-precision;partial 13;2860;true dBFS -33.4235;present 1;dB err -2.0943;cents err -0.661611;bandwidth 0.057565
+S1_220Hz;live high-precision;partial 14;3080;true dBFS -34.0672;present 1;dB err -2.11134;cents err 0.155199;bandwidth 0.054488
+S1_220Hz;live high-precision;partial 15;3300;true dBFS -34.6665;present 1;dB err -2.02406;cents err 0.681124;bandwidth 0.0420768
+S1_220Hz;live high-precision;partial 16;3520;true dBFS -35.2271;present 1;dB err -1.98557;cents err 0.704578;bandwidth 0.0332131
+S1_440Hz;offline;partial 1;440;true dBFS -11.1447;present 1;dB err -0.173121;cents err -5.13108;bandwidth 0.000555738
+S1_440Hz;offline;partial 2;880;true dBFS -17.1653;present 1;dB err -0.358245;cents err -1.73283;bandwidth 0.00174648
+S1_440Hz;offline;partial 3;1320;true dBFS -20.6871;present 1;dB err -0.395573;cents err 1.82306;bandwidth 0.00113414
+S1_440Hz;offline;partial 4;1760;true dBFS -23.1859;present 1;dB err -0.405103;cents err 0.878967;bandwidth 0.000373544
+S1_440Hz;offline;partial 5;2200;true dBFS -25.1241;present 1;dB err -0.545548;cents err -0.465186;bandwidth 0.000312402
+S1_440Hz;offline;partial 6;2640;true dBFS -26.7077;present 1;dB err -0.812042;cents err -0.962149;bandwidth 0.000880583
+S1_440Hz;offline;partial 7;3080;true dBFS -28.0466;present 1;dB err -1.09878;cents err 0.157669;bandwidth 0.0022422
+S1_440Hz;offline;partial 8;3520;true dBFS -29.2065;present 1;dB err -1.08693;cents err 0.704698;bandwidth 0.00074093
+S1_440Hz;offline;partial 9;3960;true dBFS -30.2295;present 1;dB err -1.10786;cents err 0.152089;bandwidth 0.000302614
+S1_440Hz;offline;partial 10;4400;true dBFS -31.1447;present 1;dB err -1.2125;cents err -0.429058;bandwidth 0.000464339
+S1_440Hz;offline;partial 11;4840;true dBFS -31.9725;present 1;dB err -1.37939;cents err -0.448047;bandwidth 0.00139881
+S1_440Hz;offline;partial 12;5280;true dBFS -32.7283;present 1;dB err -1.38952;cents err 0.380356;bandwidth 0.00150567
+S1_440Hz;offline;partial 13;5720;true dBFS -33.4235;present 1;dB err -1.21653;cents err 0.349624;bandwidth 0.00053155
+S1_440Hz;offline;partial 14;6160;true dBFS -34.0672;present 1;dB err -1.15633;cents err -0.068204;bandwidth 0.000366639
+S1_440Hz;offline;partial 15;6600;true dBFS -34.6665;present 1;dB err -1.19373;cents err -0.369679;bandwidth 0.000808408
+S1_440Hz;offline;partial 16;7040;true dBFS -35.2271;present 1;dB err -1.31923;cents err -0.116717;bandwidth 0.00227104
+S1_440Hz;live low-latency;partial 1;440;true dBFS -11.1447;present 1;dB err -0.173121;cents err -5.13108;bandwidth 0.000555738
+S1_440Hz;live low-latency;partial 2;880;true dBFS -17.1653;present 1;dB err -0.358245;cents err -1.73283;bandwidth 0.00174648
+S1_440Hz;live low-latency;partial 3;1320;true dBFS -20.6871;present 1;dB err -0.395573;cents err 1.82306;bandwidth 0.00113414
+S1_440Hz;live low-latency;partial 4;1760;true dBFS -23.1859;present 1;dB err -0.405103;cents err 0.878967;bandwidth 0.000373544
+S1_440Hz;live low-latency;partial 5;2200;true dBFS -25.1241;present 1;dB err -0.545548;cents err -0.465186;bandwidth 0.000312402
+S1_440Hz;live low-latency;partial 6;2640;true dBFS -26.7077;present 1;dB err -0.812042;cents err -0.962149;bandwidth 0.000880583
+S1_440Hz;live low-latency;partial 7;3080;true dBFS -28.0466;present 1;dB err -1.09878;cents err 0.157669;bandwidth 0.0022422
+S1_440Hz;live low-latency;partial 8;3520;true dBFS -29.2065;present 1;dB err -1.08693;cents err 0.704698;bandwidth 0.00074093
+S1_440Hz;live low-latency;partial 9;3960;true dBFS -30.2295;present 1;dB err -1.10786;cents err 0.152089;bandwidth 0.000302614
+S1_440Hz;live low-latency;partial 10;4400;true dBFS -31.1447;present 1;dB err -1.2125;cents err -0.429058;bandwidth 0.000464339
+S1_440Hz;live low-latency;partial 11;4840;true dBFS -31.9725;present 1;dB err -1.37939;cents err -0.448047;bandwidth 0.00139881
+S1_440Hz;live low-latency;partial 12;5280;true dBFS -32.7283;present 1;dB err -1.38952;cents err 0.380356;bandwidth 0.00150567
+S1_440Hz;live low-latency;partial 13;5720;true dBFS -33.4235;present 1;dB err -1.21653;cents err 0.349624;bandwidth 0.00053155
+S1_440Hz;live low-latency;partial 14;6160;true dBFS -34.0672;present 1;dB err -1.15633;cents err -0.068204;bandwidth 0.000366639
+S1_440Hz;live low-latency;partial 15;6600;true dBFS -34.6665;present 1;dB err -1.19373;cents err -0.369679;bandwidth 0.000808408
+S1_440Hz;live low-latency;partial 16;7040;true dBFS -35.2271;present 1;dB err -1.31923;cents err -0.116717;bandwidth 0.00227104
+S1_440Hz;live high-precision;partial 1;440;true dBFS -11.1447;present 1;dB err -0.173121;cents err -5.13108;bandwidth 0.000555738
+S1_440Hz;live high-precision;partial 2;880;true dBFS -17.1653;present 1;dB err -0.358245;cents err -1.73283;bandwidth 0.00174648
+S1_440Hz;live high-precision;partial 3;1320;true dBFS -20.6871;present 1;dB err -0.395573;cents err 1.82306;bandwidth 0.00113414
+S1_440Hz;live high-precision;partial 4;1760;true dBFS -23.1859;present 1;dB err -0.405103;cents err 0.878967;bandwidth 0.000373544
+S1_440Hz;live high-precision;partial 5;2200;true dBFS -25.1241;present 1;dB err -0.538676;cents err -0.465186;bandwidth 0.000313806
+S1_440Hz;live high-precision;partial 6;2640;true dBFS -26.7077;present 1;dB err -0.800797;cents err -0.962149;bandwidth 0.000880583
+S1_440Hz;live high-precision;partial 7;3080;true dBFS -28.0466;present 1;dB err -1.08502;cents err 0.157669;bandwidth 0.0022422
+S1_440Hz;live high-precision;partial 8;3520;true dBFS -29.2065;present 1;dB err -1.06921;cents err 0.704698;bandwidth 0.00074093
+S1_440Hz;live high-precision;partial 9;3960;true dBFS -30.2295;present 1;dB err -1.09206;cents err 0.152089;bandwidth 0.00030264
+S1_440Hz;live high-precision;partial 10;4400;true dBFS -31.1447;present 1;dB err -1.19861;cents err -0.429058;bandwidth 0.000466313
+S1_440Hz;live high-precision;partial 11;4840;true dBFS -31.9725;present 1;dB err -1.36078;cents err -0.448047;bandwidth 0.00139881
+S1_440Hz;live high-precision;partial 12;5280;true dBFS -32.7283;present 1;dB err -1.3698;cents err 0.380356;bandwidth 0.00150567
+S1_440Hz;live high-precision;partial 13;5720;true dBFS -33.4235;present 1;dB err -1.20884;cents err 0.349624;bandwidth 0.00053155
+S1_440Hz;live high-precision;partial 14;6160;true dBFS -34.0672;present 1;dB err -1.13051;cents err -0.068204;bandwidth 0.000366639
+S1_440Hz;live high-precision;partial 15;6600;true dBFS -34.6665;present 1;dB err -1.17547;cents err -0.369679;bandwidth 0.000808408
+S1_440Hz;live high-precision;partial 16;7040;true dBFS -35.2271;present 1;dB err -1.3046;cents err -0.116717;bandwidth 0.00227104
+S1_880Hz;frame 120;slot 0;k 1;f 879.06;dB -11.3069;bw 0.00174772;age 120
+S1_880Hz;frame 120;slot 1;k 13;f 1338.17;dB -240;bw 0.910196;age 120
+S1_880Hz;frame 120;slot 2;k 2;f 1760.8;dB -17.8152;bw 0.266506;age 120
+S1_880Hz;frame 120;slot 3;k 3;f 2638.4;dB -20.8523;bw 0.000730824;age 120
+S1_880Hz;frame 120;slot 4;k 4;f 3521.28;dB -23.4172;bw 0.0506535;age 120
+S1_880Hz;frame 120;slot 5;k 24;f 4077.85;dB -240;bw 0.670915;age 108
+S1_880Hz;frame 120;slot 6;k 5;f 4398.77;dB -240;bw 0.640009;age 120
+S1_880Hz;frame 120;slot 7;k 11;f 4959.24;dB -47.8137;bw 0.637279;age 45
+S1_880Hz;frame 120;slot 8;k 6;f 5281.05;dB -27.9464;bw 0.336802;age 120
+S1_880Hz;frame 120;slot 9;k 8;f 5850.72;dB -240;bw 0.957679;age 120
+S1_880Hz;frame 120;slot 10;k 7;f 6159.73;dB -28.4865;bw 0.286845;age 71
+S1_880Hz;frame 120;slot 11;k 8;f 6729.67;dB -240;bw 0.717725;age 80
+S1_880Hz;frame 120;slot 12;k 8;f 7039.62;dB -240;bw 0.417807;age 6
+S1_880Hz;frame 120;slot 13;k 24;f 7617.05;dB -240;bw 0.926602;age 71
+S1_880Hz;frame 120;slot 14;k 9;f 7920.91;dB -30.7149;bw 0.186407;age 114
+S1_880Hz;frame 120;slot 15;k 15;f 8495.59;dB -240;bw 0.872821;age 35
+S1_880Hz;frame 120;slot 16;k 10;f 8799.01;dB -240;bw 0.398236;age 49
+S1_880Hz;frame 120;slot 17;k 11;f 9383;dB -30.2231;bw 0.602765;age 120
+S1_880Hz;frame 120;slot 18;k 11;f 9682;dB -240;bw 0.416031;age 29
+S1_880Hz;frame 120;slot 19;k 12;f 10262.7;dB -63.413;bw 0.918192;age 120
+S1_880Hz;frame 120;slot 20;k 12;f 10559.6;dB -31.8407;bw 0.134456;age 4
+S1_880Hz;frame 120;slot 21;k 13;f 11156.2;dB -56.2599;bw 0.876643;age 108
+S1_880Hz;frame 120;slot 22;k 13;f 11442.6;dB -37.4304;bw 0.380667;age 10
+S1_880Hz;frame 120;slot 23;k 14;f 12320.9;dB -34.9746;bw 0.326988;age 98
+S1_880Hz;frame 120;slot 24;k 15;f 13202;dB -240;bw 0.461307;age 34
+S1_880Hz;frame 120;slot 25;k 16;f 14082.3;dB -55.8815;bw 0.546736;age 15
+S1_880Hz;frame 120;slot 26;k 17;f 14960.8;dB -35.2183;bw 0.105014;age 107
+S1_880Hz;frame 120;slot 27;k 18;f 15843.4;dB -66.4836;bw 0.406991;age 120
+S1_880Hz;frame 120;slot 28;k 19;f 16720.8;dB -37.0112;bw 0.255973;age 96
+S1_880Hz;frame 120;slot 29;k 20;f 17603.7;dB -38.267;bw 0.238362;age 120
+S1_880Hz;frame 120;slot 30;k 25;f 18278.4;dB -61.6673;bw 0.682863;age 89
+S1_880Hz;frame 120;slot 31;k 21;f 18481.2;dB -37.59;bw 0.276473;age 15
+S1_880Hz;frame 120;slot 32;k 22;f 19362.6;dB -37.5988;bw 0.17537;age 9
+S1_880Hz;frame 120;slot 33;k 23;f 19803.6;dB -65.765;bw 0.675055;age 113
+S1_880Hz;frame 120;slot 34;k 22;f 20030.3;dB -62.1024;bw 0.655314;age 58
+S1_880Hz;frame 120;slot 35;k 23;f 20235.3;dB -58.2408;bw 0.47686;age 3
+S1_880Hz;frame 120;slot 36;k 23;f 20342.5;dB -54.1415;bw 0.387643;age 118
+S1_880Hz;frame 120;slot 37;k 24;f 20524.3;dB -68.9261;bw 0.855491;age 52
+S1_880Hz;frame 120;slot 38;k 25;f 20713.5;dB -67.4379;bw 0.704158;age 59
+S1_880Hz;frame 120;slot 39;k 24;f 20916.1;dB -59.2433;bw 0.626391;age 65
+S1_880Hz;frame 121;slot 0;k 1;f 879.057;dB -11.3069;bw 0.00171826;age 121
+S1_880Hz;frame 121;slot 1;k 2;f 1760.78;dB -240;bw 0.637265;age 121
+S1_880Hz;frame 121;slot 2;k 3;f 2638.37;dB -20.1298;bw 0.18677;age 121
+S1_880Hz;frame 121;slot 3;k 4;f 3521.22;dB -20.8523;bw 0.000804171;age 121
+S1_880Hz;frame 121;slot 4;k 15;f 3903.68;dB -23.4172;bw 0.317451;age 121
+S1_880Hz;frame 121;slot 5;k 24;f 4092.85;dB -240;bw 0.769639;age 109
+S1_880Hz;frame 121;slot 6;k 5;f 4398.66;dB -240;bw 0.448122;age 121
+S1_880Hz;frame 121;slot 7;k 12;f 4785.96;dB -52.7498;bw 0.745476;age 121
+S1_880Hz;frame 121;slot 8;k 11;f 4981.4;dB -27.6414;bw 0.535759;age 46
+S1_880Hz;frame 121;slot 9;k 6;f 5280.86;dB -240;bw 0.670996;age 121
+S1_880Hz;frame 121;slot 10;k 9;f 5674.92;dB -39.4189;bw 0.494203;age 50
+S1_880Hz;frame 121;slot 11;k 8;f 5859.67;dB -240;bw 0.802403;age 121
+S1_880Hz;frame 121;slot 12;k 7;f 6159.47;dB -32.9121;bw 0.292611;age 72
+S1_880Hz;frame 121;slot 13;k 8;f 6554.84;dB -240;bw 0.947366;age 49
+S1_880Hz;frame 121;slot 14;k 8;f 6742.73;dB -31.1172;bw 0.430481;age 81
+S1_880Hz;frame 121;slot 15;k 8;f 7039.2;dB -240;bw 0.611631;age 7
+S1_880Hz;frame 121;slot 16;k 9;f 7442.72;dB -240;bw 0.575762;age 121
+S1_880Hz;frame 121;slot 17;k 24;f 7622.91;dB -41.2984;bw 0.721926;age 72
+S1_880Hz;frame 121;slot 18;k 9;f 7920.44;dB -35.8437;bw 0.291525;age 115
+S1_880Hz;frame 121;slot 19;k 9;f 8321.73;dB -67.5218;bw 0.941635;age 8
+S1_880Hz;frame 121;slot 20;k 15;f 8501.91;dB -32.9311;bw 0.394092;age 36
+S1_880Hz;frame 121;slot 21;k 10;f 8798.37;dB -60.9656;bw 0.614308;age 50
+S1_880Hz;frame 121;slot 22;k 12;f 9208.13;dB -52.3139;bw 0.564252;age 59
+S1_880Hz;frame 121;slot 23;k 11;f 9385.36;dB -35.0487;bw 0.528879;age 121
+S1_880Hz;frame 121;slot 24;k 11;f 9681.27;dB -38.7507;bw 0.32352;age 30
+S1_880Hz;frame 121;slot 25;k 14;f 9893.64;dB -60.4451;bw 0.682485;age 51
+S1_880Hz;frame 121;slot 26;k 12;f 10087.7;dB -35.1854;bw 0.372407;age 121
+S1_880Hz;frame 121;slot 27;k 14;f 10262.6;dB -70.4388;bw 0.584863;age 56
+S1_880Hz;frame 121;slot 28;k 12;f 10558.8;dB -36.3946;bw 0.180102;age 5
+S1_880Hz;frame 121;slot 29;k 13;f 10974.7;dB -38.1507;bw 0.464452;age 11
+S1_880Hz;frame 121;slot 30;k 13;f 11149.5;dB -66.0517;bw 0.777989;age 109
+S1_880Hz;frame 121;slot 31;k 13;f 11441.6;dB -37.4202;bw 0.19459;age 121
+S1_880Hz;frame 121;slot 32;k 23;f 11664.2;dB -37.8585;bw 0.422387;age 72
+S1_880Hz;frame 121;slot 33;k 24;f 11855.1;dB -70.093;bw 0.771243;age 47
+S1_880Hz;frame 121;slot 34;k 14;f 12027.2;dB -66.9322;bw 0.758691;age 115
+S1_880Hz;frame 121;slot 35;k 14;f 12319.9;dB -57.075;bw 0.335098;age 99
+S1_880Hz;frame 121;slot 36;k 20;f 12742.2;dB -54.8995;bw 0.568041;age 59
+S1_880Hz;frame 121;slot 37;k 14;f 12927.6;dB -240;bw 0.898828;age 35
+S1_880Hz;frame 121;slot 38;k 15;f 13200.9;dB -57.5295;bw 0.494552;age 65
+S1_880Hz;frame 121;slot 39;k 14;f 13431;dB -59.5807;bw 0.737994;age 121
+S1_880Hz;offline;partial 1;880;true dBFS -11.0443;present 0.979695;dB err -0.262573;cents err -1.73355;bandwidth 0.00177268
+S1_880Hz;offline;partial 2;1760;true dBFS -17.0649;present 0.923858;dB err -0.114533;cents err 0.881607;bandwidth 0.00118766
+S1_880Hz;offline;partial 3;2640;true dBFS -20.5868;present 0.994924;dB err -0.265529;cents err -0.959266;bandwidth 0.00093217
+S1_880Hz;offline;partial 4;3520;true dBFS -23.0855;present 0.954315;dB err -0.338592;cents err 0.700497;bandwidth 0.0335392
+S1_880Hz;offline;partial 5;4400;true dBFS -25.0237;present 0.857868;dB err -0.737731;cents err -0.419449;bandwidth 0.204335
+S1_880Hz;offline;partial 6;5280;true dBFS -26.6074;present 0.786802;dB err -0.705205;cents err 0.385959;bandwidth 0.176351
+S1_880Hz;offline;partial 7;6160;true dBFS -27.9463;present 0.791878;dB err -1.27645;cents err -0.0650477;bandwidth 0.277973
+S1_880Hz;offline;partial 8;7040;true dBFS -29.1061;present 0.766497;dB err -2.33907;cents err -0.0970234;bandwidth 0.303369
+S1_880Hz;offline;partial 9;7920;true dBFS -30.1292;present 0.771574;dB err -2.87855;cents err 0.164468;bandwidth 0.327031
+S1_880Hz;offline;partial 10;8800;true dBFS -31.0443;present 0.756345;dB err -3.09043;cents err -0.268605;bandwidth 0.330663
+S1_880Hz;offline;partial 11;9680;true dBFS -31.8722;present 0.812183;dB err -4.05296;cents err 0.245722;bandwidth 0.350859
+S1_880Hz;offline;partial 12;10560;true dBFS -32.628;present 0.862944;dB err -3.76668;cents err -0.205901;bandwidth 0.351987
+S1_880Hz;offline;partial 13;11440;true dBFS -33.3232;present 0.908629;dB err -3.49432;cents err 0.262741;bandwidth 0.344272
+S1_880Hz;offline;partial 14;12320;true dBFS -33.9669;present 0.903553;dB err -3.58823;cents err -0.0631264;bandwidth 0.335098
+S1_880Hz;offline;partial 15;13200;true dBFS -34.5662;present 0.883249;dB err -4.16395;cents err 0.0681373;bandwidth 0.377042
+S1_880Hz;offline;partial 16;14080;true dBFS -35.1267;present 0.878173;dB err -3.83919;cents err 0.0922153;bandwidth 0.341118
+S1_880Hz;live low-latency;partial 1;880;true dBFS -11.0443;present 0.979695;dB err -0.262573;cents err -1.73355;bandwidth 0.00177268
+S1_880Hz;live low-latency;partial 2;1760;true dBFS -17.0649;present 0.923858;dB err -0.114533;cents err 0.881607;bandwidth 0.00118766
+S1_880Hz;live low-latency;partial 3;2640;true dBFS -20.5868;present 0.994924;dB err -0.265529;cents err -0.959266;bandwidth 0.00093217
+S1_880Hz;live low-latency;partial 4;3520;true dBFS -23.0855;present 0.954315;dB err -0.338592;cents err 0.700497;bandwidth 0.0335392
+S1_880Hz;live low-latency;partial 5;4400;true dBFS -25.0237;present 0.857868;dB err -0.737731;cents err -0.419449;bandwidth 0.204335
+S1_880Hz;live low-latency;partial 6;5280;true dBFS -26.6074;present 0.786802;dB err -0.705205;cents err 0.385959;bandwidth 0.176351
+S1_880Hz;live low-latency;partial 7;6160;true dBFS -27.9463;present 0.791878;dB err -1.27645;cents err -0.0650477;bandwidth 0.277973
+S1_880Hz;live low-latency;partial 8;7040;true dBFS -29.1061;present 0.766497;dB err -2.33907;cents err -0.0970234;bandwidth 0.303369
+S1_880Hz;live low-latency;partial 9;7920;true dBFS -30.1292;present 0.771574;dB err -2.87855;cents err 0.164468;bandwidth 0.327031
+S1_880Hz;live low-latency;partial 10;8800;true dBFS -31.0443;present 0.756345;dB err -3.09043;cents err -0.268605;bandwidth 0.330663
+S1_880Hz;live low-latency;partial 11;9680;true dBFS -31.8722;present 0.812183;dB err -4.05296;cents err 0.245722;bandwidth 0.350859
+S1_880Hz;live low-latency;partial 12;10560;true dBFS -32.628;present 0.862944;dB err -3.76668;cents err -0.205901;bandwidth 0.351987
+S1_880Hz;live low-latency;partial 13;11440;true dBFS -33.3232;present 0.908629;dB err -3.49432;cents err 0.262741;bandwidth 0.344272
+S1_880Hz;live low-latency;partial 14;12320;true dBFS -33.9669;present 0.903553;dB err -3.58823;cents err -0.0631264;bandwidth 0.335098
+S1_880Hz;live low-latency;partial 15;13200;true dBFS -34.5662;present 0.883249;dB err -4.16395;cents err 0.0681373;bandwidth 0.377042
+S1_880Hz;live low-latency;partial 16;14080;true dBFS -35.1267;present 0.878173;dB err -3.83919;cents err 0.0922153;bandwidth 0.341118
+S1_880Hz;live high-precision;partial 1;880;true dBFS -11.0443;present 1;dB err -0.263232;cents err -1.73307;bandwidth 0.0017496
+S1_880Hz;live high-precision;partial 2;1760;true dBFS -17.0649;present 1;dB err -0.113581;cents err 0.881607;bandwidth 0.000380264
+S1_880Hz;live high-precision;partial 3;2640;true dBFS -20.5868;present 0.964467;dB err -0.271214;cents err -0.959266;bandwidth 0.00129321
+S1_880Hz;live high-precision;partial 4;3520;true dBFS -23.0855;present 0.954315;dB err -0.336035;cents err 0.717781;bandwidth 0.0212085
+S1_880Hz;live high-precision;partial 5;4400;true dBFS -25.0237;present 0.781726;dB err -3.23022;cents err -0.413108;bandwidth 0.378555
+S1_880Hz;live high-precision;partial 6;5280;true dBFS -26.6074;present 0.873096;dB err -3.47959;cents err 0.393161;bandwidth 0.398139
+S1_880Hz;live high-precision;partial 7;6160;true dBFS -27.9463;present 0.71066;dB err -3.48894;cents err -0.0783594;bandwidth 0.389775
+S1_880Hz;live high-precision;partial 8;7040;true dBFS -29.1061;present 0.720812;dB err -4.52828;cents err -0.0900587;bandwidth 0.381307
+S1_880Hz;live high-precision;partial 9;7920;true dBFS -30.1292;present 0.730964;dB err -4.42845;cents err 0.164682;bandwidth 0.379837
+S1_880Hz;live high-precision;partial 10;8800;true dBFS -31.0443;present 0.822335;dB err -4.57441;cents err -0.258613;bandwidth 0.385261
+S1_880Hz;live high-precision;partial 11;9680;true dBFS -31.8722;present 0.84264;dB err -4.79401;cents err 0.238387;bandwidth 0.36086
+S1_880Hz;live high-precision;partial 12;10560;true dBFS -32.628;present 0.80203;dB err -5.2378;cents err -0.213747;bandwidth 0.386672
+S1_880Hz;live high-precision;partial 13;11440;true dBFS -33.3232;present 0.852792;dB err -4.88795;cents err 0.281212;bandwidth 0.384222
+S1_880Hz;live high-precision;partial 14;12320;true dBFS -33.9669;present 0.837563;dB err -4.40862;cents err -0.0819275;bandwidth 0.377048
+S1_880Hz;live high-precision;partial 15;13200;true dBFS -34.5662;present 0.84264;dB err -5.97237;cents err 0.137425;bandwidth 0.430177
+S1_880Hz;live high-precision;partial 16;14080;true dBFS -35.1267;present 0.766497;dB err -5.54277;cents err 0.119231;bandwidth 0.405584
+S1_1760Hz;frame 120;slot 0;k 12;f 384.238;dB -240;bw 0.735848;age 76
+S1_1760Hz;frame 120;slot 1;k 11;f 887.77;dB -240;bw 0.728578;age 54
+S1_1760Hz;frame 120;slot 2;k 12;f 1156.55;dB -240;bw 0.838115;age 63
+S1_1760Hz;frame 120;slot 3;k 12;f 1407.8;dB -32.2727;bw 0.735662;age 120
+S1_1760Hz;frame 120;slot 4;k 1;f 1760.82;dB -12.2962;bw 0.273097;age 120
+S1_1760Hz;frame 120;slot 5;k 12;f 2158.03;dB -240;bw 0.953897;age 107
+S1_1760Hz;frame 120;slot 6;k 11;f 2372.08;dB -240;bw 0.658489;age 41
+S1_1760Hz;frame 120;slot 7;k 12;f 2659.05;dB -240;bw 0.568962;age 32
+S1_1760Hz;frame 120;slot 8;k 12;f 2920.49;dB -240;bw 0.757247;age 114
+S1_1760Hz;frame 120;slot 9;k 2;f 3521.32;dB -240;bw 0.375144;age 120
+S1_1760Hz;frame 120;slot 10;k 12;f 4430;dB -50.6377;bw 0.702325;age 33
+S1_1760Hz;frame 120;slot 11;k 6;f 4686.14;dB -18.4816;bw 0.504765;age 88
+S1_1760Hz;frame 120;slot 12;k 3;f 5281.08;dB -240;bw 0.464953;age 2
+S1_1760Hz;frame 120;slot 13;k 12;f 5912.16;dB -58.3793;bw 0.604475;age 70
+S1_1760Hz;frame 120;slot 14;k 4;f 7039.58;dB -52.7286;bw 0.542033;age 82
+S1_1760Hz;frame 120;slot 15;k 10;f 7717.06;dB -65.0932;bw 0.537721;age 120
+S1_1760Hz;frame 120;slot 16;k 4;f 7974.84;dB -58.4674;bw 0.750126;age 120
+S1_1760Hz;frame 120;slot 17;k 5;f 8798.88;dB -70.571;bw 0.436907;age 120
+S1_1760Hz;frame 120;slot 18;k 11;f 9505.17;dB -66.7511;bw 0.525756;age 58
+S1_1760Hz;frame 120;slot 19;k 6;f 10559.4;dB -240;bw 0.409639;age 24
+S1_1760Hz;frame 120;slot 20;k 12;f 11038.1;dB -240;bw 0.631738;age 51
+S1_1760Hz;frame 120;slot 21;k 12;f 11278.1;dB -240;bw 0.672914;age 27
+S1_1760Hz;frame 120;slot 22;k 7;f 12320.5;dB -28.5841;bw 0.181234;age 120
+S1_1760Hz;frame 120;slot 23;k 12;f 13560.9;dB -240;bw 0.783493;age 89
+S1_1760Hz;frame 120;slot 24;k 8;f 14081.8;dB -240;bw 0.449959;age 120
+S1_1760Hz;frame 120;slot 25;k 6;f 15329.6;dB -60.2655;bw 0.621109;age 68
+S1_1760Hz;frame 120;slot 26;k 9;f 15842.8;dB -53.2775;bw 0.445743;age 120
+S1_1760Hz;frame 120;slot 27;k 12;f 16330.1;dB -240;bw 0.558798;age 100
+S1_1760Hz;frame 120;slot 28;k 10;f 17603.1;dB -32.4508;bw 0.429154;age 45
+S1_1760Hz;frame 120;slot 29;k 12;f 17838.7;dB -48.1975;bw 0.552994;age 8
+S1_1760Hz;frame 120;slot 30;k 12;f 18094.2;dB -58.4173;bw 0.68753;age 39
+S1_1760Hz;frame 120;slot 31;k 12;f 18379.8;dB -45.3715;bw 0.461187;age 7
+S1_1760Hz;frame 120;slot 32;k 11;f 19362;dB -240;bw 0.583338;age 40
+S1_1760Hz;frame 120;slot 33;k 12;f 19859.7;dB -31.4861;bw 0.474768;age 38
+S1_1760Hz;frame 120;slot 34;k 12;f 20415.3;dB -240;bw 0.836901;age 13
+S1_1760Hz;frame 120;slot 35;k 12;f 20701.9;dB -240;bw 0.44935;age 2
+S1_1760Hz;frame 120;slot 36;k 12;f 21107.7;dB -240;bw 0.737163;age 1
+S1_1760Hz;frame 120;slot 37;k 12;f 21227;dB -32.9272;bw 0.396304;age 120
+S1_1760Hz;frame 120;slot 38;k 11;f 21627.1;dB -240;bw 0.862811;age 120
+S1_1760Hz;frame 120;slot 39;k 12;f 21916.5;dB -56.5515;bw 0.565431;age 95
+S1_1760Hz;frame 121;slot 0;k 12;f 379.341;dB -240;bw 0.812275;age 77
+S1_1760Hz;frame 121;slot 1;k 12;f 1152.71;dB -240;bw 0.736259;age 64
+S1_1760Hz;frame 121;slot 2;k 12;f 1404.23;dB -240;bw 0.886679;age 121
+S1_1760Hz;frame 121;slot 3;k 1;f 1760.8;dB -37.2954;bw 0.515096;age 121
+S1_1760Hz;frame 121;slot 4;k 12;f 2142.92;dB -11.6141;bw 0.490763;age 108
+S1_1760Hz;frame 121;slot 5;k 11;f 2376.61;dB -240;bw 0.835821;age 42
+S1_1760Hz;frame 121;slot 6;k 12;f 2659.2;dB -240;bw 0.632638;age 33
+S1_1760Hz;frame 121;slot 7;k 12;f 2916.69;dB -240;bw 0.650378;age 115
+S1_1760Hz;frame 121;slot 8;k 12;f 3182.08;dB -240;bw 0.830067;age 27
+S1_1760Hz;frame 121;slot 9;k 2;f 3521.26;dB -19.8543;bw 0.262919;age 121
+S1_1760Hz;frame 121;slot 10;k 12;f 4428.7;dB -55.5924;bw 0.672827;age 34
+S1_1760Hz;frame 121;slot 11;k 6;f 4681.63;dB -31.3047;bw 0.620682;age 89
+S1_1760Hz;frame 121;slot 12;k 3;f 4955.26;dB -240;bw 0.625451;age 121
+S1_1760Hz;frame 121;slot 13;k 3;f 5280.96;dB -63.0838;bw 0.423825;age 3
+S1_1760Hz;frame 121;slot 14;k 6;f 5499.98;dB -57.6093;bw 0.679411;age 45
+S1_1760Hz;frame 121;slot 15;k 12;f 5925.13;dB -69.5323;bw 0.529242;age 71
+S1_1760Hz;frame 121;slot 16;k 3;f 6199.05;dB -63.3188;bw 0.724429;age 107
+S1_1760Hz;frame 121;slot 17;k 4;f 7039.38;dB -28.2818;bw 0.306761;age 83
+S1_1760Hz;frame 121;slot 18;k 10;f 7971.79;dB -70.9471;bw 0.593421;age 121
+S1_1760Hz;frame 121;slot 19;k 4;f 8216.4;dB -240;bw 0.564104;age 121
+S1_1760Hz;frame 121;slot 20;k 5;f 8798.6;dB -240;bw 0.443115;age 121
+S1_1760Hz;frame 121;slot 21;k 11;f 9505.62;dB -240;bw 0.658874;age 59
+S1_1760Hz;frame 121;slot 22;k 6;f 10559;dB -27.909;bw 0.127893;age 25
+S1_1760Hz;frame 121;slot 23;k 12;f 11040;dB -240;bw 0.829371;age 52
+S1_1760Hz;frame 121;slot 24;k 12;f 11537.2;dB -240;bw 0.576831;age 28
+S1_1760Hz;frame 121;slot 25;k 7;f 12320.1;dB -64.2524;bw 0.435956;age 121
+S1_1760Hz;frame 121;slot 26;k 12;f 13549.9;dB -58.1368;bw 0.593423;age 90
+S1_1760Hz;frame 121;slot 27;k 8;f 14081.4;dB -32.4896;bw 0.392404;age 121
+S1_1760Hz;frame 121;slot 28;k 6;f 15325;dB -44.7578;bw 0.578207;age 69
+S1_1760Hz;frame 121;slot 29;k 9;f 15842.5;dB -32.6532;bw 0.388297;age 121
+S1_1760Hz;frame 121;slot 30;k 12;f 16338.4;dB -63.0889;bw 0.740227;age 101
+S1_1760Hz;frame 121;slot 31;k 12;f 17104;dB -50.3416;bw 0.58757;age 9
+S1_1760Hz;frame 121;slot 32;k 10;f 17603;dB -240;bw 0.409468;age 46
+S1_1760Hz;frame 121;slot 33;k 12;f 18102.4;dB -42.4394;bw 0.594759;age 40
+S1_1760Hz;frame 121;slot 34;k 12;f 18641.9;dB -240;bw 0.830502;age 8
+S1_1760Hz;frame 121;slot 35;k 11;f 19362.2;dB -32.1867;bw 0.315721;age 41
+S1_1760Hz;frame 121;slot 36;k 12;f 19867.8;dB -240;bw 0.782774;age 39
+S1_1760Hz;frame 121;slot 37;k 12;f 20152.3;dB -43.2313;bw 0.500195;age 14
+S1_1760Hz;frame 121;slot 38;k 12;f 20410.8;dB -240;bw 0.841825;age 3
+S1_1760Hz;frame 121;slot 39;k 12;f 20694.9;dB -240;bw 0.670015;age 2
+S1_1760Hz;offline;partial 1;1760;true dBFS -10.7272;present 0.989848;dB err -0.804996;cents err 0.868646;bandwidth 0.39682
+S1_1760Hz;offline;partial 2;3520;true dBFS -16.7478;present 0.730964;dB err -3.09565;cents err 0.717901;bandwidth 0.300892
+S1_1760Hz;offline;partial 3;5280;true dBFS -20.2696;present 0.664975;dB err -8.01406;cents err 0.359708;bandwidth 0.422611
+S1_1760Hz;offline;partial 4;7040;true dBFS -22.7684;present 0.639594;dB err -5.25274;cents err -0.112874;bandwidth 0.387694
+S1_1760Hz;offline;partial 5;8800;true dBFS -24.7066;present 0.761421;dB err -6.59325;cents err -0.258421;bandwidth 0.425511
+S1_1760Hz;offline;partial 6;10560;true dBFS -26.2902;present 0.77665;dB err -4.98914;cents err -0.175639;bandwidth 0.404082
+S1_1760Hz;offline;partial 7;12320;true dBFS -27.6292;present 0.812183;dB err -3.8462;cents err -0.0425414;bandwidth 0.366052
+S1_1760Hz;offline;partial 8;14080;true dBFS -28.789;present 0.796954;dB err -3.63724;cents err 0.06592;bandwidth 0.364549
+S1_1760Hz;offline;partial 9;15840;true dBFS -29.8121;present 0.827411;dB err -4.21869;cents err 0.108011;bandwidth 0.427093
+S1_1760Hz;offline;partial 10;17600;true dBFS -30.7272;present 0.705584;dB err -4.14357;cents err 0.202675;bandwidth 0.438544
+S1_1760Hz;offline;partial 11;19360;true dBFS -31.5551;present 0.609137;dB err -23.3669;cents err 0.0560633;bandwidth 0.451037
+S1_1760Hz;live low-latency;partial 1;1760;true dBFS -10.7272;present 0.989848;dB err -0.804996;cents err 0.868646;bandwidth 0.39682
+S1_1760Hz;live low-latency;partial 2;3520;true dBFS -16.7478;present 0.730964;dB err -3.09565;cents err 0.717901;bandwidth 0.300892
+S1_1760Hz;live low-latency;partial 3;5280;true dBFS -20.2696;present 0.664975;dB err -8.01406;cents err 0.359708;bandwidth 0.422611
+S1_1760Hz;live low-latency;partial 4;7040;true dBFS -22.7684;present 0.639594;dB err -5.25274;cents err -0.112874;bandwidth 0.387694
+S1_1760Hz;live low-latency;partial 5;8800;true dBFS -24.7066;present 0.761421;dB err -6.59325;cents err -0.258421;bandwidth 0.425511
+S1_1760Hz;live low-latency;partial 6;10560;true dBFS -26.2902;present 0.77665;dB err -4.98914;cents err -0.175639;bandwidth 0.404082
+S1_1760Hz;live low-latency;partial 7;12320;true dBFS -27.6292;present 0.812183;dB err -3.8462;cents err -0.0425414;bandwidth 0.366052
+S1_1760Hz;live low-latency;partial 8;14080;true dBFS -28.789;present 0.796954;dB err -3.63724;cents err 0.06592;bandwidth 0.364549
+S1_1760Hz;live low-latency;partial 9;15840;true dBFS -29.8121;present 0.827411;dB err -4.21869;cents err 0.108011;bandwidth 0.427093
+S1_1760Hz;live low-latency;partial 10;17600;true dBFS -30.7272;present 0.705584;dB err -4.14357;cents err 0.202675;bandwidth 0.438544
+S1_1760Hz;live low-latency;partial 11;19360;true dBFS -31.5551;present 0.609137;dB err -23.3669;cents err 0.0560633;bandwidth 0.451037
+S1_1760Hz;live high-precision;partial 1;1760;true dBFS -10.7272;present 0.989848;dB err -1.54375;cents err 0.914011;bandwidth 0.425789
+S1_1760Hz;live high-precision;partial 2;3520;true dBFS -16.7478;present 0.664975;dB err -21.5569;cents err 0.643843;bandwidth 0.455988
+S1_1760Hz;live high-precision;partial 3;5280;true dBFS -20.2696;present 0.532995;dB err -34.8456;cents err 0.409328;bandwidth 0.535394
+S1_1760Hz;live high-precision;partial 4;7040;true dBFS -22.7684;present 0.472081;dB err nan;cents err nan;bandwidth 0.608902
+S1_1760Hz;live high-precision;partial 5;8800;true dBFS -24.7066;present 0.593909;dB err -35.0511;cents err -0.250351;bandwidth 0.604761
+S1_1760Hz;live high-precision;partial 6;10560;true dBFS -26.2902;present 0.568528;dB err -33.8654;cents err -0.115916;bandwidth 0.617431
+S1_1760Hz;live high-precision;partial 7;12320;true dBFS -27.6292;present 0.588832;dB err -33.2592;cents err -0.027446;bandwidth 0.621558
+S1_1760Hz;live high-precision;partial 8;14080;true dBFS -28.789;present 0.604061;dB err -34.3338;cents err 0.0698823;bandwidth 0.601428
+S1_1760Hz;live high-precision;partial 9;15840;true dBFS -29.8121;present 0.477157;dB err nan;cents err nan;bandwidth 0.617268
+S1_1760Hz;live high-precision;partial 10;17600;true dBFS -30.7272;present 0.472081;dB err nan;cents err nan;bandwidth 0.649724
+S1_1760Hz;live high-precision;partial 11;19360;true dBFS -31.5551;present 0.441624;dB err nan;cents err nan;bandwidth 0.694011
+S1_3520Hz;offline;partial 1;3520;true dBFS -10.0094;present 1;dB err -0.172441;cents err 0.704818;bandwidth 0.000723365
+S1_3520Hz;offline;partial 2;7040;true dBFS -16.03;present 1;dB err -0.453739;cents err -0.117918;bandwidth 0.00209418
+S1_3520Hz;offline;partial 3;10560;true dBFS -19.5518;present 1;dB err -0.416085;cents err -0.20462;bandwidth 0.00060689
+S1_3520Hz;offline;partial 4;14080;true dBFS -22.0506;present 1;dB err -0.410083;cents err 0.0548735;bandwidth 0.00058154
+S1_3520Hz;offline;partial 5;17600;true dBFS -23.9888;present 1;dB err -0.41395;cents err 0.141779;bandwidth 0.00147605
+S1_3520Hz;live low-latency;partial 1;3520;true dBFS -10.0094;present 1;dB err -0.172441;cents err 0.704818;bandwidth 0.000723365
+S1_3520Hz;live low-latency;partial 2;7040;true dBFS -16.03;present 1;dB err -0.453739;cents err -0.117918;bandwidth 0.00209418
+S1_3520Hz;live low-latency;partial 3;10560;true dBFS -19.5518;present 1;dB err -0.416085;cents err -0.20462;bandwidth 0.00060689
+S1_3520Hz;live low-latency;partial 4;14080;true dBFS -22.0506;present 1;dB err -0.410083;cents err 0.0548735;bandwidth 0.00058154
+S1_3520Hz;live low-latency;partial 5;17600;true dBFS -23.9888;present 1;dB err -0.41395;cents err 0.141779;bandwidth 0.00147605
+S1_3520Hz;live high-precision;partial 1;3520;true dBFS -10.0094;present 1;dB err -2.22494;cents err 0.705178;bandwidth 0.444692
+S1_3520Hz;live high-precision;partial 2;7040;true dBFS -16.03;present 0.974619;dB err -14.7629;cents err -0.118038;bandwidth 0.554549
+S1_3520Hz;live high-precision;partial 3;10560;true dBFS -19.5518;present 0.913706;dB err -35.3387;cents err -0.20462;bandwidth 0.660311
+S1_3520Hz;live high-precision;partial 4;14080;true dBFS -22.0506;present 0.847716;dB err -27.9574;cents err 0.0548735;bandwidth 0.650627
+S1_3520Hz;live high-precision;partial 5;17600;true dBFS -23.9888;present 0.969543;dB err -34.1352;cents err 0.141779;bandwidth 0.651611
+S2_vowel;offline;partial 1;146.83;true dBFS -25.9968;present 1;dB err -2.92565;cents err 3.97458;bandwidth 0.00121004
+S2_vowel;offline;partial 2;293.66;true dBFS -27.1391;present 1;dB err -5.14642;cents err 6.86677;bandwidth 0.503434
+S2_vowel;offline;partial 3;440.49;true dBFS -26.0824;present 1;dB err -6.49786;cents err -5.57165;bandwidth 0.595383
+S2_vowel;offline;partial 4;587.32;true dBFS -21.9031;present 0.989848;dB err -4.43027;cents err 13.6443;bandwidth 0.486326
+S2_vowel;offline;partial 5;734.15;true dBFS -16.5598;present 1;dB err -2.28986;cents err -0.899882;bandwidth 0.221726
+S2_vowel;offline;partial 6;880.98;true dBFS -25.346;present 0.994924;dB err -17.4307;cents err 9.87902;bandwidth 0.624187
+S2_vowel;offline;partial 7;1027.81;true dBFS -26.5172;present 0.994924;dB err -9.15361;cents err 3.64201;bandwidth 0.529149
+S2_vowel;offline;partial 8;1174.64;true dBFS -20.9396;present 1;dB err -14.7489;cents err -2.10137;bandwidth 0.387617
+S2_vowel;offline;partial 9;1321.47;true dBFS -27.4156;present 0.989848;dB err -8.80139;cents err 3.36688;bandwidth 0.553377
+S2_vowel;offline;partial 10;1468.3;true dBFS -32.1777;present 0.989848;dB err -17.6314;cents err -0.172523;bandwidth 0.611847
+S2_vowel;offline;partial 11;1615.13;true dBFS -34.7302;present 1;dB err -15.3454;cents err -1.11241;bandwidth 0.549299
+S2_vowel;offline;partial 12;1761.96;true dBFS -36.3509;present 1;dB err -13.0686;cents err 0.489854;bandwidth 0.509424
+S2_vowel;offline;partial 13;1908.79;true dBFS -37.3799;present 1;dB err -10.8108;cents err -1.71203;bandwidth 0.464926
+S2_vowel;offline;partial 14;2055.62;true dBFS -37.8921;present 1;dB err -7.15213;cents err 1.4727;bandwidth 0.451272
+S2_vowel;offline;partial 15;2202.45;true dBFS -37.7846;present 1;dB err -4.91176;cents err -0.934492;bandwidth 0.458526
+S2_vowel;offline;partial 16;2349.28;true dBFS -36.6343;present 1;dB err -3.94826;cents err 1.10127;bandwidth 0.467134
+S2_vowel;live low-latency;partial 1;146.83;true dBFS -25.9968;present 1;dB err -2.95676;cents err -13.3492;bandwidth 0.116565
+S2_vowel;live low-latency;partial 2;293.66;true dBFS -27.1391;present 1;dB err -5.14642;cents err 6.86677;bandwidth 0.503434
+S2_vowel;live low-latency;partial 3;440.49;true dBFS -26.0824;present 1;dB err -6.49786;cents err -5.57165;bandwidth 0.595383
+S2_vowel;live low-latency;partial 4;587.32;true dBFS -21.9031;present 1;dB err -4.43264;cents err 13.4251;bandwidth 0.490766
+S2_vowel;live low-latency;partial 5;734.15;true dBFS -16.5598;present 1;dB err -2.29033;cents err -0.899882;bandwidth 0.222041
+S2_vowel;live low-latency;partial 6;880.98;true dBFS -25.346;present 1;dB err -17.1717;cents err 9.87902;bandwidth 0.641501
+S2_vowel;live low-latency;partial 7;1027.81;true dBFS -26.5172;present 1;dB err -9.16141;cents err 3.64201;bandwidth 0.529385
+S2_vowel;live low-latency;partial 8;1174.64;true dBFS -20.9396;present 1;dB err -14.7547;cents err -2.10137;bandwidth 0.385057
+S2_vowel;live low-latency;partial 9;1321.47;true dBFS -27.4156;present 1;dB err -8.80374;cents err 3.19386;bandwidth 0.552508
+S2_vowel;live low-latency;partial 10;1468.3;true dBFS -32.1777;present 1;dB err -17.535;cents err -0.172523;bandwidth 0.622027
+S2_vowel;live low-latency;partial 11;1615.13;true dBFS -34.7302;present 1;dB err -15.36;cents err -1.32597;bandwidth 0.550002
+S2_vowel;live low-latency;partial 12;1761.96;true dBFS -36.3509;present 1;dB err -13.0686;cents err 0.489854;bandwidth 0.509664
+S2_vowel;live low-latency;partial 13;1908.79;true dBFS -37.3799;present 1;dB err -10.8104;cents err -1.71203;bandwidth 0.464582
+S2_vowel;live low-latency;partial 14;2055.62;true dBFS -37.8921;present 1;dB err -7.15213;cents err 1.4727;bandwidth 0.451531
+S2_vowel;live low-latency;partial 15;2202.45;true dBFS -37.7846;present 1;dB err -4.91114;cents err -0.934492;bandwidth 0.458905
+S2_vowel;live low-latency;partial 16;2349.28;true dBFS -36.6343;present 1;dB err -3.94354;cents err 1.10127;bandwidth 0.467809
+S2_vowel;live high-precision;partial 1;146.83;true dBFS -25.9968;present 1;dB err -2.95676;cents err -13.3492;bandwidth 0.116565
+S2_vowel;live high-precision;partial 2;293.66;true dBFS -27.1391;present 1;dB err -5.14642;cents err 6.86677;bandwidth 0.503434
+S2_vowel;live high-precision;partial 3;440.49;true dBFS -26.0824;present 1;dB err -6.49786;cents err -5.57165;bandwidth 0.595383
+S2_vowel;live high-precision;partial 4;587.32;true dBFS -21.9031;present 1;dB err -4.43264;cents err 13.4251;bandwidth 0.490766
+S2_vowel;live high-precision;partial 5;734.15;true dBFS -16.5598;present 1;dB err -2.29147;cents err -0.899882;bandwidth 0.135052
+S2_vowel;live high-precision;partial 6;880.98;true dBFS -25.346;present 1;dB err -17.1717;cents err 9.87902;bandwidth 0.621099
+S2_vowel;live high-precision;partial 7;1027.81;true dBFS -26.5172;present 0;dB err nan;cents err nan;bandwidth nan
+S2_vowel;live high-precision;partial 8;1174.64;true dBFS -20.9396;present 1;dB err -4.94297;cents err -2.10137;bandwidth 0.329294
+S2_vowel;live high-precision;partial 9;1321.47;true dBFS -27.4156;present 1;dB err -8.79552;cents err 3.19386;bandwidth 0.54433
+S2_vowel;live high-precision;partial 10;1468.3;true dBFS -32.1777;present 1;dB err -17.3259;cents err -0.172523;bandwidth 0.637765
+S2_vowel;live high-precision;partial 11;1615.13;true dBFS -34.7302;present 0;dB err nan;cents err nan;bandwidth nan
+S2_vowel;live high-precision;partial 12;1761.96;true dBFS -36.3509;present 1;dB err -12.139;cents err 0.489854;bandwidth 0.51352
+S2_vowel;live high-precision;partial 13;1908.79;true dBFS -37.3799;present 1;dB err -11.0773;cents err -1.71203;bandwidth 0.453362
+S2_vowel;live high-precision;partial 14;2055.62;true dBFS -37.8921;present 1;dB err -7.24958;cents err 1.4727;bandwidth 0.448887
+S2_vowel;live high-precision;partial 15;2202.45;true dBFS -37.7846;present 1;dB err -4.92983;cents err -0.934492;bandwidth 0.446999
+S2_vowel;live high-precision;partial 16;2349.28;true dBFS -36.6343;present 1;dB err -3.94405;cents err 1.10127;bandwidth 0.454046
+S3_B1e-4;offline;partial 1;110.005;true dBFS -12.9179;present 1;dB err 2.32856;cents err -5.02881;bandwidth 0.000615637
+S3_B1e-4;offline;partial 2;220.044;true dBFS -18.9385;present 0.683673;dB err -22.0047;cents err 4.81404;bandwidth 0.394032
+S3_B1e-4;offline;partial 3;330.148;true dBFS -22.4603;present 0.755102;dB err -4.04928;cents err 25.9547;bandwidth 0.382256
+S3_B1e-4;offline;partial 4;440.352;true dBFS -24.9591;present 0.816327;dB err -2.59367;cents err -16.0771;bandwidth 0.344924
+S3_B1e-4;offline;partial 5;550.687;true dBFS -26.8973;present 0.877551;dB err -1.45309;cents err 12.2025;bandwidth 0.355763
+S3_B1e-4;offline;partial 6;661.187;true dBFS -28.4809;present 0.897959;dB err -1.53549;cents err -16.3592;bandwidth 0.346433
+S3_B1e-4;offline;partial 7;771.884;true dBFS -29.8198;present 0.714286;dB err -0.49544;cents err 0.69834;bandwidth 0.343321
+S3_B1e-4;offline;partial 8;882.812;true dBFS -30.9797;present 0.755102;dB err -1.13211;cents err 16.9267;bandwidth 0.338545
+S3_B1e-4;offline;partial 9;994.001;true dBFS -32.0027;present 0.908163;dB err -0.403206;cents err 1.84836;bandwidth 0.342696
+S3_B1e-4;offline;partial 10;1105.49;true dBFS -32.9179;present 0.836735;dB err 0.0316104;cents err 19.2715;bandwidth 0.338547
+S3_B1e-4;offline;partial 11;1217.3;true dBFS -33.7457;present 0.785714;dB err 0.160854;cents err -7.06743;bandwidth 0.324085
+S3_B1e-4;offline;partial 12;1329.47;true dBFS -34.5015;present 0.72449;dB err -0.043004;cents err 6.54257;bandwidth 0.335035
+S3_B1e-4;offline;partial 13;1442.03;true dBFS -35.1967;present 0.5;dB err -0.458299;cents err -2.54077;bandwidth 0.32493
+S3_B1e-4;offline;partial 14;1555.02;true dBFS -35.8404;present 0.755102;dB err -0.369942;cents err -1.31165;bandwidth 0.330065
+S3_B1e-4;offline;partial 15;1668.46;true dBFS -36.4397;present 0.591837;dB err -0.0596584;cents err 6.7838;bandwidth 0.328784
+S3_B1e-4;offline;partial 16;1782.39;true dBFS -37.0003;present 0.632653;dB err -0.0198188;cents err -6.22994;bandwidth 0.32733
+S3_B1e-4;live low-latency;partial 1;110.005;true dBFS -12.9179;present 0.867347;dB err -0.507;cents err 77.722;bandwidth 0.287751
+S3_B1e-4;live low-latency;partial 2;220.044;true dBFS -18.9385;present 0.193878;dB err nan;cents err nan;bandwidth 0.561661
+S3_B1e-4;live low-latency;partial 3;330.148;true dBFS -22.4603;present 0.795918;dB err -8.46427;cents err 30.5277;bandwidth 0.595815
+S3_B1e-4;live low-latency;partial 4;440.352;true dBFS -24.9591;present 0.326531;dB err nan;cents err nan;bandwidth 0.657367
+S3_B1e-4;live low-latency;partial 5;550.687;true dBFS -26.8973;present 0.642857;dB err -4.64197;cents err 12.2025;bandwidth 0.521721
+S3_B1e-4;live low-latency;partial 6;661.187;true dBFS -28.4809;present 0.632653;dB err -7.58636;cents err -15.3233;bandwidth 0.536554
+S3_B1e-4;live low-latency;partial 7;771.884;true dBFS -29.8198;present 0.561224;dB err -2.96679;cents err 0.671656;bandwidth 0.523123
+S3_B1e-4;live low-latency;partial 8;882.812;true dBFS -30.9797;present 0.55102;dB err -3.62659;cents err 7.0684;bandwidth 0.526102
+S3_B1e-4;live low-latency;partial 9;994.001;true dBFS -32.0027;present 0.693878;dB err -0.423981;cents err -1.07636;bandwidth 0.57589
+S3_B1e-4;live low-latency;partial 10;1105.49;true dBFS -32.9179;present 0.602041;dB err -1.17344;cents err 12.1095;bandwidth 0.53753
+S3_B1e-4;live low-latency;partial 11;1217.3;true dBFS -33.7457;present 0.642857;dB err -1.13737;cents err -3.73576;bandwidth 0.576496
+S3_B1e-4;live low-latency;partial 12;1329.47;true dBFS -34.5015;present 0.622449;dB err -0.927009;cents err 7.90172;bandwidth 0.553729
+S3_B1e-4;live low-latency;partial 13;1442.03;true dBFS -35.1967;present 0.367347;dB err nan;cents err nan;bandwidth 0.523449
+S3_B1e-4;live low-latency;partial 14;1555.02;true dBFS -35.8404;present 0.632653;dB err -2.23429;cents err -1.42509;bandwidth 0.515437
+S3_B1e-4;live low-latency;partial 15;1668.46;true dBFS -36.4397;present 0.510204;dB err -3.95156;cents err 4.25721;bandwidth 0.528019
+S3_B1e-4;live low-latency;partial 16;1782.39;true dBFS -37.0003;present 0.397959;dB err nan;cents err nan;bandwidth 0.46444
+S3_B1e-4;live high-precision;partial 1;110.005;true dBFS -12.9179;present 0.867347;dB err -0.601623;cents err 32.0668;bandwidth 0.272981
+S3_B1e-4;live high-precision;partial 2;220.044;true dBFS -18.9385;present 0.193878;dB err nan;cents err nan;bandwidth 0.578533
+S3_B1e-4;live high-precision;partial 3;330.148;true dBFS -22.4603;present 0.744898;dB err -5.57841;cents err 30.5277;bandwidth 0.629488
+S3_B1e-4;live high-precision;partial 4;440.352;true dBFS -24.9591;present 0.653061;dB err -7.66867;cents err -11.456;bandwidth 0.546134
+S3_B1e-4;live high-precision;partial 5;550.687;true dBFS -26.8973;present 0.663265;dB err -6.31356;cents err 12.2025;bandwidth 0.551194
+S3_B1e-4;live high-precision;partial 6;661.187;true dBFS -28.4809;present 0.561224;dB err -7.88039;cents err -15.3233;bandwidth 0.528684
+S3_B1e-4;live high-precision;partial 7;771.884;true dBFS -29.8198;present 0.612245;dB err -3.25531;cents err 5.4456;bandwidth 0.543108
+S3_B1e-4;live high-precision;partial 8;882.812;true dBFS -30.9797;present 0.581633;dB err -3.66908;cents err 4.26135;bandwidth 0.515249
+S3_B1e-4;live high-precision;partial 9;994.001;true dBFS -32.0027;present 0.683673;dB err -1.28927;cents err 1.84836;bandwidth 0.563671
+S3_B1e-4;live high-precision;partial 10;1105.49;true dBFS -32.9179;present 0.581633;dB err -1.63641;cents err 14.6844;bandwidth 0.534835
+S3_B1e-4;live high-precision;partial 11;1217.3;true dBFS -33.7457;present 0.571429;dB err -1.61713;cents err -8.9893;bandwidth 0.566096
+S3_B1e-4;live high-precision;partial 12;1329.47;true dBFS -34.5015;present 0.581633;dB err -1.61803;cents err 7.06302;bandwidth 0.554558
+S3_B1e-4;live high-precision;partial 13;1442.03;true dBFS -35.1967;present 0.336735;dB err nan;cents err nan;bandwidth 0.527405
+S3_B1e-4;live high-precision;partial 14;1555.02;true dBFS -35.8404;present 0.612245;dB err -3.09676;cents err 1.70682;bandwidth 0.503345
+S3_B1e-4;live high-precision;partial 15;1668.46;true dBFS -36.4397;present 0.316327;dB err nan;cents err nan;bandwidth 0.516349
+S3_B1e-4;live high-precision;partial 16;1782.39;true dBFS -37.0003;present 0.367347;dB err nan;cents err nan;bandwidth 0.573798
+S3_B1e-3;offline;partial 1;110.055;true dBFS -12.5328;present 1;dB err 2.29222;cents err -5.20786;bandwidth 0.00063516
+S3_B1e-3;offline;partial 2;220.44;true dBFS -18.5534;present 0.408163;dB err nan;cents err nan;bandwidth 0.398543
+S3_B1e-3;offline;partial 3;331.482;true dBFS -22.0752;present 0.755102;dB err -3.35406;cents err 39.8464;bandwidth 0.405598
+S3_B1e-3;offline;partial 4;443.506;true dBFS -24.574;present 0.510204;dB err -9.46213;cents err -16.6517;bandwidth 0.354471
+S3_B1e-3;offline;partial 5;556.833;true dBFS -26.5122;present 0.826531;dB err -1.9292;cents err 4.02859;bandwidth 0.360915
+S3_B1e-3;offline;partial 6;671.775;true dBFS -28.0958;present 0.826531;dB err -1.02519;cents err 25.6219;bandwidth 0.350287
+S3_B1e-3;offline;partial 7;788.639;true dBFS -29.4347;present 0.744898;dB err 0.108739;cents err -11.8329;bandwidth 0.350215
+S3_B1e-3;offline;partial 8;907.723;true dBFS -30.5946;present 0.663265;dB err 0.0892224;cents err -3.97227;bandwidth 0.368524
+S3_B1e-3;offline;partial 9;1029.31;true dBFS -31.6176;present 0.857143;dB err 0.0482887;cents err 2.63434;bandwidth 0.379598
+S3_B1e-3;offline;partial 10;1153.69;true dBFS -32.5328;present 0.918367;dB err -0.123319;cents err 6.65049;bandwidth 0.391022
+S3_B1e-3;offline;partial 11;1281.12;true dBFS -33.3606;present 0.183673;dB err nan;cents err nan;bandwidth 0.395513
+S3_B1e-3;offline;partial 12;1411.84;true dBFS -34.1164;present 0.112245;dB err nan;cents err nan;bandwidth 0.403108
+S3_B1e-3;offline;partial 13;1546.12;true dBFS -34.8116;present 0.428571;dB err nan;cents err nan;bandwidth 0.400639
+S3_B1e-3;offline;partial 14;1684.17;true dBFS -35.4553;present 0.979592;dB err 0.498821;cents err -0.787051;bandwidth 0.403603
+S3_B1e-3;offline;partial 15;1826.22;true dBFS -36.0546;present 0.908163;dB err 0.542325;cents err -0.728404;bandwidth 0.385142
+S3_B1e-3;offline;partial 16;1972.46;true dBFS -36.6152;present 0.969388;dB err 0.433445;cents err 0.708529;bandwidth 0.399965
+S3_B1e-3;live low-latency;partial 1;110.055;true dBFS -12.5328;present 0.908163;dB err -0.910054;cents err 83.1737;bandwidth 0.347941
+S3_B1e-3;live low-latency;partial 2;220.44;true dBFS -18.5534;present 0.387755;dB err nan;cents err nan;bandwidth 0.490441
+S3_B1e-3;live low-latency;partial 3;331.482;true dBFS -22.0752;present 0.653061;dB err -9.67563;cents err 52.8536;bandwidth 0.647247
+S3_B1e-3;live low-latency;partial 4;443.506;true dBFS -24.574;present 0.377551;dB err nan;cents err nan;bandwidth 0.685253
+S3_B1e-3;live low-latency;partial 5;556.833;true dBFS -26.5122;present 0.44898;dB err nan;cents err nan;bandwidth 0.628821
+S3_B1e-3;live low-latency;partial 6;671.775;true dBFS -28.0958;present 0.591837;dB err -2.90433;cents err 30.0834;bandwidth 0.611666
+S3_B1e-3;live low-latency;partial 7;788.639;true dBFS -29.4347;present 0.377551;dB err nan;cents err nan;bandwidth 0.60229
+S3_B1e-3;live low-latency;partial 8;907.723;true dBFS -30.5946;present 0.22449;dB err nan;cents err nan;bandwidth 0.634264
+S3_B1e-3;live low-latency;partial 9;1029.31;true dBFS -31.6176;present 0.530612;dB err -1.36592;cents err 7.17879;bandwidth 0.624372
+S3_B1e-3;live low-latency;partial 10;1153.69;true dBFS -32.5328;present 0.469388;dB err nan;cents err nan;bandwidth 0.637169
+S3_B1e-3;live low-latency;partial 11;1281.12;true dBFS -33.3606;present 0.469388;dB err nan;cents err nan;bandwidth 0.64121
+S3_B1e-3;live low-latency;partial 12;1411.84;true dBFS -34.1164;present 0.27551;dB err nan;cents err nan;bandwidth 0.643864
+S3_B1e-3;live low-latency;partial 13;1546.12;true dBFS -34.8116;present 0.397959;dB err nan;cents err nan;bandwidth 0.641347
+S3_B1e-3;live low-latency;partial 14;1684.17;true dBFS -35.4553;present 0.346939;dB err nan;cents err nan;bandwidth 0.650245
+S3_B1e-3;live low-latency;partial 15;1826.22;true dBFS -36.0546;present 0.377551;dB err nan;cents err nan;bandwidth 0.631129
+S3_B1e-3;live low-latency;partial 16;1972.46;true dBFS -36.6152;present 0.489796;dB err nan;cents err nan;bandwidth 0.618876
+S3_B1e-3;live high-precision;partial 1;110.055;true dBFS -12.5328;present 0.897959;dB err -1.63978;cents err 67.4463;bandwidth 0.323355
+S3_B1e-3;live high-precision;partial 2;220.44;true dBFS -18.5534;present 0.408163;dB err nan;cents err nan;bandwidth 0.479747
+S3_B1e-3;live high-precision;partial 3;331.482;true dBFS -22.0752;present 0.744898;dB err -9.34724;cents err 39.8464;bandwidth 0.610914
+S3_B1e-3;live high-precision;partial 4;443.506;true dBFS -24.574;present 0.438776;dB err nan;cents err nan;bandwidth 0.576459
+S3_B1e-3;live high-precision;partial 5;556.833;true dBFS -26.5122;present 0.5;dB err -5.47936;cents err -0.864332;bandwidth 0.579415
+S3_B1e-3;live high-precision;partial 6;671.775;true dBFS -28.0958;present 0.571429;dB err -5.22155;cents err 33.2183;bandwidth 0.6015
+S3_B1e-3;live high-precision;partial 7;788.639;true dBFS -29.4347;present 0.428571;dB err nan;cents err nan;bandwidth 0.533381
+S3_B1e-3;live high-precision;partial 8;907.723;true dBFS -30.5946;present 0.397959;dB err nan;cents err nan;bandwidth 0.519239
+S3_B1e-3;live high-precision;partial 9;1029.31;true dBFS -31.6176;present 0.591837;dB err -3.6078;cents err 8.01811;bandwidth 0.548965
+S3_B1e-3;live high-precision;partial 10;1153.69;true dBFS -32.5328;present 0.489796;dB err nan;cents err nan;bandwidth 0.599736
+S3_B1e-3;live high-precision;partial 11;1281.12;true dBFS -33.3606;present 0.571429;dB err -1.40941;cents err 5.28753;bandwidth 0.592598
+S3_B1e-3;live high-precision;partial 12;1411.84;true dBFS -34.1164;present 0.428571;dB err nan;cents err nan;bandwidth 0.569924
+S3_B1e-3;live high-precision;partial 13;1546.12;true dBFS -34.8116;present 0.469388;dB err nan;cents err nan;bandwidth 0.595236
+S3_B1e-3;live high-precision;partial 14;1684.17;true dBFS -35.4553;present 0.520408;dB err -4.4834;cents err -0.727673;bandwidth 0.577887
+S3_B1e-3;live high-precision;partial 15;1826.22;true dBFS -36.0546;present 0.632653;dB err -1.71261;cents err -2.29038;bandwidth 0.568809
+S3_B1e-3;live high-precision;partial 16;1972.46;true dBFS -36.6152;present 0.561224;dB err -1.08654;cents err 0.368567;bandwidth 0.590598
+S4_snr40;offline;partial 1;220;true dBFS -11.2692;present 1;dB err -0.396834;cents err -5.8966;bandwidth 0.00246457
+S4_snr40;offline;partial 2;440;true dBFS -17.2898;present 1;dB err -0.532044;cents err -5.12855;bandwidth 0.104484
+S4_snr40;offline;partial 3;660;true dBFS -20.8117;present 1;dB err -0.886968;cents err -3.78955;bandwidth 0.0882979
+S4_snr40;offline;partial 4;880;true dBFS -23.3104;present 1;dB err -1.33504;cents err -1.75266;bandwidth 0.0967931
+S4_snr40;offline;partial 5;1100;true dBFS -25.2486;present 1;dB err -1.75403;cents err 0.954382;bandwidth 0.0401539
+S4_snr40;offline;partial 6;1320;true dBFS -26.8323;present 1;dB err -2.05352;cents err 1.79331;bandwidth 0.033805
+S4_snr40;offline;partial 7;1540;true dBFS -28.1712;present 1;dB err -2.248;cents err 1.52874;bandwidth 0.0291221
+S4_snr40;offline;partial 8;1760;true dBFS -29.331;present 1;dB err -2.3608;cents err 0.923252;bandwidth 0.0266376
+S4_snr40;offline;partial 9;1980;true dBFS -30.3541;present 1;dB err -2.35634;cents err 0.151128;bandwidth 0.0267622
+S4_snr40;offline;partial 10;2200;true dBFS -31.2692;present 1;dB err -2.2649;cents err -0.441741;bandwidth 0.0289488
+S4_snr40;offline;partial 11;2420;true dBFS -32.0971;present 1;dB err -2.16964;cents err -0.842565;bandwidth 0.0349578
+S4_snr40;offline;partial 12;2640;true dBFS -32.8529;present 1;dB err -2.10871;cents err -0.963911;bandwidth 0.04423
+S4_snr40;offline;partial 13;2860;true dBFS -33.5481;present 1;dB err -2.11397;cents err -0.66649;bandwidth 0.0578256
+S4_snr40;offline;partial 14;3080;true dBFS -34.1918;present 1;dB err -2.07444;cents err 0.139007;bandwidth 0.0547989
+S4_snr40;offline;partial 15;3300;true dBFS -34.7911;present 1;dB err -2.02236;cents err 0.663072;bandwidth 0.0421393
+S4_snr40;offline;partial 16;3520;true dBFS -35.3516;present 1;dB err -1.98406;cents err 0.686094;bandwidth 0.0336753
+S4_snr40;live low-latency;partial 1;220;true dBFS -11.2692;present 1;dB err -0.396834;cents err -5.8966;bandwidth 0.00246457
+S4_snr40;live low-latency;partial 2;440;true dBFS -17.2898;present 1;dB err -0.532044;cents err -5.12855;bandwidth 0.104484
+S4_snr40;live low-latency;partial 3;660;true dBFS -20.8117;present 1;dB err -0.886968;cents err -3.78955;bandwidth 0.0882979
+S4_snr40;live low-latency;partial 4;880;true dBFS -23.3104;present 1;dB err -1.33504;cents err -1.75266;bandwidth 0.0967931
+S4_snr40;live low-latency;partial 5;1100;true dBFS -25.2486;present 1;dB err -1.75403;cents err 0.954382;bandwidth 0.0401539
+S4_snr40;live low-latency;partial 6;1320;true dBFS -26.8323;present 1;dB err -2.05352;cents err 1.79331;bandwidth 0.033805
+S4_snr40;live low-latency;partial 7;1540;true dBFS -28.1712;present 1;dB err -2.248;cents err 1.52874;bandwidth 0.0291221
+S4_snr40;live low-latency;partial 8;1760;true dBFS -29.331;present 1;dB err -2.3608;cents err 0.923252;bandwidth 0.0266376
+S4_snr40;live low-latency;partial 9;1980;true dBFS -30.3541;present 1;dB err -2.35634;cents err 0.151128;bandwidth 0.0267622
+S4_snr40;live low-latency;partial 10;2200;true dBFS -31.2692;present 1;dB err -2.2649;cents err -0.441741;bandwidth 0.0289488
+S4_snr40;live low-latency;partial 11;2420;true dBFS -32.0971;present 1;dB err -2.16964;cents err -0.842565;bandwidth 0.0349578
+S4_snr40;live low-latency;partial 12;2640;true dBFS -32.8529;present 1;dB err -2.10871;cents err -0.963911;bandwidth 0.04423
+S4_snr40;live low-latency;partial 13;2860;true dBFS -33.5481;present 1;dB err -2.11397;cents err -0.66649;bandwidth 0.0578256
+S4_snr40;live low-latency;partial 14;3080;true dBFS -34.1918;present 1;dB err -2.07444;cents err 0.139007;bandwidth 0.0547989
+S4_snr40;live low-latency;partial 15;3300;true dBFS -34.7911;present 1;dB err -2.02236;cents err 0.663072;bandwidth 0.0421393
+S4_snr40;live low-latency;partial 16;3520;true dBFS -35.3516;present 1;dB err -1.98406;cents err 0.686094;bandwidth 0.0336753
+S4_snr40;live high-precision;partial 1;220;true dBFS -11.2692;present 1;dB err -0.396834;cents err -5.8966;bandwidth 0.00246457
+S4_snr40;live high-precision;partial 2;440;true dBFS -17.2898;present 1;dB err -0.532044;cents err -5.12855;bandwidth 0.104484
+S4_snr40;live high-precision;partial 3;660;true dBFS -20.8117;present 1;dB err -0.886968;cents err -3.78955;bandwidth 0.0882979
+S4_snr40;live high-precision;partial 4;880;true dBFS -23.3104;present 1;dB err -1.33504;cents err -1.75266;bandwidth 0.0967931
+S4_snr40;live high-precision;partial 5;1100;true dBFS -25.2486;present 1;dB err -1.75403;cents err 0.954382;bandwidth 0.0401539
+S4_snr40;live high-precision;partial 6;1320;true dBFS -26.8323;present 1;dB err -2.05352;cents err 1.79331;bandwidth 0.033805
+S4_snr40;live high-precision;partial 7;1540;true dBFS -28.1712;present 1;dB err -2.248;cents err 1.52874;bandwidth 0.0291221
+S4_snr40;live high-precision;partial 8;1760;true dBFS -29.331;present 1;dB err -2.3608;cents err 0.923252;bandwidth 0.0266376
+S4_snr40;live high-precision;partial 9;1980;true dBFS -30.3541;present 1;dB err -2.35634;cents err 0.151128;bandwidth 0.0267622
+S4_snr40;live high-precision;partial 10;2200;true dBFS -31.2692;present 1;dB err -2.2649;cents err -0.441741;bandwidth 0.0289488
+S4_snr40;live high-precision;partial 11;2420;true dBFS -32.0971;present 1;dB err -2.16964;cents err -0.842565;bandwidth 0.0349578
+S4_snr40;live high-precision;partial 12;2640;true dBFS -32.8529;present 1;dB err -2.10871;cents err -0.963911;bandwidth 0.04423
+S4_snr40;live high-precision;partial 13;2860;true dBFS -33.5481;present 1;dB err -2.11397;cents err -0.66649;bandwidth 0.0578256
+S4_snr40;live high-precision;partial 14;3080;true dBFS -34.1918;present 1;dB err -2.07444;cents err 0.139007;bandwidth 0.0547989
+S4_snr40;live high-precision;partial 15;3300;true dBFS -34.7911;present 1;dB err -2.02236;cents err 0.663072;bandwidth 0.0421393
+S4_snr40;live high-precision;partial 16;3520;true dBFS -35.3516;present 1;dB err -1.98406;cents err 0.686094;bandwidth 0.0336753
+S4_snr20;offline;partial 1;220;true dBFS -12.6245;present 1;dB err -0.40232;cents err -6.03781;bandwidth 0.00253232
+S4_snr20;offline;partial 2;440;true dBFS -18.6451;present 1;dB err -0.547746;cents err -5.06991;bandwidth 0.104822
+S4_snr20;offline;partial 3;660;true dBFS -22.1669;present 1;dB err -0.891462;cents err -3.64371;bandwidth 0.0888249
+S4_snr20;offline;partial 4;880;true dBFS -24.6657;present 1;dB err -1.32597;cents err -1.89703;bandwidth 0.0979282
+S4_snr20;offline;partial 5;1100;true dBFS -26.6039;present 1;dB err -1.73638;cents err 0.707818;bandwidth 0.0446189
+S4_snr20;offline;partial 6;1320;true dBFS -28.1875;present 1;dB err -1.9873;cents err 1.47326;bandwidth 0.0370402
+S4_snr20;offline;partial 7;1540;true dBFS -29.5264;present 1;dB err -2.18838;cents err 1.41233;bandwidth 0.0315212
+S4_snr20;offline;partial 8;1760;true dBFS -30.6863;present 1;dB err -2.25028;cents err 1.22649;bandwidth 0.0303231
+S4_snr20;offline;partial 9;1980;true dBFS -31.7093;present 1;dB err -2.36437;cents err 0.203209;bandwidth 0.0366565
+S4_snr20;offline;partial 10;2200;true dBFS -32.6245;present 1;dB err -2.19518;cents err -0.457114;bandwidth 0.0357049
+S4_snr20;offline;partial 11;2420;true dBFS -33.4523;present 1;dB err -2.14493;cents err -0.760614;bandwidth 0.0472024
+S4_snr20;offline;partial 12;2640;true dBFS -34.2081;present 1;dB err -2.11576;cents err -0.984576;bandwidth 0.0550298
+S4_snr20;offline;partial 13;2860;true dBFS -34.9033;present 1;dB err -2.22499;cents err -0.583848;bandwidth 0.0721765
+S4_snr20;offline;partial 14;3080;true dBFS -35.547;present 1;dB err -1.89894;cents err 0.00397963;bandwidth 0.0708817
+S4_snr20;offline;partial 15;3300;true dBFS -36.1463;present 1;dB err -2.06798;cents err 0.569735;bandwidth 0.0623403
+S4_snr20;offline;partial 16;3520;true dBFS -36.7069;present 1;dB err -1.91812;cents err 0.651885;bandwidth 0.0560183
+S4_snr20;live low-latency;partial 1;220;true dBFS -12.6245;present 1;dB err -0.40232;cents err -6.03781;bandwidth 0.00253232
+S4_snr20;live low-latency;partial 2;440;true dBFS -18.6451;present 1;dB err -0.547746;cents err -5.06991;bandwidth 0.104822
+S4_snr20;live low-latency;partial 3;660;true dBFS -22.1669;present 1;dB err -0.891462;cents err -3.64371;bandwidth 0.0888249
+S4_snr20;live low-latency;partial 4;880;true dBFS -24.6657;present 1;dB err -1.32597;cents err -1.89703;bandwidth 0.0979282
+S4_snr20;live low-latency;partial 5;1100;true dBFS -26.6039;present 1;dB err -1.73638;cents err 0.707818;bandwidth 0.0446189
+S4_snr20;live low-latency;partial 6;1320;true dBFS -28.1875;present 1;dB err -1.9873;cents err 1.47326;bandwidth 0.0370402
+S4_snr20;live low-latency;partial 7;1540;true dBFS -29.5264;present 1;dB err -2.18838;cents err 1.41233;bandwidth 0.0315212
+S4_snr20;live low-latency;partial 8;1760;true dBFS -30.6863;present 1;dB err -2.25028;cents err 1.22649;bandwidth 0.0303231
+S4_snr20;live low-latency;partial 9;1980;true dBFS -31.7093;present 1;dB err -2.36437;cents err 0.203209;bandwidth 0.0366565
+S4_snr20;live low-latency;partial 10;2200;true dBFS -32.6245;present 1;dB err -2.19518;cents err -0.457114;bandwidth 0.0357049
+S4_snr20;live low-latency;partial 11;2420;true dBFS -33.4523;present 1;dB err -2.14493;cents err -0.760614;bandwidth 0.0472024
+S4_snr20;live low-latency;partial 12;2640;true dBFS -34.2081;present 1;dB err -2.11576;cents err -0.984576;bandwidth 0.0550298
+S4_snr20;live low-latency;partial 13;2860;true dBFS -34.9033;present 1;dB err -2.22499;cents err -0.583848;bandwidth 0.0721765
+S4_snr20;live low-latency;partial 14;3080;true dBFS -35.547;present 1;dB err -1.89894;cents err 0.00397963;bandwidth 0.0708817
+S4_snr20;live low-latency;partial 15;3300;true dBFS -36.1463;present 1;dB err -2.06798;cents err 0.569735;bandwidth 0.0623403
+S4_snr20;live low-latency;partial 16;3520;true dBFS -36.7069;present 1;dB err -1.91812;cents err 0.651885;bandwidth 0.0560183
+S4_snr20;live high-precision;partial 1;220;true dBFS -12.6245;present 1;dB err -0.40232;cents err -6.03781;bandwidth 0.00253232
+S4_snr20;live high-precision;partial 2;440;true dBFS -18.6451;present 1;dB err -0.547746;cents err -5.06991;bandwidth 0.104822
+S4_snr20;live high-precision;partial 3;660;true dBFS -22.1669;present 1;dB err -0.891462;cents err -3.64371;bandwidth 0.0888249
+S4_snr20;live high-precision;partial 4;880;true dBFS -24.6657;present 1;dB err -1.32597;cents err -1.89703;bandwidth 0.0979282
+S4_snr20;live high-precision;partial 5;1100;true dBFS -26.6039;present 1;dB err -1.73638;cents err 0.707818;bandwidth 0.0446189
+S4_snr20;live high-precision;partial 6;1320;true dBFS -28.1875;present 1;dB err -1.9873;cents err 1.47326;bandwidth 0.0370402
+S4_snr20;live high-precision;partial 7;1540;true dBFS -29.5264;present 1;dB err -2.18838;cents err 1.41233;bandwidth 0.0315212
+S4_snr20;live high-precision;partial 8;1760;true dBFS -30.6863;present 1;dB err -2.25028;cents err 1.22649;bandwidth 0.0303231
+S4_snr20;live high-precision;partial 9;1980;true dBFS -31.7093;present 1;dB err -2.36437;cents err 0.203209;bandwidth 0.0366565
+S4_snr20;live high-precision;partial 10;2200;true dBFS -32.6245;present 1;dB err -2.19518;cents err -0.457114;bandwidth 0.0357049
+S4_snr20;live high-precision;partial 11;2420;true dBFS -33.4523;present 1;dB err -2.14493;cents err -0.760614;bandwidth 0.0472024
+S4_snr20;live high-precision;partial 12;2640;true dBFS -34.2081;present 1;dB err -2.11576;cents err -0.984576;bandwidth 0.0550298
+S4_snr20;live high-precision;partial 13;2860;true dBFS -34.9033;present 1;dB err -2.22499;cents err -0.583848;bandwidth 0.0721765
+S4_snr20;live high-precision;partial 14;3080;true dBFS -35.547;present 1;dB err -1.89894;cents err 0.00397963;bandwidth 0.0708817
+S4_snr20;live high-precision;partial 15;3300;true dBFS -36.1463;present 1;dB err -2.06798;cents err 0.569735;bandwidth 0.0623403
+S4_snr20;live high-precision;partial 16;3520;true dBFS -36.7069;present 1;dB err -1.91812;cents err 0.651885;bandwidth 0.0560183
+S4_snr10;offline;partial 1;220;true dBFS -15.2123;present 1;dB err -0.44975;cents err -6.41488;bandwidth 0.00301137
+S4_snr10;offline;partial 2;440;true dBFS -21.2329;present 1;dB err -0.645704;cents err -5.13723;bandwidth 0.107368
+S4_snr10;offline;partial 3;660;true dBFS -24.7548;present 1;dB err -0.985123;cents err -3.31292;bandwidth 0.0931975
+S4_snr10;offline;partial 4;880;true dBFS -27.2535;present 1;dB err -1.30605;cents err -2.31768;bandwidth 0.0961801
+S4_snr10;offline;partial 5;1100;true dBFS -29.1917;present 1;dB err -1.65874;cents err 0.217082;bandwidth 0.0756618
+S4_snr10;offline;partial 6;1320;true dBFS -30.7754;present 1;dB err -1.70845;cents err 0.735024;bandwidth 0.0666422
+S4_snr10;offline;partial 7;1540;true dBFS -32.1143;present 1;dB err -1.75587;cents err 0.992291;bandwidth 0.0608446
+S4_snr10;offline;partial 8;1760;true dBFS -33.2741;present 1;dB err -1.69337;cents err 2.07174;bandwidth 0.0631511
+S4_snr10;offline;partial 9;1980;true dBFS -34.2972;present 1;dB err -1.98168;cents err 0.366911;bandwidth 0.0929736
+S4_snr10;offline;partial 10;2200;true dBFS -35.2123;present 1;dB err -1.71254;cents err -0.760387;bandwidth 0.0938916
+S4_snr10;offline;partial 11;2420;true dBFS -36.0402;present 0.974619;dB err -1.4581;cents err -0.492422;bandwidth 0.12243
+S4_snr10;offline;partial 12;2640;true dBFS -36.796;present 0.989848;dB err -1.85551;cents err -1.27326;bandwidth 0.132801
+S4_snr10;offline;partial 13;2860;true dBFS -37.4912;present 0.979695;dB err -2.15974;cents err -0.794526;bandwidth 0.158029
+S4_snr10;offline;partial 14;3080;true dBFS -38.1349;present 0.964467;dB err -1.35296;cents err -0.13394;bandwidth 0.155561
+S4_snr10;offline;partial 15;3300;true dBFS -38.7342;present 0.979695;dB err -1.66398;cents err 0.811326;bandwidth 0.171977
+S4_snr10;offline;partial 16;3520;true dBFS -39.2947;present 0.954315;dB err -1.22127;cents err 0.531971;bandwidth 0.181488
+S4_snr10;live low-latency;partial 1;220;true dBFS -15.2123;present 1;dB err -0.44975;cents err -6.41488;bandwidth 0.00301137
+S4_snr10;live low-latency;partial 2;440;true dBFS -21.2329;present 1;dB err -0.645704;cents err -5.13723;bandwidth 0.107368
+S4_snr10;live low-latency;partial 3;660;true dBFS -24.7548;present 1;dB err -0.985123;cents err -3.31292;bandwidth 0.0931975
+S4_snr10;live low-latency;partial 4;880;true dBFS -27.2535;present 1;dB err -1.30605;cents err -2.31768;bandwidth 0.0961801
+S4_snr10;live low-latency;partial 5;1100;true dBFS -29.1917;present 1;dB err -1.65874;cents err 0.217082;bandwidth 0.0756618
+S4_snr10;live low-latency;partial 6;1320;true dBFS -30.7754;present 1;dB err -1.70845;cents err 0.735024;bandwidth 0.0666422
+S4_snr10;live low-latency;partial 7;1540;true dBFS -32.1143;present 1;dB err -1.75587;cents err 0.992291;bandwidth 0.0608446
+S4_snr10;live low-latency;partial 8;1760;true dBFS -33.2741;present 1;dB err -1.69337;cents err 2.07174;bandwidth 0.0631511
+S4_snr10;live low-latency;partial 9;1980;true dBFS -34.2972;present 1;dB err -1.98168;cents err 0.366911;bandwidth 0.0929736
+S4_snr10;live low-latency;partial 10;2200;true dBFS -35.2123;present 1;dB err -1.71254;cents err -0.760387;bandwidth 0.0938916
+S4_snr10;live low-latency;partial 11;2420;true dBFS -36.0402;present 0.974619;dB err -1.46909;cents err -0.492422;bandwidth 0.122431
+S4_snr10;live low-latency;partial 12;2640;true dBFS -36.796;present 1;dB err -1.83618;cents err -1.27326;bandwidth 0.132999
+S4_snr10;live low-latency;partial 13;2860;true dBFS -37.4912;present 0.979695;dB err -2.0475;cents err -0.794526;bandwidth 0.165428
+S4_snr10;live low-latency;partial 14;3080;true dBFS -38.1349;present 0.949239;dB err -1.54059;cents err -0.13394;bandwidth 0.160891
+S4_snr10;live low-latency;partial 15;3300;true dBFS -38.7342;present 0.923858;dB err -1.53436;cents err 0.477801;bandwidth 0.161614
+S4_snr10;live low-latency;partial 16;3520;true dBFS -39.2947;present 0.954315;dB err -1.32418;cents err 0.0907744;bandwidth 0.182459
+S4_snr10;live high-precision;partial 1;220;true dBFS -15.2123;present 1;dB err -0.44975;cents err -6.41488;bandwidth 0.00301138
+S4_snr10;live high-precision;partial 2;440;true dBFS -21.2329;present 1;dB err -0.645704;cents err -5.13723;bandwidth 0.107368
+S4_snr10;live high-precision;partial 3;660;true dBFS -24.7548;present 1;dB err -0.985123;cents err -3.31292;bandwidth 0.0931975
+S4_snr10;live high-precision;partial 4;880;true dBFS -27.2535;present 1;dB err -1.30605;cents err -2.31768;bandwidth 0.0961801
+S4_snr10;live high-precision;partial 5;1100;true dBFS -29.1917;present 1;dB err -1.65874;cents err 0.217082;bandwidth 0.0756618
+S4_snr10;live high-precision;partial 6;1320;true dBFS -30.7754;present 1;dB err -1.70845;cents err 0.735024;bandwidth 0.0666422
+S4_snr10;live high-precision;partial 7;1540;true dBFS -32.1143;present 1;dB err -1.75587;cents err 0.992291;bandwidth 0.0608446
+S4_snr10;live high-precision;partial 8;1760;true dBFS -33.2741;present 1;dB err -1.69337;cents err 2.07174;bandwidth 0.0631511
+S4_snr10;live high-precision;partial 9;1980;true dBFS -34.2972;present 1;dB err -1.98168;cents err 0.366911;bandwidth 0.0929736
+S4_snr10;live high-precision;partial 10;2200;true dBFS -35.2123;present 1;dB err -1.71254;cents err -0.760387;bandwidth 0.0938916
+S4_snr10;live high-precision;partial 11;2420;true dBFS -36.0402;present 0.974619;dB err -1.4581;cents err -0.492422;bandwidth 0.12242
+S4_snr10;live high-precision;partial 12;2640;true dBFS -36.796;present 0.984772;dB err -1.89513;cents err -1.42772;bandwidth 0.135432
+S4_snr10;live high-precision;partial 13;2860;true dBFS -37.4912;present 0.939086;dB err -2.14061;cents err -0.300916;bandwidth 0.163344
+S4_snr10;live high-precision;partial 14;3080;true dBFS -38.1349;present 0.984772;dB err -1.45577;cents err -0.586615;bandwidth 0.154729
+S4_snr10;live high-precision;partial 15;3300;true dBFS -38.7342;present 0.974619;dB err -1.61008;cents err 0.368063;bandwidth 0.17783
+S4_snr10;live high-precision;partial 16;3520;true dBFS -39.2947;present 0.974619;dB err -1.44843;cents err 0.531971;bandwidth 0.183121
+S5_vibrato;offline;partial 1;220;true dBFS -11.1458;present 1;dB err -0.40303;cents err -5.52513;bandwidth 0.00290548
+S5_vibrato;offline;partial 2;440;true dBFS -17.1664;present 1;dB err -0.536897;cents err -1.65191;bandwidth 0.0934803
+S5_vibrato;offline;partial 3;660;true dBFS -20.6882;present 1;dB err -0.825044;cents err 1.20505;bandwidth 0.0538348
+S5_vibrato;offline;partial 4;880;true dBFS -23.187;present 1;dB err -1.18776;cents err 0.485067;bandwidth 0.0454352
+S5_vibrato;offline;partial 5;1100;true dBFS -25.1252;present 1;dB err -1.59863;cents err -0.336639;bandwidth 0.0430499
+S5_vibrato;offline;partial 6;1320;true dBFS -26.7088;present 1;dB err -2.01545;cents err -0.0403803;bandwidth 0.0441319
+S5_vibrato;offline;partial 7;1540;true dBFS -28.0478;present 1;dB err -2.28153;cents err 0.894413;bandwidth 0.0422214
+S5_vibrato;offline;partial 8;1760;true dBFS -29.2076;present 1;dB err -2.43438;cents err 0.305446;bandwidth 0.041584
+S5_vibrato;offline;partial 9;1980;true dBFS -30.2306;present 1;dB err -2.44474;cents err 0.0550923;bandwidth 0.0409138
+S5_vibrato;offline;partial 10;2200;true dBFS -31.1458;present 1;dB err -2.38505;cents err 0.26549;bandwidth 0.04161
+S5_vibrato;offline;partial 11;2420;true dBFS -31.9736;present 1;dB err -2.23361;cents err 0.551528;bandwidth 0.041085
+S5_vibrato;offline;partial 12;2640;true dBFS -32.7294;present 1;dB err -2.11104;cents err 0.258684;bandwidth 0.041515
+S5_vibrato;offline;partial 13;2860;true dBFS -33.4247;present 1;dB err -2.00556;cents err 0.195436;bandwidth 0.0418528
+S5_vibrato;offline;partial 14;3080;true dBFS -34.0684;present 1;dB err -2.00058;cents err 0.14598;bandwidth 0.0436092
+S5_vibrato;offline;partial 15;3300;true dBFS -34.6676;present 1;dB err -1.98617;cents err 0.254984;bandwidth 0.0431464
+S5_vibrato;offline;partial 16;3520;true dBFS -35.2282;present 1;dB err -2.03144;cents err 0.00184777;bandwidth 0.0436125
+S5_vibrato;live low-latency;partial 1;220;true dBFS -11.1458;present 1;dB err -0.40303;cents err -5.52513;bandwidth 0.00290548
+S5_vibrato;live low-latency;partial 2;440;true dBFS -17.1664;present 1;dB err -0.536897;cents err -1.65191;bandwidth 0.0934803
+S5_vibrato;live low-latency;partial 3;660;true dBFS -20.6882;present 1;dB err -0.825044;cents err 1.20505;bandwidth 0.0538348
+S5_vibrato;live low-latency;partial 4;880;true dBFS -23.187;present 1;dB err -1.18776;cents err 0.485067;bandwidth 0.0454352
+S5_vibrato;live low-latency;partial 5;1100;true dBFS -25.1252;present 1;dB err -1.59863;cents err -0.336639;bandwidth 0.0430499
+S5_vibrato;live low-latency;partial 6;1320;true dBFS -26.7088;present 1;dB err -2.01545;cents err -0.0403803;bandwidth 0.0441319
+S5_vibrato;live low-latency;partial 7;1540;true dBFS -28.0478;present 1;dB err -2.28153;cents err 0.894413;bandwidth 0.0422214
+S5_vibrato;live low-latency;partial 8;1760;true dBFS -29.2076;present 1;dB err -2.43438;cents err 0.305446;bandwidth 0.041584
+S5_vibrato;live low-latency;partial 9;1980;true dBFS -30.2306;present 1;dB err -2.44474;cents err 0.0550923;bandwidth 0.0409138
+S5_vibrato;live low-latency;partial 10;2200;true dBFS -31.1458;present 1;dB err -2.38505;cents err 0.26549;bandwidth 0.04161
+S5_vibrato;live low-latency;partial 11;2420;true dBFS -31.9736;present 1;dB err -2.23361;cents err 0.551528;bandwidth 0.041085
+S5_vibrato;live low-latency;partial 12;2640;true dBFS -32.7294;present 1;dB err -2.11104;cents err 0.258684;bandwidth 0.041515
+S5_vibrato;live low-latency;partial 13;2860;true dBFS -33.4247;present 1;dB err -2.00556;cents err 0.195436;bandwidth 0.0418528
+S5_vibrato;live low-latency;partial 14;3080;true dBFS -34.0684;present 1;dB err -2.00058;cents err 0.14598;bandwidth 0.0436092
+S5_vibrato;live low-latency;partial 15;3300;true dBFS -34.6676;present 1;dB err -1.98617;cents err 0.254984;bandwidth 0.0431464
+S5_vibrato;live low-latency;partial 16;3520;true dBFS -35.2282;present 1;dB err -2.03144;cents err 0.00184777;bandwidth 0.0436125
+S5_vibrato;live high-precision;partial 1;220;true dBFS -11.1458;present 1;dB err -0.40303;cents err -5.52513;bandwidth 0.00290548
+S5_vibrato;live high-precision;partial 2;440;true dBFS -17.1664;present 1;dB err -0.536897;cents err -1.65191;bandwidth 0.0934803
+S5_vibrato;live high-precision;partial 3;660;true dBFS -20.6882;present 1;dB err -0.825044;cents err 1.20505;bandwidth 0.0538348
+S5_vibrato;live high-precision;partial 4;880;true dBFS -23.187;present 1;dB err -1.18776;cents err 0.485067;bandwidth 0.0454352
+S5_vibrato;live high-precision;partial 5;1100;true dBFS -25.1252;present 1;dB err -1.59863;cents err -0.336639;bandwidth 0.0430499
+S5_vibrato;live high-precision;partial 6;1320;true dBFS -26.7088;present 1;dB err -2.01545;cents err -0.0403803;bandwidth 0.0441319
+S5_vibrato;live high-precision;partial 7;1540;true dBFS -28.0478;present 1;dB err -2.28153;cents err 0.894413;bandwidth 0.0422214
+S5_vibrato;live high-precision;partial 8;1760;true dBFS -29.2076;present 1;dB err -2.43438;cents err 0.305446;bandwidth 0.041584
+S5_vibrato;live high-precision;partial 9;1980;true dBFS -30.2306;present 1;dB err -2.44474;cents err 0.0550923;bandwidth 0.0409138
+S5_vibrato;live high-precision;partial 10;2200;true dBFS -31.1458;present 1;dB err -2.38505;cents err 0.26549;bandwidth 0.04161
+S5_vibrato;live high-precision;partial 11;2420;true dBFS -31.9736;present 1;dB err -2.23361;cents err 0.551528;bandwidth 0.0410853
+S5_vibrato;live high-precision;partial 12;2640;true dBFS -32.7294;present 1;dB err -2.11104;cents err 0.258684;bandwidth 0.041515
+S5_vibrato;live high-precision;partial 13;2860;true dBFS -33.4247;present 1;dB err -2.00556;cents err 0.195436;bandwidth 0.0418528
+S5_vibrato;live high-precision;partial 14;3080;true dBFS -34.0684;present 1;dB err -2.00058;cents err 0.14598;bandwidth 0.0436092
+S5_vibrato;live high-precision;partial 15;3300;true dBFS -34.6676;present 1;dB err -1.98617;cents err 0.254984;bandwidth 0.0431464
+S5_vibrato;live high-precision;partial 16;3520;true dBFS -35.2282;present 1;dB err -2.03144;cents err 0.00184777;bandwidth 0.0436128
+S5_glide;offline;partial 1;220;true dBFS -11.1458;present 1;dB err -0.290952;cents err 0.049997;bandwidth 0
+S5_glide;offline;partial 2;440;true dBFS -17.1664;present 1;dB err -0.345902;cents err 0.118826;bandwidth 0
+S5_glide;offline;partial 3;660;true dBFS -20.6882;present 1;dB err -0.501023;cents err 0.0474618;bandwidth 0
+S5_glide;offline;partial 4;880;true dBFS -23.187;present 1;dB err -0.712146;cents err 0.012143;bandwidth 0
+S5_glide;offline;partial 5;1100;true dBFS -25.1252;present 1;dB err -0.955594;cents err 0.0432366;bandwidth 0
+S5_glide;offline;partial 6;1320;true dBFS -26.7088;present 1;dB err -1.19639;cents err 0.040647;bandwidth 0
+S5_glide;offline;partial 7;1540;true dBFS -28.0478;present 1;dB err -1.41423;cents err -0.0083715;bandwidth 0
+S5_glide;offline;partial 8;1760;true dBFS -29.2076;present 1;dB err -1.60298;cents err 0.0405788;bandwidth 0
+S5_glide;offline;partial 9;1980;true dBFS -30.2306;present 1;dB err -1.70518;cents err 0.0474517;bandwidth 0
+S5_glide;offline;partial 10;2200;true dBFS -31.1458;present 1;dB err -1.75635;cents err -0.0121312;bandwidth 0
+S5_glide;offline;partial 11;2420;true dBFS -31.9736;present 1;dB err -1.77654;cents err -0.0332586;bandwidth 0
+S5_glide;offline;partial 12;2640;true dBFS -32.7294;present 1;dB err -1.67164;cents err 0.0258612;bandwidth 0
+S5_glide;offline;partial 13;2860;true dBFS -33.4247;present 1;dB err -1.62995;cents err -0.0300632;bandwidth 0
+S5_glide;offline;partial 14;3080;true dBFS -34.0684;present 1;dB err -1.56243;cents err 0.0229539;bandwidth 0
+S5_glide;offline;partial 15;3300;true dBFS -34.6676;present 1;dB err -1.47362;cents err 0.0265345;bandwidth 0
+S5_glide;offline;partial 16;3520;true dBFS -35.2282;present 1;dB err -1.43234;cents err 0.0200868;bandwidth 0
+S5_glide;live low-latency;partial 1;220;true dBFS -11.1458;present 1;dB err -0.290952;cents err 0.049997;bandwidth 0.000701234
+S5_glide;live low-latency;partial 2;440;true dBFS -17.1664;present 1;dB err -0.345902;cents err 0.118826;bandwidth 0.000906567
+S5_glide;live low-latency;partial 3;660;true dBFS -20.6882;present 1;dB err -0.500963;cents err 0.0474618;bandwidth 0.000891312
+S5_glide;live low-latency;partial 4;880;true dBFS -23.187;present 1;dB err -0.710121;cents err 0.012143;bandwidth 0.000924938
+S5_glide;live low-latency;partial 5;1100;true dBFS -25.1252;present 1;dB err -0.936105;cents err 0.0432366;bandwidth 0.000947848
+S5_glide;live low-latency;partial 6;1320;true dBFS -26.7088;present 1;dB err -1.18457;cents err 0.040647;bandwidth 0.000930291
+S5_glide;live low-latency;partial 7;1540;true dBFS -28.0478;present 1;dB err -1.40534;cents err -0.0083715;bandwidth 0.00094991
+S5_glide;live low-latency;partial 8;1760;true dBFS -29.2076;present 1;dB err -1.56492;cents err 0.0405788;bandwidth 0.000935841
+S5_glide;live low-latency;partial 9;1980;true dBFS -30.2306;present 1;dB err -1.68321;cents err 0.0474517;bandwidth 0.000967618
+S5_glide;live low-latency;partial 10;2200;true dBFS -31.1458;present 1;dB err -1.75635;cents err -0.0121312;bandwidth 0.000988509
+S5_glide;live low-latency;partial 11;2420;true dBFS -31.9736;present 1;dB err -1.75307;cents err -0.0332586;bandwidth 0.0009711
+S5_glide;live low-latency;partial 12;2640;true dBFS -32.7294;present 1;dB err -1.66936;cents err 0.0258612;bandwidth 0.00104701
+S5_glide;live low-latency;partial 13;2860;true dBFS -33.4247;present 0.994924;dB err -1.628;cents err -0.00911555;bandwidth 0.00101727
+S5_glide;live low-latency;partial 14;3080;true dBFS -34.0684;present 1;dB err -1.55345;cents err 0.0229539;bandwidth 0.00101567
+S5_glide;live low-latency;partial 15;3300;true dBFS -34.6676;present 0.989848;dB err -1.47362;cents err 0.0265345;bandwidth 0.0010671
+S5_glide;live low-latency;partial 16;3520;true dBFS -35.2282;present 1;dB err -1.43234;cents err 0.0200868;bandwidth 0.00108243
+S5_glide;live high-precision;partial 1;220;true dBFS -11.1458;present 1;dB err -0.290952;cents err 0.049997;bandwidth 0.000701234
+S5_glide;live high-precision;partial 2;440;true dBFS -17.1664;present 1;dB err -0.345902;cents err 0.118826;bandwidth 0.000906567
+S5_glide;live high-precision;partial 3;660;true dBFS -20.6882;present 1;dB err -0.500963;cents err 0.0474618;bandwidth 0.000891312
+S5_glide;live high-precision;partial 4;880;true dBFS -23.187;present 1;dB err -0.710121;cents err 0.012143;bandwidth 0.000924938
+S5_glide;live high-precision;partial 5;1100;true dBFS -25.1252;present 1;dB err -0.936105;cents err 0.0432366;bandwidth 0.000947848
+S5_glide;live high-precision;partial 6;1320;true dBFS -26.7088;present 1;dB err -1.18457;cents err 0.040647;bandwidth 0.000930291
+S5_glide;live high-precision;partial 7;1540;true dBFS -28.0478;present 1;dB err -1.40534;cents err -0.0083715;bandwidth 0.00094991
+S5_glide;live high-precision;partial 8;1760;true dBFS -29.2076;present 1;dB err -1.56492;cents err 0.0405788;bandwidth 0.000941151
+S5_glide;live high-precision;partial 9;1980;true dBFS -30.2306;present 1;dB err -1.68321;cents err 0.0474517;bandwidth 0.000969089
+S5_glide;live high-precision;partial 10;2200;true dBFS -31.1458;present 1;dB err -1.75635;cents err -0.0121312;bandwidth 0.000987255
+S5_glide;live high-precision;partial 11;2420;true dBFS -31.9736;present 1;dB err -1.75307;cents err -0.0332586;bandwidth 0.00103631
+S5_glide;live high-precision;partial 12;2640;true dBFS -32.7294;present 1;dB err -1.66936;cents err 0.0258612;bandwidth 0.00104701
+S5_glide;live high-precision;partial 13;2860;true dBFS -33.4247;present 1;dB err -1.628;cents err -0.0300632;bandwidth 0.00102577
+S5_glide;live high-precision;partial 14;3080;true dBFS -34.0684;present 1;dB err -1.56243;cents err 0.0229539;bandwidth 0.00103901
+S5_glide;live high-precision;partial 15;3300;true dBFS -34.6676;present 0.994924;dB err -1.4646;cents err 0.0265345;bandwidth 0.00106773
+S5_glide;live high-precision;partial 16;3520;true dBFS -35.2282;present 1;dB err -1.43234;cents err 0.0200868;bandwidth 0.00108593
+S6_50-200-0.5-300;offline;partial 1;220;true dBFS -11.1432;present 1;dB err -0.393634;cents err -5.8837;bandwidth 0.00245956
+S6_50-200-0.5-300;offline;partial 2;440;true dBFS -17.1638;present 1;dB err -0.524463;cents err -5.13277;bandwidth 0.104452
+S6_50-200-0.5-300;offline;partial 3;660;true dBFS -20.6856;present 1;dB err -0.883177;cents err -3.79822;bandwidth 0.088321
+S6_50-200-0.5-300;offline;partial 4;880;true dBFS -23.1844;present 1;dB err -1.33467;cents err -1.73139;bandwidth 0.0966833
+S6_50-200-0.5-300;offline;partial 5;1100;true dBFS -25.1226;present 1;dB err -1.7574;cents err 0.964751;bandwidth 0.0399998
+S6_50-200-0.5-300;offline;partial 6;1320;true dBFS -26.7062;present 1;dB err -2.05439;cents err 1.82706;bandwidth 0.0336802
+S6_50-200-0.5-300;offline;partial 7;1540;true dBFS -28.0451;present 1;dB err -2.24002;cents err 1.5526;bandwidth 0.0291619
+S6_50-200-0.5-300;offline;partial 8;1760;true dBFS -29.205;present 1;dB err -2.34154;cents err 0.882328;bandwidth 0.0266711
+S6_50-200-0.5-300;offline;partial 9;1980;true dBFS -30.228;present 1;dB err -2.33729;cents err 0.15497;bandwidth 0.0264441
+S6_50-200-0.5-300;offline;partial 10;2200;true dBFS -31.1432;present 1;dB err -2.25158;cents err -0.46115;bandwidth 0.0289466
+S6_50-200-0.5-300;offline;partial 11;2420;true dBFS -31.971;present 1;dB err -2.17648;cents err -0.860039;bandwidth 0.0346983
+S6_50-200-0.5-300;offline;partial 12;2640;true dBFS -32.7268;present 1;dB err -2.10905;cents err -0.959747;bandwidth 0.0441445
+S6_50-200-0.5-300;offline;partial 13;2860;true dBFS -33.422;present 1;dB err -2.0842;cents err -0.660724;bandwidth 0.0576114
+S6_50-200-0.5-300;offline;partial 14;3080;true dBFS -34.0657;present 1;dB err -2.0684;cents err 0.157394;bandwidth 0.0544916
+S6_50-200-0.5-300;offline;partial 15;3300;true dBFS -34.665;present 1;dB err -1.9693;cents err 0.682533;bandwidth 0.0420834
+S6_50-200-0.5-300;offline;partial 16;3520;true dBFS -35.2256;present 1;dB err -1.971;cents err 0.705778;bandwidth 0.0332352
+S6_50-200-0.5-300;live low-latency;partial 1;220;true dBFS -11.1432;present 1;dB err -0.393634;cents err -5.8837;bandwidth 0.00245956
+S6_50-200-0.5-300;live low-latency;partial 2;440;true dBFS -17.1638;present 1;dB err -0.524463;cents err -5.13277;bandwidth 0.104452
+S6_50-200-0.5-300;live low-latency;partial 3;660;true dBFS -20.6856;present 1;dB err -0.883177;cents err -3.79822;bandwidth 0.088321
+S6_50-200-0.5-300;live low-latency;partial 4;880;true dBFS -23.1844;present 1;dB err -1.33467;cents err -1.73139;bandwidth 0.0966833
+S6_50-200-0.5-300;live low-latency;partial 5;1100;true dBFS -25.1226;present 1;dB err -1.7574;cents err 0.964751;bandwidth 0.0399998
+S6_50-200-0.5-300;live low-latency;partial 6;1320;true dBFS -26.7062;present 1;dB err -2.05439;cents err 1.82706;bandwidth 0.0336802
+S6_50-200-0.5-300;live low-latency;partial 7;1540;true dBFS -28.0451;present 1;dB err -2.24002;cents err 1.5526;bandwidth 0.0291619
+S6_50-200-0.5-300;live low-latency;partial 8;1760;true dBFS -29.205;present 1;dB err -2.34154;cents err 0.882328;bandwidth 0.0266711
+S6_50-200-0.5-300;live low-latency;partial 9;1980;true dBFS -30.228;present 1;dB err -2.33729;cents err 0.15497;bandwidth 0.0264441
+S6_50-200-0.5-300;live low-latency;partial 10;2200;true dBFS -31.1432;present 1;dB err -2.25158;cents err -0.46115;bandwidth 0.0289466
+S6_50-200-0.5-300;live low-latency;partial 11;2420;true dBFS -31.971;present 1;dB err -2.17648;cents err -0.860039;bandwidth 0.0346983
+S6_50-200-0.5-300;live low-latency;partial 12;2640;true dBFS -32.7268;present 1;dB err -2.10905;cents err -0.959747;bandwidth 0.0441445
+S6_50-200-0.5-300;live low-latency;partial 13;2860;true dBFS -33.422;present 1;dB err -2.0842;cents err -0.660724;bandwidth 0.0576114
+S6_50-200-0.5-300;live low-latency;partial 14;3080;true dBFS -34.0657;present 1;dB err -2.0684;cents err 0.157394;bandwidth 0.0544916
+S6_50-200-0.5-300;live low-latency;partial 15;3300;true dBFS -34.665;present 1;dB err -1.9693;cents err 0.682533;bandwidth 0.0420834
+S6_50-200-0.5-300;live low-latency;partial 16;3520;true dBFS -35.2256;present 1;dB err -1.971;cents err 0.705778;bandwidth 0.0332352
+S6_50-200-0.5-300;live high-precision;partial 1;220;true dBFS -11.1432;present 1;dB err -0.393634;cents err -5.8837;bandwidth 0.00245956
+S6_50-200-0.5-300;live high-precision;partial 2;440;true dBFS -17.1638;present 1;dB err -0.524463;cents err -5.13277;bandwidth 0.104452
+S6_50-200-0.5-300;live high-precision;partial 3;660;true dBFS -20.6856;present 1;dB err -0.883177;cents err -3.79822;bandwidth 0.088321
+S6_50-200-0.5-300;live high-precision;partial 4;880;true dBFS -23.1844;present 1;dB err -1.33467;cents err -1.73139;bandwidth 0.0966833
+S6_50-200-0.5-300;live high-precision;partial 5;1100;true dBFS -25.1226;present 1;dB err -1.7574;cents err 0.964751;bandwidth 0.0399998
+S6_50-200-0.5-300;live high-precision;partial 6;1320;true dBFS -26.7062;present 1;dB err -2.05439;cents err 1.82706;bandwidth 0.0336802
+S6_50-200-0.5-300;live high-precision;partial 7;1540;true dBFS -28.0451;present 1;dB err -2.24002;cents err 1.5526;bandwidth 0.0291619
+S6_50-200-0.5-300;live high-precision;partial 8;1760;true dBFS -29.205;present 1;dB err -2.34154;cents err 0.882328;bandwidth 0.0266733
+S6_50-200-0.5-300;live high-precision;partial 9;1980;true dBFS -30.228;present 1;dB err -2.33729;cents err 0.15497;bandwidth 0.0264441
+S6_50-200-0.5-300;live high-precision;partial 10;2200;true dBFS -31.1432;present 1;dB err -2.25158;cents err -0.46115;bandwidth 0.0289467
+S6_50-200-0.5-300;live high-precision;partial 11;2420;true dBFS -31.971;present 1;dB err -2.17648;cents err -0.860039;bandwidth 0.0346983
+S6_50-200-0.5-300;live high-precision;partial 12;2640;true dBFS -32.7268;present 1;dB err -2.10905;cents err -0.959747;bandwidth 0.0441445
+S6_50-200-0.5-300;live high-precision;partial 13;2860;true dBFS -33.422;present 1;dB err -2.0842;cents err -0.660724;bandwidth 0.0576114
+S6_50-200-0.5-300;live high-precision;partial 14;3080;true dBFS -34.0657;present 1;dB err -2.0684;cents err 0.157394;bandwidth 0.0544916
+S6_50-200-0.5-300;live high-precision;partial 15;3300;true dBFS -34.665;present 1;dB err -1.9693;cents err 0.682533;bandwidth 0.0420841
+S6_50-200-0.5-300;live high-precision;partial 16;3520;true dBFS -35.2256;present 1;dB err -1.971;cents err 0.705778;bandwidth 0.0332352
+S6_5-600-0.25-150;offline;partial 1;220;true dBFS -11.0982;present 1;dB err -0.396506;cents err -5.8837;bandwidth 0.00245962
+S6_5-600-0.25-150;offline;partial 2;440;true dBFS -17.1188;present 1;dB err -0.529795;cents err -5.13277;bandwidth 0.104459
+S6_5-600-0.25-150;offline;partial 3;660;true dBFS -20.6406;present 1;dB err -0.88183;cents err -3.79758;bandwidth 0.0883293
+S6_5-600-0.25-150;offline;partial 4;880;true dBFS -23.1394;present 1;dB err -1.3267;cents err -1.73091;bandwidth 0.0966832
+S6_5-600-0.25-150;offline;partial 5;1100;true dBFS -25.0776;present 1;dB err -1.7555;cents err 0.965135;bandwidth 0.0400123
+S6_5-600-0.25-150;offline;partial 6;1320;true dBFS -26.6612;present 1;dB err -2.05118;cents err 1.82706;bandwidth 0.0336801
+S6_5-600-0.25-150;offline;partial 7;1540;true dBFS -28.0001;present 1;dB err -2.20969;cents err 1.5526;bandwidth 0.029162
+S6_5-600-0.25-150;offline;partial 8;1760;true dBFS -29.16;present 1;dB err -2.31616;cents err 0.883648;bandwidth 0.0266803
+S6_5-600-0.25-150;offline;partial 9;1980;true dBFS -30.183;present 1;dB err -2.32263;cents err 0.155931;bandwidth 0.0264622
+S6_5-600-0.25-150;offline;partial 10;2200;true dBFS -31.0982;present 1;dB err -2.18881;cents err -0.458652;bandwidth 0.0289608
+S6_5-600-0.25-150;offline;partial 11;2420;true dBFS -31.926;present 1;dB err -2.13029;cents err -0.85934;bandwidth 0.0346984
+S6_5-600-0.25-150;offline;partial 12;2640;true dBFS -32.6818;present 1;dB err -2.07405;cents err -0.959266;bandwidth 0.0441446
+S6_5-600-0.25-150;offline;partial 13;2860;true dBFS -33.377;present 1;dB err -2.042;cents err -0.659246;bandwidth 0.0576291
+S6_5-600-0.25-150;offline;partial 14;3080;true dBFS -34.0207;present 1;dB err -2.01337;cents err 0.157394;bandwidth 0.0544774
+S6_5-600-0.25-150;offline;partial 15;3300;true dBFS -34.62;present 1;dB err -2.01602;cents err 0.682533;bandwidth 0.0420833
+S6_5-600-0.25-150;offline;partial 16;3520;true dBFS -35.1806;present 1;dB err -1.96943;cents err 0.706018;bandwidth 0.0332352
+S6_5-600-0.25-150;live low-latency;partial 1;220;true dBFS -11.0982;present 1;dB err -0.396506;cents err -5.8837;bandwidth 0.00245962
+S6_5-600-0.25-150;live low-latency;partial 2;440;true dBFS -17.1188;present 1;dB err -0.529795;cents err -5.13277;bandwidth 0.104459
+S6_5-600-0.25-150;live low-latency;partial 3;660;true dBFS -20.6406;present 1;dB err -0.88183;cents err -3.79758;bandwidth 0.0883293
+S6_5-600-0.25-150;live low-latency;partial 4;880;true dBFS -23.1394;present 1;dB err -1.3267;cents err -1.73091;bandwidth 0.0966832
+S6_5-600-0.25-150;live low-latency;partial 5;1100;true dBFS -25.0776;present 1;dB err -1.7555;cents err 0.965135;bandwidth 0.0400123
+S6_5-600-0.25-150;live low-latency;partial 6;1320;true dBFS -26.6612;present 1;dB err -2.05118;cents err 1.82706;bandwidth 0.0336801
+S6_5-600-0.25-150;live low-latency;partial 7;1540;true dBFS -28.0001;present 1;dB err -2.20969;cents err 1.5526;bandwidth 0.029162
+S6_5-600-0.25-150;live low-latency;partial 8;1760;true dBFS -29.16;present 1;dB err -2.31616;cents err 0.883648;bandwidth 0.0266803
+S6_5-600-0.25-150;live low-latency;partial 9;1980;true dBFS -30.183;present 1;dB err -2.32263;cents err 0.155931;bandwidth 0.0264622
+S6_5-600-0.25-150;live low-latency;partial 10;2200;true dBFS -31.0982;present 1;dB err -2.18881;cents err -0.458652;bandwidth 0.0289608
+S6_5-600-0.25-150;live low-latency;partial 11;2420;true dBFS -31.926;present 1;dB err -2.13029;cents err -0.85934;bandwidth 0.0346984
+S6_5-600-0.25-150;live low-latency;partial 12;2640;true dBFS -32.6818;present 1;dB err -2.07405;cents err -0.959266;bandwidth 0.0441446
+S6_5-600-0.25-150;live low-latency;partial 13;2860;true dBFS -33.377;present 1;dB err -2.042;cents err -0.659246;bandwidth 0.0576291
+S6_5-600-0.25-150;live low-latency;partial 14;3080;true dBFS -34.0207;present 1;dB err -2.01337;cents err 0.157394;bandwidth 0.0544774
+S6_5-600-0.25-150;live low-latency;partial 15;3300;true dBFS -34.62;present 1;dB err -2.01602;cents err 0.682533;bandwidth 0.0420833
+S6_5-600-0.25-150;live low-latency;partial 16;3520;true dBFS -35.1806;present 1;dB err -1.96943;cents err 0.706018;bandwidth 0.0332352
+S6_5-600-0.25-150;live high-precision;partial 1;220;true dBFS -11.0982;present 1;dB err -0.396506;cents err -5.8837;bandwidth 0.00245962
+S6_5-600-0.25-150;live high-precision;partial 2;440;true dBFS -17.1188;present 1;dB err -0.529795;cents err -5.13277;bandwidth 0.104459
+S6_5-600-0.25-150;live high-precision;partial 3;660;true dBFS -20.6406;present 1;dB err -0.88183;cents err -3.79758;bandwidth 0.0883293
+S6_5-600-0.25-150;live high-precision;partial 4;880;true dBFS -23.1394;present 1;dB err -1.3267;cents err -1.73091;bandwidth 0.0966832
+S6_5-600-0.25-150;live high-precision;partial 5;1100;true dBFS -25.0776;present 1;dB err -1.7555;cents err 0.965135;bandwidth 0.0400123
+S6_5-600-0.25-150;live high-precision;partial 6;1320;true dBFS -26.6612;present 1;dB err -2.05118;cents err 1.82706;bandwidth 0.0336801
+S6_5-600-0.25-150;live high-precision;partial 7;1540;true dBFS -28.0001;present 1;dB err -2.20969;cents err 1.5526;bandwidth 0.029162
+S6_5-600-0.25-150;live high-precision;partial 8;1760;true dBFS -29.16;present 1;dB err -2.31616;cents err 0.883648;bandwidth 0.0266803
+S6_5-600-0.25-150;live high-precision;partial 9;1980;true dBFS -30.183;present 1;dB err -2.32263;cents err 0.155931;bandwidth 0.0264622
+S6_5-600-0.25-150;live high-precision;partial 10;2200;true dBFS -31.0982;present 1;dB err -2.18881;cents err -0.458652;bandwidth 0.0289608
+S6_5-600-0.25-150;live high-precision;partial 11;2420;true dBFS -31.926;present 1;dB err -2.13029;cents err -0.85934;bandwidth 0.0346984
+S6_5-600-0.25-150;live high-precision;partial 12;2640;true dBFS -32.6818;present 1;dB err -2.07405;cents err -0.959266;bandwidth 0.0441446
+S6_5-600-0.25-150;live high-precision;partial 13;2860;true dBFS -33.377;present 1;dB err -2.042;cents err -0.659246;bandwidth 0.0576291
+S6_5-600-0.25-150;live high-precision;partial 14;3080;true dBFS -34.0207;present 1;dB err -2.01337;cents err 0.157394;bandwidth 0.0544774
+S6_5-600-0.25-150;live high-precision;partial 15;3300;true dBFS -34.62;present 1;dB err -2.01602;cents err 0.682533;bandwidth 0.0420833
+S6_5-600-0.25-150;live high-precision;partial 16;3520;true dBFS -35.1806;present 1;dB err -1.96943;cents err 0.706018;bandwidth 0.0332352
+S6_300-300-0.7-500;offline;partial 1;220;true dBFS -11.1441;present 1;dB err -0.395554;cents err -5.8837;bandwidth 0.00248585
+S6_300-300-0.7-500;offline;partial 2;440;true dBFS -17.1647;present 1;dB err -0.528549;cents err -5.13277;bandwidth 0.104523
+S6_300-300-0.7-500;offline;partial 3;660;true dBFS -20.6865;present 1;dB err -0.879391;cents err -3.79758;bandwidth 0.0883534
+S6_300-300-0.7-500;offline;partial 4;880;true dBFS -23.1853;present 1;dB err -1.32974;cents err -1.72971;bandwidth 0.0966881
+S6_300-300-0.7-500;offline;partial 5;1100;true dBFS -25.1235;present 1;dB err -1.7508;cents err 0.963215;bandwidth 0.0400182
+S6_300-300-0.7-500;offline;partial 6;1320;true dBFS -26.7071;present 1;dB err -2.04565;cents err 1.82626;bandwidth 0.0337269
+S6_300-300-0.7-500;offline;partial 7;1540;true dBFS -28.046;present 1;dB err -2.25476;cents err 1.5526;bandwidth 0.0292231
+S6_300-300-0.7-500;offline;partial 8;1760;true dBFS -29.2059;present 1;dB err -2.35705;cents err 0.883648;bandwidth 0.0267312
+S6_300-300-0.7-500;offline;partial 9;1980;true dBFS -30.2289;present 1;dB err -2.33053;cents err 0.15497;bandwidth 0.026474
+S6_300-300-0.7-500;offline;partial 10;2200;true dBFS -31.1441;present 1;dB err -2.26111;cents err -0.46115;bandwidth 0.0289852
+S6_300-300-0.7-500;offline;partial 11;2420;true dBFS -31.9719;present 1;dB err -2.17211;cents err -0.860039;bandwidth 0.0347102
+S6_300-300-0.7-500;offline;partial 12;2640;true dBFS -32.7277;present 1;dB err -2.1072;cents err -0.959747;bandwidth 0.0441912
+S6_300-300-0.7-500;offline;partial 13;2860;true dBFS -33.4229;present 1;dB err -2.08283;cents err -0.661611;bandwidth 0.0576392
+S6_300-300-0.7-500;offline;partial 14;3080;true dBFS -34.0666;present 1;dB err -2.08166;cents err 0.156571;bandwidth 0.0545149
+S6_300-300-0.7-500;offline;partial 15;3300;true dBFS -34.6659;present 1;dB err -1.99929;cents err 0.682277;bandwidth 0.0420991
+S6_300-300-0.7-500;offline;partial 16;3520;true dBFS -35.2265;present 1;dB err -1.95185;cents err 0.705778;bandwidth 0.0332594
+S6_300-300-0.7-500;live low-latency;partial 1;220;true dBFS -11.1441;present 1;dB err -0.395554;cents err -5.8837;bandwidth 0.00248585
+S6_300-300-0.7-500;live low-latency;partial 2;440;true dBFS -17.1647;present 1;dB err -0.528549;cents err -5.13277;bandwidth 0.104523
+S6_300-300-0.7-500;live low-latency;partial 3;660;true dBFS -20.6865;present 1;dB err -0.879391;cents err -3.79758;bandwidth 0.0883534
+S6_300-300-0.7-500;live low-latency;partial 4;880;true dBFS -23.1853;present 1;dB err -1.32974;cents err -1.72971;bandwidth 0.0966881
+S6_300-300-0.7-500;live low-latency;partial 5;1100;true dBFS -25.1235;present 1;dB err -1.7508;cents err 0.963215;bandwidth 0.0400182
+S6_300-300-0.7-500;live low-latency;partial 6;1320;true dBFS -26.7071;present 1;dB err -2.04565;cents err 1.82626;bandwidth 0.0337269
+S6_300-300-0.7-500;live low-latency;partial 7;1540;true dBFS -28.046;present 1;dB err -2.25476;cents err 1.5526;bandwidth 0.0292231
+S6_300-300-0.7-500;live low-latency;partial 8;1760;true dBFS -29.2059;present 1;dB err -2.35705;cents err 0.883648;bandwidth 0.0267312
+S6_300-300-0.7-500;live low-latency;partial 9;1980;true dBFS -30.2289;present 1;dB err -2.33053;cents err 0.15497;bandwidth 0.026474
+S6_300-300-0.7-500;live low-latency;partial 10;2200;true dBFS -31.1441;present 1;dB err -2.26111;cents err -0.46115;bandwidth 0.0289852
+S6_300-300-0.7-500;live low-latency;partial 11;2420;true dBFS -31.9719;present 1;dB err -2.17211;cents err -0.860039;bandwidth 0.0347102
+S6_300-300-0.7-500;live low-latency;partial 12;2640;true dBFS -32.7277;present 1;dB err -2.1072;cents err -0.959747;bandwidth 0.0441912
+S6_300-300-0.7-500;live low-latency;partial 13;2860;true dBFS -33.4229;present 1;dB err -2.08283;cents err -0.661611;bandwidth 0.0576392
+S6_300-300-0.7-500;live low-latency;partial 14;3080;true dBFS -34.0666;present 1;dB err -2.08166;cents err 0.156571;bandwidth 0.0545149
+S6_300-300-0.7-500;live low-latency;partial 15;3300;true dBFS -34.6659;present 1;dB err -1.99929;cents err 0.682277;bandwidth 0.0420991
+S6_300-300-0.7-500;live low-latency;partial 16;3520;true dBFS -35.2265;present 1;dB err -1.95185;cents err 0.705778;bandwidth 0.0332594
+S6_300-300-0.7-500;live high-precision;partial 1;220;true dBFS -11.1441;present 1;dB err -0.395554;cents err -5.8837;bandwidth 0.00248585
+S6_300-300-0.7-500;live high-precision;partial 2;440;true dBFS -17.1647;present 1;dB err -0.528549;cents err -5.13277;bandwidth 0.104523
+S6_300-300-0.7-500;live high-precision;partial 3;660;true dBFS -20.6865;present 1;dB err -0.879391;cents err -3.79758;bandwidth 0.0883534
+S6_300-300-0.7-500;live high-precision;partial 4;880;true dBFS -23.1853;present 1;dB err -1.32974;cents err -1.72971;bandwidth 0.0966881
+S6_300-300-0.7-500;live high-precision;partial 5;1100;true dBFS -25.1235;present 1;dB err -1.7508;cents err 0.963215;bandwidth 0.0400182
+S6_300-300-0.7-500;live high-precision;partial 6;1320;true dBFS -26.7071;present 1;dB err -2.04565;cents err 1.82626;bandwidth 0.0337269
+S6_300-300-0.7-500;live high-precision;partial 7;1540;true dBFS -28.046;present 1;dB err -2.25476;cents err 1.5526;bandwidth 0.0292231
+S6_300-300-0.7-500;live high-precision;partial 8;1760;true dBFS -29.2059;present 1;dB err -2.35705;cents err 0.883648;bandwidth 0.0267312
+S6_300-300-0.7-500;live high-precision;partial 9;1980;true dBFS -30.2289;present 1;dB err -2.33053;cents err 0.15497;bandwidth 0.026474
+S6_300-300-0.7-500;live high-precision;partial 10;2200;true dBFS -31.1441;present 1;dB err -2.26111;cents err -0.46115;bandwidth 0.0289852
+S6_300-300-0.7-500;live high-precision;partial 11;2420;true dBFS -31.9719;present 1;dB err -2.17211;cents err -0.860039;bandwidth 0.0347102
+S6_300-300-0.7-500;live high-precision;partial 12;2640;true dBFS -32.7277;present 1;dB err -2.1072;cents err -0.959747;bandwidth 0.0441912
+S6_300-300-0.7-500;live high-precision;partial 13;2860;true dBFS -33.4229;present 1;dB err -2.08283;cents err -0.661611;bandwidth 0.0576392
+S6_300-300-0.7-500;live high-precision;partial 14;3080;true dBFS -34.0666;present 1;dB err -2.08166;cents err 0.156571;bandwidth 0.0545149
+S6_300-300-0.7-500;live high-precision;partial 15;3300;true dBFS -34.6659;present 1;dB err -1.99929;cents err 0.682277;bandwidth 0.0420991
+S6_300-300-0.7-500;live high-precision;partial 16;3520;true dBFS -35.2265;present 1;dB err -1.95185;cents err 0.705778;bandwidth 0.0332594
+S7_missingF0;offline;partial 1;440;true dBFS -16.702;present 1;dB err -0.808897;cents err -5.13349;bandwidth 0.00267161
+S7_missingF0;offline;partial 2;660;true dBFS -20.2238;present 1;dB err -1.61325;cents err -3.80351;bandwidth 0.0966131
+S7_missingF0;offline;partial 3;880;true dBFS -22.7226;present 1;dB err -2.66129;cents err -1.74233;bandwidth 0.108805
+S7_missingF0;offline;partial 4;1100;true dBFS -24.6608;present 1;dB err -3.7735;cents err 0.960527;bandwidth 0.0353845
+S7_missingF0;offline;partial 5;1320;true dBFS -26.2444;present 1;dB err -4.77406;cents err 1.8205;bandwidth 0.0308633
+S7_missingF0;offline;partial 6;1540;true dBFS -27.5834;present 1;dB err -5.59875;cents err 1.53998;bandwidth 0.0281841
+S7_missingF0;offline;partial 7;1760;true dBFS -28.7432;present 1;dB err -6.14436;cents err 0.871286;bandwidth 0.0270804
+S7_missingF0;offline;partial 8;1980;true dBFS -29.7663;present 1;dB err -6.31342;cents err 0.148353;bandwidth 0.0271979
+S7_missingF0;offline;partial 9;2200;true dBFS -30.6814;present 1;dB err -6.18746;cents err -0.465954;bandwidth 0.0291114
+S7_missingF0;offline;partial 10;2420;true dBFS -31.5093;present 1;dB err -5.86063;cents err -0.864757;bandwidth 0.0336183
+S7_missingF0;offline;partial 11;2640;true dBFS -32.265;present 1;dB err -5.48386;cents err -0.961669;bandwidth 0.0418809
+S7_missingF0;offline;partial 12;2860;true dBFS -32.9603;present 1;dB err -5.20061;cents err -0.661907;bandwidth 0.0546372
+S7_missingF0;offline;partial 13;3080;true dBFS -33.604;present 1;dB err -5.04123;cents err 0.155885;bandwidth 0.0555422
+S7_missingF0;offline;partial 14;3300;true dBFS -34.2032;present 1;dB err -4.85021;cents err 0.674595;bandwidth 0.0421187
+S7_missingF0;offline;partial 15;3520;true dBFS -34.7638;present 1;dB err -4.82657;cents err 0.700137;bandwidth 0.0328594
+S7_missingF0;offline;partial 16;3740;true dBFS -35.2904;present 1;dB err -4.88683;cents err 0.468823;bandwidth 0.0275644
+S7_missingF0;live low-latency;partial 1;440;true dBFS -16.702;present 1;dB err -0.808897;cents err -5.13349;bandwidth 0.00267161
+S7_missingF0;live low-latency;partial 2;660;true dBFS -20.2238;present 1;dB err -1.61325;cents err -3.80351;bandwidth 0.0966131
+S7_missingF0;live low-latency;partial 3;880;true dBFS -22.7226;present 1;dB err -2.66129;cents err -1.74233;bandwidth 0.108805
+S7_missingF0;live low-latency;partial 4;1100;true dBFS -24.6608;present 1;dB err -3.7735;cents err 0.960527;bandwidth 0.0353845
+S7_missingF0;live low-latency;partial 5;1320;true dBFS -26.2444;present 1;dB err -4.77406;cents err 1.8205;bandwidth 0.0308633
+S7_missingF0;live low-latency;partial 6;1540;true dBFS -27.5834;present 1;dB err -5.59875;cents err 1.53998;bandwidth 0.0281841
+S7_missingF0;live low-latency;partial 7;1760;true dBFS -28.7432;present 1;dB err -6.14436;cents err 0.871286;bandwidth 0.0270804
+S7_missingF0;live low-latency;partial 8;1980;true dBFS -29.7663;present 1;dB err -6.31342;cents err 0.148353;bandwidth 0.0271979
+S7_missingF0;live low-latency;partial 9;2200;true dBFS -30.6814;present 1;dB err -6.18746;cents err -0.465954;bandwidth 0.0291114
+S7_missingF0;live low-latency;partial 10;2420;true dBFS -31.5093;present 1;dB err -5.86063;cents err -0.864757;bandwidth 0.0336183
+S7_missingF0;live low-latency;partial 11;2640;true dBFS -32.265;present 1;dB err -5.48386;cents err -0.961669;bandwidth 0.0418809
+S7_missingF0;live low-latency;partial 12;2860;true dBFS -32.9603;present 1;dB err -5.20061;cents err -0.661907;bandwidth 0.0546372
+S7_missingF0;live low-latency;partial 13;3080;true dBFS -33.604;present 1;dB err -5.04123;cents err 0.155885;bandwidth 0.0555422
+S7_missingF0;live low-latency;partial 14;3300;true dBFS -34.2032;present 1;dB err -4.85021;cents err 0.674595;bandwidth 0.0421187
+S7_missingF0;live low-latency;partial 15;3520;true dBFS -34.7638;present 1;dB err -4.82657;cents err 0.700137;bandwidth 0.0328594
+S7_missingF0;live low-latency;partial 16;3740;true dBFS -35.2904;present 1;dB err -4.88683;cents err 0.468823;bandwidth 0.0275644
+S7_missingF0;live high-precision;partial 1;440;true dBFS -16.702;present 1;dB err -0.808897;cents err -5.13349;bandwidth 0.00267161
+S7_missingF0;live high-precision;partial 2;660;true dBFS -20.2238;present 1;dB err -1.61325;cents err -3.80351;bandwidth 0.0966131
+S7_missingF0;live high-precision;partial 3;880;true dBFS -22.7226;present 1;dB err -2.66129;cents err -1.74233;bandwidth 0.108805
+S7_missingF0;live high-precision;partial 4;1100;true dBFS -24.6608;present 1;dB err -3.7735;cents err 0.960527;bandwidth 0.0353845
+S7_missingF0;live high-precision;partial 5;1320;true dBFS -26.2444;present 1;dB err -4.77406;cents err 1.8205;bandwidth 0.0308633
+S7_missingF0;live high-precision;partial 6;1540;true dBFS -27.5834;present 1;dB err -5.59875;cents err 1.53998;bandwidth 0.0281841
+S7_missingF0;live high-precision;partial 7;1760;true dBFS -28.7432;present 1;dB err -6.14436;cents err 0.871286;bandwidth 0.0270804
+S7_missingF0;live high-precision;partial 8;1980;true dBFS -29.7663;present 1;dB err -6.31342;cents err 0.148353;bandwidth 0.0271979
+S7_missingF0;live high-precision;partial 9;2200;true dBFS -30.6814;present 1;dB err -6.18746;cents err -0.465954;bandwidth 0.0291114
+S7_missingF0;live high-precision;partial 10;2420;true dBFS -31.5093;present 1;dB err -5.86063;cents err -0.864757;bandwidth 0.0336183
+S7_missingF0;live high-precision;partial 11;2640;true dBFS -32.265;present 1;dB err -5.48386;cents err -0.961669;bandwidth 0.0418809
+S7_missingF0;live high-precision;partial 12;2860;true dBFS -32.9603;present 1;dB err -5.20061;cents err -0.661907;bandwidth 0.0546372
+S7_missingF0;live high-precision;partial 13;3080;true dBFS -33.604;present 1;dB err -5.04123;cents err 0.155885;bandwidth 0.0555424
+S7_missingF0;live high-precision;partial 14;3300;true dBFS -34.2032;present 1;dB err -4.85125;cents err 0.674595;bandwidth 0.0421187
+S7_missingF0;live high-precision;partial 15;3520;true dBFS -34.7638;present 1;dB err -4.80808;cents err 0.700137;bandwidth 0.0328594
+S7_missingF0;live high-precision;partial 16;3740;true dBFS -35.2904;present 1;dB err -4.8626;cents err 0.468823;bandwidth 0.0275645
+S7_h2+12dB;offline;partial 1;220;true dBFS -19.4365;present 1;dB err -0.1833;cents err -5.88467;bandwidth 0.12204
+S7_h2+12dB;offline;partial 2;440;true dBFS -7.43654;present 1;dB err -0.121834;cents err -5.13217;bandwidth 0.00230655
+S7_h2+12dB;offline;partial 3;660;true dBFS -28.979;present 0.340102;dB err nan;cents err nan;bandwidth 0.837856
+S7_h2+12dB;offline;partial 4;880;true dBFS -31.4777;present 1;dB err -0.241948;cents err -1.73151;bandwidth 0.0895141
+S7_h2+12dB;offline;partial 5;1100;true dBFS -33.4159;present 1;dB err -0.25568;cents err 0.964751;bandwidth 0.0427275
+S7_h2+12dB;offline;partial 6;1320;true dBFS -34.9996;present 1;dB err -0.175799;cents err 1.8261;bandwidth 0.0350863
+S7_h2+12dB;offline;partial 7;1540;true dBFS -36.3385;present 1;dB err -0.102682;cents err 1.55054;bandwidth 0.0294292
+S7_h2+12dB;offline;partial 8;1760;true dBFS -37.4983;present 1;dB err -0.0507758;cents err 0.880887;bandwidth 0.0263417
+S7_h2+12dB;offline;partial 9;1980;true dBFS -38.5214;present 0.741117;dB err -0.0274276;cents err 0.153262;bandwidth 0.0263286
+S7_h2+12dB;offline;partial 10;2200;true dBFS -39.4365;present 1;dB err -0.0357899;cents err -0.462303;bandwidth 0.029178
+S7_h2+12dB;offline;partial 11;2420;true dBFS -40.2644;present 0.71066;dB err -0.0748352;cents err -0.861612;bandwidth 0.0356473
+S7_h2+12dB;offline;partial 12;2640;true dBFS -41.0202;present 1;dB err -0.138559;cents err -0.959747;bandwidth 0.045317
+S7_h2+12dB;offline;partial 13;2860;true dBFS -41.7154;present 1;dB err -0.216169;cents err -0.659985;bandwidth 0.0585526
+S7_h2+12dB;offline;partial 14;3080;true dBFS -42.3591;present 1;dB err -0.267201;cents err 0.157669;bandwidth 0.0543889
+S7_h2+12dB;offline;partial 15;3300;true dBFS -42.9584;present 1;dB err -0.190281;cents err 0.681893;bandwidth 0.0422201
+S7_h2+12dB;offline;partial 16;3520;true dBFS -43.5189;present 1;dB err -0.115111;cents err 0.705058;bandwidth 0.0333407
+S7_h2+12dB;live low-latency;partial 1;220;true dBFS -19.4365;present 1;dB err -0.183305;cents err -5.88467;bandwidth 0.12204
+S7_h2+12dB;live low-latency;partial 2;440;true dBFS -7.43654;present 1;dB err -0.121834;cents err -5.13217;bandwidth 0.00230655
+S7_h2+12dB;live low-latency;partial 3;660;true dBFS -28.979;present 1;dB err -0.17075;cents err -3.79597;bandwidth 0.838367
+S7_h2+12dB;live low-latency;partial 4;880;true dBFS -31.4777;present 1;dB err -0.241948;cents err -1.73151;bandwidth 0.0895692
+S7_h2+12dB;live low-latency;partial 5;1100;true dBFS -33.4159;present 1;dB err -0.255689;cents err 0.964751;bandwidth 0.0427569
+S7_h2+12dB;live low-latency;partial 6;1320;true dBFS -34.9996;present 1;dB err -0.175758;cents err 1.8261;bandwidth 0.0351051
+S7_h2+12dB;live low-latency;partial 7;1540;true dBFS -36.3385;present 1;dB err -0.102693;cents err 1.55054;bandwidth 0.0294492
+S7_h2+12dB;live low-latency;partial 8;1760;true dBFS -37.4983;present 1;dB err -0.050716;cents err 0.880887;bandwidth 0.0263417
+S7_h2+12dB;live low-latency;partial 9;1980;true dBFS -38.5214;present 1;dB err -0.0273646;cents err 0.153262;bandwidth 0.0261303
+S7_h2+12dB;live low-latency;partial 10;2200;true dBFS -39.4365;present 1;dB err -0.0357305;cents err -0.462303;bandwidth 0.029068
+S7_h2+12dB;live low-latency;partial 11;2420;true dBFS -40.2644;present 0.84264;dB err -0.0749622;cents err -0.861612;bandwidth 0.0354744
+S7_h2+12dB;live low-latency;partial 12;2640;true dBFS -41.0202;present 1;dB err -0.138605;cents err -0.959747;bandwidth 0.045235
+S7_h2+12dB;live low-latency;partial 13;2860;true dBFS -41.7154;present 0.86802;dB err -0.215986;cents err -0.659837;bandwidth 0.0586052
+S7_h2+12dB;live low-latency;partial 14;3080;true dBFS -42.3591;present 1;dB err -0.266967;cents err 0.157669;bandwidth 0.0543912
+S7_h2+12dB;live low-latency;partial 15;3300;true dBFS -42.9584;present 0.989848;dB err -0.190297;cents err 0.681893;bandwidth 0.0422202
+S7_h2+12dB;live low-latency;partial 16;3520;true dBFS -43.5189;present 1;dB err -0.115327;cents err 0.705058;bandwidth 0.0333408
+S7_h2+12dB;live high-precision;partial 1;220;true dBFS -19.4365;present 1;dB err -0.183371;cents err -5.88467;bandwidth 0.12204
+S7_h2+12dB;live high-precision;partial 2;440;true dBFS -7.43654;present 1;dB err -0.121832;cents err -5.13217;bandwidth 0.00230655
+S7_h2+12dB;live high-precision;partial 3;660;true dBFS -28.979;present 1;dB err -0.170038;cents err -3.79597;bandwidth 0.838367
+S7_h2+12dB;live high-precision;partial 4;880;true dBFS -31.4777;present 1;dB err -0.241978;cents err -1.73151;bandwidth 0.0895692
+S7_h2+12dB;live high-precision;partial 5;1100;true dBFS -33.4159;present 1;dB err -0.270204;cents err 0.964751;bandwidth 0.0427569
+S7_h2+12dB;live high-precision;partial 6;1320;true dBFS -34.9996;present 1;dB err -0.163431;cents err 1.8261;bandwidth 0.0351051
+S7_h2+12dB;live high-precision;partial 7;1540;true dBFS -36.3385;present 1;dB err -0.102805;cents err 1.55054;bandwidth 0.0294492
+S7_h2+12dB;live high-precision;partial 8;1760;true dBFS -37.4983;present 1;dB err -0.0505782;cents err 0.880887;bandwidth 0.0263417
+S7_h2+12dB;live high-precision;partial 9;1980;true dBFS -38.5214;present 1;dB err -0.0273311;cents err 0.153262;bandwidth 0.0261303
+S7_h2+12dB;live high-precision;partial 10;2200;true dBFS -39.4365;present 1;dB err -0.00913662;cents err -0.462303;bandwidth 0.029068
+S7_h2+12dB;live high-precision;partial 11;2420;true dBFS -40.2644;present 1;dB err -0.0903212;cents err -0.861612;bandwidth 0.0353612
+S7_h2+12dB;live high-precision;partial 12;2640;true dBFS -41.0202;present 1;dB err -0.138514;cents err -0.959747;bandwidth 0.0451846
+S7_h2+12dB;live high-precision;partial 13;2860;true dBFS -41.7154;present 1;dB err -0.215867;cents err -0.659985;bandwidth 0.0586568
+S7_h2+12dB;live high-precision;partial 14;3080;true dBFS -42.3591;present 1;dB err -0.266797;cents err 0.157669;bandwidth 0.054458
+S7_h2+12dB;live high-precision;partial 15;3300;true dBFS -42.9584;present 1;dB err -0.190262;cents err 0.681893;bandwidth 0.042287
+S7_h2+12dB;live high-precision;partial 16;3520;true dBFS -43.5189;present 1;dB err -0.115351;cents err 0.705058;bandwidth 0.0334082
+S7_sine1k;offline;partial 1;1000;true dBFS -6.02054;present 1;dB err -0.0946645;cents err -2.27575;bandwidth 0.000564803
+S7_sine1k;live low-latency;partial 1;1000;true dBFS -6.02054;present 1;dB err -0.0946645;cents err -2.27575;bandwidth 0.000564803
+S7_sine1k;live high-precision;partial 1;1000;true dBFS -6.02054;present 1;dB err -0.094665;cents err -2.27575;bandwidth 0.000564797
+S8_dyad;offline;partial 1;220;true dBFS -14.4146;present 0.182741;dB err nan;cents err nan;bandwidth 0.296679
+S8_dyad;offline;partial 2;330;true dBFS -14.4146;present 0.19797;dB err nan;cents err nan;bandwidth 0.241391
+S8_dyad;offline;partial 3;440;true dBFS -20.4352;present 0.0761421;dB err nan;cents err nan;bandwidth 0.29899
+S8_dyad;offline;partial 4;660;true dBFS -23.9571;present 1;dB err -1.30758;cents err -4.02238;bandwidth 0.179207
+S8_dyad;offline;partial 5;880;true dBFS -26.4558;present 0.329949;dB err nan;cents err nan;bandwidth 0.306185
+S8_dyad;offline;partial 6;990;true dBFS -23.9571;present 1;dB err -3.24621;cents err -1.01095;bandwidth 0.217858
+S8_dyad;offline;partial 7;1100;true dBFS -28.394;present 0.324873;dB err nan;cents err nan;bandwidth 0.353669
+S8_dyad;offline;partial 8;1320;true dBFS -29.9777;present 1;dB err -1.66712;cents err 1.75957;bandwidth 0.169741
+S8_dyad;offline;partial 9;1540;true dBFS -31.3166;present 0.832487;dB err -3.18586;cents err -11.0249;bandwidth 0.297268
+S8_dyad;offline;partial 10;1650;true dBFS -28.394;present 1;dB err -3.28277;cents err -3.25412;bandwidth 0.218068
+S8_dyad;offline;partial 11;1760;true dBFS -32.4764;present 0.928934;dB err -2.80544;cents err 10.7702;bandwidth 0.306386
+S8_dyad;offline;partial 12;1980;true dBFS -33.4995;present 1;dB err -1.21704;cents err 0.0701225;bandwidth 0.158195
+S8_dyad;offline;partial 13;2200;true dBFS -34.4146;present 0.93401;dB err -2.02596;cents err -5.89178;bandwidth 0.27627
+S8_dyad;offline;partial 14;2310;true dBFS -31.3166;present 1;dB err -3.21877;cents err 1.52202;bandwidth 0.201522
+S8_dyad;offline;partial 15;2420;true dBFS -35.2425;present 0.949239;dB err -3.45059;cents err 7.79404;bandwidth 0.32297
+S8_dyad;offline;partial 16;2640;true dBFS -35.9983;present 1;dB err -1.32161;cents err -1.05955;bandwidth 0.163402
+S8_dyad;live low-latency;partial 1;220;true dBFS -14.4146;present 0.106599;dB err nan;cents err nan;bandwidth 0.46468
+S8_dyad;live low-latency;partial 2;330;true dBFS -14.4146;present 0.335025;dB err nan;cents err nan;bandwidth 0.451762
+S8_dyad;live low-latency;partial 3;440;true dBFS -20.4352;present 0.035533;dB err nan;cents err nan;bandwidth 0.498003
+S8_dyad;live low-latency;partial 4;660;true dBFS -23.9571;present 0.690355;dB err -1.50149;cents err -2.48077;bandwidth 0.568797
+S8_dyad;live low-latency;partial 5;880;true dBFS -26.4558;present 0.106599;dB err nan;cents err nan;bandwidth 0.61474
+S8_dyad;live low-latency;partial 6;990;true dBFS -23.9571;present 0.741117;dB err -3.23007;cents err -1.61232;bandwidth 0.437794
+S8_dyad;live low-latency;partial 7;1100;true dBFS -28.394;present 0.101523;dB err nan;cents err nan;bandwidth 0.592312
+S8_dyad;live low-latency;partial 8;1320;true dBFS -29.9777;present 0.680203;dB err -2.20268;cents err 1.93661;bandwidth 0.531024
+S8_dyad;live low-latency;partial 9;1540;true dBFS -31.3166;present 0.279188;dB err nan;cents err nan;bandwidth 0.540772
+S8_dyad;live low-latency;partial 10;1650;true dBFS -28.394;present 0.593909;dB err -4.4154;cents err -3.57379;bandwidth 0.418379
+S8_dyad;live low-latency;partial 11;1760;true dBFS -32.4764;present 0.304569;dB err nan;cents err nan;bandwidth 0.494118
+S8_dyad;live low-latency;partial 12;1980;true dBFS -33.4995;present 0.649746;dB err -1.46634;cents err 0.231063;bandwidth 0.511555
+S8_dyad;live low-latency;partial 13;2200;true dBFS -34.4146;present 0.248731;dB err nan;cents err nan;bandwidth 0.519972
+S8_dyad;live low-latency;partial 14;2310;true dBFS -31.3166;present 0.64467;dB err -4.85129;cents err 1.13826;bandwidth 0.409655
+S8_dyad;live low-latency;partial 15;2420;true dBFS -35.2425;present 0.284264;dB err nan;cents err nan;bandwidth 0.550591
+S8_dyad;live low-latency;partial 16;2640;true dBFS -35.9983;present 0.472081;dB err nan;cents err nan;bandwidth 0.52964
+S8_dyad;live high-precision;partial 1;220;true dBFS -14.4146;present 0.121827;dB err nan;cents err nan;bandwidth 0.475593
+S8_dyad;live high-precision;partial 2;330;true dBFS -14.4146;present 0.329949;dB err nan;cents err nan;bandwidth 0.456898
+S8_dyad;live high-precision;partial 3;440;true dBFS -20.4352;present 0.0304569;dB err nan;cents err nan;bandwidth 0.48709
+S8_dyad;live high-precision;partial 4;660;true dBFS -23.9571;present 0.583756;dB err -1.49803;cents err -3.38575;bandwidth 0.563205
+S8_dyad;live high-precision;partial 5;880;true dBFS -26.4558;present 0.101523;dB err nan;cents err nan;bandwidth 0.587129
+S8_dyad;live high-precision;partial 6;990;true dBFS -23.9571;present 0.715736;dB err -2.66976;cents err -1.33831;bandwidth 0.427904
+S8_dyad;live high-precision;partial 7;1100;true dBFS -28.394;present 0.0862944;dB err nan;cents err nan;bandwidth 0.592018
+S8_dyad;live high-precision;partial 8;1320;true dBFS -29.9777;present 0.639594;dB err -2.24174;cents err 2.1074;bandwidth 0.528986
+S8_dyad;live high-precision;partial 9;1540;true dBFS -31.3166;present 0.243655;dB err nan;cents err nan;bandwidth 0.544738
+S8_dyad;live high-precision;partial 10;1650;true dBFS -28.394;present 0.654822;dB err -3.59962;cents err -3.39758;bandwidth 0.406788
+S8_dyad;live high-precision;partial 11;1760;true dBFS -32.4764;present 0.243655;dB err nan;cents err nan;bandwidth 0.547833
+S8_dyad;live high-precision;partial 12;1980;true dBFS -33.4995;present 0.553299;dB err -1.37301;cents err 0.524729;bandwidth 0.527561
+S8_dyad;live high-precision;partial 13;2200;true dBFS -34.4146;present 0.263959;dB err nan;cents err nan;bandwidth 0.532949
+S8_dyad;live high-precision;partial 14;2310;true dBFS -31.3166;present 0.654822;dB err -4.20616;cents err 1.16185;bandwidth 0.417756
+S8_dyad;live high-precision;partial 15;2420;true dBFS -35.2425;present 0.279188;dB err nan;cents err nan;bandwidth 0.543046
+S8_dyad;live high-precision;partial 16;2640;true dBFS -35.9983;present 0.472081;dB err nan;cents err nan;bandwidth 0.508364
+S8_triad;offline;partial 1;220;true dBFS -19.0251;present 0.0761421;dB err nan;cents err nan;bandwidth 0.285057
+S8_triad;offline;partial 2;277.18;true dBFS -19.0251;present 0.182741;dB err nan;cents err nan;bandwidth 0.267182
+S8_triad;offline;partial 3;329.63;true dBFS -19.0251;present 0.0406091;dB err nan;cents err nan;bandwidth 0.349043
+S8_triad;offline;partial 4;440;true dBFS -25.0457;present 0.0101523;dB err nan;cents err nan;bandwidth 0.485553
+S8_triad;offline;partial 5;554.36;true dBFS -25.0457;present 0.365482;dB err nan;cents err nan;bandwidth 0.316716
+S8_triad;offline;partial 6;660;true dBFS -28.5675;present 0.167513;dB err nan;cents err nan;bandwidth 0.301441
+S8_triad;offline;partial 7;831.54;true dBFS -28.5675;present 0.299492;dB err nan;cents err nan;bandwidth 0.344883
+S8_triad;offline;partial 8;880;true dBFS -31.0663;present 0;dB err nan;cents err nan;bandwidth nan
+S8_triad;offline;partial 9;988.89;true dBFS -28.5675;present 0.654822;dB err -1.9624;cents err -2.42339;bandwidth 0.303079
+S8_triad;offline;partial 10;1100;true dBFS -33.0045;present 0.507614;dB err 1.18852;cents err 10.6634;bandwidth 0.297443
+S8_triad;offline;partial 11;1108.72;true dBFS -31.0663;present 0.71066;dB err -1.19617;cents err 2.26463;bandwidth 0.311283
+S8_triad;offline;partial 12;1320;true dBFS -34.5881;present 0.208122;dB err nan;cents err nan;bandwidth 0.327654
+S8_triad;offline;partial 13;1385.9;true dBFS -33.0045;present 0.375635;dB err nan;cents err nan;bandwidth 0.250082
+S8_triad;offline;partial 14;1540;true dBFS -35.927;present 0.730964;dB err -3.42863;cents err -2.00662;bandwidth 0.341764
+S8_triad;offline;partial 15;1648.15;true dBFS -33.0045;present 0.766497;dB err -2.83348;cents err 4.65035;bandwidth 0.23758
+S8_triad;offline;partial 16;1663.08;true dBFS -34.5881;present 0.670051;dB err -1.09913;cents err -8.31262;bandwidth 0.227886
+S8_triad;live low-latency;partial 1;220;true dBFS -19.0251;present 0.0304569;dB err nan;cents err nan;bandwidth 0.498426
+S8_triad;live low-latency;partial 2;277.18;true dBFS -19.0251;present 0.0862944;dB err nan;cents err nan;bandwidth 0.418863
+S8_triad;live low-latency;partial 3;329.63;true dBFS -19.0251;present 0.0304569;dB err nan;cents err nan;bandwidth 0.584784
+S8_triad;live low-latency;partial 4;440;true dBFS -25.0457;present 0;dB err nan;cents err nan;bandwidth nan
+S8_triad;live low-latency;partial 5;554.36;true dBFS -25.0457;present 0.167513;dB err nan;cents err nan;bandwidth 0.658306
+S8_triad;live low-latency;partial 6;660;true dBFS -28.5675;present 0.0101523;dB err nan;cents err nan;bandwidth 0.638445
+S8_triad;live low-latency;partial 7;831.54;true dBFS -28.5675;present 0.101523;dB err nan;cents err nan;bandwidth 0.615371
+S8_triad;live low-latency;partial 8;880;true dBFS -31.0663;present 0;dB err nan;cents err nan;bandwidth nan
+S8_triad;live low-latency;partial 9;988.89;true dBFS -28.5675;present 0.208122;dB err nan;cents err nan;bandwidth 0.553734
+S8_triad;live low-latency;partial 10;1100;true dBFS -33.0045;present 0.253807;dB err nan;cents err nan;bandwidth 0.598692
+S8_triad;live low-latency;partial 11;1108.72;true dBFS -31.0663;present 0.28934;dB err nan;cents err nan;bandwidth 0.604425
+S8_triad;live low-latency;partial 12;1320;true dBFS -34.5881;present 0.0609137;dB err nan;cents err nan;bandwidth 0.619524
+S8_triad;live low-latency;partial 13;1385.9;true dBFS -33.0045;present 0.172589;dB err nan;cents err nan;bandwidth 0.610588
+S8_triad;live low-latency;partial 14;1540;true dBFS -35.927;present 0.152284;dB err nan;cents err nan;bandwidth 0.573898
+S8_triad;live low-latency;partial 15;1648.15;true dBFS -33.0045;present 0.304569;dB err nan;cents err nan;bandwidth 0.522961
+S8_triad;live low-latency;partial 16;1663.08;true dBFS -34.5881;present 0.274112;dB err nan;cents err nan;bandwidth 0.513881
+S8_triad;live high-precision;partial 1;220;true dBFS -19.0251;present 0.0913706;dB err nan;cents err nan;bandwidth 0.319844
+S8_triad;live high-precision;partial 2;277.18;true dBFS -19.0251;present 0.248731;dB err nan;cents err nan;bandwidth 0.281859
+S8_triad;live high-precision;partial 3;329.63;true dBFS -19.0251;present 0.142132;dB err nan;cents err nan;bandwidth 0.381066
+S8_triad;live high-precision;partial 4;440;true dBFS -25.0457;present 0.0203046;dB err nan;cents err nan;bandwidth 0.61063
+S8_triad;live high-precision;partial 5;554.36;true dBFS -25.0457;present 0.451777;dB err nan;cents err nan;bandwidth 0.388761
+S8_triad;live high-precision;partial 6;660;true dBFS -28.5675;present 0.167513;dB err nan;cents err nan;bandwidth 0.387824
+S8_triad;live high-precision;partial 7;831.54;true dBFS -28.5675;present 0.274112;dB err nan;cents err nan;bandwidth 0.40127
+S8_triad;live high-precision;partial 8;880;true dBFS -31.0663;present 0;dB err nan;cents err nan;bandwidth nan
+S8_triad;live high-precision;partial 9;988.89;true dBFS -28.5675;present 0.675127;dB err -3.49413;cents err -2.60713;bandwidth 0.363725
+S8_triad;live high-precision;partial 10;1100;true dBFS -33.0045;present 0.522843;dB err -1.81779;cents err 10.6634;bandwidth 0.355231
+S8_triad;live high-precision;partial 11;1108.72;true dBFS -31.0663;present 0.720812;dB err -3.80718;cents err 2.18353;bandwidth 0.376526
+S8_triad;live high-precision;partial 12;1320;true dBFS -34.5881;present 0.203046;dB err nan;cents err nan;bandwidth 0.404103
+S8_triad;live high-precision;partial 13;1385.9;true dBFS -33.0045;present 0.365482;dB err nan;cents err nan;bandwidth 0.298469
+S8_triad;live high-precision;partial 14;1540;true dBFS -35.927;present 0.670051;dB err -2.54333;cents err -3.21881;bandwidth 0.395298
+S8_triad;live high-precision;partial 15;1648.15;true dBFS -33.0045;present 0.781726;dB err -3.65709;cents err 4.88129;bandwidth 0.300112
+S8_triad;live high-precision;partial 16;1663.08;true dBFS -34.5881;present 0.690355;dB err -2.07346;cents err -7.94595;bandwidth 0.293845

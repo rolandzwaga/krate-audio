@@ -1,0 +1,92 @@
+{
+  "findings": [
+    {
+      "title": "Below about 130 Hz the 1024-point Blackman-Harris window is far shorter than the literature requires to separate harmonics, yet it supplies every partial above 172 Hz",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/processors/partial_tracker.h",
+      "line": "247-284",
+      "problem": "Smith gives the main-lobe width of an L-term Blackman-Harris window as 2L bins: 8 bins, which is 345 Hz at 1024 points and 86 Hz at 4096 points (44.1 kHz). McAulay and Quatieri ask for a window of at least 2.5 pitch periods with a Hamming window (4 bins); scaled to the 8-bin lobe that is about 5 periods, so 1024 points suit F0 above about 215 Hz and 4096 points F0 above about 54 Hz. The spacing of harmonics is F0 at every frequency, but processDualFrame chooses the window by the frequency of the peak: above the fixed 172 Hz crossover it always uses the short window.",
+      "consequence": "Bass, low guitar, cello and low male voice samples lose most harmonics above 172 Hz, because neighbouring harmonics merge into one lobe and give no peak each.",
+      "evidence": "`const float crossoverHz = kCrossoverBins * shortBinSpacing;` and `appendPeaks(shortSpectrum, shortFftSize, sampleRate, amplitudeScale_, crossoverHz, sampleRate * 0.5f, f0Est);`. Window lengths in periods of an 82.4 Hz tone: 1.9 (1024 points) and 7.7 (4096 points). This is the published ground for the finding in analysis-partials.json at the same lines, which measured 55 to 80 % of harmonics 1-12 missing from 41 to 110 Hz.",
+      "suggested_fix": "dsp/include/krate/dsp/processors/partial_tracker.h, processDualFrame: choose the window by F0, not by peak frequency. Add `static constexpr float kMinShortSpacingBins = 3.25f;` and compute `const float crossoverHz = (f0Est >= kMinShortSpacingBins * shortBinSpacing) ? kCrossoverBins * shortBinSpacing : sampleRate * 0.5f;`, so a voiced F0 below about 140 Hz takes all peaks from the long window.",
+      "failing_test": "TEST_CASE(\"SampleAnalyzer: every low harmonic of a bass tone is present\") in plugins/innexus/tests/unit/processor/sample_analyzer_tests.cpp: for F0 = 55, 82.4 and 110 Hz, a 2.5 s tone with 40 harmonics at 0.3/n; over frames 60 to 179 at least 95 % of harmonics 1-12 have a partial within 0.15*F0 of n*F0 and within 6 dB of 0.3/n.",
+      "sources": [
+        "J. O. Smith III, Spectral Audio Signal Processing, W3K Publishing, 2011, page 'Resolving Sinusoids', Table 5.1 (L-term Blackman-Harris main lobe = 2L * Omega_M); read online",
+        "R. J. McAulay and T. F. Quatieri, Speech Processing Based on a Sinusoidal Model, The Lincoln Laboratory Journal 1(2), 1988, text after Eq. 21 (window at least 2.5 pitch periods with a Hamming window); read. The factor 5 for Blackman-Harris is our scaling by main-lobe width, not a statement in the paper"
+      ]
+    },
+    {
+      "title": "The stiffness fit keeps YIN's F0 fixed, so an F0 error of 0.1 % invents a stretched string and a real stiff string reads as B = 0; partials above about the 20th get the wrong harmonic index or are rejected",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/processors/partial_tracker.h",
+      "line": "540-632",
+      "problem": "In f_n = n*f0*sqrt(1 + B*n^2) both f0 and B are unknown: (f_n/n)^2 = f0^2 + f0^2*B*n^2 is a line in n^2 with an intercept. estimateInharmonicity forces the line through the origin with f0 taken from YIN. (a) If YIN is flat by a relative error e, every order gives y = 2e, and the fit turns that into B of about 0.06*e; the template then runs away as B*n^3/2. (b) For a stiff string YIN locks onto a pitch above f0, because the partials are stretched, so y is negative at low orders and B is clamped to 0. The comment at kMinInharmonicity says B below 2e-5 is far under the tolerance at every index, but at n = 60 it shifts the template by 2.1 * f0 against a tolerance of 0.46 * f0. The fit also never uses orders above 8.",
+      "consequence": "For piano and plucked strings, and for any tone with vibrato, upper partials carry an index that is one or more too low or too high, often changing from frame to frame, and some are dropped. At Inharmonicity below 100 % those partials are played at the wrong harmonic; Stereo Spread and Detune put them on the wrong side. The partials concerned are weak (above about the 14th to 28th), so the effect is a dull or unstable top, not a wrong pitch.",
+      "evidence": "`return std::clamp(sumWXY / sumWXX, 0.0f, kMaxInharmonicity);` with `const float ratio = peakFreqs_[pidx] / (fn * f0);`. Measured with STFT 1024 / 512 Blackman-Harris and PartialTracker, partials at 0.3/n. Exactly harmonic 220 Hz tone, 90 partials: F0 exact 0 % wrong index; F0 -0.05 % 59 % wrong and 12 % missing (first bad n = 28); F0 -0.1 % 65 % wrong and 11 % missing (n = 22). With YinPitchDetector(4096) as the F0 source, 60 partials of 220 Hz: B = 5e-5 42 % wrong, 16 % missing; B = 1e-4 53 % and 12 % (n = 21); B = 3e-4 72 % and 7 % (n = 14), with YIN 1.1 % sharp and B estimated as 0. Harmonic tone with +-1 % vibrato at 5.5 Hz and YIN: 31 to 43 % wrong at 220 to 440 Hz. With the two-parameter fit below, in the same runs: 0 % wrong in every case, missing at most 7 %.",
+      "suggested_fix": "dsp/include/krate/dsp/processors/partial_tracker.h: replace estimateInharmonicity(f0) by a weighted straight-line fit of two parameters, and use the fitted fundamental as the template base. `bool fitTemplate(float f0, int maxOrder, float& base, float& B) const`: over peaks with index 1 <= n <= maxOrder take x = n*n, y = (f/(n*f0))^2, w = amplitude*n*n in double; slope and intercept by weighted least squares; return false (keep the last template) with fewer than 3 points, a degenerate determinant, or sqrt(intercept) outside 0.94 to 1.06; if slope <= 0 use slope = 0 and intercept = sum(w*y)/sum(w); base = f0*sqrt(intercept), B = min(slope/intercept, kMaxInharmonicity). In mapToHarmonics start with assignHarmonics(f0, 0) and resolveHarmonicConflicts(f0, 0), then for maxOrder in {8, 12, 18, 27, 40, 96}: fit, then assignHarmonics(base, B) and resolveHarmonicConflicts(base, B). Remove the kMinInharmonicity early exit and the constants this leaves unused. Keep relativeFrequency and inharmonicDeviation relative to the detected F0 as today. This version was compiled and gave the numbers in evidence.",
+      "failing_test": "TEST_CASE(\"PartialTracker: harmonic indices survive a small F0 error and a stretched string\", \"[dsp][partial_tracker]\") in dsp/tests/unit/processors/partial_tracker_tests.cpp, built with fillRealSpectrum and the loop of the WI-13 cases (4096 points, 5 frames, amplitudes 1/n, 60 partials). Case 1: partials at n*220 Hz, reported F0 = 220*0.998. Case 2: partials at n*220*sqrt(1 + 3e-4*n*n) Hz below 20 kHz, reported F0 = 220*1.011. Assert that at least 95 % of the partials have a tracked partial with harmonicIndex == n within 0.25*220 Hz. Today about 29 % and 25 % do.",
+      "sources": [
+        "H. Fletcher, Normal vibration frequencies of a stiff piano string, JASA 36(1), 1964: f_n = n*f0*sqrt(1 + B*n^2); not opened, the formula is taken from the audit brief and the code comment. The linear form in n^2 is algebra from it",
+        "J. O. Smith III, Physical Audio Signal Processing, W3K Publishing, 2010, pages 'The Stiff String' and 'Stiff Piano Strings' (stiffness stretches the partial series; piano strings are audibly inharmonic); read online",
+        "F. Rigaud, B. David, L. Daudet, A parametric model and estimation techniques for the inharmonicity and tuning of the piano, JASA 133(5), 2013: F0 and B are both parameters of each note, B typically 1e-5 to 1e-2; only a search-result summary could be read"
+      ]
+    },
+    {
+      "title": "Peak interpolation fits the parabola to linear magnitudes; the published method uses log magnitudes",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/processors/partial_tracker.h",
+      "line": "421-440",
+      "problem": "Smith interpolates peaks in dB, because a Gaussian window transform is exactly a parabola on a dB scale, and Abe and Smith define the QIFFT method on the log amplitude, with a zero-padded FFT. appendPeaks uses linear magnitudes and no zero padding. The Blackman-Harris lobe is close to a Gaussian, so the log form is almost unbiased even without zero padding, and the linear form is not.",
+      "consequence": "Low partials are read, and at 100 % Inharmonicity played, up to about 14 cents off pitch, each by a different amount, and up to 0.25 dB low.",
+      "evidence": "`const float interpolatedBin = parabolicInterpolation(magLeft, mag, magRight, static_cast<float>(b));` with magnitudes from spectrum.getMagnitude. Size of the error as measured in analysis-partials.json at the same lines: up to 0.033 bin and -0.25 dB with linear magnitudes, 0.0032 bin and 0.032 dB with log magnitudes; 0.033 bin is 1.4 Hz at 1024 points.",
+      "suggested_fix": "dsp/include/krate/dsp/processors/partial_tracker.h, appendPeaks: l, c, r = std::log(std::max(x, 1e-12f)) of magLeft, mag, magRight; delta = 0.5f*(l - r)/(l - 2*c + r); interpolatedBin = b + delta; peakAmp = std::exp(c - 0.25f*(l - r)*delta). Leave parabolicInterpolation in spectral_utils.h alone.",
+      "failing_test": "TEST_CASE(\"PartialTracker: peak frequency and level are unbiased between bins\") in dsp/tests/unit/processors/partial_tracker_tests.cpp: full-scale sines at bins 40.0 to 40.5 in steps of 0.05, 1024 points, Blackman-Harris; frequency error < 0.006 bin, level error < 0.05 dB.",
+      "sources": [
+        "J. O. Smith III, Spectral Audio Signal Processing, W3K Publishing, 2011, pages 'Quadratic Interpolation of Spectral Peaks' (formulas for p and y(p), amplitude typically in dB) and 'Bias of Parabolic Peak Interpolation'; read online",
+        "M. Abe and J. O. Smith III, Design Criteria for the Quadratically Interpolated FFT Method (III): Bias due to Amplitude and Frequency Modulation, CCRMA report STAN-M-116, 2004, section 2, steps 1 to 4; read"
+      ]
+    },
+    {
+      "title": "The polyphonic sieve matches against a rigid n*f0 series, without the stretched template of the mono sieve",
+      "severity": "low",
+      "file": "dsp/include/krate/dsp/processors/multi_source_sieve.h",
+      "line": "98-109",
+      "problem": "assignSources tests h*f0 with a tolerance of 0.06*sqrt(h)*f0, so the partials of a stiff string leave the tolerance at h = 18 for B = 1e-4 and at h = 12 for B = 3e-4.",
+      "consequence": "In a live piano or guitar chord, higher partials become source 0 or go to another note, and no code renders the inharmonic list.",
+      "evidence": "`const float harmonicFreq = static_cast<float>(h) * f0;`; computed from f_n = n*f0*sqrt(1 + B*n^2): deviation 0.289*f0 against a tolerance of 0.255*f0 at h = 18, B = 1e-4.",
+      "suggested_fix": "multi_source_sieve.h, assignSources: fit base and B per source from its unambiguous low harmonics with the two-parameter fit proposed for PartialTracker, then match against the stretched series.",
+      "failing_test": "",
+      "sources": [
+        "H. Fletcher, Normal vibration frequencies of a stiff piano string, JASA 36(1), 1964; not opened, the formula is taken from the audit brief and the code comment"
+      ]
+    },
+    {
+      "title": "The polyphonic sieve extrapolates the envelope downwards with the ratio inverted",
+      "severity": "low",
+      "file": "dsp/include/krate/dsp/processors/multi_source_sieve.h",
+      "line": "333-337",
+      "problem": "With only a higher known harmonic, the stated 1/h rolloff gives upperAmp*upperH/targetH, but the code returns upperAmp*targetH/upperH.",
+      "consequence": "The expected level of a low harmonic is too small by (upperH/targetH)^2, which biases which note gets a shared low partial.",
+      "evidence": "`float ratio = static_cast<float>(upperH) / static_cast<float>(targetH); return upperAmp / ratio;`; for target 1 and upper 2 it expects 0.5*A2 instead of 2*A2.",
+      "suggested_fix": "multi_source_sieve.h, estimateEnvelopeAt: return upperAmp * ratio.",
+      "failing_test": "",
+      "sources": []
+    }
+  ],
+  "covered": [
+    "plugins/innexus/src/dsp/dual_stft_config.h",
+    "dsp/include/krate/dsp/processors/partial_tracker.h",
+    "dsp/include/krate/dsp/processors/multi_source_sieve.h",
+    "dsp/include/krate/dsp/core/window_functions.h (Blackman-Harris only)",
+    "plugins/innexus/src/dsp/sample_analyzer.cpp (analyzeOnThread)",
+    "plugins/innexus/src/dsp/live_analysis_pipeline.cpp (crossfadeFrames, runPolyphonicAnalysis)"
+  ],
+  "not_checked": [
+    "F. Rigaud, B. David, L. Daudet, JASA 2013 (hal-00856735), and A Parametric Model of Piano Tuning, DAFx 2011 (hal-00727395): host hal-imt.archives-ouvertes.fr is blocked; measured B per piano note could not be read",
+    "EUSIPCO 2012 paper 1569585169, found in the search for piano inharmonicity: host new.eurasip.org is blocked",
+    "J. Rauhala, H.-M. Lehtonen, V. Valimaki, Fast automatic inharmonicity estimation algorithm, JASA 121(5), 2007 (DOI 10.1121/1.2719043): only a search summary seen",
+    "H. Fletcher 1964 and the full McAulay and Quatieri 1986 paper: originals not opened; the 1988 overview by the authors was read instead",
+    "Peak continuation was compared with the 1988 overview only, which refers to another paper for the matching interval; no deviation reported beyond the matcher finding in analysis-partials.json",
+    "The stiff-string and F0-error numbers come from STFT + YinPitchDetector + PartialTracker on synthetic tones, without the pre-processing and the subharmonic validator, and not from recorded instruments"
+  ]
+}

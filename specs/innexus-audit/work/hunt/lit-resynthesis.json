@@ -1,0 +1,64 @@
+{
+  "findings": [
+    {
+      "title": "Each partial starts at a level that depends on its analysis phase: up to +2 / -4 dB at 9 kHz and -7 dB at 13 kHz, for the whole note",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/processors/harmonic_oscillator_bank.h",
+      "line": "275-284",
+      "problem": "loadFrame seeds the magic-circle recurrence of a new note with (sin phase, cos phase), which is a point on a circle. The orbit of this recurrence is an ellipse: s^2 + c^2 + eps*s*c is constant, with eps = 2 sin(pi f / fs). The amplitude of the sine output is therefore sqrt(1 + sin(pi f / fs) * sin(2 phase)) / cos(pi f / fs). The bank corrects only the denominator (mcfCorrection in recalculateAntiAliasing). reconcileContinuity, which Innexus switches on, then keeps the wrong level through every later frame.",
+      "consequence": "The high partials of a note are off by a few dB in a pattern set by the analysis phases of its first frame. In sidechain mode every note gets other phases, so the treble balance changes from note to note on the same source. In sample mode the same key always has the same error, but the error grows with the partial's played frequency. Partials below about 2 kHz are off by less than 0.7 dB.",
+      "evidence": "Code: `float phase = partial.phase; sinState_[i] = std::sin(phase); cosState_[i] = std::cos(phase);`. Measured with the real bank, 44.1 kHz, Innexus's settings (setContinuousFrequencyUpdates(true)), one partial, level against the expected one for phase 0 / 45 / 90 / 135 degrees: 2200 Hz 0 / +0.63 / 0 / -0.74 dB; 4400 Hz 0 / +1.17 / 0 / -1.60; 8800 Hz 0 / +2.00 / 0 / -3.84; 13200 Hz 0 / +2.57 / 0 / -7.16; 15400 Hz 0 / +2.76 / 0 / -9.58. The same figures after 300 further loadFrame calls. With the prototype of the fix below all of them read 0.00 dB.",
+      "suggested_fix": "harmonic_oscillator_bank.h, reconcileContinuity(), the branch `if (eps1 == kContinuityUnset)`: before storing eps2, put the seed on the orbit of the coefficient it will run at: `const float hc = std::sqrt(1.0f - 0.25f * eps2 * eps2); const float s0 = sinState_[i]; sinState_[i] = s0 / hc; cosState_[i] -= s0 * (0.5f * eps2) / hc;`. This was prototyped. A slot that was not in the first frame holds (0, 1) and is unchanged by it. eps2 already includes the detune and is clamped to 1.99, so hc is never 0. Profundum (profundum_core.h) also uses setContinuousFrequencyUpdates: put the change behind its own opt-in setter, switched on in InnexusVoice::prepare for oscillatorBank and transitionBank, unless Profundum's renders are shown not to move.",
+      "failing_test": "TEST_CASE \"HarmonicOscillatorBank: a partial's level does not depend on its start phase\" in dsp/tests/unit/processors/harmonic_oscillator_bank_tests.cpp: 44.1 kHz, the Innexus opt-ins on, one partial at 440 x 5, 440 x 20 and 440 x 30 Hz, phases 0, 45, 90 and 135 degrees, a frame loaded every 512 samples; the level of the partial after 20480 samples (windowed DFT at its frequency) is within 0.1 dB of the phase-0 level. Today the 8800 Hz row spreads over 5.8 dB.",
+      "sources": [
+        "J. O. Smith III, Physical Audio Signal Processing, W3K Publishing 2010 (online edition), section 'Digital Sinusoid Generators', recursion (2) MCF with eps = 2 sin(pi f T): 'The initial conditions [x1(0), x2(0)] set the initial amplitude and phase of the generated sinusoid'. It summarises Gordon and Smith 1985, 'A sine generation algorithm for VLSI applications' (ICMC), which was not read itself. The conserved quantity s^2 + c^2 + eps*s*c was derived here from recursion (2) and agrees with the measurement and with applyReferenceRateSeed in the same file."
+      ]
+    },
+    {
+      "title": "Partial amplitudes move in steps at the hop rate instead of being interpolated between frames: an 86 Hz buzz on moving partials",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/processors/harmonic_oscillator_bank.h",
+      "line": "889",
+      "problem": "A frame is loaded every 512 samples (11.6 ms) and the amplitude target jumps to the new value at once. Only a 2 ms one-pole follows, so the amplitude settles in the first half of the hop and then stands still: a staircase. The published method for frame-based sinusoidal synthesis ramps the amplitude linearly over the whole frame. Everything that is applied per frame gets the same staircase: the amplitude modulator, the freeze / morph path and the spectral decay.",
+      "consequence": "A partial whose level changes carries sidebands 86 Hz away from it. They are close to inaudible on a slow decay (-53 dB at 20 dB/s) and a faint roughness on fast decays. They are clearest with a harmonic modulator on Amplitude with a partial range, where the LFO (up to 20 Hz) is sampled only 86 times a second.",
+      "evidence": "Code: `targetAmplitude_[i] = partial.amplitude;` per load and `currentAmplitude_[i] += ampSmoothCoeff_ * (target - currentAmplitude_[i]);` with kAmpSmoothTimeSec = 0.002f. Measured with the real bank, 44.1 kHz, steady fundamental plus a 5th harmonic at 2200 Hz with moving level; strongest line 60-120 Hz beside the 5th harmonic, today against a linear ramp between the same hop values: decay of 60 dB/s -41.8 against -79.5 dB; decay of 20 dB/s -53.3 against -99.9 dB; 5 Hz triangle modulation at full depth -35.4 against -56.4 dB. Triangle at 10 Hz -28.7 dB and at 20 Hz -21.5 dB today (-37.8 and -29.4 dB when the LFO is applied every 16 samples; part of that is the triangle's own harmonics).",
+      "suggested_fix": "harmonic_oscillator_bank.h: add an opt-in setter setAmplitudeRampSamples(int hop). When it is set, loadFrame does not write the normalised amplitudes to targetAmplitude_ but to a ramp end, and targetAmplitude_ moves linearly from its current value to that end over `hop` samples (update the targets every 16 samples in processStereo, so processMcfBatchSIMD and the 2 ms one-pole stay as they are). The first load after reset() and a load that is flagged as an onset set the target at once, so attacks are not softened. Switch it on in InnexusVoice::prepare for both banks with the hop length in host samples (512 x rate / 44100 for the reference cell, the analysis hop for sample and live frames). Profundum and Membrum use the same header and keep today's behaviour. The sound of every preset with moving partials changes a little, so the user should approve it.",
+      "failing_test": "TEST_CASE \"HarmonicOscillatorBank: amplitudes ramp between frames\" in dsp/tests/unit/processors/harmonic_oscillator_bank_tests.cpp: 44.1 kHz, a frame every 512 samples with harmonic 1 at 0.5 and harmonic 5 at 0.5 x 10^(-60 t / 20), ramp on; the strongest spectral line 60 to 120 Hz beside 2200 Hz is below -60 dB relative to the 2200 Hz line (today -41.8 dB).",
+      "sources": [
+        "R. J. McAulay and T. F. Quatieri, 'Speech Processing Based on a Sinusoidal Model', The Lincoln Laboratory Journal, vol. 1, no. 2, 1988, equation (26) and the text before it: amplitude A(n) = A_k + (A_k+1 - A_k) n / S over the frame; parameters used without interpolation give 'discontinuities at the frame boundaries' that 'seriously degrade the quality', so 'the parameters must be smoothly interpolated from frame to frame'."
+      ]
+    },
+    {
+      "title": "The fade after the sidechain stops decays by list position, not by frequency or harmonic number",
+      "severity": "low",
+      "file": "plugins/innexus/src/dsp/spectral_decay_envelope.h",
+      "line": "38-43, 78",
+      "problem": "The decay rate comes from the list index k, and the tracker's list has no gaps for missing harmonics and holds new and expiring partials at its end.",
+      "consequence": "For a source with odd harmonics only, harmonic 9 fades with a time constant of 0.30 s instead of 0.20 s, and a fix that keeps tracks in fixed slots would make the order arbitrary.",
+      "evidence": "`float tau = kBaseDecayTimeSec / (1.0f + static_cast<float>(k) * kHighFreqDecayRate);` and `frame.partials[idx].amplitude *= decayCoeffs_[idx];`",
+      "suggested_fix": "SpectralDecayEnvelope::processBlock: index decayCoeffs_ with clamp(partial.harmonicIndex - 1, 0, kMaxPartials - 1), in the same change that keeps partial tracks in fixed slots.",
+      "failing_test": "",
+      "sources": [
+        "J. O. Smith III, Physical Audio Signal Processing, W3K Publishing 2010 (online edition), sections 'Frequency-Dependent Damping' and 'Frequency-Dependent Losses' (Appendix C): 'In nearly all natural wave phenomena, losses increase with frequency'; the decay is a function of frequency."
+      ]
+    }
+  ],
+  "covered": [
+    "dsp/include/krate/dsp/processors/harmonic_oscillator_bank.h",
+    "dsp/include/krate/dsp/processors/harmonic_frame_utils.h",
+    "dsp/include/krate/dsp/processors/harmonic_snapshot.h",
+    "dsp/include/krate/dsp/processors/partial_tracker.h (updateLifecycles)",
+    "plugins/innexus/src/dsp/harmonic_blender.h",
+    "plugins/innexus/src/dsp/spectral_decay_envelope.h",
+    "plugins/innexus/src/dsp/harmonic_modulator.h (applyAmplitudeModulation)",
+    "plugins/innexus/src/processor/processor.cpp (freeze / morph, live frame, decay, frame advance, blend, modulators, broadcastFrameToVoices)",
+    "plugins/innexus/src/processor/processor_midi.cpp (initVoiceForNoteOn)",
+    "plugins/innexus/src/processor/innexus_voice.h (prepare)"
+  ],
+  "not_checked": [
+    "J. W. Gordon and J. O. Smith, 'A sine generation algorithm for VLSI applications', ICMC 1985: the original was not opened, only Smith's summary of it (CCRMA).",
+    "Linear interpolation of partial amplitudes in lerpHarmonicFrame and HarmonicBlender is a written requirement (specs/_archive_/118-musical-control-layer/spec.md, FR-011), so it is not reported. Kazazis, Depalle and McAdams (DAFx-16, equation 2) interpolate log amplitudes, and O'Reilly Regueiro (McGill thesis 2010, chapter 4) found logarithmic amplitude interpolation smoother in listening tests. A partial at 0 dB in A and -60 dB in B is at -6 dB at Morph 0.5 here, against -30 dB with the log law.",
+    "No SIMD source (harmonic_oscillator_bank_simd.cpp) was read; the no-bandwidth render path was only measured.",
+    "The measurements drive HarmonicOscillatorBank directly, not the whole Processor."
+  ]
+}

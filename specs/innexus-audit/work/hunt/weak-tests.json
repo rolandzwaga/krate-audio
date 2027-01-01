@@ -1,0 +1,211 @@
+{
+ "findings": [
+  {
+   "title": "Residual SC-003 SRR test is a tautology and feeds the analyzer a phase production never supplies",
+   "severity": "high",
+   "file": "dsp/tests/unit/processors/residual_analyzer_tests.cpp",
+   "line": "336-459",
+   "problem": "The 30 dB SRR is computed from a residual the test builds itself by subtracting its own true-phase sines from harmonics + noise at -30 dB, so ResidualAnalyzer takes no part in it; the companion pure-sine case hands analyzeFrame a hand-made sine-convention phase (0), not a phase from the tracker.",
+   "consequence": "The analyzer can subtract with the wrong phase (production passes STFT bin phase, resynthesizeHarmonics uses sin) and both tests stay green while the residual contains the harmonics.",
+   "evidence": "test: \"residual[i] = buffer[i] - resynthHarmonics[i];\" ... \"REQUIRE(srr >= 30.0f);\"; analyzer: \"output[n] += amp * std::sin(phi + omega * static_cast<float>(n));\"; tracker: \"np.phase = peakPhases_[pidx];\" from spectrum.getPhase(b).",
+   "suggested_fix": "dsp/tests/unit/processors/residual_analyzer_tests.cpp: replace the recomputation with a case that obtains the HarmonicFrame from STFT -> PartialTracker -> HarmonicModelBuilder and measures only analyzeFrame output; fix ResidualAnalyzer::resynthesizeHarmonics (residual_analyzer.h:175) phase/bin handling until it passes.",
+   "failing_test": "TEST_CASE(\"ResidualAnalyzer removes harmonics described by PartialTracker phases\"), residual_analyzer_tests.cpp: for a 220 Hz 10-harmonic signal (no noise, several start phases) tracked by the real tracker, analyzeFrame(signal, frame).totalEnergy is at least 30 dB below analyzeFrame(signal, emptyFrame).totalEnergy."
+  },
+  {
+   "title": "Mono last-note-priority test never releases a key, so release-any-key silencing passes",
+   "severity": "high",
+   "file": "plugins/innexus/tests/integration/innexus_processor_tests.cpp",
+   "line": "595-625",
+   "problem": "The case presses 60 then 72 and asserts only that output is > 0; it never sends a note-off and never checks which pitch sounds.",
+   "consequence": "In mono mode releasing any key gates the sounding note off, so legato playing goes silent, and the only note-priority test is green.",
+   "evidence": "test: \"REQUIRE(ampAfterSecond > 0.0f);\"; processor_midi.cpp:529-548: the maxVoices == 1 branch never compares noteNumber with voices_[0] before \"voice.adsr.gate(false);\".",
+   "suggested_fix": "plugins/innexus/src/processor/processor_midi.cpp, Processor::handleNoteOff: in the mono branch return unless noteNumber is the sounding note (with a held-note stack if return-to-previous is wanted); extend the test.",
+   "failing_test": "TEST_CASE(\"Innexus: mono note-off of a superseded key leaves the new note sounding\"), innexus_processor_tests.cpp: noteOn 60, noteOn 72, noteOff 60, render 0.5 s; RMS of the last block > 0.5 x RMS before the note-off and Goertzel at 523 Hz dominates 262 Hz."
+  },
+  {
+   "title": "Pitch bend test asserts only that output is non-zero",
+   "severity": "high",
+   "file": "plugins/innexus/tests/integration/innexus_processor_tests.cpp",
+   "line": "559-593",
+   "problem": "\"Pitch bend shifts all partials\" measures no frequency; it also injects a legacy CC output event, which a VST3 host does not use to deliver the wheel.",
+   "consequence": "A wheel that does nothing in a host, or bends by the wrong amount, passes.",
+   "evidence": "\"REQUIRE(ampAfterBend > 0.0f);\" and \"REQUIRE(ampContinue > 0.0f);\" are the only checks after the bend.",
+   "suggested_fix": "Controller: implement IMidiMapping for the pitch wheel and route the mapped parameter in processor_params.cpp (plugins/innexus/src/controller, src/processor); make the test drive that parameter and measure frequency.",
+   "failing_test": "TEST_CASE(\"Innexus: the host pitch wheel shifts the rendered pitch\"), innexus_processor_tests.cpp: IMidiMapping::getMidiControllerAssignment(0, 0, kPitchBend) returns kResultTrue; writing that parameter to 0.75 on a held A4 moves the measured fundamental by the configured bend range x 0.5 semitones +/- 10 cents."
+  },
+  {
+   "title": "No processor-level test measures the pitch of the physical-model path",
+   "severity": "high",
+   "file": "plugins/innexus/tests/integration/test_physical_model_output_levels.cpp",
+   "line": "808-850",
+   "problem": "The only waveguide-across-pitch cases (\"Distortion across pitch range\" and the other waveguide cases) assert NaN/Inf only; no test plays two keys and compares the string frequency.",
+   "consequence": "A string tuned to the analysed sample F0 instead of the played key is invisible.",
+   "evidence": "\"REQUIRE_FALSE(m.hasNaN); REQUIRE_FALSE(m.hasInf);\" (lines 845-846).",
+   "suggested_fix": "plugins/innexus/src/processor (waveguide noteOn / frame load): pass the played note frequency including bend to WaveguideString; add the pitch test to this file.",
+   "failing_test": "TEST_CASE(\"PM: the waveguide string follows the played key\"), test_physical_model_output_levels.cpp: analysis F0 220 Hz, Resonance Type Waveguide, mix 1, keys 57 and 69; dominant frequency of each render is within 20 cents of 220 Hz and 440 Hz."
+  },
+  {
+   "title": "Saturation diagnostics are WARN, so a limiter-crushed physical-model output passes",
+   "severity": "high",
+   "file": "plugins/innexus/tests/integration/test_physical_model_output_levels.cpp",
+   "line": "363-368, 414-417, 734-752",
+   "problem": "Heavy limiting (>20 % of samples above 0.9) and crest factor < 3 dB only print a warning.",
+   "consequence": "A struck note flattened into a square wave by the modal soft clip or the output limiter stays green.",
+   "evidence": "\"if (m.saturationRatio > 0.2f) { WARN(\\\"HIGH SATURATION (Impact+Modal): ...\\\") }\"",
+   "suggested_fix": "Turn the WARNs into CHECKs in this file, then fix the gain staging of the Impact exciter into ModalResonatorBank (physical path in processor.cpp / modal_resonator_bank.h).",
+   "failing_test": "TEST_CASE(\"PM Output Levels: Impact exciter + modal resonator\"), same file: add CHECK(m.saturationRatio <= 0.05f) and CHECK(m.crestFactorDb >= 6.0f)."
+  },
+  {
+   "title": "Resonator switching is tested with a crossfade re-implemented inside the test",
+   "severity": "high",
+   "file": "plugins/innexus/tests/unit/processor/waveguide_integration_test.cpp",
+   "line": "184-330",
+   "problem": "Both \"Resonance crossfade ... no click\" cases build their own equal-power fade with gain matching on bare DSP objects and never call Processor; the bar is maxDelta < 2.0, and no processor test switches Resonance Type on a sounding voice.",
+   "consequence": "A real switch that clicks or leaves the physical path silent passes.",
+   "evidence": "\"out = oldOut * std::cos(t * kPi / 2.0f) + newOut * gainMatch * std::sin(t * kPi / 2.0f);\" ... \"REQUIRE(maxDelta < 2.0f);\"",
+   "suggested_fix": "Replace with processor-level cases and fix the switch in processor.cpp so the incoming resonator is prepared and tuned (note-on state) when Resonance Type changes on a sounding voice.",
+   "failing_test": "TEST_CASE(\"PM: switching Resonance Type on a held note keeps the physical path sounding\"), test_physical_model_output_levels.cpp: hold a note at mix 1, switch Modal -> Waveguide, render 0.5 s, strike the key again; RMS after both is > -40 dBFS and max sample step during the switch <= 1.5 x the steady-state max step."
+  },
+  {
+   "title": "No click test for voice steal or note retrigger",
+   "severity": "high",
+   "file": "plugins/innexus/tests/integration/transition_crossfade_tests.cpp",
+   "line": "267-330",
+   "problem": "The transition cases play three notes in 4-voice mode (no steal) and test source switch and freeze release only; the \"voice steal\" case in waveguide_integration_test.cpp:105-135 is a bare WaveguideString asserting hasOutput; the hard-retrigger ADSR case checks only that the first 20 samples are quieter.",
+   "consequence": "Clicks on stolen or retriggered notes are not measured anywhere.",
+   "evidence": "\"constexpr int kNotes[3] = {57, 60, 64};\" with voiceMode 0.5 (4 voices); waveguide steal: \"if (out != 0.0f) hasOutput = true;\".",
+   "suggested_fix": "Add the cases to transition_crossfade_tests.cpp using TransitionFixture; fix the steal/retrigger crossfade in processor.cpp so the outgoing bank keeps the old note gain.",
+   "failing_test": "TEST_CASE(\"Steal and retrigger add no step\"), transition_crossfade_tests.cpp: 4 voices, velocities 1.0, fifth note at velocity 0.1 (and a mono retrigger 1.0 -> 0.1); max |x[n]-x[n-1]| in the 20 ms after the note-on <= 1.2 x the steady-state maximum."
+  },
+  {
+   "title": "No test compares resynthesis with its source beyond the fundamental",
+   "severity": "high",
+   "file": "plugins/innexus/tests/integration/sample_load_e2e_tests.cpp",
+   "line": "544-655",
+   "problem": "The e2e cases assert numPartials >= 3, a loosely bounded F0 and more energy at 440 Hz than at 300 / 1000 Hz; no case compares harmonic amplitudes, residual level, or a low multi-harmonic note with the input.",
+   "consequence": "Missing low-note harmonics, wrong partial amplitudes and a residual at the wrong level all pass.",
+   "evidence": "\"REQUIRE(midFrame.numPartials >= 3);\" and \"REQUIRE(magAt440 > magAt300 * 2.0f);\"",
+   "suggested_fix": "Add source-vs-output cases to sample_load_e2e_tests.cpp; fix the analysis in plugins/innexus/src/dsp/sample_analyzer.cpp and dsp partial_tracker / residual headers until they pass.",
+   "failing_test": "TEST_CASE(\"E2E: a 82 Hz sawtooth plus noise resynthesises its harmonics and noise floor\"), sample_load_e2e_tests.cpp: play the root key; harmonics 1-20 are each within 3 dB of the source relative to harmonic 1, and the between-harmonics noise power is within 3 dB of the source."
+  },
+  {
+   "title": "Offline and live analysis are never run on the same signal",
+   "severity": "high",
+   "file": "plugins/innexus/tests/unit/processor/live_analysis_pipeline_tests.cpp",
+   "line": "141-170",
+   "problem": "No test feeds one signal to SampleAnalyzer and LiveAnalysisPipeline and compares globalAmplitude, noisiness, partial amplitudes or residual energy; live tests check F0 and confidence, and the residual cases only >= 0 or non-silent.",
+   "consequence": "Sidechain mode can differ from sample mode by tens of dB in level or residual without a red test.",
+   "evidence": "\"REQUIRE(frame.f0 == Approx(440.0f).margin(30.0f));\" and \"REQUIRE(residualFrame.totalEnergy >= 0.0f);\" (line 503).",
+   "suggested_fix": "Add the comparison case and align the scaling in plugins/innexus/src/dsp/live_analysis_pipeline.cpp (FFT magnitude / RMS normalisation) with sample_analyzer.cpp.",
+   "failing_test": "TEST_CASE(\"Live and offline analysis agree on level and residual for one signal\"), live_analysis_pipeline_tests.cpp: 220 Hz 8-harmonic tone plus -30 dB noise at 44.1 kHz; median globalAmplitude, noisiness and residual totalEnergy of the two paths agree within 2 dB, 0.1 and 3 dB."
+  },
+  {
+   "title": "\"Two simultaneous notes\" passes when the second note is silent",
+   "severity": "medium",
+   "file": "plugins/innexus/tests/integration/test_polyphonic_mpe.cpp",
+   "line": "98-205",
+   "problem": "The only assertion on two notes is that their RMS exceeds 0.4 x the single-note RMS.",
+   "consequence": "A second voice that never sounds or skips its attack is not caught.",
+   "evidence": "\"REQUIRE(twoRms > singleRms * 0.4f);\"",
+   "suggested_fix": "Measure both fundamentals with a Goertzel after the second note-on.",
+   "failing_test": "TEST_CASE(\"Poly: two simultaneous notes both produce output\"), test_polyphonic_mpe.cpp: magnitude at 261.6 Hz and at 329.6 Hz each > 0.3 x the single-note magnitude."
+  },
+  {
+   "title": "E2E tuning bounds are wider than a semitone",
+   "severity": "medium",
+   "file": "plugins/innexus/tests/integration/sample_load_e2e_tests.cpp",
+   "line": "455-535",
+   "problem": "A4 is accepted from 400 to 480 Hz and A3 from 190 to 250 Hz.",
+   "consequence": "A resynthesis a semitone off passes.",
+   "evidence": "\"REQUIRE(dominant > 400.0f); REQUIRE(dominant < 480.0f);\"",
+   "suggested_fix": "Interpolate the peak and tighten to cents.",
+   "failing_test": "TEST_CASE(\"E2E: Different MIDI notes produce different pitches\"), same file: measured pitch within 10 cents of 440 and 220 Hz."
+  },
+  {
+   "title": "Four real-sample tests return early and pass when C:/test is absent",
+   "severity": "medium",
+   "file": "plugins/innexus/tests/integration/test_sidechain_wav_quality.cpp",
+   "line": "320-327",
+   "problem": "They read WAVs from an absolute Windows path and return with only a WARN (also line 454, sample_load_e2e_tests.cpp:664, test_real_sample_noise.cpp:38).",
+   "consequence": "On CI and any other machine they prove nothing while counting as passed.",
+   "evidence": "\"WARN(\\\"Skipping test: WAV file not found at \\\" << wavPath); return;\"",
+   "suggested_fix": "Generate the signals in the test or commit small fixtures, and use SKIP for the rest.",
+   "failing_test": "TEST_CASE(\"Sidechain quality on a synthesised vocal tone\"), test_sidechain_wav_quality.cpp: the same assertions on a generated signal."
+  },
+  {
+   "title": "Six sympathetic-resonance integration cases are hidden on every platform because of a macOS ARM crash",
+   "severity": "medium",
+   "file": "plugins/innexus/tests/unit/processor/sympathetic_resonance_integration_test.cpp",
+   "line": "280-545",
+   "problem": "The [.arm_crash] tag excludes bypass, note on/off, state and safety cases on Windows and Linux too.",
+   "consequence": "A crash or regression in these paths, including the unexplained SIGSEGV, is never seen.",
+   "evidence": "\"// FIXME: SIGSEGV on macOS ARM CI\" ... \"[innexus][sympathetic][bypass][.arm_crash]\"",
+   "suggested_fix": "Unhide on non-Apple-ARM builds and find the crash with ASan.",
+   "failing_test": "TEST_CASE(\"SympatheticResonance Integration: amount=0 produces unchanged output\"), same file: tag without the leading dot, existing assertions."
+  },
+  {
+   "title": "[!mayfail] hides failures of the display pipeline and of the sidechain signal-end fade",
+   "severity": "medium",
+   "file": "plugins/innexus/tests/integration/test_sidechain_signal_end.cpp",
+   "line": "470-563",
+   "problem": "Three cases cannot turn the run red on any platform (also test_data_exchange_pipeline.cpp:216-262, excused for macOS only).",
+   "consequence": "A real red in the sidechain fade or the editor display data is reported as expected.",
+   "evidence": "\"[sidechain][signal-end][confidence][!mayfail]\"",
+   "suggested_fix": "Remove the tag, or apply it only under __APPLE__.",
+   "failing_test": "TEST_CASE(\"Sidechain signal end: confidence gate holds last good frame on silence\"), same file: without [!mayfail], plus first silent-block RMS >= 0.7 x steady RMS."
+  },
+  {
+   "title": "Filtered-partials pipeline test asserts only that something sounds",
+   "severity": "medium",
+   "file": "plugins/innexus/tests/integration/test_m6_pipeline_integration.cpp",
+   "line": "280-322",
+   "problem": "\"filtered partials stay silent even with modulators\" never looks at the even partials.",
+   "consequence": "A filter that does nothing, or a modulator that revives filtered partials, passes.",
+   "evidence": "\"REQUIRE(hasOutput);\" is the only check.",
+   "suggested_fix": "Measure even harmonics with a Goertzel.",
+   "failing_test": "TEST_CASE(\"M6 pipeline order: filtered partials stay silent even with modulators (FR-049)\"), same file: magnitude at 2 x and 4 x F0 is at least 40 dB below F0."
+  },
+  {
+   "title": "ADSR first-block test ends in REQUIRE(true)",
+   "severity": "low",
+   "file": "plugins/innexus/tests/integration/test_adsr_envelope.cpp",
+   "line": "336-361",
+   "problem": "It computes hasOutput and ignores it.",
+   "consequence": "Only a crash fails it.",
+   "evidence": "\"REQUIRE(true);\"",
+   "suggested_fix": "Assert on a later block.",
+   "failing_test": ""
+  },
+  {
+   "title": "Two modulator PERF cases assert CHECK(true)",
+   "severity": "low",
+   "file": "plugins/innexus/tests/unit/processor/test_harmonic_modulator.cpp",
+   "line": "716-768",
+   "problem": "They cannot fail.",
+   "consequence": "Measurements only.",
+   "evidence": "\"CHECK(true);\"",
+   "suggested_fix": "Leave hidden or delete the CHECK.",
+   "failing_test": ""
+  }
+ ],
+ "covered": [
+  "plugins/innexus/tests/integration/innexus_processor_tests.cpp",
+  "plugins/innexus/tests/integration/sample_load_e2e_tests.cpp",
+  "plugins/innexus/tests/integration/test_physical_model_output_levels.cpp",
+  "plugins/innexus/tests/integration/test_analysis_feedback.cpp",
+  "plugins/innexus/tests/integration/test_m6_pipeline_integration.cpp",
+  "plugins/innexus/tests/integration/transition_crossfade_tests.cpp",
+  "plugins/innexus/tests/integration/test_polyphonic_mpe.cpp",
+  "plugins/innexus/tests/integration/test_sidechain_signal_end.cpp",
+  "plugins/innexus/tests/integration/test_adsr_envelope.cpp",
+  "plugins/innexus/tests/unit/processor/waveguide_integration_test.cpp",
+  "plugins/innexus/tests/unit/processor/live_analysis_pipeline_tests.cpp",
+  "dsp/tests/unit/processors/residual_analyzer_tests.cpp"
+ ],
+ "not_checked": [
+  "No test was built or run; all findings come from reading the code.",
+  "Files found only through pattern search and not opened in full: state/VST/controller tests, harmonic_memory, evolution, harmonic physics, DSP tracker/builder/oscillator-bank/residual-synthesizer suites.",
+  "Octave-trap coverage beyond the SubharmonicValidator and WI-24 case names.",
+  "Feedback stability bars beyond SC-002/004/005/006."
+ ]
+}

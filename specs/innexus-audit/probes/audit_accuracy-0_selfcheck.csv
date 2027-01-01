@@ -1,0 +1,42 @@
+name;setup;metric;value;bar;verdict
+self;S4 20 dB;HNR read, dB (true about 20);20.92;-;info
+self;ideal frames;F0 error median, cents;0;>25 susp, >50 bad;ok
+self;ideal frames;F0 error p95, cents;0;-;info
+self;ideal frames;octave-error share of voiced frames;0;>0.005 susp, >0.02 bad;ok
+self;ideal frames;unvoiced share;0;>0.02 susp, >0.2 bad;ok
+self;ideal frames;partials 1-8 missing (<50% of frames);0;>0.5 susp, >0.5 bad;ok
+self;ideal frames;partials 9-16 missing;0;>0.5 susp, >100 bad;ok
+self;ideal frames;spurious or duplicate partials per frame (> -40 dB);0;>0.5 susp, >3 bad;ok
+self;ideal frames;of these, off the harmonic grid of F0;0;-;info
+self;ideal frames;worst amplitude error 1-8, dB;-3.894e-07;>1.5 susp, >3 bad;ok
+self;ideal frames;worst amplitude error 9-16, dB;-3.894e-07;>3 susp, >100 bad;ok
+self;ideal frames;worst frequency error 1-8, cents;0;>5 susp, >10 bad;ok
+self;ideal frames;worst frequency error 9-16, cents;0;>10 susp, >1e+04 bad;ok
+self;ideal frames;jitter 1-8, median dB/frame;0;>0.5 susp, >1 bad;ok
+self;ideal frames;jitter 1-8, median cents/frame;0;>2 susp, >5 bad;ok
+self;ideal frames;bandwidth 1-8, mean;0;>2 susp, >2 bad;ok
+self;ideal frames;bandwidth 1-8, mean of the frame's largest;0;>2 susp, >2 bad;ok
+self;ideal frames;active partials, mean;32;-;info
+self;ideal frames;harmonicIndex right, share of 1-8;1;-;info
+self;ideal frames;slot = harmonicIndex-1, share of 1-8;1;-;info
+self;ideal frames;polyphonic frames, share;0;-;info
+self;ideal frames;noisiness, median;0;-;info
+self;ideal frames;residual level as synthesised re tone (no noise present), dB +60;0;>30 susp, >45 bad;ok
+self;injected 110 Hz, left channel;harmonic 1, output - frame, dB;4.014;-;info
+self;injected 110 Hz, left channel;harmonic 2, output - frame, dB;4.053;-;info
+self;injected 110 Hz, left channel;harmonic 3, output - frame, dB;3.956;-;info
+self;injected 110 Hz, left channel;harmonic 4, output - frame, dB;4.128;-;info
+self;injected 110 Hz, left channel;harmonic 5, output - frame, dB;3.869;-;info
+self;injected 110 Hz, left channel;harmonic 6, output - frame, dB;4.206;-;info
+self;injected 110 Hz, left channel;harmonic 7, output - frame, dB;3.804;-;info
+self;injected 110 Hz, left channel;harmonic 8, output - frame, dB;4.237;-;info
+self;injected 110 Hz, left channel;harmonic 9, output - frame, dB;3.812;-;info
+self;injected 110 Hz, left channel;harmonic 10, output - frame, dB;4.184;-;info
+self;injected 110 Hz, left channel;harmonic 11, output - frame, dB;3.92;-;info
+self;injected 110 Hz, left channel;harmonic 12, output - frame, dB;4.037;-;info
+self;injected 110 Hz, left channel;harmonic 13, output - frame, dB;4.109;-;info
+self;injected 110 Hz, left channel;harmonic 14, output - frame, dB;3.817;-;info
+self;injected 110 Hz, left channel;harmonic 15, output - frame, dB;4.325;-;info
+self;injected 110 Hz, left channel;harmonic 16, output - frame, dB;3.582;-;info
+self;step 0.1 in a 110 Hz tone;HF peak, dBFS;-29.92;-;info
+self;step 0.1 in a 110 Hz tone;HF background, dBFS;-153.2;-;info

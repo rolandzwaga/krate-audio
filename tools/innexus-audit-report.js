@@ -19,6 +19,9 @@
 //
 // Work files:
 //   work/hunt/<hunter>.json      { findings: [finding], covered: [path], not_checked: [text] }
+//   work/duplicates.json         { groups: [["<hunter>#<n>", ...]] }, n counting from 1: written by whoever runs the
+//                                merge, after reading the titles. The first of a group is kept. Nothing else is
+//                                merged: neighbouring lines in one file are often two different defects.
 //   work/hunt/followup-<k>.json  the same, written after the merge; its findings are numbered INX-F<k><nn>
 //   work/verdicts/<name>.json    { round: 1 | 2, verdicts: [{ id, verdict, severity, reasoning }] }
 //   work/promotions.json         { promotions: [{ id, severity, reason }] }
@@ -155,10 +158,12 @@ function check(file) {
 }
 
 // ---- merge ------------------------------------------------------------------
-const firstLine = (l) => parseInt(String(l).split(/[-,]/)[0], 10) || 0;
-const normal = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-const isDuplicate = (a, b) => a.file === b.file
-    && (Math.abs(firstLine(a.line) - firstLine(b.line)) <= 3 || normal(a.title) === normal(b.title));
+const severest = (list) => SEVERITIES.find((s) => list.some((f) => f.severity === s));
+const withCopies = (f, copies) => ({
+    ...f,
+    severity: severest([f, ...copies]),
+    also: copies.map((c) => `${c.hunter}: ${c.title}. ${c.problem} Fix proposed there: ${c.suggested_fix}`),
+});
 
 function merge() {
     if (jsonFiles(work('verdicts')).length) throw new Error('verdicts exist: a new merge would renumber the findings they name');
@@ -167,14 +172,19 @@ function merge() {
         try { check(work('hunt', n)); return []; } catch (e) { return [`${n}: ${e.message}`]; }
     });
     if (problems.length) throw new Error(problems.join('\n'));
-    const raw = names.flatMap((n) => readJson(work('hunt', n)).findings.map((f) => ({ ...f, hunter: path.basename(n, '.json') })))
-        .sort((a, b) => SEVERITIES.indexOf(a.severity) - SEVERITIES.indexOf(b.severity)); // the most severe copy is kept
-    const findings = raw.reduce((kept, f) => {
-        const same = kept.find((g) => isDuplicate(g, f));
-        return same
-            ? kept.map((g) => (g === same ? { ...g, also: [...(g.also || []), `${f.hunter}: ${f.title}`] } : g))
-            : [...kept, f];
-    }, []).map((f, i) => ({ id: `INX-${pad(i + 1, 3)}`, ...f }));
+    const raw = names.map((n) => path.basename(n, '.json')).flatMap((hunter) =>
+        readJson(work('hunt', `${hunter}.json`)).findings.map((f, i) => ({ ref: `${hunter}#${i + 1}`, ...f, hunter })));
+    const byRef = new Map(raw.map((f) => [f.ref, f]));
+    const { groups } = readJsonOr(work('duplicates.json'), { groups: [] });
+    const grouped = groups.flat();
+    const wrong = grouped.filter((r, i) => !byRef.has(r) || grouped.indexOf(r) !== i);
+    if (wrong.length) throw new Error(`duplicates.json: unknown or listed twice: ${wrong.join(', ')}`);
+    const copiesOf = new Map(groups.map(([first, ...rest]) => [first, rest.map((r) => byRef.get(r))]));
+    const folded = new Set(groups.flatMap(([, ...rest]) => rest));
+    const findings = raw.filter((f) => !folded.has(f.ref))
+        .map((f) => (copiesOf.has(f.ref) ? withCopies(f, copiesOf.get(f.ref)) : f))
+        .sort((a, b) => SEVERITIES.indexOf(a.severity) - SEVERITIES.indexOf(b.severity))
+        .map((f, i) => ({ id: `INX-${pad(i + 1, 3)}`, ...f }));
     fs.writeFileSync(work('findings.json'), `${JSON.stringify({ findings }, null, 1)}\n`);
 
     const count = (s) => findings.filter((f) => f.severity === s).length;

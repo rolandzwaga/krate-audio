@@ -1,0 +1,93 @@
+{
+  "findings": [
+    {
+      "title": "WI-6: hop-gated Evolution/Blend rebuild runs out of phase with the normal frame load, so the voices alternate between the raw frame and the evolution/blend frame every hop",
+      "severity": "high",
+      "file": "plugins/innexus/src/processor/processor.cpp",
+      "line": "1597-1812",
+      "problem": "The sample-mode frame advance is not disabled when Evolution or Blend is on, and the live-frame load is not disabled when Blend is on. It broadcasts the raw analysis frame on voice_.frameSampleCounter (reset at note-on), while the evolution/blend override broadcasts on its own free-running evoBlendRebuildCounter_ (not reset at note-on). Before the July hop gate the override ran every sample and always won; now the raw frame stays in the voices until the next rebuild.",
+      "consequence": "With a sample loaded (or a sidechain with Blend) and Evolution or Blend on, each hop (about 11.6 ms) plays partly the source frame and partly the evolved/blended frame: partial amplitudes, frequencies and residual switch back and forth at about 86 Hz, heard as buzz or flutter. The split depends on when the note was played.",
+      "evidence": "processor.cpp:1597 `if (!manualFreezeActive_ && !isSidechainMode && hopSizeInSamples > 0 && totalFrames > 0)` (no evolutionEnabled/blendEnabled test) ... `broadcastFrameToVoices(activePartialCount, hasSampleResidual);`; 1680 `if (evoBlendRebuildCounter_ <= 0)` then 1708 `if (rebuildEvoBlend)` ... `broadcastFrameToVoices(activePartialCount, true);`; processor_midi.cpp:195 `voice.frameSampleCounter = 0;` with no reset of evoBlendRebuildCounter_.",
+      "suggested_fix": "Processor::render in processor.cpp: when an override will own the voices (blendEnabled, or evolutionEnabled with at least 2 waypoints so getInterpolatedFrame succeeds), the sample-mode advance and the live-frame path must still update currentFrameIndex, lastGoodFrame and freeze state but skip their broadcastFrameToVoices calls (including the last-frame residual reload at ~1665 and the live load/decay loads). The override's broadcast is then the only load. Reset evoBlendRebuildCounter_ to 0 at note-on so a new note gets the override frame on its first sample, and make sure initVoiceForNoteOn's raw frame is replaced then. If the override returns false (fewer than 2 waypoints, blend with no weight), keep the normal broadcast.",
+      "failing_test": "TEST_CASE 'Innexus evolution owns the voice frame between rebuilds' in plugins/innexus/tests/integration/test_m6_pipeline_integration.cpp: inject a sample analysis whose frames have one partial at 220 Hz amplitude A, store two memory slots with a clearly different spectrum, enable Evolution (depth 1), play a note starting at an offset that is not a multiple of the hop, render sample by sample and assert voice 0's morphedFrame (or oscillator bank partial set) never equals the sample frame after the first rebuild. Same case with Blend on."
+    },
+    {
+      "title": "WI-12 fixed offline only: the live sidechain never uses the long window for tracking, so low fundamentals are lost or mistuned",
+      "severity": "high",
+      "file": "plugins/innexus/src/dsp/live_analysis_pipeline.cpp",
+      "line": "515-523",
+      "problem": "The July fix added PartialTracker::processDualFrame and calls it from SampleAnalyzer for voiced F0 below 4 short bins (about 172 Hz). LiveAnalysisPipeline::runMonophonicAnalysis still calls processFrame on the 1024-point spectrum only, even in High Precision mode, which computes longSpectrum_ and uses it for octave validation alone.",
+      "consequence": "Live bass sources (High Precision advertises min F0 about 40 Hz) resynthesise with no fundamental, or with one audibly out of tune.",
+      "evidence": "Measured with PartialTracker on a 10-harmonic tone at 44.1 kHz, 40 frames, short path (live) vs dual path (offline): 55 Hz fundamental found 0/40 vs 40/40; 70 Hz 20/40 (amplitude 0.012) vs 40/40 (0.486); 90 Hz reported 94.6 vs 89.7 Hz; 110 Hz reported 119.6 vs 109.7 Hz (about 1.45 semitones sharp). Code: `tracker_.processFrame(\n        shortSpectrum_,\n        f0,\n        kShortWindowConfig.fftSize,`",
+      "suggested_fix": "LiveAnalysisPipeline (live_analysis_pipeline.h/.cpp): add a longSpectrumValid_ flag (set after longStft_.analyze outside the gated drain, cleared on reset, noise gate and latency-mode change; longSpectrumReady_ is only true on the 1-in-4 hop and must not be used). In runMonophonicAnalysis, if longStftActive_ && longSpectrumValid_ && f0.voiced && f0.frequency < PartialTracker::kCrossoverBins * sampleRate_ / 1024, call tracker_.processDualFrame(shortSpectrum_, longSpectrum_, 1024, 4096, 2/(4096*coherentGain), f0, sampleRate_), as sample_analyzer.cpp:383-394 does; otherwise processFrame. No allocation.",
+      "failing_test": "TEST_CASE 'LiveAnalysisPipeline HighPrecision resolves a 110 Hz fundamental' in plugins/innexus/tests/integration/sidechain_integration_tests.cpp: prepare the pipeline at 44100 in LatencyMode::HighPrecision, push 1 s of a 110 Hz tone with 10 harmonics at 1/h, take the last frame and assert a partial with harmonicIndex 1 exists with frequency within 2 Hz of 110; repeat at 55 Hz."
+    },
+    {
+      "title": "WI-14 never decided: peak interpolation still fits the parabola to linear magnitude, up to 12.5 cents off",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/processors/partial_tracker.h",
+      "line": "413-432",
+      "problem": "Peak frequency is interpolated from linear bin magnitudes; the July plan's threshold for acting was a bias above 5 cents, and no decision is recorded.",
+      "consequence": "Static per-partial tuning errors in both sample and sidechain analysis, above 5 cents up to about 450 Hz with the 1024-point window, which detune partials against each other in the resynthesis.",
+      "evidence": "Measured, 1024-point Blackman-Harris at 44.1 kHz, single sinusoid swept across one bin: max error linear vs log parabola = 12.48 vs 1.17 cents at 200 Hz, 5.71 vs 0.54 at 440 Hz, 2.52 vs 0.24 at 1 kHz. Code: `const float interpolatedBin = parabolicInterpolation(\n                    magLeft, mag, magRight, static_cast<float>(b));`",
+      "suggested_fix": "PartialTracker::detectPeaks (and the long-window peak scan used by processDualFrame): pass std::log(std::max(m, 1e-12f)) of the three magnitudes to parabolicInterpolation and recover the peak amplitude as exp of the log-domain peak height. Then re-run partial_tracker_tests and review Innexus analysis golden changes.",
+      "failing_test": "TEST_CASE 'PartialTracker QIFFT is accurate to 2 cents' in dsp/tests/unit/processors/partial_tracker_tests.cpp: using fillRealSpectrum with fftSize 1024 at 44100, sweep a single sinusoid from 200 to 243 Hz in 1 Hz steps and assert each tracked frequency is within 2 cents."
+    },
+    {
+      "title": "WI-11 never decided: the live path still passes a spectral-magnitude RMS as inputRms while offline passes a time-domain RMS",
+      "severity": "low",
+      "file": "plugins/innexus/src/dsp/live_analysis_pipeline.cpp",
+      "line": "400-413",
+      "problem": "Live globalAmplitude and noisiness are on a different scale from sample-mode values.",
+      "consequence": "No audible effect found (consumers are relative or informational), but captured and blended live snapshots carry a mismatched loudness value.",
+      "evidence": "`// Compute input RMS from the short spectrum (approximation)` ... `inputRms = std::sqrt(sumSqr / static_cast<float>(numBins));`",
+      "suggested_fix": "In LiveAnalysisPipeline, compute the time-domain RMS of the hop and pass that.",
+      "failing_test": ""
+    },
+    {
+      "title": "WI-21 / QS-13 partly fixed: pan and frequency-multiplier loops still run over all 96 slots per sample per voice",
+      "severity": "low",
+      "file": "dsp/include/krate/dsp/processors/harmonic_oscillator_bank.h",
+      "line": "654-712",
+      "problem": "applyPanOffsets evaluates cos/sin and applyExternalFrequencyMultipliers multiplies for kMaxPartials, not the active partials; the cache only helps when the offsets do not change.",
+      "consequence": "Wasted CPU with a Pan or Frequency modulator running.",
+      "evidence": "`for (size_t i = 0; i < kMaxPartials; ++i)\n        {\n            float newPos = std::clamp(panPosition_[i] + offsets[i], -1.0f, 1.0f);`",
+      "suggested_fix": "Bound both loops to the active and still-fading partial count.",
+      "failing_test": ""
+    },
+    {
+      "title": "QS-9 never decided: the modulator LFO still calls std::sin per sample",
+      "severity": "low",
+      "file": "plugins/innexus/src/dsp/harmonic_modulator.h",
+      "line": "288",
+      "problem": "The proposed recurrence was neither applied nor rejected with a measurement.",
+      "consequence": "Small CPU cost only.",
+      "evidence": "`return std::sin(Krate::DSP::kTwoPi * phase);`",
+      "suggested_fix": "Measure, then close as not worth changing.",
+      "failing_test": ""
+    }
+  ],
+  "covered": [
+    "plugins/innexus/docs/audit-2026-07-implementation-plan.md",
+    "plugins/innexus/src/processor/processor.cpp",
+    "plugins/innexus/src/processor/processor_midi.cpp",
+    "plugins/innexus/src/processor/processor_messages.cpp",
+    "plugins/innexus/src/controller/controller_state.cpp",
+    "plugins/innexus/src/dsp/sample_analyzer.cpp",
+    "plugins/innexus/src/dsp/live_analysis_pipeline.cpp",
+    "plugins/innexus/src/dsp/envelope_detector.h",
+    "plugins/innexus/src/dsp/harmonic_blender.h",
+    "plugins/innexus/src/dsp/harmonic_modulator.h",
+    "plugins/innexus/src/dsp/evolution_engine.h",
+    "plugins/innexus/src/dsp/spectral_decay_envelope.h",
+    "dsp/include/krate/dsp/processors/partial_tracker.h",
+    "dsp/include/krate/dsp/processors/harmonic_oscillator_bank.h",
+    "dsp/include/krate/dsp/processors/multi_pitch_detector.h",
+    "dsp/include/krate/dsp/processors/subharmonic_validator.h"
+  ],
+  "not_checked": [
+    "Fixed (or guarded, or premise stale): WI-1 WI-2 WI-3 WI-4 WI-5 WI-7 WI-8 WI-9 WI-10 WI-13 WI-15 WI-16 WI-17 WI-19 WI-20 WI-22 QS-1 QS-2 QS-3 QS-4 QS-6 QS-7 QS-8 QS-10 QS-11 QS-12 QS-14 QS-15 QS-16 (WI-18: optional optimisation, not measured; QS-5 folded into WI-1)",
+    "Offline polyphony pass 2 uses the short window only for low fundamentals; not measured",
+    "No fix test was built or run; the WI-6 finding is from code reading, not a render"
+  ]
+}

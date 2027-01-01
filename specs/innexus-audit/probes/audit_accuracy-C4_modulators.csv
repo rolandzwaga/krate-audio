@@ -1,0 +1,313 @@
+name;setup;metric;value;bar;verdict
+C4;Modulator 1, off, depth 1, 1 Hz, range 1-96;harmonic 1: level dB range (must stay);7.535e-05;>1 susp, >3 bad;ok
+C4;Modulator 1, off, depth 1, 1 Hz, range 1-96;harmonic 1: pitch cents range (must stay);0;>5 susp, >10 bad;ok
+C4;Modulator 1, off, depth 1, 1 Hz, range 1-96;harmonic 1: pan dB range (must stay);0;>1 susp, >3 bad;ok
+C4;Modulator 1, off, depth 1, 1 Hz, range 1-96;harmonic 3: level dB range (must stay);6.515e-05;>1 susp, >3 bad;ok
+C4;Modulator 1, off, depth 1, 1 Hz, range 1-96;harmonic 3: pitch cents range (must stay);0;>5 susp, >10 bad;ok
+C4;Modulator 1, off, depth 1, 1 Hz, range 1-96;harmonic 3: pan dB range (must stay);0;>1 susp, >3 bad;ok
+C4;Modulator 1, off, depth 1, 1 Hz, range 1-96;harmonic 4: level dB range (must stay);9.568e-05;>1 susp, >3 bad;ok
+C4;Modulator 1, off, depth 1, 1 Hz, range 1-96;harmonic 4: pitch cents range (must stay);0;>5 susp, >10 bad;ok
+C4;Modulator 1, off, depth 1, 1 Hz, range 1-96;harmonic 4: pan dB range (must stay);0;>1 susp, >3 bad;ok
+C4;Modulator 1, off, depth 1, 1 Hz, range 1-96;harmonic 5: level dB range (must stay);0.0001022;>1 susp, >3 bad;ok
+C4;Modulator 1, off, depth 1, 1 Hz, range 1-96;harmonic 5: pitch cents range (must stay);0;>5 susp, >10 bad;ok
+C4;Modulator 1, off, depth 1, 1 Hz, range 1-96;harmonic 5: pan dB range (must stay);0;>1 susp, >3 bad;ok
+C4;Modulator 1, off, depth 1, 1 Hz, range 1-96;harmonic 7: level dB range (must stay);0.0001115;>1 susp, >3 bad;ok
+C4;Modulator 1, off, depth 1, 1 Hz, range 1-96;harmonic 7: pitch cents range (must stay);0;>5 susp, >10 bad;ok
+C4;Modulator 1, off, depth 1, 1 Hz, range 1-96;harmonic 7: pan dB range (must stay);0;>1 susp, >3 bad;ok
+C4;Modulator 1, off, depth 1, 1 Hz, range 1-96;harmonic 8: level dB range (must stay);0.0001344;>1 susp, >3 bad;ok
+C4;Modulator 1, off, depth 1, 1 Hz, range 1-96;harmonic 8: pitch cents range (must stay);0;>5 susp, >10 bad;ok
+C4;Modulator 1, off, depth 1, 1 Hz, range 1-96;harmonic 8: pan dB range (must stay);0;>1 susp, >3 bad;ok
+C4;Modulator 1, Amplitude, depth 1, 1 Hz, range 1-96;harmonic 1: level dB range (wanted);25.6;min 6.00;ok
+C4;Modulator 1, Amplitude, depth 1, 1 Hz, range 1-96;harmonic 1: pitch cents range (must stay);0.1152;>5 susp, >10 bad;ok
+C4;Modulator 1, Amplitude, depth 1, 1 Hz, range 1-96;harmonic 1: pan dB range (must stay);0;>1 susp, >3 bad;ok
+C4;Modulator 1, Amplitude, depth 1, 1 Hz, range 1-96;harmonic 3: level dB range (wanted);25.63;min 6.00;ok
+C4;Modulator 1, Amplitude, depth 1, 1 Hz, range 1-96;harmonic 3: pitch cents range (must stay);0.04398;>5 susp, >10 bad;ok
+C4;Modulator 1, Amplitude, depth 1, 1 Hz, range 1-96;harmonic 3: pan dB range (must stay);0;>1 susp, >3 bad;ok
+C4;Modulator 1, Amplitude, depth 1, 1 Hz, range 1-96;harmonic 4: level dB range (wanted);25.62;min 6.00;ok
+C4;Modulator 1, Amplitude, depth 1, 1 Hz, range 1-96;harmonic 4: pitch cents range (must stay);0.04398;>5 susp, >10 bad;ok
+C4;Modulator 1, Amplitude, depth 1, 1 Hz, range 1-96;harmonic 4: pan dB range (must stay);0;>1 susp, >3 bad;ok
+C4;Modulator 1, Amplitude, depth 1, 1 Hz, range 1-96;harmonic 5: level dB range (wanted);25.63;min 6.00;ok
+C4;Modulator 1, Amplitude, depth 1, 1 Hz, range 1-96;harmonic 5: pitch cents range (must stay);0.02199;>5 susp, >10 bad;ok
+C4;Modulator 1, Amplitude, depth 1, 1 Hz, range 1-96;harmonic 5: pan dB range (must stay);0;>1 susp, >3 bad;ok
+C4;Modulator 1, Amplitude, depth 1, 1 Hz, range 1-96;harmonic 7: level dB range (wanted);25.63;min 6.00;ok
+C4;Modulator 1, Amplitude, depth 1, 1 Hz, range 1-96;harmonic 7: pitch cents range (must stay);4.376e-06;>5 susp, >10 bad;ok
+C4;Modulator 1, Amplitude, depth 1, 1 Hz, range 1-96;harmonic 7: pan dB range (must stay);0;>1 susp, >3 bad;ok
+C4;Modulator 1, Amplitude, depth 1, 1 Hz, range 1-96;harmonic 8: level dB range (wanted);25.62;min 6.00;ok
+C4;Modulator 1, Amplitude, depth 1, 1 Hz, range 1-96;harmonic 8: pitch cents range (must stay);4.376e-06;>5 susp, >10 bad;ok
+C4;Modulator 1, Amplitude, depth 1, 1 Hz, range 1-96;harmonic 8: pan dB range (must stay);0;>1 susp, >3 bad;ok
+C4;Modulator 1, Frequency, depth 1, 1 Hz, range 1-96;harmonic 1: level dB range (must stay);0.0008873;>1 susp, >3 bad;ok
+C4;Modulator 1, Frequency, depth 1, 1 Hz, range 1-96;harmonic 1: pitch cents range (wanted);98.55;min 60.0;ok
+C4;Modulator 1, Frequency, depth 1, 1 Hz, range 1-96;harmonic 1: pan dB range (must stay);0;>1 susp, >3 bad;ok
+C4;Modulator 1, Frequency, depth 1, 1 Hz, range 1-96;harmonic 3: level dB range (must stay);0.008109;>1 susp, >3 bad;ok
+C4;Modulator 1, Frequency, depth 1, 1 Hz, range 1-96;harmonic 3: pitch cents range (wanted);98.79;min 60.0;ok
+C4;Modulator 1, Frequency, depth 1, 1 Hz, range 1-96;harmonic 3: pan dB range (must stay);0;>1 susp, >3 bad;ok
+C4;Modulator 1, Frequency, depth 1, 1 Hz, range 1-96;harmonic 4: level dB range (must stay);0.01331;>1 susp, >3 bad;ok
+C4;Modulator 1, Frequency, depth 1, 1 Hz, range 1-96;harmonic 4: pitch cents range (wanted);98.97;min 60.0;ok
+C4;Modulator 1, Frequency, depth 1, 1 Hz, range 1-96;harmonic 4: pan dB range (must stay);0;>1 susp, >3 bad;ok
+C4;Modulator 1, Frequency, depth 1, 1 Hz, range 1-96;harmonic 5: level dB range (must stay);0.02081;>1 susp, >3 bad;ok
+C4;Modulator 1, Frequency, depth 1, 1 Hz, range 1-96;harmonic 5: pitch cents range (wanted);99.22;min 60.0;ok
+C4;Modulator 1, Frequency, depth 1, 1 Hz, range 1-96;harmonic 5: pan dB range (must stay);0;>1 susp, >3 bad;ok
+C4;Modulator 1, Frequency, depth 1, 1 Hz, range 1-96;harmonic 7: level dB range (must stay);0.0358;>1 susp, >3 bad;ok
+C4;Modulator 1, Frequency, depth 1, 1 Hz, range 1-96;harmonic 7: pitch cents range (wanted);99.89;min 60.0;ok
+C4;Modulator 1, Frequency, depth 1, 1 Hz, range 1-96;harmonic 7: pan dB range (must stay);0;>1 susp, >3 bad;ok
+C4;Modulator 1, Frequency, depth 1, 1 Hz, range 1-96;harmonic 8: level dB range (must stay);0.0463;>1 susp, >3 bad;ok
+C4;Modulator 1, Frequency, depth 1, 1 Hz, range 1-96;harmonic 8: pitch cents range (wanted);100.3;min 60.0;ok
+C4;Modulator 1, Frequency, depth 1, 1 Hz, range 1-96;harmonic 8: pan dB range (must stay);0;>1 susp, >3 bad;ok
+C4;Modulator 1, Pan, depth 1, 1 Hz, range 1-96;harmonic 1: level dB range (must stay);0.0009175;>1 susp, >3 bad;ok
+C4;Modulator 1, Pan, depth 1, 1 Hz, range 1-96;harmonic 1: pitch cents range (must stay);0;>5 susp, >10 bad;ok
+C4;Modulator 1, Pan, depth 1, 1 Hz, range 1-96;harmonic 1: pan dB range (wanted);15.03;min 6.00;ok
+C4;Modulator 1, Pan, depth 1, 1 Hz, range 1-96;harmonic 3: level dB range (must stay);0.0009261;>1 susp, >3 bad;ok
+C4;Modulator 1, Pan, depth 1, 1 Hz, range 1-96;harmonic 3: pitch cents range (must stay);0;>5 susp, >10 bad;ok
+C4;Modulator 1, Pan, depth 1, 1 Hz, range 1-96;harmonic 3: pan dB range (wanted);15.03;min 6.00;ok
+C4;Modulator 1, Pan, depth 1, 1 Hz, range 1-96;harmonic 4: level dB range (must stay);0.000915;>1 susp, >3 bad;ok
+C4;Modulator 1, Pan, depth 1, 1 Hz, range 1-96;harmonic 4: pitch cents range (must stay);0;>5 susp, >10 bad;ok
+C4;Modulator 1, Pan, depth 1, 1 Hz, range 1-96;harmonic 4: pan dB range (wanted);15.03;min 6.00;ok
+C4;Modulator 1, Pan, depth 1, 1 Hz, range 1-96;harmonic 5: level dB range (must stay);0.0009363;>1 susp, >3 bad;ok
+C4;Modulator 1, Pan, depth 1, 1 Hz, range 1-96;harmonic 5: pitch cents range (must stay);0;>5 susp, >10 bad;ok
+C4;Modulator 1, Pan, depth 1, 1 Hz, range 1-96;harmonic 5: pan dB range (wanted);15.03;min 6.00;ok
+C4;Modulator 1, Pan, depth 1, 1 Hz, range 1-96;harmonic 7: level dB range (must stay);0.0009579;>1 susp, >3 bad;ok
+C4;Modulator 1, Pan, depth 1, 1 Hz, range 1-96;harmonic 7: pitch cents range (must stay);0;>5 susp, >10 bad;ok
+C4;Modulator 1, Pan, depth 1, 1 Hz, range 1-96;harmonic 7: pan dB range (wanted);15.03;min 6.00;ok
+C4;Modulator 1, Pan, depth 1, 1 Hz, range 1-96;harmonic 8: level dB range (must stay);0.0009399;>1 susp, >3 bad;ok
+C4;Modulator 1, Pan, depth 1, 1 Hz, range 1-96;harmonic 8: pitch cents range (must stay);0;>5 susp, >10 bad;ok
+C4;Modulator 1, Pan, depth 1, 1 Hz, range 1-96;harmonic 8: pan dB range (wanted);15.03;min 6.00;ok
+C4;Modulator 1, off, depth 1, 1 Hz, range 1-4;harmonic 1: level dB range (must stay);7.535e-05;>1 susp, >3 bad;ok
+C4;Modulator 1, off, depth 1, 1 Hz, range 1-4;harmonic 1: pitch cents range (must stay);0;>5 susp, >10 bad;ok
+C4;Modulator 1, off, depth 1, 1 Hz, range 1-4;harmonic 1: pan dB range (must stay);0;>1 susp, >3 bad;ok
+C4;Modulator 1, off, depth 1, 1 Hz, range 1-4;harmonic 3: level dB range (must stay);6.515e-05;>1 susp, >3 bad;ok
+C4;Modulator 1, off, depth 1, 1 Hz, range 1-4;harmonic 3: pitch cents range (must stay);0;>5 susp, >10 bad;ok
+C4;Modulator 1, off, depth 1, 1 Hz, range 1-4;harmonic 3: pan dB range (must stay);0;>1 susp, >3 bad;ok
+C4;Modulator 1, off, depth 1, 1 Hz, range 1-4;harmonic 4: level dB range (must stay);9.568e-05;>1 susp, >3 bad;ok
+C4;Modulator 1, off, depth 1, 1 Hz, range 1-4;harmonic 4: pitch cents range (must stay);0;>5 susp, >10 bad;ok
+C4;Modulator 1, off, depth 1, 1 Hz, range 1-4;harmonic 4: pan dB range (must stay);0;>1 susp, >3 bad;ok
+C4;Modulator 1, off, depth 1, 1 Hz, range 1-4;harmonic 5: level dB range (must stay);0.0001022;>1 susp, >3 bad;ok
+C4;Modulator 1, off, depth 1, 1 Hz, range 1-4;harmonic 5: pitch cents range (must stay);0;>5 susp, >10 bad;ok
+C4;Modulator 1, off, depth 1, 1 Hz, range 1-4;harmonic 5: pan dB range (must stay);0;>1 susp, >3 bad;ok
+C4;Modulator 1, off, depth 1, 1 Hz, range 1-4;harmonic 7: level dB range (must stay);0.0001115;>1 susp, >3 bad;ok
+C4;Modulator 1, off, depth 1, 1 Hz, range 1-4;harmonic 7: pitch cents range (must stay);0;>5 susp, >10 bad;ok
+C4;Modulator 1, off, depth 1, 1 Hz, range 1-4;harmonic 7: pan dB range (must stay);0;>1 susp, >3 bad;ok
+C4;Modulator 1, off, depth 1, 1 Hz, range 1-4;harmonic 8: level dB range (must stay);0.0001344;>1 susp, >3 bad;ok
+C4;Modulator 1, off, depth 1, 1 Hz, range 1-4;harmonic 8: pitch cents range (must stay);0;>5 susp, >10 bad;ok
+C4;Modulator 1, off, depth 1, 1 Hz, range 1-4;harmonic 8: pan dB range (must stay);0;>1 susp, >3 bad;ok
+C4;Modulator 1, Amplitude, depth 1, 1 Hz, range 1-4;harmonic 1: level dB range (wanted);32.5;min 6.00;ok
+C4;Modulator 1, Amplitude, depth 1, 1 Hz, range 1-4;harmonic 1: pitch cents range (must stay);0.09318;>5 susp, >10 bad;ok
+C4;Modulator 1, Amplitude, depth 1, 1 Hz, range 1-4;harmonic 1: pan dB range (must stay);0;>1 susp, >3 bad;ok
+C4;Modulator 1, Amplitude, depth 1, 1 Hz, range 1-4;harmonic 3: level dB range (wanted);32.53;min 6.00;ok
+C4;Modulator 1, Amplitude, depth 1, 1 Hz, range 1-4;harmonic 3: pitch cents range (must stay);0.05758;>5 susp, >10 bad;ok
+C4;Modulator 1, Amplitude, depth 1, 1 Hz, range 1-4;harmonic 3: pan dB range (must stay);0;>1 susp, >3 bad;ok
+C4;Modulator 1, Amplitude, depth 1, 1 Hz, range 1-4;harmonic 4: level dB range (wanted);32.5;min 6.00;ok
+C4;Modulator 1, Amplitude, depth 1, 1 Hz, range 1-4;harmonic 4: pitch cents range (must stay);0.07118;>5 susp, >10 bad;ok
+C4;Modulator 1, Amplitude, depth 1, 1 Hz, range 1-4;harmonic 4: pan dB range (must stay);0;>1 susp, >3 bad;ok
+C4;Modulator 1, Amplitude, depth 1, 1 Hz, range 1-4;harmonic 5: level dB range (must stay);9.773;>1 susp, >3 bad;bad
+C4;Modulator 1, Amplitude, depth 1, 1 Hz, range 1-4;harmonic 5: pitch cents range (must stay);4.376e-06;>5 susp, >10 bad;ok
+C4;Modulator 1, Amplitude, depth 1, 1 Hz, range 1-4;harmonic 5: pan dB range (must stay);0;>1 susp, >3 bad;ok
+C4;Modulator 1, Amplitude, depth 1, 1 Hz, range 1-4;harmonic 7: level dB range (must stay);9.773;>1 susp, >3 bad;bad
+C4;Modulator 1, Amplitude, depth 1, 1 Hz, range 1-4;harmonic 7: pitch cents range (must stay);0;>5 susp, >10 bad;ok
+C4;Modulator 1, Amplitude, depth 1, 1 Hz, range 1-4;harmonic 7: pan dB range (must stay);0;>1 susp, >3 bad;ok
+C4;Modulator 1, Amplitude, depth 1, 1 Hz, range 1-4;harmonic 8: level dB range (must stay);9.773;>1 susp, >3 bad;bad
+C4;Modulator 1, Amplitude, depth 1, 1 Hz, range 1-4;harmonic 8: pitch cents range (must stay);0;>5 susp, >10 bad;ok
+C4;Modulator 1, Amplitude, depth 1, 1 Hz, range 1-4;harmonic 8: pan dB range (must stay);0;>1 susp, >3 bad;ok
+C4;Modulator 1, Frequency, depth 1, 1 Hz, range 1-4;harmonic 1: level dB range (must stay);0.000889;>1 susp, >3 bad;ok
+C4;Modulator 1, Frequency, depth 1, 1 Hz, range 1-4;harmonic 1: pitch cents range (wanted);98.55;min 60.0;ok
+C4;Modulator 1, Frequency, depth 1, 1 Hz, range 1-4;harmonic 1: pan dB range (must stay);0;>1 susp, >3 bad;ok
+C4;Modulator 1, Frequency, depth 1, 1 Hz, range 1-4;harmonic 3: level dB range (must stay);0.008132;>1 susp, >3 bad;ok
+C4;Modulator 1, Frequency, depth 1, 1 Hz, range 1-4;harmonic 3: pitch cents range (wanted);98.79;min 60.0;ok
+C4;Modulator 1, Frequency, depth 1, 1 Hz, range 1-4;harmonic 3: pan dB range (must stay);0;>1 susp, >3 bad;ok
+C4;Modulator 1, Frequency, depth 1, 1 Hz, range 1-4;harmonic 4: level dB range (must stay);0.01332;>1 susp, >3 bad;ok
+C4;Modulator 1, Frequency, depth 1, 1 Hz, range 1-4;harmonic 4: pitch cents range (wanted);98.97;min 60.0;ok
+C4;Modulator 1, Frequency, depth 1, 1 Hz, range 1-4;harmonic 4: pan dB range (must stay);0;>1 susp, >3 bad;ok
+C4;Modulator 1, Frequency, depth 1, 1 Hz, range 1-4;harmonic 5: level dB range (must stay);0.0001053;>1 susp, >3 bad;ok
+C4;Modulator 1, Frequency, depth 1, 1 Hz, range 1-4;harmonic 5: pitch cents range (must stay);0;>5 susp, >10 bad;ok
+C4;Modulator 1, Frequency, depth 1, 1 Hz, range 1-4;harmonic 5: pan dB range (must stay);0;>1 susp, >3 bad;ok
+C4;Modulator 1, Frequency, depth 1, 1 Hz, range 1-4;harmonic 7: level dB range (must stay);0.000105;>1 susp, >3 bad;ok
+C4;Modulator 1, Frequency, depth 1, 1 Hz, range 1-4;harmonic 7: pitch cents range (must stay);0;>5 susp, >10 bad;ok
+C4;Modulator 1, Frequency, depth 1, 1 Hz, range 1-4;harmonic 7: pan dB range (must stay);0;>1 susp, >3 bad;ok
+C4;Modulator 1, Frequency, depth 1, 1 Hz, range 1-4;harmonic 8: level dB range (must stay);0.0001217;>1 susp, >3 bad;ok
+C4;Modulator 1, Frequency, depth 1, 1 Hz, range 1-4;harmonic 8: pitch cents range (must stay);0;>5 susp, >10 bad;ok
+C4;Modulator 1, Frequency, depth 1, 1 Hz, range 1-4;harmonic 8: pan dB range (must stay);0;>1 susp, >3 bad;ok
+C4;Modulator 1, Pan, depth 1, 1 Hz, range 1-4;harmonic 1: level dB range (must stay);0.0009175;>1 susp, >3 bad;ok
+C4;Modulator 1, Pan, depth 1, 1 Hz, range 1-4;harmonic 1: pitch cents range (must stay);0;>5 susp, >10 bad;ok
+C4;Modulator 1, Pan, depth 1, 1 Hz, range 1-4;harmonic 1: pan dB range (wanted);15.03;min 6.00;ok
+C4;Modulator 1, Pan, depth 1, 1 Hz, range 1-4;harmonic 3: level dB range (must stay);0.0009264;>1 susp, >3 bad;ok
+C4;Modulator 1, Pan, depth 1, 1 Hz, range 1-4;harmonic 3: pitch cents range (must stay);0;>5 susp, >10 bad;ok
+C4;Modulator 1, Pan, depth 1, 1 Hz, range 1-4;harmonic 3: pan dB range (wanted);15.03;min 6.00;ok
+C4;Modulator 1, Pan, depth 1, 1 Hz, range 1-4;harmonic 4: level dB range (must stay);0.0009146;>1 susp, >3 bad;ok
+C4;Modulator 1, Pan, depth 1, 1 Hz, range 1-4;harmonic 4: pitch cents range (must stay);0;>5 susp, >10 bad;ok
+C4;Modulator 1, Pan, depth 1, 1 Hz, range 1-4;harmonic 4: pan dB range (wanted);15.03;min 6.00;ok
+C4;Modulator 1, Pan, depth 1, 1 Hz, range 1-4;harmonic 5: level dB range (must stay);0.0001007;>1 susp, >3 bad;ok
+C4;Modulator 1, Pan, depth 1, 1 Hz, range 1-4;harmonic 5: pitch cents range (must stay);0;>5 susp, >10 bad;ok
+C4;Modulator 1, Pan, depth 1, 1 Hz, range 1-4;harmonic 5: pan dB range (must stay);4.345e-05;>1 susp, >3 bad;ok
+C4;Modulator 1, Pan, depth 1, 1 Hz, range 1-4;harmonic 7: level dB range (must stay);0.0001083;>1 susp, >3 bad;ok
+C4;Modulator 1, Pan, depth 1, 1 Hz, range 1-4;harmonic 7: pitch cents range (must stay);0;>5 susp, >10 bad;ok
+C4;Modulator 1, Pan, depth 1, 1 Hz, range 1-4;harmonic 7: pan dB range (must stay);4.147e-05;>1 susp, >3 bad;ok
+C4;Modulator 1, Pan, depth 1, 1 Hz, range 1-4;harmonic 8: level dB range (must stay);0.0001323;>1 susp, >3 bad;ok
+C4;Modulator 1, Pan, depth 1, 1 Hz, range 1-4;harmonic 8: pitch cents range (must stay);0;>5 susp, >10 bad;ok
+C4;Modulator 1, Pan, depth 1, 1 Hz, range 1-4;harmonic 8: pan dB range (must stay);3.773e-05;>1 susp, >3 bad;ok
+C4;Modulator 1, off, depth 1, 1 Hz, range 1-96, odd harmonics only;harmonic 1: level dB range (must stay);7.464e-05;>1 susp, >3 bad;ok
+C4;Modulator 1, off, depth 1, 1 Hz, range 1-96, odd harmonics only;harmonic 1: pitch cents range (must stay);0;>5 susp, >10 bad;ok
+C4;Modulator 1, off, depth 1, 1 Hz, range 1-96, odd harmonics only;harmonic 1: pan dB range (must stay);0;>1 susp, >3 bad;ok
+C4;Modulator 1, off, depth 1, 1 Hz, range 1-96, odd harmonics only;harmonic 3: level dB range (must stay);6.282e-05;>1 susp, >3 bad;ok
+C4;Modulator 1, off, depth 1, 1 Hz, range 1-96, odd harmonics only;harmonic 3: pitch cents range (must stay);0;>5 susp, >10 bad;ok
+C4;Modulator 1, off, depth 1, 1 Hz, range 1-96, odd harmonics only;harmonic 3: pan dB range (must stay);0;>1 susp, >3 bad;ok
+C4;Modulator 1, off, depth 1, 1 Hz, range 1-96, odd harmonics only;harmonic 5: level dB range (must stay);9.069e-05;>1 susp, >3 bad;ok
+C4;Modulator 1, off, depth 1, 1 Hz, range 1-96, odd harmonics only;harmonic 5: pitch cents range (must stay);0;>5 susp, >10 bad;ok
+C4;Modulator 1, off, depth 1, 1 Hz, range 1-96, odd harmonics only;harmonic 5: pan dB range (must stay);0;>1 susp, >3 bad;ok
+C4;Modulator 1, off, depth 1, 1 Hz, range 1-96, odd harmonics only;harmonic 7: level dB range (must stay);0.0001004;>1 susp, >3 bad;ok
+C4;Modulator 1, off, depth 1, 1 Hz, range 1-96, odd harmonics only;harmonic 7: pitch cents range (must stay);0;>5 susp, >10 bad;ok
+C4;Modulator 1, off, depth 1, 1 Hz, range 1-96, odd harmonics only;harmonic 7: pan dB range (must stay);0;>1 susp, >3 bad;ok
+C4;Modulator 1, Amplitude, depth 1, 1 Hz, range 1-96, odd harmonics only;harmonic 1: level dB range (wanted);26.47;min 6.00;ok
+C4;Modulator 1, Amplitude, depth 1, 1 Hz, range 1-96, odd harmonics only;harmonic 1: pitch cents range (must stay);0.1068;>5 susp, >10 bad;ok
+C4;Modulator 1, Amplitude, depth 1, 1 Hz, range 1-96, odd harmonics only;harmonic 1: pan dB range (must stay);0;>1 susp, >3 bad;ok
+C4;Modulator 1, Amplitude, depth 1, 1 Hz, range 1-96, odd harmonics only;harmonic 3: level dB range (wanted);26.47;min 6.00;ok
+C4;Modulator 1, Amplitude, depth 1, 1 Hz, range 1-96, odd harmonics only;harmonic 3: pitch cents range (must stay);0.07958;>5 susp, >10 bad;ok
+C4;Modulator 1, Amplitude, depth 1, 1 Hz, range 1-96, odd harmonics only;harmonic 3: pan dB range (must stay);0;>1 susp, >3 bad;ok
+C4;Modulator 1, Amplitude, depth 1, 1 Hz, range 1-96, odd harmonics only;harmonic 5: level dB range (wanted);26.48;min 6.00;ok
+C4;Modulator 1, Amplitude, depth 1, 1 Hz, range 1-96, odd harmonics only;harmonic 5: pitch cents range (must stay);4.376e-06;>5 susp, >10 bad;ok
+C4;Modulator 1, Amplitude, depth 1, 1 Hz, range 1-96, odd harmonics only;harmonic 5: pan dB range (must stay);0;>1 susp, >3 bad;ok
+C4;Modulator 1, Amplitude, depth 1, 1 Hz, range 1-96, odd harmonics only;harmonic 7: level dB range (wanted);26.48;min 6.00;ok
+C4;Modulator 1, Amplitude, depth 1, 1 Hz, range 1-96, odd harmonics only;harmonic 7: pitch cents range (must stay);4.376e-06;>5 susp, >10 bad;ok
+C4;Modulator 1, Amplitude, depth 1, 1 Hz, range 1-96, odd harmonics only;harmonic 7: pan dB range (must stay);0;>1 susp, >3 bad;ok
+C4;Modulator 1, Frequency, depth 1, 1 Hz, range 1-96, odd harmonics only;harmonic 1: level dB range (must stay);0.0008952;>1 susp, >3 bad;ok
+C4;Modulator 1, Frequency, depth 1, 1 Hz, range 1-96, odd harmonics only;harmonic 1: pitch cents range (wanted);98.55;min 60.0;ok
+C4;Modulator 1, Frequency, depth 1, 1 Hz, range 1-96, odd harmonics only;harmonic 1: pan dB range (must stay);0;>1 susp, >3 bad;ok
+C4;Modulator 1, Frequency, depth 1, 1 Hz, range 1-96, odd harmonics only;harmonic 3: level dB range (must stay);0.008079;>1 susp, >3 bad;ok
+C4;Modulator 1, Frequency, depth 1, 1 Hz, range 1-96, odd harmonics only;harmonic 3: pitch cents range (wanted);98.79;min 60.0;ok
+C4;Modulator 1, Frequency, depth 1, 1 Hz, range 1-96, odd harmonics only;harmonic 3: pan dB range (must stay);0;>1 susp, >3 bad;ok
+C4;Modulator 1, Frequency, depth 1, 1 Hz, range 1-96, odd harmonics only;harmonic 5: level dB range (must stay);0.02075;>1 susp, >3 bad;ok
+C4;Modulator 1, Frequency, depth 1, 1 Hz, range 1-96, odd harmonics only;harmonic 5: pitch cents range (wanted);99.22;min 60.0;ok
+C4;Modulator 1, Frequency, depth 1, 1 Hz, range 1-96, odd harmonics only;harmonic 5: pan dB range (must stay);0;>1 susp, >3 bad;ok
+C4;Modulator 1, Frequency, depth 1, 1 Hz, range 1-96, odd harmonics only;harmonic 7: level dB range (must stay);0.03576;>1 susp, >3 bad;ok
+C4;Modulator 1, Frequency, depth 1, 1 Hz, range 1-96, odd harmonics only;harmonic 7: pitch cents range (wanted);99.89;min 60.0;ok
+C4;Modulator 1, Frequency, depth 1, 1 Hz, range 1-96, odd harmonics only;harmonic 7: pan dB range (must stay);0;>1 susp, >3 bad;ok
+C4;Modulator 1, Pan, depth 1, 1 Hz, range 1-96, odd harmonics only;harmonic 1: level dB range (must stay);0.0009187;>1 susp, >3 bad;ok
+C4;Modulator 1, Pan, depth 1, 1 Hz, range 1-96, odd harmonics only;harmonic 1: pitch cents range (must stay);0;>5 susp, >10 bad;ok
+C4;Modulator 1, Pan, depth 1, 1 Hz, range 1-96, odd harmonics only;harmonic 1: pan dB range (wanted);15.03;min 6.00;ok
+C4;Modulator 1, Pan, depth 1, 1 Hz, range 1-96, odd harmonics only;harmonic 3: level dB range (must stay);0.00092;>1 susp, >3 bad;ok
+C4;Modulator 1, Pan, depth 1, 1 Hz, range 1-96, odd harmonics only;harmonic 3: pitch cents range (must stay);0;>5 susp, >10 bad;ok
+C4;Modulator 1, Pan, depth 1, 1 Hz, range 1-96, odd harmonics only;harmonic 3: pan dB range (wanted);15.03;min 6.00;ok
+C4;Modulator 1, Pan, depth 1, 1 Hz, range 1-96, odd harmonics only;harmonic 5: level dB range (must stay);0.0009329;>1 susp, >3 bad;ok
+C4;Modulator 1, Pan, depth 1, 1 Hz, range 1-96, odd harmonics only;harmonic 5: pitch cents range (must stay);0;>5 susp, >10 bad;ok
+C4;Modulator 1, Pan, depth 1, 1 Hz, range 1-96, odd harmonics only;harmonic 5: pan dB range (wanted);15.03;min 6.00;ok
+C4;Modulator 1, Pan, depth 1, 1 Hz, range 1-96, odd harmonics only;harmonic 7: level dB range (must stay);0.0009541;>1 susp, >3 bad;ok
+C4;Modulator 1, Pan, depth 1, 1 Hz, range 1-96, odd harmonics only;harmonic 7: pitch cents range (must stay);0;>5 susp, >10 bad;ok
+C4;Modulator 1, Pan, depth 1, 1 Hz, range 1-96, odd harmonics only;harmonic 7: pan dB range (wanted);15.03;min 6.00;ok
+C4;Modulator 1, off, depth 1, 1 Hz, range 1-4, odd harmonics only;harmonic 1: level dB range (must stay);7.464e-05;>1 susp, >3 bad;ok
+C4;Modulator 1, off, depth 1, 1 Hz, range 1-4, odd harmonics only;harmonic 1: pitch cents range (must stay);0;>5 susp, >10 bad;ok
+C4;Modulator 1, off, depth 1, 1 Hz, range 1-4, odd harmonics only;harmonic 1: pan dB range (must stay);0;>1 susp, >3 bad;ok
+C4;Modulator 1, off, depth 1, 1 Hz, range 1-4, odd harmonics only;harmonic 3: level dB range (must stay);6.282e-05;>1 susp, >3 bad;ok
+C4;Modulator 1, off, depth 1, 1 Hz, range 1-4, odd harmonics only;harmonic 3: pitch cents range (must stay);0;>5 susp, >10 bad;ok
+C4;Modulator 1, off, depth 1, 1 Hz, range 1-4, odd harmonics only;harmonic 3: pan dB range (must stay);0;>1 susp, >3 bad;ok
+C4;Modulator 1, off, depth 1, 1 Hz, range 1-4, odd harmonics only;harmonic 5: level dB range (must stay);9.069e-05;>1 susp, >3 bad;ok
+C4;Modulator 1, off, depth 1, 1 Hz, range 1-4, odd harmonics only;harmonic 5: pitch cents range (must stay);0;>5 susp, >10 bad;ok
+C4;Modulator 1, off, depth 1, 1 Hz, range 1-4, odd harmonics only;harmonic 5: pan dB range (must stay);0;>1 susp, >3 bad;ok
+C4;Modulator 1, off, depth 1, 1 Hz, range 1-4, odd harmonics only;harmonic 7: level dB range (must stay);0.0001004;>1 susp, >3 bad;ok
+C4;Modulator 1, off, depth 1, 1 Hz, range 1-4, odd harmonics only;harmonic 7: pitch cents range (must stay);0;>5 susp, >10 bad;ok
+C4;Modulator 1, off, depth 1, 1 Hz, range 1-4, odd harmonics only;harmonic 7: pan dB range (must stay);0;>1 susp, >3 bad;ok
+C4;Modulator 1, Amplitude, depth 1, 1 Hz, range 1-4, odd harmonics only;harmonic 1: level dB range (wanted);31.93;min 6.00;ok
+C4;Modulator 1, Amplitude, depth 1, 1 Hz, range 1-4, odd harmonics only;harmonic 1: pitch cents range (must stay);0.1068;>5 susp, >10 bad;ok
+C4;Modulator 1, Amplitude, depth 1, 1 Hz, range 1-4, odd harmonics only;harmonic 1: pan dB range (must stay);0;>1 susp, >3 bad;ok
+C4;Modulator 1, Amplitude, depth 1, 1 Hz, range 1-4, odd harmonics only;harmonic 3: level dB range (wanted);31.93;min 6.00;ok
+C4;Modulator 1, Amplitude, depth 1, 1 Hz, range 1-4, odd harmonics only;harmonic 3: pitch cents range (must stay);0.09317;>5 susp, >10 bad;ok
+C4;Modulator 1, Amplitude, depth 1, 1 Hz, range 1-4, odd harmonics only;harmonic 3: pan dB range (must stay);0;>1 susp, >3 bad;ok
+C4;Modulator 1, Amplitude, depth 1, 1 Hz, range 1-4, odd harmonics only;harmonic 5: level dB range (must stay);10.39;>1 susp, >3 bad;bad
+C4;Modulator 1, Amplitude, depth 1, 1 Hz, range 1-4, odd harmonics only;harmonic 5: pitch cents range (must stay);4.376e-06;>5 susp, >10 bad;ok
+C4;Modulator 1, Amplitude, depth 1, 1 Hz, range 1-4, odd harmonics only;harmonic 5: pan dB range (must stay);0;>1 susp, >3 bad;ok
+C4;Modulator 1, Amplitude, depth 1, 1 Hz, range 1-4, odd harmonics only;harmonic 7: level dB range (must stay);10.39;>1 susp, >3 bad;bad
+C4;Modulator 1, Amplitude, depth 1, 1 Hz, range 1-4, odd harmonics only;harmonic 7: pitch cents range (must stay);0;>5 susp, >10 bad;ok
+C4;Modulator 1, Amplitude, depth 1, 1 Hz, range 1-4, odd harmonics only;harmonic 7: pan dB range (must stay);0;>1 susp, >3 bad;ok
+C4;Modulator 1, Frequency, depth 1, 1 Hz, range 1-4, odd harmonics only;harmonic 1: level dB range (must stay);0.0008953;>1 susp, >3 bad;ok
+C4;Modulator 1, Frequency, depth 1, 1 Hz, range 1-4, odd harmonics only;harmonic 1: pitch cents range (wanted);98.55;min 60.0;ok
+C4;Modulator 1, Frequency, depth 1, 1 Hz, range 1-4, odd harmonics only;harmonic 1: pan dB range (must stay);0;>1 susp, >3 bad;ok
+C4;Modulator 1, Frequency, depth 1, 1 Hz, range 1-4, odd harmonics only;harmonic 3: level dB range (must stay);0.008082;>1 susp, >3 bad;ok
+C4;Modulator 1, Frequency, depth 1, 1 Hz, range 1-4, odd harmonics only;harmonic 3: pitch cents range (wanted);98.79;min 60.0;ok
+C4;Modulator 1, Frequency, depth 1, 1 Hz, range 1-4, odd harmonics only;harmonic 3: pan dB range (must stay);0;>1 susp, >3 bad;ok
+C4;Modulator 1, Frequency, depth 1, 1 Hz, range 1-4, odd harmonics only;harmonic 5: level dB range (must stay);0.02074;>1 susp, >3 bad;ok
+C4;Modulator 1, Frequency, depth 1, 1 Hz, range 1-4, odd harmonics only;harmonic 5: pitch cents range (must stay);99.22;>5 susp, >10 bad;bad
+C4;Modulator 1, Frequency, depth 1, 1 Hz, range 1-4, odd harmonics only;harmonic 5: pan dB range (must stay);0;>1 susp, >3 bad;ok
+C4;Modulator 1, Frequency, depth 1, 1 Hz, range 1-4, odd harmonics only;harmonic 7: level dB range (must stay);0.03576;>1 susp, >3 bad;ok
+C4;Modulator 1, Frequency, depth 1, 1 Hz, range 1-4, odd harmonics only;harmonic 7: pitch cents range (must stay);99.89;>5 susp, >10 bad;bad
+C4;Modulator 1, Frequency, depth 1, 1 Hz, range 1-4, odd harmonics only;harmonic 7: pan dB range (must stay);0;>1 susp, >3 bad;ok
+C4;Modulator 1, Pan, depth 1, 1 Hz, range 1-4, odd harmonics only;harmonic 1: level dB range (must stay);0.0009188;>1 susp, >3 bad;ok
+C4;Modulator 1, Pan, depth 1, 1 Hz, range 1-4, odd harmonics only;harmonic 1: pitch cents range (must stay);0;>5 susp, >10 bad;ok
+C4;Modulator 1, Pan, depth 1, 1 Hz, range 1-4, odd harmonics only;harmonic 1: pan dB range (wanted);15.03;min 6.00;ok
+C4;Modulator 1, Pan, depth 1, 1 Hz, range 1-4, odd harmonics only;harmonic 3: level dB range (must stay);0.00092;>1 susp, >3 bad;ok
+C4;Modulator 1, Pan, depth 1, 1 Hz, range 1-4, odd harmonics only;harmonic 3: pitch cents range (must stay);0;>5 susp, >10 bad;ok
+C4;Modulator 1, Pan, depth 1, 1 Hz, range 1-4, odd harmonics only;harmonic 3: pan dB range (wanted);15.03;min 6.00;ok
+C4;Modulator 1, Pan, depth 1, 1 Hz, range 1-4, odd harmonics only;harmonic 5: level dB range (must stay);0.0009326;>1 susp, >3 bad;ok
+C4;Modulator 1, Pan, depth 1, 1 Hz, range 1-4, odd harmonics only;harmonic 5: pitch cents range (must stay);0;>5 susp, >10 bad;ok
+C4;Modulator 1, Pan, depth 1, 1 Hz, range 1-4, odd harmonics only;harmonic 5: pan dB range (must stay);15.03;>1 susp, >3 bad;bad
+C4;Modulator 1, Pan, depth 1, 1 Hz, range 1-4, odd harmonics only;harmonic 7: level dB range (must stay);0.0009539;>1 susp, >3 bad;ok
+C4;Modulator 1, Pan, depth 1, 1 Hz, range 1-4, odd harmonics only;harmonic 7: pitch cents range (must stay);0;>5 susp, >10 bad;ok
+C4;Modulator 1, Pan, depth 1, 1 Hz, range 1-4, odd harmonics only;harmonic 7: pan dB range (must stay);15.03;>1 susp, >3 bad;bad
+C4;Modulator 2, off, depth 1, 1 Hz, range 1-96;harmonic 1: level dB range (must stay);7.535e-05;>1 susp, >3 bad;ok
+C4;Modulator 2, off, depth 1, 1 Hz, range 1-96;harmonic 1: pitch cents range (must stay);0;>5 susp, >10 bad;ok
+C4;Modulator 2, off, depth 1, 1 Hz, range 1-96;harmonic 1: pan dB range (must stay);0;>1 susp, >3 bad;ok
+C4;Modulator 2, off, depth 1, 1 Hz, range 1-96;harmonic 3: level dB range (must stay);6.515e-05;>1 susp, >3 bad;ok
+C4;Modulator 2, off, depth 1, 1 Hz, range 1-96;harmonic 3: pitch cents range (must stay);0;>5 susp, >10 bad;ok
+C4;Modulator 2, off, depth 1, 1 Hz, range 1-96;harmonic 3: pan dB range (must stay);0;>1 susp, >3 bad;ok
+C4;Modulator 2, off, depth 1, 1 Hz, range 1-96;harmonic 4: level dB range (must stay);9.568e-05;>1 susp, >3 bad;ok
+C4;Modulator 2, off, depth 1, 1 Hz, range 1-96;harmonic 4: pitch cents range (must stay);0;>5 susp, >10 bad;ok
+C4;Modulator 2, off, depth 1, 1 Hz, range 1-96;harmonic 4: pan dB range (must stay);0;>1 susp, >3 bad;ok
+C4;Modulator 2, off, depth 1, 1 Hz, range 1-96;harmonic 5: level dB range (must stay);0.0001022;>1 susp, >3 bad;ok
+C4;Modulator 2, off, depth 1, 1 Hz, range 1-96;harmonic 5: pitch cents range (must stay);0;>5 susp, >10 bad;ok
+C4;Modulator 2, off, depth 1, 1 Hz, range 1-96;harmonic 5: pan dB range (must stay);0;>1 susp, >3 bad;ok
+C4;Modulator 2, off, depth 1, 1 Hz, range 1-96;harmonic 7: level dB range (must stay);0.0001115;>1 susp, >3 bad;ok
+C4;Modulator 2, off, depth 1, 1 Hz, range 1-96;harmonic 7: pitch cents range (must stay);0;>5 susp, >10 bad;ok
+C4;Modulator 2, off, depth 1, 1 Hz, range 1-96;harmonic 7: pan dB range (must stay);0;>1 susp, >3 bad;ok
+C4;Modulator 2, off, depth 1, 1 Hz, range 1-96;harmonic 8: level dB range (must stay);0.0001344;>1 susp, >3 bad;ok
+C4;Modulator 2, off, depth 1, 1 Hz, range 1-96;harmonic 8: pitch cents range (must stay);0;>5 susp, >10 bad;ok
+C4;Modulator 2, off, depth 1, 1 Hz, range 1-96;harmonic 8: pan dB range (must stay);0;>1 susp, >3 bad;ok
+C4;Modulator 2, Amplitude, depth 1, 1 Hz, range 1-96;harmonic 1: level dB range (wanted);25.6;min 6.00;ok
+C4;Modulator 2, Amplitude, depth 1, 1 Hz, range 1-96;harmonic 1: pitch cents range (must stay);0.1152;>5 susp, >10 bad;ok
+C4;Modulator 2, Amplitude, depth 1, 1 Hz, range 1-96;harmonic 1: pan dB range (must stay);0;>1 susp, >3 bad;ok
+C4;Modulator 2, Amplitude, depth 1, 1 Hz, range 1-96;harmonic 3: level dB range (wanted);25.63;min 6.00;ok
+C4;Modulator 2, Amplitude, depth 1, 1 Hz, range 1-96;harmonic 3: pitch cents range (must stay);0.04398;>5 susp, >10 bad;ok
+C4;Modulator 2, Amplitude, depth 1, 1 Hz, range 1-96;harmonic 3: pan dB range (must stay);0;>1 susp, >3 bad;ok
+C4;Modulator 2, Amplitude, depth 1, 1 Hz, range 1-96;harmonic 4: level dB range (wanted);25.62;min 6.00;ok
+C4;Modulator 2, Amplitude, depth 1, 1 Hz, range 1-96;harmonic 4: pitch cents range (must stay);0.04398;>5 susp, >10 bad;ok
+C4;Modulator 2, Amplitude, depth 1, 1 Hz, range 1-96;harmonic 4: pan dB range (must stay);0;>1 susp, >3 bad;ok
+C4;Modulator 2, Amplitude, depth 1, 1 Hz, range 1-96;harmonic 5: level dB range (wanted);25.63;min 6.00;ok
+C4;Modulator 2, Amplitude, depth 1, 1 Hz, range 1-96;harmonic 5: pitch cents range (must stay);0.02199;>5 susp, >10 bad;ok
+C4;Modulator 2, Amplitude, depth 1, 1 Hz, range 1-96;harmonic 5: pan dB range (must stay);0;>1 susp, >3 bad;ok
+C4;Modulator 2, Amplitude, depth 1, 1 Hz, range 1-96;harmonic 7: level dB range (wanted);25.63;min 6.00;ok
+C4;Modulator 2, Amplitude, depth 1, 1 Hz, range 1-96;harmonic 7: pitch cents range (must stay);4.376e-06;>5 susp, >10 bad;ok
+C4;Modulator 2, Amplitude, depth 1, 1 Hz, range 1-96;harmonic 7: pan dB range (must stay);0;>1 susp, >3 bad;ok
+C4;Modulator 2, Amplitude, depth 1, 1 Hz, range 1-96;harmonic 8: level dB range (wanted);25.62;min 6.00;ok
+C4;Modulator 2, Amplitude, depth 1, 1 Hz, range 1-96;harmonic 8: pitch cents range (must stay);4.376e-06;>5 susp, >10 bad;ok
+C4;Modulator 2, Amplitude, depth 1, 1 Hz, range 1-96;harmonic 8: pan dB range (must stay);0;>1 susp, >3 bad;ok
+C4;Modulator 2, Frequency, depth 1, 1 Hz, range 1-96;harmonic 1: level dB range (must stay);0.0008873;>1 susp, >3 bad;ok
+C4;Modulator 2, Frequency, depth 1, 1 Hz, range 1-96;harmonic 1: pitch cents range (wanted);98.55;min 60.0;ok
+C4;Modulator 2, Frequency, depth 1, 1 Hz, range 1-96;harmonic 1: pan dB range (must stay);0;>1 susp, >3 bad;ok
+C4;Modulator 2, Frequency, depth 1, 1 Hz, range 1-96;harmonic 3: level dB range (must stay);0.008109;>1 susp, >3 bad;ok
+C4;Modulator 2, Frequency, depth 1, 1 Hz, range 1-96;harmonic 3: pitch cents range (wanted);98.79;min 60.0;ok
+C4;Modulator 2, Frequency, depth 1, 1 Hz, range 1-96;harmonic 3: pan dB range (must stay);0;>1 susp, >3 bad;ok
+C4;Modulator 2, Frequency, depth 1, 1 Hz, range 1-96;harmonic 4: level dB range (must stay);0.01331;>1 susp, >3 bad;ok
+C4;Modulator 2, Frequency, depth 1, 1 Hz, range 1-96;harmonic 4: pitch cents range (wanted);98.97;min 60.0;ok
+C4;Modulator 2, Frequency, depth 1, 1 Hz, range 1-96;harmonic 4: pan dB range (must stay);0;>1 susp, >3 bad;ok
+C4;Modulator 2, Frequency, depth 1, 1 Hz, range 1-96;harmonic 5: level dB range (must stay);0.02081;>1 susp, >3 bad;ok
+C4;Modulator 2, Frequency, depth 1, 1 Hz, range 1-96;harmonic 5: pitch cents range (wanted);99.22;min 60.0;ok
+C4;Modulator 2, Frequency, depth 1, 1 Hz, range 1-96;harmonic 5: pan dB range (must stay);0;>1 susp, >3 bad;ok
+C4;Modulator 2, Frequency, depth 1, 1 Hz, range 1-96;harmonic 7: level dB range (must stay);0.0358;>1 susp, >3 bad;ok
+C4;Modulator 2, Frequency, depth 1, 1 Hz, range 1-96;harmonic 7: pitch cents range (wanted);99.89;min 60.0;ok
+C4;Modulator 2, Frequency, depth 1, 1 Hz, range 1-96;harmonic 7: pan dB range (must stay);0;>1 susp, >3 bad;ok
+C4;Modulator 2, Frequency, depth 1, 1 Hz, range 1-96;harmonic 8: level dB range (must stay);0.0463;>1 susp, >3 bad;ok
+C4;Modulator 2, Frequency, depth 1, 1 Hz, range 1-96;harmonic 8: pitch cents range (wanted);100.3;min 60.0;ok
+C4;Modulator 2, Frequency, depth 1, 1 Hz, range 1-96;harmonic 8: pan dB range (must stay);0;>1 susp, >3 bad;ok
+C4;Modulator 2, Pan, depth 1, 1 Hz, range 1-96;harmonic 1: level dB range (must stay);0.0009175;>1 susp, >3 bad;ok
+C4;Modulator 2, Pan, depth 1, 1 Hz, range 1-96;harmonic 1: pitch cents range (must stay);0;>5 susp, >10 bad;ok
+C4;Modulator 2, Pan, depth 1, 1 Hz, range 1-96;harmonic 1: pan dB range (wanted);15.03;min 6.00;ok
+C4;Modulator 2, Pan, depth 1, 1 Hz, range 1-96;harmonic 3: level dB range (must stay);0.0009261;>1 susp, >3 bad;ok
+C4;Modulator 2, Pan, depth 1, 1 Hz, range 1-96;harmonic 3: pitch cents range (must stay);0;>5 susp, >10 bad;ok
+C4;Modulator 2, Pan, depth 1, 1 Hz, range 1-96;harmonic 3: pan dB range (wanted);15.03;min 6.00;ok
+C4;Modulator 2, Pan, depth 1, 1 Hz, range 1-96;harmonic 4: level dB range (must stay);0.000915;>1 susp, >3 bad;ok
+C4;Modulator 2, Pan, depth 1, 1 Hz, range 1-96;harmonic 4: pitch cents range (must stay);0;>5 susp, >10 bad;ok
+C4;Modulator 2, Pan, depth 1, 1 Hz, range 1-96;harmonic 4: pan dB range (wanted);15.03;min 6.00;ok
+C4;Modulator 2, Pan, depth 1, 1 Hz, range 1-96;harmonic 5: level dB range (must stay);0.0009363;>1 susp, >3 bad;ok
+C4;Modulator 2, Pan, depth 1, 1 Hz, range 1-96;harmonic 5: pitch cents range (must stay);0;>5 susp, >10 bad;ok
+C4;Modulator 2, Pan, depth 1, 1 Hz, range 1-96;harmonic 5: pan dB range (wanted);15.03;min 6.00;ok
+C4;Modulator 2, Pan, depth 1, 1 Hz, range 1-96;harmonic 7: level dB range (must stay);0.0009579;>1 susp, >3 bad;ok
+C4;Modulator 2, Pan, depth 1, 1 Hz, range 1-96;harmonic 7: pitch cents range (must stay);0;>5 susp, >10 bad;ok
+C4;Modulator 2, Pan, depth 1, 1 Hz, range 1-96;harmonic 7: pan dB range (wanted);15.03;min 6.00;ok
+C4;Modulator 2, Pan, depth 1, 1 Hz, range 1-96;harmonic 8: level dB range (must stay);0.0009399;>1 susp, >3 bad;ok
+C4;Modulator 2, Pan, depth 1, 1 Hz, range 1-96;harmonic 8: pitch cents range (must stay);0;>5 susp, >10 bad;ok
+C4;Modulator 2, Pan, depth 1, 1 Hz, range 1-96;harmonic 8: pan dB range (wanted);15.03;min 6.00;ok

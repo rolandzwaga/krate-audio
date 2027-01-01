@@ -1,0 +1,144 @@
+name;setup;metric;value;bar;verdict
+S1_110Hz;pre-processing as shipped;worst change of partials 1-8, dB;-5.576;>1 susp, >2 bad;bad
+S1_110Hz;pre-processing as shipped;energy that is not in the source, dB re total;-27.54;> -40 susp, > -30 bad;bad
+S1_110Hz;pre-processing as shipped;tracker bandwidth 1-8, median;0.2993;>0.1 susp, >0.2 bad;bad
+S1_110Hz;pre-processing as shipped;partial 1, parabola on linear magnitudes (as shipped), cents;29.75;-;info
+S1_110Hz;pre-processing as shipped;partial 1, parabola on log magnitudes, cents;16.41;-;info
+S1_110Hz;pre-processing as shipped;HarmonicModelBuilder output against the tracker's amplitude on a constant tone, worst of 1-8, mean over frames, dB;23.77;>1.5 susp, >3 bad;bad
+S1_110Hz;pre-processing as shipped;share of frames in which a harmonic 1-8 changes its slot;0.972;-;info
+S1_110Hz;pre-processing with transient suppression off;worst change of partials 1-8, dB;-0.5881;>1 susp, >2 bad;ok
+S1_110Hz;pre-processing with transient suppression off;energy that is not in the source, dB re total;-88.86;> -40 susp, > -30 bad;ok
+S1_110Hz;pre-processing with transient suppression off;tracker bandwidth 1-8, median;0.284;>0.1 susp, >0.2 bad;bad
+S1_110Hz;pre-processing with transient suppression off;partial 1, parabola on linear magnitudes (as shipped), cents;36.37;-;info
+S1_110Hz;pre-processing with transient suppression off;partial 1, parabola on log magnitudes, cents;23.4;-;info
+S1_110Hz;pre-processing with transient suppression off;HarmonicModelBuilder output against the tracker's amplitude on a constant tone, worst of 1-8, mean over frames, dB;32.16;>1.5 susp, >3 bad;bad
+S1_110Hz;pre-processing with transient suppression off;share of frames in which a harmonic 1-8 changes its slot;0.9953;-;info
+S1_220Hz;pre-processing as shipped;worst change of partials 1-8, dB;-2.336;>1 susp, >2 bad;bad
+S1_220Hz;pre-processing as shipped;energy that is not in the source, dB re total;-29.98;> -40 susp, > -30 bad;bad
+S1_220Hz;pre-processing as shipped;tracker bandwidth 1-8, median;0.05284;>0.1 susp, >0.2 bad;ok
+S1_220Hz;pre-processing as shipped;partial 1, parabola on linear magnitudes (as shipped), cents;-5.884;-;info
+S1_220Hz;pre-processing as shipped;partial 1, parabola on log magnitudes, cents;0.5819;-;info
+S1_220Hz;pre-processing as shipped;HarmonicModelBuilder output against the tracker's amplitude on a constant tone, worst of 1-8, mean over frames, dB;0.001059;>1.5 susp, >3 bad;ok
+S1_220Hz;pre-processing as shipped;share of frames in which a harmonic 1-8 changes its slot;0;-;info
+S1_220Hz;pre-processing with transient suppression off;worst change of partials 1-8, dB;-0.1675;>1 susp, >2 bad;ok
+S1_220Hz;pre-processing with transient suppression off;energy that is not in the source, dB re total;-87.78;> -40 susp, > -30 bad;ok
+S1_220Hz;pre-processing with transient suppression off;tracker bandwidth 1-8, median;0.05132;>0.1 susp, >0.2 bad;ok
+S1_220Hz;pre-processing with transient suppression off;partial 1, parabola on linear magnitudes (as shipped), cents;-5.885;-;info
+S1_220Hz;pre-processing with transient suppression off;partial 1, parabola on log magnitudes, cents;0.5805;-;info
+S1_220Hz;pre-processing with transient suppression off;HarmonicModelBuilder output against the tracker's amplitude on a constant tone, worst of 1-8, mean over frames, dB;0.0002757;>1.5 susp, >3 bad;ok
+S1_220Hz;pre-processing with transient suppression off;share of frames in which a harmonic 1-8 changes its slot;0;-;info
+S1_440Hz;pre-processing as shipped;worst change of partials 1-8, dB;-0.9839;>1 susp, >2 bad;ok
+S1_440Hz;pre-processing as shipped;energy that is not in the source, dB re total;-32.39;> -40 susp, > -30 bad;suspicious
+S1_440Hz;pre-processing as shipped;tracker bandwidth 1-8, median;0.0009979;>0.1 susp, >0.2 bad;ok
+S1_440Hz;pre-processing as shipped;partial 1, parabola on linear magnitudes (as shipped), cents;-5.131;-;info
+S1_440Hz;pre-processing as shipped;partial 1, parabola on log magnitudes, cents;0.495;-;info
+S1_440Hz;pre-processing as shipped;HarmonicModelBuilder output against the tracker's amplitude on a constant tone, worst of 1-8, mean over frames, dB;0.003174;>1.5 susp, >3 bad;ok
+S1_440Hz;pre-processing as shipped;share of frames in which a harmonic 1-8 changes its slot;0;-;info
+S1_440Hz;pre-processing with transient suppression off;worst change of partials 1-8, dB;-0.0606;>1 susp, >2 bad;ok
+S1_440Hz;pre-processing with transient suppression off;energy that is not in the source, dB re total;-94.29;> -40 susp, > -30 bad;ok
+S1_440Hz;pre-processing with transient suppression off;tracker bandwidth 1-8, median;0.0009903;>0.1 susp, >0.2 bad;ok
+S1_440Hz;pre-processing with transient suppression off;partial 1, parabola on linear magnitudes (as shipped), cents;-5.132;-;info
+S1_440Hz;pre-processing with transient suppression off;partial 1, parabola on log magnitudes, cents;0.4951;-;info
+S1_440Hz;pre-processing with transient suppression off;HarmonicModelBuilder output against the tracker's amplitude on a constant tone, worst of 1-8, mean over frames, dB;0.0001222;>1.5 susp, >3 bad;ok
+S1_440Hz;pre-processing with transient suppression off;share of frames in which a harmonic 1-8 changes its slot;0;-;info
+S1_880Hz;pre-processing as shipped;worst change of partials 1-8, dB;-0.7639;>1 susp, >2 bad;ok
+S1_880Hz;pre-processing as shipped;energy that is not in the source, dB re total;-34.29;> -40 susp, > -30 bad;suspicious
+S1_880Hz;pre-processing as shipped;tracker bandwidth 1-8, median;0.001104;>0.1 susp, >0.2 bad;ok
+S1_880Hz;pre-processing as shipped;partial 1, parabola on linear magnitudes (as shipped), cents;-1.731;-;info
+S1_880Hz;pre-processing as shipped;partial 1, parabola on log magnitudes, cents;0.1531;-;info
+S1_880Hz;pre-processing as shipped;HarmonicModelBuilder output against the tracker's amplitude on a constant tone, worst of 1-8, mean over frames, dB;36.96;>1.5 susp, >3 bad;bad
+S1_880Hz;pre-processing as shipped;share of frames in which a harmonic 1-8 changes its slot;0.771;-;info
+S1_880Hz;pre-processing with transient suppression off;worst change of partials 1-8, dB;-0.03373;>1 susp, >2 bad;ok
+S1_880Hz;pre-processing with transient suppression off;energy that is not in the source, dB re total;-91.49;> -40 susp, > -30 bad;ok
+S1_880Hz;pre-processing with transient suppression off;tracker bandwidth 1-8, median;0.0009937;>0.1 susp, >0.2 bad;ok
+S1_880Hz;pre-processing with transient suppression off;partial 1, parabola on linear magnitudes (as shipped), cents;-1.731;-;info
+S1_880Hz;pre-processing with transient suppression off;partial 1, parabola on log magnitudes, cents;0.1514;-;info
+S1_880Hz;pre-processing with transient suppression off;HarmonicModelBuilder output against the tracker's amplitude on a constant tone, worst of 1-8, mean over frames, dB;18.99;>1.5 susp, >3 bad;bad
+S1_880Hz;pre-processing with transient suppression off;share of frames in which a harmonic 1-8 changes its slot;0.4486;-;info
+S1_1760Hz;pre-processing as shipped;worst change of partials 1-8, dB;-0.903;>1 susp, >2 bad;ok
+S1_1760Hz;pre-processing as shipped;energy that is not in the source, dB re total;-32.16;> -40 susp, > -30 bad;suspicious
+S1_1760Hz;pre-processing as shipped;tracker bandwidth 1-8, median;0.002304;>0.1 susp, >0.2 bad;ok
+S1_1760Hz;pre-processing as shipped;partial 1, parabola on linear magnitudes (as shipped), cents;0.8834;-;info
+S1_1760Hz;pre-processing as shipped;partial 1, parabola on log magnitudes, cents;-0.08516;-;info
+S1_1760Hz;pre-processing as shipped;HarmonicModelBuilder output against the tracker's amplitude on a constant tone, worst of 1-8, mean over frames, dB;53.4;>1.5 susp, >3 bad;bad
+S1_1760Hz;pre-processing as shipped;share of frames in which a harmonic 1-8 changes its slot;0.9907;-;info
+S1_1760Hz;pre-processing with transient suppression off;worst change of partials 1-8, dB;-0.02701;>1 susp, >2 bad;ok
+S1_1760Hz;pre-processing with transient suppression off;energy that is not in the source, dB re total;-89.04;> -40 susp, > -30 bad;ok
+S1_1760Hz;pre-processing with transient suppression off;tracker bandwidth 1-8, median;0.0008467;>0.1 susp, >0.2 bad;ok
+S1_1760Hz;pre-processing with transient suppression off;partial 1, parabola on linear magnitudes (as shipped), cents;0.8811;-;info
+S1_1760Hz;pre-processing with transient suppression off;partial 1, parabola on log magnitudes, cents;-0.08684;-;info
+S1_1760Hz;pre-processing with transient suppression off;HarmonicModelBuilder output against the tracker's amplitude on a constant tone, worst of 1-8, mean over frames, dB;33.23;>1.5 susp, >3 bad;bad
+S1_1760Hz;pre-processing with transient suppression off;share of frames in which a harmonic 1-8 changes its slot;0.6075;-;info
+S1_3520Hz;pre-processing as shipped;worst change of partials 1-8, dB;-0.4026;>1 susp, >2 bad;ok
+S1_3520Hz;pre-processing as shipped;energy that is not in the source, dB re total;-33.8;> -40 susp, > -30 bad;suspicious
+S1_3520Hz;pre-processing as shipped;tracker bandwidth 1-8, median;0.001098;>0.1 susp, >0.2 bad;ok
+S1_3520Hz;pre-processing as shipped;partial 1, parabola on linear magnitudes (as shipped), cents;0.7049;-;info
+S1_3520Hz;pre-processing as shipped;partial 1, parabola on log magnitudes, cents;-0.06712;-;info
+S1_3520Hz;pre-processing as shipped;HarmonicModelBuilder output against the tracker's amplitude on a constant tone, worst of 1-8, mean over frames, dB;0.0005712;>1.5 susp, >3 bad;ok
+S1_3520Hz;pre-processing as shipped;share of frames in which a harmonic 1-8 changes its slot;0;-;info
+S1_3520Hz;pre-processing with transient suppression off;worst change of partials 1-8, dB;-0.02532;>1 susp, >2 bad;ok
+S1_3520Hz;pre-processing with transient suppression off;energy that is not in the source, dB re total;-87.52;> -40 susp, > -30 bad;ok
+S1_3520Hz;pre-processing with transient suppression off;tracker bandwidth 1-8, median;0.0009232;>0.1 susp, >0.2 bad;ok
+S1_3520Hz;pre-processing with transient suppression off;partial 1, parabola on linear magnitudes (as shipped), cents;0.705;-;info
+S1_3520Hz;pre-processing with transient suppression off;partial 1, parabola on log magnitudes, cents;-0.06706;-;info
+S1_3520Hz;pre-processing with transient suppression off;HarmonicModelBuilder output against the tracker's amplitude on a constant tone, worst of 1-8, mean over frames, dB;55.7;>1.5 susp, >3 bad;bad
+S1_3520Hz;pre-processing with transient suppression off;share of frames in which a harmonic 1-8 changes its slot;0.9533;-;info
+S2_vowel;pre-processing as shipped;worst change of partials 1-8, dB;-10.37;>1 susp, >2 bad;bad
+S2_vowel;pre-processing as shipped;energy that is not in the source, dB re total;-27.25;> -40 susp, > -30 bad;bad
+S2_vowel;pre-processing as shipped;tracker bandwidth 1-8, median;0.4319;>0.1 susp, >0.2 bad;bad
+S2_vowel;pre-processing as shipped;partial 1, parabola on linear magnitudes (as shipped), cents;-13.35;-;info
+S2_vowel;pre-processing as shipped;partial 1, parabola on log magnitudes, cents;0.6029;-;info
+S2_vowel;pre-processing as shipped;HarmonicModelBuilder output against the tracker's amplitude on a constant tone, worst of 1-8, mean over frames, dB;21.94;>1.5 susp, >3 bad;bad
+S2_vowel;pre-processing as shipped;share of frames in which a harmonic 1-8 changes its slot;0.9953;-;info
+S2_vowel;pre-processing with transient suppression off;worst change of partials 1-8, dB;-0.3432;>1 susp, >2 bad;ok
+S2_vowel;pre-processing with transient suppression off;energy that is not in the source, dB re total;-87.93;> -40 susp, > -30 bad;ok
+S2_vowel;pre-processing with transient suppression off;tracker bandwidth 1-8, median;0.3919;>0.1 susp, >0.2 bad;bad
+S2_vowel;pre-processing with transient suppression off;partial 1, parabola on linear magnitudes (as shipped), cents;-12.06;-;info
+S2_vowel;pre-processing with transient suppression off;partial 1, parabola on log magnitudes, cents;1.787;-;info
+S2_vowel;pre-processing with transient suppression off;HarmonicModelBuilder output against the tracker's amplitude on a constant tone, worst of 1-8, mean over frames, dB;14.42;>1.5 susp, >3 bad;bad
+S2_vowel;pre-processing with transient suppression off;share of frames in which a harmonic 1-8 changes its slot;0.5701;-;info
+S7_missingF0;pre-processing as shipped;worst change of partials 1-8, dB;-6.299;>1 susp, >2 bad;bad
+S7_missingF0;pre-processing as shipped;energy that is not in the source, dB re total;-21.69;> -40 susp, > -30 bad;bad
+S7_missingF0;pre-processing as shipped;tracker bandwidth 1-8, median;0.1317;>0.1 susp, >0.2 bad;suspicious
+S7_missingF0;pre-processing as shipped;partial 1, parabola on linear magnitudes (as shipped), cents;-5.133;-;info
+S7_missingF0;pre-processing as shipped;partial 1, parabola on log magnitudes, cents;0.4935;-;info
+S7_missingF0;pre-processing as shipped;HarmonicModelBuilder output against the tracker's amplitude on a constant tone, worst of 1-8, mean over frames, dB;0.0033;>1.5 susp, >3 bad;ok
+S7_missingF0;pre-processing as shipped;share of frames in which a harmonic 1-8 changes its slot;0;-;info
+S7_missingF0;pre-processing with transient suppression off;worst change of partials 1-8, dB;-0.0606;>1 susp, >2 bad;ok
+S7_missingF0;pre-processing with transient suppression off;energy that is not in the source, dB re total;-90.96;> -40 susp, > -30 bad;ok
+S7_missingF0;pre-processing with transient suppression off;tracker bandwidth 1-8, median;0.04431;>0.1 susp, >0.2 bad;ok
+S7_missingF0;pre-processing with transient suppression off;partial 1, parabola on linear magnitudes (as shipped), cents;-5.133;-;info
+S7_missingF0;pre-processing with transient suppression off;partial 1, parabola on log magnitudes, cents;0.4941;-;info
+S7_missingF0;pre-processing with transient suppression off;HarmonicModelBuilder output against the tracker's amplitude on a constant tone, worst of 1-8, mean over frames, dB;0.0002812;>1.5 susp, >3 bad;ok
+S7_missingF0;pre-processing with transient suppression off;share of frames in which a harmonic 1-8 changes its slot;0;-;info
+S7_h2+12dB;pre-processing as shipped;worst change of partials 1-8, dB;-0.1675;>1 susp, >2 bad;ok
+S7_h2+12dB;pre-processing as shipped;energy that is not in the source, dB re total;-96.43;> -40 susp, > -30 bad;ok
+S7_h2+12dB;pre-processing as shipped;tracker bandwidth 1-8, median;0.1484;>0.1 susp, >0.2 bad;suspicious
+S7_h2+12dB;pre-processing as shipped;partial 1, parabola on linear magnitudes (as shipped), cents;-5.885;-;info
+S7_h2+12dB;pre-processing as shipped;partial 1, parabola on log magnitudes, cents;0.5801;-;info
+S7_h2+12dB;pre-processing as shipped;HarmonicModelBuilder output against the tracker's amplitude on a constant tone, worst of 1-8, mean over frames, dB;0.0008101;>1.5 susp, >3 bad;ok
+S7_h2+12dB;pre-processing as shipped;share of frames in which a harmonic 1-8 changes its slot;0;-;info
+S7_h2+12dB;pre-processing with transient suppression off;worst change of partials 1-8, dB;-0.1675;>1 susp, >2 bad;ok
+S7_h2+12dB;pre-processing with transient suppression off;energy that is not in the source, dB re total;-96.43;> -40 susp, > -30 bad;ok
+S7_h2+12dB;pre-processing with transient suppression off;tracker bandwidth 1-8, median;0.1484;>0.1 susp, >0.2 bad;suspicious
+S7_h2+12dB;pre-processing with transient suppression off;partial 1, parabola on linear magnitudes (as shipped), cents;-5.885;-;info
+S7_h2+12dB;pre-processing with transient suppression off;partial 1, parabola on log magnitudes, cents;0.5801;-;info
+S7_h2+12dB;pre-processing with transient suppression off;HarmonicModelBuilder output against the tracker's amplitude on a constant tone, worst of 1-8, mean over frames, dB;0.00081;>1.5 susp, >3 bad;ok
+S7_h2+12dB;pre-processing with transient suppression off;share of frames in which a harmonic 1-8 changes its slot;0;-;info
+S7_sine1k;pre-processing as shipped;worst change of partials 1-8, dB;-0.03171;>1 susp, >2 bad;ok
+S7_sine1k;pre-processing as shipped;energy that is not in the source, dB re total;-105.2;> -40 susp, > -30 bad;ok
+S7_sine1k;pre-processing as shipped;tracker bandwidth 1-8, median;0.0005648;>0.1 susp, >0.2 bad;ok
+S7_sine1k;pre-processing as shipped;partial 1, parabola on linear magnitudes (as shipped), cents;-2.276;-;info
+S7_sine1k;pre-processing as shipped;partial 1, parabola on log magnitudes, cents;0.2196;-;info
+S7_sine1k;pre-processing as shipped;HarmonicModelBuilder output against the tracker's amplitude on a constant tone, worst of 1-8, mean over frames, dB;0.5893;>1.5 susp, >3 bad;ok
+S7_sine1k;pre-processing as shipped;share of frames in which a harmonic 1-8 changes its slot;0.01402;-;info
+S7_sine1k;pre-processing with transient suppression off;worst change of partials 1-8, dB;-0.03171;>1 susp, >2 bad;ok
+S7_sine1k;pre-processing with transient suppression off;energy that is not in the source, dB re total;-105.2;> -40 susp, > -30 bad;ok
+S7_sine1k;pre-processing with transient suppression off;tracker bandwidth 1-8, median;0.0005648;>0.1 susp, >0.2 bad;ok
+S7_sine1k;pre-processing with transient suppression off;partial 1, parabola on linear magnitudes (as shipped), cents;-2.276;-;info
+S7_sine1k;pre-processing with transient suppression off;partial 1, parabola on log magnitudes, cents;0.2196;-;info
+S7_sine1k;pre-processing with transient suppression off;HarmonicModelBuilder output against the tracker's amplitude on a constant tone, worst of 1-8, mean over frames, dB;3.497e-06;>1.5 susp, >3 bad;ok
+S7_sine1k;pre-processing with transient suppression off;share of frames in which a harmonic 1-8 changes its slot;0;-;info
+residual;1 kHz sine, exact sine phase;residual re the tone, dB;-103.6;-;info
+residual;1 kHz sine, the tracker's phase;residual re the tone, dB;-1.403;> -30 susp, > -20 bad;bad
+residual;1 kHz sine;tracker's phase minus the true sine phase, degrees;-50.41;-;info

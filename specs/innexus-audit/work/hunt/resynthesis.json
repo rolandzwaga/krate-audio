@@ -1,0 +1,172 @@
+{
+  "findings": [
+    {
+      "title": "A partial changes slot from hop to hop, so oscillators and per-slot smoothers jump to another harmonic at full level",
+      "severity": "critical",
+      "file": "dsp/include/krate/dsp/processors/harmonic_oscillator_bank.h",
+      "line": "264",
+      "problem": "HarmonicOscillatorBank (sinState_, currentAmplitude_, epsilon_ at index i) and HarmonicModelBuilder (median buffer, fast / slow smoothers and smoothedBandwidth_ at index i, harmonic_model_builder.h:132) treat index i of HarmonicFrame::partials as the identity of a partial. PartialTracker::updateLifecycles (partial_tracker.h:829) rebuilds the list every frame: matched partials are written at newCount++ in peak (ascending frequency) order, then grace partials, then births. One peak more or less below a partial moves every partial above it to another slot. harmonic_modulator.h (getFrequencyMultipliers, getPanOffsets: slot = harmonic - 1) and the Partial Count clamp in broadcastFrameToVoices also assume slot order.",
+      "consequence": "A noise-floor peak that lands in slot 0 or 1 inherits the smoothed amplitude of the fundamental: the analysis of a clean 880 Hz tone returns harmonic 25 at 215 Hz with the loudest amplitude of the frame. The bank then slides its loudest oscillator to harmonic 25 for one hop and back. The output is a hash of partial jumps, clearest on tones with few partials or a little background noise.",
+      "evidence": "Code: `auto& np = newPartials[static_cast<size_t>(newCount)];` with `for (int p = 0; p < numPeaks_ ...)` against `harmonicIndex_[i] = partial.harmonicIndex;`. Dump for 880 Hz, 10 harmonics: frame 60 `[s0 h25 215.5Hz a0.2806] [s1 h25 442.1Hz a0.1395] [s2 h1 879.1Hz a0.1254]`, frame 61 `[s0 h1 879.1Hz a0.2806]`. Measured with SampleAnalyzer (3 s WAV, float32): frames where a slot within 30 dB of the peak changed its harmonic: 880 Hz clean 172 of 212, 880 Hz with a -60 dB noise floor 204 of 212, 440 Hz 20 harmonics with noise at .001 210 of 212. SampleAnalyzer -> HarmonicOscillatorBank, energy between the harmonics relative to the harmonics: 440 Hz sine +1.2 dB, 880 Hz -7.5 dB. With a prototype of the fix below: 440 Hz sine -33.8 dB, 880 Hz -27.8 dB, slot changes 0, 8 and 31 of 212.",
+      "suggested_fix": "dsp/include/krate/dsp/processors/partial_tracker.h, updateLifecycles(): keep each track in its slot. Write a matched partial to index prevSlot (not newCount), a partial in its grace period to index prev, and a birth to the lowest index not used in this frame; move grace and frequency history with the same index; set activeCount_ to the highest used index + 1 (unused slots stay default: frequency 0, amplitude 0, which matchTracks already treats as dead). dsp/include/krate/dsp/systems/harmonic_model_builder.h, build(), Step 1: when partials[i].age == 0 reset that slot's median buffer (medianWriteIndex_, medianBufferFilled_), fastSmoothers_[i], slowSmoothers_[i] and smoothedBandwidth_[i], so a new track does not inherit the old one's level. Both edits were prototyped and give the numbers above. Then make the slot-order consumers use harmonicIndex: HarmonicModulator::getFrequencyMultipliers / getPanOffsets (pass the frame's harmonic indices), and the Partial Count clamp in Processor::broadcastFrameToVoices (drop partials with harmonicIndex above the count instead of cutting the list). PartialTracker is used only by Innexus (sample_analyzer.cpp, live_analysis_pipeline.h). The analysis of every sample changes, so reference renders move.",
+      "failing_test": "TEST_CASE(\"SampleAnalyzer: an audible partial keeps its slot from frame to frame\", \"[innexus][analysis]\") in plugins/innexus/tests/unit/processor/sample_analyzer_tests.cpp: analyse 3 s of 880 Hz with 10 harmonics at .3/k; over frames 40..end-5 assert that fewer than 5 % of the frames have a slot with amplitude above .0316 x the frame maximum whose harmonicIndex differs from the same slot of the previous frame (today 172 of 212), and that no such partial has a harmonicIndex above 10. Second assertion: load the frames of a 440 Hz sine into a HarmonicOscillatorBank at 440 Hz and assert the energy between the harmonics is below -25 dB (today +1.2 dB).",
+      "sources": []
+    },
+    {
+      "title": "The offline residual is not a residual: the harmonic subtraction uses a phase that is 90 degrees and up to half a bin off",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/processors/residual_analyzer.h",
+      "line": "195",
+      "problem": "resynthesizeHarmonics renders amp * sin(phi + omega n) from the first sample of the segment, with phi = Partial::phase. PartialTracker sets that phase to spectrum.getPhase(b), the FFT phase of the nearest integer bin. An FFT phase is a cosine phase (90 degrees from the sine used here) and, for a peak delta bins off the bin centre, carries pi * delta of window phase. Partials taken from the 4096-point window (F0 under 4 bins, 172 Hz) carry the phase of a segment that starts up to several hops earlier. The amplitude is also the model builder's smoothed value. So the subtraction does not cancel. The unit test passes because it writes sine phases into the frame by hand.",
+      "consequence": "Every tonal sample gets a residual about as strong as the sample itself, with the sample's own spectrum. ResidualSynthesizer plays it as broadband noise around each partial, so a clean tone is resynthesised with constant hiss, and the Residual Level knob controls a noisy copy of the tone instead of its noise. The physical-model path is excited by the same signal.",
+      "evidence": "Code: `output[n] += amp * std::sin(phi + omega * static_cast<float>(n));` and partial_tracker.h `const float phase = spectrum.getPhase(b);`. Measured through SampleAnalyzer, residual energy relative to the energy of the unsubtracted segment: sine 440 Hz -0.5 dB, 1000 Hz -1.3 dB, 3000.1 Hz +4.6 dB; 20 harmonics at 164.8 Hz +1.9 dB, 220 Hz -0.7 dB, 330 Hz +3.9 dB. A clean 220 Hz tone and the same tone with noise at .01 both read -0.7 dB. With the phase corrected (+ pi/2 - pi * delta) 220 Hz gives -10.2 dB; with amplitude and phase fitted to the segment itself 164.8 Hz gives -33.9 dB, 220 Hz -32.5 dB, 440 Hz -29.9 dB.",
+      "suggested_fix": "dsp/include/krate/dsp/processors/residual_analyzer.h, analyzeFrame(): do not use Partial::phase or Partial::amplitude for the subtraction. Copy the segment into residualBuffer_, order the partials with amplitude > 0 by descending amplitude, and for each one project the current residualBuffer_ on its frequency with the Hann window: C = sum(window[n] * r[n] * exp(-j w n)), a = 2 |C| / sum(window), theta = arg C; then subtract a * cos(theta + w n) from residualBuffer_. This needs no phase convention, works for partials from either window and ignores the smoothing. It is the offline thread, so the cost (one extra pass per partial) is acceptable. Keep the rest of the function. resynthesizeHarmonics() then has no caller and goes. Every offline residual becomes much quieter on tonal samples, so sample-based presets lose the hiss: note it as preset impact.",
+      "failing_test": "TEST_CASE(\"SampleAnalyzer: a pure harmonic tone leaves no residual\", \"[innexus][analysis][residual]\") in plugins/innexus/tests/unit/processor/sample_analyzer_tests.cpp: analyse 2 s of 220 Hz with 20 harmonics at .3/k; for frames 40..end-5 sum residualFrames[i].totalEnergy^2 and the same value from a ResidualAnalyzer (1024, 512, 44100) given the same segment (start i x 512) and an empty HarmonicFrame; assert the ratio is below -20 dB (today -0.7 dB).",
+      "sources": []
+    },
+    {
+      "title": "Clean partials of notes between about 110 and 220 Hz are analysed as 30 to 57 % noise",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/processors/partial_tracker.h",
+      "line": "473",
+      "problem": "The bandwidth of a peak is the energy outside +-2 bins divided by the energy inside +-regionHalf bins, with regionHalf = max(3, spacing/2 - 2). The lower limit of 3 breaks the function's own rule that the region must not reach the next harmonic: at 146.8 Hz the harmonics are 3.4 bins apart, so bin +-3 is almost the centre of the next harmonic and its energy is counted as noise. HarmonicOscillatorBank turns that bandwidth into amplitude noise on the partial (ampMod = sqrt(1-bw) + noise * sqrt(2 bw)).",
+      "consequence": "Low male voice, cello, guitar and bass notes in that range are resynthesised rough and noisy although the source is clean, in sample mode and in the live sidechain mode, which runs the same tracker.",
+      "evidence": "Code: `int maxRegion = std::max(3, static_cast<int>(harmonicSpacingBins * 0.5f) - 2);`. Measured with SampleAnalyzer on a noise-free 20-harmonic tone: at 146.8 Hz harmonics 2 to 18 read bandwidth .27 to .57 (h2 .57, h3 .50, h5 .52). Amplitude-weighted mean bandwidth: 130.8 Hz .157, 146.8 Hz .192, 164.8 Hz .157, 185 Hz .103, 220 Hz .030, 261.6 Hz .001. Rendered through HarmonicOscillatorBank at 164.8 Hz, energy between the harmonics: -9.5 dB with the analysed bandwidths, -49.3 dB with the same frames and bandwidth 0.",
+      "suggested_fix": "dsp/include/krate/dsp/processors/partial_tracker.h, appendPeaks(): when f0Estimate > 0 and harmonicSpacingBins < 6 there are no bins between the harmonics that hold only noise (the Blackman-Harris main lobe is +-4 bins wide), so set bw = 0 and skip the region sum; otherwise keep the present formula. The 6-bin limit comes from the measurement: at 6.07 bins (261.6 Hz) the false bandwidth is .001. The noise of low notes is then carried by the residual path alone.",
+      "failing_test": "TEST_CASE(\"SampleAnalyzer: a clean low tone has no bandwidth\", \"[innexus][analysis]\") in plugins/innexus/tests/unit/processor/sample_analyzer_tests.cpp: analyse 2 s of a 20-harmonic tone (.3/k) at 130.8, 146.8, 164.8 and 185 Hz; over frames 40..end-5 assert that the amplitude-squared weighted mean of Partial::bandwidth is below .02 (today .157, .192, .157, .103).",
+      "sources": []
+    },
+    {
+      "title": "The residual falls silent in every unvoiced part of a sample, which is where the noise is",
+      "severity": "high",
+      "file": "plugins/innexus/src/processor/processor.cpp",
+      "line": "1656",
+      "problem": "In sample mode a frame with f0Confidence under the threshold (.3) only sets voice_.isFrozen = true. broadcastFrameToVoices is not called, so the residual synthesizer gets no loadFrame. Each load grants one hop of sound (residual_synthesizer.h process(): `if (grantRemaining_ == 0) { ... return 0.0f; }`), so the residual stops at the end of that hop although the analysis holds a residual frame for every hop. The sidechain branch (line 1411) has the same gap for a low-confidence live frame.",
+      "consequence": "Consonants, breaths, bow noise, hammer and drum hits are removed from the resynthesis while the last voiced harmonics are held. A spoken 's' becomes a held vowel with no noise. The overlap-add tail is also cut off at once. The harmonic hold is meant to bridge these parts, and the residual is the only component that can represent them.",
+      "evidence": "Code: `else { voice_.isFrozen = true; }` with no residual load. Measured with the real Processor: WAV with 1 s of 220 Hz tone, 1 s of white noise at .3, 1 s of tone (81 of 257 frames under the threshold, residualFrames[120].totalEnergy = 4.20), Harmonic Level 0, Residual Level 1.0. Output RMS every 8 hops: .083 .070 | .000 .000 .000 .000 .000 .000 .000 .000 .000 .000 | .068 .088. The noise second is digital silence.",
+      "suggested_fix": "plugins/innexus/src/processor/processor.cpp, render(), frame advancement in the sample loop, the else branch that sets voice_.isFrozen: when hasSampleResidual, set voice_.morphedResidualFrame = analysis->getResidualFrame(voice_.currentFrameIndex) and load only the residual into every active voice. Add a helper `void broadcastResidualToVoices()` next to broadcastFrameToVoices with the same voice loop that copies voice_.morphedResidualFrame and calls v.residualSynth.loadFrame(v.morphedResidualFrame, brightnessSmoother_.getCurrentValue(), transientEmphasisSmoother_.getCurrentValue()); the harmonic bank keeps the held frame. Do the same in the sidechain hold branch at line 1411 for a live frame that is not gated, with currentLiveResidualFrame_.",
+      "failing_test": "TEST_CASE(\"Sample mode: the residual plays through unvoiced frames\", \"[innexus][residual][integration]\") in plugins/innexus/tests/integration/residual_integration_tests.cpp: inject a SampleAnalysis of 120 frames with a constant residual frame (totalEnergy 4, flat bands), f0Confidence 1 for frames 0-39 and 80-119 and 0 for frames 40-79; Harmonic Level 0, Residual Level 1.0; play one note and assert that the RMS over hops 45-75 is within 3 dB of the RMS over hops 10-35 (today it is 0).",
+      "sources": []
+    },
+    {
+      "title": "The live residual is about 25 dB louder than the offline one and tilted toward the treble",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/processors/spectral_coring_estimator.h",
+      "line": "153-155",
+      "problem": "ResidualSynthesizer expects band energies and totalEnergy as RMS over the FFT bins, which is what ResidualAnalyzer writes. SpectralCoringEstimator takes the square root of the sum of squares and never divides by the number of bins. totalEnergy is too high by sqrt(number of bins, up to 513), about 27 dB, and each band grows with its width, so wide treble bands dominate the envelope.",
+      "consequence": "In sidechain mode the Residual Level knob works in another range than in sample mode: noise in the input comes back far louder than it went in, and brighter. Leakage of pure partials past the coring width is raised by the same factor, so a clean tone gets hiss at -31 dB.",
+      "evidence": "Code: `result.totalEnergy = std::sqrt(result.totalEnergy * densityScale);`. White noise of RMS .1 at 44.1 kHz, analysed and then rendered by ResidualSynthesizer: offline path -10.3 dB relative to the input, live path +14.6 dB. Level per octave band relative to the first (bands from about 215 Hz up): input flat within .2 dB, offline flat within .3 dB, live 0 / +2.5 / +5.4 / +8.1 / +11.7 / +14.3 / +13.1 dB. With a prototype of the fix: live -10.4 dB and flat within .7 dB; a 440 Hz sine drops from -30.6 to -53.1 dB.",
+      "suggested_fix": "dsp/include/krate/dsp/processors/spectral_coring_estimator.h, estimateResidual(): count per band the bins that were accumulated (used[band]) and all in-band bins (width[band], cored ones included). After the loop: ms = used[band] > 0 ? bandEnergies[band] / used[band] * kWindowPowerMatch : 0; bandEnergies[band] = sqrt(ms); totalEnergy = sqrt(sum(ms * width[band]) / sum(width[band])). kWindowPowerMatch = .375 / .258 converts the mean square of the live Blackman-Harris window to the Hann window of ResidualAnalyzer. Remove densityScale: an RMS over bins needs no rate factor. Prototyped, it gives the numbers above. Live residual levels drop by about 25 dB, so the sidechain presets that use the residual need a ruling on their Residual Level.",
+      "failing_test": "TEST_CASE(\"SpectralCoringEstimator and ResidualAnalyzer give the same residual for noise\", \"[processors][spectral_coring]\") in dsp/tests/unit/processors/spectral_coring_estimator_tests.cpp: white noise at RMS .1, 100 frames of 1024 / 512 at 44.1 kHz; the coring side gets a Blackman-Harris STFT spectrum and the analyzer the raw segment, both with an empty HarmonicFrame; assert that the mean totalEnergy agrees within 1 dB (today about 25 dB) and that each of bands 4-14 agrees within 2 dB.",
+      "sources": []
+    },
+    {
+      "title": "The bank's level normalisation lags behind a rise, so a loud passage after a quiet one blasts into the limiter for about 200 ms",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/processors/harmonic_oscillator_bank.h",
+      "line": "345",
+      "problem": "loadFrame scales the partials to a fixed RMS with a gain of up to 20 that moves only 30 % of the way per frame. When the source gets louder the gain of the quiet passage is still applied to the loud frame. reset() does not clear normGainSmoothed_, so the gain also carries over from the previous note, and from a previously loaded sample.",
+      "consequence": "A sample with a quiet start followed by a loud part, or a loud sample loaded after a quiet one, starts with a distorted burst at the output limiter. In the other direction the first note of a quiet sample fades in over about 6 hops while the second note starts at level, so two equal notes sound different.",
+      "evidence": "Code: `normGainSmoothed_ += kNormSmoothCoeff * (targetNormGain - normGainSmoothed_);` with kNormSmoothCoeff = .3f and kMaxNormGain = 20. Measured with the Processor, one note at velocity 1, RMS per hop. Partial amplitudes .005 then .5 at hop 60: .066 before, then .902 .954 .908 .893 .842 .785 .759 .629 .628 .486, settling at .36; peak 1.000. An analysed WAV that rises by 40 dB: peak hop .630 against .36 settled. First note of a loud sample after a note of a quiet one: .897 .925 .859 .871 .752 .764 .613, settled .36. Quiet sample, first note .160 .239 .253 .311, second note .298 .366 .334 .375.",
+      "suggested_fix": "dsp/include/krate/dsp/processors/harmonic_oscillator_bank.h, loadFrame(), the normalisation block: when this is the first frame after reset() (!frameLoaded_) or targetNormGain < normGainSmoothed_, set normGainSmoothed_ = targetNormGain; otherwise keep the .3 smoothing. A falling gain needs no smoothing because targetAmplitude_ = amplitude x gain stays near the target RMS and the 2 ms amplitude smoother covers the step. Also set normGainSmoothed_ = 1.0f in reset(). Other consumers use this header (anchor_oscillator.h, harmonic_cloud.h, profundum_core.h, Membrum mode_inject.h): put the new behaviour behind an opt-in setter in the style of setContinuousFrequencyUpdates, switched on in InnexusVoice::prepare for both banks.",
+      "failing_test": "TEST_CASE(\"A loud frame after a quiet one does not overshoot\", \"[innexus][integration]\") in plugins/innexus/tests/integration/innexus_processor_tests.cpp: inject 200 frames of 10 harmonics (amplitude A/k, f0Confidence 1) with A = .005 for frames 0-59 and .5 after; Residual Level 0; play one note for 100 hops and assert that the largest per-hop RMS over hops 60-80 is at most 1.3 times the mean over hops 90-99 (today about 2.6 times).",
+      "sources": []
+    },
+    {
+      "title": "The amplitude modulator is cancelled by the bank's normalisation when it covers all partials, its default range",
+      "severity": "high",
+      "file": "plugins/innexus/src/processor/processor.cpp",
+      "line": "2401",
+      "problem": "applyModulatorAmplitude scales the partial amplitudes of the frame before broadcastFrameToVoices calls HarmonicOscillatorBank::loadFrame, which rescales the same amplitudes to a constant RMS. The modulators default to the Amplitude target and to range 1-96, so the modulation is a common factor and the normalisation divides it out again with a lag of a few frames.",
+      "consequence": "A modulator in its default setting gives no usable tremolo: depth .5 is nearly inaudible at slow rates, and depth 1 gives short drop-outs followed by overshoots above the unmodulated level. With a partial range the modulation also pumps the partials outside the range.",
+      "evidence": "Code: harmonic_modulator.h `frame.partials[...].amplitude *= factor;` then harmonic_oscillator_bank.h `targetNormGain = std::min(kTargetOscRms / expectedRms, kMaxNormGain);`. Measured with the Processor on constant frames, free rate, 50 ms RMS windows: unmodulated .354. Depth .5 should swing by 6.0 dB: it swings 1.9 dB at normalised rate .10 and 3.2 dB at .25. Depth 1 reaches .620 and .746, up to 6.5 dB above the unmodulated level.",
+      "suggested_fix": "Normalise on the frame before modulation. HarmonicOscillatorBank::loadFrame gets a last parameter `float normalizationSumSq = -1.0f`; when it is >= 0 use it instead of the sum over targetAmplitude_ for expectedRms. In Processor::applyModulatorAmplitude store the sum of squared amplitudes of voice_.morphedFrame, limited to the active partial count, in a member before mod1_ and mod2_ run, and pass it from broadcastFrameToVoices and from the mono reload in handleNoteOn (processor_midi.cpp:431). The harmonic filter keeps its present make-up gain because it runs earlier. Every loadFrame that uses the member follows an applyModulatorAmplitude call except the spectral-decay and last-frame reloads: in those recompute it from the frame.",
+      "failing_test": "TEST_CASE(\"Amplitude modulator over all partials modulates the output level\", \"[innexus][modulator][integration]\") in plugins/innexus/tests/integration/test_m6_pipeline_integration.cpp: inject 900 constant frames (10 harmonics, .3/k), Residual Level 0, modulator 1 on, target Amplitude, depth .5, range 1-96, sync off, normalised rate .1; render 400 hops and assert that the ratio of the largest to the smallest 50 ms RMS after hop 100 is between 5 and 7 dB (today 1.9 dB) and that the largest RMS is at most 1.05 times the RMS with depth 0.",
+      "sources": []
+    },
+    {
+      "title": "The balance of harmonics and residual depends on the recording level of the source",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/processors/harmonic_oscillator_bank.h",
+      "line": "320-350",
+      "problem": "loadFrame brings the harmonics of every frame to the same RMS (.5), but ResidualSynthesizer plays ResidualFrame::totalEnergy at its absolute level. Nothing applies the harmonic gain to the residual.",
+      "consequence": "The same sample recorded 20 dB lower comes back with 20 dB less noise against the same tone. In a decaying sample the residual fades against harmonics that stay at full level.",
+      "evidence": "`targetNormGain = std::min(kTargetOscRms / expectedRms, kMaxNormGain);` against `float energyScale = latchedFrame_.totalEnergy / std::sqrt(...)`. Measured with the Processor: partial amplitudes of .03 and .5 both settle at an output RMS of about .35, while energyScale is linear in the source level, so the balance moves by 24 dB between them.",
+      "suggested_fix": "Expose the bank's current gain (float normalizationGain() const, returning normGainSmoothed_) and in Processor::broadcastFrameToVoices and initVoiceForNoteOn multiply totalEnergy of the copy given to residualSynth.loadFrame by it. This changes the residual level of every preset, so it needs a user ruling and a reference gain that keeps a typical sample where it is.",
+      "failing_test": "TEST_CASE(\"Harmonic to residual balance does not depend on the source level\", \"[innexus][residual][integration]\") in plugins/innexus/tests/integration/residual_integration_tests.cpp: inject one analysis and the same analysis with all amplitudes and residual energies x .1; render harmonic-only and residual-only for both; assert that the harmonic / residual RMS ratio agrees within 1 dB (today 20 dB apart).",
+      "sources": []
+    },
+    {
+      "title": "Residual noise is resynthesised 10.3 dB below the level it was analysed at",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/processors/residual_synthesizer.h",
+      "line": "322",
+      "problem": "energyScale = totalEnergy / sqrt(N) leaves out three constants: the power of the Hann analysis window (3/8), the variance of the uniform noise source (1/3) and the mean power of the synthesis window after overlap-add (3/4).",
+      "consequence": "At Residual Level 1.0 the noise of the source returns at 31 % of its amplitude, so the knob's unity is not unity.",
+      "evidence": "White noise through ResidualAnalyzer (no partials) and ResidualSynthesizer: -10.3 dB RMS, flat in frequency. sqrt(3/8 x 1/3 x 3/4) = .306 = -10.3 dB.",
+      "suggested_fix": "residual_synthesizer.h, synthesizeHop(): multiply energyScale by a named constant 1 / sqrt(3/8 x 1/3 x 3/4) = 3.266. Existing presets were voiced without it, so either divide the plain range of Residual Level by the same factor at the one place where resLevel is read, or ask for a ruling.",
+      "failing_test": "TEST_CASE(\"Residual analysis and synthesis keep the level of white noise\", \"[processors][residual]\") in dsp/tests/unit/processors/residual_analyzer_tests.cpp: 2 s of white noise at RMS .1, frames of 1024 / 512 with an empty HarmonicFrame, rendered by ResidualSynthesizer; assert that the output RMS is within 1 dB of .1 (today -10.3 dB).",
+      "sources": []
+    },
+    {
+      "title": "A pitch change of more than one semitone clicks, most with Stereo Spread up",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/processors/harmonic_oscillator_bank.h",
+      "line": "386",
+      "problem": "setTargetPitch and loadFrame start a 3 ms crossfade from crossfadeOldLevel_, one held sample value, and that value is the mean of left and right. With Stereo Spread the left and right outputs both step to their mean at the change. Innexus already runs the bank with setContinuousFrequencyUpdates(true), which keeps phase and level across a frequency change, so the crossfade only adds a 3 ms hole with a constant offset.",
+      "consequence": "A pitch bend that moves by more than a semitone per event, as stepped automation or a fast wheel move does, clicks at every such event.",
+      "evidence": "`crossfadeOldLevel_ = lastOutputSample_;` and `lastOutputSample_ = (left + right) * 0.5f;`. Measured with the Processor, 20 bends of 3 semitones, largest sample-to-sample step: Stereo Spread 1: .377 against .099 in the steady note; Stereo Spread 0: .149 against .126.",
+      "suggested_fix": "harmonic_oscillator_bank.h, loadFrame() and setTargetPitch(): start the crossfade only when !continuousFrequencyUpdates_. For the banks that keep it, store the left and right output separately and fade each channel from its own value.",
+      "failing_test": "TEST_CASE(\"A 3 semitone pitch step does not click with stereo spread\", \"[processors][harmonic_oscillator_bank]\") in dsp/tests/unit/processors/harmonic_oscillator_bank_tests.cpp: bank at 44.1 kHz with setContinuousFrequencyUpdates(true), 10 harmonics, setStereoSpread(1), render 1 s, call setTargetPitch(220 x 2^(3/12)); assert that the largest step of either channel in the next 300 samples is at most 1.3 times the largest steady step (today 3.8 times).",
+      "sources": []
+    },
+    {
+      "title": "The residual's overlap-add window makes the noise level ripple by 2.7 dB at the hop rate",
+      "severity": "low",
+      "file": "dsp/include/krate/dsp/processors/residual_synthesizer.h",
+      "line": "245",
+      "problem": "Independent noise frames are overlapped at 50 % with a Hann window, whose squares do not add up to a constant.",
+      "consequence": "Steady noise carries a faint flutter at 86 Hz.",
+      "evidence": "Power of rendered white noise in eighths of a hop: 0, -.7, -1.7, -2.7, -2.7, -1.8, -.6, 0 dB.",
+      "suggested_fix": "ResidualSynthesizer: use a square-root Hann synthesis window (sine window), whose squares sum to 1 at 50 % overlap.",
+      "failing_test": "",
+      "sources": []
+    },
+    {
+      "title": "The first hop of a note ignores Partial Count, and in poly mode also the amplitude modulators and harmonic physics",
+      "severity": "low",
+      "file": "plugins/innexus/src/processor/processor_midi.cpp",
+      "line": "238",
+      "problem": "initVoiceForNoteOn loads the whole frame; only broadcastFrameToVoices cuts it to the partial count, and only the mono branch applies modulators and physics at the note-on.",
+      "consequence": "Each note starts with up to 12 ms of a different spectrum.",
+      "evidence": "`voice.oscillatorBank.loadFrame(voice.morphedFrame, targetPitch);` has no numPartials limit, unlike `v.morphedFrame.numPartials = std::min(v.morphedFrame.numPartials, activePartialCount);` in broadcastFrameToVoices.",
+      "suggested_fix": "processor_midi.cpp, handleNoteOn: apply the partial count limit in initVoiceForNoteOn and the modulators and physics to the new voice's frame in the poly branch.",
+      "failing_test": "",
+      "sources": []
+    }
+  ],
+  "covered": [
+    "dsp/include/krate/dsp/processors/residual_analyzer.h",
+    "dsp/include/krate/dsp/processors/residual_synthesizer.h",
+    "dsp/include/krate/dsp/processors/spectral_coring_estimator.h",
+    "dsp/include/krate/dsp/processors/harmonic_oscillator_bank.h",
+    "dsp/include/krate/dsp/processors/harmonic_frame_utils.h",
+    "dsp/include/krate/dsp/processors/harmonic_types.h",
+    "dsp/include/krate/dsp/processors/residual_types.h",
+    "dsp/include/krate/dsp/processors/partial_tracker.h (peak detection, matching, lifecycles)",
+    "dsp/include/krate/dsp/systems/harmonic_model_builder.h",
+    "plugins/innexus/src/processor/processor.cpp (syncResidualGeometry, broadcastFrameToVoices, frame loading, sample loop)",
+    "plugins/innexus/src/processor/processor_midi.cpp (note-on, pitch bend, note expression)",
+    "plugins/innexus/src/processor/innexus_voice.h (prepare, transitions)",
+    "plugins/innexus/src/dsp/sample_analyzer.cpp (analysis loops)",
+    "plugins/innexus/src/dsp/live_analysis_pipeline.cpp (mono path, mode choice)"
+  ],
+  "not_checked": [
+    "The SIMD path processMcfBatchSIMD in the DSP library: only its output was measured. A 440 Hz partial drifts by 0.0000 dB in 10 minutes, a high partial near the coefficient clamp was not run for minutes.",
+    "Stability with detune, frequency modulation, pitch bend, inharmonicity and note expression together on a high partial: read only. The effective coefficient is clamped to 1.99 on the scalar stereo path and in the state rewrite, and partials at or above Nyquist get gain 0. No divergence was found by reading.",
+    "All measurements are at 44.1 kHz with synthetic signals. No real recordings were used.",
+    "The silent residual for low-confidence frames in sidechain mode (processor.cpp:1411) is read from the code, not measured.",
+    "The level step when spectral decay skips the normalisation, and the pan and detune step of partials that fade out after the partial count shrinks, were noticed but not measured.",
+    "The polyphonic bank path (loadPolyphonicFrame, setSourcePitch): Innexus does not call it."
+  ]
+}

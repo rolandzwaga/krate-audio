@@ -1,0 +1,813 @@
+name;setup;metric;value;bar;verdict
+C3 note-on from silence;mix 0;HF click peak, dBFS;-69.55;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 note-on from silence;mix 0;click over the background, dB;20.35;-;info
+C3 note-on from silence;mix 0;level before, dBFS;-240;-;info
+C3 note-on from silence;mix 0;level after (0.3-0.5 s), dBFS;-10.97;-;info
+C3 note-on from silence;mix 0;peak;0.5676;>0.85 susp, >0.98 bad;ok
+C3 note-on from silence;mix 0;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 retrigger same note;Mono, mix 0;HF click peak, dBFS;-85.15;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 retrigger same note;Mono, mix 0;click over the background, dB;4.722;-;info
+C3 retrigger same note;Mono, mix 0;level before, dBFS;-10.89;-;info
+C3 retrigger same note;Mono, mix 0;level after (0.3-0.5 s), dBFS;-10.97;-;info
+C3 retrigger same note;Mono, mix 0;peak;0.5676;>0.85 susp, >0.98 bad;ok
+C3 retrigger same note;Mono, mix 0;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 legato new note;Mono, mix 0;HF click peak, dBFS;-60.58;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 legato new note;Mono, mix 0;click over the background, dB;-0.1493;-;info
+C3 legato new note;Mono, mix 0;level before, dBFS;-10.89;-;info
+C3 legato new note;Mono, mix 0;level after (0.3-0.5 s), dBFS;-10.97;-;info
+C3 legato new note;Mono, mix 0;peak;0.5676;>0.85 susp, >0.98 bad;ok
+C3 legato new note;Mono, mix 0;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 off and on 30 ms later;Mono, mix 0;HF click peak, dBFS;-20.19;> -60 and +12 dB susp, > -40 and +20 dB bad;bad
+C3 off and on 30 ms later;Mono, mix 0;click over the background, dB;69.69;-;info
+C3 off and on 30 ms later;Mono, mix 0;level before, dBFS;-11.41;-;info
+C3 off and on 30 ms later;Mono, mix 0;level after (0.3-0.5 s), dBFS;-10.97;-;info
+C3 off and on 30 ms later;Mono, mix 0;peak;0.5676;>0.85 susp, >0.98 bad;ok
+C3 off and on 30 ms later;Mono, mix 0;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 retrigger same note;4 Voices, mix 0;HF click peak, dBFS;-85.15;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 retrigger same note;4 Voices, mix 0;click over the background, dB;4.722;-;info
+C3 retrigger same note;4 Voices, mix 0;level before, dBFS;-10.89;-;info
+C3 retrigger same note;4 Voices, mix 0;level after (0.3-0.5 s), dBFS;-10.97;-;info
+C3 retrigger same note;4 Voices, mix 0;peak;0.5676;>0.85 susp, >0.98 bad;ok
+C3 retrigger same note;4 Voices, mix 0;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 steal;4 Voices, mix 0;HF click peak, dBFS;-25.96;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 steal;4 Voices, mix 0;click over the background, dB;-3.999;-;info
+C3 steal;4 Voices, mix 0;level before, dBFS;-11.45;-;info
+C3 steal;4 Voices, mix 0;level after (0.3-0.5 s), dBFS;-11.15;-;info
+C3 steal;4 Voices, mix 0;peak;0.9428;>0.85 susp, >0.98 bad;suspicious
+C3 steal;4 Voices, mix 0;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 voice mode change;Mono to 4 Voices, mix 0;HF click peak, dBFS;-89.91;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 voice mode change;Mono to 4 Voices, mix 0;click over the background, dB;-0.02882;-;info
+C3 voice mode change;Mono to 4 Voices, mix 0;level before, dBFS;-10.89;-;info
+C3 voice mode change;Mono to 4 Voices, mix 0;level after (0.3-0.5 s), dBFS;-10.97;-;info
+C3 voice mode change;Mono to 4 Voices, mix 0;peak;0.5676;>0.85 susp, >0.98 bad;ok
+C3 voice mode change;Mono to 4 Voices, mix 0;level overshoot over before and after, dB;3.537e-06;>3 susp, >6 bad;ok
+C3 voice mode change;Mono to 4 Voices, mix 0;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-10.97;> -80 bad;bad
+C3 voice mode change;4 Voices to Mono, mix 0;HF click peak, dBFS;-24.11;> -60 and +12 dB susp, > -40 and +20 dB bad;suspicious
+C3 voice mode change;4 Voices to Mono, mix 0;click over the background, dB;18.94;-;info
+C3 voice mode change;4 Voices to Mono, mix 0;level before, dBFS;-11.55;-;info
+C3 voice mode change;4 Voices to Mono, mix 0;level after (0.3-0.5 s), dBFS;-10.97;-;info
+C3 voice mode change;4 Voices to Mono, mix 0;peak;0.8556;>0.85 susp, >0.98 bad;suspicious
+C3 voice mode change;4 Voices to Mono, mix 0;level overshoot over before and after, dB;0.2357;>3 susp, >6 bad;ok
+C3 voice mode change;4 Voices to Mono, mix 0;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 voice mode change;8 Voices to 4 Voices, mix 0;HF click peak, dBFS;-35.6;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 voice mode change;8 Voices to 4 Voices, mix 0;click over the background, dB;-11.27;-;info
+C3 voice mode change;8 Voices to 4 Voices, mix 0;level before, dBFS;-11.04;-;info
+C3 voice mode change;8 Voices to 4 Voices, mix 0;level after (0.3-0.5 s), dBFS;-11.26;-;info
+C3 voice mode change;8 Voices to 4 Voices, mix 0;peak;0.9412;>0.85 susp, >0.98 bad;suspicious
+C3 voice mode change;8 Voices to 4 Voices, mix 0;level overshoot over before and after, dB;0.3842;>3 susp, >6 bad;ok
+C3 voice mode change;8 Voices to 4 Voices, mix 0;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 voice mode change;8 Voices to Mono, mix 0;HF click peak, dBFS;-35.6;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 voice mode change;8 Voices to Mono, mix 0;click over the background, dB;-11.27;-;info
+C3 voice mode change;8 Voices to Mono, mix 0;level before, dBFS;-11.04;-;info
+C3 voice mode change;8 Voices to Mono, mix 0;level after (0.3-0.5 s), dBFS;-10.97;-;info
+C3 voice mode change;8 Voices to Mono, mix 0;peak;0.9412;>0.85 susp, >0.98 bad;suspicious
+C3 voice mode change;8 Voices to Mono, mix 0;level overshoot over before and after, dB;0;>3 susp, >6 bad;ok
+C3 voice mode change;8 Voices to Mono, mix 0;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 voice mode change;4 Voices to 8 Voices, mix 0;HF click peak, dBFS;-43.15;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 voice mode change;4 Voices to 8 Voices, mix 0;click over the background, dB;-0.1006;-;info
+C3 voice mode change;4 Voices to 8 Voices, mix 0;level before, dBFS;-11.55;-;info
+C3 voice mode change;4 Voices to 8 Voices, mix 0;level after (0.3-0.5 s), dBFS;-11.29;-;info
+C3 voice mode change;4 Voices to 8 Voices, mix 0;peak;0.8556;>0.85 susp, >0.98 bad;suspicious
+C3 voice mode change;4 Voices to 8 Voices, mix 0;level overshoot over before and after, dB;0;>3 susp, >6 bad;ok
+C3 voice mode change;4 Voices to 8 Voices, mix 0;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 note-on from silence;Modal + Residual, mix 1;HF click peak, dBFS;-51.46;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 note-on from silence;Modal + Residual, mix 1;click over the background, dB;-1.215;-;info
+C3 note-on from silence;Modal + Residual, mix 1;level before, dBFS;-240;-;info
+C3 note-on from silence;Modal + Residual, mix 1;level after (0.3-0.5 s), dBFS;-10.47;-;info
+C3 note-on from silence;Modal + Residual, mix 1;peak;0.6194;>0.85 susp, >0.98 bad;ok
+C3 note-on from silence;Modal + Residual, mix 1;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 retrigger same note;Mono, Modal + Residual, mix 1;HF click peak, dBFS;-51.47;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 retrigger same note;Mono, Modal + Residual, mix 1;click over the background, dB;-1.225;-;info
+C3 retrigger same note;Mono, Modal + Residual, mix 1;level before, dBFS;-10.61;-;info
+C3 retrigger same note;Mono, Modal + Residual, mix 1;level after (0.3-0.5 s), dBFS;-10.54;-;info
+C3 retrigger same note;Mono, Modal + Residual, mix 1;peak;0.6194;>0.85 susp, >0.98 bad;ok
+C3 retrigger same note;Mono, Modal + Residual, mix 1;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 legato new note;Mono, Modal + Residual, mix 1;HF click peak, dBFS;-50.1;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 legato new note;Mono, Modal + Residual, mix 1;click over the background, dB;-0.7231;-;info
+C3 legato new note;Mono, Modal + Residual, mix 1;level before, dBFS;-10.61;-;info
+C3 legato new note;Mono, Modal + Residual, mix 1;level after (0.3-0.5 s), dBFS;-10.49;-;info
+C3 legato new note;Mono, Modal + Residual, mix 1;peak;0.6194;>0.85 susp, >0.98 bad;ok
+C3 legato new note;Mono, Modal + Residual, mix 1;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 off and on 30 ms later;Mono, Modal + Residual, mix 1;HF click peak, dBFS;-20.12;> -60 and +12 dB susp, > -40 and +20 dB bad;bad
+C3 off and on 30 ms later;Mono, Modal + Residual, mix 1;click over the background, dB;30.13;-;info
+C3 off and on 30 ms later;Mono, Modal + Residual, mix 1;level before, dBFS;-11.14;-;info
+C3 off and on 30 ms later;Mono, Modal + Residual, mix 1;level after (0.3-0.5 s), dBFS;-10.54;-;info
+C3 off and on 30 ms later;Mono, Modal + Residual, mix 1;peak;0.6194;>0.85 susp, >0.98 bad;ok
+C3 off and on 30 ms later;Mono, Modal + Residual, mix 1;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 retrigger same note;4 Voices, Modal + Residual, mix 1;HF click peak, dBFS;-51.47;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 retrigger same note;4 Voices, Modal + Residual, mix 1;click over the background, dB;-1.225;-;info
+C3 retrigger same note;4 Voices, Modal + Residual, mix 1;level before, dBFS;-10.61;-;info
+C3 retrigger same note;4 Voices, Modal + Residual, mix 1;level after (0.3-0.5 s), dBFS;-10.54;-;info
+C3 retrigger same note;4 Voices, Modal + Residual, mix 1;peak;0.6194;>0.85 susp, >0.98 bad;ok
+C3 retrigger same note;4 Voices, Modal + Residual, mix 1;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 steal;4 Voices, Modal + Residual, mix 1;HF click peak, dBFS;-25.63;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 steal;4 Voices, Modal + Residual, mix 1;click over the background, dB;-3.567;-;info
+C3 steal;4 Voices, Modal + Residual, mix 1;level before, dBFS;-11.09;-;info
+C3 steal;4 Voices, Modal + Residual, mix 1;level after (0.3-0.5 s), dBFS;-11.23;-;info
+C3 steal;4 Voices, Modal + Residual, mix 1;peak;0.9517;>0.85 susp, >0.98 bad;suspicious
+C3 steal;4 Voices, Modal + Residual, mix 1;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 voice mode change;Mono to 4 Voices, Modal + Residual, mix 1;HF click peak, dBFS;-53.02;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 voice mode change;Mono to 4 Voices, Modal + Residual, mix 1;click over the background, dB;-2.588;-;info
+C3 voice mode change;Mono to 4 Voices, Modal + Residual, mix 1;level before, dBFS;-10.61;-;info
+C3 voice mode change;Mono to 4 Voices, Modal + Residual, mix 1;level after (0.3-0.5 s), dBFS;-11.29;-;info
+C3 voice mode change;Mono to 4 Voices, Modal + Residual, mix 1;peak;0.6194;>0.85 susp, >0.98 bad;ok
+C3 voice mode change;Mono to 4 Voices, Modal + Residual, mix 1;level overshoot over before and after, dB;0;>3 susp, >6 bad;ok
+C3 voice mode change;Mono to 4 Voices, Modal + Residual, mix 1;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-11.45;> -80 bad;bad
+C3 voice mode change;4 Voices to Mono, Modal + Residual, mix 1;HF click peak, dBFS;-24.65;> -60 and +12 dB susp, > -40 and +20 dB bad;suspicious
+C3 voice mode change;4 Voices to Mono, Modal + Residual, mix 1;click over the background, dB;14.7;-;info
+C3 voice mode change;4 Voices to Mono, Modal + Residual, mix 1;level before, dBFS;-11.22;-;info
+C3 voice mode change;4 Voices to Mono, Modal + Residual, mix 1;level after (0.3-0.5 s), dBFS;-11.29;-;info
+C3 voice mode change;4 Voices to Mono, Modal + Residual, mix 1;peak;0.9077;>0.85 susp, >0.98 bad;suspicious
+C3 voice mode change;4 Voices to Mono, Modal + Residual, mix 1;level overshoot over before and after, dB;0;>3 susp, >6 bad;ok
+C3 voice mode change;4 Voices to Mono, Modal + Residual, mix 1;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 voice mode change;8 Voices to 4 Voices, Modal + Residual, mix 1;HF click peak, dBFS;-34.44;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 voice mode change;8 Voices to 4 Voices, Modal + Residual, mix 1;click over the background, dB;-10.6;-;info
+C3 voice mode change;8 Voices to 4 Voices, Modal + Residual, mix 1;level before, dBFS;-10.81;-;info
+C3 voice mode change;8 Voices to 4 Voices, Modal + Residual, mix 1;level after (0.3-0.5 s), dBFS;-11.24;-;info
+C3 voice mode change;8 Voices to 4 Voices, Modal + Residual, mix 1;peak;0.9238;>0.85 susp, >0.98 bad;suspicious
+C3 voice mode change;8 Voices to 4 Voices, Modal + Residual, mix 1;level overshoot over before and after, dB;0;>3 susp, >6 bad;ok
+C3 voice mode change;8 Voices to 4 Voices, Modal + Residual, mix 1;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 voice mode change;8 Voices to Mono, Modal + Residual, mix 1;HF click peak, dBFS;-34.44;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 voice mode change;8 Voices to Mono, Modal + Residual, mix 1;click over the background, dB;-10.6;-;info
+C3 voice mode change;8 Voices to Mono, Modal + Residual, mix 1;level before, dBFS;-10.81;-;info
+C3 voice mode change;8 Voices to Mono, Modal + Residual, mix 1;level after (0.3-0.5 s), dBFS;-11.29;-;info
+C3 voice mode change;8 Voices to Mono, Modal + Residual, mix 1;peak;0.9238;>0.85 susp, >0.98 bad;suspicious
+C3 voice mode change;8 Voices to Mono, Modal + Residual, mix 1;level overshoot over before and after, dB;0;>3 susp, >6 bad;ok
+C3 voice mode change;8 Voices to Mono, Modal + Residual, mix 1;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 voice mode change;4 Voices to 8 Voices, Modal + Residual, mix 1;HF click peak, dBFS;-40.79;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 voice mode change;4 Voices to 8 Voices, Modal + Residual, mix 1;click over the background, dB;-1.443;-;info
+C3 voice mode change;4 Voices to 8 Voices, Modal + Residual, mix 1;level before, dBFS;-11.22;-;info
+C3 voice mode change;4 Voices to 8 Voices, Modal + Residual, mix 1;level after (0.3-0.5 s), dBFS;-11.45;-;info
+C3 voice mode change;4 Voices to 8 Voices, Modal + Residual, mix 1;peak;0.9077;>0.85 susp, >0.98 bad;suspicious
+C3 voice mode change;4 Voices to 8 Voices, Modal + Residual, mix 1;level overshoot over before and after, dB;0;>3 susp, >6 bad;ok
+C3 voice mode change;4 Voices to 8 Voices, Modal + Residual, mix 1;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 note-on from silence;Waveguide + Residual, mix 1;HF click peak, dBFS;-0.7688;> -60 and +12 dB susp, > -40 and +20 dB bad;info
+C3 note-on from silence;Waveguide + Residual, mix 1;click over the background, dB;34.79;-;info
+C3 note-on from silence;Waveguide + Residual, mix 1;level before, dBFS;-240;-;info
+C3 note-on from silence;Waveguide + Residual, mix 1;level after (0.3-0.5 s), dBFS;-10.96;-;info
+C3 note-on from silence;Waveguide + Residual, mix 1;peak;0.9965;>0.85 susp, >0.98 bad;bad
+C3 note-on from silence;Waveguide + Residual, mix 1;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 retrigger same note;Mono, Waveguide + Residual, mix 1;HF click peak, dBFS;-47.64;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 retrigger same note;Mono, Waveguide + Residual, mix 1;click over the background, dB;-2.395;-;info
+C3 retrigger same note;Mono, Waveguide + Residual, mix 1;level before, dBFS;-10.89;-;info
+C3 retrigger same note;Mono, Waveguide + Residual, mix 1;level after (0.3-0.5 s), dBFS;-10.96;-;info
+C3 retrigger same note;Mono, Waveguide + Residual, mix 1;peak;0.9965;>0.85 susp, >0.98 bad;bad
+C3 retrigger same note;Mono, Waveguide + Residual, mix 1;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 legato new note;Mono, Waveguide + Residual, mix 1;HF click peak, dBFS;-2.605;> -60 and +12 dB susp, > -40 and +20 dB bad;info
+C3 legato new note;Mono, Waveguide + Residual, mix 1;click over the background, dB;31.32;-;info
+C3 legato new note;Mono, Waveguide + Residual, mix 1;level before, dBFS;-10.89;-;info
+C3 legato new note;Mono, Waveguide + Residual, mix 1;level after (0.3-0.5 s), dBFS;-10.97;-;info
+C3 legato new note;Mono, Waveguide + Residual, mix 1;peak;0.9993;>0.85 susp, >0.98 bad;bad
+C3 legato new note;Mono, Waveguide + Residual, mix 1;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 off and on 30 ms later;Mono, Waveguide + Residual, mix 1;HF click peak, dBFS;-20.12;> -60 and +12 dB susp, > -40 and +20 dB bad;info
+C3 off and on 30 ms later;Mono, Waveguide + Residual, mix 1;click over the background, dB;25.13;-;info
+C3 off and on 30 ms later;Mono, Waveguide + Residual, mix 1;level before, dBFS;-11.41;-;info
+C3 off and on 30 ms later;Mono, Waveguide + Residual, mix 1;level after (0.3-0.5 s), dBFS;-10.96;-;info
+C3 off and on 30 ms later;Mono, Waveguide + Residual, mix 1;peak;0.9965;>0.85 susp, >0.98 bad;bad
+C3 off and on 30 ms later;Mono, Waveguide + Residual, mix 1;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 retrigger same note;4 Voices, Waveguide + Residual, mix 1;HF click peak, dBFS;-47.64;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 retrigger same note;4 Voices, Waveguide + Residual, mix 1;click over the background, dB;-2.395;-;info
+C3 retrigger same note;4 Voices, Waveguide + Residual, mix 1;level before, dBFS;-10.89;-;info
+C3 retrigger same note;4 Voices, Waveguide + Residual, mix 1;level after (0.3-0.5 s), dBFS;-10.96;-;info
+C3 retrigger same note;4 Voices, Waveguide + Residual, mix 1;peak;0.992;>0.85 susp, >0.98 bad;bad
+C3 retrigger same note;4 Voices, Waveguide + Residual, mix 1;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 steal;4 Voices, Waveguide + Residual, mix 1;HF click peak, dBFS;-8.476;> -60 and +12 dB susp, > -40 and +20 dB bad;info
+C3 steal;4 Voices, Waveguide + Residual, mix 1;click over the background, dB;13.77;-;info
+C3 steal;4 Voices, Waveguide + Residual, mix 1;level before, dBFS;-11.45;-;info
+C3 steal;4 Voices, Waveguide + Residual, mix 1;level after (0.3-0.5 s), dBFS;-11.15;-;info
+C3 steal;4 Voices, Waveguide + Residual, mix 1;peak;1;>0.85 susp, >0.98 bad;bad
+C3 steal;4 Voices, Waveguide + Residual, mix 1;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 voice mode change;Mono to 4 Voices, Waveguide + Residual, mix 1;HF click peak, dBFS;-47.76;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 voice mode change;Mono to 4 Voices, Waveguide + Residual, mix 1;click over the background, dB;-2.512;-;info
+C3 voice mode change;Mono to 4 Voices, Waveguide + Residual, mix 1;level before, dBFS;-10.89;-;info
+C3 voice mode change;Mono to 4 Voices, Waveguide + Residual, mix 1;level after (0.3-0.5 s), dBFS;-10.97;-;info
+C3 voice mode change;Mono to 4 Voices, Waveguide + Residual, mix 1;peak;0.9965;>0.85 susp, >0.98 bad;bad
+C3 voice mode change;Mono to 4 Voices, Waveguide + Residual, mix 1;level overshoot over before and after, dB;0.00517;>3 susp, >6 bad;ok
+C3 voice mode change;Mono to 4 Voices, Waveguide + Residual, mix 1;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-10.97;> -80 bad;bad
+C3 voice mode change;4 Voices to Mono, Waveguide + Residual, mix 1;HF click peak, dBFS;-24.31;> -60 and +12 dB susp, > -40 and +20 dB bad;suspicious
+C3 voice mode change;4 Voices to Mono, Waveguide + Residual, mix 1;click over the background, dB;13.47;-;info
+C3 voice mode change;4 Voices to Mono, Waveguide + Residual, mix 1;level before, dBFS;-11.55;-;info
+C3 voice mode change;4 Voices to Mono, Waveguide + Residual, mix 1;level after (0.3-0.5 s), dBFS;-10.97;-;info
+C3 voice mode change;4 Voices to Mono, Waveguide + Residual, mix 1;peak;1;>0.85 susp, >0.98 bad;bad
+C3 voice mode change;4 Voices to Mono, Waveguide + Residual, mix 1;level overshoot over before and after, dB;0.2339;>3 susp, >6 bad;ok
+C3 voice mode change;4 Voices to Mono, Waveguide + Residual, mix 1;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 voice mode change;8 Voices to 4 Voices, Waveguide + Residual, mix 1;HF click peak, dBFS;-32.95;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 voice mode change;8 Voices to 4 Voices, Waveguide + Residual, mix 1;click over the background, dB;-8.783;-;info
+C3 voice mode change;8 Voices to 4 Voices, Waveguide + Residual, mix 1;level before, dBFS;-11.03;-;info
+C3 voice mode change;8 Voices to 4 Voices, Waveguide + Residual, mix 1;level after (0.3-0.5 s), dBFS;-11.26;-;info
+C3 voice mode change;8 Voices to 4 Voices, Waveguide + Residual, mix 1;peak;1;>0.85 susp, >0.98 bad;bad
+C3 voice mode change;8 Voices to 4 Voices, Waveguide + Residual, mix 1;level overshoot over before and after, dB;0.3693;>3 susp, >6 bad;ok
+C3 voice mode change;8 Voices to 4 Voices, Waveguide + Residual, mix 1;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 voice mode change;8 Voices to Mono, Waveguide + Residual, mix 1;HF click peak, dBFS;-32.95;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 voice mode change;8 Voices to Mono, Waveguide + Residual, mix 1;click over the background, dB;-8.783;-;info
+C3 voice mode change;8 Voices to Mono, Waveguide + Residual, mix 1;level before, dBFS;-11.03;-;info
+C3 voice mode change;8 Voices to Mono, Waveguide + Residual, mix 1;level after (0.3-0.5 s), dBFS;-10.97;-;info
+C3 voice mode change;8 Voices to Mono, Waveguide + Residual, mix 1;peak;1;>0.85 susp, >0.98 bad;bad
+C3 voice mode change;8 Voices to Mono, Waveguide + Residual, mix 1;level overshoot over before and after, dB;0;>3 susp, >6 bad;ok
+C3 voice mode change;8 Voices to Mono, Waveguide + Residual, mix 1;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 voice mode change;4 Voices to 8 Voices, Waveguide + Residual, mix 1;HF click peak, dBFS;-38.9;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 voice mode change;4 Voices to 8 Voices, Waveguide + Residual, mix 1;click over the background, dB;-1.118;-;info
+C3 voice mode change;4 Voices to 8 Voices, Waveguide + Residual, mix 1;level before, dBFS;-11.55;-;info
+C3 voice mode change;4 Voices to 8 Voices, Waveguide + Residual, mix 1;level after (0.3-0.5 s), dBFS;-11.29;-;info
+C3 voice mode change;4 Voices to 8 Voices, Waveguide + Residual, mix 1;peak;1;>0.85 susp, >0.98 bad;bad
+C3 voice mode change;4 Voices to 8 Voices, Waveguide + Residual, mix 1;level overshoot over before and after, dB;0;>3 susp, >6 bad;ok
+C3 voice mode change;4 Voices to 8 Voices, Waveguide + Residual, mix 1;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 note-on from silence;Modal + Impact, mix 1;HF click peak, dBFS;-34.47;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 note-on from silence;Modal + Impact, mix 1;click over the background, dB;5.532;-;info
+C3 note-on from silence;Modal + Impact, mix 1;level before, dBFS;-240;-;info
+C3 note-on from silence;Modal + Impact, mix 1;level after (0.3-0.5 s), dBFS;-4.379;-;info
+C3 note-on from silence;Modal + Impact, mix 1;peak;0.9933;>0.85 susp, >0.98 bad;bad
+C3 note-on from silence;Modal + Impact, mix 1;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 retrigger same note;Mono, Modal + Impact, mix 1;HF click peak, dBFS;-33.78;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 retrigger same note;Mono, Modal + Impact, mix 1;click over the background, dB;4.096;-;info
+C3 retrigger same note;Mono, Modal + Impact, mix 1;level before, dBFS;-4.999;-;info
+C3 retrigger same note;Mono, Modal + Impact, mix 1;level after (0.3-0.5 s), dBFS;-4.015;-;info
+C3 retrigger same note;Mono, Modal + Impact, mix 1;peak;0.9933;>0.85 susp, >0.98 bad;bad
+C3 retrigger same note;Mono, Modal + Impact, mix 1;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 legato new note;Mono, Modal + Impact, mix 1;HF click peak, dBFS;-14.88;> -60 and +12 dB susp, > -40 and +20 dB bad;info
+C3 legato new note;Mono, Modal + Impact, mix 1;click over the background, dB;18.97;-;info
+C3 legato new note;Mono, Modal + Impact, mix 1;level before, dBFS;-4.999;-;info
+C3 legato new note;Mono, Modal + Impact, mix 1;level after (0.3-0.5 s), dBFS;-7.113;-;info
+C3 legato new note;Mono, Modal + Impact, mix 1;peak;0.9933;>0.85 susp, >0.98 bad;bad
+C3 legato new note;Mono, Modal + Impact, mix 1;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 off and on 30 ms later;Mono, Modal + Impact, mix 1;HF click peak, dBFS;-16.75;> -60 and +12 dB susp, > -40 and +20 dB bad;info
+C3 off and on 30 ms later;Mono, Modal + Impact, mix 1;click over the background, dB;22.16;-;info
+C3 off and on 30 ms later;Mono, Modal + Impact, mix 1;level before, dBFS;-5.449;-;info
+C3 off and on 30 ms later;Mono, Modal + Impact, mix 1;level after (0.3-0.5 s), dBFS;-4.364;-;info
+C3 off and on 30 ms later;Mono, Modal + Impact, mix 1;peak;0.9933;>0.85 susp, >0.98 bad;bad
+C3 off and on 30 ms later;Mono, Modal + Impact, mix 1;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 retrigger same note;4 Voices, Modal + Impact, mix 1;HF click peak, dBFS;-33.78;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 retrigger same note;4 Voices, Modal + Impact, mix 1;click over the background, dB;4.096;-;info
+C3 retrigger same note;4 Voices, Modal + Impact, mix 1;level before, dBFS;-4.999;-;info
+C3 retrigger same note;4 Voices, Modal + Impact, mix 1;level after (0.3-0.5 s), dBFS;-4.015;-;info
+C3 retrigger same note;4 Voices, Modal + Impact, mix 1;peak;0.9933;>0.85 susp, >0.98 bad;bad
+C3 retrigger same note;4 Voices, Modal + Impact, mix 1;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 steal;4 Voices, Modal + Impact, mix 1;HF click peak, dBFS;-21.26;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 steal;4 Voices, Modal + Impact, mix 1;click over the background, dB;0.6996;-;info
+C3 steal;4 Voices, Modal + Impact, mix 1;level before, dBFS;-8.521;-;info
+C3 steal;4 Voices, Modal + Impact, mix 1;level after (0.3-0.5 s), dBFS;-12.12;-;info
+C3 steal;4 Voices, Modal + Impact, mix 1;peak;1;>0.85 susp, >0.98 bad;bad
+C3 steal;4 Voices, Modal + Impact, mix 1;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 voice mode change;Mono to 4 Voices, Modal + Impact, mix 1;HF click peak, dBFS;-40.6;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 voice mode change;Mono to 4 Voices, Modal + Impact, mix 1;click over the background, dB;-0.114;-;info
+C3 voice mode change;Mono to 4 Voices, Modal + Impact, mix 1;level before, dBFS;-4.999;-;info
+C3 voice mode change;Mono to 4 Voices, Modal + Impact, mix 1;level after (0.3-0.5 s), dBFS;-7.173;-;info
+C3 voice mode change;Mono to 4 Voices, Modal + Impact, mix 1;peak;0.9933;>0.85 susp, >0.98 bad;bad
+C3 voice mode change;Mono to 4 Voices, Modal + Impact, mix 1;level overshoot over before and after, dB;0;>3 susp, >6 bad;ok
+C3 voice mode change;Mono to 4 Voices, Modal + Impact, mix 1;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-10.97;> -80 bad;bad
+C3 voice mode change;4 Voices to Mono, Modal + Impact, mix 1;HF click peak, dBFS;-40.6;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 voice mode change;4 Voices to Mono, Modal + Impact, mix 1;click over the background, dB;-4.541;-;info
+C3 voice mode change;4 Voices to Mono, Modal + Impact, mix 1;level before, dBFS;-7.765;-;info
+C3 voice mode change;4 Voices to Mono, Modal + Impact, mix 1;level after (0.3-0.5 s), dBFS;-7.173;-;info
+C3 voice mode change;4 Voices to Mono, Modal + Impact, mix 1;peak;1;>0.85 susp, >0.98 bad;bad
+C3 voice mode change;4 Voices to Mono, Modal + Impact, mix 1;level overshoot over before and after, dB;0.7435;>3 susp, >6 bad;ok
+C3 voice mode change;4 Voices to Mono, Modal + Impact, mix 1;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 voice mode change;8 Voices to 4 Voices, Modal + Impact, mix 1;HF click peak, dBFS;-35.6;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 voice mode change;8 Voices to 4 Voices, Modal + Impact, mix 1;click over the background, dB;-11.27;-;info
+C3 voice mode change;8 Voices to 4 Voices, Modal + Impact, mix 1;level before, dBFS;-7.849;-;info
+C3 voice mode change;8 Voices to 4 Voices, Modal + Impact, mix 1;level after (0.3-0.5 s), dBFS;-10.1;-;info
+C3 voice mode change;8 Voices to 4 Voices, Modal + Impact, mix 1;peak;1;>0.85 susp, >0.98 bad;bad
+C3 voice mode change;8 Voices to 4 Voices, Modal + Impact, mix 1;level overshoot over before and after, dB;0;>3 susp, >6 bad;ok
+C3 voice mode change;8 Voices to 4 Voices, Modal + Impact, mix 1;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 voice mode change;8 Voices to Mono, Modal + Impact, mix 1;HF click peak, dBFS;-23.29;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 voice mode change;8 Voices to Mono, Modal + Impact, mix 1;click over the background, dB;1.032;-;info
+C3 voice mode change;8 Voices to Mono, Modal + Impact, mix 1;level before, dBFS;-7.849;-;info
+C3 voice mode change;8 Voices to Mono, Modal + Impact, mix 1;level after (0.3-0.5 s), dBFS;-7.173;-;info
+C3 voice mode change;8 Voices to Mono, Modal + Impact, mix 1;peak;1;>0.85 susp, >0.98 bad;bad
+C3 voice mode change;8 Voices to Mono, Modal + Impact, mix 1;level overshoot over before and after, dB;0.5666;>3 susp, >6 bad;ok
+C3 voice mode change;8 Voices to Mono, Modal + Impact, mix 1;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 voice mode change;4 Voices to 8 Voices, Modal + Impact, mix 1;HF click peak, dBFS;-36.55;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 voice mode change;4 Voices to 8 Voices, Modal + Impact, mix 1;click over the background, dB;-0.4937;-;info
+C3 voice mode change;4 Voices to 8 Voices, Modal + Impact, mix 1;level before, dBFS;-7.765;-;info
+C3 voice mode change;4 Voices to 8 Voices, Modal + Impact, mix 1;level after (0.3-0.5 s), dBFS;-10.05;-;info
+C3 voice mode change;4 Voices to 8 Voices, Modal + Impact, mix 1;peak;1;>0.85 susp, >0.98 bad;bad
+C3 voice mode change;4 Voices to 8 Voices, Modal + Impact, mix 1;level overshoot over before and after, dB;0;>3 susp, >6 bad;ok
+C3 voice mode change;4 Voices to 8 Voices, Modal + Impact, mix 1;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 note-on from silence;Waveguide + Impact, mix 1;HF click peak, dBFS;-1.384;> -60 and +12 dB susp, > -40 and +20 dB bad;info
+C3 note-on from silence;Waveguide + Impact, mix 1;click over the background, dB;34.73;-;info
+C3 note-on from silence;Waveguide + Impact, mix 1;level before, dBFS;-240;-;info
+C3 note-on from silence;Waveguide + Impact, mix 1;level after (0.3-0.5 s), dBFS;-10.95;-;info
+C3 note-on from silence;Waveguide + Impact, mix 1;peak;0.9963;>0.85 susp, >0.98 bad;bad
+C3 note-on from silence;Waveguide + Impact, mix 1;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 retrigger same note;Mono, Waveguide + Impact, mix 1;HF click peak, dBFS;-31.34;> -60 and +12 dB susp, > -40 and +20 dB bad;info
+C3 retrigger same note;Mono, Waveguide + Impact, mix 1;click over the background, dB;34.38;-;info
+C3 retrigger same note;Mono, Waveguide + Impact, mix 1;level before, dBFS;-10.89;-;info
+C3 retrigger same note;Mono, Waveguide + Impact, mix 1;level after (0.3-0.5 s), dBFS;-10.95;-;info
+C3 retrigger same note;Mono, Waveguide + Impact, mix 1;peak;0.9963;>0.85 susp, >0.98 bad;bad
+C3 retrigger same note;Mono, Waveguide + Impact, mix 1;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 legato new note;Mono, Waveguide + Impact, mix 1;HF click peak, dBFS;-2.658;> -60 and +12 dB susp, > -40 and +20 dB bad;info
+C3 legato new note;Mono, Waveguide + Impact, mix 1;click over the background, dB;31.18;-;info
+C3 legato new note;Mono, Waveguide + Impact, mix 1;level before, dBFS;-10.89;-;info
+C3 legato new note;Mono, Waveguide + Impact, mix 1;level after (0.3-0.5 s), dBFS;-10.97;-;info
+C3 legato new note;Mono, Waveguide + Impact, mix 1;peak;0.9992;>0.85 susp, >0.98 bad;bad
+C3 legato new note;Mono, Waveguide + Impact, mix 1;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 off and on 30 ms later;Mono, Waveguide + Impact, mix 1;HF click peak, dBFS;-20.19;> -60 and +12 dB susp, > -40 and +20 dB bad;info
+C3 off and on 30 ms later;Mono, Waveguide + Impact, mix 1;click over the background, dB;45.53;-;info
+C3 off and on 30 ms later;Mono, Waveguide + Impact, mix 1;level before, dBFS;-11.41;-;info
+C3 off and on 30 ms later;Mono, Waveguide + Impact, mix 1;level after (0.3-0.5 s), dBFS;-10.95;-;info
+C3 off and on 30 ms later;Mono, Waveguide + Impact, mix 1;peak;0.9963;>0.85 susp, >0.98 bad;bad
+C3 off and on 30 ms later;Mono, Waveguide + Impact, mix 1;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 retrigger same note;4 Voices, Waveguide + Impact, mix 1;HF click peak, dBFS;-31.34;> -60 and +12 dB susp, > -40 and +20 dB bad;info
+C3 retrigger same note;4 Voices, Waveguide + Impact, mix 1;click over the background, dB;34.38;-;info
+C3 retrigger same note;4 Voices, Waveguide + Impact, mix 1;level before, dBFS;-10.89;-;info
+C3 retrigger same note;4 Voices, Waveguide + Impact, mix 1;level after (0.3-0.5 s), dBFS;-10.95;-;info
+C3 retrigger same note;4 Voices, Waveguide + Impact, mix 1;peak;0.9916;>0.85 susp, >0.98 bad;bad
+C3 retrigger same note;4 Voices, Waveguide + Impact, mix 1;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 steal;4 Voices, Waveguide + Impact, mix 1;HF click peak, dBFS;-8.626;> -60 and +12 dB susp, > -40 and +20 dB bad;info
+C3 steal;4 Voices, Waveguide + Impact, mix 1;click over the background, dB;13.34;-;info
+C3 steal;4 Voices, Waveguide + Impact, mix 1;level before, dBFS;-11.45;-;info
+C3 steal;4 Voices, Waveguide + Impact, mix 1;level after (0.3-0.5 s), dBFS;-11.14;-;info
+C3 steal;4 Voices, Waveguide + Impact, mix 1;peak;1;>0.85 susp, >0.98 bad;bad
+C3 steal;4 Voices, Waveguide + Impact, mix 1;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 voice mode change;Mono to 4 Voices, Waveguide + Impact, mix 1;HF click peak, dBFS;-89.91;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 voice mode change;Mono to 4 Voices, Waveguide + Impact, mix 1;click over the background, dB;-0.02624;-;info
+C3 voice mode change;Mono to 4 Voices, Waveguide + Impact, mix 1;level before, dBFS;-10.89;-;info
+C3 voice mode change;Mono to 4 Voices, Waveguide + Impact, mix 1;level after (0.3-0.5 s), dBFS;-10.97;-;info
+C3 voice mode change;Mono to 4 Voices, Waveguide + Impact, mix 1;peak;0.9963;>0.85 susp, >0.98 bad;bad
+C3 voice mode change;Mono to 4 Voices, Waveguide + Impact, mix 1;level overshoot over before and after, dB;2.785e-06;>3 susp, >6 bad;ok
+C3 voice mode change;Mono to 4 Voices, Waveguide + Impact, mix 1;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-10.97;> -80 bad;bad
+C3 voice mode change;4 Voices to Mono, Waveguide + Impact, mix 1;HF click peak, dBFS;-24.11;> -60 and +12 dB susp, > -40 and +20 dB bad;suspicious
+C3 voice mode change;4 Voices to Mono, Waveguide + Impact, mix 1;click over the background, dB;18.94;-;info
+C3 voice mode change;4 Voices to Mono, Waveguide + Impact, mix 1;level before, dBFS;-11.55;-;info
+C3 voice mode change;4 Voices to Mono, Waveguide + Impact, mix 1;level after (0.3-0.5 s), dBFS;-10.97;-;info
+C3 voice mode change;4 Voices to Mono, Waveguide + Impact, mix 1;peak;1;>0.85 susp, >0.98 bad;bad
+C3 voice mode change;4 Voices to Mono, Waveguide + Impact, mix 1;level overshoot over before and after, dB;0.2357;>3 susp, >6 bad;ok
+C3 voice mode change;4 Voices to Mono, Waveguide + Impact, mix 1;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 voice mode change;8 Voices to 4 Voices, Waveguide + Impact, mix 1;HF click peak, dBFS;-35.6;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 voice mode change;8 Voices to 4 Voices, Waveguide + Impact, mix 1;click over the background, dB;-11.27;-;info
+C3 voice mode change;8 Voices to 4 Voices, Waveguide + Impact, mix 1;level before, dBFS;-11.04;-;info
+C3 voice mode change;8 Voices to 4 Voices, Waveguide + Impact, mix 1;level after (0.3-0.5 s), dBFS;-11.26;-;info
+C3 voice mode change;8 Voices to 4 Voices, Waveguide + Impact, mix 1;peak;1;>0.85 susp, >0.98 bad;bad
+C3 voice mode change;8 Voices to 4 Voices, Waveguide + Impact, mix 1;level overshoot over before and after, dB;0.3842;>3 susp, >6 bad;ok
+C3 voice mode change;8 Voices to 4 Voices, Waveguide + Impact, mix 1;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 voice mode change;8 Voices to Mono, Waveguide + Impact, mix 1;HF click peak, dBFS;-35.6;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 voice mode change;8 Voices to Mono, Waveguide + Impact, mix 1;click over the background, dB;-11.27;-;info
+C3 voice mode change;8 Voices to Mono, Waveguide + Impact, mix 1;level before, dBFS;-11.04;-;info
+C3 voice mode change;8 Voices to Mono, Waveguide + Impact, mix 1;level after (0.3-0.5 s), dBFS;-10.97;-;info
+C3 voice mode change;8 Voices to Mono, Waveguide + Impact, mix 1;peak;1;>0.85 susp, >0.98 bad;bad
+C3 voice mode change;8 Voices to Mono, Waveguide + Impact, mix 1;level overshoot over before and after, dB;0;>3 susp, >6 bad;ok
+C3 voice mode change;8 Voices to Mono, Waveguide + Impact, mix 1;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 voice mode change;4 Voices to 8 Voices, Waveguide + Impact, mix 1;HF click peak, dBFS;-43.15;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 voice mode change;4 Voices to 8 Voices, Waveguide + Impact, mix 1;click over the background, dB;-0.1006;-;info
+C3 voice mode change;4 Voices to 8 Voices, Waveguide + Impact, mix 1;level before, dBFS;-11.55;-;info
+C3 voice mode change;4 Voices to 8 Voices, Waveguide + Impact, mix 1;level after (0.3-0.5 s), dBFS;-11.29;-;info
+C3 voice mode change;4 Voices to 8 Voices, Waveguide + Impact, mix 1;peak;1;>0.85 susp, >0.98 bad;bad
+C3 voice mode change;4 Voices to 8 Voices, Waveguide + Impact, mix 1;level overshoot over before and after, dB;0;>3 susp, >6 bad;ok
+C3 voice mode change;4 Voices to 8 Voices, Waveguide + Impact, mix 1;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 note-on from silence;Modal + Bow, mix 1;HF click peak, dBFS;-69.55;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 note-on from silence;Modal + Bow, mix 1;click over the background, dB;20.34;-;info
+C3 note-on from silence;Modal + Bow, mix 1;level before, dBFS;-240;-;info
+C3 note-on from silence;Modal + Bow, mix 1;level after (0.3-0.5 s), dBFS;-6.674;-;info
+C3 note-on from silence;Modal + Bow, mix 1;peak;0.999;>0.85 susp, >0.98 bad;bad
+C3 note-on from silence;Modal + Bow, mix 1;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 retrigger same note;Mono, Modal + Bow, mix 1;HF click peak, dBFS;-48.18;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 retrigger same note;Mono, Modal + Bow, mix 1;click over the background, dB;-10.11;-;info
+C3 retrigger same note;Mono, Modal + Bow, mix 1;level before, dBFS;-5.191;-;info
+C3 retrigger same note;Mono, Modal + Bow, mix 1;level after (0.3-0.5 s), dBFS;-5.503;-;info
+C3 retrigger same note;Mono, Modal + Bow, mix 1;peak;0.999;>0.85 susp, >0.98 bad;bad
+C3 retrigger same note;Mono, Modal + Bow, mix 1;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 legato new note;Mono, Modal + Bow, mix 1;HF click peak, dBFS;-13.01;> -60 and +12 dB susp, > -40 and +20 dB bad;info
+C3 legato new note;Mono, Modal + Bow, mix 1;click over the background, dB;25.05;-;info
+C3 legato new note;Mono, Modal + Bow, mix 1;level before, dBFS;-5.191;-;info
+C3 legato new note;Mono, Modal + Bow, mix 1;level after (0.3-0.5 s), dBFS;-5.164;-;info
+C3 legato new note;Mono, Modal + Bow, mix 1;peak;0.9996;>0.85 susp, >0.98 bad;bad
+C3 legato new note;Mono, Modal + Bow, mix 1;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 off and on 30 ms later;Mono, Modal + Bow, mix 1;HF click peak, dBFS;-17.1;> -60 and +12 dB susp, > -40 and +20 dB bad;info
+C3 off and on 30 ms later;Mono, Modal + Bow, mix 1;click over the background, dB;21.02;-;info
+C3 off and on 30 ms later;Mono, Modal + Bow, mix 1;level before, dBFS;-5.575;-;info
+C3 off and on 30 ms later;Mono, Modal + Bow, mix 1;level after (0.3-0.5 s), dBFS;-7.045;-;info
+C3 off and on 30 ms later;Mono, Modal + Bow, mix 1;peak;0.999;>0.85 susp, >0.98 bad;bad
+C3 off and on 30 ms later;Mono, Modal + Bow, mix 1;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 retrigger same note;4 Voices, Modal + Bow, mix 1;HF click peak, dBFS;-48.18;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 retrigger same note;4 Voices, Modal + Bow, mix 1;click over the background, dB;-10.11;-;info
+C3 retrigger same note;4 Voices, Modal + Bow, mix 1;level before, dBFS;-5.191;-;info
+C3 retrigger same note;4 Voices, Modal + Bow, mix 1;level after (0.3-0.5 s), dBFS;-5.503;-;info
+C3 retrigger same note;4 Voices, Modal + Bow, mix 1;peak;0.999;>0.85 susp, >0.98 bad;bad
+C3 retrigger same note;4 Voices, Modal + Bow, mix 1;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 steal;4 Voices, Modal + Bow, mix 1;HF click peak, dBFS;-21.36;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 steal;4 Voices, Modal + Bow, mix 1;click over the background, dB;0.4853;-;info
+C3 steal;4 Voices, Modal + Bow, mix 1;level before, dBFS;-5.129;-;info
+C3 steal;4 Voices, Modal + Bow, mix 1;level after (0.3-0.5 s), dBFS;-6.308;-;info
+C3 steal;4 Voices, Modal + Bow, mix 1;peak;1;>0.85 susp, >0.98 bad;bad
+C3 steal;4 Voices, Modal + Bow, mix 1;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 voice mode change;Mono to 4 Voices, Modal + Bow, mix 1;HF click peak, dBFS;-38.29;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 voice mode change;Mono to 4 Voices, Modal + Bow, mix 1;click over the background, dB;-0.2311;-;info
+C3 voice mode change;Mono to 4 Voices, Modal + Bow, mix 1;level before, dBFS;-5.191;-;info
+C3 voice mode change;Mono to 4 Voices, Modal + Bow, mix 1;level after (0.3-0.5 s), dBFS;-5.154;-;info
+C3 voice mode change;Mono to 4 Voices, Modal + Bow, mix 1;peak;0.999;>0.85 susp, >0.98 bad;bad
+C3 voice mode change;Mono to 4 Voices, Modal + Bow, mix 1;level overshoot over before and after, dB;0.09419;>3 susp, >6 bad;ok
+C3 voice mode change;Mono to 4 Voices, Modal + Bow, mix 1;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-3.747;> -80 bad;bad
+C3 voice mode change;4 Voices to Mono, Modal + Bow, mix 1;HF click peak, dBFS;-24.03;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 voice mode change;4 Voices to Mono, Modal + Bow, mix 1;click over the background, dB;9.67;-;info
+C3 voice mode change;4 Voices to Mono, Modal + Bow, mix 1;level before, dBFS;-4.408;-;info
+C3 voice mode change;4 Voices to Mono, Modal + Bow, mix 1;level after (0.3-0.5 s), dBFS;-5.154;-;info
+C3 voice mode change;4 Voices to Mono, Modal + Bow, mix 1;peak;1;>0.85 susp, >0.98 bad;bad
+C3 voice mode change;4 Voices to Mono, Modal + Bow, mix 1;level overshoot over before and after, dB;0;>3 susp, >6 bad;ok
+C3 voice mode change;4 Voices to Mono, Modal + Bow, mix 1;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 voice mode change;8 Voices to 4 Voices, Modal + Bow, mix 1;HF click peak, dBFS;-35.71;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 voice mode change;8 Voices to 4 Voices, Modal + Bow, mix 1;click over the background, dB;-11.69;-;info
+C3 voice mode change;8 Voices to 4 Voices, Modal + Bow, mix 1;level before, dBFS;-5.685;-;info
+C3 voice mode change;8 Voices to 4 Voices, Modal + Bow, mix 1;level after (0.3-0.5 s), dBFS;-4.408;-;info
+C3 voice mode change;8 Voices to 4 Voices, Modal + Bow, mix 1;peak;1;>0.85 susp, >0.98 bad;bad
+C3 voice mode change;8 Voices to 4 Voices, Modal + Bow, mix 1;level overshoot over before and after, dB;1.149;>3 susp, >6 bad;ok
+C3 voice mode change;8 Voices to 4 Voices, Modal + Bow, mix 1;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 voice mode change;8 Voices to Mono, Modal + Bow, mix 1;HF click peak, dBFS;-18.64;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 voice mode change;8 Voices to Mono, Modal + Bow, mix 1;click over the background, dB;5.381;-;info
+C3 voice mode change;8 Voices to Mono, Modal + Bow, mix 1;level before, dBFS;-5.685;-;info
+C3 voice mode change;8 Voices to Mono, Modal + Bow, mix 1;level after (0.3-0.5 s), dBFS;-5.154;-;info
+C3 voice mode change;8 Voices to Mono, Modal + Bow, mix 1;peak;1;>0.85 susp, >0.98 bad;bad
+C3 voice mode change;8 Voices to Mono, Modal + Bow, mix 1;level overshoot over before and after, dB;0;>3 susp, >6 bad;ok
+C3 voice mode change;8 Voices to Mono, Modal + Bow, mix 1;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 voice mode change;4 Voices to 8 Voices, Modal + Bow, mix 1;HF click peak, dBFS;-42.65;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 voice mode change;4 Voices to 8 Voices, Modal + Bow, mix 1;click over the background, dB;-8.942;-;info
+C3 voice mode change;4 Voices to 8 Voices, Modal + Bow, mix 1;level before, dBFS;-4.408;-;info
+C3 voice mode change;4 Voices to 8 Voices, Modal + Bow, mix 1;level after (0.3-0.5 s), dBFS;-3.962;-;info
+C3 voice mode change;4 Voices to 8 Voices, Modal + Bow, mix 1;peak;1;>0.85 susp, >0.98 bad;bad
+C3 voice mode change;4 Voices to 8 Voices, Modal + Bow, mix 1;level overshoot over before and after, dB;0.4221;>3 susp, >6 bad;ok
+C3 voice mode change;4 Voices to 8 Voices, Modal + Bow, mix 1;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 note-on from silence;Waveguide + Bow, mix 1;HF click peak, dBFS;-0.4601;> -60 and +12 dB susp, > -40 and +20 dB bad;info
+C3 note-on from silence;Waveguide + Bow, mix 1;click over the background, dB;24.54;-;info
+C3 note-on from silence;Waveguide + Bow, mix 1;level before, dBFS;-240;-;info
+C3 note-on from silence;Waveguide + Bow, mix 1;level after (0.3-0.5 s), dBFS;-9.307;-;info
+C3 note-on from silence;Waveguide + Bow, mix 1;peak;0.9965;>0.85 susp, >0.98 bad;bad
+C3 note-on from silence;Waveguide + Bow, mix 1;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 retrigger same note;Mono, Waveguide + Bow, mix 1;HF click peak, dBFS;-23.18;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 retrigger same note;Mono, Waveguide + Bow, mix 1;click over the background, dB;1.685;-;info
+C3 retrigger same note;Mono, Waveguide + Bow, mix 1;level before, dBFS;-9.006;-;info
+C3 retrigger same note;Mono, Waveguide + Bow, mix 1;level after (0.3-0.5 s), dBFS;-7.374;-;info
+C3 retrigger same note;Mono, Waveguide + Bow, mix 1;peak;0.9965;>0.85 susp, >0.98 bad;bad
+C3 retrigger same note;Mono, Waveguide + Bow, mix 1;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 legato new note;Mono, Waveguide + Bow, mix 1;HF click peak, dBFS;-2.5;> -60 and +12 dB susp, > -40 and +20 dB bad;info
+C3 legato new note;Mono, Waveguide + Bow, mix 1;click over the background, dB;22.37;-;info
+C3 legato new note;Mono, Waveguide + Bow, mix 1;level before, dBFS;-9.006;-;info
+C3 legato new note;Mono, Waveguide + Bow, mix 1;level after (0.3-0.5 s), dBFS;-8.812;-;info
+C3 legato new note;Mono, Waveguide + Bow, mix 1;peak;0.9993;>0.85 susp, >0.98 bad;bad
+C3 legato new note;Mono, Waveguide + Bow, mix 1;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 off and on 30 ms later;Mono, Waveguide + Bow, mix 1;HF click peak, dBFS;-19.52;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 off and on 30 ms later;Mono, Waveguide + Bow, mix 1;click over the background, dB;5.593;-;info
+C3 off and on 30 ms later;Mono, Waveguide + Bow, mix 1;level before, dBFS;-9.511;-;info
+C3 off and on 30 ms later;Mono, Waveguide + Bow, mix 1;level after (0.3-0.5 s), dBFS;-9.287;-;info
+C3 off and on 30 ms later;Mono, Waveguide + Bow, mix 1;peak;0.9965;>0.85 susp, >0.98 bad;bad
+C3 off and on 30 ms later;Mono, Waveguide + Bow, mix 1;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 retrigger same note;4 Voices, Waveguide + Bow, mix 1;HF click peak, dBFS;-23.18;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 retrigger same note;4 Voices, Waveguide + Bow, mix 1;click over the background, dB;1.685;-;info
+C3 retrigger same note;4 Voices, Waveguide + Bow, mix 1;level before, dBFS;-9.006;-;info
+C3 retrigger same note;4 Voices, Waveguide + Bow, mix 1;level after (0.3-0.5 s), dBFS;-7.374;-;info
+C3 retrigger same note;4 Voices, Waveguide + Bow, mix 1;peak;0.992;>0.85 susp, >0.98 bad;bad
+C3 retrigger same note;4 Voices, Waveguide + Bow, mix 1;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 steal;4 Voices, Waveguide + Bow, mix 1;HF click peak, dBFS;-8.066;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 steal;4 Voices, Waveguide + Bow, mix 1;click over the background, dB;11.94;-;info
+C3 steal;4 Voices, Waveguide + Bow, mix 1;level before, dBFS;-7.753;-;info
+C3 steal;4 Voices, Waveguide + Bow, mix 1;level after (0.3-0.5 s), dBFS;-7.265;-;info
+C3 steal;4 Voices, Waveguide + Bow, mix 1;peak;1;>0.85 susp, >0.98 bad;bad
+C3 steal;4 Voices, Waveguide + Bow, mix 1;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 voice mode change;Mono to 4 Voices, Waveguide + Bow, mix 1;HF click peak, dBFS;-26.45;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 voice mode change;Mono to 4 Voices, Waveguide + Bow, mix 1;click over the background, dB;-1.579;-;info
+C3 voice mode change;Mono to 4 Voices, Waveguide + Bow, mix 1;level before, dBFS;-9.006;-;info
+C3 voice mode change;Mono to 4 Voices, Waveguide + Bow, mix 1;level after (0.3-0.5 s), dBFS;-9.831;-;info
+C3 voice mode change;Mono to 4 Voices, Waveguide + Bow, mix 1;peak;0.9965;>0.85 susp, >0.98 bad;bad
+C3 voice mode change;Mono to 4 Voices, Waveguide + Bow, mix 1;level overshoot over before and after, dB;0;>3 susp, >6 bad;ok
+C3 voice mode change;Mono to 4 Voices, Waveguide + Bow, mix 1;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-7.265;> -80 bad;bad
+C3 voice mode change;4 Voices to Mono, Waveguide + Bow, mix 1;HF click peak, dBFS;-20.48;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 voice mode change;4 Voices to Mono, Waveguide + Bow, mix 1;click over the background, dB;4.892;-;info
+C3 voice mode change;4 Voices to Mono, Waveguide + Bow, mix 1;level before, dBFS;-8.008;-;info
+C3 voice mode change;4 Voices to Mono, Waveguide + Bow, mix 1;level after (0.3-0.5 s), dBFS;-9.831;-;info
+C3 voice mode change;4 Voices to Mono, Waveguide + Bow, mix 1;peak;1;>0.85 susp, >0.98 bad;bad
+C3 voice mode change;4 Voices to Mono, Waveguide + Bow, mix 1;level overshoot over before and after, dB;0;>3 susp, >6 bad;ok
+C3 voice mode change;4 Voices to Mono, Waveguide + Bow, mix 1;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 voice mode change;8 Voices to 4 Voices, Waveguide + Bow, mix 1;HF click peak, dBFS;-23.6;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 voice mode change;8 Voices to 4 Voices, Waveguide + Bow, mix 1;click over the background, dB;-2.538;-;info
+C3 voice mode change;8 Voices to 4 Voices, Waveguide + Bow, mix 1;level before, dBFS;-7.495;-;info
+C3 voice mode change;8 Voices to 4 Voices, Waveguide + Bow, mix 1;level after (0.3-0.5 s), dBFS;-7.946;-;info
+C3 voice mode change;8 Voices to 4 Voices, Waveguide + Bow, mix 1;peak;1;>0.85 susp, >0.98 bad;bad
+C3 voice mode change;8 Voices to 4 Voices, Waveguide + Bow, mix 1;level overshoot over before and after, dB;0;>3 susp, >6 bad;ok
+C3 voice mode change;8 Voices to 4 Voices, Waveguide + Bow, mix 1;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 voice mode change;8 Voices to Mono, Waveguide + Bow, mix 1;HF click peak, dBFS;-16.71;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 voice mode change;8 Voices to Mono, Waveguide + Bow, mix 1;click over the background, dB;4.344;-;info
+C3 voice mode change;8 Voices to Mono, Waveguide + Bow, mix 1;level before, dBFS;-7.495;-;info
+C3 voice mode change;8 Voices to Mono, Waveguide + Bow, mix 1;level after (0.3-0.5 s), dBFS;-9.831;-;info
+C3 voice mode change;8 Voices to Mono, Waveguide + Bow, mix 1;peak;1;>0.85 susp, >0.98 bad;bad
+C3 voice mode change;8 Voices to Mono, Waveguide + Bow, mix 1;level overshoot over before and after, dB;0;>3 susp, >6 bad;ok
+C3 voice mode change;8 Voices to Mono, Waveguide + Bow, mix 1;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 voice mode change;4 Voices to 8 Voices, Waveguide + Bow, mix 1;HF click peak, dBFS;-25.68;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 voice mode change;4 Voices to 8 Voices, Waveguide + Bow, mix 1;click over the background, dB;-0.3096;-;info
+C3 voice mode change;4 Voices to 8 Voices, Waveguide + Bow, mix 1;level before, dBFS;-8.008;-;info
+C3 voice mode change;4 Voices to 8 Voices, Waveguide + Bow, mix 1;level after (0.3-0.5 s), dBFS;-8.396;-;info
+C3 voice mode change;4 Voices to 8 Voices, Waveguide + Bow, mix 1;peak;1;>0.85 susp, >0.98 bad;bad
+C3 voice mode change;4 Voices to 8 Voices, Waveguide + Bow, mix 1;level overshoot over before and after, dB;0;>3 susp, >6 bad;ok
+C3 voice mode change;4 Voices to 8 Voices, Waveguide + Bow, mix 1;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 exciter change;Residual to Impact, Modal, mix 1;HF click peak, dBFS;-53.73;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 exciter change;Residual to Impact, Modal, mix 1;click over the background, dB;-2.819;-;info
+C3 exciter change;Residual to Impact, Modal, mix 1;level before, dBFS;-10.61;-;info
+C3 exciter change;Residual to Impact, Modal, mix 1;level after (0.3-0.5 s), dBFS;-10.84;-;info
+C3 exciter change;Residual to Impact, Modal, mix 1;peak;0.6194;>0.85 susp, >0.98 bad;ok
+C3 exciter change;Residual to Impact, Modal, mix 1;level overshoot over before and after, dB;0;>3 susp, >6 bad;ok
+C3 exciter change;Residual to Impact, Modal, mix 1;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 exciter change;Residual to Bow, Modal, mix 1;HF click peak, dBFS;-53.73;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 exciter change;Residual to Bow, Modal, mix 1;click over the background, dB;-2.819;-;info
+C3 exciter change;Residual to Bow, Modal, mix 1;level before, dBFS;-10.61;-;info
+C3 exciter change;Residual to Bow, Modal, mix 1;level after (0.3-0.5 s), dBFS;-10.76;-;info
+C3 exciter change;Residual to Bow, Modal, mix 1;peak;0.6194;>0.85 susp, >0.98 bad;ok
+C3 exciter change;Residual to Bow, Modal, mix 1;level overshoot over before and after, dB;0;>3 susp, >6 bad;ok
+C3 exciter change;Residual to Bow, Modal, mix 1;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 exciter change;Impact to Residual, Modal, mix 1;HF click peak, dBFS;-40.58;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 exciter change;Impact to Residual, Modal, mix 1;click over the background, dB;-0.09524;-;info
+C3 exciter change;Impact to Residual, Modal, mix 1;level before, dBFS;-4.999;-;info
+C3 exciter change;Impact to Residual, Modal, mix 1;level after (0.3-0.5 s), dBFS;-7.323;-;info
+C3 exciter change;Impact to Residual, Modal, mix 1;peak;0.9933;>0.85 susp, >0.98 bad;bad
+C3 exciter change;Impact to Residual, Modal, mix 1;level overshoot over before and after, dB;0;>3 susp, >6 bad;ok
+C3 exciter change;Impact to Residual, Modal, mix 1;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 exciter change;Impact to Bow, Modal, mix 1;HF click peak, dBFS;-18.42;> -60 and +12 dB susp, > -40 and +20 dB bad;suspicious
+C3 exciter change;Impact to Bow, Modal, mix 1;click over the background, dB;17.3;-;info
+C3 exciter change;Impact to Bow, Modal, mix 1;level before, dBFS;-4.999;-;info
+C3 exciter change;Impact to Bow, Modal, mix 1;level after (0.3-0.5 s), dBFS;-4.512;-;info
+C3 exciter change;Impact to Bow, Modal, mix 1;peak;1;>0.85 susp, >0.98 bad;bad
+C3 exciter change;Impact to Bow, Modal, mix 1;level overshoot over before and after, dB;1.911;>3 susp, >6 bad;ok
+C3 exciter change;Impact to Bow, Modal, mix 1;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 exciter change;Bow to Residual, Modal, mix 1;HF click peak, dBFS;-20.97;> -60 and +12 dB susp, > -40 and +20 dB bad;suspicious
+C3 exciter change;Bow to Residual, Modal, mix 1;click over the background, dB;17.09;-;info
+C3 exciter change;Bow to Residual, Modal, mix 1;level before, dBFS;-5.191;-;info
+C3 exciter change;Bow to Residual, Modal, mix 1;level after (0.3-0.5 s), dBFS;-11.28;-;info
+C3 exciter change;Bow to Residual, Modal, mix 1;peak;0.999;>0.85 susp, >0.98 bad;bad
+C3 exciter change;Bow to Residual, Modal, mix 1;level overshoot over before and after, dB;0;>3 susp, >6 bad;ok
+C3 exciter change;Bow to Residual, Modal, mix 1;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 exciter change;Bow to Impact, Modal, mix 1;HF click peak, dBFS;-20.98;> -60 and +12 dB susp, > -40 and +20 dB bad;suspicious
+C3 exciter change;Bow to Impact, Modal, mix 1;click over the background, dB;17.09;-;info
+C3 exciter change;Bow to Impact, Modal, mix 1;level before, dBFS;-5.191;-;info
+C3 exciter change;Bow to Impact, Modal, mix 1;level after (0.3-0.5 s), dBFS;-10.91;-;info
+C3 exciter change;Bow to Impact, Modal, mix 1;peak;0.999;>0.85 susp, >0.98 bad;bad
+C3 exciter change;Bow to Impact, Modal, mix 1;level overshoot over before and after, dB;0;>3 susp, >6 bad;ok
+C3 exciter change;Bow to Impact, Modal, mix 1;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 exciter change;Residual to Impact, Waveguide, mix 1;HF click peak, dBFS;-48.51;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 exciter change;Residual to Impact, Waveguide, mix 1;click over the background, dB;-3.263;-;info
+C3 exciter change;Residual to Impact, Waveguide, mix 1;level before, dBFS;-10.89;-;info
+C3 exciter change;Residual to Impact, Waveguide, mix 1;level after (0.3-0.5 s), dBFS;-10.97;-;info
+C3 exciter change;Residual to Impact, Waveguide, mix 1;peak;0.9965;>0.85 susp, >0.98 bad;bad
+C3 exciter change;Residual to Impact, Waveguide, mix 1;level overshoot over before and after, dB;0.003483;>3 susp, >6 bad;ok
+C3 exciter change;Residual to Impact, Waveguide, mix 1;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 exciter change;Residual to Bow, Waveguide, mix 1;HF click peak, dBFS;-48.51;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 exciter change;Residual to Bow, Waveguide, mix 1;click over the background, dB;-3.263;-;info
+C3 exciter change;Residual to Bow, Waveguide, mix 1;level before, dBFS;-10.89;-;info
+C3 exciter change;Residual to Bow, Waveguide, mix 1;level after (0.3-0.5 s), dBFS;-10.97;-;info
+C3 exciter change;Residual to Bow, Waveguide, mix 1;peak;0.9965;>0.85 susp, >0.98 bad;bad
+C3 exciter change;Residual to Bow, Waveguide, mix 1;level overshoot over before and after, dB;0.003483;>3 susp, >6 bad;ok
+C3 exciter change;Residual to Bow, Waveguide, mix 1;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 exciter change;Impact to Residual, Waveguide, mix 1;HF click peak, dBFS;-47.08;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 exciter change;Impact to Residual, Waveguide, mix 1;click over the background, dB;-1.124;-;info
+C3 exciter change;Impact to Residual, Waveguide, mix 1;level before, dBFS;-10.89;-;info
+C3 exciter change;Impact to Residual, Waveguide, mix 1;level after (0.3-0.5 s), dBFS;-10.97;-;info
+C3 exciter change;Impact to Residual, Waveguide, mix 1;peak;0.9963;>0.85 susp, >0.98 bad;bad
+C3 exciter change;Impact to Residual, Waveguide, mix 1;level overshoot over before and after, dB;0.003042;>3 susp, >6 bad;ok
+C3 exciter change;Impact to Residual, Waveguide, mix 1;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 exciter change;Impact to Bow, Waveguide, mix 1;HF click peak, dBFS;-89.91;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 exciter change;Impact to Bow, Waveguide, mix 1;click over the background, dB;-0.02624;-;info
+C3 exciter change;Impact to Bow, Waveguide, mix 1;level before, dBFS;-10.89;-;info
+C3 exciter change;Impact to Bow, Waveguide, mix 1;level after (0.3-0.5 s), dBFS;-10.97;-;info
+C3 exciter change;Impact to Bow, Waveguide, mix 1;peak;0.9963;>0.85 susp, >0.98 bad;bad
+C3 exciter change;Impact to Bow, Waveguide, mix 1;level overshoot over before and after, dB;2.785e-06;>3 susp, >6 bad;ok
+C3 exciter change;Impact to Bow, Waveguide, mix 1;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 exciter change;Bow to Residual, Waveguide, mix 1;HF click peak, dBFS;-28.12;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 exciter change;Bow to Residual, Waveguide, mix 1;click over the background, dB;-3.255;-;info
+C3 exciter change;Bow to Residual, Waveguide, mix 1;level before, dBFS;-9.006;-;info
+C3 exciter change;Bow to Residual, Waveguide, mix 1;level after (0.3-0.5 s), dBFS;-10.96;-;info
+C3 exciter change;Bow to Residual, Waveguide, mix 1;peak;0.9965;>0.85 susp, >0.98 bad;bad
+C3 exciter change;Bow to Residual, Waveguide, mix 1;level overshoot over before and after, dB;0;>3 susp, >6 bad;ok
+C3 exciter change;Bow to Residual, Waveguide, mix 1;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 exciter change;Bow to Impact, Waveguide, mix 1;HF click peak, dBFS;-28.12;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 exciter change;Bow to Impact, Waveguide, mix 1;click over the background, dB;-3.255;-;info
+C3 exciter change;Bow to Impact, Waveguide, mix 1;level before, dBFS;-9.006;-;info
+C3 exciter change;Bow to Impact, Waveguide, mix 1;level after (0.3-0.5 s), dBFS;-10.96;-;info
+C3 exciter change;Bow to Impact, Waveguide, mix 1;peak;0.9965;>0.85 susp, >0.98 bad;bad
+C3 exciter change;Bow to Impact, Waveguide, mix 1;level overshoot over before and after, dB;0;>3 susp, >6 bad;ok
+C3 exciter change;Bow to Impact, Waveguide, mix 1;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 resonator change;Modal to Waveguide, Residual, mix 1;HF click peak, dBFS;-53.35;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 resonator change;Modal to Waveguide, Residual, mix 1;click over the background, dB;-2.431;-;info
+C3 resonator change;Modal to Waveguide, Residual, mix 1;level before, dBFS;-10.61;-;info
+C3 resonator change;Modal to Waveguide, Residual, mix 1;level after (0.3-0.5 s), dBFS;-10.97;-;info
+C3 resonator change;Modal to Waveguide, Residual, mix 1;peak;0.6194;>0.85 susp, >0.98 bad;ok
+C3 resonator change;Modal to Waveguide, Residual, mix 1;level overshoot over before and after, dB;0;>3 susp, >6 bad;ok
+C3 resonator change;Modal to Waveguide, Residual, mix 1;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 resonator change;Modal to Waveguide, Impact, mix 1;HF click peak, dBFS;-41.3;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 resonator change;Modal to Waveguide, Impact, mix 1;click over the background, dB;-0.8113;-;info
+C3 resonator change;Modal to Waveguide, Impact, mix 1;level before, dBFS;-4.999;-;info
+C3 resonator change;Modal to Waveguide, Impact, mix 1;level after (0.3-0.5 s), dBFS;-10.97;-;info
+C3 resonator change;Modal to Waveguide, Impact, mix 1;peak;0.9933;>0.85 susp, >0.98 bad;bad
+C3 resonator change;Modal to Waveguide, Impact, mix 1;level overshoot over before and after, dB;0;>3 susp, >6 bad;ok
+C3 resonator change;Modal to Waveguide, Impact, mix 1;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 resonator change;Modal to Waveguide, Bow, mix 1;HF click peak, dBFS;-39.54;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 resonator change;Modal to Waveguide, Bow, mix 1;click over the background, dB;-1.479;-;info
+C3 resonator change;Modal to Waveguide, Bow, mix 1;level before, dBFS;-5.191;-;info
+C3 resonator change;Modal to Waveguide, Bow, mix 1;level after (0.3-0.5 s), dBFS;-10.97;-;info
+C3 resonator change;Modal to Waveguide, Bow, mix 1;peak;0.999;>0.85 susp, >0.98 bad;bad
+C3 resonator change;Modal to Waveguide, Bow, mix 1;level overshoot over before and after, dB;0;>3 susp, >6 bad;ok
+C3 resonator change;Modal to Waveguide, Bow, mix 1;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 resonator change;Waveguide to Modal, Residual, mix 1;HF click peak, dBFS;-47.45;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 resonator change;Waveguide to Modal, Residual, mix 1;click over the background, dB;-2.2;-;info
+C3 resonator change;Waveguide to Modal, Residual, mix 1;level before, dBFS;-10.89;-;info
+C3 resonator change;Waveguide to Modal, Residual, mix 1;level after (0.3-0.5 s), dBFS;-11.41;-;info
+C3 resonator change;Waveguide to Modal, Residual, mix 1;peak;0.9965;>0.85 susp, >0.98 bad;bad
+C3 resonator change;Waveguide to Modal, Residual, mix 1;level overshoot over before and after, dB;0.1192;>3 susp, >6 bad;ok
+C3 resonator change;Waveguide to Modal, Residual, mix 1;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 resonator change;Waveguide to Modal, Impact, mix 1;HF click peak, dBFS;-89.91;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 resonator change;Waveguide to Modal, Impact, mix 1;click over the background, dB;-0.02495;-;info
+C3 resonator change;Waveguide to Modal, Impact, mix 1;level before, dBFS;-10.89;-;info
+C3 resonator change;Waveguide to Modal, Impact, mix 1;level after (0.3-0.5 s), dBFS;-10.97;-;info
+C3 resonator change;Waveguide to Modal, Impact, mix 1;peak;0.9963;>0.85 susp, >0.98 bad;bad
+C3 resonator change;Waveguide to Modal, Impact, mix 1;level overshoot over before and after, dB;3.065e-06;>3 susp, >6 bad;ok
+C3 resonator change;Waveguide to Modal, Impact, mix 1;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 resonator change;Waveguide to Modal, Bow, mix 1;HF click peak, dBFS;-26.74;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 resonator change;Waveguide to Modal, Bow, mix 1;click over the background, dB;-1.871;-;info
+C3 resonator change;Waveguide to Modal, Bow, mix 1;level before, dBFS;-9.006;-;info
+C3 resonator change;Waveguide to Modal, Bow, mix 1;level after (0.3-0.5 s), dBFS;-7.259;-;info
+C3 resonator change;Waveguide to Modal, Bow, mix 1;peak;1;>0.85 susp, >0.98 bad;bad
+C3 resonator change;Waveguide to Modal, Bow, mix 1;level overshoot over before and after, dB;4.209;>3 susp, >6 bad;suspicious
+C3 resonator change;Waveguide to Modal, Bow, mix 1;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 Physical Model Mix step;0 to 1, Modal, Residual;HF click peak, dBFS;-45.91;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 Physical Model Mix step;0 to 1, Modal, Residual;click over the background, dB;4.519;-;info
+C3 Physical Model Mix step;0 to 1, Modal, Residual;level before, dBFS;-10.89;-;info
+C3 Physical Model Mix step;0 to 1, Modal, Residual;level after (0.3-0.5 s), dBFS;-11.29;-;info
+C3 Physical Model Mix step;0 to 1, Modal, Residual;peak;0.5956;>0.85 susp, >0.98 bad;ok
+C3 Physical Model Mix step;0 to 1, Modal, Residual;level overshoot over before and after, dB;0.3451;>3 susp, >6 bad;ok
+C3 Physical Model Mix step;0 to 1, Modal, Residual;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 Physical Model Mix step;1 to 0, Modal, Residual;HF click peak, dBFS;-47.47;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 Physical Model Mix step;1 to 0, Modal, Residual;click over the background, dB;3.448;-;info
+C3 Physical Model Mix step;1 to 0, Modal, Residual;level before, dBFS;-10.61;-;info
+C3 Physical Model Mix step;1 to 0, Modal, Residual;level after (0.3-0.5 s), dBFS;-10.97;-;info
+C3 Physical Model Mix step;1 to 0, Modal, Residual;peak;0.6194;>0.85 susp, >0.98 bad;ok
+C3 Physical Model Mix step;1 to 0, Modal, Residual;level overshoot over before and after, dB;0;>3 susp, >6 bad;ok
+C3 Physical Model Mix step;1 to 0, Modal, Residual;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 input source change;Sample to Sidechain;HF click peak, dBFS;-51.72;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 input source change;Sample to Sidechain;click over the background, dB;2.52;-;info
+C3 input source change;Sample to Sidechain;level before, dBFS;-10.84;-;info
+C3 input source change;Sample to Sidechain;level after (0.3-0.5 s), dBFS;-10.98;-;info
+C3 input source change;Sample to Sidechain;peak;0.7521;>0.85 susp, >0.98 bad;ok
+C3 input source change;Sample to Sidechain;level overshoot over before and after, dB;0;>3 susp, >6 bad;ok
+C3 input source change;Sample to Sidechain;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 input source change;Sidechain to Sample;HF click peak, dBFS;-45.2;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 input source change;Sidechain to Sample;click over the background, dB;4.423;-;info
+C3 input source change;Sidechain to Sample;level before, dBFS;-10.94;-;info
+C3 input source change;Sidechain to Sample;level after (0.3-0.5 s), dBFS;-10.94;-;info
+C3 input source change;Sidechain to Sample;peak;0.9971;>0.85 susp, >0.98 bad;bad
+C3 input source change;Sidechain to Sample;level overshoot over before and after, dB;2.33;>3 susp, >6 bad;ok
+C3 input source change;Sidechain to Sample;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 freeze on;sample, moving timbre;HF click peak, dBFS;-87.73;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 freeze on;sample, moving timbre;click over the background, dB;0.006397;-;info
+C3 freeze on;sample, moving timbre;level before, dBFS;-10.84;-;info
+C3 freeze on;sample, moving timbre;level after (0.3-0.5 s), dBFS;-10.94;-;info
+C3 freeze on;sample, moving timbre;peak;0.6562;>0.85 susp, >0.98 bad;ok
+C3 freeze on;sample, moving timbre;level overshoot over before and after, dB;0;>3 susp, >6 bad;ok
+C3 freeze on;sample, moving timbre;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 freeze off;sample, moving timbre, frozen 1 s;HF click peak, dBFS;-87.79;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 freeze off;sample, moving timbre, frozen 1 s;click over the background, dB;-0.2046;-;info
+C3 freeze off;sample, moving timbre, frozen 1 s;level before, dBFS;-10.88;-;info
+C3 freeze off;sample, moving timbre, frozen 1 s;level after (0.3-0.5 s), dBFS;-10.87;-;info
+C3 freeze off;sample, moving timbre, frozen 1 s;peak;0.6566;>0.85 susp, >0.98 bad;ok
+C3 freeze off;sample, moving timbre, frozen 1 s;level overshoot over before and after, dB;0.05502;>3 susp, >6 bad;ok
+C3 freeze off;sample, moving timbre, frozen 1 s;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 freeze on;sidechain;HF click peak, dBFS;-86.36;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 freeze on;sidechain;click over the background, dB;-36.74;-;info
+C3 freeze on;sidechain;level before, dBFS;-10.94;-;info
+C3 freeze on;sidechain;level after (0.3-0.5 s), dBFS;-11.07;-;info
+C3 freeze on;sidechain;peak;0.9668;>0.85 susp, >0.98 bad;suspicious
+C3 freeze on;sidechain;level overshoot over before and after, dB;0.3778;>3 susp, >6 bad;ok
+C3 freeze on;sidechain;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 recall;slot captured at 0.1 s, moving timbre;HF click peak, dBFS;-87.73;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 recall;slot captured at 0.1 s, moving timbre;click over the background, dB;-0.1507;-;info
+C3 recall;slot captured at 0.1 s, moving timbre;level before, dBFS;-10.84;-;info
+C3 recall;slot captured at 0.1 s, moving timbre;level after (0.3-0.5 s), dBFS;-10.87;-;info
+C3 recall;slot captured at 0.1 s, moving timbre;peak;0.6568;>0.85 susp, >0.98 bad;ok
+C3 recall;slot captured at 0.1 s, moving timbre;level overshoot over before and after, dB;0.008367;>3 susp, >6 bad;ok
+C3 recall;slot captured at 0.1 s, moving timbre;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 recall;captured slot 1, moving timbre;HF click peak, dBFS;-29.37;> -60 and +12 dB susp, > -40 and +20 dB bad;bad
+C3 recall;captured slot 1, moving timbre;click over the background, dB;58.36;-;info
+C3 recall;captured slot 1, moving timbre;level before, dBFS;-10.84;-;info
+C3 recall;captured slot 1, moving timbre;level after (0.3-0.5 s), dBFS;-10.97;-;info
+C3 recall;captured slot 1, moving timbre;peak;0.9982;>0.85 susp, >0.98 bad;bad
+C3 recall;captured slot 1, moving timbre;level overshoot over before and after, dB;5.313;>3 susp, >6 bad;suspicious
+C3 recall;captured slot 1, moving timbre;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 blend on;slot 1 weight 1;HF click peak, dBFS;-29.37;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 blend on;slot 1 weight 1;click over the background, dB;10.94;-;info
+C3 blend on;slot 1 weight 1;level before, dBFS;-10.84;-;info
+C3 blend on;slot 1 weight 1;level after (0.3-0.5 s), dBFS;-6.722;-;info
+C3 blend on;slot 1 weight 1;peak;0.9982;>0.85 susp, >0.98 bad;bad
+C3 blend on;slot 1 weight 1;level overshoot over before and after, dB;2.353;>3 susp, >6 bad;ok
+C3 blend on;slot 1 weight 1;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 second recall;captured slot 1, moving timbre;HF click peak, dBFS;-89.55;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 second recall;captured slot 1, moving timbre;click over the background, dB;-0.0232;-;info
+C3 second recall;captured slot 1, moving timbre;level before, dBFS;-10.88;-;info
+C3 second recall;captured slot 1, moving timbre;level after (0.3-0.5 s), dBFS;-10.97;-;info
+C3 second recall;captured slot 1, moving timbre;peak;0.9994;>0.85 susp, >0.98 bad;bad
+C3 second recall;captured slot 1, moving timbre;level overshoot over before and after, dB;3.817e-06;>3 susp, >6 bad;ok
+C3 second recall;captured slot 1, moving timbre;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 blend on;after a recall;HF click peak, dBFS;-89.55;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 blend on;after a recall;click over the background, dB;-0.0232;-;info
+C3 blend on;after a recall;level before, dBFS;-10.88;-;info
+C3 blend on;after a recall;level after (0.3-0.5 s), dBFS;-10.97;-;info
+C3 blend on;after a recall;peak;0.9994;>0.85 susp, >0.98 bad;bad
+C3 blend on;after a recall;level overshoot over before and after, dB;3.817e-06;>3 susp, >6 bad;ok
+C3 blend on;after a recall;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 partial count change;48 to 96;HF click peak, dBFS;-72.6;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 partial count change;48 to 96;click over the background, dB;-10.45;-;info
+C3 partial count change;48 to 96;level before, dBFS;-10.74;-;info
+C3 partial count change;48 to 96;level after (0.3-0.5 s), dBFS;-10.97;-;info
+C3 partial count change;48 to 96;peak;0.5746;>0.85 susp, >0.98 bad;ok
+C3 partial count change;48 to 96;level overshoot over before and after, dB;0.003444;>3 susp, >6 bad;ok
+C3 partial count change;48 to 96;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 partial count change;96 to 48;HF click peak, dBFS;-57.94;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 partial count change;96 to 48;click over the background, dB;3.417;-;info
+C3 partial count change;96 to 48;level before, dBFS;-10.74;-;info
+C3 partial count change;96 to 48;level after (0.3-0.5 s), dBFS;-10.97;-;info
+C3 partial count change;96 to 48;peak;0.5734;>0.85 susp, >0.98 bad;ok
+C3 partial count change;96 to 48;level overshoot over before and after, dB;0;>3 susp, >6 bad;ok
+C3 partial count change;96 to 48;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 harmonic filter change;All-Pass to type 1;HF click peak, dBFS;-83.76;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 harmonic filter change;All-Pass to type 1;click over the background, dB;6.119;-;info
+C3 harmonic filter change;All-Pass to type 1;level before, dBFS;-10.89;-;info
+C3 harmonic filter change;All-Pass to type 1;level after (0.3-0.5 s), dBFS;-10.99;-;info
+C3 harmonic filter change;All-Pass to type 1;peak;0.5676;>0.85 susp, >0.98 bad;ok
+C3 harmonic filter change;All-Pass to type 1;level overshoot over before and after, dB;0;>3 susp, >6 bad;ok
+C3 harmonic filter change;All-Pass to type 1;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 harmonic filter change;All-Pass to type 2;HF click peak, dBFS;-65.85;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 harmonic filter change;All-Pass to type 2;click over the background, dB;22.3;-;info
+C3 harmonic filter change;All-Pass to type 2;level before, dBFS;-10.89;-;info
+C3 harmonic filter change;All-Pass to type 2;level after (0.3-0.5 s), dBFS;-10.92;-;info
+C3 harmonic filter change;All-Pass to type 2;peak;0.5676;>0.85 susp, >0.98 bad;ok
+C3 harmonic filter change;All-Pass to type 2;level overshoot over before and after, dB;0;>3 susp, >6 bad;ok
+C3 harmonic filter change;All-Pass to type 2;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 harmonic filter change;All-Pass to type 3;HF click peak, dBFS;-89.91;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 harmonic filter change;All-Pass to type 3;click over the background, dB;-0.02882;-;info
+C3 harmonic filter change;All-Pass to type 3;level before, dBFS;-10.89;-;info
+C3 harmonic filter change;All-Pass to type 3;level after (0.3-0.5 s), dBFS;-10.97;-;info
+C3 harmonic filter change;All-Pass to type 3;peak;0.5676;>0.85 susp, >0.98 bad;ok
+C3 harmonic filter change;All-Pass to type 3;level overshoot over before and after, dB;0;>3 susp, >6 bad;ok
+C3 harmonic filter change;All-Pass to type 3;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 harmonic filter change;All-Pass to type 4;HF click peak, dBFS;-68.06;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 harmonic filter change;All-Pass to type 4;click over the background, dB;-41.36;-;info
+C3 harmonic filter change;All-Pass to type 4;level before, dBFS;-10.89;-;info
+C3 harmonic filter change;All-Pass to type 4;level after (0.3-0.5 s), dBFS;-11.71;-;info
+C3 harmonic filter change;All-Pass to type 4;peak;0.9993;>0.85 susp, >0.98 bad;bad
+C3 harmonic filter change;All-Pass to type 4;level overshoot over before and after, dB;0.8916;>3 susp, >6 bad;ok
+C3 harmonic filter change;All-Pass to type 4;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 bypass;off to on;HF click peak, dBFS;-89.91;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 bypass;off to on;click over the background, dB;-0.02882;-;info
+C3 bypass;off to on;level before, dBFS;-10.89;-;info
+C3 bypass;off to on;level after (0.3-0.5 s), dBFS;-10.97;-;info
+C3 bypass;off to on;peak;0.5676;>0.85 susp, >0.98 bad;ok
+C3 bypass;off to on;level overshoot over before and after, dB;3.537e-06;>3 susp, >6 bad;ok
+C3 bypass;off to on;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 level step;Harmonic Level 1 to 0;HF click peak, dBFS;-55.4;> -60 and +12 dB susp, > -40 and +20 dB bad;suspicious
+C3 level step;Harmonic Level 1 to 0;click over the background, dB;34.48;-;info
+C3 level step;Harmonic Level 1 to 0;level before, dBFS;-10.89;-;info
+C3 level step;Harmonic Level 1 to 0;level after (0.3-0.5 s), dBFS;-240;-;info
+C3 level step;Harmonic Level 1 to 0;peak;0.5676;>0.85 susp, >0.98 bad;ok
+C3 level step;Harmonic Level 1 to 0;level overshoot over before and after, dB;0;>3 susp, >6 bad;ok
+C3 level step;Harmonic Level 1 to 0;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 Warmth step;0 to 1;HF click peak, dBFS;-74.22;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 Warmth step;0 to 1;click over the background, dB;12.04;-;info
+C3 Warmth step;0 to 1;level before, dBFS;-10.89;-;info
+C3 Warmth step;0 to 1;level after (0.3-0.5 s), dBFS;-10.97;-;info
+C3 Warmth step;0 to 1;peak;0.8115;>0.85 susp, >0.98 bad;ok
+C3 Warmth step;0 to 1;level overshoot over before and after, dB;0.6557;>3 susp, >6 bad;ok
+C3 Warmth step;0 to 1;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 Stereo Spread step;0 to 1;HF click peak, dBFS;-89.99;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 Stereo Spread step;0 to 1;click over the background, dB;-0.1091;-;info
+C3 Stereo Spread step;0 to 1;level before, dBFS;-10.89;-;info
+C3 Stereo Spread step;0 to 1;level after (0.3-0.5 s), dBFS;-10.48;-;info
+C3 Stereo Spread step;0 to 1;peak;0.5676;>0.85 susp, >0.98 bad;ok
+C3 Stereo Spread step;0 to 1;level overshoot over before and after, dB;0.1946;>3 susp, >6 bad;ok
+C3 Stereo Spread step;0 to 1;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 Body Mix step;0 to 1, mix 1, Modal;HF click peak, dBFS;-53.16;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 Body Mix step;0 to 1, mix 1, Modal;click over the background, dB;-2.245;-;info
+C3 Body Mix step;0 to 1, mix 1, Modal;level before, dBFS;-10.61;-;info
+C3 Body Mix step;0 to 1, mix 1, Modal;level after (0.3-0.5 s), dBFS;-10.96;-;info
+C3 Body Mix step;0 to 1, mix 1, Modal;peak;0.6194;>0.85 susp, >0.98 bad;ok
+C3 Body Mix step;0 to 1, mix 1, Modal;level overshoot over before and after, dB;0;>3 susp, >6 bad;ok
+C3 Body Mix step;0 to 1, mix 1, Modal;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 ADSR Amount step;0 to 1, sustain 0.3;HF click peak, dBFS;-64.89;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 ADSR Amount step;0 to 1, sustain 0.3;click over the background, dB;24.99;-;info
+C3 ADSR Amount step;0 to 1, sustain 0.3;level before, dBFS;-10.89;-;info
+C3 ADSR Amount step;0 to 1, sustain 0.3;level after (0.3-0.5 s), dBFS;-240;-;info
+C3 ADSR Amount step;0 to 1, sustain 0.3;peak;0.5676;>0.85 susp, >0.98 bad;ok
+C3 ADSR Amount step;0 to 1, sustain 0.3;level overshoot over before and after, dB;0;>3 susp, >6 bad;ok
+C3 ADSR Amount step;0 to 1, sustain 0.3;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 modulator enable;Amplitude, depth 1;HF click peak, dBFS;-77.3;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 modulator enable;Amplitude, depth 1;click over the background, dB;-46.38;-;info
+C3 modulator enable;Amplitude, depth 1;level before, dBFS;-10.89;-;info
+C3 modulator enable;Amplitude, depth 1;level after (0.3-0.5 s), dBFS;-10.41;-;info
+C3 modulator enable;Amplitude, depth 1;peak;0.9991;>0.85 susp, >0.98 bad;bad
+C3 modulator enable;Amplitude, depth 1;level overshoot over before and after, dB;3.753;>3 susp, >6 bad;suspicious
+C3 modulator enable;Amplitude, depth 1;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 modulator enable;Frequency, depth 1;HF click peak, dBFS;-88.86;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 modulator enable;Frequency, depth 1;click over the background, dB;-0.8579;-;info
+C3 modulator enable;Frequency, depth 1;level before, dBFS;-10.89;-;info
+C3 modulator enable;Frequency, depth 1;level after (0.3-0.5 s), dBFS;-10.96;-;info
+C3 modulator enable;Frequency, depth 1;peak;0.6307;>0.85 susp, >0.98 bad;ok
+C3 modulator enable;Frequency, depth 1;level overshoot over before and after, dB;0.09745;>3 susp, >6 bad;ok
+C3 modulator enable;Frequency, depth 1;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok
+C3 modulator enable;Pan, depth 1;HF click peak, dBFS;-90.16;> -60 and +12 dB susp, > -40 and +20 dB bad;ok
+C3 modulator enable;Pan, depth 1;click over the background, dB;-2.567;-;info
+C3 modulator enable;Pan, depth 1;level before, dBFS;-10.89;-;info
+C3 modulator enable;Pan, depth 1;level after (0.3-0.5 s), dBFS;-10.57;-;info
+C3 modulator enable;Pan, depth 1;peak;0.7406;>0.85 susp, >0.98 bad;ok
+C3 modulator enable;Pan, depth 1;level overshoot over before and after, dB;2.241;>3 susp, >6 bad;ok
+C3 modulator enable;Pan, depth 1;level 3.5 s (voice mode: 9.5 s) after every note-off, dBFS;-240;> -80 bad;ok

@@ -1,0 +1,131 @@
+{
+  "findings": [
+    {
+      "title": "Chord samples get a wrong root pitch: the polyphony guard misses most chords and the reference F0 is often an overtone",
+      "severity": "high",
+      "file": "plugins/innexus/src/dsp/sample_analyzer.cpp",
+      "line": "445-533",
+      "problem": "The guard only tests the spread of YIN's F0 and the noisiness. YIN on a chord gives a very stable common subharmonic, so the guard stays silent and the harmonic sieve runs on that subharmonic. When the guard does fire, referenceF0 is estimates[0] of MultiPitchDetector, which ranks unwhitened tracked partials with a 0.8^(h-1) weight and no F0 normalisation, so it often returns an overtone. Klapuri 2006 whitens the spectrum (Sect. 2.1, Eq. 2), weights with g = (fs/tau + alpha) / (m fs/tau + beta) (Eq. 7), cancels each partial in proportion to g (Sect. 2.4) and takes the number of sounds from Eq. 8. plugins/innexus/docs/polyphonic-f0-design-notes-2026-07.md sect. 3.2 and 4.1 already measured both failures on a real guitar chord and says never to source referenceF0 from this detector; the code still does.",
+      "consequence": "Playback transposes by target pitch / frame.f0, so a chord sample plays 1 octave to 2.6 octaves too high, or up to 2.6 octaves too low, and two chords of the same root land on different keys.",
+      "evidence": "Line 533: 'referenceF0 = multiF0.estimates[0].frequency;' and line 499: 'needsReanalysis = f0Unstable || tooNoisy;'. Measured with the real SampleAnalyzer on 8 synthetic chords x 3 timbres (1/h, 0.6^(h-1), formants), 44.1 kHz, 2 s: the sieve stayed on for 13 of 24. Analysed f0 against the lowest note: C minor (261.6 Hz) 43.6 Hz = -3103 cents; C major 386.1 Hz (+674) or 668.3 Hz (+1624); A minor (110 Hz) 54.9 Hz (-1202) or 658.8 Hz (+3099); E power chord (82.4 Hz) 41.2 Hz (-1201) or 243.2 Hz (+1874). A prototype of Klapuri's iterative estimator (one 93 ms frame, alpha 52 Hz, beta 320 Hz, d 0.89, gamma 0.70) had the true lowest note as the lowest detected F0 in 24 of 24, within 10 cents.",
+      "suggested_fix": "plugins/innexus/src/dsp/sample_analyzer.cpp (background thread, allocation allowed): add a file-local function estimateSimultaneousF0s(const float* x, size_t n, float sampleRate) after Klapuri 2006: 4096-sample Hann frame zero-padded to 8192; 30-band critical-band whitening with nu = 0.33 (Eq. 2); salience Eq. 3-4 with g of Eq. 7 (alpha 52 Hz, beta 320 Hz), 20 partials, period grid 0.5 sample, 50-2000 Hz; cancellation steps 1-5 with d = 0.89; stop by Eq. 8 with gamma = 0.70. Merge results within 50 cents. In the post-analysis block run it on about 10 to 20 frames whose globalAmplitude is above 25 % of the peak; the file is polyphonic when most of those frames hold at least 2 distinct F0s that are not integer multiples of each other (add this as a third condition of needsReanalysis). Set referenceF0 to the median over those frames of the lowest detected F0; fall back to medianF0 when nothing is found. Do not use MultiPitchDetector there. Check that the monophonic samples named in the design notes sect. 8 stay in pass 1.",
+      "failing_test": "TEST_CASE \"SampleAnalyzer: a chord is analysed relative to its lowest note\", plugins/innexus/tests/unit/processor/sample_analyzer_tests.cpp: write 2 s WAVs of C4-E4-G4, C4-Eb4-G4, A2-E3-A3-C4-E4 and E2-B2-E3 (each note 1/h harmonics to 20 kHz, equal RMS 0.07, phase 0.7 h^2); assert that the f0 of the middle frame is within 50 cents of the lowest note and that getFrame(20).f0Confidence == 1.0f with constant f0 (pass 2 ran). Today C minor gives 43.6 Hz. Add a single A3 tone that must stay in pass 1 with f0 = 220 Hz within 5 cents.",
+      "sources": [
+        "Klapuri, Multiple Fundamental Frequency Estimation by Summing Harmonic Amplitudes, ISMIR 2006, Sect. 2.1 Eq. 2, Sect. 2.2 Eq. 3-4, Sect. 2.3 Eq. 7, Sect. 2.4 steps 1-5 and Eq. 8, Sect. 3 (parameter values); full text read"
+      ]
+    },
+    {
+      "title": "MultiPitchDetector returns F0s about 39 cents flat, so chords and live polyphonic input play sharp",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/processors/multi_pitch_detector.h",
+      "line": "151-171, 199-213",
+      "problem": "Candidates are 25 cents apart but a peak counts with its full amplitude anywhere within +-3 % (+-51 cents) of a harmonic, so about four neighbouring candidates have the same salience. The strict '>' keeps the first, which is the lowest, and the candidate frequency is returned with no refinement. Klapuri 2006 Eq. 4 makes the search range of each partial exactly one candidate step wide (Delta tau = the candidate spacing of half a sample), so its maximum has no such plateau.",
+      "consequence": "Every partial of a pass-2 chord sample and of a live polyphonic frame gets relativeFrequency = frequency / f0 about 2 % too high, so the instrument plays 26 to 51 cents sharp of the key, a quarter tone at worst, and the error changes with the pitch.",
+      "evidence": "Line 153: 'if (salience_[c] > bestSalience)', line 171: 'float f0 = candidates_[bestCandidate];', line 82: 'kHarmonicMatchTolerance = 0.03f', line 56: 'kCandidateSpacingCents = 25.0f'. Measured on exact harmonic peak lists, 172 fundamentals from 110 to 900 Hz, 8 timbres: error min -51.1, median -38.8, max -26.3 cents for a 1/h tone; median -38.1 to -38.8 for the others. Two passes of an amplitude-weighted mean of peak frequency / h over the first 8 matched harmonics brought the error to 0.00 cents.",
+      "suggested_fix": "multi_pitch_detector.h, detect(): after the best candidate is found, refine it before it is recorded and cancelled: twice, f0 = sum(amp_p * freq_p / h) / sum(amp_p) over the peaks nearest to h * f0 within 3 %, h = 1..8 (a private noexcept helper refineF0(f0, freqs, amps, numPeaks) using the working amplitudes). Store the refined f0 in the estimate and pass it to cancelHarmonics.",
+      "failing_test": "TEST_CASE \"MultiPitchDetector: a harmonic tone is located within 5 cents\", dsp/tests/unit/processors/multi_pitch_detector_tests.cpp: for f0 = 110 * 1.0123^k up to 900 Hz build 20 exact harmonics with amplitude 1/h, call detect after prepare(1024, 44100), assert |1200 log2(estimates[0].frequency / f0)| < 5. Today the median is 38.8 and the maximum 51.1 cents.",
+      "sources": [
+        "Klapuri, Multiple Fundamental Frequency Estimation by Summing Harmonic Amplitudes, ISMIR 2006, Sect. 2.2 Eq. 3-4 (Delta tau equal to the candidate spacing); full text read"
+      ]
+    },
+    {
+      "title": "YIN's dip threshold is 0.3 instead of 0.1, so notes with a strong second harmonic are detected an octave too high",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/processors/yin_pitch_detector.h",
+      "line": "224",
+      "problem": "The first lag whose d' is below confidenceThreshold_ wins, and that constant (0.3) is also the voicing bar. In YIN the threshold is the share of aperiodic power tolerated in a period. At half the true period d' is about twice the power share of the odd harmonics, so with 0.3 half the period is accepted as soon as the odd harmonics hold less than about 15 % of the power (5 % at the published 0.1). The subharmonic validator does not repair it. Both analysers use the default. The paper finds its error rate not critical to this value on its speech database; the numbers below show that it is for the sounds listed.",
+      "consequence": "Sung vowels whose formant sits on harmonic 2 or 3, and any tone with a dominant second harmonic, are read 1 octave or a twelfth too high: the key plays an octave too low and the sieve drops all odd partials. In a melody the pitch flips between notes.",
+      "evidence": "'if (cmndfBuf_[tau] < confidenceThreshold_) {' with 'float confidenceThreshold = 0.3f'. Measured with the real classes, 4096 window, 8 timbres (sawtooth, 4 sung vowels, 3 synthetic) x MIDI 40-84 = 360 notes: 64 too high by YIN, 65 after the validator; with 0.1: 0 and 3. Example: vowel 'o' at 220 Hz reads 440 Hz at confidence 0.87 in all 156 live frames, 'u' at 165 Hz reads 330 Hz. A plain 0.1 to 0.2 picks a long multiple of the period at 5 dB SNR (357 of 360 too low), because no dip passes and the global minimum is taken. A bar of max(0.15, global minimum of d' + 0.1) gave 1 too high and 0 too low at 100 and 20 dB and 0 errors by YIN at 10, 5 and 3 dB; today's code has 360 too low at 3 dB.",
+      "suggested_fix": "yin_pitch_detector.h, detect() step 4: first find the minimum of cmndfBuf_ over [minTau, maxTau), then use dipThreshold = max(kDipThreshold, minimum + kDipMargin) with new constants kDipThreshold = 0.15f and kDipMargin = 0.1f in the absolute-threshold loop. Keep confidenceThreshold_ (0.3) only for the voicing decision in applyStabilityFeatures. Keep the global-minimum fallback. Only Innexus uses this class.",
+      "failing_test": "TEST_CASE \"YIN does not halve the period of a tone with a dominant second harmonic\", dsp/tests/unit/processors/yin_pitch_detector_tests.cpp: YinPitchDetector yin(4096), prepare(44100); harmonics 1-6 with amplitudes 0.25, 1, 0.25, 0.35, 0.1, 0.15 at every semitone from 82 to 1046 Hz, phase 0.7 h^2; assert the frequency within 3 % of f0 (today 2 f0 for all). Second section: the same tones plus white noise at 5 dB SNR, same assertion (guards against a plain lower threshold).",
+      "sources": [
+        "de Cheveigne and Kawahara, YIN, a fundamental frequency estimator for speech and music, JASA 111(4), 2002, Sect. II.D (step 4, threshold 0.1, aperiodic-power interpretation), Sect. III and Fig. 4(b); full text read"
+      ]
+    },
+    {
+      "title": "Live input treats single notes between about 108 and 150 Hz as chords, and their pitch jumps",
+      "severity": "high",
+      "file": "plugins/innexus/src/dsp/live_analysis_pipeline.cpp",
+      "line": "446-467",
+      "problem": "In Auto mode, which the processor never changes, more than one F0 from MultiPitchDetector on the previous frame's partials switches to the polyphonic path. The check is allowed from 2.5 bins (107.7 Hz), but the 1024-point Blackman-Harris spectrum needs 4 bins (172 Hz) to separate harmonics, which is what PartialTracker::kCrossoverBins and the offline analysis use. Below that the tracked peaks are merged blobs. Klapuri 2006 works from 46 to 93 ms frames; this spectrum is 23 ms.",
+      "consequence": "Sidechain notes from A2 to D3 (guitar, cello, male voice) leave the correct YIN pitch of confidence 1.0 and take a noisy multi-pitch value: pitch flutter and dropouts of partials, in both latency modes.",
+      "evidence": "'!f0.voiced || f0.frequency > shortBinSpacing * 2.5f;' Measured with the real pipeline, steady 1/h tones, 2 s, Low Latency: frames in poly mode / frames whose f0 is more than 20 cents off: 110 Hz 98 % / 89 %, 117 Hz 94 / 70, 123 Hz 92 / 64, 131 Hz 73 / 38, 139 Hz 55 / 21, 147 Hz 51 / 33; 0 % from 156 Hz and below 104 Hz. At 110 Hz with -34 dB noise f0 jumped by more than 100 cents 61 times in 156 frames (55 in High Precision). With 4.0 instead of 2.5: 0 % and 0 % at every note.",
+      "suggested_fix": "live_analysis_pipeline.cpp, runAnalysis(), Auto case: replace shortBinSpacing * 2.5f with shortBinSpacing * Krate::DSP::PartialTracker::kCrossoverBins, and correct the comment above it ('~2 bins').",
+      "failing_test": "TEST_CASE \"LiveAnalysisPipeline: a single low note stays monophonic\", plugins/innexus/tests/unit/processor/live_analysis_pipeline_tests.cpp: for f = 110, 116.5, 123.5, 130.8, 138.6, 146.8 Hz and both latency modes push 2 s of a 1/h harmonic tone (RMS 0.1, harmonics to 20 kHz) in 512-sample blocks; after the first 8192 samples assert isPolyphonicActive() is false in every frame and the frame f0 is within 20 cents of f. Today 110 Hz fails in 98 % of the frames.",
+      "sources": [
+        "Klapuri, Multiple Fundamental Frequency Estimation by Summing Harmonic Amplitudes, ISMIR 2006, Sect. 2.3 and Fig. 4 (93 ms and 46 ms frames, higher error with the shorter one); full text read"
+      ]
+    },
+    {
+      "title": "The 2 % F0 hold turns vibrato into pitch steps of up to 45 cents",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/processors/yin_pitch_detector.h",
+      "line": "486-496",
+      "problem": "A voiced frame within 2 % (35 cents) of the held F0 reports the held value unless it is more periodic than the frame that set it. Then the held value jumps to the new pitch. Partials are not held, and playback uses partial frequency / f0, so the difference is heard. YIN has no such stage: its step 6 picks the estimate with the lowest d' in the vicinity and the paper sets that against choosing on mere continuity.",
+      "consequence": "A sung or bowed note with normal vibrato plays with an enlarged, saw-shaped pitch wobble and a pitch step every half vibrato cycle; a note can also stay offset by up to 35 cents.",
+      "evidence": "'if (ratio < kHysteresisBand && confidence <= previousConfidence_ + kHysteresisConfidenceMargin) { finalFreq = previousGoodF0_;' Measured with the real SampleAnalyzer, 220 Hz 1/h tone, 5.5 Hz vibrato, played offset of partial 2 (relativeFrequency / 2): source +-40 cents plays -67 to +63 cents with steps of 45 cents between two hops; +-60 plays +-93 with steps of 48; +-20 plays -36 to +1. Without the hold: -50 to +40 with steps of 17, and -73 to +63 with steps of 27. Without the hold and with the window lag of the next finding corrected: -11 to +9 with steps of 10.",
+      "suggested_fix": "yin_pitch_detector.h, applyStabilityFeatures(): remove the hold for voiced frames (finalFreq = rawFrequency; drop kHysteresisBand, kHysteresisConfidenceMargin and previousConfidence_), keep the hold of the last F0 in unvoiced frames. If jitter on steady tones must be suppressed, use a median of 3 estimates. Update the two FR-016 cases in yin_pitch_detector_tests.cpp, which pin the hold; the parabolic estimate of a steady 1/h tone is already within 1 cent at 440 Hz.",
+      "failing_test": "TEST_CASE \"SampleAnalyzer: vibrato does not make the relative partial frequencies step\", plugins/innexus/tests/unit/processor/sample_analyzer_tests.cpp: 3 s WAV, 220 Hz 1/h tone with +-40 cents vibrato at 5.5 Hz; over frames 20 to end-10 take relativeFrequency / 2 of the partial with harmonicIndex 2 in cents; assert that the largest change between consecutive frames is below 25 cents. Today 45, without the hold 17.",
+      "sources": [
+        "de Cheveigne and Kawahara, YIN, a fundamental frequency estimator for speech and music, JASA 111(4), 2002, Sect. II.F (step 6) and Sect. VIII (correct by reliability, not continuity); full text read"
+      ]
+    },
+    {
+      "title": "The offline YIN window ends at the frame instead of being centred on it, so F0 runs 35 ms behind the partials",
+      "severity": "medium",
+      "file": "plugins/innexus/src/dsp/sample_analyzer.cpp",
+      "line": "363-372",
+      "problem": "The 4096-sample YIN window and the 1024-sample spectrum both end at currentPos, so their centres are 1536 samples (34.8 ms) apart. Partials are divided by, and sieved against, the F0 of 35 ms earlier. The file is fully in memory, so nothing forces the lag. YIN step 6 searches symmetrically around the analysis point, t - Tmax/2 to t + Tmax/2.",
+      "consequence": "At a note change inside a sample the partials are divided by the old or a mixed F0 for about 6 hops (60 ms), heard as a chirp of an octave or more, and vibrato leaks into the played pitch.",
+      "evidence": "'yinStart = currentPos - kYinWindowSize;' Measured with the real analyser, 262 to 393 Hz step: five consecutive frames carry f0 131 Hz with the strongest partial at 784 or 392 Hz (ratio 6 or 3). With the window centred on the short frame: two such frames. Vibrato +-60 cents without the F0 hold: played offset -73 to +63 cents today, -13 to +19 centred.",
+      "suggested_fix": "sample_analyzer.cpp, pass 1: centre = currentPos - min(currentPos, kShortWindowConfig.fftSize / 2); yinStart = centre - min(centre, kYinWindowSize / 2); if totalSamples >= kYinWindowSize clamp yinStart to totalSamples - kYinWindowSize. The live path stays causal.",
+      "failing_test": "TEST_CASE \"SampleAnalyzer: F0 and partials switch together at a note change\", plugins/innexus/tests/unit/processor/sample_analyzer_tests.cpp: 2 s WAV, 1/h tone, 262 Hz until 1.7 s then 393 Hz; count frames from 140 to 158 whose strongest partial frequency / f0 is above 1.5; assert at most 3. Today 5.",
+      "sources": [
+        "de Cheveigne and Kawahara, YIN, a fundamental frequency estimator for speech and music, JASA 111(4), 2002, Sect. II.F (interval t - Tmax/2 to t + Tmax/2); full text read"
+      ]
+    },
+    {
+      "title": "Live noise and consonants get confidence 1.0 and a random pitch, so the confidence freeze never triggers",
+      "severity": "medium",
+      "file": "plugins/innexus/src/dsp/live_analysis_pipeline.cpp",
+      "line": "434, 608-618",
+      "problem": "Two causes. Low YIN confidence selects the polyphonic path, where the confidence becomes bestSalience / strongestSalience, which is always 1 for the first source, so the aperiodicity measure is thrown away exactly when it says 'not periodic'. And YIN itself reads noise as voiced with the 1024 window: the difference sum has N - tau terms and is not normalised for it, so d' of noise falls to about 0.6 at long lags instead of staying near 1, above the 0.3 voicing bar. The paper names exactly this bias of the FFT form and says to divide each d(tau) by W - tau; that step is missing.",
+      "consequence": "Breath, 's' sounds and drums in the sidechain are resynthesised as a harmonic tone whose pitch jumps nearly every 12 ms, where the design holds the last good frame.",
+      "evidence": "'srcF0.confidence = multiF0.estimates[s].confidence;' Measured with the real pipeline: white noise, 242 frames, both latency modes: 242 in poly mode, f0Confidence 1.00, f0 1061 to 1613 Hz (quartiles), 198 jumps above 100 cents. YinPitchDetector(1024) alone: 2000 of 2000 white-noise windows voiced, median confidence 0.38; 0 with the 4096 window. Confidence range for 1024-sample noise 0.36 to 0.45 as shipped, 0.10 to 0.23 with d(tau) scaled by N / (N - tau).",
+      "suggested_fix": "1) yin_pitch_detector.h, computeDifferenceFunction(): multiply diffBuf_[tau] by N / (N - tau). 2) live_analysis_pipeline.cpp, runPolyphonicAnalysis(): when YIN is unvoiced, test the short spectrum for tonality (power spectral flatness from 130 Hz to 10 kHz); above 0.17 set srcF0.confidence and srcFrame.f0Confidence to yinF0.confidence. Measured flatness: white, high-passed and low-passed noise 0.20 to 0.63; 8 chords, with and without noise at about -20 dB, 0.02 to 0.14.",
+      "failing_test": "TEST_CASE \"LiveAnalysisPipeline: noise has low confidence in Auto mode\", plugins/innexus/tests/unit/processor/live_analysis_pipeline_tests.cpp: push 3 s of seeded white noise (RMS 0.1) in 512-sample blocks in both latency modes; after 8192 samples assert f0Confidence < 0.3 in at least 95 % of the frames (today 0 %). Second section: C4-E4-G4 must keep f0Confidence >= 0.35 in at least 95 %.",
+      "sources": [
+        "de Cheveigne and Kawahara, YIN, a fundamental frequency estimator for speech and music, JASA 111(4), 2002, Sect. V (bias of the Eq. 2 / FFT form and its correction; d' as confidence indicator) and Sect. VIII (voicing); full text read"
+      ]
+    },
+    {
+      "title": "The subharmonic validator moves a correct F0 up by two octaves when a formant sits on the fourth harmonic",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/processors/subharmonic_validator.h",
+      "line": "90-115",
+      "problem": "Each candidate's score is a plain 1/h sum of magnitudes, so one dominant harmonic k counts fully for candidate k f0 and only 1/k for f0. A 1.4 margin cannot balance a factor of 4, and the YIN confidence is not consulted.",
+      "consequence": "A male 'ah' near F3 is analysed two octaves too high: three quarters of its partials are dropped and the key plays two octaves too low.",
+      "evidence": "'if (scoreDblOctaveUp > bestScore * kCorrectionThreshold) {'. Measured: vowel 'a' (first formant 730 Hz) at MIDI 53 (174.6 Hz), YIN correct with a dip threshold of 0.1, the validator returns 4.00 x f0. With YIN's dip threshold corrected, all 3 remaining errors of 360 clean notes come from the validator and none is repaired by it.",
+      "suggested_fix": "subharmonic_validator.h, validate(): return the estimate unchanged when estimate.confidence >= 0.9f. An octave-up correction must also require that the harmonics it drops are absent: skip 2 f0 or 4 f0 when the strongest dropped harmonic of f0 (not a multiple of the candidate, h <= 12) is above 10 % of the strongest kept one.",
+      "failing_test": "TEST_CASE \"SubharmonicValidator: a formant on harmonic 4 keeps the F0\", dsp/tests/unit/processors/subharmonic_validator_tests.cpp: 174.6 Hz tone with a formant at 730 Hz (bandwidth 90) and 1090 Hz (110, half level), 1/f slope, 1024-point Blackman-Harris spectrum, estimate {174.6 Hz, confidence 1, voiced}; assert the returned frequency is 174.6 Hz.",
+      "sources": []
+    }
+  ],
+  "covered": [
+    "dsp/include/krate/dsp/processors/yin_pitch_detector.h",
+    "dsp/include/krate/dsp/processors/multi_pitch_detector.h",
+    "dsp/include/krate/dsp/processors/subharmonic_validator.h",
+    "plugins/innexus/src/dsp/sample_analyzer.cpp",
+    "plugins/innexus/src/dsp/dual_stft_config.h",
+    "plugins/innexus/src/dsp/live_analysis_pipeline.cpp",
+    "plugins/innexus/docs/polyphonic-f0-design-notes-2026-07.md"
+  ],
+  "not_checked": [
+    "All measurements use synthetic tones, vowels, chords and noise at 44.1 kHz; no real recordings were available.",
+    "Step 5 of YIN: the code interpolates d' where the paper uses the raw d for the abscissa. Measured difference about 1 cent at 1800 Hz and below 0.1 cent at 440 Hz, so not reported.",
+    "Hermes 1988 (JASA 83, subharmonic summation), the scoring reference named in subharmonic_validator.h, was not opened; the validator finding rests on measurements only.",
+    "de Cheveigne and Kawahara 2001, comparison of F0 estimators: downloaded, not read.",
+    "The suggested spectral-flatness gate and validator rule were not run inside the pipeline; the Klapuri prototype was run on one frame per chord and on one single-note pitch only.",
+    "MultiSourceSieve's assignment of partials to sources was not compared with the literature."
+  ]
+}

@@ -1,0 +1,789 @@
+name;setup;metric;value;bar;verdict
+S1_110Hz;defaults;worst harmonic 1-8 after level alignment, dB;-19.13;>3 susp, >6 bad;bad
+S1_110Hz;defaults;worst harmonic 9-16 after level alignment, dB;-8.657;>6 susp, >1e+09 bad;suspicious
+S1_110Hz;defaults;overall level, output - source, dB;3.175;>4.5 susp, >9 bad;ok
+S1_110Hz;defaults;band distance (floor -60 dB), dB;16.87;>3 susp, >6 bad;bad
+S1_110Hz;defaults;band distance (floor -40 dB), dB;6.736;-;info
+S1_110Hz;defaults;harmonic-to-noise of the source (max 60), dB;60;-;info
+S1_110Hz;defaults;harmonic-to-noise of the output (max 60), dB;10.8;-;info
+S1_110Hz;defaults;harmonic-to-noise lost, dB;49.2;>6 susp, >12 bad;bad
+S1_110Hz;defaults;pitch error (power-weighted 1-8), cents;-6.195;>5 susp, >10 bad;suspicious
+S1_110Hz;defaults;largest partial detuning 1-8, cents;-28.72;>10 susp, >1e+09 bad;suspicious
+S1_110Hz;defaults;constant tone: output level at 0.05 s re 2.8 s, dB;-29.17;-;info
+S1_110Hz;defaults;constant tone: output level at 0.10 s re 2.8 s, dB;-26.02;-;info
+S1_110Hz;defaults;constant tone: output level at 0.30 s re 2.8 s, dB;-16.75;>3 susp, >6 bad;bad
+S1_110Hz;defaults;constant tone: output level at 1.00 s re 2.8 s, dB;-6.546;-;info
+S1_110Hz;Residual Level 0;worst harmonic 1-8 after level alignment, dB;-19.1;>3 susp, >6 bad;bad
+S1_110Hz;Residual Level 0;worst harmonic 9-16 after level alignment, dB;-8.691;>6 susp, >1e+09 bad;suspicious
+S1_110Hz;Residual Level 0;overall level, output - source, dB;3.148;>4.5 susp, >9 bad;ok
+S1_110Hz;Residual Level 0;band distance (floor -60 dB), dB;16.74;>3 susp, >6 bad;bad
+S1_110Hz;Residual Level 0;band distance (floor -40 dB), dB;6.624;-;info
+S1_110Hz;Residual Level 0;harmonic-to-noise of the source (max 60), dB;60;-;info
+S1_110Hz;Residual Level 0;harmonic-to-noise of the output (max 60), dB;10.83;-;info
+S1_110Hz;Residual Level 0;harmonic-to-noise lost, dB;49.17;>6 susp, >12 bad;bad
+S1_110Hz;Residual Level 0;pitch error (power-weighted 1-8), cents;-6.179;>5 susp, >10 bad;suspicious
+S1_110Hz;Residual Level 0;largest partial detuning 1-8, cents;-28.84;>10 susp, >1e+09 bad;suspicious
+S1_110Hz;Residual Level 0;constant tone: output level at 0.05 s re 2.8 s, dB;-29.36;-;info
+S1_110Hz;Residual Level 0;constant tone: output level at 0.10 s re 2.8 s, dB;-26.23;-;info
+S1_110Hz;Residual Level 0;constant tone: output level at 0.30 s re 2.8 s, dB;-16.83;>3 susp, >6 bad;bad
+S1_110Hz;Residual Level 0;constant tone: output level at 1.00 s re 2.8 s, dB;-6.732;-;info
+S1_110Hz;Partial Count 96;worst harmonic 1-8 after level alignment, dB;-15.95;>3 susp, >6 bad;bad
+S1_110Hz;Partial Count 96;worst harmonic 9-16 after level alignment, dB;-11.1;>6 susp, >1e+09 bad;suspicious
+S1_110Hz;Partial Count 96;overall level, output - source, dB;3.067;>4.5 susp, >9 bad;ok
+S1_110Hz;Partial Count 96;band distance (floor -60 dB), dB;18.86;>3 susp, >6 bad;bad
+S1_110Hz;Partial Count 96;band distance (floor -40 dB), dB;7.31;-;info
+S1_110Hz;Partial Count 96;harmonic-to-noise of the source (max 60), dB;60;-;info
+S1_110Hz;Partial Count 96;harmonic-to-noise of the output (max 60), dB;10.41;-;info
+S1_110Hz;Partial Count 96;harmonic-to-noise lost, dB;49.59;>6 susp, >12 bad;bad
+S1_110Hz;Partial Count 96;pitch error (power-weighted 1-8), cents;-8.207;>5 susp, >10 bad;suspicious
+S1_110Hz;Partial Count 96;largest partial detuning 1-8, cents;-43.17;>10 susp, >1e+09 bad;suspicious
+S1_110Hz;Partial Count 96;constant tone: output level at 0.05 s re 2.8 s, dB;-30;-;info
+S1_110Hz;Partial Count 96;constant tone: output level at 0.10 s re 2.8 s, dB;-25.8;-;info
+S1_110Hz;Partial Count 96;constant tone: output level at 0.30 s re 2.8 s, dB;-16.4;>3 susp, >6 bad;bad
+S1_110Hz;Partial Count 96;constant tone: output level at 1.00 s re 2.8 s, dB;-6.917;-;info
+S1_110Hz;defaults, velocity 1;worst harmonic 1-8 after level alignment, dB;-19.13;>3 susp, >6 bad;bad
+S1_110Hz;defaults, velocity 1;worst harmonic 9-16 after level alignment, dB;-8.657;>6 susp, >1e+09 bad;suspicious
+S1_110Hz;defaults, velocity 1;overall level, output - source, dB;3.175;>4.5 susp, >9 bad;ok
+S1_110Hz;defaults, velocity 1;band distance (floor -60 dB), dB;16.87;>3 susp, >6 bad;bad
+S1_110Hz;defaults, velocity 1;band distance (floor -40 dB), dB;6.736;-;info
+S1_110Hz;defaults, velocity 1;harmonic-to-noise of the source (max 60), dB;60;-;info
+S1_110Hz;defaults, velocity 1;harmonic-to-noise of the output (max 60), dB;10.8;-;info
+S1_110Hz;defaults, velocity 1;harmonic-to-noise lost, dB;49.2;>6 susp, >12 bad;bad
+S1_110Hz;defaults, velocity 1;pitch error (power-weighted 1-8), cents;-6.195;>5 susp, >10 bad;suspicious
+S1_110Hz;defaults, velocity 1;largest partial detuning 1-8, cents;-28.72;>10 susp, >1e+09 bad;suspicious
+S1_110Hz;defaults, velocity 1;output peak (limiter from 0.85);0.9043;>0.85 susp, >0.98 bad;suspicious
+S1_110Hz;defaults, velocity 1;constant tone: output level at 0.05 s re 2.8 s, dB;-29.17;-;info
+S1_110Hz;defaults, velocity 1;constant tone: output level at 0.10 s re 2.8 s, dB;-26.02;-;info
+S1_110Hz;defaults, velocity 1;constant tone: output level at 0.30 s re 2.8 s, dB;-16.75;>3 susp, >6 bad;bad
+S1_110Hz;defaults, velocity 1;constant tone: output level at 1.00 s re 2.8 s, dB;-6.546;-;info
+S1_110Hz;octave up;worst harmonic 1-8 after level alignment, dB;-19.4;>3 susp, >6 bad;suspicious
+S1_110Hz;octave up;worst harmonic 9-16 after level alignment, dB;-9.673;>6 susp, >1e+09 bad;suspicious
+S1_110Hz;octave up;overall level, output - source, dB;3.276;>4.5 susp, >9 bad;ok
+S1_110Hz;octave up;band distance (floor -60 dB), dB;18.73;>3 susp, >6 bad;suspicious
+S1_110Hz;octave up;band distance (floor -40 dB), dB;7.152;-;info
+S1_110Hz;octave up;harmonic-to-noise of the source (max 60), dB;60;-;info
+S1_110Hz;octave up;harmonic-to-noise of the output (max 60), dB;10.35;-;info
+S1_110Hz;octave up;harmonic-to-noise lost, dB;49.65;>6 susp, >12 bad;suspicious
+S1_110Hz;octave up;pitch error (power-weighted 1-8), cents;-2.637;>5 susp, >10 bad;ok
+S1_110Hz;octave up;largest partial detuning 1-8, cents;19.77;>10 susp, >1e+09 bad;suspicious
+S1_110Hz;octave down;worst harmonic 1-8 after level alignment, dB;-17.75;>3 susp, >6 bad;suspicious
+S1_110Hz;octave down;worst harmonic 9-16 after level alignment, dB;-6.743;>6 susp, >1e+09 bad;suspicious
+S1_110Hz;octave down;overall level, output - source, dB;3.132;>4.5 susp, >9 bad;ok
+S1_110Hz;octave down;band distance (floor -60 dB), dB;13.77;>3 susp, >6 bad;suspicious
+S1_110Hz;octave down;band distance (floor -40 dB), dB;6.166;-;info
+S1_110Hz;octave down;harmonic-to-noise of the source (max 60), dB;60;-;info
+S1_110Hz;octave down;harmonic-to-noise of the output (max 60), dB;12.31;-;info
+S1_110Hz;octave down;harmonic-to-noise lost, dB;47.69;>6 susp, >12 bad;suspicious
+S1_110Hz;octave down;pitch error (power-weighted 1-8), cents;-2.386;>5 susp, >10 bad;ok
+S1_110Hz;octave down;largest partial detuning 1-8, cents;-84.25;>10 susp, >1e+09 bad;suspicious
+S1_220Hz;defaults;worst harmonic 1-8 after level alignment, dB;-1.289;>3 susp, >6 bad;ok
+S1_220Hz;defaults;worst harmonic 9-16 after level alignment, dB;-2.768;>6 susp, >1e+09 bad;ok
+S1_220Hz;defaults;overall level, output - source, dB;2.842;>4.5 susp, >9 bad;ok
+S1_220Hz;defaults;band distance (floor -60 dB), dB;17.97;>3 susp, >6 bad;bad
+S1_220Hz;defaults;band distance (floor -40 dB), dB;6.479;-;info
+S1_220Hz;defaults;harmonic-to-noise of the source (max 60), dB;60;-;info
+S1_220Hz;defaults;harmonic-to-noise of the output (max 60), dB;15.27;-;info
+S1_220Hz;defaults;harmonic-to-noise lost, dB;44.73;>6 susp, >12 bad;bad
+S1_220Hz;defaults;pitch error (power-weighted 1-8), cents;-4.981;>5 susp, >10 bad;ok
+S1_220Hz;defaults;largest partial detuning 1-8, cents;-5.91;>10 susp, >1e+09 bad;ok
+S1_220Hz;defaults;constant tone: output level at 0.05 s re 2.8 s, dB;-16.81;-;info
+S1_220Hz;defaults;constant tone: output level at 0.10 s re 2.8 s, dB;-11.23;-;info
+S1_220Hz;defaults;constant tone: output level at 0.30 s re 2.8 s, dB;-2.867;>3 susp, >6 bad;ok
+S1_220Hz;defaults;constant tone: output level at 1.00 s re 2.8 s, dB;0.2176;-;info
+S1_220Hz;Residual Level 0;worst harmonic 1-8 after level alignment, dB;-1.391;>3 susp, >6 bad;ok
+S1_220Hz;Residual Level 0;worst harmonic 9-16 after level alignment, dB;-2.683;>6 susp, >1e+09 bad;ok
+S1_220Hz;Residual Level 0;overall level, output - source, dB;2.915;>4.5 susp, >9 bad;ok
+S1_220Hz;Residual Level 0;band distance (floor -60 dB), dB;17.64;>3 susp, >6 bad;bad
+S1_220Hz;Residual Level 0;band distance (floor -40 dB), dB;6.142;-;info
+S1_220Hz;Residual Level 0;harmonic-to-noise of the source (max 60), dB;60;-;info
+S1_220Hz;Residual Level 0;harmonic-to-noise of the output (max 60), dB;16.01;-;info
+S1_220Hz;Residual Level 0;harmonic-to-noise lost, dB;43.99;>6 susp, >12 bad;bad
+S1_220Hz;Residual Level 0;pitch error (power-weighted 1-8), cents;-5.003;>5 susp, >10 bad;suspicious
+S1_220Hz;Residual Level 0;largest partial detuning 1-8, cents;-5.939;>10 susp, >1e+09 bad;ok
+S1_220Hz;Residual Level 0;constant tone: output level at 0.05 s re 2.8 s, dB;-16.77;-;info
+S1_220Hz;Residual Level 0;constant tone: output level at 0.10 s re 2.8 s, dB;-11.43;-;info
+S1_220Hz;Residual Level 0;constant tone: output level at 0.30 s re 2.8 s, dB;-3.03;>3 susp, >6 bad;suspicious
+S1_220Hz;Residual Level 0;constant tone: output level at 1.00 s re 2.8 s, dB;0.1708;-;info
+S1_220Hz;Partial Count 96;worst harmonic 1-8 after level alignment, dB;-1.184;>3 susp, >6 bad;ok
+S1_220Hz;Partial Count 96;worst harmonic 9-16 after level alignment, dB;-2.363;>6 susp, >1e+09 bad;ok
+S1_220Hz;Partial Count 96;overall level, output - source, dB;2.876;>4.5 susp, >9 bad;ok
+S1_220Hz;Partial Count 96;band distance (floor -60 dB), dB;19.67;>3 susp, >6 bad;bad
+S1_220Hz;Partial Count 96;band distance (floor -40 dB), dB;7.361;-;info
+S1_220Hz;Partial Count 96;harmonic-to-noise of the source (max 60), dB;60;-;info
+S1_220Hz;Partial Count 96;harmonic-to-noise of the output (max 60), dB;14.91;-;info
+S1_220Hz;Partial Count 96;harmonic-to-noise lost, dB;45.09;>6 susp, >12 bad;bad
+S1_220Hz;Partial Count 96;pitch error (power-weighted 1-8), cents;-4.966;>5 susp, >10 bad;ok
+S1_220Hz;Partial Count 96;largest partial detuning 1-8, cents;-5.913;>10 susp, >1e+09 bad;ok
+S1_220Hz;Partial Count 96;constant tone: output level at 0.05 s re 2.8 s, dB;-16.78;-;info
+S1_220Hz;Partial Count 96;constant tone: output level at 0.10 s re 2.8 s, dB;-11.54;-;info
+S1_220Hz;Partial Count 96;constant tone: output level at 0.30 s re 2.8 s, dB;-2.999;>3 susp, >6 bad;ok
+S1_220Hz;Partial Count 96;constant tone: output level at 1.00 s re 2.8 s, dB;-0.09162;-;info
+S1_220Hz;defaults, velocity 1;worst harmonic 1-8 after level alignment, dB;-1.287;>3 susp, >6 bad;ok
+S1_220Hz;defaults, velocity 1;worst harmonic 9-16 after level alignment, dB;-2.777;>6 susp, >1e+09 bad;ok
+S1_220Hz;defaults, velocity 1;overall level, output - source, dB;2.84;>4.5 susp, >9 bad;ok
+S1_220Hz;defaults, velocity 1;band distance (floor -60 dB), dB;17.97;>3 susp, >6 bad;bad
+S1_220Hz;defaults, velocity 1;band distance (floor -40 dB), dB;6.476;-;info
+S1_220Hz;defaults, velocity 1;harmonic-to-noise of the source (max 60), dB;60;-;info
+S1_220Hz;defaults, velocity 1;harmonic-to-noise of the output (max 60), dB;15.27;-;info
+S1_220Hz;defaults, velocity 1;harmonic-to-noise lost, dB;44.73;>6 susp, >12 bad;bad
+S1_220Hz;defaults, velocity 1;pitch error (power-weighted 1-8), cents;-4.981;>5 susp, >10 bad;ok
+S1_220Hz;defaults, velocity 1;largest partial detuning 1-8, cents;-5.91;>10 susp, >1e+09 bad;ok
+S1_220Hz;defaults, velocity 1;output peak (limiter from 0.85);0.9825;>0.85 susp, >0.98 bad;bad
+S1_220Hz;defaults, velocity 1;constant tone: output level at 0.05 s re 2.8 s, dB;-16.81;-;info
+S1_220Hz;defaults, velocity 1;constant tone: output level at 0.10 s re 2.8 s, dB;-11.23;-;info
+S1_220Hz;defaults, velocity 1;constant tone: output level at 0.30 s re 2.8 s, dB;-2.867;>3 susp, >6 bad;ok
+S1_220Hz;defaults, velocity 1;constant tone: output level at 1.00 s re 2.8 s, dB;0.2159;-;info
+S1_220Hz;octave up;worst harmonic 1-8 after level alignment, dB;-1.414;>3 susp, >6 bad;ok
+S1_220Hz;octave up;worst harmonic 9-16 after level alignment, dB;-3.471;>6 susp, >1e+09 bad;ok
+S1_220Hz;octave up;overall level, output - source, dB;3.004;>4.5 susp, >9 bad;ok
+S1_220Hz;octave up;band distance (floor -60 dB), dB;18.19;>3 susp, >6 bad;suspicious
+S1_220Hz;octave up;band distance (floor -40 dB), dB;5.953;-;info
+S1_220Hz;octave up;harmonic-to-noise of the source (max 60), dB;60;-;info
+S1_220Hz;octave up;harmonic-to-noise of the output (max 60), dB;14.91;-;info
+S1_220Hz;octave up;harmonic-to-noise lost, dB;45.09;>6 susp, >12 bad;suspicious
+S1_220Hz;octave up;pitch error (power-weighted 1-8), cents;-4.976;>5 susp, >10 bad;ok
+S1_220Hz;octave up;largest partial detuning 1-8, cents;-5.9;>10 susp, >1e+09 bad;ok
+S1_220Hz;octave down;worst harmonic 1-8 after level alignment, dB;-1.981;>3 susp, >6 bad;ok
+S1_220Hz;octave down;worst harmonic 9-16 after level alignment, dB;-2.309;>6 susp, >1e+09 bad;ok
+S1_220Hz;octave down;overall level, output - source, dB;3.039;>4.5 susp, >9 bad;ok
+S1_220Hz;octave down;band distance (floor -60 dB), dB;15.41;>3 susp, >6 bad;suspicious
+S1_220Hz;octave down;band distance (floor -40 dB), dB;5.176;-;info
+S1_220Hz;octave down;harmonic-to-noise of the source (max 60), dB;60;-;info
+S1_220Hz;octave down;harmonic-to-noise of the output (max 60), dB;15.55;-;info
+S1_220Hz;octave down;harmonic-to-noise lost, dB;44.45;>6 susp, >12 bad;suspicious
+S1_220Hz;octave down;pitch error (power-weighted 1-8), cents;-4.828;>5 susp, >10 bad;ok
+S1_220Hz;octave down;largest partial detuning 1-8, cents;-5.756;>10 susp, >1e+09 bad;ok
+S1_220Hz;Residual Level 1.0 (plain), Harmonic Level 0;noise alone (source has none), dBFS;-22.3;-;info
+S1_440Hz;defaults;worst harmonic 1-8 after level alignment, dB;-1.219;>3 susp, >6 bad;ok
+S1_440Hz;defaults;worst harmonic 9-16 after level alignment, dB;-3.209;>6 susp, >1e+09 bad;ok
+S1_440Hz;defaults;overall level, output - source, dB;2.797;>4.5 susp, >9 bad;ok
+S1_440Hz;defaults;band distance (floor -60 dB), dB;10.43;>3 susp, >6 bad;bad
+S1_440Hz;defaults;band distance (floor -40 dB), dB;1.387;-;info
+S1_440Hz;defaults;harmonic-to-noise of the source (max 60), dB;60;-;info
+S1_440Hz;defaults;harmonic-to-noise of the output (max 60), dB;23.44;-;info
+S1_440Hz;defaults;harmonic-to-noise lost, dB;36.56;>6 susp, >12 bad;bad
+S1_440Hz;defaults;pitch error (power-weighted 1-8), cents;-3.918;>5 susp, >10 bad;ok
+S1_440Hz;defaults;largest partial detuning 1-8, cents;-5.572;>10 susp, >1e+09 bad;ok
+S1_440Hz;defaults;constant tone: output level at 0.05 s re 2.8 s, dB;-9.087;-;info
+S1_440Hz;defaults;constant tone: output level at 0.10 s re 2.8 s, dB;-3.903;-;info
+S1_440Hz;defaults;constant tone: output level at 0.30 s re 2.8 s, dB;0.02527;>3 susp, >6 bad;ok
+S1_440Hz;defaults;constant tone: output level at 1.00 s re 2.8 s, dB;-0.02388;-;info
+S1_440Hz;Residual Level 0;worst harmonic 1-8 after level alignment, dB;-1.298;>3 susp, >6 bad;ok
+S1_440Hz;Residual Level 0;worst harmonic 9-16 after level alignment, dB;-3.266;>6 susp, >1e+09 bad;ok
+S1_440Hz;Residual Level 0;overall level, output - source, dB;2.806;>4.5 susp, >9 bad;ok
+S1_440Hz;Residual Level 0;band distance (floor -60 dB), dB;9.025;>3 susp, >6 bad;bad
+S1_440Hz;Residual Level 0;band distance (floor -40 dB), dB;0.7549;-;info
+S1_440Hz;Residual Level 0;harmonic-to-noise of the source (max 60), dB;60;-;info
+S1_440Hz;Residual Level 0;harmonic-to-noise of the output (max 60), dB;31.06;-;info
+S1_440Hz;Residual Level 0;harmonic-to-noise lost, dB;28.94;>6 susp, >12 bad;bad
+S1_440Hz;Residual Level 0;pitch error (power-weighted 1-8), cents;-3.894;>5 susp, >10 bad;ok
+S1_440Hz;Residual Level 0;largest partial detuning 1-8, cents;-5.538;>10 susp, >1e+09 bad;ok
+S1_440Hz;Residual Level 0;constant tone: output level at 0.05 s re 2.8 s, dB;-9.151;-;info
+S1_440Hz;Residual Level 0;constant tone: output level at 0.10 s re 2.8 s, dB;-3.919;-;info
+S1_440Hz;Residual Level 0;constant tone: output level at 0.30 s re 2.8 s, dB;0.03127;>3 susp, >6 bad;ok
+S1_440Hz;Residual Level 0;constant tone: output level at 1.00 s re 2.8 s, dB;0.009106;-;info
+S1_440Hz;Partial Count 96;worst harmonic 1-8 after level alignment, dB;-1.12;>3 susp, >6 bad;ok
+S1_440Hz;Partial Count 96;worst harmonic 9-16 after level alignment, dB;-3.236;>6 susp, >1e+09 bad;ok
+S1_440Hz;Partial Count 96;overall level, output - source, dB;2.795;>4.5 susp, >9 bad;ok
+S1_440Hz;Partial Count 96;band distance (floor -60 dB), dB;10.7;>3 susp, >6 bad;bad
+S1_440Hz;Partial Count 96;band distance (floor -40 dB), dB;1.292;-;info
+S1_440Hz;Partial Count 96;harmonic-to-noise of the source (max 60), dB;60;-;info
+S1_440Hz;Partial Count 96;harmonic-to-noise of the output (max 60), dB;23.41;-;info
+S1_440Hz;Partial Count 96;harmonic-to-noise lost, dB;36.59;>6 susp, >12 bad;bad
+S1_440Hz;Partial Count 96;pitch error (power-weighted 1-8), cents;-3.915;>5 susp, >10 bad;ok
+S1_440Hz;Partial Count 96;largest partial detuning 1-8, cents;-5.569;>10 susp, >1e+09 bad;ok
+S1_440Hz;Partial Count 96;constant tone: output level at 0.05 s re 2.8 s, dB;-9.059;-;info
+S1_440Hz;Partial Count 96;constant tone: output level at 0.10 s re 2.8 s, dB;-3.896;-;info
+S1_440Hz;Partial Count 96;constant tone: output level at 0.30 s re 2.8 s, dB;0.008676;>3 susp, >6 bad;ok
+S1_440Hz;Partial Count 96;constant tone: output level at 1.00 s re 2.8 s, dB;0.002758;-;info
+S1_440Hz;defaults, velocity 1;worst harmonic 1-8 after level alignment, dB;-1.219;>3 susp, >6 bad;ok
+S1_440Hz;defaults, velocity 1;worst harmonic 9-16 after level alignment, dB;-3.209;>6 susp, >1e+09 bad;ok
+S1_440Hz;defaults, velocity 1;overall level, output - source, dB;2.797;>4.5 susp, >9 bad;ok
+S1_440Hz;defaults, velocity 1;band distance (floor -60 dB), dB;10.43;>3 susp, >6 bad;bad
+S1_440Hz;defaults, velocity 1;band distance (floor -40 dB), dB;1.387;-;info
+S1_440Hz;defaults, velocity 1;harmonic-to-noise of the source (max 60), dB;60;-;info
+S1_440Hz;defaults, velocity 1;harmonic-to-noise of the output (max 60), dB;23.44;-;info
+S1_440Hz;defaults, velocity 1;harmonic-to-noise lost, dB;36.56;>6 susp, >12 bad;bad
+S1_440Hz;defaults, velocity 1;pitch error (power-weighted 1-8), cents;-3.918;>5 susp, >10 bad;ok
+S1_440Hz;defaults, velocity 1;largest partial detuning 1-8, cents;-5.572;>10 susp, >1e+09 bad;ok
+S1_440Hz;defaults, velocity 1;output peak (limiter from 0.85);0.9963;>0.85 susp, >0.98 bad;bad
+S1_440Hz;defaults, velocity 1;constant tone: output level at 0.05 s re 2.8 s, dB;-9.087;-;info
+S1_440Hz;defaults, velocity 1;constant tone: output level at 0.10 s re 2.8 s, dB;-3.911;-;info
+S1_440Hz;defaults, velocity 1;constant tone: output level at 0.30 s re 2.8 s, dB;-0.02203;>3 susp, >6 bad;ok
+S1_440Hz;defaults, velocity 1;constant tone: output level at 1.00 s re 2.8 s, dB;-0.0242;-;info
+S1_440Hz;octave up;worst harmonic 1-8 after level alignment, dB;-2.067;>3 susp, >6 bad;ok
+S1_440Hz;octave up;worst harmonic 9-16 after level alignment, dB;-7.33;>6 susp, >1e+09 bad;suspicious
+S1_440Hz;octave up;overall level, output - source, dB;2.641;>4.5 susp, >9 bad;ok
+S1_440Hz;octave up;band distance (floor -60 dB), dB;12.64;>3 susp, >6 bad;suspicious
+S1_440Hz;octave up;band distance (floor -40 dB), dB;3.202;-;info
+S1_440Hz;octave up;harmonic-to-noise of the source (max 60), dB;60;-;info
+S1_440Hz;octave up;harmonic-to-noise of the output (max 60), dB;23.14;-;info
+S1_440Hz;octave up;harmonic-to-noise lost, dB;36.86;>6 susp, >12 bad;suspicious
+S1_440Hz;octave up;pitch error (power-weighted 1-8), cents;-3.888;>5 susp, >10 bad;ok
+S1_440Hz;octave up;largest partial detuning 1-8, cents;-5.528;>10 susp, >1e+09 bad;ok
+S1_440Hz;octave down;worst harmonic 1-8 after level alignment, dB;-0.6835;>3 susp, >6 bad;ok
+S1_440Hz;octave down;worst harmonic 9-16 after level alignment, dB;-1.837;>6 susp, >1e+09 bad;ok
+S1_440Hz;octave down;overall level, output - source, dB;2.851;>4.5 susp, >9 bad;ok
+S1_440Hz;octave down;band distance (floor -60 dB), dB;10.77;>3 susp, >6 bad;suspicious
+S1_440Hz;octave down;band distance (floor -40 dB), dB;1.22;-;info
+S1_440Hz;octave down;harmonic-to-noise of the source (max 60), dB;60;-;info
+S1_440Hz;octave down;harmonic-to-noise of the output (max 60), dB;23.7;-;info
+S1_440Hz;octave down;harmonic-to-noise lost, dB;36.3;>6 susp, >12 bad;suspicious
+S1_440Hz;octave down;pitch error (power-weighted 1-8), cents;-3.905;>5 susp, >10 bad;ok
+S1_440Hz;octave down;largest partial detuning 1-8, cents;-5.562;>10 susp, >1e+09 bad;ok
+S1_1760Hz;defaults;worst harmonic 1-8 after level alignment, dB;-13.72;>3 susp, >6 bad;bad
+S1_1760Hz;defaults;worst harmonic 9-16 after level alignment, dB;-22.76;>6 susp, >1e+09 bad;suspicious
+S1_1760Hz;defaults;overall level, output - source, dB;2.902;>4.5 susp, >9 bad;ok
+S1_1760Hz;defaults;band distance (floor -60 dB), dB;25.71;>3 susp, >6 bad;bad
+S1_1760Hz;defaults;band distance (floor -40 dB), dB;14.46;-;info
+S1_1760Hz;defaults;harmonic-to-noise of the source (max 60), dB;60;-;info
+S1_1760Hz;defaults;harmonic-to-noise of the output (max 60), dB;-7.744;-;info
+S1_1760Hz;defaults;harmonic-to-noise lost, dB;67.74;>6 susp, >12 bad;bad
+S1_1760Hz;defaults;pitch error (power-weighted 1-8), cents;-8.936;>5 susp, >10 bad;suspicious
+S1_1760Hz;defaults;largest partial detuning 1-8, cents;-12.25;>10 susp, >1e+09 bad;suspicious
+S1_1760Hz;defaults;constant tone: output level at 0.05 s re 2.8 s, dB;-28.96;-;info
+S1_1760Hz;defaults;constant tone: output level at 0.10 s re 2.8 s, dB;-23.78;-;info
+S1_1760Hz;defaults;constant tone: output level at 0.30 s re 2.8 s, dB;-15.49;>3 susp, >6 bad;bad
+S1_1760Hz;defaults;constant tone: output level at 1.00 s re 2.8 s, dB;-5.411;-;info
+S1_1760Hz;Residual Level 0;worst harmonic 1-8 after level alignment, dB;-13.85;>3 susp, >6 bad;bad
+S1_1760Hz;Residual Level 0;worst harmonic 9-16 after level alignment, dB;-23.34;>6 susp, >1e+09 bad;suspicious
+S1_1760Hz;Residual Level 0;overall level, output - source, dB;2.874;>4.5 susp, >9 bad;ok
+S1_1760Hz;Residual Level 0;band distance (floor -60 dB), dB;25.73;>3 susp, >6 bad;bad
+S1_1760Hz;Residual Level 0;band distance (floor -40 dB), dB;14.49;-;info
+S1_1760Hz;Residual Level 0;harmonic-to-noise of the source (max 60), dB;60;-;info
+S1_1760Hz;Residual Level 0;harmonic-to-noise of the output (max 60), dB;-7.648;-;info
+S1_1760Hz;Residual Level 0;harmonic-to-noise lost, dB;67.65;>6 susp, >12 bad;bad
+S1_1760Hz;Residual Level 0;pitch error (power-weighted 1-8), cents;-8.911;>5 susp, >10 bad;suspicious
+S1_1760Hz;Residual Level 0;largest partial detuning 1-8, cents;-12.21;>10 susp, >1e+09 bad;suspicious
+S1_1760Hz;Residual Level 0;constant tone: output level at 0.05 s re 2.8 s, dB;-29.1;-;info
+S1_1760Hz;Residual Level 0;constant tone: output level at 0.10 s re 2.8 s, dB;-23.92;-;info
+S1_1760Hz;Residual Level 0;constant tone: output level at 0.30 s re 2.8 s, dB;-15.47;>3 susp, >6 bad;bad
+S1_1760Hz;Residual Level 0;constant tone: output level at 1.00 s re 2.8 s, dB;-5.449;-;info
+S1_1760Hz;Partial Count 96;worst harmonic 1-8 after level alignment, dB;-14.75;>3 susp, >6 bad;bad
+S1_1760Hz;Partial Count 96;worst harmonic 9-16 after level alignment, dB;-13.02;>6 susp, >1e+09 bad;suspicious
+S1_1760Hz;Partial Count 96;overall level, output - source, dB;3.111;>4.5 susp, >9 bad;ok
+S1_1760Hz;Partial Count 96;band distance (floor -60 dB), dB;25.41;>3 susp, >6 bad;bad
+S1_1760Hz;Partial Count 96;band distance (floor -40 dB), dB;14.52;-;info
+S1_1760Hz;Partial Count 96;harmonic-to-noise of the source (max 60), dB;60;-;info
+S1_1760Hz;Partial Count 96;harmonic-to-noise of the output (max 60), dB;-8.017;-;info
+S1_1760Hz;Partial Count 96;harmonic-to-noise lost, dB;68.02;>6 susp, >12 bad;bad
+S1_1760Hz;Partial Count 96;pitch error (power-weighted 1-8), cents;3.645;>5 susp, >10 bad;ok
+S1_1760Hz;Partial Count 96;largest partial detuning 1-8, cents;-10.95;>10 susp, >1e+09 bad;suspicious
+S1_1760Hz;Partial Count 96;constant tone: output level at 0.05 s re 2.8 s, dB;-29.35;-;info
+S1_1760Hz;Partial Count 96;constant tone: output level at 0.10 s re 2.8 s, dB;-24.17;-;info
+S1_1760Hz;Partial Count 96;constant tone: output level at 0.30 s re 2.8 s, dB;-15.88;>3 susp, >6 bad;bad
+S1_1760Hz;Partial Count 96;constant tone: output level at 1.00 s re 2.8 s, dB;-5.799;-;info
+S1_1760Hz;defaults, velocity 1;worst harmonic 1-8 after level alignment, dB;-13.86;>3 susp, >6 bad;bad
+S1_1760Hz;defaults, velocity 1;worst harmonic 9-16 after level alignment, dB;-22.42;>6 susp, >1e+09 bad;suspicious
+S1_1760Hz;defaults, velocity 1;overall level, output - source, dB;2.8;>4.5 susp, >9 bad;ok
+S1_1760Hz;defaults, velocity 1;band distance (floor -60 dB), dB;25.9;>3 susp, >6 bad;bad
+S1_1760Hz;defaults, velocity 1;band distance (floor -40 dB), dB;14.42;-;info
+S1_1760Hz;defaults, velocity 1;harmonic-to-noise of the source (max 60), dB;60;-;info
+S1_1760Hz;defaults, velocity 1;harmonic-to-noise of the output (max 60), dB;-7.677;-;info
+S1_1760Hz;defaults, velocity 1;harmonic-to-noise lost, dB;67.68;>6 susp, >12 bad;bad
+S1_1760Hz;defaults, velocity 1;pitch error (power-weighted 1-8), cents;-8.931;>5 susp, >10 bad;suspicious
+S1_1760Hz;defaults, velocity 1;largest partial detuning 1-8, cents;-12.23;>10 susp, >1e+09 bad;suspicious
+S1_1760Hz;defaults, velocity 1;output peak (limiter from 0.85);1;>0.85 susp, >0.98 bad;bad
+S1_1760Hz;defaults, velocity 1;constant tone: output level at 0.05 s re 2.8 s, dB;-28.91;-;info
+S1_1760Hz;defaults, velocity 1;constant tone: output level at 0.10 s re 2.8 s, dB;-23.74;-;info
+S1_1760Hz;defaults, velocity 1;constant tone: output level at 0.30 s re 2.8 s, dB;-15.44;>3 susp, >6 bad;bad
+S1_1760Hz;defaults, velocity 1;constant tone: output level at 1.00 s re 2.8 s, dB;-5.366;-;info
+S1_1760Hz;octave up;worst harmonic 1-8 after level alignment, dB;-14.16;>3 susp, >6 bad;suspicious
+S1_1760Hz;octave up;worst harmonic 9-16 after level alignment, dB;0;>6 susp, >1e+09 bad;ok
+S1_1760Hz;octave up;overall level, output - source, dB;2.326;>4.5 susp, >9 bad;ok
+S1_1760Hz;octave up;band distance (floor -60 dB), dB;22.57;>3 susp, >6 bad;suspicious
+S1_1760Hz;octave up;band distance (floor -40 dB), dB;12.11;-;info
+S1_1760Hz;octave up;harmonic-to-noise of the source (max 60), dB;60;-;info
+S1_1760Hz;octave up;harmonic-to-noise of the output (max 60), dB;-6.631;-;info
+S1_1760Hz;octave up;harmonic-to-noise lost, dB;66.63;>6 susp, >12 bad;suspicious
+S1_1760Hz;octave up;pitch error (power-weighted 1-8), cents;-2.419;>5 susp, >10 bad;ok
+S1_1760Hz;octave up;largest partial detuning 1-8, cents;-3.517;>10 susp, >1e+09 bad;ok
+S1_1760Hz;octave down;worst harmonic 1-8 after level alignment, dB;-12.98;>3 susp, >6 bad;suspicious
+S1_1760Hz;octave down;worst harmonic 9-16 after level alignment, dB;-20.62;>6 susp, >1e+09 bad;suspicious
+S1_1760Hz;octave down;overall level, output - source, dB;2.742;>4.5 susp, >9 bad;ok
+S1_1760Hz;octave down;band distance (floor -60 dB), dB;31.23;>3 susp, >6 bad;suspicious
+S1_1760Hz;octave down;band distance (floor -40 dB), dB;16.35;-;info
+S1_1760Hz;octave down;harmonic-to-noise of the source (max 60), dB;60;-;info
+S1_1760Hz;octave down;harmonic-to-noise of the output (max 60), dB;-5.702;-;info
+S1_1760Hz;octave down;harmonic-to-noise lost, dB;65.7;>6 susp, >12 bad;suspicious
+S1_1760Hz;octave down;pitch error (power-weighted 1-8), cents;14.2;>5 susp, >10 bad;bad
+S1_1760Hz;octave down;largest partial detuning 1-8, cents;25.29;>10 susp, >1e+09 bad;suspicious
+S2_vowel;defaults;worst harmonic 1-8 after level alignment, dB;-7.644;>3 susp, >6 bad;bad
+S2_vowel;defaults;worst harmonic 9-16 after level alignment, dB;-6.03;>6 susp, >1e+09 bad;suspicious
+S2_vowel;defaults;overall level, output - source, dB;5.443;>4.5 susp, >9 bad;suspicious
+S2_vowel;defaults;band distance (floor -60 dB), dB;20.5;>3 susp, >6 bad;bad
+S2_vowel;defaults;band distance (floor -40 dB), dB;9.25;-;info
+S2_vowel;defaults;harmonic-to-noise of the source (max 60), dB;60;-;info
+S2_vowel;defaults;harmonic-to-noise of the output (max 60), dB;0.3311;-;info
+S2_vowel;defaults;harmonic-to-noise lost, dB;59.67;>6 susp, >12 bad;bad
+S2_vowel;defaults;pitch error (power-weighted 1-8), cents;-2.331;>5 susp, >10 bad;ok
+S2_vowel;defaults;largest partial detuning 1-8, cents;-64.94;>10 susp, >1e+09 bad;suspicious
+S2_vowel;defaults;constant tone: output level at 0.05 s re 2.8 s, dB;-33.42;-;info
+S2_vowel;defaults;constant tone: output level at 0.10 s re 2.8 s, dB;-27.86;-;info
+S2_vowel;defaults;constant tone: output level at 0.30 s re 2.8 s, dB;-19.13;>3 susp, >6 bad;bad
+S2_vowel;defaults;constant tone: output level at 1.00 s re 2.8 s, dB;-8.968;-;info
+S2_vowel;Residual Level 0;worst harmonic 1-8 after level alignment, dB;-7.538;>3 susp, >6 bad;bad
+S2_vowel;Residual Level 0;worst harmonic 9-16 after level alignment, dB;-6.384;>6 susp, >1e+09 bad;suspicious
+S2_vowel;Residual Level 0;overall level, output - source, dB;5.44;>4.5 susp, >9 bad;suspicious
+S2_vowel;Residual Level 0;band distance (floor -60 dB), dB;20.51;>3 susp, >6 bad;bad
+S2_vowel;Residual Level 0;band distance (floor -40 dB), dB;9.261;-;info
+S2_vowel;Residual Level 0;harmonic-to-noise of the source (max 60), dB;60;-;info
+S2_vowel;Residual Level 0;harmonic-to-noise of the output (max 60), dB;0.5411;-;info
+S2_vowel;Residual Level 0;harmonic-to-noise lost, dB;59.46;>6 susp, >12 bad;bad
+S2_vowel;Residual Level 0;pitch error (power-weighted 1-8), cents;4.119;>5 susp, >10 bad;ok
+S2_vowel;Residual Level 0;largest partial detuning 1-8, cents;-64.94;>10 susp, >1e+09 bad;suspicious
+S2_vowel;Residual Level 0;constant tone: output level at 0.05 s re 2.8 s, dB;-33.4;-;info
+S2_vowel;Residual Level 0;constant tone: output level at 0.10 s re 2.8 s, dB;-27.82;-;info
+S2_vowel;Residual Level 0;constant tone: output level at 0.30 s re 2.8 s, dB;-19.08;>3 susp, >6 bad;bad
+S2_vowel;Residual Level 0;constant tone: output level at 1.00 s re 2.8 s, dB;-8.985;-;info
+S2_vowel;Partial Count 96;worst harmonic 1-8 after level alignment, dB;-8.56;>3 susp, >6 bad;bad
+S2_vowel;Partial Count 96;worst harmonic 9-16 after level alignment, dB;-4.983;>6 susp, >1e+09 bad;ok
+S2_vowel;Partial Count 96;overall level, output - source, dB;5.532;>4.5 susp, >9 bad;suspicious
+S2_vowel;Partial Count 96;band distance (floor -60 dB), dB;21.69;>3 susp, >6 bad;bad
+S2_vowel;Partial Count 96;band distance (floor -40 dB), dB;9.606;-;info
+S2_vowel;Partial Count 96;harmonic-to-noise of the source (max 60), dB;60;-;info
+S2_vowel;Partial Count 96;harmonic-to-noise of the output (max 60), dB;0.08756;-;info
+S2_vowel;Partial Count 96;harmonic-to-noise lost, dB;59.91;>6 susp, >12 bad;bad
+S2_vowel;Partial Count 96;pitch error (power-weighted 1-8), cents;-4.231;>5 susp, >10 bad;ok
+S2_vowel;Partial Count 96;largest partial detuning 1-8, cents;-55.01;>10 susp, >1e+09 bad;suspicious
+S2_vowel;Partial Count 96;constant tone: output level at 0.05 s re 2.8 s, dB;-33.06;-;info
+S2_vowel;Partial Count 96;constant tone: output level at 0.10 s re 2.8 s, dB;-27.25;-;info
+S2_vowel;Partial Count 96;constant tone: output level at 0.30 s re 2.8 s, dB;-18.57;>3 susp, >6 bad;bad
+S2_vowel;Partial Count 96;constant tone: output level at 1.00 s re 2.8 s, dB;-8.597;-;info
+S2_vowel;defaults, velocity 1;worst harmonic 1-8 after level alignment, dB;-7.701;>3 susp, >6 bad;bad
+S2_vowel;defaults, velocity 1;worst harmonic 9-16 after level alignment, dB;-6.021;>6 susp, >1e+09 bad;suspicious
+S2_vowel;defaults, velocity 1;overall level, output - source, dB;5.415;>4.5 susp, >9 bad;suspicious
+S2_vowel;defaults, velocity 1;band distance (floor -60 dB), dB;20.51;>3 susp, >6 bad;bad
+S2_vowel;defaults, velocity 1;band distance (floor -40 dB), dB;9.25;-;info
+S2_vowel;defaults, velocity 1;harmonic-to-noise of the source (max 60), dB;60;-;info
+S2_vowel;defaults, velocity 1;harmonic-to-noise of the output (max 60), dB;0.3435;-;info
+S2_vowel;defaults, velocity 1;harmonic-to-noise lost, dB;59.66;>6 susp, >12 bad;bad
+S2_vowel;defaults, velocity 1;pitch error (power-weighted 1-8), cents;-2.31;>5 susp, >10 bad;ok
+S2_vowel;defaults, velocity 1;largest partial detuning 1-8, cents;-64.94;>10 susp, >1e+09 bad;suspicious
+S2_vowel;defaults, velocity 1;output peak (limiter from 0.85);1;>0.85 susp, >0.98 bad;bad
+S2_vowel;defaults, velocity 1;constant tone: output level at 0.05 s re 2.8 s, dB;-33.35;-;info
+S2_vowel;defaults, velocity 1;constant tone: output level at 0.10 s re 2.8 s, dB;-27.79;-;info
+S2_vowel;defaults, velocity 1;constant tone: output level at 0.30 s re 2.8 s, dB;-19.06;>3 susp, >6 bad;bad
+S2_vowel;defaults, velocity 1;constant tone: output level at 1.00 s re 2.8 s, dB;-8.897;-;info
+S2_vowel;octave up;worst harmonic 1-8 after level alignment, dB;-8.883;>3 susp, >6 bad;suspicious
+S2_vowel;octave up;worst harmonic 9-16 after level alignment, dB;-9.51;>6 susp, >1e+09 bad;suspicious
+S2_vowel;octave up;overall level, output - source, dB;5.33;>4.5 susp, >9 bad;suspicious
+S2_vowel;octave up;band distance (floor -60 dB), dB;20.27;>3 susp, >6 bad;suspicious
+S2_vowel;octave up;band distance (floor -40 dB), dB;8.139;-;info
+S2_vowel;octave up;harmonic-to-noise of the source (max 60), dB;60;-;info
+S2_vowel;octave up;harmonic-to-noise of the output (max 60), dB;-0.2771;-;info
+S2_vowel;octave up;harmonic-to-noise lost, dB;60.28;>6 susp, >12 bad;suspicious
+S2_vowel;octave up;pitch error (power-weighted 1-8), cents;3.766;>5 susp, >10 bad;ok
+S2_vowel;octave up;largest partial detuning 1-8, cents;43.28;>10 susp, >1e+09 bad;suspicious
+S2_vowel;octave down;worst harmonic 1-8 after level alignment, dB;-9.079;>3 susp, >6 bad;suspicious
+S2_vowel;octave down;worst harmonic 9-16 after level alignment, dB;6.952;>6 susp, >1e+09 bad;suspicious
+S2_vowel;octave down;overall level, output - source, dB;5.316;>4.5 susp, >9 bad;suspicious
+S2_vowel;octave down;band distance (floor -60 dB), dB;16.94;>3 susp, >6 bad;suspicious
+S2_vowel;octave down;band distance (floor -40 dB), dB;8.782;-;info
+S2_vowel;octave down;harmonic-to-noise of the source (max 60), dB;60;-;info
+S2_vowel;octave down;harmonic-to-noise of the output (max 60), dB;1.214;-;info
+S2_vowel;octave down;harmonic-to-noise lost, dB;58.79;>6 susp, >12 bad;suspicious
+S2_vowel;octave down;pitch error (power-weighted 1-8), cents;6.697;>5 susp, >10 bad;suspicious
+S2_vowel;octave down;largest partial detuning 1-8, cents;53.48;>10 susp, >1e+09 bad;suspicious
+S3_B1e-4;defaults;worst harmonic 1-8 after level alignment, dB;-17.12;>3 susp, >6 bad;bad
+S3_B1e-4;defaults;worst harmonic 9-16 after level alignment, dB;-8.378;>6 susp, >1e+09 bad;suspicious
+S3_B1e-4;defaults;overall level, output - source, dB;14.49;>4.5 susp, >9 bad;bad
+S3_B1e-4;defaults;band distance (floor -60 dB), dB;16.43;>3 susp, >6 bad;bad
+S3_B1e-4;defaults;band distance (floor -40 dB), dB;6.666;-;info
+S3_B1e-4;defaults;harmonic-to-noise of the source (max 60), dB;60;-;info
+S3_B1e-4;defaults;harmonic-to-noise of the output (max 60), dB;9.778;-;info
+S3_B1e-4;defaults;harmonic-to-noise lost, dB;50.22;>6 susp, >12 bad;bad
+S3_B1e-4;defaults;pitch error (power-weighted 1-8), cents;-16.24;>5 susp, >10 bad;bad
+S3_B1e-4;defaults;largest partial detuning 1-8, cents;-40.2;>10 susp, >1e+09 bad;suspicious
+S3_B1e-4;defaults;envelope correlation at the best lag;0.9625;<0.95 susp, <0.8 bad;ok
+S3_B1e-4;defaults;envelope lag, ms;120;-;info
+S3_B1e-4;defaults;level at 0.1 s re 0.2 s: output minus source, dB;-0.6306;-;info
+S3_B1e-4;defaults;level at 0.5 s re 0.2 s: output minus source, dB;5.241;-;info
+S3_B1e-4;defaults;level at 1.0 s re 0.2 s: output minus source, dB;-1.767;-;info
+S3_B1e-4;defaults;level at 1.5 s re 0.2 s: output minus source, dB;-82.69;-;info
+S3_B1e-4;defaults;level at 2.0 s re 0.2 s: output minus source, dB;-82.24;-;info
+S3_B1e-4;Residual Level 0;worst harmonic 1-8 after level alignment, dB;-17.31;>3 susp, >6 bad;bad
+S3_B1e-4;Residual Level 0;worst harmonic 9-16 after level alignment, dB;-9.317;>6 susp, >1e+09 bad;suspicious
+S3_B1e-4;Residual Level 0;overall level, output - source, dB;14.48;>4.5 susp, >9 bad;bad
+S3_B1e-4;Residual Level 0;band distance (floor -60 dB), dB;16.48;>3 susp, >6 bad;bad
+S3_B1e-4;Residual Level 0;band distance (floor -40 dB), dB;6.708;-;info
+S3_B1e-4;Residual Level 0;harmonic-to-noise of the source (max 60), dB;60;-;info
+S3_B1e-4;Residual Level 0;harmonic-to-noise of the output (max 60), dB;9.76;-;info
+S3_B1e-4;Residual Level 0;harmonic-to-noise lost, dB;50.24;>6 susp, >12 bad;bad
+S3_B1e-4;Residual Level 0;pitch error (power-weighted 1-8), cents;-16.2;>5 susp, >10 bad;bad
+S3_B1e-4;Residual Level 0;largest partial detuning 1-8, cents;-40.2;>10 susp, >1e+09 bad;suspicious
+S3_B1e-4;Residual Level 0;envelope correlation at the best lag;0.9632;<0.95 susp, <0.8 bad;ok
+S3_B1e-4;Residual Level 0;envelope lag, ms;120;-;info
+S3_B1e-4;Residual Level 0;level at 0.1 s re 0.2 s: output minus source, dB;-0.7165;-;info
+S3_B1e-4;Residual Level 0;level at 0.5 s re 0.2 s: output minus source, dB;5.186;-;info
+S3_B1e-4;Residual Level 0;level at 1.0 s re 0.2 s: output minus source, dB;-1.767;-;info
+S3_B1e-4;Residual Level 0;level at 1.5 s re 0.2 s: output minus source, dB;-201;-;info
+S3_B1e-4;Residual Level 0;level at 2.0 s re 0.2 s: output minus source, dB;-186;-;info
+S3_B1e-4;Partial Count 96;worst harmonic 1-8 after level alignment, dB;-18.16;>3 susp, >6 bad;bad
+S3_B1e-4;Partial Count 96;worst harmonic 9-16 after level alignment, dB;-10.29;>6 susp, >1e+09 bad;suspicious
+S3_B1e-4;Partial Count 96;overall level, output - source, dB;14.53;>4.5 susp, >9 bad;bad
+S3_B1e-4;Partial Count 96;band distance (floor -60 dB), dB;19.09;>3 susp, >6 bad;bad
+S3_B1e-4;Partial Count 96;band distance (floor -40 dB), dB;6.794;-;info
+S3_B1e-4;Partial Count 96;harmonic-to-noise of the source (max 60), dB;60;-;info
+S3_B1e-4;Partial Count 96;harmonic-to-noise of the output (max 60), dB;9.533;-;info
+S3_B1e-4;Partial Count 96;harmonic-to-noise lost, dB;50.47;>6 susp, >12 bad;bad
+S3_B1e-4;Partial Count 96;pitch error (power-weighted 1-8), cents;-13.41;>5 susp, >10 bad;bad
+S3_B1e-4;Partial Count 96;largest partial detuning 1-8, cents;-58.9;>10 susp, >1e+09 bad;suspicious
+S3_B1e-4;Partial Count 96;envelope correlation at the best lag;0.9611;<0.95 susp, <0.8 bad;ok
+S3_B1e-4;Partial Count 96;envelope lag, ms;120;-;info
+S3_B1e-4;Partial Count 96;level at 0.1 s re 0.2 s: output minus source, dB;-0.6799;-;info
+S3_B1e-4;Partial Count 96;level at 0.5 s re 0.2 s: output minus source, dB;5.538;-;info
+S3_B1e-4;Partial Count 96;level at 1.0 s re 0.2 s: output minus source, dB;-1.722;-;info
+S3_B1e-4;Partial Count 96;level at 1.5 s re 0.2 s: output minus source, dB;-82.65;-;info
+S3_B1e-4;Partial Count 96;level at 2.0 s re 0.2 s: output minus source, dB;-82.21;-;info
+S3_B1e-4;defaults, velocity 1;worst harmonic 1-8 after level alignment, dB;-17.12;>3 susp, >6 bad;bad
+S3_B1e-4;defaults, velocity 1;worst harmonic 9-16 after level alignment, dB;-8.378;>6 susp, >1e+09 bad;suspicious
+S3_B1e-4;defaults, velocity 1;overall level, output - source, dB;14.49;>4.5 susp, >9 bad;bad
+S3_B1e-4;defaults, velocity 1;band distance (floor -60 dB), dB;16.43;>3 susp, >6 bad;bad
+S3_B1e-4;defaults, velocity 1;band distance (floor -40 dB), dB;6.666;-;info
+S3_B1e-4;defaults, velocity 1;harmonic-to-noise of the source (max 60), dB;60;-;info
+S3_B1e-4;defaults, velocity 1;harmonic-to-noise of the output (max 60), dB;9.778;-;info
+S3_B1e-4;defaults, velocity 1;harmonic-to-noise lost, dB;50.22;>6 susp, >12 bad;bad
+S3_B1e-4;defaults, velocity 1;pitch error (power-weighted 1-8), cents;-16.24;>5 susp, >10 bad;bad
+S3_B1e-4;defaults, velocity 1;largest partial detuning 1-8, cents;-40.2;>10 susp, >1e+09 bad;suspicious
+S3_B1e-4;defaults, velocity 1;envelope correlation at the best lag;0.9625;<0.95 susp, <0.8 bad;ok
+S3_B1e-4;defaults, velocity 1;envelope lag, ms;120;-;info
+S3_B1e-4;defaults, velocity 1;level at 0.1 s re 0.2 s: output minus source, dB;-0.6312;-;info
+S3_B1e-4;defaults, velocity 1;level at 0.5 s re 0.2 s: output minus source, dB;5.241;-;info
+S3_B1e-4;defaults, velocity 1;level at 1.0 s re 0.2 s: output minus source, dB;-1.767;-;info
+S3_B1e-4;defaults, velocity 1;level at 1.5 s re 0.2 s: output minus source, dB;-82.69;-;info
+S3_B1e-4;defaults, velocity 1;level at 2.0 s re 0.2 s: output minus source, dB;-82.24;-;info
+S3_B1e-4;defaults, velocity 1;output peak (limiter from 0.85);0.975;>0.85 susp, >0.98 bad;suspicious
+S3_B1e-4;octave up;worst harmonic 1-8 after level alignment, dB;-20.91;>3 susp, >6 bad;suspicious
+S3_B1e-4;octave up;worst harmonic 9-16 after level alignment, dB;-11.87;>6 susp, >1e+09 bad;suspicious
+S3_B1e-4;octave up;overall level, output - source, dB;14.67;>4.5 susp, >9 bad;bad
+S3_B1e-4;octave up;band distance (floor -60 dB), dB;17.52;>3 susp, >6 bad;suspicious
+S3_B1e-4;octave up;band distance (floor -40 dB), dB;6.785;-;info
+S3_B1e-4;octave up;harmonic-to-noise of the source (max 60), dB;60;-;info
+S3_B1e-4;octave up;harmonic-to-noise of the output (max 60), dB;9.376;-;info
+S3_B1e-4;octave up;harmonic-to-noise lost, dB;50.62;>6 susp, >12 bad;suspicious
+S3_B1e-4;octave up;pitch error (power-weighted 1-8), cents;-15.5;>5 susp, >10 bad;bad
+S3_B1e-4;octave up;largest partial detuning 1-8, cents;-38.35;>10 susp, >1e+09 bad;suspicious
+S3_B1e-4;octave down;worst harmonic 1-8 after level alignment, dB;-16.95;>3 susp, >6 bad;suspicious
+S3_B1e-4;octave down;worst harmonic 9-16 after level alignment, dB;-8.584;>6 susp, >1e+09 bad;suspicious
+S3_B1e-4;octave down;overall level, output - source, dB;14.26;>4.5 susp, >9 bad;bad
+S3_B1e-4;octave down;band distance (floor -60 dB), dB;11.48;>3 susp, >6 bad;suspicious
+S3_B1e-4;octave down;band distance (floor -40 dB), dB;5.482;-;info
+S3_B1e-4;octave down;harmonic-to-noise of the source (max 60), dB;60;-;info
+S3_B1e-4;octave down;harmonic-to-noise of the output (max 60), dB;11.1;-;info
+S3_B1e-4;octave down;harmonic-to-noise lost, dB;48.9;>6 susp, >12 bad;suspicious
+S3_B1e-4;octave down;pitch error (power-weighted 1-8), cents;-10.93;>5 susp, >10 bad;bad
+S3_B1e-4;octave down;largest partial detuning 1-8, cents;-63.38;>10 susp, >1e+09 bad;suspicious
+S3_B1e-3;defaults;worst harmonic 1-8 after level alignment, dB;-18.33;>3 susp, >6 bad;bad
+S3_B1e-3;defaults;worst harmonic 9-16 after level alignment, dB;-12.33;>6 susp, >1e+09 bad;suspicious
+S3_B1e-3;defaults;overall level, output - source, dB;14.12;>4.5 susp, >9 bad;bad
+S3_B1e-3;defaults;band distance (floor -60 dB), dB;16.75;>3 susp, >6 bad;bad
+S3_B1e-3;defaults;band distance (floor -40 dB), dB;7.425;-;info
+S3_B1e-3;defaults;harmonic-to-noise of the source (max 60), dB;60;-;info
+S3_B1e-3;defaults;harmonic-to-noise of the output (max 60), dB;9.823;-;info
+S3_B1e-3;defaults;harmonic-to-noise lost, dB;50.18;>6 susp, >12 bad;bad
+S3_B1e-3;defaults;pitch error (power-weighted 1-8), cents;-23.33;>5 susp, >10 bad;bad
+S3_B1e-3;defaults;largest partial detuning 1-8, cents;-50.16;>10 susp, >1e+09 bad;suspicious
+S3_B1e-3;defaults;envelope correlation at the best lag;0.9562;<0.95 susp, <0.8 bad;ok
+S3_B1e-3;defaults;envelope lag, ms;100;-;info
+S3_B1e-3;defaults;level at 0.1 s re 0.2 s: output minus source, dB;-0.08885;-;info
+S3_B1e-3;defaults;level at 0.5 s re 0.2 s: output minus source, dB;5.75;-;info
+S3_B1e-3;defaults;level at 1.0 s re 0.2 s: output minus source, dB;-1.585;-;info
+S3_B1e-3;defaults;level at 1.5 s re 0.2 s: output minus source, dB;-16.05;-;info
+S3_B1e-3;defaults;level at 2.0 s re 0.2 s: output minus source, dB;-9.397;-;info
+S3_B1e-3;Residual Level 0;worst harmonic 1-8 after level alignment, dB;-18.38;>3 susp, >6 bad;bad
+S3_B1e-3;Residual Level 0;worst harmonic 9-16 after level alignment, dB;-12.39;>6 susp, >1e+09 bad;suspicious
+S3_B1e-3;Residual Level 0;overall level, output - source, dB;14.1;>4.5 susp, >9 bad;bad
+S3_B1e-3;Residual Level 0;band distance (floor -60 dB), dB;16.72;>3 susp, >6 bad;bad
+S3_B1e-3;Residual Level 0;band distance (floor -40 dB), dB;7.387;-;info
+S3_B1e-3;Residual Level 0;harmonic-to-noise of the source (max 60), dB;60;-;info
+S3_B1e-3;Residual Level 0;harmonic-to-noise of the output (max 60), dB;9.841;-;info
+S3_B1e-3;Residual Level 0;harmonic-to-noise lost, dB;50.16;>6 susp, >12 bad;bad
+S3_B1e-3;Residual Level 0;pitch error (power-weighted 1-8), cents;-23.32;>5 susp, >10 bad;bad
+S3_B1e-3;Residual Level 0;largest partial detuning 1-8, cents;-50.1;>10 susp, >1e+09 bad;suspicious
+S3_B1e-3;Residual Level 0;envelope correlation at the best lag;0.9565;<0.95 susp, <0.8 bad;ok
+S3_B1e-3;Residual Level 0;envelope lag, ms;100;-;info
+S3_B1e-3;Residual Level 0;level at 0.1 s re 0.2 s: output minus source, dB;-0.1942;-;info
+S3_B1e-3;Residual Level 0;level at 0.5 s re 0.2 s: output minus source, dB;5.679;-;info
+S3_B1e-3;Residual Level 0;level at 1.0 s re 0.2 s: output minus source, dB;-1.596;-;info
+S3_B1e-3;Residual Level 0;level at 1.5 s re 0.2 s: output minus source, dB;-16.06;-;info
+S3_B1e-3;Residual Level 0;level at 2.0 s re 0.2 s: output minus source, dB;-9.379;-;info
+S3_B1e-3;Partial Count 96;worst harmonic 1-8 after level alignment, dB;-20.63;>3 susp, >6 bad;bad
+S3_B1e-3;Partial Count 96;worst harmonic 9-16 after level alignment, dB;-9.466;>6 susp, >1e+09 bad;suspicious
+S3_B1e-3;Partial Count 96;overall level, output - source, dB;14.02;>4.5 susp, >9 bad;bad
+S3_B1e-3;Partial Count 96;band distance (floor -60 dB), dB;19.31;>3 susp, >6 bad;bad
+S3_B1e-3;Partial Count 96;band distance (floor -40 dB), dB;7.985;-;info
+S3_B1e-3;Partial Count 96;harmonic-to-noise of the source (max 60), dB;60;-;info
+S3_B1e-3;Partial Count 96;harmonic-to-noise of the output (max 60), dB;9.355;-;info
+S3_B1e-3;Partial Count 96;harmonic-to-noise lost, dB;50.65;>6 susp, >12 bad;bad
+S3_B1e-3;Partial Count 96;pitch error (power-weighted 1-8), cents;-19.11;>5 susp, >10 bad;bad
+S3_B1e-3;Partial Count 96;largest partial detuning 1-8, cents;57.62;>10 susp, >1e+09 bad;suspicious
+S3_B1e-3;Partial Count 96;envelope correlation at the best lag;0.9559;<0.95 susp, <0.8 bad;ok
+S3_B1e-3;Partial Count 96;envelope lag, ms;100;-;info
+S3_B1e-3;Partial Count 96;level at 0.1 s re 0.2 s: output minus source, dB;-0.3805;-;info
+S3_B1e-3;Partial Count 96;level at 0.5 s re 0.2 s: output minus source, dB;5.416;-;info
+S3_B1e-3;Partial Count 96;level at 1.0 s re 0.2 s: output minus source, dB;-1.007;-;info
+S3_B1e-3;Partial Count 96;level at 1.5 s re 0.2 s: output minus source, dB;-16.47;-;info
+S3_B1e-3;Partial Count 96;level at 2.0 s re 0.2 s: output minus source, dB;-8.544;-;info
+S3_B1e-3;defaults, velocity 1;worst harmonic 1-8 after level alignment, dB;-18.33;>3 susp, >6 bad;bad
+S3_B1e-3;defaults, velocity 1;worst harmonic 9-16 after level alignment, dB;-12.33;>6 susp, >1e+09 bad;suspicious
+S3_B1e-3;defaults, velocity 1;overall level, output - source, dB;14.12;>4.5 susp, >9 bad;bad
+S3_B1e-3;defaults, velocity 1;band distance (floor -60 dB), dB;16.75;>3 susp, >6 bad;bad
+S3_B1e-3;defaults, velocity 1;band distance (floor -40 dB), dB;7.425;-;info
+S3_B1e-3;defaults, velocity 1;harmonic-to-noise of the source (max 60), dB;60;-;info
+S3_B1e-3;defaults, velocity 1;harmonic-to-noise of the output (max 60), dB;9.823;-;info
+S3_B1e-3;defaults, velocity 1;harmonic-to-noise lost, dB;50.18;>6 susp, >12 bad;bad
+S3_B1e-3;defaults, velocity 1;pitch error (power-weighted 1-8), cents;-23.33;>5 susp, >10 bad;bad
+S3_B1e-3;defaults, velocity 1;largest partial detuning 1-8, cents;-50.16;>10 susp, >1e+09 bad;suspicious
+S3_B1e-3;defaults, velocity 1;envelope correlation at the best lag;0.9562;<0.95 susp, <0.8 bad;ok
+S3_B1e-3;defaults, velocity 1;envelope lag, ms;100;-;info
+S3_B1e-3;defaults, velocity 1;level at 0.1 s re 0.2 s: output minus source, dB;-0.09081;-;info
+S3_B1e-3;defaults, velocity 1;level at 0.5 s re 0.2 s: output minus source, dB;5.75;-;info
+S3_B1e-3;defaults, velocity 1;level at 1.0 s re 0.2 s: output minus source, dB;-1.585;-;info
+S3_B1e-3;defaults, velocity 1;level at 1.5 s re 0.2 s: output minus source, dB;-16.05;-;info
+S3_B1e-3;defaults, velocity 1;level at 2.0 s re 0.2 s: output minus source, dB;-9.397;-;info
+S3_B1e-3;defaults, velocity 1;output peak (limiter from 0.85);0.9414;>0.85 susp, >0.98 bad;suspicious
+S3_B1e-3;octave up;worst harmonic 1-8 after level alignment, dB;-21.55;>3 susp, >6 bad;suspicious
+S3_B1e-3;octave up;worst harmonic 9-16 after level alignment, dB;-16.76;>6 susp, >1e+09 bad;suspicious
+S3_B1e-3;octave up;overall level, output - source, dB;14.3;>4.5 susp, >9 bad;bad
+S3_B1e-3;octave up;band distance (floor -60 dB), dB;19.52;>3 susp, >6 bad;suspicious
+S3_B1e-3;octave up;band distance (floor -40 dB), dB;7.532;-;info
+S3_B1e-3;octave up;harmonic-to-noise of the source (max 60), dB;60;-;info
+S3_B1e-3;octave up;harmonic-to-noise of the output (max 60), dB;9.531;-;info
+S3_B1e-3;octave up;harmonic-to-noise lost, dB;50.47;>6 susp, >12 bad;suspicious
+S3_B1e-3;octave up;pitch error (power-weighted 1-8), cents;-19.8;>5 susp, >10 bad;bad
+S3_B1e-3;octave up;largest partial detuning 1-8, cents;-51.6;>10 susp, >1e+09 bad;suspicious
+S3_B1e-3;octave down;worst harmonic 1-8 after level alignment, dB;-19.7;>3 susp, >6 bad;suspicious
+S3_B1e-3;octave down;worst harmonic 9-16 after level alignment, dB;-8.229;>6 susp, >1e+09 bad;suspicious
+S3_B1e-3;octave down;overall level, output - source, dB;13.82;>4.5 susp, >9 bad;bad
+S3_B1e-3;octave down;band distance (floor -60 dB), dB;10.2;>3 susp, >6 bad;suspicious
+S3_B1e-3;octave down;band distance (floor -40 dB), dB;4.829;-;info
+S3_B1e-3;octave down;harmonic-to-noise of the source (max 60), dB;60;-;info
+S3_B1e-3;octave down;harmonic-to-noise of the output (max 60), dB;10.64;-;info
+S3_B1e-3;octave down;harmonic-to-noise lost, dB;49.36;>6 susp, >12 bad;suspicious
+S3_B1e-3;octave down;pitch error (power-weighted 1-8), cents;-31.68;>5 susp, >10 bad;bad
+S3_B1e-3;octave down;largest partial detuning 1-8, cents;-84.9;>10 susp, >1e+09 bad;suspicious
+S4_snr20;defaults;worst harmonic 1-8 after level alignment, dB;-1.68;>3 susp, >6 bad;ok
+S4_snr20;defaults;worst harmonic 9-16 after level alignment, dB;-2.637;>6 susp, >1e+09 bad;ok
+S4_snr20;defaults;overall level, output - source, dB;4.383;>4.5 susp, >9 bad;ok
+S4_snr20;defaults;band distance (floor -60 dB), dB;13.3;>3 susp, >6 bad;bad
+S4_snr20;defaults;band distance (floor -40 dB), dB;7.879;-;info
+S4_snr20;defaults;harmonic-to-noise of the source (max 60), dB;20.91;-;info
+S4_snr20;defaults;harmonic-to-noise of the output (max 60), dB;13.92;-;info
+S4_snr20;defaults;harmonic-to-noise lost, dB;6.99;>6 susp, >12 bad;suspicious
+S4_snr20;defaults;pitch error (power-weighted 1-8), cents;-5.093;>5 susp, >10 bad;suspicious
+S4_snr20;defaults;largest partial detuning 1-8, cents;-6.092;>10 susp, >1e+09 bad;ok
+S4_snr20;defaults;constant tone: output level at 0.05 s re 2.8 s, dB;-28.8;-;info
+S4_snr20;defaults;constant tone: output level at 0.10 s re 2.8 s, dB;-23.56;-;info
+S4_snr20;defaults;constant tone: output level at 0.30 s re 2.8 s, dB;-15.12;>3 susp, >6 bad;bad
+S4_snr20;defaults;constant tone: output level at 1.00 s re 2.8 s, dB;-5.001;-;info
+S4_snr20;Residual Level 0;worst harmonic 1-8 after level alignment, dB;-1.672;>3 susp, >6 bad;ok
+S4_snr20;Residual Level 0;worst harmonic 9-16 after level alignment, dB;-2.74;>6 susp, >1e+09 bad;ok
+S4_snr20;Residual Level 0;overall level, output - source, dB;4.426;>4.5 susp, >9 bad;ok
+S4_snr20;Residual Level 0;band distance (floor -60 dB), dB;13.83;>3 susp, >6 bad;bad
+S4_snr20;Residual Level 0;band distance (floor -40 dB), dB;7.605;-;info
+S4_snr20;Residual Level 0;harmonic-to-noise of the source (max 60), dB;20.91;-;info
+S4_snr20;Residual Level 0;harmonic-to-noise of the output (max 60), dB;14.36;-;info
+S4_snr20;Residual Level 0;harmonic-to-noise lost, dB;6.547;>6 susp, >12 bad;suspicious
+S4_snr20;Residual Level 0;pitch error (power-weighted 1-8), cents;-5.099;>5 susp, >10 bad;suspicious
+S4_snr20;Residual Level 0;largest partial detuning 1-8, cents;-6.102;>10 susp, >1e+09 bad;ok
+S4_snr20;Residual Level 0;constant tone: output level at 0.05 s re 2.8 s, dB;-28.72;-;info
+S4_snr20;Residual Level 0;constant tone: output level at 0.10 s re 2.8 s, dB;-23.69;-;info
+S4_snr20;Residual Level 0;constant tone: output level at 0.30 s re 2.8 s, dB;-15.22;>3 susp, >6 bad;bad
+S4_snr20;Residual Level 0;constant tone: output level at 1.00 s re 2.8 s, dB;-5.014;-;info
+S4_snr20;Partial Count 96;worst harmonic 1-8 after level alignment, dB;-1.37;>3 susp, >6 bad;ok
+S4_snr20;Partial Count 96;worst harmonic 9-16 after level alignment, dB;-2.142;>6 susp, >1e+09 bad;ok
+S4_snr20;Partial Count 96;overall level, output - source, dB;4.301;>4.5 susp, >9 bad;ok
+S4_snr20;Partial Count 96;band distance (floor -60 dB), dB;12.3;>3 susp, >6 bad;bad
+S4_snr20;Partial Count 96;band distance (floor -40 dB), dB;7.12;-;info
+S4_snr20;Partial Count 96;harmonic-to-noise of the source (max 60), dB;20.91;-;info
+S4_snr20;Partial Count 96;harmonic-to-noise of the output (max 60), dB;13.49;-;info
+S4_snr20;Partial Count 96;harmonic-to-noise lost, dB;7.423;>6 susp, >12 bad;suspicious
+S4_snr20;Partial Count 96;pitch error (power-weighted 1-8), cents;-5.033;>5 susp, >10 bad;suspicious
+S4_snr20;Partial Count 96;largest partial detuning 1-8, cents;-6.023;>10 susp, >1e+09 bad;ok
+S4_snr20;Partial Count 96;constant tone: output level at 0.05 s re 2.8 s, dB;-29.01;-;info
+S4_snr20;Partial Count 96;constant tone: output level at 0.10 s re 2.8 s, dB;-23.66;-;info
+S4_snr20;Partial Count 96;constant tone: output level at 0.30 s re 2.8 s, dB;-14.94;>3 susp, >6 bad;bad
+S4_snr20;Partial Count 96;constant tone: output level at 1.00 s re 2.8 s, dB;-5.065;-;info
+S4_snr20;defaults, velocity 1;worst harmonic 1-8 after level alignment, dB;-1.68;>3 susp, >6 bad;ok
+S4_snr20;defaults, velocity 1;worst harmonic 9-16 after level alignment, dB;-2.638;>6 susp, >1e+09 bad;ok
+S4_snr20;defaults, velocity 1;overall level, output - source, dB;4.383;>4.5 susp, >9 bad;ok
+S4_snr20;defaults, velocity 1;band distance (floor -60 dB), dB;13.3;>3 susp, >6 bad;bad
+S4_snr20;defaults, velocity 1;band distance (floor -40 dB), dB;7.879;-;info
+S4_snr20;defaults, velocity 1;harmonic-to-noise of the source (max 60), dB;20.91;-;info
+S4_snr20;defaults, velocity 1;harmonic-to-noise of the output (max 60), dB;13.92;-;info
+S4_snr20;defaults, velocity 1;harmonic-to-noise lost, dB;6.989;>6 susp, >12 bad;suspicious
+S4_snr20;defaults, velocity 1;pitch error (power-weighted 1-8), cents;-5.093;>5 susp, >10 bad;suspicious
+S4_snr20;defaults, velocity 1;largest partial detuning 1-8, cents;-6.092;>10 susp, >1e+09 bad;ok
+S4_snr20;defaults, velocity 1;output peak (limiter from 0.85);0.9812;>0.85 susp, >0.98 bad;bad
+S4_snr20;defaults, velocity 1;constant tone: output level at 0.05 s re 2.8 s, dB;-28.8;-;info
+S4_snr20;defaults, velocity 1;constant tone: output level at 0.10 s re 2.8 s, dB;-23.56;-;info
+S4_snr20;defaults, velocity 1;constant tone: output level at 0.30 s re 2.8 s, dB;-15.12;>3 susp, >6 bad;bad
+S4_snr20;defaults, velocity 1;constant tone: output level at 1.00 s re 2.8 s, dB;-5.001;-;info
+S4_snr20;octave up;worst harmonic 1-8 after level alignment, dB;-1.46;>3 susp, >6 bad;ok
+S4_snr20;octave up;worst harmonic 9-16 after level alignment, dB;-3.446;>6 susp, >1e+09 bad;ok
+S4_snr20;octave up;overall level, output - source, dB;4.131;>4.5 susp, >9 bad;ok
+S4_snr20;octave up;band distance (floor -60 dB), dB;9.3;>3 susp, >6 bad;suspicious
+S4_snr20;octave up;band distance (floor -40 dB), dB;5.824;-;info
+S4_snr20;octave up;harmonic-to-noise of the source (max 60), dB;20.63;-;info
+S4_snr20;octave up;harmonic-to-noise of the output (max 60), dB;13.42;-;info
+S4_snr20;octave up;harmonic-to-noise lost, dB;7.209;>6 susp, >12 bad;suspicious
+S4_snr20;octave up;pitch error (power-weighted 1-8), cents;-5.044;>5 susp, >10 bad;suspicious
+S4_snr20;octave up;largest partial detuning 1-8, cents;-5.991;>10 susp, >1e+09 bad;ok
+S4_snr20;octave down;worst harmonic 1-8 after level alignment, dB;-2.045;>3 susp, >6 bad;ok
+S4_snr20;octave down;worst harmonic 9-16 after level alignment, dB;-2.319;>6 susp, >1e+09 bad;ok
+S4_snr20;octave down;overall level, output - source, dB;4.239;>4.5 susp, >9 bad;ok
+S4_snr20;octave down;band distance (floor -60 dB), dB;13.03;>3 susp, >6 bad;suspicious
+S4_snr20;octave down;band distance (floor -40 dB), dB;6.774;-;info
+S4_snr20;octave down;harmonic-to-noise of the source (max 60), dB;21.47;-;info
+S4_snr20;octave down;harmonic-to-noise of the output (max 60), dB;14.58;-;info
+S4_snr20;octave down;harmonic-to-noise lost, dB;6.896;>6 susp, >12 bad;suspicious
+S4_snr20;octave down;pitch error (power-weighted 1-8), cents;-4.765;>5 susp, >10 bad;ok
+S4_snr20;octave down;largest partial detuning 1-8, cents;-5.643;>10 susp, >1e+09 bad;ok
+S4_snr20;Residual Level 1.0 (plain), Harmonic Level 0;noise alone, output re true noise, dB;7.234;>3 susp, >6 bad;bad
+S6_50-200-0.5-300;defaults;worst harmonic 1-8 after level alignment, dB;-0.975;>3 susp, >6 bad;ok
+S6_50-200-0.5-300;defaults;worst harmonic 9-16 after level alignment, dB;-2.265;>6 susp, >1e+09 bad;ok
+S6_50-200-0.5-300;defaults;overall level, output - source, dB;2.786;>4.5 susp, >9 bad;ok
+S6_50-200-0.5-300;defaults;band distance (floor -60 dB), dB;18.47;>3 susp, >6 bad;bad
+S6_50-200-0.5-300;defaults;band distance (floor -40 dB), dB;6.819;-;info
+S6_50-200-0.5-300;defaults;harmonic-to-noise of the source (max 60), dB;60;-;info
+S6_50-200-0.5-300;defaults;harmonic-to-noise of the output (max 60), dB;15.16;-;info
+S6_50-200-0.5-300;defaults;harmonic-to-noise lost, dB;44.84;>6 susp, >12 bad;bad
+S6_50-200-0.5-300;defaults;pitch error (power-weighted 1-8), cents;-5.113;>5 susp, >10 bad;suspicious
+S6_50-200-0.5-300;defaults;largest partial detuning 1-8, cents;-6.093;>10 susp, >1e+09 bad;ok
+S6_50-200-0.5-300;defaults;envelope correlation at the best lag;0.6946;<0.95 susp, <0.8 bad;bad
+S6_50-200-0.5-300;defaults;envelope lag, ms;25;-;info
+S6_50-200-0.5-300;defaults;sustain / peak, output - source, dB;0.2265;>3 susp, >6 bad;ok
+S6_50-200-0.5-300;Residual Level 0;worst harmonic 1-8 after level alignment, dB;-1.025;>3 susp, >6 bad;ok
+S6_50-200-0.5-300;Residual Level 0;worst harmonic 9-16 after level alignment, dB;-2.311;>6 susp, >1e+09 bad;ok
+S6_50-200-0.5-300;Residual Level 0;overall level, output - source, dB;2.803;>4.5 susp, >9 bad;ok
+S6_50-200-0.5-300;Residual Level 0;band distance (floor -60 dB), dB;18.34;>3 susp, >6 bad;bad
+S6_50-200-0.5-300;Residual Level 0;band distance (floor -40 dB), dB;6.68;-;info
+S6_50-200-0.5-300;Residual Level 0;harmonic-to-noise of the source (max 60), dB;60;-;info
+S6_50-200-0.5-300;Residual Level 0;harmonic-to-noise of the output (max 60), dB;15.42;-;info
+S6_50-200-0.5-300;Residual Level 0;harmonic-to-noise lost, dB;44.58;>6 susp, >12 bad;bad
+S6_50-200-0.5-300;Residual Level 0;pitch error (power-weighted 1-8), cents;-5.083;>5 susp, >10 bad;suspicious
+S6_50-200-0.5-300;Residual Level 0;largest partial detuning 1-8, cents;-6.044;>10 susp, >1e+09 bad;ok
+S6_50-200-0.5-300;Residual Level 0;envelope correlation at the best lag;0.695;<0.95 susp, <0.8 bad;bad
+S6_50-200-0.5-300;Residual Level 0;envelope lag, ms;25;-;info
+S6_50-200-0.5-300;Residual Level 0;sustain / peak, output - source, dB;0.2529;>3 susp, >6 bad;ok
+S6_50-200-0.5-300;Partial Count 96;worst harmonic 1-8 after level alignment, dB;-1.477;>3 susp, >6 bad;ok
+S6_50-200-0.5-300;Partial Count 96;worst harmonic 9-16 after level alignment, dB;-2.356;>6 susp, >1e+09 bad;ok
+S6_50-200-0.5-300;Partial Count 96;overall level, output - source, dB;2.725;>4.5 susp, >9 bad;ok
+S6_50-200-0.5-300;Partial Count 96;band distance (floor -60 dB), dB;19.14;>3 susp, >6 bad;bad
+S6_50-200-0.5-300;Partial Count 96;band distance (floor -40 dB), dB;6.913;-;info
+S6_50-200-0.5-300;Partial Count 96;harmonic-to-noise of the source (max 60), dB;60;-;info
+S6_50-200-0.5-300;Partial Count 96;harmonic-to-noise of the output (max 60), dB;14.85;-;info
+S6_50-200-0.5-300;Partial Count 96;harmonic-to-noise lost, dB;45.15;>6 susp, >12 bad;bad
+S6_50-200-0.5-300;Partial Count 96;pitch error (power-weighted 1-8), cents;-5.095;>5 susp, >10 bad;suspicious
+S6_50-200-0.5-300;Partial Count 96;largest partial detuning 1-8, cents;-6.082;>10 susp, >1e+09 bad;ok
+S6_50-200-0.5-300;Partial Count 96;envelope correlation at the best lag;0.7105;<0.95 susp, <0.8 bad;bad
+S6_50-200-0.5-300;Partial Count 96;envelope lag, ms;25;-;info
+S6_50-200-0.5-300;Partial Count 96;sustain / peak, output - source, dB;0.7348;>3 susp, >6 bad;ok
+S6_50-200-0.5-300;defaults, velocity 1;worst harmonic 1-8 after level alignment, dB;-0.975;>3 susp, >6 bad;ok
+S6_50-200-0.5-300;defaults, velocity 1;worst harmonic 9-16 after level alignment, dB;-2.265;>6 susp, >1e+09 bad;ok
+S6_50-200-0.5-300;defaults, velocity 1;overall level, output - source, dB;2.786;>4.5 susp, >9 bad;ok
+S6_50-200-0.5-300;defaults, velocity 1;band distance (floor -60 dB), dB;18.47;>3 susp, >6 bad;bad
+S6_50-200-0.5-300;defaults, velocity 1;band distance (floor -40 dB), dB;6.819;-;info
+S6_50-200-0.5-300;defaults, velocity 1;harmonic-to-noise of the source (max 60), dB;60;-;info
+S6_50-200-0.5-300;defaults, velocity 1;harmonic-to-noise of the output (max 60), dB;15.16;-;info
+S6_50-200-0.5-300;defaults, velocity 1;harmonic-to-noise lost, dB;44.84;>6 susp, >12 bad;bad
+S6_50-200-0.5-300;defaults, velocity 1;pitch error (power-weighted 1-8), cents;-5.113;>5 susp, >10 bad;suspicious
+S6_50-200-0.5-300;defaults, velocity 1;largest partial detuning 1-8, cents;-6.093;>10 susp, >1e+09 bad;ok
+S6_50-200-0.5-300;defaults, velocity 1;envelope correlation at the best lag;0.7004;<0.95 susp, <0.8 bad;bad
+S6_50-200-0.5-300;defaults, velocity 1;envelope lag, ms;25;-;info
+S6_50-200-0.5-300;defaults, velocity 1;sustain / peak, output - source, dB;0.4502;>3 susp, >6 bad;ok
+S6_50-200-0.5-300;defaults, velocity 1;output peak (limiter from 0.85);0.9985;>0.85 susp, >0.98 bad;bad
+S6_50-200-0.5-300;octave up;worst harmonic 1-8 after level alignment, dB;-0.911;>3 susp, >6 bad;ok
+S6_50-200-0.5-300;octave up;worst harmonic 9-16 after level alignment, dB;-3.29;>6 susp, >1e+09 bad;ok
+S6_50-200-0.5-300;octave up;overall level, output - source, dB;2.584;>4.5 susp, >9 bad;ok
+S6_50-200-0.5-300;octave up;band distance (floor -60 dB), dB;16.76;>3 susp, >6 bad;suspicious
+S6_50-200-0.5-300;octave up;band distance (floor -40 dB), dB;5.2;-;info
+S6_50-200-0.5-300;octave up;harmonic-to-noise of the source (max 60), dB;60;-;info
+S6_50-200-0.5-300;octave up;harmonic-to-noise of the output (max 60), dB;15.36;-;info
+S6_50-200-0.5-300;octave up;harmonic-to-noise lost, dB;44.64;>6 susp, >12 bad;suspicious
+S6_50-200-0.5-300;octave up;pitch error (power-weighted 1-8), cents;-5.011;>5 susp, >10 bad;suspicious
+S6_50-200-0.5-300;octave up;largest partial detuning 1-8, cents;-5.943;>10 susp, >1e+09 bad;ok
+S6_50-200-0.5-300;octave down;worst harmonic 1-8 after level alignment, dB;-1.84;>3 susp, >6 bad;ok
+S6_50-200-0.5-300;octave down;worst harmonic 9-16 after level alignment, dB;-2.419;>6 susp, >1e+09 bad;ok
+S6_50-200-0.5-300;octave down;overall level, output - source, dB;2.661;>4.5 susp, >9 bad;ok
+S6_50-200-0.5-300;octave down;band distance (floor -60 dB), dB;15.63;>3 susp, >6 bad;suspicious
+S6_50-200-0.5-300;octave down;band distance (floor -40 dB), dB;5.387;-;info
+S6_50-200-0.5-300;octave down;harmonic-to-noise of the source (max 60), dB;60;-;info
+S6_50-200-0.5-300;octave down;harmonic-to-noise of the output (max 60), dB;15.49;-;info
+S6_50-200-0.5-300;octave down;harmonic-to-noise lost, dB;44.51;>6 susp, >12 bad;suspicious
+S6_50-200-0.5-300;octave down;pitch error (power-weighted 1-8), cents;-4.837;>5 susp, >10 bad;ok
+S6_50-200-0.5-300;octave down;largest partial detuning 1-8, cents;-5.575;>10 susp, >1e+09 bad;ok
+S6_5-600-0.25-150;defaults;worst harmonic 1-8 after level alignment, dB;-1.367;>3 susp, >6 bad;ok
+S6_5-600-0.25-150;defaults;worst harmonic 9-16 after level alignment, dB;-2.469;>6 susp, >1e+09 bad;ok
+S6_5-600-0.25-150;defaults;overall level, output - source, dB;2.777;>4.5 susp, >9 bad;ok
+S6_5-600-0.25-150;defaults;band distance (floor -60 dB), dB;18.3;>3 susp, >6 bad;bad
+S6_5-600-0.25-150;defaults;band distance (floor -40 dB), dB;6.79;-;info
+S6_5-600-0.25-150;defaults;harmonic-to-noise of the source (max 60), dB;60;-;info
+S6_5-600-0.25-150;defaults;harmonic-to-noise of the output (max 60), dB;15.65;-;info
+S6_5-600-0.25-150;defaults;harmonic-to-noise lost, dB;44.35;>6 susp, >12 bad;bad
+S6_5-600-0.25-150;defaults;pitch error (power-weighted 1-8), cents;-4.986;>5 susp, >10 bad;ok
+S6_5-600-0.25-150;defaults;largest partial detuning 1-8, cents;-5.912;>10 susp, >1e+09 bad;ok
+S6_5-600-0.25-150;defaults;envelope correlation at the best lag;0.9826;<0.95 susp, <0.8 bad;ok
+S6_5-600-0.25-150;defaults;envelope lag, ms;50;-;info
+S6_5-600-0.25-150;defaults;sustain / peak, output - source, dB;1.101;>3 susp, >6 bad;ok
+S6_5-600-0.25-150;Residual Level 0;worst harmonic 1-8 after level alignment, dB;-1.386;>3 susp, >6 bad;ok
+S6_5-600-0.25-150;Residual Level 0;worst harmonic 9-16 after level alignment, dB;-2.502;>6 susp, >1e+09 bad;ok
+S6_5-600-0.25-150;Residual Level 0;overall level, output - source, dB;2.787;>4.5 susp, >9 bad;ok
+S6_5-600-0.25-150;Residual Level 0;band distance (floor -60 dB), dB;18.25;>3 susp, >6 bad;bad
+S6_5-600-0.25-150;Residual Level 0;band distance (floor -40 dB), dB;6.745;-;info
+S6_5-600-0.25-150;Residual Level 0;harmonic-to-noise of the source (max 60), dB;60;-;info
+S6_5-600-0.25-150;Residual Level 0;harmonic-to-noise of the output (max 60), dB;15.72;-;info
+S6_5-600-0.25-150;Residual Level 0;harmonic-to-noise lost, dB;44.28;>6 susp, >12 bad;bad
+S6_5-600-0.25-150;Residual Level 0;pitch error (power-weighted 1-8), cents;-4.971;>5 susp, >10 bad;ok
+S6_5-600-0.25-150;Residual Level 0;largest partial detuning 1-8, cents;-5.888;>10 susp, >1e+09 bad;ok
+S6_5-600-0.25-150;Residual Level 0;envelope correlation at the best lag;0.9831;<0.95 susp, <0.8 bad;ok
+S6_5-600-0.25-150;Residual Level 0;envelope lag, ms;50;-;info
+S6_5-600-0.25-150;Residual Level 0;sustain / peak, output - source, dB;0.9801;>3 susp, >6 bad;ok
+S6_5-600-0.25-150;Partial Count 96;worst harmonic 1-8 after level alignment, dB;-1.633;>3 susp, >6 bad;ok
+S6_5-600-0.25-150;Partial Count 96;worst harmonic 9-16 after level alignment, dB;-2.107;>6 susp, >1e+09 bad;ok
+S6_5-600-0.25-150;Partial Count 96;overall level, output - source, dB;2.792;>4.5 susp, >9 bad;ok
+S6_5-600-0.25-150;Partial Count 96;band distance (floor -60 dB), dB;19.23;>3 susp, >6 bad;bad
+S6_5-600-0.25-150;Partial Count 96;band distance (floor -40 dB), dB;6.8;-;info
+S6_5-600-0.25-150;Partial Count 96;harmonic-to-noise of the source (max 60), dB;60;-;info
+S6_5-600-0.25-150;Partial Count 96;harmonic-to-noise of the output (max 60), dB;15.39;-;info
+S6_5-600-0.25-150;Partial Count 96;harmonic-to-noise lost, dB;44.61;>6 susp, >12 bad;bad
+S6_5-600-0.25-150;Partial Count 96;pitch error (power-weighted 1-8), cents;-4.966;>5 susp, >10 bad;ok
+S6_5-600-0.25-150;Partial Count 96;largest partial detuning 1-8, cents;-5.905;>10 susp, >1e+09 bad;ok
+S6_5-600-0.25-150;Partial Count 96;envelope correlation at the best lag;0.9831;<0.95 susp, <0.8 bad;ok
+S6_5-600-0.25-150;Partial Count 96;envelope lag, ms;50;-;info
+S6_5-600-0.25-150;Partial Count 96;sustain / peak, output - source, dB;1.051;>3 susp, >6 bad;ok
+S6_5-600-0.25-150;defaults, velocity 1;worst harmonic 1-8 after level alignment, dB;-1.367;>3 susp, >6 bad;ok
+S6_5-600-0.25-150;defaults, velocity 1;worst harmonic 9-16 after level alignment, dB;-2.469;>6 susp, >1e+09 bad;ok
+S6_5-600-0.25-150;defaults, velocity 1;overall level, output - source, dB;2.777;>4.5 susp, >9 bad;ok
+S6_5-600-0.25-150;defaults, velocity 1;band distance (floor -60 dB), dB;18.3;>3 susp, >6 bad;bad
+S6_5-600-0.25-150;defaults, velocity 1;band distance (floor -40 dB), dB;6.79;-;info
+S6_5-600-0.25-150;defaults, velocity 1;harmonic-to-noise of the source (max 60), dB;60;-;info
+S6_5-600-0.25-150;defaults, velocity 1;harmonic-to-noise of the output (max 60), dB;15.65;-;info
+S6_5-600-0.25-150;defaults, velocity 1;harmonic-to-noise lost, dB;44.35;>6 susp, >12 bad;bad
+S6_5-600-0.25-150;defaults, velocity 1;pitch error (power-weighted 1-8), cents;-4.986;>5 susp, >10 bad;ok
+S6_5-600-0.25-150;defaults, velocity 1;largest partial detuning 1-8, cents;-5.912;>10 susp, >1e+09 bad;ok
+S6_5-600-0.25-150;defaults, velocity 1;envelope correlation at the best lag;0.9827;<0.95 susp, <0.8 bad;ok
+S6_5-600-0.25-150;defaults, velocity 1;envelope lag, ms;50;-;info
+S6_5-600-0.25-150;defaults, velocity 1;sustain / peak, output - source, dB;1.212;>3 susp, >6 bad;ok
+S6_5-600-0.25-150;defaults, velocity 1;output peak (limiter from 0.85);0.9934;>0.85 susp, >0.98 bad;bad
+S6_5-600-0.25-150;octave up;worst harmonic 1-8 after level alignment, dB;-1.164;>3 susp, >6 bad;ok
+S6_5-600-0.25-150;octave up;worst harmonic 9-16 after level alignment, dB;-3.224;>6 susp, >1e+09 bad;ok
+S6_5-600-0.25-150;octave up;overall level, output - source, dB;2.626;>4.5 susp, >9 bad;ok
+S6_5-600-0.25-150;octave up;band distance (floor -60 dB), dB;16.52;>3 susp, >6 bad;suspicious
+S6_5-600-0.25-150;octave up;band distance (floor -40 dB), dB;5.037;-;info
+S6_5-600-0.25-150;octave up;harmonic-to-noise of the source (max 60), dB;60;-;info
+S6_5-600-0.25-150;octave up;harmonic-to-noise of the output (max 60), dB;15.52;-;info
+S6_5-600-0.25-150;octave up;harmonic-to-noise lost, dB;44.48;>6 susp, >12 bad;suspicious
+S6_5-600-0.25-150;octave up;pitch error (power-weighted 1-8), cents;-4.989;>5 susp, >10 bad;ok
+S6_5-600-0.25-150;octave up;largest partial detuning 1-8, cents;-5.928;>10 susp, >1e+09 bad;ok
+S6_5-600-0.25-150;octave down;worst harmonic 1-8 after level alignment, dB;-1.448;>3 susp, >6 bad;ok
+S6_5-600-0.25-150;octave down;worst harmonic 9-16 after level alignment, dB;-2.127;>6 susp, >1e+09 bad;ok
+S6_5-600-0.25-150;octave down;overall level, output - source, dB;2.806;>4.5 susp, >9 bad;ok
+S6_5-600-0.25-150;octave down;band distance (floor -60 dB), dB;14.78;>3 susp, >6 bad;suspicious
+S6_5-600-0.25-150;octave down;band distance (floor -40 dB), dB;4.69;-;info
+S6_5-600-0.25-150;octave down;harmonic-to-noise of the source (max 60), dB;60;-;info
+S6_5-600-0.25-150;octave down;harmonic-to-noise of the output (max 60), dB;16.38;-;info
+S6_5-600-0.25-150;octave down;harmonic-to-noise lost, dB;43.62;>6 susp, >12 bad;suspicious
+S6_5-600-0.25-150;octave down;pitch error (power-weighted 1-8), cents;-4.997;>5 susp, >10 bad;ok
+S6_5-600-0.25-150;octave down;largest partial detuning 1-8, cents;-5.994;>10 susp, >1e+09 bad;ok

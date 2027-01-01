@@ -1,0 +1,185 @@
+name;setup;metric;value;bar;verdict
+C5 feedback;Low Latency, feedback 0.0, decay 0.2;level while the input plays, dBFS;-12.2;-;info
+C5 feedback;Low Latency, feedback 0.0, decay 0.2;level 0.50 s after the input stops, dB re before;-29.08;-;info
+C5 feedback;Low Latency, feedback 0.0, decay 0.2;level 1.00 s after the input stops, dB re before;-35.82;-;info
+C5 feedback;Low Latency, feedback 0.0, decay 0.2;level 2.00 s after the input stops, dB re before;-40.38;-;info
+C5 feedback;Low Latency, feedback 0.0, decay 0.2;level 5.00 s after the input stops, dB re before;-227.8;-;info
+C5 feedback;Low Latency, feedback 0.0, decay 0.2;level 10.0 s after the input stops, dB re before;-227.8;-;info
+C5 feedback;Low Latency, feedback 0.0, decay 0.2;level 24.0 s after the input stops, dB re before;-227.8;-;info
+C5 feedback;Low Latency, feedback 0.0, decay 0.2;level 24 s after the input stops, the note still held, dB re before;-227.8;> -60 susp, > -20 bad;ok
+C5 feedback;Low Latency, feedback 0.0, decay 0.2;peak;0.8667;>0.85 susp, >0.98 bad;suspicious
+C5 feedback;Low Latency, feedback 0.0, decay 0.2;level 4.5 s after the note-off, dBFS;-240;> -80 bad;ok
+C5 feedback;Low Latency, feedback 0.2, decay 0.2;level while the input plays, dBFS;-12.97;-;info
+C5 feedback;Low Latency, feedback 0.2, decay 0.2;level 0.50 s after the input stops, dB re before;-19.52;-;info
+C5 feedback;Low Latency, feedback 0.2, decay 0.2;level 1.00 s after the input stops, dB re before;-35.96;-;info
+C5 feedback;Low Latency, feedback 0.2, decay 0.2;level 2.00 s after the input stops, dB re before;-36.01;-;info
+C5 feedback;Low Latency, feedback 0.2, decay 0.2;level 5.00 s after the input stops, dB re before;-227;-;info
+C5 feedback;Low Latency, feedback 0.2, decay 0.2;level 10.0 s after the input stops, dB re before;-227;-;info
+C5 feedback;Low Latency, feedback 0.2, decay 0.2;level 24.0 s after the input stops, dB re before;-227;-;info
+C5 feedback;Low Latency, feedback 0.2, decay 0.2;level 24 s after the input stops, the note still held, dB re before;-227;> -60 susp, > -20 bad;ok
+C5 feedback;Low Latency, feedback 0.2, decay 0.2;peak;0.9351;>0.85 susp, >0.98 bad;suspicious
+C5 feedback;Low Latency, feedback 0.2, decay 0.2;level 4.5 s after the note-off, dBFS;-240;> -80 bad;ok
+C5 feedback;Low Latency, feedback 0.5, decay 0.2;level while the input plays, dBFS;-11.56;-;info
+C5 feedback;Low Latency, feedback 0.5, decay 0.2;level 0.50 s after the input stops, dB re before;-0.1903;-;info
+C5 feedback;Low Latency, feedback 0.5, decay 0.2;level 1.00 s after the input stops, dB re before;-0.1037;-;info
+C5 feedback;Low Latency, feedback 0.5, decay 0.2;level 2.00 s after the input stops, dB re before;-0.4983;-;info
+C5 feedback;Low Latency, feedback 0.5, decay 0.2;level 5.00 s after the input stops, dB re before;-0.4995;-;info
+C5 feedback;Low Latency, feedback 0.5, decay 0.2;level 10.0 s after the input stops, dB re before;-0.5179;-;info
+C5 feedback;Low Latency, feedback 0.5, decay 0.2;level 24.0 s after the input stops, dB re before;-0.4992;-;info
+C5 feedback;Low Latency, feedback 0.5, decay 0.2;level 24 s after the input stops, the note still held, dB re before;-0.4992;> -60 susp, > -20 bad;bad
+C5 feedback;Low Latency, feedback 0.5, decay 0.2;peak;0.9989;>0.85 susp, >0.98 bad;bad
+C5 feedback;Low Latency, feedback 0.5, decay 0.2;level 4.5 s after the note-off, dBFS;-240;> -80 bad;ok
+C5 feedback;Low Latency, feedback 1.0, decay 0.0;level while the input plays, dBFS;-9.598;-;info
+C5 feedback;Low Latency, feedback 1.0, decay 0.0;level 0.50 s after the input stops, dB re before;0.938;-;info
+C5 feedback;Low Latency, feedback 1.0, decay 0.0;level 1.00 s after the input stops, dB re before;1.347;-;info
+C5 feedback;Low Latency, feedback 1.0, decay 0.0;level 2.00 s after the input stops, dB re before;1.391;-;info
+C5 feedback;Low Latency, feedback 1.0, decay 0.0;level 5.00 s after the input stops, dB re before;-2.471;-;info
+C5 feedback;Low Latency, feedback 1.0, decay 0.0;level 10.0 s after the input stops, dB re before;-2.502;-;info
+C5 feedback;Low Latency, feedback 1.0, decay 0.0;level 24.0 s after the input stops, dB re before;-2.506;-;info
+C5 feedback;Low Latency, feedback 1.0, decay 0.0;level 24 s after the input stops, the note still held, dB re before;-2.506;> -60 susp, > -20 bad;bad
+C5 feedback;Low Latency, feedback 1.0, decay 0.0;peak;1;>0.85 susp, >0.98 bad;bad
+C5 feedback;Low Latency, feedback 1.0, decay 0.0;level 4.5 s after the note-off, dBFS;-240;> -80 bad;ok
+C5 feedback;Low Latency, feedback 1.0, decay 0.0, mix 1 Waveguide;level while the input plays, dBFS;-5.033;-;info
+C5 feedback;Low Latency, feedback 1.0, decay 0.0, mix 1 Waveguide;level 0.50 s after the input stops, dB re before;0.9207;-;info
+C5 feedback;Low Latency, feedback 1.0, decay 0.0, mix 1 Waveguide;level 1.00 s after the input stops, dB re before;0.9094;-;info
+C5 feedback;Low Latency, feedback 1.0, decay 0.0, mix 1 Waveguide;level 2.00 s after the input stops, dB re before;0.9458;-;info
+C5 feedback;Low Latency, feedback 1.0, decay 0.0, mix 1 Waveguide;level 5.00 s after the input stops, dB re before;0.96;-;info
+C5 feedback;Low Latency, feedback 1.0, decay 0.0, mix 1 Waveguide;level 10.0 s after the input stops, dB re before;0.9287;-;info
+C5 feedback;Low Latency, feedback 1.0, decay 0.0, mix 1 Waveguide;level 24.0 s after the input stops, dB re before;0.9116;-;info
+C5 feedback;Low Latency, feedback 1.0, decay 0.0, mix 1 Waveguide;level 24 s after the input stops, the note still held, dB re before;0.9116;> -60 susp, > -20 bad;bad
+C5 feedback;Low Latency, feedback 1.0, decay 0.0, mix 1 Waveguide;peak;1;>0.85 susp, >0.98 bad;bad
+C5 feedback;Low Latency, feedback 1.0, decay 0.0, mix 1 Waveguide;level 4.5 s after the note-off, dBFS;-240;> -80 bad;ok
+C5 feedback;Low Latency, feedback 1.0, decay 0.2;level while the input plays, dBFS;-9.059;-;info
+C5 feedback;Low Latency, feedback 1.0, decay 0.2;level 0.50 s after the input stops, dB re before;0.1762;-;info
+C5 feedback;Low Latency, feedback 1.0, decay 0.2;level 1.00 s after the input stops, dB re before;0.5596;-;info
+C5 feedback;Low Latency, feedback 1.0, decay 0.2;level 2.00 s after the input stops, dB re before;0.9597;-;info
+C5 feedback;Low Latency, feedback 1.0, decay 0.2;level 5.00 s after the input stops, dB re before;0.9019;-;info
+C5 feedback;Low Latency, feedback 1.0, decay 0.2;level 10.0 s after the input stops, dB re before;0.821;-;info
+C5 feedback;Low Latency, feedback 1.0, decay 0.2;level 24.0 s after the input stops, dB re before;-3.006;-;info
+C5 feedback;Low Latency, feedback 1.0, decay 0.2;level 24 s after the input stops, the note still held, dB re before;-3.006;> -60 susp, > -20 bad;bad
+C5 feedback;Low Latency, feedback 1.0, decay 0.2;peak;1;>0.85 susp, >0.98 bad;bad
+C5 feedback;Low Latency, feedback 1.0, decay 0.2;level 4.5 s after the note-off, dBFS;-240;> -80 bad;ok
+C5 feedback;Low Latency, feedback 1.0, decay 0.2, mix 1 Waveguide;level while the input plays, dBFS;-4.978;-;info
+C5 feedback;Low Latency, feedback 1.0, decay 0.2, mix 1 Waveguide;level 0.50 s after the input stops, dB re before;0.8215;-;info
+C5 feedback;Low Latency, feedback 1.0, decay 0.2, mix 1 Waveguide;level 1.00 s after the input stops, dB re before;0.8142;-;info
+C5 feedback;Low Latency, feedback 1.0, decay 0.2, mix 1 Waveguide;level 2.00 s after the input stops, dB re before;0.8918;-;info
+C5 feedback;Low Latency, feedback 1.0, decay 0.2, mix 1 Waveguide;level 5.00 s after the input stops, dB re before;0.9212;-;info
+C5 feedback;Low Latency, feedback 1.0, decay 0.2, mix 1 Waveguide;level 10.0 s after the input stops, dB re before;0.8749;-;info
+C5 feedback;Low Latency, feedback 1.0, decay 0.2, mix 1 Waveguide;level 24.0 s after the input stops, dB re before;0.8495;-;info
+C5 feedback;Low Latency, feedback 1.0, decay 0.2, mix 1 Waveguide;level 24 s after the input stops, the note still held, dB re before;0.8495;> -60 susp, > -20 bad;bad
+C5 feedback;Low Latency, feedback 1.0, decay 0.2, mix 1 Waveguide;peak;1;>0.85 susp, >0.98 bad;bad
+C5 feedback;Low Latency, feedback 1.0, decay 0.2, mix 1 Waveguide;level 4.5 s after the note-off, dBFS;-240;> -80 bad;ok
+C5 feedback;Low Latency, feedback 1.0, decay 1.0;level while the input plays, dBFS;-8.907;-;info
+C5 feedback;Low Latency, feedback 1.0, decay 1.0;level 0.50 s after the input stops, dB re before;0.4289;-;info
+C5 feedback;Low Latency, feedback 1.0, decay 1.0;level 1.00 s after the input stops, dB re before;0.0967;-;info
+C5 feedback;Low Latency, feedback 1.0, decay 1.0;level 2.00 s after the input stops, dB re before;0.3119;-;info
+C5 feedback;Low Latency, feedback 1.0, decay 1.0;level 5.00 s after the input stops, dB re before;0.1605;-;info
+C5 feedback;Low Latency, feedback 1.0, decay 1.0;level 10.0 s after the input stops, dB re before;0.3485;-;info
+C5 feedback;Low Latency, feedback 1.0, decay 1.0;level 24.0 s after the input stops, dB re before;0.5741;-;info
+C5 feedback;Low Latency, feedback 1.0, decay 1.0;level 24 s after the input stops, the note still held, dB re before;0.5741;> -60 susp, > -20 bad;bad
+C5 feedback;Low Latency, feedback 1.0, decay 1.0;peak;1;>0.85 susp, >0.98 bad;bad
+C5 feedback;Low Latency, feedback 1.0, decay 1.0;level 4.5 s after the note-off, dBFS;-240;> -80 bad;ok
+C5 feedback;Low Latency, feedback 1.0, decay 1.0, mix 1 Waveguide;level while the input plays, dBFS;-4.845;-;info
+C5 feedback;Low Latency, feedback 1.0, decay 1.0, mix 1 Waveguide;level 0.50 s after the input stops, dB re before;0.8014;-;info
+C5 feedback;Low Latency, feedback 1.0, decay 1.0, mix 1 Waveguide;level 1.00 s after the input stops, dB re before;0.7219;-;info
+C5 feedback;Low Latency, feedback 1.0, decay 1.0, mix 1 Waveguide;level 2.00 s after the input stops, dB re before;0.7638;-;info
+C5 feedback;Low Latency, feedback 1.0, decay 1.0, mix 1 Waveguide;level 5.00 s after the input stops, dB re before;0.7758;-;info
+C5 feedback;Low Latency, feedback 1.0, decay 1.0, mix 1 Waveguide;level 10.0 s after the input stops, dB re before;0.7305;-;info
+C5 feedback;Low Latency, feedback 1.0, decay 1.0, mix 1 Waveguide;level 24.0 s after the input stops, dB re before;0.6841;-;info
+C5 feedback;Low Latency, feedback 1.0, decay 1.0, mix 1 Waveguide;level 24 s after the input stops, the note still held, dB re before;0.6841;> -60 susp, > -20 bad;bad
+C5 feedback;Low Latency, feedback 1.0, decay 1.0, mix 1 Waveguide;peak;1;>0.85 susp, >0.98 bad;bad
+C5 feedback;Low Latency, feedback 1.0, decay 1.0, mix 1 Waveguide;level 4.5 s after the note-off, dBFS;-240;> -80 bad;ok
+C5 feedback;High Precision, feedback 0.0, decay 0.2;level while the input plays, dBFS;-12.18;-;info
+C5 feedback;High Precision, feedback 0.0, decay 0.2;level 0.50 s after the input stops, dB re before;-29.13;-;info
+C5 feedback;High Precision, feedback 0.0, decay 0.2;level 1.00 s after the input stops, dB re before;-35.85;-;info
+C5 feedback;High Precision, feedback 0.0, decay 0.2;level 2.00 s after the input stops, dB re before;-40.39;-;info
+C5 feedback;High Precision, feedback 0.0, decay 0.2;level 5.00 s after the input stops, dB re before;-227.8;-;info
+C5 feedback;High Precision, feedback 0.0, decay 0.2;level 10.0 s after the input stops, dB re before;-227.8;-;info
+C5 feedback;High Precision, feedback 0.0, decay 0.2;level 24.0 s after the input stops, dB re before;-227.8;-;info
+C5 feedback;High Precision, feedback 0.0, decay 0.2;level 24 s after the input stops, the note still held, dB re before;-227.8;> -60 susp, > -20 bad;ok
+C5 feedback;High Precision, feedback 0.0, decay 0.2;peak;0.8653;>0.85 susp, >0.98 bad;suspicious
+C5 feedback;High Precision, feedback 0.0, decay 0.2;level 4.5 s after the note-off, dBFS;-240;> -80 bad;ok
+C5 feedback;High Precision, feedback 0.2, decay 0.2;level while the input plays, dBFS;-13.41;-;info
+C5 feedback;High Precision, feedback 0.2, decay 0.2;level 0.50 s after the input stops, dB re before;-4.741;-;info
+C5 feedback;High Precision, feedback 0.2, decay 0.2;level 1.00 s after the input stops, dB re before;2.71;-;info
+C5 feedback;High Precision, feedback 0.2, decay 0.2;level 2.00 s after the input stops, dB re before;1.33;-;info
+C5 feedback;High Precision, feedback 0.2, decay 0.2;level 5.00 s after the input stops, dB re before;1.307;-;info
+C5 feedback;High Precision, feedback 0.2, decay 0.2;level 10.0 s after the input stops, dB re before;1.332;-;info
+C5 feedback;High Precision, feedback 0.2, decay 0.2;level 24.0 s after the input stops, dB re before;1.326;-;info
+C5 feedback;High Precision, feedback 0.2, decay 0.2;level 24 s after the input stops, the note still held, dB re before;1.326;> -60 susp, > -20 bad;bad
+C5 feedback;High Precision, feedback 0.2, decay 0.2;peak;0.991;>0.85 susp, >0.98 bad;bad
+C5 feedback;High Precision, feedback 0.2, decay 0.2;level 4.5 s after the note-off, dBFS;-240;> -80 bad;ok
+C5 feedback;High Precision, feedback 0.5, decay 0.2;level while the input plays, dBFS;-11.98;-;info
+C5 feedback;High Precision, feedback 0.5, decay 0.2;level 0.50 s after the input stops, dB re before;1.491;-;info
+C5 feedback;High Precision, feedback 0.5, decay 0.2;level 1.00 s after the input stops, dB re before;0.3298;-;info
+C5 feedback;High Precision, feedback 0.5, decay 0.2;level 2.00 s after the input stops, dB re before;0.2641;-;info
+C5 feedback;High Precision, feedback 0.5, decay 0.2;level 5.00 s after the input stops, dB re before;1.035;-;info
+C5 feedback;High Precision, feedback 0.5, decay 0.2;level 10.0 s after the input stops, dB re before;0.08964;-;info
+C5 feedback;High Precision, feedback 0.5, decay 0.2;level 24.0 s after the input stops, dB re before;1.233;-;info
+C5 feedback;High Precision, feedback 0.5, decay 0.2;level 24 s after the input stops, the note still held, dB re before;1.233;> -60 susp, > -20 bad;bad
+C5 feedback;High Precision, feedback 0.5, decay 0.2;peak;1;>0.85 susp, >0.98 bad;bad
+C5 feedback;High Precision, feedback 0.5, decay 0.2;level 4.5 s after the note-off, dBFS;-240;> -80 bad;ok
+C5 feedback;High Precision, feedback 1.0, decay 0.0;level while the input plays, dBFS;-8.899;-;info
+C5 feedback;High Precision, feedback 1.0, decay 0.0;level 0.50 s after the input stops, dB re before;0.3804;-;info
+C5 feedback;High Precision, feedback 1.0, decay 0.0;level 1.00 s after the input stops, dB re before;0.1473;-;info
+C5 feedback;High Precision, feedback 1.0, decay 0.0;level 2.00 s after the input stops, dB re before;0.7664;-;info
+C5 feedback;High Precision, feedback 1.0, decay 0.0;level 5.00 s after the input stops, dB re before;0.5873;-;info
+C5 feedback;High Precision, feedback 1.0, decay 0.0;level 10.0 s after the input stops, dB re before;0.3146;-;info
+C5 feedback;High Precision, feedback 1.0, decay 0.0;level 24.0 s after the input stops, dB re before;0.4492;-;info
+C5 feedback;High Precision, feedback 1.0, decay 0.0;level 24 s after the input stops, the note still held, dB re before;0.4492;> -60 susp, > -20 bad;bad
+C5 feedback;High Precision, feedback 1.0, decay 0.0;peak;1;>0.85 susp, >0.98 bad;bad
+C5 feedback;High Precision, feedback 1.0, decay 0.0;level 4.5 s after the note-off, dBFS;-240;> -80 bad;ok
+C5 feedback;High Precision, feedback 1.0, decay 0.0, mix 1 Waveguide;level while the input plays, dBFS;-5.06;-;info
+C5 feedback;High Precision, feedback 1.0, decay 0.0, mix 1 Waveguide;level 0.50 s after the input stops, dB re before;0.9797;-;info
+C5 feedback;High Precision, feedback 1.0, decay 0.0, mix 1 Waveguide;level 1.00 s after the input stops, dB re before;0.946;-;info
+C5 feedback;High Precision, feedback 1.0, decay 0.0, mix 1 Waveguide;level 2.00 s after the input stops, dB re before;0.9514;-;info
+C5 feedback;High Precision, feedback 1.0, decay 0.0, mix 1 Waveguide;level 5.00 s after the input stops, dB re before;0.9696;-;info
+C5 feedback;High Precision, feedback 1.0, decay 0.0, mix 1 Waveguide;level 10.0 s after the input stops, dB re before;0.9256;-;info
+C5 feedback;High Precision, feedback 1.0, decay 0.0, mix 1 Waveguide;level 24.0 s after the input stops, dB re before;0.9311;-;info
+C5 feedback;High Precision, feedback 1.0, decay 0.0, mix 1 Waveguide;level 24 s after the input stops, the note still held, dB re before;0.9311;> -60 susp, > -20 bad;bad
+C5 feedback;High Precision, feedback 1.0, decay 0.0, mix 1 Waveguide;peak;1;>0.85 susp, >0.98 bad;bad
+C5 feedback;High Precision, feedback 1.0, decay 0.0, mix 1 Waveguide;level 4.5 s after the note-off, dBFS;-240;> -80 bad;ok
+C5 feedback;High Precision, feedback 1.0, decay 0.2;level while the input plays, dBFS;-8.75;-;info
+C5 feedback;High Precision, feedback 1.0, decay 0.2;level 0.50 s after the input stops, dB re before;0.3685;-;info
+C5 feedback;High Precision, feedback 1.0, decay 0.2;level 1.00 s after the input stops, dB re before;-0.2177;-;info
+C5 feedback;High Precision, feedback 1.0, decay 0.2;level 2.00 s after the input stops, dB re before;0.5589;-;info
+C5 feedback;High Precision, feedback 1.0, decay 0.2;level 5.00 s after the input stops, dB re before;0.4543;-;info
+C5 feedback;High Precision, feedback 1.0, decay 0.2;level 10.0 s after the input stops, dB re before;-1.357;-;info
+C5 feedback;High Precision, feedback 1.0, decay 0.2;level 24.0 s after the input stops, dB re before;0.485;-;info
+C5 feedback;High Precision, feedback 1.0, decay 0.2;level 24 s after the input stops, the note still held, dB re before;0.485;> -60 susp, > -20 bad;bad
+C5 feedback;High Precision, feedback 1.0, decay 0.2;peak;1;>0.85 susp, >0.98 bad;bad
+C5 feedback;High Precision, feedback 1.0, decay 0.2;level 4.5 s after the note-off, dBFS;-240;> -80 bad;ok
+C5 feedback;High Precision, feedback 1.0, decay 0.2, mix 1 Waveguide;level while the input plays, dBFS;-5.057;-;info
+C5 feedback;High Precision, feedback 1.0, decay 0.2, mix 1 Waveguide;level 0.50 s after the input stops, dB re before;0.9686;-;info
+C5 feedback;High Precision, feedback 1.0, decay 0.2, mix 1 Waveguide;level 1.00 s after the input stops, dB re before;0.951;-;info
+C5 feedback;High Precision, feedback 1.0, decay 0.2, mix 1 Waveguide;level 2.00 s after the input stops, dB re before;0.981;-;info
+C5 feedback;High Precision, feedback 1.0, decay 0.2, mix 1 Waveguide;level 5.00 s after the input stops, dB re before;1.115;-;info
+C5 feedback;High Precision, feedback 1.0, decay 0.2, mix 1 Waveguide;level 10.0 s after the input stops, dB re before;0.9664;-;info
+C5 feedback;High Precision, feedback 1.0, decay 0.2, mix 1 Waveguide;level 24.0 s after the input stops, dB re before;0.9863;-;info
+C5 feedback;High Precision, feedback 1.0, decay 0.2, mix 1 Waveguide;level 24 s after the input stops, the note still held, dB re before;0.9863;> -60 susp, > -20 bad;bad
+C5 feedback;High Precision, feedback 1.0, decay 0.2, mix 1 Waveguide;peak;1;>0.85 susp, >0.98 bad;bad
+C5 feedback;High Precision, feedback 1.0, decay 0.2, mix 1 Waveguide;level 4.5 s after the note-off, dBFS;-240;> -80 bad;ok
+C5 feedback;High Precision, feedback 1.0, decay 1.0;level while the input plays, dBFS;-8.656;-;info
+C5 feedback;High Precision, feedback 1.0, decay 1.0;level 0.50 s after the input stops, dB re before;-0.9603;-;info
+C5 feedback;High Precision, feedback 1.0, decay 1.0;level 1.00 s after the input stops, dB re before;0.1383;-;info
+C5 feedback;High Precision, feedback 1.0, decay 1.0;level 2.00 s after the input stops, dB re before;0.389;-;info
+C5 feedback;High Precision, feedback 1.0, decay 1.0;level 5.00 s after the input stops, dB re before;-1.5;-;info
+C5 feedback;High Precision, feedback 1.0, decay 1.0;level 10.0 s after the input stops, dB re before;0.3313;-;info
+C5 feedback;High Precision, feedback 1.0, decay 1.0;level 24.0 s after the input stops, dB re before;0.6035;-;info
+C5 feedback;High Precision, feedback 1.0, decay 1.0;level 24 s after the input stops, the note still held, dB re before;0.6035;> -60 susp, > -20 bad;bad
+C5 feedback;High Precision, feedback 1.0, decay 1.0;peak;1;>0.85 susp, >0.98 bad;bad
+C5 feedback;High Precision, feedback 1.0, decay 1.0;level 4.5 s after the note-off, dBFS;-240;> -80 bad;ok
+C5 feedback;High Precision, feedback 1.0, decay 1.0, mix 1 Waveguide;level while the input plays, dBFS;-5.052;-;info
+C5 feedback;High Precision, feedback 1.0, decay 1.0, mix 1 Waveguide;level 0.50 s after the input stops, dB re before;0.8997;-;info
+C5 feedback;High Precision, feedback 1.0, decay 1.0, mix 1 Waveguide;level 1.00 s after the input stops, dB re before;0.9653;-;info
+C5 feedback;High Precision, feedback 1.0, decay 1.0, mix 1 Waveguide;level 2.00 s after the input stops, dB re before;1.045;-;info
+C5 feedback;High Precision, feedback 1.0, decay 1.0, mix 1 Waveguide;level 5.00 s after the input stops, dB re before;0.9763;-;info
+C5 feedback;High Precision, feedback 1.0, decay 1.0, mix 1 Waveguide;level 10.0 s after the input stops, dB re before;0.9536;-;info
+C5 feedback;High Precision, feedback 1.0, decay 1.0, mix 1 Waveguide;level 24.0 s after the input stops, dB re before;0.9806;-;info
+C5 feedback;High Precision, feedback 1.0, decay 1.0, mix 1 Waveguide;level 24 s after the input stops, the note still held, dB re before;0.9806;> -60 susp, > -20 bad;bad
+C5 feedback;High Precision, feedback 1.0, decay 1.0, mix 1 Waveguide;peak;1;>0.85 susp, >0.98 bad;bad
+C5 feedback;High Precision, feedback 1.0, decay 1.0, mix 1 Waveguide;level 4.5 s after the note-off, dBFS;-240;> -80 bad;ok
+C5 sympathetic;Amount 1, sample source, never a note;output peak, dBFS;-240;> -120 bad;ok
+C5 sympathetic;Amount 1, sidechain source with a tone, never a note;output peak, dBFS;-240;> -120 bad;ok
+C5 sympathetic;Amount 1, sample source with a tone at the sidechain, never a note;output peak, dBFS;-240;> -120 bad;ok
+C5 sympathetic;Amount 1, 12 s after a chord, decay 1;output peak, dBFS;-240;> -80 susp, > -40 bad;ok

@@ -1,0 +1,67 @@
+{
+  "findings": [
+    {
+      "title": "A chord on the sidechain turns into noise: the live residual removes the partials of the strongest note only",
+      "severity": "high",
+      "file": "plugins/innexus/src/dsp/live_analysis_pipeline.cpp",
+      "line": "631-636",
+      "problem": "runPolyphonicAnalysis() splits the tracked partials over the detected notes, sets latestFrame_ to the strongest note (sources[0]) and passes that one frame to SpectralCoringEstimator. Every bin more than 3 bins away from that note's partials is counted as noise, so all partials of the other notes go into the residual. In the published method the residual is the input minus the whole deterministic part, which is the sum over all trajectories. The tracker holds the partials of all notes at that point (local copy `partials`, count `numTracked`), but they are not used. Analysis mode is Auto and nothing in the plugin changes it, so this path runs for every chord.",
+      "consequence": "In sidechain mode a clean two- or three-note chord is resynthesised as one note plus loud broadband noise shaped like the other notes. With a fifth, Auto switches between the two paths from hop to hop, so the noise flutters on and off. A Residual exciter drives the physical model with the same false noise.",
+      "evidence": "Code: `latestFrame_ = latestPolyFrame_.sources[0];` then `latestResidualFrame_ = coringEstimator_.estimateResidual(shortSpectrum_, latestFrame_);`. Measured with LiveAnalysisPipeline at 44.1 kHz on noise-free notes (8 harmonics, .1/k), residual energy relative to the energy of the whole input spectrum: C5+G5 Mono path -41.7 dB, Poly -6.0 dB, Auto -6.3 dB (98 of 218 frames on the poly path); C5 E5 G5 Auto -8.3 dB (Mono -28.4); C4 G4 Auto -7.2 dB (Mono -30.2); C4 E4 G4 Auto -7.2 dB (Mono -16.9). Rendered through ResidualSynthesizer at Residual Level 1.0, C5+G5 in Auto: noise 8.9 dB above the input, hop levels between -34.2 and +14.2 dB; single C5: -24.9 dB. About 25 dB of the absolute render level belongs to the separate sum / mean finding on the coring estimator; the 35 dB between the Mono and the Poly path does not.",
+      "suggested_fix": "plugins/innexus/src/dsp/live_analysis_pipeline.cpp, runPolyphonicAnalysis(), last block: before the estimateResidual call build `Krate::DSP::HarmonicFrame allPartials{}; allPartials.partials = partials; allPartials.numPartials = numTracked;` (the local copy from step 4 and its count) and call `coringEstimator_.estimateResidual(shortSpectrum_, allPartials)` instead of passing latestFrame_. The estimator reads only Partial::frequency and numPartials. Nothing allocates. Keep latestFrame_ as it is. Prototyped with no other change: C5+G5 Poly -35.1 dB, Auto -38.4 dB; C5 E5 G5 -28.7 dB; C4 G4 -30.9 dB; C4 E4 G4 -31.0 dB; single C5 in Auto unchanged at -39.5 dB. Independent of the fix for the estimator's sum / mean scale, and can be combined with it.",
+      "failing_test": "TEST_CASE(\"LiveAnalysisPipeline: a clean chord leaves no residual in Poly and Auto mode\", \"[innexus][live][residual]\") in plugins/innexus/tests/unit/processor/live_analysis_pipeline_tests.cpp: 3 s at 44.1 kHz of 523.25 Hz + 783.99 Hz, each with 8 harmonics of amplitude .1/k and no noise, pushed in blocks of 512, LatencyMode::LowLatency, once with AnalysisMode::Poly and once with Auto. From frame 40 on average totalEnergy^2 of consumeResidualFrame(). Reference: the same input through an STFT (1024, 512, BlackmanHarris) and a SpectralCoringEstimator with an empty HarmonicFrame, averaged the same way. Assert residual / reference is below -20 dB in both modes (today -6.0 and -6.3 dB; -35.1 and -38.4 dB with the fix), and that at least one frame had isPolyphonicActive() true.",
+      "sources": [
+        "Xavier Serra and Julius Smith, Spectral Modeling Synthesis: A Sound Analysis/Synthesis System Based on a Deterministic plus Stochastic Decomposition, Computer Music Journal 14(4), 1990, p. 19-20 Deterministic Synthesis (d_l(m) is the sum over all R_l trajectories present at the frame) and p. 21 Computation of the Spectral Residuals (|E_l(k)| = ||X_l(k)| - |D_l(k)||). Pages read in the scan."
+      ]
+    },
+    {
+      "title": "Live mode loses all noise below about 2 to 3 kHz for notes up to middle C, because coring removes every bin there",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/processors/spectral_coring_estimator.h",
+      "line": "101-123",
+      "problem": "The estimator drops every bin within 3 bins (129 Hz) of a partial. When the harmonics are less than 6 bins (258 Hz) apart no bin is left between them, so each band that holds tracked harmonics gets energy 0. Nothing marks such a band as not measured, and ResidualSynthesizer plays it as silence. The published method subtracts the partials' magnitude spectrum and then draws a continuous envelope over the remaining points, so the gaps left by the partials do not become holes in the noise.",
+      "consequence": "The breath or bow noise of a voice, cello or low flute on the sidechain comes back only above the tracked harmonics, as a thin hiss without body. The missing range changes with the played pitch. Sample mode subtracts sinusoids instead and has no such hole.",
+      "evidence": "Code: `if (distBins < coringBandwidthBins_) { isHarmonic = true; break; }` and `if (isHarmonic) continue;`. Measured with LiveAnalysisPipeline, Mono, tone with harmonics .2/k plus white noise of RMS .01, band energy relative to the same noise analysed alone: 220 Hz: bands 3 to 8 (219 to 2800 Hz) exactly 0, band 9 (2800 to 4120 Hz) -40.1 dB, band 10 -1.0 dB; 165 Hz: bands 3 to 8 exactly 0; 110 Hz: bands 3 to 7 (up to 1857 Hz) exactly 0; 262 Hz: bands 3 to 7 exactly 0; 880 Hz, where bins are left between the harmonics: bands 3 to 5 within .5 dB, no band below -12 dB.",
+      "suggested_fix": "spectral_coring_estimator.h, estimateResidual(): count the bins used per band and treat a band with no used bin as not measured instead of 0. In High Precision mode measure it on the 4096-point spectrum, whose 10.8 Hz bins leave room between harmonics down to about 90 Hz (live_analysis_pipeline.cpp passes longSpectrum_ when it is valid). In Low Latency mode fill the band by interpolation between the nearest measured bands. Do not simply hold the next band above: a prototype of that read 10 to 15 dB too high at 110 to 220 Hz, because the first band that has bins left also holds harmonics that the tracker did not follow. So the Low Latency part needs a limit or a ruling. Do it together with the sum / mean fix of the same function.",
+      "failing_test": "TEST_CASE(\"SpectralCoringEstimator: a low note does not remove the noise between its harmonics\", \"[processors][spectral_coring]\") in dsp/tests/unit/processors/spectral_coring_estimator_tests.cpp: white noise spectrum plus a HarmonicFrame with partials at k x 220 Hz up to 3 kHz; assert that bands 4 to 8 are above 0 and within 6 dB of the same noise with an empty frame (today exactly 0).",
+      "sources": [
+        "Xavier Serra and Julius Smith, Spectral Modeling Synthesis: A Sound Analysis/Synthesis System Based on a Deterministic plus Stochastic Decomposition, Computer Music Journal 14(4), 1990, p. 21 Computation of the Spectral Residuals and Approximation of the Spectral Residual (section maxima of |E_l(k)|, linearly interpolated to one envelope), Fig. 7b and 7c. Pages read in the scan."
+      ]
+    },
+    {
+      "title": "A noisy partial loses sine level: the measured noise energy is taken out of the partial instead of being added to it",
+      "severity": "low",
+      "file": "dsp/include/krate/dsp/processors/partial_tracker.h",
+      "line": "491-499",
+      "problem": "The tracker stores noise / (peak + noise) as bandwidth but leaves the amplitude at the sinusoidal peak, while Loris also raises the amplitude to sqrt(e + enoise) so that the sinusoidal energy stays the same.",
+      "consequence": "The oscillator bank scales the sine by sqrt(1 - bw), so against clean partials a partial of bandwidth .2 is 1 dB too weak and one of .5 is 3 dB too weak.",
+      "evidence": "`peakAmps_[idx] = peakAmp * ampScale; ... peakBandwidth_[idx] = bw;` with `ampMod = std::sqrt(1.0f - bw) + noise * std::sqrt(2.0f * bw);` in harmonic_oscillator_bank.h; the dB figures are calculated from this formula, not measured.",
+      "suggested_fix": "appendPeaks(): divide the stored amplitude by sqrt(1 - bw) with bw limited to about .9, but only after the false bandwidth of clean low notes is fixed.",
+      "failing_test": "",
+      "sources": [
+        "Kelly Fitz and Lippold Haken, Loris 1.8 source code, 2010, src/Breakpoint.C Breakpoint::addNoiseEnergy (setBandwidth((n + enoise) / (e + enoise)); setAmplitude(sqrt(e + enoise))), src/AssociateBandwidth.C associate(), and src/Oscillator.C (am = sqrt(1 - bw) + nz * sqrt(2 * bw))"
+      ]
+    }
+  ],
+  "covered": [
+    "dsp/include/krate/dsp/processors/residual_analyzer.h",
+    "dsp/include/krate/dsp/processors/residual_synthesizer.h",
+    "dsp/include/krate/dsp/processors/residual_types.h",
+    "dsp/include/krate/dsp/processors/spectral_coring_estimator.h",
+    "dsp/include/krate/dsp/processors/partial_tracker.h (peak picking and bandwidth, lines 340-560)",
+    "dsp/include/krate/dsp/processors/harmonic_oscillator_bank.h (bandwidth noise, lines 860-960, 1015-1060, 1176-1310)",
+    "dsp/include/krate/dsp/systems/harmonic_model_builder.h (build)",
+    "dsp/include/krate/dsp/primitives/stft.h (STFT::analyze, OverlapAdd)",
+    "plugins/innexus/src/dsp/sample_analyzer.cpp (residual calls, lines 255-430 and 540-660)",
+    "plugins/innexus/src/dsp/live_analysis_pipeline.cpp (lines 75-100, 210-345, 423-645)",
+    "plugins/innexus/src/processor/processor.cpp (lines 1925-2060, 2284-2312)"
+  ],
+  "not_checked": [
+    "Already in resynthesis.json and not repeated here; the sources agree with these findings. Offline subtraction with the wrong phase: Serra and Smith 1990 p. 20 says that without the original phases a time domain subtraction cannot be performed, and p. 21 subtracts magnitude spectra instead. Level ripple of the residual: p. 22 advises a synthesis window of four times the hop size, the code uses two. Live residual summed instead of averaged, the 10.3 dB level loss, and the false bandwidth of low notes.",
+    "The bandwidth noise itself matches Loris by reading: same modulation formula, 500 Hz Chebyshev lowpass (order 4 here, 3 in Loris), noise power .5 so that the energy is kept. Not measured.",
+    "Serra's thesis (stanm58.pdf, 168 pages, downloaded): not opened beyond the page count, so its time domain subtraction with phase was not compared.",
+    "Fitz and Fulop on reassignment (arXiv 0903.3080): not opened; Innexus uses no reassignment.",
+    "Fitz and Haken's papers on bandwidth-enhanced modelling: not read, only their Loris 1.8 source.",
+    "Nothing was measured through the full Processor or a host; the numbers come from LiveAnalysisPipeline, SpectralCoringEstimator and ResidualSynthesizer driven directly at 44.1 kHz."
+  ]
+}

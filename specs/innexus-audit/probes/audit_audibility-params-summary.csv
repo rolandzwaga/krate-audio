@@ -1,0 +1,90 @@
+id;title;context;values;dLevelDb;dCentroidPct;dTailPct;dTailS;bandDist;dModPct;dRateHz;dCorr;dCents;maxJumpDb;identicalR1;identicalR3;midNote;verdict
+1;Master Gain;;5;78.99;0.0;100.0;0.70;0.00;0.0;0.00;0.000;0.0;66.9;0;0;live (AB 113.17, MA 113.17, MB 0.00);suspicious
+500;Input Source;sidechain carries R2;2;0.33;70.9;7.1;0.05;21.76;20.4;2.64;0.000;12.0;0.3;0;0;live (AB 19.72, MA 19.22, MB 1.21);ok
+306;Memory Recall;slot 1 filled, value is the recall trigger;2;0.35;26.4;11.3;0.08;13.13;0.1;0.39;0.000;1.7;0.4;0;0;-;ok
+612;Mod 1 Rate;mod on, depth 1, free rate (note value: synced, 120 bpm);5;4.98;15.1;14.9;0.10;17.03;91.6;14.99;0.000;0.0;3.2;0;0;live (AB 18.96, MA 18.74, MB 0.86);ok
+621;Mod 2 Waveform;mod on, depth 1, free rate (note value: synced, 120 bpm);5;5.05;2.5;23.4;0.16;9.13;77.8;1.86;0.000;2.2;4.6;0;0;live (AB 7.50, MA 7.50, MB 0.00);ok
+630;Detune Spread;;5;0.00;1.5;0.0;0.01;11.17;1.1;25.00;0.000;0.0;0.0;0;0;live (AB 11.18, MA 11.18, MB 0.01);ok
+647;Blend Slot 7 Weight;blend on, live weight 0.5;5;4.44;74.9;6.0;0.05;13.59;0.5;10.25;0.000;1.9;4.4;0;0;live (AB 14.23, MA 14.23, MB 0.00);ok
+711;Feedback Decay;sidechain, feedback 0.8;5;0.28;6.4;12.2;0.08;2.45;5.6;2.44;0.000;103.8;0.2;0;0;live (AB 1.39, MA 1.66, MB 1.24);ok
+727;ADSR Decay Curve;ADSR amount 1, sustain 0.4;5;2.03;0.0;0.0;0.00;0.81;0.0;0.00;0.000;0.0;0.6;0;0;live (AB 0.00, MA 0.00, MB 0.00);ok
+805;Exciter Type;Phys Mix 1;3;5.73;47.5;10.6;0.07;7.57;17.2;0.44;0.000;15.9;3.4;0;0;live (AB 0.55, MA 0.27, MB 0.56);ok
+823;Bow Oversampling;Phys Mix 1, Bow, Waveguide;2;0.04;13.5;0.0;0.00;2.96;4.0;0.10;0.000;0.0;0.0;0;0;live (AB 2.87, MA 2.09, MB 1.57);ok
+861;Sympathetic Decay;Sympathetic 1;5;0.00;0.0;0.0;0.00;0.00;0.0;0.00;0.000;0.0;0.0;1;1;-;bad
+200;Release Time;;5;0.00;0.0;92.5;1.85;0.00;0.0;0.00;0.000;0.0;0.0;0;0;live (AB 0.00, MA 0.00, MB 0.00);ok
+501;Latency Mode;sidechain;2;0.18;9.3;0.0;0.02;2.19;14.1;3.52;0.000;129.7;0.2;0;0;live (AB 1.65, MA 0.67, MB 1.76);ok
+601;Stereo Spread;;5;0.00;0.0;0.0;0.00;0.02;0.1;8.54;0.429;0.0;0.0;0;0;live (AB 0.01, MA 0.01, MB 0.00);ok
+613;Mod 1 Depth;mod on, depth 1, free rate (note value: synced, 120 bpm);5;1.62;2.1;9.9;0.07;8.11;94.1;4.15;0.000;0.8;1.1;0;0;live (AB 9.95, MA 9.95, MB 0.00);ok
+622;Mod 2 Rate;mod on, depth 1, free rate (note value: synced, 120 bpm);5;4.98;15.1;14.9;0.10;17.03;91.6;14.99;0.000;0.0;3.2;0;0;live (AB 18.96, MA 18.74, MB 0.86);ok
+640;Blend Enable;slot 1 weight 1;2;9.20;26.4;6.0;0.05;13.06;2.2;12.50;0.000;1.6;9.2;0;0;live (AB 16.29, MA 16.29, MB 0.00);ok
+648;Blend Slot 8 Weight;blend on, live weight 0.5;5;8.00;86.3;6.0;0.05;17.99;2.1;5.22;0.000;1.6;8.0;0;0;live (AB 21.90, MA 21.90, MB 0.00);ok
+720;ADSR Attack;;5;0.00;0.0;0.0;0.00;0.00;0.0;0.00;0.000;0.0;0.0;1;1;-;bad
+728;ADSR Release Curve;ADSR amount 1, sustain 0.4;5;0.00;0.0;0.0;0.01;0.00;0.0;0.00;0.000;0.0;0.0;0;0;live (AB 0.02, MA 0.02, MB 0.00);suspicious
+806;Impact Hardness;Phys Mix 1, Impact;5;2.77;30.1;0.0;0.03;3.02;7.7;0.10;0.000;1.0;0.8;0;0;NEXT-NOTE (AB 3.45, MA 0.00, MB 3.45);ok
+810;Resonance Type;Phys Mix 1;2;0.47;0.8;7.1;0.05;11.37;1.4;21.04;0.000;0.1;0.5;0;0;live (AB 0.25, MA 0.27, MB 0.03);ok
+201;Inharmonicity;;5;0.00;1.2;0.0;0.00;9.28;0.0;6.79;0.000;1.7;0.0;1;0;live (AB 0.00, MA 0.00, MB 0.00);ok
+300;Freeze;toggled 0.5 s into the note;2;0.09;23.3;0.0;0.00;5.93;0.0;0.29;0.000;0.0;0.1;0;0;-;ok
+602;Evolution Enable;slots filled, depth 1, speed 0.1;2;7.27;70.2;5.4;0.04;14.82;23.9;5.42;0.000;2.0;7.3;0;0;live (AB 13.61, MA 13.61, MB 0.72);ok
+614;Mod 1 Range Start;mod on, depth 1, free rate (note value: synced, 120 bpm);5;1.62;9.1;9.9;0.07;8.20;94.1;4.15;0.000;0.8;1.6;0;0;live (AB 10.06, MA 10.06, MB 0.00);ok
+623;Mod 2 Depth;mod on, depth 1, free rate (note value: synced, 120 bpm);5;1.62;2.1;9.9;0.07;8.11;94.1;4.15;0.000;0.8;1.1;0;0;live (AB 9.95, MA 9.95, MB 0.00);ok
+641;Blend Slot 1 Weight;blend on, live weight 0.5;5;9.20;26.4;6.0;0.05;13.06;2.2;12.50;0.000;1.6;9.2;0;0;live (AB 16.29, MA 16.29, MB 0.00);ok
+649;Blend Live Weight;blend on, slot 1 weight 0.5;5;0.00;0.0;0.0;0.00;0.00;0.0;0.00;0.000;0.0;0.0;1;1;-;bad
+721;ADSR Decay;ADSR amount 1, sustain 0.4;5;6.58;1.0;0.0;0.01;2.91;0.3;6.74;0.000;0.0;4.8;0;0;NEXT-NOTE (AB 5.60, MA 0.00, MB 5.60);ok
+730;Voice Mode;C3 then G3 held together;3;0.03;19.7;0.0;0.01;15.92;4.2;3.56;0.000;2.9;0.0;0;0;ignored-mid-note (AB 15.89, MA 0.00, MB 15.89);ok
+807;Impact Mass;Phys Mix 1, Impact;5;4.10;41.8;5.3;0.04;6.50;27.1;0.24;0.000;4.4;2.6;0;0;NEXT-NOTE (AB 2.89, MA 0.00, MB 2.89);ok
+811;Waveguide Stiffness;Phys Mix 1, Waveguide;5;0.04;0.0;0.0;0.01;2.89;0.0;0.10;0.000;0.0;0.0;0;0;live (AB 0.00, MA 0.00, MB 0.00);ok
+202;Partial Count;sidechain 55 Hz, 96 harmonics;4;0.07;1.4;0.0;0.01;2.26;3.2;7.71;0.000;1.4;0.0;0;0;live (AB 2.59, MA 2.40, MB 1.13);ok
+301;Morph Position;slot 1 recalled (frozen), morph toward live;5;0.23;26.4;4.5;0.03;12.50;0.1;8.74;0.000;1.7;0.1;0;0;live (AB 10.87, MA 10.87, MB 0.00);ok
+603;Evolution Speed;evolution on, slots filled;5;1.97;68.5;0.0;0.01;18.08;22.6;9.57;0.000;2.8;1.9;0;0;live (AB 17.84, MA 17.74, MB 0.20);ok
+615;Mod 1 Range End;mod on, depth 1, free rate (note value: synced, 120 bpm);5;1.54;54.8;6.6;0.05;11.67;78.0;0.05;0.000;6.0;1.5;0;0;live (AB 8.05, MA 8.05, MB 0.00);ok
+624;Mod 2 Range Start;mod on, depth 1, free rate (note value: synced, 120 bpm);5;1.62;9.1;9.9;0.07;8.20;94.1;4.15;0.000;0.8;1.6;0;0;live (AB 10.06, MA 10.06, MB 0.00);ok
+642;Blend Slot 2 Weight;blend on, live weight 0.5;5;7.23;81.2;5.4;0.04;13.58;1.9;5.91;0.000;1.7;7.2;0;0;live (AB 12.87, MA 12.87, MB 0.00);ok
+700;Warmth;;5;0.00;41.2;0.0;0.00;2.56;0.0;0.34;0.000;0.0;0.0;0;0;live (AB 2.56, MA 2.56, MB 0.00);ok
+722;ADSR Sustain;ADSR amount 1, sustain 0.4;5;13.16;100.0;100.0;0.12;34.14;0.1;7.18;0.000;0.0;4.1;0;0;live (AB 113.17, MA 113.17, MB 0.00);ok
+800;Physical Model Mix;;5;0.65;0.8;5.0;0.03;4.72;1.4;6.30;0.000;0.1;0.2;0;0;live (AB 0.27, MA 0.27, MB 0.00);ok
+808;Impact Brightness;Phys Mix 1, Impact;5;0.15;2.1;0.0;0.01;0.27;0.5;0.00;0.000;0.1;0.1;0;0;live (AB 0.17, MA 0.00, MB 0.17);suspicious
+812;Waveguide Pick Position;Phys Mix 1, Waveguide;5;0.07;0.0;0.0;0.02;5.40;0.0;0.00;0.000;0.0;0.1;0;0;live (AB 0.00, MA 0.00, MB 0.00);ok
+400;Harmonic Level;;5;73.76;98.2;90.1;0.64;28.21;2.8;11.33;0.000;74.7;61.8;0;0;live (AB 97.62, MA 97.62, MB 0.00);suspicious
+302;Harmonic Filter;;5;1.20;78.3;15.6;0.11;25.94;8.0;9.42;0.000;5.1;1.2;0;0;live (AB 13.28, MA 13.28, MB 0.00);ok
+604;Evolution Depth;evolution on, slots filled;5;1.93;67.1;0.0;0.02;16.50;21.8;18.70;0.000;0.8;1.2;0;0;live (AB 17.82, MA 17.82, MB 0.00);ok
+616;Mod 1 Target;mod on, depth 1, free rate (note value: synced, 120 bpm);3;1.62;2.1;9.9;0.07;8.07;94.1;5.91;0.147;11.8;1.6;0;0;live (AB 9.75, MA 9.75, MB 0.00);ok
+625;Mod 2 Range End;mod on, depth 1, free rate (note value: synced, 120 bpm);5;1.54;54.8;6.6;0.05;11.67;78.0;0.05;0.000;6.0;1.5;0;0;live (AB 8.05, MA 8.05, MB 0.00);ok
+643;Blend Slot 3 Weight;blend on, live weight 0.5;5;8.87;59.5;6.0;0.05;14.71;1.0;12.45;0.000;1.6;8.9;0;0;live (AB 20.16, MA 20.16, MB 0.00);ok
+701;Coupling;;5;0.02;41.2;0.0;0.00;4.58;0.0;5.91;0.000;5.1;0.0;0;0;live (AB 4.05, MA 4.05, MB 0.00);ok
+723;ADSR Release;ADSR amount 1, sustain 0.4;5;0.00;0.0;98.5;1.97;0.00;0.0;0.00;0.000;0.0;0.0;0;0;live (AB 0.03, MA 0.03, MB 0.00);ok
+801;Resonance Decay;Phys Mix 1;5;1.82;8.8;0.0;0.03;2.65;1.4;14.99;0.000;0.2;0.8;0;0;live (AB 0.09, MA 0.07, MB 0.02);ok
+809;Impact Position;Phys Mix 1, Impact;5;3.06;33.8;0.0;0.03;5.11;18.7;0.20;0.000;4.2;3.0;0;0;NEXT-NOTE (AB 3.39, MA 0.00, MB 3.39);ok
+850;Body Size;Body Mix 1;5;0.00;0.0;0.0;0.00;0.00;0.0;0.00;0.000;0.0;0.0;1;1;-;bad
+401;Residual Level;;5;0.00;0.0;0.0;0.00;6.50;0.0;8.59;0.000;0.0;0.0;0;0;live (AB 0.28, MA 0.28, MB 0.00);ok
+303;Responsiveness;sidechain;5;0.37;7.1;0.0;0.01;0.55;6.1;0.44;0.000;2.9;0.1;0;0;live (AB 0.92, MA 0.91, MB 0.07);ok
+605;Evolution Mode;evolution on, slots filled;3;1.92;67.0;0.0;0.03;13.90;21.8;2.69;0.000;0.4;1.8;0;0;live (AB 15.18, MA 12.18, MB 5.01);ok
+617;Mod 1 Rate Sync;mod on, depth 1, free rate (note value: synced, 120 bpm);2;0.75;3.3;0.0;0.01;2.10;1.7;0.98;0.000;0.7;0.7;0;0;live (AB 2.76, MA 2.75, MB 0.06);ok
+626;Mod 2 Target;mod on, depth 1, free rate (note value: synced, 120 bpm);3;1.62;2.1;9.9;0.07;8.07;94.1;5.91;0.147;11.8;1.6;0;0;live (AB 9.75, MA 9.75, MB 0.00);ok
+644;Blend Slot 4 Weight;blend on, live weight 0.5;5;7.86;76.9;6.0;0.05;18.65;2.4;10.25;0.000;2.1;7.9;0;0;live (AB 19.54, MA 19.54, MB 0.00);ok
+702;Stability;;5;0.00;38.7;0.0;0.00;8.61;0.0;0.00;0.000;0.0;0.0;0;0;live (AB 0.00, MA 0.00, MB 0.00);ok
+724;Envelope Amount;ADSR amount 1, sustain 0.4;5;6.72;0.0;83.0;0.58;0.93;0.0;0.00;0.000;0.0;2.1;0;0;live (AB 7.96, MA 113.17, MB 105.21);ok
+802;Resonance Brightness;Phys Mix 1;5;0.26;0.6;0.0;0.00;1.11;0.3;0.63;0.000;0.0;0.1;0;0;live (AB 0.07, MA 0.07, MB 0.01);ok
+820;Bow Pressure;Phys Mix 1, Bow, Waveguide;5;2.16;89.6;0.0;0.03;14.31;14.9;5.37;0.000;0.0;1.2;0;0;live (AB 12.67, MA 12.22, MB 1.33);ok
+851;Material;Body Mix 1;5;0.00;0.0;0.0;0.00;0.00;0.0;0.00;0.000;0.0;0.0;1;1;-;bad
+402;Residual Brightness;Residual Level 2.0;5;0.00;0.0;0.0;0.00;2.45;0.0;8.64;0.000;0.0;0.0;0;0;live (AB 0.68, MA 0.68, MB 0.00);ok
+304;Memory Slot;8 slots filled, recall;8;0.56;90.7;6.0;0.04;29.05;0.1;13.43;0.000;0.4;0.5;0;0;live (AB 23.88, MA 23.88, MB 0.00);ok
+610;Mod 1 Enable;mod on, depth 1, free rate (note value: synced, 120 bpm);2;1.62;2.1;9.9;0.07;8.11;94.1;4.15;0.000;0.8;1.6;0;0;live (AB 9.95, MA 9.96, MB 0.25);ok
+618;Mod 1 Note Value;mod on, depth 1, free rate (note value: synced, 120 bpm);5;5.75;15.2;17.0;0.12;19.48;75.2;9.91;0.000;0.4;2.5;0;0;live (AB 26.78, MA 24.49, MB 4.77);ok
+627;Mod 2 Rate Sync;mod on, depth 1, free rate (note value: synced, 120 bpm);2;0.75;3.3;0.0;0.01;2.10;1.7;0.98;0.000;0.7;0.7;0;0;live (AB 2.76, MA 2.75, MB 0.06);ok
+645;Blend Slot 5 Weight;blend on, live weight 0.5;5;5.78;88.8;6.0;0.05;20.31;1.2;5.91;0.000;1.1;5.8;0;0;live (AB 20.22, MA 20.21, MB 0.00);ok
+703;Entropy;;5;0.00;0.0;0.0;0.00;0.00;0.0;0.00;0.000;0.0;0.0;1;1;-;bad
+725;ADSR Time Scale;ADSR amount 1, sustain 0.4;5;3.56;3.0;88.1;0.37;1.26;12.0;6.74;0.000;0.0;1.2;0;0;live (AB 0.06, MA 0.00, MB 0.06);ok
+803;Resonance Stretch;Phys Mix 1;5;0.27;1.5;0.0;0.01;1.08;2.4;0.49;0.000;0.2;0.1;0;0;live (AB 0.18, MA 0.16, MB 0.02);ok
+821;Bow Speed;Phys Mix 1, Bow, Waveguide;5;2.24;86.3;5.1;0.03;17.12;10.9;14.60;0.000;0.0;1.5;0;0;live (AB 12.36, MA 11.63, MB 4.51);ok
+852;Body Mix;;5;0.00;0.0;0.0;0.00;0.00;0.0;0.00;0.000;0.0;0.0;1;1;-;bad
+403;Transient Emphasis;Residual Level 2.0;5;0.00;0.0;0.0;0.00;0.74;0.0;0.00;0.000;0.0;0.0;1;0;live (AB 0.00, MA 0.00, MB 0.00);suspicious
+305;Memory Capture;capture trigger = value, then recall slot 1;2;0.01;26.4;0.0;0.01;12.83;0.1;18.99;0.000;1.7;0.0;0;0;-;ok
+611;Mod 1 Waveform;mod on, depth 1, free rate (note value: synced, 120 bpm);5;5.05;2.5;23.4;0.16;9.13;77.8;1.86;0.000;2.2;4.6;0;0;live (AB 7.50, MA 7.50, MB 0.00);ok
+620;Mod 2 Enable;mod on, depth 1, free rate (note value: synced, 120 bpm);2;1.62;2.1;9.9;0.07;8.11;94.1;4.15;0.000;0.8;1.6;0;0;live (AB 9.95, MA 9.96, MB 0.25);ok
+628;Mod 2 Note Value;mod on, depth 1, free rate (note value: synced, 120 bpm);5;5.75;15.2;17.0;0.12;19.48;75.2;9.91;0.000;0.4;2.5;0;0;live (AB 26.78, MA 24.49, MB 4.77);ok
+646;Blend Slot 6 Weight;blend on, live weight 0.5;5;8.06;68.3;6.0;0.05;15.14;2.4;12.45;0.000;2.1;8.1;0;0;live (AB 16.25, MA 16.25, MB 0.00);ok
+710;Feedback Amount;sidechain;5;81.64;95.6;100.0;0.68;16.59;39.5;12.45;0.000;130.0;81.6;0;0;ignored-mid-note (AB 123.34, MA 13.16, MB 126.94);suspicious
+726;ADSR Attack Curve;ADSR amount 1, sustain 0.4;5;2.79;0.0;0.0;0.00;5.41;0.0;0.00;0.000;0.0;0.9;0;0;live (AB 0.00, MA 0.00, MB 0.00);ok
+804;Resonance Scatter;Phys Mix 1;5;0.05;0.1;0.0;0.01;1.42;0.1;0.05;0.000;0.0;0.0;0;0;live (AB 0.04, MA 0.04, MB 0.00);ok
+822;Bow Position;Phys Mix 1, Bow, Waveguide;5;1.98;93.4;5.1;0.04;20.36;6.3;3.27;0.000;0.0;1.1;0;0;live (AB 21.24, MA 23.57, MB 8.20);ok
+860;Sympathetic Amount;;5;0.19;2.9;49.8;0.70;0.16;0.0;6.74;0.000;0.0;0.1;0;0;live (AB 0.41, MA 0.32, MB 0.08);ok

@@ -21,8 +21,9 @@ export const meta = {
 //        node tools/run-gate.js --scope all --bin build/linux-release/bin/Release --filter '~[performance]~[perf]~[benchmark]~[!benchmark]~[long]' innexus_tests   # gate-all-ok: audit baseline
 //      A red case is a finding: write it to specs/innexus-audit/work/hunt/suite.json.
 //   2. This workflow with { stage: 'hunt' }.
-//   3. node tools/innexus-audit-report.js merge ; commit and push specs/innexus-audit ; STOP and show the user the
-//      counts and the size of the next stage.
+//   3. Read the titles and write the duplicates to specs/innexus-audit/work/duplicates.json (format: header of the
+//      report script), then  node tools/innexus-audit-report.js merge ; commit and push specs/innexus-audit ; STOP and
+//      show the user the counts and the size of the next stage.
 //   4. On the user's go: this workflow with the args that merge printed.
 //   5. node tools/innexus-audit-report.js render --date <today> ; node tools/audit-fix-tasks.js
 //      specs/innexus-audit/tasks --complete ; commit and push.
@@ -222,7 +223,9 @@ async function run(prompt, { reserve = 0, ...opts }) {
     return null
   }
   used++
-  const result = await agent(`${BASE}\n\n${prompt}`, opts)
+  // Agents run side by side and share one scratchpad: two of them once overwrote each other's probe source there.
+  const scratch = `SCRATCH FILES: use only a subfolder of your scratchpad named ${opts.label.replace(/[^A-Za-z0-9-]+/g, '-')} ; other agents write next to you.`
+  const result = await agent(`${BASE}\n${scratch}\n\n${prompt}`, opts)
   if (!result) {
     failed.push(opts.label)
     log(`FAILED: ${opts.label}`)
@@ -264,7 +267,7 @@ async function hunt() {
   const [measured, ...receipts] = await parallel([measure, ...hunters, ...literature])
   return {
     stage: 'hunt', used, failed, receipts: receipts.filter(Boolean), measured,
-    next: `Run  ${TOOL} merge , commit and push ${DIR}, then STOP and show the user the counts before the verify stage.`,
+    next: `Write ${WORK}/duplicates.json, run  ${TOOL} merge , commit and push ${DIR}, then STOP and show the user the counts before the verify stage.`,
   }
 }
 

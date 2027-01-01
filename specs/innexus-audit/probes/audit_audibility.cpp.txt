@@ -1,0 +1,874 @@
+// Innexus audit: audibility probe (hidden cases, [.][audit-probe]). Rows go to $AUDIT_OUT/*.csv.
+#include <catch2/catch_test_macros.hpp>
+
+#include "processor/processor.h"
+#include "controller/controller.h"
+#include "plugin_ids.h"
+#include "dsp/sample_analysis.h"
+#include "factory_preset_round_trip.h"
+#include "vst_event_list.h"
+#include "vst_param_changes.h"
+
+#include "pluginterfaces/vst/ivstprocesscontext.h"
+#include "public.sdk/source/common/memorystream.h"
+
+#include <algorithm>
+#include <array>
+#include <bit>
+#include <cmath>
+#include <complex>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <functional>
+#include <map>
+#include <memory>
+#include <random>
+#include <string>
+#include <vector>
+
+namespace audit_audibility {
+using namespace Steinberg;
+using namespace Steinberg::Vst;
+using std::string;
+using std::vector;
+using Krate::DSP::HarmonicFrame;
+using Krate::DSP::ResidualFrame;
+constexpr double kPi = 3.14159265358979323846;
+constexpr double kSr = 48000.0;
+constexpr int kBs = 512;
+
+static string outDir() {
+    const char* d = std::getenv("AUDIT_OUT");
+    return d != nullptr ? d : ".";
+}
+
+// ---------------------------------------------------------------- sources
+struct Frame { double f0, amp, res; bool transient; vector<double> rel, a; };
+static Frame frameAt(int src, int i) {
+    const double t = i * 512.0 / kSr;
+    Frame f{110.0, 0.25, 0.001, false, {}, {}};
+    if (src == 1) {  // R1
+        for (int k = 1; k <= 48; ++k) { f.rel.push_back(k); f.a.push_back(0.25 / k); }
+    } else if (src == 2) {  // R2 vowel with slow movement
+        f.f0 = 146.83 * (1 + 0.005 * std::sin(2 * kPi * 0.5 * t));
+        const double F[3] = {700 + 150 * std::sin(2 * kPi * 0.4 * t), 1200 + 300 * std::sin(2 * kPi * 0.3 * t), 2600};
+        const double G[3] = {1, 0.6, 0.35}, B[3] = {80, 100, 120};
+        for (int k = 1; k <= 48; ++k) {
+            double a = 0.02;
+            for (int j = 0; j < 3; ++j) a += G[j] / std::sqrt(1 + std::pow((k * 146.83 - F[j]) / (B[j] / 2), 2));
+            f.rel.push_back(k);
+            f.a.push_back(0.2 * a / std::sqrt(k));
+        }
+        f.res = 0.003;
+    } else if (src == 3) {  // R3 inharmonic decaying, noisy onset
+        for (int k = 1; k <= 32; ++k) {
+            f.rel.push_back(k * std::sqrt(1 + 0.002 * k * k));
+            f.a.push_back(0.25 / k * std::exp(-t * (0.4 + 0.08 * k)));
+        }
+        f.res = i < 6 ? 0.03 : 0.002 * std::exp(-t);
+        f.transient = i < 3;
+        f.amp = 0.25 * std::exp(-t * 0.5);
+    } else if (src >= 10) {  // memory slot contents: 10..17
+        const int v = src - 10;
+        for (int k = 1; k <= 40; ++k) {
+            double a = 0;
+            switch (v) {
+                case 0: a = (k % 2 == 1) ? 1.0 / k : 0.0; break;
+                case 1: a = 1.0 / std::sqrt(k) * (k < 24); break;
+                case 2: a = 1.0 / (k * k); break;
+                case 3: a = (k % 3 == 0) ? 3.0 / k : 0.05 / k; break;
+                case 4: a = (k >= 8 && k <= 16) ? 0.3 : 0.02 / k; break;
+                case 5: a = (k % 2 == 0) ? 2.0 / k : 0.1 / k; break;
+                case 6: a = std::exp(-0.5 * std::pow((k - 5) / 2.0, 2)); break;
+                default: a = (k == 1 || k == 7 || k == 19) ? 0.6 : 0.01 / k; break;
+            }
+            f.rel.push_back(k);
+            f.a.push_back(0.2 * a);
+        }
+    } else if (src == 20) {  // 55 Hz, 96 harmonics (partial count)
+        f.f0 = 55;
+        for (int k = 1; k <= 96; ++k) { f.rel.push_back(k); f.a.push_back(0.2 / k); }
+    }
+    return f;
+}
+static Innexus::SampleAnalysis* inject(int src, int frames = 500) {
+    auto* an = new Innexus::SampleAnalysis();
+    an->sampleRate = static_cast<float>(kSr);
+    an->hopTimeSec = 512.0f / 48000.0f;
+    an->analysisFFTSize = 1024;
+    an->analysisHopSize = 512;
+    an->filePath = "injected";
+    for (int i = 0; i < frames; ++i) {
+        const Frame f = frameAt(src, i);
+        HarmonicFrame h{};
+        h.f0 = static_cast<float>(f.f0);
+        h.f0Confidence = 0.95f;
+        h.numPartials = static_cast<int>(f.a.size());
+        h.globalAmplitude = static_cast<float>(f.amp);
+        double num = 0, den = 0;
+        for (size_t j = 0; j < f.a.size(); ++j) {
+            auto& p = h.partials[j];
+            p.harmonicIndex = static_cast<int>(j) + 1;
+            p.relativeFrequency = static_cast<float>(f.rel[j]);
+            p.frequency = static_cast<float>(f.rel[j] * f.f0);
+            p.inharmonicDeviation = static_cast<float>(f.rel[j] - static_cast<double>(j + 1));
+            p.amplitude = static_cast<float>(f.a[j]);
+            p.stability = 1;
+            p.age = 50;
+            p.phase = static_cast<float>(std::remainder((static_cast<double>(j) + 1) * 1.7, 2 * kPi));
+            num += f.a[j] * f.rel[j] * f.f0;
+            den += f.a[j];
+        }
+        h.spectralCentroid = static_cast<float>(den > 0 ? num / den : 0);
+        h.brightness = static_cast<float>(den > 0 ? num / den / f.f0 : 0);
+        an->frames.push_back(h);
+        ResidualFrame r{};
+        r.totalEnergy = static_cast<float>(f.res * 32);
+        r.bandEnergies.fill(static_cast<float>(f.res * 32));
+        r.transientFlag = f.transient;
+        an->residualFrames.push_back(r);
+    }
+    an->totalFrames = an->frames.size();
+    return an;
+}
+// audio of a source for the sidechain (looped after 4 s)
+static const vector<float>& audioOf(int src) {
+    static thread_local std::map<int, vector<float>> cache;
+    auto& x = cache[src];
+    if (!x.empty()) return x;
+    const auto N = static_cast<size_t>(4 * kSr);
+    x.assign(N, 0.0f);
+    std::mt19937 g(1234u + static_cast<unsigned>(src));
+    std::normal_distribution<double> nd(0, 1);
+    vector<double> ph(128, 0.0);
+    Frame f = frameAt(src, 0);
+    for (size_t i = 0; i < N; ++i) {
+        if (i % 512 == 0) f = frameAt(src, static_cast<int>(i / 512));
+        double y = 0;
+        for (size_t j = 0; j < f.a.size(); ++j) {
+            y += f.a[j] * std::sin(ph[j]);
+            ph[j] += 2 * kPi * f.rel[j] * f.f0 / kSr;
+        }
+        x[i] = static_cast<float>(y + nd(g) * f.res);
+    }
+    return x;
+}
+
+// ---------------------------------------------------------------- host
+struct Host {
+    Innexus::Processor p;
+    Krate::Test::ParameterChanges pc;
+    Krate::Test::EventListNoteIdEqPitch ev;
+    vector<float> L, R;
+    int side = 0;  // 0 = silent sidechain
+    size_t pos = 0;
+    double rmsLast = 0;
+    Host() {
+        p.initialize(nullptr);
+        ProcessSetup s{};
+        s.processMode = kRealtime;
+        s.symbolicSampleSize = kSample32;
+        s.maxSamplesPerBlock = kBs;
+        s.sampleRate = kSr;
+        p.setupProcessing(s);
+        p.setActive(true);
+    }
+    ~Host() { p.setActive(false); p.terminate(); }
+    Host(const Host&) = delete;
+    void set(ParamID id, double v) { pc.addChange(id, v); }
+    void block(bool keep = true) {
+        std::array<float, kBs> l{}, r{}, a{}, b{};
+        float* oc[2] = {l.data(), r.data()};
+        float* ic[2] = {a.data(), b.data()};
+        if (side != 0) {
+            const auto& s = audioOf(side);
+            for (int i = 0; i < kBs; ++i) a[static_cast<size_t>(i)] = b[static_cast<size_t>(i)] = s[(pos + static_cast<size_t>(i)) % s.size()];
+        }
+        AudioBusBuffers ob{}, ib{};
+        ob.numChannels = ib.numChannels = 2;
+        ob.channelBuffers32 = oc;
+        ib.channelBuffers32 = ic;
+        ProcessContext ctx{};
+        ctx.sampleRate = kSr;
+        ctx.tempo = 120;
+        ctx.state = ProcessContext::kTempoValid | ProcessContext::kPlaying | ProcessContext::kProjectTimeMusicValid;
+        ctx.projectTimeMusic = static_cast<double>(pos) / kSr * 2.0;
+        ctx.projectTimeSamples = static_cast<TSamples>(pos);
+        ProcessData d{};
+        d.processMode = kRealtime;
+        d.symbolicSampleSize = kSample32;
+        d.numSamples = kBs;
+        d.numOutputs = d.numInputs = 1;
+        d.outputs = &ob;
+        d.inputs = &ib;
+        d.inputParameterChanges = &pc;
+        d.inputEvents = &ev;
+        d.processContext = &ctx;
+        p.process(d);
+        pc.clear();
+        ev.clear();
+        pos += kBs;
+        double e = 0;
+        for (int i = 0; i < kBs; ++i) e += static_cast<double>(l[static_cast<size_t>(i)]) * l[static_cast<size_t>(i)] + static_cast<double>(r[static_cast<size_t>(i)]) * r[static_cast<size_t>(i)];
+        rmsLast = std::sqrt(e / (2 * kBs));
+        if (keep) { L.insert(L.end(), l.begin(), l.end()); R.insert(R.end(), r.begin(), r.end()); }
+    }
+    void run(double sec) { const int n = static_cast<int>(std::lround(sec * kSr / kBs)); for (int i = 0; i < n; ++i) block(); }
+};
+
+// ---------------------------------------------------------------- features
+static void fft(vector<std::complex<double>>& a) {
+    const size_t n = a.size();
+    for (size_t i = 1, j = 0; i < n; ++i) {
+        size_t bit = n >> 1;
+        for (; j & bit; bit >>= 1) j ^= bit;
+        j ^= bit;
+        if (i < j) std::swap(a[i], a[j]);
+    }
+    for (size_t len = 2; len <= n; len <<= 1) {
+        const auto w = std::polar(1.0, -2 * kPi / static_cast<double>(len));
+        for (size_t i = 0; i < n; i += len) {
+            std::complex<double> t(1, 0);
+            for (size_t k = 0; k < len / 2; ++k, t *= w) {
+                const auto u = a[i + k], v = a[i + k + len / 2] * t;
+                a[i + k] = u + v;
+                a[i + k + len / 2] = u - v;
+            }
+        }
+    }
+}
+// Welch power of L plus R over [a, b) seconds
+static vector<double> power(const vector<float>& L, const vector<float>& R, double a, double b, size_t n = 8192) {
+    vector<double> p(n / 2, 0.0);
+    const auto lo = static_cast<size_t>(a * kSr), hi = std::min(L.size(), static_cast<size_t>(b * kSr));
+    int count = 0;
+    for (size_t at = lo; at + n <= hi; at += n / 2, ++count)
+        for (const auto* x : {&L, &R}) {
+            vector<std::complex<double>> s(n);
+            for (size_t i = 0; i < n; ++i) s[i] = (*x)[at + i] * (0.5 - 0.5 * std::cos(2 * kPi * static_cast<double>(i) / static_cast<double>(n)));
+            fft(s);
+            for (size_t k = 0; k < n / 2; ++k) p[k] += std::norm(s[k]);
+        }
+    if (count > 0) for (auto& v : p) v /= count;
+    return p;
+}
+struct Feat {
+    double peak = 0, rmsDb = -200, dc = 0, nan = 0, lim = 0, tail = 0, centroid = 0, mod = 0, rate = 0, corr = 1, pitch = 0;
+    std::array<double, 24> att{}, sus{};
+    uint64_t hash = 0;
+};
+static double db(double a) { return 20 * std::log10(std::max(a, 1e-10)); }
+static std::array<double, 24> bands(const vector<double>& p, size_t n) {
+    std::array<double, 24> b{};
+    double tot = 0;
+    for (int i = 0; i < 24; ++i) {
+        const double f0 = 40 * std::pow(450.0, i / 24.0), f1 = 40 * std::pow(450.0, (i + 1) / 24.0);
+        auto k0 = static_cast<size_t>(std::lround(f0 * static_cast<double>(n) / kSr));
+        auto k1 = std::max(k0 + 1, static_cast<size_t>(std::lround(f1 * static_cast<double>(n) / kSr)));
+        for (size_t k = k0; k < k1 && k < p.size(); ++k) b[static_cast<size_t>(i)] += p[k];
+        tot += b[static_cast<size_t>(i)];
+    }
+    for (auto& v : b) v = tot > 1e-12 ? std::max(-60.0, 10 * std::log10(std::max(v / tot, 1e-30))) : -60.0;
+    return b;
+}
+static double bandDist(const std::array<double, 24>& a, const std::array<double, 24>& b) {
+    double s = 0;
+    for (int i = 0; i < 24; ++i) s += (a[static_cast<size_t>(i)] - b[static_cast<size_t>(i)]) * (a[static_cast<size_t>(i)] - b[static_cast<size_t>(i)]);
+    return std::sqrt(s / 24);
+}
+// features of a render: note on at `on`, off at `off` (seconds)
+static Feat features(const vector<float>& L, const vector<float>& R, double on, double off, double expectF0) {
+    Feat f;
+    const size_t N = L.size();
+    const auto sOn = static_cast<size_t>((on + 1.0) * kSr), sOff = std::min(N, static_cast<size_t>(off * kSr));
+    uint64_t h = 1469598103934665603ull;
+    double e = 0, dc = 0, ll = 0, rr = 0, lr = 0, ml = 0, mr = 0;
+    size_t lim = 0;
+    for (size_t i = 0; i < N; ++i)
+        for (float v : {L[i], R[i]}) {
+            const auto bits = std::bit_cast<uint32_t>(v);
+            h = (h ^ bits) * 1099511628211ull;
+            if ((bits & 0x7F800000u) == 0x7F800000u) { f.nan += 1; continue; }
+            f.peak = std::max(f.peak, static_cast<double>(std::abs(v)));
+        }
+    f.hash = h;
+    const auto held0 = static_cast<size_t>(on * kSr);
+    for (size_t i = held0; i < sOff; ++i) {
+        e += 0.5 * (static_cast<double>(L[i]) * L[i] + static_cast<double>(R[i]) * R[i]);
+        dc += 0.5 * (static_cast<double>(L[i]) + R[i]);
+        lim += (std::abs(L[i]) > 0.85f ? 1 : 0) + (std::abs(R[i]) > 0.85f ? 1 : 0);
+    }
+    const auto cnt = static_cast<double>(sOff - held0);
+    f.rmsDb = db(std::sqrt(e / cnt));
+    f.dc = dc / cnt;
+    f.lim = static_cast<double>(lim) / (2 * cnt);
+    for (size_t i = sOn; i < sOff; ++i) { ml += L[i]; mr += R[i]; }
+    ml /= static_cast<double>(sOff - sOn);
+    mr /= static_cast<double>(sOff - sOn);
+    for (size_t i = sOn; i < sOff; ++i) {
+        ll += (L[i] - ml) * (L[i] - ml);
+        rr += (R[i] - mr) * (R[i] - mr);
+        lr += (L[i] - ml) * (R[i] - mr);
+    }
+    f.corr = ll * rr > 1e-18 ? lr / std::sqrt(ll * rr) : 1.0;
+    // level envelope (20 ms, hop 5 ms)
+    const size_t w = 1440, hop = 240;
+    const auto env = [&](size_t i) {
+        double s = 0;
+        for (size_t k = i; k < i + w; ++k) s += (0.5 - 0.5 * std::cos(2 * kPi * static_cast<double>(k - i) / w)) * (static_cast<double>(L[k]) * L[k] + static_cast<double>(R[k]) * R[k]);
+        return std::sqrt(s / static_cast<double>(w));
+    };
+    double peakEnv = 0;
+    for (size_t i = held0; i + w <= sOff; i += hop) peakEnv = std::max(peakEnv, env(i));
+    const double thr = std::max(peakEnv * 1e-3, 1e-5);
+    for (size_t i = sOff; i + w <= N; i += hop)
+        if (env(i) > thr) f.tail = static_cast<double>(i + w - sOff) / kSr;
+    vector<double> d;
+    for (size_t i = sOn; i + w <= sOff; i += hop) d.push_back(db(env(i)));
+    if (d.size() > 16 && f.rmsDb > -90) {
+        const double n = static_cast<double>(d.size());
+        double sx = 0, sy = 0, sxx = 0, sxy = 0;
+        for (size_t i = 0; i < d.size(); ++i) { const double x = static_cast<double>(i); sx += x; sy += d[i]; sxx += x * x; sxy += x * d[i]; }
+        const double slope = (n * sxy - sx * sy) / (n * sxx - sx * sx), c = (sy - slope * sx) / n;
+        for (size_t i = 0; i < d.size(); ++i) d[i] -= c + slope * static_cast<double>(i);
+        auto s = d;
+        std::sort(s.begin(), s.end());
+        const double lo = std::pow(10, s[s.size() / 20] / 20), hi = std::pow(10, s[s.size() * 19 / 20] / 20);
+        f.mod = (hi - lo) / (hi + lo);
+        vector<std::complex<double>> a(4096);
+        for (size_t i = 0; i < d.size() && i < 4096; ++i) a[i] = d[i] * (0.5 - 0.5 * std::cos(2 * kPi * static_cast<double>(i) / n));
+        fft(a);
+        double best = 0;
+        for (size_t k = 1; k < 2048; ++k) {
+            const double fr = static_cast<double>(k) * 200.0 / 4096.0;
+            if (fr >= 0.4 && fr <= 30 && std::abs(a[k]) > best) { best = std::abs(a[k]); f.rate = fr; }
+        }
+    }
+    const auto a = power(L, R, on, on + 0.5), s = power(L, R, on + 0.75, off);
+    f.att = bands(a, 8192);
+    f.sus = bands(s, 8192);
+    double num = 0, den = 0;
+    for (size_t k = 4; k < s.size(); ++k) { num += s[k] * static_cast<double>(k) * kSr / 8192; den += s[k]; }
+    f.centroid = den > 1e-9 ? num / den : 0;
+    // pitch: strongest of harmonics 1..4 of the expected note, within 4 %
+    const auto q = power(L, R, on + 0.75, off, 32768);
+    double best = 0;
+    for (int m = 1; m <= 4; ++m) {
+        const double fm = m * expectF0;
+        const auto k0 = static_cast<size_t>(fm * 0.96 * 32768 / kSr), k1 = static_cast<size_t>(fm * 1.04 * 32768 / kSr) + 1;
+        for (size_t k = k0; k <= k1; ++k)
+            if (q[k] > best && q[k] >= q[k - 1] && q[k] >= q[k + 1]) {
+                const double l = std::log(q[k - 1] + 1e-30), c = std::log(q[k] + 1e-30), r = std::log(q[k + 1] + 1e-30);
+                best = q[k];
+                f.pitch = (static_cast<double>(k) + 0.5 * (l - r) / (l - 2 * c + r)) * kSr / 32768 / m;
+            }
+    }
+    return f;
+}
+struct Delta { double level = 0, centroid = 0, tail = 0, tailS = 0, bd = 0, mod = 0, corr = 0, cents = 0, rate = 0; };
+static Delta delta(const Feat& a, const Feat& b) {
+    Delta d;
+    d.level = std::abs(std::max(a.rmsDb, -90.0) - std::max(b.rmsDb, -90.0));
+    const bool both = a.rmsDb > -90 && b.rmsDb > -90;
+    if (both) {
+        d.centroid = std::abs(a.centroid - b.centroid) / std::max({a.centroid, b.centroid, 1.0}) * 100;
+        d.bd = std::max(bandDist(a.att, b.att), bandDist(a.sus, b.sus));
+        d.mod = std::abs(a.mod - b.mod) * 100;
+        d.rate = std::abs(a.rate - b.rate);
+        d.corr = std::abs(a.corr - b.corr);
+        if (a.pitch > 0 && b.pitch > 0) d.cents = std::abs(1200 * std::log2(a.pitch / b.pitch));
+    }
+    d.tailS = std::abs(a.tail - b.tail);
+    d.tail = d.tailS > 0.03 ? d.tailS / std::max({a.tail, b.tail, 0.05}) * 100 : 0;
+    return d;
+}
+static void featHeader(std::ofstream& o) {
+    o << "peak;rmsDb;dc;nan;limShare;tail;centroid;mod;modRate;corr;pitch;hash";
+    for (int i = 0; i < 24; ++i) o << ";att" << i;
+    for (int i = 0; i < 24; ++i) o << ";sus" << i;
+    o << '\n';
+}
+static void featRow(std::ofstream& o, const Feat& f) {
+    o << f.peak << ';' << f.rmsDb << ';' << f.dc << ';' << f.nan << ';' << f.lim << ';' << f.tail << ';' << f.centroid << ';' << f.mod << ';' << f.rate << ';' << f.corr << ';' << f.pitch << ';' << f.hash;
+    for (double v : f.att) o << ';' << v;
+    for (double v : f.sus) o << ';' << v;
+    o << '\n';
+}
+constexpr double kC3 = 130.8127826502993;
+
+// ---------------------------------------------------------------- A presets
+struct PresetDef { std::map<ParamID, double> moved; std::map<ParamID, string> titles; std::map<ParamID, double> def; };
+static PresetDef movedParams(const vector<char>& bytes) {
+    PresetDef r;
+    auto c = std::make_unique<Innexus::Controller>();
+    c->initialize(nullptr);
+    if (!bytes.empty()) {
+        auto* ms = new MemoryStream(const_cast<char*>(bytes.data()), static_cast<TSize>(bytes.size()));
+        c->setComponentState(ms);
+        ms->release();
+    }
+    for (int i = 0; i < c->getParameterCount(); ++i) {
+        ParameterInfo info{};
+        c->getParameterInfo(i, info);
+        if (info.flags & ParameterInfo::kIsReadOnly) continue;
+        if (info.id == Innexus::kBypassId || info.id == Innexus::kMemoryCaptureId || info.id == Innexus::kMemoryRecallId) continue;
+        const double v = c->getParamNormalized(info.id);
+        if (std::abs(v - info.defaultNormalizedValue) > 1e-4) {
+            r.moved[info.id] = v;
+            r.def[info.id] = info.defaultNormalizedValue;
+            string t;
+            for (int k = 0; k < 128 && info.title[k] != 0; ++k) t += static_cast<char>(info.title[k]);
+            r.titles[info.id] = t;
+        }
+    }
+    c->terminate();
+    return r;
+}
+static Feat renderPreset(const vector<char>& bytes, int src, const std::map<ParamID, double>& over, const PresetDef& d) {
+    Host h;
+    if (!bytes.empty()) {
+        auto* ms = new MemoryStream(const_cast<char*>(bytes.data()), static_cast<TSize>(bytes.size()));
+        REQUIRE(h.p.setState(ms) == kResultOk);
+        ms->release();
+    }
+    h.block(false);
+    h.p.testInjectAnalysis(inject(src));
+    for (const auto& [id, v] : over) h.set(id, v);
+    const bool sideMode = (over.count(Innexus::kInputSourceId) ? over.at(Innexus::kInputSourceId)
+                           : d.moved.count(Innexus::kInputSourceId) ? d.moved.at(Innexus::kInputSourceId) : 0.0) > 0.5;
+    h.side = sideMode ? src : 0;
+    for (int i = 0; i < 40; ++i) h.block(false);  // 0.43 s pre-roll (sidechain analysis)
+    h.ev.addNoteOn(48, 0.8f, 0);
+    h.run(3.0);
+    const double off = static_cast<double>(h.L.size()) / kSr;
+    h.ev.addNoteOff(48, 0);
+    int quiet = 0;
+    for (int i = 0; i < static_cast<int>(8.6 * kSr / kBs); ++i) {
+        h.block();
+        quiet = h.rmsLast < 1e-5 ? quiet + 1 : 0;
+        if (quiet > 40) break;
+    }
+    return features(h.L, h.R, 0.0, off, kC3);
+}
+static void presets(int shard, int shards) {
+    const std::filesystem::path root = std::filesystem::path(INNEXUS_RESOURCES_DIR) / "presets";
+    auto files = Krate::TestSupport::findFactoryPresets(root);
+    std::sort(files.begin(), files.end());
+    REQUIRE(files.size() == 54u);
+    std::ofstream feat(outDir() + "/presets-features-" + std::to_string(shard) + ".csv");
+    std::ofstream inert(outDir() + "/presets-inert-" + std::to_string(shard) + ".csv");
+    feat << "preset;source;";
+    featHeader(feat);
+    inert << "preset;param;value;default;source;bandDist;centroidPct;level;mod;corr;cents;tailPct;bitIdentical;verdict\n";
+    for (size_t i = 0; i <= files.size(); ++i) {
+        if (static_cast<int>(i % static_cast<size_t>(shards)) != shard) continue;
+        const bool isDefault = i == files.size();
+        const auto bytes = isDefault ? vector<char>{} : Krate::TestSupport::readComponentChunk(files[i]);
+        const string name = isDefault ? "(default)" : files[i].parent_path().filename().string() + "/" + files[i].stem().string();
+        const PresetDef d = isDefault ? PresetDef{} : movedParams(bytes);
+        std::map<int, Feat> base;
+        for (int s = 1; s <= 3; ++s) {
+            base[s] = renderPreset(bytes, s, {}, d);
+            feat << name << ';' << s << ';';
+            featRow(feat, base[s]);
+        }
+        for (const auto& [id, v] : d.moved) {
+            const double def = d.def.at(id);
+            Delta dl;
+            bool heard = false, ident = true;
+            int used = 0;
+            for (int s : {1, 3, 2}) {
+                const Feat f = renderPreset(bytes, s, {{id, def}}, d);
+                dl = delta(base[s], f);
+                used = s;
+                ident = ident && f.hash == base[s].hash;
+                heard = dl.bd >= 0.5 || dl.centroid >= 1 || dl.level >= 0.5 || dl.mod >= 2 || dl.corr >= 0.02 || dl.cents >= 5 || dl.tailS >= 0.1;
+                if (heard) break;
+            }
+            inert << name << ';' << d.titles.at(id) << ';' << v << ';' << def << ';' << used << ';' << dl.bd << ';' << dl.centroid << ';' << dl.level << ';' << dl.mod << ';' << dl.corr << ';' << dl.cents << ';' << dl.tail << ';' << (ident ? 1 : 0) << ';' << (heard ? "ok" : "inert") << '\n';
+        }
+        inert.flush();
+        feat.flush();
+    }
+}
+TEST_CASE("AuditAudibility_A_Presets0", "[.][audit-probe]") { presets(0, 4); }
+TEST_CASE("AuditAudibility_A_Presets1", "[.][audit-probe]") { presets(1, 4); }
+TEST_CASE("AuditAudibility_A_Presets2", "[.][audit-probe]") { presets(2, 4); }
+TEST_CASE("AuditAudibility_A_Presets3", "[.][audit-probe]") { presets(3, 4); }
+
+// ---------------------------------------------------------------- B parameters
+struct Ctx {
+    vector<std::pair<ParamID, double>> set;  // before the note
+    int side = 0;                            // 0 none, -1 the render's source, else that source
+    bool slots = false;
+    bool chord = false;
+    double freezeAt = -1, recallAt = -1, captureAt = -1;
+    double velocity = 0.8;
+    bool prime = false;  // a first note is played and released before the measured one
+    string text;
+};
+static Ctx contextOf(ParamID id) {
+    using namespace Innexus;
+    Ctx c;
+    const auto phys = [&] { c.set.push_back({kPhysModelMixId, 1.0}); c.text = "Phys Mix 1"; };
+    if (id >= 801 && id <= 804) phys();
+    else if (id == kExciterTypeId) phys();
+    else if (id >= 806 && id <= 809) { phys(); c.set.push_back({kExciterTypeId, 0.5}); c.text += ", Impact"; }
+    else if (id == kResonanceTypeId) phys();
+    else if (id == kWaveguideStiffnessId || id == kWaveguidePickPositionId) { phys(); c.set.push_back({kResonanceTypeId, 1.0}); c.text += ", Waveguide"; }
+    else if (id >= 820 && id <= 823) { phys(); c.set.push_back({kExciterTypeId, 1.0}); c.set.push_back({kResonanceTypeId, 1.0}); c.text += ", Bow, Waveguide"; }
+    else if (id == kBodySizeId || id == kBodyMaterialId) { c.set.push_back({kBodyMixId, 1.0}); c.text = "Body Mix 1"; }
+    else if (id == kSympatheticDecayId) { c.set.push_back({kSympatheticAmountId, 1.0}); c.text = "Sympathetic 1"; }
+    else if (id == kFreezeId) { c.freezeAt = 0.5; c.text = "toggled 0.5 s into the note"; }
+    else if (id == kMorphPositionId) { c.slots = true; c.set.push_back({kMemorySlotId, 0.0}); c.recallAt = 0.25; c.text = "slot 1 recalled (frozen), morph toward live"; }
+    else if (id == kMemorySlotId) { c.slots = true; c.recallAt = 0.25; c.text = "8 slots filled, recall"; }
+    else if (id == kMemoryRecallId) { c.slots = true; c.recallAt = 0.25; c.text = "slot 1 filled, value is the recall trigger"; }
+    else if (id == kMemoryCaptureId) { c.slots = true; c.captureAt = 0.1; c.recallAt = 0.5; c.text = "capture trigger = value, then recall slot 1"; }
+    else if (id == kResidualBrightnessId || id == kTransientEmphasisId) { c.set.push_back({kResidualLevelId, 1.0}); c.text = "Residual Level 2.0"; }
+    else if (id == kResponsivenessId || id == kLatencyModeId || id == kAnalysisModeId) { c.set.push_back({kInputSourceId, 1.0}); c.side = -1; c.text = "sidechain"; }
+    else if (id == kAnalysisFeedbackId) { c.set.push_back({kInputSourceId, 1.0}); c.side = -1; c.text = "sidechain"; }
+    else if (id == kAnalysisFeedbackDecayId) { c.set.push_back({kInputSourceId, 1.0}); c.set.push_back({kAnalysisFeedbackId, 0.8}); c.side = -1; c.text = "sidechain, feedback 0.8"; }
+    else if (id == kInputSourceId) { c.side = 2; c.text = "sidechain carries R2"; }
+    else if (id == kPartialCountId) { c.set.push_back({kInputSourceId, 1.0}); c.side = 20; c.text = "sidechain 55 Hz, 96 harmonics"; }
+    else if (id == kEvolutionEnableId) { c.slots = true; c.set.push_back({kEvolutionSpeedId, 0.1}); c.set.push_back({kEvolutionDepthId, 1.0}); c.text = "slots filled, depth 1, speed 0.1"; }
+    else if (id >= kEvolutionSpeedId && id <= kEvolutionModeId) {
+        c.slots = true;
+        c.set.push_back({kEvolutionEnableId, 1.0});
+        if (id != kEvolutionDepthId) c.set.push_back({kEvolutionDepthId, 1.0});
+        if (id != kEvolutionSpeedId) c.set.push_back({kEvolutionSpeedId, 0.1});
+        c.text = "evolution on, slots filled";
+    }
+    else if ((id >= 610 && id <= 619) || (id >= 620 && id <= 629)) {
+        const bool one = id <= 619;
+        const ParamID en = one ? kMod1EnableId : kMod2EnableId, depth = one ? kMod1DepthId : kMod2DepthId,
+                      sync = one ? kMod1RateSyncId : kMod2RateSyncId, rate = one ? kMod1RateId : kMod2RateId;
+        if (id != en) c.set.push_back({en, 1.0});
+        if (id != depth) c.set.push_back({depth, 1.0});
+        const bool noteValue = id == kMod1NoteValueId || id == kMod2NoteValueId;
+        if (id != sync && !noteValue) c.set.push_back({sync, 0.0});
+        if (id != rate && !noteValue) c.set.push_back({rate, 0.15});
+        c.text = "mod on, depth 1, free rate (note value: synced, 120 bpm)";
+    }
+    else if (id == kBlendEnableId) { c.slots = true; c.set.push_back({kBlendSlotWeight1Id, 1.0}); c.text = "slot 1 weight 1"; }
+    else if (id >= kBlendSlotWeight1Id && id <= kBlendSlotWeight8Id) { c.slots = true; c.set.push_back({kBlendEnableId, 1.0}); c.set.push_back({kBlendLiveWeightId, 0.5}); c.text = "blend on, live weight 0.5"; }
+    else if (id == kBlendLiveWeightId) { c.slots = true; c.set.push_back({kBlendEnableId, 1.0}); c.set.push_back({kBlendSlotWeight1Id, 0.5}); c.text = "blend on, slot 1 weight 0.5"; }
+    else if (id >= 720 && id <= 728) {
+        c.set.push_back({kAdsrAmountId, 1.0});
+        if (id != kAdsrSustainId) c.set.push_back({kAdsrSustainId, 0.4});
+        c.set.push_back({kAdsrDecayId, 0.7});
+        c.text = "ADSR amount 1, sustain 0.4";
+        if (id == kAdsrAttackId || id == kAdsrAttackCurveId) { c.set.push_back({kAdsrAttackId, 0.75}); }
+        if (id == kAdsrAttackId) c.set.pop_back();
+        if (id == kAdsrDecayId) c.set.erase(c.set.end() - 1);
+    }
+    else if (id == kAdsrAmountId) { c.set.push_back({kAdsrSustainId, 0.4}); c.set.push_back({kAdsrAttackId, 0.75}); c.text = "sustain 0.4, slow attack"; }
+    else if (id == kVoiceModeId) { c.chord = true; c.text = "C3 then G3 held together"; }
+    return c;
+}
+struct Render { Feat f; vector<float> L, R; };
+static Render renderParam(ParamID id, double v, const Ctx& c, int src, double changeAt = -1) {
+    Host h;
+    for (int i = 0; i < 2; ++i) h.block(false);
+    if (c.slots) {
+        for (int s = 0; s < 8; ++s) {
+            if (s > 0 && (id == Innexus::kMemoryRecallId || id == Innexus::kMemoryCaptureId)) break;
+            h.p.testInjectAnalysis(inject(10 + s, 8));
+            h.set(Innexus::kMemorySlotId, s / 7.0);
+            h.set(Innexus::kMemoryCaptureId, 1.0);
+            h.block(false);
+            h.set(Innexus::kMemoryCaptureId, 0.0);
+            h.block(false);
+        }
+        h.set(Innexus::kMemorySlotId, 0.0);
+    }
+    h.p.testInjectAnalysis(inject(src));
+    for (const auto& [i, x] : c.set) h.set(i, x);
+    const bool trigger = id == Innexus::kMemoryRecallId || id == Innexus::kMemoryCaptureId || id == Innexus::kFreezeId;
+    if (!trigger && changeAt < 0 && v >= 0) h.set(id, v);
+    h.side = c.side < 0 ? src : c.side;
+    for (int i = 0; i < 40; ++i) h.block(false);
+    if (c.prime) {
+        h.ev.addNoteOn(48, 0.8f, 0);
+        for (int i = 0; i < 20; ++i) h.block(false);
+        h.ev.addNoteOff(48, 0);
+        for (int i = 0; i < 100; ++i) h.block(false);
+    }
+    h.ev.addNoteOn(48, static_cast<float>(c.velocity), 0);
+    const int hold = static_cast<int>(2.5 * kSr / kBs);
+    const auto at = [&](double t) { return t < 0 ? -1 : static_cast<int>(std::lround(t * kSr / kBs)); };
+    for (int b = 0; b < hold; ++b) {
+        if (b == at(changeAt)) h.set(id, v);
+        if (c.chord && b == at(0.2)) h.ev.addNoteOn(55, 0.8f, 0);
+        if (b == at(c.freezeAt) && v >= 0) h.set(Innexus::kFreezeId, v);
+        if (b == at(c.captureAt)) {
+            h.set(Innexus::kMemorySlotId, 0.0);
+            h.set(Innexus::kMemoryCaptureId, std::max(v, 0.0));
+        }
+        if (b == at(c.recallAt)) {
+            if (id == Innexus::kMemoryRecallId) h.set(id, std::max(v, 0.0));
+            else {
+                if (id == Innexus::kMemorySlotId && v >= 0) h.set(id, v);
+                h.set(Innexus::kMemoryRecallId, 1.0);
+            }
+        }
+        h.block();
+    }
+    const double off = static_cast<double>(h.L.size()) / kSr;
+    h.ev.addNoteOff(48, 0);
+    if (c.chord) h.ev.addNoteOff(55, 0);
+    h.run(2.0);
+    Render r;
+    r.f = features(h.L, h.R, 0.0, off, kC3);
+    r.L = std::move(h.L);
+    r.R = std::move(h.R);
+    return r;
+}
+static void params(int shard, int shards) {
+    auto c = std::make_unique<Innexus::Controller>();
+    c->initialize(nullptr);
+    struct P { ParamID id; int steps; string title; double def; };
+    vector<P> ps;
+    for (int i = 0; i < c->getParameterCount(); ++i) {
+        ParameterInfo info{};
+        c->getParameterInfo(i, info);
+        if ((info.flags & ParameterInfo::kIsReadOnly) || info.id == Innexus::kBypassId) continue;
+        string t;
+        for (int k = 0; k < 128 && info.title[k] != 0; ++k) t += static_cast<char>(info.title[k]);
+        ps.push_back({info.id, info.stepCount, t, info.defaultNormalizedValue});
+    }
+    c->terminate();
+    std::ofstream rows(outDir() + "/params-rows-" + std::to_string(shard) + ".csv");
+    std::ofstream sum(outDir() + "/params-summary-" + std::to_string(shard) + ".csv");
+    rows << "id;title;context;value;source;";
+    featHeader(rows);
+    sum << "id;title;context;values;dLevelDb;dCentroidPct;dTailPct;dTailS;bandDist;dModPct;dRateHz;dCorr;dCents;maxJumpDb;identicalR1;identicalR3;midNote;verdict\n";
+    for (size_t n = 0; n < ps.size(); ++n) {
+        if (static_cast<int>(n % static_cast<size_t>(shards)) != shard) continue;
+        const P& p = ps[n];
+        const Ctx cx = contextOf(p.id);
+        vector<double> vals;
+        if (p.steps >= 1 && p.steps <= 24) for (int s = 0; s <= p.steps; ++s) vals.push_back(static_cast<double>(s) / p.steps);
+        else vals = {0, 0.25, 0.5, 0.75, 1};
+        Delta mx;
+        double jump = 0, bestScore = -1, bestVal = 0;
+        std::array<bool, 2> ident{true, true};
+        for (int si = 0; si < 2; ++si) {
+            const int src = si == 0 ? 1 : 3;
+            vector<Feat> fs;
+            for (double v : vals) {
+                fs.push_back(renderParam(p.id, v, cx, src).f);
+                rows << p.id << ';' << p.title << ';' << cx.text << ';' << v << ';' << src << ';';
+                featRow(rows, fs.back());
+            }
+            for (size_t i = 0; i < fs.size(); ++i) {
+                if (fs[i].hash != fs[0].hash) ident[static_cast<size_t>(si)] = false;
+                if (i > 0) jump = std::max(jump, delta(fs[i], fs[i - 1]).level);
+                for (size_t j = 0; j < i; ++j) {
+                    const Delta d = delta(fs[i], fs[j]);
+                    mx.level = std::max(mx.level, d.level);
+                    mx.centroid = std::max(mx.centroid, d.centroid);
+                    mx.tail = std::max(mx.tail, d.tail);
+                    mx.tailS = std::max(mx.tailS, d.tailS);
+                    mx.bd = std::max(mx.bd, d.bd);
+                    mx.mod = std::max(mx.mod, d.mod);
+                    mx.rate = std::max(mx.rate, d.rate);
+                    mx.corr = std::max(mx.corr, d.corr);
+                    mx.cents = std::max(mx.cents, d.cents);
+                }
+            }
+            for (size_t i = 0; i < fs.size(); ++i) {
+                const Delta d = delta(fs[i], fs[0]);
+                const double score = d.level + d.bd + d.centroid / 5 + d.mod / 5 + d.corr * 10 + d.cents / 5 + d.tail / 5;
+                if (src == 1 && score > bestScore) { bestScore = score; bestVal = vals[i]; }
+            }
+        }
+        const bool bad = ident[0] && ident[1];
+        const bool weak = mx.level < 1 && mx.bd < 1 && mx.centroid < 5 && mx.tail < 5 && mx.mod < 5 && mx.corr < 0.05 && mx.cents < 5;
+        // mid-note: change from value[0] to the most different value 1 s into the held note
+        string mid = "-";
+        const bool trigger = p.id == Innexus::kMemoryRecallId || p.id == Innexus::kMemoryCaptureId || p.id == Innexus::kFreezeId;
+        if (!bad && !trigger) {
+            const double from = vals[0] == bestVal ? vals.back() : vals[0];
+            const auto A = renderParam(p.id, from, cx, 1);
+            const auto B = renderParam(p.id, bestVal, cx, 1);
+            Ctx held = cx;
+            held.set.push_back({p.id, from});
+            const auto M = renderParam(p.id, bestVal, held, 1, 1.0);
+            // with changeAt >= 0 the "from" value is in the context, the new value arrives at 1 s
+            const auto win = [&](const Render& r) {
+                return std::pair{bands(power(r.L, r.R, 1.5, 2.5), 8192), power(r.L, r.R, 1.5, 2.5)};
+            };
+            const auto rmsW = [](const Render& r) {
+                double e = 1e-20;
+                for (size_t i = 72000; i < 120000; ++i) e += static_cast<double>(r.L[i]) * r.L[i] + static_cast<double>(r.R[i]) * r.R[i];
+                return 10 * std::log10(e / 96000);
+            };
+            const auto diff = [&](const Render& x, const Render& y) { return bandDist(win(x).first, win(y).first) + std::abs(std::max(rmsW(x), -90.0) - std::max(rmsW(y), -90.0)); };
+            bool same = true;
+            for (size_t i = 72000; i < 120000; ++i) same = same && M.L[i] == A.L[i] && M.R[i] == A.R[i];
+            const double ab = diff(A, B), ma = diff(M, A), mb = diff(M, B);
+            char t[96];
+            std::snprintf(t, sizeof t, "%s (AB %.2f, MA %.2f, MB %.2f)", same && ab > 0.5 ? "NEXT-NOTE" : (ab > 1 && ma < 0.2 * ab ? "ignored-mid-note" : "live"), ab, ma, mb);
+            mid = t;
+        }
+        const char* verdict = bad ? "bad" : (weak || jump > 12) ? "suspicious" : "ok";
+        char line[512];
+        std::snprintf(line, sizeof line, "%u;%s;%s;%zu;%.2f;%.1f;%.1f;%.2f;%.2f;%.1f;%.2f;%.3f;%.1f;%.1f;%d;%d;%s;%s", static_cast<unsigned>(p.id), p.title.c_str(), cx.text.c_str(), vals.size(), mx.level, mx.centroid, mx.tail, mx.tailS, mx.bd, mx.mod, mx.rate, mx.corr, mx.cents, jump, ident[0] ? 1 : 0, ident[1] ? 1 : 0, mid.c_str(), verdict);
+        sum << line << '\n';
+        sum.flush();
+        if (string(verdict) != "ok") std::printf("%s\n", line);
+    }
+}
+TEST_CASE("AuditAudibility_B_Params0", "[.][audit-probe]") { params(0, 8); }
+TEST_CASE("AuditAudibility_B_Params1", "[.][audit-probe]") { params(1, 8); }
+TEST_CASE("AuditAudibility_B_Params2", "[.][audit-probe]") { params(2, 8); }
+TEST_CASE("AuditAudibility_B_Params3", "[.][audit-probe]") { params(3, 8); }
+TEST_CASE("AuditAudibility_B_Params4", "[.][audit-probe]") { params(4, 8); }
+TEST_CASE("AuditAudibility_B_Params5", "[.][audit-probe]") { params(5, 8); }
+TEST_CASE("AuditAudibility_B_Params6", "[.][audit-probe]") { params(6, 8); }
+TEST_CASE("AuditAudibility_B_Params7", "[.][audit-probe]") { params(7, 8); }
+
+// ---------------------------------------------------------------- C rechecks in the context that should matter
+TEST_CASE("AuditAudibility_C_Recheck", "[.][audit-probe]") {
+    using namespace Innexus;
+    std::ofstream o(outDir() + "/recheck.csv");
+    o << "id;what;value;source;";
+    featHeader(o);
+    const auto run = [&](const char* what, ParamID id, const Ctx& c) {
+        for (int src : {1, 3}) {
+            vector<Feat> fs;
+            for (double v : {0.0, 0.25, 0.5, 0.75, 1.0}) {
+                fs.push_back(renderParam(id, v, c, src).f);
+                o << static_cast<unsigned>(id) << ';' << what << ';' << v << ';' << src << ';';
+                featRow(o, fs.back());
+            }
+            Delta mx;
+            bool ident = true;
+            for (size_t i = 0; i < fs.size(); ++i) {
+                ident = ident && fs[i].hash == fs[0].hash;
+                for (size_t j = 0; j < i; ++j) {
+                    const Delta d = delta(fs[i], fs[j]);
+                    mx.level = std::max(mx.level, d.level); mx.centroid = std::max(mx.centroid, d.centroid);
+                    mx.tailS = std::max(mx.tailS, d.tailS); mx.bd = std::max(mx.bd, d.bd);
+                    mx.mod = std::max(mx.mod, d.mod); mx.corr = std::max(mx.corr, d.corr); mx.cents = std::max(mx.cents, d.cents);
+                }
+            }
+            std::printf("RECHECK %u | %s | R%d | level %.2f dB, centroid %.1f %%, tail %.2f s, bandDist %.2f, mod %.1f, corr %.3f, cents %.1f | identical %d\n",
+                        static_cast<unsigned>(id), what, src, mx.level, mx.centroid, mx.tailS, mx.bd, mx.mod, mx.corr, mx.cents, ident ? 1 : 0);
+        }
+    };
+    const auto ctx = [](std::vector<std::pair<ParamID, double>> set) { Ctx c; c.set = std::move(set); return c; };
+    run("ADSR attack, amount 1", kAdsrAttackId, ctx({{kAdsrAmountId, 1.0}, {kAdsrSustainId, 0.4}}));
+    run("entropy, stability 0.5", kEntropyId, ctx({{kStabilityId, 0.5}}));
+    run("entropy, stability 1", kEntropyId, ctx({{kStabilityId, 1.0}}));
+    run("body mix, phys mix 1", kBodyMixId, ctx({{kPhysModelMixId, 1.0}}));
+    run("body size, phys 1 body 1", kBodySizeId, ctx({{kPhysModelMixId, 1.0}, {kBodyMixId, 1.0}}));
+    run("body material, phys 1 body 1", kBodyMaterialId, ctx({{kPhysModelMixId, 1.0}, {kBodyMixId, 1.0}}));
+    run("body mix, phys 1 bow", kBodyMixId, ctx({{kPhysModelMixId, 1.0}, {kExciterTypeId, 1.0}}));
+    run("body size, phys 1 body 1 bow", kBodySizeId, ctx({{kPhysModelMixId, 1.0}, {kBodyMixId, 1.0}, {kExciterTypeId, 1.0}}));
+    run("body material, phys 1 body 1 bow", kBodyMaterialId, ctx({{kPhysModelMixId, 1.0}, {kBodyMixId, 1.0}, {kExciterTypeId, 1.0}}));
+    Ctx s1 = ctx({{kSympatheticAmountId, 1.0}}), s2 = s1;
+    s2.prime = true;
+    run("sympathetic decay, first note", kSympatheticDecayId, s1);
+    run("sympathetic decay, second note", kSympatheticDecayId, s2);
+    Ctx bl = ctx({{kBlendEnableId, 1.0}, {kBlendSlotWeight1Id, 0.5}, {kInputSourceId, 1.0}});
+    bl.slots = true;
+    bl.side = -1;
+    run("blend live weight, sidechain", kBlendLiveWeightId, bl);
+    run("ADSR release curve, release 0.75", kAdsrReleaseCurveId, ctx({{kAdsrAmountId, 1.0}, {kAdsrSustainId, 0.8}, {kAdsrReleaseId, 0.75}}));
+    // sidechain mode on a steady source: where does the played note sit?
+    for (int src : {1, 2, 3})
+        for (double lat : {0.0, 1.0}) {
+            Ctx c = ctx({{kInputSourceId, 1.0}});
+            c.side = src;
+            const Feat g = renderParam(kLatencyModeId, lat, c, src).f;
+            std::printf("SIDEPITCH R%d latency %.0f | pitch %.2f Hz = %.1f cents from C3, mod %.3f, centroid %.0f, rms %.1f\n",
+                        src, lat, g.pitch, g.pitch > 0 ? 1200 * std::log2(g.pitch / kC3) : 0.0, g.mod, g.centroid, g.rmsDb);
+        }
+}
+
+// ---------------------------------------------------------------- D follow-ups
+TEST_CASE("AuditAudibility_D_Followups", "[.][audit-probe]") {
+    using namespace Innexus;
+    // Freeze engaged while no note sounds, then a note
+    for (int src : {1, 3}) {
+        Ctx c;
+        const Feat off = renderParam(kMasterGainId, -1, c, src).f;
+        Ctx fz;
+        fz.set = {{kFreezeId, 1.0}};
+        const Feat on = renderParam(kMasterGainId, -1, fz, src).f;
+        std::printf("FOLLOW freeze-before-note R%d | rms off %.1f dB, on %.1f dB\n", src, off.rmsDb, on.rmsDb);
+    }
+    // registered default value sent to the processor vs the untouched processor
+    auto c = std::make_unique<Controller>();
+    c->initialize(nullptr);
+    for (int i = 0; i < c->getParameterCount(); ++i) {
+        ParameterInfo info{};
+        c->getParameterInfo(i, info);
+        const ParamID id = info.id;
+        if ((info.flags & ParameterInfo::kIsReadOnly) || id == kBypassId || id == kFreezeId || id == kMemoryCaptureId || id == kMemoryRecallId || id == kMemorySlotId) continue;
+        Ctx cx = contextOf(id);
+        std::erase_if(cx.set, [id](const auto& x) { return x.first == id; });
+        const Render u = renderParam(id, -1, cx, 3), d = renderParam(id, info.defaultNormalizedValue, cx, 3);
+        if (u.f.hash == d.f.hash) continue;
+        const Delta x = delta(u.f, d.f);
+        double peakDiff = 0;
+        for (size_t k = 0; k < std::min(u.L.size(), d.L.size()); ++k) peakDiff = std::max(peakDiff, static_cast<double>(std::abs(u.L[k] - d.L[k])));
+        string t;
+        for (int k = 0; k < 128 && info.title[k] != 0; ++k) t += static_cast<char>(info.title[k]);
+        std::printf("FOLLOW default-mismatch %u %s = %.4f | level %.2f dB, centroid %.1f %%, tail %.3f s, bandDist %.2f, mod %.1f, peak sample diff %.4f\n",
+                    static_cast<unsigned>(id), t.c_str(), info.defaultNormalizedValue, x.level, x.centroid, x.tailS, x.bd, x.mod, peakDiff);
+    }
+    c->terminate();
+    // presets: release time reverted, and Drone_Engine without freeze
+    const std::filesystem::path root = std::filesystem::path(INNEXUS_RESOURCES_DIR) / "presets";
+    for (const auto& file : Krate::TestSupport::findFactoryPresets(root)) {
+        const string n = file.stem().string();
+        const auto bytes = Krate::TestSupport::readComponentChunk(file);
+        if (n == "Brass_Section" || n == "Cymbal_Wash") {
+            const PresetDef d = movedParams(bytes);
+            const Feat a0 = renderPreset(bytes, 1, {}, d), a1 = renderPreset(bytes, 1, {{kReleaseTimeId, 0.0}}, d), a2 = renderPreset(bytes, 1, {{kReleaseTimeId, 1.0}}, d);
+            std::printf("FOLLOW preset %s release | controller value %.3f, adsrAmount moved %d | tail as loaded %.3f s, at 0 %.3f, at 1 %.3f\n", n.c_str(),
+                        d.moved.count(kReleaseTimeId) ? d.moved.at(kReleaseTimeId) : -1.0, static_cast<int>(d.moved.count(kAdsrAmountId)), a0.tail, a1.tail, a2.tail);
+        }
+        if (n == "Drone_Engine") {
+            const PresetDef d = movedParams(bytes);
+            for (int src : {1, 3})
+                std::printf("FOLLOW Drone_Engine R%d | rms as loaded %.1f dB, Freeze 0 %.1f dB\n", src, renderPreset(bytes, src, {}, d).rmsDb,
+                            renderPreset(bytes, src, {{kFreezeId, 0.0}}, d).rmsDb);
+        }
+    }
+}
+
+// ---------------------------------------------------------------- self check
+TEST_CASE("AuditAudibility_0_SelfCheck", "[.][audit-probe]") {
+    // synthetic: 1 kHz tone, 50 % AM at 4 Hz, out-of-phase right, 0.5 s exponential tail
+    vector<float> L(static_cast<size_t>(5 * kSr)), R(L.size());
+    for (size_t i = 0; i < L.size(); ++i) {
+        const double t = static_cast<double>(i) / kSr;
+        const double e = t < 3 ? 1.0 : std::pow(10.0, -3.0 * (t - 3) / 0.5);
+        L[i] = static_cast<float>(0.4 * (1 + 0.5 * std::sin(2 * kPi * 4 * t)) * e * std::sin(2 * kPi * 1000 * t));
+        R[i] = -L[i];
+    }
+    const auto f = features(L, R, 0, 3.0, 1000);
+    CHECK(std::abs(f.centroid - 1000) < 5);
+    CHECK(std::abs(f.mod - 0.5) < 0.03);
+    CHECK(std::abs(f.rate - 4) < 0.2);
+    CHECK(f.corr < -0.999);
+    CHECK(std::abs(1200 * std::log2(f.pitch / 1000)) < 2);
+    CHECK(f.tail > 0.4);
+    CHECK(f.tail < 0.56);
+    CHECK(std::abs(f.rmsDb - db(0.4 * std::sqrt(1.125 / 2))) < 0.1);
+    // plugin: Master Gain 0.25 -> 0.5 is +6 dB, the note sounds at C3
+    Ctx c;
+    const auto a = renderParam(Innexus::kMasterGainId, 0.25, c, 1).f, b = renderParam(Innexus::kMasterGainId, 0.5, c, 1).f;
+    std::printf("selfcheck gain %.3f dB, pitch %.3f Hz, centroid %.1f, rms %.2f, tail %.3f, mod %.3f\n", b.rmsDb - a.rmsDb, b.pitch, b.centroid, b.rmsDb, b.tail, b.mod);
+    CHECK(std::abs(b.rmsDb - a.rmsDb - 6.02) < 0.05);
+    CHECK(std::abs(1200 * std::log2(b.pitch / kC3)) < 3);
+    // determinism: the same render twice is bit-identical
+    CHECK(renderParam(Innexus::kMasterGainId, 0.5, c, 3).f.hash == renderParam(Innexus::kMasterGainId, 0.5, c, 3).f.hash);
+}
+}  // namespace audit_audibility

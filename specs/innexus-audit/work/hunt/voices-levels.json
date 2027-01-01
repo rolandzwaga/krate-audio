@@ -1,0 +1,211 @@
+{
+  "findings": [
+    {
+      "title": "Mono mode: releasing any key releases the sounding note, so legato playing goes silent",
+      "severity": "critical",
+      "file": "plugins/innexus/src/processor/processor_midi.cpp",
+      "line": "529-548",
+      "problem": "The mono branch of handleNoteOff never compares the released pitch with voice.midiNote. After note-on C4, note-on E4, note-off C4 (every overlapped or legato change), the voice that now plays E4 enters its release. Mono is the default voice mode.",
+      "consequence": "The held new note fades to silence as soon as the previous key is lifted. Any legato line or overlapping clip loses notes.",
+      "evidence": "`auto& voice = voices_[0]; if (!voice.active || voice.inRelease) return; voice.adsr.gate(false);` with `[[maybe_unused]] int32_t noteId` and no use of noteNumber in this branch. Measured with the real Processor: E4 held at rms 0.3547, 2 s after C4's note-off rms 0.0000000 while E4 is still held.",
+      "suggested_fix": "processor_midi.cpp, Processor::handleNoteOff, mono branch: release only when the event belongs to the sounding note: if both voice.noteId and noteId are >= 0 compare them, else compare noteNumber with voice.midiNote; otherwise return without touching the voice. Keep sympatheticResonance_.noteOff(noteId) running for the ignored note-off. Returning to a still-held earlier key needs a held-note stack and is a separate product decision, not part of this fix.",
+      "failing_test": "TEST_CASE \"Innexus_MonoNoteOffOfAnEarlierKeyKeepsTheHeldNote\" in plugins/innexus/tests/unit/processor/voice_lifecycle_test.cpp (new): mono, inject an analysis, note-on 60, 100 blocks, note-on 64, 100 blocks, note-off 60, run 2 s; assert the output rms is within 1 dB of the rms before the note-off; then note-off 64 and assert silence after the release."
+    },
+    {
+      "title": "Changing Voice Mode while notes are held leaves notes stuck forever",
+      "severity": "critical",
+      "file": "plugins/innexus/src/processor/processor_midi.cpp",
+      "line": "436, 524-576",
+      "problem": "No code handles a voice-mode change. A mono note lives in voices_[0] but is unknown to voiceAllocator_, so after a switch to 4 or 8 voices its note-off finds no allocator voice and nothing is released. In the other direction render() and handleNoteOff only look at the first maxVoices voices: voices above it stay active and frozen, miss their note-off, and sound again when the mode goes back. setVoiceCount returns NoteOff events for the dropped voices, which handleNoteOn discards while the allocator already marks them Idle. A preset load changes voiceMode_ the same way (Processor::applyState).",
+      "consequence": "Stuck notes: hold a key, change Voice Mode (or load a preset with another mode), release the key, and the note sounds forever. Switching 8 Voices to Mono and back resurrects a chord that was released long ago.",
+      "evidence": "`(void)voiceAllocator_.setVoiceCount(static_cast<size_t>(maxVoices));` and `auto events = voiceAllocator_.noteOff(static_cast<uint8_t>(noteNumber));`. Measured: mono note, switch to 8 voices, note-off, 5.8 s later rms 0.355. Chord in 8 voices, switch to Mono, all keys released, 2.9 s of silence (rms 0.000000), switch back to 8 voices: rms 0.353 with no key down.",
+      "suggested_fix": "Add a member `int lastVoiceCount_ = 1` and `void syncVoiceMode()` to Processor (processor.h, processor_midi.cpp), called at the start of handleNoteOn, handleNoteOff, handlePitchBend and Processor::render, and reset in setActive. When the count changed: put every active voice that is not already releasing into release with the same code as a note-off (factor the adsr.gate(false) / inRelease / inAdsrRelease block of handleNoteOff into `releaseVoice(InnexusVoice&)`), then voiceAllocator_.reset() and setVoiceCount(newCount). Make the per-voice loops in render(), broadcastFrameToVoices(), findVoiceByNoteId() and handlePitchBend() run over all voices_ (they already skip inactive ones) so the releasing voices above the new count finish; the voice count then limits allocation only. In the allocator's NoteOn event, start the steal transition when voice.active is still true. Consequence to state in the change: held notes end at a mode change.",
+      "failing_test": "TEST_CASE \"Innexus_VoiceModeChangeWithHeldNotesLeavesNoStuckNote\" in plugins/innexus/tests/unit/processor/voice_lifecycle_test.cpp (new), for the pairs Mono->4, Mono->8, 8->4, 8->Mono, 8->Mono->8 and 8->4->8: hold notes 60 64 67 71 74, change kVoiceModeId, send all note-offs, go back to the first mode where listed, run 3 s, assert the last 4096 samples are below 1e-5."
+    },
+    {
+      "title": "Reloading a project replaces the saved ADSR with the detected one and forces Amount to 1",
+      "severity": "critical",
+      "file": "plugins/innexus/src/processor/processor.cpp",
+      "line": "2332-2354",
+      "problem": "Processor::applyState restores the nine ADSR values and also calls loadSample(s.filePath). When that background analysis finishes, checkForNewAnalysis writes the detected attack, decay, sustain and release and Amount = 1 over the values just restored, with no distinction between a user load and a state load.",
+      "consequence": "Data loss: every project or preset with a sample file loses its edited envelope about a second after opening, and a patch saved with Amount 0 comes back with the envelope fully on. The next save stores the wrong values.",
+      "evidence": "`adsrAttackMs_.store(adsr.attackMs...)` ... `adsrAmount_.store(1.0f, std::memory_order_relaxed);` run for every completed analysis. Measured with a real WAV: saved A 388.4 ms, S 0.33, R 2133.4 ms, Amount 0.00; right after setState the same; after the re-analysis A 1323.5 ms, S 1.00, R 100.0 ms, Amount 1.00.",
+      "suggested_fix": "processor.h / processor.cpp: give loadSample a second argument `bool applyDetectedEnvelope = true`, stored in a std::atomic<bool> applyDetectedEnvelope_ before startAnalysis. Processor::applyState (processor_state.cpp:476) passes false; the sample-load message in processor_messages.cpp keeps true. In checkForNewAnalysis always store sustainLoopStart / sustainLoopEnd of the voices, but write the five ADSR atomics and raise detectedAdsrPending_ only when the flag is true. No state format change.",
+      "failing_test": "TEST_CASE \"Innexus_StateLoadKeepsTheSavedAdsrAfterReanalysis\" in plugins/innexus/tests/integration/test_adsr_envelope.cpp: write a 2 s WAV to a temp file, loadSample, wait for the analysis while calling process(), set Attack, Sustain, Release and Amount 0 through parameters, getState; setState on a second Processor, call process() until a held note gives output (it is silent until the re-analysis is taken over), then assert all nine getAdsr* values equal the saved ones; also assert that a plain loadSample still applies the detected values."
+    },
+    {
+      "title": "Waveguide string and impact comb are tuned to the analysed sample's pitch, not the played note",
+      "severity": "critical",
+      "file": "plugins/innexus/src/processor/processor_midi.cpp",
+      "line": "283-292, 329-335",
+      "problem": "initVoiceForNoteOn passes voice.morphedFrame.f0, the fundamental of the analysed audio, to waveguideString.noteOn and impactExciter.trigger. The MIDI pitch is used only when the frame has no F0. Nothing else in the plugin ever sets the string's frequency, so pitch bend and tuning expression never reach it either. The modal bank is scaled by targetPitch / f0 and is right.",
+      "consequence": "With Resonance Type = Waveguide every key plays the same pitch: the sample's. The resonator is out of tune with the harmonic part of the same voice, and bends leave it behind.",
+      "evidence": "`float f0 = voice.morphedFrame.f0; if (f0 <= 0.0f) f0 = midiNoteToFrequency(noteNumber); voice.waveguideString.noteOn(f0, velocity);`. Measured (Physical Mix 1, Harmonic Level 0, Impact exciter, analysis at 440 Hz): notes 57, 69 and 76 (220, 440, 659.3 Hz) all give their strongest component at 440.0 Hz with the same amplitude 0.00803.",
+      "suggested_fix": "processor_midi.cpp, initVoiceForNoteOn: use the already computed targetPitch (basePitch * bendRatio) for impactExciter.trigger and waveguideString.noteOn. For bends, call voice.waveguideString.setFrequency(targetPitch) where a voice's target pitch changes: handlePitchBend, onNoteExpression (kTuningTypeID) and broadcastFrameToVoices (processor.cpp, after targetPitch is computed); setFrequency is the smoothed setter in waveguide_string.h:200. Factory presets that use the waveguide will change pitch; re-check their levels.",
+      "failing_test": "TEST_CASE \"Innexus_WaveguideFollowsThePlayedNote\" in plugins/innexus/tests/unit/processor/waveguide_integration_test.cpp: analysis at 440 Hz, Physical Mix 1, Harmonic Level 0, Waveguide, Impact; play notes 57, 69 and 76 in turn and assert the strongest spectral peak is within 20 cents of 220, 440 and 659.3 Hz; then bend a held note by +2 semitones and assert the peak follows."
+    },
+    {
+      "title": "All poly voices share voice 0's playhead: a later note skips the sample's attack, and some notes rewind the others",
+      "severity": "high",
+      "file": "plugins/innexus/src/processor/processor.cpp",
+      "line": "1596-1665, 2414-2441",
+      "problem": "In sample mode only voice_ (voices_[0]) advances through the analysis, and broadcastFrameToVoices copies its frame into every active voice. A note on voice 1..7 loads frame 0 at note-on and jumps to voice 0's current frame at the next hop (at most 11.6 ms later); its own currentFrameIndex is never read. A note that lands on voice 0 sets that index to 0 and rewinds all held notes. The sustain loop also tests only voice 0's ADSR stage, so held notes stop looping when voice 0 is released.",
+      "consequence": "In 4 and 8 Voices mode only the first note of a phrase plays the sample's evolution; later notes start in the middle or at the end of it, and held notes audibly restart when an unrelated note takes voice 0.",
+      "evidence": "`v.morphedFrame = voice_.morphedFrame;` and `voice_.frameSampleCounter++` / `voice_.adsr.getStage() == ADSRStage::Sustain`. Measured with an analysis whose first 100 frames are partial 1 and the rest partial 2: a second note played 1.7 s after the first has h1 0.0007, h2 0.3544 in its first 50-250 ms (it should be all h1). A held E4 at h1 0.0010 / h2 0.5036 turns into h1 0.1782 / h2 0.0004 when another note takes voice 0.",
+      "suggested_fix": "processor.cpp, the frame-advancement block at the top of the sample loop and broadcastFrameToVoices: in sample mode, when evolution, blend and manual freeze are off, advance frameSampleCounter / currentFrameIndex of each active voice v, with the sustain-loop test on v.adsr and the confidence freeze on v.isFrozen / v.lastGoodFrame, build v.morphedFrame from analysis->getFrame(v.currentFrameIndex) (filter mask, modulators, physics) and load only that voice (split the per-voice body of broadcastFrameToVoices into loadFrameIntoVoice(v, ...)). Keep the broadcast for sidechain, freeze, evolution and blend, which are global by design. harmonicPhysics_ holds state, so it needs one instance per voice. Mono output must stay bit-identical.",
+      "failing_test": "TEST_CASE \"Innexus_EachPolyVoicePlaysTheSampleFromItsOwnStart\" in plugins/innexus/tests/integration/test_polyphonic_mpe.cpp: analysis of 400 frames, partial 1 only in frames 0-99, partial 2 only after; 8 Voices; note 69, run 1.7 s, note 64; assert that 50-250 ms after the second note-on its partial 1 is at least 20 dB above its partial 2 while note 69 stays on partial 2; then let a third note take voice 0 and assert note 64's position does not rewind."
+    },
+    {
+      "title": "ADSR Amount between 0 and 1: a released note is cut off at full dry level",
+      "severity": "high",
+      "file": "plugins/innexus/src/processor/processor.cpp",
+      "line": "2079-2114",
+      "problem": "The voice gain is 1 - amount + amount * env. After note-off the envelope falls to 0, so the gain only falls to 1 - amount, and the voice is freed at that level when the envelope reaches Idle. The Release parameter (kReleaseTimeId) applies only when Amount is exactly 0. Moving Amount to 0 during a release raises the gain back to 1 before the cut.",
+      "consequence": "Every note-off with a partial ADSR Amount ends in a hard cut and a click. At Amount 0.25 the tail holds at 75 % of the note's level and then stops dead.",
+      "evidence": "`float adsrGain = 1.0f - smoothedAmount + smoothedAmount * envVal;` then `if (v.inAdsrRelease && v.adsr.getStage() == ADSRStage::Idle) { v.active = false; ... vL = 0.0f;`. Measured, held rms 0.3574, rms of the last 20 ms before the cut at 100 ms after note-off: Amount 0.25 0.279, 0.50 0.198, 0.75 0.118 (1.00: 0.042 over the same 20 ms, ending at 0).",
+      "suggested_fix": "Processor::handleNoteOff / the allocator NoteOff branch: in ADSR mode also set releaseGain = 1 and call updateReleaseDecayCoeff(voice). Processor::render, per-voice ADSR gain: while v.inAdsrRelease, multiply v.releaseGain by v.releaseDecayCoeff each sample and use adsrGain = (1 - amount) * v.releaseGain + amount * envVal, also when adsrActive has gone false (amount is then 0). Free the voice when the envelope is Idle and (1 - amount) * v.releaseGain < 1e-6. Amount 1 and Amount 0 must stay bit-identical. Update getTailSamples to the longer of the two releases when Amount is between 0 and 1.",
+      "failing_test": "TEST_CASE \"Innexus_PartialAdsrAmountReleasesToSilence\" in plugins/innexus/tests/integration/test_adsr_envelope.cpp: for Amount 0.1, 0.25, 0.5, 0.75 and a one-partial analysis, hold 1 s, note-off, run 3 s; assert the rms of the last 20 ms before the voice goes inactive is at least 60 dB below the held rms and no sample step in the release exceeds the largest step of the held note."
+    },
+    {
+      "title": "The voice-steal and retrigger crossfade is multiplied by the new note's gain, so note changes click",
+      "severity": "high",
+      "file": "plugins/innexus/src/processor/processor_midi.cpp",
+      "line": "165-191, 400-404, 483-494",
+      "problem": "beginHarmonicTransition keeps the old note's oscillator bank for a 20 ms crossfade, but the sum is then scaled by the voice's gains, which initVoiceForNoteOn has already replaced: adsr.reset() puts the envelope at 0, releaseGain returns to 1, velocityGain is the new one. With the ADSR on, the old note is cut in one sample. In poly mode a voice stolen or re-struck late in its release (the allocator prefers those) brings the old note back at full level. In mono with Amount 0, a new note during the release gets no transition at all (`!voice.inRelease`).",
+      "consequence": "Clicks on ordinary playing: each overlapping note in mono, each steal, each re-strike in the release. Loading a sample sets Amount to 1, so the worst case is the normal one.",
+      "evidence": "`if (!isRetrigger) voice.adsr.reset();` after `voice.beginHarmonicTransition(...)`. Measured one-sample step at the note change against the largest step of the steady tone: mono Amount 1 0.3223 vs 0.0317; poly steal Amount 1 0.1047 vs 0.0112; mono note 50 ms into a release 0.3013 vs 0.0198; mono Amount 0 in sustain 0.0315 vs 0.0317 (the only clean case). Poly re-strike 0.5 s after note-off: rms 0.0025 jumps to 0.1727 within 2 ms at velocity 0.5.",
+      "suggested_fix": "innexus_voice.h: add `float outputGainL = 0, outputGainR = 0` (the total per-voice gain of the last sample, from harmonic level to ADSR and release, written at the end of the per-voice block in render) and `transitionGainL / R` with `bool transitionHasOwnGain`. A new beginNoteTransition(length) calls beginHarmonicTransition and captures those gains. In Processor::render, when transitionHasOwnGain is set, scale only the live bank by the fade-in and the voice's gains, and add transitionBank output * transitionGain * fade-out after all gains (the freeze, source and recovery transitions keep today's order). Use beginNoteTransition in the mono branch for every active voice (drop the !inRelease condition) and in the Steal event, before initVoiceForNoteOn. Capture a short fade-out of the residual / physical part the same way, or state it as remaining.",
+      "failing_test": "TEST_CASE \"Innexus_NoteChangeHasNoStep\" in plugins/innexus/tests/integration/transition_crossfade_tests.cpp: one-partial 440 Hz analysis; sections mono legato with Amount 1, poly steal with Amount 1, mono note 50 ms into a release with Amount 0, poly re-strike 0.5 s after note-off; assert the largest sample step in the 2 ms after the new note-on is at most twice the largest step of the steady tone."
+    },
+    {
+      "title": "Polyphony compensation switches in one sample: held notes jump 3 dB when another note starts or ends",
+      "severity": "high",
+      "file": "plugins/innexus/src/processor/processor.cpp",
+      "line": "2137-2150",
+      "problem": "The sum is divided by sqrt(activeCount), where activeCount is the integer number of active voices whatever their level, without smoothing. The gain steps in a single sample at every note-on and every voice end. A released voice counts until its gain is below 1e-6 (-120 dB), so the upward step comes long after the released note is inaudible.",
+      "consequence": "Playing a very soft note under a held one drops the held note by 3 dB at once; more than a second after the soft note's release the held note jumps back up. Both are audible level pumps and steps in the waveform in 4 and 8 Voices modes.",
+      "evidence": "`float comp = 1.0f / std::sqrt(static_cast<float>(activeCount));`. Measured: a held A4 goes from 0.5055 to 0.3574 (-3.01 dB) when a note at velocity 0.01 starts, and returns 1.374 s after that note's note-off with Release at its default of 100 ms.",
+      "suggested_fix": "Processor::render, gain compensation: replace the integer count by the smooth energy of the voices: weight_v = square of the voice's envelope gain (releaseGain times the ADSR gain), target = 1 / sqrt(max(1, sum of weights)), and pass it through a one-pole smoother of about 20 ms (new member polyCompSmoother_, prepared in setActive, snapped to the target when a note starts from silence). Mono mode and a single voice must stay at exactly 1. Level of a sustained chord is unchanged (sum of weights = n).",
+      "failing_test": "TEST_CASE \"Innexus_PolyCompensationDoesNotStep\" in plugins/innexus/tests/integration/test_polyphonic_mpe.cpp: 8 Voices, hold note 69 (one-partial analysis), play note 40 at velocity 0.01, release it, run 3 s; track the 440 Hz level in 10 ms windows and assert that no two neighbouring windows differ by more than 1 dB, and that a sustained 4-note chord keeps its present rms within 0.2 dB."
+    },
+    {
+      "title": "The pitch-bend wheel does nothing in a VST3 host: no IMidiMapping",
+      "severity": "high",
+      "file": "plugins/innexus/src/controller/controller.h",
+      "line": "40-131",
+      "problem": "VST3 hosts deliver pitch bend as a parameter change on the id returned by IMidiMapping::getMidiControllerAssignment. Innexus implements neither that interface nor a bend parameter. Processor::onPitchBend is reached only through kLegacyMIDICCOutEvent, which the SDK reserves for output events of a plug-in; only the tests send it as input.",
+      "consequence": "Pitch bend, and every other MIDI controller such as the sustain pedal, is silently ignored in real hosts although the processor has a +/-12 semitone bend path.",
+      "evidence": "grep for getMidiControllerAssignment / IMidiMapping over plugins/*/src finds disrumpo, ruinae, vorago and profundum, not innexus. ivstevents.h:127: \"This kind of event is reserved for generating MIDI CC as output event for kEvent Bus during the process call.\" The controller's only MIDI interfaces are INoteExpressionController and INoteExpressionPhysicalUIMapping.",
+      "suggested_fix": "plugin_ids.h: add kPitchBendId (hidden, kIsHidden, default 0.5, not saved in the state). controller.h / .cpp: derive from Steinberg::Vst::IMidiMapping, add DEF_INTERFACE, and return kPitchBendId for bus 0 and kPitchBend (pattern: plugins/vorago/src/controller/controller.cpp:207-224). processor_params.cpp, onParam: case kPitchBendId calls handlePitchBend((value * 2 - 1) * kPitchBendRangeSemitones); choose its policy in policyOf so a bend lands at its sample offset. Mapping the sustain pedal is a feature, ask before adding it.",
+      "failing_test": "TEST_CASE \"Innexus_PitchBendReachesTheVoicesThroughMidiMapping\" in plugins/innexus/tests/unit/vst/midi_mapping_test.cpp (new): query IMidiMapping on the Controller, get the id for kPitchBend on bus 0, feed value 1.0 on that id to a Processor that holds note 57, and assert the output's fundamental moves from 220 Hz to 440 Hz."
+    },
+    {
+      "title": "Detected attack is the time of the global maximum, so a steady sample gets an attack of seconds",
+      "severity": "high",
+      "file": "plugins/innexus/src/dsp/envelope_detector.h",
+      "line": "79-113",
+      "problem": "attackMs is the index of the single loudest frame times the hop. On any sustained sound the loudest frame is a random one in the plateau, so the detected attack is the time to a 0.5 % ripple. checkForNewAnalysis then applies it with Amount = 1.",
+      "consequence": "Loading a sustained sample (strings, pad, voice, organ, a long wind note) often gives notes that fade in over one to several seconds although the sample starts quickly. This is the default result of the plugin's main action.",
+      "evidence": "`if (contour[i] > peakAmp) { peakAmp = contour[i]; peakIdx = i; }` ... `float attackMs = static_cast<float>(peakIdx) * hopTimeSec * 1000.0f;`. Measured with detect() on a 4.99 s contour with a true attack of 104 ms: no ripple 104 ms; ripple of +/-0.5 % 1904, 3587 and 4133 ms for three seeds. Through the real analyzer, a clean 2 s, 220 Hz WAV with a 50 ms attack was given 1323.5 ms.",
+      "suggested_fix": "EnvelopeDetector::detect, step 2 / 3: after normalizing the contour by its peak, take peakIdx as the first frame that reaches 0.9 of the peak, extended to the local maximum that follows it within a few frames (so a percussive onset is unchanged), and use that index for the attack, the decay and the start of the steady-state scan. Keep peakAmp as the reference for the sustain level. A slow pad that rises to its peak late still reports its long attack, because it reaches 0.9 late.",
+      "failing_test": "TEST_CASE \"EnvelopeDetector: a rippling plateau does not move the attack\" in plugins/innexus/tests/unit/processor/test_envelope_detector.cpp: contour of 430 frames with a 9-frame linear rise, plateau with deterministic +/-0.5, 1, 2 and 4 % ripple for several seeds, 18-frame fall; assert attackMs is between 80 and 160 ms in every case; the existing pad and percussive cases must stay green."
+    },
+    {
+      "title": "Steady-state detection rejects real plateaus and slow decays: release of seconds, 0.15 s loop, sustain 100 % for plucks",
+      "severity": "medium",
+      "file": "plugins/innexus/src/dsp/envelope_detector.h",
+      "line": "150-262",
+      "problem": "A 12-frame window counts as steady only below a slope of 0.0005 per frame, which a 1 % ripple exceeds. The first lucky window starts the region and the next frame ends it (`break`), so the region is about 12 frames and everything after it counts as release. A decay that never gets that flat finds no region at all and keeps the defaults sustain 1.0 and decay 100 ms.",
+      "consequence": "Sustained samples get a release of up to seconds and a sustain loop of about 0.15 s; a plucked sample that ends before it has decayed plays like an organ.",
+      "evidence": "`isSteady = (std::abs(slope) < kSlopeThreshold) && ...; else if (inSteadyState) break;`. Measured with detect(): 4.99 s plateau with a true 209 ms fall and +/-1 % ripple: release 2937, 1173 and 685 ms, loops of 12, 19 and 14 frames (without ripple 197 ms and 403 frames). Exponential decays of 2 s with time constants 1.0 and 2.0 s: D 100 ms, S 1.000, no loop; with 0.5 s: S 0.022.",
+      "suggested_fix": "envelope_detector.h, detect(): decide the region on a coarser scale: judge the slope over a longer span (about 250 ms) against a threshold in level change per second, tolerate short gaps instead of breaking at the first non-steady window, and take the longest region. When no region exists and the contour falls after the peak, set the sustain from the level near the end and the decay from the fitted fall instead of the defaults.",
+      "failing_test": "TEST_CASE \"EnvelopeDetector: rippling plateau and truncated decay\" in plugins/innexus/tests/unit/processor/test_envelope_detector.cpp: plateau with 1-4 % ripple gives a release within 100-400 ms and a loop of at least half the plateau; exp(-t/1 s) cut at 2 s gives a sustain below 0.3 and a decay above 500 ms.",
+      "sources": []
+    },
+    {
+      "title": "Same pitch played twice: the first note-off ends the second note, because noteId is ignored",
+      "severity": "medium",
+      "file": "plugins/innexus/src/processor/processor_midi.cpp",
+      "line": "438-465, 524, 552",
+      "problem": "The allocator retriggers the voice of a pitch that already sounds and the voice takes the new noteId, but handleNoteOff releases by pitch only and ignores the noteId of the event.",
+      "consequence": "With overlapping notes of one pitch (two MPE channels, overlapping clips, a layered sequence) the note that is still held is silenced by the older one's note-off, and the later note-off does nothing.",
+      "evidence": "`void Processor::handleNoteOff(int noteNumber, [[maybe_unused]] int32_t noteId)`. Measured in 8 Voices: note-on 69 id 1, note-on 69 id 2, note-off 69 id 1: rms 0.3537 falls to 0.000000 with id 2 still held.",
+      "suggested_fix": "Processor::handleNoteOff, poly branch: when noteId >= 0, skip the release if the active voice of this pitch carries another non-negative noteId (check voices_ before calling voiceAllocator_.noteOff). Events without a noteId keep the pitch rule.",
+      "failing_test": "TEST_CASE \"Innexus_NoteOffWithAnOldNoteIdKeepsTheRetriggeredVoice\" in plugins/innexus/tests/integration/test_polyphonic_mpe.cpp: the sequence above; assert the rms is unchanged after note-off id 1 and silent after note-off id 2."
+    },
+    {
+      "title": "In poly mode a new note starts at the unbent pitch and jumps to the bent one a hop later",
+      "severity": "medium",
+      "file": "plugins/innexus/src/processor/processor_midi.cpp",
+      "line": "453-463, 594-597",
+      "problem": "The poly note-on passes 0.0f as pitch bend to initVoiceForNoteOn while voice.pitchBendSemitones holds the current wheel position, which the next broadcast uses. handlePitchBend also writes only the first maxVoices voices, so after a voice-mode change the others keep an old bend.",
+      "consequence": "Each note played with the wheel off centre starts with up to 11.6 ms at the wrong pitch (up to an octave off) and then jumps.",
+      "evidence": "`0.0f, // fresh pitch bend for new voice`. Measured with bend +12 and a fresh A3 in 8 Voices: first 512 samples 0.363 at 220 Hz and 0.009 at 440 Hz; later 0.000 at 220 Hz and 0.486 at 440 Hz.",
+      "suggested_fix": "processor_midi.cpp, handleNoteOn poly branch: pass voice.pitchBendSemitones, as the mono branch does. handlePitchBend: store the bend in all voices_, not only the first maxVoices.",
+      "failing_test": "TEST_CASE \"Innexus_PolyNoteOnStartsAtTheBentPitch\" in plugins/innexus/tests/integration/test_polyphonic_mpe.cpp: bend +12, note 57 in 8 Voices; assert the first 512 samples carry 440 Hz at least 20 dB above 220 Hz."
+    },
+    {
+      "title": "Tuning expression waits for the next analysis frame, and is lost while no frame loads",
+      "severity": "medium",
+      "file": "plugins/innexus/src/processor/processor_midi.cpp",
+      "line": "70-75",
+      "problem": "onNoteExpression stores expressionTuning but does not call oscillatorBank.setTargetPitch, which handlePitchBend does. The pitch changes only when broadcastFrameToVoices runs, once per hop; in sample mode it does not run during low-confidence frames (the branch that sets isFrozen) or after the last frame of an analysis without residual frames.",
+      "consequence": "MPE slides move in steps of one hop (11.6 ms at a 512-sample hop) and stop responding in noisy or ended parts of the sample.",
+      "evidence": "`voice->expressionTuning = 240.0f * (static_cast<float>(value) - 0.5f); break;` and, in processor.cpp, `else { voice_.isFrozen = true; }` without a broadcast and `else if (hasSampleResidual)` around the last-frame reload.",
+      "suggested_fix": "processor_midi.cpp: factor the pitch update of handlePitchBend into `applyVoicePitch(InnexusVoice&)` (base pitch, pitchBendSemitones + expressionTuning, oscillatorBank.setTargetPitch) and call it from the kTuningTypeID case as well.",
+      "failing_test": "TEST_CASE \"Innexus_TuningExpressionActsWithoutANewFrame\" in plugins/innexus/tests/integration/test_polyphonic_mpe.cpp: analysis without residual frames, hold a note past the last frame, send kTuningTypeID for +12 semitones, assert the fundamental has doubled 50 ms later."
+    },
+    {
+      "title": "First note after Amount rises from 0 starts at full level before its attack",
+      "severity": "medium",
+      "file": "plugins/innexus/src/processor/processor.cpp",
+      "line": "692-726, 2081-2086",
+      "problem": "adsrAmountSmoother of a voice runs only while that voice is active. A change of Amount while the voice is idle, including the automatic 0 to 1 after a sample load, is therefore glided at the start of its next note: for the 15 ms smoothing time the envelope is partly bypassed.",
+      "consequence": "The first note of each of the voices after loading a sample begins with a loud blip before the detected attack.",
+      "evidence": "`voice.adsrAmountSmoother.setTarget(adsrAmountTarget);` in onCell, `v.adsrAmountSmoother.process()` only inside the active-voice loop, no snap in initVoiceForNoteOn. Measured with a 501 ms attack: rms of the first 10 ms 0.0609 for the first note, 0.0040 for the second.",
+      "suggested_fix": "Processor::handleNoteOn: when the voice is not active before the note-on, call voice.adsrAmountSmoother.snapTo(adsrAmount_.load(std::memory_order_relaxed)) before initVoiceForNoteOn. Sounding voices keep the glide.",
+      "failing_test": "TEST_CASE \"Innexus_FirstNoteAfterAmountChangeStartsFromTheEnvelope\" in plugins/innexus/tests/integration/test_adsr_envelope.cpp: Amount 0 to 1 while silent, attack 500 ms, play two notes one after the other with silence between; assert the rms of their first 10 ms agrees within 1 dB."
+    },
+    {
+      "title": "Pan expression drops the level by 3 dB and folds the voice to mono when it leaves the centre",
+      "severity": "medium",
+      "file": "plugins/innexus/src/processor/processor.cpp",
+      "line": "2067-2077",
+      "problem": "At exactly 0.5 the pan stage is bypassed with gain 1 on both channels; at any other value it uses cos / sin gains, which are 0.707 next to the centre, on the mono sum of the voice.",
+      "consequence": "The first pan movement of a note makes it 3 dB quieter in one step and removes its stereo spread.",
+      "evidence": "`if (v.expressionPan != 0.5f) { ... float panL = std::cos(angle); ... float mono = (vL + vR) * 0.5f; vL = mono * panL;`. Measured: pan 0.5 to 0.501 changes the left rms from 0.3574 to 0.2523.",
+      "suggested_fix": "Processor::render, per-voice expression pan: use the gains as a balance on the stereo signal, normalized to 1 at the centre: vL *= sqrt(2) * cos(angle), vR *= sqrt(2) * sin(angle), and keep the exact bypass at 0.5.",
+      "failing_test": "TEST_CASE \"Innexus_PanExpressionIsContinuousAtTheCentre\" in plugins/innexus/tests/integration/test_polyphonic_mpe.cpp: hold a note with Stereo Spread 1, step kPanTypeID from 0.5 to 0.501, assert both channel levels change by less than 0.1 dB and the left / right difference signal stays within 0.5 dB."
+    },
+    {
+      "title": "On a mono output one full-velocity note already drives the limiter: L + R is summed without scaling",
+      "severity": "medium",
+      "file": "plugins/innexus/src/processor/processor.cpp",
+      "line": "2205-2210",
+      "problem": "The mono bus gets sampleL + sampleR. A centred voice has the same signal in both channels, so the mono output is 6 dB above each stereo channel and meets the limiter knee at 0.85.",
+      "consequence": "Mono instances are 6 dB louder and audibly saturated at default levels, while the same patch is clean in stereo.",
+      "evidence": "`const float mono = softLimit(sampleL + sampleR);`. Measured stereo level of one note at velocity 1 and default levels: 0.354 rms per channel and peaks of 0.502 (1 partial) to 0.693 (48 partials), which sum to 1.00 to 1.39 against the knee of 0.85.",
+      "suggested_fix": "Processor::render, output stage: mono = softLimit((sampleL + sampleR) * 0.5f), or * 0.7071f if equal power for spread material is preferred; this changes the level of existing mono instances, so it needs a ruling.",
+      "failing_test": "TEST_CASE \"Innexus_MonoOutputHasTheStereoChannelLevel\" in plugins/innexus/tests/integration/innexus_processor_tests.cpp: the same centred note rendered to a mono and to a stereo output; assert the mono rms equals the left channel's rms within 0.5 dB and no sample reaches the limiter knee."
+    }
+  ],
+  "covered": [
+    "plugins/innexus/src/processor/processor_midi.cpp",
+    "plugins/innexus/src/processor/innexus_voice.h",
+    "plugins/innexus/src/processor/processor.cpp",
+    "plugins/innexus/src/dsp/envelope_detector.h",
+    "plugins/innexus/src/processor/processor_state.cpp",
+    "plugins/innexus/src/processor/processor_messages.cpp",
+    "plugins/innexus/src/controller/controller.cpp",
+    "plugins/shared/src/midi/midi_event_dispatcher.h",
+    "dsp/include/krate/dsp/systems/voice_allocator.h",
+    "dsp/include/krate/dsp/primitives/adsr_envelope.h"
+  ],
+  "not_checked": [
+    "The table-curve and coefficient code of adsr_envelope.h below gate(): only reset(), gate() and the setters were read",
+    "Unison, round-robin and soft-steal paths of voice_allocator.h: Innexus does not use them",
+    "Factory presets were not rendered: limiter use was measured on synthetic 1/k spectra only (at velocity 1 and default levels no sample of a single note and about 1.1 % of the samples of a 4-note chord pass the 0.85 knee in stereo)",
+    "Levels and limiter use with the physical model, the sympathetic resonance or a raised Residual Level",
+    "Whether a DetectedADSR message that arrives with the editor closed still shows right after reopening"
+  ]
+}

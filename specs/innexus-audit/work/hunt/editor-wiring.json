@@ -1,0 +1,130 @@
+{
+  "findings": [
+    {
+      "title": "Modulator note-value menu has 30 entries but the processor decodes 21",
+      "severity": "critical",
+      "file": "plugins/innexus/src/processor/processor.cpp",
+      "line": "748",
+      "problem": "Mod 1/2 Note Value is a StringListParameter filled with all 30 kNoteValueDropdownStrings (stepCount 29), but the processor computes the index as round(norm*20) clamped to 20. Every menu entry except the first decodes to a different note; the controller default 10/20 = 0.5 and the processor/state default 0.5 are the 21-entry values.",
+      "consequence": "With Rate Sync on (the default), picking 1/8 (norm 10/29) plays 1/16 (index 7), 1/4 (13/29) plays 1/8T (index 9), 4/1D plays 1/1D. A default project shows 1/2T (norm 0.5 of 30 entries) while it plays 1/8.",
+      "evidence": "processor.cpp:748 'const int noteIdx = std::clamp(static_cast<int>(std::round(noteNorm * 20.0f)), 0, 20);'; note_value.h:124 'kNoteValueDropdownCount = 30'; controller.cpp:473-474 'for (... kNoteValueDropdownStrings) mod1NoteValParam->appendString(noteStr); ...defaultNormalizedValue = 10.0 / 20.0;'",
+      "suggested_fix": "processor.cpp modRateTarget: noteIdx = clamp(round(noteNorm * (kNoteValueDropdownCount-1)), 0, kNoteValueDropdownCount-1). Make the default 10/29 in processor.h (mod1NoteValue_, mod2NoteValue_), component_state.h (mod1NoteValue, mod2NoteValue) and controller.cpp (both note params: set getInfo().defaultNormalizedValue AND call setNormalized). Keep: saved projects that never touched the menu hold exactly 0.5 and have sounded as 1/8, so readComponentState must map a stored 0.5f from version <= current to 10/29 (bump the state version to tell old from new); check factory presets / generator for stored note values. Other stored values now play what the menu showed.",
+      "failing_test": "TEST_CASE \"Innexus mod note value decodes the menu's entry\" in plugins/innexus/tests/integration/test_modulator_sync.cpp: for entry 13 (1/4) send kMod1NoteValueId = 13.0/29.0 with sync on, mod enabled, 120 BPM, process, and assert the LFO phase advances at 2.0 Hz (today 3 Hz); and assert the controller's default toPlain is 10."
+    },
+    {
+      "title": "Reopening a project overwrites the saved ADSR with the sample's detected envelope",
+      "severity": "critical",
+      "file": "plugins/innexus/src/processor/processor.cpp",
+      "line": "2332-2352",
+      "problem": "applyState calls loadSample(s.filePath), which starts an asynchronous analysis, and then stores the saved ADSR values. When the analysis finishes, checkForNewAnalysis unconditionally stores detectedADSR, forces adsrAmount 1.0 and raises DetectedADSR, which moves the editor knobs.",
+      "consequence": "Every project or preset with a sample path loses the user's ADSR Attack/Decay/Sustain/Release/Amount shortly after load; the envelope and knobs change and the next save persists the detected values.",
+      "evidence": "processor.cpp:2335 'adsrAttackMs_.store(adsr.attackMs, ...)', :2349 'adsrAmount_.store(1.0f, ...)', :2353 'detectedAdsrPending_.store(true, ...)'; processor_state.cpp:475-476 'if (!s.filePath.empty()) loadSample(s.filePath);' followed at :539-543 by 'adsrAttackMs_.store(s.adsrAttackMs); ... adsrAmount_.store(s.adsrAmount);'. No guard exists (grep of detectedADSR / adsrAmount_.store).",
+      "suggested_fix": "Add a parameter to Processor::loadSample (e.g. bool adoptDetectedAdsr), stored in a std::atomic<bool> member before startAnalysis; processor_state.cpp applyState passes false, the LoadSampleFile message handler passes true. checkForNewAnalysis stores the ADSR values, Amount and detectedAdsrPending_ only when it is true. Keep: a user load or drop still auto-fills and enables the ADSR, and voice.sustainLoopStart/End are still taken from the analysis in both cases.",
+      "failing_test": "TEST_CASE \"Innexus state load keeps the saved ADSR after the sample re-analysis\" in plugins/innexus/tests/integration: load a generated WAV, set Attack norm 0.8 and Amount 0.3, getState, setState into a new processor, process until the analysis is consumed, assert getAdsrAttackMs() and the amount equal the saved values."
+    },
+    {
+      "title": "A failed sample load is shown as loaded and replaces the saved file path",
+      "severity": "high",
+      "file": "plugins/innexus/src/processor/processor_messages.cpp",
+      "line": "327-345",
+      "problem": "loadedFilePath_ is set before the file is read; SampleAnalyzer only sets complete_ with no result on failure; the processor always replies SampleFileLoaded, and the controller also sets the label before sending. No failure is reported.",
+      "consequence": "Dropping a corrupt or unreadable file while sample A plays shows the new name although A still sounds; saving stores the bad path, so the reopened project is silent and the reference to A is lost.",
+      "evidence": "processor.cpp:2377 'loadedFilePath_ = filePath;'; sample_analyzer.cpp:90-95 'if (!rawData || ...) { ... complete_.store(true); return; }'; controller_view_sync.cpp:129-132 'loadedSampleFilename_ = filename; ... setSampleFilenameDisplay(filename, filePath);'; processor_state.cpp:314 's.filePath = loadedFilePath_;'",
+      "suggested_fix": "processor_messages.cpp 'LoadSampleFile': first check the file opens as audio (drwav_init_file / _w, then uninit); if it does not, leave loadedFilePath_ and the analysis alone and reply 'SampleFileLoadFailed' with the path. Controller::notify shows '<name> (load failed)' for it; Controller::onSampleFileSelected stops updating loadedSampleFilename_/label itself and waits for the reply. Keep: a state load whose file is missing must still keep the stored path on re-save, and a successful load still shows the name in every open window and in windows opened later.",
+      "failing_test": "TEST_CASE \"Innexus failed sample load keeps the previous sample path\" in plugins/innexus/tests/integration: send LoadSampleFile for a valid WAV, then for a text file named x.wav; assert the path written by getState is still the valid WAV and no SampleFileLoaded reply names x.wav."
+    },
+    {
+      "title": "Samples with non-ASCII paths fail to load on Windows",
+      "severity": "high",
+      "file": "plugins/innexus/src/dsp/sample_analyzer.cpp",
+      "line": "87-88",
+      "problem": "The file selector and drop target deliver UTF-8 paths, but the analyzer opens them with the narrow drwav_open_file_and_read_pcm_frames_f32 (C runtime fopen, ANSI code page on Windows).",
+      "consequence": "On Windows, a sample whose folder or name has accented or non-Latin characters (including a user profile folder) does not load, silently, while the editor shows its name.",
+      "evidence": "sample_analyzer.cpp:87-88 'drwav_open_file_and_read_pcm_frames_f32(filePath.c_str(), ...)'; grep for drwav_open_file/wchar in the file finds no wide-path variant. Not run on Windows.",
+      "suggested_fix": "sample_analyzer.cpp startAnalysis: under _WIN32 build a std::filesystem::path from the UTF-8 bytes (std::u8string) and call drwav_open_file_and_read_pcm_frames_f32_w(path.wstring().c_str(), ...). In controller.cpp (SampleFileLoaded), controller_state.cpp and controller_view_sync.cpp take the file name through the same u8 path conversion. Keep: the stored path bytes in the state stay UTF-8 unchanged so existing projects still load.",
+      "failing_test": "TEST_CASE \"SampleAnalyzer loads a UTF-8 non-ASCII path\" in plugins/innexus/tests/unit: write a WAV to a temp file named u8\"s\\u00e4mple_\\u97f3.wav\", startAnalysis with its UTF-8 bytes, wait, assert takeResult() != nullptr (fails on Windows today)."
+    },
+    {
+      "title": "Log-mapped Release and ADSR time parameters register linear defaults",
+      "severity": "high",
+      "file": "plugins/innexus/src/controller/controller.cpp",
+      "line": "635-657",
+      "problem": "Release Time and ADSR Attack/Decay/Release are linear RangeParameters, but the processor, display strings and state map norm logarithmically, so defaultNormalizedValue is (default-min)/(max-min) instead of the log norm.",
+      "consequence": "Ctrl/Cmd-click or the host's reset-to-default sets Release 21.9 ms instead of 100 ms, ADSR Attack about 1.0 ms instead of 10 ms, Decay and Release about 1.2 ms instead of 100 ms; a controller that has not yet received component state shows those values while the processor plays the real defaults.",
+      "evidence": "innexus_params.h:112-119 'RangeParameter(... 20.0, 5000.0, 100.0' gives norm 0.01606, and processor_params.cpp 'timeMs = kMinMs * std::pow(kRatio, value)' = 20*250^0.01606 = 21.9; ADSR norm (10-1)/4999 = 0.0018 -> 1.02 ms; vst3editor.cpp:270 'defaultValue = parameter->getInfo ().defaultNormalizedValue;'",
+      "suggested_fix": "controller.cpp Controller::initialize and innexus_params.h registerInnexusParams: after creating each of the four parameters set getInfo().defaultNormalizedValue to the log norm (releaseTimeToNormalized(100); log(10)/log(5000); log(100)/log(5000) twice) and call setNormalized with the same value. Update innexus_vst_tests.cpp (around line 185), which computes the default through the linear toPlain. Keep: parameter IDs, normalized-to-sound mapping and saved states unchanged.",
+      "failing_test": "TEST_CASE \"Innexus time parameter defaults match the processor\" in plugins/innexus/tests/unit/vst/innexus_vst_tests.cpp: for IDs 200, 720, 721, 723 feed info.defaultNormalizedValue to a Processor and assert release 100 ms, attack 10 ms, decay 100 ms, release 100 ms."
+    },
+    {
+      "title": "ADSR display's Bezier mode and peak-level drag change the picture but not the sound",
+      "severity": "medium",
+      "file": "plugins/innexus/src/controller/controller_adsr.cpp",
+      "line": "86-87",
+      "problem": "The shared ADSRDisplay always offers the Bezier mode toggle and vertical peak dragging, but Innexus wires no bezier or peak-level parameter IDs (they stay 0 and every write is skipped).",
+      "consequence": "In the small and expanded editors the user can shape Bezier curves or lower the peak; the drawn envelope changes, the synth does not, and nothing is saved.",
+      "evidence": "controller_adsr.cpp:86-87 sets only setAdsrBaseParamId and setCurveBaseParamId; adsr_display.h:1105 'if (paramCallback_ && bezierBaseParamId_ > 0)', :990 'if (paramCallback_ && peakLevelParamId_ > 0)', :606 'drawModeToggle(context);'",
+      "suggested_fix": "plugins/shared/src/ui/adsr_display.h: hide and ignore the mode toggle when bezierBaseParamId_ == 0 and ignore the vertical peak drag when peakLevelParamId_ == 0, both behind a flag set by Controller::wireAdsrDisplay. Keep: Ruinae and other users of the display keep Bezier and peak editing; Innexus keeps time, sustain and curve dragging with begin/end edits.",
+      "failing_test": "TEST_CASE \"Innexus ADSR display offers no unwired shaping\" in plugins/innexus/tests/unit/controller: wire a display, click the mode-toggle rectangle and drag the peak vertically; assert getBezierEnabled() is false and the peak level is unchanged."
+    },
+    {
+      "title": "Bezier mode toggle edits the three curve parameters without beginEdit/endEdit",
+      "severity": "low",
+      "file": "plugins/shared/src/ui/adsr_display.h",
+      "line": "1148-1172",
+      "problem": "handleModeToggle calls paramCallback_ (performEdit) with no begin or end edit.",
+      "consequence": "Hosts may not record or undo the curve change made by leaving Bezier mode.",
+      "evidence": "adsr_display.h:628-630 returns right after handleModeToggle(), before notifyBeginEdit; :1168 'paramCallback_(curveParamId, normalized);'",
+      "suggested_fix": "Wrap each call in beginEditCallback_/endEditCallback_ (or remove the toggle for Innexus as above).",
+      "failing_test": ""
+    },
+    {
+      "title": "Analysis Mode parameter is never registered or applied",
+      "severity": "low",
+      "file": "plugins/innexus/src/plugin_ids.h",
+      "line": "94",
+      "problem": "kAnalysisModeId has no registration, no control and no onParam case, and nothing calls setAnalysisMode.",
+      "consequence": "Live analysis is always Auto; Mono cannot be forced although the display has a MONO/POLY badge.",
+      "evidence": "grep: kAnalysisModeId appears only in plugin_ids.h, policyOf (processor_params.cpp:36) and a state comment; live_analysis_pipeline.h:279 'analysisMode_ = ...::Auto'.",
+      "suggested_fix": "Either register and wire the parameter or remove the ID's dead handling.",
+      "failing_test": ""
+    },
+    {
+      "title": "Responsiveness knob stays live in Sample mode where it does nothing",
+      "severity": "low",
+      "file": "plugins/innexus/resources/editor.uidesc",
+      "line": "281-286",
+      "problem": "Responsiveness only feeds the live sidechain model builder but is shown for both Input Source values.",
+      "consequence": "Turning it in Sample mode has no effect.",
+      "evidence": "processor.cpp:561 'liveAnalysis_.setResponsiveness(...)' is its only audio use.",
+      "suggested_fix": "Hide or disable it in Sample mode in updateSectionVisibility.",
+      "failing_test": ""
+    }
+  ],
+  "covered": [
+    "plugins/innexus/resources/editor.uidesc",
+    "plugins/innexus/src/plugin_ids.h",
+    "plugins/innexus/src/controller/controller.cpp",
+    "plugins/innexus/src/controller/controller_view_sync.cpp",
+    "plugins/innexus/src/controller/controller_adsr.cpp",
+    "plugins/innexus/src/controller/controller_state.cpp",
+    "plugins/innexus/src/controller/controller_param_display.cpp",
+    "plugins/innexus/src/controller/editor_views.h",
+    "plugins/innexus/src/controller/modulator_sub_controller.cpp",
+    "plugins/innexus/src/controller/modulator_sub_controller.h",
+    "plugins/innexus/src/controller/sample_drop_target.h",
+    "plugins/innexus/src/controller/display_data.h",
+    "plugins/innexus/src/controller/views/harmonic_display_view.cpp",
+    "plugins/innexus/src/controller/views/confidence_indicator_view.cpp",
+    "plugins/innexus/src/controller/views/memory_slot_status_view.cpp",
+    "plugins/innexus/src/controller/views/evolution_position_view.cpp",
+    "plugins/innexus/src/controller/views/modulator_activity_view.cpp",
+    "plugins/innexus/src/parameters/innexus_params.h",
+    "plugins/innexus/src/processor/processor_params.cpp"
+  ],
+  "not_checked": [
+    "Nothing was run: no build, editor session or Windows path test; all findings are from code reading",
+    "Controller registrations between the Exciter Type and Sympathetic Decay parameters were only partly read",
+    "Memory Capture/Recall momentary edits were followed into the control but not through the processor's Trigger delivery",
+    "Evolution position view behaviour with evolution disabled (possible stale playhead) was not confirmed"
+  ]
+}

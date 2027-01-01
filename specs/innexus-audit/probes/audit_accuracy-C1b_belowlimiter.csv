@@ -1,0 +1,37 @@
+name;setup;metric;value;bar;verdict
+C1b;Mono, Residual, Modal, mix 0, Harmonic Level 0, Master Gain 0.1;level held, dBFS;-86.74;-;info
+C1b;Mono, Residual, Modal, mix 0, Harmonic Level 0, Master Gain 0.1;peak, dBFS;-78;-;info
+C1b;Mono, Residual, Modal, mix 0, Harmonic Level 0, Master Gain 0.1;DC re the level (rms), dB;-43.77;> -20 susp, > -10 bad;ok
+C1b;Mono, Residual, Modal, mix 1, Harmonic Level 0, Master Gain 0.1;level held, dBFS;-52.15;-;info
+C1b;Mono, Residual, Modal, mix 1, Harmonic Level 0, Master Gain 0.1;peak, dBFS;-41.8;-;info
+C1b;Mono, Residual, Modal, mix 1, Harmonic Level 0, Master Gain 0.1;DC re the level (rms), dB;-51.71;> -20 susp, > -10 bad;ok
+C1b;Mono, Residual, Waveguide, mix 0, Harmonic Level 0, Master Gain 0.1;level held, dBFS;-86.74;-;info
+C1b;Mono, Residual, Waveguide, mix 0, Harmonic Level 0, Master Gain 0.1;peak, dBFS;-78;-;info
+C1b;Mono, Residual, Waveguide, mix 0, Harmonic Level 0, Master Gain 0.1;DC re the level (rms), dB;-43.77;> -20 susp, > -10 bad;ok
+C1b;Mono, Residual, Waveguide, mix 1, Harmonic Level 0, Master Gain 0.1;level held, dBFS;-73.19;-;info
+C1b;Mono, Residual, Waveguide, mix 1, Harmonic Level 0, Master Gain 0.1;peak, dBFS;-21.99;-;info
+C1b;Mono, Residual, Waveguide, mix 1, Harmonic Level 0, Master Gain 0.1;DC re the level (rms), dB;-44.12;> -20 susp, > -10 bad;ok
+C1b;Mono, Impact, Modal, mix 0, Harmonic Level 0, Master Gain 0.1;level held, dBFS;-240;-;info
+C1b;Mono, Impact, Modal, mix 0, Harmonic Level 0, Master Gain 0.1;peak, dBFS;-36.74;-;info
+C1b;Mono, Impact, Modal, mix 0, Harmonic Level 0, Master Gain 0.1;DC re the level (rms), dB;-200;> -20 susp, > -10 bad;ok
+C1b;Mono, Impact, Modal, mix 1, Harmonic Level 0, Master Gain 0.1;level held, dBFS;-29.34;-;info
+C1b;Mono, Impact, Modal, mix 1, Harmonic Level 0, Master Gain 0.1;peak, dBFS;-24.95;-;info
+C1b;Mono, Impact, Modal, mix 1, Harmonic Level 0, Master Gain 0.1;DC re the level (rms), dB;-31.35;> -20 susp, > -10 bad;ok
+C1b;Mono, Impact, Waveguide, mix 0, Harmonic Level 0, Master Gain 0.1;level held, dBFS;-240;-;info
+C1b;Mono, Impact, Waveguide, mix 0, Harmonic Level 0, Master Gain 0.1;peak, dBFS;-36.74;-;info
+C1b;Mono, Impact, Waveguide, mix 0, Harmonic Level 0, Master Gain 0.1;DC re the level (rms), dB;-200;> -20 susp, > -10 bad;ok
+C1b;Mono, Impact, Waveguide, mix 1, Harmonic Level 0, Master Gain 0.1;level held, dBFS;-143;-;info
+C1b;Mono, Impact, Waveguide, mix 1, Harmonic Level 0, Master Gain 0.1;peak, dBFS;-22.01;-;info
+C1b;Mono, Impact, Waveguide, mix 1, Harmonic Level 0, Master Gain 0.1;DC re the level (rms), dB;-200;> -20 susp, > -10 bad;ok
+C1b;Mono, Bow, Modal, mix 0, Harmonic Level 0, Master Gain 0.1;level held, dBFS;-57.32;-;info
+C1b;Mono, Bow, Modal, mix 0, Harmonic Level 0, Master Gain 0.1;peak, dBFS;-49.15;-;info
+C1b;Mono, Bow, Modal, mix 0, Harmonic Level 0, Master Gain 0.1;DC re the level (rms), dB;-3.5;> -20 susp, > -10 bad;bad
+C1b;Mono, Bow, Modal, mix 1, Harmonic Level 0, Master Gain 0.1;level held, dBFS;-26.29;-;info
+C1b;Mono, Bow, Modal, mix 1, Harmonic Level 0, Master Gain 0.1;peak, dBFS;-21.16;-;info
+C1b;Mono, Bow, Modal, mix 1, Harmonic Level 0, Master Gain 0.1;DC re the level (rms), dB;-49.88;> -20 susp, > -10 bad;ok
+C1b;Mono, Bow, Waveguide, mix 0, Harmonic Level 0, Master Gain 0.1;level held, dBFS;-55.25;-;info
+C1b;Mono, Bow, Waveguide, mix 0, Harmonic Level 0, Master Gain 0.1;peak, dBFS;-49.23;-;info
+C1b;Mono, Bow, Waveguide, mix 0, Harmonic Level 0, Master Gain 0.1;DC re the level (rms), dB;-1.799;> -20 susp, > -10 bad;bad
+C1b;Mono, Bow, Waveguide, mix 1, Harmonic Level 0, Master Gain 0.1;level held, dBFS;-32.28;-;info
+C1b;Mono, Bow, Waveguide, mix 1, Harmonic Level 0, Master Gain 0.1;peak, dBFS;-21.98;-;info
+C1b;Mono, Bow, Waveguide, mix 1, Harmonic Level 0, Master Gain 0.1;DC re the level (rms), dB;-14.28;> -20 susp, > -10 bad;suspicious

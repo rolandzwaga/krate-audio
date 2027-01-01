@@ -1,0 +1,634 @@
+name;setup;metric;value;bar;verdict
+C2;oscillator bank, 96 partials, note 24;level, dBFS;-10.97;-;info
+C2;oscillator bank, 96 partials, note 24;fundamental re total, dB;-2.136;-;info
+C2;oscillator bank, 96 partials, note 24;pitch error, cents;0.2417;>5 susp, >10 bad;ok
+C2;oscillator bank, 96 partials, note 24;energy off the harmonic grid (aliases), dB re total;-92.57;>-60 susp, >-40 bad;ok
+C2;oscillator bank, 96 partials, note 24;strongest off-grid line, Hz;43.95;-;info
+C2;oscillator bank, 96 partials, note 30;level, dBFS;-10.97;-;info
+C2;oscillator bank, 96 partials, note 30;fundamental re total, dB;-2.136;-;info
+C2;oscillator bank, 96 partials, note 30;pitch error, cents;-0.1054;>5 susp, >10 bad;ok
+C2;oscillator bank, 96 partials, note 30;energy off the harmonic grid (aliases), dB re total;-91.12;>-60 susp, >-40 bad;ok
+C2;oscillator bank, 96 partials, note 30;strongest off-grid line, Hz;35.16;-;info
+C2;oscillator bank, 96 partials, note 36;level, dBFS;-10.97;-;info
+C2;oscillator bank, 96 partials, note 36;fundamental re total, dB;-2.137;-;info
+C2;oscillator bank, 96 partials, note 36;pitch error, cents;-0.1153;>5 susp, >10 bad;ok
+C2;oscillator bank, 96 partials, note 36;energy off the harmonic grid (aliases), dB re total;-91.39;>-60 susp, >-40 bad;ok
+C2;oscillator bank, 96 partials, note 36;strongest off-grid line, Hz;54.2;-;info
+C2;oscillator bank, 96 partials, note 42;level, dBFS;-10.97;-;info
+C2;oscillator bank, 96 partials, note 42;fundamental re total, dB;-2.139;-;info
+C2;oscillator bank, 96 partials, note 42;pitch error, cents;0.06063;>5 susp, >10 bad;ok
+C2;oscillator bank, 96 partials, note 42;energy off the harmonic grid (aliases), dB re total;-94.17;>-60 susp, >-40 bad;ok
+C2;oscillator bank, 96 partials, note 42;strongest off-grid line, Hz;104;-;info
+C2;oscillator bank, 96 partials, note 48;level, dBFS;-10.97;-;info
+C2;oscillator bank, 96 partials, note 48;fundamental re total, dB;-2.141;-;info
+C2;oscillator bank, 96 partials, note 48;pitch error, cents;0.06156;>5 susp, >10 bad;ok
+C2;oscillator bank, 96 partials, note 48;energy off the harmonic grid (aliases), dB re total;-91.59;>-60 susp, >-40 bad;ok
+C2;oscillator bank, 96 partials, note 48;strongest off-grid line, Hz;142.1;-;info
+C2;oscillator bank, 96 partials, note 54;level, dBFS;-10.97;-;info
+C2;oscillator bank, 96 partials, note 54;fundamental re total, dB;-2.143;-;info
+C2;oscillator bank, 96 partials, note 54;pitch error, cents;0.04376;>5 susp, >10 bad;ok
+C2;oscillator bank, 96 partials, note 54;energy off the harmonic grid (aliases), dB re total;-91.65;>-60 susp, >-40 bad;ok
+C2;oscillator bank, 96 partials, note 54;strongest off-grid line, Hz;196.3;-;info
+C2;oscillator bank, 96 partials, note 60;level, dBFS;-10.98;-;info
+C2;oscillator bank, 96 partials, note 60;fundamental re total, dB;-2.141;-;info
+C2;oscillator bank, 96 partials, note 60;pitch error, cents;-0.02382;>5 susp, >10 bad;ok
+C2;oscillator bank, 96 partials, note 60;energy off the harmonic grid (aliases), dB re total;-91.08;>-60 susp, >-40 bad;ok
+C2;oscillator bank, 96 partials, note 60;strongest off-grid line, Hz;250.5;-;info
+C2;oscillator bank, 96 partials, note 66;level, dBFS;-11;-;info
+C2;oscillator bank, 96 partials, note 66;fundamental re total, dB;-2.133;-;info
+C2;oscillator bank, 96 partials, note 66;pitch error, cents;-0.01449;>5 susp, >10 bad;ok
+C2;oscillator bank, 96 partials, note 66;energy off the harmonic grid (aliases), dB re total;-47.53;>-60 susp, >-40 bad;suspicious
+C2;oscillator bank, 96 partials, note 66;strongest off-grid line, Hz;2.247e+04;-;info
+C2;oscillator bank, 96 partials, note 72;level, dBFS;-11.02;-;info
+C2;oscillator bank, 96 partials, note 72;fundamental re total, dB;-2.121;-;info
+C2;oscillator bank, 96 partials, note 72;pitch error, cents;0.0137;>5 susp, >10 bad;ok
+C2;oscillator bank, 96 partials, note 72;energy off the harmonic grid (aliases), dB re total;-93;>-60 susp, >-40 bad;ok
+C2;oscillator bank, 96 partials, note 72;strongest off-grid line, Hz;534.7;-;info
+C2;oscillator bank, 96 partials, note 78;level, dBFS;-11.05;-;info
+C2;oscillator bank, 96 partials, note 78;fundamental re total, dB;-2.104;-;info
+C2;oscillator bank, 96 partials, note 78;pitch error, cents;0.008392;>5 susp, >10 bad;ok
+C2;oscillator bank, 96 partials, note 78;energy off the harmonic grid (aliases), dB re total;-60.45;>-60 susp, >-40 bad;ok
+C2;oscillator bank, 96 partials, note 78;strongest off-grid line, Hz;2.247e+04;-;info
+C2;oscillator bank, 96 partials, note 84;level, dBFS;-11.1;-;info
+C2;oscillator bank, 96 partials, note 84;fundamental re total, dB;-2.078;-;info
+C2;oscillator bank, 96 partials, note 84;pitch error, cents;0.005133;>5 susp, >10 bad;ok
+C2;oscillator bank, 96 partials, note 84;energy off the harmonic grid (aliases), dB re total;-50.13;>-60 susp, >-40 bad;suspicious
+C2;oscillator bank, 96 partials, note 84;strongest off-grid line, Hz;2.247e+04;-;info
+C2;oscillator bank, 96 partials, note 90;level, dBFS;-11.17;-;info
+C2;oscillator bank, 96 partials, note 90;fundamental re total, dB;-2.044;-;info
+C2;oscillator bank, 96 partials, note 90;pitch error, cents;0.005288;>5 susp, >10 bad;ok
+C2;oscillator bank, 96 partials, note 90;energy off the harmonic grid (aliases), dB re total;-70.84;>-60 susp, >-40 bad;ok
+C2;oscillator bank, 96 partials, note 90;strongest off-grid line, Hz;2.247e+04;-;info
+C2;oscillator bank, 96 partials, note 96;level, dBFS;-11.27;-;info
+C2;oscillator bank, 96 partials, note 96;fundamental re total, dB;-1.987;-;info
+C2;oscillator bank, 96 partials, note 96;pitch error, cents;-0.003176;>5 susp, >10 bad;ok
+C2;oscillator bank, 96 partials, note 96;energy off the harmonic grid (aliases), dB re total;-41.87;>-60 susp, >-40 bad;suspicious
+C2;oscillator bank, 96 partials, note 96;strongest off-grid line, Hz;2.247e+04;-;info
+C2;oscillator bank, 96 partials, note 102;level, dBFS;-11.41;-;info
+C2;oscillator bank, 96 partials, note 102;fundamental re total, dB;-1.916;-;info
+C2;oscillator bank, 96 partials, note 102;pitch error, cents;-0.002637;>5 susp, >10 bad;ok
+C2;oscillator bank, 96 partials, note 102;energy off the harmonic grid (aliases), dB re total;-54.1;>-60 susp, >-40 bad;suspicious
+C2;oscillator bank, 96 partials, note 102;strongest off-grid line, Hz;2.247e+04;-;info
+C2;oscillator bank, 96 partials, note 108;level, dBFS;-11.61;-;info
+C2;oscillator bank, 96 partials, note 108;fundamental re total, dB;-1.805;-;info
+C2;oscillator bank, 96 partials, note 108;pitch error, cents;-0.001773;>5 susp, >10 bad;ok
+C2;oscillator bank, 96 partials, note 108;energy off the harmonic grid (aliases), dB re total;-99.55;>-60 susp, >-40 bad;ok
+C2;oscillator bank, 96 partials, note 108;strongest off-grid line, Hz;4169;-;info
+C2;Modal, Impact, note 24;level, dBFS;-5.905;-;info
+C2;Modal, Impact, note 24;fundamental re total, dB;-1.886;-;info
+C2;Modal, Impact, note 24;pitch error, cents;0.01418;>5 susp, >10 bad;ok
+C2;Modal, Impact, note 24;energy off the harmonic grid, dB re total;-93.28;-;info
+C2;Modal, Impact, note 24;strongest off-grid line, Hz;43.95;-;info
+C2;Modal, Impact, note 30;level, dBFS;-5.637;-;info
+C2;Modal, Impact, note 30;fundamental re total, dB;-1.529;-;info
+C2;Modal, Impact, note 30;pitch error, cents;-0.1994;>5 susp, >10 bad;ok
+C2;Modal, Impact, note 30;energy off the harmonic grid, dB re total;-90.95;-;info
+C2;Modal, Impact, note 30;strongest off-grid line, Hz;35.16;-;info
+C2;Modal, Impact, note 36;level, dBFS;-5.385;-;info
+C2;Modal, Impact, note 36;fundamental re total, dB;-1.19;-;info
+C2;Modal, Impact, note 36;pitch error, cents;-0.07371;>5 susp, >10 bad;ok
+C2;Modal, Impact, note 36;energy off the harmonic grid, dB re total;-90.88;-;info
+C2;Modal, Impact, note 36;strongest off-grid line, Hz;54.2;-;info
+C2;Modal, Impact, note 42;level, dBFS;-5.184;-;info
+C2;Modal, Impact, note 42;fundamental re total, dB;-0.9206;-;info
+C2;Modal, Impact, note 42;pitch error, cents;0.2193;>5 susp, >10 bad;ok
+C2;Modal, Impact, note 42;energy off the harmonic grid, dB re total;-94.86;-;info
+C2;Modal, Impact, note 42;strongest off-grid line, Hz;104;-;info
+C2;Modal, Impact, note 48;level, dBFS;-5.1;-;info
+C2;Modal, Impact, note 48;fundamental re total, dB;-0.7912;-;info
+C2;Modal, Impact, note 48;pitch error, cents;0.1189;>5 susp, >10 bad;ok
+C2;Modal, Impact, note 48;energy off the harmonic grid, dB re total;-91.69;-;info
+C2;Modal, Impact, note 48;strongest off-grid line, Hz;142.1;-;info
+C2;Modal, Impact, note 54;level, dBFS;-5.162;-;info
+C2;Modal, Impact, note 54;fundamental re total, dB;-0.719;-;info
+C2;Modal, Impact, note 54;pitch error, cents;0.02363;>5 susp, >10 bad;ok
+C2;Modal, Impact, note 54;energy off the harmonic grid, dB re total;-91.9;-;info
+C2;Modal, Impact, note 54;strongest off-grid line, Hz;196.3;-;info
+C2;Modal, Impact, note 60;level, dBFS;-5.884;-;info
+C2;Modal, Impact, note 60;fundamental re total, dB;-0.3023;-;info
+C2;Modal, Impact, note 60;pitch error, cents;-0.05344;>5 susp, >10 bad;ok
+C2;Modal, Impact, note 60;energy off the harmonic grid, dB re total;-90.43;-;info
+C2;Modal, Impact, note 60;strongest off-grid line, Hz;250.5;-;info
+C2;Modal, Impact, note 66;level, dBFS;-13.2;-;info
+C2;Modal, Impact, note 66;fundamental re total, dB;-0.003812;-;info
+C2;Modal, Impact, note 66;pitch error, cents;-0.06961;>5 susp, >10 bad;ok
+C2;Modal, Impact, note 66;energy off the harmonic grid, dB re total;-88.39;-;info
+C2;Modal, Impact, note 66;strongest off-grid line, Hz;358.9;-;info
+C2;Modal, Impact, note 72;level, dBFS;-25.73;-;info
+C2;Modal, Impact, note 72;fundamental re total, dB;-0.001261;-;info
+C2;Modal, Impact, note 72;pitch error, cents;-0.1325;>5 susp, >10 bad;ok
+C2;Modal, Impact, note 72;energy off the harmonic grid, dB re total;-86.51;-;info
+C2;Modal, Impact, note 72;strongest off-grid line, Hz;501;-;info
+C2;Modal, Impact, note 78;level, dBFS;-43.67;-;info
+C2;Modal, Impact, note 78;fundamental re total, dB;-0.0001984;-;info
+C2;Modal, Impact, note 78;pitch error, cents;-0.2273;>5 susp, >10 bad;ok
+C2;Modal, Impact, note 78;energy off the harmonic grid, dB re total;-79.74;-;info
+C2;Modal, Impact, note 78;strongest off-grid line, Hz;717.8;-;info
+C2;Modal, Impact, note 84;level, dBFS;-55.01;-;info
+C2;Modal, Impact, note 84;fundamental re total, dB;-8.875e-06;-;info
+C2;Modal, Impact, note 84;pitch error, cents;-0.4301;>5 susp, >10 bad;ok
+C2;Modal, Impact, note 84;energy off the harmonic grid, dB re total;-67.52;-;info
+C2;Modal, Impact, note 84;strongest off-grid line, Hz;1069;-;info
+C2;Modal, Impact, note 90;level, dBFS;-81.05;-;info
+C2;Modal, Impact, note 90;level, dBFS (silent?);-81.05;< -70 susp;suspicious
+C2;Modal, Impact, note 96;level, dBFS;-109.5;-;info
+C2;Modal, Impact, note 96;level, dBFS (silent?);-109.5;< -70 susp;suspicious
+C2;Modal, Impact, note 102;level, dBFS;-142.8;-;info
+C2;Modal, Impact, note 102;level, dBFS (silent?);-142.8;< -70 susp;suspicious
+C2;Modal, Impact, note 108;level, dBFS;-200;-;info
+C2;Modal, Impact, note 108;level, dBFS (silent?);-200;< -70 susp;suspicious
+C2;Waveguide, Impact, note 24;level, dBFS;-16.08;-;info
+C2;Waveguide, Impact, note 24;fundamental re total, dB;-86.84;-;info
+C2;Waveguide, Impact, note 24;share of the energy within 12 cents of the multiples of the ANALYSIS F0 (110 Hz);1;-;info
+C2;Waveguide, Impact, note 24;pitch error, cents;-1004;>5 susp, >10 bad;bad
+C2;Waveguide, Impact, note 24;energy off the harmonic grid, dB re total;-183.9;-;info
+C2;Waveguide, Impact, note 24;strongest off-grid line, Hz;0;-;info
+C2;Waveguide, Impact, note 30;level, dBFS;-16.08;-;info
+C2;Waveguide, Impact, note 30;fundamental re total, dB;-112.5;-;info
+C2;Waveguide, Impact, note 30;share of the energy within 12 cents of the multiples of the ANALYSIS F0 (110 Hz);1;-;info
+C2;Waveguide, Impact, note 30;pitch error, cents;-1022;>5 susp, >10 bad;bad
+C2;Waveguide, Impact, note 30;energy off the harmonic grid, dB re total;-7.027;-;info
+C2;Waveguide, Impact, note 30;strongest off-grid line, Hz;2089;-;info
+C2;Waveguide, Impact, note 36;level, dBFS;-16.08;-;info
+C2;Waveguide, Impact, note 36;fundamental re total, dB;-97.19;-;info
+C2;Waveguide, Impact, note 36;share of the energy within 12 cents of the multiples of the ANALYSIS F0 (110 Hz);1;-;info
+C2;Waveguide, Impact, note 36;pitch error, cents;609.7;>5 susp, >10 bad;bad
+C2;Waveguide, Impact, note 36;energy off the harmonic grid, dB re total;-1.715;-;info
+C2;Waveguide, Impact, note 36;strongest off-grid line, Hz;109.9;-;info
+C2;Waveguide, Impact, note 42;level, dBFS;-16.08;-;info
+C2;Waveguide, Impact, note 42;fundamental re total, dB;-6.467;-;info
+C2;Waveguide, Impact, note 42;share of the energy within 12 cents of the multiples of the ANALYSIS F0 (110 Hz);1;-;info
+C2;Waveguide, Impact, note 42;pitch error, cents;308.3;>5 susp, >10 bad;bad
+C2;Waveguide, Impact, note 42;energy off the harmonic grid, dB re total;-7.361;-;info
+C2;Waveguide, Impact, note 42;strongest off-grid line, Hz;2089;-;info
+C2;Waveguide, Impact, note 48;level, dBFS;-16.08;-;info
+C2;Waveguide, Impact, note 48;fundamental re total, dB;-6.467;-;info
+C2;Waveguide, Impact, note 48;share of the energy within 12 cents of the multiples of the ANALYSIS F0 (110 Hz);1;-;info
+C2;Waveguide, Impact, note 48;pitch error, cents;-291.7;>5 susp, >10 bad;bad
+C2;Waveguide, Impact, note 48;energy off the harmonic grid, dB re total;-7.361;-;info
+C2;Waveguide, Impact, note 48;strongest off-grid line, Hz;2089;-;info
+C2;Waveguide, Impact, note 54;level, dBFS;-16.08;-;info
+C2;Waveguide, Impact, note 54;fundamental re total, dB;-6.467;-;info
+C2;Waveguide, Impact, note 54;share of the energy within 12 cents of the multiples of the ANALYSIS F0 (110 Hz);1;-;info
+C2;Waveguide, Impact, note 54;pitch error, cents;-891.7;>5 susp, >10 bad;bad
+C2;Waveguide, Impact, note 54;energy off the harmonic grid, dB re total;-7.361;-;info
+C2;Waveguide, Impact, note 54;strongest off-grid line, Hz;2089;-;info
+C2;Waveguide, Impact, note 60;level, dBFS;-16.08;-;info
+C2;Waveguide, Impact, note 60;fundamental re total, dB;-12.21;-;info
+C2;Waveguide, Impact, note 60;share of the energy within 12 cents of the multiples of the ANALYSIS F0 (110 Hz);1;-;info
+C2;Waveguide, Impact, note 60;pitch error, cents;-298.2;>5 susp, >10 bad;bad
+C2;Waveguide, Impact, note 60;energy off the harmonic grid, dB re total;-1.196;-;info
+C2;Waveguide, Impact, note 60;strongest off-grid line, Hz;109.9;-;info
+C2;Waveguide, Impact, note 66;level, dBFS;-16.08;-;info
+C2;Waveguide, Impact, note 66;fundamental re total, dB;-12.21;-;info
+C2;Waveguide, Impact, note 66;share of the energy within 12 cents of the multiples of the ANALYSIS F0 (110 Hz);1;-;info
+C2;Waveguide, Impact, note 66;pitch error, cents;-896.4;>5 susp, >10 bad;bad
+C2;Waveguide, Impact, note 66;energy off the harmonic grid, dB re total;-1.196;-;info
+C2;Waveguide, Impact, note 66;strongest off-grid line, Hz;109.9;-;info
+C2;Waveguide, Impact, note 72;level, dBFS;-12.76;-;info
+C2;Waveguide, Impact, note 72;fundamental re total, dB;-11.61;-;info
+C2;Waveguide, Impact, note 72;share of the energy within 12 cents of the multiples of the ANALYSIS F0 (110 Hz);1;-;info
+C2;Waveguide, Impact, note 72;pitch error, cents;86.19;>5 susp, >10 bad;bad
+C2;Waveguide, Impact, note 72;energy off the harmonic grid, dB re total;-0.8977;-;info
+C2;Waveguide, Impact, note 72;strongest off-grid line, Hz;111.3;-;info
+C2;Waveguide, Impact, note 78;level, dBFS;-12.76;-;info
+C2;Waveguide, Impact, note 78;fundamental re total, dB;-11.61;-;info
+C2;Waveguide, Impact, note 78;share of the energy within 12 cents of the multiples of the ANALYSIS F0 (110 Hz);1;-;info
+C2;Waveguide, Impact, note 78;pitch error, cents;-513.8;>5 susp, >10 bad;bad
+C2;Waveguide, Impact, note 78;energy off the harmonic grid, dB re total;-0.8977;-;info
+C2;Waveguide, Impact, note 78;strongest off-grid line, Hz;111.3;-;info
+C2;Waveguide, Impact, note 84;level, dBFS;-12.76;-;info
+C2;Waveguide, Impact, note 84;fundamental re total, dB;-8.347;-;info
+C2;Waveguide, Impact, note 84;share of the energy within 12 cents of the multiples of the ANALYSIS F0 (110 Hz);1;-;info
+C2;Waveguide, Impact, note 84;pitch error, cents;250.9;>5 susp, >10 bad;bad
+C2;Waveguide, Impact, note 84;energy off the harmonic grid, dB re total;-0.9881;-;info
+C2;Waveguide, Impact, note 84;strongest off-grid line, Hz;111.3;-;info
+C2;Waveguide, Impact, note 90;level, dBFS;-12.76;-;info
+C2;Waveguide, Impact, note 90;fundamental re total, dB;-8.347;-;info
+C2;Waveguide, Impact, note 90;share of the energy within 12 cents of the multiples of the ANALYSIS F0 (110 Hz);1;-;info
+C2;Waveguide, Impact, note 90;pitch error, cents;-349.1;>5 susp, >10 bad;bad
+C2;Waveguide, Impact, note 90;energy off the harmonic grid, dB re total;-0.9881;-;info
+C2;Waveguide, Impact, note 90;strongest off-grid line, Hz;111.3;-;info
+C2;Waveguide, Impact, note 96;level, dBFS;-12.76;-;info
+C2;Waveguide, Impact, note 96;fundamental re total, dB;-8.149;-;info
+C2;Waveguide, Impact, note 96;share of the energy within 12 cents of the multiples of the ANALYSIS F0 (110 Hz);1;-;info
+C2;Waveguide, Impact, note 96;pitch error, cents;-2.893;>5 susp, >10 bad;ok
+C2;Waveguide, Impact, note 96;energy off the harmonic grid, dB re total;-0.7223;-;info
+C2;Waveguide, Impact, note 96;strongest off-grid line, Hz;111.3;-;info
+C2;Waveguide, Impact, note 102;level, dBFS;-12.76;-;info
+C2;Waveguide, Impact, note 102;fundamental re total, dB;-8.149;-;info
+C2;Waveguide, Impact, note 102;share of the energy within 12 cents of the multiples of the ANALYSIS F0 (110 Hz);1;-;info
+C2;Waveguide, Impact, note 102;pitch error, cents;-602.9;>5 susp, >10 bad;bad
+C2;Waveguide, Impact, note 102;energy off the harmonic grid, dB re total;-0.7223;-;info
+C2;Waveguide, Impact, note 102;strongest off-grid line, Hz;111.3;-;info
+C2;Waveguide, Impact, note 108;level, dBFS;-12.76;-;info
+C2;Waveguide, Impact, note 108;fundamental re total, dB;-13.48;-;info
+C2;Waveguide, Impact, note 108;share of the energy within 12 cents of the multiples of the ANALYSIS F0 (110 Hz);1;-;info
+C2;Waveguide, Impact, note 108;pitch error, cents;-247.1;>5 susp, >10 bad;bad
+C2;Waveguide, Impact, note 108;energy off the harmonic grid, dB re total;-0.1995;-;info
+C2;Waveguide, Impact, note 108;strongest off-grid line, Hz;111.3;-;info
+C2;Waveguide, Impact, Stiffness 1, note 24;level, dBFS;-18.92;-;info
+C2;Waveguide, Impact, Stiffness 1, note 24;fundamental re total, dB;-85.95;-;info
+C2;Waveguide, Impact, Stiffness 1, note 24;share of the energy within 12 cents of the multiples of the ANALYSIS F0 (110 Hz);0.7622;-;info
+C2;Waveguide, Impact, Stiffness 1, note 24;pitch error, cents;-1004;>5 susp, >10 bad;bad
+C2;Waveguide, Impact, Stiffness 1, note 24;energy off the harmonic grid, dB re total;-181.1;-;info
+C2;Waveguide, Impact, Stiffness 1, note 24;strongest off-grid line, Hz;0;-;info
+C2;Waveguide, Impact, Stiffness 1, note 30;level, dBFS;-18.92;-;info
+C2;Waveguide, Impact, Stiffness 1, note 30;fundamental re total, dB;-122.1;-;info
+C2;Waveguide, Impact, Stiffness 1, note 30;share of the energy within 12 cents of the multiples of the ANALYSIS F0 (110 Hz);0.7622;-;info
+C2;Waveguide, Impact, Stiffness 1, note 30;pitch error, cents;535.9;>5 susp, >10 bad;bad
+C2;Waveguide, Impact, Stiffness 1, note 30;energy off the harmonic grid, dB re total;-0.8572;-;info
+C2;Waveguide, Impact, Stiffness 1, note 30;strongest off-grid line, Hz;109.9;-;info
+C2;Waveguide, Impact, Stiffness 1, note 36;level, dBFS;-18.92;-;info
+C2;Waveguide, Impact, Stiffness 1, note 36;fundamental re total, dB;-100.7;-;info
+C2;Waveguide, Impact, Stiffness 1, note 36;share of the energy within 12 cents of the multiples of the ANALYSIS F0 (110 Hz);0.7622;-;info
+C2;Waveguide, Impact, Stiffness 1, note 36;pitch error, cents;582.2;>5 susp, >10 bad;bad
+C2;Waveguide, Impact, Stiffness 1, note 36;energy off the harmonic grid, dB re total;-0.7198;-;info
+C2;Waveguide, Impact, Stiffness 1, note 36;strongest off-grid line, Hz;109.9;-;info
+C2;Waveguide, Impact, Stiffness 1, note 42;level, dBFS;-18.92;-;info
+C2;Waveguide, Impact, Stiffness 1, note 42;fundamental re total, dB;-5.204;-;info
+C2;Waveguide, Impact, Stiffness 1, note 42;share of the energy within 12 cents of the multiples of the ANALYSIS F0 (110 Hz);0.7622;-;info
+C2;Waveguide, Impact, Stiffness 1, note 42;pitch error, cents;302.7;>5 susp, >10 bad;bad
+C2;Waveguide, Impact, Stiffness 1, note 42;energy off the harmonic grid, dB re total;-4.366;-;info
+C2;Waveguide, Impact, Stiffness 1, note 42;strongest off-grid line, Hz;2247;-;info
+C2;Waveguide, Impact, Stiffness 1, note 48;level, dBFS;-18.92;-;info
+C2;Waveguide, Impact, Stiffness 1, note 48;fundamental re total, dB;-5.204;-;info
+C2;Waveguide, Impact, Stiffness 1, note 48;share of the energy within 12 cents of the multiples of the ANALYSIS F0 (110 Hz);0.7622;-;info
+C2;Waveguide, Impact, Stiffness 1, note 48;pitch error, cents;-297.3;>5 susp, >10 bad;bad
+C2;Waveguide, Impact, Stiffness 1, note 48;energy off the harmonic grid, dB re total;-4.366;-;info
+C2;Waveguide, Impact, Stiffness 1, note 48;strongest off-grid line, Hz;2247;-;info
+C2;Waveguide, Impact, Stiffness 1, note 54;level, dBFS;-18.92;-;info
+C2;Waveguide, Impact, Stiffness 1, note 54;fundamental re total, dB;-5.204;-;info
+C2;Waveguide, Impact, Stiffness 1, note 54;share of the energy within 12 cents of the multiples of the ANALYSIS F0 (110 Hz);0.7622;-;info
+C2;Waveguide, Impact, Stiffness 1, note 54;pitch error, cents;-897.3;>5 susp, >10 bad;bad
+C2;Waveguide, Impact, Stiffness 1, note 54;energy off the harmonic grid, dB re total;-4.366;-;info
+C2;Waveguide, Impact, Stiffness 1, note 54;strongest off-grid line, Hz;2247;-;info
+C2;Waveguide, Impact, Stiffness 1, note 60;level, dBFS;-18.92;-;info
+C2;Waveguide, Impact, Stiffness 1, note 60;fundamental re total, dB;-12.71;-;info
+C2;Waveguide, Impact, Stiffness 1, note 60;share of the energy within 12 cents of the multiples of the ANALYSIS F0 (110 Hz);0.7622;-;info
+C2;Waveguide, Impact, Stiffness 1, note 60;pitch error, cents;398.3;>5 susp, >10 bad;bad
+C2;Waveguide, Impact, Stiffness 1, note 60;energy off the harmonic grid, dB re total;-0.3656;-;info
+C2;Waveguide, Impact, Stiffness 1, note 60;strongest off-grid line, Hz;109.9;-;info
+C2;Waveguide, Impact, Stiffness 1, note 66;level, dBFS;-18.92;-;info
+C2;Waveguide, Impact, Stiffness 1, note 66;fundamental re total, dB;-12.71;-;info
+C2;Waveguide, Impact, Stiffness 1, note 66;share of the energy within 12 cents of the multiples of the ANALYSIS F0 (110 Hz);0.7622;-;info
+C2;Waveguide, Impact, Stiffness 1, note 66;pitch error, cents;-201.7;>5 susp, >10 bad;bad
+C2;Waveguide, Impact, Stiffness 1, note 66;energy off the harmonic grid, dB re total;-0.3656;-;info
+C2;Waveguide, Impact, Stiffness 1, note 66;strongest off-grid line, Hz;109.9;-;info
+C2;Waveguide, Impact, Stiffness 1, note 72;level, dBFS;-15.63;-;info
+C2;Waveguide, Impact, Stiffness 1, note 72;fundamental re total, dB;-12.19;-;info
+C2;Waveguide, Impact, Stiffness 1, note 72;share of the energy within 12 cents of the multiples of the ANALYSIS F0 (110 Hz);0.6993;-;info
+C2;Waveguide, Impact, Stiffness 1, note 72;pitch error, cents;84.94;>5 susp, >10 bad;bad
+C2;Waveguide, Impact, Stiffness 1, note 72;energy off the harmonic grid, dB re total;-0.4029;-;info
+C2;Waveguide, Impact, Stiffness 1, note 72;strongest off-grid line, Hz;111.3;-;info
+C2;Waveguide, Impact, Stiffness 1, note 78;level, dBFS;-15.63;-;info
+C2;Waveguide, Impact, Stiffness 1, note 78;fundamental re total, dB;-12.19;-;info
+C2;Waveguide, Impact, Stiffness 1, note 78;share of the energy within 12 cents of the multiples of the ANALYSIS F0 (110 Hz);0.6993;-;info
+C2;Waveguide, Impact, Stiffness 1, note 78;pitch error, cents;-515.1;>5 susp, >10 bad;bad
+C2;Waveguide, Impact, Stiffness 1, note 78;energy off the harmonic grid, dB re total;-0.4029;-;info
+C2;Waveguide, Impact, Stiffness 1, note 78;strongest off-grid line, Hz;111.3;-;info
+C2;Waveguide, Impact, Stiffness 1, note 84;level, dBFS;-15.63;-;info
+C2;Waveguide, Impact, Stiffness 1, note 84;fundamental re total, dB;-10.08;-;info
+C2;Waveguide, Impact, Stiffness 1, note 84;share of the energy within 12 cents of the multiples of the ANALYSIS F0 (110 Hz);0.6993;-;info
+C2;Waveguide, Impact, Stiffness 1, note 84;pitch error, cents;558.6;>5 susp, >10 bad;bad
+C2;Waveguide, Impact, Stiffness 1, note 84;energy off the harmonic grid, dB re total;-0.4559;-;info
+C2;Waveguide, Impact, Stiffness 1, note 84;strongest off-grid line, Hz;111.3;-;info
+C2;Waveguide, Impact, Stiffness 1, note 90;level, dBFS;-15.63;-;info
+C2;Waveguide, Impact, Stiffness 1, note 90;fundamental re total, dB;-10.08;-;info
+C2;Waveguide, Impact, Stiffness 1, note 90;share of the energy within 12 cents of the multiples of the ANALYSIS F0 (110 Hz);0.6993;-;info
+C2;Waveguide, Impact, Stiffness 1, note 90;pitch error, cents;-41.39;>5 susp, >10 bad;bad
+C2;Waveguide, Impact, Stiffness 1, note 90;energy off the harmonic grid, dB re total;-0.4559;-;info
+C2;Waveguide, Impact, Stiffness 1, note 90;strongest off-grid line, Hz;111.3;-;info
+C2;Waveguide, Impact, Stiffness 1, note 96;level, dBFS;-15.63;-;info
+C2;Waveguide, Impact, Stiffness 1, note 96;fundamental re total, dB;-7.472;-;info
+C2;Waveguide, Impact, Stiffness 1, note 96;share of the energy within 12 cents of the multiples of the ANALYSIS F0 (110 Hz);0.6993;-;info
+C2;Waveguide, Impact, Stiffness 1, note 96;pitch error, cents;123.2;>5 susp, >10 bad;bad
+C2;Waveguide, Impact, Stiffness 1, note 96;energy off the harmonic grid, dB re total;-0.8583;-;info
+C2;Waveguide, Impact, Stiffness 1, note 96;strongest off-grid line, Hz;111.3;-;info
+C2;Waveguide, Impact, Stiffness 1, note 102;level, dBFS;-15.63;-;info
+C2;Waveguide, Impact, Stiffness 1, note 102;fundamental re total, dB;-7.472;-;info
+C2;Waveguide, Impact, Stiffness 1, note 102;share of the energy within 12 cents of the multiples of the ANALYSIS F0 (110 Hz);0.6993;-;info
+C2;Waveguide, Impact, Stiffness 1, note 102;pitch error, cents;-476.8;>5 susp, >10 bad;bad
+C2;Waveguide, Impact, Stiffness 1, note 102;energy off the harmonic grid, dB re total;-0.8583;-;info
+C2;Waveguide, Impact, Stiffness 1, note 102;strongest off-grid line, Hz;111.3;-;info
+C2;Waveguide, Impact, Stiffness 1, note 108;level, dBFS;-15.63;-;info
+C2;Waveguide, Impact, Stiffness 1, note 108;fundamental re total, dB;-19.09;-;info
+C2;Waveguide, Impact, Stiffness 1, note 108;share of the energy within 12 cents of the multiples of the ANALYSIS F0 (110 Hz);0.6993;-;info
+C2;Waveguide, Impact, Stiffness 1, note 108;pitch error, cents;-476.6;>5 susp, >10 bad;bad
+C2;Waveguide, Impact, Stiffness 1, note 108;energy off the harmonic grid, dB re total;-0.05417;-;info
+C2;Waveguide, Impact, Stiffness 1, note 108;strongest off-grid line, Hz;111.3;-;info
+C2;Waveguide, Residual, note 24;level, dBFS;-24.93;-;info
+C2;Waveguide, Residual, note 24;fundamental re total, dB;-52.75;-;info
+C2;Waveguide, Residual, note 24;share of the energy within 12 cents of the multiples of the ANALYSIS F0 (110 Hz);0.9863;-;info
+C2;Waveguide, Residual, note 24;pitch error, cents;-522.6;>15 susp, >30 bad;bad
+C2;Waveguide, Residual, note 24;energy off the harmonic grid, dB re total;-12.32;-;info
+C2;Waveguide, Residual, note 24;strongest off-grid line, Hz;109.9;-;info
+C2;Waveguide, Residual, note 30;level, dBFS;-24.93;-;info
+C2;Waveguide, Residual, note 30;fundamental re total, dB;-52.52;-;info
+C2;Waveguide, Residual, note 30;share of the energy within 12 cents of the multiples of the ANALYSIS F0 (110 Hz);0.9863;-;info
+C2;Waveguide, Residual, note 30;pitch error, cents;-499.7;>15 susp, >30 bad;bad
+C2;Waveguide, Residual, note 30;energy off the harmonic grid, dB re total;-4.538;-;info
+C2;Waveguide, Residual, note 30;strongest off-grid line, Hz;219.7;-;info
+C2;Waveguide, Residual, note 36;level, dBFS;-24.93;-;info
+C2;Waveguide, Residual, note 36;fundamental re total, dB;-56.65;-;info
+C2;Waveguide, Residual, note 36;share of the energy within 12 cents of the multiples of the ANALYSIS F0 (110 Hz);0.9863;-;info
+C2;Waveguide, Residual, note 36;pitch error, cents;207.7;>15 susp, >30 bad;bad
+C2;Waveguide, Residual, note 36;energy off the harmonic grid, dB re total;-2.292;-;info
+C2;Waveguide, Residual, note 36;strongest off-grid line, Hz;1210;-;info
+C2;Waveguide, Residual, note 42;level, dBFS;-24.93;-;info
+C2;Waveguide, Residual, note 42;fundamental re total, dB;-13.34;-;info
+C2;Waveguide, Residual, note 42;share of the energy within 12 cents of the multiples of the ANALYSIS F0 (110 Hz);0.9863;-;info
+C2;Waveguide, Residual, note 42;pitch error, cents;309;>15 susp, >30 bad;bad
+C2;Waveguide, Residual, note 42;energy off the harmonic grid, dB re total;-9.542;-;info
+C2;Waveguide, Residual, note 42;strongest off-grid line, Hz;2089;-;info
+C2;Waveguide, Residual, note 48;level, dBFS;-24.93;-;info
+C2;Waveguide, Residual, note 48;fundamental re total, dB;-13.34;-;info
+C2;Waveguide, Residual, note 48;share of the energy within 12 cents of the multiples of the ANALYSIS F0 (110 Hz);0.9863;-;info
+C2;Waveguide, Residual, note 48;pitch error, cents;-291;>15 susp, >30 bad;bad
+C2;Waveguide, Residual, note 48;energy off the harmonic grid, dB re total;-9.542;-;info
+C2;Waveguide, Residual, note 48;strongest off-grid line, Hz;2089;-;info
+C2;Waveguide, Residual, note 54;level, dBFS;-24.93;-;info
+C2;Waveguide, Residual, note 54;fundamental re total, dB;-7.797;-;info
+C2;Waveguide, Residual, note 54;share of the energy within 12 cents of the multiples of the ANALYSIS F0 (110 Hz);0.9863;-;info
+C2;Waveguide, Residual, note 54;pitch error, cents;301.6;>15 susp, >30 bad;bad
+C2;Waveguide, Residual, note 54;energy off the harmonic grid, dB re total;-2.457;-;info
+C2;Waveguide, Residual, note 54;strongest off-grid line, Hz;1210;-;info
+C2;Waveguide, Residual, note 60;level, dBFS;-24.93;-;info
+C2;Waveguide, Residual, note 60;fundamental re total, dB;-7.797;-;info
+C2;Waveguide, Residual, note 60;share of the energy within 12 cents of the multiples of the ANALYSIS F0 (110 Hz);0.9863;-;info
+C2;Waveguide, Residual, note 60;pitch error, cents;-298.4;>15 susp, >30 bad;bad
+C2;Waveguide, Residual, note 60;energy off the harmonic grid, dB re total;-2.457;-;info
+C2;Waveguide, Residual, note 60;strongest off-grid line, Hz;1210;-;info
+C2;Waveguide, Residual, note 66;level, dBFS;-24.93;-;info
+C2;Waveguide, Residual, note 66;fundamental re total, dB;-7.797;-;info
+C2;Waveguide, Residual, note 66;share of the energy within 12 cents of the multiples of the ANALYSIS F0 (110 Hz);0.9863;-;info
+C2;Waveguide, Residual, note 66;pitch error, cents;-896.4;>15 susp, >30 bad;bad
+C2;Waveguide, Residual, note 66;energy off the harmonic grid, dB re total;-2.457;-;info
+C2;Waveguide, Residual, note 66;strongest off-grid line, Hz;1210;-;info
+C2;Waveguide, Residual, note 72;level, dBFS;-24.93;-;info
+C2;Waveguide, Residual, note 72;fundamental re total, dB;-8.131;-;info
+C2;Waveguide, Residual, note 72;share of the energy within 12 cents of the multiples of the ANALYSIS F0 (110 Hz);0.9863;-;info
+C2;Waveguide, Residual, note 72;pitch error, cents;86.04;>15 susp, >30 bad;bad
+C2;Waveguide, Residual, note 72;energy off the harmonic grid, dB re total;-1.134;-;info
+C2;Waveguide, Residual, note 72;strongest off-grid line, Hz;1210;-;info
+C2;Waveguide, Residual, note 78;level, dBFS;-24.93;-;info
+C2;Waveguide, Residual, note 78;fundamental re total, dB;-8.131;-;info
+C2;Waveguide, Residual, note 78;share of the energy within 12 cents of the multiples of the ANALYSIS F0 (110 Hz);0.9863;-;info
+C2;Waveguide, Residual, note 78;pitch error, cents;-514;>15 susp, >30 bad;bad
+C2;Waveguide, Residual, note 78;energy off the harmonic grid, dB re total;-1.134;-;info
+C2;Waveguide, Residual, note 78;strongest off-grid line, Hz;1210;-;info
+C2;Waveguide, Residual, note 84;level, dBFS;-24.93;-;info
+C2;Waveguide, Residual, note 84;fundamental re total, dB;-7.705;-;info
+C2;Waveguide, Residual, note 84;share of the energy within 12 cents of the multiples of the ANALYSIS F0 (110 Hz);0.9863;-;info
+C2;Waveguide, Residual, note 84;pitch error, cents;251;>15 susp, >30 bad;bad
+C2;Waveguide, Residual, note 84;energy off the harmonic grid, dB re total;-0.8696;-;info
+C2;Waveguide, Residual, note 84;strongest off-grid line, Hz;219.7;-;info
+C2;Waveguide, Residual, note 90;level, dBFS;-24.93;-;info
+C2;Waveguide, Residual, note 90;fundamental re total, dB;-7.705;-;info
+C2;Waveguide, Residual, note 90;share of the energy within 12 cents of the multiples of the ANALYSIS F0 (110 Hz);0.9863;-;info
+C2;Waveguide, Residual, note 90;pitch error, cents;-349;>15 susp, >30 bad;bad
+C2;Waveguide, Residual, note 90;energy off the harmonic grid, dB re total;-0.8696;-;info
+C2;Waveguide, Residual, note 90;strongest off-grid line, Hz;219.7;-;info
+C2;Waveguide, Residual, note 96;level, dBFS;-24.93;-;info
+C2;Waveguide, Residual, note 96;fundamental re total, dB;-12.01;-;info
+C2;Waveguide, Residual, note 96;share of the energy within 12 cents of the multiples of the ANALYSIS F0 (110 Hz);0.9863;-;info
+C2;Waveguide, Residual, note 96;pitch error, cents;-2.956;>15 susp, >30 bad;ok
+C2;Waveguide, Residual, note 96;energy off the harmonic grid, dB re total;-0.2916;-;info
+C2;Waveguide, Residual, note 96;strongest off-grid line, Hz;1210;-;info
+C2;Waveguide, Residual, note 102;level, dBFS;-24.93;-;info
+C2;Waveguide, Residual, note 102;fundamental re total, dB;-12.01;-;info
+C2;Waveguide, Residual, note 102;share of the energy within 12 cents of the multiples of the ANALYSIS F0 (110 Hz);0.9863;-;info
+C2;Waveguide, Residual, note 102;pitch error, cents;-603;>15 susp, >30 bad;bad
+C2;Waveguide, Residual, note 102;energy off the harmonic grid, dB re total;-0.2916;-;info
+C2;Waveguide, Residual, note 102;strongest off-grid line, Hz;1210;-;info
+C2;Waveguide, Residual, note 108;level, dBFS;-24.93;-;info
+C2;Waveguide, Residual, note 108;fundamental re total, dB;-21.67;-;info
+C2;Waveguide, Residual, note 108;share of the energy within 12 cents of the multiples of the ANALYSIS F0 (110 Hz);0.9863;-;info
+C2;Waveguide, Residual, note 108;pitch error, cents;-727.6;>15 susp, >30 bad;bad
+C2;Waveguide, Residual, note 108;energy off the harmonic grid, dB re total;-0.0357;-;info
+C2;Waveguide, Residual, note 108;strongest off-grid line, Hz;1210;-;info
+C2;Modal, Residual, note 24;level, dBFS;-16.24;-;info
+C2;Modal, Residual, note 24;fundamental re total, dB;-6.023;-;info
+C2;Modal, Residual, note 24;pitch error, cents;86;>15 susp, >30 bad;bad
+C2;Modal, Residual, note 24;energy off the harmonic grid, dB re total;-12.59;-;info
+C2;Modal, Residual, note 24;strongest off-grid line, Hz;294.4;-;info
+C2;Modal, Residual, note 30;level, dBFS;-14.96;-;info
+C2;Modal, Residual, note 30;fundamental re total, dB;-11.31;-;info
+C2;Modal, Residual, note 30;pitch error, cents;1.836;>15 susp, >30 bad;ok
+C2;Modal, Residual, note 30;energy off the harmonic grid, dB re total;-18.77;-;info
+C2;Modal, Residual, note 30;strongest off-grid line, Hz;35.16;-;info
+C2;Modal, Residual, note 36;level, dBFS;-13.07;-;info
+C2;Modal, Residual, note 36;fundamental re total, dB;-3.116;-;info
+C2;Modal, Residual, note 36;pitch error, cents;-3.398;>15 susp, >30 bad;ok
+C2;Modal, Residual, note 36;energy off the harmonic grid, dB re total;-21.79;-;info
+C2;Modal, Residual, note 36;strongest off-grid line, Hz;54.2;-;info
+C2;Modal, Residual, note 42;level, dBFS;-11.86;-;info
+C2;Modal, Residual, note 42;fundamental re total, dB;-2.087;-;info
+C2;Modal, Residual, note 42;pitch error, cents;6.528;>15 susp, >30 bad;ok
+C2;Modal, Residual, note 42;energy off the harmonic grid, dB re total;-23.17;-;info
+C2;Modal, Residual, note 42;strongest off-grid line, Hz;105.5;-;info
+C2;Modal, Residual, note 48;level, dBFS;-11.39;-;info
+C2;Modal, Residual, note 48;fundamental re total, dB;-0.1826;-;info
+C2;Modal, Residual, note 48;pitch error, cents;-3.504;>15 susp, >30 bad;ok
+C2;Modal, Residual, note 48;energy off the harmonic grid, dB re total;-22.69;-;info
+C2;Modal, Residual, note 48;strongest off-grid line, Hz;150.9;-;info
+C2;Modal, Residual, note 54;level, dBFS;-12.05;-;info
+C2;Modal, Residual, note 54;fundamental re total, dB;-0.5118;-;info
+C2;Modal, Residual, note 54;pitch error, cents;2.521;>15 susp, >30 bad;ok
+C2;Modal, Residual, note 54;energy off the harmonic grid, dB re total;-21.28;-;info
+C2;Modal, Residual, note 54;strongest off-grid line, Hz;172.9;-;info
+C2;Modal, Residual, note 60;level, dBFS;-19.72;-;info
+C2;Modal, Residual, note 60;fundamental re total, dB;-1.118;-;info
+C2;Modal, Residual, note 60;pitch error, cents;-1.773;>15 susp, >30 bad;ok
+C2;Modal, Residual, note 60;energy off the harmonic grid, dB re total;-12.55;-;info
+C2;Modal, Residual, note 60;strongest off-grid line, Hz;249;-;info
+C2;Modal, Residual, note 66;level, dBFS;-15.48;-;info
+C2;Modal, Residual, note 66;fundamental re total, dB;-0.2453;-;info
+C2;Modal, Residual, note 66;pitch error, cents;2.081;>15 susp, >30 bad;ok
+C2;Modal, Residual, note 66;energy off the harmonic grid, dB re total;-17.79;-;info
+C2;Modal, Residual, note 66;strongest off-grid line, Hz;356;-;info
+C2;Modal, Residual, note 72;level, dBFS;-22.11;-;info
+C2;Modal, Residual, note 72;fundamental re total, dB;-0.8342;-;info
+C2;Modal, Residual, note 72;pitch error, cents;4.499;>15 susp, >30 bad;ok
+C2;Modal, Residual, note 72;energy off the harmonic grid, dB re total;-10.72;-;info
+C2;Modal, Residual, note 72;strongest off-grid line, Hz;512.7;-;info
+C2;Modal, Residual, note 78;level, dBFS;-25.34;-;info
+C2;Modal, Residual, note 78;fundamental re total, dB;-3.705;-;info
+C2;Modal, Residual, note 78;pitch error, cents;15.22;>15 susp, >30 bad;suspicious
+C2;Modal, Residual, note 78;energy off the harmonic grid, dB re total;-5.983;-;info
+C2;Modal, Residual, note 78;strongest off-grid line, Hz;735.4;-;info
+C2;Modal, Residual, note 84;level, dBFS;-28.84;-;info
+C2;Modal, Residual, note 84;fundamental re total, dB;-3.648;-;info
+C2;Modal, Residual, note 84;pitch error, cents;0.129;>15 susp, >30 bad;ok
+C2;Modal, Residual, note 84;energy off the harmonic grid, dB re total;-3.765;-;info
+C2;Modal, Residual, note 84;strongest off-grid line, Hz;1059;-;info
+C2;Modal, Residual, note 90;level, dBFS;-29.59;-;info
+C2;Modal, Residual, note 90;fundamental re total, dB;-3.619;-;info
+C2;Modal, Residual, note 90;pitch error, cents;-1.525;>15 susp, >30 bad;ok
+C2;Modal, Residual, note 90;energy off the harmonic grid, dB re total;-3.797;-;info
+C2;Modal, Residual, note 90;strongest off-grid line, Hz;1466;-;info
+C2;Modal, Residual, note 96;level, dBFS;-33.08;-;info
+C2;Modal, Residual, note 96;fundamental re total, dB;-7.962;-;info
+C2;Modal, Residual, note 96;pitch error, cents;-5.093;>15 susp, >30 bad;ok
+C2;Modal, Residual, note 96;energy off the harmonic grid, dB re total;-1.525;-;info
+C2;Modal, Residual, note 96;strongest off-grid line, Hz;2105;-;info
+C2;Modal, Residual, note 102;level, dBFS;-34.8;-;info
+C2;Modal, Residual, note 102;fundamental re total, dB;-7.384;-;info
+C2;Modal, Residual, note 102;pitch error, cents;-6.658;>15 susp, >30 bad;ok
+C2;Modal, Residual, note 102;energy off the harmonic grid, dB re total;-1.479;-;info
+C2;Modal, Residual, note 102;strongest off-grid line, Hz;2984;-;info
+C2;Modal, Residual, note 108;level, dBFS;-38.03;-;info
+C2;Modal, Residual, note 108;fundamental re total, dB;-12.05;-;info
+C2;Modal, Residual, note 108;pitch error, cents;-2.586;>15 susp, >30 bad;ok
+C2;Modal, Residual, note 108;energy off the harmonic grid, dB re total;-0.674;-;info
+C2;Modal, Residual, note 108;strongest off-grid line, Hz;4125;-;info
+C2;Waveguide, Bow, note 24;level, dBFS;-8.923;-;info
+C2;Waveguide, Bow, note 24;fundamental re total, dB;-60.09;-;info
+C2;Waveguide, Bow, note 24;share of the energy within 12 cents of the multiples of the ANALYSIS F0 (110 Hz);0.9956;-;info
+C2;Waveguide, Bow, note 24;pitch error, cents;-882.7;>5 susp, >10 bad;bad
+C2;Waveguide, Bow, note 24;energy off the harmonic grid, dB re total;-191.1;>-30 susp, >-15 bad;ok
+C2;Waveguide, Bow, note 24;strongest off-grid line, Hz;0;-;info
+C2;Waveguide, Bow, note 30;level, dBFS;-8.923;-;info
+C2;Waveguide, Bow, note 30;fundamental re total, dB;-65.51;-;info
+C2;Waveguide, Bow, note 30;share of the energy within 12 cents of the multiples of the ANALYSIS F0 (110 Hz);0.9956;-;info
+C2;Waveguide, Bow, note 30;pitch error, cents;-600.1;>5 susp, >10 bad;bad
+C2;Waveguide, Bow, note 30;energy off the harmonic grid, dB re total;-5.201;>-30 susp, >-15 bad;bad
+C2;Waveguide, Bow, note 30;strongest off-grid line, Hz;439.5;-;info
+C2;Waveguide, Bow, note 36;level, dBFS;-8.923;-;info
+C2;Waveguide, Bow, note 36;fundamental re total, dB;-58.23;-;info
+C2;Waveguide, Bow, note 36;share of the energy within 12 cents of the multiples of the ANALYSIS F0 (110 Hz);0.9956;-;info
+C2;Waveguide, Bow, note 36;pitch error, cents;609.7;>5 susp, >10 bad;bad
+C2;Waveguide, Bow, note 36;energy off the harmonic grid, dB re total;-1.674;>-30 susp, >-15 bad;bad
+C2;Waveguide, Bow, note 36;strongest off-grid line, Hz;219.7;-;info
+C2;Waveguide, Bow, note 42;level, dBFS;-8.923;-;info
+C2;Waveguide, Bow, note 42;fundamental re total, dB;-19.35;-;info
+C2;Waveguide, Bow, note 42;share of the energy within 12 cents of the multiples of the ANALYSIS F0 (110 Hz);0.9956;-;info
+C2;Waveguide, Bow, note 42;pitch error, cents;302;>5 susp, >10 bad;bad
+C2;Waveguide, Bow, note 42;energy off the harmonic grid, dB re total;-38.17;>-30 susp, >-15 bad;ok
+C2;Waveguide, Bow, note 42;strongest off-grid line, Hz;2.4e+04;-;info
+C2;Waveguide, Bow, note 48;level, dBFS;-8.923;-;info
+C2;Waveguide, Bow, note 48;fundamental re total, dB;-19.35;-;info
+C2;Waveguide, Bow, note 48;share of the energy within 12 cents of the multiples of the ANALYSIS F0 (110 Hz);0.9956;-;info
+C2;Waveguide, Bow, note 48;pitch error, cents;-298;>5 susp, >10 bad;bad
+C2;Waveguide, Bow, note 48;energy off the harmonic grid, dB re total;-38.17;>-30 susp, >-15 bad;ok
+C2;Waveguide, Bow, note 48;strongest off-grid line, Hz;2.4e+04;-;info
+C2;Waveguide, Bow, note 54;level, dBFS;-8.923;-;info
+C2;Waveguide, Bow, note 54;fundamental re total, dB;-9.516;-;info
+C2;Waveguide, Bow, note 54;share of the energy within 12 cents of the multiples of the ANALYSIS F0 (110 Hz);0.9956;-;info
+C2;Waveguide, Bow, note 54;pitch error, cents;300;>5 susp, >10 bad;bad
+C2;Waveguide, Bow, note 54;energy off the harmonic grid, dB re total;-3.866;>-30 susp, >-15 bad;bad
+C2;Waveguide, Bow, note 54;strongest off-grid line, Hz;1210;-;info
+C2;Waveguide, Bow, note 60;level, dBFS;-8.923;-;info
+C2;Waveguide, Bow, note 60;fundamental re total, dB;-9.516;-;info
+C2;Waveguide, Bow, note 60;share of the energy within 12 cents of the multiples of the ANALYSIS F0 (110 Hz);0.9956;-;info
+C2;Waveguide, Bow, note 60;pitch error, cents;-300;>5 susp, >10 bad;bad
+C2;Waveguide, Bow, note 60;energy off the harmonic grid, dB re total;-3.866;>-30 susp, >-15 bad;bad
+C2;Waveguide, Bow, note 60;strongest off-grid line, Hz;1210;-;info
+C2;Waveguide, Bow, note 66;level, dBFS;-8.923;-;info
+C2;Waveguide, Bow, note 66;fundamental re total, dB;-10.35;-;info
+C2;Waveguide, Bow, note 66;share of the energy within 12 cents of the multiples of the ANALYSIS F0 (110 Hz);0.9956;-;info
+C2;Waveguide, Bow, note 66;pitch error, cents;299;>5 susp, >10 bad;bad
+C2;Waveguide, Bow, note 66;energy off the harmonic grid, dB re total;-1.369;>-30 susp, >-15 bad;bad
+C2;Waveguide, Bow, note 66;strongest off-grid line, Hz;1210;-;info
+C2;Waveguide, Bow, note 72;level, dBFS;-8.923;-;info
+C2;Waveguide, Bow, note 72;fundamental re total, dB;-10.35;-;info
+C2;Waveguide, Bow, note 72;share of the energy within 12 cents of the multiples of the ANALYSIS F0 (110 Hz);0.9956;-;info
+C2;Waveguide, Bow, note 72;pitch error, cents;-301;>5 susp, >10 bad;bad
+C2;Waveguide, Bow, note 72;energy off the harmonic grid, dB re total;-1.369;>-30 susp, >-15 bad;bad
+C2;Waveguide, Bow, note 72;strongest off-grid line, Hz;1210;-;info
+C2;Waveguide, Bow, note 78;level, dBFS;-8.923;-;info
+C2;Waveguide, Bow, note 78;fundamental re total, dB;-13.15;-;info
+C2;Waveguide, Bow, note 78;share of the energy within 12 cents of the multiples of the ANALYSIS F0 (110 Hz);0.9956;-;info
+C2;Waveguide, Bow, note 78;pitch error, cents;-198.7;>5 susp, >10 bad;bad
+C2;Waveguide, Bow, note 78;energy off the harmonic grid, dB re total;-0.8795;>-30 susp, >-15 bad;bad
+C2;Waveguide, Bow, note 78;strongest off-grid line, Hz;1210;-;info
+C2;Waveguide, Bow, note 84;level, dBFS;-8.923;-;info
+C2;Waveguide, Bow, note 84;fundamental re total, dB;-8.536;-;info
+C2;Waveguide, Bow, note 84;share of the energy within 12 cents of the multiples of the ANALYSIS F0 (110 Hz);0.9956;-;info
+C2;Waveguide, Bow, note 84;pitch error, cents;250.4;>5 susp, >10 bad;bad
+C2;Waveguide, Bow, note 84;energy off the harmonic grid, dB re total;-0.9478;>-30 susp, >-15 bad;bad
+C2;Waveguide, Bow, note 84;strongest off-grid line, Hz;219.7;-;info
+C2;Waveguide, Bow, note 90;level, dBFS;-8.923;-;info
+C2;Waveguide, Bow, note 90;fundamental re total, dB;-8.536;-;info
+C2;Waveguide, Bow, note 90;share of the energy within 12 cents of the multiples of the ANALYSIS F0 (110 Hz);0.9956;-;info
+C2;Waveguide, Bow, note 90;pitch error, cents;-349.6;>5 susp, >10 bad;bad
+C2;Waveguide, Bow, note 90;energy off the harmonic grid, dB re total;-0.9478;>-30 susp, >-15 bad;bad
+C2;Waveguide, Bow, note 90;strongest off-grid line, Hz;219.7;-;info
+C2;Waveguide, Bow, note 96;level, dBFS;-8.923;-;info
+C2;Waveguide, Bow, note 96;fundamental re total, dB;-10.65;-;info
+C2;Waveguide, Bow, note 96;share of the energy within 12 cents of the multiples of the ANALYSIS F0 (110 Hz);0.9956;-;info
+C2;Waveguide, Bow, note 96;pitch error, cents;-798.8;>5 susp, >10 bad;bad
+C2;Waveguide, Bow, note 96;energy off the harmonic grid, dB re total;-0.4467;>-30 susp, >-15 bad;bad
+C2;Waveguide, Bow, note 96;strongest off-grid line, Hz;1210;-;info
+C2;Waveguide, Bow, note 102;level, dBFS;-8.923;-;info
+C2;Waveguide, Bow, note 102;fundamental re total, dB;-12.6;-;info
+C2;Waveguide, Bow, note 102;share of the energy within 12 cents of the multiples of the ANALYSIS F0 (110 Hz);0.9956;-;info
+C2;Waveguide, Bow, note 102;pitch error, cents;-603.4;>5 susp, >10 bad;bad
+C2;Waveguide, Bow, note 102;energy off the harmonic grid, dB re total;-0.257;>-30 susp, >-15 bad;bad
+C2;Waveguide, Bow, note 102;strongest off-grid line, Hz;1210;-;info
+C2;Waveguide, Bow, note 108;level, dBFS;-8.923;-;info
+C2;Waveguide, Bow, note 108;fundamental re total, dB;-16.65;-;info
+C2;Waveguide, Bow, note 108;share of the energy within 12 cents of the multiples of the ANALYSIS F0 (110 Hz);0.9956;-;info
+C2;Waveguide, Bow, note 108;pitch error, cents;-872.7;>5 susp, >10 bad;bad
+C2;Waveguide, Bow, note 108;energy off the harmonic grid, dB re total;-0.09947;>-30 susp, >-15 bad;bad
+C2;Waveguide, Bow, note 108;strongest off-grid line, Hz;1210;-;info
+C2;Modal, Bow, note 24;level, dBFS;-2.309;-;info
+C2;Modal, Bow, note 24;fundamental re total, dB;-17.79;-;info
+C2;Modal, Bow, note 24;pitch error, cents;-19.92;>5 susp, >10 bad;bad
+C2;Modal, Bow, note 24;energy off the harmonic grid, dB re total;-15.32;>-30 susp, >-15 bad;suspicious
+C2;Modal, Bow, note 24;strongest off-grid line, Hz;1112;-;info
+C2;Modal, Bow, note 30;level, dBFS;-2.72;-;info
+C2;Modal, Bow, note 30;fundamental re total, dB;-21.89;-;info
+C2;Modal, Bow, note 30;pitch error, cents;-5.129;>5 susp, >10 bad;suspicious
+C2;Modal, Bow, note 30;energy off the harmonic grid, dB re total;-37.54;>-30 susp, >-15 bad;ok
+C2;Modal, Bow, note 30;strongest off-grid line, Hz;2547;-;info
+C2;Modal, Bow, note 36;level, dBFS;-3.319;-;info
+C2;Modal, Bow, note 36;fundamental re total, dB;-20.41;-;info
+C2;Modal, Bow, note 36;pitch error, cents;-9.186;>5 susp, >10 bad;suspicious
+C2;Modal, Bow, note 36;energy off the harmonic grid, dB re total;-21.48;>-30 susp, >-15 bad;suspicious
+C2;Modal, Bow, note 36;strongest off-grid line, Hz;1704;-;info
+C2;Modal, Bow, note 42;level, dBFS;-4.578;-;info
+C2;Modal, Bow, note 42;fundamental re total, dB;-11.25;-;info
+C2;Modal, Bow, note 42;pitch error, cents;2;>5 susp, >10 bad;ok
+C2;Modal, Bow, note 42;energy off the harmonic grid, dB re total;-55.87;>-30 susp, >-15 bad;ok
+C2;Modal, Bow, note 42;strongest off-grid line, Hz;2767;-;info
+C2;Modal, Bow, note 48;level, dBFS;-5.594;-;info
+C2;Modal, Bow, note 48;fundamental re total, dB;-10.84;-;info
+C2;Modal, Bow, note 48;pitch error, cents;0.2021;>5 susp, >10 bad;ok
+C2;Modal, Bow, note 48;energy off the harmonic grid, dB re total;-66.76;>-30 susp, >-15 bad;ok
+C2;Modal, Bow, note 48;strongest off-grid line, Hz;1559;-;info
+C2;Modal, Bow, note 54;level, dBFS;-6.217;-;info
+C2;Modal, Bow, note 54;fundamental re total, dB;-8.976;-;info
+C2;Modal, Bow, note 54;pitch error, cents;-0.798;>5 susp, >10 bad;ok
+C2;Modal, Bow, note 54;energy off the harmonic grid, dB re total;-70.83;>-30 susp, >-15 bad;ok
+C2;Modal, Bow, note 54;strongest off-grid line, Hz;2023;-;info
+C2;Modal, Bow, note 60;level, dBFS;-5.767;-;info
+C2;Modal, Bow, note 60;fundamental re total, dB;-8.484;-;info
+C2;Modal, Bow, note 60;pitch error, cents;-0.5501;>5 susp, >10 bad;ok
+C2;Modal, Bow, note 60;energy off the harmonic grid, dB re total;-67.41;>-30 susp, >-15 bad;ok
+C2;Modal, Bow, note 60;strongest off-grid line, Hz;1058;-;info
+C2;Modal, Bow, note 66;level, dBFS;-7.493;-;info
+C2;Modal, Bow, note 66;fundamental re total, dB;-0.8201;-;info
+C2;Modal, Bow, note 66;pitch error, cents;-0.5313;>5 susp, >10 bad;ok
+C2;Modal, Bow, note 66;energy off the harmonic grid, dB re total;-54.96;>-30 susp, >-15 bad;ok
+C2;Modal, Bow, note 66;strongest off-grid line, Hz;1838;-;info
+C2;Modal, Bow, note 72;level, dBFS;-25.52;-;info
+C2;Modal, Bow, note 72;fundamental re total, dB;-0.07685;-;info
+C2;Modal, Bow, note 72;pitch error, cents;-0.205;>5 susp, >10 bad;ok
+C2;Modal, Bow, note 72;energy off the harmonic grid, dB re total;-62.27;>-30 susp, >-15 bad;ok
+C2;Modal, Bow, note 72;strongest off-grid line, Hz;1581;-;info
+C2;Modal, Bow, note 78;level, dBFS;-62.76;-;info
+C2;Modal, Bow, note 78;fundamental re total, dB;-0.000762;-;info
+C2;Modal, Bow, note 78;pitch error, cents;-0.3846;>5 susp, >10 bad;ok
+C2;Modal, Bow, note 78;energy off the harmonic grid, dB re total;-40.43;>-30 susp, >-15 bad;ok
+C2;Modal, Bow, note 78;strongest off-grid line, Hz;2197;-;info
+C2;Modal, Bow, note 84;level, dBFS;-101.6;-;info
+C2;Modal, Bow, note 84;level, dBFS (silent?);-101.6;< -70 susp;suspicious
+C2;Modal, Bow, note 90;level, dBFS;-105.4;-;info
+C2;Modal, Bow, note 90;level, dBFS (silent?);-105.4;< -70 susp;suspicious
+C2;Modal, Bow, note 96;level, dBFS;-109.6;-;info
+C2;Modal, Bow, note 96;level, dBFS (silent?);-109.6;< -70 susp;suspicious
+C2;Modal, Bow, note 102;level, dBFS;-113;-;info
+C2;Modal, Bow, note 102;level, dBFS (silent?);-113;< -70 susp;suspicious
+C2;Modal, Bow, note 108;level, dBFS;-115.9;-;info
+C2;Modal, Bow, note 108;level, dBFS (silent?);-115.9;< -70 susp;suspicious

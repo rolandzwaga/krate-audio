@@ -1,0 +1,181 @@
+{
+  "findings": [
+    {
+      "title": "HarmonicModelBuilder smooths amplitudes by array slot while PartialTracker reorders the slots every frame, so partials inherit each other's level",
+      "severity": "critical",
+      "file": "dsp/include/krate/dsp/systems/harmonic_model_builder.h",
+      "line": "130-169",
+      "problem": "The 5-frame median buffers, the fast / slow smoothers and smoothedBandwidth_ are indexed by the position i in the partials array. That position is not a track identity: PartialTracker::updateLifecycles (partial_tracker.h:819-945) rebuilds the array every frame as matched tracks in peak order, then grace-held tracks, then births. One birth or death moves every later partial to another slot, and its smoothers then carry the previous occupant's level. A slot that was unused also keeps the state of its last occupant until reset(). The -60 dB relative gate runs on the smoothed amplitude, so it cannot remove the result.",
+      "consequence": "Loud false partials and dropped true ones in steady material, offline and live. A triad with no energy above 3 kHz gives partials at 6 to 20 kHz at -21 to -26 dBFS, heard as random whistles. In a steady tone with -60 dBFS hiss, weak harmonics jump up by 20 to 30 dB and strong ones drop out.",
+      "evidence": "Code: `medianAmps[i] = applyMedianFilter(static_cast<size_t>(i), partials[i].amplitude);` and `fastSmoothers_[idx].setTarget(medianAmps[i]);` against `auto& np = newPartials[static_cast<size_t>(newCount)]` in the tracker. Measured at 44.1 kHz through the real SampleAnalyzer: C3+E3+G3, 15 harmonics each (highest component 2940 Hz): a partial at 20204 Hz at -25.7 dBFS, and 109 of 180 frames hold a partial above 4 kHz louder than -50 dBFS; live mono 6492 Hz at -21.3 dBFS, live poly 7726 Hz at -26.7 dBFS. STFT + tracker + builder alone on the same chord: built amplitude 0.0798 at 16914 Hz while the tracker's raw amplitude of that partial printed as 0.0000000. 440 Hz tone with odd harmonics 0.2/n, even harmonics 0.002 and noise at 0.001 RMS, SampleAnalyzer: h2 true -54.0 dB, built -69.4..-25.4; h7 true -30.9 dB, more than 3 dB off in 79 of 180 frames. In the isolated chain the raw tracker amplitudes of h1..h10 stay within 5 dB.",
+      "suggested_fix": "Give each track a stable state slot and key the builder by it. (1) harmonic_types.h, struct Partial: append `int stateSlot = -1;` (0..kMaxPartials-1, unique among live tracks; -1 = none). (2) partial_tracker.h, updateLifecycles: matched and grace-held partials copy prev.stateSlot; a birth takes the lowest slot not used by any partial already in newPartials (a std::array<bool, kMaxPartials> on the stack, no allocation); there are at most kMaxPartials partials, so one is always free. enforcePartialCap copies whole Partials and needs no change. (3) harmonic_model_builder.h, build(): `const size_t s = partials[i].stateSlot >= 0 ? size_t(partials[i].stateSlot) : size_t(i);` and use s for medianBuffer_, medianWriteIndex_, medianBufferFilled_, fastSmoothers_, slowSmoothers_ and smoothedBandwidth_. When partials[i].age == 0, first clear the state of s (median empty, both smoothers reset(), bandwidth = the raw value). MultiSourceSieve::buildPolyphonicFrame copies whole Partials, so the poly path works unchanged. Hand-built partials in existing tests keep the index fallback.",
+      "failing_test": "TEST_CASE(\"SampleAnalyzer: a chord gives no partials above its highest component\", \"[innexus][analysis]\") in plugins/innexus/tests/unit/processor/sample_analyzer_tests.cpp: write a 3 s 44.1 kHz WAV of 130.8 + 164.8 + 196.0 Hz, each with 15 harmonics at 0.15/n, analyse it, and for frames 60..239 assert that every partial above 4000 Hz has amplitude < 0.0005. Today it reaches 0.052. Second case in dsp/tests/unit/systems/harmonic_model_builder_tests.cpp, \"HarmonicModelBuilder: smoothing follows the track, not the slot\": feed two steady tracks (0.2 and 0.002, age 10, stateSlot 0 and 1) for 50 frames, swap their array positions, and assert that each built amplitude stays within 0.5 dB of its own level.",
+      "sources": []
+    },
+    {
+      "title": "Below about 130 Hz the short window supplies all partials above 172 Hz but cannot separate harmonics, so most harmonics of a bass or low voice sample are missing",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/processors/partial_tracker.h",
+      "line": "247-284",
+      "problem": "processDualFrame takes long-window peaks only below a fixed crossover of 4 short bins (172 Hz at 44.1 kHz) and short-window peaks above it. Whether two harmonics separate depends on their spacing, which is F0 at every frequency. The Blackman-Harris main lobe is 8 bins = 345 Hz wide at 1024 points, so for F0 below about 130 Hz the short spectrum above 172 Hz has no peak per harmonic, only beating blobs that the sieve accepts or rejects from frame to frame.",
+      "consequence": "Samples of bass, low guitar, cello or male voice are resynthesised with the lowest one to four harmonics, and the rest missing or flickering on and off each hop.",
+      "evidence": "`const float crossoverHz = kCrossoverBins * shortBinSpacing;` then `appendPeaks(shortSpectrum, shortFftSize, sampleRate, amplitudeScale_, crossoverHz, sampleRate * 0.5f, f0Est);`. Measured with SampleAnalyzer on steady tones with 40 harmonics at 0.3/n, harmonics 1-12 over frames 60-179, share that is missing (more than 20 dB low): 41.2 Hz 63 %, 55 Hz 72 %, 82.4 Hz 80 %, 98 Hz 78 %, 110 Hz 55 %, 123.5 Hz 21 %, 146.8 Hz 0 %. With the 4096-point spectrum alone through the same tracker and builder: 0 % missing and 0 % more than 3 dB off from 41.2 to 110 Hz. At a steady 110 Hz, harmonic 4 reads -17.9, +1.2, -100, -3.5, -100 dB in successive frames.",
+      "suggested_fix": "partial_tracker.h, processDualFrame: make the crossover depend on F0. Add `static constexpr float kMinShortSpacingBins = 3.25f;` and compute `const bool shortResolves = f0Est >= kMinShortSpacingBins * shortBinSpacing; const float crossoverHz = shortResolves ? kCrossoverBins * shortBinSpacing : sampleRate * 0.5f;` so that for a voiced F0 below about 140 Hz every peak comes from the long window. The measured crossing point is between 123.5 Hz (short 21 % missing, long 3 %) and 146.8 Hz (short 0 %, long 19 %, the latter mostly the slot-smoothing defect). Apply it together with the long-window timing fix in sample_analyzer.cpp, because all partials then depend on the long frame.",
+      "failing_test": "TEST_CASE(\"SampleAnalyzer: every low harmonic of a bass tone is present\", \"[innexus][analysis]\") in plugins/innexus/tests/unit/processor/sample_analyzer_tests.cpp: for F0 = 41.2, 55, 82.4 and 110 Hz write a 2.5 s tone with 40 harmonics at 0.3/n (phase n*n*0.7) and assert over frames 60..179 that at least 95 % of harmonics 1-12 have a partial within 0.15*F0 of n*F0 whose amplitude is within 6 dB of 0.3/n. Today 20 to 45 % do.",
+      "sources": []
+    },
+    {
+      "title": "Chords never use the long window: pass 2 of the offline analysis and the live polyphonic path track only the 1024-point spectrum",
+      "severity": "high",
+      "file": "plugins/innexus/src/dsp/sample_analyzer.cpp",
+      "line": "537-600",
+      "problem": "When the first pass finds polyphonic material, pass 2 rebuilds only reShortStft and calls tracker.processFrame(reShortSpectrum, ...). LiveAnalysisPipeline::runPolyphonicAnalysis does the same with shortSpectrum_. Notes of a close chord are 30 to 70 Hz apart, and the short window needs about 130 Hz to separate two partials, so the chord notes merge into one peak. Chords are the material that needs the long window most.",
+      "consequence": "A sampled or sidechained triad loses the fundamentals of its notes and is resynthesised from beating blobs at frequencies that are not in the chord.",
+      "evidence": "`tracker.processFrame(reShortSpectrum, fixedF0, kShortWindowConfig.fftSize, sampleRate);` and, in live_analysis_pipeline.cpp:565-569, `tracker_.processFrame(shortSpectrum_, neutralF0, kShortWindowConfig.fftSize, sampleRate_);`. Measured with the raw tracker, voiced = false, share of frames in which the fundamental is found within 2 % in frequency and 6 dB in level: C4 E4 G4: 1024 points 3 / 17 / 4 %, 4096 points 100 / 100 / 100 %. A3 C#4 E4: 6 / 19 / 7 % against 100 / 100 / 100 %. C3 E3 G3: 8 / 27 / 3 % against 100 / 92 / 100 %. Full SampleAnalyzer on C3 E3 G3, frame 100: the strong low partials are 163.5 Hz and 369.4 Hz; 130.8 Hz is at 0.017 instead of 0.15 and 196 Hz is absent.",
+      "suggested_fix": "sample_analyzer.cpp, pass 2 in analyzeOnThread: add a long STFT beside reShortStft (4096 points, hop 512, centred on the short frame as in the long-window timing finding) and call a tracker entry that takes long-window peaks below a crossover of about 2 kHz and short-window peaks above it. In partial_tracker.h give processDualFrame an optional last parameter `float crossoverHz = 0.0f` (0 = the automatic crossover), and pass 2000 Hz here with fixedF0 (voiced = false already turns the sieve off). live_analysis_pipeline.cpp, runPolyphonicAnalysis: when longStftActive_ and a long frame is valid, call the same entry; in Low Latency mode keep the short spectrum. Fall back to processFrame while no long frame exists yet.",
+      "failing_test": "TEST_CASE(\"SampleAnalyzer: a triad keeps the fundamentals of its notes\", \"[innexus][analysis]\") in plugins/innexus/tests/unit/processor/sample_analyzer_tests.cpp: write 2.5 s of 261.6 + 329.6 + 392.0 Hz, six harmonics each at 0.15/n, and assert for each note that at least 90 % of frames 60..179 hold a partial within 2 % of the fundamental and within 6 dB of 0.15. The raw tracker manages 3 to 17 % today.",
+      "sources": []
+    },
+    {
+      "title": "Live High Precision mode computes the long spectrum but never gives it to the partial tracker, so bass sidechain input has no low partials",
+      "severity": "high",
+      "file": "plugins/innexus/src/dsp/live_analysis_pipeline.cpp",
+      "line": "515-523",
+      "problem": "runMonophonicAnalysis always calls tracker_.processFrame with shortSpectrum_. The long spectrum, which High Precision mode pays for in latency and CPU, is read only by the subharmonic validator. The peak scan starts at bin 2 (86 Hz at 1024 points), so a fundamental below that cannot be found at all, and the harmonics above it are not resolved. The offline path calls processDualFrame for the same case.",
+      "consequence": "A bass or low voice in the sidechain gets a correct F0 but almost none of its harmonics, in the mode meant for it. The same sound analysed from a file differs.",
+      "evidence": "`tracker_.processFrame(shortSpectrum_, f0, kShortWindowConfig.fftSize, sampleRate_);` with `for (size_t b = 2; b < numBins - 2; ++b)` in appendPeaks. Grep finds processDualFrame in non-test code only in sample_analyzer.cpp:387. Measured in High Precision mode, steady tones with 40 harmonics, harmonics 1-12 missing: 41.2 Hz 98 %, 55 Hz 96 %, 82.4 Hz 91 %, 98 Hz 84 %, 110 Hz 54 %. Detected F0 was right in each case (41.2, 55.0, 82.4, 98.0, 110.0).",
+      "suggested_fix": "live_analysis_pipeline.{h,cpp}: add `bool longSpectrumValid_` (set when longStft_ has produced a frame; cleared in prepare(), reset(), on a switch into High Precision and when the noise gate closes). In prepare() compute longAmpScale_ = 2 / (4096 * Window::coherentGain(kLongWindowConfig.windowType)). In runMonophonicAnalysis, when longStftActive_ && longSpectrumValid_ && f0.voiced && f0.frequency < PartialTracker::kCrossoverBins * sampleRate_ / 1024, call tracker_.processDualFrame(shortSpectrum_, longSpectrum_, 1024, 4096, longAmpScale_, f0, sampleRate_), otherwise processFrame as today. Run the long STFT with hop 512 so the long frame is at most one hop old. This needs the F0-dependent crossover in processDualFrame to restore the harmonics above 172 Hz. Low Latency mode stays as it is.",
+      "failing_test": "TEST_CASE(\"LiveAnalysisPipeline: High Precision tracks the harmonics of a bass tone\", \"[innexus][live]\") in plugins/innexus/tests/unit/processor/live_analysis_pipeline_tests.cpp: prepare at 44.1 kHz in HighPrecision, mode Mono, push 2.5 s of a 55 Hz tone with 40 harmonics at 0.3/n in blocks of 512, and assert over frames 60..179 that at least 95 % of harmonics 1-12 have a partial within 0.15*F0 and 6 dB of 0.3/n. Today 4 % do.",
+      "sources": []
+    },
+    {
+      "title": "The long window in the offline analysis is two hops late, held for four hops and not centred on the short window, so low partials lag the others by 60 to 90 ms",
+      "severity": "high",
+      "file": "plugins/innexus/src/dsp/sample_analyzer.cpp",
+      "line": "337-341",
+      "problem": "The long STFT is read only when shortHopCounter % 4 == 0. Its first frame is ready at sample 4096 (counter 6) but is read at counter 8, sample 5120, so each long frame is already 1024 samples old, and it is then reused for three more hops. Both windows end at the newest sample instead of sharing a centre, which adds 1536 samples. The centre of the long data is therefore 2560 to 4096 samples (58 to 93 ms) behind the centre of the short data it is merged with.",
+      "consequence": "In voiced material below 172 Hz, attacks and decays of the low partials trail those of the upper partials by 60 to 90 ms and move in steps of 46 ms: a plucked bass loses its punch and its fundamental hangs on after the note ends.",
+      "evidence": "`if (longStft.canAnalyze() && (shortHopCounter % longHopRatio == 0))` with hops 2048 and 512. Measured on a 150 Hz tone that falls by 60 dB linearly in dB from 1.000 s to 1.100 s: in the frame that ends at 1.103 s, harmonic 1 (long window) still reads -0.7 dB, its steady value, while harmonic 3 (short window) reads -26.1 dB. Harmonic 1 then goes down in steps: -6.4, -7.9, -8.9, -9.5, then -19.1 dB.",
+      "suggested_fix": "sample_analyzer.cpp, analyzeOnThread: the whole file is available, so make one long frame per short frame with the same centre. Pre-process the complete file into one buffer first (same 512-sample blocks, so the gate decisions do not change). Prepare longStft with hop 512 instead of 2048 and feed it 1536 samples ahead of the short STFT: push 1536 zeros before the first sample so that it starts aligned, push buffer samples up to currentPos + 1536 each hop (zeros past the end of the file), and analyse one long frame for every short frame, so each long frame covers currentPos - 2560 to currentPos + 1536 and is centred at currentPos - 512, the centre of the short frame. Remove shortHopCounter and longHopRatio. Use the same alignment for a long STFT in pass 2.",
+      "failing_test": "TEST_CASE(\"SampleAnalyzer: low partials end with the upper ones\", \"[innexus][analysis]\") in plugins/innexus/tests/unit/processor/sample_analyzer_tests.cpp: write 2 s of a 150 Hz tone with 20 harmonics at 0.3/n, multiplied from 1.0 s on by a 60 dB fall over 0.1 s, find for harmonics 1 and 3 the first frame after 1.0 s whose amplitude is 20 dB below its value at 0.9 s, and assert that the two frames differ by at most 3. Today they are at 1.173 s and 1.103 s, 6 frames apart.",
+      "sources": []
+    },
+    {
+      "title": "The live noise gate leaves the tracker and the model builder holding the last note, so the next note starts with a burst at the old level",
+      "severity": "high",
+      "file": "plugins/innexus/src/dsp/live_analysis_pipeline.cpp",
+      "line": "314-336",
+      "problem": "A gated hop clears only the output frames and skips runAnalysis. tracker_ keeps the partials of the last sounding hop and modelBuilder_ keeps its median buffers and smoothers, however long the silence lasts. At the next ungated hop the old tracks count as the previous frame: the unmatched ones are held for 4 grace frames with age > 3, which passes the builder's minimum-age gate, and the smoothers start from the old levels.",
+      "consequence": "After a loud note that stops and a pause of any length, a quieter next note opens with about 50 ms of the old note's spectrum, up to 20 dB too loud. Gated speech, drum loops and staccato playing in the sidechain trigger it.",
+      "evidence": "The gated branch sets `latestFrame_ = {}; latestPolyFrame_ = {}; latestResidualFrame_ = {};` and then `continue;`, with no reset of tracker_ or modelBuilder_. Measured live in High Precision, mono: 440 Hz at 0.3 for 0.5 s, 1 s of silence, then 220 Hz at 0.03. RSS of the partial amplitudes in the first frames of the second note: 0.3549, 0.1463, 0.0548, 0.0718, against a steady level of 0.0355. The same second note after silence only: 0.0000, 0.0000, 0.0000, 0.0262.",
+      "suggested_fix": "live_analysis_pipeline.cpp, pushSamples, in the `if (gated)` branch: call tracker_.reset() and modelBuilder_.reset() on the first gated hop after an ungated one (keep a bool gatedState_ that is cleared in the ungated path, in prepare() and in reset()), and set modeSwitchFadeNew_ = 1.0f and previousModeFrame_ = {} so the mode crossfade cannot bring the old frame back either. Both resets only write fixed arrays and are real-time safe.",
+      "failing_test": "TEST_CASE(\"LiveAnalysisPipeline: a note after silence does not start with the previous note\", \"[innexus][live]\") in plugins/innexus/tests/unit/processor/live_analysis_pipeline_tests.cpp: HighPrecision, mode Mono, push 0.5 s of 440 Hz (20 harmonics at 0.3/n), 1 s of zeros, 1 s of 220 Hz (20 harmonics at 0.03/n); assert that in every frame after the silence the root of the summed squared partial amplitudes is at most 0.045. Today the first such frame gives 0.355.",
+      "sources": []
+    },
+    {
+      "title": "Peak interpolation on linear magnitudes puts the partials of a clean tone up to 14 cents off pitch",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/processors/partial_tracker.h",
+      "line": "421-440",
+      "problem": "appendPeaks fits the parabola to linear magnitudes. For a Blackman-Harris window that is biased by up to 0.033 bin in frequency and -0.25 dB in level; a parabola through log magnitudes is almost exact for this window. The bias goes into relativeFrequency and inharmonicDeviation, and the oscillator bank plays it.",
+      "consequence": "At the default Inharmonicity of 100 %, the lowest partials of a harmonic sound are played detuned by a few to 14 cents, each by a different amount, so a 200 Hz source sounds slightly out of tune and beats.",
+      "evidence": "`const float interpolatedBin = parabolicInterpolation(magLeft, mag, magRight, static_cast<float>(b));`. Measured on a full-scale sine: error -0.0326 bin at offset 0.25, level -0.25 dB at offset 0.5 (both windows). Raw tracker on a 205 Hz sine: +11.6 cents. SampleAnalyzer on a 185 Hz tone: harmonic 1 at -14.0 cents, harmonic 2 at +4.6 cents. Log-magnitude parabola on the same spectra: worst 0.0032 bin and 0.032 dB.",
+      "suggested_fix": "partial_tracker.h, appendPeaks: take l, c, r = std::log of max(magLeft, mag, magRight each, 1e-12f), delta = 0.5f*(l - r)/(l - 2*c + r), interpolatedBin = b + delta, peakAmp = std::exp(c - 0.25f*(l - r)*delta). Leave spectral_utils.h parabolicInterpolation alone, other code uses it.",
+      "failing_test": "TEST_CASE(\"PartialTracker: peak frequency and level are unbiased between bins\") in dsp/tests/unit/processors/partial_tracker_tests.cpp: full-scale sines at bins 40.0 to 40.5 in steps of 0.05, 1024 points, Blackman-Harris; assert a frequency error < 0.006 bin and a level error < 0.05 dB.",
+      "sources": []
+    },
+    {
+      "title": "A track keeps running in voiced frames when the harmonic sieve rejects its peak, so noise passes the sieve and carries a stale harmonic index",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/processors/partial_tracker.h",
+      "line": "826-846",
+      "problem": "Only births need a harmonic index. A matched peak with peakHarmonicIndex_ 0 continues and inherits the track's old index, so tracks born in unvoiced frames, or under the F0 of the previous note, stay for as long as any peak lies within 5 % of them, which in hiss at high frequencies is always the case.",
+      "consequence": "Noise and leftovers of the previous note are resynthesised as extra partials during voiced notes, several may share one harmonic index, and with Inharmonicity at 0 % an index-0 partial is played at 0 Hz.",
+      "evidence": "`np.harmonicIndex = peakHarmonicIndex_[pidx] != 0 ? peakHarmonicIndex_[pidx] : prev.harmonicIndex;`. Measured live, 220 Hz note in hiss at -25 dBFS RMS: 12 to 67 partials per voiced frame lie more than half a harmonic from their index, at -17 to -25 dB relative to the total. With hiss at -45 dBFS, in the second voiced frame of the note 25 partials have index 0, at -9.9 dB relative to the total.",
+      "suggested_fix": "partial_tracker.h: in matchTracks, when the frame is voiced, set the cost of every peak with peakHarmonicIndex_ 0 to kForbiddenCost (pass f0.voiced in), so its track falls into the existing 4-frame grace fade and dies. Unvoiced and polyphonic frames keep today's behaviour.",
+      "failing_test": "TEST_CASE(\"PartialTracker: a track the sieve rejects fades out in voiced frames\") in dsp/tests/unit/processors/partial_tracker_tests.cpp: 10 unvoiced frames of a 220 Hz tone plus a steady 333 Hz sine, then 10 voiced frames with F0 = 220; assert that no active partial lies within 10 Hz of 333 Hz after the sixth voiced frame.",
+      "sources": []
+    },
+    {
+      "title": "The live input RMS is taken from unscaled FFT magnitudes, so live globalAmplitude reads about 24 dB too high and noisiness is always 1",
+      "severity": "medium",
+      "file": "plugins/innexus/src/dsp/live_analysis_pipeline.cpp",
+      "line": "400-414",
+      "problem": "runAnalysis computes sqrt(sum(|X|^2) / numBins) without the window or FFT-size normalisation and passes it to the model builder as inputRms, next to partial amplitudes that are normalised. The offline path passes the true RMS of the hop.",
+      "consequence": "Live frames, and memory slots captured from them, hold a globalAmplitude about 15 times too large and a noisiness of 1.0 for any sound, so the two sources cannot be compared or blended on those fields, and the source level sent to the display is wrong.",
+      "evidence": "`inputRms = std::sqrt(sumSqr / static_cast<float>(numBins));`. Measured on the same 220 Hz tone: offline globalAmplitude 0.261 and noisiness 0.07, live 4.121 and 1.00.",
+      "suggested_fix": "live_analysis_pipeline.cpp, runAnalysis: use the RMS of the hop just staged, sqrt(sum(hopStaging_[i]^2) / 512), as the offline path does; runAnalysis is only reached with a full hop in hopStaging_. The freeze-recovery check in processor.cpp:1377-1380 compares two live levels and is not affected.",
+      "failing_test": "TEST_CASE(\"LiveAnalysisPipeline: globalAmplitude is the input RMS\") in plugins/innexus/tests/unit/processor/live_analysis_pipeline_tests.cpp: 1 s of a 440 Hz sine at 0.5; assert for the last frame globalAmplitude within 10 % of 0.354 and noisiness < 0.2.",
+      "sources": []
+    },
+    {
+      "title": "The matcher prefers shifting a whole row of tracks by one harmonic over leaving one track unmatched",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/processors/partial_tracker.h",
+      "line": "700-766",
+      "problem": "A forbidden pair costs 1e6 and an allowed pair at most 1, so the Hungarian solver always maximises the number of matches. Above about the 20th harmonic the 5 % window is wider than F0. If one track loses its peak and a new peak appears higher up, the cheapest solution moves every track in between to its neighbour's peak. At 1e6 the float potentials also have a step of 0.0625, which is coarse against costs of 0 to 1.",
+      "consequence": "Upper partials swap identity: age, stability and the frequency prediction of one harmonic are applied to the next, and smoothing keyed by track identity would mix their levels.",
+      "evidence": "`static constexpr float kForbiddenCost = 1e6f;` and `float maxDist = prevPartial.frequency * kMaxMatchDistanceFraction;`. Measured with HungarianAlgorithm<128> and the tracker's frequency cost: tracks 2100..4000 Hz and peaks 2200..4100 Hz in steps of 100 Hz, 19 of them identical: 0 tracks kept their own peak, 20 of 20 shifted by 100 Hz.",
+      "suggested_fix": "partial_tracker.h: limit maxDist in voiced frames to min(0.05 * frequency, 0.45 * F0) (pass f0 to matchTracks), and set kForbiddenCost to 2.0f with the accept test `cost < kForbiddenCost`, so a long chain of shifts costs more than one unmatched track.",
+      "failing_test": "TEST_CASE(\"PartialTracker: one lost harmonic does not shift its neighbours\") in dsp/tests/unit/processors/partial_tracker_tests.cpp: 10 voiced frames of a 200 Hz series with harmonics 25-40, then the same series with 26-41; assert that the partials at harmonics 26-40 continue and that the one at harmonic 41 is a birth (age 0).",
+      "sources": []
+    },
+    {
+      "title": "The polyphonic fallback runs the tracker twice in one hop",
+      "severity": "low",
+      "file": "plugins/innexus/src/dsp/live_analysis_pipeline.cpp",
+      "line": "565-592",
+      "problem": "When no F0 is found, runPolyphonicAnalysis calls runMonophonicAnalysis, which calls tracker_.processFrame again on the same spectrum.",
+      "consequence": "Track age, grace counters and frequency history advance two frames per hop, so noise tracks pass the minimum-age gate sooner.",
+      "evidence": "`if (multiF0.numDetected == 0) { runMonophonicAnalysis(yinF0, inputRms); return; }` after tracker_.processFrame at line 565.",
+      "suggested_fix": "Split the model building out of runMonophonicAnalysis and call only that part from the fallback.",
+      "failing_test": "",
+      "sources": []
+    },
+    {
+      "title": "When all 96 slots are taken, new tracks are admitted by frequency and the ranking by energy never runs",
+      "severity": "low",
+      "file": "dsp/include/krate/dsp/processors/partial_tracker.h",
+      "line": "904-955",
+      "problem": "updateLifecycles stops at 96 partials, so enforcePartialCap always returns early, and grace-held and very weak tracks keep strong new peaks out.",
+      "consequence": "In loud hiss some harmonics of a new note start a few frames late.",
+      "evidence": "`if (std::cmp_less_equal(activeCount_, kMaxPartials)) return;`; measured with hiss at -20 dBFS, 0 to 4 of 20 harmonics absent per frame after the onset, and 0 at -30 dBFS and below.",
+      "suggested_fix": "Collect up to 2 * kMaxPartials candidates in updateLifecycles and let enforcePartialCap choose by its score.",
+      "failing_test": "",
+      "sources": []
+    },
+    {
+      "title": "Pass 2 of the offline analysis starts with the pre-processing state left at the end of the file",
+      "severity": "low",
+      "file": "plugins/innexus/src/dsp/sample_analyzer.cpp",
+      "line": "540-580",
+      "problem": "The second pass resets the tracker and the model builder but not preProcessing, whose DC estimate, high-pass and transient envelope still hold the end of the file.",
+      "consequence": "The first tens of milliseconds of a chord sample are filtered with the wrong start state.",
+      "evidence": "`tracker.reset(); modelBuilder.prepare(...)` with no preProcessing.reset() before `preProcessing.processBlock(processBuffer.data(), blockSz);`.",
+      "suggested_fix": "Call preProcessing.reset() next to tracker.reset().",
+      "failing_test": "",
+      "sources": []
+    }
+  ],
+  "covered": [
+    "plugins/innexus/src/dsp/dual_stft_config.h",
+    "plugins/innexus/src/dsp/sample_analyzer.cpp",
+    "plugins/innexus/src/dsp/live_analysis_pipeline.cpp",
+    "plugins/innexus/src/dsp/live_analysis_pipeline.h",
+    "plugins/innexus/src/dsp/pre_processing_pipeline.h",
+    "dsp/include/krate/dsp/processors/partial_tracker.h",
+    "dsp/include/krate/dsp/processors/multi_source_sieve.h",
+    "dsp/include/krate/dsp/systems/harmonic_model_builder.h",
+    "dsp/include/krate/dsp/core/hungarian_algorithm.h",
+    "dsp/include/krate/dsp/primitives/stft.h (prepare, pushSamples, analyze)",
+    "dsp/include/krate/dsp/primitives/spectral_utils.h (parabolicInterpolation)",
+    "dsp/include/krate/dsp/processors/harmonic_oscillator_bank.h (loadFrame, loadPolyphonicFrame, computePartialFrequency)"
+  ],
+  "not_checked": [
+    "spectral_buffer.h was used through the probes but not read",
+    "duplicates or gaps exactly at the 172 Hz crossover were not isolated: with the current crossover the resolution defect hides them",
+    "the suggested fixes were not built; only the long-window-only tracking they rely on was measured",
+    "the smoothing of secondary sources in polyphonic frames and a change of the primary source between frames were read but not measured",
+    "audible effect in the plugin output: all numbers are from analysis frames, not from rendered audio"
+  ]
+}

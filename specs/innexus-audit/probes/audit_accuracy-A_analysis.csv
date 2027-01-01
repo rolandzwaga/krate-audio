@@ -1,0 +1,1967 @@
+name;setup;metric;value;bar;verdict
+S1_40Hz;offline;F0 error median, cents;0.0001651;>25 susp, >50 bad;ok
+S1_40Hz;offline;F0 error p95, cents;0.0001651;-;info
+S1_40Hz;offline;octave-error share of voiced frames;0;>0.005 susp, >0.02 bad;ok
+S1_40Hz;offline;unvoiced share;0.1371;>0.02 susp, >0.2 bad;suspicious
+S1_40Hz;offline;partials 1-8 missing (<50% of frames);4;>0.5 susp, >0.5 bad;bad
+S1_40Hz;offline;partials 9-16 missing;8;>0.5 susp, >100 bad;suspicious
+S1_40Hz;offline;spurious or duplicate partials per frame (> -40 dB);1.695;>0.5 susp, >3 bad;suspicious
+S1_40Hz;offline;of these, off the harmonic grid of F0;1.553;-;info
+S1_40Hz;offline;worst amplitude error 1-8, dB;-6.266;>1.5 susp, >3 bad;bad
+S1_40Hz;offline;worst amplitude error 9-16, dB;0;>3 susp, >100 bad;ok
+S1_40Hz;offline;worst frequency error 1-8, cents;14.26;>5 susp, >10 bad;bad
+S1_40Hz;offline;worst frequency error 9-16, cents;0;>10 susp, >1e+04 bad;ok
+S1_40Hz;offline;jitter 1-8, median dB/frame;0;>0.5 susp, >1 bad;ok
+S1_40Hz;offline;jitter 1-8, median cents/frame;0;>2 susp, >5 bad;ok
+S1_40Hz;offline;bandwidth 1-8, mean;0.3881;>0.1 susp, >0.2 bad;bad
+S1_40Hz;offline;bandwidth 1-8, mean of the frame's largest;0.487;>0.1 susp, >0.2 bad;bad
+S1_40Hz;offline;active partials, mean;7.68;-;info
+S1_40Hz;offline;harmonicIndex right, share of 1-8;1;-;info
+S1_40Hz;offline;slot = harmonicIndex-1, share of 1-8;0.977;-;info
+S1_40Hz;offline;polyphonic frames, share;0;-;info
+S1_40Hz;offline;noisiness, median;0.7654;-;info
+S1_40Hz;offline;residual level as synthesised re tone (no noise present), dB +60;56.63;>30 susp, >45 bad;bad
+S1_40Hz;live low-latency (outside F0 range);F0 error median, cents;4800;>25 susp, >50 bad;suspicious
+S1_40Hz;live low-latency (outside F0 range);F0 error p95, cents;6050;-;info
+S1_40Hz;live low-latency (outside F0 range);octave-error share of voiced frames;1;>0.005 susp, >0.02 bad;suspicious
+S1_40Hz;live low-latency (outside F0 range);unvoiced share;0;>0.02 susp, >0.2 bad;ok
+S1_40Hz;live low-latency (outside F0 range);partials 1-8 missing (<50% of frames);8;>0.5 susp, >0.5 bad;suspicious
+S1_40Hz;live low-latency (outside F0 range);partials 9-16 missing;8;>0.5 susp, >100 bad;suspicious
+S1_40Hz;live low-latency (outside F0 range);spurious or duplicate partials per frame (> -40 dB);4.01;>0.5 susp, >3 bad;suspicious
+S1_40Hz;live low-latency (outside F0 range);of these, off the harmonic grid of F0;3.431;-;info
+S1_40Hz;live low-latency (outside F0 range);worst amplitude error 1-8, dB;nan;>1.5 susp, >3 bad;suspicious
+S1_40Hz;live low-latency (outside F0 range);worst amplitude error 9-16, dB;0;>3 susp, >100 bad;ok
+S1_40Hz;live low-latency (outside F0 range);worst frequency error 1-8, cents;nan;>5 susp, >10 bad;suspicious
+S1_40Hz;live low-latency (outside F0 range);worst frequency error 9-16, cents;0;>10 susp, >1e+04 bad;ok
+S1_40Hz;live low-latency (outside F0 range);jitter 1-8, median dB/frame;17.39;>0.5 susp, >1 bad;suspicious
+S1_40Hz;live low-latency (outside F0 range);jitter 1-8, median cents/frame;0;>2 susp, >5 bad;ok
+S1_40Hz;live low-latency (outside F0 range);bandwidth 1-8, mean;0.3311;>0.1 susp, >0.2 bad;suspicious
+S1_40Hz;live low-latency (outside F0 range);bandwidth 1-8, mean of the frame's largest;0.3311;>0.1 susp, >0.2 bad;suspicious
+S1_40Hz;live low-latency (outside F0 range);active partials, mean;6.066;-;info
+S1_40Hz;live low-latency (outside F0 range);harmonicIndex right, share of 1-8;0;-;info
+S1_40Hz;live low-latency (outside F0 range);slot = harmonicIndex-1, share of 1-8;0.1026;-;info
+S1_40Hz;live low-latency (outside F0 range);polyphonic frames, share;1;-;info
+S1_40Hz;live low-latency (outside F0 range);noisiness, median;0.9999;-;info
+S1_40Hz;live low-latency (outside F0 range);residual level as synthesised re tone (no noise present), dB +60;66.77;>30 susp, >45 bad;suspicious
+S1_40Hz;live high-precision;F0 error median, cents;0.2514;>25 susp, >50 bad;ok
+S1_40Hz;live high-precision;F0 error p95, cents;6000;-;info
+S1_40Hz;live high-precision;octave-error share of voiced frames;0.4975;>0.005 susp, >0.02 bad;bad
+S1_40Hz;live high-precision;unvoiced share;0;>0.02 susp, >0.2 bad;ok
+S1_40Hz;live high-precision;partials 1-8 missing (<50% of frames);7;>0.5 susp, >0.5 bad;bad
+S1_40Hz;live high-precision;partials 9-16 missing;8;>0.5 susp, >100 bad;suspicious
+S1_40Hz;live high-precision;spurious or duplicate partials per frame (> -40 dB);15.4;>0.5 susp, >3 bad;bad
+S1_40Hz;live high-precision;of these, off the harmonic grid of F0;13;-;info
+S1_40Hz;live high-precision;worst amplitude error 1-8, dB;-49.08;>1.5 susp, >3 bad;bad
+S1_40Hz;live high-precision;worst amplitude error 9-16, dB;0;>3 susp, >100 bad;ok
+S1_40Hz;live high-precision;worst frequency error 1-8, cents;61.93;>5 susp, >10 bad;bad
+S1_40Hz;live high-precision;worst frequency error 9-16, cents;0;>10 susp, >1e+04 bad;ok
+S1_40Hz;live high-precision;jitter 1-8, median dB/frame;2.499;>0.5 susp, >1 bad;bad
+S1_40Hz;live high-precision;jitter 1-8, median cents/frame;0;>2 susp, >5 bad;ok
+S1_40Hz;live high-precision;bandwidth 1-8, mean;0.2846;>0.1 susp, >0.2 bad;bad
+S1_40Hz;live high-precision;bandwidth 1-8, mean of the frame's largest;0.3285;>0.1 susp, >0.2 bad;bad
+S1_40Hz;live high-precision;active partials, mean;61.26;-;info
+S1_40Hz;live high-precision;harmonicIndex right, share of 1-8;0.1805;-;info
+S1_40Hz;live high-precision;slot = harmonicIndex-1, share of 1-8;0.007519;-;info
+S1_40Hz;live high-precision;polyphonic frames, share;0.4975;-;info
+S1_40Hz;live high-precision;noisiness, median;1;-;info
+S1_40Hz;live high-precision;residual level as synthesised re tone (no noise present), dB +60;65.13;>30 susp, >45 bad;bad
+S1_40Hz;live low-latency - offline;worst amplitude difference 1-8, dB;0;>3 susp, >1e+09 bad;ok
+S1_40Hz;live low-latency - offline;worst frequency difference 1-8, cents;0;>10 susp, >1e+09 bad;ok
+S1_40Hz;live low-latency - offline;partials 1-8 in one path only;4;>0.5 susp, >1e+09 bad;suspicious
+S1_40Hz;live high-precision - offline;worst amplitude difference 1-8, dB;-44.51;>3 susp, >1e+09 bad;suspicious
+S1_40Hz;live high-precision - offline;worst frequency difference 1-8, cents;70.13;>10 susp, >1e+09 bad;suspicious
+S1_40Hz;live high-precision - offline;partials 1-8 in one path only;3;>0.5 susp, >1e+09 bad;suspicious
+S1_40Hz;offline ADSR of a constant tone;attack ms (true 0);1858;>50 susp, >200 bad;bad
+S1_40Hz;offline ADSR of a constant tone;sustain, dB (true 0);0;>1 susp, >3 bad;ok
+S1_40Hz;offline ADSR;attack ms;1858;-;info
+S1_40Hz;offline ADSR;decay ms;100;-;info
+S1_40Hz;offline ADSR;sustain;1;-;info
+S1_40Hz;offline ADSR;release ms;100;-;info
+S1_55Hz;offline;F0 error median, cents;0.008285;>25 susp, >50 bad;ok
+S1_55Hz;offline;F0 error p95, cents;0.008285;-;info
+S1_55Hz;offline;octave-error share of voiced frames;0;>0.005 susp, >0.02 bad;ok
+S1_55Hz;offline;unvoiced share;0;>0.02 susp, >0.2 bad;ok
+S1_55Hz;offline;partials 1-8 missing (<50% of frames);5;>0.5 susp, >0.5 bad;bad
+S1_55Hz;offline;partials 9-16 missing;7;>0.5 susp, >100 bad;suspicious
+S1_55Hz;offline;spurious or duplicate partials per frame (> -40 dB);2.513;>0.5 susp, >3 bad;suspicious
+S1_55Hz;offline;of these, off the harmonic grid of F0;2.269;-;info
+S1_55Hz;offline;worst amplitude error 1-8, dB;-4.475;>1.5 susp, >3 bad;bad
+S1_55Hz;offline;worst amplitude error 9-16, dB;-11.16;>3 susp, >100 bad;suspicious
+S1_55Hz;offline;worst frequency error 1-8, cents;-5.884;>5 susp, >10 bad;suspicious
+S1_55Hz;offline;worst frequency error 9-16, cents;-21.36;>10 susp, >1e+04 bad;suspicious
+S1_55Hz;offline;jitter 1-8, median dB/frame;0;>0.5 susp, >1 bad;ok
+S1_55Hz;offline;jitter 1-8, median cents/frame;0;>2 susp, >5 bad;ok
+S1_55Hz;offline;bandwidth 1-8, mean;0.06226;>0.1 susp, >0.2 bad;ok
+S1_55Hz;offline;bandwidth 1-8, mean of the frame's largest;0.0938;>0.1 susp, >0.2 bad;ok
+S1_55Hz;offline;active partials, mean;15.51;-;info
+S1_55Hz;offline;harmonicIndex right, share of 1-8;1;-;info
+S1_55Hz;offline;slot = harmonicIndex-1, share of 1-8;1;-;info
+S1_55Hz;offline;polyphonic frames, share;0;-;info
+S1_55Hz;offline;noisiness, median;0.6975;-;info
+S1_55Hz;offline;residual level as synthesised re tone (no noise present), dB +60;56.15;>30 susp, >45 bad;bad
+S1_55Hz;live low-latency (outside F0 range);F0 error median, cents;748.7;>25 susp, >50 bad;suspicious
+S1_55Hz;live low-latency (outside F0 range);F0 error p95, cents;848.7;-;info
+S1_55Hz;live low-latency (outside F0 range);octave-error share of voiced frames;0.8376;>0.005 susp, >0.02 bad;suspicious
+S1_55Hz;live low-latency (outside F0 range);unvoiced share;0;>0.02 susp, >0.2 bad;ok
+S1_55Hz;live low-latency (outside F0 range);partials 1-8 missing (<50% of frames);8;>0.5 susp, >0.5 bad;suspicious
+S1_55Hz;live low-latency (outside F0 range);partials 9-16 missing;8;>0.5 susp, >100 bad;suspicious
+S1_55Hz;live low-latency (outside F0 range);spurious or duplicate partials per frame (> -40 dB);6.198;>0.5 susp, >3 bad;suspicious
+S1_55Hz;live low-latency (outside F0 range);of these, off the harmonic grid of F0;5.127;-;info
+S1_55Hz;live low-latency (outside F0 range);worst amplitude error 1-8, dB;nan;>1.5 susp, >3 bad;suspicious
+S1_55Hz;live low-latency (outside F0 range);worst amplitude error 9-16, dB;0;>3 susp, >100 bad;ok
+S1_55Hz;live low-latency (outside F0 range);worst frequency error 1-8, cents;nan;>5 susp, >10 bad;suspicious
+S1_55Hz;live low-latency (outside F0 range);worst frequency error 9-16, cents;0;>10 susp, >1e+04 bad;ok
+S1_55Hz;live low-latency (outside F0 range);jitter 1-8, median dB/frame;5.612;>0.5 susp, >1 bad;suspicious
+S1_55Hz;live low-latency (outside F0 range);jitter 1-8, median cents/frame;0;>2 susp, >5 bad;ok
+S1_55Hz;live low-latency (outside F0 range);bandwidth 1-8, mean;0.5635;>0.1 susp, >0.2 bad;suspicious
+S1_55Hz;live low-latency (outside F0 range);bandwidth 1-8, mean of the frame's largest;0.5635;>0.1 susp, >0.2 bad;suspicious
+S1_55Hz;live low-latency (outside F0 range);active partials, mean;8.32;-;info
+S1_55Hz;live low-latency (outside F0 range);harmonicIndex right, share of 1-8;0.2439;-;info
+S1_55Hz;live low-latency (outside F0 range);slot = harmonicIndex-1, share of 1-8;0.04878;-;info
+S1_55Hz;live low-latency (outside F0 range);polyphonic frames, share;1;-;info
+S1_55Hz;live low-latency (outside F0 range);noisiness, median;0.9992;-;info
+S1_55Hz;live low-latency (outside F0 range);residual level as synthesised re tone (no noise present), dB +60;59.19;>30 susp, >45 bad;suspicious
+S1_55Hz;live high-precision;F0 error median, cents;0.02065;>25 susp, >50 bad;ok
+S1_55Hz;live high-precision;F0 error p95, cents;0.02065;-;info
+S1_55Hz;live high-precision;octave-error share of voiced frames;0;>0.005 susp, >0.02 bad;ok
+S1_55Hz;live high-precision;unvoiced share;0;>0.02 susp, >0.2 bad;ok
+S1_55Hz;live high-precision;partials 1-8 missing (<50% of frames);8;>0.5 susp, >0.5 bad;bad
+S1_55Hz;live high-precision;partials 9-16 missing;7;>0.5 susp, >100 bad;suspicious
+S1_55Hz;live high-precision;spurious or duplicate partials per frame (> -40 dB);18.7;>0.5 susp, >3 bad;bad
+S1_55Hz;live high-precision;of these, off the harmonic grid of F0;15.37;-;info
+S1_55Hz;live high-precision;worst amplitude error 1-8, dB;nan;>1.5 susp, >3 bad;bad
+S1_55Hz;live high-precision;worst amplitude error 9-16, dB;-11.16;>3 susp, >100 bad;suspicious
+S1_55Hz;live high-precision;worst frequency error 1-8, cents;nan;>5 susp, >10 bad;bad
+S1_55Hz;live high-precision;worst frequency error 9-16, cents;-20.34;>10 susp, >1e+04 bad;suspicious
+S1_55Hz;live high-precision;jitter 1-8, median dB/frame;3.598;>0.5 susp, >1 bad;bad
+S1_55Hz;live high-precision;jitter 1-8, median cents/frame;0;>2 susp, >5 bad;ok
+S1_55Hz;live high-precision;bandwidth 1-8, mean;0.4563;>0.1 susp, >0.2 bad;bad
+S1_55Hz;live high-precision;bandwidth 1-8, mean of the frame's largest;0.4563;>0.1 susp, >0.2 bad;bad
+S1_55Hz;live high-precision;active partials, mean;25.64;-;info
+S1_55Hz;live high-precision;harmonicIndex right, share of 1-8;1;-;info
+S1_55Hz;live high-precision;slot = harmonicIndex-1, share of 1-8;0;-;info
+S1_55Hz;live high-precision;polyphonic frames, share;0;-;info
+S1_55Hz;live high-precision;noisiness, median;1;-;info
+S1_55Hz;live high-precision;residual level as synthesised re tone (no noise present), dB +60;75.37;>30 susp, >45 bad;bad
+S1_55Hz;live low-latency - offline;worst amplitude difference 1-8, dB;0;>3 susp, >1e+09 bad;ok
+S1_55Hz;live low-latency - offline;worst frequency difference 1-8, cents;0;>10 susp, >1e+09 bad;ok
+S1_55Hz;live low-latency - offline;partials 1-8 in one path only;3;>0.5 susp, >1e+09 bad;suspicious
+S1_55Hz;live high-precision - offline;worst amplitude difference 1-8, dB;0;>3 susp, >1e+09 bad;ok
+S1_55Hz;live high-precision - offline;worst frequency difference 1-8, cents;0;>10 susp, >1e+09 bad;ok
+S1_55Hz;live high-precision - offline;partials 1-8 in one path only;3;>0.5 susp, >1e+09 bad;suspicious
+S1_55Hz;offline ADSR of a constant tone;attack ms (true 0);673.4;>50 susp, >200 bad;bad
+S1_55Hz;offline ADSR of a constant tone;sustain, dB (true 0);0;>1 susp, >3 bad;ok
+S1_55Hz;offline ADSR;attack ms;673.4;-;info
+S1_55Hz;offline ADSR;decay ms;100;-;info
+S1_55Hz;offline ADSR;sustain;1;-;info
+S1_55Hz;offline ADSR;release ms;100;-;info
+S1_82.41Hz;offline;F0 error median, cents;0.009219;>25 susp, >50 bad;ok
+S1_82.41Hz;offline;F0 error p95, cents;0.009219;-;info
+S1_82.41Hz;offline;octave-error share of voiced frames;0;>0.005 susp, >0.02 bad;ok
+S1_82.41Hz;offline;unvoiced share;0;>0.02 susp, >0.2 bad;ok
+S1_82.41Hz;offline;partials 1-8 missing (<50% of frames);6;>0.5 susp, >0.5 bad;bad
+S1_82.41Hz;offline;partials 9-16 missing;4;>0.5 susp, >100 bad;suspicious
+S1_82.41Hz;offline;spurious or duplicate partials per frame (> -40 dB);6.695;>0.5 susp, >3 bad;bad
+S1_82.41Hz;offline;of these, off the harmonic grid of F0;5.726;-;info
+S1_82.41Hz;offline;worst amplitude error 1-8, dB;-2.494;>1.5 susp, >3 bad;suspicious
+S1_82.41Hz;offline;worst amplitude error 9-16, dB;-11.9;>3 susp, >100 bad;suspicious
+S1_82.41Hz;offline;worst frequency error 1-8, cents;7.357;>5 susp, >10 bad;suspicious
+S1_82.41Hz;offline;worst frequency error 9-16, cents;-8.452;>10 susp, >1e+04 bad;ok
+S1_82.41Hz;offline;jitter 1-8, median dB/frame;0;>0.5 susp, >1 bad;ok
+S1_82.41Hz;offline;jitter 1-8, median cents/frame;0;>2 susp, >5 bad;ok
+S1_82.41Hz;offline;bandwidth 1-8, mean;0.05473;>0.1 susp, >0.2 bad;ok
+S1_82.41Hz;offline;bandwidth 1-8, mean of the frame's largest;0.1347;>0.1 susp, >0.2 bad;suspicious
+S1_82.41Hz;offline;active partials, mean;46.09;-;info
+S1_82.41Hz;offline;harmonicIndex right, share of 1-8;1;-;info
+S1_82.41Hz;offline;slot = harmonicIndex-1, share of 1-8;0.8946;-;info
+S1_82.41Hz;offline;polyphonic frames, share;0;-;info
+S1_82.41Hz;offline;noisiness, median;0.5538;-;info
+S1_82.41Hz;offline;residual level as synthesised re tone (no noise present), dB +60;55.2;>30 susp, >45 bad;bad
+S1_82.41Hz;live low-latency (outside F0 range);F0 error median, cents;79.88;>25 susp, >50 bad;suspicious
+S1_82.41Hz;live low-latency (outside F0 range);F0 error p95, cents;79.88;-;info
+S1_82.41Hz;live low-latency (outside F0 range);octave-error share of voiced frames;0;>0.005 susp, >0.02 bad;ok
+S1_82.41Hz;live low-latency (outside F0 range);unvoiced share;0;>0.02 susp, >0.2 bad;ok
+S1_82.41Hz;live low-latency (outside F0 range);partials 1-8 missing (<50% of frames);7;>0.5 susp, >0.5 bad;suspicious
+S1_82.41Hz;live low-latency (outside F0 range);partials 9-16 missing;8;>0.5 susp, >100 bad;suspicious
+S1_82.41Hz;live low-latency (outside F0 range);spurious or duplicate partials per frame (> -40 dB);5.543;>0.5 susp, >3 bad;suspicious
+S1_82.41Hz;live low-latency (outside F0 range);of these, off the harmonic grid of F0;4.843;-;info
+S1_82.41Hz;live low-latency (outside F0 range);worst amplitude error 1-8, dB;-2.185;>1.5 susp, >3 bad;suspicious
+S1_82.41Hz;live low-latency (outside F0 range);worst amplitude error 9-16, dB;0;>3 susp, >100 bad;ok
+S1_82.41Hz;live low-latency (outside F0 range);worst frequency error 1-8, cents;90.12;>5 susp, >10 bad;suspicious
+S1_82.41Hz;live low-latency (outside F0 range);worst frequency error 9-16, cents;0;>10 susp, >1e+04 bad;ok
+S1_82.41Hz;live low-latency (outside F0 range);jitter 1-8, median dB/frame;0.2108;>0.5 susp, >1 bad;ok
+S1_82.41Hz;live low-latency (outside F0 range);jitter 1-8, median cents/frame;38.84;>2 susp, >5 bad;suspicious
+S1_82.41Hz;live low-latency (outside F0 range);bandwidth 1-8, mean;0.09618;>0.1 susp, >0.2 bad;ok
+S1_82.41Hz;live low-latency (outside F0 range);bandwidth 1-8, mean of the frame's largest;0.1504;>0.1 susp, >0.2 bad;suspicious
+S1_82.41Hz;live low-latency (outside F0 range);active partials, mean;39.39;-;info
+S1_82.41Hz;live low-latency (outside F0 range);harmonicIndex right, share of 1-8;1;-;info
+S1_82.41Hz;live low-latency (outside F0 range);slot = harmonicIndex-1, share of 1-8;0.7868;-;info
+S1_82.41Hz;live low-latency (outside F0 range);polyphonic frames, share;0;-;info
+S1_82.41Hz;live low-latency (outside F0 range);noisiness, median;0.9973;-;info
+S1_82.41Hz;live low-latency (outside F0 range);residual level as synthesised re tone (no noise present), dB +60;68.32;>30 susp, >45 bad;suspicious
+S1_82.41Hz;live high-precision;F0 error median, cents;0.03598;>25 susp, >50 bad;ok
+S1_82.41Hz;live high-precision;F0 error p95, cents;0.03598;-;info
+S1_82.41Hz;live high-precision;octave-error share of voiced frames;0;>0.005 susp, >0.02 bad;ok
+S1_82.41Hz;live high-precision;unvoiced share;0;>0.02 susp, >0.2 bad;ok
+S1_82.41Hz;live high-precision;partials 1-8 missing (<50% of frames);8;>0.5 susp, >0.5 bad;bad
+S1_82.41Hz;live high-precision;partials 9-16 missing;4;>0.5 susp, >100 bad;suspicious
+S1_82.41Hz;live high-precision;spurious or duplicate partials per frame (> -40 dB);36.83;>0.5 susp, >3 bad;bad
+S1_82.41Hz;live high-precision;of these, off the harmonic grid of F0;25.63;-;info
+S1_82.41Hz;live high-precision;worst amplitude error 1-8, dB;nan;>1.5 susp, >3 bad;bad
+S1_82.41Hz;live high-precision;worst amplitude error 9-16, dB;-12.24;>3 susp, >100 bad;suspicious
+S1_82.41Hz;live high-precision;worst frequency error 1-8, cents;nan;>5 susp, >10 bad;bad
+S1_82.41Hz;live high-precision;worst frequency error 9-16, cents;-8.452;>10 susp, >1e+04 bad;ok
+S1_82.41Hz;live high-precision;jitter 1-8, median dB/frame;2.981;>0.5 susp, >1 bad;bad
+S1_82.41Hz;live high-precision;jitter 1-8, median cents/frame;0;>2 susp, >5 bad;ok
+S1_82.41Hz;live high-precision;bandwidth 1-8, mean;0.2515;>0.1 susp, >0.2 bad;bad
+S1_82.41Hz;live high-precision;bandwidth 1-8, mean of the frame's largest;0.3517;>0.1 susp, >0.2 bad;bad
+S1_82.41Hz;live high-precision;active partials, mean;55.79;-;info
+S1_82.41Hz;live high-precision;harmonicIndex right, share of 1-8;1;-;info
+S1_82.41Hz;live high-precision;slot = harmonicIndex-1, share of 1-8;0;-;info
+S1_82.41Hz;live high-precision;polyphonic frames, share;0;-;info
+S1_82.41Hz;live high-precision;noisiness, median;0.9999;-;info
+S1_82.41Hz;live high-precision;residual level as synthesised re tone (no noise present), dB +60;75.63;>30 susp, >45 bad;bad
+S1_82.41Hz;live low-latency - offline;worst amplitude difference 1-8, dB;0.3084;>3 susp, >1e+09 bad;ok
+S1_82.41Hz;live low-latency - offline;worst frequency difference 1-8, cents;82.77;>10 susp, >1e+09 bad;suspicious
+S1_82.41Hz;live low-latency - offline;partials 1-8 in one path only;1;>0.5 susp, >1e+09 bad;suspicious
+S1_82.41Hz;live high-precision - offline;worst amplitude difference 1-8, dB;0;>3 susp, >1e+09 bad;ok
+S1_82.41Hz;live high-precision - offline;worst frequency difference 1-8, cents;0;>10 susp, >1e+09 bad;ok
+S1_82.41Hz;live high-precision - offline;partials 1-8 in one path only;2;>0.5 susp, >1e+09 bad;suspicious
+S1_82.41Hz;offline ADSR of a constant tone;attack ms (true 0);1997;>50 susp, >200 bad;bad
+S1_82.41Hz;offline ADSR of a constant tone;sustain, dB (true 0);-0.3337;>1 susp, >3 bad;ok
+S1_82.41Hz;offline ADSR;attack ms;1997;-;info
+S1_82.41Hz;offline ADSR;decay ms;69.66;-;info
+S1_82.41Hz;offline ADSR;sustain;0.9623;-;info
+S1_82.41Hz;offline ADSR;release ms;777.9;-;info
+S1_110Hz;offline;F0 error median, cents;0.01477;>25 susp, >50 bad;ok
+S1_110Hz;offline;F0 error p95, cents;0.01477;-;info
+S1_110Hz;offline;octave-error share of voiced frames;0;>0.005 susp, >0.02 bad;ok
+S1_110Hz;offline;unvoiced share;0;>0.02 susp, >0.2 bad;ok
+S1_110Hz;offline;partials 1-8 missing (<50% of frames);1;>0.5 susp, >0.5 bad;bad
+S1_110Hz;offline;partials 9-16 missing;0;>0.5 susp, >100 bad;ok
+S1_110Hz;offline;spurious or duplicate partials per frame (> -40 dB);8.239;>0.5 susp, >3 bad;bad
+S1_110Hz;offline;of these, off the harmonic grid of F0;3.883;-;info
+S1_110Hz;offline;worst amplitude error 1-8, dB;-10.2;>1.5 susp, >3 bad;bad
+S1_110Hz;offline;worst amplitude error 9-16, dB;-5.936;>3 susp, >100 bad;suspicious
+S1_110Hz;offline;worst frequency error 1-8, cents;-31.55;>5 susp, >10 bad;bad
+S1_110Hz;offline;worst frequency error 9-16, cents;-8.611;>10 susp, >1e+04 bad;ok
+S1_110Hz;offline;jitter 1-8, median dB/frame;2.88;>0.5 susp, >1 bad;bad
+S1_110Hz;offline;jitter 1-8, median cents/frame;3.019;>2 susp, >5 bad;suspicious
+S1_110Hz;offline;bandwidth 1-8, mean;0.2648;>0.1 susp, >0.2 bad;bad
+S1_110Hz;offline;bandwidth 1-8, mean of the frame's largest;0.3656;>0.1 susp, >0.2 bad;bad
+S1_110Hz;offline;active partials, mean;78.58;-;info
+S1_110Hz;offline;harmonicIndex right, share of 1-8;1;-;info
+S1_110Hz;offline;slot = harmonicIndex-1, share of 1-8;0.3141;-;info
+S1_110Hz;offline;polyphonic frames, share;0;-;info
+S1_110Hz;offline;noisiness, median;0.4493;-;info
+S1_110Hz;offline;residual level as synthesised re tone (no noise present), dB +60;57.16;>30 susp, >45 bad;bad
+S1_110Hz;live low-latency;F0 error median, cents;51.32;>25 susp, >50 bad;bad
+S1_110Hz;live low-latency;F0 error p95, cents;198.7;-;info
+S1_110Hz;live low-latency;octave-error share of voiced frames;0;>0.005 susp, >0.02 bad;ok
+S1_110Hz;live low-latency;unvoiced share;0;>0.02 susp, >0.2 bad;ok
+S1_110Hz;live low-latency;partials 1-8 missing (<50% of frames);4;>0.5 susp, >0.5 bad;bad
+S1_110Hz;live low-latency;partials 9-16 missing;5;>0.5 susp, >100 bad;suspicious
+S1_110Hz;live low-latency;spurious or duplicate partials per frame (> -40 dB);8.03;>0.5 susp, >3 bad;bad
+S1_110Hz;live low-latency;of these, off the harmonic grid of F0;2.228;-;info
+S1_110Hz;live low-latency;worst amplitude error 1-8, dB;-14.8;>1.5 susp, >3 bad;bad
+S1_110Hz;live low-latency;worst amplitude error 9-16, dB;-9.527;>3 susp, >100 bad;suspicious
+S1_110Hz;live low-latency;worst frequency error 1-8, cents;-45.75;>5 susp, >10 bad;bad
+S1_110Hz;live low-latency;worst frequency error 9-16, cents;-5.196;>10 susp, >1e+04 bad;ok
+S1_110Hz;live low-latency;jitter 1-8, median dB/frame;2.499;>0.5 susp, >1 bad;bad
+S1_110Hz;live low-latency;jitter 1-8, median cents/frame;6.054;>2 susp, >5 bad;bad
+S1_110Hz;live low-latency;bandwidth 1-8, mean;0.4795;>0.1 susp, >0.2 bad;bad
+S1_110Hz;live low-latency;bandwidth 1-8, mean of the frame's largest;0.5784;>0.1 susp, >0.2 bad;bad
+S1_110Hz;live low-latency;active partials, mean;32.54;-;info
+S1_110Hz;live low-latency;harmonicIndex right, share of 1-8;0.9275;-;info
+S1_110Hz;live low-latency;slot = harmonicIndex-1, share of 1-8;0.2595;-;info
+S1_110Hz;live low-latency;polyphonic frames, share;0.8782;-;info
+S1_110Hz;live low-latency;noisiness, median;0.9976;-;info
+S1_110Hz;live low-latency;residual level as synthesised re tone (no noise present), dB +60;63.89;>30 susp, >45 bad;bad
+S1_110Hz;live high-precision;F0 error median, cents;51.32;>25 susp, >50 bad;bad
+S1_110Hz;live high-precision;F0 error p95, cents;198.7;-;info
+S1_110Hz;live high-precision;octave-error share of voiced frames;0;>0.005 susp, >0.02 bad;ok
+S1_110Hz;live high-precision;unvoiced share;0;>0.02 susp, >0.2 bad;ok
+S1_110Hz;live high-precision;partials 1-8 missing (<50% of frames);2;>0.5 susp, >0.5 bad;bad
+S1_110Hz;live high-precision;partials 9-16 missing;1;>0.5 susp, >100 bad;suspicious
+S1_110Hz;live high-precision;spurious or duplicate partials per frame (> -40 dB);10.48;>0.5 susp, >3 bad;bad
+S1_110Hz;live high-precision;of these, off the harmonic grid of F0;2.67;-;info
+S1_110Hz;live high-precision;worst amplitude error 1-8, dB;-21.1;>1.5 susp, >3 bad;bad
+S1_110Hz;live high-precision;worst amplitude error 9-16, dB;-10.35;>3 susp, >100 bad;suspicious
+S1_110Hz;live high-precision;worst frequency error 1-8, cents;-55.04;>5 susp, >10 bad;bad
+S1_110Hz;live high-precision;worst frequency error 9-16, cents;-6.574;>10 susp, >1e+04 bad;ok
+S1_110Hz;live high-precision;jitter 1-8, median dB/frame;2.499;>0.5 susp, >1 bad;bad
+S1_110Hz;live high-precision;jitter 1-8, median cents/frame;2.86;>2 susp, >5 bad;suspicious
+S1_110Hz;live high-precision;bandwidth 1-8, mean;0.4585;>0.1 susp, >0.2 bad;bad
+S1_110Hz;live high-precision;bandwidth 1-8, mean of the frame's largest;0.5672;>0.1 susp, >0.2 bad;bad
+S1_110Hz;live high-precision;active partials, mean;46.79;-;info
+S1_110Hz;live high-precision;harmonicIndex right, share of 1-8;0.9564;-;info
+S1_110Hz;live high-precision;slot = harmonicIndex-1, share of 1-8;0.2024;-;info
+S1_110Hz;live high-precision;polyphonic frames, share;0.7868;-;info
+S1_110Hz;live high-precision;noisiness, median;0.9977;-;info
+S1_110Hz;live high-precision;residual level as synthesised re tone (no noise present), dB +60;64.45;>30 susp, >45 bad;bad
+S1_110Hz;live low-latency - offline;worst amplitude difference 1-8, dB;-9.031;>3 susp, >1e+09 bad;suspicious
+S1_110Hz;live low-latency - offline;worst frequency difference 1-8, cents;-40.62;>10 susp, >1e+09 bad;suspicious
+S1_110Hz;live low-latency - offline;partials 1-8 in one path only;3;>0.5 susp, >1e+09 bad;suspicious
+S1_110Hz;live high-precision - offline;worst amplitude difference 1-8, dB;-14.06;>3 susp, >1e+09 bad;suspicious
+S1_110Hz;live high-precision - offline;worst frequency difference 1-8, cents;-49.91;>10 susp, >1e+09 bad;suspicious
+S1_110Hz;live high-precision - offline;partials 1-8 in one path only;1;>0.5 susp, >1e+09 bad;suspicious
+S1_110Hz;offline ADSR of a constant tone;attack ms (true 0);2287;>50 susp, >200 bad;bad
+S1_110Hz;offline ADSR of a constant tone;sustain, dB (true 0);0;>1 susp, >3 bad;ok
+S1_110Hz;offline ADSR;attack ms;2287;-;info
+S1_110Hz;offline ADSR;decay ms;100;-;info
+S1_110Hz;offline ADSR;sustain;1;-;info
+S1_110Hz;offline ADSR;release ms;100;-;info
+S1_220Hz;offline;F0 error median, cents;0.01633;>25 susp, >50 bad;ok
+S1_220Hz;offline;F0 error p95, cents;0.01633;-;info
+S1_220Hz;offline;octave-error share of voiced frames;0;>0.005 susp, >0.02 bad;ok
+S1_220Hz;offline;unvoiced share;0;>0.02 susp, >0.2 bad;ok
+S1_220Hz;offline;partials 1-8 missing (<50% of frames);0;>0.5 susp, >0.5 bad;ok
+S1_220Hz;offline;partials 9-16 missing;0;>0.5 susp, >100 bad;ok
+S1_220Hz;offline;spurious or duplicate partials per frame (> -40 dB);5;>0.5 susp, >3 bad;bad
+S1_220Hz;offline;of these, off the harmonic grid of F0;0;-;info
+S1_220Hz;offline;worst amplitude error 1-8, dB;-2.369;>1.5 susp, >3 bad;suspicious
+S1_220Hz;offline;worst amplitude error 9-16, dB;-2.351;>3 susp, >100 bad;ok
+S1_220Hz;offline;worst frequency error 1-8, cents;-5.885;>5 susp, >10 bad;suspicious
+S1_220Hz;offline;worst frequency error 9-16, cents;-0.9607;>10 susp, >1e+04 bad;ok
+S1_220Hz;offline;jitter 1-8, median dB/frame;0;>0.5 susp, >1 bad;ok
+S1_220Hz;offline;jitter 1-8, median cents/frame;0.04127;>2 susp, >5 bad;ok
+S1_220Hz;offline;bandwidth 1-8, mean;0.05268;>0.1 susp, >0.2 bad;ok
+S1_220Hz;offline;bandwidth 1-8, mean of the frame's largest;0.1045;>0.1 susp, >0.2 bad;suspicious
+S1_220Hz;offline;active partials, mean;93;-;info
+S1_220Hz;offline;harmonicIndex right, share of 1-8;1;-;info
+S1_220Hz;offline;slot = harmonicIndex-1, share of 1-8;1;-;info
+S1_220Hz;offline;polyphonic frames, share;0;-;info
+S1_220Hz;offline;noisiness, median;0.1452;-;info
+S1_220Hz;offline;residual level as synthesised re tone (no noise present), dB +60;55.22;>30 susp, >45 bad;bad
+S1_220Hz;live low-latency;F0 error median, cents;0.1031;>25 susp, >50 bad;ok
+S1_220Hz;live low-latency;F0 error p95, cents;0.1031;-;info
+S1_220Hz;live low-latency;octave-error share of voiced frames;0;>0.005 susp, >0.02 bad;ok
+S1_220Hz;live low-latency;unvoiced share;0;>0.02 susp, >0.2 bad;ok
+S1_220Hz;live low-latency;partials 1-8 missing (<50% of frames);0;>0.5 susp, >0.5 bad;ok
+S1_220Hz;live low-latency;partials 9-16 missing;0;>0.5 susp, >100 bad;ok
+S1_220Hz;live low-latency;spurious or duplicate partials per frame (> -40 dB);5;>0.5 susp, >3 bad;bad
+S1_220Hz;live low-latency;of these, off the harmonic grid of F0;0;-;info
+S1_220Hz;live low-latency;worst amplitude error 1-8, dB;-2.369;>1.5 susp, >3 bad;suspicious
+S1_220Hz;live low-latency;worst amplitude error 9-16, dB;-2.351;>3 susp, >100 bad;ok
+S1_220Hz;live low-latency;worst frequency error 1-8, cents;-5.885;>5 susp, >10 bad;suspicious
+S1_220Hz;live low-latency;worst frequency error 9-16, cents;-0.9607;>10 susp, >1e+04 bad;ok
+S1_220Hz;live low-latency;jitter 1-8, median dB/frame;0;>0.5 susp, >1 bad;ok
+S1_220Hz;live low-latency;jitter 1-8, median cents/frame;0.04127;>2 susp, >5 bad;ok
+S1_220Hz;live low-latency;bandwidth 1-8, mean;0.05268;>0.1 susp, >0.2 bad;ok
+S1_220Hz;live low-latency;bandwidth 1-8, mean of the frame's largest;0.1045;>0.1 susp, >0.2 bad;suspicious
+S1_220Hz;live low-latency;active partials, mean;93;-;info
+S1_220Hz;live low-latency;harmonicIndex right, share of 1-8;1;-;info
+S1_220Hz;live low-latency;slot = harmonicIndex-1, share of 1-8;1;-;info
+S1_220Hz;live low-latency;polyphonic frames, share;0;-;info
+S1_220Hz;live low-latency;noisiness, median;0.9963;-;info
+S1_220Hz;live low-latency;residual level as synthesised re tone (no noise present), dB +60;46.84;>30 susp, >45 bad;bad
+S1_220Hz;live high-precision;F0 error median, cents;0.05295;>25 susp, >50 bad;ok
+S1_220Hz;live high-precision;F0 error p95, cents;0.05295;-;info
+S1_220Hz;live high-precision;octave-error share of voiced frames;0;>0.005 susp, >0.02 bad;ok
+S1_220Hz;live high-precision;unvoiced share;0;>0.02 susp, >0.2 bad;ok
+S1_220Hz;live high-precision;partials 1-8 missing (<50% of frames);0;>0.5 susp, >0.5 bad;ok
+S1_220Hz;live high-precision;partials 9-16 missing;0;>0.5 susp, >100 bad;ok
+S1_220Hz;live high-precision;spurious or duplicate partials per frame (> -40 dB);5;>0.5 susp, >3 bad;bad
+S1_220Hz;live high-precision;of these, off the harmonic grid of F0;0;-;info
+S1_220Hz;live high-precision;worst amplitude error 1-8, dB;-2.369;>1.5 susp, >3 bad;suspicious
+S1_220Hz;live high-precision;worst amplitude error 9-16, dB;-2.351;>3 susp, >100 bad;ok
+S1_220Hz;live high-precision;worst frequency error 1-8, cents;-5.885;>5 susp, >10 bad;suspicious
+S1_220Hz;live high-precision;worst frequency error 9-16, cents;-0.9607;>10 susp, >1e+04 bad;ok
+S1_220Hz;live high-precision;jitter 1-8, median dB/frame;0;>0.5 susp, >1 bad;ok
+S1_220Hz;live high-precision;jitter 1-8, median cents/frame;0.04127;>2 susp, >5 bad;ok
+S1_220Hz;live high-precision;bandwidth 1-8, mean;0.05268;>0.1 susp, >0.2 bad;ok
+S1_220Hz;live high-precision;bandwidth 1-8, mean of the frame's largest;0.1045;>0.1 susp, >0.2 bad;suspicious
+S1_220Hz;live high-precision;active partials, mean;90.65;-;info
+S1_220Hz;live high-precision;harmonicIndex right, share of 1-8;1;-;info
+S1_220Hz;live high-precision;slot = harmonicIndex-1, share of 1-8;1;-;info
+S1_220Hz;live high-precision;polyphonic frames, share;0;-;info
+S1_220Hz;live high-precision;noisiness, median;0.9963;-;info
+S1_220Hz;live high-precision;residual level as synthesised re tone (no noise present), dB +60;46.84;>30 susp, >45 bad;bad
+S1_220Hz;live low-latency - offline;worst amplitude difference 1-8, dB;0;>3 susp, >1e+09 bad;ok
+S1_220Hz;live low-latency - offline;worst frequency difference 1-8, cents;0;>10 susp, >1e+09 bad;ok
+S1_220Hz;live low-latency - offline;partials 1-8 in one path only;0;>0.5 susp, >1e+09 bad;ok
+S1_220Hz;live high-precision - offline;worst amplitude difference 1-8, dB;0;>3 susp, >1e+09 bad;ok
+S1_220Hz;live high-precision - offline;worst frequency difference 1-8, cents;0;>10 susp, >1e+09 bad;ok
+S1_220Hz;live high-precision - offline;partials 1-8 in one path only;0;>0.5 susp, >1e+09 bad;ok
+S1_220Hz;offline ADSR of a constant tone;attack ms (true 0);464.4;>50 susp, >200 bad;bad
+S1_220Hz;offline ADSR of a constant tone;sustain, dB (true 0);0;>1 susp, >3 bad;ok
+S1_220Hz;offline ADSR;attack ms;464.4;-;info
+S1_220Hz;offline ADSR;decay ms;100;-;info
+S1_220Hz;offline ADSR;sustain;1;-;info
+S1_220Hz;offline ADSR;release ms;100;-;info
+S1_440Hz;offline;F0 error median, cents;0.3925;>25 susp, >50 bad;ok
+S1_440Hz;offline;F0 error p95, cents;0.3925;-;info
+S1_440Hz;offline;octave-error share of voiced frames;0;>0.005 susp, >0.02 bad;ok
+S1_440Hz;offline;unvoiced share;0;>0.02 susp, >0.2 bad;ok
+S1_440Hz;offline;partials 1-8 missing (<50% of frames);0;>0.5 susp, >0.5 bad;ok
+S1_440Hz;offline;partials 9-16 missing;0;>0.5 susp, >100 bad;ok
+S1_440Hz;offline;spurious or duplicate partials per frame (> -40 dB);1.345;>0.5 susp, >3 bad;suspicious
+S1_440Hz;offline;of these, off the harmonic grid of F0;0.4772;-;info
+S1_440Hz;offline;worst amplitude error 1-8, dB;-1.099;>1.5 susp, >3 bad;ok
+S1_440Hz;offline;worst amplitude error 9-16, dB;-1.39;>3 susp, >100 bad;ok
+S1_440Hz;offline;worst frequency error 1-8, cents;-5.131;>5 susp, >10 bad;suspicious
+S1_440Hz;offline;worst frequency error 9-16, cents;-0.448;>10 susp, >1e+04 bad;ok
+S1_440Hz;offline;jitter 1-8, median dB/frame;0;>0.5 susp, >1 bad;ok
+S1_440Hz;offline;jitter 1-8, median cents/frame;0.05965;>2 susp, >5 bad;ok
+S1_440Hz;offline;bandwidth 1-8, mean;0.000998;>0.1 susp, >0.2 bad;ok
+S1_440Hz;offline;bandwidth 1-8, mean of the frame's largest;0.002242;>0.1 susp, >0.2 bad;ok
+S1_440Hz;offline;active partials, mean;55.32;-;info
+S1_440Hz;offline;harmonicIndex right, share of 1-8;1;-;info
+S1_440Hz;offline;slot = harmonicIndex-1, share of 1-8;1;-;info
+S1_440Hz;offline;polyphonic frames, share;0;-;info
+S1_440Hz;offline;noisiness, median;0.06538;-;info
+S1_440Hz;offline;residual level as synthesised re tone (no noise present), dB +60;55.44;>30 susp, >45 bad;bad
+S1_440Hz;live low-latency;F0 error median, cents;0.5543;>25 susp, >50 bad;ok
+S1_440Hz;live low-latency;F0 error p95, cents;0.5543;-;info
+S1_440Hz;live low-latency;octave-error share of voiced frames;0;>0.005 susp, >0.02 bad;ok
+S1_440Hz;live low-latency;unvoiced share;0;>0.02 susp, >0.2 bad;ok
+S1_440Hz;live low-latency;partials 1-8 missing (<50% of frames);0;>0.5 susp, >0.5 bad;ok
+S1_440Hz;live low-latency;partials 9-16 missing;0;>0.5 susp, >100 bad;ok
+S1_440Hz;live low-latency;spurious or duplicate partials per frame (> -40 dB);1;>0.5 susp, >3 bad;suspicious
+S1_440Hz;live low-latency;of these, off the harmonic grid of F0;0;-;info
+S1_440Hz;live low-latency;worst amplitude error 1-8, dB;-1.099;>1.5 susp, >3 bad;ok
+S1_440Hz;live low-latency;worst amplitude error 9-16, dB;-1.39;>3 susp, >100 bad;ok
+S1_440Hz;live low-latency;worst frequency error 1-8, cents;-5.131;>5 susp, >10 bad;suspicious
+S1_440Hz;live low-latency;worst frequency error 9-16, cents;-0.448;>10 susp, >1e+04 bad;ok
+S1_440Hz;live low-latency;jitter 1-8, median dB/frame;0;>0.5 susp, >1 bad;ok
+S1_440Hz;live low-latency;jitter 1-8, median cents/frame;0.05965;>2 susp, >5 bad;ok
+S1_440Hz;live low-latency;bandwidth 1-8, mean;0.000998;>0.1 susp, >0.2 bad;ok
+S1_440Hz;live low-latency;bandwidth 1-8, mean of the frame's largest;0.002242;>0.1 susp, >0.2 bad;ok
+S1_440Hz;live low-latency;active partials, mean;49;-;info
+S1_440Hz;live low-latency;harmonicIndex right, share of 1-8;1;-;info
+S1_440Hz;live low-latency;slot = harmonicIndex-1, share of 1-8;1;-;info
+S1_440Hz;live low-latency;polyphonic frames, share;0;-;info
+S1_440Hz;live low-latency;noisiness, median;0.9963;-;info
+S1_440Hz;live low-latency;residual level as synthesised re tone (no noise present), dB +60;40.81;>30 susp, >45 bad;suspicious
+S1_440Hz;live high-precision;F0 error median, cents;0.4969;>25 susp, >50 bad;ok
+S1_440Hz;live high-precision;F0 error p95, cents;0.4969;-;info
+S1_440Hz;live high-precision;octave-error share of voiced frames;0;>0.005 susp, >0.02 bad;ok
+S1_440Hz;live high-precision;unvoiced share;0;>0.02 susp, >0.2 bad;ok
+S1_440Hz;live high-precision;partials 1-8 missing (<50% of frames);0;>0.5 susp, >0.5 bad;ok
+S1_440Hz;live high-precision;partials 9-16 missing;0;>0.5 susp, >100 bad;ok
+S1_440Hz;live high-precision;spurious or duplicate partials per frame (> -40 dB);1.437;>0.5 susp, >3 bad;suspicious
+S1_440Hz;live high-precision;of these, off the harmonic grid of F0;0.6142;-;info
+S1_440Hz;live high-precision;worst amplitude error 1-8, dB;-1.085;>1.5 susp, >3 bad;ok
+S1_440Hz;live high-precision;worst amplitude error 9-16, dB;-1.37;>3 susp, >100 bad;ok
+S1_440Hz;live high-precision;worst frequency error 1-8, cents;-5.131;>5 susp, >10 bad;suspicious
+S1_440Hz;live high-precision;worst frequency error 9-16, cents;-0.448;>10 susp, >1e+04 bad;ok
+S1_440Hz;live high-precision;jitter 1-8, median dB/frame;0;>0.5 susp, >1 bad;ok
+S1_440Hz;live high-precision;jitter 1-8, median cents/frame;0.05965;>2 susp, >5 bad;ok
+S1_440Hz;live high-precision;bandwidth 1-8, mean;0.0009985;>0.1 susp, >0.2 bad;ok
+S1_440Hz;live high-precision;bandwidth 1-8, mean of the frame's largest;0.002242;>0.1 susp, >0.2 bad;ok
+S1_440Hz;live high-precision;active partials, mean;59.57;-;info
+S1_440Hz;live high-precision;harmonicIndex right, share of 1-8;1;-;info
+S1_440Hz;live high-precision;slot = harmonicIndex-1, share of 1-8;1;-;info
+S1_440Hz;live high-precision;polyphonic frames, share;0;-;info
+S1_440Hz;live high-precision;noisiness, median;0.9963;-;info
+S1_440Hz;live high-precision;residual level as synthesised re tone (no noise present), dB +60;40.48;>30 susp, >45 bad;suspicious
+S1_440Hz;live low-latency - offline;worst amplitude difference 1-8, dB;0;>3 susp, >1e+09 bad;ok
+S1_440Hz;live low-latency - offline;worst frequency difference 1-8, cents;0;>10 susp, >1e+09 bad;ok
+S1_440Hz;live low-latency - offline;partials 1-8 in one path only;0;>0.5 susp, >1e+09 bad;ok
+S1_440Hz;live high-precision - offline;worst amplitude difference 1-8, dB;0.01772;>3 susp, >1e+09 bad;ok
+S1_440Hz;live high-precision - offline;worst frequency difference 1-8, cents;0;>10 susp, >1e+09 bad;ok
+S1_440Hz;live high-precision - offline;partials 1-8 in one path only;0;>0.5 susp, >1e+09 bad;ok
+S1_440Hz;offline ADSR of a constant tone;attack ms (true 0);197.4;>50 susp, >200 bad;suspicious
+S1_440Hz;offline ADSR of a constant tone;sustain, dB (true 0);-0.1663;>1 susp, >3 bad;ok
+S1_440Hz;offline ADSR;attack ms;197.4;-;info
+S1_440Hz;offline ADSR;decay ms;34.83;-;info
+S1_440Hz;offline ADSR;sustain;0.981;-;info
+S1_440Hz;offline ADSR;release ms;2601;-;info
+S1_880Hz;offline;F0 error median, cents;1.052;>25 susp, >50 bad;ok
+S1_880Hz;offline;F0 error p95, cents;1.052;-;info
+S1_880Hz;offline;octave-error share of voiced frames;0;>0.005 susp, >0.02 bad;ok
+S1_880Hz;offline;unvoiced share;0;>0.02 susp, >0.2 bad;ok
+S1_880Hz;offline;partials 1-8 missing (<50% of frames);0;>0.5 susp, >0.5 bad;ok
+S1_880Hz;offline;partials 9-16 missing;0;>0.5 susp, >100 bad;ok
+S1_880Hz;offline;spurious or duplicate partials per frame (> -40 dB);7.076;>0.5 susp, >3 bad;bad
+S1_880Hz;offline;of these, off the harmonic grid of F0;6.934;-;info
+S1_880Hz;offline;worst amplitude error 1-8, dB;-2.339;>1.5 susp, >3 bad;suspicious
+S1_880Hz;offline;worst amplitude error 9-16, dB;-4.164;>3 susp, >100 bad;suspicious
+S1_880Hz;offline;worst frequency error 1-8, cents;-1.734;>5 susp, >10 bad;ok
+S1_880Hz;offline;worst frequency error 9-16, cents;-0.2686;>10 susp, >1e+04 bad;ok
+S1_880Hz;offline;jitter 1-8, median dB/frame;0.01239;>0.5 susp, >1 bad;ok
+S1_880Hz;offline;jitter 1-8, median cents/frame;0.07769;>2 susp, >5 bad;ok
+S1_880Hz;offline;bandwidth 1-8, mean;0.138;>0.1 susp, >0.2 bad;suspicious
+S1_880Hz;offline;bandwidth 1-8, mean of the frame's largest;0.3625;>0.1 susp, >0.2 bad;bad
+S1_880Hz;offline;active partials, mean;34.17;-;info
+S1_880Hz;offline;harmonicIndex right, share of 1-8;0.9859;-;info
+S1_880Hz;offline;slot = harmonicIndex-1, share of 1-8;0.1829;-;info
+S1_880Hz;offline;polyphonic frames, share;0;-;info
+S1_880Hz;offline;noisiness, median;0.06253;-;info
+S1_880Hz;offline;residual level as synthesised re tone (no noise present), dB +60;54.51;>30 susp, >45 bad;bad
+S1_880Hz;live low-latency;F0 error median, cents;1.262;>25 susp, >50 bad;ok
+S1_880Hz;live low-latency;F0 error p95, cents;1.262;-;info
+S1_880Hz;live low-latency;octave-error share of voiced frames;0;>0.005 susp, >0.02 bad;ok
+S1_880Hz;live low-latency;unvoiced share;0;>0.02 susp, >0.2 bad;ok
+S1_880Hz;live low-latency;partials 1-8 missing (<50% of frames);0;>0.5 susp, >0.5 bad;ok
+S1_880Hz;live low-latency;partials 9-16 missing;0;>0.5 susp, >100 bad;ok
+S1_880Hz;live low-latency;spurious or duplicate partials per frame (> -40 dB);7.076;>0.5 susp, >3 bad;bad
+S1_880Hz;live low-latency;of these, off the harmonic grid of F0;6.934;-;info
+S1_880Hz;live low-latency;worst amplitude error 1-8, dB;-2.339;>1.5 susp, >3 bad;suspicious
+S1_880Hz;live low-latency;worst amplitude error 9-16, dB;-4.164;>3 susp, >100 bad;suspicious
+S1_880Hz;live low-latency;worst frequency error 1-8, cents;-1.734;>5 susp, >10 bad;ok
+S1_880Hz;live low-latency;worst frequency error 9-16, cents;-0.2686;>10 susp, >1e+04 bad;ok
+S1_880Hz;live low-latency;jitter 1-8, median dB/frame;0.01239;>0.5 susp, >1 bad;ok
+S1_880Hz;live low-latency;jitter 1-8, median cents/frame;0.07769;>2 susp, >5 bad;ok
+S1_880Hz;live low-latency;bandwidth 1-8, mean;0.138;>0.1 susp, >0.2 bad;suspicious
+S1_880Hz;live low-latency;bandwidth 1-8, mean of the frame's largest;0.3625;>0.1 susp, >0.2 bad;bad
+S1_880Hz;live low-latency;active partials, mean;34.17;-;info
+S1_880Hz;live low-latency;harmonicIndex right, share of 1-8;0.9859;-;info
+S1_880Hz;live low-latency;slot = harmonicIndex-1, share of 1-8;0.1829;-;info
+S1_880Hz;live low-latency;polyphonic frames, share;0;-;info
+S1_880Hz;live low-latency;noisiness, median;0.9963;-;info
+S1_880Hz;live low-latency;residual level as synthesised re tone (no noise present), dB +60;41.6;>30 susp, >45 bad;suspicious
+S1_880Hz;live high-precision;F0 error median, cents;1.168;>25 susp, >50 bad;ok
+S1_880Hz;live high-precision;F0 error p95, cents;1.168;-;info
+S1_880Hz;live high-precision;octave-error share of voiced frames;0;>0.005 susp, >0.02 bad;ok
+S1_880Hz;live high-precision;unvoiced share;0;>0.02 susp, >0.2 bad;ok
+S1_880Hz;live high-precision;partials 1-8 missing (<50% of frames);0;>0.5 susp, >0.5 bad;ok
+S1_880Hz;live high-precision;partials 9-16 missing;0;>0.5 susp, >100 bad;ok
+S1_880Hz;live high-precision;spurious or duplicate partials per frame (> -40 dB);7.695;>0.5 susp, >3 bad;bad
+S1_880Hz;live high-precision;of these, off the harmonic grid of F0;7.589;-;info
+S1_880Hz;live high-precision;worst amplitude error 1-8, dB;-4.528;>1.5 susp, >3 bad;bad
+S1_880Hz;live high-precision;worst amplitude error 9-16, dB;-5.972;>3 susp, >100 bad;suspicious
+S1_880Hz;live high-precision;worst frequency error 1-8, cents;-1.733;>5 susp, >10 bad;ok
+S1_880Hz;live high-precision;worst frequency error 9-16, cents;0.2812;>10 susp, >1e+04 bad;ok
+S1_880Hz;live high-precision;jitter 1-8, median dB/frame;0;>0.5 susp, >1 bad;ok
+S1_880Hz;live high-precision;jitter 1-8, median cents/frame;0.07834;>2 susp, >5 bad;ok
+S1_880Hz;live high-precision;bandwidth 1-8, mean;0.1829;>0.1 susp, >0.2 bad;suspicious
+S1_880Hz;live high-precision;bandwidth 1-8, mean of the frame's largest;0.4769;>0.1 susp, >0.2 bad;bad
+S1_880Hz;live high-precision;active partials, mean;36.09;-;info
+S1_880Hz;live high-precision;harmonicIndex right, share of 1-8;0.9837;-;info
+S1_880Hz;live high-precision;slot = harmonicIndex-1, share of 1-8;0.2956;-;info
+S1_880Hz;live high-precision;polyphonic frames, share;0;-;info
+S1_880Hz;live high-precision;noisiness, median;0.9963;-;info
+S1_880Hz;live high-precision;residual level as synthesised re tone (no noise present), dB +60;41.47;>30 susp, >45 bad;suspicious
+S1_880Hz;live low-latency - offline;worst amplitude difference 1-8, dB;0;>3 susp, >1e+09 bad;ok
+S1_880Hz;live low-latency - offline;worst frequency difference 1-8, cents;0;>10 susp, >1e+09 bad;ok
+S1_880Hz;live low-latency - offline;partials 1-8 in one path only;0;>0.5 susp, >1e+09 bad;ok
+S1_880Hz;live high-precision - offline;worst amplitude difference 1-8, dB;-2.774;>3 susp, >1e+09 bad;ok
+S1_880Hz;live high-precision - offline;worst frequency difference 1-8, cents;0.01728;>10 susp, >1e+09 bad;ok
+S1_880Hz;live high-precision - offline;partials 1-8 in one path only;0;>0.5 susp, >1e+09 bad;ok
+S1_880Hz;offline ADSR of a constant tone;attack ms (true 0);464.4;>50 susp, >200 bad;bad
+S1_880Hz;offline ADSR of a constant tone;sustain, dB (true 0);-0.1214;>1 susp, >3 bad;ok
+S1_880Hz;offline ADSR;attack ms;464.4;-;info
+S1_880Hz;offline ADSR;decay ms;11.61;-;info
+S1_880Hz;offline ADSR;sustain;0.9861;-;info
+S1_880Hz;offline ADSR;release ms;100;-;info
+S1_1760Hz;offline;F0 error median, cents;2.074;>25 susp, >50 bad;ok
+S1_1760Hz;offline;F0 error p95, cents;2.074;-;info
+S1_1760Hz;offline;octave-error share of voiced frames;0;>0.005 susp, >0.02 bad;ok
+S1_1760Hz;offline;unvoiced share;0;>0.02 susp, >0.2 bad;ok
+S1_1760Hz;offline;partials 1-8 missing (<50% of frames);0;>0.5 susp, >0.5 bad;ok
+S1_1760Hz;offline;partials 9-16 missing;0;>0.5 susp, >100 bad;ok
+S1_1760Hz;offline;spurious or duplicate partials per frame (> -40 dB);4.01;>0.5 susp, >3 bad;bad
+S1_1760Hz;offline;of these, off the harmonic grid of F0;3.99;-;info
+S1_1760Hz;offline;worst amplitude error 1-8, dB;-8.014;>1.5 susp, >3 bad;bad
+S1_1760Hz;offline;worst amplitude error 9-16, dB;-23.37;>3 susp, >100 bad;suspicious
+S1_1760Hz;offline;worst frequency error 1-8, cents;0.8686;>5 susp, >10 bad;ok
+S1_1760Hz;offline;worst frequency error 9-16, cents;0.2027;>10 susp, >1e+04 bad;ok
+S1_1760Hz;offline;jitter 1-8, median dB/frame;3.538;>0.5 susp, >1 bad;bad
+S1_1760Hz;offline;jitter 1-8, median cents/frame;0.1467;>2 susp, >5 bad;ok
+S1_1760Hz;offline;bandwidth 1-8, mean;0.4002;>0.1 susp, >0.2 bad;bad
+S1_1760Hz;offline;bandwidth 1-8, mean of the frame's largest;0.6332;>0.1 susp, >0.2 bad;bad
+S1_1760Hz;offline;active partials, mean;18.12;-;info
+S1_1760Hz;offline;harmonicIndex right, share of 1-8;0.7016;-;info
+S1_1760Hz;offline;slot = harmonicIndex-1, share of 1-8;0.003354;-;info
+S1_1760Hz;offline;polyphonic frames, share;0;-;info
+S1_1760Hz;offline;noisiness, median;0.05196;-;info
+S1_1760Hz;offline;residual level as synthesised re tone (no noise present), dB +60;58.45;>30 susp, >45 bad;bad
+S1_1760Hz;live low-latency;F0 error median, cents;2.309;>25 susp, >50 bad;ok
+S1_1760Hz;live low-latency;F0 error p95, cents;2.309;-;info
+S1_1760Hz;live low-latency;octave-error share of voiced frames;0;>0.005 susp, >0.02 bad;ok
+S1_1760Hz;live low-latency;unvoiced share;0;>0.02 susp, >0.2 bad;ok
+S1_1760Hz;live low-latency;partials 1-8 missing (<50% of frames);0;>0.5 susp, >0.5 bad;ok
+S1_1760Hz;live low-latency;partials 9-16 missing;0;>0.5 susp, >100 bad;ok
+S1_1760Hz;live low-latency;spurious or duplicate partials per frame (> -40 dB);4.01;>0.5 susp, >3 bad;bad
+S1_1760Hz;live low-latency;of these, off the harmonic grid of F0;3.99;-;info
+S1_1760Hz;live low-latency;worst amplitude error 1-8, dB;-8.014;>1.5 susp, >3 bad;bad
+S1_1760Hz;live low-latency;worst amplitude error 9-16, dB;-23.37;>3 susp, >100 bad;suspicious
+S1_1760Hz;live low-latency;worst frequency error 1-8, cents;0.8686;>5 susp, >10 bad;ok
+S1_1760Hz;live low-latency;worst frequency error 9-16, cents;0.2027;>10 susp, >1e+04 bad;ok
+S1_1760Hz;live low-latency;jitter 1-8, median dB/frame;3.538;>0.5 susp, >1 bad;bad
+S1_1760Hz;live low-latency;jitter 1-8, median cents/frame;0.1467;>2 susp, >5 bad;ok
+S1_1760Hz;live low-latency;bandwidth 1-8, mean;0.4002;>0.1 susp, >0.2 bad;bad
+S1_1760Hz;live low-latency;bandwidth 1-8, mean of the frame's largest;0.6332;>0.1 susp, >0.2 bad;bad
+S1_1760Hz;live low-latency;active partials, mean;18.12;-;info
+S1_1760Hz;live low-latency;harmonicIndex right, share of 1-8;0.7016;-;info
+S1_1760Hz;live low-latency;slot = harmonicIndex-1, share of 1-8;0.003354;-;info
+S1_1760Hz;live low-latency;polyphonic frames, share;0;-;info
+S1_1760Hz;live low-latency;noisiness, median;0.9963;-;info
+S1_1760Hz;live low-latency;residual level as synthesised re tone (no noise present), dB +60;42.83;>30 susp, >45 bad;suspicious
+S1_1760Hz;live high-precision;F0 error median, cents;2.167;>25 susp, >50 bad;ok
+S1_1760Hz;live high-precision;F0 error p95, cents;2.167;-;info
+S1_1760Hz;live high-precision;octave-error share of voiced frames;0;>0.005 susp, >0.02 bad;ok
+S1_1760Hz;live high-precision;unvoiced share;0;>0.02 susp, >0.2 bad;ok
+S1_1760Hz;live high-precision;partials 1-8 missing (<50% of frames);1;>0.5 susp, >0.5 bad;bad
+S1_1760Hz;live high-precision;partials 9-16 missing;3;>0.5 susp, >100 bad;suspicious
+S1_1760Hz;live high-precision;spurious or duplicate partials per frame (> -40 dB);2.376;>0.5 susp, >3 bad;suspicious
+S1_1760Hz;live high-precision;of these, off the harmonic grid of F0;2.345;-;info
+S1_1760Hz;live high-precision;worst amplitude error 1-8, dB;-35.05;>1.5 susp, >3 bad;bad
+S1_1760Hz;live high-precision;worst amplitude error 9-16, dB;0;>3 susp, >100 bad;ok
+S1_1760Hz;live high-precision;worst frequency error 1-8, cents;0.914;>5 susp, >10 bad;ok
+S1_1760Hz;live high-precision;worst frequency error 9-16, cents;0;>10 susp, >1e+04 bad;ok
+S1_1760Hz;live high-precision;jitter 1-8, median dB/frame;5.218;>0.5 susp, >1 bad;bad
+S1_1760Hz;live high-precision;jitter 1-8, median cents/frame;60.92;>2 susp, >5 bad;bad
+S1_1760Hz;live high-precision;bandwidth 1-8, mean;0.5309;>0.1 susp, >0.2 bad;bad
+S1_1760Hz;live high-precision;bandwidth 1-8, mean of the frame's largest;0.7462;>0.1 susp, >0.2 bad;bad
+S1_1760Hz;live high-precision;active partials, mean;19.86;-;info
+S1_1760Hz;live high-precision;harmonicIndex right, share of 1-8;0.6016;-;info
+S1_1760Hz;live high-precision;slot = harmonicIndex-1, share of 1-8;0;-;info
+S1_1760Hz;live high-precision;polyphonic frames, share;0;-;info
+S1_1760Hz;live high-precision;noisiness, median;0.9963;-;info
+S1_1760Hz;live high-precision;residual level as synthesised re tone (no noise present), dB +60;41.83;>30 susp, >45 bad;suspicious
+S1_1760Hz;live low-latency - offline;worst amplitude difference 1-8, dB;0;>3 susp, >1e+09 bad;ok
+S1_1760Hz;live low-latency - offline;worst frequency difference 1-8, cents;0;>10 susp, >1e+09 bad;ok
+S1_1760Hz;live low-latency - offline;partials 1-8 in one path only;0;>0.5 susp, >1e+09 bad;ok
+S1_1760Hz;live high-precision - offline;worst amplitude difference 1-8, dB;-30.7;>3 susp, >1e+09 bad;suspicious
+S1_1760Hz;live high-precision - offline;worst frequency difference 1-8, cents;-0.07406;>10 susp, >1e+09 bad;ok
+S1_1760Hz;live high-precision - offline;partials 1-8 in one path only;1;>0.5 susp, >1e+09 bad;suspicious
+S1_1760Hz;offline ADSR of a constant tone;attack ms (true 0);1858;>50 susp, >200 bad;bad
+S1_1760Hz;offline ADSR of a constant tone;sustain, dB (true 0);-0.07976;>1 susp, >3 bad;ok
+S1_1760Hz;offline ADSR;attack ms;1858;-;info
+S1_1760Hz;offline ADSR;decay ms;11.61;-;info
+S1_1760Hz;offline ADSR;sustain;0.9909;-;info
+S1_1760Hz;offline ADSR;release ms;100;-;info
+S1_3520Hz;offline (outside F0 range);F0 error median, cents;1.975;>25 susp, >50 bad;ok
+S1_3520Hz;offline (outside F0 range);F0 error p95, cents;1.975;-;info
+S1_3520Hz;offline (outside F0 range);octave-error share of voiced frames;0;>0.005 susp, >0.02 bad;ok
+S1_3520Hz;offline (outside F0 range);unvoiced share;0;>0.02 susp, >0.2 bad;ok
+S1_3520Hz;offline (outside F0 range);partials 1-8 missing (<50% of frames);0;>0.5 susp, >0.5 bad;ok
+S1_3520Hz;offline (outside F0 range);partials 9-16 missing;0;>0.5 susp, >100 bad;ok
+S1_3520Hz;offline (outside F0 range);spurious or duplicate partials per frame (> -40 dB);0;>0.5 susp, >3 bad;ok
+S1_3520Hz;offline (outside F0 range);of these, off the harmonic grid of F0;0;-;info
+S1_3520Hz;offline (outside F0 range);worst amplitude error 1-8, dB;-0.4537;>1.5 susp, >3 bad;ok
+S1_3520Hz;offline (outside F0 range);worst amplitude error 9-16, dB;0;>3 susp, >100 bad;ok
+S1_3520Hz;offline (outside F0 range);worst frequency error 1-8, cents;0.7048;>5 susp, >10 bad;ok
+S1_3520Hz;offline (outside F0 range);worst frequency error 9-16, cents;0;>10 susp, >1e+04 bad;ok
+S1_3520Hz;offline (outside F0 range);jitter 1-8, median dB/frame;0;>0.5 susp, >1 bad;ok
+S1_3520Hz;offline (outside F0 range);jitter 1-8, median cents/frame;0.0001601;>2 susp, >5 bad;ok
+S1_3520Hz;offline (outside F0 range);bandwidth 1-8, mean;0.001096;>0.1 susp, >0.2 bad;ok
+S1_3520Hz;offline (outside F0 range);bandwidth 1-8, mean of the frame's largest;0.002094;>0.1 susp, >0.2 bad;ok
+S1_3520Hz;offline (outside F0 range);active partials, mean;6;-;info
+S1_3520Hz;offline (outside F0 range);harmonicIndex right, share of 1-8;1;-;info
+S1_3520Hz;offline (outside F0 range);slot = harmonicIndex-1, share of 1-8;1;-;info
+S1_3520Hz;offline (outside F0 range);polyphonic frames, share;0;-;info
+S1_3520Hz;offline (outside F0 range);noisiness, median;0.05701;-;info
+S1_3520Hz;offline (outside F0 range);residual level as synthesised re tone (no noise present), dB +60;59.66;>30 susp, >45 bad;suspicious
+S1_3520Hz;live low-latency (outside F0 range);F0 error median, cents;2.139;>25 susp, >50 bad;ok
+S1_3520Hz;live low-latency (outside F0 range);F0 error p95, cents;2.139;-;info
+S1_3520Hz;live low-latency (outside F0 range);octave-error share of voiced frames;0;>0.005 susp, >0.02 bad;ok
+S1_3520Hz;live low-latency (outside F0 range);unvoiced share;0;>0.02 susp, >0.2 bad;ok
+S1_3520Hz;live low-latency (outside F0 range);partials 1-8 missing (<50% of frames);0;>0.5 susp, >0.5 bad;ok
+S1_3520Hz;live low-latency (outside F0 range);partials 9-16 missing;0;>0.5 susp, >100 bad;ok
+S1_3520Hz;live low-latency (outside F0 range);spurious or duplicate partials per frame (> -40 dB);0;>0.5 susp, >3 bad;ok
+S1_3520Hz;live low-latency (outside F0 range);of these, off the harmonic grid of F0;0;-;info
+S1_3520Hz;live low-latency (outside F0 range);worst amplitude error 1-8, dB;-0.4537;>1.5 susp, >3 bad;ok
+S1_3520Hz;live low-latency (outside F0 range);worst amplitude error 9-16, dB;0;>3 susp, >100 bad;ok
+S1_3520Hz;live low-latency (outside F0 range);worst frequency error 1-8, cents;0.7048;>5 susp, >10 bad;ok
+S1_3520Hz;live low-latency (outside F0 range);worst frequency error 9-16, cents;0;>10 susp, >1e+04 bad;ok
+S1_3520Hz;live low-latency (outside F0 range);jitter 1-8, median dB/frame;0;>0.5 susp, >1 bad;ok
+S1_3520Hz;live low-latency (outside F0 range);jitter 1-8, median cents/frame;0.0001601;>2 susp, >5 bad;ok
+S1_3520Hz;live low-latency (outside F0 range);bandwidth 1-8, mean;0.001096;>0.1 susp, >0.2 bad;ok
+S1_3520Hz;live low-latency (outside F0 range);bandwidth 1-8, mean of the frame's largest;0.002094;>0.1 susp, >0.2 bad;ok
+S1_3520Hz;live low-latency (outside F0 range);active partials, mean;6;-;info
+S1_3520Hz;live low-latency (outside F0 range);harmonicIndex right, share of 1-8;1;-;info
+S1_3520Hz;live low-latency (outside F0 range);slot = harmonicIndex-1, share of 1-8;1;-;info
+S1_3520Hz;live low-latency (outside F0 range);polyphonic frames, share;0;-;info
+S1_3520Hz;live low-latency (outside F0 range);noisiness, median;0.9963;-;info
+S1_3520Hz;live low-latency (outside F0 range);residual level as synthesised re tone (no noise present), dB +60;47.53;>30 susp, >45 bad;suspicious
+S1_3520Hz;live high-precision (outside F0 range);F0 error median, cents;2.021;>25 susp, >50 bad;ok
+S1_3520Hz;live high-precision (outside F0 range);F0 error p95, cents;2.021;-;info
+S1_3520Hz;live high-precision (outside F0 range);octave-error share of voiced frames;0;>0.005 susp, >0.02 bad;ok
+S1_3520Hz;live high-precision (outside F0 range);unvoiced share;0;>0.02 susp, >0.2 bad;ok
+S1_3520Hz;live high-precision (outside F0 range);partials 1-8 missing (<50% of frames);0;>0.5 susp, >0.5 bad;ok
+S1_3520Hz;live high-precision (outside F0 range);partials 9-16 missing;0;>0.5 susp, >100 bad;ok
+S1_3520Hz;live high-precision (outside F0 range);spurious or duplicate partials per frame (> -40 dB);4.472;>0.5 susp, >3 bad;suspicious
+S1_3520Hz;live high-precision (outside F0 range);of these, off the harmonic grid of F0;4.147;-;info
+S1_3520Hz;live high-precision (outside F0 range);worst amplitude error 1-8, dB;-35.34;>1.5 susp, >3 bad;suspicious
+S1_3520Hz;live high-precision (outside F0 range);worst amplitude error 9-16, dB;0;>3 susp, >100 bad;ok
+S1_3520Hz;live high-precision (outside F0 range);worst frequency error 1-8, cents;0.7052;>5 susp, >10 bad;ok
+S1_3520Hz;live high-precision (outside F0 range);worst frequency error 9-16, cents;0;>10 susp, >1e+04 bad;ok
+S1_3520Hz;live high-precision (outside F0 range);jitter 1-8, median dB/frame;4.72;>0.5 susp, >1 bad;suspicious
+S1_3520Hz;live high-precision (outside F0 range);jitter 1-8, median cents/frame;65.96;>2 susp, >5 bad;suspicious
+S1_3520Hz;live high-precision (outside F0 range);bandwidth 1-8, mean;0.5785;>0.1 susp, >0.2 bad;suspicious
+S1_3520Hz;live high-precision (outside F0 range);bandwidth 1-8, mean of the frame's largest;0.7824;>0.1 susp, >0.2 bad;suspicious
+S1_3520Hz;live high-precision (outside F0 range);active partials, mean;37.85;-;info
+S1_3520Hz;live high-precision (outside F0 range);harmonicIndex right, share of 1-8;0.5151;-;info
+S1_3520Hz;live high-precision (outside F0 range);slot = harmonicIndex-1, share of 1-8;0;-;info
+S1_3520Hz;live high-precision (outside F0 range);polyphonic frames, share;0;-;info
+S1_3520Hz;live high-precision (outside F0 range);noisiness, median;0.9963;-;info
+S1_3520Hz;live high-precision (outside F0 range);residual level as synthesised re tone (no noise present), dB +60;37.71;>30 susp, >45 bad;suspicious
+S1_3520Hz;live low-latency - offline;worst amplitude difference 1-8, dB;0;>3 susp, >1e+09 bad;ok
+S1_3520Hz;live low-latency - offline;worst frequency difference 1-8, cents;0;>10 susp, >1e+09 bad;ok
+S1_3520Hz;live low-latency - offline;partials 1-8 in one path only;0;>0.5 susp, >1e+09 bad;ok
+S1_3520Hz;live high-precision - offline;worst amplitude difference 1-8, dB;-34.92;>3 susp, >1e+09 bad;suspicious
+S1_3520Hz;live high-precision - offline;worst frequency difference 1-8, cents;0.0003601;>10 susp, >1e+09 bad;ok
+S1_3520Hz;live high-precision - offline;partials 1-8 in one path only;0;>0.5 susp, >1e+09 bad;ok
+S1_3520Hz;offline ADSR of a constant tone;attack ms (true 0);894;>50 susp, >200 bad;bad
+S1_3520Hz;offline ADSR of a constant tone;sustain, dB (true 0);-0.01358;>1 susp, >3 bad;ok
+S1_3520Hz;offline ADSR;attack ms;894;-;info
+S1_3520Hz;offline ADSR;decay ms;11.61;-;info
+S1_3520Hz;offline ADSR;sustain;0.9984;-;info
+S1_3520Hz;offline ADSR;release ms;100;-;info
+S2_vowel;offline;F0 error median, cents;0.00326;>25 susp, >50 bad;ok
+S2_vowel;offline;F0 error p95, cents;0.00326;-;info
+S2_vowel;offline;octave-error share of voiced frames;0;>0.005 susp, >0.02 bad;ok
+S2_vowel;offline;unvoiced share;0;>0.02 susp, >0.2 bad;ok
+S2_vowel;offline;partials 1-8 missing (<50% of frames);0;>0.5 susp, >0.5 bad;ok
+S2_vowel;offline;partials 9-16 missing;0;>0.5 susp, >100 bad;ok
+S2_vowel;offline;spurious or duplicate partials per frame (> -40 dB);11.12;>0.5 susp, >3 bad;bad
+S2_vowel;offline;of these, off the harmonic grid of F0;0.3147;-;info
+S2_vowel;offline;worst amplitude error 1-8, dB;-17.43;>1.5 susp, >3 bad;bad
+S2_vowel;offline;worst amplitude error 9-16, dB;-17.63;>3 susp, >100 bad;suspicious
+S2_vowel;offline;worst frequency error 1-8, cents;13.64;>5 susp, >10 bad;bad
+S2_vowel;offline;worst frequency error 9-16, cents;3.367;>10 susp, >1e+04 bad;ok
+S2_vowel;offline;jitter 1-8, median dB/frame;0.07313;>0.5 susp, >1 bad;ok
+S2_vowel;offline;jitter 1-8, median cents/frame;2.017;>2 susp, >5 bad;suspicious
+S2_vowel;offline;bandwidth 1-8, mean;0.4183;>0.1 susp, >0.2 bad;bad
+S2_vowel;offline;bandwidth 1-8, mean of the frame's largest;0.6621;>0.1 susp, >0.2 bad;bad
+S2_vowel;offline;active partials, mean;95.75;-;info
+S2_vowel;offline;harmonicIndex right, share of 1-8;1;-;info
+S2_vowel;offline;slot = harmonicIndex-1, share of 1-8;0.6709;-;info
+S2_vowel;offline;polyphonic frames, share;0;-;info
+S2_vowel;offline;noisiness, median;0.6176;-;info
+S2_vowel;offline;residual level as synthesised re tone (no noise present), dB +60;56.74;>30 susp, >45 bad;bad
+S2_vowel;live low-latency;F0 error median, cents;0.04464;>25 susp, >50 bad;ok
+S2_vowel;live low-latency;F0 error p95, cents;0.04464;-;info
+S2_vowel;live low-latency;octave-error share of voiced frames;0;>0.005 susp, >0.02 bad;ok
+S2_vowel;live low-latency;unvoiced share;0;>0.02 susp, >0.2 bad;ok
+S2_vowel;live low-latency;partials 1-8 missing (<50% of frames);0;>0.5 susp, >0.5 bad;ok
+S2_vowel;live low-latency;partials 9-16 missing;0;>0.5 susp, >100 bad;ok
+S2_vowel;live low-latency;spurious or duplicate partials per frame (> -40 dB);12.7;>0.5 susp, >3 bad;bad
+S2_vowel;live low-latency;of these, off the harmonic grid of F0;0;-;info
+S2_vowel;live low-latency;worst amplitude error 1-8, dB;-17.17;>1.5 susp, >3 bad;bad
+S2_vowel;live low-latency;worst amplitude error 9-16, dB;-17.54;>3 susp, >100 bad;suspicious
+S2_vowel;live low-latency;worst frequency error 1-8, cents;13.43;>5 susp, >10 bad;bad
+S2_vowel;live low-latency;worst frequency error 9-16, cents;3.194;>10 susp, >1e+04 bad;ok
+S2_vowel;live low-latency;jitter 1-8, median dB/frame;0.09609;>0.5 susp, >1 bad;ok
+S2_vowel;live low-latency;jitter 1-8, median cents/frame;3.721;>2 susp, >5 bad;suspicious
+S2_vowel;live low-latency;bandwidth 1-8, mean;0.4371;>0.1 susp, >0.2 bad;bad
+S2_vowel;live low-latency;bandwidth 1-8, mean of the frame's largest;0.6834;>0.1 susp, >0.2 bad;bad
+S2_vowel;live low-latency;active partials, mean;96;-;info
+S2_vowel;live low-latency;harmonicIndex right, share of 1-8;1;-;info
+S2_vowel;live low-latency;slot = harmonicIndex-1, share of 1-8;0.6688;-;info
+S2_vowel;live low-latency;polyphonic frames, share;0;-;info
+S2_vowel;live low-latency;noisiness, median;0.9964;-;info
+S2_vowel;live low-latency;residual level as synthesised re tone (no noise present), dB +60;38.08;>30 susp, >45 bad;suspicious
+S2_vowel;live high-precision;F0 error median, cents;0.05921;>25 susp, >50 bad;ok
+S2_vowel;live high-precision;F0 error p95, cents;0.05921;-;info
+S2_vowel;live high-precision;octave-error share of voiced frames;0;>0.005 susp, >0.02 bad;ok
+S2_vowel;live high-precision;unvoiced share;0;>0.02 susp, >0.2 bad;ok
+S2_vowel;live high-precision;partials 1-8 missing (<50% of frames);1;>0.5 susp, >0.5 bad;bad
+S2_vowel;live high-precision;partials 9-16 missing;1;>0.5 susp, >100 bad;suspicious
+S2_vowel;live high-precision;spurious or duplicate partials per frame (> -40 dB);11.74;>0.5 susp, >3 bad;bad
+S2_vowel;live high-precision;of these, off the harmonic grid of F0;0;-;info
+S2_vowel;live high-precision;worst amplitude error 1-8, dB;-17.17;>1.5 susp, >3 bad;bad
+S2_vowel;live high-precision;worst amplitude error 9-16, dB;-17.33;>3 susp, >100 bad;suspicious
+S2_vowel;live high-precision;worst frequency error 1-8, cents;13.43;>5 susp, >10 bad;bad
+S2_vowel;live high-precision;worst frequency error 9-16, cents;3.194;>10 susp, >1e+04 bad;ok
+S2_vowel;live high-precision;jitter 1-8, median dB/frame;0.04972;>0.5 susp, >1 bad;ok
+S2_vowel;live high-precision;jitter 1-8, median cents/frame;3.126;>2 susp, >5 bad;suspicious
+S2_vowel;live high-precision;bandwidth 1-8, mean;0.4002;>0.1 susp, >0.2 bad;bad
+S2_vowel;live high-precision;bandwidth 1-8, mean of the frame's largest;0.6717;>0.1 susp, >0.2 bad;bad
+S2_vowel;live high-precision;active partials, mean;96;-;info
+S2_vowel;live high-precision;harmonicIndex right, share of 1-8;1;-;info
+S2_vowel;live high-precision;slot = harmonicIndex-1, share of 1-8;0.6846;-;info
+S2_vowel;live high-precision;polyphonic frames, share;0;-;info
+S2_vowel;live high-precision;noisiness, median;0.9964;-;info
+S2_vowel;live high-precision;residual level as synthesised re tone (no noise present), dB +60;53.98;>30 susp, >45 bad;bad
+S2_vowel;live low-latency - offline;worst amplitude difference 1-8, dB;0.259;>3 susp, >1e+09 bad;ok
+S2_vowel;live low-latency - offline;worst frequency difference 1-8, cents;-17.32;>10 susp, >1e+09 bad;suspicious
+S2_vowel;live low-latency - offline;partials 1-8 in one path only;0;>0.5 susp, >1e+09 bad;ok
+S2_vowel;live high-precision - offline;worst amplitude difference 1-8, dB;9.806;>3 susp, >1e+09 bad;suspicious
+S2_vowel;live high-precision - offline;worst frequency difference 1-8, cents;-17.32;>10 susp, >1e+09 bad;suspicious
+S2_vowel;live high-precision - offline;partials 1-8 in one path only;1;>0.5 susp, >1e+09 bad;suspicious
+S2_vowel;offline ADSR of a constant tone;attack ms (true 0);2833;>50 susp, >200 bad;bad
+S2_vowel;offline ADSR of a constant tone;sustain, dB (true 0);0;>1 susp, >3 bad;ok
+S2_vowel;offline ADSR;attack ms;2833;-;info
+S2_vowel;offline ADSR;decay ms;100;-;info
+S2_vowel;offline ADSR;sustain;1;-;info
+S2_vowel;offline ADSR;release ms;100;-;info
+S3_B1e-4;offline;F0 error median, cents;11.34;>25 susp, >50 bad;ok
+S3_B1e-4;offline;F0 error p95, cents;11.34;-;info
+S3_B1e-4;offline;octave-error share of voiced frames;0;>0.005 susp, >0.02 bad;ok
+S3_B1e-4;offline;unvoiced share;0;>0.02 susp, >0.2 bad;ok
+S3_B1e-4;offline;partials 1-8 missing (<50% of frames);0;>0.5 susp, >0.5 bad;ok
+S3_B1e-4;offline;partials 9-16 missing;0;>0.5 susp, >100 bad;ok
+S3_B1e-4;offline;spurious or duplicate partials per frame (> -40 dB);14.34;>0.5 susp, >3 bad;suspicious
+S3_B1e-4;offline;of these, off the harmonic grid of F0;11.5;-;info
+S3_B1e-4;offline;worst amplitude error 1-8, dB;-22;>1.5 susp, >3 bad;bad
+S3_B1e-4;offline;worst amplitude error 9-16, dB;-0.4583;>3 susp, >100 bad;ok
+S3_B1e-4;offline;worst frequency error 1-8, cents;25.95;>5 susp, >10 bad;bad
+S3_B1e-4;offline;worst frequency error 9-16, cents;19.27;>10 susp, >1e+04 bad;suspicious
+S3_B1e-4;offline;jitter 1-8, median dB/frame;5.619;>0.5 susp, >1 bad;suspicious
+S3_B1e-4;offline;jitter 1-8, median cents/frame;3.048;>2 susp, >5 bad;suspicious
+S3_B1e-4;offline;bandwidth 1-8, mean;0.2954;>2 susp, >2 bad;ok
+S3_B1e-4;offline;bandwidth 1-8, mean of the frame's largest;0.4038;>2 susp, >2 bad;ok
+S3_B1e-4;offline;active partials, mean;70.35;-;info
+S3_B1e-4;offline;harmonicIndex right, share of 1-8;0.9922;-;info
+S3_B1e-4;offline;slot = harmonicIndex-1, share of 1-8;0.3035;-;info
+S3_B1e-4;offline;polyphonic frames, share;0;-;info
+S3_B1e-4;offline;noisiness, median;0;-;info
+S3_B1e-4;offline;residual level as synthesised re tone (no noise present), dB +60;37.34;>30 susp, >45 bad;suspicious
+S3_B1e-4;live low-latency;F0 error median, cents;23.68;>25 susp, >50 bad;ok
+S3_B1e-4;live low-latency;F0 error p95, cents;198.7;-;info
+S3_B1e-4;live low-latency;octave-error share of voiced frames;0.02247;>0.005 susp, >0.02 bad;bad
+S3_B1e-4;live low-latency;unvoiced share;0.09184;>0.02 susp, >0.2 bad;suspicious
+S3_B1e-4;live low-latency;partials 1-8 missing (<50% of frames);2;>0.5 susp, >0.5 bad;bad
+S3_B1e-4;live low-latency;partials 9-16 missing;2;>0.5 susp, >100 bad;suspicious
+S3_B1e-4;live low-latency;spurious or duplicate partials per frame (> -40 dB);10.05;>0.5 susp, >3 bad;suspicious
+S3_B1e-4;live low-latency;of these, off the harmonic grid of F0;8.286;-;info
+S3_B1e-4;live low-latency;worst amplitude error 1-8, dB;-8.464;>1.5 susp, >3 bad;bad
+S3_B1e-4;live low-latency;worst amplitude error 9-16, dB;-3.952;>3 susp, >100 bad;suspicious
+S3_B1e-4;live low-latency;worst frequency error 1-8, cents;77.72;>5 susp, >10 bad;bad
+S3_B1e-4;live low-latency;worst frequency error 9-16, cents;12.11;>10 susp, >1e+04 bad;suspicious
+S3_B1e-4;live low-latency;jitter 1-8, median dB/frame;2.15;>0.5 susp, >1 bad;suspicious
+S3_B1e-4;live low-latency;jitter 1-8, median cents/frame;5.97;>2 susp, >5 bad;suspicious
+S3_B1e-4;live low-latency;bandwidth 1-8, mean;0.4911;>2 susp, >2 bad;ok
+S3_B1e-4;live low-latency;bandwidth 1-8, mean of the frame's largest;0.6122;>2 susp, >2 bad;ok
+S3_B1e-4;live low-latency;active partials, mean;40.26;-;info
+S3_B1e-4;live low-latency;harmonicIndex right, share of 1-8;0.9561;-;info
+S3_B1e-4;live low-latency;slot = harmonicIndex-1, share of 1-8;0.1981;-;info
+S3_B1e-4;live low-latency;polyphonic frames, share;0.7245;-;info
+S3_B1e-4;live low-latency;noisiness, median;0.9977;-;info
+S3_B1e-4;live low-latency;residual level as synthesised re tone (no noise present), dB +60;39.78;>30 susp, >45 bad;suspicious
+S3_B1e-4;live high-precision;F0 error median, cents;23.68;>25 susp, >50 bad;ok
+S3_B1e-4;live high-precision;F0 error p95, cents;198.7;-;info
+S3_B1e-4;live high-precision;octave-error share of voiced frames;0.01124;>0.005 susp, >0.02 bad;suspicious
+S3_B1e-4;live high-precision;unvoiced share;0.09184;>0.02 susp, >0.2 bad;suspicious
+S3_B1e-4;live high-precision;partials 1-8 missing (<50% of frames);1;>0.5 susp, >0.5 bad;bad
+S3_B1e-4;live high-precision;partials 9-16 missing;3;>0.5 susp, >100 bad;suspicious
+S3_B1e-4;live high-precision;spurious or duplicate partials per frame (> -40 dB);11.05;>0.5 susp, >3 bad;suspicious
+S3_B1e-4;live high-precision;of these, off the harmonic grid of F0;9.255;-;info
+S3_B1e-4;live high-precision;worst amplitude error 1-8, dB;-7.88;>1.5 susp, >3 bad;bad
+S3_B1e-4;live high-precision;worst amplitude error 9-16, dB;-3.097;>3 susp, >100 bad;suspicious
+S3_B1e-4;live high-precision;worst frequency error 1-8, cents;32.07;>5 susp, >10 bad;bad
+S3_B1e-4;live high-precision;worst frequency error 9-16, cents;14.68;>10 susp, >1e+04 bad;suspicious
+S3_B1e-4;live high-precision;jitter 1-8, median dB/frame;2.15;>0.5 susp, >1 bad;suspicious
+S3_B1e-4;live high-precision;jitter 1-8, median cents/frame;9.372;>2 susp, >5 bad;suspicious
+S3_B1e-4;live high-precision;bandwidth 1-8, mean;0.4967;>2 susp, >2 bad;ok
+S3_B1e-4;live high-precision;bandwidth 1-8, mean of the frame's largest;0.6224;>2 susp, >2 bad;ok
+S3_B1e-4;live high-precision;active partials, mean;35.81;-;info
+S3_B1e-4;live high-precision;harmonicIndex right, share of 1-8;0.9615;-;info
+S3_B1e-4;live high-precision;slot = harmonicIndex-1, share of 1-8;0.1941;-;info
+S3_B1e-4;live high-precision;polyphonic frames, share;0.7551;-;info
+S3_B1e-4;live high-precision;noisiness, median;0.9976;-;info
+S3_B1e-4;live high-precision;residual level as synthesised re tone (no noise present), dB +60;40.47;>30 susp, >45 bad;suspicious
+S3_B1e-4;live low-latency - offline;worst amplitude difference 1-8, dB;-6.051;>3 susp, >1e+09 bad;suspicious
+S3_B1e-4;live low-latency - offline;worst frequency difference 1-8, cents;82.75;>10 susp, >1e+09 bad;suspicious
+S3_B1e-4;live low-latency - offline;partials 1-8 in one path only;2;>0.5 susp, >1e+09 bad;suspicious
+S3_B1e-4;live high-precision - offline;worst amplitude difference 1-8, dB;-6.345;>3 susp, >1e+09 bad;suspicious
+S3_B1e-4;live high-precision - offline;worst frequency difference 1-8, cents;37.1;>10 susp, >1e+09 bad;suspicious
+S3_B1e-4;live high-precision - offline;partials 1-8 in one path only;1;>0.5 susp, >1e+09 bad;suspicious
+S3_B1e-4;offline ADSR;attack ms;23.22;-;info
+S3_B1e-4;offline ADSR;decay ms;1184;-;info
+S3_B1e-4;offline ADSR;sustain;0.002612;-;info
+S3_B1e-4;offline ADSR;release ms;100;-;info
+S3_B1e-3;offline;F0 error median, cents;21.73;>25 susp, >50 bad;ok
+S3_B1e-3;offline;F0 error p95, cents;21.73;-;info
+S3_B1e-3;offline;octave-error share of voiced frames;0.0102;>0.005 susp, >0.02 bad;suspicious
+S3_B1e-3;offline;unvoiced share;0;>0.02 susp, >0.2 bad;ok
+S3_B1e-3;offline;partials 1-8 missing (<50% of frames);1;>0.5 susp, >0.5 bad;bad
+S3_B1e-3;offline;partials 9-16 missing;3;>0.5 susp, >100 bad;suspicious
+S3_B1e-3;offline;spurious or duplicate partials per frame (> -40 dB);6.959;>0.5 susp, >3 bad;suspicious
+S3_B1e-3;offline;of these, off the harmonic grid of F0;5.418;-;info
+S3_B1e-3;offline;worst amplitude error 1-8, dB;-9.462;>1.5 susp, >3 bad;bad
+S3_B1e-3;offline;worst amplitude error 9-16, dB;0.5423;>3 susp, >100 bad;ok
+S3_B1e-3;offline;worst frequency error 1-8, cents;39.85;>5 susp, >10 bad;bad
+S3_B1e-3;offline;worst frequency error 9-16, cents;6.65;>10 susp, >1e+04 bad;ok
+S3_B1e-3;offline;jitter 1-8, median dB/frame;2.807;>0.5 susp, >1 bad;suspicious
+S3_B1e-3;offline;jitter 1-8, median cents/frame;1.846;>2 susp, >5 bad;ok
+S3_B1e-3;offline;bandwidth 1-8, mean;0.2968;>2 susp, >2 bad;ok
+S3_B1e-3;offline;bandwidth 1-8, mean of the frame's largest;0.4153;>2 susp, >2 bad;ok
+S3_B1e-3;offline;active partials, mean;67;-;info
+S3_B1e-3;offline;harmonicIndex right, share of 1-8;0.9949;-;info
+S3_B1e-3;offline;slot = harmonicIndex-1, share of 1-8;0.2232;-;info
+S3_B1e-3;offline;polyphonic frames, share;0;-;info
+S3_B1e-3;offline;noisiness, median;0;-;info
+S3_B1e-3;offline;residual level as synthesised re tone (no noise present), dB +60;37.14;>30 susp, >45 bad;suspicious
+S3_B1e-3;live low-latency;F0 error median, cents;73.68;>25 susp, >50 bad;bad
+S3_B1e-3;live low-latency;F0 error p95, cents;126.3;-;info
+S3_B1e-3;live low-latency;octave-error share of voiced frames;0;>0.005 susp, >0.02 bad;ok
+S3_B1e-3;live low-latency;unvoiced share;0.08163;>0.02 susp, >0.2 bad;suspicious
+S3_B1e-3;live low-latency;partials 1-8 missing (<50% of frames);5;>0.5 susp, >0.5 bad;bad
+S3_B1e-3;live low-latency;partials 9-16 missing;7;>0.5 susp, >100 bad;suspicious
+S3_B1e-3;live low-latency;spurious or duplicate partials per frame (> -40 dB);3.112;>0.5 susp, >3 bad;suspicious
+S3_B1e-3;live low-latency;of these, off the harmonic grid of F0;2.724;-;info
+S3_B1e-3;live low-latency;worst amplitude error 1-8, dB;-9.676;>1.5 susp, >3 bad;bad
+S3_B1e-3;live low-latency;worst amplitude error 9-16, dB;-1.366;>3 susp, >100 bad;ok
+S3_B1e-3;live low-latency;worst frequency error 1-8, cents;83.17;>5 susp, >10 bad;bad
+S3_B1e-3;live low-latency;worst frequency error 9-16, cents;7.179;>10 susp, >1e+04 bad;ok
+S3_B1e-3;live low-latency;jitter 1-8, median dB/frame;3.029;>0.5 susp, >1 bad;suspicious
+S3_B1e-3;live low-latency;jitter 1-8, median cents/frame;16.58;>2 susp, >5 bad;suspicious
+S3_B1e-3;live low-latency;bandwidth 1-8, mean;0.5327;>2 susp, >2 bad;ok
+S3_B1e-3;live low-latency;bandwidth 1-8, mean of the frame's largest;0.6772;>2 susp, >2 bad;ok
+S3_B1e-3;live low-latency;active partials, mean;19.22;-;info
+S3_B1e-3;live low-latency;harmonicIndex right, share of 1-8;0.9767;-;info
+S3_B1e-3;live low-latency;slot = harmonicIndex-1, share of 1-8;0.2049;-;info
+S3_B1e-3;live low-latency;polyphonic frames, share;0.8367;-;info
+S3_B1e-3;live low-latency;noisiness, median;0.9976;-;info
+S3_B1e-3;live low-latency;residual level as synthesised re tone (no noise present), dB +60;45.74;>30 susp, >45 bad;suspicious
+S3_B1e-3;live high-precision;F0 error median, cents;73.68;>25 susp, >50 bad;bad
+S3_B1e-3;live high-precision;F0 error p95, cents;126.3;-;info
+S3_B1e-3;live high-precision;octave-error share of voiced frames;0.01111;>0.005 susp, >0.02 bad;suspicious
+S3_B1e-3;live high-precision;unvoiced share;0.08163;>0.02 susp, >0.2 bad;suspicious
+S3_B1e-3;live high-precision;partials 1-8 missing (<50% of frames);4;>0.5 susp, >0.5 bad;bad
+S3_B1e-3;live high-precision;partials 9-16 missing;3;>0.5 susp, >100 bad;suspicious
+S3_B1e-3;live high-precision;spurious or duplicate partials per frame (> -40 dB);4.143;>0.5 susp, >3 bad;suspicious
+S3_B1e-3;live high-precision;of these, off the harmonic grid of F0;3.49;-;info
+S3_B1e-3;live high-precision;worst amplitude error 1-8, dB;-9.347;>1.5 susp, >3 bad;bad
+S3_B1e-3;live high-precision;worst amplitude error 9-16, dB;-4.483;>3 susp, >100 bad;suspicious
+S3_B1e-3;live high-precision;worst frequency error 1-8, cents;67.45;>5 susp, >10 bad;bad
+S3_B1e-3;live high-precision;worst frequency error 9-16, cents;8.018;>10 susp, >1e+04 bad;ok
+S3_B1e-3;live high-precision;jitter 1-8, median dB/frame;2.15;>0.5 susp, >1 bad;suspicious
+S3_B1e-3;live high-precision;jitter 1-8, median cents/frame;0;>2 susp, >5 bad;ok
+S3_B1e-3;live high-precision;bandwidth 1-8, mean;0.5047;>2 susp, >2 bad;ok
+S3_B1e-3;live high-precision;bandwidth 1-8, mean of the frame's largest;0.6368;>2 susp, >2 bad;ok
+S3_B1e-3;live high-precision;active partials, mean;33.44;-;info
+S3_B1e-3;live high-precision;harmonicIndex right, share of 1-8;0.9683;-;info
+S3_B1e-3;live high-precision;slot = harmonicIndex-1, share of 1-8;0.1963;-;info
+S3_B1e-3;live high-precision;polyphonic frames, share;0.7755;-;info
+S3_B1e-3;live high-precision;noisiness, median;0.9976;-;info
+S3_B1e-3;live high-precision;residual level as synthesised re tone (no noise present), dB +60;44.91;>30 susp, >45 bad;suspicious
+S3_B1e-3;live low-latency - offline;worst amplitude difference 1-8, dB;-6.322;>3 susp, >1e+09 bad;suspicious
+S3_B1e-3;live low-latency - offline;worst frequency difference 1-8, cents;88.38;>10 susp, >1e+09 bad;suspicious
+S3_B1e-3;live low-latency - offline;partials 1-8 in one path only;4;>0.5 susp, >1e+09 bad;suspicious
+S3_B1e-3;live high-precision - offline;worst amplitude difference 1-8, dB;-5.993;>3 susp, >1e+09 bad;suspicious
+S3_B1e-3;live high-precision - offline;worst frequency difference 1-8, cents;72.65;>10 susp, >1e+09 bad;suspicious
+S3_B1e-3;live high-precision - offline;partials 1-8 in one path only;3;>0.5 susp, >1e+09 bad;suspicious
+S3_B1e-3;offline ADSR;attack ms;23.22;-;info
+S3_B1e-3;offline ADSR;decay ms;1173;-;info
+S3_B1e-3;offline ADSR;sustain;0.01253;-;info
+S3_B1e-3;offline ADSR;release ms;1649;-;info
+S4_snr40;offline;F0 error median, cents;0.01165;>25 susp, >50 bad;ok
+S4_snr40;offline;F0 error p95, cents;0.01165;-;info
+S4_snr40;offline;octave-error share of voiced frames;0;>0.005 susp, >0.02 bad;ok
+S4_snr40;offline;unvoiced share;0;>0.02 susp, >0.2 bad;ok
+S4_snr40;offline;partials 1-8 missing (<50% of frames);0;>0.5 susp, >0.5 bad;ok
+S4_snr40;offline;partials 9-16 missing;0;>0.5 susp, >100 bad;ok
+S4_snr40;offline;spurious or duplicate partials per frame (> -40 dB);5.228;>0.5 susp, >3 bad;suspicious
+S4_snr40;offline;of these, off the harmonic grid of F0;0.132;-;info
+S4_snr40;offline;worst amplitude error 1-8, dB;-2.361;>1.5 susp, >3 bad;suspicious
+S4_snr40;offline;worst amplitude error 9-16, dB;-2.356;>3 susp, >100 bad;ok
+S4_snr40;offline;worst frequency error 1-8, cents;-5.897;>5 susp, >10 bad;suspicious
+S4_snr40;offline;worst frequency error 9-16, cents;-0.9639;>10 susp, >1e+04 bad;ok
+S4_snr40;offline;jitter 1-8, median dB/frame;0;>0.5 susp, >1 bad;ok
+S4_snr40;offline;jitter 1-8, median cents/frame;0.2147;>2 susp, >5 bad;ok
+S4_snr40;offline;bandwidth 1-8, mean;0.05269;>2 susp, >2 bad;ok
+S4_snr40;offline;bandwidth 1-8, mean of the frame's largest;0.1045;>2 susp, >2 bad;ok
+S4_snr40;offline;active partials, mean;94.28;-;info
+S4_snr40;offline;harmonicIndex right, share of 1-8;1;-;info
+S4_snr40;offline;slot = harmonicIndex-1, share of 1-8;1;-;info
+S4_snr40;offline;polyphonic frames, share;0;-;info
+S4_snr40;offline;noisiness, median;0.1434;-;info
+S4_snr40;offline;residual level as synthesised re true noise, dB;35.22;>3 susp, >6 bad;bad
+S4_snr40;live low-latency;F0 error median, cents;0.09342;>25 susp, >50 bad;ok
+S4_snr40;live low-latency;F0 error p95, cents;0.09342;-;info
+S4_snr40;live low-latency;octave-error share of voiced frames;0;>0.005 susp, >0.02 bad;ok
+S4_snr40;live low-latency;unvoiced share;0;>0.02 susp, >0.2 bad;ok
+S4_snr40;live low-latency;partials 1-8 missing (<50% of frames);0;>0.5 susp, >0.5 bad;ok
+S4_snr40;live low-latency;partials 9-16 missing;0;>0.5 susp, >100 bad;ok
+S4_snr40;live low-latency;spurious or duplicate partials per frame (> -40 dB);5.299;>0.5 susp, >3 bad;suspicious
+S4_snr40;live low-latency;of these, off the harmonic grid of F0;0.09645;-;info
+S4_snr40;live low-latency;worst amplitude error 1-8, dB;-2.361;>1.5 susp, >3 bad;suspicious
+S4_snr40;live low-latency;worst amplitude error 9-16, dB;-2.356;>3 susp, >100 bad;ok
+S4_snr40;live low-latency;worst frequency error 1-8, cents;-5.897;>5 susp, >10 bad;suspicious
+S4_snr40;live low-latency;worst frequency error 9-16, cents;-0.9639;>10 susp, >1e+04 bad;ok
+S4_snr40;live low-latency;jitter 1-8, median dB/frame;0;>0.5 susp, >1 bad;ok
+S4_snr40;live low-latency;jitter 1-8, median cents/frame;0.2147;>2 susp, >5 bad;ok
+S4_snr40;live low-latency;bandwidth 1-8, mean;0.05269;>2 susp, >2 bad;ok
+S4_snr40;live low-latency;bandwidth 1-8, mean of the frame's largest;0.1045;>2 susp, >2 bad;ok
+S4_snr40;live low-latency;active partials, mean;94.55;-;info
+S4_snr40;live low-latency;harmonicIndex right, share of 1-8;1;-;info
+S4_snr40;live low-latency;slot = harmonicIndex-1, share of 1-8;1;-;info
+S4_snr40;live low-latency;polyphonic frames, share;0;-;info
+S4_snr40;live low-latency;noisiness, median;0.9963;-;info
+S4_snr40;live low-latency;residual level as synthesised re true noise, dB;27.94;>3 susp, >6 bad;bad
+S4_snr40;live high-precision;F0 error median, cents;0.05427;>25 susp, >50 bad;ok
+S4_snr40;live high-precision;F0 error p95, cents;0.05427;-;info
+S4_snr40;live high-precision;octave-error share of voiced frames;0;>0.005 susp, >0.02 bad;ok
+S4_snr40;live high-precision;unvoiced share;0;>0.02 susp, >0.2 bad;ok
+S4_snr40;live high-precision;partials 1-8 missing (<50% of frames);0;>0.5 susp, >0.5 bad;ok
+S4_snr40;live high-precision;partials 9-16 missing;0;>0.5 susp, >100 bad;ok
+S4_snr40;live high-precision;spurious or duplicate partials per frame (> -40 dB);5.254;>0.5 susp, >3 bad;suspicious
+S4_snr40;live high-precision;of these, off the harmonic grid of F0;0.1168;-;info
+S4_snr40;live high-precision;worst amplitude error 1-8, dB;-2.361;>1.5 susp, >3 bad;suspicious
+S4_snr40;live high-precision;worst amplitude error 9-16, dB;-2.356;>3 susp, >100 bad;ok
+S4_snr40;live high-precision;worst frequency error 1-8, cents;-5.897;>5 susp, >10 bad;suspicious
+S4_snr40;live high-precision;worst frequency error 9-16, cents;-0.9639;>10 susp, >1e+04 bad;ok
+S4_snr40;live high-precision;jitter 1-8, median dB/frame;0;>0.5 susp, >1 bad;ok
+S4_snr40;live high-precision;jitter 1-8, median cents/frame;0.2147;>2 susp, >5 bad;ok
+S4_snr40;live high-precision;bandwidth 1-8, mean;0.05269;>2 susp, >2 bad;ok
+S4_snr40;live high-precision;bandwidth 1-8, mean of the frame's largest;0.1045;>2 susp, >2 bad;ok
+S4_snr40;live high-precision;active partials, mean;94.24;-;info
+S4_snr40;live high-precision;harmonicIndex right, share of 1-8;1;-;info
+S4_snr40;live high-precision;slot = harmonicIndex-1, share of 1-8;1;-;info
+S4_snr40;live high-precision;polyphonic frames, share;0;-;info
+S4_snr40;live high-precision;noisiness, median;0.9963;-;info
+S4_snr40;live high-precision;residual level as synthesised re true noise, dB;28.21;>3 susp, >6 bad;bad
+S4_snr40;live low-latency - offline;worst amplitude difference 1-8, dB;0;>3 susp, >1e+09 bad;ok
+S4_snr40;live low-latency - offline;worst frequency difference 1-8, cents;0;>10 susp, >1e+09 bad;ok
+S4_snr40;live low-latency - offline;partials 1-8 in one path only;0;>0.5 susp, >1e+09 bad;ok
+S4_snr40;live high-precision - offline;worst amplitude difference 1-8, dB;0;>3 susp, >1e+09 bad;ok
+S4_snr40;live high-precision - offline;worst frequency difference 1-8, cents;0;>10 susp, >1e+09 bad;ok
+S4_snr40;live high-precision - offline;partials 1-8 in one path only;0;>0.5 susp, >1e+09 bad;ok
+S4_snr20;offline;F0 error median, cents;0.1297;>25 susp, >50 bad;ok
+S4_snr20;offline;F0 error p95, cents;0.1297;-;info
+S4_snr20;offline;octave-error share of voiced frames;0;>0.005 susp, >0.02 bad;ok
+S4_snr20;offline;unvoiced share;0;>0.02 susp, >0.2 bad;ok
+S4_snr20;offline;partials 1-8 missing (<50% of frames);0;>0.5 susp, >0.5 bad;ok
+S4_snr20;offline;partials 9-16 missing;0;>0.5 susp, >100 bad;ok
+S4_snr20;offline;spurious or duplicate partials per frame (> -40 dB);30.15;>0.5 susp, >3 bad;suspicious
+S4_snr20;offline;of these, off the harmonic grid of F0;20.8;-;info
+S4_snr20;offline;worst amplitude error 1-8, dB;-2.25;>1.5 susp, >3 bad;suspicious
+S4_snr20;offline;worst amplitude error 9-16, dB;-2.364;>3 susp, >100 bad;ok
+S4_snr20;offline;worst frequency error 1-8, cents;-6.038;>5 susp, >10 bad;suspicious
+S4_snr20;offline;worst frequency error 9-16, cents;-0.9846;>10 susp, >1e+04 bad;ok
+S4_snr20;offline;jitter 1-8, median dB/frame;0.02028;>0.5 susp, >1 bad;ok
+S4_snr20;offline;jitter 1-8, median cents/frame;2.099;>2 susp, >5 bad;suspicious
+S4_snr20;offline;bandwidth 1-8, mean;0.05512;>2 susp, >2 bad;ok
+S4_snr20;offline;bandwidth 1-8, mean of the frame's largest;0.1052;>2 susp, >2 bad;ok
+S4_snr20;offline;active partials, mean;95.62;-;info
+S4_snr20;offline;harmonicIndex right, share of 1-8;1;-;info
+S4_snr20;offline;slot = harmonicIndex-1, share of 1-8;1;-;info
+S4_snr20;offline;polyphonic frames, share;0;-;info
+S4_snr20;offline;noisiness, median;0.1486;-;info
+S4_snr20;offline;residual level as synthesised re true noise, dB;15.27;>3 susp, >6 bad;bad
+S4_snr20;live low-latency;F0 error median, cents;0.4119;>25 susp, >50 bad;ok
+S4_snr20;live low-latency;F0 error p95, cents;0.4119;-;info
+S4_snr20;live low-latency;octave-error share of voiced frames;0;>0.005 susp, >0.02 bad;ok
+S4_snr20;live low-latency;unvoiced share;0;>0.02 susp, >0.2 bad;ok
+S4_snr20;live low-latency;partials 1-8 missing (<50% of frames);0;>0.5 susp, >0.5 bad;ok
+S4_snr20;live low-latency;partials 9-16 missing;0;>0.5 susp, >100 bad;ok
+S4_snr20;live low-latency;spurious or duplicate partials per frame (> -40 dB);30.31;>0.5 susp, >3 bad;suspicious
+S4_snr20;live low-latency;of these, off the harmonic grid of F0;20.89;-;info
+S4_snr20;live low-latency;worst amplitude error 1-8, dB;-2.25;>1.5 susp, >3 bad;suspicious
+S4_snr20;live low-latency;worst amplitude error 9-16, dB;-2.364;>3 susp, >100 bad;ok
+S4_snr20;live low-latency;worst frequency error 1-8, cents;-6.038;>5 susp, >10 bad;suspicious
+S4_snr20;live low-latency;worst frequency error 9-16, cents;-0.9846;>10 susp, >1e+04 bad;ok
+S4_snr20;live low-latency;jitter 1-8, median dB/frame;0.02028;>0.5 susp, >1 bad;ok
+S4_snr20;live low-latency;jitter 1-8, median cents/frame;2.099;>2 susp, >5 bad;suspicious
+S4_snr20;live low-latency;bandwidth 1-8, mean;0.05512;>2 susp, >2 bad;ok
+S4_snr20;live low-latency;bandwidth 1-8, mean of the frame's largest;0.1052;>2 susp, >2 bad;ok
+S4_snr20;live low-latency;active partials, mean;95.59;-;info
+S4_snr20;live low-latency;harmonicIndex right, share of 1-8;1;-;info
+S4_snr20;live low-latency;slot = harmonicIndex-1, share of 1-8;1;-;info
+S4_snr20;live low-latency;polyphonic frames, share;0;-;info
+S4_snr20;live low-latency;noisiness, median;0.9963;-;info
+S4_snr20;live low-latency;residual level as synthesised re true noise, dB;13.91;>3 susp, >6 bad;bad
+S4_snr20;live high-precision;F0 error median, cents;0.2233;>25 susp, >50 bad;ok
+S4_snr20;live high-precision;F0 error p95, cents;0.2233;-;info
+S4_snr20;live high-precision;octave-error share of voiced frames;0;>0.005 susp, >0.02 bad;ok
+S4_snr20;live high-precision;unvoiced share;0;>0.02 susp, >0.2 bad;ok
+S4_snr20;live high-precision;partials 1-8 missing (<50% of frames);0;>0.5 susp, >0.5 bad;ok
+S4_snr20;live high-precision;partials 9-16 missing;0;>0.5 susp, >100 bad;ok
+S4_snr20;live high-precision;spurious or duplicate partials per frame (> -40 dB);29.3;>0.5 susp, >3 bad;suspicious
+S4_snr20;live high-precision;of these, off the harmonic grid of F0;20.12;-;info
+S4_snr20;live high-precision;worst amplitude error 1-8, dB;-2.25;>1.5 susp, >3 bad;suspicious
+S4_snr20;live high-precision;worst amplitude error 9-16, dB;-2.364;>3 susp, >100 bad;ok
+S4_snr20;live high-precision;worst frequency error 1-8, cents;-6.038;>5 susp, >10 bad;suspicious
+S4_snr20;live high-precision;worst frequency error 9-16, cents;-0.9846;>10 susp, >1e+04 bad;ok
+S4_snr20;live high-precision;jitter 1-8, median dB/frame;0.02028;>0.5 susp, >1 bad;ok
+S4_snr20;live high-precision;jitter 1-8, median cents/frame;2.099;>2 susp, >5 bad;suspicious
+S4_snr20;live high-precision;bandwidth 1-8, mean;0.05512;>2 susp, >2 bad;ok
+S4_snr20;live high-precision;bandwidth 1-8, mean of the frame's largest;0.1052;>2 susp, >2 bad;ok
+S4_snr20;live high-precision;active partials, mean;95.47;-;info
+S4_snr20;live high-precision;harmonicIndex right, share of 1-8;1;-;info
+S4_snr20;live high-precision;slot = harmonicIndex-1, share of 1-8;1;-;info
+S4_snr20;live high-precision;polyphonic frames, share;0;-;info
+S4_snr20;live high-precision;noisiness, median;0.9963;-;info
+S4_snr20;live high-precision;residual level as synthesised re true noise, dB;13.93;>3 susp, >6 bad;bad
+S4_snr20;live low-latency - offline;worst amplitude difference 1-8, dB;0;>3 susp, >1e+09 bad;ok
+S4_snr20;live low-latency - offline;worst frequency difference 1-8, cents;0;>10 susp, >1e+09 bad;ok
+S4_snr20;live low-latency - offline;partials 1-8 in one path only;0;>0.5 susp, >1e+09 bad;ok
+S4_snr20;live high-precision - offline;worst amplitude difference 1-8, dB;0;>3 susp, >1e+09 bad;ok
+S4_snr20;live high-precision - offline;worst frequency difference 1-8, cents;0;>10 susp, >1e+09 bad;ok
+S4_snr20;live high-precision - offline;partials 1-8 in one path only;0;>0.5 susp, >1e+09 bad;ok
+S4_snr10;offline;F0 error median, cents;1.727;>25 susp, >50 bad;ok
+S4_snr10;offline;F0 error p95, cents;1.727;-;info
+S4_snr10;offline;octave-error share of voiced frames;0;>0.005 susp, >0.02 bad;ok
+S4_snr10;offline;unvoiced share;0;>0.02 susp, >0.2 bad;ok
+S4_snr10;offline;partials 1-8 missing (<50% of frames);0;>0.5 susp, >0.5 bad;ok
+S4_snr10;offline;partials 9-16 missing;0;>0.5 susp, >100 bad;ok
+S4_snr10;offline;spurious or duplicate partials per frame (> -40 dB);66.98;>0.5 susp, >3 bad;suspicious
+S4_snr10;offline;of these, off the harmonic grid of F0;54.92;-;info
+S4_snr10;offline;worst amplitude error 1-8, dB;-1.756;>1.5 susp, >3 bad;suspicious
+S4_snr10;offline;worst amplitude error 9-16, dB;-2.16;>3 susp, >100 bad;ok
+S4_snr10;offline;worst frequency error 1-8, cents;-6.415;>5 susp, >10 bad;suspicious
+S4_snr10;offline;worst frequency error 9-16, cents;-1.273;>10 susp, >1e+04 bad;ok
+S4_snr10;offline;jitter 1-8, median dB/frame;0.05853;>0.5 susp, >1 bad;ok
+S4_snr10;offline;jitter 1-8, median cents/frame;6.544;>2 susp, >5 bad;suspicious
+S4_snr10;offline;bandwidth 1-8, mean;0.0729;>2 susp, >2 bad;ok
+S4_snr10;offline;bandwidth 1-8, mean of the frame's largest;0.1161;>2 susp, >2 bad;ok
+S4_snr10;offline;active partials, mean;94.84;-;info
+S4_snr10;offline;harmonicIndex right, share of 1-8;1;-;info
+S4_snr10;offline;slot = harmonicIndex-1, share of 1-8;1;-;info
+S4_snr10;offline;polyphonic frames, share;0;-;info
+S4_snr10;offline;noisiness, median;0.1882;-;info
+S4_snr10;offline;residual level as synthesised re true noise, dB;5.816;>3 susp, >6 bad;suspicious
+S4_snr10;live low-latency;F0 error median, cents;3.169;>25 susp, >50 bad;ok
+S4_snr10;live low-latency;F0 error p95, cents;3.169;-;info
+S4_snr10;live low-latency;octave-error share of voiced frames;0;>0.005 susp, >0.02 bad;ok
+S4_snr10;live low-latency;unvoiced share;0;>0.02 susp, >0.2 bad;ok
+S4_snr10;live low-latency;partials 1-8 missing (<50% of frames);0;>0.5 susp, >0.5 bad;ok
+S4_snr10;live low-latency;partials 9-16 missing;0;>0.5 susp, >100 bad;ok
+S4_snr10;live low-latency;spurious or duplicate partials per frame (> -40 dB);67.07;>0.5 susp, >3 bad;suspicious
+S4_snr10;live low-latency;of these, off the harmonic grid of F0;55.08;-;info
+S4_snr10;live low-latency;worst amplitude error 1-8, dB;-1.756;>1.5 susp, >3 bad;suspicious
+S4_snr10;live low-latency;worst amplitude error 9-16, dB;-2.048;>3 susp, >100 bad;ok
+S4_snr10;live low-latency;worst frequency error 1-8, cents;-6.415;>5 susp, >10 bad;suspicious
+S4_snr10;live low-latency;worst frequency error 9-16, cents;-1.273;>10 susp, >1e+04 bad;ok
+S4_snr10;live low-latency;jitter 1-8, median dB/frame;0.05853;>0.5 susp, >1 bad;ok
+S4_snr10;live low-latency;jitter 1-8, median cents/frame;6.544;>2 susp, >5 bad;suspicious
+S4_snr10;live low-latency;bandwidth 1-8, mean;0.0729;>2 susp, >2 bad;ok
+S4_snr10;live low-latency;bandwidth 1-8, mean of the frame's largest;0.1161;>2 susp, >2 bad;ok
+S4_snr10;live low-latency;active partials, mean;94.78;-;info
+S4_snr10;live low-latency;harmonicIndex right, share of 1-8;1;-;info
+S4_snr10;live low-latency;slot = harmonicIndex-1, share of 1-8;1;-;info
+S4_snr10;live low-latency;polyphonic frames, share;0;-;info
+S4_snr10;live low-latency;noisiness, median;0.9964;-;info
+S4_snr10;live low-latency;residual level as synthesised re true noise, dB;13.1;>3 susp, >6 bad;bad
+S4_snr10;live high-precision;F0 error median, cents;2.183;>25 susp, >50 bad;ok
+S4_snr10;live high-precision;F0 error p95, cents;2.183;-;info
+S4_snr10;live high-precision;octave-error share of voiced frames;0;>0.005 susp, >0.02 bad;ok
+S4_snr10;live high-precision;unvoiced share;0;>0.02 susp, >0.2 bad;ok
+S4_snr10;live high-precision;partials 1-8 missing (<50% of frames);0;>0.5 susp, >0.5 bad;ok
+S4_snr10;live high-precision;partials 9-16 missing;0;>0.5 susp, >100 bad;ok
+S4_snr10;live high-precision;spurious or duplicate partials per frame (> -40 dB);66.58;>0.5 susp, >3 bad;suspicious
+S4_snr10;live high-precision;of these, off the harmonic grid of F0;54.86;-;info
+S4_snr10;live high-precision;worst amplitude error 1-8, dB;-1.756;>1.5 susp, >3 bad;suspicious
+S4_snr10;live high-precision;worst amplitude error 9-16, dB;-2.141;>3 susp, >100 bad;ok
+S4_snr10;live high-precision;worst frequency error 1-8, cents;-6.415;>5 susp, >10 bad;suspicious
+S4_snr10;live high-precision;worst frequency error 9-16, cents;-1.428;>10 susp, >1e+04 bad;ok
+S4_snr10;live high-precision;jitter 1-8, median dB/frame;0.05853;>0.5 susp, >1 bad;ok
+S4_snr10;live high-precision;jitter 1-8, median cents/frame;6.544;>2 susp, >5 bad;suspicious
+S4_snr10;live high-precision;bandwidth 1-8, mean;0.0729;>2 susp, >2 bad;ok
+S4_snr10;live high-precision;bandwidth 1-8, mean of the frame's largest;0.1161;>2 susp, >2 bad;ok
+S4_snr10;live high-precision;active partials, mean;94.91;-;info
+S4_snr10;live high-precision;harmonicIndex right, share of 1-8;1;-;info
+S4_snr10;live high-precision;slot = harmonicIndex-1, share of 1-8;1;-;info
+S4_snr10;live high-precision;polyphonic frames, share;0;-;info
+S4_snr10;live high-precision;noisiness, median;0.9964;-;info
+S4_snr10;live high-precision;residual level as synthesised re true noise, dB;13.11;>3 susp, >6 bad;bad
+S4_snr10;live low-latency - offline;worst amplitude difference 1-8, dB;0;>3 susp, >1e+09 bad;ok
+S4_snr10;live low-latency - offline;worst frequency difference 1-8, cents;0;>10 susp, >1e+09 bad;ok
+S4_snr10;live low-latency - offline;partials 1-8 in one path only;0;>0.5 susp, >1e+09 bad;ok
+S4_snr10;live high-precision - offline;worst amplitude difference 1-8, dB;0;>3 susp, >1e+09 bad;ok
+S4_snr10;live high-precision - offline;worst frequency difference 1-8, cents;0;>10 susp, >1e+09 bad;ok
+S4_snr10;live high-precision - offline;partials 1-8 in one path only;0;>0.5 susp, >1e+09 bad;ok
+S5_vibrato;offline;F0 error median, cents;29.85;>25 susp, >50 bad;suspicious
+S5_vibrato;offline;F0 error p95, cents;75.15;-;info
+S5_vibrato;offline;octave-error share of voiced frames;0;>0.005 susp, >0.02 bad;ok
+S5_vibrato;offline;unvoiced share;0;>0.02 susp, >0.2 bad;ok
+S5_vibrato;offline;F0 rms error at the best lag, cents;10.58;>10 susp, >25 bad;suspicious
+S5_vibrato;offline;F0 lag behind the frame end, ms;52;-;info
+S5_vibrato;offline;partials 1-8 missing (<50% of frames);0;>0.5 susp, >0.5 bad;ok
+S5_vibrato;offline;partials 9-16 missing;0;>0.5 susp, >100 bad;ok
+S5_vibrato;offline;spurious or duplicate partials per frame (> -40 dB);5.299;>0.5 susp, >3 bad;suspicious
+S5_vibrato;offline;of these, off the harmonic grid of F0;0.4365;-;info
+S5_vibrato;offline;worst amplitude error 1-8, dB;-2.434;>1.5 susp, >3 bad;suspicious
+S5_vibrato;offline;worst amplitude error 9-16, dB;-2.445;>3 susp, >100 bad;ok
+S5_vibrato;offline;worst frequency error 1-8, cents;-5.525;>5 susp, >10 bad;suspicious
+S5_vibrato;offline;worst frequency error 9-16, cents;0.5515;>10 susp, >1e+04 bad;ok
+S5_vibrato;offline;jitter 1-8, median dB/frame;0.008564;>0.5 susp, >1 bad;ok
+S5_vibrato;offline;jitter 1-8, median cents/frame;1.417;>2 susp, >5 bad;ok
+S5_vibrato;offline;bandwidth 1-8, mean;0.04463;>2 susp, >2 bad;ok
+S5_vibrato;offline;bandwidth 1-8, mean of the frame's largest;0.09691;>2 susp, >2 bad;ok
+S5_vibrato;offline;active partials, mean;85;-;info
+S5_vibrato;offline;harmonicIndex right, share of 1-8;1;-;info
+S5_vibrato;offline;slot = harmonicIndex-1, share of 1-8;1;-;info
+S5_vibrato;offline;polyphonic frames, share;0;-;info
+S5_vibrato;offline;noisiness, median;0.1471;-;info
+S5_vibrato;offline;residual level as synthesised re tone (no noise present), dB +60;55.82;>30 susp, >45 bad;suspicious
+S5_vibrato;live low-latency;F0 error median, cents;1.984;>25 susp, >50 bad;ok
+S5_vibrato;live low-latency;F0 error p95, cents;31.38;-;info
+S5_vibrato;live low-latency;octave-error share of voiced frames;0;>0.005 susp, >0.02 bad;ok
+S5_vibrato;live low-latency;unvoiced share;0;>0.02 susp, >0.2 bad;ok
+S5_vibrato;live low-latency;F0 rms error at the best lag, cents;9.567;>10 susp, >25 bad;ok
+S5_vibrato;live low-latency;F0 lag behind the frame end, ms;20;-;info
+S5_vibrato;live low-latency;partials 1-8 missing (<50% of frames);0;>0.5 susp, >0.5 bad;ok
+S5_vibrato;live low-latency;partials 9-16 missing;0;>0.5 susp, >100 bad;ok
+S5_vibrato;live low-latency;spurious or duplicate partials per frame (> -40 dB);5.437;>0.5 susp, >3 bad;suspicious
+S5_vibrato;live low-latency;of these, off the harmonic grid of F0;0.4213;-;info
+S5_vibrato;live low-latency;worst amplitude error 1-8, dB;-2.434;>1.5 susp, >3 bad;suspicious
+S5_vibrato;live low-latency;worst amplitude error 9-16, dB;-2.445;>3 susp, >100 bad;ok
+S5_vibrato;live low-latency;worst frequency error 1-8, cents;-5.525;>5 susp, >10 bad;suspicious
+S5_vibrato;live low-latency;worst frequency error 9-16, cents;0.5515;>10 susp, >1e+04 bad;ok
+S5_vibrato;live low-latency;jitter 1-8, median dB/frame;0.008564;>0.5 susp, >1 bad;ok
+S5_vibrato;live low-latency;jitter 1-8, median cents/frame;1.417;>2 susp, >5 bad;ok
+S5_vibrato;live low-latency;bandwidth 1-8, mean;0.04463;>2 susp, >2 bad;ok
+S5_vibrato;live low-latency;bandwidth 1-8, mean of the frame's largest;0.09691;>2 susp, >2 bad;ok
+S5_vibrato;live low-latency;active partials, mean;86.33;-;info
+S5_vibrato;live low-latency;harmonicIndex right, share of 1-8;1;-;info
+S5_vibrato;live low-latency;slot = harmonicIndex-1, share of 1-8;1;-;info
+S5_vibrato;live low-latency;polyphonic frames, share;0;-;info
+S5_vibrato;live low-latency;noisiness, median;0.9963;-;info
+S5_vibrato;live low-latency;residual level as synthesised re tone (no noise present), dB +60;47.4;>30 susp, >45 bad;suspicious
+S5_vibrato;live high-precision;F0 error median, cents;30.47;>25 susp, >50 bad;suspicious
+S5_vibrato;live high-precision;F0 error p95, cents;75.81;-;info
+S5_vibrato;live high-precision;octave-error share of voiced frames;0;>0.005 susp, >0.02 bad;ok
+S5_vibrato;live high-precision;unvoiced share;0;>0.02 susp, >0.2 bad;ok
+S5_vibrato;live high-precision;F0 rms error at the best lag, cents;10.59;>10 susp, >25 bad;suspicious
+S5_vibrato;live high-precision;F0 lag behind the frame end, ms;52;-;info
+S5_vibrato;live high-precision;partials 1-8 missing (<50% of frames);0;>0.5 susp, >0.5 bad;ok
+S5_vibrato;live high-precision;partials 9-16 missing;0;>0.5 susp, >100 bad;ok
+S5_vibrato;live high-precision;spurious or duplicate partials per frame (> -40 dB);5.863;>0.5 susp, >3 bad;suspicious
+S5_vibrato;live high-precision;of these, off the harmonic grid of F0;0.8528;-;info
+S5_vibrato;live high-precision;worst amplitude error 1-8, dB;-2.434;>1.5 susp, >3 bad;suspicious
+S5_vibrato;live high-precision;worst amplitude error 9-16, dB;-2.445;>3 susp, >100 bad;ok
+S5_vibrato;live high-precision;worst frequency error 1-8, cents;-5.525;>5 susp, >10 bad;suspicious
+S5_vibrato;live high-precision;worst frequency error 9-16, cents;0.5515;>10 susp, >1e+04 bad;ok
+S5_vibrato;live high-precision;jitter 1-8, median dB/frame;0.008564;>0.5 susp, >1 bad;ok
+S5_vibrato;live high-precision;jitter 1-8, median cents/frame;1.417;>2 susp, >5 bad;ok
+S5_vibrato;live high-precision;bandwidth 1-8, mean;0.04463;>2 susp, >2 bad;ok
+S5_vibrato;live high-precision;bandwidth 1-8, mean of the frame's largest;0.09691;>2 susp, >2 bad;ok
+S5_vibrato;live high-precision;active partials, mean;87.04;-;info
+S5_vibrato;live high-precision;harmonicIndex right, share of 1-8;1;-;info
+S5_vibrato;live high-precision;slot = harmonicIndex-1, share of 1-8;1;-;info
+S5_vibrato;live high-precision;polyphonic frames, share;0;-;info
+S5_vibrato;live high-precision;noisiness, median;0.9963;-;info
+S5_vibrato;live high-precision;residual level as synthesised re tone (no noise present), dB +60;48.22;>30 susp, >45 bad;suspicious
+S5_vibrato;live low-latency - offline;worst amplitude difference 1-8, dB;0;>3 susp, >1e+09 bad;ok
+S5_vibrato;live low-latency - offline;worst frequency difference 1-8, cents;0;>10 susp, >1e+09 bad;ok
+S5_vibrato;live low-latency - offline;partials 1-8 in one path only;0;>0.5 susp, >1e+09 bad;ok
+S5_vibrato;live high-precision - offline;worst amplitude difference 1-8, dB;0;>3 susp, >1e+09 bad;ok
+S5_vibrato;live high-precision - offline;worst frequency difference 1-8, cents;0;>10 susp, >1e+09 bad;ok
+S5_vibrato;live high-precision - offline;partials 1-8 in one path only;0;>0.5 susp, >1e+09 bad;ok
+S5_vibrato;offline ADSR;attack ms;731.4;-;info
+S5_vibrato;offline ADSR;decay ms;499.2;-;info
+S5_vibrato;offline ADSR;sustain;0.9329;-;info
+S5_vibrato;offline ADSR;release ms;1614;-;info
+S5_glide;offline;F0 error median, cents;228;>25 susp, >50 bad;suspicious
+S5_glide;offline;F0 error p95, cents;496.4;-;info
+S5_glide;offline;octave-error share of voiced frames;0;>0.005 susp, >0.02 bad;ok
+S5_glide;offline;unvoiced share;0;>0.02 susp, >0.2 bad;ok
+S5_glide;offline;F0 rms error at the best lag, cents;267.9;>10 susp, >25 bad;bad
+S5_glide;offline;F0 lag behind the frame end, ms;118;-;info
+S5_glide;offline;partials 1-8 missing (<50% of frames);0;>0.5 susp, >0.5 bad;ok
+S5_glide;offline;partials 9-16 missing;0;>0.5 susp, >100 bad;ok
+S5_glide;offline;spurious or duplicate partials per frame (> -40 dB);4.584;>0.5 susp, >3 bad;suspicious
+S5_glide;offline;of these, off the harmonic grid of F0;0.8173;-;info
+S5_glide;offline;worst amplitude error 1-8, dB;-1.603;>1.5 susp, >3 bad;suspicious
+S5_glide;offline;worst amplitude error 9-16, dB;-1.777;>3 susp, >100 bad;ok
+S5_glide;offline;worst frequency error 1-8, cents;0.1188;>5 susp, >10 bad;ok
+S5_glide;offline;worst frequency error 9-16, cents;0.04745;>10 susp, >1e+04 bad;ok
+S5_glide;offline;jitter 1-8, median dB/frame;0.01516;>0.5 susp, >1 bad;ok
+S5_glide;offline;jitter 1-8, median cents/frame;0.6084;>2 susp, >5 bad;ok
+S5_glide;offline;bandwidth 1-8, mean;0;>2 susp, >2 bad;ok
+S5_glide;offline;bandwidth 1-8, mean of the frame's largest;0;>2 susp, >2 bad;ok
+S5_glide;offline;active partials, mean;79.52;-;info
+S5_glide;offline;harmonicIndex right, share of 1-8;0.5178;-;info
+S5_glide;offline;slot = harmonicIndex-1, share of 1-8;0.519;-;info
+S5_glide;offline;polyphonic frames, share;0;-;info
+S5_glide;offline;noisiness, median;0.09831;-;info
+S5_glide;offline;residual level as synthesised re tone (no noise present), dB +60;58;>30 susp, >45 bad;suspicious
+S5_glide;live low-latency;F0 error median, cents;13.82;>25 susp, >50 bad;ok
+S5_glide;live low-latency;F0 error p95, cents;32.39;-;info
+S5_glide;live low-latency;octave-error share of voiced frames;0;>0.005 susp, >0.02 bad;ok
+S5_glide;live low-latency;unvoiced share;0;>0.02 susp, >0.2 bad;ok
+S5_glide;live low-latency;F0 rms error at the best lag, cents;11.05;>10 susp, >25 bad;suspicious
+S5_glide;live low-latency;F0 lag behind the frame end, ms;48;-;info
+S5_glide;live low-latency;partials 1-8 missing (<50% of frames);0;>0.5 susp, >0.5 bad;ok
+S5_glide;live low-latency;partials 9-16 missing;0;>0.5 susp, >100 bad;ok
+S5_glide;live low-latency;spurious or duplicate partials per frame (> -40 dB);4.406;>0.5 susp, >3 bad;suspicious
+S5_glide;live low-latency;of these, off the harmonic grid of F0;0.6802;-;info
+S5_glide;live low-latency;worst amplitude error 1-8, dB;-1.565;>1.5 susp, >3 bad;suspicious
+S5_glide;live low-latency;worst amplitude error 9-16, dB;-1.756;>3 susp, >100 bad;ok
+S5_glide;live low-latency;worst frequency error 1-8, cents;0.1188;>5 susp, >10 bad;ok
+S5_glide;live low-latency;worst frequency error 9-16, cents;0.04745;>10 susp, >1e+04 bad;ok
+S5_glide;live low-latency;jitter 1-8, median dB/frame;0.0149;>0.5 susp, >1 bad;ok
+S5_glide;live low-latency;jitter 1-8, median cents/frame;0.6084;>2 susp, >5 bad;ok
+S5_glide;live low-latency;bandwidth 1-8, mean;0.001189;>2 susp, >2 bad;ok
+S5_glide;live low-latency;bandwidth 1-8, mean of the frame's largest;0.002209;>2 susp, >2 bad;ok
+S5_glide;live low-latency;active partials, mean;78.56;-;info
+S5_glide;live low-latency;harmonicIndex right, share of 1-8;1;-;info
+S5_glide;live low-latency;slot = harmonicIndex-1, share of 1-8;1;-;info
+S5_glide;live low-latency;polyphonic frames, share;0;-;info
+S5_glide;live low-latency;noisiness, median;0.9963;-;info
+S5_glide;live low-latency;residual level as synthesised re tone (no noise present), dB +60;43.29;>30 susp, >45 bad;suspicious
+S5_glide;live high-precision;F0 error median, cents;27.7;>25 susp, >50 bad;suspicious
+S5_glide;live high-precision;F0 error p95, cents;46.26;-;info
+S5_glide;live high-precision;octave-error share of voiced frames;0;>0.005 susp, >0.02 bad;ok
+S5_glide;live high-precision;unvoiced share;0;>0.02 susp, >0.2 bad;ok
+S5_glide;live high-precision;F0 rms error at the best lag, cents;11.06;>10 susp, >25 bad;suspicious
+S5_glide;live high-precision;F0 lag behind the frame end, ms;82;-;info
+S5_glide;live high-precision;partials 1-8 missing (<50% of frames);0;>0.5 susp, >0.5 bad;ok
+S5_glide;live high-precision;partials 9-16 missing;0;>0.5 susp, >100 bad;ok
+S5_glide;live high-precision;spurious or duplicate partials per frame (> -40 dB);4.543;>0.5 susp, >3 bad;suspicious
+S5_glide;live high-precision;of these, off the harmonic grid of F0;0.8122;-;info
+S5_glide;live high-precision;worst amplitude error 1-8, dB;-1.565;>1.5 susp, >3 bad;suspicious
+S5_glide;live high-precision;worst amplitude error 9-16, dB;-1.756;>3 susp, >100 bad;ok
+S5_glide;live high-precision;worst frequency error 1-8, cents;0.1188;>5 susp, >10 bad;ok
+S5_glide;live high-precision;worst frequency error 9-16, cents;0.04745;>10 susp, >1e+04 bad;ok
+S5_glide;live high-precision;jitter 1-8, median dB/frame;0.01497;>0.5 susp, >1 bad;ok
+S5_glide;live high-precision;jitter 1-8, median cents/frame;0.6084;>2 susp, >5 bad;ok
+S5_glide;live high-precision;bandwidth 1-8, mean;0.001319;>2 susp, >2 bad;ok
+S5_glide;live high-precision;bandwidth 1-8, mean of the frame's largest;0.003251;>2 susp, >2 bad;ok
+S5_glide;live high-precision;active partials, mean;78.82;-;info
+S5_glide;live high-precision;harmonicIndex right, share of 1-8;1;-;info
+S5_glide;live high-precision;slot = harmonicIndex-1, share of 1-8;0.9994;-;info
+S5_glide;live high-precision;polyphonic frames, share;0;-;info
+S5_glide;live high-precision;noisiness, median;0.9963;-;info
+S5_glide;live high-precision;residual level as synthesised re tone (no noise present), dB +60;43.28;>30 susp, >45 bad;suspicious
+S5_glide;live low-latency - offline;worst amplitude difference 1-8, dB;0.03806;>3 susp, >1e+09 bad;ok
+S5_glide;live low-latency - offline;worst frequency difference 1-8, cents;0;>10 susp, >1e+09 bad;ok
+S5_glide;live low-latency - offline;partials 1-8 in one path only;0;>0.5 susp, >1e+09 bad;ok
+S5_glide;live high-precision - offline;worst amplitude difference 1-8, dB;0.03806;>3 susp, >1e+09 bad;ok
+S5_glide;live high-precision - offline;worst frequency difference 1-8, cents;0;>10 susp, >1e+09 bad;ok
+S5_glide;live high-precision - offline;partials 1-8 in one path only;0;>0.5 susp, >1e+09 bad;ok
+S5_glide;offline ADSR;attack ms;23.22;-;info
+S5_glide;offline ADSR;decay ms;150.9;-;info
+S5_glide;offline ADSR;sustain;0.9439;-;info
+S5_glide;offline ADSR;release ms;2670;-;info
+S6_50-200-0.5-300;offline;F0 error median, cents;0.03686;>25 susp, >50 bad;ok
+S6_50-200-0.5-300;offline;F0 error p95, cents;0.03686;-;info
+S6_50-200-0.5-300;offline;octave-error share of voiced frames;0;>0.005 susp, >0.02 bad;ok
+S6_50-200-0.5-300;offline;unvoiced share;0;>0.02 susp, >0.2 bad;ok
+S6_50-200-0.5-300;offline;partials 1-8 missing (<50% of frames);0;>0.5 susp, >0.5 bad;ok
+S6_50-200-0.5-300;offline;partials 9-16 missing;0;>0.5 susp, >100 bad;ok
+S6_50-200-0.5-300;offline;spurious or duplicate partials per frame (> -40 dB);5.222;>0.5 susp, >3 bad;suspicious
+S6_50-200-0.5-300;offline;of these, off the harmonic grid of F0;0.1307;-;info
+S6_50-200-0.5-300;offline;worst amplitude error 1-8, dB;-2.342;>1.5 susp, >3 bad;suspicious
+S6_50-200-0.5-300;offline;worst amplitude error 9-16, dB;-2.337;>3 susp, >100 bad;ok
+S6_50-200-0.5-300;offline;worst frequency error 1-8, cents;-5.884;>5 susp, >10 bad;suspicious
+S6_50-200-0.5-300;offline;worst frequency error 9-16, cents;-0.9597;>10 susp, >1e+04 bad;ok
+S6_50-200-0.5-300;offline;jitter 1-8, median dB/frame;0;>0.5 susp, >1 bad;ok
+S6_50-200-0.5-300;offline;jitter 1-8, median cents/frame;0.04291;>2 susp, >5 bad;ok
+S6_50-200-0.5-300;offline;bandwidth 1-8, mean;0.05267;>2 susp, >2 bad;ok
+S6_50-200-0.5-300;offline;bandwidth 1-8, mean of the frame's largest;0.1045;>2 susp, >2 bad;ok
+S6_50-200-0.5-300;offline;active partials, mean;88.35;-;info
+S6_50-200-0.5-300;offline;harmonicIndex right, share of 1-8;1;-;info
+S6_50-200-0.5-300;offline;slot = harmonicIndex-1, share of 1-8;1;-;info
+S6_50-200-0.5-300;offline;polyphonic frames, share;0;-;info
+S6_50-200-0.5-300;offline;noisiness, median;0.1468;-;info
+S6_50-200-0.5-300;offline;residual level as synthesised re tone (no noise present), dB +60;49.2;>30 susp, >45 bad;suspicious
+S6_50-200-0.5-300;live low-latency;F0 error median, cents;0.1052;>25 susp, >50 bad;ok
+S6_50-200-0.5-300;live low-latency;F0 error p95, cents;0.1052;-;info
+S6_50-200-0.5-300;live low-latency;octave-error share of voiced frames;0;>0.005 susp, >0.02 bad;ok
+S6_50-200-0.5-300;live low-latency;unvoiced share;0;>0.02 susp, >0.2 bad;ok
+S6_50-200-0.5-300;live low-latency;partials 1-8 missing (<50% of frames);0;>0.5 susp, >0.5 bad;ok
+S6_50-200-0.5-300;live low-latency;partials 9-16 missing;0;>0.5 susp, >100 bad;ok
+S6_50-200-0.5-300;live low-latency;spurious or duplicate partials per frame (> -40 dB);4.977;>0.5 susp, >3 bad;suspicious
+S6_50-200-0.5-300;live low-latency;of these, off the harmonic grid of F0;0.01136;-;info
+S6_50-200-0.5-300;live low-latency;worst amplitude error 1-8, dB;-2.342;>1.5 susp, >3 bad;suspicious
+S6_50-200-0.5-300;live low-latency;worst amplitude error 9-16, dB;-2.337;>3 susp, >100 bad;ok
+S6_50-200-0.5-300;live low-latency;worst frequency error 1-8, cents;-5.884;>5 susp, >10 bad;suspicious
+S6_50-200-0.5-300;live low-latency;worst frequency error 9-16, cents;-0.9597;>10 susp, >1e+04 bad;ok
+S6_50-200-0.5-300;live low-latency;jitter 1-8, median dB/frame;0;>0.5 susp, >1 bad;ok
+S6_50-200-0.5-300;live low-latency;jitter 1-8, median cents/frame;0.04291;>2 susp, >5 bad;ok
+S6_50-200-0.5-300;live low-latency;bandwidth 1-8, mean;0.05267;>2 susp, >2 bad;ok
+S6_50-200-0.5-300;live low-latency;bandwidth 1-8, mean of the frame's largest;0.1045;>2 susp, >2 bad;ok
+S6_50-200-0.5-300;live low-latency;active partials, mean;88.81;-;info
+S6_50-200-0.5-300;live low-latency;harmonicIndex right, share of 1-8;1;-;info
+S6_50-200-0.5-300;live low-latency;slot = harmonicIndex-1, share of 1-8;1;-;info
+S6_50-200-0.5-300;live low-latency;polyphonic frames, share;0;-;info
+S6_50-200-0.5-300;live low-latency;noisiness, median;0.9963;-;info
+S6_50-200-0.5-300;live low-latency;residual level as synthesised re tone (no noise present), dB +60;41.54;>30 susp, >45 bad;suspicious
+S6_50-200-0.5-300;live high-precision;F0 error median, cents;0.058;>25 susp, >50 bad;ok
+S6_50-200-0.5-300;live high-precision;F0 error p95, cents;0.058;-;info
+S6_50-200-0.5-300;live high-precision;octave-error share of voiced frames;0;>0.005 susp, >0.02 bad;ok
+S6_50-200-0.5-300;live high-precision;unvoiced share;0;>0.02 susp, >0.2 bad;ok
+S6_50-200-0.5-300;live high-precision;partials 1-8 missing (<50% of frames);0;>0.5 susp, >0.5 bad;ok
+S6_50-200-0.5-300;live high-precision;partials 9-16 missing;0;>0.5 susp, >100 bad;ok
+S6_50-200-0.5-300;live high-precision;spurious or duplicate partials per frame (> -40 dB);4.977;>0.5 susp, >3 bad;suspicious
+S6_50-200-0.5-300;live high-precision;of these, off the harmonic grid of F0;0.01136;-;info
+S6_50-200-0.5-300;live high-precision;worst amplitude error 1-8, dB;-2.342;>1.5 susp, >3 bad;suspicious
+S6_50-200-0.5-300;live high-precision;worst amplitude error 9-16, dB;-2.337;>3 susp, >100 bad;ok
+S6_50-200-0.5-300;live high-precision;worst frequency error 1-8, cents;-5.884;>5 susp, >10 bad;suspicious
+S6_50-200-0.5-300;live high-precision;worst frequency error 9-16, cents;-0.9597;>10 susp, >1e+04 bad;ok
+S6_50-200-0.5-300;live high-precision;jitter 1-8, median dB/frame;0;>0.5 susp, >1 bad;ok
+S6_50-200-0.5-300;live high-precision;jitter 1-8, median cents/frame;0.04291;>2 susp, >5 bad;ok
+S6_50-200-0.5-300;live high-precision;bandwidth 1-8, mean;0.05267;>2 susp, >2 bad;ok
+S6_50-200-0.5-300;live high-precision;bandwidth 1-8, mean of the frame's largest;0.1045;>2 susp, >2 bad;ok
+S6_50-200-0.5-300;live high-precision;active partials, mean;91.81;-;info
+S6_50-200-0.5-300;live high-precision;harmonicIndex right, share of 1-8;1;-;info
+S6_50-200-0.5-300;live high-precision;slot = harmonicIndex-1, share of 1-8;1;-;info
+S6_50-200-0.5-300;live high-precision;polyphonic frames, share;0;-;info
+S6_50-200-0.5-300;live high-precision;noisiness, median;0.9963;-;info
+S6_50-200-0.5-300;live high-precision;residual level as synthesised re tone (no noise present), dB +60;41.54;>30 susp, >45 bad;suspicious
+S6_50-200-0.5-300;live low-latency - offline;worst amplitude difference 1-8, dB;0;>3 susp, >1e+09 bad;ok
+S6_50-200-0.5-300;live low-latency - offline;worst frequency difference 1-8, cents;0;>10 susp, >1e+09 bad;ok
+S6_50-200-0.5-300;live low-latency - offline;partials 1-8 in one path only;0;>0.5 susp, >1e+09 bad;ok
+S6_50-200-0.5-300;live high-precision - offline;worst amplitude difference 1-8, dB;0;>3 susp, >1e+09 bad;ok
+S6_50-200-0.5-300;live high-precision - offline;worst frequency difference 1-8, cents;0;>10 susp, >1e+09 bad;ok
+S6_50-200-0.5-300;live high-precision - offline;partials 1-8 in one path only;0;>0.5 susp, >1e+09 bad;ok
+S6_50-200-0.5-300;offline ADSR, true 50.000000;attack ms;46.44;-;info
+S6_50-200-0.5-300;offline ADSR;attack ms, detected / true, dB (20log);-0.6416;>3.52 susp, >6.02 bad;ok
+S6_50-200-0.5-300;offline ADSR, true 200.000000;decay ms;185.8;-;info
+S6_50-200-0.5-300;offline ADSR;decay ms, detected / true, dB (20log);-0.6416;>3.52 susp, >6.02 bad;ok
+S6_50-200-0.5-300;offline ADSR, true 0.500000;sustain;0.4859;-;info
+S6_50-200-0.5-300;offline ADSR;sustain, detected / true, dB (20log);-0.2491;>3.52 susp, >6.02 bad;ok
+S6_50-200-0.5-300;offline ADSR, true 300.000000;release ms;2577;-;info
+S6_50-200-0.5-300;offline ADSR;release ms, detected / true, dB (20log);18.68;>3.52 susp, >6.02 bad;bad
+S6_50-200-0.5-300;offline ADSR;loop start s;0.2322;-;info
+S6_50-200-0.5-300;offline ADSR;loop end s;0.4063;-;info
+S6_5-600-0.25-150;offline;F0 error median, cents;0.0275;>25 susp, >50 bad;ok
+S6_5-600-0.25-150;offline;F0 error p95, cents;0.0275;-;info
+S6_5-600-0.25-150;offline;octave-error share of voiced frames;0;>0.005 susp, >0.02 bad;ok
+S6_5-600-0.25-150;offline;unvoiced share;0;>0.02 susp, >0.2 bad;ok
+S6_5-600-0.25-150;offline;partials 1-8 missing (<50% of frames);0;>0.5 susp, >0.5 bad;ok
+S6_5-600-0.25-150;offline;partials 9-16 missing;0;>0.5 susp, >100 bad;ok
+S6_5-600-0.25-150;offline;spurious or duplicate partials per frame (> -40 dB);6;>0.5 susp, >3 bad;suspicious
+S6_5-600-0.25-150;offline;of these, off the harmonic grid of F0;0;-;info
+S6_5-600-0.25-150;offline;worst amplitude error 1-8, dB;-2.316;>1.5 susp, >3 bad;suspicious
+S6_5-600-0.25-150;offline;worst amplitude error 9-16, dB;-2.323;>3 susp, >100 bad;ok
+S6_5-600-0.25-150;offline;worst frequency error 1-8, cents;-5.884;>5 susp, >10 bad;suspicious
+S6_5-600-0.25-150;offline;worst frequency error 9-16, cents;-0.9593;>10 susp, >1e+04 bad;ok
+S6_5-600-0.25-150;offline;jitter 1-8, median dB/frame;0;>0.5 susp, >1 bad;ok
+S6_5-600-0.25-150;offline;jitter 1-8, median cents/frame;0.04291;>2 susp, >5 bad;ok
+S6_5-600-0.25-150;offline;bandwidth 1-8, mean;0.05267;>2 susp, >2 bad;ok
+S6_5-600-0.25-150;offline;bandwidth 1-8, mean of the frame's largest;0.1045;>2 susp, >2 bad;ok
+S6_5-600-0.25-150;offline;active partials, mean;96;-;info
+S6_5-600-0.25-150;offline;harmonicIndex right, share of 1-8;1;-;info
+S6_5-600-0.25-150;offline;slot = harmonicIndex-1, share of 1-8;1;-;info
+S6_5-600-0.25-150;offline;polyphonic frames, share;0;-;info
+S6_5-600-0.25-150;offline;noisiness, median;0.1452;-;info
+S6_5-600-0.25-150;offline;residual level as synthesised re tone (no noise present), dB +60;43.18;>30 susp, >45 bad;suspicious
+S6_5-600-0.25-150;live low-latency;F0 error median, cents;0.14;>25 susp, >50 bad;ok
+S6_5-600-0.25-150;live low-latency;F0 error p95, cents;0.14;-;info
+S6_5-600-0.25-150;live low-latency;octave-error share of voiced frames;0;>0.005 susp, >0.02 bad;ok
+S6_5-600-0.25-150;live low-latency;unvoiced share;0;>0.02 susp, >0.2 bad;ok
+S6_5-600-0.25-150;live low-latency;partials 1-8 missing (<50% of frames);0;>0.5 susp, >0.5 bad;ok
+S6_5-600-0.25-150;live low-latency;partials 9-16 missing;0;>0.5 susp, >100 bad;ok
+S6_5-600-0.25-150;live low-latency;spurious or duplicate partials per frame (> -40 dB);6;>0.5 susp, >3 bad;suspicious
+S6_5-600-0.25-150;live low-latency;of these, off the harmonic grid of F0;0;-;info
+S6_5-600-0.25-150;live low-latency;worst amplitude error 1-8, dB;-2.316;>1.5 susp, >3 bad;suspicious
+S6_5-600-0.25-150;live low-latency;worst amplitude error 9-16, dB;-2.323;>3 susp, >100 bad;ok
+S6_5-600-0.25-150;live low-latency;worst frequency error 1-8, cents;-5.884;>5 susp, >10 bad;suspicious
+S6_5-600-0.25-150;live low-latency;worst frequency error 9-16, cents;-0.9593;>10 susp, >1e+04 bad;ok
+S6_5-600-0.25-150;live low-latency;jitter 1-8, median dB/frame;0;>0.5 susp, >1 bad;ok
+S6_5-600-0.25-150;live low-latency;jitter 1-8, median cents/frame;0.04291;>2 susp, >5 bad;ok
+S6_5-600-0.25-150;live low-latency;bandwidth 1-8, mean;0.05267;>2 susp, >2 bad;ok
+S6_5-600-0.25-150;live low-latency;bandwidth 1-8, mean of the frame's largest;0.1045;>2 susp, >2 bad;ok
+S6_5-600-0.25-150;live low-latency;active partials, mean;96;-;info
+S6_5-600-0.25-150;live low-latency;harmonicIndex right, share of 1-8;1;-;info
+S6_5-600-0.25-150;live low-latency;slot = harmonicIndex-1, share of 1-8;1;-;info
+S6_5-600-0.25-150;live low-latency;polyphonic frames, share;0;-;info
+S6_5-600-0.25-150;live low-latency;noisiness, median;0.9963;-;info
+S6_5-600-0.25-150;live low-latency;residual level as synthesised re tone (no noise present), dB +60;34.77;>30 susp, >45 bad;suspicious
+S6_5-600-0.25-150;live high-precision;F0 error median, cents;0.06172;>25 susp, >50 bad;ok
+S6_5-600-0.25-150;live high-precision;F0 error p95, cents;0.06172;-;info
+S6_5-600-0.25-150;live high-precision;octave-error share of voiced frames;0;>0.005 susp, >0.02 bad;ok
+S6_5-600-0.25-150;live high-precision;unvoiced share;0;>0.02 susp, >0.2 bad;ok
+S6_5-600-0.25-150;live high-precision;partials 1-8 missing (<50% of frames);0;>0.5 susp, >0.5 bad;ok
+S6_5-600-0.25-150;live high-precision;partials 9-16 missing;0;>0.5 susp, >100 bad;ok
+S6_5-600-0.25-150;live high-precision;spurious or duplicate partials per frame (> -40 dB);6;>0.5 susp, >3 bad;suspicious
+S6_5-600-0.25-150;live high-precision;of these, off the harmonic grid of F0;0;-;info
+S6_5-600-0.25-150;live high-precision;worst amplitude error 1-8, dB;-2.316;>1.5 susp, >3 bad;suspicious
+S6_5-600-0.25-150;live high-precision;worst amplitude error 9-16, dB;-2.323;>3 susp, >100 bad;ok
+S6_5-600-0.25-150;live high-precision;worst frequency error 1-8, cents;-5.884;>5 susp, >10 bad;suspicious
+S6_5-600-0.25-150;live high-precision;worst frequency error 9-16, cents;-0.9593;>10 susp, >1e+04 bad;ok
+S6_5-600-0.25-150;live high-precision;jitter 1-8, median dB/frame;0;>0.5 susp, >1 bad;ok
+S6_5-600-0.25-150;live high-precision;jitter 1-8, median cents/frame;0.04291;>2 susp, >5 bad;ok
+S6_5-600-0.25-150;live high-precision;bandwidth 1-8, mean;0.05267;>2 susp, >2 bad;ok
+S6_5-600-0.25-150;live high-precision;bandwidth 1-8, mean of the frame's largest;0.1045;>2 susp, >2 bad;ok
+S6_5-600-0.25-150;live high-precision;active partials, mean;95.57;-;info
+S6_5-600-0.25-150;live high-precision;harmonicIndex right, share of 1-8;1;-;info
+S6_5-600-0.25-150;live high-precision;slot = harmonicIndex-1, share of 1-8;1;-;info
+S6_5-600-0.25-150;live high-precision;polyphonic frames, share;0;-;info
+S6_5-600-0.25-150;live high-precision;noisiness, median;0.9963;-;info
+S6_5-600-0.25-150;live high-precision;residual level as synthesised re tone (no noise present), dB +60;34.77;>30 susp, >45 bad;suspicious
+S6_5-600-0.25-150;live low-latency - offline;worst amplitude difference 1-8, dB;0;>3 susp, >1e+09 bad;ok
+S6_5-600-0.25-150;live low-latency - offline;worst frequency difference 1-8, cents;0;>10 susp, >1e+09 bad;ok
+S6_5-600-0.25-150;live low-latency - offline;partials 1-8 in one path only;0;>0.5 susp, >1e+09 bad;ok
+S6_5-600-0.25-150;live high-precision - offline;worst amplitude difference 1-8, dB;0;>3 susp, >1e+09 bad;ok
+S6_5-600-0.25-150;live high-precision - offline;worst frequency difference 1-8, cents;0;>10 susp, >1e+09 bad;ok
+S6_5-600-0.25-150;live high-precision - offline;partials 1-8 in one path only;0;>0.5 susp, >1e+09 bad;ok
+S6_5-600-0.25-150;offline ADSR, true 5.000000;attack ms;1;-;info
+S6_5-600-0.25-150;offline ADSR;attack ms, detected / true, dB (20log);-13.98;>3.52 susp, >6.02 bad;bad
+S6_5-600-0.25-150;offline ADSR, true 600.000000;decay ms;580.5;-;info
+S6_5-600-0.25-150;offline ADSR;decay ms, detected / true, dB (20log);-0.287;>3.52 susp, >6.02 bad;ok
+S6_5-600-0.25-150;offline ADSR, true 0.250000;sustain;0.2452;-;info
+S6_5-600-0.25-150;offline ADSR;sustain, detected / true, dB (20log);-0.1695;>3.52 susp, >6.02 bad;ok
+S6_5-600-0.25-150;offline ADSR, true 150.000000;release ms;487.6;-;info
+S6_5-600-0.25-150;offline ADSR;release ms, detected / true, dB (20log);10.24;>3.52 susp, >6.02 bad;bad
+S6_5-600-0.25-150;offline ADSR;loop start s;0.5805;-;info
+S6_5-600-0.25-150;offline ADSR;loop end s;2.496;-;info
+S6_300-300-0.7-500;offline;F0 error median, cents;0.02954;>25 susp, >50 bad;ok
+S6_300-300-0.7-500;offline;F0 error p95, cents;0.02954;-;info
+S6_300-300-0.7-500;offline;octave-error share of voiced frames;0;>0.005 susp, >0.02 bad;ok
+S6_300-300-0.7-500;offline;unvoiced share;0;>0.02 susp, >0.2 bad;ok
+S6_300-300-0.7-500;offline;partials 1-8 missing (<50% of frames);0;>0.5 susp, >0.5 bad;ok
+S6_300-300-0.7-500;offline;partials 9-16 missing;0;>0.5 susp, >100 bad;ok
+S6_300-300-0.7-500;offline;spurious or duplicate partials per frame (> -40 dB);5.233;>0.5 susp, >3 bad;suspicious
+S6_300-300-0.7-500;offline;of these, off the harmonic grid of F0;0.1083;-;info
+S6_300-300-0.7-500;offline;worst amplitude error 1-8, dB;-2.357;>1.5 susp, >3 bad;suspicious
+S6_300-300-0.7-500;offline;worst amplitude error 9-16, dB;-2.331;>3 susp, >100 bad;ok
+S6_300-300-0.7-500;offline;worst frequency error 1-8, cents;-5.884;>5 susp, >10 bad;suspicious
+S6_300-300-0.7-500;offline;worst frequency error 9-16, cents;-0.9597;>10 susp, >1e+04 bad;ok
+S6_300-300-0.7-500;offline;jitter 1-8, median dB/frame;0;>0.5 susp, >1 bad;ok
+S6_300-300-0.7-500;offline;jitter 1-8, median cents/frame;0.04231;>2 susp, >5 bad;ok
+S6_300-300-0.7-500;offline;bandwidth 1-8, mean;0.05268;>2 susp, >2 bad;ok
+S6_300-300-0.7-500;offline;bandwidth 1-8, mean of the frame's largest;0.1045;>2 susp, >2 bad;ok
+S6_300-300-0.7-500;offline;active partials, mean;88.46;-;info
+S6_300-300-0.7-500;offline;harmonicIndex right, share of 1-8;1;-;info
+S6_300-300-0.7-500;offline;slot = harmonicIndex-1, share of 1-8;1;-;info
+S6_300-300-0.7-500;offline;polyphonic frames, share;0;-;info
+S6_300-300-0.7-500;offline;noisiness, median;0.135;-;info
+S6_300-300-0.7-500;offline;residual level as synthesised re tone (no noise present), dB +60;52.12;>30 susp, >45 bad;suspicious
+S6_300-300-0.7-500;live low-latency;F0 error median, cents;0.02293;>25 susp, >50 bad;ok
+S6_300-300-0.7-500;live low-latency;F0 error p95, cents;0.02293;-;info
+S6_300-300-0.7-500;live low-latency;octave-error share of voiced frames;0;>0.005 susp, >0.02 bad;ok
+S6_300-300-0.7-500;live low-latency;unvoiced share;0;>0.02 susp, >0.2 bad;ok
+S6_300-300-0.7-500;live low-latency;partials 1-8 missing (<50% of frames);0;>0.5 susp, >0.5 bad;ok
+S6_300-300-0.7-500;live low-latency;partials 9-16 missing;0;>0.5 susp, >100 bad;ok
+S6_300-300-0.7-500;live low-latency;spurious or duplicate partials per frame (> -40 dB);5.075;>0.5 susp, >3 bad;suspicious
+S6_300-300-0.7-500;live low-latency;of these, off the harmonic grid of F0;0.05833;-;info
+S6_300-300-0.7-500;live low-latency;worst amplitude error 1-8, dB;-2.357;>1.5 susp, >3 bad;suspicious
+S6_300-300-0.7-500;live low-latency;worst amplitude error 9-16, dB;-2.331;>3 susp, >100 bad;ok
+S6_300-300-0.7-500;live low-latency;worst frequency error 1-8, cents;-5.884;>5 susp, >10 bad;suspicious
+S6_300-300-0.7-500;live low-latency;worst frequency error 9-16, cents;-0.9597;>10 susp, >1e+04 bad;ok
+S6_300-300-0.7-500;live low-latency;jitter 1-8, median dB/frame;0;>0.5 susp, >1 bad;ok
+S6_300-300-0.7-500;live low-latency;jitter 1-8, median cents/frame;0.04231;>2 susp, >5 bad;ok
+S6_300-300-0.7-500;live low-latency;bandwidth 1-8, mean;0.05268;>2 susp, >2 bad;ok
+S6_300-300-0.7-500;live low-latency;bandwidth 1-8, mean of the frame's largest;0.1045;>2 susp, >2 bad;ok
+S6_300-300-0.7-500;live low-latency;active partials, mean;88.78;-;info
+S6_300-300-0.7-500;live low-latency;harmonicIndex right, share of 1-8;1;-;info
+S6_300-300-0.7-500;live low-latency;slot = harmonicIndex-1, share of 1-8;1;-;info
+S6_300-300-0.7-500;live low-latency;polyphonic frames, share;0;-;info
+S6_300-300-0.7-500;live low-latency;noisiness, median;0.9963;-;info
+S6_300-300-0.7-500;live low-latency;residual level as synthesised re tone (no noise present), dB +60;49.21;>30 susp, >45 bad;suspicious
+S6_300-300-0.7-500;live high-precision;F0 error median, cents;0.0622;>25 susp, >50 bad;ok
+S6_300-300-0.7-500;live high-precision;F0 error p95, cents;0.0622;-;info
+S6_300-300-0.7-500;live high-precision;octave-error share of voiced frames;0;>0.005 susp, >0.02 bad;ok
+S6_300-300-0.7-500;live high-precision;unvoiced share;0;>0.02 susp, >0.2 bad;ok
+S6_300-300-0.7-500;live high-precision;partials 1-8 missing (<50% of frames);0;>0.5 susp, >0.5 bad;ok
+S6_300-300-0.7-500;live high-precision;partials 9-16 missing;0;>0.5 susp, >100 bad;ok
+S6_300-300-0.7-500;live high-precision;spurious or duplicate partials per frame (> -40 dB);4.975;>0.5 susp, >3 bad;suspicious
+S6_300-300-0.7-500;live high-precision;of these, off the harmonic grid of F0;0.1;-;info
+S6_300-300-0.7-500;live high-precision;worst amplitude error 1-8, dB;-2.357;>1.5 susp, >3 bad;suspicious
+S6_300-300-0.7-500;live high-precision;worst amplitude error 9-16, dB;-2.331;>3 susp, >100 bad;ok
+S6_300-300-0.7-500;live high-precision;worst frequency error 1-8, cents;-5.884;>5 susp, >10 bad;suspicious
+S6_300-300-0.7-500;live high-precision;worst frequency error 9-16, cents;-0.9597;>10 susp, >1e+04 bad;ok
+S6_300-300-0.7-500;live high-precision;jitter 1-8, median dB/frame;0;>0.5 susp, >1 bad;ok
+S6_300-300-0.7-500;live high-precision;jitter 1-8, median cents/frame;0.04231;>2 susp, >5 bad;ok
+S6_300-300-0.7-500;live high-precision;bandwidth 1-8, mean;0.05268;>2 susp, >2 bad;ok
+S6_300-300-0.7-500;live high-precision;bandwidth 1-8, mean of the frame's largest;0.1045;>2 susp, >2 bad;ok
+S6_300-300-0.7-500;live high-precision;active partials, mean;92.08;-;info
+S6_300-300-0.7-500;live high-precision;harmonicIndex right, share of 1-8;1;-;info
+S6_300-300-0.7-500;live high-precision;slot = harmonicIndex-1, share of 1-8;1;-;info
+S6_300-300-0.7-500;live high-precision;polyphonic frames, share;0;-;info
+S6_300-300-0.7-500;live high-precision;noisiness, median;0.9963;-;info
+S6_300-300-0.7-500;live high-precision;residual level as synthesised re tone (no noise present), dB +60;50.17;>30 susp, >45 bad;suspicious
+S6_300-300-0.7-500;live low-latency - offline;worst amplitude difference 1-8, dB;0;>3 susp, >1e+09 bad;ok
+S6_300-300-0.7-500;live low-latency - offline;worst frequency difference 1-8, cents;0;>10 susp, >1e+09 bad;ok
+S6_300-300-0.7-500;live low-latency - offline;partials 1-8 in one path only;0;>0.5 susp, >1e+09 bad;ok
+S6_300-300-0.7-500;live high-precision - offline;worst amplitude difference 1-8, dB;0;>3 susp, >1e+09 bad;ok
+S6_300-300-0.7-500;live high-precision - offline;worst frequency difference 1-8, cents;0;>10 susp, >1e+09 bad;ok
+S6_300-300-0.7-500;live high-precision - offline;partials 1-8 in one path only;0;>0.5 susp, >1e+09 bad;ok
+S6_300-300-0.7-500;offline ADSR, true 300.000000;attack ms;278.6;-;info
+S6_300-300-0.7-500;offline ADSR;attack ms, detected / true, dB (20log);-0.6416;>3.52 susp, >6.02 bad;ok
+S6_300-300-0.7-500;offline ADSR, true 300.000000;decay ms;301.9;-;info
+S6_300-300-0.7-500;offline ADSR;decay ms, detected / true, dB (20log);0.05367;>3.52 susp, >6.02 bad;ok
+S6_300-300-0.7-500;offline ADSR, true 0.700000;sustain;0.6721;-;info
+S6_300-300-0.7-500;offline ADSR;sustain, detected / true, dB (20log);-0.3534;>3.52 susp, >6.02 bad;ok
+S6_300-300-0.7-500;offline ADSR, true 500.000000;release ms;2264;-;info
+S6_300-300-0.7-500;offline ADSR;release ms, detected / true, dB (20log);13.12;>3.52 susp, >6.02 bad;bad
+S6_300-300-0.7-500;offline ADSR;loop start s;0.5805;-;info
+S6_300-300-0.7-500;offline ADSR;loop end s;0.7198;-;info
+S7_missingF0;offline;F0 error median, cents;0.01741;>25 susp, >50 bad;ok
+S7_missingF0;offline;F0 error p95, cents;0.01741;-;info
+S7_missingF0;offline;octave-error share of voiced frames;0;>0.005 susp, >0.02 bad;ok
+S7_missingF0;offline;unvoiced share;0;>0.02 susp, >0.2 bad;ok
+S7_missingF0;offline;partials 1-8 missing (<50% of frames);0;>0.5 susp, >0.5 bad;ok
+S7_missingF0;offline;partials 9-16 missing;0;>0.5 susp, >100 bad;ok
+S7_missingF0;offline;spurious or duplicate partials per frame (> -40 dB);27;>0.5 susp, >3 bad;bad
+S7_missingF0;offline;of these, off the harmonic grid of F0;0;-;info
+S7_missingF0;offline;worst amplitude error 1-8, dB;-6.313;>1.5 susp, >3 bad;bad
+S7_missingF0;offline;worst amplitude error 9-16, dB;-6.187;>3 susp, >100 bad;suspicious
+S7_missingF0;offline;worst frequency error 1-8, cents;-5.133;>5 susp, >10 bad;suspicious
+S7_missingF0;offline;worst frequency error 9-16, cents;-0.9617;>10 susp, >1e+04 bad;ok
+S7_missingF0;offline;jitter 1-8, median dB/frame;0;>0.5 susp, >1 bad;ok
+S7_missingF0;offline;jitter 1-8, median cents/frame;0.08624;>2 susp, >5 bad;ok
+S7_missingF0;offline;bandwidth 1-8, mean;0.0446;>0.1 susp, >0.2 bad;ok
+S7_missingF0;offline;bandwidth 1-8, mean of the frame's largest;0.1088;>0.1 susp, >0.2 bad;suspicious
+S7_missingF0;offline;active partials, mean;96;-;info
+S7_missingF0;offline;harmonicIndex right, share of 1-8;1;-;info
+S7_missingF0;offline;slot = harmonicIndex-1, share of 1-8;1;-;info
+S7_missingF0;offline;polyphonic frames, share;0;-;info
+S7_missingF0;offline;noisiness, median;0.4071;-;info
+S7_missingF0;offline;residual level as synthesised re tone (no noise present), dB +60;55.06;>30 susp, >45 bad;bad
+S7_missingF0;live low-latency;F0 error median, cents;0.06016;>25 susp, >50 bad;ok
+S7_missingF0;live low-latency;F0 error p95, cents;0.06016;-;info
+S7_missingF0;live low-latency;octave-error share of voiced frames;0;>0.005 susp, >0.02 bad;ok
+S7_missingF0;live low-latency;unvoiced share;0;>0.02 susp, >0.2 bad;ok
+S7_missingF0;live low-latency;partials 1-8 missing (<50% of frames);0;>0.5 susp, >0.5 bad;ok
+S7_missingF0;live low-latency;partials 9-16 missing;0;>0.5 susp, >100 bad;ok
+S7_missingF0;live low-latency;spurious or duplicate partials per frame (> -40 dB);27;>0.5 susp, >3 bad;bad
+S7_missingF0;live low-latency;of these, off the harmonic grid of F0;0;-;info
+S7_missingF0;live low-latency;worst amplitude error 1-8, dB;-6.313;>1.5 susp, >3 bad;bad
+S7_missingF0;live low-latency;worst amplitude error 9-16, dB;-6.187;>3 susp, >100 bad;suspicious
+S7_missingF0;live low-latency;worst frequency error 1-8, cents;-5.133;>5 susp, >10 bad;suspicious
+S7_missingF0;live low-latency;worst frequency error 9-16, cents;-0.9617;>10 susp, >1e+04 bad;ok
+S7_missingF0;live low-latency;jitter 1-8, median dB/frame;0;>0.5 susp, >1 bad;ok
+S7_missingF0;live low-latency;jitter 1-8, median cents/frame;0.08624;>2 susp, >5 bad;ok
+S7_missingF0;live low-latency;bandwidth 1-8, mean;0.0446;>0.1 susp, >0.2 bad;ok
+S7_missingF0;live low-latency;bandwidth 1-8, mean of the frame's largest;0.1088;>0.1 susp, >0.2 bad;suspicious
+S7_missingF0;live low-latency;active partials, mean;96;-;info
+S7_missingF0;live low-latency;harmonicIndex right, share of 1-8;1;-;info
+S7_missingF0;live low-latency;slot = harmonicIndex-1, share of 1-8;1;-;info
+S7_missingF0;live low-latency;polyphonic frames, share;0;-;info
+S7_missingF0;live low-latency;noisiness, median;0.9963;-;info
+S7_missingF0;live low-latency;residual level as synthesised re tone (no noise present), dB +60;43.03;>30 susp, >45 bad;suspicious
+S7_missingF0;live high-precision;F0 error median, cents;0.06724;>25 susp, >50 bad;ok
+S7_missingF0;live high-precision;F0 error p95, cents;0.06724;-;info
+S7_missingF0;live high-precision;octave-error share of voiced frames;0;>0.005 susp, >0.02 bad;ok
+S7_missingF0;live high-precision;unvoiced share;0;>0.02 susp, >0.2 bad;ok
+S7_missingF0;live high-precision;partials 1-8 missing (<50% of frames);0;>0.5 susp, >0.5 bad;ok
+S7_missingF0;live high-precision;partials 9-16 missing;0;>0.5 susp, >100 bad;ok
+S7_missingF0;live high-precision;spurious or duplicate partials per frame (> -40 dB);30;>0.5 susp, >3 bad;bad
+S7_missingF0;live high-precision;of these, off the harmonic grid of F0;0;-;info
+S7_missingF0;live high-precision;worst amplitude error 1-8, dB;-6.313;>1.5 susp, >3 bad;bad
+S7_missingF0;live high-precision;worst amplitude error 9-16, dB;-6.187;>3 susp, >100 bad;suspicious
+S7_missingF0;live high-precision;worst frequency error 1-8, cents;-5.133;>5 susp, >10 bad;suspicious
+S7_missingF0;live high-precision;worst frequency error 9-16, cents;-0.9617;>10 susp, >1e+04 bad;ok
+S7_missingF0;live high-precision;jitter 1-8, median dB/frame;0;>0.5 susp, >1 bad;ok
+S7_missingF0;live high-precision;jitter 1-8, median cents/frame;0.08624;>2 susp, >5 bad;ok
+S7_missingF0;live high-precision;bandwidth 1-8, mean;0.0446;>0.1 susp, >0.2 bad;ok
+S7_missingF0;live high-precision;bandwidth 1-8, mean of the frame's largest;0.1088;>0.1 susp, >0.2 bad;suspicious
+S7_missingF0;live high-precision;active partials, mean;96;-;info
+S7_missingF0;live high-precision;harmonicIndex right, share of 1-8;1;-;info
+S7_missingF0;live high-precision;slot = harmonicIndex-1, share of 1-8;1;-;info
+S7_missingF0;live high-precision;polyphonic frames, share;0;-;info
+S7_missingF0;live high-precision;noisiness, median;0.9963;-;info
+S7_missingF0;live high-precision;residual level as synthesised re tone (no noise present), dB +60;42.99;>30 susp, >45 bad;suspicious
+S7_missingF0;live low-latency - offline;worst amplitude difference 1-8, dB;0;>3 susp, >1e+09 bad;ok
+S7_missingF0;live low-latency - offline;worst frequency difference 1-8, cents;0;>10 susp, >1e+09 bad;ok
+S7_missingF0;live low-latency - offline;partials 1-8 in one path only;0;>0.5 susp, >1e+09 bad;ok
+S7_missingF0;live high-precision - offline;worst amplitude difference 1-8, dB;0;>3 susp, >1e+09 bad;ok
+S7_missingF0;live high-precision - offline;worst frequency difference 1-8, cents;0;>10 susp, >1e+09 bad;ok
+S7_missingF0;live high-precision - offline;partials 1-8 in one path only;0;>0.5 susp, >1e+09 bad;ok
+S7_missingF0;offline ADSR of a constant tone;attack ms (true 0);2473;>50 susp, >200 bad;bad
+S7_missingF0;offline ADSR of a constant tone;sustain, dB (true 0);0;>1 susp, >3 bad;ok
+S7_missingF0;offline ADSR;attack ms;2473;-;info
+S7_missingF0;offline ADSR;decay ms;100;-;info
+S7_missingF0;offline ADSR;sustain;1;-;info
+S7_missingF0;offline ADSR;release ms;100;-;info
+S7_h2+12dB;offline;F0 error median, cents;1205;>25 susp, >50 bad;bad
+S7_h2+12dB;offline;F0 error p95, cents;1205;-;info
+S7_h2+12dB;offline;octave-error share of voiced frames;1;>0.005 susp, >0.02 bad;bad
+S7_h2+12dB;offline;unvoiced share;0;>0.02 susp, >0.2 bad;ok
+S7_h2+12dB;offline;partials 1-8 missing (<50% of frames);1;>0.5 susp, >0.5 bad;bad
+S7_h2+12dB;offline;partials 9-16 missing;0;>0.5 susp, >100 bad;ok
+S7_h2+12dB;offline;spurious or duplicate partials per frame (> -40 dB);0;>0.5 susp, >3 bad;ok
+S7_h2+12dB;offline;of these, off the harmonic grid of F0;0;-;info
+S7_h2+12dB;offline;worst amplitude error 1-8, dB;-0.2557;>1.5 susp, >3 bad;ok
+S7_h2+12dB;offline;worst amplitude error 9-16, dB;-0.2672;>3 susp, >100 bad;ok
+S7_h2+12dB;offline;worst frequency error 1-8, cents;-5.885;>5 susp, >10 bad;suspicious
+S7_h2+12dB;offline;worst frequency error 9-16, cents;-0.9597;>10 susp, >1e+04 bad;ok
+S7_h2+12dB;offline;jitter 1-8, median dB/frame;0;>0.5 susp, >1 bad;ok
+S7_h2+12dB;offline;jitter 1-8, median cents/frame;0.002304;>2 susp, >5 bad;ok
+S7_h2+12dB;offline;bandwidth 1-8, mean;0.08202;>0.1 susp, >0.2 bad;ok
+S7_h2+12dB;offline;bandwidth 1-8, mean of the frame's largest;0.3564;>0.1 susp, >0.2 bad;bad
+S7_h2+12dB;offline;active partials, mean;30.84;-;info
+S7_h2+12dB;offline;harmonicIndex right, share of 1-8;0;-;info
+S7_h2+12dB;offline;slot = harmonicIndex-1, share of 1-8;0;-;info
+S7_h2+12dB;offline;polyphonic frames, share;0;-;info
+S7_h2+12dB;offline;noisiness, median;0.02025;-;info
+S7_h2+12dB;offline;residual level as synthesised re tone (no noise present), dB +60;53.71;>30 susp, >45 bad;bad
+S7_h2+12dB;live low-latency;F0 error median, cents;1213;>25 susp, >50 bad;bad
+S7_h2+12dB;live low-latency;F0 error p95, cents;1213;-;info
+S7_h2+12dB;live low-latency;octave-error share of voiced frames;1;>0.005 susp, >0.02 bad;bad
+S7_h2+12dB;live low-latency;unvoiced share;0;>0.02 susp, >0.2 bad;ok
+S7_h2+12dB;live low-latency;partials 1-8 missing (<50% of frames);0;>0.5 susp, >0.5 bad;ok
+S7_h2+12dB;live low-latency;partials 9-16 missing;0;>0.5 susp, >100 bad;ok
+S7_h2+12dB;live low-latency;spurious or duplicate partials per frame (> -40 dB);0;>0.5 susp, >3 bad;ok
+S7_h2+12dB;live low-latency;of these, off the harmonic grid of F0;0;-;info
+S7_h2+12dB;live low-latency;worst amplitude error 1-8, dB;-0.2557;>1.5 susp, >3 bad;ok
+S7_h2+12dB;live low-latency;worst amplitude error 9-16, dB;-0.267;>3 susp, >100 bad;ok
+S7_h2+12dB;live low-latency;worst frequency error 1-8, cents;-5.885;>5 susp, >10 bad;suspicious
+S7_h2+12dB;live low-latency;worst frequency error 9-16, cents;-0.9597;>10 susp, >1e+04 bad;ok
+S7_h2+12dB;live low-latency;jitter 1-8, median dB/frame;0;>0.5 susp, >1 bad;ok
+S7_h2+12dB;live low-latency;jitter 1-8, median cents/frame;0.003039;>2 susp, >5 bad;ok
+S7_h2+12dB;live low-latency;bandwidth 1-8, mean;0.1483;>0.1 susp, >0.2 bad;suspicious
+S7_h2+12dB;live low-latency;bandwidth 1-8, mean of the frame's largest;0.8384;>0.1 susp, >0.2 bad;bad
+S7_h2+12dB;live low-latency;active partials, mean;32.31;-;info
+S7_h2+12dB;live low-latency;harmonicIndex right, share of 1-8;0;-;info
+S7_h2+12dB;live low-latency;slot = harmonicIndex-1, share of 1-8;0;-;info
+S7_h2+12dB;live low-latency;polyphonic frames, share;0;-;info
+S7_h2+12dB;live low-latency;noisiness, median;0.9963;-;info
+S7_h2+12dB;live low-latency;residual level as synthesised re tone (no noise present), dB +60;26.53;>30 susp, >45 bad;ok
+S7_h2+12dB;live high-precision;F0 error median, cents;1206;>25 susp, >50 bad;bad
+S7_h2+12dB;live high-precision;F0 error p95, cents;1206;-;info
+S7_h2+12dB;live high-precision;octave-error share of voiced frames;1;>0.005 susp, >0.02 bad;bad
+S7_h2+12dB;live high-precision;unvoiced share;0;>0.02 susp, >0.2 bad;ok
+S7_h2+12dB;live high-precision;partials 1-8 missing (<50% of frames);0;>0.5 susp, >0.5 bad;ok
+S7_h2+12dB;live high-precision;partials 9-16 missing;0;>0.5 susp, >100 bad;ok
+S7_h2+12dB;live high-precision;spurious or duplicate partials per frame (> -40 dB);0;>0.5 susp, >3 bad;ok
+S7_h2+12dB;live high-precision;of these, off the harmonic grid of F0;0;-;info
+S7_h2+12dB;live high-precision;worst amplitude error 1-8, dB;-0.2702;>1.5 susp, >3 bad;ok
+S7_h2+12dB;live high-precision;worst amplitude error 9-16, dB;-0.2668;>3 susp, >100 bad;ok
+S7_h2+12dB;live high-precision;worst frequency error 1-8, cents;-5.885;>5 susp, >10 bad;suspicious
+S7_h2+12dB;live high-precision;worst frequency error 9-16, cents;-0.9597;>10 susp, >1e+04 bad;ok
+S7_h2+12dB;live high-precision;jitter 1-8, median dB/frame;0;>0.5 susp, >1 bad;ok
+S7_h2+12dB;live high-precision;jitter 1-8, median cents/frame;0.003039;>2 susp, >5 bad;ok
+S7_h2+12dB;live high-precision;bandwidth 1-8, mean;0.1483;>0.1 susp, >0.2 bad;suspicious
+S7_h2+12dB;live high-precision;bandwidth 1-8, mean of the frame's largest;0.8384;>0.1 susp, >0.2 bad;bad
+S7_h2+12dB;live high-precision;active partials, mean;32.52;-;info
+S7_h2+12dB;live high-precision;harmonicIndex right, share of 1-8;0;-;info
+S7_h2+12dB;live high-precision;slot = harmonicIndex-1, share of 1-8;0;-;info
+S7_h2+12dB;live high-precision;polyphonic frames, share;0;-;info
+S7_h2+12dB;live high-precision;noisiness, median;0.9963;-;info
+S7_h2+12dB;live high-precision;residual level as synthesised re tone (no noise present), dB +60;26.5;>30 susp, >45 bad;ok
+S7_h2+12dB;live low-latency - offline;worst amplitude difference 1-8, dB;5.979e-05;>3 susp, >1e+09 bad;ok
+S7_h2+12dB;live low-latency - offline;worst frequency difference 1-8, cents;0;>10 susp, >1e+09 bad;ok
+S7_h2+12dB;live low-latency - offline;partials 1-8 in one path only;1;>0.5 susp, >1e+09 bad;suspicious
+S7_h2+12dB;live high-precision - offline;worst amplitude difference 1-8, dB;-0.01452;>3 susp, >1e+09 bad;ok
+S7_h2+12dB;live high-precision - offline;worst frequency difference 1-8, cents;0;>10 susp, >1e+09 bad;ok
+S7_h2+12dB;live high-precision - offline;partials 1-8 in one path only;1;>0.5 susp, >1e+09 bad;suspicious
+S7_h2+12dB;offline ADSR of a constant tone;attack ms (true 0);127.7;>50 susp, >200 bad;suspicious
+S7_h2+12dB;offline ADSR of a constant tone;sustain, dB (true 0);-0.3378;>1 susp, >3 bad;ok
+S7_h2+12dB;offline ADSR;attack ms;127.7;-;info
+S7_h2+12dB;offline ADSR;decay ms;11.61;-;info
+S7_h2+12dB;offline ADSR;sustain;0.9619;-;info
+S7_h2+12dB;offline ADSR;release ms;2694;-;info
+S7_sine1k;offline;F0 error median, cents;0.4326;>25 susp, >50 bad;ok
+S7_sine1k;offline;F0 error p95, cents;0.4326;-;info
+S7_sine1k;offline;octave-error share of voiced frames;0;>0.005 susp, >0.02 bad;ok
+S7_sine1k;offline;unvoiced share;0;>0.02 susp, >0.2 bad;ok
+S7_sine1k;offline;partials 1-8 missing (<50% of frames);0;>0.5 susp, >0.5 bad;ok
+S7_sine1k;offline;partials 9-16 missing;0;>0.5 susp, >100 bad;ok
+S7_sine1k;offline;spurious or duplicate partials per frame (> -40 dB);0;>0.5 susp, >3 bad;ok
+S7_sine1k;offline;of these, off the harmonic grid of F0;0;-;info
+S7_sine1k;offline;worst amplitude error 1-8, dB;-0.09466;>1.5 susp, >3 bad;ok
+S7_sine1k;offline;worst amplitude error 9-16, dB;0;>3 susp, >100 bad;ok
+S7_sine1k;offline;worst frequency error 1-8, cents;-2.276;>5 susp, >10 bad;ok
+S7_sine1k;offline;worst frequency error 9-16, cents;0;>10 susp, >1e+04 bad;ok
+S7_sine1k;offline;jitter 1-8, median dB/frame;0;>0.5 susp, >1 bad;ok
+S7_sine1k;offline;jitter 1-8, median cents/frame;0;>2 susp, >5 bad;ok
+S7_sine1k;offline;bandwidth 1-8, mean;0.0005805;>0.1 susp, >0.2 bad;ok
+S7_sine1k;offline;bandwidth 1-8, mean of the frame's largest;0.0005805;>0.1 susp, >0.2 bad;ok
+S7_sine1k;offline;active partials, mean;1;-;info
+S7_sine1k;offline;harmonicIndex right, share of 1-8;1;-;info
+S7_sine1k;offline;slot = harmonicIndex-1, share of 1-8;0;-;info
+S7_sine1k;offline;polyphonic frames, share;0;-;info
+S7_sine1k;offline;noisiness, median;0.02123;-;info
+S7_sine1k;offline;residual level as synthesised re tone (no noise present), dB +60;54.42;>30 susp, >45 bad;bad
+S7_sine1k;live low-latency;F0 error median, cents;0.4224;>25 susp, >50 bad;ok
+S7_sine1k;live low-latency;F0 error p95, cents;0.4224;-;info
+S7_sine1k;live low-latency;octave-error share of voiced frames;0;>0.005 susp, >0.02 bad;ok
+S7_sine1k;live low-latency;unvoiced share;0;>0.02 susp, >0.2 bad;ok
+S7_sine1k;live low-latency;partials 1-8 missing (<50% of frames);0;>0.5 susp, >0.5 bad;ok
+S7_sine1k;live low-latency;partials 9-16 missing;0;>0.5 susp, >100 bad;ok
+S7_sine1k;live low-latency;spurious or duplicate partials per frame (> -40 dB);0;>0.5 susp, >3 bad;ok
+S7_sine1k;live low-latency;of these, off the harmonic grid of F0;0;-;info
+S7_sine1k;live low-latency;worst amplitude error 1-8, dB;-0.09466;>1.5 susp, >3 bad;ok
+S7_sine1k;live low-latency;worst amplitude error 9-16, dB;0;>3 susp, >100 bad;ok
+S7_sine1k;live low-latency;worst frequency error 1-8, cents;-2.276;>5 susp, >10 bad;ok
+S7_sine1k;live low-latency;worst frequency error 9-16, cents;0;>10 susp, >1e+04 bad;ok
+S7_sine1k;live low-latency;jitter 1-8, median dB/frame;0;>0.5 susp, >1 bad;ok
+S7_sine1k;live low-latency;jitter 1-8, median cents/frame;0;>2 susp, >5 bad;ok
+S7_sine1k;live low-latency;bandwidth 1-8, mean;0.0005805;>0.1 susp, >0.2 bad;ok
+S7_sine1k;live low-latency;bandwidth 1-8, mean of the frame's largest;0.0005805;>0.1 susp, >0.2 bad;ok
+S7_sine1k;live low-latency;active partials, mean;1;-;info
+S7_sine1k;live low-latency;harmonicIndex right, share of 1-8;1;-;info
+S7_sine1k;live low-latency;slot = harmonicIndex-1, share of 1-8;0;-;info
+S7_sine1k;live low-latency;polyphonic frames, share;0;-;info
+S7_sine1k;live low-latency;noisiness, median;0.9963;-;info
+S7_sine1k;live low-latency;residual level as synthesised re tone (no noise present), dB +60;35.13;>30 susp, >45 bad;suspicious
+S7_sine1k;live high-precision;F0 error median, cents;0.5352;>25 susp, >50 bad;ok
+S7_sine1k;live high-precision;F0 error p95, cents;0.5352;-;info
+S7_sine1k;live high-precision;octave-error share of voiced frames;0;>0.005 susp, >0.02 bad;ok
+S7_sine1k;live high-precision;unvoiced share;0;>0.02 susp, >0.2 bad;ok
+S7_sine1k;live high-precision;partials 1-8 missing (<50% of frames);0;>0.5 susp, >0.5 bad;ok
+S7_sine1k;live high-precision;partials 9-16 missing;0;>0.5 susp, >100 bad;ok
+S7_sine1k;live high-precision;spurious or duplicate partials per frame (> -40 dB);0;>0.5 susp, >3 bad;ok
+S7_sine1k;live high-precision;of these, off the harmonic grid of F0;0;-;info
+S7_sine1k;live high-precision;worst amplitude error 1-8, dB;-0.09467;>1.5 susp, >3 bad;ok
+S7_sine1k;live high-precision;worst amplitude error 9-16, dB;0;>3 susp, >100 bad;ok
+S7_sine1k;live high-precision;worst frequency error 1-8, cents;-2.276;>5 susp, >10 bad;ok
+S7_sine1k;live high-precision;worst frequency error 9-16, cents;0;>10 susp, >1e+04 bad;ok
+S7_sine1k;live high-precision;jitter 1-8, median dB/frame;0;>0.5 susp, >1 bad;ok
+S7_sine1k;live high-precision;jitter 1-8, median cents/frame;0;>2 susp, >5 bad;ok
+S7_sine1k;live high-precision;bandwidth 1-8, mean;0.0005648;>0.1 susp, >0.2 bad;ok
+S7_sine1k;live high-precision;bandwidth 1-8, mean of the frame's largest;0.0005648;>0.1 susp, >0.2 bad;ok
+S7_sine1k;live high-precision;active partials, mean;1;-;info
+S7_sine1k;live high-precision;harmonicIndex right, share of 1-8;1;-;info
+S7_sine1k;live high-precision;slot = harmonicIndex-1, share of 1-8;0;-;info
+S7_sine1k;live high-precision;polyphonic frames, share;0;-;info
+S7_sine1k;live high-precision;noisiness, median;0.9963;-;info
+S7_sine1k;live high-precision;residual level as synthesised re tone (no noise present), dB +60;35.13;>30 susp, >45 bad;suspicious
+S7_sine1k;live low-latency - offline;worst amplitude difference 1-8, dB;0;>3 susp, >1e+09 bad;ok
+S7_sine1k;live low-latency - offline;worst frequency difference 1-8, cents;0;>10 susp, >1e+09 bad;ok
+S7_sine1k;live low-latency - offline;partials 1-8 in one path only;0;>0.5 susp, >1e+09 bad;ok
+S7_sine1k;live high-precision - offline;worst amplitude difference 1-8, dB;-5.234e-07;>3 susp, >1e+09 bad;ok
+S7_sine1k;live high-precision - offline;worst frequency difference 1-8, cents;0;>10 susp, >1e+09 bad;ok
+S7_sine1k;live high-precision - offline;partials 1-8 in one path only;0;>0.5 susp, >1e+09 bad;ok
+S7_sine1k;offline ADSR of a constant tone;attack ms (true 0);1858;>50 susp, >200 bad;bad
+S7_sine1k;offline ADSR of a constant tone;sustain, dB (true 0);-0.03782;>1 susp, >3 bad;ok
+S7_sine1k;offline ADSR;attack ms;1858;-;info
+S7_sine1k;offline ADSR;decay ms;11.61;-;info
+S7_sine1k;offline ADSR;sustain;0.9957;-;info
+S7_sine1k;offline ADSR;release ms;100;-;info
+S8_dyad;offline;voiced share;1;-;info
+S8_dyad;offline;F0 median, Hz;110;-;info
+S8_dyad;offline;partials 1-8 missing (<50% of frames);5;>0.5 susp, >0.5 bad;suspicious
+S8_dyad;offline;partials 9-16 missing;0;>0.5 susp, >100 bad;ok
+S8_dyad;offline;spurious or duplicate partials per frame (> -40 dB);13.46;>0.5 susp, >3 bad;suspicious
+S8_dyad;offline;of these, off the harmonic grid of F0;6.772;-;info
+S8_dyad;offline;worst amplitude error 1-8, dB;-3.246;>1.5 susp, >3 bad;suspicious
+S8_dyad;offline;worst amplitude error 9-16, dB;-3.451;>3 susp, >100 bad;suspicious
+S8_dyad;offline;worst frequency error 1-8, cents;-4.022;>5 susp, >10 bad;ok
+S8_dyad;offline;worst frequency error 9-16, cents;-11.02;>10 susp, >1e+04 bad;suspicious
+S8_dyad;offline;jitter 1-8, median dB/frame;3.17;>0.5 susp, >1 bad;suspicious
+S8_dyad;offline;jitter 1-8, median cents/frame;2.9;>2 susp, >5 bad;suspicious
+S8_dyad;offline;bandwidth 1-8, mean;0.2169;>2 susp, >2 bad;ok
+S8_dyad;offline;bandwidth 1-8, mean of the frame's largest;0.2965;>2 susp, >2 bad;ok
+S8_dyad;offline;active partials, mean;90.66;-;info
+S8_dyad;offline;harmonicIndex right, share of 1-8;0;-;info
+S8_dyad;offline;slot = harmonicIndex-1, share of 1-8;0.02881;-;info
+S8_dyad;offline;polyphonic frames, share;0;-;info
+S8_dyad;offline;noisiness, median;0.4376;-;info
+S8_dyad;offline;residual level as synthesised re tone (no noise present), dB +60;56.85;>30 susp, >45 bad;suspicious
+S8_dyad;live low-latency;voiced share;1;-;info
+S8_dyad;live low-latency;F0 median, Hz;324.7;-;info
+S8_dyad;live low-latency;partials 1-8 missing (<50% of frames);5;>0.5 susp, >0.5 bad;suspicious
+S8_dyad;live low-latency;partials 9-16 missing;5;>0.5 susp, >100 bad;suspicious
+S8_dyad;live low-latency;spurious or duplicate partials per frame (> -40 dB);5.685;>0.5 susp, >3 bad;suspicious
+S8_dyad;live low-latency;of these, off the harmonic grid of F0;2.878;-;info
+S8_dyad;live low-latency;worst amplitude error 1-8, dB;-3.23;>1.5 susp, >3 bad;suspicious
+S8_dyad;live low-latency;worst amplitude error 9-16, dB;-4.851;>3 susp, >100 bad;suspicious
+S8_dyad;live low-latency;worst frequency error 1-8, cents;-2.481;>5 susp, >10 bad;ok
+S8_dyad;live low-latency;worst frequency error 9-16, cents;-3.574;>10 susp, >1e+04 bad;ok
+S8_dyad;live low-latency;jitter 1-8, median dB/frame;3.835;>0.5 susp, >1 bad;suspicious
+S8_dyad;live low-latency;jitter 1-8, median cents/frame;3.057;>2 susp, >5 bad;suspicious
+S8_dyad;live low-latency;bandwidth 1-8, mean;0.4987;>2 susp, >2 bad;ok
+S8_dyad;live low-latency;bandwidth 1-8, mean of the frame's largest;0.5713;>2 susp, >2 bad;ok
+S8_dyad;live low-latency;active partials, mean;29.74;-;info
+S8_dyad;live low-latency;harmonicIndex right, share of 1-8;0.168;-;info
+S8_dyad;live low-latency;slot = harmonicIndex-1, share of 1-8;0.2929;-;info
+S8_dyad;live low-latency;polyphonic frames, share;0.9391;-;info
+S8_dyad;live low-latency;noisiness, median;0.9982;-;info
+S8_dyad;live low-latency;residual level as synthesised re tone (no noise present), dB +60;71.33;>30 susp, >45 bad;suspicious
+S8_dyad;live high-precision;voiced share;1;-;info
+S8_dyad;live high-precision;F0 median, Hz;324.7;-;info
+S8_dyad;live high-precision;partials 1-8 missing (<50% of frames);5;>0.5 susp, >0.5 bad;suspicious
+S8_dyad;live high-precision;partials 9-16 missing;5;>0.5 susp, >100 bad;suspicious
+S8_dyad;live high-precision;spurious or duplicate partials per frame (> -40 dB);5.142;>0.5 susp, >3 bad;suspicious
+S8_dyad;live high-precision;of these, off the harmonic grid of F0;2.777;-;info
+S8_dyad;live high-precision;worst amplitude error 1-8, dB;-2.67;>1.5 susp, >3 bad;suspicious
+S8_dyad;live high-precision;worst amplitude error 9-16, dB;-4.206;>3 susp, >100 bad;suspicious
+S8_dyad;live high-precision;worst frequency error 1-8, cents;-3.386;>5 susp, >10 bad;ok
+S8_dyad;live high-precision;worst frequency error 9-16, cents;-3.398;>10 susp, >1e+04 bad;ok
+S8_dyad;live high-precision;jitter 1-8, median dB/frame;4.318;>0.5 susp, >1 bad;suspicious
+S8_dyad;live high-precision;jitter 1-8, median cents/frame;2.972;>2 susp, >5 bad;suspicious
+S8_dyad;live high-precision;bandwidth 1-8, mean;0.4925;>2 susp, >2 bad;ok
+S8_dyad;live high-precision;bandwidth 1-8, mean of the frame's largest;0.5636;>2 susp, >2 bad;ok
+S8_dyad;live high-precision;active partials, mean;31.34;-;info
+S8_dyad;live high-precision;harmonicIndex right, share of 1-8;0.1546;-;info
+S8_dyad;live high-precision;slot = harmonicIndex-1, share of 1-8;0.2903;-;info
+S8_dyad;live high-precision;polyphonic frames, share;0.9492;-;info
+S8_dyad;live high-precision;noisiness, median;0.9983;-;info
+S8_dyad;live high-precision;residual level as synthesised re tone (no noise present), dB +60;71.67;>30 susp, >45 bad;suspicious
+S8_dyad;live low-latency - offline;worst amplitude difference 1-8, dB;-0.5356;>3 susp, >1e+09 bad;ok
+S8_dyad;live low-latency - offline;worst frequency difference 1-8, cents;1.542;>10 susp, >1e+09 bad;ok
+S8_dyad;live low-latency - offline;partials 1-8 in one path only;0;>0.5 susp, >1e+09 bad;ok
+S8_dyad;live high-precision - offline;worst amplitude difference 1-8, dB;0.5764;>3 susp, >1e+09 bad;ok
+S8_dyad;live high-precision - offline;worst frequency difference 1-8, cents;0.6366;>10 susp, >1e+09 bad;ok
+S8_dyad;live high-precision - offline;partials 1-8 in one path only;0;>0.5 susp, >1e+09 bad;ok
+S8_triad;offline;voiced share;1;-;info
+S8_triad;offline;F0 median, Hz;55.11;-;info
+S8_triad;offline;partials 1-8 missing (<50% of frames);8;>0.5 susp, >0.5 bad;suspicious
+S8_triad;offline;partials 9-16 missing;2;>0.5 susp, >100 bad;suspicious
+S8_triad;offline;spurious or duplicate partials per frame (> -40 dB);24.77;>0.5 susp, >3 bad;suspicious
+S8_triad;offline;of these, off the harmonic grid of F0;20.53;-;info
+S8_triad;offline;worst amplitude error 1-8, dB;nan;>1.5 susp, >3 bad;suspicious
+S8_triad;offline;worst amplitude error 9-16, dB;-3.429;>3 susp, >100 bad;suspicious
+S8_triad;offline;worst frequency error 1-8, cents;nan;>5 susp, >10 bad;suspicious
+S8_triad;offline;worst frequency error 9-16, cents;10.66;>10 susp, >1e+04 bad;suspicious
+S8_triad;offline;jitter 1-8, median dB/frame;14.33;>0.5 susp, >1 bad;suspicious
+S8_triad;offline;jitter 1-8, median cents/frame;0;>2 susp, >5 bad;ok
+S8_triad;offline;bandwidth 1-8, mean;0.3123;>2 susp, >2 bad;ok
+S8_triad;offline;bandwidth 1-8, mean of the frame's largest;0.3405;>2 susp, >2 bad;ok
+S8_triad;offline;active partials, mean;92.97;-;info
+S8_triad;offline;harmonicIndex right, share of 1-8;0.02397;-;info
+S8_triad;offline;slot = harmonicIndex-1, share of 1-8;0.02055;-;info
+S8_triad;offline;polyphonic frames, share;0;-;info
+S8_triad;offline;noisiness, median;0.6826;-;info
+S8_triad;offline;residual level as synthesised re tone (no noise present), dB +60;56.34;>30 susp, >45 bad;suspicious
+S8_triad;live low-latency;voiced share;1;-;info
+S8_triad;live low-latency;F0 median, Hz;281;-;info
+S8_triad;live low-latency;partials 1-8 missing (<50% of frames);8;>0.5 susp, >0.5 bad;suspicious
+S8_triad;live low-latency;partials 9-16 missing;8;>0.5 susp, >100 bad;suspicious
+S8_triad;live low-latency;spurious or duplicate partials per frame (> -40 dB);8.203;>0.5 susp, >3 bad;suspicious
+S8_triad;live low-latency;of these, off the harmonic grid of F0;6.751;-;info
+S8_triad;live low-latency;worst amplitude error 1-8, dB;nan;>1.5 susp, >3 bad;suspicious
+S8_triad;live low-latency;worst amplitude error 9-16, dB;0;>3 susp, >100 bad;ok
+S8_triad;live low-latency;worst frequency error 1-8, cents;nan;>5 susp, >10 bad;suspicious
+S8_triad;live low-latency;worst frequency error 9-16, cents;0;>10 susp, >1e+04 bad;ok
+S8_triad;live low-latency;jitter 1-8, median dB/frame;19.09;>0.5 susp, >1 bad;suspicious
+S8_triad;live low-latency;jitter 1-8, median cents/frame;0;>2 susp, >5 bad;ok
+S8_triad;live low-latency;bandwidth 1-8, mean;0.5681;>2 susp, >2 bad;ok
+S8_triad;live low-latency;bandwidth 1-8, mean of the frame's largest;0.5922;>2 susp, >2 bad;ok
+S8_triad;live low-latency;active partials, mean;25.27;-;info
+S8_triad;live low-latency;harmonicIndex right, share of 1-8;0.3177;-;info
+S8_triad;live low-latency;slot = harmonicIndex-1, share of 1-8;0.2865;-;info
+S8_triad;live low-latency;polyphonic frames, share;0.9797;-;info
+S8_triad;live low-latency;noisiness, median;0.9982;-;info
+S8_triad;live low-latency;residual level as synthesised re tone (no noise present), dB +60;72.53;>30 susp, >45 bad;suspicious
+S8_triad;live high-precision;voiced share;1;-;info
+S8_triad;live high-precision;F0 median, Hz;55.07;-;info
+S8_triad;live high-precision;partials 1-8 missing (<50% of frames);8;>0.5 susp, >0.5 bad;suspicious
+S8_triad;live high-precision;partials 9-16 missing;2;>0.5 susp, >100 bad;suspicious
+S8_triad;live high-precision;spurious or duplicate partials per frame (> -40 dB);42.43;>0.5 susp, >3 bad;suspicious
+S8_triad;live high-precision;of these, off the harmonic grid of F0;34.27;-;info
+S8_triad;live high-precision;worst amplitude error 1-8, dB;nan;>1.5 susp, >3 bad;suspicious
+S8_triad;live high-precision;worst amplitude error 9-16, dB;-3.807;>3 susp, >100 bad;suspicious
+S8_triad;live high-precision;worst frequency error 1-8, cents;nan;>5 susp, >10 bad;suspicious
+S8_triad;live high-precision;worst frequency error 9-16, cents;10.66;>10 susp, >1e+04 bad;suspicious
+S8_triad;live high-precision;jitter 1-8, median dB/frame;1.368;>0.5 susp, >1 bad;suspicious
+S8_triad;live high-precision;jitter 1-8, median cents/frame;0;>2 susp, >5 bad;ok
+S8_triad;live high-precision;bandwidth 1-8, mean;0.3721;>2 susp, >2 bad;ok
+S8_triad;live high-precision;bandwidth 1-8, mean of the frame's largest;0.404;>2 susp, >2 bad;ok
+S8_triad;live high-precision;active partials, mean;88.97;-;info
+S8_triad;live high-precision;harmonicIndex right, share of 1-8;0.06237;-;info
+S8_triad;live high-precision;slot = harmonicIndex-1, share of 1-8;0.01534;-;info
+S8_triad;live high-precision;polyphonic frames, share;0.2234;-;info
+S8_triad;live high-precision;noisiness, median;0.9979;-;info
+S8_triad;live high-precision;residual level as synthesised re tone (no noise present), dB +60;55.98;>30 susp, >45 bad;suspicious
+S8_triad;live low-latency - offline;worst amplitude difference 1-8, dB;0;>3 susp, >1e+09 bad;ok
+S8_triad;live low-latency - offline;worst frequency difference 1-8, cents;0;>10 susp, >1e+09 bad;ok
+S8_triad;live low-latency - offline;partials 1-8 in one path only;0;>0.5 susp, >1e+09 bad;ok
+S8_triad;live high-precision - offline;worst amplitude difference 1-8, dB;0;>3 susp, >1e+09 bad;ok
+S8_triad;live high-precision - offline;worst frequency difference 1-8, cents;0;>10 susp, >1e+09 bad;ok
+S8_triad;live high-precision - offline;partials 1-8 in one path only;0;>0.5 susp, >1e+09 bad;ok
+S9_silence;offline;voiced share (f0>0, conf>=0.3);0;>0.005 susp, >0.02 bad;ok
+S9_silence;offline;active partials, mean;0;-;info
+S9_silence;offline;largest partial amplitude, dBFS;-240;-;info
+S9_silence;live low-latency;voiced share (f0>0, conf>=0.3);0;>0.005 susp, >0.02 bad;ok
+S9_silence;live low-latency;active partials, mean;0;-;info
+S9_silence;live low-latency;largest partial amplitude, dBFS;-240;-;info
+S9_silence;live high-precision;voiced share (f0>0, conf>=0.3);0;>0.005 susp, >0.02 bad;ok
+S9_silence;live high-precision;active partials, mean;0;-;info
+S9_silence;live high-precision;largest partial amplitude, dBFS;-240;-;info
+S9_DC;offline;voiced share (f0>0, conf>=0.3);0;>0.005 susp, >0.02 bad;ok
+S9_DC;offline;active partials, mean;0;-;info
+S9_DC;offline;largest partial amplitude, dBFS;-240;-;info
+S9_DC;live low-latency;voiced share (f0>0, conf>=0.3);0;>0.005 susp, >0.02 bad;ok
+S9_DC;live low-latency;active partials, mean;0;-;info
+S9_DC;live low-latency;largest partial amplitude, dBFS;-240;-;info
+S9_DC;live high-precision;voiced share (f0>0, conf>=0.3);0;>0.005 susp, >0.02 bad;ok
+S9_DC;live high-precision;active partials, mean;0;-;info
+S9_DC;live high-precision;largest partial amplitude, dBFS;-240;-;info
+S9_noise;offline;voiced share (f0>0, conf>=0.3);0;>0.005 susp, >0.02 bad;ok
+S9_noise;offline;active partials, mean;89.1;-;info
+S9_noise;offline;largest partial amplitude, dBFS;-25.2;-;info
+S9_noise;offline;residual level as synthesised re true noise, dB;-2.767;>3 susp, >6 bad;ok
+S9_noise;offline;partials' rms re true noise, dB;-3.794;-;info
+S9_noise;live low-latency;voiced share (f0>0, conf>=0.3);1;>0.005 susp, >0.02 bad;bad
+S9_noise;live low-latency;active partials, mean;9.178;-;info
+S9_noise;live low-latency;largest partial amplitude, dBFS;-25.22;-;info
+S9_noise;live low-latency;residual level as synthesised re true noise, dB;20.68;>3 susp, >6 bad;bad
+S9_noise;live low-latency;partials' rms re true noise, dB;-12.36;-;info
+S9_noise;live high-precision;voiced share (f0>0, conf>=0.3);1;>0.005 susp, >0.02 bad;bad
+S9_noise;live high-precision;active partials, mean;9.178;-;info
+S9_noise;live high-precision;largest partial amplitude, dBFS;-25.22;-;info
+S9_noise;live high-precision;residual level as synthesised re true noise, dB;20.68;>3 susp, >6 bad;bad
+S9_noise;live high-precision;partials' rms re true noise, dB;-12.36;-;info
+S9_click;offline;voiced share (f0>0, conf>=0.3);1;>0.005 susp, >0.02 bad;bad
+S9_click;offline;active partials, mean;0;-;info
+S9_click;offline;largest partial amplitude, dBFS;-240;-;info
+S9_click;live low-latency;voiced share (f0>0, conf>=0.3);0;>0.005 susp, >0.02 bad;ok
+S9_click;live low-latency;active partials, mean;0;-;info
+S9_click;live low-latency;largest partial amplitude, dBFS;-240;-;info
+S9_click;live high-precision;voiced share (f0>0, conf>=0.3);0;>0.005 susp, >0.02 bad;ok
+S9_click;live high-precision;active partials, mean;0;-;info
+S9_click;live high-precision;largest partial amplitude, dBFS;-240;-;info
