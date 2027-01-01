@@ -169,7 +169,7 @@ YOU WRITE THE FAILING TESTS OF THE NEXT BATCH. You do not fix anything.
 
 ${RULES}${NOTE}${feedback ? `\n\nAN EARLIER AGENT DID NOT FINISH THIS STEP: ${feedback}` : ''}`
 
-const gateCommand = (t, dir) => `cd "${WT}" && node tools/run-gate.js ${CLOUD ? `--bin ${BUILD_DIR}/bin/Release ` : ""}--base ${t.base} --filter ${GATE_FILTER} --out ${LOG_ROOT}/batch${t.batch}/${dir} <test programs>`
+const gateCommand = (t, dir) => `cd "${WT}" && node tools/run-gate.js ${CLOUD ? `--bin ${BUILD_DIR}/bin/Release --workers 4 ` : ""}--base ${t.base} --filter ${GATE_FILTER} --out ${LOG_ROOT}/batch${t.batch}/${dir} <test programs>`
 
 const fixPrompt = (t, round, feedback) => `${CONTEXT}
 
