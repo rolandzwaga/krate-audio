@@ -53,6 +53,8 @@ tresult PLUGIN_API Processor::initialize(FUnknown* context)
 
     // Gradus writes plain MIDI: a Slide step has to end the notes it slides from (GRA-001)
     arpCore_.setSlideReleasesPrevious(true);
+    // A loop wrap inside a host block cuts the block there (nextCut / onCut, GRA-013)
+    slicer_->transport().setFoldsAtCycleEnd(true);
 
     return kResultOk;
 }

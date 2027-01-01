@@ -22,6 +22,7 @@
 #include <array>
 #include <atomic>
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <span>
 
@@ -88,6 +89,14 @@ public:
     void onNoteOff(Steinberg::int16 pitch) noexcept;
     /// The arp, the echoes, the MIDI output and the audition for the samples [offset, offset + n).
     void render(std::size_t offset, std::size_t n, const Krate::DSP::BlockContext& ctx) noexcept;
+    /// The slicer's cut source: the host's loop wrap inside this call (HostTransport::wrapOffset, GRA-013).
+    [[nodiscard]] std::size_t nextCut(std::size_t from) const noexcept
+    {
+        const std::size_t wrap = slicer_->transport().wrapOffset();
+        return (wrap > 0 && wrap >= from) ? wrap : SIZE_MAX;
+    }
+    /// The pattern restarts at the wrap: the slice that starts there begins at the loop start.
+    void onCut(std::size_t /*offset*/) noexcept { arpCore_.notifyTransportLoop(); }
     /// The first slice after activation (design 2.4): the audition volume smoother starts at the delivered volume.
     void snapToParameters() noexcept;
 
