@@ -25,7 +25,7 @@
 //   - No ledger yet (first run, or a wiped build dir), or --full: a clean rebuild records the baseline.
 //
 // It refuses a dirty tracked tree (a PR carries commits, not the working tree). Every run writes
-// <git-dir>/krate-pre-pr.json {head, base, verdict, steps}; tools/hooks/guard-pre-pr.js blocks `git push` and
+// <git-dir>/krate-pre-pr.json {head, base, verdict, steps}; tools/hooks/guard-pre-pr.js blocks a push to main and
 // `gh pr create` unless that record is green for HEAD.
 //
 // Building a plugin target installs it into the VST3 folder, so --plan lists the plugins the user must unload, and a
@@ -546,7 +546,7 @@ function main() {
     console.log('\nsummary');
     for (const s of steps) console.log(`  ${s.status.padEnd(7)} ${s.name.padEnd(17)} ${mmss(s.ms)}`);
     console.log(verdict === 'green'
-        ? `PRE-PR GREEN ${short(head)}: git push / gh pr create is unblocked for this commit`
+        ? `PRE-PR GREEN ${short(head)}: gh pr create is unblocked for this commit`
         : `PRE-PR RED ${short(head)}: ${failed.join(', ')} (logs: ${out}). Fix, commit, run again.`);
     process.exit(verdict === 'green' ? 0 : 1);
 }

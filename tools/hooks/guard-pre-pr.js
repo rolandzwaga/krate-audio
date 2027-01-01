@@ -2,18 +2,18 @@
 // ==============================================================================
 // guard-pre-pr.js  —  PreToolUse hook (Bash, PowerShell)
 // ==============================================================================
-// Blocks `git push` and `gh pr create` unless tools/pre-pr-check.js has passed on the exact commit being pushed.
+// Blocks `gh pr create`, and a push straight to main, unless tools/pre-pr-check.js has passed on the exact commit.
+// A push to any other branch is always allowed (user, 2027-01-01): it starts no CI, only a PR does.
 //
 // WHY: a PR was opened from a branch whose Windows build had compiler warnings nobody checked; CI's Windows leg
 // ran ~1 h and then failed on tools/check-build-warnings.js (2026-11-29). A local incremental build does not
 // print the warnings of files it compiled in an earlier run, so "it built" proves nothing. pre-pr-check.js
 // builds incrementally (Windows, then Linux in WSL) and checks each tree's warning ledger, which keeps the warnings
 // of earlier builds; it also runs the commit-gate lints and the bundle validator, and writes
-// <git-dir>/krate-pre-pr.json. This hook reads that record: green and for HEAD, or the push is blocked.
+// <git-dir>/krate-pre-pr.json. This hook reads that record: green and for HEAD, or the command is blocked.
 //
 // Not gated: dry runs (-n / --dry-run), deletions (--delete / -d / ":branch"). Override (the user only, never the
 // agent): KRATE_ALLOW_UNCHECKED_PUSH=1 in Claude Code's environment. Fails open on any parse/IO/git problem.
-// Also not gated (user, 2026-12-27): the exact command `git push origin feat/krate-demo` (UNCHECKED_BRANCH_PUSH).
 //
 //   node tools/hooks/guard-pre-pr.js --self-test
 // ==============================================================================
@@ -26,16 +26,30 @@ const { commandDir } = require('./commit-target');
 
 const RECORD = 'krate-pre-pr.json';
 
-/// Matchers for commandDir: a push that sends commits, and `gh pr create` (alias `new`).
-const GATED = {
-    git: (sub, rest) =>
-        sub === 'push' && !rest.some((w) => ['-n', '--dry-run', '-d', '--delete'].includes(w) || /^\+?:/.test(w)),
-    gh: (words) => words[0] === 'pr' && ['create', 'new'].includes(words[1]),
-};
+/// The branches a push sends commits to; null stands for the current branch (no refspec, or HEAD). [] = a dry run or a
+/// deletion, ['main'] for --all / --mirror, which include main.
+function pushTargets(rest) {
+    if (rest.some((w) => ['-n', '--dry-run', '-d', '--delete'].includes(w))) return [];
+    if (rest.some((w) => ['--all', '--branches', '--mirror'].includes(w))) return ['main'];
+    const takesValue = ['-o', '--push-option', '--receive-pack', '--exec', '--repo'];
+    const refspecs = rest.filter((w, i) => !w.startsWith('-') && !takesValue.includes(rest[i - 1])).slice(1);
+    if (!refspecs.length) return [null];
+    return refspecs.filter((r) => !/^\+?:/.test(r)).map((r) => {
+        const target = r.replace(/^\+/, '').split(':').pop().replace(/^refs\/heads\//, '');
+        return target === 'HEAD' || target === '@' ? null : target;
+    });
+}
 
-/// The one push that needs no check: a plain push of feat/krate-demo, which starts no CI until its single PR is opened.
-/// The whole command must match, with at most a `cd <dir> &&` before it: no flag, refspec, other branch or second command.
-const UNCHECKED_BRANCH_PUSH = /^\s*(?:cd [\w/:.\\-]+ && )?git push origin feat\/krate-demo\s*$/;
+/// Where a gated command runs, or null when nothing in `cmd` is gated: `gh pr create` (alias `new`), or a push to main.
+/// branchOf(dir): the branch checked out there, asked only when a push names none.
+function gatedDir(cmd, start, opts, branchOf) {
+    const push = (test) => commandDir(cmd, start, opts, { git: (sub, rest) => sub === 'push' && pushTargets(rest).some(test) });
+    const pr = commandDir(cmd, start, opts, { gh: (words) => words[0] === 'pr' && ['create', 'new'].includes(words[1]) });
+    const toMain = pr ?? push((t) => t === 'main');
+    if (toMain !== null) return toMain;
+    const implicit = push((t) => t === null);
+    return implicit !== null && branchOf(implicit) === 'main' ? implicit : null;
+}
 
 /// Paths that can change what the compiler sees. A commit that touches none of them (docs, presets, data, tools,
 /// workflows, editor config) cannot add a compiler warning, so it does not need the check again.
@@ -77,59 +91,68 @@ function readStdin() {
 const git = (dir, args) =>
     execFileSync('git', args, { cwd: dir, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
 
+function currentBranch(dir) {
+    try {
+        return git(dir, ['rev-parse', '--abbrev-ref', 'HEAD']);
+    } catch {
+        return null;
+    }
+}
+
 function selfTest() {
     const win = { platform: 'win32', home: 'C:/Users/u' };
     const start = 'F:/projects/iterum';
+    // [command, checked-out branch, directory of the gated command or null]
     const cases = [
-        ['git push', start],
-        ['git push -u origin feature/ui-zoom', start],
-        ['cd /f/projects/iterum-laneb && git push origin HEAD', 'F:/projects/iterum-laneb'],
-        ['git -C F:/w push', 'F:/w'],
-        ['gh pr create --title x --body-file b.md', start],
-        ['gh pr new', start],
-        ['git status; gh pr create', start],
-        ['git push --force-with-lease', start],
-        ['git push --delete origin old', null],
-        ['git push -d origin old', null],
-        ['git push origin :old', null],
-        ['git push -n', null],
-        ['git push --dry-run origin x', null],
-        ['git status', null],
-        ['git log --grep push', null],
-        ['gh pr view 12', null],
-        ['gh pr list', null],
-        ['echo "git push"', null],
-        ['git commit -m "then git push"', null],
-        ['git add tools/hooks/guard-pre-pr.js', null],
+        ['gh pr create --title x --body-file b.md', 'feat/x', start],
+        ['gh pr new', 'feat/x', start],
+        ['git status; gh pr create', 'feat/x', start],
+        ['git push origin feat/x && gh pr create', 'feat/x', start],
+        ['git push origin feat/x\ngh pr create', 'feat/x', start],
+        // A feature branch: always allowed.
+        ['git push', 'feat/x', null],
+        ['git push origin', 'feat/x', null],
+        ['git push -u origin feature/ui-zoom', 'feature/ui-zoom', null],
+        ['git push origin HEAD', 'feat/x', null],
+        ['git push --force-with-lease', 'feat/x', null],
+        ['git push origin feat/x', 'main', null],
+        ['git push origin main:feat/x', 'main', null],
+        ['git push origin feat/main', 'feat/main', null],
+        ['cd /f/projects/iterum-laneb && git push origin HEAD', 'feat/x', null],
+        // main: checked, however it is spelled.
+        ['git push', 'main', start],
+        ['git push -u origin HEAD', 'main', start],
+        ['git push origin main', 'feat/x', start],
+        ['git push origin +main', 'feat/x', start],
+        ['git push origin feat/x:main', 'feat/x', start],
+        ['git push origin HEAD:refs/heads/main', 'feat/x', start],
+        ['git push origin feat/x main', 'feat/x', start],
+        ['git push origin feat/x; git push origin main', 'feat/x', start],
+        ['git push -o ci.skip origin main', 'feat/x', start],
+        ['git push --all origin', 'feat/x', start],
+        ['git -C F:/w push', 'main', 'F:/w'],
+        ['cd /f/projects/iterum-laneb && git push origin main', 'feat/x', 'F:/projects/iterum-laneb'],
+        // Nothing is sent, or no push at all.
+        ['git push --delete origin main', 'main', null],
+        ['git push -d origin old', 'main', null],
+        ['git push origin :old', 'main', null],
+        ['git push -n', 'main', null],
+        ['git push --dry-run origin main', 'main', null],
+        ['git status', 'main', null],
+        ['git log --grep push', 'main', null],
+        ['gh pr view 12', 'main', null],
+        ['gh pr list', 'main', null],
+        ['echo "git push"', 'main', null],
+        ['git commit -m "then git push"', 'main', null],
+        ['git add tools/hooks/guard-pre-pr.js', 'main', null],
     ];
     let failed = 0;
     const norm = (d) => (d === null ? null : d.replace(/\\/g, '/'));
-    for (const [cmd, want] of cases) {
-        const got = norm(commandDir(cmd, start, win, GATED));
+    for (const [cmd, branch, want] of cases) {
+        const got = norm(gatedDir(cmd, start, win, () => branch));
         if (got !== want) {
             ++failed;
-            console.log(`self-test FAIL: ${cmd}\n  want ${want}, got ${got}`);
-        }
-    }
-    const pushes = [
-        ['git push origin feat/krate-demo', true],
-        ['cd /f/projects/iterum && git push origin feat/krate-demo', true],
-        ['git push', false],
-        ['git push origin main', false],
-        ['git push origin feat/krate-demo-2', false],
-        ['git push origin feat/krate-demo:main', false],
-        ['git push origin feat/krate-demo main', false],
-        ['git push origin +feat/krate-demo', false],
-        ['git push --force origin feat/krate-demo', false],
-        ['git push origin feat/krate-demo --force', false],
-        ['git push origin feat/krate-demo && gh pr create', false],
-        ['git push origin feat/krate-demo\ngh pr create', false],
-        ['gh pr create --head feat/krate-demo', false],
-    ];
-    for (const [cmd, want] of pushes) {
-        if (UNCHECKED_BRANCH_PUSH.test(cmd) !== want) {
-            ++failed;
-            console.log(`self-test FAIL: unchecked push ${JSON.stringify(cmd)}, want ${want}`);
+            console.log(`self-test FAIL: ${cmd} (on ${branch})\n  want ${want}, got ${got}`);
         }
     }
     const head = 'a'.repeat(40);
@@ -165,7 +188,7 @@ function selfTest() {
         ++failed;
         console.log(`self-test FAIL: buildInputs\n  want ${JSON.stringify(wantInputs)}\n  got  ${JSON.stringify(inputs)}`);
     }
-    const total = cases.length + pushes.length + records.length + 1;
+    const total = cases.length + records.length + 1;
     console.log(failed ? `guard-pre-pr self-test: ${failed} of ${total} FAILED` : `guard-pre-pr self-test: ${total} cases OK`);
     process.exit(failed ? 1 : 0);
 }
@@ -181,11 +204,10 @@ if (process.argv[2] === '--self-test') selfTest();
     }
     const cmd = (payload && payload.tool_input && payload.tool_input.command) || '';
     if (!cmd || process.env.KRATE_ALLOW_UNCHECKED_PUSH === '1') process.exit(0);
-    if (UNCHECKED_BRANCH_PUSH.test(cmd)) process.exit(0);
 
     const fallback = path.resolve(__dirname, '..', '..');
     const start = payload.cwd && fs.existsSync(payload.cwd) ? payload.cwd : fallback;
-    const dir = commandDir(cmd, start, {}, GATED);
+    const dir = gatedDir(cmd, start, {}, currentBranch);
     if (dir === null) process.exit(0);
 
     let head, recordPath;
@@ -223,7 +245,7 @@ if (process.argv[2] === '--self-test') selfTest();
         `BLOCKED: no green pre-PR check for HEAD ${head.slice(0, 8)} (${problem}).\n\n` +
         'CI rebuilds every changed target from scratch and fails on any compiler warning; a local incremental\n' +
         'build hides the warnings of files it compiled earlier. Do NOT start the check yourself: tell the user the\n' +
-        'push is blocked and wait. Run the pre-pr-check skill only when the user explicitly asks to prepare a PR.\n\n' +
+        'command is blocked and wait. Run the pre-pr-check skill only when the user explicitly asks to prepare a PR.\n\n' +
         'Only the user can skip it (KRATE_ALLOW_UNCHECKED_PUSH=1 in Claude Code\'s environment).\n');
     process.exit(2);
 })();

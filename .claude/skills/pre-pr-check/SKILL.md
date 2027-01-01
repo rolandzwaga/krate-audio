@@ -1,13 +1,13 @@
 ---
 name: pre-pr-check
-description: ONLY when the user EXPLICITLY asks to prepare a PR (e.g. "prepare a PR", "get this ready for a PR", "run the pre-PR check"). Never on your own initiative, never as a side effect of another request (rebase, commit, push, merge, a fix), never "to be safe". Runs tools/pre-pr-check.js - the commit-gate lints, an incremental build of CI's targets on Windows and on Linux (WSL, GCC) whose warnings go into a per-tree warning ledger (so warnings from earlier builds are not lost), and the bundle validator. A hook (guard-pre-pr.js) blocks push and PR creation until the record is green for HEAD.
+description: ONLY when the user EXPLICITLY asks to prepare a PR (e.g. "prepare a PR", "get this ready for a PR", "run the pre-PR check"). Never on your own initiative, never as a side effect of another request (rebase, commit, push, merge, a fix), never "to be safe". Runs tools/pre-pr-check.js - the commit-gate lints, an incremental build of CI's targets on Windows and on Linux (WSL, GCC) whose warnings go into a per-tree warning ledger (so warnings from earlier builds are not lost), and the bundle validator. A hook (guard-pre-pr.js) blocks PR creation (and a push to main) until the record is green for HEAD; pushes to a feature branch never need it.
 ---
 
 # Pre-PR check
 
 > **Run this ONLY when the user explicitly asks you to prepare a PR.** Not on your own initiative, not before or
-> after another request (rebase, commit, push, merge, a fix), not "just to be safe". When the hook blocks a push or a
-> `gh pr create`, tell the user it is blocked and wait for them to ask; do not start the check yourself. When the user
+> after another request (rebase, commit, push, merge, a fix), not "just to be safe". A push to a feature branch never needs it.
+> When the hook blocks a `gh pr create`, tell the user it is blocked and wait for them to ask; do not start the check yourself. When the user
 > asks for anything else while a check is running (a rebase, say), stop the check and do what they asked, at once.
 
 A PR went up from a branch with compiler warnings nobody had checked. CI's Windows leg ran for about an hour and then
@@ -55,7 +55,7 @@ How the ledger stays honest:
    `PRE-PR GREEN <sha>` or `PRE-PR RED <sha>: <steps> (logs: <dir>)`.
 5. **Red:** read the named step's detail (the ledger lists each warning, marked "from an earlier build" when this
    run did not print it), fix every finding at its source, commit, run again.
-6. **Green:** say so with the summary lines. Push or open the PR **only when the user asks**; the hook then lets it
+6. **Green:** say so with the summary lines. Open the PR **only when the user asks**; the hook then lets it
    through for that exact commit.
 
 ## Rules
