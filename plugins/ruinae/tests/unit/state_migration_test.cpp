@@ -33,6 +33,7 @@
 #include <krate/dsp/core/modulation_types.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstring>
 #include <cstdint>
@@ -2135,6 +2136,123 @@ TEST_CASE("State: garbage streams load and render finite", "[state][regression]"
         }
         INFO("garbage stream " << g << ", " << junk.size() << " bytes");
         CHECK(nonFiniteAfterLoading(junk) == 0);
+    }
+}
+
+// =============================================================================
+// RUI-006: before state v10 every enabled tape head fed the whole Feedback back,
+// so the loop gain was Feedback x the sum of the head gains. Since v10 Feedback
+// is the loop gain itself (divided by max(1, that sum)); an older Tape state
+// loads Feedback x max(1, sum), clamped to 1.2, and keeps its tail (the user's
+// ruling of 2027-01-01). Other delay types and v10 states are untouched.
+// =============================================================================
+
+namespace {
+
+double tapeHeadLevelNorm(double db) { return (db + 96.0) / 102.0; }
+
+ParamList tapeDelayPatch(double feedback, const ParamList& heads) {
+    using namespace Ruinae;
+    ParamList patch = {{kDelayTypeId, 0.25}, {kDelayFeedbackId, feedback / 1.2}};
+    patch.insert(patch.end(), heads.begin(), heads.end());
+    return patch;
+}
+
+std::vector<uint8_t> asVersion9(std::vector<uint8_t> blob) {
+    const Steinberg::int32 version9 = 9;
+    std::memcpy(blob.data(), &version9, sizeof(version9));
+    return blob;
+}
+
+/// RMS in dBFS of the 250 ms Tape delay's echoes of a 200 ms noise note, over four
+/// one-second windows that start 1, 2, 3 and 4 s after the note.
+std::array<double, 4> tapeTailDb(const std::vector<uint8_t>& blob) {
+    const auto [left, right] = renderBurst(blob);
+    std::array<double, 4> db{};
+    for (size_t s = 0; s < db.size(); ++s) {
+        const size_t from = static_cast<size_t>(kBurstOff) + (s + 1) * 48000;
+        const size_t to = std::min(from + 48000, left.size());
+        double sum = 0.0;
+        for (size_t i = from; i < to; ++i) {
+            sum += static_cast<double>(left[i]) * left[i] + static_cast<double>(right[i]) * right[i];
+        }
+        db[s] = 10.0 * std::log10(std::max(sum / (2.0 * static_cast<double>(to - from)), 1e-20));
+    }
+    return db;
+}
+
+}  // namespace
+
+TEST_CASE("State v9 loads the Tape feedback that keeps its tail (RUI-006)", "[state][migration][tape]") {
+    using namespace Ruinae;
+    struct Case {
+        const char* name;
+        double feedback;
+        ParamList heads;
+        double expected;
+    };
+    const double six = tapeHeadLevelNorm(6.0);
+    const std::vector<Case> cases = {
+        {"three heads at 0 dB", 0.25, {}, 0.75},
+        {"three heads at 0 dB, clamped", 0.6, {}, 1.2},
+        {"three heads at +6 dB, clamped", 0.29,
+         {{kDelayTapeHead1LevelId, six}, {kDelayTapeHead2LevelId, six}, {kDelayTapeHead3LevelId, six}}, 1.2},
+        {"0 dB, -6 dB, off", 0.25,
+         {{kDelayTapeHead2LevelId, tapeHeadLevelNorm(-6.0)}, {kDelayTapeHead3EnabledId, 0.0}},
+         0.25 * (1.0 + std::pow(10.0, -6.0 / 20.0))},
+        {"one head at -6 dB", 0.5,
+         {{kDelayTapeHead1LevelId, tapeHeadLevelNorm(-6.0)},
+          {kDelayTapeHead2EnabledId, 0.0},
+          {kDelayTapeHead3EnabledId, 0.0}},
+         0.5},
+    };
+
+    const auto loadedFeedback = [](const std::vector<uint8_t>& blob) {
+        const std::vector<Steinberg::Vst::ParamID> ids = {kDelayFeedbackId};
+        return std::array<double, 2>{1.2 * controllerParamsAfterLoad(processorStateAfterLoad(blob), ids)[0],
+                                     1.2 * controllerParamsAfterLoad(blob, ids)[0]};
+    };
+
+    SECTION("version 9 Tape: converted on the processor and the controller") {
+        for (const auto& c : cases) {
+            const auto got = loadedFeedback(asVersion9(stateWithChanges(tapeDelayPatch(c.feedback, c.heads))));
+            INFO(c.name << ", stored " << c.feedback << ": processor " << got[0] << ", controller " << got[1]);
+            CHECK(std::abs(got[0] - c.expected) < 1e-5);
+            CHECK(std::abs(got[1] - c.expected) < 1e-5);
+        }
+    }
+
+    SECTION("version 9 of the other types and the current version keep the stored feedback") {
+        for (const double type : {0.0, 0.5, 0.75, 1.0}) {
+            const auto got =
+                loadedFeedback(asVersion9(stateWithChanges({{kDelayTypeId, type}, {kDelayFeedbackId, 0.25}})));
+            INFO("delay type " << type);
+            CHECK(std::abs(got[0] - 0.3) < 1e-5);
+            CHECK(std::abs(got[1] - 0.3) < 1e-5);
+        }
+        const auto got = loadedFeedback(stateWithChanges(tapeDelayPatch(0.25, {})));
+        CHECK(std::abs(got[0] - 0.25) < 1e-5);
+        CHECK(std::abs(got[1] - 0.25) < 1e-5);
+    }
+
+    // The sound of a v9 Tape patch before the change, recorded on commit e65484e7 with this render.
+    SECTION("version 9 Tape: the tail sounds as before") {
+        constexpr std::array<double, 4> kBefore = {-31.68, -38.70, -45.70, -52.66};
+        auto patch = hallBurstPatch(0.0, 0.5, 0.5);
+        for (const auto& change : tapeDelayPatch(0.25, {{kReverbEnabledId, 0.0},
+                                                        {kDelayEnabledId, 1.0},
+                                                        {kDelaySyncId, 0.0},
+                                                        {kDelayTimeId, 249.0 / 4999.0},
+                                                        {kDelayMixId, 1.0}})) {
+            std::erase_if(patch, [&change](const auto& p) { return p.first == change.first; });
+            patch.push_back(change);
+        }
+        const auto now = tapeTailDb(asVersion9(stateWithChanges(patch)));
+        for (size_t s = 0; s < now.size(); ++s) {
+            INFO(s + 1 << " to " << s + 2 << " s after the note: " << now[s] << " dBFS, before " << kBefore[s]
+                       << " dBFS");
+            CHECK(std::abs(now[s] - kBefore[s]) <= 1.0);
+        }
     }
 }
 

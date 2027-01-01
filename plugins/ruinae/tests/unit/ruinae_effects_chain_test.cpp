@@ -3309,4 +3309,96 @@ TEST_CASE("RuinaeEffectsChain: prepare after use renders like a fresh chain (BR-
     }
 }
 
+// RUI-006: every enabled tape head fed the full Feedback back into the one delay line, so the loop gain was the
+// sum of the heads (3 x Feedback at the default heads): the delay built up to a drone at the default 40 %. Feedback
+// is the loop gain of all heads together, as in the other delay types, and above 100 % it still self-oscillates.
+TEST_CASE("RuinaeEffectsChain_TapeFeedback_DecaysAtDefault", "[ruinae-fx][delay][tape]") {
+    constexpr double kRate = 48000.0;
+    constexpr size_t kBlock = 64;
+
+    struct Level {
+        float earlyDb = 0.0f;  // RMS over 1-2 s
+        float lateDb = 0.0f;   // RMS over 10-11 s
+    };
+    // A 0.3 s noise burst, then silence, through the 250 ms tape delay at mix 1.
+    const auto render = [&](const auto& configure) {
+        RuinaeEffectsChain chain;
+        chain.prepare(kRate, kBlock);
+        chain.setDelayTypeDirect(RuinaeDelayType::Tape);
+        chain.setDelayEnabled(true);
+        chain.setDelayTime(250.0f);
+        chain.setDelayMix(1.0f);
+        for (size_t head = 0; head < 3; ++head) {
+            chain.setDelayTapeHeadEnabled(head, true);
+            chain.setDelayTapeHeadLevel(head, 0.0f);
+        }
+        configure(chain);
+
+        const auto total = static_cast<size_t>(11.0 * kRate);
+        const auto burst = static_cast<size_t>(0.3 * kRate);
+        std::vector<float> left(total, 0.0f);
+        Xorshift32 rng(20270101u);
+        for (size_t i = 0; i < burst; ++i) left[i] = 0.25f * rng.nextFloat();
+        std::vector<float> right = left;
+        for (size_t pos = 0; pos < total; pos += kBlock)
+            chain.processBlock(left.data() + pos, right.data() + pos, std::min(kBlock, total - pos));
+        REQUIRE(chain.getActiveDelayType() == RuinaeDelayType::Tape);
+
+        const auto second = static_cast<size_t>(kRate);
+        Level level;
+        level.earlyDb = linearToDbFS(calculateRMS(left.data() + second, second));
+        level.lateDb = linearToDbFS(calculateRMS(left.data() + 10 * second, second));
+        return level;
+    };
+
+    SECTION("below 100 % the echoes decay") {
+        for (const float feedback : {0.4f, 0.5f, 0.8f}) {
+            const Level level = render([feedback](RuinaeEffectsChain& c) { c.setDelayFeedback(feedback); });
+            INFO("feedback " << feedback << ": " << level.earlyDb << " dBFS at 1-2 s, " << level.lateDb
+                             << " dBFS at 10-11 s");
+            CHECK(level.earlyDb > -60.0f);  // there are echoes to decay
+            CHECK(level.lateDb <= level.earlyDb - 6.0f);
+        }
+    }
+
+    SECTION("head levels set after the feedback count into the loop gain") {
+        const Level level = render([](RuinaeEffectsChain& c) {
+            c.setDelayFeedback(0.8f);
+            for (size_t head = 0; head < 3; ++head) c.setDelayTapeHeadLevel(head, 6.0f);
+        });
+        INFO("heads at +6 dB, feedback 0.8: " << level.earlyDb << " dBFS at 1-2 s, " << level.lateDb
+                                              << " dBFS at 10-11 s");
+        CHECK(level.lateDb <= level.earlyDb - 6.0f);
+    }
+
+    SECTION("a head switched on after the feedback counts into the loop gain") {
+        const Level level = render([](RuinaeEffectsChain& c) {
+            c.setDelayTapeHeadEnabled(1, false);
+            c.setDelayTapeHeadEnabled(2, false);
+            c.setDelayFeedback(0.8f);
+            c.setDelayTapeHeadEnabled(1, true);
+            c.setDelayTapeHeadEnabled(2, true);
+        });
+        INFO("heads 2 and 3 switched on, feedback 0.8: " << level.earlyDb << " dBFS at 1-2 s, " << level.lateDb
+                                                         << " dBFS at 10-11 s");
+        CHECK(level.lateDb <= level.earlyDb - 6.0f);
+    }
+
+    SECTION("at 120 % it still self-oscillates") {
+        const Level level = render([](RuinaeEffectsChain& c) { c.setDelayFeedback(1.2f); });
+        INFO("feedback 1.2: " << level.lateDb << " dBFS at 10-11 s");
+        CHECK(level.lateDb > -40.0f);
+    }
+
+    SECTION("a single head at 120 % still self-oscillates") {
+        const Level level = render([](RuinaeEffectsChain& c) {
+            c.setDelayFeedback(1.2f);
+            c.setDelayTapeHeadEnabled(1, false);
+            c.setDelayTapeHeadEnabled(2, false);
+        });
+        INFO("one head, feedback 1.2: " << level.lateDb << " dBFS at 10-11 s");
+        CHECK(level.lateDb > -40.0f);
+    }
+}
+
 }} // namespace KRATE_UNITY_ID

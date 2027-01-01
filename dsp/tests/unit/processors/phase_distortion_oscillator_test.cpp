@@ -1947,4 +1947,75 @@ TEST_CASE("SC-001: All 8 waveforms at distortion=0.0 produce THD < 0.5%",
     }
 }
 
+// =============================================================================
+// RUI-013: the resonant waveforms are a cosine at (1 + 8 d) times the fundamental
+// under a window over the WHOLE period (specs/_archive2_/024-phase-distortion-
+// oscillator/spec.md, FR-011 to FR-014). The cosine argument reaches 9; wrapped
+// only once, it left the table at 1.75 and the rest of the period was silent.
+// =============================================================================
+
+TEST_CASE("PhaseDistortionOscillator: resonant waveforms resonate over the whole period",
+          "[PhaseDistortionOscillator][resonant]") {
+    using namespace Krate::DSP;
+    constexpr int kSamples = 4410;
+    constexpr double pi = 3.14159265358979323846;
+
+    // The mipmap generator normalises every table to 0.96 (normalizeToPeak), so that is the
+    // amplitude of every cosine here; the oscillator's own pure cosine confirms it.
+    constexpr double kTableAmplitude = 0.96;
+    {
+        PhaseDistortionOscillator osc;
+        osc.prepare(44100.0);
+        osc.setFrequency(100.0f);
+        osc.setWaveform(PDWaveform::ResonantSaw);
+        osc.setDistortion(0.0f);
+        double projection = 0.0;
+        for (int i = 0; i < kSamples; ++i) {
+            projection += static_cast<double>(osc.process()) * std::cos(2.0 * pi * static_cast<double>(i % 441) / 441.0);
+        }
+        REQUIRE(2.0 * projection / kSamples == Approx(kTableAmplitude).margin(0.001));
+    }
+
+    struct Shape {
+        PDWaveform waveform;
+        const char* name;
+        double (*window)(double phi);
+    };
+    const Shape shapes[] = {
+        {PDWaveform::ResonantSaw, "ResonantSaw", [](double phi) { return 1.0 - phi; }},
+        {PDWaveform::ResonantTriangle, "ResonantTriangle",
+         [](double phi) { return 1.0 - std::abs(2.0 * phi - 1.0); }},
+        {PDWaveform::ResonantTrapezoid, "ResonantTrapezoid",
+         [](double phi) { return std::min({1.0, 4.0 * phi, 4.0 * (1.0 - phi)}); }},
+    };
+
+    for (const auto& shape : shapes) {
+        for (const double d : {0.5, 1.0}) {
+            PhaseDistortionOscillator osc;
+            osc.prepare(44100.0);
+            osc.setFrequency(100.0f);
+            osc.setWaveform(shape.waveform);
+            osc.setDistortion(static_cast<float>(d));
+
+            double errorSq = 0.0;
+            double idealSq = 0.0;
+            double outputSq = 0.0;
+            for (int i = 0; i < kSamples; ++i) {
+                // The period is exactly 441 samples: phi = frac(i * 100 / 44100)
+                const double phi = static_cast<double>(i % 441) / 441.0;
+                const double ideal =
+                    kTableAmplitude * ((1.0 - d) * std::cos(2.0 * pi * phi)
+                                       + d * shape.window(phi) * std::cos(2.0 * pi * (1.0 + 8.0 * d) * phi));
+                const auto out = static_cast<double>(osc.process());
+                errorSq += (out - ideal) * (out - ideal);
+                idealSq += ideal * ideal;
+                outputSq += out * out;
+            }
+            INFO(shape.name << " at distortion " << d << ": RMS " << std::sqrt(outputSq / kSamples) << ", ideal "
+                            << std::sqrt(idealSq / kSamples));
+            CHECK(std::sqrt(errorSq / idealSq) < 0.01);
+        }
+    }
+}
+
 }} // namespace KRATE_UNITY_ID

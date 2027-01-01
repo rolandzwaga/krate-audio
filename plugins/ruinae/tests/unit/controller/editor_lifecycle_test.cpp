@@ -28,7 +28,9 @@
 
 #include <catch2/catch_approx.hpp>
 
+#include <algorithm>
 #include <filesystem>
+#include <memory>
 #include <string>
 #include <system_error>
 #include <vector>
@@ -386,6 +388,143 @@ TEST_CASE("Ruinae_PresetBrowserPerEditor", "[ruinae][controller][ui][preset-brow
          }});
 
     controller.terminate();
+}
+
+namespace {
+
+/// The parameter ids the controller sends to the host as edits. Owned by the test's stack frame.
+class HostEditRecorder final : public Steinberg::Vst::IComponentHandler {
+public:
+    std::vector<Steinberg::Vst::ParamID> performed;
+
+    Steinberg::tresult PLUGIN_API beginEdit(Steinberg::Vst::ParamID /*id*/) override { return Steinberg::kResultOk; }
+    Steinberg::tresult PLUGIN_API performEdit(Steinberg::Vst::ParamID id,
+                                              Steinberg::Vst::ParamValue /*value*/) override {
+        performed.push_back(id);
+        return Steinberg::kResultOk;
+    }
+    Steinberg::tresult PLUGIN_API endEdit(Steinberg::Vst::ParamID /*id*/) override { return Steinberg::kResultOk; }
+    Steinberg::tresult PLUGIN_API restartComponent(Steinberg::int32 /*flags*/) override {
+        return Steinberg::kResultOk;
+    }
+    Steinberg::tresult PLUGIN_API queryInterface(const Steinberg::TUID /*iid*/, void** obj) override {
+        *obj = nullptr;
+        return Steinberg::kNoInterface;
+    }
+    Steinberg::uint32 PLUGIN_API addRef() override { return 1; }
+    Steinberg::uint32 PLUGIN_API release() override { return 1; }
+};
+
+constexpr int kGateSteps = 8;
+constexpr double kMutedGateLevels[kGateSteps] = {0.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0};
+
+/// An 8-step trance gate with Euclidean hits 5, rotation 1, whose three rests are muted.
+RuinaeViewLifecycleTest::ParamList mutedEuclideanGate(bool euclideanOn) {
+    RuinaeViewLifecycleTest::ParamList params = {
+        {Ruinae::kTranceGateEnabledId, 1.0},
+        {Ruinae::kTranceGateNumStepsId, (kGateSteps - 2) / 30.0},
+        {Ruinae::kTranceGateEuclideanEnabledId, euclideanOn ? 1.0 : 0.0},
+        {Ruinae::kTranceGateEuclideanHitsId, 5.0 / 32.0},
+        {Ruinae::kTranceGateEuclideanRotationId, 1.0 / 31.0}};
+    for (int i = 0; i < kGateSteps; ++i)
+        params.emplace_back(Ruinae::kTranceGateStepLevel0Id + static_cast<Steinberg::Vst::ParamID>(i),
+                            kMutedGateLevels[i]);
+    return params;
+}
+
+/// The component state of a processor that was given `params`.
+std::vector<char> processorStateWith(const RuinaeViewLifecycleTest::ParamList& params) {
+    auto proc = std::make_unique<Ruinae::Processor>();
+    REQUIRE(proc->initialize(nullptr) == Steinberg::kResultOk);
+    Steinberg::Vst::ProcessSetup setup{};
+    setup.processMode = Steinberg::Vst::kRealtime;
+    setup.symbolicSampleSize = Steinberg::Vst::kSample32;
+    setup.sampleRate = 44100.0;
+    setup.maxSamplesPerBlock = 512;
+    proc->setupProcessing(setup);
+    Krate::Test::ParameterChanges changes;
+    for (const auto& [id, value] : params) changes.addChange(id, value);
+    Steinberg::Vst::ProcessData data{};
+    data.numSamples = 0;
+    data.inputParameterChanges = &changes;
+    proc->process(data);
+    Steinberg::MemoryStream stream;
+    REQUIRE(proc->getState(&stream) == Steinberg::kResultTrue);
+    std::vector<char> bytes(stream.getData(), stream.getData() + stream.getSize());
+    proc->terminate();
+    return bytes;
+}
+
+/// The eight step levels are as saved (the gate still rests on steps 0, 2 and 5), none of them was sent to
+/// the host, and the step editor shows the gate that was saved.
+void checkMutedGateKept(const RuinaeViewLifecycleTest::ViewLifecycleRig& rig, Ruinae::Controller& controller,
+                        const HostEditRecorder& host) {
+    for (int i = 0; i < kGateSteps; ++i) {
+        const auto id = Ruinae::kTranceGateStepLevel0Id + static_cast<Steinberg::Vst::ParamID>(i);
+        INFO("step " << i);
+        CHECK(controller.getParamNormalized(id) == kMutedGateLevels[i]);
+        CHECK(std::count(host.performed.begin(), host.performed.end(), id) == 0);
+    }
+    auto* stepEditor = dynamic_cast<Krate::Plugins::StepPatternEditor*>(rig.pointer("stepPatternEditor_"));
+    REQUIRE(stepEditor != nullptr);
+    CHECK(stepEditor->getNumSteps() == kGateSteps);
+    CHECK(stepEditor->euclideanEnabledForTest());
+    CHECK(stepEditor->euclideanHitsForTest() == 5);
+    CHECK(stepEditor->euclideanRotationForTest() == 1);
+    for (int i = 0; i < kGateSteps; ++i) {
+        INFO("shown step " << i);
+        CHECK(stepEditor->getStepLevel(i) == static_cast<float>(kMutedGateLevels[i]));
+    }
+}
+
+}  // namespace
+
+// RUI-002: the editor synced the step editor through its user-edit setters, each of which opens the muted hits of
+// the pattern it has so far. E(4,8,0) and E(5,8,0), the patterns on the way to E(5,8,1), cover all three rests, so
+// opening the editor or loading a state into an open one made the gate stop gating and changed the project.
+TEST_CASE("Opening the editor keeps muted Euclidean trance-gate steps", "[ruinae][controller][ui][trance-gate]")
+{
+    HostEditRecorder host;
+
+    SECTION("opening the editor and showing the SEQ tab") {
+        RuinaeViewLifecycleTest::ViewLifecycleRig rig(mutedEuclideanGate(true));
+        rig.ctl.setComponentHandler(&host);
+        rig.clickControl(Ruinae::kMainTabTag, RuinaeViewLifecycleTest::kTabSeq);
+        checkMutedGateKept(rig, rig.ctl, host);
+
+        // Leaving the tab and coming back builds the step editor again.
+        rig.clickControl(Ruinae::kMainTabTag, RuinaeViewLifecycleTest::kTabSound);
+        rig.clickControl(Ruinae::kMainTabTag, RuinaeViewLifecycleTest::kTabSeq);
+        checkMutedGateKept(rig, rig.ctl, host);
+        rig.ctl.setComponentHandler(nullptr);
+    }
+
+    SECTION("loading the state while the editor is open") {
+        const auto state = processorStateWith(mutedEuclideanGate(true));
+        RuinaeViewLifecycleTest::ViewLifecycleRig rig;
+        rig.ctl.setComponentHandler(&host);
+        rig.clickControl(Ruinae::kMainTabTag, RuinaeViewLifecycleTest::kTabSeq);
+        REQUIRE(rig.loadState(state) == Steinberg::kResultTrue);
+        checkMutedGateKept(rig, rig.ctl, host);
+        rig.ctl.setComponentHandler(nullptr);
+    }
+
+    // Guard for the fix: a real change of a Euclidean control still writes its pattern into the steps.
+    SECTION("turning a Euclidean control still opens the muted hits") {
+        RuinaeViewLifecycleTest::ViewLifecycleRig rig(mutedEuclideanGate(false));
+        rig.ctl.setComponentHandler(&host);
+        rig.clickControl(Ruinae::kMainTabTag, RuinaeViewLifecycleTest::kTabSeq);
+        host.performed.clear();  // the tab click itself
+        rig.ctl.setParamNormalized(Ruinae::kTranceGateEuclideanRotationId, 0.0);
+        CHECK(host.performed.empty());  // Euclidean is off
+        rig.ctl.setParamNormalized(Ruinae::kTranceGateEuclideanEnabledId, 1.0);
+        for (const int step : {0, 2, 5}) {  // the muted steps, all hits of E(5,8,0) = x.x.xx.x
+            INFO("step " << step);
+            CHECK(rig.ctl.getParamNormalized(Ruinae::kTranceGateStepLevel0Id +
+                                             static_cast<Steinberg::Vst::ParamID>(step)) == 1.0);
+        }
+        rig.ctl.setComponentHandler(nullptr);
+    }
 }
 
 }} // namespace KRATE_UNITY_ID
