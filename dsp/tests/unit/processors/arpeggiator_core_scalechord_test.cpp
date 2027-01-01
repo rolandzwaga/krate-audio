@@ -1063,4 +1063,288 @@ TEST_CASE("ArpeggiatorCore: default lane speed is 1.0x (backward compat)",
     CHECK(noteOns[2].velocity == 100);
 }
 
+// =============================================================================
+// Chord lane and Note Range stage of fireStep (Gradus audit T1.2: GRA-006, GRA-007, GRA-011, GRA-030)
+// =============================================================================
+
+constexpr double kAuditFs = 48000.0;
+constexpr int32_t kAuditStep = 6000;  ///< 1/16 at 120 BPM and 48 kHz
+constexpr size_t kAuditBlocksPerStep = 12;
+
+/// A 1/16 arp in mode Up at 48 kHz; the caller configures the lanes and the range and presses the keys.
+inline void prepareAuditArp(ArpeggiatorCore& arp) {
+    arp.prepare(kAuditFs, 500);
+    arp.setEnabled(true);
+    arp.setMode(ArpMode::Up);
+    arp.setNoteValue(NoteValue::Sixteenth, NoteModifier::None);
+}
+
+inline BlockContext auditContext() {
+    BlockContext ctx{};
+    ctx.sampleRate = kAuditFs;
+    ctx.blockSize = 500;
+    ctx.tempoBPM = 120.0;
+    ctx.isPlaying = true;
+    return ctx;
+}
+
+/// The notes of the NoteOns of the first `steps` steps, in order.
+inline std::vector<int> playedNotes(ArpeggiatorCore& arp, size_t steps) {
+    BlockContext ctx = auditContext();
+    std::vector<int> notes;
+    for (const auto& on : filterNoteOns(collectEvents(arp, ctx, steps * kAuditBlocksPerStep))) {
+        notes.push_back(on.note);
+    }
+    return notes;
+}
+
+TEST_CASE("Arp Chord Lane: ratchet sub-steps keep the velocity of every chord note",
+          "[processors][arpeggiator_core][chord][ratchet]") {
+    ArpeggiatorCore arp;
+    prepareAuditArp(arp);
+    arp.setRatchetDecay(0.0f);
+    arp.ratchetLane().setLength(1);
+    arp.ratchetLane().setStep(0, static_cast<uint8_t>(3));
+
+    // The first step's notes: one list of {note, velocity} per ratchet hit.
+    const auto hitsOfFirstStep = [&arp] {
+        BlockContext ctx = auditContext();
+        std::vector<std::vector<std::pair<int, int>>> hits(3);
+        for (const auto& on : filterNoteOns(collectEvents(arp, ctx, kAuditBlocksPerStep))) {
+            const auto hit = static_cast<size_t>((on.sampleOffset + 1) / (kAuditStep / 3));
+            REQUIRE(hit < hits.size());
+            hits[hit].emplace_back(on.note, on.velocity);
+        }
+        return hits;
+    };
+
+    SECTION("triad, no accent: all nine NoteOns have the velocity of the key") {
+        arp.chordLane().setLength(1);
+        arp.chordLane().setStep(0, static_cast<uint8_t>(ChordType::Triad));
+        arp.noteOn(60, 100);
+        const auto hits = hitsOfFirstStep();
+        for (size_t h = 0; h < hits.size(); ++h) {
+            REQUIRE(hits[h].size() == 3);
+            for (const auto& played : hits[h]) {
+                INFO("ratchet hit " << h + 1 << ", note " << played.first);
+                CHECK(played.second == 100);
+            }
+        }
+    }
+
+    SECTION("triad with an accent: the first hit is accented, the others have the velocity of the key") {
+        arp.chordLane().setLength(1);
+        arp.chordLane().setStep(0, static_cast<uint8_t>(ChordType::Triad));
+        arp.setAccentVelocity(27);
+        arp.modifierLane().setLength(1);
+        arp.modifierLane().setStep(0, static_cast<uint8_t>(kStepActive | kStepAccent));
+        arp.noteOn(60, 100);
+        const auto hits = hitsOfFirstStep();
+        for (size_t h = 0; h < hits.size(); ++h) {
+            REQUIRE(hits[h].size() == 3);
+            for (const auto& played : hits[h]) {
+                INFO("ratchet hit " << h + 1 << ", note " << played.first);
+                CHECK(played.second == (h == 0 ? 127 : 100));
+            }
+        }
+    }
+
+    SECTION("range mode Skip drops one chord note: the others keep their own velocity in every hit") {
+        arp.setMode(ArpMode::Chord);
+        arp.setRangeLow(55);
+        arp.setRangeHigh(127);
+        arp.setRangeMode(2);
+        arp.noteOn(50, 40);  // below the range: dropped
+        arp.noteOn(60, 70);
+        arp.noteOn(64, 100);
+        const auto hits = hitsOfFirstStep();
+        const std::vector<std::pair<int, int>> expected{{60, 70}, {64, 100}};
+        for (size_t h = 0; h < hits.size(); ++h) {
+            INFO("ratchet hit " << h + 1);
+            CHECK(hits[h] == expected);
+        }
+    }
+}
+
+TEST_CASE("ArpeggiatorCore: range mode Skip silences an out-of-range step",
+          "[processors][arpeggiator_core][range]") {
+    constexpr size_t kSteps = 16;
+
+    const auto checkSkips = [](uint8_t ratchet, bool slideOnSkippedStep) {
+        ArpeggiatorCore arp;
+        prepareAuditArp(arp);
+        arp.setRangeLow(48);
+        arp.setRangeHigh(72);
+        arp.setRangeMode(2);
+        arp.ratchetLane().setLength(1);
+        arp.ratchetLane().setStep(0, ratchet);
+        if (slideOnSkippedStep) {
+            arp.modifierLane().setLength(2);
+            arp.modifierLane().setStep(0, static_cast<uint8_t>(kStepActive));
+            arp.modifierLane().setStep(1, static_cast<uint8_t>(kStepActive | kStepSlide));
+        }
+        arp.noteOn(60, 100);
+        arp.noteOn(90, 90);  // mode Up: the odd steps, outside 48-72
+
+        BlockContext ctx = auditContext();
+        auto events = collectEvents(arp, ctx, kSteps * kAuditBlocksPerStep);
+        arp.noteOff(60);
+        arp.noteOff(90);
+        for (auto e : collectEvents(arp, ctx, 2 * kAuditBlocksPerStep)) {
+            e.sampleOffset += static_cast<int32_t>(kSteps) * kAuditStep;
+            events.push_back(e);
+        }
+
+        for (const auto& on : filterNoteOns(events)) {
+            INFO("NoteOn " << static_cast<int>(on.note) << " velocity " << static_cast<int>(on.velocity) << " at "
+                           << on.sampleOffset);
+            CHECK(on.note >= 48);
+            CHECK(on.note <= 72);
+        }
+
+        std::array<size_t, kSteps> noteOns{};
+        std::array<size_t, kSteps> skips{};
+        std::array<int, 128> balance{};
+        for (const auto& e : events) {
+            const auto step = static_cast<size_t>((e.sampleOffset + 1) / kAuditStep);
+            if (e.type == ArpEvent::Type::NoteOn) {
+                ++balance[e.note];
+                REQUIRE(step < kSteps);
+                ++noteOns[step];
+            } else if (e.type == ArpEvent::Type::NoteOff) {
+                --balance[e.note];
+            } else if (e.type == ArpEvent::Type::kSkip && step < kSteps) {
+                ++skips[step];
+            }
+        }
+        for (size_t k = 0; k < kSteps; ++k) {
+            const bool inRange = (k % 2) == 0;
+            INFO("step " << k << (inRange ? " (key 60)" : " (key 90)"));
+            CHECK(noteOns[k] == (inRange ? size_t{ratchet} : size_t{0}));
+            CHECK(skips[k] == (inRange ? size_t{0} : size_t{1}));
+        }
+        for (size_t note = 0; note < balance.size(); ++note) {
+            INFO("note " << note << ": NoteOns minus NoteOffs");
+            CHECK(balance[note] == 0);
+        }
+        return events;
+    };
+
+    SECTION("ratchet 1") { (void)checkSkips(1, false); }
+    SECTION("ratchet 2") { (void)checkSkips(2, false); }
+    SECTION("the skipped step carries the Slide flag: the held note ends where that step begins") {
+        const auto events = checkSkips(1, true);
+        for (int32_t step = 1; step < static_cast<int32_t>(kSteps); step += 2) {
+            size_t releases = 0;
+            for (const auto& off : filterNoteOffs(events)) {
+                if (off.note == 60 && std::abs(off.sampleOffset - step * kAuditStep) <= 1) ++releases;
+            }
+            INFO("skipped step " << step);
+            CHECK(releases == 1);
+        }
+    }
+}
+
+TEST_CASE("ArpeggiatorCore: Range Wrap folds by octaves and keeps the pitch class", "[arpeggiatorcore][range]") {
+    ArpeggiatorCore arp;
+    prepareAuditArp(arp);
+    arp.setRangeMode(0);
+
+    SECTION("held E3, four octaves, range 24-48: every step is an E") {
+        arp.setOctaveRange(4);
+        arp.setRangeLow(24);
+        arp.setRangeHigh(48);
+        arp.noteOn(52, 100);
+        const auto notes = playedNotes(arp, 4);
+        REQUIRE(notes.size() == 4);
+        for (const int note : notes) {
+            INFO("note " << note);
+            CHECK(note >= 24);
+            CHECK(note <= 48);
+            CHECK(note % 12 == 4);
+        }
+    }
+
+    SECTION("C major triad, range 36-55: the chord stays C E G") {
+        arp.setRangeLow(36);
+        arp.setRangeHigh(55);
+        arp.noteOn(60, 100);
+        arp.noteOn(64, 100);
+        arp.noteOn(67, 100);
+        const auto notes = playedNotes(arp, 3);
+        REQUIRE(notes.size() == 3);
+        const std::array<int, 3> pitchClasses{0, 4, 7};
+        for (size_t i = 0; i < notes.size(); ++i) {
+            INFO("step " << i << " plays " << notes[i]);
+            CHECK(notes[i] >= 36);
+            CHECK(notes[i] <= 55);
+            CHECK(notes[i] % 12 == pitchClasses[i]);
+        }
+    }
+
+    SECTION("a range without that pitch class, 60-64 with a held G4: the note stays inside the range") {
+        arp.setRangeLow(60);
+        arp.setRangeHigh(64);
+        arp.noteOn(67, 100);
+        const auto notes = playedNotes(arp, 2);
+        REQUIRE(notes.size() == 2);
+        for (const int note : notes) {
+            INFO("note " << note);
+            CHECK(note >= 60);
+            CHECK(note <= 64);
+        }
+    }
+}
+
+TEST_CASE("ArpeggiatorCore: range Wrap and Clamp keep the scale", "[processors][arpeggiator_core][range][scale]") {
+    constexpr size_t kDegrees = 12;
+    ScaleHarmonizer cMinor;
+    cMinor.setScale(ScaleType::NaturalMinor);
+    cMinor.setKey(0);
+
+    // C natural minor, key C4, one scale degree more per step from `firstDegree` on.
+    const auto play = [](int firstDegree, int low, int high, int mode) {
+        ArpeggiatorCore arp;
+        prepareAuditArp(arp);
+        arp.setScaleType(ScaleType::NaturalMinor);
+        arp.setRootNote(0);
+        arp.pitchLane().setLength(kDegrees);
+        for (size_t i = 0; i < kDegrees; ++i) {
+            arp.pitchLane().setStep(i, static_cast<int8_t>(firstDegree + static_cast<int>(i)));
+        }
+        arp.setRangeLow(low);
+        arp.setRangeHigh(high);
+        arp.setRangeMode(mode);
+        arp.noteOn(60, 100);
+        return playedNotes(arp, kDegrees);
+    };
+
+    for (const auto& range : {std::pair{60, 75}, std::pair{49, 61}}) {
+        const int low = range.first;
+        const int high = range.second;
+        for (const int firstDegree : {0, -11}) {
+            const auto unmapped = play(firstDegree, 0, 127, 0);
+            REQUIRE(unmapped.size() == kDegrees);
+            for (const int mode : {0, 1}) {
+                const auto notes = play(firstDegree, low, high, mode);
+                REQUIRE(notes.size() == kDegrees);
+                for (size_t i = 0; i < kDegrees; ++i) {
+                    INFO((mode == 0 ? "Wrap " : "Clamp ") << low << "-" << high << ", degree "
+                                                          << firstDegree + static_cast<int>(i) << ": " << unmapped[i]
+                                                          << " plays " << notes[i]);
+                    CHECK(notes[i] >= low);
+                    CHECK(notes[i] <= high);
+                    CHECK(cMinor.getScaleDegree(notes[i]) >= 0);
+                    if (mode == 0) {
+                        CHECK(notes[i] % 12 == unmapped[i] % 12);
+                    }
+                    if (unmapped[i] >= low && unmapped[i] <= high) {
+                        CHECK(notes[i] == unmapped[i]);
+                    }
+                }
+            }
+        }
+    }
+}
+
 }} // namespace KRATE_UNITY_ID
