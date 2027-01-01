@@ -5,6 +5,13 @@ All notable changes to Ruinae will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- **Opening the editor no longer fills the muted steps of a Euclidean trance gate** — With Euclidean on, opening the SEQ page, or loading a preset or project with it open, set steps you had muted (or that Regen had set to rests) back to full level and changed the project, so the gate stopped gating. The steps now change only when you turn a Euclidean control.
+- **The host records and can undo the steps that the trance gate's Euclidean controls and Regen change** *(shared editor)* — They reached the host without the start and end of an edit.
+
 ## [1.3.2] - 2026-12-28
 
 ### Fixed

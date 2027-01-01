@@ -237,6 +237,17 @@ public:
     // Euclidean Mode API (FR-018 through FR-023)
     // =========================================================================
 
+    // Show the Euclidean settings of the parameters (an opened editor, a loaded state). The step levels are
+    // part of that state, so nothing is written to them and the host gets no edit. The three setters below
+    // are for a change of a Euclidean control, which writes its pattern into the steps.
+    void setEuclideanState(bool enabled, int hits, int rotation) {
+        euclideanEnabled_ = enabled;
+        euclideanHits_ = std::clamp(hits, 0, numSteps_);
+        euclideanRotation_ = std::clamp(rotation, 0, std::max(0, numSteps_ - 1));
+        regenerateEuclideanPattern();
+        setDirty();
+    }
+
     void setEuclideanEnabled(bool enabled) {
         if (enabled == euclideanEnabled_) return;
         euclideanEnabled_ = enabled;
@@ -285,8 +296,10 @@ public:
         for (int i = 0; i < numSteps_; ++i) {
             float level = Krate::DSP::EuclideanPattern::isHit(
                 euclideanPattern_, i, numSteps_) ? 1.0f : 0.0f;
+            notifyBeginEdit(i);
             stepLevels_[static_cast<size_t>(i)] = level;
             notifyStepChange(i, level);
+            notifyEndEdit(i);
         }
         isModified_ = false;
         setDirty();
@@ -1090,8 +1103,10 @@ private:
             if (isHit) {
                 // Rest-to-hit: set 1.0 only if currently 0.0
                 if (stepLevels_[idx] <= 0.0f) {
+                    notifyBeginEdit(i);
                     stepLevels_[idx] = 1.0f;
                     notifyStepChange(i, 1.0f);
+                    notifyEndEdit(i);
                 }
             } else {
                 // Hit-to-rest: preserve level (bar still visible if > 0)
