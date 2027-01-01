@@ -1801,18 +1801,51 @@
       "ruling": "before",
       "ruling_question": "An echo lasts 80 % of the delay time, whatever the length of the note it repeats: a 12 ms staccato note comes back as 400 ms notes at a 1/4 delay. What should set the length? (a) The note: each echo has the length of its source note times Gate Scale; the echo presets change. (b) The delay time, as today.",
       "ruling_default": "(b) the delay time, as today",
-      "estimate_min": 60,
+      "estimate_min": 120,
       "touches": [
         {
           "file": "dsp/include/krate/dsp/processors/midi_note_delay.h",
           "symbols": [
             "MidiNoteDelay::scheduleEchoes",
             "MidiNoteDelay::passInput",
+            "MidiNoteDelay::emitDueNoteOns",
+            "MidiNoteDelay::PendingEcho",
             "+"
           ]
         },
         {
+          "file": "dsp/include/krate/dsp/processors/arpeggiator_core.h",
+          "symbols": [
+            "ArpEvent"
+          ]
+        },
+        {
+          "file": "dsp/include/krate/dsp/processors/arpeggiator_core.cpp",
+          "symbols": [
+            "ArpeggiatorCore::fireStep",
+            "ArpeggiatorCore::fireSubStep"
+          ]
+        },
+        {
+          "file": "plugins/gradus/src/processor/processor.cpp",
+          "symbols": [
+            "Processor::getTailSamples"
+          ]
+        },
+        {
           "file": "dsp/tests/unit/processors/midi_note_delay_test.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/gradus/tests/unit/processor/tail_samples_test.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/gradus/MANUAL.md",
           "symbols": [
             "+"
           ]
@@ -1825,7 +1858,7 @@
         }
       ],
       "creates": [],
-      "fix_notes": "With (b) only the manual says what sets the length, and the finding is closed. With (a) the source length is known at its NoteOff, or from a gate carried in ArpEvent when the first echo is due earlier; getTailSamples must then cover the longest note, and the presets corrected in T1.10 are checked again."
+      "fix_notes": "RULING: the source note sets the length; repeat k lasts source length x Gate Scale to the power k, with the limit of T2.11 on the accumulated factor. The scheduled gate travels in ArpEvent (a new field that Ruinae ignores, so its output stays bit-identical) and is the length the echo starts with. When the real NoteOff of the source comes at another time (tie, slide, key release, latch off), the echoes that have not ended take the real length; an echo that is already longer than that ends at once. The source length is measured per source note, not per pitch, so a repeated pitch does not mix up its chains. An echo that is still on when the next one on its pitch is due ends first: the rule of T1.3 stays. getTailSamples must cover the longest note the settings allow and stay finite. Restate the echo-length bars of T1.10 (300 ms) and T2.11 (1.6 delay times) for the new rule. Measure the echo lengths of the five presets of Arp v1.7 before and after and list them for the user; do not change a preset without an answer."
     },
     {
       "task_id": "T3.5",
@@ -2160,7 +2193,9 @@
         "GRA-080"
       ],
       "prerequisites": [
-        "T4.1"
+        "T4.1",
+        "T1.1",
+        "T2.13"
       ],
       "flags": [
         "STATE-COMPAT"
@@ -2170,7 +2205,7 @@
       "ruling": "before",
       "ruling_question": "Arp Slide Time does nothing in Gradus: the audition does not glide, and MIDI notes carry no slide time. What should happen? (a) Hide it from the host; old projects still load. (b) Let the audition synth glide with it; the MIDI output stays as it is.",
       "ruling_default": "(a) hide it",
-      "estimate_min": 35,
+      "estimate_min": 80,
       "touches": [
         {
           "file": "plugins/gradus/src/parameters/arpeggiator_params.h",
@@ -2189,10 +2224,51 @@
           "symbols": [
             "+"
           ]
+        },
+        {
+          "file": "plugins/gradus/src/dsp/audition_voice.h",
+          "symbols": [
+            "AuditionVoice::noteOn",
+            "AuditionVoice::processBlock",
+            "AuditionVoice::reset"
+          ]
+        },
+        {
+          "file": "plugins/gradus/src/processor/processor.cpp",
+          "symbols": [
+            "Processor::dispatchAuditionEvents",
+            "Processor::render"
+          ]
+        },
+        {
+          "file": "plugins/gradus/src/processor/processor.h",
+          "symbols": [
+            "Processor::dispatchAuditionEvents"
+          ]
+        },
+        {
+          "file": "plugins/gradus/tests/unit/processor/audition_slide_test.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/gradus/tests/CMakeLists.txt",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/gradus/MANUAL.md",
+          "symbols": [
+            "+"
+          ]
         }
       ],
-      "creates": [],
-      "fix_notes": "Operating Mode and MIDI Out are hidden and lose their automation flag in any case. The parameters stay registered with their IDs, defaults and state fields. With (b) AuditionVoice and dispatchAuditionEvents get a glide that Slide steps use."
+      "creates": [
+        "plugins/gradus/tests/unit/processor/audition_slide_test.cpp"
+      ],
+      "fix_notes": "RULING: Slide Time stays visible and automatable and gets an effect in the audition. Only Operating Mode and MIDI Out are hidden and lose their automation flag; they stay registered with their IDs, defaults and state fields. On a NoteOn with ArpEvent::legato the audition voice of the new note starts at the pitch of the note it slides from and glides to its own pitch in Slide Time, evenly in semitones, computed per sample so that block size and sample rate do not matter. In a chord each new note takes the nearest note of the old chord. 0 ms, a NoteOn without legato and a slide with no sounding note start at their own pitch, as today. The glide must not bring back the clicks that T2.13 removes, and a stolen or reset voice forgets its glide. The MIDI output is bit-identical. The default is 60 ms, so existing patterns with Slide steps sound different in the audition: say so in the changelog."
     },
     {
       "task_id": "T4.3",
