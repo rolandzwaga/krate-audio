@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "SER-007",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "Both shimmer legs pass the one-pole at 120 Hz with floor 0 (aether_reverb.h:1567-1573, :4776-4779) and only enter the loop through the channel masks (:4818-4822); unlike the bloom (:4755-4757) there is no out-of-loop return. My own AetherReverb render (48 kHz, mix 1, decay 4 s, motion 0, damping 0, send 1, mono sum, steady sine) gives the octave against the fundamental at -19.5 / -31.7 / -31.4 / -38.8 dB for 220 / 440 / 880 / 1760 Hz and the fifth at -21.7 / -23.9 / -19.2 / -35.7 dB; with a 1/h harmonic input both sends at 1 move the 2f band by only 0.0 to 0.2 dB while the note is held. The claim 'nothing a player can hear' is too strong: 2 to 3 s after the input stops the octave is at -10.5 dB (220 Hz) and -14.4 dB (440 Hz) and the fifth at -0.4 and -3.4 dB, though that tail is itself about 41 to 43 dB below the held level, and audit_audibility-params.csv shows a band change of about 4.7 dB for each control. The 120 Hz / 0 choice is a documented, measured stability decision (aether_reverb.h:100-178, phase 6 compliance.md T008), but its acceptance test SC-016 uses only a 220 Hz sine, decay 20 s and the tail, so the weak result for held and higher notes was not recorded as accepted. Medium, not high: the two sends default to 0 (aether_params.h:59-60), nothing is unsafe, and the effect is weak rather than absent."
+    }
+  ]
+}

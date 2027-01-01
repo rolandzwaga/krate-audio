@@ -1,0 +1,29 @@
+{
+  "promotions": [
+    {
+      "id": "SER-118",
+      "severity": "medium",
+      "reason": "Wrong pitch: every note above MIDI 107 sounds at 4000 Hz; playable range, so an edge-case pitch defect, not minor."
+    },
+    {
+      "id": "SER-112",
+      "severity": "medium",
+      "reason": "Three exposed reverb controls are measured to do nothing audible on a held note, the normal use of this synth: dead features."
+    },
+    {
+      "id": "SER-115",
+      "severity": "medium",
+      "reason": "A real thread race, reproduced in a stress run: saved and displayed spectrum differ from the heard one until the next edit."
+    },
+    {
+      "id": "SER-116",
+      "severity": "medium",
+      "reason": "An edit is lost from sound and state while the editor still shows it (host not processing): edge-case data loss."
+    },
+    {
+      "id": "SER-099",
+      "severity": "medium",
+      "reason": "Wrong pitch: above 1000 Hz the Chamber body ignores the key with Key Tracking at 100 percent."
+    }
+  ]
+}

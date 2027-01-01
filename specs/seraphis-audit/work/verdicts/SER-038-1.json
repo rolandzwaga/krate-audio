@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "SER-038",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "Traced in source: plugins/seraphis/src/processor/processor.cpp:662-666 refills all four spectralSlots_ from factoryStates_[dropdown index] on every setupProcessing, and the handoff that delivered an edit or a loaded payload was cleared at its first consumption (:3791-3793), so the next applySpectralStates (:3716) pushes factory spectra; spectralSlotsAuthoring_, which still holds the payloads, is not read there, and only setState (:1957) or stageSlotEdit (:4020) publishes again. The 3c comment covers only setState before the first prepare, where the still pending handoff saves the payload; it does not document a loss on re-prepare, and specs/seraphis-phase11-ui/spec.md FR-043 (about :1438) says sample-rate and block-size changes must not invalidate any Phase 11 state, while its test (partial_edit_test.cpp:1047-1056) covers only pan and mask overrides. The path is normal: ivstaudioprocessor.h:141-143 requires setupProcessing for a realtime to offline switch, and auwrapper.mm:1825-1848 does it with no setState after it. Only patches with edited partials, tilt or blend are affected (factory presets use plain factory spectra), but for them the bounce has a different timbre from playback while the editor and the saved state still show the edit. The quoted 0.7700 / 0.1306 readings are not backed by a probe file in specs/seraphis-audit/probes, so they were not checked; the verdict rests on the code trace."
+    }
+  ]
+}

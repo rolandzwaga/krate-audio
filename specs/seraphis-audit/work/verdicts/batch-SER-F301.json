@@ -1,0 +1,6 @@
+{ "round": 1, "verdicts": [ {
+  "id": "SER-F301",
+  "verdict": "confirmed",
+  "severity": "low",
+  "reasoning": "seraphis_engine.h:352-353 prepares the limiter with its ceiling only, so true_peak_limiter.h processChunk takes the zero-look-ahead path (instant attack, 80 ms release), and neither that code nor phase7 spec FR-054 (spec.md:1130) records a decision against look-ahead, which profundum_engine.h:200 enables. My own limiter-only probe at 48 kHz confirms the distortion: 220 Hz 6 dB over gives harmonics at -46 dB against -76 dB with 1.45 ms look-ahead, and a dark four-note chord 3 dB / 6 dB over gets 1-2 kHz residue at -67 / -55 dBFS (rms about -12 / -10) against -88 / -68 with look-ahead, while below about 110 Hz the proposed fix helps only 2-10 dB. It exists only while the limiter reduces gain: the stored probes show no reduction on the default patch up to 16 notes at default Master Gain, and the preset and Master Gain reach figures have no probe in specs/seraphis-audit/probes and were not re-measured here, so it is a minor, loud-chord quality defect."
+} ] }

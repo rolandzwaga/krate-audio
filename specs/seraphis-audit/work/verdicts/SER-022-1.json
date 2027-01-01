@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "SER-022",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "The modal slot has no direct path: continuous_body.h:2438-2446 puts mode 1 on the note and the rest at the inharmonic ratios of :751-790, and the default patch is Glass at Mix 1.0 (body_params.h:86, seraphis_voice.h:324), so nothing else carries the cloud's partials. Re-measured on a real SeraphisVoice (own probe, 48 kHz, 261.63 Hz, 8 to 12 s, SineStack): energy above 1.4 f0 is -4.3 dB of the total dry, but -34.4 dB through Glass (also with the default atmosphere level 0.5), -38.1 dB at 65.4 Hz and -31.5 dB through Ice, while Chamber keeps it (-1.7 dB); Damping 0 against 1 changes no band of Glass or Metal Plate by more than 0.1 dB, although phase 4 spec FR-036 says it darkens. The stored probe agrees (audit_accuracy-B1_body.csv: centroid exactly 261.63 Hz for Glass and Ice), and the coupling is known but not accepted as a timbre: phase 4 spec.md:855-858 corrects only the level, and seraphis_preset_defs.h:200-216 moves the presets off the default because the body 'replaces the voice'. The title is too strong for Metal Plate (upper energy -17.7 dB here, which already passes the proposed -20 dB bar) and for some spectra (Glass body: Choir -24.5 dB, Breath -9.9 dB); at Mix 0.45 to 0.85 the dry share restores the upper partials to -4.7 to -9.8 dB, so the presets are only mildly affected. The piano-soundboard source is an analogy and not evidence of an error, but the defect on the default patch does not depend on it."
+    }
+  ]
+}

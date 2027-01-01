@@ -1,0 +1,74 @@
+{
+  "findings": [
+    {
+      "title": "Every preset load with another Seed redraws the phases of all sounding partials in one sample: a loud click on a held chord",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/systems/harmonic_cloud.h",
+      "line": "719-724",
+      "problem": "Processor::pushGlobalParams() (processor.cpp, `engine_->setSeed(seed)`) runs when a loaded state has another Seed index. It reaches HarmonicCloud::setSeed of all 16 voices, also the sounding ones. setSeed calls reseed(), and reseed() ends with redrawPhases(), which overwrites sinState_ and cosState_ of all 64 partials at once. noteOn() redraws phases only while the cloud is quiescent, for exactly this reason; setSeed has no such guard. The 42 factory presets use 16 different seeds, so almost every preset change does this. seraphis_voice.h:561-562 says 'callers seed before the first note': the code relies on a silent synth, but no VST3 host silences notes for setState. Turning the Seed control under a note takes the same path.",
+      "consequence": "Browsing presets over held notes clicks. The click is a full-band jump of up to 0.41 of full scale, 23 ms after the load (the plugin's latency), and no smoother downstream hides it.",
+      "evidence": "Code: `configuredSeed_ = seed; positionOverridden_.fill(false); reseed(); recalculatePan();` and, at the end of reseed(), `applyEnvelopeOffsetSpread(); redrawPhases();`. Measured with the real Processor at 48 kHz, 4-note chord held 8 s, then setState of a copy of A with only the seed field changed; largest second difference in the 50 ms after the load against the larger of the largest in the 1 s before and in 0.5 to 2 s after: Deep Well 9.4x (sample step 0.133 against 0.032), Paper Sky 17.2x (0.168), Blue Hour 4.2x, Warm Static 3.2x (step 0.407 against 0.129). Still there with Stereo Spread 0, Body Mix 0, Atmos Level 0, Spatial Depth 0 or Aether Mix 0, so the cloud is the source. All 41 neighbours in browser order, chord held: 22 loads exceed 1.5x; with the seed of A kept in B only 8 do. Deep Well to Iron Lung: 11.9x, with the seed kept 1.7x. With the change below built into a copy: Deep Well 0.9x, Paper Sky with Stereo Spread 0 0.8x (11.4x before); what is left at Stereo Spread 0.75 is the pan step already reported.",
+      "suggested_fix": "harmonic_cloud.h: give reseed() a parameter, `void reseed(bool redraw = true) noexcept`, and make its last statement `if (redraw) { redrawPhases(); }`. In setSeed() call `reseed(isQuiescent());`. phaseRng_ is still seeded, so the next note from silence draws its phases from the new seed; reset() and prepare() keep the default and stay bit-identical. Do not defer the seed in SeraphisVoice instead: setSeed clears the partial pan overrides, and Processor::pushGlobalParams() puts them back directly after the call. Correct the comment at seraphis_voice.h:561-562. Run the HarmonicCloud tests and the Vorago tests, which use the same class.",
+      "failing_test": "TEST_CASE(\"Seraphis_PresetLoad_SeedChangeUnderHeldChordDoesNotClick\") in plugins/seraphis/tests/integration/preset_load_test.cpp: ProcessorFixture at 48 kHz, block 512. Load the Comp chunk of Drones/Deep Well.vstpreset with parseVstPreset (preset_test_support.h), render 1 s, hold notes 48, 55, 60, 64 for 8 s, then setState the same bytes with the int32 at byte offset 36 (Seed index) changed from 4 to 15, and render 2.2 s. Assert on preOutputTapLForTest / RForTest that the largest |x[n] - 2x[n-1] + x[n-2]| in the 50 ms after the load is below 2x the larger of the same maximum in the 1 s before and in 0.5 to 2 s after. Today 9.4x, with the fix 0.9x. Add a cloud test in dsp/tests/unit/systems/harmonic_cloud_test.cpp: setSeed while gated leaves the sine state of every partial unchanged.",
+      "sources": []
+    },
+    {
+      "title": "Loading a freeze preset while anything sounds freezes the OLD preset's sound: an endless drone that no key or note-off stops",
+      "severity": "high",
+      "file": "plugins/seraphis/src/processor/processor.cpp",
+      "line": "3861-3888",
+      "problem": "pushAllSurfaces(PresetLoad) makes the three freeze flags of the new state take effect in the block after setState: Aether Freeze through applyAetherParams(), Atmos Freeze through pushGlobalParams(), Spectral Freeze after 43 ms of live bus in pushEffectsParams(). Nothing separates the sound of the old preset from that of the new one, so the reverb loop, the voices' atmosphere layers and the send each capture the old chord or its tail and hold it without end. This is the other side of the reported empty-freeze cases (SER-028, SER-037), and the fixes proposed there do not cover it: both capture at once when the reverb or send has already been fed.",
+      "consequence": "Going to Event Horizon, Vast, Ghost Choir or Signal Lost while a chord or tail sounds leaves that chord of the previous preset droning for ever with all keys up, at -23 to -34 dBFS, in Event Horizon and Vast louder than the notes of the new preset. All Notes Off does nothing (SER-094). The preset sounds different each time, depending on what was played before it, and the only way out is to switch the Freeze button off or load again.",
+      "evidence": "Code: `lastPushedFreezeValid_ = false;`, `++aetherParamGeneration_;`, then `reverb.setFreeze(p.freeze.load(kRelaxed));` and `engine_->setAtmosphereFreeze(freeze);` with no condition. Measured at 48 kHz: chord held 8 s on A, B loaded, keys released 0.5 s later, level 20 s after that with no key down: Warm Static to Event Horizon -23.4 dBFS, Angelic Drift to Ghost Choir -26.6, Restless to Signal Lost -29.4; 10 s after: Blue Hour to Vast -33.5. Same procedure with B loaded from the start: silence (-180), -61.4, silence, silence. A new note in Event Horizon reaches -38 dBFS, 15 dB below the drone. Single parameter, copy of Blue Hour with only that freeze on: Aether -34.9, Atmos (Freeze Mix 0.7) -28.4, Spectral (send 0.4) -30.5 dBFS after 10 s. Load 2 s after the keys were released, tail only: Warm Static to Event Horizon holds -45 dBFS for the whole 10 s.",
+      "suggested_fix": "processor.h/.cpp, together with the fixes of SER-028 and SER-037. Add audio-thread members `bool freezeLoadHold_ = false;` and `std::uint32_t freezeFedCells_ = 0;`. (1) In pushAllSurfaces(), for scope PresetLoad only: if any of the three freeze flags is on, set freezeLoadHold_ = true and freezeFedCells_ = 0, and call reverb_->silence() (non-latching: fades 20 ms, clears, resumes). (2) While freezeLoadHold_ is true all three effective freezes are off: call reverb_->setFreeze(aetherFreeze && !freezeLoadHold_) from the Processor instead of applyAetherParams(); in pushGlobalParams() use `freeze && !freezeLoadHold_`; in pushEffectsParams() step 7 AND the same term into freezeReady. This also thaws what the old preset had frozen. (3) Start counting 64-sample engine cells at the first note-on after the load (onEvent / dispatchEvent) in which the voice bus peak is above 1e-3; after 2 s of such cells clear freezeLoadHold_ and mark the three pushes dirty. (4) A Freeze parameter change that arrives from the host or editor after the load clears the hold at once, so that a pressed button captures as today. Keep the count on the absolute cell grid so that the block size does not matter.",
+      "failing_test": "TEST_CASE(\"Seraphis_PresetLoad_FreezePresetDoesNotCaptureThePreviousPreset\") in plugins/seraphis/tests/integration/preset_load_test.cpp: for each pair Warm Static to Event Horizon, Blue Hour to Vast, Angelic Drift to Ghost Choir, Restless to Signal Lost: load A, hold 48, 55, 60, 64 for 8 s, setState B, note-offs 0.5 s later, render 12 s without notes; assert the RMS of the last 100 ms is below -55 dBFS (today about -23 to -34 dBFS). Second section: after that, hold note 60 for 4 s, release, render 4 s and assert that the output still sounds (above -60 dBFS), so that the freeze of the new preset does engage.",
+      "sources": []
+    },
+    {
+      "title": "A preset load jumps the reverb's Size Breath offset in one step: a pop in the ringing tail",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/effects/aether_reverb.h",
+      "line": "3336-3338",
+      "problem": "On a load with another Seed, Processor::pushGlobalParams() calls reverb_->setSeed(), and reseedStreams() also runs breath_.reset(), tide_.reset() and drift_[j].reset(). The breathing value jumps back to its start, and updateGeometry() adds it unsmoothed to the Size that scales all eight delay lengths, so every read pointer jumps at once. A changed Size Breath depth does the same, because sizeBreathDepth_ has no smoother and the load snaps breathDepthSm_; the Dream macro drives that depth too.",
+      "consequence": "Changing the preset while only a reverb tail rings gives an audible pop well above the tail, and the tail changes pitch at once. It happens at the default Breath depth of 0.20.",
+      "evidence": "Code: `breath_.setSeed(...); breath_.reset();` and `const float breath = sizeBreathDepth_ * breath_.getCurrentValue(); sizeCombined_ = std::clamp(sizeSm_.getCurrentValue() + breath, 0.0f, 1.0f);`. Measured at 48 kHz, keys released 2 s before the load, largest second difference in the 50 ms after the load against the larger maximum of the 1 s before and of 0.5 to 2 s after. Blue Hour with release 50 ms, decay 20 s, Aether Mix 1, only the seed changed: 13.9x, sample step 0.059 over a tail of -33 dBFS RMS; the same with Breath depth 0: 1.1x. Only Breath depth 0.2 to 0.8: 6.6x; to 0: 10.4x; only Dream 0 to 1: 7.8x. Factory pair Stone Circle to Warm Static: 9.4x, step 0.065 against 0.009 before; with the seed kept 0.3x.",
+      "suggested_fix": "aether_reverb.h: add `float breathOffset_ = 0.0f;` and in updateGeometry() replace the breath line by `breathOffset_ += (sizeBreathDepth_ * breath_.getCurrentValue() - breathOffset_) * breathCoeff_; const float breath = breathOffset_;` with breathCoeff_ = 1 - exp(-kControlChunkSamples / (1.0 s * sampleRate)) computed in prepare(); reset() sets breathOffset_ to the current product. Also set `cfg.glideGeometryPerSample = true;` in makeSeraphisReverbConfig() (seraphis_engine_config.h; also the fix of SER-005), because without it the slewed length still moves in 64-sample steps. Both changes together, built into a copy, gave 0.6x for the seed, Breath depth and Dream cases above and 0.6x for Stone Circle to Warm Static. Guard the slew with a PrepareConfig flag that is off by default, so that Vorago's reverb stays bit-identical.",
+      "failing_test": "TEST_CASE(\"Seraphis_PresetLoad_ReverbTailDoesNotPop\") in plugins/seraphis/tests/integration/preset_load_test.cpp: Stone Circle, notes 48, 55, 60, 64 for 6 s, released, 2 s later setState Warm Static, render 2.2 s; assert that the largest second difference of the pre-output tap in the 50 ms after the load is below 2x the larger maximum of the 1 s before and of 0.5 to 2 s after (today 9.4x).",
+      "sources": []
+    },
+    {
+      "title": "Loading a preset with fewer voices turns the still ringing old chord up",
+      "severity": "low",
+      "file": "dsp/include/krate/dsp/systems/seraphis_engine.h",
+      "line": "459",
+      "problem": "setPolyphony raises the sum gain for the new voice count at once, while the voices it releases still ring.",
+      "consequence": "A load from Polyphony 8 to 1 over a 4-note chord gets about 7 dB louder for about 2 s.",
+      "evidence": "`sumGain_.setTarget(sumGainForPolyphony(polyphony_));` Blue Hour with only Polyphony 8 to 1: -22.3 dBFS before the load, -15.4 dBFS 0.1 s after it.",
+      "suggested_fix": "seraphis_engine.h: take the sum gain from the larger of polyphony_ and the number of voices that are not finished, and lower that count as they finish.",
+      "failing_test": "",
+      "sources": []
+    }
+  ],
+  "covered": [
+    "plugins/seraphis/src/processor/processor.cpp",
+    "plugins/seraphis/src/engine/seraphis_engine_config.h",
+    "plugins/seraphis/src/parameters/component_state.h",
+    "plugins/seraphis/tests/integration/preset_load_test.cpp",
+    "plugins/seraphis/tests/preset_test_support.h",
+    "plugins/seraphis/tests/seraphis_test_fixture.h",
+    "dsp/include/krate/dsp/systems/harmonic_cloud.h",
+    "dsp/include/krate/dsp/systems/seraphis_voice.h",
+    "dsp/include/krate/dsp/systems/seraphis_engine.h",
+    "dsp/include/krate/dsp/effects/aether_reverb.h"
+  ],
+  "not_checked": [
+    "Measured without a finding: no level burst at a load. In 26 factory pairs (14 held, 12 tail) the highest 10 ms level in the 2 s after the load was at most 0.7 dB above the louder of A and B, and the snapped macros, Body, Atmosphere, Master Gain, saturation and delay-send values did not burst either",
+    "Limiter gain reduction was not read from the limiter; only the tap before tape and limiter was compared with the output (at most about 1 dB apart)",
+    "Carry-over after the tail has gone: two A presets without a freeze, one with the bloom send at full, one with all five macros at 1, and four presets left behind with a freeze on leave the same levels as a fresh instance; the remaining spectral differences vanish when A and B share the seed (Ghost Choir and Event Horizon checked)",
+    "Per-partial mask and pan edits that a user preset brings into sounding voices were not rendered",
+    "param_continuity_test.cpp was only searched for its test names, not read",
+    "Body Mix jumps give a small click (3 to 6x) on a load and also when turned live; taken as part of SER-100 and not traced further",
+    "The freeze hold of finding 2 is a design and was not built; the fixes of findings 1 and 3 were built into a private copy and measured",
+    "Only 48 kHz and block 512 were rendered"
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "SER-048",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "The gap is real, but the finding's text is partly wrong: Seraphis_PartialOverrides_SurviveClearingEvents does call setupProcessing a second time at 44.1 kHz (partial_edit_test.cpp:1047-1063), yet it edits and asserts only the pan and mask override table, never a slot's ratios, amplitudes, tilt or blend. The other re-prepare tests use factory content: state_v2_test.cpp:1363-1370 loads a preset made from parameters only, block_rate_test.cpp:108-112 fills the payloads with makeFactoryState of the dropdown index, and ui_negative_control_test.cpp:113-126 edits nothing, so none can see the loss. It hides a live defect: processor.cpp:662-666 refills spectralSlots_ from factoryStates_ on every setupProcessing, and a consumed handoff (:3791-3793) is not published again, against FR-043 of specs/seraphis-phase11-ui/spec.md (:1435). The suggested test would go red on the spectralSlotForTest comparison only; the getState half already passes, because getState reads spectralSlotsAuthoring_ (:2043-2052). Medium, not high: the audible consequence is the product defect SER-038, already counted there, and this entry is the missing regression test for it, best merged into that fix."
+    }
+  ]
+}

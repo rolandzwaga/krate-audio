@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "SER-008",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "atmosphere_engine.h:1034-1036 passes the raw newest 2048 samples to freeze(); spectral_freeze_oscillator.h:253-275 transforms them unwindowed and :599-602 advances every bin by its bin-centre phase, so the output is the block repeated with an unsmoothed seam. Nothing enables partialMode_ here, no later stage hides the seam, and the phase 5 spec (FR-050..FR-054, SC-007) checks level and mix-crossfade clicks, not the seam. My own probe at 48 kHz reproduced the numbers: 440 Hz sine, largest second difference 0.521 against 0.00166 in the source, period-2048 repeat within 6.8e-6; 468.75 Hz is clean. In SeraphisEngine (note 48, Chamber, body mix 0.55, freeze engaged at 8 s) the largest second difference rises from 0.0052 to 0.039 at Freeze Mix 0.7 and 0.054 at 1.0 (17 and 14 dB below peak), and energy above 6 kHz rises from -83 to -45 and -42 dB re RMS; on a triad the rise is about 7 to 10 dB and partly masked. The Ghost Choir claim is overstated: with Freeze already latched, seraphis_engine.h:1190-1202 captures the first 43 ms or so of the 2 s attack (seraphis_voice.h:368), and the same engine probe (default spectra, not the full preset) then shows almost no added step (0.0052 against 0.0052); the defect is heard when Freeze is engaged on a sounding note with Freeze Mix up, which is the normal use of the control although both are off by default."
+    }
+  ]
+}

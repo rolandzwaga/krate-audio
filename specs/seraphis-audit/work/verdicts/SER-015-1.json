@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "SER-015",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "harmonic_cloud.h:1367-1368 multiplies every partial, n = 1 included, by sqrt(1 + B*n^2), and seraphis_voice.h:542-543 passes the unshifted note frequency to both the body and the cloud; I found no compensation in the voice, engine or processor. The stored full-plugin probe (audit_accuracy-A2_controls.csv) measures the rendered fundamental at +21.4 cents for B = 0.025, +42.2 for 0.05 and +82.5 for 0.1 on notes 36, 48 and 72, and partial_edit_test.cpp:185-188 itself notes +25.6 cents on n = 1 at the registered default 0.03 (cloud_params.h:67, seraphis_voice.h:304). FR-051 (phase 2 spec.md:481-484) does prescribe the literal law, so the code follows its spec and a fix needs a ruling, but the spec never states or accepts a shift of the played pitch, and the phase 7 reason for 0.030 (spec.md:655) is only that Dream needs room to descend. The header's claim that the fundamental never moves (harmonic_cloud.h:1307-1308) holds for gravity only. The offset is the same on every key, so Seraphis is in tune with itself but about a quarter of a semitone sharp against other instruments at the default, and it glides with the Inharmonicity knob and the Dream macro (seraphis_macro_matrix.h:220-225)."
+    }
+  ]
+}

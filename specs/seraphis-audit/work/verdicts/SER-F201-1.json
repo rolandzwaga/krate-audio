@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "SER-F201",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "processor.cpp:2196-2202 calls engine_->setSeed on any changed seed index, seraphis_engine.h:463-467 passes it to all 16 voices with no sounding check, and harmonic_cloud.h:719-722 -> :1267 -> :1202-1207 overwrites sinState_/cosState_ of all 64 partials, while noteOn (:654) and the spectral-target path take care not to. It is not a documented decision: specs/seraphis-phase7-voice-engine/spec.md:2053 defines re-seeding a sounding engine as 'takes effect on the next note'; the phase 9 exemption of kSeedId (spec.md:2127-2135) names only the morph scatter step and the reverb drift, not a phase jump. Reproduced with my own probe on the real Processor output (48 kHz, 4-note chord held 8 s, only the seed field changed, left channel, largest second difference in 50 ms after the load against before/after): 9 of 10 changes on Deep Well, Paper Sky, Blue Hour, Slow Snow and Vast read 2.5x to 18.7x, one 0.7x, and reloading the same state 0.7x to 0.9x; Deep Well to Iron Lung reads 8.1x, with the seed kept 1.5x. With reseed(isQuiescent()) in a copy, Deep Well and Vast fall to 0.7-0.8x and Deep Well to Iron Lung to 1.3x, which puts the cause in the phase redraw; Paper Sky, Blue Hour and Slow Snow keep 1.7x to 6.4x from other seed steps, so the proposed fix alone does not make every seed change clean. The 42 presets use 16 seeds and all 41 neighbours in file order differ in seed; the size depends on the preset (the hunter's own run shows 1.2x on Stone Circle)."
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "SER-014",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "With the bypass engaged renderSub sets engineGain to 0 and skips the engines (continuous_body.h:3985-3994), so enginePeakAccum_ stays 0 (4043-4055), while controlStep still calls updateExcitationComp (4357); none of its holds (3759-3774) tests the bypass, so couplingEnv_ decays with the 2 s release (460, 3681-3685) and the estimate climbs to the 1024 ceiling, and setResonatorBypass(false) (1650-1680) does not reset it. No comment or spec clause (phase 4 FR-063, FR-033a) declares this intended. Own run of SeraphisEngine at its defaults (44.1 kHz, before the plugin's output stage, C4, velocity 100), 10 s of bypass: excitationComp Glass 76 to 1021, Strings 14 to 999, Chamber 74 to 1024; rms 0.05-0.5 s after the release against the second before the bypass: Glass +17 dB, Strings +19, Chamber +15, Ice +15, Metal Plate +12; a 4-note chord peaks at 1.6 to 1.8 (Metal Plate 0.65), against 0.2 to 0.35 before. After 4 s of bypass the single note is still +12 to +14 dB up, after 1 s the estimate is only about 2 to 3 dB up. Medium rather than high: it needs a non-default toggle held for several seconds under a sounding note, the direct path heard during the bypass is itself 6 to 11 dB louder than the body so the step at the release is only about 0 to +9 dB, most of the excess is gone after 2 to 4 s, and the limiter bounds the plugin output."
+    }
+  ]
+}

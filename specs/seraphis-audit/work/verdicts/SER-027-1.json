@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "SER-027",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "ID 1008 only reaches SeraphisEngine::setAtmosphereFreeze (processor.cpp:2216), which arms captureFreeze (seraphis_engine.h:660-669, :1190-1203); the capture only fills freezeOsc_ and never stops the grains (atmosphere_engine.h:1026-1037), while Freeze Mix goes through unmodified (processor.cpp:3449, default 0.0 at atmosphere_params.h:69). At a settled mix of 0 the oscillators are bypassed to zeros (atmosphere_engine.h:2732-2735) and finishChunk outputs wet*1 + 0*0 (:2811-2814), so the switch changes no sample; the stored probe agrees (audit_audibility-params.csv row 1008, Atmos Level 0.8, Freeze Mix left at default: every difference is 0), and the later 'audible' row C_fine sets Freeze Mix to 1 first (audit_audibility.js.txt:167). Only one factory preset sets Freeze Mix (Ghost Choir, tools/seraphis_preset_defs.h:870), so the header switch is dead on the init patch and on every other preset until the knob on the Atmos page is raised. Phase 5 FR-052 and the phase 9 table document the crossfade and the default 0, but not a silent switch: the tooltip (editor.uidesc:202) and MANUAL.md:193 promise 'Suspend the atmosphere on its current material', and the project gave the sibling switch 1430 a 0.5 floor because a freeze at mix 0 is 'a silent no-op the user cannot distinguish from a broken control' (processor.h:200-202). Mitigation: the Freeze Mix knob sits next to the second Freeze switch on the Atmos page, and nothing is damaged."
+    }
+  ]
+}

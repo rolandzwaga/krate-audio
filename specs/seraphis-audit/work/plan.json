@@ -1,0 +1,3433 @@
+{
+ "phases": [
+  {
+   "n": 1,
+   "name": "Critical and high defects",
+   "goal": "Make pitch, level, envelopes, freeze and edited spectra of a played note right; high findings that correct a sound model itself are in phase 3, and the silent Entropy macro is in phase 4."
+  },
+  {
+   "n": 2,
+   "name": "Medium defects",
+   "goal": "Remove the clicks, lost notes, stuck bloom, lost edits and wrong send behaviour that remain."
+  },
+  {
+   "n": 3,
+   "name": "Corrections of the sound",
+   "goal": "Correct morph, bodies, atmosphere and Aether against the literature or a measurement, in signal order."
+  },
+  {
+   "n": 4,
+   "name": "Dead parameters and preset data",
+   "goal": "Make every parameter act over its range, then bring the factory presets to what their names promise and to equal loudness."
+  },
+  {
+   "n": 5,
+   "name": "Low findings",
+   "goal": "Close the low findings that no other task covers."
+  },
+  {
+   "n": 6,
+   "name": "Tests",
+   "goal": "Put the hidden macro direction test back to work."
+  }
+ ],
+ "tasks": [
+  {
+   "task_id": "T1.1",
+   "phase": 1,
+   "title": "The fundamental stays at the played pitch and every partial uses its own ratio",
+   "finding_ids": [
+    "SER-015",
+    "SER-024",
+    "SER-044"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "PRESET-IMPACT",
+    "LITERATURE",
+    "MACOS"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "before",
+   "ruling_question": "Inharmonicity now raises the fundamental (the default patch is 25.6 cents sharp), as the Phase 2 spec states the piano law. May the stretch be normalised so that partial 1 always plays the written note? The intervals between the partials stay the same; all presets with Inharmonicity above 0 drop to pitch.",
+   "ruling_default": "Normalise the stretch to partial 1.",
+   "estimate_min": 70,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/systems/harmonic_cloud.h",
+     "symbols": [
+      "HarmonicCloud::recalculateFrequencies",
+      "HarmonicCloud::recalculateAmplitudes",
+      "HarmonicCloud::tiltGain"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/harmonic_cloud_test.cpp",
+     "symbols": [
+      "HarmonicCloud_InharmonicityFollowsPianoLaw",
+      "HarmonicCloud_GravityMapsMonotonically",
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/seraphis_engine_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "All three are one formula in recalculateFrequencies: take r = the target ratio where it differs from n, use it for stretch, gravity and tilt, and divide the stretch by its value at the fundamental. Keep the exact branches for zero inharmonicity, zero gravity and ratio == n, so the identity render and the harmonic spectra do not move apart from the common factor. Write the played-note pitch test at the engine defaults first. Vorago runs the same cloud: compare its reference sound and report any change."
+  },
+  {
+   "task_id": "T1.2",
+   "phase": 1,
+   "title": "The Bell spectrum starts at ratio 1",
+   "finding_ids": [
+    "SER-034"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "PRESET-IMPACT",
+    "LITERATURE"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 30,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/processors/spectral_state.cpp",
+     "symbols": [
+      "makeFactoryState"
+     ]
+    },
+    {
+     "file": "dsp/include/krate/dsp/processors/spectral_state.h",
+     "symbols": [
+      "factory-state-table"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/processors/spectral_state_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Divide the Bell ratios by the stretch of partial 1; no interval inside the bell changes. Update the law in the header table and the pinned distances in the test. Saved projects and the shipped presets store the spectrum as a payload: do not regenerate presets here, phase 4 does it once for all tasks."
+  },
+  {
+   "task_id": "T1.3",
+   "phase": 1,
+   "title": "A seed change does not redraw the phases of sounding partials",
+   "finding_ids": [
+    "SER-F201"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 35,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/systems/harmonic_cloud.h",
+     "symbols": [
+      "HarmonicCloud::setSeed",
+      "HarmonicCloud::reseed"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/harmonic_cloud_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/seraphis/tests/integration/preset_load_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Give reseed() a redraw argument and pass isQuiescent() from setSeed(). reset() and prepare() keep the redraw and must stay bit-identical, and setSeed() must go on clearing the pan overrides because the processor restores them right after it."
+  },
+  {
+   "task_id": "T1.4",
+   "phase": 1,
+   "title": "The body excitation estimate starts anew whenever its engine starts anew",
+   "finding_ids": [
+    "SER-011",
+    "SER-013",
+    "SER-014",
+    "SER-058"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "PRESET-IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 110,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/systems/continuous_body.h",
+     "symbols": [
+      "ContinuousBody::updateExcitationComp",
+      "ContinuousBody::clearExcitationComp",
+      "ContinuousBody::reseedExcitationCompFor",
+      "ContinuousBody::startFadeTo",
+      "ContinuousBody::retargetIncomingSlot",
+      "ContinuousBody::setInputAgcEnabled",
+      "ContinuousBody::seedLog2For",
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/continuous_body_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "One estimator, four ways into a wrong state. First the charging latch in updateExcitationComp (held note), then the fresh start in startFadeTo and retargetIncomingSlot (material change), then the hold during bypass, last the fixed material seed for AGC off. The latch must really latch, otherwise a sweep into Strings peaks. Vorago uses the same class: compare its reference sound. One preset uses AGC off with Drive 2.5; its level is set again in the loudness task of phase 4."
+  },
+  {
+   "task_id": "T1.5",
+   "phase": 1,
+   "title": "The level of a note does not depend on the note the voice played before",
+   "finding_ids": [
+    "SER-012"
+   ],
+   "prerequisites": [
+    "T1.4"
+   ],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "PRESET-IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 40,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/systems/continuous_body.h",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/include/krate/dsp/systems/seraphis_voice.h",
+     "symbols": [
+      "SeraphisVoice::noteOn"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/seraphis_engine_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Add ContinuousBody::restartExcitationEstimate() and call it in SeraphisVoice::noteOn only when the voice is not sounding, read before the gate. A live retrigger keeps its estimate and a ringing tail is not touched. An idle slot and a stolen slot must then give the same level."
+  },
+  {
+   "task_id": "T1.6",
+   "phase": 1,
+   "title": "Velocity reaches the sound of the body, without a step",
+   "finding_ids": [
+    "SER-023",
+    "SER-090"
+   ],
+   "prerequisites": [
+    "T1.4",
+    "T1.5"
+   ],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "PRESET-IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "before",
+   "ruling_question": "The input gain control removes velocity and also the sustain level of the amplitude envelope from the body sound. Should only velocity be restored, or velocity and sustain level? Both make existing presets quieter where they are below full.",
+   "ruling_default": "Restore velocity only; the sustain level stays levelled out as today.",
+   "estimate_min": 75,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/systems/continuous_body.h",
+     "symbols": [
+      "ContinuousBody::controlStep",
+      "ContinuousBody::recoverControlState",
+      "ContinuousBody::prepare",
+      "ContinuousBody::reset",
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/include/krate/dsp/systems/seraphis_voice.h",
+     "symbols": [
+      "SeraphisVoice::noteOn",
+      "SeraphisVoice::renderOneChunk",
+      "SeraphisVoice::resetRunState",
+      "SeraphisVoice::prepare"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/seraphis_voice_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/continuous_body_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Add ContinuousBody::setExcitationLevel (default 1, so Vorago does not change) and let the input gain control aim at the target times that level. Smooth velocity_ in the voice over 10 to 20 ms and give the body the same smoothed value, so that gain control and input agree during a repeat. Snap both when a silent voice starts."
+  },
+  {
+   "task_id": "T1.7",
+   "phase": 1,
+   "title": "Envelopes start from the right place on every note",
+   "finding_ids": [
+    "SER-019",
+    "SER-020",
+    "SER-042",
+    "SER-043",
+    "SER-070"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "PRESET-IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 80,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/systems/seraphis_voice.h",
+     "symbols": [
+      "SeraphisVoice::noteOn",
+      "SeraphisVoice::renderOneChunk"
+     ]
+    },
+    {
+     "file": "dsp/include/krate/dsp/processors/growth_envelope.h",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/seraphis_voice_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/seraphis_engine_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Write the second-note and the upper-bound retrigger tests first; both are red. Then reset the idle growth envelope in noteOn, hold the growth factor while the voice releases, and choose the hard retrigger from the current level for a releasing voice only. A held note that is played again stays legato. Do not change GrowthEnvelope::trigger(): Vorago uses the class, so continueFrom() is an addition."
+  },
+  {
+   "task_id": "T1.8",
+   "phase": 1,
+   "title": "The cloud does not end before the voice release",
+   "finding_ids": [
+    "SER-026"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "PRESET-IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 30,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/systems/seraphis_voice.h",
+     "symbols": [
+      "SeraphisVoice::setDecayTimeSec",
+      "SeraphisVoice::setEnvelopeReleaseMs",
+      "SeraphisVoice::prepare"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/seraphis_voice_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Keep both values in the voice and forward the longer one to the cloud from both setters. Cloud Decay keeps its meaning above Env Release. Check the voice retirement tests and the tail length."
+  },
+  {
+   "task_id": "T1.9",
+   "phase": 1,
+   "title": "Every new note starts its morph at the same place",
+   "finding_ids": [
+    "SER-032"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "PRESET-IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 40,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/systems/spectral_morph_engine.h",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/include/krate/dsp/systems/seraphis_voice.h",
+     "symbols": [
+      "SeraphisVoice::noteOn",
+      "SeraphisVoice::resetRunState",
+      "SeraphisVoice::renderOneChunk"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/seraphis_engine_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Add SpectralMorphEngine::snapToTarget() (External mode only) and take it once in the first chunk after a silent, recycled or stolen start. A live retrigger must stay continuous and Spline mode must not change."
+  },
+  {
+   "task_id": "T1.10",
+   "phase": 1,
+   "title": "Mask and pan edits survive a voice steal",
+   "finding_ids": [
+    "SER-017"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 45,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/systems/seraphis_engine.h",
+     "symbols": [
+      "SeraphisEngine::setPartialPositionAllVoices",
+      "SeraphisEngine::clearPartialPositionAllVoices",
+      "SeraphisEngine::setPartialMaskAllVoices",
+      "SeraphisEngine::clearPartialMaskAllVoices",
+      "SeraphisEngine::teardownAndStart",
+      "SeraphisEngine::runPreRenderControlStep",
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/seraphis_engine_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Keep the overrides in a fixed-size table of the engine and write them again in teardownAndStart() and on the recovery path, beside the bypass flag. All kMaxVoices keep getting the edits; nothing allocates. Seed changes also clear pans, so the order against setSeed must stay as it is."
+  },
+  {
+   "task_id": "T1.11",
+   "phase": 1,
+   "title": "Size Breath breathes without moving the pitch of the tail",
+   "finding_ids": [
+    "SER-001",
+    "SER-F203",
+    "SER-103",
+    "SER-005"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "PRESET-IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "before",
+   "ruling_question": "Size Breath now bends the reverb tail by 2 to 7 semitones at the default. Should it become a movement of decay time and density with at most 10 cents of pitch, or keep a real change of room size by crossfading between two read positions (more CPU, audible as slow smearing)?",
+   "ruling_default": "Decay and density movement with at most 10 cents of pitch.",
+   "estimate_min": 90,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/effects/aether_reverb.h",
+     "symbols": [
+      "AetherReverb::updateGeometry",
+      "AetherReverb::updateDecayAndDamping",
+      "AetherReverb::prepare",
+      "AetherReverb::reset"
+     ]
+    },
+    {
+     "file": "plugins/seraphis/src/engine/seraphis_engine_config.h",
+     "symbols": [
+      "makeSeraphisReverbConfig"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/effects/aether_reverb_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/seraphis/tests/integration/preset_load_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/seraphis/tests/CMakeLists.txt",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [
+    "plugins/seraphis/tests/unit/reverb_config_test.cpp"
+   ],
+   "fix_notes": "All four are the breath value or the delay length it moves. Take the breath out of the common size scale, subtract its mean, slew its offset over about 1 s, apply it as a small bounded excursion of the lines and as a movement of the decay time, and turn on glideGeometryPerSample as Vorago already does. Include the excursion in the line sizing. With breath depth 0 the only change is the smooth length glide."
+  },
+  {
+   "task_id": "T1.12",
+   "phase": 1,
+   "title": "Every voice gets its share of bloom resonators",
+   "finding_ids": [
+    "SER-002"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "PRESET-IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 70,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/effects/aether_reverb.h",
+     "symbols": [
+      "AetherReverb::bloomNoteOn",
+      "AetherReverb::acquireBloomSlot",
+      "AetherReverb::updateBloom",
+      "AetherReverb::renderSlice"
+     ]
+    },
+    {
+     "file": "dsp/include/krate/dsp/systems/seraphis_engine.h",
+     "symbols": [
+      "SeraphisEngine::kBloomPartialCap"
+     ]
+    },
+    {
+     "file": "plugins/seraphis/src/processor/processor.h",
+     "symbols": [
+      "bloomPartials_"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/effects/aether_reverb_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/seraphis_engine_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Fixed share of 8 resonators for each of 16 voices, taken from the 8 loudest partials. Every array sized by the pool grows with it; the SIMD bank must run only to the highest slot in use. Measure the CPU cost with run-cpu-tests and keep the loop stability ceiling."
+  },
+  {
+   "task_id": "T1.13",
+   "phase": 1,
+   "title": "Bloom gain changes are ramped",
+   "finding_ids": [
+    "SER-003"
+   ],
+   "prerequisites": [
+    "T1.12"
+   ],
+   "flags": [
+    "CROSS-PLUGIN IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 40,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/effects/aether_reverb.h",
+     "symbols": [
+      "AetherReverb::renderSlice"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/effects/aether_reverb_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Two smoothed members, one for the loop return and one for the emphasis, move towards the chunk targets with 50 ms. When the target falls and the ceiling would be exceeded, follow at once: the stability guard has priority. Start at the target when the bank was not live."
+  },
+  {
+   "task_id": "T1.14",
+   "phase": 1,
+   "title": "Leaving Freeze crossfades the signal, not the delay length",
+   "finding_ids": [
+    "SER-006"
+   ],
+   "prerequisites": [
+    "T1.11"
+   ],
+   "flags": [
+    "CROSS-PLUGIN IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 45,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/effects/aether_reverb.h",
+     "symbols": [
+      "AetherReverb::renderSlice"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/effects/aether_reverb_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "During the ramp read both heads, the latched integer length and the moving length, and fade between them. On the first thawed chunk the start length must equal the end length, so the per-sample glide does not sweep either. Full freeze must stay lossless."
+  },
+  {
+   "task_id": "T1.15",
+   "phase": 1,
+   "title": "Atmosphere Freeze loops without a seam and fades with its capture",
+   "finding_ids": [
+    "SER-008",
+    "SER-010",
+    "SER-051",
+    "SER-076",
+    "SER-107"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "PRESET-IMPACT",
+    "LITERATURE"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 100,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/systems/atmosphere_engine.h",
+     "symbols": [
+      "AtmosphereEngine::captureFreeze",
+      "AtmosphereEngine::releaseFreeze",
+      "AtmosphereEngine::isFreezeCaptured",
+      "AtmosphereEngine::setFreezeMix",
+      "AtmosphereEngine::prepare",
+      "AtmosphereEngine::reset",
+      "AtmosphereEngine::finishChunk",
+      "AtmosphereEngine::renderFreezeChunk"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/atmosphere_engine_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/atmosphere_engine_spectral_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Order: seamless block in captureFreeze(), the releasing flag, then one ramp target = freeze mix only while captured and not releasing. That target removes the hard start and the muting of the grains while Freeze is off. Keep the oscillator frozen until the ramp has reached 0. Scale the drone by 0.45 last; the level of Ghost Choir is set in the loudness task of phase 4. Leave SpectralFreezeOscillator alone, other plugins use it, and check the Vorago ghosts."
+  },
+  {
+   "task_id": "T1.16",
+   "phase": 1,
+   "title": "The Atmos Freeze button is audible at the default settings",
+   "finding_ids": [
+    "SER-027"
+   ],
+   "prerequisites": [
+    "T1.15"
+   ],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "PRESET-IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "before",
+   "ruling_question": "Atmos Freeze does nothing because Freeze Mix is 0 by default. Should the default of Freeze Mix become 100 % (old projects with a stored 0 stay silent until the knob is moved), or should a mix of 0 count as 100 % while Freeze is on (also repairs old projects, but the knob then shows a wrong value)?",
+   "ruling_default": "Default of Freeze Mix becomes 100 %.",
+   "estimate_min": 30,
+   "touches": [
+    {
+     "file": "plugins/seraphis/src/parameters/atmosphere_params.h",
+     "symbols": [
+      "kAtmosFreezeMixDefault"
+     ]
+    },
+    {
+     "file": "dsp/include/krate/dsp/systems/seraphis_engine.h",
+     "symbols": [
+      "SeraphisVoiceParams"
+     ]
+    },
+    {
+     "file": "plugins/seraphis/src/processor/processor.cpp",
+     "symbols": [
+      "Processor::buildVoiceParams",
+      "Processor::pushGlobalParams"
+     ]
+    },
+    {
+     "file": "plugins/seraphis/tests/integration/param_reach_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/seraphis/tests/unit/param_denorm_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Once the engine gates the mix on the capture, the mix can rest at 100 % without muting the grains. Change the registered default and the equal default in SeraphisVoiceParams together. Stored projects and presets keep their stored mix."
+  },
+  {
+   "task_id": "T1.17",
+   "phase": 1,
+   "title": "A stored Freeze waits until there is sound to freeze",
+   "finding_ids": [
+    "SER-028",
+    "SER-037",
+    "SER-096"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "PRESET-IMPACT",
+    "THREADING"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 100,
+   "touches": [
+    {
+     "file": "plugins/seraphis/src/processor/processor.cpp",
+     "symbols": [
+      "Processor::pushAetherParamsIfDirty",
+      "Processor::pushEffectsParams"
+     ]
+    },
+    {
+     "file": "plugins/seraphis/src/processor/processor.h",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/seraphis/src/engine/seraphis_engine_config.h",
+     "symbols": [
+      "applyAetherParams"
+     ]
+    },
+    {
+     "file": "plugins/seraphis/tests/integration/effects_chain_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Both freezes are pushed before the first note. Move the reverb freeze out of applyAetherParams() into the processor, and gate both on the level of their own input, measured per 64-sample cell on the absolute grid so that the block size has no effect. A freeze pressed while sound is present acts at once as today. Push the reverb flag again after its non-finite recovery. The presets keep Freeze on."
+  },
+  {
+   "task_id": "T1.18",
+   "phase": 1,
+   "title": "A preset with Freeze on does not freeze the sound of the preset before it",
+   "finding_ids": [
+    "SER-F202"
+   ],
+   "prerequisites": [
+    "T1.17"
+   ],
+   "flags": [
+    "PRESET-IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 70,
+   "touches": [
+    {
+     "file": "plugins/seraphis/src/processor/processor.cpp",
+     "symbols": [
+      "Processor::pushAllSurfaces",
+      "Processor::pushGlobalParams",
+      "Processor::pushEffectsParams"
+     ]
+    },
+    {
+     "file": "plugins/seraphis/src/processor/processor.h",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/seraphis/tests/integration/preset_load_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Extend the gate of the freeze-wait task: a preset load with any freeze on holds all three freezes, clears the reverb without a click, and counts fed time only from the first note after the load. A Freeze change by the user or host ends the hold. A project load by the host keeps its present path."
+  },
+  {
+   "task_id": "T1.19",
+   "phase": 1,
+   "title": "Spectral Freeze keeps the pitch",
+   "finding_ids": [
+    "SER-035"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "PRESET-IMPACT",
+    "LITERATURE",
+    "MACOS"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "before",
+   "ruling_question": "The spectral delay is shared: its freeze detunes the sound in Iterum and Ruinae as well. Should the corrected freeze apply to all three plugins, or only to Seraphis through a switch?",
+   "ruling_default": "Correct it for all three plugins.",
+   "estimate_min": 110,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/effects/spectral_delay.h",
+     "symbols": [
+      "SpectralDelay::beginSpectralFrame",
+      "SpectralDelay::finishSpectralFrame",
+      "SpectralDelay::readDelayedSpectrum",
+      "SpectralDelay::prepare",
+      "SpectralDelay::startIncrementalReset",
+      "SpectralDelay::applyFFTSize"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/effects/spectral_delay_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Measure the phase advance per hop from the last two analysis frames, lock each region to its peak, and advance the frozen phases by it on every hop. Use the peak search that readDelayedSpectrum() already has and allocate in prepare() only. Renders without freeze must stay bit-identical. Run the Iterum approval tests and the Ruinae suite."
+  },
+  {
+   "task_id": "T1.20",
+   "phase": 1,
+   "title": "Switching Delay Sync off returns to the free delay time",
+   "finding_ids": [
+    "SER-036"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT"
+   ],
+   "model": "sonnet",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 20,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/effects/spectral_delay.h",
+     "symbols": [
+      "SpectralDelay::setTimeMode"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/effects/spectral_delay_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/seraphis/tests/integration/effects_chain_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "When the mode becomes Free, set the target of the delay smoother to the stored base time. Iterum and Ruinae get back the value they set themselves."
+  },
+  {
+   "task_id": "T1.21",
+   "phase": 1,
+   "title": "Edited spectra survive a second setupProcessing",
+   "finding_ids": [
+    "SER-038",
+    "SER-048"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "THREADING"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 30,
+   "touches": [
+    {
+     "file": "plugins/seraphis/src/processor/processor.cpp",
+     "symbols": [
+      "Processor::setupProcessing"
+     ]
+    },
+    {
+     "file": "plugins/seraphis/tests/integration/partial_edit_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Add the missing test first. Then take the four live slots from the authoring mirror instead of the factory table, after syncing the mirror with the dropdowns. setState before the first setupProcessing must still give the loaded payloads."
+  },
+  {
+   "task_id": "T1.22",
+   "phase": 1,
+   "title": "Edit mode shows and edits the selected slot in silence",
+   "finding_ids": [
+    "SER-018",
+    "SER-065"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "UI"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 50,
+   "touches": [
+    {
+     "file": "plugins/seraphis/src/ui/cloud_view.cpp",
+     "symbols": [
+      "CloudView::buildPoints",
+      "CloudView::selectedSlotContributes",
+      "CloudView::yFromHz",
+      "CloudView::hzFromY"
+     ]
+    },
+    {
+     "file": "plugins/seraphis/tests/unit/controller/custom_view_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "One condition for both: Edit mode, no active voices and no partial above a small threshold means draw the authored slot against the fixed reference pitch, and drag against the same reference. Masked partials stay as hollow rings, pan edits keep their position, and live frames are drawn while a voice sounds."
+  },
+  {
+   "task_id": "T2.1",
+   "phase": 2,
+   "title": "Cloud control changes reach the output without steps",
+   "finding_ids": [
+    "SER-062",
+    "SER-063",
+    "SER-064"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 60,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/systems/harmonic_cloud.h",
+     "symbols": [
+      "HarmonicCloud::updateControl",
+      "HarmonicCloud::updatePanGains",
+      "HarmonicCloud::noteOn",
+      "HarmonicCloud::reset",
+      "HarmonicCloud::getPartialPanLeft",
+      "HarmonicCloud::getPartialPanRight"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/harmonic_cloud_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "All three are in updateControl: advance the envelopes of the inactive partials too, snap the normalizer together with the amplitudes, and move the pan gains towards targets over 20 ms. In the quiescent branch of noteOn clear the envelope values and copy the pan targets. The pan getters return the targets. Vorago shares the cloud."
+  },
+  {
+   "task_id": "T2.2",
+   "phase": 2,
+   "title": "The level normalizer counts only partials that can sound",
+   "finding_ids": [
+    "SER-016",
+    "SER-045",
+    "SER-114"
+   ],
+   "prerequisites": [
+    "T1.1"
+   ],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "PRESET-IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 40,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/systems/harmonic_cloud.h",
+     "symbols": [
+      "HarmonicCloud::currentNormGainTarget"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/harmonic_cloud_spectral_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/harmonic_cloud_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Weight each amplitude with its anti-alias gain at the undrifted frequency. The ceiling kMaxNormGain stays and bounds the boost for Shimmer. Add the level-across-the-keyboard test; the presets with bright spectra get louder on high notes."
+  },
+  {
+   "task_id": "T2.3",
+   "phase": 2,
+   "title": "Body drive, bypass and cloud mix gains are interpolated inside the chunk",
+   "finding_ids": [
+    "SER-059",
+    "SER-100"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 45,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/systems/continuous_body.h",
+     "symbols": [
+      "ContinuousBody::updateDrive",
+      "ContinuousBody::snapDrive",
+      "ContinuousBody::renderSub",
+      "ContinuousBody::cloudDriveGain",
+      "ContinuousBody::configureSmoothers"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/continuous_body_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "The direct path gets its own drive smoother, and renderSub interpolates its gains linearly from the last chunk to this one. Renders with constant controls must stay bit-identical."
+  },
+  {
+   "task_id": "T2.4",
+   "phase": 2,
+   "title": "Each body slot keeps the pitch of its own material",
+   "finding_ids": [
+    "SER-060"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 50,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/systems/continuous_body.h",
+     "symbols": [
+      "ContinuousBody::updateBodyPitch",
+      "ContinuousBody::applyEngineRetune",
+      "ContinuousBody::applyNonModalRetune",
+      "ContinuousBody::configureModalSlot",
+      "ContinuousBody::configureNonModalSlot",
+      "ContinuousBody::combFundamentalHz"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/continuous_body_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Store the body pitch per slot with the formula of updateBodyPitch() for the material of that slot. At 100 % key tracking nothing may change. The Chamber tuning of phase 3 builds on this."
+  },
+  {
+   "task_id": "T2.5",
+   "phase": 2,
+   "title": "Grain birth: level, lifetime and envelope belong to the grain",
+   "finding_ids": [
+    "SER-053",
+    "SER-054",
+    "SER-057",
+    "SER-073"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "PRESET-IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 90,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/systems/atmosphere_engine.h",
+     "symbols": [
+      "AtmosphereEngine::tryBirthGrain",
+      "AtmosphereEngine::renderGrainSpan",
+      "AtmosphereEngine::runControlStep",
+      "AtmosphereEngine::regenerateEnvelopeBank",
+      "AtmosphereEngine::setGrainEnvelope"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/atmosphere_engine_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Order: envelope type per grain, shorter lifetime while the ring fills, a small spread of the birth age that no control removes, then the gain from the envelopes that really sound. Use the existing random draws, so no stream moves. Nothing changes for a full ring apart from the spread and the gain. Vorago uses the engine for its ghosts: compare its reference sound and put the age spread behind a switch if it changes."
+  },
+  {
+   "task_id": "T2.6",
+   "phase": 2,
+   "title": "A latched Atmosphere Freeze captures the right note at the right time",
+   "finding_ids": [
+    "SER-009",
+    "SER-052"
+   ],
+   "prerequisites": [
+    "T1.15",
+    "T1.7"
+   ],
+   "flags": [
+    "CROSS-PLUGIN IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 50,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/systems/seraphis_engine.h",
+     "symbols": [
+      "SeraphisEngine::runPreRenderControlStep",
+      "SeraphisEngine::dispatch"
+     ]
+    },
+    {
+     "file": "dsp/include/krate/dsp/systems/seraphis_voice.h",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/include/krate/dsp/systems/atmosphere_engine.h",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/seraphis_engine_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Add isPastOnset() and discardFreeze() to the voice and discardFreeze() to the atmosphere. dispatch() drops the old capture of a finished slot and marks it pending; the control step captures only after the onset. Until then the ramp of the phase 1 freeze task keeps the grains audible."
+  },
+  {
+   "task_id": "T2.7",
+   "phase": 2,
+   "title": "Envelope Mode takes effect at the next note",
+   "finding_ids": [
+    "SER-069"
+   ],
+   "prerequisites": [
+    "T1.7"
+   ],
+   "flags": [
+    "CROSS-PLUGIN IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 40,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/systems/seraphis_voice.h",
+     "symbols": [
+      "SeraphisVoice::setEnvelopeMode",
+      "SeraphisVoice::noteOn",
+      "SeraphisVoice::resetRunState",
+      "SeraphisVoice::renderOneChunk",
+      "SeraphisVoice::applyStage"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/seraphis_voice_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Keep the requested and the active mode apart; noteOn copies the request and pushes its stage times before the gate. An idle voice switches at once."
+  },
+  {
+   "task_id": "T2.8",
+   "phase": 2,
+   "title": "A chord over a full pool does not steal its own notes",
+   "finding_ids": [
+    "SER-040",
+    "SER-047"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 45,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/systems/seraphis_engine.h",
+     "symbols": [
+      "SeraphisEngine::freeChosenVictimSlot"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/seraphis_engine_test.cpp",
+     "symbols": [
+      "SeraphisEngine_QuietestStealWithAmnesty",
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Add the chord case first. Among held voices take the oldest by serial number; releasing voices are still chosen by level before any held one. Adapt the clauses of the quietest-steal test that pin the old rule for held voices."
+  },
+  {
+   "task_id": "T2.9",
+   "phase": 2,
+   "title": "Resetting the capture ring costs the same at any length",
+   "finding_ids": [
+    "SER-041"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 45,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/primitives/rolling_capture_buffer.h",
+     "symbols": [
+      "RollingCaptureBuffer::reset",
+      "RollingCaptureBuffer::makeLinearReader",
+      "RollingCaptureBuffer::indexAt"
+     ]
+    },
+    {
+     "file": "dsp/include/krate/dsp/systems/atmosphere_engine.h",
+     "symbols": [
+      "AtmosphereEngine::reset",
+      "AtmosphereEngine::silence"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/seraphis_engine_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/atmosphere_engine_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Reset only the index and the count of written samples. Prove first that no reader can pass the written range, and clamp where one can, including after a wrap. A stolen voice must render the same samples as today."
+  },
+  {
+   "task_id": "T2.10",
+   "phase": 2,
+   "title": "A stolen voice fades out its real signal",
+   "finding_ids": [
+    "SER-091"
+   ],
+   "prerequisites": [
+    "T2.9",
+    "T1.10"
+   ],
+   "flags": [
+    "CROSS-PLUGIN IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 70,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/systems/seraphis_engine.h",
+     "symbols": [
+      "SeraphisEngine::teardownAndStart",
+      "SeraphisEngine::processStereoBlock",
+      "SeraphisEngine::prepare"
+     ]
+    },
+    {
+     "file": "dsp/include/krate/dsp/systems/seraphis_voice.h",
+     "symbols": [
+      "SeraphisVoice::silence",
+      "SeraphisVoice::resetForSteal"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/seraphis_engine_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Render the victim for a few more control chunks with a raised-cosine fade into a fixed buffer of the engine before the teardown, and add it to the bus. Bound the cost when a whole chord steals. No allocation outside prepare(), and the result must not depend on the block size."
+  },
+  {
+   "task_id": "T2.11",
+   "phase": 2,
+   "title": "Lowering Polyphony and zero-length notes end cleanly",
+   "finding_ids": [
+    "SER-F101",
+    "SER-F102",
+    "SER-093",
+    "SER-F204"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "before",
+   "ruling_question": "Lowering Polyphony releases every held note in a slot above the limit, even if lower slots are free. Should held notes be kept, releasing the oldest only when more notes are held than allowed, or should the slot rule stay?",
+   "ruling_default": "Keep held notes and release the oldest only above the limit.",
+   "estimate_min": 80,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/systems/seraphis_engine.h",
+     "symbols": [
+      "SeraphisEngine::setPolyphony",
+      "SeraphisEngine::runPostRenderControlStep",
+      "SeraphisEngine::sumGainForPolyphony",
+      "SeraphisEngine::dispatch",
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/seraphis_engine_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/seraphis/tests/integration/bloom_wander_grid_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "One helper, endBloomNote(), clears the waiting note-on bits and raises the note-off; call it for orphans, for finished excess slots and when a slot retires. Then the rule for held notes above the limit, and a sum gain that follows the voices that still sound. The processor delivers note-offs before note-ons, which is why both bits must go."
+  },
+  {
+   "task_id": "T2.12",
+   "phase": 2,
+   "title": "Partials fade back when Entropy goes to 0",
+   "finding_ids": [
+    "SER-083"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 30,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/processors/entropy_processor.h",
+     "symbols": [
+      "EntropyProcessor::processChunk",
+      "EntropyProcessor::advanceLifecycles",
+      "EntropyProcessor::clearDynamicState"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/processors/entropy_processor_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Take the fast path only when no lifecycle is in flight. With Entropy at 0 from the start the output must stay bit-identical to the input."
+  },
+  {
+   "task_id": "T2.13",
+   "phase": 2,
+   "title": "An unchanged slot dropdown value after a load does not erase the edit",
+   "finding_ids": [
+    "SER-031"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "THREADING"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 25,
+   "touches": [
+    {
+     "file": "plugins/seraphis/src/processor/processor.cpp",
+     "symbols": [
+      "Processor::pushAllSurfaces"
+     ]
+    },
+    {
+     "file": "plugins/seraphis/tests/unit/state_v2_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Store the loaded dropdown ids as the last pushed ones instead of invalidating them. A value that really differs must still refresh its slot, and the state count stays invalidated."
+  },
+  {
+   "task_id": "T2.14",
+   "phase": 2,
+   "title": "One owner for the spectral slot data between editor, state and sound",
+   "finding_ids": [
+    "SER-039",
+    "SER-116",
+    "SER-115"
+   ],
+   "prerequisites": [
+    "T1.21",
+    "T2.13"
+   ],
+   "flags": [
+    "THREADING"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 100,
+   "touches": [
+    {
+     "file": "plugins/seraphis/src/processor/processor.cpp",
+     "symbols": [
+      "Processor::refreshSpectralSlotFromFactory",
+      "Processor::syncAuthoringMirrorFromDropdowns",
+      "Processor::consumeSpectralSlotHandoff",
+      "Processor::stageSlotEdit",
+      "Processor::applyEditMessage",
+      "Processor::pickStagingBuffer",
+      "Processor::setState"
+     ]
+    },
+    {
+     "file": "plugins/seraphis/src/processor/processor.h",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/seraphis/src/ui/edit_message.h",
+     "symbols": [
+      "EditMessage"
+     ]
+    },
+    {
+     "file": "plugins/seraphis/src/controller/controller.cpp",
+     "symbols": [
+      "Controller::queueOpened",
+      "Controller::applyEditToMirror"
+     ]
+    },
+    {
+     "file": "plugins/seraphis/tests/unit/state_v3_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/seraphis/tests/integration/partial_edit_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Three orderings of the same handoff. Count factory reloads on the audio thread so the mirror sees a dropdown that came back to its old value; carry the dropdown index in the edit message so an edit knows what it was made on; clear the handoff with compare-exchange so a newer buffer is not lost. Write each test as a fixed interleaving. No lock and no free on the audio thread; the state bytes keep their layout."
+  },
+  {
+   "task_id": "T2.15",
+   "phase": 2,
+   "title": "The delay send drains its whole delay line",
+   "finding_ids": [
+    "SER-086",
+    "SER-087"
+   ],
+   "prerequisites": [],
+   "flags": [],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 50,
+   "touches": [
+    {
+     "file": "plugins/seraphis/src/processor/processor.cpp",
+     "symbols": [
+      "Processor::updateEffectsBypassState",
+      "Processor::setupProcessing"
+     ]
+    },
+    {
+     "file": "plugins/seraphis/src/processor/processor.h",
+     "symbols": [
+      "kFxSendDrainMs",
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/seraphis/tests/integration/effects_chain_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Prepare the delay for the longest time plus the longest spread and use the same sum for the drain limit. The energy exit then needs silence for the longest delay in force, and a drain that ended with sound left clears the line at the next engage, also for a freeze. Check the memory and the reported tail length."
+  },
+  {
+   "task_id": "T2.16",
+   "phase": 2,
+   "title": "Master Gain also turns down the delay send",
+   "finding_ids": [
+    "SER-088"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "PRESET-IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "before",
+   "ruling_question": "Master Gain sits before the delay send, so a frozen or ringing echo does not follow the fader. May the gain move behind the send? At settings other than 100 % the feedback limiter of the delay then works at a different level.",
+   "ruling_default": "Move Master Gain behind the send.",
+   "estimate_min": 30,
+   "touches": [
+    {
+     "file": "plugins/seraphis/src/processor/processor.cpp",
+     "symbols": [
+      "Processor::renderSlice"
+     ]
+    },
+    {
+     "file": "plugins/seraphis/tests/integration/effects_chain_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Run the send before the gain loop; wander and the output stage stay after it, and the limiter stays last. At 100 % the output must be bit-identical. One section of the effects test pins the old order."
+  },
+  {
+   "task_id": "T2.17",
+   "phase": 2,
+   "title": "Pre-Delay changes without crackle",
+   "finding_ids": [
+    "SER-049"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 40,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/effects/aether_reverb.h",
+     "symbols": [
+      "AetherReverb::renderSlice"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/effects/aether_reverb_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Two read heads at fixed lengths and a 30 ms crossfade of the signals; the next fade starts only when the last one has ended, and takes the newest target. At a constant pre-delay the output stays bit-identical. Start the fades on the control grid so that the block size has no effect."
+  },
+  {
+   "task_id": "T2.18",
+   "phase": 2,
+   "title": "Sustain pedal, pitch bend and All Notes Off",
+   "finding_ids": [
+    "SER-094"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "THREADING"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "before",
+   "ruling_question": "Seraphis ignores the sustain pedal, pitch bend and All Notes Off. Should all three be added now, with new hidden parameter ids, and with which bend range?",
+   "ruling_default": "Add all three with a fixed bend range of 2 semitones.",
+   "estimate_min": 150,
+   "touches": [
+    {
+     "file": "plugins/seraphis/src/plugin_ids.h",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/seraphis/src/controller/controller.h",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/seraphis/src/controller/controller.cpp",
+     "symbols": [
+      "Controller::initialize",
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/seraphis/src/processor/processor.cpp",
+     "symbols": [
+      "Processor::dispatchEvent",
+      "Processor::onParam",
+      "Processor::routeParam"
+     ]
+    },
+    {
+     "file": "dsp/include/krate/dsp/systems/seraphis_engine.h",
+     "symbols": [
+      "SeraphisEngine::noteOn",
+      "SeraphisEngine::noteOff",
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/include/krate/dsp/systems/seraphis_voice.h",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/seraphis/tests/unit/midi_event_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/seraphis_engine_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "IMidiMapping in the controller with hidden parameters, as Disrumpo has it. The pedal defers note-offs in the engine, the bend retunes cloud and body of the active voices with a smoother, CC 123 releases every voice. Apply each at its sample position. The new parameters are not saved and must not change the released parameter ids."
+  },
+  {
+   "task_id": "T2.19",
+   "phase": 2,
+   "title": "Cloud view gestures: one axis per drag, removable pans, working mask toggle",
+   "finding_ids": [
+    "SER-066",
+    "SER-067",
+    "SER-117"
+   ],
+   "prerequisites": [
+    "T1.22",
+    "T2.14"
+   ],
+   "flags": [
+    "UI"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 70,
+   "touches": [
+    {
+     "file": "plugins/seraphis/src/ui/cloud_view.cpp",
+     "symbols": [
+      "CloudView::onMouseDown",
+      "CloudView::onMouseMoved",
+      "CloudView::onMouseUp",
+      "CloudView::setMode",
+      "CloudView::buildPoints"
+     ]
+    },
+    {
+     "file": "plugins/seraphis/src/ui/cloud_view.h",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/seraphis/src/ui/edit_message.h",
+     "symbols": [
+      "kind-2-PartialPan"
+     ]
+    },
+    {
+     "file": "plugins/seraphis/src/processor/processor.cpp",
+     "symbols": [
+      "Processor::applyEditMessage"
+     ]
+    },
+    {
+     "file": "plugins/seraphis/src/controller/controller.cpp",
+     "symbols": [
+      "Controller::applyEditToMirror"
+     ]
+    },
+    {
+     "file": "plugins/seraphis/tests/unit/controller/custom_view_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/seraphis/tests/integration/partial_edit_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Lock the axis at the first move beyond the click distance and pin only that coordinate. A double-click sends a clear-pan edit, which the processor turns into a dropped override bit. Update the cached mask of the controller when a mask edit is sent. Alt for amplitude, the single click on the mask and the last value at mouse-up stay."
+  },
+  {
+   "task_id": "T2.20",
+   "phase": 2,
+   "title": "Blend and Tilt show the selected slot",
+   "finding_ids": [
+    "SER-068"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "UI"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 40,
+   "touches": [
+    {
+     "file": "plugins/seraphis/src/controller/editor_views.h",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/seraphis/src/controller/controller.cpp",
+     "symbols": [
+      "Controller::showSlot",
+      "Controller::setComponentState"
+     ]
+    },
+    {
+     "file": "plugins/seraphis/resources/editor.uidesc",
+     "symbols": [
+      "blend-tilt-sliders"
+     ]
+    },
+    {
+     "file": "plugins/seraphis/tests/unit/controller/editor_lifecycle_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Hold both sliders in ViewSlots per window and set them in showSlot(), also after a state load. Tilt stays absolute; Blend returns to 0. No raw view pointer, and both windows follow."
+  },
+  {
+   "task_id": "T3.1",
+   "phase": 3,
+   "title": "Morphing pairs partials by pitch, and spectrum changes fade all partials",
+   "finding_ids": [
+    "SER-025",
+    "SER-082"
+   ],
+   "prerequisites": [
+    "T1.1",
+    "T1.9"
+   ],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "PRESET-IMPACT",
+    "LITERATURE"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "before",
+   "ruling_question": "When a sparse spectrum morphs with a dense one, the common layout has more columns than the sparse spectrum has partials. Should Richness count only the partials that sound, so that a sparse spectrum keeps its fullness, or all columns, so that it shows fewer partials at the same knob position?",
+   "ruling_default": "Richness counts only the partials that sound.",
+   "estimate_min": 130,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/systems/spectral_morph_engine.h",
+     "symbols": [
+      "SpectralMorphEngine::setState",
+      "SpectralMorphEngine::setStateCount",
+      "SpectralMorphEngine::loadSlot",
+      "SpectralMorphEngine::armStateFade",
+      "SpectralMorphEngine::interpolate",
+      "SpectralMorphEngine::applyAbsorption",
+      "SpectralMorphEngine::slotContributes",
+      "SpectralMorphEngine::reset",
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/spectral_morph_engine_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Both are about what a column means when two spectra differ. First keep the departing count alive until a state fade ends, then build one column layout for all active slots, in which a column is the same partial in every slot. armStateFade() must map the departing partials with the same matching. Two spectra with the same ratio table keep their layout and their sound bit for bit. Fixed-size work, no allocation."
+  },
+  {
+   "task_id": "T3.2",
+   "phase": 3,
+   "title": "Modal bodies let the spectrum through",
+   "finding_ids": [
+    "SER-022"
+   ],
+   "prerequisites": [
+    "T1.4",
+    "T1.6",
+    "T2.3"
+   ],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "PRESET-IMPACT",
+    "LITERATURE"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "before",
+   "ruling_question": "Glass, Metal Plate and Ice filter almost everything away but one partial at the default Body Mix. Should the modal bodies pass the full spectrum about 10 dB below the resonance (changes every preset with these materials), or should only the default Body Mix fall to about 0.5?",
+   "ruling_default": "Add the direct term about 10 dB below the resonance.",
+   "estimate_min": 70,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/systems/continuous_body.h",
+     "symbols": [
+      "ContinuousBody::renderSub",
+      "ContinuousBody::prepare",
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/include/krate/dsp/systems/seraphis_voice.h",
+     "symbols": [
+      "SeraphisVoice::prepare"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/seraphis_voice_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/continuous_body_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Add a broadband direct term for the modal engines behind a setter that only SeraphisVoice switches on, after the estimator has read the engine. Let Damping act on it through a low-pass. Vorago must stay bit-identical. Measure the partial levels for all ten spectra in Glass, Metal Plate and Ice before and after."
+  },
+  {
+   "task_id": "T3.3",
+   "phase": 3,
+   "title": "Chamber resonates at the played note",
+   "finding_ids": [
+    "SER-075",
+    "SER-099"
+   ],
+   "prerequisites": [
+    "T2.4"
+   ],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "PRESET-IMPACT",
+    "LITERATURE"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 60,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/systems/continuous_body.h",
+     "symbols": [
+      "ContinuousBody::configureNonModalSlot",
+      "ContinuousBody::applyNonModalRetune",
+      "ContinuousBody::combFundamentalHz",
+      "ContinuousBody::combTauSec"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/continuous_body_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Subtract the phase delay of the damping filter from each comb delay, keep the real loop time for the feedback solve, and fold notes above 500 Hz down by octaves so that the combs stay apart. Vorago uses the modal room materials, not this comb path; prove it with its reference sound."
+  },
+  {
+   "task_id": "T3.4",
+   "phase": 3,
+   "title": "Blur keeps the level of the atmosphere",
+   "finding_ids": [
+    "SER-055"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "PRESET-IMPACT",
+    "LITERATURE"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 25,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/systems/atmosphere_engine.h",
+     "symbols": [
+      "AtmosphereEngine::pumpBlur"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/atmosphere_engine_spectral_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Scale each frame by the closed-form loss of phase randomisation, exactly 1 at blur 0. The formula and its source go into the comment; the test compares with the unblurred level at four settings. Check the Vorago ghosts."
+  },
+  {
+   "task_id": "T3.5",
+   "phase": 3,
+   "title": "Transposed grains do not alias",
+   "finding_ids": [
+    "SER-074",
+    "SER-098"
+   ],
+   "prerequisites": [
+    "T2.5",
+    "T2.9"
+   ],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "PRESET-IMPACT",
+    "LITERATURE"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 130,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/systems/atmosphere_engine.h",
+     "symbols": [
+      "AtmosphereEngine::renderGrainChunk",
+      "AtmosphereEngine::tryBirthGrain",
+      "AtmosphereEngine::renderGrainSpan",
+      "AtmosphereEngine::prepare",
+      "AtmosphereEngine::reset",
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/include/krate/dsp/processors/grain_span_simd.cpp",
+     "symbols": [
+      "AccumulateGrainSpanSIMDImpl"
+     ]
+    },
+    {
+     "file": "dsp/include/krate/dsp/primitives/rolling_capture_buffer.h",
+     "symbols": [
+      "RollingCaptureBuffer::indexAt"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/atmosphere_engine_spectral_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Low-passed copies of the capture ring, chosen at birth from the highest ratio of the grain, remove the aliases; then judge the images of the linear read and use a four-point read only if the CPU budget allows it. Decimated copies keep the memory of 16 voices in bounds. Grains at or below the original pitch must not change except for the better read."
+  },
+  {
+   "task_id": "T3.6",
+   "phase": 3,
+   "title": "Reverb Density stays allpass between two stages",
+   "finding_ids": [
+    "SER-021"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "PRESET-IMPACT",
+    "LITERATURE"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 60,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/processors/diffusion_network.h",
+     "symbols": [
+      "DiffusionNetwork::processStatic",
+      "DiffusionNetwork::process",
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/include/krate/dsp/effects/aether_reverb.h",
+     "symbols": [
+      "AetherReverb::prepare"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/effects/aether_reverb_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "A partly enabled stage gets a shorter delay instead of a blend, behind a switch that only AetherReverb turns on, so Iterum and the body keep their sound. Static and per-sample path must agree. Moving Density must not click: check the glide of the delay."
+  },
+  {
+   "task_id": "T3.7",
+   "phase": 3,
+   "title": "Decay holds in every band",
+   "finding_ids": [
+    "SER-004",
+    "SER-046",
+    "SER-106"
+   ],
+   "prerequisites": [
+    "T1.11",
+    "T1.14"
+   ],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "PRESET-IMPACT",
+    "LITERATURE"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 100,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/effects/aether_reverb.h",
+     "symbols": [
+      "AetherReverb::dcBlock",
+      "AetherReverb::renderSlice"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/effects/aether_reverb_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/seraphis/tests/integration/preset_render_sweep_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Add the per-octave decay test first. Lower the DC blocker in the loop to about 2 Hz and move the protection against the grain rate to a highpass on the shimmer input. For the top octave at small sizes compensate the interpolation loss or use a longer interpolator. Measure the shimmer stability again at the longest decay, and check Vorago and its level."
+  },
+  {
+   "task_id": "T3.8",
+   "phase": 3,
+   "title": "Shimmer sends are audible over the whole range",
+   "finding_ids": [
+    "SER-007"
+   ],
+   "prerequisites": [
+    "T3.7"
+   ],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "PRESET-IMPACT",
+    "LITERATURE"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 60,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/effects/aether_reverb.h",
+     "symbols": [
+      "AetherReverb::renderSlice"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/effects/aether_reverb_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Keep the loop return as it is and add a return outside the loop with its own low-pass, as the bloom has one. Low-pass the input of the shifter against its aliasing. Set the gain by measurement and keep both sends at 0 bit-identical."
+  },
+  {
+   "task_id": "T3.9",
+   "phase": 3,
+   "title": "The wet signal is as loud as the dry one",
+   "finding_ids": [
+    "SER-050"
+   ],
+   "prerequisites": [
+    "T3.7",
+    "T3.6",
+    "T3.8"
+   ],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "PRESET-IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "before",
+   "ruling_question": "Turning Aether Mix up makes Seraphis 10 to 24 dB quieter. Should the reverb get an automatic make-up gain (up to 12 dB, every preset with reverb gets louder), or should the Mix law change so that the dry signal falls later?",
+   "ruling_default": "Automatic make-up gain up to 12 dB.",
+   "estimate_min": 50,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/effects/aether_reverb.h",
+     "symbols": [
+      "AetherReverb::updateDecayAndDamping",
+      "AetherReverb::renderSlice"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/effects/aether_reverb_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Derive the make-up from the line gains, limit it to 12 dB, smooth it over 200 ms and hold it under Freeze. Do it after the decay, diffuser and shimmer tasks, which all move the wet level. Put it behind a configuration switch if Vorago would change."
+  },
+  {
+   "task_id": "T3.10",
+   "phase": 3,
+   "title": "Enough reverb modes to hold the pitch of low notes",
+   "finding_ids": [
+    "SER-072"
+   ],
+   "prerequisites": [
+    "T1.11",
+    "T3.7",
+    "T3.9"
+   ],
+   "flags": [
+    "PRESET-IMPACT",
+    "LITERATURE"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "before",
+   "ruling_question": "With 8 delay lines a released or frozen low note settles tens of cents off. Should Seraphis use 16 lines (about 0.8 % more of one core, the sound of every reverb tail changes a little)? An exact hold would need a different freeze and is not part of this.",
+   "ruling_default": "Use 16 lines if the pitch test confirms the gain.",
+   "estimate_min": 40,
+   "touches": [
+    {
+     "file": "plugins/seraphis/src/engine/seraphis_engine_config.h",
+     "symbols": [
+      "makeSeraphisReverbConfig"
+     ]
+    },
+    {
+     "file": "plugins/seraphis/tests/unit/reverb_config_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Not confirmed: run the pitch test on the present 8 lines first, in the file that the Size Breath task creates. Then go to 16 lines and measure the CPU time with run-cpu-tests. Do it after the other reverb corrections, because the line count changes every level and decay measurement."
+  },
+  {
+   "task_id": "T4.1",
+   "phase": 4,
+   "title": "Cloud Drift moves the partials that can be heard",
+   "finding_ids": [
+    "SER-078"
+   ],
+   "prerequisites": [
+    "T1.3"
+   ],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "PRESET-IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "before",
+   "ruling_question": "Cloud Drift Depth shows up to 50 cents, but the audible partials move by 1 to 2. Should the low partials drift clearly (about 12 cents for the fundamental at full depth), or should the display show the true value?",
+   "ruling_default": "Let the low partials drift, exponent 0.35.",
+   "estimate_min": 45,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/systems/harmonic_cloud.h",
+     "symbols": [
+      "HarmonicCloud::reseed",
+      "HarmonicCloud::resetDriftLanes",
+      "HarmonicCloud::reset",
+      "HarmonicCloud::kDriftIndexExponent"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/harmonic_cloud_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Lower the index exponent so that low partials get a real share, and start the lanes from their settled distribution. 50 cents stays the maximum. The lane comparison with BrownianDrift needs the same start value. Vorago uses the cloud drift: keep its exponent through a setter if its sound would change."
+  },
+  {
+   "task_id": "T4.2",
+   "phase": 4,
+   "title": "The Entropy macro is audible over its whole travel",
+   "finding_ids": [
+    "SER-030"
+   ],
+   "prerequisites": [
+    "T4.1",
+    "T2.12"
+   ],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "PRESET-IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "before",
+   "ruling_question": "The Entropy macro does nothing audible. May its rows be made stronger (amount 0.65 and an extra row for Mutation), and may the macro test measure the spread of the partial frequencies instead of the flatness of the spectrum?",
+   "ruling_default": "Yes to both.",
+   "estimate_min": 50,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/systems/seraphis_macro_matrix.h",
+     "symbols": [
+      "kRows",
+      "kNumRows"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/seraphis_macro_test.cpp",
+     "symbols": [
+      "sweepEntropy"
+     ]
+    },
+    {
+     "file": "plugins/seraphis/tests/integration/macro_wiring_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Raise the morph-entropy amount so that the macro reaches the scatter stage, and add a row for Mutation. Do it after the drift task, because one row depends on the drift scale. At macro 0 nothing may change."
+  },
+  {
+   "task_id": "T4.3",
+   "phase": 4,
+   "title": "FX Saturation drives the tape stage",
+   "finding_ids": [
+    "SER-029"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "PRESET-IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "before",
+   "ruling_question": "FX Saturation has no audible effect because the tape stage gets no drive. Should the knob add up to 18 dB of drive with gain made up after it? Presets above 15 % then sound more saturated.",
+   "ruling_default": "Yes, up to 18 dB, unchanged up to the default of 15 %.",
+   "estimate_min": 45,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/systems/seraphis_engine.h",
+     "symbols": [
+      "SeraphisEngine::setOutputSaturation",
+      "SeraphisEngine::processOutputStage",
+      "SeraphisEngine::prepare",
+      "SeraphisEngine::silence"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/seraphis_engine_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Raise the drive with the amount and take the same gain back after the tape stage through a per-sample smoother, as VoragoEngine does. Up to the default of 15 % the render must stay bit-identical. The limiter stays last. Check that Soft Limit becomes audible with it."
+  },
+  {
+   "task_id": "T4.4",
+   "phase": 4,
+   "title": "Spatial Growth acts in both directions, and voices orbit apart",
+   "finding_ids": [
+    "SER-071",
+    "SER-102"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "PRESET-IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 45,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/processors/orbit_modulator.h",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/include/krate/dsp/systems/seraphis_voice.h",
+     "symbols": [
+      "SeraphisVoice::noteOn",
+      "SeraphisVoice::setSpatialRate",
+      "SeraphisVoice::applySeeds"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/seraphis_voice_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Restart the radius at its inner or outer end when a silent voice starts; the phases go on. Give each voice a fixed rate factor from its seed. With Growth 0 the radius path must not change."
+  },
+  {
+   "task_id": "T4.5",
+   "phase": 4,
+   "title": "Position and the Bloom macro arrive in seconds, not in ten minutes",
+   "finding_ids": [
+    "SER-033"
+   ],
+   "prerequisites": [
+    "T1.9"
+   ],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "PRESET-IMPACT"
+   ],
+   "model": "sonnet",
+   "exclusive": false,
+   "ruling": "before",
+   "ruling_question": "At the default Travel Rate a turn of Position takes ten minutes per spectrum. Should the default become 0.1 journeys per second (10 s from the first to the last spectrum)?",
+   "ruling_default": "0.1 journeys per second.",
+   "estimate_min": 30,
+   "touches": [
+    {
+     "file": "plugins/seraphis/src/parameters/morph_params.h",
+     "symbols": [
+      "kMorphTravelRateDefault"
+     ]
+    },
+    {
+     "file": "dsp/include/krate/dsp/systems/seraphis_engine.h",
+     "symbols": [
+      "SeraphisVoiceParams"
+     ]
+    },
+    {
+     "file": "dsp/include/krate/dsp/systems/seraphis_voice.h",
+     "symbols": [
+      "SeraphisVoice::prepare"
+     ]
+    },
+    {
+     "file": "plugins/seraphis/tests/unit/morph_sync_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/seraphis/tests/unit/param_denorm_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Three defaults that the tests require to agree. Saved projects keep their stored rate. Presets that do not set the rate take the new default at the next generation, which the preset tasks of this phase do."
+  },
+  {
+   "task_id": "T4.6",
+   "phase": 4,
+   "title": "Morph Bloom and Position show and reach their real range",
+   "finding_ids": [
+    "SER-084",
+    "SER-113"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "STATE-COMPAT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 35,
+   "touches": [
+    {
+     "file": "plugins/seraphis/src/parameters/morph_params.h",
+     "symbols": [
+      "kMorphBloomMax",
+      "formatMorphParam"
+     ]
+    },
+    {
+     "file": "plugins/seraphis/tests/integration/param_reach_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/seraphis/tests/unit/param_denorm_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Remove the second 0.6 factor by letting the parameter run to 1, shown in percent. The state stores the plain value, so stored sounds stay and the knob shows 60 % for an old maximum. Show the limited position for the number of states in use. Mention in the changelog that recorded automation of 401 gets stronger."
+  },
+  {
+   "task_id": "T4.7",
+   "phase": 4,
+   "title": "Morph Sync follows the tempo",
+   "finding_ids": [
+    "SER-085"
+   ],
+   "prerequisites": [
+    "T4.5"
+   ],
+   "flags": [
+    "PRESET-IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "before",
+   "ruling_question": "Morph Sync only limits the speed: Spline waypoints ignore the tempo, and 1/16 to 1/2 behave the same. Should a Spline journey reach a new waypoint once per chosen value, and should values too short for the engine (below 0.5 s) act as the shortest possible one, or should longer values be added to the list?",
+   "ruling_default": "One waypoint per chosen value; values that are too short act as the shortest possible one and the display says so.",
+   "estimate_min": 45,
+   "touches": [
+    {
+     "file": "plugins/seraphis/src/processor/processor.cpp",
+     "symbols": [
+      "Processor::updateSyncedTravelRate",
+      "Processor::buildVoiceParams"
+     ]
+    },
+    {
+     "file": "plugins/seraphis/tests/unit/morph_sync_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "While sync is on, derive the waypoint interval from the note value as well, and push it when the tempo changes. The dropdown indexes are saved, so entries must not be reordered. Apply tempo changes on the control grid."
+  },
+  {
+   "task_id": "T4.8",
+   "phase": 4,
+   "title": "Atmos Position covers only what the capture ring holds",
+   "finding_ids": [
+    "SER-056"
+   ],
+   "prerequisites": [
+    "T2.5"
+   ],
+   "flags": [
+    "STATE-COMPAT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "before",
+   "ruling_question": "Atmos Position offers 30 s, but the recording holds about 5 s, so most of the knob is dead. Should the range end at the real length (recorded automation then moves differently), or should the recording grow to 30 s (about six times the memory for 16 voices)?",
+   "ruling_default": "Cap the range at the length of the recording.",
+   "estimate_min": 60,
+   "touches": [
+    {
+     "file": "plugins/seraphis/src/parameters/atmosphere_params.h",
+     "symbols": [
+      "kAtmosPositionMax",
+      "handleAtmosphereParamChange",
+      "formatAtmosphereParam",
+      "atmosphereStateToController",
+      "readAtmosphereState"
+     ]
+    },
+    {
+     "file": "plugins/seraphis/src/engine/seraphis_engine_config.h",
+     "symbols": [
+      "makeSeraphisEngineConfig"
+     ]
+    },
+    {
+     "file": "plugins/seraphis/tests/integration/param_reach_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/seraphis/tests/unit/state_v3_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Cap the parameter at the real reach of the ring. Stored values in seconds are clamped on load, which changes nothing audible because the engine clamped them before. Load bytes of the released layout in the test."
+  },
+  {
+   "task_id": "T4.9",
+   "phase": 4,
+   "title": "Wander is audible and its rate knob runs the right way",
+   "finding_ids": [
+    "SER-080",
+    "SER-104"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "PRESET-IMPACT",
+    "UI"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 50,
+   "touches": [
+    {
+     "file": "plugins/seraphis/src/processor/processor.h",
+     "symbols": [
+      "kWanderWidthSpanPercent"
+     ]
+    },
+    {
+     "file": "plugins/seraphis/src/processor/processor.cpp",
+     "symbols": [
+      "Processor::runWanderStage",
+      "Processor::pushEffectsParams"
+     ]
+    },
+    {
+     "file": "plugins/seraphis/src/parameters/effects_params.h",
+     "symbols": [
+      "registerEffectsParams"
+     ]
+    },
+    {
+     "file": "plugins/seraphis/resources/editor.uidesc",
+     "symbols": [
+      "wander-labels"
+     ]
+    },
+    {
+     "file": "plugins/seraphis/tests/integration/effects_chain_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "The width finding is not confirmed: measure the width travel in Wander Lamp first. Then widen the span, with a floor of 20 % width so the sound never becomes mono, and check the mono loss. The rate control is a smoothness: rename title and label, keep id and stored value. The monotone side-level test of the Entropy macro needs a look."
+  },
+  {
+   "task_id": "T4.10",
+   "phase": 4,
+   "title": "Aether modulation controls can be heard on a held note",
+   "finding_ids": [
+    "SER-112"
+   ],
+   "prerequisites": [
+    "T1.11",
+    "T3.10"
+   ],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "PRESET-IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "before",
+   "ruling_question": "Aether Mod Depth, Mod Smoothness and Dimensionality are close to inaudible on a held pad. May the modulation become about four times deeper (more chorus in the tail of every preset that uses it)?",
+   "ruling_default": "Raise it to 2 % for Seraphis if the new measurement confirms the finding.",
+   "estimate_min": 45,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/effects/aether_reverb.h",
+     "symbols": [
+      "AetherReverb::kModExcursionFraction",
+      "AetherReverb::updateGeometry",
+      "AetherReverb::prepare"
+     ]
+    },
+    {
+     "file": "plugins/seraphis/src/engine/seraphis_engine_config.h",
+     "symbols": [
+      "makeSeraphisReverbConfig"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/effects/aether_reverb_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/seraphis/tests/integration/param_reach_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Not confirmed: measure again once the delay lengths glide per sample, since the steps hid part of the effect. If the knobs are still inaudible, make the excursion a configuration value and raise it for Seraphis only; the line sizing follows it."
+  },
+  {
+   "task_id": "T4.11",
+   "phase": 4,
+   "title": "Factory presets with several spectra travel through them",
+   "finding_ids": [
+    "SER-081"
+   ],
+   "prerequisites": [
+    "T1.2",
+    "T1.16",
+    "T4.5",
+    "T4.6",
+    "T4.7",
+    "T4.8",
+    "T3.1"
+   ],
+   "flags": [
+    "PRESET-IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": true,
+   "ruling": "before",
+   "ruling_question": "38 of 42 factory presets never leave their first spectrum. May the presets whose name or description promises movement travel through their spectra (first the Motion and Choirs categories and Slow Weather)? You get the list before the change.",
+   "ruling_default": "Yes, for the presets whose description promises movement.",
+   "estimate_min": 90,
+   "touches": [
+    {
+     "file": "tools/seraphis_preset_defs.h",
+     "symbols": [
+      "*"
+     ]
+    },
+    {
+     "file": "plugins/seraphis/resources/presets",
+     "symbols": [
+      "*"
+     ]
+    },
+    {
+     "file": "plugins/seraphis/tests/unit/preset/factory_preset_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Regenerates all presets, which also takes up the corrected Bell spectrum and the new defaults of the earlier tasks. Go through the multi-state presets one by one: Spline where the description promises movement, External where one spectrum is meant. Add the rule as a test. List every preset with the values before and after."
+  },
+  {
+   "task_id": "T4.12",
+   "phase": 4,
+   "title": "Factory presets are equally loud",
+   "finding_ids": [
+    "SER-079"
+   ],
+   "prerequisites": [
+    "T4.11",
+    "T1.4",
+    "T1.6",
+    "T1.15",
+    "T1.17",
+    "T3.2",
+    "T3.9",
+    "T3.10",
+    "T4.3",
+    "T4.2",
+    "T4.9",
+    "T4.10",
+    "T2.2",
+    "T4.1",
+    "T4.4"
+   ],
+   "flags": [
+    "PRESET-IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": true,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 70,
+   "touches": [
+    {
+     "file": "tools/seraphis_preset_defs.h",
+     "symbols": [
+      "*"
+     ]
+    },
+    {
+     "file": "plugins/seraphis/resources/presets",
+     "symbols": [
+      "*"
+     ]
+    },
+    {
+     "file": "plugins/seraphis/tests/integration/preset_render_sweep_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Last task of the phase: every sound change before it moves the levels. Measure all 42 presets, set Master Gain for each one more than 4 dB from the median, and lower Aether Mix or raise the dry level where 6 dB is not enough. This includes Ghost Choir after the quieter drone and the preset with AGC off. Then regenerate and test the spread."
+  },
+  {
+   "task_id": "T5.1",
+   "phase": 5,
+   "title": "Moving Cloud Size glides",
+   "finding_ids": [
+    "SER-061"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 40,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/systems/continuous_body.h",
+     "symbols": [
+      "ContinuousBody::applyCloudGeometry",
+      "ContinuousBody::runCloud"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/continuous_body_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "While the size moves, let the diffuser take its per-sample path; snap only when the size has settled, which keeps the cheap path at rest. Measure the CPU time of the moving case. Vorago shares the class."
+  },
+  {
+   "task_id": "T5.2",
+   "phase": 5,
+   "title": "Mode tables of Metal Plate and Glass match their names",
+   "finding_ids": [
+    "SER-108",
+    "SER-109"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "PRESET-IMPACT",
+    "LITERATURE"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "before",
+   "ruling_question": "The Metal Plate table is not a free circular plate, and Glass rings like metal at the default. Should both follow the physics (Metal Plate changes its timbre, Glass rings shorter), or stay because presets were made with them?",
+   "ruling_default": "Correct the plate table for Seraphis and leave Glass as it is.",
+   "estimate_min": 50,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/systems/continuous_body.h",
+     "symbols": [
+      "ContinuousBody::kPlateRatios",
+      "ContinuousBody::kMaterialProfiles"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/continuous_body_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Not confirmed: check the plate table against published free-plate values first. Both are data in the same table. WoodenHull in Vorago reads the same plate ratios; give it its own copy if only Seraphis changes. Check preset loudness after the change."
+  },
+  {
+   "task_id": "T5.3",
+   "phase": 5,
+   "title": "Two overlapping notes of one pitch end with the second note-off",
+   "finding_ids": [
+    "SER-089"
+   ],
+   "prerequisites": [
+    "T2.18"
+   ],
+   "flags": [
+    "CROSS-PLUGIN IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 30,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/systems/seraphis_engine.h",
+     "symbols": [
+      "SeraphisEngine::noteOn",
+      "SeraphisEngine::noteOff",
+      "SeraphisEngine::clearRunState",
+      "SeraphisEngine::prepare"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/seraphis_engine_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Count the held note-ons per pitch and forward the note-off at 0. A note-off without a note-on is forwarded as today. If the pedal of phase 2 exists, its deferred note-offs must use the same count."
+  },
+  {
+   "task_id": "T5.4",
+   "phase": 5,
+   "title": "A short note lives until its grains have sounded",
+   "finding_ids": [
+    "SER-092"
+   ],
+   "prerequisites": [
+    "T2.5"
+   ],
+   "flags": [
+    "CROSS-PLUGIN IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 45,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/systems/atmosphere_engine.h",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/include/krate/dsp/systems/seraphis_voice.h",
+     "symbols": [
+      "SeraphisVoice::isFinished"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/seraphis_voice_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Ask the atmosphere whether grains are active or recorded sound can still be read, and keep the voice until then. The query must end for certain, or voices never free; check the steal order and the CPU load of fast short notes."
+  },
+  {
+   "task_id": "T5.5",
+   "phase": 5,
+   "title": "A change of Density is heard at once",
+   "finding_ids": [
+    "SER-097"
+   ],
+   "prerequisites": [
+    "T2.5"
+   ],
+   "flags": [
+    "CROSS-PLUGIN IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 35,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/processors/grain_scheduler.h",
+     "symbols": [
+      "GrainScheduler::setDensity",
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/include/krate/dsp/systems/atmosphere_engine.h",
+     "symbols": [
+      "AtmosphereEngine::setDensity",
+      "AtmosphereEngine::runControlStep"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/atmosphere_engine_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Not confirmed: write the test first. Scale the rest of the running interval by new over old as an opt-in of the scheduler, because three granular effects use it too. Keep the random stream in step."
+  },
+  {
+   "task_id": "T5.6",
+   "phase": 5,
+   "title": "The output limiter looks ahead",
+   "finding_ids": [
+    "SER-F301"
+   ],
+   "prerequisites": [
+    "T4.3"
+   ],
+   "flags": [
+    "CROSS-PLUGIN IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 50,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/systems/seraphis_engine.h",
+     "symbols": [
+      "SeraphisEngine::prepare",
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/seraphis/src/processor/processor.cpp",
+     "symbols": [
+      "Processor::getLatencySamples"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/seraphis_engine_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/seraphis/tests/unit/processor_bus_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/seraphis/tests/integration/effects_chain_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Use the look-ahead of Profundum and report it as latency together with the reverb latency. Tests that compare sample positions shift by the latency; no bar gets looser. Ceiling, release and the position of the limiter stay."
+  },
+  {
+   "task_id": "T5.7",
+   "phase": 5,
+   "title": "Spectral Diffusion smears without a noise band",
+   "finding_ids": [
+    "SER-105"
+   ],
+   "prerequisites": [
+    "T3.9"
+   ],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "PRESET-IMPACT",
+    "LITERATURE"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "before",
+   "ruling_question": "Spectral Diffusion redraws all phases for every 23 ms frame, which puts a band of noise around each partial. Should the phases wander slowly instead (smoother, less airy), or is the noise wanted?",
+   "ruling_default": "Slowly wandering phases.",
+   "estimate_min": 60,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/effects/aether_reverb.h",
+     "symbols": [
+      "AetherReverb::smearSpectrum",
+      "AetherReverb::coherenceMakeup",
+      "AetherReverb::runSpectralStage"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/effects/aether_reverb_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Not confirmed: measure the band around a held partial first. The header calls the redraw per frame a deliberate choice, so the fix is a change of character. If the phases wander slowly, measure the make-up table again. At 0 the path stays bit-identical."
+  },
+  {
+   "task_id": "T5.8",
+   "phase": 5,
+   "title": "Vowel and Choir formants against the played note",
+   "finding_ids": [
+    "SER-110"
+   ],
+   "prerequisites": [
+    "T1.2"
+   ],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "LITERATURE"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "before",
+   "ruling_question": "The formants of Vowel and Choir move with the played note, so high notes lose the vowel. Accept this as the nature of a spectrum table, or add a formant envelope at fixed frequencies for these two spectra (a new feature)?",
+   "ruling_default": "Accept it and describe it.",
+   "estimate_min": 30,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/processors/spectral_state.h",
+     "symbols": [
+      "factory-state-table"
+     ]
+    },
+    {
+     "file": "dsp/include/krate/dsp/systems/seraphis_voice.h",
+     "symbols": [
+      "SeraphisVoice::renderOneChunk"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Not confirmed. With the default only the comment in the header table says what the two spectra are, and no sound changes. With the other ruling the voice weights the amplitudes of these two spectra per note with an envelope at fixed frequencies."
+  },
+  {
+   "task_id": "T5.9",
+   "phase": 5,
+   "title": "Inharmonicity has a usable knob travel",
+   "finding_ids": [
+    "SER-111"
+   ],
+   "prerequisites": [
+    "T1.1",
+    "T4.12"
+   ],
+   "flags": [
+    "STATE-COMPAT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "before",
+   "ruling_question": "The audible threshold of Inharmonicity lies within the first percent of the knob. May the knob get a curved travel? Projects and presets keep their sound, but recorded automation of this parameter plays differently.",
+   "ruling_default": "Curved travel.",
+   "estimate_min": 50,
+   "touches": [
+    {
+     "file": "plugins/seraphis/src/parameters/cloud_params.h",
+     "symbols": [
+      "handleCloudParamChange",
+      "registerCloudParams",
+      "formatCloudParam",
+      "cloudStateToController"
+     ]
+    },
+    {
+     "file": "plugins/seraphis/tests/unit/param_denorm_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/seraphis/tests/unit/state_v3_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "tools/seraphis_preset_defs.h",
+     "symbols": [
+      "kCloudInharmonicityId"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "The state stores the plain value, so only the conversion between knob and value changes, in all three directions at once. The macro matrix works on plain values and must not see the taper. Preset definitions hold normalized values: convert them so that the generated presets keep their bytes."
+  },
+  {
+   "task_id": "T5.10",
+   "phase": 5,
+   "title": "Controls that cannot act are dimmed",
+   "finding_ids": [
+    "SER-101"
+   ],
+   "prerequisites": [
+    "T2.20",
+    "T4.9"
+   ],
+   "flags": [
+    "UI"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 50,
+   "touches": [
+    {
+     "file": "plugins/seraphis/src/controller/controller.cpp",
+     "symbols": [
+      "Controller::setParamNormalized",
+      "Controller::configureWindows"
+     ]
+    },
+    {
+     "file": "plugins/seraphis/src/controller/editor_views.h",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/seraphis/resources/editor.uidesc",
+     "symbols": [
+      "mode-dependent-controls"
+     ]
+    },
+    {
+     "file": "plugins/seraphis/tests/unit/controller/editor_lifecycle_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Not confirmed: list the control pairs first (envelope mode, travel mode, sync, freeze). Dim, never hide or disable, and do it for every window through its ViewSlots. Refresh the screenshots afterwards."
+  },
+  {
+   "task_id": "T6.1",
+   "phase": 6,
+   "title": "The plugin-level macro direction test runs in CI and is green",
+   "finding_ids": [
+    "SER-095"
+   ],
+   "prerequisites": [
+    "T4.2",
+    "T3.4",
+    "T4.9"
+   ],
+   "flags": [
+    "CROSS-PLUGIN IMPACT"
+   ],
+   "model": "sonnet",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 45,
+   "touches": [
+    {
+     "file": "plugins/seraphis/tests/integration/macro_wiring_test.cpp",
+     "symbols": [
+      "Seraphis_MacroSweep_MovesItsAxis"
+     ]
+    },
+    {
+     "file": "dsp/include/krate/dsp/systems/seraphis_macro_matrix.h",
+     "symbols": [
+      "kRows"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Retag the [.slow] cases [long] so that the nightly lane runs them. Then find out which side is wrong: if the Dissolve blur row no longer widens the sound, correct the row; if the measure reads something else, correct the measure. Never loosen the trend bar."
+  }
+ ]
+}

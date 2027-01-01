@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "SER-035",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "spectral_delay.h:1347-1353 captures one frame and :1509-1532 writes that same magnitude and phase at every hop, plus only an accumulated drift of 0.01 rad per frame (:1370, :1675, about 0.1 Hz); nothing adds frequency x hop, so the output repeats every hop (50 % overlap, :768). Seraphis uses this path directly at the default 1024 frame (processor.cpp:739, :2411, :2799), and the switch is also in the editor header (editor.uidesc:204). Re-measured on the real class (0.5 sine, 100 % wet, 2 s after the freeze): at 44.1 kHz 220 Hz becomes 259 Hz at -12.0 dB + 172 Hz at -14.4 dB and 440 Hz becomes 431 Hz, as the finding says; at 48 and 96 kHz the grid is 93.75 Hz, not 86.13, and 440 Hz becomes 469 Hz (+110 cents, -8.3 dB) + 375 Hz (-18.7 dB). specs/seraphis-phase10-effects/spec.md:623 and SC-007 (:1406) ask for a held spectrum, level and centroid and give the drift as a cure for static resonance; the pitch grid is accepted nowhere. One consequence does not hold today: Signal Lost as shipped freezes silence (D_freeze row in probes/audit_audibility-results.txt), so that preset only shows the defect when the freeze is re-engaged while notes sound."
+    }
+  ]
+}

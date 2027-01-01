@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "SER-037",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "processor.cpp:3138-3163 engages the send as soon as 1430 is on, and :3192-3195 counts elapsed samples, not signal, so freezeReady (:2407-2411) goes true 2 x FFT size (:788, about 46 ms) after load even on a silent bus. spectral_delay.h:1347-1358 captures only on the off-to-on edge; once the crossfade is complete the output is the frozen magnitude alone (:1523-1533) and the delay lines are no longer written (:1492), so an empty capture mutes the whole send until the freeze is toggled; nothing re-captures on a note, and setActive(false) (:1180-1182) re-arms the same sequence. The comment at processor.cpp:2387-2400 and FR-023a of specs/seraphis-phase10-effects/spec.md:1003-1010 protect only an engage over an already sounding bus and name a silent frozen spectrum as the failure to avoid, so this is not a documented decision. The factory preset Signal Lost stores 1430 on with delay mix 0.40 (tools/seraphis_preset_defs.h:1158-1173), and the audit probe agrees: removing its delay changes nothing (0.00 dB, audit_audibility-inert.csv:134), while freeze off differs by 34 dB (audit_audibility-results.txt:281). The finding's own -200 / -111.5 / -23.4 dB send-return figures have no stored probe and I did not re-measure them; the dry sound is unaffected, and the scope is one factory preset plus every project saved with the freeze on."
+    }
+  ]
+}

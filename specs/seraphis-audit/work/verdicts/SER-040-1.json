@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "SER-040",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "With no idle and no Releasing slot, pass 2 of freeChosenVictimSlot takes the Active voice with the lowest level (seraphis_engine.h:1405-1435); a stolen slot restarts at level_ = 0 (seraphis_voice.h:1034) under a 2 s default attack (:368), so the newest note is the next victim, and a second steal at the same sample copies the zeroed lastOut (:1042) into the fade tail (:437), which drops the first victim's anti-click tail. Reproduced on the real engine with the default config (chord 1 held 3 s, chord 2 on, chord 1 off, 2 s later): polyphony 8 with 6-note chords steals slots 6 7 6 7 and keeps 2 of 6 new notes, 5-note chords keep 3 of 5, polyphony 4 with 4-note chords keeps 1 of 4; 50 ms spacing gives the same counts, 300 ms spacing keeps all. FR-045 step 3 (specs/seraphis-phase7-voice-engine/spec.md:1034) does prescribe the quietest Active voice, so the code follows its spec, but that text says nothing about notes still in their attack, so this is not an accepted trade-off. Medium rather than high: it needs more keys held at once than the polyphony (9 or more at the default 8); two overlapping 4-note chords fit, a chord change that releases the old keys first kept every new note (6 of 6 and 4 of 4), and src/ has no sustain-pedal handling that would hold more notes."
+    }
+  ]
+}

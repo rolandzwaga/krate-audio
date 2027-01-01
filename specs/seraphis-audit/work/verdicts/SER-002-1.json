@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "SER-002",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "Traced on the live path: Processor::deliverBloomEvents (processor.cpp:2670-2691) sends up to 32 partials per voice (seraphis_engine.h:263, :939), bloomNoteOn breaks when acquireBloomSlot returns -1 because every slot is driven (aether_reverb.h:2679-2729, :3711-3735), and releaseBloomVoice (:3743-3759) never gives freed slots to notes still held. Only the 8-voice limit is documented as accepted (phase 7 spec FR-071); starving a note is not, and the phase 6 spec FR-056 says a full bank retires its oldest voice, which the code does only for voice entries, not for resonators. Own probe of AetherReverb (48 kHz, 4-note chord, mix 1, bloom send 0.6, which is what the Bloom macro reaches at 1 together with Richness 1, seraphis_macro_matrix.h:279-327): 12 partials per note gives 12/24/32/32 driven slots, and the starved fourth note is 5.0 dB lower at its fundamental than with 8 slots per note. With 32 partials the first note holds all 32, and its note-off leaves 0 driven, so the steady wet level falls from -28.6 to -43.1 dB, the level without any bloom, while three notes are still held. Limits: the bloom send defaults to 0 and the only factory preset that raises it uses the Bloom macro at 0.45 (tools/seraphis_preset_defs.h:431), but Bloom is one of the five main macros and the note-off comes only when the voice has finished its release (8 s by default), so overlapping notes and chord changes hit this regularly."
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "SER-005",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "processor.cpp:631 prepares the reverb with makeSeraphisReverbConfig (seraphis_engine_config.h:68-88), which never sets glideGeometryPerSample; the default is false (aether_reverb.h:1734), so snapshotBlockScalars (:3570-3580) gives both glide endpoints the same value and renderSlice reads a length that jumps once per 64 samples. The flag being off is a documented deferral (aether_reverb.h:1729-1733, vorago-phase9 spec FR-049: 'its own decision, for its own phase'), not a claim that the sound is right, so it does not refute the defect. My own probe (48 kHz, 440 Hz sine, mix 1, other reverb defaults) reproduces the numbers: energy more than 250 Hz away is mean -37.8 dB / worst -31.0 dB off against -58.6 / -41.2 dB on, and the size breath causes nearly all of it (-77.4 dB with breath 0). The impact is overstated: those figures are for mix 1, while at the shipped mix 0.35 (aether_params.h:50) with the dry sound present it is mean -56.2 / worst -45.9 dB for 440 Hz and -57.6 / -49.7 dB for a four-sine chord, and the 441 detections were measured at Vorago's Size 0.75 / breath 0.5, not at Seraphis defaults. It becomes clearly relevant on wet settings, in the bare tail after the dry sound ends, and with more breath (breath 0.5 at mix 0.35: mean -43.7 dB); for high tones the legitimate Doppler spread dominates and the glide gains only about 4 dB at 1760 Hz, hence medium."
+    }
+  ]
+}

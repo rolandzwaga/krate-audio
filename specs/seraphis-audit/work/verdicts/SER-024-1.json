@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "SER-024",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "SeraphisVoice sets a spectral target every chunk (seraphis_voice.h:1066), and harmonic_cloud.h:1345-1368 then takes both the gravity warp and sqrt(1+B*n^2) from n = i+1 and multiplies them onto targetRatio_[i]; tiltGain (:1470) also uses the index. Organ stores 0.5, 1, 1.5, 2... with slot 1 (ratio 1) strongest (spectral_state.h:366-368), so at the defaults B 0.03 and gravity 0.2 (cloud_params.h:67,70) my arithmetic gives +25.6 cents for the 16' partial and +122.1 cents (98.1 stretch + 24.0 warp) for the 8' partial, as the finding says; no stored probe run of this case was found, but the formula settles it. Phase 3 FR-082 does prescribe the index form, but its reason is only that ratio = n stays an identity, which the ratio form also satisfies, and Organ, Hollow and Shimmer were added later (commit be1d2bd6), so this is not a documented acceptance of the consequence. Five factory presets have Organ in slot 0 and set neither Inharmonicity nor Gravity (seraphis_preset_defs.h:339, 470, 656, 1011, 1213). Limits: the default stretch is strong by design (Sine Stack's second partial is also at +122 cents), so the proposed law still leaves the 16'-8' octave about 43 cents wide, not pure; the clear pitch defect is Organ only, while Hollow and Shimmer merely get less stretch and a shallower tilt."
+    }
+  ]
+}

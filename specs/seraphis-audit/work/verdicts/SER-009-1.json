@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "SER-009",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "With the latch on, seraphis_engine.h:1190-1203 calls captureFreeze() every chunk and atmosphere_engine.h:1031 only asks for one full window, so the capture lands 49 ms after the note and is then held; the ring is fed by the post-body signal, which is gated by the voice envelope (seraphis_voice.h:1081-1111). Re-measured on the real engine at 48 kHz (note 57, default envelope, atmosphere isolated by difference, 7 to 10 s): freeze mix 1 gives -67.5 dB with Freeze on before the note against -36.9 to -43.9 dB when pressed 0.9 to 5.9 s into it. With Ghost Choir's own values (Chamber, body mix 0.55, atmosphere 0.80, freeze mix 0.70; seraphis_preset_defs.h:869-873) the whole layer is -47.9 dB against -29.6 to -32.2 dB, and the frozen part alone about 31 dB too low, so the finding's 25 dB is the right order. specs/seraphis-phase7-voice-engine/spec.md:878-885 does prescribe the capture as soon as the ring has filled, but only to cover late and stolen voices; it never mentions or accepts the near-silent result. Medium and not high: Freeze is off and Freeze Mix is 0 by default (atmosphere_params.h:69, :77), one factory preset uses it, and the dry voice is unaffected."
+    }
+  ]
+}

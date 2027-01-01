@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "SER-F202",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "setState only stores the values and raises the push request (processor.cpp:1960-1971); the next process() runs pushAllSurfaces(PresetLoad) (:1381-1382, :3861-3888), which resets neither the reverb, the voices nor the send, and the three freeze flags then act on whatever they hold: ungated setFreeze (seraphis_engine_config.h:138), setAtmosphereFreeze on change (processor.cpp:2214-2219, seraphis_engine.h:660-664, 1190-1203), and the spectral freeze after a prime window that counts samples only (processor.cpp:2407-2411). I found no comment or spec that accepts holding the previous preset's sound; MANUAL.md:507 describes freeze as something the player engages on a held chord. I rebuilt the hunter's probe from its source and rendered longer waits (48 kHz, block 512, chord on A for 8 s, load B, keys up 0.5 s later): Warm Static to Event Horizon still holds -23.5 dBFS after 60 s without keys, and after 40 s Blue Hour to Vast holds -33.7, Angelic Drift to Ghost Choir -26.6 and Restless to Signal Lost -29.4, against -180, -180, -60.7 and -180 dBFS when B was loaded from the start. A new note in a fresh Event Horizon reaches only about -36 to -40 dBFS, so the drone masks it. The scope is the four factory presets with a freeze on plus user presets saved that way, and the drone ends when Freeze is switched off, a preset without freeze is loaded or the host deactivates the plugin; the probe is not stored in specs/seraphis-audit/probes, and I did not re-render the tail-only and single-parameter figures."
+    }
+  ]
+}

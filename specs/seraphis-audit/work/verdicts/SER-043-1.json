@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "SER-043",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "dsp/tests/unit/systems/seraphis_voice_test.cpp:1304-1326 renders one 64-sample chunk after the repeat and asserts only afterGate.front() >= preGate (:1325), so any upward jump passes. The jump exists: seraphis_voice.h:376 selects Legato, multi_stage_envelope.h:109-120 goes from Releasing to Sustaining, and the 5 ms smoother (envelope_utils.h:53, multi_stage_envelope.h:355-363) covers about 74 % of the distance to sustain within that one chunk. No other Seraphis test found bounds it: multi_stage_envelope_test.cpp:982-996 checks only the state, and the engine lifecycle case (seraphis_engine_test.cpp:4325-4377) drives such repeats but judges clicks and the peak ceiling, not the envelope rise. Legato itself is a documented decision (phase 7 spec Q8, FR-020, Edge Case 14), but the spec says that the envelope returns to sustain 'at its current level', and that half is what the test leaves unchecked. Medium, not high: this is a test gap, the audible defect behind it is SER-020 and is rated there; the proposed upper bound also changes ruling Q8 (no new attack on a repeat), so it must follow the user's decision on SER-020."
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "SER-018",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "cloud_view.cpp:230 draws the authored slot only when partialCount == 0, but processor.cpp:4368-4371 publishes getActivePartialCount() on every process() call while the editor gate is open, with no voice check, and harmonic_cloud.h:1499 clamps that count to at least 1; the controller copies each frame over its cache (controller.cpp:774-776), so the branch dies with the first delivered frame. With no note, voice 0 is never rendered (seraphis_engine.h:574-577) and its currentAmplitude_ stays 0 from reset() (harmonic_cloud.h:332), so the radius is kMinRadius = 0 (cloud_view.h:64) and emit() skips every point; the fundamental stays at 220 Hz (harmonic_cloud.h:188, 324). The gate comment at cloud_view.cpp:227-229 is deliberate only for audible release tails; the phase 11 spec (Q6 at line 135 and the edge case at line 2365) requires the selected slot's ratios to be drawn at activeVoices == 0, and the test at custom_view_test.cpp:449 passes only because it never delivers a frame. hitTestForTest (cloud_view.cpp:419) still hits the invisible points, so a click masks an unseen partial and a vertical drag writes hz / 261.63 into the slot. The only ways around it are to hold a note or a host that does not call process() while idle; no audio is damaged, but the editing view is blank in its normal idle state."
+    }
+  ]
+}

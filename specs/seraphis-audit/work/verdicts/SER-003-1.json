@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "SER-003",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "bloomNoteOn calls refreshBloomDerived at once (aether_reverb.h:2742), which recomputes 1/sqrt(allocated) (:3862-3863) and both return gains (:3878, :3915); renderSlice multiplies the ringing bank with them per sample without a ramp (:4756-4762), and only the send itself is smoothed. The FR-058 comment (:3834-3848) keeps the count large on release to avoid a hard cut but does not cover the step when slots are claimed or cleared, so this is not a documented decision. An independent probe of the header (48 kHz, 12 + 12 resonators, mix 1, send 0.6, one 64-sample offset) gave -9.27 to -11.40 dB for the 220 Hz sine, with the largest sample step rising 2.15 times (7.5 times with a 12-partial input); I did not reproduce the 8.5 times of the finding, which used several offsets. At the plugin's default mix 0.35 with the 12-partial input the rise is 2.4 times at send 0.6, 1.25 times at 0.3 and none at 0.1, and the total level barely moves because the dry sound dominates. It is reachable in normal playing: default Richness 0.60 (cloud_params.h:66) gives 64^0.6 = 12 partials per note (harmonic_cloud.h:1498) and the Bloom macro raises the send up to 0.6 (seraphis_macro_matrix.h:323-328), but the send defaults to 0, and a note with 32 or more partials fills the bank so that later notes cause no step."
+    }
+  ]
+}

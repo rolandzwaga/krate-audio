@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "SER-029",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "seraphis_engine.h:253 and :338-339 fix the drive at 0 dB, setOutputSaturation (:675-678) moves only the linear/tanh blend (tape_saturator.h:422-426), and processor.cpp:2259-2263 makes Soft Limit a gate that sends 0, so neither control can raise the level into tanh. My own run of TapeSaturator at 48 kHz, 0 dB drive and 100 % reproduces the cited figures (220 Hz: amplitude 0.1 gives -0.025 dB and 0.08 % THD, 0.5 gives -0.52 dB and 1.96 %), and the probe CSVs hold the cited 0.107 dB fine change (six notes, Master Gain at maximum) and at most 0.05 dB in the four presets. 'At any setting' is overstated: the pre-limiter peak is -18.6 dBFS for one note and -15.1 dBFS for a triad, but -8.5 dBFS for 8 notes and -4.3 dBFS for 16 (audit_accuracy-results.txt E1), and the +9 dB emphasis above 3 kHz raises the 4 kHz figure to 2.2 % THD at 0.28, so very dense playing at high gain may colour slightly (not rendered). The 0 dB drive is a documented owner ruling (specs/seraphis-phase10-effects/spec.md RQ-3, 'gentle ceiling', amount-only, no dsp setter), so the suggested fix needs that ruling reopened, but the ruling does not say the knob should be inaudible, and presets described as 'Saturated' and 'driven hard' (tools/seraphis_preset_defs.h:355, :606) assume it is not. Medium instead of high: two controls are ineffective in normal playing, but the audio is clean, the default sound is unaffected and the peak limiter still works."
+    }
+  ]
+}

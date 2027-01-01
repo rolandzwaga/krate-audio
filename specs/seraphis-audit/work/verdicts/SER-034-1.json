@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "SER-034",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "spectral_state.cpp:79-81 computes n * sqrt(1 + 0.04 n^2) for every n, so ratios[0] = sqrt(1.04) = 1.0198 (+33.9 cents), and nothing later removes it: seraphis_voice.h:1066 hands the morph ratios straight to the cloud and harmonic_cloud.h:1356-1368 renders f0 * ratio * stretch, while body_ and cloud_ both get the unshifted note frequency (seraphis_voice.h:542-543). The A3_spectra probe compares the rendered peaks with f0 * the stored ratios and reads at most 0.048 cents of error for Bell, so the offset really reaches the output (that probe's ok does not clear it, because it uses the table as its reference). The law and B = 0.04 are pinned in the phase 3 spec (FR-022, spec.md:727-736), but only against the 128 ratio cap and the state distances; I found no mention there of a sharp first partial, so it is not a documented decision. Partial 1 is 8.4 dB above partial 2 (n^-1.4) and the upper partials are sharper still, so the heard pitch is at least a third of a semitone high; it affects one of ten spectra, not the default slot A (Sine Stack), and the four factory presets that start on Bell (seraphis_preset_defs.h:700, 765, 783, 800), two of which add more stretch through Cloud Inharmonicity. The weak part is the body claim: the mismatch is real, but its effect on level was not measured."
+    }
+  ]
+}

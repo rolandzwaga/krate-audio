@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "SER-031",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "Traced: setState() publishes the payloads and raises the push request (processor.cpp:1950-1964); process() runs pushAllSurfaces(), which fills lastPushedSlotStateId_ with -1 (1382, 3889), then consumeSpectralSlotHandoff() installs the edited slots (1384, 3793), but nothing sets the slot ids again. The next point on 409-412 goes markDirty() (Route::CFG, 3336) -> refreshSpectralSlotFromFactory(), where the compare at 3379 misses and 3383 copies the factory state over the payload even for an unchanged index; the mirror compares with its own tracker (3987), so editor and save keep the edit. It is not intended: FR-035 (specs/seraphis-phase11-ui/spec.md:1359) discards edits only on MOVING a dropdown, and the comment at plugins/seraphis/tests/integration/preset_load_test.cpp:372-378 records the same mechanism as a confirmed bug, for which only the browser's parameter replay was removed. Severity is medium, not high: it needs a user-edited slot, a load, and then a host that sends a point on one of four discrete dropdowns (an automation lane or a parameter re-send); setState alone does not trigger it and the saved data stays intact. The quoted 1.0000 / 0.7834 reading has no probe source in specs/seraphis-audit/probes, so this verdict rests on the code trace, not on that number."
+    }
+  ]
+}

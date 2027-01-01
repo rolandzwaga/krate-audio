@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "SER-044",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "The engine pitch check centres its search on getPartialFrequencyHz(0), which already contains the stretch (dsp/tests/unit/systems/seraphis_engine_test.cpp:3028-3045, harmonic_cloud.h:1367-1369), and then only compares sample rates (:3411-3413, :3442); the block-rate probe likewise compares with its own 44.1 kHz render and uses the expected note only in the message text (tests/test_helpers/block_rate_probe.h:2826-2833). The title is slightly too strong: plugins/seraphis/tests/integration/partial_edit_test.cpp:647-669 does hold a rendered C4 within 5 cents, but of the cloud's own getFundamentalHz(), with the slot 0 spectrum only, and after setting Inharmonicity to 0 because the default 0.03 would add 25.6 cents (:185-190, :215-216). The gap hides real defects: param_reach_test.cpp:1559-1561 even records 132.76 Hz for a 130.81 Hz note (+25.6 cents) and works around it, and the Bell offset of 34 cents is unchecked too. Medium, not high: this is a test gap, and the audible defects behind it are SER-015 and SER-034 and are rated there, so it is best merged into their tasks as the regression test. The proposed 5 cent assertion at the defaults and for all ten spectra depends on the user's ruling on those two, since FR-051 prescribes the literal stretch law."
+    }
+  ]
+}

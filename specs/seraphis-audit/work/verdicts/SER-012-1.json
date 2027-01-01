@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "SER-012",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "seraphis_voice.h:529-548 only retunes the body, and seraphis_engine.h:1547-1549 calls this plain noteOn for an idle slot; clearExcitationComp() (continuous_body.h:3454) is reached only from prepare()/reset(), so a finished voice carries the last note's estimate into the next one, and the onset gates in updateExcitationComp hold it there. My own engine probe (48 kHz, polyphony 1, atmosphere density 0, velocity 100, voice isFinished() before note B) reproduces it in the default Glass too: note 36 at 1-2 s is -18.9 dB after 36 but -6.5 dB after 84 (peak 0.40 against 1.54), and note 84 is -31.1 dB after 36 against -17.8 dB after 84; Chamber 84 spreads 16.8 dB, Metal Plate 36 after 84 peaks at 2.49 before the output stage, and the levels only meet again after 3 to 10 s. The material half is real as well: startFadeTo passes reseedExcitation=false (continuous_body.h:2753), and Glass to Strings on an idle engine then note 60 gives -7.3 dB at 1-2 s against -18.2 dB as a first note, Metal Plate -34.2 against -21.4. The comment at continuous_body.h:3474-3488 justifies not re-seeding only for a body that is already sounding, so it does not cover an idle voice. Two-octave steps still give about 5 to 13 dB, so this is audible in common playing; the limiter catches the peaks in the plugin, and the proposed re-seed makes the level repeatable but not correct, as the finding itself says."
+    }
+  ]
+}

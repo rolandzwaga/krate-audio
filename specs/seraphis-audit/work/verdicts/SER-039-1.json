@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "SER-039",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "Traced in the source, not re-measured: syncAuthoringMirrorFromDropdowns (processor.cpp:3978-3987) compares only the current index with the last one it saw and runs only from getState (:2014) and edit kinds (:4066, :4110, :4117, :4129), while the audio thread reloads the factory state on each change it sees (:3379-3383) and the controller mirror does the same (controller.cpp:232-261). After edit, X to Y to X with neither call in between, getState writes the stale mirror (:2049-2053) and stageSlotEdit republishes all four mirror slots (:4014), so the discarded edit is saved and also returns to the sound on the next edit of any slot. This breaks FR-035 and SC-016 of specs/seraphis-phase11-ui/spec.md:1358 and :1868; the lazy design is documented (processor.h:1075-1086) but its comment does not mention this case, and the existing test (state_v3_test.cpp:1152) only moves the dropdown one way. I found no reset control for a slot in the editor, and picking the same entry again does nothing, so away and back is the way to undo partial edits. Medium, not high: it needs a partial edit, a return to the same spectrum, and no getState or edit in between (a host that snapshots state after the first pick hides it); the numbers 0.1306 and 0.7700 have no stored probe that I found, but they agree with the code path."
+    }
+  ]
+}

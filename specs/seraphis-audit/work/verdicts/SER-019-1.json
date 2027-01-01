@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "SER-019",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "SeraphisVoice::noteOn only calls growth_.trigger() (seraphis_voice.h:545-548), which acts only in Phase::Idle (growth_envelope.h:175-180); growth_.reset() is reached only from silence() and resetRunState() (seraphis_voice.h:444, :988), while normal retirement calls just allocator_.voiceFinished(v) (seraphis_engine.h:1285) and a note on a retired slot takes the plain noteOn path (seraphis_engine.h:1548). Reproduced with the real engine (48 kHz, polyphony 1, growth 4 s, velocity 100, second note after the slot was Idle): note 1 env 0.0001 at 10 ms, 0.2744 at 2 s, 0.5511 at 4 s; notes 2 and 3 env 0.5511 from 10 ms, with RMS over the first 100 ms 0.00025 against 0.137 (+55 dB). A note held for only 1 s gives the same result, because the rise runs on during the 7 s tail. Phase 7 spec FR-023/FR-024 and Phase 1 FR-062 accept continuation for a retrigger mid-rise or during the tail, but not for a new note on a silent, retired slot, where FR-021 says that GrowthEnvelope supplies the rise. Growth is opt-in, but three factory presets use it (tools/seraphis_preset_defs.h:429, :1118, :1194) and they lose their swell as soon as slots are reused; a stolen slot does swell, so behaviour is also inconsistent between notes."
+    }
+  ]
+}

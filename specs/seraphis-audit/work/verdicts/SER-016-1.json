@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "SER-016",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "harmonic_cloud.h:1834-1845 sums baseAmplitude_ over every active partial, while updateAntiAliasGain (:1609-1624) fades partials from 0.8 Nyquist to zero at Nyquist, and the kernel applies that gain after the normalizer (:938-943); seraphis_voice.h:1066 feeds the morph spectra into this path and I found no makeup gain in the cloud or the voice. My own cloud-only render at 48 kHz reproduces the cited numbers I compared: at Richness 0.6, B 0.03, gravity 0.2, tilt 0, Shimmer reads -5.7 / -10.7 / -12.4 dB and Breath -5.8 / -6.8 / -11.2 dB at 131 / 1047 / 2093 Hz, and at Richness 1, tilt +6 the cloud without a target reads -6.5 / -16.3 / -21.2 dB. FR-017 (phase 2 spec.md:297-312) pins the sum over a_i, so the code follows its spec, but it excludes only mutation, drift and envelope and never mentions or accepts the energy lost to the FR-015 fade, so a fix needs a spec change. I rate it medium because the default patch (Sine Stack and Glass, seraphis_voice.h:290-291) loses only 0.7 to 1.8 dB between C3 and C7 and most spectra stay within 2 dB up to C6 at the default cloud settings. The large losses need Shimmer or Breath on high keys, or a strong Bloom (up to tilt +9 and Richness 1, seraphis_macro_matrix.h:273-284), where at tilt +6 the no-target cloud, Glass, Breath, Hollow, Metal and Shimmer lose about 4 to 6 dB at C5 and 9 to 13 dB at C6."
+    }
+  ]
+}

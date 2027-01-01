@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "SER-013",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "continuous_body.h:2753 and :2784 configure the incoming engine with reseedExcitation = false, so engineDriveFor() (:3870) multiplies its new 1/G-hat by the excitationComp_ learned on the old engine, and nothing in startFadeTo() clears couplingEnv_, engineInEnv_ or estInputLag_ (only clearExcitationComp() at :3455 does). Material ID 800 reaches sounding voices without a gate (processor.cpp:3426, :3543, seraphis_engine.h:755). Holding the estimate is a documented decision (:3479-3488, phase 4 spec about line 1040), but it was taken to pass the click bar, and its premise that 'nothing is lost by holding' is false. I rendered a shipped-default SeraphisVoice at 48 kHz, atmosphere level 0, C4, switch at 6 s: Glass to Chamber goes from -24.9 dB to -37.7 / -43.7 / -45.7 / -41.7 / -35.7 dB at 0.5-1 / 1-2 / 2-3 / 3-4 / 4-6 s and ends at -22.2 dB, Plate to Chamber reaches -43.1 and Glass to Strings -41.8, while Chamber to Glass and Chamber to Ice jump to -8.6 and -7.4 dB against a settled -17.8; C3 behaves the same, and the default atmosphere level 0.5 changes the 2-4 s values by about 1 dB or less. The committed B3 probe, at note 48 through the whole processor, agrees in direction (Glass to Chamber dips 15.2 dB below the softer end, Chamber to Glass overshoots by 15.6 dB). Limits: pairs whose learned gains are close (Glass and Ice, Chamber to Strings) stay within about 4 dB, and I did not test the suggested fix or the Vorago claim."
+    }
+  ]
+}

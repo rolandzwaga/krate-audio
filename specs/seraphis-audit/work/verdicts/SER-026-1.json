@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "SER-026",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "seraphis_voice.h:553-556 gates off both envelopes, :1087-1093 multiplies them, and harmonic_cloud.h:1671-1677 ramps every partial linearly to 0 in Cloud Decay (0.5 s default, offset spread 0), so the 8 s release (seraphis_voice.h:372) multiplies silence after 0.5 s; processor.cpp:3405 and seraphis_engine.h:740 forward the 0.5 s unchanged. No comment or spec line accepts this: phase 7 spec.md:662 only calls 0.5 s 'unchanged', while spec.md:754 says the release comes from the MultiStageEnvelope. Measured on SeraphisVoice (220 Hz, 10 s hold, 48 kHz, one seed): with body mix 0 and atmosphere 0 the voice is below -75 dB at 0.6 s for release 8 s and 10 s alike, against -21 dB at 2 s with Cloud Decay 8 s. In the default voice the body tail masks part of it: 2 s after note-off, release 0.5 / 8 / 10 s give -25.5 / -20.7 / -19.7 dB, against -9.5 dB at release 8 s with Cloud Decay 8 s, so 'almost nothing' is about 6 dB and the Dissolve row adds about 1 dB. The preset examples are weak, because Event Horizon and Vast (seraphis_preset_defs.h:1142, 1217) freeze the Aether, which hides the lost release; Cloud Decay is a manual workaround."
+    }
+  ]
+}

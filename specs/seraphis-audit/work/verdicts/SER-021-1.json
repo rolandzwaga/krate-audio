@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "SER-021",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "diffusion_network.h:616-638 gives the partial stage enable = frac(8 * density) and AllpassStage::processBlend outputs x + enable * (A(x) - x); aether_reverb.h:3523-3531 pushes the density and snaps the smoothers on the control grid, and the diffuser output is the only signal that goes on to the FDN (step C, :4566), so the blend is permanent and has no make-up gain. The plugin default is 0.70 (aether_params.h:52) = 5.6 stages, and neither tools/seraphis_preset_defs.h nor the generator names kAetherDensityId, so the factory presets do not choose another value. My own probe at 48 kHz against the current headers gives for the diffuser at 0.70 an impulse-response energy of -6.51 dB and |H| from -14.0 to 0 dB, at 0.6875 -7.19 dB with notches below -80 dB, and 0.0 dB flat at 0.625, 0.75 and 1.0; this matches the closed form (1-e)^2 + e^2 - 2e(1-e)*0.618. The full AetherReverb (mix 1, decay 4 s, white noise, motion off) reads -27.8 dBFS at 0.625, -34.3 at 0.70, -34.9 at 0.6875 and -27.8 at 0.75, and a 110 Hz harmonic tone with the default motion loses about 9.5 dB at 0.70. The phase 6 spec (FR-040, FR-041, FR-044) plans the per-stage crossfade to avoid a step when Density moves, but nowhere accepts a level loss or a comb at rest. The effect is a quieter, coloured wet signal and a Density knob that pumps the level, not broken audio, so high and not critical."
+    }
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "SER-118",
+      "verdict": "refuted",
+      "severity": "low",
+      "reasoning": "The clamp is real (harmonic_cloud.h:186, :405; seraphis_voice.h:543), so MIDI 108-127 give a 4000 Hz cloud (C8 about 79 cents flat). It is a documented decision: specs/seraphis-phase2-harmonic-cloud/spec.md FR-013 sets the 20-4000 Hz range, and specs/seraphis-phase7-voice-engine/spec.md:2011-2018 (edge case 12) names this case as accepted and not repaired. Only keys from C8 upward are affected."
+    },
+    {
+      "id": "SER-112",
+      "verdict": "plausible",
+      "severity": "low",
+      "reasoning": "The knobs are wired (seraphis_engine_config.h:139-143), the excursion is 0.5 % on the upper half of the lines by documented choice (aether_reverb.h:1529, :3340-3353, header note FR-072), and the values 0.28/0.32/0.71 dB against a seed spread near 1.6 dB match audit_audibility-fine.csv. The excursion does not explain Dimensionality, which morphs the feedback matrix (aether_reverb.h:3497-3503) and reads about 1 dB worst per step in the params CSV, so the stated cause and fix do not cover it. The probe holds 14 s against a drift tau near 18 s and compares 1 s band and balance features with a seed-spread bar, so subtlety is shown but inaudibility on a sustained pad is not settled."
+    },
+    {
+      "id": "SER-115",
+      "verdict": "confirmed",
+      "severity": "low",
+      "reasoning": "consumeSpectralSlotHandoff loads the index, then unconditionally stores -1 (processor.cpp:3785-3792), and pickStagingBuffer excludes the still-published buffer (:3947-3958), so a publish by setState (:1957) or stageSlotEdit (:4020) between the two goes to another buffer and is erased. getState then reads the message-thread mirror (:2043-2053), so the saved state holds it while the audio does not. The window is a couple of instructions and any later edit restages all four slots (:4014), so it is very rare in real use."
+    },
+    {
+      "id": "SER-116",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "applyEditMessage runs at once and syncAuthoringMirrorFromDropdowns reads morphParams_.slot[] (processor.cpp:3978-3986), which still holds the old index until process() delivers the dropdown change, so the edit is built on the old spectrum. The next call consumes the handoff (:1384) before slicer_->run (:1440) applies the dropdown, whose factory reload overwrites that slot (:3377-3383). The mirror meanwhile keeps the old spectrum plus edit, so getState (:2043-2053) saves something other than what plays; it needs a dropdown pick and an edit with no process() call in between."
+    },
+    {
+      "id": "SER-099",
+      "verdict": "confirmed",
+      "severity": "low",
+      "reasoning": "combFundamentalHz clamps to 1000 Hz (continuous_body.h:3273-3276) as does the bank (timevar_comb_bank.h:94, :574), and with the 1 ms delay floor (continuous_body.h:3281-3289, timevar_comb_bank.h:685) combs with f0*sqrt(1+0.45n) above 1000 Hz collapse to 1 ms from about 555 Hz. The 1000 Hz saturation is documented behaviour (specs/seraphis-phase4-continuous-body/spec.md:2181-2183), which covers the headline; the earlier merging of the upper combs is not stated there. It affects only the Chamber material's resonance in the high register, while the cloud still plays the right pitch."
+    }
+  ]
+}

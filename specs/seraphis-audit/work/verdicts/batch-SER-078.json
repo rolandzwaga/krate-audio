@@ -1,0 +1,35 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "SER-078",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "harmonic_cloud.h:1236-1242 scales drift by (n/64)*u and the lane RMS is 0.5 (kDriftInternalStd, :156), so at 50 cents partials 1-8 settle at about 1.5 cents RMS, and the C_param/D_drift rows in probes/audit_audibility-results.txt match. The law itself is a documented decision (phase2 spec FR-022/Q8, upper partials wander more), but the knob being near-inaudible does not follow from it; high partials at high Richness still move more. The cold start is only after a cloud reset and is then kept across notes (idle voices do not advance the lanes, seraphis_voice.h:1175-1188)."
+    },
+    {
+      "id": "SER-052",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "seraphis_engine.h:1547-1549 calls only voices_[i].noteOn() for a finished, non-orphan slot; SeraphisVoice::noteOn (seraphis_voice.h:529-547) does not touch the frozen oscillator, and the pending bit was cleared at capture (:1197-1198), so only teardownAndStart (:1498) or a non-finite reset re-arms it. Holding a capture is what a latched freeze does (FR-030a), but which slots keep old pitches depends on hidden slot history. It needs Freeze on with the voice able to finish (mix near 0)."
+    },
+    {
+      "id": "SER-089",
+      "verdict": "confirmed",
+      "severity": "low",
+      "reasoning": "noteOn reuses the slot already playing the pitch (seraphis_engine.h:498-505) and voice_allocator.h:257-280 releases every Active voice with that note on the first note-off, with no open-note count; processor.cpp:129-133 passes only the pitch. The trace holds, but it needs overlapping note-ons of one pitch into one instance, it releases with a tail rather than sticking, and first-off-releases is common synth behaviour."
+    },
+    {
+      "id": "SER-093",
+      "verdict": "confirmed",
+      "severity": "low",
+      "reasoning": "voice_allocator.h:334-358 releases every Active or Releasing slot with index >= count regardless of free lower slots, and seraphis_engine.h:449-458 turns that into voices_[i].noteOff(). Releasing excess slots as a musical release is documented (phase7 spec FR-040 and edge case 8), but neither considers a sole held note in a high slot; it takes a polyphony change during a held note, and the note fades with its tail."
+    },
+    {
+      "id": "SER-077",
+      "verdict": "refuted",
+      "severity": "low",
+      "reasoning": "The arithmetic is right (base is the Aether Width parameter, processor.cpp:3496, and aether_reverb.h:2540 clamps to 1), but seraphis_macro_matrix.h:329-342 documents this exact saturation at the default as deliberate: the row keeps FR-062's normative sign and acts when the user sets width below 100 %."
+    }
+  ]
+}

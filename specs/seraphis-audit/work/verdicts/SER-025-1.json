@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "SER-025",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "spectral_morph_engine.h:671-676 lerps log2 ratio and amplitude of partial i of slot A with partial i of slot B, and seraphis_voice.h:1066 passes the result straight to the cloud; nothing matches partials or corrects the pitch. I compiled the engine with Entropy 0 and Bloom 0: Organ to Vowel at 0.5 gives 0.707, 1.414 (strongest), 2.121, 2.828, 3.873, Sine Stack to Hollow gives 1, 2.449, 3.873, 5.292, 6.708, and the same engine with the Wander Lamp settings (tools/seraphis_preset_defs.h:1002-1015, Spline, 0.1 journeys per second) moves the partial that starts on the note between 1.0 and 2.0 times the note without end. Index pairing with geometric ratios is a written decision (specs/seraphis-phase3-spectral-morph/spec.md:406-413 and FR-041 at :779), but it only argues geometric against linear interpolation and predates Organ, whose first partial is 0.5 (spectral_state.h:366); no text accepts a pitch shift of 6 semitones, so the fix needs a user ruling because it changes the decided law. Reach: both ends of the journey are correct and most presets rest at Position 0, but the Bloom macro also moves the position from slot 0 to slot 1 (seraphis_macro_matrix.h:305-310), and eight factory presets hold Organ in one of the two slots. I did not check the cited papers, and the finding's own probe output is not stored in specs/seraphis-audit/probes/; its dB values are about 2.7 dB below mine by a constant offset, its ratios are identical."
+    }
+  ]
+}

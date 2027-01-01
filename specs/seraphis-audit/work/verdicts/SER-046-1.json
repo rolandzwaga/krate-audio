@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "SER-046",
+      "verdict": "confirmed",
+      "severity": "low",
+      "reasoning": "The test gap is real: measureImpulseT60 (aether_reverb_test.cpp:420-427) fits the unfiltered envelope at damping 0, clause D (:777-804) only compares an 8 kHz / 250 Hz ratio at damping 1 with the one at damping 0, and the BR-044 case (:4519-4534), which the finding does not mention, has 250 Hz to 8 kHz bands but compares them only with the 44.1 kHz result, never with the set decay. The preset arm asks only for dropDb >= min(0.5 * 60 * W / RT60, 20 dB) (preset_render_sweep_test.cpp:267-275, :916, :938), so a decay that is too fast cannot fail; the factor 0.5 and the broadband metric are deliberate (:189-193; phase 6 spec SC-005, :1668-1686), but neither note covers the missing band or upper check. The gap hides a real deviation: audit_accuracy-D1_decay15.csv shows -45 % at 125 Hz and -29 % at 250 Hz for size 0.5, and -19 % / -14 % at the default 4 s. Low, because the audible defect is SER-004 (the in-loop blocker, aether_reverb.h:4362-4367), this item has no effect on the sound of its own, and the tilt is already known and documented (aether_reverb.h:197-217). The proposed test is weak: at 8 s the 1/T60 loss read from the 4 s and 15 s probe rows predicts about -31 % at 125 Hz against a +-30 % bar and about -18 to -25 % at 250 Hz, so it may not go red; it needs a longer decay, and a fix has to respect FR-016's reason for the blocker."
+    }
+  ]
+}

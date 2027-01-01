@@ -1,0 +1,35 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "SER-074",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "Grains advance by ratio up to 8 (atmosphere_engine.h:2096-2110) and read the ring through two-point weights from LinearReader::indexAt (atmosphere_engine.h:2169-2174) with no band-limiting, and neither that header nor the Phase 5 spec documents aliasing as accepted. Resampling theory makes content above fs/(2r) fold back with only the weak linear-interpolation rolloff, so the mechanism is certain; I did not rerun the quoted dB figures and found no probe file for them. It needs Pitch or Pitch Spread raised (default 0) and source energy above 5.5 to 11 kHz, so it is an edge-setting defect."
+    },
+    {
+      "id": "SER-076",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "finishChunk scales the grains by 1-mix whenever the prepare-time freezeEnabled_ is set (atmosphere_engine.h:2810-2815), which the voice sets true (seraphis_voice.h:115), and an unfrozen oscillator writes zeros (spectral_freeze_oscillator.h:366-368). The processor passes the raw parameter (processor.cpp:3449) and the engine forwards it regardless of the Freeze toggle (seraphis_engine.h:772), so 100 % silences the atmosphere with Freeze off or after releasing it. Phase 5 FR-052 describes a grain/drone crossfade and does not say it should mute while nothing is held."
+    },
+    {
+      "id": "SER-058",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "With AGC off, updateExcitationComp forces the correction to 1 (continuous_body.h:3570-3578) and seedLog2For returns 0 (continuous_body.h:3437-3441), while the seeds are about x20 to x382, and re-enabling only sets a flag (continuous_body.h:1626-1629) so the estimate climbs from 0. The comment documents a fixed gain when AGC is off, but a fixed seed would satisfy that too, so the loss of level is not what the comment justifies. audit_audibility-results.txt:283-284 shows -65 to -70 dB at the default patch; the factory preset Iron Lung reads about 8 dB under the bank median rather than silent."
+    },
+    {
+      "id": "SER-059",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "The bypass direct path uses rmsGain_ * userDrive_ read once per sub-chunk and applied as a constant (continuous_body.h:3874-3877, 4039, 4053), while setDrive stores the raw value (continuous_body.h:1550-1556) and only the engine path has driveLog10 smoothing (continuous_body.h:3879-3886). The AGC switch steps rmsGain_ the same way (continuous_body.h:4350). It only affects Resonator Bypass with Drive or AGC being changed during sound; I did not rerun the quoted spectral figures."
+    },
+    {
+      "id": "SER-060",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "updateBodyPitch takes referenceHz from the new material_ (continuous_body.h:2324-2332), startFadeTo calls it at once (continuous_body.h:2751), and applyEngineRetune retunes every active slot, the outgoing one included, to the shared bodyHz_ with no exemption (continuous_body.h:2935-2990). The crossfade lasts 500 ms (continuous_body.h:193), so the jump is audible while the old ring fades. At the default Key Tracking of 100 % bodyHz_ does not depend on the material, so only lowered tracking with a live material change is affected."
+    }
+  ]
+}

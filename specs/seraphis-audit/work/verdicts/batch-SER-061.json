@@ -1,0 +1,35 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "SER-061",
+      "verdict": "confirmed",
+      "severity": "low",
+      "reasoning": "applyCloudGeometry (continuous_body.h:2313-2321) snaps DiffusionNetwork every 64 samples, so the allpass delays (diffusion_network.h:550-615) step, and the comment's 'relocates the continuity' does not hold for a delay length. The size of the effect is much smaller than stated: my probe (Glass, 261.6 Hz, Cloud Mix 25 %, peak about 0.17) reads content above 6 kHz of -129 dB at rest, -76 dB (worst 10 ms -67 dB) in a 2 s sweep and -85 dB for a 100 to 90 % step, against the finding's -40 and -61 dB; the largest step at Mix 100 % was 0.040, not 0.054. That is a faint artefact, 50 to 60 dB under the signal, only while Cloud Size moves."
+    },
+    {
+      "id": "SER-075",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "The comb delay is 1/f while the loop also holds the one-pole at comb_filter.h:346-347 (and :387), and configureNonModalSlot and applyNonModalRetune (continuous_body.h:2617, :3135) never subtract its phase delay. My ring measurement on ContinuousBody Chamber, Resonance 1, reproduces the figures: at default Damping 0.25 -5, -10, -20 and -33 cents at 130.8, 261.6, 523.3 and 880 Hz, and -85, -156 and -265 cents at Damping 1. The default Damping parameter is 0.25 (body_params.h:83) and no comment or spec line makes the detune intended."
+    },
+    {
+      "id": "SER-062",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "The only advanceEnvelope call sits in the i < kernelCount_ loop (harmonic_cloud.h:1728-1777), and noteOn (:653-678) does not clear envValue_ for a quiescent cloud, so a removed partial keeps its value. My probe: after a release, restoring Richness raises the level from -28 to -11 dB; on a reused voice partials 3 and 30 stand at 0.998 and 0.90 of target 20 ms into a 5 s attack; adding partials to a held note with a 2 s attack drops the level by 4 dB."
+    },
+    {
+      "id": "SER-063",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "recalculateAmplitudes only retargets the 20 ms normGain_ (harmonic_cloud.h:1552), while updateControl applies the old gainSmoothed_ to the new amplitudes (:1745, advanced at :1793), and Tilt reaches the cloud unsmoothed (processor.cpp:3476, macro-base route). Without a spectral target at 130.8 Hz a 0 to +12 dB/oct jump gives a +8.6 dB 20 ms window and hits the 2.0 clamp (peak 0.67 before); a +6 jump peaks at 1.14. It needs a large, stepped Tilt change on a sounding note."
+    },
+    {
+      "id": "SER-064",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "updatePanGains writes panLeft_ and panRight_ directly (harmonic_cloud.h:1855-1857), the kernel uses them with no smoother, and Stereo Spread is not smoothed upstream (processor.cpp:3477). My probe at 65.4 Hz, Richness 0.6: a 1 to 0 spread jump gives a seam step of 0.274 against 0.051 steady (the absolute figure matches the finding; my ratio is 5.4, not 18), and 1 to 0.5 gives 0.092. This is a click on stepped automation or a preset change; small moves (1 to 0.9) stay below the steady slope."
+    }
+  ]
+}

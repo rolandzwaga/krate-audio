@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "SER-010",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "releaseFreeze() only arms the fade (spectral_freeze_oscillator.h:334-339), and frozen_ is cleared only inside processBlock() (:385-395), which renderFreezeChunk() skips at a settled mix of 0 (atmosphere_engine.h:2732-2741). The retry in seraphis_engine.h:1197-1198 then sees isFreezeCaptured() still true and drops the pending bit without a capture; nothing in the processor path (processor.cpp:2214-2219) guards it, and no spec accepts it: seraphis_voice_test.cpp:1447-1450 only opens the mix first to avoid the trap. Reproduced on the real engine (48 kHz, note 48, default voice parameters, freeze on / off / on at mix 0, then mix 1): the voice still reads captured 2 s after the release, reads not captured 1 s after the mix is raised with the latch on, and its atmosphere layer is exactly zero against -42.1 dB for a single freeze. Medium, not high: it needs an off / on pair while Freeze Mix is 0 (where Freeze is inaudible anyway), one more toggle with the mix up repairs it, and only the atmosphere layer is lost; in the default patch that layer is about 14 dB below the whole voice, so the total changes by only 0.2 dB."
+    }
+  ]
+}

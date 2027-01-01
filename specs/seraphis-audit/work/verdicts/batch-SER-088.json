@@ -1,0 +1,35 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "SER-088",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "processor.cpp:2541-2544 applies master gain before runSendStage (:2591), which only adds the delay return into the bus (:2873-2879) under its own mix ramp, so nothing after the send is under the fader and a frozen or ringing send keeps sounding at Master Gain 0. spec phase10 C-1 (spec.md:506) chose post-fader send so that master gain stays one scalar on everything the limiter sees, and that claim is false for frozen or fed-back energy. It needs the send engaged, with Spectral Freeze for the indefinite case; I did not re-measure the -29.5 dB."
+    },
+    {
+      "id": "SER-094",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "dispatchEvent (processor.cpp:114-137) handles only note-on and note-off, and a grep of plugins/seraphis/src finds no IMidiMapping, getMidiControllerAssignment or setPitchBend caller, so a VST3 host has no route for CC 64, bend or CC 123. FR-019 (phase8 spec.md:475) decides only note expression and MPE out of scope; I found no decision about these three basic controllers. It is a missing capability rather than wrong audio, and ordinary note-offs still release notes."
+    },
+    {
+      "id": "SER-065",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "publishCloudFrame sends fundamentalHz = 0 with no active voice (processor.cpp:4381) but still fills frequencyHz from the focus cloud (:4386-4394), buildPoints draws those whenever partialCount > 0 (cloud_view.cpp:229,248-257), and the vertical drag divides by the C4 fallback (:141-146,525). After a note far from C4 the written ratio is scaled by noteHz/261.63 (a quarter for C2). Phase 11 spec C-4 (spec.md:665) says the Edit axis is drawn from the mirror ratios times referenceHz, so this is not intended."
+    },
+    {
+      "id": "SER-067",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "onMouseMoved re-decides the axis on every move from the total offset (cloud_view.cpp:515-530), so any event where |dx| >= |dy|, including first jitter past the slop, sends a kind-2 pan edit during a pitch drag. Both kinds share editThrottle_.pending (controller.cpp:647-662), so a not-yet-sent ratio value is overwritten, although the local mirror has already applied it (:655). The spec fixes only the per-drag meaning of vertical and horizontal and documents no mid-gesture switching."
+    },
+    {
+      "id": "SER-095",
+      "verdict": "confirmed",
+      "severity": "low",
+      "reasoning": "I ran the Dissolve section on the Linux build: it fails at macro_wiring_test.cpp:1925 via :1215 with rho = -0.836 against 0.9 (series 0.612, peak 0.630, end 0.602), and the case is tagged [.slow] (:1876), which no workflow selects. The primary atmosphere-fraction trend passes (0.164 to 0.697), so only a secondary blur-width metric moving by under 0.03 is red; it is a test-coverage gap with no demonstrated audible defect."
+    }
+  ]
+}

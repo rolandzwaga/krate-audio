@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "SER-004",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "Every delay line passes the 39.8 Hz first-order highpass once per round trip (aether_reverb.h:1853-1857, 4362-4365, 4708), and the Jot gain at :3444 does not compensate for it. My own calculation from kRefDelays8 (:1705) at size 0.5 gives T60 at 110 / 220 / 440 Hz of 5.4 / 16.5 / 36 s for Decay 60 and 2.4 / 3.4 / 3.8 s for the default 4 s, which matches the finding; the probe agrees (audit_accuracy-D1_decay15.csv, size 0.5: 8.2 s in the 125 Hz band, 10.6 s at 250 Hz). The tilt is a documented decision (:181-217, spec phase 6 FR-016: the blocker holds the sub-grain shimmer loop down), but the quoted 36 s / 23 s belong to the maximum size (sum of lines 81712 = 4 x the reference table, :201), and the stability reason does not apply at the default shimmer sends of 0 (aether_params.h:59-60). Medium, not high: at the default decay only the register below about 150 Hz is clearly short (110 Hz 40 %, 220 Hz 15 %), the large errors need long decays, and 'almost no effect above 10 s' holds near 65-110 Hz only, since 220 Hz still goes from 6.9 to 16.5 s. Several factory presets do store 10 to 30 s (seraphis_preset_defs.h:592, 619, 676, 941), so it is reached in real use."
+    }
+  ]
+}

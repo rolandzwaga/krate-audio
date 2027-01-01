@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "SER-017",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "With no idle voice, the engine sets stealTeardown_ (seraphis_engine.h:1469) and the NoteOn row runs teardownAndStart (:1522-1544, :1483-1504), whose silence() and resetForSteal() both call HarmonicCloud::reset(), which clears positionOverridden_ and masked_ (harmonic_cloud.h:349-350); only the body bypass is restored, and the non-finite recovery (:1224-1226) has the same gap. Nothing repairs it: every repushPartialOverrides() call in processor.cpp is keyed on an edit or state load, prepare, seed, polyphony or composed-spread change (:991, :1083, :1401, :2180, :2211, :2505), and cloud reset() leaves the spread value unchanged. Reproduced on the real engine (48 kHz, polyphony 1, all even harmonics masked, partial 0 panned to -1): the first note has 6 partials above 1e-4, even/odd energy below -190 dB and pan -1.000; the stolen note has 12 partials, even/odd energy -3.5 dB and pan -0.237. Factory presets ship such data (Bell Garden masks all even harmonics, tools/seraphis_preset_defs.h:269-273; Sea Glass authors pans, :296-298), so at the default polyphony of 8 with long tails the preset changes timbre voice by voice. SC-014 of specs/seraphis-phase11-ui/spec.md:1801 wants the overrides to survive clearing events and its list does not accept a steal as a loss; one correction to the finding: the editor keeps the masked and overridden flags (from the processor table), but the drawn pan position of the focused voice does move (processor.cpp:4395)."
+    }
+  ]
+}

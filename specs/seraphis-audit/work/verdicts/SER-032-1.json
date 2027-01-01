@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "SER-032",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "SeraphisVoice::noteOn (dsp/include/krate/dsp/systems/seraphis_voice.h:529-547) has no morph_ call, advanceOneChunkLifeOnly (:1175) does not run the morph engine, and only the steal path resets it (seraphis_engine.h:1488-1491 -> seraphis_voice.h:984 -> position_ = 0, spectral_morph_engine.h:256-258), so first use, reuse and steal start differently. I rebuilt the measurement with SeraphisEngine + SeraphisMacroMatrix (polyphony 8, 4 s notes): with the Tide Pool values notes 1-8 start at 0.000, notes 9-16 at 1.121 and note 17 on at 1.500, where they no longer move; with the Wander Lamp values (Spline) reused voices start anywhere from 0.245 to 0.810. It is not a documented decision: the phase 3 spec (spec.md:205-211, Q6) leaves restart or continuation to phase 7 by name, I found no such decision in the phase 7 spec or plan, and the shipped result mixes both policies. Scope: with External travel and Position 0 (the init patch and most factory presets) nothing changes unless the Bloom macro moves the target; it shows in Tide Pool, Wander Lamp and any user patch that uses Position or Spline, while in Glass Carillon (rate 1/600) the spread between voices is only about 0.02-0.04, its larger problem being that the note starts at slot A and not at the set Position 1.0. The steal case is traced in the code, not measured."
+    }
+  ]
+}

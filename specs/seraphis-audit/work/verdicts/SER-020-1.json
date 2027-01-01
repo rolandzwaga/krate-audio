@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "SER-020",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "seraphis_voice.h:376 sets Legato; a same-note repeat reaches the releasing voice as a plain noteOn (voice_allocator.h:843-868, seraphis_engine.h:1567), and multi_stage_envelope.h:111-119 then goes to Sustaining, whose smoother (:356-361) reaches the sustain level in about 5 ms. In Growth mode trigger() is a no-op unless Idle (growth_envelope.h:175-180) and noteOff leaves growth_ alone (seraphis_voice.h:551-556), so the rise is skipped as well (traced, not measured). Legato is a documented decision (specs/seraphis-phase7-voice-engine/spec.md:122-127, :742-748, Edge Case 14 at :2018), but its reason, that the envelope continues 'at the current level', does not hold: re-measured on SeraphisEngine at 48 kHz with the engine defaults (note 57, velocity 100), the envelope goes from 0.055 to 0.549 in 5 ms for a repeat 2 s after note-off, and from 0.00166 to 0.549 after 5 s. The first 100 ms are then at -25.5 and -26.5 dB RMS, against -43.8 dB for a fresh note and -32.3 dB for the held note, so the repeat is about 17 dB louder than a fresh onset and 6 to 7 dB louder than the sustain it is meant to continue. This happens with default settings whenever a pad key is repeated seconds into its release; the fix reverses part of ruling Q8 (no new attack on a repeat), so the user has to confirm it."
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "findings": [
+    {
+      "title": "After Polyphony is lowered, the reverb bloom stays tuned to dead notes: their note-off is never sent",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/systems/seraphis_engine.h",
+      "line": "1270-1288",
+      "problem": "setPolyphony (431-458) calls allocator_.setVoiceCount, which sets every excess slot to Idle at once, also slots that are only releasing. runPostRenderControlStep step 5 raises bloomOffMask_ only for slots the allocator still calls Releasing, so it never fires for these slots. The orphan half of step 4 clears orphanTail_ when the voice has rung out, but does not raise bloomOffMask_; an excess voice that is already finished when Polyphony is lowered gets no note-off either. AetherReverb::bloomNoteOff is therefore never called for that voice index. Its resonators stay driven, and they hold slots of the 32-slot pool, until the same voice index plays again (impossible while Polyphony stays lower), its bloom voice is evicted as the oldest of 8, or the plugin is deactivated.",
+      "consequence": "With Bloom Send up, new notes lose some or all of their own bloom, and partials that lie near the dead note's partials are emphasised instead. It does not heal while Polyphony stays low. Measured at Richness 100 %, Bloom Send 100 %: each of 6 new notes at Polyphony 2 got 0 resonators (32 without the leak). On the wet signal alone (Mix 100 %, three test notes) the level was 1.3 to 4.5 dB too high, single partials near the dead note rose by up to 9 dB (1173 Hz) and the note's own partials moved by -6 to +6 dB. At Mix 50 % (one test note) the total level changed by only 0.3 dB, so it is subtle in a normal mix. All factory presets use Polyphony 8 and Bloom Send defaults to 0, so it needs a user edit, automation or a project with a lower Polyphony.",
+      "evidence": "Code: `if ((orphanTail_ & voiceBit(v)) != 0u && voices_[v].isFinished()) { orphanTail_ &= ~voiceBit(v); }` and `if (allocator_.getVoiceState(v) == VoiceState::Releasing && voices_[v].isFinished()) { allocator_.voiceFinished(v); bloomOffMask_ |= voiceBit(v); }`. Measured on the real Processor at 48 kHz, 512-sample blocks: five notes played one after the other at Polyphony 8 (the fifth is on voice 4), Polyphony set to 2, all keys released, every voice finished: getActiveBloomResonatorCount() = 32, all owned by voice 4, and still 32 after 20 s more (expected 0). Releasing the key before the change gives the same 32. Polyphony 8 to 4 at Richness 50 %, Bloom Send 30 %: 8 left. Chord of 8 at Richness 5 %: 6 left, owners 2 to 7. Chord of 8 at Richness 100 %: 0 resonators left (voice 0 owned the whole pool), but 6 of the 8 bloom voice entries stay taken. Random notes with random Polyphony changes: 4 of 12 runs ended with driven resonators; 0 of 12 with the fix below.",
+      "suggested_fix": "dsp/include/krate/dsp/systems/seraphis_engine.h: add a private helper `void endBloomNote(std::size_t v) noexcept { bloomOnPending_ &= ~voiceBit(v); bloomOnMask_ &= ~voiceBit(v); bloomOffMask_ |= voiceBit(v); }` and call it (1) in runPostRenderControlStep, in the orphan half of step 4, right after `orphanTail_ &= ~voiceBit(v);`; (2) in setPolyphony, in an else branch of `if (!voices_[i].isFinished())`; (3) in step 5 in place of `bloomOffMask_ |= voiceBit(v);`. Clearing the two note-on bits is needed because the processor delivers note-offs before note-ons, so a note-on still waiting for the ended note would otherwise be applied after its note-off. Tried on a scratch copy of the header compiled into the real Processor: all five scenarios above end at 0 driven resonators and the next note gets its full set.",
+      "failing_test": "TEST_CASE(\"Seraphis_BloomReleasedAfterPolyphonyDecrease\", \"[seraphis][bloom]\") in plugins/seraphis/tests/integration/bloom_wander_grid_test.cpp, with SeraphisTest::ProcessorFixture at 48 kHz, 512-sample blocks. Set kPolyphonyId 7/15 (8 voices), kCloudRichnessId 1.0, kAetherBloomSendId 1.0, kEnvReleaseMsId 0.35, kCloudDecayId 0.0. Play notes 36, 43, 48, 52 one at a time, each held 0.3 s, released, and rendered until engineForTest()->getRenderingVoiceCount() and getActiveVoiceCount() are both 0. Hold note 55 for 1 s and REQUIRE reverbForTest()->getActiveBloomResonatorCount() == 32 (proof that the test is not vacuous). Set kPolyphonyId 1/15 (2 voices), render 0.1 s, send note-off 55, render until both counts are 0 plus 8 blocks. CHECK getActiveBloomResonatorCount() == 0 (today 32). Add a section that sends the note-off 0.05 s before the Polyphony change (today also 32)."
+    },
+    {
+      "title": "A zero-length note leaves its bloom resonators driven until its voice slot plays again",
+      "severity": "low",
+      "file": "dsp/include/krate/dsp/systems/seraphis_engine.h",
+      "line": "1254-1288",
+      "problem": "For a note-on and note-off at the same sample, steps 4 and 5 raise the bloom note-on and note-off bits in the same control step, and Processor::deliverBloomEvents sends the off first.",
+      "consequence": "At Richness 100 % and Polyphony 8 the silent note keeps all 32 resonators, and the next 7 notes get no bloom.",
+      "evidence": "Engine alone: first chunk after noteOn(60)+noteOff(60) gives noteOnMask 1 and noteOffMask 1, slot state Idle; real Processor: 32 driven resonators after the note in all 6 envelope settings tried, 0 for lengths of 1 to 32 samples.",
+      "suggested_fix": "seraphis_engine.h, runPostRenderControlStep step 5: when a slot retires, also clear its bloomOnPending_ and bloomOnMask_ bits (the endBloomNote helper of the polyphony finding); with it the count is 0 in all 6 settings.",
+      "failing_test": ""
+    }
+  ],
+  "covered": [
+    "dsp/include/krate/dsp/systems/seraphis_engine.h",
+    "dsp/include/krate/dsp/systems/seraphis_voice.h",
+    "dsp/include/krate/dsp/systems/voice_allocator.h",
+    "dsp/include/krate/dsp/effects/aether_reverb.h",
+    "plugins/seraphis/src/processor/processor.cpp"
+  ],
+  "not_checked": [
+    "Listening: the consequence is measured as band levels only, with Bloom Send at 100 %; the Mix 50 % comparison covers one test note.",
+    "The wet level is compared with the same run whose stale bloom voices were released by hand, not with a run at Polyphony 2 from the start, because that run uses other voice slots and so other random seeds.",
+    "No dedicated render for a steal while the note-on is pending or for a same-note retrigger: both are only inside random note runs (12 notes, 200 to 400 blocks, Polyphony 2, 8 and 16; 36 runs without Polyphony changes, 0 leaks). Those runs end-check only, so a leak that healed before the end would not show.",
+    "Non-finite recovery was raised through the engine's test probe (12 random runs, 0 leaks), not by a real non-finite sample, and not combined with a Polyphony decrease.",
+    "setActive off and on (12 random runs): 0 driven resonators right after each deactivation and at the end.",
+    "More than 8 sounding voices: 16 notes at Polyphony 16 with one partial each, 0 left at the end and late ends of evicted voices did nothing; not rendered at higher Richness apart from the random runs.",
+    "The fix was compiled into a scratch build only; the existing test suites were not run against it."
+  ]
+}

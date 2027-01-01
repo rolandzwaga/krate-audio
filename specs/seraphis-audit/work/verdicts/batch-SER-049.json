@@ -1,0 +1,35 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "SER-049",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "snapshotBlockScalars takes one pre-delay length per chunk from the 50 ms smoother (aether_reverb.h:3548-3549) and step B reads both lines at that constant (4560-4563), so a 0 to 100 ms change jumps about 600 samples on the first 64-sample chunk; glideGeometryPerSample does not cover this path. My own probe (220 Hz, mix 1, motion off) shows energy above 1220 Hz rising from -59.6 to -29.4 dB after the step (-42.5 to -24.4 dB with default motion), a smaller rise than the finding quotes but clearly audible. It needs Pre-Delay (default 0) to be moved while sound runs."
+    },
+    {
+      "id": "SER-050",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "The mix is cos/sin equal power with no wet make-up (aether_reverb.h:3546-3547, 4871-4873). My probe with steady noise reproduces the levels: mix 1 at defaults -15.6 dB, mix 0.35 -1.3 dB, mix 0.5 -2.9 dB, decay 1 s -21.4 dB against 20 s -9.6 dB, size 0.1 -8.4 dB against 0.9 -19.7 dB. I found no documented decision on dry/wet loudness (phase 6 spec only says no FR asks for decay-time normalisation, about a peak bound); the drop is modest at the default mix and large only toward full wet."
+    },
+    {
+      "id": "SER-083",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "processChunk advances the lifecycles and then returns at entropy_ == 0.0f before applyStages (entropy_processor.h:279-296), which is the only place life_[i] multiplies the amplitude (829), so a Dead partial goes from factor 0 to 1 in one chunk, smoothed only by the cloud. The comment at 286-292 admits the skip and bounds only its duration, while advanceLifecycles' own note (D5) says such a step must not happen. It needs entropy above 0.75 followed by exactly 0 while notes sound."
+    },
+    {
+      "id": "SER-071",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "initState sets radius_ = 1.0, the clamp ceiling (orbit_modulator.h:276, 305-308), so positive growth has no effect, while negative growth integrates to 0.05 within 9.5/|g| s and growth 0 holds it there. SeraphisVoice::noteOn (seraphis_voice.h:529-549) never restarts the orbit; only reset or resetForSteal does, and idle voices keep ticking it through applySpatialStage (1179). The tooltip (editor.uidesc:545) promises expansion; the default of 0 limits the reach to users of this control."
+    },
+    {
+      "id": "SER-051",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "freeze() pre-synthesizes four frames and skips the ramp-up region, so its first output sample is at full overlap-add level (spectral_freeze_oscillator.h:303-326), and captureFreeze() (atmosphere_engine.h:1026-1038) adds no fade. freezeMixRamp_ only follows setFreezeMix (999-1002), so with the mix already up it is settled and finishChunk (2810-2815) switches from a silent oscillator to the full frozen signal in one sample. It needs Freeze Mix above 0 before Freeze is pressed, and the step scales with that mix."
+    }
+  ]
+}

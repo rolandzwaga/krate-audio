@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "SER-045",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "I found no test that compares level between pitches: the accuracy case keeps every partial below 0.8 Nyquist (dsp/tests/unit/systems/harmonic_cloud_test.cpp:287), the parameter grid uses two fundamentals but checks only finiteness and the upper clamp (:3508-3551), the spectral file's alias case at 4 kHz checks fold-back and its tilt and rate cases use 110 Hz (harmonic_cloud_spectral_test.cpp:130, :729, :1161), and the plugin's end-to-end loudness section has a wide -28 to -12 dBFS peak window on a held note (plugins/seraphis/tests/integration/processor_audio_test.cpp:685-724). The gap hides a live defect: currentNormGainTarget sums baseAmplitude_ over all active partials (harmonic_cloud.h:1834-1842) while updateAntiAliasGain fades those from 0.8 Nyquist to zero (:1609-1624), downstream of that gain. That defect is SER-016, already confirmed there as medium with measured losses of up to about 15 dB at C7 for tilt +6; I read those numbers but did not re-measure them. The audit probe's A1 row (rms spread 0.14 to 0.27 dB, notes 24 to 108) does not contradict it, because it runs at tilt 0 on the neutral patch. This entry has no sound of its own and is the missing regression test of SER-016, whose failing test already covers it, so it is medium at most and best merged into that task."
+    }
+  ]
+}

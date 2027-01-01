@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "SER-033",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "spectral_morph_engine.h:713-737 applies cap = travelRate_ * (numStates_ - 1) * dt in both travel modes, and the registered default is the floor of 1/600 journeys/s (morph_params.h:76, pushed through processor.cpp:3411 and seraphis_engine.h:745), so with the default two states a Position move from 0 to 1 takes 600 s and covers 0.05 in 30 s. The value is a deliberate choice (phase 3 spec.md:548, 'nothing moves fast before it is asked to'), but the phase 7 reason for keeping it, 'Inert under External' (phase 7 spec.md:672), is false, and it defeats FR-019a in the same table, which put Glass in slot 1 so that Bloom's morph row would be audible. The consequence is overstated for Bloom: its other rows (tilt +9 dB/oct, richness, spread, width, shimmer and bloom sends, seraphis_macro_matrix.h:267-325) act without this limiter and the probe rates the macro clearly audible (audit_audibility-results.txt:162), so only its morph row is missing. Glass Carillon (seraphis_preset_defs.h:732-751) sets Position 1.0 and no Travel Rate, so it does start on Shimmer. I rate it medium, a trap: MANUAL.md:237 tells the user that the default full sweep takes ten minutes and to raise Rate, and that one knob cures it; the Spline figures of the finding have no stored probe that I found, but the cap alone limits that mode to 0.5 in 300 s."
+    }
+  ]
+}

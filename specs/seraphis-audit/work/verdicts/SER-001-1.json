@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "SER-001",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "aether_reverb.h:3337-3348 adds depth * breath to Size and scales all delay lengths by 0.25 * 2^(4v) (:3313), and the loop reads those moving lengths directly (:4677), so recirculating sound is pitch-scaled by the length ratio; the default depth is 0.20 (aether_params.h:64) at a 20 s period, pushed by applyAetherTargets (seraphis_engine_config.h:105). Reproduced independently on the real class (48 kHz, 440 Hz burst, mod depth and tide 0, 10 start times): breath 0 gives at most 5 cents error, breath 0.20 gives mean 233 / max 425 cents after 1 s and mean 435 / max 775 cents after 2 s, breath 0.80 up to 1945 cents after 1 s. With a held 440 Hz tone at depth 0.20, 26 to 78 % of the wet power was more than 50 cents off pitch in 10 of 11 windows, against 0 % at depth 0. FR-070 of specs/seraphis-phase6-aether-space/spec.md:1147 does decide that Size breathes, but it treats this as room size and never mentions the pitch shift, so it is not a documented acceptance; at the default mix of 0.35 the effect is in the shipped sound. The finding has no stored probe in specs/seraphis-audit/probes, but its numbers match this re-measurement."
+    }
+  ]
+}

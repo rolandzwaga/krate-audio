@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "SER-036",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "In Synced mode process() retargets baseDelaySmoother_ to the note length (dsp/include/krate/dsp/effects/spectral_delay.h:429-449), setTimeMode() only stores the mode (:679-681), and every frame reads that smoother in both modes (:1316). Processor::pushEffectsParams pushes setBaseDelayMs() only on a first push or when ID 1411 changes (plugins/seraphis/src/processor/processor.cpp:2310-2315), and the 1418 push calls setTimeMode() alone (:2364-2369), so a live sync-off leaves the synced target in place. My own run of the component at 44.1 kHz and 120 BPM: 1000 ms free reads 1000.0, sync on (note index 2) reads 46.9, sync off still reads 46.9 after 2000 blocks with getBaseDelayMs() = 1000.0, and only a new setBaseDelayMs() restores 1000.0. I found no comment or spec that intends this (the phase 10 spec row for 1418 only says setTimeMode), and I did not repeat the finding's 229 ms versus 1100 ms plugin-level reading. The effect is limited to a send that is in use (Delay Mix default 0) and it heals when Delay Time moves, on re-activation, and on a state or preset load, because pushAllSurfaces clears lastPushedFxValid_ (:3879); still, a visible toggle does nothing when switched off and the delay can be wrong by hundreds of ms."
+    }
+  ]
+}

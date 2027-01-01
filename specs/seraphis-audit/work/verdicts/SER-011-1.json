@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "SER-011",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "continuous_body.h:3669-3685 divides the window peak by the plant-lagged engineInEnv_, catches the onset over-read with the 50 ms attack and releases it with 2000 ms; compTarget (:3787) divides by that held value, and the onset law at :3827-3829 stops correcting as soon as charge nears 1 while couplingEnv_ still holds the transient. Reproduced independently at 44.1 kHz (HarmonicCloud into ContinuousBody, 0.5 s linear attack, cloud mix 0): C4 Glass -15.8, -22.0, -29.5 dB in seconds 1-3 and back to -17.3 at 16 s (comp 79 -> 18 -> 79), C4 Metal Plate -31.2 against -18.2, C4 Strings -27.3 against -20.0; Chamber hardly sags (about 3 dB or less). In the real SeraphisVoice at its shipped defaults (attack envelope, entropy, cloud mix 0.25) the correction also falls 79 -> 27 and needs about 10 s to return; against the same render with the suggested latch the body is 8.9 dB too low in second 4 for C4 Glass, 9.6 dB for Metal Plate and 3.9 dB for Strings, and a second note in the same voice sags by 11 dB in second 3, so it is not only a cold start. Part of the level movement in the default patch is the envelope decay (3 dB) and entropy, so the audible sag there is nearer 4 to 10 dB than 9 to 15 dB. The comments at :3801-3820 and :508-509 (T9.56) know the undershoot and mean to remove it, they do not accept it as a Seraphis level law; stored probe audit_accuracy-B1_body.csv also marks the onset swell bad at note 60 for Glass (12.6 dB), Strings (13.1), Ice (11.5) and Metal Plate (6.8)."
+    }
+  ]
+}

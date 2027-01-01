@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "SER-042",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "The gap is real: the Growth section plays one note on a fresh voice (dsp/tests/unit/systems/seraphis_voice_test.cpp:1200-1302), its engine twin also plays one note (seraphis_engine_test.cpp:4387-4511), Seraphis_GrowthNoteInParameterBlockSounds uses one note per render (plugins/seraphis/tests/integration/processor_audio_test.cpp:1196-1240), and the reused-voice case stays in Standard mode and only reuses after reset / prepare / steal (seraphis_voice_test.cpp:912-960). The other Growth hits I found are parameter reach, broadcast and preset coverage, or the block-rate scenario, which compares the plugin with itself. The gap hides a live defect: noteOn only calls growth_.trigger() (seraphis_voice.h:546-548), a no-op unless Idle (growth_envelope.h:175-180), and a normally retired slot gets a plain noteOn without a reset (seraphis_engine.h:1285, :1548). That audible defect is already SER-019, so this entry is only its missing regression test, hence medium and best merged into SER-019's task. The proposed assertion needs a correction: with the 0.7 sustain level the composite never reaches 0.99, so the crossing must be taken relative to the final value."
+    }
+  ]
+}

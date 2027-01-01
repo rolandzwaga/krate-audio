@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "SER-006",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "aether_reverb.h:4674-4677 crossfades the read LENGTH over the 50 ms ramp; under freeze updateGeometry() is skipped (:3968-3969) while breath_ and sizeSm_ keep advancing in runControlStep(), so the first thawed chunk jumps effectiveDelay_ to the live value and the read pointer travels from latchedDelay_ to it. The plugin reaches this through ID 1204 (seraphis_engine_config.h:138) with the shipped breath depth 0.20 (aether_params.h:64), and FR-033 / FR-034 of the phase 6 spec only say that the ramp is reversed and a stored Size then applies, not that a swoop is accepted. The cited measurement is not in the committed probes, so I re-measured AetherReverb alone at 48 kHz, 440 Hz: after a 5 s hold line 7 goes 5781 -> 8809 samples (1.26 samples per sample, reads backwards), off-pitch energy is -7.9 dB frozen and -0.8 dB at the release, against -44.9 dB without a freeze and -45.1 dB with breath 0; holds of 1 to 15 s other than near a whole 10 s half period give -0.6 to -2.1 dB, and Size 0.50 -> 0.65 under freeze gives -1.1 dB. Limits: with the input still sounding at the default mix 0.35 the dry signal masks most of it (-22.6 dB frozen, -18.8 dB at the release), but with the input silent, the usual way to play a frozen tail, it is fully exposed at the same mix (-0.9 dB) and the swept sound keeps recirculating (-4.6 dB one second later)."
+    }
+  ]
+}

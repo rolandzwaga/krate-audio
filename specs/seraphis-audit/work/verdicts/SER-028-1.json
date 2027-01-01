@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "SER-028",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "The stored flag goes ungated from pushAetherParamsIfDirty (processor.cpp:3674-3680) to setFreeze (seraphis_engine_config.h:138); the ramp reaches 1 in 50 ms (aether_reverb.h:1519, 2437-2442) and then multiplies the injection by 0 (:4804-4805), so a freshly prepared reverb stays empty for every later note. Only the spectral freeze has a prime gate (processor.cpp:2407-2414), and no comment or spec accepts an empty frozen reverb; MANUAL.md:471-474 and :507 promise the opposite. Event Horizon and Vast both store 1204 = 1 with mix 0.80 and 0.90 (tools/seraphis_preset_defs.h:1143-1144, 1217-1218), which leaves only the equal-power dry path (aether_reverb.h:3546) at -10.2 and -16.1 dB. The stored probe agrees: -10.3 and -13.1 dB against the bank median and tails of only 2.6 and 2.1 s (audit_audibility-presets.csv:16, 19), rendered through setState plus about 0.26 s of silence. I did not re-render; the freeze-on / freeze-off comparison exists only as summary rows (audit_audibility-results.txt:279-280), and a preset loaded while an older tail still sounds would freeze that old tail instead of silence."
+    }
+  ]
+}

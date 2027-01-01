@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "SER-047",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "The gap is real: every steal in dsp/tests/unit/systems/seraphis_engine_test.cpp is one new note on a settled pool (:1399, :1437, :1483, :1532, :1924, :2041), makeStealScript spaces its steals at least half a cell apart (:3971-3995), the allocation and partition scripts steal one note at a time (:2380-2450), and the note groups sent at one sample go into free slots (:1042, :2128, :2153). The nearest case is clause 5 (:1543-1584), which sends note-ons with nothing rendered, but its victims are Releasing, so it never reaches the Active pass; I found no plugin test with more held notes than the polyphony that checks which notes survive. The gap hides a live defect: with all slots Active, pass 2 of freeChosenVictimSlot takes the lowest level (dsp/include/krate/dsp/systems/seraphis_engine.h:1405-1435) and a just stolen slot has level 0 (seraphis_voice.h:1034), so the next note-on takes the newest note, and the proposed case (polyphony 4, 4 held, 4 new) would keep one of four. That audible defect is SER-040, already confirmed there as medium because it needs more held keys than the polyphony (default 8) with none released; this entry has no sound of its own and is the missing regression test, so it cannot rank higher and is best merged into SER-040's task, whose failing test has the same name. I traced this by reading and did not build or run the proposed test."
+    }
+  ]
+}
