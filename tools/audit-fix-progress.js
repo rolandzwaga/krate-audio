@@ -162,8 +162,12 @@ function caseProblems(cases, batchTasks) {
 /// A task's own fix commits after the batch's base that still stand. `log` is oldest first: [{ sha, subject, body }].
 function fixCommits(log, id) {
     const own = log.filter((c) => new RegExp(`^fix\\([\\w-]+\\): audit ${reEscape(id)}\\b(?!\\.\\d)`).test(c.subject));
-    const undone = new Set(log.flatMap((c) => [...`${c.body}`.matchAll(/This reverts commit ([0-9a-f]{7,40})/g)].map((m) => m[1]))
-        .flatMap((sha) => log.filter((c) => c.sha.startsWith(sha)).map((c) => c.sha)));
+    // Newest first, so that a revert which was itself reverted undoes nothing.
+    const undone = [...log].reverse().reduce((gone, c) => {
+        const target = gone.has(c.sha) ? null : /This reverts commit ([0-9a-f]{7,40})/.exec(c.body);
+        const hit = target && log.find((x) => x.sha.startsWith(target[1]));
+        return hit ? gone.add(hit.sha) : gone;
+    }, new Set());
     return own.filter((c) => !undone.has(c.sha));
 }
 
@@ -478,6 +482,8 @@ async function selfTest() {
     assert.strictEqual(fixCommits(log.slice(0, 2), 'T1.1').length, 1);
     assert.strictEqual(fixCommits(log, 'T1.1').length, 0);
     assert.strictEqual(fixCommits(log, 'T1.10').length, 1);
+    const again = { sha: 'd'.repeat(40), subject: 'Reapply "fix(gradus): audit T1.1, slides"', body: `This reverts commit ${'c'.repeat(40)}.` };
+    assert.strictEqual(fixCommits([...log, again], 'T1.1').length, 1);
 
     // Closing: the gate must be green, newer than the code and name every suite.
     const good = { verdicts: [{ task: 'T1.1', done: true, outcome: 'fixed', missing: [] }], gates: [{ file: 'g', text: 'x\nGATE GREEN gradus_tests cases=3 assertions=9 wall=1s\n', mtime: 10 }], pluginval: { file: 'p', text: 'Completed\nSUCCESS\n', mtime: 10 }, codeChanged: true, suites: ['gradus_tests'], skipped: {}, newestCommitMs: 5 };
