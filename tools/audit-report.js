@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // ==============================================================================
-// audit-report.js — the data side of the economical audit workflows (.claude/workflows/{innexus,ruinae,seraphis}-audit.js)
+// audit-report.js — the data side of the economical audit workflows (.claude/workflows/{innexus,ruinae,seraphis,vorago}-audit.js)
 // ==============================================================================
 // The audit's agents write small JSON files under <audit dir>/work/ and this script does everything that
 // needs no judgement: it checks the files, merges and numbers the findings, prints only what one agent needs, and
@@ -54,6 +54,11 @@ const PLUGINS = {
     },
     seraphis: {
         name: 'Seraphis', prefix: 'SER', dir: 'specs/seraphis-audit', scope: GUARDED('seraphis'),
+        literature: '',
+    },
+    vorago: {
+        name: 'Vorago', prefix: 'VOR', dir: 'specs/vorago-audit',
+        scope: `The parts Vorago shares with Seraphis (harmonic cloud, body, atmosphere, reverb core, life modulators) belong to the Seraphis audit (\`specs/seraphis-audit/\`). Effects ruled engine-limited in Phase 13d were not reported again. ${GUARDED('vorago')}`,
         literature: '',
     },
 };
