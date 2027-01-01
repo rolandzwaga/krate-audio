@@ -1,0 +1,63 @@
+AUDIBILITY PROBE (audit_audibility) - Gradus. Source: audit_audibility.cpp.txt (16 cases, [.][audit-probe], 2 s run).
+
+DEFINITIONS
+host: real Processor, 48 kHz, 512-sample blocks (cut at key times), 120 BPM 4/4, transport running; 4 settle blocks
+  before the clock restarts at 0. Bar = 96000 samples, 1/16 step = 6000.
+list: (onset, length, pitch, velocity) from note-on / note-off output events, FIFO per pitch.
+preset render: setState of the factory .vstpreset, C3 E3 G3 B3 held 16 bars, released, 1 bar tail; then latch off,
+  transport stopped, 2 bars; hang = pitches whose last event is still a note-on.
+parameter render: 8 bars held + 1 bar tail, context per ID range (CSV column "context").
+equal: lists identical. class 0 equal; 1 every difference <= 60 samples / 2 velocity (suspicious); 2 differs.
+section inert: the preset's parameters of that section put back to their registered defaults give an equal list
+  (speed curve: switched off through the SpeedCurveTable message).
+parameter verdict: bad = equal at all values; suspicious = class 1 only.
+CSVs: -presets.csv, -sections.csv (preset,section,class,notesWith,notesWithout,ids), -params.csv
+  (id,name,context,values,distinct,maxClass,verdict,equalPairs,notes,hangMax,midDelaySteps,audioDistinct),
+  -param-values.csv, -audition.csv, -followup*.csv.
+not probed: Bypass/none registered, playheads, 3000 operating mode and 3303 MIDI out (hidden, fixed; intended),
+  per-step parameters other than steps 1, 8, 32; Markov cells other than 0-0, 0-1, 3-3, 6-6.
+note: params CSV rows for 3542..3806 etc. use the final contexts (all artefacts of the first pass fixed).
+
+HARNESS
+Up 1/16, three notes | notes at k x 6000, length 3000, vel 100: wrong = 0 of 16 | 0 | ok
+equal renders | default twice, random presets twice: unequal = 0 | 0 | ok
+default state vs every parameter at its registered default: class 0 | 0 | ok
+Sequencer source, rests cleared | notes in 4 bars + tail = 40 | > 0 | ok
+
+A. PRESETS (60)
+no notes | presets with 0 notes = 0 (min 32) | 0 | ok
+range | pitches outside 0..127 = 0 | 0 | ok
+sameness | pairs with equal list or equal onsets+pitches = 0; equal to default state = 0 | 0 | ok
+determinism/period | Acid_Hypnotic, Retrigger_Stutter period 0.5 bar, Build_and_Drop, Bass_Register_Lock 1 bar | - | ok
+speed curves inert | Breathing_Pulse(vel), Accelerando_Rush(vel,gate), Meditative_Loops(vel,gate), Polymetric_Drift(gate,pitch), Octave_Rain(vel): curve off = equal list; a step-shaped curve sent by message = differs | audible | bad | tools/gradus_preset_generator.cpp setSpeedCurve stores presetIndex + depth but 2 flat points; the processor bakes the points only
+echo gate length | Dotted_Echo, Fading_Canon, Fifth_Cascade, Scatter_Delay, Octave_Rain: mean note length as shipped / with gate scale 1.0x = 107/272, 85/384, 91/365, 64/125, 21/88 ms; shortest echoes 31, 2, 7, 29, 1 ms | echo as intended by the generator ("1.0x gate") | bad | gradus_preset_generator.cpp setMidiDelayStep writes the NORMALIZED value (1.0x -> 0.474) into the plain 0.1..2.0 multiplier; MidiNoteDelay compounds it per repeat
+Gravity mode is one note | Key-Locked_Wander pitches = 2 (59,71), Fading_Canon pitches = 2 (48,60), chord of 4 held; mode list, value Gravity: distinct pitches 2 (one note x 2 octaves) vs 8 in the other modes | walks the chord | bad | NoteSelector::advanceGravity picks the held note nearest the last one, which is itself (distance 0)
+one pitch class | Falling_Legato pitches = 3, all C (32 notes in 16 bars); 6 of 8 steps are ties | a "Down" pattern | bad | preset: ties consume arp notes, so only steps 4 and 8 sound and always get C
+one pitch class | Build_and_Drop pitches = 3, all B, until Fill | - | suspicious | preset: a note every 4th step against a 4-note chord; rests consume arp notes
+gate inert | Falling_Legato, Euclidean_Chord_Maze, Spread_Ninths, Latch_Pad_Builder: gate knob 11 % and 200 % both equal list; with plain modifiers mean length drops 976->30, 250->23, 1601->86, 1919->79 ms. Their gate lane steps are inaudible ("occasional staccato" in Falling_Legato never happens) | audible | bad | presets: every sounding step is followed by a tie/slide (arpeggiator_core.cpp fireStep legato look-ahead)
+chord lane in Chord mode | Euclidean_Chord_Maze (mode Chord): chord lane cleared = equal (128/128), inversion and scale sections also inert; in Up mode clearing it gives class 2 (96 vs 32) | "chord progression" audible | bad | arpeggiator_core.cpp:961 skips the chord lane when ArpMode::Chord; preset combines both
+spice before Dice | pattern with 8-step lanes, no Dice: spice 0.25/0.5/1.0 mean velocity 51 -> 64/76/100, pitches 8/8; 12 presets move spice (e.g. Chaos_Garden, Cosmic_Entropy) and Dice overlays are not saved | spice adds variation | suspicious | ArpeggiatorCore overlays start as velocity 1, gate 1, ratchet 1, condition Always: Spice only flattens until Dice is pressed
+lane swing inert in showcase | Polymetric_Pulse ("Per-Lane Swing"): pitch swing and ratchet swing sections inert | audible | bad | see B, lane swing
+other inert sections | jitter/speed on 1-step lanes (Evolving_Haze chord, inversion jitter; Full_Kitchen_Sink inversion speed), humanize (class 1: Acid_Slide_Machine, Bouncing_Ball_Ratchets, Pedal_Tone_Melody), ratchet lane of Euclidean_Chord_Maze | - | suspicious | preset content
+inert by the harness, not defects | scale on flat pitch lanes; retrigger (no new key); mode AsPlayed = Up for ascending keys; delay gate scale with delay off; modifier-free lanes | - | ok
+claims counted | Fill_Cascade fill on/off notes 352/128, Build_and_Drop 384/192, Tresillo onsets at steps 0,3,6 of 8, Bass_Register_Lock pitches 25..48 | as described | ok
+more than 16 together | 16 presets, up to 224 (Acid_Slide_Machine), Chord_Cascade 156, Metamorphosis 112 | <= 16 | bad | missing note-offs; already reported by audit_accuracy B/B3
+stuck after release + latch off + stop | 18 of 60 presets, up to 13 pitches (Random_Walk_Drift), 11 (5x11_Hypnosis, Metamorphosis) | 0 | bad | already reported by audit_accuracy B3; not new
+same pitch struck twice at one sample | Fifth_Cascade 352, Fading_Canon 120 | 0 | suspicious | MidiNoteDelay echo landing on a dry note or another echo
+
+B. PARAMETERS (contexts by ID range; per-step 1, 8, 32)
+speed curve depth 3500-3507 (F14) | curve enabled on the lane (message, depth 0.5), 5 values: distinct = 1 for all 8 | differs | bad | Processor::applyParamsToEngine pushes depth only for lanes 8, 9; lanes 0-7 get it from setState or the editor's SpeedCurveTable message (knob isEditing), so host automation and controller-side sets are ignored until a reload
+speed curve depth 3706, 3810 (F14 incomplete) | delay and sequencer lane: distinct = 1 | differs | bad | nothing ever enables a curve on lanes 8, 9 (message refuses lane >= 8); registered automatable parameters that do nothing
+lane swing 3391-3398, 3704, 3808 (also 3393, 3395 in presets) | 0/25/50/75/100 %: distinct = 2 of 5; every non-zero amount gives the same list | 5 | bad | advanceLaneBySpeed (arpeggiator_core.cpp ~630-690): integer accumulation at speed 1 against 1+s / 1-s thresholds; the knob is on/off and repeats/skips values, no timing swing
+flat speed curve not neutral | velocity lane len 3 and 7, flat curve (the default SpeedCurveData baked), depth 1.0: 62 of 64 notes get another velocity (len 5, 8, 16 and depth <= 0.5: 0); table min 0.499999970 max 0.500000060 | 0 | bad | bakeToTable / advanceLaneBySpeed: speed 0.99999994 leaves accum < 1, the lane loses a step
+slide time 3181 | slide steps in the modifier lane, audition on, 5 values: events equal, audio equal | differs | bad | setSlideTime has no consumer in Gradus (AuditionVoice has no portamento; no MIDI portamento sent)
+Markov preset 3446 | distinct = 1 | intended (not automatable, controller writes cells) | ok
+accent velocity 3180 | distinct 2 of 5: held velocity 100 clamps at 127 from 32 upward | - | ok
+all other probed parameters | differ, class 2 (see CSV) | differs | ok
+first effect after a mid-run change (steps) | lane steps: when the step comes round (2.8 - 44.8); latch 44.8, retrigger 12.8, free rate 12.8, root note 6.8, accent 4.8; scale quantize input 3302 only on the next key press | - | ok
+
+AUDITION (C4, one long note)
+4000 enabled | off -200 dB, on -18.3 dB RMS | differs | ok
+4001 volume | RMS -inf/-27.2/-21.2/-17.7/-15.2 dB | monotonic | ok
+4002 waveform | centroid 261 / 2410 / 2108 Hz | differs | ok
+4003 decay | RMS -18.6 .. -16.0 dB over 10..2000 ms (sustain level keeps the note up) | differs | ok

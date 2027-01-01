@@ -1,0 +1,8 @@
+check,value,expected
+Up 1/16 three notes: notes,16,16
+Up 1/16 three notes: wrong,0,0
+default rendered twice: class,0,0
+default vs every parameter at its registered default: class,0,0
+random presets rendered twice: unequal,0,0
+default state hash8 full/onsetpitch,2090ad5d035aed03/4bc8d70942d58d03 notes 64,-
+default state 16 bars full/onsetpitch,9e994f5d51bd5483/879b238ea4a5de83,-

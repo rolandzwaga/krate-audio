@@ -1,0 +1,148 @@
+{
+  "findings": [
+    {
+      "title": "Quantize In sends the key one semitone below the root 11 semitones down instead of 1 in 10 of the 15 scales",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/core/scale_harmonizer.h",
+      "line": "389-401",
+      "problem": "buildReverseLookup measures the distance around the octave circle, so for offset 11 (one semitone below the root) degree 0 wins, either as the nearest note or as the tie with the 7th at offset 10 (the earlier degree is kept). quantizeToScale then subtracts linearly: diff = nearestOffset - offset = 0 - 11 = -11. It lands on the root of the octave below, not on the root one semitone above nor on the lower neighbour that its own contract asks for ('When equidistant between two scale notes, rounds down (toward the lower note)').",
+      "consequence": "With Quantize In on and Natural Minor, Dorian, Mixolydian, Phrygian, Locrian, Major Pentatonic, Minor Pentatonic, Blues, Whole Tone or Diminished (H-W), 1 of the 12 keys plays almost an octave too low: B4 in C Natural Minor plays C4. The note also changes its place in the sorted held notes, so Up, Down and the other ordered modes play another order. Factory presets with these scales and Quantize In on are affected (for example Acid Bubbles, Acid Hypnotic, Spice Evolver, Chaos Garden, Jazz Improv).",
+      "evidence": "scale_harmonizer.h:399 'int diff = nearestOffset - offset;  // snap direction: negative = down, positive = up'. Measured with the header, key C, MIDI 60..71: Natural Minor 60 60 62 63 63 65 65 67 68 68 70 60; Blues 60 60 63 63 63 65 66 67 67 70 70 60. ArpeggiatorCore with Natural Minor, Quantize In on and noteOn(71): NoteOn 60. The existing tests never quantise offset 11 in these scales.",
+      "suggested_fix": "dsp/include/krate/dsp/core/scale_harmonizer.h, ScaleHarmonizer::quantizeToScale: keep the Chromatic early return, then replace the lookup with a linear search that tries the lower note first: for (int d = 0; d <= 6; ++d) { if (getScaleDegree(midiNote - d) >= 0) return midiNote - d; if (getScaleDegree(midiNote + d) >= 0) return midiNote + d; } return midiNote; . Leave buildReverseLookup and calculate() alone: calculate() only uses a relative shift and is right at offset 11.",
+      "failing_test": "TEST_CASE(\"ScaleHarmonizer quantizeToScale never moves a note more than 2 semitones\", \"[scale-harmonizer]\") in dsp/tests/unit/core/scale_harmonizer_test.cpp: for all 15 non-chromatic scales, all 12 keys and MIDI notes 12..115, abs(quantizeToScale(n) - n) <= 2 and getScaleDegree(result) >= 0; and with key C, 71 gives 70 in NaturalMinor, Dorian, Mixolydian, Phrygian, Locrian, MinorPentatonic, Blues, WholeTone and DiminishedHW, and 72 in MajorPentatonic.",
+      "sources": [
+        "Lipyanskiy, Harmony and Duality: An introduction to music theory, arXiv:2309.10719v4, 2026, section 3.4 'Playing Outside' and Figure 12: a note outside the pentatonic scale is a semitone from a scale note and resolves to that neighbouring key (B to A#; A to G# or A#), never to the same pitch class in another octave. Full text read."
+      ]
+    },
+    {
+      "title": "Range Mode Wrap folds by the width of the range, not by octaves, so the folded notes are wrong pitch classes",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/processors/arpeggiator_core.cpp",
+      "line": "1040-1045",
+      "problem": "An out-of-range note is mapped with a modulo of span = hi - lo + 1. This keeps the pitch class only when the span is a multiple of 12. An inclusive range of whole octaves (36..60, 24..48) has a span of 25, so every fold moves the note by 25 semitones, two octaves plus a semitone. Any other range transposes by its own arbitrary width.",
+      "consequence": "In Wrap mode every folded note is a wrong note, normally outside the scale and the played chord. With the range of the factory preset Bass Register Lock (24..48, Wrap, 4 octaves) a held E (52) plays 27, 39, 26, 38 (D# and D) and never an E. CHANGELOG and tooltip promise that the note is 'folded back'.",
+      "evidence": "arpeggiator_core.cpp:1033 'const int span = hi - lo + 1;' and :1042 'int offset = ((note - lo) % span + span) % span;'. Measured on ArpeggiatorCore: held 52, E Phrygian, mode Up, 4 octaves, range 24..48 Wrap: NoteOn 27, 39, 26, 38, 27 (unfolded: 52, 64, 76, 88, 52). tools/gradus_preset_generator.cpp:2511 'setNoteRange(p.state, 24, 48, kRangeWrap);'.",
+      "suggested_fix": "dsp/include/krate/dsp/processors/arpeggiator_core.cpp, fireStep, case 0 (Wrap): fold by octaves: while (note > hi) note -= 12; while (note < lo) note += 12; if (note > hi) note = std::clamp(original, lo, hi); (the last line only matters for a range narrower than 12 semitones with no such pitch class in it; keep the unfolded note in 'original'). span is then unused, remove it. Add a CHANGELOG line, because Bass Register Lock changes its sound.",
+      "failing_test": "TEST_CASE(\"ArpeggiatorCore: Range Wrap folds by octaves and keeps the pitch class\", \"[arpeggiatorcore][range]\") in dsp/tests/unit/processors/arpeggiator_core_scalechord_test.cpp: Chromatic, mode Up, octave range 4, held 52, setRangeLow(24), setRangeHigh(48), setRangeMode(0), 4 steps: every NoteOn lies in 24..48 and has note % 12 == 4. Repeat with range 36..55 and held 60, 64, 67: the pitch classes stay {0, 4, 7}. With range 60..64 and held 67 the note stays inside 60..64.",
+      "sources": [
+        "Lipyanskiy, Harmony and Duality: An introduction to music theory, arXiv:2309.10719v4, 2026, section 3.2 'Chords' at Figure 7: 'Harmonically these are equivalent - we are always free to move any note by octaves'; moving by another interval changes the harmony. Full text read."
+      ]
+    },
+    {
+      "title": "Drop-2 on a ninth chord in first or second inversion drops the wrong voice: the array is no longer in pitch order",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/core/chord_generator.h",
+      "line": "163-215",
+      "problem": "applyInversion puts the raised note at the end of the array. In a ninth chord the 9th (root + 14) lies above the raised root (root + 12), so after an inversion the array is not sorted. applyVoicing takes index count - 2 as the second voice from the top. In first inversion that is the 9th, the top voice; in second inversion it is the raised root, the third voice from the top. Root position and third inversion are right.",
+      "consequence": "First inversion C maj9 with Drop-2 comes out as 62 64 67 71 72: the top voice is removed and becomes a whole-tone cluster in the bass, instead of 60 64 67 71 74. Second inversion drops the C (60) instead of the D (62). Two of the four inversions of every 9th chord have the wrong bass note. Spread is affected too, since it picks odd indices of the same unsorted array.",
+      "evidence": "chord_generator.h:181 'chord.notes[chord.count - 1] = static_cast<uint8_t>(raised);' and :210 'size_t dropIdx = count - 2;'. Measured, C major: inv1 close 64 67 71 74 72, drop2 64 67 71 62 72; inv2 close 67 71 74 72 76, drop2 67 71 74 60 76.",
+      "suggested_fix": "dsp/include/krate/dsp/core/chord_generator.h, applyInversion: after the rotation loop sort the valid notes: std::sort(chord.notes.begin(), chord.notes.begin() + std::min(chord.count, chord.notes.size())). Triads and 7ths of 7-degree scales are already sorted, so their results do not change. Sort inside the loop, after each rotation, so that the next inversion always raises the lowest note (pentatonic 9ths need this).",
+      "failing_test": "TEST_CASE(\"ChordGenerator: Drop-2 on an inverted ninth drops the second-highest voice\", \"[chord-generator]\") in dsp/tests/unit/core/chord_generator_test.cpp: C major ninth on 60; First inversion + Drop2, sorted, equals {60, 64, 67, 71, 74}; Second inversion + Drop2, sorted, equals {62, 67, 71, 72, 76}; and after applyInversion alone the notes are ascending for every ChordType and inversion.",
+      "sources": [
+        "Lipyanskiy, Harmony and Duality: An introduction to music theory, arXiv:2309.10719v4, 2026, section 3.2: 'drop 2: remove the second-highest note from the right hand and move it to the left', with the melody as the top note of the chord; the top note stays. Full text read.",
+        "Adegbija, jazznet: A Dataset of Fundamental Piano Patterns for Music Audio Machine Learning Research, arXiv:2302.08632, 2023, section 2 and Figure 1: a scale is ordered by frequency and inversions are rearrangements of the chord. Full text read."
+      ]
+    },
+    {
+      "title": "Strum on a Drop-2, Spread or Random voicing does not run from low to high",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/processors/arpeggiator_core.cpp",
+      "line": "960-978",
+      "problem": "applyVoicing moves notes by an octave in place and fireStep copies them in array order. prepareStrumOffsets spaces the strum by array index, so after Drop-2 or Spread the order of the strum is not the order of pitch.",
+      "consequence": "Strum Up plays a C triad as 60, 52, 67 (Drop-2) or 60, 76, 67 (Spread): the sweep jumps up and down. Every strummed lane chord with these two voicings is affected, with up to 100 ms between the notes, so it is clearly heard. The factory presets Guitar Strum Groove and Full Kitchen Sink use Spread with a strum.",
+      "evidence": "arpeggiator_core.cpp:974 'result.notes[ci] = chord.notes[ci];' and arpeggiator_core.h:1620 'static_cast<float>(i)                   // Up'. Measured, 48 kHz, strum 40 ms, direction Up, triad on 60: Drop-2 NoteOn 60@0, 52@960, 67@1920; Spread 60@0, 76@960, 67@1920.",
+      "suggested_fix": "dsp/include/krate/dsp/processors/arpeggiator_core.cpp, fireStep, chord expansion: after applyVoicing(...) sort chord.notes[0..count) ascending with std::sort before the copy into result (all velocities are equal there, so nothing else has to move). Do it here and not in applyVoicing, because chord_generator_test.cpp pins the voiced notes by index. Chord mode is already sorted by pitch (byPitch).",
+      "failing_test": "TEST_CASE(\"Arp Chord Lane: Strum Up plays voiced chords from low to high\", \"[arpeggiatorcore][chord][strum]\") in dsp/tests/unit/processors/arpeggiator_core_scalechord_test.cpp: 48 kHz, Chromatic, held 60, chord lane Triad, setStrumTime(40), direction 0: for Drop2 the NoteOns ordered by sampleOffset are 52, 60, 67 and for Spread 60, 67, 76; direction 1 gives the reverse."
+    },
+    {
+      "title": "7th and 9th chords in Blues, Whole Tone and the Diminished scales contain no new note, only the root or 3rd an octave higher",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/core/chord_generator.h",
+      "line": "107-145",
+      "problem": "The chord is stacked as degrees +2, +4, +6, +8 in every scale. This gives a 3rd, 5th, 7th and 9th only in scales with 7 degrees. With 6 degrees +6 is the octave of the root and +8 the octave of the +2 note; with 8 degrees +8 is the octave of the root.",
+      "consequence": "On every root, '7th' in Blues and Whole Tone is the Triad plus a doubled root, '9th' there has 3 different pitch classes instead of 5, and '9th' in both Diminished scales is the 7th chord plus a doubled root. With an inversion the doubled root falls on the same key: two NoteOns with the same number at the same sample. The chord lane thus loses one or two of its four chord types in 4 of the 16 scales. (The triad in pentatonic scales is pinned by a test as intended and is not part of this.)",
+      "evidence": "chord_generator.h:108 'constexpr std::array<int, 4> kDiatonicDegrees = {2, 4, 6, 8};'. Measured on root 60: Whole Tone 7th 60 64 68 72, 9th 60 64 68 72 76; Blues 7th 60 65 67 72, 9th 60 65 67 72 77; Diminished W-H and H-W 9th 60 63 66 69 72. ArpeggiatorCore, Whole Tone, 9th, 1st inversion: NoteOn 64, 68, 72, 76, 72 at the same sample.",
+      "suggested_fix": "dsp/include/krate/dsp/core/chord_generator.h, generateChordNotes: choose the degree offsets by ScaleHarmonizer::getScaleIntervals(harmonizer.getScale()).degreeCount: 6 degrees {2, 4, 5, 7}, 8 degrees {2, 4, 6, 9}, otherwise {2, 4, 6, 8}. On C this gives Whole Tone 60 64 68 70 74 (C9 with raised 5th), Blues 60 65 67 70 75 (C7sus4 with raised 9th), Diminished W-H 60 63 66 69 74 and H-W 60 63 66 69 73. Dyad and Triad stay as they are.",
+      "failing_test": "TEST_CASE(\"ChordGenerator: 7th and 9th chords have distinct pitch classes in every scale\", \"[chord-generator]\") in dsp/tests/unit/core/chord_generator_test.cpp: for all 16 scales and every root in the scale between 48 and 59, Seventh has 4 and Ninth 5 different values of note % 12; and the four C chords listed in the fix come out exactly.",
+      "sources": [
+        "Lipyanskiy, Harmony and Duality: An introduction to music theory, arXiv:2309.10719v4, 2026, Appendix A: 7th chords are 'built by adding a 3rd and 7th to the root and 5th', Table 7 (Dominant 7th C E G Bb, Suspended 7th C F G Bb), 'C9, C11, and C13 extend C7 by adding these tones'; section 5.2 for the whole tone scale (6 notes) and the diminished scale (8 notes). Full text read.",
+        "Adegbija, jazznet, arXiv:2302.08632, 2023, section 2: a 7th extension adds a new note to the triad; a tetrad has 4 notes. Full text read."
+      ]
+    },
+    {
+      "title": "Chord notes that clamp to the same key are all sent: one step plays the same note up to four times",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/processors/arpeggiator_core.cpp",
+      "line": "1030-1066",
+      "problem": "Range Mode Clamp (the default mode), and the clamp at 127 in chord expansion, pitch lane and transpose, move several notes of a chord onto one key. Nothing removes the duplicates afterwards, so the step sends several NoteOns for the same channel and key with note id -1, and the same number of NoteOffs.",
+      "consequence": "A 9th chord on 60 with Range High 64 sends NoteOn 60 and four times NoteOn 64 at the same sample. A receiving synth stacks four voices on that key (up to 12 dB louder for identical voices), uses up its polyphony, or cuts its own note when the first of the NoteOffs arrives. MIDI echoes multiply the copies again.",
+      "evidence": "arpeggiator_core.cpp:1047-1048 'case 1: // Clamp  note = std::clamp(note, lo, hi);' followed by result.notes[writeIdx] = note without a check for an equal note. Measured: chord lane 9th, held 60, range 48..64, Clamp: NoteOn 60, 64, 64, 64, 64, all at sample 0. Near the top of the keyboard generateChordNotes(120, Ninth) gives 120 124 127 127 127.",
+      "suggested_fix": "dsp/include/krate/dsp/processors/arpeggiator_core.cpp, fireStep: after the range mapping block (and outside its if, so that the 127 clamp and doubled chord tones are covered) compact result: keep note i only if no kept note j < i has the same number; move its velocity along, keep the higher velocity of the two; set result.count. Only for result.count > 1.",
+      "failing_test": "TEST_CASE(\"Arp Chord Lane: a step never sends the same note twice\", \"[arpeggiatorcore][chord][range]\") in dsp/tests/unit/processors/arpeggiator_core_scalechord_test.cpp: Chromatic, held 60, chord lane Ninth, range 48..64, Clamp: the first step has exactly the NoteOns 60 and 64, one each, and one NoteOff for each; held 120 with the full range: NoteOns 120, 124, 127, one each."
+    },
+    {
+      "title": "A pinned step still plays the chord lane: the Pin Note comes out as a chord",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/processors/arpeggiator_core.cpp",
+      "line": "568-572, 960-978",
+      "problem": "The pin branch sets result.count = 1 and its comment says 'chord expansion disabled for pinned steps', but the chord expansion condition does not test isPinnedStep. Because count is 1, the pinned note is always expanded. In Chord mode, where the chord lane is skipped, the pinned step is a single note.",
+      "consequence": "A pedal tone pinned at 36 with Triad on the chord lane plays 36, 40, 43: a close triad in the bass instead of the drone. The CHANGELOG says that a pinned step 'outputs the fixed Pin Note'. Pitch lane, transpose and range are bypassed for the chord, so its upper notes ignore the range too. The factory preset Full Kitchen Sink combines pins on steps 1 and 9 with a chord lane.",
+      "evidence": "arpeggiator_core.cpp:569 '// Collapse to a single pinned note (chord expansion disabled for pinned steps)' against :960-962 'if (chordType != ChordType::None && arpMode_ != ArpMode::Chord && result.count == 1)'. Measured: held 60, Triad, pin note 36 on step 0: NoteOn 36, 40, 43.",
+      "suggested_fix": "dsp/include/krate/dsp/processors/arpeggiator_core.cpp, fireStep: add '!isPinnedStep &&' to the chord expansion condition at line 960.",
+      "failing_test": "TEST_CASE(\"Arp Chord Lane: a pinned step plays only the Pin Note\", \"[arpeggiatorcore][chord][pin]\") in dsp/tests/unit/processors/arpeggiator_core_scalechord_test.cpp: held 60, chord lane Triad, pitch lane length 2, setPinNote(36), setStepPinned(0, true): step 1 has the single NoteOn 36, step 2 has the triad 60, 64, 67."
+    },
+    {
+      "title": "Source Sequencer: the chord and inversion lanes are dead when the ignored Mode control was left on Chord",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/processors/arpeggiator_core.cpp",
+      "line": "960-962",
+      "problem": "The chord expansion is skipped for arpMode_ == ArpMode::Chord, because that mode already plays all held notes. In Sequencer mode there is always one pattern note and Mode is meant to do nothing (it is in source_mode_disable_list.h), but the check does not look at seqMode.",
+      "consequence": "Whoever switches from Live with Mode = Chord to Source = Sequencer gets single notes whatever the chord, inversion and voicing controls say. The Mode control that causes it is dimmed as inactive.",
+      "evidence": "arpeggiator_core.cpp:961 'arpMode_ != ArpMode::Chord &&'. Measured, Sequencer, pattern step 60, chord lane Triad: Mode Up gives NoteOn 60, 64, 67; Mode Chord gives NoteOn 60 only.",
+      "suggested_fix": "dsp/include/krate/dsp/processors/arpeggiator_core.cpp, fireStep line 961: change the term to '(seqMode || arpMode_ != ArpMode::Chord)'; seqMode is already a local of the function.",
+      "failing_test": "TEST_CASE(\"Sequencer mode plays the chord lane whatever the arp Mode\", \"[arpeggiatorcore][sequencer][chord]\") in plugins/gradus/tests/unit/processor/arpeggiator_core_sequencer_test.cpp: pattern {60}, chord lane Triad, for every ArpMode value: the first step has the NoteOns 60, 64, 67."
+    },
+    {
+      "title": "The preset generator has wrong numbers for Phrygian and Mixolydian: two factory presets play another scale than intended",
+      "severity": "medium",
+      "file": "tools/gradus_preset_generator.cpp",
+      "line": "345-346",
+      "problem": "The constants are kScalePhrygian = 5 and kScaleMixolydian = 7, but the state holds ScaleType values, where 5 is Mixolydian, 6 Phrygian and 7 Lydian. Older presets in the same file use the right numbers (line 1149 '= 6;  // Phrygian', line 1192 '= 5; // Mixolydian').",
+      "consequence": "Bass Register Lock, meant to be E Phrygian (E F G A B C D), runs in E Mixolydian (E F# G# A B C# D), where 3 of the 7 notes differ and the minor bass line becomes major. Evolving Haze, meant to be D Mixolydian, runs in D Lydian (G# and C# for G and C).",
+      "evidence": "gradus_preset_generator.cpp:345 'static constexpr int32_t kScalePhrygian   = 5;', :346 'static constexpr int32_t kScaleMixolydian = 7;', used at :2532 (Bass Register Lock) and :2432 (Evolving Haze); the shipped files hold scaleType 5 with root 4 and scaleType 7 with root 2 (read at byte 928); scale_harmonizer.h:53-55 'Mixolydian = 5', 'Phrygian = 6', 'Lydian = 7'.",
+      "suggested_fix": "tools/gradus_preset_generator.cpp: define the scale constants from the enum, for example static_cast<int32_t>(Krate::DSP::ScaleType::Phrygian), so that Phrygian is 6 and Mixolydian 5; regenerate the two presets plugins/gradus/resources/presets/Arp v1.5/Bass_Register_Lock.vstpreset and Evolving_Haze.vstpreset and name the changed sound in the CHANGELOG.",
+      "failing_test": "TEST_CASE(\"Factory presets Bass Register Lock and Evolving Haze hold their scale\", \"[gradus][presets]\") in plugins/gradus/tests/unit/vst/preset_browser_load_test.cpp: load both files through Processor::setState and check scaleType == static_cast<int>(ScaleType::Phrygian) with rootNote 4, and ScaleType::Mixolydian with rootNote 2."
+    },
+    {
+      "title": "The Transpose value reads 'st' although it counts scale degrees when a scale is on",
+      "severity": "low",
+      "file": "plugins/gradus/src/parameters/arpeggiator_params.h",
+      "line": "1440-1446",
+      "problem": "The value text is always '%+d st', while fireStep applies the number as scale degrees in every scale but Chromatic.",
+      "consequence": "In a major scale '+7 st' is an octave (12 semitones) and '+24 st' is 41 semitones on the root.",
+      "evidence": "arpeggiator_params.h:1443 'snprintf(text, sizeof(text), \"%+d st\", semi);' against arpeggiator_core.cpp:1010-1013; the pitch lane editor does switch between 'deg' and 'st'.",
+      "suggested_fix": "Show 'steps' in formatArpParam for kArpTransposeId, as the tooltip and the manual do.",
+      "failing_test": ""
+    }
+  ],
+  "covered": [
+    "dsp/include/krate/dsp/core/scale_harmonizer.h",
+    "dsp/include/krate/dsp/core/chord_generator.h",
+    "dsp/include/krate/dsp/processors/arpeggiator_core.cpp (chord, pitch, transpose, range and pin parts of fireStep, chord emission)",
+    "dsp/include/krate/dsp/processors/arpeggiator_core.h (noteOn / noteOff quantise, scale setters, strum offsets)",
+    "dsp/include/krate/dsp/primitives/held_note_buffer.h (octave shift and Chord mode)",
+    "plugins/gradus/src/parameters/arpeggiator_params.h (scale, voicing and transpose registration and text)",
+    "plugins/gradus/src/parameters/dropdown_mappings.h",
+    "plugins/gradus/src/controller/source_mode_disable_list.h",
+    "plugins/shared/src/ui/arp_lane_editor.h (pitch value text)",
+    "tools/gradus_preset_generator.cpp (scale constants and the chord, range and pin presets)",
+    "dsp/tests/unit/core/chord_generator_test.cpp",
+    "dsp/tests/unit/core/scale_harmonizer_test.cpp (quantise part)"
+  ],
+  "not_checked": [
+    "Published interval tables for Phrygian, Dorian and the other modes were compared by their names and step patterns (jazznet, Lipyanskiy sections 5.2 and 8.1, Amiot for whole tone); the sources print them as staff notation or relative modes, not as semitone tables. No deviation was found in the 16 tables or in the names on screen.",
+    "Chen and others, Chord jazzification (ISMIR 2020): used only through a text search; it describes chord colouring and voicing choices by a model, not rules for Drop-2 or Spread.",
+    "Himpel, geometry of music perception: used only through a text search; no rule on register limits that applies here.",
+    "Two held keys that Quantize In moves onto the same note were not followed through the held note buffer, because RUI-001 covers the release side."
+  ]
+}

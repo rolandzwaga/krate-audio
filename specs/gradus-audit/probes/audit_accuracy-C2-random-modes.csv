@@ -1,0 +1,105 @@
+mode,markov,scale,held,octaves,longest_repeat,entropy,cond_entropy,never_played,shares
+Random,,,triad,1,10,1.585,1.585,0,60:33.1% 64:33.7% 67:33.1% 
+Random,,,triad,3,10,1.585,1.585,0,60:33.1% 64:33.7% 67:33.1% 
+Walk,,,triad,1,14,1.585,1.000,0,60:33.7% 64:33.0% 67:33.2% 
+Walk,,,triad,3,14,1.585,1.000,0,60:33.7% 64:33.0% 67:33.2% 
+Gravity,,,triad,1,20000,0.000,0.000,2,60:100.0% 64:0.0% 67:0.0% 
+Gravity,,,triad,3,20000,0.000,0.000,2,60:100.0% 64:0.0% 67:0.0% 
+Markov,Uniform,Major,triad,1,10,1.558,1.558,0,60:29.0% 64:28.4% 67:42.6% 
+Markov,Uniform,MajorPentatonic,triad,1,16,1.374,1.374,0,60:29.0% 64:13.8% 67:57.1% 
+Markov,Uniform,Chromatic,triad,1,24,1.160,1.159,0,60:14.5% 64:14.5% 67:71.0% 
+Markov,Uniform,DiminishedWH,triad,1,10,1.558,1.558,0,60:29.0% 64:28.4% 67:42.6% 
+Markov,Jazz,Major,triad,1,8,1.575,1.460,0,60:36.7% 64:28.0% 67:35.4% 
+Markov,Jazz,MajorPentatonic,triad,1,24,1.094,1.090,0,60:26.1% 64:5.1% 67:68.9% 
+Markov,Jazz,Chromatic,triad,1,60,0.766,0.759,0,60:5.5% 64:9.9% 67:84.6% 
+Markov,Jazz,DiminishedWH,triad,1,8,1.575,1.460,0,60:36.7% 64:28.0% 67:35.4% 
+Markov,Minimal,Major,triad,1,63,1.420,0.738,0,60:56.2% 64:25.1% 67:18.7% 
+Markov,Minimal,MajorPentatonic,triad,1,63,1.489,0.828,0,60:46.5% 64:17.9% 67:35.6% 
+Markov,Minimal,Chromatic,triad,1,32,1.514,1.139,0,60:21.5% 64:31.6% 67:46.9% 
+Markov,Minimal,DiminishedWH,triad,1,63,1.420,0.738,0,60:56.2% 64:25.1% 67:18.7% 
+Markov,Ambient,Major,triad,1,6,1.576,1.430,0,60:32.2% 64:29.5% 67:38.3% 
+Markov,Ambient,MajorPentatonic,triad,1,9,1.422,1.281,0,60:34.8% 64:14.0% 67:51.2% 
+Markov,Ambient,Chromatic,triad,1,16,1.196,1.133,0,60:20.2% 64:11.3% 67:68.5% 
+Markov,Ambient,DiminishedWH,triad,1,6,1.576,1.430,0,60:32.2% 64:29.5% 67:38.3% 
+Markov,Classical,Major,triad,1,9,1.583,1.389,0,60:33.1% 64:31.2% 67:35.6% 
+Markov,Classical,MajorPentatonic,triad,1,28,0.973,0.970,0,60:19.1% 64:5.0% 67:75.9% 
+Markov,Classical,Chromatic,triad,1,60,0.753,0.748,0,60:9.8% 64:5.3% 67:84.9% 
+Markov,Classical,DiminishedWH,triad,1,9,1.583,1.389,0,60:33.1% 64:31.2% 67:35.6% 
+Random,,,seventh,1,8,2.000,1.999,0,60:25.7% 64:24.9% 67:24.3% 71:25.1% 
+Random,,,seventh,3,8,2.000,1.999,0,60:25.7% 64:24.9% 67:24.3% 71:25.1% 
+Walk,,,seventh,1,14,2.000,1.000,0,60:25.5% 64:24.8% 67:24.5% 71:25.2% 
+Walk,,,seventh,3,14,2.000,1.000,0,60:25.5% 64:24.8% 67:24.5% 71:25.2% 
+Gravity,,,seventh,1,20000,0.000,0.000,3,60:100.0% 64:0.0% 67:0.0% 71:0.0% 
+Gravity,,,seventh,3,20000,0.000,0.000,3,60:100.0% 64:0.0% 67:0.0% 71:0.0% 
+Markov,Uniform,Major,seventh,1,9,1.950,1.950,0,60:29.0% 64:28.4% 67:28.3% 71:14.3% 
+Markov,Uniform,MajorPentatonic,seventh,1,16,1.374,1.374,1,60:29.0% 64:13.8% 67:57.1% 71:0.0% 
+Markov,Uniform,Chromatic,seventh,1,16,1.665,1.664,0,60:14.5% 64:14.5% 67:13.8% 71:57.1% 
+Markov,Uniform,DiminishedWH,seventh,1,10,1.558,1.558,1,60:29.0% 64:28.4% 67:42.6% 71:0.0% 
+Markov,Jazz,Major,seventh,1,8,1.783,1.661,0,60:36.7% 64:28.0% 67:30.4% 71:5.0% 
+Markov,Jazz,MajorPentatonic,seventh,1,24,1.094,1.090,1,60:26.1% 64:5.1% 67:68.9% 71:0.0% 
+Markov,Jazz,Chromatic,seventh,1,24,1.288,1.242,0,60:16.8% 64:7.8% 67:4.9% 71:70.5% 
+Markov,Jazz,DiminishedWH,seventh,1,8,1.575,1.460,1,60:36.7% 64:28.0% 67:35.4% 71:0.0% 
+Markov,Minimal,Major,seventh,1,63,1.584,0.816,0,60:55.7% 64:23.5% 67:16.5% 71:4.3% 
+Markov,Minimal,MajorPentatonic,seventh,1,63,1.489,0.828,1,60:46.5% 64:17.9% 67:35.6% 71:0.0% 
+Markov,Minimal,Chromatic,seventh,1,27,1.913,1.291,0,60:14.8% 64:20.2% 67:26.7% 71:38.3% 
+Markov,Minimal,DiminishedWH,seventh,1,63,1.420,0.738,1,60:56.2% 64:25.1% 67:18.7% 71:0.0% 
+Markov,Ambient,Major,seventh,1,6,1.928,1.734,0,60:29.9% 64:31.3% 67:26.3% 71:12.6% 
+Markov,Ambient,MajorPentatonic,seventh,1,9,1.422,1.281,1,60:34.8% 64:14.0% 67:51.2% 71:0.0% 
+Markov,Ambient,Chromatic,seventh,1,9,1.748,1.616,0,60:22.1% 64:13.9% 67:12.7% 71:51.3% 
+Markov,Ambient,DiminishedWH,seventh,1,6,1.576,1.430,1,60:32.2% 64:29.5% 67:38.3% 71:0.0% 
+Markov,Classical,Major,seventh,1,9,1.791,1.598,0,60:32.8% 64:31.5% 67:30.6% 71:5.0% 
+Markov,Classical,MajorPentatonic,seventh,1,28,0.973,0.970,1,60:19.1% 64:5.0% 67:75.9% 71:0.0% 
+Markov,Classical,Chromatic,seventh,1,28,1.141,1.129,0,60:13.4% 64:5.7% 67:5.0% 71:75.9% 
+Markov,Classical,DiminishedWH,seventh,1,9,1.583,1.389,1,60:33.1% 64:31.2% 67:35.6% 71:0.0% 
+Random,,,triad over 2 octaves,1,8,2.322,2.321,0,60:19.7% 64:20.5% 67:19.8% 72:20.0% 76:20.0% 
+Random,,,triad over 2 octaves,3,8,2.322,2.321,0,60:19.7% 64:20.5% 67:19.8% 72:20.0% 76:20.0% 
+Walk,,,triad over 2 octaves,1,14,2.322,1.000,0,60:20.6% 64:20.2% 67:19.6% 72:19.6% 76:20.1% 
+Walk,,,triad over 2 octaves,3,14,2.322,1.000,0,60:20.6% 64:20.2% 67:19.6% 72:19.6% 76:20.1% 
+Gravity,,,triad over 2 octaves,1,20000,0.000,0.000,4,60:100.0% 64:0.0% 67:0.0% 72:0.0% 76:0.0% 
+Gravity,,,triad over 2 octaves,3,20000,0.000,0.000,4,60:100.0% 64:0.0% 67:0.0% 72:0.0% 76:0.0% 
+Markov,Uniform,Major,triad over 2 octaves,1,10,1.558,1.558,2,60:29.0% 64:28.4% 67:42.6% 72:0.0% 76:0.0% 
+Markov,Uniform,MajorPentatonic,triad over 2 octaves,1,16,1.374,1.374,2,60:29.0% 64:13.8% 67:57.1% 72:0.0% 76:0.0% 
+Markov,Uniform,Chromatic,triad over 2 octaves,1,10,2.133,2.132,0,60:14.5% 64:14.5% 67:13.8% 72:14.6% 76:42.6% 
+Markov,Uniform,DiminishedWH,triad over 2 octaves,1,10,1.558,1.558,2,60:29.0% 64:28.4% 67:42.6% 72:0.0% 76:0.0% 
+Markov,Jazz,Major,triad over 2 octaves,1,8,1.575,1.460,2,60:36.7% 64:28.0% 67:35.4% 72:0.0% 76:0.0% 
+Markov,Jazz,MajorPentatonic,triad over 2 octaves,1,24,1.094,1.090,2,60:26.1% 64:5.1% 67:68.9% 72:0.0% 76:0.0% 
+Markov,Jazz,Chromatic,triad over 2 octaves,1,6,2.052,1.781,0,60:28.8% 64:9.7% 67:6.9% 72:15.1% 76:39.5% 
+Markov,Jazz,DiminishedWH,triad over 2 octaves,1,8,1.575,1.460,2,60:36.7% 64:28.0% 67:35.4% 72:0.0% 76:0.0% 
+Markov,Minimal,Major,triad over 2 octaves,1,63,1.420,0.738,2,60:56.2% 64:25.1% 67:18.7% 72:0.0% 76:0.0% 
+Markov,Minimal,MajorPentatonic,triad over 2 octaves,1,63,1.489,0.828,2,60:46.5% 64:17.9% 67:35.6% 72:0.0% 76:0.0% 
+Markov,Minimal,Chromatic,triad over 2 octaves,1,25,2.242,1.408,0,60:11.9% 64:15.5% 67:18.3% 72:22.8% 76:31.5% 
+Markov,Minimal,DiminishedWH,triad over 2 octaves,1,63,1.420,0.738,2,60:56.2% 64:25.1% 67:18.7% 72:0.0% 76:0.0% 
+Markov,Ambient,Major,triad over 2 octaves,1,6,1.576,1.430,2,60:32.2% 64:29.5% 67:38.3% 72:0.0% 76:0.0% 
+Markov,Ambient,MajorPentatonic,triad over 2 octaves,1,9,1.422,1.281,2,60:34.8% 64:14.0% 67:51.2% 72:0.0% 76:0.0% 
+Markov,Ambient,Chromatic,triad over 2 octaves,1,6,2.176,2.014,0,60:20.4% 64:13.9% 67:14.6% 72:12.6% 76:38.5% 
+Markov,Ambient,DiminishedWH,triad over 2 octaves,1,6,1.576,1.430,2,60:32.2% 64:29.5% 67:38.3% 72:0.0% 76:0.0% 
+Markov,Classical,Major,triad over 2 octaves,1,9,1.583,1.389,2,60:33.1% 64:31.2% 67:35.6% 72:0.0% 76:0.0% 
+Markov,Classical,MajorPentatonic,triad over 2 octaves,1,28,0.973,0.970,2,60:19.1% 64:5.0% 67:75.9% 72:0.0% 76:0.0% 
+Markov,Classical,Chromatic,triad over 2 octaves,1,6,1.971,1.671,0,60:29.9% 64:6.6% 67:4.9% 72:18.5% 76:40.2% 
+Markov,Classical,DiminishedWH,triad over 2 octaves,1,9,1.583,1.389,2,60:33.1% 64:31.2% 67:35.6% 72:0.0% 76:0.0% 
+Random,,,scale C4 to C5,1,6,3.000,2.997,0,60:12.8% 62:12.3% 64:12.2% 65:12.8% 67:12.9% 69:12.6% 71:12.2% 72:12.3% 
+Random,,,scale C4 to C5,3,6,3.000,2.997,0,60:12.8% 62:12.3% 64:12.2% 65:12.8% 67:12.9% 69:12.6% 71:12.2% 72:12.3% 
+Walk,,,scale C4 to C5,1,12,2.999,1.000,0,60:13.0% 62:12.9% 64:12.6% 65:12.4% 67:12.0% 69:12.0% 71:12.4% 72:12.6% 
+Walk,,,scale C4 to C5,3,12,2.999,1.000,0,60:13.0% 62:12.9% 64:12.6% 65:12.4% 67:12.0% 69:12.0% 71:12.4% 72:12.6% 
+Gravity,,,scale C4 to C5,1,20000,0.000,0.000,7,60:100.0% 62:0.0% 64:0.0% 65:0.0% 67:0.0% 69:0.0% 71:0.0% 72:0.0% 
+Gravity,,,scale C4 to C5,3,20000,0.000,0.000,7,60:100.0% 62:0.0% 64:0.0% 65:0.0% 67:0.0% 69:0.0% 71:0.0% 72:0.0% 
+Markov,Uniform,Major,scale C4 to C5,1,6,2.807,2.806,1,60:14.5% 62:14.5% 64:13.8% 65:14.6% 67:14.1% 69:14.2% 71:14.3% 72:0.0% 
+Markov,Uniform,MajorPentatonic,scale C4 to C5,1,10,2.133,2.132,3,60:14.5% 62:14.5% 64:13.8% 65:0.0% 67:14.6% 69:42.6% 71:0.0% 72:0.0% 
+Markov,Uniform,Chromatic,scale C4 to C5,1,6,2.807,2.806,1,60:14.5% 62:14.5% 64:13.8% 65:14.6% 67:14.1% 69:14.2% 71:14.3% 72:0.0% 
+Markov,Uniform,DiminishedWH,scale C4 to C5,1,9,2.524,2.523,2,60:14.5% 62:14.5% 64:13.8% 65:14.6% 67:28.3% 69:14.3% 71:0.0% 72:0.0% 
+Markov,Jazz,Major,scale C4 to C5,1,4,2.653,2.262,1,60:23.2% 62:14.2% 64:7.0% 65:14.9% 67:22.5% 69:13.3% 71:5.0% 72:0.0% 
+Markov,Jazz,MajorPentatonic,scale C4 to C5,1,6,2.052,1.781,3,60:28.8% 62:9.7% 64:6.9% 65:0.0% 67:15.1% 69:39.5% 71:0.0% 72:0.0% 
+Markov,Jazz,Chromatic,scale C4 to C5,1,4,2.653,2.262,1,60:23.2% 62:14.2% 64:7.0% 65:14.9% 67:22.5% 69:13.3% 71:5.0% 72:0.0% 
+Markov,Jazz,DiminishedWH,scale C4 to C5,1,6,2.268,1.987,2,60:28.8% 62:9.7% 64:6.9% 65:15.1% 67:34.5% 69:5.0% 71:0.0% 72:0.0% 
+Markov,Minimal,Major,scale C4 to C5,1,15,2.800,1.700,1,60:13.4% 62:15.5% 64:14.9% 65:14.6% 67:15.5% 69:14.9% 71:11.2% 72:0.0% 
+Markov,Minimal,MajorPentatonic,scale C4 to C5,1,25,2.242,1.408,3,60:11.9% 62:15.5% 64:18.3% 65:0.0% 67:22.8% 69:31.5% 71:0.0% 72:0.0% 
+Markov,Minimal,Chromatic,scale C4 to C5,1,15,2.800,1.700,1,60:13.4% 62:15.5% 64:14.9% 65:14.6% 67:15.5% 69:14.9% 71:11.2% 72:0.0% 
+Markov,Minimal,DiminishedWH,scale C4 to C5,1,25,2.417,1.488,2,60:12.5% 62:15.9% 64:17.7% 65:21.4% 67:28.5% 69:4.0% 71:0.0% 72:0.0% 
+Markov,Ambient,Major,scale C4 to C5,1,5,2.797,2.575,1,60:17.3% 62:14.4% 64:15.5% 65:14.6% 67:13.7% 69:12.7% 71:11.8% 72:0.0% 
+Markov,Ambient,MajorPentatonic,scale C4 to C5,1,6,2.176,2.014,3,60:20.4% 62:13.9% 64:14.6% 65:0.0% 67:12.6% 69:38.5% 71:0.0% 72:0.0% 
+Markov,Ambient,Chromatic,scale C4 to C5,1,5,2.797,2.575,1,60:17.3% 62:14.4% 64:15.5% 65:14.6% 67:13.7% 69:12.7% 71:11.8% 72:0.0% 
+Markov,Ambient,DiminishedWH,scale C4 to C5,1,6,2.532,2.329,2,60:18.3% 62:13.7% 64:15.1% 65:14.2% 67:26.4% 69:12.3% 71:0.0% 72:0.0% 
+Markov,Classical,Major,scale C4 to C5,1,4,2.511,2.143,1,60:26.4% 62:6.9% 64:5.3% 65:19.4% 67:27.5% 69:9.0% 71:5.5% 72:0.0% 
+Markov,Classical,MajorPentatonic,scale C4 to C5,1,6,1.971,1.671,3,60:29.9% 62:6.6% 64:4.9% 65:0.0% 67:18.5% 69:40.2% 71:0.0% 72:0.0% 
+Markov,Classical,Chromatic,scale C4 to C5,1,4,2.511,2.143,1,60:26.4% 62:6.9% 64:5.3% 65:19.4% 67:27.5% 69:9.0% 71:5.5% 72:0.0% 
+Markov,Classical,DiminishedWH,scale C4 to C5,1,6,2.196,1.886,2,60:29.6% 62:6.5% 64:5.2% 65:18.5% 67:35.1% 69:5.0% 71:0.0% 72:0.0% 

@@ -1,0 +1,33 @@
+{
+  "groups": [
+    ["lanes#1", "measured#1", "process#1"],
+    ["measured#3", "modes#1", "lit-generative#2"],
+    ["lit-generative#1", "modes#3"],
+    ["modes#4", "measured#8"],
+    ["modes#7", "sequencer#5"],
+    ["sequencer#4", "lanes#5"],
+    ["lanes#3", "measured#4"],
+    ["lanes#4", "lit-rhythm#1", "measured#6"],
+    ["lit-harmony#1", "lanes#6"],
+    ["lanes#7", "lit-harmony#7"],
+    ["measured#11", "lanes#8", "lit-harmony#6"],
+    ["lit-harmony#2", "measured#5"],
+    ["lit-harmony#8", "lanes#11", "sequencer#6"],
+    ["lit-rhythm#3", "lanes#14", "july-fixes#3"],
+    ["lit-harmony#3", "measured#10"],
+    ["echoes#1", "measured#12"],
+    ["echoes#2", "measured#7"],
+    ["measured#14", "echoes#6", "parameters#2"],
+    ["echoes#7", "measured#26"],
+    ["parameters#1", "measured#15"],
+    ["measured#16", "parameters#5", "process#4"],
+    ["measured#17", "parameters#6", "process#8", "editor-wiring#3"],
+    ["sequencer#2", "july-fixes#1", "process#3"],
+    ["sequencer#1", "process#2"],
+    ["july-fixes#2", "process#10"],
+    ["parameters#4", "measured#19"],
+    ["lit-harmony#9", "parameters#7"],
+    ["lit-harmony#10", "parameters#8"],
+    ["measured#13", "process#9"]
+  ]
+}

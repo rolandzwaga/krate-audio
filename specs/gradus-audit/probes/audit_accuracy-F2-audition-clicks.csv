@@ -1,0 +1,45 @@
+scenario,note,edge,sample,step_dbfs
+1 note, gate 50 %,24,off,147000,-68.0
+1 note, gate 50 %,24,on,144000,-46.5
+1 note, gate 50 %,60,off,99000,-55.9
+1 note, gate 50 %,60,on,48000,-40.1
+1 note, gate 80 % (default),24,off,70800,-65.5
+1 note, gate 80 % (default),24,on,120000,-17.5
+1 note, gate 80 % (default),60,off,184800,-56.7
+1 note, gate 80 % (default),60,on,96000,-17.5
+1 note, gate 99 %,24,off,53940,-66.1
+1 note, gate 99 %,24,on,120000,-2.8
+1 note, gate 99 %,60,off,149940,-57.3
+1 note, gate 99 %,60,on,96000,-2.8
+Up, 3 notes, gate 80 % (default),24,off,64800,-65.5
+Up, 3 notes, gate 80 % (default),24,on,12000,-24.6
+Up, 3 notes, gate 80 % (default),60,off,10800,-56.3
+Up, 3 notes, gate 80 % (default),60,on,144000,-22.8
+1 note, gate 100 % (the same note struck again),24,off,0,-240.0
+1 note, gate 100 % (the same note struck again),24,on,120000,-2.5
+1 note, gate 100 % (the same note struck again),60,off,0,-240.0
+1 note, gate 100 % (the same note struck again),60,on,96000,-2.5
+Up, 3 notes, gate 50 %,24,off,57000,-64.7
+Up, 3 notes, gate 50 %,24,on,102000,-39.7
+Up, 3 notes, gate 50 %,60,off,105000,-55.2
+Up, 3 notes, gate 50 %,60,on,48000,-40.1
+Up, 3 notes, gate 100 %,24,off,0,-240.0
+Up, 3 notes, gate 100 %,24,on,162000,-8.6
+Up, 3 notes, gate 100 %,60,off,0,-240.0
+Up, 3 notes, gate 100 %,60,on,54000,-8.4
+Up, 3 notes, gate 150 % (overlap),24,off,153000,-73.5
+Up, 3 notes, gate 150 % (overlap),24,on,144000,-8.4
+Up, 3 notes, gate 150 % (overlap),60,off,63000,-59.8
+Up, 3 notes, gate 150 % (overlap),60,on,162000,-8.4
+Chord mode, 3 notes, gate 50 %,24,off,87000,-65.3
+Chord mode, 3 notes, gate 50 %,24,on,96000,-39.6
+Chord mode, 3 notes, gate 50 %,60,off,3000,-56.7
+Chord mode, 3 notes, gate 50 %,60,on,156000,-48.3
+Chord mode, 3 notes, gate 80 %, strum 50 ms,24,off,142800,-74.9
+Chord mode, 3 notes, gate 80 %, strum 50 ms,24,on,1200,-7.2
+Chord mode, 3 notes, gate 80 %, strum 50 ms,60,off,82800,-58.4
+Chord mode, 3 notes, gate 80 %, strum 50 ms,60,on,98400,-10.8
+Chord mode, 10 notes, gate 80 %, strum 50 ms (voices stolen),24,off,137866,-82.0
+Chord mode, 10 notes, gate 80 %, strum 50 ms (voices stolen),24,on,266,-6.9
+Chord mode, 10 notes, gate 80 %, strum 50 ms (voices stolen),60,off,71333,-57.8
+Chord mode, 10 notes, gate 80 %, strum 50 ms (voices stolen),60,on,266,-15.4

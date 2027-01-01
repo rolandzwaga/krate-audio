@@ -1,0 +1,34 @@
+what
+sequencer variant 0 (0 default pitches; 1 varied; 2 varied with keys held): notes 40 hang 0
+sequencer variant 1 (0 default pitches; 1 varied; 2 varied with keys held): notes 40 hang 0
+sequencer variant 2 (0 default pitches; 1 varied; 2 varied with keys held): notes 40 hang 0
+Euclidean_Chord_Maze velDepth 0.50 mode 9 modlen 8 mod: 9 5 3 1 13 1 3 9
+Spread_Ninths velDepth 0.50 mode 1 modlen 6 mod: 3 7 3 9 7 1
+Falling_Legato velDepth 0.50 mode 1 modlen 8 mod: 11 3 3 1 11 3 3 1
+Accelerando_Rush lane 0 curve preset 4 points 2 velLen 6 gateLen 16 pitchLen 16
+Accelerando_Rush lane 1 curve preset 4 points 2 velLen 6 gateLen 16 pitchLen 16
+Accelerando_Rush velDepth 0.85 mode 2 modlen 16 mod: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1
+Accelerando_Rush curves off: class 0 notes 128 vs 128
+Accelerando_Rush step-shaped curve depth 1 sent by message: class 2 notes 128 vs 128
+Breathing_Pulse lane 0 curve preset 1 points 2 velLen 8 gateLen 16 pitchLen 16
+Breathing_Pulse velDepth 0.70 mode 0 modlen 16 mod: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1
+Breathing_Pulse curves off: class 0 notes 256 vs 256
+Breathing_Pulse step-shaped curve depth 1 sent by message: class 2 notes 256 vs 256
+Jazz_Improv velDepth 0.50 mode 11 modlen 16 mod: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1
+Jazz_Improv curves off: class 0 notes 192 vs 192
+Jazz_Improv step-shaped curve depth 1 sent by message: class 0 notes 192 vs 192
+Meditative_Loops lane 0 curve preset 1 points 2 velLen 4 gateLen 16 pitchLen 16
+Meditative_Loops lane 1 curve preset 1 points 2 velLen 4 gateLen 16 pitchLen 16
+Meditative_Loops velDepth 0.30 mode 11 modlen 16 mod: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1
+Meditative_Loops curves off: class 0 notes 64 vs 64
+Meditative_Loops step-shaped curve depth 1 sent by message: class 2 notes 64 vs 64
+Polymetric_Drift lane 0 curve preset 1 points 2 velLen 7 gateLen 5 pitchLen 3
+Polymetric_Drift lane 1 curve preset 2 points 2 velLen 7 gateLen 5 pitchLen 3
+Polymetric_Drift lane 2 curve preset 3 points 2 velLen 7 gateLen 5 pitchLen 3
+Polymetric_Drift velDepth 0.60 mode 0 modlen 16 mod: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1
+Polymetric_Drift curves off: class 2 notes 128 vs 128
+Polymetric_Drift step-shaped curve depth 1 sent by message: class 2 notes 128 vs 128
+Octave_Rain lane 0 curve preset 4 points 2 velLen 6 gateLen 16 pitchLen 16
+Octave_Rain velDepth 0.50 mode 1 modlen 16 mod: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1
+Octave_Rain curves off: class 0 notes 1024 vs 1024
+Octave_Rain step-shaped curve depth 1 sent by message: class 2 notes 1024 vs 1024

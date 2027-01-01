@@ -1,0 +1,107 @@
+{
+  "findings": [
+    {
+      "title": "Gravity mode plays the lowest held note for ever",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/primitives/held_note_buffer.h",
+      "line": "609-644",
+      "problem": "advanceGravity looks for the held note nearest to lastGravityNote_ and does not exclude that note itself. The last played note is still held, so its distance is 0 and it always wins. The first pick is the lowest held note, so that note is repeated until it is released. No test covers the mode.",
+      "consequence": "Gravity never arpeggiates: any chord gives one repeated pitch (with an octave range above 1, the octaves of that one pitch). CHANGELOG promises 'smooth stepwise motion through chords ... voice-leading'. Four factory presets in tools/gradus_preset_generator.cpp use the mode (lines 2475, 2576, 2645, 2923), among them Key-Locked Wander and Cascading Harp.",
+      "evidence": "`int d = std::abs(static_cast<int>(pitched[i].note) - lastGravityNote_); if (d < bestDistance) {...}` with no test for the last note. Measured on NoteSelector, keys 60 64 67, octave range 1, 12 steps: 60 60 60 60 60 60 60 60 60 60 60 60. Octave range 3: 60 72 84 60 72 84 60 72 84 60 72 84.",
+      "suggested_fix": "held_note_buffer.h, NoteSelector: excluding only the last note is not enough (60 64 67 would then alternate 64 67 for ever, because 67 is nearer to 64 than 60 is). Visit every held note once per pass, nearest first: add a member `std::array<bool, 128> gravityVisited_{}`, cleared in reset(). In advanceGravity: if lastGravityNote_ < 0 pick index 0. Otherwise choose the held note with the smallest distance to lastGravityNote_ among those that are not visited and are not lastGravityNote_ (lower pitch on a tie, as now). If there is none, the pass is complete: clear gravityVisited_, mark lastGravityNote_ as visited, and choose again; with one held note pick that note. Mark the pick as visited and store it in lastGravityNote_. Keys 60 64 67 then give 60 64 67 64 60 64 67 64 60. Keep the octave stepping as it is, except where the finding on Octave Mode changes it. Regenerate any golden output that contains Gravity.",
+      "failing_test": "TEST_CASE(\"NoteSelector - Gravity visits every held note, nearest first\", \"[note_selector_gravity]\") in dsp/tests/unit/primitives/held_note_buffer_test.cpp: hold 60, 64, 67, mode Gravity, octave range 1. Assert that the first 9 notes are 60 64 67 64 60 64 67 64 60. Section 2: hold 48 50 55 62 64 69 71, 70 steps: no note is played twice in a row and each held note is played at least 5 times. Section 3: one held note repeats. Section 4: release the last played note between two steps: the next note is a held one."
+    },
+    {
+      "title": "Lowering Octave Range while the arp runs leaves it in an octave that no longer exists; with one key in Up/Down it stays there for ever",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/primitives/held_note_buffer.h",
+      "line": "240-242",
+      "problem": "setOctaveRange changes octaveRange_ but not octaveOffset_, which can then be >= octaveRange_. (1) Sequential order: octaveOffset_ is corrected only when the pattern wraps, so the rest of the pass plays outside the range. (2) advanceDown computes (octaveRange_ - 1) - octaveOffset_, which becomes negative: the notes go up to three octaves BELOW the held ones, and below 0 the cast to uint8_t wraps to 244-255, which the pitch stage clamps to 127. (3) UpDown and DownUp with one held note step the octave only `if (octaveRange_ > 1)`, so at range 1 the stale offset is never corrected.",
+      "consequence": "Turning Octave Range down during play gives wrong notes: too high in Up, Converge, Diverge and As Played, too low in Down, and note 127 in Down with low keys. In Up/Down and Down/Up with one key the arp stays one to three octaves too high until the mode changes, a retrigger or a transport loop, even over new single keys.",
+      "evidence": "`octaveRange_ = std::clamp(octaves, 1, 4);` is the whole setter; applyOctave: `static_cast<uint8_t>(std::min(127, baseNote + octaveOffset * 12))` has no lower limit. Measured, range 4 to 1 at the third octave, keys 36 40 43 47: Up continues 72 76 79 83 36 40; Down continues 11 7 4 0 47 43. Keys 24 28 31, Down: 251 248 244 31 28 24. Range 3 to 1, one key 60, UpDown and DownUp: 84 on all of the next 5000 steps.",
+      "suggested_fix": "held_note_buffer.h, NoteSelector::setOctaveRange: after the clamp add `if (octaveOffset_ >= octaveRange_) octaveOffset_ = 0;` (the position in the pattern stays). In applyOctave clamp to both limits: `std::clamp(static_cast<int>(baseNote) + octaveOffset * 12, 0, 127)`. Ruinae uses the same selector and modulates the octave range, so it gets the same correction.",
+      "failing_test": "TEST_CASE(\"NoteSelector - lowering the octave range takes effect on the next note\", \"[note_selector_octave]\") in dsp/tests/unit/primitives/held_note_buffer_test.cpp: for modes Up, Down, UpDown, DownUp, Converge, Diverge, AsPlayed and both octave modes: hold 36 40 43 47, range 4, advance until the octave offset is 2 or 3 (Sequential: 9 steps, 13 for UpDown and DownUp; Interleaved: 2 steps), then setOctaveRange(1). Assert that each of the next 12 notes is one of the four held pitches. Section 2: one key 60, range 3, UpDown and DownUp, 2 steps, range 1: the next 20 notes are all 60."
+    },
+    {
+      "title": "Markov with the default scale (Chromatic) or a 5 or 6 note scale gives all surplus matrix columns to the highest held note",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/primitives/held_note_buffer.h",
+      "line": "664-742",
+      "problem": "With Chromatic (the default scale) n held notes take degrees 0 to n-1, but the next degree is sampled from all 7 columns. Columns n to 6 have no held note, and the nearest-degree fallback always maps them to degree n-1, the highest key. The same happens with the pentatonic, blues and whole-tone scales, whose degrees 5 and 6, or 6, do not exist at all.",
+      "consequence": "In the default setup a triad plays its top note on 71 % of the steps and the other two on 14 % and 15 %; two keys give 86 % to the upper one. CHANGELOG calls Uniform a 'flat baseline, equivalent to Random' and describes Chromatic as 'held-note-index indexing'. All other matrices get the same pull to the top note, so the cells the user edits do not set the probabilities he sees.",
+      "evidence": "`for (size_t i = 0; i < kMarkovMatrixDim; ++i) { rowSum += markovMatrix_[rowStart + i]; }` sums all 7 columns; the fallback is `const int dist = std::abs(d - targetDegree);`. Measured with the Uniform preset over 7000 steps: Chromatic 60 64 67 gives 977 / 1050 / 4973; Chromatic 60 67 gives 977 / 6023; Minor Pentatonic 60 63 65 67 70 gives 977 / 1050 / 1013 / 957 / 3003.",
+      "suggested_fix": "held_note_buffer.h, advanceMarkov: compute the number of columns that exist, `degrees` = min(size, 7) for Chromatic, else min(degree count of the scale, 7) (detail::kScaleIntervals[scale].degreeCount in scale_harmonizer.h). Use `degrees` instead of kMarkovMatrixDim in the rowSum loop, in the cumulative loop and in the all-zero fallback `rng_.next() % degrees`; the existing normalisation by rowSum then spreads the probability over the real columns. Also clamp currentDegree to degrees - 1, because keys can be released or the scale changed since lastMarkovDegree_ was stored. Keep the nearest-degree fallback for a degree that exists in the scale but is not held (documented). 7-degree scales and 7 held keys do not change.",
+      "failing_test": "TEST_CASE(\"NoteSelector - Markov Uniform is flat over the held notes in Chromatic\", \"[note_selector_markov]\") in dsp/tests/unit/primitives/held_note_buffer_test.cpp: uniform matrix, ScaleType::Chromatic, mode Markov, octave range 1, keys 60 64 67, 7000 steps: each note is played between 2000 and 2700 times (today 977 / 1050 / 4973). Section 2: keys 60 67: each between 3000 and 4000. Section 3: ScaleType::MinorPentatonic root 0, keys 60 63 65 67 70: each between 1100 and 1700."
+    },
+    {
+      "title": "Markov never plays held notes that share a scale degree, the eighth and later keys in Chromatic, or the eighth degree of the diminished scales",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/primitives/held_note_buffer.h",
+      "line": "664-688",
+      "problem": "Each degree keeps only one held note, the lowest. An octave doubling, or an out-of-scale key that noteToScaleDegree rounds to an occupied degree, is dropped. In Chromatic only the first 7 keys get a degree. In the two 8-degree diminished scales degree 7 is rejected.",
+      "consequence": "Notes the player holds stay silent: with C4 E4 G4 C5 in C major the C5 never sounds, and two Cs an octave apart repeat the lower one for ever. CHANGELOG: 'picks the next held note'.",
+      "evidence": "`if (heldNotesByDegree[deg] < 0) { heldNotesByDegree[deg] = i; }` (comment: 'First-come wins on conflict'), `const size_t n = std::min<size_t>(size, kMarkovMatrixDim);` and `if (deg >= 0 && std::cmp_less(deg, kMarkovMatrixDim))`. Measured with Uniform over 7000 steps: C major 60 72 gives 7000 / 0; C major 60 64 67 72 gives 2027 / 1970 / 3003 / 0; C major 60 61 gives 7000 / 0; Chromatic with 9 keys gives 0 for the 8th and the 9th; Diminished WH with all 8 degrees gives 0 for the 8th.",
+      "suggested_fix": "held_note_buffer.h, advanceMarkov: give every held note a degree (Chromatic: i % 7; else noteToScaleDegree(...) % 7). After the degree is chosen, count the held notes of that degree; with one, take it as now and draw no extra random number; with more, take number rng_.next() % count among them.",
+      "failing_test": "TEST_CASE(\"NoteSelector - Markov reaches every held note\", \"[note_selector_markov]\") in dsp/tests/unit/primitives/held_note_buffer_test.cpp: uniform matrix, 7000 steps, for the sets {Major: 60 72}, {Major: 60 64 67 72}, {Major: 60 61}, {Chromatic: 60 62 64 65 67 69 71 72 74}, {DiminishedWH: 60 62 63 65 66 68 69 71}: each held note is played at least 200 times."
+    },
+    {
+      "title": "Octave Mode does nothing in Random, Walk, Gravity and Markov: Interleaved plays the same notes as Sequential",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/primitives/held_note_buffer.h",
+      "line": "562-607, 633-644, 757-770",
+      "problem": "Both branches of advanceRandom, advanceWalk, advanceGravity and advanceMarkovOctave do the same: step octaveOffset_ by one and choose a new note on every call. Interleaved is defined as 'Each note at all octave transpositions before next note'.",
+      "consequence": "The Octave Mode control is dead in 4 of the 12 modes, and Interleaved does not do what it is defined to do.",
+      "evidence": "Random, Sequential branch: `advanceOctaveSequentialAscending();`; Interleaved branch: `++octaveOffset_; if (octaveOffset_ >= octaveRange_) { octaveOffset_ = 0; }`, which is the same operation. Measured, keys 60 64 67, range 3, seed 42, Random: both modes give 60 76 84 67 72 84 60 76 88 67 76 88. Walk, Gravity and Markov are also identical over 20 steps. The specification of the selector, FR-023, asks for every octave of a note before the next one.",
+      "suggested_fix": "held_note_buffer.h: in Interleaved with octaveRange_ > 1, choose a new note only when octaveOffset_ == 0; on the other calls repeat the last chosen note at the next octave. Keep the last choice as a pitch (new member `int lastPickedNote_{-1}`, cleared in reset()) and look it up in `pitched`; if it is no longer held, set octaveOffset_ = 0 and choose a new note. Leave Sequential as it is.",
+      "failing_test": "TEST_CASE(\"NoteSelector - Interleaved repeats each random pick at every octave\", \"[note_selector_octave]\") in dsp/tests/unit/primitives/held_note_buffer_test.cpp: for Random, Walk, Gravity and Markov (uniform matrix, Chromatic), keys 60 64 67, range 3, Interleaved, 30 steps: notes 3k+1 and 3k+2 equal note 3k plus 12 and plus 24."
+    },
+    {
+      "title": "Retrigger Beat misses a bar line that passes while no key is held",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/processors/arpeggiator_core.cpp",
+      "line": "146-158",
+      "problem": "In Live mode with no held key processBlock returns before the bar line is looked for. A bar line in that gap resets neither the selector nor the lanes, which keep the position of the last release.",
+      "consequence": "A player who lifts the hands between chords and comes in a few milliseconds after the downbeat gets a pattern and ten lanes that start in the middle and stay out of line with the bar until the next one. The same chord played on or before the line starts at step 1.",
+      "evidence": "`if (heldNotes_.empty() && sourceMode_ != SourceMode::Sequencer) { ... idle_ = true; ... return eventCount; }` stands before `if (retriggerMode_ == ArpRetriggerMode::Beat) { barBoundaryOffset = detectBarBoundary(ctx); }`. Measured at 120 BPM, 1/8 steps, keys 60 64 67 71 74 released at quarter 3.5 and pressed again at 4.02: the first notes of the bar are 67 71 74 60 64 (4.5 to 6.5); held over the line the bar starts with 60.",
+      "suggested_fix": "arpeggiator_core.cpp, ArpeggiatorCore::processBlock: in the empty-buffer branch, after emitPanicNoteOffs and before the return, add `if (retriggerMode_ == ArpRetriggerMode::Beat && detectBarBoundary(ctx) != SIZE_MAX) { selector_.reset(); swingStepCounter_ = 0; resetLanes(); }`. Nothing sounds there, so no NoteOff is needed. Do not touch the step clock.",
+      "failing_test": "TEST_CASE(\"ArpeggiatorCore: Retrigger Beat -- a bar line without held keys still restarts the pattern\", \"[processors][arpeggiator_core]\") in dsp/tests/unit/processors/arpeggiator_core_core_test.cpp: 48 kHz, 120 BPM, 4/4, 1/8 steps, Up, Retrigger Beat, blocks of 480 samples with syncToMusicalPosition and projectTimeMusic. Hold 60 64 67 71 74 from quarter 0, release at 3.5, press again at 4.02. Assert that the first NoteOn after 4.02 is 60 and the next ones 64, 67. Also put a velocity lane of length 3 on the arp and assert that the first note of the bar uses its step 0."
+    },
+    {
+      "title": "Notes latched in Live keep transposing the Sequencer pattern when no key is held",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/processors/arpeggiator_core.h",
+      "line": "712",
+      "problem": "setSourceMode stores the mode only. Notes that Latch Hold or Add kept after their keys went up stay in heldNotes_, and fireStep takes the last of them as the transposition root in Sequencer mode, where Latch must be inert. Their NoteOff has already been used up under Latch.",
+      "consequence": "Latch a chord, let go, switch Source to Sequencer: the pattern plays transposed and with the velocity of the latched key although nothing is held. Playing and releasing another key goes back to the latched root. It ends at the next transport start, or when the latched key itself is pressed and released. CHANGELOG: 'no held notes = no transposition'.",
+      "evidence": "`void setSourceMode(SourceMode mode) noexcept { sourceMode_ = mode; }` and, in fireStep, `if (!held.empty()) { heldRoot = static_cast<int>(held.back().note); ...}`. Measured: key 72 latched and released in Live, then Sequencer with all pitches at 60: output 72 72 72 72, and again 72 after key 65 was pressed and released; expected 60.",
+      "suggested_fix": "arpeggiator_core.h, setSourceMode: when the mode changes to Sequencer, remove from heldNotes_ every note whose key is not physically down and set latchActive_ = false. Use the pressed-key table that the correction of Ruinae RUI-001 / RUI-005 adds (task T1.1 there); without it, keep a 128-entry table set in noteOn and cleared in noteOff and reset(). Do nothing when the mode is unchanged, since the processor calls the setter on every block. Keys that are still down stay, as the function comment says.",
+      "failing_test": "TEST_CASE(\"Seq transpose: notes latched in Live do not transpose the sequencer\", \"[gradus][source_mode][transpose]\") in plugins/gradus/tests/unit/processor/source_mode_transpose_test.cpp: ArpeggiatorCore in Live with Latch Hold, noteOn(72), noteOff(72), setSourceMode(Sequencer), all steps at 60 and not rests: every NoteOn is 60. Repeat with Latch Add. Section 2: key 72 still down at the switch: NoteOns are 72 until its release, then 60."
+    },
+    {
+      "title": "Changing Latch from Add to Hold with no key down makes the next chord join the old one instead of replacing it",
+      "severity": "low",
+      "file": "dsp/include/krate/dsp/processors/arpeggiator_core.h",
+      "line": "499-501",
+      "problem": "latchActive_ is set only by a release in Hold mode, so after Add it is false and noteOn does not clear the old notes.",
+      "consequence": "The first chord after the switch is merged with everything Add collected, against 'new keys replace'.",
+      "evidence": "`latchMode_ = mode;` only; measured: 60 64 67 latched in Add, switch to Hold, press 62 65 69: held are 60 62 64 65 67 69.",
+      "suggested_fix": "arpeggiator_core.h, setLatchMode: on a change to Hold set `latchActive_ = (physicalKeysHeld_ == 0 && !heldNotes_.empty())`.",
+      "failing_test": ""
+    }
+  ],
+  "covered": [
+    "dsp/include/krate/dsp/primitives/held_note_buffer.h",
+    "dsp/include/krate/dsp/processors/markov_matrices.h",
+    "dsp/include/krate/dsp/processors/arpeggiator_core.h",
+    "dsp/include/krate/dsp/processors/arpeggiator_core.cpp",
+    "dsp/include/krate/dsp/core/scale_harmonizer.h",
+    "plugins/gradus/src/processor/processor.cpp",
+    "plugins/gradus/CHANGELOG.md"
+  ],
+  "not_checked": [
+    "All measurements were made on NoteSelector and ArpeggiatorCore directly, not through the Gradus Processor",
+    "Sequences were run for 3 keys at octave range 3 in both octave modes, and for selected 1, 2, 4, 5, 8 and 9 key cases; 7 keys and range 1 of the directional modes only by reading the code",
+    "The same pitch held on two MIDI channels, and more than 32 keys: read, not measured, not reported",
+    "The statistical quality of Random and Walk beyond reading the generator calls"
+  ]
+}

@@ -1,0 +1,122 @@
+{
+  "findings": [
+    {
+      "title": "Speed Curve bar covers the first cells of the Pitch pin-flag strip",
+      "severity": "high",
+      "file": "plugins/gradus/src/controller/controller_verify_view.cpp",
+      "line": "872-879",
+      "problem": "The speed-curve control container is placed at strip.top + 56, height 14, which is exactly the pin-flag row (DetailStrip header 56, pin row 14). It is opaque and is added to the frame after the DetailStrip, so it lies over the PinFlagStrip (a child of the strip from x=40). It is visible on the Pitch tab and is 74 px wide collapsed, 208 px with the curve enabled.",
+      "consequence": "On the Pitch tab the first pin cells are hidden and cannot be clicked: with 16 steps (23.5 px per cell) step 1 and part of step 2 when collapsed, steps 1 to 7 when the speed curve is on. Those steps cannot be pinned or unpinned in the editor.",
+      "evidence": "constexpr float kContainerY = 56.0f;  // pin row y within strip ... container->setBackgroundColor(VSTGUI::CColor(26, 26, 46, 255)); ... frame->addView(container); detail_strip.h: kTabBarHeight 24 + kPerLaneRowHeight 32, kPinRowHeight 14; pinRect(pinLeft=40, pinTop=56, stripWidth, 70); refreshSpeedCurveBar: r.right = r.left + (curveEnabled ? 208.0f : 74.0f)",
+      "suggested_fix": "controller_verify_view.cpp, constructArpLanes (and the overlayRect comment): move the speed-curve container out of the pin row, for example into the free part of the DetailStrip per-lane row (strip.top + 24..56) where it does not overlap the swing/jitter and lane contextual knobs of editor.uidesc, or into a row of its own. Keep: the toggle, depth knob and preset menu act on the lane the window shows, the bar is hidden on the Delay tab, the depth knob stays bound by tag, and the pin strip columns stay aligned with the pitch bars (left inset 40).",
+      "failing_test": "TEST_CASE \"Gradus: pin strip cells are not covered by the speed curve bar\", plugins/gradus/tests/unit (editor test): open the editor, select the Pitch lane, with the curve off and on; for every pin cell centre assert that frame->getViewAt(point, deep) returns the PinFlagStrip."
+    },
+    {
+      "title": "Scrolled-out Delay lane knobs reappear over the row labels after any parameter sync",
+      "severity": "medium",
+      "file": "plugins/gradus/src/ui/midi_delay_lane_editor.h",
+      "line": "674-684",
+      "problem": "repositionControls hides scrolled-out columns, but updateColumnVisibility sets the six parameter controls of an active step visible without testing the viewport. Every sync (kDirtyMidiDelayLane, also raised by the user's own knob edit) calls setStepValue(kActive) for all 32 steps, which calls it.",
+      "consequence": "With more than 10 steps, after scrolling, turning any knob or receiving automation brings the hidden left column back over the ACTIVE/TIME/FB labels, where it takes clicks and edits a step that is not on screen.",
+      "evidence": "controlPtrs_[static_cast<size_t>(idx)]->setVisible(active); // updateColumnVisibility. One step scrolled out: xMid = 40 - 37.6 + 18.8 = 21.2 px, inside the 40 px label margin.",
+      "suggested_fix": "midi_delay_lane_editor.h, updateColumnVisibility: combine `active` with the same inViewport test repositionControls uses (current scrollOffsetPx_ and column width). Keep: toggling ACTIVE on a visible step shows and hides its column at once, and a host sync keeps the scroll position.",
+      "failing_test": "TEST_CASE \"MidiDelayLaneEditor: sync does not show scrolled-out columns\", plugins/gradus/tests/unit/ui: 16 active steps, scroll by wheel to the end, call setStepValue(0, kActive, 1.0f); assert that step 0's TIME control is not visible."
+    },
+    {
+      "title": "Sequencer Note lane CURVE depth knob does nothing",
+      "severity": "medium",
+      "file": "plugins/gradus/resources/editor.uidesc",
+      "line": "576-583",
+      "problem": "The piano-roll header has a CURVE depth knob (3810). The processor stores the depth for engine lane 9, but no lane 9 speed curve can exist: there is no editor or enable switch for it and notify rejects lane >= 8, so the engine's enabled flag for lane 9 is never true.",
+      "consequence": "A visible, automatable control has no effect on the note stream.",
+      "evidence": "processor.cpp:1237 arpCore_.setLaneSpeedCurveDepth(9, ...); processor.cpp:730 if (lane < 0 || lane >= 8) return kResultFalse; arpeggiator_core.cpp:617 if (laneSpeedCurveEnabled_[laneIdx].load(...) && curveDepth > 0.0f)",
+      "suggested_fix": "editor.uidesc, PianoRollContent: remove the CURVE label and knob (keep parameter 3810 registered and in the state for compatibility), or give lane 9 a curve editor if the feature is wanted. Keep the Speed, Swing, Jitter and Steps controls of that header.",
+      "failing_test": "TEST_CASE \"Gradus: every piano-roll header control changes the engine or is not shown\", plugins/gradus/tests/unit: assert PianoRollContent has no control with tag kArpSequencerNoteLaneSpeedCurveDepthId (or, if a curve is added, that a non-flat curve at depth 1 changes note timing)."
+    },
+    {
+      "title": "Copy/Paste on the Delay lane carries only the Feedback row",
+      "severity": "medium",
+      "file": "plugins/gradus/src/controller/controller_arp.cpp",
+      "line": "109-183",
+      "problem": "The Delay lane header offers Copy and Paste, but the clipboard holds one value per step and the Delay lane maps it to Feedback only; Active, Sync, Time, Decay, Pitch and Gate are neither copied nor pasted.",
+      "consequence": "Copy, change or shift the lane, then Paste: only feedback and length come back, and the other six rows silently keep the changed values.",
+      "evidence": "midi_delay_lane_editor.h getNormalizedStepValue: return getStepValue(step, KnobRow::kFeedback); controller_arp.cpp: kArpMidiDelayFeedbackStep0Id  // MIDI Delay: use feedback as primary step value",
+      "suggested_fix": "controller_arp.cpp, onLaneCopy/onLanePaste: when the lane is the Delay lane and the clipboard source is the Delay lane, store and apply all 7 rows (beginEdit/performEdit/endEdit per parameter, then the length). Keep: pasting a one-row clipboard from another lane behaves as now, and the clipboard stays one per controller.",
+      "failing_test": "TEST_CASE \"Gradus: Delay lane paste restores every row\", plugins/gradus/tests/unit: set the Time and Pitch of step 1, copy, change them, paste; assert both parameters hold the copied values."
+    },
+    {
+      "title": "Piano-roll drag paint skips the column where the drag starts",
+      "severity": "medium",
+      "file": "plugins/gradus/src/ui/piano_roll_view_logic.h",
+      "line": "253-276",
+      "problem": "Mouse down edits nothing, drag painting excludes the start step, and mouse up resolves the start step only if nothing else was painted.",
+      "consequence": "Dragging from step 1 to step 6 places notes on steps 2 to 6 and leaves step 1 a rest (or at its old pitch), so the sequence is missing its first note.",
+      "evidence": "if (stepUnderCursor == dragStartStep_) return PendingEdit{}; ... if (state_ == State::kDragging && lastPaintedStep_ == -1 && dragStartStep_ >= 0) { // single click only",
+      "suggested_fix": "piano_roll_view_logic.h / piano_roll_view.h onMouseMoved: on the first move into another column also apply {dragStartStep_, dragPitch_, isRest=false}. Keep: a click without movement still toggles rest (FR-030), a drag never toggles to rest, each edit has its own beginEdit/endEdit.",
+      "failing_test": "TEST_CASE \"PianoRollView: drag paint includes the start step\", plugins/gradus/tests/unit/ui/piano_roll_view_test.cpp: mouse down on a resting step 0, move to step 3, release; assert the rest flag of step 0 is 0 and its pitch is the pressed pitch."
+    },
+    {
+      "title": "Markov matrix stays drawn over the piano roll in Sequencer mode",
+      "severity": "low",
+      "file": "plugins/gradus/src/controller/controller_view_sync.cpp",
+      "line": "518-527",
+      "problem": "With Arp mode Markov and Source Sequencer the inert matrix is only dimmed and mouse-disabled, although the comment says it is hidden.",
+      "consequence": "A 160x160 translucent panel at (12,120) obscures the piano-roll header and its first columns.",
+      "evidence": "// Markov editor: hide entirely when Source = Sequencer ... views.markovEditor->setAlphaValue(0.4f);",
+      "suggested_fix": "dimForSource and the kDirtyArpMode branch: setVisible(mode == Markov && !sequencer).",
+      "failing_test": ""
+    },
+    {
+      "title": "No editor control for the Accent velocity amount",
+      "severity": "low",
+      "file": "plugins/gradus/resources/editor.uidesc",
+      "line": "1",
+      "problem": "The Modifier lane sets Accent steps and the processor applies accentVelocity, but no control-tag exists for that parameter.",
+      "consequence": "How loud an accent is can only be changed by host automation or the generic parameter view.",
+      "evidence": "processor.cpp:1037 arpCore_.setAccentVelocity(...); no AccentVelocity in editor.uidesc",
+      "suggested_fix": "Add a Modifier-lane contextual knob for kArpAccentVelocityId.",
+      "failing_test": ""
+    },
+    {
+      "title": "Speed curve: Delete after dragging a point past a neighbour removes the wrong point",
+      "severity": "low",
+      "file": "plugins/gradus/src/ui/speed_curve_editor.h",
+      "line": "299-312",
+      "problem": "onMouseUp sorts the points but leaves selectedPointIndex_ at the pre-sort index.",
+      "consequence": "The selection ring jumps to another point and Delete erases it.",
+      "evidence": "data_.sortPoints(); notifyCurveChanged(); // selectedPointIndex_ not updated",
+      "suggested_fix": "onMouseUp: find the dragged point again after sortPoints and reassign selectedPointIndex_.",
+      "failing_test": ""
+    }
+  ],
+  "covered": [
+    "plugins/gradus/src/controller/controller.cpp",
+    "plugins/gradus/src/controller/controller_arp.cpp",
+    "plugins/gradus/src/controller/controller_view_sync.cpp",
+    "plugins/gradus/src/controller/controller_verify_view.cpp",
+    "plugins/gradus/src/controller/editor_views.h",
+    "plugins/gradus/src/controller/source_mode_disable_list.h",
+    "plugins/gradus/src/ui/detail_strip.h",
+    "plugins/gradus/src/ui/ring_renderer.h",
+    "plugins/gradus/src/ui/ring_geometry.h (hit test and radius parts)",
+    "plugins/gradus/src/ui/ring_data_bridge.h",
+    "plugins/gradus/src/ui/ring_display.h",
+    "plugins/gradus/src/ui/midi_delay_lane_editor.h",
+    "plugins/gradus/src/ui/piano_roll_view.h",
+    "plugins/gradus/src/ui/piano_roll_view_logic.h (state machine, playhead)",
+    "plugins/gradus/src/ui/speed_curve_editor.h",
+    "plugins/gradus/src/ui/speed_curve_data.h",
+    "plugins/gradus/src/ui/markov_matrix_editor.h (interaction and drawing)",
+    "plugins/gradus/src/ui/pin_flag_strip.h",
+    "plugins/shared/src/ui/arp_lane_header.h (menus, clicks)",
+    "plugins/shared/src/ui/arp_step_menu.h",
+    "plugins/shared/src/ui/arp_lane_editor.h (transforms)",
+    "plugins/gradus/resources/editor.uidesc (control tags checked against plugin_ids.h, layout of contextual controls and piano roll)"
+  ],
+  "not_checked": [
+    "Step-menu and click editing code of arp_condition_lane.h, arp_chord_lane.h, arp_inversion_lane.h and arp_modifier_lane.h beyond the excerpts read",
+    "plugins/shared/src/ui/arp_lane_container.h, arp_lane.h, arp_lane_view_creator.h",
+    "lane_tab_bar.h, euclidean_center.h, speed_curve_presets.h, pin_flag_strip_logic.h",
+    "Any finding was not reproduced in a running editor"
+  ]
+}

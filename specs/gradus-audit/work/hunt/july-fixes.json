@@ -1,0 +1,52 @@
+{
+  "findings": [
+    {
+      "title": "F3 (Sequencer sibling): pressing Play forgets the held transposition key and its velocity",
+      "severity": "medium",
+      "file": "plugins/gradus/src/processor/processor.cpp",
+      "line": "359-362",
+      "problem": "The F3 fix kept the held notes only for Live mode. On the transport rising edge in Sequencer mode the processor still calls arpCore_.reset(), which clears heldNotes_ and physicalKeysHeld_. In Sequencer mode those are the transposition root and the base velocity, and a key pressed while stopped (or held across stop and play) is still physically down.",
+      "consequence": "Hold a key to transpose, press Play: the pattern plays untransposed at velocity 100 until the key is struck again.",
+      "evidence": "processor.cpp: `if (isSequencer && isPlaying && !wasTransportPlaying_) { arpCore_.reset(); ...`; arpeggiator_core.h reset(): `physicalKeysHeld_ = 0; ... heldNotes_.clear();`; arpeggiator_core.cpp fireStep: `int heldRoot = 60; uint8_t baseVel = 100; if (!held.empty()) { heldRoot = held.back().note; ...`",
+      "suggested_fix": "dsp/include/krate/dsp/processors/arpeggiator_core.h: add restartPatternKeepingKeys() that saves heldNotes_ and physicalKeysHeld_, calls reset(), and restores them; call it instead of arpCore_.reset() in Processor::actOnHostCallFacts (processor.cpp). reset() itself stays as it is for Ruinae.",
+      "failing_test": "TEST_CASE \"Sequencer Play edge keeps the held transposition key\", plugins/gradus/tests/unit/processor/sequencer_transport_gating_test.cpp: Source=Sequencer, one-step pattern pitch 60, transport stopped, NoteOn 67 velocity 0.5, run a block, start transport; assert the emitted NoteOns are pitch 67 with velocity 64, not 60 with 100."
+    },
+    {
+      "title": "F4/GMF-001 (incomplete): a release still waiting in the deferred queue is lost by deactivate and reactivate",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/processors/arpeggiator_core.h",
+      "line": "295-310",
+      "problem": "A humanized step that replaces a sounding chord or ratchet queues the old notes' NoteOffs in deferredEvents_ (up to 20 ms later) and removes those notes from currentArpNotes_. resetRetainingPanicNoteOff keeps only the panic flags and currentArpNotes_, then reset() zeroes deferredEventCount_. setActive(true) and setupProcessing both use it, so emitPanicNoteOffs never sees the queued release.",
+      "consequence": "Deactivating within the humanize delay of such a step (humanize above 0, overlapping gate) leaves the old notes hanging on the MIDI output.",
+      "evidence": "`const auto savedNotes = currentArpNotes_; ... reset();` with reset(): `deferredEventCount_ = 0;`; fireStep releases at humanizedSampleOffset through releaseArpNote -> emitOrDefer and then retainUnreleasedArpNotes drops the notes from tracking.",
+      "suggested_fix": "arpeggiator_core.h resetRetainingPanicNoteOff(): when panic is set, copy the NoteOff entries of deferredEvents_ before reset() and restore them (deferred NoteOns stay dropped); flushDeferredEvents then emits them in the panic discharge.",
+      "failing_test": "TEST_CASE \"Deferred releases survive resetRetainingPanicNoteOff\", dsp/tests/unit/processors (arpeggiator core tests): gate 150 %, humanize 1, chord lane steps of different roots; process until a step has emitted no NoteOff yet for the previous chord (release deferred), then requestPanicNoteOff(), resetRetainingPanicNoteOff(), process; assert every NoteOn ever emitted has a NoteOff."
+    },
+    {
+      "title": "GMF-009 (ratchet sibling): a humanize-delayed first sub-step releases late and cuts the next sub-step",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/processors/arpeggiator_core.cpp",
+      "line": "1215-1218",
+      "problem": "The first ratchet sub-step's NoteOff is measured from its humanized onset (scheduleGate), but later sub-steps stay on the unhumanized grid and fireSubStep neither releases nor cancels the pending off of the same pitch before re-striking it. Once the delay exceeds the gap between gate end and next sub-step, the old NoteOff lands inside sub-step 1.",
+      "consequence": "With humanize on, ratcheted steps randomly play a truncated or nearly silent second hit.",
+      "evidence": "`scheduleGate(result.notes[i], ratchetGateDurations_[0], strumOff)` adds humanizedSampleOffset - sampleOffset; fireSubStep only calls addPendingNoteOff after its NoteOn. At 120 BPM, 1/16, ratchet 4, gate 80 %: sub-step 31.25 ms, gate 25 ms, so any delay over 6.25 ms (humanize 100 % reaches 20 ms) cuts sub-step 1.",
+      "suggested_fix": "arpeggiator_core.cpp fireStep, ratchet path: cap the first sub-step's scheduled release (humanize delay plus gate) at ratchetSubStepDurations_[0] plus the strum offset, minimum 1 sample, when the gate itself does not exceed the sub-step.",
+      "failing_test": "TEST_CASE \"Humanized ratchet sub-step 0 never releases after sub-step 1 starts\", dsp/tests/unit/processors: ratchet 4, 1/16 at 120 BPM, gate 80 %, humanize 1, 32 steps; assert no NoteOff of the pitch falls less than one sub-gate after a sub-step 1..3 NoteOn."
+    }
+  ],
+  "covered": [
+    "specs/_analysis_/gradus-audit-plan.md (findings table, F3, F11/F12)",
+    "specs/gradus-midi-flow-audit-plan.md (findings table, GMF-001)",
+    "plugins/gradus/CHANGELOG.md (1.10.4 to 1.12.2)",
+    "plugins/gradus/src/processor/processor.cpp (lifecycle, process, render, setState, applyParamsToEngine excerpts)",
+    "dsp/include/krate/dsp/processors/arpeggiator_core.h (lifecycle, input, sync, helpers)",
+    "dsp/include/krate/dsp/processors/arpeggiator_core.cpp",
+    "dsp/include/krate/dsp/processors/midi_note_delay.h",
+    "excerpts of Gradus tests and controller ring code"
+  ],
+  "not_checked": [
+    "Hold (no report): F1, F2, F5, F6, F7, F8/F15, F9, F11, F12, F13, F14, F16, F17, F18, F19, GMF-002 to GMF-005, GMF-007, GMF-008, GMF-010 to GMF-013, GMF-015 to GMF-017, GMF-001 apart from the deferred-release case, F3 in Live mode, CHANGELOG re-struck gate / idle first step / rounding / Retrigger Beat / echo delay step / time order / tail. GMF-006 holds under the plugin's event headroom. F10 and GMF-014 are duplication/comment items (out of scope). Most were judged by code read or a named test's presence and assertions; no test was run.",
+    "Outside this area, for the note-lifecycle hunter: a Slide step overwrites currentArpNotes_ and emits no NoteOff for the previous note (arpeggiator_core.cpp 1224-1260); Gradus routes it straight to MIDI out, so check for a hanging note.",
+    "plugins/shared ring and lane-editor changes after July were not re-read beyond the ring callbacks."
+  ]
+}

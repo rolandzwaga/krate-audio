@@ -1,0 +1,679 @@
+preset,section,class,notesWith,notesWithout,params
+Arp Acid/Acid_Bass_303,gate lane,2,340,340,3061 3062 3063 3064 3065 3066 3067 3068 3069 3070 3071 3072 3073 3074 3075 3076 
+Arp Acid/Acid_Bass_303,gate length,2,340,340,3007 
+Arp Acid/Acid_Bass_303,midi delay,0,340,340,3671 3672 3673 3674 3675 3676 3677 3678 3679 3680 3681 3682 3683 3684 3685 3686 3687 3688 3689 3690 3691 3692 3693 3694 3695 3696 3697 3698 3699 3700 3701 3702 
+Arp Acid/Acid_Bass_303,modifier lane,2,340,340,3141 3143 3145 3148 3149 3150 3153 3156 3180 3181 
+Arp Acid/Acid_Bass_303,pitch lane,2,340,340,3103 3105 3107 3110 3112 3113 3116 
+Arp Acid/Acid_Bass_303,ratchet lane,2,340,272,3191 3195 3199 3203 
+Arp Acid/Acid_Bass_303,scale,2,340,320,3300 3302 
+Arp Acid/Acid_Bass_303,velocity lane,2,340,340,3021 3022 3023 3024 3026 3027 3028 3029 3030 3031 3032 3034 3035 3036 
+Arp Acid/Acid_Bubbles,condition lane,2,238,272,3242 3245 3247 3251 3254 3256 
+Arp Acid/Acid_Bubbles,gate lane,2,238,238,3061 3062 3063 3065 3066 3067 3068 3069 3070 3071 3072 3073 3074 3075 3076 
+Arp Acid/Acid_Bubbles,gate length,2,238,238,3007 
+Arp Acid/Acid_Bubbles,humanize,2,238,238,3292 
+Arp Acid/Acid_Bubbles,midi delay,0,238,238,3671 3672 3673 3674 3675 3676 3677 3678 3679 3680 3681 3682 3683 3684 3685 3686 3687 3688 3689 3690 3691 3692 3693 3694 3695 3696 3697 3698 3699 3700 3701 3702 
+Arp Acid/Acid_Bubbles,mode,2,238,238,3001 
+Arp Acid/Acid_Bubbles,modifier lane,2,238,238,3141 3143 3144 3146 3148 3149 3152 3154 3155 3180 3181 
+Arp Acid/Acid_Bubbles,octaves,2,238,238,3002 
+Arp Acid/Acid_Bubbles,pitch lane,2,238,238,3102 3103 3104 3105 3106 3107 3109 3110 3111 3112 3113 3115 3116 
+Arp Acid/Acid_Bubbles,scale,2,238,225,3300 3301 3302 
+Arp Acid/Acid_Bubbles,spice,2,238,238,3290 
+Arp Acid/Acid_Bubbles,velocity lane,2,238,238,3021 3022 3023 3025 3026 3027 3028 3029 3031 3032 3033 3034 3035 3036 
+Arp Acid/Acid_Hypnotic,gate lane,2,306,306,3060 3061 3062 3063 3064 3065 3066 3067 3068 
+Arp Acid/Acid_Hypnotic,gate length,2,306,306,3007 
+Arp Acid/Acid_Hypnotic,midi delay,0,306,306,3671 3672 3673 3674 3675 3676 3677 3678 3679 3680 3681 3682 3683 3684 3685 3686 3687 3688 3689 3690 3691 3692 3693 3694 3695 3696 3697 3698 3699 3700 3701 3702 
+Arp Acid/Acid_Hypnotic,modifier lane,2,306,374,3140 3141 3143 3145 3147 3180 3181 
+Arp Acid/Acid_Hypnotic,pitch lane,2,306,306,3100 3104 3108 
+Arp Acid/Acid_Hypnotic,ratchet lane,2,306,204,3190 3191 3195 
+Arp Acid/Acid_Hypnotic,ratchet swing,2,306,306,3293 
+Arp Acid/Acid_Hypnotic,scale,2,306,288,3300 3301 3302 
+Arp Acid/Acid_Hypnotic,swing,2,306,306,3008 
+Arp Acid/Acid_Hypnotic,velocity lane,2,306,306,3020 3022 3023 3024 3025 3026 3027 3028 
+Arp Acid/Acid_Slide_Machine,gate lane,2,272,272,3060 3061 3062 3063 3064 3065 3066 3067 3068 
+Arp Acid/Acid_Slide_Machine,gate length,2,272,272,3007 
+Arp Acid/Acid_Slide_Machine,humanize,1,272,272,3292 
+Arp Acid/Acid_Slide_Machine,midi delay,0,272,272,3671 3672 3673 3674 3675 3676 3677 3678 3679 3680 3681 3682 3683 3684 3685 3686 3687 3688 3689 3690 3691 3692 3693 3694 3695 3696 3697 3698 3699 3700 3701 3702 
+Arp Acid/Acid_Slide_Machine,modifier lane,2,272,272,3140 3141 3142 3143 3144 3145 3146 3147 3148 3180 3181 
+Arp Acid/Acid_Slide_Machine,pitch lane,2,272,272,3100 3102 3103 3104 3105 3106 3107 3108 
+Arp Acid/Acid_Slide_Machine,scale,2,272,256,3300 3301 3302 
+Arp Acid/Acid_Slide_Machine,swing,2,272,272,3008 
+Arp Acid/Acid_Slide_Machine,velocity lane,2,272,272,3020 3021 3022 3023 3024 3025 3026 3027 
+Arp Acid/Acid_Stab,gate lane,2,340,340,3060 3061 3062 3063 3064 3065 3066 3067 3068 
+Arp Acid/Acid_Stab,gate length,2,340,340,3007 
+Arp Acid/Acid_Stab,midi delay,0,340,340,3671 3672 3673 3674 3675 3676 3677 3678 3679 3680 3681 3682 3683 3684 3685 3686 3687 3688 3689 3690 3691 3692 3693 3694 3695 3696 3697 3698 3699 3700 3701 3702 
+Arp Acid/Acid_Stab,mode,2,340,340,3001 
+Arp Acid/Acid_Stab,modifier lane,2,340,340,3140 3141 3143 3145 3147 3148 3180 3181 
+Arp Acid/Acid_Stab,pitch lane,2,340,340,3100 3102 3104 3106 
+Arp Acid/Acid_Stab,ratchet lane,2,340,272,3190 3198 
+Arp Acid/Acid_Stab,scale,2,340,320,3300 3301 3302 
+Arp Acid/Acid_Stab,swing,2,340,340,3008 
+Arp Acid/Acid_Stab,velocity lane,2,340,340,3020 3022 3024 3026 3027 
+Arp Advanced/Chaos_Matrix,chord lane,2,325,169,3304 3306 3308 3370 
+Arp Advanced/Chaos_Matrix,condition lane,0,325,325,3240 3241 3243 3244 3246 3248 3249 3251 3252 
+Arp Advanced/Chaos_Matrix,euclid,2,325,729,3230 3231 3232 3233 
+Arp Advanced/Chaos_Matrix,gate lane,2,325,325,3060 3061 3062 3063 3064 3065 
+Arp Advanced/Chaos_Matrix,gate length,2,325,325,3007 
+Arp Advanced/Chaos_Matrix,humanize,2,325,325,3292 
+Arp Advanced/Chaos_Matrix,midi delay,0,325,325,3671 3672 3673 3674 3675 3676 3677 3678 3679 3680 3681 3682 3683 3684 3685 3686 3687 3688 3689 3690 3691 3692 3693 3694 3695 3696 3697 3698 3699 3700 3701 3702 
+Arp Advanced/Chaos_Matrix,mode,2,325,325,3001 
+Arp Advanced/Chaos_Matrix,modifier lane,2,325,412,3140 3141 3142 3144 3145 3147 3148 3149 3180 3181 
+Arp Advanced/Chaos_Matrix,octaves,2,325,325,3002 
+Arp Advanced/Chaos_Matrix,pitch lane,2,325,325,3100 3102 3103 3104 3105 3106 3107 3108 3109 3110 3111 
+Arp Advanced/Chaos_Matrix,ratchet lane,2,325,197,3190 3192 3194 3195 3197 
+Arp Advanced/Chaos_Matrix,scale,2,325,297,3300 3301 3302 
+Arp Advanced/Chaos_Matrix,spice,2,325,283,3290 
+Arp Advanced/Chaos_Matrix,swing,2,325,325,3008 
+Arp Advanced/Chaos_Matrix,velocity lane,2,325,325,3020 3022 3023 3024 3025 3026 3027 
+Arp Advanced/Euclidean_Chord_Maze,chord lane,0,128,128,3304 3305 3306 3307 3308 3309 3310 3311 3312 3370 
+Arp Advanced/Euclidean_Chord_Maze,condition lane,2,128,256,3240 3242 3245 3248 
+Arp Advanced/Euclidean_Chord_Maze,euclid,2,128,192,3230 3231 
+Arp Advanced/Euclidean_Chord_Maze,gate lane,0,128,128,3060 3061 3062 3063 3064 3065 3066 3067 3068 
+Arp Advanced/Euclidean_Chord_Maze,gate length,0,128,128,3007 
+Arp Advanced/Euclidean_Chord_Maze,humanize,2,128,128,3292 
+Arp Advanced/Euclidean_Chord_Maze,inversion lane,0,128,128,3337 3339 3340 3342 3344 3345 
+Arp Advanced/Euclidean_Chord_Maze,midi delay,0,128,128,3671 3672 3673 3674 3675 3676 3677 3678 3679 3680 3681 3682 3683 3684 3685 3686 3687 3688 3689 3690 3691 3692 3693 3694 3695 3696 3697 3698 3699 3700 3701 3702 
+Arp Advanced/Euclidean_Chord_Maze,mode,2,128,96,3001 
+Arp Advanced/Euclidean_Chord_Maze,modifier lane,2,128,256,3140 3141 3142 3143 3145 3147 3148 3180 3181 
+Arp Advanced/Euclidean_Chord_Maze,ratchet lane,0,128,128,3190 3193 
+Arp Advanced/Euclidean_Chord_Maze,ratchet swing,0,128,128,3293 
+Arp Advanced/Euclidean_Chord_Maze,retrigger,0,128,128,3010 
+Arp Advanced/Euclidean_Chord_Maze,scale,0,128,128,3300 3301 
+Arp Advanced/Euclidean_Chord_Maze,swing,2,128,128,3008 
+Arp Advanced/Euclidean_Chord_Maze,velocity lane,2,128,128,3020 3022 3023 3024 3025 3026 3027 3028 
+Arp Advanced/Kitchen_Sink,chord lane,2,254,107,3304 3305 3307 3308 3309 3311 3312 3370 
+Arp Advanced/Kitchen_Sink,condition lane,2,254,395,3240 3242 3243 3245 3247 3248 3250 3251 3253 
+Arp Advanced/Kitchen_Sink,euclid,2,254,488,3230 3231 3232 3233 
+Arp Advanced/Kitchen_Sink,gate lane,2,254,254,3060 3061 3062 3063 3064 3065 
+Arp Advanced/Kitchen_Sink,gate length,2,254,254,3007 
+Arp Advanced/Kitchen_Sink,humanize,2,254,254,3292 
+Arp Advanced/Kitchen_Sink,inversion lane,2,254,254,3337 3339 3340 3341 
+Arp Advanced/Kitchen_Sink,latch,2,254,241,3009 
+Arp Advanced/Kitchen_Sink,midi delay,0,254,254,3671 3672 3673 3674 3675 3676 3677 3678 3679 3680 3681 3682 3683 3684 3685 3686 3687 3688 3689 3690 3691 3692 3693 3694 3695 3696 3697 3698 3699 3700 3701 3702 
+Arp Advanced/Kitchen_Sink,mode,2,254,254,3001 
+Arp Advanced/Kitchen_Sink,modifier lane,2,254,377,3140 3141 3142 3143 3145 3147 3148 3180 
+Arp Advanced/Kitchen_Sink,octaves,2,254,254,3002 3003 
+Arp Advanced/Kitchen_Sink,pitch lane,2,254,254,3100 3102 3103 3104 3105 3106 3107 3108 3109 3110 3111 
+Arp Advanced/Kitchen_Sink,ratchet lane,2,254,173,3190 3192 3194 3196 
+Arp Advanced/Kitchen_Sink,retrigger,0,254,254,3010 
+Arp Advanced/Kitchen_Sink,scale,2,254,254,3300 3301 3302 
+Arp Advanced/Kitchen_Sink,spice,2,254,311,3290 
+Arp Advanced/Kitchen_Sink,swing,2,254,254,3008 
+Arp Advanced/Kitchen_Sink,velocity lane,2,254,254,3020 3022 3023 3024 3025 3026 3027 
+Arp Advanced/Metamorphosis,chord lane,2,531,270,3304 3305 3307 3309 3312 3370 
+Arp Advanced/Metamorphosis,condition lane,2,531,598,3240 3242 3245 3247 
+Arp Advanced/Metamorphosis,gate lane,2,531,531,3060 3061 3062 3063 
+Arp Advanced/Metamorphosis,gate length,2,531,531,3007 
+Arp Advanced/Metamorphosis,humanize,2,531,531,3292 
+Arp Advanced/Metamorphosis,inversion lane,2,531,531,3337 3339 3341 3343 3344 3346 3347 
+Arp Advanced/Metamorphosis,latch,2,531,501,3009 
+Arp Advanced/Metamorphosis,midi delay,0,531,531,3671 3672 3673 3674 3675 3676 3677 3678 3679 3680 3681 3682 3683 3684 3685 3686 3687 3688 3689 3690 3691 3692 3693 3694 3695 3696 3697 3698 3699 3700 3701 3702 
+Arp Advanced/Metamorphosis,mode,2,531,531,3001 
+Arp Advanced/Metamorphosis,modifier lane,2,531,620,3140 3141 3142 3144 3145 3147 3180 
+Arp Advanced/Metamorphosis,octaves,2,531,531,3002 
+Arp Advanced/Metamorphosis,pitch lane,2,531,531,3100 3102 3103 3104 3105 
+Arp Advanced/Metamorphosis,ratchet lane,2,531,397,3190 3193 3195 
+Arp Advanced/Metamorphosis,scale,2,531,531,3300 3301 
+Arp Advanced/Metamorphosis,spice,2,531,622,3290 
+Arp Advanced/Metamorphosis,swing,2,531,531,3008 
+Arp Advanced/Metamorphosis,velocity lane,2,531,531,3020 3022 3023 
+Arp Advanced/Polyrhythmic_Cathedral,chord lane,2,424,189,3304 3305 3307 3308 3309 3370 
+Arp Advanced/Polyrhythmic_Cathedral,condition lane,2,424,469,3240 3243 3245 3248 
+Arp Advanced/Polyrhythmic_Cathedral,euclid,2,424,743,3230 3231 3232 3233 
+Arp Advanced/Polyrhythmic_Cathedral,gate lane,2,424,424,3060 3061 3062 3063 3064 3065 3066 3067 
+Arp Advanced/Polyrhythmic_Cathedral,humanize,2,424,424,3292 
+Arp Advanced/Polyrhythmic_Cathedral,inversion lane,2,424,424,3337 3339 3340 3342 3343 3344 
+Arp Advanced/Polyrhythmic_Cathedral,midi delay,0,424,424,3671 3672 3673 3674 3675 3676 3677 3678 3679 3680 3681 3682 3683 3684 3685 3686 3687 3688 3689 3690 3691 3692 3693 3694 3695 3696 3697 3698 3699 3700 3701 3702 
+Arp Advanced/Polyrhythmic_Cathedral,mode,2,424,424,3001 
+Arp Advanced/Polyrhythmic_Cathedral,modifier lane,2,424,524,3140 3141 3142 3143 3144 3181 
+Arp Advanced/Polyrhythmic_Cathedral,octaves,2,424,424,3002 3003 
+Arp Advanced/Polyrhythmic_Cathedral,pitch lane,2,424,424,3100 3102 3103 3104 3106 3107 3108 3109 3110 3111 3112 
+Arp Advanced/Polyrhythmic_Cathedral,ratchet lane,2,424,252,3190 3192 3195 
+Arp Advanced/Polyrhythmic_Cathedral,scale,2,424,424,3300 
+Arp Advanced/Polyrhythmic_Cathedral,spice,2,424,424,3290 
+Arp Advanced/Polyrhythmic_Cathedral,swing,2,424,424,3008 
+Arp Advanced/Polyrhythmic_Cathedral,velocity lane,2,424,424,3020 3022 3023 3024 3025 3026 3027 3028 3029 3030 3031 
+Arp Chords/Chord_Cascade,chord lane,2,666,256,3304 3305 3306 3307 3308 3370 
+Arp Chords/Chord_Cascade,gate lane,2,666,666,3060 3061 3062 3063 3064 3065 
+Arp Chords/Chord_Cascade,gate length,2,666,666,3007 
+Arp Chords/Chord_Cascade,humanize,2,666,666,3292 
+Arp Chords/Chord_Cascade,inversion lane,2,666,666,3337 3339 3340 3342 3343 3344 
+Arp Chords/Chord_Cascade,midi delay,0,666,666,3671 3672 3673 3674 3675 3676 3677 3678 3679 3680 3681 3682 3683 3684 3685 3686 3687 3688 3689 3690 3691 3692 3693 3694 3695 3696 3697 3698 3699 3700 3701 3702 
+Arp Chords/Chord_Cascade,modifier lane,2,666,666,3140 3141 3143 3144 3180 3181 
+Arp Chords/Chord_Cascade,octaves,2,666,666,3002 
+Arp Chords/Chord_Cascade,pitch lane,2,666,666,3100 3102 3103 
+Arp Chords/Chord_Cascade,scale,2,666,666,3300 3301 
+Arp Chords/Chord_Cascade,swing,2,666,666,3008 
+Arp Chords/Chord_Cascade,velocity lane,2,666,666,3020 3021 3022 3023 3024 
+Arp Chords/Diatonic_Triads,chord lane,2,256,128,3304 3305 3307 3309 3311 
+Arp Chords/Diatonic_Triads,gate lane,2,256,256,3060 3061 3062 3063 3064 3065 3066 3067 3068 
+Arp Chords/Diatonic_Triads,gate length,2,256,256,3007 
+Arp Chords/Diatonic_Triads,humanize,2,256,256,3292 
+Arp Chords/Diatonic_Triads,inversion lane,2,256,256,3337 3340 3342 3345 
+Arp Chords/Diatonic_Triads,midi delay,0,256,256,3671 3672 3673 3674 3675 3676 3677 3678 3679 3680 3681 3682 3683 3684 3685 3686 3687 3688 3689 3690 3691 3692 3693 3694 3695 3696 3697 3698 3699 3700 3701 3702 
+Arp Chords/Diatonic_Triads,modifier lane,2,256,256,3140 3141 3143 3145 3147 3180 3181 
+Arp Chords/Diatonic_Triads,octaves,2,256,256,3002 
+Arp Chords/Diatonic_Triads,scale,0,256,256,3300 
+Arp Chords/Diatonic_Triads,swing,2,256,256,3008 
+Arp Chords/Diatonic_Triads,velocity lane,2,256,256,3020 3022 3023 3024 3025 3026 3027 3028 
+Arp Chords/Minor_7th_Pulse,chord lane,2,800,320,3304 3305 3306 3308 3309 3311 3313 3314 3317 3319 3320 3370 
+Arp Chords/Minor_7th_Pulse,gate lane,2,800,800,3060 3061 3062 3063 3064 3065 3066 3067 3068 
+Arp Chords/Minor_7th_Pulse,gate length,2,800,800,3007 
+Arp Chords/Minor_7th_Pulse,humanize,2,800,800,3292 
+Arp Chords/Minor_7th_Pulse,inversion lane,2,800,800,3337 3339 3341 3342 3344 3347 3350 3352 
+Arp Chords/Minor_7th_Pulse,midi delay,0,800,800,3671 3672 3673 3674 3675 3676 3677 3678 3679 3680 3681 3682 3683 3684 3685 3686 3687 3688 3689 3690 3691 3692 3693 3694 3695 3696 3697 3698 3699 3700 3701 3702 
+Arp Chords/Minor_7th_Pulse,mode,0,800,800,3001 
+Arp Chords/Minor_7th_Pulse,modifier lane,2,800,800,3140 3141 3144 3181 
+Arp Chords/Minor_7th_Pulse,ratchet lane,2,800,544,3190 3191 3195 
+Arp Chords/Minor_7th_Pulse,scale,2,800,800,3300 3301 
+Arp Chords/Minor_7th_Pulse,swing,2,800,800,3008 
+Arp Chords/Minor_7th_Pulse,velocity lane,2,800,800,3020 3021 3022 3023 3024 3025 3026 3027 3028 
+Arp Chords/Spread_Ninths,chord lane,2,64,18,3304 3305 3306 3307 3308 3309 3310 3370 
+Arp Chords/Spread_Ninths,condition lane,2,64,73,3240 3244 
+Arp Chords/Spread_Ninths,gate lane,0,64,64,3060 3061 3062 3063 3064 
+Arp Chords/Spread_Ninths,gate length,0,64,64,3007 
+Arp Chords/Spread_Ninths,humanize,2,64,64,3292 
+Arp Chords/Spread_Ninths,inversion lane,2,64,64,3337 3339 3340 3342 3343 
+Arp Chords/Spread_Ninths,midi delay,0,64,64,3671 3672 3673 3674 3675 3676 3677 3678 3679 3680 3681 3682 3683 3684 3685 3686 3687 3688 3689 3690 3691 3692 3693 3694 3695 3696 3697 3698 3699 3700 3701 3702 
+Arp Chords/Spread_Ninths,mode,2,64,64,3001 
+Arp Chords/Spread_Ninths,modifier lane,2,64,268,3140 3141 3142 3143 3144 3145 3180 3181 
+Arp Chords/Spread_Ninths,octaves,2,64,64,3002 
+Arp Chords/Spread_Ninths,scale,2,64,64,3300 3301 
+Arp Chords/Spread_Ninths,velocity lane,2,64,64,3020 3021 3022 3023 3025 3026 
+Arp Chords/Stab_Machine,chord lane,2,464,320,3304 3305 3308 3310 3313 3316 3318 
+Arp Chords/Stab_Machine,gate lane,2,464,464,3061 3062 3063 3064 3065 3066 3067 3068 3069 3070 3071 3072 3073 3074 3075 3076 
+Arp Chords/Stab_Machine,gate length,2,464,464,3007 
+Arp Chords/Stab_Machine,humanize,2,464,464,3292 
+Arp Chords/Stab_Machine,inversion lane,2,464,464,3337 3341 3343 3346 3351 
+Arp Chords/Stab_Machine,midi delay,0,464,464,3671 3672 3673 3674 3675 3676 3677 3678 3679 3680 3681 3682 3683 3684 3685 3686 3687 3688 3689 3690 3691 3692 3693 3694 3695 3696 3697 3698 3699 3700 3701 3702 
+Arp Chords/Stab_Machine,mode,0,464,464,3001 
+Arp Chords/Stab_Machine,modifier lane,2,464,464,3141 3144 3146 3149 3152 3154 3180 3181 
+Arp Chords/Stab_Machine,ratchet lane,2,464,400,3190 3193 3197 
+Arp Chords/Stab_Machine,scale,2,464,464,3300 3301 
+Arp Chords/Stab_Machine,swing,2,464,464,3008 
+Arp Chords/Stab_Machine,velocity lane,2,464,464,3022 3023 3024 3025 3026 3027 3028 3029 3030 3031 3032 3033 3034 3035 3036 
+Arp Classic/Converge_Pulse,gate lane,2,256,256,3060 3061 3062 3064 3065 3066 3067 3068 
+Arp Classic/Converge_Pulse,gate length,2,256,256,3007 
+Arp Classic/Converge_Pulse,humanize,2,256,256,3292 
+Arp Classic/Converge_Pulse,midi delay,0,256,256,3671 3672 3673 3674 3675 3676 3677 3678 3679 3680 3681 3682 3683 3684 3685 3686 3687 3688 3689 3690 3691 3692 3693 3694 3695 3696 3697 3698 3699 3700 3701 3702 
+Arp Classic/Converge_Pulse,mode,2,256,256,3001 
+Arp Classic/Converge_Pulse,modifier lane,2,256,256,3140 3141 3143 3147 3181 
+Arp Classic/Converge_Pulse,octaves,2,256,256,3002 3003 
+Arp Classic/Converge_Pulse,pitch lane,2,256,256,3100 3103 3106 
+Arp Classic/Converge_Pulse,velocity lane,2,256,256,3020 3022 3023 3024 3025 3026 3027 3028 
+Arp Classic/Dotted_Eighth_Drive,gate lane,2,100,100,3060 3061 3063 3064 3066 
+Arp Classic/Dotted_Eighth_Drive,gate length,2,100,100,3007 
+Arp Classic/Dotted_Eighth_Drive,humanize,2,100,100,3292 
+Arp Classic/Dotted_Eighth_Drive,midi delay,0,100,100,3671 3672 3673 3674 3675 3676 3677 3678 3679 3680 3681 3682 3683 3684 3685 3686 3687 3688 3689 3690 3691 3692 3693 3694 3695 3696 3697 3698 3699 3700 3701 3702 
+Arp Classic/Dotted_Eighth_Drive,modifier lane,2,100,100,3140 3141 3142 3143 3145 3180 3181 
+Arp Classic/Dotted_Eighth_Drive,octaves,2,100,100,3002 
+Arp Classic/Dotted_Eighth_Drive,ratchet lane,2,100,86,3190 3194 
+Arp Classic/Dotted_Eighth_Drive,velocity lane,2,100,100,3020 3022 3023 3024 3025 3026 
+Arp Classic/Falling_Legato,gate lane,0,32,32,3060 3061 3062 3063 3064 3065 3066 3067 3068 
+Arp Classic/Falling_Legato,gate length,0,32,32,3007 
+Arp Classic/Falling_Legato,humanize,2,32,32,3292 
+Arp Classic/Falling_Legato,midi delay,0,32,32,3671 3672 3673 3674 3675 3676 3677 3678 3679 3680 3681 3682 3683 3684 3685 3686 3687 3688 3689 3690 3691 3692 3693 3694 3695 3696 3697 3698 3699 3700 3701 3702 
+Arp Classic/Falling_Legato,mode,2,32,32,3001 
+Arp Classic/Falling_Legato,modifier lane,2,32,128,3140 3141 3142 3143 3145 3146 3147 3181 
+Arp Classic/Falling_Legato,octaves,2,32,32,3002 
+Arp Classic/Falling_Legato,swing,2,32,32,3008 
+Arp Classic/Falling_Legato,velocity lane,2,32,32,3020 3021 3022 3023 3024 3026 3027 3028 
+Arp Classic/Rising_Accents,gate lane,2,224,224,3061 3062 3063 3064 3065 3066 3067 3068 3069 3070 3071 3072 3073 3074 3075 3076 
+Arp Classic/Rising_Accents,gate length,2,224,224,3007 
+Arp Classic/Rising_Accents,humanize,2,224,224,3292 
+Arp Classic/Rising_Accents,midi delay,0,224,224,3671 3672 3673 3674 3675 3676 3677 3678 3679 3680 3681 3682 3683 3684 3685 3686 3687 3688 3689 3690 3691 3692 3693 3694 3695 3696 3697 3698 3699 3700 3701 3702 
+Arp Classic/Rising_Accents,modifier lane,2,224,256,3141 3143 3145 3149 3151 3153 3180 3181 
+Arp Classic/Rising_Accents,octaves,2,224,224,3002 
+Arp Classic/Rising_Accents,swing,2,224,224,3008 
+Arp Classic/Rising_Accents,velocity lane,2,224,224,3022 3023 3024 3025 3026 3027 3028 3029 3030 3031 3032 3033 3034 3035 3036 
+Arp Classic/UpDown_Bounce,gate lane,2,240,240,3060 3061 3062 3064 3065 3066 3067 3068 
+Arp Classic/UpDown_Bounce,gate length,2,240,240,3007 
+Arp Classic/UpDown_Bounce,humanize,2,240,240,3292 
+Arp Classic/UpDown_Bounce,midi delay,0,240,240,3671 3672 3673 3674 3675 3676 3677 3678 3679 3680 3681 3682 3683 3684 3685 3686 3687 3688 3689 3690 3691 3692 3693 3694 3695 3696 3697 3698 3699 3700 3701 3702 
+Arp Classic/UpDown_Bounce,mode,2,240,240,3001 
+Arp Classic/UpDown_Bounce,modifier lane,2,240,240,3140 3141 3142 3143 3144 3180 
+Arp Classic/UpDown_Bounce,octaves,2,240,240,3002 
+Arp Classic/UpDown_Bounce,ratchet lane,2,240,192,3190 3194 3195 
+Arp Classic/UpDown_Bounce,swing,2,240,240,3008 
+Arp Classic/UpDown_Bounce,velocity lane,2,240,240,3020 3021 3022 3023 3025 3026 3027 3028 
+Arp Euclidean/Bossa_Nova_E(516),condition lane,2,73,80,3240 3243 3246 
+Arp Euclidean/Bossa_Nova_E(516),euclid,2,73,243,3230 3231 3232 
+Arp Euclidean/Bossa_Nova_E(516),gate lane,2,73,73,3060 3061 3062 3063 3064 
+Arp Euclidean/Bossa_Nova_E(516),humanize,2,73,73,3292 
+Arp Euclidean/Bossa_Nova_E(516),midi delay,0,73,73,3671 3672 3673 3674 3675 3676 3677 3678 3679 3680 3681 3682 3683 3684 3685 3686 3687 3688 3689 3690 3691 3692 3693 3694 3695 3696 3697 3698 3699 3700 3701 3702 
+Arp Euclidean/Bossa_Nova_E(516),mode,2,73,73,3001 
+Arp Euclidean/Bossa_Nova_E(516),modifier lane,2,73,73,3140 3141 3142 3144 3180 3181 
+Arp Euclidean/Bossa_Nova_E(516),pitch lane,2,73,73,3100 3102 3103 3104 3105 
+Arp Euclidean/Bossa_Nova_E(516),scale,2,73,73,3300 3301 
+Arp Euclidean/Bossa_Nova_E(516),swing,2,73,73,3008 
+Arp Euclidean/Bossa_Nova_E(516),velocity lane,2,73,73,3020 3021 3022 3023 3024 3025 3026 
+Arp Euclidean/Dense_Machine_E(11163),euclid,2,305,427,3230 3231 3232 3233 
+Arp Euclidean/Dense_Machine_E(11163),gate lane,2,305,305,3060 3061 3062 3063 3064 3065 3066 3067 3068 
+Arp Euclidean/Dense_Machine_E(11163),gate length,2,305,305,3007 
+Arp Euclidean/Dense_Machine_E(11163),midi delay,0,305,305,3671 3672 3673 3674 3675 3676 3677 3678 3679 3680 3681 3682 3683 3684 3685 3686 3687 3688 3689 3690 3691 3692 3693 3694 3695 3696 3697 3698 3699 3700 3701 3702 
+Arp Euclidean/Dense_Machine_E(11163),mode,0,305,305,3001 
+Arp Euclidean/Dense_Machine_E(11163),modifier lane,2,305,305,3140 3141 3143 3180 3181 
+Arp Euclidean/Dense_Machine_E(11163),pitch lane,2,305,305,3100 3102 3103 3104 3105 
+Arp Euclidean/Dense_Machine_E(11163),ratchet lane,2,305,176,3190 3192 3194 3196 
+Arp Euclidean/Dense_Machine_E(11163),velocity lane,2,305,305,3020 3022 3023 3024 
+Arp Euclidean/Samba_Fiesta_E(7162),euclid,2,176,384,3230 3231 3232 3233 
+Arp Euclidean/Samba_Fiesta_E(7162),gate lane,2,176,176,3060 3061 3062 3063 3064 3065 3066 3067 
+Arp Euclidean/Samba_Fiesta_E(7162),gate length,2,176,176,3007 
+Arp Euclidean/Samba_Fiesta_E(7162),humanize,2,176,176,3292 
+Arp Euclidean/Samba_Fiesta_E(7162),midi delay,0,176,176,3671 3672 3673 3674 3675 3676 3677 3678 3679 3680 3681 3682 3683 3684 3685 3686 3687 3688 3689 3690 3691 3692 3693 3694 3695 3696 3697 3698 3699 3700 3701 3702 
+Arp Euclidean/Samba_Fiesta_E(7162),modifier lane,2,176,176,3140 3141 3143 3144 3147 3180 3181 
+Arp Euclidean/Samba_Fiesta_E(7162),octaves,2,176,176,3002 
+Arp Euclidean/Samba_Fiesta_E(7162),pitch lane,2,176,176,3100 3102 3104 
+Arp Euclidean/Samba_Fiesta_E(7162),ratchet lane,2,176,112,3190 3192 3195 3197 
+Arp Euclidean/Samba_Fiesta_E(7162),ratchet swing,2,176,176,3293 
+Arp Euclidean/Samba_Fiesta_E(7162),swing,2,176,176,3008 
+Arp Euclidean/Samba_Fiesta_E(7162),velocity lane,2,176,176,3020 3022 3023 3024 3025 3026 3027 3028 3029 3030 3031 
+Arp Euclidean/Sparse_Pulse_E(3165),chord lane,2,49,21,3304 3305 3307 3370 
+Arp Euclidean/Sparse_Pulse_E(3165),condition lane,2,49,56,3240 3242 3244 
+Arp Euclidean/Sparse_Pulse_E(3165),euclid,2,49,288,3230 3231 3232 3233 
+Arp Euclidean/Sparse_Pulse_E(3165),gate lane,0,49,49,3060 3061 3062 3063 
+Arp Euclidean/Sparse_Pulse_E(3165),gate length,0,49,49,3007 
+Arp Euclidean/Sparse_Pulse_E(3165),humanize,2,49,49,3292 
+Arp Euclidean/Sparse_Pulse_E(3165),midi delay,0,49,49,3671 3672 3673 3674 3675 3676 3677 3678 3679 3680 3681 3682 3683 3684 3685 3686 3687 3688 3689 3690 3691 3692 3693 3694 3695 3696 3697 3698 3699 3700 3701 3702 
+Arp Euclidean/Sparse_Pulse_E(3165),mode,2,49,49,3001 
+Arp Euclidean/Sparse_Pulse_E(3165),octaves,2,49,49,3002 
+Arp Euclidean/Sparse_Pulse_E(3165),pitch lane,2,49,49,3100 3102 3103 
+Arp Euclidean/Sparse_Pulse_E(3165),scale,2,49,49,3300 3301 
+Arp Euclidean/Sparse_Pulse_E(3165),velocity lane,2,49,49,3020 3021 3022 3023 
+Arp Euclidean/Tresillo_E(38),euclid,2,129,342,3230 3231 
+Arp Euclidean/Tresillo_E(38),gate lane,2,129,129,3060 3061 3062 3063 3064 3066 3067 3068 
+Arp Euclidean/Tresillo_E(38),gate length,2,129,129,3007 
+Arp Euclidean/Tresillo_E(38),humanize,2,129,129,3292 
+Arp Euclidean/Tresillo_E(38),midi delay,0,129,129,3671 3672 3673 3674 3675 3676 3677 3678 3679 3680 3681 3682 3683 3684 3685 3686 3687 3688 3689 3690 3691 3692 3693 3694 3695 3696 3697 3698 3699 3700 3701 3702 
+Arp Euclidean/Tresillo_E(38),modifier lane,2,129,129,3140 3141 3144 3147 3180 3181 
+Arp Euclidean/Tresillo_E(38),octaves,2,129,129,3002 
+Arp Euclidean/Tresillo_E(38),ratchet lane,2,129,96,3190 3191 
+Arp Euclidean/Tresillo_E(38),swing,2,129,129,3008 
+Arp Euclidean/Tresillo_E(38),velocity lane,2,129,129,3020 3022 3023 3024 3025 
+Arp Generative/Chaos_Garden,condition lane,0,272,272,3241 3242 3243 3245 3246 3248 3249 3250 3251 3253 3254 3256 
+Arp Generative/Chaos_Garden,gate lane,2,272,272,3060 3061 3062 3063 3064 3065 3066 3067 
+Arp Generative/Chaos_Garden,gate length,2,272,272,3007 
+Arp Generative/Chaos_Garden,humanize,2,272,272,3292 
+Arp Generative/Chaos_Garden,midi delay,0,272,272,3671 3672 3673 3674 3675 3676 3677 3678 3679 3680 3681 3682 3683 3684 3685 3686 3687 3688 3689 3690 3691 3692 3693 3694 3695 3696 3697 3698 3699 3700 3701 3702 
+Arp Generative/Chaos_Garden,mode,2,272,272,3001 
+Arp Generative/Chaos_Garden,octaves,2,272,272,3002 
+Arp Generative/Chaos_Garden,pitch lane,2,272,272,3100 3102 3103 3104 3105 3106 3107 3108 
+Arp Generative/Chaos_Garden,ratchet lane,0,272,272,3190 3192 3194 3195 
+Arp Generative/Chaos_Garden,scale,2,272,256,3300 3301 3302 
+Arp Generative/Chaos_Garden,spice,2,272,366,3290 
+Arp Generative/Chaos_Garden,swing,2,272,272,3008 
+Arp Generative/Chaos_Garden,velocity lane,2,272,272,3020 3021 3022 3023 3025 3026 3027 3028 3029 3030 3031 
+Arp Generative/Cosmic_Entropy,chord lane,2,158,79,3304 3306 3308 3370 
+Arp Generative/Cosmic_Entropy,condition lane,0,158,158,3240 3241 3242 3244 3245 3247 3248 3249 3251 3252 3253 
+Arp Generative/Cosmic_Entropy,euclid,2,158,409,3230 3231 3232 3233 
+Arp Generative/Cosmic_Entropy,gate lane,0,158,158,3060 3061 3062 3063 3064 3065 3066 
+Arp Generative/Cosmic_Entropy,gate length,2,158,158,3007 
+Arp Generative/Cosmic_Entropy,humanize,2,158,158,3292 
+Arp Generative/Cosmic_Entropy,midi delay,0,158,158,3671 3672 3673 3674 3675 3676 3677 3678 3679 3680 3681 3682 3683 3684 3685 3686 3687 3688 3689 3690 3691 3692 3693 3694 3695 3696 3697 3698 3699 3700 3701 3702 
+Arp Generative/Cosmic_Entropy,mode,2,158,158,3001 
+Arp Generative/Cosmic_Entropy,octaves,2,158,158,3002 3003 
+Arp Generative/Cosmic_Entropy,pitch lane,2,158,158,3100 3102 3103 3104 3105 3106 3107 3108 3109 3110 3111 
+Arp Generative/Cosmic_Entropy,ratchet lane,0,158,158,3190 3192 3194 3195 3197 
+Arp Generative/Cosmic_Entropy,scale,2,158,149,3300 3301 3302 
+Arp Generative/Cosmic_Entropy,spice,2,158,219,3290 
+Arp Generative/Cosmic_Entropy,swing,2,158,158,3008 
+Arp Generative/Cosmic_Entropy,velocity lane,0,158,158,3020 3022 3023 3024 3025 3026 3027 3028 3029 
+Arp Generative/Probability_Machine,condition lane,0,234,234,3240 3241 3242 3243 3245 3246 3248 3249 3250 3251 
+Arp Generative/Probability_Machine,euclid,2,234,383,3230 3231 3232 3233 
+Arp Generative/Probability_Machine,gate lane,2,234,234,3060 3061 3062 3063 3064 3065 
+Arp Generative/Probability_Machine,gate length,2,234,234,3007 
+Arp Generative/Probability_Machine,humanize,2,234,234,3292 
+Arp Generative/Probability_Machine,midi delay,0,234,234,3671 3672 3673 3674 3675 3676 3677 3678 3679 3680 3681 3682 3683 3684 3685 3686 3687 3688 3689 3690 3691 3692 3693 3694 3695 3696 3697 3698 3699 3700 3701 3702 
+Arp Generative/Probability_Machine,mode,2,234,234,3001 
+Arp Generative/Probability_Machine,modifier lane,2,234,255,3140 3141 3142 3144 3145 3180 3181 
+Arp Generative/Probability_Machine,octaves,2,234,234,3002 
+Arp Generative/Probability_Machine,pitch lane,2,234,234,3100 3102 3103 3104 3105 3106 3107 3108 
+Arp Generative/Probability_Machine,ratchet lane,2,234,128,3190 3192 3193 
+Arp Generative/Probability_Machine,scale,2,234,234,3300 3301 
+Arp Generative/Probability_Machine,spice,2,234,156,3290 
+Arp Generative/Probability_Machine,swing,2,234,234,3008 
+Arp Generative/Probability_Machine,velocity lane,2,234,234,3020 3022 3023 3024 3025 3026 3027 
+Arp Generative/Random_Walk_Drift,chord lane,2,125,77,3304 3306 3309 3370 
+Arp Generative/Random_Walk_Drift,condition lane,2,125,130,3240 3243 
+Arp Generative/Random_Walk_Drift,euclid,2,125,196,3230 3231 3233 
+Arp Generative/Random_Walk_Drift,gate lane,0,125,125,3060 3061 3062 3063 3064 3065 
+Arp Generative/Random_Walk_Drift,gate length,2,125,125,3007 
+Arp Generative/Random_Walk_Drift,humanize,2,125,125,3292 
+Arp Generative/Random_Walk_Drift,midi delay,0,125,125,3671 3672 3673 3674 3675 3676 3677 3678 3679 3680 3681 3682 3683 3684 3685 3686 3687 3688 3689 3690 3691 3692 3693 3694 3695 3696 3697 3698 3699 3700 3701 3702 
+Arp Generative/Random_Walk_Drift,mode,2,125,125,3001 
+Arp Generative/Random_Walk_Drift,modifier lane,2,125,125,3140 3141 3142 3144 3180 3181 
+Arp Generative/Random_Walk_Drift,octaves,2,125,125,3002 
+Arp Generative/Random_Walk_Drift,pitch lane,2,125,125,3100 3102 3103 3104 3105 3106 3107 
+Arp Generative/Random_Walk_Drift,scale,2,125,125,3300 3301 3302 
+Arp Generative/Random_Walk_Drift,spice,2,125,125,3290 
+Arp Generative/Random_Walk_Drift,swing,2,125,125,3008 
+Arp Generative/Random_Walk_Drift,velocity lane,2,125,125,3020 3021 3022 3023 3024 3025 3026 
+Arp Generative/Spice_Evolver,condition lane,0,256,256,3240 3242 3244 3246 3247 
+Arp Generative/Spice_Evolver,gate lane,2,256,256,3060 3061 3062 3063 3064 3065 3066 3068 
+Arp Generative/Spice_Evolver,gate length,2,256,256,3007 
+Arp Generative/Spice_Evolver,humanize,2,256,256,3292 
+Arp Generative/Spice_Evolver,midi delay,0,256,256,3671 3672 3673 3674 3675 3676 3677 3678 3679 3680 3681 3682 3683 3684 3685 3686 3687 3688 3689 3690 3691 3692 3693 3694 3695 3696 3697 3698 3699 3700 3701 3702 
+Arp Generative/Spice_Evolver,modifier lane,2,256,256,3140 3141 3144 3145 3148 
+Arp Generative/Spice_Evolver,octaves,2,256,256,3002 
+Arp Generative/Spice_Evolver,pitch lane,2,256,256,3100 3102 3103 3104 3105 
+Arp Generative/Spice_Evolver,ratchet lane,0,256,256,3190 3193 
+Arp Generative/Spice_Evolver,scale,2,256,256,3300 3302 
+Arp Generative/Spice_Evolver,spice,2,256,239,3290 
+Arp Generative/Spice_Evolver,swing,2,256,256,3008 
+Arp Generative/Spice_Evolver,velocity lane,2,256,256,3020 3021 3022 3023 3025 3026 3027 3028 
+Arp Performance/Build_and_Drop,condition lane,2,204,408,3242 3243 3244 3246 3247 3248 3250 3251 3252 3254 3255 3256 
+Arp Performance/Build_and_Drop,gate lane,2,204,204,3061 3062 3063 3064 3065 3066 3067 3068 3070 3071 3072 3073 3074 3075 3076 
+Arp Performance/Build_and_Drop,gate length,2,204,204,3007 
+Arp Performance/Build_and_Drop,latch,2,204,192,3009 
+Arp Performance/Build_and_Drop,midi delay,0,204,204,3671 3672 3673 3674 3675 3676 3677 3678 3679 3680 3681 3682 3683 3684 3685 3686 3687 3688 3689 3690 3691 3692 3693 3694 3695 3696 3697 3698 3699 3700 3701 3702 
+Arp Performance/Build_and_Drop,mode,2,204,204,3001 
+Arp Performance/Build_and_Drop,modifier lane,2,204,204,3140 3141 3142 3143 3144 3145 3146 3147 3148 3180 3181 
+Arp Performance/Build_and_Drop,octaves,2,204,204,3002 
+Arp Performance/Build_and_Drop,pitch lane,0,204,204,3100 3102 3103 3104 3106 3107 3108 
+Arp Performance/Build_and_Drop,ratchet lane,2,204,68,3190 3191 
+Arp Performance/Build_and_Drop,retrigger,2,204,204,3010 
+Arp Performance/Build_and_Drop,scale,0,204,204,3300 3301 
+Arp Performance/Build_and_Drop,velocity lane,2,204,204,3022 3023 3024 3025 3026 3027 3028 3029 3030 3031 3032 3033 3034 3035 3036 
+Arp Performance/Fill_Cascade,condition lane,2,136,374,3242 3244 3246 3247 3250 3252 3253 3255 3256 
+Arp Performance/Fill_Cascade,gate lane,2,136,136,3062 3063 3064 3065 3066 3067 3068 3070 3071 3072 3073 3074 3075 3076 
+Arp Performance/Fill_Cascade,gate length,2,136,136,3007 
+Arp Performance/Fill_Cascade,humanize,2,136,136,3292 
+Arp Performance/Fill_Cascade,latch,2,136,128,3009 
+Arp Performance/Fill_Cascade,midi delay,0,136,136,3671 3672 3673 3674 3675 3676 3677 3678 3679 3680 3681 3682 3683 3684 3685 3686 3687 3688 3689 3690 3691 3692 3693 3694 3695 3696 3697 3698 3699 3700 3701 3702 
+Arp Performance/Fill_Cascade,modifier lane,2,136,136,3140 3141 3143 3180 3181 
+Arp Performance/Fill_Cascade,octaves,2,136,136,3002 
+Arp Performance/Fill_Cascade,ratchet lane,2,136,119,3190 3192 3194 3196 
+Arp Performance/Fill_Cascade,retrigger,0,136,136,3010 
+Arp Performance/Fill_Cascade,swing,2,136,136,3008 
+Arp Performance/Fill_Cascade,velocity lane,2,136,136,3022 3023 3024 3025 3026 3027 3028 3029 3030 3031 3032 3033 3034 3035 3036 
+Arp Performance/Latch_Pad_Builder,chord lane,2,50,17,3304 3307 3308 3309 3310 3311 3312 3370 
+Arp Performance/Latch_Pad_Builder,gate lane,0,50,50,3060 3061 3062 3063 3064 
+Arp Performance/Latch_Pad_Builder,gate length,0,50,50,3007 
+Arp Performance/Latch_Pad_Builder,humanize,2,50,50,3292 
+Arp Performance/Latch_Pad_Builder,inversion lane,2,50,50,3337 3341 3343 3344 
+Arp Performance/Latch_Pad_Builder,latch,2,50,48,3009 
+Arp Performance/Latch_Pad_Builder,midi delay,0,50,50,3671 3672 3673 3674 3675 3676 3677 3678 3679 3680 3681 3682 3683 3684 3685 3686 3687 3688 3689 3690 3691 3692 3693 3694 3695 3696 3697 3698 3699 3700 3701 3702 
+Arp Performance/Latch_Pad_Builder,modifier lane,2,50,166,3140 3141 3142 3143 3180 3181 
+Arp Performance/Latch_Pad_Builder,octaves,2,50,50,3002 
+Arp Performance/Latch_Pad_Builder,scale,2,50,50,3300 
+Arp Performance/Latch_Pad_Builder,velocity lane,2,50,50,3020 3021 3022 3023 3024 3025 3026 3027 
+Arp Performance/Probability_Waves,condition lane,2,253,340,3242 3243 3244 3245 3246 3247 3248 3250 3251 3252 3253 3254 3255 3256 
+Arp Performance/Probability_Waves,gate lane,2,253,253,3060 3061 3062 3063 3064 3065 3066 3067 3068 
+Arp Performance/Probability_Waves,gate length,2,253,253,3007 
+Arp Performance/Probability_Waves,humanize,2,253,253,3292 
+Arp Performance/Probability_Waves,latch,2,253,237,3009 
+Arp Performance/Probability_Waves,midi delay,0,253,253,3671 3672 3673 3674 3675 3676 3677 3678 3679 3680 3681 3682 3683 3684 3685 3686 3687 3688 3689 3690 3691 3692 3693 3694 3695 3696 3697 3698 3699 3700 3701 3702 
+Arp Performance/Probability_Waves,mode,2,253,253,3001 
+Arp Performance/Probability_Waves,modifier lane,2,253,253,3140 3141 3148 
+Arp Performance/Probability_Waves,octaves,2,253,253,3002 
+Arp Performance/Probability_Waves,ratchet lane,2,253,188,3190 3191 3198 
+Arp Performance/Probability_Waves,scale,0,253,253,3300 3301 
+Arp Performance/Probability_Waves,swing,2,253,253,3008 
+Arp Performance/Probability_Waves,velocity lane,2,253,253,3022 3023 3024 3025 3026 3027 3028 3030 3031 3032 3033 3034 3035 3036 
+Arp Performance/Retrigger_Stutter,condition lane,2,352,480,3240 3243 3246 3248 
+Arp Performance/Retrigger_Stutter,gate lane,2,352,352,3060 3061 3062 3063 3064 3065 3066 3067 3068 
+Arp Performance/Retrigger_Stutter,gate length,2,352,352,3007 
+Arp Performance/Retrigger_Stutter,midi delay,0,352,352,3671 3672 3673 3674 3675 3676 3677 3678 3679 3680 3681 3682 3683 3684 3685 3686 3687 3688 3689 3690 3691 3692 3693 3694 3695 3696 3697 3698 3699 3700 3701 3702 
+Arp Performance/Retrigger_Stutter,mode,0,352,352,3001 
+Arp Performance/Retrigger_Stutter,modifier lane,2,352,352,3140 3141 3144 3180 3181 
+Arp Performance/Retrigger_Stutter,pitch lane,2,352,352,3100 3104 3107 
+Arp Performance/Retrigger_Stutter,ratchet lane,2,352,160,3190 3191 3193 3195 3197 
+Arp Performance/Retrigger_Stutter,retrigger,0,352,352,3010 
+Arp Performance/Retrigger_Stutter,velocity lane,2,352,352,3020 3022 3023 3024 3025 3026 3027 3028 
+Arp Polymetric/3x5x7_Evolving,condition lane,2,291,320,3240 3243 3245 
+Arp Polymetric/3x5x7_Evolving,gate lane,2,291,291,3060 3061 3062 3063 3064 3065 
+Arp Polymetric/3x5x7_Evolving,gate length,2,291,291,3007 
+Arp Polymetric/3x5x7_Evolving,humanize,2,291,291,3292 
+Arp Polymetric/3x5x7_Evolving,midi delay,0,291,291,3671 3672 3673 3674 3675 3676 3677 3678 3679 3680 3681 3682 3683 3684 3685 3686 3687 3688 3689 3690 3691 3692 3693 3694 3695 3696 3697 3698 3699 3700 3701 3702 
+Arp Polymetric/3x5x7_Evolving,modifier lane,2,291,291,3140 3141 3142 
+Arp Polymetric/3x5x7_Evolving,octaves,2,291,291,3002 
+Arp Polymetric/3x5x7_Evolving,pitch lane,2,291,291,3100 3102 3104 3105 3106 
+Arp Polymetric/3x5x7_Evolving,ratchet lane,2,291,234,3190 3193 
+Arp Polymetric/3x5x7_Evolving,scale,2,291,291,3300 3301 
+Arp Polymetric/3x5x7_Evolving,swing,2,291,291,3008 
+Arp Polymetric/3x5x7_Evolving,velocity lane,2,291,291,3020 3022 3023 
+Arp Polymetric/4x5x6_Groove,chord lane,2,477,358,3304 3307 3310 
+Arp Polymetric/4x5x6_Groove,gate lane,2,477,477,3060 3061 3062 3063 3064 3065 
+Arp Polymetric/4x5x6_Groove,gate length,2,477,477,3007 
+Arp Polymetric/4x5x6_Groove,humanize,2,477,477,3292 
+Arp Polymetric/4x5x6_Groove,midi delay,0,477,477,3671 3672 3673 3674 3675 3676 3677 3678 3679 3680 3681 3682 3683 3684 3685 3686 3687 3688 3689 3690 3691 3692 3693 3694 3695 3696 3697 3698 3699 3700 3701 3702 
+Arp Polymetric/4x5x6_Groove,mode,0,477,477,3001 
+Arp Polymetric/4x5x6_Groove,modifier lane,2,477,477,3140 3141 3143 3144 3180 3181 
+Arp Polymetric/4x5x6_Groove,pitch lane,2,477,477,3100 3103 3105 3106 
+Arp Polymetric/4x5x6_Groove,ratchet lane,2,477,341,3190 3192 3195 
+Arp Polymetric/4x5x6_Groove,scale,2,477,477,3300 3301 
+Arp Polymetric/4x5x6_Groove,swing,2,477,477,3008 
+Arp Polymetric/4x5x6_Groove,velocity lane,2,477,477,3020 3022 3023 3024 
+Arp Polymetric/5x11_Hypnosis,gate lane,2,341,341,3060 3062 3063 3064 3065 3066 3067 
+Arp Polymetric/5x11_Hypnosis,humanize,2,341,341,3292 
+Arp Polymetric/5x11_Hypnosis,midi delay,0,341,341,3671 3672 3673 3674 3675 3676 3677 3678 3679 3680 3681 3682 3683 3684 3685 3686 3687 3688 3689 3690 3691 3692 3693 3694 3695 3696 3697 3698 3699 3700 3701 3702 
+Arp Polymetric/5x11_Hypnosis,mode,2,341,341,3001 
+Arp Polymetric/5x11_Hypnosis,modifier lane,2,341,341,3140 3141 3143 3144 3180 3181 
+Arp Polymetric/5x11_Hypnosis,octaves,2,341,341,3002 
+Arp Polymetric/5x11_Hypnosis,pitch lane,2,341,341,3100 3102 3103 3104 3105 3106 3108 3109 3110 3111 
+Arp Polymetric/5x11_Hypnosis,ratchet lane,2,341,256,3190 3192 
+Arp Polymetric/5x11_Hypnosis,scale,2,341,341,3300 3301 
+Arp Polymetric/5x11_Hypnosis,swing,2,341,341,3008 
+Arp Polymetric/5x11_Hypnosis,velocity lane,2,341,341,3020 3021 3022 3023 3024 
+Arp Polymetric/7x13_Phase_Drift,condition lane,2,338,365,3240 3243 3246 3250 
+Arp Polymetric/7x13_Phase_Drift,gate lane,2,338,338,3060 3061 3062 3063 3064 3065 
+Arp Polymetric/7x13_Phase_Drift,gate length,2,338,338,3007 
+Arp Polymetric/7x13_Phase_Drift,midi delay,0,338,338,3671 3672 3673 3674 3675 3676 3677 3678 3679 3680 3681 3682 3683 3684 3685 3686 3687 3688 3689 3690 3691 3692 3693 3694 3695 3696 3697 3698 3699 3700 3701 3702 
+Arp Polymetric/7x13_Phase_Drift,modifier lane,2,338,338,3140 3141 3143 3146 3147 3181 
+Arp Polymetric/7x13_Phase_Drift,octaves,2,338,338,3002 3003 
+Arp Polymetric/7x13_Phase_Drift,pitch lane,2,338,338,3100 3102 3103 3105 3106 3107 3109 3110 3111 3112 
+Arp Polymetric/7x13_Phase_Drift,ratchet lane,2,338,237,3190 3193 3197 
+Arp Polymetric/7x13_Phase_Drift,scale,2,338,338,3300 3301 
+Arp Polymetric/7x13_Phase_Drift,swing,2,338,338,3008 
+Arp Polymetric/7x13_Phase_Drift,velocity lane,2,338,338,3020 3022 3023 3024 3025 3026 3027 
+Arp Polymetric/Prime_Cascade_3x7x11,condition lane,2,329,351,3240 3243 
+Arp Polymetric/Prime_Cascade_3x7x11,gate lane,2,329,329,3060 3061 3062 3063 3064 3065 3066 3067 
+Arp Polymetric/Prime_Cascade_3x7x11,gate length,2,329,329,3007 
+Arp Polymetric/Prime_Cascade_3x7x11,humanize,2,329,329,3292 
+Arp Polymetric/Prime_Cascade_3x7x11,midi delay,0,329,329,3671 3672 3673 3674 3675 3676 3677 3678 3679 3680 3681 3682 3683 3684 3685 3686 3687 3688 3689 3690 3691 3692 3693 3694 3695 3696 3697 3698 3699 3700 3701 3702 
+Arp Polymetric/Prime_Cascade_3x7x11,mode,2,329,329,3001 
+Arp Polymetric/Prime_Cascade_3x7x11,modifier lane,2,329,381,3140 3141 3142 3144 3145 3147 3180 3181 
+Arp Polymetric/Prime_Cascade_3x7x11,octaves,2,329,329,3002 
+Arp Polymetric/Prime_Cascade_3x7x11,pitch lane,2,329,329,3100 3102 3103 3104 3105 3106 3107 3108 3109 3110 3111 
+Arp Polymetric/Prime_Cascade_3x7x11,ratchet lane,2,329,206,3190 3193 3195 
+Arp Polymetric/Prime_Cascade_3x7x11,scale,2,329,329,3300 
+Arp Polymetric/Prime_Cascade_3x7x11,swing,2,329,329,3008 
+Arp Polymetric/Prime_Cascade_3x7x11,velocity lane,2,329,329,3020 3022 3023 
+Arp v1.5/Bass_Register_Lock,gate lane,2,256,256,3061 3062 3063 3064 3065 3066 3067 3068 3069 3070 3071 3072 3073 3074 3075 3076 
+Arp v1.5/Bass_Register_Lock,midi delay,0,256,256,3671 3672 3673 3674 3675 3676 3677 3678 3679 3680 3681 3682 3683 3684 3685 3686 3687 3688 3689 3690 3691 3692 3693 3694 3695 3696 3697 3698 3699 3700 3701 3702 
+Arp v1.5/Bass_Register_Lock,octaves,2,256,256,3002 
+Arp v1.5/Bass_Register_Lock,pitch lane,2,256,256,3102 3104 3106 3107 3108 3110 3112 3113 3114 3116 
+Arp v1.5/Bass_Register_Lock,range,2,256,256,3410 3411 3412 
+Arp v1.5/Bass_Register_Lock,scale,2,256,256,3300 3301 
+Arp v1.5/Bass_Register_Lock,velocity lane,2,256,256,3022 3023 3024 3025 3026 3027 3028 3029 3030 3031 3032 3033 3034 3035 3036 
+Arp v1.5/Bouncing_Ball_Ratchets,gate lane,2,336,336,3060 3061 3062 3063 3064 3065 3066 3067 3068 
+Arp v1.5/Bouncing_Ball_Ratchets,gate length,2,336,336,3007 
+Arp v1.5/Bouncing_Ball_Ratchets,humanize,1,336,336,3292 
+Arp v1.5/Bouncing_Ball_Ratchets,midi delay,0,336,336,3671 3672 3673 3674 3675 3676 3677 3678 3679 3680 3681 3682 3683 3684 3685 3686 3687 3688 3689 3690 3691 3692 3693 3694 3695 3696 3697 3698 3699 3700 3701 3702 
+Arp v1.5/Bouncing_Ball_Ratchets,octaves,2,336,336,3002 
+Arp v1.5/Bouncing_Ball_Ratchets,ratchet decay,2,336,336,3388 
+Arp v1.5/Bouncing_Ball_Ratchets,ratchet lane,2,336,128,3190 3192 3193 3194 3195 3196 3197 3198 
+Arp v1.5/Bouncing_Ball_Ratchets,ratchet swing,2,336,336,3293 
+Arp v1.5/Bouncing_Ball_Ratchets,scale,0,336,336,3300 3301 
+Arp v1.5/Bouncing_Ball_Ratchets,velocity lane,2,336,336,3020 3022 3023 3024 3025 3026 3027 3028 
+Arp v1.5/Cascading_Harp,chord lane,2,576,192,3304 3305 3306 3307 3308 
+Arp v1.5/Cascading_Harp,chord swing,2,576,624,3397 
+Arp v1.5/Cascading_Harp,gate length,2,576,576,3007 
+Arp v1.5/Cascading_Harp,humanize,2,576,576,3292 
+Arp v1.5/Cascading_Harp,midi delay,0,576,576,3671 3672 3673 3674 3675 3676 3677 3678 3679 3680 3681 3682 3683 3684 3685 3686 3687 3688 3689 3690 3691 3692 3693 3694 3695 3696 3697 3698 3699 3700 3701 3702 
+Arp v1.5/Cascading_Harp,mode,2,576,576,3001 
+Arp v1.5/Cascading_Harp,octaves,2,576,576,3002 
+Arp v1.5/Cascading_Harp,scale,0,576,576,3300 3301 
+Arp v1.5/Cascading_Harp,strum,2,576,576,3389 
+Arp v1.5/Cascading_Harp,velocity curve,2,576,576,3399 3400 
+Arp v1.5/Cascading_Harp,velocity lane,2,576,576,3020 3021 3022 3023 3024 3025 3026 3027 3028 3029 3030 3031 3032 
+Arp v1.5/Cascading_Harp,velocity swing,2,576,576,3391 
+Arp v1.5/Evolving_Haze,chord jitter,0,128,128,3408 
+Arp v1.5/Evolving_Haze,condition jitter,2,128,128,3407 
+Arp v1.5/Evolving_Haze,gate jitter,2,128,128,3403 
+Arp v1.5/Evolving_Haze,gate lane,2,128,128,3061 3062 3063 3064 3065 3067 3068 3069 3070 3071 3072 3073 3075 3076 
+Arp v1.5/Evolving_Haze,gate length,2,128,128,3007 
+Arp v1.5/Evolving_Haze,humanize,2,128,128,3292 
+Arp v1.5/Evolving_Haze,inversion jitter,0,128,128,3409 
+Arp v1.5/Evolving_Haze,midi delay,0,128,128,3671 3672 3673 3674 3675 3676 3677 3678 3679 3680 3681 3682 3683 3684 3685 3686 3687 3688 3689 3690 3691 3692 3693 3694 3695 3696 3697 3698 3699 3700 3701 3702 
+Arp v1.5/Evolving_Haze,mode,2,128,128,3001 
+Arp v1.5/Evolving_Haze,modifier jitter,2,128,128,3405 
+Arp v1.5/Evolving_Haze,octaves,2,128,128,3002 
+Arp v1.5/Evolving_Haze,pitch jitter,2,128,128,3404 
+Arp v1.5/Evolving_Haze,pitch lane,2,128,128,3100 3103 3104 3105 3106 3107 3109 3111 
+Arp v1.5/Evolving_Haze,ratchet jitter,2,128,128,3406 
+Arp v1.5/Evolving_Haze,scale,2,128,128,3300 3301 
+Arp v1.5/Evolving_Haze,spice,2,128,128,3290 
+Arp v1.5/Evolving_Haze,velocity jitter,2,128,128,3402 
+Arp v1.5/Evolving_Haze,velocity lane,2,128,128,3021 3022 3023 3024 3025 3026 3027 3028 3029 3030 3031 3032 3033 3034 3035 3036 
+Arp v1.5/Expressive_Curve,gate lane,2,256,256,3061 3062 3063 3064 3065 3066 3067 3068 3069 3071 3072 3073 3074 3075 3076 
+Arp v1.5/Expressive_Curve,gate length,2,256,256,3007 
+Arp v1.5/Expressive_Curve,humanize,2,256,256,3292 
+Arp v1.5/Expressive_Curve,midi delay,0,256,256,3671 3672 3673 3674 3675 3676 3677 3678 3679 3680 3681 3682 3683 3684 3685 3686 3687 3688 3689 3690 3691 3692 3693 3694 3695 3696 3697 3698 3699 3700 3701 3702 
+Arp v1.5/Expressive_Curve,mode,2,256,256,3001 
+Arp v1.5/Expressive_Curve,octaves,2,256,256,3002 
+Arp v1.5/Expressive_Curve,scale,0,256,256,3300 
+Arp v1.5/Expressive_Curve,velocity curve,2,256,256,3399 3400 
+Arp v1.5/Expressive_Curve,velocity lane,2,256,256,3021 3022 3023 3024 3025 3026 3027 3028 3029 3030 3031 3032 3033 3034 
+Arp v1.5/Full_Kitchen_Sink,chord jitter,2,386,234,3408 
+Arp v1.5/Full_Kitchen_Sink,chord lane,2,386,178,3304 3307 3310 3312 3370 
+Arp v1.5/Full_Kitchen_Sink,chord speed,2,386,350,3386 
+Arp v1.5/Full_Kitchen_Sink,chord swing,2,386,381,3397 
+Arp v1.5/Full_Kitchen_Sink,euclid,2,386,844,3230 3231 3232 3233 
+Arp v1.5/Full_Kitchen_Sink,gate jitter,2,386,332,3403 
+Arp v1.5/Full_Kitchen_Sink,gate length,2,386,386,3007 
+Arp v1.5/Full_Kitchen_Sink,gate swing,2,386,342,3392 
+Arp v1.5/Full_Kitchen_Sink,humanize,2,386,386,3292 
+Arp v1.5/Full_Kitchen_Sink,inversion speed,0,386,386,3387 
+Arp v1.5/Full_Kitchen_Sink,midi delay,0,386,386,3671 3672 3673 3674 3675 3676 3677 3678 3679 3680 3681 3682 3683 3684 3685 3686 3687 3688 3689 3690 3691 3692 3693 3694 3695 3696 3697 3698 3699 3700 3701 3702 
+Arp v1.5/Full_Kitchen_Sink,mode,2,386,386,3001 
+Arp v1.5/Full_Kitchen_Sink,octaves,2,386,386,3002 
+Arp v1.5/Full_Kitchen_Sink,pins,2,386,386,3413 3414 3422 
+Arp v1.5/Full_Kitchen_Sink,pitch jitter,2,386,350,3404 
+Arp v1.5/Full_Kitchen_Sink,pitch speed,2,386,355,3382 
+Arp v1.5/Full_Kitchen_Sink,range,2,386,386,3410 3411 
+Arp v1.5/Full_Kitchen_Sink,ratchet decay,2,386,386,3388 
+Arp v1.5/Full_Kitchen_Sink,ratchet jitter,2,386,334,3406 
+Arp v1.5/Full_Kitchen_Sink,ratchet lane,2,386,245,3193 3196 3198 3201 3204 3205 
+Arp v1.5/Full_Kitchen_Sink,ratchet speed,2,386,319,3384 
+Arp v1.5/Full_Kitchen_Sink,ratchet swing,2,386,376,3395 
+Arp v1.5/Full_Kitchen_Sink,ratchet swing,2,386,386,3293 
+Arp v1.5/Full_Kitchen_Sink,scale,2,386,386,3300 3301 
+Arp v1.5/Full_Kitchen_Sink,spice,2,386,406,3290 
+Arp v1.5/Full_Kitchen_Sink,strum,2,386,386,3389 3390 
+Arp v1.5/Full_Kitchen_Sink,transpose,2,386,386,3401 
+Arp v1.5/Full_Kitchen_Sink,velocity curve,2,386,386,3399 3400 
+Arp v1.5/Full_Kitchen_Sink,velocity jitter,2,386,398,3402 
+Arp v1.5/Full_Kitchen_Sink,velocity lane,2,386,386,3021 3022 3023 3024 3025 3026 3027 3028 3029 3030 3031 3032 3034 3035 3036 
+Arp v1.5/Full_Kitchen_Sink,velocity swing,2,386,358,3391 
+Arp v1.5/Guitar_Strum_Groove,chord lane,0,256,256,3304 3305 3306 3307 3308 3370 
+Arp v1.5/Guitar_Strum_Groove,gate length,2,256,256,3007 
+Arp v1.5/Guitar_Strum_Groove,humanize,2,256,256,3292 
+Arp v1.5/Guitar_Strum_Groove,inversion lane,0,256,256,3337 3339 3340 3341 
+Arp v1.5/Guitar_Strum_Groove,midi delay,0,256,256,3671 3672 3673 3674 3675 3676 3677 3678 3679 3680 3681 3682 3683 3684 3685 3686 3687 3688 3689 3690 3691 3692 3693 3694 3695 3696 3697 3698 3699 3700 3701 3702 
+Arp v1.5/Guitar_Strum_Groove,mode,2,256,240,3001 
+Arp v1.5/Guitar_Strum_Groove,scale,0,256,256,3300 3301 
+Arp v1.5/Guitar_Strum_Groove,strum,2,256,256,3389 3390 
+Arp v1.5/Guitar_Strum_Groove,swing,2,256,256,3008 
+Arp v1.5/Guitar_Strum_Groove,velocity lane,2,256,256,3020 3022 3023 3024 
+Arp v1.5/Key-Locked_Wander,gate length,2,192,192,3007 
+Arp v1.5/Key-Locked_Wander,humanize,2,192,192,3292 
+Arp v1.5/Key-Locked_Wander,midi delay,0,192,192,3671 3672 3673 3674 3675 3676 3677 3678 3679 3680 3681 3682 3683 3684 3685 3686 3687 3688 3689 3690 3691 3692 3693 3694 3695 3696 3697 3698 3699 3700 3701 3702 
+Arp v1.5/Key-Locked_Wander,mode,2,192,192,3001 
+Arp v1.5/Key-Locked_Wander,octaves,2,192,192,3002 
+Arp v1.5/Key-Locked_Wander,scale,2,192,192,3300 3301 
+Arp v1.5/Key-Locked_Wander,transpose,2,192,192,3401 
+Arp v1.5/Key-Locked_Wander,velocity lane,2,192,192,3021 3022 3023 3024 3025 3026 3027 3028 3029 3030 3031 3032 3033 3034 3035 3036 
+Arp v1.5/Pedal_Tone_Melody,gate length,2,128,128,3007 
+Arp v1.5/Pedal_Tone_Melody,humanize,1,128,128,3292 
+Arp v1.5/Pedal_Tone_Melody,midi delay,0,128,128,3671 3672 3673 3674 3675 3676 3677 3678 3679 3680 3681 3682 3683 3684 3685 3686 3687 3688 3689 3690 3691 3692 3693 3694 3695 3696 3697 3698 3699 3700 3701 3702 
+Arp v1.5/Pedal_Tone_Melody,mode,2,128,128,3001 
+Arp v1.5/Pedal_Tone_Melody,octaves,2,128,128,3002 
+Arp v1.5/Pedal_Tone_Melody,pins,2,128,128,3413 3414 3418 3422 3426 
+Arp v1.5/Pedal_Tone_Melody,scale,0,128,128,3300 
+Arp v1.5/Pedal_Tone_Melody,velocity lane,2,128,128,3022 3023 3024 3026 3027 3028 3030 3031 3032 3034 3035 3036 
+Arp v1.5/Polymetric_Pulse,gate length,2,256,256,3007 
+Arp v1.5/Polymetric_Pulse,midi delay,0,256,256,3671 3672 3673 3674 3675 3676 3677 3678 3679 3680 3681 3682 3683 3684 3685 3686 3687 3688 3689 3690 3691 3692 3693 3694 3695 3696 3697 3698 3699 3700 3701 3702 
+Arp v1.5/Polymetric_Pulse,mode,2,256,256,3001 
+Arp v1.5/Polymetric_Pulse,octaves,2,256,256,3002 
+Arp v1.5/Polymetric_Pulse,pitch lane,2,256,256,3102 3103 3104 3106 3107 3108 3110 3111 3112 3114 3115 3116 
+Arp v1.5/Polymetric_Pulse,pitch speed,2,256,256,3382 
+Arp v1.5/Polymetric_Pulse,pitch swing,0,256,256,3393 
+Arp v1.5/Polymetric_Pulse,ratchet swing,0,256,256,3395 
+Arp v1.5/Polymetric_Pulse,scale,2,256,256,3300 3301 
+Arp v1.5/Polymetric_Pulse,velocity lane,2,256,256,3022 3023 3024 3025 3026 3027 3028 3029 3030 3031 3032 3033 3034 3035 3036 
+Arp v1.5/Polymetric_Pulse,velocity speed,2,256,256,3380 
+Arp v1.5/Polymetric_Pulse,velocity swing,2,256,256,3391 
+Arp v1.6/Accelerando_Rush,gate length,2,128,128,3007 
+Arp v1.6/Accelerando_Rush,gate speed curve,0,128,128,
+Arp v1.6/Accelerando_Rush,midi delay,0,128,128,3671 3672 3673 3674 3675 3676 3677 3678 3679 3680 3681 3682 3683 3684 3685 3686 3687 3688 3689 3690 3691 3692 3693 3694 3695 3696 3697 3698 3699 3700 3701 3702 
+Arp v1.6/Accelerando_Rush,mode,2,128,128,3001 
+Arp v1.6/Accelerando_Rush,octaves,2,128,128,3002 
+Arp v1.6/Accelerando_Rush,scale,0,128,128,3300 3301 
+Arp v1.6/Accelerando_Rush,velocity lane,2,128,128,3020 3022 3023 3024 3025 3026 
+Arp v1.6/Accelerando_Rush,velocity speed curve,0,128,128,
+Arp v1.6/Breathing_Pulse,gate length,2,256,256,3007 
+Arp v1.6/Breathing_Pulse,midi delay,0,256,256,3671 3672 3673 3674 3675 3676 3677 3678 3679 3680 3681 3682 3683 3684 3685 3686 3687 3688 3689 3690 3691 3692 3693 3694 3695 3696 3697 3698 3699 3700 3701 3702 
+Arp v1.6/Breathing_Pulse,octaves,2,256,256,3002 
+Arp v1.6/Breathing_Pulse,scale,0,256,256,3300 3301 
+Arp v1.6/Breathing_Pulse,velocity lane,2,256,256,3020 3022 3023 3024 3025 3026 3027 3028 
+Arp v1.6/Breathing_Pulse,velocity speed curve,0,256,256,
+Arp v1.6/Jazz_Improv,gate length,2,192,192,3007 
+Arp v1.6/Jazz_Improv,humanize,2,192,192,3292 
+Arp v1.6/Jazz_Improv,midi delay,0,192,192,3671 3672 3673 3674 3675 3676 3677 3678 3679 3680 3681 3682 3683 3684 3685 3686 3687 3688 3689 3690 3691 3692 3693 3694 3695 3696 3697 3698 3699 3700 3701 3702 
+Arp v1.6/Jazz_Improv,mode,2,192,192,3001 
+Arp v1.6/Jazz_Improv,octaves,2,192,192,3002 
+Arp v1.6/Jazz_Improv,scale,2,192,192,3300 3301 3302 
+Arp v1.6/Jazz_Improv,swing,2,192,192,3008 
+Arp v1.6/Jazz_Improv,velocity curve,2,192,192,3399 3400 
+Arp v1.6/Jazz_Improv,velocity lane,2,192,192,3020 3021 3022 3023 3024 3025 3026 3027 3028 
+Arp v1.6/Meditative_Loops,gate length,2,64,64,3007 
+Arp v1.6/Meditative_Loops,gate speed curve,0,64,64,
+Arp v1.6/Meditative_Loops,humanize,2,64,64,3292 
+Arp v1.6/Meditative_Loops,midi delay,0,64,64,3671 3672 3673 3674 3675 3676 3677 3678 3679 3680 3681 3682 3683 3684 3685 3686 3687 3688 3689 3690 3691 3692 3693 3694 3695 3696 3697 3698 3699 3700 3701 3702 
+Arp v1.6/Meditative_Loops,mode,2,64,64,3001 
+Arp v1.6/Meditative_Loops,octaves,2,64,64,3002 
+Arp v1.6/Meditative_Loops,scale,2,64,64,3300 3301 
+Arp v1.6/Meditative_Loops,velocity lane,2,64,64,3020 3021 3022 3023 3024 
+Arp v1.6/Meditative_Loops,velocity speed curve,0,64,64,
+Arp v1.6/Polymetric_Drift,gate lane,2,128,128,3060 3061 3062 3064 3065 
+Arp v1.6/Polymetric_Drift,gate length,2,128,128,3007 
+Arp v1.6/Polymetric_Drift,gate speed curve,0,128,128,
+Arp v1.6/Polymetric_Drift,gate speed,2,128,128,3381 
+Arp v1.6/Polymetric_Drift,midi delay,0,128,128,3671 3672 3673 3674 3675 3676 3677 3678 3679 3680 3681 3682 3683 3684 3685 3686 3687 3688 3689 3690 3691 3692 3693 3694 3695 3696 3697 3698 3699 3700 3701 3702 
+Arp v1.6/Polymetric_Drift,octaves,2,128,128,3002 
+Arp v1.6/Polymetric_Drift,pitch lane,2,128,128,3100 3102 3103 
+Arp v1.6/Polymetric_Drift,pitch speed curve,0,128,128,
+Arp v1.6/Polymetric_Drift,pitch speed,2,128,128,3382 
+Arp v1.6/Polymetric_Drift,scale,2,128,128,3300 
+Arp v1.6/Polymetric_Drift,velocity lane,2,128,128,3020 3021 3022 3023 3025 3026 3027 
+Arp v1.6/Polymetric_Drift,velocity speed curve,2,128,128,
+Arp v1.7/Dotted_Echo,gate length,2,512,512,3007 
+Arp v1.7/Dotted_Echo,midi delay,2,512,128,3510 3543 3544 3545 3546 3547 3548 3549 3550 3607 3608 3609 3610 3611 3612 3613 3614 3671 3672 3673 3674 3675 3676 3677 3678 3679 3680 3681 3682 3683 3684 3685 3686 3687 3688 3689 3690 3691 3692 3693 3694 3695 3696 3697 3698 3699 3700 3701 3702 3708 3709 3710 3711 3712 3713 3714 3715 
+Arp v1.7/Dotted_Echo,octaves,2,512,512,3002 
+Arp v1.7/Dotted_Echo,scale,0,512,512,3300 
+Arp v1.7/Dotted_Echo,velocity lane,2,512,512,3020 3022 3023 3024 3025 3026 3027 3028 
+Arp v1.7/Fading_Canon,gate length,2,890,890,3007 
+Arp v1.7/Fading_Canon,humanize,2,890,890,3292 
+Arp v1.7/Fading_Canon,midi delay,2,890,128,3510 3543 3544 3545 3546 3547 3548 3549 3550 3575 3576 3577 3578 3579 3580 3581 3582 3607 3608 3609 3610 3611 3612 3613 3614 3671 3672 3673 3674 3675 3676 3677 3678 3679 3680 3681 3682 3683 3684 3685 3686 3687 3688 3689 3690 3691 3692 3693 3694 3695 3696 3697 3698 3699 3700 3701 3702 3708 3709 3710 3711 3712 3713 3714 3715 
+Arp v1.7/Fading_Canon,mode,2,890,890,3001 
+Arp v1.7/Fading_Canon,octaves,2,890,890,3002 
+Arp v1.7/Fading_Canon,scale,0,890,890,3300 3301 
+Arp v1.7/Fading_Canon,velocity lane,2,890,890,3020 3021 3022 3023 3024 3025 3026 3027 3028 
+Arp v1.7/Fifth_Cascade,chord lane,2,1280,640,3304 3305 3307 
+Arp v1.7/Fifth_Cascade,gate length,2,1280,1280,3007 
+Arp v1.7/Fifth_Cascade,midi delay,2,1280,256,3510 3543 3544 3545 3546 3575 3576 3577 3578 3607 3608 3609 3610 3639 3640 3641 3642 3671 3672 3673 3674 3675 3676 3677 3678 3679 3680 3681 3682 3683 3684 3685 3686 3687 3688 3689 3690 3691 3692 3693 3694 3695 3696 3697 3698 3699 3700 3701 3702 3708 3709 3710 3711 
+Arp v1.7/Fifth_Cascade,mode,2,1280,1280,3001 
+Arp v1.7/Fifth_Cascade,range,0,1280,1280,3410 3411 3412 
+Arp v1.7/Fifth_Cascade,scale,0,1280,1280,3300 
+Arp v1.7/Octave_Rain,gate length,2,1024,1024,3007 
+Arp v1.7/Octave_Rain,midi delay,2,1024,256,3510 3543 3544 3545 3546 3547 3548 3607 3608 3609 3610 3611 3612 3639 3640 3641 3642 3643 3644 3671 3672 3673 3674 3675 3676 3677 3678 3679 3680 3681 3682 3683 3684 3685 3686 3687 3688 3689 3690 3691 3692 3693 3694 3695 3696 3697 3698 3699 3700 3701 3702 3708 3709 3710 3711 3712 3713 
+Arp v1.7/Octave_Rain,mode,2,1024,1024,3001 
+Arp v1.7/Octave_Rain,range,0,1024,1024,3410 3411 
+Arp v1.7/Octave_Rain,scale,0,1024,1024,3300 3301 
+Arp v1.7/Octave_Rain,velocity lane,2,1024,1024,3020 3022 3023 3024 3025 3026 
+Arp v1.7/Octave_Rain,velocity speed curve,0,1024,1024,
+Arp v1.7/Scatter_Delay,gate length,2,512,512,3007 
+Arp v1.7/Scatter_Delay,midi delay,2,512,256,3510 3544 3545 3546 3547 3548 3549 3575 3576 3577 3578 3579 3580 3581 3582 3607 3608 3609 3610 3611 3612 3613 3614 3671 3672 3673 3674 3675 3676 3677 3678 3679 3680 3681 3682 3683 3684 3685 3686 3687 3688 3689 3690 3691 3692 3693 3694 3695 3696 3697 3698 3699 3700 3701 3702 3708 3710 3712 3714 
+Arp v1.7/Scatter_Delay,octaves,2,512,512,3002 
+Arp v1.7/Scatter_Delay,scale,0,512,512,3300 3301 
+Arp v1.7/Scatter_Delay,velocity lane,2,512,512,3020 3022 3023 3024 3025 3026 3027 3028 

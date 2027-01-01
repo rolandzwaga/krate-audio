@@ -1,0 +1,2635 @@
+// Accuracy probe of the Gradus audit: are the notes what the settings and the theory say?
+// Definitions: specs/gradus-audit/probes/audit_accuracy-results.txt
+
+#include "parameters/arpeggiator_params.h"
+#include "plugin_ids.h"
+#include "processor/processor.h"
+
+#include "pluginterfaces/vst/ivstevents.h"
+#include "pluginterfaces/vst/ivstprocesscontext.h"
+#include <krate/dsp/primitives/held_note_buffer.h>
+#include <krate/dsp/processors/markov_matrices.h>
+#include <public.sdk/source/common/memorystream.h>
+#include <public.sdk/source/vst/vstpresetfile.h>
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <complex>
+#include <cstdarg>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <filesystem>
+#include <functional>
+#include <map>
+#include <memory>
+#include <random>
+#include <set>
+#include <string>
+#include <tuple>
+#include <vector>
+
+#include "vst_event_list.h"
+#include "vst_param_changes.h"
+
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
+using namespace Steinberg;
+using namespace Steinberg::Vst;
+using namespace Gradus;
+
+constexpr double kFs = 48000.0;
+constexpr int kBs = 512;
+constexpr double kPi = 3.14159265358979323846;
+
+// ---------------------------------------------------------------- output
+
+std::string outDir() {
+    const char* d = std::getenv("KRATE_PROBE_OUT");
+    return d != nullptr ? d : ".";
+}
+
+std::string fmt(const char* f, ...) {
+    char b[1024];
+    va_list a;
+    va_start(a, f);
+    std::vsnprintf(b, sizeof b, f, a);
+    va_end(a);
+    return b;
+}
+
+struct Csv {
+    FILE* f;
+    Csv(const std::string& name, const char* header) {
+        f = std::fopen((outDir() + "/audit_accuracy-" + name + ".csv").c_str(), "w");
+        if (f == nullptr) std::abort();
+        std::fprintf(f, "%s\n", header);
+    }
+    ~Csv() { std::fclose(f); }
+    Csv(const Csv&) = delete;
+    Csv& operator=(const Csv&) = delete;
+    void row(const std::string& s) { std::fprintf(f, "%s\n", s.c_str()); }
+};
+
+struct Report {
+    FILE* f;
+    std::string name;
+    explicit Report(const std::string& n) : name(n) {
+        f = std::fopen((outDir() + "/lines-" + n + ".txt").c_str(), "w");
+        if (f == nullptr) std::abort();
+    }
+    ~Report() { std::fclose(f); }
+    Report(const Report&) = delete;
+    Report& operator=(const Report&) = delete;
+    void line(const std::string& setup, const std::string& metric, const std::string& bar, const char* verdict,
+              const std::string& suspect = "") {
+        std::string s = name + " | " + setup + " | " + metric + " | " + bar + " | " + verdict;
+        if (std::string(verdict) != "ok" && !suspect.empty()) s += " | suspect: " + suspect;
+        std::fprintf(f, "%s\n", s.c_str());
+        if (std::string(verdict) != "ok") std::printf("%s\n", s.c_str());
+    }
+    void val(const std::string& setup, const std::string& metric, double v, double bad, const std::string& suspect,
+             const std::string& extra = "") {
+        const double a = std::abs(v);
+        const char* verdict = a > bad * (1 + 1e-6) ? "bad" : a > bad * 0.5 * (1 + 1e-6) ? "suspicious" : "ok";
+        line(setup, metric + fmt(" = %.6g", v) + (extra.empty() ? "" : " " + extra), fmt("bad > %g", bad), verdict,
+             suspect);
+    }
+    /// A count that must be zero.
+    void zero(const std::string& setup, const std::string& metric, long v, const std::string& suspect,
+              const std::string& extra = "") {
+        line(setup, metric + fmt(" = %ld", v) + (extra.empty() ? "" : " " + extra), "bad > 0", v > 0 ? "bad" : "ok",
+             suspect);
+    }
+};
+
+// ---------------------------------------------------------------- host
+
+struct Ev {
+    int64_t t;
+    bool on;
+    int pitch;
+    int vel;
+};
+
+struct Note {
+    int64_t t;
+    int64_t len;  // -1: no note-off
+    int pitch;
+    int vel;
+};
+
+double nFree(double hz) { return (hz - 0.5) / 49.5; }
+double nGate(double pct) { return (pct - 1.0) / 199.0; }
+double nLen(int steps) { return (steps - 1) / 31.0; }
+double nNv(int i) { return i / 29.0; }
+double nGateStep(double g) { return (g - 0.01) / 1.99; }
+double nPitch(int st) { return (st + 24) / 48.0; }
+int scaleSlot(int scale) {
+    for (int i = 0; i < 16; ++i)
+        if (kArpScaleDisplayOrder[static_cast<size_t>(i)] == scale) return i;
+    return 0;
+}
+double nScale(int scale) { return scaleSlot(scale) / 15.0; }
+
+double beatsOf(int nv) {
+    static const double mod[3] = {2.0 / 3.0, 1.0, 1.5};
+    static const double base[10] = {0.0625, 0.125, 0.25, 0.5, 1, 2, 4, 8, 12, 16};
+    return base[nv / 3] * mod[nv % 3];
+}
+std::string nvName(int nv) {
+    static const char* b[10] = {"1/64", "1/32", "1/16", "1/8", "1/4", "1/2", "1/1", "2/1", "3/1", "4/1"};
+    static const char* m[3] = {"T", "", "D"};
+    return std::string(b[nv / 3]) + m[nv % 3];
+}
+
+struct Host {
+    std::unique_ptr<Processor> proc = std::make_unique<Processor>();
+    std::vector<float> l = std::vector<float>(kBs, 0.0f);
+    std::vector<float> r = std::vector<float>(kBs, 0.0f);
+    float* ch[2]{};
+    AudioBusBuffers bus{};
+    Krate::Test::EventList in;
+    Krate::Test::EventList out;
+    Krate::Test::ParameterChanges pc;
+    ProcessContext ctx{};
+    ProcessData data{};
+    int64_t pos = 0;
+    bool playing = false;
+    double tempo = 120.0;
+    double ppqBase = 0.0;
+    int64_t posBase = 0;
+    std::vector<Ev> ev;
+    bool keepAudio = false;
+    std::vector<float> audio;
+
+    Host() {
+        proc->initialize(nullptr);
+        ProcessSetup s{};
+        s.processMode = kRealtime;
+        s.symbolicSampleSize = kSample32;
+        s.sampleRate = kFs;
+        s.maxSamplesPerBlock = kBs;
+        proc->setupProcessing(s);
+        proc->setActive(true);
+        ch[0] = l.data();
+        ch[1] = r.data();
+        bus.numChannels = 2;
+        bus.channelBuffers32 = ch;
+        ctx.timeSigNumerator = 4;
+        ctx.timeSigDenominator = 4;
+        ctx.sampleRate = kFs;
+        data.processMode = kRealtime;
+        data.symbolicSampleSize = kSample32;
+        data.numOutputs = 1;
+        data.outputs = &bus;
+        data.inputEvents = &in;
+        data.outputEvents = &out;
+        data.inputParameterChanges = &pc;
+        data.processContext = &ctx;
+    }
+    ~Host() {
+        proc->setActive(false);
+        proc->terminate();
+    }
+    Host(const Host&) = delete;
+    Host& operator=(const Host&) = delete;
+
+    void set(ParamID id, double v) { pc.addChange(id, v); }
+    void noteOn(int p, int vel = 100, int off = 0) { in.addNoteOn(static_cast<int16>(p), static_cast<float>(vel) / 127.0f, off); }
+    void noteOff(int p, int off = 0) { in.addNoteOff(static_cast<int16>(p), off); }
+    [[nodiscard]] double ppq() const { return ppqBase + static_cast<double>(pos - posBase) * tempo / (60.0 * kFs); }
+    void play(double at) {
+        playing = true;
+        locate(at);
+    }
+    void stop() {
+        ppqBase = ppq();
+        posBase = pos;
+        playing = false;
+    }
+    void locate(double at) {
+        ppqBase = at;
+        posBase = pos;
+    }
+    void setTempo(double t) {
+        ppqBase = ppq();
+        posBase = pos;
+        tempo = t;
+    }
+    void block(int n = kBs) { blockAt(n, ppq(), tempo); }
+    void blockAt(int n, double q, double bpm) {
+        ctx.state = ProcessContext::kTempoValid | ProcessContext::kTimeSigValid | ProcessContext::kProjectTimeMusicValid |
+                    static_cast<uint32>(playing ? ProcessContext::kPlaying : 0);
+        ctx.tempo = bpm;
+        ctx.projectTimeMusic = q;
+        ctx.projectTimeSamples = pos;
+        data.numSamples = n;
+        out.clear();
+        proc->process(data);
+        in.clear();
+        pc.clear();
+        const int cnt = out.getEventCount();
+        for (int i = 0; i < cnt; ++i) {
+            Event e{};
+            out.getEvent(i, e);
+            if (e.type == Event::kNoteOnEvent)
+                ev.push_back({pos + e.sampleOffset, true, e.noteOn.pitch,
+                              static_cast<int>(std::lround(e.noteOn.velocity * 127.0f))});
+            else if (e.type == Event::kNoteOffEvent)
+                ev.push_back({pos + e.sampleOffset, false, e.noteOff.pitch, 0});
+        }
+        if (keepAudio) audio.insert(audio.end(), l.begin(), l.begin() + n);
+        pos += n;
+    }
+    void run(int64_t samples) {
+        const int64_t blocks = (samples + kBs - 1) / kBs;
+        for (int64_t b = 0; b < blocks; ++b) block();
+    }
+    /// The queued parameters reach the engine while nothing plays; then the clock restarts at 0.
+    void apply() {
+        for (int i = 0; i < 4; ++i) block();
+        pos = 0;
+        posBase = 0;
+        ppqBase = 0;
+        ev.clear();
+        audio.clear();
+    }
+};
+
+std::vector<Note> notesOf(const std::vector<Ev>& ev) {
+    std::vector<Note> out;
+    std::map<int, std::vector<size_t>> open;
+    for (const Ev& e : ev) {
+        if (e.on) {
+            open[e.pitch].push_back(out.size());
+            out.push_back({e.t, -1, e.pitch, e.vel});
+        } else if (auto& q = open[e.pitch]; !q.empty()) {
+            out[q.front()].len = e.t - out[q.front()].t;
+            q.erase(q.begin());
+        }
+    }
+    return out;
+}
+
+std::vector<int64_t> onsets(const std::vector<Ev>& ev) {
+    std::vector<int64_t> v;
+    for (const Ev& e : ev)
+        if (e.on) v.push_back(e.t);
+    return v;
+}
+
+struct GridResult {
+    double maxErr = 0;
+    double drift = 0;  // mean error of the last tenth minus the first tenth
+    long lost = 0;
+    long doubled = 0;
+    std::string where;
+};
+
+/// Nearest grid index matching against an ascending list of exact times.
+GridResult matchGrid(const std::vector<int64_t>& on, const std::vector<double>& grid) {
+    GridResult g;
+    std::vector<int> hits(grid.size(), 0);
+    std::vector<double> err;
+    for (int64_t t : on) {
+        const double x = static_cast<double>(t);
+        auto it = std::lower_bound(grid.begin(), grid.end(), x);
+        if (it == grid.end() || (it != grid.begin() && x - *(it - 1) < *it - x)) {
+            if (it == grid.begin()) continue;
+            --it;
+        }
+        ++hits[static_cast<size_t>(it - grid.begin())];
+        err.push_back(x - *it);
+        g.maxErr = std::max(g.maxErr, std::abs(x - *it));
+    }
+    while (!hits.empty() && hits.back() == 0) hits.pop_back();  // beyond the end of the run
+    for (int h : hits) {
+        if (h == 0) ++g.lost;
+        if (h > 1) g.doubled += h - 1;
+    }
+    for (size_t i = 0; i < hits.size() && g.where.size() < 60; ++i)
+        if (hits[i] != 1) g.where += fmt("%s at %.1f, ", hits[i] == 0 ? "lost" : "doubled", grid[i]);
+    const size_t n = err.size() / 10;
+    if (n > 0) {
+        double a = 0;
+        double b = 0;
+        for (size_t i = 0; i < n; ++i) {
+            a += err[i];
+            b += err[err.size() - 1 - i];
+        }
+        g.drift = (b - a) / static_cast<double>(n);
+    }
+    return g;
+}
+
+std::vector<double> regularGrid(double step, double swing, double end) {
+    std::vector<double> g;
+    for (int64_t k = 0;; ++k) {
+        const double t = (static_cast<double>(k) + ((k & 1) != 0 ? swing : 0.0)) * step;
+        g.push_back(t);
+        if (t >= end) break;
+    }
+    return g;
+}
+
+struct Balance {
+    long overlap = 0;    // a note-on while the pitch sounds
+    long unmatched = 0;  // a note-off without a note
+    long stuck = 0;      // note-ons without a note-off of their own at the end
+    long hang = 0;       // pitches whose last event is a note-on: they sound for ever on any synth
+};
+
+Balance balanceOf(const std::vector<Ev>& ev) {
+    Balance b;
+    std::array<int, 128> c{};
+    std::array<bool, 128> last{};
+    for (const Ev& e : ev) {
+        last[static_cast<size_t>(e.pitch & 127)] = e.on;
+        int& n = c[static_cast<size_t>(e.pitch & 127)];
+        if (e.on) {
+            if (n > 0) ++b.overlap;
+            ++n;
+        } else if (n == 0) {
+            ++b.unmatched;
+        } else {
+            --n;
+        }
+    }
+    for (int n : c) b.stuck += n;
+    for (bool x : last) b.hang += x;
+    return b;
+}
+
+// ---------------------------------------------------------------- 0 harness
+
+TEST_CASE("audit_accuracy 0 harness", "[.][audit-probe]") {
+    Report rep("0-harness");
+    Host h;
+    h.set(kArpNoteValueId, nNv(7));
+    h.set(kArpGateLengthId, nGate(50));
+    h.apply();
+    h.play(0);
+    h.noteOn(60);
+    h.noteOn(64);
+    h.noteOn(67);
+    h.run(96000);
+    const auto n = notesOf(h.ev);
+    const int want[3] = {60, 64, 67};
+    long wrong = 0;
+    for (size_t i = 0; i < n.size(); ++i)
+        if (n[i].t != static_cast<int64_t>(i) * 6000 || n[i].pitch != want[i % 3] || n[i].vel != 100 ||
+            (i + 1 < n.size() && n[i].len != 3000))
+            ++wrong;
+    rep.zero("Up, 60 64 67, 1/16, 120 BPM, gate 50 %", "notes not at k x 6000, length 3000, velocity 100", wrong, "harness",
+             fmt("of %zu", n.size()));
+    CHECK(n.size() == 17);
+    CHECK(wrong == 0);
+}
+
+// ---------------------------------------------------------------- A clock
+
+void clockNotes(double bpm, const std::string& tag) {
+    Report rep("A1-sync-" + tag);
+    Csv csv("A1-sync-" + tag, "tempo,note_value,step_samples,onsets,max_err,drift,lost,doubled");
+    for (int nv = 0; nv < 30; ++nv) {
+        Host h;
+        h.tempo = bpm;
+        h.set(kArpNoteValueId, nNv(nv));
+        h.set(kArpGateLengthId, nGate(50));
+        h.apply();
+        h.play(0);
+        h.noteOn(60);
+        h.run(static_cast<int64_t>(600 * kFs));
+        const double step = beatsOf(nv) * 60.0 / bpm * kFs;
+        const auto on = onsets(h.ev);
+        const GridResult g = matchGrid(on, regularGrid(step, 0, static_cast<double>(h.pos)));
+        csv.row(fmt("%g,%s,%.6f,%zu,%.4f,%.4f,%ld,%ld", bpm, nvName(nv).c_str(), step, on.size(), g.maxErr, g.drift, g.lost,
+                    g.doubled));
+        const std::string setup = fmt("synced %s, %g BPM, 10 min", nvName(nv).c_str(), bpm);
+        rep.val(setup, "max onset error (samples)", g.maxErr, 1.0, "MusicalStepClock",
+                fmt("drift %.3f, %zu onsets", g.drift, on.size()));
+        rep.zero(setup, "lost + doubled steps", g.lost + g.doubled, "ArpeggiatorCore::processBlockImpl");
+    }
+}
+TEST_CASE("audit_accuracy A1 synced 60 BPM", "[.][audit-probe]") { clockNotes(60, "60"); }
+TEST_CASE("audit_accuracy A1 synced 133.7 BPM", "[.][audit-probe]") { clockNotes(133.7, "133.7"); }
+TEST_CASE("audit_accuracy A1 synced 240 BPM", "[.][audit-probe]") { clockNotes(240, "240"); }
+
+TEST_CASE("audit_accuracy A2 free rate", "[.][audit-probe]") {
+    Report rep("A2-free");
+    Csv csv("A2-free", "rate_hz,transport,onsets,max_err,drift,lost,doubled");
+    for (double hz : {0.5, 4.0, 7.3, 50.0})
+        for (bool play : {false, true}) {
+            Host h;
+            h.set(kArpTempoSyncId, 0);
+            h.set(kArpFreeRateId, nFree(hz));
+            h.set(kArpGateLengthId, nGate(50));
+            h.apply();
+            if (play) h.play(0);
+            h.noteOn(60);
+            h.run(static_cast<int64_t>(600 * kFs));
+            const auto on = onsets(h.ev);
+            auto grid = regularGrid(kFs / hz, 0, static_cast<double>(h.pos));
+            const double first = on.empty() ? 0 : static_cast<double>(on[0]);
+            for (double& g : grid) g += first;
+            const GridResult g = matchGrid(on, grid);
+            csv.row(fmt("%g,%d,%zu,%.4f,%.4f,%ld,%ld", hz, play, on.size(), g.maxErr, g.drift, g.lost, g.doubled));
+            const std::string setup = fmt("free %g Hz, transport %s, 10 min", hz, play ? "on" : "off");
+            rep.val(setup, "max onset error (samples)", g.maxErr, 1.0, "ArpeggiatorCore::exactStepSamplesFor",
+                    fmt("drift %.3f, first onset %g", g.drift, first));
+            rep.zero(setup, "lost + doubled steps", g.lost + g.doubled, "ArpeggiatorCore::processBlockImpl");
+        }
+}
+
+TEST_CASE("audit_accuracy A3 swing", "[.][audit-probe]") {
+    Report rep("A3-swing");
+    Csv csv("A3-swing", "sync,tempo,note_value,swing,ratio,ratio_expected,pair_max_err,onset_max_err,drift,lost,doubled");
+    for (bool sync : {true, false})
+        for (double bpm : {120.0, 133.7})
+            for (int nv : {7, 9, 0})
+                for (double sw : {25.0, 50.0, 75.0}) {
+                    if (!sync && nv != 7) continue;
+                    Host h;
+                    h.tempo = bpm;
+                    const double hz = bpm / 30.0;
+                    h.set(kArpTempoSyncId, sync ? 1 : 0);
+                    h.set(kArpFreeRateId, nFree(hz));
+                    h.set(kArpNoteValueId, nNv(nv));
+                    h.set(kArpSwingId, sw / 75.0);
+                    h.set(kArpGateLengthId, nGate(20));
+                    h.apply();
+                    h.play(0);
+                    h.noteOn(60);
+                    h.run(static_cast<int64_t>(600 * kFs));
+                    const double step = sync ? beatsOf(nv) * 60.0 / bpm * kFs : kFs / hz;
+                    const auto on = onsets(h.ev);
+                    const GridResult g = matchGrid(on, regularGrid(step, sw / 100.0, static_cast<double>(h.pos)));
+                    double longs = 0;
+                    double shorts = 0;
+                    double pairErr = 0;
+                    for (size_t k = 0; k + 2 < on.size(); k += 2) {
+                        longs += static_cast<double>(on[k + 1] - on[k]);
+                        shorts += static_cast<double>(on[k + 2] - on[k + 1]);
+                        pairErr = std::max(pairErr, std::abs(static_cast<double>(on[k + 2] - on[k]) - 2 * step));
+                    }
+                    const double ratio = longs / shorts;
+                    const double want = (1 + sw / 100) / (1 - sw / 100);
+                    csv.row(fmt("%d,%g,%s,%g,%.5f,%.5f,%.4f,%.4f,%.4f,%ld,%ld", sync, bpm, nvName(nv).c_str(), sw, ratio, want,
+                                pairErr, g.maxErr, g.drift, g.lost, g.doubled));
+                    const std::string setup = fmt("%s %s %g BPM swing %g %%, 10 min", sync ? "synced" : "free",
+                                                  sync ? nvName(nv).c_str() : fmt("%.4g Hz", hz).c_str(), bpm, sw);
+                    rep.val(setup, "max onset error (samples)", g.maxErr, 1.0, "ArpeggiatorCore::syncSwingPair",
+                            fmt("drift %.3f, long:short %.4f (theory %.4f), pair length error %.3f", g.drift, ratio, want, pairErr));
+                    rep.zero(setup, "lost + doubled steps", g.lost + g.doubled, "ArpeggiatorCore::syncSwingPair");
+                }
+}
+
+/// One host block of a transport scenario.
+struct Blk {
+    double q0;  // position at its start
+    double q1;  // position at its end
+    double bpm;
+    bool jump;  // the position does not follow from the previous block
+};
+
+double blkQ(double bpm) { return bpm * kBs / (60.0 * kFs); }
+
+TEST_CASE("audit_accuracy A4 transport changes", "[.][audit-probe]") {
+    Report rep("A4-transport");
+    Csv csv("A4-transport", "scenario,source,note_value,swing,expected,got,max_err,lost,extra,extra_at_jump,pattern_restarts,jumps");
+    std::vector<std::pair<std::string, std::vector<Blk>>> sc;
+    const auto steady = [](double from, int n, double bpm) {
+        std::vector<Blk> v;
+        for (int i = 0; i < n; ++i) v.push_back({from + i * blkQ(bpm), from + (i + 1) * blkQ(bpm), bpm, i == 0});
+        return v;
+    };
+    const auto tempoRun = [](const std::function<double(double)>& bpmAt, bool smooth, int n) {
+        std::vector<Blk> v;
+        double q = 0;
+        for (int i = 0; i < n; ++i) {
+            const double t0 = i * kBs / kFs;
+            const double a = bpmAt(t0);
+            const double b = bpmAt(t0 + kBs / kFs);
+            const double q1 = q + (smooth ? 0.5 * (a + b) : a) * kBs / (60.0 * kFs);
+            v.push_back({q, q1, a, i == 0});
+            q = q1;
+        }
+        return v;
+    };
+    const auto ramp = [](double a, double b) {
+        return [a, b](double t) { return t < 2 ? a : t < 12 ? a + (b - a) * (t - 2) / 10 : b; };
+    };
+    const auto join = [](std::vector<Blk> a, const std::vector<Blk>& b) {
+        a.insert(a.end(), b.begin(), b.end());
+        return a;
+    };
+    sc.emplace_back("tempo step 125 to 90", tempoRun([](double t) { return t < 3.1 ? 125.0 : 90.0; }, false, 1400));
+    sc.emplace_back("tempo step 90 to 125", tempoRun([](double t) { return t < 3.1 ? 90.0 : 125.0; }, false, 1400));
+    sc.emplace_back("tempo ramp 125 to 60 in 10 s, tempo constant in a block", tempoRun(ramp(125, 60), false, 1400));
+    sc.emplace_back("tempo ramp 60 to 180 in 10 s, tempo constant in a block", tempoRun(ramp(60, 180), false, 1400));
+    sc.emplace_back("tempo ramp 125 to 60 in 10 s, position of a continuous ramp", tempoRun(ramp(125, 60), true, 1400));
+    sc.emplace_back("tempo ramp 60 to 180 in 10 s, position of a continuous ramp", tempoRun(ramp(60, 180), true, 1400));
+    {
+        std::vector<Blk> v;
+        std::vector<Blk> w;
+        std::vector<Blk> x;
+        for (int i = 0; i < 10; ++i) {
+            v = join(v, steady(0, 180, 125));  // 4 beats
+            w = join(w, steady(0, 144, 125));  // 3.2 beats: no whole number of steps
+        }
+        sc.emplace_back("loop 0 to 4 beats, 125 BPM, wrap at a block start", v);
+        sc.emplace_back("loop 0 to 3.2 beats, 125 BPM, wrap at a block start", w);
+        double q = 0;
+        for (int i = 0; i < 1900; ++i) {  // 120 BPM: the wrap falls inside a block, the next block reports the folded position
+            x.push_back({q, q + blkQ(120), 120, i == 0});
+            q += blkQ(120);
+            if (q >= 4 - 1e-9) {
+                q -= 4;
+                if (i + 1 < 1900) {
+                    x.push_back({q, q + blkQ(120), 120, true});
+                    q += blkQ(120);
+                    ++i;
+                }
+            }
+        }
+        sc.emplace_back("loop 0 to 4 beats, 120 BPM, wrap inside a block", x);
+    }
+    sc.emplace_back("locate forward 5.3 to 17.7 beats while playing", join(steady(0, 239, 125), steady(17.7, 400, 125)));
+    sc.emplace_back("locate back 5.3 to 2.3 beats while playing", join(steady(0, 239, 125), steady(2.3, 400, 125)));
+    sc.emplace_back("locate back 5.3 to 2.0 beats while playing", join(steady(0, 239, 125), steady(2.0, 400, 125)));
+    sc.emplace_back("play from beat 1.37", steady(1.37, 500, 125));
+    sc.emplace_back("play from beat 2", steady(2.0, 500, 125));
+
+    for (const auto& [name, blocks] : sc)
+        for (bool seq : {false, true})
+            for (int nv : {7, 9})
+                for (double sw : {0.0, 50.0}) {
+                    Host h;
+                    h.set(kArpNoteValueId, nNv(nv));
+                    h.set(kArpSwingId, sw / 75.0);
+                    h.set(kArpGateLengthId, nGate(20));
+                    h.set(kArpSourceModeId, seq ? 1 : 0);
+                    h.set(kArpSequencerNoteLaneLengthId, nLen(5));
+                    static const int p[5] = {60, 62, 64, 65, 67};
+                    for (int i = 0; i < 5; ++i) {
+                        h.set(static_cast<ParamID>(kArpSequencerNoteLaneStep0Id + i), p[i] / 127.0);
+                        h.set(static_cast<ParamID>(kArpSequencerNoteLaneRestStep0Id + i), 0);
+                    }
+                    h.apply();
+                    h.playing = true;
+                    if (!seq)
+                        for (int i : p) h.noteOn(i);
+                    std::vector<double> grid;
+                    std::vector<int64_t> jumps;
+                    const double beats = beatsOf(nv);
+                    for (const Blk& b : blocks) {
+                        if (b.jump && h.pos > 0) jumps.push_back(h.pos);
+                        // the crossings of the swung grid in [q0, q1)
+                        const auto k0 = static_cast<int64_t>(std::floor(b.q0 / beats)) - 2;
+                        for (int64_t k = k0; k < k0 + 60; ++k) {
+                            const double q = (static_cast<double>(k) + ((k & 1) != 0 ? sw / 100 : 0.0)) * beats;
+                            if (q >= b.q0 - 1e-9 && q < b.q1 - 1e-9)
+                                grid.push_back(static_cast<double>(h.pos) + (q - b.q0) / (b.q1 - b.q0) * kBs);
+                        }
+                        h.blockAt(kBs, b.q0, b.bpm);
+                    }
+                    const auto on = onsets(h.ev);
+                    // match within half a short step; what matches nothing is extra
+                    std::vector<char> used(grid.size(), 0);
+                    long extra = 0;
+                    long extraJump = 0;
+                    double maxErr = 0;
+                    for (int64_t t : on) {
+                        size_t best = grid.size();
+                        double bd = 1e18;
+                        for (size_t i = static_cast<size_t>(std::lower_bound(grid.begin(), grid.end(), static_cast<double>(t) - 2000) -
+                                                            grid.begin());
+                             i < grid.size() && grid[i] < static_cast<double>(t) + 2000; ++i)
+                            if (std::abs(grid[i] - static_cast<double>(t)) < bd) {
+                                bd = std::abs(grid[i] - static_cast<double>(t));
+                                best = i;
+                            }
+                        const bool atJump = std::any_of(jumps.begin(), jumps.end(), [&](int64_t j) { return j == t; }) || t == 0;
+                        if (best == grid.size() || used[best] != 0 || (bd > 100 && atJump)) {
+                            ++extra;
+                            if (atJump) ++extraJump;
+                        } else {
+                            used[best] = 1;
+                            maxErr = std::max(maxErr, bd);
+                        }
+                    }
+                    const long lost = static_cast<long>(std::count(used.begin(), used.end(), char{0}));
+                    long restarts = 0;
+                    int expect = 0;
+                    for (const Ev& e : h.ev)
+                        if (e.on) {
+                            const int idx = static_cast<int>(std::find(p, p + 5, e.pitch) - p);
+                            if (idx != expect) ++restarts;
+                            expect = (idx + 1) % 5;
+                        }
+                    csv.row(fmt("%s,%s,%s,%g,%zu,%zu,%.3f,%ld,%ld,%ld,%ld,%zu", name.c_str(), seq ? "Sequencer" : "Live",
+                                nvName(nv).c_str(), sw, grid.size(), on.size(), maxErr, lost, extra, extraJump, restarts, jumps.size()));
+                    const std::string setup =
+                        fmt("%s, %s, %s, swing %g %%", name.c_str(), seq ? "Sequencer" : "Live", nvName(nv).c_str(), sw);
+                    const std::string more =
+                        fmt("(steps %zu, max error of the rest %.2f samples, pattern restarts %ld, jumps %zu, of the extra ones %ld at the "
+                            "jump or start itself)",
+                            grid.size(), maxErr, restarts, jumps.size(), extraJump);
+                    rep.zero(setup, fmt("steps lost %ld + extra off the grid", lost), lost + extra,
+                             "ArpeggiatorCore::notifyTransportLoop / firstStepPending_ (immediate step 0 at a start or a backward jump; intended by its comment)", more);
+                    rep.val(setup, name.rfind("tempo", 0) == 0 ? "max onset error, changing tempo (samples)" : "max onset error (samples)", maxErr, name.rfind("tempo", 0) == 0 ? 6.0 : 1.0, "ArpeggiatorCore::applyHostSync");
+                }
+}
+
+TEST_CASE("audit_accuracy A5 retrigger beat", "[.][audit-probe]") {
+    Report rep("A5-retrigger-beat");
+    Csv csv("A5-retrigger-beat", "signature,note_value,swing,bars,bars_not_restarted,notes,lost,extra,max_err");
+    for (auto [num, den] : {std::pair{4, 4}, std::pair{3, 4}, std::pair{7, 8}})
+        for (int nv : {6, 7, 8, 9, 10, 11, 12, 13, 14, 16})
+            for (double sw : {0.0, 50.0})
+                for (double bpm : {120.0, 133.7}) {
+                    Host h;
+                    h.tempo = bpm;
+                    h.ctx.timeSigNumerator = num;
+                    h.ctx.timeSigDenominator = den;
+                    h.set(kArpNoteValueId, nNv(nv));
+                    h.set(kArpRetriggerId, 1.0);
+                    h.set(kArpSwingId, sw / 75.0);
+                    h.set(kArpGateLengthId, nGate(20));
+                    h.apply();
+                    h.play(0);
+                    for (int p : {60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72}) h.noteOn(p);  // 13 notes
+                    const double barQ = num * 4.0 / den;
+                    const double q2s = 60.0 / bpm * kFs;
+                    h.run(static_cast<int64_t>(64 * barQ * q2s));
+                    const double step = beatsOf(nv) * q2s;
+                    const auto on = onsets(h.ev);
+                    const GridResult g = matchGrid(on, regularGrid(step, sw / 100, static_cast<double>(h.pos)));
+                    std::vector<Ev> ons;
+                    for (const Ev& e : h.ev)
+                        if (e.on) ons.push_back(e);
+                    long bad = 0;
+                    std::string first;
+                    for (int b = 0; b < 63; ++b) {
+                        const double bar = b * barQ * q2s - 1.0;
+                        const double end = (b + 1) * barQ * q2s - 1.0;
+                        const auto it = std::find_if(ons.begin(), ons.end(), [&](const Ev& e) { return static_cast<double>(e.t) >= bar; });
+                        if (it == ons.end() || static_cast<double>(it->t) >= end) continue;  // no step in this bar
+                        if (it->pitch != 60) {
+                            ++bad;
+                            if (first.empty()) first = fmt("bar %d starts on %d at %lld (bar line %.1f)", b, it->pitch, static_cast<long long>(it->t), bar + 1);
+                        }
+                    }
+                    csv.row(fmt("%d/%d,%s@%g,%g,63,%ld,%zu,%ld,%ld,%.3f", num, den, nvName(nv).c_str(), bpm, sw, bad, on.size(), g.lost,
+                                g.doubled, g.maxErr));
+                    const std::string setup = fmt("Retrigger Beat, %d/%d, %s, %g BPM, swing %g %%, 64 bars", num, den, nvName(nv).c_str(), bpm, sw);
+                    rep.zero(setup, "bars whose first step is not the first note of the pattern", bad, "ArpeggiatorCore::detectBarBoundary", first);
+                    if (sw == 0.0) {
+                        rep.zero(setup, "lost + doubled steps", g.lost + g.doubled, "ArpeggiatorCore::processBlockImpl (BarBoundary)", g.where);
+                        rep.val(setup, "max onset error (samples)", g.maxErr, 1.0, "ArpeggiatorCore::processBlockImpl (BarBoundary)");
+                    } else {
+                        rep.zero(setup, "steps further than 1 sample from the swung grid, lost or doubled",
+                                 g.lost + g.doubled + (g.maxErr > 1 ? 1 : 0), "ArpeggiatorCore::syncSwingPair / BarBoundary branch",
+                                 fmt("(max error %.1f) ", g.maxErr) + g.where);
+                    }
+                }
+}
+
+// ---------------------------------------------------------------- B note balance
+
+struct Group {
+    std::string name;
+    std::vector<std::pair<ParamID, double>> p;
+};
+
+struct Key {
+    int64_t t;
+    bool on;
+    int pitch;
+    int vel;
+};
+
+struct Gen {
+    std::mt19937 r;
+    explicit Gen(uint32_t s) : r(s) {}
+    double u() { return static_cast<double>(r() >> 5) / static_cast<double>(1u << 27); }
+    int i(int lo, int hi) { return lo + static_cast<int>(r() % static_cast<uint32_t>(hi - lo + 1)); }
+};
+
+constexpr double kEchoMsMax = 400.0;
+
+std::vector<Group> randomSet(Gen& g, bool echo, bool latchable) {
+    std::vector<Group> v;
+    const auto add = [&](double prob, const std::string& name, std::vector<std::pair<ParamID, double>> p) {
+        if (g.u() < prob) v.push_back({name, std::move(p)});
+    };
+    const auto lane = [&](ParamID len, ParamID step0, const std::function<double()>& val) {
+        std::vector<std::pair<ParamID, double>> p;
+        const int n = g.i(1, 8);
+        p.emplace_back(len, nLen(n));
+        for (int i = 0; i < n; ++i) p.emplace_back(static_cast<ParamID>(step0 + i), val());
+        return p;
+    };
+    const int mode = g.i(0, 11);
+    add(0.7, "mode" + std::to_string(mode), {{kArpModeId, mode / 11.0}});
+    add(0.3, "octaves", {{kArpOctaveRangeId, g.i(1, 3) / 3.0}, {kArpOctaveModeId, g.i(0, 1)}});
+    if (g.u() < 0.3)
+        v.push_back({"freeRate", {{kArpTempoSyncId, 0.0}, {kArpFreeRateId, nFree(2 + 20 * g.u())}}});
+    else
+        v.push_back({"noteValue", {{kArpNoteValueId, nNv(g.i(3, 11))}}});
+    add(0.7, "gateLength", {{kArpGateLengthId, nGate(10 + 190 * g.u())}});
+    add(0.3, "swing", {{kArpSwingId, g.u()}});
+    const int re = g.i(1, 2);
+    add(0.25, re == 1 ? "retriggerNote" : "retriggerBeat", {{kArpRetriggerId, re / 2.0}});
+    add(0.3, "gateLane", lane(kArpGateLaneLengthId, kArpGateLaneStep0Id, [&] { return nGateStep(0.2 + 1.8 * g.u()); }));
+    add(0.3, "pitchLane", lane(kArpPitchLaneLengthId, kArpPitchLaneStep0Id, [&] { return nPitch(g.i(-12, 12)); }));
+    const int flavour = g.i(0, 3);
+    static const int flag[4] = {0, 3, 5, 9};  // rest, tie, slide, accent
+    static const char* fname[4] = {"modRest", "modTie", "modSlide", "modAccent"};
+    add(0.4, fname[flavour], lane(kArpModifierLaneLengthId, kArpModifierLaneStep0Id, [&] { return (g.u() < 0.4 ? flag[flavour] : 1) / 255.0; }));
+    add(0.3, "ratchet", lane(kArpRatchetLaneLengthId, kArpRatchetLaneStep0Id, [&] { return g.i(0, 3) / 3.0; }));
+    add(0.2, "ratchetSwingDecay", {{kArpRatchetSwingId, g.i(0, 2) / 2.0}, {kArpRatchetDecayId, g.u()}});
+    add(0.2, "euclid",
+        {{kArpEuclideanEnabledId, 1.0}, {kArpEuclideanStepsId, g.i(0, 14) / 30.0 * 30.0 / 30.0}, {kArpEuclideanHitsId, g.i(1, 8) / 32.0}});
+    add(0.25, "condition", lane(kArpConditionLaneLengthId, kArpConditionLaneStep0Id, [&] { return g.i(0, 17) / 17.0; }));
+    add(0.2, "spiceDice", {{kArpSpiceId, g.u()}, {kArpDiceTriggerId, 1.0}});
+    add(0.3, "humanize", {{kArpHumanizeId, g.u()}});
+    add(0.3, "scale", {{kArpScaleTypeId, g.i(0, 15) / 15.0}, {kArpRootNoteId, g.i(0, 11) / 11.0}});
+    add(0.15, "quantizeInput", {{kArpScaleQuantizeInputId, 1.0}, {kArpScaleTypeId, nScale(0)}});
+    add(0.3, "chord", lane(kArpChordLaneLengthId, kArpChordLaneStep0Id, [&] { return g.i(0, 4) / 4.0; }));
+    add(0.2, "inversion", lane(kArpInversionLaneLengthId, kArpInversionLaneStep0Id, [&] { return g.i(0, 3) / 3.0; }));
+    add(0.2, "voicing", {{kArpVoicingModeId, g.i(1, 3) / 3.0}});
+    add(0.25, "strum", {{kArpStrumTimeId, g.u()}, {kArpStrumDirectionId, g.i(0, 3) / 3.0}});
+    add(0.2, "laneSpeeds",
+        {{kArpGateLaneSpeedId, g.i(0, 9) / 9.0}, {kArpModifierLaneSpeedId, g.i(0, 9) / 9.0}, {kArpRatchetLaneSpeedId, g.i(0, 9) / 9.0}});
+    add(0.2, "laneSwingJitter", {{kArpModifierLaneSwingId, g.u()}, {kArpModifierLaneJitterId, g.i(0, 4) / 4.0}});
+    const int rm = g.i(0, 2);
+    add(0.25, rm == 2 ? "rangeSkip" : rm == 1 ? "rangeClamp" : "rangeWrap",
+        {{kArpRangeLowId, g.i(50, 58) / 127.0}, {kArpRangeHighId, g.i(62, 72) / 127.0}, {kArpRangeModeId, rm / 2.0}});
+    add(0.2, "transpose", {{kArpTransposeId, nPitch(g.i(-24, 24))}});
+    add(0.1, "pin", {{kArpPinFlagStep0Id, 1.0}, {kArpPinNoteId, g.i(40, 80) / 127.0}});
+    v.push_back({"seqNotes", lane(kArpSequencerNoteLaneLengthId, kArpSequencerNoteLaneStep0Id, [&] { return g.i(48, 72) / 127.0; })});
+    {
+        std::vector<std::pair<ParamID, double>> p;
+        for (int i = 0; i < 8; ++i) p.emplace_back(static_cast<ParamID>(kArpSequencerNoteLaneRestStep0Id + i), g.u() < 0.25 ? 1.0 : 0.0);
+        v.push_back({"seqRests", p});
+    }
+    if (echo) {
+        std::vector<std::pair<ParamID, double>> p = {{kArpMidiDelayLaneLengthId, nLen(1)},
+                                                     {kArpMidiDelayActiveStep0Id, 1.0},
+                                                     {kArpMidiDelayTimeModeStep0Id, 0.0},
+                                                     {kArpMidiDelayTimeStep0Id, g.u() * (kEchoMsMax - 10) / 1990.0},
+                                                     {kArpMidiDelayFeedbackStep0Id, g.i(1, 6) / 16.0},
+                                                     {kArpMidiDelayVelDecayStep0Id, g.u() * 0.5},
+                                                     {kArpMidiDelayPitchShiftStep0Id, nPitch(g.i(-12, 12))},
+                                                     {kArpMidiDelayGateScaleStep0Id, g.u() * 1.1 / 1.9}};
+        v.push_back({"echo", p});
+    }
+    (void)latchable;
+    return v;
+}
+
+std::vector<Key> randomKeys(Gen& g, double seconds) {
+    std::vector<Key> k;
+    std::set<int> held;
+    const auto end = static_cast<int64_t>(seconds * kFs);
+    int64_t t = 0;
+    while (t < end) {
+        if (held.size() < 6 && (held.empty() || g.u() < 0.55)) {
+            const int p = g.i(48, 72);
+            if (held.insert(p).second) k.push_back({t, true, p, g.i(30, 127)});
+        } else {
+            auto it = held.begin();
+            std::advance(it, g.i(0, static_cast<int>(held.size()) - 1));
+            k.push_back({t, false, *it, 0});
+            held.erase(it);
+        }
+        t += static_cast<int64_t>((0.02 + 0.5 * g.u()) * kFs);
+    }
+    for (int p : held) k.push_back({end, false, p, 0});
+    return k;
+}
+
+struct RunResult {
+    Balance b;
+    long after = 0;  // note-ons later than the stop plus the longest echo
+    size_t ons = 0;
+};
+
+enum class Mid { None, Mode, Source, Preset, LatchHold, LatchAdd };
+
+const std::vector<std::filesystem::path>& presetFiles() {
+    static const std::vector<std::filesystem::path> files = [] {
+        std::vector<std::filesystem::path> f;
+        for (const auto& e : std::filesystem::recursive_directory_iterator(std::filesystem::path(GRADUS_RESOURCES_DIR) / "presets"))
+            if (e.is_regular_file() && e.path().extension() == ".vstpreset") f.push_back(e.path());
+        std::sort(f.begin(), f.end());
+        return f;
+    }();
+    return files;
+}
+
+bool loadPreset(Processor& p, const std::filesystem::path& file) {
+    IPtr<IBStream> s = owned(FileStream::open(file.string().c_str(), "rb"));
+    if (s == nullptr) return false;
+    PresetFile preset(s);
+    return preset.readChunkList() && preset.restoreComponentState(&p);
+}
+
+RunResult runBalance(const std::vector<Group>& set, const std::vector<Key>& keys, bool seq, Mid mid, int arg, std::vector<Ev>* evOut = nullptr) {
+    Host h;
+    h.set(kArpSourceModeId, seq ? 1 : 0);
+    for (const Group& g : set)
+        for (const auto& [id, v] : g.p) h.set(id, v);
+    h.apply();
+    h.play(0);
+    const int64_t end = keys.empty() ? 0 : keys.back().t;
+    size_t k = 0;
+    const int64_t midAt = end / 2;
+    const int64_t midBack = end * 4 / 5;
+    bool did = false;
+    bool back = false;
+    bool echoDone = false;
+    while (h.pos <= end) {
+        if (mid != Mid::None && !did && h.pos >= midAt) {
+            did = true;
+            if (mid == Mid::Mode) h.set(kArpModeId, arg / 11.0);
+            if (mid == Mid::Source) h.set(kArpSourceModeId, seq ? 0 : 1);
+            if (mid == Mid::LatchHold) h.set(kArpLatchModeId, 0.5);
+            if (mid == Mid::LatchAdd) h.set(kArpLatchModeId, 1.0);
+            if (mid == Mid::Preset) (void)loadPreset(*h.proc, presetFiles()[static_cast<size_t>(arg) % presetFiles().size()]);
+        }
+        if ((mid == Mid::LatchHold || mid == Mid::LatchAdd) && !back && h.pos >= midBack) {
+            back = true;
+            h.set(kArpLatchModeId, 0.0);
+        }
+        while (k < keys.size() && keys[k].t < h.pos + kBs) {
+            const int off = static_cast<int>(std::max<int64_t>(0, keys[k].t - h.pos));
+            if (keys[k].on)
+                h.noteOn(keys[k].pitch, keys[k].vel, off);
+            else
+                h.noteOff(keys[k].pitch, off);
+            ++k;
+        }
+        h.block();
+    }
+    h.stop();
+    const int64_t stopAt = h.pos;
+    if (mid == Mid::Preset || mid == Mid::LatchHold || mid == Mid::LatchAdd) {
+        // latch or a preset's latch can keep the pattern on: stop by deactivating, as a host does
+        h.proc->setActive(false);
+        h.proc->setActive(true);
+        h.run(4 * kBs);
+        echoDone = true;
+    }
+    double echoS = 0;
+    for (const Group& g : set)
+        if (g.name == "echo") {
+            const double d = (10 + g.p[3].second * 1990.0) / 1000;
+            const int fb = static_cast<int>(std::lround(g.p[4].second * 16));
+            const double gs = 0.1 + g.p[7].second * 1.9;
+            for (int e = 1; e <= fb; ++e) echoS = std::max(echoS, d * e + 0.8 * d * std::pow(gs, e));
+        }
+    if (!echoDone) h.run(static_cast<int64_t>((echoS + 1.0) * kFs));
+    RunResult r;
+    r.b = balanceOf(h.ev);
+    for (const Ev& e : h.ev) {
+        if (e.on) ++r.ons;
+        if (e.on && e.t > stopAt + static_cast<int64_t>((echoS + 0.3) * kFs)) ++r.after;
+    }
+    if (evOut != nullptr) *evOut = h.ev;
+    return r;
+}
+
+/// Drop groups while `fails` holds.
+std::vector<Group> minimize(std::vector<Group> set, const std::function<bool(const std::vector<Group>&)>& fails) {
+    for (bool again = true; again;) {
+        again = false;
+        for (size_t i = 0; i < set.size(); ++i) {
+            auto t = set;
+            t.erase(t.begin() + static_cast<std::ptrdiff_t>(i));
+            if (fails(t)) {
+                set = t;
+                again = true;
+                --i;
+            }
+        }
+    }
+    return set;
+}
+
+std::string nameOf(const std::vector<Group>& s) {
+    std::string n;
+    for (const Group& g : s) n += (n.empty() ? "" : "+") + g.name;
+    return n.empty() ? "(defaults)" : n;
+}
+
+std::string valuesOf(const std::vector<Group>& s) {
+    std::string n;
+    for (const Group& g : s)
+        for (const auto& [id, v] : g.p) n += fmt("%u=%.3f ", id, v);
+    return n;
+}
+
+void balanceCase(const std::string& tag, bool seq, bool echo, Mid mid, int seeds) {
+    Report rep("B-" + tag);
+    Csv csv("B-" + tag, "seed,note_ons,struck_while_sounding,unmatched_off,unmatched_on,notes_after_stop,pitches_for_ever,class,minimal_set,one_key_enough,values");
+    const char* cls[5] = {"note-on without its note-off", "unmatched note-off", "struck while sounding", "keeps playing after the stop", "note that sounds for ever"};
+    const auto pick = [&](const RunResult& r, int c) -> long {
+        return c == 0 ? r.b.stuck : c == 1 ? r.b.unmatched : c == 2 ? r.b.overlap : c == 3 ? r.after : r.b.hang;
+    };
+    std::array<std::map<std::string, std::pair<int, std::string>>, 5> mins;
+    std::array<int, 5> failing{};
+    long skipped = 0;
+    for (int s = 0; s < seeds; ++s) {
+        Gen g(static_cast<uint32_t>(7919 * (s + 1)) + (seq ? 1u : 0u) + (echo ? 2u : 0u));
+        const auto set = randomSet(g, echo, false);
+        const auto keys = randomKeys(g, 6.0);
+        const int arg = mid == Mid::Mode ? g.i(0, 11) : s;
+        const RunResult r = runBalance(set, keys, seq, mid, arg);
+        RunResult ref{};
+        if (mid != Mid::None) ref = runBalance(set, keys, seq, Mid::None, 0);
+        bool any = false;
+        for (int c = 0; c < 5; ++c) {
+            if (pick(r, c) == 0) continue;
+            if (echo && c == 2) continue;  // an echo on a sounding pitch is the delay's design
+            if (mid != Mid::None && pick(ref, c) > 0) {
+                ++skipped;  // fails without the change too
+                continue;
+            }
+            any = true;
+            ++failing[static_cast<size_t>(c)];
+            const auto fails = [&](const std::vector<Group>& t) { return pick(runBalance(t, keys, seq, mid, arg), c) > 0; };
+            const auto m = minimize(set, fails);
+            const std::vector<Key> one = {{0, true, 60, 100}, {static_cast<int64_t>(4 * kFs), false, 60, 0}};
+            const bool oneKey = pick(runBalance(m, one, seq, mid, arg), c) > 0;
+            std::string nm = nameOf(m);
+            if (mid == Mid::Preset) nm += " -> " + presetFiles()[static_cast<size_t>(arg) % presetFiles().size()].stem().string();
+            if (mid == Mid::Mode) nm += fmt(" -> mode%d", arg);
+            csv.row(fmt("%d,%zu,%ld,%ld,%ld,%ld,%ld,%s,%s,%d,", s, r.ons, r.b.overlap, r.b.unmatched, r.b.stuck, r.after, r.b.hang, cls[c], nm.c_str(), oneKey) +
+                    valuesOf(m));
+            auto& e = mins[static_cast<size_t>(c)][nm];
+            ++e.first;
+            if (e.second.empty()) e.second = fmt("seed %d, one key enough: %s", s, oneKey ? "yes" : "no");
+        }
+        if (!any) csv.row(fmt("%d,%zu,%ld,%ld,%ld,%ld,%ld,,,,", s, r.ons, r.b.overlap, r.b.unmatched, r.b.stuck, r.after, r.b.hang));
+    }
+    const std::string setup = fmt("%s, %d random sets, echoes %s, change %s", seq ? "Sequencer" : "Live", seeds, echo ? "on" : "off", tag.c_str());
+    for (int c = 0; c < 5; ++c) {
+        if (echo && c == 2) continue;
+        rep.zero(setup, fmt("sets with %s", cls[c]), failing[static_cast<size_t>(c)], "see the minimal sets",
+                 mid == Mid::None ? "" : fmt("(only sets that pass without the change; %ld skipped)", skipped));
+        std::vector<std::pair<int, std::string>> order;
+        for (const auto& [n, e] : mins[static_cast<size_t>(c)]) order.emplace_back(-e.first, n);
+        std::sort(order.begin(), order.end());
+        for (size_t i = 0; i < order.size() && i < 14; ++i)
+            rep.line(setup, fmt("%s: minimal set {%s} in %d sets (%s)", cls[c], order[i].second.c_str(), -order[i].first,
+                                mins[static_cast<size_t>(c)][order[i].second].second.c_str()),
+                     "bad > 0", "bad", "");
+    }
+}
+
+TEST_CASE("audit_accuracy B1 live", "[.][audit-probe]") { balanceCase("live", false, false, Mid::None, 200); }
+TEST_CASE("audit_accuracy B1 live echo", "[.][audit-probe]") { balanceCase("live-echo", false, true, Mid::None, 200); }
+TEST_CASE("audit_accuracy B1 sequencer", "[.][audit-probe]") { balanceCase("sequencer", true, false, Mid::None, 200); }
+TEST_CASE("audit_accuracy B1 sequencer echo", "[.][audit-probe]") { balanceCase("sequencer-echo", true, true, Mid::None, 200); }
+TEST_CASE("audit_accuracy B2 mode", "[.][audit-probe]") {
+    balanceCase("live-mode-change", false, false, Mid::Mode, 200);
+    balanceCase("sequencer-mode-change", true, false, Mid::Mode, 200);
+}
+TEST_CASE("audit_accuracy B2 source", "[.][audit-probe]") {
+    balanceCase("live-to-sequencer", false, false, Mid::Source, 200);
+    balanceCase("sequencer-to-live", true, false, Mid::Source, 200);
+}
+TEST_CASE("audit_accuracy B2 preset", "[.][audit-probe]") {
+    balanceCase("live-preset-load", false, false, Mid::Preset, 200);
+    balanceCase("sequencer-preset-load", true, false, Mid::Preset, 200);
+}
+TEST_CASE("audit_accuracy B2 latch", "[.][audit-probe]") {
+    balanceCase("live-latch-hold", false, false, Mid::LatchHold, 200);
+    balanceCase("live-latch-add", false, false, Mid::LatchAdd, 200);
+}
+
+/// Every factory preset with random keys: what a user gets without touching anything.
+TEST_CASE("audit_accuracy B3 factory presets", "[.][audit-probe]") {
+    Report rep("B3-factory-presets");
+    Csv csv("B3-factory-presets", "preset,modifier_lane_cleared,note_ons,struck_while_sounding,unmatched_off,unmatched_on,pitches_for_ever");
+    for (int plain : {0, 1, 2}) {  // 1: no slide, no tie; 2: and Scale Quantize Input off
+    std::array<int, 5> failing{};
+    std::array<std::string, 5> names;
+    for (const auto& file : presetFiles()) {
+        Host h;
+        REQUIRE(loadPreset(*h.proc, file));
+        h.set(kArpLatchModeId, 0);
+        if (plain == 2) h.set(kArpScaleQuantizeInputId, 0);
+        if (plain > 0) {
+            h.set(kArpModifierLaneLengthId, 0);
+            h.set(kArpModifierLaneStep0Id, 1 / 255.0);
+        }
+        h.apply();
+        h.play(0);
+        for (int p : {60, 64, 67}) h.noteOn(p);
+        h.run(static_cast<int64_t>(16 * kFs));
+        for (int p : {60, 64, 67}) h.noteOff(p);
+        h.block();
+        h.stop();
+        h.run(static_cast<int64_t>(40 * kFs));
+        const Balance b = balanceOf(h.ev);
+        csv.row(fmt("%s,%d,%zu,%ld,%ld,%ld,%ld", file.stem().string().c_str(), plain, onsets(h.ev).size(), b.overlap, b.unmatched, b.stuck, b.hang));
+        long after = 0;
+        for (const Ev& e : h.ev) after += e.on && e.t > static_cast<int64_t>(36 * kFs);
+        const long v[5] = {b.stuck, b.unmatched, b.overlap, b.hang, after};
+        for (int c = 0; c < 5; ++c)
+            if (v[c] > 0) {
+                ++failing[static_cast<size_t>(c)];
+                if (names[static_cast<size_t>(c)].size() < 500) names[static_cast<size_t>(c)] += file.stem().string() + fmt(" (%ld), ", v[c]);
+            }
+    }
+    const char* what[5] = {"with note-ons that get no note-off", "with unmatched note-offs", "that strike a sounding pitch (echoes included)", "that leave pitches sounding for ever", "that still strike notes 20 s after the keys went up and the transport stopped"};
+    for (int c = 0; c < 5; ++c)
+        rep.zero(std::string("60 factory presets, 60 64 67 held 16 s, latch off, stop, 40 s") + (plain == 0 ? "" : plain == 1 ? ", modifier lane cleared (no slide, no tie)" : ", modifier lane cleared, Scale Quantize Input off"), fmt("presets %s", what[c]),
+                 failing[static_cast<size_t>(c)], "ArpeggiatorCore::fireStep", names[static_cast<size_t>(c)]);
+    }
+}
+
+/// One feature at a time, hand-made sets: the smallest recipe for each balance fault.
+TEST_CASE("audit_accuracy B4 recipes", "[.][audit-probe]") {
+    Report rep("B4-recipes");
+    Csv csv("B4-recipes", "recipe,key_script,runs,runs_for_ever,runs_unmatched_on,runs_unmatched_off,runs_struck_while_sounding,note_ons");
+    const Group sixteenth{"1/16", {{kArpNoteValueId, nNv(7)}}};
+    const auto lane1 = [](const std::string& n, ParamID len, ParamID step, double v) { return Group{n, {{len, 0.0}, {step, v}}}; };
+    const Group g150{"gate 150 %", {{kArpGateLengthId, nGate(150)}}};
+    const Group g100{"gate 100 %", {{kArpGateLengthId, nGate(100)}}};
+    const Group r1{"ratchet 1", {}};
+    const Group r2 = lane1("ratchet 2", kArpRatchetLaneLengthId, kArpRatchetLaneStep0Id, 1 / 3.0);
+    const Group r4 = lane1("ratchet 4", kArpRatchetLaneLengthId, kArpRatchetLaneStep0Id, 1);
+    const Group tri = lane1("chord Triad", kArpChordLaneLengthId, kArpChordLaneStep0Id, 0.5);
+    const Group strum{"strum 50 ms", {{kArpStrumTimeId, 0.5}}};
+    const Group hum{"humanize 100 %", {{kArpHumanizeId, 1}}};
+    const Group slide{"slide on every 2nd step", {{kArpModifierLaneLengthId, nLen(2)}, {static_cast<ParamID>(kArpModifierLaneStep0Id + 1), 5 / 255.0}}};
+    const Group tie{"tie on every 2nd step", {{kArpModifierLaneLengthId, nLen(2)}, {static_cast<ParamID>(kArpModifierLaneStep0Id + 1), 3 / 255.0}}};
+    const Group quant{"C Major, Scale Quantize Input", {{kArpScaleTypeId, nScale(0)}, {kArpScaleQuantizeInputId, 1}}};
+    const Group clampR{"range 60 to 66 Clamp", {{kArpRangeLowId, 60 / 127.0}, {kArpRangeHighId, 66 / 127.0}, {kArpRangeModeId, 0.5}}};
+    const Group dice{"Dice, spice 100 %", {{kArpSpiceId, 1}, {kArpDiceTriggerId, 1}}};
+    const std::vector<std::vector<Group>> recipes = {{sixteenth}, {sixteenth, g100}, {sixteenth, g150}, {sixteenth, r2}, {sixteenth, r2, g100}, {sixteenth, r2, g150}, {sixteenth, r4, g150},
+                                                     {sixteenth, slide}, {sixteenth, tie}, {sixteenth, tie, r2}, {sixteenth, tie, g150}, {sixteenth, tri}, {sixteenth, tri, g150}, {sixteenth, tri, strum},
+                                                     {sixteenth, tri, strum, g150}, {sixteenth, tri, strum, r2}, {sixteenth, hum}, {sixteenth, hum, r2}, {sixteenth, hum, g150}, {sixteenth, dice},
+                                                     {sixteenth, dice, hum}, {sixteenth, tri, clampR}, {sixteenth, quant}};
+    for (const auto& rec : recipes)
+        for (int script = 0; script < 2; ++script) {
+            long hang = 0;
+            long on = 0;
+            long off = 0;
+            long ov = 0;
+            size_t ons = 0;
+            constexpr int kRuns = 100;
+            for (int s = 0; s < kRuns; ++s) {
+                Gen g(static_cast<uint32_t>(1000 + s));
+                std::vector<Key> keys;
+                if (script == 0)
+                    keys = {{0, true, 60, 100}, {static_cast<int64_t>(kFs * (1 + g.u())), false, 60, 0}};
+                else
+                    keys = randomKeys(g, 4);
+                const RunResult r = runBalance(rec, keys, false, Mid::None, 0);
+                hang += r.b.hang > 0;
+                on += r.b.stuck > 0;
+                off += r.b.unmatched > 0;
+                ov += r.b.overlap > 0;
+                ons += r.ons;
+            }
+            const std::string setup = nameOf(rec) + (script == 0 ? ", one key held 1 to 2 s" : ", keys at random for 4 s") + ", 100 runs";
+            csv.row(fmt("%s,%s,%d,%ld,%ld,%ld,%ld,%zu", nameOf(rec).c_str(), script == 0 ? "one key" : "random keys", kRuns, hang, on, off, ov, ons));
+            rep.zero(setup,
+                     fmt("runs with a note for ever %ld, a note-on without its note-off %ld, an unmatched note-off %ld, a strike on a sounding pitch %ld, sum", hang, on, off, ov),
+                     hang + on + off + ov, "ArpeggiatorCore::fireStep / fireSubStep");
+        }
+}
+
+// ---------------------------------------------------------------- C modes
+
+const char* kModeName[12] = {"Up", "Down", "UpDown", "DownUp", "Converge", "Diverge", "Random", "Walk", "AsPlayed", "Chord", "Gravity", "Markov"};
+
+/// One pass of the pattern over the held notes, by its description in MANUAL.md.
+std::vector<int> passOf(int mode, std::vector<int> played) {
+    std::vector<int> s = played;
+    std::sort(s.begin(), s.end());
+    const int n = static_cast<int>(s.size());
+    std::vector<int> o;
+    switch (mode) {
+        case 0: o = s; break;
+        case 1: o.assign(s.rbegin(), s.rend()); break;
+        case 2:
+            o = s;
+            for (int i = n - 2; i > 0; --i) o.push_back(s[static_cast<size_t>(i)]);
+            break;
+        case 3:
+            o.assign(s.rbegin(), s.rend());
+            for (int i = 1; i < n - 1; ++i) o.push_back(s[static_cast<size_t>(i)]);
+            break;
+        case 4:
+            for (int a = 0, b = n - 1; a <= b; ++a, --b) {
+                o.push_back(s[static_cast<size_t>(a)]);
+                if (a != b) o.push_back(s[static_cast<size_t>(b)]);
+            }
+            break;
+        case 5: {  // from the middle, alternating outward (below, above)
+            int a = (n - 1) / 2;
+            int b = a + 1;
+            if (n % 2 == 1) {
+                o.push_back(s[static_cast<size_t>(a)]);
+                --a;
+            }
+            while (a >= 0 || b < n) {
+                if (a >= 0) o.push_back(s[static_cast<size_t>(a--)]);
+                if (b < n) o.push_back(s[static_cast<size_t>(b++)]);
+            }
+            break;
+        }
+        default: o = played; break;
+    }
+    return o;
+}
+
+const std::vector<std::vector<int>> kHeld = {
+    {60}, {67, 60}, {64, 60, 67}, {67, 60, 71, 62, 64}, {57, 48, 60, 53, 50, 59, 52, 55}};
+
+TEST_CASE("audit_accuracy C1 deterministic modes", "[.][audit-probe]") {
+    Report rep("C1-modes");
+    Csv csv("C1-modes", "mode,held,octaves,octave_mode,first_deviation,expected,got");
+    for (int mode : {0, 1, 2, 3, 4, 5, 8, 9})
+        for (int oct : {1, 3})
+            for (int om : {0, 1}) {
+                long dev = 0;
+                std::string where;
+                for (const auto& held : kHeld) {
+                    Host h;
+                    h.set(kArpModeId, mode / 11.0);
+                    h.set(kArpNoteValueId, nNv(7));
+                    h.set(kArpOctaveRangeId, (oct - 1) / 3.0);
+                    h.set(kArpOctaveModeId, om);
+                    h.set(kArpGateLengthId, nGate(50));
+                    h.apply();
+                    h.play(0);
+                    for (int p : held) h.noteOn(p);
+                    h.run(64 * 6000 - kBs);
+                    const auto pass = passOf(mode, held);
+                    std::vector<int> want;
+                    while (want.size() < 64) {
+                        if (om == 0)
+                            for (int o = 0; o < oct; ++o)
+                                for (int p : pass) want.push_back(p + 12 * (mode == 1 ? oct - 1 - o : o));
+                        else
+                            for (int p : pass)
+                                for (int o = 0; o < oct; ++o) want.push_back(p + 12 * (mode == 1 ? oct - 1 - o : o));
+                    }
+                    std::vector<int> got;
+                    int first = -1;
+                    if (mode == 9) {  // all held notes on every step
+                        std::map<int64_t, std::multiset<int>> steps;
+                        for (const Ev& e : h.ev)
+                            if (e.on) steps[e.t].insert(e.pitch);
+                        int i = 0;
+                        for (const auto& [t, s] : steps) {
+                            if ((t != i * 6000 || s != std::multiset<int>(held.begin(), held.end())) && first < 0) first = i;
+                            ++i;
+                        }
+                        if (i != 64 && first < 0) first = i;
+                    } else {
+                        for (const Ev& e : h.ev)
+                            if (e.on) got.push_back(e.pitch);
+                        for (int i = 0; i < 64 && first < 0; ++i)
+                            if (i >= static_cast<int>(got.size()) || got[static_cast<size_t>(i)] != want[static_cast<size_t>(i)]) first = i;
+                    }
+                    std::string a;
+                    std::string b;
+                    for (size_t i = 0; i < 16; ++i) {
+                        if (i < want.size()) a += fmt("%d ", want[i]);
+                        if (i < got.size()) b += fmt("%d ", got[i]);
+                    }
+                    csv.row(fmt("%s,%zu,%d,%s,%d,%s,%s", kModeName[mode], held.size(), oct, om != 0 ? "interleaved" : "sequential", first, a.c_str(), b.c_str()));
+                    if (first >= 0) {
+                        ++dev;
+                        if (where.empty()) where = fmt("%zu notes, step %d: want %sgot %s", held.size(), first, a.c_str(), b.c_str());
+                    }
+                }
+                rep.zero(fmt("%s, 1 2 3 5 8 notes, %d octaves, %s, 64 steps", kModeName[mode], oct, om != 0 ? "interleaved" : "sequential"),
+                         "chords that deviate", dev, "NoteSelector::advance", where);
+            }
+    // Ping-pong over the octaves: what a player hears as up and down
+    for (int mode : {2, 3}) {
+        Host h;
+        h.set(kArpModeId, mode / 11.0);
+        h.set(kArpNoteValueId, nNv(7));
+        h.set(kArpOctaveRangeId, 2 / 3.0);
+        h.apply();
+        h.play(0);
+        h.noteOn(60);
+        h.run(12 * 6000 - kBs);
+        std::string s;
+        for (const Ev& e : h.ev)
+            if (e.on) s += fmt("%d ", e.pitch);
+        const bool turns = s.rfind(mode == 2 ? "60 72 84 72 60" : "84 72 60 72 84", 0) == 0;
+        rep.line(fmt("%s, 1 note, 3 octaves", kModeName[mode]), "plays " + s + (mode == 2 ? "(ascend then descend: 60 72 84 72)" : "(descend then ascend: 84 72 60 72)"),
+                 "must turn round", turns ? "ok" : "suspicious", "NoteSelector::advanceUpDown / advanceDownUp");
+    }
+}
+
+struct SeqStats {
+    std::vector<double> share;
+    int longest = 0;
+    double entropy = 0;      // bits of the distribution
+    double condEntropy = 0;  // bits per step, given the previous note
+    int never = 0;
+};
+
+SeqStats statsOf(const std::vector<int>& idx, int n) {
+    SeqStats s;
+    std::vector<double> c(static_cast<size_t>(n), 0);
+    std::vector<std::vector<double>> t(static_cast<size_t>(n), std::vector<double>(static_cast<size_t>(n), 0));
+    int run = 0;
+    for (size_t i = 0; i < idx.size(); ++i) {
+        c[static_cast<size_t>(idx[i])] += 1;
+        if (i > 0) t[static_cast<size_t>(idx[i - 1])][static_cast<size_t>(idx[i])] += 1;
+        run = (i > 0 && idx[i] == idx[i - 1]) ? run + 1 : 1;
+        s.longest = std::max(s.longest, run);
+    }
+    const double total = static_cast<double>(idx.size());
+    for (int i = 0; i < n; ++i) {
+        const double p = c[static_cast<size_t>(i)] / total;
+        s.share.push_back(p);
+        if (p <= 0) {
+            ++s.never;
+            continue;
+        }
+        s.entropy -= p * std::log2(p);
+        double row = 0;
+        for (double x : t[static_cast<size_t>(i)]) row += x;
+        for (double x : t[static_cast<size_t>(i)])
+            if (x > 0) s.condEntropy -= p * (x / row) * std::log2(x / row);
+    }
+    return s;
+}
+
+TEST_CASE("audit_accuracy C2 random modes", "[.][audit-probe]") {
+    Report rep("C2-random-modes");
+    Csv csv("C2-random-modes", "mode,markov,scale,held,octaves,longest_repeat,entropy,cond_entropy,never_played,shares");
+    const std::vector<std::pair<std::string, std::vector<int>>> chords = {
+        {"triad", {60, 64, 67}}, {"seventh", {60, 64, 67, 71}}, {"triad over 2 octaves", {60, 64, 67, 72, 76}}, {"scale C4 to C5", {60, 62, 64, 65, 67, 69, 71, 72}}};
+    const auto run = [&](int mode, int preset, int scale, const std::string& chord, const std::vector<int>& held, int octaves) {
+        Krate::DSP::NoteSelector sel(12345);
+        Krate::DSP::HeldNoteBuffer buf;
+        sel.setMode(static_cast<Krate::DSP::ArpMode>(mode));
+        sel.setOctaveRange(octaves);
+        if (preset >= 0) sel.setMarkovMatrix(Krate::DSP::getMarkovPresetMatrix(static_cast<Krate::DSP::MarkovPreset>(preset)));
+        sel.setMarkovScaleContext(static_cast<Krate::DSP::ScaleType>(scale), 0);
+        for (int p : held) buf.noteOn(static_cast<uint8_t>(p), 100);
+        std::vector<int> idx;
+        for (int i = 0; i < 20000; ++i) {
+            const auto r = sel.advance(buf);
+            int n = r.notes[0];
+            int k = -1;
+            for (size_t j = 0; j < held.size(); ++j)
+                if (octaves == 1 ? held[j] == n : (n - held[j]) % 12 == 0 && n - held[j] == 12 * (i % octaves)) k = static_cast<int>(j);
+            REQUIRE(k >= 0);
+            idx.push_back(k);
+        }
+        const SeqStats s = statsOf(idx, static_cast<int>(held.size()));
+        static const char* mk[5] = {"Uniform", "Jazz", "Minimal", "Ambient", "Classical"};
+        static const std::map<int, std::string> sc = {{0, "Major"}, {10, "MajorPentatonic"}, {8, "Chromatic"}, {14, "DiminishedWH"}};
+        std::string sh;
+        std::string never;
+        for (size_t j = 0; j < held.size(); ++j) {
+            sh += fmt("%d:%.1f%% ", held[j], 100 * s.share[j]);
+            if (s.share[j] <= 0) never += fmt("%d ", held[j]);
+        }
+        csv.row(fmt("%s,%s,%s,%s,%d,%d,%.3f,%.3f,%d,%s", kModeName[mode], preset >= 0 ? mk[preset] : "", preset >= 0 ? sc.at(scale).c_str() : "",
+                    chord.c_str(), octaves, s.longest, s.entropy, s.condEntropy, s.never, sh.c_str()));
+        std::string setup = fmt("NoteSelector alone, %s", kModeName[mode]);
+        if (preset >= 0) setup += fmt(" %s, %s", mk[preset], sc.at(scale).c_str());
+        setup += fmt(", %s, %d octaves, 20000 steps", chord.c_str(), octaves);
+        const std::string fn = mode == 10 ? "NoteSelector::advanceGravity" : mode == 11 ? "NoteSelector::advanceMarkov" : "NoteSelector::advance";
+        rep.zero(setup, "held notes never played", s.never, fn, (never.empty() ? "" : "(" + never + ") ") + "shares " + sh);
+        rep.line(setup, fmt("longest repeat = %d, entropy %.2f bits, per step given the last note %.2f bits", s.longest, s.entropy, s.condEntropy),
+                 "bad: stays on one note", s.longest >= 20000 ? "bad" : s.longest > 40 ? "suspicious" : "ok", fn);
+    };
+    for (const auto& [name, held] : chords) {
+        for (int mode : {6, 7, 10})
+            for (int o : {1, 3}) run(mode, -1, 8, name, held, o);
+        for (int p = 0; p < 5; ++p)
+            for (int scale : {0, 10, 8, 14}) run(11, p, scale, name, held, 1);
+    }
+    // Gravity through the processor
+    Host h;
+    h.set(kArpModeId, 10 / 11.0);
+    h.set(kArpNoteValueId, nNv(7));
+    h.apply();
+    h.play(0);
+    for (int p : {64, 60, 67}) h.noteOn(p);
+    h.run(64 * 6000 - kBs);
+    std::set<int> pitches;
+    for (const Ev& e : h.ev) pitches.insert(e.pitch);
+    rep.line("Processor, Gravity, 60 64 67 held, 64 steps", fmt("distinct pitches played = %zu of 3", pitches.size()), "bad: stays on one note",
+             pitches.size() < 2 ? "bad" : "ok", "NoteSelector::advanceGravity");
+}
+
+// ---------------------------------------------------------------- D lanes
+
+TEST_CASE("audit_accuracy D1 gate", "[.][audit-probe]") {
+    Report rep("D1-gate");
+    Csv csv("D1-gate", "setup,tempo,gate_length,gate_lane,expected,min_len,max_len");
+    struct Case {
+        const char* name;
+        int held;
+        int mode;
+        int chord;
+    };
+    for (const Case& c : {Case{"1 held note", 1, 0, 0}, Case{"Up, 3 held notes", 3, 0, 0}, Case{"Chord mode, 3 held notes", 3, 9, 0},
+                          Case{"Up, 3 held notes a tritone apart, chord lane Triad", 3, 0, 2}})
+        for (double bpm : {120.0, 133.7})
+            for (auto [g, l] : {std::pair{10., 1.}, {25., 1.}, {50., 1.}, {80., 1.}, {100., 1.}, {150., 1.}, {200., 1.}, {100., .1}, {100., .5}, {100., 2.}, {50., 2.}, {200., .5}}) {
+                Host h;
+                h.tempo = bpm;
+                h.set(kArpModeId, c.mode / 11.0);
+                h.set(kArpNoteValueId, nNv(7));
+                h.set(kArpGateLengthId, nGate(g));
+                h.set(kArpGateLaneLengthId, 0);
+                h.set(kArpGateLaneStep0Id, nGateStep(l));
+                h.set(kArpChordLaneStep0Id, c.chord / 4.0);
+                h.apply();
+                h.play(0);
+                const int step3 = c.chord != 0 ? 13 : 4;
+                for (int i = 0; i < c.held; ++i) h.noteOn(48 + i * step3);
+                h.run(static_cast<int64_t>(20 * kFs));
+                const double step = 0.25 * 60 / bpm * kFs;
+                const double full = step * g / 100 * l;
+                // the same pitches come back on the next step only for one note or Chord mode: a new strike ends the old one
+                const bool same = c.held == 1 || c.mode == 9;
+                const double want = same ? std::min(full, step) : full;
+                int64_t lo = INT64_MAX;
+                int64_t hi = 0;
+                const auto ns = notesOf(h.ev);
+                for (size_t i = 0; i + 30 < ns.size(); ++i) {
+                    lo = std::min(lo, ns[i].len);
+                    hi = std::max(hi, ns[i].len);
+                }
+                csv.row(fmt("%s,%g,%g,%g,%.2f,%lld,%lld", c.name, bpm, g, l, want, static_cast<long long>(lo), static_cast<long long>(hi)));
+                const double e = std::max(std::abs(static_cast<double>(lo) - want), std::abs(static_cast<double>(hi) - want));
+                rep.val(fmt("%s, 1/16, %g BPM, gate %g %%, gate lane %g %%", c.name, bpm, g, 100 * l), "length error (samples)", e, 2.0,
+                        "ArpeggiatorCore::fireStep (release of the previous step)",
+                        fmt("(want %.1f, got %lld to %lld, step %.1f)", want, static_cast<long long>(lo), static_cast<long long>(hi), step));
+            }
+}
+
+TEST_CASE("audit_accuracy D2 velocity", "[.][audit-probe]") {
+    Report rep("D2-velocity");
+    Csv csv("D2-velocity", "lane,curve,amount,accent,key,expected,got");
+    static const char* cn[4] = {"Linear", "Exponential", "Logarithmic", "S-Curve"};
+    for (int curve = 0; curve < 4; ++curve)
+        for (int amount : {0, 50, 100})
+            for (int accent : {-1, 0, 30, 127}) {
+                double worst = 0;
+                std::string where;
+                for (int key : {1, 64, 100, 127}) {
+                    Host h;
+                    h.set(kArpNoteValueId, nNv(7));
+                    h.set(kArpVelocityLaneLengthId, nLen(5));
+                    for (int i = 0; i < 5; ++i) h.set(static_cast<ParamID>(kArpVelocityLaneStep0Id + i), i / 4.0);
+                    h.set(kArpVelocityCurveTypeId, curve / 3.0);
+                    h.set(kArpVelocityCurveAmountId, amount / 100.0);
+                    if (accent >= 0) {
+                        h.set(kArpAccentVelocityId, accent / 127.0);
+                        h.set(kArpModifierLaneLengthId, 0);
+                        h.set(kArpModifierLaneStep0Id, 9 / 255.0);
+                    }
+                    h.apply();
+                    h.play(0);
+                    h.noteOn(60, key);
+                    h.run(10 * 6000 - kBs);
+                    int i = 0;
+                    for (const Ev& e : h.ev) {
+                        if (!e.on) continue;
+                        const double x = std::max(1.0, key * (i % 5) / 4.0) / 127;
+                        const double c = curve == 0 ? x : curve == 1 ? x * x : curve == 2 ? std::sqrt(x) : x * x * (3 - 2 * x);
+                        const double want = std::clamp(std::max(1.0, 127 * (x + (c - x) * amount / 100)) + std::max(accent, 0), 1.0, 127.0);
+                        csv.row(fmt("%g,%s,%d,%d,%d,%.2f,%d", (i % 5) / 4.0, cn[curve], amount, accent, key, want, e.vel));
+                        if (std::abs(e.vel - want) > worst) {
+                            worst = std::abs(e.vel - want);
+                            where = fmt("(key %d, lane %g: want %.1f, got %d)", key, (i % 5) / 4.0, want, e.vel);
+                        }
+                        ++i;
+                    }
+                }
+                // two roundings (lane, curve) can add up to about 1.5
+                rep.val(fmt("velocity lane 0 to 100 %%, curve %s %d %%, accent %s", cn[curve], amount, accent < 0 ? "off" : fmt("+%d", accent).c_str()),
+                        "velocity error", worst, 4.0, "ArpeggiatorCore::fireStep (velocity)", where);
+            }
+}
+
+const std::vector<std::vector<int>> kScales = {
+    {0, 2, 4, 5, 7, 9, 11}, {0, 2, 3, 5, 7, 8, 10}, {0, 2, 3, 5, 7, 8, 11}, {0, 2, 3, 5, 7, 9, 11}, {0, 2, 3, 5, 7, 9, 10}, {0, 2, 4, 5, 7, 9, 10},
+    {0, 1, 3, 5, 7, 8, 10}, {0, 2, 4, 6, 7, 9, 11}, {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11}, {0, 1, 3, 5, 6, 8, 10}, {0, 2, 4, 7, 9}, {0, 3, 5, 7, 10},
+    {0, 3, 5, 6, 7, 10}, {0, 2, 4, 6, 8, 10}, {0, 2, 3, 5, 6, 8, 9, 11}, {0, 1, 3, 4, 6, 7, 9, 10}};
+const char* kScaleName[16] = {"Major", "NaturalMinor", "HarmonicMinor", "MelodicMinor", "Dorian", "Mixolydian", "Phrygian", "Lydian",
+                              "Chromatic", "Locrian", "MajorPentatonic", "MinorPentatonic", "Blues", "WholeTone", "DiminishedWH", "DiminishedHW"};
+
+int degreeUp(int scale, int k) {  // semitones of k scale degrees above the root
+    const auto& s = kScales[static_cast<size_t>(scale)];
+    const int n = static_cast<int>(s.size());
+    const int o = k >= 0 ? k / n : -((-k + n - 1) / n);
+    return 12 * o + s[static_cast<size_t>(k - o * n)];
+}
+
+TEST_CASE("audit_accuracy D3 pitch", "[.][audit-probe]") {
+    Report rep("D3-pitch");
+    Csv csv("D3-pitch", "what,scale,root,held,offset,expected,got");
+    // the pitch lane and the transpose knob, a root note held
+    for (int scale = 0; scale < 16; ++scale)
+        for (int root : {0, 9})
+            for (bool knob : {false, true}) {
+                long wrong = 0;
+                std::string where;
+                const int held = 60 + root;
+                for (int part = 0; part < (knob ? 49 : 2); ++part) {
+                    Host h;
+                    h.set(kArpNoteValueId, nNv(4));
+                    h.set(kArpScaleTypeId, nScale(scale));
+                    h.set(kArpRootNoteId, root / 11.0);
+                    const int count = knob ? 1 : 25;
+                    if (knob) {
+                        h.set(kArpTransposeId, nPitch(part - 24));
+                    } else {
+                        h.set(kArpPitchLaneLengthId, nLen(25));
+                        for (int i = 0; i < 25; ++i) h.set(static_cast<ParamID>(kArpPitchLaneStep0Id + i), nPitch(part == 0 ? i - 24 : i));
+                    }
+                    h.apply();
+                    h.play(0);
+                    h.noteOn(held);
+                    h.run(count * 3000 - kBs);
+                    int i = 0;
+                    for (const Ev& e : h.ev) {
+                        if (!e.on || i >= count) continue;
+                        const int off = knob ? part - 24 : part == 0 ? i - 24 : i;
+                        const int want = std::clamp(held + degreeUp(scale, off), 0, 127);
+                        csv.row(fmt("%s,%s,%d,%d,%d,%d,%d", knob ? "transpose" : "lane", kScaleName[scale], root, held, off, want, e.pitch));
+                        if (want != e.pitch) {
+                            ++wrong;
+                            if (where.empty()) where = fmt("(offset %d: want %d, got %d)", off, want, e.pitch);
+                        }
+                        ++i;
+                    }
+                    if (i < count) ++wrong;
+                }
+                rep.zero(fmt("%s -24 to +24, %s, root %d, root held", knob ? "Transpose" : "pitch lane", kScaleName[scale], root), "wrong pitches", wrong,
+                         "ScaleHarmonizer::calculate", where);
+            }
+    // notes outside the scale
+    for (bool quant : {false, true}) {
+        long out = 0;
+        long total = 0;
+        for (int p = 60; p < 72; ++p) {
+            Host h;
+            h.set(kArpNoteValueId, nNv(4));
+            h.set(kArpScaleTypeId, nScale(0));
+            h.set(kArpScaleQuantizeInputId, quant ? 1 : 0);
+            h.set(kArpPitchLaneLengthId, nLen(15));
+            for (int i = 0; i < 15; ++i) h.set(static_cast<ParamID>(kArpPitchLaneStep0Id + i), nPitch(i - 7));
+            h.apply();
+            h.play(0);
+            h.noteOn(p);
+            h.run(15 * 3000 - kBs);
+            for (const Ev& e : h.ev)
+                if (e.on) {
+                    ++total;
+                    if (std::find(kScales[0].begin(), kScales[0].end(), e.pitch % 12) == kScales[0].end()) ++out;
+                }
+        }
+        rep.line(fmt("pitch lane -7 to +7, C Major, every key 60 to 71, Scale Quantize Input %s", quant ? "on" : "off"),
+                 fmt("notes outside the scale = %ld of %ld", out, total), quant ? "bad > 0" : "information: 5 of 12 keys are outside the scale",
+                 quant && out > 0 ? "bad" : "ok", "ScaleHarmonizer::quantizeToScale");
+    }
+    // range
+    for (int rm = 0; rm < 3; ++rm)
+        for (auto [lo, hi] : {std::pair{60, 71}, std::pair{55, 67}, std::pair{60, 65}})
+            for (int ratchet : {1, 3}) {
+                Host h;
+                h.set(kArpNoteValueId, nNv(7));
+                h.set(kArpRangeLowId, lo / 127.0);
+                h.set(kArpRangeHighId, hi / 127.0);
+                h.set(kArpRangeModeId, rm / 2.0);
+                h.set(kArpRatchetLaneLengthId, 0);
+                h.set(kArpRatchetLaneStep0Id, (ratchet - 1) / 3.0);
+                h.set(kArpPitchLaneLengthId, nLen(25));
+                for (int i = 0; i < 25; ++i) h.set(static_cast<ParamID>(kArpPitchLaneStep0Id + i), nPitch(i - 12));
+                h.apply();
+                h.play(0);
+                h.noteOn(60);
+                h.run(25 * 6000 - kBs);
+                std::map<int64_t, std::vector<int>> steps;
+                for (const Ev& e : h.ev)
+                    if (e.on) steps[e.t / 6000].push_back(e.pitch);
+                long wrongClass = 0;
+                long outside = 0;
+                long notSilent = 0;
+                long wrong = 0;
+                std::string where;
+                for (int i = 0; i < 25; ++i) {
+                    const int want = 48 + i;
+                    const bool inside = want >= lo && want <= hi;
+                    for (int p : steps[i]) {
+                        csv.row(fmt("range%d x%d,Chromatic,%d,%d,%d,%d,%d", rm, ratchet, lo, hi, i - 12, want, p));
+                        bool bad = false;
+                        if (p < lo || p > hi) {
+                            ++outside;
+                            bad = true;
+                        }
+                        if (inside && p != want) {
+                            ++wrong;
+                            bad = true;
+                        }
+                        if (!inside && rm == 0 && (p - want) % 12 != 0) {
+                            ++wrongClass;
+                            bad = true;
+                        }
+                        if (!inside && rm == 1 && p != std::clamp(want, lo, hi)) {
+                            ++wrong;
+                            bad = true;
+                        }
+                        if (!inside && rm == 2) {
+                            ++notSilent;
+                            bad = true;
+                        }
+                        if (bad && where.empty()) where = fmt("(first: note %d gives %d)", want, p);
+                    }
+                    if (inside && steps[i].size() != static_cast<size_t>(ratchet)) ++wrong;
+                }
+                static const char* rn[3] = {"Wrap", "Clamp", "Skip"};
+                rep.zero(fmt("Range %d to %d %s, chromatic 48 to 72, ratchet %d", lo, hi, rn[rm], ratchet),
+                         fmt("outside the range %ld, another pitch class %ld, not silent in Skip %ld, other wrong", outside, wrongClass, notSilent),
+                         outside + wrongClass + notSilent + wrong, "ArpeggiatorCore::fireStep (range mapping)", where);
+            }
+    // pin
+    {
+        Host h;
+        h.set(kArpNoteValueId, nNv(7));
+        h.set(kArpPitchLaneLengthId, nLen(4));
+        for (int i = 0; i < 4; ++i) h.set(static_cast<ParamID>(kArpPitchLaneStep0Id + i), nPitch(5));
+        h.set(static_cast<ParamID>(kArpPinFlagStep0Id + 1), 1);
+        h.set(kArpPinNoteId, 50 / 127.0);
+        h.set(kArpTransposeId, nPitch(3));
+        h.set(kArpRangeLowId, 55 / 127.0);
+        h.apply();
+        h.play(0);
+        h.noteOn(60);
+        h.run(16 * 6000 - kBs);
+        long wrong = 0;
+        int i = 0;
+        for (const Ev& e : h.ev)
+            if (e.on) {
+                if (e.pitch != (i % 4 == 1 ? 50 : 68)) ++wrong;
+                ++i;
+            }
+        rep.zero("Pin step 2 to note 50; lane +5, transpose +3, range from 55", "wrong pitches", wrong, "ArpeggiatorCore::fireStep (pin)", fmt("of %d", i));
+    }
+}
+
+TEST_CASE("audit_accuracy D4 modifiers", "[.][audit-probe]") {
+    Report rep("D4-modifiers");
+    Csv csv("D4-modifiers", "pattern,gate,held,step,pitch,on,len,vel");
+    constexpr int A = 1;
+    constexpr int R = 0;
+    constexpr int T = 3;
+    constexpr int S = 5;
+    constexpr int C = 9;
+    struct Pat {
+        const char* name;
+        std::vector<int> flags;
+        std::vector<double> len;  // expected length in steps, 0 = no note, -1 = the gate, -2 = ends at or up to the gate after the next onset
+    };
+    const std::vector<Pat> pats = {{"A R A R", {A, R, A, R}, {-1, 0, -1, 0}},
+                                   {"A T A R", {A, T, A, R}, {2, 0, -1, 0}},
+                                   {"A T T R", {A, T, T, R}, {3, 0, 0, 0}},
+                                   {"T A A R", {T, A, A, R}, {0, -1, -1, 0}},
+                                   {"A Acc A Acc", {A, C, A, C}, {-1, -1, -1, -1}},
+                                   {"A S A R", {A, S, A, R}, {-2, -1, -1, 0}},
+                                   {"A S S R", {A, S, S, R}, {-2, -2, -1, 0}},
+                                   {"A S T R", {A, S, T, R}, {-2, 2, 0, 0}}};
+    for (const Pat& p : pats)
+        for (double gate : {50.0, 100.0})
+            for (int held : {1, 3, 4})
+                for (int ratchet : {1, 2}) {
+                    Host h;
+                    h.set(kArpNoteValueId, nNv(7));
+                    h.set(kArpGateLengthId, nGate(gate));
+                    h.set(kArpModifierLaneLengthId, nLen(static_cast<int>(p.flags.size())));
+                    for (size_t i = 0; i < p.flags.size(); ++i) h.set(static_cast<ParamID>(kArpModifierLaneStep0Id + i), p.flags[i] / 255.0);
+                    h.set(kArpRatchetLaneLengthId, 0);
+                    h.set(kArpRatchetLaneStep0Id, (ratchet - 1) / 3.0);
+                    h.apply();
+                    h.play(0);
+                    for (int i = 0; i < held; ++i) h.noteOn(60 + 3 * i);
+                    h.run(64 * 6000);
+                    for (int i = 0; i < held; ++i) h.noteOff(60 + 3 * i);
+                    h.run(static_cast<int64_t>(kFs));
+                    const auto ns = notesOf(h.ev);
+                    long wrongLen = 0;
+                    long wrongStep = 0;
+                    std::string where;
+                    std::vector<int> seen(64, 0);
+                    for (const Note& n : ns) {
+                        const auto st = static_cast<size_t>(n.t / 6000);
+                        if (st >= 62) continue;
+                        ++seen[st];
+                        csv.row(fmt("%s x%d,%g,%d,%zu,%d,%lld,%lld,%d", p.name, ratchet, gate, held, st, n.pitch, static_cast<long long>(n.t), static_cast<long long>(n.len), n.vel));
+                        const double want = p.len[st % p.len.size()];
+                        const int sub = static_cast<int>((n.t % 6000) / (6000 / ratchet));
+                        const double unit = 6000.0 / ratchet;
+                        bool ok = true;
+                        if (want == 0) ok = false;
+                        const double l = static_cast<double>(n.len);
+                        if (sub < ratchet - 1) ok = ok && std::abs(l - unit * gate / 100) <= 2;
+                        else if (want == -1) ok = ok && std::abs(l - unit * gate / 100) <= 2;
+                        else if (want == -2) ok = ok && n.len >= static_cast<int64_t>(unit) - 2 && l <= unit + 6000;
+                        else if (want > 0) ok = ok && std::abs(l - ((want - 1) * 6000 + unit)) <= 2;
+                        if (!ok) {
+                            ++wrongLen;
+                            if (where.empty()) where = fmt("(first: step %zu, pitch %d, length %lld)", st, n.pitch, static_cast<long long>(n.len));
+                        }
+                    }
+                    for (size_t s = 0; s < 62; ++s)
+                        if (seen[s] != (p.len[s % p.len.size()] == 0 ? 0 : ratchet)) ++wrongStep;
+                    const Balance b = balanceOf(h.ev);
+                    rep.zero(fmt("modifiers %s, gate %g %%, %d held notes, ratchet %d, 64 steps then keys up", p.name, gate, held, ratchet),
+                             fmt("notes with a wrong length %ld, steps with a wrong note count %ld, note-ons without a note-off %ld, pitches for ever %ld, struck while sounding %ld, sum", wrongLen,
+                                 wrongStep, b.stuck, b.hang, b.overlap),
+                             wrongLen + wrongStep + b.stuck + b.overlap, "ArpeggiatorCore::fireStep (slide branch has no note-off for the old note)", where);
+                }
+    // accent
+    Host h;
+    h.set(kArpNoteValueId, nNv(7));
+    h.set(kArpModifierLaneLengthId, nLen(2));
+    h.set(kArpModifierLaneStep0Id + 1, 9 / 255.0);
+    h.apply();
+    h.play(0);
+    h.noteOn(60, 80);
+    h.run(8 * 6000 - kBs);
+    std::string v;
+    for (const Ev& e : h.ev)
+        if (e.on) v += fmt("%d ", e.vel);
+    rep.line("accent on every second step, key velocity 80, default amount 30", "velocities " + v, "80 110", v.rfind("80 110 80 110", 0) == 0 ? "ok" : "bad",
+             "ArpeggiatorCore::fireStep (accent)");
+}
+
+TEST_CASE("audit_accuracy D5 ratchet", "[.][audit-probe]") {
+    Report rep("D5-ratchet");
+    Csv csv("D5-ratchet", "tempo,count,shuffle,decay,sub,want_on,on,want_len,len,want_vel,vel");
+    const double sw[3] = {0.5, 2.0 / 3.0, 0.75};
+    for (double bpm : {120.0, 133.7})
+        for (int n = 1; n <= 4; ++n)
+            for (int s = 0; s < 3; ++s)
+                for (int decay : {0, 50, 100}) {
+                    Host h;
+                    h.tempo = bpm;
+                    h.set(kArpNoteValueId, nNv(10));
+                    h.set(kArpGateLengthId, nGate(50));
+                    h.set(kArpRatchetLaneLengthId, 0);
+                    h.set(kArpRatchetLaneStep0Id, (n - 1) / 3.0);
+                    h.set(kArpRatchetSwingId, s / 2.0);
+                    h.set(kArpRatchetDecayId, decay / 100.0);
+                    h.apply();
+                    h.play(0);
+                    h.noteOn(60, 100);
+                    h.run(static_cast<int64_t>(20 * kFs));
+                    const double step = 0.5 * 60 / bpm * kFs;
+                    std::vector<double> on;
+                    std::vector<double> dur;
+                    const double base = step / n;
+                    for (int i = 0; i < n; ++i) {
+                        const bool paired = i / 2 < n / 2;
+                        on.push_back((i & 1) == 0 || !paired ? i * base : (i - 1) * base + 2 * base * sw[s]);
+                        dur.push_back(!paired ? base : 2 * base * ((i & 1) == 0 ? sw[s] : 1 - sw[s]));
+                    }
+                    double eOn = 0;
+                    double eLen = 0;
+                    double eVel = 0;
+                    const auto ns = notesOf(h.ev);
+                    for (size_t i = 0; i + 8 < ns.size(); ++i) {
+                        const auto k = static_cast<double>(i / static_cast<size_t>(n));
+                        const size_t j = i % static_cast<size_t>(n);
+                        const double wOn = k * step + on[j];
+                        const double wLen = dur[j] * 0.5;
+                        const double wVel = std::max(1.0, 100 * std::pow(1 - decay / 100.0, static_cast<double>(j)));
+                        if (i < 12)
+                            csv.row(fmt("%g,%d,%.4f,%d,%zu,%.2f,%lld,%.2f,%lld,%.1f,%d", bpm, n, sw[s], decay, j, wOn, static_cast<long long>(ns[i].t), wLen,
+                                        static_cast<long long>(ns[i].len), wVel, ns[i].vel));
+                        eOn = std::max(eOn, std::abs(static_cast<double>(ns[i].t) - wOn));
+                        eLen = std::max(eLen, std::abs(static_cast<double>(ns[i].len) - wLen));
+                        eVel = std::max(eVel, std::abs(ns[i].vel - wVel));
+                    }
+                    const std::string setup = fmt("ratchet %d, shuffle %.1f %%, decay %d %%, 1/8, %g BPM, gate 50 %%", n, 100 * sw[s], decay, bpm);
+                    rep.val(setup, "onset error (samples)", eOn, 2.0, "ArpeggiatorCore::computeSwungSubStepDurations", fmt("(%zu notes)", ns.size()));
+                    rep.val(setup, "length error (samples)", eLen, 2.0, "ArpeggiatorCore::computeSwungSubStepDurations");
+                    rep.val(setup, "velocity error", eVel, 2.0, "ArpeggiatorCore::fireSubStep");
+                }
+    // accent is for the first sub-step
+    Host h;
+    h.set(kArpNoteValueId, nNv(10));
+    h.set(kArpRatchetLaneLengthId, 0);
+    h.set(kArpRatchetLaneStep0Id, 1);
+    h.set(kArpHumanizeId, 0);
+    h.set(kArpModifierLaneLengthId, 0);
+    h.set(kArpModifierLaneStep0Id, 9 / 255.0);
+    h.apply();
+    h.play(0);
+    h.noteOn(60, 80);
+    h.run(2 * 12000 - kBs);
+    std::string v;
+    for (const Ev& e : h.ev)
+        if (e.on) v += fmt("%d ", e.vel);
+    rep.line("ratchet 4 with accent +30, key velocity 80", "velocities " + v, "first sub-step accented", v.rfind("110 80 80 80", 0) == 0 ? "ok" : "bad",
+             "ArpeggiatorCore::fireSubStep");
+}
+
+const char* kCondName[18] = {"Always", "10%", "25%", "50%", "75%", "90%", "1:2", "2:2", "1:3", "2:3", "3:3", "1:4", "2:4", "3:4", "4:4", "First", "Fill", "NotFill"};
+
+TEST_CASE("audit_accuracy D6 conditions", "[.][audit-probe]") {
+    Report rep("D6-conditions");
+    Csv csv("D6-conditions", "condition,lane_length,at_step,fill,loops_expected,loops_fired,first_wrong_loop");
+    static const std::array<std::pair<int, int>, 18> ratio = {{{0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {1, 2}, {2, 2}, {1, 3}, {2, 3}, {3, 3},
+                                                               {1, 4}, {2, 4}, {3, 4}, {4, 4}, {0, 0}, {0, 0}, {0, 0}}};
+    for (int cond : {0, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17})
+        for (int len : {1, 3, 4})
+            for (int at = 0; at < len; ++at)
+                for (bool fill : {false, true}) {
+                    if (fill && cond < 16) continue;
+                    Host h;
+                    h.set(kArpNoteValueId, nNv(7));
+                    h.set(kArpConditionLaneLengthId, nLen(len));
+                    h.set(static_cast<ParamID>(kArpConditionLaneStep0Id + at), cond / 17.0);
+                    h.set(kArpFillToggleId, fill ? 1 : 0);
+                    h.apply();
+                    h.play(0);
+                    h.noteOn(60);
+                    h.run(static_cast<int64_t>(48) * len * 6000 - kBs);
+                    std::set<int64_t> fired;
+                    for (const Ev& e : h.ev)
+                        if (e.on) fired.insert(e.t / 6000);
+                    long wrong = 0;
+                    int first = -1;
+                    int want = 0;
+                    for (int loop = 0; loop < 48; ++loop) {
+                        const auto [a, b] = ratio[static_cast<size_t>(cond)];
+                        const bool w = cond == 0 || (b > 0 && loop % b == a - 1) || (cond == 15 && loop == 0) || (cond == 16 && fill) || (cond == 17 && !fill);
+                        want += w;
+                        const bool got = fired.count(static_cast<int64_t>(loop) * len + at) > 0;
+                        if (w != got) {
+                            ++wrong;
+                            if (first < 0) first = loop;
+                        }
+                    }
+                    csv.row(fmt("%s,%d,%d,%d,%d,%ld,%d", kCondName[cond], len, at, fill, want, want - wrong, first));
+                    rep.zero(fmt("condition %s on step %d of %d, fill %s, 48 loops", kCondName[cond], at + 1, len, fill ? "on" : "off"), "wrong loops", wrong,
+                             "ArpeggiatorCore::evaluateCondition / loopCount_", first < 0 ? "" : fmt("(first: loop %d)", first + 1));
+                }
+    for (int cond = 1; cond <= 5; ++cond) {
+        static const double want[6] = {1, .10, .25, .50, .75, .90};
+        Host h;
+        h.tempo = 240;
+        h.set(kArpNoteValueId, nNv(0));
+        h.set(kArpConditionLaneLengthId, 0);
+        h.set(kArpConditionLaneStep0Id, cond / 17.0);
+        h.apply();
+        h.play(0);
+        h.noteOn(60);
+        h.run(20000LL * 500);
+        const double rate = static_cast<double>(onsets(h.ev).size()) / (static_cast<double>(h.pos) / 500);
+        rep.val(fmt("condition %s, 20000 steps", kCondName[cond]), "rate minus nominal (points)", 100 * (rate - want[cond]), 2.0, "evaluateCondition",
+                fmt("(%.2f %%)", 100 * rate));
+    }
+}
+
+uint32_t bjorklund(int k, int n) {
+    std::vector<std::vector<int>> a(static_cast<size_t>(k), {1});
+    std::vector<std::vector<int>> b(static_cast<size_t>(n - k), {0});
+    while (b.size() > 1) {
+        const size_t m = std::min(a.size(), b.size());
+        std::vector<std::vector<int>> na;
+        for (size_t i = 0; i < m; ++i) {
+            auto x = a[i];
+            x.insert(x.end(), b[i].begin(), b[i].end());
+            na.push_back(x);
+        }
+        std::vector<std::vector<int>> nb(a.size() > m ? a.begin() + static_cast<std::ptrdiff_t>(m) : b.begin() + static_cast<std::ptrdiff_t>(m),
+                                         a.size() > m ? a.end() : b.end());
+        a = na;
+        b = nb;
+    }
+    uint32_t p = 0;
+    int i = 0;
+    for (const auto* v : {&a, &b})
+        for (const auto& x : *v)
+            for (int y : x) p |= static_cast<uint32_t>(y) << i++;
+    return p;
+}
+
+TEST_CASE("audit_accuracy D7 euclid", "[.][audit-probe]") {
+    Report rep("D7-euclid");
+    Csv csv("D7-euclid", "hits,steps,rotation,pattern,reference_necklace_ok,is_left_shift_of_rotation_0,cycles_equal");
+    const auto rotl = [](uint32_t p, int r, int n) { return ((p >> r) | (p << (n - r))) & ((1u << n) - 1u); };
+    long wrongNecklace = 0;
+    long wrongRotation = 0;
+    long unequal = 0;
+    long noFirst = 0;
+    long patterns = 0;
+    std::string where;
+    for (int n = 2; n <= 16; ++n)
+        for (int k = 0; k <= n; ++k) {
+            uint32_t base = 0;
+            for (int rot = 0; rot < n; ++rot) {
+                Host h;
+                h.tempo = 240;
+                h.set(kArpNoteValueId, nNv(0));
+                h.set(kArpEuclideanEnabledId, 1);
+                h.set(kArpEuclideanStepsId, (n - 2) / 30.0);
+                h.set(kArpEuclideanHitsId, k / 32.0);
+                h.set(kArpEuclideanRotationId, rot / 31.0);
+                h.apply();
+                h.play(0);
+                h.noteOn(60);
+                h.run(3LL * n * 500 + kBs);
+                uint32_t c[3]{};
+                for (const Ev& e : h.ev)
+                    if (e.on && e.t / 500 < 3 * n) c[e.t / 500 / n] |= 1u << (e.t / 500 % n);
+                if (rot == 0) base = c[0];
+                bool neck = false;
+                const uint32_t ref = k == 0 ? 0u : k == n ? (1u << n) - 1u : bjorklund(k, n);
+                for (int r = 0; r < n && !neck; ++r) neck = rotl(ref, r, n) == c[0];
+                const bool shift = c[0] == (rot == 0 ? base : rotl(base, rot, n));
+                const bool same = c[0] == c[1] && c[1] == c[2];
+                ++patterns;
+                wrongNecklace += !neck;
+                wrongRotation += !shift;
+                unequal += !same;
+                if (rot == 0 && k > 0 && (c[0] & 1u) == 0) ++noFirst;
+                if ((!neck || !shift || !same) && where.empty()) where = fmt("(first: E(%d,%d) rotation %d)", k, n, rot);
+                std::string s;
+                for (int i = 0; i < n; ++i) s += ((c[0] >> i) & 1u) != 0 ? 'x' : '.';
+                csv.row(fmt("%d,%d,%d,%s,%d,%d,%d", k, n, rot, s.c_str(), neck, shift, same));
+            }
+        }
+    const std::string setup = fmt("Euclid, steps 2 to 16, hits 0 to steps, every rotation (%ld patterns)", patterns);
+    rep.zero(setup, "patterns that are no rotation of Bjorklund's", wrongNecklace, "EuclideanPattern::generate", where);
+    rep.zero(setup, "rotations that are not rotation 0 started r steps later", wrongRotation, "EuclideanPattern::generate", where);
+    rep.zero(setup, "patterns whose second or third cycle differs", unequal, "ArpeggiatorCore::fireStep (euclideanPosition_)", where);
+    rep.zero(setup, "rotation 0 without a hit on step 1", noFirst, "EuclideanPattern::generate");
+}
+
+TEST_CASE("audit_accuracy D8 chords", "[.][audit-probe]") {
+    Report rep("D8-chords");
+    Csv csv("D8-chords", "scale,root,chord,inversion,voicing,expected,got,wrong,doubled,above_127");
+    static const char* cn[5] = {"None", "Dyad", "Triad", "7th", "9th"};
+    static const char* vn[4] = {"Close", "Drop 2", "Spread", "Random"};
+    std::map<std::string, std::array<long, 3>> sum;  // steps, wrong, doubled
+    std::map<std::string, std::string> first;
+    for (int scale = 0; scale < 16; ++scale)
+        for (int root : {24, 60, 115})
+            for (int voicing = 0; voicing < 4; ++voicing) {
+                Host h;
+                h.set(kArpNoteValueId, nNv(4));
+                h.set(kArpGateLengthId, nGate(50));
+                h.set(kArpScaleTypeId, nScale(scale));
+                h.set(kArpRootNoteId, (root % 12) / 11.0);
+                h.set(kArpVoicingModeId, voicing / 3.0);
+                h.set(kArpChordLaneLengthId, nLen(20));
+                h.set(kArpInversionLaneLengthId, nLen(20));
+                for (int i = 0; i < 20; ++i) {
+                    h.set(static_cast<ParamID>(kArpChordLaneStep0Id + i), (i / 4) / 4.0);
+                    h.set(static_cast<ParamID>(kArpInversionLaneStep0Id + i), (i % 4) / 3.0);
+                }
+                h.apply();
+                h.play(0);
+                h.noteOn(root);
+                h.run(20 * 3000 - kBs);
+                std::map<int64_t, std::vector<int>> got;
+                for (const Ev& e : h.ev)
+                    if (e.on) got[e.t / 3000].push_back(e.pitch);
+                for (int i = 0; i < 20; ++i) {
+                    const int type = i / 4;
+                    const int inv = i % 4;
+                    std::vector<int> w;
+                    static const int chromatic[5] = {0, 4, 7, 10, 14};
+                    for (int j = 0; j <= type; ++j) {
+                        int d = j;
+                        if (type == 1 && j == 1) d = 2;  // root and fifth
+                        w.push_back(root + (scale == 8 ? chromatic[d] : degreeUp(scale, 2 * d)));
+                    }
+                    for (int r = 0; r < std::min(inv, static_cast<int>(w.size()) - 1); ++r) {
+                        std::sort(w.begin(), w.end());
+                        w[0] += 12;
+                    }
+                    std::sort(w.begin(), w.end());
+                    if (w.size() > 1 && voicing == 1) w[w.size() - 2] -= 12;
+                    if (w.size() > 1 && voicing == 2)
+                        for (size_t j = 1; j < w.size(); j += 2) w[j] += 12;
+                    auto g = got[i];
+                    std::sort(g.begin(), g.end());
+                    std::sort(w.begin(), w.end());
+                    const bool above = w.back() + (voicing == 3 && w.size() > 1 ? 12 : 0) > 127;
+                    const bool theoryDoubles = std::adjacent_find(w.begin(), w.end()) != w.end();
+                    const bool doubled = std::adjacent_find(g.begin(), g.end()) != g.end();
+                    bool wrong = g.size() != w.size();
+                    if (!wrong && voicing != 3) wrong = g != w;
+                    if (!wrong && voicing == 3) {  // each note its own or an octave up
+                        std::multiset<int> cg;
+                        std::multiset<int> cw;
+                        for (int x : g) cg.insert(x % 12);
+                        for (int x : w) cw.insert(x % 12);
+                        wrong = cg != cw || g[0] != w[0];
+                    }
+                    std::string a;
+                    std::string b;
+                    for (int x : w) a += fmt("%d ", x);
+                    for (int x : g) b += fmt("%d ", x);
+                    csv.row(fmt("%s,%d,%s,%d,%s,%s,%s,%d,%d,%d", kScaleName[scale], root, cn[type], inv, vn[voicing], a.c_str(), b.c_str(), wrong, doubled, above));
+                    const std::string key = fmt("%s, %s, inversion %d, %s", above ? "a chord note above 127" : theoryDoubles ? "no clamp, two chord notes fall on one pitch by themselves" : "no clamp", cn[type], inv, vn[voicing]);
+                    auto& s = sum[key];
+                    ++s[0];
+                    s[1] += wrong;
+                    s[2] += doubled;
+                    if ((wrong || doubled) && first[key].empty())
+                        first[key] = fmt("(first: %s root %d: want %sgot %s)", kScaleName[scale], root, a.c_str(), b.c_str());
+                }
+            }
+    for (const auto& [key, s] : sum)
+        rep.zero("16 scales, roots 24 60 115: " + key, fmt("chords wrong %ld, with a doubled pitch %ld, of %ld, sum", s[1], s[2], s[0]), s[1] + s[2],
+                 key[0] == 'a' && key[1] == ' ' ? "generateChordNotes / applyInversion / applyVoicing (clamp to 127)" : "applyInversion / applyVoicing (unsorted notes)",
+                 first[key]);
+}
+
+TEST_CASE("audit_accuracy D9 strum", "[.][audit-probe]") {
+    Report rep("D9-strum");
+    Csv csv("D9-strum", "direction,time_ms,mode,step,offsets_low_to_high,lengths");
+    static const char* dn[4] = {"Up", "Down", "Random", "Alternate"};
+    for (int dir = 0; dir < 4; ++dir)
+        for (double ms : {20.0, 50.0, 100.0})
+            for (bool lane : {false, true}) {
+                Host h;
+                h.set(kArpNoteValueId, nNv(10));
+                h.set(kArpGateLengthId, nGate(40));
+                h.set(kArpStrumTimeId, ms / 100);
+                h.set(kArpStrumDirectionId, dir / 3.0);
+                if (lane)
+                    h.set(kArpChordLaneStep0Id, 0.5);
+                else
+                    h.set(kArpModeId, 9 / 11.0);
+                h.apply();
+                h.play(0);
+                h.noteOn(60);
+                if (!lane) {
+                    h.noteOn(64);
+                    h.noteOn(67);
+                }
+                h.run(100 * 12000);
+                const auto ns = notesOf(h.ev);
+                std::map<int64_t, std::map<int, Note>> steps;
+                for (const Note& n : ns) steps[n.t / 12000][n.pitch] = n;
+                double eT = 0;
+                double eL = 0;
+                long wrong = 0;
+                long ups = 0;
+                for (int64_t s = 0; s < 98; ++s) {
+                    const auto& m = steps[s];
+                    if (m.size() != 3) {
+                        ++wrong;
+                        continue;
+                    }
+                    std::vector<double> off;
+                    std::string a;
+                    std::string b;
+                    for (const auto& [p, n] : m) {
+                        off.push_back(static_cast<double>(n.t - s * 12000));
+                        eL = std::max(eL, std::abs(static_cast<double>(n.len) - 4800));
+                        a += fmt("%g ", off.back());
+                        b += fmt("%lld ", static_cast<long long>(n.len));
+                    }
+                    if (s < 8) csv.row(fmt("%s,%g,%s,%lld,%s,%s", dn[dir], ms, lane ? "lane" : "mode", static_cast<long long>(s), a.c_str(), b.c_str()));
+                    bool up = dir == 0 || (dir == 3 && s % 2 == 0);
+                    if (dir == 2) up = off[0] < off[2];
+                    ups += up;
+                    for (int i = 0; i < 3; ++i) eT = std::max(eT, std::abs(off[static_cast<size_t>(i)] - (up ? i : 2 - i) * ms * 24));
+                }
+                const std::string setup = fmt("strum %s %g ms, %s, 1/8, 98 steps", dn[dir], ms, lane ? "chord lane Triad" : "Chord mode");
+                rep.val(setup, "onset error (samples)", eT, 2.0, "ArpeggiatorCore::prepareStrumOffsets", fmt("(steps with other than 3 notes %ld, up strums %ld)", wrong, ups));
+                rep.val(setup, "length error (samples)", eL, 2.0, "ArpeggiatorCore::fireStep");
+                rep.zero(setup, "steps with other than 3 notes", wrong, "ArpeggiatorCore::fireStep");
+                if (dir == 2) rep.val(setup, "share of up strums minus 50 (points)", 100.0 * static_cast<double>(ups) / 98 - 50, 20, "prepareStrumOffsets");
+            }
+}
+
+TEST_CASE("audit_accuracy D10 humanize", "[.][audit-probe]") {
+    Report rep("D10-humanize");
+    Csv csv("D10-humanize", "case,step,offset,vel,len");
+    {
+        Host h;
+        h.set(kArpNoteValueId, nNv(10));
+        h.set(kArpGateLengthId, nGate(50));
+        h.set(kArpHumanizeId, 1);
+        h.apply();
+        h.play(0);
+        h.noteOn(60, 80);
+        h.run(5000LL * 12000);
+        const auto ns = notesOf(h.ev);
+        double sumT = 0;
+        double maxT = 0;
+        double zero = 0;
+        double sumV = 0;
+        double minV = 999;
+        double maxV = 0;
+        double sumL = 0;
+        double minL = 1e9;
+        double maxL = 0;
+        for (size_t i = 0; i + 2 < ns.size(); ++i) {
+            const double off = static_cast<double>(ns[i].t) - 12000.0 * static_cast<double>(i);
+            if (i < 500) csv.row(fmt("1/8,%zu,%g,%d,%lld", i, off, ns[i].vel, static_cast<long long>(ns[i].len)));
+            sumT += off;
+            maxT = std::max(maxT, off);
+            zero += off == 0;
+            sumV += ns[i].vel;
+            minV = std::min(minV, static_cast<double>(ns[i].vel));
+            maxV = std::max(maxV, static_cast<double>(ns[i].vel));
+            sumL += static_cast<double>(ns[i].len);
+            minL = std::min(minL, static_cast<double>(ns[i].len));
+            maxL = std::max(maxL, static_cast<double>(ns[i].len));
+        }
+        const double n = static_cast<double>(ns.size() - 2);
+        const std::string setup = "humanize 100 %, 1/8 at 120 BPM, gate 50 %, 5000 steps";
+        rep.val(setup, "mean delay minus 240 samples (5 ms: half of the offsets clamped at the step)", sumT / n - 240, 24, "ArpeggiatorCore::fireStep (humanize)",
+                fmt("(0 to %.0f samples, %.1f %% exactly on the step)", maxT, 100 * zero / n));
+        rep.val(setup, "mean velocity minus 80", sumV / n - 80, 1, "ArpeggiatorCore::fireStep (humanize)", fmt("(%g to %g)", minV, maxV));
+        rep.val(setup, "mean length minus 6000 samples", sumL / n - 6000, 60, "ArpeggiatorCore::fireStep (humanize)", fmt("(%g to %g)", minL, maxL));
+    }
+    for (int nv : {0, 1, 3, 4, 7})
+        for (double gate : {50.0, 100.0}) {
+            Host h;
+            h.tempo = 240;
+            h.set(kArpNoteValueId, nNv(nv));
+            h.set(kArpGateLengthId, nGate(gate));
+            h.set(kArpHumanizeId, 1);
+            h.apply();
+            h.play(0);
+            for (int i = 0; i < 5; ++i) h.noteOn(60 + i);
+            const double step = beatsOf(nv) * 0.25 * kFs;
+            h.run(static_cast<int64_t>(5000 * step));
+            long steps = static_cast<long>(static_cast<double>(h.pos) / step);
+            long order = 0;
+            int prev = 4;
+            long ons = 0;
+            for (const Ev& e : h.ev)
+                if (e.on) {
+                    ++ons;
+                    if (e.pitch - 60 != (prev + 1) % 5) ++order;
+                    prev = e.pitch - 60;
+                }
+            const Balance b = balanceOf(h.ev);
+            const std::string setup = fmt("humanize 100 %%, %s at 240 BPM (step %.1f ms), gate %g %%, Up, 5 notes", nvName(nv).c_str(), step / 48, gate);
+            rep.zero(setup, fmt("notes lost %ld, out of order %ld, struck while sounding %ld, unmatched note-offs %ld, sum", std::max(0L, steps - ons - 2), order, b.overlap,
+                                b.unmatched),
+                     std::max(0L, steps - ons - 2) + order + b.overlap + b.unmatched, "ArpeggiatorCore::fireStep (the 20 ms offset is longer than the step)",
+                     fmt("of %ld steps", steps));
+        }
+}
+
+void laneRates(int first, int last, const std::string& tag) {
+    static const double speeds[10] = {.25, .5, .75, 1, 1.25, 1.5, 1.75, 2, 3, 4};
+    Report rep("D11-lane-rate-" + tag);
+    Csv csv("D11-lane-rate-" + tag, "lane,speed,swing,jitter,steps,advances_per_step,error_percent,sigma_percent");
+    for (int seq = 0; seq < 2; ++seq)
+        for (int si = first; si <= last; ++si)
+            for (double sw : {0.0, 50.0, 75.0})
+                for (int jit : {0, 4}) {
+                    Host h;
+                    h.tempo = 240;
+                    h.set(kArpNoteValueId, nNv(0));
+                    h.set(kArpGateLengthId, nGate(50));
+                    const int steps = jit > 0 ? 60000 : 8000;
+                    if (seq == 0) {
+                        h.set(kArpPitchLaneLengthId, 1);
+                        for (int i = 0; i < 32; ++i) h.set(static_cast<ParamID>(kArpPitchLaneStep0Id + i), nPitch(i - 16));
+                        h.set(kArpPitchLaneSpeedId, si / 9.0);
+                        h.set(kArpPitchLaneSwingId, sw / 75);
+                        h.set(kArpPitchLaneJitterId, jit / 4.0);
+                    } else {
+                        h.set(kArpSourceModeId, 1);
+                        h.set(kArpSequencerNoteLaneLengthId, 1);
+                        for (int i = 0; i < 32; ++i) {
+                            h.set(static_cast<ParamID>(kArpSequencerNoteLaneStep0Id + i), (44 + i) / 127.0);
+                            h.set(static_cast<ParamID>(kArpSequencerNoteLaneRestStep0Id + i), 0);
+                        }
+                        h.set(kArpSequencerNoteLaneSpeedId, si / 9.0);
+                        h.set(kArpSequencerNoteLaneSwingId, sw / 75);
+                        h.set(kArpSequencerNoteLaneJitterId, jit / 4.0);
+                    }
+                    h.apply();
+                    h.play(0);
+                    if (seq == 0) h.noteOn(60);
+                    h.run(static_cast<int64_t>(steps) * 500);
+                    int64_t adv = 0;
+                    int64_t n = 0;
+                    int prev = -1;
+                    for (const Ev& e : h.ev)
+                        if (e.on) {
+                            const int i = e.pitch - 44;
+                            if (prev >= 0) {
+                                adv += (i - prev + 32) % 32;
+                                ++n;
+                            }
+                            prev = i;
+                        }
+                    const double rate = static_cast<double>(adv) / static_cast<double>(n);
+                    const double err = 100 * (rate / speeds[si] - 1);
+                    const double sigma = jit > 0 ? 100 * 2.58 * std::sqrt(static_cast<double>(adv) / 32) / static_cast<double>(adv) : 0;
+                    csv.row(fmt("%s,%g,%g,%d,%lld,%.5f,%.3f,%.3f", seq != 0 ? "sequencer" : "pitch", speeds[si], sw, jit, static_cast<long long>(n), rate, err, sigma));
+                    rep.val(fmt("%s lane, speed %g, swing %g %%, jitter %d, %lld steps", seq != 0 ? "sequencer note" : "pitch", speeds[si], sw, jit, static_cast<long long>(n)),
+                            "average rate error (%)", err, std::max(0.5, 3 * sigma), "ArpeggiatorCore::fireStep (advanceLaneBySpeed)", fmt("(%.5f steps per step)", rate));
+                }
+}
+TEST_CASE("audit_accuracy D11 lane rates slow", "[.][audit-probe]") { laneRates(0, 4, "slow"); }
+TEST_CASE("audit_accuracy D11 lane rates fast", "[.][audit-probe]") { laneRates(5, 9, "fast"); }
+
+// ---------------------------------------------------------------- E echoes
+
+struct EchoSet {
+    bool synced = false;
+    double ms = 100;
+    int nv = 10;
+    int fb = 4;
+    double decay = 0;
+    int shift = 0;
+    double gs = 1;
+};
+
+void setEcho(Host& h, const EchoSet& e) {
+    h.set(kArpMidiDelayLaneLengthId, 0);
+    h.set(kArpMidiDelayActiveStep0Id, 1);
+    h.set(kArpMidiDelayTimeModeStep0Id, e.synced ? 1 : 0);
+    h.set(kArpMidiDelayTimeStep0Id, e.synced ? nNv(e.nv) : (e.ms - 10) / 1990);
+    h.set(kArpMidiDelayFeedbackStep0Id, e.fb / 16.0);
+    h.set(kArpMidiDelayVelDecayStep0Id, e.decay);
+    h.set(kArpMidiDelayPitchShiftStep0Id, nPitch(e.shift));
+    h.set(kArpMidiDelayGateScaleStep0Id, (e.gs - 0.1) / 1.9);
+}
+
+struct EchoResult {
+    double onErr = 0;
+    double offErr = 0;
+    double velErr = 0;
+    long pitchWrong = 0;
+    long missing = 0;
+    double tailMargin = 1e18;  // reported tail minus the last event after the key release, in samples
+    double echo1OverSource = 0;
+};
+
+/// what: 0 single note, 1 chord of 3, 2 ratchet 4. The key goes up before the second step.
+EchoResult echoRun(const EchoSet& e, int what, double bpm) {
+    Host h;
+    h.tempo = bpm;
+    h.set(kArpTempoSyncId, 0);
+    h.set(kArpFreeRateId, nFree(0.5));
+    h.set(kArpGateLengthId, nGate(10));
+    if (what == 1) h.set(kArpModeId, 9 / 11.0);
+    if (what == 2) {
+        h.set(kArpRatchetLaneLengthId, 0);
+        h.set(kArpRatchetLaneStep0Id, 1);
+    }
+    setEcho(h, e);
+    h.apply();
+    std::vector<int> keys = {60};
+    if (what == 1) keys = {60, 64, 67};
+    const int key = 110;
+    for (int p : keys) h.noteOn(p, key);
+    h.run(static_cast<int64_t>(1.9 * kFs));
+    const int64_t up = h.pos;
+    const double tail = static_cast<double>(h.proc->getTailSamples());
+    for (int p : keys) h.noteOff(p);
+    const double d = (e.synced ? beatsOf(e.nv) * 60 / bpm : e.ms / 1000) * kFs;
+    std::vector<Ev> wantOn;
+    std::map<int, std::vector<double>> wantOff;
+    double last = 0;
+    const int subs = what == 2 ? 4 : 1;
+    std::vector<double> srcLen;
+    for (int s = 0; s < subs; ++s)
+        for (int p : keys)
+            for (int k = 1; k <= e.fb; ++k) {
+                double v = key;
+                for (int i = 0; i < k; ++i) v *= 1 - e.decay;
+                if (v < 0.5) break;
+                const double t = s * 24000.0 + k * d;
+                const int pitch = std::clamp(p + k * e.shift, 0, 127);
+                wantOn.push_back({static_cast<int64_t>(std::llround(t)), true, pitch, static_cast<int>(std::lround(v))});
+                wantOff[pitch].push_back(t + std::max(1.0, 0.8 * d * std::pow(e.gs, k)));
+                last = std::max(last, wantOff[pitch].back());
+            }
+    while (static_cast<double>(h.pos) < last + kFs) h.block();
+    // take the source notes out of the output
+    std::vector<Ev> on;
+    std::map<int, std::vector<double>> off;
+    std::set<std::tuple<int, int, bool>> taken;
+    int64_t lastEvent = 0;
+    for (const Ev& x : h.ev) {
+        lastEvent = std::max(lastEvent, x.t);
+        bool src = false;
+        for (int s = 0; s < subs && !src; ++s)
+            for (int p : keys) {
+                if (x.pitch != p) continue;
+                if (taken.count({p, s, x.on}) != 0) continue;
+                if (x.on && x.t == s * 24000 && x.vel == key) src = true;
+                const int64_t len = what == 2 ? 2400 : 9600;
+                if (!x.on && x.t == s * 24000 + len) src = true;
+                if (src) {
+                    taken.insert({p, s, x.on});
+                    break;
+                }
+            }
+        if (src) continue;
+        if (x.on)
+            on.push_back(x);
+        else
+            off[x.pitch].push_back(static_cast<double>(x.t));
+    }
+    EchoResult r;
+    const auto less = [](const Ev& a, const Ev& b) { return a.pitch != b.pitch ? a.pitch < b.pitch : a.t != b.t ? a.t < b.t : a.vel < b.vel; };
+    std::sort(wantOn.begin(), wantOn.end(), less);
+    std::sort(on.begin(), on.end(), less);
+    r.missing = static_cast<long>(wantOn.size()) - static_cast<long>(on.size());
+    if (r.missing == 0)
+        for (size_t i = 0; i < on.size(); ++i) {
+            if (on[i].pitch != wantOn[i].pitch) ++r.pitchWrong;
+            r.onErr = std::max(r.onErr, std::abs(static_cast<double>(on[i].t - wantOn[i].t)));
+            r.velErr = std::max(r.velErr, std::abs(static_cast<double>(on[i].vel - wantOn[i].vel)));
+        }
+    for (auto& [p, w] : wantOff) {
+        auto& g = off[p];
+        std::sort(w.begin(), w.end());
+        std::sort(g.begin(), g.end());
+        if (g.size() != w.size())
+            r.missing += std::labs(static_cast<long>(g.size()) - static_cast<long>(w.size()));
+        else
+            for (size_t i = 0; i < g.size(); ++i) r.offErr = std::max(r.offErr, std::abs(g[i] - w[i]));
+    }
+    r.tailMargin = tail - static_cast<double>(lastEvent - up);
+    r.echo1OverSource = std::max(1.0, 0.8 * d * e.gs) / (what == 2 ? 2400 : 9600);
+    return r;
+}
+
+TEST_CASE("audit_accuracy E1 echoes", "[.][audit-probe]") {
+    Report rep("E1-echoes");
+    Csv csv("E1-echoes", "source,time,feedback,decay,shift,gate_scale,on_err,off_err,vel_err,pitch_wrong,missing,tail_margin");
+    static const char* wn[3] = {"single note", "chord of 3", "ratchet 4"};
+    const auto one = [&](const EchoSet& e, int what, double bpm) {
+        const EchoResult r = echoRun(e, what, bpm);
+        const std::string time = e.synced ? fmt("%s at %g BPM", nvName(e.nv).c_str(), bpm) : fmt("%g ms", e.ms);
+        csv.row(fmt("%s,%s,%d,%g,%d,%g,%.2f,%.2f,%.1f,%ld,%ld,%.0f", wn[what], time.c_str(), e.fb, e.decay, e.shift, e.gs, r.onErr, r.offErr, r.velErr, r.pitchWrong,
+                    r.missing, r.tailMargin));
+        const std::string setup = fmt("%s, %s, feedback %d, decay %g, shift %+d, gate scale %g", wn[what], time.c_str(), e.fb, e.decay, e.shift, e.gs);
+        rep.val(setup, "note-on / note-off error (samples)", std::max(r.onErr, r.offErr), 2.0, "MidiNoteDelay::scheduleEchoes", fmt("(on %.2f, off %.2f)", r.onErr, r.offErr));
+        rep.val(setup, "velocity error", r.velErr, 2.0, "MidiNoteDelay::scheduleEchoes");
+        rep.zero(setup, "wrong pitches + missing or surplus events", r.pitchWrong + std::labs(r.missing), "MidiNoteDelay::scheduleEchoes");
+        rep.line(setup, fmt("reported tail minus last event = %.0f samples", r.tailMargin), "bad < 0", r.tailMargin < 0 ? "bad" : "ok", "Processor::getTailSamples");
+    };
+    for (int what = 0; what < 3; ++what)
+        for (double ms : {10.0, 100.0, 333.3, 2000.0})
+            for (int fb : {1, 4, 16})
+                for (auto [decay, shift, gs] : {std::tuple{0.0, 0, 1.0}, std::tuple{0.3, 7, 0.5}, std::tuple{0.5, -12, 0.1}, std::tuple{0.1, 1, 1.3}, std::tuple{0.0, 3, 2.0}}) {
+                    if (gs > 1 && fb == 16 && (ms > 100 || gs > 1.5)) continue;  // the last echo lasts minutes: see E3
+                    one({.synced = false, .ms = ms, .nv = 0, .fb = fb, .decay = decay, .shift = shift, .gs = gs}, what, 120);
+                }
+    for (int nv = 0; nv < 30; ++nv)
+        for (double bpm : {120.0, 97.3}) one({.synced = true, .ms = 0, .nv = nv, .fb = 2, .decay = 0.3, .shift = 5, .gs = 1}, 0, bpm);
+}
+
+TEST_CASE("audit_accuracy E2 echo slots", "[.][audit-probe]") {
+    Report rep("E2-echo-slots");
+    Csv csv("E2-echo-slots", "chord,feedback,time_ms,step,pending_needed,expected,played,missing,missing_first_echo,unbalanced");
+    for (int chord : {1, 4, 8})
+        for (int fb : {4, 16})
+            for (double ms : {100.0, 500.0, 2000.0}) {
+                Host h;
+                h.set(kArpModeId, 9 / 11.0);
+                h.set(kArpNoteValueId, nNv(7));
+                h.set(kArpGateLengthId, nGate(50));
+                setEcho(h, {.synced = false, .ms = ms, .nv = 0, .fb = fb, .decay = 0.03, .shift = 0, .gs = 0.5});
+                h.apply();
+                h.play(0);
+                for (int i = 0; i < chord; ++i) h.noteOn(36 + 11 * i, 127);
+                h.run(static_cast<int64_t>(4 * kFs));
+                for (int i = 0; i < chord; ++i) h.noteOff(36 + 11 * i);
+                h.run(static_cast<int64_t>((ms / 1000 * (fb + 1) + 1) * kFs));
+                const long steps = 32 + (h.ev.empty() ? 0 : 0);
+                // source steps: onsets with velocity 127
+                long src = 0;
+                long echoes = 0;
+                long first = 0;
+                for (const Ev& e : h.ev) {
+                    if (!e.on) continue;
+                    if (e.vel == 127) ++src;
+                    else {
+                        ++echoes;
+                        if (e.vel == 123) ++first;
+                    }
+                }
+                const long want = src * fb;
+                const double need = chord * std::min(static_cast<double>(steps), ms * fb / 125.0 + 1) * fb / 2 * (ms * fb / 125.0 > 32 ? 2 : 1);
+                const Balance b = balanceOf(h.ev);
+                csv.row(fmt("%d,%d,%g,1/16,%.0f,%ld,%ld,%ld,%ld,%ld", chord, fb, ms, need, want, echoes, want - echoes, src - first, b.stuck + b.unmatched));
+                rep.zero(fmt("%d-note chord each 1/16 for 4 s, feedback %d, %g ms", chord, fb, ms), "echoes that never play", want - echoes,
+                         "MidiNoteDelay::addPendingEcho (256 slots, evicts the oldest entry)",
+                         fmt("of %ld (first echoes missing %ld of %ld; stuck %ld, unmatched note-offs %ld)", want, src - first, src, b.stuck, b.unmatched));
+            }
+}
+
+TEST_CASE("audit_accuracy E3 echo length and tail", "[.][audit-probe]") {
+    Report rep("E3-echo-length-tail");
+    // the length of an echo against the length of its note
+    for (double gate : {10.0, 50.0, 100.0})
+        for (double ms : {50.0, 500.0}) {
+            Host h;
+            h.set(kArpTempoSyncId, 0);
+            h.set(kArpFreeRateId, nFree(1));
+            h.set(kArpGateLengthId, nGate(gate));
+            setEcho(h, {.synced = false, .ms = ms, .nv = 0, .fb = 1, .decay = 0.2, .shift = 12, .gs = 1});
+            h.apply();
+            h.noteOn(60);
+            h.run(static_cast<int64_t>(0.95 * kFs + gate / 100 * 0.1 * kFs));
+            h.noteOff(60);
+            h.run(static_cast<int64_t>(2 * kFs));
+            const auto ns = notesOf(h.ev);
+            REQUIRE(ns.size() >= 2);
+            const double ratio = static_cast<double>(ns[1].len) / static_cast<double>(ns[0].len);
+            rep.line(fmt("source gate %g %% of 1 s, delay %g ms, gate scale 100 %%", gate, ms),
+                     fmt("first echo %lld samples, its note %lld samples, ratio = %.3f (manual: gate *= gate scaling, so 1.000)", static_cast<long long>(ns[1].len),
+                         static_cast<long long>(ns[0].len), ratio),
+                     "length off by more than 2 samples", std::abs(static_cast<double>(ns[1].len - ns[0].len)) > 2 ? "bad" : "ok",
+                     "MidiNoteDelay::scheduleEchoes (baseGateExact = 0.8 x delay)");
+        }
+    for (double gs : {1.2, 1.5, 2.0}) {
+        Host h;
+        setEcho(h, {.synced = false, .ms = 100, .nv = 0, .fb = 16, .decay = 0, .shift = 1, .gs = gs});
+        h.apply();
+        const double tail = static_cast<double>(h.proc->getTailSamples()) / kFs;
+        rep.line(fmt("100 ms, feedback 16, gate scale %g %%", 100 * gs), fmt("length of the last echo = %.1f s, reported tail %.1f s", 0.08 * std::pow(gs, 16), tail),
+                 "information (compounds per repeat as the manual says)", 0.08 * std::pow(gs, 16) > 60 ? "suspicious" : "ok", "MidiNoteDelay::scheduleEchoes (gateScaleAccum)");
+    }
+    // tail with the things that put a note after the key release
+    for (int what = 0; what < 4; ++what) {
+        Host h;
+        h.set(kArpNoteValueId, nNv(13));
+        h.set(kArpGateLengthId, nGate(100));
+        h.set(kArpModeId, 9 / 11.0);
+        if (what == 1) h.set(kArpStrumTimeId, 1);
+        if (what == 2) h.set(kArpHumanizeId, 1);
+        if (what == 3) {
+            h.set(kArpRatchetLaneLengthId, 0);
+            h.set(kArpRatchetLaneStep0Id, 1);
+        }
+        setEcho(h, {.synced = false, .ms = 300, .nv = 0, .fb = 3, .decay = 0.1, .shift = 0, .gs = 1});
+        h.apply();
+        h.play(0);
+        double worst = 1e18;
+        long late = 0;
+        for (int trial = 0; trial < 40; ++trial) {
+            for (int p : {60, 64, 67}) h.noteOn(p);
+            h.run(24000 + trial * 600);
+            const int64_t up = h.pos + 100;
+            for (int p : {60, 64, 67}) h.noteOff(p, 100);
+            const double tail = static_cast<double>(h.proc->getTailSamples());
+            h.run(3 * 48000);
+            int64_t last = up;
+            for (const Ev& e : h.ev) {
+                last = std::max(last, e.t);
+            }
+            worst = std::min(worst, tail - static_cast<double>(last - up));
+            for (const Ev& e : h.ev)
+                if (e.on && static_cast<double>(e.t) > static_cast<double>(up) + 1e9) ++late;
+            h.ev.clear();
+        }
+        static const char* n[4] = {"chord", "chord, strum 100 ms", "chord, humanize 100 %", "chord, ratchet 4"};
+        rep.line(fmt("%s, echoes 300 ms x 3, keys released at 40 places", n[what]), fmt("smallest (reported tail minus last event) = %.0f samples", worst), "bad < 0",
+                 worst < 0 ? "bad" : "ok", "Processor::getTailSamples");
+    }
+    {
+        Host h;
+        h.tempo = 60;
+        h.set(kArpNoteValueId, nNv(13));
+        setEcho(h, {.synced = true, .ms = 0, .nv = 13, .fb = 4, .decay = 0.1, .shift = 0, .gs = 1});
+        h.apply();
+        h.play(0);
+        h.noteOn(60);
+        h.run(12000);
+        h.noteOff(60);
+        h.setTempo(240);
+        h.block();
+        const int64_t up = h.pos;
+        const double tail = static_cast<double>(h.proc->getTailSamples());
+        h.run(6 * 48000);
+        int64_t last = 0;
+        std::string s;
+        for (const Ev& e : h.ev) {
+            last = std::max(last, e.t);
+            if (e.on) s += fmt("%lld ", static_cast<long long>(e.t));
+        }
+        rep.line("synced 1/4 echoes x 4, tempo 60 to 240 BPM right after the note", fmt("reported tail minus last event = %.0f samples; onsets %s", tail - static_cast<double>(last - up), s.c_str()),
+                 "bad < 0", tail < static_cast<double>(last - up) ? "bad" : "ok", "Processor::getTailSamples (tail at the new tempo, echoes at the old one)");
+    }
+}
+
+// ---------------------------------------------------------------- F audition
+
+void fft(std::vector<std::complex<double>>& a) {
+    const size_t n = a.size();
+    for (size_t i = 1, j = 0; i < n; ++i) {
+        size_t bit = n >> 1;
+        for (; (j & bit) != 0; bit >>= 1) j ^= bit;
+        j ^= bit;
+        if (i < j) std::swap(a[i], a[j]);
+    }
+    for (size_t len = 2; len <= n; len <<= 1) {
+        const std::complex<double> w = std::polar(1.0, -2 * kPi / static_cast<double>(len));
+        for (size_t i = 0; i < n; i += len) {
+            std::complex<double> x = 1;
+            for (size_t k = 0; k < len / 2; ++k) {
+                const auto u = a[i + k];
+                const auto v = a[i + k + len / 2] * x;
+                a[i + k] = u + v;
+                a[i + k + len / 2] = u - v;
+                x *= w;
+            }
+        }
+    }
+}
+
+double db(double x) { return 20 * std::log10(std::max(x, 1e-12)); }
+
+void auditionHost(Host& h, int wave, double vol = 1) {
+    h.set(kAuditionEnabledId, 1);
+    h.set(kAuditionVolumeId, vol);
+    h.set(kAuditionWaveformId, wave / 2.0);
+    h.keepAudio = true;
+}
+
+const char* kWave[3] = {"Sine", "Saw", "Square"};
+
+TEST_CASE("audit_accuracy F1 audition pitch level", "[.][audit-probe]") {
+    Report rep("F1-audition");
+    Csv csv("F1-audition", "wave,note,cents,peak_dbfs,rms_dbfs,worst_alias_db,alias_hz");
+    for (int w = 0; w < 3; ++w)
+        for (int note : {24, 60, 96}) {
+            Host h;
+            auditionHost(h, w);
+            h.set(kArpTempoSyncId, 0);
+            h.set(kArpFreeRateId, nFree(0.5));
+            h.set(kArpGateLengthId, nGate(100));
+            h.apply();
+            h.noteOn(note, 127);
+            h.run(static_cast<int64_t>(1.95 * kFs));
+            const size_t n = 65536;
+            const size_t start = 14400;
+            REQUIRE(h.audio.size() >= start + n);
+            const double f0 = 440 * std::pow(2.0, (note - 69) / 12.0);
+            // phase advance between two windows
+            const size_t m = 32768;
+            const auto proj = [&](size_t s) {
+                std::complex<double> z = 0;
+                for (size_t i = 0; i < m; ++i) {
+                    const double win = 0.5 - 0.5 * std::cos(2 * kPi * static_cast<double>(i) / static_cast<double>(m));
+                    z += win * static_cast<double>(h.audio[s + i]) * std::polar(1.0, -2 * kPi * f0 / kFs * static_cast<double>(s + i));
+                }
+                return z;
+            };
+            const size_t hop = 16384;
+            const double dphi = std::arg(proj(start + hop) * std::conj(proj(start)));
+            const double f = f0 + dphi / (2 * kPi) * kFs / static_cast<double>(hop);
+            const double cents = 1200 * std::log2(f / f0);
+            double peak = 0;
+            double e = 0;
+            for (float x : h.audio) peak = std::max(peak, static_cast<double>(std::abs(x)));
+            for (size_t i = 0; i < n; ++i) e += static_cast<double>(h.audio[start + i]) * h.audio[start + i];
+            std::vector<std::complex<double>> a(n);
+            for (size_t i = 0; i < n; ++i) {
+                const double t = 2 * kPi * static_cast<double>(i) / static_cast<double>(n);
+                a[i] = h.audio[start + i] * (0.35875 - 0.48829 * std::cos(t) + 0.14128 * std::cos(2 * t) - 0.01168 * std::cos(3 * t));
+            }
+            fft(a);
+            const double bin = kFs / static_cast<double>(n);
+            double fund = 0;
+            double worst = 0;
+            double at = 0;
+            for (size_t i = 27; i < static_cast<size_t>(20000 / bin); ++i) {
+                const double hz = static_cast<double>(i) * bin;
+                const double mag = std::abs(a[i]);
+                const double nearest = std::max(1.0, std::round(hz / f0)) * f0;
+                if (std::abs(hz - f0) < 6 * bin) fund = std::max(fund, mag);
+                if (std::abs(hz - nearest) > 7 * bin && mag > worst) {
+                    worst = mag;
+                    at = hz;
+                }
+            }
+            csv.row(fmt("%s,%d,%.4f,%.2f,%.2f,%.1f,%.1f", kWave[w], note, cents, db(peak), db(std::sqrt(e / n)), db(worst / fund), at));
+            const std::string setup = fmt("%s, note %d, velocity 127, volume 100 %%", kWave[w], note);
+            rep.val(setup, "pitch error (cents)", cents, 3.0, "AuditionVoice::noteOn", fmt("(%.3f Hz, theory %.3f)", f, f0));
+            rep.line(setup, fmt("peak = %.2f dBFS, sustain RMS %.2f dBFS", db(peak), db(std::sqrt(e / n))), "bad > 0 dBFS", db(peak) > 0.05 ? "bad" : "ok", "AuditionVoice::processBlock");
+            rep.line(setup, fmt("loudest line that is no harmonic = %.1f dB below 20 kHz re fundamental at %.0f Hz", db(worst / fund), at), "information", db(worst / fund) > -30 ? "suspicious" : "ok",
+                     "PolyBlepOscillator");
+        }
+    for (int w = 0; w < 3; ++w)
+        for (int voices : {1, 4, 8, 12}) {
+            Host h;
+            auditionHost(h, w);
+            h.set(kArpTempoSyncId, 0);
+            h.set(kArpFreeRateId, nFree(1));
+            h.set(kArpGateLengthId, nGate(90));
+            h.set(kArpModeId, 9 / 11.0);
+            h.apply();
+            for (int i = 0; i < voices; ++i) h.noteOn(36 + 5 * i, 127);
+            h.run(static_cast<int64_t>(8 * kFs));
+            double peak = 0;
+            double e = 0;
+            for (float x : h.audio) {
+                peak = std::max(peak, static_cast<double>(std::abs(x)));
+                e += static_cast<double>(x) * x;
+            }
+            rep.line(fmt("%s, %d voices at once, velocity 127, volume 100 %%", kWave[w], voices), fmt("peak = %.2f dBFS, RMS %.2f dBFS", db(peak), db(std::sqrt(e / static_cast<double>(h.audio.size())))),
+                     "bad > 0 dBFS", db(peak) > 0.05 ? "bad" : "ok", "Processor::render (polyRamp_)");
+        }
+}
+
+TEST_CASE("audit_accuracy F2 audition clicks", "[.][audit-probe]") {
+    Report rep("F2-audition-clicks");
+    Csv csv("F2-audition-clicks", "scenario,note,edge,sample,step_dbfs");
+    struct Sc {
+        const char* name;
+        int held;
+        double gate;
+        int mode;
+        double strum;
+    };
+    for (const Sc& s : {Sc{"1 note, gate 50 %", 1, 50, 0, 0}, Sc{"1 note, gate 80 % (default)", 1, 80, 0, 0}, Sc{"1 note, gate 99 %", 1, 99, 0, 0}, Sc{"Up, 3 notes, gate 80 % (default)", 3, 80, 0, 0}, Sc{"1 note, gate 100 % (the same note struck again)", 1, 100, 0, 0},
+                        Sc{"Up, 3 notes, gate 50 %", 3, 50, 0, 0}, Sc{"Up, 3 notes, gate 100 %", 3, 100, 0, 0}, Sc{"Up, 3 notes, gate 150 % (overlap)", 3, 150, 0, 0},
+                        Sc{"Chord mode, 3 notes, gate 50 %", 3, 50, 9, 0}, Sc{"Chord mode, 3 notes, gate 80 %, strum 50 ms", 3, 80, 9, 50},
+                        Sc{"Chord mode, 10 notes, gate 80 %, strum 50 ms (voices stolen)", 10, 80, 9, 50}})
+        for (int base : {24, 60}) {
+            Host h;
+            auditionHost(h, 0);
+            h.set(kArpNoteValueId, nNv(7));
+            h.set(kArpModeId, s.mode / 11.0);
+            h.set(kArpGateLengthId, nGate(s.gate));
+            h.set(kArpStrumTimeId, s.strum / 100);
+            h.apply();
+            h.play(0);
+            for (int i = 0; i < s.held; ++i) h.noteOn(base + i, 127);
+            h.run(4 * 48000);
+            // a jump of the waveform = the second difference; a sine of these notes alone stays below 0.0035
+            double worst[2] = {0, 0};
+            int64_t at[2] = {0, 0};
+            const auto ons = onsets(h.ev);
+            const auto nearOn = [&](int64_t t) { return std::any_of(ons.begin(), ons.end(), [t](int64_t o) { return std::abs(o - t) < 5; }); };
+            for (const Ev& e : h.ev)
+                for (int64_t i = std::max<int64_t>(2, e.t - 1); i <= e.t + 2 && i < static_cast<int64_t>(h.audio.size()); ++i) {
+                    const auto k = static_cast<size_t>(i);
+                    const double d = std::abs(static_cast<double>(h.audio[k]) - 2.0 * h.audio[k - 1] + h.audio[k - 2]);
+                    if (!e.on && nearOn(e.t)) continue;  // that step belongs to the note-on
+                    if (d > worst[e.on ? 1 : 0]) {
+                        worst[e.on ? 1 : 0] = d;
+                        at[e.on ? 1 : 0] = e.t;
+                    }
+                }
+            for (int o = 0; o < 2; ++o) {
+                csv.row(fmt("%s,%d,%s,%lld,%.1f", s.name, base, o != 0 ? "on" : "off", static_cast<long long>(at[o]), db(worst[o])));
+                const double v = db(worst[o]);
+                rep.line(fmt("Sine, %s, from note %d, 1/16 at 120 BPM, velocity 127", s.name, base), fmt("largest step at a note-%s = %.1f dBFS at sample %lld%s", o != 0 ? "on" : "off", v, static_cast<long long>(at[o]), v > -46 && v < -39 ? " (slope of the 2 ms linear attack, no jump)" : ""),
+                         "bad > -40 dBFS", v > -40 ? "bad" : v > -46 ? "suspicious" : "ok", o != 0 ? "AuditionVoice::noteOn (envelope back to 0) / Processor::render (polyRamp_.snapTo)" : "AuditionVoice::noteOff");
+            }
+        }
+    {
+        Host h;
+        auditionHost(h, 0);
+        h.set(kArpNoteValueId, nNv(13));
+        h.apply();
+        h.play(0);
+        h.noteOn(60, 127);
+        h.run(9000);
+        h.set(kAuditionEnabledId, 0);
+        const size_t cut = h.audio.size();
+        h.run(4800);
+        rep.line("audition switched off while a note sounds, Sine 60", fmt("step = %.1f dBFS", db(std::abs(h.audio[cut] - h.audio[cut - 1]))), "bad > -40 dBFS",
+                 db(std::abs(h.audio[cut] - h.audio[cut - 1])) > -40 ? "bad" : "ok", "Processor::render (resetAuditionVoices)");
+    }
+}
+
+}} // namespace KRATE_UNITY_ID

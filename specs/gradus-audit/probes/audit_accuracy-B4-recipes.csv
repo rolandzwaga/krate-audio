@@ -1,0 +1,47 @@
+recipe,key_script,runs,runs_for_ever,runs_unmatched_on,runs_unmatched_off,runs_struck_while_sounding,note_ons
+1/16,one key,100,0,0,0,0,1215
+1/16,random keys,100,0,0,0,0,2804
+1/16+gate 100 %,one key,100,0,0,0,0,1215
+1/16+gate 100 %,random keys,100,0,0,0,0,2804
+1/16+gate 150 %,one key,100,0,0,0,0,1215
+1/16+gate 150 %,random keys,100,0,0,0,0,2804
+1/16+ratchet 2,one key,100,0,0,0,0,2385
+1/16+ratchet 2,random keys,100,0,0,0,0,5585
+1/16+ratchet 2+gate 100 %,one key,100,0,0,0,0,2385
+1/16+ratchet 2+gate 100 %,random keys,100,0,0,0,0,5585
+1/16+ratchet 2+gate 150 %,one key,100,0,46,0,100,2385
+1/16+ratchet 2+gate 150 %,random keys,100,0,58,0,100,5585
+1/16+ratchet 4+gate 150 %,one key,100,0,55,0,100,4724
+1/16+ratchet 4+gate 150 %,random keys,100,0,53,0,100,11139
+1/16+slide on every 2nd step,one key,100,0,100,0,100,1215
+1/16+slide on every 2nd step,random keys,100,98,100,0,100,2804
+1/16+tie on every 2nd step,one key,100,0,0,0,0,636
+1/16+tie on every 2nd step,random keys,100,0,0,0,0,1425
+1/16+tie on every 2nd step+ratchet 2,one key,100,0,0,0,0,1250
+1/16+tie on every 2nd step+ratchet 2,random keys,100,0,0,0,0,2847
+1/16+tie on every 2nd step+gate 150 %,one key,100,0,0,0,0,636
+1/16+tie on every 2nd step+gate 150 %,random keys,100,0,0,0,0,1425
+1/16+chord Triad,one key,100,0,0,0,0,3645
+1/16+chord Triad,random keys,100,0,0,0,0,8412
+1/16+chord Triad+gate 150 %,one key,100,0,0,0,0,3645
+1/16+chord Triad+gate 150 %,random keys,100,0,0,0,0,8412
+1/16+chord Triad+strum 50 ms,one key,100,0,0,34,0,3594
+1/16+chord Triad+strum 50 ms,random keys,100,0,0,45,0,8306
+1/16+chord Triad+strum 50 ms+gate 150 %,one key,100,0,0,34,0,3594
+1/16+chord Triad+strum 50 ms+gate 150 %,random keys,100,0,0,45,0,8306
+1/16+chord Triad+strum 50 ms+ratchet 2,one key,100,0,0,38,0,7040
+1/16+chord Triad+strum 50 ms+ratchet 2,random keys,100,0,0,55,68,16480
+1/16+humanize 100 %,one key,100,0,0,3,0,1212
+1/16+humanize 100 %,random keys,100,0,0,9,0,2795
+1/16+humanize 100 %+ratchet 2,one key,100,0,0,3,100,2382
+1/16+humanize 100 %+ratchet 2,random keys,100,0,1,9,98,5576
+1/16+humanize 100 %+gate 150 %,one key,100,0,0,0,0,1212
+1/16+humanize 100 %+gate 150 %,random keys,100,0,0,0,0,2795
+1/16+Dice, spice 100 %,one key,100,0,0,0,0,2084
+1/16+Dice, spice 100 %,random keys,100,0,0,0,0,4454
+1/16+Dice, spice 100 %+humanize 100 %,one key,100,0,0,2,100,2082
+1/16+Dice, spice 100 %+humanize 100 %,random keys,100,0,0,3,100,4451
+1/16+chord Triad+range 60 to 66 Clamp,one key,100,0,0,0,0,3645
+1/16+chord Triad+range 60 to 66 Clamp,random keys,100,0,0,0,100,8412
+1/16+C Major, Scale Quantize Input,one key,100,0,0,0,0,1215
+1/16+C Major, Scale Quantize Input,random keys,100,94,94,0,0,3889

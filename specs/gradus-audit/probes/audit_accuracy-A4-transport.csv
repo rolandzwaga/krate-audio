@@ -1,0 +1,113 @@
+scenario,source,note_value,swing,expected,got,max_err,lost,extra,extra_at_jump,pattern_restarts,jumps
+tempo step 125 to 90,Live,1/16,0,97,97,0.333,0,0,0,0,0
+tempo step 125 to 90,Live,1/16,50,97,97,0.333,0,0,0,0,0
+tempo step 125 to 90,Live,1/8T,0,73,73,0.667,0,0,0,0,0
+tempo step 125 to 90,Live,1/8T,50,73,73,0.667,0,0,0,0,0
+tempo step 125 to 90,Sequencer,1/16,0,97,97,0.333,0,0,0,0,0
+tempo step 125 to 90,Sequencer,1/16,50,97,97,0.333,0,0,0,0,0
+tempo step 125 to 90,Sequencer,1/8T,0,73,73,0.667,0,0,0,0,0
+tempo step 125 to 90,Sequencer,1/8T,50,73,73,0.667,0,0,0,0,0
+tempo step 90 to 125,Live,1/16,0,118,118,0.240,0,0,0,0,0
+tempo step 90 to 125,Live,1/16,50,117,117,0.240,0,0,0,0,0
+tempo step 90 to 125,Live,1/8T,0,88,88,0.333,0,0,0,0,0
+tempo step 90 to 125,Live,1/8T,50,88,88,0.333,0,0,0,0,0
+tempo step 90 to 125,Sequencer,1/16,0,118,118,0.240,0,0,0,0,0
+tempo step 90 to 125,Sequencer,1/16,50,117,117,0.240,0,0,0,0,0
+tempo step 90 to 125,Sequencer,1/8T,0,88,88,0.333,0,0,0,0,0
+tempo step 90 to 125,Sequencer,1/8T,50,88,88,0.333,0,0,0,0,0
+tempo ramp 125 to 60 in 10 s, tempo constant in a block,Live,1/16,0,91,91,0.868,0,0,0,0,0
+tempo ramp 125 to 60 in 10 s, tempo constant in a block,Live,1/16,50,91,91,2.842,0,0,0,0,0
+tempo ramp 125 to 60 in 10 s, tempo constant in a block,Live,1/8T,0,68,68,0.842,0,0,0,0,0
+tempo ramp 125 to 60 in 10 s, tempo constant in a block,Live,1/8T,50,68,68,2.282,0,0,0,0,0
+tempo ramp 125 to 60 in 10 s, tempo constant in a block,Sequencer,1/16,0,91,91,0.868,0,0,0,0,0
+tempo ramp 125 to 60 in 10 s, tempo constant in a block,Sequencer,1/16,50,91,91,2.842,0,0,0,0,0
+tempo ramp 125 to 60 in 10 s, tempo constant in a block,Sequencer,1/8T,0,68,68,0.842,0,0,0,0,0
+tempo ramp 125 to 60 in 10 s, tempo constant in a block,Sequencer,1/8T,50,68,68,2.282,0,0,0,0,0
+tempo ramp 60 to 180 in 10 s, tempo constant in a block,Live,1/16,0,124,124,0.885,0,0,0,0,0
+tempo ramp 60 to 180 in 10 s, tempo constant in a block,Live,1/16,50,123,123,2.861,0,0,0,0,0
+tempo ramp 60 to 180 in 10 s, tempo constant in a block,Live,1/8T,0,93,93,0.887,0,0,0,0,0
+tempo ramp 60 to 180 in 10 s, tempo constant in a block,Live,1/8T,50,93,93,2.450,0,0,0,0,0
+tempo ramp 60 to 180 in 10 s, tempo constant in a block,Sequencer,1/16,0,124,124,0.885,0,0,0,0,0
+tempo ramp 60 to 180 in 10 s, tempo constant in a block,Sequencer,1/16,50,123,123,2.861,0,0,0,0,0
+tempo ramp 60 to 180 in 10 s, tempo constant in a block,Sequencer,1/8T,0,93,93,0.887,0,0,0,0,0
+tempo ramp 60 to 180 in 10 s, tempo constant in a block,Sequencer,1/8T,50,93,93,2.450,0,0,0,0,0
+tempo ramp 125 to 60 in 10 s, position of a continuous ramp,Live,1/16,0,91,91,1.133,0,0,0,0,0
+tempo ramp 125 to 60 in 10 s, position of a continuous ramp,Live,1/16,50,91,91,2.891,0,0,0,0,0
+tempo ramp 125 to 60 in 10 s, position of a continuous ramp,Live,1/8T,0,68,68,0.950,0,0,0,0,0
+tempo ramp 125 to 60 in 10 s, position of a continuous ramp,Live,1/8T,50,68,68,2.891,0,0,0,0,0
+tempo ramp 125 to 60 in 10 s, position of a continuous ramp,Sequencer,1/16,0,91,91,1.133,0,0,0,0,0
+tempo ramp 125 to 60 in 10 s, position of a continuous ramp,Sequencer,1/16,50,91,91,2.891,0,0,0,0,0
+tempo ramp 125 to 60 in 10 s, position of a continuous ramp,Sequencer,1/8T,0,68,68,0.950,0,0,0,0,0
+tempo ramp 125 to 60 in 10 s, position of a continuous ramp,Sequencer,1/8T,50,68,68,2.891,0,0,0,0,0
+tempo ramp 60 to 180 in 10 s, position of a continuous ramp,Live,1/16,0,124,124,1.011,0,0,0,0,0
+tempo ramp 60 to 180 in 10 s, position of a continuous ramp,Live,1/16,50,123,123,3.011,0,0,0,0,0
+tempo ramp 60 to 180 in 10 s, position of a continuous ramp,Live,1/8T,0,93,93,1.096,0,0,0,0,0
+tempo ramp 60 to 180 in 10 s, position of a continuous ramp,Live,1/8T,50,93,93,2.940,0,0,0,0,0
+tempo ramp 60 to 180 in 10 s, position of a continuous ramp,Sequencer,1/16,0,124,124,1.011,0,0,0,0,0
+tempo ramp 60 to 180 in 10 s, position of a continuous ramp,Sequencer,1/16,50,123,123,3.011,0,0,0,0,0
+tempo ramp 60 to 180 in 10 s, position of a continuous ramp,Sequencer,1/8T,0,93,93,1.096,0,0,0,0,0
+tempo ramp 60 to 180 in 10 s, position of a continuous ramp,Sequencer,1/8T,50,93,93,2.940,0,0,0,0,0
+loop 0 to 4 beats, 125 BPM, wrap at a block start,Live,1/16,0,160,160,0.000,0,0,0,9,9
+loop 0 to 4 beats, 125 BPM, wrap at a block start,Live,1/16,50,160,160,0.000,0,0,0,9,9
+loop 0 to 4 beats, 125 BPM, wrap at a block start,Live,1/8T,0,120,120,0.000,0,0,0,9,9
+loop 0 to 4 beats, 125 BPM, wrap at a block start,Live,1/8T,50,120,120,0.000,0,0,0,9,9
+loop 0 to 4 beats, 125 BPM, wrap at a block start,Sequencer,1/16,0,160,160,0.000,0,0,0,9,9
+loop 0 to 4 beats, 125 BPM, wrap at a block start,Sequencer,1/16,50,160,160,0.000,0,0,0,9,9
+loop 0 to 4 beats, 125 BPM, wrap at a block start,Sequencer,1/8T,0,120,120,0.000,0,0,0,9,9
+loop 0 to 4 beats, 125 BPM, wrap at a block start,Sequencer,1/8T,50,120,120,0.000,0,0,0,9,9
+loop 0 to 3.2 beats, 125 BPM, wrap at a block start,Live,1/16,0,130,130,0.000,0,0,0,9,9
+loop 0 to 3.2 beats, 125 BPM, wrap at a block start,Live,1/16,50,130,130,0.000,0,0,0,9,9
+loop 0 to 3.2 beats, 125 BPM, wrap at a block start,Live,1/8T,0,100,100,0.000,0,0,0,0,9
+loop 0 to 3.2 beats, 125 BPM, wrap at a block start,Live,1/8T,50,100,100,0.000,0,0,0,0,9
+loop 0 to 3.2 beats, 125 BPM, wrap at a block start,Sequencer,1/16,0,130,130,0.000,0,0,0,9,9
+loop 0 to 3.2 beats, 125 BPM, wrap at a block start,Sequencer,1/16,50,130,130,0.000,0,0,0,9,9
+loop 0 to 3.2 beats, 125 BPM, wrap at a block start,Sequencer,1/8T,0,100,100,0.000,0,0,0,0,9
+loop 0 to 3.2 beats, 125 BPM, wrap at a block start,Sequencer,1/8T,50,100,100,0.000,0,0,0,0,9
+loop 0 to 4 beats, 120 BPM, wrap inside a block,Live,1/16,0,163,168,0.000,0,5,5,10,10
+loop 0 to 4 beats, 120 BPM, wrap inside a block,Live,1/16,50,163,168,0.000,0,5,5,10,10
+loop 0 to 4 beats, 120 BPM, wrap inside a block,Live,1/8T,0,122,127,0.000,0,5,5,10,10
+loop 0 to 4 beats, 120 BPM, wrap inside a block,Live,1/8T,50,122,127,0.000,0,5,5,10,10
+loop 0 to 4 beats, 120 BPM, wrap inside a block,Sequencer,1/16,0,163,168,0.000,0,5,5,10,10
+loop 0 to 4 beats, 120 BPM, wrap inside a block,Sequencer,1/16,50,163,168,0.000,0,5,5,10,10
+loop 0 to 4 beats, 120 BPM, wrap inside a block,Sequencer,1/8T,0,122,127,0.000,0,5,5,10,10
+loop 0 to 4 beats, 120 BPM, wrap inside a block,Sequencer,1/8T,50,122,127,0.000,0,5,5,10,10
+locate forward 5.3 to 17.7 beats while playing,Live,1/16,0,58,58,0.000,0,0,0,0,1
+locate forward 5.3 to 17.7 beats while playing,Live,1/16,50,57,57,0.000,0,0,0,0,1
+locate forward 5.3 to 17.7 beats while playing,Live,1/8T,0,42,42,0.000,0,0,0,0,1
+locate forward 5.3 to 17.7 beats while playing,Live,1/8T,50,43,43,0.000,0,0,0,0,1
+locate forward 5.3 to 17.7 beats while playing,Sequencer,1/16,0,58,58,0.000,0,0,0,0,1
+locate forward 5.3 to 17.7 beats while playing,Sequencer,1/16,50,57,57,0.000,0,0,0,0,1
+locate forward 5.3 to 17.7 beats while playing,Sequencer,1/8T,0,42,42,0.000,0,0,0,0,1
+locate forward 5.3 to 17.7 beats while playing,Sequencer,1/8T,50,43,43,0.000,0,0,0,0,1
+locate back 5.3 to 2.3 beats while playing,Live,1/16,0,57,58,0.000,0,1,1,1,1
+locate back 5.3 to 2.3 beats while playing,Live,1/16,50,57,58,0.000,0,1,1,1,1
+locate back 5.3 to 2.3 beats while playing,Live,1/8T,0,43,44,0.000,0,1,1,1,1
+locate back 5.3 to 2.3 beats while playing,Live,1/8T,50,43,44,0.000,0,1,1,1,1
+locate back 5.3 to 2.3 beats while playing,Sequencer,1/16,0,57,58,0.000,0,1,1,1,1
+locate back 5.3 to 2.3 beats while playing,Sequencer,1/16,50,57,58,0.000,0,1,1,1,1
+locate back 5.3 to 2.3 beats while playing,Sequencer,1/8T,0,43,44,0.000,0,1,1,1,1
+locate back 5.3 to 2.3 beats while playing,Sequencer,1/8T,50,43,44,0.000,0,1,1,1,1
+locate back 5.3 to 2.0 beats while playing,Live,1/16,0,58,58,0.000,0,0,0,1,1
+locate back 5.3 to 2.0 beats while playing,Live,1/16,50,57,57,0.000,0,0,0,1,1
+locate back 5.3 to 2.0 beats while playing,Live,1/8T,0,43,43,0.000,0,0,0,1,1
+locate back 5.3 to 2.0 beats while playing,Live,1/8T,50,43,43,0.000,0,0,0,1,1
+locate back 5.3 to 2.0 beats while playing,Sequencer,1/16,0,58,58,0.000,0,0,0,1,1
+locate back 5.3 to 2.0 beats while playing,Sequencer,1/16,50,57,57,0.000,0,0,0,1,1
+locate back 5.3 to 2.0 beats while playing,Sequencer,1/8T,0,43,43,0.000,0,0,0,1,1
+locate back 5.3 to 2.0 beats while playing,Sequencer,1/8T,50,43,43,0.000,0,0,0,1,1
+play from beat 1.37,Live,1/16,0,44,44,0.200,0,0,0,0,0
+play from beat 1.37,Live,1/16,50,45,45,0.200,0,0,0,0,0
+play from beat 1.37,Live,1/8T,0,33,33,0.200,0,0,0,0,0
+play from beat 1.37,Live,1/8T,50,32,32,0.200,0,0,0,0,0
+play from beat 1.37,Sequencer,1/16,0,44,45,0.200,0,1,1,0,0
+play from beat 1.37,Sequencer,1/16,50,45,46,0.200,0,1,1,0,0
+play from beat 1.37,Sequencer,1/8T,0,33,34,0.200,0,1,1,0,0
+play from beat 1.37,Sequencer,1/8T,50,32,33,0.200,0,1,1,0,0
+play from beat 2,Live,1/16,0,45,45,0.000,0,0,0,0,0
+play from beat 2,Live,1/16,50,45,45,0.000,0,0,0,0,0
+play from beat 2,Live,1/8T,0,34,34,0.000,0,0,0,0,0
+play from beat 2,Live,1/8T,50,33,33,0.000,0,0,0,0,0
+play from beat 2,Sequencer,1/16,0,45,45,0.000,0,0,0,0,0
+play from beat 2,Sequencer,1/16,50,45,45,0.000,0,0,0,0,0
+play from beat 2,Sequencer,1/8T,0,34,34,0.000,0,0,0,0,0
+play from beat 2,Sequencer,1/8T,50,33,33,0.000,0,0,0,0,0

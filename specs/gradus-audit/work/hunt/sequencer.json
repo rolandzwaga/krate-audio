@@ -1,0 +1,143 @@
+{
+  "findings": [
+    {
+      "title": "Source Sequencer: re-activating the plugin while the transport runs leaves the sounding note stuck (F4 / GMF-001 incomplete)",
+      "severity": "high",
+      "file": "plugins/gradus/src/processor/processor.cpp",
+      "line": "359-362",
+      "problem": "setActive(false) records a panic note-off for the sounding arp notes and setActive(true) keeps it (resetRetainingPanicNoteOff), but setActive(true) also sets wasTransportPlaying_ = false. The first process() with the transport still playing is therefore a play edge in Sequencer mode, and actOnHostCallFacts() calls arpCore_.reset() before the arp renders. reset() clears panicRequested_ and currentArpNoteCount_, so the owed NoteOff is never sent. Live mode is not affected, and the existing F4 / GMF-001 tests cover Live only.",
+      "consequence": "Any host re-activation during playback (buffer size or sample rate change, plug-in reconfiguration) leaves a note hanging in the instrument behind Gradus, even after the transport stops.",
+      "evidence": "processor.cpp:359-360 `if (isSequencer && isPlaying && !wasTransportPlaying_) { arpCore_.reset();`. Measured with the real Processor (48 kHz, 120 BPM, 1/8, 8-step pattern): play 1.1 beats, setActive(false), setActive(true), one playing block, then stopped for 2 beats: pitch 62 has 1 NoteOn without a NoteOff. Same with setupProcessing in between. The same script in Live mode: 0 outstanding.",
+      "suggested_fix": "plugins/gradus/src/processor/processor.cpp, Processor::actOnHostCallFacts: in the play-edge branch replace `arpCore_.reset();` by `arpCore_.notifyTransportLoop();` and keep midiDelay_.flushWithNoteOffs(). processBlockImpl then discharges the panic first, and its transportLoopPending_ branch sends the remaining NoteOffs and restarts selector, swing, lanes and step clock at step 0, so the pattern still restarts. Correct the comment above it. Tried on a copy of processor.cpp: 0 outstanding, the pattern still restarts at step 0. This one change also fixes the lost transpose key (separate finding).",
+      "failing_test": "TEST_CASE \"Sequencer: re-activation while the transport plays does not strand the sounding note\" in plugins/gradus/tests/unit/processor/set_active_flush_test.cpp. Harness with Source = Sequencer (kArpSourceModeId 1.0), 8 non-rest steps, context with kProjectTimeMusicValid and an advancing ppq. Run until outstanding() == 1, call setActive(false), setActive(true) (second section: reconfigure() in between), run 1 block with kPlaying set, clear kPlaying, run 2 s. Assert outstanding() == 0. Today it is 1.",
+      "sources": []
+    },
+    {
+      "title": "Source Sequencer: a transpose key held before Play is forgotten when the transport starts",
+      "severity": "high",
+      "file": "plugins/gradus/src/processor/processor.cpp",
+      "line": "359-362",
+      "problem": "The play edge calls arpCore_.reset(), and reset() runs heldNotes_.clear() and physicalKeysHeld_ = 0. The keys that are physically down are the transposition root and base velocity in Sequencer mode (spec 142 FR-016, FR-025a), and no new NoteOn arrives for them.",
+      "consequence": "Hold a key, press Play: the pattern plays untransposed and at the default velocity until the key is pressed again.",
+      "evidence": "arpeggiator_core.h reset(): `physicalKeysHeld_ = 0; ... heldNotes_.clear();`. Measured with the real Processor: pattern 60 61 62 63, key 67 pressed while stopped, then Play: output 60 61 62 63 60 61 instead of 67 68 69 70 67 68.",
+      "suggested_fix": "plugins/gradus/src/processor/processor.cpp, Processor::actOnHostCallFacts: replace `arpCore_.reset();` in the play-edge branch by `arpCore_.notifyTransportLoop();` (restarts pattern, lanes and step clock, keeps the held keys and the panic note-off). Tried on a copy of processor.cpp: output 67 68 69 70 67 68. Do it together with the finding that latched Live notes transpose the Sequencer: reset() hides that one today when the source is switched while stopped.",
+      "failing_test": "TEST_CASE \"Sequencer: a key held before Play transposes the pattern from its first step\" in plugins/gradus/tests/unit/processor/source_mode_transpose_test.cpp, driving Gradus::Processor. Source = Sequencer, 4 steps 60..63, no rests, transport stopped; send NoteOn 67; run 10 blocks; set kPlaying with ppq 0; run 2 beats. Assert the emitted NoteOn pitches start 67, 68, 69, 70. Today: 60, 61, 62, 63.",
+      "sources": []
+    },
+    {
+      "title": "Source Sequencer: the step is counted from Play, a loop or a locate, not taken from the song position, so the same bar gives different notes",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/processors/arpeggiator_core.cpp",
+      "line": "92-128",
+      "problem": "The host position only drives the step edges (MusicalStepClock). Which step sounds is a counter: play edge and loop set every lane to step 0 wherever the song stands, and a forward locate while playing leaves every lane where it was. In addition, a start inside a step fires step 0 at once and step 1 at the next grid line. The July comments say that Play restarts the pattern; that is right only when Play starts on a multiple of the pattern length, so this needs a user ruling.",
+      "consequence": "A pattern whose length does not divide the start position (6 steps, or any start inside the bar) plays other notes when the song is started, looped or bounced from another place. A start just before a grid line gives two notes almost together, and the whole pattern is displaced afterwards.",
+      "evidence": "Measured with the real Processor, 1/8, 6 steps 60..65. At ppq 4.0: from 0 = pitch 62, from 2.0 = 64, from 1.49 = 60, from 0.995 = 61. Play from 1.49: 60@1.4900 61@1.5000. Locate from 2 to 9 while playing: 64@9.0 (position says 60). Loop 4 to 1: 60@1.0 (position says 62). Code: `if (transportLoopPending_) { ... resetLanes(); }`, `if (!wasPlaying_) { ... resetLanes(); }`; nothing handles a forward jump.",
+      "suggested_fix": "arpeggiator_core.{h,cpp}, active only when sourceMode_ == Sequencer, the call is host-synced (tempo sync and valid ppq) and retriggerMode_ == Off; Live, Ruinae and free rate stay as they are. (1) Add `void seekLanesToStep(int64_t n)`: for each of the 10 lanes, with s = lane speed and w = lane swing: total = n * s (double), pairs = floor(total / 2), rem = total - 2 * pairs, advances = 2 * pairs + (rem >= 1 + w ? 1 : 0), accumulator = rem - (rem >= 1 + w ? 1 + w : 0), swing counter = advances & 1, position = advances mod length; loopCount_ = condition-lane advances / its length; swingStepCounter_ = n. Length jitter and the speed curve are ignored by the seek (they vary by design). ArpLane needs setPosition(size_t). n < 0 counts as 0. (2) In processBlockImpl on a play edge, on a loop, and when applyHostSync finds the host more than 2 samples from the clock with an unchanged step length (a locate): take n = the index of the first step edge at or after the host position (MusicalStepClock edge index from ppq 0; with swing, pair index * 2 plus the half), seek the lanes to n, and do not fire an off-grid step: let the clock fire step n at its own edge. Send the NoteOffs of sounding notes on a loop and on a locate as the loop branch does. Ruling question: start silent until the next grid line, or keep an immediate first step.",
+      "failing_test": "TEST_CASE \"Sequencer: the note at a song position does not depend on where playback started\" in plugins/gradus/tests/unit/processor/sequencer_transport_gating_test.cpp. Processor, Source = Sequencer, 1/8, 6 steps 60..65, 120 BPM, ppq valid. Render from ppq 0, 1.0, 1.49, 2.0, plus one run that locates 2 to 9 while playing and one that loops from 4 to 1. Assert that every NoteOn on a grid line has pitch 60 + (llround(ppq / 0.5) mod 6), and that two NoteOns are never less than half a step apart. Today a start from 2.0 gives pitch 60 at 2.0 instead of 64.",
+      "sources": []
+    },
+    {
+      "title": "Releasing the keys inside a ratcheted step: the released note's remaining ratchet hits play when the next key is pressed",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/processors/arpeggiator_core.cpp",
+      "line": "144-172",
+      "problem": "When the last key is released, the idle branch runs emitPanicNoteOffs() and returns, but ratchetSubStepsRemaining_, ratchetSubStepCounter_ and the stored ratchetNotes_ stay. While idle the sub-step counter does not move. With a running transport and tempo sync the next key does not restart the clock (`if (!hostSynced) restartStepClock();`) but waits for the grid, and in that wait the main loop fires the old sub-steps.",
+      "consequence": "Wrong notes: with a ratchet lane and the host playing, a new key is preceded by one to three hits of the previous, long released note.",
+      "evidence": "Measured with the real Processor, Live, 1/4, ratchet 4, playing: key 60 released at beat 1.3, key 72 pressed at beat 4.3: NoteOns 60@4.5000 60@4.7500 72@5.0000. The emitPanicNoteOffs() body (arpeggiator_core.h:1709) clears currentArpNoteCount_, pendingNoteOffCount_ and the flags, not the ratchet counters; the transport-stop and loop branches do clear them.",
+      "suggested_fix": "dsp/include/krate/dsp/processors/arpeggiator_core.h, emitPanicNoteOffs(): at the end also set ratchetSubStepsRemaining_ = 0, ratchetSubStepCounter_ = 0 and ratchetSubStepIndex_ = 0. All callers (panic, disabled, empty held buffer) end the running step's notes. On a source switch it also stops the old source's remaining ratchet hits. Shared with Ruinae: run ruinae_tests.",
+      "failing_test": "TEST_CASE \"ArpeggiatorCore: a key pressed after an idle gap does not play the released key's ratchet sub-steps\" in dsp/tests/unit/processors/arpeggiator_core_step_clock_test.cpp. Tempo sync, 1/4 at 120 BPM, 48 kHz, ratchet lane step 0 = 4, syncToMusicalPosition before every block; noteOn 60 at 0, noteOff 60 at beat 1.3, noteOn 72 at beat 4.3, run to beat 6. Assert that no NoteOn with note 60 has a position after beat 1.3 and that the first NoteOn after beat 4.3 is 72 at beat 5. Today 60 sounds at 4.5 and 4.75.",
+      "sources": []
+    },
+    {
+      "title": "Notes latched in Live keep transposing the Sequencer pattern after the switch (spec 142 FR-022)",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/processors/arpeggiator_core.cpp",
+      "line": "530-535",
+      "problem": "The Sequencer root is heldNotes_.byInsertOrder().back(), and heldNotes_ still holds the notes Latch Hold or Add keeps in Live. No key is down, so no NoteOff ever removes them. FR-022 says Latch is ignored in Sequencer mode and the root reverts when the last key is released. The existing latch test presses and releases its key in Sequencer mode only.",
+      "consequence": "Latch a chord in Live, switch Source to Sequencer while playing: the pattern plays transposed by the last latched note and cannot be brought back except by stopping the transport. Pressing a key that is also latched does not change the root either.",
+      "evidence": "Measured with the real Processor: Latch Hold, chord 60 64 67 pressed and released, Source = Sequencer, pattern 60..63: output 67 68 69 70. Then key 60 pressed and released: still 67 68 69 70. Code: `heldRoot = static_cast<int>(held.back().note);`.",
+      "suggested_fix": "arpeggiator_core.h: add a second `HeldNoteBuffer physicalKeys_` that holds the raw keys that are down: noteOn(note, velocity) in noteOn(), noteOff(note) in noteOff(), in both source modes and for every latch mode, clear() in reset(). fireStep's seqMode branch reads root and velocity from physicalKeys_ instead of heldNotes_. Live keeps its latched notes for the way back. Using raw keys also keeps Scale Quantize Input out of the root.",
+      "failing_test": "TEST_CASE \"Seq toggle: notes latched in Live do not transpose the Sequencer pattern\" in plugins/gradus/tests/unit/processor/source_mode_toggle_test.cpp. Core with LatchMode::Hold in Live, noteOn 60, 64, 67, noteOff all, run 1 beat, setSourceMode(Sequencer) with pattern 60..63, run 4 steps: assert pitches 60..63. Then noteOn 64: assert the root is 64; noteOff 64: assert it is back to 60. Today 67..70.",
+      "sources": []
+    },
+    {
+      "title": "Arp Mode = Chord switches the Chord lane off in Source Sequencer (spec 142 FR-022)",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/processors/arpeggiator_core.cpp",
+      "line": "960-962",
+      "problem": "The chord expansion is skipped when arpMode_ == ArpMode::Chord, because in Live that mode already plays all held notes. The test has no seqMode exception, so a Live setting that must be ignored in Sequencer mode turns off the Chord and Inversion lanes.",
+      "consequence": "With Mode left on Chord, the Chord lane does nothing in Sequencer mode, and every step is a single note.",
+      "evidence": "`if (chordType != ChordType::None && arpMode_ != ArpMode::Chord && result.count == 1)`. Measured with the real Processor, Sequencer, chord lane = triad: Mode Up gives 60 64 67 on step 1, Mode Chord gives 60 only.",
+      "suggested_fix": "dsp/include/krate/dsp/processors/arpeggiator_core.cpp, fireStep: change the condition to `(seqMode || arpMode_ != ArpMode::Chord)`.",
+      "failing_test": "TEST_CASE \"Seq toggle: FR-022 ArpMode Chord does not disable the Chord lane in Sequencer mode\" in plugins/gradus/tests/unit/processor/source_mode_toggle_test.cpp: chord lane step 0 = Triad, render once with ArpMode::Up and once with ArpMode::Chord, assert identical event lists with 3 NoteOns per step.",
+      "sources": []
+    },
+    {
+      "title": "Retrigger Beat puts the bar lines in the wrong place after a time signature change",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/processors/arpeggiator_core.h",
+      "line": "1308-1318",
+      "problem": "detectBarBoundary computes bar lines as multiples of the current bar length from ppq 0. That holds only when the whole song has one meter. The host gives the true bar start in ProcessContext::barPositionMusic (kBarPositionValid); nothing in Gradus or the shared HostTransport reads it.",
+      "consequence": "In a song that changes meter, every later Retrigger Beat restart can fall in the middle of a bar, for the rest of that section.",
+      "evidence": "`samplesToNextBoundary(ctx.projectTimeMusic, quartersPerBar, ...)`, whose boundaries are k x quartersPerUnit from ppq 0. Measured with the real Processor: one bar of 4/4, then 3/4 (bars at 4, 7, 10, 13): the pattern restarts at 6, 9, 12, 15. A grep for barPositionMusic in plugins/gradus, plugins/shared/src and dsp/include finds nothing.",
+      "suggested_fix": "Add `double barPositionMusic = 0.0; bool barPositionMusicValid = false;` to BlockContext (dsp/include/krate/dsp/core/block_context.h). HostTransport::begin (plugins/shared/src/processor/host_transport.h) fills them when kBarPositionValid is set, the value is finite and the position is valid. detectBarBoundary, when barPositionMusicValid, takes the edges llround((barPositionMusic + k x quartersPerBar) x 60 / tempo x fs), k = 0, 1, ..., minus ppqToSamples(projectTimeMusic), and returns the first one >= 0. Without the flag it stays as it is. Shared with Ruinae.",
+      "failing_test": "TEST_CASE \"Retrigger Beat follows the host's bar position after a meter change\" in plugins/gradus/tests/unit/processor/retrigger_beat_and_echo_step_test.cpp: Sequencer, 1/8, 16 steps 60..75, one bar of 4/4 then 3/4 with barPositionMusic 4, 7, 10 and kBarPositionValid. Assert pitch 60 at ppq 4, 7, 10 and 13. Today it is at 6, 9 and 12.",
+      "sources": []
+    },
+    {
+      "title": "Retrigger Beat misses the bar line when the step length does not divide the bar",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/processors/arpeggiator_core.cpp",
+      "line": "338-351",
+      "problem": "On a bar line inside a running step the lanes are reset, but the step grid is not: step 0 plays at the next multiple of the step length from ppq 0. This is every second or third bar with dotted values in 4/4, and also 1/4 steps in 7/8 or 1/2 steps in 3/4.",
+      "consequence": "The pattern restarts late, up to one step after the bar line, and by a different amount in each bar; the downbeat is silent. The product's signal-flow page says 'Retrigger Beat: restart on the bar'.",
+      "evidence": "Measured with the real Processor, 1/8 dotted, 4/4, ppq valid: pitch 60 (step 0) at 0, 4.5, 8.25 and 12 instead of 0, 4, 8 and 12. The else branch only calls setStepSamples and sets swingStepCounter_ = 1.",
+      "suggested_fix": "arpeggiator_core.{h,cpp}: in Retrigger Beat with a bar line, make the bar line the origin of the step grid. Keep `barOriginPpq_` (set to the bar line's ppq when the BarBoundary branch runs, 0 on transport start) and pass clockPpq - barOriginPpq_ (scaled as the ppq is) to syncToPpq and syncSwingPair. In the BarBoundary branch always restart the clock (restartStepClock), run beginStepAtEdge and fireStep at the bar line, and release what sounds as a normal step does. With the bar as origin the bar line and its step share one edge, which also removes the cause of Ruinae's RUI-004. Needs a ruling, because it changes Ruinae's output for the same settings.",
+      "failing_test": "TEST_CASE \"Retrigger Beat plays step 0 on every bar line with dotted steps\" in plugins/gradus/tests/unit/processor/retrigger_beat_and_echo_step_test.cpp: Sequencer, 1/8D, 16 steps, 4 bars of 4/4 with valid ppq. Assert a NoteOn of pitch 60 within 1 sample of ppq 0, 4, 8 and 12. Today the bars at 4 and 8 start at 4.5 and 8.25.",
+      "sources": []
+    },
+    {
+      "title": "Moving Swing while playing drops or doubles a step and leaves the pattern displaced",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/processors/arpeggiator_core.h",
+      "line": "1262-1302",
+      "problem": "syncSwingPair rebuilds the swung grid with the current swing at every slice. When Swing falls below the point already reached in the long half, the short step's onset lies in the past and is never fired. When it rises after the short step has fired, the same onset comes again. Only swingStepCounter_ is corrected, not the note selector or the lanes.",
+      "consequence": "Turning or automating Swing during host-synced playback gives a missing or an extra note, and from then on the pattern is one step late or early against the bar until the next restart.",
+      "evidence": "Measured with the real Processor, 1/8, 16 steps, pitch = 60 + step. Swing 75 to 0 % at ppq 4.7: 68@4.0 69@5.0, nothing at 4.5, pitch 72 at 6.5 (should be 73). Swing 0 to 75 % at 4.6: 69@4.5 70@4.875 71@5.0 (should be 70). Code: `stepClock_ = grid; ... ++swingStepCounter_;`.",
+      "suggested_fix": "arpeggiator_core.{h,cpp}: add `float appliedSwing_`, used instead of swing_ in exactStepSamplesFor, applyHostSync and syncSwingPair. Take over swing_ only in beginStepAtEdge when a pair starts (swingStepCounter_ even; when appliedSwing_ is 0 and the call is host-synced, set the parity from stepClock_.stepIndex() first), and in restartStepClock and reset(). Pair starts do not depend on swing, so no onset can be passed or repeated.",
+      "failing_test": "TEST_CASE \"ArpeggiatorCore: a swing change inside a pair neither drops nor repeats a step\" in dsp/tests/unit/processors/arpeggiator_core_step_clock_test.cpp: tempo-synced 1/8 with syncToMusicalPosition, 8 held notes AsPlayed; change swing 75 to 0 at ppq 4.7 and, in a second section, 0 to 75 at 4.6. Assert exactly 2 NoteOns per beat and the note at every whole beat b equal to held note (2b mod 8). Today it is one step off after the change.",
+      "sources": []
+    },
+    {
+      "title": "Live with the transport stopped: a new Note Value, Tempo Sync or Rate waits for the running step, up to 11.5 s of silence",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/processors/arpeggiator_core.h",
+      "line": "456-474",
+      "problem": "setNoteValue, setTempoSync and setFreeRate only store the value. Without a host sync the step clock takes a new length only in beginStepAtEdge, at the end of the step that is running.",
+      "consequence": "While auditioning with the transport stopped, leaving a long note value (4/1 dotted, 2/1, 1/1) for a short one does nothing until the long step ends, and the arp seems dead. With the host playing the change is immediate.",
+      "evidence": "Measured with the real Processor, Live, stopped, 120 BPM, key held: 4/1D changed to 1/16 after 1 beat: the next NoteOn comes 11.49 s later. 4/1D changed to free rate: 11.49 s.",
+      "suggested_fix": "arpeggiator_core.{h,cpp}: setNoteValue, setTempoSync and setFreeRate set `stepLengthDirty_ = true` when the value really changes. In processBlockImpl after the firstStepPending_ block: if stepLengthDirty_, clear it, and when the call is not host-synced call stepClock_.setStepSamples(exactStepSamplesFor(syncTempoBPM_, syncSampleRate_, swingStepCounter_ % 2 != 0)) (the counter already names the next step, so the running one has the other parity). MusicalStepClock::setStepSamples keeps the running step's start and finds the next edge, so the next step comes within one new step length.",
+      "failing_test": "TEST_CASE \"Live, transport stopped: a shorter note value takes effect within one new step\" in plugins/gradus/tests/unit/processor/audition_and_tempo_test.cpp: Live, kPlaying clear, 120 BPM, note value index 29, key 60, run 1 beat, set index 7 (1/16), run 1 s. Assert that the first new NoteOn comes within 0.125 s + 1 block. Today none comes in that second.",
+      "sources": []
+    }
+  ],
+  "covered": [
+    "dsp/include/krate/dsp/core/musical_step_clock.h",
+    "dsp/include/krate/dsp/core/transport_sync.h",
+    "dsp/include/krate/dsp/core/note_value.h",
+    "dsp/include/krate/dsp/processors/arpeggiator_core.cpp (processBlockImpl, fireStep)",
+    "dsp/include/krate/dsp/processors/arpeggiator_core.h (lifecycle, note input, clock, sync, bar, panic, lane reset)",
+    "dsp/include/krate/dsp/primitives/arp_lane.h",
+    "dsp/include/krate/dsp/primitives/held_note_buffer.h (HeldNoteBuffer)",
+    "plugins/shared/src/processor/host_transport.h",
+    "plugins/gradus/src/processor/processor.cpp (setActive, setupProcessing, process, actOnHostCallFacts, render, applyParamsToEngine)",
+    "specs/142-gradus-piano-roll-sequencer/spec.md (scenarios, FR, edge cases)"
+  ],
+  "not_checked": [
+    "Tempo ramps: left to RUI-008 and RUI-027, which cover them in the shared code",
+    "Swing together with Retrigger Beat: left to RUI-004",
+    "Tie and Slide before a retrigger: left to RUI-028",
+    "fireSubStep was only exercised through the probe, not read in full",
+    "Real host behaviour: all measurements drive Gradus::Processor with a synthetic ProcessContext. Checked and clean there: 1 hour of 1/16 at 130.7 BPM (31368 notes, worst error 0 samples), 1/64 triplets at 300 BPM in 8192-sample blocks, tempo sync switched off and on while playing, negative ppq at start, loop wrap inside a block"
+  ]
+}

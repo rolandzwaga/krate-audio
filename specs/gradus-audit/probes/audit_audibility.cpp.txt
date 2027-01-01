@@ -1,0 +1,1178 @@
+// Audibility probe of the Gradus audit: can every factory-preset section and every parameter be heard in the
+// note stream? Definitions: specs/gradus-audit/probes/audit_audibility-results.txt
+
+#include "controller/controller.h"
+#include "parameters/arpeggiator_params.h"
+#include "parameters/component_state.h"
+#include "plugin_ids.h"
+#include "processor/processor.h"
+
+#include "base/source/fstreamer.h"
+#include "pluginterfaces/vst/ivstevents.h"
+#include "pluginterfaces/vst/ivstmessage.h"
+#include "pluginterfaces/vst/ivstprocesscontext.h"
+#include <public.sdk/source/common/memorystream.h>
+#include <public.sdk/source/vst/hosting/hostclasses.h>
+#include <public.sdk/source/vst/vstpresetfile.h>
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <complex>
+#include <cstdarg>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <filesystem>
+#include <functional>
+#include <map>
+#include <memory>
+#include <set>
+#include <string>
+#include <tuple>
+#include <vector>
+
+#include "vst_event_list.h"
+#include "vst_param_changes.h"
+
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
+using namespace Steinberg;
+using namespace Steinberg::Vst;
+using namespace Gradus;
+
+constexpr double kFs = 48000.0;
+constexpr int kBs = 512;
+constexpr int64_t kBar = 96000;  // 120 BPM, 4/4
+constexpr int64_t kStep = 6000;  // 1/16
+
+std::string outDir() {
+    const char* d = std::getenv("KRATE_PROBE_OUT");
+    return d != nullptr ? d : ".";
+}
+std::string fmt(const char* f, ...) {
+    char b[2048];
+    va_list a;
+    va_start(a, f);
+    std::vsnprintf(b, sizeof b, f, a);
+    va_end(a);
+    return b;
+}
+struct Csv {
+    FILE* f;
+    Csv(const std::string& name, const char* header) {
+        f = std::fopen((outDir() + "/audit_audibility-" + name + ".csv").c_str(), "w");
+        if (f == nullptr) std::abort();
+        std::fprintf(f, "%s\n", header);
+    }
+    ~Csv() { std::fclose(f); }
+    Csv(const Csv&) = delete;
+    Csv& operator=(const Csv&) = delete;
+    void row(const std::string& s) {
+        std::fprintf(f, "%s\n", s.c_str());
+        std::fflush(f);
+    }
+};
+
+// ---------------------------------------------------------------- host (from audit_accuracy)
+
+struct Ev {
+    int64_t t;
+    bool on;
+    int pitch;
+    int vel;
+};
+struct Note {
+    int64_t t;
+    int64_t len;  // -1: no note-off
+    int pitch;
+    int vel;
+    bool operator==(const Note&) const = default;
+};
+
+struct Host {
+    std::unique_ptr<Processor> proc = std::make_unique<Processor>();
+    std::vector<float> l = std::vector<float>(kBs, 0.0f);
+    std::vector<float> r = std::vector<float>(kBs, 0.0f);
+    float* ch[2]{};
+    AudioBusBuffers bus{};
+    Krate::Test::EventList in;
+    Krate::Test::EventList out;
+    Krate::Test::ParameterChanges pc;
+    ProcessContext ctx{};
+    ProcessData data{};
+    int64_t pos = 0;
+    bool playing = false;
+    std::vector<Ev> ev;
+    bool keepAudio = false;
+    std::vector<float> audio;
+
+    Host() {
+        proc->initialize(nullptr);
+        ProcessSetup s{};
+        s.processMode = kRealtime;
+        s.symbolicSampleSize = kSample32;
+        s.sampleRate = kFs;
+        s.maxSamplesPerBlock = kBs;
+        proc->setupProcessing(s);
+        proc->setActive(true);
+        ch[0] = l.data();
+        ch[1] = r.data();
+        bus.numChannels = 2;
+        bus.channelBuffers32 = ch;
+        ctx.timeSigNumerator = 4;
+        ctx.timeSigDenominator = 4;
+        ctx.sampleRate = kFs;
+        data.processMode = kRealtime;
+        data.symbolicSampleSize = kSample32;
+        data.numOutputs = 1;
+        data.outputs = &bus;
+        data.inputEvents = &in;
+        data.outputEvents = &out;
+        data.inputParameterChanges = &pc;
+        data.processContext = &ctx;
+    }
+    ~Host() {
+        proc->setActive(false);
+        proc->terminate();
+    }
+    Host(const Host&) = delete;
+    Host& operator=(const Host&) = delete;
+
+    void set(ParamID id, double v) { pc.addChange(id, v); }
+    void noteOn(int p, int vel = 100) { in.addNoteOn(static_cast<int16>(p), static_cast<float>(vel) / 127.0f, 0); }
+    void noteOff(int p) { in.addNoteOff(static_cast<int16>(p), 0); }
+    void block(int n = kBs) {
+        ctx.state = ProcessContext::kTempoValid | ProcessContext::kTimeSigValid | ProcessContext::kProjectTimeMusicValid |
+                    static_cast<uint32>(playing ? ProcessContext::kPlaying : 0);
+        ctx.tempo = 120.0;
+        ctx.projectTimeMusic = static_cast<double>(pos) * 120.0 / (60.0 * kFs);
+        ctx.projectTimeSamples = pos;
+        data.numSamples = n;
+        out.clear();
+        proc->process(data);
+        in.clear();
+        pc.clear();
+        const int cnt = out.getEventCount();
+        for (int i = 0; i < cnt; ++i) {
+            Event e{};
+            out.getEvent(i, e);
+            if (e.type == Event::kNoteOnEvent)
+                ev.push_back({pos + e.sampleOffset, true, e.noteOn.pitch,
+                              static_cast<int>(std::lround(e.noteOn.velocity * 127.0f))});
+            else if (e.type == Event::kNoteOffEvent)
+                ev.push_back({pos + e.sampleOffset, false, e.noteOff.pitch, 0});
+        }
+        if (keepAudio) audio.insert(audio.end(), l.begin(), l.begin() + n);
+        pos += n;
+    }
+    /// The queued parameters reach the engine while nothing plays; then the clock restarts at 0.
+    void apply() {
+        for (int i = 0; i < 4; ++i) block();
+        pos = 0;
+        ev.clear();
+        audio.clear();
+    }
+};
+
+std::vector<Note> notesOf(const std::vector<Ev>& ev) {
+    std::vector<Note> out;
+    std::map<int, std::vector<size_t>> open;
+    for (const Ev& e : ev) {
+        if (e.on) {
+            open[e.pitch].push_back(out.size());
+            out.push_back({e.t, -1, e.pitch, e.vel});
+        } else if (auto& q = open[e.pitch]; !q.empty()) {
+            out[q.front()].len = e.t - out[q.front()].t;
+            q.erase(q.begin());
+        }
+    }
+    return out;
+}
+
+/// Pitches whose last event is a note-on.
+int hanging(const std::vector<Ev>& ev) {
+    std::array<bool, 128> last{};
+    for (const Ev& e : ev) last[static_cast<size_t>(e.pitch & 127)] = e.on;
+    int n = 0;
+    for (bool b : last) n += b;
+    return n;
+}
+
+struct Key {
+    int64_t t;
+    bool on;
+    int pitch;
+};
+std::vector<Key> heldFor(int bars, const std::vector<int>& chord = {48, 52, 55, 59}) {
+    std::vector<Key> k;
+    for (int p : chord) k.push_back({0, true, p});
+    for (int p : chord) k.push_back({bars * kBar, false, p});
+    return k;
+}
+
+struct Result {
+    std::vector<Note> notes;  // of the events before `end`
+    int hang = 0;
+    uint64_t audioHash = 0;
+};
+
+using Sets = std::vector<std::pair<ParamID, double>>;
+
+struct Mid {  // a parameter change in the middle of the run
+    int64_t t = -1;
+    ParamID id = 0;
+    double v = 0;
+};
+
+/// Plays the keys (sample times, block aligned down by splitting the block) for `bars` bars plus one bar of tail,
+/// then switches latch off, stops, and runs two more bars to find hanging notes.
+Result play(Host& h, const std::vector<Key>& keys, int bars, const Mid& mid = {}) {
+    h.playing = true;
+    const int64_t end = (bars + 1) * kBar;
+    size_t k = 0;
+    std::vector<Key> ks = keys;
+    std::stable_sort(ks.begin(), ks.end(), [](const Key& a, const Key& b) { return a.t < b.t; });
+    bool midDone = false;
+    while (h.pos < end) {
+        while (k < ks.size() && ks[k].t <= h.pos) {
+            ks[k].on ? h.noteOn(ks[k].pitch) : h.noteOff(ks[k].pitch);
+            ++k;
+        }
+        if (mid.t >= 0 && !midDone && h.pos >= mid.t) {
+            h.set(mid.id, mid.v);
+            midDone = true;
+        }
+        int64_t n = std::min<int64_t>(kBs, end - h.pos);
+        if (k < ks.size()) n = std::min<int64_t>(n, ks[k].t - h.pos);
+        h.block(static_cast<int>(n));
+    }
+    Result r;
+    r.notes = notesOf(h.ev);
+    uint64_t hs = 1469598103934665603ULL;
+    for (float s : h.audio) hs = (hs ^ static_cast<uint64_t>(std::lround(s * 1.0e6f) + 10000000)) * 1099511628211ULL;
+    r.audioHash = hs;
+    h.set(kArpLatchModeId, 0.0);
+    h.playing = false;
+    for (int i = 0; i < 2 * kBar / kBs; ++i) h.block();
+    r.hang = hanging(h.ev);
+    return r;
+}
+
+uint64_t hashNotes(const std::vector<Note>& n, bool pitchOnsetOnly = false) {
+    uint64_t h = 1469598103934665603ULL;
+    auto mix = [&](int64_t v) { h = (h ^ static_cast<uint64_t>(v + 7)) * 1099511628211ULL; };
+    for (const Note& x : n) {
+        mix(x.t);
+        mix(x.pitch);
+        if (!pitchOnsetOnly) {
+            mix(x.vel);
+            mix(x.len);
+        }
+    }
+    return h;
+}
+
+/// "same", "small" (same notes, every difference below 1 % of a step / 2 velocity units) or "differs".
+int diffClass(const std::vector<Note>& a, const std::vector<Note>& b) {
+    if (a == b) return 0;
+    if (a.size() != b.size()) return 2;
+    for (size_t i = 0; i < a.size(); ++i)
+        if (a[i].pitch != b[i].pitch || std::llabs(a[i].t - b[i].t) > kStep / 100 ||
+            std::llabs(a[i].len - b[i].len) > kStep / 100 || std::abs(a[i].vel - b[i].vel) > 2)
+            return 2;
+    return 1;
+}
+
+struct Features {
+    int notes = 0, pitches = 0, minPitch = 128, maxPitch = -1, maxPoly = 0, doubled = 0;
+    std::string pcs, hist;
+    double velMean = 0, velSd = 0, lenMean = 0, lenSd = 0, periodBars = -1;
+};
+
+double periodOf(const std::vector<Note>& n, int64_t span) {
+    if (n.size() < 2) return -1;
+    std::vector<int64_t> cand;
+    for (size_t i = 1; i < n.size() && n[i].t - n[0].t <= span / 2 + 10; ++i)
+        if (n[i].pitch == n[0].pitch && std::abs(n[i].vel - n[0].vel) <= 1 && n[i].t > n[0].t)
+            cand.push_back(n[i].t - n[0].t);
+    for (int64_t p : cand) {
+        bool ok = true;
+        size_t j = 0;
+        for (size_t i = 0; i < n.size() && ok; ++i) {
+            const int64_t t = n[i].t + p;
+            if (t >= span - 100) break;
+            while (j < n.size() && n[j].t < t - 3) ++j;
+            ok = false;
+            for (size_t m = j; m < n.size() && n[m].t <= t + 3; ++m)
+                if (n[m].pitch == n[i].pitch && std::abs(n[m].vel - n[i].vel) <= 1 &&
+                    (n[i].t + n[i].len >= span - p - 100 || std::llabs(n[m].len - n[i].len) <= 3))
+                    ok = true;
+        }
+        // and backwards: no note after p without a partner p earlier
+        size_t cnt1 = 0, cnt2 = 0;
+        for (const Note& x : n) {
+            if (x.t < span - p - 100) ++cnt1;
+            if (x.t >= p - 3 && x.t < span - 103) ++cnt2;
+        }
+        if (ok && cnt1 == cnt2) return static_cast<double>(p) / kBar;
+    }
+    return -1;
+}
+
+Features featuresOf(const std::vector<Note>& all, int bars) {
+    Features f;
+    std::vector<Note> n;
+    for (const Note& x : all)
+        if (x.t < bars * kBar) n.push_back(x);
+    f.notes = static_cast<int>(n.size());
+    std::set<int> p, pc;
+    std::array<int, 16> hist{};
+    std::map<std::pair<int64_t, int>, int> at;
+    std::vector<std::pair<int64_t, int>> edges;
+    double v = 0, v2 = 0, ln = 0, ln2 = 0;
+    for (const Note& x : n) {
+        p.insert(x.pitch);
+        pc.insert(x.pitch % 12);
+        f.minPitch = std::min(f.minPitch, x.pitch);
+        f.maxPitch = std::max(f.maxPitch, x.pitch);
+        ++hist[static_cast<size_t>((x.t % kBar) / kStep)];
+        if (++at[{x.t, x.pitch}] == 2) ++f.doubled;
+        const int64_t len = x.len < 0 ? bars * kBar - x.t : x.len;
+        edges.emplace_back(x.t, 1);
+        edges.emplace_back(x.t + len, -1);
+        v += x.vel;
+        v2 += 1.0 * x.vel * x.vel;
+        ln += static_cast<double>(len);
+        ln2 += static_cast<double>(len) * static_cast<double>(len);
+    }
+    std::sort(edges.begin(), edges.end());
+    int cur = 0;
+    for (auto& e : edges) {
+        cur += e.second;
+        f.maxPoly = std::max(f.maxPoly, cur);
+    }
+    f.pitches = static_cast<int>(p.size());
+    for (int c : pc) f.pcs += (f.pcs.empty() ? "" : " ") + std::to_string(c);
+    for (int c : hist) f.hist += (f.hist.empty() ? "" : " ") + std::to_string(c);
+    if (f.notes > 0) {
+        f.velMean = v / f.notes;
+        f.velSd = std::sqrt(std::max(0.0, v2 / f.notes - f.velMean * f.velMean));
+        f.lenMean = ln / f.notes;
+        f.lenSd = std::sqrt(std::max(0.0, ln2 / f.notes - f.lenMean * f.lenMean));
+    }
+    f.periodBars = periodOf(n, bars * kBar);
+    return f;
+}
+
+// ---------------------------------------------------------------- parameters
+
+struct Par {
+    ParamID id;
+    int steps;
+    double def;
+    std::string name;
+};
+
+struct Ctl {
+    HostApplication host;
+    Controller c;
+    std::vector<Par> pars;
+    std::map<ParamID, Par> byId;
+    Ctl() {
+        REQUIRE(c.initialize(&host) == kResultOk);
+        for (int i = 0; i < c.getParameterCount(); ++i) {
+            ParameterInfo info{};
+            c.getParameterInfo(i, info);
+            std::string name;
+            for (int k = 0; info.title[k] != 0; ++k) name += static_cast<char>(info.title[k]);
+            Par p{info.id, info.stepCount, info.defaultNormalizedValue, name};
+            pars.push_back(p);
+            byId[p.id] = p;
+        }
+    }
+    ~Ctl() { c.terminate(); }
+};
+
+// ---------------------------------------------------------------- speed curve message
+
+void sendCurve(Host& h, int lane, bool enabled, float depth) {
+    auto msg = owned(new HostMessage());
+    msg->setMessageID("SpeedCurveTable");
+    auto* a = msg->getAttributes();
+    a->setInt("lane", lane);
+    a->setInt("enabled", enabled ? 1 : 0);
+    int32 bits = 0;
+    std::memcpy(&bits, &depth, sizeof(float));
+    a->setInt("depth", static_cast<int64>(bits));
+    std::array<float, 256> table{};
+    for (size_t i = 0; i < table.size(); ++i) table[i] = i < 128 ? 0.95f : 0.2f;
+    a->setBinary("table", table.data(), static_cast<uint32>(table.size() * sizeof(float)));
+    h.proc->notify(msg);
+}
+
+// ================================================================ presets
+
+std::vector<std::filesystem::path> factory() {
+    std::vector<std::filesystem::path> v;
+    for (const auto& e : std::filesystem::recursive_directory_iterator(std::string(GRADUS_RESOURCES_DIR) + "/presets"))
+        if (e.path().extension() == ".vstpreset") v.push_back(e.path());
+    std::sort(v.begin(), v.end());
+    return v;
+}
+
+bool loadPreset(Host& h, const std::filesystem::path& file) {
+    IPtr<IBStream> s = owned(FileStream::open(file.string().c_str(), "rb"));
+    if (s == nullptr) return false;
+    PresetFile preset(s);
+    return preset.readChunkList() && preset.restoreComponentState(h.proc.get());
+}
+
+struct Section {
+    std::string name;
+    std::vector<ParamID> ids;
+    int curveLane = -1;
+};
+
+std::vector<ParamID> range(ParamID lo, ParamID hi) {
+    std::vector<ParamID> v;
+    for (ParamID i = lo; i <= hi; ++i) v.push_back(i);
+    return v;
+}
+std::vector<ParamID> join(std::vector<ParamID> a, const std::vector<ParamID>& b) {
+    a.insert(a.end(), b.begin(), b.end());
+    return a;
+}
+
+std::vector<Section> sections() {
+    std::vector<Section> s = {
+        {"velocity lane", range(3020, 3052)},
+        {"gate lane", range(3060, 3092)},
+        {"pitch lane", range(3100, 3132)},
+        {"modifier lane", join(range(3140, 3172), {3180, 3181})},
+        {"ratchet lane", range(3190, 3222)},
+        {"ratchet swing", {3293}},
+        {"ratchet decay", {kArpRatchetDecayId}},
+        {"euclid", range(3230, 3233)},
+        {"condition lane", join(range(3240, 3272), {3280})},
+        {"spice", {3290}},
+        {"humanize", {3292}},
+        {"scale", range(3300, 3302)},
+        {"chord lane", join(range(3304, 3336), {3370})},
+        {"inversion lane", range(3337, 3369)},
+        {"strum", {kArpStrumTimeId, kArpStrumDirectionId}},
+        {"velocity curve", {kArpVelocityCurveTypeId, kArpVelocityCurveAmountId}},
+        {"transpose", {kArpTransposeId}},
+        {"range", {kArpRangeLowId, kArpRangeHighId, kArpRangeModeId}},
+        {"pins", range(3413, 3445)},
+        {"markov cells", range(3447, 3495)},
+        {"midi delay", range(3510, 3739)},
+        {"delay lane speed", {3703}},
+        {"delay lane swing", {3704}},
+        {"delay lane jitter", {3705}},
+        {"delay lane curve depth", {3706}},
+        {"seq lane speed", {3807}},
+        {"seq lane swing", {3808}},
+        {"seq lane jitter", {3809}},
+        {"seq lane curve depth", {3810}},
+        {"swing", {kArpSwingId}},
+        {"gate length", {kArpGateLengthId}},
+        {"latch", {kArpLatchModeId}},
+        {"retrigger", {kArpRetriggerId}},
+        {"octaves", {kArpOctaveRangeId, kArpOctaveModeId}},
+        {"mode", {kArpModeId}},
+    };
+    const char* lane[8] = {"velocity", "gate", "pitch", "modifier", "ratchet", "condition", "chord", "inversion"};
+    for (int i = 0; i < 8; ++i) {
+        s.push_back({std::string(lane[i]) + " speed", {static_cast<ParamID>(3380 + i)}});
+        s.push_back({std::string(lane[i]) + " swing", {static_cast<ParamID>(3391 + i)}});
+        s.push_back({std::string(lane[i]) + " jitter", {static_cast<ParamID>(3402 + i)}});
+        s.push_back({std::string(lane[i]) + " speed curve", {}, i});
+    }
+    return s;
+}
+
+void presetShard(int shard, int nShards) {
+    const auto files = factory();
+    REQUIRE(files.size() == 60u);
+    Ctl ctl;
+    Csv feat("presets-" + std::to_string(shard),
+             "preset,source,notes,pitches,pcs,minPitch,maxPitch,velMean,velSd,lenMeanMs,lenSdMs,maxPoly,doubled,hang,"
+             "periodBars,onsetHist,fullHash,onsetPitchHash,fillNotes,fillOnNotes,lengths,movedSections,moved");
+    Csv sec("sections-" + std::to_string(shard), "preset,section,class,notesWith,notesWithout,params");
+    const auto secs = sections();
+    for (size_t pi = static_cast<size_t>(shard); pi < files.size(); pi += static_cast<size_t>(nShards)) {
+        const auto& file = files[pi];
+        const std::string name = file.parent_path().filename().string() + "/" + file.stem().string();
+        // Preset values as the controller reads the processor's state, and curve flags / lengths.
+        std::map<ParamID, double> val;
+        ArpeggiatorParams ap;
+        {
+            Host h;
+            REQUIRE(loadPreset(h, file));
+            auto st = owned(new MemoryStream());
+            REQUIRE(h.proc->getState(st) == kResultOk);
+            st->seek(0, IBStream::kIBSeekSet, nullptr);
+            REQUIRE(ctl.c.setComponentState(st) == kResultOk);
+            for (const Par& p : ctl.pars) val[p.id] = ctl.c.getParamNormalized(p.id);
+            st->seek(0, IBStream::kIBSeekSet, nullptr);
+            IBStreamer reader(st, kLittleEndian);
+            int32 version = 0;
+            REQUIRE(reader.readInt32(version));
+            REQUIRE(loadArpParams(ap, reader));
+        }
+        auto render = [&](const std::function<void(Host&)>& after) {
+            Host h;
+            REQUIRE(loadPreset(h, file));
+            if (after) after(h);
+            h.apply();
+            return play(h, heldFor(16), 16);
+        };
+        const Result base = render({});
+        const Features f = featuresOf(base.notes, 16);
+        int fillOff = f.notes, fillOn = -1;
+        {
+            const bool wasOn = ap.fillToggle.load();
+            const Result other = render([&](Host& h) { h.set(kArpFillToggleId, wasOn ? 0.0 : 1.0); });
+            const int n = featuresOf(other.notes, 16).notes;
+            fillOn = wasOn ? f.notes : n;
+            fillOff = wasOn ? n : f.notes;
+        }
+        std::string moved;
+        int nMoved = 0;
+        for (const Section& s : secs) {
+            Sets reset;
+            for (ParamID id : s.ids) {
+                const auto it = ctl.byId.find(id);
+                if (it == ctl.byId.end() || it->second.name.find("Playhead") != std::string::npos) continue;
+                if (std::abs(val[id] - it->second.def) > 1e-6) reset.emplace_back(id, it->second.def);
+            }
+            const bool curve = s.curveLane >= 0 && ap.speedCurves[static_cast<size_t>(s.curveLane)].enabled;
+            if (reset.empty() && !curve) continue;
+            const Result r = render([&](Host& h) {
+                if (curve) sendCurve(h, s.curveLane, false, 0.0f);
+                for (auto& [id, v] : reset) h.set(id, v);
+            });
+            ++nMoved;
+            moved += s.name + ";";
+            std::string ids;
+            for (auto& x : reset) ids += std::to_string(x.first) + " ";
+            sec.row(fmt("%s,%s,%d,%zu,%zu,%s", name.c_str(), s.name.c_str(), diffClass(base.notes, r.notes),
+                        base.notes.size(), r.notes.size(), ids.c_str()));
+        }
+        const std::string lens = fmt(
+            "vel %d gate %d pitch %d mod %d ratchet %d cond %d chord %d inv %d delay %d seq %d mode %d oct %d nv %d",
+            ap.velocityLaneLength.load(), ap.gateLaneLength.load(), ap.pitchLaneLength.load(),
+            ap.modifierLaneLength.load(), ap.ratchetLaneLength.load(), ap.conditionLaneLength.load(),
+            ap.chordLaneLength.load(), ap.inversionLaneLength.load(), ap.midiDelayLaneLength.load(),
+            ap.seqNoteLaneLength.load(), ap.mode.load(), ap.octaveRange.load(), ap.noteValue.load());
+        feat.row(fmt("%s,%d,%d,%d,%s,%d,%d,%.2f,%.2f,%.2f,%.2f,%d,%d,%d,%.4f,%s,%llx,%llx,%d,%d,%s,%d,%s",
+                     name.c_str(), ap.sourceMode.load(), f.notes, f.pitches, f.pcs.c_str(), f.minPitch, f.maxPitch,
+                     f.velMean, f.velSd, f.lenMean / 48.0, f.lenSd / 48.0, f.maxPoly, f.doubled, base.hang,
+                     f.periodBars, f.hist.c_str(), static_cast<unsigned long long>(hashNotes(base.notes)),
+                     static_cast<unsigned long long>(hashNotes(base.notes, true)), fillOff, fillOn, lens.c_str(), nMoved,
+                     moved.c_str()));
+    }
+}
+
+TEST_CASE("audit_audibility presets 0", "[.][audit-probe]") { presetShard(0, 5); }
+TEST_CASE("audit_audibility presets 1", "[.][audit-probe]") { presetShard(1, 5); }
+TEST_CASE("audit_audibility presets 2", "[.][audit-probe]") { presetShard(2, 5); }
+TEST_CASE("audit_audibility presets 3", "[.][audit-probe]") { presetShard(3, 5); }
+TEST_CASE("audit_audibility presets 4", "[.][audit-probe]") { presetShard(4, 5); }
+
+TEST_CASE("audit_audibility harness", "[.][audit-probe]") {
+    Csv c("harness", "check,value,expected");
+    Ctl ctl;
+    {
+        Host h;
+        h.set(kArpGateLengthId, (50.0 - 1.0) / 199.0);
+        h.set(kArpNoteValueId, 7.0 / 29.0);
+        h.apply();
+        const Result r = play(h, heldFor(1, {60, 64, 67}), 1);
+        int wrong = 0;
+        const int want[3] = {60, 64, 67};
+        for (size_t i = 0; i < r.notes.size(); ++i)
+            if (r.notes[i].t != static_cast<int64_t>(i) * 6000 || r.notes[i].pitch != want[i % 3] ||
+                r.notes[i].len != 3000 || r.notes[i].vel != 100)
+                ++wrong;
+        c.row(fmt("Up 1/16 three notes: notes,%zu,16", r.notes.size()));
+        c.row(fmt("Up 1/16 three notes: wrong,%d,0", wrong));
+        CHECK(wrong == 0);
+    }
+    // Determinism, and a default processor against the controller's registered defaults.
+    auto run = [&](bool allDefaults, const std::filesystem::path* preset) {
+        Host h;
+        if (preset != nullptr) REQUIRE(loadPreset(h, *preset));
+        if (allDefaults)
+            for (const Par& p : ctl.pars)
+                if (p.id != kArpDiceTriggerId && p.name.find("Playhead") == std::string::npos) h.set(p.id, p.def);
+        h.apply();
+        return play(h, heldFor(8), 8);
+    };
+    const auto a = run(false, nullptr);
+    c.row(fmt("default rendered twice: class,%d,0", diffClass(a.notes, run(false, nullptr).notes)));
+    c.row(fmt("default vs every parameter at its registered default: class,%d,0", diffClass(a.notes, run(true, nullptr).notes)));
+    int nondet = 0;
+    for (const auto& f : factory())
+        if (f.string().find("Generative") != std::string::npos || f.string().find("Chaos") != std::string::npos)
+            if (run(false, &f).notes != run(false, &f).notes) ++nondet;
+    c.row(fmt("random presets rendered twice: unequal,%d,0", nondet));
+    const Features d = featuresOf(a.notes, 8);
+    c.row(fmt("default state hash8 full/onsetpitch,%llx/%llx notes %d,-", static_cast<unsigned long long>(hashNotes(a.notes)),
+              static_cast<unsigned long long>(hashNotes(a.notes, true)), d.notes));
+    // default state over 16 bars, for sameness
+    Host h;
+    h.apply();
+    const auto r16 = play(h, heldFor(16), 16);
+    c.row(fmt("default state 16 bars full/onsetpitch,%llx/%llx,-", static_cast<unsigned long long>(hashNotes(r16.notes)),
+              static_cast<unsigned long long>(hashNotes(r16.notes, true))));
+}
+
+// ================================================================ parameters
+
+struct Context {
+    std::string name;
+    Sets sets;
+    std::vector<Key> keys = heldFor(8);
+    int curveLane = -1;
+    bool dice = false;
+    bool audio = false;
+};
+
+double nLen(int n) { return (n - 1) / 31.0; }
+
+/// Lane content: len steps, not all equal.
+void lane(Sets& s, ParamID lenId, int len, const std::function<double(int)>& f) {
+    s.emplace_back(lenId, nLen(len));
+    for (int i = 0; i < 32; ++i) s.emplace_back(lenId + 1 + static_cast<ParamID>(i), f(i));
+}
+void velLane(Sets& s, int len = 32) {
+    lane(s, 3020, len, [](int i) { return 0.3 + 0.08 * ((i * 5) % 7); });
+}
+void gateLane(Sets& s, int len = 32) {
+    lane(s, 3060, len, [](int i) { return (0.2 + 0.15 * ((i * 3) % 5) - 0.01) / 1.99; });
+}
+void pitchLane(Sets& s, int len = 32) {
+    static const int st[8] = {0, 3, -2, 7, 1, 12, -5, 6};
+    lane(s, 3100, len, [](int i) { return (st[(i + i / 8) % 8] + 24) / 48.0; });
+}
+void modLane(Sets& s, int len = 32) {
+    static const int m[8] = {9, 1, 3, 1, 5, 0, 9, 1};
+    lane(s, 3140, len, [](int i) { return m[(i + i / 8) % 8] / 255.0; });
+    s.emplace_back(3180, 40.0 / 127.0);
+}
+void ratchetLane(Sets& s, int len = 32) {
+    lane(s, 3190, len, [](int i) { return ((i * 3) % 7 % 4) / 3.0; });
+}
+void condLane(Sets& s, int len = 32) {
+    // Always, 50 %, 1:2, Fill, !Fill, 25 % ... : all indices from the list
+    static const int c[8] = {0, 3, 6, 16, 17, 1, 0, 7};
+    lane(s, 3240, len, [](int i) { return c[(i + i / 8) % 8] / 17.0; });
+}
+void chordLane(Sets& s, int len = 32) {
+    lane(s, 3304, len, [](int i) { return ((i * 2 + i / 5) % 5) / 4.0; });
+}
+void invLane(Sets& s, int len = 32) {
+    lane(s, 3337, len, [](int i) { return ((i + i / 6) % 4) / 3.0; });
+}
+void delayOn(Sets& s, int len = 32) {
+    s.emplace_back(3510, nLen(len));
+    for (int i = 0; i < 32; ++i) {
+        s.emplace_back(3708 + static_cast<ParamID>(i), 1.0);
+        s.emplace_back(3575 + static_cast<ParamID>(i), 3.0 / 16.0);
+    }
+}
+void seqLane(Sets& s, int len = 32) {
+    s.emplace_back(3741, 1.0);
+    for (int i = 0; i < 32; ++i) s.emplace_back(3775 + static_cast<ParamID>(i), 0.0);
+    lane(s, 3742, len, [](int i) { return (48 + (i * 5) % 13) / 127.0; });
+}
+void richBase(Sets& s, int len) {
+    velLane(s, len);
+    gateLane(s, len);
+    pitchLane(s, len);
+}
+
+int modeNorm = 0;
+double nMode(int m) { return m / static_cast<double>(modeNorm); }
+
+/// The context in which the parameter should matter.
+bool contextFor(ParamID id, Context& c) {
+    Sets& s = c.sets;
+    const auto latchKeys = [] {
+        std::vector<Key> k = heldFor(2);
+        for (int p : {50, 53}) {
+            k.push_back({3 * kBar + 100, true, p});
+            k.push_back({5 * kBar + 100, false, p});
+        }
+        return k;
+    };
+    const auto retrigKeys = [] {
+        std::vector<Key> k = heldFor(8);
+        k.push_back({2 * kBar + 13000, true, 62});
+        k.push_back({5 * kBar + 25000, true, 64});
+        return k;
+    };
+    if (id == 3001) { c.name = "octaves 2"; s.emplace_back(3002, 1.0 / 3); c.keys = heldFor(8, {55, 48, 59, 52}); }
+    else if (id == 3002) { c.name = "Up"; }
+    else if (id == 3003) { c.name = "octaves 3"; s.emplace_back(3002, 2.0 / 3); }
+    else if (id == 3004) { c.name = "default note value, free rate 6 Hz"; s.emplace_back(3006, (6.0 - 0.5) / 49.5); }
+    else if (id == 3005) { c.name = "sync on"; }
+    else if (id == 3006) { c.name = "sync off"; s.emplace_back(3004, 0.0); }
+    else if (id == 3007 || id == 3008) { c.name = "plain"; }
+    else if (id == 3009) { c.name = "release, then new keys"; c.keys = latchKeys(); }
+    else if (id == 3010) { c.name = "new keys mid pattern, pitch lane len 5"; pitchLane(s, 5); c.keys = retrigKeys(); }
+    else if (id >= 3020 && id <= 3052) { c.name = "velocity lane varied, len 32"; velLane(s); }
+    else if (id >= 3060 && id <= 3092) { c.name = "gate lane varied, len 32"; gateLane(s); }
+    else if (id >= 3100 && id <= 3132) { c.name = "pitch lane varied, len 32"; pitchLane(s); }
+    else if (id >= 3140 && id <= 3172) { c.name = "modifier lane varied, len 32"; modLane(s); }
+    else if (id == 3180 || id == 3181) { c.name = "modifier lane with accents and slides, audition on"; modLane(s); c.audio = true; s.emplace_back(4000, 1.0); }
+    else if (id >= 3190 && id <= 3222) { c.name = "ratchet lane varied, len 32"; ratchetLane(s); }
+    else if (id == 3293 || id == kArpRatchetDecayId) { c.name = "ratchet lane varied"; ratchetLane(s); }
+    else if (id >= 3230 && id <= 3233) {
+        c.name = "euclid on, 5 of 8";
+        s.emplace_back(3232, (8 - 2) / 30.0);
+        s.emplace_back(3231, 5.0 / 32.0);
+        s.emplace_back(3233, 1.0 / 31.0);
+        s.emplace_back(3230, 1.0);
+    }
+    else if (id >= 3240 && id <= 3272) { c.name = "condition lane varied, len 32"; condLane(s); }
+    else if (id == 3280) { c.name = "condition lane with Fill and !Fill"; condLane(s, 8); }
+    else if (id == 3290) { c.name = "lanes varied, Dice rolled"; richBase(s, 8); c.dice = true; }
+    else if (id == 3291) { c.name = "lanes varied, spice 100 %"; richBase(s, 8); s.emplace_back(3290, 1.0); }
+    else if (id == 3292) { c.name = "plain"; }
+    else if (id == 3300) { c.name = "pitch lane varied"; pitchLane(s, 8); }
+    else if (id == 3301) { c.name = "scale Major, pitch lane varied"; pitchLane(s, 8); s.emplace_back(3300, 1.0 / 15); }
+    else if (id == 3302) { c.name = "scale Major, chord with C#"; s.emplace_back(3300, 1.0 / 15); c.keys = heldFor(8, {49, 52, 54, 58}); }
+    else if (id >= 3304 && id <= 3336) { c.name = "chord lane varied, len 32"; chordLane(s); }
+    else if (id >= 3337 && id <= 3369) { c.name = "inversion lane varied over triads"; lane(s, 3304, 1, [](int) { return 2.0 / 4; }); invLane(s); }
+    else if (id == 3370) { c.name = "chord lane sevenths"; lane(s, 3304, 1, [](int) { return 3.0 / 4; }); }
+    else if (id >= 3380 && id <= 3409 && !(id >= 3399 && id <= 3401)) {
+        const int i = id <= 3387 ? static_cast<int>(id) - 3380
+                                 : id >= 3402 ? static_cast<int>(id) - 3402
+                                              : id >= 3391 && id <= 3398 ? static_cast<int>(id) - 3391 : -1;
+        if (id == kArpRatchetDecayId) { c.name = "ratchet lane varied"; ratchetLane(s); }
+        else if (id == kArpStrumTimeId || id == kArpStrumDirectionId) {
+            c.name = "chord lane sevenths, strum 40 ms";
+            lane(s, 3304, 1, [](int) { return 3.0 / 4; });
+            s.emplace_back(id == kArpStrumTimeId ? kArpStrumDirectionId : kArpStrumTimeId, id == kArpStrumTimeId ? 0.0 : 0.4);
+        } else {
+            c.name = "that lane varied, len 8";
+            switch (i) {
+                case 0: velLane(s, 8); break;
+                case 1: gateLane(s, 8); break;
+                case 2: pitchLane(s, 8); break;
+                case 3: modLane(s, 8); break;
+                case 4: ratchetLane(s, 8); break;
+                case 5: condLane(s, 8); break;
+                case 6: chordLane(s, 8); break;
+                case 7: lane(s, 3304, 1, [](int) { return 2.0 / 4; }); invLane(s, 8); break;
+                default: return false;
+            }
+        }
+    }
+    else if (id == kArpVelocityCurveTypeId) { c.name = "velocity lane varied, amount 100 %"; velLane(s, 8); s.emplace_back(kArpVelocityCurveAmountId, 1.0); }
+    else if (id == kArpVelocityCurveAmountId) { c.name = "velocity lane varied, curve type 2"; velLane(s, 8); s.emplace_back(kArpVelocityCurveTypeId, 1.0 / 3); }
+    else if (id == kArpTransposeId) { c.name = "plain"; }
+    else if (id == 3410) { c.name = "octaves 4, range high 72"; s.emplace_back(3002, 1.0); s.emplace_back(3411, 72.0 / 127); }
+    else if (id == 3411) { c.name = "octaves 4, range low 55"; s.emplace_back(3002, 1.0); s.emplace_back(3410, 55.0 / 127); }
+    else if (id == 3412) { c.name = "octaves 4, range 52..64"; s.emplace_back(3002, 1.0); s.emplace_back(3410, 52.0 / 127); s.emplace_back(3411, 64.0 / 127); }
+    else if (id == 3413) { c.name = "steps 1, 3, 5 pinned, pitch lane len 8"; pitchLane(s, 8); for (int i : {0, 2, 4}) s.emplace_back(3414 + static_cast<ParamID>(i), 1.0); }
+    else if (id >= 3414 && id <= 3445) { c.name = "pin note 72, pitch lane len 32"; pitchLane(s); s.emplace_back(3413, 72.0 / 127); }
+    else if (id == 3446) { c.name = "Markov mode"; s.emplace_back(3001, nMode(11)); }
+    else if (id >= 3447 && id <= 3495) { c.name = "Markov mode, 7 keys held"; s.emplace_back(3001, nMode(11)); c.keys = heldFor(8, {48, 50, 52, 53, 55, 57, 59}); }
+    else if (id >= 3500 && id <= 3507) {
+        const int i = static_cast<int>(id) - 3500;
+        c.name = "speed curve on that lane, set through its message at depth 0.5";
+        c.curveLane = i;
+        velLane(s, 8);
+        gateLane(s, 8);
+        pitchLane(s, 8);
+        modLane(s, 8);
+        ratchetLane(s, 8);
+        if (i == 5) condLane(s, 8);
+        if (i == 6) chordLane(s, 8);
+        if (i == 7) { lane(s, 3304, 1, [](int) { return 2.0 / 4; }); invLane(s, 8); }
+    }
+    else if (id >= 3510 && id <= 3739) { c.name = "echoes on all steps, feedback 3, times varied"; delayOn(s); for (int i = 0; i < 32; ++i) s.emplace_back(3543 + static_cast<ParamID>(i), ((i * 7) % 20) / 29.0); if (id >= 3703 && id <= 3706) { for (int i = 0; i < 8; ++i) s.emplace_back(3543 + static_cast<ParamID>(i), ((i * 7) % 20) / 29.0); s.emplace_back(3510, nLen(8)); } }
+    else if (id == 3741) { c.name = "sequencer lane filled, rests cleared"; for (int i = 0; i < 32; ++i) s.emplace_back(3775 + static_cast<ParamID>(i), 0.0); lane(s, 3742, 8, [](int i) { return (60 + i) / 127.0; }); }
+    else if (id >= 3742 && id <= 3810) { c.name = "source Sequencer, note lane varied"; seqLane(s, id >= 3807 ? 8 : 32); }
+    else return false;
+    return true;
+}
+
+void paramShard(int shard, int nShards) {
+    Ctl ctl;
+    modeNorm = ctl.byId.at(3001).steps;
+    Csv csv("params-" + std::to_string(shard),
+            "id,name,context,values,distinct,maxClass,verdict,equalPairs,notes,hangMax,midDelaySteps,audioDistinct");
+    Csv rows("param-values-" + std::to_string(shard), "id,value,notes,pitches,velMean,lenMeanMs,maxPoly,hang,hash");
+    std::vector<Par> todo;
+    for (const Par& p : ctl.pars) {
+        const ParamID id = p.id;
+        if (p.name.find("Playhead") != std::string::npos || (id >= 4000 && id <= 4003)) continue;
+        // per-step blocks: steps 1, 8 and 32 only
+        bool skip = false;
+        for (ParamID lo : {3021u, 3061u, 3101u, 3141u, 3191u, 3241u, 3305u, 3338u, 3414u, 3511u, 3543u, 3575u, 3607u,
+                           3639u, 3671u, 3708u, 3743u, 3775u})
+            if (id >= lo && id < lo + 32 && id != lo && id != lo + 7 && id != lo + 31) skip = true;
+        if (id >= 3447 && id <= 3495 && id != 3447 && id != 3448 && id != 3471 && id != 3495) skip = true;
+        if (!skip) todo.push_back(p);
+    }
+    for (size_t pi = static_cast<size_t>(shard); pi < todo.size(); pi += static_cast<size_t>(nShards)) {
+        const Par& p = todo[pi];
+        Context c;
+        if (!contextFor(p.id, c)) {
+            csv.row(fmt("%u,%s,NO CONTEXT,0,0,0,nocontext,,0,0,,", p.id, p.name.c_str()));
+            continue;
+        }
+        std::vector<double> values;
+        if (p.id >= 3141 && p.id <= 3172)
+            for (int v = 0; v < 16; ++v) values.push_back(v / 255.0);
+        else if (p.steps > 0 && p.steps <= 32)
+            for (int k = 0; k <= p.steps; ++k) values.push_back(k / static_cast<double>(p.steps));
+        else
+            values = {0.0, 0.25, 0.5, 0.75, 1.0};
+        auto render = [&](double v, const Mid& mid) {
+            Host h;
+            h.keepAudio = c.audio;
+            for (auto& [id, x] : c.sets)
+                if (id != p.id || mid.t >= 0) h.set(id, x);
+            h.set(p.id, v);
+            if (c.curveLane >= 0) sendCurve(h, c.curveLane, true, 0.5f);
+            if (c.dice) h.set(kArpDiceTriggerId, 1.0);
+            // The target value last, so that no context entry overwrites it.
+            h.block();
+            h.set(p.id, v);
+            h.apply();
+            return play(h, c.keys, 8, mid);
+        };
+        std::vector<Result> rs;
+        for (double v : values) rs.push_back(render(v, {}));
+        int distinct = 0, maxClass = 0, hangMax = 0;
+        std::set<uint64_t> audio;
+        std::string equalPairs;
+        for (size_t i = 0; i < rs.size(); ++i) {
+            bool seen = false;
+            for (size_t j = 0; j < i; ++j) {
+                maxClass = std::max(maxClass, diffClass(rs[i].notes, rs[j].notes));
+                if (rs[i].notes == rs[j].notes) {
+                    if (!seen && equalPairs.size() < 300) equalPairs += fmt("%.3f=%.3f ", values[j], values[i]);
+                    seen = true;
+                }
+            }
+            distinct += !seen;
+            audio.insert(rs[i].audioHash);
+            hangMax = std::max(hangMax, rs[i].hang);
+            const Features f = featuresOf(rs[i].notes, 9);
+            rows.row(fmt("%u,%.6f,%d,%d,%.2f,%.2f,%d,%d,%llx", p.id, values[i], f.notes, f.pitches, f.velMean,
+                         f.lenMean / 48.0, f.maxPoly, rs[i].hang,
+                         static_cast<unsigned long long>(hashNotes(rs[i].notes))));
+        }
+        // Change mid-run from the first value to the one that differs most in index: when does it act?
+        std::string midDelay;
+        if (maxClass > 0) {
+            size_t a = 0, b = 0;
+            for (size_t i = rs.size(); i-- > 1;)
+                if (rs[i].notes != rs[0].notes) { b = i; break; }
+            if (b != 0) {
+                const int64_t at = 2 * kBar + 3 * kStep + 1000;
+                const Result m = render(values[a], Mid{at, p.id, values[b]});
+                int64_t first = -1;
+                const auto& x = m.notes;
+                const auto& y = rs[a].notes;
+                for (size_t i = 0; i < std::max(x.size(), y.size()) && first < 0; ++i) {
+                    if (i >= x.size()) first = y[i].t;
+                    else if (i >= y.size()) first = x[i].t;
+                    else if (!(x[i] == y[i]))
+                        first = std::min(x[i].t == y[i].t ? x[i].t : std::min(x[i].t, y[i].t), int64_t{1} << 40);
+                }
+                midDelay = first < 0 ? "never" : fmt("%.2f", static_cast<double>(first - at) / kStep);
+                hangMax = std::max(hangMax, m.hang);
+            }
+        }
+        const char* verdict = maxClass == 0 ? "bad" : maxClass == 1 ? "suspicious" : "ok";
+        csv.row(fmt("%u,%s,%s,%zu,%d,%d,%s,%s,%zu,%d,%s,%zu", p.id, p.name.c_str(),
+                    [&] { std::string n = c.name; std::replace(n.begin(), n.end(), ',', ';'); return n; }().c_str(),
+                    values.size(), distinct, maxClass, verdict, equalPairs.c_str(), rs.back().notes.size(), hangMax,
+                    midDelay.c_str(), c.audio ? audio.size() : size_t{0}));
+    }
+}
+
+TEST_CASE("audit_audibility params 0", "[.][audit-probe]") { paramShard(0, 6); }
+TEST_CASE("audit_audibility params 1", "[.][audit-probe]") { paramShard(1, 6); }
+TEST_CASE("audit_audibility params 2", "[.][audit-probe]") { paramShard(2, 6); }
+TEST_CASE("audit_audibility params 3", "[.][audit-probe]") { paramShard(3, 6); }
+TEST_CASE("audit_audibility params 4", "[.][audit-probe]") { paramShard(4, 6); }
+TEST_CASE("audit_audibility params 5", "[.][audit-probe]") { paramShard(5, 6); }
+
+// ================================================================ audition
+
+TEST_CASE("audit_audibility audition", "[.][audit-probe]") {
+    Ctl ctl;
+    Csv c("audition", "id,name,value,peakDb,rmsDb,centroidHz,decayToMinus40Ms");
+    for (ParamID id = 4000; id <= 4003; ++id) {
+        const Par p = ctl.byId.at(id);
+        std::vector<double> values;
+        if (p.steps > 0 && p.steps <= 32)
+            for (int k = 0; k <= p.steps; ++k) values.push_back(k / static_cast<double>(p.steps));
+        else
+            values = {0.0, 0.25, 0.5, 0.75, 1.0};
+        for (double v : values) {
+            Host h;
+            h.keepAudio = true;
+            h.set(4000, 1.0);
+            h.set(kArpNoteValueId, 19.0 / 29.0);  // 1/1 D: one long note
+            h.set(kArpGateLengthId, 1.0);
+            h.set(id, v);
+            h.block();
+            h.set(id, v);
+            h.apply();
+            play(h, heldFor(1, {60}), 1);
+            const auto& a = h.audio;
+            double peak = 0, sum = 0;
+            size_t at = 0;
+            for (size_t i = 0; i < a.size(); ++i) {
+                if (std::abs(a[i]) > peak) { peak = std::abs(a[i]); at = i; }
+                sum += 1.0 * a[i] * a[i];
+            }
+            // decay: last 5 ms window after the peak whose peak is above peak - 40 dB (first note only)
+            size_t last = at;
+            for (size_t i = at; i < a.size() && i < 140000; ++i)
+                if (std::abs(a[i]) > peak * 0.01) last = i;
+            // centroid over 4096 samples from 480 (Hann)
+            double num = 0, den = 0;
+            constexpr int N = 4096;
+            if (a.size() > 480 + N) {
+                for (int k = 1; k < 1024; ++k) {
+                    std::complex<double> s{0, 0};
+                    const std::complex<double> w = std::polar(1.0, -2.0 * 3.141592653589793 * k / N);
+                    std::complex<double> z{1, 0};
+                    for (int n = 0; n < N; ++n) {
+                        const double win = 0.5 - 0.5 * std::cos(2.0 * 3.141592653589793 * n / N);
+                        s += z * (win * a[static_cast<size_t>(480 + n)]);
+                        z *= w;
+                    }
+                    num += std::abs(s) * k * kFs / N;
+                    den += std::abs(s);
+                }
+            }
+            const auto db = [](double x) { return x > 0 ? 20 * std::log10(x) : -200.0; };
+            c.row(fmt("%u,%s,%.3f,%.2f,%.2f,%.0f,%.1f", id, p.name.c_str(), v, db(peak),
+                      db(std::sqrt(sum / std::max<size_t>(1, a.size()))), den > 0 ? num / den : 0.0,
+                      (static_cast<double>(last) - static_cast<double>(at)) / 48.0));
+        }
+    }
+}
+
+}}  // namespace
+
+namespace { namespace KRATE_UNITY_ID {
+void dumpNotes(Csv& c, const std::string& tag, const std::vector<Note>& n, size_t max) {
+    for (size_t i = 0; i < std::min(max, n.size()); ++i)
+        c.row(fmt("%s,%lld,%lld,%d,%d", tag.c_str(), static_cast<long long>(n[i].t), static_cast<long long>(n[i].len), n[i].pitch, n[i].vel));
+}
+
+TEST_CASE("audit_audibility followup", "[.][audit-probe]") {
+    Csv c("followup", "tag,t,len,pitch,vel");
+    Csv info("followupinfo", "what");
+    // Sequencer source: known answer, default pitches with every rest cleared.
+    for (int variant = 0; variant < 3; ++variant) {
+        Host h;
+        h.set(kArpSourceModeId, 1.0);
+        for (int i = 0; i < 32; ++i) h.set(static_cast<ParamID>(3775 + i), 0.0);
+        if (variant >= 1) for (int i = 0; i < 32; ++i) h.set(static_cast<ParamID>(3743 + i), (48 + i % 13) / 127.0);
+        h.apply();
+        std::vector<Key> keys;
+        if (variant == 2) keys = heldFor(4);
+        const auto r = play(h, keys, 4);
+        info.row(fmt("sequencer variant %d (0 default pitches; 1 varied; 2 varied with keys held): notes %zu hang %d", variant, r.notes.size(), r.hang));
+        dumpNotes(c, fmt("seq%d", variant), r.notes, 6);
+    }
+    for (const auto& file : factory()) {
+        const std::string n = file.stem().string();
+        const bool curvy = file.string().find("v1.6") != std::string::npos || n == "Octave_Rain";
+        const bool dump = n == "Breathing_Pulse" || n == "Falling_Legato" || n == "Euclidean_Chord_Maze" || n == "Spread_Ninths";
+        if (!curvy && !dump) continue;
+        Host h;
+        REQUIRE(loadPreset(h, file));
+        auto st = owned(new MemoryStream());
+        REQUIRE(h.proc->getState(st) == kResultOk);
+        st->seek(0, IBStream::kIBSeekSet, nullptr);
+        IBStreamer reader(st, kLittleEndian);
+        int32 version = 0;
+        reader.readInt32(version);
+        ArpeggiatorParams ap;
+        REQUIRE(loadArpParams(ap, reader));
+        for (int i = 0; i < 8; ++i)
+            if (ap.speedCurves[static_cast<size_t>(i)].enabled)
+                info.row(fmt("%s lane %d curve preset %d points %zu velLen %d gateLen %d pitchLen %d", n.c_str(), i,
+                             ap.speedCurves[static_cast<size_t>(i)].presetIndex, ap.speedCurves[static_cast<size_t>(i)].points.size(),
+                             ap.velocityLaneLength.load(), ap.gateLaneLength.load(), ap.pitchLaneLength.load()));
+        std::string m = fmt("%s velDepth %.2f mode %d modlen %d mod:", n.c_str(), ap.velocityLaneSpeedCurveDepth.load(), ap.mode.load(), ap.modifierLaneLength.load());
+        for (int i = 0; i < std::min(16, ap.modifierLaneLength.load()); ++i)
+            m += " " + std::to_string(ap.modifierLaneSteps[static_cast<size_t>(i)].load());
+        info.row(m);
+        h.apply();
+        const auto r = play(h, heldFor(16), 16);
+        dumpNotes(c, n, r.notes, dump ? 40 : 0);
+        for (int how = 0; how < 2 && curvy; ++how) {
+            Host h2;
+            REQUIRE(loadPreset(h2, file));
+            for (int i = 0; i < 8; ++i)
+                if (ap.speedCurves[static_cast<size_t>(i)].enabled) sendCurve(h2, i, how == 1, 1.0f);
+            h2.apply();
+            const auto r2 = play(h2, heldFor(16), 16);
+            info.row(fmt("%s %s: class %d notes %zu vs %zu", n.c_str(), how ? "step-shaped curve depth 1 sent by message" : "curves off",
+                         diffClass(r.notes, r2.notes), r2.notes.size(), r.notes.size()));
+        }
+    }
+}
+}}  // namespace
+
+namespace { namespace KRATE_UNITY_ID {
+TEST_CASE("audit_audibility followup2", "[.][audit-probe]") {
+    Csv info("followuptwo", "what");
+    auto file = [](const std::string& stem) {
+        for (const auto& f : factory())
+            if (f.stem().string() == stem) return f;
+        return std::filesystem::path{};
+    };
+    auto run = [&](const std::string& stem, const std::function<void(Host&)>& after, int bars = 16) {
+        Host h;
+        REQUIRE(loadPreset(h, file(stem)));
+        if (after) after(h);
+        h.apply();
+        return play(h, heldFor(bars), bars);
+    };
+    // A flat curve must be neutral: default pattern, 8-step velocity lane, curve enabled with the baked flat table.
+    for (int len : {3, 5, 7, 8, 16}) {
+        auto go = [&](bool curve, float depth) {
+            Host h;
+            Sets s;
+            velLane(s, len);
+            for (auto& [id, v] : s) h.set(id, v);
+            if (curve) {
+                auto msg = owned(new HostMessage());
+                msg->setMessageID("SpeedCurveTable");
+                auto* a = msg->getAttributes();
+                a->setInt("lane", 0);
+                a->setInt("enabled", 1);
+                int32 bits = 0;
+                std::memcpy(&bits, &depth, sizeof(float));
+                a->setInt("depth", bits);
+                std::array<float, 256> table{};
+                SpeedCurveData{}.bakeToTable(table);
+                a->setBinary("table", table.data(), static_cast<uint32>(table.size() * sizeof(float)));
+                h.proc->notify(msg);
+            }
+            h.apply();
+            return play(h, heldFor(8), 8);
+        };
+        const auto off = go(false, 0);
+        for (float depth : {0.1f, 0.5f, 1.0f}) {
+            const auto on = go(true, depth);
+            size_t wrong = 0, first = 0;
+            for (size_t i = 0; i < std::min(off.notes.size(), on.notes.size()); ++i)
+                if (off.notes[i].vel != on.notes[i].vel) {
+                    if (wrong++ == 0) first = i;
+                }
+            info.row(fmt("flat curve len %d depth %.1f: notes with another velocity %zu of %zu, first %zu", len, depth, wrong, off.notes.size(), first));
+        }
+    }
+    {
+        std::array<float, 256> table{};
+        SpeedCurveData{}.bakeToTable(table);
+        const auto mm = std::minmax_element(table.begin(), table.end());
+        info.row(fmt("flat table min %.9f max %.9f", *mm.first, *mm.second));
+    }
+    for (const char* n : {"Falling_Legato", "Euclidean_Chord_Maze", "Spread_Ninths", "Latch_Pad_Builder", "Cosmic_Entropy", "Random_Walk_Drift", "Sparse_Pulse_E(3165)"}) {
+        const auto base = run(n, {});
+        const auto g1 = run(n, [](Host& h) { h.set(kArpGateLengthId, 0.05); });
+        const auto g2 = run(n, [](Host& h) { h.set(kArpGateLengthId, 1.0); });
+        const auto nomod = run(n, [](Host& h) {
+            for (int i = 0; i < 32; ++i) h.set(3141 + static_cast<ParamID>(i), 1.0 / 255);
+            h.set(kArpGateLengthId, 0.05);
+        });
+        double a = 0, b = 0, c = 0;
+        for (auto& x : base.notes) a += static_cast<double>(x.len);
+        for (auto& x : g1.notes) b += static_cast<double>(x.len);
+        for (auto& x : nomod.notes) c += static_cast<double>(x.len);
+        info.row(fmt("%s: gate length 11%% class %d, 200%% class %d; mean len ms preset %.0f gate11 %.0f gate11+plain modifiers %.0f; notes %zu/%zu", n,
+                     diffClass(base.notes, g1.notes), diffClass(base.notes, g2.notes), a / base.notes.size() / 48, b / g1.notes.size() / 48,
+                     c / nomod.notes.size() / 48, base.notes.size(), g1.notes.size()));
+    }
+    // The chord maze: chord lane in Chord mode and in Up mode.
+    for (int mode : {9, 0}) {
+        const auto base = run("Euclidean_Chord_Maze", [&](Host& h) { h.set(kArpModeId, mode / 11.0); });
+        const auto r = run("Euclidean_Chord_Maze", [&](Host& h) {
+            h.set(kArpModeId, mode / 11.0);
+            for (int i = 0; i < 32; ++i) h.set(3305 + static_cast<ParamID>(i), 0.0);
+        });
+        info.row(fmt("Chord_Maze mode %d: chord lane cleared class %d notes %zu/%zu", mode, diffClass(base.notes, r.notes), base.notes.size(), r.notes.size()));
+    }
+    // Spice without a Dice roll.
+    for (double v : {0.25, 0.5, 1.0}) {
+        auto go = [&](double spice) {
+            Host h;
+            Sets s;
+            richBase(s, 8);
+            for (auto& [id, x] : s) h.set(id, x);
+            h.set(kArpSpiceId, spice);
+            h.apply();
+            return play(h, heldFor(8), 8);
+        };
+        const auto a = go(0.0);
+        const auto b = go(v);
+        double va = 0, vb = 0;
+        int pa = 0, pb = 0;
+        for (auto& x : a.notes) va += x.vel;
+        for (auto& x : b.notes) vb += x.vel;
+        std::set<int> sa, sb;
+        for (auto& x : a.notes) sa.insert(x.pitch);
+        for (auto& x : b.notes) sb.insert(x.pitch);
+        pa = static_cast<int>(sa.size());
+        pb = static_cast<int>(sb.size());
+        info.row(fmt("spice %.2f without Dice: class %d notes %zu/%zu mean vel %.1f/%.1f pitches %d/%d", v, diffClass(a.notes, b.notes),
+                     a.notes.size(), b.notes.size(), va / a.notes.size(), vb / b.notes.size(), pa, pb));
+    }
+}
+}}  // namespace
+
+namespace { namespace KRATE_UNITY_ID {
+TEST_CASE("audit_audibility followup3", "[.][audit-probe]") {
+    Csv info("followupthree", "what");
+    for (const auto& file : factory()) {
+        if (file.string().find("v1.7") == std::string::npos) continue;
+        auto run = [&](bool unity) {
+            Host h;
+            REQUIRE(loadPreset(h, file));
+            if (unity)
+                for (int i = 0; i < 32; ++i) h.set(3671 + static_cast<ParamID>(i), (1.0 - 0.1) / 1.9);
+            h.apply();
+            return play(h, heldFor(16), 16);
+        };
+        const auto a = run(false), b = run(true);
+        auto mean = [](const std::vector<Note>& n) {
+            double m = 0;
+            for (auto& x : n) m += static_cast<double>(x.len);
+            return m / n.size() / 48.0;
+        };
+        std::map<int64_t, int> la, lb;
+        for (auto& x : a.notes) ++la[x.len / 48];
+        for (auto& x : b.notes) ++lb[x.len / 48];
+        std::string sa, sb;
+        for (auto& [k, v] : la) if (v > 20) sa += fmt("%lldms x%d; ", static_cast<long long>(k), v);
+        for (auto& [k, v] : lb) if (v > 20) sb += fmt("%lldms x%d; ", static_cast<long long>(k), v);
+        info.row(fmt("%s | as shipped: mean %.1f ms [%s] | gate scale 1.0x: mean %.1f ms [%s] | notes %zu/%zu", file.stem().string().c_str(),
+                     mean(a.notes), sa.c_str(), mean(b.notes), sb.c_str(), a.notes.size(), b.notes.size()));
+    }
+}
+}}  // namespace

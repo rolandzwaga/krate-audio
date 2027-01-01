@@ -1,0 +1,121 @@
+{
+  "findings": [
+    {
+      "title": "Lane Swing does not swing at the default 1x lane speed: it skips every second lane step and doubles the others",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/processors/arpeggiator_core.cpp",
+      "line": "631-684",
+      "problem": "A lane is read once per arp step, so it can only advance on a whole arp step. advanceLaneBySpeed adds `speed` per arp step and advances when the accumulator reaches 1 + swing (even lane steps) or 1 - swing (odd lane steps). At 1x the accumulator after the first arp step (1.0) is below 1 + swing, and after the second (2.0) it passes both thresholds, so the lane advances twice at once: every odd lane step is never read. Any swing value above 0 does the same, so the knob has no amount. The comparison has no tolerance: at 15 of the 75 whole percent values (7, 8, 18-21, 43-45, 66-71) 2 - (1 + s) rounds just below 1 - s, and then the lane only starts one step late and does not swing at all. At 0.5x a swing of 60 or 75 % skips every odd step too. At 2x swing has no effect, except a one-step offset at the rounding values. In the published sense swing is a long:short ratio of two successive units that both sound; here one of them has length 0.",
+      "consequence": "Turning Swing on any lane at normal speed removes half of the programmed values (pitches, velocities, gates, ratchets, conditions, and in Sequencer mode half of the programmed notes) and plays the other half twice. Two factory presets are hit at 1x: Full Kitchen Sink (velocity 40 %, gate 20 %) and Cascading Harp (velocity 20 %, chord 10 %); Polymetric Pulse is hit on its 0.5x velocity lane with 60 %. On the condition lane the lane also stays on step 0 for two arp steps, so loopCount_ counts twice per loop.",
+      "evidence": "Measured with the real ArpeggiatorCore (1/16, 120 BPM, one key, pitch lane 0..7): swing 0 % plays 0123456701234567, swing 1, 5, 10, 25, 33, 50, 60 and 75 % all play 0022446600224466, swing 20 % plays 0012345670123456. Odd lane steps are never heard in 60 s at 60 of the 75 whole percent values. 0.5x: 50 % plays 0001222344456667, 60 % plays 0000222244446666. Code: `accum += speed; ... threshold = ((counter & 1u) == 0u) ? 1.0f + swing : 1.0f - swing; while (accum >= threshold) { accum -= threshold;`",
+      "suggested_fix": "dsp/include/krate/dsp/processors/arpeggiator_core.cpp, both copies of the lane advance (advanceLaneBySpeed in fireStep, line 631-684, and the defensive branch, line 1388-1410): replace the two threshold expressions by `const float longPart = std::max(1.0f, std::min(1.0f + swing, 2.0f - speed)); const float shortPart = 2.0f - longPart;` with `speed` the value after the speed curve, use longPart for an even counter and shortPart for an odd one, compare with `while (accum >= threshold - 1.0e-4f)`, and after the subtraction set accum to 0 when std::abs(accum) < 1.0e-4f. The short part then never falls below one arp step at speeds up to 1x. Tried on a copy of the file: at 1x and 2x every swing value plays the same as swing 0 (an arp step cannot be divided by a lane), at 0.5x every value gives 3:1 (0001222344456667), at 0.25x the ratio grows from 5:3 to 7:1, and no lane step is skipped at 0.25x, 0.5x or 1x. Needs a user ruling because the knob is then without effect at 1x and above: say so in the tooltip and in MANUAL.md line 159. The two factory presets named above change sound; goldens with lane swing must be reviewed.",
+      "failing_test": "TEST_CASE(\"Lane swing never skips a lane step at speeds up to 1x\", \"[processors][arpeggiator_core]\") in dsp/tests/unit/processors/arpeggiator_core_lanes_test.cpp: one key held, 1/16 at 120 BPM, pitch lane length 8 with values 0..7. For lane speed 0.25, 0.5 and 1.0 and every swing 1..75 %, run 64 lane steps and assert that successive different note-on pitches always differ by one lane step, modulo 8 (each of 0..7 is heard in every loop). At 0.5x and 50 % also assert that even steps last 3 arp steps and odd steps 1. Fails today at 1x for all 60 values that play 00224466.",
+      "sources": [
+        "Dittmar, Pfleiderer, Mueller, Automated Estimation of Ride Cymbal Swing Ratios in Jazz Recordings, ISMIR 2015, section 1 (swing ratio = duration of the long against the short of two successive onsets, both played)",
+        "Datseris et al., Does it Swing? Microtiming Deviations and Swing Feeling in Jazz, 2019 (arXiv 1904.03442), section 5.3 (definition of the average swing ratio)"
+      ]
+    },
+    {
+      "title": "The Euclidean dot ring shows a different rhythm from the one that plays: its Bjorklund code loses groups",
+      "severity": "high",
+      "file": "plugins/gradus/src/ui/euclidean_center.h",
+      "line": "116-157",
+      "problem": "The ring has its own generator instead of the engine's EuclideanPattern. After joining `count` groups it first erases everything behind them (groups.begin() + divisor + count to end) and only then the joined ones, so the leftover groups of the Euclidean division are thrown away. The published algorithm keeps them. The returned list is then shorter than `steps`, and draw() reads pattern[i] for i < steps_, past the end of the vector<bool>. Where the code does work (for example E(5,8)) it starts on another rotation than the engine's accumulator. A third difference: the engine takes Rotation modulo Steps, while the ring ignores a Rotation that is equal to or above Steps.",
+      "consequence": "With Euclidean on, the player sees dots and a polygon that are not the rhythm being heard, for nearly every setting, and the last dots are arbitrary memory bits that can change from one redraw to the next. The tresillo E(3,8) and the 13 Euclidean factory presets' hit and step counts are all drawn wrong.",
+      "evidence": "The function compiled unchanged against EuclideanPattern::generate at rotation 0: 457 of the 496 patterns with 2 <= n <= 32, 1 <= k < n differ from the engine; only 93 are even the same rhythm up to rotation. E(3,8) returns 6 entries x.x.x. while the engine plays x..x..x. ; E(5,16) returns 10 entries x.x.x.x.x. while the engine plays x...x..x..x..x.. ; E(5,8) returns x.xx.xx. while the engine plays x.x.xx.x. Code: `groups.erase(groups.begin() + divisor + count, groups.end()); groups.erase(groups.begin() + divisor, groups.begin() + divisor + count);` and `if (rotation_ > 0 && rotation_ < steps_)`.",
+      "suggested_fix": "plugins/gradus/src/ui/euclidean_center.h: include <krate/dsp/core/euclidean_pattern.h>, delete generateEuclidean and the rotation block in draw(), and add a public `static std::uint32_t patternFor(int hits, int steps, int rotation)` that returns Krate::DSP::EuclideanPattern::generate(std::clamp(hits, 0, steps), steps, rotation), the same call as ArpeggiatorCore::regenerateEuclideanPattern. In draw(), replace `pattern[i]` (dots and polygon) by Krate::DSP::EuclideanPattern::isHit(mask, i, steps_). Regenerate the manual and site screenshots that show the ring with Euclidean on.",
+      "failing_test": "TEST_CASE(\"Euclidean ring draws the rhythm the engine plays\", \"[ui][euclidean]\") in a new plugins/gradus/tests/unit/ui/euclidean_center_test.cpp (add it to plugins/gradus/tests/CMakeLists.txt): assert that EuclideanCenter::patternFor(3, 8, 0) has hits exactly at 0, 3 and 6; that for all steps 2..32, hits 0..32 and rotations 0..31 the mask equals the hits of an ArpeggiatorCore set to the same three values (EuclideanPattern::generate with clamped hits) and has min(hits, steps) set bits; and that patternFor(3, 8, 10) equals patternFor(3, 8, 2). To see it red first, let patternFor wrap the present generateEuclidean plus the present rotation rule.",
+      "sources": [
+        "Demaine, Gomez-Martin, Meijer, Rappaport, Taslakian, Toussaint, Winograd, Wood, The Distance Geometry of Music, 2007 (arXiv 0705.4085), sections 2.2 to 2.4 (Bjorklund's algorithm and the list of Euclidean rhythms, E(3,8) = [x..x..x.])",
+        "Morrill, On the Euclidean Algorithm: Rhythm Without Recursion, 2022 (arXiv 2206.12421), section 1"
+      ]
+    },
+    {
+      "title": "GMF-009 (ratchet sibling): Humanize moves only the first hit of a ratchet, so the burst is uneven and at fast rates the first hit sounds after the second",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/processors/arpeggiator_core.cpp",
+      "line": "1169-1190",
+      "problem": "The first sub-step is struck at humanizedSampleOffset (up to 20 ms late), but sub-steps 2 to 4 are timed by ratchetSubStepDurations_ from the unhumanized step. Measured microtiming displaces a played note and its neighbours together (neighbouring deviations are positively correlated); here the first gap alone shrinks by the whole delay. The delay is a fixed time that is not limited by the sub-step length.",
+      "consequence": "With high Humanize a ratcheted step stumbles on its first hit. When a sub-step is shorter than the delay, the first hit, which is the loudest with Ratchet Decay, is played after the second one.",
+      "evidence": "Measured with the real ArpeggiatorCore, ratchet 4, decay 40 %, Humanize 100 %: at 1/16 and 120 BPM the first gap falls from 31.2 to as little as 11.3 ms and is below half its length in 10 % of the steps; at 1/32 and 120 BPM (sub-step 15.6 ms) the first hit is not the first to sound in 512 of 4800 steps (11 %). At Humanize 50 % and 1/32 the smallest first gap is 5.6 ms. Code: `.sampleOffset = humanizedSampleOffset + strumOffsetFor(emittedNoteOns)` against `samplesUntilSubStep = ratchetSubStepDurations_[ratchetSubStepIndex_] - ratchetSubStepCounter_`.",
+      "suggested_fix": "arpeggiator_core.cpp, fireStep: for ratchetCount > 1 limit the positive delay to half of the shortest sub-step, and after computeSwungSubStepDurations add that delay (humanizedSampleOffset - sampleOffset) to ratchetSubStepDurations_[0], so that the whole burst moves together and the last hit still starts inside the step. This also removes the cut second hit that july-fixes.json reports as the GMF-009 ratchet sibling; do both in one change.",
+      "failing_test": "TEST_CASE(\"Humanize moves a ratchet burst as a whole\", \"[processors][arpeggiator_core]\") in dsp/tests/unit/processors/arpeggiator_core_spicehuman_test.cpp: ratchet 4, decay 40 %, humanize 1, at 1/16 and 1/32, 120 BPM, 200 steps; assert that in every step the four note-ons come in the order of falling velocity and that their three gaps are equal within 1 sample.",
+      "sources": [
+        "Datseris et al., Does it Swing?, 2019 (arXiv 1904.03442), Table 1 (correlation of the deviations of neighbouring notes)"
+      ]
+    },
+    {
+      "title": "The Swing value does not tell its ratio, and the same number means something else on Ratchet Shuffle",
+      "severity": "low",
+      "file": "plugins/shared/src/parameters/arp_params_common.h",
+      "line": "361-364",
+      "problem": "Swing s gives long:short = (1+s):(1-s), so triplet 2:1 is at 33.3 %, 3:1 at 50 % and 7:1 at 75 %, but the text shows only the percentage and neither tooltip nor manual names a ratio.",
+      "consequence": "A player who enters 66 % for a triplet feel, as Ratchet Shuffle stores it (66.67 = Triplet, 75 = Dotted), gets 4.9:1; above about 56 % the ratio exceeds the 1:1 to 3.5:1 measured in jazz, where it falls towards 1:1 near 300 BPM.",
+      "evidence": "Measured at 1/16 and 120 BPM: 33 % = 7980/4020 samples (1.99:1), 50 % = 3:1, 66 % = 4.88:1 (off-beat 41 ms later than a triplet), 75 % = 7:1; code `snprintf(text, sizeof(text), \"%.0f%%\", ...)`.",
+      "suggested_fix": "arp_params_common.h, the kArpSwingId text: append the ratio, for example \"33% (2.0:1)\", keep parsing of the plain percentage, and list 33 % = triplet and 50 % = dotted in MANUAL.md line 63.",
+      "failing_test": "",
+      "sources": [
+        "Dittmar, Pfleiderer, Mueller, ISMIR 2015, section 2.1 (reported averages 1.6 to 2.45, range 0.9 to 3.3, negative correlation with tempo)",
+        "Friberg and Sundstroem, Swing Ratios and Ensemble Timing in Jazz Performance, Music Perception 2002, read second-hand through Raesaenen et al., 2024 (arXiv 2411.06892), section Swing Ratio (3 to 3.5 at slow tempi, 1 near 300 BPM; Rosanna 1.79)"
+      ]
+    },
+    {
+      "title": "Humanize is white noise, later only: half of the notes stay exactly on the grid and neighbours are unrelated",
+      "severity": "low",
+      "file": "dsp/include/krate/dsp/processors/arpeggiator_core.cpp",
+      "line": "1071-1082",
+      "problem": "Each step draws an independent uniform value of +-20 ms and early values are clamped to the step (ruled), whereas played deviations are about normal with 15 to 22 ms standard deviation and correlated from note to note with long-range memory.",
+      "consequence": "Full Humanize sounds like scattered single late notes rather than a player who drifts around the beat, and the pattern sits 5 ms late on average; the error does not accumulate.",
+      "evidence": "32000 steps at Humanize 100 %: mean +5.00 ms, standard deviation 6.45 ms, 50.1 % exactly on the grid, lag-1 correlation -0.001; published correlation between neighbouring notes is mostly 0.2 to 0.8.",
+      "suggested_fix": "arpeggiator_core.cpp, fireStep: optionally replace timingRand by a correlated source, for example a slow first-order component plus a smaller white one, with the same range and the same number of random draws; this is a sound change for the user to decide.",
+      "failing_test": "",
+      "sources": [
+        "Datseris et al., Does it Swing?, 2019 (arXiv 1904.03442), section 2.1 and Table 1 (sigma 18.5 +- 2 ms, neighbour correlations)",
+        "Sogorski, Geisel, Priesemann, Correlated Microtiming Deviations in Jazz and Rock Music, 2017 (arXiv 1710.05608), abstract and introduction (power-law spectra, exponent 0.5 to 1.5, against 0 for independent deviations)"
+      ]
+    },
+    {
+      "title": "24 of the 40 published Euclidean rhythms start on another onset at Rotation 0, among them the cinquillo E(5,8)",
+      "severity": "low",
+      "file": "dsp/include/krate/dsp/core/euclidean_pattern.h",
+      "line": "9",
+      "problem": "The accumulator gives the same necklace as the published table for all 40 rhythms, but puts the long gaps first, so the start differs, and nothing in the manual says so or that Rotation moves the hits earlier.",
+      "consequence": "Hits 5, Steps 8 plays x.x.xx.x instead of the cinquillo x.xx.xx. ; the player must find Rotation 2.",
+      "evidence": "Compared by program: same start for 16 of 40 (E(3,8) and E(5,12) included), same up to rotation for 40 of 40, and maximally even for all 496 patterns up to n = 32; code `pattern >> rotation`.",
+      "suggested_fix": "Keep the engine, because presets depend on it; correct the comment in euclidean_pattern.h and add to MANUAL.md line 69 the direction of Rotation and the settings of the well-known rhythms (cinquillo 5/8 Rotation 2, bossa-nova 5/16 Rotation 4, West African bell 7/12 Rotation 4).",
+      "failing_test": "",
+      "sources": [
+        "Demaine et al., The Distance Geometry of Music, 2007 (arXiv 0705.4085), section 2.4, list of Euclidean rhythms"
+      ]
+    },
+    {
+      "title": "The speed-curve preset Sine is flat where a sine is steepest, and Triangle and Saw are S-curves",
+      "severity": "low",
+      "file": "plugins/gradus/src/ui/speed_curve_presets.h",
+      "line": "50-60, 81-129",
+      "problem": "All preset points get horizontal Bezier handles, so the sine has a plateau at each zero crossing and makeLinearPoint (\"no curvature\") produces an ease-in, ease-out shape.",
+      "consequence": "The lane speed differs from the named shape by up to 32 % of the lane speed (Sine) or 20 % (Triangle, Saw) at 100 % depth; the editor draws the same shape, so nothing is hidden.",
+      "evidence": "Baked tables against the ideal shapes: Sine error at most 0.158 (at x = 1/16 it is 0.54 instead of 0.68), Triangle 0.098, Saw Up and Down 0.095.",
+      "suggested_fix": "speed_curve_presets.h: give the sine's zero-crossing points handles along the tangent (slope +-pi), and put the handles of Triangle and Saw on the straight line between the points.",
+      "failing_test": ""
+    }
+  ],
+  "covered": [
+    "dsp/include/krate/dsp/core/euclidean_pattern.h",
+    "dsp/include/krate/dsp/processors/arpeggiator_core.cpp (processBlock event choice, fireSubStep, fireStep lane advance, Euclid, humanize, ratchet)",
+    "dsp/include/krate/dsp/processors/arpeggiator_core.h (step clock, swing pair sync, ratchet durations, setters)",
+    "plugins/gradus/src/ui/speed_curve_presets.h",
+    "plugins/gradus/src/ui/speed_curve_data.h",
+    "plugins/gradus/src/ui/euclidean_center.h",
+    "plugins/shared/src/parameters/arp_params_common.h (swing, humanize, Euclid text and ranges)",
+    "plugins/gradus/src/parameters/arpeggiator_params.h (swing, ratchet shuffle, lane speeds)",
+    "tools/gradus_preset_generator.cpp (presets with lane swing, jitter and Euclid)"
+  ],
+  "not_checked": [
+    "Friberg and Sundstroem 2002 itself (Music Perception, not among the given sources): used only second-hand",
+    "Wright and Berdahl 2006: only searched for its timing passages; its method is a trained model per instrument and metric position, with no number to compare with Humanize",
+    "Polymetre: the combined period was not measured with several lanes at once; from the code the lane speeds are multiples of 0.25 and exact in float, so without swing, jitter and speed curve each lane repeats as length and speed say and the common period is their least common multiple",
+    "Length jitter: read in the code (uniform whole steps, drawn at each wrap) but not measured",
+    "The drawn ring was not looked at in a running editor; its generator was compiled and compared"
+  ]
+}

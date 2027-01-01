@@ -1,0 +1,157 @@
+{
+  "findings": [
+    {
+      "title": "A Slide step never releases the notes it slides from: the MIDI output collects stuck notes",
+      "severity": "critical",
+      "file": "dsp/include/krate/dsp/processors/arpeggiator_core.cpp",
+      "line": "1224-1262",
+      "problem": "On a Slide step the core cancels the pending NoteOffs of the sounding notes, emits legato NoteOns, and overwrites currentArpNotes_ with the new notes. The old notes get no NoteOff and are forgotten, so a later panic cannot release them either. Ruinae compensates in its own processor (routeArpSlideBatch and the arpMidiOutOpen_ ledger, processor.cpp:251-297). Gradus has no such code: Processor::render copies every arp event to the output list and never reads ArpEvent::legato, and MidiNoteDelay does not read it either.",
+      "consequence": "Every Slide step whose pitch differs from the previous step leaves the previous note hanging in the instrument that Gradus plays, and it holds one audition voice too. The preset generator writes Slide steps into many factory presets, for example 'Acid Slide Machine'.",
+      "evidence": "Code: `// Do NOT emit noteOffs for currently sounding notes` and `currentArpNotes_[0] = result.notes[0]; currentArpNoteCount_ = 1;`. Measured with a scratch program on the real Processor (keys 60, 64, 67, mode Up, a 2-step modifier lane Active, Active+Slide, 200 blocks of 512 at 44.1 kHz): on 64 @11025, off 64 @19845, on 67 @22050, on 60 @33075, off 60 @41895, on 64 @44100. 67 and the next 64 get no NoteOff. Totals on/off: 60 4/2, 64 3/2, 67 3/1, so 5 notes hang after 2.3 s. Deactivating and reactivating leaves all 5 hanging.",
+      "suggested_fix": "ArpeggiatorCore: add an opt-in `void setSlideReleasesPrevious(bool) noexcept` (member default false, so Ruinae is unchanged) and call it with true in the Gradus::Processor constructor. In fireStep, in the `if (isSlide)` branch (1224-1262), copy currentArpNotes_ and its count before they are overwritten. With the option on: (1) for each old pitch that is also in result.notes, emit its NoteOff through emitOrDefer at humanizedSampleOffset BEFORE the new NoteOns (MIDI has no legato, the pitch is struck again); (2) after the NoteOns, emit a NoteOff for every other old pitch at humanizedSampleOffset plus the largest strum offset, so a mono synth still sees the overlap. Do the same in the ratchet path (1147-1149): there the old notes stay in currentArpNotes_, so release them after the first sub-step's NoteOns and drop them from tracking. Keep the event order NoteOn before NoteOff at the shared sample; MidiNoteDelay's sort must stay stable.",
+      "failing_test": "TEST_CASE(\"Gradus: a Slide step releases the note it slides from\", \"[processor][gradus][slide]\") in a new file plugins/gradus/tests/unit/processor/slide_note_off_test.cpp. Harness as in set_active_flush_test.cpp. Params: kArpModifierLaneLengthId = 1/31, kArpModifierLaneStep0Id = 1/255, kArpModifierLaneStep0Id+1 = 5/255. Hold 60, 64, 67, run 200 blocks of 512, release the keys, run 50 blocks. Assert that offCount[p] == onCount[p] for every pitch, and that during the run at most 2 notes are ever open. Repeat with Chord mode, with ratchet 2 on the Slide step, and with a single held key.",
+      "sources": []
+    },
+    {
+      "title": "GMF-001 incomplete: in Sequencer mode the play-edge reset wipes the panic NoteOffs, so a note hangs after a reactivation with the transport running",
+      "severity": "high",
+      "file": "plugins/gradus/src/processor/processor.cpp",
+      "line": "359-362",
+      "problem": "setActive(false) records a panic and setActive(true) keeps it with resetRetainingPanicNoteOff(), but it also sets wasTransportPlaying_ = false. If the transport plays in the first process() call, actOnHostCallFacts() sees a rising edge and calls arpCore_.reset(), which clears panicRequested_ and currentArpNotes_ before arpCore_.processBlock() can send the NoteOffs. The same happens when Source changes from Live to Sequencer in the block in which the transport starts: onParamsDelivered() requests the panic, then the play-edge reset() deletes it.",
+      "consequence": "A sequencer note that sounds while the host changes the buffer size or the sample rate, or switches the device off and on during playback, never gets its NoteOff and hangs in the downstream instrument.",
+      "evidence": "`if (isSequencer && isPlaying && !wasTransportPlaying_) { arpCore_.reset(); midiDelay_.flushWithNoteOffs(); }`. Measured on the real Processor, pattern of one note 64, deactivate + reactivate while it sounds: transport playing gives on64=2 off64=0 in the first block and on64=2 off64=1 after Stop (one note hangs for good); transport stopped gives 1/1; Live mode gives 1/1. Live to Sequencer in the play-edge block: on72=1 off72=0 for good.",
+      "suggested_fix": "Do not call reset() on the play edge. Add `void requestTransportRestart() noexcept { wasPlaying_ = false; }` to ArpeggiatorCore: the next processBlock() then sends any requested panic first and its own restart branch (`if (!wasPlaying_)`) resets the selector, the swing and all lanes and restarts the clock, and syncToMusicalPosition() re-anchors because wasPlaying_ is false. In Processor::actOnHostCallFacts replace `arpCore_.reset();` with `arpCore_.requestTransportRestart();` and keep midiDelay_.flushWithNoteOffs(). This also keeps heldNotes_ (see the finding on the transposition key). Check that sequencer_transport_gating_test.cpp and the block-rate cases stay green.",
+      "failing_test": "TEST_CASE(\"GMF-001: a Sequencer note is released after a reactivation with the transport running\", \"[processor][gradus][lifecycle][flush]\") in plugins/gradus/tests/unit/processor/set_active_flush_test.cpp: kArpSourceModeId = 1, kArpTempoSyncId = 1, kArpNoteValueId = 0.8, kArpSequencerNoteLaneLengthId = 0, step 0 pitch 64/127, rest step 0 = 0; run 5 blocks with kPlaying, setActive(false), setActive(true), run 1 block with kPlaying, then 400 blocks stopped. Assert offCount[64] == onCount[64]. Second section: a Live note 72 sounding with the transport stopped, then one block with Source = Sequencer and kPlaying; assert offCount[72] == onCount[72].",
+      "sources": []
+    },
+    {
+      "title": "Pressing Play forgets the held transposition key in Sequencer mode",
+      "severity": "medium",
+      "file": "plugins/gradus/src/processor/processor.cpp",
+      "line": "359-362",
+      "problem": "The Sequencer play edge calls arpCore_.reset(), which also clears heldNotes_ and physicalKeysHeld_. The key that is physically down is the transposition root and the base velocity of the sequencer, and the host does not send it again.",
+      "consequence": "A player who holds a key and then starts the transport hears the pattern untransposed until the key is pressed again.",
+      "evidence": "reset(): `physicalKeysHeld_ = 0; ... heldNotes_.clear();`. Measured with a one-step pattern of 64 and key 67 held: key pressed before Play gives 64 64 64 64 64 64; key pressed while playing gives 64 71 71 71 71 71.",
+      "suggested_fix": "Same change as the previous finding: processor.cpp actOnHostCallFacts calls a new ArpeggiatorCore::requestTransportRestart() (wasPlaying_ = false) instead of reset(), so the pattern restarts at step 0 and heldNotes_ stays.",
+      "failing_test": "TEST_CASE(\"Sequencer: a key held before Play transposes the pattern from the first step\", \"[processor][gradus][sequencer]\") in plugins/gradus/tests/unit/processor/source_mode_transpose_test.cpp: Source = Sequencer, one step of 64, transport stopped, note-on 67, 2 blocks, then kPlaying; assert that every NoteOn has pitch 71.",
+      "sources": []
+    },
+    {
+      "title": "Automating a Speed Curve Depth parameter (3500-3507) does nothing until the state is reloaded",
+      "severity": "medium",
+      "file": "plugins/gradus/src/processor/processor.cpp",
+      "line": "1105-1109",
+      "problem": "The eight lane depths are registered with kCanAutomate and onParam stores them in arpParams_, but applyParamsToEngine deliberately skips them. The engine depth is written only by setState and by the SpeedCurveTable message, which the editor sends only for the user's own knob edits (`if (!control.isEditing()) return;`).",
+      "consequence": "Host automation, a host's generic editor and a hardware controller move the knob and change the saved state but not the pattern. After saving and reopening the project the pattern plays differently, because setState then applies the stored value.",
+      "evidence": "Comment at 1105: `Per-lane speed curve depth: read from IMessage-set values stored directly on arpCore_`. Measured with an enabled curve on the pitch lane (values 0 to 7 semitones, key 60): message depth 0 + parameter 0 gives 60 61 62 63 64 65; message 0 + parameter 1 gives the same 60 61 62 63 64 65; message 1 gives 60 62 63 65 67 61 whatever the parameter is.",
+      "suggested_fix": "processor.cpp: in applyParamsToEngine call arpCore_.setLaneSpeedCurveDepth(i, ...) for lanes 0-7 from arpParams_.velocityLaneSpeedCurveDepth ... inversionLaneSpeedCurveDepth (the order of the depths array in setState). In notify(), where the message's depth is read, also store it into the same arpParams_ atomic, so a host that does not relay the knob's performEdit keeps the value and the next push does not undo it.",
+      "failing_test": "TEST_CASE(\"Speed Curve Depth automation reaches the engine\", \"[processor][gradus][speed-curve]\") in plugins/gradus/tests/unit/vst/speed_curve_message_test.cpp: notify a real Processor with an enabled curve for lane 2 at depth 0, then process one block with kArpPitchLaneSpeedCurveDepthId = 1.0; assert proc.arpCoreForTest().laneSpeedCurveDepth(2) == 1.0. Second assertion: a message with depth 0.3 and no parameter point, then a block with any other Discrete point, keeps 0.3.",
+      "sources": []
+    },
+    {
+      "title": "A continuous parameter change in the last reference cell before deactivation is lost",
+      "severity": "medium",
+      "file": "plugins/gradus/src/processor/processor.cpp",
+      "line": "109-139",
+      "problem": "Continuous points wait in the slicer for the next cell tick (512 samples at 44.1 kHz). setActive(false) does not call slicer_->flushPending(*this), and setActive(true) calls slicer_->reset(), which drops every pending value. block_slicer.h names flushPending as the call for setActive(false), and the eight other plugins with a slicer make it; Gradus is the only one without it.",
+      "consequence": "A gate, swing, volume or rate value that the host sends in the last 12 ms before it deactivates the plugin, or in a zero-sample flush call followed by a deactivation, disappears. The editor shows the new value while the engine and the saved state have the old one.",
+      "evidence": "`grep flushPending plugins/*/src` has no hit in plugins/gradus. Measured: kArpGateLengthId = 1.0 sent in the second 256-sample block, or in a zero-sample call, then deactivate and reactivate. getState holds the new value before the reactivation and the old value after it, also after three more blocks.",
+      "suggested_fix": "processor.cpp, Processor::setActive, first line of the else branch (state == false): `slicer_->flushPending(*this);`, before requestPanicNoteOff(). It calls onParam and onParamsDelivered, and it leaves a requested state load alone.",
+      "failing_test": "TEST_CASE(\"A pending continuous value survives a deactivation\", \"[processor][gradus][lifecycle]\") in plugins/gradus/tests/unit/processor/set_active_flush_test.cpp: run one 256-sample block, send kArpGateLengthId = 1.0 in the next one, setActive(false), setActive(true), run 3 blocks; assert that getState equals the getState bytes of an instance that got the value in its first block. Repeat with a zero-sample call.",
+      "sources": []
+    },
+    {
+      "title": "F18 incomplete: a block in which the last audition voice ends is flagged silent although it carries audio",
+      "severity": "medium",
+      "file": "plugins/gradus/src/processor/processor.cpp",
+      "line": "614-617",
+      "problem": "silenceFlags is set from whether a voice is active at the END of the slice, and each slice overwrites the flag of the slices before it. When the last release ends inside the block, or an earlier slice of the block had sound and the last one has none, the flag says silent for a buffer with signal.",
+      "consequence": "A host that honours the flag drops the whole block, so the end of a note is cut off with a click. It happens at every note that is followed by a gap, and more is lost the larger the block.",
+      "evidence": "`data.outputs[0].silenceFlags = (auditionOn && anyAuditionVoiceActive()) ? 0 : 0x3;`. Measured with one held key, default pattern, 2 s: 8 of 172 blocks of 512 are flagged silent with a peak of 0.162, 8 of 86 blocks of 1024 with a peak of 0.354, 4 of 43 blocks of 2048 with a peak of 0.497.",
+      "suggested_fix": "processor.cpp: remove the silenceFlags assignment from render() (614-617). In process(), after slicer_->run(), when data.numSamples > 0 and resolveMainOut(data) is valid, call the shared Krate::Plugins::writeSilenceFlags(data.outputs[0], out.left, out.right, numSamples) (process_bus.h), which tests the written samples of the whole call.",
+      "failing_test": "TEST_CASE(\"silenceFlags is never set for a block with audition signal\", \"[processor][gradus][audition]\") in plugins/gradus/tests/unit/processor/audition_and_tempo_test.cpp: audition on, one held key, block sizes 512 and 2048, 2 s; for every block assert that silenceFlags == 0x3 exactly when all samples are 0.",
+      "sources": []
+    },
+    {
+      "title": "Every lane playhead shows the next step, not the step that sounds",
+      "severity": "medium",
+      "file": "plugins/gradus/src/processor/processor.cpp",
+      "line": "272-286",
+      "problem": "The playhead parameters send lane.currentStep(). fireStep reads the step and then advances the lane in the same sample, so for the whole duration of a step currentStep() is the position of the following one. The editor draws that number as the playing step without a correction.",
+      "consequence": "The highlighted cell in the lanes and in the ring is one step ahead of what is heard, so a user who wants to correct a wrong note edits the wrong cell.",
+      "evidence": "`{kArpPitchPlayheadId, arpCore_.pitchLane().currentStep()}`, and arpeggiator_core.cpp:686-699 advances every lane inside fireStep. Measured on a 4-step pitch lane: sounding step 0 gives playhead 1, 1 gives 2, 2 gives 3, 3 gives 0.",
+      "suggested_fix": "arpeggiator_core: keep `std::array<uint8_t, kNumLanes> firedLaneSteps_{}`, filled in fireStep before the lanes advance (firedLaneSteps already holds lanes 0-7; add midiDelayLane_ at 8 and, in Sequencer mode, seqNoteLane_ at 9), set to 0 in resetLanes(), with a getter firedLaneStep(lane). In processor.cpp process() build the playheads array from arpCore_.firedLaneStep(0..9) in place of currentStep(). Ruinae (processor.cpp:570-577) has the same lines.",
+      "failing_test": "TEST_CASE(\"The playhead parameter names the step that sounds\", \"[processor][gradus][playhead]\") in a new file plugins/gradus/tests/unit/processor/playhead_step_test.cpp: a 4-step pitch lane 0, 1, 2, 3, key 60, outputParameterChanges connected; after every block with a NoteOn assert round(kArpPitchPlayheadId value * 32) == pitch - 60.",
+      "sources": []
+    },
+    {
+      "title": "The CURVE knob of the Sequencer Note lane is dead",
+      "severity": "medium",
+      "file": "plugins/gradus/src/processor/processor.cpp",
+      "line": "1237-1238",
+      "problem": "The depth of lane 9 is pushed to the engine, but the engine uses it only when that lane's speed curve is enabled, and nothing ever enables it: process() and setState() set the flag for lanes 0 to 7 only and the SpeedCurveTable message refuses lane >= 8. The sequencer page has no curve editor for this lane.",
+      "consequence": "A visible, automatable knob with the tooltip 'Sequencer Note lane speed-curve depth' changes nothing.",
+      "evidence": "processor.cpp:251 `for (size_t i = 0; i < 8; ++i) arpCore_.setLaneSpeedCurveEnabled(i, ...)`; notify: `if (lane < 0 || lane >= 8) return kResultFalse;`; arpeggiator_core.cpp:617 `if (laneSpeedCurveEnabled_[laneIdx].load(...) && ...`; editor.uidesc:719 binds the knob to ArpSequencerNoteLaneSpeedCurveDepth.",
+      "suggested_fix": "plugins/gradus/resources/editor.uidesc: remove the CURVE label and the ArcKnob at origin 314, 14 of the Sequencer Note lane header. Keep parameter 3810 registered, so old states and automation still load. (A curve editor for lane 9 would be a new feature.)",
+      "failing_test": "TEST_CASE(\"The editor offers no speed-curve depth for a lane without a speed curve\", \"[gradus][ui]\") in plugins/gradus/tests/unit/ui: open the editor and assert that no control has the tag kArpSequencerNoteLaneSpeedCurveDepthId or kArpMidiDelayLaneSpeedCurveDepthId.",
+      "sources": []
+    },
+    {
+      "title": "The audition clicks when the same pitch is struck again while it still sounds or releases",
+      "severity": "medium",
+      "file": "plugins/gradus/src/dsp/audition_voice.h",
+      "line": "57-64",
+      "problem": "The voice allocator gives a repeated pitch the same voice, and noteOn() sets envLevel_ to 0 at once although the voice may be at sustain level or in its 30 ms release. The output jumps from its current value to 0 in one sample.",
+      "consequence": "One held key, or any repeated note, clicks at each step when the gap between the notes is shorter than the 30 ms release, as with a gate of 90 % or more at the default rate.",
+      "evidence": "`envPhase_ = EnvPhase::Attack; envLevel_ = 0.0f;`. Measured with key 48, sine, volume 1: the largest sample-to-sample step is 0.453 at 100 % gate and 0.068 at 90 %; it is 0.0146 at 80 %, and a full-level sine of that pitch has at most 0.0186.",
+      "suggested_fix": "audition_voice.h, noteOn(): remove `envLevel_ = 0.0f;`, so the attack rises from the current level (the oscillator phase already runs on). reset(), which a hard steal and the activation call, still sets it to 0, so a fresh voice is unchanged.",
+      "failing_test": "TEST_CASE(\"Audition: a repeated pitch does not click\", \"[processor][gradus][audition]\") in plugins/gradus/tests/unit/processor/audition_polyphony_test.cpp: audition on, sine, volume 1, key 48, gate 100 %, 2 s; assert that the largest absolute sample-to-sample difference stays below 0.05.",
+      "sources": []
+    },
+    {
+      "title": "A deactivation drops a release that is deferred by Humanize",
+      "severity": "low",
+      "file": "dsp/include/krate/dsp/processors/arpeggiator_core.h",
+      "line": "295-311",
+      "problem": "resetRetainingPanicNoteOff() saves currentArpNotes_ but not the NoteOffs that wait in deferredEvents_ for a positive humanize offset.",
+      "consequence": "A deactivation in those few milliseconds leaves the previous note hanging.",
+      "evidence": "`const auto savedNotes = currentArpNotes_;` is the only saved list, and reset() sets deferredEventCount_ = 0.",
+      "suggested_fix": "Before the reset, append the pitch of every deferred NoteOff (and every pending one) that is not yet in savedNotes.",
+      "failing_test": "",
+      "sources": []
+    },
+    {
+      "title": "Switching the audition off during a note cuts it with a click",
+      "severity": "low",
+      "file": "plugins/gradus/src/processor/processor.cpp",
+      "line": "604-612",
+      "problem": "With audition off nothing renders and resetAuditionVoices() silences every voice at once.",
+      "consequence": "The monitor clicks when it is switched off during a note.",
+      "evidence": "`if (!auditionOn && anyAuditionVoiceActive()) { ... resetAuditionVoices(); }`",
+      "suggested_fix": "On the switch release all voices and keep rendering until the last 30 ms release has ended.",
+      "failing_test": "",
+      "sources": []
+    }
+  ],
+  "covered": [
+    "plugins/gradus/src/processor/processor.cpp",
+    "plugins/gradus/src/processor/processor.h",
+    "plugins/gradus/src/dsp/audition_voice.h",
+    "plugins/gradus/src/parameters/speed_curve_message.h",
+    "plugins/shared/src/processor/block_slicer.h",
+    "plugins/shared/src/processor/block_automation.h (lines 100-345)",
+    "plugins/shared/src/processor/host_transport.h",
+    "plugins/shared/src/processor/process_bus.h",
+    "plugins/shared/src/midi/midi_event_dispatcher.h",
+    "dsp/include/krate/dsp/primitives/arp_lane.h",
+    "dsp/include/krate/dsp/processors/arpeggiator_core.h (setters, reset, panic, deferred events)",
+    "dsp/include/krate/dsp/processors/arpeggiator_core.cpp (processBlockImpl, the source and lane part and the emission part of fireStep)",
+    "dsp/include/krate/dsp/systems/voice_allocator.h (noteOn, noteOff, voiceFinished)",
+    "plugins/shared/src/processor/block_event_cursor.h"
+  ],
+  "not_checked": [
+    "the rest of block_automation.h (curve interpolation, point pool overflow)",
+    "no thread sanitizer run: the speed-curve hand-over and setState during process were followed by reading only",
+    "the findings were measured with a scratch program on the real Processor, not with the repository's test suite"
+  ]
+}

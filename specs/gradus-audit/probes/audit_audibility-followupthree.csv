@@ -1,0 +1,6 @@
+what
+Dotted_Echo | as shipped: mean 107.2 ms [31ms x128; 67ms x128; 142ms x128; 187ms x128; ] | gate scale 1.0x: mean 271.9 ms [187ms x128; 300ms x384; ] | notes 512/512
+Fading_Canon | as shipped: mean 84.6 ms [2ms x83; 3ms x36; 5ms x82; 6ms x34; 12ms x78; 13ms x33; 29ms x74; 30ms x34; 70ms x76; 71ms x29; 167ms x57; 168ms x52; 297ms x28; 299ms x24; ] | gate scale 1.0x: mean 384.2 ms [298ms x24; 299ms x26; 301ms x22; 399ms x148; 400ms x603; ] | notes 890/890
+Fifth_Cascade | as shipped: mean 90.8 ms [7ms x256; 20ms x256; 54ms x256; 147ms x256; 225ms x256; ] | gate scale 1.0x: mean 364.7 ms [225ms x256; 400ms x1023; ] | notes 1280/1280
+Octave_Rain | as shipped: mean 21.3 ms [1ms x256; 6ms x256; 26ms x256; 50ms x256; ] | gate scale 1.0x: mean 87.5 ms [50ms x256; 100ms x768; ] | notes 1024/1024
+Scatter_Delay | as shipped: mean 64.0 ms [29ms x32; 33ms x32; 44ms x32; 59ms x32; 62ms x256; 63ms x32; 71ms x32; 94ms x32; 126ms x32; ] | gate scale 1.0x: mean 125.0 ms [62ms x256; 133ms x64; 150ms x64; 200ms x64; 266ms x64; ] | notes 512/512

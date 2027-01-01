@@ -1,0 +1,4025 @@
+what,scale,root,held,offset,expected,got
+lane,Major,0,60,-24,19,19
+lane,Major,0,60,-23,21,21
+lane,Major,0,60,-22,23,23
+lane,Major,0,60,-21,24,24
+lane,Major,0,60,-20,26,26
+lane,Major,0,60,-19,28,28
+lane,Major,0,60,-18,29,29
+lane,Major,0,60,-17,31,31
+lane,Major,0,60,-16,33,33
+lane,Major,0,60,-15,35,35
+lane,Major,0,60,-14,36,36
+lane,Major,0,60,-13,38,38
+lane,Major,0,60,-12,40,40
+lane,Major,0,60,-11,41,41
+lane,Major,0,60,-10,43,43
+lane,Major,0,60,-9,45,45
+lane,Major,0,60,-8,47,47
+lane,Major,0,60,-7,48,48
+lane,Major,0,60,-6,50,50
+lane,Major,0,60,-5,52,52
+lane,Major,0,60,-4,53,53
+lane,Major,0,60,-3,55,55
+lane,Major,0,60,-2,57,57
+lane,Major,0,60,-1,59,59
+lane,Major,0,60,0,60,60
+lane,Major,0,60,0,60,60
+lane,Major,0,60,1,62,62
+lane,Major,0,60,2,64,64
+lane,Major,0,60,3,65,65
+lane,Major,0,60,4,67,67
+lane,Major,0,60,5,69,69
+lane,Major,0,60,6,71,71
+lane,Major,0,60,7,72,72
+lane,Major,0,60,8,74,74
+lane,Major,0,60,9,76,76
+lane,Major,0,60,10,77,77
+lane,Major,0,60,11,79,79
+lane,Major,0,60,12,81,81
+lane,Major,0,60,13,83,83
+lane,Major,0,60,14,84,84
+lane,Major,0,60,15,86,86
+lane,Major,0,60,16,88,88
+lane,Major,0,60,17,89,89
+lane,Major,0,60,18,91,91
+lane,Major,0,60,19,93,93
+lane,Major,0,60,20,95,95
+lane,Major,0,60,21,96,96
+lane,Major,0,60,22,98,98
+lane,Major,0,60,23,100,100
+lane,Major,0,60,24,101,101
+transpose,Major,0,60,-24,19,19
+transpose,Major,0,60,-23,21,21
+transpose,Major,0,60,-22,23,23
+transpose,Major,0,60,-21,24,24
+transpose,Major,0,60,-20,26,26
+transpose,Major,0,60,-19,28,28
+transpose,Major,0,60,-18,29,29
+transpose,Major,0,60,-17,31,31
+transpose,Major,0,60,-16,33,33
+transpose,Major,0,60,-15,35,35
+transpose,Major,0,60,-14,36,36
+transpose,Major,0,60,-13,38,38
+transpose,Major,0,60,-12,40,40
+transpose,Major,0,60,-11,41,41
+transpose,Major,0,60,-10,43,43
+transpose,Major,0,60,-9,45,45
+transpose,Major,0,60,-8,47,47
+transpose,Major,0,60,-7,48,48
+transpose,Major,0,60,-6,50,50
+transpose,Major,0,60,-5,52,52
+transpose,Major,0,60,-4,53,53
+transpose,Major,0,60,-3,55,55
+transpose,Major,0,60,-2,57,57
+transpose,Major,0,60,-1,59,59
+transpose,Major,0,60,0,60,60
+transpose,Major,0,60,1,62,62
+transpose,Major,0,60,2,64,64
+transpose,Major,0,60,3,65,65
+transpose,Major,0,60,4,67,67
+transpose,Major,0,60,5,69,69
+transpose,Major,0,60,6,71,71
+transpose,Major,0,60,7,72,72
+transpose,Major,0,60,8,74,74
+transpose,Major,0,60,9,76,76
+transpose,Major,0,60,10,77,77
+transpose,Major,0,60,11,79,79
+transpose,Major,0,60,12,81,81
+transpose,Major,0,60,13,83,83
+transpose,Major,0,60,14,84,84
+transpose,Major,0,60,15,86,86
+transpose,Major,0,60,16,88,88
+transpose,Major,0,60,17,89,89
+transpose,Major,0,60,18,91,91
+transpose,Major,0,60,19,93,93
+transpose,Major,0,60,20,95,95
+transpose,Major,0,60,21,96,96
+transpose,Major,0,60,22,98,98
+transpose,Major,0,60,23,100,100
+transpose,Major,0,60,24,101,101
+lane,Major,9,69,-24,28,28
+lane,Major,9,69,-23,30,30
+lane,Major,9,69,-22,32,32
+lane,Major,9,69,-21,33,33
+lane,Major,9,69,-20,35,35
+lane,Major,9,69,-19,37,37
+lane,Major,9,69,-18,38,38
+lane,Major,9,69,-17,40,40
+lane,Major,9,69,-16,42,42
+lane,Major,9,69,-15,44,44
+lane,Major,9,69,-14,45,45
+lane,Major,9,69,-13,47,47
+lane,Major,9,69,-12,49,49
+lane,Major,9,69,-11,50,50
+lane,Major,9,69,-10,52,52
+lane,Major,9,69,-9,54,54
+lane,Major,9,69,-8,56,56
+lane,Major,9,69,-7,57,57
+lane,Major,9,69,-6,59,59
+lane,Major,9,69,-5,61,61
+lane,Major,9,69,-4,62,62
+lane,Major,9,69,-3,64,64
+lane,Major,9,69,-2,66,66
+lane,Major,9,69,-1,68,68
+lane,Major,9,69,0,69,69
+lane,Major,9,69,0,69,69
+lane,Major,9,69,1,71,71
+lane,Major,9,69,2,73,73
+lane,Major,9,69,3,74,74
+lane,Major,9,69,4,76,76
+lane,Major,9,69,5,78,78
+lane,Major,9,69,6,80,80
+lane,Major,9,69,7,81,81
+lane,Major,9,69,8,83,83
+lane,Major,9,69,9,85,85
+lane,Major,9,69,10,86,86
+lane,Major,9,69,11,88,88
+lane,Major,9,69,12,90,90
+lane,Major,9,69,13,92,92
+lane,Major,9,69,14,93,93
+lane,Major,9,69,15,95,95
+lane,Major,9,69,16,97,97
+lane,Major,9,69,17,98,98
+lane,Major,9,69,18,100,100
+lane,Major,9,69,19,102,102
+lane,Major,9,69,20,104,104
+lane,Major,9,69,21,105,105
+lane,Major,9,69,22,107,107
+lane,Major,9,69,23,109,109
+lane,Major,9,69,24,110,110
+transpose,Major,9,69,-24,28,28
+transpose,Major,9,69,-23,30,30
+transpose,Major,9,69,-22,32,32
+transpose,Major,9,69,-21,33,33
+transpose,Major,9,69,-20,35,35
+transpose,Major,9,69,-19,37,37
+transpose,Major,9,69,-18,38,38
+transpose,Major,9,69,-17,40,40
+transpose,Major,9,69,-16,42,42
+transpose,Major,9,69,-15,44,44
+transpose,Major,9,69,-14,45,45
+transpose,Major,9,69,-13,47,47
+transpose,Major,9,69,-12,49,49
+transpose,Major,9,69,-11,50,50
+transpose,Major,9,69,-10,52,52
+transpose,Major,9,69,-9,54,54
+transpose,Major,9,69,-8,56,56
+transpose,Major,9,69,-7,57,57
+transpose,Major,9,69,-6,59,59
+transpose,Major,9,69,-5,61,61
+transpose,Major,9,69,-4,62,62
+transpose,Major,9,69,-3,64,64
+transpose,Major,9,69,-2,66,66
+transpose,Major,9,69,-1,68,68
+transpose,Major,9,69,0,69,69
+transpose,Major,9,69,1,71,71
+transpose,Major,9,69,2,73,73
+transpose,Major,9,69,3,74,74
+transpose,Major,9,69,4,76,76
+transpose,Major,9,69,5,78,78
+transpose,Major,9,69,6,80,80
+transpose,Major,9,69,7,81,81
+transpose,Major,9,69,8,83,83
+transpose,Major,9,69,9,85,85
+transpose,Major,9,69,10,86,86
+transpose,Major,9,69,11,88,88
+transpose,Major,9,69,12,90,90
+transpose,Major,9,69,13,92,92
+transpose,Major,9,69,14,93,93
+transpose,Major,9,69,15,95,95
+transpose,Major,9,69,16,97,97
+transpose,Major,9,69,17,98,98
+transpose,Major,9,69,18,100,100
+transpose,Major,9,69,19,102,102
+transpose,Major,9,69,20,104,104
+transpose,Major,9,69,21,105,105
+transpose,Major,9,69,22,107,107
+transpose,Major,9,69,23,109,109
+transpose,Major,9,69,24,110,110
+lane,NaturalMinor,0,60,-24,19,19
+lane,NaturalMinor,0,60,-23,20,20
+lane,NaturalMinor,0,60,-22,22,22
+lane,NaturalMinor,0,60,-21,24,24
+lane,NaturalMinor,0,60,-20,26,26
+lane,NaturalMinor,0,60,-19,27,27
+lane,NaturalMinor,0,60,-18,29,29
+lane,NaturalMinor,0,60,-17,31,31
+lane,NaturalMinor,0,60,-16,32,32
+lane,NaturalMinor,0,60,-15,34,34
+lane,NaturalMinor,0,60,-14,36,36
+lane,NaturalMinor,0,60,-13,38,38
+lane,NaturalMinor,0,60,-12,39,39
+lane,NaturalMinor,0,60,-11,41,41
+lane,NaturalMinor,0,60,-10,43,43
+lane,NaturalMinor,0,60,-9,44,44
+lane,NaturalMinor,0,60,-8,46,46
+lane,NaturalMinor,0,60,-7,48,48
+lane,NaturalMinor,0,60,-6,50,50
+lane,NaturalMinor,0,60,-5,51,51
+lane,NaturalMinor,0,60,-4,53,53
+lane,NaturalMinor,0,60,-3,55,55
+lane,NaturalMinor,0,60,-2,56,56
+lane,NaturalMinor,0,60,-1,58,58
+lane,NaturalMinor,0,60,0,60,60
+lane,NaturalMinor,0,60,0,60,60
+lane,NaturalMinor,0,60,1,62,62
+lane,NaturalMinor,0,60,2,63,63
+lane,NaturalMinor,0,60,3,65,65
+lane,NaturalMinor,0,60,4,67,67
+lane,NaturalMinor,0,60,5,68,68
+lane,NaturalMinor,0,60,6,70,70
+lane,NaturalMinor,0,60,7,72,72
+lane,NaturalMinor,0,60,8,74,74
+lane,NaturalMinor,0,60,9,75,75
+lane,NaturalMinor,0,60,10,77,77
+lane,NaturalMinor,0,60,11,79,79
+lane,NaturalMinor,0,60,12,80,80
+lane,NaturalMinor,0,60,13,82,82
+lane,NaturalMinor,0,60,14,84,84
+lane,NaturalMinor,0,60,15,86,86
+lane,NaturalMinor,0,60,16,87,87
+lane,NaturalMinor,0,60,17,89,89
+lane,NaturalMinor,0,60,18,91,91
+lane,NaturalMinor,0,60,19,92,92
+lane,NaturalMinor,0,60,20,94,94
+lane,NaturalMinor,0,60,21,96,96
+lane,NaturalMinor,0,60,22,98,98
+lane,NaturalMinor,0,60,23,99,99
+lane,NaturalMinor,0,60,24,101,101
+transpose,NaturalMinor,0,60,-24,19,19
+transpose,NaturalMinor,0,60,-23,20,20
+transpose,NaturalMinor,0,60,-22,22,22
+transpose,NaturalMinor,0,60,-21,24,24
+transpose,NaturalMinor,0,60,-20,26,26
+transpose,NaturalMinor,0,60,-19,27,27
+transpose,NaturalMinor,0,60,-18,29,29
+transpose,NaturalMinor,0,60,-17,31,31
+transpose,NaturalMinor,0,60,-16,32,32
+transpose,NaturalMinor,0,60,-15,34,34
+transpose,NaturalMinor,0,60,-14,36,36
+transpose,NaturalMinor,0,60,-13,38,38
+transpose,NaturalMinor,0,60,-12,39,39
+transpose,NaturalMinor,0,60,-11,41,41
+transpose,NaturalMinor,0,60,-10,43,43
+transpose,NaturalMinor,0,60,-9,44,44
+transpose,NaturalMinor,0,60,-8,46,46
+transpose,NaturalMinor,0,60,-7,48,48
+transpose,NaturalMinor,0,60,-6,50,50
+transpose,NaturalMinor,0,60,-5,51,51
+transpose,NaturalMinor,0,60,-4,53,53
+transpose,NaturalMinor,0,60,-3,55,55
+transpose,NaturalMinor,0,60,-2,56,56
+transpose,NaturalMinor,0,60,-1,58,58
+transpose,NaturalMinor,0,60,0,60,60
+transpose,NaturalMinor,0,60,1,62,62
+transpose,NaturalMinor,0,60,2,63,63
+transpose,NaturalMinor,0,60,3,65,65
+transpose,NaturalMinor,0,60,4,67,67
+transpose,NaturalMinor,0,60,5,68,68
+transpose,NaturalMinor,0,60,6,70,70
+transpose,NaturalMinor,0,60,7,72,72
+transpose,NaturalMinor,0,60,8,74,74
+transpose,NaturalMinor,0,60,9,75,75
+transpose,NaturalMinor,0,60,10,77,77
+transpose,NaturalMinor,0,60,11,79,79
+transpose,NaturalMinor,0,60,12,80,80
+transpose,NaturalMinor,0,60,13,82,82
+transpose,NaturalMinor,0,60,14,84,84
+transpose,NaturalMinor,0,60,15,86,86
+transpose,NaturalMinor,0,60,16,87,87
+transpose,NaturalMinor,0,60,17,89,89
+transpose,NaturalMinor,0,60,18,91,91
+transpose,NaturalMinor,0,60,19,92,92
+transpose,NaturalMinor,0,60,20,94,94
+transpose,NaturalMinor,0,60,21,96,96
+transpose,NaturalMinor,0,60,22,98,98
+transpose,NaturalMinor,0,60,23,99,99
+transpose,NaturalMinor,0,60,24,101,101
+lane,NaturalMinor,9,69,-24,28,28
+lane,NaturalMinor,9,69,-23,29,29
+lane,NaturalMinor,9,69,-22,31,31
+lane,NaturalMinor,9,69,-21,33,33
+lane,NaturalMinor,9,69,-20,35,35
+lane,NaturalMinor,9,69,-19,36,36
+lane,NaturalMinor,9,69,-18,38,38
+lane,NaturalMinor,9,69,-17,40,40
+lane,NaturalMinor,9,69,-16,41,41
+lane,NaturalMinor,9,69,-15,43,43
+lane,NaturalMinor,9,69,-14,45,45
+lane,NaturalMinor,9,69,-13,47,47
+lane,NaturalMinor,9,69,-12,48,48
+lane,NaturalMinor,9,69,-11,50,50
+lane,NaturalMinor,9,69,-10,52,52
+lane,NaturalMinor,9,69,-9,53,53
+lane,NaturalMinor,9,69,-8,55,55
+lane,NaturalMinor,9,69,-7,57,57
+lane,NaturalMinor,9,69,-6,59,59
+lane,NaturalMinor,9,69,-5,60,60
+lane,NaturalMinor,9,69,-4,62,62
+lane,NaturalMinor,9,69,-3,64,64
+lane,NaturalMinor,9,69,-2,65,65
+lane,NaturalMinor,9,69,-1,67,67
+lane,NaturalMinor,9,69,0,69,69
+lane,NaturalMinor,9,69,0,69,69
+lane,NaturalMinor,9,69,1,71,71
+lane,NaturalMinor,9,69,2,72,72
+lane,NaturalMinor,9,69,3,74,74
+lane,NaturalMinor,9,69,4,76,76
+lane,NaturalMinor,9,69,5,77,77
+lane,NaturalMinor,9,69,6,79,79
+lane,NaturalMinor,9,69,7,81,81
+lane,NaturalMinor,9,69,8,83,83
+lane,NaturalMinor,9,69,9,84,84
+lane,NaturalMinor,9,69,10,86,86
+lane,NaturalMinor,9,69,11,88,88
+lane,NaturalMinor,9,69,12,89,89
+lane,NaturalMinor,9,69,13,91,91
+lane,NaturalMinor,9,69,14,93,93
+lane,NaturalMinor,9,69,15,95,95
+lane,NaturalMinor,9,69,16,96,96
+lane,NaturalMinor,9,69,17,98,98
+lane,NaturalMinor,9,69,18,100,100
+lane,NaturalMinor,9,69,19,101,101
+lane,NaturalMinor,9,69,20,103,103
+lane,NaturalMinor,9,69,21,105,105
+lane,NaturalMinor,9,69,22,107,107
+lane,NaturalMinor,9,69,23,108,108
+lane,NaturalMinor,9,69,24,110,110
+transpose,NaturalMinor,9,69,-24,28,28
+transpose,NaturalMinor,9,69,-23,29,29
+transpose,NaturalMinor,9,69,-22,31,31
+transpose,NaturalMinor,9,69,-21,33,33
+transpose,NaturalMinor,9,69,-20,35,35
+transpose,NaturalMinor,9,69,-19,36,36
+transpose,NaturalMinor,9,69,-18,38,38
+transpose,NaturalMinor,9,69,-17,40,40
+transpose,NaturalMinor,9,69,-16,41,41
+transpose,NaturalMinor,9,69,-15,43,43
+transpose,NaturalMinor,9,69,-14,45,45
+transpose,NaturalMinor,9,69,-13,47,47
+transpose,NaturalMinor,9,69,-12,48,48
+transpose,NaturalMinor,9,69,-11,50,50
+transpose,NaturalMinor,9,69,-10,52,52
+transpose,NaturalMinor,9,69,-9,53,53
+transpose,NaturalMinor,9,69,-8,55,55
+transpose,NaturalMinor,9,69,-7,57,57
+transpose,NaturalMinor,9,69,-6,59,59
+transpose,NaturalMinor,9,69,-5,60,60
+transpose,NaturalMinor,9,69,-4,62,62
+transpose,NaturalMinor,9,69,-3,64,64
+transpose,NaturalMinor,9,69,-2,65,65
+transpose,NaturalMinor,9,69,-1,67,67
+transpose,NaturalMinor,9,69,0,69,69
+transpose,NaturalMinor,9,69,1,71,71
+transpose,NaturalMinor,9,69,2,72,72
+transpose,NaturalMinor,9,69,3,74,74
+transpose,NaturalMinor,9,69,4,76,76
+transpose,NaturalMinor,9,69,5,77,77
+transpose,NaturalMinor,9,69,6,79,79
+transpose,NaturalMinor,9,69,7,81,81
+transpose,NaturalMinor,9,69,8,83,83
+transpose,NaturalMinor,9,69,9,84,84
+transpose,NaturalMinor,9,69,10,86,86
+transpose,NaturalMinor,9,69,11,88,88
+transpose,NaturalMinor,9,69,12,89,89
+transpose,NaturalMinor,9,69,13,91,91
+transpose,NaturalMinor,9,69,14,93,93
+transpose,NaturalMinor,9,69,15,95,95
+transpose,NaturalMinor,9,69,16,96,96
+transpose,NaturalMinor,9,69,17,98,98
+transpose,NaturalMinor,9,69,18,100,100
+transpose,NaturalMinor,9,69,19,101,101
+transpose,NaturalMinor,9,69,20,103,103
+transpose,NaturalMinor,9,69,21,105,105
+transpose,NaturalMinor,9,69,22,107,107
+transpose,NaturalMinor,9,69,23,108,108
+transpose,NaturalMinor,9,69,24,110,110
+lane,HarmonicMinor,0,60,-24,19,19
+lane,HarmonicMinor,0,60,-23,20,20
+lane,HarmonicMinor,0,60,-22,23,23
+lane,HarmonicMinor,0,60,-21,24,24
+lane,HarmonicMinor,0,60,-20,26,26
+lane,HarmonicMinor,0,60,-19,27,27
+lane,HarmonicMinor,0,60,-18,29,29
+lane,HarmonicMinor,0,60,-17,31,31
+lane,HarmonicMinor,0,60,-16,32,32
+lane,HarmonicMinor,0,60,-15,35,35
+lane,HarmonicMinor,0,60,-14,36,36
+lane,HarmonicMinor,0,60,-13,38,38
+lane,HarmonicMinor,0,60,-12,39,39
+lane,HarmonicMinor,0,60,-11,41,41
+lane,HarmonicMinor,0,60,-10,43,43
+lane,HarmonicMinor,0,60,-9,44,44
+lane,HarmonicMinor,0,60,-8,47,47
+lane,HarmonicMinor,0,60,-7,48,48
+lane,HarmonicMinor,0,60,-6,50,50
+lane,HarmonicMinor,0,60,-5,51,51
+lane,HarmonicMinor,0,60,-4,53,53
+lane,HarmonicMinor,0,60,-3,55,55
+lane,HarmonicMinor,0,60,-2,56,56
+lane,HarmonicMinor,0,60,-1,59,59
+lane,HarmonicMinor,0,60,0,60,60
+lane,HarmonicMinor,0,60,0,60,60
+lane,HarmonicMinor,0,60,1,62,62
+lane,HarmonicMinor,0,60,2,63,63
+lane,HarmonicMinor,0,60,3,65,65
+lane,HarmonicMinor,0,60,4,67,67
+lane,HarmonicMinor,0,60,5,68,68
+lane,HarmonicMinor,0,60,6,71,71
+lane,HarmonicMinor,0,60,7,72,72
+lane,HarmonicMinor,0,60,8,74,74
+lane,HarmonicMinor,0,60,9,75,75
+lane,HarmonicMinor,0,60,10,77,77
+lane,HarmonicMinor,0,60,11,79,79
+lane,HarmonicMinor,0,60,12,80,80
+lane,HarmonicMinor,0,60,13,83,83
+lane,HarmonicMinor,0,60,14,84,84
+lane,HarmonicMinor,0,60,15,86,86
+lane,HarmonicMinor,0,60,16,87,87
+lane,HarmonicMinor,0,60,17,89,89
+lane,HarmonicMinor,0,60,18,91,91
+lane,HarmonicMinor,0,60,19,92,92
+lane,HarmonicMinor,0,60,20,95,95
+lane,HarmonicMinor,0,60,21,96,96
+lane,HarmonicMinor,0,60,22,98,98
+lane,HarmonicMinor,0,60,23,99,99
+lane,HarmonicMinor,0,60,24,101,101
+transpose,HarmonicMinor,0,60,-24,19,19
+transpose,HarmonicMinor,0,60,-23,20,20
+transpose,HarmonicMinor,0,60,-22,23,23
+transpose,HarmonicMinor,0,60,-21,24,24
+transpose,HarmonicMinor,0,60,-20,26,26
+transpose,HarmonicMinor,0,60,-19,27,27
+transpose,HarmonicMinor,0,60,-18,29,29
+transpose,HarmonicMinor,0,60,-17,31,31
+transpose,HarmonicMinor,0,60,-16,32,32
+transpose,HarmonicMinor,0,60,-15,35,35
+transpose,HarmonicMinor,0,60,-14,36,36
+transpose,HarmonicMinor,0,60,-13,38,38
+transpose,HarmonicMinor,0,60,-12,39,39
+transpose,HarmonicMinor,0,60,-11,41,41
+transpose,HarmonicMinor,0,60,-10,43,43
+transpose,HarmonicMinor,0,60,-9,44,44
+transpose,HarmonicMinor,0,60,-8,47,47
+transpose,HarmonicMinor,0,60,-7,48,48
+transpose,HarmonicMinor,0,60,-6,50,50
+transpose,HarmonicMinor,0,60,-5,51,51
+transpose,HarmonicMinor,0,60,-4,53,53
+transpose,HarmonicMinor,0,60,-3,55,55
+transpose,HarmonicMinor,0,60,-2,56,56
+transpose,HarmonicMinor,0,60,-1,59,59
+transpose,HarmonicMinor,0,60,0,60,60
+transpose,HarmonicMinor,0,60,1,62,62
+transpose,HarmonicMinor,0,60,2,63,63
+transpose,HarmonicMinor,0,60,3,65,65
+transpose,HarmonicMinor,0,60,4,67,67
+transpose,HarmonicMinor,0,60,5,68,68
+transpose,HarmonicMinor,0,60,6,71,71
+transpose,HarmonicMinor,0,60,7,72,72
+transpose,HarmonicMinor,0,60,8,74,74
+transpose,HarmonicMinor,0,60,9,75,75
+transpose,HarmonicMinor,0,60,10,77,77
+transpose,HarmonicMinor,0,60,11,79,79
+transpose,HarmonicMinor,0,60,12,80,80
+transpose,HarmonicMinor,0,60,13,83,83
+transpose,HarmonicMinor,0,60,14,84,84
+transpose,HarmonicMinor,0,60,15,86,86
+transpose,HarmonicMinor,0,60,16,87,87
+transpose,HarmonicMinor,0,60,17,89,89
+transpose,HarmonicMinor,0,60,18,91,91
+transpose,HarmonicMinor,0,60,19,92,92
+transpose,HarmonicMinor,0,60,20,95,95
+transpose,HarmonicMinor,0,60,21,96,96
+transpose,HarmonicMinor,0,60,22,98,98
+transpose,HarmonicMinor,0,60,23,99,99
+transpose,HarmonicMinor,0,60,24,101,101
+lane,HarmonicMinor,9,69,-24,28,28
+lane,HarmonicMinor,9,69,-23,29,29
+lane,HarmonicMinor,9,69,-22,32,32
+lane,HarmonicMinor,9,69,-21,33,33
+lane,HarmonicMinor,9,69,-20,35,35
+lane,HarmonicMinor,9,69,-19,36,36
+lane,HarmonicMinor,9,69,-18,38,38
+lane,HarmonicMinor,9,69,-17,40,40
+lane,HarmonicMinor,9,69,-16,41,41
+lane,HarmonicMinor,9,69,-15,44,44
+lane,HarmonicMinor,9,69,-14,45,45
+lane,HarmonicMinor,9,69,-13,47,47
+lane,HarmonicMinor,9,69,-12,48,48
+lane,HarmonicMinor,9,69,-11,50,50
+lane,HarmonicMinor,9,69,-10,52,52
+lane,HarmonicMinor,9,69,-9,53,53
+lane,HarmonicMinor,9,69,-8,56,56
+lane,HarmonicMinor,9,69,-7,57,57
+lane,HarmonicMinor,9,69,-6,59,59
+lane,HarmonicMinor,9,69,-5,60,60
+lane,HarmonicMinor,9,69,-4,62,62
+lane,HarmonicMinor,9,69,-3,64,64
+lane,HarmonicMinor,9,69,-2,65,65
+lane,HarmonicMinor,9,69,-1,68,68
+lane,HarmonicMinor,9,69,0,69,69
+lane,HarmonicMinor,9,69,0,69,69
+lane,HarmonicMinor,9,69,1,71,71
+lane,HarmonicMinor,9,69,2,72,72
+lane,HarmonicMinor,9,69,3,74,74
+lane,HarmonicMinor,9,69,4,76,76
+lane,HarmonicMinor,9,69,5,77,77
+lane,HarmonicMinor,9,69,6,80,80
+lane,HarmonicMinor,9,69,7,81,81
+lane,HarmonicMinor,9,69,8,83,83
+lane,HarmonicMinor,9,69,9,84,84
+lane,HarmonicMinor,9,69,10,86,86
+lane,HarmonicMinor,9,69,11,88,88
+lane,HarmonicMinor,9,69,12,89,89
+lane,HarmonicMinor,9,69,13,92,92
+lane,HarmonicMinor,9,69,14,93,93
+lane,HarmonicMinor,9,69,15,95,95
+lane,HarmonicMinor,9,69,16,96,96
+lane,HarmonicMinor,9,69,17,98,98
+lane,HarmonicMinor,9,69,18,100,100
+lane,HarmonicMinor,9,69,19,101,101
+lane,HarmonicMinor,9,69,20,104,104
+lane,HarmonicMinor,9,69,21,105,105
+lane,HarmonicMinor,9,69,22,107,107
+lane,HarmonicMinor,9,69,23,108,108
+lane,HarmonicMinor,9,69,24,110,110
+transpose,HarmonicMinor,9,69,-24,28,28
+transpose,HarmonicMinor,9,69,-23,29,29
+transpose,HarmonicMinor,9,69,-22,32,32
+transpose,HarmonicMinor,9,69,-21,33,33
+transpose,HarmonicMinor,9,69,-20,35,35
+transpose,HarmonicMinor,9,69,-19,36,36
+transpose,HarmonicMinor,9,69,-18,38,38
+transpose,HarmonicMinor,9,69,-17,40,40
+transpose,HarmonicMinor,9,69,-16,41,41
+transpose,HarmonicMinor,9,69,-15,44,44
+transpose,HarmonicMinor,9,69,-14,45,45
+transpose,HarmonicMinor,9,69,-13,47,47
+transpose,HarmonicMinor,9,69,-12,48,48
+transpose,HarmonicMinor,9,69,-11,50,50
+transpose,HarmonicMinor,9,69,-10,52,52
+transpose,HarmonicMinor,9,69,-9,53,53
+transpose,HarmonicMinor,9,69,-8,56,56
+transpose,HarmonicMinor,9,69,-7,57,57
+transpose,HarmonicMinor,9,69,-6,59,59
+transpose,HarmonicMinor,9,69,-5,60,60
+transpose,HarmonicMinor,9,69,-4,62,62
+transpose,HarmonicMinor,9,69,-3,64,64
+transpose,HarmonicMinor,9,69,-2,65,65
+transpose,HarmonicMinor,9,69,-1,68,68
+transpose,HarmonicMinor,9,69,0,69,69
+transpose,HarmonicMinor,9,69,1,71,71
+transpose,HarmonicMinor,9,69,2,72,72
+transpose,HarmonicMinor,9,69,3,74,74
+transpose,HarmonicMinor,9,69,4,76,76
+transpose,HarmonicMinor,9,69,5,77,77
+transpose,HarmonicMinor,9,69,6,80,80
+transpose,HarmonicMinor,9,69,7,81,81
+transpose,HarmonicMinor,9,69,8,83,83
+transpose,HarmonicMinor,9,69,9,84,84
+transpose,HarmonicMinor,9,69,10,86,86
+transpose,HarmonicMinor,9,69,11,88,88
+transpose,HarmonicMinor,9,69,12,89,89
+transpose,HarmonicMinor,9,69,13,92,92
+transpose,HarmonicMinor,9,69,14,93,93
+transpose,HarmonicMinor,9,69,15,95,95
+transpose,HarmonicMinor,9,69,16,96,96
+transpose,HarmonicMinor,9,69,17,98,98
+transpose,HarmonicMinor,9,69,18,100,100
+transpose,HarmonicMinor,9,69,19,101,101
+transpose,HarmonicMinor,9,69,20,104,104
+transpose,HarmonicMinor,9,69,21,105,105
+transpose,HarmonicMinor,9,69,22,107,107
+transpose,HarmonicMinor,9,69,23,108,108
+transpose,HarmonicMinor,9,69,24,110,110
+lane,MelodicMinor,0,60,-24,19,19
+lane,MelodicMinor,0,60,-23,21,21
+lane,MelodicMinor,0,60,-22,23,23
+lane,MelodicMinor,0,60,-21,24,24
+lane,MelodicMinor,0,60,-20,26,26
+lane,MelodicMinor,0,60,-19,27,27
+lane,MelodicMinor,0,60,-18,29,29
+lane,MelodicMinor,0,60,-17,31,31
+lane,MelodicMinor,0,60,-16,33,33
+lane,MelodicMinor,0,60,-15,35,35
+lane,MelodicMinor,0,60,-14,36,36
+lane,MelodicMinor,0,60,-13,38,38
+lane,MelodicMinor,0,60,-12,39,39
+lane,MelodicMinor,0,60,-11,41,41
+lane,MelodicMinor,0,60,-10,43,43
+lane,MelodicMinor,0,60,-9,45,45
+lane,MelodicMinor,0,60,-8,47,47
+lane,MelodicMinor,0,60,-7,48,48
+lane,MelodicMinor,0,60,-6,50,50
+lane,MelodicMinor,0,60,-5,51,51
+lane,MelodicMinor,0,60,-4,53,53
+lane,MelodicMinor,0,60,-3,55,55
+lane,MelodicMinor,0,60,-2,57,57
+lane,MelodicMinor,0,60,-1,59,59
+lane,MelodicMinor,0,60,0,60,60
+lane,MelodicMinor,0,60,0,60,60
+lane,MelodicMinor,0,60,1,62,62
+lane,MelodicMinor,0,60,2,63,63
+lane,MelodicMinor,0,60,3,65,65
+lane,MelodicMinor,0,60,4,67,67
+lane,MelodicMinor,0,60,5,69,69
+lane,MelodicMinor,0,60,6,71,71
+lane,MelodicMinor,0,60,7,72,72
+lane,MelodicMinor,0,60,8,74,74
+lane,MelodicMinor,0,60,9,75,75
+lane,MelodicMinor,0,60,10,77,77
+lane,MelodicMinor,0,60,11,79,79
+lane,MelodicMinor,0,60,12,81,81
+lane,MelodicMinor,0,60,13,83,83
+lane,MelodicMinor,0,60,14,84,84
+lane,MelodicMinor,0,60,15,86,86
+lane,MelodicMinor,0,60,16,87,87
+lane,MelodicMinor,0,60,17,89,89
+lane,MelodicMinor,0,60,18,91,91
+lane,MelodicMinor,0,60,19,93,93
+lane,MelodicMinor,0,60,20,95,95
+lane,MelodicMinor,0,60,21,96,96
+lane,MelodicMinor,0,60,22,98,98
+lane,MelodicMinor,0,60,23,99,99
+lane,MelodicMinor,0,60,24,101,101
+transpose,MelodicMinor,0,60,-24,19,19
+transpose,MelodicMinor,0,60,-23,21,21
+transpose,MelodicMinor,0,60,-22,23,23
+transpose,MelodicMinor,0,60,-21,24,24
+transpose,MelodicMinor,0,60,-20,26,26
+transpose,MelodicMinor,0,60,-19,27,27
+transpose,MelodicMinor,0,60,-18,29,29
+transpose,MelodicMinor,0,60,-17,31,31
+transpose,MelodicMinor,0,60,-16,33,33
+transpose,MelodicMinor,0,60,-15,35,35
+transpose,MelodicMinor,0,60,-14,36,36
+transpose,MelodicMinor,0,60,-13,38,38
+transpose,MelodicMinor,0,60,-12,39,39
+transpose,MelodicMinor,0,60,-11,41,41
+transpose,MelodicMinor,0,60,-10,43,43
+transpose,MelodicMinor,0,60,-9,45,45
+transpose,MelodicMinor,0,60,-8,47,47
+transpose,MelodicMinor,0,60,-7,48,48
+transpose,MelodicMinor,0,60,-6,50,50
+transpose,MelodicMinor,0,60,-5,51,51
+transpose,MelodicMinor,0,60,-4,53,53
+transpose,MelodicMinor,0,60,-3,55,55
+transpose,MelodicMinor,0,60,-2,57,57
+transpose,MelodicMinor,0,60,-1,59,59
+transpose,MelodicMinor,0,60,0,60,60
+transpose,MelodicMinor,0,60,1,62,62
+transpose,MelodicMinor,0,60,2,63,63
+transpose,MelodicMinor,0,60,3,65,65
+transpose,MelodicMinor,0,60,4,67,67
+transpose,MelodicMinor,0,60,5,69,69
+transpose,MelodicMinor,0,60,6,71,71
+transpose,MelodicMinor,0,60,7,72,72
+transpose,MelodicMinor,0,60,8,74,74
+transpose,MelodicMinor,0,60,9,75,75
+transpose,MelodicMinor,0,60,10,77,77
+transpose,MelodicMinor,0,60,11,79,79
+transpose,MelodicMinor,0,60,12,81,81
+transpose,MelodicMinor,0,60,13,83,83
+transpose,MelodicMinor,0,60,14,84,84
+transpose,MelodicMinor,0,60,15,86,86
+transpose,MelodicMinor,0,60,16,87,87
+transpose,MelodicMinor,0,60,17,89,89
+transpose,MelodicMinor,0,60,18,91,91
+transpose,MelodicMinor,0,60,19,93,93
+transpose,MelodicMinor,0,60,20,95,95
+transpose,MelodicMinor,0,60,21,96,96
+transpose,MelodicMinor,0,60,22,98,98
+transpose,MelodicMinor,0,60,23,99,99
+transpose,MelodicMinor,0,60,24,101,101
+lane,MelodicMinor,9,69,-24,28,28
+lane,MelodicMinor,9,69,-23,30,30
+lane,MelodicMinor,9,69,-22,32,32
+lane,MelodicMinor,9,69,-21,33,33
+lane,MelodicMinor,9,69,-20,35,35
+lane,MelodicMinor,9,69,-19,36,36
+lane,MelodicMinor,9,69,-18,38,38
+lane,MelodicMinor,9,69,-17,40,40
+lane,MelodicMinor,9,69,-16,42,42
+lane,MelodicMinor,9,69,-15,44,44
+lane,MelodicMinor,9,69,-14,45,45
+lane,MelodicMinor,9,69,-13,47,47
+lane,MelodicMinor,9,69,-12,48,48
+lane,MelodicMinor,9,69,-11,50,50
+lane,MelodicMinor,9,69,-10,52,52
+lane,MelodicMinor,9,69,-9,54,54
+lane,MelodicMinor,9,69,-8,56,56
+lane,MelodicMinor,9,69,-7,57,57
+lane,MelodicMinor,9,69,-6,59,59
+lane,MelodicMinor,9,69,-5,60,60
+lane,MelodicMinor,9,69,-4,62,62
+lane,MelodicMinor,9,69,-3,64,64
+lane,MelodicMinor,9,69,-2,66,66
+lane,MelodicMinor,9,69,-1,68,68
+lane,MelodicMinor,9,69,0,69,69
+lane,MelodicMinor,9,69,0,69,69
+lane,MelodicMinor,9,69,1,71,71
+lane,MelodicMinor,9,69,2,72,72
+lane,MelodicMinor,9,69,3,74,74
+lane,MelodicMinor,9,69,4,76,76
+lane,MelodicMinor,9,69,5,78,78
+lane,MelodicMinor,9,69,6,80,80
+lane,MelodicMinor,9,69,7,81,81
+lane,MelodicMinor,9,69,8,83,83
+lane,MelodicMinor,9,69,9,84,84
+lane,MelodicMinor,9,69,10,86,86
+lane,MelodicMinor,9,69,11,88,88
+lane,MelodicMinor,9,69,12,90,90
+lane,MelodicMinor,9,69,13,92,92
+lane,MelodicMinor,9,69,14,93,93
+lane,MelodicMinor,9,69,15,95,95
+lane,MelodicMinor,9,69,16,96,96
+lane,MelodicMinor,9,69,17,98,98
+lane,MelodicMinor,9,69,18,100,100
+lane,MelodicMinor,9,69,19,102,102
+lane,MelodicMinor,9,69,20,104,104
+lane,MelodicMinor,9,69,21,105,105
+lane,MelodicMinor,9,69,22,107,107
+lane,MelodicMinor,9,69,23,108,108
+lane,MelodicMinor,9,69,24,110,110
+transpose,MelodicMinor,9,69,-24,28,28
+transpose,MelodicMinor,9,69,-23,30,30
+transpose,MelodicMinor,9,69,-22,32,32
+transpose,MelodicMinor,9,69,-21,33,33
+transpose,MelodicMinor,9,69,-20,35,35
+transpose,MelodicMinor,9,69,-19,36,36
+transpose,MelodicMinor,9,69,-18,38,38
+transpose,MelodicMinor,9,69,-17,40,40
+transpose,MelodicMinor,9,69,-16,42,42
+transpose,MelodicMinor,9,69,-15,44,44
+transpose,MelodicMinor,9,69,-14,45,45
+transpose,MelodicMinor,9,69,-13,47,47
+transpose,MelodicMinor,9,69,-12,48,48
+transpose,MelodicMinor,9,69,-11,50,50
+transpose,MelodicMinor,9,69,-10,52,52
+transpose,MelodicMinor,9,69,-9,54,54
+transpose,MelodicMinor,9,69,-8,56,56
+transpose,MelodicMinor,9,69,-7,57,57
+transpose,MelodicMinor,9,69,-6,59,59
+transpose,MelodicMinor,9,69,-5,60,60
+transpose,MelodicMinor,9,69,-4,62,62
+transpose,MelodicMinor,9,69,-3,64,64
+transpose,MelodicMinor,9,69,-2,66,66
+transpose,MelodicMinor,9,69,-1,68,68
+transpose,MelodicMinor,9,69,0,69,69
+transpose,MelodicMinor,9,69,1,71,71
+transpose,MelodicMinor,9,69,2,72,72
+transpose,MelodicMinor,9,69,3,74,74
+transpose,MelodicMinor,9,69,4,76,76
+transpose,MelodicMinor,9,69,5,78,78
+transpose,MelodicMinor,9,69,6,80,80
+transpose,MelodicMinor,9,69,7,81,81
+transpose,MelodicMinor,9,69,8,83,83
+transpose,MelodicMinor,9,69,9,84,84
+transpose,MelodicMinor,9,69,10,86,86
+transpose,MelodicMinor,9,69,11,88,88
+transpose,MelodicMinor,9,69,12,90,90
+transpose,MelodicMinor,9,69,13,92,92
+transpose,MelodicMinor,9,69,14,93,93
+transpose,MelodicMinor,9,69,15,95,95
+transpose,MelodicMinor,9,69,16,96,96
+transpose,MelodicMinor,9,69,17,98,98
+transpose,MelodicMinor,9,69,18,100,100
+transpose,MelodicMinor,9,69,19,102,102
+transpose,MelodicMinor,9,69,20,104,104
+transpose,MelodicMinor,9,69,21,105,105
+transpose,MelodicMinor,9,69,22,107,107
+transpose,MelodicMinor,9,69,23,108,108
+transpose,MelodicMinor,9,69,24,110,110
+lane,Dorian,0,60,-24,19,19
+lane,Dorian,0,60,-23,21,21
+lane,Dorian,0,60,-22,22,22
+lane,Dorian,0,60,-21,24,24
+lane,Dorian,0,60,-20,26,26
+lane,Dorian,0,60,-19,27,27
+lane,Dorian,0,60,-18,29,29
+lane,Dorian,0,60,-17,31,31
+lane,Dorian,0,60,-16,33,33
+lane,Dorian,0,60,-15,34,34
+lane,Dorian,0,60,-14,36,36
+lane,Dorian,0,60,-13,38,38
+lane,Dorian,0,60,-12,39,39
+lane,Dorian,0,60,-11,41,41
+lane,Dorian,0,60,-10,43,43
+lane,Dorian,0,60,-9,45,45
+lane,Dorian,0,60,-8,46,46
+lane,Dorian,0,60,-7,48,48
+lane,Dorian,0,60,-6,50,50
+lane,Dorian,0,60,-5,51,51
+lane,Dorian,0,60,-4,53,53
+lane,Dorian,0,60,-3,55,55
+lane,Dorian,0,60,-2,57,57
+lane,Dorian,0,60,-1,58,58
+lane,Dorian,0,60,0,60,60
+lane,Dorian,0,60,0,60,60
+lane,Dorian,0,60,1,62,62
+lane,Dorian,0,60,2,63,63
+lane,Dorian,0,60,3,65,65
+lane,Dorian,0,60,4,67,67
+lane,Dorian,0,60,5,69,69
+lane,Dorian,0,60,6,70,70
+lane,Dorian,0,60,7,72,72
+lane,Dorian,0,60,8,74,74
+lane,Dorian,0,60,9,75,75
+lane,Dorian,0,60,10,77,77
+lane,Dorian,0,60,11,79,79
+lane,Dorian,0,60,12,81,81
+lane,Dorian,0,60,13,82,82
+lane,Dorian,0,60,14,84,84
+lane,Dorian,0,60,15,86,86
+lane,Dorian,0,60,16,87,87
+lane,Dorian,0,60,17,89,89
+lane,Dorian,0,60,18,91,91
+lane,Dorian,0,60,19,93,93
+lane,Dorian,0,60,20,94,94
+lane,Dorian,0,60,21,96,96
+lane,Dorian,0,60,22,98,98
+lane,Dorian,0,60,23,99,99
+lane,Dorian,0,60,24,101,101
+transpose,Dorian,0,60,-24,19,19
+transpose,Dorian,0,60,-23,21,21
+transpose,Dorian,0,60,-22,22,22
+transpose,Dorian,0,60,-21,24,24
+transpose,Dorian,0,60,-20,26,26
+transpose,Dorian,0,60,-19,27,27
+transpose,Dorian,0,60,-18,29,29
+transpose,Dorian,0,60,-17,31,31
+transpose,Dorian,0,60,-16,33,33
+transpose,Dorian,0,60,-15,34,34
+transpose,Dorian,0,60,-14,36,36
+transpose,Dorian,0,60,-13,38,38
+transpose,Dorian,0,60,-12,39,39
+transpose,Dorian,0,60,-11,41,41
+transpose,Dorian,0,60,-10,43,43
+transpose,Dorian,0,60,-9,45,45
+transpose,Dorian,0,60,-8,46,46
+transpose,Dorian,0,60,-7,48,48
+transpose,Dorian,0,60,-6,50,50
+transpose,Dorian,0,60,-5,51,51
+transpose,Dorian,0,60,-4,53,53
+transpose,Dorian,0,60,-3,55,55
+transpose,Dorian,0,60,-2,57,57
+transpose,Dorian,0,60,-1,58,58
+transpose,Dorian,0,60,0,60,60
+transpose,Dorian,0,60,1,62,62
+transpose,Dorian,0,60,2,63,63
+transpose,Dorian,0,60,3,65,65
+transpose,Dorian,0,60,4,67,67
+transpose,Dorian,0,60,5,69,69
+transpose,Dorian,0,60,6,70,70
+transpose,Dorian,0,60,7,72,72
+transpose,Dorian,0,60,8,74,74
+transpose,Dorian,0,60,9,75,75
+transpose,Dorian,0,60,10,77,77
+transpose,Dorian,0,60,11,79,79
+transpose,Dorian,0,60,12,81,81
+transpose,Dorian,0,60,13,82,82
+transpose,Dorian,0,60,14,84,84
+transpose,Dorian,0,60,15,86,86
+transpose,Dorian,0,60,16,87,87
+transpose,Dorian,0,60,17,89,89
+transpose,Dorian,0,60,18,91,91
+transpose,Dorian,0,60,19,93,93
+transpose,Dorian,0,60,20,94,94
+transpose,Dorian,0,60,21,96,96
+transpose,Dorian,0,60,22,98,98
+transpose,Dorian,0,60,23,99,99
+transpose,Dorian,0,60,24,101,101
+lane,Dorian,9,69,-24,28,28
+lane,Dorian,9,69,-23,30,30
+lane,Dorian,9,69,-22,31,31
+lane,Dorian,9,69,-21,33,33
+lane,Dorian,9,69,-20,35,35
+lane,Dorian,9,69,-19,36,36
+lane,Dorian,9,69,-18,38,38
+lane,Dorian,9,69,-17,40,40
+lane,Dorian,9,69,-16,42,42
+lane,Dorian,9,69,-15,43,43
+lane,Dorian,9,69,-14,45,45
+lane,Dorian,9,69,-13,47,47
+lane,Dorian,9,69,-12,48,48
+lane,Dorian,9,69,-11,50,50
+lane,Dorian,9,69,-10,52,52
+lane,Dorian,9,69,-9,54,54
+lane,Dorian,9,69,-8,55,55
+lane,Dorian,9,69,-7,57,57
+lane,Dorian,9,69,-6,59,59
+lane,Dorian,9,69,-5,60,60
+lane,Dorian,9,69,-4,62,62
+lane,Dorian,9,69,-3,64,64
+lane,Dorian,9,69,-2,66,66
+lane,Dorian,9,69,-1,67,67
+lane,Dorian,9,69,0,69,69
+lane,Dorian,9,69,0,69,69
+lane,Dorian,9,69,1,71,71
+lane,Dorian,9,69,2,72,72
+lane,Dorian,9,69,3,74,74
+lane,Dorian,9,69,4,76,76
+lane,Dorian,9,69,5,78,78
+lane,Dorian,9,69,6,79,79
+lane,Dorian,9,69,7,81,81
+lane,Dorian,9,69,8,83,83
+lane,Dorian,9,69,9,84,84
+lane,Dorian,9,69,10,86,86
+lane,Dorian,9,69,11,88,88
+lane,Dorian,9,69,12,90,90
+lane,Dorian,9,69,13,91,91
+lane,Dorian,9,69,14,93,93
+lane,Dorian,9,69,15,95,95
+lane,Dorian,9,69,16,96,96
+lane,Dorian,9,69,17,98,98
+lane,Dorian,9,69,18,100,100
+lane,Dorian,9,69,19,102,102
+lane,Dorian,9,69,20,103,103
+lane,Dorian,9,69,21,105,105
+lane,Dorian,9,69,22,107,107
+lane,Dorian,9,69,23,108,108
+lane,Dorian,9,69,24,110,110
+transpose,Dorian,9,69,-24,28,28
+transpose,Dorian,9,69,-23,30,30
+transpose,Dorian,9,69,-22,31,31
+transpose,Dorian,9,69,-21,33,33
+transpose,Dorian,9,69,-20,35,35
+transpose,Dorian,9,69,-19,36,36
+transpose,Dorian,9,69,-18,38,38
+transpose,Dorian,9,69,-17,40,40
+transpose,Dorian,9,69,-16,42,42
+transpose,Dorian,9,69,-15,43,43
+transpose,Dorian,9,69,-14,45,45
+transpose,Dorian,9,69,-13,47,47
+transpose,Dorian,9,69,-12,48,48
+transpose,Dorian,9,69,-11,50,50
+transpose,Dorian,9,69,-10,52,52
+transpose,Dorian,9,69,-9,54,54
+transpose,Dorian,9,69,-8,55,55
+transpose,Dorian,9,69,-7,57,57
+transpose,Dorian,9,69,-6,59,59
+transpose,Dorian,9,69,-5,60,60
+transpose,Dorian,9,69,-4,62,62
+transpose,Dorian,9,69,-3,64,64
+transpose,Dorian,9,69,-2,66,66
+transpose,Dorian,9,69,-1,67,67
+transpose,Dorian,9,69,0,69,69
+transpose,Dorian,9,69,1,71,71
+transpose,Dorian,9,69,2,72,72
+transpose,Dorian,9,69,3,74,74
+transpose,Dorian,9,69,4,76,76
+transpose,Dorian,9,69,5,78,78
+transpose,Dorian,9,69,6,79,79
+transpose,Dorian,9,69,7,81,81
+transpose,Dorian,9,69,8,83,83
+transpose,Dorian,9,69,9,84,84
+transpose,Dorian,9,69,10,86,86
+transpose,Dorian,9,69,11,88,88
+transpose,Dorian,9,69,12,90,90
+transpose,Dorian,9,69,13,91,91
+transpose,Dorian,9,69,14,93,93
+transpose,Dorian,9,69,15,95,95
+transpose,Dorian,9,69,16,96,96
+transpose,Dorian,9,69,17,98,98
+transpose,Dorian,9,69,18,100,100
+transpose,Dorian,9,69,19,102,102
+transpose,Dorian,9,69,20,103,103
+transpose,Dorian,9,69,21,105,105
+transpose,Dorian,9,69,22,107,107
+transpose,Dorian,9,69,23,108,108
+transpose,Dorian,9,69,24,110,110
+lane,Mixolydian,0,60,-24,19,19
+lane,Mixolydian,0,60,-23,21,21
+lane,Mixolydian,0,60,-22,22,22
+lane,Mixolydian,0,60,-21,24,24
+lane,Mixolydian,0,60,-20,26,26
+lane,Mixolydian,0,60,-19,28,28
+lane,Mixolydian,0,60,-18,29,29
+lane,Mixolydian,0,60,-17,31,31
+lane,Mixolydian,0,60,-16,33,33
+lane,Mixolydian,0,60,-15,34,34
+lane,Mixolydian,0,60,-14,36,36
+lane,Mixolydian,0,60,-13,38,38
+lane,Mixolydian,0,60,-12,40,40
+lane,Mixolydian,0,60,-11,41,41
+lane,Mixolydian,0,60,-10,43,43
+lane,Mixolydian,0,60,-9,45,45
+lane,Mixolydian,0,60,-8,46,46
+lane,Mixolydian,0,60,-7,48,48
+lane,Mixolydian,0,60,-6,50,50
+lane,Mixolydian,0,60,-5,52,52
+lane,Mixolydian,0,60,-4,53,53
+lane,Mixolydian,0,60,-3,55,55
+lane,Mixolydian,0,60,-2,57,57
+lane,Mixolydian,0,60,-1,58,58
+lane,Mixolydian,0,60,0,60,60
+lane,Mixolydian,0,60,0,60,60
+lane,Mixolydian,0,60,1,62,62
+lane,Mixolydian,0,60,2,64,64
+lane,Mixolydian,0,60,3,65,65
+lane,Mixolydian,0,60,4,67,67
+lane,Mixolydian,0,60,5,69,69
+lane,Mixolydian,0,60,6,70,70
+lane,Mixolydian,0,60,7,72,72
+lane,Mixolydian,0,60,8,74,74
+lane,Mixolydian,0,60,9,76,76
+lane,Mixolydian,0,60,10,77,77
+lane,Mixolydian,0,60,11,79,79
+lane,Mixolydian,0,60,12,81,81
+lane,Mixolydian,0,60,13,82,82
+lane,Mixolydian,0,60,14,84,84
+lane,Mixolydian,0,60,15,86,86
+lane,Mixolydian,0,60,16,88,88
+lane,Mixolydian,0,60,17,89,89
+lane,Mixolydian,0,60,18,91,91
+lane,Mixolydian,0,60,19,93,93
+lane,Mixolydian,0,60,20,94,94
+lane,Mixolydian,0,60,21,96,96
+lane,Mixolydian,0,60,22,98,98
+lane,Mixolydian,0,60,23,100,100
+lane,Mixolydian,0,60,24,101,101
+transpose,Mixolydian,0,60,-24,19,19
+transpose,Mixolydian,0,60,-23,21,21
+transpose,Mixolydian,0,60,-22,22,22
+transpose,Mixolydian,0,60,-21,24,24
+transpose,Mixolydian,0,60,-20,26,26
+transpose,Mixolydian,0,60,-19,28,28
+transpose,Mixolydian,0,60,-18,29,29
+transpose,Mixolydian,0,60,-17,31,31
+transpose,Mixolydian,0,60,-16,33,33
+transpose,Mixolydian,0,60,-15,34,34
+transpose,Mixolydian,0,60,-14,36,36
+transpose,Mixolydian,0,60,-13,38,38
+transpose,Mixolydian,0,60,-12,40,40
+transpose,Mixolydian,0,60,-11,41,41
+transpose,Mixolydian,0,60,-10,43,43
+transpose,Mixolydian,0,60,-9,45,45
+transpose,Mixolydian,0,60,-8,46,46
+transpose,Mixolydian,0,60,-7,48,48
+transpose,Mixolydian,0,60,-6,50,50
+transpose,Mixolydian,0,60,-5,52,52
+transpose,Mixolydian,0,60,-4,53,53
+transpose,Mixolydian,0,60,-3,55,55
+transpose,Mixolydian,0,60,-2,57,57
+transpose,Mixolydian,0,60,-1,58,58
+transpose,Mixolydian,0,60,0,60,60
+transpose,Mixolydian,0,60,1,62,62
+transpose,Mixolydian,0,60,2,64,64
+transpose,Mixolydian,0,60,3,65,65
+transpose,Mixolydian,0,60,4,67,67
+transpose,Mixolydian,0,60,5,69,69
+transpose,Mixolydian,0,60,6,70,70
+transpose,Mixolydian,0,60,7,72,72
+transpose,Mixolydian,0,60,8,74,74
+transpose,Mixolydian,0,60,9,76,76
+transpose,Mixolydian,0,60,10,77,77
+transpose,Mixolydian,0,60,11,79,79
+transpose,Mixolydian,0,60,12,81,81
+transpose,Mixolydian,0,60,13,82,82
+transpose,Mixolydian,0,60,14,84,84
+transpose,Mixolydian,0,60,15,86,86
+transpose,Mixolydian,0,60,16,88,88
+transpose,Mixolydian,0,60,17,89,89
+transpose,Mixolydian,0,60,18,91,91
+transpose,Mixolydian,0,60,19,93,93
+transpose,Mixolydian,0,60,20,94,94
+transpose,Mixolydian,0,60,21,96,96
+transpose,Mixolydian,0,60,22,98,98
+transpose,Mixolydian,0,60,23,100,100
+transpose,Mixolydian,0,60,24,101,101
+lane,Mixolydian,9,69,-24,28,28
+lane,Mixolydian,9,69,-23,30,30
+lane,Mixolydian,9,69,-22,31,31
+lane,Mixolydian,9,69,-21,33,33
+lane,Mixolydian,9,69,-20,35,35
+lane,Mixolydian,9,69,-19,37,37
+lane,Mixolydian,9,69,-18,38,38
+lane,Mixolydian,9,69,-17,40,40
+lane,Mixolydian,9,69,-16,42,42
+lane,Mixolydian,9,69,-15,43,43
+lane,Mixolydian,9,69,-14,45,45
+lane,Mixolydian,9,69,-13,47,47
+lane,Mixolydian,9,69,-12,49,49
+lane,Mixolydian,9,69,-11,50,50
+lane,Mixolydian,9,69,-10,52,52
+lane,Mixolydian,9,69,-9,54,54
+lane,Mixolydian,9,69,-8,55,55
+lane,Mixolydian,9,69,-7,57,57
+lane,Mixolydian,9,69,-6,59,59
+lane,Mixolydian,9,69,-5,61,61
+lane,Mixolydian,9,69,-4,62,62
+lane,Mixolydian,9,69,-3,64,64
+lane,Mixolydian,9,69,-2,66,66
+lane,Mixolydian,9,69,-1,67,67
+lane,Mixolydian,9,69,0,69,69
+lane,Mixolydian,9,69,0,69,69
+lane,Mixolydian,9,69,1,71,71
+lane,Mixolydian,9,69,2,73,73
+lane,Mixolydian,9,69,3,74,74
+lane,Mixolydian,9,69,4,76,76
+lane,Mixolydian,9,69,5,78,78
+lane,Mixolydian,9,69,6,79,79
+lane,Mixolydian,9,69,7,81,81
+lane,Mixolydian,9,69,8,83,83
+lane,Mixolydian,9,69,9,85,85
+lane,Mixolydian,9,69,10,86,86
+lane,Mixolydian,9,69,11,88,88
+lane,Mixolydian,9,69,12,90,90
+lane,Mixolydian,9,69,13,91,91
+lane,Mixolydian,9,69,14,93,93
+lane,Mixolydian,9,69,15,95,95
+lane,Mixolydian,9,69,16,97,97
+lane,Mixolydian,9,69,17,98,98
+lane,Mixolydian,9,69,18,100,100
+lane,Mixolydian,9,69,19,102,102
+lane,Mixolydian,9,69,20,103,103
+lane,Mixolydian,9,69,21,105,105
+lane,Mixolydian,9,69,22,107,107
+lane,Mixolydian,9,69,23,109,109
+lane,Mixolydian,9,69,24,110,110
+transpose,Mixolydian,9,69,-24,28,28
+transpose,Mixolydian,9,69,-23,30,30
+transpose,Mixolydian,9,69,-22,31,31
+transpose,Mixolydian,9,69,-21,33,33
+transpose,Mixolydian,9,69,-20,35,35
+transpose,Mixolydian,9,69,-19,37,37
+transpose,Mixolydian,9,69,-18,38,38
+transpose,Mixolydian,9,69,-17,40,40
+transpose,Mixolydian,9,69,-16,42,42
+transpose,Mixolydian,9,69,-15,43,43
+transpose,Mixolydian,9,69,-14,45,45
+transpose,Mixolydian,9,69,-13,47,47
+transpose,Mixolydian,9,69,-12,49,49
+transpose,Mixolydian,9,69,-11,50,50
+transpose,Mixolydian,9,69,-10,52,52
+transpose,Mixolydian,9,69,-9,54,54
+transpose,Mixolydian,9,69,-8,55,55
+transpose,Mixolydian,9,69,-7,57,57
+transpose,Mixolydian,9,69,-6,59,59
+transpose,Mixolydian,9,69,-5,61,61
+transpose,Mixolydian,9,69,-4,62,62
+transpose,Mixolydian,9,69,-3,64,64
+transpose,Mixolydian,9,69,-2,66,66
+transpose,Mixolydian,9,69,-1,67,67
+transpose,Mixolydian,9,69,0,69,69
+transpose,Mixolydian,9,69,1,71,71
+transpose,Mixolydian,9,69,2,73,73
+transpose,Mixolydian,9,69,3,74,74
+transpose,Mixolydian,9,69,4,76,76
+transpose,Mixolydian,9,69,5,78,78
+transpose,Mixolydian,9,69,6,79,79
+transpose,Mixolydian,9,69,7,81,81
+transpose,Mixolydian,9,69,8,83,83
+transpose,Mixolydian,9,69,9,85,85
+transpose,Mixolydian,9,69,10,86,86
+transpose,Mixolydian,9,69,11,88,88
+transpose,Mixolydian,9,69,12,90,90
+transpose,Mixolydian,9,69,13,91,91
+transpose,Mixolydian,9,69,14,93,93
+transpose,Mixolydian,9,69,15,95,95
+transpose,Mixolydian,9,69,16,97,97
+transpose,Mixolydian,9,69,17,98,98
+transpose,Mixolydian,9,69,18,100,100
+transpose,Mixolydian,9,69,19,102,102
+transpose,Mixolydian,9,69,20,103,103
+transpose,Mixolydian,9,69,21,105,105
+transpose,Mixolydian,9,69,22,107,107
+transpose,Mixolydian,9,69,23,109,109
+transpose,Mixolydian,9,69,24,110,110
+lane,Phrygian,0,60,-24,19,19
+lane,Phrygian,0,60,-23,20,20
+lane,Phrygian,0,60,-22,22,22
+lane,Phrygian,0,60,-21,24,24
+lane,Phrygian,0,60,-20,25,25
+lane,Phrygian,0,60,-19,27,27
+lane,Phrygian,0,60,-18,29,29
+lane,Phrygian,0,60,-17,31,31
+lane,Phrygian,0,60,-16,32,32
+lane,Phrygian,0,60,-15,34,34
+lane,Phrygian,0,60,-14,36,36
+lane,Phrygian,0,60,-13,37,37
+lane,Phrygian,0,60,-12,39,39
+lane,Phrygian,0,60,-11,41,41
+lane,Phrygian,0,60,-10,43,43
+lane,Phrygian,0,60,-9,44,44
+lane,Phrygian,0,60,-8,46,46
+lane,Phrygian,0,60,-7,48,48
+lane,Phrygian,0,60,-6,49,49
+lane,Phrygian,0,60,-5,51,51
+lane,Phrygian,0,60,-4,53,53
+lane,Phrygian,0,60,-3,55,55
+lane,Phrygian,0,60,-2,56,56
+lane,Phrygian,0,60,-1,58,58
+lane,Phrygian,0,60,0,60,60
+lane,Phrygian,0,60,0,60,60
+lane,Phrygian,0,60,1,61,61
+lane,Phrygian,0,60,2,63,63
+lane,Phrygian,0,60,3,65,65
+lane,Phrygian,0,60,4,67,67
+lane,Phrygian,0,60,5,68,68
+lane,Phrygian,0,60,6,70,70
+lane,Phrygian,0,60,7,72,72
+lane,Phrygian,0,60,8,73,73
+lane,Phrygian,0,60,9,75,75
+lane,Phrygian,0,60,10,77,77
+lane,Phrygian,0,60,11,79,79
+lane,Phrygian,0,60,12,80,80
+lane,Phrygian,0,60,13,82,82
+lane,Phrygian,0,60,14,84,84
+lane,Phrygian,0,60,15,85,85
+lane,Phrygian,0,60,16,87,87
+lane,Phrygian,0,60,17,89,89
+lane,Phrygian,0,60,18,91,91
+lane,Phrygian,0,60,19,92,92
+lane,Phrygian,0,60,20,94,94
+lane,Phrygian,0,60,21,96,96
+lane,Phrygian,0,60,22,97,97
+lane,Phrygian,0,60,23,99,99
+lane,Phrygian,0,60,24,101,101
+transpose,Phrygian,0,60,-24,19,19
+transpose,Phrygian,0,60,-23,20,20
+transpose,Phrygian,0,60,-22,22,22
+transpose,Phrygian,0,60,-21,24,24
+transpose,Phrygian,0,60,-20,25,25
+transpose,Phrygian,0,60,-19,27,27
+transpose,Phrygian,0,60,-18,29,29
+transpose,Phrygian,0,60,-17,31,31
+transpose,Phrygian,0,60,-16,32,32
+transpose,Phrygian,0,60,-15,34,34
+transpose,Phrygian,0,60,-14,36,36
+transpose,Phrygian,0,60,-13,37,37
+transpose,Phrygian,0,60,-12,39,39
+transpose,Phrygian,0,60,-11,41,41
+transpose,Phrygian,0,60,-10,43,43
+transpose,Phrygian,0,60,-9,44,44
+transpose,Phrygian,0,60,-8,46,46
+transpose,Phrygian,0,60,-7,48,48
+transpose,Phrygian,0,60,-6,49,49
+transpose,Phrygian,0,60,-5,51,51
+transpose,Phrygian,0,60,-4,53,53
+transpose,Phrygian,0,60,-3,55,55
+transpose,Phrygian,0,60,-2,56,56
+transpose,Phrygian,0,60,-1,58,58
+transpose,Phrygian,0,60,0,60,60
+transpose,Phrygian,0,60,1,61,61
+transpose,Phrygian,0,60,2,63,63
+transpose,Phrygian,0,60,3,65,65
+transpose,Phrygian,0,60,4,67,67
+transpose,Phrygian,0,60,5,68,68
+transpose,Phrygian,0,60,6,70,70
+transpose,Phrygian,0,60,7,72,72
+transpose,Phrygian,0,60,8,73,73
+transpose,Phrygian,0,60,9,75,75
+transpose,Phrygian,0,60,10,77,77
+transpose,Phrygian,0,60,11,79,79
+transpose,Phrygian,0,60,12,80,80
+transpose,Phrygian,0,60,13,82,82
+transpose,Phrygian,0,60,14,84,84
+transpose,Phrygian,0,60,15,85,85
+transpose,Phrygian,0,60,16,87,87
+transpose,Phrygian,0,60,17,89,89
+transpose,Phrygian,0,60,18,91,91
+transpose,Phrygian,0,60,19,92,92
+transpose,Phrygian,0,60,20,94,94
+transpose,Phrygian,0,60,21,96,96
+transpose,Phrygian,0,60,22,97,97
+transpose,Phrygian,0,60,23,99,99
+transpose,Phrygian,0,60,24,101,101
+lane,Phrygian,9,69,-24,28,28
+lane,Phrygian,9,69,-23,29,29
+lane,Phrygian,9,69,-22,31,31
+lane,Phrygian,9,69,-21,33,33
+lane,Phrygian,9,69,-20,34,34
+lane,Phrygian,9,69,-19,36,36
+lane,Phrygian,9,69,-18,38,38
+lane,Phrygian,9,69,-17,40,40
+lane,Phrygian,9,69,-16,41,41
+lane,Phrygian,9,69,-15,43,43
+lane,Phrygian,9,69,-14,45,45
+lane,Phrygian,9,69,-13,46,46
+lane,Phrygian,9,69,-12,48,48
+lane,Phrygian,9,69,-11,50,50
+lane,Phrygian,9,69,-10,52,52
+lane,Phrygian,9,69,-9,53,53
+lane,Phrygian,9,69,-8,55,55
+lane,Phrygian,9,69,-7,57,57
+lane,Phrygian,9,69,-6,58,58
+lane,Phrygian,9,69,-5,60,60
+lane,Phrygian,9,69,-4,62,62
+lane,Phrygian,9,69,-3,64,64
+lane,Phrygian,9,69,-2,65,65
+lane,Phrygian,9,69,-1,67,67
+lane,Phrygian,9,69,0,69,69
+lane,Phrygian,9,69,0,69,69
+lane,Phrygian,9,69,1,70,70
+lane,Phrygian,9,69,2,72,72
+lane,Phrygian,9,69,3,74,74
+lane,Phrygian,9,69,4,76,76
+lane,Phrygian,9,69,5,77,77
+lane,Phrygian,9,69,6,79,79
+lane,Phrygian,9,69,7,81,81
+lane,Phrygian,9,69,8,82,82
+lane,Phrygian,9,69,9,84,84
+lane,Phrygian,9,69,10,86,86
+lane,Phrygian,9,69,11,88,88
+lane,Phrygian,9,69,12,89,89
+lane,Phrygian,9,69,13,91,91
+lane,Phrygian,9,69,14,93,93
+lane,Phrygian,9,69,15,94,94
+lane,Phrygian,9,69,16,96,96
+lane,Phrygian,9,69,17,98,98
+lane,Phrygian,9,69,18,100,100
+lane,Phrygian,9,69,19,101,101
+lane,Phrygian,9,69,20,103,103
+lane,Phrygian,9,69,21,105,105
+lane,Phrygian,9,69,22,106,106
+lane,Phrygian,9,69,23,108,108
+lane,Phrygian,9,69,24,110,110
+transpose,Phrygian,9,69,-24,28,28
+transpose,Phrygian,9,69,-23,29,29
+transpose,Phrygian,9,69,-22,31,31
+transpose,Phrygian,9,69,-21,33,33
+transpose,Phrygian,9,69,-20,34,34
+transpose,Phrygian,9,69,-19,36,36
+transpose,Phrygian,9,69,-18,38,38
+transpose,Phrygian,9,69,-17,40,40
+transpose,Phrygian,9,69,-16,41,41
+transpose,Phrygian,9,69,-15,43,43
+transpose,Phrygian,9,69,-14,45,45
+transpose,Phrygian,9,69,-13,46,46
+transpose,Phrygian,9,69,-12,48,48
+transpose,Phrygian,9,69,-11,50,50
+transpose,Phrygian,9,69,-10,52,52
+transpose,Phrygian,9,69,-9,53,53
+transpose,Phrygian,9,69,-8,55,55
+transpose,Phrygian,9,69,-7,57,57
+transpose,Phrygian,9,69,-6,58,58
+transpose,Phrygian,9,69,-5,60,60
+transpose,Phrygian,9,69,-4,62,62
+transpose,Phrygian,9,69,-3,64,64
+transpose,Phrygian,9,69,-2,65,65
+transpose,Phrygian,9,69,-1,67,67
+transpose,Phrygian,9,69,0,69,69
+transpose,Phrygian,9,69,1,70,70
+transpose,Phrygian,9,69,2,72,72
+transpose,Phrygian,9,69,3,74,74
+transpose,Phrygian,9,69,4,76,76
+transpose,Phrygian,9,69,5,77,77
+transpose,Phrygian,9,69,6,79,79
+transpose,Phrygian,9,69,7,81,81
+transpose,Phrygian,9,69,8,82,82
+transpose,Phrygian,9,69,9,84,84
+transpose,Phrygian,9,69,10,86,86
+transpose,Phrygian,9,69,11,88,88
+transpose,Phrygian,9,69,12,89,89
+transpose,Phrygian,9,69,13,91,91
+transpose,Phrygian,9,69,14,93,93
+transpose,Phrygian,9,69,15,94,94
+transpose,Phrygian,9,69,16,96,96
+transpose,Phrygian,9,69,17,98,98
+transpose,Phrygian,9,69,18,100,100
+transpose,Phrygian,9,69,19,101,101
+transpose,Phrygian,9,69,20,103,103
+transpose,Phrygian,9,69,21,105,105
+transpose,Phrygian,9,69,22,106,106
+transpose,Phrygian,9,69,23,108,108
+transpose,Phrygian,9,69,24,110,110
+lane,Lydian,0,60,-24,19,19
+lane,Lydian,0,60,-23,21,21
+lane,Lydian,0,60,-22,23,23
+lane,Lydian,0,60,-21,24,24
+lane,Lydian,0,60,-20,26,26
+lane,Lydian,0,60,-19,28,28
+lane,Lydian,0,60,-18,30,30
+lane,Lydian,0,60,-17,31,31
+lane,Lydian,0,60,-16,33,33
+lane,Lydian,0,60,-15,35,35
+lane,Lydian,0,60,-14,36,36
+lane,Lydian,0,60,-13,38,38
+lane,Lydian,0,60,-12,40,40
+lane,Lydian,0,60,-11,42,42
+lane,Lydian,0,60,-10,43,43
+lane,Lydian,0,60,-9,45,45
+lane,Lydian,0,60,-8,47,47
+lane,Lydian,0,60,-7,48,48
+lane,Lydian,0,60,-6,50,50
+lane,Lydian,0,60,-5,52,52
+lane,Lydian,0,60,-4,54,54
+lane,Lydian,0,60,-3,55,55
+lane,Lydian,0,60,-2,57,57
+lane,Lydian,0,60,-1,59,59
+lane,Lydian,0,60,0,60,60
+lane,Lydian,0,60,0,60,60
+lane,Lydian,0,60,1,62,62
+lane,Lydian,0,60,2,64,64
+lane,Lydian,0,60,3,66,66
+lane,Lydian,0,60,4,67,67
+lane,Lydian,0,60,5,69,69
+lane,Lydian,0,60,6,71,71
+lane,Lydian,0,60,7,72,72
+lane,Lydian,0,60,8,74,74
+lane,Lydian,0,60,9,76,76
+lane,Lydian,0,60,10,78,78
+lane,Lydian,0,60,11,79,79
+lane,Lydian,0,60,12,81,81
+lane,Lydian,0,60,13,83,83
+lane,Lydian,0,60,14,84,84
+lane,Lydian,0,60,15,86,86
+lane,Lydian,0,60,16,88,88
+lane,Lydian,0,60,17,90,90
+lane,Lydian,0,60,18,91,91
+lane,Lydian,0,60,19,93,93
+lane,Lydian,0,60,20,95,95
+lane,Lydian,0,60,21,96,96
+lane,Lydian,0,60,22,98,98
+lane,Lydian,0,60,23,100,100
+lane,Lydian,0,60,24,102,102
+transpose,Lydian,0,60,-24,19,19
+transpose,Lydian,0,60,-23,21,21
+transpose,Lydian,0,60,-22,23,23
+transpose,Lydian,0,60,-21,24,24
+transpose,Lydian,0,60,-20,26,26
+transpose,Lydian,0,60,-19,28,28
+transpose,Lydian,0,60,-18,30,30
+transpose,Lydian,0,60,-17,31,31
+transpose,Lydian,0,60,-16,33,33
+transpose,Lydian,0,60,-15,35,35
+transpose,Lydian,0,60,-14,36,36
+transpose,Lydian,0,60,-13,38,38
+transpose,Lydian,0,60,-12,40,40
+transpose,Lydian,0,60,-11,42,42
+transpose,Lydian,0,60,-10,43,43
+transpose,Lydian,0,60,-9,45,45
+transpose,Lydian,0,60,-8,47,47
+transpose,Lydian,0,60,-7,48,48
+transpose,Lydian,0,60,-6,50,50
+transpose,Lydian,0,60,-5,52,52
+transpose,Lydian,0,60,-4,54,54
+transpose,Lydian,0,60,-3,55,55
+transpose,Lydian,0,60,-2,57,57
+transpose,Lydian,0,60,-1,59,59
+transpose,Lydian,0,60,0,60,60
+transpose,Lydian,0,60,1,62,62
+transpose,Lydian,0,60,2,64,64
+transpose,Lydian,0,60,3,66,66
+transpose,Lydian,0,60,4,67,67
+transpose,Lydian,0,60,5,69,69
+transpose,Lydian,0,60,6,71,71
+transpose,Lydian,0,60,7,72,72
+transpose,Lydian,0,60,8,74,74
+transpose,Lydian,0,60,9,76,76
+transpose,Lydian,0,60,10,78,78
+transpose,Lydian,0,60,11,79,79
+transpose,Lydian,0,60,12,81,81
+transpose,Lydian,0,60,13,83,83
+transpose,Lydian,0,60,14,84,84
+transpose,Lydian,0,60,15,86,86
+transpose,Lydian,0,60,16,88,88
+transpose,Lydian,0,60,17,90,90
+transpose,Lydian,0,60,18,91,91
+transpose,Lydian,0,60,19,93,93
+transpose,Lydian,0,60,20,95,95
+transpose,Lydian,0,60,21,96,96
+transpose,Lydian,0,60,22,98,98
+transpose,Lydian,0,60,23,100,100
+transpose,Lydian,0,60,24,102,102
+lane,Lydian,9,69,-24,28,28
+lane,Lydian,9,69,-23,30,30
+lane,Lydian,9,69,-22,32,32
+lane,Lydian,9,69,-21,33,33
+lane,Lydian,9,69,-20,35,35
+lane,Lydian,9,69,-19,37,37
+lane,Lydian,9,69,-18,39,39
+lane,Lydian,9,69,-17,40,40
+lane,Lydian,9,69,-16,42,42
+lane,Lydian,9,69,-15,44,44
+lane,Lydian,9,69,-14,45,45
+lane,Lydian,9,69,-13,47,47
+lane,Lydian,9,69,-12,49,49
+lane,Lydian,9,69,-11,51,51
+lane,Lydian,9,69,-10,52,52
+lane,Lydian,9,69,-9,54,54
+lane,Lydian,9,69,-8,56,56
+lane,Lydian,9,69,-7,57,57
+lane,Lydian,9,69,-6,59,59
+lane,Lydian,9,69,-5,61,61
+lane,Lydian,9,69,-4,63,63
+lane,Lydian,9,69,-3,64,64
+lane,Lydian,9,69,-2,66,66
+lane,Lydian,9,69,-1,68,68
+lane,Lydian,9,69,0,69,69
+lane,Lydian,9,69,0,69,69
+lane,Lydian,9,69,1,71,71
+lane,Lydian,9,69,2,73,73
+lane,Lydian,9,69,3,75,75
+lane,Lydian,9,69,4,76,76
+lane,Lydian,9,69,5,78,78
+lane,Lydian,9,69,6,80,80
+lane,Lydian,9,69,7,81,81
+lane,Lydian,9,69,8,83,83
+lane,Lydian,9,69,9,85,85
+lane,Lydian,9,69,10,87,87
+lane,Lydian,9,69,11,88,88
+lane,Lydian,9,69,12,90,90
+lane,Lydian,9,69,13,92,92
+lane,Lydian,9,69,14,93,93
+lane,Lydian,9,69,15,95,95
+lane,Lydian,9,69,16,97,97
+lane,Lydian,9,69,17,99,99
+lane,Lydian,9,69,18,100,100
+lane,Lydian,9,69,19,102,102
+lane,Lydian,9,69,20,104,104
+lane,Lydian,9,69,21,105,105
+lane,Lydian,9,69,22,107,107
+lane,Lydian,9,69,23,109,109
+lane,Lydian,9,69,24,111,111
+transpose,Lydian,9,69,-24,28,28
+transpose,Lydian,9,69,-23,30,30
+transpose,Lydian,9,69,-22,32,32
+transpose,Lydian,9,69,-21,33,33
+transpose,Lydian,9,69,-20,35,35
+transpose,Lydian,9,69,-19,37,37
+transpose,Lydian,9,69,-18,39,39
+transpose,Lydian,9,69,-17,40,40
+transpose,Lydian,9,69,-16,42,42
+transpose,Lydian,9,69,-15,44,44
+transpose,Lydian,9,69,-14,45,45
+transpose,Lydian,9,69,-13,47,47
+transpose,Lydian,9,69,-12,49,49
+transpose,Lydian,9,69,-11,51,51
+transpose,Lydian,9,69,-10,52,52
+transpose,Lydian,9,69,-9,54,54
+transpose,Lydian,9,69,-8,56,56
+transpose,Lydian,9,69,-7,57,57
+transpose,Lydian,9,69,-6,59,59
+transpose,Lydian,9,69,-5,61,61
+transpose,Lydian,9,69,-4,63,63
+transpose,Lydian,9,69,-3,64,64
+transpose,Lydian,9,69,-2,66,66
+transpose,Lydian,9,69,-1,68,68
+transpose,Lydian,9,69,0,69,69
+transpose,Lydian,9,69,1,71,71
+transpose,Lydian,9,69,2,73,73
+transpose,Lydian,9,69,3,75,75
+transpose,Lydian,9,69,4,76,76
+transpose,Lydian,9,69,5,78,78
+transpose,Lydian,9,69,6,80,80
+transpose,Lydian,9,69,7,81,81
+transpose,Lydian,9,69,8,83,83
+transpose,Lydian,9,69,9,85,85
+transpose,Lydian,9,69,10,87,87
+transpose,Lydian,9,69,11,88,88
+transpose,Lydian,9,69,12,90,90
+transpose,Lydian,9,69,13,92,92
+transpose,Lydian,9,69,14,93,93
+transpose,Lydian,9,69,15,95,95
+transpose,Lydian,9,69,16,97,97
+transpose,Lydian,9,69,17,99,99
+transpose,Lydian,9,69,18,100,100
+transpose,Lydian,9,69,19,102,102
+transpose,Lydian,9,69,20,104,104
+transpose,Lydian,9,69,21,105,105
+transpose,Lydian,9,69,22,107,107
+transpose,Lydian,9,69,23,109,109
+transpose,Lydian,9,69,24,111,111
+lane,Chromatic,0,60,-24,36,36
+lane,Chromatic,0,60,-23,37,37
+lane,Chromatic,0,60,-22,38,38
+lane,Chromatic,0,60,-21,39,39
+lane,Chromatic,0,60,-20,40,40
+lane,Chromatic,0,60,-19,41,41
+lane,Chromatic,0,60,-18,42,42
+lane,Chromatic,0,60,-17,43,43
+lane,Chromatic,0,60,-16,44,44
+lane,Chromatic,0,60,-15,45,45
+lane,Chromatic,0,60,-14,46,46
+lane,Chromatic,0,60,-13,47,47
+lane,Chromatic,0,60,-12,48,48
+lane,Chromatic,0,60,-11,49,49
+lane,Chromatic,0,60,-10,50,50
+lane,Chromatic,0,60,-9,51,51
+lane,Chromatic,0,60,-8,52,52
+lane,Chromatic,0,60,-7,53,53
+lane,Chromatic,0,60,-6,54,54
+lane,Chromatic,0,60,-5,55,55
+lane,Chromatic,0,60,-4,56,56
+lane,Chromatic,0,60,-3,57,57
+lane,Chromatic,0,60,-2,58,58
+lane,Chromatic,0,60,-1,59,59
+lane,Chromatic,0,60,0,60,60
+lane,Chromatic,0,60,0,60,60
+lane,Chromatic,0,60,1,61,61
+lane,Chromatic,0,60,2,62,62
+lane,Chromatic,0,60,3,63,63
+lane,Chromatic,0,60,4,64,64
+lane,Chromatic,0,60,5,65,65
+lane,Chromatic,0,60,6,66,66
+lane,Chromatic,0,60,7,67,67
+lane,Chromatic,0,60,8,68,68
+lane,Chromatic,0,60,9,69,69
+lane,Chromatic,0,60,10,70,70
+lane,Chromatic,0,60,11,71,71
+lane,Chromatic,0,60,12,72,72
+lane,Chromatic,0,60,13,73,73
+lane,Chromatic,0,60,14,74,74
+lane,Chromatic,0,60,15,75,75
+lane,Chromatic,0,60,16,76,76
+lane,Chromatic,0,60,17,77,77
+lane,Chromatic,0,60,18,78,78
+lane,Chromatic,0,60,19,79,79
+lane,Chromatic,0,60,20,80,80
+lane,Chromatic,0,60,21,81,81
+lane,Chromatic,0,60,22,82,82
+lane,Chromatic,0,60,23,83,83
+lane,Chromatic,0,60,24,84,84
+transpose,Chromatic,0,60,-24,36,36
+transpose,Chromatic,0,60,-23,37,37
+transpose,Chromatic,0,60,-22,38,38
+transpose,Chromatic,0,60,-21,39,39
+transpose,Chromatic,0,60,-20,40,40
+transpose,Chromatic,0,60,-19,41,41
+transpose,Chromatic,0,60,-18,42,42
+transpose,Chromatic,0,60,-17,43,43
+transpose,Chromatic,0,60,-16,44,44
+transpose,Chromatic,0,60,-15,45,45
+transpose,Chromatic,0,60,-14,46,46
+transpose,Chromatic,0,60,-13,47,47
+transpose,Chromatic,0,60,-12,48,48
+transpose,Chromatic,0,60,-11,49,49
+transpose,Chromatic,0,60,-10,50,50
+transpose,Chromatic,0,60,-9,51,51
+transpose,Chromatic,0,60,-8,52,52
+transpose,Chromatic,0,60,-7,53,53
+transpose,Chromatic,0,60,-6,54,54
+transpose,Chromatic,0,60,-5,55,55
+transpose,Chromatic,0,60,-4,56,56
+transpose,Chromatic,0,60,-3,57,57
+transpose,Chromatic,0,60,-2,58,58
+transpose,Chromatic,0,60,-1,59,59
+transpose,Chromatic,0,60,0,60,60
+transpose,Chromatic,0,60,1,61,61
+transpose,Chromatic,0,60,2,62,62
+transpose,Chromatic,0,60,3,63,63
+transpose,Chromatic,0,60,4,64,64
+transpose,Chromatic,0,60,5,65,65
+transpose,Chromatic,0,60,6,66,66
+transpose,Chromatic,0,60,7,67,67
+transpose,Chromatic,0,60,8,68,68
+transpose,Chromatic,0,60,9,69,69
+transpose,Chromatic,0,60,10,70,70
+transpose,Chromatic,0,60,11,71,71
+transpose,Chromatic,0,60,12,72,72
+transpose,Chromatic,0,60,13,73,73
+transpose,Chromatic,0,60,14,74,74
+transpose,Chromatic,0,60,15,75,75
+transpose,Chromatic,0,60,16,76,76
+transpose,Chromatic,0,60,17,77,77
+transpose,Chromatic,0,60,18,78,78
+transpose,Chromatic,0,60,19,79,79
+transpose,Chromatic,0,60,20,80,80
+transpose,Chromatic,0,60,21,81,81
+transpose,Chromatic,0,60,22,82,82
+transpose,Chromatic,0,60,23,83,83
+transpose,Chromatic,0,60,24,84,84
+lane,Chromatic,9,69,-24,45,45
+lane,Chromatic,9,69,-23,46,46
+lane,Chromatic,9,69,-22,47,47
+lane,Chromatic,9,69,-21,48,48
+lane,Chromatic,9,69,-20,49,49
+lane,Chromatic,9,69,-19,50,50
+lane,Chromatic,9,69,-18,51,51
+lane,Chromatic,9,69,-17,52,52
+lane,Chromatic,9,69,-16,53,53
+lane,Chromatic,9,69,-15,54,54
+lane,Chromatic,9,69,-14,55,55
+lane,Chromatic,9,69,-13,56,56
+lane,Chromatic,9,69,-12,57,57
+lane,Chromatic,9,69,-11,58,58
+lane,Chromatic,9,69,-10,59,59
+lane,Chromatic,9,69,-9,60,60
+lane,Chromatic,9,69,-8,61,61
+lane,Chromatic,9,69,-7,62,62
+lane,Chromatic,9,69,-6,63,63
+lane,Chromatic,9,69,-5,64,64
+lane,Chromatic,9,69,-4,65,65
+lane,Chromatic,9,69,-3,66,66
+lane,Chromatic,9,69,-2,67,67
+lane,Chromatic,9,69,-1,68,68
+lane,Chromatic,9,69,0,69,69
+lane,Chromatic,9,69,0,69,69
+lane,Chromatic,9,69,1,70,70
+lane,Chromatic,9,69,2,71,71
+lane,Chromatic,9,69,3,72,72
+lane,Chromatic,9,69,4,73,73
+lane,Chromatic,9,69,5,74,74
+lane,Chromatic,9,69,6,75,75
+lane,Chromatic,9,69,7,76,76
+lane,Chromatic,9,69,8,77,77
+lane,Chromatic,9,69,9,78,78
+lane,Chromatic,9,69,10,79,79
+lane,Chromatic,9,69,11,80,80
+lane,Chromatic,9,69,12,81,81
+lane,Chromatic,9,69,13,82,82
+lane,Chromatic,9,69,14,83,83
+lane,Chromatic,9,69,15,84,84
+lane,Chromatic,9,69,16,85,85
+lane,Chromatic,9,69,17,86,86
+lane,Chromatic,9,69,18,87,87
+lane,Chromatic,9,69,19,88,88
+lane,Chromatic,9,69,20,89,89
+lane,Chromatic,9,69,21,90,90
+lane,Chromatic,9,69,22,91,91
+lane,Chromatic,9,69,23,92,92
+lane,Chromatic,9,69,24,93,93
+transpose,Chromatic,9,69,-24,45,45
+transpose,Chromatic,9,69,-23,46,46
+transpose,Chromatic,9,69,-22,47,47
+transpose,Chromatic,9,69,-21,48,48
+transpose,Chromatic,9,69,-20,49,49
+transpose,Chromatic,9,69,-19,50,50
+transpose,Chromatic,9,69,-18,51,51
+transpose,Chromatic,9,69,-17,52,52
+transpose,Chromatic,9,69,-16,53,53
+transpose,Chromatic,9,69,-15,54,54
+transpose,Chromatic,9,69,-14,55,55
+transpose,Chromatic,9,69,-13,56,56
+transpose,Chromatic,9,69,-12,57,57
+transpose,Chromatic,9,69,-11,58,58
+transpose,Chromatic,9,69,-10,59,59
+transpose,Chromatic,9,69,-9,60,60
+transpose,Chromatic,9,69,-8,61,61
+transpose,Chromatic,9,69,-7,62,62
+transpose,Chromatic,9,69,-6,63,63
+transpose,Chromatic,9,69,-5,64,64
+transpose,Chromatic,9,69,-4,65,65
+transpose,Chromatic,9,69,-3,66,66
+transpose,Chromatic,9,69,-2,67,67
+transpose,Chromatic,9,69,-1,68,68
+transpose,Chromatic,9,69,0,69,69
+transpose,Chromatic,9,69,1,70,70
+transpose,Chromatic,9,69,2,71,71
+transpose,Chromatic,9,69,3,72,72
+transpose,Chromatic,9,69,4,73,73
+transpose,Chromatic,9,69,5,74,74
+transpose,Chromatic,9,69,6,75,75
+transpose,Chromatic,9,69,7,76,76
+transpose,Chromatic,9,69,8,77,77
+transpose,Chromatic,9,69,9,78,78
+transpose,Chromatic,9,69,10,79,79
+transpose,Chromatic,9,69,11,80,80
+transpose,Chromatic,9,69,12,81,81
+transpose,Chromatic,9,69,13,82,82
+transpose,Chromatic,9,69,14,83,83
+transpose,Chromatic,9,69,15,84,84
+transpose,Chromatic,9,69,16,85,85
+transpose,Chromatic,9,69,17,86,86
+transpose,Chromatic,9,69,18,87,87
+transpose,Chromatic,9,69,19,88,88
+transpose,Chromatic,9,69,20,89,89
+transpose,Chromatic,9,69,21,90,90
+transpose,Chromatic,9,69,22,91,91
+transpose,Chromatic,9,69,23,92,92
+transpose,Chromatic,9,69,24,93,93
+lane,Locrian,0,60,-24,18,18
+lane,Locrian,0,60,-23,20,20
+lane,Locrian,0,60,-22,22,22
+lane,Locrian,0,60,-21,24,24
+lane,Locrian,0,60,-20,25,25
+lane,Locrian,0,60,-19,27,27
+lane,Locrian,0,60,-18,29,29
+lane,Locrian,0,60,-17,30,30
+lane,Locrian,0,60,-16,32,32
+lane,Locrian,0,60,-15,34,34
+lane,Locrian,0,60,-14,36,36
+lane,Locrian,0,60,-13,37,37
+lane,Locrian,0,60,-12,39,39
+lane,Locrian,0,60,-11,41,41
+lane,Locrian,0,60,-10,42,42
+lane,Locrian,0,60,-9,44,44
+lane,Locrian,0,60,-8,46,46
+lane,Locrian,0,60,-7,48,48
+lane,Locrian,0,60,-6,49,49
+lane,Locrian,0,60,-5,51,51
+lane,Locrian,0,60,-4,53,53
+lane,Locrian,0,60,-3,54,54
+lane,Locrian,0,60,-2,56,56
+lane,Locrian,0,60,-1,58,58
+lane,Locrian,0,60,0,60,60
+lane,Locrian,0,60,0,60,60
+lane,Locrian,0,60,1,61,61
+lane,Locrian,0,60,2,63,63
+lane,Locrian,0,60,3,65,65
+lane,Locrian,0,60,4,66,66
+lane,Locrian,0,60,5,68,68
+lane,Locrian,0,60,6,70,70
+lane,Locrian,0,60,7,72,72
+lane,Locrian,0,60,8,73,73
+lane,Locrian,0,60,9,75,75
+lane,Locrian,0,60,10,77,77
+lane,Locrian,0,60,11,78,78
+lane,Locrian,0,60,12,80,80
+lane,Locrian,0,60,13,82,82
+lane,Locrian,0,60,14,84,84
+lane,Locrian,0,60,15,85,85
+lane,Locrian,0,60,16,87,87
+lane,Locrian,0,60,17,89,89
+lane,Locrian,0,60,18,90,90
+lane,Locrian,0,60,19,92,92
+lane,Locrian,0,60,20,94,94
+lane,Locrian,0,60,21,96,96
+lane,Locrian,0,60,22,97,97
+lane,Locrian,0,60,23,99,99
+lane,Locrian,0,60,24,101,101
+transpose,Locrian,0,60,-24,18,18
+transpose,Locrian,0,60,-23,20,20
+transpose,Locrian,0,60,-22,22,22
+transpose,Locrian,0,60,-21,24,24
+transpose,Locrian,0,60,-20,25,25
+transpose,Locrian,0,60,-19,27,27
+transpose,Locrian,0,60,-18,29,29
+transpose,Locrian,0,60,-17,30,30
+transpose,Locrian,0,60,-16,32,32
+transpose,Locrian,0,60,-15,34,34
+transpose,Locrian,0,60,-14,36,36
+transpose,Locrian,0,60,-13,37,37
+transpose,Locrian,0,60,-12,39,39
+transpose,Locrian,0,60,-11,41,41
+transpose,Locrian,0,60,-10,42,42
+transpose,Locrian,0,60,-9,44,44
+transpose,Locrian,0,60,-8,46,46
+transpose,Locrian,0,60,-7,48,48
+transpose,Locrian,0,60,-6,49,49
+transpose,Locrian,0,60,-5,51,51
+transpose,Locrian,0,60,-4,53,53
+transpose,Locrian,0,60,-3,54,54
+transpose,Locrian,0,60,-2,56,56
+transpose,Locrian,0,60,-1,58,58
+transpose,Locrian,0,60,0,60,60
+transpose,Locrian,0,60,1,61,61
+transpose,Locrian,0,60,2,63,63
+transpose,Locrian,0,60,3,65,65
+transpose,Locrian,0,60,4,66,66
+transpose,Locrian,0,60,5,68,68
+transpose,Locrian,0,60,6,70,70
+transpose,Locrian,0,60,7,72,72
+transpose,Locrian,0,60,8,73,73
+transpose,Locrian,0,60,9,75,75
+transpose,Locrian,0,60,10,77,77
+transpose,Locrian,0,60,11,78,78
+transpose,Locrian,0,60,12,80,80
+transpose,Locrian,0,60,13,82,82
+transpose,Locrian,0,60,14,84,84
+transpose,Locrian,0,60,15,85,85
+transpose,Locrian,0,60,16,87,87
+transpose,Locrian,0,60,17,89,89
+transpose,Locrian,0,60,18,90,90
+transpose,Locrian,0,60,19,92,92
+transpose,Locrian,0,60,20,94,94
+transpose,Locrian,0,60,21,96,96
+transpose,Locrian,0,60,22,97,97
+transpose,Locrian,0,60,23,99,99
+transpose,Locrian,0,60,24,101,101
+lane,Locrian,9,69,-24,27,27
+lane,Locrian,9,69,-23,29,29
+lane,Locrian,9,69,-22,31,31
+lane,Locrian,9,69,-21,33,33
+lane,Locrian,9,69,-20,34,34
+lane,Locrian,9,69,-19,36,36
+lane,Locrian,9,69,-18,38,38
+lane,Locrian,9,69,-17,39,39
+lane,Locrian,9,69,-16,41,41
+lane,Locrian,9,69,-15,43,43
+lane,Locrian,9,69,-14,45,45
+lane,Locrian,9,69,-13,46,46
+lane,Locrian,9,69,-12,48,48
+lane,Locrian,9,69,-11,50,50
+lane,Locrian,9,69,-10,51,51
+lane,Locrian,9,69,-9,53,53
+lane,Locrian,9,69,-8,55,55
+lane,Locrian,9,69,-7,57,57
+lane,Locrian,9,69,-6,58,58
+lane,Locrian,9,69,-5,60,60
+lane,Locrian,9,69,-4,62,62
+lane,Locrian,9,69,-3,63,63
+lane,Locrian,9,69,-2,65,65
+lane,Locrian,9,69,-1,67,67
+lane,Locrian,9,69,0,69,69
+lane,Locrian,9,69,0,69,69
+lane,Locrian,9,69,1,70,70
+lane,Locrian,9,69,2,72,72
+lane,Locrian,9,69,3,74,74
+lane,Locrian,9,69,4,75,75
+lane,Locrian,9,69,5,77,77
+lane,Locrian,9,69,6,79,79
+lane,Locrian,9,69,7,81,81
+lane,Locrian,9,69,8,82,82
+lane,Locrian,9,69,9,84,84
+lane,Locrian,9,69,10,86,86
+lane,Locrian,9,69,11,87,87
+lane,Locrian,9,69,12,89,89
+lane,Locrian,9,69,13,91,91
+lane,Locrian,9,69,14,93,93
+lane,Locrian,9,69,15,94,94
+lane,Locrian,9,69,16,96,96
+lane,Locrian,9,69,17,98,98
+lane,Locrian,9,69,18,99,99
+lane,Locrian,9,69,19,101,101
+lane,Locrian,9,69,20,103,103
+lane,Locrian,9,69,21,105,105
+lane,Locrian,9,69,22,106,106
+lane,Locrian,9,69,23,108,108
+lane,Locrian,9,69,24,110,110
+transpose,Locrian,9,69,-24,27,27
+transpose,Locrian,9,69,-23,29,29
+transpose,Locrian,9,69,-22,31,31
+transpose,Locrian,9,69,-21,33,33
+transpose,Locrian,9,69,-20,34,34
+transpose,Locrian,9,69,-19,36,36
+transpose,Locrian,9,69,-18,38,38
+transpose,Locrian,9,69,-17,39,39
+transpose,Locrian,9,69,-16,41,41
+transpose,Locrian,9,69,-15,43,43
+transpose,Locrian,9,69,-14,45,45
+transpose,Locrian,9,69,-13,46,46
+transpose,Locrian,9,69,-12,48,48
+transpose,Locrian,9,69,-11,50,50
+transpose,Locrian,9,69,-10,51,51
+transpose,Locrian,9,69,-9,53,53
+transpose,Locrian,9,69,-8,55,55
+transpose,Locrian,9,69,-7,57,57
+transpose,Locrian,9,69,-6,58,58
+transpose,Locrian,9,69,-5,60,60
+transpose,Locrian,9,69,-4,62,62
+transpose,Locrian,9,69,-3,63,63
+transpose,Locrian,9,69,-2,65,65
+transpose,Locrian,9,69,-1,67,67
+transpose,Locrian,9,69,0,69,69
+transpose,Locrian,9,69,1,70,70
+transpose,Locrian,9,69,2,72,72
+transpose,Locrian,9,69,3,74,74
+transpose,Locrian,9,69,4,75,75
+transpose,Locrian,9,69,5,77,77
+transpose,Locrian,9,69,6,79,79
+transpose,Locrian,9,69,7,81,81
+transpose,Locrian,9,69,8,82,82
+transpose,Locrian,9,69,9,84,84
+transpose,Locrian,9,69,10,86,86
+transpose,Locrian,9,69,11,87,87
+transpose,Locrian,9,69,12,89,89
+transpose,Locrian,9,69,13,91,91
+transpose,Locrian,9,69,14,93,93
+transpose,Locrian,9,69,15,94,94
+transpose,Locrian,9,69,16,96,96
+transpose,Locrian,9,69,17,98,98
+transpose,Locrian,9,69,18,99,99
+transpose,Locrian,9,69,19,101,101
+transpose,Locrian,9,69,20,103,103
+transpose,Locrian,9,69,21,105,105
+transpose,Locrian,9,69,22,106,106
+transpose,Locrian,9,69,23,108,108
+transpose,Locrian,9,69,24,110,110
+lane,MajorPentatonic,0,60,-24,2,2
+lane,MajorPentatonic,0,60,-23,4,4
+lane,MajorPentatonic,0,60,-22,7,7
+lane,MajorPentatonic,0,60,-21,9,9
+lane,MajorPentatonic,0,60,-20,12,12
+lane,MajorPentatonic,0,60,-19,14,14
+lane,MajorPentatonic,0,60,-18,16,16
+lane,MajorPentatonic,0,60,-17,19,19
+lane,MajorPentatonic,0,60,-16,21,21
+lane,MajorPentatonic,0,60,-15,24,24
+lane,MajorPentatonic,0,60,-14,26,26
+lane,MajorPentatonic,0,60,-13,28,28
+lane,MajorPentatonic,0,60,-12,31,31
+lane,MajorPentatonic,0,60,-11,33,33
+lane,MajorPentatonic,0,60,-10,36,36
+lane,MajorPentatonic,0,60,-9,38,38
+lane,MajorPentatonic,0,60,-8,40,40
+lane,MajorPentatonic,0,60,-7,43,43
+lane,MajorPentatonic,0,60,-6,45,45
+lane,MajorPentatonic,0,60,-5,48,48
+lane,MajorPentatonic,0,60,-4,50,50
+lane,MajorPentatonic,0,60,-3,52,52
+lane,MajorPentatonic,0,60,-2,55,55
+lane,MajorPentatonic,0,60,-1,57,57
+lane,MajorPentatonic,0,60,0,60,60
+lane,MajorPentatonic,0,60,0,60,60
+lane,MajorPentatonic,0,60,1,62,62
+lane,MajorPentatonic,0,60,2,64,64
+lane,MajorPentatonic,0,60,3,67,67
+lane,MajorPentatonic,0,60,4,69,69
+lane,MajorPentatonic,0,60,5,72,72
+lane,MajorPentatonic,0,60,6,74,74
+lane,MajorPentatonic,0,60,7,76,76
+lane,MajorPentatonic,0,60,8,79,79
+lane,MajorPentatonic,0,60,9,81,81
+lane,MajorPentatonic,0,60,10,84,84
+lane,MajorPentatonic,0,60,11,86,86
+lane,MajorPentatonic,0,60,12,88,88
+lane,MajorPentatonic,0,60,13,91,91
+lane,MajorPentatonic,0,60,14,93,93
+lane,MajorPentatonic,0,60,15,96,96
+lane,MajorPentatonic,0,60,16,98,98
+lane,MajorPentatonic,0,60,17,100,100
+lane,MajorPentatonic,0,60,18,103,103
+lane,MajorPentatonic,0,60,19,105,105
+lane,MajorPentatonic,0,60,20,108,108
+lane,MajorPentatonic,0,60,21,110,110
+lane,MajorPentatonic,0,60,22,112,112
+lane,MajorPentatonic,0,60,23,115,115
+lane,MajorPentatonic,0,60,24,117,117
+transpose,MajorPentatonic,0,60,-24,2,2
+transpose,MajorPentatonic,0,60,-23,4,4
+transpose,MajorPentatonic,0,60,-22,7,7
+transpose,MajorPentatonic,0,60,-21,9,9
+transpose,MajorPentatonic,0,60,-20,12,12
+transpose,MajorPentatonic,0,60,-19,14,14
+transpose,MajorPentatonic,0,60,-18,16,16
+transpose,MajorPentatonic,0,60,-17,19,19
+transpose,MajorPentatonic,0,60,-16,21,21
+transpose,MajorPentatonic,0,60,-15,24,24
+transpose,MajorPentatonic,0,60,-14,26,26
+transpose,MajorPentatonic,0,60,-13,28,28
+transpose,MajorPentatonic,0,60,-12,31,31
+transpose,MajorPentatonic,0,60,-11,33,33
+transpose,MajorPentatonic,0,60,-10,36,36
+transpose,MajorPentatonic,0,60,-9,38,38
+transpose,MajorPentatonic,0,60,-8,40,40
+transpose,MajorPentatonic,0,60,-7,43,43
+transpose,MajorPentatonic,0,60,-6,45,45
+transpose,MajorPentatonic,0,60,-5,48,48
+transpose,MajorPentatonic,0,60,-4,50,50
+transpose,MajorPentatonic,0,60,-3,52,52
+transpose,MajorPentatonic,0,60,-2,55,55
+transpose,MajorPentatonic,0,60,-1,57,57
+transpose,MajorPentatonic,0,60,0,60,60
+transpose,MajorPentatonic,0,60,1,62,62
+transpose,MajorPentatonic,0,60,2,64,64
+transpose,MajorPentatonic,0,60,3,67,67
+transpose,MajorPentatonic,0,60,4,69,69
+transpose,MajorPentatonic,0,60,5,72,72
+transpose,MajorPentatonic,0,60,6,74,74
+transpose,MajorPentatonic,0,60,7,76,76
+transpose,MajorPentatonic,0,60,8,79,79
+transpose,MajorPentatonic,0,60,9,81,81
+transpose,MajorPentatonic,0,60,10,84,84
+transpose,MajorPentatonic,0,60,11,86,86
+transpose,MajorPentatonic,0,60,12,88,88
+transpose,MajorPentatonic,0,60,13,91,91
+transpose,MajorPentatonic,0,60,14,93,93
+transpose,MajorPentatonic,0,60,15,96,96
+transpose,MajorPentatonic,0,60,16,98,98
+transpose,MajorPentatonic,0,60,17,100,100
+transpose,MajorPentatonic,0,60,18,103,103
+transpose,MajorPentatonic,0,60,19,105,105
+transpose,MajorPentatonic,0,60,20,108,108
+transpose,MajorPentatonic,0,60,21,110,110
+transpose,MajorPentatonic,0,60,22,112,112
+transpose,MajorPentatonic,0,60,23,115,115
+transpose,MajorPentatonic,0,60,24,117,117
+lane,MajorPentatonic,9,69,-24,11,11
+lane,MajorPentatonic,9,69,-23,13,13
+lane,MajorPentatonic,9,69,-22,16,16
+lane,MajorPentatonic,9,69,-21,18,18
+lane,MajorPentatonic,9,69,-20,21,21
+lane,MajorPentatonic,9,69,-19,23,23
+lane,MajorPentatonic,9,69,-18,25,25
+lane,MajorPentatonic,9,69,-17,28,28
+lane,MajorPentatonic,9,69,-16,30,30
+lane,MajorPentatonic,9,69,-15,33,33
+lane,MajorPentatonic,9,69,-14,35,35
+lane,MajorPentatonic,9,69,-13,37,37
+lane,MajorPentatonic,9,69,-12,40,40
+lane,MajorPentatonic,9,69,-11,42,42
+lane,MajorPentatonic,9,69,-10,45,45
+lane,MajorPentatonic,9,69,-9,47,47
+lane,MajorPentatonic,9,69,-8,49,49
+lane,MajorPentatonic,9,69,-7,52,52
+lane,MajorPentatonic,9,69,-6,54,54
+lane,MajorPentatonic,9,69,-5,57,57
+lane,MajorPentatonic,9,69,-4,59,59
+lane,MajorPentatonic,9,69,-3,61,61
+lane,MajorPentatonic,9,69,-2,64,64
+lane,MajorPentatonic,9,69,-1,66,66
+lane,MajorPentatonic,9,69,0,69,69
+lane,MajorPentatonic,9,69,0,69,69
+lane,MajorPentatonic,9,69,1,71,71
+lane,MajorPentatonic,9,69,2,73,73
+lane,MajorPentatonic,9,69,3,76,76
+lane,MajorPentatonic,9,69,4,78,78
+lane,MajorPentatonic,9,69,5,81,81
+lane,MajorPentatonic,9,69,6,83,83
+lane,MajorPentatonic,9,69,7,85,85
+lane,MajorPentatonic,9,69,8,88,88
+lane,MajorPentatonic,9,69,9,90,90
+lane,MajorPentatonic,9,69,10,93,93
+lane,MajorPentatonic,9,69,11,95,95
+lane,MajorPentatonic,9,69,12,97,97
+lane,MajorPentatonic,9,69,13,100,100
+lane,MajorPentatonic,9,69,14,102,102
+lane,MajorPentatonic,9,69,15,105,105
+lane,MajorPentatonic,9,69,16,107,107
+lane,MajorPentatonic,9,69,17,109,109
+lane,MajorPentatonic,9,69,18,112,112
+lane,MajorPentatonic,9,69,19,114,114
+lane,MajorPentatonic,9,69,20,117,117
+lane,MajorPentatonic,9,69,21,119,119
+lane,MajorPentatonic,9,69,22,121,121
+lane,MajorPentatonic,9,69,23,124,124
+lane,MajorPentatonic,9,69,24,126,126
+transpose,MajorPentatonic,9,69,-24,11,11
+transpose,MajorPentatonic,9,69,-23,13,13
+transpose,MajorPentatonic,9,69,-22,16,16
+transpose,MajorPentatonic,9,69,-21,18,18
+transpose,MajorPentatonic,9,69,-20,21,21
+transpose,MajorPentatonic,9,69,-19,23,23
+transpose,MajorPentatonic,9,69,-18,25,25
+transpose,MajorPentatonic,9,69,-17,28,28
+transpose,MajorPentatonic,9,69,-16,30,30
+transpose,MajorPentatonic,9,69,-15,33,33
+transpose,MajorPentatonic,9,69,-14,35,35
+transpose,MajorPentatonic,9,69,-13,37,37
+transpose,MajorPentatonic,9,69,-12,40,40
+transpose,MajorPentatonic,9,69,-11,42,42
+transpose,MajorPentatonic,9,69,-10,45,45
+transpose,MajorPentatonic,9,69,-9,47,47
+transpose,MajorPentatonic,9,69,-8,49,49
+transpose,MajorPentatonic,9,69,-7,52,52
+transpose,MajorPentatonic,9,69,-6,54,54
+transpose,MajorPentatonic,9,69,-5,57,57
+transpose,MajorPentatonic,9,69,-4,59,59
+transpose,MajorPentatonic,9,69,-3,61,61
+transpose,MajorPentatonic,9,69,-2,64,64
+transpose,MajorPentatonic,9,69,-1,66,66
+transpose,MajorPentatonic,9,69,0,69,69
+transpose,MajorPentatonic,9,69,1,71,71
+transpose,MajorPentatonic,9,69,2,73,73
+transpose,MajorPentatonic,9,69,3,76,76
+transpose,MajorPentatonic,9,69,4,78,78
+transpose,MajorPentatonic,9,69,5,81,81
+transpose,MajorPentatonic,9,69,6,83,83
+transpose,MajorPentatonic,9,69,7,85,85
+transpose,MajorPentatonic,9,69,8,88,88
+transpose,MajorPentatonic,9,69,9,90,90
+transpose,MajorPentatonic,9,69,10,93,93
+transpose,MajorPentatonic,9,69,11,95,95
+transpose,MajorPentatonic,9,69,12,97,97
+transpose,MajorPentatonic,9,69,13,100,100
+transpose,MajorPentatonic,9,69,14,102,102
+transpose,MajorPentatonic,9,69,15,105,105
+transpose,MajorPentatonic,9,69,16,107,107
+transpose,MajorPentatonic,9,69,17,109,109
+transpose,MajorPentatonic,9,69,18,112,112
+transpose,MajorPentatonic,9,69,19,114,114
+transpose,MajorPentatonic,9,69,20,117,117
+transpose,MajorPentatonic,9,69,21,119,119
+transpose,MajorPentatonic,9,69,22,121,121
+transpose,MajorPentatonic,9,69,23,124,124
+transpose,MajorPentatonic,9,69,24,126,126
+lane,MinorPentatonic,0,60,-24,3,3
+lane,MinorPentatonic,0,60,-23,5,5
+lane,MinorPentatonic,0,60,-22,7,7
+lane,MinorPentatonic,0,60,-21,10,10
+lane,MinorPentatonic,0,60,-20,12,12
+lane,MinorPentatonic,0,60,-19,15,15
+lane,MinorPentatonic,0,60,-18,17,17
+lane,MinorPentatonic,0,60,-17,19,19
+lane,MinorPentatonic,0,60,-16,22,22
+lane,MinorPentatonic,0,60,-15,24,24
+lane,MinorPentatonic,0,60,-14,27,27
+lane,MinorPentatonic,0,60,-13,29,29
+lane,MinorPentatonic,0,60,-12,31,31
+lane,MinorPentatonic,0,60,-11,34,34
+lane,MinorPentatonic,0,60,-10,36,36
+lane,MinorPentatonic,0,60,-9,39,39
+lane,MinorPentatonic,0,60,-8,41,41
+lane,MinorPentatonic,0,60,-7,43,43
+lane,MinorPentatonic,0,60,-6,46,46
+lane,MinorPentatonic,0,60,-5,48,48
+lane,MinorPentatonic,0,60,-4,51,51
+lane,MinorPentatonic,0,60,-3,53,53
+lane,MinorPentatonic,0,60,-2,55,55
+lane,MinorPentatonic,0,60,-1,58,58
+lane,MinorPentatonic,0,60,0,60,60
+lane,MinorPentatonic,0,60,0,60,60
+lane,MinorPentatonic,0,60,1,63,63
+lane,MinorPentatonic,0,60,2,65,65
+lane,MinorPentatonic,0,60,3,67,67
+lane,MinorPentatonic,0,60,4,70,70
+lane,MinorPentatonic,0,60,5,72,72
+lane,MinorPentatonic,0,60,6,75,75
+lane,MinorPentatonic,0,60,7,77,77
+lane,MinorPentatonic,0,60,8,79,79
+lane,MinorPentatonic,0,60,9,82,82
+lane,MinorPentatonic,0,60,10,84,84
+lane,MinorPentatonic,0,60,11,87,87
+lane,MinorPentatonic,0,60,12,89,89
+lane,MinorPentatonic,0,60,13,91,91
+lane,MinorPentatonic,0,60,14,94,94
+lane,MinorPentatonic,0,60,15,96,96
+lane,MinorPentatonic,0,60,16,99,99
+lane,MinorPentatonic,0,60,17,101,101
+lane,MinorPentatonic,0,60,18,103,103
+lane,MinorPentatonic,0,60,19,106,106
+lane,MinorPentatonic,0,60,20,108,108
+lane,MinorPentatonic,0,60,21,111,111
+lane,MinorPentatonic,0,60,22,113,113
+lane,MinorPentatonic,0,60,23,115,115
+lane,MinorPentatonic,0,60,24,118,118
+transpose,MinorPentatonic,0,60,-24,3,3
+transpose,MinorPentatonic,0,60,-23,5,5
+transpose,MinorPentatonic,0,60,-22,7,7
+transpose,MinorPentatonic,0,60,-21,10,10
+transpose,MinorPentatonic,0,60,-20,12,12
+transpose,MinorPentatonic,0,60,-19,15,15
+transpose,MinorPentatonic,0,60,-18,17,17
+transpose,MinorPentatonic,0,60,-17,19,19
+transpose,MinorPentatonic,0,60,-16,22,22
+transpose,MinorPentatonic,0,60,-15,24,24
+transpose,MinorPentatonic,0,60,-14,27,27
+transpose,MinorPentatonic,0,60,-13,29,29
+transpose,MinorPentatonic,0,60,-12,31,31
+transpose,MinorPentatonic,0,60,-11,34,34
+transpose,MinorPentatonic,0,60,-10,36,36
+transpose,MinorPentatonic,0,60,-9,39,39
+transpose,MinorPentatonic,0,60,-8,41,41
+transpose,MinorPentatonic,0,60,-7,43,43
+transpose,MinorPentatonic,0,60,-6,46,46
+transpose,MinorPentatonic,0,60,-5,48,48
+transpose,MinorPentatonic,0,60,-4,51,51
+transpose,MinorPentatonic,0,60,-3,53,53
+transpose,MinorPentatonic,0,60,-2,55,55
+transpose,MinorPentatonic,0,60,-1,58,58
+transpose,MinorPentatonic,0,60,0,60,60
+transpose,MinorPentatonic,0,60,1,63,63
+transpose,MinorPentatonic,0,60,2,65,65
+transpose,MinorPentatonic,0,60,3,67,67
+transpose,MinorPentatonic,0,60,4,70,70
+transpose,MinorPentatonic,0,60,5,72,72
+transpose,MinorPentatonic,0,60,6,75,75
+transpose,MinorPentatonic,0,60,7,77,77
+transpose,MinorPentatonic,0,60,8,79,79
+transpose,MinorPentatonic,0,60,9,82,82
+transpose,MinorPentatonic,0,60,10,84,84
+transpose,MinorPentatonic,0,60,11,87,87
+transpose,MinorPentatonic,0,60,12,89,89
+transpose,MinorPentatonic,0,60,13,91,91
+transpose,MinorPentatonic,0,60,14,94,94
+transpose,MinorPentatonic,0,60,15,96,96
+transpose,MinorPentatonic,0,60,16,99,99
+transpose,MinorPentatonic,0,60,17,101,101
+transpose,MinorPentatonic,0,60,18,103,103
+transpose,MinorPentatonic,0,60,19,106,106
+transpose,MinorPentatonic,0,60,20,108,108
+transpose,MinorPentatonic,0,60,21,111,111
+transpose,MinorPentatonic,0,60,22,113,113
+transpose,MinorPentatonic,0,60,23,115,115
+transpose,MinorPentatonic,0,60,24,118,118
+lane,MinorPentatonic,9,69,-24,12,12
+lane,MinorPentatonic,9,69,-23,14,14
+lane,MinorPentatonic,9,69,-22,16,16
+lane,MinorPentatonic,9,69,-21,19,19
+lane,MinorPentatonic,9,69,-20,21,21
+lane,MinorPentatonic,9,69,-19,24,24
+lane,MinorPentatonic,9,69,-18,26,26
+lane,MinorPentatonic,9,69,-17,28,28
+lane,MinorPentatonic,9,69,-16,31,31
+lane,MinorPentatonic,9,69,-15,33,33
+lane,MinorPentatonic,9,69,-14,36,36
+lane,MinorPentatonic,9,69,-13,38,38
+lane,MinorPentatonic,9,69,-12,40,40
+lane,MinorPentatonic,9,69,-11,43,43
+lane,MinorPentatonic,9,69,-10,45,45
+lane,MinorPentatonic,9,69,-9,48,48
+lane,MinorPentatonic,9,69,-8,50,50
+lane,MinorPentatonic,9,69,-7,52,52
+lane,MinorPentatonic,9,69,-6,55,55
+lane,MinorPentatonic,9,69,-5,57,57
+lane,MinorPentatonic,9,69,-4,60,60
+lane,MinorPentatonic,9,69,-3,62,62
+lane,MinorPentatonic,9,69,-2,64,64
+lane,MinorPentatonic,9,69,-1,67,67
+lane,MinorPentatonic,9,69,0,69,69
+lane,MinorPentatonic,9,69,0,69,69
+lane,MinorPentatonic,9,69,1,72,72
+lane,MinorPentatonic,9,69,2,74,74
+lane,MinorPentatonic,9,69,3,76,76
+lane,MinorPentatonic,9,69,4,79,79
+lane,MinorPentatonic,9,69,5,81,81
+lane,MinorPentatonic,9,69,6,84,84
+lane,MinorPentatonic,9,69,7,86,86
+lane,MinorPentatonic,9,69,8,88,88
+lane,MinorPentatonic,9,69,9,91,91
+lane,MinorPentatonic,9,69,10,93,93
+lane,MinorPentatonic,9,69,11,96,96
+lane,MinorPentatonic,9,69,12,98,98
+lane,MinorPentatonic,9,69,13,100,100
+lane,MinorPentatonic,9,69,14,103,103
+lane,MinorPentatonic,9,69,15,105,105
+lane,MinorPentatonic,9,69,16,108,108
+lane,MinorPentatonic,9,69,17,110,110
+lane,MinorPentatonic,9,69,18,112,112
+lane,MinorPentatonic,9,69,19,115,115
+lane,MinorPentatonic,9,69,20,117,117
+lane,MinorPentatonic,9,69,21,120,120
+lane,MinorPentatonic,9,69,22,122,122
+lane,MinorPentatonic,9,69,23,124,124
+lane,MinorPentatonic,9,69,24,127,127
+transpose,MinorPentatonic,9,69,-24,12,12
+transpose,MinorPentatonic,9,69,-23,14,14
+transpose,MinorPentatonic,9,69,-22,16,16
+transpose,MinorPentatonic,9,69,-21,19,19
+transpose,MinorPentatonic,9,69,-20,21,21
+transpose,MinorPentatonic,9,69,-19,24,24
+transpose,MinorPentatonic,9,69,-18,26,26
+transpose,MinorPentatonic,9,69,-17,28,28
+transpose,MinorPentatonic,9,69,-16,31,31
+transpose,MinorPentatonic,9,69,-15,33,33
+transpose,MinorPentatonic,9,69,-14,36,36
+transpose,MinorPentatonic,9,69,-13,38,38
+transpose,MinorPentatonic,9,69,-12,40,40
+transpose,MinorPentatonic,9,69,-11,43,43
+transpose,MinorPentatonic,9,69,-10,45,45
+transpose,MinorPentatonic,9,69,-9,48,48
+transpose,MinorPentatonic,9,69,-8,50,50
+transpose,MinorPentatonic,9,69,-7,52,52
+transpose,MinorPentatonic,9,69,-6,55,55
+transpose,MinorPentatonic,9,69,-5,57,57
+transpose,MinorPentatonic,9,69,-4,60,60
+transpose,MinorPentatonic,9,69,-3,62,62
+transpose,MinorPentatonic,9,69,-2,64,64
+transpose,MinorPentatonic,9,69,-1,67,67
+transpose,MinorPentatonic,9,69,0,69,69
+transpose,MinorPentatonic,9,69,1,72,72
+transpose,MinorPentatonic,9,69,2,74,74
+transpose,MinorPentatonic,9,69,3,76,76
+transpose,MinorPentatonic,9,69,4,79,79
+transpose,MinorPentatonic,9,69,5,81,81
+transpose,MinorPentatonic,9,69,6,84,84
+transpose,MinorPentatonic,9,69,7,86,86
+transpose,MinorPentatonic,9,69,8,88,88
+transpose,MinorPentatonic,9,69,9,91,91
+transpose,MinorPentatonic,9,69,10,93,93
+transpose,MinorPentatonic,9,69,11,96,96
+transpose,MinorPentatonic,9,69,12,98,98
+transpose,MinorPentatonic,9,69,13,100,100
+transpose,MinorPentatonic,9,69,14,103,103
+transpose,MinorPentatonic,9,69,15,105,105
+transpose,MinorPentatonic,9,69,16,108,108
+transpose,MinorPentatonic,9,69,17,110,110
+transpose,MinorPentatonic,9,69,18,112,112
+transpose,MinorPentatonic,9,69,19,115,115
+transpose,MinorPentatonic,9,69,20,117,117
+transpose,MinorPentatonic,9,69,21,120,120
+transpose,MinorPentatonic,9,69,22,122,122
+transpose,MinorPentatonic,9,69,23,124,124
+transpose,MinorPentatonic,9,69,24,127,127
+lane,Blues,0,60,-24,12,12
+lane,Blues,0,60,-23,15,15
+lane,Blues,0,60,-22,17,17
+lane,Blues,0,60,-21,18,18
+lane,Blues,0,60,-20,19,19
+lane,Blues,0,60,-19,22,22
+lane,Blues,0,60,-18,24,24
+lane,Blues,0,60,-17,27,27
+lane,Blues,0,60,-16,29,29
+lane,Blues,0,60,-15,30,30
+lane,Blues,0,60,-14,31,31
+lane,Blues,0,60,-13,34,34
+lane,Blues,0,60,-12,36,36
+lane,Blues,0,60,-11,39,39
+lane,Blues,0,60,-10,41,41
+lane,Blues,0,60,-9,42,42
+lane,Blues,0,60,-8,43,43
+lane,Blues,0,60,-7,46,46
+lane,Blues,0,60,-6,48,48
+lane,Blues,0,60,-5,51,51
+lane,Blues,0,60,-4,53,53
+lane,Blues,0,60,-3,54,54
+lane,Blues,0,60,-2,55,55
+lane,Blues,0,60,-1,58,58
+lane,Blues,0,60,0,60,60
+lane,Blues,0,60,0,60,60
+lane,Blues,0,60,1,63,63
+lane,Blues,0,60,2,65,65
+lane,Blues,0,60,3,66,66
+lane,Blues,0,60,4,67,67
+lane,Blues,0,60,5,70,70
+lane,Blues,0,60,6,72,72
+lane,Blues,0,60,7,75,75
+lane,Blues,0,60,8,77,77
+lane,Blues,0,60,9,78,78
+lane,Blues,0,60,10,79,79
+lane,Blues,0,60,11,82,82
+lane,Blues,0,60,12,84,84
+lane,Blues,0,60,13,87,87
+lane,Blues,0,60,14,89,89
+lane,Blues,0,60,15,90,90
+lane,Blues,0,60,16,91,91
+lane,Blues,0,60,17,94,94
+lane,Blues,0,60,18,96,96
+lane,Blues,0,60,19,99,99
+lane,Blues,0,60,20,101,101
+lane,Blues,0,60,21,102,102
+lane,Blues,0,60,22,103,103
+lane,Blues,0,60,23,106,106
+lane,Blues,0,60,24,108,108
+transpose,Blues,0,60,-24,12,12
+transpose,Blues,0,60,-23,15,15
+transpose,Blues,0,60,-22,17,17
+transpose,Blues,0,60,-21,18,18
+transpose,Blues,0,60,-20,19,19
+transpose,Blues,0,60,-19,22,22
+transpose,Blues,0,60,-18,24,24
+transpose,Blues,0,60,-17,27,27
+transpose,Blues,0,60,-16,29,29
+transpose,Blues,0,60,-15,30,30
+transpose,Blues,0,60,-14,31,31
+transpose,Blues,0,60,-13,34,34
+transpose,Blues,0,60,-12,36,36
+transpose,Blues,0,60,-11,39,39
+transpose,Blues,0,60,-10,41,41
+transpose,Blues,0,60,-9,42,42
+transpose,Blues,0,60,-8,43,43
+transpose,Blues,0,60,-7,46,46
+transpose,Blues,0,60,-6,48,48
+transpose,Blues,0,60,-5,51,51
+transpose,Blues,0,60,-4,53,53
+transpose,Blues,0,60,-3,54,54
+transpose,Blues,0,60,-2,55,55
+transpose,Blues,0,60,-1,58,58
+transpose,Blues,0,60,0,60,60
+transpose,Blues,0,60,1,63,63
+transpose,Blues,0,60,2,65,65
+transpose,Blues,0,60,3,66,66
+transpose,Blues,0,60,4,67,67
+transpose,Blues,0,60,5,70,70
+transpose,Blues,0,60,6,72,72
+transpose,Blues,0,60,7,75,75
+transpose,Blues,0,60,8,77,77
+transpose,Blues,0,60,9,78,78
+transpose,Blues,0,60,10,79,79
+transpose,Blues,0,60,11,82,82
+transpose,Blues,0,60,12,84,84
+transpose,Blues,0,60,13,87,87
+transpose,Blues,0,60,14,89,89
+transpose,Blues,0,60,15,90,90
+transpose,Blues,0,60,16,91,91
+transpose,Blues,0,60,17,94,94
+transpose,Blues,0,60,18,96,96
+transpose,Blues,0,60,19,99,99
+transpose,Blues,0,60,20,101,101
+transpose,Blues,0,60,21,102,102
+transpose,Blues,0,60,22,103,103
+transpose,Blues,0,60,23,106,106
+transpose,Blues,0,60,24,108,108
+lane,Blues,9,69,-24,21,21
+lane,Blues,9,69,-23,24,24
+lane,Blues,9,69,-22,26,26
+lane,Blues,9,69,-21,27,27
+lane,Blues,9,69,-20,28,28
+lane,Blues,9,69,-19,31,31
+lane,Blues,9,69,-18,33,33
+lane,Blues,9,69,-17,36,36
+lane,Blues,9,69,-16,38,38
+lane,Blues,9,69,-15,39,39
+lane,Blues,9,69,-14,40,40
+lane,Blues,9,69,-13,43,43
+lane,Blues,9,69,-12,45,45
+lane,Blues,9,69,-11,48,48
+lane,Blues,9,69,-10,50,50
+lane,Blues,9,69,-9,51,51
+lane,Blues,9,69,-8,52,52
+lane,Blues,9,69,-7,55,55
+lane,Blues,9,69,-6,57,57
+lane,Blues,9,69,-5,60,60
+lane,Blues,9,69,-4,62,62
+lane,Blues,9,69,-3,63,63
+lane,Blues,9,69,-2,64,64
+lane,Blues,9,69,-1,67,67
+lane,Blues,9,69,0,69,69
+lane,Blues,9,69,0,69,69
+lane,Blues,9,69,1,72,72
+lane,Blues,9,69,2,74,74
+lane,Blues,9,69,3,75,75
+lane,Blues,9,69,4,76,76
+lane,Blues,9,69,5,79,79
+lane,Blues,9,69,6,81,81
+lane,Blues,9,69,7,84,84
+lane,Blues,9,69,8,86,86
+lane,Blues,9,69,9,87,87
+lane,Blues,9,69,10,88,88
+lane,Blues,9,69,11,91,91
+lane,Blues,9,69,12,93,93
+lane,Blues,9,69,13,96,96
+lane,Blues,9,69,14,98,98
+lane,Blues,9,69,15,99,99
+lane,Blues,9,69,16,100,100
+lane,Blues,9,69,17,103,103
+lane,Blues,9,69,18,105,105
+lane,Blues,9,69,19,108,108
+lane,Blues,9,69,20,110,110
+lane,Blues,9,69,21,111,111
+lane,Blues,9,69,22,112,112
+lane,Blues,9,69,23,115,115
+lane,Blues,9,69,24,117,117
+transpose,Blues,9,69,-24,21,21
+transpose,Blues,9,69,-23,24,24
+transpose,Blues,9,69,-22,26,26
+transpose,Blues,9,69,-21,27,27
+transpose,Blues,9,69,-20,28,28
+transpose,Blues,9,69,-19,31,31
+transpose,Blues,9,69,-18,33,33
+transpose,Blues,9,69,-17,36,36
+transpose,Blues,9,69,-16,38,38
+transpose,Blues,9,69,-15,39,39
+transpose,Blues,9,69,-14,40,40
+transpose,Blues,9,69,-13,43,43
+transpose,Blues,9,69,-12,45,45
+transpose,Blues,9,69,-11,48,48
+transpose,Blues,9,69,-10,50,50
+transpose,Blues,9,69,-9,51,51
+transpose,Blues,9,69,-8,52,52
+transpose,Blues,9,69,-7,55,55
+transpose,Blues,9,69,-6,57,57
+transpose,Blues,9,69,-5,60,60
+transpose,Blues,9,69,-4,62,62
+transpose,Blues,9,69,-3,63,63
+transpose,Blues,9,69,-2,64,64
+transpose,Blues,9,69,-1,67,67
+transpose,Blues,9,69,0,69,69
+transpose,Blues,9,69,1,72,72
+transpose,Blues,9,69,2,74,74
+transpose,Blues,9,69,3,75,75
+transpose,Blues,9,69,4,76,76
+transpose,Blues,9,69,5,79,79
+transpose,Blues,9,69,6,81,81
+transpose,Blues,9,69,7,84,84
+transpose,Blues,9,69,8,86,86
+transpose,Blues,9,69,9,87,87
+transpose,Blues,9,69,10,88,88
+transpose,Blues,9,69,11,91,91
+transpose,Blues,9,69,12,93,93
+transpose,Blues,9,69,13,96,96
+transpose,Blues,9,69,14,98,98
+transpose,Blues,9,69,15,99,99
+transpose,Blues,9,69,16,100,100
+transpose,Blues,9,69,17,103,103
+transpose,Blues,9,69,18,105,105
+transpose,Blues,9,69,19,108,108
+transpose,Blues,9,69,20,110,110
+transpose,Blues,9,69,21,111,111
+transpose,Blues,9,69,22,112,112
+transpose,Blues,9,69,23,115,115
+transpose,Blues,9,69,24,117,117
+lane,WholeTone,0,60,-24,12,12
+lane,WholeTone,0,60,-23,14,14
+lane,WholeTone,0,60,-22,16,16
+lane,WholeTone,0,60,-21,18,18
+lane,WholeTone,0,60,-20,20,20
+lane,WholeTone,0,60,-19,22,22
+lane,WholeTone,0,60,-18,24,24
+lane,WholeTone,0,60,-17,26,26
+lane,WholeTone,0,60,-16,28,28
+lane,WholeTone,0,60,-15,30,30
+lane,WholeTone,0,60,-14,32,32
+lane,WholeTone,0,60,-13,34,34
+lane,WholeTone,0,60,-12,36,36
+lane,WholeTone,0,60,-11,38,38
+lane,WholeTone,0,60,-10,40,40
+lane,WholeTone,0,60,-9,42,42
+lane,WholeTone,0,60,-8,44,44
+lane,WholeTone,0,60,-7,46,46
+lane,WholeTone,0,60,-6,48,48
+lane,WholeTone,0,60,-5,50,50
+lane,WholeTone,0,60,-4,52,52
+lane,WholeTone,0,60,-3,54,54
+lane,WholeTone,0,60,-2,56,56
+lane,WholeTone,0,60,-1,58,58
+lane,WholeTone,0,60,0,60,60
+lane,WholeTone,0,60,0,60,60
+lane,WholeTone,0,60,1,62,62
+lane,WholeTone,0,60,2,64,64
+lane,WholeTone,0,60,3,66,66
+lane,WholeTone,0,60,4,68,68
+lane,WholeTone,0,60,5,70,70
+lane,WholeTone,0,60,6,72,72
+lane,WholeTone,0,60,7,74,74
+lane,WholeTone,0,60,8,76,76
+lane,WholeTone,0,60,9,78,78
+lane,WholeTone,0,60,10,80,80
+lane,WholeTone,0,60,11,82,82
+lane,WholeTone,0,60,12,84,84
+lane,WholeTone,0,60,13,86,86
+lane,WholeTone,0,60,14,88,88
+lane,WholeTone,0,60,15,90,90
+lane,WholeTone,0,60,16,92,92
+lane,WholeTone,0,60,17,94,94
+lane,WholeTone,0,60,18,96,96
+lane,WholeTone,0,60,19,98,98
+lane,WholeTone,0,60,20,100,100
+lane,WholeTone,0,60,21,102,102
+lane,WholeTone,0,60,22,104,104
+lane,WholeTone,0,60,23,106,106
+lane,WholeTone,0,60,24,108,108
+transpose,WholeTone,0,60,-24,12,12
+transpose,WholeTone,0,60,-23,14,14
+transpose,WholeTone,0,60,-22,16,16
+transpose,WholeTone,0,60,-21,18,18
+transpose,WholeTone,0,60,-20,20,20
+transpose,WholeTone,0,60,-19,22,22
+transpose,WholeTone,0,60,-18,24,24
+transpose,WholeTone,0,60,-17,26,26
+transpose,WholeTone,0,60,-16,28,28
+transpose,WholeTone,0,60,-15,30,30
+transpose,WholeTone,0,60,-14,32,32
+transpose,WholeTone,0,60,-13,34,34
+transpose,WholeTone,0,60,-12,36,36
+transpose,WholeTone,0,60,-11,38,38
+transpose,WholeTone,0,60,-10,40,40
+transpose,WholeTone,0,60,-9,42,42
+transpose,WholeTone,0,60,-8,44,44
+transpose,WholeTone,0,60,-7,46,46
+transpose,WholeTone,0,60,-6,48,48
+transpose,WholeTone,0,60,-5,50,50
+transpose,WholeTone,0,60,-4,52,52
+transpose,WholeTone,0,60,-3,54,54
+transpose,WholeTone,0,60,-2,56,56
+transpose,WholeTone,0,60,-1,58,58
+transpose,WholeTone,0,60,0,60,60
+transpose,WholeTone,0,60,1,62,62
+transpose,WholeTone,0,60,2,64,64
+transpose,WholeTone,0,60,3,66,66
+transpose,WholeTone,0,60,4,68,68
+transpose,WholeTone,0,60,5,70,70
+transpose,WholeTone,0,60,6,72,72
+transpose,WholeTone,0,60,7,74,74
+transpose,WholeTone,0,60,8,76,76
+transpose,WholeTone,0,60,9,78,78
+transpose,WholeTone,0,60,10,80,80
+transpose,WholeTone,0,60,11,82,82
+transpose,WholeTone,0,60,12,84,84
+transpose,WholeTone,0,60,13,86,86
+transpose,WholeTone,0,60,14,88,88
+transpose,WholeTone,0,60,15,90,90
+transpose,WholeTone,0,60,16,92,92
+transpose,WholeTone,0,60,17,94,94
+transpose,WholeTone,0,60,18,96,96
+transpose,WholeTone,0,60,19,98,98
+transpose,WholeTone,0,60,20,100,100
+transpose,WholeTone,0,60,21,102,102
+transpose,WholeTone,0,60,22,104,104
+transpose,WholeTone,0,60,23,106,106
+transpose,WholeTone,0,60,24,108,108
+lane,WholeTone,9,69,-24,21,21
+lane,WholeTone,9,69,-23,23,23
+lane,WholeTone,9,69,-22,25,25
+lane,WholeTone,9,69,-21,27,27
+lane,WholeTone,9,69,-20,29,29
+lane,WholeTone,9,69,-19,31,31
+lane,WholeTone,9,69,-18,33,33
+lane,WholeTone,9,69,-17,35,35
+lane,WholeTone,9,69,-16,37,37
+lane,WholeTone,9,69,-15,39,39
+lane,WholeTone,9,69,-14,41,41
+lane,WholeTone,9,69,-13,43,43
+lane,WholeTone,9,69,-12,45,45
+lane,WholeTone,9,69,-11,47,47
+lane,WholeTone,9,69,-10,49,49
+lane,WholeTone,9,69,-9,51,51
+lane,WholeTone,9,69,-8,53,53
+lane,WholeTone,9,69,-7,55,55
+lane,WholeTone,9,69,-6,57,57
+lane,WholeTone,9,69,-5,59,59
+lane,WholeTone,9,69,-4,61,61
+lane,WholeTone,9,69,-3,63,63
+lane,WholeTone,9,69,-2,65,65
+lane,WholeTone,9,69,-1,67,67
+lane,WholeTone,9,69,0,69,69
+lane,WholeTone,9,69,0,69,69
+lane,WholeTone,9,69,1,71,71
+lane,WholeTone,9,69,2,73,73
+lane,WholeTone,9,69,3,75,75
+lane,WholeTone,9,69,4,77,77
+lane,WholeTone,9,69,5,79,79
+lane,WholeTone,9,69,6,81,81
+lane,WholeTone,9,69,7,83,83
+lane,WholeTone,9,69,8,85,85
+lane,WholeTone,9,69,9,87,87
+lane,WholeTone,9,69,10,89,89
+lane,WholeTone,9,69,11,91,91
+lane,WholeTone,9,69,12,93,93
+lane,WholeTone,9,69,13,95,95
+lane,WholeTone,9,69,14,97,97
+lane,WholeTone,9,69,15,99,99
+lane,WholeTone,9,69,16,101,101
+lane,WholeTone,9,69,17,103,103
+lane,WholeTone,9,69,18,105,105
+lane,WholeTone,9,69,19,107,107
+lane,WholeTone,9,69,20,109,109
+lane,WholeTone,9,69,21,111,111
+lane,WholeTone,9,69,22,113,113
+lane,WholeTone,9,69,23,115,115
+lane,WholeTone,9,69,24,117,117
+transpose,WholeTone,9,69,-24,21,21
+transpose,WholeTone,9,69,-23,23,23
+transpose,WholeTone,9,69,-22,25,25
+transpose,WholeTone,9,69,-21,27,27
+transpose,WholeTone,9,69,-20,29,29
+transpose,WholeTone,9,69,-19,31,31
+transpose,WholeTone,9,69,-18,33,33
+transpose,WholeTone,9,69,-17,35,35
+transpose,WholeTone,9,69,-16,37,37
+transpose,WholeTone,9,69,-15,39,39
+transpose,WholeTone,9,69,-14,41,41
+transpose,WholeTone,9,69,-13,43,43
+transpose,WholeTone,9,69,-12,45,45
+transpose,WholeTone,9,69,-11,47,47
+transpose,WholeTone,9,69,-10,49,49
+transpose,WholeTone,9,69,-9,51,51
+transpose,WholeTone,9,69,-8,53,53
+transpose,WholeTone,9,69,-7,55,55
+transpose,WholeTone,9,69,-6,57,57
+transpose,WholeTone,9,69,-5,59,59
+transpose,WholeTone,9,69,-4,61,61
+transpose,WholeTone,9,69,-3,63,63
+transpose,WholeTone,9,69,-2,65,65
+transpose,WholeTone,9,69,-1,67,67
+transpose,WholeTone,9,69,0,69,69
+transpose,WholeTone,9,69,1,71,71
+transpose,WholeTone,9,69,2,73,73
+transpose,WholeTone,9,69,3,75,75
+transpose,WholeTone,9,69,4,77,77
+transpose,WholeTone,9,69,5,79,79
+transpose,WholeTone,9,69,6,81,81
+transpose,WholeTone,9,69,7,83,83
+transpose,WholeTone,9,69,8,85,85
+transpose,WholeTone,9,69,9,87,87
+transpose,WholeTone,9,69,10,89,89
+transpose,WholeTone,9,69,11,91,91
+transpose,WholeTone,9,69,12,93,93
+transpose,WholeTone,9,69,13,95,95
+transpose,WholeTone,9,69,14,97,97
+transpose,WholeTone,9,69,15,99,99
+transpose,WholeTone,9,69,16,101,101
+transpose,WholeTone,9,69,17,103,103
+transpose,WholeTone,9,69,18,105,105
+transpose,WholeTone,9,69,19,107,107
+transpose,WholeTone,9,69,20,109,109
+transpose,WholeTone,9,69,21,111,111
+transpose,WholeTone,9,69,22,113,113
+transpose,WholeTone,9,69,23,115,115
+transpose,WholeTone,9,69,24,117,117
+lane,DiminishedWH,0,60,-24,24,24
+lane,DiminishedWH,0,60,-23,26,26
+lane,DiminishedWH,0,60,-22,27,27
+lane,DiminishedWH,0,60,-21,29,29
+lane,DiminishedWH,0,60,-20,30,30
+lane,DiminishedWH,0,60,-19,32,32
+lane,DiminishedWH,0,60,-18,33,33
+lane,DiminishedWH,0,60,-17,35,35
+lane,DiminishedWH,0,60,-16,36,36
+lane,DiminishedWH,0,60,-15,38,38
+lane,DiminishedWH,0,60,-14,39,39
+lane,DiminishedWH,0,60,-13,41,41
+lane,DiminishedWH,0,60,-12,42,42
+lane,DiminishedWH,0,60,-11,44,44
+lane,DiminishedWH,0,60,-10,45,45
+lane,DiminishedWH,0,60,-9,47,47
+lane,DiminishedWH,0,60,-8,48,48
+lane,DiminishedWH,0,60,-7,50,50
+lane,DiminishedWH,0,60,-6,51,51
+lane,DiminishedWH,0,60,-5,53,53
+lane,DiminishedWH,0,60,-4,54,54
+lane,DiminishedWH,0,60,-3,56,56
+lane,DiminishedWH,0,60,-2,57,57
+lane,DiminishedWH,0,60,-1,59,59
+lane,DiminishedWH,0,60,0,60,60
+lane,DiminishedWH,0,60,0,60,60
+lane,DiminishedWH,0,60,1,62,62
+lane,DiminishedWH,0,60,2,63,63
+lane,DiminishedWH,0,60,3,65,65
+lane,DiminishedWH,0,60,4,66,66
+lane,DiminishedWH,0,60,5,68,68
+lane,DiminishedWH,0,60,6,69,69
+lane,DiminishedWH,0,60,7,71,71
+lane,DiminishedWH,0,60,8,72,72
+lane,DiminishedWH,0,60,9,74,74
+lane,DiminishedWH,0,60,10,75,75
+lane,DiminishedWH,0,60,11,77,77
+lane,DiminishedWH,0,60,12,78,78
+lane,DiminishedWH,0,60,13,80,80
+lane,DiminishedWH,0,60,14,81,81
+lane,DiminishedWH,0,60,15,83,83
+lane,DiminishedWH,0,60,16,84,84
+lane,DiminishedWH,0,60,17,86,86
+lane,DiminishedWH,0,60,18,87,87
+lane,DiminishedWH,0,60,19,89,89
+lane,DiminishedWH,0,60,20,90,90
+lane,DiminishedWH,0,60,21,92,92
+lane,DiminishedWH,0,60,22,93,93
+lane,DiminishedWH,0,60,23,95,95
+lane,DiminishedWH,0,60,24,96,96
+transpose,DiminishedWH,0,60,-24,24,24
+transpose,DiminishedWH,0,60,-23,26,26
+transpose,DiminishedWH,0,60,-22,27,27
+transpose,DiminishedWH,0,60,-21,29,29
+transpose,DiminishedWH,0,60,-20,30,30
+transpose,DiminishedWH,0,60,-19,32,32
+transpose,DiminishedWH,0,60,-18,33,33
+transpose,DiminishedWH,0,60,-17,35,35
+transpose,DiminishedWH,0,60,-16,36,36
+transpose,DiminishedWH,0,60,-15,38,38
+transpose,DiminishedWH,0,60,-14,39,39
+transpose,DiminishedWH,0,60,-13,41,41
+transpose,DiminishedWH,0,60,-12,42,42
+transpose,DiminishedWH,0,60,-11,44,44
+transpose,DiminishedWH,0,60,-10,45,45
+transpose,DiminishedWH,0,60,-9,47,47
+transpose,DiminishedWH,0,60,-8,48,48
+transpose,DiminishedWH,0,60,-7,50,50
+transpose,DiminishedWH,0,60,-6,51,51
+transpose,DiminishedWH,0,60,-5,53,53
+transpose,DiminishedWH,0,60,-4,54,54
+transpose,DiminishedWH,0,60,-3,56,56
+transpose,DiminishedWH,0,60,-2,57,57
+transpose,DiminishedWH,0,60,-1,59,59
+transpose,DiminishedWH,0,60,0,60,60
+transpose,DiminishedWH,0,60,1,62,62
+transpose,DiminishedWH,0,60,2,63,63
+transpose,DiminishedWH,0,60,3,65,65
+transpose,DiminishedWH,0,60,4,66,66
+transpose,DiminishedWH,0,60,5,68,68
+transpose,DiminishedWH,0,60,6,69,69
+transpose,DiminishedWH,0,60,7,71,71
+transpose,DiminishedWH,0,60,8,72,72
+transpose,DiminishedWH,0,60,9,74,74
+transpose,DiminishedWH,0,60,10,75,75
+transpose,DiminishedWH,0,60,11,77,77
+transpose,DiminishedWH,0,60,12,78,78
+transpose,DiminishedWH,0,60,13,80,80
+transpose,DiminishedWH,0,60,14,81,81
+transpose,DiminishedWH,0,60,15,83,83
+transpose,DiminishedWH,0,60,16,84,84
+transpose,DiminishedWH,0,60,17,86,86
+transpose,DiminishedWH,0,60,18,87,87
+transpose,DiminishedWH,0,60,19,89,89
+transpose,DiminishedWH,0,60,20,90,90
+transpose,DiminishedWH,0,60,21,92,92
+transpose,DiminishedWH,0,60,22,93,93
+transpose,DiminishedWH,0,60,23,95,95
+transpose,DiminishedWH,0,60,24,96,96
+lane,DiminishedWH,9,69,-24,33,33
+lane,DiminishedWH,9,69,-23,35,35
+lane,DiminishedWH,9,69,-22,36,36
+lane,DiminishedWH,9,69,-21,38,38
+lane,DiminishedWH,9,69,-20,39,39
+lane,DiminishedWH,9,69,-19,41,41
+lane,DiminishedWH,9,69,-18,42,42
+lane,DiminishedWH,9,69,-17,44,44
+lane,DiminishedWH,9,69,-16,45,45
+lane,DiminishedWH,9,69,-15,47,47
+lane,DiminishedWH,9,69,-14,48,48
+lane,DiminishedWH,9,69,-13,50,50
+lane,DiminishedWH,9,69,-12,51,51
+lane,DiminishedWH,9,69,-11,53,53
+lane,DiminishedWH,9,69,-10,54,54
+lane,DiminishedWH,9,69,-9,56,56
+lane,DiminishedWH,9,69,-8,57,57
+lane,DiminishedWH,9,69,-7,59,59
+lane,DiminishedWH,9,69,-6,60,60
+lane,DiminishedWH,9,69,-5,62,62
+lane,DiminishedWH,9,69,-4,63,63
+lane,DiminishedWH,9,69,-3,65,65
+lane,DiminishedWH,9,69,-2,66,66
+lane,DiminishedWH,9,69,-1,68,68
+lane,DiminishedWH,9,69,0,69,69
+lane,DiminishedWH,9,69,0,69,69
+lane,DiminishedWH,9,69,1,71,71
+lane,DiminishedWH,9,69,2,72,72
+lane,DiminishedWH,9,69,3,74,74
+lane,DiminishedWH,9,69,4,75,75
+lane,DiminishedWH,9,69,5,77,77
+lane,DiminishedWH,9,69,6,78,78
+lane,DiminishedWH,9,69,7,80,80
+lane,DiminishedWH,9,69,8,81,81
+lane,DiminishedWH,9,69,9,83,83
+lane,DiminishedWH,9,69,10,84,84
+lane,DiminishedWH,9,69,11,86,86
+lane,DiminishedWH,9,69,12,87,87
+lane,DiminishedWH,9,69,13,89,89
+lane,DiminishedWH,9,69,14,90,90
+lane,DiminishedWH,9,69,15,92,92
+lane,DiminishedWH,9,69,16,93,93
+lane,DiminishedWH,9,69,17,95,95
+lane,DiminishedWH,9,69,18,96,96
+lane,DiminishedWH,9,69,19,98,98
+lane,DiminishedWH,9,69,20,99,99
+lane,DiminishedWH,9,69,21,101,101
+lane,DiminishedWH,9,69,22,102,102
+lane,DiminishedWH,9,69,23,104,104
+lane,DiminishedWH,9,69,24,105,105
+transpose,DiminishedWH,9,69,-24,33,33
+transpose,DiminishedWH,9,69,-23,35,35
+transpose,DiminishedWH,9,69,-22,36,36
+transpose,DiminishedWH,9,69,-21,38,38
+transpose,DiminishedWH,9,69,-20,39,39
+transpose,DiminishedWH,9,69,-19,41,41
+transpose,DiminishedWH,9,69,-18,42,42
+transpose,DiminishedWH,9,69,-17,44,44
+transpose,DiminishedWH,9,69,-16,45,45
+transpose,DiminishedWH,9,69,-15,47,47
+transpose,DiminishedWH,9,69,-14,48,48
+transpose,DiminishedWH,9,69,-13,50,50
+transpose,DiminishedWH,9,69,-12,51,51
+transpose,DiminishedWH,9,69,-11,53,53
+transpose,DiminishedWH,9,69,-10,54,54
+transpose,DiminishedWH,9,69,-9,56,56
+transpose,DiminishedWH,9,69,-8,57,57
+transpose,DiminishedWH,9,69,-7,59,59
+transpose,DiminishedWH,9,69,-6,60,60
+transpose,DiminishedWH,9,69,-5,62,62
+transpose,DiminishedWH,9,69,-4,63,63
+transpose,DiminishedWH,9,69,-3,65,65
+transpose,DiminishedWH,9,69,-2,66,66
+transpose,DiminishedWH,9,69,-1,68,68
+transpose,DiminishedWH,9,69,0,69,69
+transpose,DiminishedWH,9,69,1,71,71
+transpose,DiminishedWH,9,69,2,72,72
+transpose,DiminishedWH,9,69,3,74,74
+transpose,DiminishedWH,9,69,4,75,75
+transpose,DiminishedWH,9,69,5,77,77
+transpose,DiminishedWH,9,69,6,78,78
+transpose,DiminishedWH,9,69,7,80,80
+transpose,DiminishedWH,9,69,8,81,81
+transpose,DiminishedWH,9,69,9,83,83
+transpose,DiminishedWH,9,69,10,84,84
+transpose,DiminishedWH,9,69,11,86,86
+transpose,DiminishedWH,9,69,12,87,87
+transpose,DiminishedWH,9,69,13,89,89
+transpose,DiminishedWH,9,69,14,90,90
+transpose,DiminishedWH,9,69,15,92,92
+transpose,DiminishedWH,9,69,16,93,93
+transpose,DiminishedWH,9,69,17,95,95
+transpose,DiminishedWH,9,69,18,96,96
+transpose,DiminishedWH,9,69,19,98,98
+transpose,DiminishedWH,9,69,20,99,99
+transpose,DiminishedWH,9,69,21,101,101
+transpose,DiminishedWH,9,69,22,102,102
+transpose,DiminishedWH,9,69,23,104,104
+transpose,DiminishedWH,9,69,24,105,105
+lane,DiminishedHW,0,60,-24,24,24
+lane,DiminishedHW,0,60,-23,25,25
+lane,DiminishedHW,0,60,-22,27,27
+lane,DiminishedHW,0,60,-21,28,28
+lane,DiminishedHW,0,60,-20,30,30
+lane,DiminishedHW,0,60,-19,31,31
+lane,DiminishedHW,0,60,-18,33,33
+lane,DiminishedHW,0,60,-17,34,34
+lane,DiminishedHW,0,60,-16,36,36
+lane,DiminishedHW,0,60,-15,37,37
+lane,DiminishedHW,0,60,-14,39,39
+lane,DiminishedHW,0,60,-13,40,40
+lane,DiminishedHW,0,60,-12,42,42
+lane,DiminishedHW,0,60,-11,43,43
+lane,DiminishedHW,0,60,-10,45,45
+lane,DiminishedHW,0,60,-9,46,46
+lane,DiminishedHW,0,60,-8,48,48
+lane,DiminishedHW,0,60,-7,49,49
+lane,DiminishedHW,0,60,-6,51,51
+lane,DiminishedHW,0,60,-5,52,52
+lane,DiminishedHW,0,60,-4,54,54
+lane,DiminishedHW,0,60,-3,55,55
+lane,DiminishedHW,0,60,-2,57,57
+lane,DiminishedHW,0,60,-1,58,58
+lane,DiminishedHW,0,60,0,60,60
+lane,DiminishedHW,0,60,0,60,60
+lane,DiminishedHW,0,60,1,61,61
+lane,DiminishedHW,0,60,2,63,63
+lane,DiminishedHW,0,60,3,64,64
+lane,DiminishedHW,0,60,4,66,66
+lane,DiminishedHW,0,60,5,67,67
+lane,DiminishedHW,0,60,6,69,69
+lane,DiminishedHW,0,60,7,70,70
+lane,DiminishedHW,0,60,8,72,72
+lane,DiminishedHW,0,60,9,73,73
+lane,DiminishedHW,0,60,10,75,75
+lane,DiminishedHW,0,60,11,76,76
+lane,DiminishedHW,0,60,12,78,78
+lane,DiminishedHW,0,60,13,79,79
+lane,DiminishedHW,0,60,14,81,81
+lane,DiminishedHW,0,60,15,82,82
+lane,DiminishedHW,0,60,16,84,84
+lane,DiminishedHW,0,60,17,85,85
+lane,DiminishedHW,0,60,18,87,87
+lane,DiminishedHW,0,60,19,88,88
+lane,DiminishedHW,0,60,20,90,90
+lane,DiminishedHW,0,60,21,91,91
+lane,DiminishedHW,0,60,22,93,93
+lane,DiminishedHW,0,60,23,94,94
+lane,DiminishedHW,0,60,24,96,96
+transpose,DiminishedHW,0,60,-24,24,24
+transpose,DiminishedHW,0,60,-23,25,25
+transpose,DiminishedHW,0,60,-22,27,27
+transpose,DiminishedHW,0,60,-21,28,28
+transpose,DiminishedHW,0,60,-20,30,30
+transpose,DiminishedHW,0,60,-19,31,31
+transpose,DiminishedHW,0,60,-18,33,33
+transpose,DiminishedHW,0,60,-17,34,34
+transpose,DiminishedHW,0,60,-16,36,36
+transpose,DiminishedHW,0,60,-15,37,37
+transpose,DiminishedHW,0,60,-14,39,39
+transpose,DiminishedHW,0,60,-13,40,40
+transpose,DiminishedHW,0,60,-12,42,42
+transpose,DiminishedHW,0,60,-11,43,43
+transpose,DiminishedHW,0,60,-10,45,45
+transpose,DiminishedHW,0,60,-9,46,46
+transpose,DiminishedHW,0,60,-8,48,48
+transpose,DiminishedHW,0,60,-7,49,49
+transpose,DiminishedHW,0,60,-6,51,51
+transpose,DiminishedHW,0,60,-5,52,52
+transpose,DiminishedHW,0,60,-4,54,54
+transpose,DiminishedHW,0,60,-3,55,55
+transpose,DiminishedHW,0,60,-2,57,57
+transpose,DiminishedHW,0,60,-1,58,58
+transpose,DiminishedHW,0,60,0,60,60
+transpose,DiminishedHW,0,60,1,61,61
+transpose,DiminishedHW,0,60,2,63,63
+transpose,DiminishedHW,0,60,3,64,64
+transpose,DiminishedHW,0,60,4,66,66
+transpose,DiminishedHW,0,60,5,67,67
+transpose,DiminishedHW,0,60,6,69,69
+transpose,DiminishedHW,0,60,7,70,70
+transpose,DiminishedHW,0,60,8,72,72
+transpose,DiminishedHW,0,60,9,73,73
+transpose,DiminishedHW,0,60,10,75,75
+transpose,DiminishedHW,0,60,11,76,76
+transpose,DiminishedHW,0,60,12,78,78
+transpose,DiminishedHW,0,60,13,79,79
+transpose,DiminishedHW,0,60,14,81,81
+transpose,DiminishedHW,0,60,15,82,82
+transpose,DiminishedHW,0,60,16,84,84
+transpose,DiminishedHW,0,60,17,85,85
+transpose,DiminishedHW,0,60,18,87,87
+transpose,DiminishedHW,0,60,19,88,88
+transpose,DiminishedHW,0,60,20,90,90
+transpose,DiminishedHW,0,60,21,91,91
+transpose,DiminishedHW,0,60,22,93,93
+transpose,DiminishedHW,0,60,23,94,94
+transpose,DiminishedHW,0,60,24,96,96
+lane,DiminishedHW,9,69,-24,33,33
+lane,DiminishedHW,9,69,-23,34,34
+lane,DiminishedHW,9,69,-22,36,36
+lane,DiminishedHW,9,69,-21,37,37
+lane,DiminishedHW,9,69,-20,39,39
+lane,DiminishedHW,9,69,-19,40,40
+lane,DiminishedHW,9,69,-18,42,42
+lane,DiminishedHW,9,69,-17,43,43
+lane,DiminishedHW,9,69,-16,45,45
+lane,DiminishedHW,9,69,-15,46,46
+lane,DiminishedHW,9,69,-14,48,48
+lane,DiminishedHW,9,69,-13,49,49
+lane,DiminishedHW,9,69,-12,51,51
+lane,DiminishedHW,9,69,-11,52,52
+lane,DiminishedHW,9,69,-10,54,54
+lane,DiminishedHW,9,69,-9,55,55
+lane,DiminishedHW,9,69,-8,57,57
+lane,DiminishedHW,9,69,-7,58,58
+lane,DiminishedHW,9,69,-6,60,60
+lane,DiminishedHW,9,69,-5,61,61
+lane,DiminishedHW,9,69,-4,63,63
+lane,DiminishedHW,9,69,-3,64,64
+lane,DiminishedHW,9,69,-2,66,66
+lane,DiminishedHW,9,69,-1,67,67
+lane,DiminishedHW,9,69,0,69,69
+lane,DiminishedHW,9,69,0,69,69
+lane,DiminishedHW,9,69,1,70,70
+lane,DiminishedHW,9,69,2,72,72
+lane,DiminishedHW,9,69,3,73,73
+lane,DiminishedHW,9,69,4,75,75
+lane,DiminishedHW,9,69,5,76,76
+lane,DiminishedHW,9,69,6,78,78
+lane,DiminishedHW,9,69,7,79,79
+lane,DiminishedHW,9,69,8,81,81
+lane,DiminishedHW,9,69,9,82,82
+lane,DiminishedHW,9,69,10,84,84
+lane,DiminishedHW,9,69,11,85,85
+lane,DiminishedHW,9,69,12,87,87
+lane,DiminishedHW,9,69,13,88,88
+lane,DiminishedHW,9,69,14,90,90
+lane,DiminishedHW,9,69,15,91,91
+lane,DiminishedHW,9,69,16,93,93
+lane,DiminishedHW,9,69,17,94,94
+lane,DiminishedHW,9,69,18,96,96
+lane,DiminishedHW,9,69,19,97,97
+lane,DiminishedHW,9,69,20,99,99
+lane,DiminishedHW,9,69,21,100,100
+lane,DiminishedHW,9,69,22,102,102
+lane,DiminishedHW,9,69,23,103,103
+lane,DiminishedHW,9,69,24,105,105
+transpose,DiminishedHW,9,69,-24,33,33
+transpose,DiminishedHW,9,69,-23,34,34
+transpose,DiminishedHW,9,69,-22,36,36
+transpose,DiminishedHW,9,69,-21,37,37
+transpose,DiminishedHW,9,69,-20,39,39
+transpose,DiminishedHW,9,69,-19,40,40
+transpose,DiminishedHW,9,69,-18,42,42
+transpose,DiminishedHW,9,69,-17,43,43
+transpose,DiminishedHW,9,69,-16,45,45
+transpose,DiminishedHW,9,69,-15,46,46
+transpose,DiminishedHW,9,69,-14,48,48
+transpose,DiminishedHW,9,69,-13,49,49
+transpose,DiminishedHW,9,69,-12,51,51
+transpose,DiminishedHW,9,69,-11,52,52
+transpose,DiminishedHW,9,69,-10,54,54
+transpose,DiminishedHW,9,69,-9,55,55
+transpose,DiminishedHW,9,69,-8,57,57
+transpose,DiminishedHW,9,69,-7,58,58
+transpose,DiminishedHW,9,69,-6,60,60
+transpose,DiminishedHW,9,69,-5,61,61
+transpose,DiminishedHW,9,69,-4,63,63
+transpose,DiminishedHW,9,69,-3,64,64
+transpose,DiminishedHW,9,69,-2,66,66
+transpose,DiminishedHW,9,69,-1,67,67
+transpose,DiminishedHW,9,69,0,69,69
+transpose,DiminishedHW,9,69,1,70,70
+transpose,DiminishedHW,9,69,2,72,72
+transpose,DiminishedHW,9,69,3,73,73
+transpose,DiminishedHW,9,69,4,75,75
+transpose,DiminishedHW,9,69,5,76,76
+transpose,DiminishedHW,9,69,6,78,78
+transpose,DiminishedHW,9,69,7,79,79
+transpose,DiminishedHW,9,69,8,81,81
+transpose,DiminishedHW,9,69,9,82,82
+transpose,DiminishedHW,9,69,10,84,84
+transpose,DiminishedHW,9,69,11,85,85
+transpose,DiminishedHW,9,69,12,87,87
+transpose,DiminishedHW,9,69,13,88,88
+transpose,DiminishedHW,9,69,14,90,90
+transpose,DiminishedHW,9,69,15,91,91
+transpose,DiminishedHW,9,69,16,93,93
+transpose,DiminishedHW,9,69,17,94,94
+transpose,DiminishedHW,9,69,18,96,96
+transpose,DiminishedHW,9,69,19,97,97
+transpose,DiminishedHW,9,69,20,99,99
+transpose,DiminishedHW,9,69,21,100,100
+transpose,DiminishedHW,9,69,22,102,102
+transpose,DiminishedHW,9,69,23,103,103
+transpose,DiminishedHW,9,69,24,105,105
+range0 x1,Chromatic,60,71,-12,48,60
+range0 x1,Chromatic,60,71,-11,49,61
+range0 x1,Chromatic,60,71,-10,50,62
+range0 x1,Chromatic,60,71,-9,51,63
+range0 x1,Chromatic,60,71,-8,52,64
+range0 x1,Chromatic,60,71,-7,53,65
+range0 x1,Chromatic,60,71,-6,54,66
+range0 x1,Chromatic,60,71,-5,55,67
+range0 x1,Chromatic,60,71,-4,56,68
+range0 x1,Chromatic,60,71,-3,57,69
+range0 x1,Chromatic,60,71,-2,58,70
+range0 x1,Chromatic,60,71,-1,59,71
+range0 x1,Chromatic,60,71,0,60,60
+range0 x1,Chromatic,60,71,1,61,61
+range0 x1,Chromatic,60,71,2,62,62
+range0 x1,Chromatic,60,71,3,63,63
+range0 x1,Chromatic,60,71,4,64,64
+range0 x1,Chromatic,60,71,5,65,65
+range0 x1,Chromatic,60,71,6,66,66
+range0 x1,Chromatic,60,71,7,67,67
+range0 x1,Chromatic,60,71,8,68,68
+range0 x1,Chromatic,60,71,9,69,69
+range0 x1,Chromatic,60,71,10,70,70
+range0 x1,Chromatic,60,71,11,71,71
+range0 x1,Chromatic,60,71,12,72,60
+range0 x3,Chromatic,60,71,-12,48,60
+range0 x3,Chromatic,60,71,-12,48,60
+range0 x3,Chromatic,60,71,-12,48,60
+range0 x3,Chromatic,60,71,-11,49,61
+range0 x3,Chromatic,60,71,-11,49,61
+range0 x3,Chromatic,60,71,-11,49,61
+range0 x3,Chromatic,60,71,-10,50,62
+range0 x3,Chromatic,60,71,-10,50,62
+range0 x3,Chromatic,60,71,-10,50,62
+range0 x3,Chromatic,60,71,-9,51,63
+range0 x3,Chromatic,60,71,-9,51,63
+range0 x3,Chromatic,60,71,-9,51,63
+range0 x3,Chromatic,60,71,-8,52,64
+range0 x3,Chromatic,60,71,-8,52,64
+range0 x3,Chromatic,60,71,-8,52,64
+range0 x3,Chromatic,60,71,-7,53,65
+range0 x3,Chromatic,60,71,-7,53,65
+range0 x3,Chromatic,60,71,-7,53,65
+range0 x3,Chromatic,60,71,-6,54,66
+range0 x3,Chromatic,60,71,-6,54,66
+range0 x3,Chromatic,60,71,-6,54,66
+range0 x3,Chromatic,60,71,-5,55,67
+range0 x3,Chromatic,60,71,-5,55,67
+range0 x3,Chromatic,60,71,-5,55,67
+range0 x3,Chromatic,60,71,-4,56,68
+range0 x3,Chromatic,60,71,-4,56,68
+range0 x3,Chromatic,60,71,-4,56,68
+range0 x3,Chromatic,60,71,-3,57,69
+range0 x3,Chromatic,60,71,-3,57,69
+range0 x3,Chromatic,60,71,-3,57,69
+range0 x3,Chromatic,60,71,-2,58,70
+range0 x3,Chromatic,60,71,-2,58,70
+range0 x3,Chromatic,60,71,-2,58,70
+range0 x3,Chromatic,60,71,-1,59,71
+range0 x3,Chromatic,60,71,-1,59,71
+range0 x3,Chromatic,60,71,-1,59,71
+range0 x3,Chromatic,60,71,0,60,60
+range0 x3,Chromatic,60,71,0,60,60
+range0 x3,Chromatic,60,71,0,60,60
+range0 x3,Chromatic,60,71,1,61,61
+range0 x3,Chromatic,60,71,1,61,61
+range0 x3,Chromatic,60,71,1,61,61
+range0 x3,Chromatic,60,71,2,62,62
+range0 x3,Chromatic,60,71,2,62,62
+range0 x3,Chromatic,60,71,2,62,62
+range0 x3,Chromatic,60,71,3,63,63
+range0 x3,Chromatic,60,71,3,63,63
+range0 x3,Chromatic,60,71,3,63,63
+range0 x3,Chromatic,60,71,4,64,64
+range0 x3,Chromatic,60,71,4,64,64
+range0 x3,Chromatic,60,71,4,64,64
+range0 x3,Chromatic,60,71,5,65,65
+range0 x3,Chromatic,60,71,5,65,65
+range0 x3,Chromatic,60,71,5,65,65
+range0 x3,Chromatic,60,71,6,66,66
+range0 x3,Chromatic,60,71,6,66,66
+range0 x3,Chromatic,60,71,6,66,66
+range0 x3,Chromatic,60,71,7,67,67
+range0 x3,Chromatic,60,71,7,67,67
+range0 x3,Chromatic,60,71,7,67,67
+range0 x3,Chromatic,60,71,8,68,68
+range0 x3,Chromatic,60,71,8,68,68
+range0 x3,Chromatic,60,71,8,68,68
+range0 x3,Chromatic,60,71,9,69,69
+range0 x3,Chromatic,60,71,9,69,69
+range0 x3,Chromatic,60,71,9,69,69
+range0 x3,Chromatic,60,71,10,70,70
+range0 x3,Chromatic,60,71,10,70,70
+range0 x3,Chromatic,60,71,10,70,70
+range0 x3,Chromatic,60,71,11,71,71
+range0 x3,Chromatic,60,71,11,71,71
+range0 x3,Chromatic,60,71,11,71,71
+range0 x3,Chromatic,60,71,12,72,60
+range0 x3,Chromatic,60,71,12,72,60
+range0 x3,Chromatic,60,71,12,72,60
+range0 x1,Chromatic,55,67,-12,48,61
+range0 x1,Chromatic,55,67,-11,49,62
+range0 x1,Chromatic,55,67,-10,50,63
+range0 x1,Chromatic,55,67,-9,51,64
+range0 x1,Chromatic,55,67,-8,52,65
+range0 x1,Chromatic,55,67,-7,53,66
+range0 x1,Chromatic,55,67,-6,54,67
+range0 x1,Chromatic,55,67,-5,55,55
+range0 x1,Chromatic,55,67,-4,56,56
+range0 x1,Chromatic,55,67,-3,57,57
+range0 x1,Chromatic,55,67,-2,58,58
+range0 x1,Chromatic,55,67,-1,59,59
+range0 x1,Chromatic,55,67,0,60,60
+range0 x1,Chromatic,55,67,1,61,61
+range0 x1,Chromatic,55,67,2,62,62
+range0 x1,Chromatic,55,67,3,63,63
+range0 x1,Chromatic,55,67,4,64,64
+range0 x1,Chromatic,55,67,5,65,65
+range0 x1,Chromatic,55,67,6,66,66
+range0 x1,Chromatic,55,67,7,67,67
+range0 x1,Chromatic,55,67,8,68,55
+range0 x1,Chromatic,55,67,9,69,56
+range0 x1,Chromatic,55,67,10,70,57
+range0 x1,Chromatic,55,67,11,71,58
+range0 x1,Chromatic,55,67,12,72,59
+range0 x3,Chromatic,55,67,-12,48,61
+range0 x3,Chromatic,55,67,-12,48,61
+range0 x3,Chromatic,55,67,-12,48,61
+range0 x3,Chromatic,55,67,-11,49,62
+range0 x3,Chromatic,55,67,-11,49,62
+range0 x3,Chromatic,55,67,-11,49,62
+range0 x3,Chromatic,55,67,-10,50,63
+range0 x3,Chromatic,55,67,-10,50,63
+range0 x3,Chromatic,55,67,-10,50,63
+range0 x3,Chromatic,55,67,-9,51,64
+range0 x3,Chromatic,55,67,-9,51,64
+range0 x3,Chromatic,55,67,-9,51,64
+range0 x3,Chromatic,55,67,-8,52,65
+range0 x3,Chromatic,55,67,-8,52,65
+range0 x3,Chromatic,55,67,-8,52,65
+range0 x3,Chromatic,55,67,-7,53,66
+range0 x3,Chromatic,55,67,-7,53,66
+range0 x3,Chromatic,55,67,-7,53,66
+range0 x3,Chromatic,55,67,-6,54,67
+range0 x3,Chromatic,55,67,-6,54,67
+range0 x3,Chromatic,55,67,-6,54,67
+range0 x3,Chromatic,55,67,-5,55,55
+range0 x3,Chromatic,55,67,-5,55,55
+range0 x3,Chromatic,55,67,-5,55,55
+range0 x3,Chromatic,55,67,-4,56,56
+range0 x3,Chromatic,55,67,-4,56,56
+range0 x3,Chromatic,55,67,-4,56,56
+range0 x3,Chromatic,55,67,-3,57,57
+range0 x3,Chromatic,55,67,-3,57,57
+range0 x3,Chromatic,55,67,-3,57,57
+range0 x3,Chromatic,55,67,-2,58,58
+range0 x3,Chromatic,55,67,-2,58,58
+range0 x3,Chromatic,55,67,-2,58,58
+range0 x3,Chromatic,55,67,-1,59,59
+range0 x3,Chromatic,55,67,-1,59,59
+range0 x3,Chromatic,55,67,-1,59,59
+range0 x3,Chromatic,55,67,0,60,60
+range0 x3,Chromatic,55,67,0,60,60
+range0 x3,Chromatic,55,67,0,60,60
+range0 x3,Chromatic,55,67,1,61,61
+range0 x3,Chromatic,55,67,1,61,61
+range0 x3,Chromatic,55,67,1,61,61
+range0 x3,Chromatic,55,67,2,62,62
+range0 x3,Chromatic,55,67,2,62,62
+range0 x3,Chromatic,55,67,2,62,62
+range0 x3,Chromatic,55,67,3,63,63
+range0 x3,Chromatic,55,67,3,63,63
+range0 x3,Chromatic,55,67,3,63,63
+range0 x3,Chromatic,55,67,4,64,64
+range0 x3,Chromatic,55,67,4,64,64
+range0 x3,Chromatic,55,67,4,64,64
+range0 x3,Chromatic,55,67,5,65,65
+range0 x3,Chromatic,55,67,5,65,65
+range0 x3,Chromatic,55,67,5,65,65
+range0 x3,Chromatic,55,67,6,66,66
+range0 x3,Chromatic,55,67,6,66,66
+range0 x3,Chromatic,55,67,6,66,66
+range0 x3,Chromatic,55,67,7,67,67
+range0 x3,Chromatic,55,67,7,67,67
+range0 x3,Chromatic,55,67,7,67,67
+range0 x3,Chromatic,55,67,8,68,55
+range0 x3,Chromatic,55,67,8,68,55
+range0 x3,Chromatic,55,67,8,68,55
+range0 x3,Chromatic,55,67,9,69,56
+range0 x3,Chromatic,55,67,9,69,56
+range0 x3,Chromatic,55,67,9,69,56
+range0 x3,Chromatic,55,67,10,70,57
+range0 x3,Chromatic,55,67,10,70,57
+range0 x3,Chromatic,55,67,10,70,57
+range0 x3,Chromatic,55,67,11,71,58
+range0 x3,Chromatic,55,67,11,71,58
+range0 x3,Chromatic,55,67,11,71,58
+range0 x3,Chromatic,55,67,12,72,59
+range0 x3,Chromatic,55,67,12,72,59
+range0 x3,Chromatic,55,67,12,72,59
+range0 x1,Chromatic,60,65,-12,48,60
+range0 x1,Chromatic,60,65,-11,49,61
+range0 x1,Chromatic,60,65,-10,50,62
+range0 x1,Chromatic,60,65,-9,51,63
+range0 x1,Chromatic,60,65,-8,52,64
+range0 x1,Chromatic,60,65,-7,53,65
+range0 x1,Chromatic,60,65,-6,54,60
+range0 x1,Chromatic,60,65,-5,55,61
+range0 x1,Chromatic,60,65,-4,56,62
+range0 x1,Chromatic,60,65,-3,57,63
+range0 x1,Chromatic,60,65,-2,58,64
+range0 x1,Chromatic,60,65,-1,59,65
+range0 x1,Chromatic,60,65,0,60,60
+range0 x1,Chromatic,60,65,1,61,61
+range0 x1,Chromatic,60,65,2,62,62
+range0 x1,Chromatic,60,65,3,63,63
+range0 x1,Chromatic,60,65,4,64,64
+range0 x1,Chromatic,60,65,5,65,65
+range0 x1,Chromatic,60,65,6,66,60
+range0 x1,Chromatic,60,65,7,67,61
+range0 x1,Chromatic,60,65,8,68,62
+range0 x1,Chromatic,60,65,9,69,63
+range0 x1,Chromatic,60,65,10,70,64
+range0 x1,Chromatic,60,65,11,71,65
+range0 x1,Chromatic,60,65,12,72,60
+range0 x3,Chromatic,60,65,-12,48,60
+range0 x3,Chromatic,60,65,-12,48,60
+range0 x3,Chromatic,60,65,-12,48,60
+range0 x3,Chromatic,60,65,-11,49,61
+range0 x3,Chromatic,60,65,-11,49,61
+range0 x3,Chromatic,60,65,-11,49,61
+range0 x3,Chromatic,60,65,-10,50,62
+range0 x3,Chromatic,60,65,-10,50,62
+range0 x3,Chromatic,60,65,-10,50,62
+range0 x3,Chromatic,60,65,-9,51,63
+range0 x3,Chromatic,60,65,-9,51,63
+range0 x3,Chromatic,60,65,-9,51,63
+range0 x3,Chromatic,60,65,-8,52,64
+range0 x3,Chromatic,60,65,-8,52,64
+range0 x3,Chromatic,60,65,-8,52,64
+range0 x3,Chromatic,60,65,-7,53,65
+range0 x3,Chromatic,60,65,-7,53,65
+range0 x3,Chromatic,60,65,-7,53,65
+range0 x3,Chromatic,60,65,-6,54,60
+range0 x3,Chromatic,60,65,-6,54,60
+range0 x3,Chromatic,60,65,-6,54,60
+range0 x3,Chromatic,60,65,-5,55,61
+range0 x3,Chromatic,60,65,-5,55,61
+range0 x3,Chromatic,60,65,-5,55,61
+range0 x3,Chromatic,60,65,-4,56,62
+range0 x3,Chromatic,60,65,-4,56,62
+range0 x3,Chromatic,60,65,-4,56,62
+range0 x3,Chromatic,60,65,-3,57,63
+range0 x3,Chromatic,60,65,-3,57,63
+range0 x3,Chromatic,60,65,-3,57,63
+range0 x3,Chromatic,60,65,-2,58,64
+range0 x3,Chromatic,60,65,-2,58,64
+range0 x3,Chromatic,60,65,-2,58,64
+range0 x3,Chromatic,60,65,-1,59,65
+range0 x3,Chromatic,60,65,-1,59,65
+range0 x3,Chromatic,60,65,-1,59,65
+range0 x3,Chromatic,60,65,0,60,60
+range0 x3,Chromatic,60,65,0,60,60
+range0 x3,Chromatic,60,65,0,60,60
+range0 x3,Chromatic,60,65,1,61,61
+range0 x3,Chromatic,60,65,1,61,61
+range0 x3,Chromatic,60,65,1,61,61
+range0 x3,Chromatic,60,65,2,62,62
+range0 x3,Chromatic,60,65,2,62,62
+range0 x3,Chromatic,60,65,2,62,62
+range0 x3,Chromatic,60,65,3,63,63
+range0 x3,Chromatic,60,65,3,63,63
+range0 x3,Chromatic,60,65,3,63,63
+range0 x3,Chromatic,60,65,4,64,64
+range0 x3,Chromatic,60,65,4,64,64
+range0 x3,Chromatic,60,65,4,64,64
+range0 x3,Chromatic,60,65,5,65,65
+range0 x3,Chromatic,60,65,5,65,65
+range0 x3,Chromatic,60,65,5,65,65
+range0 x3,Chromatic,60,65,6,66,60
+range0 x3,Chromatic,60,65,6,66,60
+range0 x3,Chromatic,60,65,6,66,60
+range0 x3,Chromatic,60,65,7,67,61
+range0 x3,Chromatic,60,65,7,67,61
+range0 x3,Chromatic,60,65,7,67,61
+range0 x3,Chromatic,60,65,8,68,62
+range0 x3,Chromatic,60,65,8,68,62
+range0 x3,Chromatic,60,65,8,68,62
+range0 x3,Chromatic,60,65,9,69,63
+range0 x3,Chromatic,60,65,9,69,63
+range0 x3,Chromatic,60,65,9,69,63
+range0 x3,Chromatic,60,65,10,70,64
+range0 x3,Chromatic,60,65,10,70,64
+range0 x3,Chromatic,60,65,10,70,64
+range0 x3,Chromatic,60,65,11,71,65
+range0 x3,Chromatic,60,65,11,71,65
+range0 x3,Chromatic,60,65,11,71,65
+range0 x3,Chromatic,60,65,12,72,60
+range0 x3,Chromatic,60,65,12,72,60
+range0 x3,Chromatic,60,65,12,72,60
+range1 x1,Chromatic,60,71,-12,48,60
+range1 x1,Chromatic,60,71,-11,49,60
+range1 x1,Chromatic,60,71,-10,50,60
+range1 x1,Chromatic,60,71,-9,51,60
+range1 x1,Chromatic,60,71,-8,52,60
+range1 x1,Chromatic,60,71,-7,53,60
+range1 x1,Chromatic,60,71,-6,54,60
+range1 x1,Chromatic,60,71,-5,55,60
+range1 x1,Chromatic,60,71,-4,56,60
+range1 x1,Chromatic,60,71,-3,57,60
+range1 x1,Chromatic,60,71,-2,58,60
+range1 x1,Chromatic,60,71,-1,59,60
+range1 x1,Chromatic,60,71,0,60,60
+range1 x1,Chromatic,60,71,1,61,61
+range1 x1,Chromatic,60,71,2,62,62
+range1 x1,Chromatic,60,71,3,63,63
+range1 x1,Chromatic,60,71,4,64,64
+range1 x1,Chromatic,60,71,5,65,65
+range1 x1,Chromatic,60,71,6,66,66
+range1 x1,Chromatic,60,71,7,67,67
+range1 x1,Chromatic,60,71,8,68,68
+range1 x1,Chromatic,60,71,9,69,69
+range1 x1,Chromatic,60,71,10,70,70
+range1 x1,Chromatic,60,71,11,71,71
+range1 x1,Chromatic,60,71,12,72,71
+range1 x3,Chromatic,60,71,-12,48,60
+range1 x3,Chromatic,60,71,-12,48,60
+range1 x3,Chromatic,60,71,-12,48,60
+range1 x3,Chromatic,60,71,-11,49,60
+range1 x3,Chromatic,60,71,-11,49,60
+range1 x3,Chromatic,60,71,-11,49,60
+range1 x3,Chromatic,60,71,-10,50,60
+range1 x3,Chromatic,60,71,-10,50,60
+range1 x3,Chromatic,60,71,-10,50,60
+range1 x3,Chromatic,60,71,-9,51,60
+range1 x3,Chromatic,60,71,-9,51,60
+range1 x3,Chromatic,60,71,-9,51,60
+range1 x3,Chromatic,60,71,-8,52,60
+range1 x3,Chromatic,60,71,-8,52,60
+range1 x3,Chromatic,60,71,-8,52,60
+range1 x3,Chromatic,60,71,-7,53,60
+range1 x3,Chromatic,60,71,-7,53,60
+range1 x3,Chromatic,60,71,-7,53,60
+range1 x3,Chromatic,60,71,-6,54,60
+range1 x3,Chromatic,60,71,-6,54,60
+range1 x3,Chromatic,60,71,-6,54,60
+range1 x3,Chromatic,60,71,-5,55,60
+range1 x3,Chromatic,60,71,-5,55,60
+range1 x3,Chromatic,60,71,-5,55,60
+range1 x3,Chromatic,60,71,-4,56,60
+range1 x3,Chromatic,60,71,-4,56,60
+range1 x3,Chromatic,60,71,-4,56,60
+range1 x3,Chromatic,60,71,-3,57,60
+range1 x3,Chromatic,60,71,-3,57,60
+range1 x3,Chromatic,60,71,-3,57,60
+range1 x3,Chromatic,60,71,-2,58,60
+range1 x3,Chromatic,60,71,-2,58,60
+range1 x3,Chromatic,60,71,-2,58,60
+range1 x3,Chromatic,60,71,-1,59,60
+range1 x3,Chromatic,60,71,-1,59,60
+range1 x3,Chromatic,60,71,-1,59,60
+range1 x3,Chromatic,60,71,0,60,60
+range1 x3,Chromatic,60,71,0,60,60
+range1 x3,Chromatic,60,71,0,60,60
+range1 x3,Chromatic,60,71,1,61,61
+range1 x3,Chromatic,60,71,1,61,61
+range1 x3,Chromatic,60,71,1,61,61
+range1 x3,Chromatic,60,71,2,62,62
+range1 x3,Chromatic,60,71,2,62,62
+range1 x3,Chromatic,60,71,2,62,62
+range1 x3,Chromatic,60,71,3,63,63
+range1 x3,Chromatic,60,71,3,63,63
+range1 x3,Chromatic,60,71,3,63,63
+range1 x3,Chromatic,60,71,4,64,64
+range1 x3,Chromatic,60,71,4,64,64
+range1 x3,Chromatic,60,71,4,64,64
+range1 x3,Chromatic,60,71,5,65,65
+range1 x3,Chromatic,60,71,5,65,65
+range1 x3,Chromatic,60,71,5,65,65
+range1 x3,Chromatic,60,71,6,66,66
+range1 x3,Chromatic,60,71,6,66,66
+range1 x3,Chromatic,60,71,6,66,66
+range1 x3,Chromatic,60,71,7,67,67
+range1 x3,Chromatic,60,71,7,67,67
+range1 x3,Chromatic,60,71,7,67,67
+range1 x3,Chromatic,60,71,8,68,68
+range1 x3,Chromatic,60,71,8,68,68
+range1 x3,Chromatic,60,71,8,68,68
+range1 x3,Chromatic,60,71,9,69,69
+range1 x3,Chromatic,60,71,9,69,69
+range1 x3,Chromatic,60,71,9,69,69
+range1 x3,Chromatic,60,71,10,70,70
+range1 x3,Chromatic,60,71,10,70,70
+range1 x3,Chromatic,60,71,10,70,70
+range1 x3,Chromatic,60,71,11,71,71
+range1 x3,Chromatic,60,71,11,71,71
+range1 x3,Chromatic,60,71,11,71,71
+range1 x3,Chromatic,60,71,12,72,71
+range1 x3,Chromatic,60,71,12,72,71
+range1 x3,Chromatic,60,71,12,72,71
+range1 x1,Chromatic,55,67,-12,48,55
+range1 x1,Chromatic,55,67,-11,49,55
+range1 x1,Chromatic,55,67,-10,50,55
+range1 x1,Chromatic,55,67,-9,51,55
+range1 x1,Chromatic,55,67,-8,52,55
+range1 x1,Chromatic,55,67,-7,53,55
+range1 x1,Chromatic,55,67,-6,54,55
+range1 x1,Chromatic,55,67,-5,55,55
+range1 x1,Chromatic,55,67,-4,56,56
+range1 x1,Chromatic,55,67,-3,57,57
+range1 x1,Chromatic,55,67,-2,58,58
+range1 x1,Chromatic,55,67,-1,59,59
+range1 x1,Chromatic,55,67,0,60,60
+range1 x1,Chromatic,55,67,1,61,61
+range1 x1,Chromatic,55,67,2,62,62
+range1 x1,Chromatic,55,67,3,63,63
+range1 x1,Chromatic,55,67,4,64,64
+range1 x1,Chromatic,55,67,5,65,65
+range1 x1,Chromatic,55,67,6,66,66
+range1 x1,Chromatic,55,67,7,67,67
+range1 x1,Chromatic,55,67,8,68,67
+range1 x1,Chromatic,55,67,9,69,67
+range1 x1,Chromatic,55,67,10,70,67
+range1 x1,Chromatic,55,67,11,71,67
+range1 x1,Chromatic,55,67,12,72,67
+range1 x3,Chromatic,55,67,-12,48,55
+range1 x3,Chromatic,55,67,-12,48,55
+range1 x3,Chromatic,55,67,-12,48,55
+range1 x3,Chromatic,55,67,-11,49,55
+range1 x3,Chromatic,55,67,-11,49,55
+range1 x3,Chromatic,55,67,-11,49,55
+range1 x3,Chromatic,55,67,-10,50,55
+range1 x3,Chromatic,55,67,-10,50,55
+range1 x3,Chromatic,55,67,-10,50,55
+range1 x3,Chromatic,55,67,-9,51,55
+range1 x3,Chromatic,55,67,-9,51,55
+range1 x3,Chromatic,55,67,-9,51,55
+range1 x3,Chromatic,55,67,-8,52,55
+range1 x3,Chromatic,55,67,-8,52,55
+range1 x3,Chromatic,55,67,-8,52,55
+range1 x3,Chromatic,55,67,-7,53,55
+range1 x3,Chromatic,55,67,-7,53,55
+range1 x3,Chromatic,55,67,-7,53,55
+range1 x3,Chromatic,55,67,-6,54,55
+range1 x3,Chromatic,55,67,-6,54,55
+range1 x3,Chromatic,55,67,-6,54,55
+range1 x3,Chromatic,55,67,-5,55,55
+range1 x3,Chromatic,55,67,-5,55,55
+range1 x3,Chromatic,55,67,-5,55,55
+range1 x3,Chromatic,55,67,-4,56,56
+range1 x3,Chromatic,55,67,-4,56,56
+range1 x3,Chromatic,55,67,-4,56,56
+range1 x3,Chromatic,55,67,-3,57,57
+range1 x3,Chromatic,55,67,-3,57,57
+range1 x3,Chromatic,55,67,-3,57,57
+range1 x3,Chromatic,55,67,-2,58,58
+range1 x3,Chromatic,55,67,-2,58,58
+range1 x3,Chromatic,55,67,-2,58,58
+range1 x3,Chromatic,55,67,-1,59,59
+range1 x3,Chromatic,55,67,-1,59,59
+range1 x3,Chromatic,55,67,-1,59,59
+range1 x3,Chromatic,55,67,0,60,60
+range1 x3,Chromatic,55,67,0,60,60
+range1 x3,Chromatic,55,67,0,60,60
+range1 x3,Chromatic,55,67,1,61,61
+range1 x3,Chromatic,55,67,1,61,61
+range1 x3,Chromatic,55,67,1,61,61
+range1 x3,Chromatic,55,67,2,62,62
+range1 x3,Chromatic,55,67,2,62,62
+range1 x3,Chromatic,55,67,2,62,62
+range1 x3,Chromatic,55,67,3,63,63
+range1 x3,Chromatic,55,67,3,63,63
+range1 x3,Chromatic,55,67,3,63,63
+range1 x3,Chromatic,55,67,4,64,64
+range1 x3,Chromatic,55,67,4,64,64
+range1 x3,Chromatic,55,67,4,64,64
+range1 x3,Chromatic,55,67,5,65,65
+range1 x3,Chromatic,55,67,5,65,65
+range1 x3,Chromatic,55,67,5,65,65
+range1 x3,Chromatic,55,67,6,66,66
+range1 x3,Chromatic,55,67,6,66,66
+range1 x3,Chromatic,55,67,6,66,66
+range1 x3,Chromatic,55,67,7,67,67
+range1 x3,Chromatic,55,67,7,67,67
+range1 x3,Chromatic,55,67,7,67,67
+range1 x3,Chromatic,55,67,8,68,67
+range1 x3,Chromatic,55,67,8,68,67
+range1 x3,Chromatic,55,67,8,68,67
+range1 x3,Chromatic,55,67,9,69,67
+range1 x3,Chromatic,55,67,9,69,67
+range1 x3,Chromatic,55,67,9,69,67
+range1 x3,Chromatic,55,67,10,70,67
+range1 x3,Chromatic,55,67,10,70,67
+range1 x3,Chromatic,55,67,10,70,67
+range1 x3,Chromatic,55,67,11,71,67
+range1 x3,Chromatic,55,67,11,71,67
+range1 x3,Chromatic,55,67,11,71,67
+range1 x3,Chromatic,55,67,12,72,67
+range1 x3,Chromatic,55,67,12,72,67
+range1 x3,Chromatic,55,67,12,72,67
+range1 x1,Chromatic,60,65,-12,48,60
+range1 x1,Chromatic,60,65,-11,49,60
+range1 x1,Chromatic,60,65,-10,50,60
+range1 x1,Chromatic,60,65,-9,51,60
+range1 x1,Chromatic,60,65,-8,52,60
+range1 x1,Chromatic,60,65,-7,53,60
+range1 x1,Chromatic,60,65,-6,54,60
+range1 x1,Chromatic,60,65,-5,55,60
+range1 x1,Chromatic,60,65,-4,56,60
+range1 x1,Chromatic,60,65,-3,57,60
+range1 x1,Chromatic,60,65,-2,58,60
+range1 x1,Chromatic,60,65,-1,59,60
+range1 x1,Chromatic,60,65,0,60,60
+range1 x1,Chromatic,60,65,1,61,61
+range1 x1,Chromatic,60,65,2,62,62
+range1 x1,Chromatic,60,65,3,63,63
+range1 x1,Chromatic,60,65,4,64,64
+range1 x1,Chromatic,60,65,5,65,65
+range1 x1,Chromatic,60,65,6,66,65
+range1 x1,Chromatic,60,65,7,67,65
+range1 x1,Chromatic,60,65,8,68,65
+range1 x1,Chromatic,60,65,9,69,65
+range1 x1,Chromatic,60,65,10,70,65
+range1 x1,Chromatic,60,65,11,71,65
+range1 x1,Chromatic,60,65,12,72,65
+range1 x3,Chromatic,60,65,-12,48,60
+range1 x3,Chromatic,60,65,-12,48,60
+range1 x3,Chromatic,60,65,-12,48,60
+range1 x3,Chromatic,60,65,-11,49,60
+range1 x3,Chromatic,60,65,-11,49,60
+range1 x3,Chromatic,60,65,-11,49,60
+range1 x3,Chromatic,60,65,-10,50,60
+range1 x3,Chromatic,60,65,-10,50,60
+range1 x3,Chromatic,60,65,-10,50,60
+range1 x3,Chromatic,60,65,-9,51,60
+range1 x3,Chromatic,60,65,-9,51,60
+range1 x3,Chromatic,60,65,-9,51,60
+range1 x3,Chromatic,60,65,-8,52,60
+range1 x3,Chromatic,60,65,-8,52,60
+range1 x3,Chromatic,60,65,-8,52,60
+range1 x3,Chromatic,60,65,-7,53,60
+range1 x3,Chromatic,60,65,-7,53,60
+range1 x3,Chromatic,60,65,-7,53,60
+range1 x3,Chromatic,60,65,-6,54,60
+range1 x3,Chromatic,60,65,-6,54,60
+range1 x3,Chromatic,60,65,-6,54,60
+range1 x3,Chromatic,60,65,-5,55,60
+range1 x3,Chromatic,60,65,-5,55,60
+range1 x3,Chromatic,60,65,-5,55,60
+range1 x3,Chromatic,60,65,-4,56,60
+range1 x3,Chromatic,60,65,-4,56,60
+range1 x3,Chromatic,60,65,-4,56,60
+range1 x3,Chromatic,60,65,-3,57,60
+range1 x3,Chromatic,60,65,-3,57,60
+range1 x3,Chromatic,60,65,-3,57,60
+range1 x3,Chromatic,60,65,-2,58,60
+range1 x3,Chromatic,60,65,-2,58,60
+range1 x3,Chromatic,60,65,-2,58,60
+range1 x3,Chromatic,60,65,-1,59,60
+range1 x3,Chromatic,60,65,-1,59,60
+range1 x3,Chromatic,60,65,-1,59,60
+range1 x3,Chromatic,60,65,0,60,60
+range1 x3,Chromatic,60,65,0,60,60
+range1 x3,Chromatic,60,65,0,60,60
+range1 x3,Chromatic,60,65,1,61,61
+range1 x3,Chromatic,60,65,1,61,61
+range1 x3,Chromatic,60,65,1,61,61
+range1 x3,Chromatic,60,65,2,62,62
+range1 x3,Chromatic,60,65,2,62,62
+range1 x3,Chromatic,60,65,2,62,62
+range1 x3,Chromatic,60,65,3,63,63
+range1 x3,Chromatic,60,65,3,63,63
+range1 x3,Chromatic,60,65,3,63,63
+range1 x3,Chromatic,60,65,4,64,64
+range1 x3,Chromatic,60,65,4,64,64
+range1 x3,Chromatic,60,65,4,64,64
+range1 x3,Chromatic,60,65,5,65,65
+range1 x3,Chromatic,60,65,5,65,65
+range1 x3,Chromatic,60,65,5,65,65
+range1 x3,Chromatic,60,65,6,66,65
+range1 x3,Chromatic,60,65,6,66,65
+range1 x3,Chromatic,60,65,6,66,65
+range1 x3,Chromatic,60,65,7,67,65
+range1 x3,Chromatic,60,65,7,67,65
+range1 x3,Chromatic,60,65,7,67,65
+range1 x3,Chromatic,60,65,8,68,65
+range1 x3,Chromatic,60,65,8,68,65
+range1 x3,Chromatic,60,65,8,68,65
+range1 x3,Chromatic,60,65,9,69,65
+range1 x3,Chromatic,60,65,9,69,65
+range1 x3,Chromatic,60,65,9,69,65
+range1 x3,Chromatic,60,65,10,70,65
+range1 x3,Chromatic,60,65,10,70,65
+range1 x3,Chromatic,60,65,10,70,65
+range1 x3,Chromatic,60,65,11,71,65
+range1 x3,Chromatic,60,65,11,71,65
+range1 x3,Chromatic,60,65,11,71,65
+range1 x3,Chromatic,60,65,12,72,65
+range1 x3,Chromatic,60,65,12,72,65
+range1 x3,Chromatic,60,65,12,72,65
+range2 x1,Chromatic,60,71,-12,48,48
+range2 x1,Chromatic,60,71,-11,49,49
+range2 x1,Chromatic,60,71,-10,50,50
+range2 x1,Chromatic,60,71,-9,51,51
+range2 x1,Chromatic,60,71,-8,52,52
+range2 x1,Chromatic,60,71,-7,53,53
+range2 x1,Chromatic,60,71,-6,54,54
+range2 x1,Chromatic,60,71,-5,55,55
+range2 x1,Chromatic,60,71,-4,56,56
+range2 x1,Chromatic,60,71,-3,57,57
+range2 x1,Chromatic,60,71,-2,58,58
+range2 x1,Chromatic,60,71,-1,59,59
+range2 x1,Chromatic,60,71,0,60,60
+range2 x1,Chromatic,60,71,1,61,61
+range2 x1,Chromatic,60,71,2,62,62
+range2 x1,Chromatic,60,71,3,63,63
+range2 x1,Chromatic,60,71,4,64,64
+range2 x1,Chromatic,60,71,5,65,65
+range2 x1,Chromatic,60,71,6,66,66
+range2 x1,Chromatic,60,71,7,67,67
+range2 x1,Chromatic,60,71,8,68,68
+range2 x1,Chromatic,60,71,9,69,69
+range2 x1,Chromatic,60,71,10,70,70
+range2 x1,Chromatic,60,71,11,71,71
+range2 x1,Chromatic,60,71,12,72,72
+range2 x3,Chromatic,60,71,-12,48,0
+range2 x3,Chromatic,60,71,-12,48,0
+range2 x3,Chromatic,60,71,-11,49,0
+range2 x3,Chromatic,60,71,-11,49,0
+range2 x3,Chromatic,60,71,-10,50,0
+range2 x3,Chromatic,60,71,-10,50,0
+range2 x3,Chromatic,60,71,-9,51,0
+range2 x3,Chromatic,60,71,-9,51,0
+range2 x3,Chromatic,60,71,-8,52,0
+range2 x3,Chromatic,60,71,-8,52,0
+range2 x3,Chromatic,60,71,-7,53,0
+range2 x3,Chromatic,60,71,-7,53,0
+range2 x3,Chromatic,60,71,-6,54,0
+range2 x3,Chromatic,60,71,-6,54,0
+range2 x3,Chromatic,60,71,-5,55,0
+range2 x3,Chromatic,60,71,-5,55,0
+range2 x3,Chromatic,60,71,-4,56,0
+range2 x3,Chromatic,60,71,-4,56,0
+range2 x3,Chromatic,60,71,-3,57,0
+range2 x3,Chromatic,60,71,-3,57,0
+range2 x3,Chromatic,60,71,-2,58,0
+range2 x3,Chromatic,60,71,-2,58,0
+range2 x3,Chromatic,60,71,-1,59,0
+range2 x3,Chromatic,60,71,-1,59,0
+range2 x3,Chromatic,60,71,0,60,60
+range2 x3,Chromatic,60,71,0,60,60
+range2 x3,Chromatic,60,71,0,60,60
+range2 x3,Chromatic,60,71,1,61,61
+range2 x3,Chromatic,60,71,1,61,61
+range2 x3,Chromatic,60,71,1,61,61
+range2 x3,Chromatic,60,71,2,62,62
+range2 x3,Chromatic,60,71,2,62,62
+range2 x3,Chromatic,60,71,2,62,62
+range2 x3,Chromatic,60,71,3,63,63
+range2 x3,Chromatic,60,71,3,63,63
+range2 x3,Chromatic,60,71,3,63,63
+range2 x3,Chromatic,60,71,4,64,64
+range2 x3,Chromatic,60,71,4,64,64
+range2 x3,Chromatic,60,71,4,64,64
+range2 x3,Chromatic,60,71,5,65,65
+range2 x3,Chromatic,60,71,5,65,65
+range2 x3,Chromatic,60,71,5,65,65
+range2 x3,Chromatic,60,71,6,66,66
+range2 x3,Chromatic,60,71,6,66,66
+range2 x3,Chromatic,60,71,6,66,66
+range2 x3,Chromatic,60,71,7,67,67
+range2 x3,Chromatic,60,71,7,67,67
+range2 x3,Chromatic,60,71,7,67,67
+range2 x3,Chromatic,60,71,8,68,68
+range2 x3,Chromatic,60,71,8,68,68
+range2 x3,Chromatic,60,71,8,68,68
+range2 x3,Chromatic,60,71,9,69,69
+range2 x3,Chromatic,60,71,9,69,69
+range2 x3,Chromatic,60,71,9,69,69
+range2 x3,Chromatic,60,71,10,70,70
+range2 x3,Chromatic,60,71,10,70,70
+range2 x3,Chromatic,60,71,10,70,70
+range2 x3,Chromatic,60,71,11,71,71
+range2 x3,Chromatic,60,71,11,71,71
+range2 x3,Chromatic,60,71,11,71,71
+range2 x3,Chromatic,60,71,12,72,71
+range2 x3,Chromatic,60,71,12,72,71
+range2 x1,Chromatic,55,67,-12,48,48
+range2 x1,Chromatic,55,67,-11,49,49
+range2 x1,Chromatic,55,67,-10,50,50
+range2 x1,Chromatic,55,67,-9,51,51
+range2 x1,Chromatic,55,67,-8,52,52
+range2 x1,Chromatic,55,67,-7,53,53
+range2 x1,Chromatic,55,67,-6,54,54
+range2 x1,Chromatic,55,67,-5,55,55
+range2 x1,Chromatic,55,67,-4,56,56
+range2 x1,Chromatic,55,67,-3,57,57
+range2 x1,Chromatic,55,67,-2,58,58
+range2 x1,Chromatic,55,67,-1,59,59
+range2 x1,Chromatic,55,67,0,60,60
+range2 x1,Chromatic,55,67,1,61,61
+range2 x1,Chromatic,55,67,2,62,62
+range2 x1,Chromatic,55,67,3,63,63
+range2 x1,Chromatic,55,67,4,64,64
+range2 x1,Chromatic,55,67,5,65,65
+range2 x1,Chromatic,55,67,6,66,66
+range2 x1,Chromatic,55,67,7,67,67
+range2 x1,Chromatic,55,67,8,68,68
+range2 x1,Chromatic,55,67,9,69,69
+range2 x1,Chromatic,55,67,10,70,70
+range2 x1,Chromatic,55,67,11,71,71
+range2 x1,Chromatic,55,67,12,72,72
+range2 x3,Chromatic,55,67,-12,48,0
+range2 x3,Chromatic,55,67,-12,48,0
+range2 x3,Chromatic,55,67,-11,49,0
+range2 x3,Chromatic,55,67,-11,49,0
+range2 x3,Chromatic,55,67,-10,50,0
+range2 x3,Chromatic,55,67,-10,50,0
+range2 x3,Chromatic,55,67,-9,51,0
+range2 x3,Chromatic,55,67,-9,51,0
+range2 x3,Chromatic,55,67,-8,52,0
+range2 x3,Chromatic,55,67,-8,52,0
+range2 x3,Chromatic,55,67,-7,53,0
+range2 x3,Chromatic,55,67,-7,53,0
+range2 x3,Chromatic,55,67,-6,54,0
+range2 x3,Chromatic,55,67,-6,54,0
+range2 x3,Chromatic,55,67,-5,55,55
+range2 x3,Chromatic,55,67,-5,55,55
+range2 x3,Chromatic,55,67,-5,55,55
+range2 x3,Chromatic,55,67,-4,56,56
+range2 x3,Chromatic,55,67,-4,56,56
+range2 x3,Chromatic,55,67,-4,56,56
+range2 x3,Chromatic,55,67,-3,57,57
+range2 x3,Chromatic,55,67,-3,57,57
+range2 x3,Chromatic,55,67,-3,57,57
+range2 x3,Chromatic,55,67,-2,58,58
+range2 x3,Chromatic,55,67,-2,58,58
+range2 x3,Chromatic,55,67,-2,58,58
+range2 x3,Chromatic,55,67,-1,59,59
+range2 x3,Chromatic,55,67,-1,59,59
+range2 x3,Chromatic,55,67,-1,59,59
+range2 x3,Chromatic,55,67,0,60,60
+range2 x3,Chromatic,55,67,0,60,60
+range2 x3,Chromatic,55,67,0,60,60
+range2 x3,Chromatic,55,67,1,61,61
+range2 x3,Chromatic,55,67,1,61,61
+range2 x3,Chromatic,55,67,1,61,61
+range2 x3,Chromatic,55,67,2,62,62
+range2 x3,Chromatic,55,67,2,62,62
+range2 x3,Chromatic,55,67,2,62,62
+range2 x3,Chromatic,55,67,3,63,63
+range2 x3,Chromatic,55,67,3,63,63
+range2 x3,Chromatic,55,67,3,63,63
+range2 x3,Chromatic,55,67,4,64,64
+range2 x3,Chromatic,55,67,4,64,64
+range2 x3,Chromatic,55,67,4,64,64
+range2 x3,Chromatic,55,67,5,65,65
+range2 x3,Chromatic,55,67,5,65,65
+range2 x3,Chromatic,55,67,5,65,65
+range2 x3,Chromatic,55,67,6,66,66
+range2 x3,Chromatic,55,67,6,66,66
+range2 x3,Chromatic,55,67,6,66,66
+range2 x3,Chromatic,55,67,7,67,67
+range2 x3,Chromatic,55,67,7,67,67
+range2 x3,Chromatic,55,67,7,67,67
+range2 x3,Chromatic,55,67,8,68,67
+range2 x3,Chromatic,55,67,8,68,67
+range2 x3,Chromatic,55,67,9,69,67
+range2 x3,Chromatic,55,67,9,69,67
+range2 x3,Chromatic,55,67,10,70,67
+range2 x3,Chromatic,55,67,10,70,67
+range2 x3,Chromatic,55,67,11,71,67
+range2 x3,Chromatic,55,67,11,71,67
+range2 x3,Chromatic,55,67,12,72,67
+range2 x3,Chromatic,55,67,12,72,67
+range2 x1,Chromatic,60,65,-12,48,48
+range2 x1,Chromatic,60,65,-11,49,49
+range2 x1,Chromatic,60,65,-10,50,50
+range2 x1,Chromatic,60,65,-9,51,51
+range2 x1,Chromatic,60,65,-8,52,52
+range2 x1,Chromatic,60,65,-7,53,53
+range2 x1,Chromatic,60,65,-6,54,54
+range2 x1,Chromatic,60,65,-5,55,55
+range2 x1,Chromatic,60,65,-4,56,56
+range2 x1,Chromatic,60,65,-3,57,57
+range2 x1,Chromatic,60,65,-2,58,58
+range2 x1,Chromatic,60,65,-1,59,59
+range2 x1,Chromatic,60,65,0,60,60
+range2 x1,Chromatic,60,65,1,61,61
+range2 x1,Chromatic,60,65,2,62,62
+range2 x1,Chromatic,60,65,3,63,63
+range2 x1,Chromatic,60,65,4,64,64
+range2 x1,Chromatic,60,65,5,65,65
+range2 x1,Chromatic,60,65,6,66,66
+range2 x1,Chromatic,60,65,7,67,67
+range2 x1,Chromatic,60,65,8,68,68
+range2 x1,Chromatic,60,65,9,69,69
+range2 x1,Chromatic,60,65,10,70,70
+range2 x1,Chromatic,60,65,11,71,71
+range2 x1,Chromatic,60,65,12,72,72
+range2 x3,Chromatic,60,65,-12,48,0
+range2 x3,Chromatic,60,65,-12,48,0
+range2 x3,Chromatic,60,65,-11,49,0
+range2 x3,Chromatic,60,65,-11,49,0
+range2 x3,Chromatic,60,65,-10,50,0
+range2 x3,Chromatic,60,65,-10,50,0
+range2 x3,Chromatic,60,65,-9,51,0
+range2 x3,Chromatic,60,65,-9,51,0
+range2 x3,Chromatic,60,65,-8,52,0
+range2 x3,Chromatic,60,65,-8,52,0
+range2 x3,Chromatic,60,65,-7,53,0
+range2 x3,Chromatic,60,65,-7,53,0
+range2 x3,Chromatic,60,65,-6,54,0
+range2 x3,Chromatic,60,65,-6,54,0
+range2 x3,Chromatic,60,65,-5,55,0
+range2 x3,Chromatic,60,65,-5,55,0
+range2 x3,Chromatic,60,65,-4,56,0
+range2 x3,Chromatic,60,65,-4,56,0
+range2 x3,Chromatic,60,65,-3,57,0
+range2 x3,Chromatic,60,65,-3,57,0
+range2 x3,Chromatic,60,65,-2,58,0
+range2 x3,Chromatic,60,65,-2,58,0
+range2 x3,Chromatic,60,65,-1,59,0
+range2 x3,Chromatic,60,65,-1,59,0
+range2 x3,Chromatic,60,65,0,60,60
+range2 x3,Chromatic,60,65,0,60,60
+range2 x3,Chromatic,60,65,0,60,60
+range2 x3,Chromatic,60,65,1,61,61
+range2 x3,Chromatic,60,65,1,61,61
+range2 x3,Chromatic,60,65,1,61,61
+range2 x3,Chromatic,60,65,2,62,62
+range2 x3,Chromatic,60,65,2,62,62
+range2 x3,Chromatic,60,65,2,62,62
+range2 x3,Chromatic,60,65,3,63,63
+range2 x3,Chromatic,60,65,3,63,63
+range2 x3,Chromatic,60,65,3,63,63
+range2 x3,Chromatic,60,65,4,64,64
+range2 x3,Chromatic,60,65,4,64,64
+range2 x3,Chromatic,60,65,4,64,64
+range2 x3,Chromatic,60,65,5,65,65
+range2 x3,Chromatic,60,65,5,65,65
+range2 x3,Chromatic,60,65,5,65,65
+range2 x3,Chromatic,60,65,6,66,65
+range2 x3,Chromatic,60,65,6,66,65
+range2 x3,Chromatic,60,65,7,67,65
+range2 x3,Chromatic,60,65,7,67,65
+range2 x3,Chromatic,60,65,8,68,65
+range2 x3,Chromatic,60,65,8,68,65
+range2 x3,Chromatic,60,65,9,69,65
+range2 x3,Chromatic,60,65,9,69,65
+range2 x3,Chromatic,60,65,10,70,65
+range2 x3,Chromatic,60,65,10,70,65
+range2 x3,Chromatic,60,65,11,71,65
+range2 x3,Chromatic,60,65,11,71,65
+range2 x3,Chromatic,60,65,12,72,65
+range2 x3,Chromatic,60,65,12,72,65

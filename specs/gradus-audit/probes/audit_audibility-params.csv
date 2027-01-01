@@ -1,0 +1,148 @@
+id,name,context,values,distinct,maxClass,verdict,equalPairs,notes,hangMax,midDelaySteps,audioDistinct
+3000,Arp Operating Mode,NO CONTEXT,0,0,0,nocontext,,0,0,,
+3001,Arp Mode,octaves 2,12,12,2,ok,,64,0,0.83,0
+3002,Arp Octave Range,Up,4,4,2,ok,,64,0,4.83,0
+3003,Arp Octave Mode,octaves 3,2,2,2,ok,,64,0,2.83,0
+3004,Arp Tempo Sync,default note value; free rate 6 Hz,2,2,2,ok,,64,0,0.83,0
+3005,Arp Note Value,sync on,30,28,2,ok,0.759=0.828 0.793=0.862 ,2,0,0.17,0
+3006,Arp Free Rate,sync off,5,5,2,ok,,800,0,12.83,0
+3007,Arp Gate Length,plain,5,5,2,ok,,64,0,0.83,0
+3008,Arp Swing,plain,5,5,2,ok,,64,0,0.33,0
+3009,Arp Latch Mode,release; then new keys,3,3,2,ok,,72,0,44.83,0
+3010,Arp Retrigger,new keys mid pattern; pitch lane len 5,3,3,2,ok,,72,0,12.83,0
+3020,Arp Vel Lane Len,velocity lane varied; len 32,32,29,2,ok,0.194=0.419 0.194=0.645 0.194=0.871 ,64,0,2.83,0
+3021,Arp Vel Step 1,velocity lane varied; len 32,5,5,2,ok,,64,0,28.83,0
+3028,Arp Vel Step 8,velocity lane varied; len 32,5,5,2,ok,,64,0,42.83,0
+3052,Arp Vel Step 32,velocity lane varied; len 32,5,5,2,ok,,64,0,26.83,0
+3060,Arp Gate Lane Len,gate lane varied; len 32,32,27,2,ok,0.129=0.290 0.129=0.452 0.129=0.613 0.129=0.774 0.129=0.935 ,64,0,2.83,0
+3061,Arp Gate Step 1,gate lane varied; len 32,5,5,2,ok,,64,0,28.83,0
+3068,Arp Gate Step 8,gate lane varied; len 32,5,5,2,ok,,64,0,42.83,0
+3092,Arp Gate Step 32,gate lane varied; len 32,5,5,2,ok,,64,0,26.83,0
+3100,Arp Pitch Lane Len,pitch lane varied; len 32,32,32,2,ok,,64,0,2.83,0
+3101,Arp Pitch Step 1,pitch lane varied; len 32,5,5,2,ok,,64,0,28.83,0
+3108,Arp Pitch Step 8,pitch lane varied; len 32,5,5,2,ok,,64,0,42.83,0
+3132,Arp Pitch Step 32,pitch lane varied; len 32,5,5,2,ok,,64,0,26.83,0
+3140,Arp Mod Lane Len,modifier lane varied; len 32,32,32,2,ok,,48,1,2.83,0
+3141,Arp Mod Step 1,modifier lane varied; len 32,16,4,2,ok,0.000=0.008 0.000=0.016 0.004=0.020 0.000=0.024 0.012=0.027 0.000=0.031 0.000=0.039 0.012=0.043 0.000=0.047 0.035=0.051 0.000=0.055 0.012=0.059 ,46,0,8.83,0
+3148,Arp Mod Step 8,modifier lane varied; len 32,16,6,2,ok,0.000=0.008 0.000=0.016 0.000=0.024 0.012=0.027 0.000=0.031 0.000=0.039 0.012=0.043 0.000=0.047 0.000=0.055 0.012=0.059 ,46,0,24.83,0
+3172,Arp Mod Step 32,modifier lane varied; len 32,16,6,2,ok,0.000=0.008 0.000=0.016 0.000=0.024 0.012=0.027 0.000=0.031 0.000=0.039 0.012=0.043 0.000=0.047 0.000=0.055 0.012=0.059 ,48,1,8.83,0
+3180,Arp Accent Vel,modifier lane with accents and slides; audition on,5,2,2,ok,0.250=0.500 0.250=0.750 0.250=1.000 ,48,0,4.83,2
+3181,Arp Slide Time,modifier lane with accents and slides; audition on,5,1,0,bad,0.000=0.250 0.000=0.500 0.000=0.750 0.000=1.000 ,48,0,,1
+3190,Arp Ratchet Lane Len,ratchet lane varied; len 32,32,29,2,ok,0.194=0.419 0.194=0.645 0.194=0.871 ,150,0,2.83,0
+3191,Arp Ratchet Step 1,ratchet lane varied; len 32,4,4,2,ok,,156,0,28.83,0
+3198,Arp Ratchet Step 8,ratchet lane varied; len 32,4,4,2,ok,,156,0,42.83,0
+3222,Arp Ratchet Step 32,ratchet lane varied; len 32,4,4,2,ok,,152,0,26.83,0
+3230,Arp Euclidean,euclid on; 5 of 8,2,2,2,ok,,40,0,0.83,0
+3231,Arp Euclidean Hits,euclid on; 5 of 8,33,9,2,ok,0.250=0.281 0.250=0.312 0.250=0.344 0.250=0.375 0.250=0.406 0.250=0.438 0.250=0.469 0.250=0.500 0.250=0.531 0.250=0.562 0.250=0.594 0.250=0.625 0.250=0.656 0.250=0.688 0.250=0.719 0.250=0.750 0.250=0.781 0.250=0.812 0.250=0.844 0.250=0.875 0.250=0.906 0.250=0.938 0.250=0.969 0.250=1.000 ,64,0,0.83,0
+3232,Arp Euclidean Steps,euclid on; 5 of 8,31,28,2,ok,0.000=0.033 0.000=0.067 0.000=0.100 ,10,0,0.83,0
+3233,Arp Euclidean Rotation,euclid on; 5 of 8,32,8,2,ok,0.000=0.258 0.032=0.290 0.065=0.323 0.097=0.355 0.129=0.387 0.161=0.419 0.194=0.452 0.226=0.484 0.000=0.516 0.032=0.548 0.065=0.581 0.097=0.613 0.129=0.645 0.161=0.677 0.194=0.710 0.226=0.742 0.000=0.774 0.032=0.806 0.065=0.839 0.097=0.871 0.129=0.903 0.161=0.935 0.194=0.968 0.226=1.000 ,40,0,0.83,0
+3240,Arp Cond Lane Len,condition lane varied; len 32,32,32,2,ok,,36,0,6.83,0
+3241,Arp Cond Step 1,condition lane varied; len 32,18,6,2,ok,0.059=0.118 0.176=0.235 0.176=0.294 0.353=0.471 0.412=0.529 0.353=0.647 0.412=0.706 0.588=0.765 0.588=0.824 0.353=0.882 0.588=0.941 0.000=1.000 ,36,0,28.83,0
+3248,Arp Cond Step 8,condition lane varied; len 32,18,7,2,ok,0.118=0.176 0.235=0.294 0.353=0.471 0.412=0.529 0.353=0.647 0.412=0.706 0.588=0.765 0.588=0.824 0.353=0.882 0.588=0.941 0.000=1.000 ,37,0,42.83,0
+3272,Arp Cond Step 32,condition lane varied; len 32,18,7,2,ok,0.118=0.176 0.118=0.235 0.353=0.471 0.412=0.529 0.353=0.647 0.412=0.706 0.588=0.765 0.588=0.824 0.353=0.882 0.588=0.941 0.000=1.000 ,37,0,26.83,0
+3280,Arp Fill,condition lane with Fill and !Fill,2,2,2,ok,,36,0,2.83,0
+3290,Arp Spice,lanes varied; Dice rolled,5,5,2,ok,,116,0,0.83,0
+3291,Arp Dice,lanes varied; spice 100 %,2,2,2,ok,,113,0,0.83,0
+3292,Arp Humanize,plain,5,5,2,ok,,64,0,0.83,0
+3293,Arp Ratchet Shuffle,ratchet lane varied,3,3,2,ok,,150,0,0.83,0
+3300,Arp Scale Type,pitch lane varied,16,15,2,ok,0.067=0.467 ,64,0,0.83,0
+3301,Arp Root Note,scale Major; pitch lane varied,12,10,2,ok,0.000=0.636 0.273=0.818 ,64,0,6.83,0
+3302,Arp Scale Quantize,scale Major; chord with C#,2,2,2,ok,,72,0,never,0
+3303,Arp MIDI Out,NO CONTEXT,0,0,0,nocontext,,0,0,,
+3304,Arp Chord Lane Len,chord lane varied; len 32,32,32,2,ok,,192,0,2.83,0
+3305,Arp Chord Step 1,chord lane varied; len 32,5,5,2,ok,,200,0,28.83,0
+3312,Arp Chord Step 8,chord lane varied; len 32,5,5,2,ok,,200,0,42.83,0
+3336,Arp Chord Step 32,chord lane varied; len 32,5,5,2,ok,,194,0,26.83,0
+3337,Arp Inv Lane Len,inversion lane varied over triads,32,32,2,ok,,192,0,2.83,0
+3338,Arp Inv Step 1,inversion lane varied over triads,4,3,2,ok,0.667=1.000 ,192,0,28.83,0
+3345,Arp Inv Step 8,inversion lane varied over triads,4,3,2,ok,0.667=1.000 ,192,0,42.83,0
+3369,Arp Inv Step 32,inversion lane varied over triads,4,3,2,ok,0.667=1.000 ,192,0,26.83,0
+3370,Arp Voicing,chord lane sevenths,4,4,2,ok,,256,0,0.83,0
+3380,Arp Velocity Lane Speed,that lane varied; len 8,10,10,2,ok,,64,0,2.83,0
+3381,Arp Gate Lane Speed,that lane varied; len 8,10,10,2,ok,,64,0,2.83,0
+3382,Arp Pitch Lane Speed,that lane varied; len 8,10,10,2,ok,,64,0,2.83,0
+3383,Arp Modifier Lane Speed,that lane varied; len 8,10,10,2,ok,,64,2,-5.17,0
+3384,Arp Ratchet Lane Speed,that lane varied; len 8,10,10,2,ok,,96,0,2.83,0
+3385,Arp Condition Lane Speed,that lane varied; len 8,10,10,2,ok,,64,0,4.83,0
+3386,Arp Chord Lane Speed,that lane varied; len 8,10,10,2,ok,,160,0,2.83,0
+3387,Arp Inversion Lane Speed,that lane varied; len 8,10,10,2,ok,,192,0,4.83,0
+3388,Arp Ratchet Decay,ratchet lane varied,5,5,2,ok,,150,0,0.17,0
+3389,Arp Strum Time,chord lane sevenths; strum 40 ms,5,5,2,ok,,256,0,0.83,0
+3390,Arp Strum Direction,chord lane sevenths; strum 40 ms,4,4,2,ok,,256,0,2.83,0
+3391,Arp Velocity Lane Swing,that lane varied; len 8,5,2,2,ok,0.250=0.500 0.250=0.750 0.250=1.000 ,64,0,2.83,0
+3392,Arp Gate Lane Swing,that lane varied; len 8,5,2,2,ok,0.250=0.500 0.250=0.750 0.250=1.000 ,64,0,2.83,0
+3393,Arp Pitch Lane Swing,that lane varied; len 8,5,2,2,ok,0.250=0.500 0.250=0.750 0.250=1.000 ,64,0,2.83,0
+3394,Arp Modifier Lane Swing,that lane varied; len 8,5,2,2,ok,0.250=0.500 0.250=0.750 0.250=1.000 ,48,1,-1.17,0
+3395,Arp Ratchet Lane Swing,that lane varied; len 8,5,2,2,ok,0.250=0.500 0.250=0.750 0.250=1.000 ,112,0,14.83,0
+3396,Arp Condition Lane Swing,that lane varied; len 8,5,2,2,ok,0.250=0.500 0.250=0.750 0.250=1.000 ,48,0,2.83,0
+3397,Arp Chord Lane Swing,that lane varied; len 8,5,2,2,ok,0.250=0.500 0.250=0.750 0.250=1.000 ,224,0,2.83,0
+3398,Arp Inversion Lane Swing,that lane varied; len 8,5,2,2,ok,0.250=0.500 0.250=0.750 0.250=1.000 ,192,0,6.83,0
+3399,Arp Velocity Curve Type,velocity lane varied; amount 100 %,4,4,2,ok,,64,0,0.83,0
+3400,Arp Velocity Curve Amount,velocity lane varied; curve type 2,5,5,2,ok,,64,0,0.83,0
+3401,Arp Transpose,plain,5,5,2,ok,,64,0,0.83,0
+3402,Arp Velocity Lane Jitter,that lane varied; len 8,5,5,2,ok,,64,0,14.83,0
+3403,Arp Gate Lane Jitter,that lane varied; len 8,5,5,2,ok,,64,0,14.83,0
+3404,Arp Pitch Lane Jitter,that lane varied; len 8,5,5,2,ok,,64,0,14.83,0
+3405,Arp Modifier Lane Jitter,that lane varied; len 8,5,5,2,ok,,51,1,-5.17,0
+3406,Arp Ratchet Lane Jitter,that lane varied; len 8,5,5,2,ok,,122,0,14.83,0
+3407,Arp Condition Lane Jitter,that lane varied; len 8,5,5,2,ok,,41,0,14.83,0
+3408,Arp Chord Lane Jitter,that lane varied; len 8,5,5,2,ok,,156,0,14.83,0
+3409,Arp Inversion Lane Jitter,that lane varied; len 8,5,5,2,ok,,192,0,14.83,0
+3410,Arp Range Low,octaves 4; range high 72,5,3,2,ok,0.000=0.250 0.750=1.000 ,64,0,0.83,0
+3411,Arp Range High,octaves 4; range low 55,5,3,2,ok,0.000=0.250 0.750=1.000 ,64,0,2.83,0
+3412,Arp Range Mode,octaves 4; range 52..64,3,3,2,ok,,64,0,8.83,0
+3413,Arp Pin Note,steps 1; 3; 5 pinned; pitch lane len 8,5,5,2,ok,,64,0,0.83,0
+3414,Arp Pin Step 1,pin note 72; pitch lane len 32,2,2,2,ok,,64,0,28.83,0
+3421,Arp Pin Step 8,pin note 72; pitch lane len 32,2,2,2,ok,,64,0,42.83,0
+3445,Arp Pin Step 32,pin note 72; pitch lane len 32,2,2,2,ok,,64,0,26.83,0
+3446,Arp Markov Preset,Markov mode,6,1,0,bad,0.000=0.200 0.000=0.400 0.000=0.600 0.000=0.800 0.000=1.000 ,64,0,,0
+3447,Arp Markov Cell 0-0,Markov mode; 7 keys held,5,5,2,ok,,64,0,10.83,0
+3448,Arp Markov Cell 0-1,Markov mode; 7 keys held,5,5,2,ok,,64,0,10.83,0
+3471,Arp Markov Cell 3-3,Markov mode; 7 keys held,5,4,2,ok,0.750=1.000 ,64,0,14.83,0
+3495,Arp Markov Cell 6-6,Markov mode; 7 keys held,5,5,2,ok,,64,0,2.83,0
+3500,Velocity Speed Curve Depth,speed curve on that lane; set through its message at depth 0.5,5,1,0,bad,0.000=0.250 0.000=0.500 0.000=0.750 0.000=1.000 ,96,1,,0
+3501,Gate Speed Curve Depth,speed curve on that lane; set through its message at depth 0.5,5,1,0,bad,0.000=0.250 0.000=0.500 0.000=0.750 0.000=1.000 ,96,1,,0
+3502,Pitch Speed Curve Depth,speed curve on that lane; set through its message at depth 0.5,5,1,0,bad,0.000=0.250 0.000=0.500 0.000=0.750 0.000=1.000 ,96,3,,0
+3503,Modifier Speed Curve Depth,speed curve on that lane; set through its message at depth 0.5,5,1,0,bad,0.000=0.250 0.000=0.500 0.000=0.750 0.000=1.000 ,120,1,,0
+3504,Ratchet Speed Curve Depth,speed curve on that lane; set through its message at depth 0.5,5,1,0,bad,0.000=0.250 0.000=0.500 0.000=0.750 0.000=1.000 ,91,1,,0
+3505,Condition Speed Curve Depth,speed curve on that lane; set through its message at depth 0.5,5,1,0,bad,0.000=0.250 0.000=0.500 0.000=0.750 0.000=1.000 ,58,0,,0
+3506,Chord Speed Curve Depth,speed curve on that lane; set through its message at depth 0.5,5,1,0,bad,0.000=0.250 0.000=0.500 0.000=0.750 0.000=1.000 ,268,5,,0
+3507,Inversion Speed Curve Depth,speed curve on that lane; set through its message at depth 0.5,5,1,0,bad,0.000=0.250 0.000=0.500 0.000=0.750 0.000=1.000 ,288,4,,0
+3510,MIDI Delay Lane Length,echoes on all steps; feedback 3; times varied,32,32,2,ok,,252,1,2.83,0
+3511,Delay Time Mode 1,echoes on all steps; feedback 3; times varied,2,2,2,ok,,252,0,28.83,0
+3518,Delay Time Mode 8,echoes on all steps; feedback 3; times varied,2,2,2,ok,,252,0,42.83,0
+3542,Delay Time Mode 32,echoes on all steps; feedback 3; times varied,2,2,2,ok,,252,0,36.25,0
+3543,Delay Time 1,echoes on all steps; feedback 3; times varied,5,5,2,ok,,247,1,28.83,0
+3550,Delay Time 8,echoes on all steps; feedback 3; times varied,5,5,2,ok,,247,1,38.83,0
+3574,Delay Time 32,echoes on all steps; feedback 3; times varied,5,5,2,ok,,248,1,22.83,0
+3575,Delay Feedback 1,echoes on all steps; feedback 3; times varied,17,8,2,ok,0.438=0.500 0.438=0.562 0.438=0.625 0.438=0.688 0.438=0.750 0.438=0.812 0.438=0.875 0.438=0.938 0.438=1.000 ,260,0,28.83,0
+3582,Delay Feedback 8,echoes on all steps; feedback 3; times varied,17,8,2,ok,0.438=0.500 0.438=0.562 0.438=0.625 0.438=0.688 0.438=0.750 0.438=0.812 0.438=0.875 0.438=0.938 0.438=1.000 ,260,0,42.83,0
+3606,Delay Feedback 32,echoes on all steps; feedback 3; times varied,17,7,2,ok,0.375=0.438 0.375=0.500 0.375=0.562 0.375=0.625 0.375=0.688 0.375=0.750 0.375=0.812 0.375=0.875 0.375=0.938 0.375=1.000 ,255,1,38.83,0
+3607,Delay Vel Decay 1,echoes on all steps; feedback 3; times varied,5,5,2,ok,,246,0,28.83,0
+3614,Delay Vel Decay 8,echoes on all steps; feedback 3; times varied,5,5,2,ok,,246,0,42.83,0
+3638,Delay Vel Decay 32,echoes on all steps; feedback 3; times varied,5,5,2,ok,,248,0,38.83,0
+3639,Delay Pitch Shift 1,echoes on all steps; feedback 3; times varied,5,5,2,ok,,252,0,29.00,0
+3646,Delay Pitch Shift 8,echoes on all steps; feedback 3; times varied,5,5,2,ok,,252,0,44.17,0
+3670,Delay Pitch Shift 32,echoes on all steps; feedback 3; times varied,5,5,2,ok,,252,0,38.83,0
+3671,Delay Gate Scale 1,echoes on all steps; feedback 3; times varied,5,5,2,ok,,252,0,28.83,0
+3678,Delay Gate Scale 8,echoes on all steps; feedback 3; times varied,5,5,2,ok,,252,0,38.83,0
+3702,Delay Gate Scale 32,echoes on all steps; feedback 3; times varied,5,5,2,ok,,252,0,38.83,0
+3703,MIDI Delay Lane Speed,echoes on all steps; feedback 3; times varied,10,10,2,ok,,256,0,-1.17,0
+3704,MIDI Delay Lane Swing,echoes on all steps; feedback 3; times varied,5,2,2,ok,0.250=0.500 0.250=0.750 0.250=1.000 ,256,0,2.83,0
+3705,MIDI Delay Lane Jitter,echoes on all steps; feedback 3; times varied,5,5,2,ok,,256,0,12.17,0
+3706,MIDI Delay Speed Curve Depth,echoes on all steps; feedback 3; times varied,5,1,0,bad,0.000=0.250 0.000=0.500 0.000=0.750 0.000=1.000 ,256,0,,0
+3708,Delay Active 1,echoes on all steps; feedback 3; times varied,2,2,2,ok,,252,0,28.83,0
+3715,Delay Active 8,echoes on all steps; feedback 3; times varied,2,2,2,ok,,252,0,42.83,0
+3739,Delay Active 32,echoes on all steps; feedback 3; times varied,2,2,2,ok,,252,0,38.83,0
+3741,Arp Source Mode,sequencer lane filled; rests cleared,2,2,2,ok,,72,0,-1.17,0
+3742,Seq Note Lane Length,source Sequencer; note lane varied,32,31,2,ok,0.387=0.806 ,72,0,2.83,0
+3743,Seq Note Pitch 1,source Sequencer; note lane varied,5,5,2,ok,,72,0,28.83,0
+3750,Seq Note Pitch 8,source Sequencer; note lane varied,5,5,2,ok,,72,0,42.83,0
+3774,Seq Note Pitch 32,source Sequencer; note lane varied,5,5,2,ok,,72,0,26.83,0
+3775,Seq Note Rest 1,source Sequencer; note lane varied,2,2,2,ok,,69,0,28.83,0
+3782,Seq Note Rest 8,source Sequencer; note lane varied,2,2,2,ok,,69,0,42.83,0
+3806,Seq Note Rest 32,source Sequencer; note lane varied,2,2,2,ok,,70,0,26.83,0
+3807,Seq Note Lane Speed,source Sequencer; note lane varied,10,10,2,ok,,72,0,2.83,0
+3808,Seq Note Lane Swing,source Sequencer; note lane varied,5,2,2,ok,0.250=0.500 0.250=0.750 0.250=1.000 ,72,0,2.83,0
+3809,Seq Note Lane Jitter,source Sequencer; note lane varied,5,5,2,ok,,72,0,14.83,0
+3810,Seq Note Speed Curve Depth,source Sequencer; note lane varied,5,1,0,bad,0.000=0.250 0.000=0.500 0.000=0.750 0.000=1.000 ,72,0,,0

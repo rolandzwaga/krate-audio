@@ -1,0 +1,117 @@
+{
+ "findings": [
+  {
+   "title": "Factory speed curves are all flat: five presets built on speed curves have no curve",
+   "severity": "high",
+   "file": "tools/gradus_preset_generator.cpp",
+   "line": "405-427",
+   "problem": "setSpeedCurve stores only enabled, presetIndex and depth; the points stay the constructor default (two points at y=0.5). The processor bakes the table from points only, never from presetIndex.",
+   "consequence": "Breathing Pulse, Accelerando Rush, Polymetric Drift, Meditative Loops and Octave Rain get no timing modulation, although the curve is shown as enabled with a Sine / Triangle / Saw preset.",
+   "evidence": "Decoded .vstpreset files: every enabled curve has all y and control-point y = 0.5 (e.g. Accelerando_Rush L0 presetIndex=4, y=0.5). Generator comment: \"the preset index tells the plugin to apply the built-in shape\"; SpeedCurveData::bakeToTable reads only points.",
+   "suggested_fix": "In setSpeedCurve (tools/gradus_preset_generator.cpp) fill curve.points with the same points SpeedCurveEditor::applyPreset produces (generatePreset in plugins/gradus/src/ui/speed_curve_editor.h or speed_curve_data.h; convert to the generator SpeedCurvePoint), then regenerate plugins/gradus/resources/presets with the generator target.",
+   "failing_test": "TEST_CASE \"Gradus factory presets: every enabled speed curve is not flat\" in plugins/gradus/tests/unit/parameters/factory_preset_data_test.cpp: load each .vstpreset component state with readComponentState; for each lane with speedCurves[i].enabled, bakeToTable and assert max - min > 0.1."
+  },
+  {
+   "title": "Factory MIDI-delay presets store a normalized gate scale in the plain field: echo gates are 26-47 %",
+   "severity": "high",
+   "file": "tools/gradus_preset_generator.cpp",
+   "line": "2844-2971",
+   "problem": "midiDelayGateScaleSteps holds the plain multiplier 0.1-2.0, but the five setMidiDelayStep calls and the ArpState constructor in tools/gradus_preset_format.h write (x-0.1)/1.9, the normalized value, and copyDefinition does no conversion.",
+   "consequence": "Echo gates in Dotted Echo and Scatter Delay are 47 % instead of 100 %, Fading Canon 42 % instead of 90 %, Fifth Cascade 37 % instead of 80 %, Octave Rain 26 % instead of 60 %. The other presets also store 47 % in every step, so enabling a delay step after loading one gives 47 %, not the 100 % default.",
+   "evidence": "Decoded presets: gate scale of step 1 is 0.474 (57 files), 0.421, 0.368 or 0.263. Loader: std::clamp(floatVal, 0.1f, 2.0f); handler: 0.1 + value * 1.9.",
+   "suggested_fix": "In tools/gradus_preset_generator.cpp pass plain multipliers (1.0f, 0.8f, 1.0f, 0.9f, 0.6f) at the five setMidiDelayStep calls and clamp to 0.1f..2.0f inside setMidiDelayStep; in tools/gradus_preset_format.h initialise midiDelayGateScaleSteps to 1.0f and fix the comment; regenerate the presets.",
+   "failing_test": "TEST_CASE \"Gradus factory presets: delay gate scale is the authored multiplier\" in plugins/gradus/tests/unit/parameters/factory_preset_data_test.cpp: load Dotted_Echo.vstpreset and Acid_Bass_303.vstpreset, assert midiDelayGateScaleSteps[i] == Approx(1.0f) for all 32 steps; Octave_Rain steps 0-5 == Approx(0.6f)."
+  },
+  {
+   "title": "Jazz Improv and Meditative Loops select a Markov preset but play the uniform matrix",
+   "severity": "high",
+   "file": "tools/gradus_preset_generator.cpp",
+   "line": "2775-2802",
+   "problem": "The generator sets markovPreset = 1 / 2 without writing markovMatrix. The engine uses only the 49 cells, and a preset load never derives cells from markovPreset (only the editor pick does).",
+   "consequence": "Both presets choose every next note with equal probability while the menu reads Jazz / Minimal.",
+   "evidence": "Decoded states: Jazz_Improv markovPreset=1 and Meditative_Loops markovPreset=2, all 49 cells 1/7. applyParamsToEngine copies arpParams_.markovMatrix into setMarkovMatrix.",
+   "suggested_fix": "In tools/gradus_preset_generator.cpp include <krate/dsp/processors/markov_matrices.h> and add a setMarkovPreset helper that sets markovPreset and copies getMarkovPresetMatrix(preset) into s.arp.markovMatrix; use it in both presets and regenerate.",
+   "failing_test": "TEST_CASE \"Gradus factory presets: Markov preset matches its cells\" in plugins/gradus/tests/unit/parameters/factory_preset_data_test.cpp: for each preset with markovPreset in 0..4, assert markovMatrix equals getMarkovPresetMatrix(markovPreset) cell by cell."
+  },
+  {
+   "title": "Chord-mode presets program chord, inversion and voicing lanes that the engine ignores",
+   "severity": "medium",
+   "file": "tools/gradus_preset_generator.cpp",
+   "line": "2154-2181",
+   "problem": "Euclidean Chord Maze and Guitar Strum Groove use ArpMode Chord and set chord, inversion and Spread voicing; fireStep skips chord expansion, inversion and voicing in Chord mode.",
+   "consequence": "The programmed chord progression and voice leading never sound; these presets play only the held notes.",
+   "evidence": "arpeggiator_core.cpp:960-962 \"if (chordType != ChordType::None && arpMode_ != ArpMode::Chord && result.count == 1)\"; both decoded presets have mode=9 with non-zero chord lanes.",
+   "suggested_fix": "In tools/gradus_preset_generator.cpp change both presets from kModeChord to a single-note mode (kModeUp) so the chord lane applies, then regenerate.",
+   "failing_test": "TEST_CASE \"Gradus factory presets: a programmed chord lane is reachable\" in plugins/gradus/tests/unit/parameters/factory_preset_data_test.cpp: for each preset with a non-zero chord step inside chordLaneLength, assert mode != 9."
+  },
+  {
+   "title": "Host automation of the eight Speed Curve Depth parameters never reaches the engine",
+   "severity": "medium",
+   "file": "plugins/gradus/src/processor/processor.cpp",
+   "line": "1105-1109",
+   "problem": "Parameters 3500-3507 are automatable and stored in arpParams_, but applyParamsToEngine never calls setLaneSpeedCurveDepth for lanes 0-7; only setState and the editor SpeedCurveTable message do.",
+   "consequence": "Automating or editing a depth from the host changes nothing audible; the saved value then differs from what plays, and a reload changes the timing.",
+   "evidence": "setLaneSpeedCurveDepth appears in processor.cpp at 697 (setState), 742 (notify), 1176 (lane 8) and 1237 (lane 9) only; comment at 1105 \"Depth is set in setState() on a load and in notify() on an editor edit\".",
+   "suggested_fix": "In Processor::applyParamsToEngine call arpCore_.setLaneSpeedCurveDepth(i, arpParams_.<lane>SpeedCurveDepth.load()) for i = 0..7, and in Processor::notify replace the direct arpCore_ depth write with a store into the matching arpParams_ depth atomic so message and parameter agree.",
+   "failing_test": "TEST_CASE \"Gradus: speed curve depth parameter reaches the arp\" in plugins/gradus/tests/unit/processor/speed_curve_depth_test.cpp: send a processor a SpeedCurveTable with a saw curve at depth 0, then a parameter change kArpVelocityLaneSpeedCurveDepthId = 1.0 through process(); assert the velocity lane step sequence over N steps differs from the depth-0 run."
+  },
+  {
+   "title": "Sequencer Note and MIDI Delay speed-curve depth controls are dead",
+   "severity": "medium",
+   "file": "plugins/gradus/resources/editor.uidesc",
+   "line": "713-723",
+   "problem": "The piano-roll header has a CURVE knob (3810) and parameter 3706 is automatable, but lanes 8 and 9 never get a curve table or enabled flag (only indices 0-7 are set).",
+   "consequence": "The visible CURVE knob in Sequencer mode has no effect at any position.",
+   "evidence": "processor.cpp:251-253 \"for (size_t i = 0; i < 8; ++i) arpCore_.setLaneSpeedCurveEnabled(...)\"; arpeggiator_core.cpp:617 applies depth only if laneSpeedCurveEnabled_[laneIdx].",
+   "suggested_fix": "Remove the CURVE label and ArcKnob from editor.uidesc and register 3706 / 3810 with kIsHidden and without kCanAutomate (keep IDs and state fields); adjust flag comparisons in policy tests if any.",
+   "failing_test": "TEST_CASE \"Gradus: no exposed parameter drives a lane without a speed curve\" in plugins/gradus/tests/unit/vst/dead_depth_param_test.cpp: assert the controller ParameterInfo of 3706 and 3810 has kIsHidden and not kCanAutomate."
+  },
+  {
+   "title": "Generator scale constants are off: Phrygian writes Mixolydian, Mixolydian writes Lydian",
+   "severity": "low",
+   "file": "tools/gradus_preset_generator.cpp",
+   "line": "339-346",
+   "problem": "kScalePhrygian = 5 and kScaleMixolydian = 7, but the ScaleType enum has Mixolydian = 5, Phrygian = 6, Lydian = 7.",
+   "consequence": "Bass Register Lock loads E Mixolydian instead of E Phrygian and Evolving Haze D Lydian instead of D Mixolydian.",
+   "evidence": "scale_harmonizer.h: \"Mixolydian = 5, Phrygian = 6, Lydian = 7\"; decoded presets scale=5 and scale=7.",
+   "suggested_fix": "Set kScalePhrygian = 6 and kScaleMixolydian = 5, fix the comment, regenerate.",
+   "failing_test": ""
+  },
+  {
+   "title": "Transpose shows semitones but moves scale degrees when a scale is active",
+   "severity": "low",
+   "file": "plugins/gradus/src/parameters/arpeggiator_params.h",
+   "line": "1440",
+   "problem": "Display and unit are \"st\" while the engine treats the value as scale degrees outside Chromatic.",
+   "consequence": "\"+5 st\" in E Blues moves five scale steps, not five semitones.",
+   "evidence": "arpeggiator_core.cpp:1010-1013 scaleHarmonizer_.calculate(note, transpose_).",
+   "suggested_fix": "Drop the \"st\" unit or show \"steps\" when the scale is not Chromatic.",
+   "failing_test": ""
+  },
+  {
+   "title": "Arp Operating Mode and Arp MIDI Out are visible automatable parameters that do nothing",
+   "severity": "low",
+   "file": "plugins/gradus/src/parameters/arpeggiator_params.h",
+   "line": "648-652",
+   "problem": "Both are registered without kIsHidden although Gradus always runs MIDI mode and always outputs.",
+   "consequence": "A host user selecting Off sees no change.",
+   "evidence": "applyParamsToEngine calls arpCore_.setEnabled(true) unconditionally; midiOut is never read by the engine.",
+   "suggested_fix": "Register both with kIsHidden and without kCanAutomate.",
+   "failing_test": ""
+  }
+ ],
+ "covered": [
+  "plugins/gradus/src/plugin_ids.h",
+  "plugins/gradus/src/parameters/arpeggiator_params.h",
+  "plugins/gradus/src/parameters/component_state.h",
+  "plugins/shared/src/parameters/arp_params_common.h",
+  "plugins/gradus/src/processor/processor.cpp (setState, notify, policyOf, onParam, applyParamsToEngine)",
+  "plugins/gradus/src/controller/controller.cpp (initialize, setComponentState, getParamStringByValue)",
+  "tools/gradus_preset_format.h",
+  "tools/gradus_preset_generator.cpp (helpers and selected presets)",
+  "all 60 factory .vstpreset files decoded"
+ ],
+ "not_checked": [
+  "Per-preset lane contents against names for the Classic, Acid, Euclidean, Polymetric and Generative categories beyond scale, mode, curve, delay, chord and Markov fields"
+ ]
+}

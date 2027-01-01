@@ -1,0 +1,29 @@
+what
+flat curve len 3 depth 0.1: notes with another velocity 0 of 64, first 0
+flat curve len 3 depth 0.5: notes with another velocity 0 of 64, first 0
+flat curve len 3 depth 1.0: notes with another velocity 62 of 64, first 2
+flat curve len 5 depth 0.1: notes with another velocity 0 of 64, first 0
+flat curve len 5 depth 0.5: notes with another velocity 0 of 64, first 0
+flat curve len 5 depth 1.0: notes with another velocity 0 of 64, first 0
+flat curve len 7 depth 0.1: notes with another velocity 0 of 64, first 0
+flat curve len 7 depth 0.5: notes with another velocity 0 of 64, first 0
+flat curve len 7 depth 1.0: notes with another velocity 62 of 64, first 2
+flat curve len 8 depth 0.1: notes with another velocity 0 of 64, first 0
+flat curve len 8 depth 0.5: notes with another velocity 0 of 64, first 0
+flat curve len 8 depth 1.0: notes with another velocity 0 of 64, first 0
+flat curve len 16 depth 0.1: notes with another velocity 0 of 64, first 0
+flat curve len 16 depth 0.5: notes with another velocity 0 of 64, first 0
+flat curve len 16 depth 1.0: notes with another velocity 0 of 64, first 0
+flat table min 0.499999970 max 0.500000060
+Falling_Legato: gate length 11% class 0, 200% class 0; mean len ms preset 976 gate11 976 gate11+plain modifiers 30; notes 32/32
+Euclidean_Chord_Maze: gate length 11% class 0, 200% class 0; mean len ms preset 250 gate11 250 gate11+plain modifiers 23; notes 128/128
+Spread_Ninths: gate length 11% class 0, 200% class 0; mean len ms preset 1601 gate11 1601 gate11+plain modifiers 86; notes 64/64
+Latch_Pad_Builder: gate length 11% class 0, 200% class 0; mean len ms preset 1919 gate11 1919 gate11+plain modifiers 79; notes 50/50
+Cosmic_Entropy: gate length 11% class 2, 200% class 2; mean len ms preset 83 gate11 18 gate11+plain modifiers 18; notes 158/158
+Random_Walk_Drift: gate length 11% class 2, 200% class 0; mean len ms preset 3067 gate11 3023 gate11+plain modifiers 29; notes 125/125
+Sparse_Pulse_E(3165): gate length 11% class 2, 200% class 0; mean len ms preset 250 gate11 45 gate11+plain modifiers 45; notes 49/49
+Chord_Maze mode 9: chord lane cleared class 0 notes 128/128
+Chord_Maze mode 0: chord lane cleared class 2 notes 96/32
+spice 0.25 without Dice: class 2 notes 64/64 mean vel 51.0/63.6 pitches 8/8
+spice 0.50 without Dice: class 2 notes 64/64 mean vel 51.0/75.5 pitches 8/8
+spice 1.00 without Dice: class 2 notes 64/64 mean vel 51.0/100.0 pitches 8/8

@@ -1,0 +1,95 @@
+{
+  "findings": [
+    {
+      "title": "Markov: sending unheld degrees to the nearest held one destroys the preset chains; Jazz and Classical on a triad in the default scale play the top key 85 % of the time",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/primitives/held_note_buffer.h",
+      "line": "729-751",
+      "problem": "advanceMarkov samples one of 7 degrees and, when that degree is not held, moves the whole probability of that column to the nearest held degree (lower one on a tie) and continues the chain from there. All five matrices themselves are sound: rows sum to 1, every cell is above 0, so the chains are irreducible and aperiodic. The mapping makes a different chain. In Chromatic (the default scale) 3 keys are degrees 0 to 2, so columns IV to vii all land on the highest key. In a real scale the strongest move of a row turns into a self-loop or goes to the wrong note: in Classical the IV to V move (0.60) becomes IV to IV when V is not held.",
+      "consequence": "The presets lose the character that the manual promises ('follow common jazz voice-leading patterns'). Jazz and Classical on C E G in Chromatic are nearly the same one-note drone. In C major, Classical on C F A plays F 69 % of the time and on D F A plays F 65 %; on G B D, Jazz and Classical hardly play B (5 %) and mostly alternate D and G. Uniform is not 'equivalent to Random': 14 / 14 / 71 %. Setting a column of a held note to 0 in the editor does not silence that note, because its neighbours' probability still lands on it.",
+      "evidence": "Code: `const int dist = std::abs(d - targetDegree); if (dist < bestDistance) { ... pickIdx = held; bestDegree = d; }` then `lastMarkovDegree_ = nextDegree`. Measured with the real NoteSelector, 100000 steps, and equal to the stationary distribution computed from the matrices. Chromatic, keys 60 64 67: Jazz 0.053 / 0.099 / 0.848, repeats 73 %, longest run 61; Classical 0.095 / 0.055 / 0.850, repeats 73 %, longest run 61; Ambient 0.198 / 0.119 / 0.683; Uniform 0.143 / 0.141 / 0.716. Chromatic, 4 keys: top key Jazz 0.71, Classical 0.76. Mean run on the top key in Jazz: 1 / (1 - 0.85) = 6.7 steps. C major, computed: Classical on C F A 0.196 / 0.688 / 0.116, repeats 53 %; Jazz on D G B 0.452 / 0.498 / 0.050, a b a patterns 56 %. All seven degrees held, the chain is right: Jazz pi = 0.23 0.14 0.07 0.15 0.23 0.13 0.05, mean return to I 4.3 steps, repeats 6 %.",
+      "suggested_fix": "held_note_buffer.h, NoteSelector::advanceMarkov: let the chain run silently through degrees that are not held (a censored, or watched, chain) instead of moving their probability. Put the row sampling (rowSum, cumulative search, and the all-zero-row fallback) in a loop of at most 64 draws: int degree = currentDegree; for (int t = 0; t < 64; ++t) { degree = sample(row degree); if (heldNotesByDegree[degree] >= 0) break; }. nextDegree = degree. Keep the nearest-held-degree code only as the fallback when 64 draws find no held degree (a user matrix whose chain is caught in an unheld absorbing state; the existing test 'Markov nearest-degree fallback when degree not held' is such a case and stays green). The held notes then keep exactly the proportions they have in the full chain. Do not merely renormalise the row over the held columns: computed, that makes Minimal repeat 96 % of the steps on C E G in C major and Classical alternate (a b a 62 %); the censored chain gives 77 % and 21 % repeats. With all 7 degrees held exactly one number is drawn per step, so that output does not change. This one rule also covers the 5 and 6 degree scales. The bug hunter's column-limiting fix for Chromatic is an alternative that leaves the 7-degree scales wrong. Shared with Ruinae, whose mode list stops at 9, so only Gradus is affected. Correct the 'nearest' sentences in MANUAL.md.",
+      "failing_test": "TEST_CASE(\"NoteSelector - Markov keeps the chain's proportions when degrees are not held\", \"[note_selector_markov]\") in dsp/tests/unit/primitives/held_note_buffer_test.cpp, seed 42, mode Markov, octave range 1, 20000 steps, margin 0.03. Chromatic, keys 60 64 67: Jazz shares 0.52 / 0.32 / 0.16 (today 0.05 / 0.10 / 0.85), Uniform 0.333 each (today 0.14 / 0.14 / 0.72). Major, root 0, keys 60 65 69, Classical: 0.48 / 0.35 / 0.17 (today 0.20 / 0.69 / 0.12). Major, all seven degrees, Jazz: 0.23 0.14 0.07 0.15 0.23 0.13 0.05 (green today, must stay). Use getMarkovPresetMatrix from markov_matrices.h; if that header may not be included in a primitives test, put the case in dsp/tests/unit/processors/markov_matrices_test.cpp.",
+      "sources": [
+        "Y. Q. Zhao, GTH Algorithm, Censored Markov Chains, and RG-Factorization, 2021, arXiv:2101.11657, Definition 3.1 and Lemma 3.1: the chain watched only on a subset E is again a Markov chain, irreducible if the full one is, with stationary vector pi_j / sum over E of pi_k",
+        "F. Pachet, P. Roy, B. Carre, Assisted music creation with Flow Machines: towards new categories of new, 2020, arXiv:2006.09232, section 2.2: forbidden events are filtered out and probabilities are propagated back to ensure unbiased sampling; they are not given to a neighbouring state",
+        "V. Dawin and D. Volchenkov, Markov chain analysis of musical dice games, 2010, arXiv:1004.4198, sections 2 to 4, eqs. (6) and (9): the stationary distribution and first-passage times carry the tonal hierarchy of a note chain"
+      ]
+    },
+    {
+      "title": "Gravity: a nearest-neighbour rule that does not exclude the current note never moves",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/primitives/held_note_buffer.h",
+      "line": "612-632",
+      "problem": "advanceGravity picks the held note with the smallest distance to lastGravityNote_. That note is still held, so its own distance 0 always wins. The first pick is the lowest key. As a chain this is a single absorbing state.",
+      "consequence": "Gravity repeats the lowest held key until it is released; with Octave Range above 1 it plays that key in octaves. The manual promises 'smooth stepwise voice-leading'. All the factory presets that use Gravity (Key-Locked Wander, Full Kitchen Sink, Cascading Harp, Fading Canon) play one pitch class per chord.",
+      "evidence": "Code: `int d = std::abs(static_cast<int>(pitched[i].note) - lastGravityNote_); if (d < bestDistance)` with no test for i being the last note. Measured with the real NoteSelector, 1000000 steps, 2 to 8 held keys: the lowest key has share 1.0000, repeats 100 %; with octave range 2 it alternates 48 and 60.",
+      "suggested_fix": "held_note_buffer.h, NoteSelector::advanceGravity: take the nearest held note that was not yet visited in this pass and is not the last one; when all are visited, clear the marks, mark the last note and choose again; with one held note pick it. Member std::array<bool, 128> gravityVisited_{}, cleared in reset(). Excluding only the last note is not enough: the two closest keys would then alternate for ever (60 64 67 gives 60 64 67 64 67 ...). Same defect as the finding 'Gravity mode plays the lowest held note for ever' in modes.json; fix it once.",
+      "failing_test": "TEST_CASE(\"NoteSelector - Gravity visits every held note, nearest first\", \"[note_selector_gravity]\") in dsp/tests/unit/primitives/held_note_buffer_test.cpp: hold 60 64 67, mode Gravity, octave range 1; the first 9 notes are 60 64 67 64 60 64 67 64 60. Today they are all 60.",
+      "sources": [
+        "J. M. McBride et al., Information and motor constraints shape melodic diversity across cultures, 2025, arXiv:2408.12635v4, results paragraph 'Scalar motion dominates in melodies' and Fig. 5B: melodies move mainly by small intervals, found in every society studied; the rule in the code has no movement at all",
+        "F. Pachet, P. Roy, B. Carre, Assisted music creation with Flow Machines, 2020, arXiv:2006.09232, section 2.1: an AllDifferent constraint is added to a local transition rule to make a sequence visit different states"
+      ]
+    },
+    {
+      "title": "Walk and Markov are not walks over the octave range: with Octave Range above 1 every step jumps to another octave",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/primitives/held_note_buffer.h",
+      "line": "583-607, 757-770",
+      "problem": "Walk chooses its next note by a step of one in the held notes, but the octave is a separate counter that goes round 0, 1, .. range-1 on every call. The melody is the sum of both, so the octave counter dominates it. Markov does the same. The fixed rotation is in the code on purpose ('advance octave per call'); its effect on the modes that are defined by small steps or self-loops is not documented.",
+      "consequence": "Manual: 'Walk: move up or down one note from the current position'. With range 2 each step instead leaps about an octave, in a regular low / high alternation, and Walk sounds like Random. The held-note repeats of the Minimal Markov preset become octave jumps. Both Walk factory presets (Random Walk Drift, range 3; Chaos Matrix, range 2) and both Markov ones (range 2) are affected.",
+      "evidence": "Code: `result.notes[0] = applyOctave(pitched[walkIndex_].note, octaveOffset_); ... advanceOctaveSequentialAscending();` on every call. Measured, 1000000 steps, Walk on 3 held keys within a third: mean leap 1.33 semitones at range 1 and 12.01 at range 2; repeats 33 % and 0 %. Random on the same keys at range 2: 12.00 semitones, 0 %.",
+      "suggested_fix": "held_note_buffer.h, NoteSelector::advanceWalk, Sequential octave mode: let walkIndex_ run over the ladder of size * octaveRange_ positions (clamped at both ends as now) and play pitched[p % size] in octave p / size; do not step octaveOffset_. Interleaved follows the Octave Mode finding in modes.json. For Markov change the octave only when the sampled degree wraps or differs from the last one, or document the rotation; this is a choice for the user. The Gradus reference output of Walk presets changes.",
+      "failing_test": "TEST_CASE(\"NoteSelector - Walk moves one rung at a time over the octave range\", \"[note_selector_random_walk]\") in dsp/tests/unit/primitives/held_note_buffer_test.cpp: seed 42, mode Walk, keys 60 64 67, range 2, Sequential, 1000 steps. Ladder 60 64 67 72 76 79: two consecutive notes are never more than one rung apart, and all six are played. Today nearly every pair is two or more rungs apart.",
+      "sources": [
+        "J. M. McBride et al., Information and motor constraints shape melodic diversity across cultures, 2025, arXiv:2408.12635v4, results paragraph 'Scalar motion dominates in melodies' and Fig. 5B: pitch movement in melodies primarily consists of small intervals",
+        "V. Dawin and D. Volchenkov, Markov chain analysis of musical dice games, 2010, arXiv:1004.4198, section 2: transition matrices of a single voice are dominated by a region along the main diagonal"
+      ]
+    },
+    {
+      "title": "Jazz and Classical Markov presets use chord-root progressions as melody steps, so they leap as much as the 'wide jumps' preset",
+      "severity": "low",
+      "file": "dsp/include/krate/dsp/processors/markov_matrices.h",
+      "line": "51-118",
+      "problem": "The ii-V-I and I-IV-V-I rows describe chord successions, but the code applies them to single notes and calls it voice leading.",
+      "consequence": "On a full scale the presets do not differ in leapiness: Ambient, which promises wide jumps, leaps no more than Jazz.",
+      "evidence": "Computed share of moves of 3 or more degrees with all 7 degrees held: Jazz 0.62, Ambient 0.61, Classical 0.59, Uniform 0.48, Minimal 0.10; V to I is 0.55 and 0.60, IV to V 0.50 and 0.60.",
+      "suggested_fix": "markov_matrices.h and MANUAL.md: call Jazz and Classical root-motion presets, or mix more weight into the neighbouring degrees of their rows.",
+      "failing_test": "",
+      "sources": [
+        "D. Tymoczko and M. Newman, Computational music analysis from first principles, 2024, arXiv:2407.21130, discussion of Fig. 10: 'V chords generally go to I chords but not IV chords' is a chord-to-chord grammar measured on chorales",
+        "K. Lee, A System for Acoustic Chord Transcription and Key Extraction from Audio Using Hidden Markov Models Trained on Synthesized Audio, PhD thesis, Stanford, 2008, sections 3.3.3 and 4.3, Figs. 3.12 and 4.7: trained transition matrices over chords per genre, frame by frame, not over melody notes",
+        "V. Dawin and D. Volchenkov, Markov chain analysis of musical dice games, 2010, arXiv:1004.4198, section 2: single-voice note transitions cluster along the main diagonal"
+      ]
+    },
+    {
+      "title": "Every Gradus instance uses the same random seeds, so two instances make the same random choices",
+      "severity": "low",
+      "file": "dsp/include/krate/dsp/processors/arpeggiator_core.h",
+      "line": "1850-1857, 1901-1906",
+      "problem": "Selector, condition, Dice, humanize and jitter generators start from fixed constants at every prepare or activation in every instance.",
+      "consequence": "Two started-together instances with Prob 50 % on all steps fire on the same steps 100 % of the time instead of 50 %, and the first Dice press always gives the same pattern; the repeatable start itself is intended.",
+      "evidence": "`static constexpr uint32_t kSelectorSeed = 42;` and `kConditionSeed = 7919;`, put back by reseedRandomState().",
+      "suggested_fix": "Derive the six seeds with deriveStreamSeed from one per-instance seed kept in the state, default the constants of today.",
+      "failing_test": "",
+      "sources": []
+    }
+  ],
+  "covered": [
+    "dsp/include/krate/dsp/primitives/held_note_buffer.h",
+    "dsp/include/krate/dsp/processors/markov_matrices.h",
+    "dsp/include/krate/dsp/core/random.h",
+    "dsp/include/krate/dsp/processors/arpeggiator_core.h",
+    "dsp/include/krate/dsp/processors/arpeggiator_core.cpp",
+    "dsp/tests/unit/primitives/held_note_buffer_test.cpp",
+    "plugins/gradus/MANUAL.md"
+  ],
+  "not_checked": [
+    "Cell-by-cell comparison of the Jazz and Classical rows with published numbers: Lee gives frame-level chord matrices only as figures (dominated by the self-transition of a held chord) and Tymoczko and Newman give chord transitions as a graph without numbers; Liu prints no matrix, only recognition rates.",
+    "F. Pachet, P. Roy, G. Barbieri, Finite-length Markov processes with constraints, IJCAI 2011: host www.ijcai.org is blocked; only the account in arXiv:2006.09232 section 2.2 was read.",
+    "D. Levin, Y. Peres, Markov Chains and Mixing Times (reflecting and lazy walks, induced chains): host pages.uoregon.edu is blocked.",
+    "D. Temperley, A probabilistic model of melody perception, Cognitive Science 2008: host onlinelibrary.wiley.com is blocked.",
+    "Herremans, Chuan, Chew (arXiv:1812.04186) was only searched for its Markov passages; it gives no numbers to compare with.",
+    "Checked without a finding: Random with the modulo and the low bits (pair chi-square for 2 to 8 keys at lags 1 to 3 shows no audible bias, repeats 1/n); Walk with clamped ends (flat distribution, 1/n repeats at the ends; documented clamp); probability conditions (rates 0.100, 0.250, 0.500, 0.750, 0.900, independent between steps; conditions have a generator of their own); an all-zero matrix row (uniform fallback) and Dice values (documented)."
+  ]
+}

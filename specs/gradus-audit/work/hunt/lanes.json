@@ -1,0 +1,185 @@
+{
+  "findings": [
+    {
+      "title": "Every Slide step leaves the previous note without a NoteOff: stuck notes at the MIDI output and in the audition",
+      "severity": "critical",
+      "file": "dsp/include/krate/dsp/processors/arpeggiator_core.cpp",
+      "line": "1224-1262",
+      "problem": "On a Slide step the engine cancels the pending NoteOffs of the sounding notes, emits a NoteOn with legato = true and overwrites currentArpNotes_ with the new note. It never emits a NoteOff for the old note, because Ruinae turns a legato NoteOn into a voice glide. Gradus has no such consumer: nothing in plugins/gradus/src reads ArpEvent::legato, and Processor::render (processor.cpp:556-583) writes a plain NoteOn. After the overwrite the old pitch is in no tracker, so releasing the keys, stopping the transport and the panic path cannot release it either. The ratchet path (line 1147) has the same hole: it cancels the offs, and fireSubStep then overwrites the tracking.",
+      "consequence": "Any pattern with a Slide step that moves to another pitch strands one note per slide in the instrument behind Gradus and in the audition voices, until the host sends all-notes-off. Many factory presets use kStepActive | kStepSlide (tools/gradus_preset_generator.cpp:571, 637, 686, 764).",
+      "evidence": "Real Gradus::Processor, 48 kHz, 1/16 at 120 BPM, keys 60 and 64, modifier lane {Active, Active|Slide}, keys released, then transport stopped: 17 NoteOns, 8 NoteOns of pitch 60 never get a NoteOff. Code: '// Do NOT emit noteOffs for currently sounding notes' and 'currentArpNotes_[0] = result.notes[0]; currentArpNoteCount_ = 1;'.",
+      "suggested_fix": "arpeggiator_core.h: add 'void setSlideReleasesPrevious(bool on) noexcept' with a member slideReleasesPrevious_ (default false, so Ruinae keeps its voice glide and its output is unchanged). Gradus::Processor calls it with true once, in its constructor or initialize (reset() and prepare() must not clear it). In ArpeggiatorCore::fireStep, in both isSlide branches (ratchetCount > 1 at 1147 and the normal path at 1224), when the flag is on: copy currentArpNotes_ / currentArpNoteCount_ to a local array before they are overwritten; for an old pitch that is also in result.notes call releaseArpNote(old, humanizedSampleOffset, samplesProcessed, ...) BEFORE the new NoteOns; for every other old pitch call releaseArpNote(old, humanizedSampleOffset, ...) right AFTER the new NoteOns, so a mono synth sees an overlapping legato change. In the ratchet branch set currentArpNoteCount_ = 0 before the new notes are appended. MidiNoteDelay keeps input order at equal offsets, so NoteOn(new) then NoteOff(old) survives. When the output span is full, keep an unreleased old note tracked, as retainUnreleasedArpNotes does.",
+      "failing_test": "TEST_CASE(\"Gradus slide step releases the previous note\", \"[gradus][processor][slide][stuck]\") in plugins/gradus/tests/unit/processor/slide_release_test.cpp (Driver as in strum_offset_range_test.cpp): Live, tempo sync, 1/16, modifier lane length 2 {1, 5}, keys 60 and 64, 1500 blocks of 64, then release both keys and run 1500 blocks, then stop. Assert NoteOns minus NoteOffs == 0 per pitch, and that at each slide the NoteOn of the new pitch comes before the NoteOff of the old one at the same sample. Sections: single note, triad on the chord lane, ratchet 3 on the slide step, same pitch twice (NoteOff first), humanize 100 %."
+    },
+    {
+      "title": "Chord lane with Ratchet: from the second ratchet hit on, every chord note but the root plays at velocity 1",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/processors/arpeggiator_core.cpp",
+      "line": "931-934, 1204-1207",
+      "problem": "preAccentVelocities is filled for result.count notes before the chord expansion, when the count is still 1. The chord then grows the step to 2-5 notes, and the ratchet state copies preAccentVelocities[i] for all of them: entries 1 and up are still 0, and applyDecay floors them at 1. Range mode Skip also compacts result.notes without compacting this array.",
+      "consequence": "A ratcheted triad sounds as a full chord once and then as a single note: the ratchet hits lose the chord. Same in Ruinae (shared engine).",
+      "evidence": "Triad on 60, velocity 100, ratchet 3: '0 ON 60v100 64v100 67v100', '2000 ON 60v100 64v1 67v1', '4000 ON 60v100 64v1 67v1'. ArpMode::Chord is right (100/100 on each hit).",
+      "suggested_fix": "ArpeggiatorCore::fireStep: in the chord expansion block (after 'result.velocities[ci] = baseVelocity;') also write preAccentVelocities[ci] = preAccentVelocities[0] for every chord note, and in the range-mapping loop, where result.velocities[writeIdx] = result.velocities[i], move preAccentVelocities[writeIdx] = preAccentVelocities[i] as well. The fix reaches Ruinae.",
+      "failing_test": "TEST_CASE(\"Arp Chord Lane: ratchet sub-steps keep the velocity of every chord note\", \"[processors][arpeggiator_core][chord][ratchet]\") in dsp/tests/unit/processors/arpeggiator_core_scalechord_test.cpp: key 60 velocity 100, chord lane Triad, ratchet 3, decay 0: all 9 NoteOns of the first step have velocity 100. Second section: accent on with 27: first hit 127 for all three notes, hits 2 and 3 at 100 for all three notes."
+    },
+    {
+      "title": "Note Range mode Skip does not skip: a single out-of-range note still plays, and with a ratchet the previous step's note or MIDI note 0 plays",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/processors/arpeggiator_core.cpp",
+      "line": "1049-1066, 1334-1380",
+      "problem": "Skip sets result.count to 0, but no code after the range mapping handles an empty step. Without a ratchet the code falls into the 'single note path', which emits result.notes[0]: the out-of-range note that was just dropped. The single-note slide branch does the same. With a ratchet the first hit is silent, ratchetNoteCount_ becomes 0, and fireSubStep takes its single-note branch and plays ratchetNote_ of an earlier step (0 after a reset) at velocity ratchetVelocity_.",
+      "consequence": "Skip is a dead feature for every non-chord step. With ratchets it plays wrong notes, down to MIDI note 0. Ruinae shares the code but has no parameter for this, so its output does not change.",
+      "evidence": "Range 48-72, mode 2, keys 60 and 90: '6000 ON 90v90, 10800 off 90'. Ratchet 2, same keys: at the skipped step '9000 ON 60v100'. Range 48-55, keys 60 and 64, ratchet 2: '3000 ON 0v1, 9000 ON 0v1'.",
+      "suggested_fix": "ArpeggiatorCore::fireStep: directly after the range-mapping block, if (result.count == 0), take the same path as a modifier rest: cancelPendingNoteOffsForCurrentNotes(), releaseArpNote for every current note at sampleOffset, currentArpNoteCount_ = 0, tieActive_ = false, ratchetSubStepsRemaining_ = 0, ++swingStepCounter_, consume three humanizeRng_.nextFloat(), emit kSkip with velStep, lastSkipLaneSteps_ = firedLaneSteps, return. The lanes have already advanced, so nothing else is needed.",
+      "failing_test": "TEST_CASE(\"ArpeggiatorCore: range mode Skip silences an out-of-range step\", \"[processors][arpeggiator_core][range]\") in dsp/tests/unit/processors/arpeggiator_core_scalechord_test.cpp: range 48-72, mode 2, keys 60 and 90, mode Up, 16 steps, ratchet 1 and ratchet 2: no NoteOn has a note outside 48-72, steps with key 90 give a kSkip and no NoteOn, NoteOns and NoteOffs balance per pitch. Section: the skipped step carries the Slide flag."
+    },
+    {
+      "title": "Lane Swing at lane speed 1x plays the even steps twice and never plays the odd ones",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/processors/arpeggiator_core.cpp",
+      "line": "630-684",
+      "problem": "Lane swing moves the accumulator thresholds to 1 + s and 1 - s, but a lane is only read once per arp step. At speed 1 the first tick leaves accum = 1 < 1 + s, so step 0 is read again; the second tick gives accum = 2, which passes 1 + s and then 1 - s, so the lane jumps over step 1. Whether the exact equality (2 - (1 + s)) >= (1 - s) holds depends on float rounding, so a few percentages behave differently again: there swing has no effect except that step 0 is doubled once and the lane runs one step late for good.",
+      "consequence": "The smallest swing on a lane at its default speed halves the pattern: every second velocity, pitch, modifier, chord or sequencer note is lost. Factory presets set lane swing (tools/gradus_preset_generator.cpp:2357, 2603, 2671). Lane 9 (sequencer notes) uses the same code, so the programmed melody loses notes. Ruinae shares the code but has no parameter for this, so its output does not change.",
+      "evidence": "Pitch lane 0..7 at 1x: swing 1, 10, 25, 50 and 75 % all play '0 0 2 2 4 4 6 6'; swing 20 and 66 % play '0 0 1 2 3 4 5 6 7'. 60 of the 75 whole percentages never play some step. At 0.5x with 60 %: '0 0 0 0 2 2 2 2'.",
+      "suggested_fix": "ArpeggiatorCore::fireStep, advanceLaneBySpeed (and advanceLaneDefensive): quantise the swing to whole arp steps and keep the short half at least one arp step long. With 'speed' after the curve: const float sw = std::clamp(std::round((1.0f + swing) / speed) * speed - 1.0f, 0.0f, std::max(0.0f, 1.0f - speed)); use 1 + sw and 1 - sw as the thresholds, compare with accum + 1e-4f >= threshold, and store accum = std::max(0.0f, accum - threshold), so rounding cannot decide. Then swing at 1x and above leaves the lane unchanged (a lane cannot change between two arp steps), and at 0.5x a swing of 25 % or more gives 3 + 1 steps with no step lost. The pair still takes 2 / speed arp steps.",
+      "failing_test": "TEST_CASE(\"ArpeggiatorCore: lane swing never drops or repeats a cycle of lane steps\", \"[processors][arpeggiator_core][lanes][swing]\") in dsp/tests/unit/processors/arpeggiator_core_lanes_test.cpp: one held key, pitch lane length 8 with values 0..7. For every swing 0..75 % in 1 % steps: at 1x the NoteOn sequence is exactly 0..7 repeated; at 0.5x each value appears in order, at least once per cycle, and one cycle takes 16 arp steps; at 0.5x and 50 % the run lengths are 3,1,3,1."
+    },
+    {
+      "title": "Releasing the keys in the middle of a ratchet leaves its remaining hits armed: the next key press plays the OLD note",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/processors/arpeggiator_core.cpp",
+      "line": "145-158",
+      "problem": "When the held buffer is empty, processBlock emits the NoteOffs, sets idle_ and returns, but ratchetSubStepsRemaining_ and ratchetSubStepCounter_ stay as they are. When a new key comes and the clock follows the host (tempo sync, host playing), the step waits for its grid point, so the walk runs the frozen sub-steps first and fireSubStep plays ratchetNote_ of the old chord. Without host sync the restart fires a step at once, which overwrites the ratchet state, so only the synced case shows it.",
+      "consequence": "Changing chords with a short gap over a ratcheted step plays one to three notes of the chord that was already released, off the grid. Same in Ruinae (shared engine).",
+      "evidence": "Host-synced, 1/16 at 120 BPM, ratchet 4, key 60 released at sample 1920, key 72 pressed at 2880: '1920 off 60, 3960 ON 60v100, 5160 off 60, 5460 ON 60v100, 6000 off 60, 6000 ON 72v100'.",
+      "suggested_fix": "ArpeggiatorCore::emitPanicNoteOffs (arpeggiator_core.h:1709): also set ratchetSubStepsRemaining_ = 0, ratchetSubStepCounter_ = 0 and ratchetSubStepIndex_ = 0. In processBlockImpl, in the 'heldNotes_.empty() && sourceMode_ != Sequencer' branch, clear the same three before 'idle_ = true', so the state is also gone when needsDisableNoteOff_ was not set. The fix reaches Ruinae.",
+      "failing_test": "TEST_CASE(\"ArpeggiatorCore: ratchet hits of a released chord do not play after the next key press\", \"[processors][arpeggiator_core][ratcheting][hostsync]\") in dsp/tests/unit/processors/arpeggiator_core_ratcheting_test.cpp: 48 kHz, blocks of 480, 120 BPM, syncToMusicalPosition before each block, 1/16, ratchet 4, noteOn(60); noteOff(60) before block 4; noteOn(72) before block 6. Assert no NoteOn of 60 at or after sample 1920 and that the first NoteOn of 72 is at sample 6000."
+    },
+    {
+      "title": "Scale Quantize Input moves some keys down almost an octave: B in C minor becomes the C 11 semitones below",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/core/scale_harmonizer.h",
+      "line": "389-402",
+      "problem": "The reverse lookup measures the distance around the octave, so pitch class 11 is matched to degree 0 (one semitone above, in the next octave). quantizeToScale then computes diff = nearestOffset - offset = 0 - 11 = -11 instead of +1. Every scale without the major seventh is affected.",
+      "consequence": "With Quantize Input on, the semitone below the root plays 11 semitones too low in 10 of the 15 non-chromatic scales (natural minor, Dorian, Mixolydian, Phrygian, Locrian, both pentatonics, Blues, whole tone, diminished HW). Same in Ruinae.",
+      "evidence": "Key C: quantizeToScale(59) = 48 in scales 1, 4, 5, 6, 9, 10, 11, 12, 13 and 15. Code: 'int diff = nearestOffset - offset;'. The existing tests cover pitch class 11 only in scales that contain it.",
+      "suggested_fix": "ScaleHarmonizer::quantizeToScale: search outward instead of using the octave-blind lookup: for (int d = 0; d <= 6; ++d) { if (getScaleDegree(midiNote - d) >= 0) return midiNote - d; if (getScaleDegree(midiNote + d) >= 0) return midiNote + d; } return midiNote. This keeps the documented rule (nearest, a tie goes down), so B in C minor becomes Bb and B in C major pentatonic becomes the C above. Leave buildReverseLookup and calculate() alone: calculate() only uses the degree for a relative shift. The caller already clamps to 0..127. The fix reaches Ruinae.",
+      "failing_test": "TEST_CASE(\"ScaleHarmonizer quantizeToScale never moves a note more than 2 semitones\", \"[core][scale_harmonizer]\") in dsp/tests/unit/core/scale_harmonizer_test.cpp: for all 16 scales, all 12 keys, notes 12..115: abs(quantizeToScale(n) - n) <= 2, and the result is in the scale (non-chromatic). Also: C natural minor 59 -> 58, C major pentatonic 59 -> 60."
+    },
+    {
+      "title": "A pinned step still expands to a chord: the pin note plays as a triad when the chord lane has one",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/processors/arpeggiator_core.cpp",
+      "line": "960-963",
+      "problem": "The pin sets result.count = 1, and its comment says 'chord expansion disabled for pinned steps', but the chord expansion only tests the chord type, the arp mode and result.count == 1, which the pin has just made true. The extra chord notes then also bypass pitch, transpose and range, because those stages skip pinned steps.",
+      "consequence": "A pinned bass or pedal note comes out as a chord. The plugin page promises a fixed MIDI note.",
+      "evidence": "Pin note 36, step 0 pinned, chord lane Triad: '0 ON 36v100, 0 ON 40v100, 0 ON 43v100'.",
+      "suggested_fix": "ArpeggiatorCore::fireStep: add '&& !isPinnedStep' to the condition 'chordType != ChordType::None && arpMode_ != ArpMode::Chord && result.count == 1'. Ruinae has no pinned steps, so its output does not change.",
+      "failing_test": "TEST_CASE(\"Arp Chord Lane: a pinned step plays only the pin note\", \"[processors][arpeggiator_core][chord][pin]\") in dsp/tests/unit/processors/arpeggiator_core_scalechord_test.cpp: pin 36, step 0 of a 2-step pitch lane pinned, chord lane Triad: pinned steps give exactly one NoteOn (36), the other steps give three."
+    },
+    {
+      "title": "Two chord notes that land on one MIDI note are sent twice, and the first NoteOff cuts the second strike",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/processors/arpeggiator_core.cpp",
+      "line": "1024-1067",
+      "problem": "Range Clamp or Wrap, and the 0..127 clamps of the chord, inversion, voicing, pitch and transpose stages, can put several chord notes on one pitch. Nothing removes the duplicates, so the step sends several NoteOns and several NoteOffs for the same pitch.",
+      "consequence": "Double strikes (louder, or two voices in the synth and the audition). With strum the first NoteOff ends the later strike early. Ruinae has no range and no strum, but the 0..127 clamps do the same there at the top of the keyboard.",
+      "evidence": "Triad on 60, range 48-62 Clamp: 'ON 62v100, ON 62v100 ... off 62, off 62'. With strum 60 ms and gate 40 %: '1440 ON 62, 2880 ON 62, 3840 off 62, 5280 off 62': the second strike, due to last 2400 samples, is cut after 960.",
+      "suggested_fix": "ArpeggiatorCore::fireStep: after the range-mapping block (outside its if, so the plain 0..127 clamps are covered too), compact result.notes to unique pitches: keep the first occurrence with the larger of the velocities, and move preAccentVelocities along with it. This runs before the humanize, ratchet and strum code, so they see the unique count. The fix reaches Ruinae.",
+      "failing_test": "TEST_CASE(\"ArpeggiatorCore: chord notes folded onto one pitch are struck once\", \"[processors][arpeggiator_core][chord][range]\") in dsp/tests/unit/processors/arpeggiator_core_scalechord_test.cpp: triad on 60, range 48-62 Clamp, strum 60 ms, gate 40 %: each step has one NoteOn per pitch (60, 62), and each pitch's NoteOn and NoteOff alternate. Section: 9th chord on key 125, no range."
+    },
+    {
+      "title": "Range Wrap and Clamp run after the scale stages and put notes out of the scale",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/processors/arpeggiator_core.cpp",
+      "line": "1040-1048",
+      "problem": "The range mapping is the last pitch stage. Wrap folds by the width of the range ((note - lo) % span), not by octaves, so unless the range is exactly 12 or 24 semitones wide the folded note is another pitch class. Clamp returns the range limit itself, whatever the scale. Nothing quantises afterwards.",
+      "consequence": "With a scale set, pitch lane, transpose and chord notes are diatonic, and the range mapping then plays wrong notes. The same happens to chord tones without a scale. The factory presets with Wrap use 24-48 and 36-96 (tools/gradus_preset_generator.cpp:2511, 2879), which are 25 and 61 semitones wide, so each fold there is off by a semitone. Ruinae shares the code but has no parameter for this, so its output does not change.",
+      "evidence": "C natural minor, range 60-75 Wrap, key 60, pitch lane degrees 0..11: degree 10 (F5 = 77) comes out as '60000 ON 61' (C#), which is not in C minor.",
+      "suggested_fix": "ArpeggiatorCore::fireStep, range mapping: Wrap: while note < lo add 12, while note > hi subtract 12; if the result is outside [lo, hi] (range narrower than an octave) keep today's modulo. Clamp: after std::clamp, if a non-chromatic scale is set and the note moved, step from the limit into the range until scaleHarmonizer_.getScaleDegree(note) >= 0, at most span steps. Presets with Wrap change pitch: compare them before and after.",
+      "failing_test": "TEST_CASE(\"ArpeggiatorCore: range Wrap and Clamp keep the scale\", \"[processors][arpeggiator_core][range][scale]\") in dsp/tests/unit/processors/arpeggiator_core_scalechord_test.cpp: C natural minor, range 60-75, pitch lane 0..11: every NoteOn is inside 60-75 and getScaleDegree(note) >= 0, for Wrap and for Clamp (also range 49-61); Wrap keeps the pitch class of the unwrapped note."
+    },
+    {
+      "title": "A lane speed curve slows the lane down: at 1x and depth 100 % a sine curve runs at 0.35x on average",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/processors/arpeggiator_core.cpp",
+      "line": "611-629",
+      "problem": "The curve multiplies the speed by 1 + offset as a function of the lane position. The lane stays longer on the positions where it is slow, so the mean speed is the harmonic mean of the curve, which is always below the centre speed even for a curve that is symmetrical around it.",
+      "consequence": "A lane set to 1x with a curve does not loop in its displayed length and drifts against the lanes of the same length, more with more depth. Factory presets with speed curves are affected. Ruinae shares the code but has no parameter for this, so its output does not change.",
+      "evidence": "16-step lane, speed 1x, 4800 arp steps: sine 0.883x at depth 50 % and 0.350x at 100 %; triangle 0.913x and 0.520x; saw 0.907x and 0.497x.",
+      "suggested_fix": "ArpeggiatorCore: normalise the curve so that one loop takes length / speed arp steps. In advanceLaneBySpeed scale the curved speed by the mean of 1 / (1 + offset) over the steps of the lane (offset clamped to >= -0.9 first); the mean is at most 32 table reads, cached per lane and recomputed when the table, the depth or the length changes (a dirty flag set by consumePendingCurveTables and when the loaded depth differs from the cached one). Clamp the result to 0.1..8 as today. This changes existing patterns with a curve in Gradus, so ask the user first.",
+      "failing_test": "TEST_CASE(\"ArpeggiatorCore: a speed curve keeps the lane's mean speed\", \"[processors][arpeggiator_core][lanes][curve]\") in dsp/tests/unit/processors/arpeggiator_core_lanes_test.cpp: pitch lane length 16, speed 1x, sine, triangle and saw tables at depth 0.5 and 1.0, 4800 arp steps: loops x 16 / steps is 1.0 +- 0.05; at speed 0.5x it is 0.5 +- 0.03."
+    },
+    {
+      "title": "In Sequencer mode the chord lane does nothing when the (inactive) Pattern menu stands on Chord",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/processors/arpeggiator_core.cpp",
+      "line": "960-962",
+      "problem": "The chord expansion is skipped when arpMode_ == ArpMode::Chord, because Live Chord mode already plays all held notes. In Sequencer mode the arp mode is not used, and its control is on the disabled list, but the test does not look at the source mode.",
+      "consequence": "Chord, inversion and voicing are silent features in Sequencer mode depending on a menu that is shown as inactive there.",
+      "evidence": "Sequencer, step 0 = note 60, chord lane Triad: mode Up gives '0 ON 60, 0 ON 64, 0 ON 67'; mode Chord gives only '0 ON 60'. Code: 'arpMode_ != ArpMode::Chord &&' with no seqMode test.",
+      "suggested_fix": "ArpeggiatorCore::fireStep: change the condition to '(seqMode || arpMode_ != ArpMode::Chord)'. Ruinae has no Sequencer source, so its output does not change.",
+      "failing_test": "TEST_CASE(\"ArpeggiatorCore Sequencer: the chord lane works whatever the arp mode is\", \"[gradus][sequencer][chord]\") in plugins/gradus/tests/unit/processor/arpeggiator_core_sequencer_test.cpp: Sequencer, step 0 = 60 with rest off, chord lane Triad: for every ArpMode the first step gives NoteOns 60, 64, 67."
+    },
+    {
+      "title": "A strum longer than the step drops the last chord notes without a trace",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/processors/arpeggiator_core.h",
+      "line": "1594-1625",
+      "problem": "prepareStrumOffsets spreads the chord over the full strum time whatever the step length. Strummed NoteOns past the next step are still in the deferred queue when that step calls releaseArpNote, which deletes every deferred NoteOn of that pitch at or after the release. The NoteOffs for these notes, which never sounded, are still sent.",
+      "consequence": "At fast rates the top notes (Up) or the root (Down) of the chord never sound. Strum goes to 100 ms; a 1/32 at 120 BPM is 62.5 ms, a 1/16 at 160 BPM 94 ms. Ruinae shares the code but has no parameter for this, so its output does not change.",
+      "evidence": "9th chord, strum 100 ms, 1/32 at 120 BPM: NoteOns only for 60, 64, 67; 70 and 74 never sound but each step sends 'off 74' and 'off 70' (balance 70: -2, 74: -2 after three steps).",
+      "suggested_fix": "ArpeggiatorCore::prepareStrumOffsets: take the length the chord has to fit in (currentStepDuration_, or ratchetSubStepDurations_[0] when ratchetCount > 1) and limit totalSamples to 0.75 x that length minus the positive humanize offset (floor 0), so the last note starts inside its own step. Strums shorter than that keep their exact time.",
+      "failing_test": "TEST_CASE(\"ArpeggiatorCore: every strummed chord note sounds inside its step\", \"[processors][arpeggiator_core][strum]\") in dsp/tests/unit/processors/arpeggiator_core_scalechord_test.cpp: 9th chord, strum 100 ms, 1/32 at 120 BPM, all four directions: each full step gives 5 NoteOns and NoteOns equal NoteOffs per pitch. Section: strum 20 ms at 1/16 keeps its exact offsets."
+    },
+    {
+      "title": "Ratchet hits left over from a shortened step play inside a following rest",
+      "severity": "low",
+      "file": "dsp/include/krate/dsp/processors/arpeggiator_core.cpp",
+      "line": "838-866",
+      "problem": "The rest, Euclidean, condition and tie paths do not clear ratchetSubStepsRemaining_, so when the rate or tempo shortens a running ratchet step its last hits fall into the silent step.",
+      "consequence": "Notes sound in a rest once after a rate change.",
+      "evidence": "Ratchet 4 then rest, rate 1/16 to 1/32 at sample 1920: '3000 skip 0, 3000 ON 60v100, 4200 off 60, 4500 ON 60v100'.",
+      "suggested_fix": "ArpeggiatorCore::fireStep: set ratchetSubStepsRemaining_ = 0 at its start; the ratchet branch arms it again.",
+      "failing_test": ""
+    },
+    {
+      "title": "Humanize delays the first ratchet hit past the second one at short sub-steps",
+      "severity": "low",
+      "file": "dsp/include/krate/dsp/processors/arpeggiator_core.cpp",
+      "line": "1079-1082",
+      "problem": "The late offset (up to 20 ms) is not limited to the first sub-step's length, and only the first hit is moved.",
+      "consequence": "Two strikes of one pitch overlap and one NoteOff cuts the other.",
+      "evidence": "Ratchet 4 at 1/32, humanize 100 %: '750 ON 60v100, 762 ON 60v110, 1296 off 60, 1308 off 60'.",
+      "suggested_fix": "ArpeggiatorCore::fireStep: with ratchetCount > 1, limit humanizedSampleOffset - sampleOffset to half the first sub-step duration.",
+      "failing_test": ""
+    },
+    {
+      "title": "Length Jitter shortens a cycle by dropping its first steps, so the lane loses its downbeat",
+      "severity": "low",
+      "file": "dsp/include/krate/dsp/processors/arpeggiator_core.cpp",
+      "line": "661-670",
+      "problem": "After a wrap to step 0 a positive jitter advances the lane again, so the new cycle starts at step 1 to 4 instead of ending early.",
+      "consequence": "Steps 0 to 3 are missing in the shortened cycles, while lengthened cycles hold step 0.",
+      "evidence": "8-step lane, jitter 4, 3200 steps: step 1 played 261 times, step 2 310, step 3 363, steps 4 to 7 about 410 each.",
+      "suggested_fix": "ArpeggiatorCore advanceLaneBySpeed: draw the jitter at the wrap as the length of the new cycle and wrap to step 0 that many steps before the end.",
+      "failing_test": ""
+    }
+  ],
+  "covered": [
+    "dsp/include/krate/dsp/processors/arpeggiator_core.cpp",
+    "dsp/include/krate/dsp/processors/arpeggiator_core.h",
+    "dsp/include/krate/dsp/primitives/arp_lane.h",
+    "dsp/include/krate/dsp/core/musical_step_clock.h",
+    "dsp/include/krate/dsp/core/euclidean_pattern.h",
+    "dsp/include/krate/dsp/core/chord_generator.h",
+    "dsp/include/krate/dsp/core/scale_harmonizer.h",
+    "plugins/gradus/src/processor/processor.cpp"
+  ],
+  "not_checked": [
+    "curve_table.h: the Bezier baking of the speed curve tables was not read; only the engine's use of a finished table was measured",
+    "arpeggiator_core.h was read in the parts that fireStep, fireSubStep and the lane state use, not the host sync and bar boundary code",
+    "Spice and Dice: read only (0 % is neutral in the code, the blend stays in range); no run with overlays",
+    "Conditions on a lane with another speed: left out, RUI-030 reports it; swing, curve or length jitter on the condition lane uses the same wrap test and should be covered by that fix"
+  ]
+}

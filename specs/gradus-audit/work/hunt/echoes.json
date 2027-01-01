@@ -1,0 +1,110 @@
+{
+  "findings": [
+    {
+      "title": "An echo on a pitch the arp is playing strikes that note again at the echo's velocity, and its note-off cuts the next arp note",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/processors/midi_note_delay.h",
+      "line": "258-274, 372-448",
+      "problem": "MidiNoteDelay never looks at which pitches are sounding. An echo NoteOn goes out on a pitch the arp (or another echo) holds, without a NoteOff first, and every NoteOff goes out although another note on the same pitch is still open. All events have channel 0 and note id -1, so the receiver cannot tell the notes apart. At one sample the echoes are written after the arp's own NoteOn, so the quiet echo is the last strike.",
+      "consequence": "With the lane's default settings (1/8, 3 repeats, 50 % decay, no pitch shift) any pattern that repeats a pitch inside the echo time is damaged. One key at 1/16: each step is struck four times at one sample (velocity 100, 13, 25, 50), so a receiver that re-strikes the sounding pitch, such as Gradus's own audition pool, plays velocity 50 instead of 100. The first of four NoteOffs ends the note for a receiver that does not count. When echo and arp do not line up, the echo's NoteOff cuts the arp note struck after it.",
+      "evidence": "Probe on the real Processor, 120 BPM, one key held, 1/16, default echo settings, 2 s to 6 s: 132 NoteOns, all 132 on an already sounding pitch or struck together with another one, 128 NoteOffs sent while another note on the pitch was open; without echoes 0 and 0. Four keys (Up): 66 of 132 NoteOns and 64 NoteOffs. Event list of one step: 0.0 ms ON 60 v100, ON 60 v13, ON 60 v25, ON 60 v50; 75.0 ms off 60 three times; 100.0 ms off 60. Factory preset Fading Canon with C E G held: 192 of 225 NoteOns; Fifth Cascade: 102 of 335. Code: emitDueNoteOns tests only `if (echo.noteOnEmitted || echo.noteOnRemaining > t) continue;` before it writes the NoteOn. voice_allocator.h:239-243 re-strikes the same voice with the new velocity.",
+      "suggested_fix": "midi_note_delay.h: give each pitch one owner. Add `std::array<bool, 128> arpSounding_{}`; passInput sets it on an arp NoteOn and clears it on an arp NoteOff; reset() and flushWithNoteOffs() clear the whole array (the arp can be reset without NoteOffs, and a flag left set would mute echoes for good). (1) passInput, arp NoteOn on pitch p: first emit, at `now`, the NoteOff of every pool echo with noteOnEmitted && !noteOffEmitted and note == p, and free its slot, so its later NoteOff never goes out; use the same stealLimit as the stolen echoes. (2) emitDueNoteOns, echo due on pitch p: if arpSounding_[p], remove the echo without any event (the arp note has priority; this covers the same-sample case because inputs are walked first). Otherwise, if another echo on p is sounding, emit that echo's NoteOff and free its slot, then emit the NoteOn. Of two echoes due on p at the same sample keep the one with the higher velocity. Each pitch then alternates strictly NoteOn, NoteOff. Overlaps that the arp makes by itself (gate above 100 %) pass through unchanged. Ruinae does not use this class. The block-rate reference fingerprint of scenarios with echoes changes.",
+      "failing_test": "TEST_CASE(\"MidiNoteDelay: one pitch is never struck twice before it ends\", \"[MidiNoteDelay][overlap]\") in dsp/tests/unit/processors/midi_note_delay_test.cpp. At 120 BPM feed a NoteOn 60 v100 every 5512 samples and its NoteOff 3307 samples later for 32 steps, with the step config active, Synced, noteValueIndex 10, feedbackCount 3, velocityDecay 0.5, gateScaling 1. Walk all output events in order with an open flag for pitch 60. Assert: no NoteOn while the flag is set, no NoteOff while it is clear, every arp NoteOn (v100) is present, and its next NoteOff is exactly 3307 samples later. Second section: source notes 60 and 62 alternate with a 1/16 dotted delay, so an echo NoteOff falls inside a later arp note; the same assertions per pitch. Third section: after an arp NoteOn without a NoteOff and flushWithNoteOffs(), a new note on that pitch gets its echoes once its NoteOff has passed."
+    },
+    {
+      "title": "The 256-slot echo pool drops the next echoes first: a 4-note chord at 1/16 with 8 repeats keeps 1 of 8",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/processors/midi_note_delay.h",
+      "line": "276-337, 513-570",
+      "problem": "scheduleEchoes puts all repeats of a note (up to 16) into the pool at once, so the pool fills with echoes that are seconds away. When it is full, addPendingEcho steals slot 0, the oldest entry, which is the echo that is due next or is sounding now. The far repeats that replaced it are stolen in turn before their time comes.",
+      "consequence": "Once the pool is full, the number of repeats collapses to a few, with no sign to the user. A chord pattern with long repeats loses nearly its whole echo tail, and echoes that sound at that moment are cut short. The first notes after a pause still have all their repeats, so the pattern changes after a few steps.",
+      "evidence": "Probe on the real Processor, 120 BPM, arp 1/16, delay 1/4, decay 10 to 20 %, NoteOns counted from 12 s to 16 s. Mode Chord with 4 keys and 8 repeats: 128 echoes of 1024 (1.0 per note). 3 keys, 8 repeats: 192 of 768 (2.0 per note). 3 keys, 6 repeats: 320 of 576. 2 keys, 8 repeats: 256 of 512. One key, 16 repeats: 96 of 512 (3.0 per note); one key, 16 repeats, 1/8 delay: 320 of 512. 3 keys with 5 repeats and 4 keys with 4 repeats are complete. Code: `// Steal oldest (first slot).` `const auto& evicted = pendingEchoes_[0];` and `static constexpr size_t kMaxPendingEchoes = 256;`.",
+      "suggested_fix": "midi_note_delay.h: keep one waiting entry per source note, not one per repeat. Give PendingEcho the fields of its chain: sourceNote, repeat index k, feedbackCount, velocityRetain, pitchShift, gateScale, the accumulated velocity (float, unrounded) and accumulated gate factor, the exact delay in samples (double) and the time of the source note (int64, decremented by blockSize in advanceAndCompact like the other two). scheduleEchoes adds only repeat 1. emitDueNoteOns, when it takes repeat k (whether it sounds or is dropped for an overlap), adds repeat k+1 if k < feedbackCount and its rounded velocity is >= 1, at chain origin + llround((k+1) * exactDelay), so the times stay sample-exact as today (MidiNoteDelay_EchoesAtRoundedExactTime). Raise kMaxPendingEchoes to 1024: 4 notes x 64 steps of chain life is 256 waiting entries plus the sounding ones. When the pool is still full, steal the waiting entry with the lowest next velocity, oldest first on a tie, and never a sounding echo while a waiting one exists; keep the existing emergency queue for the case where all are sounding. The pool is a fixed std::array member, so nothing is allocated. Adapt the tests that read pendingCount() right after scheduling and the two stealing tests (GMF-003, MidiNoteDelay_PoolStealingIsBlockInvariant) to the new occupancy without weakening their NoteOff and block-invariance assertions.",
+      "failing_test": "TEST_CASE(\"MidiNoteDelay: a 4-note chord at 1/16 keeps all 8 repeats\", \"[MidiNoteDelay][overflow]\") in dsp/tests/unit/processors/midi_note_delay_test.cpp. 120 BPM, 44.1 kHz, block 512, 512 output slots; the step config is active, Synced, noteValueIndex 13 (1/4), feedbackCount 8, velocityDecay 0.1, gateScaling 0.1. So that no pitch is struck while it is held, step n plays chord floor(n / 4) mod 9 of nine chords without a common pitch (36 pitches). Feed four NoteOns every 5512.5 samples (rounded) for 16 s with NoteOffs 2000 samples later. Assert: in the window 8 s to 12 s the number of echo NoteOns is 8 times the number of source NoteOns (today it is 1 time), and over the whole run each NoteOn has one NoteOff."
+    },
+    {
+      "title": "Gate Scale above 100 % multiplies per repeat without a limit: late echoes hold for minutes",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/processors/midi_note_delay.h",
+      "line": "295-337",
+      "problem": "The echo gate is 0.8 x delay x gateScale^k, with k up to 16 and gateScale up to 2, and nothing limits the product. At 200 % repeat 8 is 205 delay times long and repeat 16 is 52429 delay times long.",
+      "consequence": "The last repeats sound as stuck notes long after the keys are up, pile up as a drone in the instrument behind Gradus and keep their pool slots, which makes later echoes drop. Gradus has no panic control and Live mode never flushes the echoes, so only deactivating the plug-in ends them.",
+      "evidence": "Probe on the real Processor, 120 BPM, one short key press, delay 1/8 (250 ms), decay 10 %. 200 % and 16 repeats: last echo NoteOn at 4.0 s, 4 notes still on after 1200 s. 200 % and 8 repeats: last NoteOff at 53.2 s. 150 % and 16 repeats: last NoteOff at 135.4 s. 125 % and 16 repeats: 11.1 s. At 100 %: 4.2 s. getTailSamples reports 13111 s for 200 % and 16 repeats. Code: `baseGateExact * static_cast<double>(gateScaleAccum)` and `gateScaleAccum *= gateScale;` with no clamp on the accumulator.",
+      "suggested_fix": "midi_note_delay.h, scheduleEchoes: clamp the accumulator after each multiplication, `gateScaleAccum = std::min(gateScaleAccum * gateScale, kMaxGateScaling);`. Every echo is then at most 1.6 delay times long; repeat 1 and every setting at or below 100 % stay as they are. plugins/gradus/src/processor/processor.cpp, getTailSamples (the loop `gn *= g`, lines 209-212): apply the same limit, `gn = std::min(gn * g, static_cast<double>(MidiNoteDelay::kMaxGateScaling));`, and correct the formula in the comment above it. tail_samples_test.cpp: update the expected value of any case with a gate scale above 1. The test GMF-003 in midi_note_delay_test.cpp relies on the unlimited growth to hold its echoes open (10 ms delay, scale 2): give it a 2000 ms delay and blocks long enough that more than 16 echoes sound, and keep its assertions.",
+      "failing_test": "TEST_CASE(\"MidiNoteDelay: echo gate stops growing at the gate scale limit\", \"[MidiNoteDelay][gate]\") in dsp/tests/unit/processors/midi_note_delay_test.cpp. One NoteOn 60 v127 at 120 BPM, Synced 1/8 (11025 samples), feedbackCount 16, velocityDecay 0, gateScaling 2, pitchShiftPerRepeat 1 so that every echo has its own pitch. Run 30 s of blocks. Assert: 16 echo NoteOns, each with a NoteOff at most 1.6 x 11025 samples (+1) after it, repeat 1 exactly 17640 samples long, pendingCount() == 0 at the end."
+    },
+    {
+      "title": "Synced echoes keep the tempo of their source note: after a tempo change they run off the beat",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/processors/midi_note_delay.h",
+      "line": "289-325",
+      "problem": "The delay in samples is computed once, from the tempo at the source NoteOn, and all repeats get fixed sample times. advanceAndCompact only subtracts the block size, so a tempo change does not reach the waiting echoes.",
+      "consequence": "On a tempo change or a ramp the arp follows the new tempo and up to 16 waiting repeats per note keep the old one, so the two play against each other until the chain ends.",
+      "evidence": "Probe on the real Processor: 1/4 delay, one note at 0 s, tempo 120 to 60 BPM at 0.6 s. The echo NoteOns come at 0.500, 1.000, 1.500 and 2.000 s; a quarter at 60 BPM is 1 s, so after 0.6 s the beats lie 1 s apart. Code: `const float delayMs = calculateDelayMs(config, ctx.tempoBPM);` in scheduleEchoes is the only use of the tempo.",
+      "suggested_fix": "midi_note_delay.h: mark each PendingEcho as synced. In process(), when ctx.tempoBPM differs from the tempo of the previous call and both are valid, scale by oldTempo / newTempo the noteOnRemaining and noteOffRemaining of each synced echo that has not sounded, and the noteOffRemaining of each synced echo that sounds. Clamp both tempos to kMinTempoSyncBPM..kMaxTempoSyncBPM, as noteToDelayMs does. Keep the scaled times in double and round once at emission, so a ramp does not add up rounding errors. Free echoes stay as they are. If the pool is changed to one waiting entry per chain, scale the chain's exact delay and its origin in the same place.",
+      "failing_test": "TEST_CASE(\"MidiNoteDelay: waiting synced echoes follow a tempo change\", \"[MidiNoteDelay][tempo]\") in dsp/tests/unit/processors/midi_note_delay_test.cpp: one NoteOn at 0, Synced 1/4, 4 repeats, 120 BPM for 0.75 s, then 60 BPM. Assert echo 1 at 0.5 s and echoes 2, 3 and 4 at 1.25, 2.25 and 3.25 s, each within 2 samples. The same run in Free mode at 500 ms gives 0.5, 1.0, 1.5 and 2.0 s."
+    },
+    {
+      "title": "Echoes shifted past MIDI 0 or 127 are clamped and repeat a wrong pitch",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/processors/midi_note_delay.h",
+      "line": "313-314",
+      "problem": "The shifted pitch is clamped to 0-127, so each repeat past the range plays note 127 (a G) or note 0 (a C), whatever the source note was.",
+      "consequence": "With a pitch shift per repeat and several repeats the end of each chain is a run of equal, wrong notes. The notes of a chord all land on the same pitch at the same sample.",
+      "evidence": "Probe on the real Processor: key 76 (E), +12 per repeat, 8 repeats: 76 88 100 112 124 127 127 127, so an octave chain on E ends on G. Code: `const int echoPitch = std::clamp(static_cast<int>(sourceEvent.note) + echo * pitchShift, 0, 127);`. The tests \"pitch clamped to MIDI range\" and \"pitch clamped at bottom\" fix this behaviour in place.",
+      "suggested_fix": "midi_note_delay.h, scheduleEchoes: compute the pitch without the clamp and `break` when it is below 0 or above 127; the shift has one sign, so every later repeat is out of range too. Change the two clamp tests in dsp/tests/unit/processors/midi_note_delay_test.cpp to expect that the chain ends.",
+      "failing_test": "TEST_CASE(\"MidiNoteDelay: a repeat past the MIDI range ends the chain\", \"[MidiNoteDelay][pitch]\") in dsp/tests/unit/processors/midi_note_delay_test.cpp: source note 100, +24 per repeat, 3 repeats, no decay. Assert the NoteOns are exactly 100 and 124. Source note 20, -12 per repeat, 3 repeats: exactly 20 and 8."
+    },
+    {
+      "title": "The five MIDI Delay factory presets store the normalized gate scale as the real one: echoes shrink to a few milliseconds",
+      "severity": "medium",
+      "file": "tools/gradus_preset_generator.cpp",
+      "line": "451",
+      "problem": "setMidiDelayStep takes a normalized gate scale and stores it unconverted, but the state field holds the real factor (0.1 to 2.0). Each preset passes (x - 0.1) / 1.9, so 1.0x becomes 0.474x and 0.9x becomes 0.421x. The factor applies again at every repeat.",
+      "consequence": "Dotted Echo, Fifth Cascade, Scatter Delay, Fading Canon and Octave Rain, the presets that show the delay lane, play echoes that are far too short; the last repeats are clicks.",
+      "evidence": "Shipped presets loaded into the real Processor, one short chord, length of the echoes of one note. Fading Canon (comment \"slightly shorter gates\", 0.9x): 168.4, 70.9, 29.9, 12.6, 5.3, 2.2 ms; 0.9x would give 360 ms to 213 ms. Dotted Echo (comment \"1.0x gate\"): 142.1, 67.3, 31.9 ms where 1.0x gives 300 ms each. Octave Rain: 26.3, 6.9, 1.8 ms. Code: `s.arp.midiDelayGateScaleSteps[step] = std::clamp(gateScaleNorm, 0.0f, 1.0f);`, while arpeggiator_params.h stores `0.1 + value * 1.9`.",
+      "suggested_fix": "tools/gradus_preset_generator.cpp, setMidiDelayStep: store `0.1f + std::clamp(gateScaleNorm, 0.0f, 1.0f) * 1.9f`. Run the generator again and commit the five files in plugins/gradus/resources/presets/Arp v1.7.",
+      "failing_test": "TEST_CASE(\"Gradus MIDI Delay presets keep their written gate scale\", \"[gradus][preset][delay]\") in plugins/gradus/tests/unit/vst/factory_preset_load_test.cpp: load Dotted_Echo.vstpreset into the Processor, press and release one key, run 3 s at 120 BPM. Assert each of the 3 echoes lasts 300 ms within 1 ms (0.8 x 375 ms)."
+    },
+    {
+      "title": "Echo length comes from the delay time, never from the length of the note it repeats",
+      "severity": "low",
+      "file": "dsp/include/krate/dsp/processors/midi_note_delay.h",
+      "line": "294-295",
+      "problem": "The base gate is 80 % of the delay time, a choice stated in the comment, so the gate lane, ratchets and ties do not reach the echoes.",
+      "consequence": "A 1/16 note at 10 % gate (12.5 ms at 120 BPM) with a 1/4 delay returns as 400 ms notes at Gate Scale 100 %.",
+      "evidence": "`const double baseGateExact = delayExact * 0.8;`",
+      "suggested_fix": "Ask the user for a ruling first; if the echo should follow its note, carry the note's gate in ArpEvent and use it as the base in scheduleEchoes.",
+      "failing_test": ""
+    },
+    {
+      "title": "getTailSamples ignores the velocity decay that ends an echo chain early",
+      "severity": "low",
+      "file": "plugins/gradus/src/processor/processor.cpp",
+      "line": "195-214",
+      "problem": "The tail counts all set repeats, but scheduleEchoes stops a chain when the echo velocity rounds below 1.",
+      "consequence": "The reported tail is too long: with 50 % decay and 16 repeats a velocity-127 note has 7 echoes, and with 100 % decay it has none while the full chain is still reported.",
+      "evidence": "scheduleEchoes: `if (echoVelocity < 1) break;`; the getTailSamples loop reads feedbackCount and gateScaling and never cfg.velocityDecay.",
+      "suggested_fix": "In getTailSamples count the repeats with the same rule for velocity 127 and use that count for n.",
+      "failing_test": ""
+    }
+  ],
+  "covered": [
+    "dsp/include/krate/dsp/processors/midi_note_delay.h",
+    "plugins/gradus/src/processor/processor.cpp (setActive, setupProcessing, getTailSamples, transport edge, render, delayStepConfig, delay and source parts of applyParamsToEngine)",
+    "dsp/include/krate/dsp/core/note_value.h (dropdown table, noteToDelayMs, dropdownToDelayMs)",
+    "dsp/include/krate/dsp/processors/arpeggiator_core.cpp (only where delayStep is stamped and the lane advances)",
+    "dsp/include/krate/dsp/systems/voice_allocator.h (noteOn, noteOff, retriggerNote)",
+    "plugins/gradus/src/dsp/audition_voice.h",
+    "plugins/gradus/src/parameters/arpeggiator_params.h (MIDI Delay parts)",
+    "tools/gradus_preset_generator.cpp (setMidiDelayStep and the five Arp v1.7 presets)",
+    "dsp/tests/unit/processors/midi_note_delay_test.cpp (parts)"
+  ],
+  "not_checked": [
+    "The diffs against 73fd6c48 were not read line by line; the functions were read as they are now.",
+    "transport_sync.h was not read: MidiNoteDelay does not include it.",
+    "State load and a delay step switched off while echoes wait were not run. From the code, echoes already scheduled play on with their old settings, as they do after a Sequencer transport stop or a source change (measured: 8 repeats at 1/2 run 7.9 s on).",
+    "Delay step with ratchets, strum and late humanized notes was checked in the code only (each NoteOn carries its own delayStep), not by a run.",
+    "Echo times at tempos below 20 or above 300 BPM, where noteToDelayMs clamps the tempo, were not compared with the arp clock."
+  ]
+}
