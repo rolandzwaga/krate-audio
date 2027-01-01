@@ -261,7 +261,7 @@ LegacyStateLayout layoutOf(std::vector<char>& v8) {
 
     Steinberg::int32 version = 0;
     REQUIRE(s.readInt32(version));
-    REQUIRE(version == 9);  // v9 writes the v8 layout (it changed the meaning of Spectral Shift)
+    REQUIRE(version == 10);  // v9 and v10 write the v8 layout (they changed the meaning of fields)
     Ruinae::GlobalParams g; REQUIRE(loadGlobalParams(g, s));
     Ruinae::OscAParams oa; REQUIRE(loadOscAParams(oa, s));
     Ruinae::OscBParams ob; REQUIRE(loadOscBParams(ob, s));
