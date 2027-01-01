@@ -17,6 +17,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -55,8 +56,10 @@ struct NoteOnAt {
 };
 
 /// Plays `kLoops` passes of a loop of four beats from `cycleStart` and returns every NoteOn.
+/// `splitAtLoopEnd`: the host cuts its block at the loop end, rounded up to a whole sample, and the next block starts
+/// exactly at the loop start; otherwise every block is full and the position folds inside it.
 std::vector<NoteOnAt> playLoops(const Krate::Test::ParameterChanges& setupParams, const std::vector<int16>& keys,
-                                double tempo = 120.0, double cycleStart = 0.0)
+                                double tempo = 120.0, double cycleStart = 0.0, bool splitAtLoopEnd = false)
 {
     const double beatSamples = 60.0 / tempo * kSampleRate;
     const double loopSamples = 4.0 * beatSamples;
@@ -103,10 +106,15 @@ std::vector<NoteOnAt> playLoops(const Krate::Test::ParameterChanges& setupParams
     data.outputEvents = &outEvents;
     data.processContext = &ctx;
 
+    const auto splitLoop = static_cast<int64_t>(std::ceil(loopSamples - 1e-6));
+    const double total = static_cast<double>(kLoops) * (splitAtLoopEnd ? static_cast<double>(splitLoop) : loopSamples);
     std::vector<NoteOnAt> noteOns;
-    for (int64_t start = 0; static_cast<double>(start) < static_cast<double>(kLoops) * loopSamples;
-         start += kBlockSize) {
-        const double inLoop = std::fmod(static_cast<double>(start), loopSamples);
+    for (int64_t start = 0; static_cast<double>(start) < total; start += data.numSamples) {
+        const double inLoop = splitAtLoopEnd ? static_cast<double>(start % splitLoop)
+                                             : std::fmod(static_cast<double>(start), loopSamples);
+        data.numSamples = splitAtLoopEnd
+                              ? static_cast<int32>(std::min<int64_t>(kBlockSize, splitLoop - start % splitLoop))
+                              : kBlockSize;
         ctx.projectTimeSamples = std::llround(inLoop);
         ctx.projectTimeMusic = cycleStart + inLoop / beatSamples;
         outEvents.clear();
@@ -211,6 +219,44 @@ TEST_CASE("Gradus: the downbeat plays once when the loop is no whole number of s
         CHECK(offGrid == 0);
         CHECK(tooClose == 0);
         CHECK(std::abs(static_cast<int64_t>(noteOns.size()) - kLoops * kStepsPerLoop) <= 1);
+    }
+}
+
+TEST_CASE("Gradus: the downbeat plays once when the host splits at the loop end and rounds the split up",
+          "[gradus][processor][transport][loop]")
+{
+    // The split block runs up to one sample past the loop end: the restart belongs to the block after it, which starts
+    // at the loop start. It played in both, one sample apart.
+    using namespace Gradus;
+    Krate::Test::ParameterChanges params;
+    params.add(kArpModeId, 0.0);                // Up
+    params.add(kArpTempoSyncId, 1.0);
+    params.add(kArpNoteValueId, 7.0 / 29.0);    // 1/16
+    params.add(kArpSourceModeId, 0.0);
+    SECTION("Retrigger Off") {}
+    SECTION("Retrigger Beat") { params.add(kArpRetriggerId, 1.0); }
+
+    // The split ends 0.84, 0.73, 0.58, 0.34, 0.10 and 0 samples past the loop end.
+    for (const double tempo : {133.33, 110.0, 171.0, 127.0, 174.0, 120.0}) {
+        const double loopSamples = 240.0 / tempo * kSampleRate;
+        const auto splitLoop = static_cast<int64_t>(std::ceil(loopSamples - 1e-6));
+        const double stepSamples = loopSamples / static_cast<double>(kStepsPerLoop);
+        for (const double cycleStart : {0.0, 8.0}) {
+            const auto noteOns = playLoops(params, {60, 64, 67}, tempo, cycleStart, true);
+            INFO("tempo " << tempo << ", loop from beat " << cycleStart);
+            REQUIRE(noteOns.size() == static_cast<size_t>(kLoops * kStepsPerLoop));
+            size_t offGrid = 0;
+            size_t wrongDownbeats = 0;
+            for (size_t i = 0; i < noteOns.size(); ++i) {
+                const auto loop = static_cast<int64_t>(i) / kStepsPerLoop;
+                const auto step = static_cast<int64_t>(i) % kStepsPerLoop;
+                const double expected = static_cast<double>(loop * splitLoop) + static_cast<double>(step) * stepSamples;
+                if (std::abs(static_cast<double>(noteOns[i].sample) - expected) > 1.0) ++offGrid;
+                if (step == 0 && (noteOns[i].pitch != 60 || noteOns[i].sample != loop * splitLoop)) ++wrongDownbeats;
+            }
+            CHECK(offGrid == 0);
+            CHECK(wrongDownbeats == 0);
+        }
     }
 }
 

@@ -17,7 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Lane Swing loses no step** — At lane speed 1x the smallest swing played the even steps of the lane twice and never the odd ones. A lane can only change on an arp step, so the swing is now rounded to whole arp steps: on a slower lane the steps alternate between long and short, at 1x and above the knob has no effect. Presets that set lane swing play every step of their lanes now.
 - **A flat speed curve at high depth leaves the lane in step** — The lane fell one step behind for good, so lanes of other lengths played wrong values from then on.
 - **Lane Jitter keeps the first step of the lane** — A shortened cycle dropped its first steps; it now ends early instead.
-- **A loop plays its first step once** — In a host that does not split its audio buffer at the loop end, the first step of a loop sounded twice: on the beat from the running pattern, then again up to a buffer late. The pattern now restarts exactly at the loop start.
+- **A loop plays its first step once** — In a host that does not split its audio buffer at the loop end, the first step of a loop sounded twice: on the beat from the running pattern, then again up to a buffer late. It could also sound twice, one sample apart, in a host that does split it there, at tempos where the loop is no whole number of samples. The pattern now restarts once, at the loop start.
 - **A released key plays no more ratchet hits** — With the host playing, the hits left over from a ratcheted step sounded with the old note before the first step of the next key you pressed.
 - **A silent step stays silent after a rate change** — When a faster rate or tempo cut a ratcheted step short, its last hits played inside the step after it.
 

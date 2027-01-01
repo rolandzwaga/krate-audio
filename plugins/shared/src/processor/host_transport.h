@@ -37,7 +37,10 @@
 //   loop restarts; at() gives the position inside the cycle from it on, and
 //   looped() does not report that wrap again in the next call (Gradus, GRA-013).
 //   A call that starts less than half a sample before the cycle end starts at
-//   the cycle start instead. samplesToCycleEnd() looks past the call's end.
+//   the cycle start instead. A call that ends less than one sample after the
+//   cycle end does not wrap: a host that splits at the loop end has to round the
+//   split to a whole sample, and its next call starts at the cycle start. That
+//   call wraps, in looped(). samplesToCycleEnd() looks past the call's end.
 // - One tempo per host block: the block's tempo applies from its first sample and
 //   is not interpolated (ruling R15 (a), BR-110). VST3 carries one tempo per
 //   block; a host ramp is a staircase the host itself cuts at block boundaries.
@@ -128,8 +131,17 @@ public:
                                                                ctx_.tempoBPM, ctx_.sampleRate);
                 cycleStart_ = pc->cycleStartMusic;
                 cycleLength_ = pc->cycleEndMusic - pc->cycleStartMusic;
-                samplesToCycleEnd_ = static_cast<std::size_t>(toEnd);
-                if (toEnd == 0) ctx_.projectTimeMusic = foldPpq(ctx_.projectTimeMusic);
+                // The exact distance: a split at the loop end rounded up to a whole sample ends the call past the cycle
+                // end by less than one. Exactly one (a loop of whole samples) is no rounding: that call wraps.
+                const double pastEnd = static_cast<double>(numSamples)
+                                       - (pc->cycleEndMusic - ctx_.projectTimeMusic) * 60.0 / ctx_.tempoBPM
+                                             * ctx_.sampleRate;
+                if (pastEnd > 0.0 && pastEnd < 1.0 - kSplitSlackSamples) {
+                    samplesToCycleEnd_ = numSamples;
+                } else {
+                    samplesToCycleEnd_ = static_cast<std::size_t>(toEnd);
+                    if (toEnd == 0) ctx_.projectTimeMusic = foldPpq(ctx_.projectTimeMusic);
+                }
             }
             ctx_.transportPositionSamples =
                 Krate::DSP::ppqToSamples(ctx_.projectTimeMusic, ctx_.tempoBPM, ctx_.sampleRate);
@@ -198,6 +210,9 @@ public:
     }
 
 private:
+    /// Room for the double arithmetic of a ppq: a call that ends exactly one sample after the cycle end wraps.
+    static constexpr double kSplitSlackSamples = 1e-3;
+
     [[nodiscard]] static constexpr bool inSigRange(Steinberg::int32 v) noexcept { return v >= 1 && v <= 255; }
 
     /// A position at or after the cycle end, inside the cycle. The wrap sample is rounded, so it can lie up to half a
