@@ -820,7 +820,7 @@ function selfTest() {
     return failed;
 }
 
-module.exports = { changedFiles, reach, listCases, isAffected, dataTokens, cxxScopes, graph, ROOT };
+module.exports = { changedFiles, reach, suiteOf, listCases, isAffected, dataTokens, cxxScopes, graph, ROOT };
 
 if (require.main === module) {
     const argv = process.argv.slice(2);
