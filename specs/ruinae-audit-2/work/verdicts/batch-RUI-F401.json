@@ -1,0 +1,17 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "RUI-F401",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "computePulsePhase() and computeSquarePhase() (lines 410-450) are the same function with 0.45 in place of 0.49. Recomputed: Pulse(x) minus Square(0.45 x / 0.49) is exactly 0 over a period for x = 0.25, 0.5 and 1; harmonics 1 to 4 at full distortion are 0 / below -240 / -9.7 / below -240 dB, and the two-segment function of the paper gives 0 / 0 / -0.1 / -0.2 dB. The formula for the mean in the suggested fix was checked at dist 0.5. FR-008 of spec 024 asks for both a duty cycle from 50 to 5 % and a function that follows the Square pattern, which exclude each other, so the user decides."
+    },
+    {
+      "id": "RUI-F402",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "Read side by side: the 25 frequencies and bandwidths in formant_oscillator.h:57-77 equal Csound tables D.6 to D.10, and the levels quoted in the evidence are those of the tables, while the code uses one fixed set for all vowels. FR-006 of the oscillator spec chose that set on purpose, so this is a choice for the user, like RUI-045 for the filter."
+    }
+  ]
+}

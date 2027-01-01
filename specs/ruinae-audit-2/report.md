@@ -44,7 +44,7 @@ The surviving findings show one critical and many high and medium defects: notes
 |---|---|---|---|---|
 | critical | 1 | 0 | 0 | 1 |
 | high | 16 | 0 | 0 | 16 |
-| medium | 63 | 0 | 0 | 63 |
+| medium | 65 | 0 | 0 | 65 |
 | low | 6 | 1 | 27 | 34 |
 
 Refuted: 1. CONFIRMED = the verifier agreed; PLAUSIBLE = the verifiers disagreed or could not settle it; UNVERIFIED = nobody checked it (the low findings, by design, and anything the agent ceiling cut off).
@@ -82,6 +82,9 @@ followup-2
 followup-3
   read: plugins/ruinae/src/controller/controller_param_display.cpp, plugins/ruinae/src/controller/controller.cpp, plugins/ruinae/src/plugin_ids.h, plugins/ruinae/src/parameters/*.h, plugins/ruinae/src/processor/processor_params.cpp, plugins/ruinae/src/engine/ruinae_voice.h, plugins/ruinae/src/engine/ruinae_engine.h, plugins/ruinae/resources/editor.uidesc, plugins/shared/src/ui/arc_knob.h, plugins/shared/src/ui/mod_matrix_types.h, plugins/shared/src/ui/oscillator_type_selector.h, plugins/shared/src/ui/lfo_shape_selector.h, plugins/shared/src/parameters/arp_params_common.h, dsp/include/krate/dsp/systems/oscillator_adapters.h, dsp/include/krate/dsp/processors/additive_oscillator.h, dsp/include/krate/dsp/primitives/waveshaper.h, dsp/include/krate/dsp/effects/tape_delay.h, plugins/iterum/src/controller/controller.cpp, plugins/disrumpo/src/controller/controller.cpp, extern/vst3sdk/public.sdk/source/vst/vstparameters.cpp, specs/ruinae-audit-2/probes/audit2_audibility-params.csv
   not checked: No harness was compiled or run: a repository hook blocks builds on a docs-only change set, so the typed round trip is judged from the Ruinae and SDK source, not measured per parameter; The value text that custom views draw themselves (XY morph pad, ADSR display, mod matrix grid); The Hall reverb's own clamps of pre-delay and modulation rate; Whether the editor greys out the Resonance knob for the Formant filter
+followup-4
+  read: dsp/include/krate/dsp/primitives/wavefolder.h, dsp/include/krate/dsp/core/wavefold_math.h, dsp/include/krate/dsp/processors/wavefolder_processor.h, dsp/include/krate/dsp/processors/phase_distortion_oscillator.h, dsp/include/krate/dsp/processors/formant_oscillator.h, dsp/include/krate/dsp/core/filter_tables.h
+  not checked: Resonant PD waveforms with a window (ResSaw, ResTri, ResTrap): neither phase distortion paper describes this method, so their windows are only checked against the code's own spec; the original source is Ishibashi's Casio patent US 4658691, which was not supplied; The fixed 3 ms attack and 20 ms grain of the formant oscillator: the spec says they match Csound's FOF, but the supplied page holds only the formant table; BLAMP paper: unreachable, polyBlamp4 left alone as instructed
 lit-filters
   read: dsp/include/krate/dsp/primitives/ladder_filter.h, dsp/include/krate/dsp/primitives/svf.h, dsp/include/krate/dsp/primitives/comb_filter.h, dsp/include/krate/dsp/processors/formant_filter.h, dsp/include/krate/dsp/core/filter_tables.h, dsp/include/krate/dsp/processors/self_oscillating_filter.h, dsp/include/krate/dsp/processors/envelope_filter.h, dsp/include/krate/dsp/processors/tape_saturator.h, plugins/ruinae/src/engine/ruinae_voice.h
   not checked: Huovilainen 2004 itself (DAFx-04): known only through Yeh's thesis; Jaffe and Smith 1983 (Computer Music Journal, JSTOR 3680063): not opened; the comb finding rests on Smith's online book; csound.com is blocked by the network settings; the formant table was read from the Csound manual's official source on GitHub instead; arXiv 2104.04376 (stability of the nonlinear Moog filter) and arXiv 2111.05592 (Lazzarini and Timoney) were downloaded but not read; the code uses neither structure; The large-signal response of the ladder against a finely integrated reference (only its level drop was measured); Clicks and energy of the trapezoidal SVF under audio-rate cutoff modulation, and aliasing of the tape and SVF Drive saturators; All numbers were measured on the DSP classes alone, not through the whole Ruinae voice; the preset cents are derived from the preset values; The Jiles-Atherton equation was checked by derivation against the paper's form; the solvers were not compared with each other numerically
@@ -1490,6 +1493,42 @@ november-serious
 **Failing test.** TEST_CASE("OSC Tune display shows the fraction that plays", "[controller][display]") in plugins/ruinae/tests/unit/controller_display_test.cpp: the text for normalized 0.51 is not '+0 st' and contains 0.48; the text for 0.5 is still '+0 st'.
 
 **Verification.** Round 1, confirmed: The Tune parameter is continuous (osc_params.h:434), stored unrounded (225-229) and used as a float in pitch (ruinae_voice.h:884-886 and 2057), while osc_params.h:576 prints '%+.0f st'. The ArcKnob popup takes this text through getParamStringByValue (arc_knob.h:404, controller_param_display.cpp:57-60), so a dragged knob can show a whole semitone while up to 50 cents off. Double-click returns to exactly 0, and no documented decision asks for continuous tune with an integer display.
+
+#### RUI-F401 — Phase Distortion Pulse is not a pulse: it is the Square waveform with softer edges and always a 50 % duty cycle
+
+**Severity:** medium | **Verdict:** CONFIRMED | **Hunter:** followup-4 | **At:** `dsp/include/krate/dsp/processors/phase_distortion_oscillator.h:433-457`
+
+**Problem.** computePulsePhase() is the same four-segment function as computeSquarePhase(); only the constant differs (0.45 instead of 0.49). 'duty' sets the length of both edges, not the time the wave spends high: the wave goes down during duty, stays low until phase 0.5, goes up during duty and stays high until 1. It is high for half the period at every distortion. The class comment and FR-008 promise a 'variable-width pulse' that narrows from 50 % to 5 %.
+
+**Consequence.** PD Waveform Pulse gives no new sound: distortion x is sample for sample Square at distortion 0.918 x. It has odd harmonics only, so the thin, nasal pulse tone with even harmonics that the name promises can't be reached, and modulating PD Distortion gives no pulse-width movement. Two factory presets select Pulse.
+
+**Evidence.** 'float duty = 0.5f - (distortion_ * 0.45f);' then 'if (phi < duty) ... else if (phi < 0.5f) phiPrime = 0.5f; else if (phi < 0.5f + duty)'. Measured at 100 Hz, 44.1 kHz: max |Pulse(d) - Square(0.45 d / 0.49)| = 0 for d = 0.25, 0.5 and 1; the output is above 0 for 50 % of the period each time; harmonics 1 to 4 at d = 1 are 0 / -160 / -9.7 / -161 dB. The published PD pulse with d = 0.05 has 0 / 0 / -0.1 / -0.2 dB. The two existing Pulse tests only check that THD is above 10 % and 0.5 %, which a square passes.
+
+**Suggested fix.** phase_distortion_oscillator.h, computePulsePhase(): use the two-segment function of VPS equation (6), with dist = distortion_, v = 0.5 + 0.5 dist, w = 0.5 - 0.45 dist: phi' = v phi / w for phi < w, otherwise v + (1 - v)(phi - w) / (1 - w). It is a sine at 0 and the paper's pulse p = (0.05, 1) at 1, with no jump in between. Subtract the mean in computePulseOutput(), because a pulse has a large DC part (0.95 at dist 1): mean = w S / (2 pi v) - (1 - w) S / (2 pi (1 - v)) with S = sin(2 pi v), and 1 - w at v = 1; cache it when distortion or the knee changes. The first segment holds up to a full cosine cycle, so the knee floor of RUI-050 must be 6 v dt here, not 3 dt (full pulse at C6: aliasing -11.8 dB without a floor, -41.8 dB with 6 dt). PRESET-IMPACT: 'Binary Rain' (tools/ruinae_preset_generator.cpp line 7116) and the preset at line 7926 change, and the pulse is quieter than the square (RMS 0.27 at dist 1), so ask the user first. The alternative is to leave the sound and rename the entry.
+
+**Failing test.** TEST_CASE("PhaseDistortionOscillator: Pulse narrows with distortion and has even harmonics", "[PhaseDistortionOscillator][Pulse]") in dsp/tests/unit/processors/phase_distortion_oscillator_test.cpp: f0 = 149 * 44100 / 65536, distortion 1, 65536-point Blackman-Harris FFT; REQUIRE harmonic 2 to be within 3 dB of harmonic 1 (today 160 dB below), and REQUIRE the output of Pulse at distortion 1 to differ from Square at distortion 0.45 / 0.49 by more than 0.1 at some sample (today 0).
+
+**Sources.** J. Kleimola, V. Lazzarini, J. Timoney, V. Valimaki, 'Vector Phaseshaping Synthesis', DAFx-11, 2011, equation (6), section 3 ('When v = 1 ... d controls the duty width of the produced waveform'), Fig. 3, Table 1 row (< 0.5, 1) 'pulse-like'; The same paper, section 3.4 and Fig. 6: the four-segment function with points (0.1, 0.5), (0.5, 0.5), (0.6, 1) is the square-like wave
+
+**Verification.** Round 1, confirmed: computePulsePhase() and computeSquarePhase() (lines 410-450) are the same function with 0.45 in place of 0.49. Recomputed: Pulse(x) minus Square(0.45 x / 0.49) is exactly 0 over a period for x = 0.25, 0.5 and 1; harmonics 1 to 4 at full distortion are 0 / below -240 / -9.7 / below -240 dB, and the two-segment function of the paper gives 0 / 0 / -0.1 / -0.2 dB. The formula for the mean in the suggested fix was checked at dist 0.5. FR-008 of spec 024 asks for both a duty cycle from 50 to 5 % and a function that follows the Square pattern, which exclude each other, so the user decides.
+
+#### RUI-F402 — Formant oscillator: one fixed set of formant levels for all vowels makes I, O and U much brighter than the table it is based on
+
+**Severity:** medium | **Verdict:** CONFIRMED | **Hunter:** followup-4 | **At:** `dsp/include/krate/dsp/processors/formant_oscillator.h:81-87`
+
+**Problem.** The 25 frequencies and 25 bandwidths are exactly the Csound bass table, but the table's level per formant and vowel is replaced by 1, 0.8, 0.5, 0.3, 0.2 (0 / -1.9 / -6.0 / -10.5 / -14.0 dB) for every vowel. The spec chose this on purpose (FR-006), so this is a decision for the user, not a coding error.
+
+**Consequence.** The second formant of I is 28 dB too loud and that of U 18 dB; the third formant of U is 26 dB and that of O 15 dB too loud. I, O and U lose the dark, closed character that separates them from A and E, so the vowels sound more alike and nasal. A is nearly right, E is 10 dB too strong at F2.
+
+**Evidence.** 'kDefaultFormantAmplitudes = { 1.0f, 0.8f, 0.5f, 0.3f, 0.2f }', applied in applyVowelPreset() and interpolateVowels(). Table, dB: A 0/-7/-9/-9/-20, E 0/-12/-9/-12/-18, I 0/-30/-16/-22/-28, O 0/-11/-21/-20/-40, U 0/-20/-32/-28/-36. Measured at 110 Hz, energy above 1.5 kHz relative to the whole, today and with the table's levels: A -8.0 and -8.4 dB, E -2.8 and -6.5, I -2.9 and -15.2, O -8.6 and -19.5, U -8.6 and -29.4. Spectral centroid of U 690 Hz against 341 Hz, of I 1183 Hz against 312 Hz.
+
+**Suggested fix.** Ask the user. If the vowels should follow the table: add 'std::array<float, 5> amplitudes' (linear, 10^(dB/20)) to FormantData5 with the bass rows above, use it in applyVowelPreset(), and interpolate it in dB in interpolateVowels(). Unlike the formant filter (RUI-045), the oscillator makes the whole spectrum itself, so the levels apply as they are, with no 6 dB per octave correction. PRESET-IMPACT: every preset with a Formant oscillator gets darker and 1.5 to 3 dB quieter at 110 Hz; a blend between the two level sets keeps the old sound reachable.
+
+**Failing test.** TEST_CASE("FormantOscillator: U is darker than A", "[FormantOscillator][vowel]") in dsp/tests/unit/processors/formant_oscillator_test.cpp: 110 Hz, 44100 Hz, 65536-point FFT after 20000 samples; REQUIRE the energy share above 1.5 kHz of U to be at least 10 dB below that of A (today 0.6 dB, with the table 21 dB). Only after the user's ruling.
+
+**Sources.** The Canonical Csound Reference Manual, Appendix D, Tables D.6 to D.10 (bass a, e, i, o, u), rows freq, amp (dB) and bw
+
+**Verification.** Round 1, confirmed: Read side by side: the 25 frequencies and bandwidths in formant_oscillator.h:57-77 equal Csound tables D.6 to D.10, and the levels quoted in the evidence are those of the tables, while the code uses one fixed set for all vowels. FR-006 of the oscillator spec chose that set on purpose, so this is a choice for the user, like RUI-045 for the filter.
 
 ### Low
 

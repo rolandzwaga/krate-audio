@@ -1,0 +1,14 @@
+{
+  "findings": [],
+  "covered": [
+    "dsp/include/krate/dsp/processors/spectral_state.h",
+    "dsp/include/krate/dsp/processors/spectral_state.cpp",
+    "specs/seraphis-phase3-spectral-morph/spec.md"
+  ],
+  "not_checked": [
+    "pmc.txt prints no table of formant means in Hz (Table I is stimuli, Table II is significance only, the means are in figures), so Vowel and Choir were compared with formants.txt only.",
+    "Hibbert lists only the rim partials (hum, tierce, nominal and above), not the prime or the quint.",
+    "Bell as a bar or handbell spectrum: the papers cover church bells only, and no spec or comment names a bell type (spec FR-022 says 'inharmonic metal').",
+    "No listening test of Vowel or Choir; the comparison is on formant frequencies, levels and widths computed from the amplitude law."
+  ]
+}

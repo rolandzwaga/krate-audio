@@ -34,7 +34,7 @@ Each brief opens with its task record. `touches` lists the existing files and fu
 |---|---|---|---|---|
 | 1 | Critical and high defects | No hanging or runaway arp, no silent, mono, mistuned or dead core features. | 16 | 1215 |
 | 2 | Medium defects | Notes, clocks, switches, modulation sources and the granular delay behave as their controls say, without clicks or stale audio. | 29 | 1780 |
-| 3 | Sound corrections | Sources, filters, distortions and effects match the published models and the measured targets for pitch, aliasing and decay. | 10 | 825 |
+| 3 | Sound corrections | Sources, filters, distortions and effects match the published models and the measured targets for pitch, aliasing and decay. | 12 | 925 |
 | 4 | Dead parameters and preset data | Every control does something or is gone, and the factory presets use features that work and sit at the right level. | 8 | 750 |
 | 5 | Low findings | The remaining small defects are fixed or closed by a ruling. | 11 | 515 |
 
@@ -59,6 +59,8 @@ Tasks that stop for the user's ruling
 | T3.4 | before | The Formant filter plays all five formants at one level, so U, O and I are far too bright. The published levels change every Formant patch. (A) New patches and the factory presets get them, and older projects keep the present levels through a stored flag; (B) every patch changes. | A. |  |
 | T3.7 | before | In the Hysteresis model Saturation works as a volume control and mutes the voice at 0. (A) Blend the clean signal in, as the Simple model does, for every Ruinae patch; Disrumpo and the other users keep the present law; (B) the same in all plugins; (C) leave it. | A: a switch in the shared class that only Ruinae sets; the two factory presets that use the model are re-levelled in the preset task of phase 4. |  |
 | T3.9 | before | The Hall loses its bass 2 to 5 times too fast and has too few resonances for its longer tails, so single notes ring or vanish. Correcting both changes every Hall patch. (A) New patches and the factory presets get the new Hall, and older projects keep the old one through a stored flag; (B) every patch changes; (C) only the bass is corrected. | A, with longer, mutually prime delay lines (about 30 to 100 ms) rather than 16 lines. |  |
+| T3.11 | before | The Pulse waveform is the Square waveform with softer edges: always half the period high, with odd harmonics only. (A) Make it a real pulse that narrows with Distortion, which changes the two factory presets that use it and makes it quieter than today; (B) leave the sound and correct the name or the manual. | A. |  |
+| T3.12 | before | The Formant oscillator uses one fixed set of formant levels for all vowels, as its spec chose, so I, O and U are much brighter than in the published table and the vowels sound alike. (A) Use the published levels for every patch, which makes all Formant oscillator patches darker and 1.5 to 3 dB quieter; (B) keep the present levels. | The same answer as for the Formant filter (T3.4), so that both sound like the same vowels; with A there, the old levels stay for older projects here too. |  |
 | T4.1 | before | The vertical axis of the morph pad and the Spectral Tilt destination do nothing in Crossfade mode, the default; 32 factory presets route modulation to it there. (A) Add a tilt filter to the Crossfade mix, and keep older projects as they sound through a stored flag; (B) leave the sound, dim the axis and the destination in Crossfade mode and remove those routes from the presets. | A. |  |
 | T4.2 | before | Coupling does nothing, because the oscillator gets no input to couple to (16 factory presets set it). (A) Feed it a sine at the note frequency, as the manual describes; (B) remove the knob from the editor and the manual. | A; older states load Coupling 0, which is what they play today. |  |
 | T4.3 | before | Stereo Spread of the ring modulator does nothing, because a voice is mono at that point (10 factory presets set it). (A) Remove the knob and keep the parameter for old states; (B) offset the carrier up or down for alternate voices, which widens chords but not single notes. | B; older states load Spread 0, which is what they play today. |  |
@@ -68,7 +70,7 @@ Tasks that stop for the user's ruling
 | T4.8 | before | Twelve arp presets modulate from Arp Pitch while their arp runs in a mode where that source never moves, and four presets carry a ring modulator or an LFO that is never heard. (A) Switch the twelve to MIDI+Mod and make the four audible; (B) remove the dead routes and modules, so that the presets sound as today. In both cases the presets that earlier tasks changed are brought back to their old loudness. | A, with a listening check of the 16 presets by the user before the commit. |  |
 | T5.4 | before | The PolyBLEP triangle is 1.4 dB low with slightly curved edges, and saw and square lose 3 dB at 10 kHz and 7 dB at 15 kHz. A correction changes the sound of most patches here and in every plugin that uses the oscillator. (A) Accept both as the character of the oscillator and say so in the header; (B) correct the triangle only; (C) correct both. | A: no change of sound. |  |
 | T5.5 | before | The wavetable saw gets louder with pitch, because every mipmap level is normalised to the same peak. Scale all levels alike, which makes high notes of existing patches slightly quieter? | Yes for the level; the harmonics missing above 8 to 11 kHz stay as they are, because more tables cost memory in every plugin. |  |
-| T5.8 | before | The Lockhart type does not fold; its curve is a one-sided saturator, as the archived spec 057 wrote it down. (A) Keep the sound and describe it correctly in the manual and the header; (B) add the published Lockhart folder as a further type and keep the present one for old patches. | A. |  |
+| T5.8 | before | The Lockhart type does not fold; its curve is a soft clipper, as the archived spec 057 wrote it down. (A) Keep the sound and describe it correctly in the manual and the header; (B) add the published Lockhart folder as a further type and keep the present one for old patches. | A. |  |
 | T5.9 | before | Filter Resonance does nothing for the Formant type, while the knob shows a Q value. (A) Let it narrow or widen the formants, with the default Q sounding as today, which changes Formant patches with another Q; (B) dim the knob for this type. | B: no change of sound. |  |
 
 ## Phase 1 — Critical and high defects
@@ -523,6 +525,22 @@ Sources, filters, distortions and effects match the published models and the mea
 - Touches: `dsp/include/krate/dsp/systems/granular_engine.h`: GranularEngine::prepare, GranularEngine::process, GranularEngine::triggerNewGrain, GranularEngine::startIncrementalReset, GranularEngine::continueIncrementalReset, +; `dsp/include/krate/dsp/primitives/grain_pool.h`: +; `dsp/tests/unit/effects/granular_delay_test.cpp`: +
 - Brief: [tasks/T3.10.md](tasks/T3.10.md)
 
+### T3.11 — Phase Distortion Pulse is a pulse
+
+- Findings: RUI-F401 (medium, CONFIRMED)
+- Flags: CROSS-PLUGIN IMPACT, PRESET-IMPACT, LITERATURE. Model: opus. Runs alone: no. Ruling: before. Estimate: 50 min.
+- Prerequisites: T3.1
+- Touches: `dsp/include/krate/dsp/processors/phase_distortion_oscillator.h`: PhaseDistortionOscillator::computePulsePhase, PhaseDistortionOscillator::computePulseOutput; `dsp/tests/unit/processors/phase_distortion_oscillator_test.cpp`: +
+- Brief: [tasks/T3.11.md](tasks/T3.11.md)
+
+### T3.12 — Formant oscillator: a level per formant and vowel
+
+- Findings: RUI-F402 (medium, CONFIRMED)
+- Flags: CROSS-PLUGIN IMPACT, PRESET-IMPACT, LITERATURE. Model: opus. Runs alone: no. Ruling: before. Estimate: 50 min.
+- Prerequisites: none
+- Touches: `dsp/include/krate/dsp/processors/formant_oscillator.h`: FormantData5, kVowelFormants5, FormantOscillator::applyVowelPreset, FormantOscillator::interpolateVowels; `dsp/tests/unit/processors/formant_oscillator_test.cpp`: +
+- Brief: [tasks/T3.12.md](tasks/T3.12.md)
+
 ## Phase 4 — Dead parameters and preset data
 
 Every control does something or is gone, and the factory presets use features that work and sit at the right level.
@@ -587,7 +605,7 @@ Every control does something or is gone, and the factory presets use features th
 
 - Findings: RUI-061 (medium, CONFIRMED), RUI-084 (low, UNVERIFIED)
 - Flags: PRESET-IMPACT, VERIFY-FIRST. Model: opus. Runs alone: yes. Ruling: before. Estimate: 180 min.
-- Prerequisites: T1.5, T1.6, T1.7, T1.9, T1.10, T1.11, T1.13, T1.14, T1.15, T1.16, T2.18, T2.19, T2.20, T2.21, T2.24, T3.2, T3.3, T3.4, T3.7, T3.9, T4.1, T4.2, T4.3, T4.4, T4.6, T4.7
+- Prerequisites: T1.5, T1.6, T1.7, T1.9, T1.10, T1.11, T1.13, T1.14, T1.15, T1.16, T2.18, T2.19, T2.20, T2.21, T2.24, T3.2, T3.3, T3.4, T3.7, T3.9, T3.11, T3.12, T4.1, T4.2, T4.3, T4.4, T4.6, T4.7
 - Touches: `tools/ruinae_preset_generator.cpp`: *; `plugins/ruinae/resources/presets`: *; `plugins/ruinae/tests/unit/factory_preset_audio_test.cpp`: *
 - Brief: [tasks/T4.8.md](tasks/T4.8.md)
 

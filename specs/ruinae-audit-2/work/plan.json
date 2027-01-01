@@ -2106,7 +2106,7 @@
     }
    ],
    "creates": [],
-   "fix_notes": "Add the step corrections to HalfSine and ResSaw (RUI-049), then limit the knee from the pitch in Saw, Square and Pulse (RUI-050), with the 44.1 kHz cap so that the waveform is the same at every host rate. Low notes must stay bit-identical in RUI-050."
+   "fix_notes": "Add the step corrections to HalfSine and ResSaw (RUI-049), then limit the knee from the pitch in Saw, Square and Pulse (RUI-050), with the 44.1 kHz cap so that the waveform is the same at every host rate. Low notes must stay bit-identical in RUI-050. The papers give no number for the knee limit, so 3 dt stays our own measured figure. If T3.11 changes Pulse, the limit for its first segment is 6 v dt, with v = 0.5 + 0.5 distortion. For HalfSine the phase function of DAFx-11, equation 6, with d = 0.5 and v = 0.5 + 0.5 distortion has no jumps at all (-54 and -69 dB of aliasing at C6 without a step correction), but it changes the timbre: do not use it without asking the user."
   },
   {
    "task_id": "T3.2",
@@ -2273,7 +2273,7 @@
     }
    ],
    "creates": [],
-   "fix_notes": "Add the table levels and interpolate them like the bandwidths, with about 6 dB per octave added back for saw-like sources. Switch them on through a setter that is off by default, because formant_distortion.h and vowel_sequencer.h use the class. The flag for the old levels must be saved, so that an old project keeps its sound after it is saved again."
+   "fix_notes": "Add the table levels and interpolate them like the bandwidths, with about 6 dB per octave added back for saw-like sources. Switch them on through a setter that is off by default, because formant_distortion.h and vowel_sequencer.h use the class. The flag for the old levels must be saved, so that an old project keeps its sound after it is saved again. The bass levels were read in Csound tables D.6 to D.10. The fourth and fifth formants of the filter are not those of the table (A: 3300 / 4500 Hz here, 2450 / 2750 Hz there), so their levels fit only if their frequencies and bandwidths are replaced too; otherwise use the table for formants 1 to 3 only."
   },
   {
    "task_id": "T3.5",
@@ -2360,7 +2360,7 @@
     }
    ],
    "creates": [],
-   "fix_notes": "First-order antiderivative antialiasing for Sine and Triangle with one state per voice, next to WavefoldMath, so that the shared Wavefolder does not change. Lockhart keeps its path (RUI-051 has its own ruling). Keep the dry and wet signals aligned at a Mix between 0 and 1."
+   "fix_notes": "First-order antiderivative antialiasing for Sine and Triangle with one state per voice, next to WavefoldMath, so that the shared Wavefolder does not change. Lockhart keeps its path (RUI-051 has its own ruling). Keep the dry and wet signals aligned at a Mix between 0 and 1. Equations 45 and 50 of the wavefolder paper (Esqueda and others, Applied Sciences 7(12) 1328, 2017) confirm the method."
   },
   {
    "task_id": "T3.7",
@@ -2564,6 +2564,84 @@
    ],
    "creates": [],
    "fix_notes": "Record low-passed copies of the input for the octave-up and two-octaves-up ranges and let each grain read the one that fits its rate. Measure memory and CPU first and report them. Grains at Pitch 0 or below must read the unfiltered line, bit-identically."
+  },
+  {
+   "task_id": "T3.11",
+   "phase": 3,
+   "title": "Phase Distortion Pulse is a pulse",
+   "finding_ids": [
+    "RUI-F401"
+   ],
+   "prerequisites": [
+    "T3.1"
+   ],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "PRESET-IMPACT",
+    "LITERATURE"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "before",
+   "ruling_question": "The Pulse waveform is the Square waveform with softer edges: always half the period high, with odd harmonics only. (A) Make it a real pulse that narrows with Distortion, which changes the two factory presets that use it and makes it quieter than today; (B) leave the sound and correct the name or the manual.",
+   "ruling_default": "A.",
+   "estimate_min": 50,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/processors/phase_distortion_oscillator.h",
+     "symbols": [
+      "PhaseDistortionOscillator::computePulsePhase",
+      "PhaseDistortionOscillator::computePulseOutput"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/processors/phase_distortion_oscillator_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "The two-segment function and the formula for the mean are in the finding; both were recomputed. All other waveforms stay bit-identical. The two presets are re-levelled in T4.8."
+  },
+  {
+   "task_id": "T3.12",
+   "phase": 3,
+   "title": "Formant oscillator: a level per formant and vowel",
+   "finding_ids": [
+    "RUI-F402"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "PRESET-IMPACT",
+    "LITERATURE"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "before",
+   "ruling_question": "The Formant oscillator uses one fixed set of formant levels for all vowels, as its spec chose, so I, O and U are much brighter than in the published table and the vowels sound alike. (A) Use the published levels for every patch, which makes all Formant oscillator patches darker and 1.5 to 3 dB quieter; (B) keep the present levels.",
+   "ruling_default": "The same answer as for the Formant filter (T3.4), so that both sound like the same vowels; with A there, the old levels stay for older projects here too.",
+   "estimate_min": 50,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/processors/formant_oscillator.h",
+     "symbols": [
+      "FormantData5",
+      "kVowelFormants5",
+      "FormantOscillator::applyVowelPreset",
+      "FormantOscillator::interpolateVowels"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/processors/formant_oscillator_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "The levels are those of Csound tables D.6 to D.10 and are quoted in the finding. They apply as they are, without the 6 dB per octave of T3.4, because the oscillator makes the whole spectrum itself. If older projects keep the present levels, save one flag for the oscillator and the filter."
   },
   {
    "task_id": "T4.1",
@@ -3035,6 +3113,8 @@
     "T3.4",
     "T3.7",
     "T3.9",
+    "T3.11",
+    "T3.12",
     "T4.1",
     "T4.2",
     "T4.3",
@@ -3382,7 +3462,7 @@
    "model": "opus",
    "exclusive": false,
    "ruling": "before",
-   "ruling_question": "The Lockhart type does not fold; its curve is a one-sided saturator, as the archived spec 057 wrote it down. (A) Keep the sound and describe it correctly in the manual and the header; (B) add the published Lockhart folder as a further type and keep the present one for old patches.",
+   "ruling_question": "The Lockhart type does not fold; its curve is a soft clipper, as the archived spec 057 wrote it down. (A) Keep the sound and describe it correctly in the manual and the header; (B) add the published Lockhart folder as a further type and keep the present one for old patches.",
    "ruling_default": "A.",
    "estimate_min": 60,
    "touches": [
@@ -3406,7 +3486,7 @@
     }
    ],
    "creates": [],
-   "fix_notes": "With A only comments and the manual change, and applyLockhart stays bit-identical; Membrum and the wavefolder processor share it. With B take the equation from the paper the finding cites and add the type at the end of the list."
+   "fix_notes": "With A only comments and the manual change, and applyLockhart stays bit-identical; Membrum and the wavefolder processor share it. With B take the equation from the paper the finding cites and add the type at the end of the list. The curve clips on both sides (-0.514 and +0.486 at fold 10), so the title of the finding is wrong in calling it one-sided; it has no turning point at folds 1 to 10, so the finding itself holds. Equation for B (the paper, equation 28 and table 2): Vout = alpha V - lambda VT W(Delta exp(lambda beta V)), lambda = sgn(V), alpha = 2 RL / R, beta = (2 RL + R) / (R VT), Delta = RL Is / VT, with R = 15k, VT = 25.864 mV, Is = 1e-17, RL = 7.5k. One stage folds at 0.357 V. Use the chain of section 6: input times 10 drive, times 1/3, four stages, times 3, tanh. Compute in double or solve w + ln w = z, because beta V reaches 258 and overflows a float. Antialiasing per stage with equations 45, 46 and 50; four stages delay the wet signal by 2 samples, so delay the dry signal as well. The Lockhart model of the Digital delay (wavefolder_processor.h) uses the same curve."
   },
   {
    "task_id": "T5.9",
