@@ -2401,10 +2401,24 @@
      "symbols": [
       "+"
      ]
+    },
+    {
+     "file": "plugins/disrumpo/tests/dsp/tape_hysteresis_blend_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/disrumpo/tests/CMakeLists.txt",
+     "symbols": [
+      "+"
+     ]
     }
    ],
-   "creates": [],
-   "fix_notes": "Blend without the bias offset, so that no DC appears. RUI-074 (quiet signals lose about 10 dB because there is no AC bias) is a limit of the model: state it in the class comment, do not retune the curve. With the switch off the class must stay bit-identical; Disrumpo, Seraphis and Vorago use it."
+   "creates": [
+    "plugins/disrumpo/tests/dsp/tape_hysteresis_blend_test.cpp"
+   ],
+   "fix_notes": "RULING: no switch; the class itself blends the clean signal in, so every user of the Hysteresis model changes: Ruinae and Disrumpo (distortion_adapter.cpp:1541). Seraphis and Vorago use the Simple model, which must stay bit-identical. Blend without the bias offset, so that no DC appears. List the Disrumpo factory presets that select the Hysteresis model with their level before and after, and add the change to the Disrumpo changelog. RUI-074 (quiet signals lose about 10 dB because there is no AC bias) is a limit of the model: state it in the class comment, do not retune the curve."
   },
   {
    "task_id": "T3.8",
@@ -2968,7 +2982,7 @@
    "ruling": "before",
    "ruling_question": "The wow and flutter of Tape Wear changes only the level, by at most 1.3 %. Add a real pitch movement (about +-15 cents of wow and +-5 cents of flutter at full Wear)? It is heard in the 19 factory presets that set Wear. (A) Ruinae only; (B) Ruinae and the Tape mode of Iterum; (C) no.",
    "ruling_default": "A, through a depth setter that is 0 by default in TapeDelay.",
-   "estimate_min": 90,
+   "estimate_min": 130,
    "touches": [
     {
      "file": "dsp/include/krate/dsp/effects/tape_delay.h",
@@ -2997,10 +3011,28 @@
      "symbols": [
       "+"
      ]
+    },
+    {
+     "file": "plugins/iterum/src/processor/processor.cpp",
+     "symbols": [
+      "Processor::setupProcessing"
+     ]
+    },
+    {
+     "file": "plugins/iterum/tests/approval",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/iterum/tests/unit/processor",
+     "symbols": [
+      "+"
+     ]
     }
    ],
    "creates": [],
-   "fix_notes": "Modulate the head delay, with a depth set from the rate and the delay time so that the cents are the same at every time. Wear 0 and the default depth must stay bit-identical; the movement must not depend on the block size or the sample rate."
+   "fix_notes": "Modulate the head delay, with a depth set from the rate and the delay time so that the cents are the same at every time. Wear 0 and the default depth must stay bit-identical; the movement must not depend on the block size or the sample rate. RULING: both plugins get the movement, so Iterum switches the depth on as well (processor.cpp, beside tapeDelay_.prepare). Run plugin_tests and approval_tests; a changed golden reference of the Tape mode is expected only with Wear above 0, and every changed reference is listed for the user. Add the change to both changelogs."
   },
   {
    "task_id": "T4.7",
@@ -3280,7 +3312,9 @@
     "RUI-077",
     "RUI-078"
    ],
-   "prerequisites": [],
+   "prerequisites": [
+    "T4.8"
+   ],
    "flags": [
     "CROSS-PLUGIN IMPACT",
     "PRESET-IMPACT",
@@ -3291,7 +3325,7 @@
    "ruling": "before",
    "ruling_question": "The PolyBLEP triangle is 1.4 dB low with slightly curved edges, and saw and square lose 3 dB at 10 kHz and 7 dB at 15 kHz. A correction changes the sound of most patches here and in every plugin that uses the oscillator. (A) Accept both as the character of the oscillator and say so in the header; (B) correct the triangle only; (C) correct both.",
    "ruling_default": "A: no change of sound.",
-   "estimate_min": 60,
+   "estimate_min": 150,
    "touches": [
     {
      "file": "dsp/include/krate/dsp/primitives/polyblep_oscillator.h",
@@ -3311,10 +3345,28 @@
      "symbols": [
       "+"
      ]
+    },
+    {
+     "file": "plugins/gradus/src/dsp/audition_voice.h",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "tools/ruinae_preset_generator.cpp",
+     "symbols": [
+      "*"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/resources/presets",
+     "symbols": [
+      "*"
+     ]
     }
    ],
    "creates": [],
-   "fix_notes": "With A only the header comments change, with the measured numbers. With B or C the new shape is an option that only Ruinae switches on; Gradus and the shared synth classes stay bit-identical, and the factory levels have to be checked again."
+   "fix_notes": "RULING: correct both, for every patch and every user of PolyBlepOscillator, with no switch. Users today: the Ruinae voice (through oscillator_adapters.h and the carrier of the ring modulator) and the audition voice of Gradus; unison_engine.h, synth_voice.h and poly_synth_engine.h are in no plugin. Triangle: the naive triangle with 4-point polyBlamp4 corners in place of the leaky integrator, so that the level is the ideal 8 / pi^2 at every pitch; the coefficients of polyBlamp4 could not be compared with their paper, so prove them with the aliasing measurement of the test. Saw and square: a first-order high shelf behind the oscillator, designed from the measured loss (-3.1 dB at 10 kHz, -6.9 dB at 15 kHz at 44.1 kHz) and valid from 44.1 to 192 kHz; it must not lift the remaining aliases above the bars of the existing tests. sync_oscillator.h uses polyblep.h directly: do not change the kernels there. Afterwards compare the loudness of the Ruinae factory presets that use these waveforms and re-level them through the generator; this task runs after T4.8, so no other task may touch the presets at the same time."
   },
   {
    "task_id": "T5.5",
@@ -3453,18 +3505,21 @@
    "finding_ids": [
     "RUI-051"
    ],
-   "prerequisites": [],
+   "prerequisites": [
+    "T3.6",
+    "T5.11"
+   ],
    "flags": [
     "CROSS-PLUGIN IMPACT",
-    "PRESET-IMPACT",
-    "LITERATURE"
+    "LITERATURE",
+    "UI"
    ],
    "model": "opus",
    "exclusive": false,
    "ruling": "before",
    "ruling_question": "The Lockhart type does not fold; its curve is a soft clipper, as the archived spec 057 wrote it down. (A) Keep the sound and describe it correctly in the manual and the header; (B) add the published Lockhart folder as a further type and keep the present one for old patches.",
    "ruling_default": "A.",
-   "estimate_min": 60,
+   "estimate_min": 120,
    "touches": [
     {
      "file": "dsp/include/krate/dsp/primitives/wavefolder.h",
@@ -3483,10 +3538,49 @@
      "symbols": [
       "+"
      ]
+    },
+    {
+     "file": "dsp/include/krate/dsp/core/wavefold_math.h",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/src/engine/ruinae_voice.h",
+     "symbols": [
+      "RuinaeVoice::setDistortionFoldType",
+      "RuinaeVoice::processActiveDistortionBlock",
+      "RuinaeVoice::resetActiveDistortion"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/src/parameters/distortion_params.h",
+     "symbols": [
+      "kFoldTypeCount",
+      "registerDistortionParams"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/src/parameters/dropdown_mappings.h",
+     "symbols": [
+      "kFoldTypeStrings"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/src/plugin_ids.h",
+     "symbols": [
+      "kDistortionFoldTypeId"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/tests/unit/ruinae_voice_test.cpp",
+     "symbols": [
+      "+"
+     ]
     }
    ],
    "creates": [],
-   "fix_notes": "With A only comments and the manual change, and applyLockhart stays bit-identical; Membrum and the wavefolder processor share it. With B take the equation from the paper the finding cites and add the type at the end of the list. The curve clips on both sides (-0.514 and +0.486 at fold 10), so the title of the finding is wrong in calling it one-sided; it has no turning point at folds 1 to 10, so the finding itself holds. Equation for B (the paper, equation 28 and table 2): Vout = alpha V - lambda VT W(Delta exp(lambda beta V)), lambda = sgn(V), alpha = 2 RL / R, beta = (2 RL + R) / (R VT), Delta = RL Is / VT, with R = 15k, VT = 25.864 mV, Is = 1e-17, RL = 7.5k. One stage folds at 0.357 V. Use the chain of section 6: input times 10 drive, times 1/3, four stages, times 3, tanh. Compute in double or solve w + ln w = z, because beta V reaches 258 and overflows a float. Antialiasing per stage with equations 45, 46 and 50; four stages delay the wet signal by 2 samples, so delay the dry signal as well. The Lockhart model of the Digital delay (wavefolder_processor.h) uses the same curve."
+   "fix_notes": "RULING: add the type to Ruinae's distortion only; the present curve, applyLockhart and the Lockhart entries of the Digital delay (Ruinae, Iterum, Disrumpo) stay bit-identical. Names: the new entry is \"Lockhart\", the present one gets a name that says what it is, for example \"Lockhart Clip\", and the manual describes both. The state holds the index, so projects and presets keep their type. The normalized value does not: with four entries 0.5 no longer means Sine, so automation recorded for Fold Type plays another type; say so in the changelog. The curve clips on both sides (-0.514 and +0.486 at fold 10), so the title of the finding is wrong in calling it one-sided; it has no turning point at folds 1 to 10, so the finding itself holds. Equation for B (the paper, equation 28 and table 2): Vout = alpha V - lambda VT W(Delta exp(lambda beta V)), lambda = sgn(V), alpha = 2 RL / R, beta = (2 RL + R) / (R VT), Delta = RL Is / VT, with R = 15k, VT = 25.864 mV, Is = 1e-17, RL = 7.5k. One stage folds at 0.357 V. Use the chain of section 6: input times 10 drive, times 1/3, four stages, times 3, tanh. Compute in double or solve w + ln w = z, because beta V reaches 258 and overflows a float. Antialiasing per stage with equations 45, 46 and 50; four stages delay the wet signal by 2 samples, so delay the dry signal as well. The Lockhart model of the Digital delay (wavefolder_processor.h) uses the same curve."
   },
   {
    "task_id": "T5.9",
@@ -3496,11 +3590,11 @@
     "RUI-F306"
    ],
    "prerequisites": [
-    "T3.4"
+    "T3.4",
+    "T4.8"
    ],
    "flags": [
-    "PRESET-IMPACT",
-    "UI"
+    "PRESET-IMPACT"
    ],
    "model": "opus",
    "exclusive": false,
@@ -3510,28 +3604,10 @@
    "estimate_min": 45,
    "touches": [
     {
-     "file": "plugins/ruinae/src/controller/controller_view_sync.cpp",
-     "symbols": [
-      "Controller::syncWindow",
-      "+"
-     ]
-    },
-    {
-     "file": "plugins/ruinae/src/controller/editor_views.h",
-     "symbols": [
-      "+"
-     ]
-    },
-    {
      "file": "plugins/ruinae/src/engine/ruinae_voice.h",
      "symbols": [
-      "RuinaeVoice::setFilterResonanceFor"
-     ]
-    },
-    {
-     "file": "plugins/ruinae/resources/editor.uidesc",
-     "symbols": [
-      "Filter_Formant"
+      "RuinaeVoice::setFilterResonanceFor",
+      "RuinaeVoice::setFilterType"
      ]
     },
     {
@@ -3541,14 +3617,26 @@
      ]
     },
     {
-     "file": "plugins/ruinae/tests/unit/controller/editor_lifecycle_test.cpp",
+     "file": "plugins/ruinae/tests/unit/ruinae_voice_test.cpp",
      "symbols": [
       "+"
+     ]
+    },
+    {
+     "file": "tools/ruinae_preset_generator.cpp",
+     "symbols": [
+      "*"
+     ]
+    },
+    {
+     "file": "plugins/ruinae/resources/presets",
+     "symbols": [
+      "*"
      ]
     }
    ],
    "creates": [],
-   "fix_notes": "With B dim the knob per window through a ViewSlot and a watcher on the filter type, and leave the voice alone. With A map Q to FormantFilter::setBandwidthScale and touch only the voice and the manual."
+   "fix_notes": "RULING: map Q to FormantFilter::setBandwidthScale so that the default Q gives exactly 1.0 and a higher Q gives narrower formants, clamped to the range of the setter; the knob and its editor stay as they are. Also set it when the type changes to Formant, not only when the knob moves, and keep modulation of the resonance free of steps. Narrower formants must not change the level by more than the levels of T3.4 intend. List the factory presets with the Formant filter and another Q, with their sound before and after."
   },
   {
    "task_id": "T5.10",

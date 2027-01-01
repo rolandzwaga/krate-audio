@@ -308,7 +308,7 @@
     }
    ],
    "creates": [],
-   "fix_notes": "Add ContinuousBody::setExcitationLevel (default 1, so Vorago does not change) and let the input gain control aim at the target times that level. Smooth velocity_ in the voice over 10 to 20 ms and give the body the same smoothed value, so that gain control and input agree during a repeat. Snap both when a silent voice starts."
+   "fix_notes": "Add ContinuousBody::setExcitationLevel (default 1, so Vorago does not change) and let the input gain control aim at the target times that level. Smooth velocity_ in the voice over 10 to 20 ms and give the body the same smoothed value, so that gain control and input agree during a repeat. Snap both when a silent voice starts. RULING: the sustain level is heard as well. Pass velocity times the sustain level of the envelope to setExcitationLevel, not the running envelope value, so that the gain control still evens out the spectrum and the attack keeps its shape; a change of the sustain level while a note sounds follows with the same smoothing. Test: at velocity 1, sustain 0.5 is within 1.5 dB of 6 dB below sustain 1.0, for each of the five materials. List the factory presets by level before and after."
   },
   {
    "task_id": "T1.7",
@@ -3013,7 +3013,7 @@
    "ruling": "before",
    "ruling_question": "The Metal Plate table is not a free circular plate, and Glass rings like metal at the default. Should both follow the physics (Metal Plate changes its timbre, Glass rings shorter), or stay because presets were made with them?",
    "ruling_default": "Correct the plate table for Seraphis and leave Glass as it is.",
-   "estimate_min": 50,
+   "estimate_min": 70,
    "touches": [
     {
      "file": "dsp/include/krate/dsp/systems/continuous_body.h",
@@ -3030,7 +3030,7 @@
     }
    ],
    "creates": [],
-   "fix_notes": "Not confirmed: check the plate table against published free-plate values first. Both are data in the same table. WoodenHull in Vorago reads the same plate ratios; give it its own copy if only Seraphis changes. Check preset loudness after the change."
+   "fix_notes": "Not confirmed: check the plate table against published free-plate values first. Both are data in the same table. WoodenHull in Vorago reads the same plate ratios; give it its own copy if only Seraphis changes. Check preset loudness after the change. RULING: both, for Seraphis. Raise b1 of Glass from 0.50 to between 1.0 and 1.5 (SER-109) and choose the value by the measured decay against Metal Plate. Ice copies rows of Glass and WoodenHull reads the plate ratios: both must stay bit-identical, so give them their own copies."
   },
   {
    "task_id": "T5.3",
@@ -3260,10 +3260,12 @@
     "SER-110"
    ],
    "prerequisites": [
-    "T1.2"
+    "T1.2",
+    "T3.1"
    ],
    "flags": [
     "CROSS-PLUGIN IMPACT",
+    "PRESET-IMPACT",
     "LITERATURE"
    ],
    "model": "opus",
@@ -3271,7 +3273,7 @@
    "ruling": "before",
    "ruling_question": "The formants of Vowel and Choir move with the played note, so high notes lose the vowel. Accept this as the nature of a spectrum table, or add a formant envelope at fixed frequencies for these two spectra (a new feature)?",
    "ruling_default": "Accept it and describe it.",
-   "estimate_min": 30,
+   "estimate_min": 120,
    "touches": [
     {
      "file": "dsp/include/krate/dsp/processors/spectral_state.h",
@@ -3280,14 +3282,39 @@
      ]
     },
     {
+     "file": "dsp/include/krate/dsp/processors/spectral_state.cpp",
+     "symbols": [
+      "makeFactoryState"
+     ]
+    },
+    {
+     "file": "dsp/include/krate/dsp/systems/spectral_morph_engine.h",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
      "file": "dsp/include/krate/dsp/systems/seraphis_voice.h",
      "symbols": [
-      "SeraphisVoice::renderOneChunk"
+      "SeraphisVoice::renderOneChunk",
+      "SeraphisVoice::noteOn"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/seraphis_voice_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/seraphis/MANUAL.md",
+     "symbols": [
+      "+"
      ]
     }
    ],
    "creates": [],
-   "fix_notes": "Not confirmed. With the default only the comment in the header table says what the two spectra are, and no sound changes. With the other ruling the voice weights the amplitudes of these two spectra per note with an envelope at fixed frequencies. The Csound manual, Appendix D, supports the finding (formants are fixed in Hz) and gives the values for the other ruling: Vowel as tenor o, table D.24: 400 / 800 / 2600 Hz at 0 / -10 / -12 dB, bandwidths 70 / 80 / 100 Hz; Choir as tenor a, table D.21: 650 / 1080 / 2650 Hz at 0 / -6 / -7 dB, bandwidths 80 / 90 / 120 Hz. The choice of the two vowels is a suggestion: Vowel lies nearest to o, Choir matches no vowel of the table."
+   "fix_notes": "RULING: add the envelope. A state carries an optional envelope (three formants in Hz, dB and bandwidth); Vowel and Choir keep a neutral falling source spectrum and the envelope weights each partial by its real frequency, per note. The envelope takes part in a morph with the weight of its state, and a state without one is unchanged and bit-identical. An edited slot keeps what the user drew: no envelope on top of it. The envelope does not change the level of the note by more than 1 dB over C2 to C6. Vorago shares spectral_state and must stay bit-identical. Save no new parameter; if the editor display shows the partials, it shows the weighted levels. The Csound manual, Appendix D, supports the finding (formants are fixed in Hz) and gives the values for the other ruling: Vowel as tenor o, table D.24: 400 / 800 / 2600 Hz at 0 / -10 / -12 dB, bandwidths 70 / 80 / 100 Hz; Choir as tenor a, table D.21: 650 / 1080 / 2650 Hz at 0 / -6 / -7 dB, bandwidths 80 / 90 / 120 Hz. The choice of the two vowels is a suggestion: Vowel lies nearest to o, Choir matches no vowel of the table."
   },
   {
    "task_id": "T5.9",
