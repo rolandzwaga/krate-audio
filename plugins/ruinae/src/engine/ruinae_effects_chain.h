@@ -531,10 +531,11 @@ public:
     }
 
     /// @brief Set delay feedback amount (FR-015).
-    /// Forwarded to all delay types.
+    /// Forwarded to all delay types; the Tape type gets it per head (updateTapeFeedback()).
     void setDelayFeedback(float amount) noexcept {
+        delayFeedback_ = amount;
         digitalDelay_.setFeedback(amount);
-        tapeDelay_.setFeedback(amount);
+        updateTapeFeedback();
         pingPongDelay_.setFeedback(amount);
         granularDelay_.setFeedback(amount);
         spectralDelay_.setFeedback(amount);
@@ -613,9 +614,11 @@ public:
     }
     void setDelayTapeHeadEnabled(size_t index, bool enabled) noexcept {
         tapeDelay_.setHeadEnabled(index, enabled);
+        updateTapeFeedback();
     }
     void setDelayTapeHeadLevel(size_t index, float levelDb) noexcept {
         tapeDelay_.setHeadLevel(index, levelDb);
+        updateTapeFeedback();
     }
     void setDelayTapeHeadPan(size_t index, float pan) noexcept {
         tapeDelay_.setHeadPan(index, pan);
@@ -1597,6 +1600,20 @@ private:
             kModPreWarmMs * 0.001f * static_cast<float>(sampleRate_));
     }
 
+    /// @brief Share the Feedback among the tape heads (RUI-006).
+    /// TapeDelay feeds its amount back from every enabled head, after the head's level, into one delay line, so
+    /// the loop gain reaches amount x the sum of the head gains. Divided by that sum (when it is above 1) the
+    /// loop gain is the Feedback itself, as in the other delay types: 100 % is the edge of self-oscillation.
+    /// States older than v10 are converted on load (migratePreV10TapeFeedback).
+    void updateTapeFeedback() noexcept {
+        float headGains = 0.0f;
+        for (size_t i = 0; i < TapeDelay::kNumHeads; ++i) {
+            const TapeHead head = tapeDelay_.getHead(i);
+            if (head.enabled) headGains += dbToGain(head.levelDb);
+        }
+        tapeDelay_.setFeedback(delayFeedback_ / std::max(1.0f, headGains));
+    }
+
     /// @brief Complete a modulation type crossfade.
     void completeModCrossfade() noexcept {
         // Reset the outgoing effect
@@ -1674,6 +1691,7 @@ private:
         preWarmRemaining_ = 0;
         preWarmElapsed_ = 0;
         currentDelayTimeMs_ = 50.0f;
+        delayFeedback_ = TapeDelay::kDefaultFeedback;
         delayFadeState_ = SlotFadeState::Off;
         reverbFadeState_ = SlotFadeState::Off;
         delayFadeAlpha_ = 0.0f;
@@ -1729,6 +1747,7 @@ private:
     // Delay slot (5 types)
     DigitalDelay digitalDelay_;
     TapeDelay tapeDelay_;
+    float delayFeedback_ = TapeDelay::kDefaultFeedback; // the user's Feedback, before updateTapeFeedback()
     PingPongDelay pingPongDelay_;
     GranularDelay granularDelay_;
     SpectralDelay spectralDelay_;

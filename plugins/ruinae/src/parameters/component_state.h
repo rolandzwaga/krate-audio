@@ -78,6 +78,8 @@ bool readComponentStateFields(Packs& packs, ArpeggiatorParams& arp,
         packs.reverbParams_.size.store(size, std::memory_order_relaxed);
         packs.reverbParams_.damping.store(damping, std::memory_order_relaxed);
     }
+    // Before v10 every tape head fed the whole Feedback back (RUI-006): keep the tail of those Tape states
+    if (version < 10) migratePreV10TapeFeedback(packs.delayParams_);
 
     // Voice routes, sanitised (R-003, R-211): a damaged state must not hand the
     // voice router an index past its tables. All 16 are published in one write

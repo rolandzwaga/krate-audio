@@ -22,7 +22,9 @@ namespace Ruinae {
 // v9: same layout as v8; Spectral Shift reaches the audio, so older states load it at 0.5 (no shift);
 //     Formant Morph is an offset from the Formant Vowel, so older states load Vowel A (their sound);
 //     Voice LFO Rate and Shape are appended after the arp pack, older states load 1 Hz Sine (their sound).
-constexpr Steinberg::int32 kCurrentStateVersion = 9;
+// v10: same layout as v9; the Tape delay's Feedback is the loop gain of all its heads together, so older Tape
+//      states load it multiplied by the sum of the head gains (their sound).
+constexpr Steinberg::int32 kCurrentStateVersion = 10;
 
 // Processor Component ID
 // The audio processing component (runs on audio thread)

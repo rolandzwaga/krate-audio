@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Opening the editor no longer fills the muted steps of a Euclidean trance gate** — With Euclidean on, opening the SEQ page, or loading a preset or project with it open, set steps you had muted (or that Regen had set to rests) back to full level and changed the project, so the gate stopped gating. The steps now change only when you turn a Euclidean control.
 - **The host records and can undo the steps that the trance gate's Euclidean controls and Regen change** *(shared editor)* — They reached the host without the start and end of an edit.
+- **The Tape delay no longer builds up to an endless drone at its default Feedback** — Each of its three heads fed the full amount back, so with all heads on the repeats grew from 33 % upwards. Feedback is now the gain of all heads together: the repeats die away below 100 %, as in the other delay types, and above it the delay still self-oscillates. Older projects and presets that use Tape load a Feedback value up to three times as high (more with raised head levels, at most 120 %), so that their tails stay as they were.
 
 ## [1.3.2] - 2026-12-28
 

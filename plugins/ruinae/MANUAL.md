@@ -809,6 +809,8 @@ Models the warm, wobbly character of analog tape echo machines with three indepe
 
 Tape adds hiss only when Wear or Age is above 0; at Wear 0 and Age 0 it is silent with no input.
 
+The common **Feedback** is the gain of all enabled heads together, so the repeats die away below 100% however many heads play and whatever their levels.
+
 Each of the **three tape heads** has:
 
 | Control | Description |
