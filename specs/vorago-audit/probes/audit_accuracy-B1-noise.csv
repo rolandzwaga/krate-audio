@@ -1,0 +1,89 @@
+name;setup;metric;value;bar;verdict;suspect
+B-slope;NoiseGenerator alone, White, 50 Hz..12.8 kHz, theory 0;slope minus theory (dB/oct);0.008;bad > 1;ok;NoiseGenerator filter of this colour
+B-slope;NoiseGenerator alone, Pink, 50 Hz..12.8 kHz, theory -3;slope minus theory (dB/oct);-0.007;bad > 1;ok;NoiseGenerator filter of this colour
+B-slope;NoiseGenerator alone, Brown, 50 Hz..12.8 kHz, theory -6;slope minus theory (dB/oct);0.865;bad > 1;suspicious;NoiseGenerator filter of this colour
+B-slope;NoiseGenerator alone, Blue, 50 Hz..12.8 kHz, theory 3;slope minus theory (dB/oct);-0.054;bad > 1;ok;NoiseGenerator filter of this colour
+B-slope;NoiseGenerator alone, Violet, 50 Hz..12.8 kHz, theory 6;slope minus theory (dB/oct);-0.068;bad > 1;ok;NoiseGenerator filter of this colour
+B-level;NoiseOrganism alone, Vorago set-up, +30 dB make-up, level -18, slot 0 awake, Direct White;level (dBFS rms);-44.6761;-;info;
+B-level;NoiseOrganism alone, Vorago set-up, +30 dB make-up, level -18, slot 0 awake, Direct White;K level (LKFS);-46.6718;-;info;
+B-slope;NoiseOrganism alone, Vorago set-up, +30 dB make-up, level -18, slot 0 awake, Direct White;slope 100 Hz..6.4 kHz (dB/oct);-13.6516;-;info;
+B-sub20;NoiseOrganism alone, Vorago set-up, +30 dB make-up, level -18, slot 0 awake, Direct White;energy below 20 Hz against the whole (dB);-44.2301;-;info;
+B-swing;NoiseOrganism alone, Vorago set-up, +30 dB make-up, level -18, slot 0 awake, Direct White;level swing over 60 s, windows of 1 s (dB);8.226;bad > 12;suspicious;NoiseOrganism wander lanes / breathing / grains
+B-level;NoiseOrganism alone, Vorago set-up, +30 dB make-up, level -18, slot 0 awake, Direct Pink;level (dBFS rms);-30.6572;-;info;
+B-level;NoiseOrganism alone, Vorago set-up, +30 dB make-up, level -18, slot 0 awake, Direct Pink;K level (LKFS);-32.9593;-;info;
+B-slope;NoiseOrganism alone, Vorago set-up, +30 dB make-up, level -18, slot 0 awake, Direct Pink;slope 100 Hz..6.4 kHz (dB/oct);-16.6361;-;info;
+B-sub20;NoiseOrganism alone, Vorago set-up, +30 dB make-up, level -18, slot 0 awake, Direct Pink;energy below 20 Hz against the whole (dB);-35.0724;-;info;
+B-swing;NoiseOrganism alone, Vorago set-up, +30 dB make-up, level -18, slot 0 awake, Direct Pink;level swing over 60 s, windows of 1 s (dB);9.626;bad > 12;suspicious;NoiseOrganism wander lanes / breathing / grains
+B-level;NoiseOrganism alone, Vorago set-up, +30 dB make-up, level -18, slot 0 awake, Direct TapeHiss;level (dBFS rms);-31.3097;-;info;
+B-level;NoiseOrganism alone, Vorago set-up, +30 dB make-up, level -18, slot 0 awake, Direct TapeHiss;K level (LKFS);-33.6118;-;info;
+B-slope;NoiseOrganism alone, Vorago set-up, +30 dB make-up, level -18, slot 0 awake, Direct TapeHiss;slope 100 Hz..6.4 kHz (dB/oct);-16.4533;-;info;
+B-sub20;NoiseOrganism alone, Vorago set-up, +30 dB make-up, level -18, slot 0 awake, Direct TapeHiss;energy below 20 Hz against the whole (dB);-35.0724;-;info;
+B-swing;NoiseOrganism alone, Vorago set-up, +30 dB make-up, level -18, slot 0 awake, Direct TapeHiss;level swing over 60 s, windows of 1 s (dB);9.625;bad > 12;suspicious;NoiseOrganism wander lanes / breathing / grains
+B-level;NoiseOrganism alone, Vorago set-up, +30 dB make-up, level -18, slot 0 awake, Direct VinylCrackle;level (dBFS rms);-44.2147;-;info;
+B-level;NoiseOrganism alone, Vorago set-up, +30 dB make-up, level -18, slot 0 awake, Direct VinylCrackle;K level (LKFS);-46.1727;-;info;
+B-slope;NoiseOrganism alone, Vorago set-up, +30 dB make-up, level -18, slot 0 awake, Direct VinylCrackle;slope 100 Hz..6.4 kHz (dB/oct);-13.5011;-;info;
+B-sub20;NoiseOrganism alone, Vorago set-up, +30 dB make-up, level -18, slot 0 awake, Direct VinylCrackle;energy below 20 Hz against the whole (dB);-43.8025;-;info;
+B-swing;NoiseOrganism alone, Vorago set-up, +30 dB make-up, level -18, slot 0 awake, Direct VinylCrackle;level swing over 60 s, windows of 1 s (dB);26.735;bad > 12;bad;NoiseOrganism wander lanes / breathing / grains
+B-level;NoiseOrganism alone, Vorago set-up, +30 dB make-up, level -18, slot 0 awake, Direct Asperity;level (dBFS rms);-44.6761;-;info;
+B-level;NoiseOrganism alone, Vorago set-up, +30 dB make-up, level -18, slot 0 awake, Direct Asperity;K level (LKFS);-46.6718;-;info;
+B-slope;NoiseOrganism alone, Vorago set-up, +30 dB make-up, level -18, slot 0 awake, Direct Asperity;slope 100 Hz..6.4 kHz (dB/oct);-13.6516;-;info;
+B-sub20;NoiseOrganism alone, Vorago set-up, +30 dB make-up, level -18, slot 0 awake, Direct Asperity;energy below 20 Hz against the whole (dB);-44.2301;-;info;
+B-swing;NoiseOrganism alone, Vorago set-up, +30 dB make-up, level -18, slot 0 awake, Direct Asperity;level swing over 60 s, windows of 1 s (dB);8.226;bad > 12;suspicious;NoiseOrganism wander lanes / breathing / grains
+B-level;NoiseOrganism alone, Vorago set-up, +30 dB make-up, level -18, slot 0 awake, Direct Brown;level (dBFS rms);-26.5954;-;info;
+B-level;NoiseOrganism alone, Vorago set-up, +30 dB make-up, level -18, slot 0 awake, Direct Brown;K level (LKFS);-28.7963;-;info;
+B-slope;NoiseOrganism alone, Vorago set-up, +30 dB make-up, level -18, slot 0 awake, Direct Brown;slope 100 Hz..6.4 kHz (dB/oct);-19.0419;-;info;
+B-sub20;NoiseOrganism alone, Vorago set-up, +30 dB make-up, level -18, slot 0 awake, Direct Brown;energy below 20 Hz against the whole (dB);-42.3656;-;info;
+B-swing;NoiseOrganism alone, Vorago set-up, +30 dB make-up, level -18, slot 0 awake, Direct Brown;level swing over 60 s, windows of 1 s (dB);9.241;bad > 12;suspicious;NoiseOrganism wander lanes / breathing / grains
+B-level;NoiseOrganism alone, Vorago set-up, +30 dB make-up, level -18, slot 0 awake, Direct Blue;level (dBFS rms);-63.7707;-;info;
+B-level;NoiseOrganism alone, Vorago set-up, +30 dB make-up, level -18, slot 0 awake, Direct Blue;K level (LKFS);-65.4749;-;info;
+B-slope;NoiseOrganism alone, Vorago set-up, +30 dB make-up, level -18, slot 0 awake, Direct Blue;slope 100 Hz..6.4 kHz (dB/oct);-10.7078;-;info;
+B-sub20;NoiseOrganism alone, Vorago set-up, +30 dB make-up, level -18, slot 0 awake, Direct Blue;energy below 20 Hz against the whole (dB);-53.4465;-;info;
+B-swing;NoiseOrganism alone, Vorago set-up, +30 dB make-up, level -18, slot 0 awake, Direct Blue;level swing over 60 s, windows of 1 s (dB);9.119;bad > 12;suspicious;NoiseOrganism wander lanes / breathing / grains
+B-level;NoiseOrganism alone, Vorago set-up, +30 dB make-up, level -18, slot 0 awake, Direct Violet;level (dBFS rms);-83.8983;-;info;
+B-level;NoiseOrganism alone, Vorago set-up, +30 dB make-up, level -18, slot 0 awake, Direct Violet;K level (LKFS);-85.3411;-;info;
+B-slope;NoiseOrganism alone, Vorago set-up, +30 dB make-up, level -18, slot 0 awake, Direct Violet;slope 100 Hz..6.4 kHz (dB/oct);-7.7404;-;info;
+B-sub20;NoiseOrganism alone, Vorago set-up, +30 dB make-up, level -18, slot 0 awake, Direct Violet;energy below 20 Hz against the whole (dB);-58.5010;-;info;
+B-swing;NoiseOrganism alone, Vorago set-up, +30 dB make-up, level -18, slot 0 awake, Direct Violet;level swing over 60 s, windows of 1 s (dB);9.725;bad > 12;suspicious;NoiseOrganism wander lanes / breathing / grains
+B-level;NoiseOrganism alone, Vorago set-up, +30 dB make-up, level -18, slot 0 awake, Direct Grey;level (dBFS rms);-34.9326;-;info;
+B-level;NoiseOrganism alone, Vorago set-up, +30 dB make-up, level -18, slot 0 awake, Direct Grey;K level (LKFS);-37.1740;-;info;
+B-slope;NoiseOrganism alone, Vorago set-up, +30 dB make-up, level -18, slot 0 awake, Direct Grey;slope 100 Hz..6.4 kHz (dB/oct);-15.1213;-;info;
+B-sub20;NoiseOrganism alone, Vorago set-up, +30 dB make-up, level -18, slot 0 awake, Direct Grey;energy below 20 Hz against the whole (dB);-42.8460;-;info;
+B-swing;NoiseOrganism alone, Vorago set-up, +30 dB make-up, level -18, slot 0 awake, Direct Grey;level swing over 60 s, windows of 1 s (dB);9.381;bad > 12;suspicious;NoiseOrganism wander lanes / breathing / grains
+B-level;NoiseOrganism alone, Vorago set-up, +30 dB make-up, level -18, slot 0 awake, Direct Velvet;level (dBFS rms);-44.6357;-;info;
+B-level;NoiseOrganism alone, Vorago set-up, +30 dB make-up, level -18, slot 0 awake, Direct Velvet;K level (LKFS);-46.6025;-;info;
+B-slope;NoiseOrganism alone, Vorago set-up, +30 dB make-up, level -18, slot 0 awake, Direct Velvet;slope 100 Hz..6.4 kHz (dB/oct);-13.6458;-;info;
+B-sub20;NoiseOrganism alone, Vorago set-up, +30 dB make-up, level -18, slot 0 awake, Direct Velvet;energy below 20 Hz against the whole (dB);-43.7069;-;info;
+B-swing;NoiseOrganism alone, Vorago set-up, +30 dB make-up, level -18, slot 0 awake, Direct Velvet;level swing over 60 s, windows of 1 s (dB);9.877;bad > 12;suspicious;NoiseOrganism wander lanes / breathing / grains
+B-level;NoiseOrganism alone, Vorago set-up, +30 dB make-up, level -18, slot 0 awake, Direct VinylRumble;level (dBFS rms);-25.3435;-;info;
+B-level;NoiseOrganism alone, Vorago set-up, +30 dB make-up, level -18, slot 0 awake, Direct VinylRumble;K level (LKFS);-28.1254;-;info;
+B-slope;NoiseOrganism alone, Vorago set-up, +30 dB make-up, level -18, slot 0 awake, Direct VinylRumble;slope 100 Hz..6.4 kHz (dB/oct);-23.1768;-;info;
+B-sub20;NoiseOrganism alone, Vorago set-up, +30 dB make-up, level -18, slot 0 awake, Direct VinylRumble;energy below 20 Hz against the whole (dB);-38.5874;-;info;
+B-swing;NoiseOrganism alone, Vorago set-up, +30 dB make-up, level -18, slot 0 awake, Direct VinylRumble;level swing over 60 s, windows of 1 s (dB);11.552;bad > 12;suspicious;NoiseOrganism wander lanes / breathing / grains
+B-level;NoiseOrganism alone, Vorago set-up, +30 dB make-up, level -18, slot 0 awake, Direct RadioStatic;level (dBFS rms);-38.1561;-;info;
+B-level;NoiseOrganism alone, Vorago set-up, +30 dB make-up, level -18, slot 0 awake, Direct RadioStatic;K level (LKFS);-40.1517;-;info;
+B-slope;NoiseOrganism alone, Vorago set-up, +30 dB make-up, level -18, slot 0 awake, Direct RadioStatic;slope 100 Hz..6.4 kHz (dB/oct);-14.0170;-;info;
+B-sub20;NoiseOrganism alone, Vorago set-up, +30 dB make-up, level -18, slot 0 awake, Direct RadioStatic;energy below 20 Hz against the whole (dB);-44.2304;-;info;
+B-swing;NoiseOrganism alone, Vorago set-up, +30 dB make-up, level -18, slot 0 awake, Direct RadioStatic;level swing over 60 s, windows of 1 s (dB);8.225;bad > 12;suspicious;NoiseOrganism wander lanes / breathing / grains
+B-level;NoiseOrganism alone, Vorago set-up, +30 dB make-up, level -18, slot 0 awake, Direct Brown;level (dBFS rms);-26.5954;-;info;
+B-level;NoiseOrganism alone, Vorago set-up, +30 dB make-up, level -18, slot 0 awake, Direct Brown;K level (LKFS);-28.7963;-;info;
+B-slope;NoiseOrganism alone, Vorago set-up, +30 dB make-up, level -18, slot 0 awake, Direct Brown;slope 100 Hz..6.4 kHz (dB/oct);-19.0419;-;info;
+B-sub20;NoiseOrganism alone, Vorago set-up, +30 dB make-up, level -18, slot 0 awake, Direct Brown;energy below 20 Hz against the whole (dB);-42.3656;-;info;
+B-swing;NoiseOrganism alone, Vorago set-up, +30 dB make-up, level -18, slot 0 awake, Direct Brown;level swing over 60 s, windows of 1 s (dB);9.241;bad > 12;suspicious;NoiseOrganism wander lanes / breathing / grains
+B-level;NoiseOrganism alone, Vorago set-up, +30 dB make-up, level -18, slot 0 awake, FilteredWind;level (dBFS rms);-30.4035;-;info;
+B-level;NoiseOrganism alone, Vorago set-up, +30 dB make-up, level -18, slot 0 awake, FilteredWind;K level (LKFS);-32.0710;-;info;
+B-slope;NoiseOrganism alone, Vorago set-up, +30 dB make-up, level -18, slot 0 awake, FilteredWind;slope 100 Hz..6.4 kHz (dB/oct);-13.4793;-;info;
+B-sub20;NoiseOrganism alone, Vorago set-up, +30 dB make-up, level -18, slot 0 awake, FilteredWind;energy below 20 Hz against the whole (dB);-60.2001;-;info;
+B-swing;NoiseOrganism alone, Vorago set-up, +30 dB make-up, level -18, slot 0 awake, FilteredWind;level swing over 60 s, windows of 1 s (dB);13.893;bad > 12;bad;NoiseOrganism wander lanes / breathing / grains
+B-level;NoiseOrganism alone, Vorago set-up, +30 dB make-up, level -18, slot 0 awake, GranularDust;level (dBFS rms);-26.8561;-;info;
+B-level;NoiseOrganism alone, Vorago set-up, +30 dB make-up, level -18, slot 0 awake, GranularDust;K level (LKFS);-29.2528;-;info;
+B-slope;NoiseOrganism alone, Vorago set-up, +30 dB make-up, level -18, slot 0 awake, GranularDust;slope 100 Hz..6.4 kHz (dB/oct);-19.3712;-;info;
+B-sub20;NoiseOrganism alone, Vorago set-up, +30 dB make-up, level -18, slot 0 awake, GranularDust;energy below 20 Hz against the whole (dB);-39.7331;-;info;
+B-swing;NoiseOrganism alone, Vorago set-up, +30 dB make-up, level -18, slot 0 awake, GranularDust;level swing over 60 s, windows of 1 s (dB);9.666;bad > 12;suspicious;NoiseOrganism wander lanes / breathing / grains
+B-level;NoiseOrganism alone, Vorago set-up, +30 dB make-up, level -18, slot 0 awake, MetallicHiss;level (dBFS rms);-29.9871;-;info;
+B-level;NoiseOrganism alone, Vorago set-up, +30 dB make-up, level -18, slot 0 awake, MetallicHiss;K level (LKFS);-31.8205;-;info;
+B-slope;NoiseOrganism alone, Vorago set-up, +30 dB make-up, level -18, slot 0 awake, MetallicHiss;slope 100 Hz..6.4 kHz (dB/oct);-10.7368;-;info;
+B-sub20;NoiseOrganism alone, Vorago set-up, +30 dB make-up, level -18, slot 0 awake, MetallicHiss;energy below 20 Hz against the whole (dB);-55.6286;-;info;
+B-swing;NoiseOrganism alone, Vorago set-up, +30 dB make-up, level -18, slot 0 awake, MetallicHiss;level swing over 60 s, windows of 1 s (dB);10.668;bad > 12;suspicious;NoiseOrganism wander lanes / breathing / grains
+B-models;four models, type Brown, level -18;spread of the rms level (dB);3.808;bad > 10;ok;NoiseOrganism::kModelTrimDb
+B-models;four models, type Brown, level -18;spread of the K level (dB);3.275;bad > 10;ok;NoiseOrganism::kModelTrimDb
+B-types;Direct, twelve types, level -18;spread of the rms level (dB);58.555;bad > 10;bad;NoiseOrganism::kSourceDriveDb

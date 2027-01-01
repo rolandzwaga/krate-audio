@@ -1,0 +1,136 @@
+{
+  "findings": [
+    {
+      "title": "Neighbouring keys differ by up to 17 dB: the hidden 20 s feedback cloud inside each body rings on some notes only",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/systems/vorago_voice.h",
+      "line": "707-711",
+      "problem": "Vorago sets the recirculating cloud of both ContinuousBody instances to mix 0.25 and decay 20 s (component default 4 s). Its two static loops of about 0.1 s then have a feedback gain near 0.96 and act as a comb with very narrow, very high teeth. A steady drone partial that falls on a tooth is raised by up to 17 dB, one between the teeth is not. The modal part itself is level to 2 dB. No parameter reaches the cloud mix, so the player cannot correct it.",
+      "consequence": "The same patch is loud on one key and quiet on the next: about 7 dB between C2 and C#2, 15 to 18 dB at D#4 and F#4. Loud notes swell for more than 10 s after the attack. Any control that moves the pitch a little also moves the level: the Entropy macro drops the default patch by 9.8 dB at note 36, because its inharmonicity row pushes the fundamental off the tooth.",
+      "evidence": "Code: `b.setCloudMix(ContinuousBody::kDefaultCloudMix);  // (unchanged) 0.25` and `b.setCloudDecaySec(20.0f);  // component 4.0`. Probe A4 / A5 (Processor, one body): spread over notes 24..84 26.6 dB for StoneChamber and 26.6 dB for SteelTank, with the same loud notes (66, 80, 78, 64), so it is not the material; note 66 -5.6 LKFS, note 68 -22.3 LKFS. The probe's own suspect text (few modes near the partials) is wrong. Own check, ContinuousBody StoneChamber fed by HarmonicCloud with Vorago's settings, RMS of seconds 16..20, every semitone 24..84: cloud mix 0: spread 1.9 dB, largest semitone step 0.2 dB; mix 0.25 decay 4 s: 12.7 and 11.3 dB; mix 0.25 decay 20 s (shipped): 19.0 and 17.6 dB; mix 0.08 decay 20 s: 9.4 and 7.8 dB. Note 36, inharmonicity 0.015 / 0.03 / 0.07 (Entropy 1): -13.3 / -18.7 / -21.0 dB.",
+      "suggested_fix": "dsp/include/krate/dsp/systems/vorago_voice.h, VoragoVoice::prepare(), body block: replace b.setCloudMix(ContinuousBody::kDefaultCloudMix) by b.setCloudMix(kBodyCloudMix) with a new constant `static constexpr float kBodyCloudMix = 0.0f;` and a comment with the numbers above. The space comes from CavernVerb. Leave continuous_body.h alone (Seraphis uses it). A small non-zero value does not help: 0.08 still gives 9.4 dB. Every preset changes in level and loses the body's own reverb, so let the user confirm by ear, then re-check the preset levels (tools/vorago_preset_defs.h, kMasterGainId) and the reference fingerprints.",
+      "failing_test": "TEST_CASE(\"VoragoVoice_BodyLevelIsEvenOverTheKeyboard\", \"[systems][vorago]\") in dsp/tests/unit/systems/vorago_voice_test.cpp: 48 kHz, envelope stages 10 ms, ecosystem depth, noise level, resonance mix, ecology mix, bloom depth, mutation, drift and breathing at 0 or off, body mix 1. For notes 60..68 in semitones hold each note on a fresh voice for 12 s and take the RMS of seconds 10..12. REQUIRE the largest step between two semitones <= 3 dB (today about 15 dB at 62 to 63 and 17 dB at 66 to 67)."
+    },
+    {
+      "title": "Every note is sharp: Cloud Inharmonicity stretches the fundamental, 13 cents in the default patch and up to 71 cents in factory presets",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/systems/vorago_voice.h",
+      "line": "1017",
+      "problem": "noteOn passes the played frequency to the cloud, which multiplies every partial n, the first included, by sqrt(1 + B * n^2). Vorago sets B = 0.015 by default and lets parameter 203 go to 0.1, and nothing compensates the first partial. The sub, the resonance anchors and the bodies are tuned to the unstretched note, so the voice also disagrees with its own parts.",
+      "consequence": "Vorago does not match a tuner or any other instrument in the song: default patch +12.9 cents on every key, Iron Plate (B 0.085) +71, Steam Vent (0.07) +59, Hull Resonance (0.06) +50, Feeding Loops (0.045) +38, Glass Well (0.04) +34 cents. Against a track in tune a held drone beats all the time. The Entropy macro (B up to 0.07) bends a held note up by another 46 cents.",
+      "evidence": "harmonic_cloud.h:1367-1368 `const float stretch = std::sqrt(1.0f + inharmonicity_ * n * n); const float f = fundamentalHz_ * ratioG * stretch;`, vorago_voice.h:609 `setInharmonicity(0.015f);`, vorago_voice.h:1017 `cloud_.setFundamentalHz(frequencyHz);`. Probe A1: fundamental off by 12.888 cents on notes 24 to 84 at B 0.015, 0.000 cents at B 0. Full default patch (A2, A3): 12.6 to 13.4 cents. Preset values from tools/vorago_preset_defs.h, cents = 600 * log2(1 + B).",
+      "suggested_fix": "dsp/include/krate/dsp/systems/vorago_voice.h: add a member `float noteHz_` and a private `void writeCloudFundamental() noexcept { cloud_.setFundamentalHz(noteHz_ / std::sqrt(1.0f + cloud_.getInharmonicity())); }`. In noteOn store noteHz_ = frequencyHz and call it instead of cloud_.setFundamentalHz(frequencyHz); in setInharmonicity(B) call it after cloud_.setInharmonicity(B) when noteHz_ > 0. Partial 1 then stays on the played note, the ratios between the partials do not change, and the frequency write is phase-continuous. Do not change harmonic_cloud.h (shared with Seraphis). If the bloom pitch fix (bloom-cloud.json, first finding) also changes the stretch of child slots, apply that one first and use its reference.",
+      "failing_test": "TEST_CASE(\"VoragoVoice_FundamentalIsInTuneAtEveryInharmonicity\", \"[systems][vorago]\") in dsp/tests/unit/systems/vorago_voice_test.cpp: voice at 48 kHz, drift depth 0, ecosystem depth 0, bloom 0, body mix 0, envelope stages 10 ms. For notes 36 and 60 and B in {0, 0.015, 0.085}: noteOn, render 4 s, measure the strongest line within +-100 cents of the note with a windowed DFT over 2 s. REQUIRE an error <= 1 cent (today 12.9 at 0.015 and 70.6 at 0.085). Second case: change B from 0.015 to 0.07 on a held note, REQUIRE <= 1 cent after 1 s."
+    },
+    {
+      "title": "The default patch and 9 presets nearly cancel in mono: the early reflections put left and right in opposite phase on a third of the keys",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/effects/cavern_verb.h",
+      "line": "1207-1221",
+      "problem": "Six fixed taps go to the left and six others to the right, down to the lowest bass. For a steady low partial each side is a static comb, and the two sides often come out in opposite phase. Space Mix is 1.0 by default, and on a held note the early reflections are 15 dB louder than the late field, so this is most of what one hears. Space Width acts on the late field only and cannot correct it.",
+      "consequence": "On a phone, a mono club system or a mono bus the drone loses about 10 dB at note 36, and in stereo its bass has no centre. Presets over 6 dB loss: - Init -, Lightless, Erosion, Fogbound, Teeming, Singing Colony, Growth Ring, Haunted Colony, Sudden Chasm and Spore Drift.",
+      "evidence": "Code: `if (taps_[i].rightSide) { erR += y; } else { erL += y; }` with `taps_[i].rightSide = ((i & 1u) != 0u);`. Probe, default patch, note 36: correlation -0.87, mono loss 10.2 dB; Space Early Level 0: correlation +0.07, loss 2.7 dB, level -45.0 instead of -30.4 dB K; Space Mix 0: +0.64, 1.2 dB; Space Width 0: still -0.87. Sudden Chasm 11.6 dB, Growth Ring 11.2 dB. The 12 taps computed as a filter at the default Early Size: note 36 correlation -0.9, loss 11.6 dB, which matches; over notes 24 to 72 the loss of the fundamental is above 6 dB on 15 of 49 keys and the level varies by 12 dB (-3.6 to -15.8 dB). Early Size 80 ms and 400 ms give 16 and 15 keys.",
+      "suggested_fix": "dsp/include/krate/dsp/effects/cavern_verb.h, tap loop: make the early reflections mono and comb-free in the bass. Split at 150 Hz with two cascaded one-poles per path (new constant kEarlyBassHz = 150): high-pass the sums erL and erR, and add to both channels the same low-passed first tap (i = 0) at gain kEarlyBassGain = 0.42, which is the power sum of one side's six taps. Invert the sign of the low band, as a 2nd-order crossover needs. Apply it before erScratchL_/erScratchR_ are written and leave erMono, the send to the late field, unchanged. Clear the filter states where the taps_[i].state values are cleared. Note 36 then keeps about the level of the average key. CavernVerb_EarlyReflectionGeometry reads the taps from an impulse and may need its window moved to the high-passed taps. The sound of the default patch changes: user confirms by ear.",
+      "failing_test": "TEST_CASE(\"CavernVerb_EarlyReflectionsKeepTheBassInMono\", \"[effects][cavern]\") in dsp/tests/unit/effects/cavern_verb_test.cpp: default CavernVerb at 48 kHz, breath, damper depth and early send 0 (no late field). For the frequencies of notes 24 to 43 feed a 0.1 sine to both inputs for 2 s and take the last second. REQUIRE mean channel power over the power of (L+R)/2 <= 3 dB on every note (today 11.6 dB at note 36, 14.0 dB at note 35) and a spread of the channel power over the notes <= 6 dB."
+    },
+    {
+      "title": "On a held note the cavern's late field is 15 dB below its early reflections, so Space Darkness, Width, the dampers and the Depth macro are not heard",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/effects/cavern_verb.h",
+      "line": "1294-1301",
+      "problem": "The output adds the late engine at unity to the early reflections at level 0.8, with no make-up for the level the late field reaches on a steady low tone. Everything that only shapes the late field is then masked.",
+      "consequence": "Five Space knobs and one of the twelve macros seem dead while a note sounds, which for a drone is nearly all the time. Cathedral Void and Abyssal Wind store Depth, Darkness and Decay values that change nothing audible over 24 s.",
+      "evidence": "Code: `outL[k] = (dryG * dL) + (wetG * (engineOutL_[k] + erLg));`. Default patch, note 36: -30.4 dB K, with Early Level 0 -45.0 dB K. Full travel of Space Darkness: residual -45 dB, Damper Depth -54 dB, Damper Rate -52 dB, Width -22 dB, none above the seed floor or the fixed minima. Depth macro 0 to 1: long-term spectrum 1.7 dB, level 0.1 dB, all four steps under the minima; Wind Through Basalt 0.8 dB. Cathedral Void without its Depth value: residual -48 dB; Abyssal Wind without its Darkness and Decay: -49 dB.",
+      "suggested_fix": "cavern_verb.h: add a constant late make-up (kLateMakeupGain, start at 2.8 = 9 dB) on engineOutL_ / engineOutR_ where they are mixed. Measure it on the default patch and on a wet preset so that the late field lies 3 to 6 dB under the early one. User confirms by ear, because tails get louder in every wet preset.",
+      "failing_test": "TEST_CASE(\"CavernVerb_LateFieldIsHeardUnderAHeldNote\", \"[effects][cavern]\") in dsp/tests/unit/effects/cavern_verb_test.cpp: default settings, steady sum of 65.4, 98 and 131 Hz sines for 20 s; RMS of the last 10 s with Early Level 0 and with Early Send 0. REQUIRE late minus early >= -8 dB (today about -15 dB in the default patch)."
+    },
+    {
+      "title": "The Darkness macro makes no audible change in the default patch and in both tested presets",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/systems/vorago_macro_matrix.h",
+      "line": "319-336",
+      "problem": "The macro's rows darken the cloud tilt, the cavern's loop damping and the smear tilt. At Body Mix 1 the bodies already leave everything above 150 Hz about 40 dB below the fundamental, and the cavern row acts on a late field that is masked. So all three rows work on parts of the sound nobody hears.",
+      "consequence": "The first macro of a dark-ambient instrument does nothing at any position for a player who starts from the default patch.",
+      "evidence": "Rows: CloudSpectralTiltDb -4 to -10 dB, CavernDarkness 0.8 to 1.0, SmearTilt 0 to -0.5. Macro 0 to 1, note 36, 30 s: long-term spectrum changes by 0.2 dB (default), 0.2 dB (Wind Through Basalt) and 0.1 dB (Tectonic Floor), centroid stays at 61 / 58 / 46 Hz, level +0.2 / +0.4 / +0.1 dB. Energy above 150 Hz in the default patch: -40.4 dB; with Body Mix 0: -21.5 dB.",
+      "suggested_fix": "VoragoMacroMatrix::kRows: give Darkness a row that acts behind the bodies, on sound that is heard. Candidate: BodyMix lowered by a base change to about 0.6 in the default patch, so that there is a spectrum to darken, and a Darkness row that returns it to 1. Any new default changes the sound and needs the user's ruling; the alternative is a low-pass on the voice sum driven by Darkness.",
+      "failing_test": "TEST_CASE(\"VoragoProcessor_DarknessMacroIsAudible\", \"[vorago][macros]\") in plugins/vorago/tests/integration/processor_audio_test.cpp: default patch with 1 s stages, note 36, 20 s, Darkness 0 against 1, same seed. REQUIRE a mean difference of the third-octave spectrum (bands within 40 dB of the loudest) >= 2 dB (today about 0.2 dB)."
+    },
+    {
+      "title": "Body Damping does nothing at drone pitches, and three presets store it without effect",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/systems/vorago_voice.h",
+      "line": "1489-1496",
+      "problem": "Vorago passes the knob straight to ContinuousBody, where for every modal material it only scales the loss term b3 * f^2. At 65 Hz this term is about a thousandth of the constant loss b1, and even full damping (33 times b3) adds at most 8 per cent. The knob starts to matter above several hundred Hz, where Vorago has almost no signal.",
+      "consequence": "The knob is inaudible from 0 to 100 %. The body rows of the Age and Weight macros are empty too. Tectonic Floor, Entropic Hum and Steam Vent store values that are not heard.",
+      "evidence": "continuous_body.h:2380 `return p.damping.b3 * (1.0f + (kDampingB3Scale * damping_));` with kDampingB3Scale 32, b1 0.45 to 1.6 and b3 8e-8 to 9e-7 for the dark modal materials, decay rate b1 + b3 * f^2. Full travel at note 36: level 0.1 dB, spectrum 0.03 dB, residual -39.7 dB. Presets with the value back at default: Tectonic Floor -57.5 dB, Entropic Hum -55.2 dB, Steam Vent -40.4 dB.",
+      "suggested_fix": "vorago_voice.h: let Body Damping also shorten the bodies' ring. Keep bodyResonanceBase_ and bodyDampingBase_ and pass setResonance(bodyResonanceBase_ * (1 - 0.6 * max(0, damping - 0.25) / 0.75)) to both bodies from setBodyDamping and setBodyResonance, so the default 0.25 stays unchanged. getBodyResonance() returns the base.",
+      "failing_test": "TEST_CASE(\"VoragoVoice_BodyDampingShortensTheRing\", \"[systems][vorago]\") in dsp/tests/unit/systems/vorago_voice_test.cpp: body mix 1, note 36, damping 0.25 against 1, short release; REQUIRE the time to fall 30 dB after the envelope has ended to be at least 30 % shorter at damping 1."
+    },
+    {
+      "title": "Ten factory presets store a Ghost Peak Level that is never heard, because their Ecosystem Depth is 0",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/systems/vorago_engine.h",
+      "line": "1757-1759",
+      "problem": "The ghost level is the stored peak times a request that only the ecosystem or a scheduled ghost event raises. With Ecosystem Depth 0 the request is exactly 0 until such an event comes, minutes later at the default Event Rate. The knob gives no hint of this.",
+      "consequence": "Strung Abyss, Chamber Drone, Hull Ark, Column Hymn, Cavern Wall, Glass Sphere, Sudden Chasm, Dead Air, Abyssal Wind and Steam Vent sound as if the ghost layer were off. In Dead Air (0.45) and Steam Vent (0.60) the value is not small. A user who turns the knob in these presets hears nothing.",
+      "evidence": "Code: `atmos_.setLevel(ghostPeak_ * ghost);` and, in the voice, `ghostRequest_ = combineWake(0.0f, ecosystem lane, scheduler lane)`. Ghost section stored against default, 24 s: residual -300 dB (bit-identical) in all ten; Hull Ark also over 180 s; Abyssal Wind over 180 s -22 dB. All ten set kEcosystemDepthId 0.0 in tools/vorago_preset_defs.h.",
+      "suggested_fix": "vorago_engine.h, runPreRenderControlStep(): when at least one voice renders, use std::max(ghost, kGhostRestRequest) with a new constant of 0.25 for the setLevel call only, not for the event trigger latch. The default patch has peak 0 and does not change. Or ask the user to keep the burst-only law, and then set the ten stored values to 0 and say so in the knob's tooltip.",
+      "failing_test": "TEST_CASE(\"VoragoEngine_GhostLevelWorksWithoutTheEcosystem\", \"[systems][vorago]\") in dsp/tests/unit/systems/vorago_engine_test.cpp: ecosystem depth 0, one held note, 20 s, ghost peak 0 against 0.6, same seed; REQUIRE a residual above -40 dB (today bit-identical)."
+    },
+    {
+      "title": "Factory presets differ by 30 dB in loudness at the same key",
+      "severity": "medium",
+      "file": "tools/vorago_preset_defs.h",
+      "line": "861",
+      "problem": "The Master Gain of a preset is only lowered where a render came near the peak limit; nothing aligns the loudness of the bank. Most presets leave it at the default.",
+      "consequence": "Stepping through the browser goes from nearly silent to very loud. Loud, note 36, LKFS: Stone Gravity -10.9, Dead Air -11.7, Monolith -15.0, Singing Colony -15.2. Quiet: Endless Descent -40.5, Cathedral Void -37.6, Glass Well -35.1, Lightless -32.2.",
+      "evidence": "Seconds 20 to 30 of a held note 36, bank median -26.4 LKFS; only presets that reached their level before 20 s are named. Notes 36 + 43: Stone Gravity -8.6, Endless Descent -36.2. Line 861 is one of the re-levels made against a peak, `{kMasterGainId, 0.47203044}, // 0 -> -0.5 dB`. Feedback Mire (-57.4) and Feeding Loops (-67.1) are far lower for another reason: their Ecology Mix of 0.9 to 0.95 (feedback-ecology.json, first finding).",
+      "suggested_fix": "After the sound fixes of this audit, level the bank in tools/vorago_preset_defs.h: set kMasterGainId per preset so that seconds 30 to 60 of note 36 read -22 LKFS +- 4 dB, within the peak limit already in use. Master Gain can add only 6 dB, so for quiet presets also raise the source that is turned down. Regenerate the presets with tools/vorago_preset_generator.cpp.",
+      "failing_test": "TEST_CASE(\"Vorago_FactoryPresetLoudness\", \"[vorago][presets][long]\") in plugins/vorago/tests/integration/preset_sweep_test.cpp: render every factory preset through the Processor, note 36 for 60 s, K-weighted level of the last 30 s; REQUIRE every preset within 6 dB of the bank median."
+    },
+    {
+      "title": "Envelope Stage 4 Time is inaudible",
+      "severity": "low",
+      "file": "dsp/include/krate/dsp/systems/vorago_voice.h",
+      "line": "337-341",
+      "problem": "Stage 4 only moves the level from 0.92 to 0.85 (0.7 dB), and the bodies' automatic gain then removes that.",
+      "consequence": "The knob does nothing a listener can hear; Stage 2 and 3 are close to it.",
+      "evidence": "kDefaultStageLevels{1.00f, 0.80f, 0.92f, 0.85f, ...}; full travel of Stage 4 Time: level 0.1 dB, residual -43.5 dB.",
+      "suggested_fix": "vorago_voice.h: apply the envelope behind the bodies (see the velocity finding in voice-body.json) and widen the fixed stage levels, for example 1.0 / 0.6 / 0.85 / 0.7.",
+      "failing_test": ""
+    },
+    {
+      "title": "With a short Space Decay the Darkness control cuts the mid-range decay to a fraction of the value shown",
+      "severity": "low",
+      "file": "dsp/include/krate/dsp/effects/cavern_verb.h",
+      "line": "618-621",
+      "problem": "Darkness maps to a loop damping of 0.5 to 1 that does not depend on the decay time, so at short decays it dominates from 250 Hz up.",
+      "consequence": "Decay 2 s at Darkness 1 rings 0.35 s at 500 Hz; at the default 20 s the error is only 16 %.",
+      "evidence": "Measured T60 at Decay 2 s: 250 Hz 1.29 s and 500 Hz 0.97 s at Darkness 0.5, 0.42 s and 0.35 s at Darkness 1; `engine_.setDamping(kCavernDampingFloor + ...)`.",
+      "suggested_fix": "cavern_verb.h: reduce the damping passed on by setDarkness when ctlDecay_ is under about 8 s, and call it again from setDecaySeconds.",
+      "failing_test": ""
+    }
+  ],
+  "covered": [
+    "specs/vorago-audit/probes/audit_accuracy-results.txt",
+    "specs/vorago-audit/probes/audit_audibility-results.txt",
+    "specs/vorago-audit/probes/audit_accuracy.cpp.txt",
+    "specs/vorago-audit/probes/audit_audibility.cpp.txt",
+    "dsp/include/krate/dsp/systems/vorago_voice.h",
+    "dsp/include/krate/dsp/systems/vorago_engine.h",
+    "dsp/include/krate/dsp/systems/vorago_macro_matrix.h",
+    "dsp/include/krate/dsp/systems/continuous_body.h",
+    "dsp/include/krate/dsp/systems/harmonic_cloud.h",
+    "dsp/include/krate/dsp/systems/bloom_engine.h",
+    "dsp/include/krate/dsp/effects/cavern_verb.h",
+    "tools/vorago_preset_defs.h"
+  ],
+  "not_checked": [
+    "Not repeated here, because another hunter already reported the same cause and the probe only confirms it. voice-body.json: velocity has no effect (F7: 0.00 dB between velocity 1 and 0.3 at Body Mix 1, 10.48 dB at Body Mix 0), release ends at 8 s (F7: -283 dB half way through a 20 s release), Body Mix moves the level by 17.8 dB. sub-smear.json: sub stays on a released low note (D4: 10.3 to 12.0 s, then a pitch step within 1 of 47 periods), sub sounds without notes at Tracking below 1 (D3: -35.1 and -41.1 dBFS before the first note).",
+    "Same, noise.json: 58.6 dB between the 12 noise types (B1), Comb Freq dead above 1000 Hz (B2: 0.0000 dB difference up to 19845 Hz). lit-noise-resonance.json: Filtered Wind. ecosystem-events.json: Event Rate waits out the old interval (five settings bit-identical over 48 s), Bloom Depth swamped by the colony. feedback-ecology.json: Ecology Mix and Loop Gain, Feedback Mire and Feeding Loops near silence (-40 dBFS only after 66 s and 39 s at note 36). macros-parameters.json: Life macro clamped (spectrum change 0.2 dB).",
+    "Bloom settings that are bit-identical over 24 s (17 presets) or 180 s (Bloom Colony, Crowded Dark): blooms come minutes apart and one fixed seed was rendered, so this is no proof of a defect; no render long enough to judge them was made.",
+    "The 9.8 to 13.9 dB level swings over 120 s with Resonance Mix 0.5 and the ecosystem on (C3): the cause was not isolated; slow movement is intended, and resonance.json covers the clipping of the network.",
+    "Judged to be no defect: sub tones weakened by the 18 Hz high-pass and the 120 Hz low-pass, attacks of 8 to 25 s, click ratios below the bar, level loss of Pressure and Mass through their own rows, Drift Depth / Mutation / Stereo Spread (the probe's features cannot see them), Saturation at low level.",
+    "The suggested fixes were not built or rendered. Only the cloud-mix values of the first finding were measured, on one body outside the voice."
+  ]
+}

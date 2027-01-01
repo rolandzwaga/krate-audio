@@ -1,0 +1,130 @@
+{
+  "findings": [
+    {
+      "title": "Releasing a key during the attack makes the note jump louder (up to 60 dB) instead of fading",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/systems/vorago_voice.h",
+      "line": "1039-1042, 2690-2701",
+      "problem": "In Standard mode stage 0 of the envelope runs linear (output u) and the voice bends it to u^4 (shapeAttack), but only while the envelope state is Running in stage 0. noteOff() calls mse_.gate(false); the release then starts from the envelope's own output, which is the unbent u. The applied gain steps from u^4 to u in one sample.",
+      "consequence": "With the default 20 s attack every note released before the attack ends gets a sudden swell: a key tapped for 2 s is silent while held and becomes audible after the release, and a key released at 10 s jumps by 18 dB and then rings with a 45 s release. A short or wrong key press gives a loud unwanted tail.",
+      "evidence": "Code: 'float e = mse_.process(); if (mse_.getCurrentStage() == 0 && mse_.getState() == MultiStageEnvState::Running) { e = shapeAttack(e); }' and noteOff: 'cloud_.noteOff(); mse_.gate(false);'. Measured on VoragoVoice, 48 kHz, default patch, 65.4 Hz, velocity 1: getEnvelopeOutput() in the sample before / after noteOff: at 2 s 0.00010 -> 0.09997 (+60 dB), at 5 s 0.00391 -> 0.24993 (+36 dB), at 10 s 0.0625 -> 0.4999 (+18 dB), at 15 s 0.316 -> 0.750 (+7.5 dB). Voice RMS, last second before the release -> second second after it: 2 s: -110.4 -> -28.3 dB, 5 s: -63.7 -> -28.2 dB, 10 s: -45.0 -> -26.1 dB.",
+      "suggested_fix": "(1) dsp/include/krate/dsp/processors/multi_stage_envelope.h: append a public method 'void overrideOutput(float level) noexcept' that, for a finite level, sets output_ = std::clamp(level, 0, 1) and nothing else (comment: for an owner that reshapes a stage). (2) dsp/include/krate/dsp/systems/vorago_voice.h, noteOff(), before mse_.gate(false): 'if (envMode_ == EnvelopeMode::Standard && mse_.getState() == MultiStageEnvState::Running && mse_.getCurrentStage() == 0) { mse_.overrideOutput(shapeAttack(mse_.getOutput())); }'. shapeAttack reads getStageProgress(), which still holds the last rendered sample's value, so the release starts exactly at the gain last applied. Tried in a scratch copy: the step at 5, 10 and 15 s is 0.0 dB, and the 2 s note stays below -100 dB.",
+      "failing_test": "TEST_CASE(\"VoragoVoice_NoteOffInAttackStartsFromTheShapedLevel\", \"[systems][vorago]\") in dsp/tests/unit/systems/vorago_voice_test.cpp: prepare at 48 kHz, setEnvelopeStageTimeMs(0, 2000), noteOn(65.4f, 1.0f); for each release time 0.2, 0.5, 1.0 and 1.5 s (a fresh voice each): render up to it in 64-sample blocks, read before = getEnvelopeOutput(), noteOff(), render one 64-sample block while tracking the largest getEnvelopeOutput(). Require after <= before * 1.001f + 1e-6f and after >= before * 0.98f - 1e-4f. Today after/before is 1000, 64, 8 and 2.4.",
+      "sources": []
+    },
+    {
+      "title": "Velocity does nothing: velocities 13 to 127 play at the same level",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/systems/vorago_voice.h",
+      "line": "2686, 2697",
+      "problem": "Velocity is only a gain on the excitation, in front of the two bodies. Each ContinuousBody has an input AGC that is on by default (gain 0.25 / input RMS, limited to 0.05 - 4.0), and Vorago never switches it off or accounts for it. At Body Mix 100 % (the default) nothing bypasses the bodies, so the AGC undoes the velocity. Below about velocity 13 the AGC runs out of range and the level falls off a cliff.",
+      "consequence": "A player gets no dynamics at all from the keyboard on the default patch and on every preset with Body Mix 100 %. Very soft notes drop out abruptly. No spec or comment states that velocity is meant to be ignored; the code computes and applies it.",
+      "evidence": "Code: 'const float g = velocity_ * e; excL_[s] *= g;' before the bodies; continuous_body.h:4349-4353 'rmsGain_ = agcEnabled_ ? std::clamp(kTargetInputRms / std::max(inputRms_, kRmsFloor), kMinRmsGain, kMaxRmsGain) : 1.0f;'. No call to setInputAgcEnabled in vorago_voice.h. Measured, VoragoVoice at 48 kHz, defaults with 5 ms stages, 65.4 Hz, RMS of seconds 20-40: velocity 1.00: -15.3 dB, 0.50: -15.3 dB, 0.25: -15.3 dB, 0.10: -15.4 dB, 0.03: -44.1 dB.",
+      "suggested_fix": "dsp/include/krate/dsp/systems/vorago_voice.h: make velocity a gain on the voice's output, behind the bodies. In renderOneChunk() step 5 drop the factor velocity_ from the gain that multiplies excL_/excR_ in both loops (Standard and Growth), and keep envOutput_ = velocity_ * (the applied envelope) so getEnvelopeOutput() and its tests stay valid. In step 8 multiply carryL_[s] and carryR_[s] by velocityGain_.process(), a new LinearRamp member configured next to blend_ in prepare() with kBlendRampMs, so a retrigger with another velocity glides. In noteOn(): snapTo(velocity_) when mse_ is Idle and isFinished(), otherwise setTarget(velocity_). In clearRunState(): snapTo(1.0f). Steps 9 (fade tail) and 10 (level detector) stay after it, so steal and retirement see the real level. Presets played at velocity 100 get 2.1 dB quieter: compare the preset loudness test, and tell the user that the factory levels move.",
+      "failing_test": "TEST_CASE(\"VoragoVoice_VelocityReachesTheOutput\", \"[systems][vorago]\") in dsp/tests/unit/systems/vorago_voice_test.cpp: for velocity 1.0, 0.5, 0.25 and 0.1 a fresh voice (same seed, 48 kHz, stages 0-3 at 5 ms, default Body Mix), noteOn(65.4f, velocity), skip 10 s, measure the RMS of the next 10 s. Require each level relative to velocity 1.0 to be 20*log10(velocity) within 1.5 dB. Today all four are within 0.1 dB of each other.",
+      "sources": []
+    },
+    {
+      "title": "Envelope Release does not control the tone: the note always ends after 8 s, and the noise stays at full level instead",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/systems/vorago_voice.h",
+      "line": "614, 1039-1042",
+      "problem": "Two things override the Release time (0 to 120 s, default 45 s). (a) noteOff() also gates the harmonic cloud, whose own partial envelopes fall linearly to zero in a fixed 8 s (setDecayTimeSec(8.0f)), whatever the release is. So the envelope is not the only gate. (b) The bodies' input AGC raises its gain by up to 12 dB as the excitation falls, and cancels the part of the release that is left.",
+      "consequence": "With the default 45 s or a 120 s release the pitched drone is gone about 10 s after the key is released, and only the noise bed goes on, held up near the full level of the note for half a minute. The Release knob above 8 s changes the noise only and never the tone.",
+      "evidence": "Code: 'cloud_.setDecayTimeSec(8.0f);' and 'cloud_.noteOff(); mse_.gate(false);'; harmonic_cloud.h advanceEnvelope: 'envValue_[index] -= dt / decaySec'. Measured against a held twin with the same seed, 48 kHz, release 120 s, 65.4 Hz, each value the mean of 5 s. Without the noise bed: after 20 s the envelope is at -13.3 dB, the voice at -38.5 dB; after 25 s -16.7 dB against -59.9 dB. With the default noise: after 25 s envelope -16.7 dB, voice -2.3 dB; after 35 s envelope -23.3 dB, voice -0.1 dB. The amplitude of partial 1 is 0.00 at 8 s for releases of 1, 5, 45 and 120 s alike.",
+      "suggested_fix": "(1) dsp/include/krate/dsp/systems/vorago_voice.h: remove cloud_.noteOff() from noteOff() and call it once when the envelope has ended: new member bool cloudGateOpen_ (false in clearRunState, true in noteOn); in renderOneChunk() between step 5 and step 6: 'if (cloudGateOpen_ && mse_.getState() == MultiStageEnvState::Idle) { cloud_.noteOff(); cloudGateOpen_ = false; }'. (2) dsp/include/krate/dsp/systems/continuous_body.h, append-only: bool agcRiseHold_ = false with setter setInputAgcRiseHold(bool); in controlStep() after rmsGain_ is computed: 'if (agcRiseHold_) { rmsGain_ = std::min(rmsGain_, previousRmsGain); }' (previousRmsGain read before the assignment). Default false, so Seraphis is unchanged; clear it in reset(). The voice sets it to true on both bodies in noteOff() and to false in noteOn(). Tried in a scratch copy: without noise the released voice reads -3.3 / -6.5 / -11.0 / -17.4 dB at 5 / 10 / 15 / 20 s against an envelope of -3.3 / -6.7 / -10.0 / -13.3 dB, and with noise -3.2 / -6.2 / -11.8 / -17.9 dB. Update the comment on noteOff() and any test that expects the cloud to be gated at note-off. Tails get longer, so re-check tail length and the voice-steal tests.",
+      "failing_test": "TEST_CASE(\"VoragoVoice_ReleaseTimeGovernsTheTail\", \"[systems][vorago][long]\") in dsp/tests/unit/systems/vorago_voice_test.cpp: two voices with the same seed, 48 kHz, stages 0-3 at 5 ms, setEnvelopeReleaseMs(120000); arm A noise level -96 dB, arm B default noise. Play 20 s, noteOff on one of them, then compare the RMS of both over 5 s windows. Require (released - held) in dB to be within 8 dB of 20*log10(released.getEnvelopeOutput() / 0.85) for the windows that end at 10, 15, 20 and 25 s. Today arm A is 25 dB too low at 20 s and arm B 14 dB too high at 25 s.",
+      "sources": []
+    },
+    {
+      "title": "Growth mode swells only on the first note of each voice; later notes start at full level at once",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/systems/vorago_voice.h",
+      "line": "1025-1031",
+      "problem": "noteOn() calls growth_.trigger(), which only acts while the GrowthEnvelope is Idle. After one full rise its phase is Complete for good; only a reset() brings it back to Idle. Nothing resets it between notes: when a voice retires the engine calls allocator_.voiceFinished() only, and its next NoteOn is a plain voices_[i].noteOn(). Growth mode also sets all stage times to 0 ms, so the next note has no attack of any kind. A note released before the rise ended leaves growth_ Rising, and the next note continues the old curve.",
+      "consequence": "In Growth mode, which the factory preset Growth Ring uses (a one minute swell), the swell is heard once per voice. After that each note comes in at full level within a few samples. Whether a note swells depends on which voice it gets.",
+      "evidence": "Code: 'if (envMode_ == EnvelopeMode::Growth) { growth_.trigger(); // no-op while Rising }' and growth_envelope.h: 'void trigger() noexcept { if (phase_ == Phase::Idle) { phase_ = Phase::Rising; elapsed_ = 0.0; } }'. vorago_engine.h:1835 retires with 'allocator_.voiceFinished(v)' and no reset. Measured, growth 20 s, release 0.5 s, second note after isFinished() and 5 s of advanceLifeOnly: getEnvelopeOutput() at 0.02 / 1 / 5 / 10 / 20 s: note 1: 0.0000 / 0.0037 / 0.0595 / 0.4246 / 0.8500; note 2: 0.8500 at every point.",
+      "suggested_fix": "dsp/include/krate/dsp/systems/vorago_voice.h, noteOn(): inside the existing branch 'if (mse_.getState() == MultiStageEnvState::Idle)' add growth_.reset(); before growth_.trigger() runs. GrowthEnvelope::reset() keeps the duration and sets the value to 0; the stage envelope is 0 at that moment, so nothing steps. A retrigger while the envelope still runs or releases keeps the running curve, as today. Tried in a scratch copy: note 2 then reads exactly the values of note 1.",
+      "failing_test": "TEST_CASE(\"VoragoVoice_GrowthSwellsOnEveryNote\", \"[systems][vorago]\") in dsp/tests/unit/systems/vorago_voice_test.cpp: 8 kHz, setEnvelopeMode(Growth), setGrowthDurationSeconds(4), setEnvelopeReleaseMs(100). Note 1: noteOn, record getEnvelopeOutput() after 0.02, 1, 2, 3 and 5 s, noteOff, render until the envelope state is Idle plus 1 s. Note 2: the same. Require every reading of note 2 to equal note 1 within 1e-4. Repeat with note 1 released after 2 s (before the rise ends). Today note 2 reads 0.85 at 0.02 s, note 1 about 0.",
+      "sources": []
+    },
+    {
+      "title": "Switching Envelope Mode to Growth, or loading a Growth preset, mutes every held note for good",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/systems/vorago_voice.h",
+      "line": "1150-1161, 2682-2689",
+      "problem": "setEnvelopeMode() switches the render loop of a sounding voice at once. In Growth the gain is multiplied by growth_, which was never triggered for that note and stands at 0. The way back (Growth to Standard during the rise) jumps the gain up to the sustain level.",
+      "consequence": "A held drone is cut within one chunk and stays silent until the key is played again. This happens with an automated mode change and when a preset in Growth mode is loaded while a note is held.",
+      "evidence": "processor.cpp:819-821 passes the change on during play. Measured: note held 11 s in Standard, then setEnvelopeMode(Growth) with growth 10 s: getEnvelopeOutput() 0.850 -> 0.000, 20 s later still 0.000, voice RMS -13.1 -> -92.0 dB.",
+      "suggested_fix": "vorago_voice.h: keep envMode_ as the set value and add noteEnvMode_, the mode the current note runs in. setEnvelopeMode() rewrites the stage times and noteEnvMode_ at once only while mse_ is Idle; otherwise it only stores envMode_, and noteOn() applies both when it starts from Idle. renderOneChunk(), applyStage(), noteOff() and noteOn() test noteEnvMode_.",
+      "failing_test": "TEST_CASE(\"VoragoVoice_ModeChangeKeepsTheHeldNote\", \"[systems][vorago]\") in dsp/tests/unit/systems/vorago_voice_test.cpp: stages at 5 ms, hold 1 s, setEnvelopeMode(Growth), render 1 s: getEnvelopeOutput() must stay within 1 % of its value; after noteOff, Idle and a new noteOn the new note must follow the growth curve.",
+      "sources": []
+    },
+    {
+      "title": "Playing the same key again late in its release jumps to full level in 20 ms and skips the attack",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/systems/vorago_voice.h",
+      "line": "1020-1028",
+      "problem": "The envelope is in Legato mode: a gate during Releasing goes straight to Sustaining, which glides to the sustain level with the 5 ms sustain smoother (kSustainSmoothTimeMs), however far the release has come. The comment argues against a restart of the attack, but a restart from the current level would not drop the note.",
+      "consequence": "With a 20 s attack and a 45 s release, the same key gives an instant onset at 35 s after the release and a full 20 s fade-in from silence at 44 s. The instrument never shows which of the two comes.",
+      "evidence": "multi_stage_envelope.h:113-120 'state_ = MultiStageEnvState::Sustaining; currentStage_ = sustainPoint_;'. Measured, default envelope, note held 61 s, released, played again: after 20 s the envelope goes 0.0140 -> 0.8500 within 20 ms and the voice from -36.2 dB to -15.7 dB in 1.5 s; after 35 s 0.0006 -> 0.8500 and -76.3 -> -15.4 dB; after 44 s the envelope is Idle and the attack starts from 0 (-93 dB after 1.5 s).",
+      "suggested_fix": "vorago_voice.h noteOn(): when mse_ is Releasing, set attackStartLevel_ = mse_.getOutput(), then call mse_.setRetriggerMode(RetriggerMode::Hard), mse_.gate(true), mse_.setRetriggerMode(RetriggerMode::Legato). Stage 0 then rises from the current level (enterStage uses output_ and shapeAttack uses e0). A gate while Running or Sustaining stays Legato. A design choice: ask the user first.",
+      "failing_test": "TEST_CASE(\"VoragoVoice_RetriggerInReleaseRisesFromTheCurrentLevel\", \"[systems][vorago]\") in dsp/tests/unit/systems/vorago_voice_test.cpp: attack 2 s, release 4 s; release, wait until getEnvelopeOutput() < 0.05, noteOn, render 20 ms: the output must be < 0.06 and must not fall, and it must reach stage level 1.0 after 2 s.",
+      "sources": []
+    },
+    {
+      "title": "Turning Body Mix down raises the voice by 15 dB, into the limiter",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/systems/vorago_voice.h",
+      "line": "1511-1518",
+      "problem": "The body's wet signal is levelled by its AGC, the dry signal is the raw excitation bus behind the 34.5 dB wet gain of the resonance network and the 30 dB make-up of the ecology. The equal-power mix joins them without any level match.",
+      "consequence": "Body Mix works as a loudness control: at 50 % a single voice is 12 dB louder than at 100 %, at 0 % its peaks are 10 dB over full scale, so the limiter at the end works all the time. Six preset rows in tools/vorago_preset_defs.h set Body Mix between 35 and 60 %.",
+      "evidence": "continuous_body.h:4126 'outLeft[s] = substituteNonFinite((dryGain * substituteNonFinite(inLeft[s]))'. Measured, one voice, defaults with 5 ms stages, 65.4 Hz, velocity 1, seconds 15-30: mix 1.00: -14.5 dB RMS, peak -5.9 dBFS; 0.75: -7.2 dB; 0.50: -2.2 dB, peak +8.0; 0.25: +0.1 dB; 0.00: +0.9 dB, peak +10.7 dBFS.",
+      "suggested_fix": "continuous_body.h: append setDryTrimDb(float) (default 0 dB, Seraphis unchanged) that scales dryGain in renderSub(); vorago_voice.h prepare() sets about -15 dB on both bodies from a named constant that a measurement over notes 24-60 fixes. The presets with Body Mix below 100 % change in level and need a loudness check.",
+      "failing_test": "TEST_CASE(\"VoragoVoice_BodyMixKeepsTheLevel\", \"[systems][vorago]\") in dsp/tests/unit/systems/vorago_voice_test.cpp: RMS over 10 s at Body Mix 0, 0.5 and 1 for notes 36 and 48; all within 4 dB of mix 1.",
+      "sources": []
+    },
+    {
+      "title": "A stolen drone is cut off in 1 ms, with a tick",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/systems/vorago_voice.h",
+      "line": "297, 2751-2760",
+      "problem": "silence() holds the last output sample and ramps it to zero in a straight line over kSilenceRampMs = 1 ms. The value was taken from Seraphis. For a bass drone without highs that is a wideband step, and the new note, with its attack of many seconds, does not cover it.",
+      "consequence": "With the default 4 voices and long tails, a fifth note often takes a sounding voice. The listener hears a tick and a hole.",
+      "evidence": "'static constexpr float kSilenceRampMs = 1.0f;'. Measured: noise off, 65.4 Hz, sustained, drone peak -17.5 dBFS, steal through silence() + resetForSteal() + noteOn(98 Hz), 4-pole 1 kHz high-pass: peak before the steal -100 dBFS, at the steal -50.9 to -56.0 dBFS over six steal points.",
+      "suggested_fix": "vorago_voice.h: raise kSilenceRampMs to about 20 ms and shape the weight w as 0.5 - 0.5 * cos(pi * w). Measure the same high-pass peak for 10, 20 and 40 ms first. vorago_engine_test.cpp:1825 and vorago_voice_test.cpp:2253 and 4881 use the ramp length (2253 as the literal 48).",
+      "failing_test": "TEST_CASE(\"VoragoVoice_StealHasNoTick\", \"[systems][vorago]\") in dsp/tests/unit/systems/vorago_voice_test.cpp: the set-up above, six steal points; the high-passed peak within 10 ms of the steal must be at least 20 dB below today's -51 dBFS.",
+      "sources": []
+    },
+    {
+      "title": "A new stage time does not reach the stage that is running",
+      "severity": "low",
+      "file": "dsp/include/krate/dsp/systems/vorago_voice.h",
+      "line": "2040-2059",
+      "problem": "applyStage() uses MultiStageEnvelope::setStage(), which stores the time but never recalculates the running stage, as setStageTime() does.",
+      "consequence": "Shortening a 120 s attack while waiting for the note changes nothing until the next note.",
+      "evidence": "multi_stage_envelope.h: setStageTime() ends in 'recalcCurrentStage()', setStage() has no such call.",
+      "suggested_fix": "In applyStage() also call mse_.setStageTime(st, ms), and take u in shapeAttack() from the linear stage output, (e - e0) / span, so the gain does not step when the total changes.",
+      "failing_test": "",
+      "sources": []
+    }
+  ],
+  "covered": [
+    "dsp/include/krate/dsp/systems/vorago_voice.h",
+    "plugins/vorago/src/parameters/envelope_params.h",
+    "plugins/vorago/src/parameters/body_params.h",
+    "dsp/include/krate/dsp/processors/multi_stage_envelope.h",
+    "dsp/include/krate/dsp/processors/growth_envelope.h",
+    "dsp/include/krate/dsp/systems/continuous_body.h",
+    "dsp/include/krate/dsp/systems/harmonic_cloud.h",
+    "dsp/include/krate/dsp/systems/vorago_engine.h",
+    "plugins/vorago/src/processor/processor.cpp"
+  ],
+  "not_checked": [
+    "Body blend: the level was measured at 0, 0.5 and 1 for three material pairs on one note (no notch or bump over 1 dB); phase cancellation of single partials was not checked.",
+    "Dark materials: level, first two mode frequencies and decay time were read at 41 and 131 Hz only (levels within 1.5 dB at 41 Hz, 4 dB at 131 Hz); spectra and 27.5 Hz were not checked.",
+    "Material change while ringing: RMS and peak in 0.5 s steps only, no search for clicks.",
+    "Reset against fresh: reset() differs from a fresh voice by 4e-7, prepare() by 0, the two RT-safe paths by up to 0.004 (peak, default patch); the cause of the last was not traced.",
+    "All measurements are on one VoragoVoice; the engine path was read, not rendered."
+  ]
+}

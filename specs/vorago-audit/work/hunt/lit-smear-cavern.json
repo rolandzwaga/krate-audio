@@ -1,0 +1,48 @@
+{
+  "findings": [
+    {
+      "title": "The smear remembers how loud a bin was but not its frequency: the tail of a stopped partial is about 19 dB too weak and sounds at wrong pitches",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/processors/spectral_smear.h",
+      "line": "1020-1028",
+      "problem": "smearMagnitudes() holds the magnitude of each bin for up to 10 s, but every frame is synthesised with the phase of the newest input frame. While a partial sounds this is right. When it stops, the held magnitude gets the phase of whatever is left in the bin: the sidelobe of another partial, or 0 when the input is digital silence. In a phase vocoder a bin keeps its pitch only if its phase advances by its own instantaneous frequency times the hop. Here it advances by the frequency of the other partial, so the held energy lands at f_other + m * 86.13 Hz (44100 / 512), or at exact multiples of 86.13 Hz after silence, and most of it cancels in the overlap-add.",
+      "consequence": "Smear Amount and the Fog macro give much less tail than their 3 s to 0.25 s time constants say, and what is left is out of tune with the drone: after a note change, side tones about 18 dB under the new note at Amount 100 %. In the whole engine the sub (still sounding) and the slow release cover the wrong pitches (they are about 28 dB under the mix), so what the listener notices is that the fog hardly lingers. With Decoherence up, the error is masked by the random phase.",
+      "evidence": "Code: 'spectrum.setMagnitude(k, m + amount * (state[k] - m));  // FR-021'; nothing writes the phase except decohere(). Probe, 44.1 kHz, six harmonics of 110 Hz, 1 s fade to silence, Amount 1, Decoherence 0, read 0.1 to 0.7 s after the end: level -23.9 dB against the steady tone (the one-pole law predicts about -5 dB), strongest peaks 258.5, 172.5, 430.5, 86.0, 344.5 Hz, nothing at 110 or 220 Hz. Crossfade from 110 to 164.8 Hz: new tone -32.2 dB, side tones at 251.0 Hz -49.9 dB and 78.5 Hz -52.2 dB (164.8 +- 86.1). Full VoragoEngine, note 45, sub off, release 500 ms: the 110 Hz partial falls 12 dB per second with Amount 0 and still 11 to 14 dB per second with Amount 1 from the second second on; tau = 1.6 s at 110 Hz means 5.4 dB per second. With the fix below in a scratch copy: -5.0 dB, peaks exactly at 110, 220, 330, 440 Hz; the old note stays at 110 Hz after the change.",
+      "suggested_fix": "spectral_smear.h: add two per-channel tables of numBins_ floats, lastPhase_ and phaseInc_, allocated in prepare() and cleared in prepare(), reset() and handlePoison(). In smearMagnitudes(), in all three branches, with phi = spectrum.getPhase(k) and e = 2*pi*k*hopSize_/fftSize_: if m >= 0.5 * state[k] (the partial is present) store phaseInc_ = e + wrap(phi - lastPhase_ - e) and lastPhase_ = phi, and leave the phase alone. If m < 0.5 * state[k] and amount > 0, set lastPhase_ = wrap(lastPhase_ + phaseInc_) and call spectrum.setPhase(k, lastPhase_) for k in 1 .. numBins_ - 2. Amount 0 must stay an exact identity (track only, write nothing), and the priming frame sets lastPhase_ = phi and phaseInc_ = e. decohere() then works on top as today. Precompute e in a table or wrap it per bin to keep float accuracy. Add the new tables to allocatedBytes_; the test bound of 128 KiB at fftSize 4096 (spectral_smear_test.cpp:453) and the exact byte table at :441 have no room for them, so the new footprint needs a decision. Consider a short blend around the 0.5 threshold if noise input shows extra roughness (noise level moved only from -1.6 to -1.9 dB). PAPER CHECK (Laroche and Dolson, WASPAA 1999, sections 3.1 and 3.5: a peak must advance by its frequency times the hop): keep this fix. Prototype, six harmonics of 110 Hz after a 1 s fade: tail -24.0 dB with 0 % on pitch today, -5.0 dB with 100 % on pitch with it. The peak regions of section 3.2 were worse on abrupt 55 Hz stops (-10.3 against -4.5 dB), so stay per bin. Caveat: in a crossfade from 110 to 164.8 Hz the off-pitch rest rises from -22.4 to -17.4 dB; adding max(0, out - m) as a second phasor at the held phase brings it to -20.1 dB.",
+      "failing_test": "SpectralSmear_TailKeepsPitchAndLevel in dsp/tests/unit/processors/spectral_smear_spectral_test.cpp: six harmonics of 110 Hz for 5 s, 1 s linear fade to digital silence, Amount 1, Decoherence 0, 44.1 kHz. In a 0.6 s Hann window that starts 4096 samples after the fade: RMS within 10 dB of the steady level, the amplitude at 110 Hz at least 20 dB above the amplitudes at 86.13, 172.27 and 258.4 Hz.",
+      "sources": [
+        "Julius O. Smith III, Spectral Audio Signal Processing, W3K Publishing, 2011, section Phase Vocoder (https://ccrma.stanford.edu/~jos/sasp/Phase_Vocoder.html): the signal is rebuilt from its amplitude spectrum and its phase derivative (instantaneous frequency), and the phase fine-tunes each component inside its channel.",
+        "J. Laroche and M. Dolson, Improved phase vocoder time-scale modification of audio, IEEE Trans. Speech and Audio Processing 7(3), 1999, pp. 323-332: only the abstract and a second-hand summary were read (synthesis phase = previous phase + hop times instantaneous frequency).",
+        "J. Laroche, M. Dolson, New phase-vocoder techniques for pitch-shifting, harmonizing and other exotic effects, WASPAA 1999, sections 3.1, 3.2 and 3.5; read directly"
+      ]
+    },
+    {
+      "title": "With a long Space Decay the tail stays brighter than air allows, even at full Darkness",
+      "severity": "low",
+      "file": "dsp/include/krate/dsp/effects/cavern_verb.h",
+      "line": "617-629",
+      "problem": "Darkness sets the treble decay as a fixed fraction of Decay, while air absorption is a loss per metre that limits the treble decay whatever the walls do.",
+      "consequence": "At Decay 60 s the 2 kHz decay is about three times the limit of real air, roughly 5 dB too much steady level there, so the largest caverns sound brighter than the smaller ones.",
+      "evidence": "Noise-burst T60 at 44.1 kHz, Breath 0, dampers 0, Decay 60 s: 43.5 s at 2 kHz with Darkness 0.8 and 38.9 s with Darkness 1; 12 to 16 dB per km at 2 kHz allow 60 / (0.012 to 0.016 * 343) = 14.6 to 10.9 s; at the default 20 s the 13.1 s measured fits.",
+      "suggested_fix": "cavern_verb.h, setDarkness() and setDecaySeconds(): raise the engine damping with Decay so that 1 / T60 = 1 / T60_wall + 1 / T60_air holds near 2 kHz.",
+      "failing_test": "",
+      "sources": [
+        "Julius O. Smith III, Physical Audio Signal Processing, W3K Publishing, 2010, section Air Absorption, Table B.2 (adapted from Moorer 1979; only the 1 and 2 kHz columns are used here)"
+      ]
+    }
+  ],
+  "covered": [
+    "dsp/include/krate/dsp/processors/spectral_smear.h",
+    "dsp/include/krate/dsp/effects/cavern_verb.h",
+    "dsp/include/krate/dsp/effects/aether_reverb.h (only the decay and damper coefficients, lines 3436-3495)",
+    "dsp/include/krate/dsp/systems/vorago_engine.h (only processStereoBlock)",
+    "plugins/vorago/src/parameters/smear_params.h"
+  ],
+  "not_checked": [
+    "J. Laroche and M. Dolson 1999, full text: the host labrosa.ee.columbia.edu is blocked from this container; only the abstract and a second-hand summary were read.",
+    "Badeau 2019 (stochastic reverberation) was downloaded but not compared with the early stage; of Fagerstrom 2024 only the introduction was searched.",
+    "The low resonances of stone chambers (Hypogeum: 37 to 92.5 Hz) were not compared by measurement with the engine's response; the engine has no stage of its own for them, which is a design choice and not reported.",
+    "Checked and right: the makeup table agrees with sqrt(c^2 + (1 - c^2) / 4), c = sin(pi d) / (pi d), at every knot; steady tones keep their level; the moving dampers never add energy and shorten the 4 kHz decay by 0 to 30 % at full depth; early gains fall 13.9 dB from first to last tap against 11.3 dB for 1 / distance.",
+    "Early reflections were compared from the code and by calculation only, with no impulse response rendered; the page Early_Reflections.html was downloaded but not used."
+  ]
+}

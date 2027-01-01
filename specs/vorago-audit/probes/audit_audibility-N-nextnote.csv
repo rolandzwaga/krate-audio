@@ -1,0 +1,109 @@
+param;resid_switched_db;resid_hi_db
+0 Master Gain;333.67;333.83
+1 Polyphony;0.73;2.68
+3 Output Saturation;-55.25;-55.25
+5 Channel Pressure;-10.12;-10.07
+100 Darkness;-22.41;-21.15
+101 Age;-17.57;-17.83
+102 Density;-5.63;-5.29
+103 Movement;-5.04;-3.61
+104 Gravity;1.53;1.81
+105 Entropy;0.34;0.98
+106 Pressure;-10.1;-10.07
+107 Weight;-5.77;-5.67
+108 Fog;-6.2;-5.92
+109 Life;-23.37;-21.62
+110 Depth;-24.88;-23.03
+111 Mass;-4.63;-4.95
+200 Cloud Richness;-9.4;-8.67
+201 Cloud Tilt;-1.07;-0.32
+202 Cloud Mutation;-30.37;-27.31
+203 Cloud Inharmonicity;1.93;2.57
+204 Cloud Drift Depth;-8.84;-8.12
+205 Cloud Stereo Spread;-26.29;-24.71
+206 Cloud Spectral Gravity;-11.13;-9.63
+300 Noise Level;3.11;4.51
+301 Noise Wake;-10.46;-8.6
+302 Noise Wander Rate;-0.11;1.21
+310 Noise Slot 1 Model;-4.68;-4.61
+311 Noise Slot 2 Model;-3.24;-2.11
+312 Noise Slot 3 Model;-4.13;-3.98
+313 Noise Slot 4 Model;-4.53;-3.54
+320 Noise Slot 1 Type;-21.4;-20.44
+321 Noise Slot 2 Type;-18.58;-17.04
+322 Noise Slot 3 Type;-21.26;-20.19
+323 Noise Slot 4 Type;-20.46;-19.17
+330 Noise Slot 1 Comb Freq;-10.35;-9.49
+331 Noise Slot 2 Comb Freq;-12.33;-10.61
+332 Noise Slot 3 Comb Freq;-11.34;-9.76
+333 Noise Slot 4 Comb Freq;-12.15;-10.23
+340 Noise Slot 1 Comb Spread;-15.14;-14.85
+341 Noise Slot 2 Comb Spread;-17.05;-15.69
+342 Noise Slot 3 Comb Spread;-16.06;-15.54
+343 Noise Slot 4 Comb Spread;-16.33;-15.52
+350 Noise Slot 1 Comb Feedback;-9.58;-6.7
+351 Noise Slot 2 Comb Feedback;-7.16;-4.46
+352 Noise Slot 3 Comb Feedback;-12.21;-8.97
+353 Noise Slot 4 Comb Feedback;-9.02;-7.3
+400 Resonance Gravity;4.16;4.87
+401 Resonance Mix;15.85;16.7
+402 Resonance Wander Rate;-5.53;-8.93
+403 Resonance Anchor;-0.61;1.11
+500 Ecology Mix;-0.4;0.3
+501 Ecology Loop Gain;-33.9;-33.24
+510 Ecology Loop 1 Filter;-26.71;-25.42
+512 Ecology Loop 3 Filter;-28.5;-26.81
+511 Ecology Loop 2 Filter;-23.02;-22.41
+513 Ecology Loop 4 Filter;-19.93;-20
+514 Ecology Loop 5 Filter;-16.04;-14.69
+515 Ecology Loop 6 Filter;-2.32;1.12
+600 Sub Level Offset;8.63;8.89
+601 Sub Tracking;-8.18;-4.59
+610 Sub Div2 Level;5.82;6.07
+611 Sub Div4 Level;1.47;1.63
+612 Sub Fifth-Below Level;6.89;7.08
+700 Smear Amount;-9.9;-9.24
+701 Smear Decoherence;1.52;1.63
+702 Smear Tilt;-10.89;-5.65
+800 Event Rate;-300;-300
+900 Ecosystem Depth;-5.84;-5.63
+901 Ecosystem Sync;-28.54;-18.34
+902 Ecosystem Self Affinity;-37.21;-28.16
+1000 Body Blend;-8.07;-7.63
+1001 Body Damping;-26.02;-37.37
+1002 Body Resonance;0.09;-0.84
+1003 Body Mix;-0.5;0.05
+1004 Body Material A;2.43;2.38
+1005 Body Material B;1.71;1.81
+1100 Space Size;-17.71;-17.48
+1101 Space Darkness;-48.04;-48.01
+1102 Space Decay;-18.89;-18.62
+1103 Space Fog;-16.34;-16.08
+1104 Space Damper Depth;-60.03;-60
+1105 Space Mix;0.84;0.99
+1106 Space Width;-23.53;-23.23
+1107 Space Density;-15.57;-15.32
+1108 Space Dimensionality;-16.59;-16.34
+1109 Space Breath;-9.65;-9.56
+1110 Space Early Size;-3.76;-3.72
+1111 Space Early Level;3.53;3.68
+1112 Space Early Absorption;-42.68;-42.52
+1113 Space Early Send;-16.46;-16.14
+1114 Space Damper Rate;-53.09;-53.05
+1115 Space Freeze;-18.12;-18.95
+1200 Envelope Mode;-0.38;-0.08
+1201 Envelope Stage 1 Time;-300;-0.05
+1202 Envelope Stage 2 Time;-300;-35.89
+1203 Envelope Stage 3 Time;-300;-16.28
+1204 Envelope Stage 4 Time;-300;-39.8
+1205 Envelope Release;0.75;0.75
+1206 Envelope Growth Duration;-300;-0.12
+1300 Bloom Depth;-300;-300
+1301 Bloom Spawn Rate;-300;-300
+1400 Ghost Peak Level;-3.54;-3.54
+1401 Ghost Blur;-6.67;-6.67
+1402 Ghost Reverse Probability;-9.15;-6.96
+1403 Ghost Event Triggers;-7.72;-4.75
+1500 Breathing Depth;0.23;1.13
+1501 Breathing Irregularity;-300;-300
+1502 Tidal Depth;-300;-300

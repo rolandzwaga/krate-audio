@@ -1,0 +1,8 @@
+name;setup;metric;value;bar;verdict;suspect
+E-smear;Processor, note 36 with body, smear 0, decoherence 0;K level against smear 0 (dB);0.000;bad > 4;ok;SpectralSmear as VoragoEngine feeds it
+E-smear;Processor, note 36 with body, smear 0.25, decoherence 0;K level against smear 0 (dB);-0.004;bad > 4;ok;SpectralSmear as VoragoEngine feeds it
+E-smear;Processor, note 36 with body, smear 0.5, decoherence 0;K level against smear 0 (dB);-0.008;bad > 4;ok;SpectralSmear as VoragoEngine feeds it
+E-smear;Processor, note 36 with body, smear 1, decoherence 0;K level against smear 0 (dB);-0.017;bad > 4;ok;SpectralSmear as VoragoEngine feeds it
+E-smear;Processor, note 36 with body, smear 0.25, decoherence 1;K level against smear 0 (dB);-0.240;bad > 4;ok;SpectralSmear as VoragoEngine feeds it
+E-smear;Processor, note 36 with body, smear 0.5, decoherence 1;K level against smear 0 (dB);-0.244;bad > 4;ok;SpectralSmear as VoragoEngine feeds it
+E-smear;Processor, note 36 with body, smear 1, decoherence 1;K level against smear 0 (dB);-0.252;bad > 4;ok;SpectralSmear as VoragoEngine feeds it

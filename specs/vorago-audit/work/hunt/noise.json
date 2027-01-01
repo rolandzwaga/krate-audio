@@ -1,0 +1,108 @@
+{
+  "findings": [
+    {
+      "title": "Switching a sounding noise slot to Metallic Hiss plays the old model's ring +32 dB too loud for about a second",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/systems/noise_organism.h",
+      "line": "1783-1800",
+      "problem": "The model swap ducks the slot gate to zero, then changes the model and opens the gate again 25 ms later, but it never clears the resonators and combs. They still ring with the old model's signal (resonator RT60 is 1.5 s, so 25 ms removes only 1 dB). The per-model trim changes at the same instant, and Metallic Hiss has a trim of +32.1 dB, so the old Brown or Dust ring is played 32 to 39 dB louder than it was.",
+      "consequence": "Picking Metallic Hiss in the model menu, or loading a preset that changes a slot to it while a note is held, gives a loud low burst for about 1 s. The bus then adds 30 dB of make-up, so the burst drives the body stages and the whole voice ducks by up to 6 dB for over a second, even at the default Noise Level of -18 dB.",
+      "evidence": "applyPendingSourceState() only calls applySlotConfiguration(slotIndex); kModelTrimDb{0.0, 9.4889, -6.8624, 32.1094}. Measured on the organism, 44.1 kHz, slot level 0 dB, mean of 4 seeds: Direct to Metallic: old -40.1 dBFS, new -42.6 dBFS, loudest 100 ms -8.3 dBFS (+34.3 dB); Dust to Metallic: loudest 100 ms -0.2 dBFS (+42.2 dB), peak +6.5 dBFS; more than 6 dB over the new level until 1.0 s. Measured on VoragoVoice (noise -18 dB, wake 1, slot 3 Direct to Metallic, 250 ms RMS): -28.3 dBFS against -22.6 dBFS without the change.",
+      "suggested_fix": "noise_organism.h, NoiseOrganism::applyPendingSourceState(): at the top, before the model is overwritten, add: if (s.pendingModel != s.model) { for (std::size_t i = 0; i < kMaxResonatorsPerSource; ++i) { s.resonators.resetResonatorState(i); } s.combs.reset(); }. Use resetResonatorState, not ResonatorBank::reset(), which also wipes the configuration. The gate reads exactly 0 on this sample, so nothing clicks. Neither call allocates. Do not clear them on a pure type change, where the trim stays the same. Verified on a patched copy of the header: Direct to Metallic drops from +34.3 to +2.7 dB, Dust to Metallic from +42.2 to +2.7 dB, and the voice no longer dips (-22.3 dBFS).",
+      "failing_test": "TEST_CASE(\"NoiseOrganism_ModelChangeDoesNotBurst\", \"[noise_organism]\") in dsp/tests/unit/systems/noise_organism_test.cpp: one source, default chain (2 resonators, 2 combs; do not use the neutral fixture), level 0 dB, seeds 1 to 4, all 12 ordered model pairs. Render 8 s, call setSourceModel, render 8 s more. Assert that the loudest 100 ms RMS in the first second after the change is at most 10 dB above the louder of the old steady RMS (3 to 8 s) and the new steady RMS (last 5 s). Today Direct to Metallic reads about +32 dB and Dust to Metallic about +40 dB."
+    },
+    {
+      "title": "The 12 noise types differ by up to 58 dB in the chain Vorago really uses",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/systems/noise_organism.h",
+      "line": "1450-1472",
+      "problem": "kSourceDriveDb makes the types equally loud as broadband noise from a bare generator. In Vorago every slot then runs through two narrow resonators at 70 and 140 Hz and a low-pass at 800 Hz, and no parameter can switch these off. Only the energy near 70 and 140 Hz survives, so dark types stay loud and bright types almost vanish. kModelTrimDb was re-measured inside the chain for the models, but the types never were.",
+      "consequence": "In a Direct slot, changing Type is mainly a large, unlabelled level change. Blue and Violet are silent in practice, and White, Asperity, Velvet and Vinyl Crackle are about 17 to 18 dB under Brown. The existing roster test passes only because it opens the chain first (renderCell calls configureNeutralSlot).",
+      "evidence": "Direct slot, default chain, level 0 dB, seed 1, 44.1 kHz, 197 s RMS in dBFS: VinylRumble -38.4, Brown -39.7, Pink -43.7, TapeHiss -44.3, Grey -47.8, RadioStatic -51.2, VinylCrackle -56.7, Velvet -57.2, White -57.7, Asperity -57.7, Blue -76.0, Violet -96.1.",
+      "suggested_fix": "noise_organism.h: add a 13-entry table kDirectTypeTrimDb in NoiseType order, next to kModelTrimDb, holding (Brown RMS - type RMS) measured in the default chain: White 18.0, Pink 4.0, TapeHiss 4.6, VinylCrackle 17.0, Asperity 18.0, Brown 0, Blue 36.3, Violet 56.4, Grey 8.1, Velvet 17.5, VinylRumble -1.3, ModulationNoise 0, RadioStatic 11.5. In renderChunk(), for model Direct, multiply trimGain by dbToGain(kDirectTypeTrimDb[activeType]); leave the other models as they are. Because a type change then changes the trim, applyPendingSourceState() must also clear the resonators and combs when only the active type changes (see the finding on switching a slot to Metallic Hiss). If the chain of Direct slots changes (see the finding on Metallic Hiss sounding like a hum), measure this table again afterwards. NoiseOrganism_ModelRosterAndDustLevel (a) compares types in a neutral chain and must move to the default chain. Factory presets that use other types in a Direct slot will change in level, so the user has to hear them.",
+      "failing_test": "TEST_CASE(\"NoiseOrganism_TypeLevelsInDefaultChain\", \"[noise_organism][long]\") in dsp/tests/unit/systems/noise_organism_spectral_test.cpp: for each of the 12 selectable types, one Direct slot straight from prepare() with no neutral configuration, level 0 dB, 3 s settle, 60 s RMS averaged over 3 seeds. Assert that each type is within 4 dB of Brown (8 dB for VinylCrackle, which is sparse). Today Violet reads about -56 dB and Blue about -36 dB."
+    },
+    {
+      "title": "Metallic Hiss has no hiss: 97 % of its energy is a hum below 200 Hz",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/systems/noise_organism.h",
+      "line": "1995-2066",
+      "problem": "All four models share one chain: two resonators at 70 and 140 Hz with a Q of about 48 and 95, then the combs, then a filter at 800 Hz. Vorago never changes the resonator count, the anchors or the cutoff, and has no parameter for them. Blue noise is cut to two narrow low lines before it reaches the combs, and the +32 dB model trim only makes that hum loud.",
+      "consequence": "Metallic Hiss sounds like a low hum close to Direct and Granular Dust, not like metallic hiss. The combs have almost nothing to work on, so Comb Freq, Spread and Feedback mostly change the level. The hum sits at 70 and 140 Hz whatever note is played.",
+      "evidence": "for (i) setEnabled(i, i < s.numResonators) and s.filter.setBaseCutoff(s.filterBaseCutoffHz) run for every model; defaults numResonators = 2, anchorHz {70, 140, 260, 500}, filterBaseCutoffHz = 800. Measured share of power by band, default chain: Metallic Hiss 20-200 Hz -0.1 dB, 0.5-2 kHz -20.8 dB, 2-6 kHz -33.9 dB, above 6 kHz -54.2 dB. Direct, Wind and Dust also have -0.1 dB or more in 20-200 Hz. The same Metallic Hiss slot without resonators and with an 8 kHz cutoff: 20-200 Hz -32.7 dB, 2-6 kHz -3.8 dB, above 6 kHz -2.8 dB.",
+      "suggested_fix": "noise_organism.h: give MetallicHiss its own chain. Add a helper effectiveResonators(s) that returns 0 for MetallicHiss and s.numResonators otherwise, and use it in applySlotConfiguration(), updateResonatorControl() and the 'if (s.numResonators > 0)' test in renderChunk(). Add kMetallicCutoffHz = 8000 and use it in place of filterBaseCutoffHz for MetallicHiss in applySlotConfiguration() and updateFilterControl(), unless setFilterBaseCutoff() was called for the slot (a user-set flag like combFeedbackUserSet). Then measure kModelTrimDb[MetallicHiss] again with NoiseOrganism_MeasureSourceDrive part 2: with the old trim of +32.1 dB the new chain reads +2.5 dBFS against -39.7 dBFS for Direct, so the new value is near -10 dB. Without the new trim the slot would be about 42 dB too loud. This changes the sound of every factory preset with a Metallic Hiss slot, and slot 4 is one by default, so the user has to approve the result by ear. Ask in the same ruling whether Direct should keep the resonators, because they also hide the colour of its types.",
+      "failing_test": "TEST_CASE(\"NoiseOrganism_MetallicHissIsBright\", \"[noise_organism]\") in dsp/tests/unit/systems/noise_organism_spectral_test.cpp: one MetallicHiss slot straight from prepare(), feedback 0.75, 3 s settle, 20 s averaged spectrum (16384-point Hann). Assert that the power above 2 kHz is at least -10 dB of the total and the power in 20-200 Hz at most -10 dB. Today they read about -34 dB and -0.1 dB. Also assert that the slot RMS is within 3 dB of a Brown Direct slot."
+    },
+    {
+      "title": "The Comb Freq knob does nothing above 1000 Hz but displays up to 19845 Hz",
+      "severity": "medium",
+      "file": "plugins/vorago/src/parameters/noise_params.h",
+      "line": "54",
+      "problem": "The parameter runs from 20 to 19845 Hz, but the organism and the comb bank both clamp the comb delay to at least 1 ms, which is 1000 Hz. Everything above 1000 Hz gives the same comb. Spread also collapses there, because both combs sit on the same 1 ms delay; at 100 % spread this starts at 707 Hz.",
+      "consequence": "The upper 43 % of the knob's travel (log scale) has no effect while the display shows a rising frequency. The Spread knob is dead there too.",
+      "evidence": "kNoiseCombMaxHz = 19845.0 against s.combBaseDelayMs[n] = std::clamp(1000.0f / hz, 1.0f, config_.maxCombDelayMs) in noise_organism.h:1697. Measured comb pairs: 300 Hz at 35 % gives 300.0 / 348.6 Hz; 1000, 2000, 6000 and 19845 Hz at 0, 35 and 100 % all give 1000.0 / 1000.0 Hz. Renders at 1000 and 5000 Hz have the same level and band figures.",
+      "suggested_fix": "noise_params.h: set kNoiseCombMaxHz = 1000.0, which is TimeVaryingCombBank::kMaxFundamental, and static_assert it against that constant. loadNoiseParams() already clamps the stored Hz, so old states above 1000 Hz load with the sound they have today. Recompute the normalized comb values in tools/vorago_preset_defs.h and param_table_expected.h so that each keeps its Hz. Recorded host automation of these four parameters changes meaning, so mention it in the changelog. Lowering the 1 ms floor instead would change the shared comb bank.",
+      "failing_test": "TEST_CASE(\"Vorago noise comb frequency is live over the whole range\") in plugins/vorago/tests/unit/param_denorm_test.cpp: for normalized 0.5, 0.7, 0.9 and 1.0, denormalize kNoiseSlot0CombFundamentalId, push the Hz value into a NoiseOrganism with wander off and spread 0, render 64 samples, and assert that 1000 / getCombCurrentDelayMs(0, 0) is within 1 % of the displayed Hz. Today it fails from 0.6 upwards."
+    },
+    {
+      "title": "Moving Comb Feedback, Freq or Spread snaps the comb delays back to their base and causes ticks",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/systems/noise_organism.h",
+      "line": "570-599, 2023-2039",
+      "problem": "setCombFeedback() and setCombTuning() call applySlotConfiguration(), which writes the unwandered base delay to every comb and then snaps the smoothers. The wander holds the delay up to 12 % away, so each call makes the delay jump. The control step then walks it back at up to 24 samples per 64, until the next automation point makes it jump again. The step limiter that should prevent this is bypassed, because appliedCombDelayMs is overwritten with the base value.",
+      "consequence": "Turning or automating one of these knobs on a sounding slot adds ticks and a pitch wobble at the host-block rate. Filtered Wind suffers most. A feedback change should not touch the delay at all.",
+      "evidence": "s.combs.setCombDelay(i, s.combBaseDelayMs[i]); ... s.appliedCombDelayMs[i] = s.combBaseDelayMs[i]; ... s.combs.snapSmoothers();. Measured with a feedback change of 0.0005 every 512 samples: delay steps up to 0.44 ms. Filtered Wind: peak second difference rises from -91.9 to -67.8 dB and its energy by 7.1 dB; Direct: peak from -98.8 to -93.3 dB; Metallic Hiss: no change.",
+      "suggested_fix": "noise_organism.h: give applySlotConfiguration() a second parameter, bool snapDelays = true, and run the setCombDelay() call and the appliedCombDelayMs write only when it is true. Pass false from setCombTuning() and setCombFeedback(), so that updateCombControl()'s 24-sample limiter glides to the new target. prepare(), reset(), setNumCombs() and the model swap keep true. Verified on a patched copy: the Filtered Wind figure stays at -91.8 dB and the largest delay step falls from 0.44 ms to 0.01 ms.",
+      "failing_test": "TEST_CASE(\"NoiseOrganism_CombSettersKeepWanderedDelay\", \"[noise_organism]\") in dsp/tests/unit/systems/noise_organism_test.cpp: render 10 s with wander on and read getCombCurrentDelayMs(0, 0) before and after setCombFeedback(0, 0.56f) plus one 64-sample block. Assert a change below 0.02 ms, over seeds 1 to 6. Repeat with setCombTuning(0, 60.0f, 0.3505f). Today the worst change is about 0.44 ms."
+    },
+    {
+      "title": "The noise bus is mono in practice: the decorrelation pair does nothing in the noise's own band",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/systems/vorago_voice.h",
+      "line": "398-418, 2669-2679",
+      "problem": "The two second-order all-passes plus one sample of delay differ by only about 1.5 samples at low frequency. That is 1.7 degrees at 140 Hz and reaches 98 degrees only at 8 kHz. The noise organism has practically all its energy below 200 Hz, so left and right come out the same.",
+      "consequence": "The noise bed enters the voice as a centred mono signal, although this stage exists to widen it. The mono sum is safe, but only because there is no width.",
+      "evidence": "kNoiseApCoeffL = 0.6923878f, kNoiseApCoeffR = 0.4021921f. Organism output through these two all-passes and the one-sample delay, 40 s per model: left/right correlation 0.99973 (Direct), 0.99956 (Wind), 0.99976 (Dust), 0.99959 (Metallic); side 36.6 to 39.2 dB below mid.",
+      "suggested_fix": "vorago_voice.h, renderOneChunk() step 4: use a pair that works from about 50 Hz to 2 kHz, for example two cascaded first-order all-passes per channel with staggered corner frequencies (left 60 and 600 Hz, right 180 and 1800 Hz), with coefficients computed from the sample rate in prepare(). Tune them so that the phase difference stays near 60 to 90 degrees over 60 to 1000 Hz, which limits the mono-sum loss to about 1.3 to 3 dB. VoragoVoice_NoiseDecorrelationMonoSum and VoragoVoice_NoiseDecorrelationFoldMatchesReferenceAcrossRates pin the present pair and must be restated. The change is audible in every preset with noise, so the user has to approve it.",
+      "failing_test": "TEST_CASE(\"VoragoVoice_NoiseDecorrelationAtNoiseBand\", \"[systems][vorago]\") in dsp/tests/unit/systems/vorago_voice_test.cpp: run a 40 s default NoiseOrganism render through the voice's two noise branches and assert a left/right correlation of at most 0.7 and a mono-sum loss of at most 3.5 dB. Today the correlation is above 0.999."
+    },
+    {
+      "title": "The ecosystem's noise lever sits at its maximum, so Noise Level plays 11 dB high and its top 12 dB is dead",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/systems/vorago_voice.h",
+      "line": "1881-1886, 2334-2339",
+      "problem": "The voice adds up to +12 dB from the ecosystem to the Noise Level and clamps the sum to +12 dB. At the default ecosystem depth of 0.85 this offset averaged +11.4 dB over a 30 s window, so it works as a fixed boost instead of a movement.",
+      "consequence": "A Noise Level of -18 dB plays at about -6.6 dB, and 0, +6 and +12 dB sound the same. Above about -6 dB more noise does not make the noise part of the mix louder either: the whole voice gets 2 to 3 dB quieter.",
+      "evidence": "const float t = std::clamp(noiseLevelBaseDb_ + noiseLevelOffsetDb_[s], -96.0f, 12.0f); kNoiseLevelLeverSpanDb = 12.0f. Measured 20 to 50 s after the note, depth 0.85, wake 1, mean level written to slot 3: knob -18 gives -6.6 dB, -6 gives 5.4 dB, 0 gives 11.4 dB, +6 and +12 give 12.0 dB. Voice RMS at knob -96 / -18 / 0 / +6 / +12 dB: -19.80 / -20.62 / -22.20 / -22.17 / -22.08 dBFS. At depth 0 the written level equals the knob.",
+      "suggested_fix": "vorago_voice.h, applyIdentityLanes(): make the noise offset swing around the knob, for example kNoiseLevelLeverSpanDb * (shapeLeverInput(...) - slow average), where the average is a one-pole of about 30 s per slot that reset() clears. The knob then shows the mean level and the lever keeps its movement. To keep the presets' loudness, add about 11 dB to their stored Noise Level where the depth is high. The user has to choose between this and a documented fixed boost.",
+      "failing_test": "TEST_CASE(\"VoragoVoice_NoiseLevelKnobIsLiveAtDefaultDepth\", \"[systems][vorago]\") in dsp/tests/unit/systems/vorago_voice_test.cpp: default VoragoVoice, note 55 Hz, 50 s. Average noise().getSourceLevel(2) from 20 to 50 s for setNoiseLevelDb(0) and setNoiseLevelDb(12). Assert a difference of at least 6 dB, and that the average for -18 dB is within 4 dB of -18. Today the difference is 0.6 dB and the average is -6.6 dB."
+    },
+    {
+      "title": "The Type menu does nothing unless the slot's model is Direct",
+      "severity": "low",
+      "file": "dsp/include/krate/dsp/systems/noise_organism.h",
+      "line": "1228-1242",
+      "problem": "Filtered Wind, Granular Dust and Metallic Hiss ignore the chosen type, and the controller has no code that disables the Type menu for them.",
+      "consequence": "By default three of the four Type menus have no audible effect.",
+      "evidence": "case NoiseOrganismModel::FilteredWind: return NoiseType::Brown; GranularDust returns Velvet and MetallicHiss returns Blue.",
+      "suggested_fix": "Vorago controller: grey out a slot's Type menu in every editor window while its model is not Direct.",
+      "failing_test": ""
+    }
+  ],
+  "covered": [
+    "dsp/include/krate/dsp/systems/noise_organism.h",
+    "dsp/include/krate/dsp/processors/stochastic_filter.h",
+    "dsp/include/krate/dsp/processors/noise_generator.h",
+    "dsp/include/krate/dsp/processors/resonator_bank.h",
+    "dsp/include/krate/dsp/systems/timevar_comb_bank.h",
+    "dsp/include/krate/dsp/systems/vorago_voice.h",
+    "plugins/vorago/src/parameters/noise_params.h"
+  ],
+  "not_checked": [
+    "All measurements are at 44.1 kHz on NoiseOrganism or a single VoragoVoice; nothing was rendered through the full plugin or with the factory presets.",
+    "Independence of the four slots and of the voices was read in the seed code only (a separate salt per slot and lane), not measured.",
+    "The start of a slot that wakes after sleeping was read only: its resonators and combs freeze with their old ring and resume under a 50 ms fade.",
+    "High Noise Wander Rate settings (1 to 100 Hz) were not rendered.",
+    "Comb loop gain was rendered up to the 0.9 cap with the default tuning only: the level rises by 6 to 8 dB and stays bounded."
+  ]
+}

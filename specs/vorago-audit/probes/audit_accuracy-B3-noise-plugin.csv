@@ -1,0 +1,11 @@
+name;setup;metric;value;bar;verdict;suspect
+B-plugin;neutral cloud note 36, velocity 1;K level (LKFS);-16.5170;-;info;
+B-plugin;Processor, all four slots Direct, wake 1, level -18, cloud subtracted;K level (LKFS);-27.3131;-;info;
+B-plugin;same;noise minus cloud (dB);-10.7961;-;info;
+B-plugin;Processor, all four slots FilteredWind, wake 1, level -18, cloud subtracted;K level (LKFS);-35.5160;-;info;
+B-plugin;same;noise minus cloud (dB);-18.9990;-;info;
+B-plugin;Processor, all four slots GranularDust, wake 1, level -18, cloud subtracted;K level (LKFS);-27.3161;-;info;
+B-plugin;same;noise minus cloud (dB);-10.7991;-;info;
+B-plugin;Processor, all four slots MetallicHiss, wake 1, level -18, cloud subtracted;K level (LKFS);-31.8450;-;info;
+B-plugin;same;noise minus cloud (dB);-15.3280;-;info;
+B-plugin;Processor, four models;spread of the K level (dB);8.203;bad > 10;suspicious;NoiseOrganism::kModelTrimDb

@@ -1,0 +1,17 @@
+name;setup;metric;value;bar;verdict;suspect
+F-tail;default patch, stages 10 ms, release 45 s;told to the host (s);95.0000;-;info;
+F-tail;default patch, stages 10 ms, release 45 s;level at note-off (dBFS);-29.8955;-;info;
+F-tail;default patch, stages 10 ms, release 45 s;60 dB down after (s);39.0000;-;info;
+F-tail;default patch, stages 10 ms, release 45 s;below -90 dBFS after 39.0 s (render length 105 s), longer than told by (s);0.0;bad > 0;ok;tailSeconds (tail_estimate.h)
+F-tail;release 0, cavern 0.5 s, body resonance 1, damping 0;told to the host (s);30.5000;-;info;
+F-tail;release 0, cavern 0.5 s, body resonance 1, damping 0;level at note-off (dBFS);-36.4140;-;info;
+F-tail;release 0, cavern 0.5 s, body resonance 1, damping 0;60 dB down after (s);20.0000;-;info;
+F-tail;release 0, cavern 0.5 s, body resonance 1, damping 0;below -90 dBFS after 18.0 s (render length 60 s), longer than told by (s);0.0;bad > 0;ok;tailSeconds (tail_estimate.h)
+F-tail;release 0, cavern 0.5 s, ecology mix 1, loop gain 0.9;told to the host (s);30.5000;-;info;
+F-tail;release 0, cavern 0.5 s, ecology mix 1, loop gain 0.9;level at note-off (dBFS);-36.7370;-;info;
+F-tail;release 0, cavern 0.5 s, ecology mix 1, loop gain 0.9;60 dB down after (s);21.0000;-;info;
+F-tail;release 0, cavern 0.5 s, ecology mix 1, loop gain 0.9;below -90 dBFS after 19.0 s (render length 60 s), longer than told by (s);0.0;bad > 0;ok;tailSeconds (tail_estimate.h)
+F-tail;release 0, cavern 0.5 s, smear 1;told to the host (s);30.5000;-;info;
+F-tail;release 0, cavern 0.5 s, smear 1;level at note-off (dBFS);-30.1218;-;info;
+F-tail;release 0, cavern 0.5 s, smear 1;60 dB down after (s);22.5000;-;info;
+F-tail;release 0, cavern 0.5 s, smear 1;below -90 dBFS after 22.0 s (render length 60 s), longer than told by (s);0.0;bad > 0;ok;tailSeconds (tail_estimate.h)

@@ -1,0 +1,109 @@
+{
+  "findings": [
+    {
+      "title": "Noise slot Type menus stay live but do nothing on every model except Direct (3 of 4 slots by default)",
+      "severity": "high",
+      "file": "plugins/vorago/resources/editor.uidesc",
+      "line": "244-273",
+      "problem": "All four 'Slot N Type' menus are always enabled, but NoiseOrganism::effectiveNoiseType pins the type for FilteredWind (Brown), GranularDust (Velvet) and MetallicHiss (Blue/Violet); only a Direct slot uses the requested type. Default models are {1,2,0,3}, so only slot 3's menu acts.",
+      "consequence": "In the default patch a user picks White, Radio Static etc. for slot 1, 2 or 4 and hears no change; nothing says why.",
+      "evidence": "noise_organism.h:1228-1243 'case FilteredWind: return NoiseType::Brown; case GranularDust: return NoiseType::Velvet; case MetallicHiss: return hissViolet ? NoiseType::Violet : NoiseType::Blue; ... return requested'; noise_params.h 'kDefaultModel{1, 2, 0, 3}'; a grep of vorago_voice.h / vorago_engine.h finds no setDustCarrierColor call.",
+      "suggested_fix": "controller.cpp, editor_views.h, panel_sub_controller.cpp: keep per-window ViewSlots for the four Type COptionMenus (tags 320-323, captured in verifyView), observe the four model parameters (310-313) the way the anchor parameter is observed (addDependent at firstOpen, removed at lastClose), and in every window make a menu inert (setMouseEnabled(false), lower alpha, tooltip 'Type applies to the Direct model only') while its slot's model index is not 0; also apply on window open. Interaction to keep: no parameter write or performEdit; the stored type survives and applies again on Direct; host automation and preset loads update all open windows; no raw view pointers (editor-window lint).",
+      "failing_test": "TEST_CASE 'Vorago_NoiseTypeMenuInertUnlessDirect', plugins/vorago/tests/unit/controller/noise_type_inert_test.cpp (add to vorago_tests): open the editor headless; with default models assert the Type menus of slots 0, 1 and 3 are mouse-disabled and slot 2 enabled; set kNoiseSlot0ModelId to Direct and assert slot 0's menu becomes enabled with its value unchanged."
+    },
+    {
+      "title": "Growth knob is dead in the default Standard mode and the four Stage knobs are dead in Growth mode, all left live",
+      "severity": "medium",
+      "file": "plugins/vorago/resources/editor.uidesc",
+      "line": "338-350",
+      "problem": "Standard mode never reads the growth envelope; Growth mode writes 0 ms to every pre-sustain stage (sustain point 4, i.e. all four Stage knobs). The editor gives neither an inert state.",
+      "consequence": "Turning Growth in the default patch, or Stage 1-4 after choosing Growth, changes nothing audible.",
+      "evidence": "vorago_voice.h:1156-1158 'for (int st = 0; st < sustain; ++st) ... const float ms = (mode == EnvelopeMode::Growth) ? 0.0f : stageTimeMs_[i];'; kEnvelopeSustainPoint = 4; vorago_voice.h:2682 applies the growth gain only 'if (envMode_ == EnvelopeMode::Growth)'.",
+      "suggested_fix": "controller.cpp: per window, observe kEnvelopeModeId (1200) and make the inactive knobs (1201-1204 in Growth, 1206 in Standard) inert with alpha, mouse-disable and tooltip text. Interaction to keep: no parameter write; stored times come back on switching mode; Release stays live in both modes.",
+      "failing_test": ""
+    },
+    {
+      "title": "Resonance page 'Res Grav' knob is inert in Free and Keyed anchor modes but only the Gravity macro says so",
+      "severity": "medium",
+      "file": "plugins/vorago/src/controller/controller.cpp",
+      "line": "401-424",
+      "problem": "ResonanceDriftNetwork reads gravity_ only in AnchorMode::Hybrid. The controller relabels the macro Gravity '(inert)' in the other modes but leaves ResonanceGravity (tag 400), beside the Anchor menu, unchanged.",
+      "consequence": "With Anchor set to Free or Keyed the user turns Res Grav and nothing happens.",
+      "evidence": "resonance_drift_network.h:1458-1482 'case AnchorMode::Free: break; case AnchorMode::Keyed: log2Hz = noteLog2 + ratioL2; case AnchorMode::Hybrid: ... gravity_'; refreshGravityDisplay touches only gravityKnob (tag 104) and gravityLabel.",
+      "suggested_fix": "controller.cpp refreshGravityDisplay and panel_sub_controller.cpp verifyView: also capture the tag-400 knob and its 'Res Grav' label per window and apply the same inert tooltip and label. Interaction to keep: display only, no parameter write, every window follows the anchor parameter.",
+      "failing_test": ""
+    },
+    {
+      "title": "Smear Tilt tooltip states the direction backwards",
+      "severity": "medium",
+      "file": "plugins/vorago/resources/editor.uidesc",
+      "line": "374",
+      "problem": "The tooltip says negative weights the smear toward low bands and positive toward high; the DSP lengthens the lows at positive tilt and favours the highs at negative.",
+      "consequence": "A user who wants smeared bass turns the knob the wrong way.",
+      "evidence": "uidesc 'Weights the smear toward low (negative) or high (positive) bands'; spectral_smear.h:599-607 'tilt = +1, tau(20 Hz) = 3.0 * 50^0.75 = 56.4 s' (clamped to 10 s) and 'At tilt = -1 ... tau_t(20 Hz) = 0.160 s and tau_t(20 kHz) = 2.364 s'.",
+      "suggested_fix": "editor.uidesc SmearTilt tooltip: 'Weights the smear toward high (negative) or low (positive) bands'. Interaction to keep: tooltip only, the DSP sign stays (the macro matrix and presets depend on it).",
+      "failing_test": ""
+    },
+    {
+      "title": "Noise Wake tooltip says the opposite of what the knob does",
+      "severity": "medium",
+      "file": "plugins/vorago/resources/editor.uidesc",
+      "line": "237",
+      "problem": "The knob is a floor on each slot's wake gate, max(base, ecosystem, scheduler), so raising it makes the noise follow the drone's activity less, not more strongly.",
+      "consequence": "A user raising Wake to make the noise react to the drone instead holds it constantly awake.",
+      "evidence": "uidesc 'How strongly the noise follows the energy of the drone'; vorago_voice.h:1136-1139 'return std::max({base, eco, sched});' and :2302 'combineWake(noiseWakeBase_[s], lanes.eco[kNoise][s], lanes.sched[kNoise][s])'.",
+      "suggested_fix": "editor.uidesc NoiseWake tooltip: 'Minimum wake of the noise sources: higher keeps them sounding regardless of the ecosystem'. Interaction to keep: tooltip only.",
+      "failing_test": ""
+    },
+    {
+      "title": "Res Grav tooltip describes pitch down/up; the knob pulls toward or away from the played note's ratios",
+      "severity": "low",
+      "file": "plugins/vorago/resources/editor.uidesc",
+      "line": "278",
+      "problem": "Hybrid gravity interpolates from free to keyed anchors, so the sign is toward or away from the note, not down or up.",
+      "consequence": "The tooltip misleads about what the knob does.",
+      "evidence": "resonance_drift_network.h:1481 'log2Hz = p.freeLog2Hz + gravity_ * (keyedLog2 - p.freeLog2Hz);'",
+      "suggested_fix": "editor.uidesc tooltip: 'toward (positive) or away from (negative) the played note's ratios'; keep it a text-only change.",
+      "failing_test": ""
+    },
+    {
+      "title": "Header Gain and Saturation sliders show no number or unit",
+      "severity": "low",
+      "file": "plugins/vorago/resources/editor.uidesc",
+      "line": "125-132",
+      "problem": "These CSliders draw only a value bar and have no readout or popup.",
+      "consequence": "The master level in dB and the saturation percentage cannot be read in the editor.",
+      "evidence": "<view class=\"CSlider\" control-tag=\"MasterGain\" ... draw-value=\"true\" .../> with no readout view.",
+      "suggested_fix": "Add a value readout for tags 0 and 3, keeping the sliders' drag edits unchanged.",
+      "failing_test": ""
+    },
+    {
+      "title": "A dropped final ecosystem frame leaves the habitat showing the ended note",
+      "severity": "low",
+      "file": "plugins/vorago/src/processor/processor.cpp",
+      "line": "505-562",
+      "problem": "The trigger state is committed before the block is obtained, and the no-voice state fires only once, so a full queue at that moment is never retried.",
+      "consequence": "After a UI stall the view can keep the old agents and voice count until the next note.",
+      "evidence": "'frameLastStep_ = step; ... ++frameSkippedBlocks_; return;' with step 0 and agentCount 0 constant afterwards.",
+      "suggested_fix": "publishEcosystemFrame: on a skipped block set frameResyncPending_ so the next block retries, keeping the audio thread non-blocking.",
+      "failing_test": ""
+    }
+  ],
+  "covered": [
+    "plugins/vorago/resources/editor.uidesc",
+    "plugins/vorago/src/controller/controller.cpp",
+    "plugins/vorago/src/ui/ecosystem_view.cpp",
+    "plugins/vorago/src/ui/ecosystem_view.h",
+    "plugins/vorago/src/ui/panel_sub_controller.cpp",
+    "plugins/vorago/src/ui/panel_sub_controller.h",
+    "plugins/vorago/src/plugin_ids.h",
+    "plugins/vorago/src/processor/ecosystem_frame.h",
+    "plugins/vorago/src/processor/ecosystem_frame_builder.h"
+  ],
+  "not_checked": [
+    "No editor was run: rendering, popup placement and overlap were judged from the uidesc only",
+    "controller.h and editor_views.h were not read",
+    "Macro knob tooltips were not checked against the macro matrix",
+    "Controls at ecology mix 0 and damper depth 0 were not traced in the DSP (macros can lift both, so not reported)"
+  ]
+}

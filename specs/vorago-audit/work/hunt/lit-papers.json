@@ -1,0 +1,23 @@
+{
+  "findings": [],
+  "covered": [
+    "dsp/include/krate/dsp/processors/spectral_smear.h (the magnitude and phase passes, the geometry and the setters)",
+    "dsp/include/krate/dsp/processors/brownian_drift.h",
+    "dsp/include/krate/dsp/processors/stochastic_filter.h (only the walk and its step scale)",
+    "dsp/include/krate/dsp/systems/noise_organism.h (only setWanderRate and the lane mapping)",
+    "dsp/include/krate/dsp/systems/resonance_drift_network.h (only setWanderRate)",
+    "dsp/include/krate/dsp/systems/subharmonic_engine.h (constants and renderChunk)",
+    "dsp/include/krate/dsp/systems/vorago_engine.h (only the sub level setters)",
+    "specs/vorago-phase2-noise-organism/spec.md (only FR-069)",
+    "specs/vorago-audit/work/hunt/compromises.json, lit-smear-cavern.json, lit-sub-bloom.json, lit-noise-resonance.json"
+  ],
+  "not_checked": [
+    "J. Laroche and M. Dolson, Improved phase vocoder time-scale modification of audio, IEEE Trans. Speech and Audio Processing 7(3), 1999: the file that was supplied is their WASPAA 1999 paper on pitch shifting, which cites this one but does not print its phase propagation formula.",
+    "D. T. Gillespie, Physical Review E 54, 1996: not reachable. The exact update was derived and measured instead. In the MIT 18.366 notes (lectures 1, 2, 8, 9, 10, 13 and 16 of 2005, lecture 9 of 2006, and two older files) a text search found no Ornstein-Uhlenbeck section; only the square-root scaling in 2005 lecture 2, section 2, was used.",
+    "The hearing thresholds were read off Figures 10 and 19 of Moller and Pedersen 2004 by pixel position (about 1 dB accurate); the paper prints no table and ISO 226 itself was not opened.",
+    "No source that was read gives a minimum level of added harmonics for bass on small speakers; Larsen and Aarts set it by ear. The levels proposed for the sub fix are calculated from thresholds and equal-loudness contours and need a listening check.",
+    "The sub harmonics were prototyped only by switching the f/2 tone to the existing triangle and square waves, not as the separate harmonic tones that are proposed; masking by the note's own partials was not modelled.",
+    "The smear variants were measured on SpectralSmear alone with synthetic tones at 44.1 kHz, not in the whole engine.",
+    "Not reported because decided in specs/vorago-phase2-noise-organism/spec.md FR-069: Noise Wander Rate does not change the noise cutoff and resonance lanes below 0.033 Hz or above 5 Hz (measured: identical cutoff paths at 0.01, 0.02 and 0.0333 Hz, and at 5, 20 and 100 Hz)."
+  ]
+}

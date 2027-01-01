@@ -1,0 +1,63 @@
+name;setup;metric;value;bar;verdict;suspect
+D-freq;note 24, tone half (16.4 Hz), set -18 dB, tracking 0;frequency off (cent);0.000;bad > 2;ok;SubharmonicEngine::setFundamentalHz
+D-level;note 24, tone half (16.4 Hz), set -18 dB, tracking 0;sine amplitude minus set level (dB);-6.771;bad > 3;bad;SubharmonicEngine blocker_ 18 Hz high-pass
+D-level;note 24, tone quarter (8.2 Hz), set -24 dB, tracking 0;sine amplitude minus set level (dB);-87.131;bad > 3;bad;SubharmonicEngine::gateSteady, kMinToneHz 12 Hz
+D-freq;note 24, tone fifth below (21.8 Hz), set -30 dB, tracking 0;frequency off (cent);0.000;bad > 2;ok;SubharmonicEngine::setFundamentalHz
+D-level;note 24, tone fifth below (21.8 Hz), set -30 dB, tracking 0;sine amplitude minus set level (dB);-3.650;bad > 3;bad;SubharmonicEngine blocker_ 18 Hz high-pass
+D-cancel;note 24, tracking 0;loss below 120 Hz against the power sum (dB);0.000;bad > 4;ok;SubharmonicEngine phase against the drone
+D-balance;note 24, tracking 0;sub minus drone, K level (dB);-19.3592;-;info;
+D-freq;note 24, tone half (16.4 Hz), set -18 dB, tracking 1;frequency off (cent);0.000;bad > 2;ok;SubharmonicEngine::setFundamentalHz
+D-level;note 24, tone half (16.4 Hz), set -18 dB, tracking 1;sine amplitude minus set level (dB);-6.7714;-;info;
+D-level;note 24, tone quarter (8.2 Hz), set -24 dB, tracking 1;sine amplitude minus set level (dB);-87.1326;-;info;
+D-freq;note 24, tone fifth below (21.8 Hz), set -30 dB, tracking 1;frequency off (cent);0.000;bad > 2;ok;SubharmonicEngine::setFundamentalHz
+D-level;note 24, tone fifth below (21.8 Hz), set -30 dB, tracking 1;sine amplitude minus set level (dB);-3.6495;-;info;
+D-cancel;note 24, tracking 1;loss below 120 Hz against the power sum (dB);0.000;bad > 4;ok;SubharmonicEngine phase against the drone
+D-balance;note 24, tracking 1;sub minus drone, K level (dB);-19.3592;-;info;
+D-freq;note 36, tone half (32.7 Hz), set -18 dB, tracking 0;frequency off (cent);-0.000;bad > 2;ok;SubharmonicEngine::setFundamentalHz
+D-level;note 36, tone half (32.7 Hz), set -18 dB, tracking 0;sine amplitude minus set level (dB);-1.623;bad > 3;suspicious;SubharmonicEngine drive 3 dB and 120 Hz low-pass
+D-freq;note 36, tone quarter (16.4 Hz), set -24 dB, tracking 0;frequency off (cent);0.000;bad > 2;ok;SubharmonicEngine::setFundamentalHz
+D-level;note 36, tone quarter (16.4 Hz), set -24 dB, tracking 0;sine amplitude minus set level (dB);-6.950;bad > 3;bad;SubharmonicEngine blocker_ 18 Hz high-pass
+D-freq;note 36, tone fifth below (43.6 Hz), set -30 dB, tracking 0;frequency off (cent);0.000;bad > 2;ok;SubharmonicEngine::setFundamentalHz
+D-level;note 36, tone fifth below (43.6 Hz), set -30 dB, tracking 0;sine amplitude minus set level (dB);-0.620;bad > 3;ok;SubharmonicEngine drive 3 dB and 120 Hz low-pass
+D-cancel;note 36, tracking 0;loss below 120 Hz against the power sum (dB);0.005;bad > 4;ok;SubharmonicEngine phase against the drone
+D-balance;note 36, tracking 0;sub minus drone, K level (dB);-10.6250;-;info;
+D-freq;note 36, tone half (32.7 Hz), set -18 dB, tracking 1;frequency off (cent);-0.000;bad > 2;ok;SubharmonicEngine::setFundamentalHz
+D-level;note 36, tone half (32.7 Hz), set -18 dB, tracking 1;sine amplitude minus set level (dB);-1.6229;-;info;
+D-freq;note 36, tone quarter (16.4 Hz), set -24 dB, tracking 1;frequency off (cent);0.000;bad > 2;ok;SubharmonicEngine::setFundamentalHz
+D-level;note 36, tone quarter (16.4 Hz), set -24 dB, tracking 1;sine amplitude minus set level (dB);-6.9499;-;info;
+D-freq;note 36, tone fifth below (43.6 Hz), set -30 dB, tracking 1;frequency off (cent);0.000;bad > 2;ok;SubharmonicEngine::setFundamentalHz
+D-level;note 36, tone fifth below (43.6 Hz), set -30 dB, tracking 1;sine amplitude minus set level (dB);-0.6198;-;info;
+D-cancel;note 36, tracking 1;loss below 120 Hz against the power sum (dB);0.005;bad > 4;ok;SubharmonicEngine phase against the drone
+D-balance;note 36, tracking 1;sub minus drone, K level (dB);-10.6250;-;info;
+D-freq;note 48, tone half (65.4 Hz), set -18 dB, tracking 0;frequency off (cent);-0.000;bad > 2;ok;SubharmonicEngine::setFundamentalHz
+D-level;note 48, tone half (65.4 Hz), set -18 dB, tracking 0;sine amplitude minus set level (dB);-0.566;bad > 3;ok;SubharmonicEngine drive 3 dB and 120 Hz low-pass
+D-freq;note 48, tone quarter (32.7 Hz), set -24 dB, tracking 0;frequency off (cent);-0.000;bad > 2;ok;SubharmonicEngine::setFundamentalHz
+D-level;note 48, tone quarter (32.7 Hz), set -24 dB, tracking 0;sine amplitude minus set level (dB);-1.754;bad > 3;suspicious;SubharmonicEngine drive 3 dB and 120 Hz low-pass
+D-freq;note 48, tone fifth below (87.2 Hz), set -30 dB, tracking 0;frequency off (cent);-0.000;bad > 2;ok;SubharmonicEngine::setFundamentalHz
+D-level;note 48, tone fifth below (87.2 Hz), set -30 dB, tracking 0;sine amplitude minus set level (dB);-0.834;bad > 3;ok;SubharmonicEngine drive 3 dB and 120 Hz low-pass
+D-cancel;note 48, tracking 0;loss below 120 Hz against the power sum (dB);0.000;bad > 4;ok;SubharmonicEngine phase against the drone
+D-balance;note 48, tracking 0;sub minus drone, K level (dB);-6.4574;-;info;
+D-freq;note 48, tone half (65.4 Hz), set -18 dB, tracking 1;frequency off (cent);-0.000;bad > 2;ok;SubharmonicEngine::setFundamentalHz
+D-level;note 48, tone half (65.4 Hz), set -18 dB, tracking 1;sine amplitude minus set level (dB);-0.5659;-;info;
+D-freq;note 48, tone quarter (32.7 Hz), set -24 dB, tracking 1;frequency off (cent);-0.000;bad > 2;ok;SubharmonicEngine::setFundamentalHz
+D-level;note 48, tone quarter (32.7 Hz), set -24 dB, tracking 1;sine amplitude minus set level (dB);-1.7536;-;info;
+D-freq;note 48, tone fifth below (87.2 Hz), set -30 dB, tracking 1;frequency off (cent);-0.000;bad > 2;ok;SubharmonicEngine::setFundamentalHz
+D-level;note 48, tone fifth below (87.2 Hz), set -30 dB, tracking 1;sine amplitude minus set level (dB);-0.8344;-;info;
+D-cancel;note 48, tracking 1;loss below 120 Hz against the power sum (dB);0.000;bad > 4;ok;SubharmonicEngine phase against the drone
+D-balance;note 48, tracking 1;sub minus drone, K level (dB);-6.4574;-;info;
+D-freq;note 60, tone half (130.8 Hz), set -18 dB, tracking 0;frequency off (cent);-0.000;bad > 2;ok;SubharmonicEngine::setFundamentalHz
+D-level;note 60, tone half (130.8 Hz), set -18 dB, tracking 0;sine amplitude minus set level (dB);-3.644;bad > 3;bad;SubharmonicEngine drive 3 dB and 120 Hz low-pass
+D-freq;note 60, tone quarter (65.4 Hz), set -24 dB, tracking 0;frequency off (cent);-0.000;bad > 2;ok;SubharmonicEngine::setFundamentalHz
+D-level;note 60, tone quarter (65.4 Hz), set -24 dB, tracking 0;sine amplitude minus set level (dB);-0.623;bad > 3;ok;SubharmonicEngine drive 3 dB and 120 Hz low-pass
+D-freq;note 60, tone fifth below (174.4 Hz), set -30 dB, tracking 0;frequency off (cent);-0.000;bad > 2;ok;SubharmonicEngine::setFundamentalHz
+D-level;note 60, tone fifth below (174.4 Hz), set -30 dB, tracking 0;sine amplitude minus set level (dB);-6.878;bad > 3;bad;SubharmonicEngine drive 3 dB and 120 Hz low-pass
+D-cancel;note 60, tracking 0;loss below 120 Hz against the power sum (dB);0.000;bad > 4;ok;SubharmonicEngine phase against the drone
+D-balance;note 60, tracking 0;sub minus drone, K level (dB);-7.4273;-;info;
+D-freq;note 60, tone half (130.8 Hz), set -18 dB, tracking 1;frequency off (cent);-0.000;bad > 2;ok;SubharmonicEngine::setFundamentalHz
+D-level;note 60, tone half (130.8 Hz), set -18 dB, tracking 1;sine amplitude minus set level (dB);-3.6440;-;info;
+D-freq;note 60, tone quarter (65.4 Hz), set -24 dB, tracking 1;frequency off (cent);-0.000;bad > 2;ok;SubharmonicEngine::setFundamentalHz
+D-level;note 60, tone quarter (65.4 Hz), set -24 dB, tracking 1;sine amplitude minus set level (dB);-0.6234;-;info;
+D-freq;note 60, tone fifth below (174.4 Hz), set -30 dB, tracking 1;frequency off (cent);-0.000;bad > 2;ok;SubharmonicEngine::setFundamentalHz
+D-level;note 60, tone fifth below (174.4 Hz), set -30 dB, tracking 1;sine amplitude minus set level (dB);-6.8783;-;info;
+D-cancel;note 60, tracking 1;loss below 120 Hz against the power sum (dB);0.000;bad > 4;ok;SubharmonicEngine phase against the drone
+D-balance;note 60, tracking 1;sub minus drone, K level (dB);-7.4273;-;info;

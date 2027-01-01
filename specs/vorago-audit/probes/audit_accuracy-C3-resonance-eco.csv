@@ -1,0 +1,25 @@
+name;setup;metric;value;bar;verdict;suspect
+C-res;note 36, cloud steady, mix 0.5, seed 1, ecosystem and events at default;level swing over 120 s (dB);9.820;bad > 9;bad;ecosystem and event routes onto the voice (2.1..2.6 dB at Ecosystem Depth 0, so not the peak wander alone)
+C-res;note 36, cloud steady, mix 0.5, seed 1, ecosystem and events at default;median level (dBFS);-7.0784;-;info;
+C-res;note 36, cloud steady, mix 0.5, seed 1, ecosystem and events at default;strongest line against the rest, median (dB);4.2000;-;info;
+C-res;note 36, cloud steady, mix 0.5, seed 1, ecosystem and events at default;strongest line against the rest, highest (dB);17.7994;-;info;
+C-res;note 36, cloud steady, mix 0.5, seed 1, ecosystem and events at default;strongest third-octave against its neighbours, median (dB);50.1270;-;info;
+C-res;note 36, cloud steady, mix 0.5, seed 1, ecosystem and events at default;longest run with one line 20 dB above the rest (s);0.000;bad > 10;ok;ResonanceDriftNetwork::setPeakLevel + Vorago wet gain 34.5 dB
+C-res;note 36, cloud steady, mix 0.5, seed 2, ecosystem and events at default;level swing over 120 s (dB);11.719;bad > 9;bad;ecosystem and event routes onto the voice (2.1..2.6 dB at Ecosystem Depth 0, so not the peak wander alone)
+C-res;note 36, cloud steady, mix 0.5, seed 2, ecosystem and events at default;median level (dBFS);-10.4681;-;info;
+C-res;note 36, cloud steady, mix 0.5, seed 2, ecosystem and events at default;strongest line against the rest, median (dB);6.6838;-;info;
+C-res;note 36, cloud steady, mix 0.5, seed 2, ecosystem and events at default;strongest line against the rest, highest (dB);18.0563;-;info;
+C-res;note 36, cloud steady, mix 0.5, seed 2, ecosystem and events at default;strongest third-octave against its neighbours, median (dB);43.3525;-;info;
+C-res;note 36, cloud steady, mix 0.5, seed 2, ecosystem and events at default;longest run with one line 20 dB above the rest (s);0.000;bad > 10;ok;ResonanceDriftNetwork::setPeakLevel + Vorago wet gain 34.5 dB
+C-res;note 36, cloud steady, mix 0.5, seed 3, ecosystem and events at default;level swing over 120 s (dB);13.424;bad > 9;bad;ecosystem and event routes onto the voice (2.1..2.6 dB at Ecosystem Depth 0, so not the peak wander alone)
+C-res;note 36, cloud steady, mix 0.5, seed 3, ecosystem and events at default;median level (dBFS);-8.6649;-;info;
+C-res;note 36, cloud steady, mix 0.5, seed 3, ecosystem and events at default;strongest line against the rest, median (dB);7.5578;-;info;
+C-res;note 36, cloud steady, mix 0.5, seed 3, ecosystem and events at default;strongest line against the rest, highest (dB);21.5512;-;info;
+C-res;note 36, cloud steady, mix 0.5, seed 3, ecosystem and events at default;strongest third-octave against its neighbours, median (dB);44.7757;-;info;
+C-res;note 36, cloud steady, mix 0.5, seed 3, ecosystem and events at default;longest run with one line 20 dB above the rest (s);1.000;bad > 10;ok;ResonanceDriftNetwork::setPeakLevel + Vorago wet gain 34.5 dB
+C-res;note 36, cloud steady, mix 0.5, seed 4, ecosystem and events at default;level swing over 120 s (dB);13.850;bad > 9;bad;ecosystem and event routes onto the voice (2.1..2.6 dB at Ecosystem Depth 0, so not the peak wander alone)
+C-res;note 36, cloud steady, mix 0.5, seed 4, ecosystem and events at default;median level (dBFS);-11.2524;-;info;
+C-res;note 36, cloud steady, mix 0.5, seed 4, ecosystem and events at default;strongest line against the rest, median (dB);4.7144;-;info;
+C-res;note 36, cloud steady, mix 0.5, seed 4, ecosystem and events at default;strongest line against the rest, highest (dB);12.4468;-;info;
+C-res;note 36, cloud steady, mix 0.5, seed 4, ecosystem and events at default;strongest third-octave against its neighbours, median (dB);45.9971;-;info;
+C-res;note 36, cloud steady, mix 0.5, seed 4, ecosystem and events at default;longest run with one line 20 dB above the rest (s);0.000;bad > 10;ok;ResonanceDriftNetwork::setPeakLevel + Vorago wet gain 34.5 dB

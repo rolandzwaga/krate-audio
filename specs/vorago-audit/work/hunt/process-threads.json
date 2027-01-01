@@ -1,0 +1,106 @@
+{
+  "findings": [
+    {
+      "title": "Seed change or preset load in the first seconds of a held note kills the note for good",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/systems/vorago_engine.h",
+      "line": "664-673",
+      "problem": "Processor::pushEngParams() (processor.cpp:804-815) answers a changed seed with setSeed() plus rewindIdleVoices(). rewindIdleVoices() decides by VoragoVoice::isConfigurable(), which is `!hasSounded_ || isFinished()`. isFinished() is `quiescentChunks_ >= quiescentChunksToRetire_`; clearRunState() seeds that counter at the retire value, noteOn() does not clear it and updateLevel() only zeroes it once the output passes -90 dBFS. With the default 20 s u^4 attack a struck, held voice therefore counts as finished for the first 2 to 3 s (longer with longer attacks). The rewind calls resetForRecovery() on it, which resets its envelope to Idle, while the allocator still holds the slot as Active.",
+      "consequence": "The held key stays silent until it is struck again. Every step between presets with different seeds (the factory presets use all 16) within about 2 s of a note-on, or an automated Seed point there, loses the note.",
+      "evidence": "`if (voices_[v].isConfigurable()) { voices_[v].resetForRecovery(); }`. Probe with the real Processor at 48 kHz, default surface, note 45 held, seed index 0 -> 5 after 1 s and after 2 s: isFinished()=1 before the change, afterwards voice state Active, envelope output 0.00000, level at 20 to 25 s -200 dB; without the seed change -35.8 dB. The same result when the seed arrives through setState(). Change after 3 s: -35.9 dB, note survives.",
+      "suggested_fix": "dsp/include/krate/dsp/systems/vorago_engine.h, rewindIdleVoices(): rewind only slots the allocator reports idle: `if (allocator_.getVoiceState(v) == VoiceState::Idle && voices_[v].isConfigurable())`. Do not change isFinished() or the quiescence counter. Checked with a patched copy of the header: the note then reaches envelope 0.838 and -36.7 dB at 20 to 25 s, for both the parameter and the setState() route.",
+      "failing_test": "TEST_CASE(\"Vorago_SeedChangeKeepsHeldNoteInAttack\", \"[vorago][integration]\") in plugins/vorago/tests/integration/seed_test.cpp: ProcessorFixture at 48 kHz, default surface; noteOn 45; render 1 s; SECTION (a) send kSeedId = 5/15 at offset 0, SECTION (b) setState() with the state of a second fixture whose seed is index 5; render 10 s more. Assert that the voice whose getVoiceState() is Active has getVoice(v).getEnvelopeOutput() > 0.01f and that the RMS of the last second is above -80 dBFS. Today the envelope is exactly 0."
+    },
+    {
+      "title": "Switching the envelope mode or loading a Growth preset while a note is held mutes the note or jumps it to full level",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/systems/vorago_voice.h",
+      "line": "1150-1161, 1029-1031, 2682-2691",
+      "problem": "pushEngParams() (processor.cpp:818-822) hands a changed envelope mode to all voices at once, sounding ones included, and setEnvelopeMode() switches the render law at the next chunk. In Growth mode the gate is velocity x growth_ x mse_, but growth_ is triggered only in noteOn(), so a note that began in Standard is multiplied by an untriggered growth envelope, which stays at 0. In the other direction the growth factor vanishes in one chunk and the gate steps to the sustain level. Same root on reuse of a voice: growth_.trigger() starts only from Phase::Idle and nothing resets growth_ when a voice retires, so the next note on that slot starts with growth already Complete.",
+      "consequence": "Loading the factory Growth preset (or turning Env Mode to Growth) with a note held silences the drone until the key is struck again. Leaving Growth early in the swell jumps the excitation by 31 dB. In Growth mode a second note on a retired voice sounds at full level at once instead of swelling.",
+      "evidence": "`const float g = velocity_ * gGrowth * mse_.process();` and `if (envMode_ == EnvelopeMode::Growth) { growth_.trigger(); }` (noteOn only). Probe with the real Processor: Standard -> Growth after 20 s: envelope 0.76299 -> 0.00000 within one 512 block and still 0 after 130 s; level -35.3 dB -> -139 dB at +30 s -> -200 dB at +120 s. Growth -> Standard after 20 s of a growth: envelope 0.02145 -> 0.76299 in one block. Polyphony 1, second Growth note after the first retired, growth 120 s: envelope 0.76299 at 10 ms. Factory preset with Growth: tools/vorago_preset_defs.h:1267.",
+      "suggested_fix": "dsp/include/krate/dsp/systems/vorago_voice.h: a note keeps the mode it began with. Add `EnvelopeMode noteEnvMode_ = EnvelopeMode::Standard` (also set in prepare() where envMode_ is set). Move the setStage loop of setEnvelopeMode() into `installEnvelopeMode()`, which returns if noteEnvMode_ == envMode_, else sets noteEnvMode_ = envMode_ and writes the stages for that mode. setEnvelopeMode() stores envMode_ and calls installEnvelopeMode() only when mse_.getState() == Idle. In noteOn(), before the attackStartLevel_ latch: `if (isFinished()) { mse_.reset(); growth_.reset(); }`, then inside the existing `mse_.getState() == Idle` branch call installEnvelopeMode() first. Use noteEnvMode_ instead of envMode_ in applyStage(), in noteOn()'s growth_.trigger() condition and in renderOneChunk() step 5; getEnvelopeMode() keeps returning envMode_. Checked with a patched copy of the header: the held note stays at 0.76299 (Standard -> Growth) and 0.02145 (Growth -> Standard), and the second Growth note starts at 0.00000 and reads 0.00146 after 3 s.",
+      "failing_test": "TEST_CASE(\"Vorago_EnvelopeModeChangeKeepsHeldNote\", \"[vorago][integration]\") in plugins/vorago/tests/integration/param_flow_test.cpp: ProcessorFixture at 48 kHz, stage times 500 ms. (a) Standard, noteOn 45, render 5 s, send kEnvelopeModeId = 1.0, render 2 s: getEnvelopeOutput() of the Active voice must be within 1 % of its value before the change (today 0). (b) Start in Growth (default 120 s duration), render 5 s, send 0.0, render one 512 block: the envelope must be less than 1.5 x its value before (today about 0.76). (c) Polyphony 1, Growth, duration 1 s, release 1 s: play, release, render until getVoiceState(0) == Idle (about 26 s), set duration 120 s, noteOn: after one 512 block the envelope must be below 0.05 (today 0.763)."
+    },
+    {
+      "title": "A seed change while sounding puts a click into the cavern reverb",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/effects/cavern_verb.h",
+      "line": "961-967",
+      "problem": "pushEngParams() calls cavern_->setSeed() on a live reseed. CavernVerb::reseed() reaches AetherReverb::reseedStreams(), which reset()s the delay drift, breath and tide walks, so their values snap to the start value under a ringing field. The user's ruling Q6 accepts an audible re-organisation of the drone, not a click.",
+      "consequence": "A tick in the output at every preset change or Seed step with a different seed while a note sounds.",
+      "evidence": "`void setSeed(std::uint32_t seed) noexcept { seed_ = seed; reseed(); }`. Probe with the real Processor, drone at -35 dBFS: the largest second difference is 0.00002 in the 4 s before, and 0.0016, 0.0025 and 0.0048 after a change to seed 5, 9 and 13 (80 to 240 times). Each of the four reseed calls alone: cavern_->setSeed() gives 0.00237 and 0.00484, 1943 samples after the change; engine setSeed(), rewindIdleVoices() and rebuildMatrixFromSeed() leave it at 0.00001.",
+      "suggested_fix": "Add to CavernVerb (and AetherReverb) a live variant of setSeed() that stores the seed and re-seeds every random generator without the reset() calls on damper_, drift_, breath_ and tide_, so the walks go on from their current value. In Processor::pushEngParams() (plugins/vorago/src/processor/processor.cpp:804-815) call it when engine_->getRenderingVoiceCount() > 0, and keep today's setSeed() when nothing sounds, so a silent instance still equals a fresh one (SC-014 (4)).",
+      "failing_test": "TEST_CASE(\"Vorago_SeedChangeWhileSoundingHasNoClick\", \"[vorago][integration]\") in plugins/vorago/tests/integration/seed_test.cpp: 48 kHz, stage times 500 ms, noteOn 45, render 20 s, send kSeedId = 13/15, render 0.5 s; assert that max |x[i] - 2x[i-1] + x[i-2]| after the change is below 4 x the maximum of the 4 s before (today about 240 x)."
+    },
+    {
+      "title": "After a state load with the pedal down, the next pedal-down message is ignored",
+      "severity": "medium",
+      "file": "plugins/shared/src/processor/block_automation.h",
+      "line": "438-455",
+      "problem": "setState() lifts the sustain latch (latch_.releaseAll sets down_ = false) and zeroes the mirrored value, but the slicer's pedal filter keeps its own memory: dropPending() clears every field of an entry except pedalKnown and pedalDown. readQueue() then drops a new value >= 0.5 as 'not a transition'.",
+      "consequence": "If the host sends CC64 down again after a preset load (controller chase at transport start, a continuous pedal), sustain stays off and the note-offs release the notes, until a pedal-up arrives first.",
+      "evidence": "`if (e.pedalKnown && down == e.pedalDown) { continue; }`, and dropPending() sets pending, holdKnown, carried, callCarried, delivered, stepSince, forceFrom, touchedCall, count and seg only. Probe with the real Processor: pedal 1.0 -> latch down=1; setState() -> down=0; pedal 1.0 again -> down=0 and sustainPedal mirror 0.0.",
+      "suggested_fix": "plugins/shared/src/processor/block_automation.h, BlockAutomation::dropPending(): also set `e.pedalKnown = false; e.pedalDown = false;` in the entry loop, so the first pedal point after a state load is always delivered, as `delivered = false` already does for the curve values.",
+      "failing_test": "New SECTION in TEST_CASE(\"Vorago_SustainLatch\") in plugins/vorago/tests/integration/sustain_test.cpp: send kSustainPedalId 1.0, setState() with the processor's own getState() bytes, render one block, send kSustainPedalId 1.0 again; assert latchForTest().isDown() is true (today false)."
+    },
+    {
+      "title": "setState can lose a value to a pending automation value delivered during the copy",
+      "severity": "low",
+      "file": "plugins/vorago/src/processor/processor.cpp",
+      "line": "604-612",
+      "problem": "The packs are copied before requestStateLoaded(), so process() can still store an old pending curve value over a field that was just loaded.",
+      "consequence": "In a window of microseconds one parameter keeps its old value after a preset load while the controller shows the new one.",
+      "evidence": "`copyComponentState(loaded.refs(), statePacks());` comes eight lines before `slicer_->requestStateLoaded();`, and the slicer drops pending values only when it sees that request.",
+      "suggested_fix": "Processor::setState: call slicer_->requestStateLoaded() once before copyComponentState() and again after it.",
+      "failing_test": ""
+    },
+    {
+      "title": "getState can miss a value delivered between its two reads",
+      "severity": "low",
+      "file": "plugins/vorago/src/processor/processor.cpp",
+      "line": "626-632",
+      "problem": "getState copies the packs first and reads the pending values second; a value delivered in between is in neither.",
+      "consequence": "A save at that moment stores the parameter's previous value.",
+      "evidence": "`copyComponentState(statePacks(), image.refs());` then `slicer_->readPending(...)`; endPending() clears the mirror after delivery.",
+      "suggested_fix": "Processor::getState: collect the pending values into a fixed array first, then copy the packs, then lay the values over the copy.",
+      "failing_test": ""
+    },
+    {
+      "title": "A skipped last ecosystem frame leaves the habitat display standing",
+      "severity": "low",
+      "file": "plugins/vorago/src/processor/processor.cpp",
+      "line": "512-562",
+      "problem": "The change trackers are updated before the transport, so a frame that finds no free block is never sent again.",
+      "consequence": "If all 4 blocks are in use when the last voice retires, the editor keeps showing its agents until the next note.",
+      "evidence": "`frameLastAgentCount_ = agentCount;` runs before `if (block.blockID == InvalidDataExchangeBlockID ...) { ++frameSkippedBlocks_; return; }`.",
+      "suggested_fix": "publishEcosystemFrame(): in the skipped branch set frameResyncPending_ to true, so the next call fills again.",
+      "failing_test": ""
+    }
+  ],
+  "covered": [
+    "plugins/vorago/src/processor/processor.cpp",
+    "plugins/vorago/src/processor/processor.h",
+    "plugins/vorago/src/processor/ecosystem_frame.h",
+    "plugins/vorago/src/processor/ecosystem_frame_builder.h (end of the file)",
+    "plugins/vorago/src/processor/sustain_latch.h",
+    "plugins/vorago/src/processor/tail_estimate.h",
+    "plugins/vorago/src/controller/controller.cpp (state, MIDI mapping, frame receiver, notify)",
+    "plugins/vorago/src/parameters/global_params.h",
+    "plugins/shared/src/midi/sustain_latch.h",
+    "plugins/shared/src/processor/block_slicer.h",
+    "plugins/shared/src/processor/block_automation.h",
+    "dsp/include/krate/dsp/systems/vorago_engine.h (lifecycle, polyphony, seed, notes, setters, render loop, control steps, dispatch)",
+    "dsp/include/krate/dsp/systems/vorago_voice.h (notes, envelope, clearing paths, envelope part of the render)",
+    "dsp/include/krate/dsp/effects/cavern_verb.h (reset, reseed, control step)",
+    "extern/vst3sdk/public.sdk/source/vst/utility/dataexchange.cpp (open, close, lock)"
+  ],
+  "not_checked": [
+    "getTailSamples was read, not measured against a rendered tail",
+    "FFT or malloc-family allocation reachable from process(): only a search of the sources for pffft and malloc calls, no runtime trace",
+    "Clicks from preset loads that change body materials, noise models or the reverb matrix while sounding: only the seed and the envelope mode were measured",
+    "A new sample rate while sounding was read (setupProcessing rebuilds the engine), not rendered",
+    "connect() while the processor is already active leaves the new DataExchange handler unopened until the next setActive(true); no host was found that does this, so it is not reported",
+    "Outside this area, measured in passing, for the voice hunter: a note-off after 8 s of the default 20 s attack raises the envelope from 0.023 to 0.359 within 10 ms (the u^4 shaping of stage 0 stops at release), and a key struck again during its release reaches the sustain level 0.763 within 10 ms instead of using the attack time"
+  ]
+}

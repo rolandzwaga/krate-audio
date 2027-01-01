@@ -1,0 +1,61 @@
+name;setup;metric;value;bar;verdict;suspect
+E-lat;CavernVerb alone, mix 0, impulse;delay minus told latency (samples);0.000;bad > 0.9;ok;CavernVerb::getLatencySamples
+E-early;CavernVerb alone, early size 80 ms, tap 0;time 21.82 ms, level (dB);-11.2321;-;info;
+E-early;CavernVerb alone, early size 80 ms, tap 1;time 23.33 ms, level (dB);-11.5942;-;info;
+E-early;CavernVerb alone, early size 80 ms, tap 2;time 27.59 ms, level (dB);-12.6107;-;info;
+E-early;CavernVerb alone, early size 80 ms, tap 3;time 29.86 ms, level (dB);-13.1538;-;info;
+E-early;CavernVerb alone, early size 80 ms, tap 4;time 37.73 ms, level (dB);-15.0337;-;info;
+E-early;CavernVerb alone, early size 80 ms, tap 5;time 42.46 ms, level (dB);-16.1617;-;info;
+E-early;CavernVerb alone, early size 80 ms, tap 6;time 48.87 ms, level (dB);-17.6935;-;info;
+E-early;CavernVerb alone, early size 80 ms, tap 7;time 52.37 ms, level (dB);-18.5290;-;info;
+E-early;CavernVerb alone, early size 80 ms, tap 8;time 62.04 ms, level (dB);-20.8406;-;info;
+E-early;CavernVerb alone, early size 80 ms, tap 9;time 67.93 ms, level (dB);-22.2470;-;info;
+E-early;CavernVerb alone, early size 80 ms, tap 10;time 71.95 ms, level (dB);-23.2079;-;info;
+E-early;CavernVerb alone, early size 80 ms, tap 11;time 80.00 ms, level (dB);-25.1296;-;info;
+E-early;CavernVerb alone, early size 80 ms, 12 taps;worst time error (samples);0.000;bad > 2;ok;CavernVerb::refreshControlState
+E-early;same;worst level error (dB);0.000;bad > 3;ok;CavernVerb tap gains
+E-early;same;last reflection (ms; the knob says 80);80.0000;-;info;
+E-early;same;first reflection (ms);21.8182;-;info;
+E-early;same;power sum of the reflections (dB);-4.4802;-;info;
+E-early;CavernVerb alone, early size 220 ms, tap 0;time 60.00 ms, level (dB);-11.2321;-;info;
+E-early;CavernVerb alone, early size 220 ms, tap 1;time 64.17 ms, level (dB);-11.5942;-;info;
+E-early;CavernVerb alone, early size 220 ms, tap 2;time 75.87 ms, level (dB);-12.6107;-;info;
+E-early;CavernVerb alone, early size 220 ms, tap 3;time 82.12 ms, level (dB);-13.1538;-;info;
+E-early;CavernVerb alone, early size 220 ms, tap 4;time 103.77 ms, level (dB);-15.0337;-;info;
+E-early;CavernVerb alone, early size 220 ms, tap 5;time 116.75 ms, level (dB);-16.1617;-;info;
+E-early;CavernVerb alone, early size 220 ms, tap 6;time 134.39 ms, level (dB);-17.6935;-;info;
+E-early;CavernVerb alone, early size 220 ms, tap 7;time 144.01 ms, level (dB);-18.5290;-;info;
+E-early;CavernVerb alone, early size 220 ms, tap 8;time 170.62 ms, level (dB);-20.8406;-;info;
+E-early;CavernVerb alone, early size 220 ms, tap 9;time 186.81 ms, level (dB);-22.2470;-;info;
+E-early;CavernVerb alone, early size 220 ms, tap 10;time 197.88 ms, level (dB);-23.2079;-;info;
+E-early;CavernVerb alone, early size 220 ms, tap 11;time 220.00 ms, level (dB);-25.1296;-;info;
+E-early;CavernVerb alone, early size 220 ms, 12 taps;worst time error (samples);0.001;bad > 2;ok;CavernVerb::refreshControlState
+E-early;same;worst level error (dB);0.000;bad > 3;ok;CavernVerb tap gains
+E-early;same;last reflection (ms; the knob says 220);220.0000;-;info;
+E-early;same;first reflection (ms);60.0000;-;info;
+E-early;same;power sum of the reflections (dB);-4.4802;-;info;
+E-early;CavernVerb alone, early size 300 ms, tap 0;time 81.82 ms, level (dB);-11.2321;-;info;
+E-early;CavernVerb alone, early size 300 ms, tap 1;time 87.50 ms, level (dB);-11.5942;-;info;
+E-early;CavernVerb alone, early size 300 ms, tap 2;time 103.46 ms, level (dB);-12.6107;-;info;
+E-early;CavernVerb alone, early size 300 ms, tap 3;time 111.99 ms, level (dB);-13.1538;-;info;
+E-early;CavernVerb alone, early size 300 ms, tap 4;time 141.50 ms, level (dB);-15.0337;-;info;
+E-early;CavernVerb alone, early size 300 ms, tap 5;time 159.21 ms, level (dB);-16.1617;-;info;
+E-early;CavernVerb alone, early size 300 ms, tap 6;time 183.26 ms, level (dB);-17.6935;-;info;
+E-early;CavernVerb alone, early size 300 ms, tap 7;time 196.37 ms, level (dB);-18.5290;-;info;
+E-early;CavernVerb alone, early size 300 ms, tap 8;time 232.67 ms, level (dB);-20.8406;-;info;
+E-early;CavernVerb alone, early size 300 ms, tap 9;time 254.75 ms, level (dB);-22.2470;-;info;
+E-early;CavernVerb alone, early size 300 ms, tap 10;time 269.83 ms, level (dB);-23.2079;-;info;
+E-early;CavernVerb alone, early size 300 ms, tap 11;time 300.00 ms, level (dB);-25.1296;-;info;
+E-early;CavernVerb alone, early size 300 ms, 12 taps;worst time error (samples);0.002;bad > 2;ok;CavernVerb::refreshControlState
+E-early;same;worst level error (dB);0.000;bad > 3;ok;CavernVerb tap gains
+E-early;same;last reflection (ms; the knob says 300);300.0000;-;info;
+E-early;same;first reflection (ms);81.8182;-;info;
+E-early;same;power sum of the reflections (dB);-4.4802;-;info;
+E-freeze;CavernVerb alone, noise 6 s, then freeze, darkness 0.8, decay 20, fog 0, breath 0;level after 60 s against the start (dB);-0.016;bad > 1;ok;AetherReverb freeze with Vorago's damper / fog
+E-freeze;CavernVerb alone, noise 6 s, then freeze, darkness 0.8, decay 20, fog 0, breath 0;span of the 1 s windows (dB);0.1089;-;info;
+E-freeze;CavernVerb alone, noise 6 s, then freeze, darkness 0.8, decay 20, fog 0.3, breath 0.5;level after 60 s against the start (dB);-0.245;bad > 1;ok;AetherReverb freeze with Vorago's damper / fog
+E-freeze;CavernVerb alone, noise 6 s, then freeze, darkness 0.8, decay 20, fog 0.3, breath 0.5;span of the 1 s windows (dB);1.0617;-;info;
+E-freeze;CavernVerb alone, noise 6 s, then freeze, darkness 0, decay 2, fog 0, breath 0;level after 60 s against the start (dB);-0.019;bad > 1;ok;AetherReverb freeze with Vorago's damper / fog
+E-freeze;CavernVerb alone, noise 6 s, then freeze, darkness 0, decay 2, fog 0, breath 0;span of the 1 s windows (dB);0.0855;-;info;
+E-freeze;CavernVerb alone, noise 6 s, then freeze, darkness 0, decay 20, fog 1, breath 1;level after 60 s against the start (dB);-0.504;bad > 1;suspicious;AetherReverb freeze with Vorago's damper / fog
+E-freeze;CavernVerb alone, noise 6 s, then freeze, darkness 0, decay 20, fog 1, breath 1;span of the 1 s windows (dB);0.9118;-;info;

@@ -1,0 +1,17 @@
+name;setup;metric;value;bar;verdict;suspect
+D-default;default patch without cavern, note 36, tracking 1, tone at 32.7 Hz, set -18 dB;sine amplitude minus set level (dB);-4.4143;-;info;
+D-default;default patch without cavern, note 36, tracking 1, tone at 16.4 Hz, set -24 dB;sine amplitude minus set level (dB);-10.1349;-;info;
+D-default;default patch without cavern, note 36, tracking 1, tone at 43.6 Hz, set -30 dB;sine amplitude minus set level (dB);-3.4227;-;info;
+D-default;default patch without cavern, note 36, tracking 1;sub minus drone, flat rms (dB);-4.1470;-;info;
+D-default;default patch without cavern, note 36, tracking 1;sub minus drone, K level (dB);-9.1321;-;info;
+D-default;default patch without cavern, note 36, tracking 1;drone, level (dBFS rms);-20.4556;-;info;
+D-default;default patch without cavern, note 48, tracking 1, tone at 65.4 Hz, set -18 dB;sine amplitude minus set level (dB);-10.1957;-;info;
+D-default;default patch without cavern, note 48, tracking 1, tone at 32.7 Hz, set -24 dB;sine amplitude minus set level (dB);-11.6024;-;info;
+D-default;default patch without cavern, note 48, tracking 1, tone at 87.2 Hz, set -30 dB;sine amplitude minus set level (dB);-10.3241;-;info;
+D-default;default patch without cavern, note 48, tracking 1;sub minus drone, flat rms (dB);-1.1573;-;info;
+D-default;default patch without cavern, note 48, tracking 1;sub minus drone, K level (dB);-3.3858;-;info;
+D-default;default patch without cavern, note 48, tracking 1;drone, level (dBFS rms);-28.4946;-;info;
+D-held;chord 36 43 48, 36 released, release 0.2 s;sub stays on note 36 (700 cents under the lowest note heard) after its voice is below -60 dBFS (s, own bar);10.347;bad > 2;bad;VoragoEngine::runPreRenderControlStep takes every non-Idle voice; VoragoVoice::kQuiescentSeconds 10 s
+D-held;chord 36 43 48, 36 released, release 2 s;sub stays on note 36 (700 cents under the lowest note heard) after its voice is below -60 dBFS (s, own bar);10.560;bad > 2;bad;VoragoEngine::runPreRenderControlStep takes every non-Idle voice; VoragoVoice::kQuiescentSeconds 10 s
+D-held;chord 36 43 48, 36 released, release 8 s;sub stays on note 36 (700 cents under the lowest note heard) after its voice is below -60 dBFS (s, own bar);11.968;bad > 2;bad;VoragoEngine::runPreRenderControlStep takes every non-Idle voice; VoragoVoice::kQuiescentSeconds 10 s
+C-eco;note 36, loop gain 0.9, Pressure, Life 1, Density 0, mix set 0;median level 30..50 s (dBFS);-22.8229;-;info;

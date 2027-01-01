@@ -1,0 +1,51 @@
+{
+  "findings": [
+    {
+      "title": "Phase 13c FR-023 / D13.2: the Event Rate control's fast side is nearly inaudible",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/systems/vorago_voice.h",
+      "line": "2300-2318",
+      "problem": "Phase 13c rostered D13.2 (event rate scale >= 3.0 must read d >= 1.5 against reverting it to 1x). It was surfaced (B-13/B-16), not met, and Phase 13d ruled only E6.hi/E7.hi, E1, M4, M5 as engine-limited, so D13.2 stays failed. The slow side D13.1 is also short (1.375 in sweep 6).",
+      "consequence": "Turning Event Rate up from 1x to 3x or more makes almost no audible difference on the preset meant to showcase it.",
+      "evidence": "final_E67.log (13d tree): 'D13.2 event rate scale >= 3.0: d 0.1886 bar 1.5 state ok conjunct ok' (a reseed reads about 4.0). Code: scheduler values reach the wake surfaces only through combineWake(base, eco, sched) = max of the three, e.g. combineWake(noiseWakeBase_[s], lanes.eco[kNoise][s], lanes.sched[kNoise][s]), with noise base 0.35 and ecosystem lanes alongside. That this max() masking is the cause is an inference from the code, not from a render.",
+      "suggested_fix": "vorago_voice.h applyIdentityLanes: first measure how often sched exceeds max(base, eco); if it is mostly masked, add the scheduled event into the headroom, w = m + sched*(1-m) with m = max(base, eco), and re-measure D13.2.",
+      "failing_test": "VoragoVoice_EventRateAudible (dsp/tests/unit/systems/vorago_voice_longrun_test.cpp): render the Colony Pulse surface at event rate 3x and 1x with one seed and assert the descriptor distance is at least 1.5."
+    },
+    {
+      "title": "Phase 13c FR-017b / D14.2: the Tidal Depth parameter is nearly inaudible",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/systems/vorago_engine.h",
+      "line": "1814-1822",
+      "problem": "D14.2 (tidal depth >= 0.7 must read d >= 1.5 against reversion) was surfaced under B-12 after rate and gain ladders and never met; the only destination of the tide lane is the global spectral smear amount.",
+      "consequence": "The user-facing Tidal Depth knob changes almost nothing on a held drone.",
+      "evidence": "sweep6_shard_13.log:141 'Drifting Strata secondary D14.2 tidal depth >= 0.7: d 0.309643'; 13c ladder best 0.31, 0.19 with space mix 1.0. Code: smear_.setSmearAmount(std::clamp(smearBase_ + lastFog_, 0.0f, 1.0f)), where lastFog_ is the max over voices of max(0, tide).",
+      "suggested_fix": "vorago_voice.h publishLifeLanes plus its consumer in vorago_engine.h: give the tide lane a second destination that is audible on a stationary drone (for example cloud tilt or body blend, zero at depth 0), then re-measure D14.2.",
+      "failing_test": "VoragoEngine_TidalDepthAudible (dsp/tests/unit/systems/vorago_engine_longrun_test.cpp): renders at tidal depth 0.7 and at the default with one seed differ by a descriptor distance of at least 1.5."
+    },
+    {
+      "title": "Phase 14 FR-015: factory preset pairs stay under the distinctness floor (recorded, not gated)",
+      "severity": "low",
+      "file": "tools/vorago_preset_defs.h",
+      "line": "1",
+      "problem": "The promised floor between every preset pair was re-scoped by the 2026-09-30 ruling to a record only, and 161 of 861 pairs are under it.",
+      "consequence": "Some factory presets, such as Wind Through Basalt and Swarm Breath, differ less than one preset does from a reseed of itself.",
+      "evidence": "sweep6b_aggregate.log:3668-3669: 'Pairs 861: min d 0.9499 (Wind Through Basalt vs Swarm Breath, floor 5.7356) ... pairs below floor: 161'.",
+      "suggested_fix": "tools/vorago_preset_defs.h: re-author the closest pairs, starting with Wind Through Basalt / Swarm Breath.",
+      "failing_test": ""
+    }
+  ],
+  "covered": [
+    "specs/vorago-phase*/compliance.md (grep and selected rows)",
+    "specs/Vorago-roadmap.md (selected sections)",
+    "specs/vorago-phase13d-engine-ceilings/artifacts/t063_reread.md and sweep6b_aggregate.log (selected lines)",
+    "dsp/include/krate/dsp/systems/vorago_voice.h (selected ranges)",
+    "dsp/include/krate/dsp/systems/vorago_engine.h (selected ranges)",
+    "dsp/tests/unit/systems/vorago_macro_test.cpp (SweepAxes assertions)",
+    "plugins/vorago/src/parameters/events_params.h and life_params.h (selected ranges)"
+  ],
+  "not_checked": [
+    "Judged settled or excluded (ruled/known, not audible, or CPU/test-only): P3 SC-004, P2 FR-067/FR-056, P9 FR-082, P10 SC-008 Gravity/Pressure/Mass/Depth, SC-016, SC-004b, SC-005, SC-015, P11 sustain/seed deferral, P13b Gate 2, P13c M2/M10/E3/E4/E5/D4.x/D10.1/D3.3 and B-14 default ghost off (ruled voicing), P13d E1/M4/M5/E6.hi/E7.hi/Movement rho, P14 FR-011a/FR-013/FR-033/FR-037/SC-012 remainder (Choir of Absence seed-13 take only, not the stored seed; D6.2/D6.3/D7.2/D11 state-only claim rows)",
+    "No renders or tests were run; figures come from the phases' logs, and later DSP changes (for example the allpass fix c71fa245) may have moved them",
+    "P14 audition (SC-020) and push-dependent rows (SC-013/019/023, FR-025)"
+  ]
+}

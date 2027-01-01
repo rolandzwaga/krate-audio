@@ -1,0 +1,118 @@
+name;setup;metric;value;bar;verdict;suspect
+E-decay;CavernVerb alone, wet, fog, damper, breath 0, decay set 2 s, darkness 0;63 Hz band T60 1.64 s, off (%);-18.2038;-;info;
+E-decay;CavernVerb alone, wet, fog, damper, breath 0, decay set 2 s, darkness 0;125 Hz band T60 1.84 s, off (%);-8.1212;-;info;
+E-decay;CavernVerb alone, wet, fog, damper, breath 0, decay set 2 s, darkness 0;250 Hz band T60 1.93 s, off (%);-3.350;bad > 25;ok;CavernVerb::setDarkness (damping floor 0.5) / AetherReverb decay law
+E-decay;CavernVerb alone, wet, fog, damper, breath 0, decay set 2 s, darkness 0;500 Hz band T60 1.93 s, off (%);-3.644;bad > 25;ok;CavernVerb::setDarkness (damping floor 0.5) / AetherReverb decay law
+E-decay;CavernVerb alone, wet, fog, damper, breath 0, decay set 2 s, darkness 0;1000 Hz band T60 1.76 s, off (%);-12.2225;-;info;
+E-decay;CavernVerb alone, wet, fog, damper, breath 0, decay set 2 s, darkness 0;2000 Hz band T60 1.49 s, off (%);-25.5874;-;info;
+E-decay;CavernVerb alone, wet, fog, damper, breath 0, decay set 2 s, darkness 0;4000 Hz band T60 1.12 s, off (%);-44.0643;-;info;
+E-mono;CavernVerb alone, wet, fog, damper, breath 0, decay 2 s, darkness 0;mono sum against the mean channel power (dB loss);2.908;bad > 6;ok;CavernVerb output correlation
+E-decay;CavernVerb alone, wet, fog, damper, breath 0, decay 2 s, darkness 0;largest rise after the input stops, 0.5 s windows (dB);0.000;bad > 3;ok;CavernVerb
+E-decay;CavernVerb alone, wet, fog, damper, breath 0, decay set 2 s, darkness 0.5;63 Hz band T60 1.19 s, off (%);-40.5047;-;info;
+E-decay;CavernVerb alone, wet, fog, damper, breath 0, decay set 2 s, darkness 0.5;125 Hz band T60 1.40 s, off (%);-29.9528;-;info;
+E-decay;CavernVerb alone, wet, fog, damper, breath 0, decay set 2 s, darkness 0.5;250 Hz band T60 1.29 s, off (%);-35.712;bad > 25;bad;CavernVerb::setDarkness (damping floor 0.5) / AetherReverb decay law
+E-decay;CavernVerb alone, wet, fog, damper, breath 0, decay set 2 s, darkness 0.5;500 Hz band T60 0.97 s, off (%);-51.642;bad > 25;bad;CavernVerb::setDarkness (damping floor 0.5) / AetherReverb decay law
+E-decay;CavernVerb alone, wet, fog, damper, breath 0, decay set 2 s, darkness 0.5;1000 Hz band T60 0.78 s, off (%);-61.2082;-;info;
+E-decay;CavernVerb alone, wet, fog, damper, breath 0, decay set 2 s, darkness 0.5;2000 Hz band T60 0.56 s, off (%);-71.7915;-;info;
+E-decay;CavernVerb alone, wet, fog, damper, breath 0, decay set 2 s, darkness 0.5;4000 Hz band T60 0.40 s, off (%);-80.1181;-;info;
+E-mono;CavernVerb alone, wet, fog, damper, breath 0, decay 2 s, darkness 0.5;mono sum against the mean channel power (dB loss);3.040;bad > 6;suspicious;CavernVerb output correlation
+E-decay;CavernVerb alone, wet, fog, damper, breath 0, decay 2 s, darkness 0.5;largest rise after the input stops, 0.5 s windows (dB);0.000;bad > 3;ok;CavernVerb
+E-decay;CavernVerb alone, wet, fog, damper, breath 0, decay set 2 s, darkness 1;63 Hz band T60 0.49 s, off (%);-75.4777;-;info;
+E-decay;CavernVerb alone, wet, fog, damper, breath 0, decay set 2 s, darkness 1;125 Hz band T60 0.46 s, off (%);-77.1866;-;info;
+E-decay;CavernVerb alone, wet, fog, damper, breath 0, decay set 2 s, darkness 1;250 Hz band T60 0.42 s, off (%);-78.918;bad > 25;bad;CavernVerb::setDarkness (damping floor 0.5) / AetherReverb decay law
+E-decay;CavernVerb alone, wet, fog, damper, breath 0, decay set 2 s, darkness 1;500 Hz band T60 0.35 s, off (%);-82.613;bad > 25;bad;CavernVerb::setDarkness (damping floor 0.5) / AetherReverb decay law
+E-decay;CavernVerb alone, wet, fog, damper, breath 0, decay set 2 s, darkness 1;1000 Hz band T60 0.34 s, off (%);-83.1040;-;info;
+E-decay;CavernVerb alone, wet, fog, damper, breath 0, decay set 2 s, darkness 1;2000 Hz band T60 0.31 s, off (%);-84.7376;-;info;
+E-decay;CavernVerb alone, wet, fog, damper, breath 0, decay set 2 s, darkness 1;4000 Hz band T60 0.32 s, off (%);-84.1462;-;info;
+E-mono;CavernVerb alone, wet, fog, damper, breath 0, decay 2 s, darkness 1;mono sum against the mean channel power (dB loss);2.134;bad > 6;ok;CavernVerb output correlation
+E-decay;CavernVerb alone, wet, fog, damper, breath 0, decay 2 s, darkness 1;largest rise after the input stops, 0.5 s windows (dB);0.000;bad > 3;ok;CavernVerb
+E-decay;CavernVerb alone, wet, fog, damper, breath 0, decay set 8 s, darkness 0;63 Hz band T60 4.44 s, off (%);-44.4633;-;info;
+E-decay;CavernVerb alone, wet, fog, damper, breath 0, decay set 8 s, darkness 0;125 Hz band T60 5.84 s, off (%);-26.9592;-;info;
+E-decay;CavernVerb alone, wet, fog, damper, breath 0, decay set 8 s, darkness 0;250 Hz band T60 7.06 s, off (%);-11.779;bad > 25;ok;CavernVerb::setDarkness (damping floor 0.5) / AetherReverb decay law
+E-decay;CavernVerb alone, wet, fog, damper, breath 0, decay set 8 s, darkness 0;500 Hz band T60 7.69 s, off (%);-3.919;bad > 25;ok;CavernVerb::setDarkness (damping floor 0.5) / AetherReverb decay law
+E-decay;CavernVerb alone, wet, fog, damper, breath 0, decay set 8 s, darkness 0;1000 Hz band T60 7.65 s, off (%);-4.3679;-;info;
+E-decay;CavernVerb alone, wet, fog, damper, breath 0, decay set 8 s, darkness 0;2000 Hz band T60 7.08 s, off (%);-11.5122;-;info;
+E-decay;CavernVerb alone, wet, fog, damper, breath 0, decay set 8 s, darkness 0;4000 Hz band T60 5.88 s, off (%);-26.4803;-;info;
+E-mono;CavernVerb alone, wet, fog, damper, breath 0, decay 8 s, darkness 0;mono sum against the mean channel power (dB loss);3.165;bad > 6;suspicious;CavernVerb output correlation
+E-decay;CavernVerb alone, wet, fog, damper, breath 0, decay 8 s, darkness 0;largest rise after the input stops, 0.5 s windows (dB);0.000;bad > 3;ok;CavernVerb
+E-decay;CavernVerb alone, wet, fog, damper, breath 0, decay set 8 s, darkness 0.5;63 Hz band T60 4.44 s, off (%);-44.5466;-;info;
+E-decay;CavernVerb alone, wet, fog, damper, breath 0, decay set 8 s, darkness 0.5;125 Hz band T60 5.81 s, off (%);-27.3470;-;info;
+E-decay;CavernVerb alone, wet, fog, damper, breath 0, decay set 8 s, darkness 0.5;250 Hz band T60 6.97 s, off (%);-12.815;bad > 25;suspicious;CavernVerb::setDarkness (damping floor 0.5) / AetherReverb decay law
+E-decay;CavernVerb alone, wet, fog, damper, breath 0, decay set 8 s, darkness 0.5;500 Hz band T60 7.39 s, off (%);-7.606;bad > 25;ok;CavernVerb::setDarkness (damping floor 0.5) / AetherReverb decay law
+E-decay;CavernVerb alone, wet, fog, damper, breath 0, decay set 8 s, darkness 0.5;1000 Hz band T60 6.89 s, off (%);-13.9362;-;info;
+E-decay;CavernVerb alone, wet, fog, damper, breath 0, decay set 8 s, darkness 0.5;2000 Hz band T60 5.58 s, off (%);-30.2278;-;info;
+E-decay;CavernVerb alone, wet, fog, damper, breath 0, decay set 8 s, darkness 0.5;4000 Hz band T60 3.86 s, off (%);-51.7731;-;info;
+E-mono;CavernVerb alone, wet, fog, damper, breath 0, decay 8 s, darkness 0.5;mono sum against the mean channel power (dB loss);3.120;bad > 6;suspicious;CavernVerb output correlation
+E-decay;CavernVerb alone, wet, fog, damper, breath 0, decay 8 s, darkness 0.5;largest rise after the input stops, 0.5 s windows (dB);0.000;bad > 3;ok;CavernVerb
+E-decay;CavernVerb alone, wet, fog, damper, breath 0, decay set 8 s, darkness 1;63 Hz band T60 4.21 s, off (%);-47.3344;-;info;
+E-decay;CavernVerb alone, wet, fog, damper, breath 0, decay set 8 s, darkness 1;125 Hz band T60 5.29 s, off (%);-33.8750;-;info;
+E-decay;CavernVerb alone, wet, fog, damper, breath 0, decay set 8 s, darkness 1;250 Hz band T60 5.66 s, off (%);-29.270;bad > 25;bad;CavernVerb::setDarkness (damping floor 0.5) / AetherReverb decay law
+E-decay;CavernVerb alone, wet, fog, damper, breath 0, decay set 8 s, darkness 1;500 Hz band T60 5.29 s, off (%);-33.869;bad > 25;bad;CavernVerb::setDarkness (damping floor 0.5) / AetherReverb decay law
+E-decay;CavernVerb alone, wet, fog, damper, breath 0, decay set 8 s, darkness 1;1000 Hz band T60 3.96 s, off (%);-50.5444;-;info;
+E-decay;CavernVerb alone, wet, fog, damper, breath 0, decay set 8 s, darkness 1;2000 Hz band T60 2.63 s, off (%);-67.1817;-;info;
+E-decay;CavernVerb alone, wet, fog, damper, breath 0, decay set 8 s, darkness 1;4000 Hz band T60 1.44 s, off (%);-82.0311;-;info;
+E-mono;CavernVerb alone, wet, fog, damper, breath 0, decay 8 s, darkness 1;mono sum against the mean channel power (dB loss);2.919;bad > 6;ok;CavernVerb output correlation
+E-decay;CavernVerb alone, wet, fog, damper, breath 0, decay 8 s, darkness 1;largest rise after the input stops, 0.5 s windows (dB);0.000;bad > 3;ok;CavernVerb
+E-decay;CavernVerb alone, wet, fog, damper, breath 0, decay set 20 s, darkness 0;63 Hz band T60 7.33 s, off (%);-63.3577;-;info;
+E-decay;CavernVerb alone, wet, fog, damper, breath 0, decay set 20 s, darkness 0;125 Hz band T60 12.01 s, off (%);-39.9419;-;info;
+E-decay;CavernVerb alone, wet, fog, damper, breath 0, decay set 20 s, darkness 0;250 Hz band T60 15.95 s, off (%);-20.229;bad > 25;suspicious;CavernVerb::setDarkness (damping floor 0.5) / AetherReverb decay law
+E-decay;CavernVerb alone, wet, fog, damper, breath 0, decay set 20 s, darkness 0;500 Hz band T60 18.27 s, off (%);-8.653;bad > 25;ok;CavernVerb::setDarkness (damping floor 0.5) / AetherReverb decay law
+E-decay;CavernVerb alone, wet, fog, damper, breath 0, decay set 20 s, darkness 0;1000 Hz band T60 18.91 s, off (%);-5.4369;-;info;
+E-decay;CavernVerb alone, wet, fog, damper, breath 0, decay set 20 s, darkness 0;2000 Hz band T60 17.78 s, off (%);-11.0896;-;info;
+E-decay;CavernVerb alone, wet, fog, damper, breath 0, decay set 20 s, darkness 0;4000 Hz band T60 14.98 s, off (%);-25.1180;-;info;
+E-mono;CavernVerb alone, wet, fog, damper, breath 0, decay 20 s, darkness 0;mono sum against the mean channel power (dB loss);3.185;bad > 6;suspicious;CavernVerb output correlation
+E-decay;CavernVerb alone, wet, fog, damper, breath 0, decay 20 s, darkness 0;largest rise after the input stops, 0.5 s windows (dB);0.000;bad > 3;ok;CavernVerb
+E-decay;CavernVerb alone, wet, fog, damper, breath 0, decay set 20 s, darkness 0.5;63 Hz band T60 7.32 s, off (%);-63.3977;-;info;
+E-decay;CavernVerb alone, wet, fog, damper, breath 0, decay set 20 s, darkness 0.5;125 Hz band T60 11.98 s, off (%);-40.1060;-;info;
+E-decay;CavernVerb alone, wet, fog, damper, breath 0, decay set 20 s, darkness 0.5;250 Hz band T60 15.87 s, off (%);-20.627;bad > 25;suspicious;CavernVerb::setDarkness (damping floor 0.5) / AetherReverb decay law
+E-decay;CavernVerb alone, wet, fog, damper, breath 0, decay set 20 s, darkness 0.5;500 Hz band T60 17.97 s, off (%);-10.132;bad > 25;ok;CavernVerb::setDarkness (damping floor 0.5) / AetherReverb decay law
+E-decay;CavernVerb alone, wet, fog, damper, breath 0, decay set 20 s, darkness 0.5;1000 Hz band T60 18.04 s, off (%);-9.8152;-;info;
+E-decay;CavernVerb alone, wet, fog, damper, breath 0, decay set 20 s, darkness 0.5;2000 Hz band T60 15.72 s, off (%);-21.3799;-;info;
+E-decay;CavernVerb alone, wet, fog, damper, breath 0, decay set 20 s, darkness 0.5;4000 Hz band T60 11.60 s, off (%);-42.0160;-;info;
+E-mono;CavernVerb alone, wet, fog, damper, breath 0, decay 20 s, darkness 0.5;mono sum against the mean channel power (dB loss);3.164;bad > 6;suspicious;CavernVerb output correlation
+E-decay;CavernVerb alone, wet, fog, damper, breath 0, decay 20 s, darkness 0.5;largest rise after the input stops, 0.5 s windows (dB);0.000;bad > 3;ok;CavernVerb
+E-decay;CavernVerb alone, wet, fog, damper, breath 0, decay set 20 s, darkness 1;63 Hz band T60 7.28 s, off (%);-63.5931;-;info;
+E-decay;CavernVerb alone, wet, fog, damper, breath 0, decay set 20 s, darkness 1;125 Hz band T60 11.83 s, off (%);-40.8352;-;info;
+E-decay;CavernVerb alone, wet, fog, damper, breath 0, decay set 20 s, darkness 1;250 Hz band T60 15.50 s, off (%);-22.498;bad > 25;suspicious;CavernVerb::setDarkness (damping floor 0.5) / AetherReverb decay law
+E-decay;CavernVerb alone, wet, fog, damper, breath 0, decay set 20 s, darkness 1;500 Hz band T60 16.81 s, off (%);-15.930;bad > 25;suspicious;CavernVerb::setDarkness (damping floor 0.5) / AetherReverb decay law
+E-decay;CavernVerb alone, wet, fog, damper, breath 0, decay set 20 s, darkness 1;1000 Hz band T60 15.42 s, off (%);-22.9075;-;info;
+E-decay;CavernVerb alone, wet, fog, damper, breath 0, decay set 20 s, darkness 1;2000 Hz band T60 11.76 s, off (%);-41.1817;-;info;
+E-decay;CavernVerb alone, wet, fog, damper, breath 0, decay set 20 s, darkness 1;4000 Hz band T60 6.81 s, off (%);-65.9304;-;info;
+E-mono;CavernVerb alone, wet, fog, damper, breath 0, decay 20 s, darkness 1;mono sum against the mean channel power (dB loss);3.129;bad > 6;suspicious;CavernVerb output correlation
+E-decay;CavernVerb alone, wet, fog, damper, breath 0, decay 20 s, darkness 1;largest rise after the input stops, 0.5 s windows (dB);0.000;bad > 3;ok;CavernVerb
+E-decay;CavernVerb alone, size 0, decay set 8 s, darkness 0;63 Hz band T60 3.71 s, off (%);-53.6786;-;info;
+E-decay;CavernVerb alone, size 0, decay set 8 s, darkness 0;125 Hz band T60 5.78 s, off (%);-27.7790;-;info;
+E-decay;CavernVerb alone, size 0, decay set 8 s, darkness 0;250 Hz band T60 6.69 s, off (%);-16.370;bad > 25;suspicious;CavernVerb::setDarkness (damping floor 0.5) / AetherReverb decay law
+E-decay;CavernVerb alone, size 0, decay set 8 s, darkness 0;500 Hz band T60 7.45 s, off (%);-6.840;bad > 25;ok;CavernVerb::setDarkness (damping floor 0.5) / AetherReverb decay law
+E-decay;CavernVerb alone, size 0, decay set 8 s, darkness 0;1000 Hz band T60 7.68 s, off (%);-4.0466;-;info;
+E-decay;CavernVerb alone, size 0, decay set 8 s, darkness 0;2000 Hz band T60 7.19 s, off (%);-10.1074;-;info;
+E-decay;CavernVerb alone, size 0, decay set 8 s, darkness 0;4000 Hz band T60 6.20 s, off (%);-22.4567;-;info;
+E-mono;CavernVerb alone, size 0, decay 8 s, darkness 0;mono sum against the mean channel power (dB loss);3.051;bad > 6;suspicious;CavernVerb output correlation
+E-decay;CavernVerb alone, size 0, decay 8 s, darkness 0;largest rise after the input stops, 0.5 s windows (dB);0.000;bad > 3;ok;CavernVerb
+E-decay;CavernVerb alone, size 1, decay set 8 s, darkness 0;63 Hz band T60 4.78 s, off (%);-40.3066;-;info;
+E-decay;CavernVerb alone, size 1, decay set 8 s, darkness 0;125 Hz band T60 6.92 s, off (%);-13.4379;-;info;
+E-decay;CavernVerb alone, size 1, decay set 8 s, darkness 0;250 Hz band T60 7.55 s, off (%);-5.588;bad > 25;ok;CavernVerb::setDarkness (damping floor 0.5) / AetherReverb decay law
+E-decay;CavernVerb alone, size 1, decay set 8 s, darkness 0;500 Hz band T60 7.76 s, off (%);-3.049;bad > 25;ok;CavernVerb::setDarkness (damping floor 0.5) / AetherReverb decay law
+E-decay;CavernVerb alone, size 1, decay set 8 s, darkness 0;1000 Hz band T60 7.49 s, off (%);-6.3475;-;info;
+E-decay;CavernVerb alone, size 1, decay set 8 s, darkness 0;2000 Hz band T60 6.59 s, off (%);-17.6107;-;info;
+E-decay;CavernVerb alone, size 1, decay set 8 s, darkness 0;4000 Hz band T60 5.25 s, off (%);-34.4369;-;info;
+E-mono;CavernVerb alone, size 1, decay 8 s, darkness 0;mono sum against the mean channel power (dB loss);3.271;bad > 6;suspicious;CavernVerb output correlation
+E-decay;CavernVerb alone, size 1, decay 8 s, darkness 0;largest rise after the input stops, 0.5 s windows (dB);0.000;bad > 3;ok;CavernVerb
+E-decay;CavernVerb alone, every plugin default, decay set 20 s, darkness 0.8;63 Hz band T60 9.23 s, off (%);-53.8343;-;info;
+E-decay;CavernVerb alone, every plugin default, decay set 20 s, darkness 0.8;125 Hz band T60 13.75 s, off (%);-31.2498;-;info;
+E-decay;CavernVerb alone, every plugin default, decay set 20 s, darkness 0.8;250 Hz band T60 16.60 s, off (%);-17.003;bad > 25;suspicious;CavernVerb::setDarkness (damping floor 0.5) / AetherReverb decay law
+E-decay;CavernVerb alone, every plugin default, decay set 20 s, darkness 0.8;500 Hz band T60 16.75 s, off (%);-16.229;bad > 25;suspicious;CavernVerb::setDarkness (damping floor 0.5) / AetherReverb decay law
+E-decay;CavernVerb alone, every plugin default, decay set 20 s, darkness 0.8;1000 Hz band T60 14.77 s, off (%);-26.1340;-;info;
+E-decay;CavernVerb alone, every plugin default, decay set 20 s, darkness 0.8;2000 Hz band T60 10.87 s, off (%);-45.6579;-;info;
+E-decay;CavernVerb alone, every plugin default, decay set 20 s, darkness 0.8;4000 Hz band T60 6.28 s, off (%);-68.6165;-;info;
+E-mono;CavernVerb alone, every plugin default, decay 20 s, darkness 0.8;mono sum against the mean channel power (dB loss);2.905;bad > 6;ok;CavernVerb output correlation
+E-decay;CavernVerb alone, every plugin default, decay 20 s, darkness 0.8;largest rise after the input stops, 0.5 s windows (dB);0.000;bad > 3;ok;CavernVerb
+E-decay;CavernVerb alone, wet, fog, damper, breath 0, decay set 0.5 s, darkness 0;63 Hz band T60 0.39 s, off (%);-21.1673;-;info;
+E-decay;CavernVerb alone, wet, fog, damper, breath 0, decay set 0.5 s, darkness 0;125 Hz band T60 0.33 s, off (%);-33.8069;-;info;
+E-decay;CavernVerb alone, wet, fog, damper, breath 0, decay set 0.5 s, darkness 0;250 Hz band T60 0.33 s, off (%);-33.318;bad > 25;bad;CavernVerb::setDarkness (damping floor 0.5) / AetherReverb decay law
+E-decay;CavernVerb alone, wet, fog, damper, breath 0, decay set 0.5 s, darkness 0;500 Hz band T60 0.29 s, off (%);-41.369;bad > 25;bad;CavernVerb::setDarkness (damping floor 0.5) / AetherReverb decay law
+E-decay;CavernVerb alone, wet, fog, damper, breath 0, decay set 0.5 s, darkness 0;1000 Hz band T60 0.32 s, off (%);-35.4536;-;info;
+E-decay;CavernVerb alone, wet, fog, damper, breath 0, decay set 0.5 s, darkness 0;2000 Hz band T60 0.30 s, off (%);-39.8264;-;info;
+E-decay;CavernVerb alone, wet, fog, damper, breath 0, decay set 0.5 s, darkness 0;4000 Hz band T60 0.30 s, off (%);-39.7964;-;info;
+E-mono;CavernVerb alone, wet, fog, damper, breath 0, decay 0.5 s, darkness 0;mono sum against the mean channel power (dB loss);2.024;bad > 6;ok;CavernVerb output correlation
+E-decay;CavernVerb alone, wet, fog, damper, breath 0, decay 0.5 s, darkness 0;largest rise after the input stops, 0.5 s windows (dB);0.000;bad > 3;ok;CavernVerb

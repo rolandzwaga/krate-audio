@@ -1,0 +1,123 @@
+{
+ "findings": [
+  {
+   "title": "Bloom-off tests switch the ecosystem off, so nothing sees that Bloom Depth 0 still blooms at default settings",
+   "severity": "high",
+   "file": "dsp/tests/unit/systems/vorago_voice_test.cpp",
+   "line": "4330-4340",
+   "problem": "The \"bloom off\" twin in VoragoVoice_BloomChildrenAudible also calls setEcosystemDepth(0) and setMutation(0), a state the user does not get by turning Bloom Depth to 0. In the shipped path the voice adds the ecosystem Partial lane on top of both bases, and no test seen asserts that base 0 means off with the colony running.",
+   "consequence": "Bloom Depth 0 and Cloud Mutation 0 do not switch the effect off, and the suite is green.",
+   "evidence": "Test: 'off->setBloomDepth(0.0f); ... v->setMutation(0.0f); v->setEcosystemDepth(0.0f);'. Code, vorago_voice.h:2321-2324: 'cloud_.setMutation(std::clamp(mutationBase_ + partialMutationLaneGain_ * partialEco, 0.0f, 1.0f)); bloom_.setDepth(std::clamp(bloomDepthBase_ + partialBloomLaneGain_ * partialEco, 0.0f, 1.0f));'",
+   "suggested_fix": "dsp/include/krate/dsp/systems/vorago_voice.h, the block at lines 2321-2324: when bloomDepthBase_ is 0 call bloom_.setDepth(0.0f), and when mutationBase_ is 0 call cloud_.setMutation(0.0f); otherwise keep the sum. To stay continuous near 0, scale each lane term by std::min(1.0f, base / 0.1f). Do not change the ecosystem engine.",
+   "failing_test": "TEST_CASE(\"VoragoVoice_ZeroDepthStaysOffWithTheColony\", \"[systems][vorago]\") in dsp/tests/unit/systems/vorago_voice_test.cpp: makeFastAttackVoice, setBloomDepth(0), setMutation(0), leave the ecosystem depth at its default, noteOn, render 60 s in chunks; at every chunk assert v->bloom().getDepth() == 0.0f and v->cloud().getMutation() == 0.0f."
+  },
+  {
+   "title": "The only sub-fundamental test locks in an instant pitch jump and never looks at which voice is audible",
+   "severity": "high",
+   "file": "dsp/tests/unit/systems/vorago_engine_test.cpp",
+   "line": "1115-1200",
+   "problem": "VoragoEngine_HeldSubFundamental holds one note, releases it and then requires a lower new note to move the sub within one 64-sample chunk, while that new voice is still inaudible. No case holds two notes and releases the lower one, so the sub staying on a released, inaudible note is untested.",
+   "consequence": "With the default long release and slow attack the bass sits on the wrong root through chord changes and then jumps, and the suite is green.",
+   "evidence": "'engine->noteOn(12u, 100u); engine->processStereoBlock(l.data(), r.data(), kChunk); ... REQUIRE(std::fabs(moved - 16.352f) < 0.5f);'. vorago_engine.h runPreRenderControlStep picks the lowest non-Idle slot without reading its level: 'if (sounding && lowest != lastSubFundamentalHz_) { ... sub_.setFundamentalHz(lowest); }'",
+   "suggested_fix": "dsp/include/krate/dsp/systems/vorago_engine.h, runPreRenderControlStep(): choose the sub note only among voices whose getCurrentLevel() is at least 0.1 of the loudest non-Idle voice (fall back to the lowest non-Idle slot when all are 0), and glide to it in log2 frequency with about 150 ms instead of one step; keep the hold-last-value rule when nothing sounds. Change the last block of VoragoEngine_HeldSubFundamental to render until the new voice is audible before requiring 16.352 Hz.",
+   "failing_test": "TEST_CASE(\"VoragoEngine_SubFollowsTheAudibleVoice\", \"[systems][vorago]\") in dsp/tests/unit/systems/vorago_engine_test.cpp, set up as VoragoEngine_HeldSubFundamental with polyphony 2 and a 45 s release: noteOn 36 and 48, render 5 s, noteOff 36, render until voice 36 getCurrentLevel() has been below 0.05 of the other for 2 s; assert subharmonic().getFundamentalHz() is within 0.5 Hz of 130.81."
+  },
+  {
+   "title": "No test renders a silent instrument with Sub Tracking below 100 %, where the sub has a gain floor with no note",
+   "severity": "high",
+   "file": "dsp/tests/unit/systems/vorago_engine_test.cpp",
+   "line": "3187-3188",
+   "problem": "setSubTrackingAmount appears in the engine tests only in the setter-contract and random-configuration cases; none renders with no note, or after all voices end, at tracking below 1 and asserts silence.",
+   "consequence": "The sub gain floor of 1 - tracking is not gated by any voice, so it sounds before the first note and after the last, and no test would fail.",
+   "evidence": "subharmonic_engine.h:1114: 'trackGainRamp_.setTarget((1.0f - trackingAmount_) + trackingAmount_ * trackedEnvNorm_);' and :461 'trackGainRamp_.snapTo(1.0f - trackingAmount_);'",
+   "suggested_fix": "dsp/include/krate/dsp/systems/vorago_engine.h: gate the sub in the engine, not in SubharmonicEngine. Keep a smoothed gate (about 1 s) that is 1 while any slot is not Idle and 0 otherwise, and while its target is 0 push sub_.setTrackingAmount(1.0f), restoring subTracking_ when a voice is active.",
+   "failing_test": "TEST_CASE(\"VoragoEngine_NoSubWithoutAVoice\", \"[systems][vorago]\") in dsp/tests/unit/systems/vorago_engine_test.cpp: prepared engine, setSubTrackingAmount(0.5f), no note, render 5 s; assert the peak of both channels is below 1.0e-5f."
+  },
+  {
+   "title": "Nothing tests level against polyphony: the 1/sqrt(n) voice sum gain can be removed and no test would notice",
+   "severity": "medium",
+   "file": "dsp/tests/unit/systems/vorago_engine_test.cpp",
+   "line": "1778",
+   "problem": "The sum gain law is mentioned only in comments of tests that keep polyphony constant; no assertion seen compares levels at two polyphony values.",
+   "consequence": "A wrong or missing polyphony gain changes the loudness of every patch by up to 9 dB and is not caught.",
+   "evidence": "A grep for sumGain in the tests finds comments only (vorago_engine_test.cpp:1778, :2039); the law is 'return 1.0f / std::sqrt(static_cast<float>(n));' in vorago_engine.h",
+   "suggested_fix": "Add the test; no product change.",
+   "failing_test": "TEST_CASE(\"VoragoEngine_SumGainFollowsPolyphony\", \"[systems][vorago]\") in dsp/tests/unit/systems/vorago_engine_test.cpp: two same-seed engines with smear, sub and ghost off, polyphony 1 and 4, one note each; assert RMS(poly4)/RMS(poly1) is within 2 % of 0.5."
+  },
+  {
+   "title": "No per-push test measures the pitch of a played note",
+   "severity": "medium",
+   "file": "plugins/vorago/tests/unit/midi_event_test.cpp",
+   "line": "190-200",
+   "problem": "The MIDI tests assert voice counts and slot states; spectral analysis of the plugin appears only in the hidden audit probe and a hidden preset probe.",
+   "consequence": "An octave or tuning error between the MIDI note and the cloud, bodies or resonance network would pass.",
+   "evidence": "'REQUIRE(engine.getActiveVoiceCount() == 1u); REQUIRE(countSlots(engine, VoiceState::Active) == 1u);'; a grep for FFT/goertzel/welch over plugins/vorago/tests finds only audit_accuracy.cpp and preset_pilot_test.cpp",
+   "suggested_fix": "Add the test; no product change.",
+   "failing_test": "TEST_CASE(\"Vorago_PlayedNotePitch\", \"[vorago][integration]\") in plugins/vorago/tests/integration/processor_audio_test.cpp: sub tones, ghost, noise, resonance, ecology and cavern mix off, drift and mutation 0; play note 57, render 12 s; assert the strongest spectral peak of the last 4 s is within 10 cents of 220 Hz."
+  },
+  {
+   "title": "The plain default-patch level check at plugin level passes at -80 dBFS",
+   "severity": "medium",
+   "file": "plugins/vorago/tests/integration/processor_audio_test.cpp",
+   "line": "248-284",
+   "problem": "HeldNoteIsAudible requires only a last-second peak of 1e-4, and the soak reference floor is also 1e-4 RMS.",
+   "consequence": "The default patch could lose 40 dB or more and both tests would stay green.",
+   "evidence": "'REQUIRE(std::max(peakL, peakR) >= 1.0e-4f);' and soak_test.cpp:52 'kDefaultRmsFloor = 1e-4'",
+   "suggested_fix": "Replace the floor with a level window taken from the product target, not from the current render.",
+   "failing_test": "Extend SECTION HeldNoteIsAudible of Vorago_ProcessorRendersHeldNote: assert the last-second RMS of each channel is between -36 and -10 dBFS."
+  },
+  {
+   "title": "The per-push factory preset sweep passes a silent preset",
+   "severity": "medium",
+   "file": "plugins/vorago/tests/integration/preset_sweep_test.cpp",
+   "line": "139-145",
+   "problem": "Vorago_PresetSweep_ShortBounded asserts finite, peak under the limiter ceiling and a non-empty block list; it has no audibility floor.",
+   "consequence": "A change that mutes a preset passes this sweep; the peak check cannot fail behind the limiter.",
+   "evidence": "'CHECK(r.finite); CHECK(r.peak <= kShortPeakCeiling); CHECK_FALSE(r.blockPowerL.empty());'",
+   "suggested_fix": "Add an audibility floor to the same loop.",
+   "failing_test": "In runShortBoundedSweep: for the 8 s note-36 case assert that the mean of the last second of blockPowerL and blockPowerR corresponds to at least -60 dBFS RMS."
+  },
+  {
+   "title": "No test checks a same-note retrigger for a click or level step",
+   "severity": "medium",
+   "file": "dsp/tests/unit/systems/vorago_engine_test.cpp",
+   "line": "621",
+   "problem": "Same-note retrigger is tested for slot and steal bookkeeping and the sustain latch; a velocity change on a sounding voice is rendered for clicks only by the hidden audit case.",
+   "consequence": "A retrigger at a different velocity could step the level of a long drone without any test failing.",
+   "evidence": "vorago_voice.h noteOn writes 'velocity_ = std::clamp(...)' directly on a live voice; the retrigger renders are in audit_accuracy.cpp:1245-1247 ([.][audit-probe])",
+   "suggested_fix": "Add the test; if it is red, smooth velocity_ over about 20 ms in VoragoVoice for a voice that is not Idle.",
+   "failing_test": "TEST_CASE(\"VoragoEngine_RetriggerIsContinuous\", \"[systems][vorago]\") in dsp/tests/unit/systems/vorago_engine_test.cpp: fast attack, note 36 velocity 127 for 3 s, then noteOn(36, 40); assert the max sample-to-sample step in the next 4096 samples is at most 1.5 times that of the 4096 samples before."
+  },
+  {
+   "title": "No test seen proves a released voice ends when its loops are driven to the maximum",
+   "severity": "medium",
+   "file": "plugins/vorago/tests/integration/ecosystem_frame_test.cpp",
+   "line": "1023-1035",
+   "problem": "The time-to-Idle cases run at the default surface with a 200 ms release; none sets ecology, resonance and body resonance to their maxima and waits for the voice to retire.",
+   "consequence": "A self-sustaining loop would keep voices rendering and sounding after note-off and would not be caught.",
+   "evidence": "'rig.param(::Vorago::kEnvelopeReleaseId, shortReleaseNorm());' is the only surface change of Vorago_EcosystemFrame_FocusVoice",
+   "suggested_fix": "Add the test; no product change unless it is red.",
+   "failing_test": "TEST_CASE(\"VoragoEngine_DrivenLoopsStillRetire\", \"[systems][vorago][long]\") in dsp/tests/unit/systems/vorago_engine_test.cpp: ecology, resonance and body parameters at their maxima, 200 ms release, noteOn, 10 s, noteOff; assert getActiveVoiceCount() == 0 within 90 s."
+  }
+ ],
+ "covered": [
+  "dsp/tests/unit/systems/vorago_engine_test.cpp",
+  "dsp/tests/unit/systems/vorago_voice_test.cpp",
+  "dsp/tests/unit/systems/vorago_macro_test.cpp",
+  "dsp/tests/unit/effects/cavern_verb_freeze_test.cpp",
+  "plugins/vorago/tests/integration/processor_audio_test.cpp",
+  "plugins/vorago/tests/integration/soak_test.cpp",
+  "plugins/vorago/tests/integration/preset_sweep_test.cpp",
+  "plugins/vorago/tests/integration/ecosystem_frame_test.cpp",
+  "plugins/vorago/tests/unit/midi_event_test.cpp",
+  "dsp/include/krate/dsp/systems/vorago_engine.h",
+  "dsp/include/krate/dsp/systems/vorago_voice.h"
+ ],
+ "not_checked": [
+  "Only pattern searches and excerpts were read; the noise, resonance, ecology, bloom, ecosystem, subharmonic, smear, cavern and scheduler unit tests were not read case by case",
+  "Ghost behaviour after a chord change: a grep for \"chord\" in the engine and ghost tests found no test, not reported",
+  "Freeze over minutes and freeze on at project load: only the 60 s cavern freeze case was looked at",
+  "Macro direction: the sweep is in a [long] case (VoragoMacro_SweepAxes); the other macro tests were not read",
+  "No test was built or executed and no mutation run was made"
+ ]
+}

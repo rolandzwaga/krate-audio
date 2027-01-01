@@ -1,0 +1,15 @@
+name;setup;metric;value;bar;verdict;suspect
+D-track;chord 36 43 48, 36 released at 10 s, release 0.2 s;fundamental over time (event at 10 s);20.98s:98.00Hz ;-;info;
+D-glide;chord 36 43 48, 36 released at 10 s, release 0.2 s;half tone 32.7 to 49.0 Hz: periods between the two pitches;1 of 47;bad: a jump without glide (<= 1 period);bad;VoragoEngine::runPreRenderControlStep / SubharmonicEngine::setFundamentalHz (no glide, phase stays continuous)
+D-glide;chord 36 43 48, 36 released at 10 s, release 0.2 s;sub alone: largest frame jump against the median before;1.966;bad > 4;ok;SubharmonicEngine::setFundamentalHz
+D-cancel;chord 36 43 48, 36 released at 10 s, release 0.2 s, chord held;loss below 120 Hz against the power sum (dB);0.035;bad > 4;ok;sub against the chord
+D-track;chord 36 43 48, 36 released at 10 s, release 5 s;fundamental over time (event at 10 s);24.50s:98.00Hz ;-;info;
+D-glide;chord 36 43 48, 36 released at 10 s, release 5 s;half tone 32.7 to 49.0 Hz: periods between the two pitches;1 of 47;bad: a jump without glide (<= 1 period);bad;VoragoEngine::runPreRenderControlStep / SubharmonicEngine::setFundamentalHz (no glide, phase stays continuous)
+D-glide;chord 36 43 48, 36 released at 10 s, release 5 s;sub alone: largest frame jump against the median before;1.974;bad > 4;ok;SubharmonicEngine::setFundamentalHz
+D-cancel;chord 36 43 48, 36 released at 10 s, release 5 s, chord held;loss below 120 Hz against the power sum (dB);0.035;bad > 4;ok;sub against the chord
+D-track;polyphony 3, chord 36 43 48, 36 stolen by 55 at 10 s;fundamental over time (event at 10 s);;-;info;
+D-cancel;polyphony 3, chord 36 43 48, 36 stolen by 55 at 10 s, chord held;loss below 120 Hz against the power sum (dB);0.000;bad > 4;ok;sub against the chord
+D-track;note 48, lower note 36 added at 10 s;fundamental over time (event at 10 s);9.99s:65.41Hz ;-;info;
+D-glide;note 48, lower note 36 added at 10 s;half tone 65.4 to 32.7 Hz: periods between the two pitches;2 of 47;bad: a jump without glide (<= 1 period);ok;VoragoEngine::runPreRenderControlStep / SubharmonicEngine::setFundamentalHz (no glide, phase stays continuous)
+D-glide;note 48, lower note 36 added at 10 s;sub alone: largest frame jump against the median before;1.247;bad > 4;ok;SubharmonicEngine::setFundamentalHz
+D-cancel;note 48, lower note 36 added at 10 s, chord held;loss below 120 Hz against the power sum (dB);0.000;bad > 4;ok;sub against the chord

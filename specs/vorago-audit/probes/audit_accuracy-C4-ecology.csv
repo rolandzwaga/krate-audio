@@ -1,0 +1,19 @@
+name;setup;metric;value;bar;verdict;suspect
+C-eco;note 36, loop gain 0.9, Density, Pressure, Life 1, mix 0.5, seed 1;median level 30..180 s (dBFS);-30.2969;-;info;
+C-eco;note 36, loop gain 0.9, Density, Pressure, Life 1, mix 0.5, seed 1;level swing 30..180 s (dB);3.6306;-;info;
+C-eco;note 36, loop gain 0.9, Density, Pressure, Life 1, mix 0.5, seed 1;level trend 30..180 s (dB/min);0.000;bad > 2;ok;FeedbackEcology loop gain law
+C-eco;note 36, loop gain 0.9, Density, Pressure, Life 1, mix 0.5, seed 1;level 5 s after note-off (dBFS);-75.8270;-;info;
+C-eco;note 36, loop gain 0.9, Density, Pressure, Life 1, mix 0.5, seed 1;level 15 s after note-off (dBFS);-138.3930;-;info;
+C-eco;note 36, loop gain 0.9, Density, Pressure, Life 1, mix 0.5, seed 1;level 30 s after note-off (dBFS);-300.0000;-;info;
+C-eco;note 36, loop gain 0.9, Density, Pressure, Life 1, mix 0.5, seed 1;level 59 s after note-off (dBFS);-300.0000;-;info;
+C-eco;note 36, loop gain 0.9, Density, Pressure, Life 1, mix 0.5, seed 1;fall 30 s after note-off (dB);269.7;bad < 10;ok;FeedbackEcology loop gain
+C-eco;note 36, loop gain 0.9, Density, Pressure, Life 1, mix 0.5, seed 1;longest run with one line 20 dB above the rest (s);0.000;bad > 10;ok;FeedbackEcology loop resonance
+C-eco;note 36, loop gain 0.9, Density, Pressure, Life 1, mix 1, seed 1;median level 30..180 s (dBFS);-31.8321;-;info;
+C-eco;note 36, loop gain 0.9, Density, Pressure, Life 1, mix 1, seed 1;level swing 30..180 s (dB);2.9078;-;info;
+C-eco;note 36, loop gain 0.9, Density, Pressure, Life 1, mix 1, seed 1;level trend 30..180 s (dB/min);0.071;bad > 2;ok;FeedbackEcology loop gain law
+C-eco;note 36, loop gain 0.9, Density, Pressure, Life 1, mix 1, seed 1;level 5 s after note-off (dBFS);-74.4154;-;info;
+C-eco;note 36, loop gain 0.9, Density, Pressure, Life 1, mix 1, seed 1;level 15 s after note-off (dBFS);-136.9814;-;info;
+C-eco;note 36, loop gain 0.9, Density, Pressure, Life 1, mix 1, seed 1;level 30 s after note-off (dBFS);-300.0000;-;info;
+C-eco;note 36, loop gain 0.9, Density, Pressure, Life 1, mix 1, seed 1;level 59 s after note-off (dBFS);-300.0000;-;info;
+C-eco;note 36, loop gain 0.9, Density, Pressure, Life 1, mix 1, seed 1;fall 30 s after note-off (dB);268.2;bad < 10;ok;FeedbackEcology loop gain
+C-eco;note 36, loop gain 0.9, Density, Pressure, Life 1, mix 1, seed 1;longest run with one line 20 dB above the rest (s);0.000;bad > 10;ok;FeedbackEcology loop resonance

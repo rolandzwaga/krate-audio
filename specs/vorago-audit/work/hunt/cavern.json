@@ -1,0 +1,87 @@
+{
+  "findings": [
+    {
+      "title": "Space Breath sweeps the cavern over 2.9 octaves of size every 20 s: the reverb glides in pitch and the decay collapses",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/effects/cavern_verb.h",
+      "line": "643-648",
+      "problem": "setBreath forwards the 0..1 control 1:1 as sizeBreathDepth. The engine ADDS depth * breath (+-1, 0.05 Hz) to Size before the exponential law S = 0.25 * 2^(4v). At the shipped defaults (Size 0.5 -> engine 0.775, Breath 0.5) the combined size runs from 0.275 to the clamp at 1.0, so all delay lines change length by a factor 7.5 and back every 20 s. kCavernSizeFloor = 0.55 (\"the cavern is never small\") is applied before the breath, so the breath takes the room far below it.",
+      "consequence": "At the default patch a held A2 (110 Hz) comes back from the cavern out of tune for about half of each 20 s cycle, by several semitones, and the tail glides after release. In the small phase the lines are so short that the loop losses per second multiply: Decay 60 s gives about 11 s at 110 to 250 Hz. Factory presets with Breath 0.70 to 0.80 move further.",
+      "evidence": "cavern_verb.h:646 `engine_.setSizeBreathDepth(ctlBreath_);`, aether_reverb.h:3338 `sizeCombined_ = std::clamp(sizeSm_.getCurrentValue() + breath, 0.0f, 1.0f);`. Probe linked to the release DSP library, 48 kHz, defaults, 110 Hz sine, early level 0: breath 0.5 -> longest line 2725..20369 samples (ratio 7.48), slope up to 0.184 samples per sample (about 292 cents in ONE pass, it adds up per pass); only 5.8 % of the late energy lies within 50 cents of the note at t = 35 s (centroid +459 cents) and 6.3 % at t = 55 s; breath 0 -> 90 to 94 % at every time. Noise-burst T60, Darkness 0.8, dampers 0: Decay 60 s, breath 0.5 -> 110 Hz 11.3 s, 250 Hz 11.3 s, 500 Hz 14.8 s; breath 0 -> 24.1, 30.8, 45.7 s; breath 0.05 -> 20.6, 23.8, 46.1 s.",
+      "suggested_fix": "cavern_verb.h: add `static constexpr float kCavernSizeBreathMax = 0.10f;` next to kCavernSizeFloor and in CavernVerb::setBreath call `engine_.setSizeBreathDepth(ctlBreath_ * kCavernSizeBreathMax);`. Leave `engine_.setDimensionalityTideDepth(ctlBreath_)` as it is (the matrix morph does not change pitch). The default 0.5 then gives depth 0.05: line lengths move +-15 %, slope about 0.012. Measured at depth 0.10 (the new maximum): ratio 1.74, slope 0.024 (41 cents). Do not touch aether_reverb.h (Seraphis uses it). The value 0.10 changes the sound of every preset, so ask the user to confirm it by ear. Re-run the cavern_verb tests: CavernVerb_BreathDualTarget clause (i) needs motion at breath 1, which stays.",
+      "failing_test": "TEST_CASE(\"CavernVerb_BreathKeepsThePitch\", \"[effects][cavern]\") in dsp/tests/unit/effects/cavern_verb_test.cpp: makeDefaultCavern at 48 kHz (Breath 0.5), skip 1 s, then process 40 s of silence one 64-sample chunk per call and read getEffectiveDelayLengthSamples(7) after each call. REQUIRE max |delta| / 64 <= 0.02 (today 0.184) and max length / min length <= 1.4 (today 7.48), and max / min > 1.05 so that the breath still moves. Repeat with setBreath(1): slope <= 0.05 (today 0.414), ratio <= 2.0 (today 16.0)."
+    },
+    {
+      "title": "Switching Space Freeze off sweeps the read pointers through thousands of samples in 50 ms and leaves the noise in the tail",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/effects/aether_reverb.h",
+      "line": "4674-4677",
+      "problem": "The freeze crossfade blends the DELAY LENGTH, not the signal: d = crossfade(dynamicDelay, latchedDelay_, freezeRamp). While frozen, updateGeometry() is skipped but the breath and the Size smoother go on, so at thaw the live length can be thousands of samples away from the latched one. The pointer then travels that distance in the 50 ms ramp and plays the delay content up to 8 times too fast. Input injection and feedback writing are already on, so the sweep is written back into the loop.",
+      "consequence": "Freeze off after a hold of a few seconds gives an audible zip upwards in the cavern, and its high-frequency rubbish stays in the tail for seconds. It also happens when Space Size or the Depth macro was moved while frozen. Freeze on is clean, because the latched length follows the live one until then.",
+      "evidence": "`const float d = (freezeRamp > 0.0f) ? crossfade(dynamicDelay, latchedDelay_[i], freezeRamp) : dynamicDelay;` and refreshControlState `if (!freezeTarget_) { updateGeometry(); ...`. Probe, 48 kHz, CavernVerb defaults, 110 Hz sine, freeze at 30 s: hold 10 s -> longest line 20365 to 2727 samples, read speed 8.35x; hold 5 s -> 4.86x. Energy above 600 Hz (the input has none): hold 10 s, held -72.2 dB, first 100 ms after thaw -44.0 dB, +0.5 s -45.2 dB, +2 s -54.7 dB. With the two-read crossfade below in a scratch copy of the header: -69.9, -67.4, -66.7 dB.",
+      "suggested_fix": "aether_reverb.h, renderSlice, step 2 of the per-sample loop: read twice and blend the signals. `const float live = delayReadInterpolated(i, dynamicDelay); delRead[i] = (freezeRamp > 0.0f) ? crossfade(live, delayReadInterpolated(i, latchedDelay_[i]), freezeRamp) : live;`. The result is bit-identical at freezeRamp == 0, and for freezeRamp == 1 (skip the live read there, so a frozen engine costs nothing extra). Keep latchedDelay_ fixed until the ramp is 0, as today. Seraphis shares this line: run its freeze tests as well. The Breath finding of this file makes the jump smaller but not zero (Size can still move while frozen), so both fixes are needed.",
+      "failing_test": "TEST_CASE(\"CavernVerb_ThawDoesNotSweepTheDelayLines\", \"[effects][cavern]\") in dsp/tests/unit/effects/cavern_verb_freeze_test.cpp: 48 kHz, defaults, early level 0, breath 0, size 1.0, 110 Hz sine at 0.2; render 15 s, setFreeze(true), setSize(0.0), render 3 s, setFreeze(false), render 1 s. High-pass the left output at 600 Hz (2nd order). REQUIRE RMS of the 100 ms that start 1024 samples (the latency) after the thaw <= RMS of the last second of the hold + 10 dB (measured for exactly this case: +27 dB today, +5 dB with the fix). Setting Size while frozen makes the test independent of the Breath range. If Space Size gets its own slew limit first, hold 12 s instead of 3 s, and see the test red before the fix."
+    },
+    {
+      "title": "Space Decay is not reached in the bass: the 40 Hz loop high-pass cuts Decay 60 s to 24 s at 110 Hz",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/effects/cavern_verb.h",
+      "line": "378-400",
+      "problem": "CavernVerb takes the DC blocker of the owned engine as it is: R = 1 - 250 / sr, a 40 Hz first-order high-pass in EVERY delay line, applied once per pass. The Jot gains do not make up for it. The size of that corner is explained by shimmer stability, and Vorago never builds the shimmer.",
+      "consequence": "The low end of a drone dies 2 to 3 times faster than the knob says and faster than the mids, so a dark, bass-heavy cavern thins out from below.",
+      "evidence": "aether_reverb.h:1853 `dcBlockR_ = 1.0f - (250.0f / static_cast<float>(sampleRate_));`; the loss is 0.5 dB per pass at 110 Hz. Noise-burst T60 at 48 kHz, Size 0.5, Darkness 0.8, Breath 0, dampers 0: Decay 20 s -> 55 Hz 14.0, 110 Hz 12.7, 165 Hz 12.4, 500 Hz 17.6 s; Decay 60 s -> 29.0, 24.1, 21.6, 45.7 s. The same with 31.4 instead of 250 (5 Hz corner) in a scratch copy: Decay 20 s -> 18.0, 19.5, 19.6, 19.3 s; Decay 60 s -> 45.1, 55.4, 57.2, 58.3 s.",
+      "suggested_fix": "aether_reverb.h PrepareConfig: append `float loopDcBlockRadPerSec = 250.0f;` (default = today, Seraphis unchanged) and use it at line 1853, clamped to [10, 1000]; dcBlockGain_ keeps its formula. cavern_verb.h prepare(), beside `ac.glideGeometryPerSample = true;`: set `ac.loopDcBlockRadPerSec = 31.4f;` (5 Hz). More bass energy builds up in the late field, so check the preset loudness tests and let the user listen.",
+      "failing_test": "TEST_CASE(\"CavernVerb_DecayHonouredInTheBass\", \"[effects][cavern]\") in dsp/tests/unit/effects/cavern_verb_test.cpp: 48 kHz, Decay 20 s, Breath 0, damper depth 0, Fog 0, early level 0, 6 s noise burst, then 16 s of tail; REQUIRE the T60 of bandT60OfMono(mono, 125.0) over the tail >= 0.8 * 20 s (today about 12.7 s) and <= 1.1 * 20 s."
+    },
+    {
+      "title": "A change of Early Size (and of Space Size) plays the audio backwards for a moment: the smoothers are 300 ms for up to 220 ms of travel",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/effects/cavern_verb.h",
+      "line": "1042-1053",
+      "problem": "The tap delays follow a 300 ms one-pole. Its time constant is 60 ms, so for a step from 80 to 300 ms the last tap moves at 3.6 samples per sample. Delay taps that move pitch-shift the signal; above 1 they read backwards. setSize has the same travel through the engine smoother.",
+      "consequence": "Turning Early Size or Size, stepped automation or a preset change during a held note gives a pitch swoop of about a quarter second, and through Early Send it goes into the long tail.",
+      "evidence": "`erSizeSm_.advanceSamples(kControlChunkSamples);` with `kEarlySizeSmoothingMs = 300.0f`. Measured at 48 kHz: Early Size 80 -> 300 ms: slope up to 3.63 (read speed -2.63x), more than a semitone off for 247 ms; Space Size 0.5 -> 1.0: slope 2.35 (read speed -1.35x), 259 ms.",
+      "suggested_fix": "cavern_verb.h, refreshControlState(): limit the step of the smoothed size per chunk, `nextMs = prevMs + clamp(smoothed - prevMs, -maxStep, maxStep)` with maxStep = 0.03 * chunk duration in ms (0.5 semitone at the last tap; 80 -> 300 ms takes about 7 s). Snap as today when nothing was rendered yet. For Space Size, keep a slewed copy of ctlSize_ in CavernVerb, move it by at most 0.05 per second in runControlStep() and pass that copy to engine_.setSize().",
+      "failing_test": "TEST_CASE(\"CavernVerb_EarlySizeMoveIsSlow\", \"[effects][cavern]\") in dsp/tests/unit/effects/cavern_verb_test.cpp: render 1 s at Early Size 80 ms, set 300 ms, render 10 s one chunk per call; REQUIRE max |delta getEarlyTapDelaySamples(11)| / 64 <= 0.06 (today 3.63) and the final delay within 1 % of 300 ms. Second section: setSize(0.5) -> 1.0 with Breath 0, the same limit 0.1 for getEffectiveDelayLengthSamples(7) (today 2.35)."
+    },
+    {
+      "title": "A project that is loaded with Space Freeze on has no late reverb at all",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/effects/cavern_verb.h",
+      "line": "928-947",
+      "problem": "prepare() and reset() re-apply setFreeze(ctlFreeze_) to an engine whose delay lines were just cleared. The freeze closes the input within 50 ms, so the engine holds silence for ever.",
+      "consequence": "Save with Freeze on and reopen, change the sample rate, or let the host switch the plugin off and on before a bounce: only the early reflections are heard until the user toggles Freeze.",
+      "evidence": "`setFreeze(ctlFreeze_);` in applyAllControls(), called by prepare() and reset(). Measured with a noise input, early level 0: late field after 18 s -28.0 dB with Freeze off and -162.0 dB when Freeze was on before the first block.",
+      "suggested_fix": "cavern_verb.h: when setFreeze(true) arrives while nothing was rendered since prepare() / reset() (`prepared_ && !anySamplesProcessed_`), keep ctlFreeze_ but do not forward it; set a pending flag. runControlStep() forwards it once the input was above -80 dBFS for a fill time (for example min(Decay, 10 s)). A freeze switched on later stays immediate. The fill time needs a user ruling.",
+      "failing_test": "TEST_CASE(\"CavernVerb_FreezeFromLoadFillsFirst\", \"[effects][cavern]\") in dsp/tests/unit/effects/cavern_verb_freeze_test.cpp: prepare, setFreeze(true), early level 0, 20 s of noise at 0.3, then 2 s of silence; REQUIRE the RMS of the last second > -60 dB (today about -162 dB) and isFrozen()."
+    },
+    {
+      "title": "At high Damper Depth the dampers stick at the +-1.5 octave limit",
+      "severity": "low",
+      "file": "dsp/include/krate/dsp/effects/cavern_verb.h",
+      "line": "1096-1105",
+      "problem": "The walk has a standard deviation of 0.5 and is divided by 0.5, so depth 1 has a standard deviation of 1.5 octaves against a hard clamp at 1.5.",
+      "consequence": "The dampers stand still at one end for part of the time instead of wandering; the Movement macro reaches depth 0.8.",
+      "evidence": "`o = std::clamp(o, -kMaxDamperOctaves, kMaxDamperOctaves);`, 300 s, 8 lines: at the limit 0.0 % of the time at depth 0.35, 6.7 % at 0.70, 11.7 % at 0.80, 22.1 % at 1.0.",
+      "suggested_fix": "publishDamperOffsets(): replace the clamp by a soft limit, kMaxDamperOctaves * tanh(o / kMaxDamperOctaves).",
+      "failing_test": ""
+    }
+  ],
+  "covered": [
+    "dsp/include/krate/dsp/effects/cavern_verb.h",
+    "dsp/include/krate/dsp/effects/aether_reverb.h",
+    "plugins/vorago/src/parameters/space_params.h",
+    "plugins/vorago/src/processor/processor.cpp",
+    "plugins/vorago/src/processor/tail_estimate.h",
+    "plugins/vorago/src/engine/vorago_engine_config.h",
+    "dsp/include/krate/dsp/systems/vorago_macro_matrix.h",
+    "dsp/include/krate/dsp/core/rate_reference.h",
+    "dsp/include/krate/dsp/processors/brownian_drift.h",
+    "tools/vorago_preset_defs.h"
+  ],
+  "not_checked": [
+    "The tail of the whole instrument (bodies and ecology ringing after the envelope) against getTailSamples; only the formula Release + Decay + 30 s was read, and the cavern alone stays below it.",
+    "aether_reverb.h was read only where the cavern calls it: the spectral diffusion (Fog) and the diffusion network (Density) were not analysed.",
+    "The Breath and bass-decay numbers come from CavernVerb alone with the default seed offset, not from the full plugin or from listening."
+  ]
+}

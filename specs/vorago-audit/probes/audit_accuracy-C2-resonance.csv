@@ -1,0 +1,37 @@
+name;setup;metric;value;bar;verdict;suspect
+C-res;note 36, cloud steady, mix 0, seed 3, ecosystem 0;level swing over 120 s (dB);0.0248;-;info;
+C-res;note 36, cloud steady, mix 0, seed 3, ecosystem 0;median level (dBFS);-16.5653;-;info;
+C-res;note 36, cloud steady, mix 0, seed 3, ecosystem 0;strongest line against the rest, median (dB);10.1377;-;info;
+C-res;note 36, cloud steady, mix 0, seed 3, ecosystem 0;strongest line against the rest, highest (dB);10.1380;-;info;
+C-res;note 36, cloud steady, mix 0, seed 3, ecosystem 0;strongest third-octave against its neighbours, median (dB);64.2053;-;info;
+C-res;note 36, cloud steady, mix 0, seed 3, ecosystem 0;longest run with one line 20 dB above the rest (s);0.000;bad > 10;ok;ResonanceDriftNetwork::setPeakLevel + Vorago wet gain 34.5 dB
+C-res;note 36, cloud steady, mix 0.5, seed 3, ecosystem 0;level swing over 120 s (dB);2.615;bad > 9;ok;ResonanceDriftNetwork peak wander across partials
+C-res;note 36, cloud steady, mix 0.5, seed 3, ecosystem 0;median level (dBFS);-20.0572;-;info;
+C-res;note 36, cloud steady, mix 0.5, seed 3, ecosystem 0;strongest line against the rest, median (dB);7.7026;-;info;
+C-res;note 36, cloud steady, mix 0.5, seed 3, ecosystem 0;strongest line against the rest, highest (dB);9.1458;-;info;
+C-res;note 36, cloud steady, mix 0.5, seed 3, ecosystem 0;strongest third-octave against its neighbours, median (dB);58.2480;-;info;
+C-res;note 36, cloud steady, mix 0.5, seed 3, ecosystem 0;longest run with one line 20 dB above the rest (s);0.000;bad > 10;ok;ResonanceDriftNetwork::setPeakLevel + Vorago wet gain 34.5 dB
+C-res;note 36, cloud steady, mix 1, seed 3, ecosystem 0;level swing over 120 s (dB);9.2478;-;info;
+C-res;note 36, cloud steady, mix 1, seed 3, ecosystem 0;median level (dBFS);-23.1854;-;info;
+C-res;note 36, cloud steady, mix 1, seed 3, ecosystem 0;strongest line against the rest, median (dB);1.4299;-;info;
+C-res;note 36, cloud steady, mix 1, seed 3, ecosystem 0;strongest line against the rest, highest (dB);8.5449;-;info;
+C-res;note 36, cloud steady, mix 1, seed 3, ecosystem 0;strongest third-octave against its neighbours, median (dB);46.1763;-;info;
+C-res;note 36, cloud steady, mix 1, seed 3, ecosystem 0;longest run with one line 20 dB above the rest (s);0.000;bad > 10;ok;ResonanceDriftNetwork::setPeakLevel + Vorago wet gain 34.5 dB
+C-res;note 36, cloud steady, mix 0, seed 4, ecosystem 0;level swing over 120 s (dB);0.0273;-;info;
+C-res;note 36, cloud steady, mix 0, seed 4, ecosystem 0;median level (dBFS);-16.5458;-;info;
+C-res;note 36, cloud steady, mix 0, seed 4, ecosystem 0;strongest line against the rest, median (dB);10.1258;-;info;
+C-res;note 36, cloud steady, mix 0, seed 4, ecosystem 0;strongest line against the rest, highest (dB);10.1259;-;info;
+C-res;note 36, cloud steady, mix 0, seed 4, ecosystem 0;strongest third-octave against its neighbours, median (dB);64.2056;-;info;
+C-res;note 36, cloud steady, mix 0, seed 4, ecosystem 0;longest run with one line 20 dB above the rest (s);0.000;bad > 10;ok;ResonanceDriftNetwork::setPeakLevel + Vorago wet gain 34.5 dB
+C-res;note 36, cloud steady, mix 0.5, seed 4, ecosystem 0;level swing over 120 s (dB);2.828;bad > 9;ok;ResonanceDriftNetwork peak wander across partials
+C-res;note 36, cloud steady, mix 0.5, seed 4, ecosystem 0;median level (dBFS);-19.8691;-;info;
+C-res;note 36, cloud steady, mix 0.5, seed 4, ecosystem 0;strongest line against the rest, median (dB);7.3979;-;info;
+C-res;note 36, cloud steady, mix 0.5, seed 4, ecosystem 0;strongest line against the rest, highest (dB);9.4518;-;info;
+C-res;note 36, cloud steady, mix 0.5, seed 4, ecosystem 0;strongest third-octave against its neighbours, median (dB);59.1935;-;info;
+C-res;note 36, cloud steady, mix 0.5, seed 4, ecosystem 0;longest run with one line 20 dB above the rest (s);0.000;bad > 10;ok;ResonanceDriftNetwork::setPeakLevel + Vorago wet gain 34.5 dB
+C-res;note 36, cloud steady, mix 1, seed 4, ecosystem 0;level swing over 120 s (dB);8.2376;-;info;
+C-res;note 36, cloud steady, mix 1, seed 4, ecosystem 0;median level (dBFS);-21.8441;-;info;
+C-res;note 36, cloud steady, mix 1, seed 4, ecosystem 0;strongest line against the rest, median (dB);1.9479;-;info;
+C-res;note 36, cloud steady, mix 1, seed 4, ecosystem 0;strongest line against the rest, highest (dB);9.5893;-;info;
+C-res;note 36, cloud steady, mix 1, seed 4, ecosystem 0;strongest third-octave against its neighbours, median (dB);49.6374;-;info;
+C-res;note 36, cloud steady, mix 1, seed 4, ecosystem 0;longest run with one line 20 dB above the rest (s);0.000;bad > 10;ok;ResonanceDriftNetwork::setPeakLevel + Vorago wet gain 34.5 dB

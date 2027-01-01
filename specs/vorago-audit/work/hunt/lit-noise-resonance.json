@@ -1,0 +1,90 @@
+{
+  "findings": [
+    {
+      "title": "Filtered Wind is a 70 / 140 Hz hum that gets quieter when its band moves up, the reverse of the published wind model",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/systems/noise_organism.h",
+      "line": "2055-2063",
+      "problem": "The published model builds wind from moving noise bands whose level and centre frequency rise together with the wind speed (A = Ai * WindSpeed * (1 + b(t)), F = Ci * A + Fi). Here brown noise first passes two fixed narrow resonators (70 and 140 Hz, Q about 48 and 95), which leave only two lines. The moving band-pass at 800 Hz comes after them, so it has no band to move: it only turns the two lines down when it goes up. The header's trim comment notes that the band-pass sits above its content, but gives no reason why the resonators should stay in this model.",
+      "consequence": "The default model of slot 1 does not sound like wind. It is a low hum close to the other slots. The movement that should make it brighter and louder makes it quieter without changing its colour, with level swings of 11 to 13 dB between 10 s windows.",
+      "evidence": "renderChunk: 'if (s.numResonators > 0) { s.resonators.processBlock(...) }' runs for every model and Vorago never calls setNumResonators (default 2); then 's.filter.setBaseFilterType(wind ? SVFMode::Bandpass : SVFMode::Lowpass)'. Measured on one Wind slot, default chain, 48 kHz, 2 seeds, 180 s: 98 % of the power in 20-200 Hz, 0.7 % in 300-4000 Hz, 90 % of the power inside 29 Hz of bandwidth; the cutoff moved over about 2 octaves while the 5 s spectral centroid stayed in 110-137 Hz; correlation between log2(cutoff) and level -0.85 / -0.89, slope -5.5 / -4.8 dB per octave. Prototype of the fix below through the public setters plus an outside gain: 80 % of the power in 300-4000 Hz, centroid 371-1420 Hz following the cutoff with r = 1.00, level slope +4.0 dB per octave.",
+      "suggested_fix": "noise_organism.h. (1) Add a static helper effectiveResonators(const Slot& s) that returns 0 for FilteredWind and s.numResonators otherwise. Use it in applySlotConfiguration() (the setEnabled and setFrequency loops), in updateResonatorControl() and in renderChunk()'s 'if (s.numResonators > 0)'. Keep the combs, because Vorago has knobs for them. The Metallic Hiss finding in noise.json needs the same helper: make one helper for both. (2) Couple level to cutoff: brown noise through a constant-Q band-pass loses 3 dB per octave, so add a per-slot gain windGain = clamp(appliedCutoffHz / filterBaseCutoffHz, 0.25, 4) for FilteredWind, computed in updateFilterControl() and 1.0 for the other models, smoothed per sample with a 10 ms one-pole, and multiplied beside trimGain in the last loop of renderChunk(). (3) Change kModelTrimDb[FilteredWind] from 9.4889 to about -9.1 dB (the prototype with the combs kept reads -21.0 dBFS against -39.6 dBFS for Direct); measure it again with NoiseOrganism_MeasureSourceDrive part 2. Without the new trim the slot would be about 19 dB too loud. Optional second step: two or three band-passes at different base frequencies on one delayed lane, as in the paper. Slot 1 is Wind by default, so every factory preset changes and the user must approve the sound by ear.",
+      "failing_test": "TEST_CASE(\"NoiseOrganism_WindBandMovesWithItsLevel\", \"[systems][noise-organism]\") in dsp/tests/unit/systems/noise_organism_spectral_test.cpp: one awake FilteredWind slot at defaults, 48 kHz, 2 seeds, 120 s, 5 s windows. Assert (a) at least 50 % of the power lies in 300-4000 Hz (today 0.7 %), (b) the correlation between the window mean of log2(getFilterCurrentCutoff(0)) and the window level in dB is above +0.5 (today -0.85), (c) the largest window centroid is at least 1.5 times the smallest (today about 1.2).",
+      "sources": [
+        "Charles Verron and George Drettakis, Procedural audio modeling for particle-based environmental effects, 133rd AES Convention, 2012, section 3.3 (equations for X5(f), A(t), F(t) and the processWind pseudo-code); full text read: https://hal.science/hal-00759818v1/document",
+        "Julius O. Smith III, Introduction to Digital Filters, section 'Constant Peak-Gain Resonator' (noise power of a resonator follows its bandwidth); read: https://ccrma.stanford.edu/~jos/filters/Constant_Peak_Gain_Resonator.html"
+      ]
+    },
+    {
+      "title": "Granular Dust has no audible grains: it sounds like the Direct brown slot next to it",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/systems/noise_organism.h",
+      "line": "2478-2515",
+      "problem": "Published particle sounds are separate short impacts, and noise textures are recognised mostly by the envelope of their bands. Here 100 grains per second of 40 ms each overlap four at a time, so the source is already nearly continuous noise. It then passes the 70 and 140 Hz resonators, which are about 1.5 Hz wide and ring for 1.5 s, so they cannot follow a 40 ms grain. Vorago has no parameter for density, grain length or resonator count.",
+      "consequence": "Slot 2 (Granular Dust) and slot 3 (Direct, brown) make the same sound in the default patch. Choosing the model on any slot changes almost nothing, although it costs a pool of 24 grains.",
+      "evidence": "Defaults 's.dustGrainMsRequested = 40.0f; s.dustDensityRequested = 100.0f;' and 'std::clamp(slot.dustDensityRequested, 100.0f, 20000.0f)'. Measured at 48 kHz, 2 seeds, 180 s, Dust against Direct brown: level -39.3 / -39.6 dBFS, power in 20-200 Hz 99.9 / 99.8 %, kurtosis of the 5 ms envelope 3.7 / 3.1, 99th percentile over median of that envelope 8.3 / 7.1 dB. The same slot without resonators, with 8 ms grains and a 3 kHz cutoff: kurtosis 9.4 to 12.0, 99th percentile over median 14 dB.",
+      "suggested_fix": "noise_organism.h. Let the effectiveResonators() helper of the Filtered Wind finding return 0 for GranularDust as well. In updateControl / applySlotConfiguration use 3000 Hz instead of filterBaseCutoffHz for GranularDust unless setFilterBaseCutoff() was called for that slot (a user-set flag like combFeedbackUserSet). Change the default dustGrainMsRequested from 40 to 8 ms in the Slot initialiser and in applyDefaults(), which brings the mean overlap from 4 to 0.8. Measure kModelTrimDb[GranularDust] again: the prototype with the combs kept reads -24.8 dBFS at the old trim of -6.86 dB, so the new value is near -21.7 dB. Slot 2 is Dust by default, so the user must approve the sound by ear.",
+      "failing_test": "TEST_CASE(\"NoiseOrganism_DustGrainsSurviveTheChain\", \"[systems][noise-organism]\") in dsp/tests/unit/systems/noise_organism_spectral_test.cpp: one awake GranularDust slot at defaults, 48 kHz, 2 seeds, 60 s. Take the RMS of 5 ms frames, divide by a 1 s moving mean, and assert that the 99th percentile over the median is at least 11 dB (today 8.3 dB; a Direct brown slot reads 7.1 dB).",
+      "sources": [
+        "Charles Verron and George Drettakis, Procedural audio modeling for particle-based environmental effects, 133rd AES Convention, 2012, sections 3.1 to 3.3 (noisy impacts triggered at a rate, separate from the continuous equalised noise): https://hal.science/hal-00759818v1/document",
+        "Hyung-Suk Kim and Julius O. Smith III, Synthesis of sound textures with tonal components using summary statistics and all-pole residual modeling, DAFx-16, 2016, listening test and figure 6 (for non-tonal textures, noise with only the right spectrum was rated low in realism, noise with the right band envelopes high): https://ccrma.stanford.edu/~hskim08/files/pdf/DAFx16_soundtexture.pdf"
+      ]
+    },
+    {
+      "title": "The noise filter's own random walk stands still: at the default rate it moves 0.07 octave in 10 minutes instead of 2",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/processors/stochastic_filter.h",
+      "line": "672-687",
+      "problem": "The spread of a random walk grows with the square root of time, so a walk that should cross its range in 1 / rate seconds needs a step proportional to sqrt(rate * dt). The code uses a step proportional to rate * dt. The time to cross the range then grows with 1 / rate squared and depends on the update interval: the spread after one second is 0.031 * rate, which gives about 300 s at 1 Hz and about 4 days at 0.03 Hz to reach a spread of 0.55.",
+      "consequence": "Vorago is the only user of this class and runs it at 0.03 Hz. The second layer of filter movement (1 octave, 2 octaves for Wind) is absent at the default Noise Wander Rate and below. It only wakes up when the knob is near 1 Hz. The outer cutoff lane still moves the filter, so the loss is missing variety, not a static sound.",
+      "evidence": "'const float stepSize = 2.0f * changeRateHz_ * walkStepScale_; const float delta = rng_.nextFloat() * stepSize;' with walkStepScale_ = 32 / 44100. Measured over 24 seeds, mean of the largest |walk| within 10 minutes: 0.012 at 0.01 Hz, 0.036 at 0.03 Hz, 0.119 at 0.1 Hz, 0.88 at 1 Hz. 0.036 times 2 octaves is 0.07 octave.",
+      "suggested_fix": "stochastic_filter.h: in prepare() set walkStepScale_ = sqrt(kControlRateInterval / sampleRate_) for every rate (this keeps the spread the same in time at every sample rate without the 44.1 kHz branch), and in calculateWalkValue() use stepSize = std::sqrt(changeRateHz_) * walkStepScale_. nextFloat() is uniform in [-1, 1] with variance 1/3, so the spread after 1 / rate seconds is 0.58, the value of an even spread over the range. Replace the clamp at +/-1 by a reflection (if v > 1 then v = 2 - v, if v < -1 then v = -2 - v, then clamp) so that the value does not stick at the ends. Set the member default of walkStepScale_ to match, and correct the comment and expected44 in walkSpreadAt's tests in stochastic_filter_test.cpp, which must use a change rate near 0.003 Hz to stay clear of the bounds in 30 s. Do it after the Filtered Wind fix, because with the present chain a 2 octave wider sweep only adds more level swing. It changes the Vorago reference render. PAPER CHECK (MIT course 18.366, lecture 2, 2005, section 2: a walk grows with the square root of time): confirmed. Largest excursion in 600 s at 0.03 Hz is 0.03 today and 1.00 with sqrt(rate * dt) and reflection, equal at update rates of 1, 44.1 and 192 kHz. brownian_drift.h already uses the exact update and is right.",
+      "failing_test": "TEST_CASE(\"StochasticFilter Walk covers its range within a few change periods\", \"[processors][stochastic]\") in dsp/tests/unit/processors/stochastic_filter_test.cpp: prepare at 1000 Hz, Walk mode, change rate 0.03 Hz, 24 seeds, 600 s (20 periods) of silence. Assert that the mean over the seeds of the largest |getModulationValue()| is at least 0.8 (today 0.036) and that no value leaves [-1, 1].",
+      "sources": [
+        "Matthew Lorig, An Introduction to Applied Probability and Stochastic Processes, open lecture notes, arXiv:2611.10948, 2026, section 7.1.2 (the scaled random walk has steps of 1 / sqrt(n) and variance t); section read: https://arxiv.org/pdf/2611.10948"
+      ]
+    },
+    {
+      "title": "The brown source is flat below 142 Hz, although it is documented as -6 dB per octave",
+      "severity": "low",
+      "file": "dsp/include/krate/dsp/processors/noise_generator.h",
+      "line": "634",
+      "problem": "The leak constant of 1.12 ms puts the corner of the integrator at 142 Hz, in the middle of the range where Vorago uses it.",
+      "consequence": "The 70 Hz line of the default Direct slot is about 4 dB weaker against the 140 Hz line than with true brown noise, and 31 Hz lacks about 13 dB.",
+      "evidence": "brownPrevious_ = brownLeak_ * brownPrevious_ + (1.0f - brownLeak_) * whiteNoise; octave bands relative to 1 kHz: 31 Hz +16.9, 62 Hz +16.2, 125 Hz +14.2, 250 Hz +10.8, 500 Hz +5.7 dB, where a 1/f^2 spectrum has +30, +24, +18, +12, +6 dB.",
+      "suggested_fix": "Give Vorago's brown sources a corner near 20 Hz through a setter of NoiseGenerator that leaves the other plugins at the present value, and measure the brown level again.",
+      "failing_test": ""
+    },
+    {
+      "title": "The lowest drifting resonances move in pitch steps at 96 and 192 kHz",
+      "severity": "low",
+      "file": "dsp/include/krate/dsp/processors/resonator_bank.h",
+      "line": "677",
+      "problem": "The resonators are direct-form biquads with float coefficients, a form whose pole position is rounded coarsely when the frequency is far below the sample rate.",
+      "consequence": "A 20 to 30 Hz peak of the drift network (ratio 0.5 on a low note) is up to 62 cents off at 96 kHz and 214 cents at 192 kHz and drifts in steps; at 48 kHz the error is at most 14 cents.",
+      "evidence": "coeffs.a1 = a1 * invA0 in float; pole frequency computed from the rounded coefficients, Q 12, 20 to 30 Hz: rms error 4.9 cents at 48 kHz, 19.6 at 96 kHz, 76 at 192 kHz.",
+      "suggested_fix": "In updateFilterCoefficients() and the filter it drives use double coefficients and states, or replace the biquad by a state-variable band-pass solved for the high-pass first.",
+      "failing_test": "",
+      "sources": [
+        "Julius O. Smith III, Digital State-Variable Filters, CCRMA tutorial, 2026, section 7.2 and table 2 (direct-form error 0.27 at 20 Hz, Q 10, 192 kHz, against 3.7e-6 for the state-variable form): https://ccrma.stanford.edu/~jos/svf/svf.pdf"
+      ]
+    }
+  ],
+  "covered": [
+    "dsp/include/krate/dsp/systems/noise_organism.h",
+    "dsp/include/krate/dsp/processors/stochastic_filter.h",
+    "dsp/include/krate/dsp/processors/noise_generator.h",
+    "dsp/include/krate/dsp/systems/resonance_drift_network.h",
+    "dsp/include/krate/dsp/processors/resonator_bank.h",
+    "dsp/include/krate/dsp/processors/brownian_drift.h",
+    "dsp/include/krate/dsp/systems/timevar_comb_bank.h",
+    "dsp/include/krate/dsp/systems/vorago_voice.h",
+    "plugins/vorago/src/parameters/noise_params.h"
+  ],
+  "not_checked": [
+    "Exact simulation of a mean-reverting random walk: D. T. Gillespie, Physical Review E 54, 1996, host zenodo.org is blocked; the walk in brownian_drift.h was read but not compared with the paper",
+    "Random Walks and Diffusion, MIT course 18.366, host ocw.mit.edu is blocked; arXiv lecture notes were used instead",
+    "Energy and jumps of the direct-form resonators while their coefficients move: only compared with section 7.3 and table 3 of Smith's tutorial on paper, not measured in the drift network",
+    "The wind and dust measurements were made on NoiseOrganism alone, not through the whole Vorago voice; the fixes were prototyped through its public setters, not in the source"
+  ]
+}

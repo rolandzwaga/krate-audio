@@ -1,0 +1,116 @@
+name;setup;metric;value;bar;verdict;suspect
+E-lat;SpectralSmear alone, impulse, amount 0;peak position minus told latency (samples);0.000;bad > 0.9;ok;SpectralSmear::getLatencySamples
+E-lat;SpectralSmear alone, impulse, amount 0.5;peak position minus told latency (samples);0.000;bad > 0.9;ok;SpectralSmear::getLatencySamples
+E-lat;SpectralSmear alone, impulse, amount 1;peak position minus told latency (samples);0.000;bad > 0.9;ok;SpectralSmear::getLatencySamples
+E-smear;SpectralSmear alone, amount 0, decoherence 0, 110 Hz tone;level change (dB);-0.000;bad > 4;ok;SpectralSmear magnitude memory / coherence make-up
+E-smear;SpectralSmear alone, amount 0, decoherence 0, 110 Hz tone;modulation at the frame rate 93.75 Hz (dB re mean power);-151.8088;-;info;
+E-smear;SpectralSmear alone, amount 0, decoherence 0, 110 Hz tone;swing of 0.1 s windows, 10..30 s (dB);0.0003;-;info;
+E-smear;SpectralSmear alone, amount 0, decoherence 0, 1 kHz tone;level change (dB);0.000;bad > 4;ok;SpectralSmear magnitude memory / coherence make-up
+E-smear;SpectralSmear alone, amount 0, decoherence 0, 1 kHz tone;modulation at the frame rate 93.75 Hz (dB re mean power);-153.5981;-;info;
+E-smear;SpectralSmear alone, amount 0, decoherence 0, 1 kHz tone;swing of 0.1 s windows, 10..30 s (dB);0.0016;-;info;
+E-smear;SpectralSmear alone, amount 0, decoherence 0, inharmonic drone;level change (dB);-0.000;bad > 4;ok;SpectralSmear magnitude memory / coherence make-up
+E-smear;SpectralSmear alone, amount 0, decoherence 0, inharmonic drone;modulation at the frame rate 93.75 Hz (dB re mean power);-126.5229;-;info;
+E-smear;SpectralSmear alone, amount 0, decoherence 0, inharmonic drone;swing of 0.1 s windows, 10..30 s (dB);0.2926;-;info;
+E-smear;SpectralSmear alone, amount 0, decoherence 0, white noise;level change (dB);0.000;bad > 4;ok;SpectralSmear magnitude memory / coherence make-up
+E-smear;SpectralSmear alone, amount 0, decoherence 0, white noise;swing of 0.1 s windows, 10..30 s (dB);0.3318;-;info;
+E-smear;SpectralSmear alone, amount 0, decoherence 0, attack of a 110 Hz tone at 2 s;-20 dB reached, latency removed (s);-0.0064;-;info;
+E-smear;SpectralSmear alone, amount 0, decoherence 0, attack of a 110 Hz tone at 2 s;-1 dB reached, latency removed (s);0.0136;-;info;
+E-smear;SpectralSmear alone, amount 0, decoherence 0, attack of a 110 Hz tone at 2 s;highest 20 ms window over the final level (dB);0.3074;-;info;
+E-smear;SpectralSmear alone, amount 0.25, decoherence 0, 110 Hz tone;level change (dB);-0.000;bad > 4;ok;SpectralSmear magnitude memory / coherence make-up
+E-smear;SpectralSmear alone, amount 0.25, decoherence 0, 110 Hz tone;modulation at the frame rate 93.75 Hz (dB re mean power);-80.1595;-;info;
+E-smear;SpectralSmear alone, amount 0.25, decoherence 0, 110 Hz tone;swing of 0.1 s windows, 10..30 s (dB);0.0004;-;info;
+E-smear;SpectralSmear alone, amount 0.25, decoherence 0, 1 kHz tone;level change (dB);0.000;bad > 4;ok;SpectralSmear magnitude memory / coherence make-up
+E-smear;SpectralSmear alone, amount 0.25, decoherence 0, 1 kHz tone;modulation at the frame rate 93.75 Hz (dB re mean power);-151.4441;-;info;
+E-smear;SpectralSmear alone, amount 0.25, decoherence 0, 1 kHz tone;swing of 0.1 s windows, 10..30 s (dB);0.0016;-;info;
+E-smear;SpectralSmear alone, amount 0.25, decoherence 0, inharmonic drone;level change (dB);-0.001;bad > 4;ok;SpectralSmear magnitude memory / coherence make-up
+E-smear;SpectralSmear alone, amount 0.25, decoherence 0, inharmonic drone;modulation at the frame rate 93.75 Hz (dB re mean power);-73.9839;-;info;
+E-smear;SpectralSmear alone, amount 0.25, decoherence 0, inharmonic drone;swing of 0.1 s windows, 10..30 s (dB);0.2947;-;info;
+E-smear;SpectralSmear alone, amount 0.25, decoherence 0, white noise;level change (dB);-0.438;bad > 4;ok;SpectralSmear magnitude memory / coherence make-up
+E-smear;SpectralSmear alone, amount 0.25, decoherence 0, white noise;swing of 0.1 s windows, 10..30 s (dB);0.2754;-;info;
+E-smear;SpectralSmear alone, amount 0.25, decoherence 0, attack of a 110 Hz tone at 2 s;-20 dB reached, latency removed (s);-0.0064;-;info;
+E-smear;SpectralSmear alone, amount 0.25, decoherence 0, attack of a 110 Hz tone at 2 s;-1 dB reached, latency removed (s);1.0336;-;info;
+E-smear;SpectralSmear alone, amount 0.25, decoherence 0, attack of a 110 Hz tone at 2 s;highest 20 ms window over the final level (dB);0.3024;-;info;
+E-smear;SpectralSmear alone, amount 0.5, decoherence 0, 110 Hz tone;level change (dB);-0.000;bad > 4;ok;SpectralSmear magnitude memory / coherence make-up
+E-smear;SpectralSmear alone, amount 0.5, decoherence 0, 110 Hz tone;modulation at the frame rate 93.75 Hz (dB re mean power);-74.1388;-;info;
+E-smear;SpectralSmear alone, amount 0.5, decoherence 0, 110 Hz tone;swing of 0.1 s windows, 10..30 s (dB);0.0004;-;info;
+E-smear;SpectralSmear alone, amount 0.5, decoherence 0, 1 kHz tone;level change (dB);0.000;bad > 4;ok;SpectralSmear magnitude memory / coherence make-up
+E-smear;SpectralSmear alone, amount 0.5, decoherence 0, 1 kHz tone;modulation at the frame rate 93.75 Hz (dB re mean power);-154.3397;-;info;
+E-smear;SpectralSmear alone, amount 0.5, decoherence 0, 1 kHz tone;swing of 0.1 s windows, 10..30 s (dB);0.0016;-;info;
+E-smear;SpectralSmear alone, amount 0.5, decoherence 0, inharmonic drone;level change (dB);-0.002;bad > 4;ok;SpectralSmear magnitude memory / coherence make-up
+E-smear;SpectralSmear alone, amount 0.5, decoherence 0, inharmonic drone;modulation at the frame rate 93.75 Hz (dB re mean power);-67.9740;-;info;
+E-smear;SpectralSmear alone, amount 0.5, decoherence 0, inharmonic drone;swing of 0.1 s windows, 10..30 s (dB);0.2968;-;info;
+E-smear;SpectralSmear alone, amount 0.5, decoherence 0, white noise;level change (dB);-0.857;bad > 4;ok;SpectralSmear magnitude memory / coherence make-up
+E-smear;SpectralSmear alone, amount 0.5, decoherence 0, white noise;swing of 0.1 s windows, 10..30 s (dB);0.2253;-;info;
+E-smear;SpectralSmear alone, amount 0.5, decoherence 0, attack of a 110 Hz tone at 2 s;-20 dB reached, latency removed (s);-0.0064;-;info;
+E-smear;SpectralSmear alone, amount 0.5, decoherence 0, attack of a 110 Hz tone at 2 s;-1 dB reached, latency removed (s);2.1336;-;info;
+E-smear;SpectralSmear alone, amount 0.5, decoherence 0, attack of a 110 Hz tone at 2 s;highest 20 ms window over the final level (dB);0.2975;-;info;
+E-smear;SpectralSmear alone, amount 1, decoherence 0, 110 Hz tone;level change (dB);-0.000;bad > 4;ok;SpectralSmear magnitude memory / coherence make-up
+E-smear;SpectralSmear alone, amount 1, decoherence 0, 110 Hz tone;modulation at the frame rate 93.75 Hz (dB re mean power);-68.1180;-;info;
+E-smear;SpectralSmear alone, amount 1, decoherence 0, 110 Hz tone;swing of 0.1 s windows, 10..30 s (dB);0.0005;-;info;
+E-smear;SpectralSmear alone, amount 1, decoherence 0, 1 kHz tone;level change (dB);0.000;bad > 4;ok;SpectralSmear magnitude memory / coherence make-up
+E-smear;SpectralSmear alone, amount 1, decoherence 0, 1 kHz tone;modulation at the frame rate 93.75 Hz (dB re mean power);-154.8863;-;info;
+E-smear;SpectralSmear alone, amount 1, decoherence 0, 1 kHz tone;swing of 0.1 s windows, 10..30 s (dB);0.0016;-;info;
+E-smear;SpectralSmear alone, amount 1, decoherence 0, inharmonic drone;level change (dB);-0.004;bad > 4;ok;SpectralSmear magnitude memory / coherence make-up
+E-smear;SpectralSmear alone, amount 1, decoherence 0, inharmonic drone;modulation at the frame rate 93.75 Hz (dB re mean power);-61.9602;-;info;
+E-smear;SpectralSmear alone, amount 1, decoherence 0, inharmonic drone;swing of 0.1 s windows, 10..30 s (dB);0.3009;-;info;
+E-smear;SpectralSmear alone, amount 1, decoherence 0, white noise;level change (dB);-1.593;bad > 4;ok;SpectralSmear magnitude memory / coherence make-up
+E-smear;SpectralSmear alone, amount 1, decoherence 0, white noise;swing of 0.1 s windows, 10..30 s (dB);0.1508;-;info;
+E-smear;SpectralSmear alone, amount 1, decoherence 0, attack of a 110 Hz tone at 2 s;-20 dB reached, latency removed (s);0.1736;-;info;
+E-smear;SpectralSmear alone, amount 1, decoherence 0, attack of a 110 Hz tone at 2 s;-1 dB reached, latency removed (s);3.2336;-;info;
+E-smear;SpectralSmear alone, amount 1, decoherence 0, attack of a 110 Hz tone at 2 s;highest 20 ms window over the final level (dB);0.2876;-;info;
+E-smear;SpectralSmear alone, amount 0, decoherence 1, 110 Hz tone;level change (dB);-0.090;bad > 4;ok;SpectralSmear magnitude memory / coherence make-up
+E-smear;SpectralSmear alone, amount 0, decoherence 1, 110 Hz tone;modulation at the frame rate 93.75 Hz (dB re mean power);-55.5259;-;info;
+E-smear;SpectralSmear alone, amount 0, decoherence 1, 110 Hz tone;swing of 0.1 s windows, 10..30 s (dB);4.5287;-;info;
+E-smear;SpectralSmear alone, amount 0, decoherence 1, 1 kHz tone;level change (dB);0.085;bad > 4;ok;SpectralSmear magnitude memory / coherence make-up
+E-smear;SpectralSmear alone, amount 0, decoherence 1, 1 kHz tone;modulation at the frame rate 93.75 Hz (dB re mean power);-46.2019;-;info;
+E-smear;SpectralSmear alone, amount 0, decoherence 1, 1 kHz tone;swing of 0.1 s windows, 10..30 s (dB);5.1293;-;info;
+E-smear;SpectralSmear alone, amount 0, decoherence 1, inharmonic drone;level change (dB);-0.050;bad > 4;ok;SpectralSmear magnitude memory / coherence make-up
+E-smear;SpectralSmear alone, amount 0, decoherence 1, inharmonic drone;modulation at the frame rate 93.75 Hz (dB re mean power);-36.7232;-;info;
+E-smear;SpectralSmear alone, amount 0, decoherence 1, inharmonic drone;swing of 0.1 s windows, 10..30 s (dB);3.6477;-;info;
+E-smear;SpectralSmear alone, amount 0, decoherence 1, white noise;level change (dB);0.011;bad > 4;ok;SpectralSmear magnitude memory / coherence make-up
+E-smear;SpectralSmear alone, amount 0, decoherence 1, white noise;swing of 0.1 s windows, 10..30 s (dB);0.4869;-;info;
+E-smear;SpectralSmear alone, amount 0, decoherence 1, attack of a 110 Hz tone at 2 s;-20 dB reached, latency removed (s);-0.0264;-;info;
+E-smear;SpectralSmear alone, amount 0, decoherence 1, attack of a 110 Hz tone at 2 s;-1 dB reached, latency removed (s);-0.0064;-;info;
+E-smear;SpectralSmear alone, amount 0, decoherence 1, attack of a 110 Hz tone at 2 s;highest 20 ms window over the final level (dB);4.0016;-;info;
+E-smear;SpectralSmear alone, amount 0.25, decoherence 1, 110 Hz tone;level change (dB);-0.090;bad > 4;ok;SpectralSmear magnitude memory / coherence make-up
+E-smear;SpectralSmear alone, amount 0.25, decoherence 1, 110 Hz tone;modulation at the frame rate 93.75 Hz (dB re mean power);-55.5774;-;info;
+E-smear;SpectralSmear alone, amount 0.25, decoherence 1, 110 Hz tone;swing of 0.1 s windows, 10..30 s (dB);4.5290;-;info;
+E-smear;SpectralSmear alone, amount 0.25, decoherence 1, 1 kHz tone;level change (dB);0.085;bad > 4;ok;SpectralSmear magnitude memory / coherence make-up
+E-smear;SpectralSmear alone, amount 0.25, decoherence 1, 1 kHz tone;modulation at the frame rate 93.75 Hz (dB re mean power);-46.2018;-;info;
+E-smear;SpectralSmear alone, amount 0.25, decoherence 1, 1 kHz tone;swing of 0.1 s windows, 10..30 s (dB);5.1293;-;info;
+E-smear;SpectralSmear alone, amount 0.25, decoherence 1, inharmonic drone;level change (dB);-0.051;bad > 4;ok;SpectralSmear magnitude memory / coherence make-up
+E-smear;SpectralSmear alone, amount 0.25, decoherence 1, inharmonic drone;modulation at the frame rate 93.75 Hz (dB re mean power);-36.6431;-;info;
+E-smear;SpectralSmear alone, amount 0.25, decoherence 1, inharmonic drone;swing of 0.1 s windows, 10..30 s (dB);3.6463;-;info;
+E-smear;SpectralSmear alone, amount 0.25, decoherence 1, white noise;level change (dB);-0.397;bad > 4;ok;SpectralSmear magnitude memory / coherence make-up
+E-smear;SpectralSmear alone, amount 0.25, decoherence 1, white noise;swing of 0.1 s windows, 10..30 s (dB);0.4428;-;info;
+E-smear;SpectralSmear alone, amount 0.25, decoherence 1, attack of a 110 Hz tone at 2 s;-20 dB reached, latency removed (s);-0.0264;-;info;
+E-smear;SpectralSmear alone, amount 0.25, decoherence 1, attack of a 110 Hz tone at 2 s;-1 dB reached, latency removed (s);0.0136;-;info;
+E-smear;SpectralSmear alone, amount 0.25, decoherence 1, attack of a 110 Hz tone at 2 s;highest 20 ms window over the final level (dB);3.8301;-;info;
+E-smear;SpectralSmear alone, amount 0.5, decoherence 1, 110 Hz tone;level change (dB);-0.090;bad > 4;ok;SpectralSmear magnitude memory / coherence make-up
+E-smear;SpectralSmear alone, amount 0.5, decoherence 1, 110 Hz tone;modulation at the frame rate 93.75 Hz (dB re mean power);-55.6292;-;info;
+E-smear;SpectralSmear alone, amount 0.5, decoherence 1, 110 Hz tone;swing of 0.1 s windows, 10..30 s (dB);4.5292;-;info;
+E-smear;SpectralSmear alone, amount 0.5, decoherence 1, 1 kHz tone;level change (dB);0.085;bad > 4;ok;SpectralSmear magnitude memory / coherence make-up
+E-smear;SpectralSmear alone, amount 0.5, decoherence 1, 1 kHz tone;modulation at the frame rate 93.75 Hz (dB re mean power);-46.2018;-;info;
+E-smear;SpectralSmear alone, amount 0.5, decoherence 1, 1 kHz tone;swing of 0.1 s windows, 10..30 s (dB);5.1293;-;info;
+E-smear;SpectralSmear alone, amount 0.5, decoherence 1, inharmonic drone;level change (dB);-0.052;bad > 4;ok;SpectralSmear magnitude memory / coherence make-up
+E-smear;SpectralSmear alone, amount 0.5, decoherence 1, inharmonic drone;modulation at the frame rate 93.75 Hz (dB re mean power);-36.5639;-;info;
+E-smear;SpectralSmear alone, amount 0.5, decoherence 1, inharmonic drone;swing of 0.1 s windows, 10..30 s (dB);3.6447;-;info;
+E-smear;SpectralSmear alone, amount 0.5, decoherence 1, white noise;level change (dB);-0.716;bad > 4;ok;SpectralSmear magnitude memory / coherence make-up
+E-smear;SpectralSmear alone, amount 0.5, decoherence 1, white noise;swing of 0.1 s windows, 10..30 s (dB);0.3883;-;info;
+E-smear;SpectralSmear alone, amount 0.5, decoherence 1, attack of a 110 Hz tone at 2 s;-20 dB reached, latency removed (s);-0.0264;-;info;
+E-smear;SpectralSmear alone, amount 0.5, decoherence 1, attack of a 110 Hz tone at 2 s;-1 dB reached, latency removed (s);0.5336;-;info;
+E-smear;SpectralSmear alone, amount 0.5, decoherence 1, attack of a 110 Hz tone at 2 s;highest 20 ms window over the final level (dB);3.6551;-;info;
+E-smear;SpectralSmear alone, amount 1, decoherence 1, 110 Hz tone;level change (dB);-0.090;bad > 4;ok;SpectralSmear magnitude memory / coherence make-up
+E-smear;SpectralSmear alone, amount 1, decoherence 1, 110 Hz tone;modulation at the frame rate 93.75 Hz (dB re mean power);-55.7337;-;info;
+E-smear;SpectralSmear alone, amount 1, decoherence 1, 110 Hz tone;swing of 0.1 s windows, 10..30 s (dB);4.5298;-;info;
+E-smear;SpectralSmear alone, amount 1, decoherence 1, 1 kHz tone;level change (dB);0.085;bad > 4;ok;SpectralSmear magnitude memory / coherence make-up
+E-smear;SpectralSmear alone, amount 1, decoherence 1, 1 kHz tone;modulation at the frame rate 93.75 Hz (dB re mean power);-46.2018;-;info;
+E-smear;SpectralSmear alone, amount 1, decoherence 1, 1 kHz tone;swing of 0.1 s windows, 10..30 s (dB);5.1293;-;info;
+E-smear;SpectralSmear alone, amount 1, decoherence 1, inharmonic drone;level change (dB);-0.053;bad > 4;ok;SpectralSmear magnitude memory / coherence make-up
+E-smear;SpectralSmear alone, amount 1, decoherence 1, inharmonic drone;modulation at the frame rate 93.75 Hz (dB re mean power);-36.4083;-;info;
+E-smear;SpectralSmear alone, amount 1, decoherence 1, inharmonic drone;swing of 0.1 s windows, 10..30 s (dB);3.6407;-;info;
+E-smear;SpectralSmear alone, amount 1, decoherence 1, white noise;level change (dB);-1.000;bad > 4;ok;SpectralSmear magnitude memory / coherence make-up
+E-smear;SpectralSmear alone, amount 1, decoherence 1, white noise;swing of 0.1 s windows, 10..30 s (dB);0.3512;-;info;
+E-smear;SpectralSmear alone, amount 1, decoherence 1, attack of a 110 Hz tone at 2 s;-20 dB reached, latency removed (s);0.1536;-;info;
+E-smear;SpectralSmear alone, amount 1, decoherence 1, attack of a 110 Hz tone at 2 s;-1 dB reached, latency removed (s);1.7336;-;info;
+E-smear;SpectralSmear alone, amount 1, decoherence 1, attack of a 110 Hz tone at 2 s;highest 20 ms window over the final level (dB);3.5735;-;info;

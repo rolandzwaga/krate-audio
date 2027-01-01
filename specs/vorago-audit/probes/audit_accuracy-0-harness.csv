@@ -1,0 +1,22 @@
+name;setup;metric;value;bar;verdict;suspect
+H1;sine 65.1 Hz amplitude 0.1, searched from 65.406 Hz;pitch error (cent);-0.000;bad > 0.05;ok;harness findTone
+H1;same;amplitude error (dB);-0.000;bad > 0.05;ok;harness findTone
+H2;997 Hz full-scale sine, one channel;K level error against -3.01 (dB);-0.000;bad > 0.1;ok;harness kLevel
+H3;ideal decay, T60 5 s;schroederT60 error (%);-0.000;bad > 1;ok;harness
+H4;plain to normalized of four defaults;mismatches;0.000;bad > 0.5;ok;harness norm
+H5;default patch, Processor against the hand-driven chain;peak difference (dBFS + 120);0.000;bad > 40;ok;harness renderDirect
+E-LAT;Processor, smear 0, cavern mix 0;latency told to the host (samples);3344.0000;-;info;
+E-LAT;Processor against the voice alone, note 60 [phase lead of the saturator's DC blocker included];best lag minus told (samples);-1.0000;-;info;
+E-LAT;Processor against the voice alone, note 60;gain (dB);-6.0235;-;info;
+E-LAT;Processor against the voice alone, note 60;residual of the null (dB);-32.1391;-;info;
+E-LAT;stage: voice to engine output (smear 0);measured minus told (samples);0.000;bad > 0.9;ok;getLatencySamples
+E-LAT;stage: voice to engine output (smear 0);gain (dB);-6.0206;-;info;
+E-LAT;stage: voice to engine output (smear 0);residual of the null (dB);-77.2484;-;info;
+E-LAT;stage: engine output to cavern output (mix 0);measured minus told (samples);0.000;bad > 0.9;ok;getLatencySamples
+E-LAT;stage: engine output to cavern output (mix 0);gain (dB);0.0000;-;info;
+E-LAT;stage: engine output to cavern output (mix 0);residual of the null (dB);-300.0000;-;info;
+E-LAT;stage: cavern output to plugin output (saturation 0, limiter) [phase lead of the saturator's DC blocker included];best lag minus told (samples);-1.0000;-;info;
+E-LAT;stage: cavern output to plugin output (saturation 0, limiter);gain (dB);-0.0029;-;info;
+E-LAT;stage: cavern output to plugin output (saturation 0, limiter);residual of the null (dB);-32.1645;-;info;
+E-LAT;stage: output stage alone, impulse 0.1;peak position minus 0 samples;0.000;bad > 0.9;ok;VoragoEngine::processOutputStage
+E-LAT;voice alone, note 60, neutral;peak (dBFS);-5.0041;-;info;

@@ -1,0 +1,49 @@
+{
+  "findings": [
+    {
+      "title": "The colony's feedback lever works backwards: the more energy a feedback agent has, the lower the real loop gain",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/systems/vorago_voice.h",
+      "line": "2364-2375",
+      "problem": "A feedback agent raises two things at once: the loop's own gain (0.72 to 0.90) and the coupling into the next loop (0.06 to 0.36). FeedbackEcology::normaliseRows then scales the whole row down to a sum of 0.95, own gain included. From a lane value of about 0.14 up the added coupling takes more own gain away than the lever adds. The coupling itself brings nothing back: the neighbour loops' Q 100 resonators are half an octave apart. In the published analysis of coupled delay loops the coefficients enter the stability polynomial only through principal minors, that is through closed cycles. In this ring every cycle other than a loop's own one is a product of couplings that pass far off resonance, so the decay of a loop follows its own gain alone, and the scaling lowers exactly that.",
+      "consequence": "A rich agent is meant to make its loop sustain longer, but it makes it ring shorter. At full lever the loops' 40 dB decay is 3.5 s, against 4.0 s with no agent and 6.0 s for the same own gain without the coupling. Over 6 simulated hours (3 seeds, default depth) the applied own gain is below its resting value 59 % of the time and its correlation with the lever is -0.54. This also explains why larger lever spans changed nothing in Phase 13d (specs/vorago-phase13d-engine-ceilings/tasks.md, T030).",
+      "evidence": "vorago_voice.h:2366 `loopGainOffset_[l] = loopGainLeverSpan_ * x;` and :2369 `const float c = std::clamp(kRingCouplingBase + couplingLeverSpan_ * x, ...)`; feedback_ecology.h:1823-1825 `const float scale = (g > kMaxTotalLoopGain) ? (kMaxTotalLoopGain / g) : 1.0f; appliedOwnFb_[i] = own * scale;`. Measured in a real VoragoVoice with an injected feedback lane, set gain / applied own gain of loop 1: lane 0.00: 0.720 / 0.720; 0.10: 0.756 / 0.756; 0.177: 0.784 / 0.752; 0.25: 0.810 / 0.726; 0.35: 0.846 / 0.695; 0.50 to 0.85: 0.900 / 0.658. The component's default reverse coupling of 0.04 is also in each row sum (0.90 + 0.36 + 0.04 = 1.30).",
+      "suggested_fix": "dsp/include/krate/dsp/systems/vorago_voice.h: set kCouplingLeverSpan (line 1809) from 0.30f to 0.0f, so the ring stays at kRingCouplingBase and the lever moves only the own gain. The row sum is then at most 0.90 + 0.06 + 0.04 = 1.00 and the applied own gain rises without a reversal from 0.72 to 0.855. Update the default that VoragoVoice_CeilingLeverNeutral expects (getCouplingLeverSpan() == 0.30f) in dsp/tests/unit/systems/vorago_ecosystem_lever_test.cpp. Do not raise kMaxTotalLoopGain. Alternative if the coupling lever must stay: in FeedbackEcology::normaliseRows keep `own` unscaled and scale only the incoming couplings into the remaining budget kMaxTotalLoopGain - own; the row sum bound still holds, but the FR-035 test that expects 0.251471 in feedback_ecology_test.cpp then needs a new value.",
+      "failing_test": "TEST_CASE VoragoVoice_FeedbackLeverRaisesAppliedLoopGain in dsp/tests/unit/systems/vorago_ecosystem_lever_test.cpp: for uniform injected lanes 0, 0.1, 0.25, 0.35, 0.5 and 0.85 (Probe::injectEco) play a note, render 1 s with processStereoBlock, read ecology().getLoopAppliedOwnFeedback(l) for all loops; assert that it never falls from one lane value to the next (margin 1e-4) and that at 0.5 it is at least 0.10 above the value at lane 0. Today it falls from 0.756 to 0.658.",
+      "sources": [
+        "S. J. Schlecht, E. A. P. Habets, On Lossless Feedback Delay Networks, 2016, arXiv:1606.07729, Theorem 2, eq. (17)-(18): the characteristic polynomial depends on the feedback matrix only through its principal minors (full text opened, section III read). The step from there to this ring with filters is our own."
+      ]
+    },
+    {
+      "title": "The coupling between the feedback loops cannot carry sound at any allowed setting, so the six loops never interact",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/systems/feedback_ecology.h",
+      "line": "257-261",
+      "problem": "Each loop ends in a resonator of up to Q 100, and the default centres are half an octave apart (1200, 850, 600, 425, 300, 210 Hz). What loop i sends into loop i+1 lies far outside that loop's few hertz of bandwidth and is cut by about 37 dB before the coupling factor is applied. Published work on coupled delayed-feedback oscillators finds mutual influence between nearly identical systems whose coupling is comparable with their own feedback; here the systems are detuned by about 70 half bandwidths and the coupling is at most 0.5. The round trip gain is below 1, so no loop oscillates on its own either, and there is nothing that could lock or drift against a neighbour.",
+      "consequence": "The feedback ecology is six independent ringing filters. No locking occurs, but also none of the slow exchange between loops that the coupling matrix, its smoothing and the colony's coupling lever exist for.",
+      "evidence": "`kDefaultLoopResonanceHz = {1200.0f, 850.0f, 600.0f, 425.0f, 300.0f, 210.0f}`; the voice never calls setLoopResonanceHz or setLoopResonanceRt60. Measured with noise into loop 0 only, tap levels of loops 1 and 2 relative to loop 0: -64.0 and -132.8 dB at coupling 0.06, -49.9 and -104.6 dB at 0.36. With all loops driven at -40 or -12 dBFS, moving the coupling from 0.00 to 0.06 changes the output by 0.00 dB.",
+      "suggested_fix": "Needs a user ruling on the sound. In VoragoVoice::prepare (vorago_voice.h, 'Feedback ecology' block) either set the resonators wider with ecology_.setLoopResonanceRt60 so that neighbours overlap (Q of about 5 cuts a neighbour by about 11 dB instead of 37 dB), or tune pairs of loops within a few hertz of each other with setLoopResonanceHz, so that energy moves slowly between them. If neither is wanted, set the ring coupling and its lever to 0 and drop the claim of an interacting network.",
+      "failing_test": "TEST_CASE VoragoVoice_EcologyLoopsInteract in dsp/tests/unit/systems/vorago_voice_test.cpp: configure a FeedbackEcology with the resonance settings read back from a prepared VoragoVoice, input gain 1 on loop 0 and 0 on the others, ring coupling at VoragoVoice's highest value, 30 s of noise; assert that the tap of loop 1 is above -30 dB relative to loop 0. Today it reads -49.9 dB.",
+      "sources": [
+        "T. E. Murphy et al., Complex Dynamics and Synchronization of Delayed-Feedback Nonlinear Oscillators, 2009, arXiv:0908.0936, section 4 and figure 8: two nominally matched systems synchronise for a limited range of kappa1 + kappa2 centred on 1 (full text opened, section 4 read)",
+        "S. J. Schlecht, E. A. P. Habets, On Lossless Feedback Delay Networks, 2016, arXiv:1606.07729, Theorem 2, eq. (17)-(18) (full text opened, section III read)"
+      ]
+    }
+  ],
+  "covered": [
+    "dsp/include/krate/dsp/systems/feedback_ecology.h",
+    "dsp/include/krate/dsp/systems/ecosystem_engine.h",
+    "dsp/include/krate/dsp/systems/vorago_voice.h (prepare defaults, identity lanes, lever constants)",
+    "dsp/include/krate/dsp/processors/envelope_follower.h (RMS mode)",
+    "Checked, no defect: the 0.95 row sum is a sufficient stability bound with these unity-peak filters and the saturator (Smith, PASP, Stability of Nonlinear Feedback Loops)",
+    "Checked, no defect: the governor does not hunt; steady sines near 210, 300, 425 and 600 Hz at -60 to -20 dBFS and own gain 0.72 or 0.90 give a level swing of 0.04 dB or less after 20 s, the 600 Hz series was stopped before -20 dBFS and before own gain 0.90",
+    "Checked, no defect: the energy model reaches neither known end state in 2 h runs with 3 seeds; no agent held more than 9 % of the budget, and the output of every agent kept a variation coefficient of 0.27 to 0.71"
+  ],
+  "not_checked": [
+    "Delay changes by crossfade against gliding: only the code was read; the audible dropouts are already in feedback-ecology.json. Of Smith's Time-Varying Delay Effects only the overview page was read.",
+    "Governor behaviour with beating partials, with wander on, and for loops at 850 and 1200 Hz",
+    "Literature on conserved-energy agent models and on Kuramoto coupling: no paper was opened, the end states were only measured",
+    "The energy model with non-default Ecosystem Sync and Self Affinity, and runs longer than 2 h",
+    "Whether the reversed feedback lever is audible in the full plugin mix; it was measured in the component and in the voice's applied gains"
+  ]
+}

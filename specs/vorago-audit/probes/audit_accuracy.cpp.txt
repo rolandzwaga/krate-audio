@@ -1,0 +1,1423 @@
+// Vorago audit - ACCURACY PROBE (audit_accuracy). Hidden cases, [.][audit-probe].
+// Measures levels, frequencies and counts of the real Processor; a DSP class alone only where the
+// set-up text of the row says "class alone". Rows go to $VORAGO_AUDIT_OUT/<section>.csv and .rows.
+#include "parameters/body_params.h"
+#include "unit/param_table_expected.h"
+#include "vorago_test_fixture.h"
+
+#include <k_weighting.h>
+#include <reverb_metrics.h>
+
+#include <krate/dsp/effects/cavern_verb.h>
+#include <krate/dsp/processors/noise_generator.h>
+#include <krate/dsp/processors/spectral_smear.h>
+#include <krate/dsp/systems/noise_organism.h>
+#include <krate/dsp/systems/vorago_engine.h>
+
+#include <algorithm>
+#include <chrono>
+#include <complex>
+#include <cstdio>
+#include <cstdlib>
+#include <functional>
+#include <map>
+#include <numbers>
+#include <random>
+#include <string>
+#include <vector>
+
+namespace {
+
+using namespace Vorago;
+using Steinberg::Vst::ParamID;
+namespace TU = Krate::DSP::TestUtils;
+using Vec = std::vector<float>;
+using Params = std::map<ParamID, double>;  // PLAIN values (index for lists)
+constexpr double kSr = 48000.0;
+constexpr double kPi = std::numbers::pi;
+
+// ---- rows ------------------------------------------------------------------------------------
+std::string fmt(const char* f, double v) {
+    std::array<char, 64> b{};
+    std::snprintf(b.data(), b.size(), f, v);
+    return b.data();
+}
+struct Sheet {
+    std::string base;
+    explicit Sheet(const std::string& name) {
+        const char* d = std::getenv("VORAGO_AUDIT_OUT");
+        base = std::string(d != nullptr ? d : ".") + "/audit_accuracy-" + name;
+        write(base + ".csv", "name;setup;metric;value;bar;verdict;suspect\n", "w");
+        write(base + ".rows", "", "w");
+    }
+    static void write(const std::string& p, const std::string& s, const char* mode) {
+        if (std::FILE* f = std::fopen(p.c_str(), mode)) {
+            std::fputs(s.c_str(), f);
+            std::fclose(f);
+        }
+    }
+    void put(const std::string& name, const std::string& setup, const std::string& metric, const std::string& value,
+             const std::string& bar, const std::string& verdict, const std::string& suspect) const {
+        write(base + ".csv", name + ";" + setup + ";" + metric + ";" + value + ";" + bar + ";" + verdict + ";" + suspect + "\n", "a");
+        std::string line = name + " | " + setup + " | " + metric + " = " + value + " | " + bar + " | " + verdict;
+        if (verdict == "bad" || verdict == "suspicious") {
+            line += " | " + suspect;
+            std::printf("%s\n", line.c_str());
+        }
+        write(base + ".rows", line + "\n", "a");
+    }
+    /// |v| against a "bad" bar; suspicious above half of it.
+    void bar(const std::string& name, const std::string& setup, const std::string& metric, double v, double bad,
+             const std::string& suspect) const {
+        const double a = std::fabs(v);
+        put(name, setup, metric, fmt("%.3f", v), "bad > " + fmt("%g", bad), a > bad ? "bad" : (a > bad / 2 ? "suspicious" : "ok"),
+            suspect);
+    }
+    void info(const std::string& name, const std::string& setup, const std::string& metric, double v) const {
+        put(name, setup, metric, fmt("%.4f", v), "-", "info", "");
+    }
+};
+
+// ---- maths -----------------------------------------------------------------------------------
+double db(double power) { return 10.0 * std::log10(std::max(power, 1e-30)); }
+double meanSq(const Vec& x, std::size_t a, std::size_t b) {
+    double s = 0;
+    b = std::min(b, x.size());
+    for (std::size_t i = a; i < b; ++i) s += static_cast<double>(x[i]) * x[i];
+    return b > a ? s / static_cast<double>(b - a) : 0.0;
+}
+Vec slice(const Vec& x, double t0, double t1) {
+    const auto a = std::min(x.size(), static_cast<std::size_t>(t0 * kSr));
+    const auto b = std::min(x.size(), static_cast<std::size_t>(t1 * kSr));
+    return {x.begin() + static_cast<long>(a), x.begin() + static_cast<long>(std::max(a, b))};
+}
+double median(std::vector<double> v) {
+    if (v.empty()) return 0;
+    std::nth_element(v.begin(), v.begin() + static_cast<long>(v.size() / 2), v.end());
+    return v[v.size() / 2];
+}
+void fft(std::vector<std::complex<double>>& a) {
+    const std::size_t n = a.size();
+    for (std::size_t i = 1, j = 0; i < n; ++i) {
+        std::size_t bit = n >> 1;
+        for (; (j & bit) != 0; bit >>= 1) j ^= bit;
+        j ^= bit;
+        if (i < j) std::swap(a[i], a[j]);
+    }
+    for (std::size_t len = 2; len <= n; len <<= 1) {
+        const std::size_t h = len / 2;
+        std::vector<std::complex<double>> w(h);
+        for (std::size_t k = 0; k < h; ++k) w[k] = std::polar(1.0, -2 * kPi * static_cast<double>(k) / static_cast<double>(len));
+        for (std::size_t i = 0; i < n; i += len)
+            for (std::size_t k = 0; k < h; ++k) {
+                const auto u = a[i + k];
+                const auto v = a[i + k + h] * w[k];
+                a[i + k] = u + v;
+                a[i + k + h] = u - v;
+            }
+    }
+}
+/// Hann power spectrum, scaled so the sum over bins equals the mean square of the block.
+std::vector<double> powerSpec(const float* x, std::size_t n, std::size_t nfft) {
+    std::vector<std::complex<double>> a(nfft);
+    double w2 = 0;
+    for (std::size_t i = 0; i < n; ++i) {
+        const double w = 0.5 - 0.5 * std::cos(2 * kPi * static_cast<double>(i) / static_cast<double>(n));
+        w2 += w * w;
+        a[i] = w * x[i];
+    }
+    fft(a);
+    std::vector<double> p(nfft / 2 + 1);
+    for (std::size_t k = 0; k < p.size(); ++k)
+        p[k] = std::norm(a[k]) * ((k == 0 || k == nfft / 2) ? 1.0 : 2.0) / (w2 * static_cast<double>(nfft));
+    return p;
+}
+std::vector<double> welch(const Vec& x, std::size_t nfft) {
+    std::vector<double> acc(nfft / 2 + 1, 0.0);
+    std::size_t c = 0;
+    for (std::size_t i = 0; i + nfft <= x.size(); i += nfft / 2, ++c) {
+        const auto p = powerSpec(x.data() + i, nfft, nfft);
+        for (std::size_t k = 0; k < p.size(); ++k) acc[k] += p[k];
+    }
+    for (double& v : acc) v /= std::max<double>(1.0, static_cast<double>(c));
+    return acc;
+}
+double bandPower(const std::vector<double>& p, double lo, double hi) {
+    const double df = kSr / 2 / static_cast<double>(p.size() - 1);
+    double s = 0;
+    for (std::size_t k = 0; k < p.size(); ++k) {
+        const double f = static_cast<double>(k) * df;
+        if (f >= lo && f < hi) s += p[k];
+    }
+    return s;
+}
+/// Hann DTFT amplitude (sine amplitude) at f.
+double dtftAmp(const Vec& x, double f) {
+    std::complex<double> acc{};
+    double ws = 0;
+    const std::size_t n = x.size();
+    const auto st = std::polar(1.0, -2 * kPi * f / kSr);
+    const auto sw = std::polar(1.0, 2 * kPi / static_cast<double>(n));
+    std::complex<double> r{1, 0}, rw{1, 0};
+    for (std::size_t i = 0; i < n; ++i) {
+        const double w = 0.5 - 0.5 * rw.real();
+        ws += w;
+        acc += w * static_cast<double>(x[i]) * r;
+        r *= st;
+        rw *= sw;
+        if ((i & 1023) == 0) {
+            r /= std::abs(r);
+            rw /= std::abs(rw);
+        }
+    }
+    return 2 * std::abs(acc) / ws;
+}
+struct Tone {
+    double hz = 0, amp = 0;
+};
+/// Strongest line within +-cents of f0: grid at a quarter of the resolution, then golden section.
+Tone findTone(const Vec& x, double f0, double cents) {
+    const double T = static_cast<double>(x.size()) / kSr;
+    const double lo = f0 * std::exp2(-cents / 1200), hi = f0 * std::exp2(cents / 1200);
+    const double step = std::max(0.25 / T, (hi - lo) / 400);
+    double best = f0, ba = -1;
+    for (double f = lo; f <= hi; f += step) {
+        const double a = dtftAmp(x, f);
+        if (a > ba) { ba = a; best = f; }
+    }
+    double a = best - step, b = best + step;
+    for (int i = 0; i < 22; ++i) {
+        const double c = b - 0.618034 * (b - a), d = a + 0.618034 * (b - a);
+        if (dtftAmp(x, c) > dtftAmp(x, d)) b = d; else a = c;
+    }
+    return {.hz = (a + b) / 2, .amp = dtftAmp(x, (a + b) / 2)};
+}
+double centsOf(double f, double ref) { return 1200 * std::log2(f / ref); }
+double noteHz(int n) { return 440.0 * std::exp2((n - 69) / 12.0); }
+double kLevel(const Vec& l, const Vec& r) {
+    const double a = TU::kWeightedLevelDb(l.data(), l.size(), kSr, l.size() / 10);
+    const double b = TU::kWeightedLevelDb(r.data(), r.size(), kSr, r.size() / 10);
+    return db(std::pow(10, a / 10) + std::pow(10, b / 10));
+}
+std::vector<double> windowsDb(const Vec& l, const Vec& r, double t0, double t1, double w = 1.0) {
+    std::vector<double> v;
+    for (double t = t0; t + w <= t1 + 1e-9; t += w) {
+        const auto a = static_cast<std::size_t>(t * kSr), b = static_cast<std::size_t>((t + w) * kSr);
+        v.push_back(db((meanSq(l, a, b) + meanSq(r, a, b)) / 2));
+    }
+    return v;
+}
+double spanOf(const std::vector<double>& v) {
+    const auto [a, b] = std::minmax_element(v.begin(), v.end());
+    return *b - *a;
+}
+double slopePerMinute(const std::vector<double>& v) {  // dB per minute, windows of 1 s
+    const double n = static_cast<double>(v.size());
+    double sx = 0, sy = 0, sxx = 0, sxy = 0;
+    for (std::size_t i = 0; i < v.size(); ++i) {
+        const auto x = static_cast<double>(i);
+        sx += x; sy += v[i]; sxx += x * x; sxy += x * v[i];
+    }
+    return 60 * (n * sxy - sx * sy) / (n * sxx - sx * sx);
+}
+
+// ---- plugin rig ------------------------------------------------------------------------------
+double norm(ParamID id, double plain) {
+    for (const auto& r : VoragoTest::kExpectedParams) {
+        if (r.id != id) continue;
+        switch (r.taper) {
+            case Taper::Log: return Krate::Plugins::logMapToNormalized(plain, r.minPlain, r.maxPlain);
+            case Taper::OffsetLog: return offsetLogToNormalized(plain, r.minPlain, r.maxPlain, r.eps);
+            default: return std::clamp((plain - r.minPlain) / (r.maxPlain - r.minPlain), 0.0, 1.0);
+        }
+    }
+    FAIL("unknown id " << id);
+    return 0;
+}
+struct Act {
+    double t = 0;             // seconds after the pre-roll
+    int note = -1;            // >= 0: a note event
+    float vel = 0;            // 0 = note-off
+    Params set{};             // parameter changes (at the block start)
+};
+Act on(double t, int n, float v = 1.0f) { return {.t = t, .note = n, .vel = v}; }
+Act off(double t, int n) { return {.t = t, .note = n, .vel = 0}; }
+Act set(double t, Params p) { return {.t = t, .set = std::move(p)}; }
+struct Audio {
+    Vec L, R;
+};
+Params operator+(Params a, const Params& b) {
+    for (const auto& [k, v] : b) a[k] = v;
+    return a;
+}
+constexpr double kPre = 0.512;  // silent pre-roll: 48 blocks of 512
+
+void fillBlock(const std::vector<Act>& acts, long long start, long long n, Krate::Test::EventList& ev,
+               VoragoTest::MultiParamChanges& pc) {
+    for (const Act& a : acts) {
+        const long long at = std::llround((a.t + kPre) * kSr);
+        if (at < start || at >= start + n) continue;
+        for (const auto& [id, v] : a.set) pc.addQueue(id).addTestPoint(0, norm(id, v));
+        if (a.note >= 0 && a.vel > 0) ev.addNoteOn(static_cast<Steinberg::int16>(a.note), a.vel, static_cast<Steinberg::int32>(at - start));
+        if (a.note >= 0 && a.vel <= 0) ev.addNoteOff(static_cast<Steinberg::int16>(a.note), static_cast<Steinberg::int32>(at - start));
+    }
+}
+using Observer = std::function<void(const Processor&, double)>;
+Audio render(const Params& p, const std::vector<Act>& acts, double seconds, const Observer& obs = {}) {
+    VoragoTest::ProcessorFixture fx;
+    fx.prepare(kSr, 512);
+    const auto pre = static_cast<std::size_t>(std::llround(kPre * kSr));
+    const long long total = static_cast<long long>(pre) + std::llround(seconds * kSr);
+    fx.reserveCapture(static_cast<std::size_t>(total) + 512);
+    Krate::Test::EventList ev;
+    VoragoTest::MultiParamChanges pc;
+    pc.reserve(128);
+    for (long long s = 0; s < total; s += 512) {
+        ev.clear();
+        pc.clear();
+        if (s == 0)
+            for (const auto& [id, v] : p) pc.addQueue(id).addTestPoint(0, norm(id, v));
+        fillBlock(acts, s, 512, ev, pc);
+        fx.processBlock(512, &ev, &pc);
+        if (obs) obs(*fx.proc, static_cast<double>(s) / kSr - kPre);
+    }
+    Audio a;
+    a.L.assign(fx.capturedL.begin() + static_cast<long>(pre), fx.capturedL.end());
+    a.R.assign(fx.capturedR.begin() + static_cast<long>(pre), fx.capturedR.end());
+    return a;
+}
+Vec minus(const Vec& a, const Vec& b) {
+    Vec d(std::min(a.size(), b.size()));
+    for (std::size_t i = 0; i < d.size(); ++i) d[i] = a[i] - b[i];
+    return d;
+}
+Audio operator-(const Audio& a, const Audio& b) { return {.L = minus(a.L, b.L), .R = minus(a.R, b.R)}; }
+Vec midOf(const Audio& a) {
+    Vec m(a.L.size());
+    for (std::size_t i = 0; i < m.size(); ++i) m[i] = 0.5f * (a.L[i] + a.R[i]);
+    return m;
+}
+
+/// Short stages: 10 ms each, so the note sits on its sustain level (0.85) after about 50 ms.
+Params shortEnv(double rel = 0.2) {
+    return {{kEnvelopeStage0TimeId, 10}, {kEnvelopeStage1TimeId, 10}, {kEnvelopeStage2TimeId, 10},
+            {kEnvelopeStage3TimeId, 10}, {kEnvelopeReleaseId, rel * 1000}};
+}
+/// Everything that is not the cloud out; slow movement out; body dry unless overwritten.
+Params neutral(double rel = 0.2) {
+    return shortEnv(rel) +
+           Params{{kOutputSaturationId, 0}, {kCloudMutationId, 0}, {kCloudInharmonicityId, 0}, {kCloudDriftDepthId, 0},
+                  {kCloudStereoSpreadId, 0}, {kCloudSpectralGravityId, 0}, {kNoiseLevelId, -96}, {kNoiseWakeId, 0},
+                  {kResonanceMixId, 0}, {kEcologyMixId, 0}, {kSubDiv2LevelId, -60}, {kSubDiv4LevelId, -60},
+                  {kSubFifthBelowLevelId, -60}, {kSmearAmountId, 0}, {kSmearDecoherenceId, 0}, {kSmearTiltId, 0},
+                  {kEventsRateScaleId, 0.1}, {kEcosystemDepthId, 0}, {kBodyMixId, 0}, {kSpaceMixId, 0},
+                  {kBloomDepthId, 0}, {kBloomSpawnRateId, 0}, {kGhostPeakLevelId, 0}, {kLifeBreathingDepthId, 0},
+                  {kLifeBreathingIrregularityId, 0}, {kLifeTidalDepthId, 0}};
+}
+std::size_t toldLatency() {
+    VoragoTest::ProcessorFixture fx;
+    fx.prepare(kSr, 512);
+    return fx.proc->getLatencySamples();
+}
+/// Frame jump = largest |x[n] - x[n-1]| (and second difference) in frames of 64 samples.
+struct Jump {
+    double d1 = 0, d2 = 0;  // max in the event window / median of the second before
+    double ctl1 = 0;        // the same ratio in a window of equal length without an event
+};
+Jump jumpAt(const Audio& a, double tEvent, double window) {
+    const auto frames = [&](double t0, double t1, int order) {
+        std::vector<double> v;
+        for (auto i = static_cast<std::size_t>(t0 * kSr); i + 64 < static_cast<std::size_t>(t1 * kSr); i += 64) {
+            double m = 0;
+            for (std::size_t k = i; k < i + 64; ++k)
+                for (const Vec* x : {&a.L, &a.R}) {
+                    const double e = (order == 1) ? (*x)[k] - (*x)[k - 1]
+                                                  : static_cast<double>((*x)[k]) - 2.0 * (*x)[k - 1] + (*x)[k - 2];
+                    m = std::max(m, std::fabs(e));
+                }
+            v.push_back(m);
+        }
+        return v;
+    };
+    Jump j;
+    const auto p1 = frames(tEvent - 1.0, tEvent - 0.01, 1), p2 = frames(tEvent - 1.0, tEvent - 0.01, 2);
+    const auto e1 = frames(tEvent, tEvent + window, 1), e2 = frames(tEvent, tEvent + window, 2);
+    const auto c1 = frames(tEvent - 1.0 - window, tEvent - 1.0, 1);
+    j.d1 = *std::max_element(e1.begin(), e1.end()) / std::max(median(p1), 1e-12);
+    j.d2 = *std::max_element(e2.begin(), e2.end()) / std::max(median(p2), 1e-12);
+    j.ctl1 = *std::max_element(c1.begin(), c1.end()) / std::max(median(p1), 1e-12);
+    return j;
+}
+
+/// The same chain as Processor::renderSlice, with the buffer before the output stage kept.
+struct Direct {
+    Audio out, pre;
+};
+Direct renderDirect(const Params& p, const std::vector<std::pair<int, float>>& notes, double seconds) {
+    VoragoTest::ProcessorFixture fx;
+    fx.prepare(kSr, 512);
+    fx.reserveCapture(1u << 16);
+    VoragoTest::MultiParamChanges pc;
+    pc.reserve(128);
+    for (const auto& [id, v] : p) pc.addQueue(id).addTestPoint(0, norm(id, v));
+    for (int b = 0; b < 48; ++b) {
+        fx.processBlock(512, nullptr, &pc);
+        pc.clear();
+    }
+    auto& e = const_cast<Krate::DSP::VoragoEngine&>(*fx.proc->engineForTest());
+    auto& c = const_cast<Krate::DSP::CavernVerb&>(*fx.proc->cavernForTest());
+    for (const auto& [n, v] : notes) e.noteOn(static_cast<std::uint8_t>(n), static_cast<std::uint8_t>(std::lround(v * 127)));
+    Direct d;
+    const auto total = static_cast<std::size_t>(seconds * kSr) / 512 * 512;
+    d.out.L.resize(total); d.out.R.resize(total); d.pre.L.resize(total); d.pre.R.resize(total);
+    for (std::size_t s = 0; s < total; s += 512) {
+        float* l = d.out.L.data() + s;
+        float* r = d.out.R.data() + s;
+        e.processStereoBlock(l, r, 512);
+        c.processStereoBlock(l, r, l, r, 512);
+        std::copy_n(l, 512, d.pre.L.data() + s);
+        std::copy_n(r, 512, d.pre.R.data() + s);
+        e.processOutputStage(l, r, 512);
+    }
+    return d;
+}
+double nowS() {
+    return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+
+}  // namespace
+
+// =============================================================================================
+// 0. The harness itself: known answers
+// =============================================================================================
+TEST_CASE("AuditAccuracy 0 harness check", "[.][audit-probe]") {
+    const Sheet s("0-harness");
+    Vec x(static_cast<std::size_t>(8 * kSr));
+    for (std::size_t i = 0; i < x.size(); ++i) x[i] = static_cast<float>(0.1 * std::sin(2 * kPi * 65.1 * static_cast<double>(i) / kSr));
+    const Tone t = findTone(x, 65.406, 60);
+    s.bar("H1", "sine 65.1 Hz amplitude 0.1, searched from 65.406 Hz", "pitch error (cent)", centsOf(t.hz, 65.1), 0.05, "harness findTone");
+    s.bar("H1", "same", "amplitude error (dB)", 20 * std::log10(t.amp / 0.1), 0.05, "harness findTone");
+    for (std::size_t i = 0; i < x.size(); ++i) x[i] = static_cast<float>(std::sin(2 * kPi * 997.0 * static_cast<double>(i) / kSr));
+    s.bar("H2", "997 Hz full-scale sine, one channel", "K level error against -3.01 (dB)",
+          TU::kWeightedLevelDb(x.data(), x.size(), kSr, 4800) + 3.01, 0.1, "harness kLevel");
+    std::vector<double> hop;
+    std::mt19937 g(1);
+    for (int i = 0; i < 1000; ++i) hop.push_back(std::pow(10, -6.0 * i * 0.01 / 5.0));
+    s.bar("H3", "ideal decay, T60 5 s", "schroederT60 error (%)", 100 * (TU::schroederT60(hop, 0.01) / 5.0 - 1), 1, "harness");
+    int off = 0;
+    for (const auto& r : VoragoTest::kExpectedParams)
+        if (r.id == kSubDiv4LevelId) off += std::fabs(norm(r.id, -24.0) - r.defaultNormalized) > 1e-9 ? 1 : 0;
+        else if (r.id == kSpaceDecayId) off += std::fabs(norm(r.id, 20.0) - r.defaultNormalized) > 1e-6 ? 1 : 0;
+        else if (r.id == kSpaceDamperRateId) off += std::fabs(norm(r.id, 0.15) - r.defaultNormalized) > 1e-6 ? 1 : 0;
+        else if (r.id == kPolyphonyId) off += std::fabs(norm(r.id, 3) - r.defaultNormalized) > 1e-6 ? 1 : 0;
+    s.bar("H4", "plain to normalized of four defaults", "mismatches", off, 0.5, "harness norm");
+
+    // Processor against the hand-driven chain (default patch) - renderDirect must be the plugin.
+    const double t0 = nowS();
+    const Audio a = render(shortEnv(), {on(0, 36)}, 6);
+    std::printf("speed: one default voice, %.1f x real time\n", 6.5 / (nowS() - t0));
+    const Direct d = renderDirect(shortEnv(), {{36, 1.0f}}, 6);
+    s.bar("H5", "default patch, Processor against the hand-driven chain", "peak difference (dBFS + 120)",
+          std::max(0.0, 120 + 20 * std::log10(std::max(1e-9, static_cast<double>(VoragoTest::maxAbsDiff(a.L, d.out.L))))), 40, "harness renderDirect");
+
+    // Latency: the Processor against voice 0 of a twin, driven alone.
+    VoragoTest::ProcessorFixture fx;
+    fx.prepare(kSr, 512);
+    fx.reserveCapture(1u << 16);
+    VoragoTest::MultiParamChanges pc;
+    pc.reserve(128);
+    for (const auto& [id, v] : neutral()) pc.addQueue(id).addTestPoint(0, norm(id, v));
+    for (int b = 0; b < 48; ++b) {
+        fx.processBlock(512, nullptr, &pc);
+        pc.clear();
+    }
+    auto& voice = const_cast<Krate::DSP::VoragoVoice&>(fx.proc->engineForTest()->getVoice(0));
+    voice.noteOn(static_cast<float>(noteHz(60)), 1.0f);
+    Vec vl(static_cast<std::size_t>(2 * kSr)), vr(vl.size());
+    for (std::size_t i = 0; i + 512 <= vl.size(); i += 512) voice.processStereoBlock(vl.data() + i, vr.data() + i, 512);
+    const Audio b = render(neutral(), {on(0, 60)}, 2.5);
+    const auto told = static_cast<long>(toldLatency());
+    s.info("E-LAT", "Processor, smear 0, cavern mix 0", "latency told to the host (samples)", static_cast<double>(told));
+    // y against x delayed by lag, with the best gain: lag, gain and residual.
+    const auto fit = [&](const std::string& setup, const Vec& y, const Vec& x, long want, bool barred) {
+        double ref = 0, best = 1e99, gain = 0;
+        long bestLag = 0;
+        for (std::size_t i = 20000; i < 40000; ++i) ref += static_cast<double>(y[i]) * y[i];
+        for (long lag = want - 90; lag <= want + 90; ++lag) {
+            double xy = 0, xx = 0;
+            for (std::size_t i = 20000; i < 40000; ++i) {
+                const long j = static_cast<long>(i) - lag;
+                if (j < 0) continue;
+                xy += static_cast<double>(y[i]) * x[static_cast<std::size_t>(j)];
+                xx += static_cast<double>(x[static_cast<std::size_t>(j)]) * x[static_cast<std::size_t>(j)];
+            }
+            const double e = ref - xy * xy / std::max(xx, 1e-30);
+            if (xy > 0 && e < best) { best = e; bestLag = lag; gain = xy / xx; }
+        }
+        if (barred) s.bar("E-LAT", setup, "measured minus told (samples)", static_cast<double>(bestLag - want), 0.9, "getLatencySamples");
+        else s.info("E-LAT", setup + " [phase lead of the saturator's DC blocker included]", "best lag minus told (samples)", static_cast<double>(bestLag - want));
+        s.info("E-LAT", setup, "gain (dB)", 20 * std::log10(gain));
+        s.info("E-LAT", setup, "residual of the null (dB)", db(best / ref));
+    };
+    fit("Processor against the voice alone, note 60", b.L, vl, told, false);
+    VoragoTest::ProcessorFixture f2;
+    f2.prepare(kSr, 512);
+    f2.reserveCapture(1u << 16);
+    for (const auto& [id, v] : neutral()) pc.addQueue(id).addTestPoint(0, norm(id, v));
+    for (int k = 0; k < 48; ++k) { f2.processBlock(512, nullptr, &pc); pc.clear(); }
+    auto& e2 = const_cast<Krate::DSP::VoragoEngine&>(*f2.proc->engineForTest());
+    auto& c2 = const_cast<Krate::DSP::CavernVerb&>(*f2.proc->cavernForTest());
+    e2.noteOn(60, 127);
+    Vec el(512 * 180), er(el.size()), cl(el.size()), cr(el.size());
+    for (std::size_t i = 0; i < el.size(); i += 512) {
+        e2.processStereoBlock(el.data() + i, er.data() + i, 512);
+        c2.processStereoBlock(el.data() + i, er.data() + i, cl.data() + i, cr.data() + i, 512);
+    }
+    Vec ol = cl, orr = cr;
+    for (std::size_t i = 0; i < el.size(); i += 512) e2.processOutputStage(ol.data() + i, orr.data() + i, 512);
+    fit("stage: voice to engine output (smear 0)", el, vl, static_cast<long>(e2.getLatencySamples()), true);
+    fit("stage: engine output to cavern output (mix 0)", cl, el, static_cast<long>(c2.getLatencySamples()), true);
+    fit("stage: cavern output to plugin output (saturation 0, limiter)", ol, cl, 0, false);
+    std::fill(ol.begin(), ol.end(), 0.0f);
+    for (int k = 0; k < 40; ++k) e2.processOutputStage(ol.data(), orr.data(), 0);
+    Vec il(el.size(), 0.0f), ir(el.size(), 0.0f);
+    il[60000] = ir[60000] = 0.1f;
+    for (std::size_t i = 0; i < il.size(); i += 512) e2.processOutputStage(il.data() + i, ir.data() + i, 512);
+    const auto pk = std::max_element(il.begin() + 48000, il.end(), [](float p, float q) { return std::fabs(p) < std::fabs(q); }) - il.begin();
+    s.bar("E-LAT", "stage: output stage alone, impulse 0.1", "peak position minus 0 samples", static_cast<double>(pk) - 60000, 0.9, "VoragoEngine::processOutputStage");
+    s.info("E-LAT", "voice alone, note 60, neutral", "peak (dBFS)", 20 * std::log10(VoragoTest::peakOf(vl)));
+    CHECK(true);
+}
+
+// =============================================================================================
+// A. Note
+// =============================================================================================
+constexpr std::array<int, 8> kNotes{24, 31, 36, 43, 48, 60, 72, 84};
+TEST_CASE("AuditAccuracy A1 note pitch and level, clean", "[.][audit-probe]") {
+    const Sheet s("A1-note");
+    struct Arm {
+        const char* name;
+        Params p;
+        bool pitchBar;
+    };
+    const std::vector<Arm> arms = {
+        {"cloud only, body mix 0", neutral(), true},
+        {"body at default, dry of the rest", neutral() + Params{{kBodyMixId, 1}}, true},
+        {"cloud only, inharmonicity at its default 0.015", neutral() + Params{{kCloudInharmonicityId, 0.015}}, true},
+        {"body and inharmonicity at default", neutral() + Params{{kBodyMixId, 1}, {kCloudInharmonicityId, 0.015}}, true}};
+    for (const Arm& arm : arms) {
+        std::vector<double> lv;
+        for (const int n : kNotes) {
+            const Audio a = render(arm.p, {on(0, n)}, 14);
+            const Audio w{.L = slice(a.L, 6, 14), .R = slice(a.R, 6, 14)};
+            const Tone t = findTone(midOf(w), noteHz(n), 60);
+            const std::string setup = std::string(arm.name) + ", note " + std::to_string(n);
+            s.bar("A", setup, "fundamental off (cent)", centsOf(t.hz, noteHz(n)), 3, "HarmonicCloud inharmonicity as Vorago sets it");
+            s.info("A", setup, "fundamental amplitude (dBFS)", 20 * std::log10(t.amp));
+            lv.push_back(kLevel(w.L, w.R));
+            s.info("A", setup, "K level (LKFS)", lv.back());
+        }
+        s.bar("A", arm.name, "K level spread over notes 24..84 (dB)", spanOf(lv), 9, "VoragoVoice: no key tracking of the level");
+    }
+}
+TEST_CASE("AuditAccuracy A2 note level, default low", "[.][audit-probe]") {
+    const Sheet s("A2-default-low");
+    for (const int n : {24, 31, 36, 43}) {
+        const Audio a = render(shortEnv(), {on(0, n)}, 50);
+        const Audio w{.L = slice(a.L, 20, 50), .R = slice(a.R, 20, 50)};
+        const Tone t = findTone(slice(midOf(a), 30, 38), noteHz(n), 60);
+        s.info("A-default", "default patch, stages 10 ms, note " + std::to_string(n), "K level (LKFS)", kLevel(w.L, w.R));
+        s.info("A-default", "same, drift 8 cent in", "fundamental off (cent)", centsOf(t.hz, noteHz(n)));
+    }
+}
+TEST_CASE("AuditAccuracy A3 note level, default high", "[.][audit-probe]") {
+    const Sheet s("A3-default-high");
+    for (const int n : {48, 60, 72, 84}) {
+        const Audio a = render(shortEnv(), {on(0, n)}, 50);
+        const Audio w{.L = slice(a.L, 20, 50), .R = slice(a.R, 20, 50)};
+        const Tone t = findTone(slice(midOf(a), 30, 38), noteHz(n), 60);
+        s.info("A-default", "default patch, stages 10 ms, note " + std::to_string(n), "K level (LKFS)", kLevel(w.L, w.R));
+        s.info("A-default", "same, drift 8 cent in", "fundamental off (cent)", centsOf(t.hz, noteHz(n)));
+    }
+}
+
+void keyboardBody(const Sheet& s, double blend) {
+    const std::string body = blend == 0 ? "body A StoneChamber" : "body B SteelTank";
+    std::vector<double> early, late;
+    int loud = 0;
+    for (int n = 24; n <= 84; n += 2) {
+        const Audio a = render(neutral() + Params{{kBodyMixId, 1}, {kBodyBlendId, blend}, {kCloudInharmonicityId, 0.015}}, {on(0, n)}, 24);
+        early.push_back(kLevel(slice(a.L, 2, 5), slice(a.R, 2, 5)));
+        late.push_back(kLevel(slice(a.L, 20, 24), slice(a.R, 20, 24)));
+        if (late.back() >= *std::max_element(late.begin(), late.end())) loud = n;
+        s.info("A-keys", body + " only, note " + std::to_string(n), "K level 2..5 s (LKFS)", early.back());
+        s.info("A-keys", body + " only, note " + std::to_string(n), "K level 20..24 s (LKFS)", late.back());
+    }
+    double step = 0;
+    for (std::size_t i = 1; i < late.size(); ++i) step = std::max(step, std::fabs(late[i] - late[i - 1]));
+    const std::string setup = body + " only, inharmonicity 0.015, every second note 24..84";
+    const char* who = "ContinuousBody as Vorago sets it (resonance 0.7, damping 0.25): few modes near the partials";
+    s.bar("A-keys", setup, "K level spread at 2..5 s (dB)", spanOf(early), 9, who);
+    s.bar("A-keys", setup + " (loudest: note " + std::to_string(loud) + ")", "K level spread at 20..24 s (dB)", spanOf(late), 9, who);
+    s.info("A-keys", setup, "largest step between two notes a tone apart, 20..24 s (dB)", step);
+}
+TEST_CASE("AuditAccuracy A4 keyboard body A", "[.][audit-probe]") {
+    const Sheet s("A4-keyboard");
+    keyboardBody(s, 0.0);
+}
+TEST_CASE("AuditAccuracy A5 keyboard body B", "[.][audit-probe]") {
+    const Sheet s("A5-keyboard");
+    keyboardBody(s, 1.0);
+}
+TEST_CASE("AuditAccuracy A6 body level over time", "[.][audit-probe]") {
+    const Sheet s("A6-body-time");
+    for (const int n : {36, 48, 66})
+        for (const double inh : {0.0, 0.015})
+            for (const double blend : {0.0, 1.0}) {
+                const Audio a = render(neutral() + Params{{kBodyMixId, 1}, {kBodyBlendId, blend}, {kCloudInharmonicityId, inh}}, {on(0, n)}, 30);
+                for (const auto& [t0, t1] : std::vector<std::pair<double, double>>{{2, 5}, {12, 15}, {24, 27}, {27, 30}})
+                    s.info("A-time", std::string(blend == 0 ? "body A" : "body B") + " only, inharmonicity " + fmt("%g", inh) + ", note " + std::to_string(n),
+                           "K level " + fmt("%g", t0) + ".." + fmt("%g", t1) + " s (LKFS)", kLevel(slice(a.L, t0, t1), slice(a.R, t0, t1)));
+            }
+}
+
+// =============================================================================================
+// B. Noise
+// =============================================================================================
+namespace {
+using Krate::DSP::NoiseOrganism;
+using Krate::DSP::NoiseOrganismModel;
+using Krate::DSP::NoiseType;
+Vec organism(NoiseOrganismModel m, NoiseType type, double seconds, const std::function<void(NoiseOrganism&)>& tweak = {}) {
+    auto o = std::make_unique<NoiseOrganism>();
+    o->setSeed(1);
+    o->prepare(kSr, NoiseOrganism::PrepareConfig{.maxBlockSamples = 2048, .maxCombDelayMs = 50.0f, .numSources = 4});
+    o->setNumSources(4);
+    for (std::size_t k = 0; k < 4; ++k) {
+        o->setSourceLevel(k, -18.0f);
+        o->setSourceWake(k, k == 0 ? 1.0f : 0.0f);
+    }
+    o->setSourceModel(0, m);
+    o->setSourceNoiseType(0, type);
+    o->setWanderRate(0.03f);
+    if (tweak) tweak(*o);
+    Vec x(static_cast<std::size_t>((seconds + 5) * kSr) / 512 * 512);
+    for (std::size_t i = 0; i < x.size(); i += 512) o->processBlock(x.data() + i, 512);
+    x.erase(x.begin(), x.begin() + static_cast<long>(5 * kSr));
+    for (float& v : x) v *= 31.6227766f;  // VoragoVoice::kNoiseBusMakeupGain
+    return x;
+}
+double octSlope(const Vec& x, double lo, double hi) {  // dB per octave of the PSD, thirds of octaves
+    const auto p = welch(x, 1u << 15);
+    std::vector<double> xs, ys;
+    for (double f = lo; f < hi; f *= std::exp2(1.0 / 3)) {
+        xs.push_back(std::log2(f));
+        ys.push_back(db(bandPower(p, f, f * std::exp2(1.0 / 3)) / (f * (std::exp2(1.0 / 3) - 1))));
+    }
+    double sx = 0, sy = 0, sxx = 0, sxy = 0;
+    const auto n = static_cast<double>(xs.size());
+    for (std::size_t i = 0; i < xs.size(); ++i) { sx += xs[i]; sy += ys[i]; sxx += xs[i] * xs[i]; sxy += xs[i] * ys[i]; }
+    return (n * sxy - sx * sy) / (n * sxx - sx * sx);
+}
+constexpr std::array<const char*, 12> kTypeNames{"White", "Pink", "TapeHiss", "VinylCrackle", "Asperity", "Brown",
+                                                 "Blue", "Violet", "Grey", "Velvet", "VinylRumble", "RadioStatic"};
+constexpr std::array<const char*, 4> kModelNames{"Direct", "FilteredWind", "GranularDust", "MetallicHiss"};
+}  // namespace
+
+TEST_CASE("AuditAccuracy B1 noise types and models", "[.][audit-probe]") {
+    const Sheet s("B1-noise");
+    // Raw generator against the theory (class alone: the organism always adds resonators and a filter).
+    const std::map<int, double> theory{{0, 0}, {1, -3}, {5, -6}, {6, 3}, {7, 6}};
+    for (const auto& [i, want] : theory) {
+        Krate::DSP::NoiseGenerator g;
+        g.prepare(static_cast<float>(kSr), 512);
+        g.setSeed(7);
+        g.setNoiseLevel(kNoiseTypeByIndex[static_cast<std::size_t>(i)], -20);
+        g.setNoiseEnabled(kNoiseTypeByIndex[static_cast<std::size_t>(i)], true);
+        Vec x(static_cast<std::size_t>(40 * kSr) / 512 * 512);
+        for (std::size_t k = 0; k < x.size(); k += 512) g.process(x.data() + k, 512);
+        x.erase(x.begin(), x.begin() + 48000);
+        const double sl = octSlope(x, 50, 12800);
+        s.bar("B-slope", std::string("NoiseGenerator alone, ") + kTypeNames[static_cast<std::size_t>(i)] + ", 50 Hz..12.8 kHz, theory " + fmt("%g", want),
+              "slope minus theory (dB/oct)", sl - want, 1, "NoiseGenerator filter of this colour");
+    }
+    std::vector<double> typeLv, modelLv, modelK;
+    const auto measure = [&](NoiseOrganismModel m, int type) {
+        const Vec x = organism(m, kNoiseTypeByIndex[static_cast<std::size_t>(type)], 60);
+        const std::string setup = std::string("NoiseOrganism alone, Vorago set-up, +30 dB make-up, level -18, slot 0 awake, ") +
+                                  kModelNames[static_cast<std::size_t>(m)] + (m == NoiseOrganismModel::Direct ? std::string(" ") + kTypeNames[static_cast<std::size_t>(type)] : "");
+        const double lv = db(meanSq(x, 0, x.size()));
+        const double k = TU::kWeightedLevelDb(x.data(), x.size(), kSr, 4800);
+        const auto p = welch(x, 1u << 16);
+        s.info("B-level", setup, "level (dBFS rms)", lv);
+        s.info("B-level", setup, "K level (LKFS)", k);
+        s.info("B-slope", setup, "slope 100 Hz..6.4 kHz (dB/oct)", octSlope(x, 100, 6400));
+        s.info("B-sub20", setup, "energy below 20 Hz against the whole (dB)", db(bandPower(p, 0, 20) / bandPower(p, 0, 24000)));
+        s.bar("B-swing", setup, "level swing over 60 s, windows of 1 s (dB)", spanOf(windowsDb(x, x, 0, 60)), 12, "NoiseOrganism wander lanes / breathing / grains");
+        return std::pair{lv, k};
+    };
+    for (int t = 0; t < 12; ++t) typeLv.push_back(measure(NoiseOrganismModel::Direct, t).first);
+    for (const auto m : {NoiseOrganismModel::Direct, NoiseOrganismModel::FilteredWind, NoiseOrganismModel::GranularDust, NoiseOrganismModel::MetallicHiss}) {
+        const auto [a, b] = measure(m, 5);
+        modelLv.push_back(a);
+        modelK.push_back(b);
+    }
+    s.bar("B-models", "four models, type Brown, level -18", "spread of the rms level (dB)", spanOf(modelLv), 10, "NoiseOrganism::kModelTrimDb");
+    s.bar("B-models", "four models, type Brown, level -18", "spread of the K level (dB)", spanOf(modelK), 10, "NoiseOrganism::kModelTrimDb");
+    s.bar("B-types", "Direct, twelve types, level -18", "spread of the rms level (dB)", spanOf(typeLv), 10, "NoiseOrganism::kSourceDriveDb");
+}
+
+TEST_CASE("AuditAccuracy B2 comb tuning", "[.][audit-probe]") {
+    const Sheet s("B2-comb");
+    const auto spec = [](double f, double spread, double fb, bool wander) {
+        return welch(organism(NoiseOrganismModel::MetallicHiss, NoiseType::Brown, 30, [&](NoiseOrganism& o) {
+            o.setWanderEnabled(wander);
+            o.setCombTuning(0, static_cast<float>(f), static_cast<float>(spread));
+            o.setCombFeedback(0, static_cast<float>(fb));
+        }), 1u << 15);
+    };
+    for (const double f : {20.0, 60.0, 220.0, 900.0, 1500.0, 3000.0, 8000.0}) {
+        for (const bool wander : {false, true}) {
+            if (wander && f != 220.0) continue;
+            // The slot's own resonators (70, 140 Hz) and filter are divided out: the same render with feedback 0.
+            const auto p = spec(f, 0, 0.9, wander), q = spec(f, 0, 0, wander);
+            // Cepstrum of the ratio: a feedback comb of delay D has its largest positive peak at D.
+            const std::size_t n = (p.size() - 1) * 2;
+            std::vector<std::complex<double>> c(n);
+            for (std::size_t k = 0; k < p.size(); ++k) {
+                const double hz = static_cast<double>(k) * kSr / static_cast<double>(n);
+                c[k] = (hz > 15 && hz < 16000) ? std::log((p[k] + 1e-20) / (q[k] + 1e-20)) : 0.0;
+                if (k > 0 && k < p.size() - 1) c[n - k] = c[k];
+            }
+            fft(c);
+            std::size_t best = 6;
+            for (std::size_t lag = 6; lag < 2700; ++lag)
+                if (c[lag].real() > c[best].real()) best = lag;
+            const double y0 = c[best - 1].real(), y1 = c[best].real(), y2 = c[best + 1].real();
+            const double lag = static_cast<double>(best) + 0.5 * (y0 - y2) / (y0 - 2 * y1 + y2);
+            double lo = 1e9, hi = -1e9;
+            for (std::size_t k = 0; k < p.size(); ++k) {
+                const double hz = static_cast<double>(k) * kSr / static_cast<double>(n);
+                if (hz < 300 || hz > 3300) continue;
+                const double r = db(p[k] / q[k]);
+                lo = std::min(lo, r);
+                hi = std::max(hi, r);
+            }
+            const std::string setup = "NoiseOrganism alone, MetallicHiss, spread 0, feedback 0.9 over feedback 0, wander " + std::string(wander ? "on" : "off") + ", fundamental " + fmt("%g", f) + " Hz";
+            s.bar("B-comb", setup, "measured " + fmt("%.2f", kSr / lag) + " Hz, off (%)", 100 * (kSr / lag / f - 1), 1,
+                  f > 1000 ? "NoiseOrganism::updateCombBaseDelays (delay floor 1 ms)" : "NoiseOrganism::updateCombControl");
+            s.info("B-comb", setup, "peak to dip of the comb, 300..3300 Hz (dB)", hi - lo);
+        }
+    }
+    // Is a comb above 1 kHz a different sound at all?  Same seed: the two spectra are compared bin by bin.
+    for (const double f : {1500.0, 8000.0, 19845.0}) {
+        const auto p = spec(1000, 0, 0.9, false), q = spec(f, 0, 0.9, false);
+        double d = 0;
+        for (std::size_t k = 20; k < p.size(); ++k) d = std::max(d, std::fabs(db(p[k] / q[k])));
+        s.put("B-comb", "NoiseOrganism alone, fundamental 1000 Hz against " + fmt("%g", f) + " Hz", "largest difference of the spectra (dB)", fmt("%.4f", d),
+              "bad < 0.1 (the knob does nothing)", d < 0.1 ? "bad" : "ok", "NoiseOrganism::updateCombBaseDelays: delay floor 1 ms, parameter range to 19845 Hz");
+    }
+}
+
+TEST_CASE("AuditAccuracy B3 noise through the plugin", "[.][audit-probe]") {
+    const Sheet s("B3-noise-plugin");
+    const Audio none = render(neutral(), {on(0, 36)}, 30);
+    const double cloud = kLevel(slice(none.L, 5, 30), slice(none.R, 5, 30));
+    s.info("B-plugin", "neutral cloud note 36, velocity 1", "K level (LKFS)", cloud);
+    std::vector<double> lv;
+    for (int m = 0; m < 4; ++m) {
+        Params p = neutral() + Params{{kNoiseLevelId, -18}, {kNoiseWakeId, 1}};
+        for (unsigned i = 0; i < 4; ++i) p[kNoiseSlot0ModelId + i] = m;
+        const Audio d = render(p, {on(0, 36)}, 30) - none;
+        lv.push_back(kLevel(slice(d.L, 5, 30), slice(d.R, 5, 30)));
+        s.info("B-plugin", std::string("Processor, all four slots ") + kModelNames[static_cast<std::size_t>(m)] + ", wake 1, level -18, cloud subtracted", "K level (LKFS)", lv.back());
+        s.info("B-plugin", "same", "noise minus cloud (dB)", lv.back() - cloud);
+    }
+    s.bar("B-plugin", "Processor, four models", "spread of the K level (dB)", spanOf(lv), 10, "NoiseOrganism::kModelTrimDb");
+}
+
+// =============================================================================================
+// C. Resonance and ecology
+// =============================================================================================
+namespace {
+/// Seconds in the longest run of 1 s windows whose strongest line stands `over` dB above all the rest.
+struct Dom {
+    double longest = 0, worst = -99, median = 0, bandOver = 0;
+};
+Dom dominance(const Audio& a, double t0, double t1) {
+    Dom d;
+    int run = 0;
+    std::vector<double> all, bands;
+    for (double t = t0; t + 1 <= t1; t += 1) {
+        const Vec w = slice(a.L, t, t + 1);
+        const auto p = powerSpec(w.data(), w.size(), 1u << 16);
+        const auto k = static_cast<std::size_t>(std::max_element(p.begin() + 14, p.end()) - p.begin());
+        double near = 0, tot = 0;
+        for (std::size_t i = 14; i < p.size(); ++i) {
+            tot += p[i];
+            if (i + 5 >= k && i <= k + 5) near += p[i];
+        }
+        const double v = db(near / std::max(tot - near, 1e-30));
+        all.push_back(v);
+        run = v > 20 ? run + 1 : 0;
+        d.longest = std::max<double>(d.longest, run);
+        d.worst = std::max(d.worst, v);
+        const double f = static_cast<double>(k) * kSr / 65536;  // third-octave band against its two neighbours
+        const double q = std::exp2(1.0 / 6), b = bandPower(p, f / q, f * q);
+        bands.push_back(db(b / std::max(1e-30, 0.5 * (bandPower(p, f / (q * q * q), f / q) + bandPower(p, f * q, f * q * q * q)))));
+    }
+    d.median = median(all);
+    d.bandOver = median(bands);
+    return d;
+}
+void resonanceCase(const Sheet& s, int seed, double mix, double eco) {
+    const Audio a = render(neutral() + Params{{kResonanceMixId, mix}, {kSeedId, seed}, {kEcosystemDepthId, eco},
+                                              {kEventsRateScaleId, eco > 0 ? 1.0 : 0.1}},
+                           {on(0, 36)}, 124);
+    const std::string setup = "note 36, cloud steady, mix " + fmt("%g", mix) + ", seed " + std::to_string(seed + 1) +
+                              (eco > 0 ? ", ecosystem and events at default" : ", ecosystem 0");
+    const auto w = windowsDb(a.L, a.R, 4, 124);
+    const double sw = spanOf(w);
+    if (mix == 0.5) s.bar("C-res", setup, "level swing over 120 s (dB)", sw, 9, eco > 0 ? "ecosystem and event routes onto the voice (2.1..2.6 dB at Ecosystem Depth 0, so not the peak wander alone)" : "ResonanceDriftNetwork peak wander across partials");
+    else s.info("C-res", setup, "level swing over 120 s (dB)", sw);
+    s.info("C-res", setup, "median level (dBFS)", median(w));
+    const Dom d = dominance(a, 4, 124);
+    s.info("C-res", setup, "strongest line against the rest, median (dB)", d.median);
+    s.info("C-res", setup, "strongest line against the rest, highest (dB)", d.worst);
+    s.info("C-res", setup, "strongest third-octave against its neighbours, median (dB)", d.bandOver);
+    s.bar("C-res", setup, "longest run with one line 20 dB above the rest (s)", d.longest, 10, "ResonanceDriftNetwork::setPeakLevel + Vorago wet gain 34.5 dB");
+}
+}  // namespace
+TEST_CASE("AuditAccuracy C1 resonance seeds 1 2", "[.][audit-probe]") {
+    const Sheet s("C1-resonance");
+    for (const int seed : {0, 1})
+        for (const double mix : {0.0, 0.5, 1.0}) resonanceCase(s, seed, mix, 0);
+}
+TEST_CASE("AuditAccuracy C2 resonance seeds 3 4", "[.][audit-probe]") {
+    const Sheet s("C2-resonance");
+    for (const int seed : {2, 3})
+        for (const double mix : {0.0, 0.5, 1.0}) resonanceCase(s, seed, mix, 0);
+}
+TEST_CASE("AuditAccuracy C3 resonance with ecosystem", "[.][audit-probe]") {
+    const Sheet s("C3-resonance-eco");
+    for (const int seed : {0, 1, 2, 3}) resonanceCase(s, seed, 0.5, 0.85);
+}
+namespace {
+void ecologyCase(const Sheet& s, int seed, double mix) {
+    const Params p = neutral(0.5) + Params{{kEcologyMixId, mix}, {kEcologyLoopGainId, 0.9}, {kMacroDensityId, 1}, {kMacroPressureId, 1},
+                                           {kMacroLifeId, 1}, {kEcosystemDepthId, 0.85}, {kEventsRateScaleId, 1}, {kSeedId, seed}};
+    const Audio a = render(p, {on(0, 36), off(180, 36)}, 240);
+    const std::string setup = "note 36, loop gain 0.9, Density, Pressure, Life 1, mix " + fmt("%g", mix) + ", seed " + std::to_string(seed + 1);
+    const auto w = windowsDb(a.L, a.R, 30, 180);
+    const double g = slopePerMinute(w);
+    s.info("C-eco", setup, "median level 30..180 s (dBFS)", median(w));
+    s.info("C-eco", setup, "level swing 30..180 s (dB)", spanOf(w));
+    s.bar("C-eco", setup, "level trend 30..180 s (dB/min)", std::max(0.0, g), 2, "FeedbackEcology loop gain law");
+    const auto r = windowsDb(a.L, a.R, 180, 240);
+    for (const int t : {5, 15, 30, 59})
+        s.info("C-eco", setup, "level " + std::to_string(t) + " s after note-off (dBFS)", r[static_cast<std::size_t>(t)]);
+    const double fall = median(w) - r[30];
+    s.put("C-eco", setup, "fall 30 s after note-off (dB)", fmt("%.1f", fall), "bad < 10", fall < 10 ? "bad" : fall < 20 ? "suspicious" : "ok",
+          "FeedbackEcology loop gain");
+    const Dom d = dominance(a, 30, 180);
+    s.bar("C-eco", setup, "longest run with one line 20 dB above the rest (s)", d.longest, 10, "FeedbackEcology loop resonance");
+}
+}  // namespace
+TEST_CASE("AuditAccuracy C4 ecology seed 1", "[.][audit-probe]") {
+    const Sheet s("C4-ecology");
+    ecologyCase(s, 0, 0.5);
+    ecologyCase(s, 0, 1.0);
+}
+TEST_CASE("AuditAccuracy C5 ecology seed 2", "[.][audit-probe]") {
+    const Sheet s("C5-ecology");
+    ecologyCase(s, 1, 0.5);
+    ecologyCase(s, 1, 1.0);
+}
+
+// =============================================================================================
+// D. Sub
+// =============================================================================================
+namespace {
+const Params kSubDefault{{kSubDiv2LevelId, -18}, {kSubDiv4LevelId, -24}, {kSubFifthBelowLevelId, -30}};
+}
+TEST_CASE("AuditAccuracy D1 sub tones", "[.][audit-probe]") {
+    const Sheet s("D1-sub");
+    for (const int n : {24, 36, 48, 60}) {
+        const Audio none = render(neutral(), {on(0, n)}, 64);
+        for (const double track : {0.0, 1.0}) {
+            const Audio with = render(neutral() + kSubDefault + Params{{kSubTrackingId, track}}, {on(0, n)}, 64);
+            const Audio d = with - none;
+            const std::array<double, 3> ratio{0.5, 0.25, 2.0 / 3.0}, want{-18, -24, -30};
+            const std::array<const char*, 3> name{"half", "quarter", "fifth below"};
+            for (std::size_t t = 0; t < 3; ++t) {
+                const double f = noteHz(n) * ratio[t];
+                double pw = 0, cents = 0;
+                for (int k = 0; k < 6; ++k) {
+                    const Tone q = findTone(slice(d.L, 4 + 10 * k, 14 + 10 * k), f, 40);
+                    pw += q.amp * q.amp / 6;
+                    cents += centsOf(q.hz, f) / 6;
+                }
+                const std::string setup = "note " + std::to_string(n) + ", tone " + name[t] + " (" + fmt("%.1f", f) + " Hz), set " + fmt("%g", want[t]) + " dB, tracking " + fmt("%g", track);
+                const double lv = db(pw);
+                if (lv > -80) s.bar("D-freq", setup, "frequency off (cent)", cents, 2, "SubharmonicEngine::setFundamentalHz");
+                if (track == 0.0)
+                    s.bar("D-level", setup, "sine amplitude minus set level (dB)", lv - want[t], 3,
+                          f < 12 ? "SubharmonicEngine::gateSteady, kMinToneHz 12 Hz" : f < 25 ? "SubharmonicEngine blocker_ 18 Hz high-pass" : "SubharmonicEngine drive 3 dB and 120 Hz low-pass");
+                else s.info("D-level", setup, "sine amplitude minus set level (dB)", lv - want[t]);
+            }
+            const auto low = [](const Audio& a) { return bandPower(welch(slice(a.L, 4, 64), 1u << 16), 0, 120); };
+            const double sum = low(none) + low(d);
+            s.bar("D-cancel", "note " + std::to_string(n) + ", tracking " + fmt("%g", track), "loss below 120 Hz against the power sum (dB)",
+                  std::max(0.0, db(sum) - db(low(with))), 4, "SubharmonicEngine phase against the drone");
+            s.info("D-balance", "note " + std::to_string(n) + ", tracking " + fmt("%g", track), "sub minus drone, K level (dB)",
+                   kLevel(slice(d.L, 4, 64), slice(d.R, 4, 64)) - kLevel(slice(none.L, 4, 64), slice(none.R, 4, 64)));
+        }
+    }
+}
+TEST_CASE("AuditAccuracy D2 sub in a chord, release, steal", "[.][audit-probe]") {
+    const Sheet s("D2-sub-chord");
+    const Params half{{kSubDiv2LevelId, -6}};
+    const auto run = [&](const std::string& what, const Params& extra, const std::vector<Act>& acts, double tEvent, double len) {
+        std::vector<std::pair<double, double>> track;
+        const Audio none = render(neutral() + extra, acts, len);
+        const Audio with = render(neutral() + extra + half, acts, len, [&](const Processor& p, double t) {
+            const double f = p.engineForTest()->subharmonic().getFundamentalHz();
+            if (track.empty() || track.back().second != f) track.emplace_back(t, f);
+        });
+        const Audio d = with - none;
+        std::string path;
+        for (const auto& [t, f] : track) if (t > 0) path += fmt("%.2f", t) + "s:" + fmt("%.2f", f) + "Hz ";
+        s.put("D-track", what, "fundamental over time (event at " + fmt("%g", tEvent) + " s)", path, "-", "info", "");
+        // Periods of the half tone from its rising zero crossings: how many lie between the old and the new pitch?
+        if (track.size() >= 2 && track.back().first > 1) {
+            const double tc = track.back().first, f0 = track[track.size() - 2].second / 2, f1 = track.back().second / 2;
+            int between = 0, seen = 0;
+            double last = -1;
+            const Vec& x = d.L;
+            for (auto i = static_cast<std::size_t>((tc - 0.3) * kSr); i < static_cast<std::size_t>((tc + 0.8) * kSr); ++i)
+                if (x[i - 1] < 0 && x[i] >= 0) {
+                    const double z = static_cast<double>(i) - x[i] / (x[i] - x[i - 1]);
+                    if (last > 0) {
+                        const double f = kSr / (z - last), u = std::log(f / f0) / std::log(f1 / f0);
+                        ++seen;
+                        if (u > 0.05 && u < 0.95) ++between;
+                    }
+                    last = z;
+                }
+            s.put("D-glide", what, "half tone " + fmt("%.1f", f0) + " to " + fmt("%.1f", f1) + " Hz: periods between the two pitches",
+                  std::to_string(between) + " of " + std::to_string(seen), "bad: a jump without glide (<= 1 period)", between <= 1 ? "bad" : "ok",
+                  "VoragoEngine::runPreRenderControlStep / SubharmonicEngine::setFundamentalHz (no glide, phase stays continuous)");
+            const Jump j = jumpAt(d, tc, 0.4);
+            s.bar("D-glide", what, "sub alone: largest frame jump against the median before", j.d1, 4, "SubharmonicEngine::setFundamentalHz");
+        }
+        const auto low = [&](const Audio& a) { return bandPower(welch(slice(a.L, 2, tEvent), 1u << 16), 0, 120); };
+        s.bar("D-cancel", what + ", chord held", "loss below 120 Hz against the power sum (dB)",
+              std::max(0.0, db(low(none) + low(d)) - db(low(with))), 4, "sub against the chord");
+    };
+    run("chord 36 43 48, 36 released at 10 s, release 0.2 s", {}, {on(0, 36), on(0, 43), on(0, 48), off(10, 36)}, 10, 32);
+    run("chord 36 43 48, 36 released at 10 s, release 5 s", {{kEnvelopeReleaseId, 5000}}, {on(0, 36), on(0, 43), on(0, 48), off(10, 36)}, 10, 36);
+    run("polyphony 3, chord 36 43 48, 36 stolen by 55 at 10 s", {{kPolyphonyId, 2}}, {on(0, 36), on(1, 43), on(2, 48), on(10, 55)}, 10, 16);
+    run("note 48, lower note 36 added at 10 s", {}, {on(0, 48), on(10, 36)}, 10, 16);
+}
+TEST_CASE("AuditAccuracy D3 sub after the notes", "[.][audit-probe]") {
+    const Sheet s("D3-sub-silence");
+    for (const double track : {1.0, 0.5, 0.0}) {
+        const Params p = neutral() + kSubDefault + Params{{kSubTrackingId, track}, {kSpaceMixId, 1}, {kSpaceDecayId, 0.5}};
+        double tail = 0;
+        const Audio a = render(p, {on(1, 36), off(6, 36)}, 50, [&](const Processor& q, double) { tail = const_cast<Processor&>(q).getTailSamples() / kSr; });
+        const std::string setup = "default sub levels, tracking " + fmt("%g", track) + ", release 0.2 s, cavern 0.5 s";
+        const double before = windowsDb(a.L, a.R, 0, 1)[0], end = windowsDb(a.L, a.R, 48, 49)[0];
+        const double held = windowsDb(a.L, a.R, 4, 5)[0];
+        s.info("D-silence", setup, "tail told to the host (s)", tail);
+        s.info("D-silence", setup, "level during the note (dBFS)", held);
+        for (const auto& [n, v] : {std::pair<const char*, double>{"level before the first note (dBFS)", before}, {"level 42 s after the last note-off (dBFS)", end}})
+            s.put("D-silence", setup, n, fmt("%.1f", v), "bad > -60", v > -60 ? "bad" : v > -90 ? "suspicious" : "ok",
+                  "SubharmonicEngine::updateControl: gain (1 - tracking) + tracking * env, no gate on sounding voices");
+    }
+}
+
+TEST_CASE("AuditAccuracy D4 sub default and held pitch", "[.][audit-probe]") {
+    const Sheet s("D4-sub-default");
+    // The sub as the default patch plays it: cavern and saturation out so that the difference is exact.
+    for (const int n : {36, 48}) {
+        const Params p = shortEnv() + Params{{kSpaceMixId, 0}, {kOutputSaturationId, 0}};
+        const Audio with = render(p, {on(0, n)}, 44);
+        const Audio none = render(p + Params{{kSubDiv2LevelId, -60}, {kSubDiv4LevelId, -60}, {kSubFifthBelowLevelId, -60}}, {on(0, n)}, 44);
+        const Audio d = with - none;
+        const std::array<double, 3> ratio{0.5, 0.25, 2.0 / 3.0}, want{-18, -24, -30};
+        const std::string setup = "default patch without cavern, note " + std::to_string(n) + ", tracking 1";
+        for (std::size_t k = 0; k < 3; ++k) {
+            double pw = 0;
+            for (int w = 0; w < 4; ++w) { const Tone q = findTone(slice(d.L, 4 + 10 * w, 14 + 10 * w), noteHz(n) * ratio[k], 40); pw += q.amp * q.amp / 4; }
+            s.info("D-default", setup + ", tone at " + fmt("%.1f", noteHz(n) * ratio[k]) + " Hz, set " + fmt("%g", want[k]) + " dB", "sine amplitude minus set level (dB)", db(pw) - want[k]);
+        }
+        s.info("D-default", setup, "sub minus drone, flat rms (dB)", db(meanSq(d.L, 192000, d.L.size())) - db((meanSq(none.L, 192000, d.L.size()) + meanSq(none.R, 192000, d.L.size())) / 2));
+        s.info("D-default", setup, "sub minus drone, K level (dB)", kLevel(slice(d.L, 4, 44), slice(d.R, 4, 44)) - kLevel(slice(none.L, 4, 44), slice(none.R, 4, 44)));
+        s.info("D-default", setup, "drone, level (dBFS rms)", db((meanSq(none.L, 192000, d.L.size()) + meanSq(none.R, 192000, d.L.size())) / 2));
+    }
+    // How long does the sub stay on a note that nobody hears any more?
+    for (const double rel : {0.2, 2.0, 8.0}) {
+        double until = -1, dead = -1;
+        render(neutral(rel) + Params{{kSubDiv2LevelId, -6}}, {on(0, 36), on(0, 43), on(0, 48), off(10, 36)}, 10 + 1.5 * rel + 20, [&](const Processor& p, double t) {
+            const auto& e = *p.engineForTest();
+            if (t > 10 && dead < 0 && e.getVoiceLevel(0) < 1e-3f) dead = t;  // its voice 60 dB below full scale
+            if (t > 10 && until < 0 && e.subharmonic().getFundamentalHz() > 70) until = t;
+        });
+        s.bar("D-held", "chord 36 43 48, 36 released, release " + fmt("%g", rel) + " s", "sub stays on note 36 (700 cents under the lowest note heard) after its voice is below -60 dBFS (s, own bar)", until - dead, 2,
+              "VoragoEngine::runPreRenderControlStep takes every non-Idle voice; VoragoVoice::kQuiescentSeconds 10 s");
+    }
+    // Reference for the ecology rows: the same macros with the ecology mixed out.
+    const Audio a = render(neutral(0.5) + Params{{kEcologyMixId, 0}, {kEcologyLoopGainId, 0.9}, {kMacroPressureId, 1}, {kMacroLifeId, 1}, {kEcosystemDepthId, 0.85}, {kEventsRateScaleId, 1}}, {on(0, 36)}, 50);
+    s.info("C-eco", "note 36, loop gain 0.9, Pressure, Life 1, Density 0, mix set 0", "median level 30..50 s (dBFS)", median(windowsDb(a.L, a.R, 30, 50)));
+}
+
+// =============================================================================================
+// E. Smear and cavern
+// =============================================================================================
+namespace {
+Vec noiseVec(std::size_t n, unsigned seed, double amp = 0.1) {
+    std::mt19937 g(seed);
+    std::normal_distribution<double> d(0, amp);
+    Vec x(n);
+    for (float& v : x) v = static_cast<float>(d(g));
+    return x;
+}
+}  // namespace
+TEST_CASE("AuditAccuracy E1 smear", "[.][audit-probe]") {
+    const Sheet s("E1-smear");
+    const auto n = static_cast<std::size_t>(30 * kSr) / 512 * 512;
+    const auto run = [&](const Vec& xl, const Vec& xr, double amount, double deco, std::size_t* lat) {
+        auto m = std::make_unique<Krate::DSP::SpectralSmear>();
+        m->setSmearAmount(static_cast<float>(amount));
+        m->setDecoherence(static_cast<float>(deco));
+        m->setSmearTilt(0);
+        m->prepare(kSr, {.fftSize = 2048, .enabled = true});
+        *lat = m->getLatencySamples();
+        Audio a{.L = xl, .R = xr};
+        for (std::size_t i = 0; i < xl.size(); i += 512) m->processBlock(a.L.data() + i, a.R.data() + i, 512);
+        return a;
+    };
+    std::size_t lat = 0;
+    Vec imp(512 * 40, 0.0f);
+    imp[1000] = 1.0f;
+    for (const double am : {0.0, 0.5, 1.0}) {
+        const Audio a = run(imp, imp, am, 0, &lat);
+        const auto k = std::max_element(a.L.begin(), a.L.end(), [](float p, float q) { return std::fabs(p) < std::fabs(q); }) - a.L.begin();
+        s.bar("E-lat", "SpectralSmear alone, impulse, amount " + fmt("%g", am), "peak position minus told latency (samples)",
+              static_cast<double>(k) - 1000 - static_cast<double>(lat), 0.9, "SpectralSmear::getLatencySamples");
+    }
+    const Vec tone = [&] {
+        Vec x(n);
+        for (std::size_t i = 0; i < n; ++i) x[i] = static_cast<float>(0.1 * std::sin(2 * kPi * 110.0 * static_cast<double>(i) / kSr));
+        return x;
+    }();
+    const Vec toneHi = [&] {
+        Vec x(n);
+        for (std::size_t i = 0; i < n; ++i) x[i] = static_cast<float>(0.1 * std::sin(2 * kPi * 1000.0 * static_cast<double>(i) / kSr));
+        return x;
+    }();
+    const Vec cluster = [&] {  // a drone: eight drifting-free but inharmonic partials
+        Vec x(n);
+        for (std::size_t i = 0; i < n; ++i) {
+            double v = 0;
+            for (int k = 1; k <= 8; ++k) v += std::sin(2 * kPi * 65.4 * k * std::sqrt(1 + 0.015 * k * k) * static_cast<double>(i) / kSr + k) / k;
+            x[i] = static_cast<float>(0.05 * v);
+        }
+        return x;
+    }();
+    const Vec nl = noiseVec(n, 3), nr = noiseVec(n, 4);
+    const double rate = kSr / 512;  // hop = fft / 4
+    for (const double deco : {0.0, 1.0})
+        for (const double am : {0.0, 0.25, 0.5, 1.0}) {
+            const std::string cfg = "SpectralSmear alone, amount " + fmt("%g", am) + ", decoherence " + fmt("%g", deco);
+            const std::array<std::tuple<const char*, const Vec*, const Vec*>, 4> in{
+                std::tuple{"110 Hz tone", &tone, &tone}, {"1 kHz tone", &toneHi, &toneHi}, {"inharmonic drone", &cluster, &cluster}, {"white noise", &nl, &nr}};
+            for (const auto& [name, l, r] : in) {
+                const Audio a = run(*l, *r, am, deco, &lat);
+                const std::size_t a0 = 480000;
+                const double chg = db(meanSq(a.L, a0, n)) - db(meanSq(*l, a0, n));
+                s.bar("E-smear", cfg + ", " + name, "level change (dB)", chg, 4, "SpectralSmear magnitude memory / coherence make-up");
+                if (name != std::string("white noise")) {
+                    // Envelope (rms in frames of 32 samples over whole periods is not possible: use the squared signal's line at the frame rate).
+                    Vec sq(a.L.begin() + static_cast<long>(a0), a.L.end());
+                    for (float& v : sq) v *= v;
+                    double dc = 0;
+                    for (const float v : sq) dc += v;
+                    dc /= static_cast<double>(sq.size());
+                    s.info("E-smear", cfg + ", " + name, "modulation at the frame rate 93.75 Hz (dB re mean power)", 20 * std::log10(dtftAmp(sq, rate) / dc + 1e-9));
+                }
+                s.info("E-smear", cfg + ", " + name, "swing of 0.1 s windows, 10..30 s (dB)", spanOf(windowsDb(a.L, a.R, 10, 29.9, 0.1)));
+            }
+            Vec att(n, 0.0f);
+            for (std::size_t i = 96000; i < n; ++i) att[i] = tone[i];
+            const Audio a = run(att, att, am, deco, &lat);
+            const auto w = windowsDb(a.L, a.R, 1.8, 12, 0.02);
+            const double fin = median(windowsDb(a.L, a.R, 20, 30, 0.02));
+            double t10 = 0, t90 = 0;
+            for (std::size_t i = 0; i < w.size(); ++i) {
+                const double t = 1.8 + 0.02 * static_cast<double>(i) - 2.0 - static_cast<double>(lat) / kSr;
+                if (t10 == 0 && w[i] > fin - 20) t10 = t;
+                if (t90 == 0 && w[i] > fin - 1) t90 = t;
+            }
+            s.info("E-smear", cfg + ", attack of a 110 Hz tone at 2 s", "-20 dB reached, latency removed (s)", t10);
+            s.info("E-smear", cfg + ", attack of a 110 Hz tone at 2 s", "-1 dB reached, latency removed (s)", t90);
+            s.info("E-smear", cfg + ", attack of a 110 Hz tone at 2 s", "highest 20 ms window over the final level (dB)", *std::max_element(w.begin(), w.end()) - fin);
+        }
+}
+TEST_CASE("AuditAccuracy E2 smear in the plugin", "[.][audit-probe]") {
+    const Sheet s("E2-smear-plugin");
+    double ref = 0;
+    for (const double deco : {0.0, 1.0})
+        for (const double am : {0.0, 0.25, 0.5, 1.0}) {
+            if (am == 0 && deco > 0) continue;
+            const Audio a = render(neutral() + Params{{kBodyMixId, 1}, {kCloudInharmonicityId, 0.015}, {kCloudDriftDepthId, 8}, {kSmearAmountId, am}, {kSmearDecoherenceId, deco}}, {on(0, 36)}, 30);
+            const double lv = kLevel(slice(a.L, 12, 30), slice(a.R, 12, 30));
+            if (am == 0) ref = lv;
+            s.bar("E-smear", "Processor, note 36 with body, smear " + fmt("%g", am) + ", decoherence " + fmt("%g", deco), "K level against smear 0 (dB)", lv - ref, 4,
+                  "SpectralSmear as VoragoEngine feeds it");
+        }
+}
+namespace {
+struct Cav {
+    double size = 0.5, dark = 0, decay = 8, fog = 0, damper = 0, breath = 0, earlyLevel = 0, earlySend = 0.7, absorb = 0.6, earlyMs = 220, density = 0.75;
+};
+std::unique_ptr<Krate::DSP::CavernVerb> cavern(const Cav& c) {
+    auto v = std::make_unique<Krate::DSP::CavernVerb>();
+    v->prepare(kSr, makeVoragoCavernConfig(kMaxBlockSamples, cavernSeedFor(0)));
+    v->setSize(static_cast<float>(c.size));
+    v->setDarkness(static_cast<float>(c.dark));
+    v->setDecaySeconds(static_cast<float>(c.decay));
+    v->setFog(static_cast<float>(c.fog));
+    v->setDamperDepth(static_cast<float>(c.damper));
+    v->setBreath(static_cast<float>(c.breath));
+    v->setDensity(static_cast<float>(c.density));
+    v->setDimensionality(0.5f);
+    v->setEarlyLevel(static_cast<float>(c.earlyLevel));
+    v->setEarlySend(static_cast<float>(c.earlySend));
+    v->setEarlyAbsorption(static_cast<float>(c.absorb));
+    v->setEarlySizeMs(static_cast<float>(c.earlyMs));
+    v->setDamperRate(0.15f);
+    v->setWidth(1);
+    v->setMix(1);
+    Vec z(512, 0.0f), l(512), r(512);
+    for (int i = 0; i < 200; ++i) v->processStereoBlock(z.data(), z.data(), l.data(), r.data(), 512);
+    return v;
+}
+Audio through(Krate::DSP::CavernVerb& v, const Vec& x) {
+    Audio a{.L = Vec(x.size()), .R = Vec(x.size())};
+    for (std::size_t i = 0; i + 512 <= x.size(); i += 512) v.processStereoBlock(x.data() + i, x.data() + i, a.L.data() + i, a.R.data() + i, 512);
+    return a;
+}
+void decayRow(const Sheet& s, const Cav& c, const std::string& setup) {
+    auto v = cavern(c);
+    const double len = std::min(1.1 * c.decay + 3, 32.0);
+    Vec x(static_cast<std::size_t>((len + 1) * kSr) / 512 * 512, 0.0f);
+    const Vec b = noiseVec(48000, 11);  // burst of 1 s
+    std::copy(b.begin(), b.end(), x.begin());
+    const Audio a = through(*v, x);
+    const auto start = static_cast<std::size_t>(1.35 * kSr);  // the burst, the latency and the reflections are out
+    for (const double f : {63.0, 125.0, 250.0, 500.0, 1000.0, 2000.0, 4000.0}) {
+        std::vector<double> hop;
+        for (const Vec* ch : {&a.L, &a.R}) {
+            TU::OctaveBand bp = TU::makeOctaveBand(kSr, f);
+            double e = 0;
+            std::size_t h = 0;
+            for (std::size_t i = 0; i < ch->size(); ++i) {
+                const double y = bp.process((*ch)[i]);
+                if (i < start) continue;
+                e += y * y;
+                if ((i - start) % 480 == 479) {
+                    if (ch == &a.L) hop.push_back(e); else if (h < hop.size()) hop[h] += e;
+                    ++h;
+                    e = 0;
+                }
+            }
+        }
+        const double t = TU::schroederT60(hop, 0.01);
+        const std::string set = setup + ", decay set " + fmt("%g", c.decay) + " s, darkness " + fmt("%g", c.dark);
+        const std::string met = fmt("%g", f) + " Hz band T60 " + fmt("%.2f", t) + " s, off (%)";
+        if (f == 250 || f == 500) s.bar("E-decay", set, met, 100 * (t / c.decay - 1), 25, "CavernVerb::setDarkness (damping floor 0.5) / AetherReverb decay law");
+        else s.info("E-decay", set, met, 100 * (t / c.decay - 1));
+    }
+    const Audio w{.L = slice(a.L, 1.5, 4), .R = slice(a.R, 1.5, 4)};
+    const Vec m = midOf(w);
+    s.bar("E-mono", setup + ", decay " + fmt("%g", c.decay) + " s, darkness " + fmt("%g", c.dark), "mono sum against the mean channel power (dB loss)",
+          std::max(0.0, db((meanSq(w.L, 0, w.L.size()) + meanSq(w.R, 0, w.R.size())) / 2) - db(meanSq(m, 0, m.size()))), 6, "CavernVerb output correlation");
+    const auto q = windowsDb(a.L, a.R, 1.5, static_cast<double>(x.size()) / kSr - 1, 0.5);
+    double rise = 0, low = q[0];
+    for (const double k : q) { rise = std::max(rise, k - low); low = std::min(low, k); }
+    s.bar("E-decay", setup + ", decay " + fmt("%g", c.decay) + " s, darkness " + fmt("%g", c.dark), "largest rise after the input stops, 0.5 s windows (dB)", rise, 3, "CavernVerb");
+}
+}  // namespace
+TEST_CASE("AuditAccuracy E3 cavern decay", "[.][audit-probe]") {
+    const Sheet s("E3-cavern");
+    for (const double dec : {2.0, 8.0, 20.0})
+        for (const double dark : {0.0, 0.5, 1.0}) decayRow(s, {.dark = dark, .decay = dec}, "CavernVerb alone, wet, fog, damper, breath 0");
+    decayRow(s, {.size = 0, .dark = 0, .decay = 8}, "CavernVerb alone, size 0");
+    decayRow(s, {.size = 1, .dark = 0, .decay = 8}, "CavernVerb alone, size 1");
+    decayRow(s, {.dark = 0.8, .decay = 20, .fog = 0.3, .damper = 0.35, .breath = 0.5, .earlyLevel = 0.8}, "CavernVerb alone, every plugin default");
+    decayRow(s, {.dark = 0, .decay = 0.5}, "CavernVerb alone, wet, fog, damper, breath 0");
+}
+TEST_CASE("AuditAccuracy E4 cavern reflections, freeze, latency", "[.][audit-probe]") {
+    const Sheet s("E4-cavern");
+    {
+        auto v = cavern({});
+        v->setMix(0);
+        Vec z(51200, 0.0f);
+        through(*v, z);
+        Vec x(20480, 0.0f);
+        x[1000] = 1;
+        const Audio a = through(*v, x);
+        const auto k = std::max_element(a.L.begin(), a.L.end()) - a.L.begin();
+        s.bar("E-lat", "CavernVerb alone, mix 0, impulse", "delay minus told latency (samples)", static_cast<double>(k) - 1000 - static_cast<double>(v->getLatencySamples()), 0.9,
+              "CavernVerb::getLatencySamples");
+    }
+    for (const double ms : {80.0, 220.0, 300.0}) {
+        auto v = cavern({.earlyLevel = 1, .earlySend = 0, .absorb = 0, .earlyMs = ms});
+        Vec x(static_cast<std::size_t>(0.8 * kSr) / 512 * 512, 0.0f);
+        x[1000] = 1;
+        const Audio a = through(*v, x);
+        double worstT = 0, worstG = 0, sum = 0, first = 1e9, last = 0;
+        for (std::size_t i = 0; i < Krate::DSP::CavernVerb::kEarlyTapCount; ++i) {
+            const double want = Krate::DSP::CavernVerb::earlyTapDelayMsAtDefaultSize(i) * ms / 220.0;  // ms
+            const double at = 1000 + static_cast<double>(v->getLatencySamples()) + want * 48;
+            double pk = 0, pos = 0, e = 0;  // energy-weighted position of the two samples the linear read spreads over
+            for (auto k = static_cast<std::size_t>(at - 20); k < static_cast<std::size_t>(at + 20); ++k) {
+                const double y = a.L[k] + a.R[k];
+                e += std::fabs(y);
+                pos += std::fabs(y) * static_cast<double>(k);
+                pk += y;
+            }
+            pos /= std::max(e, 1e-12);
+            worstT = std::max(worstT, std::fabs(pos - at));
+            worstG = std::max(worstG, std::fabs(20 * std::log10(std::fabs(pk) / std::fabs(static_cast<double>(v->getEarlyTapGain(i))) + 1e-9)));
+            sum += pk * pk;
+            first = std::min(first, want);
+            last = std::max(last, want);
+            s.info("E-early", "CavernVerb alone, early size " + fmt("%g", ms) + " ms, tap " + std::to_string(i), "time " + fmt("%.2f", (pos - 1000 - static_cast<double>(v->getLatencySamples())) / 48) + " ms, level (dB)",
+                   20 * std::log10(std::fabs(pk) + 1e-9));
+        }
+        s.bar("E-early", "CavernVerb alone, early size " + fmt("%g", ms) + " ms, 12 taps", "worst time error (samples)", worstT, 2, "CavernVerb::refreshControlState");
+        s.bar("E-early", "same", "worst level error (dB)", worstG, 3, "CavernVerb tap gains");
+        s.info("E-early", "same", "last reflection (ms; the knob says " + fmt("%g", ms) + ")", last);
+        s.info("E-early", "same", "first reflection (ms)", first);
+        s.info("E-early", "same", "power sum of the reflections (dB)", db(sum));
+    }
+    for (const Cav& c : {Cav{.dark = 0.8, .decay = 20}, Cav{.dark = 0.8, .decay = 20, .fog = 0.3, .damper = 0.35, .breath = 0.5, .earlyLevel = 0.8}, Cav{.dark = 0, .decay = 2}, Cav{.dark = 0, .decay = 20, .fog = 1, .breath = 1}}) {
+        auto v = cavern(c);
+        Vec x(static_cast<std::size_t>(6 * kSr) / 512 * 512);
+        std::copy_n(noiseVec(x.size(), 5).begin(), x.size(), x.begin());
+        through(*v, x);
+        v->setFreeze(true);
+        Vec z(static_cast<std::size_t>(63 * kSr) / 512 * 512, 0.0f);
+        const Audio a = through(*v, z);
+        const auto w = windowsDb(a.L, a.R, 2, 62);
+        const double beg = median({w.begin(), w.begin() + 5}), end = median({w.end() - 5, w.end()});
+        const std::string setup = "CavernVerb alone, noise 6 s, then freeze, darkness " + fmt("%g", c.dark) + ", decay " + fmt("%g", c.decay) + ", fog " + fmt("%g", c.fog) + ", breath " + fmt("%g", c.breath);
+        s.bar("E-freeze", setup, "level after 60 s against the start (dB)", end - beg, 1, "AetherReverb freeze with Vorago's damper / fog");
+        s.info("E-freeze", setup, "span of the 1 s windows (dB)", spanOf(w));
+    }
+}
+
+// =============================================================================================
+// F. Voices and output
+// =============================================================================================
+namespace {
+void loadCase(const Sheet& s, const std::vector<int>& chord, int poly) {
+    for (const double vel : {0.3, 0.7, 1.0}) {
+        std::vector<std::pair<int, float>> notes;
+        for (const int n : chord) notes.emplace_back(n, static_cast<float>(vel));
+        const Params p = shortEnv() + Params{{kPolyphonyId, poly - 1}};
+        const Direct d = renderDirect(p, notes, 40);
+        // What the output stage would give without the limiter: the plugin's own saturator, driven the same way.
+        Audio sat = d.pre;
+        for (Vec* x : {&sat.L, &sat.R}) {
+            Krate::DSP::TapeSaturator t;
+            t.setDrive(0);
+            t.setSaturation(0.12f);
+            t.setMix(1);
+            t.prepare(kSr, 64);
+            for (std::size_t i = 0; i < x->size(); i += 64) t.process(x->data() + i, 64);
+        }
+        std::size_t hit = 0, all = 0, any = 0;
+        double worst = 0, satMax = 0;
+        for (std::size_t i = 15 * 48000; i < d.out.L.size(); ++i) {
+            const double a = std::max(std::fabs(sat.L[i]), std::fabs(sat.R[i])), b = std::max(std::fabs(d.out.L[i]), std::fabs(d.out.R[i]));
+            satMax = std::max(satMax, a);
+            ++all;
+            if (a < 1e-4) continue;
+            const double g = 20 * std::log10(std::max(b, 1e-9) / a);
+            if (g < -1) ++hit;
+            if (g < -0.05) ++any;
+            worst = std::min(worst, g);
+        }
+        const std::string setup = "default patch, stages 10 ms, " + std::to_string(chord.size()) + " note(s), polyphony " + std::to_string(poly) + ", velocity " + fmt("%g", vel);
+        const Audio w{.L = slice(d.out.L, 15, 40), .R = slice(d.out.R, 15, 40)};
+        s.info("F-load", setup, "K level (LKFS)", kLevel(w.L, w.R));
+        s.info("F-load", setup, "peak before the limiter (dBFS)", 20 * std::log10(satMax));
+        s.info("F-load", setup, "peak of the output (dBFS)", 20 * std::log10(std::max(VoragoTest::peakOf(w.L), VoragoTest::peakOf(w.R))));
+        s.info("F-load", setup, "largest gain reduction (dB)", worst);
+        s.info("F-load", setup, "share of samples the limiter touches at all (%)", 100.0 * static_cast<double>(any) / static_cast<double>(all));
+        const double share = 100.0 * static_cast<double>(hit) / static_cast<double>(all);
+        if (chord.size() <= 2) s.bar("F-load", setup, "share of samples changed by more than 1 dB (%)", share, 5, "VoragoEngine gain staging before TruePeakLimiter");
+        else s.info("F-load", setup, "share of samples changed by more than 1 dB (%)", share);
+    }
+}
+}  // namespace
+TEST_CASE("AuditAccuracy F1 level one and two notes", "[.][audit-probe]") {
+    const Sheet s("F1-load");
+    loadCase(s, {36}, 4);
+    loadCase(s, {36, 43}, 4);
+}
+TEST_CASE("AuditAccuracy F2 level six notes", "[.][audit-probe]") {
+    const Sheet s("F2-load6");
+    loadCase(s, {36, 43, 48, 51, 55, 60}, 6);
+}
+TEST_CASE("AuditAccuracy F3 body blend", "[.][audit-probe]") {
+    const Sheet s("F3-blend");
+    using M = Krate::DSP::ContinuousBody::BodyMaterial;
+    const std::vector<std::tuple<std::string, M, M>> pairs{{"StoneChamber + SteelTank (default)", M::StoneChamber, M::SteelTank},
+                                                           {"WoodenHull + CathedralColumn", M::WoodenHull, M::CathedralColumn},
+                                                           {"CavernWall + GlassSphere", M::CavernWall, M::GlassSphere},
+                                                           {"Strings + MetalPlate", M::Strings, M::MetalPlate},
+                                                           {"Glass + Chamber", M::Glass, M::Chamber}};
+    for (const int note : {36, 48})
+        for (const auto& [name, a, b] : pairs) {
+            std::vector<Act> acts{on(0, note)};
+            for (int k = 1; k < 5; ++k) acts.push_back(set(12 + 3.0 * k, {{kBodyBlendId, 0.25 * k}}));
+            const Audio x = render(neutral() + Params{{kBodyMixId, 1}, {kBodyBlendId, 0}, {kBodyMaterialAId, static_cast<double>(a)}, {kBodyMaterialBId, static_cast<double>(b)}}, acts, 27);
+            std::array<double, 5> lv{};
+            for (int k = 0; k < 5; ++k) lv[static_cast<std::size_t>(k)] = kLevel(slice(x.L, 12.3 + 3.0 * k, 15 + 3.0 * k), slice(x.R, 12.3 + 3.0 * k, 15 + 3.0 * k));
+            const std::string setup = name + ", note " + std::to_string(note);
+            for (std::size_t k = 0; k < 5; ++k) s.info("F-blend", setup + ", blend " + fmt("%g", 0.25 * static_cast<double>(k)), "K level (LKFS)", lv[k]);
+            double worst = 0;
+            for (std::size_t k = 1; k < 4; ++k) {
+                const double u = 0.25 * static_cast<double>(k), line = (1 - u) * lv[0] + u * lv[4];
+                const double e = lv[k] - line;
+                if (std::fabs(e) > std::fabs(worst)) worst = e;
+            }
+            s.bar("F-blend", setup, "worst dip (-) or bump (+) against the straight line in dB between the ends", worst, 4, "VoragoVoice::renderOneChunk linear cross-fade of two bodies");
+            s.info("F-blend", setup, "level of B minus level of A (dB)", lv[4] - lv[0]);
+        }
+}
+TEST_CASE("AuditAccuracy F7 velocity range stage by stage", "[.][audit-probe]") {
+    const Sheet s("F7-velocity");
+    const auto lv = [](const Params& p, float vel) {
+        const Audio a = render(p, {on(0, 36, vel)}, 12);
+        return kLevel(slice(a.L, 4, 12), slice(a.R, 4, 12));
+    };
+    const double want = 20 * std::log10(1.0 / 0.3);
+    const auto row = [&](const std::string& name, const Params& p, bool judged) {
+        const double d = lv(p, 1.0f) - lv(p, 0.3f);
+        if (judged)
+            s.put("F-velocity", name + ", note 36", "level at velocity 1 minus level at 0.3 (dB)", fmt("%.3f", d), "own bar: bad < 3 (the gain law says " + fmt("%.2f", want) + ")",
+                  d < 3 ? "bad" : (d < 6 ? "suspicious" : "ok"), "VoragoVoice leaves ContinuousBody::setInputAgcEnabled at its default (on)");
+        else
+            s.info("F-velocity", name + ", note 36", "level at velocity 1 minus level at 0.3 (dB), law " + fmt("%.2f", want), d);
+    };
+    row("neutral, cloud only, body mix 0", neutral(), true);
+    row("neutral, body mix 0.5", neutral() + Params{{kBodyMixId, 0.5}}, true);
+    row("neutral, body mix 1", neutral() + Params{{kBodyMixId, 1}}, true);
+    row("default patch, stages 10 ms, body mix 0", shortEnv() + Params{{kBodyMixId, 0}}, true);
+    row("default patch, stages 10 ms", shortEnv(), true);
+    // The same law must act on the envelope: a release heard through the body.
+    for (const double mix : {0.0, 1.0}) {
+        const Audio a = render(neutral(20) + Params{{kBodyMixId, mix}}, {on(0, 36), off(8, 36)}, 32);
+        const double ref = db(meanSq(a.L, 6 * 48000, 8 * 48000));
+        for (const double t : {5.0, 10.0, 15.0}) {
+            const std::string setup = "neutral, body mix " + fmt("%g", mix) + ", release 20 s";
+            const double d = db(meanSq(a.L, static_cast<std::size_t>((7.5 + t) * kSr), static_cast<std::size_t>((8.5 + t) * kSr))) - ref;
+            if (t == 10.0)
+                s.put("F-release", setup, "level 10 s after note-off, half way through the release (dB)", fmt("%.1f", d), "own bar: bad < -60", d < -60 ? "bad" : "ok",
+                      "VoragoVoice: cloud_.setDecayTimeSec(8) ends the partials whatever the Release time is");
+            else
+                s.info("F-release", setup, "level " + fmt("%g", t) + " s after note-off (dB)", d);
+        }
+    }
+}
+TEST_CASE("AuditAccuracy F4 clicks", "[.][audit-probe]") {
+    const Sheet s("F4-clicks");
+    const double lat = static_cast<double>(toldLatency()) / kSr;
+    const auto run = [&](const std::string& what, const Params& p, std::vector<Act> acts, double t, double len, const char* suspect) {
+        const Audio a = render(p, acts, len);
+        const Jump j = jumpAt(a, t + lat - 0.002, 0.25);
+        s.bar("F-click", what, "largest frame jump against the median before", j.d1, 4, suspect);
+        s.info("F-click", what, "second difference, same ratio", j.d2);
+        s.info("F-click", what, "control: the ratio without an event", j.ctl1);
+    };
+    for (const bool dry : {true, false}) {
+        const Params base = dry ? neutral() + Params{{kBodyMixId, 1}} : shortEnv();
+        const std::string pre = dry ? "cloud and body only, " : "default patch, stages 10 ms, ";
+        const Params two{{kPolyphonyId, 1}}, one{{kPolyphonyId, 0}};
+        const Params slow{{kEnvelopeStage0TimeId, 2000}};  // the new note rises slowly: only the cut is heard
+        run(pre + "steal: polyphony 1, 36 then 55, attack 2 s", base + one + slow, {on(0, 36), on(8, 55)}, 8, 10, "VoragoVoice::silence (1 ms fade)");
+        run(pre + "steal: polyphony 2, 36 43 then 55, attack 2 s", base + two + slow, {on(0, 36), on(1, 43), on(8, 55)}, 8, 10, "VoragoVoice::silence (1 ms fade)");
+        run(pre + "retrigger 36 at the same velocity", base, {on(0, 36), on(8, 36)}, 8, 10, "VoragoVoice::noteOn");
+        run(pre + "retrigger 36, velocity 1 to 0.3", base, {on(0, 36, 1.0f), on(8, 36, 0.3f)}, 8, 10, "VoragoVoice::noteOn: velocity_ steps, no smoother");
+        run(pre + "retrigger 36, velocity 0.3 to 1", base, {on(0, 36, 0.3f), on(8, 36, 1.0f)}, 8, 10, "VoragoVoice::noteOn: velocity_ steps, no smoother");
+        run(pre + "note-off 36, restrike 0.5 s into a 4 s release", base + Params{{kEnvelopeReleaseId, 4000}}, {on(0, 36), off(7.5, 36), on(8, 36)}, 8, 10, "MultiStageEnvelope legato");
+        run(pre + "material A StoneChamber to CathedralColumn, blend 0", base + Params{{kBodyBlendId, 0}}, {on(0, 36), set(8, {{kBodyMaterialAId, 8}})}, 8, 10, "ContinuousBody::setMaterial through VoragoVoice");
+        run(pre + "material B SteelTank to GlassSphere, blend 1", base + Params{{kBodyBlendId, 1}}, {on(0, 36), set(8, {{kBodyMaterialBId, 10}})}, 8, 10, "ContinuousBody::setMaterial through VoragoVoice");
+    }
+    // Restrike late in the release: does the held note come back to its level?
+    for (const double rel : {4.0, 20.0}) {
+        const double strike = 6 + 0.7 * rel;
+        const Audio a = render(neutral(rel) , {on(0, 36), off(6, 36), on(strike, 36)}, strike + 20);
+        const double held = windowsDb(a.L, a.R, 4, 5)[0], again = windowsDb(a.L, a.R, strike + 18, strike + 19)[0];
+        s.bar("F-restrike", "release " + fmt("%g", rel) + " s, same key struck again at 70 % of the release and HELD 18 s", "level against the first note (dB)", again - held, 6,
+              "VoragoVoice::noteOn + MultiStageEnvelope legato: sustain at the level of the release");
+    }
+}
+TEST_CASE("AuditAccuracy F5 tail default", "[.][audit-probe]") {
+    const Sheet s("F5-tail");
+    const auto run = [&](const std::string& what, const Params& p, double hold, double len) {
+        double told = 0;
+        const Audio a = render(p, {on(0, 36), off(hold, 36)}, hold + len, [&](const Processor& q, double) { told = const_cast<Processor&>(q).getTailSamples() / kSr; });
+        const auto w = windowsDb(a.L, a.R, 0, hold + len, 0.5);
+        const auto h = static_cast<std::size_t>(hold * 2);
+        const double ref = median({w.begin() + static_cast<long>(h) - 10, w.begin() + static_cast<long>(h)});
+        const auto until = [&](double lim) {
+            std::size_t i = w.size();
+            while (i > h && w[i - 1] < lim) --i;
+            return 0.5 * static_cast<double>(i - h);
+        };
+        const double t60 = until(ref - 60), tAbs = until(-90);
+        s.info("F-tail", what, "told to the host (s)", told);
+        s.info("F-tail", what, "level at note-off (dBFS)", ref);
+        s.info("F-tail", what, "60 dB down after (s)", t60);
+        const double over = std::max(0.0, tAbs - told);
+        s.put("F-tail", what, "below -90 dBFS after " + fmt("%.1f", tAbs) + " s (render length " + fmt("%g", len) + " s), longer than told by (s)", fmt("%.1f", over), "bad > 0",
+              over > 0 ? "bad" : tAbs > 0.9 * told ? "suspicious" : "ok", "tailSeconds (tail_estimate.h)");
+    };
+    run("default patch, stages 10 ms, release 45 s", shortEnv(45), 15, 105);
+    run("release 0, cavern 0.5 s, body resonance 1, damping 0", shortEnv(0) + Params{{kSpaceDecayId, 0.5}, {kBodyResonanceId, 1}, {kBodyDampingId, 0}}, 15, 60);
+    run("release 0, cavern 0.5 s, ecology mix 1, loop gain 0.9", shortEnv(0) + Params{{kSpaceDecayId, 0.5}, {kEcologyMixId, 1}, {kEcologyLoopGainId, 0.9}}, 15, 60);
+    run("release 0, cavern 0.5 s, smear 1", shortEnv(0) + Params{{kSpaceDecayId, 0.5}, {kSmearAmountId, 1}}, 15, 60);
+}
+TEST_CASE("AuditAccuracy F6 ghosts", "[.][audit-probe]") {
+    const Sheet s("F6-ghosts");
+    const Params g = neutral() + Params{{kEcosystemDepthId, 0.85}, {kEventsRateScaleId, 1}, {kBodyMixId, 1}};
+    const std::vector<Act> one{on(0, 48)};
+    const Audio none = render(g, one, 150);
+    const double drone = kLevel(slice(none.L, 30, 150), slice(none.R, 30, 150));
+    struct Arm { const char* n; Params p; };
+    for (const Arm& arm : {Arm{"ghost peak 1, blur 0.85", {{kGhostPeakLevelId, 1}}}, Arm{"ghost peak 1, blur 0", {{kGhostPeakLevelId, 1}, {kGhostBlurId, 0}}},
+                           Arm{"ghost peak 1, event triggers, reverse 1", {{kGhostPeakLevelId, 1}, {kGhostEventTriggersId, 1}, {kGhostReverseProbabilityId, 1}}}}) {
+        const Audio d = render(g + arm.p, one, 150) - none;
+        const auto w = windowsDb(d.L, d.R, 30, 150);
+        s.info("F-ghost", std::string("note 48, ecosystem default, ") + arm.n, "ghosts minus drone, K level 30..150 s (dB)", kLevel(slice(d.L, 30, 150), slice(d.R, 30, 150)) - drone);
+        s.info("F-ghost", arm.n, "loudest 1 s window of the ghosts (dBFS)", *std::max_element(w.begin(), w.end()));
+        s.info("F-ghost", arm.n, "median 1 s window of the ghosts (dBFS)", median(w));
+    }
+    // Age: 48 for 40 s, then 54. A ghost of 48 sits at 65.4 Hz (an octave down), a ghost of 54 at 92.5 Hz.
+    const std::vector<Act> two{on(0, 48), off(40, 48), on(40, 54)};
+    const Audio a = render(g + Params{{kGhostPeakLevelId, 1}, {kGhostBlurId, 0}}, two, 110) - render(g, two, 110);
+    double last = 0, peak = -200;
+    for (double t = 10; t < 110; t += 1) {
+        const double v = 20 * std::log10(dtftAmp(slice(a.L, t, t + 1), noteHz(48) / 2) + 1e-9);
+        s.info("F-ghost-age", "48 until 40 s, then 54; 65.4 Hz line of the ghosts", "at " + fmt("%g", t) + " s (dBFS)", v);
+        if (t < 40) peak = std::max(peak, v);
+        else if (v > peak - 40) last = t + 1;
+    }
+    s.info("F-ghost-age", "48 until 40 s, then 54", "old note still within 40 dB of its loudest ghost, seconds after the change", last - 40);
+}

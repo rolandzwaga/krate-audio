@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "VOR-005",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "The same defect, at the same line, as SER-006, which a skeptic confirmed in the Seraphis audit; not verified a second time here. Task T1.14 of specs/seraphis-audit fixes the line in aether_reverb.h with the same change (fade between two reads, not between two lengths). What is left for Vorago after that task is its own regression test on CavernVerb; if the Vorago task runs first, the Seraphis task has only its test left."
+    }
+  ]
+}

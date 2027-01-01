@@ -1,0 +1,9 @@
+name;setup;metric;value;bar;verdict;suspect
+A-default;default patch, stages 10 ms, note 48;K level (LKFS);-32.6829;-;info;
+A-default;same, drift 8 cent in;fundamental off (cent);13.2901;-;info;
+A-default;default patch, stages 10 ms, note 60;K level (LKFS);-31.4236;-;info;
+A-default;same, drift 8 cent in;fundamental off (cent);12.6473;-;info;
+A-default;default patch, stages 10 ms, note 72;K level (LKFS);-30.9978;-;info;
+A-default;same, drift 8 cent in;fundamental off (cent);13.0563;-;info;
+A-default;default patch, stages 10 ms, note 84;K level (LKFS);-34.4624;-;info;
+A-default;same, drift 8 cent in;fundamental off (cent);12.8159;-;info;

@@ -1,0 +1,37 @@
+name;setup;metric;value;bar;verdict;suspect
+F-load;default patch, stages 10 ms, 1 note(s), polyphony 4, velocity 0.3;K level (LKFS);-26.8316;-;info;
+F-load;default patch, stages 10 ms, 1 note(s), polyphony 4, velocity 0.3;peak before the limiter (dBFS);-13.9864;-;info;
+F-load;default patch, stages 10 ms, 1 note(s), polyphony 4, velocity 0.3;peak of the output (dBFS);-13.9864;-;info;
+F-load;default patch, stages 10 ms, 1 note(s), polyphony 4, velocity 0.3;largest gain reduction (dB);0.0000;-;info;
+F-load;default patch, stages 10 ms, 1 note(s), polyphony 4, velocity 0.3;share of samples the limiter touches at all (%);0.0000;-;info;
+F-load;default patch, stages 10 ms, 1 note(s), polyphony 4, velocity 0.3;share of samples changed by more than 1 dB (%);0.000;bad > 5;ok;VoragoEngine gain staging before TruePeakLimiter
+F-load;default patch, stages 10 ms, 1 note(s), polyphony 4, velocity 0.7;K level (LKFS);-26.8333;-;info;
+F-load;default patch, stages 10 ms, 1 note(s), polyphony 4, velocity 0.7;peak before the limiter (dBFS);-13.9852;-;info;
+F-load;default patch, stages 10 ms, 1 note(s), polyphony 4, velocity 0.7;peak of the output (dBFS);-13.9852;-;info;
+F-load;default patch, stages 10 ms, 1 note(s), polyphony 4, velocity 0.7;largest gain reduction (dB);0.0000;-;info;
+F-load;default patch, stages 10 ms, 1 note(s), polyphony 4, velocity 0.7;share of samples the limiter touches at all (%);0.0000;-;info;
+F-load;default patch, stages 10 ms, 1 note(s), polyphony 4, velocity 0.7;share of samples changed by more than 1 dB (%);0.000;bad > 5;ok;VoragoEngine gain staging before TruePeakLimiter
+F-load;default patch, stages 10 ms, 1 note(s), polyphony 4, velocity 1;K level (LKFS);-26.8304;-;info;
+F-load;default patch, stages 10 ms, 1 note(s), polyphony 4, velocity 1;peak before the limiter (dBFS);-13.9813;-;info;
+F-load;default patch, stages 10 ms, 1 note(s), polyphony 4, velocity 1;peak of the output (dBFS);-13.9813;-;info;
+F-load;default patch, stages 10 ms, 1 note(s), polyphony 4, velocity 1;largest gain reduction (dB);0.0000;-;info;
+F-load;default patch, stages 10 ms, 1 note(s), polyphony 4, velocity 1;share of samples the limiter touches at all (%);0.0000;-;info;
+F-load;default patch, stages 10 ms, 1 note(s), polyphony 4, velocity 1;share of samples changed by more than 1 dB (%);0.000;bad > 5;ok;VoragoEngine gain staging before TruePeakLimiter
+F-load;default patch, stages 10 ms, 2 note(s), polyphony 4, velocity 0.3;K level (LKFS);-26.3905;-;info;
+F-load;default patch, stages 10 ms, 2 note(s), polyphony 4, velocity 0.3;peak before the limiter (dBFS);-14.1226;-;info;
+F-load;default patch, stages 10 ms, 2 note(s), polyphony 4, velocity 0.3;peak of the output (dBFS);-14.1226;-;info;
+F-load;default patch, stages 10 ms, 2 note(s), polyphony 4, velocity 0.3;largest gain reduction (dB);0.0000;-;info;
+F-load;default patch, stages 10 ms, 2 note(s), polyphony 4, velocity 0.3;share of samples the limiter touches at all (%);0.0000;-;info;
+F-load;default patch, stages 10 ms, 2 note(s), polyphony 4, velocity 0.3;share of samples changed by more than 1 dB (%);0.000;bad > 5;ok;VoragoEngine gain staging before TruePeakLimiter
+F-load;default patch, stages 10 ms, 2 note(s), polyphony 4, velocity 0.7;K level (LKFS);-26.3900;-;info;
+F-load;default patch, stages 10 ms, 2 note(s), polyphony 4, velocity 0.7;peak before the limiter (dBFS);-14.1261;-;info;
+F-load;default patch, stages 10 ms, 2 note(s), polyphony 4, velocity 0.7;peak of the output (dBFS);-14.1261;-;info;
+F-load;default patch, stages 10 ms, 2 note(s), polyphony 4, velocity 0.7;largest gain reduction (dB);0.0000;-;info;
+F-load;default patch, stages 10 ms, 2 note(s), polyphony 4, velocity 0.7;share of samples the limiter touches at all (%);0.0000;-;info;
+F-load;default patch, stages 10 ms, 2 note(s), polyphony 4, velocity 0.7;share of samples changed by more than 1 dB (%);0.000;bad > 5;ok;VoragoEngine gain staging before TruePeakLimiter
+F-load;default patch, stages 10 ms, 2 note(s), polyphony 4, velocity 1;K level (LKFS);-26.3870;-;info;
+F-load;default patch, stages 10 ms, 2 note(s), polyphony 4, velocity 1;peak before the limiter (dBFS);-14.1269;-;info;
+F-load;default patch, stages 10 ms, 2 note(s), polyphony 4, velocity 1;peak of the output (dBFS);-14.1269;-;info;
+F-load;default patch, stages 10 ms, 2 note(s), polyphony 4, velocity 1;largest gain reduction (dB);0.0000;-;info;
+F-load;default patch, stages 10 ms, 2 note(s), polyphony 4, velocity 1;share of samples the limiter touches at all (%);0.0000;-;info;
+F-load;default patch, stages 10 ms, 2 note(s), polyphony 4, velocity 1;share of samples changed by more than 1 dB (%);0.000;bad > 5;ok;VoragoEngine gain staging before TruePeakLimiter

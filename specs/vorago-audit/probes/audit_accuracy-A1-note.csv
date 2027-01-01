@@ -1,0 +1,101 @@
+name;setup;metric;value;bar;verdict;suspect
+A;cloud only, body mix 0, note 24;fundamental off (cent);0.000;bad > 3;ok;HarmonicCloud inharmonicity as Vorago sets it
+A;cloud only, body mix 0, note 24;fundamental amplitude (dBFS);-14.2343;-;info;
+A;cloud only, body mix 0, note 24;K level (LKFS);-21.0106;-;info;
+A;cloud only, body mix 0, note 31;fundamental off (cent);0.000;bad > 3;ok;HarmonicCloud inharmonicity as Vorago sets it
+A;cloud only, body mix 0, note 31;fundamental amplitude (dBFS);-14.0256;-;info;
+A;cloud only, body mix 0, note 31;K level (LKFS);-17.9814;-;info;
+A;cloud only, body mix 0, note 36;fundamental off (cent);-0.000;bad > 3;ok;HarmonicCloud inharmonicity as Vorago sets it
+A;cloud only, body mix 0, note 36;fundamental amplitude (dBFS);-13.9511;-;info;
+A;cloud only, body mix 0, note 36;K level (LKFS);-16.5182;-;info;
+A;cloud only, body mix 0, note 43;fundamental off (cent);0.000;bad > 3;ok;HarmonicCloud inharmonicity as Vorago sets it
+A;cloud only, body mix 0, note 43;fundamental amplitude (dBFS);-13.9002;-;info;
+A;cloud only, body mix 0, note 43;K level (LKFS);-15.2741;-;info;
+A;cloud only, body mix 0, note 48;fundamental off (cent);0.000;bad > 3;ok;HarmonicCloud inharmonicity as Vorago sets it
+A;cloud only, body mix 0, note 48;fundamental amplitude (dBFS);-13.8852;-;info;
+A;cloud only, body mix 0, note 48;K level (LKFS);-14.7819;-;info;
+A;cloud only, body mix 0, note 60;fundamental off (cent);-0.000;bad > 3;ok;HarmonicCloud inharmonicity as Vorago sets it
+A;cloud only, body mix 0, note 60;fundamental amplitude (dBFS);-13.8843;-;info;
+A;cloud only, body mix 0, note 60;K level (LKFS);-14.2655;-;info;
+A;cloud only, body mix 0, note 72;fundamental off (cent);-0.000;bad > 3;ok;HarmonicCloud inharmonicity as Vorago sets it
+A;cloud only, body mix 0, note 72;fundamental amplitude (dBFS);-13.9162;-;info;
+A;cloud only, body mix 0, note 72;K level (LKFS);-13.9936;-;info;
+A;cloud only, body mix 0, note 84;fundamental off (cent);0.000;bad > 3;ok;HarmonicCloud inharmonicity as Vorago sets it
+A;cloud only, body mix 0, note 84;fundamental amplitude (dBFS);-13.9895;-;info;
+A;cloud only, body mix 0, note 84;K level (LKFS);-13.1104;-;info;
+A;cloud only, body mix 0;K level spread over notes 24..84 (dB);7.900;bad > 9;suspicious;VoragoVoice: no key tracking of the level
+A;body at default, dry of the rest, note 24;fundamental off (cent);0.002;bad > 3;ok;HarmonicCloud inharmonicity as Vorago sets it
+A;body at default, dry of the rest, note 24;fundamental amplitude (dBFS);-24.4594;-;info;
+A;body at default, dry of the rest, note 24;K level (LKFS);-32.4940;-;info;
+A;body at default, dry of the rest, note 31;fundamental off (cent);0.002;bad > 3;ok;HarmonicCloud inharmonicity as Vorago sets it
+A;body at default, dry of the rest, note 31;fundamental amplitude (dBFS);-24.0890;-;info;
+A;body at default, dry of the rest, note 31;K level (LKFS);-28.7437;-;info;
+A;body at default, dry of the rest, note 36;fundamental off (cent);0.001;bad > 3;ok;HarmonicCloud inharmonicity as Vorago sets it
+A;body at default, dry of the rest, note 36;fundamental amplitude (dBFS);-17.8060;-;info;
+A;body at default, dry of the rest, note 36;K level (LKFS);-18.8538;-;info;
+A;body at default, dry of the rest, note 43;fundamental off (cent);0.004;bad > 3;ok;HarmonicCloud inharmonicity as Vorago sets it
+A;body at default, dry of the rest, note 43;fundamental amplitude (dBFS);-23.9256;-;info;
+A;body at default, dry of the rest, note 43;K level (LKFS);-25.7882;-;info;
+A;body at default, dry of the rest, note 48;fundamental off (cent);0.005;bad > 3;ok;HarmonicCloud inharmonicity as Vorago sets it
+A;body at default, dry of the rest, note 48;fundamental amplitude (dBFS);-22.8146;-;info;
+A;body at default, dry of the rest, note 48;K level (LKFS);-23.4855;-;info;
+A;body at default, dry of the rest, note 60;fundamental off (cent);0.006;bad > 3;ok;HarmonicCloud inharmonicity as Vorago sets it
+A;body at default, dry of the rest, note 60;fundamental amplitude (dBFS);-23.6861;-;info;
+A;body at default, dry of the rest, note 60;K level (LKFS);-24.2137;-;info;
+A;body at default, dry of the rest, note 72;fundamental off (cent);0.004;bad > 3;ok;HarmonicCloud inharmonicity as Vorago sets it
+A;body at default, dry of the rest, note 72;fundamental amplitude (dBFS);-22.8723;-;info;
+A;body at default, dry of the rest, note 72;K level (LKFS);-23.2190;-;info;
+A;body at default, dry of the rest, note 84;fundamental off (cent);0.002;bad > 3;ok;HarmonicCloud inharmonicity as Vorago sets it
+A;body at default, dry of the rest, note 84;fundamental amplitude (dBFS);-19.8984;-;info;
+A;body at default, dry of the rest, note 84;K level (LKFS);-19.2740;-;info;
+A;body at default, dry of the rest;K level spread over notes 24..84 (dB);13.640;bad > 9;bad;VoragoVoice: no key tracking of the level
+A;cloud only, inharmonicity at its default 0.015, note 24;fundamental off (cent);12.888;bad > 3;bad;HarmonicCloud inharmonicity as Vorago sets it
+A;cloud only, inharmonicity at its default 0.015, note 24;fundamental amplitude (dBFS);-14.2288;-;info;
+A;cloud only, inharmonicity at its default 0.015, note 24;K level (LKFS);-20.9219;-;info;
+A;cloud only, inharmonicity at its default 0.015, note 31;fundamental off (cent);12.888;bad > 3;bad;HarmonicCloud inharmonicity as Vorago sets it
+A;cloud only, inharmonicity at its default 0.015, note 31;fundamental amplitude (dBFS);-14.0230;-;info;
+A;cloud only, inharmonicity at its default 0.015, note 31;K level (LKFS);-17.9272;-;info;
+A;cloud only, inharmonicity at its default 0.015, note 36;fundamental off (cent);12.888;bad > 3;bad;HarmonicCloud inharmonicity as Vorago sets it
+A;cloud only, inharmonicity at its default 0.015, note 36;fundamental amplitude (dBFS);-13.9497;-;info;
+A;cloud only, inharmonicity at its default 0.015, note 36;K level (LKFS);-16.4816;-;info;
+A;cloud only, inharmonicity at its default 0.015, note 43;fundamental off (cent);12.888;bad > 3;bad;HarmonicCloud inharmonicity as Vorago sets it
+A;cloud only, inharmonicity at its default 0.015, note 43;fundamental amplitude (dBFS);-13.8996;-;info;
+A;cloud only, inharmonicity at its default 0.015, note 43;K level (LKFS);-15.2517;-;info;
+A;cloud only, inharmonicity at its default 0.015, note 48;fundamental off (cent);12.888;bad > 3;bad;HarmonicCloud inharmonicity as Vorago sets it
+A;cloud only, inharmonicity at its default 0.015, note 48;fundamental amplitude (dBFS);-13.8848;-;info;
+A;cloud only, inharmonicity at its default 0.015, note 48;K level (LKFS);-14.7667;-;info;
+A;cloud only, inharmonicity at its default 0.015, note 60;fundamental off (cent);12.888;bad > 3;bad;HarmonicCloud inharmonicity as Vorago sets it
+A;cloud only, inharmonicity at its default 0.015, note 60;fundamental amplitude (dBFS);-13.8845;-;info;
+A;cloud only, inharmonicity at its default 0.015, note 60;K level (LKFS);-14.2539;-;info;
+A;cloud only, inharmonicity at its default 0.015, note 72;fundamental off (cent);12.888;bad > 3;bad;HarmonicCloud inharmonicity as Vorago sets it
+A;cloud only, inharmonicity at its default 0.015, note 72;fundamental amplitude (dBFS);-13.9167;-;info;
+A;cloud only, inharmonicity at its default 0.015, note 72;K level (LKFS);-13.9763;-;info;
+A;cloud only, inharmonicity at its default 0.015, note 84;fundamental off (cent);12.887;bad > 3;bad;HarmonicCloud inharmonicity as Vorago sets it
+A;cloud only, inharmonicity at its default 0.015, note 84;fundamental amplitude (dBFS);-13.9906;-;info;
+A;cloud only, inharmonicity at its default 0.015, note 84;K level (LKFS);-13.0857;-;info;
+A;cloud only, inharmonicity at its default 0.015;K level spread over notes 24..84 (dB);7.836;bad > 9;suspicious;VoragoVoice: no key tracking of the level
+A;body and inharmonicity at default, note 24;fundamental off (cent);12.876;bad > 3;bad;HarmonicCloud inharmonicity as Vorago sets it
+A;body and inharmonicity at default, note 24;fundamental amplitude (dBFS);-24.4117;-;info;
+A;body and inharmonicity at default, note 24;K level (LKFS);-32.3825;-;info;
+A;body and inharmonicity at default, note 31;fundamental off (cent);12.876;bad > 3;bad;HarmonicCloud inharmonicity as Vorago sets it
+A;body and inharmonicity at default, note 31;fundamental amplitude (dBFS);-24.0928;-;info;
+A;body and inharmonicity at default, note 31;K level (LKFS);-28.6955;-;info;
+A;body and inharmonicity at default, note 36;fundamental off (cent);12.875;bad > 3;bad;HarmonicCloud inharmonicity as Vorago sets it
+A;body and inharmonicity at default, note 36;fundamental amplitude (dBFS);-18.3532;-;info;
+A;body and inharmonicity at default, note 36;K level (LKFS);-19.8560;-;info;
+A;body and inharmonicity at default, note 43;fundamental off (cent);12.882;bad > 3;bad;HarmonicCloud inharmonicity as Vorago sets it
+A;body and inharmonicity at default, note 43;fundamental amplitude (dBFS);-23.9451;-;info;
+A;body and inharmonicity at default, note 43;K level (LKFS);-25.7805;-;info;
+A;body and inharmonicity at default, note 48;fundamental off (cent);12.884;bad > 3;bad;HarmonicCloud inharmonicity as Vorago sets it
+A;body and inharmonicity at default, note 48;fundamental amplitude (dBFS);-23.5875;-;info;
+A;body and inharmonicity at default, note 48;K level (LKFS);-24.5841;-;info;
+A;body and inharmonicity at default, note 60;fundamental off (cent);12.886;bad > 3;bad;HarmonicCloud inharmonicity as Vorago sets it
+A;body and inharmonicity at default, note 60;fundamental amplitude (dBFS);-23.1355;-;info;
+A;body and inharmonicity at default, note 60;K level (LKFS);-23.4759;-;info;
+A;body and inharmonicity at default, note 72;fundamental off (cent);12.887;bad > 3;bad;HarmonicCloud inharmonicity as Vorago sets it
+A;body and inharmonicity at default, note 72;fundamental amplitude (dBFS);-23.0809;-;info;
+A;body and inharmonicity at default, note 72;K level (LKFS);-23.6575;-;info;
+A;body and inharmonicity at default, note 84;fundamental off (cent);12.887;bad > 3;bad;HarmonicCloud inharmonicity as Vorago sets it
+A;body and inharmonicity at default, note 84;fundamental amplitude (dBFS);-23.0377;-;info;
+A;body and inharmonicity at default, note 84;K level (LKFS);-22.8587;-;info;
+A;body and inharmonicity at default;K level spread over notes 24..84 (dB);12.527;bad > 9;bad;VoragoVoice: no key tracking of the level

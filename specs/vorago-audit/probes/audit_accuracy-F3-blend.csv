@@ -1,0 +1,71 @@
+name;setup;metric;value;bar;verdict;suspect
+F-blend;StoneChamber + SteelTank (default), note 36, blend 0;K level (LKFS);-18.7274;-;info;
+F-blend;StoneChamber + SteelTank (default), note 36, blend 0.25;K level (LKFS);-18.8299;-;info;
+F-blend;StoneChamber + SteelTank (default), note 36, blend 0.5;K level (LKFS);-18.8635;-;info;
+F-blend;StoneChamber + SteelTank (default), note 36, blend 0.75;K level (LKFS);-18.8172;-;info;
+F-blend;StoneChamber + SteelTank (default), note 36, blend 1;K level (LKFS);-18.7017;-;info;
+F-blend;StoneChamber + SteelTank (default), note 36;worst dip (-) or bump (+) against the straight line in dB between the ends;-0.149;bad > 4;ok;VoragoVoice::renderOneChunk linear cross-fade of two bodies
+F-blend;StoneChamber + SteelTank (default), note 36;level of B minus level of A (dB);0.0257;-;info;
+F-blend;WoodenHull + CathedralColumn, note 36, blend 0;K level (LKFS);-18.7527;-;info;
+F-blend;WoodenHull + CathedralColumn, note 36, blend 0.25;K level (LKFS);-18.7863;-;info;
+F-blend;WoodenHull + CathedralColumn, note 36, blend 0.5;K level (LKFS);-18.7922;-;info;
+F-blend;WoodenHull + CathedralColumn, note 36, blend 0.75;K level (LKFS);-18.7519;-;info;
+F-blend;WoodenHull + CathedralColumn, note 36, blend 1;K level (LKFS);-18.6796;-;info;
+F-blend;WoodenHull + CathedralColumn, note 36;worst dip (-) or bump (+) against the straight line in dB between the ends;-0.076;bad > 4;ok;VoragoVoice::renderOneChunk linear cross-fade of two bodies
+F-blend;WoodenHull + CathedralColumn, note 36;level of B minus level of A (dB);0.0731;-;info;
+F-blend;CavernWall + GlassSphere, note 36, blend 0;K level (LKFS);-18.7109;-;info;
+F-blend;CavernWall + GlassSphere, note 36, blend 0.25;K level (LKFS);-18.7097;-;info;
+F-blend;CavernWall + GlassSphere, note 36, blend 0.5;K level (LKFS);-18.7179;-;info;
+F-blend;CavernWall + GlassSphere, note 36, blend 0.75;K level (LKFS);-18.7181;-;info;
+F-blend;CavernWall + GlassSphere, note 36, blend 1;K level (LKFS);-18.7248;-;info;
+F-blend;CavernWall + GlassSphere, note 36;worst dip (-) or bump (+) against the straight line in dB between the ends;0.005;bad > 4;ok;VoragoVoice::renderOneChunk linear cross-fade of two bodies
+F-blend;CavernWall + GlassSphere, note 36;level of B minus level of A (dB);-0.0139;-;info;
+F-blend;Strings + MetalPlate, note 36, blend 0;K level (LKFS);-19.1499;-;info;
+F-blend;Strings + MetalPlate, note 36, blend 0.25;K level (LKFS);-19.3152;-;info;
+F-blend;Strings + MetalPlate, note 36, blend 0.5;K level (LKFS);-19.2841;-;info;
+F-blend;Strings + MetalPlate, note 36, blend 0.75;K level (LKFS);-19.0689;-;info;
+F-blend;Strings + MetalPlate, note 36, blend 1;K level (LKFS);-18.7000;-;info;
+F-blend;Strings + MetalPlate, note 36;worst dip (-) or bump (+) against the straight line in dB between the ends;-0.359;bad > 4;ok;VoragoVoice::renderOneChunk linear cross-fade of two bodies
+F-blend;Strings + MetalPlate, note 36;level of B minus level of A (dB);0.4500;-;info;
+F-blend;Glass + Chamber, note 36, blend 0;K level (LKFS);-18.6767;-;info;
+F-blend;Glass + Chamber, note 36, blend 0.25;K level (LKFS);-19.4732;-;info;
+F-blend;Glass + Chamber, note 36, blend 0.5;K level (LKFS);-20.2735;-;info;
+F-blend;Glass + Chamber, note 36, blend 0.75;K level (LKFS);-21.0386;-;info;
+F-blend;Glass + Chamber, note 36, blend 1;K level (LKFS);-21.7228;-;info;
+F-blend;Glass + Chamber, note 36;worst dip (-) or bump (+) against the straight line in dB between the ends;-0.077;bad > 4;ok;VoragoVoice::renderOneChunk linear cross-fade of two bodies
+F-blend;Glass + Chamber, note 36;level of B minus level of A (dB);-3.0461;-;info;
+F-blend;StoneChamber + SteelTank (default), note 48, blend 0;K level (LKFS);-22.9642;-;info;
+F-blend;StoneChamber + SteelTank (default), note 48, blend 0.25;K level (LKFS);-23.3165;-;info;
+F-blend;StoneChamber + SteelTank (default), note 48, blend 0.5;K level (LKFS);-23.4336;-;info;
+F-blend;StoneChamber + SteelTank (default), note 48, blend 0.75;K level (LKFS);-23.3055;-;info;
+F-blend;StoneChamber + SteelTank (default), note 48, blend 1;K level (LKFS);-22.9525;-;info;
+F-blend;StoneChamber + SteelTank (default), note 48;worst dip (-) or bump (+) against the straight line in dB between the ends;-0.475;bad > 4;ok;VoragoVoice::renderOneChunk linear cross-fade of two bodies
+F-blend;StoneChamber + SteelTank (default), note 48;level of B minus level of A (dB);0.0117;-;info;
+F-blend;WoodenHull + CathedralColumn, note 48, blend 0;K level (LKFS);-22.9705;-;info;
+F-blend;WoodenHull + CathedralColumn, note 48, blend 0.25;K level (LKFS);-23.1566;-;info;
+F-blend;WoodenHull + CathedralColumn, note 48, blend 0.5;K level (LKFS);-23.2139;-;info;
+F-blend;WoodenHull + CathedralColumn, note 48, blend 0.75;K level (LKFS);-23.1378;-;info;
+F-blend;WoodenHull + CathedralColumn, note 48, blend 1;K level (LKFS);-22.9348;-;info;
+F-blend;WoodenHull + CathedralColumn, note 48;worst dip (-) or bump (+) against the straight line in dB between the ends;-0.261;bad > 4;ok;VoragoVoice::renderOneChunk linear cross-fade of two bodies
+F-blend;WoodenHull + CathedralColumn, note 48;level of B minus level of A (dB);0.0356;-;info;
+F-blend;CavernWall + GlassSphere, note 48, blend 0;K level (LKFS);-22.9487;-;info;
+F-blend;CavernWall + GlassSphere, note 48, blend 0.25;K level (LKFS);-22.9505;-;info;
+F-blend;CavernWall + GlassSphere, note 48, blend 0.5;K level (LKFS);-22.9516;-;info;
+F-blend;CavernWall + GlassSphere, note 48, blend 0.75;K level (LKFS);-22.9525;-;info;
+F-blend;CavernWall + GlassSphere, note 48, blend 1;K level (LKFS);-22.9522;-;info;
+F-blend;CavernWall + GlassSphere, note 48;worst dip (-) or bump (+) against the straight line in dB between the ends;-0.001;bad > 4;ok;VoragoVoice::renderOneChunk linear cross-fade of two bodies
+F-blend;CavernWall + GlassSphere, note 48;level of B minus level of A (dB);-0.0035;-;info;
+F-blend;Strings + MetalPlate, note 48, blend 0;K level (LKFS);-23.2758;-;info;
+F-blend;Strings + MetalPlate, note 48, blend 0.25;K level (LKFS);-23.8076;-;info;
+F-blend;Strings + MetalPlate, note 48, blend 0.5;K level (LKFS);-23.9181;-;info;
+F-blend;Strings + MetalPlate, note 48, blend 0.75;K level (LKFS);-23.6019;-;info;
+F-blend;Strings + MetalPlate, note 48, blend 1;K level (LKFS);-22.9501;-;info;
+F-blend;Strings + MetalPlate, note 48;worst dip (-) or bump (+) against the straight line in dB between the ends;-0.805;bad > 4;ok;VoragoVoice::renderOneChunk linear cross-fade of two bodies
+F-blend;Strings + MetalPlate, note 48;level of B minus level of A (dB);0.3256;-;info;
+F-blend;Glass + Chamber, note 48, blend 0;K level (LKFS);-22.9356;-;info;
+F-blend;Glass + Chamber, note 48, blend 0.25;K level (LKFS);-23.6104;-;info;
+F-blend;Glass + Chamber, note 48, blend 0.5;K level (LKFS);-24.2788;-;info;
+F-blend;Glass + Chamber, note 48, blend 0.75;K level (LKFS);-24.9130;-;info;
+F-blend;Glass + Chamber, note 48, blend 1;K level (LKFS);-25.4817;-;info;
+F-blend;Glass + Chamber, note 48;worst dip (-) or bump (+) against the straight line in dB between the ends;-0.070;bad > 4;ok;VoragoVoice::renderOneChunk linear cross-fade of two bodies
+F-blend;Glass + Chamber, note 48;level of B minus level of A (dB);-2.5461;-;info;

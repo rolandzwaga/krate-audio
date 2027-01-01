@@ -1,0 +1,100 @@
+{
+  "findings": [
+    {
+      "title": "Bloom Depth and Cloud Mutation are swamped by the colony: 0 is not off and the upper part of both knobs is clamped",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/systems/vorago_voice.h",
+      "line": "2320-2324",
+      "problem": "applyIdentityLanes ADDS the Partial lane to the user's base and clamps at 1. The lane reads the strongest of 6 or 7 Partial agents, times Ecosystem Depth (default 0.85), so it never rests near 0: over 8 h its 5 % quantile is 0.47 and its median 0.72. The user's Bloom Depth is therefore never the applied depth. This is not about the route being too weak (that is ruled): it is so large that it overrides the base.",
+      "consequence": "At the default Ecosystem Depth, Bloom Depth 0 still plays a full bloom, and Bloom Depth 0.6 to 1.0 all sound the same. Cloud Mutation has the same dead range. Factory presets that author Bloom Depth 0 as 'off' while the colony is on (Resonant Shaft, Smeared Horizon, Singing Colony, Swarm Breath) still get child partials.",
+      "evidence": "bloom_.setDepth(std::clamp(bloomDepthBase_ + partialBloomLaneGain_ * partialEco, 0.0f, 1.0f)); the same expression for cloud_.setMutation. Measured, seed 1, voice 0, 48 kHz, 30 min, Ecosystem Depth 0.85: knob 0.0 -> applied mean 0.682, min 0.332; knob 0.3 -> mean 0.937, at 1.0 for 45.6 % of the time; knob 0.6 -> at 1.0 for 98.6 %; knob 1.0 -> 100 %. Rendered with Bloom Depth 0 and spawn rate 0.01 Hz, minutes 2 to 4: 5.00 live children on average at Ecosystem Depth 0.85, 0.00 at Ecosystem Depth 0.",
+      "suggested_fix": "dsp/include/krate/dsp/systems/vorago_voice.h, applyIdentityLanes: let the lane move the value inside the room the base leaves, without a clamp. Bloom: const float b = bloomDepthBase_; const float lane = std::min(1.0f, partialBloomLaneGain_ * partialEco); bloom_.setDepth(b + lane * std::min(b, 1.0f - b)); this is 0 at b = 0, 1 at b = 1, strictly rising in b for lane < 1, and exactly b at lane 0. Mutation: const float m = mutationBase_; cloud_.setMutation(m + (1.0f - m) * std::min(1.0f, partialMutationLaneGain_ * partialEco)); no clamp, still colony-driven at 0, 0.745 instead of 0.85 at the default base and a 0.70 lane. Both change the default sound, so the user must confirm the law, and the preset claims on bloom and mutation must be re-read.",
+      "failing_test": "TEST_CASE \"VoragoVoice_BloomDepthKnobSurvivesTheColony\" in dsp/tests/unit/systems/vorago_voice_test.cpp, tags [systems][vorago]: prepare a voice at 48 kHz with seed 1 and the default Ecosystem Depth 0.85; for Bloom Depth 0.0, 0.6 and 1.0 run advanceLifeOnly(64) for 10 simulated minutes and average bloom().getDepth() every 0.1 s. Assert the maximum at knob 0.0 is exactly 0.0f, and mean(1.0) - mean(0.6) >= 0.05. Today the mean at knob 0.0 is about 0.68 and the difference between 0.6 and 1.0 is below 0.01."
+    },
+    {
+      "title": "Ghost Event Triggers fires one grain and never again while the colony is on, and never fires at Ghost Peak Level below 0.30",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/systems/vorago_engine.h",
+      "line": "1787-1795",
+      "problem": "The trigger latch watches ghostPeak_ * ghost, where ghost = max(colony lane, scheduler lane) over the voices, and re-arms only at or below kGhostTriggerFall = 0.05 * 0.60 = 0.03. The colony's Ghost lane never gets near 0 at a normal Ecosystem Depth, so after the first rise the latch stays high for good. The rise threshold is also fixed at 0.5 * kGhostBurstPeak = 0.30 although ghostPeak_ is a user parameter (1400), so with Ghost Peak Level under 0.30 no event can reach it.",
+      "consequence": "Parameter 1403 does nothing beyond one grain at the start. Both factory presets that switch it on, Choir of Absence and Haunted Colony (Ecosystem Depth 1.0, peak 1.0), never get their event grains.",
+      "evidence": "if (!ghostTriggerHigh_ && gated >= kGhostTriggerRise) { ... triggerGrain(); } else if (ghostTriggerHigh_ && gated <= kGhostTriggerFall). Engine render, seed 1, one held note, 10 min, triggers on: Ecosystem Depth 0, peak 0.6, event rate 10: 28 ghost events, 25 latch rises. Ecosystem Depth 0.85, same settings: 28 events, 1 rise, ghost request never below 0.422. Depth 1.0, peak 1.0, rate 2 (the Choir of Absence values): 7 events, 1 rise. Depth 0, peak 0.25, rate 10: 28 events, 0 rises.",
+      "suggested_fix": "Latch on the scheduler lane alone, independent of the peak level. vorago_voice.h: add float ghostSchedLane_ = 0.0f with a getter getGhostSchedLane(), write ghostSchedLane_ = lanes.sched[kGhost][0] in applyIdentityLanes beside ghostEcoLane_, clear it in clearRunState. vorago_engine.h, runPreRenderControlStep: take the maximum of getGhostSchedLane() over the rendering voices as ghostSched; replace the gated comparison by ghostPeak_ > 0.0f && ghostSched >= 0.5f for the rise and ghostSched <= 0.05f for the re-arm. At Ecosystem Depth 0 and peak 0.60 this is the same predicate as today, so the existing ghost-extension tests keep their meaning.",
+      "failing_test": "TEST_CASE \"VoragoEngine_GhostTriggersRearmWithColonyOn\" in dsp/tests/unit/systems/vorago_ghost_ext_test.cpp, tags [vorago][ghost]: engine at 48 kHz, seed 1, polyphony 1, setGhostPeakLevel(0.6f), setGhostEventTriggers(true), every voice at setEcosystemDepth(0.85f) and setEventRateScale(10.0f) through the file's existing const_cast route, one held note, 4 minutes. Count the rising edges of isGhostTriggerLatchHigh() and the scheduler events whose getActiveTarget() is GhostBurst and whose getActiveDepth() >= 0.55. Assert at least 2 such events exist and rises >= that count minus 1 (two schedulers can overlap). A second section repeats it with Ghost Peak Level 0.25 and Ecosystem Depth 0. Today the first section reads 1 rise and the second 0."
+    },
+    {
+      "title": "An Event Rate change waits out the old interval, and every load starts on intervals drawn at 1x",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/systems/vorago_voice.h",
+      "line": "2447-2454",
+      "problem": "applyEventRateScale only stores new ranges, which the scheduler reads at its next onset. prepare() sets scale 1.0 and then reset() draws the first wait of both schedulers from 20-90 s and 180-600 s; the saved rate or the Life macro arrives afterwards and cannot shorten that wait. This breaks the scheduler's own binding rule (slow_event_scheduler.h, CONFIGURATION-ORDERING RULE: configure before prepare(), or call reset() after).",
+      "consequence": "At Event Rate 10x (or Life at 1) the first events come after up to 90 s and 10 min instead of 2-9 s and 18-60 s, after every load, sample-rate change or offline render. Turning the knob up during a long wait changes nothing for up to 10 minutes.",
+      "evidence": "prepare(): setEventRateScale(1.0f); applyEventRateScale(); ... reset(). Measured with setEventRateScale(10) right after prepare, seed 0x2F922331: first fast event at 67.8 s, first slow event at 572.6 s, later intervals with a median of 5.6 s and 38.3 s. At 0.1x the first events come at 87.1 s and 403.0 s, before the 200 s and 600 s minimum.",
+      "suggested_fix": "slow_event_scheduler.h: add void rescalePendingWait(double ratio) noexcept that scales only the idle time still ahead: from = std::max(elapsedSamples_, releaseEndSamples_); if (periodSamples_ > from) periodSamples_ = from + (periodSamples_ - from) * ratio; periodSeconds_ = periodSamples_ / sampleRate_. vorago_voice.h, setEventRateScale: when the clamped value differs from eventRateScale_, call it on both schedulers with old / new before storing. A running swell is not touched.",
+      "failing_test": "TEST_CASE \"VoragoVoice_EventRateAppliesToThePendingWait\" in dsp/tests/unit/systems/vorago_voice_test.cpp: for 8 seeds prepare at 48 kHz, setEventRateScale(10.0f), advanceLifeOnly for 61 s; assert scheduler(0) started an event within 9.1 s and scheduler(1) within 60.1 s."
+    },
+    {
+      "title": "A stolen voice replays the same colony, events, breath and tide from second zero",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/systems/vorago_voice.h",
+      "line": "1963-1974",
+      "problem": "silence() and resetForSteal() run clearRunState, which also rewinds ecosystem_, both schedulers, breath_, tide_ and the slot draw to their seeded start. An idle voice keeps its life running between notes (advanceLifeOnly), but a stolen one starts again with the same seed. The engine's own comment calls stealing the normal allocation path, because of the long tails.",
+      "consequence": "With Polyphony 1, or a full pool, every new note repeats exactly the same minutes of movement. Slow events never happen unless a note is held longer than the first wait: 65.6 s and 445.8 s on voice 1 of Seed 1.",
+      "evidence": "clearRunState: ecosystem_.reset(); ... for (auto& s : sched_) { s.reset(); } breath_.reset(); tide_.reset(). Engine render, seed 1, polyphony 1, four different notes of 60 s each: at the end of each note the colony step count is 5625 and agent 0's energy at 53.3 s is 0.022402377, identical for all four; 0 events in 4 minutes.",
+      "suggested_fix": "Give clearRunState a second argument, bool keepLife, false for reset() and resetForRecovery(), true for resetForSteal() and for the silence() call in VoragoEngine::teardownAndStart. When it is true, skip ecosystem_.reset(), the sched_ / breath_ / tide_ resets and the slotDrawRng_ / eventWasActive_ / drawnSlot_ loop. VoragoEngine::silence() (panic) must still rewind, so pass the flag explicitly rather than changing silence() for both callers.",
+      "failing_test": "TEST_CASE \"VoragoEngine_StealKeepsTheVoicesLife\" in dsp/tests/unit/systems/vorago_engine_test.cpp: polyphony 1, hold a note for 5 s, play a second note, and assert getVoice(0).ecosystem().getControlStepCount() does not fall across the steal."
+    },
+    {
+      "title": "Breathing Depth clips above about one third: the gravity swing turns into a near square wave",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/systems/vorago_voice.h",
+      "line": "2434-2435",
+      "problem": "The breath lane is 3.0 * depth * shape, and the sum with the gravity base is clamped to +/-1. Every Breathing Depth above 0.333 runs into the clamp even with Gravity at 0; a Gravity base away from 0 clips one side sooner. The comment says the lane stays linear in its depth, but the value the resonators read does not.",
+      "consequence": "The upper two thirds of the knob add no swing. They only make the peaks jump between the two extremes and rest there. Presets at 0.50 to 0.85 (Slow Bloom 0.85, Smeared Horizon 0.70) sit in that region.",
+      "evidence": "breathGravityLane_ = kBreathGravityLaneGain * breath_.getCurrentValue(); resonance_.setGravity(std::clamp(gravityBase_ + breathGravityLane_, -1.0f, 1.0f)). Measured share of time with |lane| >= 1: 0 % at depth 0.30, 21.8 % at 0.35, 55.2 % at 0.50, 69.6 % at 0.70, 79.2 % at 1.00.",
+      "suggested_fix": "vorago_voice.h: keep the ruled swing of 0.90 at depth 0.30 but let it approach 1 smoothly. Store breathingDepthUser_ in setBreathingDepth, call breath_.setDepth(1.0f - std::pow(1.0f - d, 6.4557f)), which gives 0, 0.90 and 1.0 at d = 0, 0.30 and 1, set kBreathGravityLaneGain to 1.0f, and return the stored value from getBreathingDepth(). The gain 3.0 was a user ruling (13c B-12), so confirm the curve.",
+      "failing_test": "TEST_CASE \"VoragoVoice_BreathingDepthDoesNotClip\" in dsp/tests/unit/systems/vorago_voice_test.cpp: at depths 0.5, 0.7 and 1.0 run 10 simulated minutes of advanceLifeOnly and assert resonance gravity reads |g| >= 0.9999 for less than 15 % of the control steps, and that the swing at 0.30 is still 0.90 within 0.01."
+    },
+    {
+      "title": "Most loop-wake events and about half of the ghost events are hidden behind the colony lane",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/systems/vorago_voice.h",
+      "line": "2313-2318",
+      "problem": "A scheduled event and the colony are combined with max(). The loop lane is 2.5 times the colony output and sits at the clamp 1.0 for almost half of the time; the ghost lane rarely falls below 0.43. An event with a drawn depth between 0.4 and 1.0 on such a slot changes nothing.",
+      "consequence": "Two of the five event families mostly do nothing at the default Ecosystem Depth, so the audible event rate is well below the one the Event Rate knob promises.",
+      "evidence": "combineWake(loopWakeBase_[l], std::min(1.0f, kLoopWakeLaneGain * lanes.eco[kFeedback][l]), lanes.sched[kFeedback][l]). 8 h, seed 1, averaged over the slots a family can draw: events whose depth is not above max(base, colony lane) at full swell: loop 81.5 of 121 (67 %), ghost 67 of 142 (47 %), noise 24.8 of 106 (23 %), peak 12 of 107 (11 %). Seed 0x2F922331 at 10x: loop 71 %, ghost 46 %. Loop lane at 1.0 for 45.9 % of slot time.",
+      "suggested_fix": "vorago_voice.h: in combineWake let the event use the room that is left: const float held = std::max(base, eco); return held + (1.0f - held) * sched; it is still never below either input and exactly the base at 0 / 0. In gatherSchedulerLanes draw the slot among the slots of the family whose colony lane is below the family's mean, so a loop event does not land on a loop already at 1.0. The max rule is FR-023 and the 2.5 gain a ruled rung, so the user must confirm.",
+      "failing_test": "TEST_CASE \"VoragoVoice_EventRaisesTheWakeItTargets\" in dsp/tests/unit/systems/vorago_voice_test.cpp: assert combineWake(0.45f, 0.70f, 0.60f) > 0.70f, combineWake(b, 0, 0) == b and the result <= 1 over a grid of inputs."
+    },
+    {
+      "title": "Below Event Rate 0.30x the slow scheduler is a fixed 600 s metronome",
+      "severity": "low",
+      "file": "dsp/include/krate/dsp/systems/vorago_voice.h",
+      "line": "2451-2452",
+      "problem": "180-600 s divided by a scale of 0.30 or less lies wholly at or above the scheduler's 600 s ceiling, so both bounds collapse to 600 s.",
+      "consequence": "From 0.10x to 0.30x the knob no longer changes the slow events, and their spacing loses all randomness (Teeming ships at 0.14x).",
+      "evidence": "kMaxIntervalSeconds = 600.0f; measured at 0.1x over 8 h: 47 slow intervals, minimum 600.0 s, median 600.0 s, maximum 600.0 s.",
+      "suggested_fix": "slow_event_scheduler.h: raise kMaxIntervalSeconds to 6000.0f, which covers 600 s / 0.1, and update the edge-case test that pins 600.",
+      "failing_test": ""
+    }
+  ],
+  "covered": [
+    "dsp/include/krate/dsp/systems/ecosystem_engine.h",
+    "dsp/include/krate/dsp/processors/slow_event_scheduler.h",
+    "dsp/include/krate/dsp/systems/vorago_voice.h",
+    "dsp/include/krate/dsp/systems/vorago_engine.h",
+    "dsp/include/krate/dsp/processors/breathing_modulator.h",
+    "dsp/include/krate/dsp/processors/tidal_modulator.h",
+    "plugins/vorago/src/parameters/ecosystem_params.h",
+    "plugins/vorago/src/parameters/events_params.h",
+    "plugins/vorago/src/parameters/life_params.h",
+    "tools/vorago_preset_defs.h"
+  ],
+  "not_checked": [
+    "Long-run colony health was measured, no defect: 8 h on three seeds (one voice each) and 4 h on four Sync / Self Affinity corners kept the total energy within 4e-14 of 1, with 0 pool violations, 0 non-finite repairs, no dead or frozen agent and no kind above 41 % of the energy. The other 13 seeds and voices 2 to 6 were not run.",
+    "The findings were measured on the DSP classes directly, not through the plugin's Processor or by listening; the proposed fixes were not built or rendered.",
+    "The audible size of the noise, peak level, wander, loop gain and coupling lever spans was not measured, only their ranges, indices and clamping.",
+    "Live Seed changes while a voice sounds were read in the code only.",
+    "Process note for whoever runs this stage: at about 18:55 this hunter ran 'pkill -x probe', which matches by name. Another agent's process named 'probe' (verify-SER-053-4 and verify-SER-032 had one built at 18:49 to 18:51) may have been stopped; if one of them reported a probe that ended early, rerun it."
+  ]
+}

@@ -1,0 +1,69 @@
+{
+  "findings": [
+    {
+      "title": "Bloom never grows an octave, even into empty space: silent partials block it, so most children only beat against a partial that already sounds",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/systems/bloom_engine.h",
+      "line": "1433-1439",
+      "problem": "The list of ratios that a child must stay 24 cents away from contains every slot below scanEnd with a finite, positive ratio. The amplitude is not tested, although the parent scan a few lines above does skip silent slots. Vorago always passes at least 8 parent slots with the ratios 1 to 8 and sets the slots above the user's partial count to amplitude 0 (vorago_voice.h updateSpectrumTarget). So with a low Richness the octave of a sounding partial is refused because a partial that nobody hears is registered there. In gongs the strongest energy transfer goes to a mode near twice the frequency, and in plates the new partials appear above the ones that sound.",
+      "consequence": "Low Richness settings (0.10, 0.30, 0.40 and 0.45 in factory presets, one of them commented 'sparse, so the buds stand out') are the only ones where an octave child could be a really new partial, and it never happens. 59 to 66 % of the children land 24 to 50 cents beside a sounding partial, where the ear hears slow beating (0.8 to 1.6 Hz at 55 Hz) and not a new partial. The exact octaves above Richness 0.55 stay blocked by sounding partials; that part is documented (spec Q2, FR-026) and is not this finding.",
+      "evidence": "Code: `if (!detail::isFinite(r) || r <= 0.0f) { continue; } pushOccupied(std::log2(r));`. Measured with the real BloomEngine, 20,000 seeds, 2 children per event, Vorago's amplitude law: exact octaves 0 of 39,891 children at Richness 0.40 (5 partials), 0 of 39,907 at 0.30, 0 of 39,766 at 0.10. With an amplitude test added to the line above: 22.4 %, 29.1 % and 19.6 % exact octaves; children above the highest sounding partial go from 2.9 % to 33.1 % at Richness 0.40; children within 50 cents of a sounding partial go from 64.2 % to 43.9 %. Richness 0.70 (the default) does not change at all.",
+      "suggested_fix": "dsp/include/krate/dsp/systems/bloom_engine.h, BloomEngine::runEvent, the loop that builds the spacing set (line 1433): also skip a slot with `!detail::isFinite(amplitudes[i]) || amplitudes[i] <= kSilentParentAmplitude`, the same test as the parent scan. Live children are still pushed by the second loop. Update the comment of fillWellSpacedParents in bloom_engine_test.cpp, which says that silent slots are part of the occupancy set. Accepted side effect: when Richness is raised later, a parent can appear on the pitch of a living child until that child fades out.",
+      "failing_test": "TEST_CASE(\"BloomEngine_SilentPartialDoesNotBlockAnOctave\", \"[bloom_engine]\") in dsp/tests/unit/systems/bloom_engine_test.cpp: capacity 14, 6 child slots, 8 parent slots with ratios 1 to 8, amplitudes n^-2 for n <= 3 and 0 above, relation weights octave 1, fifth 0, neighbour 0; one event for each of 200 seeds. Assert that at least one child is not a fallback and has the ratio 4 or 6 exactly. Today every child is a fallback.",
+      "sources": [
+        "O. Thomas, C. Vergez, C. Touze, Nonlinear phenomena in musical acoustics (handbook chapter, preprint HAL hal-04963751), section 3, Eq. (3) and the text on internal resonance (omega2 close to 2 omega1, 'strong transfer of energy'), and section 5.1 (energy flux from low to high frequencies, higher frequencies appear after a short delay). Read in the preprint.",
+        "S. Poirot, S. Bilbao, R. Kronland-Martinet, A Simplified and Controllable Model of Mode Coupling for Addressing Nonlinear Phenomena in Sound Synthesis Processes (preprint, HAL hal-04355480), section 3.2 Eq. (9) and section 7.1 Eq. (33): transfers 'allow the progressive appearance of higher frequency components'. Read in the preprint."
+      ]
+    },
+    {
+      "title": "On low notes Weight and Mass raise only energy below 40 Hz: nothing changes above 80 Hz, but the peak level rises by up to 9 dB",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/systems/vorago_macro_matrix.h",
+      "line": "541-546",
+      "problem": "Weight (+9 dB) and Mass (+6 dB) add the same offset to all three sub tones, whatever their frequency. At A1 (55 Hz) the tones are at 13.75, 27.5 and 36.7 Hz. They are sines, and the sub drive stays at its 3 dB default because nothing in Vorago sets it, so almost no harmonics are made that a speaker without deep bass could play. The ear can rebuild a missing low tone only from its harmonics. Both macros were tuned on energy below 80 Hz at C3 only, where the octave below is at 65 Hz.",
+      "consequence": "Turning Weight up on an A1 drone is silent on most small and medium speakers, while it takes 5 dB of headroom (9 dB together with Mass) before the cavern, the tape stage and the limiter. In the preset Weighted Deep the loudest sub tone is f/4, which is 13.75 Hz at A1 and is gated off completely below 48 Hz. PAPER CHECK (Moller and Pedersen 2004, Fig. 10: thresholds 78 / 69 / 60 / 51.5 dB SPL at 20 / 25 / 31.5 / 40 Hz, about 65 at 27.5 and 91 at 13.75): this energy is inaudible only on small speakers or at low level. On full-range speakers at 75 dB SPL in total, for an A1 drone, Weight 0 to 1 lifts the 27.5 and 36.7 Hz tones from 5 to 13 dB above the threshold; the 13.75 Hz tone is never heard.",
+      "evidence": "Code: `.target = VoragoMacroTarget::SubToneLevelOffsetDb, .base = 0.0f, .amount = 9.0f`; applySubToneLevels(): `sub_.setToneLevelDb(t, subToneBaseDb_[t] + subToneOffsetDb_)`. VoragoEngine render, default settings, one held note, seconds 20 to 60, mono RMS in dBFS. A1: below 40 Hz -29.4 at default, -21.4 with Weight 1, -18.5 with Weight and Mass 1; above 80 Hz -39.4, -39.0, -37.3; peak -16.8, -11.8, -7.9. C3: below 80 Hz -29.2, -21.0, -18.4. SubharmonicEngine alone at 55 Hz with a 0.178 peak sine as input: the third harmonic of f/2 (82.5 Hz) is 50 dB below f/2 at default level and 33 dB below it at +9 dB.",
+      "suggested_fix": "dsp/include/krate/dsp/systems/vorago_engine.h: in applySubToneLevels() and setSubToneLevelDb() scale only a positive subToneOffsetDb_ per tone by clamp((toneHz - 20) / 20, 0, 1), with toneHz = sub_.getToneFrequencyHz(t), and call applySubToneLevels() after sub_.setFundamentalHz(lowest) in the control step (the level ramps smooth it). This gives the headroom back. To make the macro audible on low notes it also needs harmonics, for example a triangle for f/2 (setToneWaveform) when f/2 is below 40 Hz; raising the drive does not help (12 dB gives only 21 dB below f/2 at +9 dB and lowers f/2 by 3 dB). That part changes the sound and needs the user's ear. PAPER CHECK: a ramp that fades the boost out must not remove the audible 27.5 Hz tone; use clamp((toneHz - 16) / 9, 0, 1). To be heard on small speakers, add harmonics as Larsen and Aarts 2002 do (section 2.1: made from 20-70 Hz, kept at 70-140 Hz, with a generator that is linear in amplitude, so no tanh drive): 3f/2 and 5f/2 after the saturator, from the unit sine s of the f/2 tone, as 3s - 4s^3 and 5s - 20s^3 + 16s^5, starting at -16 and -22 dB relative to f/2, scaled by the Weight / Mass boost (none at 0), fading out for f/2 from 40 to 80 Hz. These levels are a calculation, not a prototype: a listening decision for the user.",
+      "failing_test": "TEST_CASE(\"VoragoMacro_WeightDoesNotRaiseInaudibleSubs\", \"[systems][vorago]\") in dsp/tests/unit/systems/vorago_macro_test.cpp: prepare an engine, apply Weight = 1, hold MIDI note 33 for a few control chunks; assert that subharmonic().getToneLevelDb(1) (13.75 Hz) stays within 0.1 dB of its base of -24 dB, and that the same tone at note 60 (65 Hz) is at -15 dB. Today it is -15 dB at both notes.",
+      "sources": [
+        "J. H. E. Cartwright, D. L. Gonzalez, O. Piro, Pitch perception: A dynamical-systems perspective, PNAS 98 (2001), 4855-4859, arXiv nlin/0210065, Fig. 1c and the section 'Virtual Pitch': a tone without its fundamental keeps its pitch through its harmonics. Read in full text.",
+        "E. Larsen, R. M. Aarts, Reproducing Low-Pitched Signals through Small Loudspeakers, J. Audio Eng. Soc. 50(3), 2002: perceived bass is raised by non-linear processing and not by radiated low-frequency power. Only the abstract was read, second-hand through a search result.",
+        "H. Moller, C. S. Pedersen, Hearing at low and infrasonic frequencies, Noise and Health 6(23), 2004, Fig. 10; read directly",
+        "E. Larsen, R. M. Aarts, 2002, section 2.1 and Appendix 3; read directly"
+      ]
+    },
+    {
+      "title": "With Weight and Mass both at full, the shared sub saturator makes an off-key tone at 11/12 of the note",
+      "severity": "low",
+      "file": "dsp/include/krate/dsp/systems/subharmonic_engine.h",
+      "line": "1264-1266",
+      "problem": "The three sub tones are summed before one tanh stage, so 2f/3 + f/2 - f/4 gives a combination tone at 11f/12, about 1.5 semitones under the note.",
+      "consequence": "A faint flutter at f/12 (4.6 Hz at A1) against the note itself, only at the top of both macros.",
+      "evidence": "`y = saturator_.processSample(y)` on the sum; measured at 55 Hz: 11f/12 at -73 dB by default, -48 dB at +9 dB, -35 dB at +15 dB (f/2 is then at -8 dB).",
+      "suggested_fix": "SubharmonicEngine::renderChunk: saturate the 2f/3 tone apart from the two octave tones, or leave it out of the drive.",
+      "failing_test": "",
+      "sources": [
+        "J. H. E. Cartwright, D. L. Gonzalez, O. Piro, Pitch perception: A dynamical-systems perspective, PNAS 98 (2001), arXiv nlin/0210065, Appendix: combination tones of passive non-linearities. Read in full text."
+      ]
+    }
+  ],
+  "covered": [
+    "dsp/include/krate/dsp/systems/subharmonic_engine.h",
+    "dsp/include/krate/dsp/processors/sub_oscillator.h",
+    "dsp/include/krate/dsp/systems/bloom_engine.h",
+    "dsp/include/krate/dsp/systems/vorago_macro_matrix.h (Darkness, Weight, Mass and Pressure rows)",
+    "dsp/include/krate/dsp/systems/vorago_voice.h (updateSpectrumTarget, applyIdentityLanes, tilt and richness setters)",
+    "dsp/include/krate/dsp/systems/vorago_engine.h (sub level setters, lowest-note selection)",
+    "dsp/include/krate/dsp/systems/harmonic_cloud.h (recalculateAmplitudes)",
+    "tools/vorago_preset_defs.h (the sub, Weight, Mass and Richness entries)"
+  ],
+  "not_checked": [
+    "From which level an added octave below or fifth below moves the heard pitch: none of the sources that were read gives a level threshold, so there is no number to compare the -18, -24 and -30 dB defaults with.",
+    "Hearing thresholds below 40 Hz: H. Moller and C. S. Pedersen, Hearing at low and infrasonic frequencies, Noise and Health 6(23), 2004, host vbn.aau.dk is blocked here.",
+    "How strong harmonics must be for bass on small speakers: R. M. Aarts papers, host www.sps.tue.nl is blocked here; the AES library copy is for members.",
+    "A fifth below against a chord: read in the code only (2f/3 of the lowest sounding note, whatever the chord is); no listening study was compared.",
+    "Roughness and critical-band papers (Plomp and Levelt 1965) were not opened, so the beating in the bloom finding is given as a rate and not as a roughness value.",
+    "Already reported by other agents and not repeated: child pitch stretched by slot, child level against tilt, sub that stays on a released note, sub with tracking under 100 %, sub through the smear.",
+    "Checked, no defect found: the sine dividers are phase locked and showed no reset noise above -100 dB at the few frequencies measured; no voice partial lies on a divided tone, because the sub follows the lowest sounding note."
+  ]
+}

@@ -1,0 +1,20 @@
+name;setup;metric;value;bar;verdict;suspect
+B-comb;NoiseOrganism alone, MetallicHiss, spread 0, feedback 0.9 over feedback 0, wander off, fundamental 20 Hz;measured 20.00 Hz, off (%);0.000;bad > 1;ok;NoiseOrganism::updateCombControl
+B-comb;NoiseOrganism alone, MetallicHiss, spread 0, feedback 0.9 over feedback 0, wander off, fundamental 20 Hz;peak to dip of the comb, 300..3300 Hz (dB);22.0008;-;info;
+B-comb;NoiseOrganism alone, MetallicHiss, spread 0, feedback 0.9 over feedback 0, wander off, fundamental 60 Hz;measured 60.00 Hz, off (%);-0.000;bad > 1;ok;NoiseOrganism::updateCombControl
+B-comb;NoiseOrganism alone, MetallicHiss, spread 0, feedback 0.9 over feedback 0, wander off, fundamental 60 Hz;peak to dip of the comb, 300..3300 Hz (dB);24.5635;-;info;
+B-comb;NoiseOrganism alone, MetallicHiss, spread 0, feedback 0.9 over feedback 0, wander off, fundamental 220 Hz;measured 220.07 Hz, off (%);0.031;bad > 1;ok;NoiseOrganism::updateCombControl
+B-comb;NoiseOrganism alone, MetallicHiss, spread 0, feedback 0.9 over feedback 0, wander off, fundamental 220 Hz;peak to dip of the comb, 300..3300 Hz (dB);25.3686;-;info;
+B-comb;NoiseOrganism alone, MetallicHiss, spread 0, feedback 0.9 over feedback 0, wander on, fundamental 220 Hz;measured 219.28 Hz, off (%);-0.327;bad > 1;ok;NoiseOrganism::updateCombControl
+B-comb;NoiseOrganism alone, MetallicHiss, spread 0, feedback 0.9 over feedback 0, wander on, fundamental 220 Hz;peak to dip of the comb, 300..3300 Hz (dB);21.4636;-;info;
+B-comb;NoiseOrganism alone, MetallicHiss, spread 0, feedback 0.9 over feedback 0, wander off, fundamental 900 Hz;measured 901.40 Hz, off (%);0.155;bad > 1;ok;NoiseOrganism::updateCombControl
+B-comb;NoiseOrganism alone, MetallicHiss, spread 0, feedback 0.9 over feedback 0, wander off, fundamental 900 Hz;peak to dip of the comb, 300..3300 Hz (dB);25.4567;-;info;
+B-comb;NoiseOrganism alone, MetallicHiss, spread 0, feedback 0.9 over feedback 0, wander off, fundamental 1500 Hz;measured 999.99 Hz, off (%);-33.334;bad > 1;bad;NoiseOrganism::updateCombBaseDelays (delay floor 1 ms)
+B-comb;NoiseOrganism alone, MetallicHiss, spread 0, feedback 0.9 over feedback 0, wander off, fundamental 1500 Hz;peak to dip of the comb, 300..3300 Hz (dB);25.5782;-;info;
+B-comb;NoiseOrganism alone, MetallicHiss, spread 0, feedback 0.9 over feedback 0, wander off, fundamental 3000 Hz;measured 999.99 Hz, off (%);-66.667;bad > 1;bad;NoiseOrganism::updateCombBaseDelays (delay floor 1 ms)
+B-comb;NoiseOrganism alone, MetallicHiss, spread 0, feedback 0.9 over feedback 0, wander off, fundamental 3000 Hz;peak to dip of the comb, 300..3300 Hz (dB);25.5782;-;info;
+B-comb;NoiseOrganism alone, MetallicHiss, spread 0, feedback 0.9 over feedback 0, wander off, fundamental 8000 Hz;measured 999.99 Hz, off (%);-87.500;bad > 1;bad;NoiseOrganism::updateCombBaseDelays (delay floor 1 ms)
+B-comb;NoiseOrganism alone, MetallicHiss, spread 0, feedback 0.9 over feedback 0, wander off, fundamental 8000 Hz;peak to dip of the comb, 300..3300 Hz (dB);25.5782;-;info;
+B-comb;NoiseOrganism alone, fundamental 1000 Hz against 1500 Hz;largest difference of the spectra (dB);0.0000;bad < 0.1 (the knob does nothing);bad;NoiseOrganism::updateCombBaseDelays: delay floor 1 ms, parameter range to 19845 Hz
+B-comb;NoiseOrganism alone, fundamental 1000 Hz against 8000 Hz;largest difference of the spectra (dB);0.0000;bad < 0.1 (the knob does nothing);bad;NoiseOrganism::updateCombBaseDelays: delay floor 1 ms, parameter range to 19845 Hz
+B-comb;NoiseOrganism alone, fundamental 1000 Hz against 19845 Hz;largest difference of the spectra (dB);0.0000;bad < 0.1 (the knob does nothing);bad;NoiseOrganism::updateCombBaseDelays: delay floor 1 ms, parameter range to 19845 Hz

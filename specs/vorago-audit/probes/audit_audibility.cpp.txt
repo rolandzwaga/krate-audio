@@ -1,0 +1,748 @@
+// Vorago audit - AUDIBILITY PROBE (audit_audibility). Hidden case, [.][audit-probe].
+// Renders through the real Processor (PresetHost) and writes raw features per render; the
+// verdicts are computed afterwards by analyze.js. Environment:
+//   VORAGO_AUDIT_OUT   output folder            VORAGO_AUDIT_PART  any of "HAWBCN" (default all)
+//   VORAGO_AUDIT_THREADS (default 4)
+#include "unit/param_table_expected.h"
+#include "preset_test_support.h"
+
+#include <k_weighting.h>
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <algorithm>
+#include <cmath>
+#include <complex>
+#include <cstdio>
+#include <cstdlib>
+#include <filesystem>
+#include <functional>
+#include <map>
+#include <mutex>
+#include <string>
+#include <vector>
+
+namespace {
+
+namespace V = ::Vorago;
+namespace D = ::Vorago::PresetDefs;
+using Steinberg::Vst::ParamID;
+using Vec = std::vector<float>;
+constexpr double kSr = 48000.0;
+constexpr int kBands = 24;
+using Norm = std::vector<std::pair<ParamID, double>>;
+
+const VoragoTest::ExpectedParamRow& row(ParamID id) {
+    for (const auto& r : VoragoTest::kExpectedParams)
+        if (r.id == id) return r;
+    std::abort();
+}
+double nrm(ParamID id, double plain) {
+    const auto& r = row(id);
+    switch (r.taper) {
+        case V::Taper::Log: return Krate::Plugins::logMapToNormalized(plain, r.minPlain, r.maxPlain);
+        case V::Taper::OffsetLog: return V::offsetLogToNormalized(plain, r.minPlain, r.maxPlain, r.eps);
+        default: return std::clamp((plain - r.minPlain) / (r.maxPlain - r.minPlain), 0.0, 1.0);
+    }
+}
+
+struct Spec {
+    std::vector<std::uint8_t> comp;
+    Norm block0;
+    struct Timed { double t; ParamID id; double v; };
+    std::vector<Timed> timed;
+    std::vector<std::int16_t> notes{36};
+    double off = -1;  // note-off time
+    double end = 16;
+};
+struct Audio { Vec L, R; };
+
+Audio render(const Spec& s) {
+    VoragoTest::PresetHost host;
+    if (host.prepare(kSr, 512) != Steinberg::kResultOk) std::abort();
+    if (!s.comp.empty() && host.loadState(s.comp) != Steinberg::kResultOk) std::abort();
+    Krate::Test::EventList ev;
+    Krate::Test::ParameterChanges pc;
+    const long long total = std::llround(s.end * kSr) / 512 * 512;
+    const long long offAt = s.off >= 0 ? std::llround(s.off * kSr) : -1;
+    Audio a;
+    a.L.reserve(static_cast<std::size_t>(total));
+    a.R.reserve(static_cast<std::size_t>(total));
+    for (long long at = 0; at < total; at += 512) {
+        ev.clear();
+        pc.clear();
+        std::map<ParamID, double> changes;  // one point per ID
+        if (at == 0) {
+            for (const auto& [id, v] : s.block0) changes[id] = v;
+            for (const auto n : s.notes) ev.addNoteOn(n, 100.0f / 127.0f, 0);
+        }
+        for (const auto& t : s.timed) {
+            const long long x = std::llround(t.t * kSr);
+            if (x >= at && x < at + 512) changes[t.id] = t.v;
+        }
+        for (const auto& [id, v] : changes) pc.addChange(id, v);
+        if (offAt >= at && offAt < at + 512)
+            for (const auto n : s.notes) ev.addNoteOff(n, static_cast<Steinberg::int32>(offAt - at));
+        if (host.process(512, ev.getEventCount() > 0 ? &ev : nullptr,
+                         pc.getParameterCount() > 0 ? &pc : nullptr) != Steinberg::kResultOk)
+            std::abort();
+        a.L.insert(a.L.end(), host.outL().begin(), host.outL().end());
+        a.R.insert(a.R.end(), host.outR().begin(), host.outR().end());
+    }
+    return a;
+}
+
+void fft(std::vector<std::complex<float>>& a) {
+    const std::size_t n = a.size();
+    static std::once_flag once;
+    static std::vector<std::complex<float>> tw;
+    std::call_once(once, [n] {
+        tw.resize(n / 2);
+        for (std::size_t k = 0; k < n / 2; ++k)
+            tw[k] = std::polar(1.0f, static_cast<float>(-6.283185307179586 * static_cast<double>(k) / static_cast<double>(n)));
+    });
+    for (std::size_t i = 1, j = 0; i < n; ++i) {
+        std::size_t bit = n >> 1;
+        for (; (j & bit) != 0; bit >>= 1) j ^= bit;
+        j ^= bit;
+        if (i < j) std::swap(a[i], a[j]);
+    }
+    for (std::size_t len = 2; len <= n; len <<= 1) {
+        const std::size_t h = len / 2, st = n / len;
+        for (std::size_t i = 0; i < n; i += len)
+            for (std::size_t k = 0; k < h; ++k) {
+                const auto u = a[i + k];
+                const auto v = a[i + k + h] * tw[k * st];
+                a[i + k] = u + v;
+                a[i + k + h] = u - v;
+            }
+    }
+}
+double db(double p) { return 10.0 * std::log10(std::max(p, 1e-20)); }
+double bandEdge(int b) { return 25.0 * std::pow(800.0, static_cast<double>(b) / kBands); }
+
+/// Feature line: name=value pairs; vectors comma separated.
+std::string features(const Audio& a, double off) {
+    const std::size_t n = a.L.size();
+    const double dur = static_cast<double>(n) / kSr;
+    const double held = (off >= 0 && off < dur) ? off : dur;  // steady features end at note-off
+    std::string out;
+    const auto put = [&out](const char* k, double v) {
+        char b[64];
+        std::snprintf(b, sizeof b, " %s=%.3f", k, v);
+        out += b;
+    };
+    // 100 ms RMS time line (channel power mean)
+    const std::size_t w = 4800;
+    std::vector<double> tl;
+    float peak = 0;
+    for (std::size_t i = 0; i + w <= n; i += w) {
+        double s = 0;
+        for (std::size_t k = i; k < i + w; ++k) {
+            s += 0.5 * (static_cast<double>(a.L[k]) * a.L[k] + static_cast<double>(a.R[k]) * a.R[k]);
+            peak = std::max({peak, std::fabs(a.L[k]), std::fabs(a.R[k])});
+        }
+        tl.push_back(db(s / static_cast<double>(w)));
+    }
+    const auto heldN = std::min(tl.size(), static_cast<std::size_t>(held * 10));
+    const auto meanDb = [&tl](std::size_t from, std::size_t to) {
+        double p = 0;
+        for (std::size_t i = from; i < to; ++i) p += std::pow(10.0, tl[i] / 10);
+        return db(p / static_cast<double>(std::max<std::size_t>(1, to - from)));
+    };
+    const double fin = meanDb(heldN >= 20 ? heldN - 20 : 0, heldN);
+    double t40 = -1, t10 = -1;
+    for (std::size_t i = 0; i < heldN; ++i) {
+        if (t40 < 0 && tl[i] >= -40) t40 = 0.1 * static_cast<double>(i);
+        if (t10 < 0 && tl[i] >= fin - 10) t10 = 0.1 * static_cast<double>(i);
+    }
+    double tail = -1;
+    if (off >= 0 && off < dur) {
+        tail = dur - off;
+        for (std::size_t i = heldN; i < tl.size(); ++i)
+            if (tl[i] < fin - 40) { tail = 0.1 * static_cast<double>(i - heldN); break; }
+        put("tailEndDb", tl.back() - fin);
+    }
+    // K level, correlation, mono loss, near-ceiling share over the held part
+    const auto hn = std::min(n, static_cast<std::size_t>(held * kSr));
+    Krate::DSP::TestUtils::KWeightingFilter kl, kr;
+    kl.prepare(kSr);
+    kr.prepare(kSr);
+    double kp = 0, ll = 0, rr = 0, lr = 0;
+    for (std::size_t i = 0; i < hn; ++i) {
+        const double yl = kl.process(a.L[i]), yr = kr.process(a.R[i]);
+        kp += yl * yl + yr * yr;
+        ll += static_cast<double>(a.L[i]) * a.L[i];
+        rr += static_cast<double>(a.R[i]) * a.R[i];
+        lr += static_cast<double>(a.L[i]) * a.R[i];
+    }
+    // K level of the last third of the held part (the "level" of a preset)
+    Krate::DSP::TestUtils::KWeightingFilter l2, r2;
+    l2.prepare(kSr);
+    r2.prepare(kSr);
+    double lp = 0;
+    std::size_t lc = 0;
+    for (std::size_t i = 0; i < hn; ++i) {
+        const double yl = l2.process(a.L[i]), yr = r2.process(a.R[i]);
+        if (i >= hn * 2 / 3) { lp += yl * yl + yr * yr; ++lc; }
+    }
+    put("klevel", -0.691 + db(kp / static_cast<double>(hn)));
+    put("klate", -0.691 + db(lp / static_cast<double>(std::max<std::size_t>(1, lc))));
+    put("corr", lr / std::sqrt(std::max(ll * rr, 1e-30)));
+    put("monoLoss", db((ll + rr) / 2) - db((ll + rr + 2 * lr) / 4));
+    std::size_t hot = 0, frames = 0;
+    for (std::size_t i = 0; i + 480 <= hn; i += 480, ++frames) {
+        float m = 0;
+        for (std::size_t k = i; k < i + 480; ++k) m = std::max({m, std::fabs(a.L[k]), std::fabs(a.R[k])});
+        if (m >= 0.891f) ++hot;  // within 0.7 dB of the -0.3 dBFS ceiling
+    }
+    put("hotShare", static_cast<double>(hot) / static_cast<double>(std::max<std::size_t>(1, frames)));
+    put("peakDb", 20 * std::log10(std::max(peak, 1e-9f)));
+    put("t40", t40);
+    put("t10", t10);
+    put("tail", tail);
+    // level movement: std dev of 0.5 s levels after the onset (t10)
+    {
+        std::vector<double> v;
+        for (std::size_t i = static_cast<std::size_t>(std::max(0.0, t10) * 10); i + 5 <= heldN; i += 5) v.push_back(meanDb(i, i + 5));
+        double m = 0, q = 0;
+        for (double x : v) m += x;
+        m /= std::max<std::size_t>(1, v.size());
+        for (double x : v) q += (x - m) * (x - m);
+        put("levMove", std::sqrt(q / std::max<std::size_t>(1, v.size())));
+    }
+    // spectra: 16384-point Hann frames (L and R powers added), hop 8192, one-second groups
+    constexpr std::size_t kN = 16384;
+    const auto secs = static_cast<std::size_t>(dur);
+    std::vector<std::vector<double>> spec(secs, std::vector<double>(kN / 2 + 1, 0.0));
+    std::vector<int> cnt(secs, 0);
+    std::vector<std::complex<float>> x(kN);
+    double wsum = 0;
+    for (std::size_t i = 0; i < kN; ++i) {
+        const double h = 0.5 - 0.5 * std::cos(6.283185307179586 * static_cast<double>(i) / kN);
+        wsum += h * h;
+    }
+    static const std::vector<float> win = [] {
+        std::vector<float> h(kN);
+        for (std::size_t i = 0; i < kN; ++i)
+            h[i] = static_cast<float>(0.5 - 0.5 * std::cos(6.283185307179586 * static_cast<double>(i) / kN));
+        return h;
+    }();
+    for (std::size_t i = 0; i + kN <= n; i += kN / 2) {
+        const auto sec = static_cast<std::size_t>(static_cast<double>(i + kN / 2) / kSr);
+        if (sec >= secs) break;
+        // two real channels in one complex FFT: |Z(k)|^2 + |Z(N-k)|^2 = 2 (|L|^2 + |R|^2)
+        for (std::size_t k = 0; k < kN; ++k) x[k] = {win[k] * a.L[i + k], win[k] * a.R[i + k]};
+        fft(x);
+        for (std::size_t k = 0; k <= kN / 2; ++k) {
+            const double p = (std::norm(x[k]) + std::norm(x[(kN - k) % kN])) / 2.0;  // L + R power
+            spec[sec][k] += p * ((k == 0 || k == kN / 2) ? 0.5 : 1.0) / (wsum * kN);  // -> mean of L, R
+        }
+        ++cnt[sec];
+    }
+    for (std::size_t s = 0; s < secs; ++s)
+        for (double& v : spec[s]) v /= std::max(1, cnt[s]);
+    const double df = kSr / kN;
+    const auto bands = [&](const std::vector<double>& p) {
+        std::vector<double> b(kBands, 0.0);
+        for (std::size_t k = 1; k <= kN / 2; ++k) {
+            const double f = static_cast<double>(k) * df;
+            if (f < 25 || f >= 20000) continue;
+            const int j = std::min(kBands - 1, static_cast<int>(std::log(f / 25.0) / std::log(800.0) * kBands));
+            b[static_cast<std::size_t>(j)] += p[k];
+        }
+        return b;
+    };
+    std::vector<double> ltot(kN / 2 + 1, 0.0), cents;
+    const auto heldS = std::min(secs, static_cast<std::size_t>(held + 0.5));
+    for (std::size_t s = 0; s < heldS; ++s) {
+        double num = 0, den = 0;
+        for (std::size_t k = 1; k <= kN / 2; ++k) {
+            ltot[k] += spec[s][k] / static_cast<double>(heldS);
+            num += static_cast<double>(k) * df * spec[s][k];
+            den += spec[s][k];
+        }
+        if (static_cast<double>(s) >= std::max(0.0, t10) && den > 1e-9) cents.push_back(12 * std::log2(num / den));
+    }
+    {
+        double num = 0, den = 0, lo = 0, hi = 0;
+        for (std::size_t k = 1; k <= kN / 2; ++k) {
+            const double f = static_cast<double>(k) * df;
+            num += f * ltot[k];
+            den += ltot[k];
+            if (f < 40) lo += ltot[k];
+            if (f >= 150) hi += ltot[k];
+        }
+        put("cent", num / std::max(den, 1e-30));
+        put("sub40", lo / std::max(den, 1e-30));
+        put("above150Rel", db(hi / std::max(den, 1e-30)));
+        put("above150Abs", db(hi));
+        double m = 0, q = 0;
+        for (double c : cents) m += c;
+        m /= std::max<std::size_t>(1, cents.size());
+        for (double c : cents) q += (c - m) * (c - m);
+        put("centMove", std::sqrt(q / std::max<std::size_t>(1, cents.size())));
+    }
+    // a band 15 dB above both neighbours, longest run in seconds
+    {
+        std::vector<int> run(kBands, 0);
+        int best = 0, bestBand = -1;
+        for (std::size_t s = 0; s < heldS; ++s) {
+            const auto b = bands(spec[s]);
+            for (int j = 1; j + 1 < kBands; ++j) {
+                const auto u = static_cast<std::size_t>(j);
+                const bool t = db(b[u]) > -60 && db(b[u]) > db(std::max(b[u - 1], b[u + 1])) + 15;
+                run[u] = t ? run[u] + 1 : 0;
+                if (run[u] > best) { best = run[u]; bestBand = j; }
+            }
+        }
+        put("toneRun", best);
+        put("toneHz", bestBand < 0 ? 0 : std::sqrt(bandEdge(bestBand) * bandEdge(bestBand + 1)));
+    }
+    const auto d = VoragoTest::describe(a.L, a.R, kSr);
+    out += " desc=";
+    for (const double v : VoragoTest::detail::descriptorToArray(d)) out += std::to_string(v) + ",";
+    out += " lt=";
+    for (const double v : bands(ltot)) out += std::to_string(db(v)).substr(0, 7) + ",";
+    out += " win=";  // 2 s windows over the whole render, kBands each
+    for (std::size_t s = 0; s + 2 <= secs; s += 2) {
+        auto p = spec[s];
+        for (std::size_t k = 0; k < p.size(); ++k) p[k] = 0.5 * (p[k] + spec[s + 1][k]);
+        for (const double v : bands(p)) out += std::to_string(db(v)).substr(0, 7) + ",";
+    }
+    return out;
+}
+
+// ---- jobs ------------------------------------------------------------------------------------
+struct Group {  // renders of one group; residual is taken against the first one
+    std::string part, group;
+    std::vector<std::pair<std::string, Spec>> renders;
+};
+std::mutex gOut;
+std::string outDir() {
+    const char* d = std::getenv("VORAGO_AUDIT_OUT");
+    return d != nullptr ? d : ".";
+}
+void runGroup(const Group& g) {
+    Audio ref;
+    for (std::size_t i = 0; i < g.renders.size(); ++i) {
+        const auto& [key, spec] = g.renders[i];
+        const Audio a = render(spec);
+        std::string line = g.part + "|" + g.group + "|" + key + "|";
+        double resid = -300;
+        if (i == 0) {
+            ref = a;
+        } else {
+            double e = 0, r = 0;
+            const std::size_t m = std::min(a.L.size(), ref.L.size());
+            for (std::size_t k = 0; k < m; ++k) {
+                const double dl = static_cast<double>(a.L[k]) - ref.L[k], dr = static_cast<double>(a.R[k]) - ref.R[k];
+                e += dl * dl + dr * dr;
+                r += static_cast<double>(ref.L[k]) * ref.L[k] + static_cast<double>(ref.R[k]) * ref.R[k];
+            }
+            resid = e == 0 ? -300 : 10 * std::log10(e / std::max(r, 1e-30));
+        }
+        char b[48];
+        std::snprintf(b, sizeof b, " resid=%.2f", resid);
+        line += b + features(a, spec.off);
+        const std::lock_guard<std::mutex> lock(gOut);
+        if (std::FILE* f = std::fopen((outDir() + "/raw-" + g.part + ".txt").c_str(), "a")) {
+            std::fputs((line + "\n").c_str(), f);
+            std::fclose(f);
+        }
+    }
+}
+
+// ---- H: harness ------------------------------------------------------------------------------
+void addHarness(std::vector<Group>& out) {
+    Spec base;
+    base.end = 8;
+    base.block0 = {{V::kOutputSaturationId, 0.0}, {V::kMasterGainId, nrm(V::kMasterGainId, 0.5)}};
+    Spec half = base;
+    half.block0[1].second = nrm(V::kMasterGainId, 0.25);
+    Spec seed = base;
+    seed.block0.push_back({V::kSeedId, 7.0 / 15.0});
+    out.push_back({"H", "harness", {{"base", base}, {"same", base}, {"gainHalf", half}, {"seed7", seed}}});
+}
+
+// ---- A + W: presets --------------------------------------------------------------------------
+std::string sectionOf(ParamID id) {
+    if (id >= 100 && id < 112) return std::string("macro ") + row(id).title;
+    static const std::map<ParamID, std::string> kS{{0, "output"}, {2, "cloud"}, {3, "noise"}, {4, "resonance"},
+        {5, "ecology"}, {6, "sub"}, {7, "smear"}, {8, "events"}, {9, "ecosystem"}, {10, "body"}, {11, "space"},
+        {12, "envelope"}, {13, "bloom"}, {14, "ghost"}, {15, "life"}};
+    if (id < 10) return "output";
+    return kS.at(id / 100);
+}
+void showcaseIds(D::Capability c, std::vector<std::string>& secs) {
+    if (c == D::Capability::Count) return;
+    const auto& cell = D::cellSpecs()[static_cast<std::size_t>(c)];
+    for (std::size_t i = 0; i < cell.ablationCount; ++i) secs.push_back(sectionOf(cell.ablation[i].id));
+    if (cell.sConjunct != D::Capability::Count && cell.sConjunct != c) showcaseIds(cell.sConjunct, secs);
+    const std::string label(cell.label);
+    const auto has = [&label](const char* p) { return label.rfind(p, 0) == 0; };
+    if (has("D1") || has("D2")) secs.emplace_back("body");
+    if (has("D3") || has("D4")) secs.emplace_back("noise");
+    if (has("D5")) secs.emplace_back("resonance");
+    if (has("D6")) secs.emplace_back("ecology");
+    if (has("D7")) secs.emplace_back("sub");
+    if (has("D8") || has("D9")) secs.emplace_back("envelope");
+    if (has("D10")) secs.emplace_back("space");
+    if (has("D11") || has("D12")) secs.emplace_back("ghost");
+    if (has("D13")) secs.emplace_back("events");
+    if (has("D14")) secs.emplace_back("life");
+}
+void addPresets(std::vector<Group>& out, bool wasted) {
+    const std::filesystem::path root = std::filesystem::path(VORAGO_RESOURCES_DIR) / "presets";
+    std::vector<const D::VoragoPresetDef*> defs = D::committedPresets();
+    for (const auto* def : defs) {
+        const auto pf = VoragoTest::parseVstPreset(root / std::string(def->category) / (std::string(def->name) + ".vstpreset"));
+        if (!pf.ok) std::abort();
+        Spec low;
+        low.comp = pf.comp;
+        low.off = 30;
+        low.end = 38;
+        const std::string name(def->name);
+        if (!wasted) {
+            Spec fifth = low;
+            fifth.notes = {36, 43};
+            Spec twin = low;
+            twin.off = -1;
+            twin.end = 30;
+            // a seed the preset does not use
+            double own = 0;
+            for (const auto& p : def->params)
+                if (p.id == V::kSeedId) own = p.normalized;
+            twin.block0 = {{V::kSeedId, own > 0.5 ? own - 7.0 / 15.0 : own + 7.0 / 15.0}};
+            out.push_back({"A", name, {{"low", low}, {"fifth", fifth}, {"seedtwin", twin}}});
+            continue;
+        }
+        std::vector<std::string> show;
+        showcaseIds(def->primary, show);
+        for (const auto c : def->secondaries) showcaseIds(c, show);
+        std::map<std::string, Norm> moved;
+        for (const auto& p : def->params) {
+            if (p.id == V::kSeedId || p.id == V::kPolyphonyId) continue;
+            const double n0 = row(p.id).defaultNormalized;
+            if (std::fabs(p.normalized - n0) < 1e-4) continue;
+            moved[sectionOf(p.id)].push_back({p.id, n0});
+        }
+        Spec ref = low;
+        ref.off = -1;
+        ref.end = 24;
+        Group g{"W", name, {{"ref", ref}}};
+        for (const auto& [sec, ids] : moved) {
+            if (std::find(show.begin(), show.end(), sec) != show.end()) continue;
+            Spec s = ref;
+            s.block0 = ids;
+            std::string key = sec + " [";
+            for (const auto& [id, n0] : ids) key += std::to_string(id) + " ";
+            key += "]";
+            g.renders.emplace_back(key, s);
+        }
+        if (g.renders.size() > 1) out.push_back(std::move(g));
+    }
+}
+
+// ---- B: macros -------------------------------------------------------------------------------
+void addMacros(std::vector<Group>& out) {
+    const std::filesystem::path root = std::filesystem::path(VORAGO_RESOURCES_DIR) / "presets";
+    // two contrasting presets: a bright thin noise texture and a dark dense floor
+    const std::vector<std::pair<std::string, std::string>> patches{
+        {"default", ""}, {"Wind Through Basalt", "Textures"}, {"Tectonic Floor", "Abyss"}};
+    for (const auto& [name, cat] : patches) {
+        Spec base;
+        base.end = 30;
+        if (!cat.empty()) base.comp = VoragoTest::parseVstPreset(root / cat / (name + ".vstpreset")).comp;
+        Group seeds{"B", name + "|seeds", {{"s0", base}}};
+        for (const int s : {5, 10}) {
+            Spec t = base;
+            t.block0 = {{V::kSeedId, s / 15.0}};
+            seeds.renders.emplace_back("s" + std::to_string(s), t);
+        }
+        out.push_back(seeds);
+        for (ParamID m = 100; m <= 111; ++m) {
+            Group g{"B", name + "|" + row(m).title, {}};
+            for (const double v : {0.0, 0.25, 0.5, 0.75, 1.0}) {
+                Spec s = base;
+                s.block0 = {{m, v}};
+                g.renders.emplace_back(std::to_string(v).substr(0, 4), s);
+            }
+            out.push_back(g);
+        }
+        Group pairs{"B", name + "|pairs", {{"asis", base}}};
+        for (const auto& [x, y, key] : {std::tuple<ParamID, ParamID, const char*>{100, 108, "Darkness+Fog"},
+                                        {107, 111, "Weight+Mass"}, {102, 106, "Density+Pressure"}}) {
+            Spec s = base;
+            s.block0 = {{x, 1.0}, {y, 1.0}};
+            pairs.renders.emplace_back(key, s);
+        }
+        out.push_back(pairs);
+    }
+}
+
+// ---- C: parameters ---------------------------------------------------------------------------
+struct Ctx {
+    std::string name;
+    Spec s;
+};
+Norm plain(std::initializer_list<std::pair<ParamID, double>> l) {
+    Norm n;
+    for (const auto& [id, v] : l) n.emplace_back(id, nrm(id, v));
+    return n;
+}
+void merge(Norm& a, const Norm& b) {
+    for (const auto& [id, v] : b) {
+        const auto it = std::find_if(a.begin(), a.end(), [id = id](const auto& p) { return p.first == id; });
+        if (it == a.end()) a.emplace_back(id, v);
+        else it->second = v;
+    }
+}
+Ctx ctxFor(ParamID id) {
+    using namespace V;
+    Spec s;
+    // 1 s per envelope stage, 1 s release: one held low note, sustain from about 4 s
+    s.block0 = plain({{kEnvelopeStage0TimeId, 1000}, {kEnvelopeStage1TimeId, 1000}, {kEnvelopeStage2TimeId, 1000},
+                      {kEnvelopeStage3TimeId, 1000}, {kEnvelopeReleaseId, 1000}});
+    s.end = 16;
+    const auto make = [&](const char* name, Norm n, double end, double off = -1) {
+        merge(s.block0, n);
+        s.end = end;
+        s.off = off;
+        return Ctx{name, s};
+    };
+    if (id >= 200 && id < 300) return make("cloud", plain({{kBodyMixId, 0.2}, {kNoiseLevelId, -96}, {kSpaceMixId, 0.15}}), 16);
+    if (id >= 300 && id < 400) {
+        Norm n = plain({{kNoiseLevelId, 6}, {kNoiseWakeId, 1.0}, {kBodyMixId, 0.3}, {kSpaceMixId, 0.15}, {kCloudRichnessId, 0.1}});
+        if (id >= 310) {
+            const int slot = static_cast<int>(id % 10);
+            const ParamID model = kNoiseSlot0ModelId + static_cast<ParamID>(slot);
+            if (id >= 320 && id < 330) n.emplace_back(model, 0.0);       // Direct
+            if (id >= 330) n.emplace_back(model, 1.0);                   // MetallicHiss (comb)
+        }
+        return make(id >= 330 ? "noise-comb" : "noise", n, id == kNoiseWanderRateId ? 40 : 16);
+    }
+    if (id >= 400 && id < 500) return make("resonance", plain({{kResonanceMixId, 1.0}, {kBodyMixId, 0.3}}), id == kResonanceWanderRateId ? 40 : 20);
+    if (id >= 500 && id < 600) return make("ecology", plain({{kEcologyMixId, 1.0}, {kBodyMixId, 0.3}}), 24);
+    if (id >= 600 && id < 700) return make("sub", plain({{kSubDiv2LevelId, -6}, {kSubDiv4LevelId, -12}, {kSubFifthBelowLevelId, -12}}), 16);
+    if (id >= 700 && id < 800) return make("smear", plain({{kSmearAmountId, 0.8}}), 16);
+    if (id >= 800 && id < 900) return make("events", plain({{kGhostPeakLevelId, 0.5}, {kEcosystemDepthId, 0.85}}), 48);
+    if (id >= 900 && id < 1000) return make("ecosystem", plain({{kEcosystemDepthId, 1.0}}), 40);
+    if (id >= 1000 && id < 1100) {
+        Norm n = plain({{kBodyMixId, 1.0}});
+        if (id == kBodyMaterialAId) merge(n, plain({{kBodyBlendId, 0.0}}));
+        if (id == kBodyMaterialBId) merge(n, plain({{kBodyBlendId, 1.0}}));
+        return make("body", n, 16);
+    }
+    if (id >= 1100 && id < 1200) {
+        Norm n = plain({{kSpaceMixId, 0.8}});
+        if (id == kSpaceDamperRateId) merge(n, plain({{kSpaceDamperDepthId, 1.0}}));
+        const bool slow = id == kSpaceDamperRateId || id == kSpaceDamperDepthId || id == kSpaceBreathId;
+        return make("space", n, slow ? 32 : 20, slow ? -1 : 12);
+    }
+    if (id >= 1200 && id < 1300) {
+        if (id == kEnvelopeGrowthDurationId) return make("env-growth", {{kEnvelopeModeId, 1.0}}, 40, -1);
+        if (id == kEnvelopeReleaseId) return make("env-release", {}, 30, 8);
+        if (id == kEnvelopeModeId) return make("env-mode", {}, 30, 24);
+        return make("env-stage", {}, 24, 18);
+    }
+    if (id >= 1300 && id < 1400) return make("bloom", plain({{kBloomDepthId, 1.0}, {kBloomSpawnRateId, 1.0}}), 40);
+    if (id >= 1400 && id < 1500) return make("ghost", plain({{kGhostPeakLevelId, 0.8}, {kEventsRateScaleId, 4.0}}), 40);
+    if (id == kLifeTidalDepthId) return make("life-tidal", {}, 48);
+    if (id >= 1500) return make("life", plain({{kLifeBreathingDepthId, 0.8}}), 32);
+    if (id == kPolyphonyId) {
+        s.notes = {36, 43, 48, 51, 55, 58};
+        return make("poly6", {}, 16);
+    }
+    if (id == kOutputSaturationId) return make("saturation", plain({{kMasterGainId, 1.5}}), 12);
+    return make("global", {}, 16);
+}
+void addParams(std::vector<Group>& out) {
+    std::map<std::string, Spec> floors;
+    for (const auto& r : VoragoTest::kExpectedParams) {
+        const ParamID id = r.id;
+        if (id == V::kSustainPedalId || (id >= 100 && id < 112)) continue;  // pedal excluded; macros are part B
+        const Ctx c = ctxFor(id);
+        floors.emplace(c.name, c.s);
+        Group g{"C", std::to_string(id) + " " + r.title + "|" + c.name, {}};
+        const int steps = r.stepCount > 0 ? r.stepCount + 1 : 5;
+        for (int i = 0; i < steps; ++i) {
+            Spec s = c.s;
+            const double v = static_cast<double>(i) / (steps - 1);
+            merge(s.block0, {{id, v}});
+            g.renders.emplace_back(std::to_string(v).substr(0, 5), s);
+        }
+        out.push_back(g);
+    }
+    for (const auto& [name, spec] : floors) {
+        Group g{"C", "floor|" + name, {{"s0", spec}}};
+        for (const int k : {5, 10}) {
+            Spec s = spec;
+            merge(s.block0, {{V::kSeedId, k / 15.0}});
+            g.renders.emplace_back("s" + std::to_string(k), s);
+        }
+        out.insert(out.begin(), g);
+    }
+}
+
+// ---- N: which parameters reach a sounding note -----------------------------------------------
+void addMidNote(std::vector<Group>& out) {
+    for (const auto& r : VoragoTest::kExpectedParams) {
+        const ParamID id = r.id;
+        if (id == V::kSustainPedalId || id == V::kSeedId) continue;
+        Ctx c = (id >= 100 && id < 112) ? ctxFor(V::kMasterGainId) : ctxFor(id);
+        c.s.end = std::min(c.s.end, 12.0);
+        c.s.off = id == V::kEnvelopeReleaseId || (id >= 1200 && id < 1205) ? 7 : -1;
+        const double lo = id == V::kPolyphonyId ? 1.0 : 0.0, hi = 1.0 - lo;
+        Spec a = c.s, b = c.s, h = c.s;
+        merge(a.block0, {{id, lo}});
+        merge(b.block0, {{id, lo}});
+        b.timed = {{4.0, id, hi}};
+        merge(h.block0, {{id, hi}});
+        out.push_back({"N", std::to_string(id) + " " + r.title, {{"lo", a}, {"switched", b}, {"hi", h}}});
+    }
+}
+
+// ---- X: follow-ups ---------------------------------------------------------------------------
+void addFollowUp(std::vector<Group>& out) {
+    using namespace V;
+    Spec base;
+    base.end = 30;
+    Group g{"X", "default-corr", {{"asis", base}}};
+    const std::vector<std::pair<std::string, Norm>> offs{
+        {"spaceMix0", plain({{kSpaceMixId, 0}})},
+        {"spaceWidth0", plain({{kSpaceWidthId, 0}})},
+        {"cloudSpread0", plain({{kCloudStereoSpreadId, 0}})},
+        {"bodyMix0", plain({{kBodyMixId, 0}})},
+        {"smear0", plain({{kSmearAmountId, 0}, {kSmearDecoherenceId, 0}})},
+        {"subOff", plain({{kSubDiv2LevelId, -60}, {kSubDiv4LevelId, -60}, {kSubFifthBelowLevelId, -60}})},
+        {"noiseOff", plain({{kNoiseLevelId, -96}})},
+        {"resonance0", plain({{kResonanceMixId, 0}})},
+        {"ecology0", plain({{kEcologyMixId, 0}})},
+        {"spaceMix0+bodyMix0", plain({{kSpaceMixId, 0}, {kBodyMixId, 0}})},
+        {"spaceMix1", plain({{kSpaceMixId, 1}})},
+        {"note48space", {}}};
+    for (const auto& [k, n] : offs) {
+        Spec s = base;
+        s.block0 = n;
+        if (k == "note48space") s.notes = {48};
+        g.renders.emplace_back(k, s);
+    }
+    out.push_back(g);
+    const std::filesystem::path root = std::filesystem::path(VORAGO_RESOURCES_DIR) / "presets";
+    for (const auto& [name, cat] : std::vector<std::pair<std::string, std::string>>{
+             {"- Init -", "Init"}, {"Feedback Mire", "Machines"}, {"Feeding Loops", "Machines"}}) {
+        Spec s;
+        s.comp = VoragoTest::parseVstPreset(root / cat / (name + ".vstpreset")).comp;
+        s.end = 180;
+        out.push_back({"X", "long " + name, {{"held180", s}}});
+    }
+}
+
+void addLong(std::vector<Group>& out) {
+    using namespace V;
+    const std::filesystem::path root = std::filesystem::path(VORAGO_RESOURCES_DIR) / "presets";
+    const auto two = [&out](const char* name, Spec base, double end, Norm a, Norm b, Norm c = {}) {
+        base.end = end;
+        Spec x = base, y = base;
+        merge(x.block0, a);
+        merge(y.block0, b);
+        Group g{"L", name, {{"a", x}, {"b", y}}};
+        if (!c.empty()) {
+            Spec z = base;
+            merge(z.block0, c);
+            g.renders.emplace_back("c", z);
+        }
+        out.push_back(g);
+    };
+    Spec def;
+    def.block0 = plain({{kEnvelopeStage0TimeId, 1000}, {kEnvelopeStage1TimeId, 1000}, {kEnvelopeStage2TimeId, 1000},
+                        {kEnvelopeStage3TimeId, 1000}});
+    two("bloomDepth 0 vs 1 vs 1+maxRate", def, 300, plain({{kBloomDepthId, 0}}), plain({{kBloomDepthId, 1}}),
+        plain({{kBloomDepthId, 1}, {kBloomSpawnRateId, 0.05}}));
+    two("eventRate 1 vs 10 vs 0.1", def, 180, plain({{kEventsRateScaleId, 1}}), plain({{kEventsRateScaleId, 10}}),
+        plain({{kEventsRateScaleId, 0.1}}));
+    Spec br = def;
+    br.block0.emplace_back(kLifeBreathingDepthId, 1.0);
+    two("breathingIrregularity 0 vs 1", br, 240, {{kLifeBreathingIrregularityId, 0}}, {{kLifeBreathingIrregularityId, 1}});
+    two("tidalDepth 0 vs 1", def, 240, {{kLifeTidalDepthId, 0}}, {{kLifeTidalDepthId, 1}});
+    for (const auto& [name, cat, id] : {std::tuple<const char*, const char*, ParamID>{"Hull Ark", "Drones", kGhostPeakLevelId},
+                                        {"Abyssal Wind", "Abyss", kGhostPeakLevelId},
+                                        {"Bloom Colony", "Organisms", kBloomDepthId},
+                                        {"Crowded Dark", "Drones", kBloomDepthId}}) {
+        Spec s;
+        s.comp = VoragoTest::parseVstPreset(root / cat / (std::string(name) + ".vstpreset")).comp;
+        two((std::string(name) + " section " + std::to_string(id) + " stored vs default").c_str(), s, 180,
+            {}, {{id, row(id).defaultNormalized}});
+    }
+    // noise parameters again, noise at -12 dB so the limiter stays out
+    for (const auto& r : VoragoTest::kExpectedParams) {
+        if (r.id < 302 || r.id >= 400) continue;
+        Ctx c = ctxFor(r.id);
+        merge(c.s.block0, plain({{kNoiseLevelId, -12}}));
+        Group g{"C2", std::to_string(r.id) + " " + r.title, {}};
+        const int steps = r.stepCount > 0 ? r.stepCount + 1 : 5;
+        for (int i = 0; i < steps; ++i) {
+            Spec s = c.s;
+            const double v = static_cast<double>(i) / (steps - 1);
+            merge(s.block0, {{r.id, v}});
+            g.renders.emplace_back(std::to_string(v).substr(0, 5), s);
+        }
+        out.push_back(g);
+    }
+}
+
+// the anti-phase at mix 1: which cavern control carries it
+void addCorr(std::vector<Group>& out) {
+    using namespace V;
+    Spec base;
+    base.end = 30;
+    base.block0 = {};
+    Group g{"M", "cavern-corr", {{"asis", base}}};
+    const std::vector<std::pair<std::string, Norm>> v{
+        {"fog0", plain({{kSpaceFogId, 0}})},
+        {"fog1", plain({{kSpaceFogId, 1}})},
+        {"width0", plain({{kSpaceWidthId, 0}})},
+        {"width0+fog0", plain({{kSpaceWidthId, 0}, {kSpaceFogId, 0}})},
+        {"early0", plain({{kSpaceEarlyLevelId, 0}})},
+        {"dim0", plain({{kSpaceDimensionalityId, 0}})},
+        {"breath0+damper0", plain({{kSpaceBreathId, 0}, {kSpaceDamperDepthId, 0}})}};
+    for (const auto& [k, n] : v) {
+        Spec s = base;
+        s.block0 = n;
+        g.renders.emplace_back(k, s);
+    }
+    out.push_back(g);
+}
+
+}  // namespace
+
+TEST_CASE("AuditAudibility run", "[.][audit-probe]") {
+    const char* partEnv = std::getenv("VORAGO_AUDIT_PART");
+    const std::string parts = partEnv != nullptr ? partEnv : "HABCWN";
+    std::vector<Group> groups;
+    for (const char p : parts) {
+        if (p == 'H') addHarness(groups);
+        if (p == 'A') addPresets(groups, false);
+        if (p == 'W') addPresets(groups, true);
+        if (p == 'B') addMacros(groups);
+        if (p == 'C') addParams(groups);
+        if (p == 'N') addMidNote(groups);
+        if (p == 'X') addFollowUp(groups);
+        if (p == 'L') addLong(groups);
+        if (p == 'M') addCorr(groups);
+    }
+    std::size_t renders = 0;
+    double seconds = 0;
+    for (const auto& g : groups) {
+        renders += g.renders.size();
+        for (const auto& [k, s] : g.renders) seconds += s.end * static_cast<double>(s.notes.size() > 2 ? 3 : 1);
+    }
+    std::printf("groups %zu renders %zu audio seconds %.0f\n", groups.size(), renders, seconds);
+    std::fflush(stdout);
+    std::vector<std::function<void()>> jobs;
+    for (const auto& g : groups) jobs.emplace_back([&g] { runGroup(g); });
+    const char* t = std::getenv("VORAGO_AUDIT_THREADS");
+    VoragoTest::runJobs(jobs, t != nullptr ? static_cast<unsigned>(std::atoi(t)) : 4u);
+    SUCCEED();
+}

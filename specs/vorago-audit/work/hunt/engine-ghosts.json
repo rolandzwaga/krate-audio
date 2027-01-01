@@ -1,0 +1,102 @@
+{
+  "findings": [
+    {
+      "title": "With all voices held, every new note steals the previous new note: of a new chord only the last key sounds",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/systems/vorago_engine.h",
+      "line": "782-819",
+      "problem": "selectStealVictim pass 2 takes the Active voice with the lowest getCurrentLevel(). Vorago's default attack is 20 s, so a note that was just struck has a level near 0 and is always the quietest Active voice. The next note therefore steals the note struck just before it, not the oldest or the quietest settled one. The rule only works when a Releasing voice exists (passes 0 and 1); with keys or the sustain pedal held there is none.",
+      "consequence": "Default patch, polyphony 4, four notes held, then a chord of three added: one old note and the first two new notes disappear while their keys are still down; only the last chord note remains. A strummed chord of six keys keeps notes 1 to 3 and note 6. The lost notes never come back, because nothing re-allocates a held key.",
+      "evidence": "Code: `const bool better = !found || level < bestLevel || (level == bestLevel && serials[i] < serials[victim]);`. Measured on the real Processor, default patch, 48 kHz: 36/43/48/55 held for 25 s, then 60, 64, 67 struck 100 ms apart: slot 1 goes n43 -> n60 -> n64 -> n67, lastStolen = 1 three times, and two seconds later the pool is 36, 67, 48, 55. Strum of 36 43 48 55 60 64 at 150 ms: the pool ends as 36, 43, 48, 64 (slot 3 stolen twice).",
+      "suggested_fix": "vorago_engine.h: protect voices that are still rising. Add to VoragoVoice a const getter isRising() (Standard mode: mse_.getState() == MultiStageEnvState::Running && mse_.getCurrentStage() == 0; Growth mode: the growth envelope has not reached its end). Give selectStealVictim a fourth span `std::span<const std::uint8_t> rising`, filled in freeChosenVictimSlot(). Split pass 2: first Active voices that are not rising, lowest level, tie to the lower serial (as today); only if none exists, Active rising voices by the LOWEST SERIAL (oldest allocation), never by level. Passes 0 and 1 stay. Update the victim table of VoragoEngine_StealPolicy for the new argument; its existing rows keep their expected victims with rising = false. The roadmap rule 'quietest steal' stays true for settled voices; the protection of rising voices is an addition the user should confirm.",
+      "failing_test": "TEST_CASE(\"VoragoEngine_StealKeepsNewChord\", \"[systems][vorago]\") in dsp/tests/unit/systems/vorago_engine_test.cpp: default envelope, setPolyphony(4); noteOn 36, 43, 48, 55; render 25 s; noteOn 60, 64, 67 with 100 ms rendered after each. Record getLastStolenVoiceIndex() after each of the three: assert the three indices are pairwise different and that the slots that took 60, 64 and 67 each still have the getVoiceAllocationSerial() recorded at their note-on. Today all three indices are the same."
+    },
+    {
+      "title": "Ghost Event Triggers does nothing in the two presets that switch it on: no triggered grain is born in four minutes",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/systems/vorago_engine.h",
+      "line": "1787-1795",
+      "problem": "The trigger latch watches ghostPeak_ * ghost, where ghost = max(ecosystem lane, scheduler lane). It fires on a crossing of 0.30 and re-arms only at or below 0.03. In a patch with Ecosystem Depth up, the ecosystem lane alone holds the value far above 0.03, so the latch goes high in the first control steps and never re-arms; the scheduler's ghost events ride on top and are never seen. The single trigger comes at note start, when the capture ring is still empty, so tryBirthGrain refuses it (skipRingCold_) and the request is used up.",
+      "consequence": "Choir of Absence and Haunted Colony, the only factory presets with Event Triggers On, sound the same with the switch on or off. The same holds for any user patch with a lively ecosystem.",
+      "evidence": "Code: `if (!ghostTriggerHigh_ && gated >= kGhostTriggerRise) {...} else if (ghostTriggerHigh_ && gated <= kGhostTriggerFall) {...}`. Measured on the real Processor with three notes held for 240 s: Choir of Absence gated min 0.437, max 1.000, latch rises 1, getTotalTriggeredGrainsBorn() = 0 of 321 grains; Haunted Colony gated min 0.491, max 1.000, latch rises 1, 0 of 339 grains.",
+      "suggested_fix": "Trigger on the event itself, not on the summed level. vorago_voice.h: in applyIdentityLanes() next to ghostEcoLane_ store ghostSchedLane_ = lanes.sched[kGhost][0] (clear it in clearRunState next to ghostEcoLane_) and add getGhostSchedLane(). vorago_engine.h runPreRenderControlStep(): take the maximum of getGhostSchedLane() over the rendering voices and run the same latch on that value with rise 0.5 and fall 0.05; call triggerGrain() on the rise only while ghostPeak_ > 0. The scheduler lane returns to 0 between events, so the latch re-arms. Leave the setLevel and density writes as they are. PRESET-IMPACT: the two presets gain grains; re-measure their level.",
+      "failing_test": "TEST_CASE(\"Vorago_GhostEventTriggersFireInShippedPresets\", \"[vorago][integration][long]\") in plugins/vorago/tests/integration/preset_pilot_test.cpp: load Choir of Absence and Haunted Colony, hold notes 36, 43, 48 for 240 s at 48 kHz, assert engineForTest()->atmosphere().getTotalTriggeredGrainsBorn() >= 1 for each. Today it is 0 for both."
+    },
+    {
+      "title": "A preset load or Seed change in the first seconds of a note silences the held note for good",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/systems/vorago_engine.h",
+      "line": "664-673",
+      "problem": "rewindIdleVoices() is meant for silent slots, but it asks only voices_[v].isConfigurable(), which is !hasSounded_ || isFinished(). isFinished() stays true after a note-on until the voice first rises above -90 dBFS, because noteOn() does not clear quiescentChunks_. With the 20 s default attack that takes between 2 and 4 s. In that window resetForRecovery() clears the envelope of a voice whose key is down, while the allocator still has it as Active.",
+      "consequence": "The user strikes a key and then clicks a preset (42 of the 43 presets set their own Seed) or turns Seed: the note never sounds, its slot stays taken, and only a new key press brings it back.",
+      "evidence": "Code: `if (voices_[v].isConfigurable()) { voices_[v].resetForRecovery(); }`. Measured, default patch, note 48 held: no change: envelope 0.925 and level 0.134 after 27 s; Seed changed 2 s after the note-on: envelope 0.0000, level 0.0000, allocator state still Active after 25 s; preset Monolith loaded 2 s after the note-on: the same silence; Seed changed 4 s after the note-on: normal (envelope 0.908).",
+      "suggested_fix": "vorago_engine.h rewindIdleVoices(): rewind only when `allocator_.getVoiceState(v) == VoiceState::Idle && voices_[v].isConfigurable()`. Slots at or above the polyphony are Idle in the allocator and keep today's rewind.",
+      "failing_test": "TEST_CASE(\"VoragoEngine_SeedChangeKeepsARisingNote\", \"[systems][vorago]\") in dsp/tests/unit/systems/vorago_engine_test.cpp: default envelope, noteOn(48, 127), render 2 s, setSeed(other), rewindIdleVoices(), render 25 s, assert getVoiceLevel(0) > 0.01. Today it is 0."
+    },
+    {
+      "title": "Ghost Event Triggers On is dead whenever Ghost Peak Level is under 30 %",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/systems/vorago_engine.h",
+      "line": "300",
+      "problem": "kGhostTriggerRise is an absolute 0.30 compared with ghostPeak_ * ghost, and ghost is at most 1. With Ghost Peak Level under 0.30 the product can never reach the threshold. The constant was sized for the old default peak of 0.60; the default is now 0, and most factory presets that use ghosts sit between 0.05 and 0.25, because the tap carries +21 dB of makeup.",
+      "consequence": "At ordinary ghost levels the switch has no effect and nothing tells the user why; between 0.30 and 0.35 only an almost full event fires it.",
+      "evidence": "`static constexpr float kGhostTriggerRise = 0.5f * kGhostBurstPeak;` with kGhostBurstPeak = 0.60f, and `const float gated = ghostPeak_ * ghost;` with ghost = combineWake(...) of values in [0, 1].",
+      "suggested_fix": "vorago_engine.h runPreRenderControlStep(): compare the request before it is scaled by ghostPeak_ (rise 0.5, fall 0.05) and require only ghostPeak_ > 0. This is the same edit as the finding about the two presets with triggers on.",
+      "failing_test": "TEST_CASE(\"VoragoEngine_GhostTriggersAtLowPeakLevel\", \"[systems][vorago]\") in dsp/tests/unit/systems/vorago_engine_test.cpp: ecosystem depth 0, setGhostEventTriggers(true); render the same seed and the same held note with setGhostPeakLevel(1.0f) and with 0.25f for 10 minutes at 8 kHz; assert atmosphere().getTotalTriggeredGrainsBorn() is greater than 0 and equal in both runs. Today the second count is 0."
+    },
+    {
+      "title": "Choir of Absence: a four-note chord holds the limiter down all the time, up to 7 dB, because of the ghost tap",
+      "severity": "medium",
+      "file": "tools/vorago_preset_defs.h",
+      "line": "672-687",
+      "problem": "The preset runs the ghost tap at peak level 1.0 with the engine's +21 dB makeup, and its ecosystem lane holds the gate open (0.44 to 1.0) instead of in bursts, so the tap is a constant layer louder than the drone. The master gain of -5.1 dB leaves room for one note, not for a chord.",
+      "consequence": "Any chord in this preset is limited without pause; the slow swells of ghost and drone are flattened and modulate each other.",
+      "evidence": "Measured at velocity 0.8, 48 kHz, shipped preset: one note -14.7 dB rms, peak -2.63 dBFS, limiter idle. Four notes: -7.4 dB rms, peak -0.30 dBFS, limiter gain below -0.5 dB in 100 % of the time, below -3 dB in 36 %, minimum -7.0 dB. The same chord with Ghost Peak Level 0: -15.0 dB rms, peak -5.16 dBFS, limiter idle. Of the 14 presets measured this way only this one is limited for more than 4 % of the time.",
+      "suggested_fix": "tools/vorago_preset_defs.h, Choir of Absence: lower kGhostPeakLevelId (1.0 -> about 0.45, -7 dB) or kMasterGainId by about 7 dB so that four notes at velocity 0.8 stay under the ceiling; regenerate the preset with the generator. The user ruled the present master gain on a one-note measurement, so this needs a ruling.",
+      "failing_test": "TEST_CASE(\"Vorago_PresetChordStaysOffTheLimiter\", \"[vorago][integration][long]\") in plugins/vorago/tests/integration/preset_sweep_test.cpp: load the preset, hold 36, 43, 48, 55 at velocity 0.8 for 50 s, and assert that the output of the last 8 s has fewer than 5 % of its 64-sample blocks with a peak above -0.5 dBFS."
+    },
+    {
+      "title": "Lowering Polyphony while notes ring makes the released voices swell",
+      "severity": "low",
+      "file": "dsp/include/krate/dsp/systems/vorago_engine.h",
+      "line": "616",
+      "problem": "The sum gain 1/sqrt(polyphony) moves to its new value in 100 ms while the voices that were cut off still ring for their full release.",
+      "consequence": "Polyphony 6 to 1 with six notes held: the output rises from -23.1 to -18.5 dB rms within 0.4 s, just when notes are being dropped.",
+      "evidence": "`sumGain_.setTarget(sumGainForPolyphony(polyphony_));` with kSumGainSmoothMs = 100.0f; measured on the default patch after 45 s.",
+      "suggested_fix": "vorago_engine.h setPolyphony(): while orphanTail_ is not 0, hold the old lower gain and move the target when the last orphan has finished.",
+      "failing_test": ""
+    },
+    {
+      "title": "After a preset load the ghosts go on replaying the previous preset",
+      "severity": "low",
+      "file": "plugins/vorago/src/processor/processor.cpp",
+      "line": "593-615",
+      "problem": "setState() asks for a parameter push and a latch release only; the 20 s capture ring and the live 12 s grains of the ghost tap keep the old preset's sound.",
+      "consequence": "In a preset with ghosts up, a note played in the first 20 to 30 s after the load can be joined by fragments of the preset before it.",
+      "evidence": "`forcePushPending_.store(true, ...); slicer_->requestStateLoaded(); latchReleasePending_.store(true, ...);` and no call that reaches atmos_; atmosphere_engine.h reset() is called only by the engine's reset() and silence().",
+      "suggested_fix": "On a state load, fade the ghost tap out, retire the live grains and refuse birth ages older than the load; this can wait for a user ruling.",
+      "failing_test": ""
+    }
+  ],
+  "covered": [
+    "dsp/include/krate/dsp/systems/vorago_engine.h",
+    "dsp/include/krate/dsp/systems/voice_allocator.h",
+    "dsp/include/krate/dsp/systems/atmosphere_engine.h",
+    "dsp/include/krate/dsp/systems/vorago_voice.h",
+    "dsp/include/krate/dsp/processors/true_peak_limiter.h",
+    "plugins/vorago/src/processor/processor.cpp",
+    "plugins/vorago/src/processor/sustain_latch.h",
+    "plugins/vorago/src/processor/tail_estimate.h",
+    "plugins/shared/src/midi/sustain_latch.h",
+    "plugins/vorago/src/parameters/ghost_params.h",
+    "plugins/vorago/src/parameters/global_params.h",
+    "tools/vorago_preset_defs.h"
+  ],
+  "not_checked": [
+    "Limiter use was measured for 14 of the 43 factory presets and for the default patch, with one and four notes; how much the tape saturator alone shapes the sound was not measured separately.",
+    "ghost_params.h and global_params.h were only searched for their registrations, ranges and defaults, not read in full.",
+    "The longest 64-sample slice was timed on a loaded machine and with the default patch only (four voices: typical 410 us, every eighth slice 650 to 674 us, of 1333 us available); not with six voices, 64 grains and a steal in the same slice.",
+    "The reverse-grain read loop (renderGrainSpan) was not read line by line; only the birth and admission arithmetic was.",
+    "Pumping between sub, rumble and limiter was seen only through the limiter figures, not analysed."
+  ]
+}

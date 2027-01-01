@@ -1,0 +1,12 @@
+name;setup;metric;value;bar;verdict;suspect
+F-velocity;neutral, cloud only, body mix 0, note 36;level at velocity 1 minus level at 0.3 (dB);10.480;own bar: bad < 3 (the gain law says 10.46);ok;VoragoVoice leaves ContinuousBody::setInputAgcEnabled at its default (on)
+F-velocity;neutral, body mix 0.5, note 36;level at velocity 1 minus level at 0.3 (dB);4.165;own bar: bad < 3 (the gain law says 10.46);suspicious;VoragoVoice leaves ContinuousBody::setInputAgcEnabled at its default (on)
+F-velocity;neutral, body mix 1, note 36;level at velocity 1 minus level at 0.3 (dB);0.001;own bar: bad < 3 (the gain law says 10.46);bad;VoragoVoice leaves ContinuousBody::setInputAgcEnabled at its default (on)
+F-velocity;default patch, stages 10 ms, body mix 0, note 36;level at velocity 1 minus level at 0.3 (dB);10.228;own bar: bad < 3 (the gain law says 10.46);ok;VoragoVoice leaves ContinuousBody::setInputAgcEnabled at its default (on)
+F-velocity;default patch, stages 10 ms, note 36;level at velocity 1 minus level at 0.3 (dB);0.063;own bar: bad < 3 (the gain law says 10.46);bad;VoragoVoice leaves ContinuousBody::setInputAgcEnabled at its default (on)
+F-release;neutral, body mix 0, release 20 s;level 5 s after note-off (dB);-27.6324;-;info;
+F-release;neutral, body mix 0, release 20 s;level 10 s after note-off, half way through the release (dB);-283.4;own bar: bad < -60;bad;VoragoVoice: cloud_.setDecayTimeSec(8) ends the partials whatever the Release time is
+F-release;neutral, body mix 0, release 20 s;level 15 s after note-off (dB);-283.4412;-;info;
+F-release;neutral, body mix 1, release 20 s;level 5 s after note-off (dB);-8.8777;-;info;
+F-release;neutral, body mix 1, release 20 s;level 10 s after note-off, half way through the release (dB);-63.0;own bar: bad < -60;bad;VoragoVoice: cloud_.setDecayTimeSec(8) ends the partials whatever the Release time is
+F-release;neutral, body mix 1, release 20 s;level 15 s after note-off (dB);-106.0583;-;info;

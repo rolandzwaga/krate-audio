@@ -1,0 +1,138 @@
+{
+  "findings": [
+    {
+      "title": "Bloom children sound at the wrong pitch: the cloud stretches them by their slot number, not by their parent",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/systems/vorago_voice.h",
+      "line": "2553-2621",
+      "problem": "updateSpectrumTarget() hands the child ratios (parent x 1.5, x 2, or +/-24..50 cents) to HarmonicCloud::setSpectralTarget unchanged. HarmonicCloud::recalculateFrequencies then multiplies every target ratio by a law that depends on the SLOT index n: the gravity warp exp2(gravity * 0.1 * log2(n)) and the inharmonicity stretch sqrt(1 + B * n^2). A child sits in a high reserved slot (n = 13..18 at the default Richness 0.70), so it gets the stretch of partial 13..18 while its parent is partial 1..4. Vorago's defaults are B = 0.015 and gravity 0.10, so the error is there in the init sound. The same slot problem was recognised and compensated for tilt (setConsumerTiltDb), but never for pitch.",
+      "consequence": "No octave, fifth or near-unison child is ever heard with the shipped cloud settings. A 'fifth' above the fundamental sounds 18.4 semitones above it, and a 'detuned neighbour' of partial 2 sounds 14.8 semitones above its parent instead of 34 cents below it. The pitch also depends on which slot happened to be free. The children are the loudest partials of the voice (see the level findings), so the drone grows arbitrary, unrelated tones. Entropy (B up to 0.07) makes it worse.",
+      "evidence": "harmonic_cloud.h: `ratioG = targetRatio_[i] * warp;` ... `const float stretch = std::sqrt(1.0f + inharmonicity_ * n * n);` `const float f = fundamentalHz_ * ratioG * stretch;` with n = slot + 1. Measured on VoragoVoice, defaults, f0 110 Hz, seed 3, spawn rate 0.05 Hz, t = 150 s: slot 12, fifth of partial 1, engine ratio 1.500 -> 318.3 Hz = 2.894 x f0; slot 17, detuned neighbour of partial 2, ratio 1.961 -> 537.5 Hz = 2.356 x its parent; slot 14, octave of partial 4 -> 3.881 x its parent. With B = 0 and gravity = 0 the same children sit at exactly 1.500, 0.980 and 2.039 x the parent. bloom_engine_test.cpp SC-006 asserts frequency == fundamental x childRatio, but only on a bare cloud with B = 0.",
+      "suggested_fix": "dsp/include/krate/dsp/systems/vorago_voice.h, updateSpectrumTarget(): after bloom_.processChunk() and before cloud_.setSpectralTarget(), loop over t in [0, BloomEngine::kMaxChildren); skip a child whose getChildPhase(t) is Idle or whose slot s = getChildSlotIndex(t) is outside [parentCount_, count). With p = bloom_.getChildParentIndex(t) and law(i) = std::exp2(cloud_.getSpectralGravity() * HarmonicCloud::kGravityExponentRange * detail::kHarmonicCloudLog2N[i]) * std::sqrt(1 + B * (i+1)^2), B = cloud_.getInharmonicity(), write ratios_[s] = bloom_.getChildRatio(t) * law(p) / law(s). The child then keeps its interval to the SOUNDING parent at every B and gravity, also when they move while it lives. Skip the work when B == 0 and gravity == 0 (law is 1). No change in harmonic_cloud.h or bloom_engine.h (both are shared contracts). The sounding pitch of every preset with bloom changes, so renders and preset readings of the S6 bloom capability must be taken again.",
+      "failing_test": "TEST_CASE(\"VoragoVoice_BloomChildKeepsItsIntervalToTheParent\", \"[systems][vorago]\") in dsp/tests/unit/systems/vorago_voice_test.cpp: prepare a VoragoVoice at 48 kHz with the shipped defaults (B 0.015, gravity 0.10), setBloomSpawnRateHz(0.05f), noteOn(110 Hz), render until at least 4 children live (limit 200 s; or use triggerBloom through VoragoVoiceTestHelpers::mutableBloom). For each live child assert |1200*log2((cloud().getPartialFrequencyHz(slot) / cloud().getPartialFrequencyHz(parent)) / (bloom().getChildRatio(t) / (parent+1)))| < 1 cent. Repeat with B = 0.07 and gravity = -0.5. Today it reads about 1100 cents or more.",
+      "sources": []
+    },
+    {
+      "title": "Bloom Depth 0 does not switch bloom off: the ecosystem adds about 0.7 to the knob, and the upper half of the knob is pinned at 1",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/systems/vorago_voice.h",
+      "line": "2322-2324",
+      "problem": "applyIdentityLanes() writes depth = clamp(bloomDepthBase_ + 1.0 * partialEco, 0, 1) every control chunk, where partialEco = ecosystem depth (0.85 by default) x agent output. The ecosystem term is an unscaled sum, as large as the whole range of the knob. Event schedulers also call triggerBloom() whatever the Spawn Rate is. So neither Bloom Depth 0 % nor Spawn Rate 0 Hz, nor both, stops the bloom as long as Ecosystem Depth is above 0.",
+      "consequence": "With Bloom Depth 0 % and Spawn Rate 0 Hz the drone still grows full-level children. Five factory presets store depth 0 to switch bloom off because it masked their main feature (tools/vorago_preset_defs.h:462, 497, 744, 1127, 1164); their ecosystem depth is left at the default or set to 1.0, so they still bloom. At the default 60 % the sum is about 1.0 nearly all the time, so the knob from about 40 % to 100 % and the Density macro's Bloom Depth row change almost nothing.",
+      "evidence": "`bloom_.setDepth(std::clamp(bloomDepthBase_ + partialBloomLaneGain_ * partialEco, 0.0f, 1.0f));` with kPartialLaneGain = 1.0f. Measured over 420 s with setBloomDepth(0) and setBloomSpawnRateHz(0), other values default: smoothed depth mean 0.696 / 0.682 / 0.607 (min 0.352, max 0.850) for seeds 1 / 2 / 3; children spawned 2 / 6 / 2, the first at 234 s / 23 s / 338 s.",
+      "suggested_fix": "dsp/include/krate/dsp/systems/vorago_voice.h, applyIdentityLanes(): make the ecosystem scale the knob instead of adding to it: bloom_.setDepth(std::clamp(bloomDepthBase_ * (1.0f + partialBloomLaneGain_ * partialEco), 0.0f, 1.0f)). Depth 0 is then exactly off (the gate in BloomEngine::controlStep discards every trigger), and the default 0.60 with eco 0.69 still lands at about 1.0, so the init sound stays. installIdentityNeutral() uses the same function and needs no change. Update the comment above applyIdentityLanes (it describes a sum) and any test of the FR-020 sum for the bloom destination. This is a different defect from the ruled weakness of the route: here the route is too strong at low knob values.",
+      "failing_test": "TEST_CASE(\"VoragoVoice_BloomDepthZeroSpawnsNoChild\", \"[systems][vorago]\") in dsp/tests/unit/systems/vorago_voice_test.cpp: default voice, seed 2, setBloomDepth(0), noteOn(110 Hz), render 60 s (the first child comes at 23 s today); after the first 5 s (the depth ramp) assert bloom().getSmoothedDepth() == 0 at every block and bloom().getSpawnedChildCount() == 0. Second arm: base 0.3 gives a mean smoothed depth clearly below that of base 0.6 and above 0.",
+      "sources": []
+    },
+    {
+      "title": "Moving the tilt while children live changes their level by up to 50 dB and collapses the drone under them",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/systems/bloom_engine.h",
+      "line": "1322-1348",
+      "problem": "The child's target level is divided by tiltGain(slot) for the tilt at the moment of SPAWN and kept for its life (45 s + 120 s +/- 50 % + 180 s). The cloud multiplies it by the tilt of NOW at slot 13..18. When Cloud Tilt, Darkness, Age or Weight moves, the two no longer cancel: the child changes by (new tilt - old tilt) x log2(slot), 3.7 to 4.2 octaves, far more than any parent.",
+      "consequence": "Tilt -12 to 0 dB/oct with live children: every child jumps about 44-50 dB up against the fundamental, and the cloud's normalizer then pulls the fundamental down by 45 dB. The held note disappears and only the detuned children remain, for up to about five minutes. The other way (0 to -12) all children drop by 44-50 dB at once. The macros Darkness, Age and Weight (-6, -4, -4 dB/oct) do it in part: 15 to 25 dB.",
+      "evidence": "`const float target = parentAmp * childGain_ * smoothedDepth / tiltGain(slot);` latched in Child::target. Measured on VoragoVoice (seed 3, 110 Hz, 6 children, t = 150 s), tilt -12 -> 0, 0.5 s later: fundamental 0.34976 -> 0.00199; child in slot 12 is +3.5 dB before and +47.9 dB after, relative to its parent; slot 17 goes from +15.5 to +53.6 dB. Tilt 0 -> -12: slot 12 goes from +3.5 to -40.9 dB.",
+      "suggested_fix": "dsp/include/krate/dsp/systems/bloom_engine.h: latch the level WITHOUT the tilt and compensate live. In accept(): target = parentAmp * childGain_ * smoothedDepth (keep the finite and >= 0 test, and also refuse when target / tiltGain(slot) is not finite). In applyOutput(): amplitudes[s] = detail::flushDenormal(ch.amplitude / tiltGain(s)), falling back to 0 if the quotient is not finite. setConsumerTiltDb is already called by VoragoVoice::setSpectralTiltDb in the same step as the cloud, so both sides use the same tilt. getChildTargetAmplitude / getChildAmplitude then report the uncompensated level: adapt the asserts in bloom_engine_test.cpp and bloom_engine_spectral_test.cpp that compare them with parentAmp * gain * depth / tiltGain(slot), and the FR-023 comments. At a constant tilt the output is the same up to float rounding.",
+      "failing_test": "TEST_CASE(\"VoragoVoice_TiltMoveKeepsBloomChildLevel\", \"[systems][vorago]\") in dsp/tests/unit/systems/vorago_voice_test.cpp: voice with setMutation(0), setSpectralTiltDb(-12), setBloomSpawnRateHz(0.05f), noteOn(110 Hz), render until a child is in Hold (shorten the fades through VoragoVoiceTestHelpers::mutableBloom); read childDb = 20*log10(cloud().getPartialUnmutatedTargetAmplitude(slot) / same of partial 0). setSpectralTiltDb(0), render 0.5 s, read again: the change is below 1 dB (44 dB today) and partial 0 is above 0.1 (0.002 today).",
+      "sources": []
+    },
+    {
+      "title": "A Richness or Density move of two partials cuts sounding children off in milliseconds",
+      "severity": "high",
+      "file": "dsp/include/krate/dsp/systems/vorago_voice.h",
+      "line": "2556-2568",
+      "problem": "updateSpectrumTarget() sets the bloom capacity to the cloud's active partial count every chunk, and the child region is the last 6 slots below the capacity. The children keep their slot numbers. When the count rises, the region moves up and a child whose slot is now below reserveBase() is no longer written, its slot becomes a parent partial again; when the count falls, a child above the new capacity is not written either. The comment of setCapacity says a live child is 'not killed'; its table entry lives on, but its sound stops. It comes back at full level when the count returns.",
+      "consequence": "At the default Richness 0.70 (18 partials), moving to 0.72 silences the two children in slots 12 and 13, and a move to 0.79 silences all six. Automation or a slow Density move makes long bloom tones cut off and pop back instead of their 45 s and 180 s fades. The child of partial 1 is the loudest partial of the voice, so the rest jumps up by 3.7 dB within the 20 ms of the normalizer.",
+      "evidence": "`if (capacity != bloom_.capacity()) { bloom_.setCapacity(capacity); }` and in BloomEngine::applyOutput `if (s < base || s >= capacity_) { continue; // FR-055 LEGACY child: never written }`. Measured (seed 3, 110 Hz, 6 children): Richness 0.70 -> 0.72, 0.2 s later: slot 12 goes from 0.519 at 318 Hz to 0.0044 at 2758 Hz, partial 1 from 0.346 to 0.530. Richness 0.70 -> 0.67: slots 16 and 17 go from 0.132 and 0.218 to 0. Back at 0.70 slot 12 is again at 0.519.",
+      "suggested_fix": "dsp/include/krate/dsp/systems/vorago_voice.h: do not move the child region while a child lives. (1) In updateSpectrumTarget() call bloom_.setCapacity() only when bloom_.getLiveChildCount() == 0. (2) When children live and userCount > capacity, write the natural law exp2(-p * log2N[i]) with ratio i + 1 into [capacity, userCount) and pass count = userCount. (3) The cloud must keep the child slots active: while children live, write cloud_.setRichness(max(user, kCloudRichnessFloor, richness that gives the frozen capacity)), and go back to max(user, floor) at the first chunk without children. userCount < active then already engages the target, and the existing loop gives silent parents above the user's count, as it does below the floor today. Do it in one private helper that setRichness() and updateSpectrumTarget() both call.",
+      "failing_test": "TEST_CASE(\"VoragoVoice_RichnessMoveKeepsLiveBloomChildren\", \"[systems][vorago]\") in dsp/tests/unit/systems/vorago_voice_test.cpp: default voice with setMutation(0), 6 live children in Hold (spawn rate 0.05 Hz, fades shortened through mutableBloom). For Richness 0.72, 0.79, 0.83, 0.67 and 0.55 in turn: render 0.2 s and assert for every live child that cloud().getPartialFrequencyHz(slot) is unchanged within 1 cent and that its unmutated amplitude relative to partial 0 is within 1 dB of the value before the move. Today slot 12 falls by 45 dB at 0.72.",
+      "sources": []
+    },
+    {
+      "title": "Child level ignores the parent's tilt: under a dark tilt children are up to 27 dB louder than the partial they grow from",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/systems/bloom_engine.h",
+      "line": "1411-1427",
+      "problem": "The parent scan reads the amplitudes before the tilt (the voice supplies only n^-p). The child's own slot tilt is cancelled, but the parent's tilt is never applied, so a child sounds at parent level without tilt x gain x depth. The ranking of the strongest parents also ignores the tilt, so it is always partials 1 to 4.",
+      "consequence": "The child-to-parent ratio is +3.5 dB for partial 1 at any tilt, but for a child of partial 4 it is +11.5 dB at the default tilt -4, +27.5 dB at -12 and -12.5 dB at +8. A dark cloud, or Darkness, does not darken the children: they become the loudest upper partials. Under a bright tilt they are hard to hear.",
+      "evidence": "`const float a = amplitudes[i];` ... `insertDescending(i, a, r);` and target = parentAmp * childGain_ * smoothedDepth / tiltGain(slot). Measured (seed 3, t = 150 s, child of partial 4 in slot 15): amplitude 0.0927 against parent 0.0039 at tilt -12; 0.0918 against 0.0244 at -4; 0.0433 against 0.1821 at +8.",
+      "suggested_fix": "bloom_engine.h runEvent(): use a * tiltGain(i) for the rank and for the latched parentAmp, so 'gain x parent' refers to what the cloud sounds. Needs a listening check and perhaps a user decision: the child gain 1.5 was ruled with the present law at tilt -4, where children of partials 2 to 4 would become 4 to 8 dB quieter.",
+      "failing_test": "TEST_CASE(\"BloomEngine_ChildLevelFollowsTheSoundingParent\", \"[bloom_engine]\") in dsp/tests/unit/systems/bloom_engine_test.cpp: cloud and engine at tilt -12, 0 and +8, gain 1, depth 1, single child per event; the cloud's amplitude at the child slot equals that at the parent slot within 0.5 dB at every tilt.",
+      "sources": []
+    },
+    {
+      "title": "With Richness between about 0.52 and 0.62 the top partials vanish at the first bloom and never come back",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/systems/vorago_voice.h",
+      "line": "2600-2608",
+      "problem": "Below the capacity floor of 14 the voice restores the user's partials above the parent region only when count < userCount. Once a child has lived, BloomEngine stays engaged and returns count = 14 with zeros in slots 8..13, so for a user count of 9 to 13 the condition is never true again. The comment says that this padded case gets the natural law; the code does not do it.",
+      "consequence": "At Richness 0.55 (10 partials, used by 8 factory presets or more) partials 9 and 10 go silent within milliseconds when the first child spawns, and stay silent after all children have died, until the voice is stolen or reset. At the default tilt they are weak; at tilt +8 dB, as in the preset with 0.55 and +8 at vorago_preset_defs.h:830-832, they are as strong as their neighbours.",
+      "evidence": "`if (live == 0u && count < userCount)` with `for (std::size_t i = count; i < userCount; ++i)`. Measured at Richness 0.55, tilt +8, partials 9 and 10: 0.174 and 0.169 at t = 5 s; 0 and 0 with the first child at t = 8 s; still 0 and 0 at t = 430 s with no child alive.",
+      "suggested_fix": "vorago_voice.h updateSpectrumTarget(): with live == 0 fill from parentCount_, not from count: for (i = parentCount_; i < userCount; ++i) write the natural law, then count = std::max(count, userCount).",
+      "failing_test": "TEST_CASE(\"VoragoVoice_LowRichnessSpectrumReturnsAfterTheLastChild\", \"[systems][vorago]\") in dsp/tests/unit/systems/vorago_voice_spectral_target_neutral_test.cpp: Richness 0.55, mutation 0, one triggered child with 1 s fades and 0 s hold; after its death cloud().getPartialUnmutatedTargetAmplitude(8) and (9) equal their values from before the child within 1 %.",
+      "sources": []
+    },
+    {
+      "title": "The first child mutes the six top partials of the cloud at once, 45 seconds before it is heard itself",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/systems/vorago_voice.h",
+      "line": "2561-2621",
+      "problem": "As soon as one child exists, even at amplitude 0, the whole region [reserveBase, N) belongs to the bloom: all six top partials get amplitude 0 through the cloud's 2 ms smoother, although only one or two slots are in use. They all return in the same way when the last child dies. The comment calls the two edges click-free, which is right, but the spectrum still steps.",
+      "consequence": "Under a flat or bright tilt the timbre of a held drone steps at the spawn and the rest gets louder. With tilt +8 dB (used by about ten factory presets) a third of the cloud's energy disappears in milliseconds. At the default tilt -4 the step is small, because partials 13 to 18 are more than 40 dB below the fundamental.",
+      "evidence": "Measured at Richness 0.70, tilt +8, mutation 0: partials 13..18 hold 37.0 % of the cloud energy (0.173..0.178 each) before the first child; in the block where the first two children spawn all six are 0.000, and partial 1 goes from 0.142 to 0.178 (+1.9 dB).",
+      "suggested_fix": "vorago_voice.h: give the children slots ABOVE the user's partials, which costs at most 6 more partials: run the cloud at the richness for min(64, userCount + 6) and the bloom at that capacity, and let the target restore the user's spectrum, as already happens below the floor. Parents are then displaced only above 58 partials. This can be one change with the fix for the Richness move.",
+      "failing_test": "TEST_CASE(\"VoragoVoice_BloomSpawnKeepsParentSpectrum\", \"[systems][vorago]\") in dsp/tests/unit/systems/vorago_voice_test.cpp: Richness 0.70, tilt +8, mutation 0; partials 1 to 18 relative to partial 1 are the same within 0.5 dB before and 0.1 s after the first child spawns.",
+      "sources": []
+    },
+    {
+      "title": "A new note on a retired voice starts with the full-level children of the previous note",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/systems/vorago_voice.h",
+      "line": "1005-1032",
+      "problem": "Only a steal or a reset clears the bloom. A voice that has rung out and is used again goes through the plain noteOn(), and while it was idle advanceOneChunkLifeOnly() did not run the bloom, so its children are frozen in the middle of their life. BloomTrigger events during the idle time also stay armed, because triggerBloom() is called from publishIdentity() and only a bloom step consumes it, so a spawn event fires in the first chunk of the next note.",
+      "consequence": "After a pause of any length the next note on that voice begins with up to six children, transposed to the new pitch and at full level, instead of a plain cloud that blooms slowly. The same note therefore starts differently on a used voice than on a fresh or a stolen one.",
+      "evidence": "vorago_engine.h dispatch(): `} else { voices_[i].noteOn(e.frequency, velocity); }` and noteOn() has no bloom_ call. Measured: 100 s note, release, isFinished() true at t = 153 s with 6 children; noteOn(82.4 Hz) and 0.1 s later: 6 live children, slot 12 at 0.5197 against 0.3465 for the fundamental.",
+      "suggested_fix": "vorago_voice.h noteOn(): if hasSounded_ was already true and isFinished() is true on entry, call bloom_.reset() and cloud_.clearSpectralTarget() and set targetActive_ = false before cloud_.noteOn(). Keep the children on a retrigger of a voice that still sounds. For a first note, clear the armed trigger in the same place (bloom_.reset() is allocation-free).",
+      "failing_test": "TEST_CASE(\"VoragoVoice_NewNoteAfterRetirementHasNoOldChildren\", \"[systems][vorago]\") in dsp/tests/unit/systems/vorago_voice_test.cpp: note with live children, noteOff, render until isFinished(), setBloomSpawnRateHz(0), noteOn at another pitch, render one chunk: bloom().getLiveChildCount() == 0 and cloud().hasSpectralTarget() is false.",
+      "sources": []
+    },
+    {
+      "title": "Cloud Mutation 0 still mutates: the ecosystem adds the same 0.6 to 0.7 as it does to Bloom Depth",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/systems/vorago_voice.h",
+      "line": "2321-2322",
+      "problem": "cloud_.setMutation() gets clamp(mutationBase_ + 1.0 * partialEco, 0, 1) every chunk. The lane is the same one that averages 0.61 to 0.70 at the default Ecosystem Depth, so the default 15 % sounds as about 80 %, and 0 % as about 65 %.",
+      "consequence": "The lower part of the Mutation knob cannot be reached while the ecosystem runs, and everything above about 40 % is the same. The Entropy macro's row (15 % to 70 %) has little left to move. The preset at vorago_preset_defs.h:879 stores mutation 0 for 'a clean base' and leaves the ecosystem at its default.",
+      "evidence": "`cloud_.setMutation(std::clamp(mutationBase_ + partialMutationLaneGain_ * partialEco, 0.0f, 1.0f));` and the measured lane (bloom depth with base 0 is the same partialEco): mean 0.696 / 0.682 / 0.607, min 0.352, for seeds 1 to 3.",
+      "suggested_fix": "vorago_voice.h applyIdentityLanes(): let the lane move the value through the remaining range in proportion to the knob, for example mutationBase_ * (1 + lane), or reduce the lane for this destination. At the default 0.15 this changes the init sound, so the law needs a user decision.",
+      "failing_test": "TEST_CASE(\"VoragoVoice_MutationZeroIsUnmutated\", \"[systems][vorago]\") in dsp/tests/unit/systems/vorago_voice_test.cpp: setMutation(0), default ecosystem, render 10 s: cloud().getMutation() == 0 in every block.",
+      "sources": []
+    },
+    {
+      "title": "Spawn Rate is shown in Hz but the real rate is that value times the bloom depth",
+      "severity": "low",
+      "file": "dsp/include/krate/dsp/systems/bloom_engine.h",
+      "line": "960-962",
+      "problem": "The spawn probability is spawnRateHz x wake x smoothed depth, while the display shows spawnRateHz alone.",
+      "consequence": "With the ecosystem off and Depth 25 %, a displayed 0.0100 Hz blooms every 400 s, not every 100 s.",
+      "evidence": "`const float gate = dormant_ ? 0.0f : wake_ * smoothedDepth;` `spawnRateHz_ * gate * kControlChunkSamples * invSampleRate_`",
+      "suggested_fix": "controlStep(): use depth only as an on/off gate for the clock (p = rate x wake when depth > 0), since depth already scales the child level.",
+      "failing_test": "",
+      "sources": []
+    }
+  ],
+  "covered": [
+    "dsp/include/krate/dsp/systems/bloom_engine.h",
+    "dsp/include/krate/dsp/systems/vorago_voice.h",
+    "dsp/include/krate/dsp/systems/harmonic_cloud.h",
+    "plugins/vorago/src/parameters/bloom_params.h",
+    "plugins/vorago/src/parameters/cloud_params.h"
+  ],
+  "not_checked": [
+    "Audibility was judged from the cloud's partial amplitudes, not from the voice output after bodies, resonance network and cavern.",
+    "Beating between a child and a neighbouring partial in the sounding (stretched) domain: the 24 cent spacing test compares engine ratios, which the pitch finding makes meaningless today.",
+    "Children above Nyquist at high notes: only read (the cloud's anti-alias fade applies per slot), not measured.",
+    "The distribution of the time until the first bloom at default settings: the long render was stopped for time.",
+    "Level and pitch of children during a legato retrigger of a voice that still sounds: read only."
+  ]
+}

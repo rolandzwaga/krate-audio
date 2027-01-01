@@ -1,0 +1,13 @@
+name;setup;metric;value;bar;verdict;suspect
+D-silence;default sub levels, tracking 1, release 0.2 s, cavern 0.5 s;tail told to the host (s);30.7000;-;info;
+D-silence;default sub levels, tracking 1, release 0.2 s, cavern 0.5 s;level during the note (dBFS);-21.7887;-;info;
+D-silence;default sub levels, tracking 1, release 0.2 s, cavern 0.5 s;level before the first note (dBFS);-300.0;bad > -60;ok;SubharmonicEngine::updateControl: gain (1 - tracking) + tracking * env, no gate on sounding voices
+D-silence;default sub levels, tracking 1, release 0.2 s, cavern 0.5 s;level 42 s after the last note-off (dBFS);-300.0;bad > -60;ok;SubharmonicEngine::updateControl: gain (1 - tracking) + tracking * env, no gate on sounding voices
+D-silence;default sub levels, tracking 0.5, release 0.2 s, cavern 0.5 s;tail told to the host (s);30.7000;-;info;
+D-silence;default sub levels, tracking 0.5, release 0.2 s, cavern 0.5 s;level during the note (dBFS);-21.7887;-;info;
+D-silence;default sub levels, tracking 0.5, release 0.2 s, cavern 0.5 s;level before the first note (dBFS);-41.1;bad > -60;bad;SubharmonicEngine::updateControl: gain (1 - tracking) + tracking * env, no gate on sounding voices
+D-silence;default sub levels, tracking 0.5, release 0.2 s, cavern 0.5 s;level 42 s after the last note-off (dBFS);-40.2;bad > -60;bad;SubharmonicEngine::updateControl: gain (1 - tracking) + tracking * env, no gate on sounding voices
+D-silence;default sub levels, tracking 0, release 0.2 s, cavern 0.5 s;tail told to the host (s);30.7000;-;info;
+D-silence;default sub levels, tracking 0, release 0.2 s, cavern 0.5 s;level during the note (dBFS);-21.7887;-;info;
+D-silence;default sub levels, tracking 0, release 0.2 s, cavern 0.5 s;level before the first note (dBFS);-35.1;bad > -60;bad;SubharmonicEngine::updateControl: gain (1 - tracking) + tracking * env, no gate on sounding voices
+D-silence;default sub levels, tracking 0, release 0.2 s, cavern 0.5 s;level 42 s after the last note-off (dBFS);-34.2;bad > -60;bad;SubharmonicEngine::updateControl: gain (1 - tracking) + tracking * env, no gate on sounding voices

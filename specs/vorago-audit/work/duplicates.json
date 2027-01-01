@@ -1,0 +1,12 @@
+{
+  "groups": [
+    ["ecosystem-events#1", "bloom-cloud#2", "bloom-cloud#9"],
+    ["ecosystem-events#2", "engine-ghosts#2", "engine-ghosts#4"],
+    ["process-threads#1", "engine-ghosts#3"],
+    ["process-threads#2", "voice-body#5"],
+    ["editor-wiring#1", "macros-parameters#2", "noise#8"],
+    ["editor-wiring#2", "macros-parameters#7"],
+    ["editor-wiring#8", "process-threads#7"],
+    ["sub-smear#5", "macros-parameters#8"]
+  ]
+}

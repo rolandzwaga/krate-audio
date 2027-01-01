@@ -1,0 +1,51 @@
+name;setup;metric;value;bar;verdict;suspect
+F-click;cloud and body only, steal: polyphony 1, 36 then 55, attack 2 s;largest frame jump against the median before;1.850;bad > 4;ok;VoragoVoice::silence (1 ms fade)
+F-click;cloud and body only, steal: polyphony 1, 36 then 55, attack 2 s;second difference, same ratio;206.5089;-;info;
+F-click;cloud and body only, steal: polyphony 1, 36 then 55, attack 2 s;control: the ratio without an event;1.2217;-;info;
+F-click;cloud and body only, steal: polyphony 2, 36 43 then 55, attack 2 s;largest frame jump against the median before;1.516;bad > 4;ok;VoragoVoice::silence (1 ms fade)
+F-click;cloud and body only, steal: polyphony 2, 36 43 then 55, attack 2 s;second difference, same ratio;57.1802;-;info;
+F-click;cloud and body only, steal: polyphony 2, 36 43 then 55, attack 2 s;control: the ratio without an event;1.8441;-;info;
+F-click;cloud and body only, retrigger 36 at the same velocity;largest frame jump against the median before;1.159;bad > 4;ok;VoragoVoice::noteOn
+F-click;cloud and body only, retrigger 36 at the same velocity;second difference, same ratio;1.1849;-;info;
+F-click;cloud and body only, retrigger 36 at the same velocity;control: the ratio without an event;1.1401;-;info;
+F-click;cloud and body only, retrigger 36, velocity 1 to 0.3;largest frame jump against the median before;1.164;bad > 4;ok;VoragoVoice::noteOn: velocity_ steps, no smoother
+F-click;cloud and body only, retrigger 36, velocity 1 to 0.3;second difference, same ratio;1.8140;-;info;
+F-click;cloud and body only, retrigger 36, velocity 1 to 0.3;control: the ratio without an event;1.1401;-;info;
+F-click;cloud and body only, retrigger 36, velocity 0.3 to 1;largest frame jump against the median before;1.178;bad > 4;ok;VoragoVoice::noteOn: velocity_ steps, no smoother
+F-click;cloud and body only, retrigger 36, velocity 0.3 to 1;second difference, same ratio;3.8094;-;info;
+F-click;cloud and body only, retrigger 36, velocity 0.3 to 1;control: the ratio without an event;1.1403;-;info;
+F-click;cloud and body only, note-off 36, restrike 0.5 s into a 4 s release;largest frame jump against the median before;1.154;bad > 4;ok;MultiStageEnvelope legato
+F-click;cloud and body only, note-off 36, restrike 0.5 s into a 4 s release;second difference, same ratio;1.2955;-;info;
+F-click;cloud and body only, note-off 36, restrike 0.5 s into a 4 s release;control: the ratio without an event;1.1412;-;info;
+F-click;cloud and body only, material A StoneChamber to CathedralColumn, blend 0;largest frame jump against the median before;1.152;bad > 4;ok;ContinuousBody::setMaterial through VoragoVoice
+F-click;cloud and body only, material A StoneChamber to CathedralColumn, blend 0;second difference, same ratio;2.6818;-;info;
+F-click;cloud and body only, material A StoneChamber to CathedralColumn, blend 0;control: the ratio without an event;1.1392;-;info;
+F-click;cloud and body only, material B SteelTank to GlassSphere, blend 1;largest frame jump against the median before;1.168;bad > 4;ok;ContinuousBody::setMaterial through VoragoVoice
+F-click;cloud and body only, material B SteelTank to GlassSphere, blend 1;second difference, same ratio;8.3121;-;info;
+F-click;cloud and body only, material B SteelTank to GlassSphere, blend 1;control: the ratio without an event;1.1267;-;info;
+F-click;default patch, stages 10 ms, steal: polyphony 1, 36 then 55, attack 2 s;largest frame jump against the median before;2.416;bad > 4;suspicious;VoragoVoice::silence (1 ms fade)
+F-click;default patch, stages 10 ms, steal: polyphony 1, 36 then 55, attack 2 s;second difference, same ratio;56.9208;-;info;
+F-click;default patch, stages 10 ms, steal: polyphony 1, 36 then 55, attack 2 s;control: the ratio without an event;1.8920;-;info;
+F-click;default patch, stages 10 ms, steal: polyphony 2, 36 43 then 55, attack 2 s;largest frame jump against the median before;2.693;bad > 4;suspicious;VoragoVoice::silence (1 ms fade)
+F-click;default patch, stages 10 ms, steal: polyphony 2, 36 43 then 55, attack 2 s;second difference, same ratio;35.3248;-;info;
+F-click;default patch, stages 10 ms, steal: polyphony 2, 36 43 then 55, attack 2 s;control: the ratio without an event;1.5615;-;info;
+F-click;default patch, stages 10 ms, retrigger 36 at the same velocity;largest frame jump against the median before;2.566;bad > 4;suspicious;VoragoVoice::noteOn
+F-click;default patch, stages 10 ms, retrigger 36 at the same velocity;second difference, same ratio;2.3374;-;info;
+F-click;default patch, stages 10 ms, retrigger 36 at the same velocity;control: the ratio without an event;1.8688;-;info;
+F-click;default patch, stages 10 ms, retrigger 36, velocity 1 to 0.3;largest frame jump against the median before;2.426;bad > 4;suspicious;VoragoVoice::noteOn: velocity_ steps, no smoother
+F-click;default patch, stages 10 ms, retrigger 36, velocity 1 to 0.3;second difference, same ratio;2.2226;-;info;
+F-click;default patch, stages 10 ms, retrigger 36, velocity 1 to 0.3;control: the ratio without an event;1.8688;-;info;
+F-click;default patch, stages 10 ms, retrigger 36, velocity 0.3 to 1;largest frame jump against the median before;2.658;bad > 4;suspicious;VoragoVoice::noteOn: velocity_ steps, no smoother
+F-click;default patch, stages 10 ms, retrigger 36, velocity 0.3 to 1;second difference, same ratio;2.4279;-;info;
+F-click;default patch, stages 10 ms, retrigger 36, velocity 0.3 to 1;control: the ratio without an event;1.8761;-;info;
+F-click;default patch, stages 10 ms, note-off 36, restrike 0.5 s into a 4 s release;largest frame jump against the median before;2.497;bad > 4;suspicious;MultiStageEnvelope legato
+F-click;default patch, stages 10 ms, note-off 36, restrike 0.5 s into a 4 s release;second difference, same ratio;2.2742;-;info;
+F-click;default patch, stages 10 ms, note-off 36, restrike 0.5 s into a 4 s release;control: the ratio without an event;1.9010;-;info;
+F-click;default patch, stages 10 ms, material A StoneChamber to CathedralColumn, blend 0;largest frame jump against the median before;2.200;bad > 4;suspicious;ContinuousBody::setMaterial through VoragoVoice
+F-click;default patch, stages 10 ms, material A StoneChamber to CathedralColumn, blend 0;second difference, same ratio;7.2792;-;info;
+F-click;default patch, stages 10 ms, material A StoneChamber to CathedralColumn, blend 0;control: the ratio without an event;1.8372;-;info;
+F-click;default patch, stages 10 ms, material B SteelTank to GlassSphere, blend 1;largest frame jump against the median before;3.624;bad > 4;suspicious;ContinuousBody::setMaterial through VoragoVoice
+F-click;default patch, stages 10 ms, material B SteelTank to GlassSphere, blend 1;second difference, same ratio;55.2578;-;info;
+F-click;default patch, stages 10 ms, material B SteelTank to GlassSphere, blend 1;control: the ratio without an event;2.0446;-;info;
+F-restrike;release 4 s, same key struck again at 70 % of the release and HELD 18 s;level against the first note (dB);-0.017;bad > 6;ok;VoragoVoice::noteOn + MultiStageEnvelope legato: sustain at the level of the release
+F-restrike;release 20 s, same key struck again at 70 % of the release and HELD 18 s;level against the first note (dB);-0.013;bad > 6;ok;VoragoVoice::noteOn + MultiStageEnvelope legato: sustain at the level of the release

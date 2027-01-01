@@ -1,0 +1,120 @@
+{
+ "findings": [
+  {
+   "title": "Life macro's ecosystem-depth row is clamped from Life 23 % up",
+   "severity": "medium",
+   "file": "dsp/include/krate/dsp/systems/vorago_macro_matrix.h",
+   "line": "638-645",
+   "problem": "The Life row on EcosystemDepth is base 0.85 plus 0.65 * Life, and VoragoVoice::setEcosystemDepth clamps to [0, 1]. At the default depth the target reaches 1.0 at Life = 0.15/0.65 = 0.23. The comment above the row states the ruled intent (endpoint 1.0, 'so the amount shrinks to 0.15'), but the code carries 0.65.",
+   "consequence": "The upper 77 % of the Life knob does not change ecosystem activity (Event Rate and Bloom Spawn Rate still move). With Ecosystem Depth (900) at 100 % the row does nothing at all.",
+   "evidence": "'(0.50 + 0.50 = 0.85 + 0.15 = 1.0), so the amount shrinks to 0.15.' vs '.amount = 0.65f,  // was 0.50f'; setEcosystemDepth: ecosystemDepth_.fill(std::clamp(d, 0.0f, 1.0f))",
+   "suggested_fix": "dsp/include/krate/dsp/systems/vorago_macro_matrix.h, kRows, Life/EcosystemDepth row: set .amount = 0.15f so the travel spans Life 0..1 (re-run the Life rows of the macro and audibility tests; a bar set on the saturated value needs a user ruling).",
+   "failing_test": "TEST_CASE 'Vorago macro: Life moves ecosystem depth over its whole travel' in dsp/tests/unit/systems/vorago_macro_test.cpp: apply Life 0.5 and Life 1.0 to a prepared engine and require getEcosystemDepth at 0.5 to be strictly below the value at 1.0."
+  },
+  {
+   "title": "Noise Type menus do nothing on a slot whose model is not Direct (3 of 4 slots by default)",
+   "severity": "medium",
+   "file": "dsp/include/krate/dsp/systems/noise_organism.h",
+   "line": "1228-1244",
+   "problem": "effectiveNoiseType ignores the requested type for FilteredWind (Brown), GranularDust (Velvet) and MetallicHiss (Blue/Violet). The plugin defaults are FilteredWind, GranularDust, Direct, MetallicHiss, and the editor shows an enabled 'Noise slot N colour type' menu for all four with no hint and no dimming.",
+   "consequence": "On the default patch the Type parameters of slots 1, 2 and 4 (IDs 320, 321, 323) are dead controls, and they show 'Brown' although slot 4 renders blue noise.",
+   "evidence": "case NoiseOrganismModel::FilteredWind: return NoiseType::Brown; ... kDefaultModel{1, 2, 0, 3}; editor.uidesc: control-tag=\"NoiseSlot0Type\" with tooltip 'colour type'; no enable or visibility code found in src/controller or src/ui",
+   "suggested_fix": "plugins/vorago/src/controller (EditorViews, per window) and resources/editor.uidesc: dim and disable each slot's Type menu while its Model is not Direct, and say 'Direct model only' in the tooltip.",
+   "failing_test": "TEST_CASE 'Vorago editor: noise type is disabled unless the slot model is Direct' in plugins/vorago/tests/unit/controller: open the editor, set slot 1 model to Filtered Wind and assert the Type menu is disabled, then Direct and assert enabled."
+  },
+  {
+   "title": "Host text entry for continuous parameters is read as a normalized value",
+   "severity": "medium",
+   "file": "plugins/vorago/src/controller/controller.cpp",
+   "line": "185-193",
+   "problem": "The controller overrides getParamStringByValue with plain-unit strings (s, Hz, dB, %) but not getParamValueByString, and every continuous parameter is a base Vst::Parameter, whose fromString scans the typed number straight into the normalized value.",
+   "consequence": "Typing a value in a host's generic editor or automation lane gives a wrong setting: '20' for Space Decay becomes normalized 20 (the maximum, 60 s) and '-18' for Noise Level becomes the minimum.",
+   "evidence": "vstparameters.cpp: Parameter::fromString { return wrapper.scanFloat (normValue); }; grep getParamValueByString in plugins/vorago/src: no hit",
+   "suggested_fix": "plugins/vorago/src/controller/controller.cpp: override getParamValueByString, parse the number per ID and convert it with the pack's ToNormalized helper (the inverse of each formatter); leave list parameters to the base.",
+   "failing_test": "TEST_CASE 'Vorago controller: getParamValueByString inverts getParamStringByValue' in plugins/vorago/tests/unit/controller: for every continuous ID at n = 0.25 and 0.75, format, parse back and require the result within the display rounding of n."
+  },
+  {
+   "title": "Formatted strings repeat the registered unit",
+   "severity": "low",
+   "file": "plugins/vorago/src/parameters/space_params.h",
+   "line": "225-260",
+   "problem": "Formatters append 'dB', '%', 'Hz', 's', 'ms' or 'x' to strings of parameters that also register that unit.",
+   "consequence": "Hosts that append ParameterInfo units show it twice, such as '20.0 s s'.",
+   "evidence": "STR16(\"Space Decay\"), STR16(\"s\") with snprintf(text, sizeof(text), \"%.1f s\", ...)",
+   "suggested_fix": "Drop the suffix from the formatters or the units from registration.",
+   "failing_test": ""
+  },
+  {
+   "title": "List values between steps are rounded differently by host display and processor",
+   "severity": "low",
+   "file": "plugins/vorago/src/parameters/param_mapping.h",
+   "line": "57-60",
+   "problem": "indexFromNormalized rounds n*(count-1), while StringListParameter maps n by floor(n*count).",
+   "consequence": "An automation value between steps (11-entry material list, n = 0.09) displays entry 0 while the processor plays entry 1.",
+   "evidence": "static_cast<int>(std::clamp(n, 0.0, 1.0) * (count - 1) + 0.5)",
+   "suggested_fix": "Use min(count-1, int(n*count)) in indexFromNormalized.",
+   "failing_test": ""
+  },
+  {
+   "title": "Ghost Blur, Reverse Probability and Event Triggers are dead at the default Ghost Peak Level",
+   "severity": "low",
+   "file": "dsp/include/krate/dsp/systems/vorago_engine.h",
+   "line": "1759",
+   "problem": "The ghost level is ghostPeak_ * request and the Peak Level default is 0.",
+   "consequence": "Three controls have no effect until Peak Level or Fog is raised, and the editor does not say so.",
+   "evidence": "atmos_.setLevel(ghostPeak_ * ghost);  with GhostParams peakLevel{0.0f}",
+   "suggested_fix": "Dim the three controls, or note the dependency in their tooltips.",
+   "failing_test": ""
+  },
+  {
+   "title": "Envelope time controls are inert in the other envelope mode",
+   "severity": "low",
+   "file": "dsp/include/krate/dsp/systems/vorago_voice.h",
+   "line": "1158",
+   "problem": "Growth mode zeroes the four stage times and Standard mode does not use Growth Duration.",
+   "consequence": "Four controls, or one, do nothing and the editor does not show which.",
+   "evidence": "const float ms = (mode == EnvelopeMode::Growth) ? 0.0f : stageTimeMs_[i];",
+   "suggested_fix": "Dim the controls of the inactive mode.",
+   "failing_test": ""
+  },
+  {
+   "title": "A sub tone set to -60 dB (off) comes back when an offset or macro is positive",
+   "severity": "low",
+   "file": "dsp/include/krate/dsp/systems/vorago_engine.h",
+   "line": "1605-1609",
+   "problem": "The offset (parameter 600, Weight, Mass) is added to the base before the component's mute test at <= -60 dB.",
+   "consequence": "A tone the user turned off sounds again, for example at -51 dB with Weight at 1.",
+   "evidence": "sub_.setToneLevelDb(t, subToneBaseDb_[t] + subToneOffsetDb_);",
+   "suggested_fix": "Keep a base at kMinToneLevelDb muted whatever the offset.",
+   "failing_test": ""
+  },
+  {
+   "title": "Release tails above the polyphony limit stop following the macros and base values",
+   "severity": "low",
+   "file": "dsp/include/krate/dsp/systems/vorago_macro_matrix.h",
+   "line": "1073",
+   "problem": "apply() writes only voices below getPolyphony(), while orphaned tails keep rendering.",
+   "consequence": "After polyphony is lowered, a long release ignores later macro and parameter moves.",
+   "evidence": "const std::size_t voiceCount = engine.getPolyphony();",
+   "suggested_fix": "Loop to VoragoEngine::kMaxVoices.",
+   "failing_test": ""
+  }
+ ],
+ "covered": [
+  "plugins/vorago/src/plugin_ids.h",
+  "plugins/vorago/src/parameters/ (packs, mapping, routes; load/save bodies skimmed)",
+  "plugins/vorago/src/engine/vorago_engine_config.h",
+  "plugins/vorago/src/processor/processor.cpp (route table and push functions)",
+  "plugins/vorago/src/controller/controller.cpp (registration, formatting, MIDI mapping)",
+  "dsp/include/krate/dsp/systems/vorago_macro_matrix.h",
+  "dsp/include/krate/dsp/systems/vorago_voice.h (setters)",
+  "dsp/include/krate/dsp/systems/vorago_engine.h (setters)",
+  "dsp/include/krate/dsp/systems/noise_organism.h (model and slot configuration)",
+  "dsp/include/krate/dsp/effects/cavern_verb.h (setters)"
+ ],
+ "not_checked": [
+  "tools/vorago_preset_defs.h values preset by preset (only spot-checked)",
+  "plugins/vorago/src/parameters/component_state.h (state path is out of scope)",
+  "audible size of parameters by rendering (no renders run)"
+ ]
+}

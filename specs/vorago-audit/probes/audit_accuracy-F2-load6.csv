@@ -1,0 +1,19 @@
+name;setup;metric;value;bar;verdict;suspect
+F-load;default patch, stages 10 ms, 6 note(s), polyphony 6, velocity 0.3;K level (LKFS);-25.9309;-;info;
+F-load;default patch, stages 10 ms, 6 note(s), polyphony 6, velocity 0.3;peak before the limiter (dBFS);-13.3456;-;info;
+F-load;default patch, stages 10 ms, 6 note(s), polyphony 6, velocity 0.3;peak of the output (dBFS);-13.3456;-;info;
+F-load;default patch, stages 10 ms, 6 note(s), polyphony 6, velocity 0.3;largest gain reduction (dB);0.0000;-;info;
+F-load;default patch, stages 10 ms, 6 note(s), polyphony 6, velocity 0.3;share of samples the limiter touches at all (%);0.0000;-;info;
+F-load;default patch, stages 10 ms, 6 note(s), polyphony 6, velocity 0.3;share of samples changed by more than 1 dB (%);0.0000;-;info;
+F-load;default patch, stages 10 ms, 6 note(s), polyphony 6, velocity 0.7;K level (LKFS);-25.9347;-;info;
+F-load;default patch, stages 10 ms, 6 note(s), polyphony 6, velocity 0.7;peak before the limiter (dBFS);-13.3367;-;info;
+F-load;default patch, stages 10 ms, 6 note(s), polyphony 6, velocity 0.7;peak of the output (dBFS);-13.3367;-;info;
+F-load;default patch, stages 10 ms, 6 note(s), polyphony 6, velocity 0.7;largest gain reduction (dB);0.0000;-;info;
+F-load;default patch, stages 10 ms, 6 note(s), polyphony 6, velocity 0.7;share of samples the limiter touches at all (%);0.0000;-;info;
+F-load;default patch, stages 10 ms, 6 note(s), polyphony 6, velocity 0.7;share of samples changed by more than 1 dB (%);0.0000;-;info;
+F-load;default patch, stages 10 ms, 6 note(s), polyphony 6, velocity 1;K level (LKFS);-25.9306;-;info;
+F-load;default patch, stages 10 ms, 6 note(s), polyphony 6, velocity 1;peak before the limiter (dBFS);-13.3267;-;info;
+F-load;default patch, stages 10 ms, 6 note(s), polyphony 6, velocity 1;peak of the output (dBFS);-13.3267;-;info;
+F-load;default patch, stages 10 ms, 6 note(s), polyphony 6, velocity 1;largest gain reduction (dB);0.0000;-;info;
+F-load;default patch, stages 10 ms, 6 note(s), polyphony 6, velocity 1;share of samples the limiter touches at all (%);0.0000;-;info;
+F-load;default patch, stages 10 ms, 6 note(s), polyphony 6, velocity 1;share of samples changed by more than 1 dB (%);0.0000;-;info;
