@@ -156,7 +156,7 @@ The COND, CHORD and INV lanes show each step's value as a label instead. Click a
 
 When a lane tab is selected, contextual controls appear:
 
-- **Swing** — Per-lane swing amount (0-75%). Each lane can swing independently.
+- **Swing** — Per-lane swing amount (0-75%). On a lane that runs slower than 1x, its steps alternate between long and short. A lane can only change on an arp step, so the swing is rounded to whole arp steps, and at lane speed 1x and above it has no effect. Each lane can swing independently.
 - **Jitter** — Per-lane length jitter (0-4 steps). The lane re-rolls a random length offset each time it wraps, creating evolving non-repeating patterns.
 
 Additional contextual controls appear for specific lanes:
