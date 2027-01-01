@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "GRA-F201",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "Traced in the pinned, unmodified SDK (v3.8.1_build_84): AUv3Wrapper.mm:930-932 hands process() an EventList of 128 events, and internalRenderBlock (2333-2475) afterwards transfers only the output parameters and clears only inputEvents; outputEvents is never read or cleared, midiOutCount (1233) is never used, and MIDIOutputNames / MIDIOutputEventBlock occur nowhere in the wrapper, in cmake/ or in plugins/shared/resources/auv3. The AUv2 wrapper does forward the same events (auwrapper.mm:1586-1631), so this is a gap of the AUv3 build only, and no project patch closes it (CMakeLists.txt:317-329 and 426-437 only set the architecture and warning flags). The app is staged for release (release.yml:320-323) and MANUAL.md:406 lists 'Audio Unit v2/v3'; CHANGELOG.md:277 records a limit of Ableton Live, not this one, so it is not a documented decision. Medium rather than high: the loss is total but confined to the AUv3 format, the same installer also installs the VST3 and the AUv2, which both send the notes, and the audition synth still works once enabled (off by default, processor.h:172). Not settled without a Mac: the AUv2 and the AUv3 share the component id aumu/Grad/KrAt (au-info.plist:32-39, audiounitconfig.h:8-16), so if a host lists only the AUv3 of the two, ordinary AU users are hit as well and high would be right."
+    }
+  ]
+}

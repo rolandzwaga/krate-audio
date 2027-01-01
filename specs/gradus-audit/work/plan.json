@@ -1,0 +1,2875 @@
+{
+  "phases": [
+    {
+      "n": 1,
+      "name": "Critical and high defects",
+      "goal": "No stuck, lost or wrong notes in the normal use of slides, chords, echoes, lanes and modes."
+    },
+    {
+      "n": 2,
+      "name": "Medium defects",
+      "goal": "The note stream, the transport, the audition and the editor do what their controls say."
+    },
+    {
+      "n": 3,
+      "name": "Corrections of the notes",
+      "goal": "Modes, lanes, harmony, echoes and timing agree with the literature or the measurement."
+    },
+    {
+      "n": 4,
+      "name": "Dead parameters and preset data",
+      "goal": "Every visible parameter acts, and every factory preset plays what its name and its comments say."
+    },
+    {
+      "n": 5,
+      "name": "Low findings",
+      "goal": "The small defects of the editor and the processor are gone, and the three MIDI controller features are decided."
+    }
+  ],
+  "tasks": [
+    {
+      "task_id": "T1.1",
+      "phase": 1,
+      "title": "Slide steps release the note they slide from",
+      "finding_ids": [
+        "GRA-001"
+      ],
+      "prerequisites": [],
+      "flags": [
+        "CROSS-PLUGIN IMPACT",
+        "PRESET-IMPACT"
+      ],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 60,
+      "touches": [
+        {
+          "file": "dsp/include/krate/dsp/processors/arpeggiator_core.cpp",
+          "symbols": [
+            "ArpeggiatorCore::fireStep",
+            "ArpeggiatorCore::fireSubStep"
+          ]
+        },
+        {
+          "file": "dsp/include/krate/dsp/processors/arpeggiator_core.h",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/gradus/src/processor/processor.cpp",
+          "symbols": [
+            "Processor::initialize"
+          ]
+        },
+        {
+          "file": "plugins/gradus/tests/CMakeLists.txt",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/gradus/CHANGELOG.md",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [
+        "plugins/gradus/tests/unit/processor/slide_release_test.cpp"
+      ],
+      "fix_notes": "Opt-in setSlideReleasesPrevious, default off, so the output of Ruinae stays bit-identical; reset() and prepare() must not clear it. Same-pitch NoteOff before the new NoteOn, every other old pitch after it, in the normal and in the ratchet branch. With strum or Humanize the NoteOff must not come before the delayed NoteOn. RUI-003 (task T1.3 of specs/ruinae-audit-2) edits the same branch: check whether it is merged first."
+    },
+    {
+      "task_id": "T1.2",
+      "phase": 1,
+      "title": "Chord and range stage of fireStep: ratchet velocities, Skip, and octave folding that stays in the scale",
+      "finding_ids": [
+        "GRA-006",
+        "GRA-007",
+        "GRA-011",
+        "GRA-030"
+      ],
+      "prerequisites": [
+        "T1.1"
+      ],
+      "flags": [
+        "CROSS-PLUGIN IMPACT",
+        "PRESET-IMPACT"
+      ],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 75,
+      "touches": [
+        {
+          "file": "dsp/include/krate/dsp/processors/arpeggiator_core.cpp",
+          "symbols": [
+            "ArpeggiatorCore::fireStep"
+          ]
+        },
+        {
+          "file": "dsp/tests/unit/processors/arpeggiator_core_scalechord_test.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/gradus/CHANGELOG.md",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "All four sit between the chord expansion and the NoteOn loop. Order: carry preAccentVelocities through the expansion and the Skip compaction; Skip that empties the step takes the rest path (same number of random draws); Wrap folds by 12 semitones; Clamp then walks inwards to a scale note. For a range narrower than an octave GRA-011 proposes a clamp and GRA-030 the old modulo: use the clamp of GRA-011, then the inward walk. Bass Register Lock and Fifth Cascade change pitch: list them before and after. Pinned steps stay untouched."
+    },
+    {
+      "task_id": "T1.3",
+      "phase": 1,
+      "title": "One owner per pitch: echoes and arp notes never overlap on the same note",
+      "finding_ids": [
+        "GRA-002"
+      ],
+      "prerequisites": [],
+      "flags": [
+        "CROSS-PLUGIN IMPACT",
+        "PRESET-IMPACT"
+      ],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "before",
+      "ruling_question": "An echo that falls on a pitch the arp is holding strikes that note again, quieter, and its NoteOff cuts the next arp note. What should happen to such an echo? (a) Drop it: the arp note always wins. With one held key and a delay on the grid most echoes disappear. (b) Play it as a new strike: the held note ends first, then the echo sounds at its own velocity, so the arp note gets shorter. (c) Leave it as it is.",
+      "ruling_default": "(a) drop the echo, the arp note wins",
+      "estimate_min": 75,
+      "touches": [
+        {
+          "file": "dsp/include/krate/dsp/processors/midi_note_delay.h",
+          "symbols": [
+            "MidiNoteDelay::passInput",
+            "MidiNoteDelay::emitDueNoteOns",
+            "MidiNoteDelay::reset",
+            "MidiNoteDelay::flushWithNoteOffs",
+            "+"
+          ]
+        },
+        {
+          "file": "dsp/tests/unit/processors/midi_note_delay_test.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/gradus/CHANGELOG.md",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "Per-pitch table of sounding arp notes, cleared in reset and flush. Each pitch must strictly alternate NoteOn and NoteOff; overlaps the arp makes itself (gate above 100 %) pass through unchanged. Block invariance of the class must hold; the reference fingerprint of the echo scenarios changes. GRA-F301 and GRA-001 do not depend on this."
+    },
+    {
+      "task_id": "T1.4",
+      "phase": 1,
+      "title": "Lane advance: swing, rounding and length jitter lose no step",
+      "finding_ids": [
+        "GRA-008",
+        "GRA-074",
+        "GRA-064"
+      ],
+      "prerequisites": [
+        "T1.2"
+      ],
+      "flags": [
+        "CROSS-PLUGIN IMPACT",
+        "PRESET-IMPACT"
+      ],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "before",
+      "ruling_question": "Lane Swing at lane speed 1x repeats the even steps and never plays the odd ones, because a lane can only change on an arp step. What should the knob do? (a) Round the swing to whole arp steps: no step is lost, but the knob has no effect at 1x and above; it works on slower lanes. (b) Keep today's behaviour as an effect that skips steps.",
+      "ruling_default": "(a) round to whole arp steps",
+      "estimate_min": 75,
+      "touches": [
+        {
+          "file": "dsp/include/krate/dsp/processors/arpeggiator_core.cpp",
+          "symbols": [
+            "ArpeggiatorCore::fireStep"
+          ]
+        },
+        {
+          "file": "dsp/tests/unit/processors/arpeggiator_core_lanes_test.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/gradus/CHANGELOG.md",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "All three are in the lambdas advanceLaneBySpeed and advanceLaneDefensive; keep the two alike. First the tolerance of GRA-074 (compare with accum + 1e-4f, store max(0, rest)), then the quantised swing, then the jitter drawn at the wrap as the length of the new cycle, so that step 0 always plays. With swing 0, jitter 0 and no curve the output must not change."
+    },
+    {
+      "task_id": "T1.5",
+      "phase": 1,
+      "title": "Markov: the chain runs through unheld degrees, and every held note can be chosen",
+      "finding_ids": [
+        "GRA-009",
+        "GRA-046"
+      ],
+      "prerequisites": [],
+      "flags": [
+        "CROSS-PLUGIN IMPACT",
+        "PRESET-IMPACT"
+      ],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "before",
+      "ruling_question": "Markov mode sends every degree you do not hold to the nearest held key, so Jazz or Classical on a triad plays the top key 85 % of the time. How should it pick? (a) Let the chain run on silently until it reaches a held note: the held notes keep the proportions of the matrix. (b) Ignore unheld degrees and rescale the row: simpler, but Minimal repeats 96 % of the steps on C E G. (c) Leave it as it is.",
+      "ruling_default": "(a) run on silently until a held note",
+      "estimate_min": 60,
+      "touches": [
+        {
+          "file": "dsp/include/krate/dsp/primitives/held_note_buffer.h",
+          "symbols": [
+            "NoteSelector::advanceMarkov"
+          ]
+        },
+        {
+          "file": "dsp/tests/unit/primitives/held_note_buffer_test.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "dsp/tests/unit/processors/markov_matrices_test.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/gradus/CHANGELOG.md",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "At most 64 draws per step, then the old nearest-degree search as the fallback; the existing fallback test stays green. Then map every held note to a degree (modulo 7) and draw among the notes that share one; with a single note on the degree draw no extra random number."
+    },
+    {
+      "task_id": "T1.6",
+      "phase": 1,
+      "title": "Quantize Input sends a key to the nearest scale note",
+      "finding_ids": [
+        "GRA-010"
+      ],
+      "prerequisites": [],
+      "flags": [
+        "CROSS-PLUGIN IMPACT",
+        "PRESET-IMPACT"
+      ],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 30,
+      "touches": [
+        {
+          "file": "dsp/include/krate/dsp/core/scale_harmonizer.h",
+          "symbols": [
+            "ScaleHarmonizer::quantizeToScale"
+          ]
+        },
+        {
+          "file": "dsp/tests/unit/core/scale_harmonizer_test.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/gradus/CHANGELOG.md",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "Search outwards from the key, lower note first on a tie. Leave calculate() and the reverse lookup alone. Ten Gradus factory presets use the option, and Ruinae shares it."
+    },
+    {
+      "task_id": "T1.7",
+      "phase": 1,
+      "title": "A loop wrap inside a host block plays the downbeat once",
+      "finding_ids": [
+        "GRA-013"
+      ],
+      "prerequisites": [],
+      "flags": [
+        "CROSS-PLUGIN IMPACT"
+      ],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 75,
+      "touches": [
+        {
+          "file": "plugins/shared/src/processor/host_transport.h",
+          "symbols": [
+            "HostTransport::begin",
+            "HostTransport::at",
+            "HostTransport::looped",
+            "HostTransport::reset",
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/gradus/src/processor/processor.h",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/gradus/tests/CMakeLists.txt",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/gradus/CHANGELOG.md",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [
+        "plugins/gradus/tests/unit/processor/transport_loop_wrap_test.cpp"
+      ],
+      "fix_notes": "Cut the call at the cycle end with the slicer's optional nextCut / onCut hooks. A host without cycle data keeps today's behaviour. Only Gradus defines nextCut for this, but at() and looped() are shared: build and gate every plugin that uses HostTransport. The block-rate rows must not get worse."
+    },
+    {
+      "task_id": "T1.8",
+      "phase": 1,
+      "title": "Gravity visits every held note",
+      "finding_ids": [
+        "GRA-014"
+      ],
+      "prerequisites": [
+        "T1.5"
+      ],
+      "flags": [
+        "CROSS-PLUGIN IMPACT",
+        "PRESET-IMPACT"
+      ],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 30,
+      "touches": [
+        {
+          "file": "dsp/include/krate/dsp/primitives/held_note_buffer.h",
+          "symbols": [
+            "NoteSelector::advanceGravity",
+            "NoteSelector::reset",
+            "+"
+          ]
+        },
+        {
+          "file": "dsp/tests/unit/primitives/held_note_buffer_test.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/gradus/CHANGELOG.md",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "Nearest unvisited note, lower pitch on a tie, one pass visits all. Excluding only the last note is not enough: 60 64 67 would alternate between 64 and 67. Key-Locked Wander, Fading Canon, Full Kitchen Sink and Cascading Harp change."
+    },
+    {
+      "task_id": "T1.9",
+      "phase": 1,
+      "title": "Ratchet hits end with the step that owns them",
+      "finding_ids": [
+        "GRA-022",
+        "GRA-063"
+      ],
+      "prerequisites": [
+        "T1.4"
+      ],
+      "flags": [
+        "CROSS-PLUGIN IMPACT"
+      ],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 40,
+      "touches": [
+        {
+          "file": "dsp/include/krate/dsp/processors/arpeggiator_core.h",
+          "symbols": [
+            "ArpeggiatorCore::emitPanicNoteOffs"
+          ]
+        },
+        {
+          "file": "dsp/include/krate/dsp/processors/arpeggiator_core.cpp",
+          "symbols": [
+            "ArpeggiatorCore::fireStep"
+          ]
+        },
+        {
+          "file": "dsp/tests/unit/processors/arpeggiator_core_step_clock_test.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "dsp/tests/unit/processors/arpeggiator_core_ratcheting_test.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/gradus/CHANGELOG.md",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "Both are leftover ratchet state: clear the remaining sub-steps, the counter and the index in emitPanicNoteOffs, and the remaining count at the start of fireStep, where the ratchet branch arms it again."
+    },
+    {
+      "task_id": "T1.10",
+      "phase": 1,
+      "title": "MIDI Delay presets store the gate scale the engine reads",
+      "finding_ids": [
+        "GRA-015"
+      ],
+      "prerequisites": [],
+      "flags": [
+        "PRESET-IMPACT"
+      ],
+      "model": "opus",
+      "exclusive": true,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 30,
+      "touches": [
+        {
+          "file": "tools/gradus_preset_generator.cpp",
+          "symbols": [
+            "setMidiDelayStep"
+          ]
+        },
+        {
+          "file": "plugins/gradus/resources/presets",
+          "symbols": [
+            "*"
+          ]
+        },
+        {
+          "file": "plugins/gradus/tests/unit/vst/factory_preset_load_test.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/gradus/CHANGELOG.md",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "Store 0.1 + 1.9 x the normalized value and regenerate only the five presets of Arp v1.7. Notes, onsets and velocities stay; only the echo lengths change. Part of the shrinking is meant: Octave Rain gives 60 / 36 / 22 ms."
+    },
+    {
+      "task_id": "T2.1",
+      "phase": 2,
+      "title": "Chord expansion: only where it belongs, sorted, and without double or clamped notes",
+      "finding_ids": [
+        "GRA-029",
+        "GRA-034",
+        "GRA-035",
+        "GRA-037",
+        "GRA-041"
+      ],
+      "prerequisites": [
+        "T1.9"
+      ],
+      "flags": [
+        "CROSS-PLUGIN IMPACT",
+        "PRESET-IMPACT"
+      ],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 75,
+      "touches": [
+        {
+          "file": "dsp/include/krate/dsp/processors/arpeggiator_core.cpp",
+          "symbols": [
+            "ArpeggiatorCore::fireStep"
+          ]
+        },
+        {
+          "file": "dsp/include/krate/dsp/core/chord_generator.h",
+          "symbols": [
+            "applyInversion",
+            "applyVoicing"
+          ]
+        },
+        {
+          "file": "dsp/tests/unit/processors/arpeggiator_core_scalechord_test.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "dsp/tests/unit/core/chord_generator_test.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/gradus/tests/unit/processor/arpeggiator_core_sequencer_test.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/gradus/CHANGELOG.md",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "Condition first (no chord on a pinned step; Mode Chord is ignored in Sequencer mode), then sort inside applyInversion after each rotation, then sort in fireStep after applyVoicing (not inside it: a test pins its order by index), and last drop duplicates after the range mapping, keeping the higher velocity and moving preAccentVelocities along (T1.2). In-range triads and sevenths without Drop-2 or Spread must not change."
+    },
+    {
+      "task_id": "T2.2",
+      "phase": 2,
+      "title": "Strum, Humanize and ratchet hits stay inside their step and in order",
+      "finding_ids": [
+        "GRA-032",
+        "GRA-039",
+        "GRA-077"
+      ],
+      "prerequisites": [
+        "T2.1"
+      ],
+      "flags": [
+        "CROSS-PLUGIN IMPACT",
+        "PRESET-IMPACT"
+      ],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 60,
+      "touches": [
+        {
+          "file": "dsp/include/krate/dsp/processors/arpeggiator_core.cpp",
+          "symbols": [
+            "ArpeggiatorCore::fireStep"
+          ]
+        },
+        {
+          "file": "dsp/include/krate/dsp/processors/arpeggiator_core.h",
+          "symbols": [
+            "ArpeggiatorCore::prepareStrumOffsets"
+          ]
+        },
+        {
+          "file": "dsp/tests/unit/processors/arpeggiator_core_scalechord_test.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "dsp/tests/unit/processors/arpeggiator_core_spicehuman_test.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/gradus/CHANGELOG.md",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "First limit the Humanize delay (half a step, half of the shortest sub-step with a ratchet), then shift the whole ratchet burst by it, then fit the strum into what is left of 0.75 step. Strums and delays that already fit keep their exact time; the number of random draws does not change."
+    },
+    {
+      "task_id": "T2.3",
+      "phase": 2,
+      "title": "Gate above 100 % overlaps chords as it overlaps single notes",
+      "finding_ids": [
+        "GRA-040"
+      ],
+      "prerequisites": [
+        "T2.2"
+      ],
+      "flags": [
+        "CROSS-PLUGIN IMPACT",
+        "PRESET-IMPACT"
+      ],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "before",
+      "ruling_question": "Gate above 100 % overlaps single notes, but a chord always ends at the next step; the changelog describes chords as replacing each other. What should chords do? (a) Overlap like single notes: chord presets with a gate above 100 % get a legato blend, in Ruinae too. (b) Keep replacing: no change, and the manual says so.",
+      "ruling_default": "(a) overlap like single notes",
+      "estimate_min": 45,
+      "touches": [
+        {
+          "file": "dsp/include/krate/dsp/processors/arpeggiator_core.cpp",
+          "symbols": [
+            "ArpeggiatorCore::fireStep"
+          ]
+        },
+        {
+          "file": "dsp/tests/unit/processors/arpeggiator_core_scalechord_test.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/gradus/CHANGELOG.md",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "Release at the new chord only the notes that are in it or that have no pending NoteOff. A pitch in both chords ends before it is struck again. RUI-029 is the ratchet sibling in the Ruinae plan (T2.1 there)."
+    },
+    {
+      "task_id": "T2.4",
+      "phase": 2,
+      "title": "Held keys are counted: two channels, latched notes and the source switch",
+      "finding_ids": [
+        "GRA-049",
+        "GRA-079",
+        "GRA-F301"
+      ],
+      "prerequisites": [],
+      "flags": [
+        "CROSS-PLUGIN IMPACT",
+        "THREADING"
+      ],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 60,
+      "touches": [
+        {
+          "file": "dsp/include/krate/dsp/processors/arpeggiator_core.h",
+          "symbols": [
+            "ArpeggiatorCore::noteOn",
+            "ArpeggiatorCore::noteOff",
+            "ArpeggiatorCore::reset",
+            "ArpeggiatorCore::setSourceMode",
+            "ArpeggiatorCore::setLatchMode",
+            "+"
+          ]
+        },
+        {
+          "file": "dsp/tests/unit/processors/arpeggiator_core_core_test.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/gradus/tests/unit/processor/source_mode_transpose_test.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/gradus/CHANGELOG.md",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "One 128-entry press count serves all three. Task T1.1 of specs/ruinae-audit-2 (RUI-001, RUI-005) adds a pressed-key table in the same functions: extend it when it is merged, never keep two tables. setSourceMode acts only on a change, because the processor calls it on every block. Latch Hold and Add keep their behaviour."
+    },
+    {
+      "task_id": "T2.5",
+      "phase": 2,
+      "title": "Sequencer: Play restarts the pattern but keeps held keys and sends the owed NoteOffs",
+      "finding_ids": [
+        "GRA-019",
+        "GRA-020"
+      ],
+      "prerequisites": [
+        "T2.4"
+      ],
+      "flags": [],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 40,
+      "touches": [
+        {
+          "file": "plugins/gradus/src/processor/processor.cpp",
+          "symbols": [
+            "Processor::actOnHostCallFacts"
+          ]
+        },
+        {
+          "file": "plugins/gradus/tests/unit/processor/set_active_flush_test.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/gradus/tests/unit/processor/source_mode_transpose_test.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/gradus/CHANGELOG.md",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "One change fixes both: notifyTransportLoop() instead of reset() on the play edge. It must come after T2.4, because reset() hides the latched transpose today. The pattern still restarts at step 0."
+    },
+    {
+      "task_id": "T2.6",
+      "phase": 2,
+      "title": "The deferred queue keeps releases and never ends a note that did not start",
+      "finding_ids": [
+        "GRA-028",
+        "GRA-076"
+      ],
+      "prerequisites": [
+        "T1.9"
+      ],
+      "flags": [
+        "CROSS-PLUGIN IMPACT"
+      ],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 50,
+      "touches": [
+        {
+          "file": "dsp/include/krate/dsp/processors/arpeggiator_core.h",
+          "symbols": [
+            "ArpeggiatorCore::resetRetainingPanicNoteOff",
+            "ArpeggiatorCore::releaseArpNote",
+            "ArpeggiatorCore::emitPanicNoteOffs"
+          ]
+        },
+        {
+          "file": "dsp/tests/unit/processors/arpeggiator_core_reconfigure_test.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "dsp/tests/unit/processors/arpeggiator_core_spicehuman_test.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/gradus/CHANGELOG.md",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "Two sides of one rule: a pending NoteOff survives a reset with a panic, and a NoteOn taken out of the queue takes its NoteOff with it. Deferred NoteOns stay dropped. If the pitch also sounds from an earlier note, that note still gets its NoteOff."
+    },
+    {
+      "task_id": "T2.7",
+      "phase": 2,
+      "title": "Step clock: swing and rate changes take effect without a lost, doubled or late step",
+      "finding_ids": [
+        "GRA-056",
+        "GRA-057"
+      ],
+      "prerequisites": [
+        "T2.4"
+      ],
+      "flags": [
+        "CROSS-PLUGIN IMPACT"
+      ],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 75,
+      "touches": [
+        {
+          "file": "dsp/include/krate/dsp/processors/arpeggiator_core.h",
+          "symbols": [
+            "ArpeggiatorCore::exactStepSamplesFor",
+            "ArpeggiatorCore::applyHostSync",
+            "ArpeggiatorCore::syncSwingPair",
+            "ArpeggiatorCore::beginStepAtEdge",
+            "ArpeggiatorCore::restartStepClock",
+            "ArpeggiatorCore::reset",
+            "ArpeggiatorCore::setNoteValue",
+            "ArpeggiatorCore::setTempoSync",
+            "ArpeggiatorCore::setFreeRate",
+            "+"
+          ]
+        },
+        {
+          "file": "dsp/include/krate/dsp/processors/arpeggiator_core.cpp",
+          "symbols": [
+            "ArpeggiatorCore::processBlockImpl"
+          ]
+        },
+        {
+          "file": "dsp/tests/unit/processors/arpeggiator_core_step_clock_test.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/gradus/tests/unit/processor/audition_and_tempo_test.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/gradus/CHANGELOG.md",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "Swing is taken over only at the start of a swing pair; a changed step length reaches the unsynced clock at once. RUI-004 and RUI-027 (T2.2 of specs/ruinae-audit-2) rework the same functions: take the merged version as the base. Constant settings must render as before."
+    },
+    {
+      "task_id": "T2.8",
+      "phase": 2,
+      "title": "Retrigger Beat knows the real bar line, also while no key is held",
+      "finding_ids": [
+        "GRA-048",
+        "GRA-054"
+      ],
+      "prerequisites": [
+        "T1.7",
+        "T2.7"
+      ],
+      "flags": [
+        "CROSS-PLUGIN IMPACT"
+      ],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 50,
+      "touches": [
+        {
+          "file": "dsp/include/krate/dsp/processors/arpeggiator_core.cpp",
+          "symbols": [
+            "ArpeggiatorCore::processBlockImpl"
+          ]
+        },
+        {
+          "file": "dsp/include/krate/dsp/processors/arpeggiator_core.h",
+          "symbols": [
+            "ArpeggiatorCore::detectBarBoundary"
+          ]
+        },
+        {
+          "file": "dsp/include/krate/dsp/core/block_context.h",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/shared/src/processor/host_transport.h",
+          "symbols": [
+            "HostTransport::begin"
+          ]
+        },
+        {
+          "file": "dsp/tests/unit/processors/arpeggiator_core_core_test.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/gradus/tests/unit/processor/retrigger_beat_and_echo_step_test.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/gradus/CHANGELOG.md",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "Take the bar position from the host when it is valid, else keep the calculation from ppq 0. The empty-buffer branch resets selector, swing and lanes at a bar line but leaves the step clock alone. Convert ppq with llround."
+    },
+    {
+      "task_id": "T2.9",
+      "phase": 2,
+      "title": "Sequencer follows the song position",
+      "finding_ids": [
+        "GRA-021"
+      ],
+      "prerequisites": [
+        "T1.4",
+        "T2.5",
+        "T2.8"
+      ],
+      "flags": [
+        "CROSS-PLUGIN IMPACT"
+      ],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "before",
+      "ruling_question": "In Sequencer mode the pattern counts from the moment you press Play, so the same bar plays different notes depending on where you start. What should decide the step? (a) The song position; starting between two grid lines waits for the next one. (b) The song position, but the first step sounds at once. (c) Keep counting from Play.",
+      "ruling_default": "(a) the song position, silent until the next grid line",
+      "estimate_min": 90,
+      "touches": [
+        {
+          "file": "dsp/include/krate/dsp/processors/arpeggiator_core.h",
+          "symbols": [
+            "ArpeggiatorCore::applyHostSync",
+            "+"
+          ]
+        },
+        {
+          "file": "dsp/include/krate/dsp/processors/arpeggiator_core.cpp",
+          "symbols": [
+            "ArpeggiatorCore::processBlockImpl"
+          ]
+        },
+        {
+          "file": "dsp/include/krate/dsp/primitives/arp_lane.h",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/gradus/tests/unit/processor/sequencer_transport_gating_test.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/gradus/CHANGELOG.md",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "Only with Source Sequencer, tempo sync, a valid position and Retrigger Off; Live, free rate and Ruinae stay as they are. The seek must use the quantised lane swing of T1.4, not the formula in the finding. Loop wrap (T1.7), play edge (T2.5) and locate all go through the same seek."
+    },
+    {
+      "task_id": "T2.10",
+      "phase": 2,
+      "title": "The echo pool holds one waiting entry per chain and follows the tempo",
+      "finding_ids": [
+        "GRA-003",
+        "GRA-023",
+        "GRA-078"
+      ],
+      "prerequisites": [
+        "T1.3"
+      ],
+      "flags": [
+        "CROSS-PLUGIN IMPACT",
+        "PRESET-IMPACT"
+      ],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 90,
+      "touches": [
+        {
+          "file": "dsp/include/krate/dsp/processors/midi_note_delay.h",
+          "symbols": [
+            "MidiNoteDelay::PendingEcho",
+            "MidiNoteDelay::scheduleEchoes",
+            "MidiNoteDelay::emitDueNoteOns",
+            "MidiNoteDelay::addPendingEcho",
+            "MidiNoteDelay::advanceAndCompact",
+            "MidiNoteDelay::nextDueTime",
+            "MidiNoteDelay::process",
+            "+"
+          ]
+        },
+        {
+          "file": "dsp/tests/unit/processors/midi_note_delay_test.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/gradus/tests/unit/processor/tail_samples_test.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/gradus/CHANGELOG.md",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "First the chain entry (repeat k schedules k + 1 from the chain origin with llround), then the tempo scaling on that entry; GRA-078 is then fixed without an edit of its own and needs only its test. Keep the overlap rule of T1.3. Echo times at a constant tempo stay sample-exact; adapt the stealing tests without weakening their assertions. The pool is a fixed array."
+    },
+    {
+      "task_id": "T2.11",
+      "phase": 2,
+      "title": "Gate Scale growth is limited, and the tail counts the echoes that sound",
+      "finding_ids": [
+        "GRA-004",
+        "GRA-059"
+      ],
+      "prerequisites": [
+        "T2.10"
+      ],
+      "flags": [
+        "CROSS-PLUGIN IMPACT"
+      ],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 40,
+      "touches": [
+        {
+          "file": "dsp/include/krate/dsp/processors/midi_note_delay.h",
+          "symbols": [
+            "MidiNoteDelay::scheduleEchoes",
+            "MidiNoteDelay::emitDueNoteOns"
+          ]
+        },
+        {
+          "file": "plugins/gradus/src/processor/processor.cpp",
+          "symbols": [
+            "Processor::getTailSamples"
+          ]
+        },
+        {
+          "file": "dsp/tests/unit/processors/midi_note_delay_test.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/gradus/tests/unit/processor/tail_samples_test.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/gradus/CHANGELOG.md",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "The accumulated gate factor stops at kMaxGateScaling, in the delay and in getTailSamples alike. The tail then counts repeats with the same velocity rule at velocity 127. Settings at or below 100 % do not change."
+    },
+    {
+      "task_id": "T2.12",
+      "phase": 2,
+      "title": "Automated Speed Curve Depth reaches the engine",
+      "finding_ids": [
+        "GRA-043"
+      ],
+      "prerequisites": [],
+      "flags": [
+        "THREADING"
+      ],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 35,
+      "touches": [
+        {
+          "file": "plugins/gradus/src/processor/processor.cpp",
+          "symbols": [
+            "Processor::onParam",
+            "Processor::applyParamsToEngine",
+            "Processor::notify"
+          ]
+        },
+        {
+          "file": "plugins/gradus/tests/CMakeLists.txt",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/gradus/CHANGELOG.md",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [
+        "plugins/gradus/tests/unit/processor/speed_curve_depth_test.cpp"
+      ],
+      "fix_notes": "The parameter and the SpeedCurveTable message write one atom, and the engine reads only that atom. Lanes 0 to 7; lanes 8 and 9 are T4.1."
+    },
+    {
+      "task_id": "T2.13",
+      "phase": 2,
+      "title": "The audition monitor neither clicks nor mutes its own tail",
+      "finding_ids": [
+        "GRA-042",
+        "GRA-052",
+        "GRA-081"
+      ],
+      "prerequisites": [],
+      "flags": [],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 60,
+      "touches": [
+        {
+          "file": "plugins/gradus/src/dsp/audition_voice.h",
+          "symbols": [
+            "AuditionVoice::noteOn"
+          ]
+        },
+        {
+          "file": "plugins/gradus/src/processor/processor.cpp",
+          "symbols": [
+            "Processor::render",
+            "Processor::dispatchAuditionEvents",
+            "Processor::process"
+          ]
+        },
+        {
+          "file": "plugins/gradus/tests/unit/processor/audition_polyphony_test.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/gradus/tests/unit/processor/audition_and_tempo_test.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/gradus/CHANGELOG.md",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "A retriggered pitch also gets a Steal event whose voice.reset() zeroes the level, so changing noteOn alone is not enough. Glide the 1/N level down over the attack; the sum must stay below full scale (BR-197). Switching the audition off releases the voices and renders until they end. Set the silence flags last, in process(), over the whole call."
+    },
+    {
+      "task_id": "T2.14",
+      "phase": 2,
+      "title": "NoteOffs the host refuses are sent in the next call",
+      "finding_ids": [
+        "GRA-F202"
+      ],
+      "prerequisites": [
+        "T2.13"
+      ],
+      "flags": [],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 35,
+      "touches": [
+        {
+          "file": "plugins/gradus/src/processor/processor.cpp",
+          "symbols": [
+            "Processor::render"
+          ]
+        },
+        {
+          "file": "plugins/gradus/src/processor/processor.h",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/gradus/tests/unit/processor/event_cap_overflow_test.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/gradus/CHANGELOG.md",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "Remember refused NoteOffs per pitch and send them ahead of every new event. Do not clear them in setActive. Refused NoteOns stay dropped."
+    },
+    {
+      "task_id": "T2.15",
+      "phase": 2,
+      "title": "The AUv3 build sends its MIDI output",
+      "finding_ids": [
+        "GRA-F201"
+      ],
+      "prerequisites": [],
+      "flags": [
+        "MACOS"
+      ],
+      "model": "opus",
+      "exclusive": true,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 75,
+      "touches": [
+        {
+          "file": "CMakeLists.txt",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/gradus/CHANGELOG.md",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [
+        "cmake/KrateAuv3WrapperPatch.cmake"
+      ],
+      "fix_notes": "Patch a copy of the wrapper at configure time, like cmake/KrateVstguiPatch.cmake; the submodule stays untouched, and configure fails when a text to replace is not found exactly once. Innexus, Membrum and the others share the wrapper: a plugin without a MIDI output must behave as before. It builds only on macOS: record what CI showed and that a check in an AUv3 host is still open."
+    },
+    {
+      "task_id": "T2.16",
+      "phase": 2,
+      "title": "Lane playheads show the step that sounds",
+      "finding_ids": [
+        "GRA-053"
+      ],
+      "prerequisites": [
+        "T2.3"
+      ],
+      "flags": [
+        "CROSS-PLUGIN IMPACT",
+        "UI"
+      ],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 45,
+      "touches": [
+        {
+          "file": "dsp/include/krate/dsp/processors/arpeggiator_core.cpp",
+          "symbols": [
+            "ArpeggiatorCore::fireStep"
+          ]
+        },
+        {
+          "file": "dsp/include/krate/dsp/processors/arpeggiator_core.h",
+          "symbols": [
+            "ArpeggiatorCore::resetLanes",
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/gradus/src/processor/processor.cpp",
+          "symbols": [
+            "Processor::process"
+          ]
+        },
+        {
+          "file": "plugins/ruinae/src/processor/processor.cpp",
+          "symbols": [
+            "Processor::process"
+          ]
+        },
+        {
+          "file": "plugins/gradus/tests/CMakeLists.txt",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/gradus/CHANGELOG.md",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [
+        "plugins/gradus/tests/unit/processor/playhead_step_test.cpp"
+      ],
+      "fix_notes": "Store the fired step of each lane before the lanes advance and publish that. Lanes 8 and 9 included. Display only: no event may change."
+    },
+    {
+      "task_id": "T2.17",
+      "phase": 2,
+      "title": "Octave Range lowered while playing never leaves a dead octave",
+      "finding_ids": [
+        "GRA-016"
+      ],
+      "prerequisites": [],
+      "flags": [
+        "CROSS-PLUGIN IMPACT"
+      ],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 25,
+      "touches": [
+        {
+          "file": "dsp/include/krate/dsp/primitives/held_note_buffer.h",
+          "symbols": [
+            "NoteSelector::setOctaveRange",
+            "NoteSelector::applyOctave"
+          ]
+        },
+        {
+          "file": "dsp/tests/unit/primitives/held_note_buffer_test.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/gradus/CHANGELOG.md",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "Reset the octave offset when it is outside the new range and clamp the result at both ends. The position in the pattern stays. Ruinae modulates the range and gets the same correction."
+    },
+    {
+      "task_id": "T2.18",
+      "phase": 2,
+      "title": "The Speed Curve bar does not cover the pin strip",
+      "finding_ids": [
+        "GRA-005"
+      ],
+      "prerequisites": [],
+      "flags": [
+        "UI"
+      ],
+      "model": "sonnet",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 45,
+      "touches": [
+        {
+          "file": "plugins/gradus/src/controller/controller_verify_view.cpp",
+          "symbols": [
+            "Controller::constructArpLanes"
+          ]
+        },
+        {
+          "file": "plugins/gradus/tests/unit/ui/editor_lifecycle_test.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/gradus/CHANGELOG.md",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "Move the container out of the pin row to where no lane control sits. Toggle, depth and preset menu keep acting on the lane the window shows, and the bar stays hidden on the Delay tab. Check with a screenshot of each lane at 100 % and 200 % zoom."
+    },
+    {
+      "task_id": "T2.19",
+      "phase": 2,
+      "title": "The Euclidean ring draws the pattern of the engine",
+      "finding_ids": [
+        "GRA-012"
+      ],
+      "prerequisites": [],
+      "flags": [
+        "UI"
+      ],
+      "model": "sonnet",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 30,
+      "touches": [
+        {
+          "file": "plugins/gradus/src/ui/euclidean_center.h",
+          "symbols": [
+            "EuclideanCenter::draw",
+            "EuclideanCenter::generateEuclidean",
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/gradus/tests/CMakeLists.txt",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/gradus/CHANGELOG.md",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [
+        "plugins/gradus/tests/unit/ui/euclidean_center_test.cpp"
+      ],
+      "fix_notes": "Delete the local Bjorklund copy and use EuclideanPattern::generate with the clamps of the engine. Compare every hits / steps / rotation. Regenerate the screenshots that show the ring with Euclidean on."
+    },
+    {
+      "task_id": "T2.20",
+      "phase": 2,
+      "title": "Scrolled-out Delay lane knobs stay hidden",
+      "finding_ids": [
+        "GRA-025"
+      ],
+      "prerequisites": [],
+      "flags": [
+        "UI"
+      ],
+      "model": "sonnet",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 30,
+      "touches": [
+        {
+          "file": "plugins/gradus/src/ui/midi_delay_lane_editor.h",
+          "symbols": [
+            "MidiDelayLaneEditor::updateColumnVisibility"
+          ]
+        },
+        {
+          "file": "plugins/gradus/tests/CMakeLists.txt",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/gradus/CHANGELOG.md",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [
+        "plugins/gradus/tests/unit/ui/midi_delay_lane_editor_test.cpp"
+      ],
+      "fix_notes": "Use the viewport test of repositionControls in updateColumnVisibility as well. A host sync keeps the scroll position, and switching a visible step on or off still acts at once."
+    },
+    {
+      "task_id": "T2.21",
+      "phase": 2,
+      "title": "Copy and Paste on the Delay lane carry all seven rows",
+      "finding_ids": [
+        "GRA-026"
+      ],
+      "prerequisites": [],
+      "flags": [
+        "UI"
+      ],
+      "model": "sonnet",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 40,
+      "touches": [
+        {
+          "file": "plugins/gradus/src/controller/controller_arp.cpp",
+          "symbols": [
+            "Controller::onLaneCopy",
+            "Controller::onLanePaste"
+          ]
+        },
+        {
+          "file": "plugins/gradus/src/controller/controller.h",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/gradus/tests/CMakeLists.txt",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/gradus/CHANGELOG.md",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [
+        "plugins/gradus/tests/unit/ui/lane_clipboard_test.cpp"
+      ],
+      "fix_notes": "Only for Delay lane to Delay lane; a one-row clipboard from another lane pastes as today. The clipboard stays one per controller, each parameter has its own edit gesture, and the length goes last."
+    },
+    {
+      "task_id": "T2.22",
+      "phase": 2,
+      "title": "Piano roll: a drag paints the column it starts in",
+      "finding_ids": [
+        "GRA-027"
+      ],
+      "prerequisites": [],
+      "flags": [
+        "UI"
+      ],
+      "model": "sonnet",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 25,
+      "touches": [
+        {
+          "file": "plugins/gradus/src/ui/piano_roll_view_logic.h",
+          "symbols": [
+            "MouseStateMachine::onMouseMovedDragging",
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/gradus/src/ui/piano_roll_view.h",
+          "symbols": [
+            "PianoRollView::onMouseMoved"
+          ]
+        },
+        {
+          "file": "plugins/gradus/tests/unit/ui/piano_roll_view_test.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/gradus/CHANGELOG.md",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "On the first move into another column apply the start column too, as its own edit. A click without movement still toggles a rest, and a drag never does."
+    },
+    {
+      "task_id": "T3.1",
+      "phase": 3,
+      "title": "Octave Range and Octave Mode in Random, Walk, Gravity and Markov",
+      "finding_ids": [
+        "GRA-033",
+        "GRA-047"
+      ],
+      "prerequisites": [
+        "T1.8",
+        "T2.17"
+      ],
+      "flags": [
+        "CROSS-PLUGIN IMPACT",
+        "PRESET-IMPACT"
+      ],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "before",
+      "ruling_question": "With Octave Range above 1, Walk and Markov jump to another octave on every step. How should they use the octaves? (a) Walk moves step by step over all octaves, and Markov changes the octave only when it passes the top or bottom degree. (b) Only Walk is corrected, Markov keeps changing the octave on every step. (c) Leave both as they are.",
+      "ruling_default": "(a) both move through the octaves",
+      "estimate_min": 75,
+      "touches": [
+        {
+          "file": "dsp/include/krate/dsp/primitives/held_note_buffer.h",
+          "symbols": [
+            "NoteSelector::advanceRandom",
+            "NoteSelector::advanceWalk",
+            "NoteSelector::advanceGravity",
+            "NoteSelector::advanceMarkov",
+            "NoteSelector::advanceMarkovOctave",
+            "NoteSelector::reset",
+            "+"
+          ]
+        },
+        {
+          "file": "dsp/tests/unit/primitives/held_note_buffer_test.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/gradus/CHANGELOG.md",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "Sequential: the ladder of notes x octaves. Interleaved, in all four modes: choose a new note only at octave offset 0 and repeat it through the octaves (FR-023 of the held-note-buffer spec); this part does not depend on the ruling. With Octave Range 1 nothing changes, random draws included."
+    },
+    {
+      "task_id": "T3.2",
+      "phase": 3,
+      "title": "A speed curve keeps the average speed of its lane",
+      "finding_ids": [
+        "GRA-031"
+      ],
+      "prerequisites": [
+        "T1.4",
+        "T2.12",
+        "T2.16"
+      ],
+      "flags": [
+        "CROSS-PLUGIN IMPACT",
+        "PRESET-IMPACT"
+      ],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "before",
+      "ruling_question": "A lane speed curve also slows the whole lane down: a sine at full depth runs at 0.35x on average, so the lane drifts away from the others. What should happen? (a) Keep the loop length: the curve only moves the steps inside the loop. Patterns and presets that use a curve change. (b) Leave it as it is.",
+      "ruling_default": "(a) keep the loop length",
+      "estimate_min": 60,
+      "touches": [
+        {
+          "file": "dsp/include/krate/dsp/processors/arpeggiator_core.cpp",
+          "symbols": [
+            "ArpeggiatorCore::fireStep"
+          ]
+        },
+        {
+          "file": "dsp/include/krate/dsp/processors/arpeggiator_core.h",
+          "symbols": [
+            "ArpeggiatorCore::consumePendingCurveTables",
+            "ArpeggiatorCore::setLaneSpeedCurveDepth",
+            "+"
+          ]
+        },
+        {
+          "file": "dsp/tests/unit/processors/arpeggiator_core_lanes_test.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/gradus/CHANGELOG.md",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "Scale by the mean of 1 / (1 + offset) over the steps of the lane, cached per lane and recomputed when table, depth or length changes (at most 32 table reads, no allocation). A flat curve and a disabled curve must give exactly today's steps (GRA-074). Ruinae does not set curves and must stay bit-identical."
+    },
+    {
+      "task_id": "T3.3",
+      "phase": 3,
+      "title": "Seventh and ninth chords in the scales with six or eight notes",
+      "finding_ids": [
+        "GRA-036"
+      ],
+      "prerequisites": [
+        "T2.1"
+      ],
+      "flags": [
+        "CROSS-PLUGIN IMPACT",
+        "LITERATURE",
+        "PRESET-IMPACT"
+      ],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "before",
+      "ruling_question": "In Blues, Whole Tone and the Diminished scales the 7th and 9th chords add no new note, only the root or the third an octave higher. What should they play? (a) Real extensions chosen per scale, for example C Whole Tone 9th = C E G# A# D. (b) Leave the plain stacking of scale degrees.",
+      "ruling_default": "(a) real extensions per scale",
+      "estimate_min": 40,
+      "touches": [
+        {
+          "file": "dsp/include/krate/dsp/core/chord_generator.h",
+          "symbols": [
+            "generateChordNotes"
+          ]
+        },
+        {
+          "file": "dsp/tests/unit/core/chord_generator_test.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/gradus/CHANGELOG.md",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "Choose the degree offsets by the degree count of the scale: 6 notes {2,4,5,7}, 8 notes {2,4,6,9}, else {2,4,6,8}. Dyads, triads and all scales with five or seven notes stay as they are. Ruinae shares the code: list its presets that use these scales."
+    },
+    {
+      "task_id": "T3.4",
+      "phase": 3,
+      "title": "Echo length relative to the note it repeats",
+      "finding_ids": [
+        "GRA-058"
+      ],
+      "prerequisites": [
+        "T2.11"
+      ],
+      "flags": [
+        "CROSS-PLUGIN IMPACT",
+        "PRESET-IMPACT"
+      ],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "before",
+      "ruling_question": "An echo lasts 80 % of the delay time, whatever the length of the note it repeats: a 12 ms staccato note comes back as 400 ms notes at a 1/4 delay. What should set the length? (a) The note: each echo has the length of its source note times Gate Scale; the echo presets change. (b) The delay time, as today.",
+      "ruling_default": "(b) the delay time, as today",
+      "estimate_min": 60,
+      "touches": [
+        {
+          "file": "dsp/include/krate/dsp/processors/midi_note_delay.h",
+          "symbols": [
+            "MidiNoteDelay::scheduleEchoes",
+            "MidiNoteDelay::passInput",
+            "+"
+          ]
+        },
+        {
+          "file": "dsp/tests/unit/processors/midi_note_delay_test.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/gradus/CHANGELOG.md",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "With (b) only the manual says what sets the length, and the finding is closed. With (a) the source length is known at its NoteOff, or from a gate carried in ArpEvent when the first echo is due earlier; getTailSamples must then cover the longest note, and the presets corrected in T1.10 are checked again."
+    },
+    {
+      "task_id": "T3.5",
+      "phase": 3,
+      "title": "Humanize drifts like a player",
+      "finding_ids": [
+        "GRA-069"
+      ],
+      "prerequisites": [
+        "T2.2",
+        "T3.2"
+      ],
+      "flags": [
+        "CROSS-PLUGIN IMPACT",
+        "LITERATURE",
+        "PRESET-IMPACT"
+      ],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "before",
+      "ruling_question": "Humanize moves every note on its own, and half of the notes stay exactly on the grid. Published measurements show that players drift, with neighbouring notes alike. What should it do? (a) Follow a slow drift plus a smaller random part, in the same range. (b) Stay as it is.",
+      "ruling_default": "(a) slow drift plus a smaller random part",
+      "estimate_min": 50,
+      "touches": [
+        {
+          "file": "dsp/include/krate/dsp/processors/arpeggiator_core.cpp",
+          "symbols": [
+            "ArpeggiatorCore::fireStep"
+          ]
+        },
+        {
+          "file": "dsp/include/krate/dsp/processors/arpeggiator_core.h",
+          "symbols": [
+            "ArpeggiatorCore::reseedRandomState",
+            "+"
+          ]
+        },
+        {
+          "file": "dsp/tests/unit/processors/arpeggiator_core_spicehuman_test.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/gradus/CHANGELOG.md",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "Target a lag-1 correlation between 0.2 and 0.8 with the range and the number of random draws of today. Keep the ruled clamp at the step (no early notes) and the limits of T2.2. Velocity and gate humanize do not change. Humanize 0 stays exact."
+    },
+    {
+      "task_id": "T3.6",
+      "phase": 3,
+      "title": "Jazz and Classical Markov presets move like melodies",
+      "finding_ids": [
+        "GRA-065"
+      ],
+      "prerequisites": [
+        "T1.5"
+      ],
+      "flags": [
+        "CROSS-PLUGIN IMPACT",
+        "LITERATURE",
+        "PRESET-IMPACT"
+      ],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "before",
+      "ruling_question": "The Markov presets Jazz and Classical use the progressions of chord roots as melody steps, so they leap as much as the preset meant for wide jumps. What should happen? (a) Give their rows more weight on neighbouring degrees, so that they sound melodic. (b) Keep the tables and describe them as root motion in the manual.",
+      "ruling_default": "(a) more weight on neighbouring degrees",
+      "estimate_min": 45,
+      "touches": [
+        {
+          "file": "dsp/include/krate/dsp/processors/markov_matrices.h",
+          "symbols": [
+            "*"
+          ]
+        },
+        {
+          "file": "plugins/gradus/MANUAL.md",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "dsp/tests/unit/processors/markov_matrices_test.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/gradus/CHANGELOG.md",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "Measure the mean step size of every preset with the chain of T1.5, on all seven degrees and on a triad. Rows keep summing to 1. Saved projects carry their own matrix and do not change; the factory presets take the new tables in T4.3."
+    },
+    {
+      "task_id": "T3.7",
+      "phase": 3,
+      "title": "Speed curve shapes match their names",
+      "finding_ids": [
+        "GRA-071"
+      ],
+      "prerequisites": [],
+      "flags": [
+        "LITERATURE",
+        "UI"
+      ],
+      "model": "sonnet",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 30,
+      "touches": [
+        {
+          "file": "plugins/gradus/src/ui/speed_curve_presets.h",
+          "symbols": [
+            "makeLinearPoint",
+            "generateSinePreset",
+            "generateTrianglePreset",
+            "generateSawtoothUpPreset",
+            "generateSawtoothDownPreset"
+          ]
+        },
+        {
+          "file": "plugins/gradus/tests/unit/ui/speed_curve_data_tests.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/gradus/CHANGELOG.md",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "Sine: handles along the tangent at the zero crossings. Triangle and Saw: handles on the straight line between the points. Compare the baked table with the ideal shape. Curves already saved in projects stay as they are. makeLinearPoint also serves Flat, Square and Exponential: their tables must not change."
+    },
+    {
+      "task_id": "T3.8",
+      "phase": 3,
+      "title": "The manual says how the Euclidean patterns are rotated",
+      "finding_ids": [
+        "GRA-070"
+      ],
+      "prerequisites": [],
+      "flags": [
+        "CROSS-PLUGIN IMPACT",
+        "LITERATURE"
+      ],
+      "model": "sonnet",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 15,
+      "touches": [
+        {
+          "file": "dsp/include/krate/dsp/core/euclidean_pattern.h",
+          "symbols": [
+            "file comment"
+          ]
+        },
+        {
+          "file": "plugins/gradus/MANUAL.md",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "The engine stays, presets depend on it. Correct the comment; add the direction of Rotation and the settings of the well-known rhythms to the manual, each checked against EuclideanPattern::generate: cinquillo 5/8 rotation 2, bossa nova 5/16 rotation 4, West African bell 7/12 rotation 4."
+    },
+    {
+      "task_id": "T3.9",
+      "phase": 3,
+      "title": "Spice before the first Dice",
+      "finding_ids": [
+        "GRA-073"
+      ],
+      "prerequisites": [
+        "T3.5"
+      ],
+      "flags": [
+        "CROSS-PLUGIN IMPACT",
+        "PRESET-IMPACT"
+      ],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "before",
+      "ruling_question": "Until you press Dice, Spice only flattens velocities, gates and ratchets; 12 factory presets ship with Spice up. What should Spice do before the first Dice? (a) Vary at once, with a fixed starting pattern, so a preset always sounds the same. (b) Nothing until Dice is pressed. (c) Flatten, as today.",
+      "ruling_default": "(a) vary at once with a fixed starting pattern",
+      "estimate_min": 40,
+      "touches": [
+        {
+          "file": "dsp/include/krate/dsp/processors/arpeggiator_core.h",
+          "symbols": [
+            "ArpeggiatorCore::triggerDice",
+            "ArpeggiatorCore::reseedRandomState",
+            "+"
+          ]
+        },
+        {
+          "file": "dsp/include/krate/dsp/processors/arpeggiator_core.cpp",
+          "symbols": [
+            "ArpeggiatorCore::fireStep"
+          ]
+        },
+        {
+          "file": "dsp/tests/unit/processors/arpeggiator_core_spicehuman_test.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/gradus/CHANGELOG.md",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "Dice overlays still survive a re-activation (ruled). Spice 0 % stays exact. Ruinae shares the overlays: list its presets with Spice and its output before and after."
+    },
+    {
+      "task_id": "T4.1",
+      "phase": 4,
+      "title": "Speed curves for the MIDI Delay and Sequencer Note lanes",
+      "finding_ids": [
+        "GRA-044"
+      ],
+      "prerequisites": [
+        "T2.12",
+        "T2.18",
+        "T3.2"
+      ],
+      "flags": [
+        "STATE-COMPAT",
+        "UI",
+        "THREADING"
+      ],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "before",
+      "ruling_question": "Speed Curve Depth of the MIDI Delay lane and of the Sequencer Note lane can never do anything, because those lanes have no curve. What should happen? (a) Give both lanes a curve like the other eight. (b) Only the Sequencer Note lane gets one, and the parameter of the Delay lane is hidden. (c) Hide both parameters and remove the knob.",
+      "ruling_default": "(a) a curve on both lanes",
+      "estimate_min": 90,
+      "touches": [
+        {
+          "file": "plugins/gradus/src/parameters/arpeggiator_params.h",
+          "symbols": [
+            "ArpeggiatorParams",
+            "saveArpParams",
+            "loadArpParams",
+            "saveSequencerNoteLaneParams",
+            "loadSequencerNoteLaneParams",
+            "registerArpParams",
+            "registerSequencerNoteLaneParams"
+          ]
+        },
+        {
+          "file": "plugins/gradus/src/parameters/component_state.h",
+          "symbols": [
+            "*"
+          ]
+        },
+        {
+          "file": "plugins/gradus/src/parameters/speed_curve_message.h",
+          "symbols": [
+            "*"
+          ]
+        },
+        {
+          "file": "plugins/gradus/src/processor/processor.cpp",
+          "symbols": [
+            "Processor::notify",
+            "Processor::setState",
+            "Processor::applyParamsToEngine"
+          ]
+        },
+        {
+          "file": "plugins/gradus/src/controller/controller_verify_view.cpp",
+          "symbols": [
+            "Controller::constructArpLanes",
+            "Controller::showLaneControls"
+          ]
+        },
+        {
+          "file": "plugins/gradus/tests/unit/processor/speed_curve_depth_test.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/gradus/tests/unit/vst/speed_curve_message_test.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/gradus/tests/unit/vst/state_writer_pin_test.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/gradus/CHANGELOG.md",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "The engine already has tables for ten lanes; only the parameters, the state, the message and the editor stop at eight. Append the two curves at the end of the state and read old states with flat, disabled curves. The prefix shared with Ruinae must not move. IDs 3706 and 3810 stay registered under every option."
+    },
+    {
+      "task_id": "T4.2",
+      "phase": 4,
+      "title": "Parameters without an effect are hidden, or get one",
+      "finding_ids": [
+        "GRA-075",
+        "GRA-080"
+      ],
+      "prerequisites": [
+        "T4.1"
+      ],
+      "flags": [
+        "STATE-COMPAT"
+      ],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "before",
+      "ruling_question": "Arp Slide Time does nothing in Gradus: the audition does not glide, and MIDI notes carry no slide time. What should happen? (a) Hide it from the host; old projects still load. (b) Let the audition synth glide with it; the MIDI output stays as it is.",
+      "ruling_default": "(a) hide it",
+      "estimate_min": 35,
+      "touches": [
+        {
+          "file": "plugins/gradus/src/parameters/arpeggiator_params.h",
+          "symbols": [
+            "registerArpParams"
+          ]
+        },
+        {
+          "file": "plugins/gradus/tests/unit/parameters/arpeggiator_params_test.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/gradus/CHANGELOG.md",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "Operating Mode and MIDI Out are hidden and lose their automation flag in any case. The parameters stay registered with their IDs, defaults and state fields. With (b) AuditionVoice and dispatchAuditionEvents get a glide that Slide steps use."
+    },
+    {
+      "task_id": "T4.3",
+      "phase": 4,
+      "title": "The preset generator writes the curves, Markov tables and scales the presets name",
+      "finding_ids": [
+        "GRA-017",
+        "GRA-018",
+        "GRA-038"
+      ],
+      "prerequisites": [
+        "T1.10",
+        "T3.6",
+        "T3.7"
+      ],
+      "flags": [
+        "PRESET-IMPACT"
+      ],
+      "model": "opus",
+      "exclusive": true,
+      "ruling": "before",
+      "ruling_question": "Three errors in the preset generator change eight factory presets: five have flat speed curves, Jazz Improv and Meditative Loops play the uniform Markov table, and Bass Register Lock and Evolving Haze play another scale than intended. Correct them? (a) Yes, all three; these presets will sound different. (b) Only the curves and Markov tables; the two scales stay as they have sounded so far. (c) No.",
+      "ruling_default": "(a) correct all three",
+      "estimate_min": 60,
+      "touches": [
+        {
+          "file": "tools/gradus_preset_generator.cpp",
+          "symbols": [
+            "setSpeedCurve",
+            "setScale",
+            "createAllPresets",
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/gradus/resources/presets",
+          "symbols": [
+            "*"
+          ]
+        },
+        {
+          "file": "plugins/gradus/tests/CMakeLists.txt",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/gradus/CHANGELOG.md",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [
+        "plugins/gradus/tests/unit/parameters/factory_preset_data_test.cpp"
+      ],
+      "fix_notes": "All three are helpers or constants that copy plugin data by hand: take the curve points, the matrix and the scale numbers from the plugin and DSP headers. Regenerate once and check that only the named presets change."
+    },
+    {
+      "task_id": "T4.4",
+      "phase": 4,
+      "title": "Pitch lanes of 19 presets in scale degrees",
+      "finding_ids": [
+        "GRA-F101",
+        "GRA-F104",
+        "GRA-F105"
+      ],
+      "prerequisites": [
+        "T4.3"
+      ],
+      "flags": [
+        "PRESET-IMPACT"
+      ],
+      "model": "opus",
+      "exclusive": true,
+      "ruling": "before",
+      "ruling_question": "19 factory presets write their pitch lane in semitones, but the engine reads scale degrees, so octave jumps move 1.5 to 2.4 octaves and scale walks skip notes. Rewrite them? (a) Yes, all 19, as their names and comments say. (b) Only the octave jumps (11 presets); the walks stay. (c) No, keep how they sound.",
+      "ruling_default": "(a) rewrite all 19",
+      "estimate_min": 60,
+      "touches": [
+        {
+          "file": "tools/gradus_preset_generator.cpp",
+          "symbols": [
+            "createAllPresets"
+          ]
+        },
+        {
+          "file": "plugins/gradus/resources/presets",
+          "symbols": [
+            "*"
+          ]
+        },
+        {
+          "file": "plugins/gradus/tests/unit/vst/factory_preset_load_test.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/gradus/CHANGELOG.md",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "The arrays are in GRA-F101; the engine does not change. Then the two presets on which a second finding acts: Chaos Matrix gets a pitch lane of length 10, and the octave jumps of Acid Stab move to its accented steps 2, 4 and 7. The last two arrays assume the scales of T4.3: under its option (b) work them out again. Leave the eight presets listed as taste alone."
+    },
+    {
+      "task_id": "T4.5",
+      "phase": 4,
+      "title": "Lanes of single presets that hide their own notes",
+      "finding_ids": [
+        "GRA-045",
+        "GRA-050",
+        "GRA-072",
+        "GRA-F102",
+        "GRA-F103"
+      ],
+      "prerequisites": [
+        "T4.4"
+      ],
+      "flags": [
+        "PRESET-IMPACT"
+      ],
+      "model": "opus",
+      "exclusive": true,
+      "ruling": "before",
+      "ruling_question": "In five factory presets the lanes cancel each other: Falling Legato plays only one of four keys, two chord presets ignore their chord lanes, Build and Drop plays one pitch class until Fill, and Tresillo plays 3 of 8 notes with its accents on rests. Correct them? (a) Yes, all five. (b) Only Falling Legato and the two chord presets. (c) No.",
+      "ruling_default": "(a) correct all five",
+      "estimate_min": 50,
+      "touches": [
+        {
+          "file": "tools/gradus_preset_generator.cpp",
+          "symbols": [
+            "createAllPresets"
+          ]
+        },
+        {
+          "file": "plugins/gradus/resources/presets",
+          "symbols": [
+            "*"
+          ]
+        },
+        {
+          "file": "plugins/gradus/tests/unit/vst/factory_preset_load_test.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/gradus/tests/unit/parameters/factory_preset_data_test.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/gradus/CHANGELOG.md",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "Data only, the values are in the findings. The chord presets leave Chord mode for Up, so that the chord, inversion and voicing lanes act. Measure the audible notes of each preset with the audibility probe before and after."
+    },
+    {
+      "task_id": "T5.1",
+      "phase": 5,
+      "title": "The last parameter change before deactivation is kept",
+      "finding_ids": [
+        "GRA-051"
+      ],
+      "prerequisites": [],
+      "flags": [
+        "THREADING"
+      ],
+      "model": "sonnet",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 20,
+      "touches": [
+        {
+          "file": "plugins/gradus/src/processor/processor.cpp",
+          "symbols": [
+            "Processor::setActive"
+          ]
+        },
+        {
+          "file": "plugins/gradus/tests/unit/processor/set_active_flush_test.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/gradus/CHANGELOG.md",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "flushPending first in the deactivation branch, before requestPanicNoteOff, as the other slicer plugins do. A requested state load must stay requested."
+    },
+    {
+      "task_id": "T5.2",
+      "phase": 5,
+      "title": "The Markov matrix is hidden in Sequencer mode",
+      "finding_ids": [
+        "GRA-060"
+      ],
+      "prerequisites": [],
+      "flags": [
+        "UI"
+      ],
+      "model": "sonnet",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 20,
+      "touches": [
+        {
+          "file": "plugins/gradus/src/controller/controller_view_sync.cpp",
+          "symbols": [
+            "Controller::dimForSource",
+            "Controller::syncWindow"
+          ]
+        },
+        {
+          "file": "plugins/gradus/tests/unit/ui/piano_roll_visibility_test.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/gradus/CHANGELOG.md",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "One rule at both places: visible only with Mode Markov and Source Live. Switching back to Live shows it again, in every open window."
+    },
+    {
+      "task_id": "T5.3",
+      "phase": 5,
+      "title": "A knob for the Accent velocity amount",
+      "finding_ids": [
+        "GRA-061"
+      ],
+      "prerequisites": [
+        "T4.1"
+      ],
+      "flags": [
+        "UI"
+      ],
+      "model": "sonnet",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 30,
+      "touches": [
+        {
+          "file": "plugins/gradus/resources/editor.uidesc",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/gradus/src/controller/controller_verify_view.cpp",
+          "symbols": [
+            "Controller::showLaneControls",
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/gradus/tests/unit/ui/editor_lifecycle_test.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/gradus/CHANGELOG.md",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "A contextual knob of the Modifier lane, bound by tag like the other lane knobs, in the strip beside the swing and jitter knobs. Check that it does not overlap the Speed Curve bar moved by T2.18."
+    },
+    {
+      "task_id": "T5.4",
+      "phase": 5,
+      "title": "Delete in the speed curve removes the point you dragged",
+      "finding_ids": [
+        "GRA-062"
+      ],
+      "prerequisites": [],
+      "flags": [
+        "UI"
+      ],
+      "model": "sonnet",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 25,
+      "touches": [
+        {
+          "file": "plugins/gradus/src/ui/speed_curve_editor.h",
+          "symbols": [
+            "SpeedCurveEditor::onMouseMoved",
+            "SpeedCurveEditor::onMouseUp"
+          ]
+        },
+        {
+          "file": "plugins/gradus/tests/CMakeLists.txt",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/gradus/CHANGELOG.md",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [
+        "plugins/gradus/tests/unit/ui/speed_curve_editor_test.cpp"
+      ],
+      "fix_notes": "Find the dragged point again after every sort and move the selected index with it. The end points stay fixed."
+    },
+    {
+      "task_id": "T5.5",
+      "phase": 5,
+      "title": "Transpose and Swing show what they do",
+      "finding_ids": [
+        "GRA-067",
+        "GRA-068"
+      ],
+      "prerequisites": [],
+      "flags": [
+        "CROSS-PLUGIN IMPACT",
+        "UI"
+      ],
+      "model": "sonnet",
+      "exclusive": false,
+      "ruling": "none",
+      "ruling_question": "",
+      "ruling_default": "",
+      "estimate_min": 30,
+      "touches": [
+        {
+          "file": "plugins/gradus/src/parameters/arpeggiator_params.h",
+          "symbols": [
+            "formatArpParam"
+          ]
+        },
+        {
+          "file": "plugins/shared/src/parameters/arp_params_common.h",
+          "symbols": [
+            "formatArpParamShared"
+          ]
+        },
+        {
+          "file": "plugins/gradus/MANUAL.md",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/gradus/tests/unit/parameters/arpeggiator_params_test.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/gradus/CHANGELOG.md",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "Transpose reads \"steps\"; Swing adds its ratio, as in \"33% (2.0:1)\". A typed plain percentage must still parse. The Swing text is shared with Ruinae: update its expected texts."
+    },
+    {
+      "task_id": "T5.6",
+      "phase": 5,
+      "title": "Two instances make different random choices",
+      "finding_ids": [
+        "GRA-066"
+      ],
+      "prerequisites": [
+        "T3.9"
+      ],
+      "flags": [
+        "CROSS-PLUGIN IMPACT",
+        "STATE-COMPAT"
+      ],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "before",
+      "ruling_question": "Every Gradus instance uses the same random seeds, so two instances with 50 % probability play and rest on the same steps. What should happen? (a) Each new instance gets its own seed, saved with the project; existing projects and presets sound as before. (b) Keep the same seeds everywhere.",
+      "ruling_default": "(a) a saved seed per instance",
+      "estimate_min": 60,
+      "touches": [
+        {
+          "file": "dsp/include/krate/dsp/processors/arpeggiator_core.h",
+          "symbols": [
+            "ArpeggiatorCore::reseedRandomState",
+            "ArpeggiatorCore::prepare",
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/gradus/src/processor/processor.cpp",
+          "symbols": [
+            "Processor::initialize",
+            "Processor::applyParamsToEngine"
+          ]
+        },
+        {
+          "file": "plugins/gradus/src/parameters/arpeggiator_params.h",
+          "symbols": [
+            "ArpeggiatorParams"
+          ]
+        },
+        {
+          "file": "plugins/gradus/src/parameters/component_state.h",
+          "symbols": [
+            "*"
+          ]
+        },
+        {
+          "file": "dsp/tests/unit/processors/arpeggiator_core_spicehuman_test.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/gradus/tests/unit/vst/state_writer_pin_test.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/gradus/CHANGELOG.md",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "The seed defaults to the constants of today: an old state, a factory preset and Ruinae render bit-identically, and a render stays repeatable. Loading a preset must not copy its seed into the instance. Tests and probes set the seed themselves."
+    },
+    {
+      "task_id": "T5.7",
+      "phase": 5,
+      "title": "All Sound Off and All Notes Off stop the arp and its echoes",
+      "finding_ids": [
+        "GRA-F302"
+      ],
+      "prerequisites": [
+        "T2.4",
+        "T2.11"
+      ],
+      "flags": [
+        "CROSS-PLUGIN IMPACT",
+        "STATE-COMPAT"
+      ],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "before",
+      "ruling_question": "All Sound Off and All Notes Off (CC 120 and 123) stop neither a latched arp nor its echoes. Add them? (a) Yes: both clear the held and latched notes and the echoes; a Sequencer pattern goes on with the transport. (b) No.",
+      "ruling_default": "(a) add them",
+      "estimate_min": 50,
+      "touches": [
+        {
+          "file": "plugins/gradus/src/plugin_ids.h",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/gradus/src/controller/controller.h",
+          "symbols": [
+            "*"
+          ]
+        },
+        {
+          "file": "plugins/gradus/src/controller/controller.cpp",
+          "symbols": [
+            "Controller::initialize",
+            "+"
+          ]
+        },
+        {
+          "file": "dsp/include/krate/dsp/processors/arpeggiator_core.h",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/gradus/src/processor/processor.cpp",
+          "symbols": [
+            "Processor::onParam"
+          ]
+        },
+        {
+          "file": "plugins/gradus/tests/CMakeLists.txt",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/gradus/CHANGELOG.md",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [
+        "plugins/gradus/tests/unit/processor/midi_controllers_test.cpp"
+      ],
+      "fix_notes": "IMidiMapping as in the Vorago controller, one hidden parameter outside 3000-3811 and 4000-4003, never saved. Act on every delivered point, value 0 included, because CC 123 carries 0. This task adds the mapping that T5.8 and T5.9 extend. Ruinae does not call the new engine function."
+    },
+    {
+      "task_id": "T5.8",
+      "phase": 5,
+      "title": "The sustain pedal holds the arp",
+      "finding_ids": [
+        "GRA-F303"
+      ],
+      "prerequisites": [
+        "T5.7",
+        "T2.5"
+      ],
+      "flags": [
+        "STATE-COMPAT"
+      ],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "before",
+      "ruling_question": "The sustain pedal (CC 64) does not hold the arp. Add it? (a) Yes, in Live: released keys keep playing until the pedal goes up. (b) Yes, and in Sequencer mode it also holds the transpose key. (c) No.",
+      "ruling_default": "(a) add it for Live",
+      "estimate_min": 50,
+      "touches": [
+        {
+          "file": "plugins/gradus/src/plugin_ids.h",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/gradus/src/controller/controller.h",
+          "symbols": [
+            "*"
+          ]
+        },
+        {
+          "file": "plugins/gradus/src/controller/controller.cpp",
+          "symbols": [
+            "Controller::initialize"
+          ]
+        },
+        {
+          "file": "plugins/gradus/src/processor/processor.cpp",
+          "symbols": [
+            "Processor::onParam",
+            "Processor::onNoteOff",
+            "Processor::setActive",
+            "Processor::actOnHostCallFacts"
+          ]
+        },
+        {
+          "file": "plugins/gradus/src/processor/processor.h",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/gradus/tests/unit/processor/midi_controllers_test.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/gradus/CHANGELOG.md",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "Count the deferred releases per pitch in the processor and send them on pedal up; the engine does not change. The press count of T2.4 keeps a key that is pressed again under the pedal. Clear the counts on deactivation, on a panic and on Play in Sequencer mode."
+    },
+    {
+      "task_id": "T5.9",
+      "phase": 5,
+      "title": "Pitch bend, mod wheel and aftertouch pass through",
+      "finding_ids": [
+        "GRA-F304"
+      ],
+      "prerequisites": [
+        "T5.7",
+        "T2.14"
+      ],
+      "flags": [
+        "STATE-COMPAT"
+      ],
+      "model": "opus",
+      "exclusive": false,
+      "ruling": "before",
+      "ruling_question": "Pitch bend, mod wheel and aftertouch stop at Gradus and never reach the instrument behind it. What should happen? (a) Pass them through on channel 1. (b) Leave it, and say in the manual that only notes pass.",
+      "ruling_default": "(a) pass them through",
+      "estimate_min": 50,
+      "touches": [
+        {
+          "file": "plugins/gradus/src/plugin_ids.h",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/gradus/src/controller/controller.h",
+          "symbols": [
+            "*"
+          ]
+        },
+        {
+          "file": "plugins/gradus/src/controller/controller.cpp",
+          "symbols": [
+            "Controller::initialize"
+          ]
+        },
+        {
+          "file": "plugins/gradus/src/processor/processor.cpp",
+          "symbols": [
+            "Processor::onParam",
+            "Processor::render"
+          ]
+        },
+        {
+          "file": "plugins/gradus/src/processor/processor.h",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/gradus/MANUAL.md",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/gradus/tests/unit/processor/midi_controllers_test.cpp",
+          "symbols": [
+            "+"
+          ]
+        },
+        {
+          "file": "plugins/gradus/CHANGELOG.md",
+          "symbols": [
+            "+"
+          ]
+        }
+      ],
+      "creates": [],
+      "fix_notes": "Hidden, unsaved parameters, sent on as kLegacyMIDICCOutEvent on channel 0 at their sample offset, in time order with the notes; NoteOffs keep priority when the event list is full. The built-in audition does not react to them."
+    }
+  ]
+}

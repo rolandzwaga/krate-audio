@@ -1,0 +1,65 @@
+{
+  "findings": [
+    {
+      "title": "One key held on two MIDI channels: the first release ends the note for both",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/processors/arpeggiator_core.h",
+      "line": "385-403",
+      "problem": "A defect. The processor passes only the pitch on (dispatchMidiEvent drops channel and note id), and HeldNoteBuffer keeps one entry per pitch with no count of the keys that hold it. The first NoteOff removes the entry although physicalKeysHeld_ still counts one key. In Sequencer mode the same removal drops the transpose key (read in the code, not measured).",
+      "consequence": "With two keyboards, a keyboard plus a clip, or an MPE controller on one Gradus, a note both sources hold vanishes from the pattern, or the arp stops, while a key is still down. Only pressing the key again brings it back. Latch Hold and Add are not affected.",
+      "evidence": "Measured on the real Processor, default settings, 120 BPM, windows of 2 s. Key 60 down on channels 0 and 1: 8 NoteOns; channel 0 released, channel 1 still down: 0 NoteOns. Chord 60 64 67 with 60 on both channels: 60 x3, 64 x3, 67 x2; after channel 1 releases 60 (channel 0 still holds it): 64 x4, 67 x4, no 60. Code: `case LatchMode::Off: // Remove from held buffer  heldNotes_.noteOff(note);` and processor.cpp:406-408 `void Processor::onNoteOff(int16 pitch) noexcept { arpCore_.noteOff(static_cast<uint8_t>(pitch)); }`.",
+      "suggested_fix": "arpeggiator_core.h, ArpeggiatorCore: add `std::array<uint8_t, 128> keyDownCount_{}`, cleared in reset(). noteOn adds one (saturating) for note < 128. noteOff subtracts one if it is above 0 and, in the Latch Off and the Sequencer branches, calls heldNotes_.noteOff only when the count reaches 0; physicalKeysHeld_ stays as it is. A release without a counted press keeps today's path. Ruinae shares the code: do it together with the fix of RUI-001, whose keyToHeldNote_ entry must then also stay until the count is 0.",
+      "failing_test": "TEST_CASE(\"ArpeggiatorCore: a pitch pressed twice stays held until its second release\", \"[processors][arpeggiator_core]\") in dsp/tests/unit/processors/arpeggiator_core_core_test.cpp: Latch Off, noteOn(60) twice, noteOff(60) once: heldNotes().size() is 1 and NoteOns go on for 2 s; second noteOff(60): the buffer is empty and no NoteOn follows. Same in Sequencer mode for the held transpose key."
+    },
+    {
+      "title": "Missing feature, user decision: All Sound Off and All Notes Off (CC 120 / 123) stop neither a latched arp nor an echo chain",
+      "severity": "medium",
+      "file": "plugins/gradus/src/controller/controller.h",
+      "line": "34-35",
+      "problem": "A missing feature, not a broken one. The controller has no IMidiMapping, so hosts have no parameter to send CC 120 / 123 to, and the processor ignores the event form too. Gradus has no panic button or parameter either. Held keys leave the engine only through a NoteOff of the same pitch, reset() on activation, or Play in Sequencer mode; waiting echoes run to their end.",
+      "consequence": "A panic from the keyboard or the host silences the synth behind Gradus for a moment, then the next step or echo plays again. In Live the transport does not stop a latched arp, so the user must deactivate the plugin, or set Latch to Off and then tap each latched key once more. If a host or keyboard sends CC 123 in place of NoteOffs, the keys stay held for ever, and with Latch Hold every later chord is added to the old one.",
+      "evidence": "Measured on the real Processor, transport stopped, 120 BPM; CC 120 and 123 sent as kLegacyMIDICCOutEvent, the only form it could receive today. Latch Off, keys 60 and 64, no NoteOffs: 240 NoteOns from 2 to 62 s after the CCs. Latch Add: 8 NoteOns in 2 s before and 8 after. Echoes (16 repeats, 2000 ms, no decay): all 16 came after the CCs, the last 32.0 s after the note; switching all delay steps off after the key also left 16. Latch Hold, 60 held, CC 123 without a NoteOff, then 72, 74 and 76 one after another: 60, 72, 74 and 76 all play. Code: `class Controller : public Steinberg::Vst::EditControllerEx1, public VSTGUI::VST3EditorDelegate`.",
+      "suggested_fix": "If the user wants it: plugin_ids.h, one hidden, unsaved parameter kMidiPanicId outside 3000-3811 and 4000-4003. controller.h / .cpp: implement IMidiMapping as plugins/vorago/src/controller/controller.h does; bus 0, any channel, kCtrlAllSoundsOff and kCtrlAllNotesOff -> kMidiPanicId. ArpeggiatorCore: new allNotesOff(): heldNotes_.clear(), physicalKeysHeld_ = 0, latchActive_ = false, requestPanicNoteOff(). Processor::onParam: on every delivered point of kMidiPanicId, value 0 included (CC 123 carries 0), call arpCore_.allNotesOff() and midiDelay_.flushWithNoteOffs(). The pattern of Sequencer mode goes on with the transport. An editor button could use the same path. Keep the ID out of getState.",
+      "failing_test": "TEST_CASE(\"Gradus: CC 123 ends a latched arp and its echoes\", \"[gradus][processor][midi]\") in plugins/gradus/tests/unit/processor/midi_controllers_test.cpp (new, add it to CMakeLists.txt): the controller maps CC 120 and 123 on bus 0. Latch Hold, echoes on, play and release 60, run 1 s, send the mapped parameter: every sounding note gets its NoteOff in that block, no NoteOn in the next 5 s, and the next key plays alone."
+    },
+    {
+      "title": "Missing feature, user decision: the sustain pedal (CC 64) does not hold the arp",
+      "severity": "medium",
+      "file": "plugins/gradus/src/controller/controller.h",
+      "line": "34-35",
+      "problem": "A missing feature, not a broken one. Without IMidiMapping the pedal never reaches the processor, and the manual does not say so. Ruinae does not map CC 64 either (pitch bend, channel pressure and mod wheel only); Vorago and Profundum do. Latch Hold keeps the notes too, but it is a setting, and letting go does not end it: a new chord replaces the old one.",
+      "consequence": "A player who holds the pedal and lifts the hands hears the arp stop at once. The pedal is the usual way to hold an arp for a few bars and then end it with the foot; Latch has no such end.",
+      "evidence": "Measured on the real Processor, 120 BPM, windows of 2 s, CC 64 = 127 sent as kLegacyMIDICCOutEvent before the key. Pedal and key 60 down: 8 NoteOns; key released, pedal still down: 0 NoteOns. Same gesture with Latch Hold and no pedal: 8 and 8. plugins/ruinae/src/controller/controller.cpp:400-412 handles kPitchBend, kAfterTouch and kCtrlModWheel, `default: return Steinberg::kResultFalse;`.",
+      "suggested_fix": "If the user wants it: a hidden, unsaved parameter kMidiSustainId outside 3000-3811 and 4000-4003, mapped from kCtrlSustainOnOff through IMidiMapping (model: kSustainPedalId in plugins/vorago/src). Processor: a count of deferred releases per pitch. While the pedal is down (value >= 0.5), onNoteOff adds to the count instead of calling arpCore_.noteOff; pedal up sends the deferred releases. Clear the counts in setActive, on Play in Sequencer mode, where arpCore_.reset() runs, and on a panic. Needs the key count of the two-channel finding, so that a key pressed again under the pedal is not ended early. Ask the user whether Sequencer mode should hold the transpose key too, and whether Ruinae's arp should follow.",
+      "failing_test": "TEST_CASE(\"Gradus: the sustain pedal holds the arp until it is released\", \"[gradus][processor][midi]\") in plugins/gradus/tests/unit/processor/midi_controllers_test.cpp: the controller maps CC 64 on bus 0. Latch Off, pedal down, press and release 60: NoteOns go on for 2 s. Pedal up: no NoteOn after that, and as many NoteOffs as NoteOns. Key still down at pedal up: the arp goes on."
+    },
+    {
+      "title": "Missing feature, user decision: pitch bend, mod wheel and aftertouch do not pass through to the instrument behind Gradus",
+      "severity": "low",
+      "file": "plugins/shared/src/midi/midi_event_dispatcher.h",
+      "line": "139-154",
+      "problem": "A missing feature: Gradus receives no controllers and puts only notes into data.outputEvents.",
+      "consequence": "Who plays a synth through Gradus cannot bend, use the wheel or use pressure unless the keyboard is also routed to the synth, where its notes then sound twice.",
+      "evidence": "Measured on the real Processor: pitch bend, CC 1, channel and poly pressure in, 0 events other than notes out.",
+      "suggested_fix": "If the user wants it: map them through IMidiMapping to hidden, unsaved parameters and send them on as kLegacyMIDICCOutEvent on channel 0; otherwise say in MANUAL.md that only notes pass.",
+      "failing_test": ""
+    }
+  ],
+  "covered": [
+    "plugins/gradus/src/controller/controller.h (class declaration)",
+    "plugins/gradus/src/processor/processor.cpp (setActive, onEvent, onNoteOn, onNoteOff, onParam, play edge, latch and source mode in applyParamsToEngine)",
+    "plugins/gradus/src/plugin_ids.h (3741-4003)",
+    "plugins/shared/src/midi/midi_event_dispatcher.h (dispatchMidiEvent)",
+    "dsp/include/krate/dsp/processors/arpeggiator_core.h (reset, noteOn, noteOff, setters, requestPanicNoteOff)",
+    "dsp/include/krate/dsp/primitives/held_note_buffer.h (HeldNoteBuffer)",
+    "dsp/include/krate/dsp/processors/midi_note_delay.h (reset, flushWithNoteOffs)",
+    "plugins/ruinae/src/controller/controller.cpp (getMidiControllerAssignment)",
+    "plugins/gradus/MANUAL.md (searched for latch, pedal, panic, bend, channel)"
+  ],
+  "not_checked": [
+    "What real hosts send on stop or panic (NoteOffs, CC 123 or both): no host was run",
+    "One key on two channels in Sequencer mode: the probe's Sequencer run emitted no notes (rest flags at their default), so that part is read from the code only",
+    "How the CCs would arrive in the AUv2 / AUv3 builds beyond their use of getMidiControllerAssignment",
+    "The numbers come from a scratch program linked against the existing build/linux-release archives, not from a gradus_tests case: tools/hooks/guard-test-scope.js refuses builds of the tree while only specs/ files are changed"
+  ]
+}

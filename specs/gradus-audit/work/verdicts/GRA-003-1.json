@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "GRA-003",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "scheduleEchoes adds every repeat of a note at once (dsp/include/krate/dsp/processors/midi_note_delay.h, loop over feedbackCount), and addPendingEcho at 256 entries evicts pendingEchoes_[0], the oldest entry, so nearer echoes go first; Processor::render routes all arp output through it (plugins/gradus/src/processor/processor.cpp:548) with no other guard. My own drive of MidiNoteDelay (120 BPM, 1/16 steps, 1/4 delay, decay 10 %, 12 to 16 s) gave exactly the reported numbers: 4 notes x 8 repeats 1.00 per note, 3 x 8 2.00, 3 x 6 3.33, 1 x 16 3.00, while 3 x 5 and 4 x 4 are complete; the saved probe audit_accuracy-E2-echo-slots.csv shows the same mechanism (4-note chord, 16 repeats of 500 ms: 256 of 2048 play). CHANGELOG.md:196 and :292 describe the 256 slots and oldest-stealing, but only as an overflow policy for note-offs, not as a ruling that repeats may collapse. Medium, not high: every NoteOn kept its NoteOff, the default of 3 repeats is complete even with 4-note chords, and the loss needs roughly 6 or more repeats on chords or more than 10 on a single line, with a long delay and slow decay; the five factory delay presets use 2 to 6 repeats, mostly on single lines at 1/8."
+    }
+  ]
+}

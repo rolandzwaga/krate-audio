@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "GRA-021",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "Traced, not re-measured: the host position reaches only the step clock (plugins/gradus/src/processor/processor.cpp:420-422, arpeggiator_core.h:1243-1253, whose comment at 1082 says the note choice is not changed), while the play edge and a loop call resetLanes() and fire step 0 at once (arpeggiator_core.cpp:92-128), then sync to the grid right after that step (arpeggiator_core.cpp:394-397); the finding's pitches 62 / 64 / 60 / 61 at ppq 4.0 follow from this arithmetic, and so does the pair 60@1.49, 61@1.50. HostTransport::looped() (plugins/shared/src/processor/host_transport.h:129-136) sees only backward jumps, so a forward locate while playing re-syncs the clock and leaves the lanes where they were. The restart half is a documented decision: CHANGELOG.md:195 (Play restarts the sequencer pattern), the GMF-002 plan (pattern restart is intentional), the comment at arpeggiator_core.h:1064-1067, and specs/block-rate-audit/tasks/T3.38.md, which keeps the immediate first step; changing it needs a ruling. No document covers the forward locate or the note pair at an off-grid start. Patterns whose length divides the start position are unaffected, and Retrigger Beat re-aligns the lanes at every bar line (arpeggiator_core.cpp:319-323), but Retrigger defaults to Off (arpeggiator_params.h:138), so other lengths and off-grid starts play other notes; that makes it medium instead of high."
+    }
+  ]
+}

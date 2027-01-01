@@ -1,0 +1,35 @@
+{
+ "round": 1,
+ "verdicts": [
+  {
+   "id": "GRA-039",
+   "verdict": "confirmed",
+   "severity": "medium",
+   "reasoning": "arpeggiator_core.cpp:1092 delays only the step onset (up to 20 ms); the first ratchet NoteOn uses humanizedSampleOffset (1180) while ratchetSubStepCounter_ starts at 0 on the step grid and fireSubStep strikes at the unhumanized sampleOffset (403ff). So the first gap shrinks by the delay, and at 1/32 and 120 BPM (750-sample sub-step, delay up to 960) the first hit can sound after the second; the quoted figures agree with this arithmetic."
+  },
+  {
+   "id": "GRA-040",
+   "verdict": "plausible",
+   "severity": "medium",
+   "reasoning": "The chord branch cancels every pending NoteOff and releases every current note (arpeggiator_core.cpp:1255-1275), so different-pitch chords cannot overlap at gate above 100 %; audit_accuracy-D1-gate.csv reads 6000 samples where 9000/12000 are wanted. The intent is unsettled: the FR-022 comment there and plugins/gradus/CHANGELOG.md:198 describe chords as replacing the previous notes, while the single-note path keeps other pitches overlapping (1310-1330)."
+  },
+  {
+   "id": "GRA-041",
+   "verdict": "confirmed",
+   "severity": "medium",
+   "reasoning": "Chord expansion, inversion, voicing (chord_generator.h:175-237), pitch, transpose and range Clamp (arpeggiator_core.cpp:1000-1068) clamp each note alone and nothing removes duplicates before the NoteOn loop (1285). It needs chords near 127 or a narrowed range (default 0..127, mode Clamp), so it is an edge case."
+  },
+  {
+   "id": "GRA-048",
+   "verdict": "confirmed",
+   "severity": "medium",
+   "reasoning": "The empty-buffer branch returns (arpeggiator_core.cpp:146-158) before detectBarBoundary (175), and in Beat mode noteOn resets nothing (arpeggiator_core.h noteOn resets only for Note mode), so a bar line passed with no key held leaves selector and lanes mid-pattern. This contradicts FR-023 of specs/_archive2_/070-arpeggiator-core/spec.md, which requires the reset at bar boundaries."
+  },
+  {
+   "id": "GRA-055",
+   "verdict": "refuted",
+   "severity": "low",
+   "reasoning": "The timing is as described (arpeggiator_core.cpp:340-366 resets lanes and selector without restarting the step clock), but it is the designed behaviour: the comment there deliberately keeps the running step, and specs/_archive2_/070-arpeggiator-core/spec.md:75 says that at a bar boundary the selector resets and the next step starts from the beginning. Restarting the grid on the bar would be a feature change needing a ruling."
+  }
+ ]
+}

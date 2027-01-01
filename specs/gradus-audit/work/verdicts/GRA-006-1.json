@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "GRA-006",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "The snapshot preAccentVelocities is zero-initialised and filled only for result.count notes (arpeggiator_core.cpp:931-934), before the chord-lane expansion, which runs only when result.count == 1 and then raises it to the chord size (block starting \"arp-chord-lane: Chord expansion\", after the accent). The ratchet branch copies preAccentVelocities[i] for every ratchetNoteCount_ note (1204-1207), so entries 1 and up are 0, and fireSubStep floors them to 1 in applyDecay (430-433, used at 440-444). Nothing in between refills the array; the single-note fallback ratchetVelocity_ is used only when the count is 1, and ArpMode::Chord is right because its count is already full at the snapshot. No changelog entry or ruling found describes it as intended. Every ratcheted chord-lane step (ratchet 2 to 4, any velocity) is hit in Live and Sequencer, in Gradus and Ruinae: hits 2 to N keep only the root at its velocity, the other chord notes are sent at velocity 1; at least nine factory presets in tools/gradus_preset_generator.cpp set both lanes (e.g. Minor 7th Pulse 1800/1817, Stab Machine 1939/1950). Traced in the source, not run; the finding cites no probe file."
+    }
+  ]
+}

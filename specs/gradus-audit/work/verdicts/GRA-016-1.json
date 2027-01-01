@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "GRA-016",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "held_note_buffer.h:240-242 only clamps octaveRange_, and the live path (plugins/gradus/src/processor/processor.cpp:967-971 -> arpeggiator_core.h:448-449) adds no selector reset, so octaveOffset_ stays stale until the pattern wraps (357-361). I compiled the unchanged header: range 4 to 1 at the third octave with keys 36 40 43 47 gives 60 64 67 71 in Up and 23 19 16 12 in Down before the held notes return; Down with keys 24 28 31 at the fourth octave gives 251 248 244, which the pitch stage clamps to 127 (arpeggiator_core.cpp:992-996). With one key in UpDown or DownUp the `if (octaveRange_ > 1)` at held_note_buffer.h:426 and 461 never corrects the offset: 84 on 5000 of 5000 steps for key 60, and a new single key 65 plays 89, because releasing all keys does not reset the selector (arpeggiator_core.cpp:146-158). No guard, test or ruling covers it; only a mode change, a retrigger, a transport loop or restart, or holding more than one key clears it. Medium instead of high: with several keys the error lasts at most the rest of one pass (one note group in Interleaved), and the permanent case needs one key, one of two modes, and a change to exactly range 1 while the offset is above 0."
+    }
+  ]
+}

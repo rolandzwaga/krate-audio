@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "GRA-013",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "HostTransport::at() (plugins/shared/src/processor/host_transport.h:119-128) extrapolates the position linearly through the whole call, and looped() (:131-139) compares only the next call's ppq with the previous call's end, so the block that holds the wrap fires the step on the loop end as if the song ran on. The next call reaches notifyTransportLoop (plugins/gradus/src/processor/processor.cpp:338-340), and dsp/include/krate/dsp/processors/arpeggiator_core.cpp:93-113 and 134-139 send the NoteOffs, reset the lanes and restart the step clock, which fires step 0 at offset 0 of that block even with host sync. No guard exists: cycleStartMusic / cycleEndMusic are read nowhere in the plugins' src, and the VST3 SDK (extern/vst3sdk/pluginterfaces/vst/ivstprocesscontext.h, comment above ProcessContext) says that splitting a block at a cycle jump 'is not mandatory', so such a host is conformant; no changelog, spec 142 or fix-plan ruling covers it (only the immediate step 0 at a jump is intended). The probe source (audit_accuracy.cpp.txt:551-563) folds the position correctly and its CSV shows 168 steps for 163 expected (1/16) and 127 for 122 (1/8T), in both sources, with 5 extra steps for the 5 wraps inside a block. Limits: one extra NoteOn per such wrap, late by less than one block (256 samples = 5.3 ms in the probe), when a step lies on the loop end; hosts that split at the loop point are not hit, and which DAWs do not split was not tested."
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "GRA-011",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "ArpeggiatorCore::fireStep, case 0, maps an out-of-range note with ((note - lo) % span + span) % span and span = hi - lo + 1 (arpeggiator_core.cpp:1033, 1040-1045), so the pitch class survives only when the move is a multiple of 12; nothing in the range block corrects the note, and only pinned steps, Sequencer mode and the full 0..127 range bypass it (line 1031). No comment, changelog entry or ruling found documents a modulo by range width; CHANGELOG.md:343 and the tooltip (editor.uidesc:553) say the note is folded back. The probe agrees: with chromatic input 48 to 72, range 60..71 Wrap changes no pitch class, while 55..67 changes 12, which is every note outside the range, for example 48 gives 61 (audit_accuracy-results.txt:1762-1765); recomputing the finding's example by hand gives the same 27, 39, 26, 38 (not run). Wrap is not the default (Clamp, arpeggiator_params.h:248) and a range must be set, but then most folded notes are wrong, and the factory preset Bass Register Lock (gradus_preset_generator.cpp:2511, 24..48, 4 octaves) hits it with ordinary mid-keyboard input; the other Wrap preset, Fifth Cascade (36..96, line 2879), rarely leaves its range."
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "GRA-012",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "plugins/gradus/src/ui/ring_renderer.h:479-491 draws the ring through EuclideanCenter::draw with the raw hits / steps / rotation parameters, and generateEuclidean (euclidean_center.h:116-157) erases every group behind divisor + count before it erases the joined ones, so the leftover groups are lost; the engine plays EuclideanPattern::generate (arpeggiator_core.h:1833-1836, arpeggiator_core.cpp:736). I compiled the function unchanged against the engine's generator at rotation 0: 457 of 496 patterns differ, 403 return fewer than n entries, 93 are the same rhythm up to rotation; E(3,8) gives x.x.x. (6 entries) against x..x..x. and even E(4,16) gives 8 entries. draw() then indexes pattern[i] up to steps_ - 1, past size(), which is undefined behaviour; since the result reserves `steps` bits the read stays inside the allocated words, so a release build shows unspecified dots rather than crashing. No guard, test or documented decision covers it, and CHANGELOG.md:333 promises that the ring shows the current rhythm. The note stream is right and only the editor's picture is wrong, hence medium instead of high."
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "GRA-F301",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "dispatchMidiEvent passes only the pitch (plugins/shared/src/midi/midi_event_dispatcher.h, processor.cpp:405-408), HeldNoteBuffer::noteOn merges a duplicate pitch into one entry (held_note_buffer.h:97-112), and ArpeggiatorCore::noteOff removes it on the first release in the Sequencer and Latch Off branches (arpeggiator_core.h:390-403) although physicalKeysHeld_ still counts one. No guard or documented decision was found. It needs two sources holding the same pitch, so it is an edge case; Latch Hold and Add are unaffected."
+    },
+    {
+      "id": "GRA-F302",
+      "verdict": "confirmed",
+      "severity": "low",
+      "reasoning": "Controller implements no IMidiMapping (controller.h:34-35) and the dispatcher handles a legacy CC event only as pitch bend for handlers with onPitchBend (midi_event_dispatcher.h, kLegacyMIDICCOutEvent case), so CC 120/123 cannot clear held_, latch or echoes; no documented decision was found. This is a missing feature: echo chains are finite and a latch is a deliberate setting. The stuck-key scenario, a host sending CC 123 instead of NoteOffs, is speculative."
+    },
+    {
+      "id": "GRA-F303",
+      "verdict": "confirmed",
+      "severity": "low",
+      "reasoning": "Gradus has no IMidiMapping (controller.h:34-35) and no sustain handling in processor.cpp, so CC 64 never reaches the engine and a released key leaves the Latch Off arp at once (arpeggiator_core.h:396-403). Neither the manual nor the CHANGELOG promises pedal support, and Latch Hold/Add cover holding a pattern, so this is a feature request rather than a defect."
+    }
+  ]
+}

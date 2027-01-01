@@ -1,0 +1,6 @@
+{
+  "round": 1,
+  "verdicts": [
+    {"id": "GRA-F202", "verdict": "confirmed", "severity": "medium", "reasoning": "Processor::render ignores addEvent's result for NoteOns and NoteOffs (plugins/gradus/src/processor/processor.cpp:573, 581) and loops over several 128-event pieces per call with nothing carrying a refused NoteOff forward, while the AUv2 wrapper sizes the output list to 128 (auwrapper.mm:493; AUv3Wrapper.mm:930 does the same) and the SDK EventList refuses past that (eventlist.cpp:67). The overflow follows by arithmetic: 1/64 at 120 BPM and 44.1 kHz is 1378 samples, so a 4096-sample call holds about 3 steps of 8 chord notes x 4 ratchets x 2 = 192 events. It needs an extreme pattern and a very large AU buffer; the quoted loss counts were not re-run and no probe for them is saved in specs/gradus-audit/probes/."}
+  ]
+}

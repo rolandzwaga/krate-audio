@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "GRA-007",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "In arpeggiator_core.cpp:1026-1067 mode 2 only leaves writeIdx at 0 and sets result.count = 0; the emission code below is already inside the result.count > 0 branch of line 559, and nothing re-tests the count, so the 'defensive' empty branch at 1381 is not reached. Without a ratchet, count 0 falls into the single-note else (1334-1380) or the single-note slide else (1249-1261), and both send result.notes[0], which still holds the dropped note. With a ratchet the first hit is silent and ratchetNoteCount_ becomes 0 (1195), ratchetNote_ is not updated (1200), and fireSubStep takes its else for a count not above 1 (436, 460) and plays the stale ratchetNote_. The mode is reachable: kArpRangeModeId is denormalized and passed on at processor.cpp:1144, and CHANGELOG.md:343 promises that the note is dropped; only Sequencer mode and pinned steps bypass it, and the default is Clamp. The probe agrees (audit_accuracy-results.txt:1774-1779): in Skip all out-of-range steps sound (13 of 13 for 60 to 71 at ratchet 1), and at ratchet 3 note 48 gives note 0. Skip does work for chords that keep at least one note, so it is the single-note case, the normal one, that is dead."
+    }
+  ]
+}

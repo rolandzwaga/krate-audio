@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "GRA-008",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "fireStep reads each lane once and then calls advanceLaneBySpeed once per arp step (arpeggiator_core.cpp:600-684); it adds speed to accum and loops while accum >= 1 + s or 1 - s, so at speed 1 the first step leaves 1 < 1 + s and the second passes both thresholds and advances the lane twice. A float32 replay of that loop gives 0 0 2 2 4 4 6 6 for 60 of the 75 whole percentages; for 7, 8, 18-21, 43-45 and 66-71 rounding gives 0 0 1 2 3 ..., as the finding says, and 0.5x at 60 and 75 % gives 0 0 0 0 2 2 2 2. Nothing guards it: processor.cpp:1119-1126, 1169 and 1233 pass the ten parameters straight to setLaneSwing, which only clamps and divides by 100 (arpeggiator_core.h:923-926). It is not a documented decision: docs/index.html:90 and CHANGELOG.md:338 promise that odd and even steps alternate between long and short, not that odd steps vanish. Every second lane value (pitch, sequencer note, velocity, chord) is lost at the default lane speed for most swing amounts, and factory presets set lane swing (gradus_preset_generator.cpp:2350-2358, 2603, 2671), so high holds although swing is 0 by default."
+    }
+  ]
+}

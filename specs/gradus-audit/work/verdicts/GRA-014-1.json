@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "GRA-014",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "In Live, ArpeggiatorCore::fireStep takes its note from selector_.advance(heldNotes_) (dsp/include/krate/dsp/processors/arpeggiator_core.cpp:556), and advanceGravity (dsp/include/krate/dsp/primitives/held_note_buffer.h:612-634) stores the un-octaved pick in lastGravityNote_ and then searches all held notes with no exclusion, so the last note wins at distance 0 as long as it is held. The first pick is the lowest key, and every reset() (retrigger, transport start, mode change; line 341) returns to the lowest key, so the selector moves only when the sounding key is released; Octave Range adds octaves of the same pitch class. No guard, test or ruling covers it, and it contradicts the promise of 'smooth stepwise motion through chords' (plugins/gradus/CHANGELOG.md:342); the rule text itself ('closest to the last played note') leaves the degenerate case open. The probe agrees through the real processor: specs/gradus-audit/probes/audit_accuracy-results.txt:1545 shows 1 distinct pitch of 3 held over 64 steps, and audit_audibility-presets.csv rows 49 and 58 show two pitches an octave apart for Key-Locked Wander and Fading Canon. Two more factory presets set the mode (tools/gradus_preset_generator.cpp:2576 Full Kitchen Sink, 2645 Cascading Harp), where the chord lane hides the fixed root; Sequencer mode does not use the selector and is unaffected."
+    }
+  ]
+}

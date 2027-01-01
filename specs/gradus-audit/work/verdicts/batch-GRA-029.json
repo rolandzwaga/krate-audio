@@ -1,0 +1,35 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "GRA-029",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "The pin branch sets result.count = 1 under a comment saying chord expansion is disabled (arpeggiator_core.cpp:565-572), but the expansion at :960-962 tests only chord type, arp mode and count, and then generates from the pin note. Pitch and transpose (:983, :1008) and range are skipped for pinned steps, so a pinned step with a chord lane value plays a chord, contrary to the 'fixed MIDI note' on the plugin page (docs/index.html:102). It needs both Pin and the Chord lane in use."
+    },
+    {
+      "id": "GRA-030",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "Range mapping is the last pitch stage (arpeggiator_core.cpp:1032-1067), after scale pitch and transpose, with no quantisation after it: Wrap folds by hi-lo+1 and Clamp returns the raw limit. The factory ranges 24-48 and 36-96 with Wrap (gradus_preset_generator.cpp:2511, 2879) are 25 and 61 semitones wide, so a folded note changes pitch class; it only affects notes that leave the range."
+    },
+    {
+      "id": "GRA-031",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "arpeggiator_core.cpp:618-629 multiplies the speed by 1+offset according to the lane position, so the time per loop follows the mean of the reciprocal and the average speed falls below the set speed; my hand calculation for a 16-step sine at depth 1 with the 0.1 clamp gives about 0.35x, matching the finding. The CHANGELOG describes the speed as the 'center' with accelerando and ritardando within each cycle, and states no decision that the loop gets longer. Factory presets enable curves at depth 0.2 to 0.85 (gradus_preset_generator.cpp:2698-2975)."
+    },
+    {
+      "id": "GRA-035",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "applyVoicing moves Drop2 and Spread notes by an octave in place (chord_generator.h:208-224), fireStep copies them in array order with no sort (arpeggiator_core.cpp:972-977), and prepareStrumOffsets times them by array index (arpeggiator_core.h:1619-1623). A Drop2 triad therefore strums 60, 52, 67. Factory presets combine Spread with strum (gradus_preset_generator.cpp:2330-2333, 2599-2600)."
+    },
+    {
+      "id": "GRA-037",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "The chord expansion is gated on arpMode_ != ArpMode::Chord with no seqMode exception (arpeggiator_core.cpp:960-962), and the processor applies the mode to the engine regardless of source (processor.cpp:941). kArpModeId is on the Sequencer disable list (source_mode_disable_list.h:31), while spec 142 FR-020 requires the Chord and Inversion lanes to apply in Sequencer mode. It needs Mode to have been left on Chord."
+    }
+  ]
+}

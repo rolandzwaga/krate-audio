@@ -1,0 +1,79 @@
+{
+  "findings": [
+    {
+      "title": "19 factory presets write the pitch lane in semitones, but the engine plays it as scale degrees: octave jumps move 1.5 to 2.4 octaves and scale walks skip notes",
+      "severity": "high",
+      "file": "tools/gradus_preset_generator.cpp",
+      "line": "679-683",
+      "problem": "With any scale but Chromatic, ArpeggiatorCore::fireStep passes each pitch step to ScaleHarmonizer::calculate as scale degrees (arpeggiator_core.cpp:984-996). The generator's arrays are semitones. 27 presets set a scale other than Chromatic and call setPitchLane. In 19 of them the values are plain errors, in 8 they are a matter of taste.\n\nPLAIN ERRORS, octave steps (+-12 is an octave only in Chromatic; an octave is 5 degrees in a pentatonic scale, 6 in Blues and Whole Tone, 7 in a seven-note scale, 8 in the diminished scales). Played interval in semitones, from the scale root:\n- Acid Bass 303 (line 683, minor pentatonic, 'bass movement with octave jumps'): -12 plays -29, 3 plays 7, 5 plays 12, 7 plays 17.\n- Acid Stab (724, Blues, 'octave jumps for aggression'): +-12 plays +-24.\n- Acid Bubbles (807, Blues): +-12 plays +-24, 7 plays 15, 10 plays 19.\n- Acid Hypnotic (851, minor pentatonic, 'repetitive octave root movement'): -12 plays -29, 12 plays 29, so another pitch class.\n- 5x11 Hypnosis (1120, Dorian): 12 plays 21, 10 plays 17, 7 plays 12.\n- Chaos Garden (1346, Whole Tone): every interval is doubled, +-12 plays +-24.\n- Cosmic Entropy (1478, diminished W-H): 24 plays 36, 15 plays 23, +-12 plays +-18.\n- Build and Drop (1715, minor pentatonic, 'fills ascending'): 12 plays 29, 7 plays 17, 5 plays 12.\n- Chaos Matrix (2064, diminished H-W): 12 plays 18.\n- Evolving Haze (2430): 12 plays 21, 7 plays 12.\n- Bass Register Lock (2517): 12 plays 21, -12 plays -20, 7 plays 12.\n\nPLAIN ERRORS, walks that spell the scale or its chord in semitones:\n- Acid Slide Machine (761, 'minor pentatonic walk' 0 3 5 7 10): plays 0 7 12 17 24, a two-octave leap pattern.\n- Prime Cascade 3x7x11 (1242, 'harmonic minor exploration' 0 3 5 7 8 11 12): plays 0 5 8 12 14 19 20.\n- Spice Evolver (1296, 'pentatonic intervals' 0 2 4 7 9): plays 0 4 9 16 21.\n- Random Walk Drift (1379, 'lydian intervals' 0 4 7 11): plays 0 7 12 19.\n- Probability Machine (1429, 'melodic minor intervals' 0 2 3 7 9 11): plays 0 3 5 12 15 19.\n- Polyrhythmic Cathedral (2017, harmonic minor, 0 3 7 8 -4 11 12): plays 0 5 12 14 -7 19 20.\n- Metamorphosis (2117, melodic minor, 0 3 7 11 = the minor-major 7th chord; the comment does not name it): plays 0 5 12 19.\n- Kitchen Sink (2238, 'Phrygian intervals' 0 1 3 5 7 8 10 12): plays 0 1 5 8 12 13 17 20.\n\nTASTE, leave as they are (small steps that are musical as degrees; 7 becomes an octave): Bossa Nova E(5,16) (929), Sparse Pulse E(3,16,5) (1009), 3x5x7 Evolving (1085), 7x13 Phase Drift (1156), 4x5x6 Groove (1203), Chord Cascade (1855), Polymetric Pulse (2386), Polymetric Drift (2751).",
+      "consequence": "All five Acid presets and 14 others play other notes than they were written for. With the chord C3 E3 G3 B3 held, Acid Bass 303 goes down to MIDI 19 (24.5 Hz) and Acid Hypnotic jumps from Bb3 to F1 and D6 instead of Bb2 and Bb4. A walk through the scale becomes a series of leaps. High notes also clamp out of the scale: Cosmic Entropy ends on MIDI 127 (G), which its Eb diminished scale does not contain. Acid Bass 303 clamps at 0 for a C1 key.",
+      "evidence": "arpeggiator_core.cpp:984-988 'if (scaleHarmonizer_.getScale() != ScaleType::Chromatic && pitchOffset != 0) { // Scale mode: interpret pitchOffset as scale degrees'. Generator line 851 area: '// Pitch: repetitive octave root movement' / '{0, 0, 0, -12, 0, 0, 0, 12}' with scaleType 11. Ranges in audit_audibility-presets.csv (C3 E3 G3 B3 held): Acid_Hypnotic 29 to 86, pitch classes 0 2 5 (29 = 58 - 29, 86 = 58 + 28); Acid_Bass_303 19 to 72 (19 = 48 - 29); Acid_Slide_Machine 48 to 76; Chaos_Garden 24 to 106; Random_Walk_Drift 52 to 113; Cosmic_Entropy 41 to 127 with pitch class 7; Polyrhythmic_Cathedral 52 to 127 (this 127 is in its scale, so a clamp is likely but not proven). The played intervals were computed with the scale table and the degree arithmetic of scale_harmonizer.h:100-130 and 297-317.",
+      "suggested_fix": "tools/gradus_preset_generator.cpp: change only the array values of the 19 presets to scale degrees, fix their comments to say 'scale degrees', then build the target generate_gradus_presets and commit the regenerated .vstpreset files. Do not change the engine: degrees are the specified meaning. New arrays:\n- Acid Bass 303 {0,0,1,0,-5,0,2,0,0,1,0,3,-5,0,0,2}\n- Acid Stab {0,6,0,-6,0,6,0,0}\n- Acid Slide Machine {0,1,2,3,4,3,2,1}\n- Acid Bubbles {0,4,-2,1,6,-1,2,0,4,-4,1,5,-2,0,6,-6}\n- Acid Hypnotic {0,0,0,-5,0,0,0,5}\n- 5x11 Hypnosis {0,1,3,4,2,-1,0,3,4,6,7}\n- Prime Cascade {0,2,3,4,5,6,7,5,4,3,2}\n- Spice Evolver {0,1,2,3,4}\n- Chaos Garden {0,3,-3,6,-6,2,4,-2}\n- Random Walk Drift {0,2,4,6,4,2,1}\n- Probability Machine {0,1,2,4,5,6,4,2}\n- Cosmic Entropy {0,-8,4,10,-5,2,8,-4,6,-7,16}\n- Build and Drop {0,1,2,3,0,2,3,5}\n- Polyrhythmic Cathedral {0,2,4,5,0,-2,2,4,6,7,5,2,0}\n- Chaos Matrix {0,-4,2,6,-2,4,-6,8,-8,1,3}\n- Metamorphosis {0,2,4,6,-1}\n- Kitchen Sink {0,1,2,3,4,5,6,7,5,3,1}\n- Evolving Haze {0,0,3,4,7,4,3,0,-3,0,3,0}\n- Bass Register Lock {0,7,0,4,0,7,-7,4,0,7,0,4,-3,7,0,4}\nThe last two assume that GRA-038 is fixed (Mixolydian and Phrygian as intended). Intervals that are not in the scale were rounded to the nearest degree.",
+      "failing_test": "TEST_CASE(\"Gradus factory presets: pitch lanes written for a scale hold scale degrees\", \"[gradus][vst][preset]\") in plugins/gradus/tests/unit/vst/factory_preset_load_test.cpp. Restore each of the 19 presets into a Controller with PresetFile::restoreComponentState, read the pitch lane length and steps with getParamNormalized (step = round(norm * 48) - 24), and compare them with the arrays above. Second assertion, behaviour: load Acid Hypnotic into a Processor at 120 BPM, hold only G3 (55) for 2 bars, collect the note-on pitches and require every one to be 43, 55 or 67. Today the set is 26, 55 and 84.",
+      "sources": []
+    },
+    {
+      "title": "Tresillo E(3,8) plays only 3 of the 8 notes of a 4-note chord over two octaves",
+      "severity": "low",
+      "file": "tools/gradus_preset_generator.cpp",
+      "line": "879-886",
+      "problem": "Up mode over 2 octaves of 4 keys has a cycle of 8 notes, the same as the 8 Euclidean steps, and the note order also advances on rests.",
+      "consequence": "Every bar repeats the same three notes, and the other five never sound (same effect as GRA-072, another preset).",
+      "evidence": "audit_audibility-presets.csv, Tresillo with C3 E3 G3 B3 held: 129 notes, 3 pitches, pitch classes 0 7 11, range 48 to 67; hits are on steps 0, 3 and 6.",
+      "suggested_fix": "tools/gradus_preset_generator.cpp, Tresillo: use kModeUpDown, whose 14-note cycle does not lock to 8 steps.",
+      "failing_test": "",
+      "sources": []
+    },
+    {
+      "title": "Tresillo E(3,8): the velocity lane puts ghost values on the Euclidean hits and the strong ones on rests",
+      "severity": "low",
+      "file": "tools/gradus_preset_generator.cpp",
+      "line": "887-889",
+      "problem": "The comment says 'strong on euclidean hits, ghost between', but the lane has 5 steps, so hits 0, 3 and 6 of the first bar read 1.0, 0.35 and 0.4.",
+      "consequence": "The second and third tresillo hits start as ghosts, and the accent moves from bar to bar.",
+      "evidence": "'float vel5[] = {1.0f, 0.4f, 0.85f, 0.35f, 0.9f};' with setEuclidean(p.state, true, 3, 8, 0).",
+      "suggested_fix": "tools/gradus_preset_generator.cpp, Tresillo: use an 8-step lane {1.0, 0.4, 0.4, 0.85, 0.35, 0.35, 0.9, 0.4}.",
+      "failing_test": "",
+      "sources": []
+    },
+    {
+      "title": "Chaos Matrix: six of the eleven pitch steps never sound, because the pitch lane is as long as the Euclidean cycle",
+      "severity": "low",
+      "file": "tools/gradus_preset_generator.cpp",
+      "line": "2055-2064",
+      "problem": "E(5,11,2) hits steps 1, 3, 5, 7 and 9, and the 11-step pitch lane advances in lockstep with it.",
+      "consequence": "The steps 0, 3, -3, -9, -12 and 5 always fall on rests, so half of the programmed pitch lane is dead.",
+      "evidence": "'setEuclidean(p.state, true, 5, 11, 2);' and 'int32_t pitch11[] = {0, -6, 3, 9, -3, 6, -9, 12, -12, 1, 5};'; arpeggiator_core.cpp:728-731 says all lanes advance on Euclidean rests.",
+      "suggested_fix": "tools/gradus_preset_generator.cpp, Chaos Matrix: drop the last pitch step (length 10), so that the lane shifts against the 11 Euclidean steps.",
+      "failing_test": "",
+      "sources": []
+    },
+    {
+      "title": "Acid Stab: the 'octave jumps for aggression' all sit on ghost steps of 7 to 9 ms",
+      "severity": "low",
+      "file": "tools/gradus_preset_generator.cpp",
+      "line": "716-724",
+      "problem": "The jumps are on steps 1, 3 and 5, where the velocity lane holds 0.3, 0.25 and 0.3 and the gate lane 0.2, 0.15 and 0.2 of a 35 % gate.",
+      "consequence": "At 120 BPM the jumps are 6.6 to 8.8 ms long at under a third of the velocity, so they are barely heard.",
+      "evidence": "'vel8[] = {1.0f, 0.3f, 1.0f, 0.25f, 1.0f, 0.3f, 0.9f, 1.0f}', 'gate8[] = {0.3f, 0.2f, 0.35f, 0.15f, 0.3f, 0.2f, 1.2f, 0.25f}', 'pitch8[] = {0, 12, 0, -12, 0, 12, 0, 0}'; 125 ms * 0.35 * 0.15 = 6.6 ms (computed).",
+      "suggested_fix": "tools/gradus_preset_generator.cpp, Acid Stab: move the jumps to the accented steps 2, 4 and 7.",
+      "failing_test": "",
+      "sources": []
+    }
+  ],
+  "covered": [
+    "tools/gradus_preset_generator.cpp",
+    "dsp/include/krate/dsp/processors/arpeggiator_core.cpp",
+    "dsp/include/krate/dsp/core/scale_harmonizer.h",
+    "dsp/include/krate/dsp/core/euclidean_pattern.h",
+    "plugins/gradus/tests/unit/vst/factory_preset_load_test.cpp",
+    "specs/gradus-audit/probes/audit_audibility-presets.csv"
+  ],
+  "not_checked": [
+    "The number of notes that clamp at 0 or 127 per preset: the probe file holds only the lowest and highest pitch.",
+    "The lanes other than pitch of the Performance, Chords, Advanced and v1.5 to v1.7 presets were not compared with their comments.",
+    "No preset was rendered again: played intervals are computed from the scale table, ranges come from the existing probe file.",
+    "tools/ruinae_preset_generator.cpp has arp presets with the same kind of pitch lanes; whether they mix semitones and degrees was not checked.",
+    "Lane lengths against the numbers in the Polymetric names were checked and all match."
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "GRA-015",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "tools/gradus_preset_generator.cpp:451 stores the normalized argument, and copyDefinition (3119) copies it unconverted into midiDelayGateScaleSteps, which holds the plain multiplier: only the parameter path converts with 0.1 + v * 1.9 (arpeggiator_params.h:533), while the state is written raw (1630) and loaded raw with a clamp to 0.1..2.0 (2005). The shipped files carry the error: the gate-scale block at byte 2832 holds 0.4737 (Dotted Echo, Scatter Delay), 0.4211 (Fading Canon), 0.3684 (Fifth Cascade) and 0.2632 (Octave Rain), although the generator's own comment says '1.0x gate' (2848). MidiNoteDelay multiplies 0.8 x delay by that factor again for each repeat (midi_note_delay.h:295-335), so at 120 BPM Dotted Echo gives 142 / 67 / 32 ms instead of 300 ms each; the probe's csv (audit_audibility-followupthree.csv) shows the same numbers. Correction to the size: only the last echoes reach 1 to 31 ms, and the probe compares all five with 1.0x although three presets intend 0.9, 0.8 and 0.6, so part of their shrinking is meant (Octave Rain should give 60 / 36 / 22 ms, not 100 ms). Onsets, pitches and velocities are right, but every echo of all five presets that show the Delay lane has the wrong length, and no ruling or changelog entry covers it."
+    }
+  ]
+}

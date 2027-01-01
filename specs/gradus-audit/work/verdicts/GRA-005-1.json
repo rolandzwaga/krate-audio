@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "GRA-005",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "The speed-curve container is built at strip.top+56, height 14, opaque, and added to the frame (controller_verify_view.cpp:868-882) in the opened hook, i.e. after the uidesc template (controller.cpp:361-364). The PinFlagStrip lies inside the DetailStrip at the same y, from x=40 to 416 (controller_verify_view.cpp:605-647, detail_strip.h:120-125), and nothing hides or moves the bar on the Pitch tab: refreshSpeedCurveBar shows it for lanes 0-7, 74 px wide, 208 px with the curve enabled (controller.cpp:437-476). It therefore covers 34 px or 168 px of the 376 px pin row; VSTGUI walks children topmost first and stops at a non-transparent view (cviewcontainer.cpp, onMouseDownEvent), so clicks there never reach the pins. At 16 steps (23.5 px each) step 1 and part of step 2 are covered, or steps 1-7 with the curve on; step 1 is wholly covered from 12 steps up, while short lanes keep a clickable part of it. The site image lane-pitch.png shows a free pin row only because the screenshot helper draws the template root and leaves out frame overlays (editor_screenshot.h:17-18). Medium, not high: the remaining cells work, the pin flags stay reachable through host automation or by shortening the lane first, and no note is played wrong."
+    }
+  ]
+}

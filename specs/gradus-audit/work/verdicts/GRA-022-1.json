@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "GRA-022",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "When the last key goes up, processBlockImpl takes the empty-buffer branch (arpeggiator_core.cpp:144-157), and emitPanicNoteOffs (arpeggiator_core.h:1709) clears the sounding notes and pending releases but not ratchetSubStepsRemaining_, while the disable (h:428), transport-stop (cpp:84) and loop (cpp:104) paths do clear it. With tempo sync and a valid host position (plugins/gradus/src/processor/processor.cpp:420-421) the next key skips restartStepClock (cpp:165-169) and waits for the grid, so the main loop counts the frozen sub-steps down (cpp:214-218, 295) and fireSubStep plays the stored ratchetNote_ of the released key. I reproduced it with a small program against the real core (1/4, ratchet 4, 120 BPM, 48 kHz): release at beat 1.3, new key at 4.3 gives 60@4.50, 60@4.75, 72@5.00; release at 1.1 gives three old notes, at 1.6 one, at 1.9 none. Limits: it needs Latch Off, a ratcheted step released before its last sub-step and a new key far enough ahead of the next grid point; Retrigger Note (resetLanes in noteOn, h:373) and an unsynced clock do not show it, but Retrigger Off, the default, and Beat do. I found no ruling or changelog entry that intends or covers it, and the result is audible wrong notes in normal playing with the host running."
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "GRA-018",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "The generator sets only markovPreset = 1 / 2 (tools/gradus_preset_generator.cpp:2775, 2802), the definition's 49 cells default to 1/7 (tools/gradus_preset_format.h:209) and are copied as they are (line 3082); decoding the two shipped .vstpreset files gives preset int 1 and 2, each followed by 49 cells of 1/7. The loader reads both fields without deriving cells (arpeggiator_params.h:1916-1925), the processor passes only the cells to the engine (processor.cpp:1077-1085), and only a pick in the Markov editor writes the matrix (controller_view_sync.cpp:157-178). That load rule is a user ruling (CHANGELOG.md:67), so the defect is in the preset data, not in the load path. Two details of the consequence are wrong: the editor's menu shows Custom, not Jazz / Minimal, because shownPresetIndex compares the cells (markov_matrix_editor_logic.h:130-141, controller_view_sync.cpp:329), and the draw is uniform over the 7 degrees, not over the held notes, since a degree that is not held maps to the nearest held one (held_note_buffer.h:730-750). The advertised ii-V-I bias (V to I 0.55 instead of 0.14) and self-loops (0.50 to 0.62 instead of 0.14) are lost, but only in these two presets, and every note is still a held note with correct timing, so medium rather than high."
+    }
+  ]
+}

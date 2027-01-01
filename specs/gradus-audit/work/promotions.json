@@ -1,0 +1,4 @@
+{ "promotions": [
+  { "id": "GRA-062", "severity": "medium", "reason": "Points can be dragged past neighbours, the selection index is not updated after the sort, and Delete then erases a different point the user drew: silent loss of an edit, an edge-case defect." },
+  { "id": "GRA-074", "severity": "medium", "reason": "A flat (neutral) speed curve at high depth makes a lane drop a step for good, so lanes of other lengths go out of phase and play wrong values from then on (measured 62 of 64 notes)." }
+] }

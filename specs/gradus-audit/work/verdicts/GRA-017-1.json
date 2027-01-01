@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "GRA-017",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "setSpeedCurve (tools/gradus_preset_generator.cpp:405-427) writes only enabled, presetIndex and depth, and the generator copies the two default points unchanged (3092-3110); I decoded the five shipped .vstpreset files and all nine enabled curves have two points with every y and handle y at 0.5. Processor::setState bakes the points only (processor.cpp:683-697, speed_curve_data.h:94), nothing in the processor turns presetIndex into a shape, and a table value of 0.5 gives offset 0 in arpeggiator_core.cpp:610-629. The probe agrees: four of the five presets give the same note list with the curves off, and a step-shaped curve sent by message changes all of them; Polymetric_Drift does differ with the curves off, so 'no effect' is not exact there. The consequence is overstated: a speed curve changes how fast a lane is read, not when notes start, so what is missing is the velocity order (Breathing Pulse, Accelerando Rush, Meditative Loops, Octave Rain) and the velocity, gate and pitch order (Polymetric Drift). The feature works when the user picks a shape in the editor and no note is wrong or stuck, so this is a content defect in five presets: medium, not high."
+    }
+  ]
+}

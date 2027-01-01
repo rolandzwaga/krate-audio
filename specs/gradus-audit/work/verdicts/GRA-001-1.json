@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "GRA-001",
+      "verdict": "confirmed",
+      "severity": "critical",
+      "reasoning": "dsp/include/krate/dsp/processors/arpeggiator_core.cpp:1224-1262 cancels the pending NoteOffs on a Slide step, emits only legato NoteOns and overwrites currentArpNotes_; the old pitch is then in neither tracker, and the panic flush (arpeggiator_core.h:1708-1739) walks only those trackers and the deferred queue, so stop or key release cannot end it. The ratchet branch (1147-1149) cancels too and appends the new note, after which fireSubStep overwrites the tracking (451-467). Gradus has no compensation: Processor::render (plugins/gradus/src/processor/processor.cpp:556-583) writes plain NoteOns, nothing in plugins/gradus/src reads ArpEvent::legato, and the audition pool gets the same unbalanced events; the same defect in Ruinae (R-113) was ruled a bug and fixed in Ruinae's own processor only, and no changelog or spec line makes it intended for Gradus. The probe agrees: specs/gradus-audit/probes/audit_accuracy-results.txt D4 (A S A R, 64 steps) shows 16 NoteOns without a NoteOff, one per slide, and B3 shows 18 of 60 factory presets with pitches that sound for ever. Two limits: the probe attributes 16 of those 18 presets to Slide, and a stranded pitch does end on most synths if the pattern strikes and releases it again later, so the permanent hang needs a pitch that is not struck again (0 to 2 pitches in the short D4 patterns, up to 13 in a preset)."
+    }
+  ]
+}

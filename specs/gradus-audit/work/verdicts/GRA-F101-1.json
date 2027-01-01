@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "GRA-F101",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "arpeggiator_core.cpp:983-992 passes every non-zero pitch step to ScaleHarmonizer::calculate as degrees unless the scale is Chromatic, and setPitchLane (tools/gradus_preset_generator.cpp:152-157) stores the arrays unconverted; I recomputed the listed intervals from the tables in scale_harmonizer.h and they agree (minor pentatonic -12 plays -29, 12 plays 29, 7 plays 17). The probe agrees: Acid_Hypnotic spans 29 to 86 and Acid_Bass_303 19 to 72 in specs/gradus-audit/probes/audit_audibility-presets.csv. Degrees are the specified meaning (specs/_archive2_/084-arp-scale-mode/spec.md FR-005, older than the presets), so the engine is right and the preset data is wrong; no ruling or changelog line makes the values intended. The intent is explicit where a comment names it (683 and 724 octave jumps, 761 'minor pentatonic walk' 0 3 5 7 10, 851 octave root movement, 1242, 1296, 1379, 1429, 2238), but for 5x11 Hypnosis, Chaos Garden, Cosmic Entropy, Chaos Matrix, Build and Drop, Polyrhythmic Cathedral, Metamorphosis, Evolving Haze and Bass Register Lock it is inferred from the numbers alone, so 19 is an upper count. Medium, not high: the notes stay in the scale apart from clamps at 0 and 127, the lane editor labels these steps 'deg' (plugins/shared/src/ui/arp_lane_editor.h:382) and the plugin plays what it shows, and the damage is up to 19 of 60 factory presets leaping about 1.5 to 2.4 octaves where one was meant."
+    }
+  ]
+}

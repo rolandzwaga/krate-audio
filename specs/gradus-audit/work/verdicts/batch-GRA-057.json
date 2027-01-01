@@ -1,0 +1,35 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "GRA-057",
+      "verdict": "confirmed",
+      "severity": "low",
+      "reasoning": "setNoteValue, setTempoSync and setFreeRate only store (arpeggiator_core.h:456-474), and an unsynced clock takes a new length only in beginStepAtEdge (arpeggiator_core.h:1224); Live with a host context runs while stopped (processor.cpp:431) with no valid musical position, and applyParamsToEngine (processor.cpp:957-964) restarts nothing. Low because the wait is bounded by the running step and is only noticeable after leaving note values of about a bar or longer while auditioning stopped."
+    },
+    {
+      "id": "GRA-023",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "scheduleEchoes computes the delay once from ctx.tempoBPM and stores fixed sample countdowns for every repeat (midi_note_delay.h:289-340), and no other tempo use reaches waiting echoes. I found no ruling that makes this intended; it needs a tempo change or ramp while synced echoes are pending."
+    },
+    {
+      "id": "GRA-024",
+      "verdict": "refuted",
+      "severity": "low",
+      "reasoning": "The clamp is real (midi_note_delay.h:312-314) but is a deliberate, stated behaviour: the code comment says 'clamped to MIDI 0-127' and two tests pin it (midi_note_delay_test.cpp:421 and :446). It shows only when the shifted repeats leave the MIDI range; ending the chain instead is a design preference."
+    },
+    {
+      "id": "GRA-026",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "The Delay lane editor's getNormalizedStepValue and setNormalizedStepValue read and write only KnobRow::kFeedback (midi_delay_lane_editor.h:308-314), and onLaneCopy/onLanePaste move only that value plus the length under the Feedback base ID (controller_arp.cpp:66, 89-142). The header offers Copy and Paste on this lane (CHANGELOG.md:18), so the other six rows are silently not carried."
+    },
+    {
+      "id": "GRA-042",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "noteOn zeroes envLevel_ on a sounding or releasing voice (audition_voice.h:57-63), and setPolyTarget snaps the 1/N gain downward (processor.cpp:475-478); the F2 probe CSV shows -17.5 dBFS at the default gate and -2.5 dBFS at 100 %. The gain snap is a deliberate BR-197 choice to avoid clipping, and the proposed fix is incomplete: a same-note retrigger first emits Steal (voice_allocator.h:845-852), whose voice.reset() (processor.cpp:72) zeroes the level as well."
+    }
+  ]
+}

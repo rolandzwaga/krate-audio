@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "GRA-020",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "Traced from source: on the play edge in Sequencer mode Processor::actOnHostCallFacts calls arpCore_.reset() (plugins/gradus/src/processor/processor.cpp:359-360), and reset() sets physicalKeysHeld_ = 0 and runs heldNotes_.clear() (arpeggiator_core.h:331-334); nothing restores the keys. fireStep reads the root and base velocity only from heldNotes_ and falls back to 60 and 100 when it is empty (arpeggiator_core.cpp:529-550), so a key held across Play gives an untransposed pattern at velocity 100 until a new NoteOn, against FR-016 and FR-025a of spec 142. It is not a ruling: the code comment (processor.cpp:340-357) and the CHANGELOG entry for the Live fix (line 216) want only the pattern restart in Sequencer mode, and neither mentions dropping held keys; the core already restarts step and lanes by itself after a stop (arpeggiator_core.cpp:118-125). Medium, not high: the wrong pitch (heldNote - 60 semitones, every step) occurs each time, but only for keys already down when Play is pressed. Notes from a clip that start in the play call arrive after the reset, because the host-call facts act before the first key (processor.cpp:370), and pressing the key again recovers. I did not rerun the quoted 60 61 62 63 measurement and found no probe for it in specs/gradus-audit/probes; the verdict rests on the trace."
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "GRA-004",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "scheduleEchoes (dsp/include/krate/dsp/processors/midi_note_delay.h:295-337) clamps only the per-repeat factor to 0.1..2 and multiplies gateScaleAccum without a limit, and processor.cpp:909-928 passes the step values through unguarded; the law 0.8 x d x g^k reproduces every quoted number (1/8 at 120 BPM: 53.2 s at 200 % and 8 repeats, 135.4 s at 150 % and 16, 13111 s at 200 % and 16), and probe E3 reads the same growth (100 ms: 5242.9 s). In Live nothing ends such a note early except a pool steal: flushWithNoteOffs is called only on deactivation (processor.cpp:134) and on a Sequencer transport start (processor.cpp:361), and Gradus handles no All Notes Off. Medium, not high: the compounding itself is documented (MANUAL.md:286, 'gate *= gate scaling'), so the defect is the missing bound, and it needs a gate scale well above 100 % together with many repeats and a low velocity decay. At the default 3 repeats 200 % gives at most 6.4 delay times, the default 50 % decay ends the chain at repeat 7 (arpeggiator_params.h:343-353, midi_note_delay.h:310), and no delay preset in gradus_preset_generator.cpp goes above 1.0x. One consequence is misstated: a full pool steals its oldest echo and sends its NoteOff (midi_note_delay.h:521-552), so later echoes are normally not dropped; the long ones are cut instead."
+    }
+  ]
+}

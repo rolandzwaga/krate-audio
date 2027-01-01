@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "GRA-009",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "held_note_buffer.h:668-673 maps n held keys to degrees 0..n-1 in Chromatic, :702-726 still samples all 7 columns, and :729-751 gives every unheld column to the nearest held degree and stores that degree as the chain state; processor.cpp:1071-1085 feeds this path directly and arpeggiator_params.h:184 makes Chromatic the default, with no guard. I recomputed the stationary shares from markov_matrices.h: Chromatic triad Jazz 0.053/0.100/0.847 and Classical 0.095/0.055/0.850 with 73 % repeats, Uniform 0.143/0.143/0.714; the repo probe agrees (audit_accuracy-results.txt:1353, 1361: 84.6 % top key, longest repeat 60). The nearest-held rule itself is a documented decision (CHANGELOG.md:308, test held_note_buffer_test.cpp:1388), but its result contradicts the promises 'Uniform = equivalent to Random' and the recipe 'select Jazz and hold a chord' (MANUAL.md:297-330, 388), which names no scale and so runs in the default Chromatic. In 7-note scales the effect is real but depends on the chord: C F A Classical 0.196/0.688/0.116 and G B D Jazz 0.452/0.498/0.050 as claimed, while C E G in C major stays balanced (Jazz 0.365/0.278/0.357, 28 % repeats), so 'destroys the preset chains' is too strong there and that part alone would be medium. Only held notes are ever played and timing is unaffected; high rests on the default-scale case, where the mode is close to a one-note drone."
+    }
+  ]
+}

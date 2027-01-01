@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "GRA-010",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "buildReverseLookup uses a circular distance and keeps the earlier degree on a tie (dsp/include/krate/dsp/core/scale_harmonizer.h:149-159), so offset 11 maps to degree 0 in the 10 scales whose table (lines 100-133) has no interval 11; quantizeToScale then subtracts linearly (line 399) and returns note - 11. Compiling the header and running all 16 scales in C gives 71 -> 60 in exactly those 10 scales and no error above 1 to 2 semitones on any other key. ArpeggiatorCore::noteOn feeds that value straight into the held notes (dsp/include/krate/dsp/processors/arpeggiator_core.h:363-371, only a 0..127 clamp), reached from Processor::onNoteOn (plugins/gradus/src/processor/processor.cpp:400) with the toggle applied at processor.cpp:1071-1075. Nothing guards it, the function's own contract (nearest note, a tie goes down) contradicts it, the ruling tables and changelogs do not mention it, and the existing tests never quantise offset 11 in these scales. The toggle is off by default and only 1 key in 12 is hit, but 10 factory presets ship with it on in an affected scale (tools/gradus_preset_generator.cpp:665, 715, 751, 787, 841, 1281, 1326, 2053, 2227, 2785), and correcting out-of-scale keys is the feature's only job."
+    }
+  ]
+}

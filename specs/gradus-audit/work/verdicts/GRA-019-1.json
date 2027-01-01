@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "GRA-019",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "setActive(false) records the panic (plugins/gradus/src/processor/processor.cpp:133) and setActive(true) keeps it with the tracked notes (116; dsp/include/krate/dsp/processors/arpeggiator_core.h:295-310) but sets wasTransportPlaying_ = false (122), so in Sequencer mode a first call with kPlaying is a rising edge and processor.cpp:359-360 calls arpCore_.reset(), which zeroes currentArpNoteCount_, pendingNoteOffCount_ and panicRequested_ (arpeggiator_core.h:325-330). render() runs actOnHostCallFacts() (processor.cpp:413) before ArpeggiatorCore::processBlock could discharge the panic (arpeggiator_core.cpp:56-58), so the owed NoteOffs are never sent; midiDelay_.flushWithNoteOffs() covers echoes only, and the comment above the branch argues from a stopped, silent sequencer, which does not hold here. The result contradicts the 'notes left sounding' entry of plugins/gradus/CHANGELOG.md:219, so it is not intended. This is a source trace: I did not run the finding's script, and found no probe output for it in specs/gradus-audit/probes/. Severity is medium, not high: it needs Source = Sequencer, a note sounding at the deactivation and a host that re-activates with the transport already running, and the restarted pattern normally strikes and releases the same programmed pitch again within one loop, which ends the hang on most synths; it stays when playback stops first or the pitch does not recur, for example a transposed one, because the re-activation also clears the held transpose key."
+    }
+  ]
+}

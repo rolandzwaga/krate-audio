@@ -1,0 +1,17 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "GRA-062",
+      "verdict": "confirmed",
+      "severity": "low",
+      "reasoning": "onMouseDown stores selectedPointIndex_ = dragIndex_ = ptIdx (speed_curve_editor.h:232-236), and onMouseUp calls data_.sortPoints() (:351), which reorders interior points by x (speed_curve_data.h:72-81) without updating the index. After a point is dragged past a neighbour, the ring and onKeyDown's erase(begin()+selectedPointIndex_) (:368-376) hit the neighbour, and nothing else resets the index. It needs at least two interior points and a crossing drag, the ring shows the wrong point before Delete is pressed, and only an editor curve edit is lost."
+    },
+    {
+      "id": "GRA-074",
+      "verdict": "confirmed",
+      "severity": "low",
+      "reasoning": "advanceLaneBySpeed computes speed *= 1 + (curveVal-0.5)*2*depth and tests accum >= 1.0 with no tolerance (arpeggiator_core.cpp:626-643), and the baked flat table reaches 0.49999997 (speed_curve_data.h bakeToTable). A host build of the real bake with that loop shows exactly one step lost once (not cumulative) at depth 0.75 and 1.0 for most lengths from 3 to 31 (3, 6, 7, 9-15, 17-31), and none at depth 0.25 or 0.5 (the default, arpeggiator_params.h:261) or at lengths such as 5, 8, 16 and 32. It needs an enabled curve that is still flat with depth raised above the default, so it is an edge case, although the lane then stays one step out of phase."
+    }
+  ]
+}

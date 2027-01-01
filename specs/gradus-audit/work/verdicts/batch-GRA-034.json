@@ -1,0 +1,35 @@
+{
+ "round": 1,
+ "verdicts": [
+  {
+   "id": "GRA-034",
+   "verdict": "confirmed",
+   "severity": "medium",
+   "reasoning": "applyInversion appends the raised note at the end (chord_generator.h:170-182) and applyVoicing takes index count-2 (:209-213); for a 9th the array is then out of pitch order, and hand tracing gives C maj9 first inversion + Drop2 = 64 67 71 62 72 and second inversion = 67 71 74 60 76. The path is live (arpeggiator_core.cpp:964-968, Voicing dropdown at editor.uidesc:209) with no sort in between. Limited to 9ths (and other chords wider than an octave) with inversion 1 or 2 plus Drop2 or Spread."
+  },
+  {
+   "id": "GRA-036",
+   "verdict": "confirmed",
+   "severity": "low",
+   "reasoning": "Degree offsets are fixed at {2,4,6,8} (chord_generator.h:108,139), so with degreeCount 6 degree +6 is the root octave and +8 repeats +2, and with 8 degrees +8 is the root octave (scale_harmonizer.h:125-132). No dedup follows in arpeggiator_core.cpp:964-985, so an inversion can emit the same key twice. The header documents degree stacking (chord_generator.h:80-86) and a test pins wrapping for a pentatonic triad, so this is a musical limitation in 4 of 16 scales rather than a broken mechanism."
+  },
+  {
+   "id": "GRA-033",
+   "verdict": "confirmed",
+   "severity": "medium",
+   "reasoning": "advanceWalk steps walkIndex_ by one but also rotates octaveOffset_ on every call (held_note_buffer.h:587-597), and Markov does the same (:752-770), so with range above 1 consecutive notes alternate octaves. The code comment shows the per-call rotation is deliberate, but spec 069 (User Story 4, assumption at line 225) describes Walk as continuous melodic movement, and Gradus Walk/Markov factory presets use range 2 or more (gradus_preset_generator.cpp Jazz Improv, Meditative Loops). The Gradus manual sentence the finding quotes was not found in plugins/gradus/docs."
+  },
+  {
+   "id": "GRA-046",
+   "verdict": "confirmed",
+   "severity": "medium",
+   "reasoning": "advanceMarkov keeps one held note per degree, first come wins (held_note_buffer.h:676-684), caps Chromatic at the first 7 keys (:670-673) and ignores degree 7 of the 8-note scales (:679), so those held keys are never picked; Chromatic is the default scale (arpeggiator_params.h:184). The 7x7 degree matrix is intended and documented (CHANGELOG.md:308), but nothing says that held keys may stay silent, and an octave-doubled chord triggers it in common use."
+  },
+  {
+   "id": "GRA-047",
+   "verdict": "confirmed",
+   "severity": "medium",
+   "reasoning": "In advanceRandom, advanceWalk and advanceMarkovOctave both branches increment and wrap octaveOffset_ identically (held_note_buffer.h:565-579, 592-606, 761-770), and advanceGravity likewise (:636-643), so Octave Mode has no effect in these four modes. FR-023 of specs/_archive2_/069-held-note-buffer/spec.md:182 requires Interleaved to play each note at all octaves before the next, and that spec covers Random and Walk; only a code comment speaks of per-call rotation, and it does not rule the control dead."
+  }
+ ]
+}

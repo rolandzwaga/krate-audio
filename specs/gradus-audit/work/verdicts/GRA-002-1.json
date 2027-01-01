@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "GRA-002",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "midi_note_delay.h emitDueNoteOns tests only noteOnEmitted and noteOnRemaining, emitDueNoteOffs only the echo's own flags, and process() writes due echoes after the inputs of the same sample; processor.cpp:546-580 sends the result unfiltered on channel 0 with note id -1 and feeds the same list to the audition pool. My own probe of the real MidiNoteDelay and VoiceAllocator (120 BPM, 1/16, the lane defaults of arpeggiator_params.h:335-353) reproduced the event list: ON 60 at v100, v13, v25, v50 at one sample, three offs at 75.0 ms, the arp's off at 100.0 ms. voice_allocator.h:239-243 and 843-869 re-strike the one voice, so the audition plays velocity 50 instead of 100 and releases at 75 instead of 100 ms; of 128 NoteOns in steady state all 128 (one key) or 64 (four keys) hit a sounding pitch, and as many NoteOffs went out with another note open. No guard or ruling covers it: the 'by design' remark in audit_accuracy-results.txt:14 is only the probe author's note, and CHANGELOG.md:104 treats the same fault inside the arp as a bug that was fixed. Limits: delay steps are off until activated, echoes on other pitches are unaffected, and an external synth that stacks or counts equal pitches suffers less; I did not re-measure the two factory-preset counts, but Fading Canon (gradus_preset_generator.cpp:2917-2946) does use 6 unshifted 1/4 echoes on a 1/8 arp."
+    }
+  ]
+}
