@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "VOR-013",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "vorago_voice.h:1017 is the only frequency write to the cloud and passes the played note unchanged; harmonic_cloud.h:1367-1368 then multiplies every partial, n = 1 included, by sqrt(1 + B*n^2), on the targeted and the untargeted path alike, and nothing in the voice, engine or plugin compensates, while the bodies (vorago_voice.h:1019-1020), the resonance network (:1021) and the sub (vorago_engine.h:1811) get the unshifted note. The default B is 0.015 (vorago_voice.h:609, cloud_params.h:58, macro base vorago_macro_matrix.h:469); 600*log2(1+B) gives 12.9 cents there and 70.6, 58.6, 50.4, 38.1 and 34.0 cents for the preset values 0.085, 0.07, 0.06, 0.045 and 0.04 in tools/vorago_preset_defs.h, and Entropy at full adds 45.7 cents to the default. The stored probe agrees and its source searches around the played note: A1 reads 12.888 cents at B 0.015 and 0.000 at B 0 on eight notes, and the full default patch in A2 and A3 reads 12.6 to 13.4 cents. The law is written in specs/seraphis-phase2-harmonic-cloud/spec.md FR-051, but neither that spec nor a Vorago spec or preset comment accepts a shift of the played pitch; in the piano law f0 is the ideal string, not the sounding first partial. High because it affects every key of the default patch. Caution for the fix: the Seraphis audit has the same root cause as SER-015 / T1.1 and proposes to normalise the stretch inside harmonic_cloud.h, so only one of the two fixes may be applied, or Vorago becomes flat by the same amount."
+    }
+  ]
+}

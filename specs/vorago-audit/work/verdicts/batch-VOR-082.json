@@ -1,0 +1,15 @@
+{
+  "round": 1,
+  "verdicts": [
+    { "id": "VOR-082", "verdict": "confirmed", "severity": "low",
+      "reasoning": "The retrigger cases at vorago_engine_test.cpp:621 and sustain_test.cpp:448 assert only slot and latch state, and I found no non-hidden test that renders a same-note retrigger with a changed velocity for a step; the renders are in the audit probe. vorago_voice.h:1016 writes velocity_ directly and :2686/:2697 multiply it into the excitation unsmoothed, so the risk is real. This finding is a coverage gap, and the probe's cloud-and-body rows (frame jump 1.18 against a bar of 4) show no proven audible click." },
+    { "id": "VOR-071", "verdict": "confirmed", "severity": "low",
+      "reasoning": "setState requests a latch release (processor.cpp:621-623) that sets down_=false (sustain_latch.h:64), while dropPending (block_automation.h:438-455, called at block_slicer.h:471) keeps pedalKnown/pedalDown, so the next value >= 0.5 is discarded at :532. It needs a preset load with the pedal down followed by another down value with no up between (controller chase or continuous pedal); a switch pedal recovers on its next release and press." },
+    { "id": "VOR-043", "verdict": "confirmed", "severity": "low",
+      "reasoning": "vorago_voice.h:1156-1159 zeroes stages 0-3 (sustain point 4) in Growth mode, and growth_ is triggered and applied only in Growth (:1029, :2682), while editor.uidesc:322-334 keeps all five knobs live and the controller has no mode-dependent state. The engine behaviour is documented (stored, not applied) and the controls are labelled by stage and Growth, so this is a missing UI affordance." },
+    { "id": "VOR-045", "verdict": "confirmed", "severity": "low",
+      "reasoning": "The tilt law is tau_t(f) = tau_0(f) * (pivot/f)^(0.75 t) (spectral_smear.h:585-604 and the pole tables at :685), so positive tilt lengthens the lows, and vorago_engine.h:1013-1018 passes the sign through unchanged. The tooltip at editor.uidesc:352 states the reverse; only the tooltip is wrong." },
+    { "id": "VOR-046", "verdict": "confirmed", "severity": "low",
+      "reasoning": "NoiseWake feeds only noiseWakeBase_ (vorago_voice.h:1399-1403), and :2302 takes max(base, eco, sched) (:1136-1139), so raising the knob is a wake floor that reduces how much the ecosystem and scheduler can move the gate. The tooltip at editor.uidesc:235 says it sets how strongly the noise follows the drone's energy, which is the wrong reading." }
+  ]
+}

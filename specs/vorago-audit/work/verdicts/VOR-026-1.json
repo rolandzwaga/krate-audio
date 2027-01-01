@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "VOR-026",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "VoragoVoice::noteOn (vorago_voice.h:1029-1031) only calls growth_.trigger(), which acts in Phase::Idle alone (growth_envelope.h:175-180), and the only growth_.reset() in the voice is in clearRunState (vorago_voice.h:1969), reached by reset / resetForRecovery / resetForSteal / silence. Normal retirement calls allocator_.voiceFinished(v) only (vorago_engine.h:1832-1837), and a NoteOn on a retired slot takes the plain voices_[i].noteOn branch in dispatch(); only steals, orphan tails and recovery clear the voice, so whether a note swells does depend on the slot's history. Since setEnvelopeMode zeroes every pre-sustain stage in Growth mode, a Complete growth_ leaves velocity * 1.0 * 0.85 from the first samples (vorago_voice.h:2682-2690); the finding's note 1 readings fit the logistic curve (1 s of 20 s gives 0.0037). The no-op after completion is documented for the component and the voice comment covers only 'while Rising'; the Phase 10 FR-014 text and the Growth Ring description ('takes a full minute to open', vorago_preset_defs.h) do not sanction a swell heard once per voice. The same jump hits a same-note re-press once the stage envelope is Idle but the tail still rings; it is limited to Growth mode, but there it defeats the mode's whole purpose."
+    }
+  ]
+}

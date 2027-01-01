@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "VOR-004",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "The mechanism is real: cavern_verb.h:646 forwards Breath 1:1, aether_reverb.h:3337-3339 adds depth * breath to Size before S = 0.25 * 2^(4v), and processor.cpp:878 pushes the 0.50 default. My own probe (release library, 48 kHz, 110 Hz sine) gives the longest line 2723..20349 samples (ratio 7.47) and slope 0.184, and with early level 0 only 5 to 9 % of the energy within 50 cents in the moving phases (93 to 95 % at breath 0). The stated consequence at the default patch is overstated, because that reading needs early level 0: at the shipped early level 0.80 (cavern_verb.h:259) 93 to 100 % of the wet output stays within 50 cents (99 % at breath 0), so the gliding part sits about 11 to 14 dB under the in-tune early field. The late tail alone does glide by hundreds of cents up to more than an octave after a 200 ms stop, but the default release is 45 s (envelope_params.h:65), so the in-tune early field should cover it in the plugin; I did not render that through the processor, nor re-measure the T60 figures. The spec chose a size breath (phase 9 FR-017, 'moderate' tide; cavern_verb.h:390 documents 11.73 samples per chunk) but never considers the pitch effect, so it is not a ruled decision; note that the proposed maximum depth 0.10 still moved the bare late tail by 180 to 440 cents at 1 to 3 s after the stop in most phases."
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "VOR-F101",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "renderSub reads mixSmoother_ once, outside the sample loop (continuous_body.h:4083), and the smoother advances 64 samples per control step (4391), so the first stair is about 28 % of the move; Vorago fans Body Mix straight to both bodies (vorago_voice.h setBodyMix) with nothing smoothing ahead of it. My probe of ContinuousBody alone, mix 1.0 to 0.3 on a 65 Hz sine, shows a one-sample step of 0.030 against 0.0001 before, then smaller stairs every 64 samples; I did not re-run the plugin-level ratios or preset figures. The code and fix sit in the shared continuous_body.h (Seraphis audit territory, same pattern as SER-100), though Vorago's loud dry path makes it matter here."
+    },
+    {
+      "id": "VOR-F102",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "setOutputDriveDb ramps the saturator drive gain and a separate makeup smoother toward reciprocal targets with the same 5 ms one-pole in linear gain (vorago_engine.h:1258-1265, tape_saturator.h:241), so their product is not 1 during the ramp, and the macro matrix adds no smoothing. My probe through VoragoEngine::processOutputStage at output saturation 0 shows the envelope overshooting by 6.9 dB (0 to 18 dB) and 9.0 dB (18 to 0 dB) for a few ms. It needs a large single-step jump of Pressure or channel pressure, or a preset load under a held note."
+    },
+    {
+      "id": "VOR-F103",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "When all three level ramps reach 0, updateControl resets lowpass_ and blocker_ and renderChunk then skips the chain (subharmonic_engine.h:1146-1169, 1254), checking the ramps but not the filter output, which is still ringing. My probe of SubharmonicEngine (tone 0 from 0 dB to -60, others off) shows the sub output cut from 0.058 to 0 in one sample about 50.7 ms after the change, against a steady largest step of 0.0028. It is limited to a single-step drop of a raised sub level with no other tone left on; the plugin-level ratios (smear and cavern after it) I did not re-measure."
+    }
+  ]
+}

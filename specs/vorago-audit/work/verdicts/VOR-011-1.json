@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "VOR-011",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "The code does this: numResonators defaults to 2 (noise_organism.h:1143, :1870), vorago_voice.h never calls setNumResonators and puts FilteredWind in slot 0 (:624), and renderChunk runs the 70/140 Hz resonators (:2580) before the 800 Hz band-pass (:2055-2063) for every model. My own render of one slot at the defaults (48 kHz, 3 seeds, about 180 s) gives 98 % of the power in 20-200 Hz and 0.7-0.8 % in 300-4000 Hz, level against log2(cutoff) r = -0.78 to -0.93 at -5.9 to -6.7 dB per octave, and 13-17 dB of swing between 2.7 s windows; with 0 resonators 75-78 % lies in 300-4000 Hz, but the level slope is still negative (-2.4 to -2.7 dB per octave), so the resonators explain the missing wind band and only about half of the inverse level. The resonator, comb, filter order for every slot is a written decision (specs/vorago-phase2-noise-organism/spec.md FR-050, FR-051) and the trim comment knows that the resonators leave 2-3 lines (noise_organism.h:1512-1515), but neither accepts that the wind model then has no wind band, so this is not a ruled exception. Medium, not high: it is a voicing shortfall of a correctly running, documented chain, in a slot that is a -18 dB bed by default, not wrong or unsafe audio; it matters most in presets sold as wind (Abyssal Wind, tools/vorago_preset_defs.h:1667). I could not open the cited paper (access denied), so the comparison with the published model is not checked; the verdict rests on the code and the render."
+    }
+  ]
+}

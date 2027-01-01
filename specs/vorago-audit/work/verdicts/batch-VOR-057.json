@@ -1,0 +1,35 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "VOR-057",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "bloom_engine.h:1433-1439 adds every finite positive ratio below reserveBase() to the spacing set with no amplitude test, although the parent scan at :1418 skips silent slots, and vorago_voice.h:2578-2586 passes slots at and above N(Richness) with amplitude 0. My own BloomEngine probe (5,000 seeds, Vorago's amplitude law) got 0.0 % exact octaves at Richness 0.1, 0.3 and 0.4 and 59 to 66 % of children within 50 cents of a sounding partial. Phase 7 FR-022 ('any partial already present in the array') and the comment at bloom_engine_test.cpp:1711-1713 count silent slots, but nothing argues for refusing a pitch nobody hears; children still spawn above the spectrum at Richness 0.1 and 0.3 (22 to 32 %), so the effect is on the variety of the buds at low Richness only."
+    },
+    {
+      "id": "VOR-049",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "feedback_ecology.h:2250 feeds back fastTanh(b * govGain), and vorago_voice.h:650-654 leaves the -52 dB governor threshold and the Q of about 100 resonators in place. My VoragoVoice probe (MIDI 33, 39, 42, loop gain 0 / 0.72 / 0.9) got identical output and loop-bus levels, with the residual of 0.72 against 0 at -74 to -89 dB at mix 0.15 and -58 to -74 dB at mix 0.5; at mix 1.0 the level moves by at most 0.25 dB. It shares its root cause and fix with VOR-010."
+    },
+    {
+      "id": "VOR-050",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "Each loop ends in a fixed narrow resonator one octave below its cutoff (feedback_ecology.h:223-224, :255-257), so the SVF mode acts there mainly as one gain figure. My probe with all six loops switched gave loop bus LP/BP/HP of -52.3/-53.3/-55.8 dBFS at A1, output unchanged within 0.1 dB, and residuals against Lowpass of -47 to -58 dB at mix 0.15 and -21 to -43 dB at mix 0.5. The limit is high Ecology Mix: at mix 1.0 the menus change the level by up to about 20 dB on some keys, so they are not hidden there."
+    },
+    {
+      "id": "VOR-051",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "mapLaneTargets (feedback_ecology.h:2402-2405) moves the delay with no regard to the resonator period, and the delay line crossfades between the two taps ahead of the Q of about 100 resonator. My probe (defaults, mix 1, sine on each centre, 120 s) reproduced it: loop 6 median -52.5, minimum -72.5 dB with 20 dips for 22 crossfades, loop 3 minimum -62.3 dB with 5 dips, and no dips with wander off. It affects one partial in one or two loops and is audible only at high Ecology Mix today."
+    },
+    {
+      "id": "VOR-053",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "vorago_voice.h:655-661 installs only a 0.06 ring coupling between resonators that stay half an octave apart, and my probe with noise into loop 0 read loop 1 at -59.5 dB (coupling 0.06) to -43.8 dB (0.5) relative to loop 0, with the output moving 0.001 dB from 0 to 0.06 when all loops are driven. The weakness was noted (Vorago-roadmap.md:280-281, phase 10 spec.md:808-811, which asked for an audible voicing or a recorded reason), and the recorded answer of 3x coupling (0.12, later 0.06) does not deliver it. It is not silent-by-ruling, though widening or retuning the resonators is a sound decision for the user."
+    }
+  ]
+}

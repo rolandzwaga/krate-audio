@@ -1,0 +1,35 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "VOR-054",
+      "verdict": "confirmed",
+      "severity": "low",
+      "reasoning": "Dust runs 100 grains/s of 40 ms (noise_organism.h:1279-1294, 1897-1898) through the same two resonators and combs as every slot. A probe of one isolated slot reproduced the numbers: Dust vs Direct brown -51.3 vs -51.4 dB, envelope kurtosis 3.7 vs 3.1, p99/median 8.2 vs 7.1 dB. The density floor and grain length are spec choices and whether the two are heard as the same is a sound-design judgment; 'choosing any model changes almost nothing' is broader than what was measured."
+    },
+    {
+      "id": "VOR-067",
+      "verdict": "confirmed",
+      "severity": "low",
+      "reasoning": "setCombTuning/setCombFeedback (noise_organism.h:570-599) call applySlotConfiguration, which writes the unwandered base delay to the comb and to appliedCombDelayMs and snaps (2027-2039), so the 24-sample limiter in updateCombControl (2346-2348) is bypassed; vorago_voice.h:1304-1339 forwards every changed value. A probe saw comb delay jumps up to 1.44 ms on a feedback change of 0.0005. It only happens while these knobs are moved or automated, and the measured tick is quiet (about -68 dB second difference, not re-measured)."
+    },
+    {
+      "id": "VOR-074",
+      "verdict": "refuted",
+      "severity": "low",
+      "reasoning": "The follower is not what limits the sub: its tau is about 127 ms in the squared domain (envelope_follower.h:329-345), and an engine probe with its release patched from 800 to 60 ms gave the same 4 dB/s tracking-gain fall. At note 36 with 500 ms release the drone itself is still ringing at that rate in the right channel with the subs muted (-16.8 held, -27.4 dBFS at +4 s, also 11 dB down), while only the left dies fast (-58.6 at +2 s), which is what the finding appears to have measured. At notes 31 and 48 the sub falls with the rest of the drone."
+    },
+    {
+      "id": "VOR-038",
+      "verdict": "refuted",
+      "severity": "low",
+      "reasoning": "The code is as described (the tide lane only feeds smear_ at vorago_engine.h:1821-1822) and the audit probe shows Tidal Depth to be near inaudible. This is a documented user ruling, though: B-12 in specs/vorago-phase13c-capability-audibility/spec.md:1021-1040 surfaced D14.2 after gain and rate ladders with the fog as the ceiling and the tide lane gain kept at 1.0, and phase 14 lists it in kRuledClaims (spec.md:1758)."
+    },
+    {
+      "id": "VOR-064",
+      "verdict": "confirmed",
+      "severity": "low",
+      "reasoning": "atmos_.setLevel(ghostPeak_ * ghost) (vorago_engine.h:1759) with ghost = max(ecosystem lane, scheduler lane) (vorago_voice.h:2326-2327), and the ten named presets store a non-zero Ghost Peak with kEcosystemDepthId 0.0 (tools/vorago_preset_defs.h:1362-1758). The ghosts are not permanently absent: scheduled GhostBurst events from the 20-90 s and 180-600 s schedulers (vorago_voice.h:281-284) still raise them, so the knob is silent for minutes rather than dead. The burst-only law itself is deliberate (FR-017), so this is a preset-content and feedback issue."
+    }
+  ]
+}

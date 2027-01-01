@@ -1,0 +1,35 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "VOR-034",
+      "verdict": "confirmed",
+      "severity": "low",
+      "reasoning": "aether_reverb.h:1853 puts the R = 1 - 250/sr high-pass in every line and cavern_verb.h:377-400 takes it unchanged with shimmer off. My CavernVerb probe at 48 kHz (Breath 0, dampers 0, early level 0) gave T60 at 110 Hz of 13.7 s for Decay 20 and 29.1 s for Decay 60, against 17.7 and 46.4 s at 500 Hz. The loss is real but smaller than the '2 to 3 times' claim, affects only the tail, and the constant is a documented choice of the shared engine (seraphis-phase6 spec.md FR-016, lines 1715-1725), whose shimmer reason does not apply to Vorago."
+    },
+    {
+      "id": "VOR-035",
+      "verdict": "confirmed",
+      "severity": "low",
+      "reasoning": "refreshControlState (cavern_verb.h:1042-1053) lets the tap delays follow a 300 ms one-pole with no rate limit. My probe reproduced a maximum slope of 3.63 for Early Size 80 to 300 ms and 2.35 for Size 0.5 to 1.0, above one semitone for about 250 ms. It needs a large step on a moving size control during sound, and a Doppler glide on size changes is common reverb behaviour and the 300 ms was chosen to match the engine's Size smoother (cavern_verb.h:267), though reading backwards is rougher than intended."
+    },
+    {
+      "id": "VOR-036",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "applyAllControls re-issues setFreeze on a cleared engine (cavern_verb.h:944, from prepare and reset), and after a state load the processor pushes freeze before the first render (processor.cpp:894-897), so the input closes before the 60 ms or later early reflections arrive. My probe: after 20 s of noise the late field was silent with freeze set before the first block and -33 dB without. Only projects or presets with Space Freeze on are hit, the early reflections still sound, and toggling Freeze recovers."
+    },
+    {
+      "id": "VOR-061",
+      "verdict": "plausible",
+      "severity": "low",
+      "reasoning": "The mix at cavern_verb.h:1298-1299 has no late make-up, but CavernVerb alone at its defaults puts the late field only 4 to 8 dB under the early reflections (my probe: noise -3.8, 65 Hz series -7.2, 33 Hz series -7.9, three sines -6.5 dB), not a general 15 dB, which is one plugin render of note 36 (audit_audibility-results.txt:28-31). That Darkness, Width, dampers and Depth are therefore unheard rests on coarse feature floors and on low-frequency content as much as on masking, and the early/late balance is a voicing choice for the user."
+    },
+    {
+      "id": "VOR-070",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "processor.cpp:813 calls CavernVerb::setSeed live, and reseed() resets the dampers and, through aether_reverb.h:3280-3292, the breath, tide and drift walks (cavern_verb.h:961-967). My probe on a held 98 Hz sine gave a second difference 60 to 290 times the prior maximum after setSeed alone. The AetherReverb comment (aether_reverb.h:2560-2568) accepts a drift discontinuity, but Vorago's Q6 ruling accepts an audible re-organisation, not a tick, and it occurs only on a seed change while sounding."
+    }
+  ]
+}

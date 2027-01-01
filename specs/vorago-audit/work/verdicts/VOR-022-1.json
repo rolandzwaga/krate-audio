@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "VOR-022",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "Traced: updateControl sets the gain ramp to (1 - a) + a * env (subharmonic_engine.h:1113-1114), the oscillators always advance and the gain is applied after the saturator (:1204-1212, :1230, :1267), VoragoEngine calls sub_.processBlock on every slice with no voice condition (vorago_engine.h:1410) and only holds the last pitch when nothing sounds (:1797-1811), and Processor::getTailSamples ignores 601 (processor.cpp:640-662). Nothing downstream gates it: probe D3 (audit_accuracy-D3-sub-silence.csv), which runs the whole plugin at the default full cavern mix, reads -41.1 / -35.1 dBFS before any note and -40.2 / -34.2 dBFS 42 s after note-off at tracking 0.5 / 0, against -300 at 1.0 and a told tail of 30.7 s; the -23 to -43 dBFS engine figures in the finding have no stored probe, but fit the tone levels of -18, -24 and -30 dB. The best counter-argument is that the phase 6 spec calls free-running at 0 a legitimate patch and not a defect (specs/vorago-phase6-subharmonic/spec.md:587-592, :1449-1452); that is a ruling on the component, while phase 10 Q-Q (specs/vorago-phase10-voice-engine/spec.md:290-294) treated the same floor in the instrument as wrong and only moved the default to 1.0, and the tooltip (editor.uidesc:340) speaks of pitch. Medium, not high: the default is silent, tools/vorago_preset_defs.h never sets the parameter, turning the knob back ends the tone, and on a fresh instance it sits at 14 to 37 Hz, hard to hear at 0.9 to 0.5; after notes from about C3 up it is plainly audible, so it is a real trap on a front-panel knob."
+    }
+  ]
+}

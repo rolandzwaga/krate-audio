@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "VOR-015",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "noise_organism.h:1783-1800 swaps the model at gate 0 and only calls applySlotConfiguration (1941-2039), which rewrites resonator, comb and filter settings but clears no filter or delay state; the trim follows s.model from the next chunk (2612), so the old ring is scaled by +32.1 dB (kModelTrimDb, 1539-1543), and the comment at 2604-2611 only covers the tail of the swap chunk. The path is used: processor.cpp:754 -> vorago_engine.h:905 -> vorago_voice.h:1293, and FR-013 documents the duck but says nothing about the ring. My own probe (organism alone, 44.1 kHz, 4 seeds, loudest 100 ms against the louder steady level) reads Direct to Metallic +31.4 dB, Wind +33.9 dB, Dust +40.4 dB, while the nine other pairs stay within +7.6 dB. In a whole VoragoVoice with its own defaults (noise -18 dB, wake base 0.35) the burst does not come out as +32 dB: the 100 ms level mostly dips by about 4 to 12 dB for 0.25 to 1 s and is back within 1 to 1.5 s, with one run of six about 4 dB louder (up to 7.5 dB louder at wake 1). I did not trace which downstream stage causes the dip. Medium, not high: it is clearly audible, but it is a one-second, bounded transient that needs a change to one of the four models on a sounding slot."
+    }
+  ]
+}

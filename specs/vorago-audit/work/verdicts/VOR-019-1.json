@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "VOR-019",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "processor.cpp:818-822 pushes a changed mode to the engine, vorago_engine.h:840-843 hands it to every slot with no check for a sounding voice, and vorago_voice.h:2682-2691 multiplies the gate by growth_, which is triggered only in noteOn (vorago_voice.h:1029-1031) and stays at 0 while Idle (growth_envelope.h:250-256). My own probe of VoragoVoice (48 kHz, velocity 0.8) gives Standard to Growth after 20 s: envelope 0.80 to 0.00000 within one 512 block, -137 dBFS after 30 s; Growth to Standard after 20 s: 0.019 to 0.680 in one block (+31 dB at the excitation; the bodies smooth the output, so it is a swell cut short more than a click). The slot reuse case is also real: a plain NoteOn on a retired slot calls voices_[i].noteOn without a reset (vorago_engine.h:1982-1984; only steals and orphan tails are torn down), and trigger() is a no-op from Complete (growth_envelope.h:175-180), so the second Growth note read envelope 0.68 in its first block with a 120 s duration. No guard or documented decision covers it: FR-014 (specs/vorago-phase10-voice-engine/spec.md:757-763) only defines the product of the two envelopes. Loading the factory preset Growth Ring over a held note and replaying notes in Growth mode are both ordinary use, so high stands."
+    }
+  ]
+}

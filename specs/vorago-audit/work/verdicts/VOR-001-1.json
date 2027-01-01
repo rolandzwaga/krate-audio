@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "VOR-001",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "vorago_voice.h:2591-2616 passes the bloom's output straight to HarmonicCloud::setSpectralTarget, and recalculateFrequencies (harmonic_cloud.h:1346-1368) multiplies every target ratio by exp2(gravity*0.1*log2(n)) and sqrt(1+B*n^2) with n = slot + 1; nothing compensates, while the tilt is compensated (setConsumerTiltDb, vorago_voice.h:683). The shipped defaults are B = 0.015 and gravity 0.10 (vorago_voice.h:609-610, cloud_params.h:58), and my own arithmetic reproduces the quoted number: slot 12 (n = 13) gives 1.5 * 1.026 * 1.880 = 2.894 x f0, about 18.3 semitones above the sounding parent instead of 7. It is not a documented decision: phase 7 FR-020 and SC-006 (spec.md:307-309, 882) require octave, fifth and 24-50 cent relations verified through the cloud, and the phase 10 FR-011 neutrality argument covers only the parent ratios i + 1, which take the identity branch. Bloom is on in the default patch (depth 0.60, 1 event per 240 s); the probe reads a depth 1 change as a -13 dB residual over 300 s and nothing in 40 s (audit_audibility-results.txt:34), so it matters for notes held for minutes, which is this instrument's normal use; only settings with B = 0 and gravity near 0 escape it. The side claim that the children are the loudest partials was not checked and is not needed for the verdict."
+    }
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "VOR-058",
+      "verdict": "plausible",
+      "severity": "low",
+      "reasoning": "The mechanism holds: one shared offset goes to all tones (vorago_engine.h:1605-1607), the tones are sines and nothing in Vorago sets the sub drive (subharmonic_engine.h:1357, 934), so at A1 the boost lands at 13.75, 27.5 and 36.7 Hz. Raising low-band energy is what the macro is specified to do (vorago_macro_matrix.h:541-546), and the finding itself concedes that 27.5 and 36.7 Hz are audible on full-range systems. Whether this is a defect depends on playback system and listening; the dB figures were not re-measured."
+    },
+    {
+      "id": "VOR-059",
+      "verdict": "refuted",
+      "severity": "low",
+      "reasoning": "The clamp is real (vorago_voice.h:1546-1551, row at vorago_macro_matrix.h:638-643), but 0.65 was adopted on purpose under FR-010d so the row has travel from a low stored depth (companion 900 = 0.15), and the saturation at the 0.85 default was recorded at adoption (specs/vorago-phase13d-engine-ceilings/plan.md:820, compliance.md:7). At default depth only 0.15 of headroom exists with any amount, so the suggested 0.15 only reshapes the curve and undoes that adoption. Only the comment at vorago_macro_matrix.h:637 saying the amount shrinks to 0.15 is stale."
+    },
+    {
+      "id": "VOR-062",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "The three Darkness rows are as stated (vorago_macro_matrix.h:319-336), and specs/vorago-audit/probes/audit_audibility-B-macros.csv shows a long-term spectrum change of only 0.23, 0.18 and 0.09 dB from Darkness 0 to 1 for the default patch and the two presets, with the centroid unchanged. Energy above 150 Hz is about -40 dB on those surfaces. No user ruling covers Darkness; the result is measured on these three patches, not on every patch."
+    },
+    {
+      "id": "VOR-031",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "For 9 to 13 user partials the capacity is 14 and the parent region 8; once engaged the bloom returns capacity with zeros in the region (bloom_engine.h:1541-1587), so count < userCount at vorago_voice.h:2601 is never true again while wantTarget stays true through userCount < active. The comment at vorago_voice.h:2595-2598 says this padded case gets the natural law, which the code does not do; the latch clears only on a bloom reset (vorago_voice.h:1962). Richness 0.55 is used by many factory presets, and the loss is small at dark tilt and clear at bright tilt."
+    },
+    {
+      "id": "VOR-032",
+      "verdict": "refuted",
+      "severity": "low",
+      "reasoning": "The code does mute the unused reserved slots as soon as one child is live (bloom_engine.h:1557-1560, vorago_voice.h:2614-2616), but this is the documented design: the region [reserveBase, capacity) belongs to the bloom while a child lives (vorago_voice.h:2515-2525 and 2595-2599, specs/vorago-phase10-voice-engine/spec.md:736). The edges go through the cloud's amplitude smoother, so there is no click. The timbre step at bright tilt is a consequence of that choice and is small at the default tilt."
+    }
+  ]
+}

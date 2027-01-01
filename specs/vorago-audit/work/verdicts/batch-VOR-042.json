@@ -1,0 +1,35 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "VOR-042",
+      "verdict": "confirmed",
+      "severity": "low",
+      "reasoning": "combineWake is max(base, eco, sched) (vorago_voice.h:1136-1139) and the loop lane is fed min(1, 2.5*eco) (2315-2318), so an event no deeper than the held value changes nothing; my 30 min default render at note 36 had loop wake at 1.0 for 28-55 % of the time and the ghost request at 0.4 or more for about 97 %. The max rule is a documented decision (FR-023, spec phase10:898) and the 2.5 gain is ruled, so this is a side effect of ruled choices that lowers the audible event rate rather than a coding error. The finding's exact per-family percentages were not reproduced."
+    },
+    {
+      "id": "VOR-048",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "noteOn retunes only the cloud, bodies and resonance network (vorago_voice.h:1019-1022) and nothing in the voice, engine or plugin calls setLoopResonanceHz, so the loops stay on the fixed centres of feedback_ecology.h:257-258. My render at Ecology Mix 1.0, otherwise default, gave RMS over 10-25 s of -46.5, -52.6, -49.4, -53.2, -21.5 and -60.0 dBFS for MIDI 38-43, a 38.5 dB spread between keys. I found no spec or comment that makes this key dependence intended; it needs a high Ecology Mix (default 0.15)."
+    },
+    {
+      "id": "VOR-052",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "The lever raises own gain to 0.72+0.18x (vorago_voice.h:2366) and ring coupling to 0.06+0.30x (2369), and FeedbackEcology scales the whole row including own gain to 0.95 (feedback_ecology.h:1822-1828). With the 0.04 reverse coupling the row is 0.82+0.48x, so above x of about 0.27 the applied own gain falls, from about 0.75 to 0.658 at x=1, below the resting 0.72 beyond x of about 0.54. The arithmetic matches the finding's table; I did not re-measure the 40 dB decay times."
+    },
+    {
+      "id": "VOR-063",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "setBodyDamping only forwards to ContinuousBody::setDamping (vorago_voice.h:1489-1496), which for modal materials only scales b3 (continuous_body.h:2377-2380), negligible against b1 at drone frequencies. My note-36 render at body mix 1, damping 0.25 against 1.0, gave the same held level (-24.30 / -24.28 dB), an identical release tail and a residual of -45.5 dB. The law is the shared component's, but Vorago exposes it as a knob and macro target that has no audible effect at drone pitches."
+    },
+    {
+      "id": "VOR-068",
+      "verdict": "confirmed",
+      "severity": "low",
+      "reasoning": "The pair is two all-passes with coefficients 0.692 and 0.402 plus a one-sample delay (vorago_voice.h:789-798, 2669-2677), and the header's own figures only describe the phase difference near 8 kHz. Feeding each NoiseOrganism model through these branches, I measured left/right correlation 0.9996-0.9998 and side 37-40 dB below mid, so the decorrelation stage is ineffective on this material. The consequence is limited to a centred noise bed ahead of later stages that add width, with no unsafe or broken output."
+    }
+  ]
+}

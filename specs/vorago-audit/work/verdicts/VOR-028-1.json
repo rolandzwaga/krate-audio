@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "VOR-028",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "The gap is real. VoragoEngine_HeldSubFundamental (dsp/tests/unit/systems/vorago_engine_test.cpp:1115-1198) is the only engine or plugin test that reads the engine sub fundamental (getFundamentalHz at :1145, :1179, :1194), and it holds one note, releases it, waits 11 s and plays a lower one; no case reads the sub while a released lower note sits under a held one, so the level-blind choice at vorago_engine.h:1744-1755 and the one-step write at :1809-1812 pass unseen. The last assertion (:1192-1198) does demand 16.35 Hz after one 64-sample chunk, so an unconditional glide would turn it red. That half is overstated, though: after an 11 s gap with the fast-attack fixture nothing else is audible, an immediate write there is what SC-031 and FR-051 intend (specs/vorago-phase10-voice-engine/spec.md:1083-1086, 2151-2156), and the fix proposed in VOR-021 (snap when nothing was sounding) need not conflict with it if the released slot has retired. The audible consequence belongs to VOR-021, which already names the same missing test; on its own this is a coverage gap and a trap for the fix, not an audible defect, so medium instead of high."
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "VOR-024",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "Traced: the processor passes velocity through to VoragoVoice::noteOn (processor.cpp:950, vorago_engine.h:1961-1983, vorago_voice.h:1016), and its only audio use is the gain on excL_/excR_ in step 5 (vorago_voice.h:2686, :2697), ahead of both bodies; ContinuousBody then sets rmsGain_ = clamp(0.25 / inputRms, 0.05, 4) (continuous_body.h:4349-4353) and multiplies it into the drive (:3866), the AGC is on by default (:184), and no Vorago code calls setInputAgcEnabled. Body Mix defaults to 1.00 (body_params.h:41), so no dry path carries the velocity. The stored probe audit_accuracy-F7-velocity.csv agrees: velocity 1 against 0.3 gives 0.063 dB on the default patch and 0.001 dB on the neutral patch at mix 1, against 10.48 dB at mix 0 (law 10.46) and 4.17 dB at mix 0.5; the single-voice figures down to velocity 0.03 in the finding have no stored probe, but the cliff fits the AGC's 4.0 limit. I found no spec or comment that rules velocity out; phase 11 only notes that velocity 127 changes nothing in a limiter test (spec.md:802). The title overstates it slightly, since presets with Body Mix 0.30 to 0.60 (e.g. tools/vorago_preset_defs.h:454, :490, :681, :1654) keep part of the range, but the default patch and the many presets at 1.0 have no dynamics."
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "VOR-010",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "Traced: VoragoVoice::prepare (vorago_voice.h:651-661) sets only loop count, mix, +30 dB wet gain, loop gain and ring coupling, so the -52 dB governor threshold (feedback_ecology.h:282, derived at :299-353 from a white-noise drive) and the Q of about 100 resonators at fixed centres (:394-410) stay, and FeedbackEcology::renderChunk (:2108 on) blends the narrow wet against the dry. An own probe on VoragoVoice (48 kHz, default body mix 1, velocity 0.8, seed 1, RMS 10-25 s, best-fit gain removed from the residual) reproduces it: for notes 28 to 50 the residual is -43 to -59 dB at mix 0.15 and -27 to -44 dB at 0.5 with the level unchanged within 0.1 dB, and at mix 1.0 the level falls from -21.0 to -54.5 (A1), -21.6 to -34.0 (C2), -21.8 to -53.3 (D#2), -22.1 to -58.1 (A2) and -22.0 to -47.8 dBFS (A3); loop gain 0.9 changes none of it. It is not ruled: phase 13c ruling B-9 (specs/vorago-phase13c-capability-audibility/spec.md:987) chose the 30 dB makeup on one preset at mix 0.95, and the vorago_preset_defs.h:514 comment blames the loop gates for the silence at 1.0. Limits of the claim: the loss at 1.0 depends on the key (F#2, D3 and A4 stay within 1 dB because a partial hits a resonator), the knob does become audible above about 0.75 to 0.9 and on high notes (A4 residual -19.5 dB at 0.5), and with Body Mix 0.3 it acts as a level cut instead (audit_audibility-C-params.csv:231-235, -5.9 dB at 0.5, -18.6 dB at 1.0). High stands because default and mid settings in the drone range do nothing and the top of the knob nearly mutes many keys; the fix overlaps the B-9 ruling and changes the presets at 0.90 and 0.95, so it needs a listening check."
+    }
+  ]
+}

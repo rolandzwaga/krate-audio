@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "VOR-006",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "vorago_voice.h:2320-2324 writes clamp(base + 1.0 * partialEco, 0, 1) to mutation and bloom depth every control chunk, with partialEco = ecosystem depth x the strongest Partial agent (vorago_voice.h:2212) and default depth 0.85 (ecosystem_params.h:54); nothing downstream restores the knob, since BloomEngine only tests and scales by this applied depth (bloom_engine.h:949-981, 1340). Own probe, 30 min, seeds 1 / 2 / 7, Ecosystem Depth 0.85: Bloom Depth 0 applies a mean of 0.70 to 0.73 (min 0.33 to 0.35), 0.3 is at the clamp 51 to 70 % of the time, 0.6 for 98.5 to 100 %; mutation averages 0.85 to 0.88 from a base of 0.15. Voice renders of 5 min (seed 1): Bloom Depth 0.6 and 1.0 are bit-identical at the default spawn rate, against a residual of -17.7 dB at Ecosystem Depth 0 and 0.01 Hz, and Bloom Depth 0 still has 1.1 to 2.3 live children on average (0.44 at spawn rate 0, from scheduler triggers). The sum is a documented law (phase 10 FR-020, comment at 2281-2286) kept by phase 13b FR-016, and 13c B-5 even records that the lane saturates both values, but no text accepts a dead knob or a 0 that is not off, and the preset defs write 'off' beside Bloom Depth 0 with the colony at 1.0 (vorago_preset_defs.h:1122-1127, 1154-1164). Limits: the finding's 5.00 children is higher than my 2.32 over 0 to 5 min, 0 against 0.6 does still differ (residual -12 to -13 dB), and changing the law needs a user ruling."
+    }
+  ]
+}

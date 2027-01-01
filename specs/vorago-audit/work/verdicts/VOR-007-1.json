@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "VOR-007",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "vorago_engine.h:1787-1795 latches on ghostPeak_ * max(eco lane, scheduler lane) (vorago_voice.h:2326) with fixed thresholds 0.30 / 0.03 (vorago_engine.h:300-301), and the FR-031 comment claims the hysteresis band copes with the continuous ecosystem term, which it does not: the only test that counts triggers sets Ecosystem Depth 0 (vorago_ghost_ext_test.cpp:289). My own engine render (16 kHz, one note, seed 1, 10 min) gave 13 rises at depth 0 / peak 0.6 / rate 10, but 1 rise at the default depth 0.85 (request never below 0.403), 1 rise even at depth 0.15 / peak 1.0 (minimum 0.071), and at the Choir of Absence values (depth 1, peak 1, rate 2) 1 rise at 0.00 s with no triggered grain born (ring cold); a 4 min render at depth 0 / peak 0.25 / rate 10 gave 0 rises over about 5 events. So parameter 1403 is dead at the default Ecosystem Depth and in both presets that switch it on (vorago_preset_defs.h:675, 1227), and the peak below 0.30 clause also holds. Medium, not high: the switch is off by default, a triggered grain is an ordinary grain (phase 10a FR-021), and those presets already get about 700 density grains in 10 min against the 7 events the finding counts, so the missing sound is about 1 % of the grains."
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+{ "promotions": [
+  { "id": "VOR-087", "severity": "medium", "reason": "From 0.10x to 0.30x the Event Rate knob does not change the slow events and they become a fixed 600 s period with no randomness; a factory preset (Teeming, 0.14x) sits in this range." },
+  { "id": "VOR-091", "severity": "medium", "reason": "Wrong level: lowering Polyphony with notes ringing raises the output by about 4.6 dB within 0.4 s." },
+  { "id": "VOR-101", "severity": "medium", "reason": "Dead control: full travel of Envelope Stage 4 Time changes the level by 0.1 dB." },
+  { "id": "VOR-106", "severity": "medium", "reason": "Trap: a sub tone the user turned off (-60 dB) sounds again when Weight, Mass or Sub Level Offset adds a positive offset." }
+] }

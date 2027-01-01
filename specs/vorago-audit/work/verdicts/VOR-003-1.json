@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "VOR-003",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "vorago_voice.h:2556-2561 sets the bloom capacity to the cloud's active count every chunk, and bloom_engine.h:1581-1583 skips any child outside [reserveBase, capacity), while its slot gets the parent law again (vorago_voice.h:2579-2587); Density also reaches it through CloudRichness 0.70 -> 0.98 (vorago_macro_matrix.h:365-370). Phase 7 FR-055 rules only the shrink case ('temporarily inaudible'); nobody ruled the growth case, where the region moves up past live children. My own VoragoVoice render (seed 3, 110 Hz, 6 children, 160 s, spawn rate 0.05 Hz) reproduces it: Richness 0.70 -> 0.72 takes slot 13 from 0.436 at 336 Hz to 0.003 at 3139 Hz, 0.79 removes all six, 0.67 zeroes slots 16 and 17, and partial 1 goes 0.290 -> 0.375 (0.72) and 0.662 (0.79). Severity is lowered because of the output: at the default Body Mix 1.0 the children sit 32 dB or more below the fundamental, so the default patch mostly hears the fundamental rise by about 1 to 4 dB, inside its own second-to-second movement. With the body out of the path (Body Mix 0) the 336 Hz child, 2 to 7 dB below the fundamental, drops by about 47 to 50 dB within the first second, so the cut is plain with a low Body Mix (several factory presets use 0.35 to 0.60, tools/vorago_preset_defs.h:454, 490, 681, 856, 1133; not rendered here) and only when Richness or Density is moved while children live."
+    }
+  ]
+}

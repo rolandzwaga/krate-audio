@@ -1,0 +1,29 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "VOR-080",
+      "verdict": "confirmed",
+      "severity": "low",
+      "reasoning": "processor_audio_test.cpp:283 requires only a last-second peak >= 1e-4 and soak_test.cpp:52/146 uses the same 1e-4 RMS floor (that case is also [long]), so a large level drop on the default patch passes both. It is a test-strength gap with no product defect, and other cases (e.g. the cavern rmsDiff > 1e-3 check) might still catch some drops. The proposed -36 dBFS window at 8 s would fail today only because of the intended slow attack: the audibility probe reads t40 = 10.3 s for the default patch."
+    },
+    {
+      "id": "VOR-079",
+      "verdict": "confirmed",
+      "severity": "low",
+      "reasoning": "No per-push test measures the rendered pitch against an absolute value: midi_event_test checks slots only, and the block-rate pitch rows compare each rate with the 44.1 kHz render (block_rate_probe.h:2826-2839, expectHz appears only in the detail text). The consequence is overstated, because vorago_engine_test.cpp:1145-1149 asserts MIDI 24 gives a sub fundamental of 32.703 Hz, which covers the note-to-Hz conversion. Only the routing into cloud, bodies and resonance (vorago_voice.h:1018-1021) is unpinned, and no pitch defect is shown."
+    },
+    {
+      "id": "VOR-047",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "I reran the hunter's probe on the shipped preset through the real Processor: one note -14.7 dB rms with the limiter idle, notes 36/43/48/55 -7.4 dB rms with limiter gain below -0.5 dB 100 % of the time, below -3 dB 36 %, minimum -7.0 dB; its lim.txt shows no limiting with Ghost Peak Level 0. The preset sets ghost peak 1.0 and master -5.1 dB (tools/vorago_preset_defs.h:672-687), and that level ruling was made on a sweep of one held note. It is confined to one preset and a chord wider than the usual one or two notes (the audibility probe shows two notes only touching the ceiling)."
+    },
+    {
+      "id": "VOR-065",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "audit_audibility-A-presets.csv has klate from -10.9 (Stone Gravity) to -42 LKFS, excluding the two near-silent presets, and only four presets set Master Gain (vorago_preset_defs.h:468, 687, 861, 1134); I found no loudness-levelling rule in the phase specs. Because the presets swell for minutes I rendered six again at 170-180 s: Dead Air -12.7, Stone Gravity -14.6, Glass Well -26.0, Lightless -28.0, Endless Descent -36.5, Cathedral Void -36.6 K-weighted. The spread is therefore about 24 dB once settled rather than 30, still plainly audible when stepping through the browser."
+    }
+  ]
+}

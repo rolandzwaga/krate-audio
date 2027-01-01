@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "VOR-018",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "processor.cpp:804-815 answers any changed seed index, from the parameter or from a loaded state, with setSeed() and rewindIdleVoices(), and vorago_engine.h:668-672 rewinds every slot whose isConfigurable() is true without asking the allocator. noteOn() (vorago_voice.h:1005-1034) sets hasSounded_ but leaves quiescentChunks_ at the retire value seeded at :2027, and updateLevel() (:2637-2641) zeroes it only above -90 dBFS, so isFinished() stays true for a struck voice; resetForRecovery() then resets the envelope (:1967) and nothing gates it again while the slot stays Active. The documented decision (phase 12 spec B-4, header comment vorago_engine.h:648-662) covers silent slots only, and isRendering() (:1583-1585) does check the allocator, so this is an oversight. My own probe with the real Processor at 48 kHz, note 45: seed change after 1 s or 2 s gives envelope 0.00000 and about -200 dB 15 to 18 s later with the slot still Active, after 3 s the note survives (-36.5 dB), and without a change it reads -42.3 dB; 9 of 9 tried factory-preset switches 1 s after the note-on lost the note. The window is wider than the finding says: 0.15 to 16.6 s across the 43 factory presets, mostly 2 to 6 s; it applies only to a slot that was fresh or already retired when it was struck, and striking the key again brings the sound back."
+    }
+  ]
+}

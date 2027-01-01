@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "VOR-017",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "Traced: applySlotConfiguration enables the two resonators (70 / 140 Hz, 1.5 s decay) and sets the 800 Hz low-pass for every model (noise_organism.h:1995-2005, 2055-2058), renderChunk always runs them (2580-2581), and setNumResonators, setResonatorAnchor and setFilterBaseCutoff have no caller in dsp/include or plugins/vorago/src. An own probe at the chain defaults (48 kHz, 40 s) gives Metallic Hiss 20-200 Hz -0.2 dB, 0.5-2 kHz -18.2 dB, 2-6 kHz -33.6 dB, above 6 kHz -54.8 dB; a 2 kHz comb at feedback 0.9 still leaves 2-6 kHz at -34.5 dB, so no comb setting brings the hiss back. It is not a documented decision: FR-040 of the phase 2 spec calls the model 'bright noise through an inharmonically tuned, wandering comb bank', and the comments at 1539-1552 only explain the +32.1 dB trim as compensation for blue noise having almost no energy at the anchors. Partly overstated: its 0.5-2 kHz share is about 22 dB above Direct Brown (-40.2 dB) and the ear discounts 70 Hz strongly, so it is a hum plus a dull mid murmur, not the same as Direct or Dust. Medium, not high: the signal is healthy and level-matched, and four hiss slots at full wake and -18 dB read -31.8 LKFS against -16.5 LKFS for the cloud (audit_accuracy-B3), so the default patch hardly shows it; it matters when the model is chosen and turned up, as in the factory preset Steam Vent (vorago_preset_defs.h:1730-1746). The replacement trim must be measured again: without resonators and at 8 kHz the slot read 49 dB louder in this probe, not 42."
+    }
+  ]
+}

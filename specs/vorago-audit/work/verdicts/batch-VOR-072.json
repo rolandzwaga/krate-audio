@@ -1,0 +1,35 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "VOR-072",
+      "verdict": "confirmed",
+      "severity": "low",
+      "reasoning": "resonator_bank.h:648-680 computes in float and calls Biquad::setCoefficients, which always leaves the double path (biquad.h:434-439). My probe against a double reference reproduces -4.56 dB and +93 cents (192 kHz, 20 Hz, Q 12), -3.76 dB (27 Hz, Q 17), at most -0.76 dB at 96 kHz and under 0.1 dB at 48 kHz. Only one to three of the 12 peaks (anchors from 40 Hz, resonance_drift_network.h:984) at 176.4/192 kHz are materially affected."
+    },
+    {
+      "id": "VOR-056",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "smearMagnitudes (spectral_smear.h:945-1030) writes only magnitudes, so a held bin takes the phase of the newest input frame; only decohere() (:1125-1139) writes phase. My probe gives a tail of -23.9 dB, no energy at 110 Hz and peaks at multiples of 86.13 Hz, while phase-4 spec.md:1058 expects the post-onset tail to track tau. The effect scales with Smear Amount (default 0.20) and is partly covered in the engine by the sub and slow releases."
+    },
+    {
+      "id": "VOR-073",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "decohere() perturbs every bin from 1 up with a per-channel stream (spectral_smear.h:1135-1138), and the engine runs the sub before the smear (vorago_engine.h:1410-1412). My probe on mono 41.2 Hz gives side/mid -17.7 / -8.1 / +0.1 dB and 100 ms swing 0.7 / 3.7 / 7.3 dB at decoherence 0.2 / 0.5 / 1. The stage order and stereo decorrelation are specified, but no spec says the bass should lose mono coherence; it is mild at the default and large only when Decoherence is raised."
+    },
+    {
+      "id": "VOR-055",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "stochastic_filter.h:677-684 takes a uniform step proportional to rate*dt, so at 0.03 Hz the standard deviation after 600 s is about 0.023 of full scale, against an octave range of 1 or 2 (noise_organism.h:2063). Vorago sets the rate to 0.03 Hz (vorago_voice.h:632), and the 44.1 kHz branch only preserves the old step, not a documented choice of near-stillness. The separate cutoffLane (noise_organism.h:2248) still moves the filter, so the loss is variety rather than a static sound."
+    },
+    {
+      "id": "VOR-030",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "The voice supplies untilted exp2(-p*log2 n) amplitudes (vorago_voice.h:2575-2583) and the latch divides only by the child slot's tilt (bloom_engine.h:1340), so child over parent is gain*depth/tiltGain(parent): for partial 4 at depth 1, 11.5 dB at tilt -4 and 27.5 dB at -12. Phase-13c spec.md:934 ruled gain 1.5 as 3.5 dB above the parent 'before tilt', so the default-tilt level was accepted by ear and measurement and any fix needs a user decision; the dependence on the Tilt control and macros is not covered by that ruling."
+    }
+  ]
+}

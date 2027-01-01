@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "VOR-029",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "The gap is real: in the engine tests setSubTrackingAmount appears only in the random sentinel (dsp/tests/unit/systems/vorago_engine_test.cpp:2579), which plays notes and asserts only finite, bounded and recovered output (peak <= 1.0), in the setter table (:3187) and in the longrun random draw (vorago_engine_longrun_test.cpp:637); the plugin tests only read the parameter or getter back. The one case that asserts an exactly silent engine with no note, the smear latency case, first sets the sub tones to -60 dB (:1020) because its author measured a steady 55 Hz hum of -30.6 dBFS at tracking 0.60 (:1007-1019), so the floor was seen and worked around, not pinned. The untested behaviour exists: the gain target is (1 - a) + a * env (subharmonic_engine.h:1114) and vorago_engine.h:1410 runs the sub on every slice with no voice condition; probe D3 (audit_accuracy-D3-sub-silence.csv) reads -41.1 / -35.1 dBFS before the first note and -40.2 / -34.2 dBFS 42 s after note-off at tracking 0.5 / 0. The phase 6 spec (FR-033) calls free-running a legitimate patch, but that rules on the component; phase 10 Q-Q treated the floor in the instrument as wrong. Medium, not high: this is the test half of VOR-022 (same cause and same fix, so one task), and the shipped default of 1.0 is silent (-300 dBFS in D3)."
+    }
+  ]
+}

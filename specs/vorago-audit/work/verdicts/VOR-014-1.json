@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "VOR-014",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "cavern_verb.h:1190-1222 reads twelve all-positive taps from one mono line and adds even taps to the left and odd taps to the right with no bass handling, and the defaults are fully wet (Space Mix 1.0, space_params.h:203; macro base vorago_macro_matrix.h:681) with Early Level 0.80, so nothing later restores the centre. I recomputed the twelve taps with their gains and absorption poles from cavern_verb.h:218-230 and 1010-1031: at 220 ms, note 36 has correlation -0.91 and a mono loss of 11.5 dB, 15 of 49 keys lose more than 6 dB and the level spans -15.6 to -3.3 dB; 80, 250 and 300 ms give 15, 14 and 15 keys. The stored probe agrees and its formula is right (audit_audibility.cpp.txt:191-192): Init 10.2 dB at -0.87, and the same ten of 43 presets exceed 6 dB at note 36. The side rule and the independence from setWidth are documented (specs/vorago-phase9-cavern-space/spec.md FR-019, FR-020), but no text accepts a bass cancellation, and it undoes the mono compatibility required of the sub (phase 6 SC-007). Two limits: fully decorrelated channels already read 3 dB on this metric, so the excess is about 7 dB, and the effect depends on the key (median loss 3.3 dB); the proposed 150 Hz split also leaves fundamentals above about note 50 as they are."
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "VOR-008",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "Traced: VoragoEngine::applyVoiceParams (vorago_engine.h:904-906) forwards model and type to NoiseOrganism, where effectiveNoiseType (noise_organism.h:1228-1243) pins Brown / Velvet / Blue-Violet for the three composed models, and requestSourceState (:1728-1745) then returns early and only remembers the requested type. The plugin defaults are models {1, 2, 0, 3} (noise_params.h:101), so only slot 3's Type menu is audible in the default patch; the four menus at editor.uidesc:242, 252, 262 and 272 are plain enabled COptionMenus with the tooltip 'Noise slot N colour type', and neither the controller nor the UI code touches them (no kNoise or setMouseEnabled hit); the manual template does not mention the limit either. The DSP side is deliberate and documented (specs/vorago-phase12-parameters/spec.md:1000-1001: 'on other models it is stored and persisted but inaudible until the model changes'), but that note does not rule on the display, while the sibling Gravity / anchor-mode inertness was surfaced in Phase 13 (controller.cpp:413-425). The audio is right and no value is lost: this is a silent UI trap, not an audible or host-visible defect, so medium rather than high. The fix should weigh the Phase 13 ruling for Gravity (FR-080: label and tooltip only, no dimming or mouse-enable change) before it disables the menus."
+    }
+  ]
+}

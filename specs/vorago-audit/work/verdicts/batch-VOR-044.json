@@ -1,0 +1,35 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "VOR-044",
+      "verdict": "confirmed",
+      "severity": "low",
+      "reasoning": "gravity_ is read only in the Hybrid branch of recomputeAnchors (resonance_drift_network.h:1459-1482), while refreshGravityDisplay (controller.cpp:416-426) relabels only the macro knob, not the ResonanceGravity knob (editor.uidesc:282-283). Spec FR-080 names only the macro knob, so the page knob was not covered rather than ruled out. Impact is a missing UI hint in the two non-default anchor modes; the Anchor menu sits on the same page and there is no audio fault."
+    },
+    {
+      "id": "VOR-060",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "Vorago overrides getParamStringByValue with plain units (controller.cpp:185-205) and has no getParamValueByString, and no RangeParameter is used in plugins/vorago/src. The SDK therefore calls Parameter::fromString (vstparameters.cpp:105-109), which returns the typed number as the normalized value, so typed plain values land at an end of the range. It affects only hosts with text entry on parameters."
+    },
+    {
+      "id": "VOR-066",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "The parameter maps to 20-19845 Hz (noise_params.h:54,155-162) but noise_organism.h:1697-1698 clamps 1000/hz to at least 1 ms, and the comb bank clamps the same (timevar_comb_bank.h:533), so every comb at or above 1000 Hz gets the same base delay and Spread does nothing there. That is ln(992.25/50)/ln(992.25), about 43% of the knob travel. The phase-12 spec (C-6) chose 19845 from the resonator ceiling and does not account for this floor."
+    },
+    {
+      "id": "VOR-083",
+      "verdict": "confirmed",
+      "severity": "low",
+      "reasoning": "Retirement needs the voice level below -90 dBFS for 10 s (vorago_voice.h:2636-2641), and the time-to-Idle tests found (ecosystem_frame_test.cpp:1023-1100, vorago_engine_test.cpp:2040-2085) run without driving the loops to maximum. It is a coverage gap only: the probe audit_accuracy-F5-tail.csv shows the output falling below -90 dBFS with ecology mix 1 and loop gain 0.9, and with body resonance 1, so no stuck voice is shown."
+    },
+    {
+      "id": "VOR-081",
+      "verdict": "confirmed",
+      "severity": "low",
+      "reasoning": "runShortBoundedSweep checks only finite, peak ceiling and a non-empty block list (preset_sweep_test.cpp:139-145), so a silent preset passes that per-push case. The consequence is limited because Vorago_PresetSweep_LongRender requires every 10 s window to be at least -60 dBFS (preset_sweep_test.cpp:1078-1102); it is tagged [long], so a mute would be caught nightly or locally instead of per push."
+    }
+  ]
+}

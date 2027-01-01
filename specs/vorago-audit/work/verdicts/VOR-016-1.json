@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "VOR-016",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "kSourceDriveDb (noise_organism.h:1450-1465) is measured on a bare generator, while renderChunk (2580-2614) sends every slot through 2 wet-only resonators at 70 and 140 Hz, the combs and the 800 Hz low-pass (defaults at 1870-1885), and the only trim after that is per model, 0 dB for Direct (1539); VoragoVoice never calls the resonator-count, anchor or filter setters and only adds a fixed +30 dB for the whole bus (vorago_voice.h:1825, 2671). The separate stored probe B1 (audit_accuracy.cpp.txt:591-609, 48 kHz, 60 s, seed 1) agrees with the finding: against Brown, VinylRumble +1.3, Pink -4.1, Grey -8.3, RadioStatic -11.6, White and Asperity -18.1, Velvet -18.0, VinylCrackle -17.6, Blue -37.2, Violet -57.3 dB. It is known but not accepted as a design: the test comment at noise_organism_spectral_test.cpp:340-346 names the 19 dB Brown/White gap as the reason for the neutral fixture, and the phase 14 notes (compliance.md:459-460, spec.md:1646) call Velvet, VinylCrackle and Blue near-silent as a bed and only choose other types for one preset, while FR-012 and FR-017 of phase 2 want no selectable type to be a dead slot. There is no level per slot in the plugin (one bus level, ID 300), so the user cannot compensate one slot; even at the +12 dB maximum Violet reaches only about -54 dBFS. Limits: only Direct slots are affected (one of four by default, where the bed is faint), and part of the loss of bright types is the natural result of a dark chain, so the proposed full +56 dB trim for Violet is a voicing choice."
+    }
+  ]
+}

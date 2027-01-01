@@ -1,0 +1,12 @@
+{ "round": 1, "verdicts": [
+ { "id": "VOR-069", "verdict": "confirmed", "severity": "medium",
+   "reasoning": "vorago_voice.h:2335-2338 adds 0..+12 dB of ecosystem lever to the base and :1882 clamps to +12 dB; the lever is deliberate (13b/13c spans raised to caps), but losing the knob's range is not a recorded decision. My own VoragoVoice probe at defaults reproduces the mean written level (-18 gives -6.55, 0 gives +11.45, +6 and +12 both give 12.00 dB) and voice RMS falling from -20.1 to -22.3 dB as the knob rises from -18 to 0 dB." },
+ { "id": "VOR-075", "verdict": "confirmed", "severity": "medium",
+   "reasoning": "multi_stage_envelope.h:111-119 sends a Legato gate in Releasing straight to Sustaining, and voice_allocator.h:238-243 and :830-838 reuse the releasing voice for the same key. My probe reproduces env 0.0006 to 0.85 within 20 ms (RMS -62.6 to -10.7 dB) at 35 s, while at 44 s the envelope is Idle and the full attack runs. Legato is documented (phase-10 plan.md:1341) only as avoiding an attack restart, not as a jump to full level." },
+ { "id": "VOR-076", "verdict": "confirmed", "severity": "medium",
+   "reasoning": "continuous_body.h:4126 crossfades the raw excitation bus against the levelled body output with no level match, and vorago_voice.h:1511-1518 only forwards the mix. My probe reproduces -14.1 dB RMS at mix 1, -2.5 dB (peak +7.8 dBFS) at 0.5 and +0.4 dB (peak +10.6) at 0 for one voice before the engine sum gain; factory presets use 0.30 to 0.60." },
+ { "id": "VOR-077", "verdict": "plausible", "severity": "low",
+   "reasoning": "vorago_voice.h:297 and :2755-2761 ramp a held sample to zero over 1 ms, and my noise-off probe reproduces a high-passed transient of -52 to -64 dBFS against a -99 dBFS floor and a -17 dBFS drone peak. The 1 ms ramp is a recorded choice gated by SC-011 (phase-10 spec.md:148-153, :1848-1850), and whether the tick is heard over the default noise layer and cavern reverb was not settled." },
+ { "id": "VOR-078", "verdict": "confirmed", "severity": "low",
+   "reasoning": "The law is at vorago_engine.h:1575-1576; the engine tests hold polyphony constant for comparisons (vorago_engine_test.cpp:1777-1782, :2038-2043) or assert only bounds and non-silence, and the plugin tests that switch 4 and 1 voices (ecosystem_frame_test.cpp) check focus, not level. I found no level-versus-polyphony assertion, though I ran no mutation; it is a test gap with no product defect." }
+] }

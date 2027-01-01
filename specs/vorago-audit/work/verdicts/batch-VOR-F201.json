@@ -1,0 +1,23 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "VOR-F201",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "processor.cpp:804-814 calls setSeed and rewindIdleVoices in the process() call that sees a new seed, and vorago_engine.h:664-673 runs resetForRecovery, which does the full clearRunState (vorago_voice.h:833-836), on every idle slot with no per-chunk limit, unlike the limit at vorago_engine.h:1716. Factory presets store different kSeedId values (tools/vorago_preset_defs.h:435-806), so a preset load takes this path. My bare-engine -O3 probe with warm memory on a 4-core VM read 562 us (48 kHz) and 956 us (96 kHz) for only two idle slots against budgets of 1333 and 667 us; it is a one-off glitch on a preset or seed change at small buffers."
+    },
+    {
+      "id": "VOR-F202",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "teardownAndStart (vorago_engine.h:1940-1943) calls silence() and then resetForSteal(), and both run clearRunState(true) (vorago_voice.h:844-857), which resets noise_ (comb lines of all four slots, noise_organism.h:318-321) and both bodies (continuous_body.h:1312-1324); the 'few hundred nanoseconds' comment at vorago_voice.h:849 is false. My bare-engine probe with warm memory read 165 us per steal at 48 kHz and 293 us at 96 kHz, and 741 us for four steals at 96 kHz against a 667 us block. It needs all voices held or still ringing and a small buffer, so a dropout is conditional."
+    },
+    {
+      "id": "VOR-F203",
+      "verdict": "confirmed",
+      "severity": "low",
+      "reasoning": "Every ecosystem starts with chunkPhase_ = 0 (ecosystem_engine.h:392, 436) and idle voices advance it too (vorago_voice.h:2785), so in a fresh instance the six steps share one chunk; my engine-only probe read about 500 us in one slot of eight against about 310 us in the others at both 48 and 96 kHz. The consequence is smaller than stated: the default patch stays under the deadline, misses need 96 kHz with 64 samples plus near-maximum settings on a slow server core, and any steal or recovery reset re-zeroes that voice's phase at another chunk, so the alignment does not survive normal voice stealing. This is a load-flattening improvement rather than a defect in common use."
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "VOR-020",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "Confirmed on unmodified headers: my own harness (real Processor, 48 kHz, one note, 40 s, default patch 60 s) read getClampEngagementCount() and got exactly the quoted counts: Erosion note 36 1,004,325, Fogbound 591,806, Stone Gravity 186,104 (note 36) and 181,989 (note 55), default patch 11,124; the clamp is the last step of renderChunk (resonance_drift_network.h, clampCount at 1949-1959) and nothing before it limits the sum. The mechanism holds: +34.5 dB is calibrated on white noise only (resonance_drift_network.h:155-233), the voice adds the 18 dB level lever (vorago_voice.h:1792, 2346-2350), the octave lock rounds log2 of the ratios (resonance_drift_network.h:1446-1451), and phase 3 FR-018 demands zero engagements, so it is not a documented decision. The impact is narrower than the title: with against without the clamp (the hunter's instrumented binary, whose header diff I checked), Stone Gravity gains 6 to 7 dB at 2-4 kHz and 9 to 13 dB at 4-8 kHz on notes 48 and 55 (2-4 kHz at -50 to -55 dB, strongest band -18 to -23 dB). In the other cases I rendered the dark bodies mask it: Erosion and Fogbound change their strongest bands by 0.1 to 0.8 dB and the content Erosion gains above 500 Hz stays below about -98 dB, and the default patch, also with Resonance Mix 0.9 to 1 or Gravity 1, has a difference signal 27 dB or more below the signal in its strongest band. So the clipping is real and breaks the spec, but it is clearly audible in one factory preset, which makes it medium."
+    }
+  ]
+}

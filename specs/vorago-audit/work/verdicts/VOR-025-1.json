@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "VOR-025",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "vorago_voice.h:1039-1042 gates the cloud as well as the envelope, the cloud release is a fixed linear 8 s ramp (vorago_voice.h:614, harmonic_cloud.h:1671-1678) that no Vorago parameter reaches, and the body AGC rises up to 4x as its input falls (continuous_body.h:323-326, 4350-4353). The comment at vorago_voice.h:1034-1038 calls the double gate deliberate, but FR-013 of the phase 10 spec (spec.md:743) says noteOff() releases the envelope only, so it is not a ruled decision. My own probe (seed 7, 48 kHz, 65.4 Hz, 5 s windows against a held twin) reproduces it at a 120 s release: without noise -34.0 dB at 20 s and -55.0 dB at 25 s against an envelope of -13.3 and -16.7 dB; with the default noise -4.5 dB at 25 s and -2.7 dB at 30 s against -16.7 and -20.0 dB. The consequence is overstated for the default 45 s: without noise the voice reads -1.7 / -16.3 / -36.7 dB at 10 / 15 / 20 s against an envelope of -17.8 / -26.7 / -35.6 dB, so the tone is not gone after 10 s and roughly keeps up with the envelope to 20 s, and the noise arm is at -10.9 dB at 15 s and -23.6 dB at 25 s, not near full level for half a minute. The release times set explicitly in tools/vorago_preset_defs.h (:590, :650, :1031, :1607) are 20 to 40 s, so the strong defect (tone cut short, noise held up) is confined to releases well above the default, hence medium."
+    }
+  ]
+}

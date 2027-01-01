@@ -1,0 +1,2970 @@
+{
+ "phases": [
+  {
+   "n": 1,
+   "name": "High defects",
+   "goal": "Make pitch, level, envelope, velocity, sub and freeze of a played note right; high findings that correct a sound model itself (noise, loops, body space, early reflections) are in phase 3."
+  },
+  {
+   "n": 2,
+   "name": "Medium defects",
+   "goal": "Remove the lost notes, clicks, bursts, overruns and controls that mislead the player."
+  },
+  {
+   "n": 3,
+   "name": "Corrections of the sound",
+   "goal": "Correct noise, loops, bodies, bloom, sub, smear and cavern against the literature or a measurement, in signal order."
+  },
+  {
+   "n": 4,
+   "name": "Dead parameters and preset data",
+   "goal": "Make every parameter act over its range, then bring the factory presets to distinct sounds and equal loudness."
+  },
+  {
+   "n": 5,
+   "name": "Low findings",
+   "goal": "Close the low findings that no other task covers."
+  },
+  {
+   "n": 6,
+   "name": "Tests",
+   "goal": "Close the test gaps that have no product change."
+  }
+ ],
+ "tasks": [
+  {
+   "task_id": "T1.1",
+   "phase": 1,
+   "title": "Bloom children keep their interval and their slot while they live",
+   "finding_ids": [
+    "VOR-001",
+    "VOR-003",
+    "VOR-031"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "PRESET-IMPACT",
+    "MACOS"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 110,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/systems/vorago_voice.h",
+     "symbols": [
+      "VoragoVoice::updateSpectrumTarget",
+      "VoragoVoice::setRichness",
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/vorago_voice_test.cpp",
+     "symbols": [
+      "VoragoVoice_BloomCapacityTracksCloud",
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/vorago_voice_spectral_target_neutral_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "All three are updateSpectrumTarget(), which hands a target to the cloud by slot. First fill the parents from parentCount_ when nothing lives (031), then freeze the child region while a child lives (003), last write the child ratio as ratio x law(parent) / law(slot) (001). The normalised stretch of T1.3 is a common factor and cancels in that quotient, so the order of the two tasks does not matter. Do not change harmonic_cloud.h or bloom_engine.h here; with B = 0 and gravity = 0 the ratios stay bit-identical."
+  },
+  {
+   "task_id": "T1.2",
+   "phase": 1,
+   "title": "The level of bloom children follows the tilt while they live",
+   "finding_ids": [
+    "VOR-002"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "PRESET-IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 50,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/systems/bloom_engine.h",
+     "symbols": [
+      "BloomEngine::accept",
+      "BloomEngine::applyOutput"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/bloom_engine_test.cpp",
+     "symbols": [
+      "BloomEngine_TiltCompensationMatchesIntendedLevel",
+      "BloomEngine_StrongestKParentSelection",
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/bloom_engine_spectral_test.cpp",
+     "symbols": [
+      "*"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/vorago_voice_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Latch the child level without the tilt in accept() and divide by the present tilt gain of the slot in applyOutput(). At a constant tilt the output stays the same up to float rounding. The getters then report the uncompensated level: restate the asserts that compare them, do not loosen them."
+  },
+  {
+   "task_id": "T1.3",
+   "phase": 1,
+   "title": "The fundamental plays the written pitch",
+   "finding_ids": [
+    "VOR-013",
+    "VOR-079"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "PRESET-IMPACT",
+    "MACOS"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 55,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/systems/harmonic_cloud.h",
+     "symbols": [
+      "HarmonicCloud::recalculateFrequencies"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/harmonic_cloud_test.cpp",
+     "symbols": [
+      "HarmonicCloud_InharmonicityFollowsPianoLaw",
+      "HarmonicCloud_GravityMapsMonotonically"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/vorago_voice_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/vorago/tests/integration/processor_audio_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Same root cause as T1.1 of specs/seraphis-audit, for which the user already ruled that the stretch is normalised to partial 1 inside harmonic_cloud.h (2027-01-01). If that change is in the tree, only add the two Vorago tests; if not, make exactly that change here. Do NOT also compensate in VoragoVoice as the finding suggests: both together make Vorago flat. Write the plugin pitch test of 079 first, it is the red test of 013."
+  },
+  {
+   "task_id": "T1.4",
+   "phase": 1,
+   "title": "Leaving Space Freeze fades between two reads",
+   "finding_ids": [
+    "VOR-005"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 45,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/effects/aether_reverb.h",
+     "symbols": [
+      "AetherReverb::renderSlice"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/effects/cavern_verb_freeze_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "T1.14 of specs/seraphis-audit makes the same change in the same line. If it is in the tree, only add the CavernVerb regression test; otherwise make the change here: read the latched and the moving length and fade the two signals, with no extra read at ramp 0 or 1. Full freeze stays lossless and the thawed render stays bit-identical; run the Seraphis freeze tests too."
+  },
+  {
+   "task_id": "T1.5",
+   "phase": 1,
+   "title": "Bloom Depth and Cloud Mutation reach from off to full with the colony running",
+   "finding_ids": [
+    "VOR-006",
+    "VOR-027"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "PRESET-IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "before",
+   "ruling_question": "The colony adds so much to Bloom Depth and Cloud Mutation that 0 is not off and the upper part of both knobs does nothing. May the colony instead move each value only inside the room the knob leaves? Bloom 0 is then exactly off and 1 is full; Mutation still gets colony movement at 0, unless you want 0 to be fully still there too. Every preset with bloom or mutation changes.",
+   "ruling_default": "Bloom: depth + lane x min(depth, 1 - depth), so 0 is off. Mutation: value + lane x (1 - value), so the colony still moves it at 0.",
+   "estimate_min": 65,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/systems/vorago_voice.h",
+     "symbols": [
+      "VoragoVoice::applyIdentityLanes (bloom depth and mutation)"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/vorago_voice_test.cpp",
+     "symbols": [
+      "VoragoVoice_BloomChildrenAudible",
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/vorago_ecosystem_lever_test.cpp",
+     "symbols": [
+      "VoragoVoice_RouteLeverZeroAtZeroLane"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "027 is the missing test of 006: write it first, with the colony running and base 0. If the ruling makes Mutation 0 still, scale its lane the same way as bloom. At lane 0 both values must equal the knob exactly. Do not change the ecosystem engine or the lane gains."
+  },
+  {
+   "task_id": "T1.6",
+   "phase": 1,
+   "title": "A seed change rewinds only silent voices, one per control chunk",
+   "finding_ids": [
+    "VOR-018",
+    "VOR-F201"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "THREADING"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 90,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/systems/vorago_engine.h",
+     "symbols": [
+      "VoragoEngine::rewindIdleVoices",
+      "VoragoEngine::runPreRenderControlStep (deferred resets)",
+      "VoragoEngine::processStereoBlock",
+      "VoragoEngine::dispatch",
+      "VoragoEngine::prepare",
+      "VoragoEngine::clearRunState",
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/vorago/tests/integration/seed_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/vorago_engine_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/vorago/tests/integration/processor_cpu_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "First the lost note (018): only slots that the allocator reports Idle may rewind. Then spread the work (F201): keep a mask of pending slots, serve at most one per control chunk, and serve a slot at once before a note starts on it. Do not change isFinished() or the quiescence counter. A silent instance after a seed change must still equal a fresh one."
+  },
+  {
+   "task_id": "T1.7",
+   "phase": 1,
+   "title": "Every note starts its own envelope, mode and bloom",
+   "finding_ids": [
+    "VOR-019",
+    "VOR-026",
+    "VOR-033",
+    "VOR-075",
+    "VOR-107"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "PRESET-IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "before",
+   "ruling_question": "Playing a key again late in its release now jumps to full level in 20 ms. Should the attack start again from the level that is still sounding, or should the note come back quickly but without a jump (for example in 1 to 2 s)?",
+   "ruling_default": "The attack starts again from the level that is still sounding; a key that is still held stays legato. Seraphis does the same.",
+   "estimate_min": 120,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/systems/vorago_voice.h",
+     "symbols": [
+      "VoragoVoice::noteOn",
+      "VoragoVoice::setEnvelopeMode",
+      "VoragoVoice::setEnvelopeStageTimeMs",
+      "VoragoVoice::applyStage",
+      "VoragoVoice::shapeAttack",
+      "VoragoVoice::renderOneChunk (envelope)",
+      "VoragoVoice::clearRunState",
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/vorago_voice_test.cpp",
+     "symbols": [
+      "VoragoVoice_EnvelopeShapeIsShipped",
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/vorago/tests/integration/param_flow_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "noteOn() decides in one place what is new: on a finished voice reset growth, bloom and the spectral target (026, 033), install the envelope mode the note will keep (019), on a releasing voice restart the attack from the current level (075). A note keeps its mode until it ends. Last let a new stage time reach the running stage without a step (107, check it first). Do not change GrowthEnvelope::trigger(), Seraphis uses it."
+  },
+  {
+   "task_id": "T1.8",
+   "phase": 1,
+   "title": "The release starts at the heard level and lasts as long as set",
+   "finding_ids": [
+    "VOR-023",
+    "VOR-025"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "PRESET-IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 100,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/processors/multi_stage_envelope.h",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/include/krate/dsp/systems/vorago_voice.h",
+     "symbols": [
+      "VoragoVoice::noteOff",
+      "VoragoVoice::noteOn (cloud gate)",
+      "VoragoVoice::renderOneChunk (envelope)",
+      "VoragoVoice::clearRunState",
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/include/krate/dsp/systems/continuous_body.h",
+     "symbols": [
+      "ContinuousBody::controlStep",
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/vorago_voice_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/vorago_engine_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "noteOff() is wrong twice: it releases from the unshaped envelope value (023) and it gates the cloud, whose own release is 8 s (025). Hand the shaped value to the envelope, gate the cloud only when the envelope has ended, and stop the body gain control from rising during a release. Both additions to shared classes are append-only and off by default, so Seraphis stays bit-identical. Tails get longer: check the tail estimate and the steal tests."
+  },
+  {
+   "task_id": "T1.9",
+   "phase": 1,
+   "title": "Velocity and the stage levels are heard",
+   "finding_ids": [
+    "VOR-024",
+    "VOR-101",
+    "VOR-082"
+   ],
+   "prerequisites": [
+    "T1.7",
+    "T1.8"
+   ],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "PRESET-IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "before",
+   "ruling_question": "The bodies level out everything in front of them, so velocity and the envelope stage levels (Stage 4 included) are not heard. Should both become audible, or velocity only? For Seraphis you chose velocity and sustain level. Presets get about 2 dB quieter at velocity 100, and the later stages sound at their stage level.",
+   "ruling_default": "Both, as in Seraphis.",
+   "estimate_min": 110,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/systems/vorago_voice.h",
+     "symbols": [
+      "VoragoVoice::renderOneChunk (envelope)",
+      "VoragoVoice::renderOneChunk (output gain)",
+      "VoragoVoice::noteOn",
+      "VoragoVoice::clearRunState",
+      "VoragoVoice::prepare (ramps)",
+      "VoragoVoice::kDefaultStageLevels",
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/vorago_voice_test.cpp",
+     "symbols": [
+      "VoragoVoice_EnvelopeShapeIsShipped",
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/vorago_engine_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Put one ramped gain behind the bodies: velocity times the level of the present stage. Take both out of the excitation gain, and do not apply the attack or the release a second time: T1.7 and T1.8 own those. T1.6 of specs/seraphis-audit adds ContinuousBody::setExcitationLevel; if it is in the tree, compare it with the gain behind the bodies and keep the one that holds the level within 1.5 dB. 082 is the continuity test for a repeat with another velocity; the steal and retirement logic must see the real level."
+  },
+  {
+   "task_id": "T1.10",
+   "phase": 1,
+   "title": "The sub follows the audible voice, glides, and is silent without one",
+   "finding_ids": [
+    "VOR-021",
+    "VOR-022",
+    "VOR-028",
+    "VOR-029"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "PRESET-IMPACT",
+    "UI"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 110,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/systems/vorago_engine.h",
+     "symbols": [
+      "VoragoEngine::runPreRenderControlStep (sub)",
+      "VoragoEngine::setSubTrackingAmount",
+      "VoragoEngine::prepare",
+      "VoragoEngine::clearRunState",
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/vorago_engine_test.cpp",
+     "symbols": [
+      "VoragoEngine_HeldSubFundamental",
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/vorago/resources/editor.uidesc",
+     "symbols": [
+      "SubTracking tooltip"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "One scan of the voice levels per control tick serves both: it picks the owner of the sub with hysteresis and glides to it in log frequency (021), and it gates the wet gain when no voice sounds (022). 028 and 029 are their tests; only the last block of VoragoEngine_HeldSubFundamental changes, because it demands the jump. Do not change SubharmonicEngine, its tests require an immediate write and free running at tracking 0. At tracking 1 with one note the render stays bit-identical."
+  },
+  {
+   "task_id": "T2.1",
+   "phase": 2,
+   "title": "A chord over a full pool does not steal its own notes",
+   "finding_ids": [
+    "VOR-009"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "before",
+   "ruling_question": "With all voices held, each new key of a chord steals the key before it, because that one is still the quietest. May voices in their attack be protected, so that the quietest settled voice goes first and, if all are still rising, the oldest one?",
+   "ruling_default": "Yes: protect rising voices, otherwise steal the quietest as today.",
+   "estimate_min": 55,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/systems/vorago_engine.h",
+     "symbols": [
+      "VoragoEngine::selectStealVictim",
+      "VoragoEngine::freeChosenVictimSlot"
+     ]
+    },
+    {
+     "file": "dsp/include/krate/dsp/systems/vorago_voice.h",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/vorago_engine_test.cpp",
+     "symbols": [
+      "VoragoEngine_StealPolicy",
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Split only the pass over active voices. Released voices still go first, and the existing rows of the victim table keep their victims."
+  },
+  {
+   "task_id": "T2.2",
+   "phase": 2,
+   "title": "Ghost Event Triggers fire on every ghost event",
+   "finding_ids": [
+    "VOR-007"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "PRESET-IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 50,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/systems/vorago_voice.h",
+     "symbols": [
+      "VoragoVoice::applyIdentityLanes (ghost)",
+      "VoragoVoice::clearRunState",
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/include/krate/dsp/systems/vorago_engine.h",
+     "symbols": [
+      "VoragoEngine::runPreRenderControlStep (ghost)"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/vorago_ghost_ext_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/vorago/tests/unit/ghost_triggers_additive_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Latch on the scheduler lane alone, before it is combined with the colony and scaled by the peak level. At Ecosystem Depth 0 and peak 0.60 the behaviour stays as it is, so the existing tests keep their meaning. Grains from events stay on top of the density."
+  },
+  {
+   "task_id": "T2.3",
+   "phase": 2,
+   "title": "Changing a sounding noise slot makes no burst and no tick",
+   "finding_ids": [
+    "VOR-015",
+    "VOR-067"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 65,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/systems/noise_organism.h",
+     "symbols": [
+      "NoiseOrganism::applyPendingSourceState",
+      "NoiseOrganism::applySlotConfiguration",
+      "NoiseOrganism::setCombTuning",
+      "NoiseOrganism::setCombFeedback"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/noise_organism_test.cpp",
+     "symbols": [
+      "NoiseOrganism_ModelChangeContinuity",
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "On a model change clear the resonator and comb states while the gate reads 0 (015). On a knob move let the delay limiter glide to the new base instead of snapping (067). Use the state resets that keep the configuration; prepare, reset and the model swap still snap."
+  },
+  {
+   "task_id": "T2.4",
+   "phase": 2,
+   "title": "The resonance network has a soft ceiling before its clamp",
+   "finding_ids": [
+    "VOR-020"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "PRESET-IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 75,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/systems/resonance_drift_network.h",
+     "symbols": [
+      "ResonanceDriftNetwork::renderChunk",
+      "ResonanceDriftNetwork::prepare",
+      "ResonanceDriftNetwork::reset",
+      "ResonanceDriftNetwork::clearAudioState"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/resonance_drift_network_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/vorago/tests/integration/preset_sweep_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Add the slow stereo-linked peak governor in front of the +/-4 clamp and keep the clamp as the safety. Start at a ceiling of 3.0 and count the clamp engagements in Erosion, Fogbound, Stone Gravity and the default patch. Below the ceiling the gain is exactly 1, so quiet renders stay bit-identical. Do not lower the default wet gain, a test pins it."
+  },
+  {
+   "task_id": "T2.5",
+   "phase": 2,
+   "title": "A stored Space Freeze waits until there is sound to freeze",
+   "finding_ids": [
+    "VOR-036"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "THREADING"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 60,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/effects/cavern_verb.h",
+     "symbols": [
+      "CavernVerb::setFreeze",
+      "CavernVerb::runControlStep",
+      "CavernVerb::prepare",
+      "CavernVerb::reset",
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/effects/cavern_verb_freeze_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Hold back a freeze that arrives before anything was rendered, and forward it once the input has been above -80 dBFS for min(Decay, 10 s), counted in control steps so that the block size has no effect. This is the rule of T1.17 of specs/seraphis-audit. A freeze pressed while sound is present acts at once as today."
+  },
+  {
+   "task_id": "T2.6",
+   "phase": 2,
+   "title": "A seed change while sounding does not click in the cavern",
+   "finding_ids": [
+    "VOR-070"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 55,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/effects/aether_reverb.h",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/include/krate/dsp/effects/cavern_verb.h",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/vorago/src/processor/processor.cpp",
+     "symbols": [
+      "Processor::pushEngParams"
+     ]
+    },
+    {
+     "file": "plugins/vorago/tests/integration/seed_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Add a live variant of setSeed() that re-seeds the generators and lets the walks go on from their present value, and call it only while a voice or the tail sounds. Keep setSeed() as it is, so that a silent instance still equals a fresh one and Seraphis does not change."
+  },
+  {
+   "task_id": "T2.7",
+   "phase": 2,
+   "title": "Event Rate takes effect at once and over its whole range",
+   "finding_ids": [
+    "VOR-039",
+    "VOR-087"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "PRESET-IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 65,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/processors/slow_event_scheduler.h",
+     "symbols": [
+      "SlowEventScheduler::kMaxIntervalSeconds",
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/include/krate/dsp/systems/vorago_voice.h",
+     "symbols": [
+      "VoragoVoice::setEventRateScale",
+      "VoragoVoice::applyEventRateScale"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/processors/slow_event_scheduler_test.cpp",
+     "symbols": [
+      "SlowEventScheduler_EdgeCases",
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/vorago_voice_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Raise the interval ceiling to 6000 s, so that the slow scheduler keeps its random range down to 0.10x (087), then rescale the idle time that is still ahead when the rate changes (039). A swell that is running is not touched and no random draw is added. At rate 1 from the start the render stays bit-identical."
+  },
+  {
+   "task_id": "T2.8",
+   "phase": 2,
+   "title": "Lowering Polyphony leaves the ringing voices as they are",
+   "finding_ids": [
+    "VOR-091",
+    "VOR-100",
+    "VOR-078"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 55,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/systems/vorago_engine.h",
+     "symbols": [
+      "VoragoEngine::setPolyphony",
+      "VoragoEngine::runPostRenderControlStep",
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/include/krate/dsp/systems/vorago_macro_matrix.h",
+     "symbols": [
+      "VoragoMacroMatrix::apply"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/vorago_engine_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/vorago_macro_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Hold the lower sum gain until the last orphaned tail has ended (091) and let the macros reach those tails too (100, check it first). 078 is the test of level against polyphony: it must fail when the 1/sqrt(n) gain is taken out."
+  },
+  {
+   "task_id": "T2.9",
+   "phase": 2,
+   "title": "Body Mix moves without stairs",
+   "finding_ids": [
+    "VOR-F101"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 60,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/systems/continuous_body.h",
+     "symbols": [
+      "ContinuousBody::renderSub",
+      "ContinuousBody::controlStep",
+      "ContinuousBody::reset",
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/vorago/tests/integration/continuity_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/continuous_body_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Interpolate the dry and wet gains inside the chunk from the last value to the present one, on the absolute chunk position. A settled mix stays bit-identical. T2.3 of specs/seraphis-audit adds the same kind of ramp for drive and cloud mix in renderSub(): if it is in the tree, extend its ramp instead of adding a second one."
+  },
+  {
+   "task_id": "T2.10",
+   "phase": 2,
+   "title": "Output drive and its make-up cancel during the ramp",
+   "finding_ids": [
+    "VOR-F102"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 45,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/systems/vorago_engine.h",
+     "symbols": [
+      "VoragoEngine::setOutputDriveDb",
+      "VoragoEngine::processOutputStage",
+      "VoragoEngine::prepare"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/vorago_engine_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/vorago/tests/integration/continuity_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Let the make-up smoother follow the drive gain and divide by it, so the product is 1 at every sample. Keep the shortcut at 0 dB and the limiter last. Then smooth the drive in dB over about 30 ms and check that a settled drive renders as before."
+  },
+  {
+   "task_id": "T2.11",
+   "phase": 2,
+   "title": "A sub tone that is off is silent and stops without a click",
+   "finding_ids": [
+    "VOR-F103",
+    "VOR-106"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "PRESET-IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 55,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/systems/subharmonic_engine.h",
+     "symbols": [
+      "SubharmonicEngine::renderChunk",
+      "SubharmonicEngine::updateControl",
+      "SubharmonicEngine::reset",
+      "SubharmonicEngine::prepare",
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/include/krate/dsp/systems/vorago_engine.h",
+     "symbols": [
+      "VoragoEngine::setSubToneLevelDb",
+      "VoragoEngine::applySubToneLevels"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/subharmonic_engine_test.cpp",
+     "symbols": [
+      "SubharmonicEngine_Dormancy",
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/vorago_engine_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/vorago/tests/integration/continuity_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Keep the chain running until its output has died away (F103), and pass a base level of -60 dB on unchanged whatever the offset (106). The sleeping chain stays an exact pass-through; only the pre-roll of the dormancy test gets longer. Presets that raise Weight or Mass with a tone at -60 dB change: list them."
+  },
+  {
+   "task_id": "T2.12",
+   "phase": 2,
+   "title": "Stealing a voice costs little and ends the old note softly",
+   "finding_ids": [
+    "VOR-F202",
+    "VOR-077"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "THREADING"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 140,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/systems/vorago_engine.h",
+     "symbols": [
+      "VoragoEngine::teardownAndStart",
+      "VoragoEngine::dispatch"
+     ]
+    },
+    {
+     "file": "dsp/include/krate/dsp/systems/vorago_voice.h",
+     "symbols": [
+      "VoragoVoice::silence",
+      "VoragoVoice::resetForSteal",
+      "VoragoVoice::clearRunState",
+      "VoragoVoice::renderOneChunk (fade tail)",
+      "VoragoVoice::kSilenceRampMs"
+     ]
+    },
+    {
+     "file": "dsp/include/krate/dsp/systems/timevar_comb_bank.h",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/include/krate/dsp/systems/noise_organism.h",
+     "symbols": [
+      "NoiseOrganism::reset",
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/include/krate/dsp/systems/continuous_body.h",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/vorago_engine_test.cpp",
+     "symbols": [
+      "VoragoEngine_StealRamp",
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/vorago_voice_test.cpp",
+     "symbols": [
+      "VoragoVoice_SilenceClearsEcologyAudio",
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/vorago/tests/integration/processor_cpu_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Follow the three steps of F202 and measure after each: drop the second wipe, then mute the reads of a delay line instead of filling it, and hold back stolen notes only if a chord still exceeds the bar. Then 077: measure the tick at 1, 10, 20 and 40 ms and take the shortest ramp that removes it, without a second render of the old voice. SC-011 of phase 10 stays fulfilled. No old sound may leak into the new note."
+  },
+  {
+   "task_id": "T2.13",
+   "phase": 2,
+   "title": "Hosts can type values, and every value reads the same everywhere",
+   "finding_ids": [
+    "VOR-060",
+    "VOR-097",
+    "VOR-098"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "UI"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 90,
+   "touches": [
+    {
+     "file": "plugins/vorago/src/controller/controller.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/vorago/src/controller/controller.h",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/vorago/src/parameters/bloom_params.h",
+     "symbols": [
+      "formatBloomParam"
+     ]
+    },
+    {
+     "file": "plugins/vorago/src/parameters/body_params.h",
+     "symbols": [
+      "formatBodyParam"
+     ]
+    },
+    {
+     "file": "plugins/vorago/src/parameters/cloud_params.h",
+     "symbols": [
+      "formatCloudParam"
+     ]
+    },
+    {
+     "file": "plugins/vorago/src/parameters/ecology_params.h",
+     "symbols": [
+      "formatEcologyParam"
+     ]
+    },
+    {
+     "file": "plugins/vorago/src/parameters/ecosystem_params.h",
+     "symbols": [
+      "formatEcosystemParam"
+     ]
+    },
+    {
+     "file": "plugins/vorago/src/parameters/envelope_params.h",
+     "symbols": [
+      "formatEnvelopeParam"
+     ]
+    },
+    {
+     "file": "plugins/vorago/src/parameters/events_params.h",
+     "symbols": [
+      "formatEventsParam"
+     ]
+    },
+    {
+     "file": "plugins/vorago/src/parameters/ghost_params.h",
+     "symbols": [
+      "formatGhostParam"
+     ]
+    },
+    {
+     "file": "plugins/vorago/src/parameters/global_params.h",
+     "symbols": [
+      "formatGlobalParam"
+     ]
+    },
+    {
+     "file": "plugins/vorago/src/parameters/life_params.h",
+     "symbols": [
+      "formatLifeParam"
+     ]
+    },
+    {
+     "file": "plugins/vorago/src/parameters/macro_params.h",
+     "symbols": [
+      "formatMacroParam"
+     ]
+    },
+    {
+     "file": "plugins/vorago/src/parameters/noise_params.h",
+     "symbols": [
+      "formatNoiseParam"
+     ]
+    },
+    {
+     "file": "plugins/vorago/src/parameters/resonance_params.h",
+     "symbols": [
+      "formatResonanceParam"
+     ]
+    },
+    {
+     "file": "plugins/vorago/src/parameters/smear_params.h",
+     "symbols": [
+      "formatSmearParam"
+     ]
+    },
+    {
+     "file": "plugins/vorago/src/parameters/space_params.h",
+     "symbols": [
+      "formatSpaceParam"
+     ]
+    },
+    {
+     "file": "plugins/vorago/src/parameters/sub_params.h",
+     "symbols": [
+      "formatSubParam"
+     ]
+    },
+    {
+     "file": "plugins/vorago/src/parameters/param_mapping.h",
+     "symbols": [
+      "indexFromNormalized"
+     ]
+    },
+    {
+     "file": "plugins/vorago/tests/CMakeLists.txt",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/vorago/tests/unit/param_table_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/vorago/tests/unit/param_denorm_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [
+    "plugins/vorago/tests/unit/controller/param_text_entry_test.cpp"
+   ],
+   "fix_notes": "Override getParamValueByString as the inverse of each formatter and leave lists to the base class (060). Check in the SDK which of the two units a host shows before one is removed (097). Round list values as the SDK does, min(count - 1, int(n * count)) (098): every normalized value that the controller or a preset writes must still give the same entry."
+  },
+  {
+   "task_id": "T2.14",
+   "phase": 2,
+   "title": "Controls without effect say so",
+   "finding_ids": [
+    "VOR-008",
+    "VOR-043",
+    "VOR-044",
+    "VOR-099"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "UI"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "before",
+   "ruling_question": "Some controls do nothing in some settings: noise Type unless the model is Direct, Growth or the four Stage times depending on the envelope mode, Res Grav outside Hybrid, and three ghost controls at Ghost Peak Level 0. For the Gravity macro you ruled label and tooltip only. Should these be dimmed as well?",
+   "ruling_default": "Dim them and say why in the tooltip, but leave them editable; the Gravity macro stays as ruled.",
+   "estimate_min": 110,
+   "touches": [
+    {
+     "file": "plugins/vorago/src/controller/controller.cpp",
+     "symbols": [
+      "Controller::configureWindows",
+      "Controller::update",
+      "Controller::updateGravityInert",
+      "Controller::refreshGravityDisplay",
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/vorago/src/controller/controller.h",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/vorago/src/controller/editor_views.h",
+     "symbols": [
+      "EditorViews"
+     ]
+    },
+    {
+     "file": "plugins/vorago/src/ui/panel_sub_controller.cpp",
+     "symbols": [
+      "VoragoPanelSubController::verifyView"
+     ]
+    },
+    {
+     "file": "plugins/vorago/tests/CMakeLists.txt",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [
+    "plugins/vorago/tests/unit/controller/inert_controls_test.cpp"
+   ],
+   "fix_notes": "One mechanism for all four: a small table of (controlling parameter, condition, tags, text), observed like the anchor mode and applied in every window and on opening. Views are held in ViewSlots per window. Display only: no parameter write, the stored value survives and acts again when the setting returns."
+  },
+  {
+   "task_id": "T3.1",
+   "phase": 3,
+   "title": "The noise models sound like their names and at comparable levels",
+   "finding_ids": [
+    "VOR-011",
+    "VOR-016",
+    "VOR-017",
+    "VOR-054",
+    "VOR-093"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "PRESET-IMPACT",
+    "LITERATURE",
+    "MACOS"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "before",
+   "ruling_question": "Wind is a low hum, Metallic Hiss has no hiss, Granular Dust has no grains, and the types of a Direct slot differ by up to 58 dB, all because every slot runs through the same low resonators and a low filter. May each model get its own chain and the types be levelled? Every factory preset changes. Should Direct keep its resonators, which also hide the colour of its types? And should very bright types be raised fully (Violet by 56 dB) or only part of the way?",
+   "ruling_default": "Own chains for Wind, Hiss and Dust; Direct keeps its resonators; types are levelled, with at most 24 dB of added gain.",
+   "estimate_min": 200,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/systems/noise_organism.h",
+     "symbols": [
+      "NoiseOrganism::applySlotConfiguration",
+      "NoiseOrganism::updateResonatorControl",
+      "NoiseOrganism::updateFilterControl",
+      "NoiseOrganism::renderChunk",
+      "NoiseOrganism::applyPendingSourceState",
+      "NoiseOrganism::applyDefaults",
+      "NoiseOrganism::setFilterBaseCutoff",
+      "NoiseOrganism::kModelTrimDb",
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/include/krate/dsp/processors/noise_generator.h",
+     "symbols": [
+      "NoiseGenerator::generateNoiseSample (brown)",
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/noise_organism_spectral_test.cpp",
+     "symbols": [
+      "NoiseOrganism_ModelRosterAndDustLevel",
+      "NoiseOrganism_MetallicHissInharmonicity",
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/noise_organism_test.cpp",
+     "symbols": [
+      "NoiseOrganism_RenderFingerprint",
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/include/krate/dsp/systems/vorago_voice.h",
+     "symbols": [
+      "VoragoVoice::prepare (noise)"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "One helper says how many resonators a model uses, and one flag says whether the filter cutoff was set by the caller. Order: the brown corner (093, check it first, behind a setter so that other plugins do not change), Wind with its level tied to the cutoff (011), Hiss (017), Dust (054), then measure the trims of all models again and last the type table (016). Keep the combs, they have knobs. Without new trims Wind and Hiss are 19 to 49 dB too loud, so never leave a commit between chain and trim. Give the user a render of each model before and after."
+  },
+  {
+   "task_id": "T3.2",
+   "phase": 3,
+   "title": "The noise filter wanders as far as its range says",
+   "finding_ids": [
+    "VOR-055"
+   ],
+   "prerequisites": [
+    "T3.1"
+   ],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "PRESET-IMPACT",
+    "LITERATURE"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 50,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/processors/stochastic_filter.h",
+     "symbols": [
+      "StochasticFilter::prepare",
+      "StochasticFilter::calculateWalkValue",
+      "StochasticFilter::walkStepScale_"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/processors/stochastic_filter_test.cpp",
+     "symbols": [
+      "*"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Scale the step with the square root of rate times interval and reflect at the ends; the spread in time stays the same at every sample rate. After the noise chain task, because with the old chain a wider sweep only adds level swing. Only NoiseOrganism uses this class."
+  },
+  {
+   "task_id": "T3.3",
+   "phase": 3,
+   "title": "Noise Level is the level that is heard",
+   "finding_ids": [
+    "VOR-069"
+   ],
+   "prerequisites": [
+    "T3.1"
+   ],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "PRESET-IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "before",
+   "ruling_question": "The colony holds its noise lever at the maximum, so Noise Level plays 11 dB louder than it says and its top 12 dB do nothing. Should the lever swing around the knob value (preset values are then raised by about 11 dB where the depth is high, so they sound the same), or should the boost stay and only be documented?",
+   "ruling_default": "Swing around the knob value, with the stored preset values adjusted.",
+   "estimate_min": 75,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/systems/vorago_voice.h",
+     "symbols": [
+      "VoragoVoice::applyIdentityLanes (noise level)",
+      "VoragoVoice::writeNoiseLevel",
+      "VoragoVoice::clearRunState",
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/vorago_voice_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/vorago_ecosystem_lever_test.cpp",
+     "symbols": [
+      "VoragoVoice_EcosystemLeverMapping",
+      "VoragoVoice_EcosystemLeverNeutral"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Subtract a slow average of about 30 s per slot from the lever, advance it also while the voice is silent, and clear it in reset. At Ecosystem Depth 0 the level stays exactly the knob. Until T4.8 raises the stored Noise Level values by what the boost gave, the presets have quieter noise: list the amount per preset for that task."
+  },
+  {
+   "task_id": "T3.4",
+   "phase": 3,
+   "title": "The noise bed is wide in its own band",
+   "finding_ids": [
+    "VOR-068"
+   ],
+   "prerequisites": [
+    "T3.1"
+   ],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "PRESET-IMPACT",
+    "LITERATURE"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "before",
+   "ruling_question": "The noise is mono, because its stereo stage works above the band where the noise lives. Should it become wide from about 60 Hz to 1 kHz? It costs 1.3 to 3 dB when a mix is summed to mono, and every preset with noise sounds wider.",
+   "ruling_default": "Yes, with at most 3 dB of mono loss.",
+   "estimate_min": 65,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/systems/vorago_voice.h",
+     "symbols": [
+      "VoragoVoice::renderOneChunk (noise decorrelation)",
+      "VoragoVoice::prepare (noise decorrelation)",
+      "VoragoVoice::clearRunState",
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/vorago_voice_test.cpp",
+     "symbols": [
+      "VoragoVoice_NoiseDecorrelationMonoSum",
+      "VoragoVoice_NoiseDecorrelationFoldMatchesReferenceAcrossRates",
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Replace the pair by two cascaded first-order all-passes per channel with coefficients from the sample rate. Measure the width and the mono sum on the noise spectrum after the noise chain task. Restate the two tests that pin the present pair with the same kind of bar."
+  },
+  {
+   "task_id": "T3.5",
+   "phase": 3,
+   "title": "The feedback loops are heard, in tune with the note, and reach each other",
+   "finding_ids": [
+    "VOR-010",
+    "VOR-048",
+    "VOR-049",
+    "VOR-050",
+    "VOR-053"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "PRESET-IMPACT",
+    "LITERATURE"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "before",
+   "ruling_question": "Ecology Mix does nothing over most of its range and nearly mutes some keys at 100 %, because the loops are tuned to fixed pitches, ring very narrowly and are held down by their governor. May the loops be tuned to partials of the played note, with a broader resonance and a higher governor threshold? Loop Gain, the loop filters and the mix become audible; presets with a high Ecology Mix change most (Feedback Mire and the 0.90 rows).",
+   "ruling_default": "Yes, with the measured values: threshold -24 dB, resonance decay 0.1 s, loops on the nearest partial.",
+   "estimate_min": 130,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/systems/vorago_voice.h",
+     "symbols": [
+      "VoragoVoice::prepare (feedback ecology)",
+      "VoragoVoice::noteOn (loop tuning)",
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/vorago_voice_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/vorago_engine_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "One cause for four findings: three changes in the voice, none in the component defaults. Then measure the coupling between neighbours again (053): with the broader resonances it should carry sound. If it still does not, report the numbers and ask, do not raise the loop gain limit. Write a loop frequency only when it changes, because a retune is a stepped swap. Keep the make-up of +30 dB as ruled, and check stability at the highest gain and mix."
+  },
+  {
+   "task_id": "T3.6",
+   "phase": 3,
+   "title": "More energy in a feedback agent means more loop gain",
+   "finding_ids": [
+    "VOR-052"
+   ],
+   "prerequisites": [
+    "T3.5"
+   ],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "PRESET-IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 40,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/systems/vorago_voice.h",
+     "symbols": [
+      "VoragoVoice::kCouplingLeverSpan",
+      "VoragoVoice::applyIdentityLanes (loop gain and coupling)"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/vorago_ecosystem_lever_test.cpp",
+     "symbols": [
+      "VoragoVoice_CeilingLeverNeutral",
+      "VoragoVoice_EcosystemLeverMapping",
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Set the span of the coupling lever to 0, so that the row normalisation no longer takes back the own gain; the applied gain must rise without a reversal. If T3.5 makes the coupling audible and worth moving, use the alternative of the finding instead: scale only the incoming couplings. Do not raise kMaxTotalLoopGain."
+  },
+  {
+   "task_id": "T3.7",
+   "phase": 3,
+   "title": "Delay wander keeps the loops at their resonance",
+   "finding_ids": [
+    "VOR-051"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "PRESET-IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 55,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/systems/feedback_ecology.h",
+     "symbols": [
+      "FeedbackEcology::mapLaneTargets"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/feedback_ecology_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/feedback_ecology_spectral_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Round the wander to whole periods of the resonance, so that both taps of a crossfade are in phase. Test also with the broader resonances and the tuned loops of T3.5. Tests that count crossfades need their counts read again, not their bars loosened."
+  },
+  {
+   "task_id": "T3.8",
+   "phase": 3,
+   "title": "The body no longer adds a hidden feedback space",
+   "finding_ids": [
+    "VOR-012"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "PRESET-IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "before",
+   "ruling_question": "Each body runs a hidden 20 s feedback space that rings on some keys only, so neighbouring keys differ by up to 17 dB. May it be switched off? The space then comes from the cavern alone; all presets change in level and lose the ringing of the body itself.",
+   "ruling_default": "Yes, switch it off (cloud mix 0).",
+   "estimate_min": 45,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/systems/vorago_voice.h",
+     "symbols": [
+      "VoragoVoice::prepare (bodies)",
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/vorago_voice_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/vorago_dark_materials_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "A voice constant of 0 instead of the component default; continuous_body.h stays as it is. Test the level over neighbouring keys from 24 to 48. The preset levels are set again in phase 4."
+  },
+  {
+   "task_id": "T3.9",
+   "phase": 3,
+   "title": "Body Mix crossfades between equal levels",
+   "finding_ids": [
+    "VOR-076"
+   ],
+   "prerequisites": [
+    "T2.9",
+    "T3.8"
+   ],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "PRESET-IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 55,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/systems/continuous_body.h",
+     "symbols": [
+      "ContinuousBody::renderSub",
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/include/krate/dsp/systems/vorago_voice.h",
+     "symbols": [
+      "VoragoVoice::prepare (bodies)",
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/vorago_voice_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Add a trim for the dry path, 0 dB by default so that Seraphis is unchanged, and measure its value for Vorago over notes 24 to 60 after the noise and loop tasks, which feed the same bus. The level over the whole mix range should stay within 3 dB. Presets with Body Mix below 100 % get quieter; their level is set in phase 4."
+  },
+  {
+   "task_id": "T3.10",
+   "phase": 3,
+   "title": "Bloom grows from what is heard",
+   "finding_ids": [
+    "VOR-030",
+    "VOR-057",
+    "VOR-084"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "PRESET-IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "before",
+   "ruling_question": "Children are louder than the partial they grow from when the tilt is dark (up to 27 dB at -12 dB per octave). Should their level follow the sounding level of the parent? At the default tilt of -4 the children of partials 2 to 4 get 4 to 8 dB quieter than you approved in phase 13c. The child gain could be raised to keep the default as it is.",
+   "ruling_default": "Follow the sounding parent and raise the child gain so that the default patch keeps its bloom level.",
+   "estimate_min": 80,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/systems/bloom_engine.h",
+     "symbols": [
+      "BloomEngine::runEvent",
+      "BloomEngine::controlStep"
+     ]
+    },
+    {
+     "file": "dsp/include/krate/dsp/systems/vorago_voice.h",
+     "symbols": [
+      "VoragoVoice::kBloomChildGain"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/bloom_engine_test.cpp",
+     "symbols": [
+      "BloomEngine_StrongestKParentSelection",
+      "BloomEngine_ChildRatioRelationships",
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/bloom_engine_spectral_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "In runEvent() use the amplitude with tilt for the rank and for the latched level (030), and leave silent slots out of the spacing set (057), so octaves and fifths can grow. 084 is unverified: if the rate really is the knob times the depth, use the depth only as on / off for the clock. No random draw may be added or moved. Check the bloom statistics after all three."
+  },
+  {
+   "task_id": "T3.11",
+   "phase": 3,
+   "title": "Weight and Mass are heard on low notes and stay in tune",
+   "finding_ids": [
+    "VOR-058",
+    "VOR-096"
+   ],
+   "prerequisites": [
+    "T2.11"
+   ],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "PRESET-IMPACT",
+    "LITERATURE"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "before",
+   "ruling_question": "On low notes Weight and Mass raise only tones below 40 Hz, which cost up to 9 dB of headroom and are not heard on most speakers. Should the boost fade out below about 25 Hz, and should quiet harmonics of the sub tone be added so that the macros are heard on small speakers?",
+   "ruling_default": "Fade the boost out below 25 Hz and add the harmonics at the calculated levels (-16 and -22 dB), none at Weight and Mass 0.",
+   "estimate_min": 100,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/systems/vorago_engine.h",
+     "symbols": [
+      "VoragoEngine::applySubToneLevels",
+      "VoragoEngine::setSubToneLevelDb",
+      "VoragoEngine::runPreRenderControlStep (sub)"
+     ]
+    },
+    {
+     "file": "dsp/include/krate/dsp/systems/subharmonic_engine.h",
+     "symbols": [
+      "SubharmonicEngine::renderChunk",
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/vorago_macro_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/subharmonic_engine_spectral_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Use the fade of the paper check, clamp((Hz - 16) / 9, 0, 1), which keeps the audible 27.5 Hz tone. Add the harmonics after the saturator and only in proportion to the boost; their levels are a calculation, so give the user a render. Then check 096 by measurement and, if it holds, keep the 2f/3 tone out of the shared drive. At Weight and Mass 0 the output stays bit-identical unless 096 changes it."
+  },
+  {
+   "task_id": "T3.12",
+   "phase": 3,
+   "title": "Decoherence leaves the low end mono and steady",
+   "finding_ids": [
+    "VOR-073"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "PRESET-IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 75,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/processors/spectral_smear.h",
+     "symbols": [
+      "SpectralSmear::decohere",
+      "SpectralSmear::writeHopToFifo",
+      "SpectralSmear::pumpChunk",
+      "SpectralSmear::prepare",
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/include/krate/dsp/systems/vorago_engine.h",
+     "symbols": [
+      "VoragoEngine::prepare (smear)"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/processors/spectral_smear_test.cpp",
+     "symbols": [
+      "SpectralSmear_CoherenceMakeupInterpolant",
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/vorago_engine_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Weight the decoherence per bin, 0 below 90 Hz and full above 180 Hz, and apply the make-up per bin too, otherwise the bass gets up to 6 dB too loud. Still one random number per bin. Make the corner a configuration value that is off by default and set by Vorago, so the tests of the component keep their meaning."
+  },
+  {
+   "task_id": "T3.13",
+   "phase": 3,
+   "title": "The smear keeps the pitch of a partial that has stopped",
+   "finding_ids": [
+    "VOR-056"
+   ],
+   "prerequisites": [
+    "T3.12"
+   ],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "PRESET-IMPACT",
+    "LITERATURE",
+    "MACOS"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "before",
+   "ruling_question": "To let a stopped partial fade at its own pitch the smear must remember the phase per frequency band. This takes more memory than the limit of 128 KiB in the Phase 4 spec (about 16 KiB more per channel at the largest size), and smear tails get up to 19 dB louder. Is that all right?",
+   "ruling_default": "Yes: raise the limit to the new exact size.",
+   "estimate_min": 110,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/processors/spectral_smear.h",
+     "symbols": [
+      "SpectralSmear::smearMagnitudes",
+      "SpectralSmear::prepare",
+      "SpectralSmear::reset",
+      "SpectralSmear::handlePoison",
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/processors/spectral_smear_test.cpp",
+     "symbols": [
+      "SpectralSmear_AllocatedBytes",
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/processors/spectral_smear_spectral_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Track phase and phase advance per bin while the partial is present, and advance the held phase when it is gone. Stay per bin, the paper check found peak regions worse on 55 Hz. Amount 0 stays an exact identity. Measure noise input and a crossfade from 110 to 165 Hz for roughness, and the CPU cost of the transform slice."
+  },
+  {
+   "task_id": "T3.14",
+   "phase": 3,
+   "title": "The early reflections are mono in the bass",
+   "finding_ids": [
+    "VOR-014"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "PRESET-IMPACT",
+    "LITERATURE"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "before",
+   "ruling_question": "On a third of the keys the early reflections put left and right in opposite phase, so the default patch and 9 presets nearly cancel in mono. May the reflections be made mono below 150 Hz? Low notes lose width there. Notes above about D3 keep the effect in part.",
+   "ruling_default": "Yes, mono below 150 Hz.",
+   "estimate_min": 75,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/effects/cavern_verb.h",
+     "symbols": [
+      "CavernVerb::renderSlice (early taps)",
+      "CavernVerb::prepare",
+      "CavernVerb::reset",
+      "CavernVerb::silence",
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/effects/cavern_verb_test.cpp",
+     "symbols": [
+      "CavernVerb_EarlyReflectionGeometry",
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "High-pass the two sums and add one low-passed tap to both sides, with the sign and the level of the finding. The send to the late field does not change. Measure the mono loss over notes 24 to 72 before and after; filter coefficients come from the sample rate."
+  },
+  {
+   "task_id": "T3.15",
+   "phase": 3,
+   "title": "Space Breath breathes without bending the pitch of the tail",
+   "finding_ids": [
+    "VOR-004"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "PRESET-IMPACT",
+    "LITERATURE"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "before",
+   "ruling_question": "Space Breath changes the size of the cavern over 2.9 octaves every 20 s, which bends the tail and collapses the decay. For Seraphis you ruled that this breath moves decay and density with at most 10 cents of pitch. The same here, or a smaller real change of size that still bends the tail by 40 cents or more?",
+   "ruling_default": "The same as Seraphis: at most 10 cents.",
+   "estimate_min": 60,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/effects/cavern_verb.h",
+     "symbols": [
+      "CavernVerb::setBreath",
+      "CavernVerb::prepare",
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/effects/cavern_verb_test.cpp",
+     "symbols": [
+      "CavernVerb_BreathDualTarget",
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/include/krate/dsp/effects/aether_reverb.h",
+     "symbols": [
+      "AetherReverb::updateGeometry",
+      "AetherReverb::updateDecayAndDamping"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "T1.11 of specs/seraphis-audit builds the breath of decay and density in AetherReverb behind a configuration flag. If it is in the tree, switch the flag on in CavernVerb and choose the depth; if not, build it here to that brief. The matrix breath stays. Measure pitch and decay of the bare tail at breath 0.5 and 1."
+  },
+  {
+   "task_id": "T3.16",
+   "phase": 3,
+   "title": "The late field is heard and keeps its decay in the bass",
+   "finding_ids": [
+    "VOR-034",
+    "VOR-061"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "PRESET-IMPACT",
+    "LITERATURE"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "before",
+   "ruling_question": "On a held note the late reverb lies about 15 dB below the early reflections, so Darkness, Width, the dampers and Depth are hardly heard, and its decay in the bass is about half of what Space Decay says. May the late field be raised so that it lies 3 to 6 dB below the early one, and may it decay as shown down to about 50 Hz? All wet presets get longer, fuller tails.",
+   "ruling_default": "Yes, both, starting with +9 dB for the late field.",
+   "estimate_min": 75,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/effects/aether_reverb.h",
+     "symbols": [
+      "AetherReverb::PrepareConfig",
+      "AetherReverb::prepare"
+     ]
+    },
+    {
+     "file": "dsp/include/krate/dsp/effects/cavern_verb.h",
+     "symbols": [
+      "CavernVerb::prepare",
+      "CavernVerb::renderSlice (late mix)",
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/effects/cavern_verb_test.cpp",
+     "symbols": [
+      "CavernVerb_DarkTuning",
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "The corner of the loop high-pass becomes a configuration value with the present default, so Seraphis does not change. Set it first, because more bass raises the late field, then measure the balance on the default patch and a wet preset and choose the make-up. 061 is only plausible: if the balance is already within 6 dB over several notes, leave the level. Check DC and stability at the longest decay and under Freeze."
+  },
+  {
+   "task_id": "T3.17",
+   "phase": 3,
+   "title": "Darkness and Decay agree at short and long times",
+   "finding_ids": [
+    "VOR-095",
+    "VOR-102"
+   ],
+   "prerequisites": [
+    "T3.16"
+   ],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "PRESET-IMPACT",
+    "LITERATURE"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 65,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/effects/cavern_verb.h",
+     "symbols": [
+      "CavernVerb::setDarkness",
+      "CavernVerb::setDecaySeconds",
+      "CavernVerb::applyAllControls",
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/effects/cavern_verb_test.cpp",
+     "symbols": [
+      "CavernVerb_DarkTuning",
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Both are unverified and both say that the damping ignores the decay time: measure the decay per octave at 1, 5, 20 and 60 s first. Then derive the damping from Darkness and Decay in one helper that both setters call: add the loss of air at long times, and limit the cut of the mid range at short times. The default patch should stay within 1 dB."
+  },
+  {
+   "task_id": "T4.1",
+   "phase": 4,
+   "title": "The Darkness macro is heard",
+   "finding_ids": [
+    "VOR-062"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "PRESET-IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "before",
+   "ruling_question": "Darkness makes no audible change in the default patch and in two tested presets, because there is almost nothing above 150 Hz to darken. Should Darkness drive a low-pass on the sum of the voices, or should the default patch get a brighter mix (Body Mix about 60 %) that Darkness closes again? The second changes the default sound.",
+   "ruling_default": "A low-pass on the voice sum, fully open at Darkness 0, so presets without the macro stay as they are.",
+   "estimate_min": 75,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/systems/vorago_macro_matrix.h",
+     "symbols": [
+      "VoragoMacroMatrix::kRows (Darkness)",
+      "VoragoMacroMatrix::apply",
+      "VoragoMacroTarget"
+     ]
+    },
+    {
+     "file": "dsp/include/krate/dsp/systems/vorago_engine.h",
+     "symbols": [
+      "VoragoEngine::processStereoBlock (voice sum)",
+      "VoragoEngine::prepare",
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/vorago_macro_test.cpp",
+     "symbols": [
+      "VoragoMacro_SweepAxes",
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/vorago/tests/integration/processor_audio_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Measure again after phase 3 first: the new noise, loops and body levels bring high content back, and the present rows may be enough. Only then add the target of the ruling. At the neutral value the render stays bit-identical."
+  },
+  {
+   "task_id": "T4.2",
+   "phase": 4,
+   "title": "Body Damping shortens the ring at drone pitches",
+   "finding_ids": [
+    "VOR-063"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "PRESET-IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 45,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/systems/vorago_voice.h",
+     "symbols": [
+      "VoragoVoice::setBodyDamping",
+      "VoragoVoice::setBodyResonance",
+      "VoragoVoice::getBodyResonance",
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/vorago_voice_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/vorago/tests/unit/params/body_params_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Above the default of 0.25 let Damping also lower the resonance that reaches both bodies; at 0.25 and below nothing changes. The getter returns the base value, so macros and state do not see the product. Three presets store a higher value and change: list them."
+  },
+  {
+   "task_id": "T4.3",
+   "phase": 4,
+   "title": "Comb Freq ends where the combs end",
+   "finding_ids": [
+    "VOR-066"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "STATE-COMPAT",
+    "PRESET-IMPACT",
+    "UI"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "before",
+   "ruling_question": "Comb Freq shows up to 19845 Hz but does nothing above 1000 Hz. May the range end at 1000 Hz? Projects and presets sound the same, but recorded host automation of the four Comb Freq parameters plays lower frequencies than before.",
+   "ruling_default": "Yes, end at 1000 Hz and say so in the changelog.",
+   "estimate_min": 55,
+   "touches": [
+    {
+     "file": "plugins/vorago/src/parameters/noise_params.h",
+     "symbols": [
+      "kNoiseCombMaxHz",
+      "registerNoiseParams"
+     ]
+    },
+    {
+     "file": "tools/vorago_preset_defs.h",
+     "symbols": [
+      "noise comb values"
+     ]
+    },
+    {
+     "file": "plugins/vorago/tests/unit/param_table_expected.h",
+     "symbols": [
+      "noise comb rows"
+     ]
+    },
+    {
+     "file": "plugins/vorago/tests/unit/param_denorm_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/vorago/tests/unit/params/noise_params_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/vorago/CHANGELOG.md",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Tie the limit to the constant of the comb bank with a static_assert. The state stores Hz and the loader clamps it, so the format does not change; test an old state above 1000 Hz. Each preset value keeps its Hz, so the generated files must stay the same (Vorago_FactoryPresets_TreeMatchesGenerator). Do not touch the comb bank."
+  },
+  {
+   "task_id": "T4.4",
+   "phase": 4,
+   "title": "Ghost Peak Level works without the ecosystem",
+   "finding_ids": [
+    "VOR-064"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "PRESET-IMPACT",
+    "UI"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "before",
+   "ruling_question": "Ten presets store a Ghost Peak Level that is not heard for minutes, because at Ecosystem Depth 0 only rare events raise the ghosts. Should a quarter of the level sound whenever a voice sounds, or should the ghosts stay event-only and those ten values be set to 0?",
+   "ruling_default": "A resting level of 0.25 while a voice sounds; the default patch (peak 0) does not change.",
+   "estimate_min": 45,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/systems/vorago_engine.h",
+     "symbols": [
+      "VoragoEngine::runPreRenderControlStep (ghost)",
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/vorago_engine_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/vorago/resources/editor.uidesc",
+     "symbols": [
+      "GhostPeakLevel tooltip"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "The resting level goes only into the level of the ghost tap, never into the trigger latch of T2.2. With the other ruling change only the tooltip here, and leave the ten values to T4.7, which regenerates the presets."
+  },
+  {
+   "task_id": "T4.5",
+   "phase": 4,
+   "title": "Breathing Depth acts over its whole range",
+   "finding_ids": [
+    "VOR-041"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "PRESET-IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "before",
+   "ruling_question": "Above about one third Breathing Depth clips and the swing becomes a square wave. May the curve be bent so that it reaches full swing only at 100 %? The value you ruled (0.90 swing at 30 %) stays; settings above 30 % breathe more softly than now.",
+   "ruling_default": "Yes, with the curve 1 - (1 - depth)^6.4557.",
+   "estimate_min": 40,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/systems/vorago_voice.h",
+     "symbols": [
+      "VoragoVoice::setBreathingDepth",
+      "VoragoVoice::getBreathingDepth",
+      "VoragoVoice::kBreathGravityLaneGain",
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/vorago_voice_test.cpp",
+     "symbols": [
+      "VoragoVoice_LifeModulatorLanes",
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Bend the curve in the setter and set the lane gain to 1; the getter returns the knob value. Depth 0 is exactly 0 and depth 1 exactly 1 by a branch. Clamp the base of pow at 0."
+  },
+  {
+   "task_id": "T4.6",
+   "phase": 4,
+   "title": "Slow events are heard over the colony",
+   "finding_ids": [
+    "VOR-037",
+    "VOR-042"
+   ],
+   "prerequisites": [
+    "T2.7"
+   ],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "PRESET-IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "before",
+   "ruling_question": "Most loop events and half of the ghost events are hidden, because the colony already holds the same source up and only the higher of the two counts. Should an event instead use the room that is left above the colony? This changes the rule you approved in phase 10 (FR-023), and events become more frequent to the ear.",
+   "ruling_default": "Yes, if the measurement shows that events are still hidden.",
+   "estimate_min": 80,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/systems/vorago_voice.h",
+     "symbols": [
+      "VoragoVoice::combineWake",
+      "VoragoVoice::gatherSchedulerLanes",
+      "VoragoVoice::applyIdentityLanes (wakes)"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/vorago_voice_test.cpp",
+     "symbols": [
+      "VoragoVoice_LifeLaneDepthZero",
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/vorago_voice_longrun_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/vorago_ecosystem_lever_test.cpp",
+     "symbols": [
+      "VoragoVoice_EcosystemWakeUnmasked",
+      "VoragoVoice_EcosystemLeverSchedulerBlind"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "037 is only plausible and T2.7 may already have removed its cause: measure both again first, and stop if Event Rate now passes D13.2. Then combine the event into the remaining room and draw the target among the slots that the colony does not hold up. Without an event and without the colony the wake is exactly the base. Check that Ghost Event Triggers still fire once per event."
+  },
+  {
+   "task_id": "T4.7",
+   "phase": 4,
+   "title": "The closest factory presets become distinct",
+   "finding_ids": [
+    "VOR-086"
+   ],
+   "prerequisites": [
+    "T4.1",
+    "T4.2",
+    "T4.3",
+    "T4.4",
+    "T4.5",
+    "T4.6"
+   ],
+   "flags": [
+    "PRESET-IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": true,
+   "ruling": "before",
+   "ruling_question": "161 of 861 preset pairs lie below the distinctness floor of phase 14, which you turned into a record only. After the sound fixes the numbers are measured again. Should the closest pairs then be changed, starting with Wind Through Basalt and Swarm Breath, or should the bank stay as it is?",
+   "ruling_default": "Change at most the five closest pairs, one preset of each, and keep names and characters.",
+   "estimate_min": 120,
+   "touches": [
+    {
+     "file": "tools/vorago_preset_defs.h",
+     "symbols": [
+      "*"
+     ]
+    },
+    {
+     "file": "tools/vorago_preset_generator.cpp",
+     "symbols": [
+      "*"
+     ]
+    },
+    {
+     "file": "plugins/vorago/resources/presets",
+     "symbols": [
+      "*"
+     ]
+    },
+    {
+     "file": "plugins/vorago/tests/integration/preset_matrix_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Unverified: measure the matrix again with all sound fixes in, and report before changing anything. Change presets only through the definitions and the generator. The claims of each changed preset must still hold. If the ruling of T4.4 keeps the ghosts event-only, set its ten Ghost Peak Level values to 0 here."
+  },
+  {
+   "task_id": "T4.8",
+   "phase": 4,
+   "title": "The factory presets play at one loudness",
+   "finding_ids": [
+    "VOR-065",
+    "VOR-047"
+   ],
+   "prerequisites": [
+    "T4.7"
+   ],
+   "flags": [
+    "PRESET-IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": true,
+   "ruling": "before",
+   "ruling_question": "Presets differ by about 24 to 30 dB. May all be set to about -22 LKFS, plus or minus 4 dB, for one held note? For Choir of Absence a four-note chord now drives the limiter by up to 7 dB: should its ghosts or its master gain come down?",
+   "ruling_default": "-22 LKFS +-4 dB for note 36 at 30 to 60 s; in Choir of Absence the ghosts come down, so that a four-note chord stays below the ceiling.",
+   "estimate_min": 120,
+   "touches": [
+    {
+     "file": "tools/vorago_preset_defs.h",
+     "symbols": [
+      "*"
+     ]
+    },
+    {
+     "file": "tools/vorago_preset_generator.cpp",
+     "symbols": [
+      "*"
+     ]
+    },
+    {
+     "file": "plugins/vorago/resources/presets",
+     "symbols": [
+      "*"
+     ]
+    },
+    {
+     "file": "plugins/vorago/tests/integration/preset_sweep_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/vorago/tests/unit/preset/factory_preset_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Last of all sound work. First raise the stored Noise Level values by the amounts that T3.3 listed. Then measure every preset, set Master Gain, and where its 6 dB are not enough raise the source that is turned down. Presets that swell for minutes are measured again at 170 to 180 s. Regenerate with the generator and keep the loudness window as a test. Limiter check with one note and with a chord of four."
+  },
+  {
+   "task_id": "T5.1",
+   "phase": 5,
+   "title": "Tooltips and header values tell the truth",
+   "finding_ids": [
+    "VOR-045",
+    "VOR-046",
+    "VOR-088",
+    "VOR-089"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "UI"
+   ],
+   "model": "sonnet",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 35,
+   "touches": [
+    {
+     "file": "plugins/vorago/resources/editor.uidesc",
+     "symbols": [
+      "SmearTilt tooltip",
+      "NoiseWake tooltip",
+      "ResonanceGravity tooltip",
+      "header Gain and Saturation"
+     ]
+    },
+    {
+     "file": "plugins/vorago/tests/unit/controller/editor_layout_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/vorago/images",
+     "symbols": [
+      "*"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Three texts and two value readouts. Check each text against the code first; the sign of Smear Tilt and the action of Noise Wake stay as they are. If the inert text of T2.14 holds a copy of the Res Grav tooltip, change both. Refresh the images with tools/gen-screenshots.js."
+  },
+  {
+   "task_id": "T5.2",
+   "phase": 5,
+   "title": "Cavern controls move without backward playback, ticks or stops",
+   "finding_ids": [
+    "VOR-035",
+    "VOR-085",
+    "VOR-F104"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "PRESET-IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 80,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/effects/cavern_verb.h",
+     "symbols": [
+      "CavernVerb::refreshControlState",
+      "CavernVerb::runControlStep",
+      "CavernVerb::publishDamperOffsets",
+      "CavernVerb::updateAbsorption",
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/effects/cavern_verb_test.cpp",
+     "symbols": [
+      "CavernVerb_EarlyAbsorption",
+      "CavernVerb_DamperMotionSmoothness",
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Limit the speed of both size controls so that the audio never runs backwards (035), replace the hard damper limit by a soft one (085), and start each absorption filter from the present input of its tap (F104). The last two are unverified: show the effect first. Settled controls render as before, except for the dampers at high depth."
+  },
+  {
+   "task_id": "T5.3",
+   "phase": 5,
+   "title": "The sustain pedal works after a state load",
+   "finding_ids": [
+    "VOR-071"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "THREADING"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 35,
+   "touches": [
+    {
+     "file": "plugins/shared/src/processor/block_automation.h",
+     "symbols": [
+      "BlockAutomation::dropPending"
+     ]
+    },
+    {
+     "file": "plugins/vorago/tests/integration/sustain_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/shared/tests/test_block_automation.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Forget the pedal position with the other pending data, so that the first pedal value after a load is always delivered. Every plugin with a pedal uses this class: run the sustain tests of all of them."
+  },
+  {
+   "task_id": "T5.4",
+   "phase": 5,
+   "title": "The lowest resonances are exact at high rates and start on their note",
+   "finding_ids": [
+    "VOR-072",
+    "VOR-094",
+    "VOR-105"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "MACOS",
+    "PRESET-IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 95,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/primitives/biquad.h",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/include/krate/dsp/processors/resonator_bank.h",
+     "symbols": [
+      "ResonatorBank::updateFilterCoefficients",
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/include/krate/dsp/systems/resonance_drift_network.h",
+     "symbols": [
+      "ResonanceDriftNetwork::prepare",
+      "ResonanceDriftNetwork::setNoteFrequency"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/resonance_drift_network_spectral_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/resonance_drift_network_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Double precision for low corners behind a flag that only the resonance network sets, so Membrum, Innexus and the others keep their renders (072); check whether this also removes the pitch steps of 094. Then snap the peaks to a new note when nothing was rendered since the last reset (105, check it first). At 44.1 and 48 kHz the sound stays within 0.1 dB."
+  },
+  {
+   "task_id": "T5.5",
+   "phase": 5,
+   "title": "State save and load lose no automation value",
+   "finding_ids": [
+    "VOR-103",
+    "VOR-104"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "THREADING",
+    "STATE-COMPAT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 70,
+   "touches": [
+    {
+     "file": "plugins/vorago/src/processor/processor.cpp",
+     "symbols": [
+      "Processor::setState",
+      "Processor::getState"
+     ]
+    },
+    {
+     "file": "plugins/vorago/src/processor/processor.h",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/vorago/tests/unit/state_roundtrip_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Both are unverified races between the host thread and process(): prove each with a deterministic interleaving test before the change. Load: request the drop of pending values before and after the copy. Save: read the pending values first, then the packs, then lay the values over the copy. The bytes of the format and the single apply path do not change."
+  },
+  {
+   "task_id": "T5.6",
+   "phase": 5,
+   "title": "Ghosts of the previous preset fade out after a load",
+   "finding_ids": [
+    "VOR-092"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT",
+    "THREADING"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "before",
+   "ruling_question": "After a preset load the ghosts go on playing grains of the old preset for up to 20 s. Should they fade out and start again from the new sound, or is the overlap wanted?",
+   "ruling_default": "Fade out over about 100 ms and take new grains only from sound after the load.",
+   "estimate_min": 75,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/systems/vorago_engine.h",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/include/krate/dsp/systems/atmosphere_engine.h",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/vorago/src/processor/processor.cpp",
+     "symbols": [
+      "Processor::setState",
+      "Processor::pushAllSurfaces"
+     ]
+    },
+    {
+     "file": "plugins/vorago/tests/integration/preset_load_rt_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Unverified: hear it first with two contrasting presets under a held note. Clear in the audio thread at the moment the new values are applied, not in setState(). Do not wipe the capture ring, only refuse positions older than the load. A seed or parameter change does not trigger it, and Seraphis does not change."
+  },
+  {
+   "task_id": "T5.7",
+   "phase": 5,
+   "title": "The habitat always gets the final frame",
+   "finding_ids": [
+    "VOR-090"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "THREADING"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 35,
+   "touches": [
+    {
+     "file": "plugins/vorago/src/processor/processor.cpp",
+     "symbols": [
+      "Processor::publishEcosystemFrame"
+     ]
+    },
+    {
+     "file": "plugins/vorago/tests/integration/ecosystem_frame_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "When no block is free, request a resync so that the next call sends the frame again. The audio thread never waits. Unverified: the test fills the queue at the moment the last voice ends."
+  },
+  {
+   "task_id": "T5.8",
+   "phase": 5,
+   "title": "The ecosystem steps of the voices fall into different slices",
+   "finding_ids": [
+    "VOR-F203"
+   ],
+   "prerequisites": [],
+   "flags": [
+    "CROSS-PLUGIN IMPACT"
+   ],
+   "model": "opus",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 60,
+   "touches": [
+    {
+     "file": "dsp/include/krate/dsp/systems/ecosystem_engine.h",
+     "symbols": [
+      "EcosystemEngine::prepare",
+      "EcosystemEngine::reset",
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/include/krate/dsp/systems/vorago_voice.h",
+     "symbols": [
+      "VoragoVoice::prepare (ecosystem)",
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/include/krate/dsp/systems/vorago_engine.h",
+     "symbols": [
+      "VoragoEngine::prepare (voices)"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/ecosystem_engine_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "dsp/tests/unit/systems/vorago_engine_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    },
+    {
+     "file": "plugins/vorago/tests/integration/processor_cpu_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Give each voice its own start phase; the default 0 and voice 0 render as before. The phases must still differ after steals and after the one-per-chunk rewind of T1.6, so derive them from the chunk count of the engine where a reset would align them again. Measure the worst slice at 96 kHz with 64 samples before and after."
+  },
+  {
+   "task_id": "T6.1",
+   "phase": 6,
+   "title": "The plugin level tests fail on a silent patch or preset",
+   "finding_ids": [
+    "VOR-080",
+    "VOR-081"
+   ],
+   "prerequisites": [],
+   "flags": [],
+   "model": "sonnet",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 40,
+   "touches": [
+    {
+     "file": "plugins/vorago/tests/integration/processor_audio_test.cpp",
+     "symbols": [
+      "Vorago_ProcessorRendersHeldNote"
+     ]
+    },
+    {
+     "file": "plugins/vorago/tests/integration/preset_sweep_test.cpp",
+     "symbols": [
+      "runShortBoundedSweep"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Replace the -80 dBFS floor of the default patch by a window taken from the product target, at a time after the attack (the default patch needs about 10 s), and give the short sweep a floor of -60 dBFS that respects presets with a slow attack. Show that each test fails on a muted output. Keep the cost of the per-push cases."
+  },
+  {
+   "task_id": "T6.2",
+   "phase": 6,
+   "title": "Driven loops still let a released voice end",
+   "finding_ids": [
+    "VOR-083"
+   ],
+   "prerequisites": [],
+   "flags": [],
+   "model": "sonnet",
+   "exclusive": false,
+   "ruling": "none",
+   "ruling_question": "",
+   "ruling_default": "",
+   "estimate_min": 35,
+   "touches": [
+    {
+     "file": "dsp/tests/unit/systems/vorago_engine_test.cpp",
+     "symbols": [
+      "+"
+     ]
+    }
+   ],
+   "creates": [],
+   "fix_notes": "Loops, resonance and bodies at their maximum, release, and every voice must become Idle within a stated time. It runs on the tuned loops of phase 3. If it is red, stop and report: that is a new defect, not a reason for a longer limit."
+  }
+ ]
+}

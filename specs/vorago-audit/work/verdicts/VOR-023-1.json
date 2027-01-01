@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "VOR-023",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "vorago_voice.h:2693-2696 applies u^4 (shapeAttack, :2068) only while the envelope is Running in stage 0, but noteOff (:1039-1042) calls mse_.gate(false), and enterRelease (multi_stage_envelope.h:450) leaves output_ at the linear u, so processReleasing (:365) decays from the unshaped value with no guard in the voice or in VoragoEngine::noteOff (vorago_engine.h:722). Ruling B-10 (specs/vorago-phase13c-capability-audibility/spec.md:993) decides the u^4 attack only and does not mention release; the shapeAttack comment claims continuity at u = 0 and u = 1 only. My own probe at 48 kHz on the default voice gives an envelope step of +60.0 / +36.1 / +18.1 / +7.5 dB for a release at 2 / 5 / 10 / 15 s, and the same steps at the same fractions of a 4 s attack. At the VoragoEngine output (note 36, velocity 127) the RMS before the release, then 5 to 6 s after it, goes from -115 to -40 dB (2 s) and from -71 to -35 dB (5 s), but only from -36 to -29 dB at 10 s and about 1 dB at 15 s, so the 18 dB at 10 s is the envelope gain and not the output level. Any short key press on the default patch is silent while held and swells after the release, which is audible in common use; Growth mode is not affected because it applies no shaping."
+    }
+  ]
+}

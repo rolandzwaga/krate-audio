@@ -1,0 +1,29 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "VOR-087",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "applyEventRateScale divides 180-600 s by the scale (vorago_voice.h:2447-2452) and setIntervalRange clamps both bounds to 600 s (slow_event_scheduler.h:155, 238-241), so at 0.30x or less both collapse to 600 s; Event Rate reaches 0.1. The comment at vorago_voice.h:720 notes 600 s as the ceiling for scale 1 only, not this collapse. It affects the slow scheduler's period only: the fast scheduler (20-90 s) still follows the knob, and event envelopes and targets stay random."
+    },
+    {
+      "id": "VOR-091",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "setPolyphony releases the cut voices with noteOff and retargets the sum gain to 1/sqrt(N) at once (vorago_engine.h:603-616, 100 ms smoother at :257), and the one gain multiplies the whole voice bus including the orphan tails (:1376-1379), so 6 to 1 raises them by up to 7.8 dB. Spec FR-043 asks only for a ramp to avoid a click and does not consider the swell. It needs Polyphony to be lowered while notes sound, an uncommon action."
+    },
+    {
+      "id": "VOR-101",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "Stage 4 Time is stage index 3 (envelope_params.h:64, 160-161), which only moves the level from 0.92 to 0.85, or 0.7 dB (vorago_voice.h:337-341), over up to 120 s, starting 95 s into a default note. The probe shortens the other stages to 1 s so the stage is reached (audit_audibility.cpp.txt:505-506) and reads levMove 0.0, resid -43.5 dB (results line 811). The stage levels are a spec choice (FR-014), but nothing documents that the exposed knob is inaudible; the share of the body AGC in hiding it was not isolated."
+    },
+    {
+      "id": "VOR-106",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "setSubToneLevelDb and applySubToneLevels pass base plus offset (vorago_engine.h:962, 1605-1608), while the exact mute applies only when the clamped sum is at or below -60 dB (subharmonic_engine.h:643, 978), so a -60 base with offset +24 plays at -36 dB; the positive Weight and Mass macro rows unmute it too (vorago_macro_matrix.h:538-546, 756-764). The phase 14 spec (line 288) notes this arithmetic when describing preset ablation but gives no ruling that a tone turned fully down should return."
+    }
+  ]
+}

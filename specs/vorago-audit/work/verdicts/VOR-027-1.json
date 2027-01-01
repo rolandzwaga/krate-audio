@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "VOR-027",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "vorago_voice.h:2320-2324 writes clamp(base + partialEco) to both setters every control step, and vorago_voice_test.cpp:4330-4340 (like the twin at :4208-4215, whose comment says depth 0 is needed to keep the bases) silences the lane with setEcosystemDepth(0); the only test that runs the sum, vorago_ecosystem_lever_test.cpp:1373-1407, asserts the additive formula with injected lanes, so no test I found covers base 0 with the colony running. Own probe (VoragoVoice, fast attack, 55 Hz, 300 s, setBloomDepth(0), setMutation(0), default ecosystem depth 0.85): applied bloom depth mean 0.63 to 0.71, minimum 0.35, never 0 in 225,000 chunks, mutation the same; seeds 1 and 2 had on average 0.69 and 2.18 live children, the loudest child on average 7.4 and 4.3 dB under the loudest parent, seed 3 had none; with ecosystem depth 0 both values stay exactly 0. The sum itself is documented (vorago_voice.h:2279-2285 and phase 13b FR-016 call the lane additive), so those two tests are right to isolate it, but no text I read accepts that 0 is not off, and the factory definitions write Bloom Depth 0 as 'off' (tools/vorago_preset_defs.h:462, 1127, 1164). The audible defect is the one already reported as VOR-006 (high); what this finding adds is the missing test, hence medium. Its fix must be merged with the one for VOR-006, because a hard zero or a base / 0.1 scale changes the formula that the lever tests pin."
+    }
+  ]
+}

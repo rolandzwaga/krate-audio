@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "VOR-012",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "vorago_voice.h:707-711 sets both bodies to cloud mix 0.25 and decay 20 s, and nothing in plugins/vorago/src reaches either value; continuous_body.h:4161-4203 is a static loop (cascade modulation depth 0, :1244) with feedback 10^(-3*0.112/20) = 0.962 (:2252-2264), and the body's gain control acts on its input, so nothing levels the teeth. My own VoragoVoice render at 48 kHz (envelope stages 10 ms, body blend 0.35) repeats it: stripped voice, seconds 16..20, notes 62/63/66/67 give -18.1/-4.0/-1.9/-19.5 dB RMS, against -16.9/-16.9/-16.8/-16.7 with cloud mix 0. It is not masked in the full default voice (drift, noise, ecosystem and events on, seconds 20..40): 62 to 63 steps 14.3 dB, 66 to 67 steps 17.8 dB and 36 to 37 steps 7.3 dB, while cloud mix 0 stays within 0.6 dB over notes 60..68. Inharmonicity 0 / 0.015 / 0.03 / 0.07 at note 36 gives -11.9 / -13.7 / -19.1 / -20.8 dB with the cloud and -17.9 to -19.8 without it, so the Entropy level drop is mostly this comb. The phase 10 plan (plan.md:2290-2291) chooses 20 s only as 'drone scale' and does not mention the key dependence; note that the component's 4 s decay already gives steps of 7 to 11 dB, so 20 s worsens the comb and does not create it."
+    }
+  ]
+}

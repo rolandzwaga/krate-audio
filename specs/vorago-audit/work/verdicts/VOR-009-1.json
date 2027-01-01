@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "VOR-009",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reasoning": "Traced: noteOn (vorago_engine.h:706-710) calls freeChosenVictimSlot, which feeds getCurrentLevel() to selectStealVictim; with no Releasing voice, pass 2 (:793-819) takes the lowest level, and a stolen slot restarts at level_ = 0 (vorago_voice.h:2001) under a 20 s attack (:341), so it is the next victim again. Reproduced with my own engine harness (defaults, 48 kHz, polyphony 4, 36/43/48/55 held 25 s, then 60, 64, 67): lastStolen = 3, 3, 3 with the new notes 100 ms apart, 3 s apart and with no render between them, and only 67 survives; a 150 ms strum of six keys ends as 36, 43, 48, 64 (the finding's run hit slot 1, the slot differs, the mechanism does not). Quietest-steal is a documented rule (specs/vorago-phase10-voice-engine/spec.md FR-044, SC-012), but neither the spec nor the header comment considers a voice that is still rising, and the wired test (vorago_engine_test.cpp, VoragoEngine_StealPolicy) only shows successive steals taking different slots because nothing has rendered and all levels tie at 0. Medium, not high: it needs more keys or pedalled notes held than the polyphony (default 4) on an instrument meant for one or two held notes, released voices are always taken first (passes 0 and 1), and some held note must be lost anyway; the defect is which one. The fix changes a specified rule, so the user should confirm it."
+    }
+  ]
+}

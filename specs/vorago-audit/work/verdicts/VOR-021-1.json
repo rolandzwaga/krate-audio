@@ -1,0 +1,11 @@
+{
+  "round": 1,
+  "verdicts": [
+    {
+      "id": "VOR-021",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reasoning": "vorago_engine.h:1744-1754 takes the lowest frequency over every slot the allocator does not report Idle, with no level test, and :1809-1812 writes it at once; SubharmonicEngine::setFundamentalHz (subharmonic_engine.h:616-636) only rewrites the phase increments, so the change is phase-continuous but has no glide. A Releasing slot goes Idle only when isFinished() holds (vorago_engine.h:1835-1836), which needs 10 s below the silence threshold on top of the release (vorago_voice.h:301, :1049-1050, :2640), and the default release is 45 s (vorago_voice.h:343, envelope_params.h:65). The audit's own probe shows it independently: audit_accuracy-D4-sub-default.csv has the sub 700 cents under the lowest note still heard for 10.3 to 12.0 s after the released voice fell below -60 dBFS at releases of 0.2 to 8 s, and D2-sub-chord.csv shows the switch at 14.5 s after note-off for a 5 s release and a one-period pitch jump; I did not re-run the hunter's own 55 s default-release figure, but it follows from the same two constants. The sub is not masked: with the default patch it sits 4 dB (note 36) and 1 dB (note 48) below the drone in flat rms (D4), and its gain follows the sum bus, not the voice it takes its pitch from. FR-051 (specs/vorago-phase10-voice-engine/spec.md:1083-1086) asks for the lowest SOUNDING voice and only documents holding the value when no voice sounds, so an inaudible voice owning the sub is not a ruled decision; the missing glide alone would be minor, and an octave pair is harmonically harmless, but any other interval gives a wrong bass root on an ordinary chord change."
+    }
+  ]
+}

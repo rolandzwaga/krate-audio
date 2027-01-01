@@ -1,0 +1,79 @@
+{
+  "findings": [
+    {
+      "title": "A Body Mix change clicks: the dry and wet gains move in 64-sample stairs, heard when a preset with another mix is loaded under a held note",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/systems/continuous_body.h",
+      "line": "4083-4084",
+      "problem": "renderSub() reads the equal-power dry and wet gains once per sub-chunk and holds them for 64 samples. mixSmoother_ has a 20 ms setting (time constant about 4 ms) and is advanced by 64 samples at a time, so the first stair is about 28 % of the whole move in one sample. Leaving mix 1, the dry gain goes from 0 to about 0.3 in that one sample. In Vorago the dry input of the body is about 15 dB louder than its wet output (VOR-076), so this stair is a step of 3 to 6 times the largest sample step of the drone. It is the same held-gain pattern that SER-100 (low) lists for Cloud Mix and the bypass in Seraphis; Body Mix was not measured there, and Vorago makes it loud.",
+      "consequence": "A clear click when Body Mix jumps (host automation, a click on the knob) or when a preset with another Body Mix is loaded while a note sounds. Six factory presets store 0.30 to 0.60 (Dead Air, Resonant Shaft, Singing Colony and others), all others run at 1.0. The early reflections repeat the click.",
+      "evidence": "Code: `equalPowerGains(std::clamp(mixSmoother_.getCurrentValue(), kMinMix, kMaxMix), dryGain, wetGain);` outside the sample loop, `mixSmoother_.advanceSamples(kControlChunkSamples);` in the control step. Probe through the real Processor, 48 kHz, note 36 held 60 s, largest sample step compared with the same render without the change and with the settled sound after it. Default patch, mix 1.0 to 0.3: one-sample step 0.0130 (3.4x), energy above 5 kHz in a 5 ms frame -64.6 dBFS (+37 dB). Weighted Deep, mix 0 to 1: step 0.0544 (3.9x). Preset loads from the default patch: Resonant Shaft step 0.031 (4.2x), Dead Air 0.038 (4.8x); from Weighted Deep: 0.042 (6.3x) and 0.033 (3.5x). With the fix below in a scratch copy: Weighted Deep to Resonant Shaft 0.76x, to Dead Air 0.98x, to Singing Colony 1.72x -> 0.91x; default patch Body Mix max to min, energy above 5 kHz -70.4 -> -100.1 dBFS.",
+      "suggested_fix": "continuous_body.h: add a member `float mixPrev_ = kDefaultMix;`. In controlStep(), directly before `mixSmoother_.advanceSamples(kControlChunkSamples);`, set `mixPrev_ = mixSmoother_.getCurrentValue();`. At every place that snaps mixSmoother_ (the snapToTarget() in reset, snapSmootherIfNonFinite) set mixPrev_ to the snapped value. In renderSub(): if mixPrev_ differs from the current value, compute the two equal-power gains for mixPrev_ as well, and inside the sample loop interpolate both gains linearly with t = ((sampleCounter_ % kControlChunkSamples) + s + 1) / kControlChunkSamples. Using the absolute chunk position keeps the output independent of the block size. When the two values are equal, keep today's constant-gain path, so a settled mix stays bit-identical (also mix 0, the pass-through identity). The Cloud Mix gains (SER-100) can take the same change.",
+      "failing_test": "Vorago_BodyMixJumpIsClickFree, plugins/vorago/tests/integration/continuity_test.cpp: default patch through VoragoTest::ProcessorFixture, 48 kHz, note 36 held 30 s, then Body Mix (1003) 1.0 to 0.3 in one block. Asserts that the largest one-sample step in the 200 ms after the change is at most 1.5 times the larger of (the same window of a render without the change, the last second of a 4 s render after the change). Reads about 3.4 today, about 1.0 after the fix. Second section: setState with the component state of the factory preset Resonant Shaft under the same held note, same bar (4.2 today).",
+      "sources": []
+    },
+    {
+      "title": "Pressure jumps burst: the output drive and its make-up gain ramp along curves that do not cancel, up to +8 dB for a few milliseconds",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/systems/vorago_engine.h",
+      "line": "1254-1266, 1456-1462",
+      "problem": "setOutputDriveDb() sends the gain d to the drive smoothers of the tape saturators and 1/d to makeupSm_. Both are one-pole ramps in linear gain with the same 5 ms. The product of a ramp from 1 to 8 and a ramp from 1 to 1/8 is not 1: half way it is 4.5 x 0.56 = 2.5, which is +8 dB. The comment calls the drive makeup-compensated, but this only holds when both ramps have settled.",
+      "consequence": "A loud tick in the output stage, after the reverb, when Pressure (macro 106) or channel pressure (ID 5) jumps by a large amount in either direction, and on every load of or away from the factory preset Pressure Front (Pressure 1.0) under a held note. Small steps are harmless: a jump to 0.25 gives no larger sample step than the drone itself, which is why the 1/64 steps of continuity_test.cpp pass.",
+      "evidence": "Code: `makeupSm_.setTarget(dbToGain(-outputDriveDb_));`, `satL_.setDrive(outputDriveDb_);` (driveSmoother_ target dbToGain(+dB), same kDefaultSmoothingMs), and `const float g = makeupSm_.process(); l[done + i] *= g;`. The matrix row Pressure -> OutputDriveDb has amount 18 dB. Real Processor, 48 kHz, note 36 held 60 s. Default patch, Pressure 0 to 1: largest sample step 0.0087 = 11.2x the drone's, energy above 800 Hz -44.4 dBFS (+57 dB) for a drone at -26 dBFS; the 1 ms level rises from -27 to -19 dBFS. Pressure 1 to 0: 6.6x. Channel pressure 0 to 1: 8.7x. Loud preset Weighted Deep, Pressure 0 to 1: step 0.0252 = 6.6x, -35.0 dBFS above 800 Hz. Preset load Weighted Deep to Pressure Front: 7.4x, -34.6 dBFS. With the reciprocal make-up below in a scratch copy, default patch: 0 to 1 gives 2.05x and -62.3 dBFS, 1 to 0 gives 1.15x and -81.0 dBFS, channel pressure 1.7x and 1.1x; Weighted Deep to Pressure Front 2.8x and -48.3 dBFS.",
+      "suggested_fix": "vorago_engine.h: let makeupSm_ follow the drive gain itself and divide by it. Change all three writes (prepare() snapTo, setOutputDriveDb() setTarget and snapTo) from dbToGain(-outputDriveDb_) to dbToGain(outputDriveDb_), and in processOutputStage() use `const float g = 1.0f / makeupSm_.process();`. Settings and smoothing time are those of the saturator's driveSmoother_, so the product is 1 at every sample; the 0 dB short-circuit stays as it is. This removes the burst; what is left is the corner at the start of the 5 ms ramp of an 18 dB drive move into the tanh. To bring that down too, smooth the dB value of the drive in the engine first (a one-pole of about 30 ms, advanced per 64-sample slice, feeding setDrive and makeupSm_). Correct the comment above setOutputDriveDb().",
+      "failing_test": "VoragoEngine_OutputDriveMakeupCancelsWhileRamping, dsp/tests/unit/systems/vorago_engine_test.cpp: call processOutputStage() on a 110 Hz sine at -40 dBFS with output saturation 0, settle, then setOutputDriveDb(18) and render 50 ms. Asserts that the output stays within 0.2 dB of the same render without the drive change, compared sample by sample as a difference below -70 dBFS (today the envelope overshoots by about 8 dB for a few ms). Repeat for 18 to 0 dB. Second test Vorago_PressureJumpIsClickFree, plugins/vorago/tests/integration/continuity_test.cpp: default patch, note 36 held 30 s, macro 106 from 0 to 1 in one block; the largest sample step in the next 200 ms is at most 2.5 times that of the render without the change (11.2 today, 2.05 with the reciprocal make-up alone).",
+      "sources": []
+    },
+    {
+      "title": "Turning the last sub tone off ends in a click: the sub chain is cut while its filters still ring",
+      "severity": "medium",
+      "file": "dsp/include/krate/dsp/systems/subharmonic_engine.h",
+      "line": "1146-1169",
+      "problem": "When the level ramps of all three sub tones have reached 0 (50 ms), the next control step resets the low-pass and the 18 Hz high-pass and skips the whole chain. The ramps end at 0, but the output of the two filters does not: the 18 Hz high-pass still rings for a long time after a loud sub stops. That remaining signal is cut to 0 in one sample. The comment says dormancy is reached only when nothing is left to hear; it checks the input of the filters, not their output.",
+      "consequence": "A click about 50 ms after Sub Div2, Div4 or Fifth Below is switched to its minimum in one step while the other two are already off, or when all three go off together. It needs a raised sub level; with the three default levels (-18, -24, -30 dB) the step is too small to hear.",
+      "evidence": "Code: `const bool dormant = allTonesDormant(); if (chainActive_ && dormant) { lowpass_.reset(); saturator_.reset(); blocker_.reset(); chainActive_ = false;`. Real Processor, default patch, 48 kHz, note 36 held 60 s, Div4 and Fifth at minimum, Div2 from maximum to minimum: one-sample step 0.0183 = 6.7x the largest step of the render without the change, energy above 5 kHz -61.6 dBFS (+64 dB), 188 ms after the change (50 ms ramp + latency + first reflection). Div2 from -6 dB: 4.9x. Fifth alone from maximum: 2.8x. All three from maximum: 3.0x. With the fix below in a scratch copy: 0.89x, 1.00x, 0.98x, 0.91x and no added high-frequency energy.",
+      "suggested_fix": "subharmonic_engine.h: keep the chain running until its output has died away. Add a member `float chainPeak_ = 0.0f;`, update it in renderChunk() right after the high-pass and the finite check with `chainPeak_ = std::max(chainPeak_, std::fabs(y));`, and in updateControl() sleep only when `chainActive_ && dormant && chainPeak_ < 1.0e-5f`; set chainPeak_ to 0 after the test in every control step and in reset() / prepare(). isToneDormant() and the wake path stay as they are. The control step stays on the 64-sample grid, so the result does not depend on the block size. SubharmonicEngine_Dormancy waits 200 ms for the bit-identical pass-through: its pre-roll must cover the ring of the high-pass too (use 1 s), the identity itself stays exact.",
+      "failing_test": "SubharmonicEngine_SleepEdgeIsClickFree, dsp/tests/unit/systems/subharmonic_engine_test.cpp: 48 kHz, tracking 0, fundamental 65.4 Hz, silent input, tones 1 and 2 at kMinToneLevelDb, tone 0 at 0 dB for 1 s, then tone 0 to kMinToneLevelDb. Asserts that in the 300 ms after the call no one-sample step of the sub output is larger than 1.1 times the largest step in the 300 ms before it, and that from 50 ms after the call (ramp finished) the largest second difference is at most that of the steady tone. Today the sleep edge cuts the ringing high-pass output to 0 in one sample. Plugin check in the same form: Vorago_SubOffIsClickFree in plugins/vorago/tests/integration/continuity_test.cpp, 610 from 1 to 0 with 611 and 612 at 0, bar 1.5 (6.7 today).",
+      "sources": []
+    },
+    {
+      "title": "Raising Early Absorption from 0 puts a small tick into the early reflections",
+      "severity": "low",
+      "file": "dsp/include/krate/dsp/effects/cavern_verb.h",
+      "line": "993-999",
+      "problem": "Leaving the bypass sets the twelve tap filter states to 0 while the taps carry signal, so every tap starts again from silence in one sample.",
+      "consequence": "A faint tick when Early Absorption leaves 0 under a held note, mostly masked in louder patches.",
+      "evidence": "`if (!bypass && absorptionBypass_) { for (auto& tap : taps_) { tap.state = 0.0f; } }`. Default patch, 0 to 1: sample step 1.8x the drone's, energy above 5 kHz -83.8 dBFS (+55 dB); with the fix 1.0x and -111.4 dBFS.",
+      "suggested_fix": "updateAbsorption(): start each state from the tap's current input, `taps_[i].state = erLine_.readLinear(chunkTapDelayStart_[i]);`.",
+      "failing_test": "",
+      "sources": []
+    }
+  ],
+  "covered": [
+    "plugins/vorago/src/processor/processor.cpp (push functions)",
+    "plugins/vorago/src/processor/processor.h (automation policy)",
+    "plugins/vorago/src/parameters/component_state.h",
+    "plugins/vorago/tests/integration/continuity_test.cpp",
+    "plugins/vorago/tests/vorago_test_fixture.h",
+    "dsp/include/krate/dsp/systems/vorago_engine.h (applyVoiceParams, sub, smear, ghost and output stage)",
+    "dsp/include/krate/dsp/systems/vorago_voice.h (setters, lines 1246-1740)",
+    "dsp/include/krate/dsp/systems/vorago_macro_matrix.h (Pressure and Fog rows)",
+    "dsp/include/krate/dsp/systems/resonance_drift_network.h (anchor setters)",
+    "dsp/include/krate/dsp/systems/feedback_ecology.h (setLoopFilterMode)",
+    "dsp/include/krate/dsp/systems/subharmonic_engine.h (setters, control step, render loop)",
+    "dsp/include/krate/dsp/systems/continuous_body.h (setMaterial, setMix, renderSub, control step)",
+    "dsp/include/krate/dsp/effects/cavern_verb.h (setters, absorption, render loop)",
+    "dsp/include/krate/dsp/effects/aether_reverb.h (size breath, density and dimensionality setters, geometry)",
+    "dsp/include/krate/dsp/processors/tape_saturator.h (setters, process)",
+    "dsp/include/krate/dsp/processors/spectral_smear.h (setters)"
+  ],
+  "not_checked": [
+    "Measured, no click found in the default patch and in Weighted Deep: Resonance Anchor Mode and Octave Lock, each loop filter menu, noise models and types one slot at a time, Smear Amount, Tilt and Decoherence, Ghost level, each body material. In the default patch only: all six filter menus at once at Ecology Mix 0.6, all four noise models at once, both body materials at once and again after 30 ms and 200 ms.",
+    "Measured and out of scope: a jump of Space Breath is the loudest hit of all (default patch 0 to 1: sample step 18x, -44.7 dBFS above 800 Hz; 0.5 to 0.7, the load of Cathedral Void, -49 dBFS). The cause is the unsmoothed depth in aether_reverb.h:3337, already reported as SER-F203. Vorago exposes the full range as a parameter and several presets change it, so that fix should be checked in Vorago too.",
+    "Measured and out of scope: full-range steps of Space Density (up to 4.5x, -56 to -65 dBFS above 800 Hz), Space Decay up (2.2x) and Space Fog (2.7x, -74 dBFS) tick inside AetherReverb, which Seraphis drives with the same parameters. The code line in the diffuser was not traced.",
+    "Measured and out of scope: a load of Strung Abyss gives a bright burst for about 2 s (-20 dBFS above 800 Hz). It needs the change of Body Material A to index 1 together with the brighter cloud of the preset, and fits SER-013 (the new material starts with the gain learned on the old one); the cause was not traced further.",
+    "Preset loads were measured from the default patch and from Weighted Deep to all 43 presets, not between every pair. A load that also changes the Seed ticks as VOR-018 and VOR-070 describe.",
+    "List parameters with more than four entries were stepped to the next entry and half way round the list, not over every pair. Noise types were not stepped on slots that use another model than Direct.",
+    "One note, one voice, 48 kHz only; chords and released voices during a change were not rendered. No listening test: a hit is a sample step and high-frequency energy against the same render without the change."
+  ]
+}
