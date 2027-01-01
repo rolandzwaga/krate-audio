@@ -18,11 +18,13 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "vst_param_changes.h"
@@ -52,9 +54,12 @@ struct NoteOnAt {
     int pitch;
 };
 
-/// Plays `kLoops` passes of a loop from beat 0 to beat 4 and returns every NoteOn.
-std::vector<NoteOnAt> playLoops(const Krate::Test::ParameterChanges& setupParams, const std::vector<int16>& keys)
+/// Plays `kLoops` passes of a loop of four beats from `cycleStart` and returns every NoteOn.
+std::vector<NoteOnAt> playLoops(const Krate::Test::ParameterChanges& setupParams, const std::vector<int16>& keys,
+                                double tempo = 120.0, double cycleStart = 0.0)
 {
+    const double beatSamples = 60.0 / tempo * kSampleRate;
+    const double loopSamples = 4.0 * beatSamples;
     auto proc = std::make_unique<Gradus::Processor>();
     proc->initialize(nullptr);
     ProcessSetup setup{};
@@ -80,12 +85,12 @@ std::vector<NoteOnAt> playLoops(const Krate::Test::ParameterChanges& setupParams
     ProcessContext ctx{};
     ctx.state = ProcessContext::kPlaying | ProcessContext::kTempoValid | ProcessContext::kTimeSigValid |
                 ProcessContext::kProjectTimeMusicValid | ProcessContext::kCycleValid | ProcessContext::kCycleActive;
-    ctx.tempo = 120.0;
+    ctx.tempo = tempo;
     ctx.timeSigNumerator = 4;
     ctx.timeSigDenominator = 4;
     ctx.sampleRate = kSampleRate;
-    ctx.cycleStartMusic = 0.0;
-    ctx.cycleEndMusic = 4.0;
+    ctx.cycleStartMusic = cycleStart;
+    ctx.cycleEndMusic = cycleStart + 4.0;
 
     ProcessData data{};
     data.processMode = kRealtime;
@@ -99,9 +104,11 @@ std::vector<NoteOnAt> playLoops(const Krate::Test::ParameterChanges& setupParams
     data.processContext = &ctx;
 
     std::vector<NoteOnAt> noteOns;
-    for (int64_t start = 0; start < kLoops * kLoopSamples; start += kBlockSize) {
-        ctx.projectTimeSamples = start % kLoopSamples;
-        ctx.projectTimeMusic = static_cast<double>(start % kLoopSamples) / static_cast<double>(kBeatSamples);
+    for (int64_t start = 0; static_cast<double>(start) < static_cast<double>(kLoops) * loopSamples;
+         start += kBlockSize) {
+        const double inLoop = std::fmod(static_cast<double>(start), loopSamples);
+        ctx.projectTimeSamples = std::llround(inLoop);
+        ctx.projectTimeMusic = cycleStart + inLoop / beatSamples;
         outEvents.clear();
         proc->process(data);
         inEvents.clear();
@@ -170,6 +177,40 @@ TEST_CASE("Gradus: a loop wrap inside a block plays the downbeat once", "[gradus
         CHECK(loops[i].size() == static_cast<size_t>(kStepsPerLoop));
         REQUIRE_FALSE(loops[i].empty());
         CHECK(loops[i].front() == pitches[0]);
+    }
+}
+
+TEST_CASE("Gradus: the downbeat plays once when the loop is no whole number of samples",
+          "[gradus][processor][transport][loop]")
+{
+    // The step on the loop end and the restart at the loop start round on their own: the step could land one sample
+    // before the restart, and both played.
+    using namespace Gradus;
+    Krate::Test::ParameterChanges params;
+    params.add(kArpModeId, 0.0);                // Up
+    params.add(kArpTempoSyncId, 1.0);
+    params.add(kArpNoteValueId, 7.0 / 29.0);    // 1/16
+    params.add(kArpSourceModeId, 0.0);
+
+    for (const auto& [tempo, cycleStart] :
+         {std::pair{93.7, 0.0}, std::pair{127.0, 8.0}, std::pair{133.33, 0.0}, std::pair{174.0, 8.0}}) {
+        const double stepSamples = 15.0 / tempo * kSampleRate;
+        const auto noteOns = playLoops(params, {60, 64, 67}, tempo, cycleStart);
+        INFO("tempo " << tempo << ", loop from beat " << cycleStart);
+        REQUIRE_FALSE(noteOns.empty());
+        int64_t previous = -static_cast<int64_t>(stepSamples);
+        size_t offGrid = 0;
+        size_t tooClose = 0;
+        for (const auto& n : noteOns) {
+            const double step = static_cast<double>(n.sample) / stepSamples;
+            if (std::abs(step - std::round(step)) * stepSamples > 2.0) ++offGrid;
+            if (static_cast<double>(n.sample - previous) < stepSamples - 4.0) ++tooClose;
+            previous = n.sample;
+            if (std::llround(step) % kStepsPerLoop == 0) CHECK(n.pitch == 60);
+        }
+        CHECK(offGrid == 0);
+        CHECK(tooClose == 0);
+        CHECK(std::abs(static_cast<int64_t>(noteOns.size()) - kLoops * kStepsPerLoop) <= 1);
     }
 }
 

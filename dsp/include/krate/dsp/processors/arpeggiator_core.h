@@ -174,6 +174,9 @@ public:
     /// Below this room the walk stops before the position (BR-030).
     static constexpr size_t kEventHeadroom = 64;
     static_assert(kEventHeadroom <= kMaxEvents);
+    /// notifyLoopEndAhead(): the samples before the loop end in which no step starts (the clock's drift, plus one for
+    /// the rounding of both positions).
+    static constexpr size_t kLoopEndHoldSamples = static_cast<size_t>(MusicalStepClock::kMaxDriftSamples) + 1;
     /// 0=velocity, 1=gate, 2=pitch, 3=modifier, 4=ratchet, 5=condition,
     /// 6=chord, 7=inversion, 8=MIDI delay, 9=sequencer note (spec 142, lane 10).
     /// Lane 9 is conditionally inert in Live mode (`sourceMode_ == Live`).
@@ -1078,6 +1081,12 @@ public:
     void notifyTransportLoop() noexcept {
         transportLoopPending_ = true;
     }
+
+    /// @brief Tell the next processBlock() call (that one only) that the transport loops `samples` samples after its
+    /// start, in the call or after it. The step clock rounds its edges and may drift from the host by up to
+    /// MusicalStepClock::kMaxDriftSamples, so the step on the loop end can land just before the restart. Inside that
+    /// window no step or bar line fires: notifyTransportLoop()'s step 0 is the downbeat, played once (GRA-013).
+    void notifyLoopEndAhead(size_t samples) noexcept { loopEndAhead_ = samples; }
 
     /// @brief Sync arp step clock to host musical position (PPQ).
     /// Call at block start when transport is playing and tempo sync is enabled.
@@ -2135,6 +2144,7 @@ private:
     bool wasPlaying_ = false;
     bool firstStepPending_ = true;
     bool transportLoopPending_ = false;
+    size_t loopEndAhead_ = SIZE_MAX;  ///< notifyLoopEndAhead(), for one processBlock; SIZE_MAX: none
     /// syncToMusicalPosition recorded a position since the last processBlock:
     /// the host's musical position drives the step clock this block (R-071).
     bool hostSyncedThisBlock_ = false;

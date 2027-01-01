@@ -541,6 +541,11 @@ void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::Bloc
                 piece.projectTimeMusic += static_cast<double>(pieceStart) / piece.sampleRate * (piece.tempoBPM / 60.0);
             }
         }
+        // The host's loop wrap ahead (this call is cut there, nextCut): its downbeat belongs to the restarted pattern.
+        const size_t loopEnd = slicer_->transport().samplesToCycleEnd();
+        if (loopEnd > offset + pieceStart) {
+            arpCore_.notifyLoopEndAhead(loopEnd - offset - pieceStart);
+        }
         size_t consumed = 0;
         size_t numArpEvents = arpCore_.processBlock(
             piece, std::span<ArpEvent>(arpEvents_.data(), arpEvents_.size()), consumed);

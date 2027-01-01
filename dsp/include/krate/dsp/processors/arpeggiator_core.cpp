@@ -46,6 +46,11 @@ size_t ArpeggiatorCore::processBlockImpl(const BlockContext& ctx, std::span<ArpE
         // holds for one processBlock, the call it was made for (R-071).
         const bool hostSynced = hostSyncedThisBlock_;
         hostSyncedThisBlock_ = false;
+        // A step or bar line this close before the loop end is the loop start's downbeat: the restart plays it.
+        const size_t loopEnd = std::exchange(loopEndAhead_, SIZE_MAX);
+        const auto heldForLoopStart = [loopEnd](size_t position) noexcept {
+            return position < loopEnd && loopEnd - position <= kLoopEndHoldSamples;
+        };
 
         // (a) Zero blockSize guard (FR-032) -- no state change
         if (ctx.blockSize == 0) {
@@ -192,6 +197,9 @@ size_t ArpeggiatorCore::processBlockImpl(const BlockContext& ctx, std::span<ArpE
         size_t barBoundaryOffset = SIZE_MAX;  // SIZE_MAX = no boundary
         if (retriggerMode_ == ArpRetriggerMode::Beat) {
             barBoundaryOffset = detectBarBoundary(ctx);
+            if (heldForLoopStart(barBoundaryOffset)) {
+                barBoundaryOffset = SIZE_MAX;
+            }
         }
 
         // Jump-ahead main loop
@@ -202,6 +210,9 @@ size_t ArpeggiatorCore::processBlockImpl(const BlockContext& ctx, std::span<ArpE
         while (samplesProcessed < blockSize) {
             // How many samples until next step boundary? The step clock decides.
             size_t samplesUntilStep = samplesUntilNextStep();
+            if (samplesUntilStep < blockSize && heldForLoopStart(samplesProcessed + samplesUntilStep)) {
+                samplesUntilStep = SIZE_MAX;
+            }
 
             // A full span cannot take a due NoteOff or deferred event: those wait
             // (saturated at 0) and go out at offset 0 of the next call.
@@ -373,7 +384,7 @@ size_t ArpeggiatorCore::processBlockImpl(const BlockContext& ctx, std::span<ArpE
 
                 // After emitting NoteOffs, check if step boundary also fires
                 // at this exact sample
-                if (stepDueNow()) {
+                if (stepDueNow() && !heldForLoopStart(samplesProcessed)) {
                     // Step fires at same offset -- process it
                     // 074-ratcheting: size the step before fireStep (FR-025)
                     beginStepAtEdge();
