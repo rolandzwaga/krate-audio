@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // ==============================================================================
-// audit-report.js — the data side of the economical audit workflows (.claude/workflows/{innexus,ruinae}-audit.js)
+// audit-report.js — the data side of the economical audit workflows (.claude/workflows/{innexus,ruinae,seraphis}-audit.js)
 // ==============================================================================
 // The audit's agents write small JSON files under <audit dir>/work/ and this script does everything that
 // needs no judgement: it checks the files, merges and numbers the findings, prints only what one agent needs, and
@@ -50,6 +50,10 @@ const PLUGINS = {
     ruinae: {
         name: 'Ruinae', prefix: 'RUI', dir: 'specs/ruinae-audit-2',
         scope: `This audit covers what the audit of 2026-11-16 (\`specs/ruinae-audit/\`) did not: the published literature, new measurements, code changed since commit 536d8af3, and whether that audit's critical, high and medium fixes still hold. ${GUARDED('ruinae')}`,
+        literature: '',
+    },
+    seraphis: {
+        name: 'Seraphis', prefix: 'SER', dir: 'specs/seraphis-audit', scope: GUARDED('seraphis'),
         literature: '',
     },
 };
