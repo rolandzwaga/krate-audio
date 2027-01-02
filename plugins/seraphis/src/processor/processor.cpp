@@ -803,15 +803,6 @@ tresult PLUGIN_API Processor::setupProcessing(Vst::ProcessSetup& setup) {
     fxSendDrainSamples_ = static_cast<std::int64_t>(
         std::llround(static_cast<double>(kFxSendDrainMs) * 0.001 * sampleRate_));
 
-    // SER-028 / SER-037. Both freezes wait for sound; rounded up to whole cells.
-    constexpr std::size_t kCell = Krate::DSP::SeraphisEngine::kControlChunkSamples;
-    aetherFedCellsNeeded_ =
-        (static_cast<std::size_t>(std::llround(kAetherFreezeFedSeconds * sampleRate_)) + kCell - 1u)
-        / kCell;
-    fxFreezeMaxRiseSamples_ =
-        static_cast<std::uint64_t>(std::llround(kFxFreezeMaxRiseSeconds * sampleRate_));
-    clearFreezeGates();
-
     fxSendState_ = FxSendState::Bypassed;
     fxBypassedSamples_ = 0;
     fxLiveSamplesSinceEngage_ = 0;
@@ -1105,8 +1096,6 @@ tresult PLUGIN_API Processor::setActive(TBool state) {
             // (readability-ambiguous-smartptr-reset-call). This clears the
             // reverb's tail - aether_reverb.h:1971 - and keeps the object.
             (*reverb_).reset();
-            // Empty again, so a Freeze that is on waits for the next sound.
-            clearFreezeGates();
         }
 
         // Phase 10 FR-035. The send is the third tail on this bus and it is the
@@ -1710,8 +1699,6 @@ void Processor::onCell(std::size_t offset) noexcept {
     }
     const std::size_t cellSamples = cell_.interval();
 
-    restoreReverbAfterRecovery();  // SER-096, before this tick's bloom hand-off
-
     // FR-056; may dirty the VP generation, which the push at the end of this
     // function delivers. From the shared HostTransport (block-rate T3.41): the
     // cell's context, and whether this call's tempo is valid, which FR-056's
@@ -1783,7 +1770,6 @@ void Processor::onCell(std::size_t offset) noexcept {
         anchorSendGrid(cell_.position());
     }
 
-    advanceFxInputCells(cellSamples);              // SER-037, read by the push below
     pushEffectsParams();                           // Phase 10 D-2 / FR-021
 
     // Phase 10 FR-011. The two wander sources advance on EVERY block REGARDLESS
@@ -2311,10 +2297,6 @@ void Processor::pushEffectsParams() noexcept {
         azimuthDrift_.setSeed(seed ^ kFxAzimuthDriftSalt);
         azimuthDrift_.reset();
 
-        // reset() emptied the frozen spectrum too: a freeze that is on is primed
-        // and captured again (step 7) instead of holding that silence.
-        fxLiveSamplesSinceEngage_ = 0;
-
         lastPushedFxSeedIndex_ = fxSeedIndex;
         ++effectsPushes_;
     }
@@ -2422,26 +2404,9 @@ void Processor::pushEffectsParams() noexcept {
     // FREEZE-OFF IS NEVER DEFERRED: freezeReady falls in the same block freezeOn
     // does, because it is a conjunction with it. And the tracker holds the
     // COMPOSED value, so the deferred engage pushes exactly once.
-    //
-    // LIVE IS NOT ENOUGH, IT HAS TO SOUND (SER-037). A freeze stored in a preset or
-    // a project is on before the first note, and the live bus it would capture is
-    // silence. So a primed freeze over a silent input waits, with the send running
-    // as a normal delay, until the input is above the floor and has stopped
-    // rising, or has been above it for 2 s. A freeze pressed while sound is present
-    // captures at once; one that is captured is never questioned again. The levels
-    // are those of whole reference cells (advanceFxInputCells()).
     const bool freezeOn = effectsParams_.spectralFreeze.load(std::memory_order_relaxed);
-    bool freezeReady = freezeOn && (fxSendState_ == FxSendState::Active)
-                       && fxLiveSamplesSinceEngage_ >= fxFreezePrimeSamples_;
-    if (freezeReady && !lastPushedFxFreezeReady_) {
-        const bool sounds = fxInputLastCellPeak_ > kFreezeSoundFloor;
-        const bool settled = fxInputLastCellPeak_ <= kFxFreezeSettledRatio * fxInputPrevCellPeak_
-                             || fxSoundSamples_ >= fxFreezeMaxRiseSamples_;
-        freezeReady = sounds && (!fxFreezeWaitsForSound_ || settled);
-        fxFreezeWaitsForSound_ = !freezeReady;
-    } else if (!freezeOn) {
-        fxFreezeWaitsForSound_ = false;
-    }
+    const bool freezeReady = freezeOn && (fxSendState_ == FxSendState::Active)
+                             && fxLiveSamplesSinceEngage_ >= fxFreezePrimeSamples_;
     if (first || freezeReady != lastPushedFxFreezeReady_) {  // ON CHANGE ONLY
         spectralDelay_.setFreezeEnabled(freezeReady);  // spectral_delay.h:479
         lastPushedFxFreezeReady_ = freezeReady;
@@ -2558,7 +2523,8 @@ void Processor::renderSlice(float* outL, float* outR, std::size_t n) noexcept {
     }
 
     // 4. The Layer 4 stage the engine cannot own.
-    runReverb(n);
+    reverb_->processStereoBlock(dryL_.data(), dryR_.data(), wetL_.data(), wetR_.data(),
+                                n);  // reverb.h:2164
     if (decomp) {
         decompT = decompLap(decompNs_[static_cast<std::size_t>(DecompStage::Reverb)], decompT);
     }
@@ -2685,103 +2651,6 @@ void Processor::renderSlice(float* outL, float* outR, std::size_t n) noexcept {
     std::copy_n(wetR_.data(), n, outR);
 }
 
-// SER-028. A Freeze restored with a preset or a project used to latch before the
-// first note: the frozen reverb takes no input, so it stayed empty for good. The
-// fed time is counted on the engine's absolute 64-sample grid, and the one split of
-// the reverb call sits on that grid too, so neither depends on the host's blocks.
-// Once the count is full nothing is measured any more.
-//
-// @par Real-Time Safety: allocation-free, lock-free, exception-free.
-void Processor::runReverb(std::size_t n) noexcept {
-    constexpr std::size_t kCell = Krate::DSP::SeraphisEngine::kControlChunkSamples;
-    const auto process = [this](std::size_t from, std::size_t to) noexcept {
-        reverb_->processStereoBlock(dryL_.data() + from, dryR_.data() + from, wetL_.data() + from,
-                                    wetR_.data() + from, to - from);  // reverb.h:2164
-    };
-
-    std::size_t rendered = 0;
-    std::size_t scanned = 0;
-    while (scanned < n && aetherFedCells_ < aetherFedCellsNeeded_) {
-        const std::size_t phase = (static_cast<std::size_t>(slicePos_) + scanned) % kCell;
-        const std::size_t end = std::min(n, scanned + (kCell - phase));
-        for (std::size_t i = scanned; i < end; ++i) {
-            aetherCellPeak_ = std::max({aetherCellPeak_, std::fabs(dryL_[i]), std::fabs(dryR_[i])});
-        }
-        const bool cellDone = phase + (end - scanned) == kCell;
-        scanned = end;
-        if (!cellDone) {
-            break;  // the slice ends inside a cell
-        }
-        if (aetherCellPeak_ > kFreezeSoundFloor) {
-            ++aetherFedCells_;
-        }
-        aetherCellPeak_ = 0.0f;
-        if (aetherFedCells_ == aetherFedCellsNeeded_) {
-            process(rendered, scanned);
-            rendered = scanned;
-            applyAetherFreeze();
-        }
-    }
-    if (rendered < n) {
-        process(rendered, n);
-    }
-}
-
-void Processor::applyAetherFreeze() noexcept {
-    const bool on = aetherParams_.freeze.load(std::memory_order_relaxed)
-                    && (aetherFreezeEffective_ || aetherFedCells_ >= aetherFedCellsNeeded_);
-    if (on != aetherFreezeEffective_) {
-        reverb_->setFreeze(on);  // aether_reverb.h:2230 - a 50 ms latch
-        aetherFreezeEffective_ = on;
-    }
-}
-
-// SER-096. AetherReverb's recovery empties the network and with it drops the freeze
-// latch and every bloom note, while Freeze stays on and the notes are still held.
-// The fed time starts again: the Freeze waits until the emptied reverb holds sound.
-void Processor::restoreReverbAfterRecovery() noexcept {
-    const std::size_t recoveries = reverb_->getNonFiniteRecoveryCount();
-    if (recoveries != seenReverbRecoveries_) {
-        seenReverbRecoveries_ = recoveries;
-        reverbRecoveryPending_ = true;
-        aetherFreezeEffective_ = false;
-    }
-    if (!reverbRecoveryPending_) {
-        return;
-    }
-    aetherFedCells_ = 0;  // what was fed during the recovery did not stay
-    if (reverb_->isRecovering()) {
-        return;
-    }
-    reverbRecoveryPending_ = false;
-    bloomResendMask_ = bloomHeldMask_;
-    lastAppliedAetherParamGeneration_ = kGenerationSentinel;
-    pushAetherParamsIfDirty();
-}
-
-void Processor::advanceFxInputCells(std::size_t cellSamples) noexcept {
-    fxInputPrevCellPeak_ = fxInputLastCellPeak_;
-    fxInputLastCellPeak_ = fxInputCellPeak_;
-    fxInputCellPeak_ = 0.0f;
-    const bool rising = fxFreezeWaitsForSound_ && fxInputLastCellPeak_ > kFreezeSoundFloor;
-    fxSoundSamples_ = rising ? fxSoundSamples_ + cellSamples : 0u;
-}
-
-void Processor::clearFreezeGates() noexcept {
-    aetherFreezeEffective_ = false;
-    aetherFedCells_ = 0;
-    aetherCellPeak_ = 0.0f;
-    seenReverbRecoveries_ = reverb_->getNonFiniteRecoveryCount();
-    reverbRecoveryPending_ = false;
-    bloomHeldMask_ = 0u;
-    bloomResendMask_ = 0u;
-    fxInputCellPeak_ = 0.0f;
-    fxInputLastCellPeak_ = 0.0f;
-    fxInputPrevCellPeak_ = 0.0f;
-    fxFreezeWaitsForSound_ = false;
-    fxSoundSamples_ = 0;
-}
-
 // Block-rate T3.10 (design 2.9, BR-091 / BR-216). The bloom lifecycle hand-off.
 // The engine raises bloom note-ons at its absolute 64-sample grid points and
 // note-offs at a retirement or a steal; this hands them to the reverb at a
@@ -2806,15 +2675,9 @@ void Processor::deliverBloomEvents() noexcept {
             reverb_->bloomNoteOff(static_cast<std::int32_t>(v));  // reverb.h:2473
         }
     }
-    // SER-096: after a recovery, the notes still held once more.
-    bloomHeldMask_ &= ~bloom.noteOffMask;
-    const std::uint32_t noteOnMask =
-        bloom.noteOnMask | (bloomResendMask_ & bloomHeldMask_);
-    bloomResendMask_ = 0u;
-    bloomHeldMask_ |= noteOnMask;
     for (std::size_t v = 0; v < Krate::DSP::SeraphisEngine::kMaxVoices; ++v) {
         const std::uint32_t bit = std::uint32_t{1} << static_cast<std::uint32_t>(v);
-        if ((noteOnMask & bit) == 0u) {
+        if ((bloom.noteOnMask & bit) == 0u) {
             continue;
         }
         std::size_t count = 0;
@@ -2914,11 +2777,6 @@ void Processor::runSendStage(float* busL, float* busR, std::size_t n) noexcept {
     // the component's own per-bin feedback decays the tail, and the drain's
     // energy exit ends the window as soon as it has.
     const bool live = (fxSendState_ == FxSendState::Active);
-    if (live) {  // SER-037; slices never straddle a reference cell
-        for (std::size_t i = 0; i < n; ++i) {
-            fxInputCellPeak_ = std::max({fxInputCellPeak_, std::fabs(busL[i]), std::fabs(busR[i])});
-        }
-    }
     for (std::size_t i = 0; i < n; ++i) {
         const std::size_t w = (fxInWrite_ + i) & mask;
         fxInL_[w] = live ? busL[i] : 0.0f;
@@ -3818,7 +3676,6 @@ void Processor::pushAetherParamsIfDirty() noexcept {
         return;
     }
     applyAetherParams(*reverb_, aetherParams_);  // FR-049
-    applyAetherFreeze();                         // ID 1204
     lastAppliedAetherParamGeneration_ = aetherParamGeneration_;
     ++applyAetherParamsCalls_;
 }
@@ -4029,12 +3886,6 @@ void Processor::pushAllSurfaces(SurfaceInvalidation scope) noexcept {
     // arm, right after setParamSmootherTargets().
     snapParamSmoothers_ = true;
     wasVoiceClassBSettling_ = false;  // the snap makes the settling latch moot
-    // SER-028. A preset with Freeze on waits for its own first sound, not for what
-    // was played before it and has long died away. A reverb that is frozen keeps
-    // what it holds.
-    if (aetherParams_.freeze.load(std::memory_order_relaxed) && !aetherFreezeEffective_) {
-        aetherFedCells_ = 0;
-    }
     lastPushedSlotStateId_.fill(-1);  // force the next CFG compare to miss
     lastPushedStateCount_ = -1;
 

@@ -321,7 +321,7 @@ are part of playing the instrument.
 | **Size** | 0 – 100 % | 50 % | Size of the space, from small chamber to impossible |
 | **Density** | 0 – 100 % | 70 % | Diffusion density; higher smooths the tail |
 | **Decay** | 0.5 – 60 s (log) | 4 s | Reverb decay time |
-| **Freeze** | on/off | off | Hold the tail forever, conserving its energy. In a preset that has it on, the space first fills with two seconds of sound |
+| **Freeze** | on/off | off | Hold the tail forever, conserving its energy |
 | **Dimension** | 0 – 100 % | 35 % | Space character, from flat plate to N-dimensional hall |
 | **Damping** | 0 – 100 % | 40 % | Darkens the reverb tail as it decays |
 | **Pre-Delay** | 0 – 200 ms | 0 | Delay before the reverb starts |
@@ -355,7 +355,7 @@ The final stage: saturation, a spectral delay, spectral freeze, and the stereo s
 | **Delay Width** | 0 – 100 % | 50 % | Stereo width of the delay repeats |
 | **Delay Sync** | on/off | off | Lock the delay time to host tempo |
 | **Sync Note** | 1/64T … 1/8T | 1/16 | Delay time as a note division when Sync is on |
-| **Spec Freeze** | on/off | off | Capture and hold the current spectrum indefinitely. Over silence it waits for the next sound |
+| **Spec Freeze** | on/off | off | Capture and hold the current spectrum indefinitely |
 | **Stereo Width** | 0 – 200 % | 100 % | Master stereo width, mono to super-wide |
 | **Wander** | 0 – 100 % | 0 % | Depth of the slow random wander of the stereo width |
 | **Wander Rate** | 0 – 100 % | 50 % | Smoothness of the wander; *higher drifts more slowly* |

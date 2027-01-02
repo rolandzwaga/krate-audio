@@ -830,9 +830,6 @@ constexpr float kIndepDecayFactor = 0.5f;
 /// (kFreezeLatchMs, aether_reverb.h:1388) - isFrozen() is deliberately false
 /// until the latch COMPLETES (:2488-2495).
 constexpr std::size_t kIndepLatchBlocks = 40;
-/// ~3 s of sound before Freeze is pressed: it acts once the reverb was fed for 2 s
-/// (audit T1.17, SER-028).
-constexpr std::size_t kIndepFeedBlocks = 3u * kIndepBlocksPerSecond;
 
 [[nodiscard]] float windowRms(const std::vector<float>& samples, std::size_t firstBlock,
                               std::size_t numBlocks) {
@@ -2559,7 +2556,7 @@ TEST_CASE("Effects parameters reach their components", "[seraphis][effects]") {
             fx.pushEvent(Steinberg::Vst::Event::kNoteOnEvent, pitch, kChordVelocity, 0);
         }
         REQUIRE(fx.processBlock(kBlock) == Steinberg::kResultOk);
-        fx.renderBlocks(kIndepFeedBlocks, kBlockSamples);
+        fx.renderBlocks(kIndepLatchBlocks, kBlockSamples);
 
         // ONLY ID 1204 moves. ID 1430 is untouched at its C-6 default (off).
         fx.setParam(Seraphis::kAetherFreezeId, 1.0);
