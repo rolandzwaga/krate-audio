@@ -54,6 +54,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A note starts with its own voice modulation** — With a voice route such as Velocity to Distortion Drive, the first 1.5 ms of a note used the value of the last note that voice played, so a soft note after a hard one began with a crack up to 38 dB too loud. With Smooth up on a voice route, a new note also glided from that old value for the whole smoothing time. A note that retriggers a sounding voice still glides.
 - **The pitch wheel works during an arpeggiator Slide in Poly mode** — It did nothing while the note slid, and the whole bend came as one jump when the slide ended.
 - **Turning up the Distortion Mix from 0, or switching to Spectral Morph, during a note no longer plays old sound** — The Spectral distortion and the Spectral Morph kept what they held when they last ran, however long ago, and played it first as a loud burst of 20 to 60 ms.
+- **Repeating or replacing a note of a held chord keeps the Trance Gate pattern together** — When the new note took the voice of the chord's first note, its gate started over beside the others, at a free rate or with the host stopped.
+- **MPE expression sent with a note reaches it when the note steals a voice** — With Voice Steal on Hard, the tuning, volume and brightness that arrived with the note or up to 2 ms later went to the note being cut off, and the new one played untuned.
 
 ## [1.3.2] - 2026-12-28
 
