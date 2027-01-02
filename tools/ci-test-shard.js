@@ -13,12 +13,14 @@
 // first over the measured seconds in tools/ci-test-times.json, so the slowest unit goes first and the shards
 // end up roughly even. A stale timing entry only unbalances the shards; it never changes what runs.
 // The nightly long lane deals single test cases instead (one unit per [long] case, weighted by long_cases in the
-// same file) and runs each suite's share through a Catch2 input file (-f), because its cases range from seconds
-// to a quarter of an hour and a count-based slice cannot be balanced.
+// same file), because its cases range from seconds to a quarter of an hour and a count-based slice cannot be balanced.
 //
-// WITHIN A SHARD the executables still run one at a time: concurrent heavy DSP suites on a 4-vCPU / 7 GB
-// runner caused memory-pressure segfaults (the reason the old lane was sequential). Parallelism comes from
-// jobs, never from threads inside one job.
+// WITHIN A PER-PUSH SHARD the executables still run one at a time: concurrent heavy DSP suites on a 4-vCPU / 7 GB
+// runner caused memory-pressure segfaults (the reason the old lane was sequential). THE LONG LANE runs one process
+// per case, as many at a time as the runner has cores: the runners have 16 GB now, its cases are single-threaded
+// renders, and one at a time used a quarter of the machine (the lane hit its 180-min cap every night, 2026-11). The
+// shard prints the least free memory it saw. A case over kLongCaseCapSeconds is stopped and named, so that one slow
+// case no longer costs the results of the whole shard.
 //
 // Usage:
 //   node tools/ci-test-shard.js --os <windows|macos|linux> --bin <dir> --manifest <file>
@@ -129,6 +131,7 @@ const kTargetUnitSeconds = 300;
 const kFilter = longLane ? '[long]~[vorago-sweep]'
     : sanitizeLane ? '~[performance]~[perf]~[benchmark]~[!benchmark]~[long]~[wallclock]'
     : '~[performance]~[perf]~[benchmark]~[!benchmark]~[long]';
+const kLongCaseCapSeconds = 3600;  // the long lane stops a case that runs longer; the job step is capped at 180 min
 const kWarnSeconds = 900;  // a unit over this prints a ::warning:: - rebalance kSuiteShards, do not wait for red
 
 if (!Number.isInteger(shardIndex) || !Number.isInteger(shardCount) || shardCount < 1 || shardIndex < 0 || shardIndex >= shardCount) {
@@ -208,29 +211,18 @@ for (const u of units) {
     shards[best].load += u.est;
 }
 
-// What one shard executes: one run per suite. Case units of the same suite merge into one run over an input file
-// (-f) naming exactly those cases; suite and slice units run as before.
-function runsOf(shardUnits) {
-    const runs = [];
-    const bySuite = new Map();
-    for (const u of shardUnits) {
-        if (u.name === undefined) { runs.push({ ...u, label: u.k > 1 ? `${u.suite} [${u.idx + 1}/${u.k}]` : u.suite }); continue; }
-        if (!bySuite.has(u.suite)) {
-            const r = { suite: u.suite, cases: [], est: 0 };
-            bySuite.set(u.suite, r);
-            runs.push(r);
-        }
-        const r = bySuite.get(u.suite);
-        r.cases.push(u.name);
-        r.est += u.est;
-        r.label = `${u.suite} (${r.cases.length} case${r.cases.length === 1 ? '' : 's'})`;
-    }
-    return runs;
+const labelOf = (u) => (u.name !== undefined ? `${u.suite}: ${u.name}` : u.k > 1 ? `${u.suite} [${u.idx + 1}/${u.k}]` : u.suite);
+// "a_tests (3 cases), b_tests [1/2]": the units of one shard, its cases counted per suite
+function summaryOf(shardUnits) {
+    const counts = new Map();
+    for (const u of shardUnits) if (u.name !== undefined) counts.set(u.suite, (counts.get(u.suite) || 0) + 1);
+    return [...shardUnits.filter((u) => u.name === undefined).map(labelOf),
+        ...[...counts].map(([suite, n]) => `${suite} (${n} case${n === 1 ? '' : 's'})`)].join(', ') || '(empty)';
 }
 if (listOnly) {
     log(`lane: ${longLane ? 'long' : 'per-push'}  filter: ${kFilter}  shards: ${shardCount}`);
     shards.forEach((s, i) => {
-        log(`shard ${i}: est ${Math.round(s.load)} s  ${runsOf(s.units).map((r) => r.label).join(', ') || '(empty)'}`);
+        log(`shard ${i}: est ${Math.round(s.load)} s  ${summaryOf(s.units)}`);
     });
     process.exit(0);
 }
@@ -268,20 +260,20 @@ function installWindowsPresets() {
 }
 
 // --- run this shard --------------------------------------------------------------------------------------
-const mine = runsOf(shards[shardIndex].units);
+const mine = shards[shardIndex].units;
 log(`ci-test-shard: ${osName} shard ${shardIndex}/${shardCount}, ${longLane ? 'long' : 'per-push'} lane, filter ${kFilter}`);
-log(`units (est ${Math.round(shards[shardIndex].load)} s): ${mine.map((r) => r.label).join(', ') || '(empty)'}`);
+log(`units (est ${Math.round(shards[shardIndex].load)} s): ${summaryOf(mine)}`);
 if (mine.length === 0) process.exit(0);
 
 installWindowsPresets();
 
-// Streams the executable's output as it arrives (a hung test still shows how far it got when the step
-// timeout kills it) and returns it whole for the failure parse.
-function runExe(exe, argv) {
+// Returns the executable's output whole for the failure parse. live: also streams it as it arrives (a hung test still
+// shows how far it got when the step timeout kills it); runs side by side would mix their lines.
+function runExe(exe, argv, { live, capSeconds = 0 }) {
     return new Promise((resolve) => {
         const chunks = [];
-        const child = spawn(exe, argv, { stdio: ['ignore', 'pipe', 'pipe'] });
-        const onData = (d) => { const s = d.toString(); emit(s); chunks.push(s); };
+        const child = spawn(exe, argv, { stdio: ['ignore', 'pipe', 'pipe'], timeout: capSeconds * 1000, killSignal: 'SIGKILL' });
+        const onData = (d) => { const s = d.toString(); if (live) emit(s); chunks.push(s); };
         child.stdout.on('data', onData);
         child.stderr.on('data', onData);
         child.on('error', (e) => resolve({ rc: 127, error: e.message, out: chunks.join('') }));
@@ -307,22 +299,24 @@ const property = (s) => annotation(s).replace(/:/g, '%3A').replace(/,/g, '%2C');
     let errorAnnotations = 0;
     const results = [];
     const failedCases = [];
-    for (const u of mine) {
+    const workers = longLane ? os.cpus().length : 1;
+    let leastFree = os.freemem();
+    const memoryWatch = setInterval(() => { leastFree = Math.min(leastFree, os.freemem()); }, 1000);
+    const runUnit = async (u) => {
         const exe = exeOf(u.suite);
-        const describe = () => u.label;
+        const label = labelOf(u);
         // --order decl: Catch2 >= 3.9 defaults to random order, which re-seeds every shard and breaks disjoint coverage.
         let argv;
         let caseFileError = '';
-        if (u.cases) {
-            // Exactly the dealt cases, through an input file that must read back as the same cases (a name Catch2
-            // parses differently would otherwise drop out of the lane without a trace). --durations yes keeps
-            // per-case seconds in the shard log for refreshing long_cases in tools/ci-test-times.json.
-            const file = path.join(logDir || os.tmpdir(), `${osName}-shard${shardIndex}-${u.suite}.cases`);
-            fs.writeFileSync(file, u.cases.map(specLine).join('\n') + '\n');
+        if (u.name !== undefined) {
+            // Exactly the dealt case, through an input file that must read back as the same case (a name Catch2
+            // parses differently would otherwise drop out of the lane without a trace).
+            const file = path.join(logDir || os.tmpdir(), `${osName}-shard${shardIndex}-${mine.indexOf(u)}.cases`);
+            fs.writeFileSync(file, specLine(u.name) + '\n');
             argv = ['-f', file, '--skip-benchmarks', '--order', 'decl', '--durations', 'yes'];
             const back = listCases(u.suite, ['-f', file]);
-            if (back === null || back.length !== u.cases.length) {
-                caseFileError = `${u.suite}: the case file named ${u.cases.length} case(s), Catch2 read back ${back === null ? 'an error' : back.length}`;
+            if (back === null || back.length !== 1) {
+                caseFileError = `${label}: the case file named 1 case, Catch2 read back ${back === null ? 'an error' : back.length}`;
             }
         } else {
             // --durations yes: a green log names its cases too.
@@ -331,8 +325,9 @@ const property = (s) => annotation(s).replace(/:/g, '%3A').replace(/,/g, '%2C');
             if (longLane || u.k > 1) argv.push('--allow-running-no-tests');
             if (u.k > 1) argv.push('--shard-count', String(u.k), '--shard-index', String(u.idx));
         }
-        log(`::group::${describe(u)}`);
-        log(`$ ${exe} ${argv.join(' ')}`);
+        const live = workers === 1;
+        const open = () => { log(`::group::${label}`); log(`$ ${exe} ${argv.join(' ')}`); };
+        if (live) open(); else log(`start ${label}`);
         const t0 = Date.now();
         let rc = 0;
         let out = '';
@@ -343,20 +338,24 @@ const property = (s) => annotation(s).replace(/:/g, '%3A').replace(/,/g, '%2C');
             log(`::error::${caseFileError}`);
             rc = 2;
         } else if (!dryRun) {
-            const r = await runExe(exe, argv);
+            const capSeconds = longLane ? kLongCaseCapSeconds : 0;
+            const r = await runExe(exe, argv, { live, capSeconds });
             rc = r.rc;
             out = r.out;
-            if (r.error) log(`::error::${describe(u)}: ${r.error}`);
-            if (r.signal) log(`::error::${describe(u)} was killed by ${r.signal}`);
-        }
+            // From here to the end of the unit nothing waits, so the lines of two units never mix.
+            if (!live) { open(); emit(out); }
+            if (r.error) log(`::error::${label}: ${r.error}`);
+            const capped = capSeconds > 0 && Date.now() - t0 >= capSeconds * 1000;
+            if (r.signal) log(`::error::${label} was killed by ${r.signal}${capped ? `: over the ${capSeconds / 60}-minute cap, split the case` : ''}`);
+        } else if (!live) open();
         const wall = (Date.now() - t0) / 1000;
         log('::endgroup::');
-        results.push({ name: describe(u), rc, wall, unit: u });
+        results.push({ name: label, rc, wall, unit: u });
         if (rc !== 0) {
             failed += 1;
-            log(`::error::FAILED ${describe(u)} (exit ${rc}, ${wall.toFixed(0)} s)`);
+            log(`::error::FAILED ${label} (exit ${rc}, ${wall.toFixed(0)} s)`);
             for (const f of parseCatch2Failures(out)) {
-                const name = `${u.suite}: ${f.testCase}`;
+                const name = u.name !== undefined ? label : `${u.suite}: ${f.testCase}`;
                 if (!failedCases.includes(name)) failedCases.push(name);
                 if (errorAnnotations < kMaxErrorAnnotations) {
                     errorAnnotations += 1;
@@ -365,15 +364,18 @@ const property = (s) => annotation(s).replace(/:/g, '%3A').replace(/,/g, '%2C');
             }
         }
         if (wall > kWarnSeconds) {
-            log(u.cases
-                ? `::warning::${describe(u)} took ${wall.toFixed(0)} s - refresh long_cases in tools/ci-test-times.json from this log's durations, or raise the long-lane shard count in ci.yml`
-                : `::warning::${describe(u)} took ${wall.toFixed(0)} s - raise its entry in kSuiteShards (tools/ci-test-shard.js) and refresh tools/ci-test-times.json`);
+            log(u.name !== undefined
+                ? `::warning::${label} took ${wall.toFixed(0)} s - a shard cannot end before its longest case: split it`
+                : `::warning::${label} took ${wall.toFixed(0)} s - raise its entry in kSuiteShards (tools/ci-test-shard.js) and refresh tools/ci-test-times.json`);
         }
-    }
+    };
+    const queue = [...mine];  // longest first
+    await Promise.all(Array.from({ length: workers }, async () => { while (queue.length > 0) await runUnit(queue.shift()); }));
+    clearInterval(memoryWatch);
 
     log('--- shard summary ---');
     for (const r of results) log(`${r.rc === 0 ? 'ok  ' : 'FAIL'} ${r.wall.toFixed(0).padStart(6)} s  ${r.name}`);
-    log(`total ${results.reduce((a, r) => a + r.wall, 0).toFixed(0)} s, ${failed} failed`);
+    log(`total ${results.reduce((a, r) => a + r.wall, 0).toFixed(0)} s in ${workers} worker(s), ${failed} failed, least free memory ${(leastFree / 2 ** 30).toFixed(1)} GB`);
     if (failedCases.length > 0) {
         log(`::notice title=${failedCases.length} failed test case(s) on ${osName} shard ${shardIndex}::${annotation(failedCases.join('\n'))}`);
     }
@@ -381,11 +383,14 @@ const property = (s) => annotation(s).replace(/:/g, '%3A').replace(/,/g, '%2C');
     // download logs or artifacts. tools/refresh-ci-test-times.js --run <id> rewrites ci-test-times.json from them.
     if (!dryRun) {
         const lane = longLane ? 'long' : sanitizeLane ? 'sanitize' : 'per-push';
-        // Passing suite/slice units only: a crash cuts a run short, and long-lane case units have their own times.
+        // Passing suite/slice units only: a crash cuts a run short.
         const units = results.filter((r) => r.unit.name === undefined && r.rc === 0).map((r) => ({
             suite: r.unit.suite, idx: r.unit.idx || 0, k: r.unit.k || 1, wall: Math.round(r.wall), est: Math.round(r.unit.est),
         }));
-        log(`::notice title=${kTimesTitle}::${annotation(JSON.stringify({ os: osName, lane, shard: shardIndex, count: shardCount, units }))}`);
+        // Long-lane cases, red ones included: a red render has run to its end too.
+        const cases = {};
+        for (const r of results) if (r.unit.name !== undefined) (cases[r.unit.suite] = cases[r.unit.suite] || {})[r.unit.name] = Math.ceil(r.wall);
+        log(`::notice title=${kTimesTitle}::${annotation(JSON.stringify({ os: osName, lane, shard: shardIndex, count: shardCount, units, cases }))}`);
         // Estimates more than 2x and two minutes off unbalance the shards: say so once, with the fix.
         const stale = units.filter((x) => Math.abs(x.wall - x.est) > Math.max(120, x.est));
         if (stale.length > 0) {

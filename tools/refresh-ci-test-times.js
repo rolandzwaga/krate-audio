@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// refresh-ci-test-times.js - rewrite the per_push table of tools/ci-test-times.json from one CI run's measured times.
+// refresh-ci-test-times.js - rewrite the per_push and long_cases tables of tools/ci-test-times.json from the measured
+// times of one run: a CI run fills per_push, a run of long-tests-nightly.yml fills long_cases.
 //
 // WHY: tools/ci-test-shard.js balances the per-push shard matrix by these times, and they were refreshed by hand from
 // job logs. The table went stale for seven weeks: membrum_tests said 31 s and ran 1743 s on Windows (run 46259731904,
@@ -52,6 +53,16 @@ function suiteSeconds(reports) {
     return { perOs, incomplete };
 }
 
+// Long lane: { suite: { case: seconds } } of the whole run, or null when the run has no long lane. It replaces the old
+// table as a whole, so a renamed or deleted case leaves it; a case the run did not reach counts as unknown again.
+function longCaseSeconds(reports) {
+    const long = reports.filter((r) => r.lane === 'long' && r.cases);
+    if (long.length === 0) return null;
+    const out = {};
+    for (const r of long) for (const [suite, cases] of Object.entries(r.cases)) out[suite] = { ...out[suite], ...cases };
+    return out;
+}
+
 // Slowest OS per measured suite; unmeasured suites keep their old entry, new suites are appended.
 function mergeTimes(old, perOs) {
     const next = { ...old };
@@ -71,7 +82,8 @@ function selfTest() {
         { os: 'windows', lane: 'per-push', units: [{ suite: 'a_tests', idx: 1, k: 2, wall: 120 }, { suite: 'c_tests', idx: 0, k: 3, wall: 50 }] },
         { os: 'windows', lane: 'per-push', units: [{ suite: 'a_tests', idx: 1, k: 2, wall: 120 }] },  // re-reported slice
         { os: 'linux', lane: 'per-push', units: [{ suite: 'b_tests', idx: 0, k: 1, wall: 90 }, { suite: 'new_tests', idx: 0, k: 1, wall: 0 }] },
-        { os: 'linux', lane: 'long', units: [{ suite: 'a_tests', idx: 0, k: 1, wall: 9999 }] },
+        { os: 'linux', lane: 'long', units: [{ suite: 'a_tests', idx: 0, k: 1, wall: 9999 }], cases: { a_tests: { one: 30 } } },
+        { os: 'linux', lane: 'long', units: [], cases: { a_tests: { two: 4 }, b_tests: { one: 9 } } },
     ];
     const { perOs, incomplete } = suiteSeconds(reports);
     const next = mergeTimes({ a_tests: 5, b_tests: 5, c_tests: 5, d_tests: 7 }, perOs);
@@ -80,6 +92,9 @@ function selfTest() {
     for (const [k, v] of Object.entries(want)) if (next[k] !== v) fails.push(`${k}: got ${next[k]}, want ${v}`);
     if (Object.keys(next).length !== Object.keys(want).length) fails.push(`keys: ${Object.keys(next).join(',')}`);
     if (incomplete.length !== 1 || !incomplete[0].startsWith('windows c_tests (1/3')) fails.push(`incomplete: ${incomplete.join('; ')}`);
+    const cases = JSON.stringify(longCaseSeconds(reports));
+    if (cases !== '{"a_tests":{"one":30,"two":4},"b_tests":{"one":9}}') fails.push(`long cases: ${cases}`);
+    if (longCaseSeconds(reports.slice(0, 3)) !== null) fails.push('long cases out of a per-push run');
     if (fails.length > 0) {
         console.error(`refresh-ci-test-times self-test FAILED:\n  ${fails.join('\n  ')}`);
         process.exit(1);
@@ -115,6 +130,20 @@ function main() {
         process.exit(2);
     }
     const { jobs, reports } = fetchReports(runId);
+    const longCases = longCaseSeconds(reports);
+    if (longCases !== null) {
+        const count = Object.values(longCases).reduce((n, c) => n + Object.keys(c).length, 0);
+        const sum = Object.values(longCases).flatMap((c) => Object.values(c)).reduce((a, b) => a + b, 0);
+        console.log(`long lane: ${reports.length} of ${jobs} shard(s) reported, ${count} cases, ${(sum / 3600).toFixed(1)} h`);
+        if (reports.length !== jobs) { console.error('a shard is missing: nothing written'); process.exit(1); }
+        if (args.includes('--dry-run')) return;
+        const times = JSON.parse(fs.readFileSync(TIMES_FILE, 'utf8'));
+        times.long_cases = longCases;
+        times.long_cases_source = `run ${runId} (${new Date().toISOString().slice(0, 10)})`;
+        fs.writeFileSync(TIMES_FILE, JSON.stringify(times, null, 2) + '\n');
+        console.log(`wrote long_cases to ${path.relative(ROOT, TIMES_FILE)}`);
+        return;
+    }
     const { perOs, incomplete } = suiteSeconds(reports);
     if (Object.keys(perOs).length === 0) {
         console.error(`run ${runId}: ${jobs} shard job(s), no per-push ${kTimesTitle} annotations - nothing to refresh`);
