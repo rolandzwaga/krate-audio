@@ -79,7 +79,7 @@ At Rotation 0 the pattern starts with a hit and has its longer gaps first, so so
 
 ### Generative
 - **Spice** — Blend amount for random pattern variations (0-100%)
-- **Dice** — Re-roll the random variation seed
+- **Dice** — Roll a new random variation. Until you press it, Spice uses a fixed one, the same every time
 - **Humanize** — Subtle timing randomization (0-100%) for a more natural feel
 - **Fill** — Toggle fill mode for live performance (activates fill-conditional steps)
 
