@@ -280,7 +280,7 @@ private:
         float velocityRetain{0.0f};
         float velocityFactor{1.0f};    ///< velocityRetain ^ repeat
         float gateScale{1.0f};
-        float gateFactor{1.0f};        ///< gateScale ^ repeat
+        float gateFactor{1.0f};        ///< gateScale ^ repeat, at most kMaxGateScaling
         bool synced{false};            ///< The delay is a note value: it follows the tempo
         double delaySamples{0.0};      ///< Exact; every repeat's time is rounded from repeat x this
         int64_t origin{0};             ///< The source note (from block start), plus originFraction
@@ -365,8 +365,9 @@ private:
         // Iterative multiplication avoids std::pow on audio thread
         // float-state-ok: once per repeat, at most 16 times a chain
         echo.velocityFactor *= echo.velocityRetain;
+        // At most kMaxGateScaling: no echo is longer than 1.6 delay times (GRA-004)
         // float-state-ok: as above
-        echo.gateFactor *= echo.gateScale;
+        echo.gateFactor = std::min(echo.gateFactor * echo.gateScale, kMaxGateScaling);
 
         const int velocity = static_cast<int>(
             std::round(static_cast<float>(echo.sourceVelocity) * echo.velocityFactor));

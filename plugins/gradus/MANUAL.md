@@ -268,7 +268,7 @@ Selecting the **DELAY** tab opens a multi-knob grid editor instead of the bar-ch
 | **Feedback** | Arc knob | 0-16 repeats | Number of echo repetitions. Each repeat applies the velocity decay, pitch shift, and gate scaling. |
 | **Vel Decay** | Arc knob | 0-100% | Velocity reduction per echo repeat. 100% means each echo is silent; 0% means all echoes play at full velocity. |
 | **Pitch** | Arc knob | -24 to +24 semitones | Pitch transposition applied cumulatively per echo. For example, +7 semitones produces echoes stacked in fifths. |
-| **Gate** | Arc knob | 10-200% | Gate length scaling per echo repeat. Values below 100% progressively shorten echoes; values above 100% lengthen them. |
+| **Gate** | Arc knob | 10-200% | Gate length scaling per echo repeat. Values below 100% progressively shorten echoes; values above 100% lengthen them, up to twice the length of the unscaled echo. |
 
 ### Scrolling
 
@@ -283,7 +283,7 @@ The active toggle at the top of each column controls whether echoes are generate
 1. The arpeggiator generates an output note (with velocity, gate, pitch, and chord transforms already applied)
 2. The delay lane checks the current step's active flag
 3. If active, it schedules echo copies at intervals of the step's delay time
-4. Each successive echo applies: velocity *= (1 - decay), pitch += pitch shift, gate *= gate scaling
+4. Each successive echo applies: velocity *= (1 - decay), pitch += pitch shift, gate *= gate scaling (at most 200% in all)
 5. Echoes continue until the feedback count is exhausted or velocity drops below 1
 6. The arp note has priority: an echo that falls on a pitch the arp is holding at that moment is left out
 

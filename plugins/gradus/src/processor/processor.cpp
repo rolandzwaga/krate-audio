@@ -192,10 +192,11 @@ tresult PLUGIN_API Processor::setupProcessing(ProcessSetup& setup)
 // plays on after the keys are released) or the Source is Sequencer (it plays from the
 // transport with no key). Otherwise the audition voice's release plus the longest
 // MIDI-echo chain over the active delay steps with repeats, by MidiNoteDelay's own law
-// (scheduleEchoes): with d the step's delay (calculateDelayMs: Free clamp(ms, 10, 2000),
-// Synced the note value at the last call's tempo), n = clamp(repeats, 0, 16) and
-// g = clamp(gate scaling, 0.1, 2), the last echo ends n x d + 0.8 x d x g^n ms after its
-// source step; g^n by repeated multiplication, as scheduleEchoes does.
+// (toNextRepeat): with d the step's delay (calculateDelayMs: Free clamp(ms, 10, 2000),
+// Synced the note value at the last call's tempo), n the repeats (0 to 16) that a source
+// of velocity 127 has before the decay takes one below velocity 1, and g = clamp(gate
+// scaling, 0.1, 2), the last echo ends n x d + 0.8 x d x min(g^n, 2) ms after its source
+// step; the powers by repeated multiplication, as toNextRepeat does.
 // Relaxed atomics and processSetup.sampleRate only: no allocation, no lock, any host thread.
 uint32 PLUGIN_API Processor::getTailSamples()
 {
@@ -216,14 +217,21 @@ uint32 PLUGIN_API Processor::getTailSamples()
             ? static_cast<double>(std::clamp(cfg.delayTimeMs, MidiNoteDelay::kMinDelayTimeMs,
                                              MidiNoteDelay::kMaxDelayTimeMs))
             : static_cast<double>(Krate::DSP::dropdownToDelayMs(cfg.noteValueIndex, tempo));
-        const int n = std::clamp(cfg.feedbackCount, 0, MidiNoteDelay::kMaxFeedback);
+        const int feedback = std::clamp(cfg.feedbackCount, 0, MidiNoteDelay::kMaxFeedback);
+        const float retain = 1.0f - std::clamp(cfg.velocityDecay, 0.0f, 1.0f);
         const double g = static_cast<double>(
             std::clamp(cfg.gateScaling, MidiNoteDelay::kMinGateScaling, MidiNoteDelay::kMaxGateScaling));
         double gn = 1.0;
-        for (int k = 0; k < n; ++k) {
-            gn *= g;
+        float velocityFactor = retain;
+        int n = 0;
+        while (n < feedback && std::round(127.0f * velocityFactor) >= 1.0f) {
+            ++n;
+            velocityFactor *= retain;
+            gn = std::min(gn * g, static_cast<double>(MidiNoteDelay::kMaxGateScaling));
         }
-        echoMs = std::max(echoMs, static_cast<double>(n) * d + 0.8 * d * gn);
+        if (n > 0) {
+            echoMs = std::max(echoMs, static_cast<double>(n) * d + 0.8 * d * gn);
+        }
     }
     const double seconds = (static_cast<double>(AuditionVoice::kReleaseMs) + echoMs) / 1000.0;
     return Krate::Plugins::tailSamplesFromSeconds(seconds, processSetup.sampleRate, false);
