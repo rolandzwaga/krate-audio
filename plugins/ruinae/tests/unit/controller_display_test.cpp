@@ -254,4 +254,21 @@ TEST_CASE("Portamento Time displays in ms or s", "[controller][display]") {
     ctrl->terminate();
 }
 
+// RUI-022: the start phase of a note is an angle (MANUAL.md: 0-360 degrees), not a share of something.
+TEST_CASE("OSC Phase displays in degrees", "[controller][display]") {
+    auto* ctrl = makeControllerRaw();
+
+    for (const ParamID id : {static_cast<ParamID>(Ruinae::kOscAPhaseId), static_cast<ParamID>(Ruinae::kOscBPhaseId)}) {
+        const std::string quarter = getDisplayString(ctrl, id, 0.25);
+        const std::string full = getDisplayString(ctrl, id, 1.0);
+        INFO("parameter " << id << ": \"" << quarter << "\", \"" << full << "\"");
+        CHECK(quarter.starts_with("90"));
+        CHECK(quarter.find('%') == std::string::npos);
+        CHECK(full.starts_with("360"));
+        CHECK(getDisplayString(ctrl, id, 0.0).starts_with("0"));
+    }
+
+    ctrl->terminate();
+}
+
 }} // namespace KRATE_UNITY_ID

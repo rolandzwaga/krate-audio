@@ -892,6 +892,12 @@ public:
         oscB_.setPhaseMode(mode);
     }
 
+    /// @brief Stub for the failing test of RUI-022 (audit task T1.15): no effect yet.
+    void setOscAStartPhase([[maybe_unused]] float cycles) noexcept {}
+
+    /// @brief Stub for the failing test of RUI-022 (audit task T1.15): no effect yet.
+    void setOscBStartPhase([[maybe_unused]] float cycles) noexcept {}
+
     /// @brief Set OSC A coarse tuning in semitones [-48, +48].
     void setOscATuneSemitones(float semitones) noexcept {
         if (detail::isNaN(semitones) || detail::isInf(semitones)) return;

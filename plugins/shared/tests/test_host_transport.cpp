@@ -474,4 +474,86 @@ TEST_CASE("HostTransport_NoContext", "[shared][host-transport]")
     CHECK(ctx.transportPositionSamples == -1);
 }
 
+// RUI-008: VST3 gives one tempo per block, the one at its start. When the tempo falls inside the block, the next
+// call starts earlier than that tempo predicts, although the transport ran on.
+TEST_CASE("HostTransport_TempoDropInsideABlockIsNotALoop", "[shared][host-transport]")
+{
+    constexpr double kFs = 44100.0;
+    HostTransport t;
+    auto loopedAt = [&](double tempo, double ppq, std::size_t samples, double cycleEnd = 0.0) {
+        ProcessContext pc = makeContext(kPlayingAll, tempo, ppq, kFs);
+        if (cycleEnd > 0.0) {
+            pc.state |= ProcessContext::kCycleValid | ProcessContext::kCycleActive;
+            pc.cycleStartMusic = 0.0;
+            pc.cycleEndMusic = cycleEnd;
+        }
+        t.begin(&pc, kFs, samples);
+        return t.looped();
+    };
+    // The quarters `samples` samples last at `tempo`.
+    auto quarters = [](double samples, double tempo) { return samples / kFs * tempo / 60.0; };
+
+    SECTION("a step from 120 to 90 BPM in mid-block")
+    {
+        CHECK_FALSE(loopedAt(120.0, 8.0, 512));
+        const double next = 8.0 + quarters(256.0, 120.0) + quarters(256.0, 90.0);
+        CHECK_FALSE(loopedAt(90.0, next, 512));
+        CHECK_FALSE(loopedAt(90.0, next + quarters(512.0, 90.0), 512));
+    }
+
+    SECTION("a step from 90 to 120 BPM in mid-block")
+    {
+        CHECK_FALSE(loopedAt(90.0, 8.0, 512));
+        CHECK_FALSE(loopedAt(120.0, 8.0 + quarters(256.0, 90.0) + quarters(256.0, 120.0), 512));
+    }
+
+    SECTION("a ramp from 120 to 60 BPM, and a jump back inside it")
+    {
+        constexpr double kRampSeconds = 2.667;
+        constexpr double kFallPerSecond = 60.0 / kRampSeconds;
+        constexpr std::size_t kN = 1024;
+        auto tempoAt = [&](double seconds) { return 120.0 - kFallPerSecond * seconds; };
+        auto ppqAt = [&](double seconds) {
+            return 8.0 + (120.0 * seconds - 0.5 * kFallPerSecond * seconds * seconds) / 60.0;
+        };
+        const auto calls = static_cast<std::size_t>(kRampSeconds * kFs) / kN;
+        std::size_t falseLoops = 0;
+        for (std::size_t call = 0; call < calls; ++call) {
+            const double seconds = static_cast<double>(call * kN) / kFs;
+            if (loopedAt(tempoAt(seconds), ppqAt(seconds), kN)) ++falseLoops;
+        }
+        INFO(calls << " calls");
+        CHECK(falseLoops == 0);
+
+        // The host loops inside the ramp: 4 quarters back from where it would have been.
+        const double seconds = static_cast<double>(calls * kN) / kFs;
+        CHECK(loopedAt(tempoAt(seconds), ppqAt(seconds) - 4.0, kN));
+    }
+
+    SECTION("real loops are still found")
+    {
+        // A loop of a sixteenth, at a constant tempo.
+        CHECK_FALSE(loopedAt(120.0, 8.0, 512));
+        CHECK(loopedAt(120.0, 8.0 + quarters(512.0, 120.0) - 0.25, 512));
+        // The same loop, with the tempo falling to 90 BPM at the jump, and rising to 120 BPM at the next one.
+        CHECK(loopedAt(90.0, 8.0 + 2.0 * quarters(512.0, 120.0) - 0.5, 512));
+        CHECK(loopedAt(120.0, 8.0 + 2.0 * quarters(512.0, 120.0) + quarters(512.0, 90.0) - 0.75, 512));
+    }
+
+    SECTION("with the fold at the cycle end")
+    {
+        t.setFoldsAtCycleEnd(true);
+        // The cycle 0 to 4 wraps 441 samples into a call of 1024, the tempo falls 71 samples later. The call reports
+        // the wrap itself, and the next one runs on behind the cycle start: no second loop.
+        constexpr double kStart = 4.0 - 0.02;
+        CHECK_FALSE(loopedAt(120.0, kStart, 1024, 4.0));
+        REQUIRE(t.wrapOffset() == 441);
+        const double next = kStart + quarters(512.0, 120.0) + quarters(512.0, 90.0) - 4.0;
+        CHECK_FALSE(loopedAt(90.0, next, 1024, 4.0));
+        // A jump back to the cycle start from the middle of the cycle is a loop.
+        CHECK_FALSE(loopedAt(90.0, 2.0, 1024, 4.0));
+        CHECK(loopedAt(90.0, 0.0, 1024, 4.0));
+    }
+}
+
 }} // namespace KRATE_UNITY_ID

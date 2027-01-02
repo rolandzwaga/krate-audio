@@ -6221,7 +6221,7 @@ TEST_CASE("HarmonizerEngine phase vocoder puts the energy at the shifted pitch",
 // A splice keeps a tone in phase only when it jumps a whole number of periods. The
 // offsets a splice may choose from have to hold a multiple of every period.
 TEST_CASE("HarmonizerEngine PitchSync is in tune for every note at an octave and above",
-          "[systems][harmonizer][pitch-sync][.][parked]") {
+          "[systems][harmonizer][pitch-sync]") {
     for (const double sampleRate : {44100.0, 48000.0}) {
         for (const int semitones : {11, 12, 16, 19, 24}) {
             for (int note = 50; note <= 78; ++note) {
@@ -6241,7 +6241,7 @@ TEST_CASE("HarmonizerEngine PitchSync is in tune for every note at an octave and
 // 2 cents at a fifth and by 6 at an octave down. At these intervals the search always
 // holds a multiple of the period, so the rounding is all that is left.
 TEST_CASE("HarmonizerEngine PitchSync splices at the true period, not at whole samples",
-          "[systems][harmonizer][pitch-sync][.][parked]") {
+          "[systems][harmonizer][pitch-sync]") {
     for (const int semitones : {-12, -7, 5, 7}) {
         for (int note = 45; note <= 84; ++note) {
             const double target = harmonyNoteHz(note + semitones);

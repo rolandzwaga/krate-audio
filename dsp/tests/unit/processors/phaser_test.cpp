@@ -20,8 +20,10 @@
 
 #include "render_fingerprint.h"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
+#include <memory>
 #include <numbers>
 #include <chrono>
 #include <vector>
@@ -1559,6 +1561,9 @@ TEST_CASE("Phaser - Sweep range covers sufficient octaves", "[Phaser][PhaserFix]
     // frequencies and find the FIRST notch (lowest-frequency dip) in each case.
     // Notch positions scale proportionally with the allpass break frequency.
     // Comparing notch positions at the expected sweep endpoints proves the range.
+    // Each notch has to be where theory puts it: four first-order stages reach -180
+    // degrees where each has turned by -45, at tan(22.5 deg) = 0.414 of the break
+    // frequency on the bilinear scale (RUI-021).
 
     constexpr float kSampleRate = 44100.0f;
     constexpr size_t kFFTSize = 8192;
@@ -1569,6 +1574,7 @@ TEST_CASE("Phaser - Sweep range covers sufficient octaves", "[Phaser][PhaserFix]
     const float expectedMaxFreq = 1000.0f * std::pow(2.0f, 1.75f);   // ~3364 Hz
 
     // Helper: measure first notch frequency from impulse response
+    // (0 when the response has none below 18 kHz)
     auto findFirstNotchFreq = [&](float centerFreq) -> float {
         Phaser phaser;
         phaser.prepare(static_cast<double>(kSampleRate));
@@ -1629,6 +1635,7 @@ TEST_CASE("Phaser - Sweep range covers sufficient octaves", "[Phaser][PhaserFix]
             }
         }
 
+        if (!inDip) return 0.0f;
         return static_cast<float>(dipMinBin) * kSampleRate / static_cast<float>(kFFTSize);
     };
 
@@ -1640,6 +1647,18 @@ TEST_CASE("Phaser - Sweep range covers sufficient octaves", "[Phaser][PhaserFix]
     INFO("At min center (" << expectedMinFreq << " Hz): first notch at " << notchAtMin << " Hz");
     INFO("At max center (" << expectedMaxFreq << " Hz): first notch at " << notchAtMax << " Hz");
     INFO("At 1000 Hz center: first notch at " << notchAtCenter << " Hz");
+
+    auto expectedFirstNotch = [&](float centerFreq) {
+        constexpr float kPiF = std::numbers::pi_v<float>;
+        return kSampleRate / kPiF
+               * std::atan(std::tan(kPiF * centerFreq / kSampleRate) * std::tan(kPiF / 8.0f));
+    };
+    constexpr float kBinHz = kSampleRate / static_cast<float>(kFFTSize);
+    CHECK(notchAtMin == Approx(expectedFirstNotch(expectedMinFreq)).margin(kBinHz));
+    CHECK(notchAtMax == Approx(expectedFirstNotch(expectedMaxFreq)).margin(kBinHz));
+    CHECK(notchAtCenter == Approx(expectedFirstNotch(1000.0f)).margin(kBinHz));
+    REQUIRE(notchAtMin > 0.0f);
+    REQUIRE(notchAtMax > 0.0f);
 
     // Notch position should scale with center frequency
     float notchRangeOctaves = std::log2(notchAtMax / notchAtMin);
@@ -1688,13 +1707,14 @@ TEST_CASE("Phaser - Sweep range symmetric in octaves around center", "[Phaser][P
     auto outSpecLow = measureSpectrum(outputLow.data(), kFFTSize, kFFTSize, kSampleRate);
     auto inSpec = measureSpectrum(noise.data(), kFFTSize, kFFTSize, kSampleRate);
 
-    // Find notch frequency for LFO near -1
-    const size_t binSearch = static_cast<size_t>(10000.0f * static_cast<float>(kFFTSize) / kSampleRate);
+    // Find the first notch for LFO near -1. Four stages also have a second one, 2.5
+    // octaves above it: search below 600 Hz, where only the first can be (RUI-021).
+    const size_t binSearch = static_cast<size_t>(600.0f * static_cast<float>(kFFTSize) / kSampleRate);
     const size_t binStart = static_cast<size_t>(50.0f * static_cast<float>(kFFTSize) / kSampleRate);
 
     auto findNotchFreq = [&](const std::vector<float>& outSpec) -> float {
-        float minDb = 0.0f;
-        size_t minBin = binStart;
+        float minDb = -12.0f;  // anything shallower is no notch
+        size_t minBin = 0;
         for (size_t bin = binStart; bin <= binSearch && bin < outSpec.size(); ++bin) {
             if (inSpec[bin] < 1e-8f) continue;
             float db = toDb(outSpec[bin]) - toDb(inSpec[bin]);
@@ -1705,15 +1725,23 @@ TEST_CASE("Phaser - Sweep range symmetric in octaves around center", "[Phaser][P
 
     float notchLow = findNotchFreq(outSpecLow);
 
-    // Now measure symmetry: distance in octaves from center should be similar above and below
-    float octavesBelow = std::log2(kCenterFreq / notchLow);
-
     INFO("Notch at LFO=-1: " << notchLow << " Hz");
+    REQUIRE(notchLow > 0.0f);
+
+    // Now measure symmetry: distance in octaves from center should be similar above and below.
+    // The first notch of four stages lies at tan(22.5 deg) of the break frequency (bilinear
+    // scale), so the distance is the one to where the notch is with the LFO at the center.
+    constexpr float kPiF = std::numbers::pi_v<float>;
+    const float notchAtCenter = kSampleRate / kPiF
+        * std::atan(std::tan(kPiF * kCenterFreq / kSampleRate) * std::tan(kPiF / 8.0f));
+    float octavesBelow = std::log2(notchAtCenter / notchLow);
+
     INFO("Octaves below center: " << octavesBelow);
 
     // With octave-based formula at depth=0.5, octaves below center should be significant (>1.5)
     // With linear formula, octaves below = log2(1000/500) = 1.0
     REQUIRE(octavesBelow > 1.4f);
+    REQUIRE(octavesBelow == Approx(1.75f).margin(0.25f));
 }
 
 TEST_CASE("Phaser - Feedback resonance from allpass output", "[Phaser][PhaserFix]") {
@@ -1724,7 +1752,9 @@ TEST_CASE("Phaser - Feedback resonance from allpass output", "[Phaser][PhaserFix
     constexpr size_t kNumBlocks = 16;
     constexpr size_t kTotalSamples = kFFTSize * kNumBlocks;
 
-    auto measurePeakToNotch = [&](float feedback) -> float {
+    // The highest peak against the input. The notches are nulls with or without
+    // feedback, so a peak-to-notch ratio measures only the FFT's floor (RUI-021).
+    auto measurePeak = [&](float feedback) -> float {
         Phaser phaser;
         phaser.prepare(static_cast<double>(kSampleRate));
         phaser.setNumStages(4);
@@ -1750,24 +1780,22 @@ TEST_CASE("Phaser - Feedback resonance from allpass output", "[Phaser][PhaserFix
         const size_t binLow = static_cast<size_t>(200.0f * static_cast<float>(kFFTSize) / kSampleRate);
         const size_t binHigh = static_cast<size_t>(5000.0f * static_cast<float>(kFFTSize) / kSampleRate);
 
-        float minDb = 0.0f, maxDb = -200.0f;
+        float maxDb = -200.0f;
         for (size_t bin = binLow; bin <= binHigh && bin < outSpec.size(); ++bin) {
             if (inSpec[bin] < 1e-8f) continue;
-            float db = toDb(outSpec[bin]) - toDb(inSpec[bin]);
-            if (db < minDb) minDb = db;
-            if (db > maxDb) maxDb = db;
+            maxDb = std::max(maxDb, toDb(outSpec[bin]) - toDb(inSpec[bin]));
         }
-        return maxDb - minDb;
+        return maxDb;
     };
 
-    float peakToNotchNoFb = measurePeakToNotch(0.0f);
-    float peakToNotchWithFb = measurePeakToNotch(0.9f);
+    float peakNoFb = measurePeak(0.0f);
+    float peakWithFb = measurePeak(0.9f);
 
-    INFO("Peak-to-notch without feedback: " << peakToNotchNoFb << " dB");
-    INFO("Peak-to-notch with feedback=0.9: " << peakToNotchWithFb << " dB");
+    INFO("Peak without feedback: " << peakNoFb << " dB");
+    INFO("Peak with feedback=0.9: " << peakWithFb << " dB");
 
-    // Feedback should increase peak-to-notch ratio significantly (>6 dB)
-    REQUIRE(peakToNotchWithFb > peakToNotchNoFb + 6.0f);
+    // Feedback should raise the peaks significantly (>6 dB)
+    REQUIRE(peakWithFb > peakNoFb + 6.0f);
 }
 
 // ==============================================================================
@@ -1897,6 +1925,74 @@ TEST_CASE("Phaser stereo render is unchanged", "[phaser][golden]") {
     INFO("worst metric relative error " << cmp.worstMetricRelativeError
                                         << ", worst sample error " << cmp.worstSampleError);
     CHECK(cmp.withinTolerance());
+}
+
+// =============================================================================
+// RUI-021: the notches sit at the set centre frequency
+// =============================================================================
+// A first-order allpass turns the phase by -90 degrees at its break frequency. Two of them in
+// series turn it by -180 degrees there, so dry + wet cancels exactly at the centre; far above
+// it the turn closes to -360 degrees and dry + wet doubles (J. O. Smith, "Physical Audio Signal
+// Processing", section "Phasing with First-Order Allpass Filters").
+TEST_CASE("Phaser - two-stage notch sits at the centre frequency", "[Phaser]") {
+    // The level of the last 0.25 s of a 1 s sine against the input, after 1 s of silence:
+    // mono process(), and the two channels of processStereo().
+    struct Levels {
+        double monoDb;
+        double leftDb;
+        double rightDb;
+    };
+    auto measure = [](double sampleRate, float centreHz, double toneHz) {
+        auto makePhaser = [&] {
+            auto phaser = std::make_unique<Phaser>();
+            phaser->prepare(sampleRate);
+            phaser->setNumStages(2);
+            phaser->setDepth(0.0f);
+            phaser->setFeedback(0.0f);
+            phaser->setMix(1.0f);
+            phaser->setCenterFrequency(centreHz);
+            return phaser;
+        };
+        const auto second = static_cast<size_t>(sampleRate);
+        std::vector<float> input(2 * second, 0.0f);
+        const double step = 2.0 * std::numbers::pi * toneHz / sampleRate;
+        for (size_t i = second; i < input.size(); ++i) {
+            input[i] = static_cast<float>(0.5 * std::sin(step * static_cast<double>(i - second)));
+        }
+        std::vector<float> mono = input;
+        makePhaser()->processBlock(mono.data(), mono.size());
+        std::vector<float> left = input;
+        std::vector<float> right = input;
+        makePhaser()->processStereo(left.data(), right.data(), left.size());
+
+        const size_t window = second / 4;
+        auto power = [window](const std::vector<float>& x) {
+            double sum = 0.0;
+            for (size_t i = x.size() - window; i < x.size(); ++i) sum += static_cast<double>(x[i]) * x[i];
+            return sum;
+        };
+        const double inputPower = power(input);
+        auto levelDb = [&](const std::vector<float>& x) {
+            return 10.0 * std::log10(std::max(power(x), 1e-20) / inputPower);
+        };
+        return Levels{.monoDb = levelDb(mono), .leftDb = levelDb(left), .rightDb = levelDb(right)};
+    };
+
+    for (const double sampleRate : {44100.0, 48000.0, 96000.0}) {
+        for (const float centreHz : {300.0f, 1000.0f, 3000.0f}) {
+            const Levels notch = measure(sampleRate, centreHz, static_cast<double>(centreHz));
+            const Levels above = measure(sampleRate, centreHz, 20000.0);
+            INFO(sampleRate << " Hz, centre " << centreHz << " Hz: at the centre " << notch.monoDb << " dB mono, "
+                            << notch.leftDb << " / " << notch.rightDb << " dB stereo; at 20 kHz " << above.monoDb
+                            << " dB mono, " << above.leftDb << " / " << above.rightDb << " dB stereo");
+            CHECK(notch.monoDb <= -20.0);
+            CHECK(notch.leftDb <= -20.0);
+            CHECK(notch.rightDb <= -20.0);
+            CHECK(above.monoDb >= 0.0);
+            CHECK(above.leftDb >= 0.0);
+            CHECK(above.rightDb >= 0.0);
+        }
+    }
 }
 
 }} // namespace KRATE_UNITY_ID

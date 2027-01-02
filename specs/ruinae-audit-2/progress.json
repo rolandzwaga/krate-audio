@@ -1,9 +1,6 @@
 {
  "version": 1,
- "blocked": {
-  "T1.11": "QUESTION: The fix works (every note within 8 cents at +11 to +24 st, within 0.5 cents at -12 to +7), but Iterum uses the same pitch shifter in Shimmer and in Freeze's Harmonic Drones. In Iterum's nightly block-rate tests 20 rows (sample rate against 44.1 kHz) turn red that were green, and 19 listed rows turn green. May these 20 rows be listed in plugins/iterum/tests/block_rate_baseline.txt? The repository forbids new rows without your word. MEASURED: 18 of the rows are in the Shimmer presets and the Freeze preset Harmonic Bed (Vocal Halo, Dark Shimmer, Fifth Up, Octave Below), 2 are the Freeze drones peak at 88.2 and 96 kHz. Most of them are noise of the measurement: at 44.1 kHz alone, moving the input by an eighth of a sample changes the left/right correlation of Vocal Halo from 0.427 to 0.295 and of Fifth Up from 0.372 to 0.220 (bar 0.05), the peak of Fifth Up from -6.89 to -8.07 dBFS (bar 0.5 dB) and echo_ms[2] of Octave Below from 1858 to 2118 ms (bar 37). Only Octave Below differs steadily: correlation 0.11 to 0.18 at 44.1 kHz against 0.37 to 0.43 above it, release 9.2 against 13.8 ms; five of its rows were listed already, for 48 and 96 kHz. Without the refinement of RUI-083 ten rows fail, mostly other ones. specs/block-rate-audit/measurements/T5.77-shimmer-peak.md found the same instability in December. RECOMMENDED: yes. List the 20 rows with the mark of this ruling, remove the 19 stale ones, and bring the fix back by reverting 42edd0de and 96baea94 and un-parking its two tests. It also puts Iterum's Shimmer in tune. ALTERNATIVE: use the new splice only in Ruinae's harmonizer; Iterum then stays as it is, out of tune included, and the shifter has two behaviours to maintain.",
-  "T1.12": "QUESTION: The fix works (the frozen tone keeps 91 to 100 % of its energy at its own pitch, before 0 to 11 %), but Iterum's Spectral mode uses the same code. For its preset Spectral Freeze 9 rows of the nightly block-rate tests turn red that were green: echo_ms[1], [2] and [3] at 48, 96 and 192 kHz. May these 9 rows be listed in plugins/iterum/tests/block_rate_baseline.txt? The repository forbids new rows without your word. MEASURED: 437.6 / 774.8 / 945.0 ms at all three rates against 463.9 / 742.6 / 974.9 ms at 44.1 kHz, unchanged when the input moves by up to 0.6 of a sample. A held sound has no echoes; the test picks the largest ripple of the hum. The ripple follows the FFT frame, a power of two: 92.9 ms at 44.1 kHz, 85.3 ms at the other rates. That is finding BR-165 / BR-010, under which 11 rows of this preset are listed already (echo_ms[0] among them). No change inside this task can make the frames equally long. RECOMMENDED: yes. List the 9 rows as BR-165 with the mark of this ruling, bring the fix back by reverting a9afe2be and un-parking its test, and make mixFrozenSpectrum const (the clang-tidy warning of the last round). ALTERNATIVE: the new freeze only in Ruinae, behind a switch in the shared class; Iterum and Seraphis keep the buzz."
- },
+ "blocked": {},
  "batches": [
   {
    "n": 1,
@@ -430,6 +427,174 @@
     ],
     "checked_with": "validator"
    }
+  },
+  {
+   "n": 3,
+   "tasks": [
+    "T1.4",
+    "T1.11",
+    "T1.12",
+    "T1.14",
+    "T1.15"
+   ],
+   "base": "4a0a7334c69819b32f96a4acdf719872aa50ff4e",
+   "cases": [
+    {
+     "task": "T1.4",
+     "findings": [
+      "RUI-008"
+     ],
+     "exe": "shared_tests",
+     "name": "HostTransport_TempoDropInsideABlockIsNotALoop",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/shared/tests/test_host_transport.cpp:500: FAILED:\n  CHECK_FALSE( loopedAt(90.0, next, 512) )\nwith expansion:\n  !true\n\n-------------------------------------------------------------------------------\nHostTransport_TempoDropInsideABlockIsNotALoop\n  a ramp from 120 to 60 BPM, and a jump back inside it\n-------------------------------------------------------------------------------\n/home/user/krate-audio/plugins/shared/tests/test_host_transport.cpp:510",
+      "head": "4a0a7334c69819b32f96a4acdf719872aa50ff4e",
+      "body": "f877638034115459bf77cae142febb50dd41951a"
+     }
+    },
+    {
+     "task": "T1.4",
+     "findings": [
+      "RUI-008"
+     ],
+     "exe": "ruinae_tests",
+     "name": "Ruinae_Arp_TempoDropDoesNotRestartThePattern",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/ruinae/tests/unit/processor/arp_integration_test.cpp:4769: FAILED:\n  CHECK( notes.size() == static_cast<size_t>(endPpq / kStepQuarters) + 1 )\nwith expansion:\n  11 == 10\nwith message:\n  NoteOns: 60@0.000000 64@0.500000 60@0.716916 64@1.000011 67@1.500011 60@2.\n  000011 64@2.500011 67@3.000011 60@3.500011 64@4.000011 67@4.500011 \n\n/home/user/krate-audio/plugins/ruinae/tests/unit/processor/arp_integration_test.cpp:4777: FAILED:\n  CHECK( offGrid == 0 )",
+      "head": "4a0a7334c69819b32f96a4acdf719872aa50ff4e",
+      "body": "830a7681e7dd3b09a90d51a60d54b29e9f23c0bd"
+     }
+    },
+    {
+     "task": "T1.11",
+     "findings": [
+      "RUI-018"
+     ],
+     "exe": "dsp_systems_tests",
+     "name": "HarmonizerEngine PitchSync is in tune for every note at an octave and above",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/dsp/tests/unit/systems/harmonizer_engine_test.cpp:6233: FAILED:\n  CHECK( std::abs(cents) <= 8.0 )\nwith expansion:\n  35.64762683792945097 <= 8.0\nwith message:\n  44100 Hz, MIDI 62 at +11 st: -35.6476 cents\n\n/home/user/krate-audio/dsp/tests/unit/systems/harmonizer_engine_test.cpp:6233: FAILED:\n  CHECK( std::abs(cents) <= 8.0 )\nwith expansion:",
+      "head": "4a0a7334c69819b32f96a4acdf719872aa50ff4e",
+      "body": "10ed42f1f81fd59402f6754a76cc5a20ed46c963"
+     }
+    },
+    {
+     "task": "T1.11",
+     "findings": [
+      "RUI-083"
+     ],
+     "exe": "dsp_systems_tests",
+     "name": "HarmonizerEngine PitchSync splices at the true period, not at whole samples",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/dsp/tests/unit/systems/harmonizer_engine_test.cpp:6252: FAILED:\n  CHECK( std::abs(cents) <= 0.5 )\nwith expansion:\n  1.87024888324757432 <= 0.5\nwith message:\n  MIDI 46 at -12 st: -1.87025 cents\n\n/home/user/krate-audio/dsp/tests/unit/systems/harmonizer_engine_test.cpp:6252: FAILED:\n  CHECK( std::abs(cents) <= 0.5 )\nwith expansion:",
+      "head": "4a0a7334c69819b32f96a4acdf719872aa50ff4e",
+      "body": "b3e3281aeb521fed1d889fbb64bec77a73f7fa53"
+     }
+    },
+    {
+     "task": "T1.12",
+     "findings": [
+      "RUI-019"
+     ],
+     "exe": "dsp_effects_tests",
+     "name": "SpectralDelay freeze holds the pitch of the frozen sound",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/dsp/tests/unit/effects/spectral_delay_test.cpp:4550: FAILED:\n  CHECK( share >= 0.90 )\nwith expansion:\n  0.00000000000216903 >= 0.90000000000000002\nwith message:\n  FFT 1024, 220 Hz, left: 2.16903e-10 % of the held energy at the tone,\n  strongest line 258.538 Hz, RMS 0.152066\n\n/home/user/krate-audio/dsp/tests/unit/effects/spectral_delay_test.cpp:4550: FAILED:\n  CHECK( share >= 0.90 )",
+      "head": "4a0a7334c69819b32f96a4acdf719872aa50ff4e",
+      "body": "c923b701613951d8f60f3786c76440aeadaed5bb"
+     }
+    },
+    {
+     "task": "T1.14",
+     "findings": [
+      "RUI-021"
+     ],
+     "exe": "dsp_processors_tests",
+     "name": "Phaser - two-stage notch sits at the centre frequency",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/dsp/tests/unit/processors/phaser_test.cpp:1988: FAILED:\n  CHECK( notch.monoDb <= -20.0 )\nwith expansion:\n  6.02059626498762945 <= -20.0\nwith message:\n  44100 Hz, centre 300 Hz: at the centre 6.0206 dB mono, 6.0206 / 6.0206 dB\n  stereo; at 20 kHz 5.65368 dB mono, 5.65368 / 5.65368 dB stereo\n\n/home/user/krate-audio/dsp/tests/unit/processors/phaser_test.cpp:1989: FAILED:\n  CHECK( notch.leftDb <= -20.0 )",
+      "head": "4a0a7334c69819b32f96a4acdf719872aa50ff4e",
+      "body": "ae0b3298f7c52e0316da574df3d2719b317a35c1"
+     }
+    },
+    {
+     "task": "T1.14",
+     "findings": [
+      "RUI-021"
+     ],
+     "exe": "dsp_processors_tests",
+     "name": "Phaser - Sweep range covers sufficient octaves",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/dsp/tests/unit/processors/phaser_test.cpp:1657: FAILED:\n  CHECK( notchAtMin == Approx(expectedFirstNotch(expectedMinFreq)).margin(kBinHz) )\nwith expansion:\n  0.0f == Approx( 123.1616668701171875 )\nwith messages:\n  At min center (297.302 Hz): first notch at 0 Hz\n  At max center (3363.59 Hz): first notch at 14567.2 Hz\n  At 1000 Hz center: first notch at 0 Hz\n\n/home/user/krate-audio/dsp/tests/unit/processors/phaser_test.cpp:1658: FAILED:",
+      "head": "4a0a7334c69819b32f96a4acdf719872aa50ff4e",
+      "body": "f385be42f6a58b6a0fdac020faa582be345f8cfe"
+     }
+    },
+    {
+     "task": "T1.14",
+     "findings": [
+      "RUI-021"
+     ],
+     "exe": "dsp_processors_tests",
+     "name": "Phaser - Sweep range symmetric in octaves around center",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/dsp/tests/unit/processors/phaser_test.cpp:1729: FAILED:\n  REQUIRE( notchLow > 0.0f )\nwith expansion:\n  0.0f > 0.0f\nwith message:\n  Notch at LFO=-1: 0 Hz\n\n===============================================================================\ntest cases: 1 | 1 failed\nassertions: 1 | 1 failed",
+      "head": "4a0a7334c69819b32f96a4acdf719872aa50ff4e",
+      "body": "1f8f46876ac1bde32d53195ae3121b526bb68180"
+     }
+    },
+    {
+     "task": "T1.15",
+     "findings": [
+      "RUI-022"
+     ],
+     "exe": "ruinae_tests",
+     "name": "OSC Phase sets the start phase of a note",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/ruinae/tests/unit/vst/voice_osc_param_test.cpp:424: FAILED:\n  CHECK( worst <= 1e-4f )\nwith expansion:\n  0.256095588f <= 0.0001f\n\n-------------------------------------------------------------------------------\nOSC Phase sets the start phase of a note\n  Phase 0.25 starts the sine elsewhere than Phase 0\n-------------------------------------------------------------------------------\n/home/user/krate-audio/plugins/ruinae/tests/unit/vst/voice_osc_param_test.cpp:427",
+      "head": "4a0a7334c69819b32f96a4acdf719872aa50ff4e",
+      "body": "d9a340e280163ef60e1b905974c4aaff06c99391"
+     }
+    },
+    {
+     "task": "T1.15",
+     "findings": [
+      "RUI-022"
+     ],
+     "exe": "ruinae_tests",
+     "name": "OSC A and B Phase parameters set the start phase of every note",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/ruinae/tests/unit/vst/voice_osc_param_test.cpp:552: FAILED:\n  CHECK( phaseDistance(shift, knob) <= 0.01 )\nwith expansion:\n  0.25 <= 0.01\nwith message:\n  OSC A, Phase knob at 0.25: the note starts 0 degrees further than with the\n  knob at 0\n\n/home/user/krate-audio/plugins/ruinae/tests/unit/vst/voice_osc_param_test.cpp:552: FAILED:\n  CHECK( phaseDistance(shift, knob) <= 0.01 )",
+      "head": "4a0a7334c69819b32f96a4acdf719872aa50ff4e",
+      "body": "15080088e558a4d61fb34fec626a658254d5115d"
+     }
+    },
+    {
+     "task": "T1.15",
+     "findings": [
+      "RUI-022"
+     ],
+     "exe": "ruinae_tests",
+     "name": "OSC Phase displays in degrees",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/ruinae/tests/unit/controller_display_test.cpp:265: FAILED:\n  CHECK( quarter.starts_with(\"90\") )\nwith expansion:\n  false\nwith message:\n  parameter 104: \"25%\", \"100%\"\n\n/home/user/krate-audio/plugins/ruinae/tests/unit/controller_display_test.cpp:266: FAILED:\n  CHECK( quarter.find('%') == std::string::npos )\nwith expansion:",
+      "head": "4a0a7334c69819b32f96a4acdf719872aa50ff4e",
+      "body": "0f0db8dcbd6c306f18b570a4c1916d3f9e7abef7"
+     }
+    }
+   ],
+   "closed": null
   }
  ]
 }
