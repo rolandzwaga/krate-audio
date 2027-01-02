@@ -94,4 +94,35 @@ TEST_CASE("Gradus_AuditionVoiceSpectrumMatches44k1", "[gradus][audition][sample_
     }
 }
 
+// The wave ran on from note to note, so its place at a note-on was the sum of the lengths of all notes before, each
+// rounded to whole samples of the rate: after a few notes the same note had another phase at another rate (Gradus audit
+// T3.9, follow-up: the Metamorphosis row of Gradus_BlockRate_Presets_Rate_0).
+TEST_CASE("Gradus_AuditionVoiceStartsEveryNoteAlike", "[gradus][audition][sample_rate]") {
+    constexpr double kRate = 44100.0;
+    constexpr std::size_t kHeld = 3001;      // 68 ms, no whole number of cycles of either note
+    constexpr std::size_t kReleased = 2000;  // longer than the release (30 ms): the voice ends
+    Gradus::AuditionVoice voice;
+    voice.prepare(kRate);
+    const auto play = [&voice](float hz) {
+        std::vector<float> left(kHeld + kReleased, 0.0f);
+        std::vector<float> right(kHeld + kReleased, 0.0f);
+        voice.noteOn(hz, 100);
+        voice.processBlock(left.data(), right.data(), kHeld);
+        voice.noteOff();
+        voice.processBlock(left.data() + kHeld, right.data() + kHeld, kReleased);
+        REQUIRE_FALSE(voice.isActive());
+        return left;
+    };
+    for (int waveform : {0, 1, 2}) {
+        INFO("waveform " << waveform);
+        voice.setWaveform(waveform);
+        const std::vector<float> first = play(523.25f);
+        (void)play(329.63f);
+        const std::vector<float> again = play(523.25f);
+        float worst = 0.0f;
+        for (std::size_t i = 0; i < first.size(); ++i) worst = std::max(worst, std::fabs(again[i] - first[i]));
+        CHECK(worst <= 1e-5f);
+    }
+}
+
 }} // namespace KRATE_UNITY_ID
