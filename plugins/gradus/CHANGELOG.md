@@ -33,7 +33,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Humanize keeps the notes in order at fast rates** — A note could be up to 20 ms late whatever the step length, and so sound after the next one. It is now late by half a step at most.
 - **Gate above 100 % overlaps chords as it overlaps single notes** — A chord always ended at the next step, so the upper half of the Gate knob and of the GATE lane did nothing for chords. Its notes now keep their full gate; a note that the next chord strikes again ends there. Presets with chords and a gate above 100 % sound more legato.
 - **Stopping the plug-in in the middle of a late chord change leaves no note hanging** — With Humanize, the notes of the step before end a little late. When the host deactivated Gradus in that moment, their note-offs were lost.
-- **No note-off for a note that never started** — Releasing the keys during a strum, or before a humanized note began, also ended notes that had not sounded yet, which could cut the same note played by hand on that channel.
+- **No note-off for a note that never started** — Releasing the keys during a strum, or before a humanized note began, also ended notes that had not sounded yet, which could cut the same note played by hand on that channel. A loop of the host did the same, and with Source Sequencer so did stopping it.
+- **A loop or a stop of the host leaves no strummed ratchet hanging** — A chord note that sounded from one ratchet hit while it waited for the next one could miss its note-off when the host looped, or stopped with Source Sequencer.
 - **The lanes and the ring light the step that sounds** — The playhead was one step ahead for as long as a step sounded, so whoever corrected a wrong note at the lit cell changed the next one.
 
 ## [1.12.2] - 2026-12-28

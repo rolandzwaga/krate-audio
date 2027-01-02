@@ -95,22 +95,10 @@ size_t ArpeggiatorCore::processBlockImpl(const BlockContext& ctx, std::span<ArpE
         // (d) Transport not playing check (FR-031)
         if (!ctx.isPlaying) {
             if (wasPlaying_) {
-                // Transport just stopped -- emit NoteOffs for all currently
-                // sounding arp notes at sampleOffset 0.
-                // currentArpNotes_ tracks all notes with active gate;
-                // pendingNoteOffs_ tracks the same notes' scheduled NoteOffs.
-                // We emit from currentArpNotes_ only to avoid duplicates.
-                for (size_t i = 0; i < currentArpNoteCount_ && eventCount < maxEvents; ++i) {
-                    outputEvents[eventCount++] = ArpEvent{
-                        .type = ArpEvent::Type::NoteOff, .note = currentArpNotes_[i], .velocity = 0, .sampleOffset = 0};
-                }
-                // Deferred releases go out with them; deferred NoteOns are dropped (BR-071).
-                flushDeferredEvents(outputEvents, eventCount, maxEvents);
-                currentArpNoteCount_ = 0;
-                pendingNoteOffCount_ = 0;
-                ratchetSubStepsRemaining_ = 0;  // 074-ratcheting (FR-027)
-                ratchetSubStepCounter_ = 0;
-                ratchetSubStepIndex_ = 0;
+                // Transport just stopped -- every sounding arp note ends at
+                // sampleOffset 0, one that still waits never starts (GRA-076);
+                // the ratchet stops too (FR-027).
+                emitPanicNoteOffs(outputEvents, eventCount, maxEvents);
             }
             wasPlaying_ = false;
             return eventCount;
@@ -120,17 +108,7 @@ size_t ArpeggiatorCore::processBlockImpl(const BlockContext& ctx, std::span<ArpE
         // notes, reset lanes/selector, and prepare for immediate step 0.
         if (transportLoopPending_) {
             transportLoopPending_ = false;
-            // Emit NoteOffs for all currently sounding arp notes
-            for (size_t i = 0; i < currentArpNoteCount_ && eventCount < maxEvents; ++i) {
-                outputEvents[eventCount++] = ArpEvent{
-                    .type = ArpEvent::Type::NoteOff, .note = currentArpNotes_[i], .velocity = 0, .sampleOffset = 0};
-            }
-            flushDeferredEvents(outputEvents, eventCount, maxEvents);
-            currentArpNoteCount_ = 0;
-            pendingNoteOffCount_ = 0;
-            ratchetSubStepsRemaining_ = 0;
-            ratchetSubStepCounter_ = 0;
-            ratchetSubStepIndex_ = 0;
+            emitPanicNoteOffs(outputEvents, eventCount, maxEvents);
             tieActive_ = false;
             // Reset pattern state for clean restart
             firstStepPending_ = true;

@@ -1795,8 +1795,8 @@ private:
     /// every still-pending NoteOff, then clear both trackers and the running
     /// step's remaining ratchet hits. A note whose NoteOn still waits gets no
     /// NoteOff: flushDeferredEvents drops that NoteOn (GRA-076).
-    /// Shared by the disabled path, the empty-held-buffer path and the
-    /// unconditional panic discharge -- they had three copies of this loop.
+    /// Shared by the disabled path, the empty-held-buffer path, the transport
+    /// stop, the transport loop and the unconditional panic discharge.
     void emitPanicNoteOffs(std::span<ArpEvent> outputEvents,
                                   size_t& eventCount,
                                   size_t maxEvents) noexcept {
