@@ -20,7 +20,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <vector>
 #include "vst_param_changes.h"
 
@@ -602,6 +604,186 @@ TEST_CASE("NoteExpression_IgnoredTypes_DoNotSplitSegments", "[integration][mpe][
     const uint64_t calls = t.proc.engineRenderCallsForTest() - before;
     INFO("engine processBlock calls for the buffer: " << calls);
     REQUIRE(calls == 1);
+}
+
+// =============================================================================
+// Ruinae audit 2, RUI-F102: the expression of a note that steals a voice
+// =============================================================================
+// A Hard steal fades the old note out for 2 ms before the new one starts. Expression sent for the new note in that
+// time went to the old one and was gone when the new note started.
+
+namespace {
+
+constexpr double kPlus12 = 0.55;  ///< a tuning expression of +12 semitones
+
+double noteHz(int note) { return 440.0 * std::pow(2.0, (note - 69) / 12.0); }
+
+/// One sine voice with the effects off: note 60 (id 1) is held, the next note-on steals it.
+struct StealRig {
+    std::unique_ptr<Krate::DSP::RuinaeEngine> engine = std::make_unique<Krate::DSP::RuinaeEngine>();
+    std::vector<float> out;
+
+    explicit StealRig(Krate::DSP::StealMode mode) {
+        engine->prepare(44100.0, kBlockSize);
+        engine->setPolyphony(1);
+        engine->setStealMode(mode);
+        engine->setOscAParam(Krate::DSP::OscParam::Waveform, 0.0f);  // sine
+        engine->setMixPosition(0.0f);
+        engine->setFilterCutoff(20000.0f);
+        engine->setAmpSustain(1.0f);
+        engine->setAmpRelease(1000.0f);
+        engine->setDelayEnabled(false);
+        engine->setReverbEnabled(false);
+        engine->setSoftLimitEnabled(false);
+        engine->noteOn(60, 100, 1);
+        render(8820);
+        out.clear();
+    }
+    void render(size_t samples) {
+        std::vector<float> left(64);
+        std::vector<float> right(64);
+        while (samples > 0) {
+            const size_t n = std::min<size_t>(64, samples);
+            engine->processBlock(left.data(), right.data(), n);
+            out.insert(out.end(), left.begin(), left.begin() + static_cast<std::ptrdiff_t>(n));
+            samples -= n;
+        }
+    }
+    void tuning(int32_t id, double value) {
+        engine->setNoteExpression(id, NoteExpressionTypeIDs::kTuningTypeID, value);
+    }
+    /// The pitch from 50 to 150 ms after now.
+    double settledHz() {
+        render(2205);
+        out.clear();
+        render(4410);
+        return zeroCrossingHz(out, 44100.0);
+    }
+    /// The level from 50 to 150 ms after now.
+    double settledRms() {
+        render(2205);
+        out.clear();
+        render(4410);
+        double sum = 0.0;
+        for (const float x : out) sum += static_cast<double>(x) * static_cast<double>(x);
+        return std::sqrt(sum / static_cast<double>(out.size()));
+    }
+};
+
+} // namespace
+
+TEST_CASE("MPE: expression sent with a note-on survives a Hard steal", "[integration][mpe][noteid]") {
+    using Krate::DSP::StealMode;
+
+    SECTION("through the processor, the tuning at the sample of the note-on") {
+        for (const double stealParam : {0.0, 1.0}) {  // Hard, Soft
+            TestProcessor t;
+            t.paramChanges.addChange(Ruinae::kPolyphonyId, 0.0);  // one voice
+            t.paramChanges.addChange(Ruinae::kSettingsVoiceStealModeId, stealParam);
+            t.processBlocks(2);
+            t.paramChanges.clear();
+            t.eventList.addNoteOn(60, 0.8f, 1);
+            t.processBlocks(20);
+            t.eventList.addNoteOn(64, 0.8f, 2);
+            t.eventList.addNoteExpression(2, NoteExpressionTypeIDs::kTuningTypeID, kPlus12);
+            const double hz = heldPitchHz(t, 17, 8);  // after 200 ms
+            INFO((stealParam == 0.0 ? "Hard" : "Soft") << ": " << hz << " Hz, note 76 has " << noteHz(76) << " Hz");
+            CHECK(hz == Approx(noteHz(76)).epsilon(0.01));
+        }
+    }
+
+    for (const StealMode mode : {StealMode::Hard, StealMode::Soft}) {
+        DYNAMIC_SECTION((mode == StealMode::Hard ? "Hard" : "Soft") << " steal") {
+            {
+                StealRig rig(mode);
+                rig.engine->noteOn(64, 100, 2);
+                rig.render(44);  // 1 ms: still inside the fade of a Hard steal
+                rig.tuning(2, kPlus12);
+                const double hz = rig.settledHz();
+                INFO("tuning 1 ms after the note-on: " << hz << " Hz, expected " << noteHz(76));
+                CHECK(hz == Approx(noteHz(76)).epsilon(0.01));
+            }
+            {
+                StealRig plain(mode);
+                plain.engine->noteOn(64, 100, 2);
+                StealRig quiet(mode);
+                quiet.engine->noteOn(64, 100, 2);
+                quiet.engine->setNoteExpression(2, NoteExpressionTypeIDs::kVolumeTypeID, 0.1);  // gain 0.4
+                const double ratio = quiet.settledRms() / plain.settledRms();
+                INFO("volume 0.1: the note has " << ratio << " of its neutral level, expected 0.4");
+                CHECK(ratio == Approx(0.4).epsilon(0.05));
+            }
+            {
+                // Brightness 0.9 opens a 200 Hz low-pass by 38 semitones, far above the note.
+                StealRig open(mode);
+                open.engine->setFilterCutoff(200.0f);
+                open.engine->noteOn(72, 100, 2);
+                open.engine->setNoteExpression(2, NoteExpressionTypeIDs::kBrightnessTypeID, 0.9);
+                StealRig closed(mode);
+                closed.engine->setFilterCutoff(200.0f);
+                closed.engine->noteOn(72, 100, 2);
+                const double ratio = open.settledRms() / closed.settledRms();
+                INFO("brightness 0.9: the note is " << ratio << " times as loud as at neutral brightness");
+                CHECK(ratio > 3.0);
+            }
+            {
+                // No value reaches a note it was not sent for: the old note's own tuning ends with it.
+                StealRig rig(mode);
+                rig.tuning(1, kPlus12);
+                rig.engine->noteOn(64, 100, 2);
+                rig.tuning(1, kPlus12);
+                const double hz = rig.settledHz();
+                INFO("tuning of the stolen note: the new one has " << hz << " Hz, expected " << noteHz(64));
+                CHECK(hz == Approx(noteHz(64)).epsilon(0.01));
+            }
+            {
+                // A third note takes the voice while the second one waits for it.
+                StealRig rig(mode);
+                rig.engine->noteOn(64, 100, 2);
+                rig.tuning(2, kPlus12);
+                rig.render(44);
+                rig.engine->noteOn(67, 100, 3);
+                rig.tuning(2, kPlus12);
+                const double hz = rig.settledHz();
+                INFO("tuning of a note that was replaced: the third one has " << hz << " Hz, expected " << noteHz(67));
+                CHECK(hz == Approx(noteHz(67)).epsilon(0.01));
+            }
+            {
+                // The second note is released while it waits, and a third one takes the voice.
+                StealRig rig(mode);
+                rig.engine->noteOn(64, 100, 2);
+                rig.tuning(2, kPlus12);
+                rig.render(44);
+                rig.engine->noteOff(64, 2);
+                rig.tuning(2, kPlus12);
+                rig.engine->noteOn(62, 100, 4);
+                rig.tuning(2, kPlus12);
+                const double next = rig.settledHz();
+                INFO("the note after one that was released while it waited has " << next << " Hz, expected " << noteHz(62));
+                CHECK(next == Approx(noteHz(62)).epsilon(0.01));
+            }
+        }
+    }
+
+    SECTION("the fading note keeps its own sound") {
+        StealRig plain(StealMode::Hard);
+        plain.engine->noteOn(64, 100, 2);
+        StealRig tuned(StealMode::Hard);
+        tuned.engine->noteOn(64, 100, 2);
+        tuned.tuning(2, kPlus12);
+        tuned.engine->setNoteExpression(2, NoteExpressionTypeIDs::kVolumeTypeID, 1.0);
+        plain.render(88);  // the 2 ms fade
+        tuned.render(88);
+        float difference = 0.0f;
+        float level = 0.0f;
+        for (size_t i = 0; i < 88; ++i) {
+            difference = std::max(difference, std::abs(tuned.out[i] - plain.out[i]));
+            level = std::max(level, std::abs(plain.out[i]));
+        }
+        INFO("the new note's expression changes the fade of the old one by " << difference << ", peak " << level);
+        REQUIRE(level > 0.01f);
+        CHECK(difference <= 1e-5f);
+    }
 }
 
 }} // namespace KRATE_UNITY_ID

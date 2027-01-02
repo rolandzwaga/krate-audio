@@ -1,8 +1,6 @@
 {
  "version": 1,
- "blocked": {
-  "T1.12": "Ruling needed on four rows of Iterum's nightly block-rate baseline. The fix is complete (851acd88 + 54aa9e63 + 2683b528, reverted): Freeze holds the pitch in every case, now also when it is already on at a reset, a prepare or an FFT Size change, which 851acd88 alone left out of tune. With it, preset Spectral Freeze no longer needs the nine rows ruled on 2027-01-02 (echo_ms[1] to [3]), and its three correlation rows pass too, but four rows fail that the ruling does not name: peak_db at 48 / 96 / 192 kHz (+0.68 / +0.67 / +0.69 dB, bar 0.5) and release_ms at 48 kHz (7.4 against 23.8 ms). Cause: the 4096-point frame lasts 92.9 ms at 44.1 kHz and 85.3 ms at the other rates (BR-165); at rates with equal frames the peaks agree within 0.02 dB. Question: may these four rows be listed instead of the nine? Recommended: yes; take the three commits back, un-park the two tests, add the four rows as ruled (BR-165), remove the three correlation rows."
- },
+ "blocked": {},
  "batches": [
   {
    "n": 1,
@@ -877,6 +875,146 @@
     ],
     "checked_with": "validator"
    }
+  },
+  {
+   "n": 5,
+   "tasks": [
+    "T1.12",
+    "T2.5",
+    "T2.6",
+    "T2.7",
+    "T2.9"
+   ],
+   "base": "f2dd48389266be74e4732372c88cb9712609844f",
+   "cases": [
+    {
+     "task": "T1.12",
+     "findings": [
+      "RUI-019"
+     ],
+     "exe": "dsp_effects_tests",
+     "name": "SpectralDelay freeze holds the pitch of the frozen sound",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/dsp/tests/unit/effects/spectral_delay_test.cpp:4552: FAILED:\n  CHECK( share >= 0.90 )\nwith expansion:\n  0.00000000000216903 >= 0.90000000000000002\nwith message:\n  FFT 1024, 220 Hz, left: 2.16903e-10 % of the held energy at the tone,\n  strongest line 258.538 Hz, RMS 0.152066\n\n/home/user/krate-audio/dsp/tests/unit/effects/spectral_delay_test.cpp:4552: FAILED:\n  CHECK( share >= 0.90 )",
+      "head": "f2dd48389266be74e4732372c88cb9712609844f",
+      "body": "eda03db39d0fb482569c3714b15acc140963172f"
+     }
+    },
+    {
+     "task": "T1.12",
+     "findings": [
+      "RUI-019"
+     ],
+     "exe": "dsp_effects_tests",
+     "name": "SpectralDelay freeze holds the pitch when its state is cleared with Freeze on",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/dsp/tests/unit/effects/spectral_delay_test.cpp:4609: FAILED:\n  CHECK( share >= 0.90 )\nwith expansion:\n  0.00000000000217592 >= 0.90000000000000002\nwith message:\n  FFT 1024 to 1024, 220 Hz, left: 2.17592e-10 % of the held energy at the tone,\n  strongest line 258.538 Hz, RMS 0.15201\n\n/home/user/krate-audio/dsp/tests/unit/effects/spectral_delay_test.cpp:4609: FAILED:\n  CHECK( share >= 0.90 )",
+      "head": "f2dd48389266be74e4732372c88cb9712609844f",
+      "body": "0998e1d91a8b360f54de3cff211edec90cf81b5f"
+     }
+    },
+    {
+     "task": "T2.5",
+     "findings": [
+      "RUI-010"
+     ],
+     "exe": "ruinae_tests",
+     "name": "RuinaeVoice: a note's first cell uses its own drive modulation, not the previous note's",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/ruinae/tests/unit/ruinae_voice_test.cpp:4058: FAILED:\n  CHECK( std::abs(20.0f * std::log10(std::max(actual, 1e-9f) / expected)) < 3.0f )\nwith expansion:\n  37.991550446f < 3.0f\nwith message:\n  velocity 0.1 after a hard note, note 0 samples into the cell, cell 0: RMS 0.\n  750029, after the same note 0.00945149\n\n/home/user/krate-audio/plugins/ruinae/tests/unit/ruinae_voice_test.cpp:4058: FAILED:\n  CHECK( std::abs(20.0f * std::log10(std::max(actual, 1e-9f) / expected)) < 3.0f )",
+      "head": "f2dd48389266be74e4732372c88cb9712609844f",
+      "body": "3c5430ce52fbe31427ba0b96fc6d83d605889d11"
+     }
+    },
+    {
+     "task": "T2.5",
+     "findings": [
+      "RUI-F103"
+     ],
+     "exe": "ruinae_tests",
+     "name": "RuinaeVoice: a smoothed voice route does not carry the previous note's value",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/ruinae/tests/unit/ruinae_voice_test.cpp:4169: FAILED:\n  CHECK( std::abs(start - steady) < 0.5 )\nwith expansion:\n  21.32840882698100415 < 0.5\nwith message:\n  velocity 0.00787402: 21.5177 st after 128 samples, 0.189267 st when settled\n\n-------------------------------------------------------------------------------\nRuinaeVoice: a smoothed voice route does not carry the previous note's value\n  a hard note after a soft one",
+      "head": "f2dd48389266be74e4732372c88cb9712609844f",
+      "body": "cd789d3b2aaec862881b4a387cf52fe79747d196"
+     }
+    },
+    {
+     "task": "T2.6",
+     "findings": [
+      "RUI-041"
+     ],
+     "exe": "ruinae_tests",
+     "name": "RuinaeEngine: pitch bend moves a Poly slide",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/ruinae/tests/unit/ruinae_engine_test.cpp:3236: FAILED:\n  CHECK( std::abs(halfway - 81.5) < 0.2 )\nwith expansion:\n  11.99700198864165657 < 0.20000000000000001\nwith messages:\n  Poly\n  slide 69 to 70 in 500 ms, bent by an octave: note 69.503 at 0.25 s, 69.9218\n  at 0.46 s, 81.9995 at 0.52 s\n\n/home/user/krate-audio/plugins/ruinae/tests/unit/ruinae_engine_test.cpp:3237: FAILED:",
+      "head": "f2dd48389266be74e4732372c88cb9712609844f",
+      "body": "8bef154187fb49bb4682d9707166aee73c3abad3"
+     }
+    },
+    {
+     "task": "T2.7",
+     "findings": [
+      "RUI-039"
+     ],
+     "exe": "ruinae_tests",
+     "name": "RuinaeVoice: raising the distortion mix from 0 does not replay old audio",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/ruinae/tests/unit/ruinae_voice_test.cpp:4238: FAILED:\n  CHECK( peakAbsolute(out) < 1e-3f )\nwith expansion:\n  3.546650648f < 0.001f\nwith message:\n  type 2, mix 0 to 1: peak of the next 60 ms 3.54665\n\n/home/user/krate-audio/plugins/ruinae/tests/unit/ruinae_voice_test.cpp:4238: FAILED:\n  CHECK( peakAbsolute(out) < 1e-3f )\nwith expansion:",
+      "head": "f2dd48389266be74e4732372c88cb9712609844f",
+      "body": "548624a7844d71fda2eea18e9a76d304f02a1f27"
+     }
+    },
+    {
+     "task": "T2.7",
+     "findings": [
+      "RUI-040"
+     ],
+     "exe": "ruinae_tests",
+     "name": "RuinaeVoice: switching to Spectral Morph on a sounding voice does not replay old audio",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/ruinae/tests/unit/ruinae_voice_test.cpp:4297: FAILED:\n  CHECK( peakAbsolute(out) < 1e-3f )\nwith expansion:\n  1.107509613f < 0.001f\nwith message:\n  peak of the first 60 ms in Spectral Morph 1.10751\n\n===============================================================================\ntest cases: 1 | 1 failed\nassertions: 4 | 3 passed | 1 failed",
+      "head": "f2dd48389266be74e4732372c88cb9712609844f",
+      "body": "34407a96614575a73b24b6528de8da22523bd565"
+     }
+    },
+    {
+     "task": "T2.9",
+     "findings": [
+      "RUI-F101"
+     ],
+     "exe": "ruinae_tests",
+     "name": "RuinaeEngine: a retriggered or stolen first voice keeps the chord's trance gate phase",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/ruinae/tests/unit/ruinae_engine_test.cpp:3325: FAILED:\n  CHECK( engine->getVoice(0).getTranceGateCurrentStep() == engine->getVoice(1).getTranceGateCurrentStep() )\nwith expansion:\n  0 == 3\nwith message:\n  after the retrigger: gate steps 0, 3, 3; positions in samples 256, 20320,\n  20320\n\n/home/user/krate-audio/plugins/ruinae/tests/unit/ruinae_engine_test.cpp:3327: FAILED:\n  CHECK( std::abs(position[0] - position[1]) <= 64.0 )",
+      "head": "f2dd48389266be74e4732372c88cb9712609844f",
+      "body": "38715a0924107a8a89f6b6e1a89c052646e7399f"
+     }
+    },
+    {
+     "task": "T2.9",
+     "findings": [
+      "RUI-F102"
+     ],
+     "exe": "ruinae_tests",
+     "name": "MPE: expression sent with a note-on survives a Hard steal",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/ruinae/tests/integration/mpe_test.cpp:691: FAILED:\n  CHECK( hz == Approx(noteHz(76)).epsilon(0.01) )\nwith expansion:\n  329.62756079304472223\n  ==\n  Approx( 659.25511382573984065 )\nwith message:\n  Hard: 329.628 Hz, note 76 has 659.255 Hz\n\n-------------------------------------------------------------------------------",
+      "head": "f2dd48389266be74e4732372c88cb9712609844f",
+      "body": "5023165e7398da343858493e126fea7be41ecc57"
+     }
+    }
+   ],
+   "closed": null
   }
  ]
 }

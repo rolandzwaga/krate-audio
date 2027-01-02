@@ -4510,7 +4510,7 @@ TEST_CASE("SpectralDelay frame fits the 192 kHz / 64 block share of Ruinae's bud
 // (J. Laroche, M. Dolson, "New phase-vocoder techniques for pitch-shifting, harmonizing
 // and other exotic effects", IEEE WASPAA 1999, sections 3.1 and 3.5).
 TEST_CASE("SpectralDelay freeze holds the pitch of the frozen sound",
-          "[effects][spectral-delay][freeze][.][parked]") {
+          "[effects][spectral-delay][freeze]") {
     constexpr double kRate = 44100.0;
     constexpr std::size_t kBlock = 512;
     constexpr auto kSecond = static_cast<std::size_t>(kRate);
@@ -4561,7 +4561,7 @@ TEST_CASE("SpectralDelay freeze holds the pitch of the frozen sound",
 // them anywhere within sample rate / hop of its pitch. Freeze is on in every section while
 // the state is cleared and the tone plays on.
 TEST_CASE("SpectralDelay freeze holds the pitch when its state is cleared with Freeze on",
-          "[effects][spectral-delay][freeze][.][parked]") {
+          "[effects][spectral-delay][freeze]") {
     constexpr double kRate = 44100.0;
     constexpr std::size_t kBlock = 512;
     constexpr auto kSecond = static_cast<std::size_t>(kRate);
