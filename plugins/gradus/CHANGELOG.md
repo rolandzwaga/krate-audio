@@ -28,6 +28,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The echoes of the MIDI Delay presets have their intended length** — Dotted Echo, Fading Canon, Fifth Cascade, Scatter Delay and Octave Rain stored a wrong gate scale, so their echoes shrank with every repeat, down to clicks of a few milliseconds. Their unused delay steps start at 100 % gate scale when you turn them on.
 - **The CHORD lane plays the chord you set** — A pinned step plays only its pin note, not a chord on it. Drop-2 and Spread move the right voice of an inverted 9th chord. Strum runs from low to high, or from high to low, with Drop-2, Spread and Random too; it jumped up and down. In Source Sequencer the lane also plays when Mode was left on Chord.
 - **A chord strikes each note once** — Chord notes that Note Range or the top of the keyboard put on one pitch were all sent, up to four times in a step. The pitch now plays once, at the highest velocity among them, and an inversion or a voicing leaves a note that would pass the highest MIDI note in its octave.
+- **Every note of a strummed chord sounds at fast rates** — A strum longer than the step lost the last notes of the chord, but still sent their note-offs. A strum now takes at most three quarters of its step or ratchet hit; a strum that fits keeps its time.
+- **Humanize moves a ratchet as a whole** — Only the first hit was late, so the burst stumbled, and at fast rates the first hit came after the second or was cut short.
+- **Humanize keeps the notes in order at fast rates** — A note could be up to 20 ms late whatever the step length, and so sound after the next one. It is now late by half a step at most.
 
 ## [1.12.2] - 2026-12-28
 

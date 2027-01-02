@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The arpeggiator's scale quantize sends a key to the nearest scale note** — In ten of the scales, Natural Minor, Dorian, the pentatonics and Blues among them, the key one semitone below the root landed eleven semitones lower: B in C minor played the C almost an octave below. It now plays the scale note next to it (B flat).
 - **The arpeggiator's Chord lane plays each note of a chord once** — Chord notes that ended on one pitch at the top of the keyboard were all sent, each starting a voice. An inversion or a voicing now leaves a note that would pass the highest MIDI note in its octave.
 - **Drop-2 and Spread move the right voice of an inverted 9th chord** — On the arpeggiator's Chord lane, Drop-2 took the top or a middle voice down, and the chord got the wrong bass note.
+- **The arpeggiator's Humanize keeps the notes in order and moves a ratchet as a whole** — Only the first hit of a ratchet was late, so the burst stumbled. At fast rates a late note could sound after the next one. It is now late by half a step, or half a ratchet hit, at most.
 
 ## [1.3.2] - 2026-12-28
 

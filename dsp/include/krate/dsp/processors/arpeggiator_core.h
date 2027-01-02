@@ -1612,14 +1612,20 @@ private:
     /// @brief Precompute per-note strum offsets into strumOffsets_ for a chord.
     /// Called ONCE at the start of each chord emission. Direction is picked
     /// once per chord (important for Random/Alternate modes). (v1.5 Strum Mode)
-    void prepareStrumOffsets(size_t noteCount) noexcept {
+    /// @param strikeDuration The time the chord has to itself: the step, or the shortest sub-step of a ratchet (every
+    ///        hit uses these offsets). A strum longer than 3/4 of it, less `delay`, is shortened to that, so the last
+    ///        note starts before the next strike, which would drop it (GRA-032).
+    /// @param delay The chord's humanize delay in samples, >= 0
+    void prepareStrumOffsets(size_t noteCount, size_t strikeDuration, int32_t delay) noexcept {
         // Clear first
         strumOffsets_.fill(0);
 
         if (strumTimeMs_ <= 0.0f || noteCount <= 1) return;
 
-        const float totalSamples = strumTimeMs_ * 0.001f
-            * static_cast<float>(sampleRate_);
+        const float longestStrum =
+            std::max(0.0f, 0.75f * static_cast<float>(strikeDuration) - static_cast<float>(delay));
+        const float totalSamples = std::min(strumTimeMs_ * 0.001f
+            * static_cast<float>(sampleRate_), longestStrum);
         const float perNoteSamples = totalSamples
             / static_cast<float>(noteCount - 1);
 

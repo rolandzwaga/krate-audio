@@ -1160,14 +1160,31 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
             const float velocityRand = humanizeRng_.nextFloat();  // [-1, 1]
             const float gateRand = humanizeRng_.nextFloat();      // [-1, 1]
 
+            // Compute humanized gate offset ratio (FR-017, FR-021)
+            float gateOffsetRatio = gateRand * 0.10f * humanize_;
+
+            // The time a strike of this step has to itself: the step, or the shortest sub-step of a ratchet
+            size_t strikeDuration = currentStepDuration_;
+            if (ratchetCount > 1) {
+                // 078-ratchet-swing: compute per-sub-step durations with swing
+                computeSwungSubStepDurations(currentStepDuration_, ratchetCount,
+                                             gateScale, gateOffsetRatio);
+                for (size_t i = 0; i < ratchetCount && i < ratchetSubStepDurations_.size(); ++i) {
+                    strikeDuration = std::min(strikeDuration, ratchetSubStepDurations_[i]);
+                }
+            }
+
             // Compute humanized timing offset (FR-015)
             const int32_t maxTimingOffsetSamples =
                 static_cast<int32_t>(sampleRate_ * 0.020f);  // 20ms
             int32_t timingOffsetSamples =
                 static_cast<int32_t>(timingRand * static_cast<float>(maxTimingOffsetSamples) * humanize_);
             // R11 (a): an early offset is clamped at the step (no look-ahead, no latency); a late one is exact and
-            // may fall past the call end, where the deferred queue carries it (BR-071)
-            const int32_t humanizedSampleOffset = sampleOffset + std::max(int32_t{0}, timingOffsetSamples);
+            // may fall past the call end, where the deferred queue carries it (BR-071). At most half of the strike's own
+            // time, so a note never sounds after the next one (GRA-039, GRA-077)
+            const int32_t humanizeDelay =
+                std::clamp(timingOffsetSamples, int32_t{0}, static_cast<int32_t>(strikeDuration / 2));
+            const int32_t humanizedSampleOffset = sampleOffset + humanizeDelay;
 
             // Compute humanized velocity offset (FR-016)
             int velocityOffset = static_cast<int>(velocityRand * 15.0f * humanize_);
@@ -1176,9 +1193,6 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
                 int humanizedVel = static_cast<int>(result.velocities[i]) + velocityOffset;
                 result.velocities[i] = static_cast<uint8_t>(std::clamp(humanizedVel, 1, 127));
             }
-
-            // Compute humanized gate offset ratio (FR-017, FR-021)
-            float gateOffsetRatio = gateRand * 0.10f * humanize_;
 
             // Calculate gate duration with lane multiplier (FR-014)
             size_t gateDuration = calculateGateDuration(gateScale);
@@ -1254,9 +1268,9 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
             // 074-ratcheting: Ratchet subdivision (FR-007 through FR-013)
             // =================================================================
             if (ratchetCount > 1) {
-                // 078-ratchet-swing: compute per-sub-step durations with swing
-                computeSwungSubStepDurations(currentStepDuration_, ratchetCount,
-                                             gateScale, gateOffsetRatio);
+                // The sub-steps after the first are timed from the step: a longer first one moves the whole burst by
+                // the humanize delay (GRA-039)
+                ratchetSubStepDurations_[0] += static_cast<size_t>(humanizeDelay);
                 ratchetSubStepIndex_ = 0;
                 ratchetTotalSubSteps_ = ratchetCount;
 
@@ -1293,7 +1307,7 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
                 // 077-spice-dice-humanize: Emit first sub-step noteOns at humanized offset (FR-019)
                 // v1.5: Precompute strum offsets once per chord for consistent direction
                 // A NoteOn past this sample waits in the deferred queue (BR-071, BR-078)
-                prepareStrumOffsets(result.count);
+                prepareStrumOffsets(result.count, strikeDuration, humanizeDelay);
                 size_t emittedNoteOns = 0;
                 for (; emittedNoteOns < result.count; ++emittedNoteOns) {
                     const ArpEvent noteOn{
@@ -1355,7 +1369,7 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
                 if (result.count > 1) {
                     // Chord slide: emit legato noteOns for all new chord notes
                     // v1.5: Precompute strum offsets once per chord
-                    prepareStrumOffsets(result.count);
+                    prepareStrumOffsets(result.count, strikeDuration, humanizeDelay);
                     for (size_t i = 0; i < result.count; ++i) {
                         const ArpEvent noteOn{
                             .type = ArpEvent::Type::NoteOn,
@@ -1427,7 +1441,7 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
                 // Emit NoteOn for ALL chord notes at the same humanized offset
                 // v1.5: Precompute strum offsets once per chord
                 // A NoteOn past this sample waits in the deferred queue (BR-071, BR-078)
-                prepareStrumOffsets(result.count);
+                prepareStrumOffsets(result.count, strikeDuration, humanizeDelay);
                 size_t emittedNoteOns = 0;
                 for (; emittedNoteOns < result.count; ++emittedNoteOns) {
                     const ArpEvent noteOn{
