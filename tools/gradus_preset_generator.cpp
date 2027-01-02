@@ -481,7 +481,6 @@ static std::vector<PresetDef> createAllPresets() {
     static constexpr int32_t kModeConverge = 4;
     static constexpr int32_t kModeDiverge  = 5;
     static constexpr int32_t kModeWalk     = 7;
-    static constexpr int32_t kModeChord    = 9;
     static constexpr int32_t kModeGravity  = 10;  // v1.5
     static constexpr int32_t kModeMarkov   = 11;  // v1.6
 
@@ -546,12 +545,11 @@ static std::vector<PresetDef> createAllPresets() {
         // Gate: long legato with occasional staccato
         float gate8[] = {1.4f, 1.3f, 1.2f, 0.5f, 1.5f, 1.3f, 1.1f, 0.4f};
         setGateLane(p.state, 8, gate8);
-        // Modifier: ties on consecutive steps, accent on reset points
+        // Modifier: two held notes per bar, accent on reset points. A tie uses up an arp note: on steps 3 and 6 the
+        // six struck steps reach every key of a 4-note chord.
         int32_t mod8[] = {
-            kStepActive | kStepAccent | kStepTie, kStepActive | kStepTie,
-            kStepActive | kStepTie, kStepActive,
-            kStepActive | kStepAccent | kStepTie, kStepActive | kStepTie,
-            kStepActive | kStepTie, kStepActive
+            kStepActive | kStepAccent, kStepActive, kStepActive | kStepTie, kStepActive,
+            kStepActive | kStepAccent, kStepActive | kStepTie, kStepActive, kStepActive
         };
         setModifierLane(p.state, 8, mod8, 30, 70.0f);
         presets.push_back(std::move(p));
@@ -888,7 +886,7 @@ static std::vector<PresetDef> createAllPresets() {
         p.name = "Tresillo E(3,8)";
         p.category = "Arp Euclidean";
         setArpEnabled(p.state, true);
-        setArpMode(p.state, kModeUp);
+        setArpMode(p.state, kModeUpDown);  // Up over two octaves of 4 keys would run in step with the 8 steps
         setTempoSync(p.state, true);
         setArpRate(p.state, kNote1_16);
         setArpGateLength(p.state, 75.0f);
@@ -896,9 +894,9 @@ static std::vector<PresetDef> createAllPresets() {
         p.state.arp.octaveRange = 2;
         p.state.arp.humanize = 0.1f;
         setEuclidean(p.state, true, 3, 8, 0);
-        // Velocity: strong on euclidean hits, ghost between (5-step polymetric)
-        float vel5[] = {1.0f, 0.4f, 0.85f, 0.35f, 0.9f};
-        setVelocityLane(p.state, 5, vel5);
+        // Velocity: strong on euclidean hits, ghost between
+        float vel8[] = {1.0f, 0.4f, 0.4f, 0.85f, 0.35f, 0.35f, 0.9f, 0.4f};
+        setVelocityLane(p.state, 8, vel8);
         // Gate: varied for rhythmic interest
         float gate8[] = {1.1f, 0.4f, 0.9f, 0.35f, 1.0f, 0.4f, 0.85f, 0.3f};
         setGateLane(p.state, 8, gate8);
@@ -1700,24 +1698,25 @@ static std::vector<PresetDef> createAllPresets() {
         p.state.arp.ratchetSwing = 50.0f;  // was 55: the parameter snaps to 50 / 66.67 / 75
         p.state.arp.scaleType = 11; // MinPent
         p.state.arp.rootNote = 9;   // A
-        // Condition: sparse main, fills add the build
+        // Condition: sparse main, fills add the build. Main steps 1, 4, 9 and 14: every fourth step would always reach
+        // the same key of a 4-note chord.
         int32_t cond16[] = {
+            kCondAlways, kCondFill, kCondFill, kCondAlways,
+            kCondFill, kCondFill, kCondFill, kCondFill,
             kCondAlways, kCondFill, kCondFill, kCondFill,
-            kCondAlways, kCondFill, kCondFill, kCondFill,
-            kCondAlways, kCondFill, kCondFill, kCondFill,
-            kCondAlways, kCondFill, kCondFill, kCondFill
+            kCondFill, kCondAlways, kCondFill, kCondFill
         };
         setConditionLane(p.state, 16, cond16, 0);
         // Velocity: fills crescendo into main beats
         float vel16[] = {
-            1.0f, 0.3f, 0.45f, 0.6f,  0.9f, 0.35f, 0.5f, 0.65f,
-            0.85f, 0.3f, 0.4f, 0.55f, 0.95f, 0.4f, 0.55f, 0.75f
+            1.0f, 0.3f, 0.45f, 0.9f,  0.6f, 0.35f, 0.5f, 0.65f,
+            0.85f, 0.3f, 0.4f, 0.55f, 0.4f, 0.95f, 0.55f, 0.75f
         };
         setVelocityLane(p.state, 16, vel16);
         // Gate: main beats longer, fills short
         float gate16[] = {
-            1.2f, 0.2f, 0.25f, 0.3f,  1.1f, 0.2f, 0.25f, 0.3f,
-            1.0f, 0.2f, 0.25f, 0.3f,  1.15f, 0.2f, 0.3f, 0.35f
+            1.2f, 0.2f, 0.25f, 1.1f,  0.3f, 0.2f, 0.25f, 0.3f,
+            1.0f, 0.2f, 0.25f, 0.3f,  0.2f, 1.15f, 0.3f, 0.35f
         };
         setGateLane(p.state, 16, gate16);
         // Ratchet: triplets on main beat for impact
@@ -2168,7 +2167,7 @@ static std::vector<PresetDef> createAllPresets() {
         p.name = "Euclidean Chord Maze";
         p.category = "Arp Advanced";
         setArpEnabled(p.state, true);
-        setArpMode(p.state, kModeChord);
+        setArpMode(p.state, kModeUp);  // Chord mode would play the held keys without the chord lanes
         setTempoSync(p.state, true);
         setArpRate(p.state, kNote1_8);
         setArpGateLength(p.state, 90.0f);
@@ -2326,7 +2325,7 @@ static std::vector<PresetDef> createAllPresets() {
         p.name = "Guitar Strum Groove";
         p.category = "Arp v1.5";
         setArpEnabled(p.state, true);
-        setArpMode(p.state, kModeChord);
+        setArpMode(p.state, kModeUp);  // Chord mode would play the held keys without the chord lanes
         setTempoSync(p.state, true);
         setArpRate(p.state, kNote1_4);
         setArpGateLength(p.state, 90.0f);
@@ -2928,7 +2927,7 @@ static std::vector<PresetDef> createAllPresets() {
         presets.push_back(std::move(p));
     }
 
-    // 4. "Fading Canon" — Self-chasing round at 1/4 note intervals
+    // 4. "Fading Canon" — Self-chasing round at dotted 1/16 note intervals
     {
         PresetDef p;
         p.name = "Fading Canon";
@@ -2943,11 +2942,12 @@ static std::vector<PresetDef> createAllPresets() {
         float vel8[] = {0.95f, 0.7f, 0.85f, 0.65f, 0.9f, 0.7f, 0.8f, 0.6f};
         setVelocityLane(p.state, 8, vel8);
 
-        // All steps active, synced 1/4, high feedback, gentle decay
+        // All steps active, synced 1/16 dotted, high feedback, gentle decay. The echoes fall between the played 1/8
+        // notes: an echo that comes when its pitch is played again is dropped or cut.
         setMidiDelayLane(p.state, 8);
         for (int i = 0; i < 8; ++i) {
             setMidiDelayStep(p.state, i, true, true,
-                noteToDelayNorm(kNote1_4),
+                noteToDelayNorm(kNote1_16D),
                 6,      // 6 repeats — long trailing canon
                 0.18f,  // very gentle decay for sustained rounds
                 0,      // no pitch shift
