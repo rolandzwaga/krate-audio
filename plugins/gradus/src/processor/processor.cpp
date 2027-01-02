@@ -677,6 +677,26 @@ void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::Bloc
         }
     }
 
+    // Pitch bend, mod wheel and channel pressure go on to the instrument behind Gradus: the slice starts at their own
+    // sample, so they come ahead of its notes (GRA-F304).
+    for (size_t i = 0; i < controllersToSend_.size(); ++i) {
+        std::optional<double>& value = controllersToSend_[i];
+        if (!value.has_value()) continue;
+        if (data.outputEvents) {
+            const bool isPitchBend = kPassedControllers[i] == kPitchBend;  // 14 bits, the others 7
+            const long midiValue = std::lround(*value * (isPitchBend ? 16383.0 : 127.0));
+            Event e{};
+            e.sampleOffset = static_cast<int32>(offset);
+            e.type = Event::kLegacyMIDICCOutEvent;
+            e.midiCCOut.controlNumber = static_cast<uint8>(kPassedControllers[i]);
+            e.midiCCOut.channel = 0;
+            e.midiCCOut.value = static_cast<int8>(midiValue & 0x7F);
+            e.midiCCOut.value2 = static_cast<int8>(midiValue >> 7);
+            if (data.outputEvents->addEvent(e) != kResultTrue) continue;
+        }
+        value.reset();
+    }
+
     // The arp walks the slice in pieces: when its 128-event span fills it stops at an event position and
     // reports the samples it walked, and the next piece starts there with a fresh span (BR-030, BR-072).
     // Each piece's events go through the echoes and out before the next piece, at offsets from the call start
@@ -975,7 +995,7 @@ Krate::Plugins::AutomationPolicy Processor::policyOf(ParamID id) noexcept
     // Block-rate adoption step 3 (T3.23, design 2.7 and 5.1). The class follows the controller's registration
     // (registerArpParams, registerSequencerNoteLaneParams, Controller::initialize): stepCount > 0 is Discrete (a step
     // at its offset), stepCount 0 Continuous (the host's curve at the reference cell's ticks), Dice and the MIDI panic
-    // Trigger, the sustain pedal Pedal.
+    // Trigger, the sustain pedal Pedal, and the controllers that pass through Trigger: every message goes on.
     // Gradus_BlockRate_PolicyFollowsStepCount compares this table with the controller.
     using Krate::Plugins::AutomationPolicy;
     constexpr AutomationPolicy kDiscrete = AutomationPolicy::Discrete;
@@ -1028,6 +1048,7 @@ Krate::Plugins::AutomationPolicy Processor::policyOf(ParamID id) noexcept
         {.lo = kAuditionDecayId, .hi = kAuditionDecayId, .is = kContinuous},  // 10-2000 ms
         {.lo = kMidiPanicId, .hi = kMidiPanicId, .is = AutomationPolicy::Trigger},  // CC 123 sends 0 again and again
         {.lo = kMidiSustainId, .hi = kMidiSustainId, .is = AutomationPolicy::Pedal},
+        {.lo = kMidiPitchBendId, .hi = kMidiAftertouchId, .is = AutomationPolicy::Trigger},
     };
     for (const Range& r : kTable) {
         if (id >= r.lo && id <= r.hi) {
@@ -1068,6 +1089,12 @@ void Processor::onParam(ParamID id, double value, Krate::Plugins::AutomationPoli
         if (!pedalDown_) {
             sendHeldBackReleases();
         }
+        return;
+    }
+
+    // The slice that starts here sends them on.
+    if (id >= kMidiPitchBendId && id <= kMidiAftertouchId) {
+        controllersToSend_[id - kMidiPitchBendId] = value;
         return;
     }
 

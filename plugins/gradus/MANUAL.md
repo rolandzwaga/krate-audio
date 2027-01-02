@@ -392,6 +392,8 @@ Gradus outputs arpeggiated notes as standard VST3 MIDI events. To use Gradus as 
 
 Note-On events include velocity from the velocity lane. Note-Off events are timed by the gate lane. Slide modifiers generate overlapping notes for portamento effects on instruments that support it. When the MIDI Delay lane is active, echo copies are output as additional MIDI events with their own velocity, pitch, and gate values.
 
+Pitch bend, the mod wheel (CC 1) and channel aftertouch pass through to the instrument on channel 1, whatever channel they come in on. The built-in audition does not react to them. Other controllers do not pass.
+
 All Sound Off and All Notes Off (CC 120 and 123), the panic of many keyboards and hosts, end every sounding note, the held and latched keys, and the waiting echoes. In Sequencer mode the pattern goes on with the transport.
 
 ---

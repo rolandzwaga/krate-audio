@@ -559,12 +559,16 @@ enum ParameterIds : Steinberg::Vst::ParamID
     kAuditionDecayId    = 4003,    // 10-2000ms, default 200ms
 
     // ==========================================================================
-    // MIDI controllers (4100-4101) — hidden, never saved
+    // MIDI controllers (4100-4104) — hidden, never saved
     // ==========================================================================
     kMidiPanicId = 4100,           // All Sound Off and All Notes Off (CC 120, 123): every point acts, whatever its value
     kMidiSustainId = 4101,         // Sustain pedal (CC 64): down from 0.5
+    // Sent on to the instrument behind Gradus, on channel 1. Consecutive: Processor::kPassedControllers has their order.
+    kMidiPitchBendId = 4102,       // 14 bits, 0.5 = centre
+    kMidiModWheelId = 4103,        // CC 1
+    kMidiAftertouchId = 4104,      // channel pressure
 
-    kNumParameters = 4102,  // Sentinel: one past highest ID (4101). MIDI delay IDs 3510-3707 fill the gap.
+    kNumParameters = 4105,  // Sentinel: one past highest ID (4104). MIDI delay IDs 3510-3707 fill the gap.
 };
 
 // Operating mode constants are defined in arpeggiator_params.h (ArpOperatingMode enum)

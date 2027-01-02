@@ -18,6 +18,7 @@
 #include <krate/dsp/processors/midi_note_delay.h>
 #include <krate/dsp/systems/voice_allocator.h>
 
+#include "pluginterfaces/vst/ivstmidicontrollers.h"
 #include "public.sdk/source/vst/vstaudioeffect.h"
 
 #include <array>
@@ -26,6 +27,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <span>
 
 namespace Gradus {
@@ -104,10 +106,11 @@ public:
     void snapToParameters() noexcept;
 
     /// At least every parameter the controller registers: every ID lies in [kArpBaseId, kArpSequencerNoteLaneEndId]
-    /// or in [kAuditionEnabledId, kAuditionDecayId], or is kMidiPanicId or kMidiSustainId.
+    /// or in [kAuditionEnabledId, kAuditionDecayId] or in [kMidiPanicId, kMidiAftertouchId].
     static constexpr std::size_t kMaxParamQueues = 1024;
     static_assert(static_cast<std::size_t>(kArpSequencerNoteLaneEndId - kArpBaseId + 1)
-                          + static_cast<std::size_t>(kAuditionDecayId - kAuditionEnabledId + 1) + 2
+                          + static_cast<std::size_t>(kAuditionDecayId - kAuditionEnabledId + 1)
+                          + static_cast<std::size_t>(kMidiAftertouchId - kMidiPanicId + 1)
                       <= kMaxParamQueues,
                   "one automation queue per registered parameter");
 
@@ -164,6 +167,13 @@ private:
     void sendHeldBackReleases() noexcept;
     /// The arp has forgotten every key (a panic, an activation): no release of them counts.
     void forgetKeys() noexcept;
+
+    /// The MIDI controllers that pass through (GRA-F304), in the order of their IDs from kMidiPitchBendId.
+    static constexpr std::array<Steinberg::Vst::CtrlNumber, 3> kPassedControllers = {
+        Steinberg::Vst::kPitchBend, Steinberg::Vst::kCtrlModWheel, Steinberg::Vst::kAfterTouch};
+    /// The value of each that the slice which starts now has to send. One that a full event list refused stays here and
+    /// goes out with the next slice, unless a newer one has come: a bend must not stay off centre.
+    std::array<std::optional<double>, kPassedControllers.size()> controllersToSend_{};
 
     // Transport state
     bool wasTransportPlaying_{false};

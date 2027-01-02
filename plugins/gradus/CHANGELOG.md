@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **A knob for the accent velocity** — The Modifier lane has an Accent knob beside Swing and Jitter: how much harder its Accent steps play. Until now only automation could change that.
 - **The sustain pedal holds the arp** — In Live, keys you release while the pedal (CC 64) is down keep playing until it goes up. Keys you still hold then play on. In Sequencer mode the pedal does nothing.
+- **Pitch bend, mod wheel and aftertouch reach the instrument behind Gradus** — They stopped at Gradus, so a synth played through it could not be bent or swelled. They now go out with the notes, on channel 1, at the moment you play them. The audition does not react to them.
 
 ### Fixed
 

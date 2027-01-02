@@ -61,7 +61,8 @@ public:
 
     // --- IMidiMapping ---
     /// On every channel of the one event input: All Sound Off and All Notes Off go to kMidiPanicId (GRA-F302), the
-    /// sustain pedal to kMidiSustainId (GRA-F303).
+    /// sustain pedal to kMidiSustainId (GRA-F303), and pitch bend, mod wheel and channel pressure to the parameters that
+    /// the processor sends on (GRA-F304).
     Steinberg::tresult PLUGIN_API getMidiControllerAssignment(
         Steinberg::int32 busIndex, Steinberg::int16 channel,
         Steinberg::Vst::CtrlNumber midiControllerNumber, Steinberg::Vst::ParamID& id) override;
