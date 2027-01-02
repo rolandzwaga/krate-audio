@@ -293,8 +293,9 @@ if [[ $QUIET -eq 0 ]]; then
     info "Running with $PARALLEL parallel processes..."
 fi
 
-# Build clang-tidy arguments
-TIDY_ARGS=("-p" "$BUILD_DIR" "--config-file=.clang-tidy")
+# Build clang-tidy arguments. No --config-file: it switches off the per-directory lookup that finds the test
+# overrides in dsp/tests/.clang-tidy (same note in run-clang-tidy.ps1).
+TIDY_ARGS=("-p" "$BUILD_DIR")
 if [[ $FIX -eq 1 ]]; then
     TIDY_ARGS+=("-fix")
     warn "Fix mode enabled - files will be modified!"
@@ -322,6 +323,12 @@ trap "rm -rf $TEMP_DIR" EXIT
 # two files that fix the same header at the same time would corrupt it.
 [[ $FIX -eq 1 ]] && PARALLEL=1
 
+# Drops the Catch2 macro false positives of test files, each with its notes and code lines: the same two checks as
+# run-clang-tidy.ps1 ($Catch2FalsePositives).
+drop_catch2_false_positives() {
+    awk '/: (warning|error): / { skip = /\[(bugprone-chained-comparison|cppcoreguidelines-avoid-do-while)[],]/ } !skip'
+}
+
 analyze_file() {
     local index=$1 file=$2 output rc=0
     if [[ $QUIET -eq 0 ]]; then
@@ -337,6 +344,9 @@ analyze_file() {
     fi
     if [[ $rc -ne 0 && "$output" != *"error:"* ]]; then
         output="$output"$'\n'"$file: error: clang-tidy ended with exit code $rc"
+    fi
+    if [[ "$file" == *tests/* ]]; then
+        output=$(printf '%s\n' "$output" | drop_catch2_false_positives)
     fi
     printf '%s\n' "$output" > "$TEMP_DIR/$index.out"
 }
