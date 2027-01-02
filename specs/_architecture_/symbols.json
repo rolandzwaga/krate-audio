@@ -769,7 +769,7 @@
       "scope": "Krate::DSP::ContinuousBody",
       "layer": "systems",
       "header": "dsp/include/krate/dsp/systems/continuous_body.h",
-      "line": 2092
+      "line": 2099
     },
     {
       "name": "DeferredArpEvent",
@@ -1889,7 +1889,7 @@
       "scope": "Krate::DSP::ContinuousBody",
       "layer": "systems",
       "header": "dsp/include/krate/dsp/systems/continuous_body.h",
-      "line": 726
+      "line": 733
     },
     {
       "name": "MatrixMorph",
@@ -3577,7 +3577,7 @@
       "scope": "Krate::DSP::ContinuousBody",
       "layer": "systems",
       "header": "dsp/include/krate/dsp/systems/continuous_body.h",
-      "line": 2055
+      "line": 2062
     },
     {
       "name": "Slot",

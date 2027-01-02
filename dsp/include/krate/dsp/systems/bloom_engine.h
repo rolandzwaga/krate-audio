@@ -111,7 +111,7 @@
 // Layer 3 (systems/). Dependencies: Layer 0/1 + stdlib only - deliberately NOT
 // Layer 2 and NOT a Layer 3 peer. This component is decoupled from HarmonicCloud
 // by the array contract (spec D-1), so systems/harmonic_cloud.h is NOT included;
-// the facts it needs from that header (the slot-indexed tilt law, the ratio
+// the facts it needs from that header (the tilt law, the ratio
 // bounds, the silence epsilon, the control-chunk size) are RESTATED as
 // class-scoped constants with a source comment (spec D-2, D-9), and SC-012's
 // static_asserts in bloom_engine_test.cpp are the live cross-check that the
@@ -616,9 +616,9 @@ public:
     }
 
     /// FR-023 / Clarification Q1. The CONSUMER cloud's spectral tilt, restated
-    /// here so the latch can COMPENSATE for it - the tilt is slot-indexed, so a
-    /// child written into a high reserved slot is tilted as though it were a
-    /// high harmonic number regardless of its actual pitch. Clamped [-12, +12]
+    /// here so the latch can COMPENSATE for it - the cloud tilts every partial by
+    /// its ratio, so without it a child would sound quieter (or louder) than the
+    /// level asked for by its distance from the played pitch. Clamped [-12, +12]
     /// dB/oct, the HarmonicCloud::setSpectralTiltDb range (harmonic_cloud.h:194-195).
     void setConsumerTiltDb(float dbPerOct) noexcept {
         if (!detail::isFinite(dbPerOct)) {
@@ -1279,18 +1279,19 @@ private:
         return centsToPitchRatioFast(cents);  // in-domain by kMaxDetuneCents == 50
     }
 
-    /// @brief FR-023 / Clarification Q1. HarmonicCloud's own slot-indexed tilt
-    ///        law, RESTATED (D-2/D-9) so the latch can CANCEL it.
+    /// @brief FR-023 / Clarification Q1. HarmonicCloud's own tilt law, RESTATED
+    ///        (D-2/D-9) so the latch can CANCEL it: dB per octave above the played
+    ///        pitch, read off the child's RATIO and not off the slot it sits in.
     ///
-    /// The identity branch is copied verbatim from harmonic_cloud.h:1430-1432, so
-    /// consumerTiltDb_ == 0 and index == 0 return EXACTLY 1.0f and the whole Q1
-    /// mechanism is bit-inert at its default.
-    [[nodiscard]] float tiltGain(std::size_t index) const noexcept {
-        if (consumerTiltDb_ == 0.0f || index == 0) {
+    /// The identity branches are HarmonicCloud::tiltGain's, so consumerTiltDb_ == 0
+    /// and ratio 1 return EXACTLY 1.0f and the whole Q1 mechanism is bit-inert at
+    /// its default.
+    /// @param ratioLog2 log2 of the child's ratio
+    [[nodiscard]] float tiltGain(float ratioLog2) const noexcept {
+        if (consumerTiltDb_ == 0.0f || ratioLog2 == 0.0f) {
             return 1.0f;
         }
-        return std::exp2(consumerTiltDb_ * std::log2(static_cast<float>(index + 1)) *
-                         kLog2TenOver20);
+        return std::exp2(consumerTiltDb_ * ratioLog2 * kLog2TenOver20);
     }
 
     /// @brief Plan S5.1. Seconds -> INTEGER control steps, floored at 1 for the
@@ -1310,17 +1311,16 @@ private:
     ///
     /// Nothing here clamps: "clamping moves a partial to a pitch nobody asked
     /// for, which is a defect; refusing to grow one is not" (FR-021). Test (4) is
-    /// the plan's S14 C-4 addition - the tilt divisor reaches x3993 at
-    /// consumerTiltDb == -12 and slot 63, so a pathological parent amplitude can
-    /// overflow the latched target to Inf, which FR-009 (d) forbids writing.
+    /// the plan's S14 C-4 addition - the tilt divisor reaches x15849 at
+    /// consumerTiltDb == -12 and kMaxChildRatio, so a pathological parent amplitude
+    /// can overflow the latched target to Inf, which FR-009 (d) forbids writing.
     ///
     /// @param candidateRatio  The candidate child ratio.
-    /// @param slot            The owned slot peekSlot() reserved for this child.
     /// @param parentAmp       The parent's amplitude AT SPAWN (FR-023).
     /// @param smoothedDepth   The value S3.3 step (2) bound from depthRamp_.process().
     /// @param outTarget       Set to the latched target ONLY on acceptance.
-    [[nodiscard]] bool accept(float candidateRatio, std::size_t slot, float parentAmp,
-                              float smoothedDepth, float& outTarget) const noexcept {
+    [[nodiscard]] bool accept(float candidateRatio, float parentAmp, float smoothedDepth,
+                              float& outTarget) const noexcept {
         // (1) finiteness and positivity - also what keeps the std::log2 below in domain
         if (!detail::isFinite(candidateRatio) || candidateRatio <= 0.0f) {
             return false;
@@ -1337,7 +1337,7 @@ private:
             }
         }
         // (4) latched-target finiteness (plan S14 C-4)
-        const float target = parentAmp * childGain_ * smoothedDepth / tiltGain(slot);
+        const float target = parentAmp * childGain_ * smoothedDepth / tiltGain(candidateLog2);
         if (!detail::isFinite(target) || target < 0.0f) {
             return false;
         }
@@ -1480,7 +1480,7 @@ private:
                 const float candidate = parentRatio * relationFactor(relation, cents);
 
                 float target = 0.0f;
-                if (accept(candidate, slot, parentAmp, smoothedDepth, target)) {
+                if (accept(candidate, parentAmp, smoothedDepth, target)) {
                     if (!place(slot, chosen, candidate, target, relation, false)) {
                         break;  // no table entry: the tail below counts ONE refusal
                     }
@@ -1497,7 +1497,7 @@ private:
                     const float fallbackRatio = parentRatio * relationFactor(relation, 0.0f) *
                                                 centsToPitchRatioFast(fallbackCents);
                     float fallbackTarget = 0.0f;
-                    if (accept(fallbackRatio, slot, parentAmp, smoothedDepth, fallbackTarget)) {
+                    if (accept(fallbackRatio, parentAmp, smoothedDepth, fallbackTarget)) {
                         if (!place(slot, chosen, fallbackRatio, fallbackTarget, relation, true)) {
                             break;
                         }
