@@ -10,6 +10,7 @@
 #include "preset/preset_manager.h"
 #include "update/update_checker.h"
 
+#include "pluginterfaces/vst/ivstmidicontrollers.h"
 #include "public.sdk/source/vst/vsteditcontroller.h"
 #include "vstgui/plugin-bindings/vst3editor.h"
 
@@ -33,6 +34,7 @@ namespace Gradus {
 static constexpr int kArpLaneCount = 9;
 
 class Controller : public Steinberg::Vst::EditControllerEx1,
+                   public Steinberg::Vst::IMidiMapping,
                    public VSTGUI::VST3EditorDelegate
 {
 public:
@@ -56,6 +58,18 @@ public:
         Steinberg::Vst::ParamID id,
         Steinberg::Vst::ParamValue valueNormalized,
         Steinberg::Vst::String128 string) override;
+
+    // --- IMidiMapping ---
+    /// All Sound Off and All Notes Off go to kMidiPanicId, on every channel of the one event input (GRA-F302).
+    Steinberg::tresult PLUGIN_API getMidiControllerAssignment(
+        Steinberg::int32 busIndex, Steinberg::int16 channel,
+        Steinberg::Vst::CtrlNumber midiControllerNumber, Steinberg::Vst::ParamID& id) override;
+
+    DEFINE_INTERFACES
+        DEF_INTERFACE(Steinberg::Vst::IMidiMapping)
+    END_DEFINE_INTERFACES(EditControllerEx1)
+
+    DELEGATE_REFCOUNT(EditControllerEx1)
 
     // --- IMessage handler ---
     Steinberg::tresult PLUGIN_API notify(

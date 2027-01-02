@@ -124,7 +124,9 @@ struct ArpEvent {
     int32_t sampleOffset{0};  ///< Sample position within block [0, blockSize-1]
     bool legato{false};       ///< When true: suppress envelope retrigger, apply portamento
     uint8_t delayStep{0};     ///< NoteOn: the MIDI Delay lane step the note was generated on (its echo settings)
+    uint16_t step{0};         ///< NoteOn: counts the arp's steps, so the notes of one step (a strummed chord) are known
     int32_t gateSamples{0};   ///< NoteOn: the scheduled length; a Tie, a Slide or a key release can move the real end
+    double onsetRest{0.0};    ///< NoteOn: the exact time of its step minus the step's sample, which an echo counts from
 };
 
 // =============================================================================
@@ -227,9 +229,8 @@ public:
         // ArpLane<uint8_t> zero-initializes to 0, which is correct for both.
 
         // Until the first Dice, Spice varies the lanes with a fixed roll, the same in every instance, so a preset always
-        // sounds the same (GRA-073). Its own generator: the first Dice still rolls from kSpiceDiceSeed.
-        Xorshift32 startingRng{kStartingOverlaySeed};
-        rollOverlays(startingRng);
+        // sounds the same (GRA-073).
+        restoreStartingOverlays();
 
         // 084-arp-scale-mode: default to Chromatic for backward compatibility (FR-004)
         // ScaleHarmonizer defaults to Major, but the arp must default to Chromatic
@@ -369,8 +370,6 @@ public:
     /// @brief Handle incoming MIDI note-on.
     /// Applies latch logic (replace vs accumulate) and retrigger logic.
     void noteOn(uint8_t note, uint8_t velocity) noexcept {
-        ++physicalKeysHeld_;
-
         // Latch Hold: if currently latched (all keys were released), clear old
         // pattern and start fresh. This replaces the entire latched pattern.
         // Spec 142 FR-022: Latch is inert in Sequencer mode — skip.
@@ -396,7 +395,10 @@ public:
 
         heldNotes_.noteOn(effectiveNote, velocity);
         if (note < keyDownCount_.size()) {
-            if (keyDownCount_[note] < UINT8_MAX) ++keyDownCount_[note];
+            if (keyDownCount_[note] < UINT8_MAX) {
+                ++keyDownCount_[note];
+                ++physicalKeysHeld_;
+            }
             keyHeldNote_[note] = effectiveNote;
         }
 
@@ -416,11 +418,10 @@ public:
     /// (RUI-001). A note that several keys hold (two MIDI channels, two keys snapped to one pitch) goes with the last
     /// of them (GRA-F301).
     void noteOff(uint8_t note) noexcept {
-        if (physicalKeysHeld_ > 0) {
-            --physicalKeysHeld_;
-        }
+        // A key that no longer counts (allNotesOff() or reset() while it was down) releases nothing (GRA-F302).
         if (note < keyDownCount_.size() && keyDownCount_[note] > 0) {
             --keyDownCount_[note];
+            --physicalKeysHeld_;
         }
 
         if (sourceMode_ == SourceMode::Sequencer) {
@@ -799,6 +800,16 @@ public:
         panicRequested_ = true;
     }
 
+    /// @brief All Notes Off (GRA-F302): no key counts as down any more, nothing stays latched, and the next
+    /// `processBlock` releases every note that sounds. The pattern of Sequencer mode goes on.
+    void allNotesOff() noexcept {
+        heldNotes_.clear();
+        physicalKeysHeld_ = 0;
+        keyDownCount_.fill(0);
+        latchActive_ = false;
+        requestPanicNoteOff();
+    }
+
     // =========================================================================
     // HeldNoteBuffer Accessor (read-only; spec 142 transposition root needs it)
     // =========================================================================
@@ -1079,9 +1090,25 @@ public:
     /// Get current Humanize amount.
     [[nodiscard]] float humanize() const noexcept { return humanize_; }
 
+    /// The seed of this instance's random choices, all of them but the starting Spice pattern (GRA-066). 0, the default,
+    /// keeps the construction seeds, so cores that never set one choose alike. Safe to call on every block: only a
+    /// change acts, and it restarts every generator, as the next activation does.
+    void setRandomSeed(uint32_t seed) noexcept {
+        if (seed == randomSeed_) return;
+        randomSeed_ = seed;
+        reseedRandomState();
+    }
+
     /// Generate new random overlay values for all four lanes (FR-005).
     /// Real-time safe: no allocation, no exceptions, no I/O.
     void triggerDice() noexcept { rollOverlays(spiceDiceRng_); }
+
+    /// The overlays of a new core again, the fixed roll that Spice uses before the first Dice (GRA-U10). Its own
+    /// generator: the next Dice rolls what it would have rolled without this call. Real-time safe.
+    void restoreStartingOverlays() noexcept {
+        Xorshift32 startingRng{kStartingOverlaySeed};
+        rollOverlays(startingRng);
+    }
 
     // =========================================================================
     // Scale Mode (084-arp-scale-mode)
@@ -2259,15 +2286,19 @@ private:
         }
     }
 
-    /// @brief Every PRNG back at its construction seed and the Humanize drift at 0, as on a fresh object. The Dice
-    /// overlays, spice_, humanize_ and fillActive_ are left alone (R17 (b), FR-022).
+    /// @brief Every PRNG back at its construction seed, or at the one derived from it and randomSeed_, and the Humanize
+    /// drift at 0, as on a fresh object. The Dice overlays, spice_, humanize_ and fillActive_ are left alone (R17 (b),
+    /// FR-022).
     void reseedRandomState() noexcept {
-        selector_.reseed(kSelectorSeed);
-        strumRandomState_ = kStrumSeed;
-        lengthJitterRng_ = kLengthJitterSeed;
-        conditionRng_.seed(kConditionSeed);
-        spiceDiceRng_.seed(kSpiceDiceSeed);
-        humanizeRng_.seed(kHumanizeSeed);
+        const auto seedOf = [this](uint32_t constructionSeed) noexcept {
+            return randomSeed_ == 0 ? constructionSeed : deriveStreamSeed(randomSeed_, constructionSeed);
+        };
+        selector_.reseed(seedOf(kSelectorSeed));
+        strumRandomState_ = seedOf(kStrumSeed);
+        lengthJitterRng_ = seedOf(kLengthJitterSeed);
+        conditionRng_.seed(seedOf(kConditionSeed));
+        spiceDiceRng_.seed(seedOf(kSpiceDiceSeed));
+        humanizeRng_.seed(seedOf(kHumanizeSeed));
         humanizeDrift_ = 0.0f;
     }
 
@@ -2325,6 +2356,7 @@ private:
     /// one whose first step is mild (velocity 0.72, gate 0.67, one hit, condition Always), and no condition of it is
     /// First or Fill, which would leave a short condition lane silent.
     static constexpr uint32_t kStartingOverlaySeed = 687531;
+    uint32_t randomSeed_ = 0;  ///< setRandomSeed(); 0: the construction seeds themselves
 
     // =========================================================================
     // Composed Components (Layer 1)
@@ -2443,6 +2475,8 @@ private:
     std::array<uint8_t, 32> ratchetVelocities_{}; ///< Chord mode velocities
     size_t ratchetNoteCount_{0};               ///< Chord mode note count
     uint8_t stepDelayStep_{0};                 ///< MIDI Delay lane step of the step being fired (ArpEvent::delayStep)
+    uint16_t stepNumber_{0};                   ///< Counts the steps that fire notes (ArpEvent::step)
+    double stepOnsetRest_{0.0};                ///< Sub-sample rest of the step being fired (ArpEvent::onsetRest)
     std::array<uint8_t, 8> lastSkipLaneSteps_{}; ///< Lanes 0-7's steps at the last kSkip (lastSkipLaneStep())
     std::array<uint8_t, kNumLanes> firedLaneSteps_{}; ///< Every lane's step at the last arp step (firedLaneStep())
     float ratchetSwing_{0.50f};                ///< Ratchet swing ratio 0.50-0.75
@@ -2502,7 +2536,7 @@ private:
     // Spice/Dice State (077-spice-dice-humanize)
     // =========================================================================
 
-    /// Variation overlay arrays generated by triggerDice(); before the first one, the constructor's fixed roll.
+    /// Variation overlay arrays generated by triggerDice(); before the first one, the roll of restoreStartingOverlays().
     /// Indexed by each lane's own step position (polymetric-aware).
     std::array<float, 32> velocityOverlay_{};    ///< [0.0, 1.0] velocity scaling
     std::array<float, 32> gateOverlay_{};        ///< [0.0, 1.0] gate scaling
@@ -2575,7 +2609,7 @@ private:
     // Latch State
     // =========================================================================
 
-    size_t physicalKeysHeld_ = 0;
+    size_t physicalKeysHeld_ = 0;  ///< The sum of keyDownCount_
     std::array<uint8_t, 128> keyDownCount_{};  ///< Per key: presses without a release (two channels may hold one pitch)
     std::array<uint8_t, 128> keyHeldNote_{};   ///< Per key that is down: its note in heldNotes_ (input quantize snaps it)
     bool latchActive_ = false;

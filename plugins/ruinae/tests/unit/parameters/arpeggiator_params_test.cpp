@@ -56,7 +56,7 @@ using namespace Steinberg::Vst;
 // ==============================================================================
 // Helper: Convert String128 to std::string for comparison
 // ==============================================================================
-static std::string toString128(const Steinberg::Vst::String128& str128) {
+std::string toString128(const Steinberg::Vst::String128& str128) {
     std::string result;
     for (int i = 0; i < 128 && str128[i] != 0; ++i) {
         result += static_cast<char>(str128[i]);
@@ -286,14 +286,14 @@ TEST_CASE("ArpParams_FormatParam_AllFields", "[arp][params][format]") {
         CHECK(toString128(string) == "80%");
     }
 
-    SECTION("swing: 0.0 -> 0%") {
+    SECTION("swing: the percentage and its long : short ratio") {
         auto result = formatArpParam(kArpSwingId, 0.0, string);
         CHECK(result == Steinberg::kResultOk);
-        CHECK(toString128(string) == "0%");
+        CHECK(toString128(string) == "0% (1.0:1)");
 
         result = formatArpParam(kArpSwingId, 1.0, string);
         CHECK(result == Steinberg::kResultOk);
-        CHECK(toString128(string) == "75%");
+        CHECK(toString128(string) == "75% (7.0:1)");
     }
 
     SECTION("latchMode: 0.0 -> Off, 0.5 -> Hold, 1.0 -> Add") {
@@ -2994,8 +2994,8 @@ TEST_CASE("Ruinae lane speeds come from the shared table (R-098)", "[arp][params
     CHECK(Ruinae::kLaneSpeedDefault == Krate::Shared::kLaneSpeedDefault);
 }
 
-static std::u16string toU16(const Steinberg::Vst::TChar* s) {
-    return std::u16string(reinterpret_cast<const char16_t*>(s));
+std::u16string toU16(const Steinberg::Vst::TChar* s) {
+    return {reinterpret_cast<const char16_t*>(s)};
 }
 
 // R-098: the arp note-value display reads the registered dropdown's own strings.

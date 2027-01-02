@@ -19,6 +19,10 @@
 
 #include "parameters/component_state.h"  // ${CMAKE_SOURCE_DIR}/plugins/gradus/src
 #include "processor/processor.h"
+#include "ui/speed_curve_presets.h"
+
+#include <krate/dsp/core/scale_harmonizer.h>
+#include <krate/dsp/processors/markov_matrices.h>
 
 #include "public.sdk/source/common/memorystream.h"
 
@@ -335,19 +339,16 @@ static constexpr float kShuffleEven    = 50.0f;
 static constexpr float kShuffleTriplet = 66.6667f;
 static constexpr float kShuffleDotted  = 75.0f;
 
-// Scale type indices (from kArpScaleEnumToDisplay)
-// Major=0, NatMinor=1, HarmMinor=2, MelMinor=3, Dorian=4, Phrygian=5,
-// Lydian=6, Mixolydian=7, Chromatic=8, Locrian=9, MajorPenta=10,
-// MinorPenta=11, Blues=12, WholeTone=13, DimWH=14, DimHW=15
-static constexpr int32_t kScaleMajor      = 0;
-static constexpr int32_t kScaleNatMinor   = 1;
-static constexpr int32_t kScaleDorian     = 4;
-static constexpr int32_t kScalePhrygian   = 5;
-static constexpr int32_t kScaleMixolydian = 7;
-static constexpr int32_t kScaleChromatic  = 8;
-static constexpr int32_t kScaleMajorPenta = 10;
-static constexpr int32_t kScaleMinorPenta = 11;
-static constexpr int32_t kScaleBlues      = 12;
+// Scale types, as the state stores them
+static constexpr int32_t kScaleMajor      = static_cast<int32_t>(Krate::DSP::ScaleType::Major);
+static constexpr int32_t kScaleNatMinor   = static_cast<int32_t>(Krate::DSP::ScaleType::NaturalMinor);
+static constexpr int32_t kScaleDorian     = static_cast<int32_t>(Krate::DSP::ScaleType::Dorian);
+static constexpr int32_t kScalePhrygian   = static_cast<int32_t>(Krate::DSP::ScaleType::Phrygian);
+static constexpr int32_t kScaleMixolydian = static_cast<int32_t>(Krate::DSP::ScaleType::Mixolydian);
+static constexpr int32_t kScaleChromatic  = static_cast<int32_t>(Krate::DSP::ScaleType::Chromatic);
+static constexpr int32_t kScaleMajorPenta = static_cast<int32_t>(Krate::DSP::ScaleType::MajorPentatonic);
+static constexpr int32_t kScaleMinorPenta = static_cast<int32_t>(Krate::DSP::ScaleType::MinorPentatonic);
+static constexpr int32_t kScaleBlues      = static_cast<int32_t>(Krate::DSP::ScaleType::Blues);
 
 // Note names for root note
 static constexpr int32_t kRootC = 0;
@@ -399,15 +400,19 @@ static constexpr int32_t kCurveSawDown  = 4;
 static constexpr int32_t kCurveSquare   = 5;
 static constexpr int32_t kCurveExpo     = 6;
 
-/// Enable a speed curve on a lane using a preset shape.
-/// Preset curves use simple 2-point (endpoint) geometry — the preset
-/// index tells the plugin to apply the built-in shape.
+/// Enable a speed curve on a lane with the points the editor gives the shape of this name. The engine reads the points
+/// only, never the preset index.
 static void setSpeedCurve(GradusPresetState& s, int lane, bool enabled,
                    int presetIdx, float depth) {
     if (lane < 0 || lane >= 8) return;
     auto& curve = s.arp.speedCurves[lane];
     curve.enabled = enabled ? 1 : 0;
     curve.presetIndex = presetIdx;
+    curve.points.clear();
+    for (const auto& pt : Gradus::generatePreset(static_cast<Gradus::SpeedCurvePreset>(presetIdx))) {
+        curve.points.push_back({.x = pt.x, .y = pt.y, .cpLeftX = pt.cpLeftX, .cpLeftY = pt.cpLeftY,
+                                .cpRightX = pt.cpRightX, .cpRightY = pt.cpRightY});
+    }
     // Depth is stored per-lane in the depth array
     float* depths[] = {
         &s.arp.velocityLaneSpeedCurveDepth,
@@ -422,19 +427,24 @@ static void setSpeedCurve(GradusPresetState& s, int lane, bool enabled,
     *depths[lane] = depth;
 }
 
+/// Select a Markov preset and write its cells: the engine reads the cells only, never the preset index.
+static void setMarkovPreset(GradusPresetState& s, Krate::DSP::MarkovPreset preset) {
+    s.arp.markovPreset = static_cast<int32_t>(preset);
+    const auto& matrix = Krate::DSP::getMarkovPresetMatrix(preset);
+    std::copy(matrix.begin(), matrix.end(), std::begin(s.arp.markovMatrix));
+}
+
 // ==============================================================================
 // v1.7 Helpers — MIDI Delay Lane
 // ==============================================================================
 
-/// Set MIDI Delay lane length and speed. Every step gets a gate scale of 1.0x, so that the steps setMidiDelayStep does
-/// not write play at 1.0x when the user turns them on (the ArpState default is not 1.0x).
+/// Set MIDI Delay lane length and speed.
 static void setMidiDelayLane(GradusPresetState& s, int length, float speed = 1.0f,
                       float swing = 0.0f, int jitter = 0) {
     s.arp.midiDelayLaneLength = std::clamp(length, 1, 32);
     s.arp.midiDelayLaneSpeed = speed;
     s.arp.midiDelayLaneSwing = swing;
     s.arp.midiDelayLaneJitter = jitter;
-    for (auto& scale : s.arp.midiDelayGateScaleSteps) scale = 1.0f;
 }
 
 /// Configure a single MIDI delay step.
@@ -471,7 +481,6 @@ static std::vector<PresetDef> createAllPresets() {
     static constexpr int32_t kModeConverge = 4;
     static constexpr int32_t kModeDiverge  = 5;
     static constexpr int32_t kModeWalk     = 7;
-    static constexpr int32_t kModeChord    = 9;
     static constexpr int32_t kModeGravity  = 10;  // v1.5
     static constexpr int32_t kModeMarkov   = 11;  // v1.6
 
@@ -536,12 +545,11 @@ static std::vector<PresetDef> createAllPresets() {
         // Gate: long legato with occasional staccato
         float gate8[] = {1.4f, 1.3f, 1.2f, 0.5f, 1.5f, 1.3f, 1.1f, 0.4f};
         setGateLane(p.state, 8, gate8);
-        // Modifier: ties on consecutive steps, accent on reset points
+        // Modifier: two held notes per bar, accent on reset points. A tie uses up an arp note: on steps 3 and 6 the
+        // six struck steps reach every key of a 4-note chord.
         int32_t mod8[] = {
-            kStepActive | kStepAccent | kStepTie, kStepActive | kStepTie,
-            kStepActive | kStepTie, kStepActive,
-            kStepActive | kStepAccent | kStepTie, kStepActive | kStepTie,
-            kStepActive | kStepTie, kStepActive
+            kStepActive | kStepAccent, kStepActive, kStepActive | kStepTie, kStepActive,
+            kStepActive | kStepAccent, kStepActive | kStepTie, kStepActive, kStepActive
         };
         setModifierLane(p.state, 8, mod8, 30, 70.0f);
         presets.push_back(std::move(p));
@@ -678,10 +686,10 @@ static std::vector<PresetDef> createAllPresets() {
             0.7f, 0.25f, 0.4f, 0.3f,  1.3f, 0.4f, 0.3f, 0.45f
         };
         setGateLane(p.state, 16, gate16);
-        // Pitch: bass movement with octave jumps
+        // Pitch, in scale degrees (5 = an octave): bass movement with octave jumps
         int32_t pitch16[] = {
-            0, 0, 3, 0,  -12, 0, 5, 0,
-            0, 3, 0, 7,  -12, 0, 0, 5
+            0, 0, 1, 0, -5, 0, 2, 0,
+            0, 1, 0, 3, -5, 0, 0, 2
         };
         setPitchLane(p.state, 16, pitch16);
         // Modifier: classic 303 slide+accent pattern
@@ -722,8 +730,8 @@ static std::vector<PresetDef> createAllPresets() {
         // Gate: very short stabs with one sustained
         float gate8[] = {0.3f, 0.2f, 0.35f, 0.15f, 0.3f, 0.2f, 1.2f, 0.25f};
         setGateLane(p.state, 8, gate8);
-        // Pitch: octave jumps for aggression
-        int32_t pitch8[] = {0, 12, 0, -12, 0, 12, 0, 0};
+        // Pitch, in scale degrees (6 = an octave): octave jumps for aggression, on the accented steps
+        int32_t pitch8[] = {0, 0, 6, 0, -6, 0, 0, 6};
         setPitchLane(p.state, 8, pitch8);
         // Modifier: accent on stabs, slide into sustained note
         int32_t mod8[] = {
@@ -759,8 +767,8 @@ static std::vector<PresetDef> createAllPresets() {
         // Gate: all long for slide effect
         float gate8[] = {1.4f, 1.3f, 1.5f, 1.2f, 1.4f, 1.3f, 1.5f, 0.6f};
         setGateLane(p.state, 8, gate8);
-        // Pitch: minor pentatonic walk
-        int32_t pitch8[] = {0, 3, 5, 7, 10, 7, 5, 3};
+        // Pitch, in scale degrees: minor pentatonic walk
+        int32_t pitch8[] = {0, 1, 2, 3, 4, 3, 2, 1};
         setPitchLane(p.state, 8, pitch8);
         // Modifier: nearly all slides, accent on last (break) note
         int32_t mod8[] = {
@@ -802,10 +810,10 @@ static std::vector<PresetDef> createAllPresets() {
             0.35f, 0.9f, 0.25f, 0.4f,  0.3f, 0.3f, 0.7f, 0.2f
         };
         setGateLane(p.state, 16, gate16);
-        // Pitch: bouncy intervals
+        // Pitch, in scale degrees (6 = an octave): bouncy intervals
         int32_t pitch16[] = {
-            0, 7, -5, 3,  12, -3, 5, 0,
-            7, -7, 3, 10, -5, 0, 12, -12
+            0, 4, -2, 1, 6, -1, 2, 0,
+            4, -4, 1, 5, -2, 0, 6, -6
         };
         setPitchLane(p.state, 16, pitch16);
         // Modifier: scattered slides and accents
@@ -849,8 +857,8 @@ static std::vector<PresetDef> createAllPresets() {
         // Gate: mostly short, long on tied notes
         float gate8[] = {0.6f, 0.3f, 1.4f, 0.3f, 0.5f, 0.3f, 1.3f, 0.25f};
         setGateLane(p.state, 8, gate8);
-        // Pitch: repetitive octave root movement
-        int32_t pitch8[] = {0, 0, 0, -12, 0, 0, 0, 12};
+        // Pitch, in scale degrees (5 = an octave): repetitive octave root movement
+        int32_t pitch8[] = {0, 0, 0, -5, 0, 0, 0, 5};
         setPitchLane(p.state, 8, pitch8);
         // Modifier: ties create connected phrases, accents on 1 and 5
         int32_t mod8[] = {
@@ -878,7 +886,7 @@ static std::vector<PresetDef> createAllPresets() {
         p.name = "Tresillo E(3,8)";
         p.category = "Arp Euclidean";
         setArpEnabled(p.state, true);
-        setArpMode(p.state, kModeUp);
+        setArpMode(p.state, kModeUpDown);  // Up over two octaves of 4 keys would run in step with the 8 steps
         setTempoSync(p.state, true);
         setArpRate(p.state, kNote1_16);
         setArpGateLength(p.state, 75.0f);
@@ -886,9 +894,9 @@ static std::vector<PresetDef> createAllPresets() {
         p.state.arp.octaveRange = 2;
         p.state.arp.humanize = 0.1f;
         setEuclidean(p.state, true, 3, 8, 0);
-        // Velocity: strong on euclidean hits, ghost between (5-step polymetric)
-        float vel5[] = {1.0f, 0.4f, 0.85f, 0.35f, 0.9f};
-        setVelocityLane(p.state, 5, vel5);
+        // Velocity: strong on euclidean hits, ghost between
+        float vel8[] = {1.0f, 0.4f, 0.4f, 0.85f, 0.35f, 0.35f, 0.9f, 0.4f};
+        setVelocityLane(p.state, 8, vel8);
         // Gate: varied for rhythmic interest
         float gate8[] = {1.1f, 0.4f, 0.9f, 0.35f, 1.0f, 0.4f, 0.85f, 0.3f};
         setGateLane(p.state, 8, gate8);
@@ -1118,8 +1126,8 @@ static std::vector<PresetDef> createAllPresets() {
         // Velocity lane length=5
         float vel5[] = {0.9f, 0.5f, 0.7f, 0.6f, 1.0f};
         setVelocityLane(p.state, 5, vel5);
-        // Pitch lane length=11
-        int32_t pitch11[] = {0, 2, 5, 7, 3, -2, 0, 5, 7, 10, 12};
+        // Pitch lane length=11, in scale degrees
+        int32_t pitch11[] = {0, 1, 3, 4, 2, -1, 0, 3, 4, 6, 7};
         setPitchLane(p.state, 11, pitch11);
         // Gate lane length=7
         float gate7[] = {1.0f, 0.6f, 0.8f, 1.2f, 0.5f, 0.9f, 0.7f};
@@ -1240,8 +1248,8 @@ static std::vector<PresetDef> createAllPresets() {
         // Gate lane length=7
         float gate7[] = {0.9f, 0.5f, 1.2f, 0.4f, 0.8f, 1.1f, 0.6f};
         setGateLane(p.state, 7, gate7);
-        // Pitch lane length=11: harmonic minor exploration
-        int32_t pitch11[] = {0, 3, 5, 7, 8, 11, 12, 8, 7, 5, 3};
+        // Pitch lane length=11, in scale degrees: harmonic minor exploration
+        int32_t pitch11[] = {0, 2, 3, 4, 5, 6, 7, 5, 4, 3, 2};
         setPitchLane(p.state, 11, pitch11);
         // Ratchet lane length=5: asymmetric
         int32_t ratch5[] = {1, 1, 2, 1, 3};
@@ -1294,8 +1302,8 @@ static std::vector<PresetDef> createAllPresets() {
         // Gate: variation
         float gate8[] = {0.8f, 0.5f, 1.1f, 0.6f, 0.9f, 0.4f, 1.0f, 0.7f};
         setGateLane(p.state, 8, gate8);
-        // Pitch: pentatonic intervals
-        int32_t pitch5[] = {0, 2, 4, 7, 9};
+        // Pitch, in scale degrees: pentatonic intervals
+        int32_t pitch5[] = {0, 1, 2, 3, 4};
         setPitchLane(p.state, 5, pitch5);
         // Ratchet: occasional bursts
         int32_t ratch4[] = {1, 1, 2, 1};
@@ -1344,8 +1352,8 @@ static std::vector<PresetDef> createAllPresets() {
         // Gate: wide range
         float gate7[] = {0.3f, 1.5f, 0.4f, 0.8f, 1.2f, 0.25f, 0.9f};
         setGateLane(p.state, 7, gate7);
-        // Pitch: wide intervals
-        int32_t pitch8[] = {0, 6, -6, 12, -12, 4, 8, -4};
+        // Pitch, in scale degrees (6 = an octave): wide intervals
+        int32_t pitch8[] = {0, 3, -3, 6, -6, 2, 4, -2};
         setPitchLane(p.state, 8, pitch8);
         // Ratchet: chaotic subdivisions
         int32_t ratch5[] = {1, 3, 1, 2, 4};
@@ -1377,8 +1385,8 @@ static std::vector<PresetDef> createAllPresets() {
         // Gate: long and flowing
         float gate5[] = {1.3f, 1.1f, 1.5f, 0.9f, 1.2f};
         setGateLane(p.state, 5, gate5);
-        // Pitch: lydian intervals
-        int32_t pitch7[] = {0, 4, 7, 11, 7, 4, 2};
+        // Pitch, in scale degrees: lydian intervals
+        int32_t pitch7[] = {0, 2, 4, 6, 4, 2, 1};
         setPitchLane(p.state, 7, pitch7);
         // Condition: very light probability
         int32_t cond4[] = {kCondAlways, kCondAlways, kCondProb90, kCondAlways};
@@ -1427,8 +1435,8 @@ static std::vector<PresetDef> createAllPresets() {
         // Gate: mixed lengths
         float gate5[] = {0.5f, 1.2f, 0.3f, 0.8f, 1.5f};
         setGateLane(p.state, 5, gate5);
-        // Pitch: melodic minor intervals
-        int32_t pitch8[] = {0, 2, 3, 7, 9, 11, 7, 3};
+        // Pitch, in scale degrees: melodic minor intervals
+        int32_t pitch8[] = {0, 1, 2, 4, 5, 6, 4, 2};
         setPitchLane(p.state, 8, pitch8);
         // Ratchet: chaotic
         int32_t ratch3[] = {1, 2, 3};
@@ -1476,8 +1484,8 @@ static std::vector<PresetDef> createAllPresets() {
         // Gate: extremes
         float gate7[] = {0.2f, 1.8f, 0.15f, 0.5f, 1.5f, 0.25f, 1.0f};
         setGateLane(p.state, 7, gate7);
-        // Pitch: wide leaps
-        int32_t pitch11[] = {0, -12, 7, 15, -7, 3, 12, -5, 10, -10, 24};
+        // Pitch, in scale degrees (8 = an octave): wide leaps
+        int32_t pitch11[] = {0, -8, 4, 10, -5, 2, 8, -4, 6, -7, 16};
         setPitchLane(p.state, 11, pitch11);
         // Ratchet: wild
         int32_t ratch7[] = {1, 4, 1, 2, 3, 1, 4};
@@ -1690,31 +1698,32 @@ static std::vector<PresetDef> createAllPresets() {
         p.state.arp.ratchetSwing = 50.0f;  // was 55: the parameter snaps to 50 / 66.67 / 75
         p.state.arp.scaleType = 11; // MinPent
         p.state.arp.rootNote = 9;   // A
-        // Condition: sparse main, fills add the build
+        // Condition: sparse main, fills add the build. Main steps 1, 4, 9 and 14: every fourth step would always reach
+        // the same key of a 4-note chord.
         int32_t cond16[] = {
+            kCondAlways, kCondFill, kCondFill, kCondAlways,
+            kCondFill, kCondFill, kCondFill, kCondFill,
             kCondAlways, kCondFill, kCondFill, kCondFill,
-            kCondAlways, kCondFill, kCondFill, kCondFill,
-            kCondAlways, kCondFill, kCondFill, kCondFill,
-            kCondAlways, kCondFill, kCondFill, kCondFill
+            kCondFill, kCondAlways, kCondFill, kCondFill
         };
         setConditionLane(p.state, 16, cond16, 0);
         // Velocity: fills crescendo into main beats
         float vel16[] = {
-            1.0f, 0.3f, 0.45f, 0.6f,  0.9f, 0.35f, 0.5f, 0.65f,
-            0.85f, 0.3f, 0.4f, 0.55f, 0.95f, 0.4f, 0.55f, 0.75f
+            1.0f, 0.3f, 0.45f, 0.9f,  0.6f, 0.35f, 0.5f, 0.65f,
+            0.85f, 0.3f, 0.4f, 0.55f, 0.4f, 0.95f, 0.55f, 0.75f
         };
         setVelocityLane(p.state, 16, vel16);
         // Gate: main beats longer, fills short
         float gate16[] = {
-            1.2f, 0.2f, 0.25f, 0.3f,  1.1f, 0.2f, 0.25f, 0.3f,
-            1.0f, 0.2f, 0.25f, 0.3f,  1.15f, 0.2f, 0.3f, 0.35f
+            1.2f, 0.2f, 0.25f, 1.1f,  0.3f, 0.2f, 0.25f, 0.3f,
+            1.0f, 0.2f, 0.25f, 0.3f,  0.2f, 1.15f, 0.3f, 0.35f
         };
         setGateLane(p.state, 16, gate16);
         // Ratchet: triplets on main beat for impact
         int32_t ratch4[] = {3, 1, 1, 1};
         setRatchetLane(p.state, 4, ratch4);
-        // Pitch: drops with fills ascending
-        int32_t pitch8[] = {0, 3, 5, 7, 0, 5, 7, 12};
+        // Pitch, in scale degrees (5 = an octave): drops with fills ascending
+        int32_t pitch8[] = {0, 1, 2, 3, 0, 2, 3, 5};
         setPitchLane(p.state, 8, pitch8);
         // Modifier: accents on main, slides on fills
         int32_t mod8[] = {
@@ -2015,8 +2024,8 @@ static std::vector<PresetDef> createAllPresets() {
         // Gate length=7
         float gate7[] = {1.1f, 0.5f, 0.8f, 1.3f, 0.4f, 0.9f, 0.6f};
         setGateLane(p.state, 7, gate7);
-        // Pitch length=13
-        int32_t pitch13[] = {0, 3, 7, 8, 0, -4, 3, 7, 11, 12, 8, 3, 0};
+        // Pitch length=13, in scale degrees
+        int32_t pitch13[] = {0, 2, 4, 5, 0, -2, 2, 4, 6, 7, 5, 2, 0};
         setPitchLane(p.state, 13, pitch13);
         // Ratchet length=5
         int32_t ratch5[] = {1, 2, 1, 1, 3};
@@ -2062,9 +2071,10 @@ static std::vector<PresetDef> createAllPresets() {
         // Gate: extremes (length=5)
         float gate5[] = {0.3f, 1.4f, 0.2f, 0.8f, 1.6f};
         setGateLane(p.state, 5, gate5);
-        // Pitch: angular intervals (length=11)
-        int32_t pitch11[] = {0, -6, 3, 9, -3, 6, -9, 12, -12, 1, 5};
-        setPitchLane(p.state, 11, pitch11);
+        // Pitch, in scale degrees (8 = an octave): angular intervals (length=10, so that it shifts against the
+        // 11 Euclidean steps and every pitch step sounds)
+        int32_t pitch10[] = {0, -4, 2, 6, -2, 4, -6, 8, -8, 1};
+        setPitchLane(p.state, 10, pitch10);
         // Ratchet: wild (length=7)
         int32_t ratch7[] = {1, 3, 1, 2, 4, 1, 2};
         setRatchetLane(p.state, 7, ratch7);
@@ -2115,8 +2125,8 @@ static std::vector<PresetDef> createAllPresets() {
         // Gate length=4
         float gate4[] = {0.8f, 1.3f, 0.5f, 1.0f};
         setGateLane(p.state, 4, gate4);
-        // Pitch length=5
-        int32_t pitch5[] = {0, 3, 7, 11, -2};
+        // Pitch length=5, in scale degrees
+        int32_t pitch5[] = {0, 2, 4, 6, -1};
         setPitchLane(p.state, 5, pitch5);
         // Modifier length=7
         int32_t mod7[] = {
@@ -2157,7 +2167,7 @@ static std::vector<PresetDef> createAllPresets() {
         p.name = "Euclidean Chord Maze";
         p.category = "Arp Advanced";
         setArpEnabled(p.state, true);
-        setArpMode(p.state, kModeChord);
+        setArpMode(p.state, kModeUp);  // Chord mode would play the held keys without the chord lanes
         setTempoSync(p.state, true);
         setArpRate(p.state, kNote1_8);
         setArpGateLength(p.state, 90.0f);
@@ -2236,8 +2246,8 @@ static std::vector<PresetDef> createAllPresets() {
         // Gate length=5
         float gate5[] = {0.5f, 1.3f, 0.3f, 0.9f, 1.5f};
         setGateLane(p.state, 5, gate5);
-        // Pitch length=11: Phrygian intervals
-        int32_t pitch11[] = {0, 1, 3, 5, 7, 8, 10, 12, 8, 5, 1};
+        // Pitch length=11, in scale degrees: Phrygian intervals
+        int32_t pitch11[] = {0, 1, 2, 3, 4, 5, 6, 7, 5, 3, 1};
         setPitchLane(p.state, 11, pitch11);
         // Modifier length=9: every flag combination
         int32_t mod9[] = {
@@ -2315,7 +2325,7 @@ static std::vector<PresetDef> createAllPresets() {
         p.name = "Guitar Strum Groove";
         p.category = "Arp v1.5";
         setArpEnabled(p.state, true);
-        setArpMode(p.state, kModeChord);
+        setArpMode(p.state, kModeUp);  // Chord mode would play the held keys without the chord lanes
         setTempoSync(p.state, true);
         setArpRate(p.state, kNote1_4);
         setArpGateLength(p.state, 90.0f);
@@ -2429,7 +2439,8 @@ static std::vector<PresetDef> createAllPresets() {
         };
         setGateLane(p.state, 16, gate16);
 
-        int32_t pitch12[] = {0, 0, 5, 7, 12, 7, 5, 0, -5, 0, 5, 0};
+        // Pitch, in scale degrees (7 = an octave)
+        int32_t pitch12[] = {0, 0, 3, 4, 7, 4, 3, 0, -3, 0, 3, 0};
         setPitchLane(p.state, 12, pitch12);
 
         setScale(p.state, kScaleMixolydian, kRootD);
@@ -2513,9 +2524,10 @@ static std::vector<PresetDef> createAllPresets() {
         // ...clamp to bass register: C1-C3 (MIDI 24-48)
         setNoteRange(p.state, 24, 48, kRangeWrap);
 
-        // Pitch lane adds variation that would escape the register without wrap
+        // Pitch lane, in scale degrees (7 = an octave), adds variation that would escape the register without wrap
         int32_t pitch16[] = {
-            0, 12, 0, 7, 0, 12, -12, 7, 0, 12, 0, 7, -5, 12, 0, 7
+            0, 7, 0, 4, 0, 7, -7, 4,
+            0, 7, 0, 4, -3, 7, 0, 4
         };
         setPitchLane(p.state, 16, pitch16);
 
@@ -2774,8 +2786,7 @@ static std::vector<PresetDef> createAllPresets() {
         setArpSwing(p.state, 35.0f);
         p.state.arp.octaveRange = 2;
 
-        // Jazz Markov preset (index 1)
-        p.state.arp.markovPreset = 1;
+        setMarkovPreset(p.state, Krate::DSP::MarkovPreset::Jazz);
 
         float vel8[] = {0.9f, 0.6f, 0.75f, 0.5f, 0.85f, 0.65f, 0.8f, 0.55f};
         setVelocityLane(p.state, 8, vel8);
@@ -2801,8 +2812,7 @@ static std::vector<PresetDef> createAllPresets() {
         setArpGateLength(p.state, 150.0f); // legato
         p.state.arp.octaveRange = 2;
 
-        // Minimal Markov preset (index 2) — strong self-loops
-        p.state.arp.markovPreset = 2;
+        setMarkovPreset(p.state, Krate::DSP::MarkovPreset::Minimal);  // strong self-loops
 
         float vel4[] = {0.8f, 0.6f, 0.7f, 0.55f};
         setVelocityLane(p.state, 4, vel4);
@@ -2917,7 +2927,7 @@ static std::vector<PresetDef> createAllPresets() {
         presets.push_back(std::move(p));
     }
 
-    // 4. "Fading Canon" — Self-chasing round at 1/4 note intervals
+    // 4. "Fading Canon" — Self-chasing round at dotted 1/16 note intervals
     {
         PresetDef p;
         p.name = "Fading Canon";
@@ -2932,11 +2942,12 @@ static std::vector<PresetDef> createAllPresets() {
         float vel8[] = {0.95f, 0.7f, 0.85f, 0.65f, 0.9f, 0.7f, 0.8f, 0.6f};
         setVelocityLane(p.state, 8, vel8);
 
-        // All steps active, synced 1/4, high feedback, gentle decay
+        // All steps active, synced 1/16 dotted, high feedback, gentle decay. The echoes fall between the played 1/8
+        // notes: an echo that comes when its pitch is played again is dropped or cut.
         setMidiDelayLane(p.state, 8);
         for (int i = 0; i < 8; ++i) {
             setMidiDelayStep(p.state, i, true, true,
-                noteToDelayNorm(kNote1_4),
+                noteToDelayNorm(kNote1_16D),
                 6,      // 6 repeats — long trailing canon
                 0.18f,  // very gentle decay for sustained rounds
                 0,      // no pitch shift

@@ -15,10 +15,13 @@
 
 #include "controller/controller.h"
 #include "parameters/arpeggiator_params.h"
+#include "parameters/component_state.h"
 #include "plugin_ids.h"
 #include "preset/gradus_preset_config.h"
 #include "processor/processor.h"
 #include "ui/speed_curve_data.h"
+
+#include <krate/dsp/core/scale_harmonizer.h>
 
 #include <editor_lifecycle_harness.h>
 #include <vst_param_changes.h>
@@ -137,6 +140,7 @@ std::vector<char> stateBytes(Gradus::Processor& proc) {
 
 Steinberg::IPtr<Steinberg::MemoryStream> streamOf(const std::vector<char>& bytes) {
     auto stream = Steinberg::owned(new Steinberg::MemoryStream());
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast): write() takes void* and only reads
     stream->write(const_cast<char*>(bytes.data()), static_cast<Steinberg::int32>(bytes.size()), nullptr);
     stream->seek(0, Steinberg::IBStream::kIBSeekSet, nullptr);
     return stream;
@@ -412,6 +416,37 @@ TEST_CASE("Speed-curve message carries each lane's own depth", "[gradus][control
 
     view->removed();
     view->release();
+}
+
+// Gradus audit GRA-038: the generator's own scale numbers gave E Mixolydian and D Lydian.
+TEST_CASE("Factory presets Bass Register Lock and Evolving Haze hold their scale", "[gradus][presets]") {
+    struct Expected {
+        const char* file;
+        Krate::DSP::ScaleType scale;
+        int root;
+    };
+    constexpr std::array<Expected, 2> kPresets{{
+        {"Bass_Register_Lock.vstpreset", Krate::DSP::ScaleType::Phrygian, 4},  // E
+        {"Evolving_Haze.vstpreset", Krate::DSP::ScaleType::Mixolydian, 2},     // D
+    }};
+    for (const Expected& expected : kPresets) {
+        INFO(expected.file);
+        const std::filesystem::path path =
+            std::filesystem::path(GRADUS_RESOURCES_DIR) / "presets" / "Arp v1.5" / expected.file;
+        auto stream = Steinberg::owned(Steinberg::Vst::FileStream::open(path.string().c_str(), "rb"));
+        REQUIRE(stream != nullptr);
+        Steinberg::Vst::PresetFile preset(stream);
+        REQUIRE(preset.readChunkList());
+        auto proc = makeReadyProcessor();
+        REQUIRE(preset.restoreComponentState(proc.get()));
+
+        // What the processor holds now is what it saves.
+        Gradus::ArpeggiatorParams held;
+        REQUIRE(Gradus::readComponentState(streamOf(stateBytes(*proc)), held));
+        CHECK(held.scaleType.load() == static_cast<int>(expected.scale));
+        CHECK(held.rootNote.load() == expected.root);
+        shutDown(*proc);
+    }
 }
 
 }} // namespace KRATE_UNITY_ID

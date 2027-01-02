@@ -24,7 +24,7 @@
 #include <cmath>
 #include <cstring>
 #include <memory>
-
+#include <random>
 
 using namespace Steinberg;
 using namespace Steinberg::Vst;
@@ -35,6 +35,13 @@ namespace Gradus {
 Processor::Processor()
 {
     setControllerClass(kControllerUID);
+}
+
+FUnknown* Processor::createInstance(void* /*context*/)
+{
+    auto processor = std::make_unique<Processor>();
+    processor->arpParams_.randomSeed.store(std::random_device{}(), std::memory_order_relaxed);
+    return static_cast<IAudioProcessor*>(processor.release());
 }
 
 tresult PLUGIN_API Processor::initialize(FUnknown* context)
@@ -66,7 +73,7 @@ tresult PLUGIN_API Processor::terminate()
 }
 
 void Processor::dispatchAuditionEvents(
-    std::span<const Krate::DSP::VoiceEvent> events) noexcept
+    std::span<const Krate::DSP::VoiceEvent> events, int semitonesAway, float slideMs) noexcept
 {
     for (const auto& e : events) {
         if (e.voiceIndex >= kAuditionVoiceCount) continue;
@@ -78,7 +85,7 @@ void Processor::dispatchAuditionEvents(
                 // here would be a click, at every pitch struck again (GRA-042).
                 break;
             case Krate::DSP::VoiceEvent::Type::NoteOn:
-                voice.noteOn(e.frequency, e.velocity);
+                voice.noteOn(e.frequency, e.velocity, semitonesAway, slideMs);
                 break;
             case Krate::DSP::VoiceEvent::Type::NoteOff:
                 voice.noteOff();
@@ -110,6 +117,7 @@ void Processor::resetAuditionVoices() noexcept
         auditionVoices_[v].reset();
         auditionAllocator_.voiceFinished(v);
     }
+    auditionSlide_.reset();
     // No voice sounds: the polyphony gain is 1.
     polyRamp_.snapTo(1.0f);
 }
@@ -138,6 +146,9 @@ tresult PLUGIN_API Processor::setActive(TBool state)
         // on a fresh instance.
         auditionAllocator_.reset();
     } else {
+        // A continuous value that still waits for its cell tick goes to the parameters and the arp now: the reset of
+        // the next activation drops what waits (GRA-051).
+        slicer_->flushPending(*this);
         // Gradus emits its own arp and echo NoteOns to a MIDI *output* bus that
         // the host cannot recall, so deactivating mid-note would strand them
         // downstream. VST3 does not call process() after setActive(false)
@@ -237,7 +248,7 @@ namespace {
 // plays on after the keys are released) or the Source is Sequencer (it plays from the
 // transport with no key). Otherwise the audition voice's release plus the longest
 // MIDI-echo chain over the active delay steps with repeats, by MidiNoteDelay's own law
-// (toNextRepeat): with d the step's delay (calculateDelayMs: Free clamp(ms, 10, 2000),
+// (toNextRepeat): with d the step's delay (calculateDelaySamples: Free clamp(ms, 10, 2000),
 // Synced the note value at the last call's tempo), n the repeats (0 to 16) that a source
 // of velocity 127 has before the decay takes one below velocity 1, and g = clamp(gate
 // scaling, 0.1, 2), echo k of a note of length L ends k x d + L x min(g^k, 2) ms after its
@@ -524,16 +535,22 @@ void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::Bloc
     if (!auditionOn && anyAuditionVoiceActive()) {
         releaseAuditionVoices();
     }
+    if (!auditionOn) {
+        auditionSlide_.reset();  // no note starts: nothing to slide from when it is switched on again
+    }
+    const float slideMs = arpParams_.slideTime.load(std::memory_order_relaxed);
 
     // One event to the voice pool. NoteOn only while audition is on. NoteOff unconditionally: a note started while
     // audition was on must still be released if the user switches audition off mid-note; if it was never started the
     // allocator simply returns an empty span. Events at one offset keep their list order.
-    const auto applyToAudition = [this, auditionOn](const ArpEvent& evt) noexcept {
+    const auto applyToAudition = [this, auditionOn, slideMs](const ArpEvent& evt) noexcept {
         if (evt.type == ArpEvent::Type::NoteOn) {
             if (auditionOn) {
-                dispatchAuditionEvents(auditionAllocator_.noteOn(evt.note, evt.velocity));
+                const int semitonesAway = auditionSlide_.noteOn(evt);
+                dispatchAuditionEvents(auditionAllocator_.noteOn(evt.note, evt.velocity), semitonesAway, slideMs);
             }
         } else if (evt.type == ArpEvent::Type::NoteOff) {
+            auditionSlide_.noteOff(evt.note);
             dispatchAuditionEvents(auditionAllocator_.noteOff(evt.note));
         }
     };
@@ -705,10 +722,12 @@ void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::Bloc
             float* pieceR = out.right + offset + pieceStart;
             Krate::Plugins::renderAtItems(pieceEvents, consumed, applyToAudition,
                                           [&](size_t segStart, size_t segLen) noexcept {
+                                              auditionSlide_.advance();
                                               renderAuditionSegment(pieceL + segStart, pieceR + segStart, segLen);
                                           });
         } else {
             Krate::Plugins::renderAtItems(pieceEvents, 0, applyToAudition, [](size_t, size_t) noexcept {});
+            auditionSlide_.advance();
         }
         pieceStart += consumed;
     } while (pieceStart < callSamples);
@@ -772,7 +791,14 @@ tresult PLUGIN_API Processor::setState(IBStream* state)
     makeFreshArpState(*loaded);
     if (!readComponentState(state, *loaded))
         return kResultFalse;
+    // A preset leaves the instance its own random choices; only a project brings them along (GRA-066).
+    if (presetLoad_)
+        loaded->randomSeed.store(arpParams_.randomSeed.load(std::memory_order_relaxed), std::memory_order_relaxed);
     assignArpState(arpParams_, *loaded);
+    // The roll of a Dice is not in the state: the loaded one plays with the starting pattern, as in a fresh instance
+    // (GRA-U10). A Dice still waiting was meant for the pattern before the load.
+    arpParams_.diceTrigger.store(false, std::memory_order_relaxed);
+    startingOverlaysRequested_.store(true, std::memory_order_relaxed);
     // Block-rate design 2.3 (T3.23): a host point still waiting for its cell tick never overwrites this state; the
     // next call drops it and pushes the loaded values to the arp (applyParamsToEngine). An atomic request.
     slicer_->requestStateLoaded();
@@ -820,7 +846,10 @@ tresult PLUGIN_API Processor::notify(IMessage* message)
     // apply as a host load. Both run on the message thread, as setState does.
     {
         tresult result = kResultFalse;
-        if (Krate::Plugins::handlePresetStateMessage(*this, message, result))
+        presetLoad_ = true;
+        const bool handled = Krate::Plugins::handlePresetStateMessage(*this, message, result);
+        presetLoad_ = false;
+        if (handled)
             return result;
     }
 
@@ -914,7 +943,8 @@ Krate::Plugins::AutomationPolicy Processor::policyOf(ParamID id) noexcept
 {
     // Block-rate adoption step 3 (T3.23, design 2.7 and 5.1). The class follows the controller's registration
     // (registerArpParams, registerSequencerNoteLaneParams, Controller::initialize): stepCount > 0 is Discrete (a step
-    // at its offset), stepCount 0 Continuous (the host's curve at the reference cell's ticks), Dice Trigger.
+    // at its offset), stepCount 0 Continuous (the host's curve at the reference cell's ticks), Dice and the MIDI panic
+    // Trigger.
     // Gradus_BlockRate_PolicyFollowsStepCount compares this table with the controller.
     using Krate::Plugins::AutomationPolicy;
     constexpr AutomationPolicy kDiscrete = AutomationPolicy::Discrete;
@@ -965,6 +995,7 @@ Krate::Plugins::AutomationPolicy Processor::policyOf(ParamID id) noexcept
         {.lo = kAuditionVolumeId, .hi = kAuditionVolumeId, .is = kContinuous},  // 0-1
         {.lo = kAuditionWaveformId, .hi = kAuditionWaveformId, .is = kDiscrete},  // 3-entry list
         {.lo = kAuditionDecayId, .hi = kAuditionDecayId, .is = kContinuous},  // 10-2000 ms
+        {.lo = kMidiPanicId, .hi = kMidiPanicId, .is = AutomationPolicy::Trigger},  // CC 123 sends 0 again and again
     };
     for (const Range& r : kTable) {
         if (id >= r.lo && id <= r.hi) {
@@ -987,6 +1018,14 @@ void Processor::onParam(ParamID id, double value, Krate::Plugins::AutomationPoli
         (id >= kArpMidiDelayLaneLengthId && id <= kArpMidiDelayPlayheadId) ||
         (id >= kArpSourceModeId && id <= kArpSequencerNoteLaneEndId)) {
         handleArpParamChange(arpParams_, id, value);
+        return;
+    }
+
+    // All Sound Off or All Notes Off, 0 included: the keys, the latch and the waiting echoes are gone, and the slice
+    // that starts here sends the NoteOffs (GRA-F302).
+    if (id == kMidiPanicId) {
+        arpCore_.allNotesOff();
+        midiDelay_.flushWithNoteOffs();
         return;
     }
 
@@ -1161,6 +1200,12 @@ void Processor::applyParamsToEngine()
     arpCore_.setFillActive(arpParams_.fillToggle.load(std::memory_order_relaxed));
 
     // --- Dice & Humanize ---
+    // The seed first: the Dice draws from it.
+    arpCore_.setRandomSeed(arpParams_.randomSeed.load(std::memory_order_relaxed));
+    // A load before the Dice: one pressed after it wins.
+    if (startingOverlaysRequested_.exchange(false, std::memory_order_relaxed)) {
+        arpCore_.restoreStartingOverlays();
+    }
     {
         bool expected = true;
         if (arpParams_.diceTrigger.compare_exchange_strong(

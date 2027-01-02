@@ -1,13 +1,1 @@
 # Gradus block-rate baseline: rows that fail today; only shrinks (specs/block-rate-audit/)
-Gradus_BlockRate_Reconfigure_ev-groove|ev-groove|reconfigure|192k/64 -> 44.1k/512|mismatched_events  # BR-199 ruled 2026-12-11
-Gradus_BlockRate_Reconfigure_ev-groove|ev-groove|reconfigure|192k/64 -> 44.1k/512|residual_peak_db  # BR-199 ruled 2026-12-11
-Gradus_BlockRate_Reconfigure_ev-groove|ev-groove|reconfigure|44.1k/512 -> 96k/64|mismatched_events  # BR-199 ruled 2026-12-11
-Gradus_BlockRate_Reconfigure_ev-groove|ev-groove|reconfigure|44.1k/512 -> 96k/64|residual_peak_db  # BR-199 ruled 2026-12-11
-Gradus_BlockRate_Reconfigure_ev-groove|ev-groove|reconfigure|44.1k/512 reactivate|mismatched_events  # BR-199 ruled 2026-12-11
-Gradus_BlockRate_Reconfigure_ev-groove|ev-groove|reconfigure|44.1k/512 reactivate|residual_peak_db  # BR-199 ruled 2026-12-11
-Gradus_BlockRate_Reconfigure_ev-groove|ev-groove|reconfigure|44.1k/512 setState after setup|mismatched_events  # BR-199 ruled 2026-12-11
-Gradus_BlockRate_Reconfigure_ev-groove|ev-groove|reconfigure|44.1k/512 setState after setup|residual_peak_db  # BR-199 ruled 2026-12-11
-Gradus_BlockRate_Reconfigure_ev-groove|ev-groove|reconfigure|44.1k/64 -> 44.1k/8192|mismatched_events  # BR-199 ruled 2026-12-11
-Gradus_BlockRate_Reconfigure_ev-groove|ev-groove|reconfigure|44.1k/64 -> 44.1k/8192|residual_peak_db  # BR-199 ruled 2026-12-11
-Gradus_BlockRate_Reconfigure_ev-groove|ev-groove|reconfigure|44.1k/8192 -> 44.1k/32|mismatched_events  # BR-199 ruled 2026-12-11
-Gradus_BlockRate_Reconfigure_ev-groove|ev-groove|reconfigure|44.1k/8192 -> 44.1k/32|residual_peak_db  # BR-199 ruled 2026-12-11

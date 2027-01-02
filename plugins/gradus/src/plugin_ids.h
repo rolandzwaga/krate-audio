@@ -31,7 +31,7 @@ constexpr Steinberg::int32 kCurrentStateVersion = 3;
 // Oldest state version the processor and the controller load. v1 is what Gradus 1.0-1.5 wrote (user presets and
 // projects of those versions carry it); v2 added the speed curves, v3 the Sequencer Note lane. The factory presets
 // are v3: tools/gradus_preset_generator.cpp writes them through the processor (Processor::getState). The speed curves
-// of the MIDI Delay and Sequencer Note lanes end a v3 state that uses one (saveLateSpeedCurves). Every later
+// of the MIDI Delay and Sequencer Note lanes and the instance's random seed end a v3 state that has them. Every later
 // block is EOF-tolerant, so an older stream leaves the newer fields at their defaults. Both components must use this
 // one check: when they disagree, one keeps defaults while the other shows the loaded patch.
 constexpr Steinberg::int32 kOldestStateVersion = 1;
@@ -45,6 +45,7 @@ constexpr Steinberg::int32 kOldestStateVersion = 1;
 // ==============================================================================
 // Arpeggiator IDs (3000-3372): Identical to Ruinae for preset sharing.
 // Audition IDs (4000-4003): Gradus-specific built-in sound.
+// MIDI controller IDs (4100): what the host sends MIDI controllers to (Controller::getMidiControllerAssignment).
 // ==============================================================================
 
 // Unscoped and ParamID-based on purpose: hosts, IMessage and the parameter tables all use these IDs as plain ParamIDs.
@@ -557,7 +558,12 @@ enum ParameterIds : Steinberg::Vst::ParamID
     kAuditionWaveformId = 4002,    // 0=Sine, 1=Saw, 2=Square
     kAuditionDecayId    = 4003,    // 10-2000ms, default 200ms
 
-    kNumParameters = 4004,  // Sentinel: one past highest ID (4003). MIDI delay IDs 3510-3707 fill the gap.
+    // ==========================================================================
+    // MIDI controllers (4100) — hidden, never saved
+    // ==========================================================================
+    kMidiPanicId = 4100,           // All Sound Off and All Notes Off (CC 120, 123): every point acts, whatever its value
+
+    kNumParameters = 4101,  // Sentinel: one past highest ID (4100). MIDI delay IDs 3510-3707 fill the gap.
 };
 
 // Operating mode constants are defined in arpeggiator_params.h (ArpOperatingMode enum)

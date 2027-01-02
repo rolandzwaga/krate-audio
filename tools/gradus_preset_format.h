@@ -213,7 +213,7 @@ struct ArpState {
         for (auto& v : midiDelayFeedbackSteps) v = 3;     // 3 repeats
         for (auto& v : midiDelayVelDecaySteps) v = 0.5f;  // 50% decay
         for (auto& v : midiDelayPitchShiftSteps) v = 0;   // no shift
-        for (auto& v : midiDelayGateScaleSteps) v = (1.0f - 0.1f) / 1.9f; // 0.474x, not 1.0x: 55 presets hold it
+        for (auto& v : midiDelayGateScaleSteps) v = 1.0f; // 1.0x, the plain factor
         for (auto& v : midiDelayActiveSteps) v = 0;       // inactive
     }
 };

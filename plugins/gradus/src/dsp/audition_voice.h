@@ -60,8 +60,19 @@ public:
     /// A voice that still sounds attacks from its present level and glides to the new velocity over the attack time: a
     /// jump of either is a click (GRA-042). A fresh voice starts at level 0, with its velocity and its wave at phase 0:
     /// a wave that ran on from the last note would be at another place at every sample rate.
-    void noteOn(float frequencyHz, uint8_t velocity) noexcept {
+    /// @param semitonesAway Where the pitch starts, from the note's own (a Slide step, GRA-075); it moves to its own
+    ///        evenly in semitones in `slideMs`. 0 of either: the note starts at its own pitch.
+    void noteOn(float frequencyHz, uint8_t velocity, int semitonesAway = 0, float slideMs = 0.0f) noexcept {
+        frequencyHz_ = frequencyHz;
         osc_.setFrequency(frequencyHz);
+        const double slideSamples = static_cast<double>(slideMs) * 0.001 * sampleRate_;
+        slideLeft_ = semitonesAway == 0 ? 0 : static_cast<int>(std::lround(slideSamples));
+        if (slideLeft_ > 0) {
+            const double octaves = static_cast<double>(semitonesAway) / 12.0;
+            slideHz_ = static_cast<double>(frequencyHz) * std::exp2(octaves);
+            slideRatio_ = std::exp2(-octaves / static_cast<double>(slideLeft_));
+            osc_.setFrequency(static_cast<float>(slideHz_));
+        }
         velocityTarget_ = static_cast<float>(velocity) / 127.0f;
         velocityGlide_ = 0;
         if (active_ && envLevel_ > 0.0f) {
@@ -136,6 +147,12 @@ public:
             if (!Krate::DSP::detail::isFinite(sample)) sample = 0.0f;
             outL[i] += sample;
             outR[i] += sample;
+
+            if (slideLeft_ > 0) {
+                --slideLeft_;
+                slideHz_ *= slideRatio_;
+                osc_.setFrequency(slideLeft_ == 0 ? frequencyHz_ : static_cast<float>(slideHz_));
+            }
         }
         return numSamples;
     }
@@ -149,6 +166,7 @@ public:
         releaseRate_ = 0.0f;
         velocity_ = 0.0f;
         velocityGlide_ = 0;
+        slideLeft_ = 0;
         active_ = false;
     }
 
@@ -165,6 +183,10 @@ private:
     float velocityTarget_ = 0.0f;
     float velocityStep_ = 0.0f;
     int velocityGlide_ = 0;  ///< Samples until velocity_ is velocityTarget_ (a voice struck again while it sounds)
+    float frequencyHz_ = 440.0f;  ///< The note's own pitch
+    double slideHz_ = 440.0;
+    double slideRatio_ = 1.0;     ///< Per sample
+    int slideLeft_ = 0;           ///< Samples until the pitch is frequencyHz_
     float volume_ = 0.7f;
     float decayMs_ = 200.0f;
     float envLevel_ = 0.0f;

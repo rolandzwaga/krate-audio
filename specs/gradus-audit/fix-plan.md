@@ -36,7 +36,7 @@ Each brief opens with its task record. `touches` lists the existing files and fu
 | 2 | Medium defects | The note stream, the transport, the audition and the editor do what their controls say. | 24 | 1230 |
 | 3 | Corrections of the notes | Modes, lanes, harmony, echoes and timing agree with the literature or the measurement. | 11 | 540 |
 | 4 | Dead parameters and preset data | Every visible parameter acts, and every factory preset plays what its name and its comments say. | 5 | 350 |
-| 5 | Low findings | The small defects of the editor and the processor are gone, and the three MIDI controller features are decided. | 9 | 335 |
+| 5 | Low findings | The small defects of the editor and the processor are gone, and the three MIDI controller features are decided. | 10 | 365 |
 
 Tasks that stop for the user's ruling
 
@@ -555,3 +555,11 @@ The small defects of the editor and the processor are gone, and the three MIDI c
 - Prerequisites: T5.7, T2.14
 - Touches: `plugins/gradus/src/plugin_ids.h`: +; `plugins/gradus/src/controller/controller.h`: *; `plugins/gradus/src/controller/controller.cpp`: Controller::initialize; `plugins/gradus/src/processor/processor.cpp`: Processor::onParam, Processor::render; `plugins/gradus/src/processor/processor.h`: +; `plugins/gradus/MANUAL.md`: +; `plugins/gradus/tests/unit/processor/midi_controllers_test.cpp`: +; `plugins/gradus/CHANGELOG.md`: +
 - Brief: [tasks/T5.9.md](tasks/T5.9.md)
+
+### T5.10 — Loading a preset or project puts the starting Spice pattern back
+
+- Findings: GRA-U10 (low, CONFIRMED); found in batch 9 and added on the user's ruling of 2027-01-02
+- Flags: CROSS-PLUGIN IMPACT. Model: sonnet. Runs alone: no. Ruling: none. Estimate: 30 min.
+- Prerequisites: T3.9
+- Touches: `dsp/include/krate/dsp/processors/arpeggiator_core.h`: ArpeggiatorCore::ArpeggiatorCore, +; `plugins/gradus/src/processor/processor.cpp`: Processor::setState, Processor::applyParamsToEngine; `plugins/gradus/src/processor/processor.h`: +; `dsp/tests/unit/processors/arpeggiator_core_spicehuman_test.cpp`: +; `plugins/gradus/tests/unit/processor/set_active_flush_test.cpp`: +; `plugins/gradus/MANUAL.md`: +; `plugins/gradus/CHANGELOG.md`: +
+- Brief: [tasks/T5.10.md](tasks/T5.10.md)

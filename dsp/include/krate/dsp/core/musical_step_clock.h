@@ -129,6 +129,13 @@ public:
         return nextEdge_ == kNoEdge ? std::size_t{0} : static_cast<std::size_t>(nextEdge_ - edge_);
     }
 
+    /// @brief The exact position of the latest edge minus its sample, in [-0.5, 0.5]: what llround took from it. For a
+    /// consumer standing on an edge that times something from the edge's exact position.
+    [[nodiscard]] double edgeRest() const noexcept {
+        return anchorOffset_ + static_cast<double>(index_ - anchorStep_) * stepSamples_ -
+               static_cast<double>(edge_ - anchorBase_);
+    }
+
 private:
     static constexpr std::int64_t kNoEdge = std::numeric_limits<std::int64_t>::max();
     /// Room for the double arithmetic of the drift compare: a host exactly 2 samples off is still locked.

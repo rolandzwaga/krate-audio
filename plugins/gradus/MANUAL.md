@@ -60,7 +60,7 @@ The second control row holds timing and generative controls:
 - **Note Value** — When synced, selects the step rate from 30 note values (1/64T through 4/1D)
 - **Rate** — When free-running, sets the step rate from 0.5 to 50 Hz
 - **Gate** — Gate length as a percentage of the step duration (1-200%). Values over 100% create overlapping legato notes.
-- **Swing** — Global swing amount (0-75%). Skews the timing of even/odd steps.
+- **Swing** — Global swing amount (0-75%). Makes the first step of each pair longer and the second one shorter; the value shows their ratio. 33% is the triplet feel (2:1), 50% the dotted feel (3:1), 75% the most (7:1).
 
 ### Euclidean
 - **Euclidean** — Toggle Euclidean rhythm generation on/off. It has no effect when **Source** is set to **Sequencer**: there the steps and rests of the piano-roll pattern set the rhythm.
@@ -79,7 +79,7 @@ At Rotation 0 the pattern starts with a hit and has its longer gaps first, so so
 
 ### Generative
 - **Spice** — Blend amount for random pattern variations (0-100%)
-- **Dice** — Roll a new random variation. Until you press it, Spice uses a fixed one, the same every time
+- **Dice** — Roll a new random variation. Until you press it, Spice uses a fixed one, the same every time. Loading a preset or project puts the fixed one back: the roll is not saved
 - **Humanize** — Subtle timing randomization (0-100%) for a more natural feel
 - **Fill** — Toggle fill mode for live performance (activates fill-conditional steps)
 
@@ -348,7 +348,9 @@ Gradus includes a lightweight built-in synthesizer for previewing patterns witho
 - **Waveform** — Sine, Sawtooth, or Square
 - **Decay** — Envelope decay time (10-2000 ms)
 
-The audition synth is monophonic with a simple linear envelope. For polyphonic playback or richer sounds, route Gradus's MIDI output to your preferred instrument plugin.
+On a Slide step the audition synth glides: each note starts at the pitch of the nearest note that sounded before the step and moves to its own pitch in the time of the host parameter **Arp Slide Time** (0-500 ms, default 60 ms; 0 = no glide). Slide Time changes the audition only. The MIDI output has no slide time: a Slide step overlaps the notes, and the glide is the instrument's own.
+
+The audition synth plays up to 8 notes at once, so chords and echoes sound together, with a simple linear envelope. For richer sounds, route Gradus's MIDI output to your preferred instrument plugin.
 
 ---
 
@@ -385,6 +387,8 @@ Gradus outputs arpeggiated notes as standard VST3 MIDI events. To use Gradus as 
 
 Note-On events include velocity from the velocity lane. Note-Off events are timed by the gate lane. Slide modifiers generate overlapping notes for portamento effects on instruments that support it. When the MIDI Delay lane is active, echo copies are output as additional MIDI events with their own velocity, pitch, and gate values.
 
+All Sound Off and All Notes Off (CC 120 and 123), the panic of many keyboards and hosts, end every sounding note, the held and latched keys, and the waiting echoes. In Sequencer mode the pattern goes on with the transport.
+
 ---
 
 ## Tips and Techniques
@@ -414,7 +418,7 @@ On the MIDI Delay lane, set Pitch to +7 semitones and Feedback to 3-4. Each echo
 Set different steps on the MIDI Delay lane to different synced time values (e.g., step 1 = 1/8, step 2 = 1/8D, step 3 = 1/4T). As the delay lane cycles through steps at its own speed, the echo rhythm constantly shifts, creating complex polyrhythmic textures.
 
 ### Fading Canon
-Enable the MIDI Delay lane with Sync on, Time set to 1/4 note, Feedback at 4, and Vel Decay around 20%. The arp pattern plays as a self-chasing round with each voice entering one beat later and progressively softer — a MIDI-generated canon effect.
+With the arp at 1/8 notes, enable the MIDI Delay lane with Sync on, Time set to 1/16 dotted, Feedback at 4, and Vel Decay around 20%. The arp pattern plays as a self-chasing round: each echo enters a dotted 1/16 later and softer, and the first three fall between the played notes — a MIDI-generated canon effect. Avoid an echo time after which the same note is played again, such as 1/4 when every note returns after a beat: the arp note has priority, and most echoes are left out.
 
 ---
 

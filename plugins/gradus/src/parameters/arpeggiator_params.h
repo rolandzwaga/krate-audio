@@ -297,6 +297,10 @@ struct ArpeggiatorParams {
     std::atomic<int>   seqNoteLaneJitter{0};        // 0..4 steps
     std::atomic<float> seqNoteLaneSpeedCurveDepth{0.0f};  // 0..1
 
+    /// The seed of the instance's random choices (ArpeggiatorCore::setRandomSeed), saved with the project; 0: the choices
+    /// every instance made before it had one (GRA-066).
+    std::atomic<std::uint32_t> randomSeed{0};
+
     // Per-lane speed curve data (serialized in state, not automatable).
     // Protected by speedCurveMutex_ for thread-safe access during
     // save/load (audio thread) and IMessage handling (message thread).
@@ -646,10 +650,13 @@ inline void registerArpParams(
 {
     using namespace Steinberg::Vst;
 
-    // Arp Operating Mode: StringListParameter (4 entries), default 0 (Off)
-    parameters.addParameter(createDropdownParameter(
+    // Arp Operating Mode: StringListParameter (4 entries), default 0 (Off). Gradus always runs the arp: hidden, kept for
+    // the state it shares with Ruinae (GRA-080).
+    auto* operatingMode = createDropdownParameter(
         STR16("Arp Operating Mode"), kArpOperatingModeId,
-        {STR16("Off"), STR16("MIDI"), STR16("Mod"), STR16("MIDI+Mod")}));
+        {STR16("Off"), STR16("MIDI"), STR16("Mod"), STR16("MIDI+Mod")});
+    operatingMode->getInfo().flags = ParameterInfo::kIsList | ParameterInfo::kIsHidden;
+    parameters.addParameter(operatingMode);
 
     // Arp Mode: StringListParameter (12 entries), default 0 (Up)
     parameters.addParameter(createDropdownParameter(
@@ -693,10 +700,10 @@ inline void registerArpParams(
         static_cast<double>((80.0f - 1.0f) / 199.0f),
         ParameterInfo::kCanAutomate, kArpGateLengthId);
 
-    // Arp Swing: Continuous 0-1, default maps to 0%
-    // Normalized default: 0.0 / 75.0 = 0.0
-    parameters.addParameter(STR16("Arp Swing"), STR16("%"), 0, 0.0,
-        ParameterInfo::kCanAutomate, kArpSwingId);
+    // Arp Swing: Continuous, 0-75 %. A RangeParameter, so that a typed percentage is read as one (GRA-068).
+    parameters.addParameter(new RangeParameter(STR16("Arp Swing"), kArpSwingId, STR16("%"),
+        Krate::Shared::kArpSwingRange.min, Krate::Shared::kArpSwingRange.max, 0.0, 0,
+        ParameterInfo::kCanAutomate));
 
     // Arp Latch Mode: StringListParameter (3 entries), default 0 (Off)
     parameters.addParameter(createDropdownParameter(
@@ -919,9 +926,9 @@ inline void registerArpParams(
         ParameterInfo::kCanAutomate, kArpScaleQuantizeInputId);
 
     // --- MIDI Output ---
-    // Toggle (0 or 1), default off
+    // Toggle (0 or 1), default off. Gradus always sends its MIDI: hidden, as Arp Operating Mode (GRA-080).
     parameters.addParameter(STR16("Arp MIDI Out"), STR16(""), 1, 0.0,
-        ParameterInfo::kCanAutomate, kArpMidiOutId);
+        ParameterInfo::kIsHidden, kArpMidiOutId);
 
     // --- Playhead Parameters (079-layout-framework + 080-specialized-lane-types) ---
     // Hidden, non-automatable. Written by processor, polled by controller.
@@ -1078,7 +1085,7 @@ inline void registerArpParams(
     // Normalized default: (0 - (-24)) / 48 = 0.5
     parameters.addParameter(
         new RangeParameter(STR16("Arp Transpose"), kArpTransposeId,
-            STR16("st"), -24.0, 24.0, 0.0,
+            STR16("steps"), -24.0, 24.0, 0.0,
             48, ParameterInfo::kCanAutomate));
 
     // Per-lane Length Jitter: 0-4 steps per lane, default 0
@@ -1504,9 +1511,10 @@ inline Steinberg::tresult formatArpParam(
             return kResultOk;
         }
         case kArpTransposeId: {
+            // Steps of the scale: semitones only in Chromatic (GRA-067)
             char8 text[32];
-            int semi = static_cast<int>(std::round(value * 48.0 - 24.0));
-            snprintf(text, sizeof(text), "%+d st", semi);
+            const int steps = static_cast<int>(std::round(value * 48.0 - 24.0));
+            snprintf(text, sizeof(text), "%+d %s", steps, std::abs(steps) == 1 ? "step" : "steps");
             UString(string, 128).fromAscii(text);
             return kResultOk;
         }
@@ -2128,14 +2136,16 @@ inline bool loadSequencerNoteLaneParams(
 // =============================================================================
 // saveLateSpeedCurves / loadLateSpeedCurves: the curves of the MIDI Delay and Sequencer Note lanes (GRA-044)
 // =============================================================================
-// They end the state, and only a state that has one holds them: one where both are off and flat is, byte for byte, the
-// released layout, as the factory presets are. An older Gradus ignores them.
+// Only a state that has one holds them, or one with a seed, which follows them (writeComponentState): one without a seed
+// where both are off and flat is, byte for byte, the released layout, as the factory presets are. An older Gradus
+// ignores them.
 
 inline void saveLateSpeedCurves(const ArpeggiatorParams& params, Steinberg::IBStreamer& streamer)
 {
     std::scoped_lock lock(params.speedCurveMutex_);
     const auto curves = std::span(params.speedCurves).subspan<kArpBlockSpeedCurveCount>();
-    if (std::ranges::all_of(curves, [](const SpeedCurveData& curve) { return curve == SpeedCurveData{}; }))
+    if (params.randomSeed.load(std::memory_order_relaxed) == 0
+        && std::ranges::all_of(curves, [](const SpeedCurveData& curve) { return curve == SpeedCurveData{}; }))
         return;
     for (const SpeedCurveData& curve : curves)
         saveSpeedCurve(curve, streamer);
@@ -2465,6 +2475,7 @@ inline void assignArpState(ArpeggiatorParams& dst, const ArpeggiatorParams& src)
     cp(dst.seqNoteLaneSwing, src.seqNoteLaneSwing);
     cp(dst.seqNoteLaneJitter, src.seqNoteLaneJitter);
     cp(dst.seqNoteLaneSpeedCurveDepth, src.seqNoteLaneSpeedCurveDepth);
+    cp(dst.randomSeed, src.randomSeed);
     {
         std::scoped_lock lock(dst.speedCurveMutex_);
         dst.speedCurves = src.speedCurves;

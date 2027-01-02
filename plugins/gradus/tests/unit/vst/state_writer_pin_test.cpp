@@ -5,6 +5,8 @@
 // the bytes getState writes for a non-default state, so moving the writer cannot change a byte. Every normalized
 // value is exact in float after denormalization (0, 0.25, 0.5, 0.75, 1), so the bytes do not depend on fast-math.
 
+#include "parameters/arpeggiator_params.h"
+#include "parameters/component_state.h"
 #include "plugin_ids.h"
 #include "processor/processor.h"
 
@@ -99,6 +101,37 @@ TEST_CASE("Gradus component state bytes are pinned for a non-default state", "[g
     const std::vector<char> defaults(freshStream.getData(), freshStream.getData() + freshStream.getSize());
     CHECK(defaults != bytes);
     fresh.terminate();
+}
+
+// Gradus audit GRA-066: the instance's seed ends the state, behind the speed curves of the two last lanes, which a
+// state without a seed writes only when one is in use.
+TEST_CASE("Gradus component state: the random seed follows the late speed curves", "[gradus][vst][state]") {
+    constexpr size_t kLastCurve = Gradus::kSpeedCurveLaneCount - 1;
+    const auto written = [](const Gradus::ArpeggiatorParams& params) {
+        Steinberg::MemoryStream stream;
+        REQUIRE(Gradus::writeComponentState(params, &stream) == Steinberg::kResultOk);
+        return std::vector<char>(stream.getData(), stream.getData() + stream.getSize());
+    };
+
+    for (const bool curveInUse : {false, true}) {
+        for (const std::uint32_t seed : {0u, 1u, 0xFFFFFFFFu}) {
+            INFO("a curve in use: " << curveInUse << ", seed " << seed);
+            Gradus::ArpeggiatorParams params;
+            Gradus::makeFreshArpState(params);
+            params.randomSeed = seed;
+            params.speedCurves[kLastCurve].enabled = curveInUse;
+            std::vector<char> bytes = written(params);
+            CHECK((bytes.size() == 3336u) == (!curveInUse && seed == 0));
+
+            Gradus::ArpeggiatorParams read;
+            Gradus::makeFreshArpState(read);
+            Steinberg::MemoryStream stream(bytes.data(), static_cast<Steinberg::TSize>(bytes.size()));
+            REQUIRE(Gradus::readComponentState(&stream, read));
+            CHECK(read.randomSeed == seed);
+            CHECK(read.speedCurves == params.speedCurves);
+            CHECK(written(read) == bytes);
+        }
+    }
 }
 
 }} // namespace KRATE_UNITY_ID

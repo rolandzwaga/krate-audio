@@ -358,10 +358,13 @@ inline bool formatArpParamShared(Steinberg::Vst::ParamID id, Steinberg::Vst::Par
             std::snprintf(text, sizeof(text), "%.0f%%", arpContinuousPlain(kArpGateLengthRange, value));
             write(text);
             return true;
-        case Ids::kArpSwingId:
-            std::snprintf(text, sizeof(text), "%.0f%%", arpContinuousPlain(kArpSwingRange, value));
+        case Ids::kArpSwingId: {
+            // With the ratio of the long to the short step: 33 % is the triplet 2:1 (GRA-068).
+            const double percent = arpContinuousPlain(kArpSwingRange, value);
+            std::snprintf(text, sizeof(text), "%.0f%% (%.1f:1)", percent, (100.0 + percent) / (100.0 - percent));
             write(text);
             return true;
+        }
         case Ids::kArpVelocityLaneLengthId:
         case Ids::kArpGateLaneLengthId:
         case Ids::kArpPitchLaneLengthId:

@@ -76,6 +76,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Sample & Hold and Random modulate from the start** — They gave 0 until their first step: for 10 s at 0.1 Hz. Every later step is the one it was.
 - **Lowering the Rungler's Bits in Loop Mode no longer stops it** — In about one pattern out of eight, going from 8 to 4 bits left a constant output until you switched Loop Mode off.
 - **The Density of the Granular delay and of the Granular distortion acts at once** — A new value waited for the next grain: after a change from 1 to 100 grains per second the delay stayed silent for up to a second.
+- **The arpeggiator's Swing shows its ratio** — The value now reads, for example, "33% (2.0:1)", the length of the long step to the short one. 33 % is the triplet feel and 50 % the dotted one.
 
 ## [1.3.2] - 2026-12-28
 
