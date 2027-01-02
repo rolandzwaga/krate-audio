@@ -30,15 +30,16 @@ presets-rate-1|preset:Spectral/Crystal_Diffusion|rate|48k vs 44.1k|release_ms  #
 presets-rate-1|preset:Spectral/Crystal_Diffusion|rate|96k vs 44.1k|correlation  # BR-010, BR-165 ruled 2026-12-02
 presets-rate-1|preset:Spectral/Crystal_Diffusion|rate|96k vs 44.1k|peak_db  # BR-165
 presets-rate-1|preset:Spectral/Crystal_Diffusion|rate|96k vs 44.1k|release_ms  # BR-165 ruled 2026-12-02
-presets-rate-1|preset:Spectral/Spectral_Freeze|rate|192k vs 44.1k|correlation  # BR-165
 presets-rate-1|preset:Spectral/Spectral_Freeze|rate|192k vs 44.1k|echo_ms[0]  # BR-010 ruled 2026-12-02
+presets-rate-1|preset:Spectral/Spectral_Freeze|rate|192k vs 44.1k|peak_db  # BR-165 ruled 2027-01-02
 presets-rate-1|preset:Spectral/Spectral_Freeze|rate|192k vs 44.1k|release_ms  # BR-165
 presets-rate-1|preset:Spectral/Spectral_Freeze|rate|192k vs 44.1k|rms_db  # BR-165
-presets-rate-1|preset:Spectral/Spectral_Freeze|rate|48k vs 44.1k|correlation  # BR-165
 presets-rate-1|preset:Spectral/Spectral_Freeze|rate|48k vs 44.1k|echo_ms[0]  # BR-010
+presets-rate-1|preset:Spectral/Spectral_Freeze|rate|48k vs 44.1k|peak_db  # BR-165 ruled 2027-01-02
+presets-rate-1|preset:Spectral/Spectral_Freeze|rate|48k vs 44.1k|release_ms  # BR-165 ruled 2027-01-02
 presets-rate-1|preset:Spectral/Spectral_Freeze|rate|48k vs 44.1k|rms_db  # BR-165
-presets-rate-1|preset:Spectral/Spectral_Freeze|rate|96k vs 44.1k|correlation  # BR-165
 presets-rate-1|preset:Spectral/Spectral_Freeze|rate|96k vs 44.1k|echo_ms[0]  # BR-010 ruled 2026-12-02
+presets-rate-1|preset:Spectral/Spectral_Freeze|rate|96k vs 44.1k|peak_db  # BR-165 ruled 2027-01-02
 presets-rate-1|preset:Spectral/Spectral_Freeze|rate|96k vs 44.1k|release_ms  # BR-165
 presets-rate-1|preset:Spectral/Spectral_Freeze|rate|96k vs 44.1k|rms_db  # BR-165
 presets-rate-2|preset:Shimmer/Detune_Wash|rate|192k vs 44.1k|correlation  # BR-006, BR-123 ruled 2026-12-02

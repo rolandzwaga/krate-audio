@@ -32,6 +32,7 @@
 #include <memory>
 #include <numeric>
 #include <optional>
+#include <utility>
 #include <vector>
 
 // Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
@@ -3180,6 +3181,202 @@ TEST_CASE("RuinaeEngine: re-applying the trance gate params does not advance a g
         CHECK(countOpenings(once.left) == 4);
         CHECK(countOpenings(paramsAgain.left) == 4);
         CHECK(countOpenings(rateAgain.left) == 4);
+    }
+}
+
+// =============================================================================
+// Ruinae audit 2, RUI-041: the pitch wheel acts during a Poly slide
+// =============================================================================
+// A glide kept the source and target of its first moment: the wheel did nothing while it ran, and the whole bend
+// arrived as one step when it ended.
+TEST_CASE("RuinaeEngine: pitch bend moves a Poly slide", "[ruinae-engine][controllers]") {
+    const auto makeEngine = [](VoiceMode mode) {
+        auto engine = std::make_unique<RuinaeEngine>();
+        prepareSwitchEngine(*engine);
+        engine->setOscAType(OscType::PolyBLEP);
+        engine->setOscAParam(OscParam::Waveform, 0.0f);  // OscWaveform::Sine
+        engine->setMixPosition(0.0f);
+        engine->setFilterCutoff(20000.0f);
+        engine->setDistortionType(RuinaeDistortionType::Clean);
+        engine->setDelayEnabled(false);
+        engine->setReverbEnabled(false);
+        engine->setAmpSustain(1.0f);
+        engine->setMode(mode);
+        engine->setLegato(true);
+        engine->setSlideTime(500.0f);
+        engine->setPitchBendRange(12.0f);
+        return engine;
+    };
+    // The pitch around `seconds` as a MIDI note number.
+    const auto noteAt = [](const std::vector<float>& x, double seconds) {
+        const auto centre = static_cast<size_t>(seconds * kSwitchSampleRate);
+        const double hz = monoPitchZeroCrossingHz(x, centre - 480, centre + 480, kSwitchSampleRate);
+        REQUIRE(hz > 0.0);
+        return 69.0 + 12.0 * std::log2(hz / 440.0);
+    };
+
+    for (const VoiceMode mode : {VoiceMode::Poly, VoiceMode::Mono}) {
+        INFO((mode == VoiceMode::Poly ? "Poly" : "Mono"));
+        auto engine = makeEngine(mode);
+        std::vector<float> out;
+        engine->noteOn(69, 100);
+        renderSeconds(*engine, 0.3, out);
+        out.clear();
+
+        // the wheel moves at the start of the slide
+        engine->noteOn(70, 100, /*legato=*/true);
+        engine->setPitchBend(1.0f);
+        renderSeconds(*engine, 0.6, out);
+        const double halfway = noteAt(out, 0.25);
+        const double nearEnd = noteAt(out, 0.46);
+        const double after = noteAt(out, 0.52);
+        {
+            INFO("slide 69 to 70 in 500 ms, bent by an octave: note " << halfway << " at 0.25 s, " << nearEnd
+                 << " at 0.46 s, " << after << " at 0.52 s");
+            CHECK(std::abs(halfway - 81.5) < 0.2);
+            CHECK(std::abs(after - nearEnd) < 0.5);
+            CHECK(std::abs(after - 82.0) < 0.05);
+        }
+
+        // the wheel moves several times in one slide, 70 to 74 while it runs from +12 to -6 to 0 semitones
+        out.clear();
+        engine->noteOn(74, 100, /*legato=*/true);
+        renderSeconds(*engine, 0.125, out);
+        engine->setPitchBend(0.25f);
+        renderSeconds(*engine, 0.125, out);
+        engine->setPitchBend(-0.5f);
+        renderSeconds(*engine, 0.125, out);
+        engine->setPitchBend(0.0f);
+        renderSeconds(*engine, 0.225, out);
+        const std::array<std::pair<double, double>, 5> moves{
+            {{0.0625, 82.5}, {0.1875, 74.5}, {0.3125, 66.5}, {0.4375, 73.5}, {0.55, 74.0}}};
+        for (const auto& [seconds, expected] : moves) {
+            const double note = noteAt(out, seconds);
+            INFO("slide 70 to 74 under a moving wheel: note " << note << " at " << seconds << " s, expected " << expected);
+            CHECK(std::abs(note - expected) < 0.2);
+        }
+
+        // a second slide starts where the first one is, halfway and bent
+        out.clear();
+        engine->noteOn(78, 100, /*legato=*/true);
+        renderSeconds(*engine, 0.125, out);
+        engine->setPitchBend(0.5f);
+        renderSeconds(*engine, 0.125, out);
+        const double firstSlide = noteAt(out, 0.1875);
+        out.clear();
+        engine->noteOn(72, 100, /*legato=*/true);
+        renderSeconds(*engine, 0.25, out);
+        engine->setPitchBend(0.0f);
+        renderSeconds(*engine, 0.35, out);
+        INFO("slide 74 to 78, from half of it on to 72: note " << firstSlide << " at 0.1875 s of the first, "
+             << noteAt(out, 0.125) << " at 0.125 s, " << noteAt(out, 0.375) << " at 0.375 s and " << noteAt(out, 0.55)
+             << " at 0.55 s of the second");
+        CHECK(std::abs(firstSlide - 81.5) < 0.2);
+        CHECK(std::abs(noteAt(out, 0.125) - 81.0) < 0.2);  // 76 to 72, bent by 6
+        CHECK(std::abs(noteAt(out, 0.375) - 73.0) < 0.2);  // the wheel is back
+        CHECK(std::abs(noteAt(out, 0.55) - 72.0) < 0.05);
+    }
+}
+
+// =============================================================================
+// Ruinae audit 2, RUI-F101: one trance gate pattern for the whole chord
+// =============================================================================
+// A new note takes its gate position from a voice that sounds. That voice was chosen before the allocator picked the
+// one for the note; when both were the same, the note restarted its gate beside the others.
+TEST_CASE("RuinaeEngine: a retriggered or stolen first voice keeps the chord's trance gate phase",
+          "[ruinae-engine][trance-gate]") {
+    constexpr size_t kBlock = 64;
+    auto engine = std::make_unique<RuinaeEngine>();
+    engine->prepare(48000.0, 512);
+    engine->setMode(VoiceMode::Poly);
+    engine->setPolyphony(3);
+    TranceGateParams params;
+    params.tempoSync = false;
+    params.rateHz = 8.0f;  // a step lasts 6000 samples
+    params.numSteps = 16;
+    engine->setTranceGateEnabled(true);
+    engine->setTranceGateParams(params);
+    const auto render = [&](size_t samples) {
+        std::array<float, kBlock> left{};
+        std::array<float, kBlock> right{};
+        for (size_t done = 0; done < samples; done += kBlock) {
+            engine->processBlock(left.data(), right.data(), std::min(kBlock, samples - done));
+        }
+    };
+    const auto holdChord = [&] {
+        for (const uint8_t note : {uint8_t{60}, uint8_t{64}, uint8_t{67}}) engine->noteOn(note, 100);
+        render(20000);
+        REQUIRE(engine->getVoice(1).getTranceGateCurrentStep() == 3);  // the middle of the fourth step
+    };
+    // All three voices sound and stand at the same place of the same step. A Hard steal starts its
+    // note inside a cell that the other voices render in one piece, so one cell of difference counts as together.
+    const auto checkTogether = [&](const char* when) {
+        for (size_t i = 0; i < 3; ++i) REQUIRE(engine->getVoice(i).isActive());
+        std::array<double, 3> position{};
+        for (size_t i = 0; i < 3; ++i) {
+            const auto& voice = engine->getVoice(i);
+            position[i] = static_cast<double>(voice.getTranceGateCurrentStep())
+                * static_cast<double>(voice.getTranceGateSamplesPerStep())
+                + static_cast<double>(voice.getTranceGateSampleCounter());
+        }
+        INFO(when << ": gate steps " << engine->getVoice(0).getTranceGateCurrentStep() << ", "
+             << engine->getVoice(1).getTranceGateCurrentStep() << ", " << engine->getVoice(2).getTranceGateCurrentStep()
+             << "; positions in samples " << position[0] << ", " << position[1] << ", " << position[2]);
+        CHECK(engine->getVoice(0).getTranceGateCurrentStep() == engine->getVoice(1).getTranceGateCurrentStep());
+        CHECK(engine->getVoice(2).getTranceGateCurrentStep() == engine->getVoice(1).getTranceGateCurrentStep());
+        CHECK(std::abs(position[0] - position[1]) <= 64.0);
+        CHECK(std::abs(position[2] - position[1]) <= 64.0);
+    };
+
+    SECTION("retrigger of each note in turn") {
+        holdChord();
+        for (const uint8_t note : {uint8_t{60}, uint8_t{64}, uint8_t{67}}) {
+            engine->noteOff(note);
+            render(64);
+            engine->noteOn(note, 100);
+            render(256);
+            checkTogether("after the retrigger");
+        }
+        CHECK(engine->getVoice(0).getTranceGateCurrentStep() == 3);  // the chord's pattern went on
+    }
+
+    for (const StealMode mode : {StealMode::Hard, StealMode::Soft}) {
+        DYNAMIC_SECTION((mode == StealMode::Hard ? "Hard" : "Soft") << " steal of the first voice") {
+            engine->setStealMode(mode);
+            holdChord();
+            engine->noteOn(72, 100);
+            render(256);
+            REQUIRE(engine->gatedVoiceNoteForTest(0) == 72);
+            checkTogether("after the steal");
+            CHECK(engine->getVoice(0).getTranceGateCurrentStep() == 3);
+        }
+        DYNAMIC_SECTION((mode == StealMode::Hard ? "Hard" : "Soft") << " steal of two voices at once") {
+            engine->setStealMode(mode);
+            holdChord();
+            engine->noteOn(72, 100);
+            engine->noteOn(76, 100);
+            render(256);
+            checkTogether("after both steals");
+            CHECK(engine->getVoice(0).getTranceGateCurrentStep() == 3);
+        }
+        DYNAMIC_SECTION((mode == StealMode::Hard ? "Hard" : "Soft") << " steal of the whole chord at once") {
+            engine->setStealMode(mode);
+            holdChord();
+            for (const uint8_t note : {uint8_t{72}, uint8_t{76}, uint8_t{79}}) engine->noteOn(note, 100);
+            render(256);
+            checkTogether("after the chord change");
+        }
+    }
+
+    SECTION("a voice that sounds alone restarts its gate with the note") {
+        engine->noteOn(60, 100);
+        render(20000);
+        REQUIRE(engine->getVoice(0).getTranceGateCurrentStep() == 3);
+        engine->noteOff(60);
+        render(64);
+        engine->noteOn(60, 100);
+        render(256);
+        CHECK(engine->getVoice(0).getTranceGateCurrentStep() == 0);
     }
 }
 
