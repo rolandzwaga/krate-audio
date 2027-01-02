@@ -70,6 +70,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Humanize with Slide steps leaves no arpeggiator note hanging** — A humanized Slide note can start up to 20 ms late. When you released the keys or stopped the host in that moment, the note before it sounded on, also on the MIDI output.
 - **Retrigger leaves no long arpeggiator note behind** — When a bar line (Retrigger Beat) or a new key (Retrigger Note) restarted the pattern just before a Tie or Slide step, the note held for that step sounded on for several steps. It now ends at the next step.
 - **The arpeggiator's Condition lane counts its loops right at every lane speed** — At any speed but 1x, First and the ratios such as 1:2 counted wrong: at 0.5x, First was over after a single step. Patterns that use them with another lane speed play other steps now.
+- **Fast arpeggiator Slide steps leave no note hanging with large audio buffers** — When two Slide steps fell into one buffer, the second did not glide and the note of the first sounded on, also on the MIDI output and after you released the keys.
 
 ## [1.3.2] - 2026-12-28
 
