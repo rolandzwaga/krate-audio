@@ -134,9 +134,8 @@ tresult PLUGIN_API Processor::setActive(TBool state)
             midiDelay_.reset();
         (*slicer_).reset();
         wasTransportPlaying_ = false;  // a transport that plays on gives Sequencer mode its rising edge
-        // setActive(false) silenced the audition voices; they also start at phase 0 and are allocated as on a fresh
-        // instance (setupProcessing prepares them; a re-activation without it does not).
-        for (auto& voice : auditionVoices_) voice.resetOscillatorPhase();
+        // setActive(false) silenced the audition voices, and a fresh voice starts at phase 0; they are also allocated as
+        // on a fresh instance.
         auditionAllocator_.reset();
     } else {
         // Gradus emits its own arp and echo NoteOns to a MIDI *output* bus that
