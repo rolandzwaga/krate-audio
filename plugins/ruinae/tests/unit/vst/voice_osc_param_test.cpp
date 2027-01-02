@@ -493,7 +493,7 @@ TEST_CASE("OSC A and B Phase parameters set the start phase of every note", "[ru
         setup.sampleRate = kFs;
         setup.maxSamplesPerBlock = static_cast<Steinberg::int32>(kBlock);
         processor->setupProcessing(setup);
-        processor->setActive(true);
+        processor->setActive(static_cast<Steinberg::TBool>(true));
 
         Krate::Test::ParameterChanges params;
         params.addChange(Ruinae::kPolyphonyId, 0.0);  // one voice
@@ -538,7 +538,7 @@ TEST_CASE("OSC A and B Phase parameters set the start phase of every note", "[ru
             events.addNoteOn(69, 0.8f);
             render(kNoteBlocks);
         }
-        processor->setActive(false);
+        processor->setActive(static_cast<Steinberg::TBool>(false));
         processor->terminate();
         return phaseInCycles(out, kA4, kFs, 8192, 12000);
     };

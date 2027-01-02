@@ -4742,10 +4742,10 @@ TEST_CASE("Ruinae_Arp_TempoDropDoesNotRestartThePattern", "[arp][integration]") 
         f.events.addNoteOn(67, 0.8f);
         std::vector<ArpNote> notes;
         for (size_t b = 0; b < blocks; ++b) {
-            const double start = static_cast<double>(b * f.kBlockSize);
+            const double start = static_cast<double>(b * ArpIntegrationFixture::kBlockSize);
             f.processContext.tempo = tempoAt(start);
             f.processContext.projectTimeMusic = ppqAt(start);
-            f.processContext.projectTimeSamples = static_cast<Steinberg::int64>(b * f.kBlockSize);
+            f.processContext.projectTimeSamples = static_cast<Steinberg::int64>(b * ArpIntegrationFixture::kBlockSize);
             f.processBlock();
             f.clearEvents();
             for (Steinberg::int32 i = 0; i < out.getEventCount(); ++i) {
