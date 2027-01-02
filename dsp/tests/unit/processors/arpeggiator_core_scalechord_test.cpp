@@ -1499,7 +1499,7 @@ TEST_CASE("Arp Chord Lane: a step never sends the same note twice", "[arpeggiato
         arp.setVoicingMode(voicing);
         arp.noteOn(115, 100);  // G8: G B D F, 115 119 122 125
         const auto events = playAndRelease(arp, kSteps * kAuditBlocksPerStep, {115});
-        for (auto notes : stepsOf(events)) {
+        for (auto& notes : stepsOf(events)) {
             std::sort(notes.begin(), notes.end());
             INFO("notes " << ::Catch::Detail::stringify(notes));
             CHECK(std::adjacent_find(notes.begin(), notes.end()) == notes.end());
