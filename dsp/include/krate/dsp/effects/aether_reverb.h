@@ -1738,12 +1738,6 @@ public:
         /// render, so Seraphis 1.0's shipped output stays bit-identical until
         /// that flip is made as its own decision. `CavernVerb` sets it true.
         bool glideGeometryPerSample = false;
-        /// Seraphis audit T1.11 (SER-001, SER-F203, SER-103): Size Breath moves
-        /// the decay and the density, and the line lengths by at most 10 cents,
-        /// instead of the common delay scale.
-        /// STUB: read by nothing until T1.11 is fixed. Default off, so Vorago's
-        /// reverb stays bit-identical; Seraphis switches it on in its own config.
-        bool pitchStableBreath = false;
     };
 
     // -------------------------------------------------------------------------

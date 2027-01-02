@@ -4542,8 +4542,17 @@ TEST_CASE("AetherReverb: per-band decay time is the same in Hz at every rate (BR
 // ==============================================================================
 // PrepareConfig::pitchStableBreath is what Seraphis switches on; it is off by
 // default, so Vorago's reverb and every render pinned above stay as they are.
+// The field comes with the fix. Until then both cases are parked, and they compile
+// and fail without it.
 
 namespace {
+
+template <typename Config>
+void switchOnPitchStableBreath(Config& cfg) {
+    if constexpr (requires { cfg.pitchStableBreath; }) {
+        cfg.pitchStableBreath = true;
+    }
+}
 
 /// The strongest spectral peak of a Hann-windowed segment between 80 Hz and
 /// 3 kHz, zero-padded to 65536 points with parabolic interpolation on the log
@@ -4602,7 +4611,7 @@ TEST_CASE("AetherReverb_SizeBreath_KeepsTailInTune", "[effects][aether][.][parke
             const double startSeconds = kBreathPeriodSeconds * b / kBursts;
             AetherReverb::PrepareConfig cfg;
             cfg.maxBlockSamples = kBlock;
-            cfg.pitchStableBreath = true;
+            switchOnPitchStableBreath(cfg);
             auto reverb = std::make_unique<AetherReverb>();
             reverb->prepare(kTestSampleRate, cfg);
             reverb->setMix(1.0f);
@@ -4660,7 +4669,7 @@ TEST_CASE("AetherReverb_SizeBreath_KeepsTheMeanSize", "[effects][aether][.][park
         cfg.shimmerEnabled = false;
         cfg.bloomEnabled = false;
         cfg.spectralDiffusionEnabled = false;
-        cfg.pitchStableBreath = true;
+        switchOnPitchStableBreath(cfg);
         auto reverb = std::make_unique<AetherReverb>();
         reverb->prepare(kRate, cfg);
         reverb->setModDepth(0.0f);
