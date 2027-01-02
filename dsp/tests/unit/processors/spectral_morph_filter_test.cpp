@@ -1144,8 +1144,9 @@ TEST_CASE("SpectralMorphFilter has no hop-edge steps with two different tones", 
 
 // A saw and a square at one pitch are in antiphase: on the way from one to the other the
 // blend of their spectra passes through zero and its phase flips. Two frames either side of
-// the flip cancelled where they overlap, a dropout of one hop (RUI-020 follow-up). Source B
-// now takes the polarity of source A, which alone is not heard.
+// the flip cancelled where they overlap, a dropout of one hop (RUI-020 follow-up). The half
+// turn from one polarity to the other is now spread over the morph, so that both ends still
+// play their own source exactly.
 TEST_CASE("SpectralMorphFilter morph between sources in antiphase has no dropout", "[processors][spectral-morph]") {
     constexpr double kRate = 44100.0;
     constexpr double kTau = 6.283185307179586;
@@ -1176,10 +1177,10 @@ TEST_CASE("SpectralMorphFilter morph between sources in antiphase has no dropout
     }
     INFO("lowest level against the sources: " << linearToDb(lowest / calculateRMS(a.data(), kPeriods)) << " dB");
     CHECK(lowest > 0.8f * calculateRMS(a.data(), kPeriods));
-    // and the far end is B itself, with the polarity of A
+    // and the far end is B itself, its polarity included
     const std::size_t latency = filter.getLatencySamples();
     float worst = 0.0f;
-    for (std::size_t i = kTotal - 4096; i < kTotal; ++i) worst = std::max(worst, std::abs(out[i] + b[i - latency]));
+    for (std::size_t i = kTotal - 4096; i < kTotal; ++i) worst = std::max(worst, std::abs(out[i] - b[i - latency]));
     INFO("largest difference from source B at the end: " << worst);
     CHECK(worst < 1e-4f);
 }

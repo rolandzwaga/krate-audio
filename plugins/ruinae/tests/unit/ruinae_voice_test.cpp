@@ -3726,3 +3726,44 @@ TEST_CASE("RuinaeVoice: Spectral Morph at the OSC B end plays OSC B", "[ruinae-v
         CHECK(share >= 0.95);
     }
 }
+
+// A saw and a square at one pitch are in antiphase and the morph blends them with one of the
+// two turned over. That has to end when the waveform changes under a held note: the voice then
+// sounds like one that had the new waveform from the start, and the OSC B end is OSC B itself.
+TEST_CASE("RuinaeVoice: Spectral Morph follows a waveform change under a held note",
+          "[ruinae-voice][spectral-morph]") {
+    constexpr double kRate = 44100.0;
+    constexpr auto kSaw = static_cast<float>(OscWaveform::Sawtooth);
+    constexpr auto kSquare = static_cast<float>(OscWaveform::Square);
+    const auto samples = static_cast<size_t>(0.5 * kRate);
+    for (const float note : {55.0f, 220.0f}) {
+        for (const float mix : {0.25f, 0.5f, 1.0f}) {
+            // OSC B is a saw throughout in the first voice, from half a second on in the second
+            std::array<std::vector<float>, 2> outs;
+            for (size_t v = 0; v < outs.size(); ++v) {
+                auto voice = std::make_unique<RuinaeVoice>();
+                voice->prepare(kRate, 512);
+                voice->setOscAType(OscType::PolyBLEP);
+                voice->setOscBType(OscType::PolyBLEP);
+                voice->setOscAParam(OscParam::Waveform, kSaw);
+                voice->setOscBParam(OscParam::Waveform, v == 0 ? kSaw : kSquare);
+                voice->setFilterCutoff(20000.0f);
+                voice->setMixMode(MixMode::SpectralMorph);
+                voice->setMixPosition(mix);
+                voice->getAmpEnvelope().setSustain(1.0f);
+                voice->noteOn(note, 1.0f);
+                (void)processNSamples(*voice, samples);
+                voice->setOscBParam(OscParam::Waveform, kSaw);
+                (void)processNSamples(*voice, samples);
+                outs[v] = processNSamples(*voice, samples);
+            }
+            std::vector<float> difference(samples);
+            for (size_t i = 0; i < samples; ++i) difference[i] = outs[1][i] - outs[0][i];
+            const float level = computeRMS(outs[0].data(), samples);
+            const float residual = computeRMS(difference.data(), samples);
+            INFO(note << " Hz, mix " << mix << ": residual " << residual << " against a level of " << level);
+            REQUIRE(level > 0.01f);
+            CHECK(residual < 0.001f * level);
+        }
+    }
+}
