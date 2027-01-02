@@ -762,6 +762,7 @@ Ruinae_BlockRate_Rate_fx-delay_192k|fx-delay-spectral|rate|192k vs 44.1k|release
 Ruinae_BlockRate_Rate_fx-delay_48k|fx-delay-spectral|rate|48k vs 44.1k|release_ms  # BR-010, BR-048
 Ruinae_BlockRate_Rate_fx-delay_96k|fx-delay-spectral|rate|96k vs 44.1k|band_distance_db  # BR-010, BR-048
 Ruinae_BlockRate_Rate_fx-delay_96k|fx-delay-spectral|rate|96k vs 44.1k|release_ms  # BR-010, BR-048
+Ruinae_BlockRate_Rate_fx-harmonizer_192k|fx-harmonizer-pitchsync|rate|192k vs 44.1k|band_distance_db  # BR-045
 Ruinae_BlockRate_Rate_misc_192k|voice-steal-soft|rate|192k vs 44.1k|peak_db  # unassigned
 Ruinae_BlockRate_Rate_modmatrix-chaos_176k|modmatrix-chaos|rate|176.4k vs 44.1k|band_distance_db  # BR-025, BR-047
 Ruinae_BlockRate_Rate_modmatrix-chaos_192k|modmatrix-chaos|rate|192k vs 44.1k|band_distance_db  # BR-025, BR-047
