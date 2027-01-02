@@ -82,7 +82,6 @@ inline constexpr std::size_t kMaxBlockSamples = Krate::DSP::SeraphisEngine::kMax
     cfg.spectralDiffusionEnabled = true;            // :1584  MUST stay true (FR-033/FR-053)
     cfg.diffusionFftSize         = 1024;            // :1585  MUST stay 1024 at 44.1 kHz -> 23.22 ms latency at every rate
     cfg.seed                     = kReverbSeed;     // :1586  explicit, never the struct default
-    cfg.keepModulatorsOnLiveSeed = true;            // a loaded preset sets the seed over a ringing tail
     return cfg;
 }
 

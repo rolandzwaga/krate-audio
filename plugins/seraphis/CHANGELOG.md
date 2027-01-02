@@ -9,7 +9,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- **Loading a preset under a held chord no longer clicks from its Seed** — Almost every factory preset has its own Seed, and a new one restarted all partials of the sounding notes at once. Turning the Seed control under a note clicked in the same way. Sounding notes and the reverb now run on, and the next note takes the new Seed.
 - **With Bloom up, every held note of a chord gets its bloom** — The first one to three notes took all the resonators of the space, so later notes had none, and the whole bloom vanished when the first note ended. Each of the sixteen voices now has its own share, tuned to its eight loudest partials.
 - **A preset or project with Aether Freeze on holds the sound again** — The space froze before the first note and stayed empty, so *Vast* and *Event Horizon* played without any reverb. It now fills with two seconds of sound first. Freeze pressed while you play still acts at once.
 - **A preset or project with Spectral Freeze on captures the first note** — It captured the silence before it, so *Signal Lost* played without its frozen sound and without its delay. The freeze now waits for sound.

@@ -5,12 +5,6 @@ All notable changes to Vorago will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
-
-### Fixed
-
-- **Changing the Seed under a held note no longer restarts its partials with a click** *(shared DSP)* — The sounding partial cloud runs on, and the next note takes the new Seed.
-
 ## [1.1.5] - 2026-12-28
 
 ### Fixed

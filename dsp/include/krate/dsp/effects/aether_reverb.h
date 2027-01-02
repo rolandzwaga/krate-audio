@@ -1744,11 +1744,6 @@ public:
         /// STUB: read by nothing until T1.11 is fixed. Default off, so Vorago's
         /// reverb stays bit-identical; Seraphis switches it on in its own config.
         bool pitchStableBreath = false;
-        /// A live setSeed() changes the seeds only: breath, tide and drift carry on
-        /// from where they are instead of jumping to new values, which pops in a
-        /// ringing tail (Seraphis audit T1.3). DEFAULT OFF, so Vorago's reverb stays
-        /// bit-identical; Seraphis sets it.
-        bool keepModulatorsOnLiveSeed = false;
     };
 
     // -------------------------------------------------------------------------
@@ -1809,7 +1804,6 @@ public:
         // RA-6: below 44.1 kHz the shimmer taps are not prepared at all.
         shimmerAllocated_ = config.shimmerEnabled && (sampleRate_ >= kShimmerMinSampleRate);
         glideGeometryPerSample_ = config.glideGeometryPerSample;
-        keepModulatorsOnLiveSeed_ = config.keepModulatorsOnLiveSeed;
 
         seed_ = config.seed;
 
@@ -2586,18 +2580,10 @@ public:
     /// (processors/brownian_drift.h:212-214) and by the geometry's own control
     /// smoothing - which Edge case 23 accepts as the documented consequence.
     ///
-    /// Not with PrepareConfig::keepModulatorsOnLiveSeed: there, once audio has run,
-    /// every modulator carries on from where it is. The drift walks and the smear draw
-    /// from the new seed at once, the start phases of the tide follow at the next reset().
-    ///
     /// @note Real-time safe. Allocates nothing.
     void setSeed(std::uint32_t seed) noexcept {
         seed_ = seed;
-        if (keepModulatorsOnLiveSeed_ && anySamplesProcessed_) {
-            seedStreams();
-        } else {
-            reseedStreams();
-        }
+        reseedStreams();
     }
 
     /// @brief OPT-IN live rebuild of the Dimensionality matrix endpoint M2 from
@@ -3312,20 +3298,13 @@ private:
     /// Every drift slot is re-seeded, not only the numChannels_/2 that are in
     /// use, so a later prepare() at N = 16 cannot inherit a stale stream.
     void reseedStreams() noexcept {
-        seedStreams();
-        breath_.reset();
-        tide_.reset();
-        for (auto& drift : drift_) {
-            drift.reset();
-        }
-    }
-
-    /// @brief The seeds alone: every modulator keeps its current value.
-    void seedStreams() noexcept {
         breath_.setSeed(deriveStreamSeed(seed_, kBreathSalt));
+        breath_.reset();
         tide_.setSeed(deriveStreamSeed(seed_, kTideSalt));
+        tide_.reset();
         for (std::size_t j = 0; j < (kMaxChannels / 2u); ++j) {
             drift_[j].setSeed(deriveStreamSeed(seed_, kDriftSaltBase + j));
+            drift_[j].reset();
         }
         smearRngL_.seed(deriveStreamSeed(seed_, kSmearSaltL));
         smearRngR_.seed(deriveStreamSeed(seed_, kSmearSaltR));
@@ -5003,7 +4982,6 @@ private:
     alignas(32) float chunkDelayEnd_[kMaxChannels]{};
     /// PrepareConfig::glideGeometryPerSample, latched at prepare().
     bool glideGeometryPerSample_ = false;
-    bool keepModulatorsOnLiveSeed_ = false;
     /// FR-033 step 2: round(effectiveDelay_), tracked while thawed and HELD from
     /// the moment setFreeze(true) skips updateGeometry(). The read length
     /// crossfades to this, so at freezeRamp == 1 every read is integer.
