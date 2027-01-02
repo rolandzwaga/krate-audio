@@ -338,6 +338,59 @@ A project keeps the matrix it was saved with. If a later version changes the tab
 
 ---
 
+## Sequencer Mode
+
+The **Source** menu in the top bar chooses where the notes come from:
+
+- **Live** — Gradus arpeggiates the notes you hold.
+- **Sequencer** — Gradus plays a pattern that you draw in a piano roll, with one note or a rest on each step. You don't have to hold a key.
+
+Both use the same lanes: velocity, gate, chords, ratchets, conditions and echoes work on the drawn notes as they do on held ones.
+
+### Drawing the Pattern
+
+With Source on Sequencer, the piano roll takes the place of the ring display. It has one column per step and one row per note, from C2 to B5; scroll up and down to reach all rows. C4 is middle C, MIDI note 60.
+
+- **Click** a cell to put a note there. A step holds one note, so a click on another row moves it.
+- **Click** a note again to turn the step into a rest.
+- **Drag** to the side to draw the same note on every step you pass, the first one included.
+- **Right-click** a column to make that step a rest.
+
+A new pattern has 16 steps and contains only rests, so you hear nothing until you draw a note. For more than one note on a step, use the Chord lane.
+
+The controls above the piano roll belong to the pattern itself: **Steps** (1-32), **Speed**, **Swing**, **Jitter** and **Curve**. They work like those of the other lanes; see [Per-Lane Controls](#per-lane-controls) and [Speed Curve](#speed-curve). The pattern can have another length or speed than the other lanes.
+
+### Transposing with a Key
+
+Hold a key to transpose the pattern while it plays. C4 (note 60) leaves it as drawn, D4 plays it two semitones higher, C3 an octave lower. With several keys down, the last one counts; release it and the one before it takes over. Without a key, the pattern plays as drawn.
+
+The velocity of that key also becomes the velocity of the pattern, which the Velocity lane then scales. Without a key it is 100.
+
+### Following the Song
+
+In Sequencer mode, Gradus plays while the host plays and stops when it stops.
+
+With **Sync** on and **Retrigger** off, the song position decides the step: a bar plays the same step of the pattern wherever you start the song, and a loop or a jump lands on the right step too. Beat 0 of the song is the first step. If you start between two steps, the first note comes on the next one. The exceptions are Jitter, which shifts the pattern by chance, and a Speed Curve, which is left out of this count: with them, a start in the middle of a pattern can play another step.
+
+- **Retrigger: Note** starts the pattern again with every key you press.
+- **Retrigger: Beat** starts it again at every bar line.
+
+### What Works in Sequencer Mode
+
+| Works | Has no effect |
+|-------|---------------|
+| All lanes, with their Steps, Speed, Swing, Jitter and Speed Curve | Pattern (the arp mode), Octaves and Oct Mode |
+| Sync, Note Value, Rate, Gate, Swing and Retrigger | Latch and the sustain pedal |
+| Spice, Dice, Humanize and Fill | The Euclidean controls |
+| Transpose, Voicing, Scale and Root | Quantize |
+| The MIDI Delay lane | Step Pinning, Note Range Mapping and the Markov matrix |
+
+The controls without effect are greyed out, and the Markov matrix is hidden.
+
+Scale and Root don't change the notes you draw. They decide how the Pitch lane, Transpose and the Chord lane move and build notes.
+
+---
+
 ## Audition Synth
 
 ![The audition synth footer](images/audition.png)
