@@ -21,6 +21,7 @@
 
 #include <array>
 #include <atomic>
+#include <bitset>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -138,6 +139,10 @@ private:
     // Spec 142: track previous source mode so we can detect toggle edges and
     // emit a panic note-off for any sounding programmed note.
     int prevSourceMode_{0};  // 0 = Live (matches ArpeggiatorParams::sourceMode default)
+
+    /// NoteOffs the host's full event list refused, per pitch: the arp and the echoes count them as sent, so render()
+    /// sends them ahead of every new event. They outlive a setActive(): the host still waits for them (GRA-F202).
+    std::bitset<128> owedNoteOffs_{};
 
     // Set on setActive(false) when note-off obligations were recorded for the
     // first process() after reactivation to discharge; see setActive().

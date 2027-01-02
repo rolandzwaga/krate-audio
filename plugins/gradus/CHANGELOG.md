@@ -57,6 +57,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The audition no longer clicks at note starts** — A note that was struck again while it still sounded, as with one key at the default gate, started from silence in one sample, and a new note of a chord or strum pulled the level of the sounding ones down at once.
 - **The audition no longer clicks when you switch it off during a note** — The note now ends with its normal short release.
 - **The end of an audition note is not cut off** — Gradus told the host that a buffer was silent although the end of a note was in it, and a host that uses this left the whole buffer out.
+- **Dense patterns leave no note hanging in a host with little room for events** — The AUv2 build gets room for 128 events per buffer. Chords with ratchets and echoes can need more in a large buffer, and the note-offs beyond the limit were lost. They now go out at the start of the next buffer.
 
 ## [1.12.2] - 2026-12-28
 

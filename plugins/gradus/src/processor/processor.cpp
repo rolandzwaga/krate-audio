@@ -559,6 +559,31 @@ void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::Bloc
         }
     };
 
+    // One NoteOff to the host; false when its event list is full.
+    const auto sendNoteOff = [&data](size_t pitch, int32 sampleOffset) noexcept {
+        Event e{};
+        e.busIndex = 0;
+        e.sampleOffset = sampleOffset;
+        e.ppqPosition = 0;
+        e.flags = 0;
+        e.type = Event::kNoteOffEvent;
+        e.noteOff.channel = 0;
+        e.noteOff.pitch = static_cast<int16>(pitch);
+        e.noteOff.velocity = 0.0f;
+        e.noteOff.noteId = -1;  // Gradus doesn't track note IDs
+        e.noteOff.tuning = 0.0f;
+        return data.outputEvents->addEvent(e) == kResultTrue;
+    };
+
+    // The NoteOffs an earlier call could not deliver go first, so a pitch that is struck again is not cut (GRA-F202).
+    if (data.outputEvents && owedNoteOffs_.any()) {
+        for (size_t pitch = 0; pitch < owedNoteOffs_.size(); ++pitch) {
+            if (!owedNoteOffs_[pitch]) continue;
+            if (!sendNoteOff(pitch, static_cast<int32>(offset))) break;
+            owedNoteOffs_[pitch] = false;
+        }
+    }
+
     // The arp walks the slice in pieces: when its 128-event span fills it stops at an event position and
     // reports the samples it walked, and the next piece starts there with a fresh span (BR-030, BR-072).
     // Each piece's events go through the echoes and out before the next piece, at offsets from the call start
@@ -601,14 +626,14 @@ void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::Bloc
         if (data.outputEvents) {
             for (size_t i = 0; i < numCombinedEvents; ++i) {
                 const auto& evt = combinedEvents_[i];
-
-                Event outEvent{};
-                outEvent.busIndex = 0;
-                outEvent.sampleOffset = evt.sampleOffset + static_cast<int32>(offset + pieceStart);
-                outEvent.ppqPosition = 0;
-                outEvent.flags = 0;
+                const int32 sampleOffset = evt.sampleOffset + static_cast<int32>(offset + pieceStart);
 
                 if (evt.type == ArpEvent::Type::NoteOn) {
+                    Event outEvent{};
+                    outEvent.busIndex = 0;
+                    outEvent.sampleOffset = sampleOffset;
+                    outEvent.ppqPosition = 0;
+                    outEvent.flags = 0;
                     outEvent.type = Event::kNoteOnEvent;
                     outEvent.noteOn.channel = 0;
                     outEvent.noteOn.pitch = static_cast<int16>(evt.note);
@@ -618,13 +643,10 @@ void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::Bloc
                     outEvent.noteOn.length = 0;
                     data.outputEvents->addEvent(outEvent);
                 } else if (evt.type == ArpEvent::Type::NoteOff) {
-                    outEvent.type = Event::kNoteOffEvent;
-                    outEvent.noteOff.channel = 0;
-                    outEvent.noteOff.pitch = static_cast<int16>(evt.note);
-                    outEvent.noteOff.velocity = 0.0f;
-                    outEvent.noteOff.noteId = -1;  // Gradus doesn't track note IDs
-                    outEvent.noteOff.tuning = 0.0f;
-                    data.outputEvents->addEvent(outEvent);
+                    const size_t pitch = evt.note;
+                    if (!sendNoteOff(pitch, sampleOffset) && pitch < owedNoteOffs_.size()) {
+                        owedNoteOffs_[pitch] = true;
+                    }
                 }
             }
         }
