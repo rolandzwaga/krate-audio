@@ -43,7 +43,7 @@ public:
     /// hidden until its tab is selected.
     ///
     /// Lane views are positioned below the header (tab bar + per-lane control
-    /// row) AND below the reserved pin-row slot (kPinRowHeight px). The pin
+    /// row), the Speed Curve row AND the reserved pin-row slot (kPinRowHeight px). The pin
     /// row slot is empty for non-Pitch lanes; the PinFlagStrip widget is
     /// placed in that slot by the Controller and shown only on the Pitch tab.
     void setLane(int index, Krate::Plugins::IArpLane* lane)
@@ -55,21 +55,28 @@ public:
         if (!laneView) return;
 
         float w = static_cast<float>(getViewSize().getWidth());
-        const float laneTop = kHeaderHeight + kPinRowHeight;
-        float h = static_cast<float>(getViewSize().getHeight()) - laneTop;
-        laneView->setViewSize(VSTGUI::CRect(0, laneTop, w, laneTop + h));
+        float h = static_cast<float>(getViewSize().getHeight()) - laneTop();
+        laneView->setViewSize(VSTGUI::CRect(0, laneTop(), w, laneTop() + h));
         laneView->setMouseableArea(laneView->getViewSize());
         laneView->setVisible(index == selectedLane_);
 
         addView(laneView);
     }
 
+    // The row of the Speed Curve bar, which the Controller lays over the strip: between the per-lane controls and
+    // the pin row, so that it covers neither (GRA-005).
+    static constexpr float speedCurveRowTop()    { return kHeaderHeight; }
+    static constexpr float speedCurveRowHeight() { return kSpeedCurveRowHeight; }
+
     // Vertical slot reserved above the lane editors for the v1.6
     // PinFlagStrip widget (only shown when Pitch lane is selected).
     // Exposed so the Controller can position its child strip at
-    // [0, kHeaderHeight, w, kHeaderHeight + kPinRowHeight].
-    static constexpr float pinRowTop()    { return kHeaderHeight; }
+    // [0, pinRowTop(), w, pinRowTop() + pinRowHeight()].
+    static constexpr float pinRowTop()    { return kHeaderHeight + kSpeedCurveRowHeight; }
     static constexpr float pinRowHeight() { return kPinRowHeight; }
+
+    // The top of the lane editors.
+    static constexpr float laneTop() { return pinRowTop() + kPinRowHeight; }
 
     /// Select a lane by index, showing its editor and hiding others.
     void selectLane(int index)
@@ -120,6 +127,7 @@ private:
     static constexpr float kTabBarHeight = 24.0f;
     static constexpr float kPerLaneRowHeight = 32.0f;
     static constexpr float kHeaderHeight = kTabBarHeight + kPerLaneRowHeight;
+    static constexpr float kSpeedCurveRowHeight = 14.0f;
     // v1.6: Reserved slot above lane editors for the PinFlagStrip widget.
     // Non-Pitch lanes leave this empty; the strip is only visible on Pitch.
     static constexpr float kPinRowHeight = 14.0f;
