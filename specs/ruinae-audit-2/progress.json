@@ -696,6 +696,12 @@
       "evidence": "\n/home/user/krate-audio/dsp/tests/unit/processors/arpeggiator_core_scalechord_test.cpp:1736: FAILED:\n  CHECK( arp.heldNotes().empty() )\nwith expansion:\n  false\n\n/home/user/krate-audio/dsp/tests/unit/processors/arpeggiator_core_scalechord_test.cpp:1739: FAILED:\n  CHECK( started.empty() )\nwith expansion:\n  false\nwith message:",
       "head": "7b1ac4eb808874c7a770cff1d264948c29db4024",
       "body": "f05d68aff3519b26e05ab4b4973f7d1cafd9cfad"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"ArpeggiatorCore: QuantizeInput_ReleaseOfAnOutOfScaleKey_StopsTheArp\"\nRandomness seeded to: 588805148\n===============================================================================\nAll tests passed (46 assertions in 1 test case)",
+      "head": "2143691dbec31de8657ca813b1acfa6387a91d87",
+      "dirty": false
      }
     },
     {
@@ -711,6 +717,12 @@
       "evidence": "Filters: \"ArpeggiatorCore: LatchSwitchedOff_WithNoKeyHeld_StopsTheArp\"\nRandomness seeded to: 2382855059\n===============================================================================\nAll tests passed (18 assertions in 1 test case)",
       "head": "7b1ac4eb808874c7a770cff1d264948c29db4024",
       "body": "8b5f02eadc060847c4f8bb3a206acecbcca49578"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"ArpeggiatorCore: LatchSwitchedOff_WithNoKeyHeld_StopsTheArp\"\nRandomness seeded to: 280990358\n===============================================================================\nAll tests passed (18 assertions in 1 test case)",
+      "head": "2143691dbec31de8657ca813b1acfa6387a91d87",
+      "dirty": false
      }
     },
     {
@@ -725,6 +737,12 @@
       "evidence": "\n/home/user/krate-audio/plugins/ruinae/tests/unit/ruinae_voice_test.cpp:3865: FAILED:\n  CHECK( computeRMS(out.data(), out.size()) > 1e-3f )\nwith expansion:\n  0.0f > 0.001f\nwith message:\n  OSC A, note 1: RMS of the first 100 ms 0\n\n/home/user/krate-audio/plugins/ruinae/tests/unit/ruinae_voice_test.cpp:3865: FAILED:\n  CHECK( computeRMS(out.data(), out.size()) > 1e-3f )\nwith expansion:",
       "head": "7b1ac4eb808874c7a770cff1d264948c29db4024",
       "body": "ddc9d84b08497c98427fa0d184b3559a1008cc44"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"Particle Burst mode sounds on every note\"\nRandomness seeded to: 502265008\n===============================================================================\nAll tests passed (8 assertions in 1 test case)",
+      "head": "2143691dbec31de8657ca813b1acfa6387a91d87",
+      "dirty": false
      }
     },
     {
@@ -739,6 +757,12 @@
       "evidence": "\n/home/user/krate-audio/plugins/ruinae/tests/unit/ruinae_voice_test.cpp:3850: FAILED:\n  CHECK( silent == 0 )\nwith expansion:\n  20 == 0\nwith messages:\n  rate 44100\n  20 lifetimes without a burst, 0 with a burst across their ends; the first at\n  0.000000 ms: RMS 0.000000 at the start, 0.000000 in the middle, 0.000000 at\n  the end\n",
       "head": "7b1ac4eb808874c7a770cff1d264948c29db4024",
       "body": "23707d8b030ff01b7ac9f2ed12c9fb2a823c6e6f"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"Particle bursts repeat once per particle lifetime while the voice sounds\"\nRandomness seeded to: 1725910046\n===============================================================================\nAll tests passed (321 assertions in 1 test case)",
+      "head": "2143691dbec31de8657ca813b1acfa6387a91d87",
+      "dirty": false
      }
     },
     {
@@ -753,6 +777,12 @@
       "evidence": "\n/home/user/krate-audio/plugins/ruinae/tests/unit/ruinae_voice_test.cpp:3972: FAILED:\n  REQUIRE( rmsBetween(out, 200.0, 370.0, 44100.0) > 1e-3f )\nwith expansion:\n  0.0f > 0.001f\n\n===============================================================================\ntest cases: 1 | 1 failed\nassertions: 2 | 1 passed | 1 failed\n\n",
       "head": "7b1ac4eb808874c7a770cff1d264948c29db4024",
       "body": "34098eb5f1fbe4bf653a79acca3f9aabb8bfc668"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"Particle bursts do not depend on the block size\"\nRandomness seeded to: 3625253226\n===============================================================================\nAll tests passed (10 assertions in 1 test case)",
+      "head": "2143691dbec31de8657ca813b1acfa6387a91d87",
+      "dirty": false
      }
     },
     {
@@ -767,6 +797,12 @@
       "evidence": "\n/home/user/krate-audio/dsp/tests/unit/processors/arpeggiator_core_step_clock_test.cpp:714: FAILED:\n  CHECK( bad == 0 )\nwith expansion:\n  15 == 0\nwith message:\n  95 BPM, swing 20 %: 15 of 256 bar lines; start on bar 1, bar line at ppq 8: 0\n  NoteOns of step 0, 0 of another step\n\n/home/user/krate-audio/dsp/tests/unit/processors/arpeggiator_core_step_clock_test.cpp:714: FAILED:\n  CHECK( bad == 0 )",
       "head": "7b1ac4eb808874c7a770cff1d264948c29db4024",
       "body": "d5ca80400a2b5072b9adec61dafc143a9c6ae79c"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"ArpeggiatorCore: RetriggerBeat_WithSwing_PlaysStepZeroOnEveryBarLine\"\nRandomness seeded to: 802463158\n===============================================================================\nAll tests passed (10 assertions in 1 test case)",
+      "head": "2143691dbec31de8657ca813b1acfa6387a91d87",
+      "dirty": false
      }
     },
     {
@@ -781,6 +817,12 @@
       "evidence": "\n/home/user/krate-audio/dsp/tests/unit/processors/arpeggiator_core_step_clock_test.cpp:846: FAILED:\n  CHECK( t.close == 0 )\nwith expansion:\n  14 == 0\nwith message:\n  4795 NoteOns for 4800.01 steps; 14 within 100 samples of the one before, 14\n  steps played twice, 20 never; first fault at 25.683719 s step 206 follows\n  step 204 after 8102 samples\n\n/home/user/krate-audio/dsp/tests/unit/processors/arpeggiator_core_step_clock_test.cpp:847: FAILED:",
       "head": "7b1ac4eb808874c7a770cff1d264948c29db4024",
       "body": "d83cff87655e4b7a1d0be4ef7425e7348eb33437"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"ArpeggiatorCore: SyncedRateModulation_NeverDoublesOrDropsAStep\"\nRandomness seeded to: 4026743764\n===============================================================================\nAll tests passed (28 assertions in 1 test case)",
+      "head": "2143691dbec31de8657ca813b1acfa6387a91d87",
+      "dirty": false
      }
     },
     {
@@ -795,6 +837,12 @@
       "evidence": "\n/home/user/krate-audio/plugins/ruinae/tests/unit/processor/arp_mod_integration_test.cpp:2184: FAILED:\n  CHECK( after.empty() )\nwith expansion:\n  false\nwith message:\n  with the route: note 0: lasts 3675 samples, not 5512; after it: note 0: lasts\n  3675 samples, not 5512\n\n-------------------------------------------------------------------------------\nRemoving an arp rate route returns the running arp to its base rate",
       "head": "7b1ac4eb808874c7a770cff1d264948c29db4024",
       "body": "387a871edf3faf0ddb5b25209570fce16365cc57"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"Removing an arp rate route returns the running arp to its base rate\"\nRandomness seeded to: 3488890452\n===============================================================================\nAll tests passed (30 assertions in 1 test case)",
+      "head": "2143691dbec31de8657ca813b1acfa6387a91d87",
+      "dirty": false
      }
     },
     {
@@ -809,10 +857,26 @@
       "evidence": "\n/home/user/krate-audio/plugins/ruinae/tests/unit/ruinae_engine_test.cpp:3178: FAILED:\n  CHECK( paramsAgain.steps == once.steps )\nwith expansion:\n  31 == 8\nwith message:\n  Poly, gate steps in 4 s at 2 Hz: 8 with the settings sent once, 31 with them\n  sent before every block, 31 with the rate sent before every block; the gate\n  opens 4, 16 and 16 times\n\n/home/user/krate-audio/plugins/ruinae/tests/unit/ruinae_engine_test.cpp:3179: FAILED:",
       "head": "7b1ac4eb808874c7a770cff1d264948c29db4024",
       "body": "18d58bc537f298f70e786f349c96728ccd5c25d2"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"RuinaeEngine: re-applying the trance gate params does not advance a gate slowed by modulation\"\nRandomness seeded to: 3106617131\n===============================================================================\nAll tests passed (16 assertions in 1 test case)",
+      "head": "2143691dbec31de8657ca813b1acfa6387a91d87",
+      "dirty": false
      }
     }
    ],
-   "closed": null
+   "closed": {
+    "head": "2143691dbec31de8657ca813b1acfa6387a91d87",
+    "done": [
+     "T1.1",
+     "T1.16",
+     "T2.2",
+     "T2.3",
+     "T2.8"
+    ],
+    "checked_with": "validator"
+   }
   }
  ]
 }
