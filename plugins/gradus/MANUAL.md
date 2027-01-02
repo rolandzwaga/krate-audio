@@ -312,14 +312,16 @@ When Markov mode is active, an overlay appears on the ring display:
 - **Row/column labels** — Roman numerals (I, ii, iii, IV, V, vi, vii)
 - **Preset dropdown** — Choose from 5 presets:
   - **Uniform** — Equal probability (equivalent to Random mode)
-  - **Jazz** — ii-V-I voice leading with circle-of-fifths turnarounds
+  - **Jazz** — Moves mostly to the neighbouring degrees; its strongest leaps are the chord roots of ii-V-I and its turnarounds (ii to V, V to I, vi to ii, vii to I)
   - **Minimal** — Strong self-loops + stepwise motion for meditative patterns
   - **Ambient** — Favors wide jumps (3-5 degrees) for spacious motion
-  - **Classical** — I-IV-V-I circle-of-fifths bias
+  - **Classical** — Moves mostly to the neighbouring degrees; its strongest leaps are the chord roots of I-IV-V-I (I to IV or V, V to I)
 - **Custom** — Activates automatically when any cell is hand-edited
 - **Collapse button** ("–") — Minimizes the editor to a 32x32 trigger button
 
 Rows are automatically normalized at sample time, so you don't need to manually balance probabilities.
+
+A project keeps the matrix it was saved with. If a later version changes the table of a preset, an older project plays as before and the dropdown shows Custom; choose the preset again to get the new table.
 
 ---
 
@@ -388,7 +390,7 @@ Set per-lane jitter to 2-3 steps on several lanes. Each lane will subtly shift i
 Pin a few key steps on the Pitch lane to a root or fifth note. The unpinned steps follow the arp pattern while pinned steps provide a harmonic anchor — great for creating ostinato figures with moving voices.
 
 ### Probabilistic Melodies with Markov
-Select the Jazz Markov preset and hold a chord. The arp will follow common jazz voice-leading patterns (ii-V-I), creating melodies that feel composed rather than random. Edit individual cells to bias specific transitions.
+Select the Jazz Markov preset and hold the notes of a scale. The arp moves mostly by step, with the leaps of common jazz progressions (ii-V-I) in between, creating melodies that feel composed rather than random. Edit individual cells to bias specific transitions.
 
 ### Bouncing Ball Ratchets
 Set ratchet to 4 subdivisions on selected steps and increase the Decay parameter. The rapid-fire notes will fade out naturally, creating a bouncing-ball effect.
