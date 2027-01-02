@@ -2443,6 +2443,50 @@ TEST_CASE("ArpeggiatorCore: HumanizedSlide_KeysReleasedBeforeTheLateNoteOn_Relea
     }
 }
 
+// RUI-003, two more ways to lose the old note: a host that deactivates the plugin inside the wait, and a rate that jumps
+// up there, so that the next Slide step's NoteOn comes before the one that waits.
+TEST_CASE("ArpeggiatorCore: HumanizedSlide_ResetOrOvertakenInTheWait_LeavesNoNoteSounding", "[processors][arpeggiator_core][stuck-notes]") {
+    for (const StepKind kind : {StepKind::Single, StepKind::Chord}) {
+        INFO(stepKindName(kind));
+        HostedArp whole(64);
+        startHumanizedSlides(whole, kind);
+        whole.playTo(3 * kSlideRun);
+        size_t moments = 0;
+        size_t hangsAfterReset = 0;
+        size_t hangsAfterRateJump = 0;
+        for (const int64_t moment : momentsOfWaiting(whole.events, kHeldStep)) {
+            ++moments;
+            const auto soundsOn = [&](auto&& change) {
+                HostedArp host(64);
+                startHumanizedSlides(host, kind);
+                host.playTo(moment);
+                change(host);
+                for (const uint8_t key : {uint8_t{60}, uint8_t{64}}) host.arp.noteOff(key);
+                host.playTo(host.now + 6000);
+                HeldNotes held;
+                for (const auto& e : host.events) held.play(e);
+                return held.count() > 0;
+            };
+            if (soundsOn([](HostedArp& host) {
+                    host.arp.requestPanicNoteOff();
+                    host.arp.resetRetainingPanicNoteOff();
+                })) {
+                ++hangsAfterReset;
+            }
+            if (soundsOn([](HostedArp& host) {
+                    host.arp.setNoteValue(NoteValue::SixtyFourth, NoteModifier::None);
+                    host.arp.setRateScale(4.0f);
+                    host.playTo(host.now + 1000);
+                })) {
+                ++hangsAfterRateJump;
+            }
+        }
+        CHECK(moments >= 100);
+        CHECK(hangsAfterReset == 0);
+        CHECK(hangsAfterRateJump == 0);
+    }
+}
+
 /// The notes as HeldNotes hears them: from strike to end (-1: it sounds to the end of the run).
 struct HeldSpan {
     uint8_t note;
