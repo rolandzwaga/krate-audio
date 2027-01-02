@@ -278,7 +278,7 @@ private:
         bool noteOffEmitted{false};
 
         // The chain the repeat belongs to
-        uint64_t source{0};            ///< Which strike of the arp it repeats (ArpNote::source)
+        uint64_t source{0};            ///< Which note of the arp it repeats (ArpNote::source)
         uint8_t sourceNote{0};
         uint8_t sourceVelocity{0};
         double sourceLength{1.0};      ///< Samples: the scheduled length, from the note's end on the real one
@@ -298,7 +298,7 @@ private:
 
     /// The arp note that sounds on a pitch: it passed through and its NoteOff has not.
     struct ArpNote {
-        uint64_t source{0};            ///< Counts every strike, so that a repeated pitch keeps its chains apart; 0: none
+        uint64_t source{0};            ///< Counts the notes, so that a repeated pitch keeps its chains apart; 0: none
         int64_t struckAt{0};           ///< From block start
     };
 
@@ -329,16 +329,23 @@ private:
             if (endSoundingEchoes(event.note, now, outputEvents, outCount, stealLimit)) {
                 removeFinishedEchoes();
             }
-            endSource(event.note, echoOrigin);  // a strike ends the note before it on its pitch
-            ++lastSource_;
-            if (event.note < arpNotes_.size()) {
-                arpNotes_[event.note] = ArpNote{.source = lastSource_, .struckAt = echoOrigin};
-            }
+            strikeSource(event.note, echoOrigin);
             scheduleEchoes(ctx, event, event.delayStep, echoOrigin, now, outputEvents, outCount, stealLimit);
         } else if (event.type == ArpEvent::Type::NoteOff) {
             endSource(event.note, echoOrigin);
         }
         outputEvents[outCount++] = event;
+    }
+
+    /// @brief The arp strikes `note` at sample `at`, which ends the note before it on
+    ///        that pitch. A second strike at the same sample is the same note: both end
+    ///        together, and so do the chains of both.
+    void strikeSource(uint8_t note, int64_t at) noexcept
+    {
+        if (note >= arpNotes_.size()) return;
+        if (arpNotes_[note].source != 0 && arpNotes_[note].struckAt == at) return;
+        endSource(note, at);
+        arpNotes_[note] = ArpNote{.source = ++lastSource_, .struckAt = at};
     }
 
     /// @brief The arp note on `note` ends at sample `at`: its echoes that have not
@@ -380,7 +387,7 @@ private:
         if (std::llround(delayExact) <= 0) return;
 
         PendingEcho echo{
-            .source = lastSource_,
+            .source = sourceEvent.note < arpNotes_.size() ? arpNotes_[sourceEvent.note].source : 0,
             .sourceNote = sourceEvent.note,
             .sourceVelocity = sourceEvent.velocity,
             .sourceLength = static_cast<double>(std::max(sourceEvent.gateSamples, int32_t{1})),
@@ -838,7 +845,7 @@ private:
     std::array<uint8_t, kMaxEmergencyNoteOffs> emergencyNoteOffs_{};
     size_t emergencyNoteOffCount_{0};
     std::array<ArpNote, 128> arpNotes_{};  ///< Per pitch
-    uint64_t lastSource_{0};               ///< ArpNote::source of the last strike
+    uint64_t lastSource_{0};               ///< ArpNote::source of the last note struck
     double tempoBPM_{0.0};                 ///< The last call's tempo (followTempo); 0: none yet
 };
 
