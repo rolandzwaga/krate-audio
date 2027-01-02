@@ -1936,7 +1936,9 @@ private:
             updatePanGains(i);
             const float left = panLeft_[i] - fromLeft;
             const float right = panRight_[i] - fromRight;
+            // float-state-ok: once per control chunk, and finishPanGlide() ends it on the exact gain
             panLeft_[i] = fromLeft + k * left;
+            // float-state-ok: as above
             panRight_[i] = fromRight + k * right;
             farthest = std::max({farthest, std::abs(left), std::abs(right)});
         }
