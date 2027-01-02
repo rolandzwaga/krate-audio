@@ -82,6 +82,10 @@ inline constexpr std::size_t kMaxBlockSamples = Krate::DSP::SeraphisEngine::kMax
     cfg.spectralDiffusionEnabled = true;            // :1584  MUST stay true (FR-033/FR-053)
     cfg.diffusionFftSize         = 1024;            // :1585  MUST stay 1024 at 44.1 kHz -> 23.22 ms latency at every rate
     cfg.seed                     = kReverbSeed;     // :1586  explicit, never the struct default
+    // Audit SER-005: a moving line length steps once per 64 samples without it (750 Hz buzz around each partial).
+    cfg.glideGeometryPerSample   = true;
+    // Audit SER-001: Size Breath moves decay and density, not the pitch of the tail.
+    cfg.pitchStableBreath        = true;
     return cfg;
 }
 
