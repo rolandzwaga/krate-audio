@@ -249,12 +249,14 @@ void Processor::flushArpLedger(Steinberg::Vst::IEventList* out, Steinberg::int32
 
 void Processor::routeArpSlideBatch(size_t index, size_t count, Steinberg::int32 at, bool midiOut,
                                    bool modSource) noexcept {
-    const auto isSlide = [this](size_t k) noexcept {
-        return arpEvents_[k].type == Krate::DSP::ArpEvent::Type::NoteOn && arpEvents_[k].legato;
+    // The Slide step is the run of legato NoteOns at one sample, as the core emits it without strum. The next Slide
+    // step can follow it directly: between the two the core emits nothing (RUI-009).
+    const auto inBatch = [this, index](size_t k) noexcept {
+        return arpEvents_[k].type == Krate::DSP::ArpEvent::Type::NoteOn && arpEvents_[k].legato &&
+               arpEvents_[k].sampleOffset == arpEvents_[index].sampleOffset;
     };
-    // The Slide step is the run of legato NoteOns (as the core emits it).
-    const bool first = index == 0 || !isSlide(index - 1);
-    const bool last = index + 1 >= count || !isSlide(index + 1);
+    const bool first = index == 0 || !inBatch(index - 1);
+    const bool last = index + 1 >= count || !inBatch(index + 1);
     Steinberg::Vst::IEventList* const out = callData_ != nullptr ? callData_->outputEvents : nullptr;
     const auto& evt = arpEvents_[index];
     if (first) {
@@ -262,8 +264,7 @@ void Processor::routeArpSlideBatch(size_t index, size_t count, Steinberg::int32 
     }
     if (evt.note < 128) {
         slideBatchNotes_[evt.note] = true;
-        // Every note of the batch takes its own voice, also when a strum put
-        // it at a later sample than the batch's first.
+        // Every note of the batch takes its own voice.
         engine_.noteOn(evt.note, evt.velocity, true, !first);
         // A pitch already sounding keeps its voice: still one note-off owed.
         if (arpEngineOpen_[evt.note] == 0) arpEngineOpen_[evt.note] = 1;

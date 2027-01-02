@@ -310,9 +310,9 @@ Disrumpo_BlockRate_Presets_Rate_5|preset:Leads/Wavefold_Lead|rate|192k vs 44.1k|
 Disrumpo_BlockRate_Presets_Rate_5|preset:Leads/Wavefold_Lead|rate|192k vs 44.1k|peak_db  # unassigned
 Disrumpo_BlockRate_Presets_Rate_5|preset:Leads/Wavefold_Lead|rate|96k vs 44.1k|latency_ms  # unassigned, inaudible, user listening 2026-12-11
 Disrumpo_BlockRate_Presets_Rate_5|preset:Leads/Wavefold_Lead|rate|96k vs 44.1k|peak_db  # unassigned
-Disrumpo_BlockRate_Presets_Rate_5|preset:Lo-Fi/Quantize_Dirt|rate|192k vs 44.1k|attack_ms  # unassigned ruled 2026-12-11
-Disrumpo_BlockRate_Presets_Rate_5|preset:Lo-Fi/Quantize_Dirt|rate|192k vs 44.1k|decay_ms  # unassigned ruled 2026-12-11
 Disrumpo_BlockRate_Presets_Rate_5|preset:Lo-Fi/Quantize_Dirt|rate|192k vs 44.1k|latency_ms  # unassigned, inaudible, user listening 2026-12-11
+Disrumpo_BlockRate_Presets_Rate_5|preset:Lo-Fi/Quantize_Dirt|rate|192k vs 44.1k|peak_db  # unassigned ruled 2027-01-02
+Disrumpo_BlockRate_Presets_Rate_5|preset:Lo-Fi/Quantize_Dirt|rate|96k vs 44.1k|peak_db  # unassigned ruled 2027-01-02
 Disrumpo_BlockRate_Presets_Rate_5|preset:Morph/Multi_Band_Morph|rate|192k vs 44.1k|latency_ms  # unassigned ruled 2026-12-11, inaudible, user listening 2026-12-11
 Disrumpo_BlockRate_Presets_Rate_5|preset:Morph/Multi_Band_Morph|rate|192k vs 44.1k|peak_db  # unassigned, inaudible, user listening 2026-12-11
 Disrumpo_BlockRate_Presets_Rate_5|preset:Morph/Multi_Band_Morph|rate|96k vs 44.1k|peak_db  # unassigned, inaudible, user listening 2026-12-11
@@ -352,8 +352,7 @@ Disrumpo_BlockRate_Presets_Rate_6|preset:Dynamic/Transient_Punch|rate|96k vs 44.
 Disrumpo_BlockRate_Presets_Rate_6|preset:Experimental/Formant_Shift|rate|192k vs 44.1k|latency_ms  # unassigned, inaudible, user listening 2026-12-11
 Disrumpo_BlockRate_Presets_Rate_6|preset:Experimental/Formant_Shift|rate|96k vs 44.1k|latency_ms  # unassigned, inaudible, user listening 2026-12-11
 Disrumpo_BlockRate_Presets_Rate_6|preset:Experimental/Stochastic_Burst|rate|192k vs 44.1k|latency_ms  # unassigned, inaudible, user listening 2026-12-11
-Disrumpo_BlockRate_Presets_Rate_6|preset:Experimental/Stochastic_Burst|rate|48k vs 44.1k|attack_ms  # unassigned ruled 2026-12-11
-Disrumpo_BlockRate_Presets_Rate_6|preset:Experimental/Stochastic_Burst|rate|48k vs 44.1k|decay_ms  # unassigned ruled 2026-12-11
+Disrumpo_BlockRate_Presets_Rate_6|preset:Experimental/Stochastic_Burst|rate|192k vs 44.1k|release_ms  # unassigned ruled 2027-01-02
 Disrumpo_BlockRate_Presets_Rate_6|preset:Experimental/Stochastic_Burst|rate|48k vs 44.1k|release_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_6|preset:Experimental/Stochastic_Burst|rate|96k vs 44.1k|latency_ms  # unassigned, inaudible, user listening 2026-12-11
 Disrumpo_BlockRate_Presets_Rate_6|preset:Leads/Feedback_Scream|rate|192k vs 44.1k|latency_ms  # unassigned, inaudible, user listening 2026-12-11
@@ -488,10 +487,8 @@ Disrumpo_BlockRate_Rate_mod-morph_192k|mod-morph|rate|192k vs 44.1k|latency_ms  
 Disrumpo_BlockRate_Rate_mod-morph_192k|mod-morph|rate|192k vs 44.1k|peak_db  # unassigned
 Disrumpo_BlockRate_Rate_mod-morph_192k|mod-morph|rate|192k vs 44.1k|tail_minus60_ms  # unassigned
 Disrumpo_BlockRate_Rate_mod-morph_88k|mod-morph|rate|88.2k vs 44.1k|latency_ms  # unassigned, inaudible, user listening 2026-12-11
-Disrumpo_BlockRate_Rate_mod-morph_88k|mod-morph|rate|88.2k vs 44.1k|peak_db  # unassigned
 Disrumpo_BlockRate_Rate_mod-morph_88k|mod-morph|rate|88.2k vs 44.1k|tail_minus60_ms  # BR-232 ruled 2026-12-02
 Disrumpo_BlockRate_Rate_mod-morph_96k|mod-morph|rate|96k vs 44.1k|latency_ms  # unassigned, inaudible, user listening 2026-12-11
-Disrumpo_BlockRate_Rate_mod-morph_96k|mod-morph|rate|96k vs 44.1k|peak_db  # unassigned
 Disrumpo_BlockRate_Rate_mod-morph_96k|mod-morph|rate|96k vs 44.1k|tail_minus60_ms  # BR-232 ruled 2026-12-02
 Disrumpo_BlockRate_Rate_mod-sources_176k|mod-sources|rate|176.4k vs 44.1k|peak_db  # BR-025, BR-026, BR-047, inaudible, user listening 2026-12-11
 Disrumpo_BlockRate_Rate_mod-sources_192k|mod-sources|rate|192k vs 44.1k|latency_ms  # unassigned, inaudible, user listening 2026-12-11

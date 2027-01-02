@@ -575,7 +575,8 @@ private:
     void flushArpLedger(Steinberg::Vst::IEventList* out, Steinberg::int32 offset) noexcept;
 
     /// Route one NoteOn of an arp Slide step (R-028, R-113) at sample `at`: the
-    /// step is the run of legato NoteOns around arpEvents_[index] (of `count`).
+    /// step is the run of legato NoteOns around arpEvents_[index] (of `count`)
+    /// that have its sample offset.
     /// Each goes to the engine as a legato note of one batch and to the MIDI
     /// output; at the batch's last NoteOn every arp note still open that is not
     /// in the batch is released on both sinks, and External0 takes its pitch.

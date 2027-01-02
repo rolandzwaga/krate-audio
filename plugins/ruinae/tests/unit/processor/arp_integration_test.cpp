@@ -2373,6 +2373,122 @@ TEST_CASE("ArpIntegration_OverlappingChordsThenSlide_NoStuckVoices", "[arp][inte
     SECTION("Mono") { run(1.0); }
 }
 
+// RUI-009: two Slide steps inside one call were routed as one chord: the second started a voice of its own and the first
+// note was never released, on the engine and on the MIDI output. At 50 Hz a step has 882 samples, so a buffer of 2048
+// holds two or three of them, one of 64 never does.
+TEST_CASE("ArpMidiOut_TwoSlidesInOneBlock_NoHangingNote", "[arp][integration][stuck-notes]") {
+    struct OutputNote {
+        size_t at;
+        bool isOn;
+        int pitch;
+        bool operator==(const OutputNote&) const = default;
+    };
+    struct Run {
+        std::vector<OutputNote> notes;
+        std::vector<int> voices;  ///< sounding voices at every 2048th sample
+    };
+    constexpr size_t kLongBlock = 2048;
+    constexpr size_t kPress = kLongBlock;                          // the first block carries the parameters
+    constexpr size_t kHeld = 88200;                                // 2 s
+    constexpr size_t kEnd = (kPress + kHeld + size_t{2} * 2646 + 44100) / kLongBlock * kLongBlock;  // 1 s more
+
+    const auto play = [&](size_t blockSize, bool chords, size_t release) {
+        ArpTapRig rig(blockSize);
+        ArpTestParamChanges params;
+        params.addChange(Ruinae::kVoiceModeId, 0.0);               // Poly
+        params.addChange(Ruinae::kArpOperatingModeId, 1.0 / 3.0);  // MIDI
+        params.addChange(Ruinae::kArpMidiOutId, 1.0);
+        params.addChange(Ruinae::kArpTempoSyncId, 0.0);
+        params.addChange(Ruinae::kArpFreeRateId, 1.0);                   // 50 Hz
+        params.addChange(Ruinae::kArpModifierLaneLengthId, 2.0 / 31.0);  // 3 steps
+        params.addChange(Ruinae::kArpModifierLaneStep0Id, 1.0 / 255.0);  // Active, then twice Active|Slide
+        for (int s = 1; s <= 2; ++s) {
+            params.addChange(static_cast<Steinberg::Vst::ParamID>(Ruinae::kArpModifierLaneStep0Id + s), 5.0 / 255.0);
+        }
+        if (chords) {
+            params.addChange(Ruinae::kArpChordLaneLengthId, 0.0);       // 1 step
+            params.addChange(Ruinae::kArpChordLaneStep0Id, 2.0 / 4.0);  // Triad
+        }
+
+        Run run;
+        for (size_t start = 0; start < kEnd; start += blockSize) {
+            const auto inBlock = [&](size_t at) { return at >= start && at < start + blockSize; };
+            for (const int key : {60, 64, 67}) {
+                const auto pitch = static_cast<Steinberg::int16>(key);
+                if (inBlock(kPress)) rig.in.addNoteOn(pitch, 0.8f, static_cast<Steinberg::int32>(kPress - start));
+                if (inBlock(release)) rig.in.addNoteOff(pitch, static_cast<Steinberg::int32>(release - start));
+            }
+            (void)rig.block(start == 0 ? &params : nullptr);
+            for (Steinberg::int32 i = 0; i < rig.out.getEventCount(); ++i) {
+                Steinberg::Vst::Event e{};
+                REQUIRE(rig.out.getEvent(i, e) == Steinberg::kResultTrue);
+                const bool isOn = e.type == Steinberg::Vst::Event::kNoteOnEvent && e.noteOn.velocity > 0.0f;
+                run.notes.push_back({start + static_cast<size_t>(e.sampleOffset), isOn,
+                                     isOn ? e.noteOn.pitch : e.noteOff.pitch});
+            }
+            if ((start + blockSize) % kLongBlock == 0) {
+                run.voices.push_back(static_cast<int>(rig.processor.engineActiveVoiceCountForTest()));
+            }
+        }
+        return run;
+    };
+    const auto sounding = [](const Run& run) {
+        std::array<int, 128> open{};
+        for (const auto& n : run.notes) open[static_cast<size_t>(n.pitch)] += n.isOn ? 1 : -1;
+        std::string pitches;
+        for (size_t p = 0; p < open.size(); ++p) {
+            if (open[p] != 0) pitches += std::to_string(p) + " (" + std::to_string(open[p]) + ") ";
+        }
+        return pitches;
+    };
+
+    for (const bool chords : {false, true}) {
+        INFO((chords ? "triads" : "single notes"));
+        // The pattern of three steps has 2646 samples. The key release comes at twelve places in it, because a later
+        // Slide step would clear the hanging note away. After the release every pitch has as many NoteOffs as NoteOns.
+        Run longBlocks;
+        Run shortBlocks;
+        int hangingLong = 0;
+        int hangingShort = 0;
+        int voicesLong = 0;
+        int voicesShort = 0;
+        std::string example;
+        for (size_t place = 0; place < 12; ++place) {
+            const size_t release = kPress + kHeld + place * 2646 / 12;
+            const Run inLong = play(kLongBlock, chords, release);
+            const Run inShort = play(64, chords, release);
+            if (!sounding(inLong).empty() && ++hangingLong == 1) {
+                example = "released at " + std::to_string(release) + ": pitch (NoteOns without a NoteOff) " + sounding(inLong);
+            }
+            hangingShort += sounding(inShort).empty() ? 0 : 1;
+            voicesLong += inLong.voices.back();
+            voicesShort += inShort.voices.back();
+            if (place == 0 || (longBlocks.notes == shortBlocks.notes && inLong.notes != inShort.notes)) {
+                longBlocks = inLong;
+                shortBlocks = inShort;
+            }
+        }
+        REQUIRE(shortBlocks.notes.size() >= 200);
+        INFO("blocks of 2048 samples: " << hangingLong << " of 12 releases leave a note on the MIDI output, " << voicesLong
+                                        << " voices sound on in the engine; " << example);
+        CHECK(hangingLong == 0);
+        CHECK(voicesLong == 0);
+        CHECK(hangingShort == 0);
+        CHECK(voicesShort == 0);
+
+        const auto split = std::mismatch(longBlocks.notes.begin(), longBlocks.notes.end(), shortBlocks.notes.begin(),
+                                         shortBlocks.notes.end());
+        const auto describe = [](auto it, auto end) {
+            return it == end ? std::string("none")
+                             : (it->isOn ? "+" : "-") + std::to_string(it->pitch) + "@" + std::to_string(it->at);
+        };
+        INFO("the first MIDI event that differs: " << describe(split.first, longBlocks.notes.end()) << " in blocks of 2048, "
+                                                   << describe(split.second, shortBlocks.notes.end()) << " in blocks of 64");
+        CHECK(longBlocks.notes == shortBlocks.notes);
+        CHECK(longBlocks.voices == shortBlocks.voices);
+    }
+}
+
 // =============================================================================
 // Phase 8 (073-per-step-mods) US6: Modifier Lane Persistence Integration (T062)
 // =============================================================================
@@ -4638,6 +4754,75 @@ TEST_CASE("ArpDice_TriggerSurvivesOnOffPairInOneBlock", "[arp][params]") {
     // The 1.0-then-0.0 pair in one block must dice exactly like the lone 1.0.
     REQUIRE(onOffPair != baseline);
     CHECK(onOffPair == singleOn);
+}
+
+// =============================================================================
+// Ruling of 2027-01-02: a load puts the starting Spice pattern back
+// =============================================================================
+// The roll of a Dice is not in the state. A load in a running instance has to play like the same load in a fresh one; a
+// plain deactivate / activate keeps the roll, and a Dice that arrives with the block of the load comes after it.
+TEST_CASE("ArpDice_LoadPutsTheStartingPatternBack", "[arp][integration][spice-dice-humanize][state]") {
+    using NoteSeq = std::vector<std::pair<int, float>>;
+    enum class After { Nothing, Load, LoadWithDice, Reactivation };
+
+    auto render = [](bool diced, After after) {
+        ArpIntegrationFixture f;
+        ArpTestEventList out;
+        f.data.outputEvents = &out;
+        const auto dice = [&f] {
+            ArpTestParamChanges params;
+            params.addChange(Ruinae::kArpDiceTriggerId, 1.0);
+            f.processBlockWithParams(params);
+        };
+
+        f.enableArp();
+        {
+            ArpTestParamChanges params;
+            params.addChange(Ruinae::kArpMidiOutId, 1.0);
+            params.addChange(Ruinae::kArpSpiceId, 1.0);
+            f.processBlockWithParams(params);
+        }
+        if (diced) dice();
+
+        if (after == After::Load || after == After::LoadWithDice) {
+            auto stream = Steinberg::owned(new Steinberg::MemoryStream());
+            REQUIRE(f.processor.getState(stream) == Steinberg::kResultTrue);
+            stream->seek(0, Steinberg::IBStream::kIBSeekSet, nullptr);
+            REQUIRE(f.processor.setState(stream) == Steinberg::kResultTrue);
+            if (after == After::LoadWithDice) dice();
+        } else if (after == After::Reactivation) {
+            f.processor.setActive(static_cast<Steinberg::TBool>(false));
+            f.processor.setActive(static_cast<Steinberg::TBool>(true));
+        }
+        f.processBlock();
+        out.clear();
+
+        f.events.addNoteOn(60, 0.8f);
+        f.events.addNoteOn(64, 0.8f);
+        f.events.addNoteOn(67, 0.8f);
+        NoteSeq seq;
+        for (int b = 0; b < 180; ++b) {
+            f.processBlock();
+            f.clearEvents();
+            for (Steinberg::int32 i = 0; i < out.getEventCount(); ++i) {
+                Steinberg::Vst::Event e{};
+                if (out.getEvent(i, e) == Steinberg::kResultTrue && e.type == Steinberg::Vst::Event::kNoteOnEvent) {
+                    seq.emplace_back(e.noteOn.pitch, e.noteOn.velocity);
+                }
+            }
+            out.clear();
+        }
+        return seq;
+    };
+
+    const NoteSeq starting = render(false, After::Nothing);
+    const NoteSeq rolled = render(true, After::Nothing);
+    REQUIRE(starting.size() >= 4);
+    REQUIRE(rolled != starting);
+
+    CHECK(render(true, After::Load) == starting);
+    CHECK(render(false, After::LoadWithDice) == rolled);
+    CHECK(render(true, After::Reactivation) == rolled);
 }
 
 // =============================================================================

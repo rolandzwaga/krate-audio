@@ -1,8 +1,6 @@
 {
  "version": 1,
- "blocked": {
-  "T2.23": "RUI-086 gives Disrumpo's Random and Sample & Hold a first value, and three block-rate rows its baseline does not list then fail: Lo-Fi/Quantize_Dirt peak_db 96k -0.63 and 192k -0.56 dB (bar 0.5), Experimental/Stochastic_Burst release_ms 192k -4.1 ms (bar 3.2). The steps land where they did; which rows fail depends on the random value (three seeds: 17, 6 and 3 rows). Only the user can rule on new rows. Fix ready in ff598701 + 6dc73892 (reverted)."
- },
+ "blocked": {},
  "batches": [
   {
    "n": 1,
@@ -1341,6 +1339,291 @@
      "T2.11",
      "T2.12",
      "T2.13"
+    ],
+    "checked_with": "validator"
+   }
+  },
+  {
+   "n": 7,
+   "tasks": [
+    "T1.3",
+    "T2.1",
+    "T2.4",
+    "T2.23",
+    "T5.7"
+   ],
+   "base": "d21a5e03e0be48aa44dcac228b37689052cafd41",
+   "cases": [
+    {
+     "task": "T1.3",
+     "findings": [
+      "RUI-003"
+     ],
+     "exe": "dsp_processors_tests",
+     "name": "ArpeggiatorCore: HumanizedSlide_KeysReleasedBeforeTheLateNoteOn_ReleasesThePreviousNote",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/dsp/tests/unit/processors/arpeggiator_core_perstepmods_test.cpp:2322: FAILED:\n  CHECK( hangs == 0 )\nwith expansion:\n  12 == 0\nwith message:\n  single notes, keys released: 12 of 2000 moments leave a note sounding, the\n  first at sample 22079\n\n/home/user/krate-audio/dsp/tests/unit/processors/arpeggiator_core_perstepmods_test.cpp:2322: FAILED:\n  CHECK( hangs == 0 )",
+      "head": "d21a5e03e0be48aa44dcac228b37689052cafd41",
+      "body": "d9312858e0c8bb10e38978e9a55964cc07d48f4e"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"ArpeggiatorCore: HumanizedSlide_KeysReleasedBeforeTheLateNoteOn_ReleasesThePreviousNote\"\nRandomness seeded to: 1125965669\n===============================================================================\nAll tests passed (50 assertions in 1 test case)",
+      "head": "3768e05bba1b4f775aec2a7491d7cc8bb1a7a601",
+      "dirty": false
+     }
+    },
+    {
+     "task": "T2.1",
+     "findings": [
+      "RUI-028"
+     ],
+     "exe": "dsp_processors_tests",
+     "name": "ArpeggiatorCore: RetriggerBeforeATieStep_ReleasesTheSustainedNote",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/dsp/tests/unit/processors/arpeggiator_core_perstepmods_test.cpp:2508: FAILED:\n  CHECK( static_cast<double>(longest.end - longest.onset) <= kHeldStep + 1.0 )\nwith expansion:\n  22050.0 <= 5513.5\nwith messages:\n  Tie, single notes\n  Retrigger Beat: the longest note is 72 at sample 82688 with 22050 samples; a\n  step has 5512.5\n\n/home/user/krate-audio/dsp/tests/unit/processors/arpeggiator_core_perstepmods_test.cpp:2539: FAILED:",
+      "head": "d21a5e03e0be48aa44dcac228b37689052cafd41",
+      "body": "f2b438d679ed246eb342732352bbfcf072c10f0f"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"ArpeggiatorCore: RetriggerBeforeATieStep_ReleasesTheSustainedNote\"\nRandomness seeded to: 3252460275\n===============================================================================\nAll tests passed (162 assertions in 1 test case)",
+      "head": "3768e05bba1b4f775aec2a7491d7cc8bb1a7a601",
+      "dirty": false
+     }
+    },
+    {
+     "task": "T2.1",
+     "findings": [
+      "RUI-029"
+     ],
+     "exe": "dsp_processors_tests",
+     "name": "Ratchet 2 at 150% gate: a sub-step sounds until the next strike",
+     "passes_before": "already solved by Gradus commit fb851427 (GRA-U05): a ratchet hit's gate ends where the next hit strikes, so NoteOn and NoteOff alternate and every hit lasts its whole sub-step (2756 samples) at gates of 101, 150 and 200 %",
+     "red": {
+      "result": "passed",
+      "evidence": "Filters: \"Ratchet 2 at 150% gate: a sub-step sounds until the next strike\"\nRandomness seeded to: 3692762330\n===============================================================================\nAll tests passed (18 assertions in 1 test case)",
+      "head": "d21a5e03e0be48aa44dcac228b37689052cafd41",
+      "body": "6a8821d4b2be658f3ad0db90c468097f8ea9c35d"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"Ratchet 2 at 150% gate: a sub-step sounds until the next strike\"\nRandomness seeded to: 3164527766\n===============================================================================\nAll tests passed (18 assertions in 1 test case)",
+      "head": "3768e05bba1b4f775aec2a7491d7cc8bb1a7a601",
+      "dirty": false
+     }
+    },
+    {
+     "task": "T2.1",
+     "findings": [
+      "RUI-030"
+     ],
+     "exe": "dsp_processors_tests",
+     "name": "LoopCount_ConditionLaneHalfSpeed_CountsWholeCycles",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/dsp/tests/unit/processors/arpeggiator_core_conditional_test.cpp:2123: FAILED:\n  CHECK( stepsThatPlay(TrigCondition::First, 0.5f, 32) == \"11111111........................\" )\nwith expansion:\n  \"1...............................\"\n  ==\n  \"11111111........................\"\n\n/home/user/krate-audio/dsp/tests/unit/processors/arpeggiator_core_conditional_test.cpp:2124: FAILED:\n  CHECK( stepsThatPlay(TrigCondition::Ratio_1_2, 0.5f, 32) == \"11111111........11111111........\" )\nwith expansion:",
+      "head": "d21a5e03e0be48aa44dcac228b37689052cafd41",
+      "body": "571dfc1e7a976298130c5d4792c63d6f99463b34"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"LoopCount_ConditionLaneHalfSpeed_CountsWholeCycles\"\nRandomness seeded to: 1629641486\n===============================================================================\nAll tests passed (77 assertions in 1 test case)",
+      "head": "3768e05bba1b4f775aec2a7491d7cc8bb1a7a601",
+      "dirty": false
+     }
+    },
+    {
+     "task": "T2.4",
+     "findings": [
+      "RUI-009"
+     ],
+     "exe": "ruinae_tests",
+     "name": "ArpMidiOut_TwoSlidesInOneBlock_NoHangingNote",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/ruinae/tests/unit/processor/arp_integration_test.cpp:2474: FAILED:\n  CHECK( hangingLong == 0 )\nwith expansion:\n  7 == 0\nwith messages:\n  single notes\n  blocks of 2048 samples: 7 of 12 releases leave a note on the MIDI output, 7\n  voices sound on in the engine; released at 91350: pitch (NoteOns without a\n  NoteOff) 64 (1) \n",
+      "head": "d21a5e03e0be48aa44dcac228b37689052cafd41",
+      "body": "323a1731e8dbb963ef34fe28bceb0c3f414857b9"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"ArpMidiOut_TwoSlidesInOneBlock_NoHangingNote\"\nRandomness seeded to: 2971547501\n===============================================================================\nAll tests passed (19550 assertions in 1 test case)",
+      "head": "3768e05bba1b4f775aec2a7491d7cc8bb1a7a601",
+      "dirty": false
+     }
+    },
+    {
+     "task": "T2.23",
+     "findings": [
+      "RUI-068"
+     ],
+     "exe": "ruinae_tests",
+     "name": "Synced Sample and Hold steps on the beat after transport start",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/ruinae/tests/integration/mod_source_pipeline_test.cpp:1276: FAILED:\n  CHECK( std::abs(static_cast<double>(at) - nearest) <= 128.0 )\nwith expansion:\n  5058.0 <= 128.0\nwith message:\n  changes at samples 16992 39072 61088 83168 ; grid 0 + k * 22050\n\n/home/user/krate-audio/plugins/ruinae/tests/integration/mod_source_pipeline_test.cpp:1276: FAILED:\n  CHECK( std::abs(static_cast<double>(at) - nearest) <= 128.0 )\nwith expansion:",
+      "head": "d21a5e03e0be48aa44dcac228b37689052cafd41",
+      "body": "b120932a64affafc2879e877a6536af05445eb1e"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"Synced Sample and Hold steps on the beat after transport start\"\nRandomness seeded to: 2672195900\n===============================================================================\nAll tests passed (170 assertions in 1 test case)",
+      "head": "3768e05bba1b4f775aec2a7491d7cc8bb1a7a601",
+      "dirty": false
+     }
+    },
+    {
+     "task": "T2.23",
+     "findings": [
+      "RUI-068"
+     ],
+     "exe": "ruinae_tests",
+     "name": "Synced Sample and Hold follows a jump of the song position",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/ruinae/tests/integration/mod_source_pipeline_test.cpp:1276: FAILED:\n  CHECK( std::abs(static_cast<double>(at) - nearest) <= 128.0 )\nwith expansion:\n  5071.0 <= 128.0\nwith message:\n  changes at samples 16096 38176 60192 ; grid 11025 + k * 22050\n\n/home/user/krate-audio/plugins/ruinae/tests/integration/mod_source_pipeline_test.cpp:1276: FAILED:\n  CHECK( std::abs(static_cast<double>(at) - nearest) <= 128.0 )\nwith expansion:",
+      "head": "d21a5e03e0be48aa44dcac228b37689052cafd41",
+      "body": "0023b748f9193c8cc856c37f8538e8f6e55034b4"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"Synced Sample and Hold follows a jump of the song position\"\nRandomness seeded to: 133967052\n===============================================================================\nAll tests passed (92 assertions in 1 test case)",
+      "head": "3768e05bba1b4f775aec2a7491d7cc8bb1a7a601",
+      "dirty": false
+     }
+    },
+    {
+     "task": "T2.23",
+     "findings": [
+      "RUI-069"
+     ],
+     "exe": "ruinae_tests",
+     "name": "Sample and Hold synced to 4/1 at 90 BPM steps every 16 beats",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/ruinae/tests/integration/mod_source_pipeline_test.cpp:1392: FAILED:\n  CHECK( std::abs(seconds - 16.0 * 60.0 / 90.0) <= 0.005 )\nwith expansion:\n  0.66612244897959094 <= 0.005\nwith messages:\n  changes at samples 440960 881984 1322944 \n  step 1 after 10.0005 s\n\n/home/user/krate-audio/plugins/ruinae/tests/integration/mod_source_pipeline_test.cpp:1392: FAILED:\n  CHECK( std::abs(seconds - 16.0 * 60.0 / 90.0) <= 0.005 )",
+      "head": "d21a5e03e0be48aa44dcac228b37689052cafd41",
+      "body": "8a55b14e34f57afaed982a38b6013df5cb01964e"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"Sample and Hold synced to 4/1 at 90 BPM steps every 16 beats\"\nRandomness seeded to: 713913437\n===============================================================================\nAll tests passed (10 assertions in 1 test case)",
+      "head": "3768e05bba1b4f775aec2a7491d7cc8bb1a7a601",
+      "dirty": false
+     }
+    },
+    {
+     "task": "T2.23",
+     "findings": [
+      "RUI-086"
+     ],
+     "exe": "ruinae_tests",
+     "name": "Random and Sample and Hold modulate from their first period",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/ruinae/tests/integration/mod_source_pipeline_test.cpp:1413: FAILED:\n  CHECK( std::abs(rig.offset()) > 0.001f )\nwith expansion:\n  0.0f > 0.001f\nwith message:\n  routed offset after 0.5 s: 0\n\n-------------------------------------------------------------------------------\nRandom and Sample and Hold modulate from their first period\n  Random at 0.1 Hz",
+      "head": "d21a5e03e0be48aa44dcac228b37689052cafd41",
+      "body": "42b86af2bafa08ed81d2dae7fd0799a94e5c7ecb"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"Random and Sample and Hold modulate from their first period\"\nRandomness seeded to: 727359652\n===============================================================================\nAll tests passed (4 assertions in 1 test case)",
+      "head": "3768e05bba1b4f775aec2a7491d7cc8bb1a7a601",
+      "dirty": false
+     }
+    },
+    {
+     "task": "T2.23",
+     "findings": [
+      "RUI-086"
+     ],
+     "exe": "dsp_processors_tests",
+     "name": "RandomSource has a value from its first period",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/dsp/tests/unit/processors/random_source_test.cpp:213: FAILED:\n  CHECK( std::abs(value) > 0.001f )\nwith expansion:\n  0.0f > 0.001f\nwith messages:\n  smoothness := 0.0f\n  value in the first period: 0\n\n/home/user/krate-audio/dsp/tests/unit/processors/random_source_test.cpp:231: FAILED:\n  REQUIRE( src.getCurrentValue() == prepared.getCurrentValue() )",
+      "head": "d21a5e03e0be48aa44dcac228b37689052cafd41",
+      "body": "819057c254fc3b56612eb2446b9ced169b0f3afb"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"RandomSource has a value from its first period\"\nRandomness seeded to: 11558200\n===============================================================================\nAll tests passed (406 assertions in 1 test case)",
+      "head": "3768e05bba1b4f775aec2a7491d7cc8bb1a7a601",
+      "dirty": false
+     }
+    },
+    {
+     "task": "T2.23",
+     "findings": [
+      "RUI-086"
+     ],
+     "exe": "dsp_processors_tests",
+     "name": "SampleHoldSource has a value from its first period",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/dsp/tests/unit/processors/sample_hold_source_test.cpp:338: FAILED:\n  CHECK( std::abs(value) > 0.001f )\nwith expansion:\n  0.0f > 0.001f\nwith messages:\n  slewMs := 0.0f\n  value in the first period: 0\n\n/home/user/krate-audio/dsp/tests/unit/processors/sample_hold_source_test.cpp:338: FAILED:\n  CHECK( std::abs(value) > 0.001f )",
+      "head": "d21a5e03e0be48aa44dcac228b37689052cafd41",
+      "body": "d89d8359dea09a1094cc9c51bc43d62bcbbf7d3e"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"SampleHoldSource has a value from its first period\"\nRandomness seeded to: 3841741917\n===============================================================================\nAll tests passed (406 assertions in 1 test case)",
+      "head": "3768e05bba1b4f775aec2a7491d7cc8bb1a7a601",
+      "dirty": false
+     }
+    },
+    {
+     "task": "T5.7",
+     "findings": [
+      "RUI-085"
+     ],
+     "exe": "dsp_processors_tests",
+     "name": "Rungler: lowering Bits in Loop Mode keeps the CV moving",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/dsp/tests/unit/processors/rungler_test.cpp:1826: FAILED:\n  CHECK( silent == 0 )\nwith expansion:\n  12 == 0\nwith message:\n  from 8 to 4 bits, 200 patterns: the CV stands at 0 in 12 and at 1 in 13\n\n/home/user/krate-audio/dsp/tests/unit/processors/rungler_test.cpp:1827: FAILED:\n  CHECK( stuckHigh == 0 )\nwith expansion:",
+      "head": "d21a5e03e0be48aa44dcac228b37689052cafd41",
+      "body": "28c0b176411bcaaa8fd5a563a6c1a9ff60fcaf6f"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"Rungler: lowering Bits in Loop Mode keeps the CV moving\"\nRandomness seeded to: 3105703734\n===============================================================================\nAll tests passed (12 assertions in 1 test case)",
+      "head": "3768e05bba1b4f775aec2a7491d7cc8bb1a7a601",
+      "dirty": false
+     }
+    },
+    {
+     "task": "T5.7",
+     "findings": [
+      "RUI-F213"
+     ],
+     "exe": "dsp_processors_tests",
+     "name": "GrainScheduler: a new density shortens or stretches the running wait",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/dsp/tests/unit/processors/grain_scheduler_test.cpp:429: FAILED:\n  CHECK( wait <= 441 )\nwith expansion:\n  44012 (0xabec) <= 441 (0x1b9)\nwith message:\n  the next grain comes 998.005 ms after the change\n\n-------------------------------------------------------------------------------\nGrainScheduler: a new density shortens or stretches the running wait\n  from 100 to 1 grain per second",
+      "head": "d21a5e03e0be48aa44dcac228b37689052cafd41",
+      "body": "d8d2271d036ffa6fc3b43ccced8ee2bb68065800"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"GrainScheduler: a new density shortens or stretches the running wait\"\nRandomness seeded to: 2400284312\n===============================================================================\nAll tests passed (225 assertions in 1 test case)",
+      "head": "3768e05bba1b4f775aec2a7491d7cc8bb1a7a601",
+      "dirty": false
+     }
+    }
+   ],
+   "closed": {
+    "head": "3768e05bba1b4f775aec2a7491d7cc8bb1a7a601",
+    "done": [
+     "T1.3",
+     "T2.1",
+     "T2.4",
+     "T2.23",
+     "T5.7"
     ],
     "checked_with": "validator"
    }

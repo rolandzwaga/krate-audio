@@ -105,6 +105,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **All Sound Off and All Notes Off stop the arpeggiator** — A panic from the keyboard or the host (CC 120 or 123) did not reach Gradus: a latched arp and the waiting echoes played on. Both now end every note, the held and latched keys and the echoes. A Sequencer pattern goes on with the transport.
 - **The Markov matrix no longer covers the piano roll** — With Mode on Markov and Source on Sequencer it stayed there, greyed out, over the first columns. It is hidden now and comes back with Source Live.
 - **Delete in a Speed Curve removes the point you dragged** — After a drag past a neighbour the selection jumped to that neighbour, and Delete erased it instead.
+- **Retrigger leaves no long note behind** — When a bar line (Retrigger Beat) or a new key (Retrigger Note) restarted the pattern just before a Tie or Slide step, the note held for that step sounded on for several steps. It now ends at the next step.
+- **The CONDITION lane counts its loops right at every lane speed** — At any speed but 1x, or with Length Jitter on that lane, First and the ratios such as 1:2 counted wrong: at 0.5x, First was over after a single step.
 
 ## [1.12.2] - 2026-12-28
 

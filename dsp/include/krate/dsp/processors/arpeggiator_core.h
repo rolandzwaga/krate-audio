@@ -306,6 +306,8 @@ public:
         const auto savedDeferred = deferredEvents_;
         const size_t savedDeferredCount = deferredEventCount_;
         const auto savedStrikes = soundingStrikes_;
+        const auto savedReplaced = slideReplacedNotes_;
+        const size_t savedReplacedCount = slideReplacedCount_;
 
         reseedRandomState();
         reset();
@@ -321,6 +323,8 @@ public:
                 }
             }
             soundingStrikes_ = savedStrikes;
+            slideReplacedNotes_ = savedReplaced;
+            slideReplacedCount_ = savedReplacedCount;
             panicRequested_ = true;
             needsDisableNoteOff_ = disableNoteOff;
         }
@@ -346,6 +350,7 @@ public:
         pendingNoteOffCount_ = 0;
         deferredEventCount_ = 0;
         deferredOverflowCount_ = 0;
+        slideReplacedCount_ = 0;
         soundingStrikes_.fill(0);
         needsDisableNoteOff_ = false;
         panicRequested_ = false;
@@ -1651,11 +1656,18 @@ private:
     void emitDueDeferredEvents(int32_t sampleOffset, std::span<ArpEvent> outputEvents,
                                size_t& eventCount, size_t maxEvents) noexcept {
         size_t kept = 0;
+        bool slideArrived = false;
         for (size_t i = 0; i < deferredEventCount_; ++i) {
             if (deferredEvents_[i].samplesRemaining == 0 && eventCount < maxEvents) {
                 ArpEvent e = deferredEvents_[i].event;
                 e.sampleOffset = sampleOffset;
                 outputEvents[eventCount++] = e;
+                // The legato NoteOns of one sample end the notes they replace
+                if (e.legato && !std::exchange(slideArrived, true)) slideReplacedCount_ = 0;
+                // A later Slide step already waits to replace this note
+                if (e.type == ArpEvent::Type::NoteOn && !slideReleasesPrevious_ && !isTracked(e.note)) {
+                    keepSlideReplacedNote(e.note);
+                }
             } else {
                 deferredEvents_[kept++] = deferredEvents_[i];
             }
@@ -1682,6 +1694,7 @@ private:
         ArpEvent now = event;
         now.sampleOffset = static_cast<int32_t>(position);
         outputEvents[eventCount++] = now;
+        if (now.legato) slideReplacedCount_ = 0;
         return true;
     }
 
@@ -1728,14 +1741,83 @@ private:
     /// note still deferred to the release sample or later has not sounded and
     /// is dropped, so a release can never precede its own NoteOn and strand the
     /// note. It takes its NoteOff with it: one is sent only when the pitch also
-    /// sounds from an earlier strike (GRA-076).
+    /// sounds from an earlier strike (GRA-076). When that NoteOn was the last one
+    /// of a Slide step, the notes the step replaces end here too (RUI-003).
     /// @return false when the NoteOff was dropped (the output span is full).
     bool releaseArpNote(uint8_t note, int32_t offset, size_t position, std::span<ArpEvent> outputEvents,
                         size_t& eventCount, size_t maxEvents) noexcept {
         dropUnsoundedNoteOns(note, offset, position);
-        if (!needsNoteOff(note, outputEvents.first(eventCount))) return true;
-        return emitOrDefer(ArpEvent{.type = ArpEvent::Type::NoteOff, .note = note, .velocity = 0, .sampleOffset = offset},
-                           position, outputEvents, eventCount, maxEvents);
+        const auto release = [&](uint8_t ending) noexcept {
+            return !needsNoteOff(ending, outputEvents.first(eventCount)) ||
+                   emitOrDefer(ArpEvent{.type = ArpEvent::Type::NoteOff, .note = ending, .velocity = 0, .sampleOffset = offset},
+                               position, outputEvents, eventCount, maxEvents);
+        };
+        const bool released = release(note);
+        if (released) dropSlideReplacedNote(note);
+        while (slideReplacedCount_ > 0 && !slideWaits() && release(slideReplacedNotes_[slideReplacedCount_ - 1])) {
+            --slideReplacedCount_;
+        }
+        return released;
+    }
+
+    /// @brief Whether a legato NoteOn has still to go out.
+    [[nodiscard]] bool slideWaits() const noexcept {
+        for (size_t i = 0; i < deferredEventCount_; ++i) {
+            if (deferredEvents_[i].event.legato) return true;
+        }
+        return false;
+    }
+
+    /// @brief Whether `note` is in currentArpNotes_.
+    [[nodiscard]] bool isTracked(uint8_t note) const noexcept {
+        for (size_t i = 0; i < currentArpNoteCount_; ++i) {
+            if (currentArpNotes_[i] == note) return true;
+        }
+        return false;
+    }
+
+    /// @brief Remember a note that sounds until the waiting Slide step's NoteOn ends it.
+    void keepSlideReplacedNote(uint8_t note) noexcept {
+        dropSlideReplacedNote(note);
+        if (slideReplacedCount_ < slideReplacedNotes_.size()) slideReplacedNotes_[slideReplacedCount_++] = note;
+    }
+
+    /// @brief Forget a note of slideReplacedNotes_ that got its NoteOff.
+    void dropSlideReplacedNote(uint8_t note) noexcept {
+        for (size_t i = 0; i < slideReplacedCount_; ++i) {
+            if (slideReplacedNotes_[i] == note) {
+                slideReplacedNotes_[i] = slideReplacedNotes_[--slideReplacedCount_];
+                return;
+            }
+        }
+    }
+
+    /// @brief A Slide step whose NoteOns go out from `offset` (>= position) on replaces currentArpNotes_, and the
+    /// receiver ends those notes at the first of its NoteOns: remember them until then, for a NoteOn that is dropped
+    /// (RUI-003). One that has not sounded by then never starts: after that NoteOn nobody would end it.
+    void holdSlideReplacedNotes(int32_t offset, size_t position) noexcept {
+        for (size_t i = 0; i < currentArpNoteCount_; ++i) {
+            dropUnsoundedNoteOns(currentArpNotes_[i], offset, position);
+            if (!strikeWaits(currentArpNotes_[i])) keepSlideReplacedNote(currentArpNotes_[i]);
+        }
+    }
+
+    /// @brief Release every tracked note without a scheduled NoteOff: one that is held for a Tie or Slide step.
+    void releaseNotesWithoutGate(int32_t offset, size_t position, std::span<ArpEvent> outputEvents, size_t& eventCount,
+                                 size_t maxEvents) noexcept {
+        size_t kept = 0;
+        for (size_t i = 0; i < currentArpNoteCount_; ++i) {
+            const uint8_t note = currentArpNotes_[i];
+            bool endsByItself = false;
+            for (size_t j = 0; j < pendingNoteOffCount_ && !endsByItself; ++j) {
+                endsByItself = pendingNoteOffs_[j].note == note;
+            }
+            // A note whose release the span cap stopped stays tracked
+            if (endsByItself || !releaseArpNote(note, offset, position, outputEvents, eventCount, maxEvents)) {
+                currentArpNotes_[kept++] = note;
+            }
+        }
+        currentArpNoteCount_ = kept;
     }
 
     /// @brief Drop every NoteOn of `note` that is still deferred to `offset` (>= position) or later.
@@ -1755,7 +1837,8 @@ private:
     /// @brief Emit at offset 0 every deferred release whose note was not just
     /// released from currentArpNotes_ (a deferred release belongs to a sounding
     /// note), then clear the queue: deferred NoteOns are dropped, their notes are
-    /// in currentArpNotes_. Call before currentArpNoteCount_ is cleared.
+    /// in currentArpNotes_. The notes that a dropped Slide NoteOn would have ended
+    /// end here (RUI-003). Call before currentArpNoteCount_ is cleared.
     void flushDeferredEvents(std::span<ArpEvent> outputEvents, size_t& eventCount, size_t maxEvents) noexcept {
         for (size_t i = 0; i < deferredEventCount_ && eventCount < maxEvents; ++i) {
             const auto& e = deferredEvents_[i].event;
@@ -1772,6 +1855,13 @@ private:
                     ArpEvent{.type = ArpEvent::Type::NoteOff, .note = e.note, .velocity = 0, .sampleOffset = 0};
             }
         }
+        for (size_t i = 0; i < slideReplacedCount_ && eventCount < maxEvents; ++i) {
+            const uint8_t note = slideReplacedNotes_[i];
+            if (isTracked(note) || strikesSounding(note, outputEvents.first(eventCount)) == 0) continue;
+            outputEvents[eventCount++] =
+                ArpEvent{.type = ArpEvent::Type::NoteOff, .note = note, .velocity = 0, .sampleOffset = 0};
+        }
+        slideReplacedCount_ = 0;
         deferredEventCount_ = 0;
     }
 
@@ -2224,6 +2314,7 @@ private:
         pitchLane_.reset();
         modifierLane_.reset();   // 073-per-step-mods: reset modifier lane position
         tieActive_ = false;       // 073-per-step-mods: reset tie chain state
+        releaseHeldNotes_ = true;  // the Tie or Slide step they were held for may not come now (RUI-028)
         ratchetLane_.reset();              // 074-ratcheting: reset ratchet lane position
         ratchetSubStepsRemaining_ = 0;     // 074-ratcheting: clear sub-step state
         ratchetSubStepCounter_ = 0;
@@ -2363,6 +2454,8 @@ private:
     int accentVelocity_{30};        ///< Additive velocity boost for accented steps (0-127)
     float slideTimeMs_{60.0f};      ///< Portamento duration (0-500ms). Stored for API symmetry.
     bool tieActive_{false};         ///< True when in a tie chain. Cleared by resetLanes().
+    /// The lanes were put back to step 0: the next step that strikes ends the notes held for a Tie or Slide step.
+    bool releaseHeldNotes_{false};
     bool slideReleasesPrevious_{false}; ///< setSlideReleasesPrevious(); not cleared by reset() or prepare()
 
     // =========================================================================
@@ -2535,6 +2628,10 @@ private:
     /// Events a step emitted for a later sample, in insertion order (BR-071).
     std::array<DeferredArpEvent, kMaxPendingNoteOffs> deferredEvents_{};
     size_t deferredEventCount_ = 0;
+    /// The notes that sound until the NoteOn of a humanized Slide step goes out, which ends them in the receiver
+    /// (setSlideReleasesPrevious off). currentArpNotes_ holds the step's own notes by then.
+    std::array<uint8_t, 32> slideReplacedNotes_{};
+    size_t slideReplacedCount_ = 0;
     size_t deferredOverflowCount_ = 0;
     /// Per pitch: NoteOns sent without a NoteOff after them, up to the end of the last processBlock. A note in
     /// currentArpNotes_ may still wait for its NoteOn; this tells whether it sounds (GRA-076).

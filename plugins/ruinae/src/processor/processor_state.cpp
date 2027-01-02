@@ -139,6 +139,12 @@ void Processor::applyPresetSnapshot(const PresetSnapshot& snapshot) {
     // the synth (and the notes it holds outside the arp) alone.
     resetPlayingState(!snapshot.arpOnly);
 
+    // The roll of a Dice is not in the state: the loaded one plays with the
+    // starting Spice pattern, as in a fresh instance (ruling of 2027-01-02). A
+    // Dice still waiting was meant for the pattern before the load.
+    arpParams_.diceTrigger.store(false, std::memory_order_relaxed);
+    arpCore_.restoreStartingOverlays();
+
     // Restore reverb and delay types from loaded state (125-dual-reverb)
     // Set directly to avoid a crossfade on state load: the engine reset above
     // emptied both slots, so there is nothing to fade from (T2.31).

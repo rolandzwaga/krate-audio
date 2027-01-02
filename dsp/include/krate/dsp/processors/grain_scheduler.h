@@ -43,11 +43,16 @@ public:
         rng_ = Xorshift32(seed_);
     }
 
-    /// Set grain density (grains per second)
+    /// Set grain density (grains per second). It acts at once: what is left of the running wait is scaled with the
+    /// interval, so the next grain keeps its place in it (RUI-F213). The same density again changes nothing.
     /// @param grainsPerSecond Trigger rate (1-100 typical range)
     void setDensity(float grainsPerSecond) noexcept {
-        density_ = std::max(0.1f, grainsPerSecond);
+        const float density = std::max(0.1f, grainsPerSecond);
+        if (density == density_) return;
+        density_ = density;
+        const float previousInterval = interonsetSamples_;
         calculateInteronset();
+        samplesUntilNextGrain_ *= interonsetSamples_ / previousInterval;
     }
 
     /// Get current density

@@ -1,720 +1,870 @@
-[280] noteOn  60 106
-[4532] noteOff 60
-[5659] noteOn  63 100
-[9897] noteOff 63
-[11346] noteOn  77 98
-[15864] noteOff 77
-[16796] noteOn  67 98
-[21055] noteOff 67
-[22050] noteOn  70 99
-[26535] noteOff 70
-[27914] noteOn  65 103
-[32171] noteOff 65
-[33372] noteOn  63 103
-[37625] noteOff 63
-[38588] noteOn  60 102
-[42970] noteOff 60
-[44296] noteOn  75 97
-[48634] noteOff 75
-[49613] noteOn  77 99
-[53932] noteOff 77
-[55125] noteOn  67 102
-[59586] noteOff 67
-[60823] noteOn  82 103
-[65133] noteOff 82
-[66192] noteOn  65 103
-[70627] noteOff 65
-[71663] noteOn  63 99
-[76004] noteOff 63
-[77175] noteOn  72 97
-[81557] noteOff 72
-[82865] noteOn  75 103
-[87226] noteOff 75
-[88200] noteOn  65 99
-[92708] noteOff 65
-[93713] noteOn  67 103
-[98120] noteOff 67
-[99301] noteOn  82 107
-[103586] noteOff 82
-[104738] noteOn  65 105
-[109002] noteOff 65
-[110250] noteOn  75 104
-[114807] noteOff 75
-[115763] noteOn  72 106
-[120044] noteOff 72
-[121275] noteOn  63 101
-[125780] noteOff 63
-[126788] noteOn  65 102
-[131293] noteOff 65
-[132545] noteOn  67 107
-[136833] noteOff 67
-[137917] noteOn  82 104
-[142250] noteOff 82
-[143454] noteOn  65 99
-[147999] noteOff 65
-[148838] noteOn  75 102
-[153348] noteOff 75
-[154350] noteOn  72 104
-[158612] noteOff 72
-[159984] noteOn  75 105
-[164558] noteOff 75
-[165409] noteOn  65 104
-[169989] noteOff 65
-[171192] noteOn  67 97
-[175484] noteOff 67
-[176707] noteOn  70 102
-[181090] noteOff 70
-[182077] noteOn  65 98
-[186587] noteOff 65
-[187462] noteOn  75 99
-[191866] noteOff 75
-[193282] noteOn  60 103
-[197540] noteOff 60
-[198450] noteOn  75 97
-[202688] noteOff 75
-[204155] noteOn  65 101
-[208476] noteOff 65
-[209475] noteOn  79 107
-[213764] noteOff 79
-[214988] noteOn  70 98
-[219488] noteOff 70
-[220500] noteOn  69 100
-[224939] noteOff 69
-[226013] noteOn  67 102
-[230300] noteOff 67
-[231525] noteOn  64 101
-[236049] noteOff 64
-[237223] noteOn  79 101
-[241632] noteOff 79
-[242891] noteOn  69 102
-[247181] noteOff 69
-[248118] noteOn  83 98
-[252373] noteOff 83
-[253575] noteOn  86 98
-[258064] noteOff 86
-[259225] noteOn  81 98
-[263690] noteOff 81
-[264807] noteOn  79 102
-[269252] noteOff 79
-[270113] noteOn  76 102
-[274678] noteOff 76
-[275625] noteOn  67 106
-[279895] noteOff 67
-[281413] noteOn  81 101
-[285816] noteOff 81
-[286650] noteOn  71 100
-[291039] noteOff 71
-[292237] noteOn  74 102
-[296659] noteOff 74
-[297905] noteOn  81 104
-[302240] noteOff 81
-[303388] noteOn  79 101
-[307889] noteOff 79
-[308956] noteOn  76 106
-[313411] noteOff 76
-[314213] noteOn  79 104
-[318600] noteOff 79
-[319725] noteOn  69 103
-[324139] noteOff 69
-[325238] noteOn  71 103
-[329556] noteOff 71
-[330923] noteOn  74 99
-[335178] noteOff 74
-[336263] noteOn  81 104
-[340730] noteOff 81
-[341794] noteOn  67 98
-[346360] noteOff 67
-[347414] noteOn  76 106
-[351689] noteOff 76
-[352800] noteOn  79 106
-[357071] noteOff 79
-[358313] noteOn  69 99
-[362785] noteOff 69
-[363825] noteOn  83 101
-[368366] noteOff 83
-[369338] noteOn  74 104
-[373643] noteOff 74
-[374850] noteOn  81 103
-[379144] noteOff 81
-[380520] noteOn  79 104
-[384839] noteOff 79
-[385875] noteOn  76 105
-[390302] noteOff 76
-[391673] noteOn  79 99
-[396028] noteOff 79
-[397190] noteOn  69 99
-[401435] noteOff 69
-[402556] noteOn  71 100
-[406967] noteOff 71
-[408014] noteOn  74 101
-[412405] noteOff 74
-[413721] noteOn  69 103
-[418297] noteOff 69
-[419198] noteOn  79 100
-[423654] noteOff 79
-[424511] noteOn  64 107
-[429015] noteOff 64
-[430049] noteOn  67 107
-[434571] noteOff 67
-[435488] noteOn  69 103
-[439904] noteOff 69
-[441000] noteOn  86 98
-[445505] noteOff 86
-[446632] noteOn  77 98
-[450956] noteOff 77
-[452025] noteOn  72 105
-[456521] noteOff 72
-[457847] noteOn  82 107
-[462105] noteOff 82
-[463331] noteOn  79 100
-[467835] noteOff 79
-[468563] noteOn  82 98
-[472904] noteOff 82
-[474172] noteOn  84 101
-[478697] noteOff 84
-[479701] noteOn  74 105
-[484228] noteOff 74
-[485100] noteOn  77 101
-[489423] noteOff 77
-[490749] noteOn  84 102
-[495108] noteOff 84
-[496125] noteOn  70 103
-[500630] noteOff 70
-[501638] noteOn  79 99
-[505961] noteOff 79
-[507484] noteOn  82 100
-[512030] noteOff 82
-[512663] noteOn  72 103
-[517040] noteOff 72
-[518423] noteOn  86 102
-[522686] noteOff 86
-[523688] noteOn  89 104
-[528212] noteOff 89
-[529404] noteOn  84 102
-[533872] noteOff 84
-[534836] noteOn  70 104
-[539188] noteOff 70
-[540225] noteOn  67 100
-[544708] noteOff 67
-[545870] noteOn  70 104
-[550243] noteOff 70
-[551250] noteOn  84 107
-[555548] noteOff 84
-[556763] noteOn  86 100
-[561171] noteOff 86
-[562275] noteOn  77 101
-[566533] noteOff 77
-[567983] noteOn  84 100
-[572269] noteOff 84
-[573300] noteOn  70 107
-[577651] noteOff 70
-[578813] noteOn  79 102
-[583265] noteOff 79
-[584464] noteOn  82 103
-[588906] noteOff 82
-[589869] noteOn  72 103
-[594367] noteOff 72
-[595658] noteOn  74 103
-[599926] noteOff 74
-[600863] noteOn  89 100
-[605222] noteOff 89
-[606375] noteOn  72 98
-[610709] noteOff 72
-[612059] noteOn  70 105
-[616295] noteOff 70
-[617400] noteOn  79 97
-[621983] noteOff 79
-[622913] noteOn  70 97
-[627233] noteOff 70
-[628425] noteOn  84 107
-[632870] noteOff 84
-[634031] noteOn  74 97
-[638349] noteOff 74
-[639530] noteOn  77 101
-[643798] noteOff 77
-[645047] noteOn  84 105
-[649314] noteOff 84
-[650475] noteOn  70 102
-[654824] noteOff 70
-[656039] noteOn  67 103
-[660364] noteOff 67
-[661500] noteOn  67 99
-[665739] noteOff 67
-[667013] noteOn  72 104
-[671246] noteOff 72
-[672574] noteOn  79 100
-[677023] noteOff 79
-[678271] noteOn  77 107
-[682618] noteOff 77
-[683550] noteOn  77 106
-[687967] noteOff 77
-[689298] noteOn  70 105
-[693596] noteOff 70
-[694829] noteOn  64 103
-[699337] noteOff 64
-[700088] noteOn  70 97
-[704491] noteOff 70
-[705600] noteOn  69 101
-[710161] noteOff 69
-[711151] noteOn  74 103
-[715427] noteOff 74
-[716920] noteOn  74 107
-[721442] noteOff 74
-[722138] noteOn  65 100
-[726652] noteOff 65
-[727821] noteOn  67 100
-[732280] noteOff 67
-[733307] noteOn  60 107
-[737725] noteOff 60
-[738862] noteOn  63 100
-[743233] noteOff 63
-[744327] noteOn  65 102
-[748893] noteOff 65
-[749753] noteOn  71 100
-[754303] noteOff 71
-[755213] noteOn  77 103
-[759718] noteOff 77
-[761076] noteOn  69 106
-[765479] noteOff 69
-[766345] noteOn  63 102
-[770908] noteOff 63
-[771928] noteOn  64 106
-[776338] noteOff 64
-[777263] noteOn  63 107
-[781638] noteOff 63
-[782775] noteOn  69 102
-[787153] noteOff 69
-[788586] noteOn  67 97
-[793106] noteOff 67
-[793800] noteOn  74 107
-[798354] noteOff 74
-[799462] noteOn  72 103
-[803833] noteOff 72
-[804825] noteOn  67 102
-[809182] noteOff 67
-[810367] noteOn  67 98
-[814644] noteOff 67
-[815914] noteOn  75 103
-[820328] noteOff 75
-[821363] noteOn  72 98
-[825898] noteOff 72
-[826875] noteOn  79 100
-[831431] noteOff 79
-[832488] noteOn  86 100
-[837003] noteOff 86
-[838026] noteOn  77 105
-[842552] noteOff 77
-[843613] noteOn  79 97
-[848092] noteOff 79
-[848925] noteOn  79 105
-[853484] noteOff 79
-[854537] noteOn  79 107
-[858885] noteOff 79
-[859950] noteOn  77 101
-[864215] noteOff 77
-[865463] noteOn  74 106
-[869781] noteOff 74
-[870995] noteOn  82 102
-[875380] noteOff 82
-[876488] noteOn  81 99
-[880743] noteOff 81
-[882000] noteOn  82 101
-[886360] noteOff 82
-[887513] noteOn  79 107
-[891869] noteOff 79
-[893025] noteOn  82 100
-[897261] noteOff 82
-[898538] noteOn  81 101
-[902947] noteOff 81
-[904102] noteOn  86 100
-[908512] noteOff 86
-[909731] noteOn  89 98
-[914197] noteOff 89
-[915075] noteOn  84 105
-[919625] noteOff 84
-[920588] noteOn  79 100
-[924885] noteOff 79
-[926433] noteOn  79 102
-[930697] noteOff 79
-[931613] noteOn  79 104
-[935917] noteOff 79
-[937221] noteOn  84 105
-[941575] noteOff 84
-[942879] noteOn  86 101
-[947239] noteOff 86
-[948204] noteOn  86 101
-[952591] noteOff 86
-[953663] noteOn  84 99
-[957951] noteOff 84
-[959318] noteOn  82 98
-[963642] noteOff 82
-[964729] noteOn  79 100
-[969184] noteOff 79
-[970200] noteOn  82 104
-[974655] noteOff 82
-[975713] noteOn  84 104
-[980242] noteOff 84
-[981225] noteOn  86 103
-[985789] noteOff 86
-[986742] noteOn  86 98
-[991272] noteOff 86
-[992333] noteOn  77 107
-[996592] noteOff 77
-[998075] noteOn  79 106
-[1002483] noteOff 79
-[1003275] noteOn  79 99
-[1007679] noteOff 79
-[1008788] noteOn  82 106
-[1013195] noteOff 82
-[1014300] noteOn  81 107
-[1018721] noteOff 81
-[1020103] noteOn  79 102
-[1024662] noteOff 79
-[1025325] noteOn  86 103
-[1029644] noteOff 86
-[1030893] noteOn  84 106
-[1035377] noteOff 84
-[1036350] noteOn  82 106
-[1040801] noteOff 82
-[1042207] noteOn  79 99
-[1046759] noteOff 79
-[1047611] noteOn  82 105
-[1052015] noteOff 82
-[1052888] noteOn  81 105
-[1057308] noteOff 81
-[1058400] noteOn  86 100
-[1062739] noteOff 86
-[1063913] noteOn  89 98
-[1068219] noteOff 89
-[1069498] noteOn  81 101
-[1073825] noteOff 81
-[1075257] noteOn  82 97
-[1079583] noteOff 82
-[1080450] noteOn  79 102
-[1084790] noteOff 79
-[1086265] noteOn  79 97
-[1090721] noteOff 79
-[1091754] noteOn  77 102
-[1096186] noteOff 77
-[1097058] noteOn  83 106
-[1101579] noteOff 83
-[1102668] noteOn  89 100
-[1107092] noteOff 89
-[1108102] noteOn  81 99
-[1112399] noteOff 81
-[1113778] noteOn  75 102
-[1118139] noteOff 75
-[1119038] noteOn  76 101
-[1123302] noteOff 76
-[1124550] noteOn  75 102
-[1128956] noteOff 75
-[1130195] noteOn  81 107
-[1134584] noteOff 81
-[1135644] noteOn  86 104
-[1139892] noteOff 86
-[1141262] noteOn  86 106
-[1145525] noteOff 86
-[1146914] noteOn  77 99
-[1151212] noteOff 77
-[1152337] noteOn  70 101
-[1156746] noteOff 70
-[1157625] noteOn  72 98
-[1161933] noteOff 72
-[1163251] noteOn  79 104
-[1167762] noteOff 79
-[1168772] noteOn  84 107
-[1173238] noteOff 84
-[1174163] noteOn  86 100
-[1178424] noteOff 86
-[1179675] noteOn  86 98
-[1183924] noteOff 86
-[1185529] noteOn  84 103
-[1189987] noteOff 84
-[1190914] noteOn  82 107
-[1195224] noteOff 82
-[1196213] noteOn  79 97
-[1200795] noteOff 79
-[1201950] noteOn  82 97
-[1206188] noteOff 82
-[1207512] noteOn  84 102
-[1211990] noteOff 84
-[1212817] noteOn  83 97
-[1217360] noteOff 83
-[1218400] noteOn  89 107
-[1222971] noteOff 89
-[1223888] noteOn  81 98
-[1228370] noteOff 81
-[1229288] noteOn  75 105
-[1233732] noteOff 75
-[1234800] noteOn  67 98
-[1239134] noteOff 67
-[1240313] noteOn  67 100
-[1244768] noteOff 67
-[1245825] noteOn  65 102
-[1250129] noteOff 65
-[1251338] noteOn  67 97
-[1255834] noteOff 67
-[1256981] noteOn  70 102
-[1261491] noteOff 70
-[1262363] noteOn  65 102
-[1266930] noteOff 65
-[1268065] noteOn  67 106
-[1272315] noteOff 67
-[1273388] noteOn  67 100
-[1277789] noteOff 67
-[1278957] noteOn  75 99
-[1283208] noteOff 75
-[1284660] noteOn  72 100
-[1288903] noteOff 72
-[1290103] noteOn  79 105
-[1294492] noteOff 79
-[1295438] noteOn  86 102
-[1299720] noteOff 86
-[1300983] noteOn  84 102
-[1305560] noteOff 84
-[1306463] noteOn  82 102
-[1310848] noteOff 82
-[1311975] noteOn  76 100
-[1316500] noteOff 76
-[1317488] noteOn  82 99
-[1321931] noteOff 82
-[1323006] noteOn  84 102
-[1327318] noteOff 84
-[1328622] noteOn  86 106
-[1333151] noteOff 86
-[1334025] noteOn  89 102
-[1338424] noteOff 89
-[1339690] noteOn  84 105
-[1344201] noteOff 84
-[1345050] noteOn  79 106
-[1349609] noteOff 79
-[1350788] noteOn  72 102
-[1355367] noteOff 72
-[1356075] noteOn  70 98
-[1360449] noteOff 70
-[1361895] noteOn  77 99
-[1366376] noteOff 77
-[1367100] noteOn  83 103
-[1371635] noteOff 83
-[1372747] noteOn  89 100
-[1377233] noteOff 89
-[1378125] noteOn  81 103
-[1382394] noteOff 81
-[1383638] noteOn  75 99
-[1388075] noteOff 75
-[1389150] noteOn  67 98
-[1393447] noteOff 67
-[1394882] noteOn  67 106
-[1399247] noteOff 67
-[1400220] noteOn  65 101
-[1404784] noteOff 65
-[1405934] noteOn  67 104
-[1410171] noteOff 67
-[1411223] noteOn  74 102
-[1415653] noteOff 74
-[1416741] noteOn  65 106
-[1421041] noteOff 65
-[1422225] noteOn  63 103
-[1426588] noteOff 63
-[1427738] noteOn  64 99
-[1432046] noteOff 64
-[1433443] noteOn  70 103
-[1437974] noteOff 70
-[1439002] noteOn  77 102
-[1443298] noteOff 77
-[1444275] noteOn  74 101
-[1448692] noteOff 74
-[1449788] noteOn  82 103
-[1454058] noteOff 82
-[1455300] noteOn  72 104
-[1459830] noteOff 72
-[1460963] noteOn  67 102
-[1465365] noteOff 67
-[1466459] noteOn  67 101
-[1470696] noteOff 67
-[1471838] noteOn  67 101
-[1476194] noteOff 67
-[1477350] noteOn  72 106
-[1481721] noteOff 72
-[1483170] noteOn  79 106
-[1487493] noteOff 79
-[1488375] noteOn  86 99
-[1492643] noteOff 86
-[1493888] noteOn  84 101
-[1498297] noteOff 84
-[1499400] noteOn  82 100
-[1503846] noteOff 82
-[1504913] noteOn  76 105
-[1509239] noteOff 76
-[1510425] noteOn  82 101
-[1514778] noteOff 82
-[1515990] noteOn  84 100
-[1520311] noteOff 84
-[1521450] noteOn  86 97
-[1525769] noteOff 86
-[1527048] noteOn  86 97
-[1531438] noteOff 86
-[1532650] noteOn  77 97
-[1537027] noteOff 77
-[1538008] noteOn  79 102
-[1542540] noteOff 79
-[1543500] noteOn  79 103
-[1548031] noteOff 79
-[1549139] noteOn  79 102
-[1553495] noteOff 79
-[1554835] noteOn  77 107
-[1559373] noteOff 77
-[1560331] noteOn  83 105
-[1564668] noteOff 83
-[1565883] noteOn  82 104
-[1570155] noteOff 82
-[1571063] noteOn  72 102
-[1575554] noteOff 72
-[1576575] noteOn  67 102
-[1580932] noteOff 67
-[1582088] noteOn  67 107
-[1586512] noteOff 67
-[1587852] noteOn  67 103
-[1592120] noteOff 67
-[1593260] noteOn  72 100
-[1597799] noteOff 72
-[1598658] noteOn  71 105
-[1602952] noteOff 71
-[1604387] noteOn  70 102
-[1608820] noteOff 70
-[1609899] noteOn  69 107
-[1614206] noteOff 69
-[1615163] noteOn  63 104
-[1619556] noteOff 63
-[1620675] noteOn  60 105
-[1625007] noteOff 60
-[1626518] noteOn  67 102
-[1630857] noteOff 67
-[1631700] noteOn  72 98
-[1635969] noteOff 72
-[1637213] noteOn  79 100
-[1641787] noteOff 79
-[1642725] noteOn  77 107
-[1647135] noteOff 77
-[1648238] noteOn  69 105
-[1652821] noteOff 69
-[1653750] noteOn  70 100
-[1658181] noteOff 70
-[1659426] noteOn  72 101
-[1663777] noteOff 72
-[1664775] noteOn  79 99
-[1669357] noteOff 79
-[1670288] noteOn  77 102
-[1674749] noteOff 77
-[1676103] noteOn  74 107
-[1680394] noteOff 74
-[1681313] noteOn  82 107
-[1685655] noteOff 82
-[1686888] noteOn  72 97
-[1691432] noteOff 72
-[1692372] noteOn  75 102
-[1696688] noteOff 75
-[1698202] noteOn  67 101
-[1702678] noteOff 67
-[1703673] noteOn  75 100
-[1708211] noteOff 75
-[1709061] noteOn  81 101
-[1713551] noteOff 81
-[1714388] noteOn  79 103
-[1718844] noteOff 79
-[1719900] noteOn  77 102
-[1724203] noteOff 77
-[1725499] noteOn  69 104
-[1729773] noteOff 69
-[1730925] noteOn  70 100
-[1735315] noteOff 70
-[1736438] noteOn  72 103
-[1740890] noteOff 72
-[1741950] noteOn  79 103
-[1746408] noteOff 79
-[1747463] noteOn  84 97
-[1751713] noteOff 84
-[1752975] noteOn  83 100
-[1757493] noteOff 83
-[1758488] noteOn  82 102
-[1763022] noteOff 82
-[1764181] noteOn  81 101
-[1768752] noteOff 81
-[1769681] noteOn  82 102
-[1774219] noteOff 82
-[1775277] noteOn  79 98
-[1779613] noteOff 79
-[1780620] noteOn  82 103
-[1784948] noteOff 82
-[1786254] noteOn  84 100
-[1790679] noteOff 84
-[1791725] noteOn  83 97
-[1796293] noteOff 83
-[1797075] noteOn  82 99
-[1801533] noteOff 82
-[1802588] noteOn  81 106
-[1806951] noteOff 81
-[1808100] noteOn  75 104
-[1812414] noteOff 75
-[1813613] noteOn  76 102
-[1817897] noteOff 76
-[1819125] noteOn  75 104
-[1823617] noteOff 75
-[1824638] noteOn  81 97
-[1829042] noteOff 81
-[1830150] noteOn  86 103
-[1834659] noteOff 86
-[1835725] noteOn  86 103
-[1840306] noteOff 86
-[1841175] noteOn  84 101
-[1845669] noteOff 84
-[1846688] noteOn  82 107
-[1851056] noteOff 82
-[1852200] noteOn  79 104
-[1856507] noteOff 79
-[1857713] noteOn  79 100
-[1862096] noteOff 79
-[1863282] noteOn  77 100
-[1867533] noteOff 77
-[1868738] noteOn  74 107
-[1873238] noteOff 74
-[1874250] noteOn  74 100
-[1878746] noteOff 74
-[1879837] noteOn  65 103
-[1884244] noteOff 65
-[1885384] noteOn  63 100
-[1889845] noteOff 63
-[1890788] noteOn  64 99
-[1895046] noteOff 64
-[1896300] noteOn  70 98
-[1900730] noteOff 70
-[1902097] noteOn  77 102
-[1906351] noteOff 77
-[1907325] noteOn  74 101
-[1911844] noteOff 74
-[1912838] noteOn  74 106
-[1917140] noteOff 74
-[1918350] noteOn  65 102
-[1922926] noteOff 65
-[1924018] noteOn  67 105
-[1928353] noteOff 67
-[1929636] noteOn  67 102
-[1933918] noteOff 67
-[1935030] noteOn  67 100
-[1939529] noteOff 67
-[1940400] noteOn  65 97
-[1944909] noteOff 65
-[1945913] noteOn  67 100
-[1950412] noteOff 67
-[1951610] noteOn  70 101
-[1956010] noteOff 70
-[1957073] noteOn  69 102
-[1961333] noteOff 69
-[1962450] noteOn  63 106
-[1966784] noteOff 63
-[1968190] noteOn  64 107
-[1972453] noteOff 64
-[1973475] noteOn  70 107
-[1977873] noteOff 70
-[1978990] noteOn  69 103
-[1983308] noteOff 69
+[0] noteOn  60 80
+[3003] noteOff 60
+[5513] noteOn  63 48
+[9116] noteOff 63
+[11025] noteOn  77 70
+[11785] noteOff 77
+[13781] noteOn  77 74
+[14541] noteOff 77
+[16538] noteOn  67 58
+[17355] noteOff 67
+[19294] noteOn  67 62
+[20111] noteOff 67
+[33075] noteOn  63 63
+[34086] noteOff 63
+[35831] noteOn  63 62
+[36842] noteOff 63
+[55125] noteOn  67 66
+[56424] noteOff 67
+[56962] noteOn  67 66
+[58261] noteOff 67
+[58799] noteOn  67 66
+[60098] noteOff 67
+[60638] noteOn  82 13
+[61853] noteOff 82
+[62475] noteOn  82 12
+[63690] noteOff 82
+[64312] noteOn  82 12
+[65527] noteOff 82
+[66150] noteOn  65 37
+[67323] noteOff 65
+[67987] noteOn  65 36
+[69160] noteOff 65
+[69824] noteOn  65 36
+[70997] noteOff 65
+[88200] noteOn  65 73
+[91384] noteOff 65
+[99225] noteOn  82 79
+[99946] noteOff 82
+[101981] noteOn  82 74
+[102702] noteOff 82
+[104738] noteOn  65 65
+[105556] noteOff 65
+[107494] noteOn  65 62
+[108312] noteOff 65
+[115763] noteOn  72 60
+[119449] noteOff 72
+[121350] noteOn  63 61
+[122420] noteOff 63
+[124106] noteOn  63 62
+[125176] noteOff 63
+[132300] noteOn  67 91
+[132739] noteOff 67
+[133678] noteOn  67 86
+[134117] noteOff 67
+[135056] noteOn  67 86
+[135495] noteOff 67
+[136434] noteOn  67 86
+[136873] noteOff 67
+[137813] noteOn  82 30
+[141504] noteOff 82
+[143325] noteOn  65 63
+[144648] noteOff 65
+[145162] noteOn  65 66
+[146485] noteOff 65
+[146999] noteOn  65 66
+[148322] noteOff 65
+[154350] noteOn  72 38
+[155478] noteOff 72
+[156187] noteOn  72 36
+[157315] noteOff 72
+[158024] noteOn  72 36
+[159152] noteOff 72
+[159863] noteOn  75 59
+[161895] noteOff 75
+[165375] noteOn  65 41
+[167237] noteOff 65
+[168131] noteOn  65 39
+[169993] noteOff 65
+[170888] noteOn  67 74
+[171393] noteOff 67
+[173644] noteOn  67 79
+[174149] noteOff 67
+[176400] noteOn  70 76
+[179496] noteOff 70
+[187425] noteOn  75 71
+[188166] noteOff 75
+[190181] noteOn  75 74
+[190922] noteOff 75
+[192938] noteOn  60 63
+[193754] noteOff 60
+[195694] noteOn  60 62
+[196510] noteOff 60
+[209475] noteOn  79 67
+[210495] noteOff 79
+[212231] noteOn  79 62
+[213251] noteOff 79
+[215014] noteOn  70 95
+[215828] noteOff 70
+[220523] noteOn  69 84
+[220977] noteOff 69
+[221901] noteOn  69 86
+[222355] noteOff 69
+[223279] noteOn  69 86
+[223733] noteOff 69
+[224657] noteOn  69 86
+[225111] noteOff 69
+[226234] noteOn  67 28
+[229886] noteOff 67
+[231845] noteOn  64 65
+[233162] noteOff 64
+[233682] noteOn  64 66
+[234999] noteOff 64
+[235519] noteOn  64 66
+[236836] noteOff 64
+[242567] noteOn  69 36
+[243703] noteOff 69
+[244404] noteOn  69 36
+[245540] noteOff 69
+[246241] noteOn  69 36
+[247377] noteOff 69
+[259097] noteOn  81 75
+[259621] noteOff 81
+[261853] noteOn  81 79
+[262377] noteOff 81
+[264600] noteOn  79 76
+[267740] noteOff 79
+[275760] noteOn  67 78
+[276479] noteOff 67
+[278516] noteOn  67 74
+[279235] noteOff 67
+[281138] noteOn  81 61
+[281982] noteOff 81
+[283894] noteOn  81 62
+[284738] noteOff 81
+[292163] noteOn  74 56
+[295970] noteOff 74
+[297675] noteOn  81 64
+[298706] noteOff 81
+[300431] noteOn  81 62
+[301462] noteOff 81
+[308700] noteOn  76 90
+[309155] noteOff 76
+[310078] noteOn  76 86
+[310533] noteOff 76
+[311456] noteOn  76 86
+[311911] noteOff 76
+[312834] noteOn  76 86
+[313289] noteOff 76
+[314213] noteOn  79 30
+[317951] noteOff 79
+[325238] noteOn  71 13
+[326456] noteOff 71
+[327075] noteOn  71 12
+[328293] noteOff 71
+[328912] noteOn  71 12
+[330130] noteOff 71
+[330750] noteOn  74 33
+[331876] noteOff 74
+[332587] noteOn  74 36
+[333713] noteOff 74
+[334424] noteOn  74 36
+[335550] noteOff 74
+[352800] noteOn  79 80
+[355817] noteOff 79
+[358390] noteOn  69 47
+[362192] noteOff 69
+[363860] noteOn  83 73
+[364624] noteOff 83
+[366616] noteOn  83 74
+[367380] noteOff 83
+[369483] noteOn  74 64
+[370309] noteOff 74
+[372239] noteOn  74 62
+[373065] noteOff 74
+[380363] noteOn  79 58
+[384082] noteOff 79
+[385972] noteOn  76 65
+[387024] noteOff 76
+[388728] noteOn  76 62
+[389780] noteOff 76
+[396900] noteOn  69 83
+[397335] noteOff 69
+[398278] noteOn  69 86
+[398713] noteOff 69
+[399656] noteOn  69 86
+[400091] noteOff 69
+[401034] noteOn  69 86
+[401469] noteOff 69
+[402413] noteOn  71 26
+[406171] noteOff 71
+[407925] noteOn  74 65
+[409204] noteOff 74
+[409762] noteOn  74 66
+[411041] noteOff 74
+[411599] noteOn  74 66
+[412878] noteOff 74
+[418950] noteOn  79 34
+[420129] noteOff 79
+[420787] noteOn  79 36
+[421966] noteOff 79
+[422624] noteOn  79 36
+[423803] noteOff 79
+[435488] noteOn  69 80
+[436006] noteOff 69
+[438244] noteOn  69 79
+[438762] noteOff 69
+[441000] noteOn  86 72
+[444182] noteOff 86
+[446513] noteOn  77 46
+[450188] noteOff 77
+[452025] noteOn  72 77
+[452781] noteOff 72
+[454781] noteOn  72 74
+[455537] noteOff 72
+[463050] noteOn  79 45
+[464041] noteOff 79
+[464428] noteOn  79 47
+[465419] noteOff 79
+[465806] noteOn  79 47
+[466797] noteOff 79
+[467184] noteOn  79 47
+[468175] noteOff 79
+[468563] noteOn  82 52
+[472301] noteOff 82
+[474075] noteOn  84 61
+[475150] noteOff 84
+[476831] noteOn  84 62
+[477906] noteOff 84
+[485100] noteOn  77 85
+[485543] noteOff 77
+[486478] noteOn  77 86
+[486921] noteOff 77
+[487856] noteOn  77 86
+[488299] noteOff 77
+[489234] noteOn  77 86
+[489677] noteOff 77
+[490613] noteOn  84 28
+[494327] noteOff 84
+[507150] noteOn  82 34
+[508353] noteOff 82
+[508987] noteOn  82 36
+[510190] noteOff 82
+[510824] noteOn  82 36
+[512027] noteOff 82
+[512663] noteOn  72 57
+[514608] noteOff 72
+[518175] noteOn  86 39
+[519908] noteOff 86
+[520931] noteOn  86 39
+[522664] noteOff 86
+[523688] noteOn  89 81
+[524219] noteOff 89
+[526444] noteOn  89 79
+[526975] noteOff 89
+[529200] noteOn  84 76
+[532356] noteOff 84
+[534713] noteOn  70 52
+[538413] noteOff 70
+[540225] noteOn  67 72
+[540979] noteOff 67
+[542981] noteOn  67 74
+[543735] noteOff 67
+[545738] noteOn  70 64
+[546576] noteOff 70
+[548494] noteOn  70 62
+[549332] noteOff 70
+[556763] noteOn  86 54
+[560558] noteOff 86
+[562275] noteOn  77 61
+[563287] noteOff 77
+[565031] noteOn  77 62
+[566043] noteOff 77
+[567788] noteOn  84 97
+[568564] noteOff 84
+[573300] noteOn  70 91
+[573745] noteOff 70
+[574678] noteOn  70 86
+[575123] noteOff 70
+[576056] noteOn  70 86
+[576501] noteOff 70
+[577434] noteOn  70 86
+[577879] noteOff 70
+[589838] noteOn  72 13
+[591106] noteOff 72
+[591675] noteOn  72 12
+[592943] noteOff 72
+[593512] noteOn  72 12
+[594780] noteOff 72
+[595350] noteOn  74 37
+[596480] noteOff 74
+[597187] noteOn  74 36
+[598317] noteOff 74
+[599024] noteOn  74 36
+[600154] noteOff 74
+[617400] noteOn  79 71
+[620637] noteOff 79
+[622935] noteOn  70 45
+[626607] noteOff 70
+[628634] noteOn  84 79
+[629381] noteOff 84
+[631390] noteOn  84 74
+[632137] noteOff 84
+[650666] noteOn  70 62
+[651700] noteOff 70
+[653422] noteOn  70 62
+[654456] noteOff 70
+[661836] noteOn  67 83
+[662270] noteOff 67
+[663214] noteOn  67 86
+[663648] noteOff 67
+[664592] noteOn  67 86
+[665026] noteOff 67
+[665970] noteOn  67 86
+[666404] noteOff 67
+[667169] noteOn  72 30
+[670775] noteOff 72
+[672739] noteOn  79 64
+[674034] noteOff 79
+[674576] noteOn  79 66
+[675871] noteOff 79
+[676413] noteOn  79 66
+[677708] noteOff 79
+[683858] noteOn  77 40
+[685026] noteOff 77
+[685695] noteOn  77 36
+[686863] noteOff 77
+[687532] noteOn  77 36
+[688700] noteOff 77
+[700433] noteOn  70 74
+[700951] noteOff 70
+[703189] noteOn  70 79
+[703707] noteOff 70
+[705717] noteOn  69 75
+[708938] noteOff 69
+[716625] noteOn  74 79
+[717385] noteOff 74
+[719381] noteOn  74 74
+[720141] noteOff 74
+[722325] noteOn  65 60
+[723190] noteOff 65
+[725081] noteOn  65 62
+[725946] noteOff 65
+[733186] noteOn  60 61
+[736990] noteOff 60
+[738675] noteOn  63 60
+[739714] noteOff 63
+[741431] noteOn  63 62
+[742470] noteOff 63
+[749700] noteOn  71 84
+[750165] noteOff 71
+[751078] noteOn  71 86
+[751543] noteOff 71
+[752456] noteOn  71 86
+[752921] noteOff 71
+[753834] noteOn  71 86
+[754299] noteOff 71
+[755213] noteOn  77 29
+[759051] noteOff 77
+[771750] noteOn  64 40
+[772917] noteOff 64
+[773587] noteOn  64 36
+[774754] noteOff 64
+[775424] noteOn  64 36
+[776591] noteOff 64
+[788288] noteOn  67 74
+[788819] noteOff 67
+[791044] noteOn  67 79
+[791575] noteOff 67
+[793800] noteOn  74 81
+[797017] noteOff 74
+[799313] noteOn  72 51
+[803029] noteOff 72
+[804825] noteOn  67 74
+[805559] noteOff 67
+[807581] noteOn  67 74
+[808315] noteOff 67
+[810338] noteOn  67 58
+[811158] noteOff 67
+[813094] noteOn  67 62
+[813914] noteOff 67
+[821412] noteOn  72 52
+[825317] noteOff 72
+[837900] noteOn  77 89
+[838362] noteOff 77
+[839278] noteOn  77 86
+[839740] noteOff 77
+[840656] noteOn  77 86
+[841118] noteOff 77
+[842034] noteOn  77 86
+[842496] noteOff 77
+[843413] noteOn  79 23
+[847228] noteOff 79
+[854438] noteOn  79 17
+[855664] noteOff 79
+[856275] noteOn  79 12
+[857501] noteOff 79
+[858112] noteOn  79 12
+[859338] noteOff 79
+[859950] noteOn  77 35
+[861079] noteOff 77
+[861787] noteOn  77 36
+[862916] noteOff 77
+[863624] noteOn  77 36
+[864753] noteOff 77
+[865463] noteOn  74 60
+[867382] noteOff 74
+[870975] noteOn  82 39
+[872758] noteOff 82
+[873731] noteOn  82 39
+[875514] noteOff 82
+[882000] noteOn  82 75
+[885080] noteOff 82
+[887513] noteOn  79 55
+[891216] noteOff 79
+[893097] noteOn  82 72
+[893810] noteOff 82
+[895853] noteOn  82 74
+[896566] noteOff 82
+[909563] noteOn  89 52
+[913408] noteOff 89
+[915191] noteOn  84 65
+[916272] noteOff 84
+[917947] noteOn  84 62
+[919028] noteOff 84
+[920722] noteOn  79 97
+[921500] noteOff 79
+[926100] noteOn  79 86
+[926536] noteOff 79
+[927478] noteOn  79 86
+[927914] noteOff 79
+[928856] noteOn  79 86
+[929292] noteOff 79
+[930234] noteOn  79 86
+[930670] noteOff 79
+[948150] noteOn  86 35
+[949311] noteOff 86
+[949987] noteOn  86 36
+[951148] noteOff 86
+[951824] noteOn  86 36
+[952985] noteOff 86
+[970221] noteOn  82 78
+[973368] noteOff 82
+[981407] noteOn  86 75
+[982175] noteOff 86
+[984163] noteOn  86 74
+[984931] noteOff 86
+[986840] noteOn  86 58
+[987708] noteOff 86
+[989596] noteOn  86 62
+[990464] noteOff 86
+[992286] noteOn  77 52
+[993224] noteOff 77
+[993664] noteOn  77 47
+[994602] noteOff 77
+[995042] noteOn  77 47
+[995980] noteOff 77
+[996420] noteOn  77 47
+[997358] noteOff 77
+[997763] noteOn  79 60
+[1001559] noteOff 79
+[1003422] noteOn  79 59
+[1004469] noteOff 79
+[1006178] noteOn  79 62
+[1007225] noteOff 79
+[1014444] noteOn  81 91
+[1014896] noteOff 81
+[1015822] noteOn  81 86
+[1016274] noteOff 81
+[1017200] noteOn  81 86
+[1017652] noteOff 81
+[1018578] noteOn  81 86
+[1019030] noteOff 81
+[1025516] noteOn  86 67
+[1026774] noteOff 86
+[1027353] noteOn  86 66
+[1028611] noteOff 86
+[1029190] noteOn  86 66
+[1030448] noteOff 86
+[1036633] noteOn  82 40
+[1037810] noteOff 82
+[1038470] noteOn  82 36
+[1039647] noteOff 82
+[1040307] noteOn  82 36
+[1041484] noteOff 82
+[1058710] noteOn  86 74
+[1061775] noteOff 86
+[1064173] noteOn  89 46
+[1067834] noteOff 89
+[1069686] noteOn  81 73
+[1070414] noteOff 81
+[1072442] noteOn  81 74
+[1073170] noteOff 81
+[1074966] noteOn  82 57
+[1075796] noteOff 82
+[1077722] noteOn  82 62
+[1078552] noteOff 82
+[1091475] noteOn  77 62
+[1092528] noteOff 77
+[1094231] noteOn  77 62
+[1095284] noteOff 77
+[1113525] noteOn  75 66
+[1114795] noteOff 75
+[1115362] noteOn  75 66
+[1116632] noteOff 75
+[1117199] noteOn  75 66
+[1118469] noteOff 75
+[1119038] noteOn  76 11
+[1120240] noteOff 76
+[1120875] noteOn  76 12
+[1122077] noteOff 76
+[1122712] noteOn  76 12
+[1123914] noteOff 76
+[1124552] noteOn  75 36
+[1125718] noteOff 75
+[1126389] noteOn  75 36
+[1127555] noteOff 75
+[1128226] noteOn  75 36
+[1129392] noteOff 75
+[1141088] noteOn  86 83
+[1141589] noteOff 86
+[1143844] noteOn  86 79
+[1144345] noteOff 86
+[1146600] noteOn  77 73
+[1149636] noteOff 77
+[1152113] noteOn  70 49
+[1155861] noteOff 70
+[1157625] noteOn  72 70
+[1158350] noteOff 72
+[1160381] noteOn  72 74
+[1161106] noteOff 72
+[1163138] noteOn  79 64
+[1164002] noteOff 79
+[1165894] noteOn  79 62
+[1166758] noteOff 79
+[1179675] noteOn  86 58
+[1180685] noteOff 86
+[1182431] noteOn  86 62
+[1183441] noteOff 86
+[1190700] noteOn  82 91
+[1191141] noteOff 82
+[1192078] noteOn  82 86
+[1192519] noteOff 82
+[1193456] noteOn  82 86
+[1193897] noteOff 82
+[1194834] noteOn  82 86
+[1195275] noteOff 82
+[1201725] noteOn  82 61
+[1202959] noteOff 82
+[1203562] noteOn  82 66
+[1204796] noteOff 82
+[1205399] noteOn  82 66
+[1206633] noteOff 82
+[1212750] noteOn  83 31
+[1213952] noteOff 83
+[1214587] noteOn  83 36
+[1215789] noteOff 83
+[1216424] noteOn  83 36
+[1217626] noteOff 83
+[1218263] noteOn  89 61
+[1220294] noteOff 89
+[1223775] noteOn  81 35
+[1225597] noteOff 81
+[1226531] noteOn  81 39
+[1228353] noteOff 81
+[1234800] noteOn  67 72
+[1237861] noteOff 67
+[1240313] noteOn  67 48
+[1244100] noteOff 67
+[1245865] noteOn  65 74
+[1246590] noteOff 65
+[1248621] noteOn  65 74
+[1249346] noteOff 65
+[1262363] noteOn  65 56
+[1266295] noteOff 65
+[1267875] noteOn  67 66
+[1268885] noteOff 67
+[1270631] noteOn  67 62
+[1271641] noteOff 67
+[1273440] noteOn  67 97
+[1274237] noteOff 67
+[1278900] noteOn  75 83
+[1279335] noteOff 75
+[1280278] noteOn  75 86
+[1280713] noteOff 75
+[1281656] noteOn  75 86
+[1282091] noteOff 75
+[1283034] noteOn  75 86
+[1283469] noteOff 75
+[1289925] noteOn  79 69
+[1291203] noteOff 79
+[1291762] noteOn  79 66
+[1293040] noteOff 79
+[1293599] noteOn  79 66
+[1294877] noteOff 79
+[1300950] noteOn  84 36
+[1302161] noteOff 84
+[1302787] noteOn  84 36
+[1303998] noteOff 84
+[1304624] noteOn  84 36
+[1305835] noteOff 84
+[1323000] noteOn  84 76
+[1326046] noteOff 84
+[1334025] noteOn  89 74
+[1334766] noteOff 89
+[1336781] noteOn  89 74
+[1337522] noteOff 89
+[1339538] noteOn  84 65
+[1340402] noteOff 84
+[1342294] noteOn  84 62
+[1343158] noteOff 84
+[1350563] noteOn  72 56
+[1354506] noteOff 72
+[1356075] noteOn  70 58
+[1357115] noteOff 70
+[1358831] noteOn  70 62
+[1359871] noteOff 70
+[1367100] noteOn  83 87
+[1367563] noteOff 83
+[1368478] noteOn  83 86
+[1368941] noteOff 83
+[1369856] noteOn  83 86
+[1370319] noteOff 83
+[1371234] noteOn  83 86
+[1371697] noteOff 83
+[1372613] noteOn  89 26
+[1376435] noteOff 89
+[1378126] noteOn  81 67
+[1379369] noteOff 81
+[1379963] noteOn  81 66
+[1381206] noteOff 81
+[1381800] noteOn  81 66
+[1383043] noteOff 81
+[1383638] noteOn  75 9
+[1384889] noteOff 75
+[1385475] noteOn  75 12
+[1386726] noteOff 75
+[1387312] noteOn  75 12
+[1388563] noteOff 75
+[1389250] noteOn  67 32
+[1390387] noteOff 67
+[1391087] noteOn  67 36
+[1392224] noteOff 67
+[1392924] noteOn  67 36
+[1394061] noteOff 67
+[1411217] noteOn  74 76
+[1414346] noteOff 74
+[1416715] noteOn  65 54
+[1420370] noteOff 65
+[1422345] noteOn  63 75
+[1423080] noteOff 63
+[1425101] noteOn  63 74
+[1425836] noteOff 63
+[1438763] noteOn  77 56
+[1442462] noteOff 77
+[1455539] noteOn  72 88
+[1456002] noteOff 72
+[1456917] noteOn  72 86
+[1457380] noteOff 72
+[1458295] noteOn  72 86
+[1458758] noteOff 72
+[1459673] noteOn  72 86
+[1460136] noteOff 72
+[1466351] noteOn  67 65
+[1467585] noteOff 67
+[1468188] noteOn  67 66
+[1469422] noteOff 67
+[1470025] noteOn  67 66
+[1471259] noteOff 67
+[1477443] noteOn  72 40
+[1478600] noteOff 72
+[1479280] noteOn  72 36
+[1480437] noteOff 72
+[1481117] noteOn  72 36
+[1482274] noteOff 72
+[1494036] noteOn  84 78
+[1494554] noteOff 84
+[1496792] noteOn  84 79
+[1497310] noteOff 84
+[1499523] noteOn  82 74
+[1502663] noteOff 82
+[1510688] noteOn  82 73
+[1511421] noteOff 82
+[1513444] noteOn  82 74
+[1514177] noteOff 82
+[1516107] noteOn  84 60
+[1516936] noteOff 84
+[1518863] noteOn  84 62
+[1519692] noteOff 84
+[1527080] noteOn  86 51
+[1530859] noteOff 86
+[1532477] noteOn  77 57
+[1533517] noteOff 77
+[1535233] noteOn  77 62
+[1536273] noteOff 77
+[1554525] noteOn  77 71
+[1555846] noteOff 77
+[1556362] noteOn  77 66
+[1557683] noteOff 77
+[1558199] noteOn  77 66
+[1559520] noteOff 77
+[1565550] noteOn  82 38
+[1566681] noteOff 82
+[1567387] noteOn  82 36
+[1568518] noteOff 82
+[1569224] noteOn  82 36
+[1570355] noteOff 82
+[1571063] noteOn  72 56
+[1573058] noteOff 72
+[1576575] noteOn  67 39
+[1578347] noteOff 67
+[1579331] noteOn  67 39
+[1581103] noteOff 67
+[1587600] noteOn  67 77
+[1590615] noteOff 67
+[1598625] noteOn  71 77
+[1599348] noteOff 71
+[1601381] noteOn  71 74
+[1602104] noteOff 71
+[1620675] noteOn  60 65
+[1621705] noteOff 60
+[1623431] noteOn  60 62
+[1624461] noteOff 60
+[1626188] noteOn  67 99
+[1626974] noteOff 67
+[1631700] noteOn  72 82
+[1632137] noteOff 72
+[1633078] noteOn  72 86
+[1633515] noteOff 72
+[1634456] noteOn  72 86
+[1634893] noteOff 72
+[1635834] noteOn  72 86
+[1636271] noteOff 72
+[1637213] noteOn  79 26
+[1641109] noteOff 79
+[1642725] noteOn  77 71
+[1644009] noteOff 77
+[1644562] noteOn  77 66
+[1645846] noteOff 77
+[1646399] noteOn  77 66
+[1647683] noteOff 77
+[1648238] noteOn  69 15
+[1649530] noteOff 69
+[1650075] noteOn  69 12
+[1651367] noteOff 69
+[1651912] noteOn  69 12
+[1653204] noteOff 69
+[1653750] noteOn  70 34
+[1654922] noteOff 70
+[1655587] noteOn  70 36
+[1656759] noteOff 70
+[1657424] noteOn  70 36
+[1658596] noteOff 70
+[1675800] noteOn  74 81
+[1678831] noteOff 74
+[1686825] noteOn  72 69
+[1687589] noteOff 72
+[1689581] noteOn  72 74
+[1690345] noteOff 72
+[1692338] noteOn  75 62
+[1693166] noteOff 75
+[1695094] noteOn  75 62
+[1695922] noteOff 75
+[1703363] noteOn  75 54
+[1707270] noteOff 75
+[1708875] noteOn  81 61
+[1709942] noteOff 81
+[1711631] noteOn  81 62
+[1712698] noteOff 81
+[1719900] noteOn  77 86
+[1720341] noteOff 77
+[1721278] noteOn  77 86
+[1721719] noteOff 77
+[1722656] noteOn  77 86
+[1723097] noteOff 77
+[1724034] noteOn  77 86
+[1724475] noteOff 77
+[1725413] noteOn  69 30
+[1729054] noteOff 69
+[1741950] noteOn  79 37
+[1743129] noteOff 79
+[1743787] noteOn  79 36
+[1744966] noteOff 79
+[1745624] noteOn  79 36
+[1746803] noteOff 79
+[1764000] noteOn  81 75
+[1767229] noteOff 81
+[1769513] noteOn  82 50
+[1773370] noteOff 82
+[1775025] noteOn  79 70
+[1775755] noteOff 79
+[1777781] noteOn  79 74
+[1778511] noteOff 79
+[1780538] noteOn  82 63
+[1781368] noteOff 82
+[1783294] noteOn  82 62
+[1784124] noteOff 82
+[1797075] noteOn  82 59
+[1798134] noteOff 82
+[1799831] noteOn  82 62
+[1800890] noteOff 82
+[1819125] noteOn  75 68
+[1820433] noteOff 75
+[1820962] noteOn  75 66
+[1822270] noteOff 75
+[1822799] noteOn  75 66
+[1824107] noteOff 75
+[1830150] noteOn  86 37
+[1831343] noteOff 86
+[1831987] noteOn  86 36
+[1833180] noteOff 86
+[1833824] noteOn  86 36
+[1835017] noteOff 86
+[1846841] noteOn  82 84
+[1847355] noteOff 82
+[1849597] noteOn  82 79
+[1850111] noteOff 82
+[1852397] noteOn  79 78
+[1855439] noteOff 79
+[1858036] noteOn  79 48
+[1861762] noteOff 79
+[1863471] noteOn  77 72
+[1864187] noteOff 77
+[1866227] noteOn  77 74
+[1866943] noteOff 77
+[1879966] noteOn  65 57
+[1883761] noteOff 65
+[1885413] noteOn  63 60
+[1886473] noteOff 63
+[1888169] noteOn  63 62
+[1889229] noteOff 63
+[1896620] noteOn  70 82
+[1897073] noteOff 70
+[1897998] noteOn  70 86
+[1898451] noteOff 70
+[1899376] noteOn  70 86
+[1899829] noteOff 70
+[1900754] noteOn  70 86
+[1901207] noteOff 70
+[1913116] noteOn  74 16
+[1914329] noteOff 74
+[1914953] noteOn  74 12
+[1916166] noteOff 74
+[1916790] noteOn  74 12
+[1918003] noteOff 74
+[1918452] noteOn  65 36
+[1919662] noteOff 65
+[1920289] noteOn  65 36
+[1921499] noteOff 65
+[1922126] noteOn  65 36
+[1923336] noteOff 65
+[1923945] noteOn  67 59
+[1925871] noteOff 67
+[1929375] noteOn  67 39
+[1931116] noteOff 67
+[1932131] noteOn  67 39
+[1933872] noteOff 67
+[1940555] noteOn  65 71
+[1943739] noteOff 65
+[1951425] noteOn  70 73
+[1952166] noteOff 70
+[1954181] noteOn  70 74
+[1954922] noteOff 70
+[1967963] noteOn  64 61
+[1971634] noteOff 64
+[1973575] noteOn  70 67
+[1974620] noteOff 70
+[1976331] noteOn  70 62
+[1977376] noteOff 70
+[1979007] noteOn  69 100
+[1979789] noteOff 69

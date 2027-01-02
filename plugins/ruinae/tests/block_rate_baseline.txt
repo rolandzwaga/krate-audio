@@ -725,6 +725,8 @@ Ruinae_BlockRate_Rate_dense-events_176k|dense-events|rate|176.4k vs 44.1k|centro
 Ruinae_BlockRate_Rate_dense-events_176k|dense-events|rate|176.4k vs 44.1k|peak_db  # BR-181 ruled 2026-12-02
 Ruinae_BlockRate_Rate_dense-events_192k|dense-events|rate|192k vs 44.1k|centroid_pct  # unassigned
 Ruinae_BlockRate_Rate_dense-events_192k|dense-events|rate|192k vs 44.1k|peak_db  # BR-181 ruled 2026-12-02
+Ruinae_BlockRate_Rate_dense-events_88k|dense-events|rate|88.2k vs 44.1k|peak_db  # BR-181 ruled 2027-01-02
+Ruinae_BlockRate_Rate_dense-events_96k|dense-events|rate|96k vs 44.1k|peak_db  # BR-181 ruled 2027-01-02
 Ruinae_BlockRate_Rate_dist-0_192k|dist-granular|rate|192k vs 44.1k|band_distance_db  # BR-183
 Ruinae_BlockRate_Rate_dist-0_192k|dist-granular|rate|192k vs 44.1k|peak_db  # BR-183
 Ruinae_BlockRate_Rate_dist-0_192k|dist-spectral|rate|192k vs 44.1k|band_distance_db  # BR-046

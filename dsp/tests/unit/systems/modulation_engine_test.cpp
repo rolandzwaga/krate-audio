@@ -26,8 +26,8 @@ using Catch::Approx;
 // =============================================================================
 // Helper: Create a prepared engine at 44100 Hz
 // =============================================================================
-static ModulationEngine createEngine(double sampleRate = 44100.0,
-                                      size_t maxBlock = 512) {
+ModulationEngine createEngine(double sampleRate = 44100.0,
+                              size_t maxBlock = 512) {
     ModulationEngine engine;
     engine.prepare(sampleRate, maxBlock);
     return engine;
