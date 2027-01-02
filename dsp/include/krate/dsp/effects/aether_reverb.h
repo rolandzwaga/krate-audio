@@ -3097,7 +3097,9 @@ private:
     /// the ruling's 10.
     static constexpr float kBreathLengthExcursion = 0.0028f;
     static constexpr float kBreathDecayOctaves = 0.5f;   ///< T60 swing at depth 1
-    static constexpr float kBreathDensitySwing = 0.25f;  ///< Density swing at depth 1
+    /// Density swing at depth 1. A partly open diffuser stage is a comb, so density
+    /// also moves the level: at 0.25 a frozen pad rose by 1.46 dB, at 0.12 by 0.5 dB.
+    static constexpr float kBreathDensitySwing = 0.12f;
     /// Slew of depth * breath: a loaded preset changes the depth in one step.
     static constexpr double kBreathSlewSeconds = 1.0;
     /// FR-071's PINNED tide rate, NORMALIZED (TidalModulator::setRate takes 0..1,
@@ -3612,10 +3614,18 @@ private:
             return;
         }
         diffuser_.setSize(sizeCombined_ * 100.0f);
-        diffuser_.setDensity(std::clamp(densitySm_.getCurrentValue() +
-                                            (kBreathDensitySwing * breathOffset_),
-                                        0.0f, 1.0f) *
-                             100.0f);
+        float density = std::clamp(densitySm_.getCurrentValue(), 0.0f, 1.0f);
+        if (breathOffset_ != 0.0f) {
+            // The breath opens and closes no stage of the diffuser: a closed stage keeps
+            // its old sound and would replay it when it opens again. The room left to the
+            // nearest stage limits both directions, so a moving Density makes no step.
+            constexpr auto kStages = static_cast<float>(kNumDiffusionStages);
+            const float open = density * kStages;
+            const float room =
+                0.95f * std::min(open - std::floor(open), std::ceil(open) - open) / kStages;
+            density += std::clamp(kBreathDensitySwing * breathOffset_, -room, room);
+        }
+        diffuser_.setDensity(density * 100.0f);
         diffuser_.snapSmoothers();
     }
 
