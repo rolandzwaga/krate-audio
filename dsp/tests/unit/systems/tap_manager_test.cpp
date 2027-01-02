@@ -1228,9 +1228,11 @@ namespace {
 
 /// One 10 ms tap, hard left, 100 % feedback, fully wet, fed one delay time of a ramp from
 /// `from` to `to` and then silence. Echo k (1 = the ramp itself, 2 = it after one pass through
-/// the limiter, ...) is out[k * period, (k + 1) * period).
+/// the limiter, ...) starts at out[k * kLoop] and lasts kPeriod samples.
 struct LimiterRamp {
     static constexpr size_t kPeriod = 441;
+    /// The tap is read before the sample is written, so one pass takes the delay and one sample.
+    static constexpr size_t kLoop = kPeriod + 1;
     std::vector<float> out;
     float inputStep = 0.0f;
 
@@ -1243,7 +1245,7 @@ struct LimiterRamp {
         taps.setTapFeedback(0, 100.0f);
         taps.setDryWetMix(100.0f);
         taps.snapSmoothers();
-        const size_t total = (echoes + 1) * kPeriod;
+        const size_t total = (echoes + 1) * kLoop;
         std::vector<float> in(total, 0.0f);
         inputStep = (to - from) / static_cast<float>(kPeriod - 1);
         for (size_t i = 0; i < kPeriod; ++i) in[i] = from + inputStep * static_cast<float>(i);
@@ -1253,7 +1255,7 @@ struct LimiterRamp {
     }
 
     /// Two samples at each edge of an echo are left out: the read may interpolate across it.
-    [[nodiscard]] float at(size_t echo, size_t i) const { return out[echo * kPeriod + i]; }
+    [[nodiscard]] float at(size_t echo, size_t i) const { return out[echo * kLoop + i]; }
 
     /// `direction` is the sign of the ramp.
     void checkEcho(size_t echo, float direction) const {
