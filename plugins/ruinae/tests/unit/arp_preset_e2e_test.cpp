@@ -536,17 +536,16 @@ TEST_CASE("E2E: Load Basic Up 1/16 state, feed C-E-G chord, verify ascending not
     //   step 7 -> noteIndex 1 -> E4 (64)
     // Then cycle repeats.
     //
-    // The playhead reports velocityLane().currentStep(), which is the lane
-    // position AFTER advance(). When step N fires, the lane advances to N+1.
-    // So the reported playhead cycle is: 1,2,3,4,5,6,7,0, 1,2,3,4,5,6,7,0,...
-    // (step 0 fires first, position advances to 1; step 7 fires, wraps to 0).
+    // The playhead reports the step that sounds (firedLaneStep(), Gradus audit
+    // GRA-053), not the lane position, which has moved on to the next step:
+    // 0,1,2,3,4,5,6,7, 0,1,2,3,4,5,6,7,...
     //
-    // With 8-step lane length, the expected transition at index i is (i+1)%8.
+    // With 8-step lane length, the expected transition at index i is i%8.
     //
     // Verified against NoteSelector::advanceUp() implementation in
     // dsp/include/krate/dsp/primitives/held_note_buffer.h.
     for (size_t i = 0; i < 16; ++i) {
-        int expectedStep = static_cast<int>((i + 1) % 8);
+        int expectedStep = static_cast<int>(i % 8);
         INFO("Step transition " << i << ": expected lane step " << expectedStep
              << ", got " << stepTransitions[i]);
         CHECK(stepTransitions[i] == expectedStep);
