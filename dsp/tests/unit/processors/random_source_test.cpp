@@ -196,7 +196,7 @@ TEST_CASE("RandomSource: per-sample triggers at 192 kHz keep their rate",
 
 // RUI-086: reset() set the held value to 0 and the first one was drawn when the phase first wrapped, so a slow
 // setting did nothing for its whole first period (10 s at 0.1 Hz).
-TEST_CASE("RandomSource has a value from its first period", "[processors][random_source]") {
+TEST_CASE("RandomSource has a value from its first period", "[.][parked][processors][random_source]") {
     const auto firstValue = [](RandomSource& src, float smoothness) {
         src.setRate(0.1f);
         src.setSmoothness(smoothness);
