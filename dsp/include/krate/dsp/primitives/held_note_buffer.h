@@ -342,6 +342,7 @@ public:
         walkIndex_ = 0;
         convergeStep_ = 0;
         direction_ = 1;
+        lastPickedNote_ = -1;
         lastGravityNote_ = -1;
         gravityVisited_.fill(false);
         lastMarkovDegree_ = -1;
@@ -563,52 +564,60 @@ private:
         }
     }
 
+    /// @brief Play a note that Random, Walk, Gravity or Markov chose, in the current octave.
+    void playPick(const HeldNote& pick, ArpNoteResult& result) noexcept {
+        result.notes[0] = applyOctave(pick.note, octaveOffset_);
+        result.velocities[0] = pick.velocity;
+        result.count = 1;
+        lastPickedNote_ = static_cast<int>(pick.note);
+    }
+
+    /// @brief Interleaved in Random, Walk, Gravity and Markov: the last pick again in its next octave (FR-023).
+    /// @return false when a new note is due: every octave was played, or the key was released
+    bool repeatPickInNextOctave(std::span<const HeldNote> pitched, ArpNoteResult& result) noexcept {
+        if (octaveMode_ != OctaveMode::Interleaved || octaveOffset_ == 0) return false;
+        for (const HeldNote& held : pitched) {
+            if (static_cast<int>(held.note) != lastPickedNote_) continue;
+            playPick(held, result);
+            advanceOctaveSequentialAscending();
+            return true;
+        }
+        octaveOffset_ = 0;
+        return false;
+    }
+
     /// @brief Random mode: uniform random selection with octave support.
     void advanceRandom(std::span<const HeldNote> pitched, size_t size,
                        ArpNoteResult& result) noexcept {
-        size_t idx = rng_.next() % size;
-        if (octaveMode_ == OctaveMode::Sequential) {
-            result.notes[0] = applyOctave(pitched[idx].note, octaveOffset_);
-            result.velocities[0] = pitched[idx].velocity;
-            result.count = 1;
-            // Random doesn't have a pattern cycle, advance octave per call
-            advanceOctaveSequentialAscending();
-        } else {
-            result.notes[0] = applyOctave(pitched[idx].note, octaveOffset_);
-            result.velocities[0] = pitched[idx].velocity;
-            result.count = 1;
-            ++octaveOffset_;
-            if (octaveOffset_ >= octaveRange_) {
-                octaveOffset_ = 0;
-            }
-        }
+        if (repeatPickInNextOctave(pitched, result)) return;
+        playPick(pitched[rng_.next() % size], result);
+        // Random doesn't have a pattern cycle, advance octave per call
+        advanceOctaveSequentialAscending();
     }
 
-    /// @brief Walk mode: random +/-1 step with octave support.
+    /// @brief Walk mode: random +/-1 step, clamped at both ends. In Sequential
+    /// the walk runs over the held notes of every octave in turn (octaveOffset_
+    /// is the octave it is in); in Interleaved over the held notes alone.
     void advanceWalk(std::span<const HeldNote> pitched, size_t size,
                      ArpNoteResult& result) noexcept {
+        if (repeatPickInNextOctave(pitched, result)) return;
+        const bool sequential = octaveMode_ == OctaveMode::Sequential;
         walkIndex_ = std::min(walkIndex_, size - 1);
-        int step = (rng_.next() & 1) ? 1 : -1;
-        if (step == 1 && walkIndex_ < size - 1) {
-            ++walkIndex_;
-        } else if (step == -1 && walkIndex_ > 0) {
-            --walkIndex_;
-        }  // else clamped at the upper / lower bound
-        if (octaveMode_ == OctaveMode::Sequential) {
-            result.notes[0] = applyOctave(pitched[walkIndex_].note, octaveOffset_);
-            result.velocities[0] = pitched[walkIndex_].velocity;
-            result.count = 1;
-            // Walk doesn't have a pattern cycle, advance octave per call
-            advanceOctaveSequentialAscending();
-        } else {
-            result.notes[0] = applyOctave(pitched[walkIndex_].note, octaveOffset_);
-            result.velocities[0] = pitched[walkIndex_].velocity;
-            result.count = 1;
-            ++octaveOffset_;
-            if (octaveOffset_ >= octaveRange_) {
-                octaveOffset_ = 0;
+        if ((rng_.next() & 1) != 0) {
+            if (walkIndex_ < size - 1) {
+                ++walkIndex_;
+            } else if (sequential && octaveOffset_ < octaveRange_ - 1) {
+                walkIndex_ = 0;
+                ++octaveOffset_;
             }
+        } else if (walkIndex_ > 0) {
+            --walkIndex_;
+        } else if (sequential && octaveOffset_ > 0) {
+            walkIndex_ = size - 1;
+            --octaveOffset_;
         }
+        playPick(pitched[walkIndex_], result);
+        if (!sequential) advanceOctaveSequentialAscending();
     }
 
     /// @brief Gravity mode: pick the held note closest in pitch to the last
@@ -618,6 +627,8 @@ private:
     /// through chords.
     void advanceGravity(std::span<const HeldNote> pitched, size_t size,
                          ArpNoteResult& result) noexcept {
+        if (repeatPickInNextOctave(pitched, result)) return;
+
         // size when every held note was played in this pass
         const auto nearestUnvisited = [this, pitched, size]() noexcept {
             size_t nearest = size;
@@ -647,19 +658,9 @@ private:
         }
         gravityVisited(pitched[pickIdx].note) = true;
 
-        result.notes[0] = applyOctave(pitched[pickIdx].note, octaveOffset_);
-        result.velocities[0] = pitched[pickIdx].velocity;
-        result.count = 1;
+        playPick(pitched[pickIdx], result);
         lastGravityNote_ = static_cast<int>(pitched[pickIdx].note);
-
-        if (octaveMode_ == OctaveMode::Sequential) {
-            advanceOctaveSequentialAscending();
-        } else {
-            ++octaveOffset_;
-            if (octaveOffset_ >= octaveRange_) {
-                octaveOffset_ = 0;
-            }
-        }
+        advanceOctaveSequentialAscending();
     }
 
     /// @brief The Gravity mark of a note (a host may send a pitch above 127).
@@ -675,16 +676,19 @@ private:
     /// Markov chain: Y. Q. Zhao, arXiv:2101.11657, Lemma 3.1). In Chromatic the
     /// held notes take the degrees in pitch order, from the eighth on again from
     /// the first. Notes that share a degree are drawn with equal chance.
+    /// In Sequential the octave changes only where the chain, silent degrees
+    /// included, passes from vii to I or back (advanceMarkovOctave).
     void advanceMarkov(std::span<const HeldNote> pitched, size_t size,
                        ArpNoteResult& result) noexcept {
         if (size == 0) {
             return;
         }
-        if (size == 1) {
-            result.notes[0] = applyOctave(pitched[0].note, octaveOffset_);
-            result.velocities[0] = pitched[0].velocity;
-            result.count = 1;
-            advanceMarkovOctave();
+        if (repeatPickInNextOctave(pitched, result)) return;
+        const bool sequential = octaveMode_ == OctaveMode::Sequential;
+        if (size == 1 && (!sequential || octaveRange_ == 1)) {
+            // Nothing to choose: one key, and no octave that depends on the chain
+            playPick(pitched[0], result);
+            advanceOctaveSequentialAscending();
             return;
         }
 
@@ -721,7 +725,9 @@ private:
         // held this draws one number.
         int nextDegree = currentDegree;
         for (int draw = 0; draw < kMaxMarkovDraws; ++draw) {
-            nextDegree = sampleMarkovRow(nextDegree);
+            const int from = nextDegree;
+            nextDegree = sampleMarkovRow(from);
+            if (sequential) advanceMarkovOctave(from, nextDegree);
             if (heldCount[static_cast<size_t>(nextDegree)] > 0) break;
         }
 
@@ -751,13 +757,9 @@ private:
             --skip;
         }
 
-        const auto& picked = pitched[pickIdx];
-        result.notes[0] = applyOctave(picked.note, octaveOffset_);
-        result.velocities[0] = picked.velocity;
-        result.count = 1;
+        playPick(pitched[pickIdx], result);
         lastMarkovDegree_ = nextDegree;
-
-        advanceMarkovOctave();
+        if (!sequential) advanceOctaveSequentialAscending();
     }
 
     /// @brief Draw the degree that follows `degree` from its matrix row.
@@ -785,15 +787,17 @@ private:
         return static_cast<int>(rng_.next() % kMarkovMatrixDim);
     }
 
-    /// @brief Octave advancement shared between Markov and similar modes.
-    void advanceMarkovOctave() noexcept {
-        if (octaveMode_ == OctaveMode::Sequential) {
-            advanceOctaveSequentialAscending();
-        } else {
-            ++octaveOffset_;
-            if (octaveOffset_ >= octaveRange_) {
-                octaveOffset_ = 0;
-            }
+    /// @brief Markov in Sequential: one octave up when the chain passes from the
+    /// top degree to the bottom one, one down the other way round. Past the last
+    /// octave it goes on in the first and the reverse, so every octave gets the
+    /// same share whatever the matrix: most of them pass vii to I far more often
+    /// than back, and would stay in the top octave if the range stopped there.
+    void advanceMarkovOctave(int from, int to) noexcept {
+        constexpr int kTopDegree = static_cast<int>(kMarkovMatrixDim) - 1;
+        if (from == kTopDegree && to == 0) {
+            octaveOffset_ = (octaveOffset_ + 1) % octaveRange_;
+        } else if (from == 0 && to == kTopDegree) {
+            octaveOffset_ = (octaveOffset_ + octaveRange_ - 1) % octaveRange_;
         }
     }
 
@@ -831,6 +835,7 @@ private:
     size_t convergeStep_{0};
     size_t walkIndex_{0};
     int octaveOffset_{0};
+    int lastPickedNote_{-1};   ///< Held note that Random, Walk, Gravity or Markov chose last (-1 = none)
     int lastGravityNote_{-1};  ///< Last note emitted by Gravity mode (-1 = none)
     std::array<bool, 128> gravityVisited_{};  ///< Per pitch: played in the current pass of Gravity mode
 

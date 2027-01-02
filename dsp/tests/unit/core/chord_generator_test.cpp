@@ -12,6 +12,8 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
+#include <set>
 #include <vector>
 
 // Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
@@ -436,6 +438,62 @@ TEST_CASE("ChordGenerator: Drop-2 on an inverted ninth drops the second-highest 
                 }
             }
         }
+    }
+}
+
+// Gradus audit GRA-036: every chord stacked the scale degrees +2 +4 +6 +8, which are a 3rd, 5th, 7th and 9th in scales
+// with seven degrees only. With six degrees +6 is the root and +8 the +2 note an octave up, with eight degrees +8 is the
+// root. A 7th chord adds a new note to the triad, a 9th chord one more (Lipyanskiy, arXiv:2309.10719v4, Appendix A).
+TEST_CASE("ChordGenerator: 7th and 9th chords have distinct pitch classes in every scale", "[chord-generator]") {
+    const auto pitchClasses = [](const ChordResult& chord) {
+        std::set<int> classes;
+        for (size_t i = 0; i < chord.count; ++i) classes.insert(chord.notes[i] % 12);
+        return classes.size();
+    };
+
+    for (int s = 0; s < kNumScaleTypes; ++s) {
+        ScaleHarmonizer harm;
+        harm.setKey(0);
+        harm.setScale(static_cast<ScaleType>(s));
+        for (int root = 48; root <= 59; ++root) {
+            if (harm.quantizeToScale(root) != root) continue;
+            INFO("scale type " << s << ", root " << root);
+            const auto seventh = generateChordNotes(static_cast<uint8_t>(root), ChordType::Seventh, harm);
+            REQUIRE(seventh.count == 4);
+            CHECK(pitchClasses(seventh) == 4);
+            const auto ninth = generateChordNotes(static_cast<uint8_t>(root), ChordType::Ninth, harm);
+            REQUIRE(ninth.count == 5);
+            CHECK(pitchClasses(ninth) == 5);
+        }
+    }
+
+    struct NinthOnC {
+        ScaleType scale;
+        const char* name;
+        std::vector<int> notes;
+    };
+    const std::vector<NinthOnC> chords{
+        {ScaleType::WholeTone, "Whole Tone: C9 with a raised 5th", {60, 64, 68, 70, 74}},
+        {ScaleType::Blues, "Blues: C7sus4 with a raised 9th", {60, 65, 67, 70, 75}},
+        {ScaleType::DiminishedWH, "Diminished W-H", {60, 63, 66, 69, 74}},
+        {ScaleType::DiminishedHW, "Diminished H-W", {60, 63, 66, 69, 73}},
+    };
+    for (const auto& expected : chords) {
+        INFO(expected.name);
+        ScaleHarmonizer harm;
+        harm.setKey(0);
+        harm.setScale(expected.scale);
+        const auto played = [&harm](ChordType type) {
+            const auto chord = generateChordNotes(60, type, harm);
+            std::vector<int> notes;
+            for (size_t i = 0; i < chord.count; ++i) notes.push_back(chord.notes[i]);
+            return notes;
+        };
+        CHECK(played(ChordType::Ninth) == expected.notes);
+        CHECK(played(ChordType::Seventh) == std::vector<int>(expected.notes.begin(), expected.notes.begin() + 4));
+        // The triad and the two-note chord stay as they were
+        CHECK(played(ChordType::Triad) == std::vector<int>(expected.notes.begin(), expected.notes.begin() + 3));
+        CHECK(played(ChordType::Dyad) == std::vector<int>{60, expected.notes[2]});
     }
 }
 

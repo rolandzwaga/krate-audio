@@ -80,15 +80,15 @@
 [219397] noteOff 60
 [220500] noteOn  64 102
 [220500] noteOn  60 26
+[224910] noteOff 60
 [224910] noteOff 64
 [226013] noteOn  64 102
-[229320] noteOff 60
 [230422] noteOff 64
 [231525] noteOn  64 102
 [231525] noteOn  60 13
+[235935] noteOff 60
 [235935] noteOff 64
 [237038] noteOn  64 102
-[240345] noteOff 60
 [241447] noteOff 64
 [242550] noteOn  64 102
 [246960] noteOff 64
@@ -164,15 +164,15 @@
 [439897] noteOff 64
 [441000] noteOn  67 102
 [441000] noteOn  64 26
+[445410] noteOff 64
 [445410] noteOff 67
 [446513] noteOn  67 102
-[449820] noteOff 64
 [450922] noteOff 67
 [452025] noteOn  67 102
 [452025] noteOn  64 13
+[456435] noteOff 64
 [456435] noteOff 67
 [457538] noteOn  67 102
-[460845] noteOff 64
 [461947] noteOff 67
 [463050] noteOn  67 102
 [467460] noteOff 67
@@ -248,725 +248,725 @@
 [660397] noteOff 67
 [661500] noteOn  60 102
 [661500] noteOn  67 26
+[665910] noteOff 67
 [665910] noteOff 60
 [667013] noteOn  64 102
-[670320] noteOff 67
 [671422] noteOff 64
 [672525] noteOn  67 102
 [672525] noteOn  60 51
+[676935] noteOff 60
 [676935] noteOff 67
-[678038] noteOff 60
 [678038] noteOn  60 102
 [682447] noteOff 60
 [683550] noteOn  64 102
 [683550] noteOn  60 26
+[687960] noteOff 60
 [687960] noteOff 64
 [689063] noteOn  67 102
-[692370] noteOff 60
 [693472] noteOff 67
 [694575] noteOn  60 102
 [694575] noteOn  64 51
+[698985] noteOff 64
 [698985] noteOff 60
-[700088] noteOff 64
 [700088] noteOn  64 102
 [704497] noteOff 64
 [705600] noteOn  67 102
 [705600] noteOn  64 26
+[710010] noteOff 64
 [710010] noteOff 67
 [711113] noteOn  60 102
-[714420] noteOff 64
 [715522] noteOff 60
 [716625] noteOn  64 102
 [716625] noteOn  67 51
+[721035] noteOff 67
 [721035] noteOff 64
-[722138] noteOff 67
 [722138] noteOn  67 102
 [726547] noteOff 67
 [727650] noteOn  60 102
 [727650] noteOn  67 26
+[732060] noteOff 67
 [732060] noteOff 60
 [733163] noteOn  64 102
-[736470] noteOff 67
 [737572] noteOff 64
 [738675] noteOn  67 102
 [738675] noteOn  60 51
+[743085] noteOff 60
 [743085] noteOff 67
-[744188] noteOff 60
 [744188] noteOn  60 102
 [748597] noteOff 60
 [749700] noteOn  64 102
 [749700] noteOn  60 26
+[754110] noteOff 60
 [754110] noteOff 64
 [755213] noteOn  67 102
-[758520] noteOff 60
 [759622] noteOff 67
 [760725] noteOn  60 102
 [760725] noteOn  64 51
+[765135] noteOff 64
 [765135] noteOff 60
-[766238] noteOff 64
 [766238] noteOn  64 102
 [770647] noteOff 64
 [771750] noteOn  67 102
 [771750] noteOn  64 26
+[776160] noteOff 64
 [776160] noteOff 67
 [777263] noteOn  60 102
-[780570] noteOff 64
 [781672] noteOff 60
 [782775] noteOn  64 102
 [782775] noteOn  67 51
+[787185] noteOff 67
 [787185] noteOff 64
-[788288] noteOff 67
 [788288] noteOn  67 102
 [792697] noteOff 67
 [793800] noteOn  60 102
 [793800] noteOn  67 26
+[798210] noteOff 67
 [798210] noteOff 60
 [799313] noteOn  64 102
-[802620] noteOff 67
 [803722] noteOff 64
 [804825] noteOn  67 102
 [804825] noteOn  60 51
+[809235] noteOff 60
 [809235] noteOff 67
-[810338] noteOff 60
 [810338] noteOn  60 102
 [814747] noteOff 60
 [815850] noteOn  64 102
 [815850] noteOn  60 26
+[820260] noteOff 60
 [820260] noteOff 64
 [821363] noteOn  67 102
-[824670] noteOff 60
 [825772] noteOff 67
 [826875] noteOn  60 102
 [826875] noteOn  64 51
+[831285] noteOff 64
 [831285] noteOff 60
-[832388] noteOff 64
 [832388] noteOn  64 102
 [836797] noteOff 64
 [837900] noteOn  67 102
 [837900] noteOn  64 26
+[842310] noteOff 64
 [842310] noteOff 67
 [843413] noteOn  60 102
-[846720] noteOff 64
 [847822] noteOff 60
 [848925] noteOn  64 102
 [848925] noteOn  67 51
+[853335] noteOff 67
 [853335] noteOff 64
-[854438] noteOff 67
 [854438] noteOn  67 102
 [858847] noteOff 67
 [859950] noteOn  60 102
 [859950] noteOn  67 26
+[864360] noteOff 67
 [864360] noteOff 60
 [865463] noteOn  64 102
-[868770] noteOff 67
 [869872] noteOff 64
 [870975] noteOn  67 102
 [870975] noteOn  60 51
+[875385] noteOff 60
 [875385] noteOff 67
-[876488] noteOff 60
 [876488] noteOn  60 102
 [880897] noteOff 60
 [882000] noteOn  64 102
 [882000] noteOn  60 26
+[886410] noteOff 60
 [886410] noteOff 64
 [887513] noteOn  67 102
-[890820] noteOff 60
 [891922] noteOff 67
 [893025] noteOn  60 102
 [893025] noteOn  64 51
+[897435] noteOff 64
 [897435] noteOff 60
-[898538] noteOff 64
 [898538] noteOn  64 102
 [902947] noteOff 64
 [904050] noteOn  67 102
 [904050] noteOn  64 26
+[908460] noteOff 64
 [908460] noteOff 67
 [909563] noteOn  60 102
-[912870] noteOff 64
 [913972] noteOff 60
 [915075] noteOn  64 102
 [915075] noteOn  67 51
+[919485] noteOff 67
 [919485] noteOff 64
-[920588] noteOff 67
 [920588] noteOn  67 102
 [924997] noteOff 67
 [926100] noteOn  60 102
 [926100] noteOn  67 26
+[930510] noteOff 67
 [930510] noteOff 60
 [931613] noteOn  64 102
-[934920] noteOff 67
 [936022] noteOff 64
 [937125] noteOn  67 102
 [937125] noteOn  60 51
+[941535] noteOff 60
 [941535] noteOff 67
-[942638] noteOff 60
 [942638] noteOn  60 102
 [947047] noteOff 60
 [948150] noteOn  64 102
 [948150] noteOn  60 26
+[952560] noteOff 60
 [952560] noteOff 64
 [953663] noteOn  67 102
-[956970] noteOff 60
 [958072] noteOff 67
 [959175] noteOn  60 102
 [959175] noteOn  64 51
+[963585] noteOff 64
 [963585] noteOff 60
-[964688] noteOff 64
 [964688] noteOn  64 102
 [969097] noteOff 64
 [970200] noteOn  67 102
 [970200] noteOn  64 26
+[974610] noteOff 64
 [974610] noteOff 67
 [975713] noteOn  60 102
-[979020] noteOff 64
 [980122] noteOff 60
 [981225] noteOn  64 102
 [981225] noteOn  67 51
+[985635] noteOff 67
 [985635] noteOff 64
-[986738] noteOff 67
 [986738] noteOn  67 102
 [991147] noteOff 67
 [992250] noteOn  60 102
 [992250] noteOn  67 26
+[996660] noteOff 67
 [996660] noteOff 60
 [997763] noteOn  64 102
-[1001070] noteOff 67
 [1002172] noteOff 64
 [1003275] noteOn  67 102
 [1003275] noteOn  60 51
+[1007685] noteOff 60
 [1007685] noteOff 67
-[1008788] noteOff 60
 [1008788] noteOn  60 102
 [1013197] noteOff 60
 [1014300] noteOn  64 102
 [1014300] noteOn  60 26
+[1018710] noteOff 60
 [1018710] noteOff 64
 [1019813] noteOn  67 102
-[1023120] noteOff 60
 [1024222] noteOff 67
 [1025325] noteOn  60 102
 [1025325] noteOn  64 51
+[1029735] noteOff 64
 [1029735] noteOff 60
-[1030838] noteOff 64
 [1030838] noteOn  64 102
 [1035247] noteOff 64
 [1036350] noteOn  67 102
 [1036350] noteOn  64 26
+[1040760] noteOff 64
 [1040760] noteOff 67
 [1041863] noteOn  60 102
-[1045170] noteOff 64
 [1046272] noteOff 60
 [1047375] noteOn  64 102
 [1047375] noteOn  67 51
+[1051785] noteOff 67
 [1051785] noteOff 64
-[1052888] noteOff 67
 [1052888] noteOn  67 102
 [1057297] noteOff 67
 [1058400] noteOn  60 102
 [1058400] noteOn  67 26
+[1062810] noteOff 67
 [1062810] noteOff 60
 [1063913] noteOn  64 102
-[1067220] noteOff 67
 [1068322] noteOff 64
 [1069425] noteOn  67 102
 [1069425] noteOn  60 51
+[1073835] noteOff 60
 [1073835] noteOff 67
-[1074938] noteOff 60
 [1074938] noteOn  60 102
 [1079347] noteOff 60
 [1080450] noteOn  64 102
 [1080450] noteOn  60 26
+[1084860] noteOff 60
 [1084860] noteOff 64
 [1085963] noteOn  67 102
-[1089270] noteOff 60
 [1090372] noteOff 67
 [1091475] noteOn  60 102
 [1091475] noteOn  64 51
+[1095885] noteOff 64
 [1095885] noteOff 60
-[1096988] noteOff 64
 [1096988] noteOn  64 102
 [1101397] noteOff 64
 [1102500] noteOn  67 102
 [1102500] noteOn  64 26
+[1106910] noteOff 64
 [1106910] noteOff 67
 [1108013] noteOn  60 102
-[1111320] noteOff 64
 [1112422] noteOff 60
 [1113525] noteOn  64 102
 [1113525] noteOn  67 51
+[1117935] noteOff 67
 [1117935] noteOff 64
-[1119038] noteOff 67
 [1119038] noteOn  67 102
 [1123447] noteOff 67
 [1124550] noteOn  60 102
 [1124550] noteOn  67 26
+[1128960] noteOff 67
 [1128960] noteOff 60
 [1130063] noteOn  64 102
-[1133370] noteOff 67
 [1134472] noteOff 64
 [1135575] noteOn  67 102
 [1135575] noteOn  60 51
+[1139985] noteOff 60
 [1139985] noteOff 67
-[1141088] noteOff 60
 [1141088] noteOn  60 102
 [1145497] noteOff 60
 [1146600] noteOn  64 102
 [1146600] noteOn  60 26
+[1151010] noteOff 60
 [1151010] noteOff 64
 [1152113] noteOn  67 102
-[1155420] noteOff 60
 [1156522] noteOff 67
 [1157625] noteOn  60 102
 [1157625] noteOn  64 51
+[1162035] noteOff 64
 [1162035] noteOff 60
-[1163138] noteOff 64
 [1163138] noteOn  64 102
 [1167547] noteOff 64
 [1168650] noteOn  67 102
 [1168650] noteOn  64 26
+[1173060] noteOff 64
 [1173060] noteOff 67
 [1174163] noteOn  60 102
-[1177470] noteOff 64
 [1178572] noteOff 60
 [1179675] noteOn  64 102
 [1179675] noteOn  67 51
+[1184085] noteOff 67
 [1184085] noteOff 64
-[1185188] noteOff 67
 [1185188] noteOn  67 102
 [1189597] noteOff 67
 [1190700] noteOn  60 102
 [1190700] noteOn  67 26
+[1195110] noteOff 67
 [1195110] noteOff 60
 [1196213] noteOn  64 102
-[1199520] noteOff 67
 [1200622] noteOff 64
 [1201725] noteOn  67 102
 [1201725] noteOn  60 51
+[1206135] noteOff 60
 [1206135] noteOff 67
-[1207238] noteOff 60
 [1207238] noteOn  60 102
 [1211647] noteOff 60
 [1212750] noteOn  64 102
 [1212750] noteOn  60 26
+[1217160] noteOff 60
 [1217160] noteOff 64
 [1218263] noteOn  67 102
-[1221570] noteOff 60
 [1222672] noteOff 67
 [1223775] noteOn  60 102
 [1223775] noteOn  64 51
+[1228185] noteOff 64
 [1228185] noteOff 60
-[1229288] noteOff 64
 [1229288] noteOn  64 102
 [1233697] noteOff 64
 [1234800] noteOn  67 102
 [1234800] noteOn  64 26
+[1239210] noteOff 64
 [1239210] noteOff 67
 [1240313] noteOn  60 102
-[1243620] noteOff 64
 [1244722] noteOff 60
 [1245825] noteOn  64 102
 [1245825] noteOn  67 51
+[1250235] noteOff 67
 [1250235] noteOff 64
-[1251338] noteOff 67
 [1251338] noteOn  67 102
 [1255747] noteOff 67
 [1256850] noteOn  60 102
 [1256850] noteOn  67 26
+[1261260] noteOff 67
 [1261260] noteOff 60
 [1262363] noteOn  64 102
-[1265670] noteOff 67
 [1266772] noteOff 64
 [1267875] noteOn  67 102
 [1267875] noteOn  60 51
+[1272285] noteOff 60
 [1272285] noteOff 67
-[1273388] noteOff 60
 [1273388] noteOn  60 102
 [1277797] noteOff 60
 [1278900] noteOn  64 102
 [1278900] noteOn  60 26
+[1283310] noteOff 60
 [1283310] noteOff 64
 [1284413] noteOn  67 102
-[1287720] noteOff 60
 [1288822] noteOff 67
 [1289925] noteOn  60 102
 [1289925] noteOn  64 51
+[1294335] noteOff 64
 [1294335] noteOff 60
-[1295438] noteOff 64
 [1295438] noteOn  64 102
 [1299847] noteOff 64
 [1300950] noteOn  67 102
 [1300950] noteOn  64 26
+[1305360] noteOff 64
 [1305360] noteOff 67
 [1306463] noteOn  60 102
-[1309770] noteOff 64
 [1310872] noteOff 60
 [1311975] noteOn  64 102
 [1311975] noteOn  67 51
+[1316385] noteOff 67
 [1316385] noteOff 64
-[1317488] noteOff 67
 [1317488] noteOn  67 102
 [1321897] noteOff 67
 [1323000] noteOn  60 102
 [1323000] noteOn  67 26
+[1327410] noteOff 67
 [1327410] noteOff 60
 [1328513] noteOn  64 102
-[1331820] noteOff 67
 [1332922] noteOff 64
 [1334025] noteOn  67 102
 [1334025] noteOn  60 51
+[1338435] noteOff 60
 [1338435] noteOff 67
-[1339538] noteOff 60
 [1339538] noteOn  60 102
 [1343947] noteOff 60
 [1345050] noteOn  64 102
 [1345050] noteOn  60 26
+[1349460] noteOff 60
 [1349460] noteOff 64
 [1350563] noteOn  67 102
-[1353870] noteOff 60
 [1354972] noteOff 67
 [1356075] noteOn  60 102
 [1356075] noteOn  64 51
+[1360485] noteOff 64
 [1360485] noteOff 60
-[1361588] noteOff 64
 [1361588] noteOn  64 102
 [1365997] noteOff 64
 [1367100] noteOn  67 102
 [1367100] noteOn  64 26
+[1371510] noteOff 64
 [1371510] noteOff 67
 [1372613] noteOn  60 102
-[1375920] noteOff 64
 [1377022] noteOff 60
 [1378125] noteOn  64 102
 [1378125] noteOn  67 51
+[1382535] noteOff 67
 [1382535] noteOff 64
-[1383638] noteOff 67
 [1383638] noteOn  67 102
 [1388047] noteOff 67
 [1389150] noteOn  60 102
 [1389150] noteOn  67 26
+[1393560] noteOff 67
 [1393560] noteOff 60
 [1394663] noteOn  64 102
-[1397970] noteOff 67
 [1399072] noteOff 64
 [1400175] noteOn  67 102
 [1400175] noteOn  60 51
+[1404585] noteOff 60
 [1404585] noteOff 67
-[1405688] noteOff 60
 [1405688] noteOn  60 102
 [1410097] noteOff 60
 [1411200] noteOn  64 102
 [1411200] noteOn  60 26
+[1415610] noteOff 60
 [1415610] noteOff 64
 [1416713] noteOn  67 102
-[1420020] noteOff 60
 [1421122] noteOff 67
 [1422225] noteOn  60 102
 [1422225] noteOn  64 51
+[1426635] noteOff 64
 [1426635] noteOff 60
-[1427738] noteOff 64
 [1427738] noteOn  64 102
 [1432147] noteOff 64
 [1433250] noteOn  67 102
 [1433250] noteOn  64 26
+[1437660] noteOff 64
 [1437660] noteOff 67
 [1438763] noteOn  60 102
-[1442070] noteOff 64
 [1443172] noteOff 60
 [1444275] noteOn  64 102
 [1444275] noteOn  67 51
+[1448685] noteOff 67
 [1448685] noteOff 64
-[1449788] noteOff 67
 [1449788] noteOn  67 102
 [1454197] noteOff 67
 [1455300] noteOn  60 102
 [1455300] noteOn  67 26
+[1459710] noteOff 67
 [1459710] noteOff 60
 [1460813] noteOn  64 102
-[1464120] noteOff 67
 [1465222] noteOff 64
 [1466325] noteOn  67 102
 [1466325] noteOn  60 51
+[1470735] noteOff 60
 [1470735] noteOff 67
-[1471838] noteOff 60
 [1471838] noteOn  60 102
 [1476247] noteOff 60
 [1477350] noteOn  64 102
 [1477350] noteOn  60 26
+[1481760] noteOff 60
 [1481760] noteOff 64
 [1482863] noteOn  67 102
-[1486170] noteOff 60
 [1487272] noteOff 67
 [1488375] noteOn  60 102
 [1488375] noteOn  64 51
+[1492785] noteOff 64
 [1492785] noteOff 60
-[1493888] noteOff 64
 [1493888] noteOn  64 102
 [1498297] noteOff 64
 [1499400] noteOn  67 102
 [1499400] noteOn  64 26
+[1503810] noteOff 64
 [1503810] noteOff 67
 [1504913] noteOn  60 102
-[1508220] noteOff 64
 [1509322] noteOff 60
 [1510425] noteOn  64 102
 [1510425] noteOn  67 51
+[1514835] noteOff 67
 [1514835] noteOff 64
-[1515938] noteOff 67
 [1515938] noteOn  67 102
 [1520347] noteOff 67
 [1521450] noteOn  60 102
 [1521450] noteOn  67 26
+[1525860] noteOff 67
 [1525860] noteOff 60
 [1526963] noteOn  64 102
-[1530270] noteOff 67
 [1531372] noteOff 64
 [1532475] noteOn  67 102
 [1532475] noteOn  60 51
+[1536885] noteOff 60
 [1536885] noteOff 67
-[1537988] noteOff 60
 [1537988] noteOn  60 102
 [1542397] noteOff 60
 [1543500] noteOn  64 102
 [1543500] noteOn  60 26
+[1547910] noteOff 60
 [1547910] noteOff 64
 [1549013] noteOn  67 102
-[1552320] noteOff 60
 [1553422] noteOff 67
 [1554525] noteOn  60 102
 [1554525] noteOn  64 51
+[1558935] noteOff 64
 [1558935] noteOff 60
-[1560038] noteOff 64
 [1560038] noteOn  64 102
 [1564447] noteOff 64
 [1565550] noteOn  67 102
 [1565550] noteOn  64 26
+[1569960] noteOff 64
 [1569960] noteOff 67
 [1571063] noteOn  60 102
-[1574370] noteOff 64
 [1575472] noteOff 60
 [1576575] noteOn  64 102
 [1576575] noteOn  67 51
+[1580985] noteOff 67
 [1580985] noteOff 64
-[1582088] noteOff 67
 [1582088] noteOn  67 102
 [1586497] noteOff 67
 [1587600] noteOn  60 102
 [1587600] noteOn  67 26
+[1592010] noteOff 67
 [1592010] noteOff 60
 [1593113] noteOn  64 102
-[1596420] noteOff 67
 [1597522] noteOff 64
 [1598625] noteOn  67 102
 [1598625] noteOn  60 51
+[1603035] noteOff 60
 [1603035] noteOff 67
-[1604138] noteOff 60
 [1604138] noteOn  60 102
 [1608547] noteOff 60
 [1609650] noteOn  64 102
 [1609650] noteOn  60 26
+[1614060] noteOff 60
 [1614060] noteOff 64
 [1615163] noteOn  67 102
-[1618470] noteOff 60
 [1619572] noteOff 67
 [1620675] noteOn  60 102
 [1620675] noteOn  64 51
+[1625085] noteOff 64
 [1625085] noteOff 60
-[1626188] noteOff 64
 [1626188] noteOn  64 102
 [1630597] noteOff 64
 [1631700] noteOn  67 102
 [1631700] noteOn  64 26
+[1636110] noteOff 64
 [1636110] noteOff 67
 [1637213] noteOn  60 102
-[1640520] noteOff 64
 [1641622] noteOff 60
 [1642725] noteOn  64 102
 [1642725] noteOn  67 51
+[1647135] noteOff 67
 [1647135] noteOff 64
-[1648238] noteOff 67
 [1648238] noteOn  67 102
 [1652647] noteOff 67
 [1653750] noteOn  60 102
 [1653750] noteOn  67 26
+[1658160] noteOff 67
 [1658160] noteOff 60
 [1659263] noteOn  64 102
-[1662570] noteOff 67
 [1663672] noteOff 64
 [1664775] noteOn  67 102
 [1664775] noteOn  60 51
+[1669185] noteOff 60
 [1669185] noteOff 67
-[1670288] noteOff 60
 [1670288] noteOn  60 102
 [1674697] noteOff 60
 [1675800] noteOn  64 102
 [1675800] noteOn  60 26
+[1680210] noteOff 60
 [1680210] noteOff 64
 [1681313] noteOn  67 102
-[1684620] noteOff 60
 [1685722] noteOff 67
 [1686825] noteOn  60 102
 [1686825] noteOn  64 51
+[1691235] noteOff 64
 [1691235] noteOff 60
-[1692338] noteOff 64
 [1692338] noteOn  64 102
 [1696747] noteOff 64
 [1697850] noteOn  67 102
 [1697850] noteOn  64 26
+[1702260] noteOff 64
 [1702260] noteOff 67
 [1703363] noteOn  60 102
-[1706670] noteOff 64
 [1707772] noteOff 60
 [1708875] noteOn  64 102
 [1708875] noteOn  67 51
+[1713285] noteOff 67
 [1713285] noteOff 64
-[1714388] noteOff 67
 [1714388] noteOn  67 102
 [1718797] noteOff 67
 [1719900] noteOn  60 102
 [1719900] noteOn  67 26
+[1724310] noteOff 67
 [1724310] noteOff 60
 [1725413] noteOn  64 102
-[1728720] noteOff 67
 [1729822] noteOff 64
 [1730925] noteOn  67 102
 [1730925] noteOn  60 51
+[1735335] noteOff 60
 [1735335] noteOff 67
-[1736438] noteOff 60
 [1736438] noteOn  60 102
 [1740847] noteOff 60
 [1741950] noteOn  64 102
 [1741950] noteOn  60 26
+[1746360] noteOff 60
 [1746360] noteOff 64
 [1747463] noteOn  67 102
-[1750770] noteOff 60
 [1751872] noteOff 67
 [1752975] noteOn  60 102
 [1752975] noteOn  64 51
+[1757385] noteOff 64
 [1757385] noteOff 60
-[1758488] noteOff 64
 [1758488] noteOn  64 102
 [1762897] noteOff 64
 [1764000] noteOn  67 102
 [1764000] noteOn  64 26
+[1768410] noteOff 64
 [1768410] noteOff 67
 [1769513] noteOn  60 102
-[1772820] noteOff 64
 [1773922] noteOff 60
 [1775025] noteOn  64 102
 [1775025] noteOn  67 51
+[1779435] noteOff 67
 [1779435] noteOff 64
-[1780538] noteOff 67
 [1780538] noteOn  67 102
 [1784947] noteOff 67
 [1786050] noteOn  60 102
 [1786050] noteOn  67 26
+[1790460] noteOff 67
 [1790460] noteOff 60
 [1791563] noteOn  64 102
-[1794870] noteOff 67
 [1795972] noteOff 64
 [1797075] noteOn  67 102
 [1797075] noteOn  60 51
+[1801485] noteOff 60
 [1801485] noteOff 67
-[1802588] noteOff 60
 [1802588] noteOn  60 102
 [1806997] noteOff 60
 [1808100] noteOn  64 102
 [1808100] noteOn  60 26
+[1812510] noteOff 60
 [1812510] noteOff 64
 [1813613] noteOn  67 102
-[1816920] noteOff 60
 [1818022] noteOff 67
 [1819125] noteOn  60 102
 [1819125] noteOn  64 51
+[1823535] noteOff 64
 [1823535] noteOff 60
-[1824638] noteOff 64
 [1824638] noteOn  64 102
 [1829047] noteOff 64
 [1830150] noteOn  67 102
 [1830150] noteOn  64 26
+[1834560] noteOff 64
 [1834560] noteOff 67
 [1835663] noteOn  60 102
-[1838970] noteOff 64
 [1840072] noteOff 60
 [1841175] noteOn  64 102
 [1841175] noteOn  67 51
+[1845585] noteOff 67
 [1845585] noteOff 64
-[1846688] noteOff 67
 [1846688] noteOn  67 102
 [1851097] noteOff 67
 [1852200] noteOn  60 102
 [1852200] noteOn  67 26
+[1856610] noteOff 67
 [1856610] noteOff 60
 [1857713] noteOn  64 102
-[1861020] noteOff 67
 [1862122] noteOff 64
 [1863225] noteOn  67 102
 [1863225] noteOn  60 51
+[1867635] noteOff 60
 [1867635] noteOff 67
-[1868738] noteOff 60
 [1868738] noteOn  60 102
 [1873147] noteOff 60
 [1874250] noteOn  64 102
 [1874250] noteOn  60 26
+[1878660] noteOff 60
 [1878660] noteOff 64
 [1879763] noteOn  67 102
-[1883070] noteOff 60
 [1884172] noteOff 67
 [1885275] noteOn  60 102
 [1885275] noteOn  64 51
+[1889685] noteOff 64
 [1889685] noteOff 60
-[1890788] noteOff 64
 [1890788] noteOn  64 102
 [1895197] noteOff 64
 [1896300] noteOn  67 102
 [1896300] noteOn  64 26
+[1900710] noteOff 64
 [1900710] noteOff 67
 [1901813] noteOn  60 102
-[1905120] noteOff 64
 [1906222] noteOff 60
 [1907325] noteOn  64 102
 [1907325] noteOn  67 51
+[1911735] noteOff 67
 [1911735] noteOff 64
-[1912838] noteOff 67
 [1912838] noteOn  67 102
 [1917247] noteOff 67
 [1918350] noteOn  60 102
 [1918350] noteOn  67 26
+[1922760] noteOff 67
 [1922760] noteOff 60
 [1923863] noteOn  64 102
-[1927170] noteOff 67
 [1928272] noteOff 64
 [1929375] noteOn  67 102
 [1929375] noteOn  60 51
+[1933785] noteOff 60
 [1933785] noteOff 67
-[1934888] noteOff 60
 [1934888] noteOn  60 102
 [1939297] noteOff 60
 [1940400] noteOn  64 102
 [1940400] noteOn  60 26
+[1944810] noteOff 60
 [1944810] noteOff 64
 [1945913] noteOn  67 102
-[1949220] noteOff 60
 [1950322] noteOff 67
 [1951425] noteOn  60 102
 [1951425] noteOn  64 51
+[1955835] noteOff 64
 [1955835] noteOff 60
-[1956938] noteOff 64
 [1956938] noteOn  64 102
 [1961347] noteOff 64
 [1962450] noteOn  67 102
 [1962450] noteOn  64 26
+[1966860] noteOff 64
 [1966860] noteOff 67
 [1967963] noteOn  60 102
-[1971270] noteOff 64
 [1972372] noteOff 60
 [1973475] noteOn  64 102
 [1973475] noteOn  67 51
+[1977885] noteOff 67
 [1977885] noteOff 64
-[1978988] noteOff 67
 [1978988] noteOn  67 102
 [1983397] noteOff 67
 [1984500] noteOn  67 26
-[1993320] noteOff 67
+[1988910] noteOff 67
 [1995525] noteOn  67 13
-[2004345] noteOff 67
+[1999935] noteOff 67

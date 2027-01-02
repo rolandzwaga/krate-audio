@@ -34,6 +34,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <span>
 #include <utility>
 
@@ -123,6 +124,7 @@ struct ArpEvent {
     int32_t sampleOffset{0};  ///< Sample position within block [0, blockSize-1]
     bool legato{false};       ///< When true: suppress envelope retrigger, apply portamento
     uint8_t delayStep{0};     ///< NoteOn: the MIDI Delay lane step the note was generated on (its echo settings)
+    int32_t gateSamples{0};   ///< NoteOn: the scheduled length; a Tie, a Slide or a key release can move the real end
 };
 
 // =============================================================================
@@ -1535,6 +1537,25 @@ private:
             static_cast<double>(currentStepDuration_) *
             static_cast<double>(gateLengthPercent_) / 100.0 *
             static_cast<double>(gateLaneValue)));
+    }
+
+    /// @brief The length of a note that gets no gate NoteOff because the next step is a Tie or a Slide: the `rest` of
+    /// its own step and the Tie steps after it, at the modifier lane's speed (ArpEvent::gateSamples).
+    [[nodiscard]] size_t heldLength(size_t rest) const noexcept {
+        constexpr auto kTied = static_cast<uint8_t>(kStepActive | kStepTie);
+        const size_t laneLength = modifierLane_.length();
+        size_t ties = 0;
+        while (ties < laneLength &&
+               (modifierLane_.getStep((modifierLane_.currentStep() + ties) % laneLength) & kTied) == kTied) {
+            ++ties;
+        }
+        return rest + static_cast<size_t>(static_cast<double>(ties * currentStepDuration_) /
+                                          static_cast<double>(laneSpeedMultipliers_[3]));
+    }
+
+    /// @brief A note length as ArpEvent::gateSamples carries it.
+    [[nodiscard]] static int32_t gateSamplesOf(size_t length) noexcept {
+        return static_cast<int32_t>(std::min(length, static_cast<size_t>(std::numeric_limits<int32_t>::max())));
     }
 
     /// @brief Compute per-sub-step durations and gate durations with ratchet swing.

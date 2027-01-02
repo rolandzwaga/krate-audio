@@ -39,7 +39,7 @@ The first control row holds the editor zoom and the core arp settings:
 - **Zoom** — Editor size: 100, 125, 150, 175 or 200 %. Gradus remembers it on this computer, so the next Gradus you open uses the same size; it is not saved with the project. At 200 % the editor is 2200 × 1632 pixels, larger than a 1080p screen; the Zoom menu stays in the top-left corner, so you can always switch back.
 - **Pattern** — Selects the arp mode (see [Arp Modes](#arp-modes) below)
 - **Octaves** — Octave range (1-4). Higher values spread the held notes across more octaves.
-- **Oct Mode** — How octaves are traversed: Sequential (up through each octave), Ping-Pong (up then down), or Random
+- **Oct Mode** — How octaves are traversed: Sequential (the whole pattern in one octave, then in the next) or Interleaved (each note in every octave, then the next note). In Sequential, Random and Gravity change the octave on every step, Walk walks through the notes of all octaves, and Markov changes the octave only where it passes from degree vii to I or back.
 - **Latch** — Off (notes only play while held), Hold (notes latch on key press, release all to stop), or Add (each new note adds to the held set)
 - **Retrigger** — Off (pattern continues), Note (restart pattern on new note), or Beat (restart on beat boundaries)
 - **Scale** — Scale quantization type (16 scales from Major to Diminished). Chromatic disables quantization.
@@ -63,10 +63,19 @@ The second control row holds timing and generative controls:
 - **Swing** — Global swing amount (0-75%). Skews the timing of even/odd steps.
 
 ### Euclidean
-- **Euclidean** — Toggle Euclidean rhythm generation on/off
+- **Euclidean** — Toggle Euclidean rhythm generation on/off. It has no effect when **Source** is set to **Sequencer**: there the steps and rests of the piano-roll pattern set the rhythm.
 - **Hits** — Number of active hits in the Euclidean pattern (0-32)
 - **Steps** — Total steps in the Euclidean pattern (2-32)
-- **Rotation** — Rotational offset of the Euclidean pattern (0-31)
+- **Rotation** — Rotational offset of the Euclidean pattern (0-31). Each step of Rotation moves every hit one step earlier; a hit that passes the first step comes back at the end.
+
+At Rotation 0 the pattern starts with a hit and has its longer gaps first, so some well-known rhythms need a Rotation to start where they are usually written:
+
+| Rhythm | Hits | Steps | Rotation | Pattern |
+|--------|------|-------|----------|---------|
+| Tresillo | 3 | 8 | 0 | `x..x..x.` |
+| Cinquillo | 5 | 8 | 2 | `x.xx.xx.` |
+| Bossa nova | 5 | 16 | 4 | `x..x..x..x..x...` |
+| West African bell | 7 | 12 | 4 | `x.xx.x.xx.x.` |
 
 ### Generative
 - **Spice** — Blend amount for random pattern variations (0-100%)
@@ -268,7 +277,7 @@ Selecting the **DELAY** tab opens a multi-knob grid editor instead of the bar-ch
 | **Feedback** | Arc knob | 0-16 repeats | Number of echo repetitions. Each repeat applies the velocity decay, pitch shift, and gate scaling. |
 | **Vel Decay** | Arc knob | 0-100% | Velocity reduction per echo repeat. 100% means each echo is silent; 0% means all echoes play at full velocity. |
 | **Pitch** | Arc knob | -24 to +24 semitones | Pitch transposition applied cumulatively per echo. For example, +7 semitones produces echoes stacked in fifths. |
-| **Gate** | Arc knob | 10-200% | Gate length scaling per echo repeat. Values below 100% progressively shorten echoes; values above 100% lengthen them, up to twice the length of the unscaled echo. |
+| **Gate** | Arc knob | 10-200% | Gate length scaling per echo repeat. At 100% every echo is as long as the note it repeats. Values below 100% progressively shorten echoes; values above 100% lengthen them, up to twice the length of the note. |
 
 ### Scrolling
 
@@ -283,7 +292,7 @@ The active toggle at the top of each column controls whether echoes are generate
 1. The arpeggiator generates an output note (with velocity, gate, pitch, and chord transforms already applied)
 2. The delay lane checks the current step's active flag
 3. If active, it schedules echo copies at intervals of the step's delay time
-4. Each successive echo applies: velocity *= (1 - decay), pitch += pitch shift, gate *= gate scaling (at most 200% in all)
+4. Each successive echo applies: velocity *= (1 - decay), pitch += pitch shift, gate *= gate scaling (at most 200% in all). The gate starts from the length of the original note, so the Gate knob, the GATE lane, ratchets, ties and slides shape the echoes too. A long note under a short delay time overlaps its echoes when Pitch moves them to other notes; on one pitch each echo ends where the next one starts
 5. Echoes continue until the feedback count is exhausted or velocity drops below 1
 6. The arp note has priority: an echo that falls on a pitch the arp is holding at that moment is left out
 
@@ -312,14 +321,16 @@ When Markov mode is active, an overlay appears on the ring display:
 - **Row/column labels** — Roman numerals (I, ii, iii, IV, V, vi, vii)
 - **Preset dropdown** — Choose from 5 presets:
   - **Uniform** — Equal probability (equivalent to Random mode)
-  - **Jazz** — ii-V-I voice leading with circle-of-fifths turnarounds
+  - **Jazz** — Moves mostly to the neighbouring degrees; its strongest leaps are the chord roots of ii-V-I and its turnarounds (ii to V, V to I, vi to ii, vii to I)
   - **Minimal** — Strong self-loops + stepwise motion for meditative patterns
   - **Ambient** — Favors wide jumps (3-5 degrees) for spacious motion
-  - **Classical** — I-IV-V-I circle-of-fifths bias
+  - **Classical** — Moves mostly to the neighbouring degrees; its strongest leaps are the chord roots of I-IV-V-I (I to IV or V, V to I)
 - **Custom** — Activates automatically when any cell is hand-edited
 - **Collapse button** ("–") — Minimizes the editor to a 32x32 trigger button
 
 Rows are automatically normalized at sample time, so you don't need to manually balance probabilities.
+
+A project keeps the matrix it was saved with. If a later version changes the table of a preset, an older project plays as before and the dropdown shows Custom; choose the preset again to get the new table.
 
 ---
 
@@ -388,7 +399,7 @@ Set per-lane jitter to 2-3 steps on several lanes. Each lane will subtly shift i
 Pin a few key steps on the Pitch lane to a root or fifth note. The unpinned steps follow the arp pattern while pinned steps provide a harmonic anchor — great for creating ostinato figures with moving voices.
 
 ### Probabilistic Melodies with Markov
-Select the Jazz Markov preset and hold a chord. The arp will follow common jazz voice-leading patterns (ii-V-I), creating melodies that feel composed rather than random. Edit individual cells to bias specific transitions.
+Select the Jazz Markov preset and hold the notes of a scale. The arp moves mostly by step, with the leaps of common jazz progressions (ii-V-I) in between, creating melodies that feel composed rather than random. Edit individual cells to bias specific transitions.
 
 ### Bouncing Ball Ratchets
 Set ratchet to 4 subdivisions on selected steps and increase the Decay parameter. The rapid-fire notes will fade out naturally, creating a bouncing-ball effect.

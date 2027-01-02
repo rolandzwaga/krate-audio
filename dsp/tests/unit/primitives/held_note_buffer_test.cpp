@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <set>
 #include <vector>
@@ -1646,6 +1647,172 @@ TEST_CASE("NoteSelector - Gravity visits every held note, nearest first", "[note
     SECTION("one key repeats") {
         CHECK(play({60}, 5) == std::vector<int>(5, 60));
     }
+}
+
+// =============================================================================
+// Octave Range and Octave Mode in Random, Walk, Gravity and Markov (Gradus audit T3.1: GRA-033, GRA-047)
+// =============================================================================
+
+namespace {
+
+HeldNoteBuffer holdKeys(const std::vector<int>& keys) {
+    HeldNoteBuffer held;
+    for (const int key : keys) held.noteOn(static_cast<uint8_t>(key), 100);
+    return held;
+}
+
+/// The next `steps` notes of `selector`, one per step.
+std::vector<int> playSteps(NoteSelector& selector, const HeldNoteBuffer& held, int steps) {
+    std::vector<int> notes;
+    for (int i = 0; i < steps; ++i) {
+        const auto result = selector.advance(held);
+        REQUIRE(result.count == 1);
+        notes.push_back(result.notes[0]);
+    }
+    return notes;
+}
+
+/// From each degree: itself, the one above and the one below; the top and the bottom degree are neighbours.
+std::array<float, kMarkovMatrixSize> makeRingMatrix(float stay, float up, float down) {
+    std::array<float, kMarkovMatrixSize> m{};
+    for (size_t d = 0; d < kMarkovMatrixDim; ++d) {
+        m[d * kMarkovMatrixDim + d] = stay;
+        m[d * kMarkovMatrixDim + (d + 1) % kMarkovMatrixDim] = up;
+        m[d * kMarkovMatrixDim + (d + kMarkovMatrixDim - 1) % kMarkovMatrixDim] = down;
+    }
+    return m;
+}
+
+} // namespace
+
+// The octave went round by one on every call, on top of the walk over the held notes: with Octave Range 2 each step
+// leapt about an octave.
+TEST_CASE("NoteSelector - Walk moves one rung at a time over the octave range", "[note_selector_random_walk]") {
+    const auto held = holdKeys({60, 64, 67});
+    NoteSelector selector(42);
+    selector.setMode(ArpMode::Walk);
+    selector.setOctaveMode(OctaveMode::Sequential);
+    selector.setOctaveRange(2);
+
+    const std::vector<int> ladder{60, 64, 67, 72, 76, 79};
+    std::vector<int> visits(ladder.size(), 0);
+    size_t previous = 0;  // the walk starts from the lowest note
+    int leaps = 0;
+    for (const int note : playSteps(selector, held, 1000)) {
+        const auto at = std::find(ladder.begin(), ladder.end(), note);
+        REQUIRE(at != ladder.end());
+        const auto rung = static_cast<size_t>(at - ladder.begin());
+        ++visits[rung];
+        if (rung > previous + 1 || previous > rung + 1) ++leaps;
+        previous = rung;
+    }
+    CHECK(leaps == 0);
+    for (size_t rung = 0; rung < ladder.size(); ++rung) {
+        INFO("note " << ladder[rung]);
+        CHECK(visits[rung] > 0);
+    }
+
+    // Down to one octave: the walk goes on inside the held notes
+    selector.setOctaveRange(1);
+    for (const int note : playSteps(selector, held, 50)) CHECK(note <= 67);
+}
+
+// The user's ruling (a): Markov changes the octave only when the chain passes the top or the bottom degree. The octave
+// went round on every step, so a degree that repeated itself leapt by an octave.
+TEST_CASE("NoteSelector - Markov changes the octave only past the top or bottom degree", "[note_selector_markov]") {
+    const auto held = holdKeys({60, 62, 64, 65, 67, 69, 71});
+    const auto play = [&held](const std::array<float, kMarkovMatrixSize>& matrix, int steps) {
+        NoteSelector selector(42);
+        selector.setMarkovMatrix(matrix);
+        selector.setMarkovScaleContext(ScaleType::Major, 0);
+        selector.setMode(ArpMode::Markov);
+        selector.setOctaveMode(OctaveMode::Sequential);
+        selector.setOctaveRange(2);
+        return playSteps(selector, held, steps);
+    };
+
+    SECTION("always one degree up: a scale over two octaves") {
+        CHECK(play(makeRingMatrix(0.0f, 1.0f, 0.0f), 13) ==
+              std::vector<int>{62, 64, 65, 67, 69, 71, 72, 74, 76, 77, 79, 81, 83});
+    }
+
+    SECTION("repeats and steps to the neighbours") {
+        const auto notes = play(makeRingMatrix(0.5f, 0.25f, 0.25f), 2000);
+        int repeatsInOtherOctave = 0;
+        int stepsInOtherOctave = 0;
+        for (size_t i = 1; i < notes.size(); ++i) {
+            if (notes[i] / 12 == notes[i - 1] / 12) continue;
+            const int from = notes[i - 1] % 12;
+            const int to = notes[i] % 12;
+            const bool pastTheEnd = (from == 11 && to == 0) || (from == 0 && to == 11);
+            if (from == to) {
+                ++repeatsInOtherOctave;
+            } else if (!pastTheEnd) {
+                ++stepsInOtherOctave;
+            }
+        }
+        CHECK(repeatsInOtherOctave == 0);
+        CHECK(stepsInOtherOctave == 0);
+        CHECK(std::set<int>(notes.begin(), notes.end()).size() == 14);  // every note of both octaves is played
+    }
+}
+
+// Both octave modes stepped the octave and chose a new note on every call, so Octave Mode did nothing in these four
+// modes. Interleaved plays a note at every octave before the next one (specs/_archive2_/069-held-note-buffer, FR-023).
+TEST_CASE("NoteSelector - Interleaved repeats each random pick at every octave", "[note_selector_octave]") {
+    struct ModeCase {
+        ArpMode mode;
+        const char* name;
+    };
+    constexpr std::array<ModeCase, 4> kModes{{{ArpMode::Random, "Random"},
+                                              {ArpMode::Walk, "Walk"},
+                                              {ArpMode::Gravity, "Gravity"},
+                                              {ArpMode::Markov, "Markov"}}};
+    const auto makeSelector = [](ArpMode mode, OctaveMode octaveMode, int range) {
+        NoteSelector selector(42);
+        selector.setMarkovMatrix(makeUniformMatrix());
+        selector.setMarkovScaleContext(ScaleType::Chromatic, 0);
+        selector.setMode(mode);
+        selector.setOctaveMode(octaveMode);
+        selector.setOctaveRange(range);
+        return selector;
+    };
+    const auto isKey = [](int note) { return note == 60 || note == 64 || note == 67; };
+
+    for (const auto& c : kModes) {
+        INFO(c.name);
+        auto held = holdKeys({60, 64, 67});
+        auto selector = makeSelector(c.mode, OctaveMode::Interleaved, 3);
+        const auto notes = playSteps(selector, held, 60);
+        CAPTURE(notes);
+        std::vector<int> expected;
+        for (size_t k = 0; k < notes.size(); k += 3) {
+            expected.insert(expected.end(), {notes[k], notes[k] + 12, notes[k] + 24});
+            CHECK(isKey(notes[k]));
+        }
+        CHECK(notes == expected);
+        CHECK(std::set<int>(notes.begin(), notes.end()).size() == 9);  // every key gets its turn
+
+        // A key is released after its first octave: another key follows, from its first octave
+        const int released = playSteps(selector, held, 1).front();
+        held.noteOff(static_cast<uint8_t>(released));
+        const auto rest = playSteps(selector, held, 3);
+        CAPTURE(released, rest);
+        CHECK(rest[0] != released);
+        CHECK(isKey(rest[0]));
+        CHECK(rest == std::vector<int>{rest[0], rest[0] + 12, rest[0] + 24});
+
+        // With one octave the two modes are the same
+        const auto all = holdKeys({60, 64, 67});
+        auto sequential = makeSelector(c.mode, OctaveMode::Sequential, 1);
+        auto interleaved = makeSelector(c.mode, OctaveMode::Interleaved, 1);
+        CHECK(playSteps(interleaved, all, 30) == playSteps(sequential, all, 30));
+    }
+
+    // Sequential in Random stays: the octave goes round, with a new key on every step
+    auto random = makeSelector(ArpMode::Random, OctaveMode::Sequential, 3);
+    CHECK(playSteps(random, holdKeys({60, 64, 67}), 12) ==
+          std::vector<int>{60, 76, 84, 67, 72, 84, 60, 76, 88, 67, 76, 88});
 }
 
 }} // namespace KRATE_UNITY_ID

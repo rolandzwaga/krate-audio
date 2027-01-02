@@ -12,10 +12,11 @@
 #include <krate/dsp/processors/markov_matrices.h>
 #include <krate/dsp/primitives/held_note_buffer.h>
 
+#include <algorithm>
 #include <array>
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <vector>
 
 // Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
@@ -42,6 +43,15 @@ float rowSum(const std::array<float, kMarkovMatrixSize>& m, int row) {
 
 float cell(const std::array<float, kMarkovMatrixSize>& m, int row, int col) {
     return m[static_cast<size_t>(row) * kMarkovMatrixDim + static_cast<size_t>(col)];
+}
+
+/// True when `to` is the strongest leap (three degrees or more) out of `from` and likelier than by chance. The
+/// neighbouring degrees may weigh more: the rows are the steps of a melody (Gradus audit GRA-065).
+bool isStrongestLeap(const std::array<float, kMarkovMatrixSize>& m, int from, int to) {
+    for (int c = 0; c < static_cast<int>(kMarkovMatrixDim); ++c) {
+        if (c != to && std::abs(c - from) >= 3 && cell(m, from, c) >= cell(m, from, to)) return false;
+    }
+    return std::abs(to - from) >= 3 && cell(m, from, to) > 1.0f / 7.0f;
 }
 
 // Degree constants for readability
@@ -87,20 +97,12 @@ TEST_CASE("Markov Jazz matrix encodes ii-V-I voice leading",
           "[markov][matrices]") {
     const auto& m = getMarkovPresetMatrix(MarkovPreset::Jazz);
 
-    // ii → V should dominate the ii row
-    CHECK(cell(m, kII, kV) > 0.5f);
-    CHECK(cell(m, kII, kV) > cell(m, kII, kI));
-    CHECK(cell(m, kII, kV) > cell(m, kII, kIV));
-
-    // V → I should dominate the V row
-    CHECK(cell(m, kV, kI) > 0.4f);
-    CHECK(cell(m, kV, kI) > cell(m, kV, kII));
-
+    CHECK(isStrongestLeap(m, kII, kV));
+    CHECK(isStrongestLeap(m, kV, kI));
     // vi → ii is common in jazz (ii-V-I setup via vi)
-    CHECK(cell(m, kVI, kII) > 0.3f);
-
+    CHECK(isStrongestLeap(m, kVI, kII));
     // vii° → I (leading tone resolution)
-    CHECK(cell(m, kVII, kI) > 0.4f);
+    CHECK(isStrongestLeap(m, kVII, kI));
 }
 
 TEST_CASE("Markov Minimal matrix has strong self-loops",
@@ -147,16 +149,21 @@ TEST_CASE("Markov Classical matrix encodes I-IV-V-I circle of fifths",
           "[markov][matrices]") {
     const auto& m = getMarkovPresetMatrix(MarkovPreset::Classical);
 
-    // I → IV or V should dominate
-    CHECK(cell(m, kI, kIV) + cell(m, kI, kV) > 0.55f);
+    // I → IV or V: the likeliest leaps from I
+    for (const int fourthOrFifth : {kIV, kV}) {
+        CHECK(cell(m, kI, fourthOrFifth) > 1.0f / 7.0f);
+        CHECK(cell(m, kI, fourthOrFifth) > cell(m, kI, kVI));
+        CHECK(cell(m, kI, fourthOrFifth) > cell(m, kI, kVII));
+    }
 
     // IV → V should dominate the IV row
-    CHECK(cell(m, kIV, kV) > 0.5f);
-    CHECK(cell(m, kIV, kV) > cell(m, kIV, kI));
+    for (int d = 0; d < static_cast<int>(kMarkovMatrixDim); ++d) {
+        INFO("degree=" << d);
+        CHECK((d == kV || cell(m, kIV, kV) > cell(m, kIV, d)));
+    }
 
-    // V → I should dominate the V row (strong cadential pull)
-    CHECK(cell(m, kV, kI) > 0.5f);
-    CHECK(cell(m, kV, kI) > cell(m, kV, kIV));
+    // V → I: the cadence
+    CHECK(isStrongestLeap(m, kV, kI));
 }
 
 TEST_CASE("Markov Custom preset returns Uniform as fallback",
@@ -171,7 +178,8 @@ TEST_CASE("Markov Custom preset returns Uniform as fallback",
 // Gradus audit GRA-009: a degree that is not held gave its probability to the nearest held one, so in the default
 // Chromatic scale the top key of a triad took 72 to 85 % of the steps. The expected shares are the stationary
 // distribution of the chain watched only on the held degrees: pi_j over the sum of pi of the held degrees
-// (Y. Q. Zhao, arXiv:2101.11657, Definition 3.1 and Lemma 3.1).
+// (Y. Q. Zhao, arXiv:2101.11657, Definition 3.1 and Lemma 3.1). They are computed from the matrix, so they hold for
+// every table of a preset.
 TEST_CASE("NoteSelector - Markov keeps the chain's proportions when degrees are not held", "[note_selector_markov]") {
     using Krate::DSP::ScaleType;
     struct Chain {
@@ -179,18 +187,36 @@ TEST_CASE("NoteSelector - Markov keeps the chain's proportions when degrees are 
         MarkovPreset preset;
         ScaleType scale;
         std::vector<uint8_t> keys;
-        std::vector<double> shares;
+        std::vector<size_t> degrees;  // of the keys
     };
     const std::vector<Chain> chains{
-        {"Jazz on C E G, Chromatic", MarkovPreset::Jazz, ScaleType::Chromatic, {60, 64, 67}, {0.52, 0.32, 0.16}},
-        {"Uniform on C E G, Chromatic", MarkovPreset::Uniform, ScaleType::Chromatic, {60, 64, 67},
-         {1.0 / 3.0, 1.0 / 3.0, 1.0 / 3.0}},
-        {"Classical on C F A, C major", MarkovPreset::Classical, ScaleType::Major, {60, 65, 69}, {0.48, 0.35, 0.17}},
+        {"Jazz on C E G, Chromatic", MarkovPreset::Jazz, ScaleType::Chromatic, {60, 64, 67}, {0, 1, 2}},
+        {"Uniform on C E G, Chromatic", MarkovPreset::Uniform, ScaleType::Chromatic, {60, 64, 67}, {0, 1, 2}},
+        {"Classical on C F A, C major", MarkovPreset::Classical, ScaleType::Major, {60, 65, 69}, {0, 3, 5}},
         {"Jazz on all seven degrees, C major", MarkovPreset::Jazz, ScaleType::Major, {60, 62, 64, 65, 67, 69, 71},
-         {0.23, 0.14, 0.07, 0.15, 0.23, 0.13, 0.05}},
+         {0, 1, 2, 3, 4, 5, 6}},
+    };
+    // The stationary distribution of a preset's chain, by running the distribution through the matrix
+    const auto stationaryOf = [](MarkovPreset preset) {
+        const auto& m = getMarkovPresetMatrix(preset);
+        std::array<double, kMarkovMatrixDim> pi{};
+        pi.fill(1.0 / static_cast<double>(kMarkovMatrixDim));
+        for (int i = 0; i < 2000; ++i) {
+            std::array<double, kMarkovMatrixDim> next{};
+            for (size_t from = 0; from < kMarkovMatrixDim; ++from) {
+                for (size_t to = 0; to < kMarkovMatrixDim; ++to) {
+                    next[to] += pi[from] * static_cast<double>(m[from * kMarkovMatrixDim + to]);
+                }
+            }
+            pi = next;
+        }
+        return pi;
     };
     constexpr int kSteps = 20000;
     for (const auto& chain : chains) {
+        const auto pi = stationaryOf(chain.preset);
+        double heldShare = 0.0;
+        for (const size_t degree : chain.degrees) heldShare += pi[degree];
         Krate::DSP::HeldNoteBuffer held;
         for (const uint8_t key : chain.keys) held.noteOn(key, 100);
 
@@ -208,8 +234,68 @@ TEST_CASE("NoteSelector - Markov keeps the chain's proportions when degrees are 
         }
         for (size_t k = 0; k < chain.keys.size(); ++k) {
             INFO(chain.name << ": key " << static_cast<int>(chain.keys[k]));
-            CHECK(static_cast<double>(plays[chain.keys[k]]) / kSteps == Catch::Approx(chain.shares[k]).margin(0.03));
+            CHECK(static_cast<double>(plays[chain.keys[k]]) / kSteps == Catch::Approx(pi[chain.degrees[k]] / heldShare).margin(0.03));
         }
+    }
+}
+
+// Gradus audit GRA-065: the rows of Jazz and Classical are successions of chord roots, but the mode plays them as the
+// notes of a melody, where small steps prevail (J. M. McBride et al., arXiv:2408.12635v4, "Scalar motion dominates in
+// melodies"; the matrix of a single voice clusters along its diagonal, V. Dawin and D. Volchenkov, arXiv:1004.4198,
+// section 2). On a full scale they leapt more than Uniform and as much as Ambient, the preset for wide jumps.
+TEST_CASE("NoteSelector - Markov Jazz and Classical move mostly by step", "[note_selector_markov][matrices]") {
+    struct Motion {
+        double steps = 0.0;     ///< share of moves to a neighbouring degree
+        double leaps = 0.0;     ///< share of moves over three degrees or more
+        double meanSize = 0.0;  ///< degrees per move, a repeat is 0
+    };
+    const auto motionOf = [](MarkovPreset preset) {
+        const std::vector<int> scale{60, 62, 64, 65, 67, 69, 71};  // C major, all seven degrees held
+        Krate::DSP::HeldNoteBuffer held;
+        for (const int key : scale) held.noteOn(static_cast<uint8_t>(key), 100);
+        Krate::DSP::NoteSelector selector(42);
+        selector.setMarkovMatrix(getMarkovPresetMatrix(preset));
+        selector.setMarkovScaleContext(Krate::DSP::ScaleType::Major, 0);
+        selector.setMode(Krate::DSP::ArpMode::Markov);
+        selector.setOctaveRange(1);
+
+        const auto nextDegree = [&]() {
+            const auto r = selector.advance(held);
+            REQUIRE(r.count == 1);
+            return static_cast<int>(std::find(scale.begin(), scale.end(), static_cast<int>(r.notes[0])) - scale.begin());
+        };
+        constexpr int kMoves = 20000;
+        std::array<int, 8> movesOfSize{};
+        int previous = nextDegree();
+        for (int i = 0; i < kMoves; ++i) {
+            const int degree = nextDegree();
+            ++movesOfSize[static_cast<size_t>(std::abs(degree - previous))];
+            previous = degree;
+        }
+        Motion motion;
+        motion.steps = static_cast<double>(movesOfSize[1]) / kMoves;
+        for (size_t size = 1; size < movesOfSize.size(); ++size) {
+            const double share = static_cast<double>(movesOfSize[size]) / kMoves;
+            if (size >= 3) motion.leaps += share;
+            motion.meanSize += static_cast<double>(size) * share;
+        }
+        return motion;
+    };
+
+    const Motion uniform = motionOf(MarkovPreset::Uniform);
+    const Motion ambient = motionOf(MarkovPreset::Ambient);
+    const Motion minimal = motionOf(MarkovPreset::Minimal);
+    for (const auto preset : {MarkovPreset::Jazz, MarkovPreset::Classical}) {
+        const Motion motion = motionOf(preset);
+        INFO((preset == MarkovPreset::Jazz ? "Jazz" : "Classical")
+             << ": steps " << motion.steps << ", leaps " << motion.leaps << ", mean size " << motion.meanSize
+             << "; leaps of Uniform " << uniform.leaps << ", Ambient " << ambient.leaps << ", Minimal " << minimal.leaps
+             << "; mean size of Uniform " << uniform.meanSize);
+        CHECK(motion.steps > motion.leaps);
+        CHECK(motion.leaps < uniform.leaps);
+        CHECK(motion.leaps < ambient.leaps);
+        CHECK(motion.meanSize < uniform.meanSize);
+        CHECK(motion.leaps > minimal.leaps);  // not a second Minimal: the cadences are still there
     }
 }
 

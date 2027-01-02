@@ -73,6 +73,12 @@ struct MidiDelayStepConfig {
 /// All methods are noexcept. Zero heap allocation. Fixed-size pending buffer
 /// that, when full, drops the chain with the quietest next repeat.
 ///
+/// @par Echo length
+/// Repeat k lasts as long as the note it repeats times the gate scale to the
+/// power k (GRA-058). It starts with the length the arp has scheduled
+/// (ArpEvent::gateSamples); when that note ends, all echoes of it that have not
+/// ended take its real length, and one that is too long by then ends at once.
+///
 /// @par One owner per pitch
 /// The events carry no note id, so a receiver knows a note only by its pitch.
 /// The arp note has priority: an echo due on a pitch the arp is sounding is
@@ -116,7 +122,7 @@ public:
     {
         pendingCount_ = 0;
         emergencyNoteOffCount_ = 0;
-        arpSounding_.fill(false);
+        arpNotes_.fill({});
         tempoBPM_ = 0.0;
     }
 
@@ -131,7 +137,7 @@ public:
     /// without their NoteOffs, and a pitch left marked would never echo again.
     void flushWithNoteOffs() noexcept
     {
-        arpSounding_.fill(false);
+        arpNotes_.fill({});
         size_t writeIdx = 0;
         for (size_t i = 0; i < pendingCount_; ++i) {
             auto& echo = pendingEchoes_[i];
@@ -272,8 +278,10 @@ private:
         bool noteOffEmitted{false};
 
         // The chain the repeat belongs to
+        uint64_t source{0};            ///< Which note of the arp it repeats (ArpNote::source)
         uint8_t sourceNote{0};
         uint8_t sourceVelocity{0};
+        double sourceLength{1.0};      ///< Samples: the scheduled length, from the note's end on the real one
         int repeat{0};                 ///< 1 = the first echo
         int feedbackCount{0};
         int pitchShift{0};
@@ -286,6 +294,12 @@ private:
         int64_t origin{0};             ///< The source note (from block start), plus originFraction
         double originFraction{0.0};    ///< What a tempo change left over, so many of them add up to no error
         double noteOffFraction{0.0};   ///< The same for the NoteOff of an echo that sounds
+    };
+
+    /// The arp note that sounds on a pitch: it passed through and its NoteOff has not.
+    struct ArpNote {
+        uint64_t source{0};            ///< Counts the notes, so that a repeated pitch keeps its chains apart; 0: none
+        int64_t struckAt{0};           ///< From block start
     };
 
     // =========================================================================
@@ -315,12 +329,43 @@ private:
             if (endSoundingEchoes(event.note, now, outputEvents, outCount, stealLimit)) {
                 removeFinishedEchoes();
             }
+            strikeSource(event.note, echoOrigin);
             scheduleEchoes(ctx, event, event.delayStep, echoOrigin, now, outputEvents, outCount, stealLimit);
-        }
-        if (event.note < arpSounding_.size()) {
-            arpSounding_[event.note] = event.type == ArpEvent::Type::NoteOn;
+        } else if (event.type == ArpEvent::Type::NoteOff) {
+            endSource(event.note, echoOrigin);
         }
         outputEvents[outCount++] = event;
+    }
+
+    /// @brief The arp strikes `note` at sample `at`, which ends the note before it on
+    ///        that pitch. A second strike at the same sample is the same note: both end
+    ///        together, and so do the chains of both.
+    void strikeSource(uint8_t note, int64_t at) noexcept
+    {
+        if (note >= arpNotes_.size()) return;
+        if (arpNotes_[note].source != 0 && arpNotes_[note].struckAt == at) return;
+        endSource(note, at);
+        arpNotes_[note] = ArpNote{.source = ++lastSource_, .struckAt = at};
+    }
+
+    /// @brief The arp note on `note` ends at sample `at`: its echoes that have not
+    ///        ended take its real length (one that is too long already ends now).
+    void endSource(uint8_t note, int64_t at) noexcept
+    {
+        if (note >= arpNotes_.size()) return;
+        const ArpNote ended = std::exchange(arpNotes_[note], ArpNote{});
+        if (ended.source == 0) return;
+        for (size_t i = 0; i < pendingCount_; ++i) {
+            auto& echo = pendingEchoes_[i];
+            if (echo.source != ended.source || echo.noteOffEmitted) continue;
+            echo.sourceLength = static_cast<double>(std::max(int64_t{1}, at - ended.struckAt));
+            if (echo.noteOnEmitted) {
+                echo.noteOffRemaining = std::max(at, echo.noteOnRemaining + echoLength(echo));
+                echo.noteOffFraction = 0.0;
+            } else {
+                placeRepeat(echo);
+            }
+        }
     }
 
     void scheduleEchoes(
@@ -342,8 +387,10 @@ private:
         if (std::llround(delayExact) <= 0) return;
 
         PendingEcho echo{
+            .source = sourceEvent.note < arpNotes_.size() ? arpNotes_[sourceEvent.note].source : 0,
             .sourceNote = sourceEvent.note,
             .sourceVelocity = sourceEvent.velocity,
+            .sourceLength = static_cast<double>(std::max(sourceEvent.gateSamples, int32_t{1})),
             .feedbackCount = std::clamp(config.feedbackCount, 0, kMaxFeedback),
             .pitchShift = std::clamp(config.pitchShiftPerRepeat, -24, 24),
             .velocityRetain = 1.0f - std::clamp(config.velocityDecay, 0.0f, 1.0f),
@@ -365,7 +412,7 @@ private:
         // Iterative multiplication avoids std::pow on audio thread
         // float-state-ok: once per repeat, at most 16 times a chain
         echo.velocityFactor *= echo.velocityRetain;
-        // At most kMaxGateScaling: no echo is longer than 1.6 delay times (GRA-004)
+        // At most kMaxGateScaling: no echo is longer than twice its note (GRA-004)
         // float-state-ok: as above
         echo.gateFactor = std::min(echo.gateFactor * echo.gateScale, kMaxGateScaling);
 
@@ -379,16 +426,20 @@ private:
         return true;
     }
 
+    /// @brief The length of a repeat: its source note's times the gate scale it has reached.
+    [[nodiscard]] static int64_t echoLength(const PendingEcho& echo) noexcept
+    {
+        return std::max(int64_t{1}, static_cast<int64_t>(std::llround(
+                                        echo.sourceLength * static_cast<double>(echo.gateFactor))));
+    }
+
     /// @brief Set the NoteOn and NoteOff time of a waiting repeat from its chain.
     static void placeRepeat(PendingEcho& echo) noexcept
     {
-        // Base gate: 80% of delay time (so echoes don't overlap by default)
-        const double gateExact = echo.delaySamples * 0.8 * static_cast<double>(echo.gateFactor);
         echo.noteOnRemaining = echo.origin
                              + static_cast<int64_t>(std::llround(
                                    echo.originFraction + static_cast<double>(echo.repeat) * echo.delaySamples));
-        echo.noteOffRemaining =
-            echo.noteOnRemaining + std::max(int64_t{1}, static_cast<int64_t>(std::llround(gateExact)));
+        echo.noteOffRemaining = echo.noteOnRemaining + echoLength(echo);
     }
 
     /// @brief Leave a waiting repeat out: its entry goes on to the next one, or is finished without an event.
@@ -422,6 +473,7 @@ private:
             } else {
                 scale(echo.origin, echo.originFraction);
                 echo.delaySamples *= ratio;
+                echo.sourceLength *= ratio;
                 placeRepeat(echo);
             }
         }
@@ -542,7 +594,7 @@ private:
     bool claimPitch(size_t index, int64_t t, bool& gaveWay) noexcept
     {
         auto& echo = pendingEchoes_[index];
-        if (arpSounding_[echo.note]) {
+        if (arpNotes_[echo.note].source != 0) {
             skipRepeat(echo);
             gaveWay = true;
             return false;
@@ -652,6 +704,9 @@ private:
     void advanceAndCompact(size_t blockSize) noexcept
     {
         const auto bs = static_cast<int64_t>(blockSize);
+        for (ArpNote& note : arpNotes_) {
+            note.struckAt -= bs;
+        }
         size_t writeIdx = 0;
 
         for (size_t i = 0; i < pendingCount_; ++i) {
@@ -789,7 +844,8 @@ private:
     size_t pendingCount_{0};
     std::array<uint8_t, kMaxEmergencyNoteOffs> emergencyNoteOffs_{};
     size_t emergencyNoteOffCount_{0};
-    std::array<bool, 128> arpSounding_{};  ///< Per pitch: an arp note passed through and its NoteOff has not
+    std::array<ArpNote, 128> arpNotes_{};  ///< Per pitch
+    uint64_t lastSource_{0};               ///< ArpNote::source of the last note struck
     double tempoBPM_{0.0};                 ///< The last call's tempo (followTempo); 0: none yet
 };
 

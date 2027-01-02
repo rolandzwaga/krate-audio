@@ -546,6 +546,7 @@ void ArpeggiatorCore::fireSubStep([[maybe_unused]] const BlockContext& ctx,
 
         // 078-ratchet-swing: advance sub-step index to the sub-step being fired
         ++ratchetSubStepIndex_;
+        const size_t subGate = ratchetGateDurations_[ratchetSubStepIndex_];
 
         // v1.5: Ratchet Velocity Decay — each sub-step applies decay^n to velocity.
         // ratchetDecay_ is 0.0-1.0 (UI 0-100%). factor = (1.0 - decay)^subStepIndex.
@@ -565,6 +566,21 @@ void ArpeggiatorCore::fireSubStep([[maybe_unused]] const BlockContext& ctx,
             return static_cast<uint8_t>(std::clamp(scaled, 1.0f, 127.0f));
         };
 
+        // For the last sub-step, check look-ahead: if next step is Tie/Slide,
+        // suppress the gate noteOff so the note sustains into the next step (FR-022).
+        // Sub-steps 0 through N-2 always schedule their noteOffs normally.
+        bool suppressGateNoteOff = false;
+        if (ratchetIsLastSubStep_) {
+            uint8_t nextModFlags = modifierLane_.getStep(modifierLane_.currentStep());
+            bool nextStepIsTie = (nextModFlags & kStepActive) != 0 &&
+                                 (nextModFlags & kStepTie) != 0;
+            bool nextStepIsSlide = (nextModFlags & kStepActive) != 0 &&
+                                   (nextModFlags & kStepSlide) != 0;
+            suppressGateNoteOff = nextStepIsTie || nextStepIsSlide;
+        }
+        const int32_t gateSamples = gateSamplesOf(
+            suppressGateNoteOff ? heldLength(ratchetSubStepDurations_[ratchetSubStepIndex_]) : subGate);
+
         // (2) Emit noteOn for ratcheted note(s)
         if (ratchetNoteCount_ > 1) {
             // Chord mode: emit noteOn for all chord notes
@@ -577,7 +593,8 @@ void ArpeggiatorCore::fireSubStep([[maybe_unused]] const BlockContext& ctx,
                     .velocity = applyDecay(ratchetVelocities_[i]),
                     .sampleOffset = sampleOffset + strumOffsetFor(i),
                     .legato = false,  // Sub-steps after first are never legato
-                    .delayStep = stepDelayStep_};
+                    .delayStep = stepDelayStep_,
+                    .gateSamples = gateSamples};
                 if (!emitOrDefer(noteOn, position, outputEvents, eventCount, maxEvents)) break;
             }
             // Update currentArpNotes_ tracking
@@ -594,7 +611,8 @@ void ArpeggiatorCore::fireSubStep([[maybe_unused]] const BlockContext& ctx,
                     .velocity = applyDecay(ratchetVelocity_),
                     .sampleOffset = sampleOffset,
                     .legato = false,  // Sub-steps after first are never legato
-                    .delayStep = stepDelayStep_};
+                    .delayStep = stepDelayStep_,
+                    .gateSamples = gateSamples};
             }
             currentArpNotes_[0] = ratchetNote_;
             currentArpNoteCount_ = 1;
@@ -602,20 +620,6 @@ void ArpeggiatorCore::fireSubStep([[maybe_unused]] const BlockContext& ctx,
 
         // (3) Schedule pending noteOff using per-sub-step gate duration
         // 078-ratchet-swing: use ratchetGateDurations_[ratchetSubStepIndex_]
-        // For the last sub-step, check look-ahead: if next step is Tie/Slide,
-        // suppress the gate noteOff so the note sustains into the next step (FR-022).
-        // Sub-steps 0 through N-2 always schedule their noteOffs normally.
-        bool suppressGateNoteOff = false;
-        if (ratchetIsLastSubStep_) {
-            uint8_t nextModFlags = modifierLane_.getStep(modifierLane_.currentStep());
-            bool nextStepIsTie = (nextModFlags & kStepActive) != 0 &&
-                                 (nextModFlags & kStepTie) != 0;
-            bool nextStepIsSlide = (nextModFlags & kStepActive) != 0 &&
-                                   (nextModFlags & kStepSlide) != 0;
-            suppressGateNoteOff = nextStepIsTie || nextStepIsSlide;
-        }
-
-        const size_t subGate = ratchetGateDurations_[ratchetSubStepIndex_];
         if (!suppressGateNoteOff) {
             if (ratchetNoteCount_ > 1) {
                 // v1.5: Apply strum offset to each chord note's gate duration
@@ -1355,6 +1359,8 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
             bool nextStepIsSlide = (nextModFlags & kStepActive) != 0 &&
                                    (nextModFlags & kStepSlide) != 0;
             bool suppressGateNoteOff = nextStepIsTie || nextStepIsSlide;
+            const int32_t gateSamples = gateSamplesOf(suppressGateNoteOff
+                ? heldLength(currentStepDuration_ - static_cast<size_t>(humanizeDelay)) : gateDuration);
 
             // setSlideReleasesPrevious: the notes a Slide step slides from. A pitch this step strikes again is released
             // before the new NoteOns (after them its NoteOff would end the new note), every other one after them, so a
@@ -1441,7 +1447,8 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
                         .velocity = result.velocities[emittedNoteOns],
                         .sampleOffset = humanizedSampleOffset + strumOffsetFor(emittedNoteOns),
                         .legato = isSlide,  // legato on first sub-step if Slide
-                        .delayStep = stepDelayStep_};
+                        .delayStep = stepDelayStep_,
+                        .gateSamples = gateSamplesOf(ratchetGateDurations_[0])};
                     if (!emitOrDefer(noteOn, samplesProcessed, outputEvents, eventCount, maxEvents)) break;
                 }
 
@@ -1502,7 +1509,8 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
                             .velocity = result.velocities[i],
                             .sampleOffset = humanizedSampleOffset + strumOffsetFor(i),
                             .legato = true,  // legato=true
-                            .delayStep = stepDelayStep_};
+                            .delayStep = stepDelayStep_,
+                            .gateSamples = gateSamples};
                         if (!emitOrDefer(noteOn, samplesProcessed, outputEvents, eventCount, maxEvents)) break;
                     }
                     // Track all new chord notes as currently sounding
@@ -1517,7 +1525,8 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
                                                .velocity = result.velocities[0],
                                                .sampleOffset = humanizedSampleOffset,
                                                .legato = true,  // legato=true
-                                               .delayStep = stepDelayStep_},
+                                               .delayStep = stepDelayStep_,
+                                               .gateSamples = gateSamples},
                                       samplesProcessed, outputEvents, eventCount, maxEvents);
                     // Replace the previous note tracking with the new note
                     currentArpNotes_[0] = result.notes[0];
@@ -1591,7 +1600,8 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
                         .note = result.notes[emittedNoteOns],
                         .velocity = result.velocities[emittedNoteOns],
                         .sampleOffset = humanizedSampleOffset + strumOffsetFor(emittedNoteOns),
-                        .delayStep = stepDelayStep_};
+                        .delayStep = stepDelayStep_,
+                        .gateSamples = gateSamples};
                     if (!emitOrDefer(noteOn, samplesProcessed, outputEvents, eventCount, maxEvents)) break;
                 }
 
@@ -1641,7 +1651,8 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
                                          .note = result.notes[0],
                                          .velocity = result.velocities[0],
                                          .sampleOffset = humanizedSampleOffset,
-                                         .delayStep = stepDelayStep_},
+                                         .delayStep = stepDelayStep_,
+                                         .gateSamples = gateSamples},
                                 samplesProcessed, outputEvents, eventCount, maxEvents)) {
 
                     // Track currently sounding note (FR-025). The store must sit

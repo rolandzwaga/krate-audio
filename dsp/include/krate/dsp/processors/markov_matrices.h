@@ -24,10 +24,10 @@ namespace Krate::DSP {
 /// @brief Named presets for the Markov transition matrix.
 enum class MarkovPreset : uint8_t {
     Uniform = 0,    ///< Flat baseline — every transition equally likely
-    Jazz,           ///< ii–V–I voice leading bias
+    Jazz,           ///< Stepwise melody with ii–V–I leaps
     Minimal,        ///< Strong self-loops + ±1 step motion
     Ambient,        ///< Favors wide jumps (3+ degree distance)
-    Classical,      ///< I–IV–V–I circle-of-fifths bias
+    Classical,      ///< Stepwise melody with I–IV–V–I leaps
     Custom          ///< Sentinel — values come from user-edited cell params
 };
 
@@ -47,23 +47,27 @@ inline constexpr std::array<float, kMarkovMatrixSize> kMarkovUniform = {{
     1.f/7, 1.f/7, 1.f/7, 1.f/7, 1.f/7, 1.f/7, 1.f/7,   // from vii°
 }};
 
-/// Jazz matrix: biased toward ii→V→I voice leading plus common turnarounds.
-/// - I (0): favors IV (3) and vi (5); some ii (1) and V (4).
-/// - ii (1): strongly favors V (4).
-/// - iii (2): resolves to vi (5) or IV (3).
-/// - IV (3): favors V (4) or back to I (0).
-/// - V (4): strongly resolves to I (0).
-/// - vi (5): favors ii (1) (common ii-V-I setup).
-/// - vii° (6): resolves to I (0).
+/// Jazz matrix: a melody that moves mostly to the neighbouring degrees and leaps
+/// by the chord roots of ii→V→I and its turnarounds. The chain plays single notes,
+/// and melodies consist mostly of small intervals (J. M. McBride et al.,
+/// arXiv:2408.12635v4, "Scalar motion dominates in melodies"; V. Dawin and
+/// D. Volchenkov, arXiv:1004.4198, section 2: the matrix of a single voice
+/// clusters along its diagonal). Chord roots alone leapt as much as Ambient (GRA-065).
+/// The strongest leap of each row:
+/// - I (0): IV (3) and vi (5), some V (4).
+/// - ii (1): V (4). V (4): I (0). vii° (6): I (0).
+/// - iii (2): vi (5).
+/// - vi (5): ii (1) (common ii-V-I setup).
+/// IV (3) goes on to its neighbour V (4).
 inline constexpr std::array<float, kMarkovMatrixSize> kMarkovJazz = {{
     // I      ii     iii    IV     V      vi     vii°
-    0.10f, 0.20f, 0.05f, 0.25f, 0.15f, 0.20f, 0.05f,   // from I   -> 1.00
-    0.05f, 0.05f, 0.05f, 0.10f, 0.60f, 0.10f, 0.05f,   // from ii  -> 1.00
-    0.05f, 0.10f, 0.05f, 0.30f, 0.10f, 0.35f, 0.05f,   // from iii -> 1.00
-    0.20f, 0.05f, 0.05f, 0.05f, 0.50f, 0.10f, 0.05f,   // from IV  -> 1.00
-    0.55f, 0.05f, 0.10f, 0.10f, 0.05f, 0.10f, 0.05f,   // from V   -> 1.00
-    0.10f, 0.45f, 0.10f, 0.15f, 0.10f, 0.05f, 0.05f,   // from vi  -> 1.00
-    0.55f, 0.05f, 0.10f, 0.10f, 0.10f, 0.05f, 0.05f,   // from vii°-> 1.00
+    0.05f, 0.45f, 0.05f, 0.15f, 0.10f, 0.15f, 0.05f,   // from I    -> 1.00
+    0.25f, 0.05f, 0.25f, 0.05f, 0.30f, 0.05f, 0.05f,   // from ii   -> 1.00
+    0.05f, 0.30f, 0.05f, 0.35f, 0.05f, 0.15f, 0.05f,   // from iii  -> 1.00
+    0.10f, 0.05f, 0.30f, 0.05f, 0.40f, 0.05f, 0.05f,   // from IV   -> 1.00
+    0.30f, 0.05f, 0.05f, 0.25f, 0.05f, 0.25f, 0.05f,   // from V    -> 1.00
+    0.05f, 0.25f, 0.05f, 0.05f, 0.30f, 0.05f, 0.25f,   // from vi   -> 1.00
+    0.30f, 0.05f, 0.05f, 0.05f, 0.05f, 0.45f, 0.05f,   // from vii° -> 1.00
 }};
 
 /// Minimal matrix: strong self-loops (stays on the current degree) plus ±1
@@ -92,20 +96,21 @@ inline constexpr std::array<float, kMarkovMatrixSize> kMarkovAmbient = {{
     0.05f, 0.15f, 0.25f, 0.25f, 0.15f, 0.10f, 0.05f,   // from vii° -> 1.00
 }};
 
-/// Classical matrix: I–IV–V–I circle-of-fifths progression bias.
-/// - I (0): heavily favors IV (3) and V (4).
-/// - IV (3): favors V (4).
-/// - V (4): resolves strongly to I (0).
+/// Classical matrix: a melody that moves mostly to the neighbouring degrees (see
+/// kMarkovJazz) and leaps by the chord roots of I–IV–V–I.
+/// - I (0): leaps to IV (3) and V (4).
+/// - IV (3): favors its neighbour V (4).
+/// - V (4) and vii° (6): leap to I (0).
 /// - Other degrees: moderate flow toward the I/IV/V axis.
 inline constexpr std::array<float, kMarkovMatrixSize> kMarkovClassical = {{
     // I      ii     iii    IV     V      vi     vii°
-    0.05f, 0.10f, 0.05f, 0.35f, 0.30f, 0.10f, 0.05f,   // from I    -> 1.00
-    0.10f, 0.05f, 0.05f, 0.15f, 0.55f, 0.05f, 0.05f,   // from ii   -> 1.00
-    0.10f, 0.05f, 0.05f, 0.35f, 0.10f, 0.30f, 0.05f,   // from iii  -> 1.00
-    0.15f, 0.05f, 0.05f, 0.05f, 0.60f, 0.05f, 0.05f,   // from IV   -> 1.00
-    0.60f, 0.05f, 0.05f, 0.10f, 0.05f, 0.10f, 0.05f,   // from V    -> 1.00
-    0.10f, 0.15f, 0.05f, 0.30f, 0.25f, 0.05f, 0.10f,   // from vi   -> 1.00
-    0.55f, 0.05f, 0.10f, 0.10f, 0.10f, 0.05f, 0.05f,   // from vii° -> 1.00
+    0.05f, 0.35f, 0.05f, 0.25f, 0.20f, 0.05f, 0.05f,   // from I    -> 1.00
+    0.30f, 0.05f, 0.20f, 0.05f, 0.30f, 0.05f, 0.05f,   // from ii   -> 1.00
+    0.05f, 0.25f, 0.05f, 0.35f, 0.05f, 0.20f, 0.05f,   // from iii  -> 1.00
+    0.10f, 0.05f, 0.25f, 0.05f, 0.45f, 0.05f, 0.05f,   // from IV   -> 1.00
+    0.35f, 0.05f, 0.05f, 0.25f, 0.05f, 0.20f, 0.05f,   // from V    -> 1.00
+    0.05f, 0.10f, 0.05f, 0.15f, 0.35f, 0.05f, 0.25f,   // from vi   -> 1.00
+    0.30f, 0.05f, 0.05f, 0.05f, 0.05f, 0.45f, 0.05f,   // from vii° -> 1.00
 }};
 
 } // namespace detail

@@ -188,6 +188,51 @@ tresult PLUGIN_API Processor::setupProcessing(ProcessSetup& setup)
     return AudioEffect::setupProcessing(setup);
 }
 
+namespace {
+
+/// The longest note the arp can play with these settings, in ms (GRA-058). Released keys end every note, so this is the
+/// most an echo can repeat; a tempo or a setting that changes under a note is not covered.
+[[nodiscard]] double longestNoteMs(const ArpeggiatorParams& params, double tempoBPM) noexcept
+{
+    constexpr auto kRelaxed = std::memory_order_relaxed;
+    // The gate, in steps. Spice raises a gate lane step to 1 at most, Humanize lengthens a gate by a tenth.
+    double gateLane = 1.0;
+    const int gateSteps = std::clamp(params.gateLaneLength.load(kRelaxed), 1, 32);
+    for (size_t i = 0; i < static_cast<size_t>(gateSteps); ++i) {
+        gateLane = std::max(gateLane, static_cast<double>(params.gateLaneSteps[i].load(kRelaxed)));
+    }
+    double steps = static_cast<double>(params.gateLength.load(kRelaxed)) / 100.0 * gateLane
+                 * (1.0 + 0.1 * static_cast<double>(params.humanize.load(kRelaxed)));
+
+    // Tied steps hold the note they follow; a Slide step holds it until its own last note has started.
+    const int modSteps = std::clamp(params.modifierLaneLength.load(kRelaxed), 1, 32);
+    int run = 0;
+    int longestRun = 0;
+    for (int i = 0; i < 2 * modSteps; ++i) {  // twice round: a run may cross the end of the lane
+        const int flags = params.modifierLaneSteps[static_cast<size_t>(i % modSteps)].load(kRelaxed);
+        const bool active = (flags & kStepActive) != 0;
+        run = (active && (flags & kStepTie) != 0) ? std::min(run + 1, modSteps) : 0;
+        longestRun = std::max(longestRun, run);
+        if (active && (flags & kStepSlide) != 0) steps = std::max(steps, 2.0);
+    }
+    if (longestRun > 0) {
+        const auto speed = static_cast<double>(params.modifierLaneSpeed.load(kRelaxed));
+        const bool oneToOne = speed == 1.0 && params.modifierLaneJitter.load(kRelaxed) == 0
+                           && !params.speedCurveEnabledFlags[3].load(kRelaxed);
+        // A lane that does not move one step with each arp step: at most one pass of the lane
+        const double tied = oneToOne ? static_cast<double>(longestRun)
+                                     : static_cast<double>(modSteps) / std::clamp(speed, 0.25, 1.0);
+        steps = std::max(steps, 1.0 + tied);
+    }
+
+    const double stepMs = params.tempoSync.load(kRelaxed)
+        ? static_cast<double>(dropdownToDelayMs(params.noteValue.load(kRelaxed), tempoBPM))
+        : 1000.0 / std::max(static_cast<double>(params.freeRate.load(kRelaxed)), 0.5);
+    return steps * stepMs * (1.0 + static_cast<double>(params.swing.load(kRelaxed)) / 100.0);
+}
+
+} // namespace
+
 // BR-136 (block-rate design 2.6): kInfiniteTail while Latch is Hold or Add (the arp
 // plays on after the keys are released) or the Source is Sequencer (it plays from the
 // transport with no key). Otherwise the audition voice's release plus the longest
@@ -195,8 +240,9 @@ tresult PLUGIN_API Processor::setupProcessing(ProcessSetup& setup)
 // (toNextRepeat): with d the step's delay (calculateDelayMs: Free clamp(ms, 10, 2000),
 // Synced the note value at the last call's tempo), n the repeats (0 to 16) that a source
 // of velocity 127 has before the decay takes one below velocity 1, and g = clamp(gate
-// scaling, 0.1, 2), the last echo ends n x d + 0.8 x d x min(g^n, 2) ms after its source
-// step; the powers by repeated multiplication, as toNextRepeat does.
+// scaling, 0.1, 2), echo k of a note of length L ends k x d + L x min(g^k, 2) ms after its
+// source step; the powers by repeated multiplication, as toNextRepeat does. L is the longest
+// note the settings allow (longestNoteMs); with a small g the first echoes can end last.
 // Relaxed atomics and processSetup.sampleRate only: no allocation, no lock, any host thread.
 uint32 PLUGIN_API Processor::getTailSamples()
 {
@@ -207,6 +253,7 @@ uint32 PLUGIN_API Processor::getTailSamples()
     }
 
     const double tempo = tailTempoBPM_.load(kRelaxed);
+    const double noteMs = longestNoteMs(arpParams_, tempo);
     double echoMs = 0.0;
     for (size_t i = 0; i < MidiNoteDelay::kMaxSteps; ++i) {
         const Krate::DSP::MidiDelayStepConfig cfg = delayStepConfig(static_cast<int>(i));
@@ -228,9 +275,7 @@ uint32 PLUGIN_API Processor::getTailSamples()
             ++n;
             velocityFactor *= retain;
             gn = std::min(gn * g, static_cast<double>(MidiNoteDelay::kMaxGateScaling));
-        }
-        if (n > 0) {
-            echoMs = std::max(echoMs, static_cast<double>(n) * d + 0.8 * d * gn);
+            echoMs = std::max(echoMs, static_cast<double>(n) * d + noteMs * gn);
         }
     }
     const double seconds = (static_cast<double>(AuditionVoice::kReleaseMs) + echoMs) / 1000.0;
