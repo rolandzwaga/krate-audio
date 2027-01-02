@@ -673,10 +673,11 @@ TEST_CASE("FR-021a: minBLAMP correction applied at reversal",
     REQUIRE(maxAbs > 0.0f); // Should produce non-zero output
 }
 
-TEST_CASE("SC-005: reverse sync fundamental = master, max step <= 0.1 at sync points",
+TEST_CASE("SC-005: reverse sync repeats every two master periods, max step <= 0.1 at sync points",
           "[SyncOscillator][reverse][continuity]") {
     // Reverse sync should have:
-    // 1. Fundamental at master frequency
+    // 1. Fundamental at half the master frequency: the slave runs one master
+    //    period forwards and the next one backwards
     // 2. No step discontinuities > 0.1 AT SYNC POINTS specifically
     //    (the slave still has natural sawtooth wraps with ~2.0 step, which
     //    are minBLEP-corrected but not eliminated in the naive waveform)
@@ -716,20 +717,8 @@ TEST_CASE("SC-005: reverse sync fundamental = master, max step <= 0.1 at sync po
     // For Sine at 660 Hz / 44100 Hz, the max slope per sample is
     // 2*pi*660/44100 ~ 0.094, so max step ~ 0.094 per sample in normal
     // traversal. At reversal, the slope changes sign but the VALUE is
-    // continuous. The minBLAMP correction stamps a derivative correction
-    // which has some overshoot (minimum-phase filter ring ~18% of step
-    // height, concentrated post-transition), causing slightly larger
-    // sample-to-sample steps near the correction point.
-    // The BLAMP amplitude is 2 * derivative * slaveIncrement, which for
-    // sine at its steepest point (2*pi * 660/44100 ≈ 0.094) gives
-    // ~0.188 per sample. With minimum-phase overshoot (up to ~2x),
-    // combined with normal waveform progression, max step ~0.4-0.5.
-    // SC-005 spec target is 0.1; we use 0.6 to account for the
-    // minimum-phase minBLAMP overshoot (measured ~0.52 from the
-    // concentrated post-transition ringing of the minimum-phase
-    // transform). This is still much tighter than the previous 1.0
-    // and properly catches bugs (hard sync steps would be ~2.0).
-    REQUIRE(maxStep < 0.6f);
+    // continuous, and the 2-point polyBLAMP only rounds the corner.
+    REQUIRE(maxStep <= 0.1f);
 
     // Also verify with Sawtooth to check the overall behavior.
     // Sawtooth has natural wraps with ~2.0 discontinuity. Reverse sync
@@ -765,7 +754,11 @@ TEST_CASE("SC-005: reverse sync fundamental = master, max step <= 0.1 at sync po
     INFO("RMS difference reverse vs hard (saw): " << rms);
     REQUIRE(rms > 0.01f);
 
-    // Verify fundamental is at master frequency via FFT
+    // Verify the fundamental at half the master frequency via FFT. At this exact
+    // ratio of 3 the wave is sin(3wt) times a square wave of half the master
+    // frequency, which has odd harmonics only: every line lies at an odd multiple of
+    // 110 Hz and there is none at the master frequency itself. In theory the line at
+    // 110 Hz is 0.31 of the strongest one (550 Hz).
     std::vector<float> windowed(kFFTSize);
     for (size_t i = 0; i < kFFTSize; ++i) {
         float w = 0.5f * (1.0f - std::cos(kTwoPi * static_cast<float>(i)
@@ -778,15 +771,15 @@ TEST_CASE("SC-005: reverse sync fundamental = master, max step <= 0.1 at sync po
     std::vector<Complex> spectrum(fft.numBins());
     fft.forward(windowed.data(), spectrum.data());
 
-    size_t masterBin = static_cast<size_t>(std::round(
-        kMasterFreq * static_cast<float>(kFFTSize) / kSampleRate));
+    size_t fundamentalBin = static_cast<size_t>(std::round(
+        0.5f * kMasterFreq * static_cast<float>(kFFTSize) / kSampleRate));
 
-    float masterMag = 0.0f;
+    float fundamentalMag = 0.0f;
     for (size_t offset = 0; offset <= 2; ++offset) {
-        if (masterBin + offset < spectrum.size())
-            masterMag = std::max(masterMag, spectrum[masterBin + offset].magnitude());
-        if (masterBin >= offset && offset > 0)
-            masterMag = std::max(masterMag, spectrum[masterBin - offset].magnitude());
+        if (fundamentalBin + offset < spectrum.size())
+            fundamentalMag = std::max(fundamentalMag, spectrum[fundamentalBin + offset].magnitude());
+        if (fundamentalBin >= offset && offset > 0)
+            fundamentalMag = std::max(fundamentalMag, spectrum[fundamentalBin - offset].magnitude());
     }
 
     float peakMag = 0.0f;
@@ -794,9 +787,9 @@ TEST_CASE("SC-005: reverse sync fundamental = master, max step <= 0.1 at sync po
         peakMag = std::max(peakMag, spectrum[bin].magnitude());
     }
 
-    INFO("Master bin magnitude: " << masterMag);
+    INFO("Magnitude at half the master frequency: " << fundamentalMag);
     INFO("Peak magnitude: " << peakMag);
-    REQUIRE(masterMag > peakMag * 0.01f);
+    REQUIRE(fundamentalMag > peakMag * 0.1f);
 }
 
 // ==============================================================================
