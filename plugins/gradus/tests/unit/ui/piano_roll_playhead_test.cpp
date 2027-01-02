@@ -6,7 +6,6 @@
 // =============================================================================
 
 #include <catch2/catch_test_macros.hpp>
-#include <catch2/catch_approx.hpp>
 
 #include "ui/piano_roll_view_logic.h"
 
@@ -16,7 +15,6 @@
 #endif
 namespace { namespace KRATE_UNITY_ID {
 
-using Catch::Approx;
 namespace Logic = Gradus::PianoRollViewLogic;
 
 TEST_CASE("PianoRollView: FR-034a playhead param maps to step index across length values",

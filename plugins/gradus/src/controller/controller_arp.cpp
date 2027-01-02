@@ -124,8 +124,8 @@ void Controller::onLaneCopy(EditorWindows::Window& window, int laneIndex) {
 
     windows_.forEach([](EditorWindows::Window& each) {
         for (int i = 0; i < kArpLaneCount; ++i) {
-            if (auto* l = getArpLane(each, i))
-                l->setPasteEnabled(true);
+            if (auto* laneOfWindow = getArpLane(each, i))
+                laneOfWindow->setPasteEnabled(true);
         }
     });
 }
