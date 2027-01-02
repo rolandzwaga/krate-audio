@@ -35,7 +35,7 @@ Each brief opens with its task record. `touches` lists the existing files and fu
 | 1 | Critical and high defects | No stuck, lost or wrong notes in the normal use of slides, chords, echoes, lanes and modes. | 10 | 550 |
 | 2 | Medium defects | The note stream, the transport, the audition and the editor do what their controls say. | 24 | 1230 |
 | 3 | Corrections of the notes | Modes, lanes, harmony, echoes and timing agree with the literature or the measurement. | 10 | 495 |
-| 4 | Dead parameters and preset data | Every visible parameter acts, and every factory preset plays what its name and its comments say. | 5 | 340 |
+| 4 | Dead parameters and preset data | Every visible parameter acts, and every factory preset plays what its name and its comments say. | 5 | 350 |
 | 5 | Low findings | The small defects of the editor and the processor are gone, and the three MIDI controller features are decided. | 9 | 335 |
 
 Tasks that stop for the user's ruling
@@ -466,8 +466,8 @@ Every visible parameter acts, and every factory preset plays what its name and i
 
 ### T4.5 — Lanes of single presets that hide their own notes
 
-- Findings: GRA-045 (medium, CONFIRMED), GRA-050 (medium, CONFIRMED), GRA-072 (low, UNVERIFIED), GRA-F102 (low, UNVERIFIED), GRA-F103 (low, UNVERIFIED)
-- Flags: PRESET-IMPACT, VERIFY-FIRST. Model: opus. Runs alone: yes. Ruling: before. Estimate: 50 min.
+- Findings: GRA-045 (medium, CONFIRMED), GRA-050 (medium, CONFIRMED), GRA-072 (low, UNVERIFIED), GRA-F102 (low, UNVERIFIED), GRA-F103 (low, UNVERIFIED), GRA-U08 (medium, CONFIRMED; added on the user's ruling of 2027-01-02)
+- Flags: PRESET-IMPACT, VERIFY-FIRST. Model: opus. Runs alone: yes. Ruling: before. Estimate: 60 min.
 - Prerequisites: T4.4
 - Touches: `tools/gradus_preset_generator.cpp`: createAllPresets; `plugins/gradus/resources/presets`: *; `plugins/gradus/tests/unit/vst/factory_preset_load_test.cpp`: +; `plugins/gradus/tests/unit/parameters/factory_preset_data_test.cpp`: +; `plugins/gradus/CHANGELOG.md`: +
 - Brief: [tasks/T4.5.md](tasks/T4.5.md)
