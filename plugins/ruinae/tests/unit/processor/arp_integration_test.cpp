@@ -146,7 +146,7 @@ private:
 // Mock: Output Parameter Changes Container (captures writes from processor)
 // =============================================================================
 
-class ArpOutputParamChanges : public Steinberg::Vst::IParameterChanges {
+class ArpOutputParamChanges final : public Steinberg::Vst::IParameterChanges {
 public:
     Steinberg::tresult PLUGIN_API queryInterface(const Steinberg::TUID, void**) override {
         return Steinberg::kNoInterface;
@@ -197,7 +197,7 @@ private:
 // Helpers
 // =============================================================================
 
-static bool hasNonZeroSamples(const float* buffer, size_t numSamples) {
+bool hasNonZeroSamples(const float* buffer, size_t numSamples) {
     for (size_t i = 0; i < numSamples; ++i) {
         if (buffer[i] != 0.0f) return true;
     }
@@ -214,7 +214,7 @@ struct ArpIntegrationFixture {
     ArpEmptyParamChanges emptyParams;
     std::vector<float> outL;
     std::vector<float> outR;
-    float* channelBuffers[2];
+    float* channelBuffers[2]{};
     Steinberg::Vst::AudioBusBuffers outputBus{};
     Steinberg::Vst::ProcessData data{};
     Steinberg::Vst::ProcessContext processContext{};
@@ -255,11 +255,11 @@ struct ArpIntegrationFixture {
         setup.sampleRate = 44100.0;
         setup.maxSamplesPerBlock = static_cast<Steinberg::int32>(kBlockSize);
         processor.setupProcessing(setup);
-        processor.setActive(true);
+        processor.setActive(static_cast<Steinberg::TBool>(true));
     }
 
     ~ArpIntegrationFixture() {
-        processor.setActive(false);
+        processor.setActive(static_cast<Steinberg::TBool>(false));
         processor.terminate();
     }
 
@@ -388,8 +388,8 @@ struct StuckNoteRig {
     }
 
     [[nodiscard]] bool blockIsSilent() const {
-        return !hasNonZeroSamples(f.outL.data(), f.kBlockSize)
-            && !hasNonZeroSamples(f.outR.data(), f.kBlockSize);
+        return !hasNonZeroSamples(f.outL.data(), ArpIntegrationFixture::kBlockSize)
+            && !hasNonZeroSamples(f.outR.data(), ArpIntegrationFixture::kBlockSize);
     }
 
     /// Process until a NoteOn newer than the ones seen so far reaches the
@@ -459,7 +459,7 @@ TEST_CASE("ArpIntegration_EnabledRoutesMidiToArp", "[arp][integration]") {
     bool audioFound = false;
     for (int i = 0; i < 60; ++i) {
         f.processBlock();
-        if (hasNonZeroSamples(f.outL.data(), f.kBlockSize)) {
+        if (hasNonZeroSamples(f.outL.data(), ArpIntegrationFixture::kBlockSize)) {
             audioFound = true;
             break;
         }
@@ -484,7 +484,7 @@ TEST_CASE("ArpIntegration_DisabledRoutesMidiDirectly", "[arp][integration]") {
     bool audioFound = false;
     for (int i = 0; i < 5; ++i) {
         f.processBlock();
-        if (hasNonZeroSamples(f.outL.data(), f.kBlockSize)) {
+        if (hasNonZeroSamples(f.outL.data(), ArpIntegrationFixture::kBlockSize)) {
             audioFound = true;
             break;
         }
@@ -511,7 +511,7 @@ TEST_CASE("ArpIntegration_PrepareCalledInSetupProcessing", "[arp][integration]")
     setup.sampleRate = 96000.0;
     setup.maxSamplesPerBlock = 256;
     processor.setupProcessing(setup);
-    processor.setActive(true);
+    processor.setActive(static_cast<Steinberg::TBool>(true));
 
     // Set up process data
     std::vector<float> outL(256, 0.0f);
@@ -590,7 +590,7 @@ TEST_CASE("ArpIntegration_PrepareCalledInSetupProcessing", "[arp][integration]")
     // undefined (likely wrong timing or crash).
     REQUIRE(audioFound);
 
-    processor.setActive(false);
+    processor.setActive(static_cast<Steinberg::TBool>(false));
     processor.terminate();
 }
 
@@ -618,7 +618,7 @@ TEST_CASE("ArpProcessor_StateRoundTrip_AllParams", "[arp][integration][state]") 
         setup.maxSamplesPerBlock = 512;
         original.setupProcessing(setup);
     }
-    original.setActive(true);
+    original.setActive(static_cast<Steinberg::TBool>(true));
 
     // Set all 11 arp params to non-default values via parameter changes
     {
@@ -639,7 +639,8 @@ TEST_CASE("ArpProcessor_StateRoundTrip_AllParams", "[arp][integration][state]") 
         params.addChange(Ruinae::kArpRetriggerId, 1.0);         // retrigger = 2 (Beat)
 
         // Process one block to apply the parameter changes
-        std::vector<float> outL(512, 0.0f), outR(512, 0.0f);
+        std::vector<float> outL(512, 0.0f);
+        std::vector<float> outR(512, 0.0f);
         float* channelBuffers[2] = { outL.data(), outR.data() };
         Steinberg::Vst::AudioBusBuffers outputBus{};
         outputBus.numChannels = 2;
@@ -788,7 +789,7 @@ TEST_CASE("ArpProcessor_StateRoundTrip_AllParams", "[arp][integration][state]") 
         CHECK(arpLoaded.retrigger.load() == 2);
     }
 
-    original.setActive(false);
+    original.setActive(static_cast<Steinberg::TBool>(false));
     original.terminate();
     loaded.terminate();
 }
@@ -872,7 +873,7 @@ TEST_CASE("ArpIntegration_TransportStop_PreservesLatch", "[arp][integration][tra
     bool audioFoundWhilePlaying = false;
     for (int i = 0; i < 60; ++i) {
         f.processBlock();
-        if (hasNonZeroSamples(f.outL.data(), f.kBlockSize)) {
+        if (hasNonZeroSamples(f.outL.data(), ArpIntegrationFixture::kBlockSize)) {
             audioFoundWhilePlaying = true;
         }
     }
@@ -886,7 +887,7 @@ TEST_CASE("ArpIntegration_TransportStop_PreservesLatch", "[arp][integration][tra
     bool audioAfterStop = false;
     for (int i = 0; i < 60; ++i) {
         f.processBlock();
-        if (hasNonZeroSamples(f.outL.data(), f.kBlockSize)) {
+        if (hasNonZeroSamples(f.outL.data(), ArpIntegrationFixture::kBlockSize)) {
             audioAfterStop = true;
             break;
         }
@@ -899,7 +900,7 @@ TEST_CASE("ArpIntegration_TransportStop_PreservesLatch", "[arp][integration][tra
     bool audioFoundAfterRestart = false;
     for (int i = 0; i < 60; ++i) {
         f.processBlock();
-        if (hasNonZeroSamples(f.outL.data(), f.kBlockSize)) {
+        if (hasNonZeroSamples(f.outL.data(), ArpIntegrationFixture::kBlockSize)) {
             audioFoundAfterRestart = true;
             break;
         }
@@ -926,7 +927,7 @@ TEST_CASE("ArpIntegration_EnableWithExistingHeldNote_NoStuckNotes",
     bool audioFoundDirect = false;
     for (int i = 0; i < 5; ++i) {
         f.processBlock();
-        if (hasNonZeroSamples(f.outL.data(), f.kBlockSize)) {
+        if (hasNonZeroSamples(f.outL.data(), ArpIntegrationFixture::kBlockSize)) {
             audioFoundDirect = true;
             break;
         }
@@ -942,7 +943,7 @@ TEST_CASE("ArpIntegration_EnableWithExistingHeldNote_NoStuckNotes",
     bool audioStillPresent = false;
     for (int i = 0; i < 5; ++i) {
         f.processBlock();
-        if (hasNonZeroSamples(f.outL.data(), f.kBlockSize)) {
+        if (hasNonZeroSamples(f.outL.data(), ArpIntegrationFixture::kBlockSize)) {
             audioStillPresent = true;
             break;
         }
@@ -960,8 +961,8 @@ TEST_CASE("ArpIntegration_EnableWithExistingHeldNote_NoStuckNotes",
     int blocksToSilence = -1;
     for (int i = 1; i <= kReleasePlus10Blocks + 10; ++i) {
         f.processBlock();
-        if (hasNonZeroSamples(f.outL.data(), f.kBlockSize)
-            || hasNonZeroSamples(f.outR.data(), f.kBlockSize)) {
+        if (hasNonZeroSamples(f.outL.data(), ArpIntegrationFixture::kBlockSize)
+            || hasNonZeroSamples(f.outR.data(), ArpIntegrationFixture::kBlockSize)) {
             silentRun = 0;
         } else if (++silentRun == 10) {
             blocksToSilence = i - 9;
@@ -1246,7 +1247,7 @@ TEST_CASE("ArpIntegration_FreeRate_WorksWithoutTransport",
     bool audioFound = false;
     for (int i = 0; i < 30; ++i) {
         f.processBlock();
-        if (hasNonZeroSamples(f.outL.data(), f.kBlockSize)) {
+        if (hasNonZeroSamples(f.outL.data(), ArpIntegrationFixture::kBlockSize)) {
             audioFound = true;
             break;
         }
@@ -1332,11 +1333,11 @@ struct ArpTapRig {
         setup.sampleRate = 44100.0;
         setup.maxSamplesPerBlock = static_cast<Steinberg::int32>(n);
         processor.setupProcessing(setup);
-        processor.setActive(true);
+        processor.setActive(static_cast<Steinberg::TBool>(true));
     }
 
     ~ArpTapRig() {
-        processor.setActive(false);
+        processor.setActive(static_cast<Steinberg::TBool>(false));
         processor.terminate();
     }
 
@@ -1544,7 +1545,7 @@ TEST_CASE("ArpIntegration_DefaultSettings_WorksWithoutTransport",
     bool audioFound = false;
     for (int i = 0; i < 60; ++i) {
         f.processBlock();
-        if (hasNonZeroSamples(f.outL.data(), f.kBlockSize)) {
+        if (hasNonZeroSamples(f.outL.data(), ArpIntegrationFixture::kBlockSize)) {
             audioFound = true;
             break;
         }
@@ -1768,7 +1769,7 @@ TEST_CASE("ArpParamChain_ProcessorModeChange", "[arp][integration][params]") {
     bool audioAfterModeChange = false;
     for (int i = 0; i < 60; ++i) {
         f.processBlock();
-        if (hasNonZeroSamples(f.outL.data(), f.kBlockSize)) {
+        if (hasNonZeroSamples(f.outL.data(), ArpIntegrationFixture::kBlockSize)) {
             audioAfterModeChange = true;
         }
     }
@@ -1785,7 +1786,7 @@ TEST_CASE("ArpParamChain_ProcessorModeChange", "[arp][integration][params]") {
     bool audioAfterRandomMode = false;
     for (int i = 0; i < 60; ++i) {
         f.processBlock();
-        if (hasNonZeroSamples(f.outL.data(), f.kBlockSize)) {
+        if (hasNonZeroSamples(f.outL.data(), ArpIntegrationFixture::kBlockSize)) {
             audioAfterRandomMode = true;
         }
     }
@@ -1801,7 +1802,7 @@ TEST_CASE("ArpParamChain_ProcessorModeChange", "[arp][integration][params]") {
     bool audioAfterChordMode = false;
     for (int i = 0; i < 60; ++i) {
         f.processBlock();
-        if (hasNonZeroSamples(f.outL.data(), f.kBlockSize)) {
+        if (hasNonZeroSamples(f.outL.data(), ArpIntegrationFixture::kBlockSize)) {
             audioAfterChordMode = true;
         }
     }
@@ -1855,7 +1856,7 @@ TEST_CASE("ArpParamChain_VSTGUIValueFlow", "[arp][integration][params]") {
         float vstguiNormalized = (controlValue - controlMin) / (controlMax - controlMin);
 
         // VST3Editor casts this to ParamValue (double) before sending
-        ParamValue normalizedValue = static_cast<ParamValue>(vstguiNormalized);
+        const auto normalizedValue = static_cast<ParamValue>(vstguiNormalized);
 
         // The processor's handleArpParamChange denormalizes this
         Ruinae::handleArpParamChange(params, Ruinae::kArpModeId, normalizedValue);
@@ -2062,7 +2063,7 @@ TEST_CASE("ArpIntegration_AllLanesReset_OnDisable", "[arp][integration]") {
     std::vector<uint8_t> noteVelocities;
     std::vector<uint8_t> notePitches;
 
-    for (int block = 0; block < 200 && noteVelocities.size() < 1; ++block) {
+    for (int block = 0; block < 200 && noteVelocities.empty(); ++block) {
         size_t n = arp.processBlock(ctx, events);
         for (size_t i = 0; i < n; ++i) {
             if (events[i].type == ArpEvent::Type::NoteOn) {
@@ -2204,7 +2205,7 @@ TEST_CASE("ArpIntegration_SlidePassesLegatoToEngine",
     bool audioFound = false;
     for (int i = 0; i < 60; ++i) {
         f.processBlock();
-        if (hasNonZeroSamples(f.outL.data(), f.kBlockSize)) {
+        if (hasNonZeroSamples(f.outL.data(), ArpIntegrationFixture::kBlockSize)) {
             audioFound = true;
         }
     }
@@ -2232,7 +2233,7 @@ TEST_CASE("ArpIntegration_NormalStepPassesLegatoFalse",
     bool audioFound = false;
     for (int i = 0; i < 60; ++i) {
         f.processBlock();
-        if (hasNonZeroSamples(f.outL.data(), f.kBlockSize)) {
+        if (hasNonZeroSamples(f.outL.data(), ArpIntegrationFixture::kBlockSize)) {
             audioFound = true;
             break;
         }
@@ -2949,7 +2950,7 @@ TEST_CASE("RatchetParams_ApplyEveryBlock_NoSubStepReset", "[arp][integration][ra
 // =============================================================================
 
 // Helper: write a complete Phase 6 stream (everything through ratchet, NO Euclidean)
-static void writePhase6Stream(Steinberg::IBStreamer& writer, const Ruinae::ArpeggiatorParams& p) {
+void writePhase6Stream(Steinberg::IBStreamer& writer, const Ruinae::ArpeggiatorParams& p) {
     writer.writeInt32(p.operatingMode.load());
     writer.writeInt32(p.mode.load());
     writer.writeInt32(p.octaveRange.load());
@@ -3193,7 +3194,7 @@ TEST_CASE("EuclideanState_ApplyToEngine_PrescribedOrder",
 // =============================================================================
 
 // Helper: writes a Phase 7 stream (everything through Euclidean, NO condition data)
-static void writePhase7Stream(Steinberg::IBStreamer& writer, const Ruinae::ArpeggiatorParams& p) {
+void writePhase7Stream(Steinberg::IBStreamer& writer, const Ruinae::ArpeggiatorParams& p) {
     writePhase6Stream(writer, p);
     // Euclidean data (Phase 7)
     writer.writeInt32(p.euclideanEnabled.load() ? 1 : 0);
@@ -3497,7 +3498,7 @@ TEST_CASE("ConditionState_ApplyToEngine_ExpandWriteShrink",
 // =============================================================================
 
 // Helper: writes a Phase 8 stream (everything through fillToggle, NO spice/humanize data)
-static void writePhase8Stream(Steinberg::IBStreamer& writer, const Ruinae::ArpeggiatorParams& p) {
+void writePhase8Stream(Steinberg::IBStreamer& writer, const Ruinae::ArpeggiatorParams& p) {
     writePhase7Stream(writer, p);
     // Condition data (Phase 8)
     writer.writeInt32(p.conditionLaneLength.load());
@@ -3846,9 +3847,9 @@ TEST_CASE("ArpPlayhead_AllEightLanesWritten", "[arp][integration][ui]") {
     f.data.outputParameterChanges = &outputParams;
 
     struct LaneInfo {
-        Steinberg::Vst::ParamID lengthId;
-        Steinberg::Vst::ParamID playheadId;
-        int length;
+        Steinberg::Vst::ParamID lengthId = 0;
+        Steinberg::Vst::ParamID playheadId = 0;
+        int length = 0;
         int maxStep = -1;
         bool written = false;
     };
@@ -3866,8 +3867,8 @@ TEST_CASE("ArpPlayhead_AllEightLanesWritten", "[arp][integration][ui]") {
     {
         ArpTestParamChanges params;
         params.addChange(Ruinae::kArpOperatingModeId, 1.0 / 3.0);
-        for (const auto& l : lanes)
-            params.addChange(l.lengthId, static_cast<double>(l.length - 1) / 31.0);
+        for (const auto& lane : lanes)
+            params.addChange(lane.lengthId, static_cast<double>(lane.length - 1) / 31.0);
         f.processBlockWithParams(params);
     }
     f.events.addNoteOn(60, 0.8f);
@@ -3878,28 +3879,28 @@ TEST_CASE("ArpPlayhead_AllEightLanesWritten", "[arp][integration][ui]") {
     for (int i = 0; i < 300; ++i) {
         outputParams.clear();
         f.processBlock();
-        for (auto& l : lanes) {
-            auto* q = outputParams.findQueue(l.playheadId);
+        for (auto& lane : lanes) {
+            auto* q = outputParams.findQueue(lane.playheadId);
             if (!q || !q->hasPoints()) continue;
-            l.written = true;
+            lane.written = true;
             const int step = static_cast<int>(std::lround(q->getLastValue() * 32.0));
-            l.maxStep = std::max(l.maxStep, step);
+            lane.maxStep = std::max(lane.maxStep, step);
         }
     }
 
-    for (const auto& l : lanes) {
-        INFO("playhead id " << l.playheadId);
-        CHECK(l.written);
-        CHECK(l.maxStep == l.length - 1);
+    for (const auto& lane : lanes) {
+        INFO("playhead id " << lane.playheadId);
+        CHECK(lane.written);
+        CHECK(lane.maxStep == lane.length - 1);
     }
 
     // Arp off: sentinel 1.0 on all eight.
     f.disableArp();
     outputParams.clear();
     f.processBlock();
-    for (const auto& l : lanes) {
-        INFO("sentinel for playhead id " << l.playheadId);
-        auto* q = outputParams.findQueue(l.playheadId);
+    for (const auto& lane : lanes) {
+        INFO("sentinel for playhead id " << lane.playheadId);
+        auto* q = outputParams.findQueue(lane.playheadId);
         REQUIRE(q != nullptr);
         CHECK(q->getLastValue() == Approx(1.0).margin(1e-6));
     }
@@ -4681,7 +4682,7 @@ TEST_CASE("ArpIntegration_RetriggerBeat_WithoutPpq_StillWalksThePattern",
     collect();
 
     // 2 s at 44.1 kHz in blocks of 512.
-    const int blocks = static_cast<int>(2.0 * 44100.0 / static_cast<double>(f.kBlockSize));
+    const int blocks = static_cast<int>(2.0 * 44100.0 / static_cast<double>(ArpIntegrationFixture::kBlockSize));
     for (int b = 1; b < blocks; ++b) {
         f.processBlock();
         collect();
