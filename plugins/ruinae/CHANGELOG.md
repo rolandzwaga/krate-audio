@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The Square and Pulse waves of the Sync oscillator are as clean as its Sawtooth** — Only one of the two edges of each wave was smoothed, in all sync modes.
 - **The harmonizer's Phase Vocoder mode plays the interval you set** — Voices shifted down often sounded at a wrong pitch or hardly at all (A4 an octave down came out at 237 Hz instead of 220 Hz), and voices shifted up by a fifth or more lost up to 8 dB to a rough warble. Every interval is now in tune, clean and at full level. Patches that use this mode sound clearer.
 - **Formant Preserve keeps the level of Phase Vocoder voices** — Switching it on made them 4 to 9 dB quieter.
+- **The harmonizer's Pitch Sync mode is in tune at an octave and above** — Notes from about C4 to E4 came out up to more than a semitone off with intervals from +11 semitones up. Every other shifted note was up to 6 cents off and is now exact.
 
 ## [1.3.2] - 2026-12-28
 
