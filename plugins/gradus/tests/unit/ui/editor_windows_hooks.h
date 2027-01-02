@@ -604,7 +604,7 @@ inline void showPresetOverlays(VSTGUI::CFrame& window) {
 /// every lane.
 [[nodiscard]] inline std::vector<std::string> namedViews() {
     std::vector<std::string> paths = {"11:CViewContainer/2:CTextLabel", "11:CViewContainer/12:COptionMenu"};
-    for (const int label : {23, 25, 27, 29, 31, 33, 35, 37, 40, 42})
+    for (const int label : {23, 25, 27, 29, 31, 33, 35, 37, 40, 42, 44})
         paths.push_back("0:CViewContainer/" + std::to_string(label) + ":CTextLabel");
     return paths;
 }
@@ -615,10 +615,10 @@ inline void showPresetOverlays(VSTGUI::CFrame& window) {
          .showsOnly = "the fixed face of the Presets button"},
         {.path = "0:CViewContainer/2:CViewContainer/26:CViewContainer/0:OutlineActionButton",
          .showsOnly = "the fixed face of the Save button"},
-        {.path = "0:CViewContainer/44:CViewContainer/7:CheckForUpdatesButton",
+        {.path = "0:CViewContainer/46:CViewContainer/7:CheckForUpdatesButton",
          .showsOnly = "the fixed face of a button"},
-        {.path = "0:CViewContainer/44:CViewContainer/9:VersionLabel", .showsOnly = "the version"},
-        {.path = "0:CViewContainer/46:UpdateBannerView",
+        {.path = "0:CViewContainer/46:CViewContainer/9:VersionLabel", .showsOnly = "the version"},
+        {.path = "0:CViewContainer/48:UpdateBannerView",
          .showsOnly = "the notice of a newer version, for which no test sends a request"}};
 
     // Delete, 6, is a live view: it is dim while no preset is selected.
