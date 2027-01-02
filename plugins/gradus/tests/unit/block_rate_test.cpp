@@ -396,6 +396,7 @@ T::ProbeScenario scenario(const std::string& key) {
 
 std::vector<T::ProbeScenario> scenarios(const std::vector<std::string>& keys) {
     std::vector<T::ProbeScenario> out;
+    out.reserve(keys.size());
     for (const auto& k : keys) out.push_back(scenario(k));
     return out;
 }
