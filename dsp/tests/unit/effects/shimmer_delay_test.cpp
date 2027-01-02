@@ -287,8 +287,10 @@ TEST_CASE("US1: Classic shimmer creates audible output", "[shimmer-delay][US1]")
     constexpr size_t kBufferSize = 44100;  // 1 second
     std::array<float, kBufferSize> left{};
     std::array<float, kBufferSize> right{};
-    left[0] = 1.0f;
-    right[0] = 1.0f;
+    // Two samples: an octave up reads every second sample, so a click of one sample is
+    // heard or skipped by where the shifter's taps happen to be.
+    left[0] = left[1] = 1.0f;
+    right[0] = right[1] = 1.0f;
 
     auto ctx = makeTestContext();
     shimmer.process(left.data(), right.data(), kBufferSize, ctx);
@@ -488,8 +490,9 @@ TEST_CASE("US6: Diffusion creates smeared texture", "[shimmer-delay][US6]") {
     constexpr size_t kBufferSize = 44100;
     std::array<float, kBufferSize> left{};
     std::array<float, kBufferSize> right{};
-    left[0] = 1.0f;
-    right[0] = 1.0f;
+    // Two samples, as in US1: the octave up can skip a click of one sample
+    left[0] = left[1] = 1.0f;
+    right[0] = right[1] = 1.0f;
 
     auto ctx = makeTestContext();
     shimmer.process(left.data(), right.data(), kBufferSize, ctx);
