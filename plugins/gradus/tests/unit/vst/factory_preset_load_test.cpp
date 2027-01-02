@@ -10,6 +10,7 @@
 
 #include "controller/controller.h"
 #include "parameters/arpeggiator_params.h"
+#include "parameters/component_state.h"
 #include "plugin_ids.h"
 #include "processor/processor.h"
 
@@ -28,6 +29,7 @@
 #include <cmath>
 #include <cstddef>
 #include <filesystem>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -275,6 +277,38 @@ TEST_CASE("Gradus MIDI Delay presets keep their written gate scale", "[gradus][p
             CHECK(notes[echo].pitch == 60 + 12 * static_cast<int>(echo));
             CHECK(std::abs(notes[echo].onMs - static_cast<double>(echo) * 125.0) <= 1.0);
             CHECK(std::abs(notes[echo].lengthMs - lengthMs[echo]) <= 1.0);
+        }
+    }
+}
+
+// The same mistake on the steps the generator does not write: turned on by the user, they played at 0.474x.
+TEST_CASE("Gradus MIDI Delay presets: a delay step they leave unused plays at 1.0x", "[gradus][preset][delay]") {
+    struct Written {
+        const char* file;
+        size_t steps;
+        float gateScale;
+    };
+    constexpr std::array<Written, 5> kPresets{{{"Dotted_Echo.vstpreset", 8, 1.0f},
+                                               {"Fifth_Cascade.vstpreset", 4, 0.8f},
+                                               {"Scatter_Delay.vstpreset", 8, 1.0f},
+                                               {"Fading_Canon.vstpreset", 8, 0.9f},
+                                               {"Octave_Rain.vstpreset", 6, 0.6f}}};
+    for (const Written& written : kPresets) {
+        INFO(written.file);
+        IPtr<IBStream> stream =
+            openPreset(std::filesystem::path(GRADUS_RESOURCES_DIR) / "presets" / "Arp v1.7" / written.file);
+        REQUIRE(stream != nullptr);
+        PresetFile preset(stream);
+        REQUIRE(preset.readChunkList());
+        const PresetFile::Entry* entry = preset.getEntry(kComponentState);
+        REQUIRE(entry != nullptr);
+        auto chunk = owned(new ReadOnlyBStream(stream, entry->offset, entry->size));
+        const auto params = std::make_unique<Gradus::ArpeggiatorParams>();
+        REQUIRE(Gradus::readComponentState(chunk, *params));
+        for (size_t step = 0; step < params->midiDelayGateScaleSteps.size(); ++step) {
+            INFO("delay step " << step + 1);
+            const float expected = step < written.steps ? written.gateScale : 1.0f;
+            CHECK(std::abs(params->midiDelayGateScaleSteps[step].load() - expected) <= 0.0001f);
         }
     }
 }

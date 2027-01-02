@@ -426,13 +426,15 @@ static void setSpeedCurve(GradusPresetState& s, int lane, bool enabled,
 // v1.7 Helpers — MIDI Delay Lane
 // ==============================================================================
 
-/// Set MIDI Delay lane length and speed.
+/// Set MIDI Delay lane length and speed. Every step gets a gate scale of 1.0x, so that the steps setMidiDelayStep does
+/// not write play at 1.0x when the user turns them on (the ArpState default is not 1.0x).
 static void setMidiDelayLane(GradusPresetState& s, int length, float speed = 1.0f,
                       float swing = 0.0f, int jitter = 0) {
     s.arp.midiDelayLaneLength = std::clamp(length, 1, 32);
     s.arp.midiDelayLaneSpeed = speed;
     s.arp.midiDelayLaneSwing = swing;
     s.arp.midiDelayLaneJitter = jitter;
+    for (auto& scale : s.arp.midiDelayGateScaleSteps) scale = 1.0f;
 }
 
 /// Configure a single MIDI delay step.
