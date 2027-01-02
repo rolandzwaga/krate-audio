@@ -39,7 +39,7 @@ The first control row holds the editor zoom and the core arp settings:
 - **Zoom** — Editor size: 100, 125, 150, 175 or 200 %. Gradus remembers it on this computer, so the next Gradus you open uses the same size; it is not saved with the project. At 200 % the editor is 2200 × 1632 pixels, larger than a 1080p screen; the Zoom menu stays in the top-left corner, so you can always switch back.
 - **Pattern** — Selects the arp mode (see [Arp Modes](#arp-modes) below)
 - **Octaves** — Octave range (1-4). Higher values spread the held notes across more octaves.
-- **Oct Mode** — How octaves are traversed: Sequential (up through each octave), Ping-Pong (up then down), or Random
+- **Oct Mode** — How octaves are traversed: Sequential (the whole pattern in one octave, then in the next) or Interleaved (each note in every octave, then the next note). In Sequential, Random and Gravity change the octave on every step, Walk walks through the notes of all octaves, and Markov changes the octave only where it passes from degree vii to I or back.
 - **Latch** — Off (notes only play while held), Hold (notes latch on key press, release all to stop), or Add (each new note adds to the held set)
 - **Retrigger** — Off (pattern continues), Note (restart pattern on new note), or Beat (restart on beat boundaries)
 - **Scale** — Scale quantization type (16 scales from Major to Diminished). Chromatic disables quantization.

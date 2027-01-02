@@ -51,6 +51,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The AUv3 version sends the arpeggiator's MIDI output** — A host showed no MIDI output for the AUv3 version and got no note from it, also with MIDI Out on.
 - **Lowering or modulating the arpeggiator's octave range takes effect on the next note** — The arpeggiator stayed in an octave that no longer existed, up to three octaves too high, or too low in Down. With one key in Up/Down or Down/Up it stayed there for good.
 - **Ratchet hits of the arpeggiator with a long gate sound until the next hit** — With a gate above 100 %, and with Humanize from about 95 %, the end of one hit cut the next one, so every hit after the first was a short blip. A hit now ends where the next one starts, and the last hit of the step keeps its full gate.
+- **The arpeggiator's Walk mode moves through the octaves step by step** — With Octaves above 1 every step jumped to another octave, so Walk sounded like Random. It now goes from one held note to the next through all the octaves. Patches that use Walk with more than one octave play other notes, the factory presets Chaos Garden and Arp Chaos Matrix among them.
+- **The arpeggiator's Octave Mode works in Random and Walk** — Interleaved played the same notes as Sequential. It now plays each picked note in every octave before the next pick.
 
 ## [1.3.2] - 2026-12-28
 
