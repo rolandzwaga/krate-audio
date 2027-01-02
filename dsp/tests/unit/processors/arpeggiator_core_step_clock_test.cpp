@@ -573,4 +573,46 @@ TEST_CASE("ArpeggiatorCore: a swing change inside a pair neither drops nor repea
     }
 }
 
+// Gradus audit GRA-057: a new rate reaches the running step. While the rate rises, the end of that step comes closer and
+// can pass the present sample between two calls: the next step is then due at once, not at the next multiple of the new
+// length, which would be a lost step.
+TEST_CASE("ArpeggiatorCore: a rate that rises all the time loses no step", "[processors][arpeggiator]") {
+    constexpr double kFs = 48000.0;
+    constexpr std::int64_t kTotal = 4 * 48000;
+    const auto rateAt = [](std::int64_t sample) { return 2.0 + 18.0 * static_cast<double>(sample) / kTotal; };  // Hz
+
+    for (const std::int64_t block : {std::int64_t{32}, std::int64_t{512}}) {
+        DYNAMIC_SECTION("a new rate every " << block << " samples") {
+            ArpeggiatorCore arp;
+            arp.prepare(kFs, 512);
+            arp.setEnabled(true);
+            arp.setTempoSync(false);
+            arp.noteOn(60, 100);
+
+            std::vector<std::int64_t> ons;
+            std::array<ArpEvent, ArpeggiatorCore::kMaxEvents> events{};
+            for (std::int64_t start = 0; start < kTotal; start += block) {
+                arp.setFreeRate(static_cast<float>(rateAt(start)));
+                BlockContext ctx;
+                ctx.sampleRate = kFs;
+                ctx.blockSize = static_cast<std::size_t>(block);
+                ctx.isPlaying = true;
+                const std::size_t count = arp.processBlock(ctx, events);
+                for (std::size_t i = 0; i < count; ++i) {
+                    if (events[i].type == ArpEvent::Type::NoteOn) ons.push_back(start + events[i].sampleOffset);
+                }
+            }
+
+            REQUIRE(ons.size() >= 40);  // 44 periods of the ramp
+            for (std::size_t i = 1; i < ons.size(); ++i) {
+                const auto gap = static_cast<double>(ons[i] - ons[i - 1]);
+                INFO("step " << i << " at sample " << ons[i] << ", " << gap << " after the one before");
+                // No longer than the step was when it started, no shorter than a step is when it ends.
+                CHECK(gap <= kFs / rateAt(ons[i - 1] - block) + 1.0);
+                CHECK(gap >= kFs / rateAt(ons[i]) - 1.0);
+            }
+        }
+    }
+}
+
 }} // namespace KRATE_UNITY_ID
