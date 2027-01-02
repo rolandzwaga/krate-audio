@@ -2005,7 +2005,7 @@ private:
             return x < -1.0f ? -2.0f - x : x;
         };
         const float timing = turnBack(humanizeDrift_ - kRandomPart * draw);
-        humanizeDrift_ = turnBack(humanizeDrift_ - kDriftStep * draw);
+        humanizeDrift_ = turnBack(humanizeDrift_ - kDriftStep * draw);  // float-state-ok: once per arp step, a random walk
         return timing;
     }
 
