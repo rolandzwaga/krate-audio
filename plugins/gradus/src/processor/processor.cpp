@@ -346,15 +346,15 @@ void Processor::actOnHostCallFacts() noexcept
         }
 
         // Restart the pattern on the rising transport-play edge -- but ONLY in
-        // Sequencer mode. The sequencer is transport-gated, so it is silent
-        // while stopped and a reset here is a clean pattern restart.
+        // Sequencer mode. The restart is the one of a transport loop: the next
+        // processBlock() sends the NoteOffs still owed and starts step 0.
+        // reset() sends no NoteOff and forgets the held keys. But a note can
+        // be owed here, from a re-activation while the transport runs or from
+        // a source switch in this same call (GRA-019), and a key that is down
+        // is the transposition root; the host does not send it again (GRA-020).
         //
-        // Live mode free-runs off held notes: at this instant notes are already
-        // sounding and a chord is already held. reset() emits no NoteOff (it
-        // just clears currentArpNotes_/pendingNoteOffs_) and clears heldNotes_,
-        // so resetting here orphaned every sounding note downstream and left
-        // the arp silent until the keys were physically re-pressed. Pressing
-        // Play is simply not the free-running arp's business.
+        // Live mode free-runs off held notes: pressing Play is simply not the
+        // free-running arp's business.
         //
         // The echo tail is the host's problem either way: midiDelay_.process()
         // runs every block regardless of transport (only step generation is
@@ -363,7 +363,7 @@ void Processor::actOnHostCallFacts() noexcept
         // those obligations, so flush them the way setActive(false) does -- the
         // retained NoteOffs discharge in this same block's midiDelay_.process().
         if (isSequencer && isPlaying && !wasTransportPlaying_) {
-            arpCore_.reset();  // Also resets midiDelayLane_ inside
+            arpCore_.notifyTransportLoop();  // Also resets midiDelayLane_ inside
             midiDelay_.flushWithNoteOffs();
         }
         wasTransportPlaying_ = isPlaying;

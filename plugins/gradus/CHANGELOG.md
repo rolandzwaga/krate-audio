@@ -40,6 +40,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Notes latched in Live no longer transpose the Sequencer** — After a switch of Source to Sequencer, the pattern played transposed, and at the velocity of the latched key, although no key was held.
 - **After Latch goes from Add to Hold, the next chord replaces the latched one** — It was added to everything Add had collected.
 - **A note held from two sources lasts until both let go** — With two keyboards, or a keyboard and a clip, on one pitch, the first release took the note out of the pattern, or stopped the arp, while the other key was still down.
+- **Source Sequencer: a key held before Play transposes the pattern from its first step** — Pressing Play forgot the key, so the pattern played at its written pitches until you pressed the key again.
+- **Source Sequencer: no note hangs when the host re-activates the plug-in during playback** — For example after a change of the buffer size: the note that sounded at that moment never got its note-off.
 
 ## [1.12.2] - 2026-12-28
 
