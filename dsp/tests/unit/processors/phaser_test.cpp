@@ -1812,6 +1812,10 @@ TEST_CASE("Phaser - Feedback resonance from allpass output", "[Phaser][PhaserFix
 // approximation error is asserted directly in flanger_test.cpp, so the pinned
 // render is not the only thing standing behind that change.
 //
+// They were regenerated once more when the sign of the allpass coefficient was
+// corrected (RUI-021): every notch moved from fs / 2 - f to f. Where the notches
+// have to be is asserted in "Phaser - two-stage notch sits at the centre frequency".
+//
 // This was originally pinned with an FNV digest over the raw sample bits, which
 // is not portable: MSVC, GCC and Apple Clang differ in the last bits of every
 // transcendental, and macOS CI additionally builds with -ffast-math. One 1-ULP
@@ -1872,36 +1876,36 @@ std::vector<float> renderPhaserStereo() {
 }
 
 const Krate::DSP::TestUtils::RenderFingerprint kPhaserMonoReference{
-    .rms = 1.58787647,
-    .peak = 2.17389440,
-    .meanAbs = 1.44889942,
-    .totalVariation = 175.851741,
+    .rms = 0.559370877,
+    .peak = 1.34067309,
+    .meanAbs = 0.454962967,
+    .totalVariation = 57.9515164,
     .checkpoints = {
-        0.00000000f, -1.66101754f, 2.15135312f, -1.33535957f,
-        -0.706086040f, 2.05002952f, -1.97869587f, 0.707246780f,
-        1.44018543f, -2.17158413f, 1.62668502f, 0.101532251f,
-        -1.88347220f, 2.10485911f, -1.11326146f, -0.980249464f,
-        2.11962438f, -1.85924697f, 0.446086347f, 1.62041462f,
-        -2.16587281f, 1.45071769f, 0.361451805f, -1.99065137f,
-        2.02950907f, -0.896682620f, -1.17687142f, 2.15567279f,
-        -1.72332883f, 0.208855048f, 1.75672936f, -2.13221812f,
+        0.00000000f, -0.392571986f, 0.226858199f, -0.0357253551f,
+        -0.0616949350f, 0.311484486f, -0.281692684f, 0.180617526f,
+        0.0686640143f, -0.304853916f, 0.391488016f, -0.237442508f,
+        -0.121609867f, 0.452387929f, -0.517914355f, 0.219883204f,
+        0.290518492f, -0.664316297f, 0.593224823f, -0.0734078884f,
+        -0.579859495f, 0.862269223f, -0.542885602f, -0.245101273f,
+        0.905342460f, -0.966613412f, 0.277790129f, 0.664345503f,
+        -1.18263710f, 0.850769043f, 0.165883660f, -1.08322990f,
     },
 };
 
 const Krate::DSP::TestUtils::RenderFingerprint kPhaserStereoReference{
-    .rms = 0.651588377,
-    .peak = 0.922576904,
-    .meanAbs = 0.586472197,
-    .totalVariation = 264.353509,
+    .rms = 0.499865223,
+    .peak = 1.06205499,
+    .meanAbs = 0.433576846,
+    .totalVariation = 194.419157,
     .checkpoints = {
-        0.00000000f, -0.470835626f, -0.807353616f, -0.921391964f,
-        -0.780947089f, -0.425459057f, 0.0468170121f, 0.506566882f,
-        0.827212691f, 0.919274688f, 0.757042229f, 0.386143565f,
-        -0.0909452811f, -0.543438435f, -0.846303463f, -0.914841831f,
-        0.00000000f, -0.254867792f, 0.536251068f, -0.756318808f,
-        0.889558554f, -0.920073867f, 0.843739748f, -0.669106960f,
-        0.416564763f, -0.115746781f, -0.198290884f, 0.489235282f,
-        -0.723510802f, 0.873807192f, -0.922323108f, 0.863064527f,
+        0.00000000f, -0.441532195f, -0.710138559f, -0.862976789f,
+        -0.854068995f, -0.715202510f, -0.499542415f, -0.284778237f,
+        -0.144874752f, -0.124137998f, -0.217365772f, -0.374339849f,
+        -0.535718739f, -0.628266454f, -0.597698569f, -0.422439098f,
+        0.00000000f, 0.276665479f, 0.000981926918f, -0.270267844f,
+        0.501504719f, -0.672845244f, 0.771749020f, -0.795634925f,
+        0.751662374f, -0.655574083f, 0.529664159f, -0.400008112f,
+        0.293005854f, -0.231274605f, 0.227798045f, -0.278730452f,
     },
 };
 
