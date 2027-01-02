@@ -41,8 +41,10 @@ static constexpr int kAuditionWaveformCount = 3;
 static constexpr size_t kAuditionVoiceCount = 8;
 /// The audition volume is the monitor's output gain: smoothed over 20 ms (block-rate ruling R3, BR-197).
 static constexpr float kAuditionVolumeSmoothMs = 20.0f;
-/// The polyphony gain rises over 5 ms when a voice ends (ruling R3's time for levels); it falls at once.
+/// The polyphony gain rises over 5 ms when a voice ends (ruling R3's time for levels); it falls over the attack of the
+/// new voice, so the sounding ones do not jump (GRA-042).
 static constexpr float kAuditionPolyRiseMs = 5.0f;
+static constexpr float kAuditionPolyFallMs = AuditionVoice::kAttackMs;
 
 class Processor : public Steinberg::Vst::AudioEffect
 {
@@ -169,9 +171,11 @@ private:
         std::span<const Krate::DSP::VoiceEvent> events) noexcept;
     /// Silence every audition voice and return the allocator to all-idle.
     void resetAuditionVoices() noexcept;
+    /// Release every audition voice that is not releasing yet.
+    void releaseAuditionVoices() noexcept;
     [[nodiscard]] bool anyAuditionVoiceActive() const noexcept;
     /// The audition gain, per sample (T3.24, BR-197): the user volume on a one-pole smoother and the 1/N polyphony
-    /// gain on a linear ramp that falls at once and rises over kAuditionPolyRiseMs.
+    /// gain on a linear ramp that falls over kAuditionPolyFallMs and rises over kAuditionPolyRiseMs.
     Krate::DSP::OnePoleSmoother volumeSmoother_{0.7f};
     Krate::DSP::LinearRamp polyRamp_{1.0f};
     /// Per segment: the sample at which each voice that ended inside it stopped (fixed capacity, the pool size).
