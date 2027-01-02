@@ -359,7 +359,8 @@ void Processor::actOnHostCallFacts() noexcept
 
         // Restart the pattern on the rising transport-play edge -- but ONLY in
         // Sequencer mode. The restart is the one of a transport loop: the next
-        // processBlock() sends the NoteOffs still owed and starts step 0.
+        // processBlock() sends the NoteOffs still owed and starts step 0, or
+        // the step the song position names (GRA-021).
         // reset() sends no NoteOff and forgets the held keys. But a note can
         // be owed here, from a re-activation while the transport runs or from
         // a source switch in this same call (GRA-019), and a key that is down

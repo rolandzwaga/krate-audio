@@ -1134,7 +1134,8 @@ public:
     /// @brief Notify the arp that the DAW transport has looped (PPQ jumped
     /// backward). This triggers a clean restart: NoteOffs for sounding notes,
     /// lane/selector reset, and immediate step 0 firing — all within the
-    /// same processBlock() call.
+    /// same processBlock() call. In Sequencer mode on the host's grid the song
+    /// position names the step instead (seekToSongPosition, GRA-021).
     ///
     /// Call from the processor when a backward PPQ jump is detected,
     /// BEFORE calling processBlock().
@@ -1156,7 +1157,9 @@ public:
     /// locked clock changes nothing: a step due exactly at the previous call's
     /// end fires at offset 0 and is never lost or repeated (BR-172).
     /// Does NOT change which note the arp is playing (NoteSelector state is
-    /// preserved) — only the timing of the step edges is adjusted.
+    /// preserved) — only the timing of the step edges is adjusted. In
+    /// Sequencer mode with Retrigger Off a position that jumped (a locate)
+    /// also moves the pattern there (GRA-021).
     ///
     /// With a rate scale s (setRateScale) the step grid runs on scaled PPQ:
     /// PPQ * s from the transport start or loop, so a constant scale keeps
@@ -1350,6 +1353,31 @@ private:
         // Moves the clock only on a jump, a drift above 2 samples or a new step length (tempo, rate, scale).
         stepClock_.syncToPpq(clockPpq, quartersPerStep, syncTempoBPM_);
     }
+
+    /// @brief Whether the host went elsewhere since the last synced call instead of playing on: a locate, or a loop
+    /// nobody announced. Remembers this call's position. The tempo may have changed anywhere in between, so every
+    /// position between the ones the two tempos lead to counts as playing on.
+    bool hostPositionJumped() noexcept {
+        const double ppq = pendingSyncScaledPpq_ / static_cast<double>(rateScale_);
+        const double quartersPerSample = syncTempoBPM_ / (60.0 * syncSampleRate_);
+        const double previous = std::exchange(lastSyncQuartersPerSample_, quartersPerSample);
+        const double moved = ppq - std::exchange(lastSyncPpq_, ppq);
+        const auto samples = static_cast<double>(std::exchange(samplesSinceSync_, size_t{0}));
+        const double slower = std::min(previous, quartersPerSample);
+        const double faster = std::max(previous, quartersPerSample);
+        constexpr double kDrift = MusicalStepClock::kMaxDriftSamples;
+        return moved < samples * slower - kDrift * faster || moved > (samples + kDrift) * faster;
+    }
+
+    /// @brief The song position names the step (GRA-021, ruling T2.9 (a)): put the step clock on the host's grid and
+    /// every lane on the first step at or after the recorded position. Call after resetLanes().
+    /// @return true: the clock starts that step at its own grid line, silent until then. false: the step began up to
+    /// kMaxDriftSamples before this sample (the host rounds a loop start to whole samples), so the caller starts it now.
+    bool seekToSongPosition() noexcept;
+
+    /// @brief Put every lane where `steps` arp steps from step 0 leave it, as fireStep() advances them. Length
+    /// jitter and speed curves are left out: they vary the pattern by design.
+    void seekLanesToStep(uint64_t steps) noexcept;
 
     /// @brief The host sync with swing (R-066). The swung grid repeats every PAIR of steps: the step that starts a
     /// pair runs long and the next one short (R-199). The host's grid is built in a MusicalStepClock of its own: the
@@ -2297,6 +2325,10 @@ private:
     bool stepLengthDirty_ = false;
     /// Scaled PPQ recorded by syncToMusicalPosition; processBlock syncs the clock to it at its own tempo.
     double pendingSyncScaledPpq_ = 0.0;
+    /// The last host-synced call, for hostPositionJumped(): its position, its tempo and the samples walked since.
+    double lastSyncPpq_ = 0.0;
+    double lastSyncQuartersPerSample_ = 0.0;
+    size_t samplesSinceSync_ = 0;
     size_t sampleCounter_ = 0;      ///< Samples since the running step fired
     size_t currentStepDuration_ = 0;  ///< Integer length of the running step (sizes gate and ratchet)
     size_t swingStepCounter_ = 0;
