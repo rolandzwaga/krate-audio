@@ -865,7 +865,7 @@
       "scope": "Krate::DSP::HarmonicCloud",
       "layer": "systems",
       "header": "dsp/include/krate/dsp/systems/harmonic_cloud.h",
-      "line": 1160
+      "line": 1163
     },
     {
       "name": "DroneHead",
@@ -1753,7 +1753,7 @@
       "scope": "Krate::DSP::HarmonicCloud",
       "layer": "systems",
       "header": "dsp/include/krate/dsp/systems/harmonic_cloud.h",
-      "line": 1156
+      "line": 1159
     },
     {
       "name": "LangevinValues",
@@ -1897,7 +1897,7 @@
       "scope": "Krate::DSP::AetherReverb",
       "layer": "effects",
       "header": "dsp/include/krate/dsp/effects/aether_reverb.h",
-      "line": 3133
+      "line": 3147
     },
     {
       "name": "MemorySlot",
